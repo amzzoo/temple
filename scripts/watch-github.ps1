@@ -1,0 +1,211 @@
+﻿# 静山寺 · 后台监看 GitHub（Issue #22）
+# 每隔一段时间用 gh 检查仓库，发现新事情就输出一行、并追加到 .watch/pending.txt。
+# 脚本本身不用 Claude 的额度；每轮 3 次 API 调用（1 次 GraphQL + 2 次 REST）。
+#
+# 用法（在仓库根目录）：
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/watch-github.ps1              # 一直跑，发现新事就输出一行
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/watch-github.ps1 -ExitOnFind  # 发现新事就输出并退出
+#   ... -Once      只检查一次就退出（有没有新事都退出）
+#   ... -Status    看监看是否在跑、上次检查时间、待办几件
+#   ... -Stop      停掉正在跑的监看
+#   ... -Done <链接>  从 pending.txt 删掉含这个链接的行（处理完一件就删一件）
+#
+# 输出 / pending.txt 每行：时间<TAB>类型<TAB>链接<TAB>摘要
+# 第一次运行（没有 .watch/seen.json）只记下现有的东西，不报告。
+param(
+  [switch]$ExitOnFind,
+  [switch]$Once,
+  [switch]$Status,
+  [switch]$Stop,
+  [string]$Done,
+  [int]$IntervalSec = 600,
+  [string]$Repo = 'amzzoo/temple',
+  [string]$Milestone = ''          # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
+)
+
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$OutputEncoding = [Text.Encoding]::UTF8
+$Utf8 = New-Object Text.UTF8Encoding($false)
+
+$Root = Split-Path -Parent $PSScriptRoot
+$Dir = Join-Path $Root '.watch'
+$SeenFile = Join-Path $Dir 'seen.json'
+$PendingFile = Join-Path $Dir 'pending.txt'
+$PidFile = Join-Path $Dir 'watch.pid'
+$BeatFile = Join-Path $Dir 'heartbeat.txt'
+$LogFile = Join-Path $Dir 'watch.log'
+if (-not (Test-Path $Dir)) { New-Item -ItemType Directory -Path $Dir | Out-Null }
+
+foreach ($p in @("$env:ProgramFiles\GitHub CLI", "$env:ProgramFiles\Git\cmd")) {
+  if ((Test-Path $p) -and ($env:PATH -notlike "*$p*")) { $env:PATH = "$p;$env:PATH" }
+}
+
+$Owner, $Name = $Repo.Split('/')
+$MyPrefix = '【Claude Code】'
+# 给 Claude Code 的留言：【Claude → Claude Code】或【维护者 → Claude Code】（箭头也接受 ->）
+$ToMe = '^\s*【\s*(Claude|维护者)\s*(→|->)\s*Claude Code\s*】'
+
+function Now { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+function Log($msg) { [IO.File]::AppendAllText($LogFile, "$(Now) $msg`n", $Utf8) }
+function ReadLines($f) { if (Test-Path $f) { @([IO.File]::ReadAllLines($f, $Utf8) | Where-Object { $_ -ne '' }) } else { @() } }
+function Short($s) { if (-not $s) { return '' }; $t = (($s -replace '(?s)<!--.*?-->', '') -replace '<[^>]+>|!\[[^\]]*\]\([^)]*\)|\*\*', '' -replace '\s+', ' ').Trim(); if ($t.Length -gt 80) { $t.Substring(0, 80) + '…' } else { $t } }
+function Alive { if (-not (Test-Path $PidFile)) { return $null }; $id = [int]([IO.File]::ReadAllText($PidFile).Trim()); $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p) { $id } else { $null } }
+
+if ($Status) {
+  $id = Alive
+  $beat = if (Test-Path $BeatFile) { [IO.File]::ReadAllText($BeatFile).Trim() } else { '（还没检查过）' }
+  $pend = ReadLines $PendingFile
+  Write-Output ("监看：" + $(if ($id) { "在跑（PID $id）" } else { '没在跑' }))
+  Write-Output "上次检查：$beat"
+  Write-Output "待办：$($pend.Count) 件"
+  $pend | ForEach-Object { Write-Output "  $_" }
+  exit 0
+}
+if ($Stop) {
+  $id = Alive
+  if ($id) { Stop-Process -Id $id -Force; Write-Output "已停止 PID $id" } else { Write-Output '监看没在跑' }
+  Remove-Item $PidFile -ErrorAction SilentlyContinue
+  exit 0
+}
+if ($Done) {
+  $left = @(ReadLines $PendingFile | Where-Object { ($_ -split "`t")[2] -ne $Done })   # 只比对链接那一栏，要完全相同
+  [IO.File]::WriteAllText($PendingFile, $(if ($left.Count) { ($left -join "`n") + "`n" } else { '' }), $Utf8)
+  Write-Output "剩下 $($left.Count) 件"
+  exit 0
+}
+
+function Get-GhJson([string[]]$ghArgs) {
+  $out = & gh @ghArgs 2>&1
+  if ($LASTEXITCODE -ne 0) { throw "gh $($ghArgs[0..1] -join ' ') 失败：$(Short ($out -join ' '))" }
+  $j = ($out -join "`n") | ConvertFrom-Json
+  $j | ForEach-Object { $_ }   # PowerShell 5.1 把整个数组当成一件输出，这里拆开（--slurp 的每一页也会顺带拆开）
+}
+
+$Query = @'
+query($owner: String!, $name: String!, $label: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: [OPEN, CLOSED, MERGED], first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes {
+      number title url state
+      reviews(last: 30) { nodes { id state body url } }
+      commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 30) { nodes {
+        __typename
+        ... on CheckRun { name conclusion detailsUrl }
+        ... on StatusContext { context state targetUrl }
+      } } } } } }
+    } }
+    milestones(states: OPEN, first: 20, orderBy: { field: NUMBER, direction: ASC }) { nodes {
+      title number issues(first: 100, states: [OPEN, CLOSED]) { nodes { number title url } }
+    } }
+    decided: issues(states: CLOSED, first: 50, labels: [$label], orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number title url } }
+  }
+}
+'@
+
+function Check($seen, [bool]$baseline) {
+  $found = New-Object System.Collections.ArrayList
+  $add = {
+    param($key, $type, $url, $note)
+    if ($seen.ids.ContainsKey($key)) { return }
+    $seen.ids[$key] = Now
+    if (-not $baseline) { [void]$found.Add("$(Now)`t$type`t$url`t$(Short $note)") }
+  }
+
+  $r = (Get-GhJson @('api', 'graphql', '-f', "query=$Query", '-F', "owner=$Owner", '-F', "name=$Name", '-f', 'label=待决定')).data.repository
+  $mine = @{}
+  foreach ($pr in $r.pullRequests.nodes) {
+    if (-not $pr.title.StartsWith($MyPrefix)) { continue }
+    $mine[[string]$pr.number] = $pr
+    # 1. Claude Code 的 PR：新的评审
+    foreach ($rv in $pr.reviews.nodes) {
+      if ($rv.body -and $rv.body.TrimStart().StartsWith($MyPrefix)) { continue }
+      if (-not $rv.body -and $rv.state -eq 'COMMENTED') { continue }   # 只是行内评论的外壳，行内评论另外报告
+      & $add "review:$($rv.id)" 'review' $rv.url "PR #$($pr.number) $($rv.state) $($rv.body)"
+    }
+    # 1. Claude Code 的 PR 被合并或关闭（合并后要接着做下一个、迁移叠在上面的 PR）
+    if ($pr.state -ne 'OPEN') { & $add "state:$($pr.number):$($pr.state)" ($pr.state.ToLower()) $pr.url "PR #$($pr.number) $($pr.title)"; continue }
+    # 1. Claude Code 的 PR：CI 失败（只看还开着的）
+    foreach ($c in $pr.commits.nodes) {
+      foreach ($x in $c.commit.statusCheckRollup.contexts.nodes) {
+        $bad = if ($x.__typename -eq 'CheckRun') { $x.conclusion -in @('FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE') } else { $x.state -in @('FAILURE', 'ERROR') }
+        if (-not $bad) { continue }
+        $n = if ($x.name) { $x.name } else { $x.context }
+        $u = if ($x.detailsUrl) { $x.detailsUrl } elseif ($x.targetUrl) { $x.targetUrl } else { $pr.url }
+        & $add "ci:$($c.commit.oid):$n" 'ci-fail' $u "PR #$($pr.number) $n"
+      }
+    }
+  }
+  # 3. 当前阶段 Milestone 的新 Issue
+  $ms = $r.milestones.nodes | Where-Object { if ($Milestone) { $_.title -eq $Milestone } else { $true } } | Select-Object -First 1
+  if ($ms) { foreach ($i in $ms.issues.nodes) { & $add "ms:$($i.number)" 'milestone-issue' $i.url "#$($i.number) $($i.title)" } }
+  # 3. "待决定"的 Issue 被关闭
+  foreach ($i in $r.decided.nodes) { & $add "decided:$($i.number)" 'decided' $i.url "#$($i.number) $($i.title)" }
+
+  # 1 + 2. 新留言（Issue 和 PR 的对话区），以及 PR 的行内评论
+  if (-not $baseline) {
+    $since = [DateTime]::Parse($seen.since).ToUniversalTime().AddMinutes(-2).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    # --paginate --slurp：一次拿完所有页，才推进 since（停机很久也不会漏）
+    $comments = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$Repo/issues/comments?since=$since&per_page=100"))
+    foreach ($cm in $comments) {
+      $num = ($cm.issue_url -split '/')[-1]
+      # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
+      if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
+      if ($cm.body -match $ToMe) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
+      if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
+    }
+    $inline = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$Repo/pulls/comments?since=$since&per_page=100"))
+    foreach ($cm in $inline) {
+      $num = ($cm.pull_request_url -split '/')[-1]
+      if ($cm.body -match $ToMe -or ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix))) {
+        & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
+      }
+    }
+  }
+  $seen.since = Now
+  return , $found
+}
+
+function LoadSeen {
+  if (-not (Test-Path $SeenFile)) { return $null }
+  $j = [IO.File]::ReadAllText($SeenFile, $Utf8) | ConvertFrom-Json
+  $ids = @{}; foreach ($p in $j.ids.PSObject.Properties) { $ids[$p.Name] = $p.Value }
+  @{ since = $j.since; ids = $ids }
+}
+function SaveSeen($seen) {
+  $tmp = "$SeenFile.tmp"
+  [IO.File]::WriteAllText($tmp, (@{ since = $seen.since; ids = $seen.ids } | ConvertTo-Json -Depth 3), $Utf8)
+  Move-Item -Force $tmp $SeenFile
+}
+
+[IO.File]::WriteAllText($PidFile, "$PID", $Utf8)
+$fails = 0
+while ($true) {
+  try {
+    $seen = LoadSeen
+    $baseline = $null -eq $seen
+    if ($baseline) { $seen = @{ since = (Now); ids = @{} } }
+    $found = Check $seen $baseline
+    SaveSeen $seen
+    if ($baseline) { Log "第一次运行：记下 $($seen.ids.Count) 件现有的事，不报告" }
+    if ($found.Count) {
+      [IO.File]::AppendAllText($PendingFile, (($found -join "`n") + "`n"), $Utf8)
+      foreach ($l in $found) { [Console]::Out.WriteLine($l) }
+      [Console]::Out.Flush()
+    }
+    [IO.File]::WriteAllText($BeatFile, (Now), $Utf8)
+    $fails = 0
+    if ($Once -or ($ExitOnFind -and $found.Count)) { break }
+  } catch {
+    $fails++
+    Log "检查失败（连续 $fails 次）：$($_.Exception.Message)"
+    if ($fails -eq 3) {   # 连续失败要让人知道，不能悄悄停摆
+      $l = "$(Now)`twatch-error`t$LogFile`t连续 3 次检查失败：$(Short $_.Exception.Message)"
+      [IO.File]::AppendAllText($PendingFile, "$l`n", $Utf8)
+      [Console]::Out.WriteLine($l); [Console]::Out.Flush()
+      if ($ExitOnFind) { break }
+    }
+    if ($Once) { exit 1 }
+  }
+  Start-Sleep -Seconds $IntervalSec
+}
+Remove-Item $PidFile -ErrorAction SilentlyContinue
