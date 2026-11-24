@@ -1,22 +1,67 @@
 // 静山寺 · 唯一的规则表
 // 服务器、浏览器（演示模式）、测试都读这一个文件。改规则只改这里。
 
-export const PROTOCOL = 2;          // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 3;          // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 50;            // 蒲团数 = 同时在寺最多人数
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
 export const BOW_BACK_MS = 30_000;  // 被鞠躬后多久内鞠躬回去算"回礼"
 
+// ---------- 寺院地图（单位：米；x 向东，z 向山门，hall 在 z 负方向） ----------
+// 可走范围 = walk 多边形之内，且不在任何 blocks 多边形里。服务器用它检查每一次移动。
+// 走路过程不同步：服务器和各个画面都按 WALK_SPEED 沿直线补出来。
+export const WALK_SPEED = 2.4;      // 米/秒
+export const MOVE_PER_SEC = 4;      // 每人每秒最多几次移动消息（任意 1 秒内）
+export const REACH_SLACK = 0.5;     // 距离检查的容差（米），吸收网络延迟
+const box = (x, z, hx, hz) => [[x - hx, z - hz], [x + hx, z - hz], [x + hx, z + hz], [x - hx, z + hz]];
+const ring = (x, z, rx, rz, n) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [+(x + Math.cos(a) * rx).toFixed(2), +(z + Math.sin(a) * rz).toFixed(2)]; });
+
+export const WORLD = {
+  // 庭院：北边是大殿台阶（z = -9），南边从山门（z = 16）伸出一段石板路到门外（z = 22）
+  walk: [[-14, -9], [14, -9], [14, 16], [3, 16], [3, 22], [-3, 22], [-3, 16], [-14, 16]],
+  spawn: { x: 0, z: 14, r: 1.5 },   // 入寺的位置：山门内侧
+  // 物件：上香、敲钟、点灯要站在 reach 米以内（从中心算）
+  objects: {
+    burner:    { x: 0,  z: 3,  reach: 2.6 },   // 香炉
+    bell:      { x: 9,  z: 7,  reach: 3.6 },   // 钟楼
+    lampstand: { x: -5, z: -5, reach: 2.8 },   // 灯台
+  },
+  // 走不进去的地方（已经含人物半径的余量）
+  blocks: {
+    burner:    box(0, 3, 0.9, 0.9),
+    bell:      box(9, 7, 2.2, 2.2),
+    lampstand: box(-5, -5, 1.7, 0.7),
+    pagoda:    ring(-9, 3, 1.8, 1.8, 8),       // 石塔
+    pool:      ring(-8, 11, 2.6, 1.8, 10),     // 水池
+    gateL:     box(-2.5, 16.4, 0.4, 0.4),      // 山门柱
+    gateR:     box(2.5, 16.4, 0.4, 0.4),
+    lanternL1: box(-2.4, 12.5, 0.35, 0.35),    // 石板路两旁的石灯笼
+    lanternR1: box(2.4, 12.5, 0.35, 0.35),
+    lanternL2: box(-2.4, 8.5, 0.35, 0.35),
+    lanternR2: box(2.4, 8.5, 0.35, 0.35),
+  },
+};
+
+// ---------- 匿名的诗意名字 ----------
+// 服务器给每人一个编号 n（0 ≤ n < NAME_ADJ × NAME_NOUN，在寺中不重复）。
+// 各语言在 i18n.js 里有自己的形容词表 adj（NAME_ADJ 个）和名词表 noun（NAME_NOUN 个），
+// 按 adj[n % NAME_ADJ] + noun[floor(n / NAME_ADJ)] 组合。测试会检查表的长度。
+export const NAME_ADJ = 16;
+export const NAME_NOUN = 16;
+
 // 三类动作：
 //   offering 供奉物：占一个位置、有寿命（香、灯，以后的花、水、果）
-//   gesture  动作：瞬时、没有状态（钟、礼拜、鞠躬）
+//   gesture  动作：瞬时、没有状态（钟、礼拜、鞠躬、合掌、木鱼）
 //   counter  计数：累加（念珠）
-// 新增一种供奉物 = 在这里加一行 + scene.js 画它 + i18n.js 加词条。
+// near: 要站在 WORLD.objects 里这个物件旁边才能做（服务器检查距离）
+// 新增一种供奉物 = 在这里加一行 + 画面里画它 + i18n.js 加词条。
 export const ACTIONS = {
-  incense: { kind: 'offering', cooldown: 30_000, ttl: 10 * 60_000, slots: SEATS, perPerson: 1 },
-  lamp:    { kind: 'offering', cooldown: 60_000, ttl: 60 * 60_000, slots: 60, perPerson: 1 },
-  bell:    { kind: 'gesture',  cooldown: 15_000, roomCooldown: 8_000 },
+  incense: { kind: 'offering', cooldown: 30_000, ttl: 10 * 60_000, slots: SEATS, perPerson: 1, near: 'burner' },
+  lamp:    { kind: 'offering', cooldown: 60_000, ttl: 60 * 60_000, slots: 60, perPerson: 1, near: 'lampstand' },
+  bell:    { kind: 'gesture',  cooldown: 15_000, roomCooldown: 8_000, near: 'bell' },
   worship: { kind: 'gesture',  cooldown: 10_000 },
+  gassho:  { kind: 'gesture',  cooldown: 3_000 },   // 合掌
+  muyu:    { kind: 'gesture',  cooldown: 5_000 },   // 敲木鱼（一次是一小段）
   bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000 },
   beads:   { kind: 'counter',  maxPerSec: 8, burst: 80 },
 };

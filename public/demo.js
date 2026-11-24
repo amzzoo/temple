@@ -1,17 +1,46 @@
 // 静山寺 · 演示模式：在浏览器里运行和服务器同一份 Room 规则，再加几位模拟访客。
 // 只在网址带 ?demo，或页面被嵌入预览（例如 Claude 里的预览）时使用。界面上会一直显示"演示"横幅。
-import { Room } from './shared/room.js';
+// 模拟访客也守同样的规则：要走到香炉、钟楼、灯台旁边才能做，走路也一段一段发 move。
+import { Room, findPath, approachPoint, walkable } from './shared/room.js';
+import { WALK_SPEED, WORLD } from './shared/rules.js';
 
 const rnd = (n) => Array.from({ length: n }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[(Math.random() * 36) | 0]).join('');
+const [X0, X1] = [Math.min(...WORLD.walk.map((p) => p[0])), Math.max(...WORLD.walk.map((p) => p[0]))];
+const [Z0, Z1] = [Math.min(...WORLD.walk.map((p) => p[1])), Math.max(...WORLD.walk.map((p) => p[1]))];
+function randomSpot() {
+  for (;;) { const x = X0 + Math.random() * (X1 - X0), z = Z0 + Math.random() * (Z1 - Z0 - 6); if (walkable(x, z)) return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; }
+}
 
 export function startDemo(onMessage) {
   const room = new Room();
   const emit = (m) => setTimeout(() => onMessage(m), 40);
   const send = (list) => list.forEach(emit);
   const bots = new Map(); // id -> token
+  const walking = new Map(); // id -> timer
   let me = null;
   const t0 = Date.now();
   let bowedMe = false;
+
+  // 模拟访客走路：和真人一样一段一段 move，每段走完才发下一段
+  function botGo(id, target, then) {
+    clearTimeout(walking.get(id));
+    const legs = target && findPath(room.where(id), target);
+    if (!legs) return;
+    let i = 0;
+    const step = () => {
+      if (!room.people.get(id)?.online) return walking.delete(id);
+      const from = room.where(id), leg = legs[i++];
+      const r = room.move(id, leg.x, leg.z);
+      if (!r.events.length) return walking.delete(id);
+      send(r.events);
+      const ms = (Math.hypot(leg.x - from.x, leg.z - from.z) / WALK_SPEED) * 1000 + 300;
+      walking.set(id, setTimeout(() => { if (i < legs.length) step(); else { walking.delete(id); then?.(); } }, ms));
+    };
+    step();
+  }
+  const botNear = (id, key, then) => botGo(id, approachPoint(key, room.where(id)), then);
+  // 开场布置：直接把模拟访客放在庭院里（只在演示开始前做一次）
+  function place(id, pt) { const p = room.people.get(id); if (p && pt) { p.x = p.dx = pt.x; p.z = p.dz = pt.z; } }
 
   function addBot() {
     const r = room.join(rnd(24));
@@ -24,8 +53,9 @@ export function startDemo(onMessage) {
   // 开场：已经有人在、香和灯有新有旧
   for (let i = 0, n = 7 + ((Math.random() * 7) | 0); i < n; i++) addBot();
   for (const id of online()) {
-    if (Math.random() < 0.5) { room.act(id, 'incense'); }
-    if (Math.random() < 0.6) { room.act(id, 'lamp'); }
+    if (Math.random() < 0.5) { place(id, approachPoint('burner', randomSpot())); room.act(id, 'incense'); }
+    if (Math.random() < 0.6) { place(id, approachPoint('lampstand', randomSpot())); room.act(id, 'lamp'); }
+    place(id, randomSpot());
   }
   for (const it of room.offerings.incense) it.at -= Math.random() * 8 * 60_000;
   for (const it of room.offerings.lamp) it.at -= Math.random() * 50 * 60_000;
@@ -35,13 +65,18 @@ export function startDemo(onMessage) {
     const R = Math.random, now = Date.now();
     send(room.tick().events);
     if (online().length < 15 && R() < 0.03) send(addBot().events || []);
-    if (online().length > 6 && R() < 0.02) { const id = pick(); send(room.disconnect(id).events); }
+    if (online().length > 6 && R() < 0.02) { const id = pick(); clearTimeout(walking.get(id)); send(room.disconnect(id).events); }
     const id = pick(); if (!id) return;
-    if (R() < 0.02) send(room.act(id, 'incense').events);
-    if (R() < 0.03) send(room.act(id, 'worship').events);
-    if (R() < 0.008) send(room.act(id, 'bell').events);
-    if (R() < 0.01) send(room.act(id, 'lamp').events);
-    if (R() < 0.03) send(room.setState(id, { sitting: !room.people.get(id).sitting }).events);
+    const idle = !walking.has(id);
+    const sitting = room.people.get(id).sitting;
+    if (idle && !sitting && R() < 0.06) botGo(id, randomSpot());
+    if (idle && R() < 0.02) botNear(id, 'burner', () => send(room.act(id, 'incense').events));
+    if (idle && R() < 0.008) botNear(id, 'bell', () => send(room.act(id, 'bell').events));
+    if (idle && R() < 0.01) botNear(id, 'lampstand', () => send(room.act(id, 'lamp').events));
+    if (idle && R() < 0.03) send(room.act(id, 'worship').events);
+    if (idle && R() < 0.02) send(room.act(id, 'gassho').events);
+    if (idle && R() < 0.015) send(room.act(id, 'muyu').events);
+    if (idle && R() < 0.03) send(room.setState(id, { sitting: !sitting }).events);
     if (R() < 0.3) room.act(id, 'beads', { n: 1 + ((R() * 8) | 0) });
     if (R() < 0.02) {
       const other = pick();
@@ -60,6 +95,9 @@ export function startDemo(onMessage) {
         if (r.error) return emit({ t: 'bye', reason: r.error });
         me = r.person.id;
         emit(room.snapshot(me)); send(r.events);
+      } else if (m.t === 'move' && me) {
+        const r = room.move(me, m.x, m.z);
+        r.reply.forEach(emit); send(r.events);
       } else if (m.t === 'do' && me) {
         const r = room.act(me, m.a, m);
         r.reply.forEach(emit); send(r.events);

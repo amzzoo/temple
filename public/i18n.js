@@ -17,6 +17,9 @@ export const I18N = {
     mine_incense: '你的香还在燃着', mine_lamp: '你的灯还亮着', full_incense: '香炉已满，稍候再上', full_lamp: '灯台已满，稍候再点', pair_bow: '刚向对方鞠过躬了', gone: '对方已经离开了',
     lamp_done: '灯已点亮，愿所愿皆安', sit_done: '静坐圆满 · {m} 分钟', sit_out: '出定', my_cushion: '这是你的蒲团', bowed_you: '有一位访客向你鞠躬', bow_back_btn: '回礼', bowed_back: '对方向你回礼', med_bows: '静坐时有 {n} 位访客向你鞠躬',
     bell_morning: '晨钟响起', bell_evening: '暮钟响起', me: '你',
+    a_gassho: '合掌', a_muyu: '木鱼', far: '离得太远了，走近一些再试', blocked: '那里走不过去', name_fmt: '{a}{b}',
+    name_adj: ['静静的', '远山的', '微微的', '清清的', '淡淡的', '悠悠的', '幽幽的', '初晴的', '晚来的', '拂晓的', '轻轻的', '山间的', '雨后的', '月下的', '慢慢的', '小小的'],
+    name_noun: ['流水', '云', '风', '松', '叶', '竹', '溪', '雪', '星', '露', '钟声', '山雀', '莲', '石', '灯', '雾'],
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午后', '黄昏', '夜', '深夜'], sc: '{z}时 · {d}',
   },
   'zh-Hant': {
@@ -33,6 +36,9 @@ export const I18N = {
     mine_incense: '你的香還在燃著', mine_lamp: '你的燈還亮著', full_incense: '香爐已滿，稍候再上', full_lamp: '燈台已滿，稍候再點', pair_bow: '剛向對方鞠過躬了', gone: '對方已經離開了',
     lamp_done: '燈已點亮，願所願皆安', sit_done: '靜坐圓滿 · {m} 分鐘', sit_out: '出定', my_cushion: '這是你的蒲團', bowed_you: '有一位訪客向你鞠躬', bow_back_btn: '回禮', bowed_back: '對方向你回禮', med_bows: '靜坐時有 {n} 位訪客向你鞠躬',
     bell_morning: '晨鐘響起', bell_evening: '暮鐘響起', me: '你',
+    a_gassho: '合掌', a_muyu: '木魚', far: '離得太遠了，走近一些再試', blocked: '那裡走不過去', name_fmt: '{a}{b}',
+    name_adj: ['靜靜的', '遠山的', '微微的', '清清的', '淡淡的', '悠悠的', '幽幽的', '初晴的', '晚來的', '拂曉的', '輕輕的', '山間的', '雨後的', '月下的', '慢慢的', '小小的'],
+    name_noun: ['流水', '雲', '風', '松', '葉', '竹', '溪', '雪', '星', '露', '鐘聲', '山雀', '蓮', '石', '燈', '霧'],
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午後', '黃昏', '夜', '深夜'], sc: '{z}時 · {d}',
   },
   en: {
@@ -49,6 +55,9 @@ export const I18N = {
     mine_incense: 'Your incense is still burning', mine_lamp: 'Your lamp is still lit', full_incense: 'The incense burner is full. Please wait a little.', full_lamp: 'The lamp stand is full. Please wait a little.', pair_bow: 'You just bowed to them', gone: 'They have already left',
     lamp_done: 'Your lamp is lit. May your wish come true.', sit_done: 'Sitting complete · {m} min', sit_out: 'Sitting ended', my_cushion: 'This is your cushion', bowed_you: 'Someone bowed to you', bow_back_btn: 'Bow back', bowed_back: 'They bowed back to you', med_bows: '{n} visitors bowed to you while you were sitting',
     bell_morning: 'The morning bell rings', bell_evening: 'The evening bell rings', me: 'You',
+    a_gassho: 'Palms together', a_muyu: 'Wooden fish', far: 'Too far away. Walk a little closer and try again.', blocked: 'You can\'t walk there', name_fmt: '{a} {b}',
+    name_adj: ['Quiet', 'Distant', 'Gentle', 'Clear', 'Pale', 'Drifting', 'Hidden', 'Bright', 'Evening', 'Dawn', 'Soft', 'Mountain', 'Rain-washed', 'Moonlit', 'Slow', 'Little'],
+    name_noun: ['Stream', 'Cloud', 'Wind', 'Pine', 'Leaf', 'Bamboo', 'Brook', 'Snow', 'Star', 'Dew', 'Bell', 'Sparrow', 'Lotus', 'Stone', 'Lantern', 'Mist'],
     parts: ['Late night', 'Before dawn', 'Early morning', 'Morning', 'Midday', 'Afternoon', 'Dusk', 'Night', 'Late night'], sc: '{d}',
   },
   th: {
@@ -65,6 +74,9 @@ export const I18N = {
     mine_incense: 'ธูปของคุณยังจุดอยู่', mine_lamp: 'ประทีปของคุณยังสว่างอยู่', full_incense: 'กระถางธูปเต็มแล้ว โปรดรอสักครู่', full_lamp: 'แท่นประทีปเต็มแล้ว โปรดรอสักครู่', pair_bow: 'คุณเพิ่งไหว้อีกฝ่ายไป', gone: 'อีกฝ่ายออกไปแล้ว',
     lamp_done: 'จุดประทีปแล้ว ขอให้สมดังปรารถนา', sit_done: 'นั่งสมาธิครบ · {m} นาที', sit_out: 'ออกจากสมาธิแล้ว', my_cushion: 'นี่คือเบาะของคุณ', bowed_you: 'มีผู้มาเยือนไหว้คุณ', bow_back_btn: 'ไหว้ตอบ', bowed_back: 'อีกฝ่ายไหว้ตอบคุณ', med_bows: 'ระหว่างนั่งสมาธิ มีผู้มาเยือน {n} คนไหว้คุณ',
     bell_morning: 'ระฆังยามเช้าดังขึ้น', bell_evening: 'ระฆังยามเย็นดังขึ้น', me: 'คุณ',
+    a_gassho: 'พนมมือ', a_muyu: 'เคาะมู่หยู', far: 'อยู่ไกลเกินไป เดินเข้าไปใกล้อีกนิดแล้วลองใหม่', blocked: 'เดินไปตรงนั้นไม่ได้', name_fmt: '{b}{a}',
+    name_adj: ['เงียบสงบ', 'แห่งภูเขาไกล', 'แผ่วเบา', 'ใสสะอาด', 'จางจาง', 'ล่องลอย', 'ซ่อนเร้น', 'สดใส', 'ยามเย็น', 'ยามรุ่ง', 'นุ่มนวล', 'แห่งขุนเขา', 'หลังฝน', 'ใต้แสงจันทร์', 'เชื่องช้า', 'น้อย'],
+    name_noun: ['สายน้ำ', 'เมฆ', 'สายลม', 'ต้นสน', 'ใบไม้', 'ต้นไผ่', 'ลำธาร', 'หิมะ', 'ดวงดาว', 'น้ำค้าง', 'เสียงระฆัง', 'นกกระจอก', 'ดอกบัว', 'ก้อนหิน', 'โคมไฟ', 'สายหมอก'],
     parts: ['ดึก', 'ก่อนรุ่งสาง', 'เช้าตรู่', 'ช่วงเช้า', 'เที่ยง', 'บ่าย', 'พลบค่ำ', 'กลางคืน', 'ดึก'], sc: '{d}',
   },
   vi: {
@@ -81,6 +93,9 @@ export const I18N = {
     mine_incense: 'Nén hương của bạn vẫn đang cháy', mine_lamp: 'Ngọn đèn của bạn vẫn đang sáng', full_incense: 'Lư hương đã đầy, xin đợi một lát', full_lamp: 'Đài đèn đã đầy, xin đợi một lát', pair_bow: 'Bạn vừa cúi chào người ấy', gone: 'Người ấy đã rời đi',
     lamp_done: 'Đèn đã thắp, cầu mong điều ước thành tựu', sit_done: 'Ngồi thiền viên mãn · {m} phút', sit_out: 'Đã xả thiền', my_cushion: 'Đây là bồ đoàn của bạn', bowed_you: 'Có người cúi chào bạn', bow_back_btn: 'Chào lại', bowed_back: 'Người ấy đã chào lại bạn', med_bows: 'Trong lúc bạn ngồi thiền, có {n} người cúi chào bạn',
     bell_morning: 'Chuông sớm vang lên', bell_evening: 'Chuông chiều vang lên', me: 'Bạn',
+    a_gassho: 'Chắp tay', a_muyu: 'Gõ mõ', far: 'Còn xa quá, hãy đến gần thêm một chút rồi thử lại', blocked: 'Không đi tới đó được', name_fmt: '{b} {a}',
+    name_adj: ['lặng lẽ', 'núi xa', 'dịu dàng', 'trong veo', 'nhạt nhòa', 'lãng đãng', 'ẩn mình', 'rạng rỡ', 'chiều tà', 'bình minh', 'khẽ khàng', 'miền núi', 'sau mưa', 'dưới trăng', 'chậm rãi', 'nhỏ bé'],
+    name_noun: ['Dòng nước', 'Mây', 'Gió', 'Cây thông', 'Chiếc lá', 'Cây trúc', 'Con suối', 'Tuyết', 'Vì sao', 'Giọt sương', 'Tiếng chuông', 'Chim sẻ', 'Hoa sen', 'Hòn đá', 'Ngọn đèn', 'Sương mù'],
     parts: ['Khuya', 'Trước bình minh', 'Sáng sớm', 'Buổi sáng', 'Giữa trưa', 'Buổi chiều', 'Hoàng hôn', 'Buổi tối', 'Khuya'], sc: '{d}',
   },
   ja: {
@@ -97,6 +112,9 @@ export const I18N = {
     mine_incense: 'あなたのお線香はまだ燃えています', mine_lamp: 'あなたの灯明はまだともっています', full_incense: '香炉がいっぱいです。少しお待ちください', full_lamp: '灯台がいっぱいです。少しお待ちください', pair_bow: 'さきほどお辞儀したばかりです', gone: 'その方はもう帰られました',
     lamp_done: '灯明をともしました。願いが叶いますように', sit_done: '坐禅を終えました · {m} 分', sit_out: '坐禅を終えました', my_cushion: 'ここがあなたの坐蒲です', bowed_you: 'ある参拝者があなたにお辞儀しました', bow_back_btn: 'お辞儀を返す', bowed_back: '相手がお辞儀を返しました', med_bows: '坐禅中に {n} 人があなたにお辞儀しました',
     bell_morning: '朝の鐘が鳴りました', bell_evening: '夕べの鐘が鳴りました', me: 'あなた',
+    a_gassho: '合掌', a_muyu: '木魚', far: '少し遠すぎます。もう少し近づいてからどうぞ', blocked: 'そこへは行けません', name_fmt: '{a}{b}',
+    name_adj: ['静かな', '遠い山の', 'やさしい', '澄んだ', '淡い', 'ただよう', 'ひそやかな', '晴れやかな', '夕べの', '夜明けの', 'やわらかな', '山あいの', '雨上がりの', '月夜の', 'ゆるやかな', '小さな'],
+    name_noun: ['流れ', '雲', '風', '松', '木の葉', '竹', '小川', '雪', '星', '露', '鐘の音', '雀', '蓮', '石', '灯', '霧'],
     parts: ['深夜', '夜明け前', '早朝', '午前', '正午', '午後', '夕暮れ', '夜', '深夜'], sc: '{z}の刻 · {d}',
   },
   ko: {
@@ -113,6 +131,9 @@ export const I18N = {
     mine_incense: '올린 향이 아직 타고 있어요', mine_lamp: '밝힌 연등이 아직 켜져 있어요', full_incense: '향로가 가득 찼어요. 잠시만 기다려 주세요', full_lamp: '연등을 걸 자리가 없어요. 잠시만 기다려 주세요', pair_bow: '방금 그분께 인사했어요', gone: '그분은 이미 떠났어요',
     lamp_done: '연등을 밝혔어요. 소원이 이루어지기를', sit_done: '좌선을 마쳤어요 · {m}분', sit_out: '좌선을 마쳤어요', my_cushion: '여기가 내 방석이에요', bowed_you: '누군가 합장 인사를 건넸어요', bow_back_btn: '답례하기', bowed_back: '상대가 답례했어요', med_bows: '좌선하는 동안 {n}명이 합장 인사를 건넸어요',
     bell_morning: '새벽 종이 울립니다', bell_evening: '저녁 종이 울립니다', me: '나',
+    a_gassho: '합장', a_muyu: '목탁', far: '너무 멀어요. 조금 더 가까이 가서 다시 해 보세요', blocked: '그곳으로는 갈 수 없어요', name_fmt: '{a} {b}',
+    name_adj: ['고요한', '먼 산의', '잔잔한', '맑은', '옅은', '떠도는', '숨은', '밝은', '저녁', '새벽', '부드러운', '산속의', '비 갠', '달빛 아래', '느린', '작은'],
+    name_noun: ['물결', '구름', '바람', '소나무', '나뭇잎', '대나무', '개울', '눈', '별', '이슬', '종소리', '참새', '연꽃', '돌', '등불', '안개'],
     parts: ['깊은 밤', '새벽 전', '이른 아침', '오전', '정오', '오후', '해 질 녘', '밤', '깊은 밤'], sc: '{d}',
   },
 };
@@ -137,6 +158,13 @@ export function format(s, v) {
   if (typeof s !== 'string' || !v) return s;
   for (const k in v) s = s.split('{' + k + '}').join(v[k]);
   return s;
+}
+
+// 服务器分配的名字编号 n → 这种语言里的名字（组合规则见 shared/rules.js 的 NAME_ADJ）
+export function personName(lang, n) {
+  const d = I18N[lang] || I18N.en, A = d.name_adj.length;
+  n = Math.abs(n | 0) % (A * d.name_noun.length);
+  return format(d.name_fmt, { a: d.name_adj[n % A], b: d.name_noun[Math.floor(n / A)] });
 }
 
 export const translator = (lang) => (k, v) => format(I18N[lang][k] ?? I18N.en[k] ?? k, v);

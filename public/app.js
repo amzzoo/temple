@@ -5,6 +5,8 @@ import { PROTOCOL, ACTIONS, SEATS } from './shared/rules.js';
 import { I18N, LANGS, CJK, detectLang, translator } from './i18n.js';
 import { Sound } from './audio.js';
 import { createScene } from './scene.js';
+import { createWalker } from './walk.js';
+import { posAt } from './shared/room.js';
 
 const $ = (s) => document.querySelector(s);
 const qp = new URLSearchParams(location.search);
@@ -82,10 +84,17 @@ setInterval(() => {
 const SLOW = { incense: 'slow_incense', bell: 'slow_bell', worship: 'slow_worship', lamp: 'slow_lamp' };
 const REASON = {
   cooldown: (a) => SLOW[a] || 'slow_wait', room: () => 'slow_bell', target: () => 'gone', pair: () => 'pair_bow',
-  mine: (a) => 'mine_' + a, full: (a) => 'full_' + a,
+  mine: (a) => 'mine_' + a, full: (a) => 'full_' + a, far: () => 'far',
 };
 
 // ---------- 动作：发出请求，等服务器确认 ----------
+// 上香、敲钟、点灯：先走到物件旁边（服务器检查距离），到了再请求
+const walker = createWalker({ send: (m) => send(m), me: () => S.people.get(S.me) });
+function walkThen(key, a) {
+  if (!canAct()) return toast(t('offline_act'));
+  if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
+  walker.toObject(key, () => doAct(a), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+}
 function doAct(a, extra = {}) {
   if (!canAct()) return toast(t('offline_act'));
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
@@ -93,8 +102,8 @@ function doAct(a, extra = {}) {
   send({ t: 'do', a, ...extra });
 }
 const Act = {
-  incense: () => doAct('incense'),
-  bell: () => doAct('bell'),
+  incense: () => walkThen('burner', 'incense'),
+  bell: () => walkThen('bell', 'bell'),
   worship: () => doAct('worship'),
   beads: () => Beads.open(),
   lamp: () => { if (!canAct()) return toast(t('offline_act')); if (cool('lamp')) return toast(t('slow_lamp')); openOv('#ovLamp'); setTimeout(() => $('#wish').focus(), 50); },
@@ -105,11 +114,11 @@ const openOv = (s) => $(s).classList.add('on');
 const closeOv = (s) => $(s).classList.remove('on');
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('.ov').classList.remove('on')));
 document.querySelectorAll('.ov').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o && o.id !== 'ovBeads') o.classList.remove('on'); }));
-$('#lampGo').addEventListener('click', () => { $('#wish').value = ''; closeOv('#ovLamp'); doAct('lamp'); }); // 心愿只清空，从不读取、不发送
+$('#lampGo').addEventListener('click', () => { $('#wish').value = ''; closeOv('#ovLamp'); walkThen('lampstand', 'lamp'); }); // 心愿只清空，从不读取、不发送
 
 // ---------- 静坐 ----------
 document.querySelectorAll('#ovSit .chips button').forEach((b) => b.addEventListener('click', () => {
-  closeOv('#ovSit'); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.end = Date.now() + Med.mins * 60000;
+  closeOv('#ovSit'); walker.cancel(); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.end = Date.now() + Med.mins * 60000;
   document.body.classList.add('med'); $('#sitRun').style.display = 'block';
   Sound.bell(0.75); scene.ring(); send({ t: 'state', sitting: true });
   wake(); updMed(); Med.timer = setInterval(updMed, 250);
@@ -245,13 +254,14 @@ function applyLang() {
 // ---------- 收到消息 ----------
 function addPerson(p, fresh) {
   const old = S.people.get(p.id);
-  S.people.set(p.id, { ...p, born: old && !fresh ? old.born : performance.now(), anim: old?.anim || null, leaving: 0 });
+  S.people.set(p.id, { ...p, mt: Date.now(), born: old && !fresh ? old.born : performance.now(), anim: old?.anim || null, leaving: 0 });
 }
 const ofType = (a) => Object.prototype.hasOwnProperty.call(S.offerings, a);
 function handle(m) {
   switch (m.t) {
     case 'snapshot': {
       const known = new Set(S.people.keys());
+      walker.cancel();
       S.me = m.you; S.offset = m.now - Date.now();
       const next = new Map(); for (const p of m.people) next.set(p.id, p);
       for (const id of known) if (!next.has(id)) S.people.delete(id);
@@ -271,6 +281,10 @@ function handle(m) {
     case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
     case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
     case 'no': {
+      if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
+        const p = S.people.get(S.me); if (p && typeof m.x === 'number') { p.x = p.dx = m.x; p.z = p.dz = m.z; p.mt = Date.now(); }
+        walker.onReject(m); break;
+      }
       if (m.reason === 'cooldown' && m.wait) setCool(m.a, m.wait); else if (CD[m.a]) CD[m.a].until = 0;
       toast(t((REASON[m.reason] || (() => 'slow_wait'))(m.a)));
       break;
@@ -283,6 +297,13 @@ function ev(m) {
   switch (m.a) {
     case 'join': addPerson(m.p, true); break;
     case 'leave': { const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
+    case 'move': {
+      const p = S.people.get(m.id); if (!p) break;
+      const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
+      p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now();
+      if (m.id === me) walker.onMove(m);
+      break;
+    }
     case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } break; }
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
@@ -376,4 +397,4 @@ $('#enter').addEventListener('click', () => {
 });
 if (qp.has('enter')) { $('#intro').style.transition = 'none'; $('#intro').classList.add('gone'); scene.FX.entered = true; scene.FX.veil = 0; connect(); }
 applyLang();
-if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send }; // 只给测试用
+if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker }; // 只给测试用

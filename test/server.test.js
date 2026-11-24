@@ -63,7 +63,7 @@ test('固定路由：网页和共享规则可以取到，带安全标头；/heal
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal((await fetch(`http://127.0.0.1:${port}/shared/rules.js`)).status, 200);
+  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/app.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
   const h = await fetch(`http://127.0.0.1:${port}/health`, { headers: { 'X-Forwarded-For': '1.2.3.4' } });
   assert.equal(h.status, 404);
 });
@@ -73,11 +73,31 @@ test('两个人：快照、动作同步、回礼由服务器判断', async () =>
   const sa = await a.next((m) => m.t === 'snapshot');
   const sb = await b.next((m) => m.t === 'snapshot');
   assert.ok(sa.you && sb.you && sa.you !== sb.you);
-  a.send({ t: 'do', a: 'bell' });
-  assert.equal((await b.next((m) => m.t === 'ev' && m.a === 'bell')).by, sa.you);
+  a.send({ t: 'do', a: 'gassho' });
+  assert.equal((await b.next((m) => m.t === 'ev' && m.a === 'gassho')).by, sa.you);
+  a.send({ t: 'do', a: 'bell' }); // 站在山门内，离钟楼太远：服务器拒绝，旁人什么都收不到
+  assert.equal((await a.next((m) => m.t === 'no' && m.a === 'bell')).reason, 'far');
   b.send({ t: 'do', a: 'bow', to: sa.you, back: true });
   const e = await a.next((m) => m.t === 'ev' && m.a === 'bow');
   assert.equal(e.back, false); // 客户端声称是回礼也没用
+  a.ws.close(); b.ws.close();
+});
+
+test('移动：大家收到目的地；走不进去的地方被拒绝，并告诉本人实际位置', async () => {
+  const a = client(), b = client();
+  const sa = await a.next((m) => m.t === 'snapshot'); await b.next((m) => m.t === 'snapshot');
+  const me = sa.people.find((p) => p.id === sa.you);
+  a.send({ t: 'move', x: me.x, z: me.z - 2 });
+  const ev = await b.next((m) => m.t === 'ev' && m.a === 'move' && m.id === sa.you);
+  assert.deepEqual([ev.x, ev.z], [me.x, Math.round((me.z - 2) * 100) / 100]);
+  a.send({ t: 'move', x: 0, z: 3 }); // 香炉里面
+  const no = await a.next((m) => m.t === 'no' && m.a === 'move');
+  assert.equal(no.reason, 'blocked');
+  assert.equal(typeof no.x, 'number');
+  a.send({ t: 'move', x: { valueOf: 1 }, z: '__proto__' });
+  assert.equal((await a.next((m) => m.t === 'no' && m.a === 'move' && m !== no)).reason, 'blocked');
+  await sleep(100);
+  assert.equal(b.msgs.filter((m) => m.a === 'move').length, 1);
   a.ws.close(); b.ws.close();
 });
 

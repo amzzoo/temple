@@ -17,8 +17,9 @@
 ## 目录
 
 ```
-shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数
-shared/room.js       Room：join / disconnect / remove / setState / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
+shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（可走多边形、障碍、物件）、走速、名字表大小
+shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
+                     以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
@@ -26,21 +27,28 @@ public/app.js        连线、界面、动作（诚实原则写在文件开头�
 public/scene.js      Canvas 画面：缓存层 + 光晕贴图 + 帧率上限（平时 30，静坐 10）
 public/audio.js      Web Audio 合成的所有声音
 public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
-public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客
-test/*.test.js       node --test：规则、服务器攻击场景、翻译完整性
+public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事（2D / 3D 共用）
+public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客（也一段一段走过去，守同样的规则）
+test/*.test.js       node --test：规则、地图与寻路、服务器攻击场景、演示模式、翻译完整性与名字表
 deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（deploy 用户的唯一命令）
 ```
 
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
-- 客户端 → 服务器：`hello{v, token}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
+- 客户端 → 服务器：`hello{v, token}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
 - 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`bye{reason}`
+- 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
+- 移动只同步目的地：`ev{a:'move', id, x, z}`。服务器和各个画面都从各自"此刻的位置"按 `WALK_SPEED` 直线走过去。
+  目的地要能站、直线不能穿过障碍（绕路由客户端拆成几段），任意 1 秒内最多 `MOVE_PER_SEC` 次；
+  不行就回 `no{a:'move', reason:'blocked'|'rate', x, z}`，带上服务器认为的位置。静坐中移动 = 起身（先发 `ev:state`）。
+- 动作的拒绝原因：cooldown / room / far（离物件太远）/ mine / full / target / pair
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。
 
 ## 加一个新动作（例如"供花"）
 
-1. `shared/rules.js` 的 `ACTIONS` 加一行，例如 `flower: { kind: 'offering', cooldown: 60_000, ttl: 30 * 60_000, slots: 24, perPerson: 1 }`
+1. `shared/rules.js` 的 `ACTIONS` 加一行，例如 `flower: { kind: 'offering', cooldown: 60_000, ttl: 30 * 60_000, slots: 24, perPerson: 1, near: 'flowerstand' }`。
+   要站在物件旁边才能做的，在 `WORLD.objects` 加物件（位置、reach），在 `WORLD.blocks` 加它的占地；原地就能做的不写 `near`。
 2. `shared/room.js` 不用改：它按 `kind` 通用处理。
 3. `public/scene.js` 加一个画花台的函数，在 `draw()` 里调用，`hit()` 里加点击区域。
 4. `public/i18n.js` 每种语言加 `a_flower`、`mine_flower`、`full_flower` 等词条。`npm test` 会检查有没有漏。

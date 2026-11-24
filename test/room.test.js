@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Room, utcDay } from '../shared/room.js';
-import { SEATS, GRACE_MS, ACTIONS } from '../shared/rules.js';
+import { Room, utcDay, walkable, clearPath, findPath, approachPoint, nearObject } from '../shared/room.js';
+import { SEATS, GRACE_MS, ACTIONS, WORLD, WALK_SPEED, MOVE_PER_SEC, NAME_ADJ, NAME_NOUN } from '../shared/rules.js';
 
 function setup(start = Date.UTC(2026, 10, 24, 10, 0, 0)) {
   const clock = { t: start };
@@ -11,6 +11,19 @@ function setup(start = Date.UTC(2026, 10, 24, 10, 0, 0)) {
   const tok = (i) => ('token' + String(i).padStart(4, '0') + 'xxxxxxxxxx');
   return { room, clock, tok };
 }
+
+// 真的走过去：按寻路拆成直线段，一段一段 move，时钟跟着走路时间前进
+function walkTo(room, clock, id, target) {
+  const path = findPath(room.where(id), target);
+  assert.ok(path, `走不到 ${JSON.stringify(target)}`);
+  for (const leg of path) {
+    const from = room.where(id);
+    const r = room.move(id, leg.x, leg.z);
+    assert.equal(r.events.at(-1)?.a, 'move', `这一段被拒绝：${JSON.stringify(r.reply)}`);
+    clock.t += Math.ceil((Math.hypot(leg.x - from.x, leg.z - from.z) / WALK_SPEED) * 1000) + 300;
+  }
+}
+const goNear = (room, clock, id, key) => walkTo(room, clock, id, approachPoint(key, room.where(id)));
 
 test('入座、满员、无效 token', () => {
   const { room, tok } = setup();
@@ -61,6 +74,7 @@ test('冷却有 1 秒容差', () => {
 test('全寺只有一口钟：别人刚敲过，要等', () => {
   const { room, clock, tok } = setup();
   const a = room.join(tok(1)).person, b = room.join(tok(2)).person;
+  goNear(room, clock, a.id, 'bell'); goNear(room, clock, b.id, 'bell');
   assert.equal(room.act(a.id, 'bell').events[0].a, 'bell');
   assert.equal(room.act(b.id, 'bell').reply[0].reason, 'room');
   clock.t += ACTIONS.bell.roomCooldown;
@@ -70,6 +84,7 @@ test('全寺只有一口钟：别人刚敲过，要等', () => {
 test('供奉物：每人同时一份，到时间熄灭，满了如实拒绝', () => {
   const { room, clock, tok } = setup();
   const a = room.join(tok(1)).person;
+  goNear(room, clock, a.id, 'lampstand');
   const e = room.act(a.id, 'lamp').events[0];
   assert.equal(e.a, 'lamp');
   clock.t += ACTIONS.lamp.cooldown;
@@ -80,6 +95,7 @@ test('供奉物：每人同时一份，到时间熄灭，满了如实拒绝', ()
   // 灯位全满
   room.offerings.lamp = Array.from({ length: ACTIONS.lamp.slots }, (_, s) => ({ id: 'x' + s, slot: s, at: clock.t, by: 'other' }));
   const b = room.join(tok(2)).person;
+  goNear(room, clock, b.id, 'lampstand');
   assert.equal(room.act(b.id, 'lamp').reply[0].reason, 'full');
 });
 
@@ -123,8 +139,10 @@ test('不存在的动作、离线的人、原型链上的名字都被忽略', ()
 test('存档与重启：所有人先算暂离，宽限期内能回原座位', () => {
   const { room, clock, tok } = setup();
   const a = room.join(tok(1)).person;
+  goNear(room, clock, a.id, 'burner');
+  const spot = room.where(a.id);
   room.setState(a.id, { sitting: true });
-  room.act(a.id, 'incense');
+  assert.equal(room.act(a.id, 'incense').events[0].a, 'incense');
   const saved = JSON.parse(JSON.stringify(room.toJSON()));
   const r2 = new Room({ now: () => clock.t + 5000 });
   r2.restore(saved);
@@ -134,4 +152,150 @@ test('存档与重启：所有人先算暂离，宽限期内能回原座位', ()
   assert.ok(back.resumed);
   assert.equal(back.person.seat, a.seat);
   assert.equal(back.person.sitting, true);
+  assert.deepEqual(r2.where(a.id), spot); // 位置和名字也保留
+  assert.equal(back.person.n, a.n);
+});
+
+// ---------- 位置、移动、可走范围 ----------
+
+test('入寺：在山门内侧出现；名字编号在寺中不重复；快照里有位置和目的地', () => {
+  const { room, tok } = setup();
+  const names = new Set();
+  for (let i = 0; i < SEATS; i++) {
+    const p = room.join(tok(i)).person;
+    assert.ok(walkable(p.x, p.z));
+    assert.ok(Math.hypot(p.x - WORLD.spawn.x, p.z - WORLD.spawn.z) <= WORLD.spawn.r * Math.SQRT2 + 0.01);
+    assert.ok(Number.isInteger(p.n) && p.n >= 0 && p.n < NAME_ADJ * NAME_NOUN);
+    names.add(p.n);
+  }
+  assert.equal(names.size, SEATS);
+  const me = room.snapshot('x').people[0];
+  for (const k of ['x', 'z', 'dx', 'dz', 'n']) assert.equal(typeof me[k], 'number', k);
+});
+
+test('移动：只广播目的地；位置由服务器按速度补出来；到了就停', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  const from = room.where(a.id), to = { x: from.x, z: Math.round((from.z - 4.8) * 100) / 100 };
+  const r = room.move(a.id, to.x, to.z);
+  assert.deepEqual(r.events, [{ t: 'ev', a: 'move', id: a.id, x: to.x, z: to.z }]);
+  clock.t += 1000; // 走了 WALK_SPEED 米
+  const mid = room.where(a.id);
+  assert.ok(Math.abs(mid.z - (from.z - WALK_SPEED)) < 1e-9 && Math.abs(mid.x - from.x) < 1e-9);
+  const pub = room.snapshot(a.id).people[0];
+  assert.deepEqual([pub.dx, pub.dz], [to.x, to.z]);
+  clock.t += 10_000;
+  assert.deepEqual(room.where(a.id), to);
+  // 中途改方向：从此刻的位置出发
+  room.move(a.id, to.x + 3, to.z);
+  clock.t += 500;
+  assert.ok(Math.abs(room.where(a.id).x - (to.x + WALK_SPEED / 2)) < 1e-9);
+});
+
+test('可走范围：墙外、建筑、水池里去不了；直线穿过建筑会被拒，并告诉你实际位置', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  const here = room.where(a.id);
+  const bad = [[0, -12], [20, 0], [0, 30], [-8, 11], [9, 7], [0, 3], [-9, 3], [-5, -5], [NaN, 0], ['1', 2], [Infinity, 1]];
+  for (const [x, z] of bad) {
+    const r = room.move(a.id, x, z);
+    assert.equal(r.events.length, 0, `${x},${z}`);
+    assert.deepEqual(r.reply[0], { t: 'no', a: 'move', reason: 'blocked', x: here.x, z: here.z });
+    clock.t += 300;
+  }
+  // 从山门直线走到大殿前会穿过香炉：要绕
+  walkTo(room, clock, a.id, { x: 0, z: 6 });
+  assert.equal(room.move(a.id, 0, 0).reply[0]?.reason, 'blocked');
+  const path = findPath(room.where(a.id), { x: 0, z: 0 });
+  assert.ok(path.length >= 2);
+  walkTo(room, clock, a.id, { x: 0, z: 0 });
+  assert.deepEqual(room.where(a.id), { x: 0, z: 0 });
+});
+
+test('寻路：庭院里任意两个能站的点都走得到，而且每一段服务器都会接受', () => {
+  let seed = 7; const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const [x0, x1] = [-14, 14], [z0, z1] = [-9, 22];
+  let n = 0;
+  while (n < 150) {
+    const a = { x: x0 + R() * (x1 - x0), z: z0 + R() * (z1 - z0) }, b = { x: x0 + R() * (x1 - x0), z: z0 + R() * (z1 - z0) };
+    if (!walkable(a.x, a.z) || !walkable(b.x, b.z)) continue;
+    n++;
+    const path = findPath(a, b);
+    assert.ok(path, `${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+    let prev = a; for (const q of path) { assert.ok(clearPath(prev, q)); prev = q; }
+    assert.deepEqual(path.at(-1), b);
+  }
+  assert.equal(findPath({ x: 0, z: 14 }, { x: 9, z: 7 }), null); // 钟楼里面站不了
+});
+
+test('移动消息：任意 1 秒内最多 4 次', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  const go = (i) => room.move(a.id, (i % 2 ? 0.5 : -0.5), 14);
+  for (let i = 0; i < MOVE_PER_SEC; i++) { assert.equal(go(i).events.length, 1); clock.t += 100; }
+  const no = go(9).reply[0];
+  assert.equal(no.reason, 'rate');
+  assert.ok(no.wait > 0 && no.wait <= 1000);
+  clock.t += no.wait;
+  assert.equal(go(10).events.length, 1);
+});
+
+test('上香、敲钟、点灯：要走到物件旁边，由服务器检查距离', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  for (const a2 of ['incense', 'bell', 'lamp']) assert.equal(room.act(a.id, a2).reply[0].reason, 'far', a2);
+  for (const [act, key] of [['incense', 'burner'], ['bell', 'bell'], ['lamp', 'lampstand']]) {
+    goNear(room, clock, a.id, key);
+    assert.ok(nearObject(key, room.where(a.id)));
+    assert.equal(room.act(a.id, act).events[0]?.a, act, act);
+  }
+  // 还没走到（服务器补出的位置还在半路）就不行
+  const b = room.join(tok(2)).person;
+  const path = findPath(room.where(b.id), approachPoint('burner', room.where(b.id)));
+  room.move(b.id, path[0].x, path[0].z);
+  clock.t += 200;
+  assert.equal(room.act(b.id, 'incense').reply[0].reason, 'far');
+  // 在原地就能做的动作不检查距离
+  for (const g of ['worship', 'gassho', 'muyu']) assert.equal(room.act(b.id, g).events[0]?.a, g);
+});
+
+test('合掌、木鱼：是 gesture，广播给大家，有冷却', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  for (const g of ['gassho', 'muyu']) {
+    assert.equal(ACTIONS[g].kind, 'gesture');
+    assert.deepEqual(room.act(a.id, g).events, [{ t: 'ev', a: g, by: a.id }]);
+    assert.equal(room.act(a.id, g).reply[0].reason, 'cooldown');
+  }
+  clock.t += Math.max(ACTIONS.gassho.cooldown, ACTIONS.muyu.cooldown);
+  assert.equal(room.act(a.id, 'muyu').events.length, 1);
+});
+
+test('静坐：坐下就停在原地；静坐中移动 = 起身', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  const from = room.where(a.id);
+  room.move(a.id, from.x, from.z - 4);
+  clock.t += 500;
+  const ev = room.setState(a.id, { sitting: true }).events;
+  assert.deepEqual(ev.map((e) => e.a), ['move', 'state']);
+  assert.ok(Math.abs(ev[0].z - (from.z - WALK_SPEED / 2)) < 0.01);
+  clock.t += 5000;
+  assert.deepEqual(room.where(a.id), { x: ev[0].x, z: ev[0].z }); // 没有继续往前走
+  const up = room.move(a.id, from.x, from.z).events;
+  assert.deepEqual(up.map((e) => e.a), ['state', 'move']);
+  assert.equal(up[0].sitting, false);
+});
+
+test('旧存档（v1，没有位置和名字）也能读；坏位置放回山门内', () => {
+  const { room, clock, tok } = setup();
+  const r = new Room({ now: () => clock.t });
+  r.restore({ v: 1, people: [{ id: 'aaaa1111', token: tok(1), seat: 3, color: 2, sitting: true }], offerings: {}, beads: { day: utcDay(clock.t), total: 5 } });
+  room.restore({ v: 2, people: [{ id: 'bbbb2222', token: tok(2), seat: 4, color: 1, n: 7, sitting: false, x: 9, z: 7 }] });
+  const p = r.join(tok(1)).person;
+  assert.equal(p.seat, 3);
+  assert.ok(walkable(p.x, p.z) && Number.isInteger(p.n));
+  const q = room.join(tok(2)).person;
+  assert.equal(q.n, 7);
+  assert.ok(walkable(q.x, q.z)); // (9, 7) 在钟楼里，被放回山门内
 });

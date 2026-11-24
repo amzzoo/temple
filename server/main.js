@@ -46,7 +46,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const ROUTES = {
   '/': 'public/index.html', '/index.html': 'public/index.html',
   '/app.js': 'public/app.js', '/scene.js': 'public/scene.js', '/audio.js': 'public/audio.js',
-  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js',
+  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
 };
@@ -205,6 +205,13 @@ export function start(opts = {}) {
     const id = c.person.id;
     if (m.t === 'do') {
       const r = room.act(id, m.a, m);
+      for (const x of r.reply) send(c, x);
+      broadcast(r.events);
+      if (r.events.length) save();
+      return;
+    }
+    if (m.t === 'move') { // 只同步目的地；能不能走由 room.move 判断
+      const r = room.move(id, m.x, m.z);
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
       if (r.events.length) save();
