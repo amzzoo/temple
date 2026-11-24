@@ -69,7 +69,7 @@ if ($Stop) {
   exit 0
 }
 if ($Done) {
-  $left = @(ReadLines $PendingFile | Where-Object { -not $_.Contains($Done) })
+  $left = @(ReadLines $PendingFile | Where-Object { ($_ -split "`t")[2] -ne $Done })   # 只比对链接那一栏，要完全相同
   [IO.File]::WriteAllText($PendingFile, $(if ($left.Count) { ($left -join "`n") + "`n" } else { '' }), $Utf8)
   Write-Output "剩下 $($left.Count) 件"
   exit 0
@@ -79,14 +79,14 @@ function Get-GhJson([string[]]$ghArgs) {
   $out = & gh @ghArgs 2>&1
   if ($LASTEXITCODE -ne 0) { throw "gh $($ghArgs[0..1] -join ' ') 失败：$(Short ($out -join ' '))" }
   $j = ($out -join "`n") | ConvertFrom-Json
-  $j | ForEach-Object { $_ }   # PowerShell 5.1 把整个数组当成一件输出，这里拆开
+  $j | ForEach-Object { $_ }   # PowerShell 5.1 把整个数组当成一件输出，这里拆开（--slurp 的每一页也会顺带拆开）
 }
 
 $Query = @'
 query($owner: String!, $name: String!, $label: String!) {
   repository(owner: $owner, name: $name) {
-    pullRequests(states: OPEN, first: 50) { nodes {
-      number title url
+    pullRequests(states: [OPEN, CLOSED, MERGED], first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes {
+      number title url state
       reviews(last: 30) { nodes { id state body url } }
       commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 30) { nodes {
         __typename
@@ -122,7 +122,8 @@ function Check($seen, [bool]$baseline) {
       if (-not $rv.body -and $rv.state -eq 'COMMENTED') { continue }   # 只是行内评论的外壳，行内评论另外报告
       & $add "review:$($rv.id)" 'review' $rv.url "PR #$($pr.number) $($rv.state) $($rv.body)"
     }
-    # 1. Claude Code 的 PR：CI 失败
+    # 1. Claude Code 的 PR：CI 失败（只看还开着的）
+    if ($pr.state -ne 'OPEN') { continue }
     foreach ($c in $pr.commits.nodes) {
       foreach ($x in $c.commit.statusCheckRollup.contexts.nodes) {
         $bad = if ($x.__typename -eq 'CheckRun') { $x.conclusion -in @('FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE') } else { $x.state -in @('FAILURE', 'ERROR') }
@@ -142,7 +143,8 @@ function Check($seen, [bool]$baseline) {
   # 1 + 2. 新留言（Issue 和 PR 的对话区），以及 PR 的行内评论
   if (-not $baseline) {
     $since = [DateTime]::Parse($seen.since).ToUniversalTime().AddMinutes(-2).ToString('yyyy-MM-ddTHH:mm:ssZ')
-    $comments = @(Get-GhJson @('api', "repos/$Repo/issues/comments?since=$since&per_page=100"))
+    # --paginate --slurp：一次拿完所有页，才推进 since（停机很久也不会漏）
+    $comments = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$Repo/issues/comments?since=$since&per_page=100"))
     foreach ($cm in $comments) {
       $num = ($cm.issue_url -split '/')[-1]
       # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
@@ -150,7 +152,7 @@ function Check($seen, [bool]$baseline) {
       if ($cm.body -match $ToMe) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
       if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
     }
-    $inline = @(Get-GhJson @('api', "repos/$Repo/pulls/comments?since=$since&per_page=100"))
+    $inline = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$Repo/pulls/comments?since=$since&per_page=100"))
     foreach ($cm in $inline) {
       $num = ($cm.pull_request_url -split '/')[-1]
       if ($cm.body -match $ToMe -or ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix))) {
