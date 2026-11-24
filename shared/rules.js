@@ -57,16 +57,23 @@ export const NAME_NOUN = 16;
 // reach: 有目标的动作（鞠躬），离目标几米内才能做（服务器检查距离，加 REACH_SLACK 容差）
 // dur:  这个人做这个动作的动画有多长（毫秒）。这段时间内，快照和 join 里的人会带上 act{a, t0, to?}，
 //       后进来的人从正确的进度开始播放（例如三拜已经拜到第二下）。
+// ui: 界面信息，一处定义、三处使用（动作栏、快捷键、斜杠命令）
+//     icon 图标名；key 默认快捷键（访客可以在本机改）；slash 英文斜杠命令，各种语言都能用。
+//     各语言自己的斜杠别名在 i18n.js 的 sl_动作名（用 | 分开）。
 // 新增一种供奉物 = 在这里加一行 + 画面里画它 + i18n.js 加词条。
 export const ACTIONS = {
-  incense: { kind: 'offering', cooldown: 30_000, ttl: 10 * 60_000, slots: SEATS, perPerson: 1, near: 'burner', dur: 3_000 },
-  lamp:    { kind: 'offering', cooldown: 60_000, ttl: 60 * 60_000, slots: 60, perPerson: 1, near: 'lampstand', dur: 2_500 },
-  bell:    { kind: 'gesture',  cooldown: 15_000, roomCooldown: 8_000, near: 'bell', dur: 2_000 },
-  worship: { kind: 'gesture',  cooldown: 10_000, dur: 6_000 },   // 三拜
-  gassho:  { kind: 'gesture',  cooldown: 3_000, dur: 2_500 },    // 合掌
-  muyu:    { kind: 'gesture',  cooldown: 5_000, dur: 4_000 },    // 敲木鱼（一次是一小段）
-  bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000, reach: 4, dur: 1_900 }, // reach：离对方几米内才能鞠躬
-  beads:   { kind: 'counter',  maxPerSec: 8, burst: 80 },
+  incense: { kind: 'offering', cooldown: 30_000, ttl: 10 * 60_000, slots: SEATS, perPerson: 1, near: 'burner', dur: 3_000, ui: { icon: 'incense', key: '1', slash: ['incense', 'offer'] } },
+  bell:    { kind: 'gesture',  cooldown: 15_000, roomCooldown: 8_000, near: 'bell', dur: 2_000, ui: { icon: 'bell', key: '2', slash: ['bell', 'ring'] } },
+  worship: { kind: 'gesture',  cooldown: 10_000, dur: 6_000, ui: { icon: 'worship', key: '3', slash: ['worship', 'prostrate'] } },   // 三拜
+  gassho:  { kind: 'gesture',  cooldown: 3_000, dur: 2_500, ui: { icon: 'gassho', key: '4', slash: ['gassho', 'palms'] } },   // 合掌
+  muyu:    { kind: 'gesture',  cooldown: 5_000, dur: 4_000, ui: { icon: 'muyu', key: '5', slash: ['muyu', 'woodenfish'] } }, // 敲木鱼（一次是一小段）
+  bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000, reach: 4, dur: 1_900, ui: { icon: 'bow', key: '6', slash: ['bow'] } }, // reach：离对方几米内才能鞠躬
+  beads:   { kind: 'counter',  maxPerSec: 8, burst: 80, ui: { icon: 'beads', key: '7', slash: ['beads'] } },
+  lamp:    { kind: 'offering', cooldown: 60_000, ttl: 60 * 60_000, slots: 60, perPerson: 1, near: 'lampstand', dur: 2_500, ui: { icon: 'lamp', key: '8', slash: ['lamp', 'light'] } },
+};
+// 静坐是"状态"（state.sitting），不是动作，但也要有快捷键和斜杠命令
+export const UI_ONLY = {
+  sit: { ui: { icon: 'sit', key: '9', slash: ['sit', 'meditate'] } },
 };
 
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴

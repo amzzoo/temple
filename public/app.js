@@ -6,6 +6,7 @@ import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js'
 import { Sound } from './audio.js';
 import { createScene } from './scene.js';
 import { createWalker } from './walk.js';
+import { parseCommand, keyMap, actionForKey, aliases, COMMANDS } from './commands.js';
 import { posAt, approachPerson } from './shared/room.js';
 
 const $ = (s) => document.querySelector(s);
@@ -108,6 +109,9 @@ const Act = {
   beads: () => Beads.open(),
   lamp: () => { if (!canAct()) return toast(t('offline_act')); if (cool('lamp')) return toast(t('slow_lamp')); openOv('#ovLamp'); setTimeout(() => $('#wish').focus(), 50); },
   sit: () => { if (!Med.on) openOv('#ovSit'); },
+  gassho: () => doAct('gassho'),
+  muyu: () => doAct('muyu'),
+  bow: () => (Sel.p ? bowTo(Sel.p.id) : toast(t('pick_first'))),
 };
 document.querySelectorAll('#bar button').forEach((b) => b.addEventListener('click', () => { Sound.init(); hidePop(); Act[b.dataset.act](); }));
 const openOv = (s) => $(s).classList.add('on');
@@ -249,9 +253,35 @@ addEventListener('keydown', (e) => {
   // 只有焦点在页面本身或画布上时才用 Tab 选人；焦点在按钮、输入框、菜单里时 Tab 照常移动焦点
   const onScene = e.target === document.body || e.target === document.documentElement || e.target.id === 'scene';
   if (!scene.FX.entered || document.querySelector('.ov.on') || !onScene) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Tab') { if (tabSelect(e.shiftKey)) e.preventDefault(); }
   else if (e.code === 'Enter' && Sel.p) { e.preventDefault(); const p = Sel.p; hidePop(); bowTo(p.id); }
+  else if (e.code === 'Enter' || e.key === '/') { e.preventDefault(); Cmd.open(e.key === '/' ? '/' : ''); }
+  else { const a = actionForKey(Cmd.keys, e.key); if (a) { e.preventDefault(); Sound.init(); Act[a](); } }
 });
+
+// ---------- 命令输入框：只接受 / 开头的动作命令。这里没有聊天：输入的文字从不发送给任何人 ----------
+const Cmd = {
+  keys: keyMap(store.get('js_keys', {})),
+  open(prefix) { const f = $('#cmdBox'), i = $('#cmd'); f.classList.add('on'); i.value = prefix; i.focus(); },
+  close() { $('#cmdBox').classList.remove('on'); $('#cmd').value = ''; $('#cmd').blur(); },
+  run(text) {
+    const r = parseCommand(text, LANG);
+    if (r.error === 'chat') return toast(t('no_chat'));
+    if (r.error === 'unknown') return toast(t('cmd_unknown', { c: r.c }));
+    if (r.error === 'badkey') return toast(t('key_bad'));
+    if (r.a === 'help') return toast(t('cmd_help', { list: Object.keys(COMMANDS).map((a) => '/' + aliases(LANG, a)[0] + (this.keys[a] ? ` (${this.keys[a]})` : '')).join('  ') }), 9000);
+    if (r.a === 'key') {
+      const custom = { ...store.get('js_keys', {}), [r.target]: r.key };
+      store.set('js_keys', custom); this.keys = keyMap(custom); applyLang();
+      return toast(t('key_set', { a: t('a_' + r.target), k: r.key.toUpperCase() }));
+    }
+    Sound.init(); Act[r.a]();
+  },
+};
+$('#cmdBox').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#cmd').value; Cmd.close(); Cmd.run(v); });
+$('#cmd').addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.stopPropagation(); Cmd.close(); } });
+$('#cmd').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('#cmd')) $('#cmdBox').classList.remove('on'); }, 150));
 
 // ---------- 顶部按钮 ----------
 function updSoundBtn() {
@@ -294,7 +324,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-ph]').forEach((e) => { e.placeholder = t(e.dataset.i18nPh); });
   document.querySelectorAll('[data-i18n-title]').forEach((e) => { e.title = t(e.dataset.i18nTitle); e.setAttribute('aria-label', e.title); });
   document.querySelectorAll('[data-i18n-label]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.i18nLabel)));
-  document.querySelectorAll('#bar button').forEach((b) => b.setAttribute('aria-label', t('a_' + b.dataset.act)));
+  document.querySelectorAll('#bar button').forEach((b) => { const k = Cmd.keys[b.dataset.act]; b.setAttribute('aria-label', t('a_' + b.dataset.act)); b.title = t('a_' + b.dataset.act) + (k ? ` (${k.toUpperCase()})` : ''); if (k) b.setAttribute('aria-keyshortcuts', k); else b.removeAttribute('aria-keyshortcuts'); });
   document.querySelectorAll('#ovSit .chips button').forEach((b) => { b.textContent = t('min', { n: b.dataset.min }); });
   document.title = t('name');
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
@@ -379,6 +409,7 @@ function ev(m) {
     case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } if (m.away) chaseLost(m.id, 'away_target'); break; }
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
+    case 'gassho': case 'muyu': if (m.by === me) toast(t('did_' + m.a)); break; // 2D 版没有这两个动画（3D 版做），服务器确认后给自己一个提示
     case 'worship': {
       if (m.by === me) [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
       break;
