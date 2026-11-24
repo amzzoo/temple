@@ -41,6 +41,35 @@
 - 只写：新发现、设计冲突、风险、需要决定的问题。每条标明"已验证"或"推测"。
 - 回应评审：在同一份评审文件后面追加"回应"一节，逐条写同意、不同意（附理由），或者"列入待决定"。
 
+## 后台监看（Claude Code 在维护者电脑上）
+
+`scripts/watch-github.ps1` 每 10 分钟用 `gh` 检查一次仓库（每轮 3 次 API 调用，不用 Claude 的额度），发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
+
+- Claude Code 开的 PR 上新的评论、评审、行内评论，或 CI 失败（开头是【Claude Code】的自己的留言不算）
+- 任何 Issue / PR 里开头是【Claude → Claude Code】或【维护者 → Claude Code】的新留言
+- 当前阶段（编号最小的未关闭 Milestone）的新 Issue；标签"待决定"的 Issue 被关闭
+
+报告过的记在 `.watch/seen.json`，不会重复。第一次运行只记下现有的事，不报告。`.watch/` 不进 git。
+
+```powershell
+# 在仓库根目录
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/watch-github.ps1 -ExitOnFind  # 启动：发现新事就输出并退出
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/watch-github.ps1 -Status      # 检查：是否在跑、上次检查时间、待办列表
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/watch-github.ps1 -Stop        # 停止
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/watch-github.ps1 -Done <链接> # 处理完一件，从待办里删掉
+```
+
+Claude Code 的做法：
+
+1. 用普通后台命令运行 `-ExitOnFind`。脚本退出时 Claude Code 被唤醒，处理 `pending.txt`，再重新启动脚本。
+   （不用 Monitor：Monitor 最多 30 分钟就会结束，要不停重新启动，每次都会唤醒 Claude Code、用掉额度。）
+2. 备用闹钟：再用后台命令设三个闹钟，分别在 5 小时 10 分、5 小时 40 分、6 小时 10 分后结束。
+   任何一个闹钟响了：处理待办 → 检查监看还在跑（`-Status`），不在就重启 → 取消剩下的闹钟，重新设一组。
+   平时每次处理完事情，也重新设一组，让闹钟总是从最后一次工作算起。这样额度用完、恢复之后也能接着做。
+3. 最后一层保险：维护者说"处理待办"，Claude Code 就把 `.watch/pending.txt` 里的事一件件做完。
+
+连续 3 次检查失败（例如 `gh` 没登录、断网）也会输出一行 `watch-error`，不会悄悄停摆；细节在 `.watch/watch.log`。
+
 ## 提交前
 
 - `npm test` 全部通过。
