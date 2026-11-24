@@ -148,7 +148,16 @@ export class Room {
   // x, z 是此刻的位置，dx, dz 是目的地：画面从 (x, z) 按 WALK_SPEED 走向 (dx, dz)
   pub(p) {
     const c = posAt(p, this.now());
-    return { id: p.id, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, away: p.away || !p.online, x: r2(c.x), z: r2(c.z), dx: p.dx, dz: p.dz };
+    const o = { id: p.id, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, away: p.away || !p.online, x: r2(c.x), z: r2(c.z), dx: p.dx, dz: p.dz };
+    const act = this.actOf(p);
+    if (act) o.act = act;
+    return o;
+  }
+  // 进行中的动作：{a, t0, to?}（t0 是服务器时间）；动画已经结束、或之后走动了，就没有
+  actOf(p) {
+    const k = p.act; if (!k) return null;
+    if (this.now() - k.t0 >= ACTIONS[k.a].dur) { p.act = null; return null; }
+    return k;
   }
   presentCount() { let n = 0; for (const p of this.people.values()) if (p.online) n++; return n; }
   where(id) { const p = this.people.get(id); return p ? posAt(p, this.now()) : null; }
@@ -269,6 +278,7 @@ export class Room {
     if (!clearPath(cur, to)) return no('blocked');
     p.moves.push(t);
     p.x = cur.x; p.z = cur.z; p.dx = to.x; p.dz = to.z; p.mt = t;
+    p.act = null; // 一走动，进行中的动作就结束了
     const events = [];
     if (p.sitting) { p.sitting = false; events.push(this.stateEv(p)); }
     events.push(this.moveEv(p));
@@ -322,12 +332,14 @@ export class Room {
       const item = { id: randomId(this.rand), slot: free[(this.rand() * free.length) | 0], at: t, by: id };
       list.push(item);
       p.last[a] = t; if (r.roomCooldown) this.roomLast[a] = t;
-      return { events: [{ t: 'ev', a, item }], reply: [] };
+      if (r.dur) p.act = { a, t0: t };
+      return { events: [{ t: 'ev', a, item, t0: t }], reply: [] };
     }
 
     // gesture
     p.last[a] = t; if (r.roomCooldown) this.roomLast[a] = t;
-    const ev = { t: 'ev', a, by: id };
+    if (r.dur) p.act = to ? { a, t0: t, to } : { a, t0: t };
+    const ev = { t: 'ev', a, by: id, t0: t }; // t0：服务器时间，画面据此算动画进度（和快照里的 act.t0 同一个基准）
     if (to) { ev.to = to; ev.back = back; }
     return { events: [ev], reply: [] };
   }

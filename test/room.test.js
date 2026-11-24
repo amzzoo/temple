@@ -277,12 +277,67 @@ test('鞠躬：离对方超过 reach 米，服务器回 far；走到旁边就可
   assert.equal(room.act(b.id, 'bow', { to: a.id }).reply[0].reason, 'far');
 });
 
+test('快照和 join 带上进行中的动作 act{a, t0}：后进来的人从正确的进度开始', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person, b = room.join(tok(2)).person;
+  const t0 = clock.t;
+  room.act(a.id, 'worship');
+  clock.t += 2500; // 三拜拜到第二下
+  const c = room.join(tok(3));
+  const snapA = room.snapshot(c.person.id).people.find((p) => p.id === a.id);
+  assert.deepEqual(snapA.act, { a: 'worship', t0 });
+  assert.equal(room.snapshot('x').now - snapA.act.t0, 2500);
+  assert.equal(room.snapshot('x').people.find((p) => p.id === b.id).act, undefined); // 没在做动作的人没有 act
+  // 鞠躬带上对象
+  room.act(b.id, 'bow', { to: a.id });
+  assert.deepEqual(room.snapshot('x').people.find((p) => p.id === b.id).act, { a: 'bow', t0: clock.t, to: a.id });
+  // 动画结束就没有了（时间只往前走）
+  clock.t = t0 + ACTIONS.worship.dur;
+  assert.equal(room.snapshot('x').people.find((p) => p.id === a.id).act, undefined);
+  // join 事件里也有：断线重连回来的人还在敲木鱼
+  const d = room.join(tok(4));
+  room.act(d.person.id, 'muyu');
+  room.disconnect(d.person.id);
+  const back = room.join(tok(4));
+  assert.equal(back.resumed, true);
+  assert.equal(room.pub(back.person).act.a, 'muyu');
+  const e = room.join(tok(5));
+  assert.ok(!('act' in e.events[0].p));
+});
+
+test('进行中的动作：供奉物也算；一走动就结束；被拒绝的动作、念珠不产生 act', () => {
+  const { room, clock, tok } = setup();
+  const c = room.join(tok(1)).person, b = room.join(tok(2)).person;
+  walkTo(room, clock, c.id, approachPoint('burner', room.where(c.id)));
+  room.act(c.id, 'incense');
+  assert.equal(room.snapshot('x').people.find((p) => p.id === c.id).act.a, 'incense');
+  room.act(b.id, 'gassho');
+  room.move(b.id, room.where(b.id).x, room.where(b.id).z - 1);
+  assert.equal(room.snapshot('x').people.find((p) => p.id === b.id).act, undefined);
+  assert.equal(room.act(b.id, 'bell').reply[0].reason, 'far');
+  room.act(b.id, 'beads', { n: 3 });
+  assert.equal(room.snapshot('x').people.find((p) => p.id === b.id).act, undefined);
+});
+
+test('每人同一时间只有一个进行中的动作：三拜到一半就合掌，快照里是合掌；事件带服务器时间 t0', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person, b = room.join(tok(2)).person;
+  const w = room.act(a.id, 'worship');
+  assert.equal(w.events[0].t0, clock.t); // 实时事件和快照用同一个时间基准
+  clock.t += 1000;
+  const g = room.act(a.id, 'gassho');
+  assert.equal(g.events[0].t0, clock.t);
+  assert.deepEqual(room.snapshot('x').people.find((p) => p.id === a.id).act, { a: 'gassho', t0: clock.t });
+  const bw = room.act(b.id, 'bow', { to: a.id });
+  assert.equal(bw.events[0].t0, clock.t);
+});
+
 test('合掌、木鱼：是 gesture，广播给大家，有冷却', () => {
   const { room, clock, tok } = setup();
   const a = room.join(tok(1)).person;
   for (const g of ['gassho', 'muyu']) {
     assert.equal(ACTIONS[g].kind, 'gesture');
-    assert.deepEqual(room.act(a.id, g).events, [{ t: 'ev', a: g, by: a.id }]);
+    assert.deepEqual(room.act(a.id, g).events, [{ t: 'ev', a: g, by: a.id, t0: clock.t }]);
     assert.equal(room.act(a.id, g).reply[0].reason, 'cooldown');
   }
   clock.t += Math.max(ACTIONS.gassho.cooldown, ACTIONS.muyu.cooldown);

@@ -101,6 +101,21 @@ test('移动：大家收到目的地；走不进去的地方被拒绝，并告�
   a.ws.close(); b.ws.close();
 });
 
+test('后进来的人在快照里看到别人正在做的动作（act 带服务器开始时间）', async () => {
+  const a = client();
+  const sa = await a.next((m) => m.t === 'snapshot');
+  a.send({ t: 'do', a: 'worship' });
+  const ev = await a.next((m) => m.t === 'ev' && m.a === 'worship');
+  await sleep(300);
+  const b = client();
+  const sb = await b.next((m) => m.t === 'snapshot');
+  const pa = sb.people.find((p) => p.id === sa.you);
+  assert.equal(pa.act.a, 'worship');
+  assert.ok(sb.now - pa.act.t0 >= 300 && sb.now - pa.act.t0 < 3000, `进度 ${sb.now - pa.act.t0} 毫秒`);
+  assert.ok(ev);
+  a.ws.close(); b.ws.close();
+});
+
 test('广播风暴：狂发消息的连接被断开，旁观者几乎收不到', async () => {
   const atk = client(), watcher = client();
   await atk.next((m) => m.t === 'snapshot'); await watcher.next((m) => m.t === 'snapshot');

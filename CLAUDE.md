@@ -37,7 +37,9 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 
 - 客户端 → 服务器：`hello{v, token}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
 - 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`bye{reason}`
-- 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
+- 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz, act?}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
+  `act{a, t0, to?}` 是进行中的动作（`t0` 是服务器时间，`ACTIONS[a].dur` 毫秒内有效，一走动就结束），后进来的人用快照的 `now - t0` 从正确的进度开始播放。
+  动作事件 `ev{a, by, t0, ...}`（供奉物是 `ev{a, item, t0}`）也带服务器时间 `t0`，实时事件和快照恢复用同一个时间基准。每人同一时间只有一个进行中的动作，新的取代旧的。
 - 移动只同步目的地：`ev{a:'move', id, x, z}`。服务器和各个画面都从各自"此刻的位置"按 `WALK_SPEED` 直线走过去。
   目的地要能站、直线不能穿过障碍（绕路由客户端拆成几段），任意 1 秒内最多 `MOVE_PER_SEC` 次；
   不行就回 `no{a:'move', reason:'blocked'|'rate', x, z}`，带上服务器认为的位置。静坐中移动 = 起身（先发 `ev:state`）。

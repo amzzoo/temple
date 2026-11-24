@@ -1,7 +1,7 @@
 // 静山寺 · 唯一的规则表
 // 服务器、浏览器（演示模式）、测试都读这一个文件。改规则只改这里。
 
-export const PROTOCOL = 3;          // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 4;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 50;            // 蒲团数 = 同时在寺最多人数
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -55,15 +55,17 @@ export const NAME_NOUN = 16;
 //   counter  计数：累加（念珠）
 // near: 要站在 WORLD.objects 里这个物件旁边才能做（服务器检查距离）
 // reach: 有目标的动作（鞠躬），离目标几米内才能做（服务器检查距离，加 REACH_SLACK 容差）
+// dur:  这个人做这个动作的动画有多长（毫秒）。这段时间内，快照和 join 里的人会带上 act{a, t0, to?}，
+//       后进来的人从正确的进度开始播放（例如三拜已经拜到第二下）。
 // 新增一种供奉物 = 在这里加一行 + 画面里画它 + i18n.js 加词条。
 export const ACTIONS = {
-  incense: { kind: 'offering', cooldown: 30_000, ttl: 10 * 60_000, slots: SEATS, perPerson: 1, near: 'burner' },
-  lamp:    { kind: 'offering', cooldown: 60_000, ttl: 60 * 60_000, slots: 60, perPerson: 1, near: 'lampstand' },
-  bell:    { kind: 'gesture',  cooldown: 15_000, roomCooldown: 8_000, near: 'bell' },
-  worship: { kind: 'gesture',  cooldown: 10_000 },
-  gassho:  { kind: 'gesture',  cooldown: 3_000 },   // 合掌
-  muyu:    { kind: 'gesture',  cooldown: 5_000 },   // 敲木鱼（一次是一小段）
-  bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000, reach: 4 }, // reach：离对方几米内才能鞠躬
+  incense: { kind: 'offering', cooldown: 30_000, ttl: 10 * 60_000, slots: SEATS, perPerson: 1, near: 'burner', dur: 3_000 },
+  lamp:    { kind: 'offering', cooldown: 60_000, ttl: 60 * 60_000, slots: 60, perPerson: 1, near: 'lampstand', dur: 2_500 },
+  bell:    { kind: 'gesture',  cooldown: 15_000, roomCooldown: 8_000, near: 'bell', dur: 2_000 },
+  worship: { kind: 'gesture',  cooldown: 10_000, dur: 6_000 },   // 三拜
+  gassho:  { kind: 'gesture',  cooldown: 3_000, dur: 2_500 },    // 合掌
+  muyu:    { kind: 'gesture',  cooldown: 5_000, dur: 4_000 },    // 敲木鱼（一次是一小段）
+  bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000, reach: 4, dur: 1_900 }, // reach：离对方几米内才能鞠躬
   beads:   { kind: 'counter',  maxPerSec: 8, burst: 80 },
 };
 
