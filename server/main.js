@@ -77,6 +77,8 @@ export function start(opts = {}) {
   const MAX_PER_IP = parseInt(env.MAX_PER_IP || '10', 10);
   const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const DATA_DIR = env.DATA_DIR || path.join(ROOT, 'data');
+  // QUIET：不往标准输出写（测试用。Node 22 的测试执行器和测试进程共用标准输出，服务器的日志会把它的消息弄乱）
+  const log = env.QUIET ? () => {} : (...a) => console.log(...a), warn = env.QUIET ? () => {} : (...a) => console.warn(...a);
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
   const NEAR_K = int(env.NEAR_K, NEAR.k), NEAR_K_EXIT = int(env.NEAR_K_EXIT, NEAR.exit), NEAR_MAX = int(env.NEAR_MAX, NEAR.max);
   const INTEREST_MS = int(env.INTEREST_MS, NEAR.everyMs), GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
@@ -85,7 +87,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR);
   // 座位数（= 同时在寺最多人数）照规则是 SEATS。LOADTEST_SEATS 只给本机压测用，正式环境不要设。
   const seats = int(env.LOADTEST_SEATS, SEATS);
-  if (seats !== SEATS) console.warn(`[压测] LOADTEST_SEATS=${seats}：座位数不是规则的 ${SEATS}。正式环境不要设这个变量。`);
+  if (seats !== SEATS) warn(`[压测] LOADTEST_SEATS=${seats}：座位数不是规则的 ${SEATS}。正式环境不要设这个变量。`);
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS) });
   const room = new Room({ seats });
   room.restore(store.load());
@@ -292,8 +294,7 @@ export function start(opts = {}) {
     return new Promise((r) => setTimeout(r, 300));
   }
 
-  // QUIET：测试用。Node 22 的测试执行器从子进程的 stdout 读结果，测试里直接印到 stdout 偶尔会让它解析失败
-  server.listen(PORT, HOST, () => env.QUIET || console.log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
+  server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
   return { server, room, stop };
 }
 

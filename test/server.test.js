@@ -263,7 +263,7 @@ test('慢连接：缓冲超过上限就断开（防止内存被撑爆），并�
 });
 
 test('/health：事件循环延迟、每秒收发消息数、发出字节数、太慢被断开的连接数、连接数、内存、CPU', async () => {
-  const s = start({ PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-h-')), METRICS_MS: '300' });
+  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-h-')), METRICS_MS: '300' });
   await new Promise((r) => s.server.once('listening', r));
   const saved = port; port = s.server.address().port;
   try {
@@ -284,7 +284,7 @@ test('/health：事件循环延迟、每秒收发消息数、发出字节数、�
 });
 
 test('LOADTEST_SEATS 只在压测时放宽座位数；默认照规则', async () => {
-  const s = start({ PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-s-')), LOADTEST_SEATS: '60' });
+  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-s-')), LOADTEST_SEATS: '60' });
   await new Promise((r) => s.server.once('listening', r));
   assert.equal(s.room.seats, 60);
   await s.stop();
