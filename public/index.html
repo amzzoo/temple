@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="静山寺">
+<meta name="description" content="静山寺 · Jingshan Temple — 山中一座安静的线上小寺，与大家静静同在。A quiet online mountain temple where people sit together in silence.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="静山寺 · Jingshan Temple">
+<meta property="og:description" content="山中一座安静的线上小寺，与大家静静同在。A quiet online mountain temple.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="scene.js">
+<link rel="modulepreload" href="audio.js">
+<link rel="modulepreload" href="i18n.js">
+<link rel="modulepreload" href="shared/rules.js">
+<title>静山寺</title>
+<style>
+:root{--ink:#ece5d3;--ink2:rgba(236,229,211,.66);--ink3:rgba(236,229,211,.4);--gold:#e8b86a;--panel:rgba(12,16,20,.62);--line:rgba(236,229,211,.16);--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0f13;color:var(--ink);font-family:"Noto Serif SC","Source Han Serif SC","Source Han Serif CN","Songti SC","STSong","SimSun","Noto Serif CJK SC","Noto Serif TC","Noto Serif JP","Noto Serif KR","Noto Serif Thai","Noto Serif",serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(12px + var(--safe-t)) 16px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none;transition:opacity 1.6s}
+#top>*{pointer-events:auto}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;text-shadow:0 1px 8px rgba(0,0,0,.45)}.brand .name{white-space:nowrap}.brand .sub{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.brand .name{font-size:20px;letter-spacing:.32em}
+#shichen{font-size:13px;color:var(--ink2);letter-spacing:.12em}
+.right{display:flex;align-items:center;gap:8px;flex:none}
+#online{font-size:12.5px;color:var(--ink2);letter-spacing:.08em;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.ic{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;font-size:13px;color:var(--ink2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ic:hover{color:var(--ink)}
+#banner{position:fixed;left:0;right:0;top:calc(74px + var(--safe-t));display:none;justify-content:center;pointer-events:none;z-index:2}#banner.on{display:flex}#banner>span{pointer-events:auto;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);padding:8px 16px;border-radius:12px;background:rgba(12,16,20,.78);border:1px solid var(--line);font-size:13.5px;color:var(--ink);letter-spacing:.04em;text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}#banner.demo>span{border-color:rgba(232,184,106,.55);color:var(--gold)}#banner button{color:var(--gold);border:1px solid rgba(232,184,106,.45);border-radius:10px;padding:3px 12px;font-size:13px}
+body.off #bar button{opacity:.45}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--safe-b));display:flex;gap:4px;padding:6px;border-radius:22px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:opacity 1.6s,transform 1.6s;max-width:calc(100vw - 16px)}
+#bar button{position:relative;min-width:62px;padding:0 8px;white-space:nowrap;height:58px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--ink2);font-size:13px;letter-spacing:.1em;overflow:hidden}
+#bar button:hover{color:var(--ink);background:rgba(255,255,255,.04)}
+#bar button:active{transform:scale(.96)}
+#bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#bar .cd{position:absolute;left:0;bottom:0;height:2px;background:var(--gold);opacity:.7;width:0}
+#bar button.wait{color:var(--ink3)}
+#hint{position:fixed;left:0;right:0;bottom:calc(84px + var(--safe-b));text-align:center;font-size:12px;color:var(--ink3);letter-spacing:.1em;pointer-events:none;transition:opacity 2s}
+#toast{position:fixed;left:50%;bottom:calc(104px + var(--safe-b));transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-size:14px;letter-spacing:.06em;opacity:0;pointer-events:none;transition:opacity .6s;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);white-space:normal;text-align:center;width:max-content;max-width:calc(100vw - 24px)}
+#toast.on{opacity:1;pointer-events:auto}
+#toast button{color:var(--gold);border:1px solid rgba(232,184,106,.45);border-radius:10px;padding:4px 12px;font-size:13px}
+#pop{position:fixed;transform:translate(-50%,-100%);padding:6px;border-radius:12px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none}
+#pop button{padding:7px 14px;font-size:13.5px;color:var(--gold);letter-spacing:.08em;white-space:nowrap}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,9,12,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:5}
+.ov.on{display:flex}
+.card{width:min(360px,calc(100vw - 32px));padding:22px 20px 18px;border-radius:20px;background:rgba(16,20,25,.86);border:1px solid var(--line);text-align:center}
+.ct{font-size:19px;letter-spacing:.3em;margin-bottom:8px}
+.cdsc{font-size:13px;color:var(--ink2);line-height:1.8;margin-bottom:16px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.chips button,.btn{border:1px solid var(--line);border-radius:12px;padding:10px 0;font-size:14px;color:var(--ink)}
+.chips button:hover,.btn:hover{border-color:rgba(232,184,106,.5);color:var(--gold)}
+.row{display:flex;gap:10px;justify-content:center}
+.row .btn{flex:1}
+.btn.primary{border-color:rgba(232,184,106,.55);color:var(--gold)}
+.lnk{font-size:13px;color:var(--ink3);padding:6px 10px}
+textarea{width:100%;height:88px;resize:none;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);font:inherit;font-size:14px;padding:10px 12px;margin-bottom:14px;outline:none;user-select:text;-webkit-user-select:text}
+textarea:focus{border-color:rgba(232,184,106,.45)}
+#ovBeads{flex-direction:column;background:rgba(6,9,12,.62)}
+#beadSvg{width:min(78vw,360px);height:min(78vw,360px);overflow:visible}
+#beadRing{transition:transform .28s cubic-bezier(.3,.7,.3,1)}
+.bnum{font-size:38px;letter-spacing:.06em;margin-top:-4px}
+.bnum span{font-size:15px;color:var(--ink3);margin-left:6px}
+.bsub{font-size:13px;color:var(--ink2);letter-spacing:.1em;margin-top:6px}
+.btip{font-size:12px;color:var(--ink3);letter-spacing:.12em;margin-top:14px}
+#ovBeads .lnk{margin-top:16px}
+#sitRun{position:fixed;left:50%;top:22%;transform:translateX(-50%);text-align:center;display:none;z-index:3}
+#sitTime{font-size:44px;letter-spacing:.12em;font-variant-numeric:tabular-nums;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+#sitLbl{font-size:13px;color:var(--ink2);letter-spacing:.3em;margin-top:4px}
+#sitRun .lnk{margin-top:10px}
+body.med #top,body.med #bar,body.med #hint{opacity:.08}
+body.med #bar{pointer-events:none}
+#timePanel{position:fixed;right:16px;top:calc(56px + var(--safe-t));width:min(300px,calc(100vw - 32px));padding:14px;border-radius:16px;background:rgba(16,20,25,.86);border:1px solid var(--line);display:none;z-index:4}
+#timePanel.on{display:block}
+#timePanel input{width:100%;accent-color:#e8b86a}
+#timePanel .tr{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink2);margin-top:8px}
+#timePanel .tr button{color:var(--gold);font-size:13px}
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,rgba(10,13,17,.55),rgba(5,7,9,.92));z-index:10;transition:opacity 2.6s}
+#intro.gone{opacity:0;pointer-events:none}
+#intro .in{text-align:center;padding:24px}
+#intro .t{font-size:44px;letter-spacing:.5em;margin-right:-.5em}
+#intro .s{font-size:14px;color:var(--ink2);letter-spacing:.24em;margin-top:16px;line-height:1.9}
+#enter{margin-top:38px;border:1px solid rgba(232,184,106,.5);color:var(--gold);border-radius:999px;padding:12px 40px;font-size:16px;letter-spacing:.6em;text-indent:.6em}
+#enter:hover{background:rgba(232,184,106,.08)}
+#intro .tip{margin-top:18px;font-size:12px;color:var(--ink3);letter-spacing:.16em}
+#introMsg{margin-top:14px;font-size:13px;color:var(--gold);min-height:18px}
+@media (max-width:420px){#bar button{min-width:50px;padding:0 5px;height:56px;font-size:12px}#bar{gap:2px;padding:5px}.brand .name{font-size:18px;letter-spacing:.24em}#online{font-size:11.5px}#intro .t{font-size:36px}}
+@media (max-width:340px){#bar button{min-width:44px;padding:0 3px;font-size:11px}#bar{gap:0}}
+html.ls .brand .name,html.ls #shichen,html.ls #online,html.ls #bar button,html.ls .ct,html.ls .bsub,html.ls .btip,html.ls #sitLbl,html.ls #intro .s,html.ls #toast,html.ls #hint{letter-spacing:.02em}
+html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #enter{letter-spacing:.08em;text-indent:0}
+#bar svg{flex:none}.ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#langMenu{position:fixed;right:16px;top:calc(56px + var(--safe-t));padding:6px;border-radius:16px;background:rgba(16,20,25,.9);border:1px solid var(--line);display:none;z-index:4;min-width:150px}#langMenu.on{display:block}#langMenu button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink2)}#langMenu button:hover{background:rgba(255,255,255,.05);color:var(--ink)}#langMenu button.cur{color:var(--gold)}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<header id="top">
+  <div class="brand"><span class="name" data-i18n="name">静山寺</span><span class="sub"><span id="shichen"></span><span id="online"></span></span></div>
+  <div class="right">
+    <button class="ic" id="btnLang" data-i18n-title="lang_btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.3 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.3-3.8-8.5s1.2-6.1 3.8-8.5z"/></svg></button>
+    <button class="ic" id="btnTime" data-i18n-title="time_btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg></button>
+    <button class="ic" id="btnSound" aria-pressed="true"></button>
+  </div>
+</header>
+<div id="banner"><span><span id="bannerTxt"></span><button id="bannerBtn" hidden></button></span></div>
+<div id="langMenu"></div>
+
+<div id="timePanel">
+  <input type="range" id="tSlider" min="0" max="23.75" step="0.25" data-i18n-label="time_slider">
+  <div class="tr"><span id="tLabel"></span><button id="tNow" data-i18n="t_now_btn"></button></div>
+</div>
+
+<nav id="bar">
+  <button data-act="incense"><svg viewBox="0 0 24 24"><path d="M9 3.5v9M12 2.5v10M15 3.5v9"/><path d="M5 13h14l-1.6 5.5H6.6z"/><path d="M8 21h8"/></svg><span data-i18n="a_incense"></span><i class="cd"></i></button>
+  <button data-act="bell"><svg viewBox="0 0 24 24"><path d="M12 2.5v2"/><path d="M7.5 17c0-7 1.2-11 4.5-11s4.5 4 4.5 11z"/><path d="M5 17h14"/><path d="M10.5 20h3"/></svg><span data-i18n="a_bell"></span><i class="cd"></i></button>
+  <button data-act="worship"><svg viewBox="0 0 24 24"><path d="M12 3c-1.6 2.6-3 6-3 10v6"/><path d="M12 3c1.6 2.6 3 6 3 10v6"/><path d="M6.5 19.5h11"/></svg><span data-i18n="a_worship"></span><i class="cd"></i></button>
+  <button data-act="beads"><svg viewBox="0 0 24 24"><circle cx="12" cy="12.5" r="7" stroke-dasharray=".1 3.3" stroke-width="2.6"/><circle cx="12" cy="4.6" r="1.7"/></svg><span data-i18n="a_beads"></span><i class="cd"></i></button>
+  <button data-act="lamp"><svg viewBox="0 0 24 24"><path d="M12 3.5c2.2 3 2.2 5.4 0 7.5c-2.2-2.1-2.2-4.5 0-7.5z"/><path d="M5.5 13.5h13l-2.2 4.5H7.7z"/><path d="M10 18v2.5h4V18"/></svg><span data-i18n="a_lamp"></span><i class="cd"></i></button>
+  <button data-act="sit"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2.2"/><path d="M12 8.5v5"/><path d="M5.5 18c2-3.4 4.2-4.6 6.5-4.6s4.5 1.2 6.5 4.6"/><path d="M4.5 19.5h15"/></svg><span data-i18n="a_sit"></span><i class="cd"></i></button>
+</nav>
+<div id="hint" data-i18n="hint"></div>
+<div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden></button></div>
+<div id="pop"><button id="popBow" data-i18n="bow_pop"></button></div>
+
+<div class="ov" id="ovSit"><div class="card">
+  <div class="ct" data-i18n="sit_t"></div>
+  <div class="cdsc" data-i18n-html="sit_d"></div>
+  <div class="chips"><button data-min="5"></button><button data-min="10"></button><button data-min="20"></button><button data-min="30"></button></div>
+  <button class="lnk" data-close data-i18n="cancel"></button>
+</div></div>
+
+<div class="ov" id="ovLamp"><div class="card">
+  <div class="ct" data-i18n="lamp_t"></div>
+  <div class="cdsc" data-i18n="lamp_d"></div>
+  <textarea id="wish" maxlength="80" data-i18n-ph="lamp_ph"></textarea>
+  <div class="row"><button class="btn" data-close data-i18n="cancel"></button><button class="btn primary" id="lampGo" data-i18n="lamp_go"></button></div>
+</div></div>
+
+<div class="ov" id="ovBeads">
+  <svg id="beadSvg" viewBox="-170 -170 340 340" aria-hidden="true"><g id="beadRing"></g></svg>
+  <div class="bnum" id="bNum">0<span>/ 108</span></div>
+  <div class="bsub" id="bRound"></div>
+  <div class="bsub" id="bTotal"></div>
+  <div class="btip" data-i18n="beads_tip"></div>
+  <button class="lnk" id="bClose" data-i18n="beads_close"></button>
+</div>
+
+<div id="sitRun"><div id="sitTime">10:00</div><div id="sitLbl" data-i18n="sit_run"></div><button class="lnk" id="sitStop" data-i18n="sit_stop"></button></div>
+
+<div id="intro"><div class="in">
+  <div class="t" data-i18n="name">静山寺</div>
+  <div class="s" data-i18n-html="tagline"></div>
+  <button id="enter" data-i18n="enter"></button>
+  <div id="introMsg"></div>
+  <div class="tip" data-i18n="tip"></div>
+</div></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

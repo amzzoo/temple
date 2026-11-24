@@ -1,0 +1,184 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { WebSocket } from 'ws';
+import { start, ipKey, safeSend, BUFFER_LIMIT } from '../server/main.js';
+import { PROTOCOL } from '../shared/rules.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let app, port, dataDir;
+const tok = (s) => (s + 'abcdefghijklmnopqrstuvwxyz').slice(0, 24);
+
+async function boot(extra = {}) {
+  const a = start({ PORT: '0', HOST: '127.0.0.1', DATA_DIR: dataDir, ...extra });
+  await new Promise((r) => a.server.once('listening', r));
+  return a;
+}
+function raw(text) { // 原样发送，不经过任何客户端的网址规范化
+  return new Promise((resolve) => {
+    const s = net.connect(port, '127.0.0.1', () => s.write(text));
+    let buf = ''; s.on('data', (d) => { buf += d; }); s.on('close', () => resolve(buf)); s.on('error', () => resolve(buf));
+    setTimeout(() => s.destroy(), 800);
+  });
+}
+async function alive() { const r = await fetch(`http://127.0.0.1:${port}/health`); return r.status === 200; }
+const rip = () => `10.${(Math.random() * 250) | 0}.${(Math.random() * 250) | 0}.${(Math.random() * 250) | 0}`;
+function client({ token, v = PROTOCOL, origin, hello = true, ip = rip() } = {}) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': ip }, ...(origin ? { origin } : {}) });
+  const msgs = [];
+  const waiters = [];
+  ws.on('message', (d) => { const m = JSON.parse(d); msgs.push(m); for (const w of [...waiters]) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.res(m); } });
+  ws.on('error', () => {});
+  const c = {
+    ws, msgs,
+    next(pred, ms = 2000) {
+      const hit = msgs.find(pred); if (hit) return Promise.resolve(hit);
+      return new Promise((res, rej) => { const w = { pred, res }; waiters.push(w); setTimeout(() => rej(new Error('timeout waiting')), ms); });
+    },
+    send(o) { ws.send(JSON.stringify(o)); },
+    closed: new Promise((r) => ws.on('close', (code) => r(code))),
+  };
+  if (hello) ws.on('open', () => c.send({ t: 'hello', v, token: token || tok('t' + Math.random().toString(36).slice(2)) }));
+  return c;
+}
+
+before(async () => { dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-')); app = await boot(); port = app.server.address().port; });
+after(async () => { await app.stop(); });
+
+test('畸形网址不会让服务器崩溃，未知路径一律 404', async () => {
+  for (const p of ['/%', '//', '/%00', '/%E4%B8', '/..%2fserver%2fmain.js', '/../shared/room.js', '/data/state.json', '/public2/x']) {
+    const r = await raw(`GET ${p} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`);
+    assert.match(r, /^HTTP\/1\.1 (400|404)/, p);
+  }
+  const up = await raw('GET // HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n');
+  assert.equal(up, '');
+  assert.ok(await alive());
+});
+
+test('固定路由：网页和共享规则可以取到，带安全标头；/health 只对本机开放', async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal((await fetch(`http://127.0.0.1:${port}/shared/rules.js`)).status, 200);
+  const h = await fetch(`http://127.0.0.1:${port}/health`, { headers: { 'X-Forwarded-For': '1.2.3.4' } });
+  assert.equal(h.status, 404);
+});
+
+test('两个人：快照、动作同步、回礼由服务器判断', async () => {
+  const a = client(), b = client();
+  const sa = await a.next((m) => m.t === 'snapshot');
+  const sb = await b.next((m) => m.t === 'snapshot');
+  assert.ok(sa.you && sb.you && sa.you !== sb.you);
+  a.send({ t: 'do', a: 'bell' });
+  assert.equal((await b.next((m) => m.t === 'ev' && m.a === 'bell')).by, sa.you);
+  b.send({ t: 'do', a: 'bow', to: sa.you, back: true });
+  const e = await a.next((m) => m.t === 'ev' && m.a === 'bow');
+  assert.equal(e.back, false); // 客户端声称是回礼也没用
+  a.ws.close(); b.ws.close();
+});
+
+test('广播风暴：狂发消息的连接被断开，旁观者几乎收不到', async () => {
+  const atk = client(), watcher = client();
+  await atk.next((m) => m.t === 'snapshot'); await watcher.next((m) => m.t === 'snapshot');
+  for (let i = 0; i < 300; i++) atk.send({ t: 'state', sitting: i % 2 === 0 });
+  const bye = await atk.next((m) => m.t === 'bye');
+  assert.equal(bye.reason, 'flood');
+  await sleep(300);
+  const states = watcher.msgs.filter((m) => m.t === 'ev' && m.a === 'state' && m.sitting !== undefined && !m.away);
+  assert.ok(states.length <= 21, `watcher got ${states.length}`);
+  watcher.ws.close();
+});
+
+test('版本不对、token 不对、来源不对都会被告知原因', async () => {
+  const v = client({ v: 1 });
+  assert.equal((await v.next((m) => m.t === 'bye')).reason, 'version');
+  const t = client({ token: 'x' });
+  assert.equal((await t.next((m) => m.t === 'bye')).reason, 'hello');
+  const strict = start({ PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-o-')), ALLOWED_ORIGINS: 'https://a.example, https://www.a.example' });
+  await new Promise((r) => strict.server.once('listening', r));
+  const sp = strict.server.address().port;
+  const probe = (origin) => new Promise((res) => { const w = new WebSocket(`ws://127.0.0.1:${sp}/ws`, { origin }); w.on('message', (d) => res(JSON.parse(d).reason)); w.on('open', () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tok('origin') }))); w.on('error', () => res('error')); });
+  assert.equal(await probe('https://evil.example'), 'origin');
+  assert.equal(await probe('https://www.a.example'), undefined); // 第一条消息是 snapshot，没有 reason
+  await strict.stop();
+});
+
+test('同一 IP 超过上限：如实告知 busy', async () => {
+  const ip = '10.99.99.1';
+  const cs = Array.from({ length: 10 }, () => client({ ip }));
+  await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot')));
+  const extra = client({ ip });
+  assert.equal((await extra.next((m) => m.t === 'bye')).reason, 'busy');
+  cs.forEach((c) => c.ws.close());
+  await sleep(200);
+});
+
+test('换 token 也占不满座位：暂离的人也算进同一 IP 的上限；被踢的人立刻让座', async () => {
+  const before = app.room.people.size;
+  for (let i = 0; i < 14; i++) {
+    const c = client({ ip: '10.88.88.1' });
+    const m = await c.next((x) => x.t === 'snapshot' || x.t === 'bye');
+    c.ws.close();
+    if (i >= 10 + 0) assert.equal(m.reason, 'busy', `第 ${i + 1} 个应被拒绝`);
+    await sleep(30);
+  }
+  assert.ok(app.room.people.size - before <= 10);
+});
+
+test('半关闭和异常断开：立刻显示暂离，不等 75 秒', async () => {
+  const a = client(), b = client();
+  const sa = await a.next((m) => m.t === 'snapshot'); await b.next((m) => m.t === 'snapshot');
+  a.ws._socket.end(); // 只发 FIN
+  const ev = await b.next((m) => m.t === 'ev' && m.a === 'state' && m.id === sa.you && m.away, 1500);
+  assert.ok(ev);
+  b.ws.close();
+});
+
+test('同一个 token 开新连接：接管座位，旧连接被告知 replaced', async () => {
+  const T = tok('same');
+  const a1 = client({ token: T, ip: '10.77.0.1' });
+  const s1 = await a1.next((m) => m.t === 'snapshot');
+  const a2 = client({ token: T, ip: '10.77.0.1' });
+  const s2 = await a2.next((m) => m.t === 'snapshot');
+  assert.equal(s2.you, s1.you);
+  assert.equal((await a1.next((m) => m.t === 'bye')).reason, 'replaced');
+  const me = s2.people.find((p) => p.id === s2.you);
+  assert.equal(me.seat, s1.people.find((p) => p.id === s1.you).seat);
+  a2.ws.close();
+});
+
+test('重启：大家收到 restart，回来后还是原来的座位和静坐状态', async () => {
+  const T = tok('restart');
+  const a = client({ token: T });
+  const s1 = await a.next((m) => m.t === 'snapshot');
+  a.send({ t: 'state', sitting: true });
+  await a.next((m) => m.t === 'ev' && m.a === 'state' && m.sitting === true);
+  const seat = s1.people.find((p) => p.id === s1.you).seat;
+  await app.stop();
+  assert.equal((await a.next((m) => m.t === 'bye')).reason, 'restart');
+  app = await boot({ PORT: String(port) });
+  const b = client({ token: T });
+  const s2 = await b.next((m) => m.t === 'snapshot');
+  const me = s2.people.find((p) => p.id === s2.you);
+  assert.equal(s2.you, s1.you);
+  assert.equal(me.seat, seat);
+  assert.equal(me.sitting, true);
+  b.ws.close();
+});
+
+test('慢连接：缓冲超过上限就断开（防止内存被撑爆）', () => {
+  let killed = false;
+  const fake = { readyState: WebSocket.OPEN, bufferedAmount: BUFFER_LIMIT + 1, terminate() { killed = true; }, send() { throw new Error('should not send'); } };
+  assert.equal(safeSend(fake, 'x'), false);
+  assert.ok(killed);
+});
+
+test('IP 计数：IPv6 按 /64 网段合并', () => {
+  assert.equal(ipKey('::ffff:1.2.3.4'), '1.2.3.4');
+  assert.equal(ipKey('2001:db8:1:2:aaaa::1'), ipKey('2001:db8:1:2:bbbb:cccc:dddd:eeee'));
+  assert.notEqual(ipKey('2001:db8:1:2::1'), ipKey('2001:db8:1:3::1'));
+});

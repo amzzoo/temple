@@ -1,0 +1,251 @@
+// 静山寺 · 服务器：提供网页 + WebSocket 传话 + 存档。
+// 所有"能不能做、结果是什么"都交给 shared/room.js 判断；这里只管连接和安全。
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { WebSocketServer, WebSocket } from 'ws';
+import { Room } from '../shared/room.js';
+import { PROTOCOL, MSG_RATE, MSG_BURST } from '../shared/rules.js';
+import { createStore } from './store.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const BUFFER_LIMIT = 256 * 1024; // 发不出去的数据超过这么多，就断开这个慢连接
+
+// ---------- 小工具（导出给测试） ----------
+export function ipKey(ip) {
+  ip = String(ip || '').replace(/^::ffff:/, '');
+  if (!ip.includes(':')) return ip;
+  // IPv6 按 /64 网段计算（一个人通常拥有整段 /64）
+  const [head, tail = ''] = ip.split('::');
+  const h = head ? head.split(':') : [], tl = tail ? tail.split(':') : [];
+  const full = [...h, ...Array(Math.max(0, 8 - h.length - tl.length)).fill('0'), ...tl];
+  return full.slice(0, 4).map((x) => parseInt(x || '0', 16).toString(16)).join(':') + '::/64';
+}
+
+export function safeSend(ws, text) {
+  if (ws.readyState !== WebSocket.OPEN) return false;
+  if (ws.bufferedAmount > BUFFER_LIMIT) { ws.terminate(); return false; }
+  ws.send(text);
+  return true;
+}
+
+export function takeToken(bucket, now) {
+  bucket.tokens = Math.min(MSG_BURST, bucket.tokens + ((now - bucket.at) / 1000) * MSG_RATE);
+  bucket.at = now;
+  if (bucket.tokens < 1) return false;
+  bucket.tokens -= 1;
+  return true;
+}
+
+const isLoopback = (a) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+
+// ---------- 静态文件：固定路由表，启动时读进内存 ----------
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const ROUTES = {
+  '/': 'public/index.html', '/index.html': 'public/index.html',
+  '/app.js': 'public/app.js', '/scene.js': 'public/scene.js', '/audio.js': 'public/audio.js',
+  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js',
+  '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
+  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
+};
+const SECURITY = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+};
+
+function loadFiles() {
+  const files = {};
+  for (const [url, rel] of Object.entries(ROUTES)) {
+    const body = fs.readFileSync(path.join(ROOT, rel));
+    files[url] = { body, type: TYPES[path.extname(rel)], etag: '"' + crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16) + '"' };
+  }
+  return files;
+}
+
+// ---------- 启动 ----------
+export function start(opts = {}) {
+  const env = { ...process.env, ...opts };
+  const PORT = parseInt(env.PORT || '3000', 10);
+  const HOST = env.HOST || '127.0.0.1';
+  const MAX_PER_IP = parseInt(env.MAX_PER_IP || '10', 10);
+  const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const DATA_DIR = env.DATA_DIR || path.join(ROOT, 'data');
+
+  const files = loadFiles();
+  const store = createStore(DATA_DIR);
+  const room = new Room();
+  room.restore(store.load());
+  const conns = new Map();   // personId -> conn
+  const ipCount = new Map();   // ip -> 当前连接数
+  const ipPeople = new Map();  // ip -> 这个 ip 占着的人（含暂离），防止换 token 占座
+  const personIp = new Map();
+  const all = new Set();     // 所有连接（含还没 hello 的）
+  const save = () => store.saveSoon(() => room.toJSON());
+
+  const server = http.createServer((req, res) => {
+    try {
+      const raw = req.url || '/';
+      const q = raw.indexOf('?');
+      const pathname = q < 0 ? raw : raw.slice(0, q); // 不做任何解码：只认路由表里的精确路径
+      if (pathname === '/health') {
+        if (!isLoopback(req.socket.remoteAddress) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, beads: room.beads }));
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
+      const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
+      if (!f) { res.writeHead(404, SECURITY); return res.end('not found'); }
+      if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, { ETag: f.etag, ...SECURITY }); return res.end(); }
+      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: f.etag, ...SECURITY });
+      res.end(req.method === 'HEAD' ? undefined : f.body);
+    } catch (e) {
+      console.error('[http]', e.message);
+      try { res.writeHead(400); res.end(); } catch { /* 已经关闭 */ }
+    }
+  });
+  server.on('clientError', (e, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch { socket.destroy(); } });
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
+  server.on('upgrade', (req, socket, head) => {
+    try {
+      const raw = req.url || '';
+      const q = raw.indexOf('?');
+      if ((q < 0 ? raw : raw.slice(0, q)) !== '/ws') return socket.destroy();
+      wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, req));
+    } catch (e) {
+      console.error('[upgrade]', e.message);
+      socket.destroy();
+    }
+  });
+
+  const forget = (events) => {
+    for (const ev of events) {
+      if (ev.a !== 'leave') continue;
+      const ip = personIp.get(ev.id); personIp.delete(ev.id);
+      const set = ip && ipPeople.get(ip); if (set) { set.delete(ev.id); if (!set.size) ipPeople.delete(ip); }
+    }
+  };
+  const broadcast = (events) => {
+    forget(events);
+    for (const ev of events) {
+      const text = JSON.stringify(ev);
+      for (const c of conns.values()) safeSend(c.ws, text);
+    }
+  };
+  const send = (c, obj) => safeSend(c.ws, JSON.stringify(obj));
+  const CLOSE = { full: 1013, busy: 1013, restart: 1012, replaced: 1000, version: 1000 };
+  function bye(c, reason) {
+    send(c, { t: 'bye', reason });
+    c.closing = true;
+    if (reason === 'flood' && c.person && conns.get(c.person.id) === c) { // 违规：立刻让出座位
+      conns.delete(c.person.id);
+      broadcast(room.remove(c.person.id).events);
+      c.person = null;
+    }
+    try { c.ws.close(CLOSE[reason] || 1008, reason); } catch { c.ws.terminate(); }
+  }
+
+  function onConnection(ws, req) {
+    const remote = req.socket.remoteAddress;
+    const xf = req.headers['x-forwarded-for'];
+    const ip = ipKey(isLoopback(remote) && xf ? String(xf).split(',')[0].trim() : remote);
+    const c = { ws, ip, person: null, alive: true, bucket: { tokens: MSG_BURST, at: Date.now() }, counted: false };
+    all.add(c);
+    ws.on('error', () => {});
+    ws.on('pong', () => { c.alive = true; });
+    ws.on('close', () => {
+      all.delete(c);
+      clearTimeout(c.helloTimer);
+      if (c.counted) { const n = (ipCount.get(ip) || 1) - 1; if (n > 0) ipCount.set(ip, n); else ipCount.delete(ip); }
+      if (c.person && conns.get(c.person.id) === c) {
+        conns.delete(c.person.id);
+        broadcast(room.disconnect(c.person.id).events);
+        save();
+      }
+    });
+
+    if (ORIGINS.length && !ORIGINS.includes(req.headers.origin)) return bye(c, 'origin');
+    if ((ipCount.get(ip) || 0) >= MAX_PER_IP) return bye(c, 'busy');
+    ipCount.set(ip, (ipCount.get(ip) || 0) + 1); c.counted = true;
+    c.helloTimer = setTimeout(() => { if (!c.person) bye(c, 'hello'); }, 10_000);
+
+    ws.on('message', (data, isBinary) => {
+      if (c.closing) return;
+      if (!takeToken(c.bucket, Date.now())) return bye(c, 'flood');
+      if (isBinary) return;
+      let m; try { m = JSON.parse(data); } catch { return; }
+      if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+      try { handle(c, m); } catch (e) { console.error('[handle]', e); }
+    });
+  }
+
+  function handle(c, m) {
+    if (m.t === 'ping') return send(c, { t: 'pong' });
+    if (m.t === 'hello') {
+      if (c.person) return;
+      if (m.v !== PROTOCOL) return bye(c, 'version');
+      const mine = ipPeople.get(c.ip) || new Set();
+      if (!room.byToken.has(m.token) && mine.size >= MAX_PER_IP) return bye(c, 'busy');
+      const r = room.join(m.token);
+      if (r.error) return bye(c, r.error);
+      if (!personIp.has(r.person.id)) { personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
+      const old = conns.get(r.person.id);
+      c.person = r.person;
+      conns.set(r.person.id, c);
+      if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
+      clearTimeout(c.helloTimer);
+      send(c, room.snapshot(r.person.id));
+      broadcast(r.events);
+      return save();
+    }
+    if (!c.person) return;
+    const id = c.person.id;
+    if (m.t === 'do') {
+      const r = room.act(id, m.a, m);
+      for (const x of r.reply) send(c, x);
+      broadcast(r.events);
+      if (r.events.length) save();
+      return;
+    }
+    if (m.t === 'state') {
+      const r = room.setState(id, m);
+      broadcast(r.events);
+      if (r.events.length) save();
+    }
+  }
+
+  const tick = setInterval(() => {
+    const r = room.tick();
+    if (r.events.length) { broadcast(r.events); save(); }
+  }, 1000);
+  const beat = setInterval(() => {
+    for (const c of all) {
+      if (!c.alive) { c.ws.terminate(); continue; }
+      c.alive = false;
+      try { c.ws.ping(); } catch { /* ignore */ }
+    }
+  }, parseInt(env.HEARTBEAT_MS || '15000', 10));
+
+  let stopping = false;
+  function stop() {
+    if (stopping) return; stopping = true;
+    clearInterval(tick); clearInterval(beat);
+    try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
+    for (const c of all) bye(c, 'restart');
+    server.close();
+    return new Promise((r) => setTimeout(r, 300));
+  }
+
+  server.listen(PORT, HOST, () => console.log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
+  return { server, room, stop };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const app = start();
+  const quit = () => app.stop().then(() => process.exit(0));
+  process.on('SIGTERM', quit);
+  process.on('SIGINT', quit);
+}

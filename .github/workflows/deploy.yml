@@ -1,0 +1,50 @@
+# 每次推送到 main：先跑测试，通过了才部署到 EC2。拉取请求（PR）只跑测试。
+# 需要在 GitHub 仓库 Settings → Secrets and variables → Actions 里添加 3 个 Secret：
+#   EC2_HOST         EC2 的公网 IP（Elastic IP）
+#   EC2_DEPLOY_KEY   部署专用私钥的全部内容（对应的公钥用 --deploy-key 交给安装脚本）
+#   EC2_KNOWN_HOSTS  安装脚本最后打印的那一行（防止有人冒充你的服务器）
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4 # TODO: 固定到提交 SHA
+      - uses: actions/setup-node@v4 # TODO: 固定到提交 SHA
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4 # TODO: 固定到提交 SHA
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.EC2_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # 服务器那边这把钥匙只能执行 jingshan-deploy：它从标准输入读代码包、部署、检查，失败自动退回
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes "deploy@$HOST"

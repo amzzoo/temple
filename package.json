@@ -1,0 +1,14 @@
+{
+  "name": "jingshan-temple",
+  "version": "2.0.0",
+  "description": "静山寺 · 线上山寺（实时同在）",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/main.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "8.21.3" },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,379 @@
+// 静山寺 · 入口：连线、界面、动作。
+// 诚实原则：① 生产环境里，画面上的每个人都对应一个真实连线；演示模式只能显式打开，并一直显示横幅。
+//           ② 连不上时不画别人、不显示人数。③ 所有"成功"提示都等服务器确认后才出现。
+import { PROTOCOL, ACTIONS, SEATS } from './shared/rules.js';
+import { I18N, LANGS, CJK, detectLang, translator } from './i18n.js';
+import { Sound } from './audio.js';
+import { createScene } from './scene.js';
+
+const $ = (s) => document.querySelector(s);
+const qp = new URLSearchParams(location.search);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 隐私模式等 */ } },
+};
+function sessionToken() {
+  const make = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  try { let t = sessionStorage.getItem('js_token'); if (!t) { t = make(); sessionStorage.setItem('js_token', t); } return t; } catch { return make(); }
+}
+
+// ---------- 语言 ----------
+let LANG = detectLang(store.get('js_lang', null));
+let t = translator(LANG);
+
+// ---------- 状态 ----------
+// status: idle（未入寺） connecting live offline demo stopped
+const S = { me: null, people: new Map(), offerings: { incense: [], lamp: [] }, beads: { day: '', total: 0 }, offset: 0, status: 'idle' };
+let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
+const DEMO = qp.has('demo') || framed;
+const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
+let preview = qp.has('hour') ? clamp(parseFloat(qp.get('hour')) || 0, 0, 23.99) : null;
+const hourNow = () => { if (preview !== null) return preview; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+function shichen(h) {
+  const i = h < 4 ? 0 : h < 5 ? 1 : h < 7 ? 2 : h < 11 ? 3 : h < 13 ? 4 : h < 17 ? 5 : h < 19 ? 6 : h < 23 ? 7 : 8;
+  return t('sc', { z: ZHI[Math.floor(((h + 1) % 24) / 2)], d: I18N[LANG].parts[i] });
+}
+
+const Sel = { p: null };
+const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0 };
+const scene = createScene($('#scene'), {
+  S, hour: hourNow, label: (k) => t(k), selected: () => Sel.p, lowPower,
+  fps: () => (Med.on ? 10 : 30),
+});
+const canAct = () => S.status === 'live' || S.status === 'demo';
+
+// ---------- 提示与横幅 ----------
+let toastTimer = 0;
+function toast(text, ms = 3200, btn) {
+  $('#toastTxt').textContent = text;
+  const b = $('#toastBtn');
+  if (btn) { b.hidden = false; b.textContent = btn.label; b.onclick = () => { btn.fn(); $('#toast').classList.remove('on'); }; } else b.hidden = true;
+  $('#toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('on'), ms);
+}
+let bannerKey = null, bannerBtn = null;
+function banner(key, btn) {
+  bannerKey = key; bannerBtn = btn || null;
+  const el = $('#banner'); el.classList.toggle('on', !!key); el.classList.toggle('demo', key === 'demo_banner');
+  if (!key) return;
+  $('#bannerTxt').textContent = t(key, { n: SEATS });
+  const b = $('#bannerBtn');
+  if (btn) { b.hidden = false; b.textContent = t(btn.label); b.onclick = btn.fn; } else b.hidden = true;
+}
+function updOnline() {
+  let n = 0; for (const p of S.people.values()) if (!p.leaving && !p.away) n++;
+  $('#online').textContent = S.status === 'demo' ? t('demo_count') : S.status === 'live' ? t('online', { n }) : '';
+  document.body.classList.toggle('off', !canAct() && S.status !== 'idle');
+}
+function setStatus(s) { S.status = s; updOnline(); if (s !== 'live' && s !== 'demo') hidePop(); }
+
+// ---------- 冷却显示（以服务器为准，本地只是提示） ----------
+const CD = {};
+const cool = (a) => Math.max(0, (CD[a]?.until || 0) - Date.now());
+function setCool(a, ms) { CD[a] = { until: Date.now() + ms, dur: ms }; }
+setInterval(() => {
+  document.querySelectorAll('#bar button').forEach((b) => {
+    const a = b.dataset.act, left = cool(a);
+    b.querySelector('.cd').style.width = left ? (100 * left) / CD[a].dur + '%' : '0';
+    b.classList.toggle('wait', !!left);
+  });
+}, 200);
+const SLOW = { incense: 'slow_incense', bell: 'slow_bell', worship: 'slow_worship', lamp: 'slow_lamp' };
+const REASON = {
+  cooldown: (a) => SLOW[a] || 'slow_wait', room: () => 'slow_bell', target: () => 'gone', pair: () => 'pair_bow',
+  mine: (a) => 'mine_' + a, full: (a) => 'full_' + a,
+};
+
+// ---------- 动作：发出请求，等服务器确认 ----------
+function doAct(a, extra = {}) {
+  if (!canAct()) return toast(t('offline_act'));
+  if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
+  if (ACTIONS[a]?.cooldown) setCool(a, ACTIONS[a].cooldown);
+  send({ t: 'do', a, ...extra });
+}
+const Act = {
+  incense: () => doAct('incense'),
+  bell: () => doAct('bell'),
+  worship: () => doAct('worship'),
+  beads: () => Beads.open(),
+  lamp: () => { if (!canAct()) return toast(t('offline_act')); if (cool('lamp')) return toast(t('slow_lamp')); openOv('#ovLamp'); setTimeout(() => $('#wish').focus(), 50); },
+  sit: () => { if (!Med.on) openOv('#ovSit'); },
+};
+document.querySelectorAll('#bar button').forEach((b) => b.addEventListener('click', () => { Sound.init(); hidePop(); Act[b.dataset.act](); }));
+const openOv = (s) => $(s).classList.add('on');
+const closeOv = (s) => $(s).classList.remove('on');
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('.ov').classList.remove('on')));
+document.querySelectorAll('.ov').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o && o.id !== 'ovBeads') o.classList.remove('on'); }));
+$('#lampGo').addEventListener('click', () => { $('#wish').value = ''; closeOv('#ovLamp'); doAct('lamp'); }); // 心愿只清空，从不读取、不发送
+
+// ---------- 静坐 ----------
+document.querySelectorAll('#ovSit .chips button').forEach((b) => b.addEventListener('click', () => {
+  closeOv('#ovSit'); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.end = Date.now() + Med.mins * 60000;
+  document.body.classList.add('med'); $('#sitRun').style.display = 'block';
+  Sound.bell(0.75); scene.ring(); send({ t: 'state', sitting: true });
+  wake(); updMed(); Med.timer = setInterval(updMed, 250);
+}));
+function wake() { try { navigator.wakeLock?.request('screen').then((l) => { Med.lock = l; }).catch(() => {}); } catch { /* 不支持 */ } }
+function updMed() {
+  const left = Math.max(0, Med.end - Date.now());
+  $('#sitTime').textContent = String(Math.floor(left / 60000)).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0');
+  if (!left) endMed(true);
+}
+function endMed(full) {
+  if (!Med.on) return; Med.on = false; clearInterval(Med.timer);
+  document.body.classList.remove('med'); $('#sitRun').style.display = 'none';
+  send({ t: 'state', sitting: false });
+  try { Med.lock?.release(); } catch { /* ignore */ } Med.lock = null;
+  if (full) { [0, 3.2, 6.4].forEach((s) => setTimeout(() => Sound.qing(1), s * 1000)); toast(t('sit_done', { m: Med.mins }), 5000); }
+  else { Sound.qing(0.7); toast(t('sit_out')); }
+  if (Med.bows) { const n = Med.bows; Med.bows = 0; setTimeout(() => toast(t('med_bows', { n }), 5000), full ? 5200 : 2200); }
+}
+$('#sitStop').addEventListener('click', () => endMed(false));
+
+// ---------- 念珠 ----------
+const Beads = {
+  idx: store.get('js_bead_idx', 0), count: store.get('js_bead_count', 0), round: store.get('js_bead_round', 1),
+  pending: 0, inflight: 0, built: false,
+  build() {
+    const R = 140, N = 108; let html = '';
+    for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; html += `<circle cx="${(Math.sin(a) * R).toFixed(2)}" cy="${(-Math.cos(a) * R).toFixed(2)}" r="${i === 0 ? 7.5 : 3.7}" data-i="${i}"/>`; }
+    html += `<path d="M0 ${-R - 8} l-5 -18 l5 4 l5 -4 z" fill="#8a3a28" opacity=".8"/>`;
+    $('#beadRing').innerHTML = html; this.built = true;
+  },
+  open() { if (!this.built) this.build(); openOv('#ovBeads'); this.render(false); },
+  render(anim = true) {
+    const ring = $('#beadRing');
+    if (!anim) { ring.style.transition = 'none'; requestAnimationFrame(() => { ring.style.transition = ''; }); }
+    ring.style.transform = `rotate(${180 - (this.idx / 108) * 360}deg)`;
+    ring.querySelectorAll('circle').forEach((c) => { const i = +c.dataset.i; c.setAttribute('fill', i === this.idx ? '#e8b86a' : i === 0 ? '#8a6a3c' : '#6b4a30'); });
+    $('#bNum').firstChild.textContent = this.count % 108 || (this.count ? 108 : 0);
+    $('#bRound').textContent = t('beads_round', { r: this.round, c: this.count });
+    $('#bTotal').textContent = canAct() ? t('beads_total', { n: (S.beads.total + this.pending + this.inflight).toLocaleString() }) : t('offline');
+  },
+  step() {
+    Sound.init(); Sound.tick();
+    this.idx = (this.idx + 1) % 108; this.count++; this.pending++;
+    if (this.idx === 0) { this.round++; Sound.qing(0.9); }
+    store.set('js_bead_idx', this.idx); store.set('js_bead_count', this.count); store.set('js_bead_round', this.round);
+    this.render(); try { navigator.vibrate?.(8); } catch { /* ignore */ }
+  },
+  flush() {
+    if (!canAct() || this.inflight || !this.pending) return;
+    this.inflight = Math.min(40, this.pending); this.pending -= this.inflight;
+    send({ t: 'do', a: 'beads', n: this.inflight });
+  },
+  ack(n) { // 服务器只接受人手速度以内的部分，多出来的留到下次
+    this.pending += this.inflight - n; this.inflight = 0; S.beads.total += n;
+    if ($('#ovBeads').classList.contains('on')) this.render(false);
+  },
+};
+setInterval(() => Beads.flush(), 2000);
+$('#ovBeads').addEventListener('click', (e) => { if (e.target.id !== 'bClose') Beads.step(); });
+$('#bClose').addEventListener('click', () => { closeOv('#ovBeads'); Beads.flush(); });
+addEventListener('keydown', (e) => {
+  if ($('#ovBeads').classList.contains('on') && ['Space', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.code)) { e.preventDefault(); Beads.step(); }
+  if (e.code === 'Escape') { document.querySelectorAll('.ov.on').forEach((o) => o.classList.remove('on')); hidePop(); $('#langMenu').classList.remove('on'); }
+});
+
+// ---------- 点人鞠躬、点场景里的物件 ----------
+function hidePop() { Sel.p = null; $('#pop').style.display = 'none'; }
+$('#scene').addEventListener('pointerdown', (e) => {
+  if (!scene.FX.entered) return; Sound.init();
+  const h = scene.hit(e.clientX, e.clientY);
+  if (!h) return hidePop();
+  if (h.kind === 'person') {
+    if (h.p.id === S.me) { hidePop(); return toast(t('my_cushion')); }
+    Sel.p = h.p; const s = scene.seat(h.p), pop = $('#pop');
+    pop.style.left = clamp(s.x, 70, scene.width - 70) + 'px'; pop.style.top = s.y - s.r * 2.8 + 'px'; pop.style.display = 'block';
+  } else { hidePop(); Act[h.kind](); }
+});
+$('#scene').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && scene.FX.entered) $('#scene').style.cursor = scene.hit(e.clientX, e.clientY) ? 'pointer' : 'default'; });
+$('#popBow').addEventListener('click', () => { const p = Sel.p; hidePop(); if (p && S.people.has(p.id)) doAct('bow', { to: p.id }); });
+
+// ---------- 顶部按钮 ----------
+function updSoundBtn() {
+  const b = $('#btnSound');
+  b.innerHTML = Sound.on ? '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+  b.title = t(Sound.on ? 'sound_on' : 'sound_off'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(Sound.on));
+}
+Sound.on = store.get('js_sound', true);
+$('#btnSound').addEventListener('click', () => { Sound.init(); Sound.setOn(!Sound.on); store.set('js_sound', Sound.on); updSoundBtn(); });
+$('#btnTime').addEventListener('click', (e) => { e.stopPropagation(); $('#langMenu').classList.remove('on'); $('#timePanel').classList.toggle('on'); $('#tSlider').value = hourNow(); });
+$('#tSlider').addEventListener('input', (e) => { preview = parseFloat(e.target.value); });
+$('#tNow').addEventListener('click', () => { preview = null; $('#tSlider').value = hourNow(); });
+$('#btnLang').addEventListener('click', (e) => { e.stopPropagation(); $('#timePanel').classList.remove('on'); $('#langMenu').classList.toggle('on'); });
+$('#langMenu').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; LANG = b.dataset.l; store.set('js_lang', LANG); applyLang(); $('#langMenu').classList.remove('on'); });
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('#langMenu,#btnLang')) $('#langMenu').classList.remove('on');
+  if (!e.target.closest('#timePanel,#btnTime')) $('#timePanel').classList.remove('on');
+});
+
+let lastHourInt = Math.floor(hourNow());
+setInterval(() => {
+  const h = hourNow();
+  $('#shichen').textContent = shichen(h);
+  $('#tLabel').textContent = preview !== null
+    ? t('t_prev', { t: String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60) % 60).padStart(2, '0'), sc: shichen(h) })
+    : t('t_now_label', { sc: shichen(h) });
+  const hi = Math.floor(h);
+  if (preview === null && hi !== lastHourInt) { // 晨钟暮钟：每个人按自己当地时间听到
+    if ((hi === 6 || hi === 18) && scene.FX.entered) { Sound.bell(0.8); scene.ring(); toast(t(hi === 6 ? 'bell_morning' : 'bell_evening')); }
+    lastHourInt = hi;
+  }
+}, 500);
+
+function applyLang() {
+  t = translator(LANG);
+  const html = document.documentElement;
+  html.lang = I18N[LANG]._html; html.classList.toggle('ls', !CJK.has(LANG));
+  document.querySelectorAll('[data-i18n]').forEach((e) => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach((e) => { e.innerHTML = t(e.dataset.i18nHtml); }); // 只含 <br>，测试会检查
+  document.querySelectorAll('[data-i18n-ph]').forEach((e) => { e.placeholder = t(e.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-title]').forEach((e) => { e.title = t(e.dataset.i18nTitle); e.setAttribute('aria-label', e.title); });
+  document.querySelectorAll('[data-i18n-label]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.i18nLabel)));
+  document.querySelectorAll('#bar button').forEach((b) => b.setAttribute('aria-label', t('a_' + b.dataset.act)));
+  document.querySelectorAll('#ovSit .chips button').forEach((b) => { b.textContent = t('min', { n: b.dataset.min }); });
+  document.title = t('name');
+  $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
+  $('#shichen').textContent = shichen(hourNow());
+  if (bannerKey) banner(bannerKey, bannerBtn);
+  updSoundBtn(); updOnline(); scene.invalidate();
+  if ($('#ovBeads').classList.contains('on')) Beads.render(false);
+}
+
+// ---------- 收到消息 ----------
+function addPerson(p, fresh) {
+  const old = S.people.get(p.id);
+  S.people.set(p.id, { ...p, born: old && !fresh ? old.born : performance.now(), anim: old?.anim || null, leaving: 0 });
+}
+const ofType = (a) => Object.prototype.hasOwnProperty.call(S.offerings, a);
+function handle(m) {
+  switch (m.t) {
+    case 'snapshot': {
+      const known = new Set(S.people.keys());
+      S.me = m.you; S.offset = m.now - Date.now();
+      const next = new Map(); for (const p of m.people) next.set(p.id, p);
+      for (const id of known) if (!next.has(id)) S.people.delete(id);
+      for (const p of m.people) addPerson(p, !known.has(p.id));
+      S.offerings = { incense: [], lamp: [], ...m.offerings };
+      S.beads = m.beads;
+      Beads.pending += Beads.inflight; Beads.inflight = 0;
+      setStatus(DEMO ? 'demo' : 'live');
+      banner(DEMO ? 'demo_banner' : null);
+      reconnects = 0;
+      scene.FX.meLabelUntil = performance.now() + 15000;
+      if (Med.on) send({ t: 'state', sitting: true });
+      if (document.hidden) send({ t: 'state', away: true });
+      break;
+    }
+    case 'ev': ev(m); break;
+    case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
+    case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
+    case 'no': {
+      if (m.reason === 'cooldown' && m.wait) setCool(m.a, m.wait); else if (CD[m.a]) CD[m.a].until = 0;
+      toast(t((REASON[m.reason] || (() => 'slow_wait'))(m.a)));
+      break;
+    }
+    case 'bye': onBye(m.reason); break;
+  }
+}
+function ev(m) {
+  const me = S.me, now = performance.now();
+  switch (m.a) {
+    case 'join': addPerson(m.p, true); break;
+    case 'leave': { const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
+    case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } break; }
+    case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
+    case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
+    case 'worship': {
+      const p = S.people.get(m.by); if (p) p.anim = { type: 'worship', t0: now, dur: 6000 };
+      if (m.by === me) [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
+      break;
+    }
+    case 'bow': {
+      const p = S.people.get(m.by), q = S.people.get(m.to); if (!p || !q) break;
+      p.anim = { type: 'bow', t0: now, dur: 1900, dir: Math.sign(scene.seat(q).x - scene.seat(p).x) || 0 };
+      scene.arc(m.by, m.to);
+      if (m.by === me) Sound.soft();
+      if (m.to === me) {
+        if (m.back) { Sound.soft(); toast(t('bowed_back')); }
+        else if (Med.on) Med.bows++; // 静坐时不打扰，出定后一起告诉
+        else { Sound.soft(); toast(t('bowed_you'), 7000, { label: t('bow_back_btn'), fn: () => { if (S.people.has(m.by)) doAct('bow', { to: m.by }); } }); }
+      }
+      break;
+    }
+    default:
+      if (ofType(m.a) && m.item) {
+        S.offerings[m.a] = S.offerings[m.a].filter((o) => o.slot !== m.item.slot).concat(m.item);
+        scene.flare(m.a);
+        if (m.item.by === me) {
+          if (m.a === 'incense') Sound.strike();
+          if (m.a === 'lamp') { Sound.chime(); setTimeout(() => toast(t('lamp_done')), 300); }
+        }
+      }
+  }
+  updOnline();
+}
+
+// ---------- 连线 ----------
+let ws = null, demo = null, reconnects = 0, retryTimer = 0, snapTimer = 0;
+const token = sessionToken();
+function send(m) {
+  if (demo) { demo.send(m); return true; }
+  if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; }
+  return false;
+}
+function retry(ms) {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, ms ?? Math.min(20000, 1000 * 2 ** reconnects) * (0.5 + Math.random()));
+  reconnects++;
+}
+function connect() {
+  if (DEMO) {
+    if (!demo) import('./demo.js').then(({ startDemo }) => { demo = startDemo(handle); setStatus('demo'); banner('demo_banner'); send({ t: 'hello', v: PROTOCOL, token }); });
+    return;
+  }
+  clearTimeout(retryTimer);
+  if (S.status !== 'live') setStatus(reconnects ? 'offline' : 'connecting');
+  banner(reconnects ? 'offline' : 'connecting');
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch { return retry(); }
+  const sock = ws;
+  sock.onopen = () => sock.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token }));
+  sock.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  sock.onclose = () => {
+    clearTimeout(snapTimer);
+    if (ws !== sock) return;
+    ws = null;
+    if (S.status === 'stopped') return;
+    setStatus('offline'); banner('offline');
+    retry();
+  };
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(() => { if (ws === sock && S.status !== 'live') { try { sock.close(); } catch { /* ignore */ } } }, 15000);
+}
+function onBye(reason) {
+  const stop = (key, btn) => { setStatus('stopped'); banner(key, btn); clearTimeout(retryTimer); };
+  const refresh = { label: 'refresh', fn: () => location.reload() };
+  if (reason === 'restart') { setStatus('offline'); banner('connecting'); return retry(800 + Math.random() * 3000); }
+  if (reason === 'full') { setStatus('offline'); banner('full'); return retry(30000); }
+  if (reason === 'busy') { setStatus('offline'); banner('busy'); return retry(60000); }
+  if (reason === 'version' || reason === 'flood' || reason === 'replaced') return stop(reason, refresh);
+  if (reason === 'origin') return stop('origin');
+  setStatus('offline'); banner('offline'); retry();
+}
+document.addEventListener('visibilitychange', () => {
+  if (S.status === 'live' || S.status === 'demo') send({ t: 'state', away: document.hidden });
+  if (document.hidden) { if (!Med.on) Sound.suspend(); } else { Sound.resume(); if (Med.on) wake(); }
+});
+
+// ---------- 入寺 ----------
+$('#enter').addEventListener('click', () => {
+  Sound.init(); $('#intro').classList.add('gone'); scene.FX.entered = true;
+  connect();
+  setTimeout(() => { Sound.bell(0.55); scene.ring(); }, 1800);
+  setTimeout(() => { $('#hint').style.opacity = '0'; }, 14000);
+});
+if (qp.has('enter')) { $('#intro').style.transition = 'none'; $('#intro').classList.add('gone'); scene.FX.entered = true; scene.FX.veil = 0; connect(); }
+applyLang();
+if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send }; // 只给测试用

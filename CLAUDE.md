@@ -1,0 +1,72 @@
+# 静山寺 · 给 Claude Code 的工作说明
+
+一座线上山寺：访客看到同一座寺、看得到彼此，可以上香、敲钟、礼拜、拨念珠、点灯、静坐、互相鞠躬，不能聊天。画面随访客当地时间变化，界面有 7 种语言。单台 EC2（t4g.micro，新加坡），同时最多 50 人。
+
+## 第一性原理
+
+这个产品本质上是**一个共享的房间**：一张规则表 + 一个房间状态机。画面、声音、时辰、语言都只是客户端的展示。
+
+- **规则只写一份**：`shared/rules.js`（数字和动作表）+ `shared/room.js`（纯逻辑）。服务器、浏览器演示模式、测试都用这一份。
+- **服务器是唯一的事实来源**：客户端只画服务器确认过的东西。
+- **诚实是硬约束**（改代码时逐条检查）：
+  1. 生产环境里，画面上的每个人都必须对应一个真实连线。演示模式只能用 `?demo` 打开，或在嵌入预览时打开，并一直显示整行横幅。
+  2. 看不到大家时（连接中、断线），不画别人、不显示人数，动作按钮变暗。
+  3. "已点亮 / 已回礼"这类提示，等服务器回传后才出现。
+  4. 承诺由规则保证：一盏灯就是亮一小时，不会被别人挤掉。灯台满了就如实拒绝。
+
+## 目录
+
+```
+shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数
+shared/room.js       Room：join / disconnect / remove / setState / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
+server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
+server/store.js      原子存档（临时文件 + rename），坏文件改名保留
+public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
+public/app.js        连线、界面、动作（诚实原则写在文件开头）
+public/scene.js      Canvas 画面：缓存层 + 光晕贴图 + 帧率上限（平时 30，静坐 10）
+public/audio.js      Web Audio 合成的所有声音
+public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
+public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客
+test/*.test.js       node --test：规则、服务器攻击场景、翻译完整性
+deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（deploy 用户的唯一命令）
+```
+
+## 协议（版本号在 rules.js 的 PROTOCOL）
+
+- 客户端 → 服务器：`hello{v, token}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
+- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`bye{reason}`
+- `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart
+- 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。
+
+## 加一个新动作（例如"供花"）
+
+1. `shared/rules.js` 的 `ACTIONS` 加一行，例如 `flower: { kind: 'offering', cooldown: 60_000, ttl: 30 * 60_000, slots: 24, perPerson: 1 }`
+2. `shared/room.js` 不用改：它按 `kind` 通用处理。
+3. `public/scene.js` 加一个画花台的函数，在 `draw()` 里调用，`hit()` 里加点击区域。
+4. `public/i18n.js` 每种语言加 `a_flower`、`mine_flower`、`full_flower` 等词条。`npm test` 会检查有没有漏。
+5. `public/app.js` 的 `Act` 加一行。底栏已经有 6 个按钮，新的供奉建议放进"供奉"面板，或者只能点场景里的物件。
+
+## 常用命令
+
+```bash
+npm install          # 第一次（只有一个依赖：ws）
+npm test             # 全部测试，必须通过才能提交
+npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示，?hour=6 预览时辰，?lang=th 指定语言，?debug 暴露 window.__js
+```
+
+## 部署
+
+推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@EC2`。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
+
+- 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
+- 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 300 MB。
+- 维护者自己用 `ubuntu` 账号和自己的密钥登录。
+
+## 还没做的事（按优先级）
+
+- [x] 在本地执行 `npm install` 生成 `package-lock.json` 并提交，然后把 CI 的 `npm install` 改成 `npm ci`
+- [ ] 把 workflow 里的 actions 固定到提交 SHA（目前是 @v4 标签）
+- [ ] 请母语人士审校泰文、越南文、日文、韩文
+- [ ] 无障碍：给"向别人鞠躬"提供键盘可用的在场者列表（现在只能点画布）
+- [ ] 更多语言（缅甸文、高棉文、僧伽罗文、印地文）；从右到左的语言需要另外调整布局
+- [ ] 同 IP 上限挡不住大量代理 IP 占座（没有账号体系就无法彻底解决），必要时在 Nginx 层加更严格的限制
