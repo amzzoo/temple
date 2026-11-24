@@ -2,11 +2,11 @@
 // 诚实原则：① 生产环境里，画面上的每个人都对应一个真实连线；演示模式只能显式打开，并一直显示横幅。
 //           ② 连不上时不画别人、不显示人数。③ 所有"成功"提示都等服务器确认后才出现。
 import { PROTOCOL, ACTIONS, SEATS } from './shared/rules.js';
-import { I18N, LANGS, CJK, detectLang, translator } from './i18n.js';
+import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js';
 import { Sound } from './audio.js';
 import { createScene } from './scene.js';
 import { createWalker } from './walk.js';
-import { posAt } from './shared/room.js';
+import { posAt, approachPerson } from './shared/room.js';
 
 const $ = (s) => document.querySelector(s);
 const qp = new URLSearchParams(location.search);
@@ -182,23 +182,76 @@ $('#ovBeads').addEventListener('click', (e) => { if (e.target.id !== 'bClose') B
 $('#bClose').addEventListener('click', () => { closeOv('#ovBeads'); Beads.flush(); });
 addEventListener('keydown', (e) => {
   if ($('#ovBeads').classList.contains('on') && ['Space', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.code)) { e.preventDefault(); Beads.step(); }
-  if (e.code === 'Escape') { document.querySelectorAll('.ov.on').forEach((o) => o.classList.remove('on')); hidePop(); $('#langMenu').classList.remove('on'); }
+  if (e.code === 'Escape') { document.querySelectorAll('.ov.on').forEach((o) => o.classList.remove('on')); hidePop(); cancelChase(); $('#langMenu').classList.remove('on'); }
 });
 
-// ---------- 点人鞠躬、点场景里的物件 ----------
+// ---------- 选中再鞠躬、点场景里的物件 ----------
+// 点人物 = 选中（脚下光环、名字、「鞠躬」按钮）；点地面或 Esc 取消。键盘：Tab / Shift+Tab 按远近依次选人，Enter 鞠躬。
+const here = (p) => posAt(p, Date.now());
+const distTo = (p) => { const me = S.people.get(S.me); if (!me) return Infinity; const a = here(me), b = here(p); return Math.hypot(a.x - b.x, a.z - b.z); };
+const nameOf = (p) => personName(LANG, p.n);
 function hidePop() { Sel.p = null; $('#pop').style.display = 'none'; }
+function placePop() {
+  const p = Sel.p; if (!p) return;
+  const s = scene.seat(p), pop = $('#pop');
+  pop.style.left = clamp(s.x, 70, scene.width - 70) + 'px'; pop.style.top = s.y - s.r * 2.8 + 'px'; pop.style.display = 'block';
+}
+function select(p, announce) {
+  Sel.p = p;
+  $('#popName').textContent = nameOf(p);
+  placePop();
+  if (announce) $('#sr').textContent = t('sel_who', { name: nameOf(p), m: Math.max(1, Math.round(distTo(p))) });
+}
+// 附近的人，由近到远（不含自己、正在离开的人、暂离的人：暂离可能已经断线，服务器会拒绝向他鞠躬）
+const nearby = () => [...S.people.values()].filter((p) => p.id !== S.me && !p.leaving && !p.away).sort((a, b) => distTo(a) - distTo(b));
+// 返回 false = 已经过了最后一个人（或没有人），让 Tab 照常把焦点移到界面按钮上
+function tabSelect(back) {
+  if (!canAct()) return false;
+  const list = nearby();
+  if (!list.length) { if (!Sel.p) { $('#sr').textContent = t('nobody_near'); toast(t('nobody_near')); } hidePop(); return false; }
+  // 按 id 比对：人物资料可能已被新的快照换掉
+  const i = Sel.p ? list.findIndex((p) => p.id === Sel.p.id) : -1, j = i < 0 ? (back ? list.length - 1 : 0) : i + (back ? -1 : 1);
+  if (j < 0 || j >= list.length) { hidePop(); return false; }
+  select(list[j], true);
+  return true;
+}
+
+// 鞠躬：对方在 reach 米内就直接鞠躬；太远就先走到旁边。对方可能还在走，最多追 3 次。
+// 追人的走路带记号 'bow'：Esc、点地面会取消它（cancelChase），不会到了之后自己鞠躬；去上香等别的走路不受影响。
+function bowTo(id, tries = 0) {
+  const q = S.people.get(id);
+  if (!q || q.leaving) return toast(t('gone'));
+  if (!canAct()) return toast(t('offline_act'));
+  if (cool('bow')) return toast(t('slow_wait'));
+  if (distTo(q) <= ACTIONS.bow.reach) return doAct('bow', { to: id });
+  if (q.away) return toast(t('away_target')); // 暂离（可能已断线）：不追过去，免得走到了才被拒绝
+  if (tries >= 3) return toast(t('far'));
+  const spot = approachPerson(here(q), here(S.people.get(S.me)));
+  if (!spot) return toast(t('blocked'));
+  walker.to(spot, () => bowTo(id, tries + 1), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, 'bow:' + id);
+}
+const cancelChase = () => { for (const id of S.people.keys()) if (walker.drop('bow:' + id)) return id; return null; };
+// 追的人离开了或暂离了：停下，说明原因
+function chaseLost(id, key) { if (walker.drop('bow:' + id)) toast(t(key)); }
+
 $('#scene').addEventListener('pointerdown', (e) => {
   if (!scene.FX.entered) return; Sound.init();
   const h = scene.hit(e.clientX, e.clientY);
-  if (!h) return hidePop();
+  if (!h) { cancelChase(); return hidePop(); }
   if (h.kind === 'person') {
     if (h.p.id === S.me) { hidePop(); return toast(t('my_cushion')); }
-    Sel.p = h.p; const s = scene.seat(h.p), pop = $('#pop');
-    pop.style.left = clamp(s.x, 70, scene.width - 70) + 'px'; pop.style.top = s.y - s.r * 2.8 + 'px'; pop.style.display = 'block';
+    select(h.p, false);
   } else { hidePop(); Act[h.kind](); }
 });
 $('#scene').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && scene.FX.entered) $('#scene').style.cursor = scene.hit(e.clientX, e.clientY) ? 'pointer' : 'default'; });
-$('#popBow').addEventListener('click', () => { const p = Sel.p; hidePop(); if (p && S.people.has(p.id)) doAct('bow', { to: p.id }); });
+$('#popBow').addEventListener('click', () => { const p = Sel.p; hidePop(); if (p) bowTo(p.id); });
+addEventListener('keydown', (e) => {
+  // 只有焦点在页面本身或画布上时才用 Tab 选人；焦点在按钮、输入框、菜单里时 Tab 照常移动焦点
+  const onScene = e.target === document.body || e.target === document.documentElement || e.target.id === 'scene';
+  if (!scene.FX.entered || document.querySelector('.ov.on') || !onScene) return;
+  if (e.code === 'Tab') { if (tabSelect(e.shiftKey)) e.preventDefault(); }
+  else if (e.code === 'Enter' && Sel.p) { e.preventDefault(); const p = Sel.p; hidePop(); bowTo(p.id); }
+});
 
 // ---------- 顶部按钮 ----------
 function updSoundBtn() {
@@ -247,6 +300,7 @@ function applyLang() {
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
   $('#shichen').textContent = shichen(hourNow());
   if (bannerKey) banner(bannerKey, bannerBtn);
+  if (Sel.p) $('#popName').textContent = nameOf(Sel.p);
   updSoundBtn(); updOnline(); scene.invalidate();
   if ($('#ovBeads').classList.contains('on')) Beads.render(false);
 }
@@ -296,7 +350,7 @@ function ev(m) {
   const me = S.me, now = performance.now();
   switch (m.a) {
     case 'join': addPerson(m.p, true); break;
-    case 'leave': { const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
+    case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
       const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
@@ -304,7 +358,7 @@ function ev(m) {
       if (m.id === me) walker.onMove(m);
       break;
     }
-    case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } break; }
+    case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } if (m.away) chaseLost(m.id, 'away_target'); break; }
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
     case 'worship': {
@@ -320,7 +374,7 @@ function ev(m) {
       if (m.to === me) {
         if (m.back) { Sound.soft(); toast(t('bowed_back')); }
         else if (Med.on) Med.bows++; // 静坐时不打扰，出定后一起告诉
-        else { Sound.soft(); toast(t('bowed_you'), 7000, { label: t('bow_back_btn'), fn: () => { if (S.people.has(m.by)) doAct('bow', { to: m.by }); } }); }
+        else { Sound.soft(); toast(t('bowed_you'), 7000, { label: t('bow_back_btn'), fn: () => bowTo(m.by) }); }
       }
       break;
     }

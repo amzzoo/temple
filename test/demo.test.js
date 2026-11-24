@@ -27,7 +27,7 @@ test('演示模式：模拟访客守同样的规则——一段一段走过去�
     assert.ok(moves.length > 20, `只走了 ${moves.length} 段`);
     for (const m of moves) assert.ok(walkable(m.x, m.z));
     const acts = new Set(got.filter((m) => m.t === 'ev').map((m) => m.a));
-    for (const a of ['incense', 'bell', 'lamp', 'gassho', 'muyu']) assert.ok(acts.has(a), `模拟访客从没做过 ${a}`);
+    for (const a of ['incense', 'bell', 'lamp', 'gassho', 'muyu', 'bow']) assert.ok(acts.has(a), `模拟访客从没做过 ${a}`);
     // 自己也守规则：站在山门内不能敲钟
     const before = got.length;
     demo.send({ t: 'do', a: 'incense' });

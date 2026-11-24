@@ -50,6 +50,9 @@ body.off #bar button{opacity:.45}
 #toast button{color:var(--gold);border:1px solid rgba(232,184,106,.45);border-radius:10px;padding:4px 12px;font-size:13px}
 #pop{position:fixed;transform:translate(-50%,-100%);padding:6px;border-radius:12px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none}
 #pop button{padding:7px 14px;font-size:13.5px;color:var(--gold);letter-spacing:.08em;white-space:nowrap}
+#popName{padding:2px 14px 0;font-size:12.5px;color:var(--ink2,#cfc8b8);text-align:center;white-space:nowrap}
+#scene:focus{outline:none}#scene:focus-visible{outline:2px solid rgba(255,236,190,.85);outline-offset:-4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,9,12,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:5}
 .ov.on{display:flex}
 .card{width:min(360px,calc(100vw - 32px));padding:22px 20px 18px;border-radius:20px;background:rgba(16,20,25,.86);border:1px solid var(--line);text-align:center}
@@ -101,7 +104,7 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
 </style>
 </head>
 <body>
-<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="scene" tabindex="0" role="application" data-i18n-label="scene_label"></canvas>
 
 <header id="top">
   <div class="brand"><span class="name" data-i18n="name">静山寺</span><span class="sub"><span id="shichen"></span><span id="online"></span></span></div>
@@ -129,7 +132,8 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
 </nav>
 <div id="hint" data-i18n="hint"></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden></button></div>
-<div id="pop"><button id="popBow" data-i18n="bow_pop"></button></div>
+<div id="pop"><div id="popName"></div><button id="popBow" data-i18n="bow_pop"></button></div>
+<div id="sr" class="sr" aria-live="polite"></div>
 
 <div class="ov" id="ovSit"><div class="card">
   <div class="ct" data-i18n="sit_t"></div>

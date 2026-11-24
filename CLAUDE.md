@@ -41,7 +41,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 移动只同步目的地：`ev{a:'move', id, x, z}`。服务器和各个画面都从各自"此刻的位置"按 `WALK_SPEED` 直线走过去。
   目的地要能站、直线不能穿过障碍（绕路由客户端拆成几段），任意 1 秒内最多 `MOVE_PER_SEC` 次；
   不行就回 `no{a:'move', reason:'blocked'|'rate', x, z}`，带上服务器认为的位置。静坐中移动 = 起身（先发 `ev:state`）。
-- 动作的拒绝原因：cooldown / room / far（离物件太远）/ mine / full / target / pair
+- 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。
 
@@ -75,6 +75,6 @@ npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示
 - [x] 在本地执行 `npm install` 生成 `package-lock.json` 并提交，然后把 CI 的 `npm install` 改成 `npm ci`
 - [x] 把 workflow 里的 actions 固定到提交 SHA（checkout v7.0.1、setup-node v7.1.0）
 - [ ] 请母语人士审校泰文、越南文、日文、韩文
-- [ ] 无障碍：给"向别人鞠躬"提供键盘可用的在场者列表（现在只能点画布）
+- [x] 无障碍：键盘可以向别人鞠躬（Tab / Shift+Tab 按远近选人，读屏会念出名字和距离，Enter 鞠躬，Esc 取消）
 - [ ] 更多语言（缅甸文、高棉文、僧伽罗文、印地文）；从右到左的语言需要另外调整布局
 - [ ] 同 IP 上限挡不住大量代理 IP 占座（没有账号体系就无法彻底解决），必要时在 Nginx 层加更严格的限制

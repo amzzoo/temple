@@ -90,11 +90,17 @@ export function findPath(a, b) {
 // 走到物件旁边该站的位置：朝着来的方向，在 reach 以内找一个能站的点
 export function approachPoint(key, from) {
   const o = WORLD.objects[key]; if (!o) return null;
-  const base = Math.atan2(from.z - o.z, from.x - o.x);
-  for (const d of [o.reach - 0.7, o.reach - 0.4, o.reach - 1]) {
+  return standNear(o, from, [o.reach - 0.7, o.reach - 0.4, o.reach - 1]);
+}
+// 走到某人旁边该站的位置（鞠躬前用）：离对方约 1.4 米，朝着来的方向
+export const approachPerson = (target, from) => standNear(target, from, [1.4, 1, 2, 2.8]);
+
+function standNear(c, from, dists) {
+  const base = Math.atan2(from.z - c.z, from.x - c.x);
+  for (const d of dists) {
     for (let k = 0; k <= 12; k++) for (const sgn of k ? [1, -1] : [1]) {
       const a = base + sgn * k * (Math.PI / 12);
-      const p = { x: r2(o.x + Math.cos(a) * d), z: r2(o.z + Math.sin(a) * d) };
+      const p = { x: r2(c.x + Math.cos(a) * d), z: r2(c.z + Math.sin(a) * d) };
       if (walkable(p.x, p.z)) return p;
     }
   }
@@ -294,6 +300,10 @@ export class Room {
       to = typeof arg.to === 'string' ? arg.to : '';
       const q = this.people.get(to);
       if (!q || !q.online || to === id) return no('target');
+      if (r.reach) {
+        const a = posAt(p, t), b = posAt(q, t);
+        if (Math.hypot(a.x - b.x, a.z - b.z) > r.reach + REACH_SLACK) return no('far');
+      }
       const pair = this.bows.get(id + '>' + to);
       if (pair && t - pair.at < r.pairCooldown) return no('pair', r.pairCooldown - (t - pair.at));
       const rev = this.bows.get(to + '>' + id);
