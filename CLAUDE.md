@@ -21,6 +21,7 @@ shared/rules.js      规则表：座位数、宽限期、每个动作的类型 /
 shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
+server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、最近 k 人 + 迟滞、被鞠躬时强制可见
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
 public/app.js        连线、界面、动作（诚实原则写在文件开头）
@@ -37,7 +38,11 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
 - 客户端 → 服务器：`hello{v, token}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
-- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`bye{reason}`
+- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`bye{reason}`
+- 兴趣范围（`rules.NEAR`）：每人只收到离自己最近 `k` 人的 `join / leave / move / state` 和个人动作；排进前 `k` 名加入，掉出前 `exit` 名才移除，每 `everyMs` 重算。
+  `ev:join` / `ev:leave` 也用来表示"进入 / 离开你的视野"。钟声、供奉物、`expire`、`total`、`count` 发给所有人。
+  以你为对象的鞠躬一定送到你；对方原来不在你的名单里，就先发他的 `ev:join`，并在 `pinMs` 内一直让你看得到他。
+- 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
 - 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz, act?}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
   `act{a, t0, to?}` 是进行中的动作（`t0` 是服务器时间，`ACTIONS[a].dur` 毫秒内有效，一走动就结束），后进来的人用快照的 `now - t0` 从正确的进度开始播放。
   动作事件 `ev{a, by, t0, ...}`（供奉物是 `ev{a, item, t0}`）也带服务器时间 `t0`，实时事件和快照恢复用同一个时间基准。每人同一时间只有一个进行中的动作，新的取代旧的。

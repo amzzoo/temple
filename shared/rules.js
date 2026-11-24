@@ -76,6 +76,11 @@ export const UI_ONLY = {
   sit: { ui: { icon: 'sit', key: '9', slash: ['sit', 'meditate'] } },
 };
 
+// 兴趣范围：每人只收到离自己最近 k 人的移动、状态和个人动作（钟声、供奉物、人数照常发给所有人）
+//   排进前 k 名就加入，掉出前 exit 名才移除（迟滞）；每 everyMs 毫秒重算一次；网格每格 cell 米；
+//   有人向你鞠躬时，pinMs 毫秒内一定让你看得到他。服务器可以用环境变量 NEAR_K / NEAR_K_EXIT / INTEREST_MS 调整。
+export const NEAR = { k: 60, exit: 70, everyMs: 500, cell: 2, pinMs: 10_000 };
+
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴
 export const MSG_RATE = 5;          // 每秒补充
 export const MSG_BURST = 20;        // 最多攒这么多

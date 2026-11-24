@@ -116,6 +116,43 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
   a.ws.close(); b.ws.close();
 });
 
+test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
+  const s = start({ PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-near-')), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port;
+  port = s.server.address().port;
+  const all3 = [];
+  try {
+  const a = client(), b = client(), c = client(); all3.push(a, b, c);
+  const [sa, sb, sc] = await Promise.all([a, b, c].map((x) => x.next((m) => m.t === 'snapshot')));
+  const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
+  // c 在 3 米外：比 b 远（a 看不到 c），但在鞠躬的 reach（4 米）以内
+  place(sa.you, 0, 10); place(sb.you, 1, 10); place(sc.you, 3, 10);
+  await sleep(300);
+  // a 只看得到最近的 b（不论是快照里就有，还是后来收到 join）
+  const seen = (id) => { let on = sa.people.some((p) => p.id === id); for (const m of a.msgs) if (m.t === 'ev' && ((m.a === 'join' && m.p.id === id) || (m.a === 'leave' && m.id === id))) on = m.a === 'join'; return on; };
+  assert.ok(seen(sb.you), 'a 应该看得到 b');
+  assert.ok(!seen(sc.you), 'a 不该看得到 c');
+  const n0 = a.msgs.length;
+  c.send({ t: 'do', a: 'gassho' }); b.send({ t: 'do', a: 'gassho' });
+  await a.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sb.you);
+  c.send({ t: 'move', x: 11, z: 12 });
+  await c.next((m) => m.t === 'ev' && m.a === 'move');
+  await sleep(100);
+  assert.equal(a.msgs.slice(n0).filter((m) => m.by === sc.you || m.id === sc.you).length, 0, '远处的 c 的动作和移动不该送到 a');
+  assert.equal(a.msgs.filter((m) => m.t === 'count').at(-1)?.n ?? sa.count, 3); // 人数照样是全寺 3 人
+  // c 向 a 鞠躬：a 先收到 c 的 join，再收到鞠躬
+  c.send({ t: 'do', a: 'bow', to: sa.you });
+  const bow = await a.next((m) => m.t === 'ev' && m.a === 'bow' && m.by === sc.you);
+  const joinAt = a.msgs.findIndex((m, i) => i >= n0 && m.t === 'ev' && m.a === 'join' && m.p.id === sc.you);
+  assert.ok(joinAt >= 0 && joinAt < a.msgs.indexOf(bow), '鞠躬之前要先收到对方的资料');
+  } finally {
+    for (const x of all3) x.ws.close();
+    await s.stop();
+    port = saved;
+  }
+});
+
 test('广播风暴：狂发消息的连接被断开，旁观者几乎收不到', async () => {
   const atk = client(), watcher = client();
   await atk.next((m) => m.t === 'snapshot'); await watcher.next((m) => m.t === 'snapshot');

@@ -64,8 +64,10 @@ function banner(key, btn) {
   const b = $('#bannerBtn');
   if (btn) { b.hidden = false; b.textContent = t(btn.label); b.onclick = btn.fn; } else b.hidden = true;
 }
+// 人数用服务器给的全寺真实人数（画面上只画附近的人，人数照样是全寺的）
 function updOnline() {
   let n = 0; for (const p of S.people.values()) if (!p.leaving && !p.away) n++;
+  if (typeof S.count === 'number') n = S.count;
   $('#online').textContent = S.status === 'demo' ? t('demo_count') : S.status === 'live' ? t('online', { n }) : '';
   document.body.classList.toggle('off', !canAct() && S.status !== 'idle');
 }
@@ -369,6 +371,7 @@ function handle(m) {
       for (const p of m.people) restoreAct(p); // 只恢复画面，不重播声音、不再提示"有人向你鞠躬"
       S.offerings = { incense: [], lamp: [], ...m.offerings };
       S.beads = m.beads;
+      S.count = typeof m.count === 'number' ? m.count : undefined;
       Beads.pending += Beads.inflight; Beads.inflight = 0;
       setStatus(DEMO ? 'demo' : 'live');
       banner(DEMO ? 'demo_banner' : null);
@@ -379,6 +382,7 @@ function handle(m) {
       break;
     }
     case 'ev': ev(m); break;
+    case 'count': S.count = m.n | 0; updOnline(); break;
     case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
     case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
     case 'no': {
