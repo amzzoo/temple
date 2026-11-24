@@ -54,6 +54,7 @@ export const NAME_NOUN = 16;
 //   gesture  动作：瞬时、没有状态（钟、礼拜、鞠躬、合掌、木鱼）
 //   counter  计数：累加（念珠）
 // near: 要站在 WORLD.objects 里这个物件旁边才能做（服务器检查距离）
+// reach: 有目标的动作（鞠躬），离目标几米内才能做（服务器检查距离，加 REACH_SLACK 容差）
 // 新增一种供奉物 = 在这里加一行 + 画面里画它 + i18n.js 加词条。
 export const ACTIONS = {
   incense: { kind: 'offering', cooldown: 30_000, ttl: 10 * 60_000, slots: SEATS, perPerson: 1, near: 'burner' },
@@ -62,7 +63,7 @@ export const ACTIONS = {
   worship: { kind: 'gesture',  cooldown: 10_000 },
   gassho:  { kind: 'gesture',  cooldown: 3_000 },   // 合掌
   muyu:    { kind: 'gesture',  cooldown: 5_000 },   // 敲木鱼（一次是一小段）
-  bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000 },
+  bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000, reach: 4 }, // reach：离对方几米内才能鞠躬
   beads:   { kind: 'counter',  maxPerSec: 8, burst: 80 },
 };
 

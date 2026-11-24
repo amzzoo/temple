@@ -1,7 +1,7 @@
 // 静山寺 · 演示模式：在浏览器里运行和服务器同一份 Room 规则，再加几位模拟访客。
 // 只在网址带 ?demo，或页面被嵌入预览（例如 Claude 里的预览）时使用。界面上会一直显示"演示"横幅。
 // 模拟访客也守同样的规则：要走到香炉、钟楼、灯台旁边才能做，走路也一段一段发 move。
-import { Room, findPath, approachPoint, walkable } from './shared/room.js';
+import { Room, findPath, approachPoint, approachPerson, walkable } from './shared/room.js';
 import { WALK_SPEED, WORLD } from './shared/rules.js';
 
 const rnd = (n) => Array.from({ length: n }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[(Math.random() * 36) | 0]).join('');
@@ -78,14 +78,13 @@ export function startDemo(onMessage) {
     if (idle && R() < 0.015) send(room.act(id, 'muyu').events);
     if (idle && R() < 0.03) send(room.setState(id, { sitting: !sitting }).events);
     if (R() < 0.3) room.act(id, 'beads', { n: 1 + ((R() * 8) | 0) });
-    if (R() < 0.02) {
+    // 鞠躬也要先走到对方旁边（服务器检查 4 米）
+    const bowAfterWalk = (from, to, then) => botGo(from, approachPerson(room.where(to), room.where(from)), () => { const r = room.act(from, 'bow', { to }); send(r.events); if (r.events.length) then?.(); });
+    if (idle && R() < 0.02) {
       const other = pick();
-      if (other && other !== id) {
-        send(room.act(id, 'bow', { to: other }).events);
-        setTimeout(() => send(room.act(other, 'bow', { to: id }).events), 2500 + R() * 2000);
-      }
+      if (other && other !== id) bowAfterWalk(id, other, () => setTimeout(() => send(room.act(other, 'bow', { to: id }).events), 2500 + R() * 2000));
     }
-    if (me && !bowedMe && now - t0 > 25_000) { bowedMe = true; send(room.act(id, 'bow', { to: me }).events); }
+    if (me && !bowedMe && now - t0 > 25_000 && room.people.get(me)?.online) { bowedMe = true; bowAfterWalk(id, me); }
   }, 1000);
 
   return {

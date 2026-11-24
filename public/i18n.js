@@ -20,6 +20,8 @@ export const I18N = {
     a_gassho: '合掌', a_muyu: '木鱼', far: '离得太远了，走近一些再试', blocked: '那里走不过去', name_fmt: '{a}{b}',
     name_adj: ['静静的', '远山的', '微微的', '清清的', '淡淡的', '悠悠的', '幽幽的', '初晴的', '晚来的', '拂晓的', '轻轻的', '山间的', '雨后的', '月下的', '慢慢的', '小小的'],
     name_noun: ['流水', '云', '风', '松', '叶', '竹', '溪', '雪', '星', '露', '钟声', '山雀', '莲', '石', '灯', '雾'],
+    scene_label: '寺院庭院。按 Tab 依次选中附近的人，按 Enter 鞠躬',
+    sel_who: '已选中：{name}，约 {m} 米。按 Enter 鞠躬，Esc 取消', nobody_near: '附近没有其他人',
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午后', '黄昏', '夜', '深夜'], sc: '{z}时 · {d}',
   },
   'zh-Hant': {
@@ -39,6 +41,8 @@ export const I18N = {
     a_gassho: '合掌', a_muyu: '木魚', far: '離得太遠了，走近一些再試', blocked: '那裡走不過去', name_fmt: '{a}{b}',
     name_adj: ['靜靜的', '遠山的', '微微的', '清清的', '淡淡的', '悠悠的', '幽幽的', '初晴的', '晚來的', '拂曉的', '輕輕的', '山間的', '雨後的', '月下的', '慢慢的', '小小的'],
     name_noun: ['流水', '雲', '風', '松', '葉', '竹', '溪', '雪', '星', '露', '鐘聲', '山雀', '蓮', '石', '燈', '霧'],
+    scene_label: '寺院庭院。按 Tab 依次選取附近的人，按 Enter 鞠躬',
+    sel_who: '已選取：{name}，約 {m} 公尺。按 Enter 鞠躬，Esc 取消', nobody_near: '附近沒有其他人',
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午後', '黃昏', '夜', '深夜'], sc: '{z}時 · {d}',
   },
   en: {
@@ -58,6 +62,8 @@ export const I18N = {
     a_gassho: 'Palms together', a_muyu: 'Wooden fish', far: 'Too far away. Walk a little closer and try again.', blocked: 'You can\'t walk there', name_fmt: '{a} {b}',
     name_adj: ['Quiet', 'Distant', 'Gentle', 'Clear', 'Pale', 'Drifting', 'Hidden', 'Bright', 'Evening', 'Dawn', 'Soft', 'Mountain', 'Rain-washed', 'Moonlit', 'Slow', 'Little'],
     name_noun: ['Stream', 'Cloud', 'Wind', 'Pine', 'Leaf', 'Bamboo', 'Brook', 'Snow', 'Star', 'Dew', 'Bell', 'Sparrow', 'Lotus', 'Stone', 'Lantern', 'Mist'],
+    scene_label: 'Temple courtyard. Press Tab to select people nearby, Enter to bow',
+    sel_who: 'Selected: {name}, about {m} m away. Press Enter to bow, Esc to cancel', nobody_near: 'No one else is nearby',
     parts: ['Late night', 'Before dawn', 'Early morning', 'Morning', 'Midday', 'Afternoon', 'Dusk', 'Night', 'Late night'], sc: '{d}',
   },
   th: {
@@ -77,6 +83,8 @@ export const I18N = {
     a_gassho: 'พนมมือ', a_muyu: 'เคาะมู่หยู', far: 'อยู่ไกลเกินไป เดินเข้าไปใกล้อีกนิดแล้วลองใหม่', blocked: 'เดินไปตรงนั้นไม่ได้', name_fmt: '{b}{a}',
     name_adj: ['เงียบสงบ', 'แห่งภูเขาไกล', 'แผ่วเบา', 'ใสสะอาด', 'จางจาง', 'ล่องลอย', 'ซ่อนเร้น', 'สดใส', 'ยามเย็น', 'ยามรุ่ง', 'นุ่มนวล', 'แห่งขุนเขา', 'หลังฝน', 'ใต้แสงจันทร์', 'เชื่องช้า', 'น้อย'],
     name_noun: ['สายน้ำ', 'เมฆ', 'สายลม', 'ต้นสน', 'ใบไม้', 'ต้นไผ่', 'ลำธาร', 'หิมะ', 'ดวงดาว', 'น้ำค้าง', 'เสียงระฆัง', 'นกกระจอก', 'ดอกบัว', 'ก้อนหิน', 'โคมไฟ', 'สายหมอก'],
+    scene_label: 'ลานวัด กด Tab เพื่อเลือกคนที่อยู่ใกล้ทีละคน กด Enter เพื่อโค้งคำนับ',
+    sel_who: 'เลือกแล้ว: {name} ห่างประมาณ {m} เมตร กด Enter เพื่อโค้งคำนับ กด Esc เพื่อยกเลิก', nobody_near: 'ไม่มีใครอยู่ใกล้ ๆ',
     parts: ['ดึก', 'ก่อนรุ่งสาง', 'เช้าตรู่', 'ช่วงเช้า', 'เที่ยง', 'บ่าย', 'พลบค่ำ', 'กลางคืน', 'ดึก'], sc: '{d}',
   },
   vi: {
@@ -96,6 +104,8 @@ export const I18N = {
     a_gassho: 'Chắp tay', a_muyu: 'Gõ mõ', far: 'Còn xa quá, hãy đến gần thêm một chút rồi thử lại', blocked: 'Không đi tới đó được', name_fmt: '{b} {a}',
     name_adj: ['lặng lẽ', 'núi xa', 'dịu dàng', 'trong veo', 'nhạt nhòa', 'lãng đãng', 'ẩn mình', 'rạng rỡ', 'chiều tà', 'bình minh', 'khẽ khàng', 'miền núi', 'sau mưa', 'dưới trăng', 'chậm rãi', 'nhỏ bé'],
     name_noun: ['Dòng nước', 'Mây', 'Gió', 'Cây thông', 'Chiếc lá', 'Cây trúc', 'Con suối', 'Tuyết', 'Vì sao', 'Giọt sương', 'Tiếng chuông', 'Chim sẻ', 'Hoa sen', 'Hòn đá', 'Ngọn đèn', 'Sương mù'],
+    scene_label: 'Sân chùa. Nhấn Tab để lần lượt chọn người ở gần, Enter để cúi chào',
+    sel_who: 'Đã chọn: {name}, cách khoảng {m} m. Nhấn Enter để cúi chào, Esc để hủy', nobody_near: 'Không có ai ở gần',
     parts: ['Khuya', 'Trước bình minh', 'Sáng sớm', 'Buổi sáng', 'Giữa trưa', 'Buổi chiều', 'Hoàng hôn', 'Buổi tối', 'Khuya'], sc: '{d}',
   },
   ja: {
@@ -115,6 +125,8 @@ export const I18N = {
     a_gassho: '合掌', a_muyu: '木魚', far: '少し遠すぎます。もう少し近づいてからどうぞ', blocked: 'そこへは行けません', name_fmt: '{a}{b}',
     name_adj: ['静かな', '遠い山の', 'やさしい', '澄んだ', '淡い', 'ただよう', 'ひそやかな', '晴れやかな', '夕べの', '夜明けの', 'やわらかな', '山あいの', '雨上がりの', '月夜の', 'ゆるやかな', '小さな'],
     name_noun: ['流れ', '雲', '風', '松', '木の葉', '竹', '小川', '雪', '星', '露', '鐘の音', '雀', '蓮', '石', '灯', '霧'],
+    scene_label: '境内の庭。Tab で近くの人を順に選び、Enter でお辞儀',
+    sel_who: '選択中：{name}（約 {m} m）。Enter でお辞儀、Esc で取り消し', nobody_near: '近くにほかの人はいません',
     parts: ['深夜', '夜明け前', '早朝', '午前', '正午', '午後', '夕暮れ', '夜', '深夜'], sc: '{z}の刻 · {d}',
   },
   ko: {
@@ -134,6 +146,8 @@ export const I18N = {
     a_gassho: '합장', a_muyu: '목탁', far: '너무 멀어요. 조금 더 가까이 가서 다시 해 보세요', blocked: '그곳으로는 갈 수 없어요', name_fmt: '{a} {b}',
     name_adj: ['고요한', '먼 산의', '잔잔한', '맑은', '옅은', '떠도는', '숨은', '밝은', '저녁', '새벽', '부드러운', '산속의', '비 갠', '달빛 아래', '느린', '작은'],
     name_noun: ['물결', '구름', '바람', '소나무', '나뭇잎', '대나무', '개울', '눈', '별', '이슬', '종소리', '참새', '연꽃', '돌', '등불', '안개'],
+    scene_label: '절 마당. Tab으로 근처 사람을 차례로 선택하고 Enter로 인사',
+    sel_who: '선택됨: {name}, 약 {m}m 거리. Enter로 인사, Esc로 취소', nobody_near: '근처에 다른 사람이 없어요',
     parts: ['깊은 밤', '새벽 전', '이른 아침', '오전', '정오', '오후', '해 질 녘', '밤', '깊은 밤'], sc: '{d}',
   },
 };

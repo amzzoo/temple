@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Room, utcDay, walkable, clearPath, findPath, approachPoint, nearObject } from '../shared/room.js';
+import { Room, utcDay, walkable, clearPath, findPath, approachPoint, approachPerson, nearObject } from '../shared/room.js';
 import { SEATS, GRACE_MS, ACTIONS, WORLD, WALK_SPEED, MOVE_PER_SEC, NAME_ADJ, NAME_NOUN } from '../shared/rules.js';
 
 function setup(start = Date.UTC(2026, 10, 24, 10, 0, 0)) {
@@ -257,6 +257,24 @@ test('上香、敲钟、点灯：要走到物件旁边，由服务器检查距�
   assert.equal(room.act(b.id, 'incense').reply[0].reason, 'far');
   // 在原地就能做的动作不检查距离
   for (const g of ['worship', 'gassho', 'muyu']) assert.equal(room.act(b.id, g).events[0]?.a, g);
+});
+
+test('鞠躬：离对方超过 reach 米，服务器回 far；走到旁边就可以', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person, b = room.join(tok(2)).person;
+  walkTo(room, clock, b.id, { x: -10, z: -6 }); // b 走到大殿前的角落
+  const far = room.act(a.id, 'bow', { to: b.id });
+  assert.deepEqual([far.events.length, far.reply[0].reason], [0, 'far']);
+  assert.equal(room.bows.size, 0); // 被拒绝的鞠躬不算数，之后的回礼判断不受影响
+  const spot = approachPerson(room.where(b.id), room.where(a.id));
+  assert.ok(spot && walkable(spot.x, spot.z));
+  walkTo(room, clock, a.id, spot);
+  const d = Math.hypot(room.where(a.id).x - room.where(b.id).x, room.where(a.id).z - room.where(b.id).z);
+  assert.ok(d <= ACTIONS.bow.reach, `站在 ${d.toFixed(2)} 米外`);
+  assert.equal(room.act(a.id, 'bow', { to: b.id }).events[0].a, 'bow');
+  // 对方走远了就不行（回礼也一样要在旁边）
+  walkTo(room, clock, b.id, { x: -2, z: -6 });
+  assert.equal(room.act(b.id, 'bow', { to: a.id }).reply[0].reason, 'far');
 });
 
 test('合掌、木鱼：是 gesture，广播给大家，有冷却', () => {
