@@ -122,8 +122,9 @@ function Check($seen, [bool]$baseline) {
       if (-not $rv.body -and $rv.state -eq 'COMMENTED') { continue }   # 只是行内评论的外壳，行内评论另外报告
       & $add "review:$($rv.id)" 'review' $rv.url "PR #$($pr.number) $($rv.state) $($rv.body)"
     }
+    # 1. Claude Code 的 PR 被合并或关闭（合并后要接着做下一个、迁移叠在上面的 PR）
+    if ($pr.state -ne 'OPEN') { & $add "state:$($pr.number):$($pr.state)" ($pr.state.ToLower()) $pr.url "PR #$($pr.number) $($pr.title)"; continue }
     # 1. Claude Code 的 PR：CI 失败（只看还开着的）
-    if ($pr.state -ne 'OPEN') { continue }
     foreach ($c in $pr.commits.nodes) {
       foreach ($x in $c.commit.statusCheckRollup.contexts.nodes) {
         $bad = if ($x.__typename -eq 'CheckRun') { $x.conclusion -in @('FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE') } else { $x.state -in @('FAILURE', 'ERROR') }

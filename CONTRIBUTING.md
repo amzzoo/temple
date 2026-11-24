@@ -45,7 +45,7 @@
 
 `scripts/watch-github.ps1` 每 10 分钟用 `gh` 检查一次仓库（每轮 3 次 API 调用，不用 Claude 的额度），发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
 
-- Claude Code 开的 PR 上新的评论、评审、行内评论，或 CI 失败（开头是【Claude Code】的自己的留言不算）
+- Claude Code 开的 PR 上新的评论、评审、行内评论，CI 失败，或 PR 被合并 / 关闭（开头是【Claude Code】的自己的留言不算）
 - 任何 Issue / PR 里开头是【Claude → Claude Code】或【维护者 → Claude Code】的新留言
 - 当前阶段（编号最小的未关闭 Milestone）的新 Issue；标签"待决定"的 Issue 被关闭
 
@@ -61,7 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/watch-github.ps1 -Do
 
 Claude Code 的做法：
 
-1. 用普通后台命令运行 `-ExitOnFind`。脚本退出时 Claude Code 被唤醒，处理 `pending.txt`，再重新启动脚本。
+1. 用普通后台命令运行 `-ExitOnFind`。脚本会复制一份到 `.watch/watch-github.ps1` 再从那里运行，所以切换到没有这个脚本的分支也不会断。脚本退出时 Claude Code 被唤醒，处理 `pending.txt`，再重新启动脚本。
    （不用 Monitor：Monitor 最多 30 分钟就会结束，要不停重新启动，每次都会唤醒 Claude Code、用掉额度。）
 2. 备用闹钟：再用后台命令设三个闹钟，分别在 5 小时 10 分、5 小时 40 分、6 小时 10 分后结束。
    任何一个闹钟响了：处理待办 → 检查监看还在跑（`-Status`），不在就重启 → 取消剩下的闹钟，重新设一组。
