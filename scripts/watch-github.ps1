@@ -145,6 +145,8 @@ function Check($seen, [bool]$baseline) {
     $comments = @(Get-GhJson @('api', "repos/$Repo/issues/comments?since=$since&per_page=100"))
     foreach ($cm in $comments) {
       $num = ($cm.issue_url -split '/')[-1]
+      # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
+      if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
       if ($cm.body -match $ToMe) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
       if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
     }
