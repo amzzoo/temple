@@ -14,14 +14,16 @@ export function createWalker({ send, me }) {
   function sendLeg() { const leg = job.legs[job.i]; job.waiting = true; if (!send({ t: 'move', x: leg.x, z: leg.z })) fail('offline'); }
   function fail(reason, m) { const j = job; cancel(); j?.fail?.(reason, m); }
 
-  // 走到 target，到了调用 then；走不到调用 fail(reason)
-  function to(target, then, onFail) {
+  // 走到 target，到了调用 then；走不到调用 fail(reason)。tag：给这次走路做记号，之后可以只取消它（drop）
+  function to(target, then, onFail, tag) {
     cancel();
     const from = here(); if (!from) return onFail?.('offline');
     const legs = findPath(from, target); if (!legs) return onFail?.('blocked');
-    job = { legs, i: 0, waiting: false, timer: 0, then, fail: onFail };
+    job = { legs, i: 0, waiting: false, timer: 0, then, fail: onFail, tag };
     sendLeg();
   }
+  // 正在走的是带 tag 的那次，就停下（then 不会再被调用）；别的走路不受影响
+  function drop(tag) { if (!job || job.tag !== tag) return false; stop(); return true; }
   // 走到物件旁边（已经在旁边就直接做）
   function toObject(key, then, onFail) {
     const from = here(); if (!from) return onFail?.('offline');
@@ -48,5 +50,5 @@ export function createWalker({ send, me }) {
   // 服务器拒绝了移动
   function onReject(m) { if (job) fail(m.reason, m); }
 
-  return { to, toObject, stop, cancel, onMove, onReject, busy: () => !!job };
+  return { to, toObject, stop, cancel, drop, onMove, onReject, busy: () => !!job };
 }

@@ -182,7 +182,7 @@ $('#ovBeads').addEventListener('click', (e) => { if (e.target.id !== 'bClose') B
 $('#bClose').addEventListener('click', () => { closeOv('#ovBeads'); Beads.flush(); });
 addEventListener('keydown', (e) => {
   if ($('#ovBeads').classList.contains('on') && ['Space', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.code)) { e.preventDefault(); Beads.step(); }
-  if (e.code === 'Escape') { document.querySelectorAll('.ov.on').forEach((o) => o.classList.remove('on')); hidePop(); $('#langMenu').classList.remove('on'); }
+  if (e.code === 'Escape') { document.querySelectorAll('.ov.on').forEach((o) => o.classList.remove('on')); hidePop(); cancelChase(); $('#langMenu').classList.remove('on'); }
 });
 
 // ---------- 选中再鞠躬、点场景里的物件 ----------
@@ -202,36 +202,42 @@ function select(p, announce) {
   placePop();
   if (announce) $('#sr').textContent = t('sel_who', { name: nameOf(p), m: Math.max(1, Math.round(distTo(p))) });
 }
-// 附近的人，由近到远（不含自己、正在离开的人）
-const nearby = () => [...S.people.values()].filter((p) => p.id !== S.me && !p.leaving).sort((a, b) => distTo(a) - distTo(b));
+// 附近的人，由近到远（不含自己、正在离开的人、暂离的人：暂离可能已经断线，服务器会拒绝向他鞠躬）
+const nearby = () => [...S.people.values()].filter((p) => p.id !== S.me && !p.leaving && !p.away).sort((a, b) => distTo(a) - distTo(b));
 // 返回 false = 已经过了最后一个人（或没有人），让 Tab 照常把焦点移到界面按钮上
 function tabSelect(back) {
   if (!canAct()) return false;
   const list = nearby();
   if (!list.length) { if (!Sel.p) { $('#sr').textContent = t('nobody_near'); toast(t('nobody_near')); } hidePop(); return false; }
-  const i = list.indexOf(Sel.p), j = i < 0 ? (back ? list.length - 1 : 0) : i + (back ? -1 : 1);
+  // 按 id 比对：人物资料可能已被新的快照换掉
+  const i = Sel.p ? list.findIndex((p) => p.id === Sel.p.id) : -1, j = i < 0 ? (back ? list.length - 1 : 0) : i + (back ? -1 : 1);
   if (j < 0 || j >= list.length) { hidePop(); return false; }
   select(list[j], true);
   return true;
 }
 
 // 鞠躬：对方在 reach 米内就直接鞠躬；太远就先走到旁边。对方可能还在走，最多追 3 次。
+// 追人的走路带记号 'bow'：Esc、点地面会取消它（cancelChase），不会到了之后自己鞠躬；去上香等别的走路不受影响。
 function bowTo(id, tries = 0) {
   const q = S.people.get(id);
   if (!q || q.leaving) return toast(t('gone'));
   if (!canAct()) return toast(t('offline_act'));
   if (cool('bow')) return toast(t('slow_wait'));
   if (distTo(q) <= ACTIONS.bow.reach) return doAct('bow', { to: id });
+  if (q.away) return toast(t('away_target')); // 暂离（可能已断线）：不追过去，免得走到了才被拒绝
   if (tries >= 3) return toast(t('far'));
   const spot = approachPerson(here(q), here(S.people.get(S.me)));
   if (!spot) return toast(t('blocked'));
-  walker.to(spot, () => bowTo(id, tries + 1), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+  walker.to(spot, () => bowTo(id, tries + 1), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, 'bow:' + id);
 }
+const cancelChase = () => { for (const id of S.people.keys()) if (walker.drop('bow:' + id)) return id; return null; };
+// 追的人离开了或暂离了：停下，说明原因
+function chaseLost(id, key) { if (walker.drop('bow:' + id)) toast(t(key)); }
 
 $('#scene').addEventListener('pointerdown', (e) => {
   if (!scene.FX.entered) return; Sound.init();
   const h = scene.hit(e.clientX, e.clientY);
-  if (!h) return hidePop();
+  if (!h) { cancelChase(); return hidePop(); }
   if (h.kind === 'person') {
     if (h.p.id === S.me) { hidePop(); return toast(t('my_cushion')); }
     select(h.p, false);
@@ -344,7 +350,7 @@ function ev(m) {
   const me = S.me, now = performance.now();
   switch (m.a) {
     case 'join': addPerson(m.p, true); break;
-    case 'leave': { const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
+    case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
       const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
@@ -352,7 +358,7 @@ function ev(m) {
       if (m.id === me) walker.onMove(m);
       break;
     }
-    case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } break; }
+    case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } if (m.away) chaseLost(m.id, 'away_target'); break; }
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
     case 'worship': {
