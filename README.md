@@ -91,6 +91,8 @@ sudo bash deploy/setup-ec2.sh \
 | `EC2_DEPLOY_KEY` | `jingshan_deploy` 文件的全部内容（私钥） |
 | `EC2_KNOWN_HOSTS` | 第 5 步脚本最后打印的那一行 |
 
+   配好这 3 个 Secret 后，到同一页的 **Variables** 分页（**Settings → Secrets and variables → Actions → Variables**）新增变量 `DEPLOY_ENABLED` = `true`。没设置这个变量时，GitHub 只跑测试，部署显示为"已跳过"。
+
 3. 以后每次推送到 `main`：GitHub 先跑测试，通过了才部署。新版本启动失败会**自动退回上一个版本**。在仓库的 **Actions** 页面可以看到每次的结果。
 
 用 Claude Code 开发时也一样：它改好代码、推送，部署就自动完成，它不需要拿到任何服务器密钥。

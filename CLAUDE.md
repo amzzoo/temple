@@ -65,7 +65,7 @@ npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示
 ## 还没做的事（按优先级）
 
 - [x] 在本地执行 `npm install` 生成 `package-lock.json` 并提交，然后把 CI 的 `npm install` 改成 `npm ci`
-- [ ] 把 workflow 里的 actions 固定到提交 SHA（目前是 @v4 标签）
+- [x] 把 workflow 里的 actions 固定到提交 SHA（checkout v7.0.1、setup-node v7.1.0）
 - [ ] 请母语人士审校泰文、越南文、日文、韩文
 - [ ] 无障碍：给"向别人鞠躬"提供键盘可用的在场者列表（现在只能点画布）
 - [ ] 更多语言（缅甸文、高棉文、僧伽罗文、印地文）；从右到左的语言需要另外调整布局

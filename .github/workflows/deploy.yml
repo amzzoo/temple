@@ -3,6 +3,7 @@
 #   EC2_HOST         EC2 的公网 IP（Elastic IP）
 #   EC2_DEPLOY_KEY   部署专用私钥的全部内容（对应的公钥用 --deploy-key 交给安装脚本）
 #   EC2_KNOWN_HOSTS  安装脚本最后打印的那一行（防止有人冒充你的服务器）
+# 再到 Variables 页新增 DEPLOY_ENABLED = true，才会执行部署（没设置时 deploy 显示为已跳过）。
 name: Test and deploy
 
 on:
@@ -23,8 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4 # TODO: 固定到提交 SHA
-      - uses: actions/setup-node@v4 # TODO: 固定到提交 SHA
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
@@ -32,11 +33,12 @@ jobs:
 
   deploy:
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # 仓库变量 DEPLOY_ENABLED = true 时才部署；没设置时显示为已跳过
+    if: vars.DEPLOY_ENABLED == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4 # TODO: 固定到提交 SHA
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Deploy over SSH
         env:
           SSH_KEY: ${{ secrets.EC2_DEPLOY_KEY }}
