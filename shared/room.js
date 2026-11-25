@@ -136,7 +136,7 @@ function randomId(rand) {
 export class Room {
   constructor({ now = Date.now, rand = Math.random, seats = SEATS, actions = ACTIONS } = {}) {
     this.now = now;
-    this.seats = seats;      // 座位数 = 同时在寺最多人数（规则是 SEATS；只有本机压测会改）
+    this.seats = seats;      // 座位数 = 同时在寺最多人数（默认是规则的 SEATS；后台设定和本机压测可以改）
     this.actions = actions;  // 动作表（冷却、寿命、位置数、鞠躬距离）：默认是规则表 ACTIONS；后台设定（#20）可以改
     this.rand = rand;
     this.people = new Map();   // id -> person（含断线但还在宽限期内的人）
