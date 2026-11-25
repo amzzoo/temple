@@ -4,13 +4,15 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room } from '../shared/room.js';
-import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR } from '../shared/rules.js';
+import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
 import { createStore } from './store.js';
 import { Interest } from './interest.js';
+import { createMetrics, WINDOW_MS } from './metrics.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const BUFFER_LIMIT = 256 * 1024; // 发不出去的数据超过这么多，就断开这个慢连接
@@ -26,10 +28,12 @@ export function ipKey(ip) {
   return full.slice(0, 4).map((x) => parseInt(x || '0', 16).toString(16)).join(':') + '::/64';
 }
 
-export function safeSend(ws, text) {
+// metrics（可选）：计数发出的消息、字节数和因为太慢被断开的连接
+export function safeSend(ws, text, metrics) {
   if (ws.readyState !== WebSocket.OPEN) return false;
-  if (ws.bufferedAmount > BUFFER_LIMIT) { ws.terminate(); return false; }
+  if (ws.bufferedAmount > BUFFER_LIMIT) { ws.terminate(); metrics?.slow(); return false; }
   ws.send(text);
+  metrics?.out(Buffer.byteLength(text));
   return true;
 }
 
@@ -81,14 +85,26 @@ export function start(opts = {}) {
   const HOST = env.HOST || '127.0.0.1';
   const MAX_PER_IP = parseInt(env.MAX_PER_IP || '10', 10);
   const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const DATA_DIR = env.DATA_DIR || path.join(ROOT, 'data');
+  // 压测模式（LOADTEST=1）：只给本机压测用。座位数可以放宽（LOADTEST_SEATS），存档写进新的临时文件夹，不碰正式存档。
+  // 设了 ALLOWED_ORIGINS（正式环境的设定）就拒绝启动；不在压测模式时 LOADTEST_SEATS 不起作用。这些提示不受 QUIET 影响。
+  const LOADTEST = env.LOADTEST === '1';
+  if (LOADTEST && ORIGINS.length) throw new Error('[压测] LOADTEST=1 不能和 ALLOWED_ORIGINS 一起用（那是正式环境的设定）');
+  if (LOADTEST && !['127.0.0.1', '::1', 'localhost'].includes(HOST)) throw new Error(`[压测] LOADTEST=1 只能监听本机（HOST=127.0.0.1 / ::1 / localhost），现在是 ${HOST}`);
+  if (!LOADTEST && env.LOADTEST_SEATS) console.error('[压测] 没有 LOADTEST=1，LOADTEST_SEATS 不起作用，座位数照规则');
+  const DATA_DIR = LOADTEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-loadtest-')) : env.DATA_DIR || path.join(ROOT, 'data');
+  // QUIET：不往标准输出写（测试用。Node 22 的测试执行器和测试进程共用标准输出，服务器的日志会把它的消息弄乱）
+  const log = env.QUIET ? () => {} : (...a) => console.log(...a);
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
   const NEAR_K = int(env.NEAR_K, NEAR.k), NEAR_K_EXIT = int(env.NEAR_K_EXIT, NEAR.exit), NEAR_MAX = int(env.NEAR_MAX, NEAR.max);
   const INTEREST_MS = int(env.INTEREST_MS, NEAR.everyMs), GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
 
   const files = loadFiles();
   const store = createStore(DATA_DIR);
-  const room = new Room();
+  // 座位数（= 同时在寺最多人数）照规则是 SEATS；只有压测模式可以改
+  const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : SEATS;
+  if (LOADTEST) console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`);
+  const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS) });
+  const room = new Room({ seats });
   room.restore(store.load());
   const conns = new Map();   // personId -> conn
   const ipCount = new Map();   // ip -> 当前连接数
@@ -105,7 +121,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!isLoopback(req.socket.remoteAddress) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, beads: room.beads }));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, seats, loadtest: LOADTEST, beads: room.beads })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
@@ -145,8 +161,8 @@ export function start(opts = {}) {
   // ---------- 兴趣范围：每人只收到最近 NEAR_K 人的移动、状态和个人动作 ----------
   // 钟声、供奉物（大家都看得到的东西）、念珠总数、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
   const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL });
-  const sendTo = (id, text) => { const c = conns.get(id); if (c) safeSend(c.ws, text); };
-  const toAll = (text) => { for (const c of conns.values()) safeSend(c.ws, text); };
+  const sendTo = (id, text) => { const c = conns.get(id); if (c) safeSend(c.ws, text, metrics); };
+  const toAll = (text) => { for (const c of conns.values()) safeSend(c.ws, text, metrics); };
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
   function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m); }
@@ -178,7 +194,7 @@ export function start(opts = {}) {
     }
     sendCount();
   };
-  const send = (c, obj) => safeSend(c.ws, JSON.stringify(obj));
+  const send = (c, obj) => safeSend(c.ws, JSON.stringify(obj), metrics);
   const CLOSE = { full: 1013, busy: 1013, restart: 1012, replaced: 1000, version: 1000 };
   function bye(c, reason) {
     send(c, { t: 'bye', reason });
@@ -218,6 +234,7 @@ export function start(opts = {}) {
 
     ws.on('message', (data, isBinary) => {
       if (c.closing) return;
+      metrics.in();
       if (!takeToken(c.bucket, Date.now())) return bye(c, 'flood');
       if (isBinary) return;
       let m; try { m = JSON.parse(data); } catch { return; }
@@ -287,15 +304,14 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near);
+    clearInterval(tick); clearInterval(beat); clearInterval(near); metrics.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();
     return new Promise((r) => setTimeout(r, 300));
   }
 
-  // QUIET：测试用。Node 22 的测试执行器从子进程的 stdout 读结果，测试里直接印到 stdout 偶尔会让它解析失败
-  server.listen(PORT, HOST, () => env.QUIET || console.log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
+  server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
   return { server, room, stop };
 }
 

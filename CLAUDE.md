@@ -21,6 +21,8 @@ shared/rules.js      规则表：座位数、宽限期、每个动作的类型 /
 shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
+server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99、每秒收发消息数和字节数、太慢被断开的连接数、CPU、内存
+scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；结果写进 docs/loadtest.md（只连本机、只对压测模式的服务器跑）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、最近 k 人 + 迟滞、被鞠躬时强制可见
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
@@ -73,6 +75,8 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 npm install          # 第一次（只有一个依赖：ws）
 npm test             # 全部测试，必须通过才能提交
 npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示，?hour=6 预览时辰，?lang=th 指定语言，?debug 暴露 window.__js
+LOADTEST=1 LOADTEST_SEATS=250 PORT=3100 npm start   # 压测模式的服务器：座位数放宽、存档写进临时文件夹；设了 ALLOWED_ORIGINS 就拒绝启动
+node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 ```
 
 ## 部署

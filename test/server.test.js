@@ -263,11 +263,62 @@ test('重启：大家收到 restart，回来后还是原来的座位和静坐状
   b.ws.close();
 });
 
-test('慢连接：缓冲超过上限就断开（防止内存被撑爆）', () => {
-  let killed = false;
+test('慢连接：缓冲超过上限就断开（防止内存被撑爆），并记进指标', () => {
+  let killed = false, slow = 0, out = 0;
+  const m = { slow() { slow++; }, out(b) { out += b; } };
   const fake = { readyState: WebSocket.OPEN, bufferedAmount: BUFFER_LIMIT + 1, terminate() { killed = true; }, send() { throw new Error('should not send'); } };
-  assert.equal(safeSend(fake, 'x'), false);
+  assert.equal(safeSend(fake, 'x', m), false);
   assert.ok(killed);
+  assert.deepEqual([slow, out], [1, 0]);
+  const ok = { readyState: WebSocket.OPEN, bufferedAmount: 0, send() {} };
+  assert.equal(safeSend(ok, '静山', m), true);
+  assert.equal(out, 6); // 按 UTF-8 字节计算
+});
+
+test('/health：事件循环延迟、每秒收发消息数、发出字节数、太慢被断开的连接数、连接数、内存、CPU', async () => {
+  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-h-')), METRICS_MS: '300' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  try {
+    const a = client();
+    await a.next((m) => m.t === 'snapshot');
+    for (let i = 0; i < 5; i++) a.send({ t: 'ping' });
+    await sleep(700);
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    for (const k of ['p50', 'p99', 'max']) assert.equal(typeof h.loopMs[k], 'number', k);
+    assert.ok(h.msgsInPerSec >= 0 && h.msgsOutPerSec >= 0 && h.bytesOutPerSec >= 0);
+    assert.equal(typeof h.cpuPct, 'number');
+    assert.ok(h.memMB.rss > 0 && h.memMB.heap > 0);
+    assert.equal(h.slowKickedTotal, 0);
+    assert.equal(h.connections, 1);
+    assert.equal(h.seats, 50); // 不是压测模式，座位就是规则的 50
+    assert.equal(h.loadtest, false);
+    a.ws.close();
+  } finally { await s.stop(); port = saved; }
+});
+
+test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时文件夹；正式环境的设定下拒绝启动', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-s-'));
+  const plain = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST_SEATS: '60' });
+  await new Promise((r) => plain.server.once('listening', r));
+  assert.equal(plain.room.seats, 50); // 没有 LOADTEST=1：LOADTEST_SEATS 不起作用
+  await plain.stop();
+  const before = fs.readdirSync(dir).map((n) => n + ':' + fs.statSync(path.join(dir, n)).mtimeMs).sort();
+
+  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST: '1', LOADTEST_SEATS: '60' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  try {
+    assert.equal(s.room.seats, 60);
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).loadtest, true);
+    const a = client(); await a.next((m) => m.t === 'snapshot'); a.ws.close(); // 有人进出，会存档
+  } finally { await s.stop(); port = saved; }
+  const after = fs.readdirSync(dir).map((n) => n + ':' + fs.statSync(path.join(dir, n)).mtimeMs).sort();
+  assert.deepEqual(after, before, '压测模式不碰 DATA_DIR');
+
+  assert.throws(() => start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', LOADTEST: '1', ALLOWED_ORIGINS: 'https://a.example' }), /ALLOWED_ORIGINS/);
+  for (const HOST of ['0.0.0.0', '::', '192.168.1.5']) assert.throws(() => start({ QUIET: '1', PORT: '0', HOST, LOADTEST: '1' }), /只能监听本机/, HOST);
+  assert.equal(app.room.seats, 50);
 });
 
 test('IP 计数：IPv6 按 /64 网段合并', () => {

@@ -130,8 +130,9 @@ function randomId(rand) {
 }
 
 export class Room {
-  constructor({ now = Date.now, rand = Math.random } = {}) {
+  constructor({ now = Date.now, rand = Math.random, seats = SEATS } = {}) {
     this.now = now;
+    this.seats = seats;      // 座位数 = 同时在寺最多人数（规则是 SEATS；只有本机压测会改）
     this.rand = rand;
     this.people = new Map();   // id -> person（含断线但还在宽限期内的人）
     this.byToken = new Map();  // token -> id
@@ -167,6 +168,7 @@ export class Room {
     const used = new Set([...this.people.values()].map((p) => p.n));
     const free = [];
     for (let i = 0; i < NAME_ADJ * NAME_NOUN; i++) if (!used.has(i)) free.push(i);
+    if (!free.length) return (this.rand() * NAME_ADJ * NAME_NOUN) | 0; // 名字用完了（只有压测超过 256 人才会）：允许重复
     return free[(this.rand() * free.length) | 0];
   }
   spawnPoint() {
@@ -194,7 +196,7 @@ export class Room {
   freeSeat() {
     const used = new Set([...this.people.values()].map((p) => p.seat));
     const free = [];
-    for (let i = 0; i < SEATS; i++) if (!used.has(i)) free.push(i);
+    for (let i = 0; i < this.seats; i++) if (!used.has(i)) free.push(i);
     if (!free.length) return -1;
     const front = free.slice(0, Math.max(1, Math.ceil(free.length / 2))); // 优先坐前排
     return front[(this.rand() * front.length) | 0];
@@ -406,7 +408,7 @@ export class Room {
     if (!d || (d.v !== 1 && d.v !== 2)) return;
     const t = this.now();
     for (const q of d.people || []) {
-      if (!validToken(q.token) || this.people.has(q.id) || !(q.seat >= 0 && q.seat < SEATS)) continue;
+      if (!validToken(q.token) || this.people.has(q.id) || !(q.seat >= 0 && q.seat < this.seats)) continue;
       if ([...this.people.values()].some((p) => p.seat === q.seat)) continue;
       const at = walkable(q.x, q.z) ? { x: r2(q.x), z: r2(q.z) } : this.spawnPoint();
       const nameOk = Number.isInteger(q.n) && q.n >= 0 && q.n < NAME_ADJ * NAME_NOUN && ![...this.people.values()].some((p) => p.n === q.n);
