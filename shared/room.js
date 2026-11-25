@@ -160,7 +160,7 @@ export class Room {
     return k;
   }
   presentCount() { let n = 0; for (const p of this.people.values()) if (p.online) n++; return n; }
-  where(id) { const p = this.people.get(id); return p ? posAt(p, this.now()) : null; }
+  where(id, t = this.now()) { const p = this.people.get(id); return p ? posAt(p, t) : null; }
 
   // 名字编号：在寺中不重复
   freeName() {

@@ -75,7 +75,7 @@ export function start(opts = {}) {
   const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const DATA_DIR = env.DATA_DIR || path.join(ROOT, 'data');
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
-  const NEAR_K = int(env.NEAR_K, NEAR.k), NEAR_K_EXIT = int(env.NEAR_K_EXIT, NEAR.exit);
+  const NEAR_K = int(env.NEAR_K, NEAR.k), NEAR_K_EXIT = int(env.NEAR_K_EXIT, NEAR.exit), NEAR_MAX = int(env.NEAR_MAX, NEAR.max);
   const INTEREST_MS = int(env.INTEREST_MS, NEAR.everyMs), GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
 
   const files = loadFiles();
@@ -134,11 +134,12 @@ export function start(opts = {}) {
   };
   // ---------- 兴趣范围：每人只收到最近 NEAR_K 人的移动、状态和个人动作 ----------
   // 钟声、供奉物（大家都看得到的东西）、念珠总数、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
-  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, cell: GRID_CELL });
+  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL });
   const sendTo = (id, text) => { const c = conns.get(id); if (c) safeSend(c.ws, text); };
   const toAll = (text) => { for (const c of conns.values()) safeSend(c.ws, text); };
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
-  function reindex() { const m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id)); interest.index(m); }
+  // 同一次重算里，所有人的位置都按同一个时刻算
+  function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m); }
   // 重算名单，把变化当成 join / leave 发给观看者
   function refresh(viewers = [...conns.keys()]) {
     reindex();
@@ -283,7 +284,8 @@ export function start(opts = {}) {
     return new Promise((r) => setTimeout(r, 300));
   }
 
-  server.listen(PORT, HOST, () => console.log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
+  // QUIET：测试用。Node 22 的测试执行器从子进程的 stdout 读结果，测试里直接印到 stdout 偶尔会让它解析失败
+  server.listen(PORT, HOST, () => env.QUIET || console.log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
   return { server, room, stop };
 }
 

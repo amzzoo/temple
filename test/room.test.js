@@ -305,6 +305,22 @@ test('快照和 join 带上进行中的动作 act{a, t0}：后进来的人从正
   assert.ok(!('act' in e.events[0].p));
 });
 
+test('快照只放看得到的人（兴趣范围）：自己一定在、人数是全寺的、看得到的人带着 act（对象不在名单上也照样带）', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person, b = room.join(tok(2)).person, c = room.join(tok(3)).person, me = room.join(tok(4)).person;
+  room.act(a.id, 'worship');
+  clock.t += 1000;
+  room.act(b.id, 'bow', { to: c.id }); // b 向 c 鞠躬，c 不在我的名单上
+  clock.t += 400;
+  const s = room.snapshot(me.id, new Set([b.id]));
+  assert.deepEqual(s.people.map((p) => p.id).sort(), [b.id, me.id].sort());
+  assert.equal(s.count, 4);
+  assert.deepEqual(s.people.find((p) => p.id === b.id).act, { a: 'bow', t0: clock.t - 400, to: c.id });
+  assert.equal(s.now - s.people.find((p) => p.id === b.id).act.t0, 400);
+  // 不给 visible：所有人都在（演示模式和测试用）
+  assert.equal(room.snapshot(me.id).people.length, 4);
+});
+
 test('进行中的动作：供奉物也算；一走动就结束；被拒绝的动作、念珠不产生 act', () => {
   const { room, clock, tok } = setup();
   const c = room.join(tok(1)).person, b = room.join(tok(2)).person;

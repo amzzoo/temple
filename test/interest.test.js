@@ -53,9 +53,42 @@ test('迟滞：前 k 名才加入，掉出前 exit 名才移除；变化以 ente
   assert.deepEqual(it.update(['me']), []);
 });
 
+test('硬上限：很多人同时向一个人鞠躬，名单也不超过 max；满了就不再固定，新的 pin 优先', () => {
+  // 观看者在原点，200 人排在远处；k = 3、exit = 4、max = 6
+  const pos = new Map([['me', { x: 0, z: 0 }]]);
+  for (let i = 1; i <= 200; i++) pos.set('p' + i, { x: i, z: 0 });
+  const it = new Interest({ k: 3, exit: 4, max: 6, cell: 2 });
+  it.index(pos); it.update(['me'], 0);
+  assert.equal(it.visible('me').size, 3);
+  let added = 0;
+  for (let i = 200; i > 100; i--) if (it.force('me', 'p' + i, 1000 + i)) added++;
+  assert.equal(added, 3, '名单满了（max = 6）就不再加');
+  assert.equal(it.visible('me').size, 6);
+  assert.equal(it.force('me', 'p150', 5000), false); // 满了：不加、不固定
+  assert.ok(!it.sees('me', 'p150'));
+  // 重算：前 k 名 + 固定的人，合起来仍然不超过 max
+  it.update(['me'], 500);
+  assert.ok(it.visible('me').size <= 6, `名单 ${it.visible('me').size} 人`);
+  for (const id of it.visible('me')) assert.ok(it.audience(id).has('me'), '反向索引一致');
+  // 迟滞留下的人占满 exit 时，新的 pin 优先于旧的（到期时间晚的先放）
+  const it2 = new Interest({ k: 2, exit: 2, max: 3, cell: 2 });
+  it2.index(pos); it2.update(['me'], 0);
+  it2.pin('me', 'p100', 900); it2.pin('me', 'p101', 950);
+  it2.update(['me'], 10);
+  assert.deepEqual([...it2.visible('me')].sort(), ['p1', 'p101', 'p2']);
+  // 每个观看者的名单都不超过 max（500 人挤在一起，大家都向同一个人鞠躬）
+  const crowdPos = crowd(500);
+  const it3 = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell });
+  it3.index(crowdPos); it3.update([...crowdPos.keys()], 0);
+  for (const id of crowdPos.keys()) if (id !== 'p0') it3.force('p0', id, 10_000);
+  it3.update([...crowdPos.keys()], 100);
+  for (const v of crowdPos.keys()) assert.ok(it3.visible(v).size <= NEAR.max, `${v}：${it3.visible(v).size}`);
+  assert.equal(it3.visible('p0').size, NEAR.max);
+});
+
 test('鞠躬的人一定看得到：force 立刻加入并保留到期；离开寺就从所有名单拿掉', () => {
   const pos = new Map([['a', { x: 0, z: 0 }], ['b', { x: 1, z: 0 }], ['far', { x: 20, z: 0 }]]);
-  const it = new Interest({ k: 1, exit: 1, cell: 2 });
+  const it = new Interest({ k: 1, exit: 1, max: 3, cell: 2 });
   it.index(pos); it.update(['a', 'b', 'far']);
   assert.ok(!it.sees('a', 'far'));
   assert.equal(it.force('a', 'far', 1000), true);

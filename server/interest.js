@@ -4,9 +4,11 @@
 // - 进入：排在前 k 名就加入；离开：掉出前 exit 名才移除（迟滞，避免在边界上反复进出）。
 // - 用 cell 米的网格索引，从自己的格子一圈一圈往外找，找到够多的人就停，不两两比较所有人。
 // - pin(v, id, until)：在 until 之前强制让 v 看得到 id（例如 id 向 v 鞠躬，v 必须看得到是谁）。
+// - k / exit 是排名的迟滞，不是人数上限；名单的硬上限是 max（含 pin）。名单满了就不再 pin，
+//   这时被鞠躬的人照样收到鞠躬（只是名单上没有对方，画面不画弧线）。
 export class Interest {
-  constructor({ k, exit, cell = 2 }) {
-    this.k = k; this.exit = Math.max(k, exit); this.cell = cell;
+  constructor({ k, exit, max, cell = 2 }) {
+    this.k = k; this.exit = Math.max(k, exit); this.max = Math.max(this.exit, max ?? this.exit); this.cell = cell;
     this.sets = new Map();     // 观看者 -> Set(看得到的人)（不含自己）
     this.watchers = new Map(); // 被看的人 -> Set(看得到他的观看者)：反向索引，转发时用
     this.pins = new Map();     // 观看者 -> Map(id -> 到期时间)
@@ -62,8 +64,16 @@ export class Interest {
       if (!this.pos.has(v)) continue;
       const cur = this.sets.get(v) || new Set(), next = new Set();
       this.nearest(v, this.exit).forEach((c, i) => { if (i < this.k || (i < this.exit && cur.has(c.id))) next.add(c.id); });
+      // pin：新的优先；名单到了 max 就丢掉放不下的 pin（硬预算）
       const pins = this.pins.get(v);
-      if (pins) for (const [id, until] of pins) { if (until < now || !this.pos.has(id)) pins.delete(id); else next.add(id); }
+      if (pins) {
+        for (const [id, until] of [...pins].sort((a, b) => b[1] - a[1])) {
+          if (until < now || !this.pos.has(id) || id === v) pins.delete(id);
+          else if (next.has(id)) continue;
+          else if (next.size < this.max) next.add(id);
+          else pins.delete(id);
+        }
+      }
       const enter = [...next].filter((id) => !cur.has(id)), exit = [...cur].filter((id) => !next.has(id));
       for (const id of enter) this.watch(id, v, true);
       for (const id of exit) this.watch(id, v, false);
@@ -79,11 +89,14 @@ export class Interest {
     else if (s) { s.delete(v); if (!s.size) this.watchers.delete(id); }
   }
 
-  // 现在就让 v 看得到 id（不等下一次 update）；返回 true = 原来看不到
+  // 现在就让 v 看得到 id（不等下一次 update）；返回 true = 原来看不到、现在加进来了。
+  // 名单已经到了 max：不加、不 pin，返回 false（调用的人照样把事件送到 v）
   force(v, id, until) {
-    this.pin(v, id, until);
+    if (v === id) return false;
     let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
-    if (s.has(id) || v === id) return false;
+    if (s.has(id)) { this.pin(v, id, until); return false; }
+    if (s.size >= this.max) return false;
+    this.pin(v, id, until);
     s.add(id); this.watch(id, v, true);
     return true;
   }
