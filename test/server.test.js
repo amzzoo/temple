@@ -15,7 +15,7 @@ let app, port, dataDir;
 const tok = (s) => (s + 'abcdefghijklmnopqrstuvwxyz').slice(0, 24);
 
 async function boot(extra = {}) {
-  const a = start({ PORT: '0', HOST: '127.0.0.1', DATA_DIR: dataDir, ...extra });
+  const a = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dataDir, ...extra });
   await new Promise((r) => a.server.once('listening', r));
   return a;
 }
@@ -129,6 +129,49 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
   a.ws.close(); b.ws.close();
 });
 
+test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
+  const s = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-near-')), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port;
+  port = s.server.address().port;
+  const all3 = [];
+  try {
+  const a = client(), b = client(), c = client(); all3.push(a, b, c);
+  const [sa, sb, sc] = await Promise.all([a, b, c].map((x) => x.next((m) => m.t === 'snapshot')));
+  const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
+  // c 在 3 米外：比 b 远（a 看不到 c），但在鞠躬的 reach（4 米）以内
+  place(sa.you, 0, 10); place(sb.you, 1, 10); place(sc.you, 3, 10);
+  await sleep(300);
+  // a 只看得到最近的 b（不论是快照里就有，还是后来收到 join）
+  const seen = (id) => { let on = sa.people.some((p) => p.id === id); for (const m of a.msgs) if (m.t === 'ev' && ((m.a === 'join' && m.p.id === id) || (m.a === 'leave' && m.id === id))) on = m.a === 'join'; return on; };
+  assert.ok(seen(sb.you), 'a 应该看得到 b');
+  assert.ok(!seen(sc.you), 'a 不该看得到 c');
+  const n0 = a.msgs.length;
+  c.send({ t: 'do', a: 'gassho' }); b.send({ t: 'do', a: 'gassho' });
+  await a.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sb.you);
+  c.send({ t: 'move', x: 3, z: 12 }); // 走完还在 a 的 reach 以内（3.6 米），c 最近的人仍然是 b
+  await c.next((m) => m.t === 'ev' && m.a === 'move');
+  await sleep(100);
+  assert.equal(a.msgs.slice(n0).filter((m) => m.by === sc.you || m.id === sc.you).length, 0, '远处的 c 的动作和移动不该送到 a');
+  assert.equal(a.msgs.filter((m) => m.t === 'count').at(-1)?.n ?? sa.count, 3); // 人数照样是全寺 3 人
+  // c 向 a 鞠躬：a 先收到 c 的 join，再收到鞠躬
+  c.send({ t: 'do', a: 'bow', to: sa.you });
+  const bow = await a.next((m) => m.t === 'ev' && m.a === 'bow' && m.by === sc.you);
+  const joinAt = a.msgs.findIndex((m, i) => i >= n0 && m.t === 'ev' && m.a === 'join' && m.p.id === sc.you);
+  assert.ok(joinAt >= 0 && joinAt < a.msgs.indexOf(bow), '鞠躬之前要先收到对方的资料');
+  // 双向看不到：c 的名单里只有 b（看不到 a），c 照样收到自己的鞠躬事件（确认 + 动画）
+  const cSees = (id) => { let on = sc.people.some((p) => p.id === id); for (const m of c.msgs) if (m.t === 'ev' && ((m.a === 'join' && m.p.id === id) || (m.a === 'leave' && m.id === id))) on = m.a === 'join'; return on; };
+  assert.ok(!cSees(sa.you), 'c 看不到 a');
+  const own = await c.next((m) => m.t === 'ev' && m.a === 'bow' && m.by === sc.you);
+  assert.equal(own.to, sa.you);
+  assert.equal(typeof own.t0, 'number');
+  } finally {
+    for (const x of all3) x.ws.close();
+    await s.stop();
+    port = saved;
+  }
+});
+
 test('广播风暴：狂发消息的连接被断开，旁观者几乎收不到', async () => {
   const atk = client(), watcher = client();
   await atk.next((m) => m.t === 'snapshot'); await watcher.next((m) => m.t === 'snapshot');
@@ -144,9 +187,11 @@ test('广播风暴：狂发消息的连接被断开，旁观者几乎收不到',
 test('版本不对、token 不对、来源不对都会被告知原因', async () => {
   const v = client({ v: 1 });
   assert.equal((await v.next((m) => m.t === 'bye')).reason, 'version');
+  const old = client({ v: PROTOCOL - 1 }); // 上一版的页面（例如开着没刷新）也要刷新
+  assert.equal((await old.next((m) => m.t === 'bye')).reason, 'version');
   const t = client({ token: 'x' });
   assert.equal((await t.next((m) => m.t === 'bye')).reason, 'hello');
-  const strict = start({ PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-o-')), ALLOWED_ORIGINS: 'https://a.example, https://www.a.example' });
+  const strict = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-o-')), ALLOWED_ORIGINS: 'https://a.example, https://www.a.example' });
   await new Promise((r) => strict.server.once('listening', r));
   const sp = strict.server.address().port;
   const probe = (origin) => new Promise((res) => { const w = new WebSocket(`ws://127.0.0.1:${sp}/ws`, { origin }); w.on('message', (d) => res(JSON.parse(d).reason)); w.on('open', () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tok('origin') }))); w.on('error', () => res('error')); });
