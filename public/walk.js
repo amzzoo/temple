@@ -1,5 +1,5 @@
 // 静山寺 · 走过去：把路拆成直线段，一段一段发给服务器。服务器确认了这一段才开始算时间，走到了再发下一段。
-// 2D 和 3D 画面都用它。人画在哪里，只看服务器确认过的目的地（app.js 收到 ev:move 后更新）。
+// 3D 画面点地面、上香等走过去都用它。人画在哪里，只看服务器确认过的目的地（app.js 收到 ev:move 后更新）。
 import { WALK_SPEED } from './shared/rules.js';
 import { findPath, approachPoint, nearObject, posAt } from './shared/room.js';
 

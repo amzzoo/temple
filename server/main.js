@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
+import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room } from '../shared/room.js';
@@ -50,10 +51,13 @@ const isLoopback = (a) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const ROUTES = {
   '/': 'public/index.html', '/index.html': 'public/index.html',
-  '/app.js': 'public/app.js', '/scene.js': 'public/scene.js', '/audio.js': 'public/audio.js',
+  '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
   '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
+  // 3D 画面（#30）和 three.js
+  '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js',
+  '/vendor/three.module.min.js': 'public/vendor/three.module.min.js', '/vendor/three.core.min.js': 'public/vendor/three.core.min.js',
 };
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -61,14 +65,18 @@ const SECURITY = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
+// 启动时也先压缩好（gzip）：three.js 官方压缩版约 750 KB，gzip 后约 187 KB。浏览器说能收 gzip 才给压缩版
 function loadFiles() {
   const files = {};
   for (const [url, rel] of Object.entries(ROUTES)) {
     const body = fs.readFileSync(path.join(ROOT, rel));
-    files[url] = { body, type: TYPES[path.extname(rel)], etag: '"' + crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16) + '"' };
+    const tag = crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16);
+    const gz = body.length > 1024 ? zlib.gzipSync(body, { level: 9 }) : null;
+    files[url] = { body, type: TYPES[path.extname(rel)], etag: `"${tag}"`, gz: gz && gz.length < body.length ? gz : null, gzEtag: `"${tag}-gz"` };
   }
   return files;
 }
+const acceptsGzip = (req) => /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
 
 // ---------- 启动 ----------
 export function start(opts = {}) {
@@ -118,9 +126,11 @@ export function start(opts = {}) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
       if (!f) { res.writeHead(404, SECURITY); return res.end('not found'); }
-      if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, { ETag: f.etag, ...SECURITY }); return res.end(); }
-      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: f.etag, ...SECURITY });
-      res.end(req.method === 'HEAD' ? undefined : f.body);
+      const gz = f.gz && acceptsGzip(req), etag = gz ? f.gzEtag : f.etag;
+      const vary = f.gz ? { Vary: 'Accept-Encoding' } : {};
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, ...vary, ...SECURITY }); return res.end(); }
+      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: etag, ...vary, ...(gz ? { 'Content-Encoding': 'gzip' } : {}), ...SECURITY });
+      res.end(req.method === 'HEAD' ? undefined : gz ? f.gz : f.body);
     } catch (e) {
       console.error('[http]', e.message);
       try { res.writeHead(400); res.end(); } catch { /* 已经关闭 */ }
