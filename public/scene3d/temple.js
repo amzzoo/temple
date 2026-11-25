@@ -73,6 +73,13 @@ for (const k of Object.keys(WORLD.blocks)) if (k.startsWith('lantern')) MODELS[k
 // 多边形的中心（摆模型用）
 const center = (poly) => ({ x: poly.reduce((s, p) => s + p[0], 0) / poly.length, z: poly.reduce((s, p) => s + p[1], 0) / poly.length });
 
+// 大殿的筒形屋顶：半个圆柱，轴沿着殿身的长边（x，16 米），半圆朝上，盖住殿身（#65 Codex 评审：原来多转了 ry，轴变成沿 z）
+export const HALL = { w: 16, d: 6, roofR: 3.2 };
+export function hallRoof(hz) {
+  return part(new THREE.CylinderGeometry(HALL.roofR, HALL.roofR, HALL.w + 0.4, 12, 1, false, 0, Math.PI), STONE.roof, { y: 5.4, z: hz - 0.4, rz: Math.PI / 2 });
+}
+export const hallZ = () => Math.min(...WORLD.walk.map((p) => p[1])) - 5; // 殿身中心的 z（庭院北边再往北 5 米）
+
 // ---------- 可走范围以外的：精舍、菩提树、塔门横梁、石栏、石板路 ----------
 function extras() {
   const ps = [];
@@ -86,7 +93,7 @@ function extras() {
   for (let i = 0; i < 3; i++) ps.push(part(box(8, 0.3, 0.6), STONE.sand, { y: 0.15 + i * 0.3, z: zN - 0.3 - i * 0.6 }));
   ps.push(part(box(16, 4.2, 6), STONE.brick, { y: 3.0, z: hz - 0.4 }));
   ps.push(part(box(16.6, 0.4, 6.6), STONE.brickDark, { y: 5.2, z: hz - 0.4 }));
-  ps.push(part(new THREE.CylinderGeometry(3.2, 3.2, 16.4, 12, 1, false, 0, Math.PI), STONE.roof, { y: 5.4, z: hz - 0.4, rz: Math.PI / 2, ry: Math.PI / 2, sy: 1, sx: 1 }));
+  ps.push(hallRoof(hz));
   ps.push(part(box(2.4, 3.0, 0.2), STONE.dark, { y: 2.4, z: hz + 2.65 }));
   for (const x of [-5.5, -2.8, 2.8, 5.5]) ps.push(part(box(1.0, 1.4, 0.2), STONE.dark, { x, y: 3.2, z: hz + 2.65 }));
   // 塔门的横梁：三道，跨在两根柱子之间，两头翘起

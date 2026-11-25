@@ -102,3 +102,14 @@ test('寺院（#30）：每个障碍都有样子、物件都对得到动作；�
   // 可以点的物件，每个都有一个动作要站在它旁边做（点了就去做那个动作）
   for (const k of Object.keys(WORLD.objects)) assert.ok(Object.values(ACTIONS).some((r) => r.near === k), `${k} 没有对应的动作`);
 });
+
+test('大殿的屋顶盖在殿身上方：沿着长边、半圆朝上，不伸进庭院（#65 Codex 评审）', async () => {
+  const T = await import('../public/scene3d/temple.js');
+  const hz = T.hallZ(), g = T.hallRoof(hz);
+  g.computeBoundingBox();
+  const b = g.boundingBox, zN = Math.min(...WORLD.walk.map((p) => p[1]));
+  assert.ok(b.min.x <= -T.HALL.w / 2 && b.max.x >= T.HALL.w / 2, `屋顶要盖住殿身的宽（x ${b.min.x.toFixed(1)}…${b.max.x.toFixed(1)}）`);
+  assert.ok(b.max.x - b.min.x > b.max.z - b.min.z, '屋顶的长边沿着 x');
+  assert.ok(b.max.z < zN, `屋顶不能伸进庭院（z 最多 ${b.max.z.toFixed(1)}，庭院北边是 ${zN}）`);
+  assert.ok(b.min.y >= 5.3 && b.max.y > 5.4 + T.HALL.roofR * 0.9, `半圆朝上（y ${b.min.y.toFixed(1)}…${b.max.y.toFixed(1)}）`);
+});
