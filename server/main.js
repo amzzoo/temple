@@ -46,11 +46,11 @@ const isLoopback = (a) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const ROUTES = {
   '/': 'public/index.html', '/index.html': 'public/index.html',
-  '/app.js': 'public/app.js', '/scene.js': 'public/scene.js', '/audio.js': 'public/audio.js',
+  '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
   '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
-  // 3D 画面（参数开关 ?scene=3d，#30）
+  // 3D 画面（#30）和 three.js
   '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js',
   '/vendor/three.module.js': 'public/vendor/three.module.js', '/vendor/three.core.js': 'public/vendor/three.core.js',
 };

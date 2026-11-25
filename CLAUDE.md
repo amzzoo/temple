@@ -17,20 +17,20 @@
 ## 目录
 
 ```
-shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（可走多边形、障碍、物件）、走速、名字表大小；参数开关 FLAGS
+shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（可走多边形、障碍、物件）、走速、名字表大小
 shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
 public/app.js        连线、界面、动作（诚实原则写在文件开头）
-public/scene.js      Canvas 画面：缓存层 + 光晕贴图 + 帧率上限（平时 30，静坐 10）
-public/scene3d/      3D 画面（参数开关 ?scene=3d，#30）：three.js，地图从 WORLD 生成，和 scene.js 同样的接口。只依赖 shared/ 和 vendor/
+public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，帧率上限（平时 30，静坐 10）。只依赖 shared/ 和 vendor/
+                     geom.js 是纯函数（镜头、点地面、障碍），测试直接用；不支持 WebGL 时 app.js 请访客换浏览器
 public/vendor/       第三方程序原样复制（three.js 0.187.0，MIT），测试检查 SHA-256
 public/audio.js      Web Audio 合成的所有声音
 public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送
-public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事（2D / 3D 共用）
+public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事
 public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客（也一段一段走过去，守同样的规则）
 test/*.test.js       node --test：规则、地图与寻路、服务器攻击场景、演示模式、翻译完整性与名字表
 deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（deploy 用户的唯一命令）
@@ -56,7 +56,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
    要站在物件旁边才能做的，在 `WORLD.objects` 加物件（位置、reach），在 `WORLD.blocks` 加它的占地；原地就能做的不写 `near`。
    再加 `ui: { icon, key, slash }`：图标、默认快捷键（不能和别的重复）、英文斜杠命令。`npm test` 会检查。
 2. `shared/room.js` 不用改：它按 `kind` 通用处理。
-3. `public/scene.js` 加一个画花台的函数，在 `draw()` 里调用，`hit()` 里加点击区域。
+3. `public/scene3d/` 画出花台（3D 的物件和点击会在 #30 后面的 PR 里接上，到时候照那里的写法加）。
 4. `public/i18n.js` 每种语言加 `a_flower`、`mine_flower`、`full_flower` 等词条，以及斜杠别名 `sl_flower`（例如 `'供花|花'`，同一种语言里不能和别的命令重复）。`npm test` 会检查有没有漏。
 5. `public/app.js` 的 `Act` 加一行。底栏已经有 6 个按钮，新的供奉建议放进"供奉"面板，或者只能点场景里的物件。
 

@@ -42,13 +42,6 @@ export const WORLD = {
   },
 };
 
-// ---------- 参数开关（CONTRIBUTING"参数开关"） ----------
-// 每个开关写上 Issue 编号和期限（UTC 日期）。过了期限 npm test 就不通过，由维护者决定转正、延期或拆掉。同时最多 3 个。
-//   scene3d：网址加 ?scene=3d 用 3D 画面（public/scene3d/）。不加时和原来完全一样，用 2D 画面。
-export const FLAGS = {
-  scene3d: { issue: 30, until: '2027-02-25' },
-};
-
 // ---------- 匿名的诗意名字 ----------
 // 服务器给每人一个编号 n（0 ≤ n < NAME_ADJ × NAME_NOUN，在寺中不重复）。
 // 各语言在 i18n.js 里有自己的形容词表 adj（NAME_ADJ 个）和名词表 noun（NAME_NOUN 个），

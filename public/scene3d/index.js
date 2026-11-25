@@ -1,16 +1,21 @@
-// 静山寺 · 3D 画面（参数开关 ?scene=3d，#30）。第 1 个 PR：骨架。
+// 静山寺 · 3D 画面（#30）。第 1 个 PR：骨架，取代原来的 2D 画面。
 // - 地面、可走范围、障碍都从 rules.WORLD 生成，和服务器检查的是同一份。
 // - 自己（先用胶囊体代替）站在服务器确认过的位置（posAt）；点地面用 walk.js 一段一段走过去，服务器确认了才动。
 // - 别人、寺院建筑、时辰、动作效果在之后的 PR 里加。
-// 和 2D 的 scene.js 提供同样的接口，app.js 不用分辨是哪一个。这个文件夹只依赖 shared/ 和 vendor/，2D 的代码不依赖它。
+// 给 app.js 的接口：FX、hit、seat、ring、flare、arc、invalidate、width。这个文件夹只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
 
-// 浏览器能不能用 WebGL（不能就留在 2D）
+// 浏览器能不能用 WebGL（不能就请访客换浏览器）
 export function webglOK() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+}
+
+// 不支持 WebGL 时用：同样的接口，什么都不画（app.js 会请访客换浏览器，不进寺）
+export function createInert() {
+  return { FX: { entered: false, veil: 0, meLabelUntil: 0 }, hit: () => null, palette: () => null, seat: () => ({ x: -999, y: -999, r: 16 }), invalidate() {}, ring() {}, flare() {}, arc() {}, width: 0 };
 }
 
 const COL = {

@@ -3,29 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import './_browser-paths.js';
-import { FLAGS, WORLD } from '../shared/rules.js';
+import { WORLD } from '../shared/rules.js';
 
 const G = await import('../public/scene3d/geom.js');
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
-test('参数开关：每个都登记 Issue 和期限，过期就不通过；同时最多 3 个', () => {
-  const names = Object.keys(FLAGS);
-  assert.ok(names.length <= 3, `开关有 ${names.length} 个，最多 3 个`);
-  for (const [name, f] of Object.entries(FLAGS)) {
-    assert.ok(Number.isInteger(f.issue) && f.issue > 0, `${name} 没有 Issue 编号`);
-    assert.match(f.until, /^\d{4}-\d{2}-\d{2}$/, `${name} 的期限格式`);
-    const end = Date.parse(f.until + 'T23:59:59Z');
-    assert.ok(Date.now() <= end, `开关 ${name}（#${f.issue}）已经过了期限 ${f.until}：请维护者决定转正、延期或拆掉`);
-  }
-});
-
-test('scene3d 开关只有一个入口：2D 的代码不依赖 3D；3D 只依赖 shared/ 和 vendor/', () => {
-  const app = read('public/app.js');
-  assert.equal(app.match(/scene3d/g).length >= 1, true);
-  assert.equal(app.split('\n').filter((l) => /import\(['"]\.\/scene3d\//.test(l)).length, 1, 'app.js 里只有一处载入 3D');
-  assert.doesNotMatch(app, /^import .*scene3d/m, '不能静态 import（开关关着时不能载入 3D）');
-  for (const f of ['public/scene.js', 'public/walk.js', 'public/demo.js', 'public/audio.js', 'public/i18n.js', 'public/commands.js', 'shared/room.js', 'shared/rules.js']) {
-    assert.doesNotMatch(read(f), /(from|import\()\s*['"][^'"]*(scene3d|vendor\/)/, `${f} 不能依赖 3D`);
+test('3D 取代 2D：没有人再用 2D 的 scene.js；3D 只依赖 shared/ 和 vendor/；共用的规则和走路不依赖画面', () => {
+  assert.ok(!fs.existsSync(new URL('../public/scene.js', import.meta.url)), '2D 画面的代码已经删掉');
+  assert.match(read('public/app.js'), /^import \{[^}]*createScene3D[^}]*\} from '\.\/scene3d\/index\.js';$/m);
+  for (const f of ['public/app.js', 'public/index.html', 'server/main.js']) assert.doesNotMatch(read(f), /['"\/]scene\.js/, `${f} 还在用 scene.js`);
+  for (const f of ['public/walk.js', 'public/demo.js', 'public/audio.js', 'public/i18n.js', 'public/commands.js', 'shared/room.js', 'shared/rules.js']) {
+    assert.doesNotMatch(read(f), /(from|import\()\s*['"][^'"]*(scene3d|vendor\/)/, `${f} 不能依赖画面`);
   }
   for (const f of fs.readdirSync(new URL('../public/scene3d/', import.meta.url))) {
     for (const [, spec] of read('public/scene3d/' + f).matchAll(/from ['"]([^'"]+)['"]/g)) {
