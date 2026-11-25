@@ -47,7 +47,8 @@ const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0 };
 const sceneOpts = {
   S, hour: hourNow, label: (k) => t(k), selected: () => Sel.p, lowPower,
   fps: () => (Med.on ? 10 : 30),
-  walkTo: (p) => walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }),
+  // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
+  walkTo: (p) => { hidePop(); walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }); },
 };
 let scene3d = null;
 try { if (webglOK()) scene3d = createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
@@ -251,7 +252,9 @@ function chaseLost(id, key) { if (walker.drop('bow:' + id)) toast(t(key)); }
 $('#scene').addEventListener('pointerdown', (e) => {
   if (!scene.FX.entered) return; Sound.init();
   const h = scene.hit(e.clientX, e.clientY);
-  if (!h) { cancelChase(); return hidePop(); }
+  // 按下时还不知道是点一下还是拖动镜头：这里什么都不取消（#45）。
+  // 真的点到地面时，3D 画面会叫 sceneOpts.walkTo：新的走路取代追人（walker.to 会先取消旧的），也在那里收起名牌。
+  if (!h) return;
   if (h.kind === 'person') {
     if (h.p.id === S.me) { hidePop(); return toast(t('my_cushion')); }
     select(h.p, false);
