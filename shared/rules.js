@@ -42,10 +42,13 @@ export const WORLD = {
   },
 };
 
-// ---------- 匿名的诗意名字 ----------
+// ---------- 随机名字（#7：只用随机法名，不能自己取名） ----------
 // 服务器给每人一个编号 n（0 ≤ n < NAME_ADJ × NAME_NOUN，在寺中不重复）。
-// 各语言在 i18n.js 里有自己的形容词表 adj（NAME_ADJ 个）和名词表 noun（NAME_NOUN 个），
-// 按 adj[n % NAME_ADJ] + noun[floor(n / NAME_ADJ)] 组合。测试会检查表的长度。
+// 各语言在 i18n.js 里有两张表 name_adj（NAME_ADJ 个）和 name_noun（NAME_NOUN 个），
+// 按 adj[n % NAME_ADJ] + noun[floor(n / NAME_ADJ)] 组合。
+// 中文（简、繁）、日文、韩文是两个字的法名：adj 是第一个字，noun 是第二个字（例如 慧 + 明 = 慧明，韩文 혜명）；
+// 英文、泰文、越南文是自然词（形容词 + 名词）。同一个编号在各语言里对应同一组字。
+// 测试会检查表的长度、不重复、不是真实佛菩萨或历史人物的名号。
 export const NAME_ADJ = 16;
 export const NAME_NOUN = 16;
 
