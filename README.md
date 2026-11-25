@@ -30,27 +30,39 @@ npm start        # 打开 http://localhost:3000
 
 ---
 
-## 二、上线到 AWS EC2（第一次大约 30 分钟）
+## 二、上线到 AWS Lightsail（第一次大约 30 分钟）
+
+正式网址：**https://jingshan.org**
 
 ### 1. AWS 账号
 注册后先开启 root 账号的两步验证（MFA），再到 **Billing → Budgets** 建一个每月 US$15 的预算提醒。
 
-### 2. 开一台 EC2
-地区选 **Asia Pacific (Singapore)**，点 **Launch instance**：
+### 2. 开一台 Lightsail 机器
+打开 **Lightsail 控制台 → Create instance**：
 
 | 项目 | 选择 |
 |---|---|
-| 系统 | **Ubuntu Server 24.04 LTS**，架构 **64-bit (Arm)** |
-| 机型 | **t4g.micro** |
-| Key pair | 新建一个，下载 `.pem`。这是**你自己登录用的**，妥善保存 |
-| 硬盘 | 10 GB gp3 |
-| 安全组 | **SSH (22)：Anywhere**（GitHub 自动部署需要；服务器只允许密钥登录）、**HTTP (80)**、**HTTPS (443)** |
+| 地区 | **Singapore**（ap-southeast-1），可用区用默认的 |
+| 系统 | **Linux/Unix → OS Only → Ubuntu 24.04 LTS** |
+| SSH 钥匙 | 点 **Change SSH key pair → Create New**，取名 `jingshan-admin`，下载 `.pem`。这是**你自己登录用的**，妥善保存 |
+| 网络 | **Dual-stack**（IPv4 + IPv6） |
+| 方案 | **US$7/月：1 GB 内存、2 vCPU、40 GB 硬盘、2 TB 流量** |
+| 名字 | `jingshan` |
 
-然后在 **Elastic IPs** 申请一个固定 IP，绑定到这台机器。
+建好以后，进入这台机器的 **Networking** 分页：
+
+1. **固定 IP**：点 **Attach static IP → Create**。绑定在机器上时不收费。以后填的"你的IP"都是这个。
+2. **防火墙**（IPv4 和 IPv6 两个表都要设）：
+   - **SSH (22)**：任何地方（GitHub 自动部署需要；服务器只允许密钥登录）
+   - **HTTP (80)**
+   - **HTTPS (443)**：默认没开，要自己加
+
+超出 2 TB 流量额度才会多收费，第 1 步设的预算提醒会在费用超过 US$15 时通知你。
 
 ### 3. 域名
-在域名商那里加一条 **A 记录**：`jingshan.你的域名.com → Elastic IP`。
-用 Cloudflare 的话：灰色云朵（只做 DNS）最简单；如果开橙色云朵（代理），安装时要加 `--cloudflare`。
+到域名商的 DNS 设定加一条 **A 记录**：主机 `@`（也就是 `jingshan.org` 本身）→ 固定 IP。
+等几分钟，在自己电脑上执行 `nslookup jingshan.org`，看到固定 IP 了再做第 5 步（申请 HTTPS 证书需要域名已经指过来）。
+以后用 Cloudflare 代理的话（橙色云朵），安装时要加 `--cloudflare`。
 
 ### 4. 生成一把部署专用的钥匙（在你自己电脑上）
 
@@ -63,18 +75,22 @@ ssh-keygen -t ed25519 -f jingshan_deploy -N "" -C github-deploy
 
 ### 5. 上传代码并安装
 
-```bash
-# 在你电脑上
-scp -i ~/Downloads/你的.pem -r jingshan jingshan_deploy.pub ubuntu@你的IP:~/
-ssh -i ~/Downloads/你的.pem ubuntu@你的IP
+先在 GitHub 仓库页面点 **Code → Download ZIP**，解压成一个叫 `jingshan` 的文件夹（里面直接就是 `package.json`、`server/` 等）。
 
-# 在 EC2 上
+```bash
+# 在放着 .pem 的那台电脑上
+scp -i ~/Downloads/jingshan-admin.pem -r jingshan ubuntu@你的IP:~/
+ssh -i ~/Downloads/jingshan-admin.pem ubuntu@你的IP
+
+# 在服务器上（部署公钥就是 jingshan_deploy.pub 里那一行文字，整行贴进引号里）
 cd ~/jingshan
 sudo bash deploy/setup-ec2.sh \
-  --domain jingshan.你的域名.com \
+  --domain jingshan.org \
   --email 你的邮箱@example.com \
-  --deploy-key "$(cat ~/jingshan_deploy.pub)"
+  --deploy-key "ssh-ed25519 AAAA…… github-deploy"
 ```
+
+> 脚本名字里的 `ec2` 是历史原因，Lightsail 的 Ubuntu 一样适用。
 
 看到 **"✅ 静山寺已开门"** 就完成了。脚本最后会打印一行 `EC2_KNOWN_HOSTS`，复制下来。
 
@@ -82,12 +98,12 @@ sudo bash deploy/setup-ec2.sh \
 
 ### 6. 接上 GitHub 自动部署
 
-1. 在 GitHub 建一个**私有**仓库，把 `jingshan` 文件夹推上去。
+1. 仓库已经有了：**amzzoo/temple**（私有）。
 2. 仓库 **Settings → Secrets and variables → Actions → New repository secret**，加 3 个：
 
 | 名字 | 内容 |
 |---|---|
-| `EC2_HOST` | Elastic IP |
+| `EC2_HOST` | 固定 IP（名字里的 EC2 是历史原因，不用改） |
 | `EC2_DEPLOY_KEY` | `jingshan_deploy` 文件的全部内容（私钥） |
 | `EC2_KNOWN_HOSTS` | 第 5 步脚本最后打印的那一行 |
 
@@ -139,7 +155,11 @@ sudo systemctl restart jingshan
 
 ## 五、费用（新加坡区，大约）
 
-t4g.micro 约 US$8/月，加上公网 IP 约 US$3.6/月、硬盘约 US$1/月，**合计约 US$12–13/月**。新账号的免费额度可以抵一段时间。
+Lightsail **US$7/月**，已经包含固定 IP、40 GB 硬盘和每月 2 TB 流量（进出合计）。超出 2 TB 后，出站流量每 GB 约 US$0.12。符合条件的账号前三个月免费。
+
+机器停着也照样收费，不用了要**删掉**才停止收费。
+
+要升级时（例如人多了要 2 GB 内存的 US$12 方案）：拍快照 → 用快照开一台大一号的 → 把固定 IP 改绑过去，大约停机几分钟。
 
 ## 六、安全提醒
 

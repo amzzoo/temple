@@ -1,6 +1,6 @@
 # 静山寺 · 给 Claude Code 的工作说明
 
-一座线上山寺：访客看到同一座寺、看得到彼此，可以上香、敲钟、礼拜、拨念珠、点灯、静坐、互相鞠躬，不能聊天。画面随访客当地时间变化，界面有 7 种语言。单台 EC2（t4g.micro，新加坡），同时最多 50 人。
+一座线上山寺：访客看到同一座寺、看得到彼此，可以上香、敲钟、礼拜、拨念珠、点灯、静坐、互相鞠躬，不能聊天。画面随访客当地时间变化，界面有 7 种语言。单台 AWS Lightsail（US$7 方案：1 GB、2 TB 流量，新加坡），网址 https://jingshan.org，同时最多 50 人。
 
 ## 第一性原理
 
@@ -66,7 +66,7 @@ npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示
 
 ## 部署
 
-推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@EC2`。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
+推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
 
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
 - 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 300 MB。
