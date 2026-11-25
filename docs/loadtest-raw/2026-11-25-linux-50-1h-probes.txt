@@ -1,0 +1,10 @@
+time 2026-11-25T15:30:42Z
+loadavg 0.08 0.12 0.08 1/168 7714
+Mem:             909         376         154           2         501         533
+jingshan MemoryCurrent=22171648
+tx_bytes ens5: 574147393
+time 2026-11-25T16:31:29Z
+loadavg 0.00 0.00 0.00 1/176 8824
+Mem:             909         425          94           2         511         484
+jingshan MemoryCurrent=28073984
+tx_bytes ens5: 895589133
