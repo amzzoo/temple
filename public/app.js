@@ -42,12 +42,16 @@ function shichen(h) {
 const Sel = { p: null };
 const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0 };
 // 3D 画面（#30）。浏览器不支持 WebGL 就不画，入寺画面如实请访客换浏览器（不进寺、不连线）
-const NO3D = !webglOK();
-const scene = (NO3D ? createInert : createScene3D)($('#scene'), {
+// 建画面失败（例如显卡驱动拒绝建立 WebGL 2）也一样：如实提示，不让整个页面停住
+const sceneOpts = {
   S, hour: hourNow, label: (k) => t(k), selected: () => Sel.p, lowPower,
   fps: () => (Med.on ? 10 : 30),
   walkTo: (p) => walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }),
-});
+};
+let scene3d = null;
+try { if (webglOK()) scene3d = createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
+const NO3D = !scene3d;
+const scene = scene3d || createInert();
 const canAct = () => S.status === 'live' || S.status === 'demo';
 
 // ---------- 提示与横幅 ----------

@@ -8,9 +8,9 @@ import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
 
-// 浏览器能不能用 WebGL（不能就请访客换浏览器）
+// 浏览器能不能用 WebGL 2（three.js 0.187 只用 WebGL 2；不能就请访客换浏览器）
 export function webglOK() {
-  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
 }
 
 // 不支持 WebGL 时用：同样的接口，什么都不画（app.js 会请访客换浏览器，不进寺）
