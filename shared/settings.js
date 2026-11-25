@@ -41,33 +41,41 @@ function check(s, v) {
   return { value: v };
 }
 
-// 照表检查一整组改过的值（{ key: value }）。
-// 回传 { ok, values（检查过、去掉和默认值一样的）, errors: { key: 说明 } }。
-export function validate(input) {
+// 兴趣范围三个设定之间的关系：exit ≥ k，max ≥ exit
+const NEAR_KEYS = ['near.k', 'near.exit', 'near.max'];
+export const nearOk = (v) => v['near.exit'] >= v['near.k'] && v['near.max'] >= v['near.exit'];
+
+// 照表检查一整组要存的值（{ key: value }）。
+// 回传 { ok, values（检查过的；和默认值一样的也留着：明确存了就照存的值，不会被环境变量盖掉，#49）, errors: { key: 说明 } }。
+// base：没写在 input 里的设定重启后会是多少（环境变量或默认值），检查设定之间的关系用；不给就用表里的默认值。
+export function validate(input, base = {}) {
   const errors = {}, values = {};
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, values, errors: { '': '格式不对' } };
   for (const [k, v] of Object.entries(input)) {
     const s = BY_KEY.get(k);
     if (!s) { errors[k] = '没有这个设定'; continue; }
     const r = check(s, v);
-    if (r.error) errors[k] = r.error; else if (r.value !== s.def) values[k] = r.value;
+    if (r.error) errors[k] = r.error; else values[k] = r.value;
   }
   // 几个设定之间的关系
-  const eff = (k) => (k in values ? values[k] : BY_KEY.get(k).def);
+  const eff = (k) => (k in values ? values[k] : k in base ? base[k] : BY_KEY.get(k).def);
   if (!errors['near.exit'] && eff('near.exit') < eff('near.k')) errors['near.exit'] = '要 ≥「排进前几名就看得到」';
   if (!errors['near.max'] && eff('near.max') < eff('near.exit')) errors['near.max'] = '要 ≥「掉出前几名才看不到」';
   return { ok: Object.keys(errors).length === 0, values, errors };
 }
 
 // 存档读回来的值 → 每个设定现在的值。存档里有不对的值就不用（用默认值），并回传 problems 让服务器印出来。
+// saved：真的会用的存档值（单项检查通过；兴趣范围的关系不对时，这一组整个不用，#50）。
 export function effective(saved = {}) {
   const r = validate(saved && typeof saved === 'object' ? saved : {});
+  const used = { ...r.values };
+  if (r.errors['near.exit'] || r.errors['near.max']) for (const k of NEAR_KEYS) delete used[k];
   const out = {};
-  for (const s of SETTINGS) out[s.key] = s.key in r.values ? r.values[s.key] : s.def;
-  // 关系不对（例如 exit < k）时整组兴趣范围用默认值
-  if (r.errors['near.exit'] || r.errors['near.max']) for (const k of ['near.k', 'near.exit', 'near.max']) out[k] = BY_KEY.get(k).def;
-  return { values: out, problems: r.errors };
+  for (const s of SETTINGS) out[s.key] = s.key in used ? used[s.key] : s.def;
+  return { values: out, saved: used, problems: r.errors };
 }
+export const defaultOf = (key) => BY_KEY.get(key).def;
+export { NEAR_KEYS };
 
 // 现在的值 → 动作表（ACTIONS 的复本，换上改过的数字）
 export function actionsFrom(values) {

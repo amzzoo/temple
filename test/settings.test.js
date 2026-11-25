@@ -18,7 +18,7 @@ test('设定表：每行都有名字、类型、默认值、范围、说明、�
   for (const [a, r] of Object.entries(ACTIONS)) if (r.cooldown) assert.ok(keys.has(`${a}.cooldown`), `${a}.cooldown`);
 });
 
-test('检查：类型、整数、范围、没有这个设定、几个设定之间的关系都会挡下来；和默认值一样的不存', () => {
+test('检查：类型、整数、范围、没有这个设定、几个设定之间的关系都会挡下来；和默认值一样的也照存（#49）', () => {
   assert.deepEqual(validate({ seats: 'abc' }).errors, { seats: '要是数字' });
   assert.deepEqual(validate({ seats: 12.5 }).errors, { seats: '要是整数' });
   assert.match(validate({ seats: 0 }).errors.seats, /之间/);
@@ -30,8 +30,11 @@ test('检查：类型、整数、范围、没有这个设定、几个设定之�
   assert.ok(validate({ 'near.max': 10 }).errors['near.max'], 'max 要 ≥ exit');
   const ok = validate({ seats: '30', 'bow.reach': 5.5, 'gassho.cooldown': ACTIONS.gassho.cooldown });
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.values, { seats: 30, 'bow.reach': 5.5 }, '字符串数字会转成数字；和默认值一样的不存');
+  assert.deepEqual(ok.values, { seats: 30, 'bow.reach': 5.5, 'gassho.cooldown': ACTIONS.gassho.cooldown }, '字符串数字会转成数字；明确存的默认值也留着');
   assert.equal(validate({ 'bow.reach': 4.5 }).ok, true, 'num 可以有小数');
+  // 关系照"重启后会是多少"检查：没送的用 base（环境变量）
+  assert.ok(validate({ 'near.max': 5 }, { 'near.k': 3, 'near.exit': 6 }).errors['near.max'], 'max 5 < 环境变量的 exit 6');
+  assert.equal(validate({ 'near.max': 7 }, { 'near.k': 3, 'near.exit': 6 }).ok, true);
 });
 
 test('读回存档：不对的值不用（用默认值）并说明；关系不对时兴趣范围整组用默认', () => {
@@ -42,6 +45,7 @@ test('读回存档：不对的值不用（用默认值）并说明；关系不�
   const bad = effective({ 'near.k': 90, 'near.exit': 80 });
   assert.equal(bad.values['near.k'], settingOf('near.k').def);
   assert.equal(bad.values['near.exit'], settingOf('near.exit').def);
+  assert.equal('near.k' in bad.saved, false, '关系不对的这一组不算"会用的存档值"（#50）');
   assert.deepEqual(effective(null).problems, {});
 });
 

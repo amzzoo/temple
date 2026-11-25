@@ -67,7 +67,7 @@ test('后台改设定：不是 JSON、别的网站、值不对都不存；对了
     assert.equal(saved(), 0);
     const ok = await post(admin, { seats: 30, 'bow.cooldown': 9000, 'gassho.cooldown': ACTIONS.gassho.cooldown }, { Origin: `http://localhost:${admin}` });
     assert.equal(ok.status, 200);
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { seats: 30, 'bow.cooldown': 9000 }, '只存改过的');
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { seats: 30, 'bow.cooldown': 9000, 'gassho.cooldown': ACTIONS.gassho.cooldown }, '送来的都照存（和默认值一样的也存，#49）');
     await new Promise((r) => setTimeout(r, 400));
     assert.equal(saved(), 1, '存好后请服务重启');
   } finally { await s.stop(); }
@@ -90,6 +90,47 @@ test('重启后用新的设定：座位数、动作冷却、快照里的 cfg；�
     const d = JSON.parse((await req(admin, { path: '/api/settings' })).body);
     assert.equal(d.source.maxPerIp, 'saved'); assert.equal(d.source['near.k'], 'env'); assert.equal(d.source['lamp.ttl'], 'default');
   } finally { await s.stop(); }
+});
+
+test('#49：环境变量是 20、后台存过 3，再存成默认值 10：重启后是 10，不会变回 20', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ maxPerIp: 3 }));
+  const a = await boot(dir, { MAX_PER_IP: '20' });
+  try {
+    assert.equal(a.s.cfg.maxPerIp, 3);
+    assert.equal((await post(a.admin, { maxPerIp: 10 })).status, 200);
+  } finally { await a.s.stop(); }
+  const b = await boot(dir, { MAX_PER_IP: '20' });
+  try {
+    assert.equal(b.s.cfg.maxPerIp, 10, '明确存的 10');
+    const d = JSON.parse((await req(b.admin, { path: '/api/settings' })).body);
+    assert.equal(d.source.maxPerIp, 'saved');
+    assert.equal(d.saved.maxPerIp, 10);
+  } finally { await b.s.stop(); }
+});
+
+test('#50：存档单项合法、兴趣范围的关系不对（near.k 90 > exit 70）：启动后这一组真的用默认值；和环境变量合起来不对也一样', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ 'near.k': 90, seats: 20 }));
+  const a = await boot(dir);
+  try {
+    assert.equal(a.s.cfg['near.k'], 60); assert.equal(a.s.cfg['near.exit'], 70); assert.equal(a.s.cfg['near.max'], 80);
+    assert.equal(a.s.cfg.seats, 20, '别的设定照样用存档');
+    const d = JSON.parse((await req(a.admin, { path: '/api/settings' })).body);
+    assert.equal(d.source['near.k'], 'default');
+    assert.ok(Object.keys(d.problems).length, '后台页看得到哪里不对');
+  } finally { await a.s.stop(); }
+  // 存档 exit 65、max 70 本身没问题（默认 k 60），但环境变量 NEAR_K=68：合起来 k 68 > exit 65
+  const dir2 = tmp();
+  fs.writeFileSync(path.join(dir2, 'settings.json'), JSON.stringify({ 'near.exit': 65, 'near.max': 70 }));
+  const b = await boot(dir2, { NEAR_K: '68' });
+  try {
+    assert.equal(b.s.cfg['near.k'], 60); assert.equal(b.s.cfg['near.exit'], 70); assert.equal(b.s.cfg['near.max'], 80);
+    // 后台存的时候也照"重启后会是多少"检查：环境变量 k 68，送 exit 65 要被挡
+    const r = await post(b.admin, { 'near.exit': 65, 'near.max': 70 });
+    assert.equal(r.status, 400);
+    assert.ok(JSON.parse(r.body).errors['near.exit']);
+  } finally { await b.s.stop(); }
 });
 
 test('settings.json 坏了或有不对的值：用默认值，服务照常起来', async () => {

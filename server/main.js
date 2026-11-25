@@ -14,7 +14,7 @@ import { createStore } from './store.js';
 import { Interest } from './interest.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
 import { createAdmin } from './admin.js';
-import { SETTINGS, validate, effective, actionsFrom, browserCfg } from '../shared/settings.js';
+import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const BUFFER_LIMIT = 256 * 1024; // 发不出去的数据超过这么多，就断开这个慢连接
@@ -101,17 +101,24 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR);
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const saved = validate(settingsStore.load() || {}).values;     // 存档里检查通过的值
   const eff = effective(settingsStore.load() || {});
+  const saved = eff.saved;   // 真的会用的存档值（兴趣范围关系不对时整组不用，#50）
   if (Object.keys(eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(eff.problems)}`);
   const ENV_OF = { seats: null, maxPerIp: 'MAX_PER_IP', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS' };
-  const source = {}, cfg = {};
+  const source = {}, cfg = {}, base = {}; // base：没存在后台时会是多少（环境变量或默认值），后台检查关系用
   for (const s of SETTINGS) {
     const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
     const n = parseInt(e, 10);
+    base[s.key] = Number.isFinite(n) && n > 0 ? n : s.def;
     if (s.key in saved) { cfg[s.key] = saved[s.key]; source[s.key] = 'saved'; }
     else if (Number.isFinite(n) && n > 0) { cfg[s.key] = n; source[s.key] = 'env'; }
-    else { cfg[s.key] = eff.values[s.key]; source[s.key] = 'default'; }
+    else { cfg[s.key] = s.def; source[s.key] = 'default'; }
+  }
+  // 后台的值和环境变量合起来之后，兴趣范围的关系也要对；不对就这一组用默认值（#50）
+  if (!nearOk(cfg)) {
+    eff.problems['near.*'] = `合起来不对（k ${cfg['near.k']}、exit ${cfg['near.exit']}、max ${cfg['near.max']}），这一组用默认值`;
+    console.error(`[设定] 兴趣范围${eff.problems['near.*']}`);
+    for (const k of NEAR_KEYS) { cfg[k] = defaultOf(k); source[k] = 'default'; }
   }
   const MAX_PER_IP = cfg.maxPerIp;
   const NEAR_K = cfg['near.k'], NEAR_K_EXIT = cfg['near.exit'], NEAR_MAX = cfg['near.max'];
@@ -334,7 +341,7 @@ export function start(opts = {}) {
   const ADMIN_PORT = env.ADMIN_PORT ?? '3001';
   const admin = LOADTEST || ADMIN_PORT === 'off' ? null : createAdmin({
     host: '127.0.0.1', port: parseInt(ADMIN_PORT, 10), store: settingsStore, log,
-    current: () => ({ values: cfg, source, problems: eff.problems }),
+    current: () => ({ values: cfg, source, saved, base, problems: eff.problems }),
     onSaved: () => opts.onSettingsSaved?.(),
   });
 

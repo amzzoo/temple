@@ -36,7 +36,7 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, o
     if (req.method === 'GET' && files[url]) { res.writeHead(200, { ...HEADERS, 'Content-Type': files[url].type }); return res.end(files[url].body); }
     if (url === '/api/settings' && req.method === 'GET') {
       const cur = current();
-      return json(res, 200, { table: SETTINGS, saved: store.load() || {}, values: cur.values, source: cur.source, problems: cur.problems });
+      return json(res, 200, { table: SETTINGS, saved: cur.saved, values: cur.values, source: cur.source, problems: cur.problems });
     }
     if (url === '/api/settings' && req.method === 'POST') {
       const origin = req.headers.origin;
@@ -48,7 +48,7 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, o
       req.on('end', () => {
         let input;
         try { input = JSON.parse(body).values; } catch { return json(res, 400, { errors: { '': '不是 JSON' } }); }
-        const r = validate(input);
+        const r = validate(input, current().base); // 没送的设定重启后会是环境变量或默认值，照那个检查关系
         if (!r.ok) return json(res, 400, { errors: r.errors });
         try { store.saveNow(r.values); } catch (e) { return json(res, 500, { errors: { '': '存档失败：' + e.message } }); }
         log(`[后台] 设定已保存：${JSON.stringify(r.values)}，服务重启`);

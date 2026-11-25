@@ -1,12 +1,12 @@
 // 静山寺 · 后台设定页（浏览器这边）：照服务器给的设定表生成表单
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let table = [], values = {};
+let table = [], values = {}, saved = {};
 
 async function load() {
   const r = await fetch('/api/settings');
   const d = await r.json();
-  table = d.table; values = d.values;
+  table = d.table; values = d.values; saved = d.saved || {};
   $('#problems').textContent = Object.keys(d.problems || {}).length ? '存档里有不对的值，这些用了默认值：' + Object.entries(d.problems).map(([k, v]) => `${k}（${v}）`).join('、') : '';
   render(d.source || {});
 }
@@ -49,7 +49,8 @@ $('#save').addEventListener('click', async () => {
   const out = {};
   for (const i of document.querySelectorAll('input[data-key]')) {
     const s = table.find((t) => t.key === i.dataset.key);
-    if (i.value === '' || Number(i.value) !== s.def) out[s.key] = i.value; // 和默认值一样的不送 = 恢复默认
+    // 页面上看到的就是重启后生效的（#49）：改过的、或者本来就存在后台的，都送出去（和默认值一样也照存，不会被环境变量盖掉）
+    if (i.value === '' || Number(i.value) !== values[s.key] || s.key in saved) out[s.key] = i.value;
   }
   for (const e of document.querySelectorAll('[data-err]')) e.textContent = '';
   const msg = $('#msg'); msg.className = ''; msg.textContent = '保存中…';
