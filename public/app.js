@@ -4,7 +4,7 @@
 import { PROTOCOL, ACTIONS, SEATS } from './shared/rules.js';
 import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js';
 import { Sound } from './audio.js';
-import { createScene } from './scene.js';
+import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker } from './walk.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { posAt, approachPerson } from './shared/room.js';
@@ -41,10 +41,17 @@ function shichen(h) {
 
 const Sel = { p: null };
 const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0 };
-const scene = createScene($('#scene'), {
+// 3D 画面（#30）。浏览器不支持 WebGL 就不画，入寺画面如实请访客换浏览器（不进寺、不连线）
+// 建画面失败（例如显卡驱动拒绝建立 WebGL 2）也一样：如实提示，不让整个页面停住
+const sceneOpts = {
   S, hour: hourNow, label: (k) => t(k), selected: () => Sel.p, lowPower,
   fps: () => (Med.on ? 10 : 30),
-});
+  walkTo: (p) => walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }),
+};
+let scene3d = null;
+try { if (webglOK()) scene3d = createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
+const NO3D = !scene3d;
+const scene = scene3d || createInert();
 const canAct = () => S.status === 'live' || S.status === 'demo';
 
 // ---------- 提示与横幅 ----------
@@ -321,6 +328,7 @@ setInterval(() => {
 
 function applyLang() {
   t = translator(LANG);
+  if (NO3D) $('#introMsg').textContent = t('no_webgl');
   const html = document.documentElement;
   html.lang = I18N[LANG]._html; html.classList.toggle('ls', !CJK.has(LANG));
   document.querySelectorAll('[data-i18n]').forEach((e) => { e.textContent = t(e.dataset.i18n); });
@@ -349,9 +357,9 @@ function addPerson(p, fresh) {
 function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) startAct(q, p.act.a, p.act.t0, p.act.to); }
 // 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
 const localT0 = (t0) => performance.now() - (typeof t0 === 'number' ? Math.max(0, Date.now() + S.offset - t0) : 0);
-// 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的；2D 不画的动作（合掌、上香…）也会让旧动画停下。
+// 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的；没有动画的动作（合掌、上香…）也会让旧动画停下。
 function startAct(p, a, t0, to) { p.anim = animFor(a, p, S.people.get(to), localT0(t0)); }
-// 2D 画面会画的动作：三拜、鞠躬（其他动作的动画在 3D 版做）。t0 是本地 performance 时间：后进来的人从正确的进度开始。
+// 有动画的动作：三拜、鞠躬（3D 画面在 #30 后面的 PR 里画出来；其他动作的动画之后再加）。t0 是本地 performance 时间：后进来的人从正确的进度开始。
 // 鞠躬的对象不在画面上（例如在视野范围外）：照样鞠躬，只是不朝向谁。
 function animFor(a, p, q, t0) {
   if (a === 'worship') return { type: 'worship', t0, dur: ACTIONS.worship.dur };
@@ -415,7 +423,7 @@ function ev(m) {
     case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } if (m.away) chaseLost(m.id, 'away_target'); break; }
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
-    case 'gassho': case 'muyu': if (m.by === me) toast(t('did_' + m.a)); break; // 2D 版没有这两个动画（3D 版做），服务器确认后给自己一个提示
+    case 'gassho': case 'muyu': if (m.by === me) toast(t('did_' + m.a)); break; // 还没有这两个动画，服务器确认后给自己一个提示
     case 'worship': {
       if (m.by === me) [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
       break;
@@ -497,11 +505,12 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- 入寺 ----------
 $('#enter').addEventListener('click', () => {
+  if (NO3D) { $('#introMsg').textContent = t('no_webgl'); return; }
   Sound.init(); $('#intro').classList.add('gone'); scene.FX.entered = true;
   connect();
   setTimeout(() => { Sound.bell(0.55); scene.ring(); }, 1800);
   setTimeout(() => { $('#hint').style.opacity = '0'; }, 14000);
 });
-if (qp.has('enter')) { $('#intro').style.transition = 'none'; $('#intro').classList.add('gone'); scene.FX.entered = true; scene.FX.veil = 0; connect(); }
+if (qp.has('enter') && !NO3D) { $('#intro').style.transition = 'none'; $('#intro').classList.add('gone'); scene.FX.entered = true; scene.FX.veil = 0; connect(); }
 applyLang();
 if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker, handle }; // 只给测试用
