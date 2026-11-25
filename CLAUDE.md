@@ -27,6 +27,7 @@ server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
 public/app.js        连线、界面、动作（诚实原则写在文件开头）
+public/conn.js       连线的生命周期（纯逻辑，WebSocket 和计时器由外面传进来）：每条连线自己的快照计时器，bye 之后的关闭不另外重连
 public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，帧率上限（平时 30，静坐 10）。只依赖 shared/ 和 vendor/
                      geom.js 是纯函数（镜头、点地面、障碍），测试直接用；不支持 WebGL 时 app.js 请访客换浏览器
 public/vendor/       第三方程序原样复制（three.js 0.185.1 官方压缩版，MIT），测试检查 SHA-256
