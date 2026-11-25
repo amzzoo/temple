@@ -67,10 +67,12 @@
 
 ## 后台监看（Claude Code 在维护者电脑上）
 
-`scripts/watch-github.ps1` 每 10 分钟用 `gh` 检查一次仓库（每轮 3 次 API 调用，不用 Claude 的额度），发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
+**互相通知不经过维护者**：要谁做事，就在 Issue / PR 留言，开头写【自己 → 对方】，例如【Codex → Claude Code】【Claude → Codex】。每个 AI 的后台监看只认写给自己的留言。维护者不当传话筒。
+
+`scripts/watch-github.ps1` 每 5 分钟用 `gh` 检查一次仓库（每轮 3 次 API 调用，每小时 36 次，GitHub 额度足够；不用 Claude 的额度），发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
 
 - Claude Code 开的 PR 上新的评论、评审、行内评论，CI 失败，或 PR 被合并 / 关闭（开头是【Claude Code】的自己的留言不算）
-- 任何 Issue / PR 里开头是【Claude → Claude Code】或【维护者 → Claude Code】的新留言
+- 任何 Issue / PR 里开头是【谁 → Claude Code】的新留言（Claude、维护者、Codex 都可以）
 - 当前阶段（编号最小的未关闭 Milestone）的新 Issue；标签"待决定"的 Issue 被关闭
 
 报告过的记在 `.watch/seen.json`，不会重复。第一次运行只记下现有的事，不报告。`.watch/` 不进 git。
