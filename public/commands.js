@@ -46,8 +46,10 @@ export function parseCommand(text, lang) {
   return { error: 'unknown', c: body.slice(0, 20) };
 }
 
-// 能当快捷键的：一个字母或数字（不能用 / 和 Enter、Tab、Esc 这些已经有用途的键）
-export const validKey = (k) => /^[0-9a-z]$/.test(k);
+// 能当快捷键的：一个字母或数字（不能用 / 和 Enter、Tab、Esc 这些已经有用途的键）。
+// W / A / S / D 是保留键，用来走路（#27 维护者决定：选项 2），/key 不接受；以前存过的也不用。
+export const MOVE_KEYS = ['w', 'a', 's', 'd'];
+export const validKey = (k) => /^[0-9a-z]$/.test(k) && !MOVE_KEYS.includes(k);
 
 export const DEFAULT_KEYS = Object.fromEntries(Object.entries(COMMANDS).map(([a, u]) => [a, u.key]));
 
