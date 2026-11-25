@@ -4,13 +4,13 @@
 //   点地面用 walk.js 一段一段走过去，服务器确认了才动。点一个人（拖动镜头不算）：app.js 打开名牌，可以向他鞠躬。
 // - 寺院（temple.js）：佛陀时代的样子，每个障碍都画在它的占地上；香炉、钟、灯台点一下就过去做（拖动镜头不算）。
 // - 时辰（sky.js）：天色、光线、灯笼、星星跟着访客当地的钟点变（预览用 ?hour= 或时辰面板）。不做季节。
-// - 动作动画在之后的 PR 里加。
+// - 动作（anim.js）：鞠躬、三拜、合掌、敲木鱼、上香、点灯、敲钟都有姿势；鞠躬时转向对象。打开名牌的人脚下有一圈金色的目标框。
 // 给 app.js 的接口：FX、hit、seat、ring、flare、arc、invalidate、width。这个文件夹只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, ACTIONS } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
-import { createPeople, monkGeometry, HEAD_Y } from './people.js';
+import { createPeople, monkGeometry, HEAD_Y, applyPose } from './people.js';
 import { buildTemple, MODELS } from './temple.js';
 import { skyAt, sunDir, mix } from './sky.js';
 
@@ -26,11 +26,11 @@ export function createInert() {
 
 const COL = {
   sky: 0xa9b8c6, outside: 0x4a5640, court: 0x8b8374, stone: 0x6f665b, object: 0x9a7a4c, water: 0x46606c,
-  meRing: 0xf3e3b5, marker: 0xf3e3b5, arc: 0xf6e7b8,
+  meRing: 0xf3e3b5, marker: 0xf3e3b5, arc: 0xf6e7b8, target: 0xf2c14e,
 };
 
 export function createScene3D(cv, opts) {
-  const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour } = opts;
+  const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, selected } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
 
@@ -90,6 +90,9 @@ export function createScene3D(cv, opts) {
   meBody.userData.id = null; me.add(meBody);
   const meRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 32), new THREE.MeshBasicMaterial({ color: COL.meRing, transparent: true, opacity: 0.45, depthWrite: false }));
   meRing.rotation.x = -Math.PI / 2; meRing.position.y = 0.03; me.add(meRing);
+  // 目标框：打开名牌（选中）的那个人脚下一圈金色的光
+  const selRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 32), new THREE.MeshBasicMaterial({ color: COL.target, transparent: true, opacity: 0.85, depthWrite: false }));
+  selRing.rotation.x = -Math.PI / 2; selRing.visible = false; scene.add(selRing);
   me.visible = false; scene.add(me);
   let faceYaw = Math.PI; // 一开始面向大殿（z 负方向）
 
@@ -177,11 +180,17 @@ export function createScene3D(cv, opts) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
       if (Math.hypot(ex, ez) > 0.02) faceYaw = facing(ex, ez); // 走路时面向前方
       me.visible = true; me.position.set(c.x, 0, c.z);
+      const face = applyPose(meBody, p, tms, S, Date.now()); if (face !== null) faceYaw = face; // 动作的姿势；鞠躬时转向对象
       const g = p.sitting ? meGeo.sit : meGeo.stand; if (meBody.geometry !== g) meBody.geometry = g;
       let d = faceYaw - me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.rotation.y += d * 0.25;
       focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
     } else me.visible = false;
     people.update(Date.now(), tms);
+    // 目标框跟着选中的人（他离开、或看不到大家时就收起来）
+    const sp = selected?.(), live = S.status === 'live' || S.status === 'demo';
+    const sq = sp && live && !sp.leaving ? S.people.get(sp.id) : null;
+    if (sq) { const c2 = posAt(sq, Date.now()); selRing.position.set(c2.x, 0.035, c2.z); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
+    selRing.visible = !!sq;
     if (hour) applySky(hour());
     const age = (tms - markerT) / 900; marker.material.opacity = age < 1 ? 0.8 * (1 - age) : 0;
     for (const a of [...arcs]) { // 鞠躬的弧线：慢慢淡掉
@@ -231,6 +240,6 @@ export function createScene3D(cv, opts) {
     seat,
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
-    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, sky: () => ({ h: lastSkyH, ...skyAt(lastSkyH) }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, ...skyAt(lastSkyH) }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }
