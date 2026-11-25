@@ -41,7 +41,7 @@ function shichen(h) {
 }
 
 const Sel = { p: null };
-const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0 };
+const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0, standMove: null }; // standMove：静坐中送出、还没被服务器接受的那一步（#58）
 // 3D 画面（#30）。浏览器不支持 WebGL 就不画，入寺画面如实请访客换浏览器（不进寺、不连线）
 // 建画面失败（例如显卡驱动拒绝建立 WebGL 2）也一样：如实提示，不让整个页面停住
 const sceneOpts = {
@@ -137,7 +137,7 @@ $('#lampGo').addEventListener('click', () => { $('#wish').value = ''; closeOv('#
 
 // ---------- 静坐 ----------
 document.querySelectorAll('#ovSit .chips button').forEach((b) => b.addEventListener('click', () => {
-  closeOv('#ovSit'); walker.cancel(); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.end = Date.now() + Med.mins * 60000;
+  closeOv('#ovSit'); walker.cancel(); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.standMove = null; Med.end = Date.now() + Med.mins * 60000;
   document.body.classList.add('med'); $('#sitRun').style.display = 'block';
   Sound.bell(0.75); scene.ring(); send({ t: 'state', sitting: true });
   wake(); updMed(); Med.timer = setInterval(updMed, 250);
@@ -406,6 +406,7 @@ function handle(m) {
     case 'no': {
       if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
         const p = S.people.get(S.me); if (p && typeof m.x === 'number') { p.x = p.dx = m.x; p.z = p.dz = m.z; p.mt = Date.now(); }
+        Med.standMove = null; // 静坐中那一步被拒绝：服务器上还在静坐，本地也照样静坐（#58）
         walker.onReject(m); break;
       }
       if (m.reason === 'cooldown' && m.wait) setCool(m.a, m.wait); else if (CD[m.a]) CD[m.a].until = 0;
@@ -427,7 +428,12 @@ function ev(m) {
       const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
       p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now();
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了
-      if (m.id === me) walker.onMove(m);
+      if (m.id === me) {
+        // 服务器接受了静坐中送出的那一步：服务器已经让我起身，本地静坐也结束（#44、#58）
+        const s = Med.standMove;
+        if (Med.on && s && Math.abs(s.x - m.x) < 0.011 && Math.abs(s.z - m.z) < 0.011) { Med.standMove = null; endMed(false, true); }
+        walker.onMove(m);
+      }
       break;
     }
     case 'state': {
@@ -483,11 +489,13 @@ const conn = createConn({
   isStopped: () => S.status === 'stopped',
 });
 function send(m) {
-  // 静坐中送出移动 = 起身（服务器的规则，见 CLAUDE.md 协议）：本地静坐在这里一起结束，不用另外送 state（#44）。
-  // 不靠服务器回来的 ev:state 判断：那里的 sitting:false 可能是更早的请求的回音（例如出定后马上又坐下），会误结束新的静坐（#54 评审）
-  if (m.t === 'move' && Med.on) endMed(false, true);
-  if (demo) { demo.send(m); return true; }
-  return conn.send(JSON.stringify(m));
+  let ok;
+  if (demo) { demo.send(m); ok = true; } else ok = conn.send(JSON.stringify(m));
+  // 静坐中送出移动 = 要起身（服务器的规则，见 CLAUDE.md 协议）。先记下这一步，等服务器接受了（自己的 ev:move，目的地对得上）
+  // 才结束本地静坐（#44）；被拒绝（no:move：太快、走不过去）或根本没送出去，就照样在静坐（#58）。
+  // 不看 ev:state 的 sitting：那可能是更早请求的回音，会误结束新的静坐（#54 评审）
+  if (m.t === 'move' && Med.on && ok) Med.standMove = { x: m.x, z: m.z };
+  return ok;
 }
 function connect() {
   if (DEMO) {
