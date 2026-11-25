@@ -143,10 +143,11 @@ function updMed() {
   $('#sitTime').textContent = String(Math.floor(left / 60000)).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0');
   if (!left) endMed(true);
 }
-function endMed(full) {
+// fromServer：服务器已经说我起身了（例如静坐中点地面走开，#44），本地跟着结束，不用再告诉服务器
+function endMed(full, fromServer) {
   if (!Med.on) return; Med.on = false; clearInterval(Med.timer);
   document.body.classList.remove('med'); $('#sitRun').style.display = 'none';
-  send({ t: 'state', sitting: false });
+  if (!fromServer) send({ t: 'state', sitting: false });
   try { Med.lock?.release(); } catch { /* ignore */ } Med.lock = null;
   if (full) { [0, 3.2, 6.4].forEach((s) => setTimeout(() => Sound.qing(1), s * 1000)); toast(t('sit_done', { m: Med.mins }), 5000); }
   else { Sound.qing(0.7); toast(t('sit_out')); }
@@ -421,7 +422,12 @@ function ev(m) {
       if (m.id === me) walker.onMove(m);
       break;
     }
-    case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } if (m.away) chaseLost(m.id, 'away_target'); break; }
+    case 'state': {
+      const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; }
+      if (m.away) chaseLost(m.id, 'away_target');
+      if (m.id === S.me && m.sitting === false && Med.on) endMed(false, true); // 服务器确认我起身了：本地静坐也结束，不会再报"圆满"（#44）
+      break;
+    }
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
     case 'gassho': case 'muyu': if (m.by === me) toast(t('did_' + m.a)); break; // 还没有这两个动画，服务器确认后给自己一个提示
@@ -481,6 +487,7 @@ function connect() {
   conn.connect();
 }
 function onBye(reason) {
+  if (DEMO) return; // 演示模式没有真的连线，不要因为 bye 去开 WebSocket（#52 评审）
   const stop = (key, btn) => { setStatus('stopped'); banner(key, btn); conn.stop(); };
   const refresh = { label: 'refresh', fn: () => location.reload() };
   if (reason === 'restart') { setStatus('offline'); banner('connecting'); return conn.retry(800 + Math.random() * 3000); }
