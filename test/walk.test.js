@@ -46,3 +46,33 @@ test('追人走到一半取消（Esc / 点地面）：停下，到了也不会�
     assert.equal(lit, 1);
   } finally { mock.timers.reset(); }
 });
+
+test('走到物件旁边：要先走时才调用 onWalk（带估计的时间），已经在旁边就直接做、不提示', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.UTC(2026, 10, 25, 12) });
+  try {
+    const { createWalker } = await import('../public/walk.js');
+    const { WALK_SPEED } = await import('../shared/rules.js');
+    const { me, sent } = setup();
+    const walker = createWalker({ send: (m) => { sent.push(m); return true; }, me: () => me });
+    const walks = []; let rung = 0;
+    walker.toObject('bell', () => { rung++; }, null, (ms) => walks.push(ms));
+    assert.equal(walks.length, 1, '要走过去：提示一次');
+    assert.equal(rung, 0, '还没到');
+    assert.ok(walks[0] > 0 && walks[0] < 60_000, `估计 ${walks[0]} 毫秒`);
+    // 一段一段确认，走到为止
+    for (let i = 0; i < 10 && walker.busy(); i++) { confirm(walker, me, sent.at(-1)); mock.timers.tick(30_000); }
+    assert.equal(rung, 1, '到了才做');
+    const first = sent[0], dist = Math.hypot(first.x - 0, first.z - 14);
+    assert.ok(walks[0] >= (dist / WALK_SPEED) * 1000 - 1, '估计的时间至少是第一段的时间');
+    // 已经在钟旁边：直接做，不调用 onWalk
+    walker.toObject('bell', () => { rung++; }, null, (ms) => walks.push(ms));
+    assert.equal(rung, 2);
+    assert.equal(walks.length, 1);
+    // 走不过去（没有连线）：不提示"正在走过去"
+    const off = createWalker({ send: () => false, me: () => ({ x: 0, z: 14, dx: 0, dz: 14, mt: Date.now() }) });
+    let failed = null;
+    off.toObject('bell', () => {}, (r) => { failed = r; }, (ms) => walks.push(ms));
+    assert.equal(failed, 'offline');
+    assert.equal(walks.length, 1);
+  } finally { mock.timers.reset(); }
+});

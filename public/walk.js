@@ -24,13 +24,15 @@ export function createWalker({ send, me }) {
   }
   // 正在走的是带 tag 的那次，就停下（then 不会再被调用）；别的走路不受影响
   function drop(tag) { if (!job || job.tag !== tag) return false; stop(); return true; }
-  // 走到物件旁边（已经在旁边就直接做）
-  function toObject(key, then, onFail) {
+  // 走到物件旁边（已经在旁边就直接做）。onWalk(ms)：真的要先走时才调用，ms 是估计要走多久（画面可以如实提示"正在走过去"）
+  function toObject(key, then, onFail, onWalk) {
     const from = here(); if (!from) return onFail?.('offline');
     if (nearObject(key, from)) { cancel(); return then(); }
     const ap = approachPoint(key, from); if (!ap) return onFail?.('blocked');
     to(ap, then, onFail);
+    if (job) onWalk?.(walkMs(from, job.legs));
   }
+  const walkMs = (from, legs) => { let d = 0, p = from; for (const l of legs) { d += Math.hypot(l.x - p.x, l.z - p.z); p = l; } return Math.round((d / WALK_SPEED) * 1000); };
   // 停下：告诉服务器停在此刻的位置
   function stop() { cancel(); const c = here(); if (c) send({ t: 'move', x: Math.round(c.x * 100) / 100, z: Math.round(c.z * 100) / 100 }); }
 

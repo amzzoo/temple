@@ -55,6 +55,8 @@ function toast(text, ms = 3200, btn) {
   if (btn) { b.hidden = false; b.textContent = btn.label; b.onclick = () => { btn.fn(); $('#toast').classList.remove('on'); }; } else b.hidden = true;
   $('#toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('on'), ms);
 }
+// 提示还是这一句才收起（已经换成别的提示就不动）
+function untoast(text) { if ($('#toastTxt').textContent === text) { clearTimeout(toastTimer); $('#toast').classList.remove('on'); } }
 let bannerKey = null, bannerBtn = null;
 function banner(key, btn) {
   bannerKey = key; bannerBtn = btn || null;
@@ -91,10 +93,15 @@ const REASON = {
 // ---------- 动作：发出请求，等服务器确认 ----------
 // 上香、敲钟、点灯：先走到物件旁边（服务器检查距离），到了再请求
 const walker = createWalker({ send: (m) => send(m), me: () => S.people.get(S.me) });
+// 2D 画面不画走路（人一直画在自己的蒲团上），所以要先走时如实说"正在走过去"，免得以为按了没反应
 function walkThen(key, a) {
   if (!canAct()) return toast(t('offline_act'));
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
-  walker.toObject(key, () => doAct(a), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+  const msg = t('walk_' + key);
+  walker.toObject(key,
+    () => { untoast(msg); doAct(a); },
+    (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); },
+    (ms) => toast(msg, ms + 1500));
 }
 function doAct(a, extra = {}) {
   if (!canAct()) return toast(t('offline_act'));
@@ -238,10 +245,16 @@ const cancelChase = () => { for (const id of S.people.keys()) if (walker.drop('b
 // 追的人离开了或暂离了：停下，说明原因
 function chaseLost(id, key) { if (walker.drop('bow:' + id)) toast(t(key)); }
 
+let groundHinted = false;
 $('#scene').addEventListener('pointerdown', (e) => {
   if (!scene.FX.entered) return; Sound.init();
   const h = scene.hit(e.clientX, e.clientY);
-  if (!h) { cancelChase(); return hidePop(); }
+  if (!h) {
+    // 点空地：取消选人、取消追人。什么都没取消时，说明 2D 版不走动（每次入寺只说一次）
+    const had = cancelChase() || Sel.p; hidePop();
+    if (!had && !groundHinted) { groundHinted = true; toast(t('ground_2d'), 6000); }
+    return;
+  }
   if (h.kind === 'person') {
     if (h.p.id === S.me) { hidePop(); return toast(t('my_cushion')); }
     select(h.p, false);
