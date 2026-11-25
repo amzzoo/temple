@@ -3,12 +3,12 @@
 // - 自己（先用胶囊体代替）站在服务器确认过的位置（posAt）；点地面用 walk.js 一段一段走过去，服务器确认了才动。
 // - 别人、寺院建筑、时辰、动作效果在之后的 PR 里加。
 // 给 app.js 的接口：FX、hit、seat、ring、flare、arc、invalidate、width。这个文件夹只依赖 shared/ 和 vendor/。
-import * as THREE from '../vendor/three.module.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
 
-// 浏览器能不能用 WebGL 2（three.js 0.187 只用 WebGL 2；不能就请访客换浏览器）
+// 浏览器能不能用 WebGL 2（three.js 0.185 只用 WebGL 2；不能就请访客换浏览器）
 export function webglOK() {
   try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
 }

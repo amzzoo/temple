@@ -27,7 +27,7 @@ public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'se
 public/app.js        连线、界面、动作（诚实原则写在文件开头）
 public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，帧率上限（平时 30，静坐 10）。只依赖 shared/ 和 vendor/
                      geom.js 是纯函数（镜头、点地面、障碍），测试直接用；不支持 WebGL 时 app.js 请访客换浏览器
-public/vendor/       第三方程序原样复制（three.js 0.187.0，MIT），测试检查 SHA-256
+public/vendor/       第三方程序原样复制（three.js 0.185.1 官方压缩版，MIT），测试检查 SHA-256
 public/audio.js      Web Audio 合成的所有声音
 public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送

@@ -53,7 +53,7 @@ const ROUTES = {
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
   // 3D 画面（#30）和 three.js
   '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js',
-  '/vendor/three.module.js': 'public/vendor/three.module.js', '/vendor/three.core.js': 'public/vendor/three.core.js',
+  '/vendor/three.module.min.js': 'public/vendor/three.module.min.js', '/vendor/three.core.min.js': 'public/vendor/three.core.min.js',
 };
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -61,7 +61,7 @@ const SECURITY = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
-// 启动时也先压缩好（gzip）：three.js 原样有 2 MB，压缩后约 420 KB。浏览器说能收 gzip 才给压缩版
+// 启动时也先压缩好（gzip）：three.js 官方压缩版约 750 KB，gzip 后约 187 KB。浏览器说能收 gzip 才给压缩版
 function loadFiles() {
   const files = {};
   for (const [url, rel] of Object.entries(ROUTES)) {

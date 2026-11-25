@@ -28,10 +28,10 @@ test('3D 和第三方文件都在服务器的固定路由里', () => {
   for (const f of fs.readdirSync(new URL('../public/vendor/', import.meta.url)).filter((f) => f.endsWith('.js'))) assert.ok(main.includes(`'/vendor/${f}': 'public/vendor/${f}'`), `vendor/${f} 没有路由`);
 });
 
-test('第三方文件没有被改过（three.js 0.187.0，SHA-256）', () => {
+test('第三方文件没有被改过（three.js 0.185.1，SHA-256）', () => {
   const SHA = {
-    'three.module.js': '104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341',
-    'three.core.js': '613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578',
+    'three.module.min.js': '86bcee248b64f44bcfc23c331ae74619061957d59cab040171dcb6fb5900beb6',
+    'three.core.min.js': '05b2609338c76cd65daf74f3ac515bc9a5045e1b3b33edc07d8c9bd55250fa90',
     'three.LICENSE': '8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc',
   };
   const dir = new URL('../public/vendor/', import.meta.url);
