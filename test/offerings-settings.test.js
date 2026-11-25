@@ -72,6 +72,22 @@ test('把灯台的位置数改小：已经点的不会被拿掉，满了就如�
   assert.equal(r.reply?.[0]?.reason, 'full', '已经有 1 盏，位置数是 1：满了');
 });
 
+test('把座位数改小：已经在寺里的人重启后都还在（同样的座位、名字），人数到了座位数才说满', () => {
+  const a = setup();
+  const people = [1, 2, 3, 4, 5].map((i) => a.room.join(tok(i)).person);
+  const saved = JSON.parse(JSON.stringify(a.room.toJSON()));
+  const b = { clock: { t: a.clock.t + 1000 } };
+  b.room = new Room({ now: () => b.clock.t, rand: Math.random, seats: 3, actions: ACTIONS });
+  b.room.restore(saved);
+  assert.equal(b.room.people.size, 5, '5 个人都还在');
+  for (const p of people) {
+    const q = b.room.people.get(p.id);
+    assert.ok(q, `${p.id} 还在`); assert.equal(q.seat, p.seat); assert.equal(q.n, p.n);
+  }
+  assert.equal(b.room.join(tok(9)).error, 'full', '已经 5 人，座位数 3：满了');
+  assert.ok(b.room.join(tok(1)).person, '原来的人重连照样回得来');
+});
+
 test('鞠躬距离改小：走过去站的位置在距离以内', () => {
   const target = { x: 0, z: 0 }, from = { x: 0, z: 10 };
   for (const reach of [0.5, 1, 1.4, ACTIONS.bow.reach, 8]) {

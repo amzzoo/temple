@@ -199,6 +199,8 @@ export class Room {
   }
 
   freeSeat() {
+    // 后台把座位数改小时，已经在寺里的人留着（座位号可能超过新的座位数），人数到了座位数就如实说满了
+    if (this.people.size >= this.seats) return -1;
     const used = new Set([...this.people.values()].map((p) => p.seat));
     const free = [];
     for (let i = 0; i < this.seats; i++) if (!used.has(i)) free.push(i);
@@ -414,7 +416,8 @@ export class Room {
     if (!d || (d.v !== 1 && d.v !== 2)) return;
     const t = this.now();
     for (const q of d.people || []) {
-      if (!validToken(q.token) || this.people.has(q.id) || !(q.seat >= 0 && q.seat < this.seats)) continue;
+      // 座位号超过现在的座位数（后台刚改小）也留着：在寺里的人不会因为改设定被请出去，离开后就不再补人
+      if (!validToken(q.token) || this.people.has(q.id) || !(Number.isInteger(q.seat) && q.seat >= 0 && q.seat < 1000)) continue;
       if ([...this.people.values()].some((p) => p.seat === q.seat)) continue;
       const at = walkable(q.x, q.z) ? { x: r2(q.x), z: r2(q.z) } : this.spawnPoint();
       const nameOk = Number.isInteger(q.n) && q.n >= 0 && q.n < NAME_ADJ * NAME_NOUN && ![...this.people.values()].some((p) => p.n === q.n);
