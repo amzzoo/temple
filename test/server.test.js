@@ -71,7 +71,7 @@ test('固定路由：网页和共享规则可以取到，带安全标头；/heal
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/commands.js', '/app.js', '/scene3d/index.js', '/vendor/three.module.min.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
+  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/conn.js', '/commands.js', '/app.js', '/scene3d/index.js', '/vendor/three.module.min.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
   // 压缩：浏览器说能收 gzip 才给压缩版；ETag 分开，不会把压缩版当成原版
   const raw = await new Promise((res, rej) => http.get(`http://127.0.0.1:${port}/vendor/three.core.min.js`, (r) => { const b = []; r.on('data', (d) => b.push(d)); r.on('end', () => res({ h: r.headers, body: Buffer.concat(b) })); }).on('error', rej));
   assert.equal(raw.h['content-encoding'], undefined);

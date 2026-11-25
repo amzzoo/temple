@@ -52,7 +52,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const ROUTES = {
   '/': 'public/index.html', '/index.html': 'public/index.html',
   '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
-  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/commands.js': 'public/commands.js',
+  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
   // 3D 画面（#30）和 three.js
