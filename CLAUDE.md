@@ -46,6 +46,7 @@ public/app.js        连线、界面、动作（诚实原则写在文件开头�
 public/conn.js       连线的生命周期（纯逻辑，WebSocket 和计时器由外面传进来）：每条连线自己的快照计时器，bye 之后的关闭不另外重连
 public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，帧率上限（平时 30，静坐 10）。只依赖 shared/ 和 vendor/
                      geom.js 是纯函数（镜头、点地面、障碍），测试直接用；不支持 WebGL 时 app.js 请访客换浏览器
+                     temple.js：寺院（佛陀时代：精舍、佛塔、塔门、石栏、菩提树），每个障碍画在 WORLD 的占地上；build.js 合成顶点颜色的几何体
                      people.js：Q 版僧人（程序生成的低多边形 + 顶点颜色，大家同一种颜色）；只画服务器确认过的人，看不到大家时不画别人
 public/vendor/       第三方程序原样复制（three.js 0.185.1 官方压缩版，MIT），测试检查 SHA-256
 public/audio.js      Web Audio 合成的所有声音
@@ -84,7 +85,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
    要站在物件旁边才能做的，在 `WORLD.objects` 加物件（位置、reach），在 `WORLD.blocks` 加它的占地；原地就能做的不写 `near`。
    再加 `ui: { icon, key, slash }`：图标、默认快捷键（不能和别的重复）、英文斜杠命令。`npm test` 会检查。
 2. `shared/room.js` 不用改：它按 `kind` 通用处理。
-3. `public/scene3d/` 画出花台（3D 的物件和点击会在 #30 后面的 PR 里接上，到时候照那里的写法加）。
+3. `public/scene3d/temple.js` 的 `MODELS` 加一个画花台的函数（键和 `WORLD.blocks` 一样）。点一下就会去做 `near` 是它的那个动作，不用另外接。
 4. `public/i18n.js` 每种语言加 `a_flower`、`mine_flower`、`full_flower` 等词条，以及斜杠别名 `sl_flower`（例如 `'供花|花'`，同一种语言里不能和别的命令重复）。`npm test` 会检查有没有漏。
 5. `public/app.js` 的 `Act` 加一行。底栏已经有 6 个按钮，新的供奉建议放进"供奉"面板，或者只能点场景里的物件。
 
