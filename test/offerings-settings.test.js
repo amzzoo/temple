@@ -88,9 +88,19 @@ test('把座位数改小：已经在寺里的人重启后都还在（同样的�
   assert.ok(b.room.join(tok(1)).person, '原来的人重连照样回得来');
 });
 
+test('座位数没有上限（维护者决定，#43）：座位号超过 1000 的人重启后照样在', () => {
+  const clock = { t: Date.UTC(2026, 10, 25, 10, 0, 0) };
+  const a = new Room({ now: () => clock.t, rand: Math.random, seats: 2000 });
+  const p = a.join(tok(1)).person;
+  a.people.get(p.id).seat = 1500;
+  const b = new Room({ now: () => clock.t + 1000, rand: Math.random, seats: 2000 });
+  b.restore(JSON.parse(JSON.stringify(a.toJSON())));
+  assert.equal(b.people.get(p.id)?.seat, 1500);
+});
+
 test('鞠躬距离改小：走过去站的位置在距离以内', () => {
   const target = { x: 0, z: 0 }, from = { x: 0, z: 10 };
-  for (const reach of [0.5, 1, 1.4, ACTIONS.bow.reach, 8]) {
+  for (const reach of [0.1, 0.5, 1, 1.4, ACTIONS.bow.reach, 8, 50]) {
     const spot = approachPerson(target, from, reach);
     assert.ok(spot, `reach ${reach} 找得到站的位置`);
     assert.ok(Math.hypot(spot.x - target.x, spot.z - target.z) <= reach, `reach ${reach}：站在 ${JSON.stringify(spot)}`);

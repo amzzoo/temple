@@ -9,8 +9,9 @@ test('设定表：每行都有名字、类型、默认值、范围、说明、�
     assert.ok(s.key && !keys.has(s.key), `重复或没有名字：${s.key}`); keys.add(s.key);
     assert.ok(['int', 'num'].includes(s.type), `${s.key} 类型`);
     assert.equal(typeof s.def, 'number', `${s.key} 默认值`);
-    assert.ok(s.min <= s.def && s.def <= s.max, `${s.key} 默认值 ${s.def} 不在 ${s.min}–${s.max}`);
-    if (s.type === 'int') assert.ok(Number.isInteger(s.def) && Number.isInteger(s.min) && Number.isInteger(s.max), `${s.key} 要是整数`);
+    assert.ok(s.above ? s.def > s.min : s.def >= s.min, `${s.key} 默认值 ${s.def} 不够大（最小 ${s.min}）`);
+    assert.equal('max' in s, false, `${s.key} 不设上限（维护者决定，#43）`);
+    if (s.type === 'int') assert.ok(Number.isInteger(s.def) && Number.isInteger(s.min), `${s.key} 要是整数`);
     assert.ok(s.label && s.group, `${s.key} 要有说明和分组`);
   }
   assert.equal(settingOf('seats').def, SEATS);
@@ -21,8 +22,11 @@ test('设定表：每行都有名字、类型、默认值、范围、说明、�
 test('检查：类型、整数、范围、没有这个设定、几个设定之间的关系都会挡下来；和默认值一样的也照存（#49）', () => {
   assert.deepEqual(validate({ seats: 'abc' }).errors, { seats: '要是数字' });
   assert.deepEqual(validate({ seats: 12.5 }).errors, { seats: '要是整数' });
-  assert.match(validate({ seats: 0 }).errors.seats, /之间/);
-  assert.match(validate({ seats: 999 }).errors.seats, /之间/);
+  assert.match(validate({ seats: 0 }).errors.seats, /≥ 1/);
+  assert.equal(validate({ seats: 999 }).ok, true, '没有上限（维护者决定，#43）');
+  assert.equal(validate({ 'gassho.cooldown': 0 }).ok, true, '冷却可以是 0');
+  assert.match(validate({ 'bow.reach': 0 }).errors['bow.reach'], /> 0/);
+  assert.equal(validate({ 'bow.reach': 0.01 }).ok, true);
   assert.deepEqual(validate({ nope: 1 }).errors, { nope: '没有这个设定' });
   assert.equal(validate(null).ok, false);
   assert.equal(validate([1]).ok, false);

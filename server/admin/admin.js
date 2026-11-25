@@ -18,14 +18,14 @@ function render(source) {
   for (const [g, rows] of groups) {
     const tb = el('tbody');
     for (const s of rows) {
-      const input = el('input', { type: 'number', value: values[s.key], min: s.min, max: s.max, step: s.type === 'int' ? 1 : 'any' });
+      const input = el('input', { type: 'number', value: values[s.key], min: s.min, step: s.type === 'int' ? 1 : 'any' });
       input.dataset.key = s.key;
       const err = el('div', { className: 'err' }); err.dataset.err = s.key;
       const tr = el('tr', {},
         el('td', {}, s.label, el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err),
         el('td', { className: 'num' }, input, ' ', s.unit || ''),
         el('td', { className: 'num' }, String(s.def)),
-        el('td', { className: 'num note' }, `${s.min} – ${s.max}`),
+        el('td', { className: 'num note' }, (s.above ? '> ' : '≥ ') + s.min),
         el('td', {}, el('button', { type: 'button', textContent: '恢复默认', onclick: () => { input.value = s.def; mark(); } })));
       input.addEventListener('input', mark);
       tb.append(tr);

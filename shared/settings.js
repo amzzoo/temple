@@ -5,39 +5,41 @@
 // 纯函数，不碰文件和网络；服务器、后台页、测试都用这一份。
 import { SEATS, ACTIONS, NEAR } from './rules.js';
 
-const row = (key, type, def, min, max, label, extra = {}) => ({ key, type, def, min, max, label, ...extra });
-const S = 1000, MIN = 60 * S;
+// 维护者决定（#43）：不设人为的上限，只做基本检查（是数字、整数、大于 0 或至少 0、设定之间的关系），配置时自己小心。
+// min：最小值；above: true 表示要"大于" min（不能等于）。冷却可以是 0（不用等）。
+const row = (key, type, def, min, label, extra = {}) => ({ key, type, def, min, label, ...extra });
 const NAME = { incense: '上香', bell: '敲钟', worship: '礼拜', gassho: '合掌', muyu: '木鱼', bow: '鞠躬', beads: '念珠', lamp: '点灯' }; // 后台页显示用
 
 export const SETTINGS = [
   // ---------- 人数 ----------
-  row('seats', 'int', SEATS, 1, 256, '同时在寺最多人数（蒲团数）', { group: '人数', unit: '人', browser: true,
-    note: '改小时已经在寺里的人留着，离开后不再补人；超过 256 人时随机名字会重复' }),
-  row('maxPerIp', 'int', 10, 1, 100, '同一个 IP 最多几个连线', { group: '人数', unit: '个' }),
+  row('seats', 'int', SEATS, 1, '同时在寺最多人数（蒲团数）', { group: '人数', unit: '人', browser: true,
+    note: '改小时已经在寺里的人留着，离开后不再补人；超过 256 人时随机名字会重复；人多会多花流量' }),
+  row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个' }),
   // ---------- 兴趣范围（每人只收到最近几个人的动静） ----------
-  row('near.k', 'int', NEAR.k, 1, 500, '排进前几名就看得到', { group: '兴趣范围', unit: '人' }),
-  row('near.exit', 'int', NEAR.exit, 1, 500, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
-  row('near.max', 'int', NEAR.max, 1, 500, '每人名单最多几人（含被鞠躬固定的人，要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
-  row('near.everyMs', 'int', NEAR.everyMs, 100, 10 * S, '多久重算一次名单', { group: '兴趣范围', unit: '毫秒' }),
+  row('near.k', 'int', NEAR.k, 1, '排进前几名就看得到', { group: '兴趣范围', unit: '人' }),
+  row('near.exit', 'int', NEAR.exit, 1, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
+  row('near.max', 'int', NEAR.max, 1, '每人名单最多几人（含被鞠躬固定的人，要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
+  row('near.everyMs', 'int', NEAR.everyMs, 1, '多久重算一次名单', { group: '兴趣范围', unit: '毫秒', note: '太小会很吃 CPU' }),
   // ---------- 动作 ----------
   ...Object.entries(ACTIONS).flatMap(([a, r]) => [
-    ...(r.cooldown ? [row(`${a}.cooldown`, 'int', r.cooldown, 0, 10 * MIN, `${NAME[a] || a}：同一人隔多久才能再做`, { group: '动作', unit: '毫秒', browser: true })] : []),
-    ...(r.roomCooldown ? [row(`${a}.roomCooldown`, 'int', r.roomCooldown, 0, 10 * MIN, `${NAME[a] || a}：全寺隔多久才能再做`, { group: '动作', unit: '毫秒' })] : []),
-    ...(r.ttl ? [row(`${a}.ttl`, 'int', r.ttl, MIN, 24 * 60 * MIN, `${NAME[a] || a}：供上之后留多久`, { group: '动作', unit: '毫秒', note: '改了只影响之后供上的' })] : []),
-    ...(r.slots ? [row(`${a}.slots`, 'int', r.slots, 1, 500, `${NAME[a] || a}：最多同时几个`, { group: '动作', unit: '个', note: '改小时已经供上的不会被拿掉，满了就不能再供' })] : []),
-    ...(r.reach ? [row(`${a}.reach`, 'num', r.reach, 0.5, 30, `${NAME[a] || a}：离对方几米内才能做`, { group: '动作', unit: '米', browser: true })] : []),
+    ...(r.cooldown ? [row(`${a}.cooldown`, 'int', r.cooldown, 0, `${NAME[a] || a}：同一人隔多久才能再做`, { group: '动作', unit: '毫秒', browser: true })] : []),
+    ...(r.roomCooldown ? [row(`${a}.roomCooldown`, 'int', r.roomCooldown, 0, `${NAME[a] || a}：全寺隔多久才能再做`, { group: '动作', unit: '毫秒' })] : []),
+    ...(r.ttl ? [row(`${a}.ttl`, 'int', r.ttl, 1, `${NAME[a] || a}：供上之后留多久`, { group: '动作', unit: '毫秒', note: '改了只影响之后供上的' })] : []),
+    ...(r.slots ? [row(`${a}.slots`, 'int', r.slots, 1, `${NAME[a] || a}：最多同时几个`, { group: '动作', unit: '个', note: '改小时已经供上的不会被拿掉，满了就不能再供' })] : []),
+    ...(r.reach ? [row(`${a}.reach`, 'num', r.reach, 0, `${NAME[a] || a}：离对方几米内才能做`, { group: '动作', unit: '米', browser: true, above: true })] : []),
   ]),
 ];
 
 const BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
 export const settingOf = (key) => BY_KEY.get(key);
+export const rangeText = (s) => (s.above ? `> ${s.min}` : `≥ ${s.min}`); // 后台页显示用
 
 // 把一个值照表检查，回传 { value } 或 { error }
 function check(s, v) {
   if (typeof v === 'string' && v.trim() !== '') v = Number(v.trim());
   if (typeof v !== 'number' || !Number.isFinite(v)) return { error: '要是数字' };
   if (s.type === 'int' && !Number.isInteger(v)) return { error: '要是整数' };
-  if (v < s.min || v > s.max) return { error: `要在 ${s.min} 到 ${s.max} 之间` };
+  if (s.above ? v <= s.min : v < s.min) return { error: `要 ${rangeText(s)}` };
   return { value: v };
 }
 

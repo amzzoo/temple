@@ -96,7 +96,7 @@ export function approachPoint(key, from) {
 // reach：后台可以改鞠躬距离，站的位置一定要在 reach 以内（留 0.2 米余量）
 export const approachPerson = (target, from, reach = ACTIONS.bow.reach) => {
   const ds = [1.4, 1, 2, 2.8].filter((d) => d <= reach - 0.2);
-  return standNear(target, from, ds.length ? ds : [Math.max(0.3, reach * 0.6)]);
+  return standNear(target, from, ds.length ? ds : [reach * 0.6]);
 };
 
 function standNear(c, from, dists) {
@@ -417,7 +417,7 @@ export class Room {
     const t = this.now();
     for (const q of d.people || []) {
       // 座位号超过现在的座位数（后台刚改小）也留着：在寺里的人不会因为改设定被请出去，离开后就不再补人
-      if (!validToken(q.token) || this.people.has(q.id) || !(Number.isInteger(q.seat) && q.seat >= 0 && q.seat < 1000)) continue;
+      if (!validToken(q.token) || this.people.has(q.id) || !(Number.isInteger(q.seat) && q.seat >= 0)) continue;
       if ([...this.people.values()].some((p) => p.seat === q.seat)) continue;
       const at = walkable(q.x, q.z) ? { x: r2(q.x), z: r2(q.z) } : this.spawnPoint();
       const nameOk = Number.isInteger(q.n) && q.n >= 0 && q.n < NAME_ADJ * NAME_NOUN && ![...this.people.values()].some((p) => p.n === q.n);
@@ -433,7 +433,7 @@ export class Room {
       // 旧存档没有 ttl，那时的寿命就是规则表的值
       const life = (o) => (Number.isFinite(o.ttl) && o.ttl > 0 ? o.ttl : ACTIONS[a].ttl);
       this.offerings[a] = (d.offerings?.[a] || [])
-        .filter((o) => Number.isInteger(o.slot) && o.slot >= 0 && o.slot < 1000 && t - o.at < life(o))
+        .filter((o) => Number.isInteger(o.slot) && o.slot >= 0 && t - o.at < life(o))
         .map((o) => ({ ...o, ttl: life(o) }));
     }
     if (d.beads && d.beads.day === utcDay(t)) this.beads = { day: d.beads.day, total: d.beads.total | 0 };
