@@ -143,7 +143,7 @@ function updMed() {
   $('#sitTime').textContent = String(Math.floor(left / 60000)).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0');
   if (!left) endMed(true);
 }
-// fromServer：服务器已经说我起身了（例如静坐中点地面走开，#44），本地跟着结束，不用再告诉服务器
+// fromServer：服务器自己会让我起身（静坐中送出移动 = 起身，#44），本地跟着结束，不用再送 state
 function endMed(full, fromServer) {
   if (!Med.on) return; Med.on = false; clearInterval(Med.timer);
   document.body.classList.remove('med'); $('#sitRun').style.display = 'none';
@@ -425,7 +425,6 @@ function ev(m) {
     case 'state': {
       const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; }
       if (m.away) chaseLost(m.id, 'away_target');
-      if (m.id === S.me && m.sitting === false && Med.on) endMed(false, true); // 服务器确认我起身了：本地静坐也结束，不会再报"圆满"（#44）
       break;
     }
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
@@ -476,6 +475,9 @@ const conn = createConn({
   isStopped: () => S.status === 'stopped',
 });
 function send(m) {
+  // 静坐中送出移动 = 起身（服务器的规则，见 CLAUDE.md 协议）：本地静坐在这里一起结束，不用另外送 state（#44）。
+  // 不靠服务器回来的 ev:state 判断：那里的 sitting:false 可能是更早的请求的回音（例如出定后马上又坐下），会误结束新的静坐（#54 评审）
+  if (m.t === 'move' && Med.on) endMed(false, true);
   if (demo) { demo.send(m); return true; }
   return conn.send(JSON.stringify(m));
 }
