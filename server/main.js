@@ -13,6 +13,8 @@ import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/r
 import { createStore } from './store.js';
 import { Interest } from './interest.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
+import { createAdmin } from './admin.js';
+import { SETTINGS, validate, effective, actionsFrom, browserCfg } from '../shared/settings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const BUFFER_LIMIT = 256 * 1024; // 发不出去的数据超过这么多，就断开这个慢连接
@@ -83,7 +85,6 @@ export function start(opts = {}) {
   const env = { ...process.env, ...opts };
   const PORT = parseInt(env.PORT || '3000', 10);
   const HOST = env.HOST || '127.0.0.1';
-  const MAX_PER_IP = parseInt(env.MAX_PER_IP || '10', 10);
   const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   // 压测模式（LOADTEST=1）：只给本机压测用。座位数可以放宽（LOADTEST_SEATS），存档写进新的临时文件夹，不碰正式存档。
   // 设了 ALLOWED_ORIGINS（正式环境的设定）就拒绝启动；不在压测模式时 LOADTEST_SEATS 不起作用。这些提示不受 QUIET 影响。
@@ -95,16 +96,33 @@ export function start(opts = {}) {
   // QUIET：不往标准输出写（测试用。Node 22 的测试执行器和测试进程共用标准输出，服务器的日志会把它的消息弄乱）
   const log = env.QUIET ? () => {} : (...a) => console.log(...a);
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
-  const NEAR_K = int(env.NEAR_K, NEAR.k), NEAR_K_EXIT = int(env.NEAR_K_EXIT, NEAR.exit), NEAR_MAX = int(env.NEAR_MAX, NEAR.max);
-  const INTEREST_MS = int(env.INTEREST_MS, NEAR.everyMs), GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
 
   const files = loadFiles();
   const store = createStore(DATA_DIR);
-  // 座位数（= 同时在寺最多人数）照规则是 SEATS；只有压测模式可以改
-  const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : SEATS;
-  if (LOADTEST) console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`);
+  // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
+  const settingsStore = createStore(DATA_DIR, 'settings.json');
+  const saved = validate(settingsStore.load() || {}).values;     // 存档里检查通过的值
+  const eff = effective(settingsStore.load() || {});
+  if (Object.keys(eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(eff.problems)}`);
+  const ENV_OF = { seats: null, maxPerIp: 'MAX_PER_IP', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS' };
+  const source = {}, cfg = {};
+  for (const s of SETTINGS) {
+    const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
+    const n = parseInt(e, 10);
+    if (s.key in saved) { cfg[s.key] = saved[s.key]; source[s.key] = 'saved'; }
+    else if (Number.isFinite(n) && n > 0) { cfg[s.key] = n; source[s.key] = 'env'; }
+    else { cfg[s.key] = eff.values[s.key]; source[s.key] = 'default'; }
+  }
+  const MAX_PER_IP = cfg.maxPerIp;
+  const NEAR_K = cfg['near.k'], NEAR_K_EXIT = cfg['near.exit'], NEAR_MAX = cfg['near.max'];
+  const INTEREST_MS = cfg['near.everyMs'], GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
+  // 座位数（= 同时在寺最多人数）：后台设定；压测模式用 LOADTEST_SEATS
+  const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : cfg.seats;
+  if (LOADTEST) { cfg.seats = seats; console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`); }
+  const actions = actionsFrom(cfg);
+  const toBrowser = browserCfg(cfg); // 画面要用同一个值的设定，放进快照
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS) });
-  const room = new Room({ seats });
+  const room = new Room({ seats, actions });
   room.restore(store.load());
   const conns = new Map();   // personId -> conn
   const ipCount = new Map();   // ip -> 当前连接数
@@ -260,7 +278,7 @@ export function start(opts = {}) {
       clearTimeout(c.helloTimer);
       const me = r.person.id;
       reindex(); interest.update([me], Date.now()); // 新来的人的名单直接放进快照
-      send(c, room.snapshot(me, interest.visible(me)));
+      send(c, { ...room.snapshot(me, interest.visible(me)), cfg: toBrowser }); // cfg：后台改过的、画面也要用的设定（#20）
       broadcast(r.events);
       refresh([...conns.keys()].filter((v) => v !== me)); // 附近的人收到他的 join
       return save();
@@ -308,15 +326,25 @@ export function start(opts = {}) {
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();
+    admin?.close();
     return new Promise((r) => setTimeout(r, 300));
   }
 
+  // 后台设定页（#20）：只监听本机。ADMIN_PORT=off 关掉；压测模式不开。存好设定后请服务重启（onSettingsSaved）。
+  const ADMIN_PORT = env.ADMIN_PORT ?? '3001';
+  const admin = LOADTEST || ADMIN_PORT === 'off' ? null : createAdmin({
+    host: '127.0.0.1', port: parseInt(ADMIN_PORT, 10), store: settingsStore, log,
+    current: () => ({ values: cfg, source, problems: eff.problems }),
+    onSaved: () => opts.onSettingsSaved?.(),
+  });
+
   server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
-  return { server, room, stop, dataDir: DATA_DIR }; // dataDir：测试用（压测模式的临时存档在哪里）
+  return { server, room, stop, admin, cfg, dataDir: DATA_DIR }; // admin / cfg / dataDir：测试用
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const app = start();
+  // 后台存好设定就照常关掉（访客收到 restart，会自动重连），由 systemd 重新启动、读新的设定
+  const app = start({ onSettingsSaved: () => { console.log('[后台] 设定改了，重启服务'); quit(); } });
   const quit = () => app.stop().then(() => process.exit(0));
   process.on('SIGTERM', quit);
   process.on('SIGINT', quit);

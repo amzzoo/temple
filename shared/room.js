@@ -130,14 +130,15 @@ function randomId(rand) {
 }
 
 export class Room {
-  constructor({ now = Date.now, rand = Math.random, seats = SEATS } = {}) {
+  constructor({ now = Date.now, rand = Math.random, seats = SEATS, actions = ACTIONS } = {}) {
     this.now = now;
     this.seats = seats;      // 座位数 = 同时在寺最多人数（规则是 SEATS；只有本机压测会改）
+    this.actions = actions;  // 动作表（冷却、寿命、位置数、鞠躬距离）：默认是规则表 ACTIONS；后台设定（#20）可以改
     this.rand = rand;
     this.people = new Map();   // id -> person（含断线但还在宽限期内的人）
     this.byToken = new Map();  // token -> id
     this.offerings = {};       // 'incense' | 'lamp' ... -> [{ id, slot, at, by }]
-    for (const [a, r] of Object.entries(ACTIONS)) if (r.kind === 'offering') this.offerings[a] = [];
+    for (const [a, r] of Object.entries(this.actions)) if (r.kind === 'offering') this.offerings[a] = [];
     this.beads = { day: utcDay(now()), total: 0 };
     this.beadsSentAt = 0;
     this.beadsDirty = false;
@@ -157,7 +158,7 @@ export class Room {
   // 进行中的动作：{a, t0, to?}（t0 是服务器时间）；动画已经结束、或之后走动了，就没有
   actOf(p) {
     const k = p.act; if (!k) return null;
-    if (this.now() - k.t0 >= ACTIONS[k.a].dur) { p.act = null; return null; }
+    if (this.now() - k.t0 >= this.actions[k.a].dur) { p.act = null; return null; }
     return k;
   }
   presentCount() { let n = 0; for (const p of this.people.values()) if (p.online) n++; return n; }
@@ -221,7 +222,7 @@ export class Room {
       id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(),
       x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
       sitting: false, away: false, online: true, leftAt: 0,
-      last: {}, beadBudget: ACTIONS.beads.burst, beadAt: t,
+      last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
     };
     this.people.set(id, p);
     this.byToken.set(token, id);
@@ -292,7 +293,7 @@ export class Room {
   // ---------- 动作 ----------
   act(id, a, arg = {}) {
     const p = this.people.get(id);
-    const r = Object.prototype.hasOwnProperty.call(ACTIONS, a) ? ACTIONS[a] : null;
+    const r = Object.prototype.hasOwnProperty.call(this.actions, a) ? this.actions[a] : null;
     if (!p || !p.online || !r) return { events: [], reply: [] };
     const t = this.now();
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
@@ -370,7 +371,7 @@ export class Room {
     const t = this.now();
     const events = [];
     for (const [a, list] of Object.entries(this.offerings)) {
-      const ttl = ACTIONS[a].ttl;
+      const ttl = this.actions[a].ttl;
       for (let i = list.length - 1; i >= 0; i--) {
         if (t - list[i].at >= ttl) { events.push({ t: 'ev', a: 'expire', kind: a, id: list[i].id }); list.splice(i, 1); }
       }
@@ -381,7 +382,7 @@ export class Room {
         events.push({ t: 'ev', a: 'leave', id: p.id });
       }
     }
-    for (const [k, b] of this.bows) if (t - b.at > ACTIONS.bow.pairCooldown) this.bows.delete(k);
+    for (const [k, b] of this.bows) if (t - b.at > this.actions.bow.pairCooldown) this.bows.delete(k);
     this.rollDay(t);
     if (this.beadsDirty && t - this.beadsSentAt >= 2000) {
       this.beadsDirty = false; this.beadsSentAt = t;
@@ -415,12 +416,12 @@ export class Room {
       this.people.set(q.id, {
         id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), sitting: !!q.sitting,
         x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
-        away: false, online: false, leftAt: t, last: {}, beadBudget: ACTIONS.beads.burst, beadAt: t,
+        away: false, online: false, leftAt: t, last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
       });
       this.byToken.set(q.token, q.id);
     }
     for (const a of Object.keys(this.offerings)) {
-      const r = ACTIONS[a];
+      const r = this.actions[a];
       this.offerings[a] = (d.offerings?.[a] || []).filter((o) => t - o.at < r.ttl && o.slot >= 0 && o.slot < r.slots);
     }
     if (d.beads && d.beads.day === utcDay(t)) this.beads = { day: d.beads.day, total: d.beads.total | 0 };

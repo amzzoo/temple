@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>静山寺 · 后台设定</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --muted: #888; --bad: #c0392b; --ok: #2e7d32; }
+  body { font: 15px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  col.c1 { width: auto; } col.c2 { width: 13em; } col.c3 { width: 6em; } col.c4 { width: 9em; } col.c5 { width: 7.5em; }
+  td.num:nth-child(2) { white-space: nowrap; } td:last-child button { white-space: nowrap; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  input { width: 7.5em; font: inherit; padding: 2px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+  tr.changed input { border-color: #b8860b; }
+  .key { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .err { color: var(--bad); font-size: 13px; }
+  .bar { position: sticky; bottom: 0; background: Canvas; border-top: 1px solid var(--line); padding: 12px 0; margin-top: 24px; display: flex; gap: 12px; align-items: center; }
+  button { font: inherit; padding: 6px 14px; cursor: pointer; }
+  #msg.ok { color: var(--ok); } #msg.bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<h1>静山寺 · 后台设定</h1>
+<p class="lead">只在服务器本机打开（SSH 通道）。改了按"保存并重启"：照规则检查，存进数据目录，服务重启后生效，访客会自动重连。</p>
+<div id="problems" class="err"></div>
+<div id="groups">载入中…</div>
+<div class="bar"><button id="save">保存并重启</button><span id="msg"></span></div>
+<script src="admin.js"></script>
+</body>
+</html>

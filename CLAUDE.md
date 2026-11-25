@@ -24,7 +24,10 @@ server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSock
 server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99、每秒收发消息数和字节数、太慢被断开的连接数、CPU、内存
 scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；结果写进 docs/loadtest.md（只连本机、只对压测模式的服务器跑）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、最近 k 人 + 迟滞、被鞠躬时强制可见
-server/store.js      原子存档（临时文件 + rename），坏文件改名保留
+server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
+shared/settings.js   后台设定表（#20）：每个设定一行（名字、类型、默认值、范围、说明），检查函数，套用到动作表；纯函数
+server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）：照设定表生成表单，存好就请服务重启
+server/admin/        后台页的 HTML 和浏览器程序（不在 public/，对外的端口拿不到）
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
 public/app.js        连线、界面、动作（诚实原则写在文件开头）
 public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，帧率上限（平时 30，静坐 10）。只依赖 shared/ 和 vendor/
@@ -49,6 +52,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   鞠躬事件一定送到鞠躬的人和被鞠躬的人，不论双方名单上有没有对方。对方原来不在你的名单里，就先发他的 `ev:join`，并在 `pinMs` 内一直让你看得到他；
   你的名单已经满了（`max`）就不发 `join`、不固定，只送鞠躬（画面照样提示，只是不画弧线）。
 - 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
+- 设定：快照的 `cfg` 是画面也要用同一个值的后台设定（`settings.js` 里 `browser: true` 的，例如 `seats`、`bow.cooldown`、`bow.reach`）。没有 `cfg`（演示模式）就用规则表的默认值。
 - 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz, act?}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
   `act{a, t0, to?}` 是进行中的动作（`t0` 是服务器时间，`ACTIONS[a].dur` 毫秒内有效，一走动就结束），后进来的人用快照的 `now - t0` 从正确的进度开始播放。
   动作事件 `ev{a, by, t0, ...}`（供奉物是 `ev{a, item, t0}`）也带服务器时间 `t0`，实时事件和快照恢复用同一个时间基准。每人同一时间只有一个进行中的动作，新的取代旧的。
@@ -86,6 +90,10 @@ node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
 - 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 300 MB。
 - 维护者自己用 `ubuntu` 账号和自己的密钥登录。
+- 后台设定页（#20）：`ssh -i <钥匙> -L 3001:127.0.0.1:3001 ubuntu@<服务器>`，然后浏览器开 `http://localhost:3001`。
+  改过的值存在 `/var/lib/jingshan/settings.json`（只存改过的，部署不会盖掉），按"保存并重启"后服务重启生效，访客自动重连。
+  优先顺序：后台改过的值 > 环境变量（`/etc/jingshan.env`、测试、压测）> 设定表的默认值。`ADMIN_PORT=off` 关掉后台页；压测模式不开。
+  加一个设定 = 在 `shared/settings.js` 加一行，再在用到它的地方读 `cfg`（服务器）或快照的 `cfg`（画面，要标 `browser: true`）。
 
 ## 还没做的事（按优先级）
 

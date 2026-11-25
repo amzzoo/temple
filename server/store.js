@@ -2,9 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function createStore(dir) {
+export function createStore(dir, name = 'state.json') {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = path.join(dir, 'state.json');
+  const file = path.join(dir, name);
   let timer = null;
 
   function load() {
@@ -13,7 +13,7 @@ export function createStore(dir) {
     try { return JSON.parse(text); } catch (e) {
       const bad = file + '.corrupt-' + Date.now();
       fs.renameSync(file, bad);
-      console.error(`[store] state.json 损坏，已改名为 ${bad}，从空状态开始`);
+      console.error(`[store] ${name} 损坏，已改名为 ${bad}，从空状态开始`);
       return null;
     }
   }
