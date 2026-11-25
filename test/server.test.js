@@ -11,6 +11,9 @@ import { start, ipKey, safeSend, BUFFER_LIMIT } from '../server/main.js';
 import { PROTOCOL } from '../shared/rules.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 测试建的临时文件夹（包括压测模式的服务器自己建的）都记下来，全部测试结束时删掉
+const made = [];
+const tmp = (prefix) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); made.push(d); return d; };
 let app, port, dataDir;
 const tok = (s) => (s + 'abcdefghijklmnopqrstuvwxyz').slice(0, 24);
 
@@ -47,8 +50,11 @@ function client({ token, v = PROTOCOL, origin, hello = true, ip = rip() } = {}) 
   return c;
 }
 
-before(async () => { dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-')); app = await boot(); port = app.server.address().port; });
-after(async () => { await app.stop(); });
+before(async () => { dataDir = tmp('jingshan-'); app = await boot(); port = app.server.address().port; });
+after(async () => {
+  await app.stop();
+  for (const d of made) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
 
 test('畸形网址不会让服务器崩溃，未知路径一律 404', async () => {
   for (const p of ['/%', '//', '/%00', '/%E4%B8', '/..%2fserver%2fmain.js', '/../shared/room.js', '/data/state.json', '/public2/x']) {
@@ -130,7 +136,7 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
 });
 
 test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
-  const s = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-near-')), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50' });
+  const s = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50' });
   await new Promise((r) => s.server.once('listening', r));
   const saved = port;
   port = s.server.address().port;
@@ -191,7 +197,7 @@ test('版本不对、token 不对、来源不对都会被告知原因', async ()
   assert.equal((await old.next((m) => m.t === 'bye')).reason, 'version');
   const t = client({ token: 'x' });
   assert.equal((await t.next((m) => m.t === 'bye')).reason, 'hello');
-  const strict = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-o-')), ALLOWED_ORIGINS: 'https://a.example, https://www.a.example' });
+  const strict = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-o-'), ALLOWED_ORIGINS: 'https://a.example, https://www.a.example' });
   await new Promise((r) => strict.server.once('listening', r));
   const sp = strict.server.address().port;
   const probe = (origin) => new Promise((res) => { const w = new WebSocket(`ws://127.0.0.1:${sp}/ws`, { origin }); w.on('message', (d) => res(JSON.parse(d).reason)); w.on('open', () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tok('origin') }))); w.on('error', () => res('error')); });
@@ -276,7 +282,7 @@ test('慢连接：缓冲超过上限就断开（防止内存被撑爆），并�
 });
 
 test('/health：事件循环延迟、每秒收发消息数、发出字节数、太慢被断开的连接数、连接数、内存、CPU', async () => {
-  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-h-')), METRICS_MS: '300' });
+  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: tmp('js-h-'), METRICS_MS: '300' });
   await new Promise((r) => s.server.once('listening', r));
   const saved = port; port = s.server.address().port;
   try {
@@ -298,7 +304,7 @@ test('/health：事件循环延迟、每秒收发消息数、发出字节数、�
 });
 
 test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时文件夹；正式环境的设定下拒绝启动', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-s-'));
+  const dir = tmp('js-s-');
   const plain = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST_SEATS: '60' });
   await new Promise((r) => plain.server.once('listening', r));
   assert.equal(plain.room.seats, 50); // 没有 LOADTEST=1：LOADTEST_SEATS 不起作用
@@ -306,6 +312,9 @@ test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时�
   const before = fs.readdirSync(dir).map((n) => n + ':' + fs.statSync(path.join(dir, n)).mtimeMs).sort();
 
   const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST: '1', LOADTEST_SEATS: '60' });
+  made.push(s.dataDir); // 压测模式自己建的临时存档，测试结束时删掉
+  assert.notEqual(path.resolve(s.dataDir), path.resolve(dir));
+  assert.ok(path.basename(s.dataDir).startsWith('jingshan-loadtest-'));
   await new Promise((r) => s.server.once('listening', r));
   const saved = port; port = s.server.address().port;
   try {

@@ -312,7 +312,7 @@ export function start(opts = {}) {
   }
 
   server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
-  return { server, room, stop };
+  return { server, room, stop, dataDir: DATA_DIR }; // dataDir：测试用（压测模式的临时存档在哪里）
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
