@@ -1,7 +1,7 @@
 // 静山寺 · 唯一的规则表
 // 服务器、浏览器（演示模式）、测试都读这一个文件。改规则只改这里。
 
-export const PROTOCOL = 4;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 5;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 50;            // 蒲团数 = 同时在寺最多人数
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -75,6 +75,13 @@ export const ACTIONS = {
 export const UI_ONLY = {
   sit: { ui: { icon: 'sit', key: '9', slash: ['sit', 'meditate'] } },
 };
+
+// 兴趣范围：每人只收到离自己最近 k 人的移动、状态和个人动作（钟声、供奉物、人数照常发给所有人）
+//   排进前 k 名就加入，掉出前 exit 名才移除（迟滞）；每 everyMs 毫秒重算一次；网格每格 cell 米；
+//   有人向你鞠躬时，pinMs 毫秒内让你看得到他。k / exit 是排名的迟滞，不是人数上限：
+//   名单的硬上限是 max（含鞠躬固定的人）；满了就不再固定，鞠躬照样送到你，只是名单上没有对方。
+//   服务器可以用环境变量 NEAR_K / NEAR_K_EXIT / NEAR_MAX / INTEREST_MS 调整。
+export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10_000 };
 
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴
 export const MSG_RATE = 5;          // 每秒补充

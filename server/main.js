@@ -7,8 +7,9 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room } from '../shared/room.js';
-import { PROTOCOL, MSG_RATE, MSG_BURST } from '../shared/rules.js';
+import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR } from '../shared/rules.js';
 import { createStore } from './store.js';
+import { Interest } from './interest.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const BUFFER_LIMIT = 256 * 1024; // 发不出去的数据超过这么多，就断开这个慢连接
@@ -73,6 +74,9 @@ export function start(opts = {}) {
   const MAX_PER_IP = parseInt(env.MAX_PER_IP || '10', 10);
   const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const DATA_DIR = env.DATA_DIR || path.join(ROOT, 'data');
+  const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
+  const NEAR_K = int(env.NEAR_K, NEAR.k), NEAR_K_EXIT = int(env.NEAR_K_EXIT, NEAR.exit), NEAR_MAX = int(env.NEAR_MAX, NEAR.max);
+  const INTEREST_MS = int(env.INTEREST_MS, NEAR.everyMs), GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
 
   const files = loadFiles();
   const store = createStore(DATA_DIR);
@@ -128,12 +132,41 @@ export function start(opts = {}) {
       const set = ip && ipPeople.get(ip); if (set) { set.delete(ev.id); if (!set.size) ipPeople.delete(ip); }
     }
   };
+  // ---------- 兴趣范围：每人只收到最近 NEAR_K 人的移动、状态和个人动作 ----------
+  // 钟声、供奉物（大家都看得到的东西）、念珠总数、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
+  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL });
+  const sendTo = (id, text) => { const c = conns.get(id); if (c) safeSend(c.ws, text); };
+  const toAll = (text) => { for (const c of conns.values()) safeSend(c.ws, text); };
+  const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
+  // 同一次重算里，所有人的位置都按同一个时刻算
+  function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m); }
+  // 重算名单，把变化当成 join / leave 发给观看者
+  function refresh(viewers = [...conns.keys()]) {
+    reindex();
+    for (const d of interest.update(viewers, Date.now())) {
+      for (const id of d.enter) { const p = room.people.get(id); if (p) sendTo(d.v, JSON.stringify({ t: 'ev', a: 'join', p: room.pub(p) })); }
+      for (const id of d.exit) sendTo(d.v, JSON.stringify({ t: 'ev', a: 'leave', id }));
+    }
+  }
+  let lastCount = -1;
+  function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(JSON.stringify({ t: 'count', n })); } }
+
   const broadcast = (events) => {
     forget(events);
     for (const ev of events) {
       const text = JSON.stringify(ev);
-      for (const c of conns.values()) safeSend(c.ws, text);
+      if (isGlobal(ev)) { toAll(text); continue; }
+      if (ev.a === 'join') continue; // 新来的人谁看得到，由 refresh() 决定
+      if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, text); continue; }
+      const who = ev.id || ev.by;
+      const to = new Set(interest.audience(who)); to.add(who);
+      if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
+        if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, JSON.stringify({ t: 'ev', a: 'join', p: room.pub(p) })); }
+        to.add(ev.to);
+      }
+      for (const v of to) sendTo(v, text);
     }
+    sendCount();
   };
   const send = (c, obj) => safeSend(c.ws, JSON.stringify(obj));
   const CLOSE = { full: 1013, busy: 1013, restart: 1012, replaced: 1000, version: 1000 };
@@ -162,6 +195,7 @@ export function start(opts = {}) {
       if (c.counted) { const n = (ipCount.get(ip) || 1) - 1; if (n > 0) ipCount.set(ip, n); else ipCount.delete(ip); }
       if (c.person && conns.get(c.person.id) === c) {
         conns.delete(c.person.id);
+        interest.stopViewing(c.person.id); // 不再观看；人还在寺里（暂离），别人照样看得到
         broadcast(room.disconnect(c.person.id).events);
         save();
       }
@@ -197,8 +231,11 @@ export function start(opts = {}) {
       conns.set(r.person.id, c);
       if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
       clearTimeout(c.helloTimer);
-      send(c, room.snapshot(r.person.id));
+      const me = r.person.id;
+      reindex(); interest.update([me], Date.now()); // 新来的人的名单直接放进快照
+      send(c, room.snapshot(me, interest.visible(me)));
       broadcast(r.events);
+      refresh([...conns.keys()].filter((v) => v !== me)); // 附近的人收到他的 join
       return save();
     }
     if (!c.person) return;
@@ -228,6 +265,7 @@ export function start(opts = {}) {
     const r = room.tick();
     if (r.events.length) { broadcast(r.events); save(); }
   }, 1000);
+  const near = setInterval(() => refresh(), INTEREST_MS);
   const beat = setInterval(() => {
     for (const c of all) {
       if (!c.alive) { c.ws.terminate(); continue; }
@@ -239,14 +277,15 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat);
+    clearInterval(tick); clearInterval(beat); clearInterval(near);
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();
     return new Promise((r) => setTimeout(r, 300));
   }
 
-  server.listen(PORT, HOST, () => console.log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
+  // QUIET：测试用。Node 22 的测试执行器从子进程的 stdout 读结果，测试里直接印到 stdout 偶尔会让它解析失败
+  server.listen(PORT, HOST, () => env.QUIET || console.log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
   return { server, room, stop };
 }
 

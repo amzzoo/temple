@@ -160,7 +160,7 @@ export class Room {
     return k;
   }
   presentCount() { let n = 0; for (const p of this.people.values()) if (p.online) n++; return n; }
-  where(id) { const p = this.people.get(id); return p ? posAt(p, this.now()) : null; }
+  where(id, t = this.now()) { const p = this.people.get(id); return p ? posAt(p, t) : null; }
 
   // 名字编号：在寺中不重复
   freeName() {
@@ -180,10 +180,12 @@ export class Room {
   // 停在此刻的位置（之后的 posAt 都是这里）
   halt(p, t) { const c = posAt(p, t); p.x = p.dx = r2(c.x); p.z = p.dz = r2(c.z); p.mt = t; }
 
-  snapshot(you) {
+  // visible：只放这些人（兴趣范围）；不给就放所有人。自己一定在里面。count 是全寺在场的真实人数。
+  snapshot(you, visible) {
+    const list = [...this.people.values()].filter((p) => !visible || p.id === you || visible.has(p.id));
     return {
-      t: 'snapshot', you, now: this.now(),
-      people: [...this.people.values()].map((p) => this.pub(p)),
+      t: 'snapshot', you, now: this.now(), count: this.presentCount(),
+      people: list.map((p) => this.pub(p)),
       offerings: this.offerings,
       beads: this.beads,
     };
