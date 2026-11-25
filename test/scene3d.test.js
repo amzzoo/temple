@@ -70,3 +70,22 @@ test('3D 地图从 WORLD 生成：每个障碍都画出来，物件标成 object
   assert.equal(list.find((b) => b.key === 'pool').kind, 'water');
   for (const b of list) assert.ok(b.h > 0 && b.poly.length >= 3, b.key);
 });
+
+test('人（#30）：Q 版僧人是程序生成的低多边形 + 顶点颜色，大家同一种颜色；静坐比站着矮；不用贴图', async () => {
+  const P = await import('../public/scene3d/people.js');
+  for (const sitting of [false, true]) {
+    const g = P.monkGeometry(sitting);
+    assert.ok(g.attributes.position && g.attributes.normal && g.attributes.color, '有位置、法线、顶点颜色');
+    assert.equal(g.attributes.uv, undefined, '没有贴图座标');
+    assert.ok(g.attributes.position.count < 1500, `低多边形（${g.attributes.position.count} 个顶点）`);
+    // 用到的颜色只有表里那几种
+    const cols = new Set(), c = g.attributes.color.array;
+    for (let i = 0; i < c.length; i += 3) cols.add([c[i], c[i + 1], c[i + 2]].map((v) => Math.round(v * 255)).join(','));
+    assert.ok(cols.size <= Object.keys(P.MONK).length, `颜色 ${cols.size} 种`);
+  }
+  const top = (g) => { g.computeBoundingBox(); return g.boundingBox.max.y; };
+  assert.ok(top(P.monkGeometry(true)) < top(P.monkGeometry(false)), '静坐比站着矮');
+  assert.ok(P.HEAD_Y.sit < P.HEAD_Y.stand);
+  // people.js 不自己决定画谁：没有连上（不是 live / demo）就不画别人（诚实原则 2）
+  assert.match(read('public/scene3d/people.js'), /S\.status === 'live' \|\| S\.status === 'demo'/);
+});

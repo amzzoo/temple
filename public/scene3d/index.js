@@ -1,12 +1,14 @@
-// 静山寺 · 3D 画面（#30）。第 1 个 PR：骨架，取代原来的 2D 画面。
+// 静山寺 · 3D 画面（#30）。
 // - 地面、可走范围、障碍都从 rules.WORLD 生成，和服务器检查的是同一份。
-// - 自己（先用胶囊体代替）站在服务器确认过的位置（posAt）；点地面用 walk.js 一段一段走过去，服务器确认了才动。
-// - 别人、寺院建筑、时辰、动作效果在之后的 PR 里加。
+// - 人（people.js）：Q 版僧人，大家同一种颜色；自己站在服务器确认过的位置（posAt），脚下有一圈淡淡的光；
+//   点地面用 walk.js 一段一段走过去，服务器确认了才动。点一个人（拖动镜头不算）：app.js 打开名牌，可以向他鞠躬。
+// - 寺院建筑、时辰、动作动画在之后的 PR 里加。
 // 给 app.js 的接口：FX、hit、seat、ring、flare、arc、invalidate、width。这个文件夹只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
+import { createPeople, monkGeometry, HEAD_Y } from './people.js';
 
 // 浏览器能不能用 WebGL 2（three.js 0.185 只用 WebGL 2；不能就请访客换浏览器）
 export function webglOK() {
@@ -20,11 +22,11 @@ export function createInert() {
 
 const COL = {
   sky: 0xa9b8c6, outside: 0x4a5640, court: 0x8b8374, stone: 0x6f665b, object: 0x9a7a4c, water: 0x46606c,
-  me: 0xb9844a, marker: 0xf3e3b5,
+  meRing: 0xf3e3b5, marker: 0xf3e3b5, arc: 0xf6e7b8,
 };
 
 export function createScene3D(cv, opts) {
-  const { S, fps, lowPower, walkTo } = opts;
+  const { S, fps, lowPower, walkTo, tapPerson } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
 
@@ -53,12 +55,15 @@ export function createScene3D(cv, opts) {
     scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: b.kind === 'object' ? COL.object : COL.stone })));
   }
 
-  // ---------- 自己 ----------
+  // ---------- 人 ----------
+  const people = createPeople(scene, S); // 别人
+  // 自己：和大家一样的僧人，脚下一圈淡淡的光（认得出哪一个是自己）
   const me = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.9, 4, 12), new THREE.MeshLambertMaterial({ color: COL.me }));
-  body.position.y = 0.77; me.add(body);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.2), new THREE.MeshLambertMaterial({ color: 0x5a3f25 }));
-  nose.position.set(0, 1.25, 0.3); me.add(nose); // 看得出面向哪里
+  const meGeo = { stand: monkGeometry(false), sit: monkGeometry(true) };
+  const meBody = new THREE.Mesh(meGeo.stand, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  meBody.userData.id = null; me.add(meBody);
+  const meRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 32), new THREE.MeshBasicMaterial({ color: COL.meRing, transparent: true, opacity: 0.45, depthWrite: false }));
+  meRing.rotation.x = -Math.PI / 2; meRing.position.y = 0.03; me.add(meRing);
   me.visible = false; scene.add(me);
   let faceYaw = Math.PI; // 一开始面向大殿（z 负方向）
 
@@ -104,12 +109,25 @@ export function createScene3D(cv, opts) {
   cv.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.0012), CAM.min, CAM.max); }, { passive: false });
 
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  // 点一下：算出地面上的点，交给 walk.js 走过去（走不到由 app.js 提示）
-  function tapAt(x, y) {
-    if (S.status !== 'live' && S.status !== 'demo') return;
+  function aim(x, y) {
     const r = cv.getBoundingClientRect();
     ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+  }
+  // 光线碰到的人（别人或自己），离镜头近的优先
+  function personAt(x, y) {
+    if (S.status !== 'live' && S.status !== 'demo') return null;
+    aim(x, y);
+    const h = ray.intersectObjects([...people.meshes(), ...(me.visible ? [meBody] : [])], false)[0];
+    if (!h) return null;
+    return h.object === meBody ? S.people.get(S.me) || null : S.people.get(h.object.userData.id) || null;
+  }
+  // 点一下：点到人就交给 app.js（打开名牌）；不然算出地面上的点，交给 walk.js 走过去（走不到由 app.js 提示）
+  function tapAt(x, y) {
+    if (S.status !== 'live' && S.status !== 'demo') return;
+    const who = personAt(x, y);
+    if (who) { tapPerson?.(who); return; }
+    aim(x, y);
     const h = groundHit(ray.ray.origin, ray.ray.direction); if (!h) return;
     const g = { x: Math.round(h.x * 100) / 100, z: Math.round(h.z * 100) / 100 }; // 和协议一样到公分
     marker.position.x = g.x; marker.position.z = g.z; markerT = performance.now();
@@ -123,10 +141,17 @@ export function createScene3D(cv, opts) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
       if (Math.hypot(ex, ez) > 0.02) faceYaw = facing(ex, ez); // 走路时面向前方
       me.visible = true; me.position.set(c.x, 0, c.z);
+      const g = p.sitting ? meGeo.sit : meGeo.stand; if (meBody.geometry !== g) meBody.geometry = g;
       let d = faceYaw - me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.rotation.y += d * 0.25;
       focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
     } else me.visible = false;
+    people.update(Date.now(), tms);
     const age = (tms - markerT) / 900; marker.material.opacity = age < 1 ? 0.8 * (1 - age) : 0;
+    for (const a of [...arcs]) { // 鞠躬的弧线：慢慢淡掉
+      const k = (tms - a.t0) / ARC_MS;
+      if (k >= 1) { scene.remove(a.line); a.line.geometry.dispose(); a.line.material.dispose(); arcs.delete(a); continue; }
+      a.line.material.opacity = 0.9 * (1 - k);
+    }
     placeCamera();
   }
   let last = 0;
@@ -142,19 +167,33 @@ export function createScene3D(cv, opts) {
 
   // 人物在画面上的位置（选人的小框用）；在镜头后面就放到画面外
   const v3 = new THREE.Vector3();
+  const headY = (p) => (p.sitting ? HEAD_Y.sit : HEAD_Y.stand);
   function seat(p) {
-    const c = posAt(p, Date.now()); v3.set(c.x, 1.9, c.z).project(camera);
+    const c = posAt(p, Date.now()); v3.set(c.x, headY(p) + 0.45, c.z).project(camera);
     if (v3.z > 1) return { x: -999, y: -999, r: 16 };
     return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H, r: 16 };
   }
 
+  // 鞠躬：两个人的头之间画一道弧线，1.6 秒淡掉（两个人都要在画面上）
+  const ARC_MS = 1600, arcs = new Set();
+  function arc(byId, toId) {
+    const a = S.people.get(byId), b = S.people.get(toId); if (!a || !b) return;
+    const pa = posAt(a, Date.now()), pb = posAt(b, Date.now());
+    const A = new THREE.Vector3(pa.x, headY(a) + 0.2, pa.z), B = new THREE.Vector3(pb.x, headY(b) + 0.2, pb.z);
+    const mid = A.clone().add(B).multiplyScalar(0.5); mid.y += 0.4 + A.distanceTo(B) * 0.2;
+    const pts = new THREE.QuadraticBezierCurve3(A, mid, B).getPoints(24);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: COL.arc, transparent: true, opacity: 0.9 }));
+    scene.add(line); arcs.add({ line, t0: performance.now() });
+  }
+
   return {
     FX, three: true,
-    hit: () => null, // 选人、点物件在第 4 个 PR（人物）之后再接上
+    // 滑鼠移到人身上时变成手指（选人是在"点一下"时，见 tapAt；按下去时还不知道是不是拖动镜头）
+    hit: (x, y) => { const p = personAt(x, y); return p ? { kind: 'person', p } : null; },
     palette: () => null,
     seat,
-    invalidate() {}, ring() {}, flare() {}, arc() {},
+    invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
-    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt },
+    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; } },
   };
 }
