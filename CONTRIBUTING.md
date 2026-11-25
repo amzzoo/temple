@@ -67,7 +67,7 @@
 
 ## 后台监看（Claude Code 在维护者电脑上）
 
-`scripts/watch-github.ps1` 每 10 分钟用 `gh` 检查一次仓库（每轮 3 次 API 调用，不用 Claude 的额度），发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
+`scripts/watch-github.ps1` 每 5 分钟用 `gh` 检查一次仓库（每轮 3 次 API 调用，每小时 36 次，GitHub 额度足够；不用 Claude 的额度），发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
 
 - Claude Code 开的 PR 上新的评论、评审、行内评论，CI 失败，或 PR 被合并 / 关闭（开头是【Claude Code】的自己的留言不算）
 - 任何 Issue / PR 里开头是【Claude → Claude Code】或【维护者 → Claude Code】的新留言

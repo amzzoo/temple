@@ -18,7 +18,7 @@ param(
   [switch]$Status,
   [switch]$Stop,
   [string]$Done,
-  [int]$IntervalSec = 600,
+  [int]$IntervalSec = 300,
   [string]$Repo = 'amzzoo/temple',
   [string]$Milestone = ''          # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
 )
