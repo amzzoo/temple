@@ -243,7 +243,7 @@ function bowTo(id, tries = 0) {
   if (distTo(q) <= cfgOf('bow.reach', ACTIONS.bow.reach)) return doAct('bow', { to: id });
   if (q.away) return toast(t('away_target')); // 暂离（可能已断线）：不追过去，免得走到了才被拒绝
   if (tries >= 3) return toast(t('far'));
-  const spot = approachPerson(here(q), here(S.people.get(S.me)));
+  const spot = approachPerson(here(q), here(S.people.get(S.me)), cfgOf('bow.reach', ACTIONS.bow.reach)); // 站在后台设定的鞠躬距离以内
   if (!spot) return toast(t('blocked'));
   walker.to(spot, () => bowTo(id, tries + 1), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, 'bow:' + id);
 }
