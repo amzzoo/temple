@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import './_browser-paths.js';
+import { WORLD } from '../shared/rules.js';
+
+const G = await import('../public/scene3d/geom.js');
+const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+
+test('3D 取代 2D：没有人再用 2D 的 scene.js；3D 只依赖 shared/ 和 vendor/；共用的规则和走路不依赖画面', () => {
+  assert.ok(!fs.existsSync(new URL('../public/scene.js', import.meta.url)), '2D 画面的代码已经删掉');
+  assert.match(read('public/app.js'), /^import \{[^}]*createScene3D[^}]*\} from '\.\/scene3d\/index\.js';$/m);
+  for (const f of ['public/app.js', 'public/index.html', 'server/main.js']) assert.doesNotMatch(read(f), /['"\/]scene\.js/, `${f} 还在用 scene.js`);
+  for (const f of ['public/walk.js', 'public/demo.js', 'public/audio.js', 'public/i18n.js', 'public/commands.js', 'shared/room.js', 'shared/rules.js']) {
+    assert.doesNotMatch(read(f), /(from|import\()\s*['"][^'"]*(scene3d|vendor\/)/, `${f} 不能依赖画面`);
+  }
+  for (const f of fs.readdirSync(new URL('../public/scene3d/', import.meta.url))) {
+    for (const [, spec] of read('public/scene3d/' + f).matchAll(/from ['"]([^'"]+)['"]/g)) {
+      assert.match(spec, /^(\.\/|\.\.\/shared\/|\.\.\/vendor\/)/, `scene3d/${f} 载入了 ${spec}`);
+    }
+  }
+});
+
+test('3D 和第三方文件都在服务器的固定路由里', () => {
+  const main = read('server/main.js');
+  for (const f of fs.readdirSync(new URL('../public/scene3d/', import.meta.url))) assert.ok(main.includes(`'/scene3d/${f}': 'public/scene3d/${f}'`), `scene3d/${f} 没有路由`);
+  for (const f of fs.readdirSync(new URL('../public/vendor/', import.meta.url)).filter((f) => f.endsWith('.js'))) assert.ok(main.includes(`'/vendor/${f}': 'public/vendor/${f}'`), `vendor/${f} 没有路由`);
+});
+
+test('第三方文件没有被改过（three.js 0.185.1，SHA-256）', () => {
+  const SHA = {
+    'three.module.min.js': '86bcee248b64f44bcfc23c331ae74619061957d59cab040171dcb6fb5900beb6',
+    'three.core.min.js': '05b2609338c76cd65daf74f3ac515bc9a5045e1b3b33edc07d8c9bd55250fa90',
+    'three.LICENSE': '8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc',
+  };
+  const dir = new URL('../public/vendor/', import.meta.url);
+  for (const f of fs.readdirSync(dir).filter((f) => f !== 'README.md')) assert.ok(f in SHA, `vendor/${f} 没有登记`);
+  for (const [f, h] of Object.entries(SHA)) assert.equal(crypto.createHash('sha256').update(fs.readFileSync(new URL(f, dir))).digest('hex'), h, f);
+});
+
+test('3D 视角：镜头绕着自己转；yaw = 0 时在南边看向大殿；看出去的方向和人物转身一致', () => {
+  const t = { x: 2, y: 1.2, z: 5 };
+  const c = G.orbit(t, 0, 0.5, 10);
+  assert.ok(c.z > t.z && Math.abs(c.x - t.x) < 1e-9 && c.y > t.y, '在南边、高一点');
+  assert.ok(Math.abs(Math.hypot(c.x - t.x, c.y - t.y, c.z - t.z) - 10) < 1e-9, '距离不变');
+  for (const yaw of [0, 0.7, 2, -2.5]) {
+    const o = G.orbit(t, yaw, 0.3, 8), look = { x: t.x - o.x, z: t.z - o.z };
+    const f = G.cameraFacing(yaw);
+    assert.ok(Math.abs(Math.atan2(Math.sin(f - G.facing(look.x, look.z)), Math.cos(f - G.facing(look.x, look.z)))) < 1e-9, `yaw ${yaw}`);
+  }
+  assert.equal(G.facing(0, -1), Math.PI, '面向大殿（z 负方向）');
+});
+
+test('3D 点地面：视线和地面的交点；朝上看没有交点；拖动超过几像素就不算点', () => {
+  assert.deepEqual(G.groundHit({ x: 0, y: 10, z: 0 }, { x: 0, y: -1, z: 1 }), { x: 0, z: 10 });
+  assert.equal(G.groundHit({ x: 0, y: 10, z: 0 }, { x: 0, y: 0.2, z: 1 }), null);
+  assert.equal(G.groundHit({ x: 0, y: 10, z: 0 }, { x: 1, y: 0, z: 0 }), null);
+  assert.equal(G.isTap({ button: 0, moved: 0, pinched: false }), true);
+  assert.equal(G.isTap({ button: 0, moved: G.TAP_PX, pinched: false }), true);
+  assert.equal(G.isTap({ button: 0, moved: G.TAP_PX + 1, pinched: false }), false, '拖动');
+  assert.equal(G.isTap({ button: 2, moved: 0, pinched: false }), false, '右键不走');
+  assert.equal(G.isTap({ button: 0, moved: 0, pinched: true }), false, '双指缩放不走');
+});
+
+test('3D 地图从 WORLD 生成：每个障碍都画出来，物件标成 object', () => {
+  const list = G.blockList();
+  assert.deepEqual(list.map((b) => b.key).sort(), Object.keys(WORLD.blocks).sort());
+  for (const k of Object.keys(WORLD.objects)) assert.equal(list.find((b) => b.key === k).kind, 'object', k);
+  assert.equal(list.find((b) => b.key === 'pool').kind, 'water');
+  for (const b of list) assert.ok(b.h > 0 && b.poly.length >= 3, b.key);
+});
