@@ -144,10 +144,11 @@ function updMed() {
   $('#sitTime').textContent = String(Math.floor(left / 60000)).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0');
   if (!left) endMed(true);
 }
-function endMed(full) {
+// fromServer：服务器自己会让我起身（静坐中送出移动 = 起身，#44），本地跟着结束，不用再送 state
+function endMed(full, fromServer) {
   if (!Med.on) return; Med.on = false; clearInterval(Med.timer);
   document.body.classList.remove('med'); $('#sitRun').style.display = 'none';
-  send({ t: 'state', sitting: false });
+  if (!fromServer) send({ t: 'state', sitting: false });
   try { Med.lock?.release(); } catch { /* ignore */ } Med.lock = null;
   if (full) { [0, 3.2, 6.4].forEach((s) => setTimeout(() => Sound.qing(1), s * 1000)); toast(t('sit_done', { m: Med.mins }), 5000); }
   else { Sound.qing(0.7); toast(t('sit_out')); }
@@ -424,7 +425,11 @@ function ev(m) {
       if (m.id === me) walker.onMove(m);
       break;
     }
-    case 'state': { const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; } if (m.away) chaseLost(m.id, 'away_target'); break; }
+    case 'state': {
+      const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; }
+      if (m.away) chaseLost(m.id, 'away_target');
+      break;
+    }
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
     case 'gassho': case 'muyu': if (m.by === me) toast(t('did_' + m.a)); break; // 还没有这两个动画，服务器确认后给自己一个提示
@@ -473,6 +478,9 @@ const conn = createConn({
   isStopped: () => S.status === 'stopped',
 });
 function send(m) {
+  // 静坐中送出移动 = 起身（服务器的规则，见 CLAUDE.md 协议）：本地静坐在这里一起结束，不用另外送 state（#44）。
+  // 不靠服务器回来的 ev:state 判断：那里的 sitting:false 可能是更早的请求的回音（例如出定后马上又坐下），会误结束新的静坐（#54 评审）
+  if (m.t === 'move' && Med.on) endMed(false, true);
   if (demo) { demo.send(m); return true; }
   return conn.send(JSON.stringify(m));
 }
@@ -484,6 +492,7 @@ function connect() {
   conn.connect();
 }
 function onBye(reason) {
+  if (DEMO) return; // 演示模式没有真的连线，不要因为 bye 去开 WebSocket（#52 评审）
   const stop = (key, btn) => { setStatus('stopped'); banner(key, btn); conn.stop(); };
   const refresh = { label: 'refresh', fn: () => location.reload() };
   if (reason === 'restart') { setStatus('offline'); banner('connecting'); return conn.retry(800 + Math.random() * 3000); }
