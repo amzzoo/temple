@@ -134,10 +134,13 @@ function path() {
   return merge(ps);
 }
 
-// 把寺院加进场景；回传 { objects: { burner: mesh, ... } }（可以点的物件）
+// 把寺院加进场景；回传 { objects: { burner: mesh, ... }（可以点的物件）, glow（灯笼的火光，时辰决定多亮） }
 export function buildTemple(scene) {
   const mat = flatMaterial();
   const objects = {};
+  // 灯笼的火光：不受光照影响的材质（晚上看起来是亮的），大家共用一个，index.js 照时辰调颜色
+  const glow = new THREE.MeshBasicMaterial({ color: STONE.flame });
+  const glowGeo = new THREE.BoxGeometry(0.26, 0.22, 0.46);
   for (const [key, poly] of Object.entries(WORLD.blocks)) {
     const make = MODELS[key]; if (!make) continue;
     const c = key in WORLD.objects ? WORLD.objects[key] : center(poly);
@@ -146,8 +149,9 @@ export function buildTemple(scene) {
     mesh.userData.object = key in WORLD.objects ? key : null;
     scene.add(mesh);
     if (mesh.userData.object) objects[key] = mesh;
+    if (key.startsWith('lantern')) { const g = new THREE.Mesh(glowGeo, glow); g.position.set(c.x, 1.2, c.z); scene.add(g); }
   }
   scene.add(new THREE.Mesh(extras(), mat));
   scene.add(new THREE.Mesh(path(), mat));
-  return { objects };
+  return { objects, glow };
 }
