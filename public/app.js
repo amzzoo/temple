@@ -6,6 +6,7 @@ import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js'
 import { Sound } from './audio.js';
 import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker } from './walk.js';
+import { createConn } from './conn.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { posAt, approachPerson } from './shared/room.js';
 
@@ -46,7 +47,8 @@ const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0 };
 const sceneOpts = {
   S, hour: hourNow, label: (k) => t(k), selected: () => Sel.p, lowPower,
   fps: () => (Med.on ? 10 : 30),
-  walkTo: (p) => walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }),
+  // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
+  walkTo: (p) => { hidePop(); walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }); },
 };
 let scene3d = null;
 try { if (webglOK()) scene3d = createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
@@ -254,7 +256,9 @@ function chaseLost(id, key) { if (walker.drop('bow:' + id)) toast(t(key)); }
 $('#scene').addEventListener('pointerdown', (e) => {
   if (!scene.FX.entered) return; Sound.init();
   const h = scene.hit(e.clientX, e.clientY);
-  if (!h) { cancelChase(); return hidePop(); }
+  // 按下时还不知道是点一下还是拖动镜头：这里什么都不取消（#45）。
+  // 真的点到地面时，3D 画面会叫 sceneOpts.walkTo：新的走路取代追人（walker.to 会先取消旧的），也在那里收起名牌。
+  if (!h) return;
   if (h.kind === 'person') {
     if (h.p.id === S.me) { hidePop(); return toast(t('my_cushion')); }
     select(h.p, false);
@@ -388,7 +392,7 @@ function handle(m) {
       Beads.pending += Beads.inflight; Beads.inflight = 0;
       setStatus(DEMO ? 'demo' : 'live');
       banner(DEMO ? 'demo_banner' : null);
-      reconnects = 0;
+      if (!DEMO) conn.live();
       scene.FX.meLabelUntil = performance.now() + 15000;
       if (Med.on) send({ t: 'state', sitting: true });
       if (document.hidden) send({ t: 'state', away: true });
@@ -458,50 +462,41 @@ function ev(m) {
 }
 
 // ---------- 连线 ----------
-let ws = null, demo = null, reconnects = 0, retryTimer = 0, snapTimer = 0;
+let demo = null;
 const token = sessionToken();
+// 连线的生命周期在 conn.js（每条连线有自己的计时器；bye 之后的关闭不另外重连，#46、#47）
+const conn = createConn({
+  open: () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'),
+  onOpen: (sock) => sock.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token })),
+  onMessage: (m) => { try { handle(m); } catch (err) { console.error(err); } },
+  onBye: (reason) => onBye(reason),
+  ui: {
+    connecting: (again) => { if (S.status !== 'live') setStatus(again ? 'offline' : 'connecting'); banner(again ? 'offline' : 'connecting'); },
+    offline: () => { setStatus('offline'); banner('offline'); },
+  },
+  isLive: () => S.status === 'live',
+  isStopped: () => S.status === 'stopped',
+});
 function send(m) {
   if (demo) { demo.send(m); return true; }
-  if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; }
-  return false;
-}
-function retry(ms) {
-  clearTimeout(retryTimer);
-  retryTimer = setTimeout(connect, ms ?? Math.min(20000, 1000 * 2 ** reconnects) * (0.5 + Math.random()));
-  reconnects++;
+  return conn.send(JSON.stringify(m));
 }
 function connect() {
   if (DEMO) {
     if (!demo) import('./demo.js').then(({ startDemo }) => { demo = startDemo(handle); setStatus('demo'); banner('demo_banner'); send({ t: 'hello', v: PROTOCOL, token }); });
     return;
   }
-  clearTimeout(retryTimer);
-  if (S.status !== 'live') setStatus(reconnects ? 'offline' : 'connecting');
-  banner(reconnects ? 'offline' : 'connecting');
-  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch { return retry(); }
-  const sock = ws;
-  sock.onopen = () => sock.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token }));
-  sock.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-  sock.onclose = () => {
-    clearTimeout(snapTimer);
-    if (ws !== sock) return;
-    ws = null;
-    if (S.status === 'stopped') return;
-    setStatus('offline'); banner('offline');
-    retry();
-  };
-  clearTimeout(snapTimer);
-  snapTimer = setTimeout(() => { if (ws === sock && S.status !== 'live') { try { sock.close(); } catch { /* ignore */ } } }, 15000);
+  conn.connect();
 }
 function onBye(reason) {
-  const stop = (key, btn) => { setStatus('stopped'); banner(key, btn); clearTimeout(retryTimer); };
+  const stop = (key, btn) => { setStatus('stopped'); banner(key, btn); conn.stop(); };
   const refresh = { label: 'refresh', fn: () => location.reload() };
-  if (reason === 'restart') { setStatus('offline'); banner('connecting'); return retry(800 + Math.random() * 3000); }
-  if (reason === 'full') { setStatus('offline'); banner('full'); return retry(30000); }
-  if (reason === 'busy') { setStatus('offline'); banner('busy'); return retry(60000); }
+  if (reason === 'restart') { setStatus('offline'); banner('connecting'); return conn.retry(800 + Math.random() * 3000); }
+  if (reason === 'full') { setStatus('offline'); banner('full'); return conn.retry(30000); }
+  if (reason === 'busy') { setStatus('offline'); banner('busy'); return conn.retry(60000); }
   if (reason === 'version' || reason === 'flood' || reason === 'replaced') return stop(reason, refresh);
   if (reason === 'origin') return stop('origin');
-  setStatus('offline'); banner('offline'); retry();
+  setStatus('offline'); banner('offline'); conn.retry();
 }
 document.addEventListener('visibilitychange', () => {
   if (S.status === 'live' || S.status === 'demo') send({ t: 'state', away: document.hidden });

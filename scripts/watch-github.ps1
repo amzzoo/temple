@@ -18,7 +18,7 @@ param(
   [switch]$Status,
   [switch]$Stop,
   [string]$Done,
-  [int]$IntervalSec = 600,
+  [int]$IntervalSec = 300,
   [string]$Repo = 'amzzoo/temple',
   [string]$Milestone = ''          # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
 )
@@ -43,8 +43,8 @@ foreach ($p in @("$env:ProgramFiles\GitHub CLI", "$env:ProgramFiles\Git\cmd")) {
 
 $Owner, $Name = $Repo.Split('/')
 $MyPrefix = '【Claude Code】'
-# 给 Claude Code 的留言：【Claude → Claude Code】或【维护者 → Claude Code】（箭头也接受 ->）
-$ToMe = '^\s*【\s*(Claude|维护者)\s*(→|->)\s*Claude Code\s*】'
+# 给 Claude Code 的留言：【谁 → Claude Code】，谁都可以（Claude、维护者、Codex）；箭头也接受 ->
+$ToMe = '^\s*【[^】]*(→|->)\s*Claude Code\s*】'
 
 function Now { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
 function Log($msg) { [IO.File]::AppendAllText($LogFile, "$(Now) $msg`n", $Utf8) }
