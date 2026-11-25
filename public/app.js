@@ -97,7 +97,7 @@ function setCool(a, ms) { CD[a] = { until: Date.now() + ms, dur: ms }; }
 setInterval(() => {
   document.querySelectorAll('#bar button').forEach((b) => {
     const a = b.dataset.act, left = cool(a);
-    b.querySelector('.cd').style.width = left ? (100 * left) / CD[a].dur + '%' : '0';
+    b.style.setProperty('--p', left ? (left / CD[a].dur).toFixed(3) : '0'); // 魔兽式的扇形遮罩：剩下的比例（ARCHITECTURE §4）
     b.classList.toggle('wait', !!left);
   });
 }, 200);
@@ -341,7 +341,15 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-ph]').forEach((e) => { e.placeholder = t(e.dataset.i18nPh); });
   document.querySelectorAll('[data-i18n-title]').forEach((e) => { e.title = t(e.dataset.i18nTitle); e.setAttribute('aria-label', e.title); });
   document.querySelectorAll('[data-i18n-label]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.i18nLabel)));
-  document.querySelectorAll('#bar button').forEach((b) => { const k = Cmd.keys[b.dataset.act]; b.setAttribute('aria-label', t('a_' + b.dataset.act)); b.title = t('a_' + b.dataset.act) + (k ? ` (${k.toUpperCase()})` : ''); if (k) b.setAttribute('aria-keyshortcuts', k); else b.removeAttribute('aria-keyshortcuts'); });
+  // 动作栏：角落显示快捷键；悬停显示名称、快捷键、斜杠命令（这种语言自己的别名优先，ARCHITECTURE §4）
+  document.querySelectorAll('#bar button').forEach((b) => {
+    const a = b.dataset.act, k = Cmd.keys[a], name = t('a_' + a), sl = aliases(LANG, a)[0];
+    let kb = b.querySelector('.key'); if (!kb) { kb = document.createElement('b'); kb.className = 'key'; kb.setAttribute('aria-hidden', 'true'); b.prepend(kb); }
+    kb.textContent = k ? k.toUpperCase() : '';
+    b.setAttribute('aria-label', name);
+    b.title = name + (k ? ` (${k.toUpperCase()})` : '') + (sl ? ` · /${sl}` : '');
+    if (k) b.setAttribute('aria-keyshortcuts', k); else b.removeAttribute('aria-keyshortcuts');
+  });
   document.querySelectorAll('#ovSit .chips button').forEach((b) => { b.textContent = t('min', { n: b.dataset.min }); });
   document.title = t('name');
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
