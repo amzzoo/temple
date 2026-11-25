@@ -92,8 +92,12 @@ export function approachPoint(key, from) {
   const o = WORLD.objects[key]; if (!o) return null;
   return standNear(o, from, [o.reach - 0.7, o.reach - 0.4, o.reach - 1]);
 }
-// 走到某人旁边该站的位置（鞠躬前用）：离对方约 1.4 米，朝着来的方向
-export const approachPerson = (target, from) => standNear(target, from, [1.4, 1, 2, 2.8]);
+// 走到某人旁边该站的位置（鞠躬前用）：离对方约 1.4 米，朝着来的方向。
+// reach：后台可以改鞠躬距离，站的位置一定要在 reach 以内（留 0.2 米余量）
+export const approachPerson = (target, from, reach = ACTIONS.bow.reach) => {
+  const ds = [1.4, 1, 2, 2.8].filter((d) => d <= reach - 0.2);
+  return standNear(target, from, ds.length ? ds : [reach * 0.6]);
+};
 
 function standNear(c, from, dists) {
   const base = Math.atan2(from.z - c.z, from.x - c.x);
@@ -130,14 +134,15 @@ function randomId(rand) {
 }
 
 export class Room {
-  constructor({ now = Date.now, rand = Math.random, seats = SEATS } = {}) {
+  constructor({ now = Date.now, rand = Math.random, seats = SEATS, actions = ACTIONS } = {}) {
     this.now = now;
-    this.seats = seats;      // 座位数 = 同时在寺最多人数（规则是 SEATS；只有本机压测会改）
+    this.seats = seats;      // 座位数 = 同时在寺最多人数（默认是规则的 SEATS；后台设定和本机压测可以改）
+    this.actions = actions;  // 动作表（冷却、寿命、位置数、鞠躬距离）：默认是规则表 ACTIONS；后台设定（#20）可以改
     this.rand = rand;
     this.people = new Map();   // id -> person（含断线但还在宽限期内的人）
     this.byToken = new Map();  // token -> id
-    this.offerings = {};       // 'incense' | 'lamp' ... -> [{ id, slot, at, by }]
-    for (const [a, r] of Object.entries(ACTIONS)) if (r.kind === 'offering') this.offerings[a] = [];
+    this.offerings = {};       // 'incense' | 'lamp' ... -> [{ id, slot, at, by, ttl }]（ttl：供上那一刻的寿命，后台之后再改也不影响已经供上的）
+    for (const [a, r] of Object.entries(this.actions)) if (r.kind === 'offering') this.offerings[a] = [];
     this.beads = { day: utcDay(now()), total: 0 };
     this.beadsSentAt = 0;
     this.beadsDirty = false;
@@ -157,7 +162,7 @@ export class Room {
   // 进行中的动作：{a, t0, to?}（t0 是服务器时间）；动画已经结束、或之后走动了，就没有
   actOf(p) {
     const k = p.act; if (!k) return null;
-    if (this.now() - k.t0 >= ACTIONS[k.a].dur) { p.act = null; return null; }
+    if (this.now() - k.t0 >= this.actions[k.a].dur) { p.act = null; return null; }
     return k;
   }
   presentCount() { let n = 0; for (const p of this.people.values()) if (p.online) n++; return n; }
@@ -194,6 +199,8 @@ export class Room {
   }
 
   freeSeat() {
+    // 后台把座位数改小时，已经在寺里的人留着（座位号可能超过新的座位数），人数到了座位数就如实说满了
+    if (this.people.size >= this.seats) return -1;
     const used = new Set([...this.people.values()].map((p) => p.seat));
     const free = [];
     for (let i = 0; i < this.seats; i++) if (!used.has(i)) free.push(i);
@@ -221,7 +228,7 @@ export class Room {
       id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(),
       x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
       sitting: false, away: false, online: true, leftAt: 0,
-      last: {}, beadBudget: ACTIONS.beads.burst, beadAt: t,
+      last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
     };
     this.people.set(id, p);
     this.byToken.set(token, id);
@@ -292,7 +299,7 @@ export class Room {
   // ---------- 动作 ----------
   act(id, a, arg = {}) {
     const p = this.people.get(id);
-    const r = Object.prototype.hasOwnProperty.call(ACTIONS, a) ? ACTIONS[a] : null;
+    const r = Object.prototype.hasOwnProperty.call(this.actions, a) ? this.actions[a] : null;
     if (!p || !p.online || !r) return { events: [], reply: [] };
     const t = this.now();
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
@@ -329,11 +336,12 @@ export class Room {
     if (r.kind === 'offering') {
       const list = this.offerings[a];
       if (list.filter((o) => o.by === id).length >= r.perPerson) return no('mine');
+      if (list.length >= r.slots) return no('full'); // 后台把位置数改小时，已经供上的照样留着，满了就不能再供
       const used = new Set(list.map((o) => o.slot));
       const free = [];
       for (let s = 0; s < r.slots; s++) if (!used.has(s)) free.push(s);
       if (!free.length) return no('full');
-      const item = { id: randomId(this.rand), slot: free[(this.rand() * free.length) | 0], at: t, by: id };
+      const item = { id: randomId(this.rand), slot: free[(this.rand() * free.length) | 0], at: t, by: id, ttl: r.ttl };
       list.push(item);
       p.last[a] = t; if (r.roomCooldown) this.roomLast[a] = t;
       if (r.dur) p.act = { a, t0: t };
@@ -370,9 +378,9 @@ export class Room {
     const t = this.now();
     const events = [];
     for (const [a, list] of Object.entries(this.offerings)) {
-      const ttl = ACTIONS[a].ttl;
+      const ttl = this.actions[a].ttl;
       for (let i = list.length - 1; i >= 0; i--) {
-        if (t - list[i].at >= ttl) { events.push({ t: 'ev', a: 'expire', kind: a, id: list[i].id }); list.splice(i, 1); }
+        if (t - list[i].at >= (list[i].ttl || ttl)) { events.push({ t: 'ev', a: 'expire', kind: a, id: list[i].id }); list.splice(i, 1); }
       }
     }
     for (const p of [...this.people.values()]) {
@@ -381,7 +389,7 @@ export class Room {
         events.push({ t: 'ev', a: 'leave', id: p.id });
       }
     }
-    for (const [k, b] of this.bows) if (t - b.at > ACTIONS.bow.pairCooldown) this.bows.delete(k);
+    for (const [k, b] of this.bows) if (t - b.at > this.actions.bow.pairCooldown) this.bows.delete(k);
     this.rollDay(t);
     if (this.beadsDirty && t - this.beadsSentAt >= 2000) {
       this.beadsDirty = false; this.beadsSentAt = t;
@@ -408,20 +416,25 @@ export class Room {
     if (!d || (d.v !== 1 && d.v !== 2)) return;
     const t = this.now();
     for (const q of d.people || []) {
-      if (!validToken(q.token) || this.people.has(q.id) || !(q.seat >= 0 && q.seat < this.seats)) continue;
+      // 座位号超过现在的座位数（后台刚改小）也留着：在寺里的人不会因为改设定被请出去，离开后就不再补人
+      if (!validToken(q.token) || this.people.has(q.id) || !(Number.isInteger(q.seat) && q.seat >= 0)) continue;
       if ([...this.people.values()].some((p) => p.seat === q.seat)) continue;
       const at = walkable(q.x, q.z) ? { x: r2(q.x), z: r2(q.z) } : this.spawnPoint();
       const nameOk = Number.isInteger(q.n) && q.n >= 0 && q.n < NAME_ADJ * NAME_NOUN && ![...this.people.values()].some((p) => p.n === q.n);
       this.people.set(q.id, {
         id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), sitting: !!q.sitting,
         x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
-        away: false, online: false, leftAt: t, last: {}, beadBudget: ACTIONS.beads.burst, beadAt: t,
+        away: false, online: false, leftAt: t, last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
       });
       this.byToken.set(q.token, q.id);
     }
     for (const a of Object.keys(this.offerings)) {
-      const r = ACTIONS[a];
-      this.offerings[a] = (d.offerings?.[a] || []).filter((o) => t - o.at < r.ttl && o.slot >= 0 && o.slot < r.slots);
+      // 已经供上的照原来的寿命、原来的位置留着（承诺由规则保证，后台改了也一样）；
+      // 旧存档没有 ttl，那时的寿命就是规则表的值
+      const life = (o) => (Number.isFinite(o.ttl) && o.ttl > 0 ? o.ttl : ACTIONS[a].ttl);
+      this.offerings[a] = (d.offerings?.[a] || [])
+        .filter((o) => Number.isInteger(o.slot) && o.slot >= 0 && t - o.at < life(o))
+        .map((o) => ({ ...o, ttl: life(o) }));
     }
     if (d.beads && d.beads.day === utcDay(t)) this.beads = { day: d.beads.day, total: d.beads.total | 0 };
   }

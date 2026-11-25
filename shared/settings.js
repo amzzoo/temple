@@ -1,0 +1,98 @@
+// 静山寺 · 后台设定表（#20）
+// 每个设定一行：名字、类型、默认值、范围、说明。后台页照这张表自动生成表单，加设定 = 加一行。
+// 只存改过的值（DATA_DIR/settings.json），没改的用这里的默认值。改了就重启服务生效（不做热更新）。
+// browser: true 的设定，画面也要用同一个值：服务器放进快照的 cfg 发给浏览器。
+// 纯函数，不碰文件和网络；服务器、后台页、测试都用这一份。
+import { SEATS, ACTIONS, NEAR } from './rules.js';
+
+// 维护者决定（#43）：不设人为的上限，只做基本检查（是数字、整数、大于 0 或至少 0、设定之间的关系），配置时自己小心。
+// min：最小值；above: true 表示要"大于" min（不能等于）。冷却可以是 0（不用等）。
+const row = (key, type, def, min, label, extra = {}) => ({ key, type, def, min, label, ...extra });
+const NAME = { incense: '上香', bell: '敲钟', worship: '礼拜', gassho: '合掌', muyu: '木鱼', bow: '鞠躬', beads: '念珠', lamp: '点灯' }; // 后台页显示用
+
+export const SETTINGS = [
+  // ---------- 人数 ----------
+  row('seats', 'int', SEATS, 1, '同时在寺最多人数（蒲团数）', { group: '人数', unit: '人', browser: true,
+    note: '改小时已经在寺里的人留着，离开后不再补人；超过 256 人时随机名字会重复；人多会多花流量' }),
+  row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个' }),
+  // ---------- 兴趣范围（每人只收到最近几个人的动静） ----------
+  row('near.k', 'int', NEAR.k, 1, '排进前几名就看得到', { group: '兴趣范围', unit: '人' }),
+  row('near.exit', 'int', NEAR.exit, 1, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
+  row('near.max', 'int', NEAR.max, 1, '每人名单最多几人（含被鞠躬固定的人，要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
+  row('near.everyMs', 'int', NEAR.everyMs, 1, '多久重算一次名单', { group: '兴趣范围', unit: '毫秒', note: '太小会很吃 CPU' }),
+  // ---------- 动作 ----------
+  ...Object.entries(ACTIONS).flatMap(([a, r]) => [
+    ...(r.cooldown ? [row(`${a}.cooldown`, 'int', r.cooldown, 0, `${NAME[a] || a}：同一人隔多久才能再做`, { group: '动作', unit: '毫秒', browser: true })] : []),
+    ...(r.roomCooldown ? [row(`${a}.roomCooldown`, 'int', r.roomCooldown, 0, `${NAME[a] || a}：全寺隔多久才能再做`, { group: '动作', unit: '毫秒' })] : []),
+    ...(r.ttl ? [row(`${a}.ttl`, 'int', r.ttl, 1, `${NAME[a] || a}：供上之后留多久`, { group: '动作', unit: '毫秒', note: '改了只影响之后供上的' })] : []),
+    ...(r.slots ? [row(`${a}.slots`, 'int', r.slots, 1, `${NAME[a] || a}：最多同时几个`, { group: '动作', unit: '个', note: '改小时已经供上的不会被拿掉，满了就不能再供' })] : []),
+    ...(r.reach ? [row(`${a}.reach`, 'num', r.reach, 0, `${NAME[a] || a}：离对方几米内才能做`, { group: '动作', unit: '米', browser: true, above: true })] : []),
+  ]),
+];
+
+const BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
+export const settingOf = (key) => BY_KEY.get(key);
+export const rangeText = (s) => (s.above ? `> ${s.min}` : `≥ ${s.min}`); // 后台页显示用
+
+// 把一个值照表检查，回传 { value } 或 { error }
+function check(s, v) {
+  if (typeof v === 'string' && v.trim() !== '') v = Number(v.trim());
+  if (typeof v !== 'number' || !Number.isFinite(v)) return { error: '要是数字' };
+  if (s.type === 'int' && !Number.isInteger(v)) return { error: '要是整数' };
+  if (s.above ? v <= s.min : v < s.min) return { error: `要 ${rangeText(s)}` };
+  return { value: v };
+}
+
+// 兴趣范围三个设定之间的关系：exit ≥ k，max ≥ exit
+const NEAR_KEYS = ['near.k', 'near.exit', 'near.max'];
+export const nearOk = (v) => v['near.exit'] >= v['near.k'] && v['near.max'] >= v['near.exit'];
+
+// 照表检查一整组要存的值（{ key: value }）。
+// 回传 { ok, values（检查过的；和默认值一样的也留着：明确存了就照存的值，不会被环境变量盖掉，#49）, errors: { key: 说明 } }。
+// base：没写在 input 里的设定重启后会是多少（环境变量或默认值），检查设定之间的关系用；不给就用表里的默认值。
+export function validate(input, base = {}) {
+  const errors = {}, values = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, values, errors: { '': '格式不对' } };
+  for (const [k, v] of Object.entries(input)) {
+    const s = BY_KEY.get(k);
+    if (!s) { errors[k] = '没有这个设定'; continue; }
+    const r = check(s, v);
+    if (r.error) errors[k] = r.error; else values[k] = r.value;
+  }
+  // 几个设定之间的关系
+  const eff = (k) => (k in values ? values[k] : k in base ? base[k] : BY_KEY.get(k).def);
+  if (!errors['near.exit'] && eff('near.exit') < eff('near.k')) errors['near.exit'] = '要 ≥「排进前几名就看得到」';
+  if (!errors['near.max'] && eff('near.max') < eff('near.exit')) errors['near.max'] = '要 ≥「掉出前几名才看不到」';
+  return { ok: Object.keys(errors).length === 0, values, errors };
+}
+
+// 存档读回来的值 → 每个设定现在的值。存档里有不对的值就不用（用默认值），并回传 problems 让服务器印出来。
+// saved：真的会用的存档值（单项检查通过；兴趣范围的关系不对时，这一组整个不用，#50）。
+export function effective(saved = {}) {
+  const r = validate(saved && typeof saved === 'object' ? saved : {});
+  const used = { ...r.values };
+  if (r.errors['near.exit'] || r.errors['near.max']) for (const k of NEAR_KEYS) delete used[k];
+  const out = {};
+  for (const s of SETTINGS) out[s.key] = s.key in used ? used[s.key] : s.def;
+  return { values: out, saved: used, problems: r.errors };
+}
+export const defaultOf = (key) => BY_KEY.get(key).def;
+export { NEAR_KEYS };
+
+// 现在的值 → 动作表（ACTIONS 的复本，换上改过的数字）
+export function actionsFrom(values) {
+  const out = {};
+  for (const [a, r] of Object.entries(ACTIONS)) {
+    const c = { ...r };
+    for (const f of ['cooldown', 'roomCooldown', 'ttl', 'slots', 'reach']) if (`${a}.${f}` in values) c[f] = values[`${a}.${f}`];
+    out[a] = c;
+  }
+  return out;
+}
+
+// 发给浏览器的部分（只有 browser: true 的）
+export function browserCfg(values) {
+  const out = {};
+  for (const s of SETTINGS) if (s.browser) out[s.key] = values[s.key];
+  return out;
+}

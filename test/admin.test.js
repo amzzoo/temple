@@ -1,0 +1,158 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { WebSocket } from 'ws';
+import { start } from '../server/main.js';
+import { PROTOCOL, ACTIONS } from '../shared/rules.js';
+
+const made = [];
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'js-admin-')); made.push(d); return d; };
+after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+
+async function boot(dir, extra = {}) {
+  let saved = 0;
+  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', ADMIN_PORT: '0', DATA_DIR: dir, onSettingsSaved: () => { saved++; }, ...extra });
+  await Promise.all([new Promise((r) => s.server.once('listening', r)), new Promise((r) => s.admin.once('listening', r))]);
+  return { s, port: s.server.address().port, admin: s.admin.address().port, saved: () => saved };
+}
+// 原样送 HTTP（可以自己定 Host、Origin、Content-Type）
+function req(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {
+  return new Promise((res, rej) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: p, headers: { Host: `localhost:${port}`, ...headers } }, (x) => {
+      let b = ''; x.setEncoding('utf8'); x.on('data', (d) => { b += d; }); x.on('end', () => res({ status: x.statusCode, headers: x.headers, body: b }));
+    });
+    r.on('error', rej); if (body) r.write(body); r.end();
+  });
+}
+const post = (port, values, headers = {}) => req(port, { method: 'POST', path: '/api/settings', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ values }) });
+function snapshot(port) {
+  return new Promise((res, rej) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': '10.9.9.9' } });
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: 'admintest' + 'x'.repeat(16) })));
+    ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'snapshot') { ws.close(); res(m); } });
+    ws.on('error', rej); setTimeout(() => rej(new Error('no snapshot')), 3000);
+  });
+}
+
+test('后台页：只给本机的 Host；页面有 CSP；设定表和现在的值', async () => {
+  const { s, admin } = await boot(tmp());
+  try {
+    const page = await req(admin);
+    assert.equal(page.status, 200);
+    assert.match(page.headers['content-security-policy'], /script-src 'self'/);
+    assert.match(page.body, /后台设定/);
+    assert.equal((await req(admin, { path: '/admin.js' })).status, 200);
+    assert.equal((await req(admin, { headers: { Host: 'evil.example' } })).status, 403, 'DNS rebinding：别的 Host 不行');
+    const d = JSON.parse((await req(admin, { path: '/api/settings' })).body);
+    assert.ok(d.table.length > 10);
+    assert.equal(d.values.seats, 50);
+    assert.equal(d.source.seats, 'default');
+  } finally { await s.stop(); }
+});
+
+test('后台改设定：不是 JSON、别的网站、值不对都不存；对了就只存改过的值，并请服务重启', async () => {
+  const dir = tmp();
+  const { s, admin, saved } = await boot(dir);
+  const file = path.join(dir, 'settings.json');
+  try {
+    assert.equal((await req(admin, { method: 'POST', path: '/api/settings', headers: { 'Content-Type': 'text/plain' }, body: '{"values":{"seats":30}}' })).status, 415, '跨站表单送不出 application/json');
+    assert.equal((await post(admin, { seats: 30 }, { Origin: 'https://evil.example' })).status, 403);
+    const bad = await post(admin, { seats: 0, 'near.k': 90 });
+    assert.equal(bad.status, 400);
+    assert.ok(JSON.parse(bad.body).errors.seats);
+    assert.equal(fs.existsSync(file), false, '不对就不存');
+    assert.equal(saved(), 0);
+    const ok = await post(admin, { seats: 30, 'bow.cooldown': 9000, 'gassho.cooldown': ACTIONS.gassho.cooldown }, { Origin: `http://localhost:${admin}` });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { seats: 30, 'bow.cooldown': 9000, 'gassho.cooldown': ACTIONS.gassho.cooldown }, '送来的都照存（和默认值一样的也存，#49）');
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(saved(), 1, '存好后请服务重启');
+  } finally { await s.stop(); }
+});
+
+test('重启后用新的设定：座位数、动作冷却、快照里的 cfg；后台的值比环境变量优先', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 30, 'bow.cooldown': 9000, 'bow.reach': 6, maxPerIp: 3 }));
+  const { s, port, admin } = await boot(dir, { MAX_PER_IP: '10', NEAR_K: '5', NEAR_K_EXIT: '6' });
+  try {
+    assert.equal(s.room.seats, 30);
+    assert.equal(s.room.actions.bow.cooldown, 9000);
+    assert.equal(s.cfg.maxPerIp, 3, '后台改过的比环境变量优先');
+    assert.equal(s.cfg['near.k'], 5, '后台没改的，环境变量照样有用');
+    const snap = await snapshot(port);
+    assert.equal(snap.cfg.seats, 30);
+    assert.equal(snap.cfg['bow.cooldown'], 9000);
+    assert.equal(snap.cfg['bow.reach'], 6);
+    assert.equal('maxPerIp' in snap.cfg, false, '画面用不到的不发');
+    const d = JSON.parse((await req(admin, { path: '/api/settings' })).body);
+    assert.equal(d.source.maxPerIp, 'saved'); assert.equal(d.source['near.k'], 'env'); assert.equal(d.source['lamp.ttl'], 'default');
+  } finally { await s.stop(); }
+});
+
+test('#49：环境变量是 20、后台存过 3，再存成默认值 10：重启后是 10，不会变回 20', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ maxPerIp: 3 }));
+  const a = await boot(dir, { MAX_PER_IP: '20' });
+  try {
+    assert.equal(a.s.cfg.maxPerIp, 3);
+    assert.equal((await post(a.admin, { maxPerIp: 10 })).status, 200);
+  } finally { await a.s.stop(); }
+  const b = await boot(dir, { MAX_PER_IP: '20' });
+  try {
+    assert.equal(b.s.cfg.maxPerIp, 10, '明确存的 10');
+    const d = JSON.parse((await req(b.admin, { path: '/api/settings' })).body);
+    assert.equal(d.source.maxPerIp, 'saved');
+    assert.equal(d.saved.maxPerIp, 10);
+  } finally { await b.s.stop(); }
+});
+
+test('#50：存档单项合法、兴趣范围的关系不对（near.k 90 > exit 70）：启动后这一组真的用默认值；和环境变量合起来不对也一样', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ 'near.k': 90, seats: 20 }));
+  const a = await boot(dir);
+  try {
+    assert.equal(a.s.cfg['near.k'], 60); assert.equal(a.s.cfg['near.exit'], 70); assert.equal(a.s.cfg['near.max'], 80);
+    assert.equal(a.s.cfg.seats, 20, '别的设定照样用存档');
+    const d = JSON.parse((await req(a.admin, { path: '/api/settings' })).body);
+    assert.equal(d.source['near.k'], 'default');
+    assert.ok(Object.keys(d.problems).length, '后台页看得到哪里不对');
+  } finally { await a.s.stop(); }
+  // 存档 exit 65、max 70 本身没问题（默认 k 60），但环境变量 NEAR_K=68：合起来 k 68 > exit 65
+  const dir2 = tmp();
+  fs.writeFileSync(path.join(dir2, 'settings.json'), JSON.stringify({ 'near.exit': 65, 'near.max': 70 }));
+  const b = await boot(dir2, { NEAR_K: '68' });
+  try {
+    assert.equal(b.s.cfg['near.k'], 60); assert.equal(b.s.cfg['near.exit'], 70); assert.equal(b.s.cfg['near.max'], 80);
+    // 后台存的时候也照"重启后会是多少"检查：环境变量 k 68，送 exit 65 要被挡
+    const r = await post(b.admin, { 'near.exit': 65, 'near.max': 70 });
+    assert.equal(r.status, 400);
+    assert.ok(JSON.parse(r.body).errors['near.exit']);
+  } finally { await b.s.stop(); }
+});
+
+test('settings.json 坏了或有不对的值：用默认值，服务照常起来', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: -5, nope: 1 }));
+  const a = await boot(dir);
+  try { assert.equal(a.s.room.seats, 50); } finally { await a.s.stop(); }
+  fs.writeFileSync(path.join(dir, 'settings.json'), '{坏掉的');
+  const b = await boot(dir);
+  try { assert.equal(b.s.room.seats, 50); } finally { await b.s.stop(); }
+});
+
+test('对外的端口看不到后台；ADMIN_PORT=off 就不开；压测模式不开', async () => {
+  const { s, port } = await boot(tmp());
+  try {
+    for (const p of ['/api/settings', '/admin.js', '/admin']) assert.equal((await req(port, { path: p })).status, 404, p);
+  } finally { await s.stop(); }
+  const off = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', ADMIN_PORT: 'off', DATA_DIR: tmp() });
+  await new Promise((r) => off.server.once('listening', r));
+  assert.equal(off.admin, null); await off.stop();
+  const lt = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', ADMIN_PORT: '0', LOADTEST: '1' });
+  made.push(lt.dataDir);
+  await new Promise((r) => lt.server.once('listening', r));
+  assert.equal(lt.admin, null); await lt.stop();
+});

@@ -18,7 +18,7 @@ let app, port, dataDir;
 const tok = (s) => (s + 'abcdefghijklmnopqrstuvwxyz').slice(0, 24);
 
 async function boot(extra = {}) {
-  const a = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dataDir, ...extra });
+  const a = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dataDir, ...extra });
   await new Promise((r) => a.server.once('listening', r));
   return a;
 }
@@ -136,7 +136,7 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
 });
 
 test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
-  const s = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50' });
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50' });
   await new Promise((r) => s.server.once('listening', r));
   const saved = port;
   port = s.server.address().port;
@@ -197,7 +197,7 @@ test('版本不对、token 不对、来源不对都会被告知原因', async ()
   assert.equal((await old.next((m) => m.t === 'bye')).reason, 'version');
   const t = client({ token: 'x' });
   assert.equal((await t.next((m) => m.t === 'bye')).reason, 'hello');
-  const strict = start({ PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-o-'), ALLOWED_ORIGINS: 'https://a.example, https://www.a.example' });
+  const strict = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-o-'), ALLOWED_ORIGINS: 'https://a.example, https://www.a.example' });
   await new Promise((r) => strict.server.once('listening', r));
   const sp = strict.server.address().port;
   const probe = (origin) => new Promise((res) => { const w = new WebSocket(`ws://127.0.0.1:${sp}/ws`, { origin }); w.on('message', (d) => res(JSON.parse(d).reason)); w.on('open', () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tok('origin') }))); w.on('error', () => res('error')); });
@@ -282,7 +282,7 @@ test('慢连接：缓冲超过上限就断开（防止内存被撑爆），并�
 });
 
 test('/health：事件循环延迟、每秒收发消息数、发出字节数、太慢被断开的连接数、连接数、内存、CPU', async () => {
-  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: tmp('js-h-'), METRICS_MS: '300' });
+  const s = start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: tmp('js-h-'), METRICS_MS: '300' });
   await new Promise((r) => s.server.once('listening', r));
   const saved = port; port = s.server.address().port;
   try {
@@ -305,13 +305,13 @@ test('/health：事件循环延迟、每秒收发消息数、发出字节数、�
 
 test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时文件夹；正式环境的设定下拒绝启动', async () => {
   const dir = tmp('js-s-');
-  const plain = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST_SEATS: '60' });
+  const plain = start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST_SEATS: '60' });
   await new Promise((r) => plain.server.once('listening', r));
   assert.equal(plain.room.seats, 50); // 没有 LOADTEST=1：LOADTEST_SEATS 不起作用
   await plain.stop();
   const before = fs.readdirSync(dir).map((n) => n + ':' + fs.statSync(path.join(dir, n)).mtimeMs).sort();
 
-  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST: '1', LOADTEST_SEATS: '60' });
+  const s = start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST: '1', LOADTEST_SEATS: '60' });
   made.push(s.dataDir); // 压测模式自己建的临时存档，测试结束时删掉
   assert.notEqual(path.resolve(s.dataDir), path.resolve(dir));
   assert.ok(path.basename(s.dataDir).startsWith('jingshan-loadtest-'));
@@ -325,8 +325,8 @@ test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时�
   const after = fs.readdirSync(dir).map((n) => n + ':' + fs.statSync(path.join(dir, n)).mtimeMs).sort();
   assert.deepEqual(after, before, '压测模式不碰 DATA_DIR');
 
-  assert.throws(() => start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', LOADTEST: '1', ALLOWED_ORIGINS: 'https://a.example' }), /ALLOWED_ORIGINS/);
-  for (const HOST of ['0.0.0.0', '::', '192.168.1.5']) assert.throws(() => start({ QUIET: '1', PORT: '0', HOST, LOADTEST: '1' }), /只能监听本机/, HOST);
+  assert.throws(() => start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', LOADTEST: '1', ALLOWED_ORIGINS: 'https://a.example' }), /ALLOWED_ORIGINS/);
+  for (const HOST of ['0.0.0.0', '::', '192.168.1.5']) assert.throws(() => start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST, LOADTEST: '1' }), /只能监听本机/, HOST);
   assert.equal(app.room.seats, 50);
 });
 

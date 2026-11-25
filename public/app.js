@@ -65,11 +65,15 @@ function toast(text, ms = 3200, btn) {
   $('#toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('on'), ms);
 }
 let bannerKey = null, bannerBtn = null;
+// 后台设定（#20）：服务器在快照里给的 cfg（座位数、冷却、鞠躬距离）。没有就用规则表的默认值（例如演示模式）
+let CFG = {};
+const cfgOf = (k, d) => (typeof CFG[k] === "number" ? CFG[k] : d);
+
 function banner(key, btn) {
   bannerKey = key; bannerBtn = btn || null;
   const el = $('#banner'); el.classList.toggle('on', !!key); el.classList.toggle('demo', key === 'demo_banner');
   if (!key) return;
-  $('#bannerTxt').textContent = t(key, { n: SEATS });
+  $('#bannerTxt').textContent = t(key, { n: cfgOf('seats', SEATS) });
   const b = $('#bannerBtn');
   if (btn) { b.hidden = false; b.textContent = t(btn.label); b.onclick = btn.fn; } else b.hidden = true;
 }
@@ -110,7 +114,7 @@ function walkThen(key, a) {
 function doAct(a, extra = {}) {
   if (!canAct()) return toast(t('offline_act'));
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
-  if (ACTIONS[a]?.cooldown) setCool(a, ACTIONS[a].cooldown);
+  if (ACTIONS[a]?.cooldown) setCool(a, cfgOf(`${a}.cooldown`, ACTIONS[a].cooldown));
   send({ t: 'do', a, ...extra });
 }
 const Act = {
@@ -239,10 +243,10 @@ function bowTo(id, tries = 0) {
   if (!q || q.leaving) return toast(t('gone'));
   if (!canAct()) return toast(t('offline_act'));
   if (cool('bow')) return toast(t('slow_wait'));
-  if (distTo(q) <= ACTIONS.bow.reach) return doAct('bow', { to: id });
+  if (distTo(q) <= cfgOf('bow.reach', ACTIONS.bow.reach)) return doAct('bow', { to: id });
   if (q.away) return toast(t('away_target')); // 暂离（可能已断线）：不追过去，免得走到了才被拒绝
   if (tries >= 3) return toast(t('far'));
-  const spot = approachPerson(here(q), here(S.people.get(S.me)));
+  const spot = approachPerson(here(q), here(S.people.get(S.me)), cfgOf('bow.reach', ACTIONS.bow.reach)); // 站在后台设定的鞠躬距离以内
   if (!spot) return toast(t('blocked'));
   walker.to(spot, () => bowTo(id, tries + 1), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, 'bow:' + id);
 }
@@ -375,6 +379,7 @@ const ofType = (a) => Object.prototype.hasOwnProperty.call(S.offerings, a);
 function handle(m) {
   switch (m.t) {
     case 'snapshot': {
+      CFG = m.cfg && typeof m.cfg === 'object' ? m.cfg : {};
       const known = new Set(S.people.keys());
       walker.cancel();
       S.me = m.you; S.offset = m.now - Date.now();
