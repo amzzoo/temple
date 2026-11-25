@@ -47,6 +47,7 @@ public/conn.js       连线的生命周期（纯逻辑，WebSocket 和计时器�
 public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，帧率上限（平时 30，静坐 10）。只依赖 shared/ 和 vendor/
                      geom.js 是纯函数（镜头、点地面、障碍），测试直接用；不支持 WebGL 时 app.js 请访客换浏览器
                      temple.js：寺院（佛陀时代：精舍、佛塔、塔门、石栏、菩提树），每个障碍画在 WORLD 的占地上；build.js 合成顶点颜色的几何体
+                     sky.js：时辰（纯函数）：天色、光线、太阳方向、灯笼、星星跟着访客当地的钟点渐变；不做季节
                      people.js：Q 版僧人（程序生成的低多边形 + 顶点颜色，大家同一种颜色）；只画服务器确认过的人，看不到大家时不画别人
 public/vendor/       第三方程序原样复制（three.js 0.185.1 官方压缩版，MIT），测试检查 SHA-256
 public/audio.js      Web Audio 合成的所有声音

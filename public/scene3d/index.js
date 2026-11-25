@@ -3,7 +3,8 @@
 // - 人（people.js）：Q 版僧人，大家同一种颜色；自己站在服务器确认过的位置（posAt），脚下有一圈淡淡的光；
 //   点地面用 walk.js 一段一段走过去，服务器确认了才动。点一个人（拖动镜头不算）：app.js 打开名牌，可以向他鞠躬。
 // - 寺院（temple.js）：佛陀时代的样子，每个障碍都画在它的占地上；香炉、钟、灯台点一下就过去做（拖动镜头不算）。
-// - 时辰、动作动画在之后的 PR 里加。
+// - 时辰（sky.js）：天色、光线、灯笼、星星跟着访客当地的钟点变（预览用 ?hour= 或时辰面板）。不做季节。
+// - 动作动画在之后的 PR 里加。
 // 给 app.js 的接口：FX、hit、seat、ring、flare、arc、invalidate、width。这个文件夹只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, ACTIONS } from '../shared/rules.js';
@@ -11,6 +12,7 @@ import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
 import { createPeople, monkGeometry, HEAD_Y } from './people.js';
 import { buildTemple, MODELS } from './temple.js';
+import { skyAt, sunDir, mix } from './sky.js';
 
 // 浏览器能不能用 WebGL 2（three.js 0.185 只用 WebGL 2；不能就请访客换浏览器）
 export function webglOK() {
@@ -28,7 +30,7 @@ const COL = {
 };
 
 export function createScene3D(cv, opts) {
-  const { S, fps, lowPower, walkTo, tapPerson, tapObject } = opts;
+  const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
 
@@ -38,8 +40,17 @@ export function createScene3D(cv, opts) {
   scene.background = new THREE.Color(COL.sky);
   scene.fog = new THREE.Fog(COL.sky, 30, 90);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-  scene.add(new THREE.HemisphereLight(0xeef2f6, 0x5b5346, 1.6));
+  const hemi = new THREE.HemisphereLight(0xeef2f6, 0x5b5346, 1.6); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.4); sun.position.set(-12, 20, 10); scene.add(sun);
+  // 星星：天上一圈点，晚上才看得到（不受雾影响）
+  const starPos = new Float32Array(300 * 3);
+  for (let i = 0; i < 300; i++) {
+    const a = Math.random() * Math.PI * 2, e = 0.15 + Math.random() * 1.3, R = 85;
+    starPos[i * 3] = Math.cos(a) * Math.cos(e) * R; starPos[i * 3 + 1] = Math.sin(e) * R; starPos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * R;
+  }
+  const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf4f0e2, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  scene.add(stars);
 
   // ---------- 地图：从 WORLD 生成 ----------
   // 多边形 (x, z) → 平放在地上的形状。Shape 在 xy 平面，转 -90° 后 (x, -z) 落到 (x, 0, z)，挤出的厚度朝上
@@ -52,6 +63,17 @@ export function createScene3D(cv, opts) {
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
   scene.add(flat(WORLD.walk, 0, COL.court)); // 可走的庭院
   const temple = buildTemple(scene); // 香炉、钟、塔、山门……每个障碍画在它的占地上
+  // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
+  let lastSkyH = -1;
+  function applySky(h) {
+    if (Math.abs(h - lastSkyH) < 0.002) return; lastSkyH = h; // 大约 7 秒变一次就够了
+    const k = skyAt(h), d = sunDir(h);
+    scene.background.setHex(k.sky); scene.fog.color.setHex(k.fog);
+    hemi.color.setHex(k.hemiSky); hemi.groundColor.setHex(k.hemiGround); hemi.intensity = k.hemi;
+    sun.color.setHex(k.sun); sun.intensity = k.sunI; sun.position.set(d.x * 30, d.y * 30, d.z * 30);
+    temple.glow.color.setHex(mix(0x8a6a3c, 0xffd884, k.glow)); // 白天是灯罩的颜色，晚上亮起来
+    stars.material.opacity = k.stars; stars.visible = k.stars > 0.01;
+  }
   for (const b of blockList()) {
     if (b.kind === 'water') { scene.add(flat(b.poly, 0.03, COL.water)); continue; }
     if (MODELS[b.key]) continue; // 有样子的就不画方块（没有样子的新障碍照样画出来，不会看不见）
@@ -160,6 +182,7 @@ export function createScene3D(cv, opts) {
       focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
     } else me.visible = false;
     people.update(Date.now(), tms);
+    if (hour) applySky(hour());
     const age = (tms - markerT) / 900; marker.material.opacity = age < 1 ? 0.8 * (1 - age) : 0;
     for (const a of [...arcs]) { // 鞠躬的弧线：慢慢淡掉
       const k = (tms - a.t0) / ARC_MS;
@@ -208,6 +231,6 @@ export function createScene3D(cv, opts) {
     seat,
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
-    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, sky: () => ({ h: lastSkyH, ...skyAt(lastSkyH) }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

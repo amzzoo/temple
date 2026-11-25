@@ -113,3 +113,25 @@ test('大殿的屋顶盖在殿身上方：沿着长边、半圆朝上，不伸�
   assert.ok(b.max.z < zN, `屋顶不能伸进庭院（z 最多 ${b.max.z.toFixed(1)}，庭院北边是 ${zN}）`);
   assert.ok(b.min.y >= 5.3 && b.max.y > 5.4 + T.HALL.roofR * 0.9, `半圆朝上（y ${b.min.y.toFixed(1)}…${b.max.y.toFixed(1)}）`);
 });
+
+test('时辰（#30）：天色和光线跟着钟点渐变，过了午夜接得上；白天亮、晚上暗；灯笼和星星晚上才亮', async () => {
+  const K = await import('../public/scene3d/sky.js');
+  const lum = (c) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
+  const noon = K.skyAt(12.5), night = K.skyAt(0), dawn = K.skyAt(6.5);
+  assert.ok(lum(noon.sky) > lum(night.sky) * 3, '中午的天比半夜亮很多');
+  assert.ok(noon.sunI > night.sunI && noon.hemi > night.hemi);
+  assert.equal(noon.glow, 0); assert.equal(night.glow, 1); assert.equal(noon.stars, 0); assert.ok(night.stars > 0.9);
+  assert.ok(dawn.glow > 0 && dawn.glow < 1, '天亮时灯笼慢慢暗下去');
+  // 渐变：每 6 分钟比一次，不会突然跳（包括 23:54 → 0:00）
+  for (let h = 0; h < 24; h += 0.1) {
+    const a = K.skyAt(h), b = K.skyAt(h + 0.1);
+    assert.ok(Math.abs(lum(a.sky) - lum(b.sky)) < 25, `${h.toFixed(1)} 点天色跳太多`);
+    assert.ok(Math.abs(a.sunI - b.sunI) < 0.15, `${h.toFixed(1)} 点光线跳太多`);
+  }
+  assert.deepEqual(K.skyAt(24), K.skyAt(0)); assert.deepEqual(K.skyAt(-1), K.skyAt(23));
+  // 太阳：早上在东边、傍晚在西边、中午最高；永远在地平线上（晚上换成月光）
+  const d6 = K.sunDir(6.5), d12 = K.sunDir(12), d18 = K.sunDir(17.5), dn = K.sunDir(2);
+  assert.ok(d6.x > 0 && d18.x < 0, '东升西落');
+  assert.ok(d12.y > d6.y && d12.y > d18.y, '中午最高');
+  for (const d of [d6, d12, d18, dn]) { assert.ok(d.y > 0); assert.ok(Math.abs(Math.hypot(d.x, d.y, d.z) - 1) < 1e-9); }
+});
