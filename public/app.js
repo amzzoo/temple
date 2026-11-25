@@ -51,6 +51,8 @@ const sceneOpts = {
   walkTo: (p) => { hidePop(); walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }); },
   // 点到一个人（拖动镜头不算）：打开他的名牌（可以鞠躬）；点到自己就说明这是自己
   tapPerson: (p) => { if (p.id === S.me) { hidePop(); return toast(t('my_cushion')); } select(p, false); },
+  // 点到香炉、钟、灯台（拖动镜头不算）：和按动作栏一样，走过去再做
+  tapObject: (a) => { hidePop(); Act[a]?.(); },
 };
 let scene3d = null;
 try { if (webglOK()) scene3d = createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
@@ -256,15 +258,9 @@ const cancelChase = () => { for (const id of S.people.keys()) if (walker.drop('b
 // 追的人离开了或暂离了：停下，说明原因
 function chaseLost(id, key) { if (walker.drop('bow:' + id)) toast(t(key)); }
 
-$('#scene').addEventListener('pointerdown', (e) => {
-  if (!scene.FX.entered) return; Sound.init();
-  const h = scene.hit(e.clientX, e.clientY);
-  // 按下时还不知道是点一下还是拖动镜头：这里什么都不取消（#45）。
-  // 真的点到地面时，3D 画面会叫 sceneOpts.walkTo：新的走路取代追人（walker.to 会先取消旧的），也在那里收起名牌。
-  // 人也是：点到人由 3D 画面在"点一下"时叫 sceneOpts.tapPerson，按下去时不选（不然拖动镜头也会打开名牌）。
-  if (!h || h.kind === 'person') return;
-  hidePop(); Act[h.kind]();
-});
+// 按下时还不知道是点一下还是拖动镜头，所以这里只开声音，什么都不做（#45）。
+// 真的"点一下"时，3D 画面会叫 sceneOpts 的 walkTo（地面）、tapPerson（人）、tapObject（香炉、钟、灯台）。
+$('#scene').addEventListener('pointerdown', () => { if (scene.FX.entered) Sound.init(); });
 $('#scene').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && scene.FX.entered) $('#scene').style.cursor = scene.hit(e.clientX, e.clientY) ? 'pointer' : 'default'; });
 $('#popBow').addEventListener('click', () => { const p = Sel.p; hidePop(); if (p) bowTo(p.id); });
 addEventListener('keydown', (e) => {

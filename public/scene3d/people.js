@@ -6,6 +6,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { posAt } from '../shared/room.js';
 import { facing } from './geom.js';
+import { part, merge } from './build.js';
 
 export const MONK = {
   robe: 0xc8873a,      // 僧袍（大家都一样）
@@ -14,30 +15,6 @@ export const MONK = {
   base: 0x6b5a44,      // 静坐时的蒲团
 };
 export const HEAD_Y = { stand: 1.08, sit: 0.74 }; // 头的中心有多高（名牌、弧线、选人用）
-
-// 一个零件：几何体转成不共用顶点的三角形，套上位置 / 旋转 / 缩放，涂一种颜色
-function part(geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1 } = {}) {
-  const g = geo.toNonIndexed();
-  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
-  g.applyMatrix4(m);
-  const c = new THREE.Color(color), n = g.attributes.position.count, col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
-  return g;
-}
-// 几个零件合成一个几何体（一个人一次绘制）
-function merge(parts) {
-  const total = parts.reduce((s, g) => s + g.attributes.position.count, 0);
-  const out = new THREE.BufferGeometry();
-  for (const k of ['position', 'normal', 'color']) {
-    const arr = new Float32Array(total * 3); let o = 0;
-    for (const g of parts) { arr.set(g.attributes[k].array, o); o += g.attributes[k].array.length; }
-    out.setAttribute(k, new THREE.BufferAttribute(arr, 3));
-  }
-  out.computeBoundingSphere();
-  return out;
-}
 
 // Q 版僧人：头大（约身高的 4 成）、圆身子、斜披的袈裟、合在胸前的手。面向 +z。
 export function monkGeometry(sitting = false) {

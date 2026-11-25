@@ -58,7 +58,7 @@ const ROUTES = {
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
   // 3D 画面（#30）和 three.js
-  '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js', '/scene3d/people.js': 'public/scene3d/people.js',
+  '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js', '/scene3d/people.js': 'public/scene3d/people.js', '/scene3d/build.js': 'public/scene3d/build.js', '/scene3d/temple.js': 'public/scene3d/temple.js',
   '/vendor/three.module.min.js': 'public/vendor/three.module.min.js', '/vendor/three.core.min.js': 'public/vendor/three.core.min.js',
 };
 const SECURITY = {

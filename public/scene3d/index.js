@@ -2,13 +2,15 @@
 // - 地面、可走范围、障碍都从 rules.WORLD 生成，和服务器检查的是同一份。
 // - 人（people.js）：Q 版僧人，大家同一种颜色；自己站在服务器确认过的位置（posAt），脚下有一圈淡淡的光；
 //   点地面用 walk.js 一段一段走过去，服务器确认了才动。点一个人（拖动镜头不算）：app.js 打开名牌，可以向他鞠躬。
-// - 寺院建筑、时辰、动作动画在之后的 PR 里加。
+// - 寺院（temple.js）：佛陀时代的样子，每个障碍都画在它的占地上；香炉、钟、灯台点一下就过去做（拖动镜头不算）。
+// - 时辰、动作动画在之后的 PR 里加。
 // 给 app.js 的接口：FX、hit、seat、ring、flare、arc、invalidate、width。这个文件夹只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.min.js';
-import { WORLD } from '../shared/rules.js';
+import { WORLD, ACTIONS } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
 import { createPeople, monkGeometry, HEAD_Y } from './people.js';
+import { buildTemple, MODELS } from './temple.js';
 
 // 浏览器能不能用 WebGL 2（three.js 0.185 只用 WebGL 2；不能就请访客换浏览器）
 export function webglOK() {
@@ -26,7 +28,7 @@ const COL = {
 };
 
 export function createScene3D(cv, opts) {
-  const { S, fps, lowPower, walkTo, tapPerson } = opts;
+  const { S, fps, lowPower, walkTo, tapPerson, tapObject } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
 
@@ -49,8 +51,10 @@ export function createScene3D(cv, opts) {
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: COL.outside }));
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
   scene.add(flat(WORLD.walk, 0, COL.court)); // 可走的庭院
+  const temple = buildTemple(scene); // 香炉、钟、塔、山门……每个障碍画在它的占地上
   for (const b of blockList()) {
     if (b.kind === 'water') { scene.add(flat(b.poly, 0.03, COL.water)); continue; }
+    if (MODELS[b.key]) continue; // 有样子的就不画方块（没有样子的新障碍照样画出来，不会看不见）
     const g = new THREE.ExtrudeGeometry(shapeOf(b.poly), { depth: b.h, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
     scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: b.kind === 'object' ? COL.object : COL.stone })));
   }
@@ -122,11 +126,21 @@ export function createScene3D(cv, opts) {
     if (!h) return null;
     return h.object === meBody ? S.people.get(S.me) || null : S.people.get(h.object.userData.id) || null;
   }
-  // 点一下：点到人就交给 app.js（打开名牌）；不然算出地面上的点，交给 walk.js 走过去（走不到由 app.js 提示）
+  // 光线碰到的物件（香炉、钟、灯台）→ 对应的动作（规则表里 near 是这个物件的那个）
+  const actionOf = (key) => Object.entries(ACTIONS).find(([, r]) => r.near === key)?.[0] || null;
+  function objectAt(x, y) {
+    if (S.status !== 'live' && S.status !== 'demo') return null;
+    aim(x, y);
+    const h = ray.intersectObjects(Object.values(temple.objects), false)[0];
+    return h ? actionOf(h.object.userData.object) : null;
+  }
+  // 点一下：点到人就交给 app.js（打开名牌）；点到物件就去做那个动作；不然算出地面上的点，交给 walk.js 走过去（走不到由 app.js 提示）
   function tapAt(x, y) {
     if (S.status !== 'live' && S.status !== 'demo') return;
     const who = personAt(x, y);
     if (who) { tapPerson?.(who); return; }
+    const act = objectAt(x, y);
+    if (act) { tapObject?.(act); return; }
     aim(x, y);
     const h = groundHit(ray.ray.origin, ray.ray.direction); if (!h) return;
     const g = { x: Math.round(h.x * 100) / 100, z: Math.round(h.z * 100) / 100 }; // 和协议一样到公分
@@ -189,11 +203,11 @@ export function createScene3D(cv, opts) {
   return {
     FX, three: true,
     // 滑鼠移到人身上时变成手指（选人是在"点一下"时，见 tapAt；按下去时还不知道是不是拖动镜头）
-    hit: (x, y) => { const p = personAt(x, y); return p ? { kind: 'person', p } : null; },
+    hit: (x, y) => { const p = personAt(x, y); if (p) return { kind: 'person', p }; const a = objectAt(x, y); return a ? { kind: a } : null; },
     palette: () => null,
     seat,
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
-    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; } },
+    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

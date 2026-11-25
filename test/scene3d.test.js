@@ -89,3 +89,16 @@ test('人（#30）：Q 版僧人是程序生成的低多边形 + 顶点颜色，
   // people.js 不自己决定画谁：没有连上（不是 live / demo）就不画别人（诚实原则 2）
   assert.match(read('public/scene3d/people.js'), /S\.status === 'live' \|\| S\.status === 'demo'/);
 });
+
+test('寺院（#30）：每个障碍都有样子、物件都对得到动作；程序生成的低多边形 + 顶点颜色，不用贴图', async () => {
+  const T = await import('../public/scene3d/temple.js');
+  const { ACTIONS } = await import('../shared/rules.js');
+  for (const k of Object.keys(WORLD.blocks)) {
+    assert.ok(T.MODELS[k], `${k} 没有样子（会画成方块）`);
+    const g = T.MODELS[k]();
+    assert.ok(g.attributes.color, `${k} 有顶点颜色`);
+    assert.equal(g.attributes.uv, undefined, `${k} 没有贴图座标`);
+  }
+  // 可以点的物件，每个都有一个动作要站在它旁边做（点了就去做那个动作）
+  for (const k of Object.keys(WORLD.objects)) assert.ok(Object.values(ACTIONS).some((r) => r.near === k), `${k} 没有对应的动作`);
+});
