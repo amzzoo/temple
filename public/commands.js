@@ -61,6 +61,16 @@ export function keyMap(custom = {}) {
   }
   return map;
 }
+// /key 动作 键：返回新的自定义表（要存起来的）。别的动作自定义了同一个键，就把它的自定义删掉（恢复它的默认键），
+// 所以存下来的表里一个键只属于一个动作，不靠属性顺序决定谁赢。
+export function setKey(custom, a, k) {
+  const out = {};
+  for (const [b, v] of Object.entries(custom || {})) if (b !== a && v !== k) out[b] = v;
+  out[a] = k;
+  return out;
+}
+// 只处理一次明确的按键：长按的自动重复、输入法组合中（中文、日文…）的按键都不算
+export const singlePress = (e) => !e.repeat && !e.isComposing && e.keyCode !== 229;
 // 按下的键 → 动作名
 export function actionForKey(map, key) {
   const k = norm(key);

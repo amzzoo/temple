@@ -6,7 +6,7 @@ import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js'
 import { Sound } from './audio.js';
 import { createScene } from './scene.js';
 import { createWalker } from './walk.js';
-import { parseCommand, keyMap, actionForKey, aliases, COMMANDS } from './commands.js';
+import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { posAt, approachPerson } from './shared/room.js';
 
 const $ = (s) => document.querySelector(s);
@@ -221,7 +221,7 @@ function tabSelect(back) {
 }
 
 // 鞠躬：对方在 reach 米内就直接鞠躬；太远就先走到旁边。对方可能还在走，最多追 3 次。
-// 追人的走路带记号 'bow'：Esc、点地面会取消它（cancelChase），不会到了之后自己鞠躬；去上香等别的走路不受影响。
+// 追人的走路带记号 'bow:<对方 id>'：Esc、点地面会取消它（cancelChase），不会到了之后自己鞠躬；去上香等别的走路不受影响。
 function bowTo(id, tries = 0) {
   const q = S.people.get(id);
   if (!q || q.leaving) return toast(t('gone'));
@@ -254,6 +254,8 @@ addEventListener('keydown', (e) => {
   const onScene = e.target === document.body || e.target === document.documentElement || e.target.id === 'scene';
   if (!scene.FX.entered || document.querySelector('.ov.on') || !onScene) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // 长按、输入法组合中的按键不触发鞠躬、命令框和动作（Tab 长按照常一个个往下选）
+  if (e.code !== 'Tab' && !singlePress(e)) { if (e.code === 'Enter' || actionForKey(Cmd.keys, e.key)) e.preventDefault(); return; }
   if (e.code === 'Tab') { if (tabSelect(e.shiftKey)) e.preventDefault(); }
   else if (e.code === 'Enter' && Sel.p) { e.preventDefault(); const p = Sel.p; hidePop(); bowTo(p.id); }
   else if (e.code === 'Enter' || e.key === '/') { e.preventDefault(); Cmd.open(e.key === '/' ? '/' : ''); }
@@ -272,7 +274,7 @@ const Cmd = {
     if (r.error === 'badkey') return toast(t('key_bad'));
     if (r.a === 'help') return toast(t('cmd_help', { list: Object.keys(COMMANDS).map((a) => '/' + aliases(LANG, a)[0] + (this.keys[a] ? ` (${this.keys[a]})` : '')).join('  ') }), 9000);
     if (r.a === 'key') {
-      const custom = { ...store.get('js_keys', {}), [r.target]: r.key };
+      const custom = setKey(store.get('js_keys', {}), r.target, r.key);
       store.set('js_keys', custom); this.keys = keyMap(custom); applyLang();
       return toast(t('key_set', { a: t('a_' + r.target), k: r.key.toUpperCase() }));
     }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import './_browser-paths.js';
 import { ACTIONS } from '../shared/rules.js';
 
-const { parseCommand, aliases, COMMANDS, DEFAULT_KEYS, keyMap, actionForKey } = await import('../public/commands.js');
+const { parseCommand, aliases, COMMANDS, DEFAULT_KEYS, keyMap, setKey, singlePress, actionForKey } = await import('../public/commands.js');
 const { I18N, LANGS } = await import('../public/i18n.js');
 
 test('动作表：每个动作都有 ui（图标、默认快捷键 1–9、英文斜杠命令），快捷键不重复', () => {
@@ -61,6 +61,32 @@ test('快捷键：/key 改键，存在本机；同一个键只给一个动作；
   assert.equal(actionForKey(map, '2'), 'bell'); // 原型链上的名字被忽略
   assert.equal(actionForKey(keyMap({}), '6'), 'bow');
   assert.equal(actionForKey(keyMap({}), 'x'), null);
+});
+
+test('快捷键：同一个键来回改，最后改的那次说了算（存起来再读回也一样）', () => {
+  // 模拟 /key bow g → /key incense g → /key bow g，每次都存到本机（JSON）再读回
+  let saved = {};
+  const run = (a, k) => { saved = JSON.parse(JSON.stringify(setKey(saved, a, k))); return keyMap(saved); };
+  assert.equal(actionForKey(run('bow', 'g'), 'g'), 'bow');
+  assert.equal(actionForKey(run('incense', 'g'), 'g'), 'incense');
+  let map = run('bow', 'g');
+  assert.equal(actionForKey(map, 'g'), 'bow');
+  assert.equal(map.incense, '1'); // 上香的自定义被删掉，回到默认键
+  assert.deepEqual(saved, { bow: 'g' });
+  // 抢默认键：鞠躬拿走 1，上香没有键；上香再拿回 1，鞠躬回到默认的 6
+  map = run('bow', '1');
+  assert.equal(actionForKey(map, '1'), 'bow'); assert.equal(map.incense, '');
+  map = run('incense', '1');
+  assert.equal(actionForKey(map, '1'), 'incense'); assert.equal(map.bow, '6');
+  // 刷新后（重新读同一份存档）结果一样
+  assert.deepEqual(keyMap(JSON.parse(JSON.stringify(saved))), map);
+});
+
+test('只处理一次明确的按键：长按自动重复、输入法组合中都不算', () => {
+  assert.equal(singlePress({ key: '6', repeat: false, isComposing: false, keyCode: 54 }), true);
+  assert.equal(singlePress({ key: '6', repeat: true, isComposing: false, keyCode: 54 }), false);
+  assert.equal(singlePress({ key: 'Enter', repeat: false, isComposing: true, keyCode: 13 }), false);
+  assert.equal(singlePress({ key: 'Process', repeat: false, isComposing: false, keyCode: 229 }), false); // 旧版 Safari 的输入法按键
 });
 
 test('新词条齐全：每种语言都有每个命令的别名', () => {
