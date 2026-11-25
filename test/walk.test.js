@@ -46,3 +46,16 @@ test('追人走到一半取消（Esc / 点地面）：停下，到了也不会�
     assert.equal(lit, 1);
   } finally { mock.timers.reset(); }
 });
+
+test('服务器拒绝某一步（no:move）：只改此刻的位置，目的地不动，接着走向原来的目的地（#70 评审）', async () => {
+  const { afterReject } = await import('../public/walk.js');
+  const { posAt } = await import('../shared/room.js');
+  const p = { x: 0, z: 10, dx: 0, dz: 0, mt: 1000 };
+  afterReject(p, { t: 'no', a: 'move', reason: 'rate', x: 0, z: 8 }, 2000);
+  assert.deepEqual([p.x, p.z, p.dx, p.dz, p.mt], [0, 8, 0, 0, 2000], '位置改成服务器认为的，目的地照旧');
+  assert.ok(posAt(p, 2500).z < 8, '之后照样往原来的目的地走');
+  const q = { x: 1, z: 1, dx: 2, dz: 2, mt: 5 };
+  afterReject(q, { t: 'no', a: 'move', reason: 'blocked' }, 9); // 没带位置就不动
+  assert.deepEqual([q.x, q.z, q.mt], [1, 1, 5]);
+  afterReject(null, { x: 1, z: 1 }, 0); // 没有这个人也不出错
+});
