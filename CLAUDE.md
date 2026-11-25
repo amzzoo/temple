@@ -17,7 +17,7 @@
 ## 目录
 
 ```
-shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（可走多边形、障碍、物件）、走速、名字表大小
+shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（可走多边形、障碍、物件）、走速、名字表大小；参数开关 FLAGS
 shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
@@ -25,6 +25,8 @@ server/store.js      原子存档（临时文件 + rename），坏文件改名�
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
 public/app.js        连线、界面、动作（诚实原则写在文件开头）
 public/scene.js      Canvas 画面：缓存层 + 光晕贴图 + 帧率上限（平时 30，静坐 10）
+public/scene3d/      3D 画面（参数开关 ?scene=3d，#30）：three.js，地图从 WORLD 生成，和 scene.js 同样的接口。只依赖 shared/ 和 vendor/
+public/vendor/       第三方程序原样复制（three.js 0.187.0，MIT），测试检查 SHA-256
 public/audio.js      Web Audio 合成的所有声音
 public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送

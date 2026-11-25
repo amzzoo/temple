@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room } from '../shared/room.js';
@@ -49,6 +50,9 @@ const ROUTES = {
   '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
+  // 3D 画面（参数开关 ?scene=3d，#30）
+  '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js',
+  '/vendor/three.module.js': 'public/vendor/three.module.js', '/vendor/three.core.js': 'public/vendor/three.core.js',
 };
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -56,14 +60,18 @@ const SECURITY = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
+// 启动时也先压缩好（gzip）：three.js 原样有 2 MB，压缩后约 420 KB。浏览器说能收 gzip 才给压缩版
 function loadFiles() {
   const files = {};
   for (const [url, rel] of Object.entries(ROUTES)) {
     const body = fs.readFileSync(path.join(ROOT, rel));
-    files[url] = { body, type: TYPES[path.extname(rel)], etag: '"' + crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16) + '"' };
+    const tag = crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16);
+    const gz = body.length > 1024 ? zlib.gzipSync(body, { level: 9 }) : null;
+    files[url] = { body, type: TYPES[path.extname(rel)], etag: `"${tag}"`, gz: gz && gz.length < body.length ? gz : null, gzEtag: `"${tag}-gz"` };
   }
   return files;
 }
+const acceptsGzip = (req) => /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
 
 // ---------- 启动 ----------
 export function start(opts = {}) {
@@ -98,9 +106,11 @@ export function start(opts = {}) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
       if (!f) { res.writeHead(404, SECURITY); return res.end('not found'); }
-      if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, { ETag: f.etag, ...SECURITY }); return res.end(); }
-      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: f.etag, ...SECURITY });
-      res.end(req.method === 'HEAD' ? undefined : f.body);
+      const gz = f.gz && acceptsGzip(req), etag = gz ? f.gzEtag : f.etag;
+      const vary = f.gz ? { Vary: 'Accept-Encoding' } : {};
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, ...vary, ...SECURITY }); return res.end(); }
+      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: etag, ...vary, ...(gz ? { 'Content-Encoding': 'gzip' } : {}), ...SECURITY });
+      res.end(req.method === 'HEAD' ? undefined : gz ? f.gz : f.body);
     } catch (e) {
       console.error('[http]', e.message);
       try { res.writeHead(400); res.end(); } catch { /* 已经关闭 */ }

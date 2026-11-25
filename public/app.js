@@ -1,7 +1,7 @@
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每个人都对应一个真实连线；演示模式只能显式打开，并一直显示横幅。
 //           ② 连不上时不画别人、不显示人数。③ 所有"成功"提示都等服务器确认后才出现。
-import { PROTOCOL, ACTIONS, SEATS } from './shared/rules.js';
+import { PROTOCOL, ACTIONS, SEATS, FLAGS } from './shared/rules.js';
 import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js';
 import { Sound } from './audio.js';
 import { createScene } from './scene.js';
@@ -41,9 +41,12 @@ function shichen(h) {
 
 const Sel = { p: null };
 const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0 };
-const scene = createScene($('#scene'), {
+// 参数开关 scene3d（#30，登记在 rules.FLAGS）：旧代码里唯一的入口。网址没有 ?scene=3d（或浏览器不支持 WebGL）时，和原来完全一样用 2D 画面。
+const make3d = FLAGS.scene3d && qp.get('scene') === '3d' ? await import('./scene3d/index.js').then((m) => (m.webglOK() ? m.createScene3D : null), () => null) : null;
+const scene = (make3d || createScene)($('#scene'), {
   S, hour: hourNow, label: (k) => t(k), selected: () => Sel.p, lowPower,
   fps: () => (Med.on ? 10 : 30),
+  walkTo: (p) => walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }), // 只有 3D 用
 });
 const canAct = () => S.status === 'live' || S.status === 'demo';
 
