@@ -1,15 +1,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import * as nodeModule from 'node:module';
+import './_browser-paths.js';
 import { walkable } from '../shared/room.js';
-
-// 浏览器里 public/*.js 用 './shared/…' 取共享规则（服务器的固定路由把它对应到 shared/）。测试里照样对应过去。
-const toShared = (s, parentURL) => (s.startsWith('./shared/') && parentURL?.includes('/public/') ? new URL('../shared/' + s.slice(9), parentURL).href : s);
-if (nodeModule.registerHooks) nodeModule.registerHooks({ resolve: (s, c, next) => next(toShared(s, c.parentURL), c) });
-else nodeModule.register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) {
-  if (s.startsWith('./shared/') && c.parentURL && c.parentURL.includes('/public/')) return next(new URL('../shared/' + s.slice(9), c.parentURL).href, c);
-  return next(s, c);
-}`));
 
 test('演示模式：模拟访客守同样的规则——一段一段走过去，到了才上香、敲钟、点灯', async () => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 10, 24, 12) });

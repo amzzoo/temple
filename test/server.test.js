@@ -63,7 +63,7 @@ test('固定路由：网页和共享规则可以取到，带安全标头；/heal
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/app.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
+  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/commands.js', '/app.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
   const h = await fetch(`http://127.0.0.1:${port}/health`, { headers: { 'X-Forwarded-For': '1.2.3.4' } });
   assert.equal(h.status, 404);
 });
