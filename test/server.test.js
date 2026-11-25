@@ -278,16 +278,32 @@ test('/health：事件循环延迟、每秒收发消息数、发出字节数、�
     assert.ok(h.memMB.rss > 0 && h.memMB.heap > 0);
     assert.equal(h.slowKickedTotal, 0);
     assert.equal(h.connections, 1);
-    assert.equal(h.seats, 50); // 没设 LOADTEST_SEATS 就是规则的 50
+    assert.equal(h.seats, 50); // 不是压测模式，座位就是规则的 50
+    assert.equal(h.loadtest, false);
     a.ws.close();
   } finally { await s.stop(); port = saved; }
 });
 
-test('LOADTEST_SEATS 只在压测时放宽座位数；默认照规则', async () => {
-  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-s-')), LOADTEST_SEATS: '60' });
+test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时文件夹；正式环境的设定下拒绝启动', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-s-'));
+  const plain = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST_SEATS: '60' });
+  await new Promise((r) => plain.server.once('listening', r));
+  assert.equal(plain.room.seats, 50); // 没有 LOADTEST=1：LOADTEST_SEATS 不起作用
+  await plain.stop();
+  const before = fs.readdirSync(dir).map((n) => n + ':' + fs.statSync(path.join(dir, n)).mtimeMs).sort();
+
+  const s = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST: '1', LOADTEST_SEATS: '60' });
   await new Promise((r) => s.server.once('listening', r));
-  assert.equal(s.room.seats, 60);
-  await s.stop();
+  const saved = port; port = s.server.address().port;
+  try {
+    assert.equal(s.room.seats, 60);
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).loadtest, true);
+    const a = client(); await a.next((m) => m.t === 'snapshot'); a.ws.close(); // 有人进出，会存档
+  } finally { await s.stop(); port = saved; }
+  const after = fs.readdirSync(dir).map((n) => n + ':' + fs.statSync(path.join(dir, n)).mtimeMs).sort();
+  assert.deepEqual(after, before, '压测模式不碰 DATA_DIR');
+
+  assert.throws(() => start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', LOADTEST: '1', ALLOWED_ORIGINS: 'https://a.example' }), /ALLOWED_ORIGINS/);
   assert.equal(app.room.seats, 50);
 });
 

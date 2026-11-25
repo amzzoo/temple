@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room } from '../shared/room.js';
@@ -76,18 +77,23 @@ export function start(opts = {}) {
   const HOST = env.HOST || '127.0.0.1';
   const MAX_PER_IP = parseInt(env.MAX_PER_IP || '10', 10);
   const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const DATA_DIR = env.DATA_DIR || path.join(ROOT, 'data');
+  // 压测模式（LOADTEST=1）：只给本机压测用。座位数可以放宽（LOADTEST_SEATS），存档写进新的临时文件夹，不碰正式存档。
+  // 设了 ALLOWED_ORIGINS（正式环境的设定）就拒绝启动；不在压测模式时 LOADTEST_SEATS 不起作用。这些提示不受 QUIET 影响。
+  const LOADTEST = env.LOADTEST === '1';
+  if (LOADTEST && ORIGINS.length) throw new Error('[压测] LOADTEST=1 不能和 ALLOWED_ORIGINS 一起用（那是正式环境的设定）');
+  if (!LOADTEST && env.LOADTEST_SEATS) console.error('[压测] 没有 LOADTEST=1，LOADTEST_SEATS 不起作用，座位数照规则');
+  const DATA_DIR = LOADTEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-loadtest-')) : env.DATA_DIR || path.join(ROOT, 'data');
   // QUIET：不往标准输出写（测试用。Node 22 的测试执行器和测试进程共用标准输出，服务器的日志会把它的消息弄乱）
-  const log = env.QUIET ? () => {} : (...a) => console.log(...a), warn = env.QUIET ? () => {} : (...a) => console.warn(...a);
+  const log = env.QUIET ? () => {} : (...a) => console.log(...a);
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
   const NEAR_K = int(env.NEAR_K, NEAR.k), NEAR_K_EXIT = int(env.NEAR_K_EXIT, NEAR.exit), NEAR_MAX = int(env.NEAR_MAX, NEAR.max);
   const INTEREST_MS = int(env.INTEREST_MS, NEAR.everyMs), GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
 
   const files = loadFiles();
   const store = createStore(DATA_DIR);
-  // 座位数（= 同时在寺最多人数）照规则是 SEATS。LOADTEST_SEATS 只给本机压测用，正式环境不要设。
-  const seats = int(env.LOADTEST_SEATS, SEATS);
-  if (seats !== SEATS) warn(`[压测] LOADTEST_SEATS=${seats}：座位数不是规则的 ${SEATS}。正式环境不要设这个变量。`);
+  // 座位数（= 同时在寺最多人数）照规则是 SEATS；只有压测模式可以改
+  const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : SEATS;
+  if (LOADTEST) console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`);
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS) });
   const room = new Room({ seats });
   room.restore(store.load());
@@ -106,7 +112,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!isLoopback(req.socket.remoteAddress) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, seats, beads: room.beads })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, seats, loadtest: LOADTEST, beads: room.beads })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
