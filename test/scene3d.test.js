@@ -135,3 +135,23 @@ test('时辰（#30）：天色和光线跟着钟点渐变，过了午夜接得�
   assert.ok(d12.y > d6.y && d12.y > d18.y, '中午最高');
   for (const d of [d6, d12, d18, dn]) { assert.ok(d.y > 0); assert.ok(Math.abs(Math.hypot(d.x, d.y, d.z) - 1) < 1e-9); }
 });
+
+test('动作的姿势（#30）：有动画长度的动作都有姿势；一开始和结束都站直；三拜真的拜三次；鞠躬比合掌深', async () => {
+  const { poseAt } = await import('../public/scene3d/anim.js');
+  const { ACTIONS } = await import('../shared/rules.js');
+  for (const [a, r] of Object.entries(ACTIONS)) {
+    if (!r.dur) continue;
+    const anim = { type: a, t0: 1000, dur: r.dur };
+    assert.ok(poseAt(anim, 1000 + r.dur * 0.25), `${a} 进行中要有姿势`);
+    assert.equal(poseAt(anim, 999), null, `${a} 还没开始`);
+    assert.equal(poseAt(anim, 1000 + r.dur), null, `${a} 结束了就站直`);
+    const end = poseAt(anim, 1000 + r.dur * 0.999); assert.ok(Math.abs(end.tilt) < 0.15 && end.drop < 0.05, `${a} 快结束时差不多站直了`);
+  }
+  assert.equal(poseAt(null, 0), null);
+  // 三拜：在 1/6、3/6、5/6 的地方各低一次，中间起身
+  const w = { type: 'worship', t0: 0, dur: 6000 };
+  for (const k of [1, 3, 5]) assert.ok(poseAt(w, 6000 * k / 6).tilt > 1, `第 ${(k + 1) / 2} 拜`);
+  for (const k of [2, 4]) assert.ok(poseAt(w, 6000 * k / 6).tilt < 0.05, '拜完起身');
+  const peak = (type, dur) => poseAt({ type, t0: 0, dur }, dur / 2).tilt;
+  assert.ok(peak('bow', 1900) > peak('gassho', 2500) * 2, '鞠躬比合掌深');
+});

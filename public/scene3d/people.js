@@ -7,6 +7,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { posAt } from '../shared/room.js';
 import { facing } from './geom.js';
 import { part, merge } from './build.js';
+import { poseAt } from './anim.js';
 
 export const MONK = {
   robe: 0xc8873a,      // 僧袍（大家都一样）
@@ -40,6 +41,20 @@ export function monkGeometry(sitting = false) {
 
 const FADE_MS = 1500; // 离开时淡出多久（和 app.js 删掉这个人的时间一样）
 
+// 动作的姿势（anim.js）：以脚为轴往前倾、往下低。先转身（y）再前倾（x），所以旋转顺序是 YXZ。
+// 鞠躬时转向对象：回传要面向的角度（不鞠躬、或对象不在画面上就是 null）
+export function applyPose(mesh, p, pnow, S, now) {
+  mesh.rotation.order = 'YXZ';
+  const pose = poseAt(p.anim, pnow);
+  mesh.rotation.x = pose ? pose.tilt : 0;
+  mesh.position.y = pose ? -pose.drop : 0;
+  if (pose && p.anim.type === 'bow' && p.anim.to) {
+    const q = S.people.get(p.anim.to);
+    if (q) { const a = posAt(p, now), b = posAt(q, now); if (Math.hypot(b.x - a.x, b.z - a.z) > 0.05) return facing(b.x - a.x, b.z - a.z); }
+  }
+  return null;
+}
+
 // 管理画面上的每一个人（不含自己：自己在 index.js 里，因为镜头和右键转身要跟着自己）
 export function createPeople(scene, S) {
   const geo = { stand: monkGeometry(false), sit: monkGeometry(true) };
@@ -70,8 +85,10 @@ export function createPeople(scene, S) {
       const e = meshFor(id);
       const c = posAt(p, now), ex = p.dx - c.x, ez = p.dz - c.z;
       if (Math.hypot(ex, ez) > 0.02) e.yaw = facing(ex, ez); // 走路时面向前方
-      let d = e.yaw - e.mesh.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.mesh.rotation.y += d * 0.25;
       e.mesh.position.set(c.x, 0, c.z);
+      const face = applyPose(e.mesh, p, pnow, S, now); // 动作的姿势；鞠躬时转向对象
+      if (face !== null) e.yaw = face;
+      let d = e.yaw - e.mesh.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.mesh.rotation.y += d * 0.25;
       const g = p.sitting ? geo.sit : geo.stand; if (e.mesh.geometry !== g) e.mesh.geometry = g;
       // 暂离：半透明；离开：淡出
       let op = p.away ? 0.35 : 1;

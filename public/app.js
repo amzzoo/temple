@@ -362,14 +362,14 @@ function addPerson(p, fresh) {
 function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) startAct(q, p.act.a, p.act.t0, p.act.to); }
 // 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
 const localT0 = (t0) => performance.now() - (typeof t0 === 'number' ? Math.max(0, Date.now() + S.offset - t0) : 0);
-// 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的；没有动画的动作（合掌、上香…）也会让旧动画停下。
+// 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的。
 function startAct(p, a, t0, to) { p.anim = animFor(a, p, S.people.get(to), localT0(t0)); }
-// 有动画的动作：三拜、鞠躬（3D 画面在 #30 后面的 PR 里画出来；其他动作的动画之后再加）。t0 是本地 performance 时间：后进来的人从正确的进度开始。
-// 鞠躬的对象不在画面上（例如在视野范围外）：照样鞠躬，只是不朝向谁。
+// 有动画长度（ACTIONS[a].dur）的动作都有动画：三拜、鞠躬、合掌、敲木鱼、上香、点灯、敲钟（姿势在 scene3d/anim.js）。
+// t0 是本地 performance 时间：后进来的人从正确的进度开始。鞠躬朝向对象（to）；对象不在画面上时照样鞠躬，只是不转身。
 function animFor(a, p, q, t0) {
-  if (a === 'worship') return { type: 'worship', t0, dur: ACTIONS.worship.dur };
-  if (a === 'bow') return { type: 'bow', t0, dur: ACTIONS.bow.dur, dir: q ? Math.sign(scene.seat(q).x - scene.seat(p).x) || 0 : 0 };
-  return null;
+  const dur = ACTIONS[a]?.dur;
+  if (!dur) return null;
+  return { type: a, t0, dur, to: q ? q.id : null };
 }
 const ofType = (a) => Object.prototype.hasOwnProperty.call(S.offerings, a);
 function handle(m) {
