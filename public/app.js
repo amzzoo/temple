@@ -306,9 +306,23 @@ function applyLang() {
 }
 
 // ---------- 收到消息 ----------
+// 快照和 ev:join 是权威的：人物的动画只看服务器给的 act，不沿用本地旧的（重连期间动作可能已经结束或换了）。
+// 先放人，动作等整份名单都放好了再恢复（restoreAct），免得鞠躬的对象还没加进来。
 function addPerson(p, fresh) {
   const old = S.people.get(p.id);
-  S.people.set(p.id, { ...p, mt: Date.now(), born: old && !fresh ? old.born : performance.now(), anim: old?.anim || null, leaving: 0 });
+  S.people.set(p.id, { ...p, mt: Date.now(), born: old && !fresh ? old.born : performance.now(), anim: null, leaving: 0 });
+}
+function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) startAct(q, p.act.a, p.act.t0, p.act.to); }
+// 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
+const localT0 = (t0) => performance.now() - (typeof t0 === 'number' ? Math.max(0, Date.now() + S.offset - t0) : 0);
+// 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的；2D 不画的动作（合掌、上香…）也会让旧动画停下。
+function startAct(p, a, t0, to) { p.anim = animFor(a, p, S.people.get(to), localT0(t0)); }
+// 2D 画面会画的动作：三拜、鞠躬（其他动作的动画在 3D 版做）。t0 是本地 performance 时间：后进来的人从正确的进度开始。
+// 鞠躬的对象不在画面上（例如在视野范围外）：照样鞠躬，只是不朝向谁。
+function animFor(a, p, q, t0) {
+  if (a === 'worship') return { type: 'worship', t0, dur: ACTIONS.worship.dur };
+  if (a === 'bow') return { type: 'bow', t0, dur: ACTIONS.bow.dur, dir: q ? Math.sign(scene.seat(q).x - scene.seat(p).x) || 0 : 0 };
+  return null;
 }
 const ofType = (a) => Object.prototype.hasOwnProperty.call(S.offerings, a);
 function handle(m) {
@@ -320,6 +334,7 @@ function handle(m) {
       const next = new Map(); for (const p of m.people) next.set(p.id, p);
       for (const id of known) if (!next.has(id)) S.people.delete(id);
       for (const p of m.people) addPerson(p, !known.has(p.id));
+      for (const p of m.people) restoreAct(p); // 只恢复画面，不重播声音、不再提示"有人向你鞠躬"
       S.offerings = { incense: [], lamp: [], ...m.offerings };
       S.beads = m.beads;
       Beads.pending += Beads.inflight; Beads.inflight = 0;
@@ -348,13 +363,16 @@ function handle(m) {
 }
 function ev(m) {
   const me = S.me, now = performance.now();
+  // 有动画时长的动作：这个人的当前动作换成它
+  if (ACTIONS[m.a]?.dur) { const p = S.people.get(m.by ?? m.item?.by); if (p) startAct(p, m.a, m.t0, m.to); }
   switch (m.a) {
-    case 'join': addPerson(m.p, true); break;
+    case 'join': addPerson(m.p, true); restoreAct(m.p); break;
     case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
       const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
       p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now();
+      p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了
       if (m.id === me) walker.onMove(m);
       break;
     }
@@ -362,14 +380,12 @@ function ev(m) {
     case 'expire': if (ofType(m.kind)) S.offerings[m.kind] = S.offerings[m.kind].filter((o) => o.id !== m.id); break;
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
     case 'worship': {
-      const p = S.people.get(m.by); if (p) p.anim = { type: 'worship', t0: now, dur: 6000 };
       if (m.by === me) [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
       break;
     }
     case 'bow': {
-      const p = S.people.get(m.by), q = S.people.get(m.to); if (!p || !q) break;
-      p.anim = { type: 'bow', t0: now, dur: 1900, dir: Math.sign(scene.seat(q).x - scene.seat(p).x) || 0 };
-      scene.arc(m.by, m.to);
+      // 对方或自己不在名单上也不能漏掉"有人向你鞠躬"的提示；弧线只在两人都在时画
+      if (S.people.has(m.by) && S.people.has(m.to)) scene.arc(m.by, m.to);
       if (m.by === me) Sound.soft();
       if (m.to === me) {
         if (m.back) { Sound.soft(); toast(t('bowed_back')); }
@@ -451,4 +467,4 @@ $('#enter').addEventListener('click', () => {
 });
 if (qp.has('enter')) { $('#intro').style.transition = 'none'; $('#intro').classList.add('gone'); scene.FX.entered = true; scene.FX.veil = 0; connect(); }
 applyLang();
-if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker }; // 只给测试用
+if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker, handle }; // 只给测试用
