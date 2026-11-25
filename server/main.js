@@ -81,6 +81,7 @@ export function start(opts = {}) {
   // 设了 ALLOWED_ORIGINS（正式环境的设定）就拒绝启动；不在压测模式时 LOADTEST_SEATS 不起作用。这些提示不受 QUIET 影响。
   const LOADTEST = env.LOADTEST === '1';
   if (LOADTEST && ORIGINS.length) throw new Error('[压测] LOADTEST=1 不能和 ALLOWED_ORIGINS 一起用（那是正式环境的设定）');
+  if (LOADTEST && !['127.0.0.1', '::1', 'localhost'].includes(HOST)) throw new Error(`[压测] LOADTEST=1 只能监听本机（HOST=127.0.0.1 / ::1 / localhost），现在是 ${HOST}`);
   if (!LOADTEST && env.LOADTEST_SEATS) console.error('[压测] 没有 LOADTEST=1，LOADTEST_SEATS 不起作用，座位数照规则');
   const DATA_DIR = LOADTEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-loadtest-')) : env.DATA_DIR || path.join(ROOT, 'data');
   // QUIET：不往标准输出写（测试用。Node 22 的测试执行器和测试进程共用标准输出，服务器的日志会把它的消息弄乱）

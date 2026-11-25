@@ -4,8 +4,10 @@
 //     压测模式：座位数可以放宽，存档写进新的临时文件夹，设了 ALLOWED_ORIGINS（正式环境）就拒绝启动。
 //   再跑：node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 //   脚本只连本机（127.0.0.1 / ::1 / localhost），而且先看 /health 确认服务器在压测模式，不是就不跑。
+//   /health 一定用 --url 的同一个主机和端口（不能另外指定），免得检查的是压测实例、连上的却是同机的正式实例。
+//   服务器的压测模式也只能监听本机。要在另一台机器上压，请用明确授权的 SSH 通道把端口转到本机（这时量到的也包含通道的开销）。
 //
-// 参数：--url ws://127.0.0.1:3000/ws  --health http://127.0.0.1:3000/health  --n 50  --minutes 3  --report 10
+// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10
 // 场景（按时间顺序，总长 --minutes 分钟）：
 //   前 50%  随机走动：每人平均每 5 秒选一个新目的地（不等上一段走完；没走完就改道，和真人点地面一样）
 //   接着 30% 全部挤到大殿前（每 3–8 秒换一个位置）
@@ -17,7 +19,12 @@
 //   发出 = 送出的请求；确认 = 收到自己的 ev；拒绝 = 收到 no（按原因分）；无回音 = 3 秒内两者都没有
 //   应收 = 发出那一刻，名单里有发出者的模拟访客（服务器按同一份名单转发），鞠躬再加上被鞠躬的人
 //   送达 = 应收的人 3 秒内收到；缺 = 应收却没收到；多 = 不在应收里却收到（名单刚好在变）
-//   送达延迟 p50 / p99 只算"送达"的样本；没有样本就写 N/A，不写 0。
+//   应收是脚本这边的估计，不是服务器实际的收件人，所以"缺"和"多"既不能证明丢了消息，也不能证明没丢。
+//   延迟分两种：实收 = 别人实际收到的全部（送达 + 多）；应收交集 = 只算"送达"。没有样本就写 N/A，不写 0。
+//   太晚 = 请求已经结算（3 秒后，或同一人发了下一个同样的动作）之后才收到的，对不上请求，单独记、不算延迟。
+// 移动：同一人同一时间只有一个等确认的 move（选了新目的地，也要等上一段有结果再发），所以每个 move 都只结算一次：
+//   发出 = 确认 + 拒绝 + 无回音（3 秒）+ 断线。
+// 结束时的退出码：数据不完整（有人没入寺、没恢复、意外断线、连线错误、连线超时）就是 1，否则 0。0 只表示数据完整，不表示通过验收。
 // 输出：服务器的 CPU、内存、事件循环延迟、每秒收发消息数（来自 /health），
 //       每人下行（应用层消息字节，不含 WebSocket / TLS 开销，不等于账单流量）、实际在线人数、每秒移动 / 动作次数。
 //       压测程序和服务器在同一台机器上时，压测程序自己也占 CPU，结果要一起看。
@@ -28,9 +35,10 @@ import { findPath, walkable, posAt } from '../shared/room.js';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, l) => (v.startsWith('--') ? [...a, [v.slice(2), l[i + 1]]] : a), []));
 const URL_WS = args.url || 'ws://127.0.0.1:3000/ws';
-const URL_HEALTH = args.health || URL_WS.replace(/^ws/, 'http').replace(/\/ws$/, '/health');
+if (args.health) { console.error('--health 已经拿掉：/health 一定用 --url 的同一个主机和端口。'); process.exit(2); }
+const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:'; u.pathname = '/health'; u.search = ''; return u.href; } catch { return ''; } })();
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
-const SPEED = 2.4, ACK_MS = 3000;
+const SPEED = 2.4, ACK_MS = 3000, CONNECT_MS = 10_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const [X0, X1] = [Math.min(...WORLD.walk.map((p) => p[0])), Math.max(...WORLD.walk.map((p) => p[0]))];
@@ -40,9 +48,10 @@ const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
 let phase = 'walk';
 const ACTS = ['gassho', 'bow'];
-const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, lat: [] });
-const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, full: 0, act: { gassho: fresh(), bow: fresh() }, move: { sent: 0, ok: 0, no: {}, silent: 0, picks: 0 } };
-const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: { sent: 0, ok: 0, no: {}, silent: 0, picks: 0 } }); // 每个报告窗口的计数
+const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, lat: [], latAll: [] });
+const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
+const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove() };
+const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove() }); // 每个报告窗口的计数
 let win = newWindow();
 const count = (f) => { f(stats); f(win); };
 
@@ -67,12 +76,17 @@ class Bot {
     return new Promise((resolve) => {
       const ws = (this.ws = new WebSocket(URL_WS, { headers: { 'X-Forwarded-For': this.ip } }));
       this.ready = false; this.gotBye = false; this.closing = false;
+      let settled = false;
+      const finish = (ok) => { if (settled) return; settled = true; clearTimeout(timer); resolve(ok); };
+      // CONNECT_MS 内没收到 snapshot（也没断开）：算连线超时，关掉这条连线
+      const timer = setTimeout(() => { if (settled) return; stats.timeouts++; finish(false); this.closing = true; ws.terminate(); }, CONNECT_MS);
       ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: this.token })));
-      ws.on('error', () => { stats.errors++; resolve(false); });
+      ws.on('error', () => { stats.errors++; finish(false); });
       ws.on('close', () => {
+        if (this.ws !== ws) return finish(false); // 已经换成新连线了，旧连线的关闭不影响现在的状态
         // 不是自己关的、也没收到 bye：服务器直接断开（太慢、心跳超时……），单独记
         if (this.ready && !this.closing && !this.gotBye) stats.closes++;
-        this.ready = false; this.walkGen++; resolve(false);
+        this.ready = false; this.walkGen++; this.moveWait?.done('lost'); finish(false);
       });
       ws.on('message', (data) => {
         stats.bytesIn += data.length; stats.msgsIn++;
@@ -81,7 +95,7 @@ class Bot {
           this.me = m.you; byPerson.set(this.me, this); this.people.clear();
           for (const p of m.people) this.people.set(p.id, { ...p });
           const me = this.people.get(this.me); this.seat = me.seat; this.name = me.n;
-          this.ready = true; resolve(true);
+          this.ready = true; finish(true);
         } else if (m.t === 'bye') { this.gotBye = true; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
         else if (m.t === 'ev') this.onEv(m);
         else if (m.t === 'no') this.onNo(m);
@@ -96,10 +110,12 @@ class Bot {
       const p = this.people.get(m.id); if (p) { const c = posAt(p, now); Object.assign(p, { x: c.x, z: c.z, dx: m.x, dz: m.z, mt: now }); }
       if (m.id === this.me && this.moveWait && Math.abs(m.x - this.moveWait.x) < 0.02 && Math.abs(m.z - this.moveWait.z) < 0.02) this.moveWait.done('ok');
     } else if (ACTS.includes(m.a)) {
-      const r = reqs.get(m.by + ':' + m.a); if (!r || r.done) return;
-      if (m.by === this.me) { r.own = true; count((s) => s.act[m.a].ok++); }
-      else if (r.expect.has(this.me) && !r.got.has(this.me)) { r.got.add(this.me); count((s) => { s.act[m.a].got++; s.act[m.a].lat.push(now - r.t); }); }
-      else count((s) => s.act[m.a].extra++);
+      const r = reqs.get(m.by + ':' + m.a);
+      if (!r || r.done) { count((s) => s.act[m.a].late++); return; } // 对不上还没结算的请求
+      if (m.by === this.me) { r.own = true; count((s) => s.act[m.a].ok++); return; }
+      const d = now - r.t;
+      if (r.expect.has(this.me) && !r.got.has(this.me)) { r.got.add(this.me); count((s) => { s.act[m.a].got++; s.act[m.a].lat.push(d); s.act[m.a].latAll.push(d); }); }
+      else count((s) => { s.act[m.a].extra++; s.act[m.a].latAll.push(d); });
     }
   }
   onNo(m) {
@@ -124,25 +140,26 @@ class Bot {
     if (this.send({ t: 'do', a, ...(to ? { to } : {}) })) count((s) => { s.act[a].sent++; s.act[a].expect += expect.size; });
   }
   // 和真人一样：寻路拆段，一段一段发 move，等服务器确认这一段（目的地对得上）再走；被拒绝或 3 秒没回音就放弃这条路。
-  // 选了新目的地就取消还没走完的（walkGen 变了）。
+  // 选了新目的地就放弃还没走完的路（walkGen 变了），但还在等确认的那个 move 要先有结果，才发新的：
+  // 同一时间只有一个等确认的 move，no:move（不带目的地）就不会结算到别的请求上。
   async walkTo(target) {
     const gen = ++this.walkGen;
-    const from = this.here(); if (!from || !target) return;
+    while (this.moveWait) await this.moveWait.p; // 等上一个 move 有结果
+    const from = this.here(); if (!from || !target || gen !== this.walkGen) return;
     const legs = findPath(from, target); if (!legs) return;
     for (const leg of legs) {
       if (gen !== this.walkGen || !this.ready) return;
-      const a = this.here();
-      const res = await new Promise((resolve) => {
-        const timer = setTimeout(() => done('silent'), ACK_MS);
-        const done = (why, reason) => { clearTimeout(timer); if (this.moveWait === w) this.moveWait = null; resolve({ why, reason }); };
-        const w = { x: leg.x, z: leg.z, done };
-        this.moveWait?.done('cancel'); this.moveWait = w;
-        if (this.send({ t: 'move', x: leg.x, z: leg.z })) count((s) => s.move.sent++); else done('cancel');
+      const a = this.here(); if (!a) return;
+      const w = { x: leg.x, z: leg.z };
+      w.p = new Promise((resolve) => {
+        const timer = setTimeout(() => w.done('silent'), ACK_MS);
+        w.done = (why, reason) => { clearTimeout(timer); if (this.moveWait === w) this.moveWait = null; resolve({ why, reason }); };
       });
+      if (!this.send({ t: 'move', x: leg.x, z: leg.z })) return;
+      this.moveWait = w; count((s) => s.move.sent++);
+      const res = await w.p;
       if (res.why === 'ok') count((s) => s.move.ok++);
-      else if (res.why === 'no') { count((s) => bump(s.move.no, res.reason)); return; }
-      else if (res.why === 'silent') { count((s) => s.move.silent++); return; }
-      else return;
+      else { count((s) => (res.why === 'no' ? bump(s.move.no, res.reason) : s.move[res.why]++)); return; } // silent / lost
       await sleep((Math.hypot(leg.x - a.x, leg.z - a.z) / SPEED) * 1000 + 50);
     }
   }
@@ -178,8 +195,11 @@ const isLocal = (u) => { try { return ['127.0.0.1', '[::1]', 'localhost'].includ
 const fmtNo = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join('、') || '0';
 function fmtAct(a, w) {
   const s = w.act[a];
-  return `${a}：发 ${s.sent} 确认 ${s.ok} 拒绝 ${fmtNo(s.no)} 无回音 ${s.silent}；应收 ${s.expect} 送达 ${s.got} 缺 ${s.miss} 多 ${s.extra}；延迟 p50 ${pct(s.lat, 50)} / p99 ${pct(s.lat, 99)} ms（${s.lat.length} 个样本）`;
+  return `${a}：发 ${s.sent} 确认 ${s.ok} 拒绝 ${fmtNo(s.no)} 无回音 ${s.silent}；` +
+    `实收延迟 p50 ${pct(s.latAll, 50)} / p99 ${pct(s.latAll, 99)} ms（${s.latAll.length} 次）；` +
+    `应收（估计）${s.expect} 送达 ${s.got} 缺 ${s.miss} 多 ${s.extra} 太晚 ${s.late}；应收交集延迟 p50 ${pct(s.lat, 50)} / p99 ${pct(s.lat, 99)} ms`;
 }
+const fmtMove = (m, sec) => `移动：选目的地 ${sec ? (m.picks / sec).toFixed(1) + '/s' : m.picks} 发 ${sec ? (m.sent / sec).toFixed(1) + '/s' : m.sent} 确认 ${m.ok} 拒绝 ${fmtNo(m.no)} 无回音 ${m.silent} 断线 ${m.lost}`;
 
 async function main() {
   if (!isLocal(URL_WS) || !isLocal(URL_HEALTH)) { console.error('只能对本机的服务器压测（127.0.0.1 / ::1 / localhost）。'); process.exit(2); }
@@ -193,7 +213,8 @@ async function main() {
   for (let i = 0; i < N; i++) bots.push(new Bot(i));
   const t0 = Date.now();
   for (let i = 0; i < N; i += 20) await Promise.all(bots.slice(i, i + 20).map((b) => b.connect())); // 每批 20 人
-  console.log(`入寺：${bots.filter((b) => b.ready).length}/${N} 人，用了 ${Date.now() - t0} 毫秒${stats.full ? `（${stats.full} 人被拒：寺中已满）` : ''}`);
+  const entered = bots.filter((b) => b.ready).length;
+  console.log(`入寺：${entered}/${N} 人，用了 ${Date.now() - t0} 毫秒${stats.full ? `（${stats.full} 人被拒：寺中已满）` : ''}${stats.timeouts ? `（${stats.timeouts} 人连线超时）` : ''}`);
 
   const total = MINUTES * 60_000, start = Date.now(), until = start + total * 0.8;
   win = newWindow();
@@ -212,7 +233,7 @@ async function main() {
       `${Math.round((now - start) / 1000)}s ${phase} 在线 ${online}`,
       h ? `CPU ${h.cpuPct}%  内存 ${h.memMB?.rss} MB  事件循环 p50 ${h.loopMs?.p50} / p99 ${h.loopMs?.p99} / max ${h.loopMs?.max} ms  收 ${h.msgsInPerSec}/s  发 ${h.msgsOutPerSec}/s  ${(h.bytesOutPerSec / 1024).toFixed(1)} KB/s  在场 ${h.present}  太慢被断 ${h.slowKickedTotal}` : '（取不到 /health）',
       `每人下行 ${(perPerson / 1024).toFixed(2)} KB/s`,
-      `移动：选目的地 ${(w.move.picks / sec).toFixed(1)}/s 发 ${(w.move.sent / sec).toFixed(1)}/s 确认 ${w.move.ok} 拒绝 ${fmtNo(w.move.no)} 无回音 ${w.move.silent}`,
+      fmtMove(w.move, sec),
       ...ACTS.map((a) => fmtAct(a, w)),
     ].join(' | '));
   }, REPORT_S * 1000);
@@ -235,9 +256,18 @@ async function main() {
   for (const r of reqs.values()) settle(r);
   console.log('—— 全程合计');
   for (const a of ACTS) console.log('  ' + fmtAct(a, stats));
-  console.log(`  移动：选目的地 ${stats.move.picks} 发 ${stats.move.sent} 确认 ${stats.move.ok} 拒绝 ${fmtNo(stats.move.no)} 无回音 ${stats.move.silent}`);
-  console.log(`  断开原因（bye）：${JSON.stringify(stats.byes)}  没有 bye 的意外断线：${stats.closes}  连线错误：${stats.errors}`);
+  console.log('  ' + fmtMove(stats.move));
+  console.log(`  断开原因（bye）：${JSON.stringify(stats.byes)}  没有 bye 的意外断线：${stats.closes}  连线错误：${stats.errors}  连线超时：${stats.timeouts}`);
+  // 数据完整才返回 0（0 不表示通过验收）
+  const bad = [];
+  if (entered < N) bad.push(`只有 ${entered}/${N} 人入寺`);
+  if (back.length < N) bad.push(`只有 ${back.length}/${N} 人重连恢复`);
+  if (same < back.length) bad.push(`${back.length - same} 人重连后座位或名字变了`);
+  if (stats.closes) bad.push(`${stats.closes} 次意外断线`);
+  if (stats.errors) bad.push(`${stats.errors} 次连线错误`);
+  if (stats.timeouts) bad.push(`${stats.timeouts} 次连线超时`);
+  console.log(bad.length ? `数据不完整：${bad.join('；')}（退出码 1）` : '数据完整（退出码 0；不表示通过验收）');
   for (const b of bots) { b.closing = true; b.ws.close(); }
-  setTimeout(() => process.exit(0), 500);
+  setTimeout(() => process.exit(bad.length ? 1 : 0), 500);
 }
 main();

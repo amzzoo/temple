@@ -304,6 +304,7 @@ test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时�
   assert.deepEqual(after, before, '压测模式不碰 DATA_DIR');
 
   assert.throws(() => start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', LOADTEST: '1', ALLOWED_ORIGINS: 'https://a.example' }), /ALLOWED_ORIGINS/);
+  for (const HOST of ['0.0.0.0', '::', '192.168.1.5']) assert.throws(() => start({ QUIET: '1', PORT: '0', HOST, LOADTEST: '1' }), /只能监听本机/, HOST);
   assert.equal(app.room.seats, 50);
 });
 
