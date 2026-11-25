@@ -6,6 +6,14 @@ import { findPath, approachPoint, nearObject, posAt } from './shared/room.js';
 const same = (a, b) => Math.abs(a.x - b.x) < 0.011 && Math.abs(a.z - b.z) < 0.011;
 
 // send(msg)：发给服务器；me()：自己的 person（x, z, dx, dz, mt 用本地时钟 Date.now()）
+// 服务器不接受某一步（no:move）：只改"此刻的位置"成服务器认为的位置，目的地（dx, dz）不动。
+// 服务器只是拒绝这一步，上一个接受过的目的地还在走（Room.move 拒绝时不改 dx/dz）；浏览器的 dx/dz 只在 ev:move 后才改，本来就和服务器一样。
+// posAt 会从这里接着走向原来的目的地，和服务器、别人看到的一致（#70 评审）。
+export function afterReject(p, m, now) {
+  if (!p || typeof m.x !== 'number' || typeof m.z !== 'number') return;
+  p.x = m.x; p.z = m.z; p.mt = now;
+}
+
 export function createWalker({ send, me }) {
   let job = null; // { legs, i, waiting, timer, then, fail }
   const here = () => { const p = me(); return p ? posAt(p, Date.now()) : null; };

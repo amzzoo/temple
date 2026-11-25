@@ -5,7 +5,8 @@ import { PROTOCOL, ACTIONS, SEATS } from './shared/rules.js';
 import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js';
 import { Sound } from './audio.js';
 import { createScene3D, createInert, webglOK } from './scene3d/index.js';
-import { createWalker } from './walk.js';
+import { createWalker, afterReject } from './walk.js';
+import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn } from './conn.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { posAt, approachPerson } from './shared/room.js';
@@ -276,6 +277,48 @@ addEventListener('keydown', (e) => {
   else { const a = actionForKey(Cmd.keys, e.key); if (a) { e.preventDefault(); Sound.init(); Act[a](); } }
 });
 
+// ---------- WASD / 方向键走路（#10、#27） ----------
+// 按着就往镜头的前后左右走；转镜头、快走到头时重新瞄准；放开就停。每次只是一个普通的 move（到这个方向上走得到的最远点），
+// 服务器照规则检查、确认了才动（诚实原则：画面只画服务器确认过的位置）。每秒最多约 3.5 次，服务器允许 4 次。
+const Steer = { held: new Set(), dir: null, last: 0, stopping: false, retryAt: 0 };
+const steerOn = (e) => (e.target === document.body || e.target === document.documentElement || e.target.id === 'scene') && scene.FX.entered && !document.querySelector('.ov.on') && !e.ctrlKey && !e.metaKey && !e.altKey;
+// 还在走吗：服务器确认过的目的地（dx, dz）离此刻的位置还有一段
+const moving = (me) => { const c = here(me); return Math.hypot(me.dx - c.x, me.dz - c.z) > 0.05; };
+// 停下：送 move 到原地。服务器确认前一直算"要停"（Steer.stopping），被限流拒绝就照 wait 再送（#70 评审）；
+// 服务器那边已经停了（目的地就是此刻的位置）就不用送
+function sendStop(now) {
+  const me = S.people.get(S.me);
+  if (!me || !moving(me)) { Steer.stopping = false; return; }
+  if (now - Steer.last < 280 || now < Steer.retryAt) return;
+  Steer.last = now; walker.stop();
+}
+function steer(force) {
+  const me = S.people.get(S.me);
+  if (!me || !canAct()) return;
+  const dir = steerDir(Steer.held, scene.camYaw()), now = performance.now();
+  if (!dir) { if (Steer.dir) { Steer.dir = null; Steer.stopping = true; } if (Steer.stopping) sendStop(now); return; } // 放开了：停在原地
+  const from = here(me);
+  const turned = !Steer.dir || Math.hypot(dir.x - Steer.dir.x, dir.z - Steer.dir.z) > 0.17; // 转了 10 度以上
+  const nearEnd = Math.hypot(me.dx - from.x, me.dz - from.z) < 1.5;                      // 快走到这一段的尽头
+  if (!force && !turned && !nearEnd && !Steer.stopping) return;
+  const to = farthest(from, dir);
+  if (!to || Math.hypot(to.x - from.x, to.z - from.z) < 0.3) { // 新的方向前面就是墙：停下，不要照原来的方向继续走（#70 评审）
+    Steer.dir = dir; Steer.stopping = true; sendStop(now); return;
+  }
+  if (now - Steer.last < 280) return;
+  Steer.last = now; Steer.dir = dir; Steer.stopping = false;
+  hidePop();
+  walker.to(to, null, () => {}); // 被拒绝（太快、走不过去）就停下，键还按着下一次会再试
+}
+setInterval(() => { if (Steer.held.size || Steer.dir || Steer.stopping) steer(false); }, 150);
+addEventListener('keydown', (e) => {
+  if (!STEER_KEYS[e.code] || !steerOn(e)) return;
+  e.preventDefault();
+  if (!Steer.held.has(e.code)) { Steer.held.add(e.code); steer(true); }
+});
+addEventListener('keyup', (e) => { if (Steer.held.delete(e.code)) steer(true); });
+addEventListener('blur', () => { if (Steer.held.size) { Steer.held.clear(); steer(true); } }); // 切走视窗：当成放开
+
 // ---------- 命令输入框：只接受 / 开头的动作命令。这里没有聊天：输入的文字从不发送给任何人 ----------
 const Cmd = {
   keys: keyMap(store.get('js_keys', {})),
@@ -409,7 +452,8 @@ function handle(m) {
     case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
     case 'no': {
       if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
-        const p = S.people.get(S.me); if (p && typeof m.x === 'number') { p.x = p.dx = m.x; p.z = p.dz = m.z; p.mt = Date.now(); }
+        afterReject(S.people.get(S.me), m, Date.now()); // 只改此刻的位置，服务器那边原来的目的地还在走（#70 评审）
+        if (Steer.stopping) Steer.retryAt = performance.now() + (m.wait || 300); // 停下被限流：照 wait 再送
         Med.standMove = null; // 静坐中那一步被拒绝：服务器上还在静坐，本地也照样静坐（#58）
         walker.onReject(m); break;
       }
