@@ -353,7 +353,7 @@ export function start(opts = {}) {
       if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
       clearTimeout(c.helloTimer);
       const me = r.person.id;
-      reindex(); interest.update([me], Date.now()); // 新来的人的名单直接放进快照
+      interest.place(me, room.where(me, room.now()), r.person.online); interest.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
       send(c, { ...room.snapshot(me, interest.visible(me)), cfg: toBrowser, rc: interest.counts }); // rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
       broadcast(r.events);
       // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：

@@ -24,7 +24,7 @@ export class Interest {
   constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3 }) {
     // 区域：[{ id, poly, box, door }]；rg：人 -> 第几个区域（-1 = 外面）；atDoor：人 -> 在第几个区域的门口（-1 = 不在）
     this.regions = Object.entries(regions).map(([id, r]) => ({ id, poly: r.poly, door: r.door, box: bbox(r.poly) }));
-    this.doorM = doorM; this.rg = new Map(); this.atDoor = new Map(); this.counts = {};
+    this.doorM = doorM; this.rg = new Map(); this.atDoor = new Map(); this.counts = Object.fromEntries(this.regions.map((r) => [r.id, 0])); this.cn = new Set(); // cn：算进区域人数的人
     this.pinDirty = new Set(); // 上次重算之后有新 pin 的观看者
     // 增量（#72）：index() 记下哪些格子有人动过（stamp：格子 -> 第几次 index）。观看者上次重算之后，
     // 他"算得到的范围"（reach.r：第 exit 名和留着的距离，取大的）里没有格子动过、也没有 pin，结果一定一样，就不重算。
@@ -61,13 +61,13 @@ export class Interest {
     for (const list of this.grid.values()) list.length = 0;
     this.pos = positions;
     if (this.regions.length) {
-      this.rg.clear(); this.atDoor.clear();
+      this.rg.clear(); this.atDoor.clear(); this.cn.clear();
       const counts = Object.fromEntries(this.regions.map((r) => [r.id, 0])), D2 = this.doorM ** 2;
       for (const [id, p] of positions) {
         let r = -1, d = -1;
         for (let i = 0; i < this.regions.length; i++) {
           const R = this.regions[i], [x0, x1, z0, z1] = R.box;
-          if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) { r = i; if (!counted || counted(id)) counts[R.id]++; }
+          if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) { r = i; if (!counted || counted(id)) { counts[R.id]++; this.cn.add(id); } }
           if (d < 0 && R.door && (p.x - R.door.x) ** 2 + (p.z - R.door.z) ** 2 <= D2) d = i;
         }
         this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d);
@@ -82,6 +82,32 @@ export class Interest {
       if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cz < z0) z0 = cz; if (cz > z1) z1 = cz;
     }
     this.bounds = positions.size ? { x0, x1, z0, z1 } : null;
+  }
+
+  // 只把一个人放进（或移到）现在的索引，不重建（#72 第十二次：每个 hello 都 index() 全部人，千人同时重连变成 O(N²)）。
+  // 别人的位置照旧是上一次 index() 的（最多晚一批重算的间隔），下一次 index() 照常全部重建、标记格子。
+  place(id, p, counted = true) {
+    this.reach.delete(id); // 他的名单一定要重算：同一个 token 换了连线、旧的还开着时，名单和 reach 还在，但位置可能变了（#121 Codex）
+    const old = this.pos.get(id);
+    if (old) { const l = this.grid.get(cellKey(Math.floor(old.x / this.cell), Math.floor(old.z / this.cell))); const i = l ? l.indexOf(id) : -1; if (i >= 0) l.splice(i, 1); }
+    this.pos.set(id, p);
+    const cx = Math.floor(p.x / this.cell), cz = Math.floor(p.z / this.cell), key = cellKey(cx, cz);
+    let list = this.grid.get(key); if (!list) this.grid.set(key, (list = []));
+    list.push(id);
+    const b = this.bounds;
+    this.bounds = b ? { x0: Math.min(b.x0, cx), x1: Math.max(b.x1, cx), z0: Math.min(b.z0, cz), z1: Math.max(b.z1, cz) } : { x0: cx, x1: cx, z0: cz, z1: cz };
+    if (!this.regions.length) return;
+    const was = this.rg.get(id) ?? -1;
+    if (was >= 0 && this.cn.has(id)) this.counts = { ...this.counts, [this.regions[was].id]: this.counts[this.regions[was].id] - 1 };
+    this.cn.delete(id); this.atDoor.delete(id);
+    let r = -1, d = -1; const D2 = this.doorM ** 2;
+    for (let i = 0; i < this.regions.length; i++) {
+      const R = this.regions[i], [x0, x1, z0, z1] = R.box;
+      if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) r = i;
+      if (d < 0 && R.door && (p.x - R.door.x) ** 2 + (p.z - R.door.z) ** 2 <= D2) d = i;
+    }
+    this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d);
+    if (r >= 0 && counted) { this.cn.add(id); this.counts = { ...this.counts, [this.regions[r].id]: (this.counts[this.regions[r].id] || 0) + 1 }; }
   }
 
   // 离 v 最近的 n 个人（不含 v），由近到远，距离完全准确；不够 n 个就全部。回传 [{id, d}]（测试用；update 用 near()）
