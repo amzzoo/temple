@@ -53,6 +53,16 @@ export function takeToken(bucket, now) {
 }
 
 const isLoopback = (a) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+// 内网 IPv4（10/8、172.16/12、192.168/16，含 ::ffff: 写法）。只给压测模式用：压测机经过内网直接连开发机，不走 SSH 通道（窗口 2 执行压测）
+export function isPrivate(a) {
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(a || ''));
+  if (!m) return false;
+  const [x, y] = [Number(m[1]), Number(m[2])];
+  if (m.slice(1).some((n) => Number(n) > 255)) return false;
+  return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168);
+}
+// 这个连线来的地方可以信 X-Forwarded-For、看 /health 吗：平常只有本机（Nginx）；压测模式再加内网（压测机）
+export const trusted = (remote, loadtest) => isLoopback(remote) || (loadtest && isPrivate(remote));
 
 // ---------- 静态文件：固定路由表，启动时读进内存 ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -109,11 +119,11 @@ export function start(opts = {}) {
   const PORT = parseInt(env.PORT || '3000', 10);
   const HOST = env.HOST || '127.0.0.1';
   const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  // 压测模式（LOADTEST=1）：只给本机压测用。座位数可以放宽（LOADTEST_SEATS），存档写进新的临时文件夹，不碰正式存档。
+  // 压测模式（LOADTEST=1）：只给压测用，只能监听本机或内网地址（压测机经过内网直接连）。座位数可以放宽（LOADTEST_SEATS），存档写进新的临时文件夹，不碰正式存档。
   // 设了 ALLOWED_ORIGINS（正式环境的设定）就拒绝启动；不在压测模式时 LOADTEST_SEATS 不起作用。这些提示不受 QUIET 影响。
   const LOADTEST = env.LOADTEST === '1';
   if (LOADTEST && ORIGINS.length) throw new Error('[压测] LOADTEST=1 不能和 ALLOWED_ORIGINS 一起用（那是正式环境的设定）');
-  if (LOADTEST && !['127.0.0.1', '::1', 'localhost'].includes(HOST)) throw new Error(`[压测] LOADTEST=1 只能监听本机（HOST=127.0.0.1 / ::1 / localhost），现在是 ${HOST}`);
+  if (LOADTEST && !['127.0.0.1', '::1', 'localhost'].includes(HOST) && !isPrivate(HOST)) throw new Error(`[压测] LOADTEST=1 只能监听本机或内网地址（127.0.0.1 / ::1 / localhost / 10.x / 172.16–31.x / 192.168.x），现在是 ${HOST}`);
   if (!LOADTEST && env.LOADTEST_SEATS) console.error('[压测] 没有 LOADTEST=1，LOADTEST_SEATS 不起作用，座位数照规则');
   const DATA_DIR = LOADTEST ? fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-loadtest-')) : env.DATA_DIR || path.join(ROOT, 'data');
   // QUIET：不往标准输出写（测试用。Node 22 的测试执行器和测试进程共用标准输出，服务器的日志会把它的消息弄乱）
@@ -169,7 +179,7 @@ export function start(opts = {}) {
       const q = raw.indexOf('?');
       const pathname = q < 0 ? raw : raw.slice(0, q); // 不做任何解码：只认路由表里的精确路径
       if (pathname === '/health') {
-        if (!isLoopback(req.socket.remoteAddress) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
+        if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, seats, loadtest: LOADTEST, beads: room.beads })));
       }
@@ -284,7 +294,7 @@ export function start(opts = {}) {
   function onConnection(ws, req) {
     const remote = req.socket.remoteAddress;
     const xf = req.headers['x-forwarded-for'];
-    const ip = ipKey(isLoopback(remote) && xf ? String(xf).split(',')[0].trim() : remote);
+    const ip = ipKey(trusted(remote, LOADTEST) && xf ? String(xf).split(',')[0].trim() : remote);
     const c = { ws, ip, person: null, alive: true, bucket: { tokens: MSG_BURST, at: Date.now() }, counted: false };
     all.add(c);
     ws.on('error', () => {});

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { start, ipKey, safeSend, BUFFER_LIMIT } from '../server/main.js';
+import { start, ipKey, safeSend, BUFFER_LIMIT, isPrivate, trusted } from '../server/main.js';
 import { PROTOCOL, WORLD, setWorld, SEATS } from '../shared/rules.js';
 import { COURTS } from '../shared/world.js';
 import { decode } from '../shared/wire.js';
@@ -328,7 +328,7 @@ test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时�
   assert.deepEqual(after, before, '压测模式不碰 DATA_DIR');
 
   assert.throws(() => start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', LOADTEST: '1', ALLOWED_ORIGINS: 'https://a.example' }), /ALLOWED_ORIGINS/);
-  for (const HOST of ['0.0.0.0', '::', '192.168.1.5']) assert.throws(() => start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST, LOADTEST: '1' }), /只能监听本机/, HOST);
+  for (const HOST of ['0.0.0.0', '::', '8.8.8.8', '172.32.0.1', 'example.com']) assert.throws(() => start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST, LOADTEST: '1' }), /只能监听本机或内网地址/, HOST);
   assert.equal(app.room.seats, SEATS);
 });
 
@@ -388,4 +388,13 @@ test('区域化（#75）：殿里、外面的人互相收不到动作；门口�
     await b.next((m) => m.t === 'ev' && m.a === 'join' && m.p.id === sa.you, 3000);
     await a.next((m) => m.t === 'ev' && m.a === 'join' && m.p.id === sb.you, 3000);
   } finally { for (const x of all) x.ws.close(); port = saved; await s.stop(); }
+});
+
+test('压测模式可以走内网：内网地址才算；平常只信本机（Nginx），压测模式再加内网（压测机）', () => {
+  for (const a of ['10.0.0.1', '172.16.0.1', '172.26.8.25', '172.31.255.255', '192.168.1.5', '::ffff:172.26.4.119']) assert.equal(isPrivate(a), true, a);
+  for (const a of ['127.0.0.1', '8.8.8.8', '172.15.0.1', '172.32.0.1', '192.169.0.1', '0.0.0.0', '::', '::1', '10.0.0.256', 'example.com', '', undefined]) assert.equal(isPrivate(a), false, String(a));
+  assert.equal(trusted('127.0.0.1', false), true);
+  assert.equal(trusted('172.26.4.119', false), false, '平常（正式服务）不信内网来的 X-Forwarded-For');
+  assert.equal(trusted('172.26.4.119', true), true, '压测模式信内网的压测机');
+  assert.equal(trusted('8.8.8.8', true), false, '公网一律不信');
 });
