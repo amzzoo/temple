@@ -82,6 +82,26 @@ test('线上格式：拆开后和原来的对象完全一样；放不进紧凑�
   assert.deepEqual(decode(ab, true), msgs);
 });
 
+test('线上格式：动作（合掌、鞠躬）用紧凑的记录 4，拆开和原来一样（#72 第十一次）', () => {
+  // 测试向量：类型 4、动作名 "bow"、by "ab"、t0 = 1000（f64）、旗标 3（有 to、back）、to "cd"
+  assert.equal(hex(record({ t: 'ev', a: 'bow', by: 'ab', t0: 1000, to: 'cd', back: true })), '04' + '03626f77' + '026162' + '408f400000000000' + '03' + '026364');
+  const msgs = [
+    { t: 'ev', a: 'gassho', by: 'k3j9x0aa', t0: 1764183000123 },
+    { t: 'ev', a: 'bow', by: 'k3j9x0aa', t0: 1764183000456, to: 'zz000001', back: false },
+    { t: 'ev', a: 'bow', by: 'a', t0: 0, to: 'b', back: true },
+    { t: 'ev', a: 'bow', by: 'a', t0: 1.5 },                 // t0 不是整数：JSON
+    { t: 'ev', a: 'bow', by: 'a', t0: 5, to: 'b' },          // 有 to 没有 back：JSON
+    { t: 'ev', a: 'incense', item: { id: 'x', at: 1 }, t0: 5 }, // 供奉物：JSON
+  ];
+  const recs = msgs.map((m) => record(m));
+  assert.deepEqual(recs.map((r) => r[0]), [REC.ACT, REC.ACT, REC.ACT, REC.JSON, REC.JSON, REC.JSON]);
+  assert.deepEqual(decode(concat(recs), true), msgs);
+  assert.ok(record(msgs[1]).length < JSON.stringify(msgs[1]).length / 2.5, `鞠躬 ${record(msgs[1]).length} 字节，JSON ${JSON.stringify(msgs[1]).length}`);
+  // 截断的动作记录丢掉，前面拆好的照样回传
+  const cut = record(msgs[1]);
+  assert.deepEqual(decode(concat([recs[0], cut.subarray(0, cut.length - 4)]), true), [msgs[0]]);
+});
+
 test('线上格式：文字消息照旧（bye）；坏的、截断的丢掉，前面拆好的照样回传', () => {
   assert.deepEqual(decode('{"t":"bye","reason":"version"}'), [{ t: 'bye', reason: 'version' }]);
   assert.deepEqual(decode(Buffer.from('{"t":"bye","reason":"full"}'), false), [{ t: 'bye', reason: 'full' }]);
