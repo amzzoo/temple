@@ -7,6 +7,8 @@
 //   max(stayX × 第 k 名的距离, 第 k 名的距离 + stayM 米)，就留着（粘性迟滞）。
 //   人挤在一起、大家都在走时，"第 60 名"和"第 70 名"只差几十公分，只按名次迟滞几乎没用；按距离留着，换人的次数少一半以上。
 // - 空位由近到远补到 k。名单的硬上限是 max（含 pin）。
+// - 放进名单的顺序：最近 core 人 → 还没到期的 pin → 前 exit 名里原来就在的 → 距离内原来就在的 → 补到 k。
+//   pin 排在粘性保留之前，已经接受的 pin 在到期前不会被挤掉（#89 Codex）。
 // - 用 cell 米的网格索引，从自己的格子一圈一圈往外找，找到够多的人就停，不两两比较所有人。
 // - pin(v, id, until)：在 until 之前强制让 v 看得到 id（例如 id 向 v 鞠躬，v 必须看得到是谁）。
 //   名单满了就不再 pin，这时被鞠躬的人照样收到鞠躬（只是名单上没有对方，画面不画弧线）。
@@ -98,15 +100,7 @@ export class Interest {
       const kk = Math.min(this.k, near.length);
       const dk = kk ? near[kk - 1].d : 0, keep = Math.max(this.stayX * dk, dk + this.stayM), keep2 = keep * keep;
       for (let i = 0; i < Math.min(this.core, near.length); i++) next.add(near[i].id); // 身边的人一定在
-      for (let i = 0; i < near.length && next.size < this.max; i++) if (cur.has(near[i].id)) next.add(near[i].id); // 还在前 exit 名
-      for (const id of cur) { // 离得不够远：留着
-        if (next.size >= this.max) break;
-        if (next.has(id)) continue;
-        const q = this.pos.get(id); if (!q) continue;
-        const ex = q.x - p.x, ez = q.z - p.z; if (ex * ex + ez * ez <= keep2) next.add(id);
-      }
-      for (let i = 0; i < near.length && next.size < this.k; i++) next.add(near[i].id); // 空位由近到远补到 k
-      // pin：新的优先；名单到了 max 就丢掉放不下的 pin（硬预算）
+      // pin：先放（排在粘性保留之前），已经接受的 pin 在到期前不会被挤掉（#89 Codex P2）。新的优先；名单到了 max 才丢掉放不下的
       const pins = this.pins.get(v);
       if (pins) {
         for (const [id, until] of [...pins].sort((a, b) => b[1] - a[1])) {
@@ -116,6 +110,14 @@ export class Interest {
           else pins.delete(id);
         }
       }
+      for (let i = 0; i < near.length && next.size < this.max; i++) if (cur.has(near[i].id)) next.add(near[i].id); // 还在前 exit 名
+      for (const id of cur) { // 离得不够远：留着
+        if (next.size >= this.max) break;
+        if (next.has(id)) continue;
+        const q = this.pos.get(id); if (!q) continue;
+        const ex = q.x - p.x, ez = q.z - p.z; if (ex * ex + ez * ez <= keep2) next.add(id);
+      }
+      for (let i = 0; i < near.length && next.size < this.k; i++) next.add(near[i].id); // 空位由近到远补到 k
       const enter = [], exit = [];
       for (const id of next) if (!cur.has(id)) { enter.push(id); this.watch(id, v, true); }
       for (const id of cur) if (!next.has(id)) { exit.push(id); this.watch(id, v, false); }

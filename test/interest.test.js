@@ -83,6 +83,29 @@ test('粘性迟滞：大家都在走时换人的次数比只按名次少（1,000
   assert.ok(sticky < rank * 0.6, `粘性 ${sticky} 次，只按名次 ${rank} 次`);
 });
 
+test('pin 排在粘性保留之前：附近越来越挤，向你鞠躬的人在 pinMs 内也一直看得到（#89 Codex P2）', () => {
+  // 观看者在原点；60 人在 1–3 米；鞠躬的人在 3.9 米；之后陆续进来 12、7、1 个更近的人
+  const pos = new Map([['me', { x: 0, z: 0 }]]);
+  const ring = (prefix, n, r0, r1) => { for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI + r0, r = r0 + ((r1 - r0) * i) / n; pos.set(prefix + i, { x: r * Math.cos(a), z: r * Math.sin(a) }); } };
+  ring('p', 60, 1, 3);
+  pos.set('bower', { x: 3.9, z: 0 });
+  const it = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, core: NEAR.core, stayX: NEAR.stayX, stayM: NEAR.stayM });
+  it.index(pos); it.update(['me'], 0);
+  it.force('me', 'bower', NEAR.pinMs);
+  assert.ok(it.sees('me', 'bower'));
+  let t = 0;
+  for (const [prefix, n, r0, r1] of [['a', 12, 0.5, 0.9], ['b', 7, 0.3, 0.45], ['c', 1, 0.2, 0.25]]) {
+    ring(prefix, n, r0, r1); t += 600;
+    it.index(pos); it.update(['me'], t);
+    assert.ok(it.sees('me', 'bower'), `进来 ${prefix} 之后（${t} ms）还要看得到鞠躬的人`);
+    assert.ok(it.visible('me').size <= NEAR.max);
+  }
+  it.index(pos); it.update(['me'], NEAR.pinMs - 1);
+  assert.ok(it.sees('me', 'bower'), '到期前一直在');
+  it.update(['me'], NEAR.pinMs + 1);
+  assert.ok(it.visible('me').size <= NEAR.max, '到期后照粘性规则，名单不超过 max');
+});
+
 test('用网格索引：算距离的次数远少于两两比较', () => {
   const pos = crowd(2000, 80, 80);
   const it = new Interest({ k: 60, exit: 70, cell: 2 });
