@@ -10,6 +10,7 @@
 // 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept
 // --scenario accept（ARCHITECTURE §11 的 1,000 人验收）：一半的人走到大殿里找个位置就不动了，另一半照下面的方式随机走动；
 //   全体每 30 秒鞠躬、合掌照旧；前 80% 的时间都是这样，最后断线重连。
+// --scenario regions（#75 区域化的验收）：六成走进大殿、两成平均分到各间讲堂，进去以后不动；两成在殿和讲堂外面随机走动。
 // --scenario walk（默认），按时间顺序，总长 --minutes 分钟：
 //   前 50%  随机走动：每人平均每 5 秒选一个新目的地（不等上一段走完；没走完就改道，和真人点地面一样）
 //   接着 30% 全部挤到大殿前（每 3–8 秒换一个位置）
@@ -42,7 +43,7 @@ if (args.health) { console.error('--health 已经拿掉：/health 一定用 --ur
 const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:'; u.pathname = '/health'; u.search = ''; return u.href; } catch { return ''; } })();
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
 const SCENARIO = args.scenario || 'walk';
-if (!['walk', 'accept'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk 或 accept`); process.exit(2); }
+if (!['walk', 'accept', 'regions'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept 或 regions`); process.exit(2); }
 const SPEED = 2.4, ACK_MS = 3000, CONNECT_MS = 10_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -51,11 +52,17 @@ let X0, X1, Z0, Z1, HALL;
 const fitWorld = () => { const xs = WORLD.walk.map((p) => p[0]), zs = WORLD.walk.map((p) => p[1]); [X0, X1, Z0, Z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; HALL = WORLD.zones?.hall; };
 fitWorld();
 // 全寺随机；zone 给了就在那个范围里（WORLD.zones：hall 大殿里、assembly 说法场……，#73）
+// 在哪个区域里（和 shared/room.js 的 regionAt 一样；压测程序自己算，旧版本的 room.js 没有它也能跑）
+const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
+const regionAt = (x, z) => { for (const [id, r] of Object.entries(WORLD.regions || {})) if (inPoly(x, z, r.poly)) return id; return null; };
+// 某个区域（殿、讲堂）里能站的随机位置；outside：不在任何区域里（院子、大道、说法场）
+const spotIn = (id) => { const xs = WORLD.regions[id].poly.map((p) => p[0]), zs = WORLD.regions[id].poly.map((p) => p[1]); for (let i = 0; i < 2000; i++) { const p = { x: +rnd(Math.min(...xs) + 1, Math.max(...xs) - 1).toFixed(2), z: +rnd(Math.min(...zs) + 1, Math.max(...zs) - 1).toFixed(2) }; if (walkable(p.x, p.z) && regionAt(p.x, p.z) === id) return p; } return null; };
+const spotOutside = () => { for (;;) { const p = randomSpot(); if (!regionAt(p.x, p.z)) return p; } };
 const randomSpot = (zone) => { const [x0, x1, z0, z1] = zone ? [zone.x0, zone.x1, zone.z0, zone.z1] : [X0, X1, Z0, Z1]; for (;;) { const p = { x: +rnd(x0, x1).toFixed(2), z: +rnd(z0, z1).toFixed(2) }; if (walkable(p.x, p.z)) return p; } };
 const pct = (arr, q) => { if (!arr.length) return 'N/A'; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((q / 100) * s.length))]; };
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
-let phase = SCENARIO === 'accept' ? 'accept' : 'walk';
+let phase = SCENARIO === 'walk' ? 'walk' : SCENARIO;
 const ACTS = ['gassho', 'bow'];
 const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, lat: [], latAll: [] });
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
@@ -182,6 +189,14 @@ class Bot {
   // 走路、合掌各有各的时间表，不互相等
   async life(until) {
     const moveLoop = async () => {
+      if (phase === 'regions' && this.i % 10 < 8) { // 六成大殿、两成讲堂：走进去找个位置，之后不动
+        const lectures = Object.keys(WORLD.regions).filter((k) => k.startsWith('lecture'));
+        const id = this.i % 10 < 6 || !lectures.length ? 'hall' : lectures[Math.floor(this.i / 10) % lectures.length];
+        while (!this.ready) await sleep(200);
+        await this.walkTo(spotIn(id) || randomSpot(HALL));
+        while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
+        return;
+      }
       if (phase === 'accept' && this.i % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
         while (!this.ready) await sleep(200);
         await this.walkTo(randomSpot(HALL));
@@ -190,7 +205,7 @@ class Bot {
       }
       while (Date.now() < until && phase !== 'reconnect') {
         if (this.ready) {
-          const t = phase === 'hall' ? randomSpot(HALL) : randomSpot();
+          const t = phase === 'hall' ? randomSpot(HALL) : phase === 'regions' ? spotOutside() : randomSpot();
           count((s) => s.move.picks++);
           this.walkTo(t); // 不等走完
         }
@@ -244,6 +259,7 @@ async function main() {
   const lives = bots.map((b) => b.life(until));
   const bow = setInterval(() => bots.forEach((b) => b.bowNearest()), 30_000);
   if (SCENARIO === 'walk') setTimeout(() => { phase = 'hall'; console.log('—— 场景：全部挤到大殿前'); }, total * 0.5);
+  else if (SCENARIO === 'regions') console.log('—— 场景：六成在大殿、两成在讲堂（不动），两成在外面随机走动（#75）');
   else console.log('—— 场景：一半的人在大殿里不动，另一半随机走动（ARCHITECTURE §11）');
 
   let lastBytes = 0, lastT = Date.now();

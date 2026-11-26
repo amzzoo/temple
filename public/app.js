@@ -11,7 +11,7 @@ import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn } from './conn.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
-import { posAt, approachPerson } from './shared/room.js';
+import { posAt, approachPerson, regionAt, doorNear } from './shared/room.js';
 
 const $ = (s) => document.querySelector(s);
 const qp = new URLSearchParams(location.search);
@@ -461,11 +461,25 @@ function animFor(a, p, q, t0) {
   if (!dur) return null;
   return { type: a, t0, dur, to: q ? q.id : null };
 }
+// 走近殿、讲堂的门口（还没进去）："可以进去，里面有 N 人"（#75）。人数是真的：服务器的 rc；演示模式照模拟访客算。
+// 看不到大家时（连线中、断线）不显示（诚实原则 2）
+setInterval(() => {
+  const el = $('#door'); if (!el) return;
+  const me = S.people.get(S.me), live = S.status === 'live' || S.status === 'demo';
+  const c = me && live ? posAt(me, Date.now()) : null, near = c ? doorNear(c.x, c.z, 4) : null;
+  if (!near || regionAt(c.x, c.z) === near.id) { el.classList.remove('on'); return; }
+  let n = S.rc?.[near.id];
+  if (S.status === 'demo') { n = 0; for (const p of S.people.values()) { const q = posAt(p, Date.now()); if (regionAt(q.x, q.z) === near.id) n++; } }
+  if (!Number.isInteger(n)) { el.classList.remove('on'); return; }
+  el.textContent = t('door_in', { n }); el.classList.add('on');
+}, 500);
 const ofType = (a) => Object.prototype.hasOwnProperty.call(S.offerings, a);
 function handle(m) {
   switch (m.t) {
+    case 'rc': S.rc = m.n && typeof m.n === 'object' ? m.n : {}; break; // 区域人数变了（#75）
     case 'snapshot': {
       CFG = m.cfg && typeof m.cfg === 'object' ? m.cfg : {};
+      S.rc = m.rc && typeof m.rc === 'object' ? m.rc : {}; // 每个区域（殿、讲堂）里有几个人（#75）
       // 服务器的院落数和画面用的地图不一样（例如后台改了、服务重启）：重新载入一次，换成新的地图。同一个值只重载一次，不会一直重载
       if (Number.isInteger(CFG.courts) && CFG.courts !== WORLD.courts) {
         // 记下"这个值已经重载过"：sessionStorage 不能用（浏览器关了存储）就记在网址的 # 上，照样只重载一次（#97 Codex）
