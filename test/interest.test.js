@@ -253,6 +253,24 @@ test('被鞠躬（pin）以后、下次重算之前就离开或断线：不留�
   assert.equal(it.pinDirty.size, 0);
 });
 
+test('向你鞠躬的人原来就在名单上：只续 pin，不用为它重算；原来不在的才重算（#72 第十一次）', () => {
+  const pos = new Map([['me', { x: 0, z: 0 }], ['near', { x: 1, z: 0 }], ['far', { x: 30, z: 0 }]]);
+  for (let i = 0; i < 20; i++) pos.set('o' + i, { x: -5 + i * 0.3, z: 3 });
+  const it = new Interest({ k: 5, exit: 6, max: 8, cell: 2 });
+  it.index(new Map(pos)); it.update(['me'], 0);
+  it.index(new Map(pos)); let s0 = it.stats.skipped; it.update(['me'], 10); assert.equal(it.stats.skipped - s0, 1, '没变就跳过');
+  assert.ok(it.visible('me').has('near'));
+  it.force('me', 'near', 5000); // 原来就看得到
+  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 20);
+  assert.equal(it.stats.skipped - s0, 1, '只续 pin：照样跳过');
+  it.force('me', 'far', 5000); // 原来看不到
+  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 30);
+  assert.equal(it.stats.skipped - s0, 0, '新加进来的 pin：要重算');
+  assert.ok(it.visible('me').has('far'));
+  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 6000);
+  assert.equal(it.stats.skipped - s0, 0, 'pin 到期：要重算');
+});
+
 test('用网格索引：算距离的次数远少于两两比较', () => {
   const pos = crowd(2000, 80, 80);
   const it = new Interest({ k: 60, exit: 70, cell: 2 });

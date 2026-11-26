@@ -192,7 +192,8 @@ export class Interest {
   }
 
   // 有新的 pin：下次重算这个人时不能跳过（pinsStable）
-  pin(v, id, until) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); this.pinDirty.add(v); }
+  // dirty：下次重算这个人时不能跳过。对方原来就在名单上时不用（只是续 pin）：名单现在就是全部重算的结果，到期时照样会重算（#72 第十一次）
+  pin(v, id, until, dirty = true) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); if (dirty) this.pinDirty.add(v); }
 
   // 重算这些观看者的名单。返回 [{ v, enter: [id], exit: [id] }]（只列出有变化的）
   update(viewers, now = 0) {
@@ -250,7 +251,7 @@ export class Interest {
   force(v, id, until) {
     if (v === id) return false;
     let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
-    if (s.has(id)) { this.pin(v, id, until); return false; }
+    if (s.has(id)) { this.pin(v, id, until, false); return false; } // 原来就看得到：只续 pin，不用为它重算
     if (s.size >= this.max) return false;
     this.pin(v, id, until);
     s.add(id); this.watch(id, v, true);
