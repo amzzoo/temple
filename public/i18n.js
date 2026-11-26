@@ -4,6 +4,8 @@
 
 export const I18N = {
   zh: {
+    lecture_title: "讲堂", lecture_start: "开始听", lecture_stop: "停止听", lecture_retry: "重试", lecture_offline: "连接中，请稍候再听", lecture_error: "媒体暂时无法播放，请重试",
+    lecture_wait: "下次开讲：{t}", lecture_listening: "正在收听，与讲堂同步", lecture_loading: "正在接入讲堂…", lecture_join: "点击开始听，接上当前进度", lecture_empty: "暂无节目", lecture_recorded: "录播",
     env_title: "环境预览", env_note: "测试预览，仅影响此窗口的画面。", env_dawn: "日出", env_noon: "正午", env_dusk: "日落",
     env_night: "夜间", env_weather: "天气", env_reset: "恢复实时／默认", env_active: "预览 {t} · {w}", weather_clear: "晴天", weather_overcast: "阴天", weather_rain: "雨天", weather_fog: "雾天",
     _n: '简体中文', _html: 'zh-CN', name: '静山寺', plaque: '静 山 寺', tagline: '山中一座小寺<br>与大家静静同在', enter: '入寺', tip: '戴上耳机，效果更好',
@@ -28,6 +30,8 @@ export const I18N = {
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午后', '黄昏', '夜', '深夜'], sc: '{z}时 · {d}',
   },
   'zh-Hant': {
+    lecture_title: "講堂", lecture_start: "開始聽", lecture_stop: "停止聽", lecture_retry: "重試", lecture_offline: "連線中，請稍候再聽", lecture_error: "媒體暫時無法播放，請重試",
+    lecture_wait: "下次開講：{t}", lecture_listening: "正在收聽，與講堂同步", lecture_loading: "正在接入講堂…", lecture_join: "點擊開始聽，接上目前進度", lecture_empty: "暫無節目", lecture_recorded: "錄播",
     env_title: "環境預覽", env_note: "測試預覽，只影響此視窗的畫面。", env_dawn: "日出", env_noon: "正午", env_dusk: "日落",
     env_night: "夜間", env_weather: "天氣", env_reset: "恢復即時／預設", env_active: "預覽 {t} · {w}", weather_clear: "晴天", weather_overcast: "陰天", weather_rain: "雨天", weather_fog: "霧天",
     _n: '繁體中文', _html: 'zh-Hant', name: '靜山寺', plaque: '靜 山 寺', tagline: '山中一座小寺<br>與大家靜靜同在', enter: '入寺', tip: '戴上耳機，效果更好',
@@ -52,6 +56,8 @@ export const I18N = {
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午後', '黃昏', '夜', '深夜'], sc: '{z}時 · {d}',
   },
   en: {
+    lecture_title: "Lecture hall", lecture_start: "Start listening", lecture_stop: "Stop listening", lecture_retry: "Retry", lecture_offline: "Connecting. Please wait.", lecture_error: "Unable to play this recording. Please retry.",
+    lecture_wait: "Next session: {t}", lecture_listening: "Listening in sync with the hall", lecture_loading: "Joining the session…", lecture_join: "Start listening to join the current session", lecture_empty: "No program scheduled", lecture_recorded: "Recorded",
     env_title: "Environment preview", env_note: "Test preview. Changes only the view in this window.", env_dawn: "Sunrise", env_noon: "Noon", env_dusk: "Sunset",
     env_night: "Night", env_weather: "Weather", env_reset: "Live / default", env_active: "Preview {t} · {w}", weather_clear: "Clear", weather_overcast: "Overcast", weather_rain: "Rain", weather_fog: "Fog",
     _n: 'English', _html: 'en', name: 'Jingshan Temple', plaque: '静 山 寺', tagline: 'A small temple in the mountains<br>Sit quietly, together', enter: 'Enter', tip: 'Best with headphones',
@@ -76,6 +82,8 @@ export const I18N = {
     parts: ['Late night', 'Before dawn', 'Early morning', 'Morning', 'Midday', 'Afternoon', 'Dusk', 'Night', 'Late night'], sc: '{d}',
   },
   th: {
+    lecture_title: "หอบรรยายธรรม", lecture_start: "เริ่มฟัง", lecture_stop: "หยุดฟัง", lecture_retry: "ลองอีกครั้ง", lecture_offline: "กำลังเชื่อมต่อ โปรดรอสักครู่", lecture_error: "ยังเล่นสื่อนี้ไม่ได้ โปรดลองอีกครั้ง",
+    lecture_wait: "ครั้งถัดไป: {t}", lecture_listening: "กำลังฟังพร้อมกับหอบรรยาย", lecture_loading: "กำลังเข้าร่วม…", lecture_join: "กดเริ่มฟังเพื่อเข้าร่วมช่วงที่กำลังบรรยาย", lecture_empty: "ยังไม่มีกำหนดการ", lecture_recorded: "บันทึกไว้",
     env_title: "ตัวอย่างสภาพแวดล้อม", env_note: "ตัวอย่างทดสอบ เปลี่ยนเฉพาะภาพในหน้าต่างนี้", env_dawn: "พระอาทิตย์ขึ้น", env_noon: "เที่ยงวัน", env_dusk: "พระอาทิตย์ตก",
     env_night: "กลางคืน", env_weather: "สภาพอากาศ", env_reset: "เวลาจริง / ค่าเริ่มต้น", env_active: "ตัวอย่าง {t} · {w}", weather_clear: "ท้องฟ้าแจ่มใส", weather_overcast: "เมฆครึ้ม", weather_rain: "ฝน", weather_fog: "หมอก",
     _n: 'ไทย', _html: 'th', name: 'วัดจิ้งซาน', plaque: '静 山 寺', tagline: 'วัดเล็ก ๆ กลางขุนเขา<br>นั่งสงบนิ่งไปด้วยกัน', enter: 'เข้าวัด', tip: 'ใส่หูฟังจะได้บรรยากาศดีที่สุด',
@@ -100,6 +108,8 @@ export const I18N = {
     parts: ['ดึก', 'ก่อนรุ่งสาง', 'เช้าตรู่', 'ช่วงเช้า', 'เที่ยง', 'บ่าย', 'พลบค่ำ', 'กลางคืน', 'ดึก'], sc: '{d}',
   },
   vi: {
+    lecture_title: "Giảng đường", lecture_start: "Bắt đầu nghe", lecture_stop: "Dừng nghe", lecture_retry: "Thử lại", lecture_offline: "Đang kết nối. Xin chờ.", lecture_error: "Chưa phát được bản ghi. Vui lòng thử lại.",
+    lecture_wait: "Buổi tiếp theo: {t}", lecture_listening: "Đang nghe đồng bộ với giảng đường", lecture_loading: "Đang tham gia…", lecture_join: "Bắt đầu nghe để theo buổi giảng hiện tại", lecture_empty: "Chưa có chương trình", lecture_recorded: "Bản ghi",
     env_title: "Xem trước môi trường", env_note: "Bản xem thử, chỉ thay đổi hình ảnh trong cửa sổ này.", env_dawn: "Bình minh", env_noon: "Giữa trưa", env_dusk: "Hoàng hôn",
     env_night: "Ban đêm", env_weather: "Thời tiết", env_reset: "Thời gian thực / mặc định", env_active: "Xem thử {t} · {w}", weather_clear: "Trời quang", weather_overcast: "Âm u", weather_rain: "Mưa", weather_fog: "Sương mù",
     _n: 'Tiếng Việt', _html: 'vi', name: 'Tĩnh Sơn Tự', plaque: '静 山 寺', tagline: 'Một ngôi chùa nhỏ giữa núi<br>Lặng lẽ ngồi cùng nhau', enter: 'Vào chùa', tip: 'Đeo tai nghe để cảm nhận trọn vẹn',
@@ -124,6 +134,8 @@ export const I18N = {
     parts: ['Khuya', 'Trước bình minh', 'Sáng sớm', 'Buổi sáng', 'Giữa trưa', 'Buổi chiều', 'Hoàng hôn', 'Buổi tối', 'Khuya'], sc: '{d}',
   },
   ja: {
+    lecture_title: "講堂", lecture_start: "聴き始める", lecture_stop: "聴くのをやめる", lecture_retry: "再試行", lecture_offline: "接続中です。お待ちください。", lecture_error: "再生できません。もう一度お試しください。",
+    lecture_wait: "次の講話：{t}", lecture_listening: "講堂と同じ進行で再生中", lecture_loading: "講話に参加しています…", lecture_join: "聴き始めると現在の進行に合流します", lecture_empty: "予定された講話はありません", lecture_recorded: "録画・録音",
     env_title: "環境プレビュー", env_note: "テスト表示。このウィンドウの見た目だけを変更します。", env_dawn: "日の出", env_noon: "正午", env_dusk: "日没",
     env_night: "夜間", env_weather: "天気", env_reset: "現在時刻・初期設定", env_active: "プレビュー {t} · {w}", weather_clear: "晴れ", weather_overcast: "曇り", weather_rain: "雨", weather_fog: "霧",
     _n: '日本語', _html: 'ja', name: '静山寺', plaque: '静 山 寺', tagline: '山の中の小さなお寺<br>みんなで静かに、ともに', enter: '参拝する', tip: 'ヘッドホンの使用がおすすめです',
@@ -148,6 +160,8 @@ export const I18N = {
     parts: ['深夜', '夜明け前', '早朝', '午前', '正午', '午後', '夕暮れ', '夜', '深夜'], sc: '{z}の刻 · {d}',
   },
   ko: {
+    lecture_title: "강당", lecture_start: "듣기 시작", lecture_stop: "듣기 중지", lecture_retry: "다시 시도", lecture_offline: "연결 중입니다. 잠시 기다려 주세요.", lecture_error: "재생할 수 없습니다. 다시 시도해 주세요.",
+    lecture_wait: "다음 강의: {t}", lecture_listening: "강당과 같은 진행으로 듣는 중", lecture_loading: "강의에 참여하는 중…", lecture_join: "듣기를 시작하면 현재 진행에 맞춰집니다", lecture_empty: "예정된 강의가 없습니다", lecture_recorded: "녹화·녹음",
     env_title: "환경 미리 보기", env_note: "시험용 미리 보기이며 이 창의 화면만 바뀝니다.", env_dawn: "일출", env_noon: "정오", env_dusk: "일몰",
     env_night: "밤", env_weather: "날씨", env_reset: "현재 시각 / 기본값", env_active: "미리 보기 {t} · {w}", weather_clear: "맑음", weather_overcast: "흐림", weather_rain: "비", weather_fog: "안개",
     _n: '한국어', _html: 'ko', name: '정산사', plaque: '静 山 寺', tagline: '산속의 작은 절<br>함께 고요히 머무는 곳', enter: '절에 들어가기', tip: '이어폰을 끼면 더 좋아요',

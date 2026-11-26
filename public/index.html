@@ -26,6 +26,8 @@
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
 <link rel="modulepreload" href="audio.js">
+<link rel="modulepreload" href="lecture.js">
+<link rel="modulepreload" href="scene3d/lecture.js">
 <link rel="modulepreload" href="i18n.js">
 <link rel="modulepreload" href="shared/rules.js">
 <title>静山寺</title>
@@ -95,6 +97,17 @@ textarea:focus{border-color:rgba(232,184,106,.45)}
 #sitRun .lnk{margin-top:10px}
 body.med #top,body.med #bar,body.med #hint{opacity:.08}
 body.med #bar{pointer-events:none}
+#lecturePanel{position:fixed;left:16px;bottom:calc(92px + var(--safe-b));z-index:3;width:min(350px,calc(100vw - 32px));padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(12,16,20,.88);font-size:13px;line-height:1.65}
+#lecturePanel[hidden]{display:none}
+#lecturePanel h2{font-size:15px;color:var(--gold);margin:0 0 5px}
+#lecturePanel p{margin:3px 0;color:var(--ink2)}
+#lecturePanel [data-lecture="credit"]{font-size:11px;color:var(--ink3);overflow-wrap:anywhere}
+#lecturePanel button{border:1px solid var(--line);border-radius:10px;padding:6px 16px;margin-top:7px;color:var(--gold)}
+#lecturePanel button:disabled{opacity:.45;cursor:default}
+#lecturePanel [data-lecture="caption"]{color:var(--ink);margin:8px 0 0}
+#lecturePanel [data-lecture="caption"]:empty{display:none}
+#lecturePanel :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+body.med #lecturePanel{opacity:.3}
 #timePanel{position:fixed;right:16px;top:calc(56px + var(--safe-t));width:min(300px,calc(100vw - 32px));padding:14px;border-radius:16px;background:rgba(16,20,25,.86);border:1px solid var(--line);display:none;z-index:4}
 #timePanel.on{display:block}
 #timePanel input{width:100%;accent-color:#e8b86a}
@@ -139,6 +152,14 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
 </header>
 <div id="banner"><span><span id="bannerTxt"></span><button id="bannerBtn" hidden></button></span></div>
 <div id="langMenu"></div>
+<section id="lecturePanel" aria-labelledby="lectureTitle" hidden>
+  <h2 id="lectureTitle" data-lecture="title" data-i18n="lecture_title"></h2>
+  <p data-lecture="status" role="status"></p>
+  <p data-lecture="credit"></p>
+  <button type="button" aria-pressed="false" data-i18n="lecture_start"></button>
+  <p data-lecture="caption"></p>
+</section>
+<video id="lectureMedia" preload="none" playsinline hidden></video>
 
 <section id="timePanel" aria-labelledby="envTitle">
   <h2 id="envTitle" data-i18n="env_title"></h2>

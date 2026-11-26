@@ -63,12 +63,16 @@ public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，�
                      geom.js 是纯函数（镜头、点地面、障碍），测试直接用；不支持 WebGL 时 app.js 请访客换浏览器
                      temple.js：寺院（佛陀时代：精舍、佛塔、塔门、石栏、菩提树），每个障碍画在 WORLD 的占地上；build.js 合成顶点颜色的几何体
                      anim.js：动作的姿势（纯函数）：以脚为轴前倾、下蹲；长度照 ACTIONS[a].dur，开始时间是服务器的 t0
+                     lecture.js：投影幕布与标为录播的讲经人物，不计访客人数
                      sky.js：时辰（纯函数）：天色、光线、太阳方向、灯笼、星星跟着访客当地的钟点渐变；不做季节
                      environment.js：本地时间／天气预览与天气光照参数（#81）；复用 skyAt，不改变服务器时间和规则
                      weather.js：单网格雨线，复用几何；阴雨雾切换在时辰面板，一键恢复实时／默认
                      people.js：Q 版僧人（程序生成的低多边形 + 顶点颜色，大家同一种颜色）；只画服务器确认过的人，看不到大家时不画别人
 public/vendor/       第三方程序原样复制（three.js 0.185.1 官方压缩版，MIT），测试检查 SHA-256
-public/audio.js      Web Audio 合成的所有声音
+public/audio.js      Web Audio 合成的环境声与动作声
+public/lecture.js    讲堂录播：点击开始听、对齐公共进度、字幕；不显示普通播放器控件
+shared/lectures.js   节目单校验与 UTC 日排播纯函数；服务器、浏览器、测试复用
+server/lecture-media.js 白名单媒体文件的 Range 流式读取与公开节目单，大文件不进 World 内存
 public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送
 public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事
@@ -117,7 +121,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 ```bash
 npm install          # 第一次（只有一个依赖：ws）
 npm test             # 全部测试，必须通过才能提交
-npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示，?hour=6 预览时辰，?lang=th 指定语言，?debug 暴露 window.__js
+npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示，?hour=6 预览时辰、?weather=rain 预览雨天，?lang=th 指定语言，?debug 暴露 window.__js
 LOADTEST=1 LOADTEST_SEATS=250 PORT=3100 npm start   # 压测模式的服务器：座位数放宽、存档写进临时文件夹；设了 ALLOWED_ORIGINS 就拒绝启动
 node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 ```
@@ -143,3 +147,5 @@ node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 - [ ] 更多语言（缅甸文、高棉文、僧伽罗文、印地文）；从右到左的语言需要另外调整布局
 - [ ] 上线前：备份和恢复演练。备份不放在同一个云账号里、要加密（存哪里、钥匙由维护者定）；上线换新服务器那次就当恢复演练，记下中断多久、恢复到哪一刻（#83）
 - [ ] 同 IP 上限挡不住大量代理 IP 占座（没有账号体系就无法彻底解决），必要时在 Nginx 层加更严格的限制
+
+讲堂媒体（#76）：正式节目由 `public/lectures.json` 配置，素材接入与 UTC 排播方式见 `public/lecture-media/README.md`。没有素材时显示“暂无节目”；尚未引入真实大德录音或付费 TTS。

@@ -20,6 +20,11 @@ export const SETTINGS = [
   row('near.exit', 'int', NEAR.exit, 1, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
   row('near.max', 'int', NEAR.max, 1, '每人名单最多几人（含被鞠躬固定的人，要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
   row('near.everyMs', 'int', NEAR.everyMs, 1, '多久重算一次名单', { group: '兴趣范围', unit: '毫秒', note: '太小会很吃 CPU' }),
+  // ---------- 讲经（UTC 排播，所有访客共用同一时刻） ----------
+  row('lecture.enabled', 'int', 1, 0, '讲经启用（0 关闭、1 开启）', { max:1, group:'讲经', browser:true }),
+  row('lecture.hourUtc', 'int', 12, 0, '每天开播小时（UTC）', { max:23, group:'讲经', browser:true, note:'北京时间减 8 小时，例如 12 UTC = 北京时间 20 点；保存后重启生效' }),
+  row('lecture.minuteUtc', 'int', 0, 0, '每天开播分钟', { max:59, group:'讲经', browser:true }),
+  row('lecture.mode', 'int', 0, 0, '排播方式（0 每天一次、1 当天循环）', { max:1, group:'讲经', browser:true, note:'每天到开播时间换下一集；起始日期和节目顺序在节目单中' }),
   // ---------- 动作 ----------
   ...Object.entries(ACTIONS).flatMap(([a, r]) => [
     ...(r.cooldown ? [row(`${a}.cooldown`, 'int', r.cooldown, 0, `${NAME[a] || a}：同一人隔多久才能再做`, { group: '动作', unit: '毫秒', browser: true })] : []),
@@ -32,7 +37,7 @@ export const SETTINGS = [
 
 const BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
 export const settingOf = (key) => BY_KEY.get(key);
-export const rangeText = (s) => (s.above ? `> ${s.min}` : `≥ ${s.min}`); // 后台页显示用
+export const rangeText = (s) => s.max !== undefined ? `${s.min}–${s.max}` : (s.above ? `> ${s.min}` : `≥ ${s.min}`); // 后台页显示用
 
 // 把一个值照表检查，回传 { value } 或 { error }
 function check(s, v) {
@@ -40,6 +45,7 @@ function check(s, v) {
   if (typeof v !== 'number' || !Number.isFinite(v)) return { error: '要是数字' };
   if (s.type === 'int' && !Number.isInteger(v)) return { error: '要是整数' };
   if (s.above ? v <= s.min : v < s.min) return { error: `要 ${rangeText(s)}` };
+  if (s.max !== undefined && v > s.max) return { error: `要 ≤ ${s.max}` };
   return { value: v };
 }
 
