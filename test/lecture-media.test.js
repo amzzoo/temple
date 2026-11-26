@@ -32,10 +32,15 @@ test('媒体仅公开节目白名单，支持流式 GET、HEAD、Range 和错误
   assert.deepEqual(Buffer.from(await (await fetch(base+'/lecture-media/test.wav')).arrayBuffer()),bytes);
  }finally{await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true});}
 });
-test('配置中的符号链接也不能越出素材目录',()=>{
+test('配置中的符号链接也不能越出素材目录',(t)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'temple-lecture-link-'));
  try{
-  const media=path.join(dir,'media');fs.mkdirSync(media);fs.writeFileSync(path.join(dir,'outside.wav'),'test');fs.symlinkSync(path.join(dir,'outside.wav'),path.join(media,'link.wav'));
+  const media=path.join(dir,'media');fs.mkdirSync(media);fs.writeFileSync(path.join(dir,'outside.wav'),'test');
+  try{fs.symlinkSync(path.join(dir,'outside.wav'),path.join(media,'link.wav'));}
+  catch(error){
+   if(process.platform==='win32'&&error.code==='EPERM'){t.skip('Windows 当前账户无符号链接权限');return;}
+   throw error;
+  }
   const programFile=path.join(dir,'program.json');fs.writeFileSync(programFile,JSON.stringify({version:1,episodes:[{id:'a',title:'测试',kind:'audio',file:'link.wav',duration:1}]}));
   assert.throws(()=>createLectureMedia({programFile,mediaDir:media}),/超出/);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
