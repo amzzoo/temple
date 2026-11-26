@@ -10,7 +10,9 @@ test('设定表：每行都有名字、类型、默认值、范围、说明、�
     assert.ok(['int', 'num'].includes(s.type), `${s.key} 类型`);
     assert.equal(typeof s.def, 'number', `${s.key} 默认值`);
     assert.ok(s.above ? s.def > s.min : s.def >= s.min, `${s.key} 默认值 ${s.def} 不够大（最小 ${s.min}）`);
-    assert.equal('max' in s, false, `${s.key} 不设上限（维护者决定，#43）`);
+    const clockAndModes = { 'lecture.hourUtc':23, 'lecture.minuteUtc':59, 'lecture.mode':1, 'lecture.enabled':1 };
+    if (s.key in clockAndModes) { assert.equal(s.max, clockAndModes[s.key]); assert.ok(s.def <= s.max); }
+    else assert.equal('max' in s, false, `${s.key} 不设人为上限（维护者决定，#43）`);
     if (s.type === 'int') assert.ok(Number.isInteger(s.def) && Number.isInteger(s.min), `${s.key} 要是整数`);
     assert.ok(s.label && s.group, `${s.key} 要有说明和分组`);
   }

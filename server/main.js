@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room } from '../shared/room.js';
 import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
+import { createLectureMedia } from './lecture-media.js';
 import { createStore } from './store.js';
 import { Interest } from './interest.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
@@ -59,6 +60,8 @@ const ROUTES = {
   '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
   '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
+  '/shared/lectures.js': 'shared/lectures.js',
+  '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js',
   // 3D 画面（#30）和 three.js
   '/scene3d/environment.js': 'public/scene3d/environment.js', '/scene3d/weather.js': 'public/scene3d/weather.js',
@@ -102,6 +105,7 @@ export function start(opts = {}) {
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 
   const files = loadFiles();
+  const lectureMedia = createLectureMedia({ programFile: env.LECTURE_PROGRAM_FILE || path.join(ROOT, 'public/lectures.json'), mediaDir: env.LECTURE_MEDIA_DIR || path.join(ROOT, 'public/lecture-media'), security: SECURITY });
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
@@ -153,6 +157,7 @@ export function start(opts = {}) {
         return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, seats, loadtest: LOADTEST, beads: room.beads })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
+      if (lectureMedia(req, res, pathname)) return;
       const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
       if (!f) { res.writeHead(404, SECURITY); return res.end('not found'); }
       const gz = f.gz && acceptsGzip(req), etag = gz ? f.gzEtag : f.etag;

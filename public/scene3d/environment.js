@@ -1,4 +1,4 @@
-// Local display preview only. Never changes Date, Room, cooldowns or network messages.
+// 仅作本地画面预览，不改变 Date、Room、冷却或网络消息。
 import { skyAt, mix } from './sky.js';
 
 export const WEATHER_TYPES = Object.freeze(['clear', 'overcast', 'rain', 'fog']);
@@ -31,8 +31,7 @@ export function formatHour(hour) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-// Preserve the existing day/night palette; weather modulates it instead of
-// replacing night with a fixed, bright daytime gray.
+// 天气在既有日夜配色上调整，避免夜间被固定的明亮灰色替代。
 export function environmentAt(hour, weather = 'clear') {
   const k = skyAt(hour);
   if (validWeather(weather) === 'clear') return { ...k, fogNear: 30, fogFar: 90, rainOpacity: 0 };

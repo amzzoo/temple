@@ -15,6 +15,7 @@ import { buildTemple, MODELS } from './temple.js';
 import { sunDir, mix } from './sky.js';
 import { environmentAt } from './environment.js';
 import { createRain } from './weather.js';
+import { createLectureStage } from './lecture.js';
 
 // 浏览器能不能用 WebGL 2（three.js 0.185 只用 WebGL 2；不能就请访客换浏览器）
 export function webglOK() {
@@ -64,6 +65,7 @@ export function createScene3D(cv, opts) {
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: COL.outside }));
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
   scene.add(flat(WORLD.walk, 0, COL.court)); // 可走的庭院
+  const lectureStage = createLectureStage(scene, WORLD);
   const temple = buildTemple(scene); // 香炉、钟、塔、山门……每个障碍画在它的占地上
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
@@ -192,6 +194,7 @@ export function createScene3D(cv, opts) {
       focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
     } else me.visible = false;
     people.update(Date.now(), tms);
+    lectureStage.update(tms);
     // 目标框跟着选中的人（他离开、或看不到大家时就收起来）
     const sp = selected?.(), live = S.status === 'live' || S.status === 'demo';
     const sq = sp && live && !sp.leaving ? S.people.get(sp.id) : null;
@@ -241,6 +244,8 @@ export function createScene3D(cv, opts) {
 
   return {
     FX, three: true,
+    setLecture: (frame) => lectureStage.setFrame(frame),
+    lectureVolume: (position) => lectureStage.volumeAt(position),
     // 滑鼠移到人身上时变成手指（选人是在"点一下"时，见 tapAt；按下去时还不知道是不是拖动镜头）
     hit: (x, y) => { const p = personAt(x, y); if (p) return { kind: 'person', p }; const a = objectAt(x, y); return a ? { kind: a } : null; },
     palette: () => null,
@@ -248,6 +253,6 @@ export function createScene3D(cv, opts) {
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
     camYaw: () => cam.yaw, // WASD 走路用：前后左右照镜头的方向
-    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

@@ -1,4 +1,4 @@
-// One reusable rain mesh; switching weather never rebuilds GPU resources.
+// 雨线共用一个网格，切换天气不会重新建立 GPU 资源。
 import * as THREE from '../vendor/three.module.min.js';
 
 export function createRain(scene, lowPower = false) {

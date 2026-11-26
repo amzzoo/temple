@@ -4,6 +4,7 @@
 import { PROTOCOL, ACTIONS, SEATS } from './shared/rules.js';
 import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js';
 import { Sound } from './audio.js';
+import { createLecturePlayer } from './lecture.js';
 import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
@@ -73,6 +74,13 @@ function toast(text, ms = 3200, btn) {
 let bannerKey = null, bannerBtn = null;
 // 后台设定（#20）：服务器在快照里给的 cfg（座位数、冷却、鞠躬距离）。没有就用规则表的默认值（例如演示模式）
 let CFG = {};
+const lecture = createLecturePlayer({
+  root: $('#lecturePanel'), media: $('#lectureMedia'), t: (key, values) => t(key, values),
+  now: () => Date.now() + S.offset, config: () => CFG, connected: () => canAct(), entered: () => scene.FX.entered,
+  muted: () => !Sound.on,
+  volume: () => { const p = S.people.get(S.me); return scene.lectureVolume?.(p ? posAt(p, Date.now()) : null) || 0; },
+  onFrame: (frame) => scene.setLecture?.(frame),
+});
 const cfgOf = (k, d) => (typeof CFG[k] === "number" ? CFG[k] : d);
 
 function banner(key, btn) {
@@ -90,7 +98,7 @@ function updOnline() {
   $('#online').textContent = S.status === 'demo' ? t('demo_count') : S.status === 'live' ? t('online', { n }) : '';
   document.body.classList.toggle('off', !canAct() && S.status !== 'idle');
 }
-function setStatus(s) { S.status = s; updOnline(); if (s !== 'live' && s !== 'demo') hidePop(); }
+function setStatus(s) { S.status = s; updOnline(); if (s !== 'live' && s !== 'demo') hidePop(); lecture.update(); }
 
 // ---------- 冷却显示（以服务器为准，本地只是提示） ----------
 const CD = {};
@@ -350,7 +358,7 @@ function updSoundBtn() {
   b.title = t(Sound.on ? 'sound_on' : 'sound_off'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(Sound.on));
 }
 Sound.on = store.get('js_sound', true);
-$('#btnSound').addEventListener('click', () => { Sound.init(); Sound.setOn(!Sound.on); store.set('js_sound', Sound.on); updSoundBtn(); });
+$('#btnSound').addEventListener('click', () => { Sound.init(); Sound.setOn(!Sound.on); store.set('js_sound', Sound.on); updSoundBtn(); lecture.update(); });
 function showTimePanel(open) {
   $('#timePanel').classList.toggle('on', open);
   $('#btnTime').setAttribute('aria-expanded', String(open));
@@ -388,7 +396,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 addEventListener('keydown', (e) => { if (e.code === 'Escape') showTimePanel(false); });
 
-// Bell scheduling always reads the real clock, never the preview clock.
+// 晨暮钟始终读取真实时钟，不使用预览时钟。
 let lastHourInt = new Date().getHours();
 setInterval(() => {
   updEnvironment();
@@ -423,7 +431,7 @@ function applyLang() {
   document.querySelectorAll('#ovSit .chips button').forEach((b) => { b.textContent = t('min', { n: b.dataset.min }); });
   document.title = t('name');
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
-  updEnvironment();
+  updEnvironment(); lecture.update();
   if (bannerKey) banner(bannerKey, bannerBtn);
   if (Sel.p) $('#popName').textContent = nameOf(Sel.p);
   updSoundBtn(); updOnline(); scene.invalidate();
@@ -468,6 +476,7 @@ function handle(m) {
       setStatus(DEMO ? 'demo' : 'live');
       banner(DEMO ? 'demo_banner' : null);
       if (!DEMO) conn.live();
+      lecture.refresh();
       scene.FX.meLabelUntil = performance.now() + 15000;
       if (Med.on) send({ t: 'state', sitting: true });
       if (document.hidden) send({ t: 'state', away: true });
@@ -605,4 +614,4 @@ $('#enter').addEventListener('click', () => {
 });
 if (qp.has('enter') && !NO3D) { $('#intro').style.transition = 'none'; $('#intro').classList.add('gone'); scene.FX.entered = true; scene.FX.veil = 0; connect(); }
 applyLang();
-if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker, handle }; // 只给测试用
+if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker, handle, lecture }; // 只给测试用
