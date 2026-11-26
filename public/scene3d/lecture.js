@@ -1,16 +1,8 @@
 // 讲堂投影与录播讲经人物：独立展示物，不加入 Room.people，也不参与人物点选。
 import * as THREE from '../vendor/three.module.min.js';
-import { lectureGain } from '../shared/lectures.js';
+import { lectureGain, lecturePlaces } from '../shared/lectures.js';
 import { monkGeometry } from './people.js';
 
-// 区域版可以显式提供讲台锚点。旧地图按可走范围北边的大殿前沿摆放。
-export function lecturePlaces(world) {
-  const regions=world.regions?Object.entries(world.regions):[];
-  const anchors=regions.filter(([,r])=>r.lecture&&Number.isFinite(r.lecture.x)&&Number.isFinite(r.lecture.z)).map(([id,r])=>({id,poly:r.poly,x:r.lecture.x,z:r.lecture.z,y:r.lecture.y||0,yaw:r.lecture.yaw||0}));
-  if(anchors.length)return anchors;
-  const xs=world.walk.map(p=>p[0]),zs=world.walk.map(p=>p[1]);
-  return [{id:'hall',x:(Math.min(...xs)+Math.max(...xs))/2,z:Math.min(...zs)-0.7,y:0,yaw:0}];
-}
 export function createLectureStage(scene,world) {
   const places=lecturePlaces(world), group=new THREE.Group();group.visible=false;scene.add(group);
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
@@ -23,15 +15,15 @@ export function createLectureStage(scene,world) {
   const frameMaterial=new THREE.MeshLambertMaterial({color:0x30271e});
   const figureMaterial=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
   const stages=places.map(p=>{
-    const root=new THREE.Group();root.position.set(p.x,p.y,p.z);root.rotation.y=p.yaw;group.add(root);
+    const root=new THREE.Group();root.position.set(p.x,p.y||0,p.z);root.rotation.y=p.yaw||0;group.add(root);
     const frame=new THREE.Mesh(geometry,frameMaterial);frame.position.set(0,3.9,-0.03);frame.scale.set(7.4,4.3,1);root.add(frame);
     const cloth=new THREE.Mesh(geometry,clothMaterial);cloth.position.set(0,3.9,0);cloth.scale.set(7,3.94,1);root.add(cloth);
     const image=new THREE.Mesh(geometry,posterMaterial);image.position.set(0,3.9,0.02);image.scale.set(7,3.94,1);root.add(image);
     const rollers=[-1,1].map(sign=>{const m=new THREE.Mesh(rollerGeometry,frameMaterial);m.rotation.z=Math.PI/2;m.position.set(0,3.9+sign*2.15,0.05);root.add(m);return m;});
     const platform=new THREE.Mesh(platformGeometry,frameMaterial);platform.position.set(0,0.225,0.05);root.add(platform);
-    const figure=new THREE.Mesh(figureGeometry,figureMaterial);figure.position.set(0,0.45,0.12);figure.scale.setScalar(1.55);root.add(figure);
+    const figure=new THREE.Mesh(figureGeometry,figureMaterial);figure.position.set(0,p.builtInPlatform?0:0.45,0.12);figure.scale.setScalar(1.55);root.add(figure);
     const plaque=new THREE.Mesh(geometry,posterMaterial);plaque.position.set(0,2.7,0.18);plaque.scale.set(3.2,1.6,1);root.add(plaque);
-    return {frame,cloth,image,figure,plaque,rollers,platform};
+    return {frame,cloth,image,figure,plaque,rollers,platform,builtInPlatform:p.builtInPlatform};
   });
   let texture=null,video=null,lastText='',lastFrame={active:false};
   const setText=(label,episode)=>{
@@ -46,7 +38,7 @@ export function createLectureStage(scene,world) {
       if(showVideo&&f.media!==video){texture?.dispose();video=f.media;texture=new THREE.VideoTexture(video);texture.colorSpace=THREE.SRGBColorSpace;}
       const ready=showVideo&&f.listening&&video?.videoWidth>0;
       const map=ready?texture:poster;if(posterMaterial.map!==map){posterMaterial.map=map;posterMaterial.needsUpdate=true;}
-      for(const s of stages){s.frame.visible=s.cloth.visible=s.image.visible=showVideo;s.figure.visible=s.plaque.visible=s.platform.visible=!showVideo;s.rollers.forEach(m=>m.visible=showVideo);
+      for(const s of stages){s.frame.visible=s.cloth.visible=s.image.visible=showVideo;s.figure.visible=s.plaque.visible=!showVideo;s.platform.visible=!showVideo&&!s.builtInPlatform;s.rollers.forEach(m=>m.visible=showVideo);
         if(ready){const a=video.videoWidth/video.videoHeight,box=6.7/3.77;s.image.scale.set(a>box?6.7:3.77*a,a>box?6.7/a:3.77,1);}else{s.image.scale.set(6.7,3.77,1);}}
     },
     update(t){if(!group.visible)return;for(const s of stages)s.figure.rotation.x=lastFrame.episode?.kind==='audio'?Math.sin(t/900)*0.018:0;},

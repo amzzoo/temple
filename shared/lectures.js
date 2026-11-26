@@ -77,3 +77,16 @@ export function lectureGain(position, places) {
   }
   return gain;
 }
+
+// 优先使用区域显式锚点；现地图由讲坛占地与门朝向定位，不在大殿佛座上放录播人物。
+export function lecturePlaces(world) {
+  if (world.regions) return Object.entries(world.regions).flatMap(([id,r])=>{
+    if(r.lecture&&Number.isFinite(r.lecture.x)&&Number.isFinite(r.lecture.z))return [{id,poly:r.poly,...r.lecture,builtInPlatform:!!world.blocks?.[`${id}Seat`]}];
+    const seat=world.blocks?.[`${id}Seat`],door=r.door;
+    if(!seat||!door)return [];
+    return [{id,poly:r.poly,x:seat.reduce((n,p)=>n+p[0],0)/seat.length,z:seat.reduce((n,p)=>n+p[1],0)/seat.length,
+      y:0.7,yaw:Math.atan2(door.nx,door.nz),builtInPlatform:true}];
+  });
+  const xs=world.walk.map(p=>p[0]),zs=world.walk.map(p=>p[1]);
+  return [{id:'hall',x:(Math.min(...xs)+Math.max(...xs))/2,z:Math.min(...zs)-0.7,y:0,yaw:0}];
+}

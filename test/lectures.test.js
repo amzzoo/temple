@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeProgram, playingAt, captionAt, DAY_MS, lectureGain } from '../shared/lectures.js';
+import { normalizeProgram, playingAt, captionAt, DAY_MS, lectureGain, lecturePlaces } from '../shared/lectures.js';
+import { buildWorld } from '../shared/world.js';
 import { validate, effective, browserCfg } from '../shared/settings.js';
 
 const raw=()=>({version:1,firstDay:'2026-11-26',episodes:[{id:'a',title:'甲',kind:'audio',file:'001.wav',duration:120,cues:[{start:0,end:10,text:'甲一'},{start:10,end:20,text:'甲二'}]},{id:'b',title:'乙',kind:'video',file:'b.webm',duration:180}]});
@@ -45,4 +46,15 @@ test('讲堂内外音量只读取区域多边形；旧地图按距离衰减，�
  assert.equal(lectureGain(null,places),0);
  assert.equal(lectureGain({x:5,z:0},[{x:0,z:0}]),1);
  assert.equal(lectureGain({x:30,z:0},[{x:0,z:0}]),0.08);
+});
+
+test('新地图录播锚点落在讲坛并朝向讲堂门；院落数变化不保留旧舞台',()=>{
+ const world=buildWorld(),places=lecturePlaces(world);assert.equal(places.length,world.courts);
+ for(const p of places){const seat=world.blocks[p.id+'Seat'],door=world.regions[p.id].door;
+  assert.ok(p.x>=Math.min(...seat.map(v=>v[0]))&&p.x<=Math.max(...seat.map(v=>v[0])));
+  assert.equal(p.z,door.z);assert.equal(Math.sin(p.yaw),door.nx);assert.ok(Math.abs(Math.cos(p.yaw)-door.nz)<1e-10);
+  assert.equal(lectureGain({x:(p.x+door.x)/2,z:p.z},[p]),1);
+ }
+ assert.equal(lecturePlaces(buildWorld({courts:0})).length,0);
+ const explicit={regions:{a:{lecture:{x:1,z:2,y:3,yaw:0.5}}}};assert.equal(lecturePlaces(explicit)[0].y,3);
 });
