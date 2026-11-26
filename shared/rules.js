@@ -1,7 +1,7 @@
 // 静山寺 · 唯一的规则表
 // 服务器、浏览器（演示模式）、测试都读这一个文件。改规则只改这里。
 
-export const PROTOCOL = 6;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 7;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 50;            // 蒲团数 = 同时在寺最多人数
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
