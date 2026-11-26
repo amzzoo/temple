@@ -1,6 +1,8 @@
 // 静山寺 · 唯一的规则表
 // 服务器、浏览器（演示模式）、测试都读这一个文件。改规则只改这里。
 
+import { buildWorld } from './world.js';
+
 export const PROTOCOL = 8;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 50;            // 蒲团数 = 同时在寺最多人数
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
@@ -13,34 +15,8 @@ export const BOW_BACK_MS = 30_000;  // 被鞠躬后多久内鞠躬回去算"回�
 export const WALK_SPEED = 2.4;      // 米/秒
 export const MOVE_PER_SEC = 4;      // 每人每秒最多几次移动消息（任意 1 秒内）
 export const REACH_SLACK = 0.5;     // 距离检查的容差（米），吸收网络延迟
-const box = (x, z, hx, hz) => [[x - hx, z - hz], [x + hx, z - hz], [x + hx, z + hz], [x - hx, z + hz]];
-const ring = (x, z, rx, rz, n) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [+(x + Math.cos(a) * rx).toFixed(2), +(z + Math.sin(a) * rz).toFixed(2)]; });
-
-export const WORLD = {
-  // 庭院：北边是大殿台阶（z = -9），南边从山门（z = 16）伸出一段石板路到门外（z = 22）
-  walk: [[-14, -9], [14, -9], [14, 16], [3, 16], [3, 22], [-3, 22], [-3, 16], [-14, 16]],
-  spawn: { x: 0, z: 14, r: 1.5 },   // 入寺的位置：山门内侧
-  // 物件：上香、敲钟、点灯要站在 reach 米以内（从中心算）
-  objects: {
-    burner:    { x: 0,  z: 3,  reach: 2.6 },   // 香炉
-    bell:      { x: 9,  z: 7,  reach: 3.6 },   // 钟楼
-    lampstand: { x: -5, z: -5, reach: 2.8 },   // 灯台
-  },
-  // 走不进去的地方（已经含人物半径的余量）
-  blocks: {
-    burner:    box(0, 3, 0.9, 0.9),
-    bell:      box(9, 7, 2.2, 2.2),
-    lampstand: box(-5, -5, 1.7, 0.7),
-    pagoda:    ring(-9, 3, 1.8, 1.8, 8),       // 石塔
-    pool:      ring(-8, 11, 2.6, 1.8, 10),     // 水池
-    gateL:     box(-2.5, 16.4, 0.4, 0.4),      // 山门柱
-    gateR:     box(2.5, 16.4, 0.4, 0.4),
-    lanternL1: box(-2.4, 12.5, 0.35, 0.35),    // 石板路两旁的石灯笼
-    lanternR1: box(2.4, 12.5, 0.35, 0.35),
-    lanternL2: box(-2.4, 8.5, 0.35, 0.35),
-    lanternR2: box(2.4, 8.5, 0.35, 0.35),
-  },
-};
+// 地图由 shared/world.js 产生（#73：参考那烂陀寺放大，院落数是后台设定 courts，默认 COURTS）
+export const WORLD = buildWorld();
 
 // ---------- 随机名字（#7：只用随机法名，不能自己取名） ----------
 // 服务器给每人一个编号 n（0 ≤ n < NAME_ADJ × NAME_NOUN，在寺中不重复）。

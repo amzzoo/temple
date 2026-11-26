@@ -5,10 +5,10 @@ import { Room, findPath, approachPoint, approachPerson, walkable } from './share
 import { WALK_SPEED, WORLD } from './shared/rules.js';
 
 const rnd = (n) => Array.from({ length: n }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[(Math.random() * 36) | 0]).join('');
-const [X0, X1] = [Math.min(...WORLD.walk.map((p) => p[0])), Math.max(...WORLD.walk.map((p) => p[0]))];
-const [Z0, Z1] = [Math.min(...WORLD.walk.map((p) => p[1])), Math.max(...WORLD.walk.map((p) => p[1]))];
+// 模拟访客在入寺的位置附近（说法场）走动，访客一进来就看得到他们（#73 寺院放大以后，全寺随机会散到看不见）
+const ZONE = WORLD.zones?.assembly || (() => { const xs = WORLD.walk.map((p) => p[0]), zs = WORLD.walk.map((p) => p[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) - 6 }; })();
 function randomSpot() {
-  for (;;) { const x = X0 + Math.random() * (X1 - X0), z = Z0 + Math.random() * (Z1 - Z0 - 6); if (walkable(x, z)) return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; }
+  for (;;) { const x = ZONE.x0 + Math.random() * (ZONE.x1 - ZONE.x0), z = ZONE.z0 + Math.random() * (ZONE.z1 - ZONE.z0); if (walkable(x, z)) return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; }
 }
 
 export function startDemo(onMessage) {

@@ -1,7 +1,7 @@
 // 静山寺 · 3D 里的寺院（#30：寺院）。佛陀时代（古印度）的样子：精舍、佛塔（窣堵坡）、塔门（陀兰那）、石栏（栏楯）、菩提树。
 // - 程序生成的低多边形 + 顶点颜色，不用模型文件、不用贴图。
-// - 能不能走、物件在哪里，照样只看 rules.WORLD（和服务器检查的是同一份）：
-//   每个障碍（WORLD.blocks）都在它的占地上画一个样子；其他的（精舍、菩提树、石栏、石板路）都放在可走范围以外，或平铺在地上，不挡路。
+// - 能不能走、物件在哪里，照样只看 rules.WORLD（和服务器检查的是同一份，地图由 shared/world.js 产生）：
+//   每个障碍（WORLD.blocks）都在它的占地上画一个样子；其他的（塔门横梁、石板路）在半空中或平铺在地上，不挡路。
 // - 香炉、钟、灯台（WORLD.objects）可以点：objects 回传每个物件的 mesh，index.js 用它判断点到什么。
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
@@ -70,32 +70,49 @@ const lantern = () => merge([
 ]);
 for (const k of Object.keys(WORLD.blocks)) if (k.startsWith('lantern')) MODELS[k] = lantern;
 
+// ---------- 照占地画的（#73 新地图：墙、台、栏杆、佛塔、菩提树）：以占地的中心为原点 ----------
+// 墙的长短、方向每一段都不一样，所以每个障碍各有一个照它的占地做的样子。先用简单的形状，#73 第 2 步换成真的建筑
+const extent = (poly) => { const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]); return { w: Math.max(...xs) - Math.min(...xs), d: Math.max(...zs) - Math.min(...zs) }; };
+const brickWall = (h) => (poly) => () => { const { w, d } = extent(poly); return merge([part(box(w - 0.2, h, d - 0.2), STONE.brick, { y: h / 2 }), part(box(w, 0.25, d), STONE.brickDark, { y: h + 0.12 })]); };
+const platform = (h, col = STONE.sand) => (poly) => () => { const { w, d } = extent(poly); return merge([part(box(w, h, d), col, { y: h / 2 }), part(box(w - 0.4, 0.08, d - 0.4), STONE.sandDark, { y: h + 0.04 })]); };
+const railing = (poly) => () => {
+  const { w, d } = extent(poly), along = w >= d, len = along ? w : d, n = Math.max(1, Math.round(len / 1.6)), ps = [];
+  for (let i = 0; i <= n; i++) { const t = -len / 2 + (len * i) / n; ps.push(part(box(0.22, 1.1, 0.22), STONE.sand, { x: along ? t : 0, z: along ? 0 : t, y: 0.55 })); }
+  for (const y of [0.35, 0.65, 0.95]) ps.push(part(box(along ? len : 0.08, 0.1, along ? 0.08 : len), STONE.sandDark, { y }));
+  return merge(ps);
+};
+const bodhi = () => {
+  const ps = [part(cyl(0.45, 0.7, 3.2, 8), STONE.wood, { y: 1.6 })];
+  for (const [dx, dy, dz, r] of [[0, 4.2, 0, 2.4], [1.6, 3.6, 0.6, 1.6], [-1.5, 3.7, -0.4, 1.7], [0.3, 3.5, -1.6, 1.5], [-0.4, 3.4, 1.6, 1.5], [0.2, 5.4, 0.2, 1.4]]) {
+    ps.push(part(new THREE.IcosahedronGeometry(r, 0), dy > 4 ? STONE.leaf : STONE.leafDark, { x: dx, y: dy, z: dz }));
+  }
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; ps.push(part(box(0.16, 0.6, 0.16), STONE.sand, { x: Math.cos(a) * 1.0, z: Math.sin(a) * 1.0, y: 0.3 })); }
+  return merge(ps);
+};
+const SHAPES = [
+  [/^hall[WES]/, brickWall(4.4)],             // 大殿的墙
+  [/^court\d+/, brickWall(2.8)],              // 院落的墙
+  [/^lecture\d+Wall/, brickWall(3.2)],        // 讲堂的墙
+  [/^lecture\d+Seat$/, platform(0.7)],        // 讲坛
+  [/^altar$/, platform(1.0, STONE.sandDark)], // 佛座（佛像在 #74）
+  [/^dais$/, platform(0.8)],                  // 说法场的讲座
+  [/^rail[WE]/, railing],                     // 石栏
+];
+for (const [k, poly] of Object.entries(WORLD.blocks)) {
+  if (MODELS[k]) continue;
+  const hit = SHAPES.find(([re]) => re.test(k)); if (hit) MODELS[k] = hit[1](poly);
+}
+if (WORLD.blocks.stupa) MODELS.stupa = () => MODELS.pagoda().scale(1.45, 1.45, 1.45); // 佛塔：石塔的样子放大
+if (WORLD.blocks.bodhi) MODELS.bodhi = bodhi;
+
 // 多边形的中心（摆模型用）
 const center = (poly) => ({ x: poly.reduce((s, p) => s + p[0], 0) / poly.length, z: poly.reduce((s, p) => s + p[1], 0) / poly.length });
 
-// 大殿的筒形屋顶：半个圆柱，轴沿着殿身的长边（x，16 米），半圆朝上，盖住殿身（#65 Codex 评审：原来多转了 ry，轴变成沿 z）
-export const HALL = { w: 16, d: 6, roofR: 3.2 };
-export function hallRoof(hz) {
-  return part(new THREE.CylinderGeometry(HALL.roofR, HALL.roofR, HALL.w + 0.4, 12, 1, false, 0, Math.PI), STONE.roof, { y: 5.4, z: hz - 0.4, rz: Math.PI / 2 });
-}
-export const hallZ = () => Math.min(...WORLD.walk.map((p) => p[1])) - 5; // 殿身中心的 z（庭院北边再往北 5 米）
-
-// ---------- 可走范围以外的：精舍、菩提树、塔门横梁、石栏、石板路 ----------
+// ---------- 可走范围以外的：塔门横梁、石板路 ----------
+// 大殿、院落、石栏、菩提树都是障碍，照占地画（上面的 SHAPES）。#73 第 2 步换成真的建筑（回廊、屋顶、柱子……）
 function extras() {
   const ps = [];
-  const zN = Math.min(...WORLD.walk.map((p) => p[1]));                // 庭院北边（大殿台阶）
-  const xs = WORLD.walk.map((p) => p[0]), xW = Math.min(...xs), xE = Math.max(...xs);
   const gate = WORLD.blocks.gateL && center(WORLD.blocks.gateL), gateR = WORLD.blocks.gateR && center(WORLD.blocks.gateR);
-
-  // 精舍（大殿）：庭院北边外面，砖砌，台基 + 台阶 + 殿身 + 筒形屋顶 + 门
-  const hz = zN - 5;
-  ps.push(part(box(18, 0.9, 8), STONE.sandDark, { y: 0.45, z: hz }));
-  for (let i = 0; i < 3; i++) ps.push(part(box(8, 0.3, 0.6), STONE.sand, { y: 0.15 + i * 0.3, z: zN - 0.3 - i * 0.6 }));
-  ps.push(part(box(16, 4.2, 6), STONE.brick, { y: 3.0, z: hz - 0.4 }));
-  ps.push(part(box(16.6, 0.4, 6.6), STONE.brickDark, { y: 5.2, z: hz - 0.4 }));
-  ps.push(hallRoof(hz));
-  ps.push(part(box(2.4, 3.0, 0.2), STONE.dark, { y: 2.4, z: hz + 2.65 }));
-  for (const x of [-5.5, -2.8, 2.8, 5.5]) ps.push(part(box(1.0, 1.4, 0.2), STONE.dark, { x, y: 3.2, z: hz + 2.65 }));
   // 塔门的横梁：三道，跨在两根柱子之间，两头翘起
   if (gate && gateR) {
     const w = gateR.x - gate.x + 1.6, cx = (gate.x + gateR.x) / 2;
@@ -105,32 +122,13 @@ function extras() {
       if (i < 2) for (const dx of [-1, 0, 1]) ps.push(part(box(0.14, 0.3, 0.3), STONE.sandDark, { x: cx + dx * 0.9, y: y + 0.24, z: gate.z }));
     }
   }
-  // 石栏（栏楯）：沿着庭院边缘，柱子 + 三道横条；山门和大殿台阶那里留空
-  const rail = (x1, z1, x2, z2) => {
-    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 1.6)), ang = Math.atan2(x2 - x1, z2 - z1);
-    for (let i = 0; i <= n; i++) ps.push(part(box(0.22, 1.1, 0.22), STONE.sand, { x: x1 + (x2 - x1) * (i / n), z: z1 + (z2 - z1) * (i / n), y: 0.55 }));
-    for (const y of [0.35, 0.65, 0.95]) ps.push(part(box(0.08, 0.1, len), STONE.sandDark, { x: (x1 + x2) / 2, z: (z1 + z2) / 2, y, ry: ang }));
-  };
-  const o = 0.35; // 栏杆放在可走范围外面一点
-  const zS = 16;
-  rail(xW - o, zN, xW - o, zS + o); rail(xE + o, zN, xE + o, zS + o);
-  rail(xW - o, zS + o, (gate ? gate.x : -2.5) - 0.5, zS + o); rail((gateR ? gateR.x : 2.5) + 0.5, zS + o, xE + o, zS + o);
-  rail(xW - o, zN - o, -4.2, zN - o); rail(4.2, zN - o, xE + o, zN - o);
-  // 菩提树：大殿西边、栏杆外面，树下一圈小石栏
-  const tx = xW - 4, tz = zN - 2;
-  ps.push(part(cyl(0.45, 0.7, 3.2, 8), STONE.wood, { x: tx, z: tz, y: 1.6 }));
-  for (const [dx, dy, dz, r] of [[0, 4.2, 0, 2.4], [1.6, 3.6, 0.6, 1.6], [-1.5, 3.7, -0.4, 1.7], [0.3, 3.5, -1.6, 1.5], [-0.4, 3.4, 1.6, 1.5], [0.2, 5.4, 0.2, 1.4]]) {
-    ps.push(part(new THREE.IcosahedronGeometry(r, 0), dy > 4 ? STONE.leaf : STONE.leafDark, { x: tx + dx, y: dy, z: tz + dz }));
-  }
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; ps.push(part(box(0.18, 0.7, 0.18), STONE.sand, { x: tx + Math.cos(a) * 2, z: tz + Math.sin(a) * 2, y: 0.35 })); }
-  ps.push(part(new THREE.TorusGeometry(2, 0.06, 4, 20), STONE.sandDark, { x: tx, z: tz, y: 0.62, rx: Math.PI / 2 }));
   return merge(ps);
 }
 
-// 石板路：从山门外到香炉前，平铺在地上（不挡路）
+// 石板路：从山门沿着大道到大殿门口，平铺在地上（不挡路）
 function path() {
-  const ps = [];
-  for (let z = 4.6; z <= 22; z += 0.9) ps.push(part(box(2.0, 0.02, 0.8), STONE.flag, { z, y: 0.012 }));
+  const ps = [], zs = WORLD.walk.map((p) => p[1]), z0 = WORLD.regions?.hall ? WORLD.regions.hall.door.z + 0.6 : Math.min(...zs) + 1, z1 = Math.max(...zs) - 0.6;
+  for (let z = z0; z <= z1; z += 0.9) ps.push(part(box(2.0, 0.02, 0.8), STONE.flag, { z, y: 0.012 }));
   return merge(ps);
 }
 

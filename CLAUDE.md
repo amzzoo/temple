@@ -41,7 +41,8 @@
 ## 目录
 
 ```
-shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（可走多边形、障碍、物件）、走速、名字表大小
+shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（= world.js 的 buildWorld()）、走速、名字表大小
+shared/world.js      寺院地图（#73，参考那烂陀寺）：buildWorld({ courts }) 产生可走范围、障碍（墙、殿、物件）、区域（大殿、讲堂和门，#75 用）、几个位置范围（zones）；布局草图在 #73
 shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
@@ -104,7 +105,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 ## 加一个新动作（例如"供花"）
 
 1. `shared/rules.js` 的 `ACTIONS` 加一行，例如 `flower: { kind: 'offering', cooldown: 60_000, ttl: 30 * 60_000, slots: 24, perPerson: 1, near: 'flowerstand' }`。
-   要站在物件旁边才能做的，在 `WORLD.objects` 加物件（位置、reach），在 `WORLD.blocks` 加它的占地；原地就能做的不写 `near`。
+   要站在物件旁边才能做的，在 `shared/world.js` 的 `buildWorld()` 里加物件（`objects`：位置、reach）和它的占地（`blocks`）；原地就能做的不写 `near`。
    再加 `ui: { icon, key, slash }`：图标、默认快捷键（不能和别的重复）、英文斜杠命令。`npm test` 会检查。
 2. `shared/room.js` 不用改：它按 `kind` 通用处理。
 3. `public/scene3d/temple.js` 的 `MODELS` 加一个画花台的函数（键和 `WORLD.blocks` 一样）。点一下就会去做 `near` 是它的那个动作，不用另外接。

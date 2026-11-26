@@ -15,7 +15,8 @@ const inPoly = (x, z, poly) => {
 };
 const BLOCKS = Object.values(WORLD.blocks);
 const BOX = BLOCKS.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]);
-const EDGES = [WORLD.walk, ...BLOCKS].flatMap((poly) => poly.map((a, i) => [a, poly[(i + 1) % poly.length]]));
+const edgesOf = (poly) => poly.map((a, i) => [a, poly[(i + 1) % poly.length]]);
+const WALK_EDGES = edgesOf(WORLD.walk), BLOCK_EDGES = BLOCKS.map(edgesOf);
 const cross = (ax, az, bx, bz, cx, cz) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -26,16 +27,29 @@ export function walkable(x, z) {
 }
 
 // 从 a 直线走到 b 是否不碰墙、不穿过建筑和水池
-export function clearPath(a, b) {
-  if (!walkable(a.x, a.z) || !walkable(b.x, b.z)) return false;
-  for (const [[cx, cz], [dx, dz]] of EDGES) {
+// 只检查外框和这段路的外框有重叠的障碍（#73：地图放大、墙变多以后，其他的障碍不可能碰到这段路），结果和全部检查一样
+const crosses = (edges, a, b) => {
+  for (const [[cx, cz], [dx, dz]] of edges) {
     const d1 = cross(cx, cz, dx, dz, a.x, a.z), d2 = cross(cx, cz, dx, dz, b.x, b.z);
     const d3 = cross(a.x, a.z, b.x, b.z, cx, cz), d4 = cross(a.x, a.z, b.x, b.z, dx, dz);
-    if (d1 * d2 < 0 && d3 * d4 < 0) return false;
+    if (d1 * d2 < 0 && d3 * d4 < 0) return true;
   }
+  return false;
+};
+export function clearPath(a, b) {
+  if (!walkable(a.x, a.z) || !walkable(b.x, b.z)) return false;
+  const sx0 = Math.min(a.x, b.x), sx1 = Math.max(a.x, b.x), sz0 = Math.min(a.z, b.z), sz1 = Math.max(a.z, b.z);
+  const near = [];
+  for (let i = 0; i < BLOCKS.length; i++) { const [x0, x1, z0, z1] = BOX[i]; if (x1 >= sx0 && x0 <= sx1 && z1 >= sz0 && z0 <= sz1) near.push(i); }
+  if (crosses(WALK_EDGES, a, b)) return false;
+  for (const i of near) if (crosses(BLOCK_EDGES[i], a, b)) return false;
   // 上面的相交检查已经精确；再每隔 1 米抽查一次，挡住刚好贴着边、穿过顶点的情况
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
-  for (let i = 1; i < n; i++) if (!walkable(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
+  for (let k = 1; k < n; k++) {
+    const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n;
+    if (!inPoly(x, z, WORLD.walk)) return false;
+    for (const i of near) { const [x0, x1, z0, z1] = BOX[i]; if (x >= x0 && x <= x1 && z >= z0 && z <= z1 && inPoly(x, z, BLOCKS[i])) return false; }
+  }
   return true;
 }
 
@@ -57,30 +71,39 @@ function nav() {
       if (walkable(p.x, p.z)) pts.push(p);
     }
   }
-  const see = pts.map((a, i) => pts.map((b, j) => i !== j && clearPath(a, b)));
-  NAV = { pts, see };
+  // 拐点之间看不看得到：用到才算，算过就记下（0 还没算、1 看得到、2 看不到）。地图放大以后一开始全部算完要一秒多（#73）
+  NAV = { pts, see: new Uint8Array(pts.length * pts.length) };
   return NAV;
+}
+function sees(i, j) {
+  const { pts, see } = NAV, N = pts.length, k = i * N + j;
+  if (!see[k]) { const v = clearPath(pts[i], pts[j]) ? 1 : 2; see[k] = v; see[j * N + i] = v; }
+  return see[k] === 1;
 }
 
 // 最短的一串直线段（不含起点）；走不到就返回 null。每一段都满足 clearPath。
 export function findPath(a, b) {
   if (!walkable(a.x, a.z) || !walkable(b.x, b.z)) return null;
   if (clearPath(a, b)) return [{ x: b.x, z: b.z }];
-  const { pts, see } = nav();
+  const { pts } = nav();
   const N = pts.length, S = N, T = N + 1;
   const P = [...pts, a, b];
-  const link = (i, j) => (i < N && j < N ? see[i][j] : clearPath(P[i], P[j]));
+  const link = (i, j) => (i < N && j < N ? sees(i, j) : clearPath(P[i], P[j]));
+  // A*：估计值是到终点的直线距离（不会高估），所以找到的照样是最短的；比 Dijkstra 少看很多拐点
+  const h = (i) => Math.hypot(P[i].x - b.x, P[i].z - b.z);
   const dist = new Array(N + 2).fill(Infinity), prev = new Array(N + 2).fill(-1), done = new Array(N + 2).fill(false);
   dist[S] = 0;
   for (;;) {
-    let u = -1; for (let i = 0; i < N + 2; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+    let u = -1, best = Infinity;
+    for (let i = 0; i < N + 2; i++) if (!done[i] && dist[i] < Infinity) { const f = dist[i] + h(i); if (f < best) { best = f; u = i; } }
     if (u < 0) return null;
     if (u === T) break;
     done[u] = true;
     for (let v = 0; v < N + 2; v++) {
-      if (done[v] || v === u || !link(u, v)) continue;
+      if (done[v] || v === u) continue;
       const d = dist[u] + Math.hypot(P[v].x - P[u].x, P[v].z - P[u].z);
-      if (d < dist[v]) { dist[v] = d; prev[v] = u; }
+      if (d >= dist[v] || !link(u, v)) continue; // 先比距离，不会更短就不用算看不看得到
+      dist[v] = d; prev[v] = u;
     }
   }
   const out = []; for (let v = T; v !== S; v = prev[v]) out.unshift({ x: P[v].x, z: P[v].z });
