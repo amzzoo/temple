@@ -39,6 +39,8 @@ export class Interest {
     this.pins = new Map();     // 观看者 -> Map(id -> 到期时间)
     this.pinDirty = new Set(); // 上次重算之后有新 pin 的观看者
     this.stats = { checked: 0, skipped: 0 }; // 测试、指标用：一共看了几个候选、增量跳过了几个观看者
+    // 第 2 步（server/aoi.js）：不是 null 时，改到索引和名单的操作照顺序记在这里，送给另一个核上的副本照做（apply）
+    this.ops = null;
     this._seen = new Set();
   }
 
@@ -75,13 +77,13 @@ export class Interest {
   // 放一个人到（新的）位置：跨格、新来就记下格子的变动；同一格里动了只记"有人动"
   _set(id, x, z, counted) {
     const s = this.ps.get(id);
-    if (s && s.x === x && s.z === z) { if (s.counted !== counted) { this._count(s, -1); s.counted = counted; this._count(s, 1); } return; }
+    if (s && s.x === x && s.z === z) { if (s.counted === counted) return false; this._count(s, -1); s.counted = counted; this._count(s, 1); return true; }
     const r = this.regionAt(x, z), door = this.doorAt(x, z), g = r + 1, C = this.cellOf(g), cx = Math.floor(x / C), cz = Math.floor(z / C);
     if (!s) {
       const n = { x, z, r, g, cx, cz, door, counted }; this.ps.set(id, n);
       this._cellAdd(id, g, cx, cz); this._stamp(this.memStamp, g, cx, cz); this._stamp(this.moveStamp, g, cx, cz);
       this._door(id, -1, door); this._count(n, 1);
-      return;
+      return true;
     }
     this._count(s, -1);
     if (s.g !== g || s.cx !== cx || s.cz !== cz) {
@@ -92,6 +94,7 @@ export class Interest {
     this._door(id, s.door, door);
     s.x = x; s.z = z; s.r = r; s.g = g; s.cx = cx; s.cz = cz; s.door = door; s.counted = counted;
     this._count(s, 1);
+    return true;
   }
   _remove(id) {
     const s = this.ps.get(id); if (!s) return;
@@ -105,11 +108,11 @@ export class Interest {
   index(positions, counted = null) {
     this.tick++;
     const seen = this._seen; seen.clear();
-    for (const [id, p] of positions) { seen.add(id); this._set(id, p.x, p.z, counted ? !!counted(id) : true); }
-    for (const id of this.ps.keys()) if (!seen.has(id)) this._remove(id); // 离开了
+    for (const [id, p] of positions) { seen.add(id); const c = counted ? !!counted(id) : true; if (this._set(id, p.x, p.z, c) && this.ops) this.ops.push(['m', id, p.x, p.z, c]); }
+    for (const id of this.ps.keys()) if (!seen.has(id)) { this._remove(id); if (this.ops) this.ops.push(['x', id]); } // 离开了
   }
   // 只把一个人放进（或移到）现在的索引（hello 用，#121）。他的名单一定要重算（同一个 token 换了连线、旧的还开着时，位置可能变了）
-  place(id, p, counted = true) { this.tick++; this.last.delete(id); this._set(id, p.x, p.z, !!counted); }
+  place(id, p, counted = true) { this.tick++; this.last.delete(id); this._set(id, p.x, p.z, !!counted); if (this.ops) this.ops.push(['p', id, p.x, p.z, !!counted]); }
 
   // 离 v 最近的 n 个看得到的人（不含 v），由近到远，距离完全准确。回传 [{id, d}]
   // 在 v 那套格子里一圈一圈往外找（第 r 圈以外的人距离至少 (r - 1) × 格子边长），再加上门口那边的人
@@ -196,6 +199,7 @@ export class Interest {
       for (const id of next) if (!cur.has(id)) { (enter ||= []).push(id); this.watch(id, v, true); }
       for (const id of cur) if (!next.has(id)) { (exit ||= []).push(id); this.watch(id, v, false); }
       this.sets.set(v, next);
+      if (this.ops) { const pm = this.pins.get(v); this.ops.push(['r', v, [...next], pm ? [...pm] : []]); } // 在这里算的（hello）：副本照这个结果
       if (enter || exit) out.push({ v, enter: enter || [], exit: exit || [] });
     }
     return out;
@@ -212,10 +216,11 @@ export class Interest {
   force(v, id, until) {
     if (v === id) return false;
     let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
-    if (s.has(id)) { this.pin(v, id, until, false); return false; } // 原来就看得到：只续 pin，不用为它重算
+    if (s.has(id)) { this.pin(v, id, until, false); if (this.ops) this.ops.push(['f', v, id, until, 0]); return false; } // 原来就看得到：只续 pin，不用为它重算
     if (s.size >= this.max) return false;
     this.pin(v, id, until);
     s.add(id); this.watch(id, v, true);
+    if (this.ops) this.ops.push(['f', v, id, until, 1]);
     return true;
   }
 
@@ -232,11 +237,46 @@ export class Interest {
     this.sets.delete(id); this.pins.delete(id); this.last.delete(id); this.pinDirty.delete(id);
     for (const m of this.pins.values()) m.delete(id);
     this.tick++; this._remove(id);
+    if (this.ops) this.ops.push(['g', id]);
     return had;
   }
   // 不再观看（连接断开），但人还在寺里（暂离）：别人照样看得到他
   stopViewing(v) {
     for (const s of this.sets.get(v) || []) this.watch(s, v, false);
     this.sets.delete(v); this.pins.delete(v); this.last.delete(v); this.pinDirty.delete(v);
+    if (this.ops) this.ops.push(['s', v]);
+  }
+
+  // ---------- 第 2 步（server/aoi.js）：副本照主线程记下的操作做，两边的索引和名单一直一样 ----------
+  // m 移动 / x 拿出索引 / p hello 放进索引 / g 离开寺 / s 不再观看 / f 鞠躬（照主线程的结果：1 = 加进名单，0 = 只续 pin）/ r 主线程算好的名单和 pin
+  apply(op) {
+    switch (op[0]) {
+      case 'm': this._set(op[1], op[2], op[3], op[4]); break;
+      case 'x': this._remove(op[1]); break;
+      case 'p': this.place(op[1], { x: op[2], z: op[3] }, op[4]); break;
+      case 'g': this.forget(op[1]); break;
+      case 's': this.stopViewing(op[1]); break;
+      case 'f': {
+        const [, v, id, until, added] = op;
+        if (added) { let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set())); s.add(id); this.watch(id, v, true); }
+        this.pin(v, id, until, !!added); break;
+      }
+      case 'r': {
+        const [, v, ids, pins] = op;
+        for (const id of this.sets.get(v) || []) this.watch(id, v, false);
+        const s = new Set(ids); this.sets.set(v, s); for (const id of s) this.watch(id, v, true);
+        if (pins.length) this.pins.set(v, new Map(pins)); else this.pins.delete(v);
+        this.last.delete(v); this.pinDirty.delete(v); break;
+      }
+      default: throw new Error(`不认得的操作 ${op[0]}`);
+    }
+  }
+  // 主线程套用副本算好的变化。skip(id)：副本算完之后这个人离开了寺，不加。回传真的变了的 { enter, exit }
+  applyDiff(v, enter, exit, skip) {
+    let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
+    const en = [], ex = [];
+    for (const id of exit) if (s.delete(id)) { this.watch(id, v, false); ex.push(id); }
+    for (const id of enter) if (!s.has(id) && !skip(id)) { s.add(id); this.watch(id, v, true); en.push(id); }
+    return { enter: en, exit: ex };
   }
 }
