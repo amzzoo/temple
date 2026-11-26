@@ -8,7 +8,12 @@
 //   两台机器（压测机 + 开发机，同一地区）：服务器 HOST=开发机的内网 IP，压测机直接连那个内网地址，不用 SSH 通道（通道本身很吃 CPU，第十次）。
 //   压测由窗口 2 执行（CONTRIBUTING"压测"）。
 //
-// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept
+// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress  --shard i/n  --start-at <毫秒>
+// --shard i/n（分成几个进程压，用满压测机的每个核）：--n 是全部的人数，这个进程只开编号 ≡ i (mod n) 的模拟访客。
+//   鞠躬、合掌的"应收 / 送达 / 延迟"只算同一个进程里的发出者和收件人（别的进程的请求看不到发出时间，直接略过）。
+//   几个进程要同时开跑：给同一个 --start-at（墙钟毫秒）。入寺以后等到那一刻才开始活动，全体鞠躬、最后的全体重连都照它对齐。
+// --scenario stress（极限测试，维护者 2026-11-27）：和 accept 一样一半在大殿不动、一半走动；每 30 秒全体鞠躬，
+//   但每个人挑 reach 以内、pairCooldown 内没鞠躬过的人，保证真的鞠躬出去（附近没有人的记"无对象"）；第 3 轮只有一半的人（50%）鞠躬。
 // --scenario accept（ARCHITECTURE §11 的 1,000 人验收）：一半的人走到大殿里找个位置就不动了，另一半照下面的方式随机走动；
 //   全体每 30 秒鞠躬、合掌照旧；前 80% 的时间都是这样，最后断线重连。
 // --scenario regions（#75 区域化的验收）：六成走进大殿、两成平均分到各间讲堂，进去以后不动；两成在殿和讲堂外面随机走动。
@@ -34,7 +39,7 @@
 //       压测程序和服务器在同一台机器上时，压测程序自己也占 CPU，结果要一起看。
 import { WebSocket } from 'ws';
 import os from 'node:os';
-import { PROTOCOL, WORLD, MOVE_PER_SEC, setWorld } from '../shared/rules.js';
+import { PROTOCOL, WORLD, MOVE_PER_SEC, ACTIONS, setWorld } from '../shared/rules.js';
 import { findPath, walkable, posAt } from '../shared/room.js';
 import { decode } from '../shared/wire.js';
 
@@ -44,7 +49,12 @@ if (args.health) { console.error('--health 已经拿掉：/health 一定用 --ur
 const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:'; u.pathname = '/health'; u.search = ''; return u.href; } catch { return ''; } })();
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
 const SCENARIO = args.scenario || 'walk';
-if (!['walk', 'accept', 'regions'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept 或 regions`); process.exit(2); }
+if (!['walk', 'accept', 'regions', 'stress'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions 或 stress`); process.exit(2); }
+const [SHARD, SHARDS] = (args.shard || '0/1').split('/').map((x) => parseInt(x, 10));
+if (!(SHARDS >= 1 && SHARD >= 0 && SHARD < SHARDS)) { console.error('--shard 要写成 i/n，例如 0/2、1/2'); process.exit(2); }
+const START_AT = args['start-at'] ? parseInt(args['start-at'], 10) : null;
+// 鞠躬的距离和同一对人的冷却：照服务器快照的 cfg（后台可以改），没有就用规则表
+let BOW_REACH = ACTIONS.bow.reach, BOW_PAIR_MS = ACTIONS.bow.pairCooldown;
 const SPEED = 2.4, ACK_MS = 3000, CONNECT_MS = 10_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -65,7 +75,7 @@ const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
 let phase = SCENARIO === 'walk' ? 'walk' : SCENARIO;
 const ACTS = ['gassho', 'bow'];
-const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, lat: [], latAll: [] });
+const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, none: 0, lat: [], latAll: [] });
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
 const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove() };
 const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove() }); // 每个报告窗口的计数
@@ -92,7 +102,8 @@ const seenBy = new Map();
 const see = (id, viewer, on) => { let s = seenBy.get(id); if (on) { if (!s) seenBy.set(id, (s = new Set())); s.add(viewer); } else if (s) { s.delete(viewer); if (!s.size) seenBy.delete(id); } };
 
 class Bot {
-  constructor(i) { this.i = i; this.token = ('load' + i + 'x'.repeat(24)).slice(0, 24); this.ip = `10.${(i >> 8) & 255}.${i & 255}.${1 + (i % 200)}`; this.people = new Map(); this.walkGen = 0; this.moveWait = null; }
+  // r：分角色用的编号（大殿 / 讲堂 / 走动、50% 那一轮）。分进程时用"这个进程里的第几个"，免得 i % 2 和进程编号重合
+  constructor(i) { this.i = i; this.r = SHARDS > 1 ? Math.floor(i / SHARDS) : i; this.bowedAt = new Map(); this.token = ('load' + i + 'x'.repeat(24)).slice(0, 24); this.ip = `10.${(i >> 8) & 255}.${i & 255}.${1 + (i % 200)}`; this.people = new Map(); this.walkGen = 0; this.moveWait = null; }
   connect() {
     return new Promise((resolve) => {
       const ws = (this.ws = new WebSocket(URL_WS, { headers: { 'X-Forwarded-For': this.ip } }));
@@ -118,6 +129,8 @@ class Bot {
   onMsg(m, finish) {
     if (m.t === 'snapshot') {
       this.unsee(); this.me = m.you; byPerson.set(this.me, this); this.people.clear();
+      if (m.cfg && Number.isFinite(m.cfg['bow.reach'])) BOW_REACH = m.cfg['bow.reach'];
+      if (m.cfg && Number.isFinite(m.cfg['bow.pairCooldown'])) BOW_PAIR_MS = m.cfg['bow.pairCooldown'];
       for (const p of m.people) { this.people.set(p.id, { ...p }); if (p.id !== this.me) see(p.id, this.me, true); }
       const me = this.people.get(this.me); this.seat = me.seat; this.name = me.n;
       this.ready = true; finish(true);
@@ -133,6 +146,7 @@ class Bot {
       const p = this.people.get(m.id); if (p) { const c = posAt(p, now); Object.assign(p, { x: c.x, z: c.z, dx: m.x, dz: m.z, mt: now }); }
       if (m.id === this.me && this.moveWait && Math.abs(m.x - this.moveWait.x) < 0.02 && Math.abs(m.z - this.moveWait.z) < 0.02) this.moveWait.done('ok');
     } else if (ACTS.includes(m.a)) {
+      if (!byPerson.has(m.by)) return; // 别的进程（--shard）的模拟访客发的：看不到发出时间，不算
       const r = reqs.get(m.by + ':' + m.a);
       if (!r || r.done) { count((s) => s.act[m.a].late++); return; } // 对不上还没结算的请求
       if (m.by === this.me) { r.own = true; count((s) => s.act[m.a].ok++); return; }
@@ -190,15 +204,15 @@ class Bot {
   // 走路、合掌各有各的时间表，不互相等
   async life(until) {
     const moveLoop = async () => {
-      if (phase === 'regions' && this.i % 10 < 8) { // 六成大殿、两成讲堂：走进去找个位置，之后不动
+      if (phase === 'regions' && this.r % 10 < 8) { // 六成大殿、两成讲堂：走进去找个位置，之后不动
         const lectures = Object.keys(WORLD.regions).filter((k) => k.startsWith('lecture'));
-        const id = this.i % 10 < 6 || !lectures.length ? 'hall' : lectures[Math.floor(this.i / 10) % lectures.length];
+        const id = this.r % 10 < 6 || !lectures.length ? 'hall' : lectures[Math.floor(this.r / 10) % lectures.length];
         while (!this.ready) await sleep(200);
         await this.walkTo(spotIn(id) || randomSpot(HALL));
         while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
         return;
       }
-      if (phase === 'accept' && this.i % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
+      if ((phase === 'accept' || phase === 'stress') && this.r % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
         while (!this.ready) await sleep(200);
         await this.walkTo(randomSpot(HALL));
         while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
@@ -226,6 +240,19 @@ class Bot {
     for (const [id, p] of this.people) { if (id === this.me) continue; const q = posAt(p, Date.now()), d = Math.hypot(q.x - me.x, q.z - me.z); if (d < bd) { bd = d; best = id; } }
     if (best) this.act('bow', best); // 太远（超过 reach）会被拒绝 far，照实记
   }
+  // stress：挑 reach 以内（留 0.3 米余量）、pairCooldown 内没鞠躬过的最近的人，保证真的鞠躬出去
+  bowSure() {
+    const me = this.here(); if (!me) return;
+    const now = Date.now(), lim = BOW_REACH - 0.3;
+    let best = null, bd = Infinity;
+    for (const [id, p] of this.people) {
+      if (id === this.me || now - (this.bowedAt.get(id) || 0) < BOW_PAIR_MS) continue;
+      const q = posAt(p, now), d = Math.hypot(q.x - me.x, q.z - me.z);
+      if (d <= lim && d < bd) { bd = d; best = id; }
+    }
+    if (!best) { count((s) => s.act.bow.none++); return; }
+    this.bowedAt.set(best, now); this.act('bow', best);
+  }
 }
 
 async function health() { try { return await (await fetch(URL_HEALTH)).json(); } catch { return null; } }
@@ -237,7 +264,8 @@ function fmtAct(a, w) {
   const s = w.act[a];
   return `${a}：发 ${s.sent} 确认 ${s.ok} 拒绝 ${fmtNo(s.no)} 无回音 ${s.silent}；` +
     `实收延迟 p50 ${pct(s.latAll, 50)} / p99 ${pct(s.latAll, 99)} ms（${s.latAll.length} 次）；` +
-    `应收（估计）${s.expect} 送达 ${s.got} 缺 ${s.miss} 多 ${s.extra} 太晚 ${s.late}；应收交集延迟 p50 ${pct(s.lat, 50)} / p99 ${pct(s.lat, 99)} ms`;
+    `应收（估计）${s.expect} 送达 ${s.got} 缺 ${s.miss} 多 ${s.extra} 太晚 ${s.late}；应收交集延迟 p50 ${pct(s.lat, 50)} / p99 ${pct(s.lat, 99)} ms` +
+    (s.none ? `；附近没有可鞠躬的人 ${s.none}` : '');
 }
 const fmtMove = (m, sec) => `移动：选目的地 ${sec ? (m.picks / sec).toFixed(1) + '/s' : m.picks} 发 ${sec ? (m.sent / sec).toFixed(1) + '/s' : m.sent} 确认 ${m.ok} 拒绝 ${fmtNo(m.no)} 无回音 ${m.silent} 断线 ${m.lost}`;
 
@@ -249,20 +277,32 @@ async function main() {
   if (h0.protocol !== PROTOCOL) { console.error(`协议版本不一致：服务器 ${h0.protocol}，脚本 ${PROTOCOL}。`); process.exit(2); }
   try { const c = await (await fetch(URL_HEALTH.replace(/\/health$/, '/cfg.json'))).json(); if (Number.isInteger(c.courts) && c.courts !== WORLD.courts) { setWorld({ courts: c.courts }); fitWorld(); } } catch { /* 拿不到就用默认的地图 */ }
 
-  console.log(`压测：${N} 人，${MINUTES} 分钟，场景 ${SCENARIO}，${URL_WS}；服务器座位 ${h0.seats}，每人每秒最多移动 ${MOVE_PER_SEC} 次`);
+  console.log(`压测：${N} 人，${MINUTES} 分钟，场景 ${SCENARIO}，${URL_WS}；服务器座位 ${h0.seats}，每人每秒最多移动 ${MOVE_PER_SEC} 次` +
+    (SHARDS > 1 ? `；分 ${SHARDS} 个进程，这是第 ${SHARD} 个（${Math.ceil((N - SHARD) / SHARDS)} 人）` : ''));
   console.log(`本机：${os.cpus()[0]?.model}，${os.cpus().length} 核，${(os.totalmem() / 2 ** 30).toFixed(1)} GB，Node ${process.version}，${os.platform()} ${os.release()}`);
-  for (let i = 0; i < N; i++) bots.push(new Bot(i));
+  for (let i = SHARD; i < N; i += SHARDS) bots.push(new Bot(i)); // --shard：只开编号 ≡ SHARD (mod SHARDS) 的
+  const NB = bots.length;
   const t0 = Date.now();
   for (let i = 0; i < N; i += 20) await Promise.all(bots.slice(i, i + 20).map((b) => b.connect())); // 每批 20 人
   const entered = bots.filter((b) => b.ready).length;
-  console.log(`入寺：${entered}/${N} 人，用了 ${Date.now() - t0} 毫秒${stats.full ? `（${stats.full} 人被拒：寺中已满）` : ''}${stats.timeouts ? `（${stats.timeouts} 人连线超时）` : ''}`);
+  console.log(`入寺：${entered}/${NB} 人，用了 ${Date.now() - t0} 毫秒${stats.full ? `（${stats.full} 人被拒：寺中已满）` : ''}${stats.timeouts ? `（${stats.timeouts} 人连线超时）` : ''}`);
 
-  const total = MINUTES * 60_000, start = Date.now(), until = start + total * 0.8;
+  if (START_AT) { const wait = START_AT - Date.now(); if (wait > 0) await sleep(wait); else console.log(`（入寺比 --start-at 晚了 ${-wait} 毫秒）`); }
+  const total = MINUTES * 60_000, start = START_AT && START_AT > t0 ? Math.max(START_AT, Date.now()) : Date.now(), until = start + total * 0.8;
   win = newWindow();
   const lives = bots.map((b) => b.life(until));
-  const bow = setInterval(() => bots.forEach((b) => b.bowNearest()), 30_000);
+  // 全体鞠躬：从开始算每 30 秒一次（有 --start-at 时几个进程对齐同一刻）。stress 第 3 轮只有一半的人
+  let bowRound = 0, bow = null;
+  const fireBows = () => {
+    bowRound++;
+    const half = SCENARIO === 'stress' && bowRound === 3;
+    if (half) console.log(`—— 第 ${bowRound} 轮鞠躬：只有一半的人（50%）`);
+    for (const b of bots) { if (half && b.r % 2) continue; if (SCENARIO === 'stress') b.bowSure(); else b.bowNearest(); }
+  };
+  const bowFirst = setTimeout(() => { fireBows(); bow = setInterval(fireBows, 30_000); }, Math.max(0, start + 30_000 - Date.now()));
   if (SCENARIO === 'walk') setTimeout(() => { phase = 'hall'; console.log('—— 场景：全部挤到大殿前'); }, total * 0.5);
   else if (SCENARIO === 'regions') console.log('—— 场景：六成在大殿、两成在讲堂（不动），两成在外面随机走动（#75）');
+  else if (SCENARIO === 'stress') console.log('—— 场景：极限测试，一半在大殿不动、一半走动；每 30 秒全体真的鞠躬（第 3 轮一半）');
   else console.log('—— 场景：一半的人在大殿里不动，另一半随机走动（ARCHITECTURE §11）');
 
   let lastBytes = 0, lastT = Date.now();
@@ -285,8 +325,9 @@ async function main() {
 
   await Promise.all(lives);
   phase = 'reconnect';
-  clearInterval(bow);
+  clearTimeout(bowFirst); clearInterval(bow);
   await sleep(ACK_MS + 500); // 让最后的请求结算完
+  if (START_AT) { const at = until + ACK_MS + 2000 - Date.now(); if (at > 0) await sleep(at); } // 几个进程同一刻断线、重连
   console.log('—— 场景：全部断线，再同时重连');
   const before = new Map(bots.map((b) => [b.i, { me: b.me, seat: b.seat, name: b.name }]));
   for (const b of bots) { b.closing = true; b.ws.terminate(); }
@@ -295,7 +336,7 @@ async function main() {
   await Promise.all(bots.map((b) => b.connect()));
   const back = bots.filter((b) => b.ready);
   const same = back.filter((b) => { const o = before.get(b.i); return o.me === b.me && o.seat === b.seat && o.name === b.name; }).length;
-  console.log(`重连：${back.length}/${N} 人在 ${Date.now() - r0} 毫秒内恢复；座位和名字不变的 ${same} 人`);
+  console.log(`重连：${back.length}/${NB} 人在 ${Date.now() - r0} 毫秒内恢复；座位和名字不变的 ${same} 人`);
   await sleep(REPORT_S * 1000 + 500);
   clearInterval(report);
   for (const r of reqs.values()) settle(r);
@@ -305,8 +346,8 @@ async function main() {
   console.log(`  断开原因（bye）：${JSON.stringify(stats.byes)}  没有 bye 的意外断线：${stats.closes}  连线错误：${stats.errors}  连线超时：${stats.timeouts}`);
   // 数据完整才返回 0（0 不表示通过验收）
   const bad = [];
-  if (entered < N) bad.push(`只有 ${entered}/${N} 人入寺`);
-  if (back.length < N) bad.push(`只有 ${back.length}/${N} 人重连恢复`);
+  if (entered < NB) bad.push(`只有 ${entered}/${NB} 人入寺`);
+  if (back.length < NB) bad.push(`只有 ${back.length}/${NB} 人重连恢复`);
   if (same < back.length) bad.push(`${back.length - same} 人重连后座位或名字变了`);
   if (stats.closes) bad.push(`${stats.closes} 次意外断线`);
   if (stats.errors) bad.push(`${stats.errors} 次连线错误`);
