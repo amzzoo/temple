@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start } from '../server/main.js';
-import { PROTOCOL, ACTIONS } from '../shared/rules.js';
+import { PROTOCOL, ACTIONS, SEATS } from '../shared/rules.js';
 import { decode } from '../shared/wire.js';
 
 const made = [];
@@ -49,7 +49,7 @@ test('后台页：只给本机的 Host；页面有 CSP；设定表和现在的�
     assert.equal((await req(admin, { headers: { Host: 'evil.example' } })).status, 403, 'DNS rebinding：别的 Host 不行');
     const d = JSON.parse((await req(admin, { path: '/api/settings' })).body);
     assert.ok(d.table.length > 10);
-    assert.equal(d.values.seats, 50);
+    assert.equal(d.values.seats, SEATS);
     assert.equal(d.source.seats, 'default');
   } finally { await s.stop(); }
 });
@@ -138,10 +138,10 @@ test('settings.json 坏了或有不对的值：用默认值，服务照常起来
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: -5, nope: 1 }));
   const a = await boot(dir);
-  try { assert.equal(a.s.room.seats, 50); } finally { await a.s.stop(); }
+  try { assert.equal(a.s.room.seats, SEATS); } finally { await a.s.stop(); }
   fs.writeFileSync(path.join(dir, 'settings.json'), '{坏掉的');
   const b = await boot(dir);
-  try { assert.equal(b.s.room.seats, 50); } finally { await b.s.stop(); }
+  try { assert.equal(b.s.room.seats, SEATS); } finally { await b.s.stop(); }
 });
 
 test('对外的端口看不到后台；ADMIN_PORT=off 就不开；压测模式不开', async () => {

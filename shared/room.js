@@ -216,7 +216,7 @@ export class Room {
     const used = new Set([...this.people.values()].map((p) => p.n));
     const free = [];
     for (let i = 0; i < NAME_ADJ * NAME_NOUN; i++) if (!used.has(i)) free.push(i);
-    if (!free.length) return (this.rand() * NAME_ADJ * NAME_NOUN) | 0; // 名字用完了（只有压测超过 256 人才会）：允许重复
+    if (!free.length) return (this.rand() * NAME_ADJ * NAME_NOUN) | 0; // 名字用完了（超过 NAME_ADJ × NAME_NOUN = 1,024 人才会，例如压测）：允许重复
     return free[(this.rand() * free.length) | 0];
   }
   spawnPoint() {
