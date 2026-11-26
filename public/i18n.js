@@ -188,7 +188,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -212,7 +212,10 @@ const effectWords={
     "密度",
     "强度",
     "各向异性过滤",
-    "过滤倍率"
+    "过滤倍率",
+    "图片贴图",
+    "近处的暖灯",
+    "近处的日光投影"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -236,7 +239,10 @@ const effectWords={
     "密度",
     "強度",
     "各向異性過濾",
-    "過濾倍率"
+    "過濾倍率",
+    "圖片貼圖",
+    "近處的暖燈",
+    "近處的日光投影"
   ],
   "en": [
     "Visual effects",
@@ -260,7 +266,10 @@ const effectWords={
     "Density",
     "Strength",
     "Anisotropic filtering",
-    "Filtering level"
+    "Filtering level",
+    "Image textures",
+    "Nearby warm lamps",
+    "Nearby sunlight shadows"
   ],
   "ja": [
     "画面効果",
@@ -284,7 +293,10 @@ const effectWords={
     "密度",
     "強さ",
     "異方性フィルタリング",
-    "フィルター倍率"
+    "フィルター倍率",
+    "画像テクスチャ",
+    "近くの灯明",
+    "近くの日差しの影"
   ],
   "ko": [
     "화면 효과",
@@ -308,7 +320,10 @@ const effectWords={
     "밀도",
     "강도",
     "이방성 필터링",
-    "필터링 배율"
+    "필터링 배율",
+    "이미지 텍스처",
+    "가까운 따뜻한 등불",
+    "가까운 햇빛 그림자"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -332,7 +347,10 @@ const effectWords={
     "Mật độ",
     "Cường độ",
     "Lọc bất đẳng hướng",
-    "Mức lọc"
+    "Mức lọc",
+    "Hoạ tiết từ ảnh",
+    "Đèn ấm ở gần",
+    "Bóng nắng ở gần"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -356,7 +374,10 @@ const effectWords={
     "ความหนาแน่น",
     "ความเข้ม",
     "การกรองแบบแอนไอโซทรอปิก",
-    "ระดับการกรอง"
+    "ระดับการกรอง",
+    "พื้นผิวจากภาพ",
+    "แสงประทีปใกล้ตัว",
+    "เงาแดดใกล้ตัว"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});

@@ -12,13 +12,19 @@ export const EFFECTS = [
   ['contact','fx_contact','strength',0,0.7,0.05,0.3],
   ['normals','fx_normals','strength',0,1,0.05,0.35],
   ['anisotropy','fx_anisotropy','samples',1,16,1,4],
+  ['photo','fx_photo'],
+  ['lamps','fx_lamps','strength',0,2,0.1,1],
+  ['sunShadows','fx_sunShadows'],
 ];
-export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value])=>[id,{on:!(mobile&&['grass','leaves','normals','contact'].includes(id)),[param]:value}]));
+export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
+  const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));
+  return [id, param ? {on, [param]:value} : {on}];
+}));
 export function normalizeEffects(raw,mobile=false){
   const out=defaults(mobile);
   for(const [id,,param,min,max] of EFFECTS){const v=raw?.[id];if(!v||typeof v!=='object')continue;
     if(typeof v.on==='boolean')out[id].on=v.on;
-    if(Number.isFinite(v[param]))out[id][param]=Math.min(max,Math.max(min,v[param]));
+    if(param&&Number.isFinite(v[param]))out[id][param]=Math.min(max,Math.max(min,v[param]));
   }return out;
 }
 export function seeded(seed=73){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}

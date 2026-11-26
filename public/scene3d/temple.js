@@ -1,5 +1,5 @@
 // 静山寺 · 3D 里的寺院（#30：寺院）。佛陀时代（古印度）的样子：精舍、佛塔（窣堵坡）、塔门（陀兰那）、石栏（栏楯）、菩提树。
-// - 程序生成的低多边形 + 顶点颜色，不用模型文件、不用贴图。
+// - 程序生成的低多边形与顶点颜色，可在画面面板切换图片贴图。
 // - 能不能走、物件在哪里，照样只看 rules.WORLD（和服务器检查的是同一份，地图由 shared/world.js 产生）：
 //   每个障碍（WORLD.blocks）都在它的占地上画一个样子；其他的（塔门横梁、石板路）在半空中或平铺在地上，不挡路。
 // - 香炉、钟、灯台（WORLD.objects）可以点：objects 回传每个物件的 mesh，index.js 用它判断点到什么。
@@ -161,7 +161,7 @@ export function buildTemple(scene, options = null, surfaces = null) {
     const make = MODELS[key]; if (!make) continue;
     const c = key in WORLD.objects ? WORLD.objects[key] : center(poly);
     const geometry=make(),kind=/^(hall[WES]|court\d+|lecture\d+Wall)/.test(key)?'brick':'stone';
-    if(key in WORLD.objects){const mesh=new THREE.Mesh(worldUV(geometry),mat);mesh.position.set(c.x,0,c.z);mesh.userData.object=key;scene.add(mesh);meshes.push(mesh);objects[key]=mesh;}
+    if(key in WORLD.objects){const mesh=new THREE.Mesh(worldUV(geometry),mat);mesh.position.set(c.x,0,c.z);mesh.userData.object=key;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);objects[key]=mesh;}
     else append(geometry,kind,c);
     if (key.startsWith('lantern')) { const g = new THREE.Mesh(glowGeo, glow); g.position.set(c.x, 1.2, c.z); scene.add(g);meshes.push(g); }
   }
@@ -170,15 +170,17 @@ export function buildTemple(scene, options = null, surfaces = null) {
   // 古印度精舍的柱头、檐带与平顶回廊。柱子只落在现有墙的占地上，不新增碰撞。
   if(options){for(const [id,r]of Object.entries(WORLD.regions||{})){
     const xs=r.poly.map(p=>p[0]),zs=r.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),h=id==='hall'?5.6:4.2,ps=[],roof=[];
-    append(part(new THREE.BoxGeometry(x1-x0,.02,z1-z0),STONE.flag,{x:(x0+x1)/2,y:.015,z:(z0+z1)/2}),'stone');
+    append(part(new THREE.BoxGeometry(x1-x0,.02,z1-z0),STONE.flag,{x:(x0+x1)/2,y:.015,z:(z0+z1)/2}),'paving');
     if(id==='hall')append(part(box(x1-x0,4.4,.2),STONE.brick,{x:(x0+x1)/2,y:2.2,z:z0-.11}),'brick');
     for(const x of [x0,x1])for(const z of [z0+.6,z1-.6]){
       ps.push(part(cyl(.26,.32,h,12),STONE.sand,{x,y:h/2,z}));
       ps.push(part(box(.8,.22,.8),STONE.sandDark,{x,y:h,z}));}
     roof.push(part(box(x1-x0+1,.3,z1-z0+1),STONE.sandDark,{x:(x0+x1)/2,y:h+.2,z:(z0+z1)/2}));
     append(merge(ps),'stone',{x:0,z:0});ps.forEach(g=>g.dispose());
-    const mesh=new THREE.Mesh(worldUV(merge(roof)),mat);roof.forEach(g=>g.dispose());scene.add(mesh);meshes.push(mesh);roofs.push({mesh,poly:r.poly});
+    const mesh=new THREE.Mesh(worldUV(merge(roof)),surfaces?.material('wood')||mat);
+    mesh.castShadow=true;mesh.receiveShadow=true;
+    roof.forEach(g=>g.dispose());scene.add(mesh);meshes.push(mesh);roofs.push({mesh,poly:r.poly});
   }}
-  for(const {kind,parts}of bins.values()){const geometry=worldUV(merge(parts),kind==='brick'?.56:1,kind==='brick'?.4:1);parts.forEach(g=>g.dispose());varyGeometry(geometry,options?.variation.on?options.variation.strength:0);const mesh=new THREE.Mesh(geometry,surfaces?.material(kind)||mat);scene.add(mesh);meshes.push(mesh);}
+  for(const {kind,parts}of bins.values()){const geometry=worldUV(merge(parts),kind==='brick'?.56:1,kind==='brick'?.4:1);parts.forEach(g=>g.dispose());varyGeometry(geometry,options?.variation.on?options.variation.strength:0);const mesh=new THREE.Mesh(geometry,surfaces?.material(kind)||mat);mesh.castShadow=kind!=='paving';mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);}
   return {objects,glow,update(viewer){for(const r of roofs)r.mesh.visible=!inPolygon(viewer.x,viewer.z,r.poly);},configure(next){for(const m of meshes)if(m.geometry!==glowGeo)varyGeometry(m.geometry,next.variation.on?next.variation.strength:0);},dispose(){for(const m of meshes){scene.remove(m);if(m.geometry!==glowGeo)m.geometry.dispose();}glowGeo.dispose();glow.dispose();if(!surfaces)mat.dispose();}};
 }
