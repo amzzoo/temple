@@ -11,6 +11,7 @@ export const EFFECTS = [
   ['leaves','fx_leaves','density',0.1,2,0.1,0.4],
   ['contact','fx_contact','strength',0,0.7,0.05,0.3],
   ['normals','fx_normals','strength',0,1,0.05,0.35],
+  ['anisotropy','fx_anisotropy','samples',1,16,1,4],
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value])=>[id,{on:!(mobile&&['grass','leaves','normals','contact'].includes(id)),[param]:value}]));
 export function normalizeEffects(raw,mobile=false){

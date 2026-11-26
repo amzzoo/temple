@@ -14,7 +14,7 @@ import { createPeople, monkGeometry, HEAD_Y, applyPose } from './people.js';
 import { MODELS } from './temple.js';
 import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
-import { environmentAt } from './environment.js';
+import { DISTANT_MIST, environmentAt } from './environment.js';
 import { createRain } from './weather.js';
 import { createLectureStage } from './lecture.js';
 
@@ -44,8 +44,8 @@ export function createScene3D(cv, opts) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COL.sky);
-  scene.fog = new THREE.Fog(COL.sky, 30, 90);
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+  scene.fog = new THREE.Fog(COL.sky, ...DISTANT_MIST);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, DISTANT_MIST[1] + 20);
   const hemi = new THREE.HemisphereLight(0xeef2f6, 0x5b5346, 1.6); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.4); sun.position.set(-12, 20, 10); scene.add(sun);
   // 星星：天上一圈点，晚上才看得到（不受雾影响）
@@ -65,11 +65,14 @@ export function createScene3D(cv, opts) {
     const g = new THREE.ShapeGeometry(shapeOf(poly)); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color })); m.position.y = y; return m;
   };
-  const outside = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: COL.outside }));
+  // 外围地面延伸到雾的尽头。纯色平面随镜头移动，可覆盖不同院落数的地图。
+  const outsideSize = camera.far * 4;
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(outsideSize, outsideSize), new THREE.MeshLambertMaterial({ color: COL.outside }));
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
   const ground = flat(WORLD.walk, 0, COL.court);scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
-  const effects = createEffects(scene,WORLD,lowPower||matchMedia('(pointer: coarse)').matches,ground); // 香炉、钟、塔、山门……每个障碍画在它的占地上
+  const effects = createEffects(scene, WORLD, lowPower || matchMedia('(pointer: coarse)').matches,
+    ground, renderer.capabilities.getMaxAnisotropy()); // 每个障碍画在它的占地上
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
   let lastSkyH = -1, lastWeather = null, palette;
@@ -118,6 +121,8 @@ export function createScene3D(cv, opts) {
   function placeCamera() {
     const c = orbit(focus, cam.yaw, cam.pitch, cam.dist);
     camera.position.set(c.x, c.y, c.z); camera.lookAt(focus);
+    outside.position.x = c.x;
+    outside.position.z = c.z;
   }
 
   // ---------- 操作：左键拖动转视角、点一下走过去；右键拖动转视角并转身；滚轮 / 双指缩放 ----------
