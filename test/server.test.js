@@ -137,7 +137,7 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
 });
 
 test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
-  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50' });
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' }); // 只按名次（粘性迟滞另外测）
   await new Promise((r) => s.server.once('listening', r));
   const saved = port;
   port = s.server.address().port;

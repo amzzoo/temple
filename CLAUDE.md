@@ -47,7 +47,7 @@ server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSock
 server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（已减掉 10 ms 的取样间隔，#63）、每秒收发消息数和帧数、字节数、太慢被断开的连接数、CPU、内存、名单重算的耗时和 join / leave 数
 server/outbox.js     发送队列（#72）：每个连接的消息每 100 ms 合并成一条发出（一条原样，多条是数组）；回给请求者的在处理完请求后立刻发
 scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；结果写进 docs/loadtest.md（只连本机、只对压测模式的服务器跑）
-server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、最近 k 人 + 迟滞、被鞠躬时强制可见
+server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
 shared/settings.js   后台设定表（#20）：每个设定一行（名字、类型、默认值、范围、说明），检查函数，套用到动作表；纯函数
 server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）：照设定表生成表单，存好就请服务重启
@@ -78,8 +78,9 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`bye{reason}`
 - 合并发出（PROTOCOL 7，#72）：一条 WebSocket 消息是一个上面的对象，或几个对象的数组（batch），按顺序处理（`public/conn.js` 的 `unpack`）。
   别人的事件最多晚 100 ms（`server/outbox.js` 的 `FLUSH_MS`）；回给你自己请求的（`no`、`ack`、快照、`pong`）处理完就发。`bye` 一定是最后一条。
-- 兴趣范围（`rules.NEAR`）：每人只收到离自己最近 `k` 人的 `join / leave / move / state` 和个人动作；排进前 `k` 名加入，掉出前 `exit` 名才移除，每 `everyMs` 重算。
-  `k` / `exit` 是排名的迟滞，不是人数上限；每人名单的硬上限是 `max`（含下面固定的人）。
+- 兴趣范围（`rules.NEAR`）：每人只收到附近约 `k` 人的 `join / leave / move / state` 和个人动作，每 `everyMs` 重算（分 5 批，每 `everyMs / 5` 重算五分之一的人）。
+  最近 `core` 人一定看得到；排进前 `k` 名加入；已经看得到的人，还在前 `exit` 名、**或者**离你不超过 `max(stayX × 第 k 名的距离, 第 k 名 + stayM 米)` 就留着（粘性迟滞，#72）；空位由近到远补到 `k`。
+  `k` / `exit` 是排名的迟滞，不是人数上限；每人名单的硬上限是 `max`（含下面固定的人）。新来的人在下一次重算时才出现在别人的名单里。
   `ev:join` / `ev:leave` 也用来表示"进入 / 离开你的视野"。钟声、供奉物、`expire`、`total`、`count` 发给所有人。
   鞠躬事件一定送到鞠躬的人和被鞠躬的人，不论双方名单上有没有对方。对方原来不在你的名单里，就先发他的 `ev:join`，并在 `pinMs` 内一直让你看得到他；
   你的名单已经满了（`max`）就不发 `join`、不固定，只送鞠躬（画面照样提示，只是不画弧线）。

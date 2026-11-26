@@ -186,7 +186,10 @@ export function start(opts = {}) {
   };
   // ---------- 兴趣范围：每人只收到最近 NEAR_K 人的移动、状态和个人动作 ----------
   // 钟声、供奉物（大家都看得到的东西）、念珠总数、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
-  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL });
+  // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
+  const NEAR_SLICES = 5; let nextSlot = 0;
+  const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
+  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM) });
   // 发给谁都先进发送队列（#72），每 FLUSH_MS 合并发出；回给请求者的在处理完请求后立刻发
   const outbox = createOutbox((c, text, n) => safeSend(c.ws, text, metrics, n));
   // kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节（#72：先分消息类型量字节）
@@ -289,7 +292,7 @@ export function start(opts = {}) {
       if (r.error) return bye(c, r.error);
       if (!personIp.has(r.person.id)) { personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
       const old = conns.get(r.person.id);
-      c.person = r.person;
+      c.person = r.person; c.slot = (nextSlot++) % NEAR_SLICES; // 名单在第几批重算
       conns.set(r.person.id, c);
       if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
       clearTimeout(c.helloTimer);
@@ -297,7 +300,9 @@ export function start(opts = {}) {
       reindex(); interest.update([me], Date.now()); // 新来的人的名单直接放进快照
       send(c, { ...room.snapshot(me, interest.visible(me)), cfg: toBrowser }); // cfg：后台改过的、画面也要用的设定（#20）
       broadcast(r.events);
-      refresh([...conns.keys()].filter((v) => v !== me)); // 附近的人收到他的 join
+      // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
+      // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）
+
       return save();
     }
     if (!c.person) return;
@@ -329,7 +334,15 @@ export function start(opts = {}) {
     if (r.events.length) { broadcast(r.events); save(); }
     metrics.time('tick', performance.now() - t0);
   }, 1000);
-  const near = setInterval(() => refresh(), INTEREST_MS);
+  // 名单重算分批（#72）：每 INTEREST_MS / NEAR_SLICES 毫秒重算一批（入寺时分到的 c.slot），每个人还是每 INTEREST_MS 重算一次，
+  // 一次卡住事件循环的时间只有原来的约 1 / NEAR_SLICES
+  let sliceAt = 0;
+  const near = setInterval(() => {
+    const viewers = [];
+    for (const [id, c] of conns) if (c.slot === sliceAt) viewers.push(id);
+    sliceAt = (sliceAt + 1) % NEAR_SLICES;
+    if (viewers.length) refresh(viewers);
+  }, Math.max(1, Math.round(INTEREST_MS / NEAR_SLICES)));
   const flush = setInterval(() => { const t0 = performance.now(); outbox.flushAll(); metrics.time('flush', performance.now() - t0); }, int(env.FLUSH_MS, FLUSH_MS));
   const beat = setInterval(() => {
     for (const c of all) {
