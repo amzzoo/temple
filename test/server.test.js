@@ -8,7 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start, ipKey, safeSend, BUFFER_LIMIT } from '../server/main.js';
-import { PROTOCOL } from '../shared/rules.js';
+import { PROTOCOL, WORLD, setWorld } from '../shared/rules.js';
+import { COURTS } from '../shared/world.js';
 import { decode } from '../shared/wire.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -335,4 +336,26 @@ test('IP 计数：IPv6 按 /64 网段合并', () => {
   assert.equal(ipKey('::ffff:1.2.3.4'), '1.2.3.4');
   assert.equal(ipKey('2001:db8:1:2:aaaa::1'), ipKey('2001:db8:1:2:bbbb:cccc:dddd:eeee'));
   assert.notEqual(ipKey('2001:db8:1:2::1'), ipKey('2001:db8:1:3::1'));
+});
+
+test('院落数（#73，后台设定 courts）：服务器照它换地图；/cfg.json 和快照的 cfg 都告诉浏览器', async () => {
+  const s = start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: tmp('js-courts-'), COURTS: '2' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  try {
+    assert.equal(WORLD.courts, 2);
+    assert.equal(Object.keys(WORLD.regions).filter((k) => k.startsWith('lecture')).length, 2);
+    const r = await fetch(`http://127.0.0.1:${port}/cfg.json`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal((await r.json()).courts, 2);
+    const a = client();
+    const snap = await a.next((m) => m.t === 'snapshot');
+    assert.equal(snap.cfg.courts, 2);
+    a.ws.close();
+  } finally { port = saved; await s.stop(); setWorld({ courts: COURTS }); } // 地图是全域的：换回默认的，后面的测试才对
+  // COURTS=0 也要能用（设定表允许 0，#97 Codex）
+  const z = start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: tmp('js-courts0-'), COURTS: '0' });
+  await new Promise((r) => z.server.once('listening', r));
+  try { assert.equal(WORLD.courts, 0); assert.equal(z.cfg.courts, 0); } finally { await z.stop(); setWorld({ courts: COURTS }); }
 });

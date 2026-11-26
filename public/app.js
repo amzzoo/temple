@@ -1,7 +1,7 @@
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每个人都对应一个真实连线；演示模式只能显式打开，并一直显示横幅。
 //           ② 连不上时不画别人、不显示人数。③ 所有"成功"提示都等服务器确认后才出现。
-import { PROTOCOL, ACTIONS, SEATS } from './shared/rules.js';
+import { PROTOCOL, ACTIONS, SEATS, WORLD, setWorld } from './shared/rules.js';
 import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js';
 import { Sound } from './audio.js';
 import { createLecturePlayer } from './lecture.js';
@@ -57,6 +57,10 @@ const sceneOpts = {
   // 点到香炉、钟、灯台（拖动镜头不算）：和按动作栏一样，走过去再做
   tapObject: (a) => { hidePop(); Act[a]?.(); },
 };
+// 院落数（#73，后台设定 courts）：先跟服务器拿画面要用的设定，照它换地图，再建 3D 画面。
+// 拿不到（例如没有服务器的演示页、3 秒没回音）就用默认的地图；之后快照的 cfg 不一样，会重新载入一次（见 handle 的 snapshot）
+const BOOT_CFG = await fetch('/cfg.json', { cache: 'no-store', signal: AbortSignal.timeout?.(3000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+if (Number.isInteger(BOOT_CFG.courts) && BOOT_CFG.courts !== WORLD.courts) setWorld({ courts: BOOT_CFG.courts });
 let scene3d = null;
 try { if (webglOK()) scene3d = createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
 const NO3D = !scene3d;
@@ -462,6 +466,13 @@ function handle(m) {
   switch (m.t) {
     case 'snapshot': {
       CFG = m.cfg && typeof m.cfg === 'object' ? m.cfg : {};
+      // 服务器的院落数和画面用的地图不一样（例如后台改了、服务重启）：重新载入一次，换成新的地图。同一个值只重载一次，不会一直重载
+      if (Number.isInteger(CFG.courts) && CFG.courts !== WORLD.courts) {
+        // 记下"这个值已经重载过"：sessionStorage 不能用（浏览器关了存储）就记在网址的 # 上，照样只重载一次（#97 Codex）
+        const k = 'jingshan.courtsReload', v = String(CFG.courts), mark = 'courts=' + v;
+        let done; try { done = sessionStorage.getItem(k) === v; } catch { done = location.hash.includes(mark); }
+        if (!done) { try { sessionStorage.setItem(k, v); } catch { location.hash = mark; } location.reload(); return; }
+      }
       const known = new Set(S.people.keys());
       walker.cancel();
       S.me = m.you; S.offset = m.now - Date.now();

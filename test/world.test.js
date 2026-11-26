@@ -36,6 +36,35 @@ test('院落数 0–9：区域 = 大殿 + 每座院落一间讲堂；西、东�
   }
 });
 
+test('换院落数（setWorld）：能不能走、寻路都跟着新的地图；讲堂有讲坛的位置，面向门', async () => {
+  const rules = await import('../shared/rules.js');
+  const { walkable, clearPath, findPath } = await import('../shared/room.js');
+  try {
+    const wall = (w, k) => { const b = bounds(w.blocks[k]); return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }; };
+    const w6 = buildWorld({ courts: 6 }), p = wall(w6, 'court5N'); // 第 5 座院落的北墙
+    assert.equal(rules.WORLD.courts, COURTS);
+    assert.ok(!w6.blocks.court5N || !buildWorld({ courts: COURTS }).blocks.court5N, '默认的地图没有第 5 座');
+    const before = walkable(p.x, p.z);
+    rules.setWorld({ courts: 6 });
+    assert.equal(rules.WORLD.courts, 6);
+    assert.equal(walkable(p.x, p.z), false, '换了以后，第 5 座的墙站不了');
+    assert.ok(before, '换之前那里是空地');
+    const s = rules.WORLD.spawn, door5 = rules.WORLD.regions.lecture5.door;
+    const inside = { x: door5.x - door5.nx * 2, z: door5.z - door5.nz * 2 };
+    const path = findPath({ x: s.x, z: s.z }, inside);
+    assert.ok(path, '走得到第 5 座的讲堂');
+    let prev = { x: s.x, z: s.z }; for (const q of path) { assert.ok(clearPath(prev, q)); prev = q; }
+    for (const [k, r] of Object.entries(rules.WORLD.regions)) {
+      if (!k.startsWith('lecture')) continue;
+      const L = r.lecture, d = r.door;
+      assert.ok(L && Number.isFinite(L.x) && Number.isFinite(L.z) && L.y > 0, `${k} 有讲坛的位置`);
+      const fx = Math.sin(L.yaw), fz = Math.cos(L.yaw), tx = d.x - L.x, tz = d.z - L.z;
+      assert.ok(fx * tx + fz * tz > 0, `${k} 的讲经师面向门`);
+    }
+  } finally { rules.setWorld({ courts: COURTS }); }
+  assert.ok(walkable(...Object.values((() => { const b = bounds(buildWorld({ courts: 6 }).blocks.court5N); return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }; })())), '换回来以后，那里又是空地');
+});
+
 test('院落的尺寸照 #73 的草图：24 × 26，讲堂 8 宽；大道宽 16', () => {
   const r = bounds(WORLD.regions.lecture1.poly);
   assert.equal(r.x1 - r.x0, COURT.lecture);

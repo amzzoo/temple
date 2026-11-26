@@ -32,7 +32,7 @@
 //       压测程序和服务器在同一台机器上时，压测程序自己也占 CPU，结果要一起看。
 import { WebSocket } from 'ws';
 import os from 'node:os';
-import { PROTOCOL, WORLD, MOVE_PER_SEC } from '../shared/rules.js';
+import { PROTOCOL, WORLD, MOVE_PER_SEC, setWorld } from '../shared/rules.js';
 import { findPath, walkable, posAt } from '../shared/room.js';
 import { decode } from '../shared/wire.js';
 
@@ -46,11 +46,12 @@ if (!['walk', 'accept'].includes(SCENARIO)) { console.error(`--scenario 只能�
 const SPEED = 2.4, ACK_MS = 3000, CONNECT_MS = 10_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
-const [X0, X1] = [Math.min(...WORLD.walk.map((p) => p[0])), Math.max(...WORLD.walk.map((p) => p[0]))];
-const [Z0, Z1] = [Math.min(...WORLD.walk.map((p) => p[1])), Math.max(...WORLD.walk.map((p) => p[1]))];
+// 地图的范围：照服务器的院落数（main() 开头拿 /cfg.json 之后 setWorld，再算一次）
+let X0, X1, Z0, Z1, HALL;
+const fitWorld = () => { const xs = WORLD.walk.map((p) => p[0]), zs = WORLD.walk.map((p) => p[1]); [X0, X1, Z0, Z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; HALL = WORLD.zones?.hall; };
+fitWorld();
 // 全寺随机；zone 给了就在那个范围里（WORLD.zones：hall 大殿里、assembly 说法场……，#73）
 const randomSpot = (zone) => { const [x0, x1, z0, z1] = zone ? [zone.x0, zone.x1, zone.z0, zone.z1] : [X0, X1, Z0, Z1]; for (;;) { const p = { x: +rnd(x0, x1).toFixed(2), z: +rnd(z0, z1).toFixed(2) }; if (walkable(p.x, p.z)) return p; } };
-const HALL = WORLD.zones?.hall;
 const pct = (arr, q) => { if (!arr.length) return 'N/A'; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((q / 100) * s.length))]; };
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
@@ -228,6 +229,7 @@ async function main() {
   if (!h0) { console.error(`取不到 ${URL_HEALTH}。服务器开了吗？`); process.exit(2); }
   if (h0.loadtest !== true) { console.error('服务器不在压测模式。请用 LOADTEST=1 启动（见文件开头）。'); process.exit(2); }
   if (h0.protocol !== PROTOCOL) { console.error(`协议版本不一致：服务器 ${h0.protocol}，脚本 ${PROTOCOL}。`); process.exit(2); }
+  try { const c = await (await fetch(URL_HEALTH.replace(/\/health$/, '/cfg.json'))).json(); if (Number.isInteger(c.courts) && c.courts !== WORLD.courts) { setWorld({ courts: c.courts }); fitWorld(); } } catch { /* 拿不到就用默认的地图 */ }
 
   console.log(`压测：${N} 人，${MINUTES} 分钟，场景 ${SCENARIO}，${URL_WS}；服务器座位 ${h0.seats}，每人每秒最多移动 ${MOVE_PER_SEC} 次`);
   console.log(`本机：${os.cpus()[0]?.model}，${os.cpus().length} 核，${(os.totalmem() / 2 ** 30).toFixed(1)} GB，Node ${process.version}，${os.platform()} ${os.release()}`);

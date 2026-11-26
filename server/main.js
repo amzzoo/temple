@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room } from '../shared/room.js';
+import { setWorld } from '../shared/rules.js';
 import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
 import { createLectureMedia } from './lecture-media.js';
 import { createStore } from './store.js';
@@ -112,14 +113,14 @@ export function start(opts = {}) {
   const eff = effective(settingsStore.load() || {});
   const saved = eff.saved;   // 真的会用的存档值（兴趣范围关系不对时整组不用，#50）
   if (Object.keys(eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(eff.problems)}`);
-  const ENV_OF = { seats: null, maxPerIp: 'MAX_PER_IP', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS' };
   const source = {}, cfg = {}, base = {}; // base：没存在后台时会是多少（环境变量或默认值），后台检查关系用
   for (const s of SETTINGS) {
     const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
-    const n = parseInt(e, 10);
-    base[s.key] = Number.isFinite(n) && n > 0 ? n : s.def;
+    const n = parseInt(e, 10), ok = Number.isFinite(n) && (s.above ? n > s.min : n >= s.min); // 照设定表的 min（#97：COURTS=0 要能用）
+    base[s.key] = ok ? n : s.def;
     if (s.key in saved) { cfg[s.key] = saved[s.key]; source[s.key] = 'saved'; }
-    else if (Number.isFinite(n) && n > 0) { cfg[s.key] = n; source[s.key] = 'env'; }
+    else if (ok) { cfg[s.key] = n; source[s.key] = 'env'; }
     else { cfg[s.key] = s.def; source[s.key] = 'default'; }
   }
   // 后台的值和环境变量合起来之后，兴趣范围的关系也要对；不对就这一组用默认值（#50）
@@ -137,6 +138,7 @@ export function start(opts = {}) {
   const actions = actionsFrom(cfg);
   const toBrowser = browserCfg(cfg); // 画面要用同一个值的设定，放进快照
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS) });
+  setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
   const room = new Room({ seats, actions });
   room.restore(store.load());
   const conns = new Map();   // personId -> conn
@@ -158,6 +160,8 @@ export function start(opts = {}) {
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
+      // 画面要用的设定（和快照的 cfg 一样）：浏览器在建 3D 画面之前先拿，地图（院落数）才对（#73）
+      if (pathname === '/cfg.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY }); return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(toBrowser)); }
       const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
       if (!f) { res.writeHead(404, SECURITY); return res.end('not found'); }
       const gz = f.gz && acceptsGzip(req), etag = gz ? f.gzEtag : f.etag;

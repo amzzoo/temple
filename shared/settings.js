@@ -4,6 +4,7 @@
 // browser: true 的设定，画面也要用同一个值：服务器放进快照的 cfg 发给浏览器。
 // 纯函数，不碰文件和网络；服务器、后台页、测试都用这一份。
 import { SEATS, ACTIONS, NEAR } from './rules.js';
+import { COURTS } from './world.js';
 
 // 维护者决定（#43）：不设人为的上限，只做基本检查（是数字、整数、大于 0 或至少 0、设定之间的关系），配置时自己小心。
 // min：最小值；above: true 表示要"大于" min（不能等于）。冷却可以是 0（不用等）。
@@ -15,6 +16,9 @@ export const SETTINGS = [
   row('seats', 'int', SEATS, 1, '同时在寺最多人数（蒲团数）', { group: '人数', unit: '人', browser: true,
     note: '改小时已经在寺里的人留着，离开后不再补人；超过 256 人时随机名字会重复；人多会多花流量' }),
   row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个' }),
+  // ---------- 寺院 ----------
+  row('courts', 'int', COURTS, 0, '院落数（每座一间讲堂）', { group: '寺院', unit: '座', browser: true,
+    note: '院落越多寺越长；访客的页面会自动重新载入新的地图' }),
   // ---------- 兴趣范围（每人只收到最近几个人的动静） ----------
   row('near.k', 'int', NEAR.k, 1, '排进前几名就看得到', { group: '兴趣范围', unit: '人' }),
   row('near.exit', 'int', NEAR.exit, 1, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
