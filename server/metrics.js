@@ -8,6 +8,11 @@ export const WINDOW_MS = 10_000;
 export const RESOLUTION_MS = 10;
 const lag = (ns) => +Math.max(0, ns / 1e6 - RESOLUTION_MS).toFixed(2);
 const r2 = (x) => +x.toFixed(2);
+// 一帧 WebSocket 消息在线上大约多少字节（估计，#72）：
+//   WebSocket 标头 2–4 字节 + TLS 1.3 记录 22 字节（5 标头 + 1 类型 + 16 认证）+ 每个 TCP 封包 52 字节（IPv4 20 + TCP 20 + 时间戳 12），
+//   封包最多装 1,448 字节。假设每帧自己一个 TLS 记录、不和别的帧共用封包（服务器关了 Nagle，这是常态）。
+//   不算 TCP 的 ACK（那是访客的上行）和以太网标头。第四次压测量到网卡 1.76 KB/s、应用层 0.86 KB/s，和这个估计接近（每帧一条约 70 字节的消息时 ≈ 2.1 倍）。
+export const wireBytes = (bytes) => { const ws = bytes < 126 ? 2 : bytes < 65536 ? 4 : 10, body = bytes + ws + 22; return body + Math.ceil(body / 1448) * 52; };
 // 一组耗时（毫秒）→ 次数、p50 / p99 / max、合计
 export function summary(a) {
   const s = [...a].sort((x, y) => x - y), at = (q) => s[Math.min(s.length - 1, Math.floor(q * s.length))];
@@ -17,7 +22,7 @@ export function summary(a) {
 export function createMetrics({ windowMs = WINDOW_MS } = {}) {
   const loop = monitorEventLoopDelay({ resolution: RESOLUTION_MS });
   loop.enable();
-  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0, times: new Map() });
+  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0, times: new Map(), kinds: new Map(), wire: 0 });
   let c = zero(); // 这个窗口的计数
   let total = { slow: 0 };
   let cpu = process.cpuUsage(), at = Date.now();
@@ -38,6 +43,10 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
       near: { avgMs: c.near ? +(c.nearMs / c.near).toFixed(2) : 0, maxMs: +c.nearMax.toFixed(2), msgsPerSec: +(c.nearMsgs / sec).toFixed(1) },
       // 各项在主线程上花的时间（#72 第 1 步）：每次 p50 / p99 / max，和这个窗口的合计（totalMs ÷ 窗口长度 ≈ 占一个核的比例）
       timings: Object.fromEntries([...c.times].map(([k, a]) => [k, summary(a)])),
+      // 按消息类型：每秒几条、几字节（应用层，合并前）
+      kinds: Object.fromEntries([...c.kinds].sort((a, b) => b[1].bytes - a[1].bytes).map(([k, v]) => [k, { perSec: +(v.n / sec).toFixed(1), bytesPerSec: Math.round(v.bytes / sec) }])),
+      // 估计的线上字节（含 WebSocket、TLS、TCP/IP 的封包开销，见 wireBytes）。只是估计，不是网卡量到的
+      wireEstBytesPerSec: Math.round(c.wire / sec),
     };
     loop.reset(); cpu = process.cpuUsage(); at = now;
     c = zero();
@@ -46,7 +55,8 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
 
   return {
     in() { c.in++; },
-    out(bytes, n = 1) { c.out += n; c.frames++; c.outBytes += bytes; }, // n：这一帧合并了几条消息
+    out(bytes, n = 1) { c.out += n; c.frames++; c.outBytes += bytes; c.wire += wireBytes(bytes); }, // n：这一帧合并了几条消息
+    kind(name, bytes, n = 1) { const k = c.kinds.get(name); if (k) { k.n += n; k.bytes += bytes * n; } else c.kinds.set(name, { n, bytes: bytes * n }); },
     slow() { c.slow++; total.slow++; },
     near(ms, msgs) { c.near++; c.nearMs += ms; c.nearMax = Math.max(c.nearMax, ms); c.nearMsgs += msgs; this.time('near', ms); },
     time(name, ms) { const a = c.times.get(name); if (a) a.push(ms); else c.times.set(name, [ms]); },

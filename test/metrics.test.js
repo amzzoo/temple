@@ -1,6 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMetrics, summary, RESOLUTION_MS } from '../server/metrics.js';
+import { createMetrics, summary, wireBytes, RESOLUTION_MS } from '../server/metrics.js';
+
+test('wireBytes：估计一帧在线上的字节（WebSocket + TLS + TCP/IP 封包开销）', () => {
+  assert.equal(wireBytes(70), 70 + 2 + 22 + 52, '小帧：一个封包');
+  assert.equal(wireBytes(200), 200 + 4 + 22 + 52, '126 字节以上 WebSocket 标头 4 字节');
+  assert.equal(wireBytes(3000), 3000 + 4 + 22 + 3 * 52, '超过一个封包装得下的，每个封包都有标头');
+  assert.ok(wireBytes(70) / 70 > 2, '一帧一条小消息：开销比内容还多（所以要合并）');
+});
+
+test('按消息类型记条数和字节；转发给 n 个人算 n 份', () => {
+  const m = createMetrics({ windowMs: 60_000 });
+  try {
+    m.kind('move', 50, 60); m.kind('move', 50); m.kind('join', 150);
+    m.roll();
+    const k = m.report().kinds;
+    assert.deepEqual(Object.keys(k), ['move', 'join'], '字节多的排前面');
+    assert.ok(Math.abs(k.move.bytesPerSec / k.move.perSec - 50) < 0.5, '每条 50 字节');
+    assert.ok(Math.abs(k.move.perSec / k.join.perSec - 61) < 1, 'move 61 条、join 1 条');
+  } finally { m.stop(); }
+});
 
 test('summary：次数、p50 / p99 / max、合计', () => {
   const a = Array.from({ length: 100 }, (_, i) => i + 1); // 1..100
