@@ -1,13 +1,18 @@
-// 静山寺 · 运行指标：事件循环延迟、收发消息数、发出字节数、因为太慢被断开的连接数、CPU、内存。
+// 静山寺 · 运行指标：事件循环延迟、收发消息数、发出字节数、因为太慢被断开的连接数、CPU、内存、兴趣范围重算。
 // 只计数，不碰连接。每 WINDOW_MS 毫秒结算一次，/health 显示最近一个完整窗口的结果。
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 
 export const WINDOW_MS = 10_000;
+// 事件循环延迟的取样间隔。Node 记下的是两次取样之间的总时间（含取样间隔本身），
+// 所以闲着的时候也是约 RESOLUTION 毫秒（#63：Linux 上 p50 一直是 10.1 ms）。报告里减掉它，只留"比预定晚了多少"。
+export const RESOLUTION_MS = 10;
+const lag = (ns) => +Math.max(0, ns / 1e6 - RESOLUTION_MS).toFixed(2);
 
 export function createMetrics({ windowMs = WINDOW_MS } = {}) {
-  const loop = monitorEventLoopDelay({ resolution: 10 });
+  const loop = monitorEventLoopDelay({ resolution: RESOLUTION_MS });
   loop.enable();
-  const c = { in: 0, out: 0, outBytes: 0, slow: 0 }; // 这个窗口的计数
+  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0 });
+  let c = zero(); // 这个窗口的计数
   let total = { slow: 0 };
   let cpu = process.cpuUsage(), at = Date.now();
   let last = null;
@@ -16,22 +21,26 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
     const now = Date.now(), sec = Math.max(0.001, (now - at) / 1000), u = process.cpuUsage(cpu);
     last = {
       windowSec: +sec.toFixed(1),
-      loopMs: { p50: +(loop.percentile(50) / 1e6).toFixed(2), p99: +(loop.percentile(99) / 1e6).toFixed(2), max: +(loop.max / 1e6).toFixed(2) },
+      loopMs: { p50: lag(loop.percentile(50)), p99: lag(loop.percentile(99)), max: lag(loop.max) }, // 已减掉取样间隔
       msgsInPerSec: +(c.in / sec).toFixed(1),
-      msgsOutPerSec: +(c.out / sec).toFixed(1),
+      msgsOutPerSec: +(c.out / sec).toFixed(1),     // 逻辑上的消息数（合并前）
+      framesOutPerSec: +(c.frames / sec).toFixed(1), // 实际写出的 WebSocket 消息数（合并后）
       bytesOutPerSec: Math.round(c.outBytes / sec),
       slowKicked: c.slow,
       cpuPct: +(((u.user + u.system) / 1000 / (sec * 1000)) * 100).toFixed(1), // 占一个核的百分比
+      // 兴趣范围重算：每次平均 / 最长几毫秒（含发出 join / leave），每秒因此发出几条 join / leave
+      near: { avgMs: c.near ? +(c.nearMs / c.near).toFixed(2) : 0, maxMs: +c.nearMax.toFixed(2), msgsPerSec: +(c.nearMsgs / sec).toFixed(1) },
     };
     loop.reset(); cpu = process.cpuUsage(); at = now;
-    c.in = c.out = c.outBytes = c.slow = 0;
+    c = zero();
   }
   const timer = setInterval(roll, windowMs); timer.unref();
 
   return {
     in() { c.in++; },
-    out(bytes) { c.out++; c.outBytes += bytes; },
+    out(bytes, n = 1) { c.out += n; c.frames++; c.outBytes += bytes; }, // n：这一帧合并了几条消息
     slow() { c.slow++; total.slow++; },
+    near(ms, msgs) { c.near++; c.nearMs += ms; c.nearMax = Math.max(c.nearMax, ms); c.nearMsgs += msgs; },
     // /health 用：最近一个完整窗口 + 现在的连接数、内存
     report(extra = {}) {
       const m = process.memoryUsage();

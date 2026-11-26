@@ -90,17 +90,20 @@ class Bot {
       });
       ws.on('message', (data) => {
         stats.bytesIn += data.length; stats.msgsIn++;
-        const m = JSON.parse(data);
-        if (m.t === 'snapshot') {
-          this.me = m.you; byPerson.set(this.me, this); this.people.clear();
-          for (const p of m.people) this.people.set(p.id, { ...p });
-          const me = this.people.get(this.me); this.seat = me.seat; this.name = me.n;
-          this.ready = true; finish(true);
-        } else if (m.t === 'bye') { this.gotBye = true; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
-        else if (m.t === 'ev') this.onEv(m);
-        else if (m.t === 'no') this.onNo(m);
+        const list = JSON.parse(data); // 服务器合并发出（#72）：一个对象，或对象的数组
+        for (const m of Array.isArray(list) ? list : [list]) this.onMsg(m, finish);
       });
     });
+  }
+  onMsg(m, finish) {
+    if (m.t === 'snapshot') {
+      this.me = m.you; byPerson.set(this.me, this); this.people.clear();
+      for (const p of m.people) this.people.set(p.id, { ...p });
+      const me = this.people.get(this.me); this.seat = me.seat; this.name = me.n;
+      this.ready = true; finish(true);
+    } else if (m.t === 'bye') { this.gotBye = true; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
+    else if (m.t === 'ev') this.onEv(m);
+    else if (m.t === 'no') this.onNo(m);
   }
   onEv(m) {
     const now = Date.now();
@@ -231,7 +234,7 @@ async function main() {
     const w = win; win = newWindow();
     console.log([
       `${Math.round((now - start) / 1000)}s ${phase} 在线 ${online}`,
-      h ? `CPU ${h.cpuPct}%  内存 ${h.memMB?.rss} MB  事件循环 p50 ${h.loopMs?.p50} / p99 ${h.loopMs?.p99} / max ${h.loopMs?.max} ms  收 ${h.msgsInPerSec}/s  发 ${h.msgsOutPerSec}/s  ${(h.bytesOutPerSec / 1024).toFixed(1)} KB/s  在场 ${h.present}  太慢被断 ${h.slowKickedTotal}` : '（取不到 /health）',
+      h ? `CPU ${h.cpuPct}%  内存 ${h.memMB?.rss} MB  事件循环 p50 ${h.loopMs?.p50} / p99 ${h.loopMs?.p99} / max ${h.loopMs?.max} ms  收 ${h.msgsInPerSec}/s  发 ${h.msgsOutPerSec}/s（${h.framesOutPerSec} 帧）  ${(h.bytesOutPerSec / 1024).toFixed(1)} KB/s  名单重算 平均 ${h.near?.avgMs} / 最长 ${h.near?.maxMs} ms、join+leave ${h.near?.msgsPerSec}/s  在场 ${h.present}  太慢被断 ${h.slowKickedTotal}` : '（取不到 /health）',
       `每人下行 ${(perPerson / 1024).toFixed(2)} KB/s`,
       fmtMove(w.move, sec),
       ...ACTS.map((a) => fmtAct(a, w)),

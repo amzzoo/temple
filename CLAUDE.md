@@ -42,7 +42,8 @@ shared/rules.js      规则表：座位数、宽限期、每个动作的类型 /
 shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
-server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99、每秒收发消息数和字节数、太慢被断开的连接数、CPU、内存
+server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（已减掉 10 ms 的取样间隔，#63）、每秒收发消息数和帧数、字节数、太慢被断开的连接数、CPU、内存、名单重算的耗时和 join / leave 数
+server/outbox.js     发送队列（#72）：每个连接的消息每 100 ms 合并成一条发出（一条原样，多条是数组）；回给请求者的在处理完请求后立刻发
 scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；结果写进 docs/loadtest.md（只连本机、只对压测模式的服务器跑）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、最近 k 人 + 迟滞、被鞠躬时强制可见
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
@@ -73,6 +74,8 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 
 - 客户端 → 服务器：`hello{v, token}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
 - 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`bye{reason}`
+- 合并发出（PROTOCOL 7，#72）：一条 WebSocket 消息是一个上面的对象，或几个对象的数组（batch），按顺序处理（`public/conn.js` 的 `unpack`）。
+  别人的事件最多晚 100 ms（`server/outbox.js` 的 `FLUSH_MS`）；回给你自己请求的（`no`、`ack`、快照、`pong`）处理完就发。`bye` 一定是最后一条。
 - 兴趣范围（`rules.NEAR`）：每人只收到离自己最近 `k` 人的 `join / leave / move / state` 和个人动作；排进前 `k` 名加入，掉出前 `exit` 名才移除，每 `everyMs` 重算。
   `k` / `exit` 是排名的迟滞，不是人数上限；每人名单的硬上限是 `max`（含下面固定的人）。
   `ev:join` / `ev:leave` 也用来表示"进入 / 离开你的视野"。钟声、供奉物、`expire`、`total`、`count` 发给所有人。
