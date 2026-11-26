@@ -294,10 +294,11 @@ export class Interest {
       case 'p': this.place(op[1], { x: op[2], z: op[3] }, op[4]); break;
       case 'g': this.forget(op[1]); break;
       case 's': this.stopViewing(op[1]); break;
-      case 'f': {
-        const [, v, id, until, added] = op;
-        if (added) { let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set())); s.add(id); this.watch(id, v, true); }
-        this.pin(v, id, until, !!added); break;
+      case 'f': { // 名单里没有他就加回来（主线程续 pin 时还看得到他，副本却刚照自己的结果把他移掉；主线程那边不照结果移除，#127 Codex P2）
+        const [, v, id, until] = op;
+        let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
+        const add = !s.has(id); if (add) { s.add(id); this.watch(id, v, true); }
+        this.pin(v, id, until, add); break;
       }
       case 'r': {
         const [, v, ids, pins] = op;
@@ -309,11 +310,11 @@ export class Interest {
       default: throw new Error(`不认得的操作 ${op[0]}`);
     }
   }
-  // 主线程套用副本算好的变化。skip(id)：副本算完之后这个人离开了寺，不加。回传真的变了的 { enter, exit }
-  applyDiff(v, enter, exit, skip) {
+  // 主线程套用副本算好的变化。skip(id)：副本算完之后这个人离开了寺，不加；keep(id)：副本算完之后他向 v 鞠躬（pin），不移除。回传真的变了的 { enter, exit }
+  applyDiff(v, enter, exit, skip, keep = () => false) {
     let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
     const en = [], ex = [];
-    for (const id of exit) if (s.delete(id)) { this.watch(id, v, false); ex.push(id); }
+    for (const id of exit) if (!keep(id) && s.delete(id)) { this.watch(id, v, false); ex.push(id); }
     for (const id of enter) if (!s.has(id) && !skip(id)) { s.add(id); this.watch(id, v, true); en.push(id); }
     return { enter: en, exit: ex };
   }
