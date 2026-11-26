@@ -166,6 +166,8 @@ function updateSittingRobe(group,weight){
  const p=g.attributes.position,n=g.attributes.normal,offset=group.skin?0:qPartPivots.torso[1],count=group.skin?group.torsoVertexCount:p.count;
  if(!group.robeRest)group.robeRest={p:p.array.slice(0,count*3),n:n.array.slice(0,count*3)};
  const rest=group.robeRest;
+ // A deeper default tuck, tapering back to the original pull at 125%.
+ const lift=.12,pull=.42+.04*clamp01((1.25-w)/.25);
  for(let i=0;i<count;i++){
   const j=i*3,x=rest.p[j],y=rest.p[j+1]+offset,z=rest.p[j+2],nx=rest.n[j],ny=rest.n[j+1],nz=rest.n[j+2];
   const span=.48,shorten=.18,shrinkX=.32,shrinkZ=.38;
@@ -181,7 +183,7 @@ function updateSittingRobe(group,weight){
   const sz=clamp01(z/.22),sx=clamp01((.30-Math.abs(x))/.22);
   const front=sz*sz*(3-2*sz),center=sx*sx*(3-2*sx),mask=front*center;
   const mx=-Math.sign(x)*6*sx*(1-sx)/.22*front,mz=6*sz*(1-sz)/.22*center;
-  const lift=.12,pull=.42,F=f*mask;
+  const F=f*mask;
   p.setXYZ(i,x,y+lift*F-offset,z*(1-pull*F));
   // Inverse-transpose of the local deformation Jacobian keeps lighting continuous.
   const A=lift*f*mx,B=1+lift*df*mask,C=lift*f*mz;
