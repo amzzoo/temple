@@ -156,6 +156,31 @@ test('增量重算：和每次全部重算的结果完全一样（走动、进�
   assert.ok(it.stats.skipped - s0 >= vs.length * 0.95, `都不动：几乎全部跳过（${it.stats.skipped - s0} / ${vs.length}）`);
 });
 
+test('增量重算：站在门口那一圈里走进、走出殿，门那一边的观看者照样重算（#124 Codex P2）', () => {
+  // Codex 的例子：格子 1 米，殿外的观看者在 (-0.1, -43.1)、身边 12 人；有人在门口从 (2.5, -45.95) 走进殿里 (2.5, -46.05)
+  const o = { ...OPTS, cellIn: 1, cellOut: 1, regions: WORLD.regions };
+  const full = new Interest({ ...o, incremental: false }), inc = new Interest(o);
+  const pos = new Map([['v', { x: -0.1, z: -43.1 }], ['mover', { x: 2.5, z: -45.95 }]]);
+  for (let i = 0; i < 12; i++) pos.set('n' + i, { x: -0.6 + (i % 4) * 0.3, z: -42.6 - Math.floor(i / 4) * 0.3 });
+  const both = (f) => { f(full); f(inc); };
+  both((it) => { it.index(new Map(pos)); it.update(['v'], 0); });
+  pos.set('mover', { x: 2.5, z: -46.05 });
+  both((it) => { it.index(new Map(pos)); it.update(['v'], 10); });
+  assert.equal(inc.regionOf('mover'), full.regionOf('mover'));
+  assert.deepEqual(sorted(inc.visible('v')), sorted(full.visible('v')));
+  // 很多人在每个门口小步进出，格子 1 米：每一轮都和全部重算一样
+  seed = 61;
+  const f2 = new Interest({ ...o, incremental: false }), i2 = new Interest(o), doors = Object.values(WORLD.regions).map((r) => r.door).filter(Boolean);
+  const p2 = new Map(); for (let i = 0; i < 300; i++) { const d = doors[i % doors.length]; p2.set('q' + i, { x: d.x + (R() - 0.5) * 7, z: d.z + (R() - 0.5) * 7 }); }
+  const ids = [...p2.keys()];
+  for (let t = 0; t < 30; t++) {
+    for (const id of ids) if (R() < 0.3) { const p = p2.get(id); p2.set(id, { x: p.x + (R() - 0.5) * 0.4, z: p.z + (R() - 0.5) * 0.4 }); }
+    f2.index(new Map(p2)); i2.index(new Map(p2));
+    const vs = ids.filter((_, i) => i % 3 === t % 3); f2.update(vs, t); i2.update(vs, t);
+    for (const v of vs) assert.deepEqual(sorted(i2.visible(v)), sorted(f2.visible(v)), `第 ${t} 次、${v}`);
+  }
+});
+
 test('被鞠躬的人一定看得到：force 立刻加入并保留到期；名单满了就不再固定；离开寺就从所有名单和格子拿掉', () => {
   const pos = new Map([['a', { x: 1, z: 1 }], ['b', { x: 2, z: 1 }], ['far', { x: 60, z: 1 }]]);
   const it = new Interest({ max: 3, core: 1, cellOut: 8 });
