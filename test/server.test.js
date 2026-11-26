@@ -9,7 +9,7 @@ import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start, ipKey, safeSend, BUFFER_LIMIT } from '../server/main.js';
 import { PROTOCOL } from '../shared/rules.js';
-import { unpack } from '../public/conn.js';
+import { decode } from '../shared/wire.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 测试建的临时文件夹（包括压测模式的服务器自己建的）都记下来，全部测试结束时删掉
@@ -36,7 +36,7 @@ function client({ token, v = PROTOCOL, origin, hello = true, ip = rip() } = {}) 
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': ip }, ...(origin ? { origin } : {}) });
   const msgs = [];
   const waiters = [];
-  ws.on('message', (d) => { for (const m of unpack(d)) { msgs.push(m); for (const w of [...waiters]) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.res(m); } } });
+  ws.on('message', (d, isBinary) => { for (const m of decode(d, isBinary)) { msgs.push(m); for (const w of [...waiters]) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.res(m); } } });
   ws.on('error', () => {});
   const c = {
     ws, msgs,
@@ -201,7 +201,7 @@ test('版本不对、token 不对、来源不对都会被告知原因', async ()
   const strict = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-o-'), ALLOWED_ORIGINS: 'https://a.example, https://www.a.example' });
   await new Promise((r) => strict.server.once('listening', r));
   const sp = strict.server.address().port;
-  const probe = (origin) => new Promise((res) => { const w = new WebSocket(`ws://127.0.0.1:${sp}/ws`, { origin }); w.on('message', (d) => res(unpack(d).find((m) => m.t === 'bye')?.reason)); w.on('open', () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tok('origin') }))); w.on('error', () => res('error')); });
+  const probe = (origin) => new Promise((res) => { const w = new WebSocket(`ws://127.0.0.1:${sp}/ws`, { origin }); w.on('message', (d, isBinary) => res(decode(d, isBinary).find((m) => m.t === 'bye')?.reason)); w.on('open', () => w.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tok('origin') }))); w.on('error', () => res('error')); });
   assert.equal(await probe('https://evil.example'), 'origin');
   assert.equal(await probe('https://www.a.example'), undefined); // 第一条消息是 snapshot，没有 reason
   await strict.stop();

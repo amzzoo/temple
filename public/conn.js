@@ -1,5 +1,5 @@
 // 静山寺 · 连线的生命周期（纯逻辑）：开连线、等快照、断线重连、服务器说 bye 时怎么等。
-// 服务器把同一个连接的消息合并发出（#72）：一条 WebSocket 消息是一个对象，或是一个对象的数组（batch），按顺序处理。
+// 服务器把同一个连接的消息合并成一条二进制消息发出（#72，格式在 shared/wire.js），按顺序处理；bye 是文字。
 // WebSocket、计时器、随机数、画面都从外面传进来，测试可以换成模拟的（#46、#47）。
 //
 // 规则：
@@ -7,11 +7,7 @@
 // - 旧连线的消息和关闭一律不理（已经换成新连线了）。
 // - 服务器送了 bye，就由 onBye 决定怎么办（等 30 秒、60 秒、请刷新…）；随后的关闭不再另外安排重连，
 //   不会把满员 / 繁忙的等待时间和横幅盖掉（#47）。
-// 一条 WebSocket 消息拆成消息列表（一个对象，或 batch 数组）；不是 JSON、不是对象的丢掉
-export function unpack(text) {
-  let m; try { m = JSON.parse(text); } catch { return []; }
-  return (Array.isArray(m) ? m : [m]).filter((x) => x && typeof x === 'object' && !Array.isArray(x));
-}
+import { decode } from './shared/wire.js';
 
 export function createConn({
   open,              // () => WebSocket（可能丢出例外）
@@ -40,12 +36,13 @@ export function createConn({
     let sock;
     try { sock = open(); } catch { return retry(); }
     ws = sock;
+    try { sock.binaryType = 'arraybuffer'; } catch { /* 模拟的 WebSocket */ }
     let byeSeen = false;
     const snap = timers.set(() => { if (ws === sock && !isLive()) { try { sock.close(); } catch { /* ignore */ } } }, snapMs);
     sock.onopen = () => { if (ws === sock) onOpen(sock); };
     sock.onmessage = (e) => {
       if (ws !== sock) return;
-      for (const m of unpack(e.data)) {
+      for (const m of decode(e.data)) {
         if (ws !== sock) return;         // 处理到一半换了连线（例如版本不对、已经关掉）
         if (m.t === 'bye') { byeSeen = true; onBye(m.reason); return; }
         onMessage(m);

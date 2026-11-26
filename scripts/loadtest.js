@@ -32,6 +32,7 @@ import { WebSocket } from 'ws';
 import os from 'node:os';
 import { PROTOCOL, WORLD, MOVE_PER_SEC } from '../shared/rules.js';
 import { findPath, walkable, posAt } from '../shared/room.js';
+import { decode } from '../shared/wire.js';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, l) => (v.startsWith('--') ? [...a, [v.slice(2), l[i + 1]]] : a), []));
 const URL_WS = args.url || 'ws://127.0.0.1:3000/ws';
@@ -88,10 +89,9 @@ class Bot {
         if (this.ready && !this.closing && !this.gotBye) stats.closes++;
         this.ready = false; this.walkGen++; this.moveWait?.done('lost'); finish(false);
       });
-      ws.on('message', (data) => {
+      ws.on('message', (data, isBinary) => {
         stats.bytesIn += data.length; stats.msgsIn++;
-        const list = JSON.parse(data); // 服务器合并发出（#72）：一个对象，或对象的数组
-        for (const m of Array.isArray(list) ? list : [list]) this.onMsg(m, finish);
+        for (const m of decode(data, isBinary)) this.onMsg(m, finish); // 服务器合并发出（#72，shared/wire.js）
       });
     });
   }

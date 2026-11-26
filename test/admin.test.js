@@ -7,7 +7,7 @@ import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start } from '../server/main.js';
 import { PROTOCOL, ACTIONS } from '../shared/rules.js';
-import { unpack } from '../public/conn.js';
+import { decode } from '../shared/wire.js';
 
 const made = [];
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'js-admin-')); made.push(d); return d; };
@@ -33,7 +33,7 @@ function snapshot(port) {
   return new Promise((res, rej) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': '10.9.9.9' } });
     ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: 'admintest' + 'x'.repeat(16) })));
-    ws.on('message', (d) => { const m = unpack(d).find((x) => x.t === 'snapshot'); if (m) { ws.close(); res(m); } });
+    ws.on('message', (d, isBinary) => { const m = decode(d, isBinary).find((x) => x.t === 'snapshot'); if (m) { ws.close(); res(m); } });
     ws.on('error', rej); setTimeout(() => rej(new Error('no snapshot')), 3000);
   });
 }

@@ -14,6 +14,7 @@ import { createStore } from './store.js';
 import { Interest } from './interest.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
 import { createOutbox, FLUSH_MS } from './outbox.js';
+import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
 import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
 
@@ -32,11 +33,12 @@ export function ipKey(ip) {
 }
 
 // metrics（可选）：计数发出的消息、字节数和因为太慢被断开的连接。n：这一帧合并了几条消息（发送队列，#72）
-export function safeSend(ws, text, metrics, n = 1) {
+// data：文字（bye）或 shared/wire.js 的二进制消息
+export function safeSend(ws, data, metrics, n = 1) {
   if (ws.readyState !== WebSocket.OPEN) return false;
   if (ws.bufferedAmount > BUFFER_LIMIT) { ws.terminate(); metrics?.slow(); return false; }
-  ws.send(text);
-  metrics?.out(Buffer.byteLength(text), n);
+  ws.send(data);
+  metrics?.out(typeof data === 'string' ? Buffer.byteLength(data) : data.length, n);
   return true;
 }
 
@@ -57,7 +59,7 @@ const ROUTES = {
   '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
   '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
-  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js',
+  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js',
   // 3D 画面（#30）和 three.js
   '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js', '/scene3d/people.js': 'public/scene3d/people.js', '/scene3d/build.js': 'public/scene3d/build.js', '/scene3d/temple.js': 'public/scene3d/temple.js', '/scene3d/sky.js': 'public/scene3d/sky.js', '/scene3d/anim.js': 'public/scene3d/anim.js',
   '/vendor/three.module.min.js': 'public/vendor/three.module.min.js', '/vendor/three.core.min.js': 'public/vendor/three.core.min.js',
@@ -191,48 +193,51 @@ export function start(opts = {}) {
   const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
   const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM) });
   // 发给谁都先进发送队列（#72），每 FLUSH_MS 合并发出；回给请求者的在处理完请求后立刻发
-  const outbox = createOutbox((c, text, n) => safeSend(c.ws, text, metrics, n));
-  // kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节（#72：先分消息类型量字节）
+  const outbox = createOutbox((c, data, n) => safeSend(c.ws, data, metrics, n));
+  // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
-  const sendTo = (id, text, kind) => { const c = conns.get(id); if (c) { outbox.push(c, text); metrics.kind(kind, Buffer.byteLength(text)); } };
-  const toAll = (text, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, text); n++; } if (n) metrics.kind(kind, Buffer.byteLength(text), n); };
+  const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
+  const toAll = (rec, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, rec); n++; } if (n) metrics.kind(kind, rec.length, n); };
+  const joinRec = (p) => record({ t: 'ev', a: 'join', p: room.pub(p) });
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
   function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m); }
   // 重算名单，把变化当成 join / leave 发给观看者
   function refresh(viewers = [...conns.keys()]) {
     const t0 = performance.now(); let msgs = 0;
+    const joins = new Map(); // 这一批里同一个人的 join 只编一次
     reindex();
     for (const d of interest.update(viewers, Date.now())) {
-      for (const id of d.enter) { const p = room.people.get(id); if (p) { sendTo(d.v, JSON.stringify({ t: 'ev', a: 'join', p: room.pub(p) }), 'join'); msgs++; } }
-      for (const id of d.exit) { sendTo(d.v, JSON.stringify({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
+      for (const id of d.enter) { const p = room.people.get(id); if (!p) continue; let r = joins.get(id); if (!r) joins.set(id, (r = joinRec(p))); sendTo(d.v, r, 'join'); msgs++; }
+      for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
     }
     metrics.near(performance.now() - t0, msgs);
   }
   let lastCount = -1;
-  function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(JSON.stringify({ t: 'count', n }), 'count'); } }
+  function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(record({ t: 'count', n }), 'count'); } }
 
   const broadcast = (events) => {
     forget(events);
     for (const ev of events) {
-      const text = JSON.stringify(ev), kind = kindOf(ev);
-      if (isGlobal(ev)) { toAll(text, kind); continue; }
+      const rec = record(ev), kind = kindOf(ev);
+      if (isGlobal(ev)) { toAll(rec, kind); continue; }
       if (ev.a === 'join') continue; // 新来的人谁看得到，由 refresh() 决定
-      if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, text, kind); continue; }
+      if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, rec, kind); continue; }
       const who = ev.id || ev.by;
       const to = new Set(interest.audience(who)); to.add(who);
       if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
-        if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, JSON.stringify({ t: 'ev', a: 'join', p: room.pub(p) }), 'join'); }
+        if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, joinRec(p), 'join'); }
         to.add(ev.to);
       }
-      for (const v of to) sendTo(v, text, kind);
+      for (const v of to) sendTo(v, rec, kind);
     }
     sendCount();
   };
-  const send = (c, obj) => { const text = JSON.stringify(obj); outbox.push(c, text); metrics.kind(kindOf(obj), Buffer.byteLength(text)); };
+  const send = (c, obj) => { const rec = record(obj); outbox.push(c, rec); metrics.kind(kindOf(obj), rec.length); };
   const CLOSE = { full: 1013, busy: 1013, restart: 1012, replaced: 1000, version: 1000 };
   function bye(c, reason) {
-    send(c, { t: 'bye', reason }); outbox.flush(c); // 先把排着的发完，bye 最后
+    outbox.flush(c); // 先把排着的发完，bye 最后
+    safeSend(c.ws, JSON.stringify({ t: 'bye', reason }), metrics); // bye 用文字：版本不对的旧页面也看得懂（shared/wire.js）
     c.closing = true;
     if (reason === 'flood' && c.person && conns.get(c.person.id) === c) { // 违规：立刻让出座位
       conns.delete(c.person.id);
@@ -343,7 +348,8 @@ export function start(opts = {}) {
     sliceAt = (sliceAt + 1) % NEAR_SLICES;
     if (viewers.length) refresh(viewers);
   }, Math.max(1, Math.round(INTEREST_MS / NEAR_SLICES)));
-  const flush = setInterval(() => { const t0 = performance.now(); outbox.flushAll(); metrics.time('flush', performance.now() - t0); }, int(env.FLUSH_MS, FLUSH_MS));
+  // flush：写出所有队列花的时间；queueMax：这一轮排最久的消息在服务器上等了多久（从排进队列到写出去，含写出本身）
+  const flush = setInterval(() => { const t0 = performance.now(); const wait = outbox.flushAll(); metrics.time('flush', performance.now() - t0); metrics.time('queueMax', wait); }, int(env.FLUSH_MS, FLUSH_MS));
   const beat = setInterval(() => {
     for (const c of all) {
       if (!c.alive) { c.ws.terminate(); continue; }
