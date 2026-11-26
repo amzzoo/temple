@@ -6,6 +6,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
 import { part, merge, flatMaterial } from './build.js';
+import { beveledBox } from './bevel.js';
+import { worldUV } from './materials.js';
+import { varyGeometry } from './variation.js';
 
 export const STONE = {
   brick: 0x9c5038, brickDark: 0x763a29, sand: 0xc4a57a, sandDark: 0x9a7f5a, white: 0xe9e3d3,
@@ -13,8 +16,9 @@ export const STONE = {
   flag: 0xa59a86, water: 0x46606c, flame: 0xf3c36b,
 };
 
-const cyl = (rt, rb, h, n = 10) => new THREE.CylinderGeometry(rt, rb, h, n);
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+let style = null;
+const cyl = (rt, rb, h, n = 10) => new THREE.CylinderGeometry(rt, rb, h, style?.smooth.on ? Math.round(style.smooth.detail) : n);
+const box = (w, h, d) => beveledBox(w,h,d,style?.bevel.on ? style.bevel.amount : 0);
 
 // ---------- 每个障碍 / 物件的样子（以它的中心为原点，y = 0 在地面） ----------
 export const MODELS = {
@@ -139,24 +143,39 @@ function path() {
 }
 
 // 把寺院加进场景；回传 { objects: { burner: mesh, ... }（可以点的物件）, glow（灯笼的火光，时辰决定多亮） }
-export function buildTemple(scene) {
+export function buildTemple(scene, options = null, surfaces = null) {
+  style = options;
   fitModels();
-  const mat = flatMaterial();
+  const mat = surfaces?.material('stone') || flatMaterial();
   const objects = {};
+  const meshes = [], bins = new Map();
+  const append = (g,kind,c={x:0,z:0}) => {
+    g.translate(c.x,0,c.z);const key=`${Math.floor(c.x/20)}:${Math.floor(c.z/20)}:${kind}`;
+    if(!bins.has(key))bins.set(key,{kind,parts:[]});bins.get(key).parts.push(g);
+  };
   // 灯笼的火光：不受光照影响的材质（晚上看起来是亮的），大家共用一个，index.js 照时辰调颜色
   const glow = new THREE.MeshBasicMaterial({ color: STONE.flame });
   const glowGeo = new THREE.BoxGeometry(0.26, 0.22, 0.46);
   for (const [key, poly] of Object.entries(WORLD.blocks)) {
     const make = MODELS[key]; if (!make) continue;
     const c = key in WORLD.objects ? WORLD.objects[key] : center(poly);
-    const mesh = new THREE.Mesh(make(), mat);
-    mesh.position.set(c.x, 0, c.z);
-    mesh.userData.object = key in WORLD.objects ? key : null;
-    scene.add(mesh);
-    if (mesh.userData.object) objects[key] = mesh;
-    if (key.startsWith('lantern')) { const g = new THREE.Mesh(glowGeo, glow); g.position.set(c.x, 1.2, c.z); scene.add(g); }
+    const geometry=make(),kind=/^(hall[WES]|court\d+|lecture\d+Wall)/.test(key)?'brick':'stone';
+    if(key in WORLD.objects){const mesh=new THREE.Mesh(worldUV(geometry),mat);mesh.position.set(c.x,0,c.z);mesh.userData.object=key;scene.add(mesh);meshes.push(mesh);objects[key]=mesh;}
+    else append(geometry,kind,c);
+    if (key.startsWith('lantern')) { const g = new THREE.Mesh(glowGeo, glow); g.position.set(c.x, 1.2, c.z); scene.add(g);meshes.push(g); }
   }
-  scene.add(new THREE.Mesh(extras(), mat));
-  scene.add(new THREE.Mesh(path(), mat));
-  return { objects, glow };
+  append(extras(),'stone');
+  if(!options)append(path(),'stone');
+  // 古印度精舍的柱头、檐带与平顶回廊。柱子只落在现有墙的占地上，不新增碰撞。
+  if(options){for(const [id,r]of Object.entries(WORLD.regions||{})){
+    const xs=r.poly.map(p=>p[0]),zs=r.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),h=id==='hall'?5.6:4.2,ps=[];
+    for(const x of [x0,x1])for(const z of [z0+.6,z1-.6]){
+      ps.push(part(cyl(.26,.32,h,12),STONE.sand,{x,y:h/2,z}));
+      ps.push(part(box(.8,.22,.8),STONE.sandDark,{x,y:h,z}));}
+    for(const x of [x0,x1])ps.push(part(box(1.3,.22,z1-z0+1),STONE.sandDark,{x,y:h+.2,z:(z0+z1)/2}));
+    for(const z of [z0,z1])ps.push(part(box(x1-x0+1,.22,1.3),STONE.sandDark,{x:(x0+x1)/2,y:h+.2,z}));
+    append(merge(ps),'stone',{x:0,z:0});ps.forEach(g=>g.dispose());
+  }}
+  for(const {kind,parts}of bins.values()){const geometry=worldUV(merge(parts),kind==='brick'?.56:1);parts.forEach(g=>g.dispose());varyGeometry(geometry,options?.variation.on?options.variation.strength:0);const mesh=new THREE.Mesh(geometry,surfaces?.material(kind)||mat);scene.add(mesh);meshes.push(mesh);}
+  return {objects,glow,configure(next){for(const m of meshes)if(m.geometry!==glowGeo)varyGeometry(m.geometry,next.variation.on?next.variation.strength:0);},dispose(){for(const m of meshes){scene.remove(m);if(m.geometry!==glowGeo)m.geometry.dispose();}glowGeo.dispose();glow.dispose();if(!surfaces)mat.dispose();}};
 }

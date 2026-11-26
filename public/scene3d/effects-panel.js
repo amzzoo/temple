@@ -1,0 +1,19 @@
+import {EFFECTS} from './effects-config.js';
+// 面板只调用本机效果模块，不拿 send/Room/cfg。
+export function mountEffectsPanel(root,effects,t){
+ let timer=null;const rows=[];
+ const heading=document.createElement('h2'),note=document.createElement('p'),reset=document.createElement('button');note.className='envNote';reset.type='button';
+ root.append(heading,note);
+ for(const [id,label,param,min,max,step]of EFFECTS){
+  const row=document.createElement('div');row.className='effectRow';
+  const title=document.createElement('label'),toggle=document.createElement('input'),name=document.createElement('span');toggle.type='checkbox';toggle.id='effect-'+id;title.htmlFor=toggle.id;title.append(toggle,name);
+  const rangeLabel=document.createElement('label'),range=document.createElement('input'),value=document.createElement('output');range.type='range';range.min=min;range.max=max;range.step=step;range.id='effect-'+id+'-value';rangeLabel.htmlFor=range.id;rangeLabel.append(value);row.append(title,rangeLabel,range);root.append(row);
+  toggle.addEventListener('change',()=>{clearTimeout(timer);effects.configure({[id]:{on:toggle.checked,[param]:Number(range.value)}});update();});
+  range.addEventListener('input',()=>{value.textContent=t('fx_'+param)+' '+range.value;clearTimeout(timer);timer=setTimeout(()=>{effects.configure({[id]:{[param]:Number(range.value)}});update();},160);});
+  rows.push({id,label,param,toggle,name,range,value});
+ }
+ root.append(reset);reset.addEventListener('click',()=>{clearTimeout(timer);effects.reset();update();});
+ function update(){const options=effects.options;heading.textContent=t('fx_title');note.textContent=t('fx_note');reset.textContent=t('fx_reset');
+  for(const row of rows){const {id,label,param,toggle,name,range,value}=row;toggle.checked=options[id].on;name.textContent=t(label);range.value=options[id][param];range.disabled=!toggle.checked;range.setAttribute('aria-label',t(label)+' · '+t('fx_'+param));value.textContent=t('fx_'+param)+' '+range.value;}
+ }update();return {update,dispose(){clearTimeout(timer);root.replaceChildren();}};
+}

@@ -1,0 +1,11 @@
+import * as THREE from '../vendor/three.module.min.js';
+import {part,merge} from './build.js';
+import {beveledBox} from './bevel.js';
+import {bounds,seeded} from './effects-config.js';
+export function createPaving(scene,world,material,options){
+ const b=bounds(world.walk),north=world.regions?.hall?.door.z??b.z0;let mesh=null;
+ function configure(o){if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh=null;}if(!o.on)return;const ps=[],r=seeded(731),size=o.size;
+  for(let z=north+.5;z<b.z1-1;z+=size)for(const x of [-.8,.8])ps.push(part(beveledBox(1.55,.055,size-.045,.012),new THREE.Color().setScalar(.60+r()*.12),{x,y:.032,z}));
+  mesh=new THREE.Mesh(merge(ps),material);ps.forEach(g=>g.dispose());scene.add(mesh);
+ }configure(options);return {configure,dispose(){if(mesh){scene.remove(mesh);mesh.geometry.dispose();}}};
+}

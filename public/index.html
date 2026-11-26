@@ -139,6 +139,13 @@ html.ls .brand .name,html.ls #shichen,html.ls #online,html.ls #bar button,html.l
 html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #enter{letter-spacing:.08em;text-indent:0}
 #bar svg{flex:none}.ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #langMenu{position:fixed;right:16px;top:calc(56px + var(--safe-t));padding:6px;border-radius:16px;background:rgba(16,20,25,.9);border:1px solid var(--line);display:none;z-index:4;min-width:150px}#langMenu.on{display:block}#langMenu button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink2)}#langMenu button:hover{background:rgba(255,255,255,.05);color:var(--ink)}#langMenu button.cur{color:var(--gold)}
+#effectsPanel{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#effectsPanel .effectRow{margin:12px 0;padding-bottom:8px;border-bottom:1px solid var(--line)}
+#effectsPanel .effectRow label{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+#effectsPanel input[type=checkbox]{width:18px;height:18px;accent-color:var(--gold)}
+#effectsPanel output{font-size:12px;color:var(--ink2)}
+#effectsPanel input:disabled{opacity:.4}
+#effectsPanel>button{padding:8px 12px;color:var(--gold);border:1px solid var(--line);border-radius:9px}
 </style>
 </head>
 <body>
@@ -182,6 +189,7 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
     <option value="fog" data-i18n="weather_fog"></option>
   </select>
   <div class="tr"><span id="tLabel" role="status"></span><button id="tNow" data-i18n="env_reset"></button></div>
+  <div id="effectsPanel"></div>
 </section>
 
 <nav id="bar">

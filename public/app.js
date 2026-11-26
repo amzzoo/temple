@@ -9,6 +9,7 @@ import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn } from './conn.js';
+import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { posAt, approachPerson, regionAt, doorNear } from './shared/room.js';
@@ -65,6 +66,7 @@ let scene3d = null;
 try { if (webglOK()) scene3d = createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
 const NO3D = !scene3d;
 const scene = scene3d || createInert();
+const effectsPanel = scene.effects ? mountEffectsPanel($('#effectsPanel'),scene.effects,(key)=>t(key)) : null;
 const canAct = () => S.status === 'live' || S.status === 'demo';
 
 // ---------- 提示与横幅 ----------
@@ -435,7 +437,7 @@ function applyLang() {
   document.querySelectorAll('#ovSit .chips button').forEach((b) => { b.textContent = t('min', { n: b.dataset.min }); });
   document.title = t('name');
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
-  updEnvironment(); lecture.update();
+  updEnvironment(); lecture.update(); effectsPanel?.update();
   if (bannerKey) banner(bannerKey, bannerBtn);
   if (Sel.p) $('#popName').textContent = nameOf(Sel.p);
   updSoundBtn(); updOnline(); scene.invalidate();

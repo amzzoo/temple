@@ -1,0 +1,25 @@
+// 只管本机画面，不写服务器 cfg。数字边界是前台效果的操作范围。
+export const EFFECTS = [
+  ['smooth','fx_smooth','detail',6,24,2,12],
+  ['bevel','fx_bevel','amount',0,0.12,0.01,0.04],
+  ['bricks','fx_bricks','distance',4,32,1,16],
+  ['paving','fx_paving','size',0.5,2,0.1,1],
+  ['variation','fx_variation','strength',0,0.5,0.02,0.18],
+  ['terrain','fx_terrain','strength',0,1,0.05,0.5],
+  ['grass','fx_grass','density',0.1,2,0.1,0.7],
+  ['gravel','fx_gravel','density',0.1,2,0.1,0.5],
+  ['leaves','fx_leaves','density',0.1,2,0.1,0.4],
+  ['contact','fx_contact','strength',0,0.7,0.05,0.3],
+  ['normals','fx_normals','strength',0,1,0.05,0.35],
+];
+export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value])=>[id,{on:!(mobile&&['grass','leaves','normals','contact'].includes(id)),[param]:value}]));
+export function normalizeEffects(raw,mobile=false){
+  const out=defaults(mobile);
+  for(const [id,,param,min,max] of EFFECTS){const v=raw?.[id];if(!v||typeof v!=='object')continue;
+    if(typeof v.on==='boolean')out[id].on=v.on;
+    if(Number.isFinite(v[param]))out[id][param]=Math.min(max,Math.max(min,v[param]));
+  }return out;
+}
+export function seeded(seed=73){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+export const bounds = poly => ({x0:Math.min(...poly.map(p=>p[0])),x1:Math.max(...poly.map(p=>p[0])),z0:Math.min(...poly.map(p=>p[1])),z1:Math.max(...poly.map(p=>p[1]))});
+export function inPolygon(x,z,poly){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[c,d]=poly[j];if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)yes=!yes;}return yes;}
