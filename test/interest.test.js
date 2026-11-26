@@ -180,6 +180,31 @@ test('区域（#75）：殿里的人只看得到殿里的人，外面的只看�
   assert.ok(it.visible('out1').has('in1'));
 });
 
+test('区域：人数只算在线的（和全寺人数同一个标准，#101）；人少的区域只扫那个区域，不动就跳过、和全部重算一样', () => {
+  const regions = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } };
+  // 人数：离线（宽限期内）的人不算
+  const pos = new Map([['a', { x: -5, z: -10 }], ['b', { x: 5, z: -10 }], ['c', { x: 0, z: -5 }], ['out', { x: 0, z: 10 }]]);
+  const it = new Interest({ k: 10, exit: 10, max: 12, cell: 2, regions });
+  it.index(pos, (id) => id !== 'b');
+  assert.deepEqual(it.counts, { hall: 2 }, 'b 离线：不算');
+  it.index(pos); assert.deepEqual(it.counts, { hall: 3 }, '没给就全部算');
+  // 人少的区域（5 人，少于 exit）：殿里的人只扫殿，reach 有限，外面的人走动时殿里的人跳过；结果和全部重算一样
+  seed = 41;
+  const big = new Map(); for (let i = 0; i < 5; i++) big.set('in' + i, { x: -8 + i * 4, z: -10 }); for (let i = 0; i < 300; i++) big.set('o' + i, { x: -40 + R() * 80, z: 5 + R() * 60 });
+  const full = new Interest({ k: 60, exit: 70, max: 80, cell: 2, regions, incremental: false }), inc = new Interest({ k: 60, exit: 70, max: 80, cell: 2, regions });
+  const ids = [...big.keys()], inside = ids.filter((id) => id.startsWith('in'));
+  for (let t = 0; t < 8; t++) {
+    for (const id of ids.filter((x) => x.startsWith('o')).slice(1, 101)) { const p = big.get(id); big.set(id, { x: p.x + 0.8, z: p.z }); } // 外面的人在走（o0 不算：他在第 5 次走进殿，之后不动）
+    if (t === 5) big.set('o0', { x: 0, z: -15 }); // 有人走进殿
+    full.index(new Map(big)); inc.index(new Map(big));
+    const s0 = inc.stats.skipped;
+    full.update(ids, t); inc.update(ids, t);
+    for (const v of ids) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
+    if (t >= 1 && t !== 5) assert.ok(inc.stats.skipped - s0 >= inside.length, `第 ${t} 次：殿里的人（外面的人在走，殿里没变）都跳过`);
+  }
+  assert.ok(inc.visible('in0').has('o0'), '走进殿的人，殿里的人看得到');
+});
+
 test('区域 + 增量重算：大家走进走出殿，结果和每次全部重算完全一样', () => {
   seed = 33;
   const regions = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } };

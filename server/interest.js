@@ -40,7 +40,8 @@ export class Interest {
   }
 
   // positions: Map(id -> {x, z})，寺里所有的人（含暂离）
-  index(positions) {
+  // counted(id)：这个人算不算进区域人数（只算在线的，和全寺人数 count 同一个标准，#101）；没给就全部算
+  index(positions, counted = null) {
     this.tick++;
     // 有人动过（任何一点点都算：不动的人位置完全不变，小的变动累积起来也会换人，#92 Codex）、新来、离开：
     // 他原来和现在的格子都记下这次。上一次的位置自己另存一份（调用的人可能改同一个 Map）
@@ -65,7 +66,7 @@ export class Interest {
         let r = -1, d = -1;
         for (let i = 0; i < this.regions.length; i++) {
           const R = this.regions[i], [x0, x1, z0, z1] = R.box;
-          if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) { r = i; counts[R.id]++; }
+          if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) { r = i; if (!counted || counted(id)) counts[R.id]++; }
           if (d < 0 && R.door && (p.x - R.door.x) ** 2 + (p.z - R.door.z) ** 2 <= D2) d = i;
         }
         this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d);
@@ -92,14 +93,18 @@ export class Interest {
   // 同上，但不新建物件：结果放在 this._nid（id）和 this._nd（距离），回传有几个
   near(v, n) {
     const p = this.pos.get(v); if (!p || !this.bounds || n <= 0) return 0;
-    const { x0, x1, z0, z1 } = this.bounds, C = this.cell;
-    const cx = Math.floor(p.x / C), cz = Math.floor(p.z / C);
-    const maxR = Math.max(cx - x0, x1 - cx, cz - z0, z1 - cz);
+    const C = this.cell, cx = Math.floor(p.x / C), cz = Math.floor(p.z / C);
+    let { x0, x1, z0, z1 } = this.bounds;
+    // 在区域里的人，看得到的只有这个区域里（和门口）的人：只扫那个范围，不扫全寺（讲堂里人少时，原来会一圈一圈扫到地图的边，#101 Codex）
+    const w = this.scanBox(v), sb = w && { x0: Math.floor(w[0] / C), x1: Math.floor(w[1] / C), z0: Math.floor(w[2] / C), z1: Math.floor(w[3] / C) };
+    if (sb) { x0 = Math.max(x0, sb.x0); x1 = Math.min(x1, sb.x1); z0 = Math.max(z0, sb.z0); z1 = Math.min(z1, sb.z1); }
+    const maxR = Math.max(cx - x0, x1 - cx, cz - z0, z1 - cz, 0);
     const ids = this._ids; let d2 = this._d2, m = 0;
     for (let r = 0; r <= maxR; r++) {
       for (let dx = -r; dx <= r; dx++) {
         const edge = dx === -r || dx === r; // 这一圈：左右两边整列，上下只取两端
         for (let dz = -r; dz <= r; dz += edge ? 1 : 2 * r || 1) {
+          if (sb && (cx + dx < sb.x0 || cx + dx > sb.x1 || cz + dz < sb.z0 || cz + dz > sb.z1)) continue;
           const list = this.grid.get(cellKey(cx + dx, cz + dz)); if (!list) continue;
           for (const id of list) {
             if (id === v || !this.canSee(v, id)) continue;
@@ -152,7 +157,29 @@ export class Interest {
     const d = this.atDoor.get(v);
     return d !== undefined && d === this.atDoor.get(id) && (a === d || b === d) && (a === -1 || b === -1);
   }
+  // v 看得到的人可能在的范围（世界座标 [x0, x1, z0, z1]）：在区域里就是区域的外框，在门口再加上门口那一圈；在外面是 null（全寺）
+  scanBox(v) {
+    if (!this.regions.length) return null;
+    const r = this.rg.get(v) ?? -1; if (r < 0) return null;
+    const R = this.regions[r]; let [x0, x1, z0, z1] = R.box;
+    if (this.atDoor.get(v) === r && R.door) { const d = R.door, m = this.doorM; x0 = Math.min(x0, d.x - m); x1 = Math.max(x1, d.x + m); z0 = Math.min(z0, d.z - m); z1 = Math.max(z1, d.z + m); }
+    return [x0, x1, z0, z1];
+  }
+  // 人不够时的 reach：区域里的人是到那个范围最远的角（再多一格），外面的人是无限大
+  reachAll(v, p) {
+    const w = this.scanBox(v); if (!w) return Infinity;
+    const dx = Math.max(p.x - w[0], w[1] - p.x), dz = Math.max(p.z - w[2], w[3] - p.z);
+    return Math.hypot(dx, dz) + this.cell;
+  }
   regionOf(id) { const r = this.rg.get(id) ?? -1; return r < 0 ? null : this.regions[r].id; }
+
+  // 世界座标的范围 [x0, x1, z0, z1] 里的格子，在第 since 次 index 之后有没有人动过
+  changedIn(w, since) {
+    const C = this.cell, x0 = Math.floor(w[0] / C), x1 = Math.floor(w[1] / C), z0 = Math.floor(w[2] / C), z1 = Math.floor(w[3] / C);
+    if ((x1 - x0 + 1) * (z1 - z0 + 1) > 2500) return true;
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const s = this.stamp.get(cellKey(cx, cz)); if (s !== undefined && s > since) return true; }
+    return false;
+  }
 
   pin(v, id, until) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); }
 
@@ -162,14 +189,16 @@ export class Interest {
     for (const v of viewers) {
       const p = this.pos.get(v); if (!p) continue;
       const last = this.reach.get(v);
-      if (this.incremental && last && this.sets.has(v) && !this.pins.get(v)?.size && !this.changedNear(p, last.r, last.tick)) { this.stats.skipped++; continue; }
+      if (this.incremental && last && this.sets.has(v) && !this.pins.get(v)?.size && !(last.box ? this.changedIn(last.box, last.tick) || this.changedNear(p, 0, last.tick) : this.changedNear(p, last.r, last.tick))) { this.stats.skipped++; continue; }
       const cur = this.sets.get(v) || EMPTY, next = new Set();
       const m = this.near(v, this.exit), nid = this._nid, nd = this._nd;
       const kk = Math.min(this.k, m);
       const dk = kk ? nd[kk - 1] : 0, keep = Math.max(this.stayX * dk, dk + this.stayM), keep2 = keep * keep;
       // 这次的结果只跟这个范围里的人有关：人不够 exit 个时，哪里来了人都可能补进来，所以是无限大
-      const r = m < this.exit ? Infinity : Math.max(keep, nd[m - 1]);
-      if (last) { last.tick = this.tick; last.r = r; } else this.reach.set(v, { tick: this.tick, r });
+      // 人不够 exit 个：外面的人，哪里来了人都可能补进来（无限大）；区域里的人，只跟那个区域（和门口）有关
+      const all = m < this.exit, r = all ? this.reachAll(v, p) : Math.max(keep, nd[m - 1]);
+      const box = all ? this.scanBox(v) : null; // 区域里的人、人又不够：只要那个范围（区域 + 门口）里的格子没动过，结果就一样
+      if (last) { last.tick = this.tick; last.r = r; last.box = box; } else this.reach.set(v, { tick: this.tick, r, box });
       for (let i = 0; i < Math.min(this.core, m); i++) next.add(nid[i]); // 身边的人一定在
       // pin：先放（排在粘性保留之前），已经接受的 pin 在到期前不会被挤掉（#89 Codex P2）。新的优先；名单到了 max 才丢掉放不下的
       const pins = this.pins.get(v);

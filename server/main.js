@@ -219,7 +219,7 @@ export function start(opts = {}) {
   const joinRec = (p) => record({ t: 'ev', a: 'join', p: room.pub(p) });
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
-  function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m); }
+  function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
   // 重算名单，把变化当成 join / leave 发给观看者
   function refresh(viewers = [...conns.keys()]) {
     const t0 = performance.now(), s0 = interest.stats.skipped; let msgs = 0;
