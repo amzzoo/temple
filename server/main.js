@@ -99,7 +99,7 @@ export function start(opts = {}) {
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 
   const files = loadFiles();
-  const store = createStore(DATA_DIR);
+  const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
   const eff = effective(settingsStore.load() || {});
@@ -189,8 +189,10 @@ export function start(opts = {}) {
   const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL });
   // 发给谁都先进发送队列（#72），每 FLUSH_MS 合并发出；回给请求者的在处理完请求后立刻发
   const outbox = createOutbox((c, text, n) => safeSend(c.ws, text, metrics, n));
-  const sendTo = (id, text) => { const c = conns.get(id); if (c) outbox.push(c, text); };
-  const toAll = (text) => { for (const c of conns.values()) outbox.push(c, text); };
+  // kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节（#72：先分消息类型量字节）
+  const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
+  const sendTo = (id, text, kind) => { const c = conns.get(id); if (c) { outbox.push(c, text); metrics.kind(kind, Buffer.byteLength(text)); } };
+  const toAll = (text, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, text); n++; } if (n) metrics.kind(kind, Buffer.byteLength(text), n); };
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
   function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m); }
@@ -199,32 +201,32 @@ export function start(opts = {}) {
     const t0 = performance.now(); let msgs = 0;
     reindex();
     for (const d of interest.update(viewers, Date.now())) {
-      for (const id of d.enter) { const p = room.people.get(id); if (p) { sendTo(d.v, JSON.stringify({ t: 'ev', a: 'join', p: room.pub(p) })); msgs++; } }
-      for (const id of d.exit) { sendTo(d.v, JSON.stringify({ t: 'ev', a: 'leave', id })); msgs++; }
+      for (const id of d.enter) { const p = room.people.get(id); if (p) { sendTo(d.v, JSON.stringify({ t: 'ev', a: 'join', p: room.pub(p) }), 'join'); msgs++; } }
+      for (const id of d.exit) { sendTo(d.v, JSON.stringify({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
     }
     metrics.near(performance.now() - t0, msgs);
   }
   let lastCount = -1;
-  function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(JSON.stringify({ t: 'count', n })); } }
+  function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(JSON.stringify({ t: 'count', n }), 'count'); } }
 
   const broadcast = (events) => {
     forget(events);
     for (const ev of events) {
-      const text = JSON.stringify(ev);
-      if (isGlobal(ev)) { toAll(text); continue; }
+      const text = JSON.stringify(ev), kind = kindOf(ev);
+      if (isGlobal(ev)) { toAll(text, kind); continue; }
       if (ev.a === 'join') continue; // 新来的人谁看得到，由 refresh() 决定
-      if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, text); continue; }
+      if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, text, kind); continue; }
       const who = ev.id || ev.by;
       const to = new Set(interest.audience(who)); to.add(who);
       if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
-        if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, JSON.stringify({ t: 'ev', a: 'join', p: room.pub(p) })); }
+        if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, JSON.stringify({ t: 'ev', a: 'join', p: room.pub(p) }), 'join'); }
         to.add(ev.to);
       }
-      for (const v of to) sendTo(v, text);
+      for (const v of to) sendTo(v, text, kind);
     }
     sendCount();
   };
-  const send = (c, obj) => outbox.push(c, JSON.stringify(obj));
+  const send = (c, obj) => { const text = JSON.stringify(obj); outbox.push(c, text); metrics.kind(kindOf(obj), Buffer.byteLength(text)); };
   const CLOSE = { full: 1013, busy: 1013, restart: 1012, replaced: 1000, version: 1000 };
   function bye(c, reason) {
     send(c, { t: 'bye', reason }); outbox.flush(c); // 先把排着的发完，bye 最后
@@ -269,8 +271,10 @@ export function start(opts = {}) {
       if (isBinary) return;
       let m; try { m = JSON.parse(data); } catch { return; }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+      const t0 = performance.now();
       try { handle(c, m); } catch (e) { console.error('[handle]', e); }
       outbox.flush(c); // 回给这个人的（拒绝、确认、快照）立刻发，不等下一轮
+      metrics.time(m.t === 'hello' ? 'hello' : 'handle', performance.now() - t0); // 含转发给附近的人
     });
   }
 
@@ -320,11 +324,13 @@ export function start(opts = {}) {
   }
 
   const tick = setInterval(() => {
+    const t0 = performance.now();
     const r = room.tick();
     if (r.events.length) { broadcast(r.events); save(); }
+    metrics.time('tick', performance.now() - t0);
   }, 1000);
   const near = setInterval(() => refresh(), INTEREST_MS);
-  const flush = setInterval(() => outbox.flushAll(), int(env.FLUSH_MS, FLUSH_MS));
+  const flush = setInterval(() => { const t0 = performance.now(); outbox.flushAll(); metrics.time('flush', performance.now() - t0); }, int(env.FLUSH_MS, FLUSH_MS));
   const beat = setInterval(() => {
     for (const c of all) {
       if (!c.alive) { c.ws.terminate(); continue; }

@@ -236,6 +236,8 @@ async function main() {
       `${Math.round((now - start) / 1000)}s ${phase} 在线 ${online}`,
       h ? `CPU ${h.cpuPct}%  内存 ${h.memMB?.rss} MB  事件循环 p50 ${h.loopMs?.p50} / p99 ${h.loopMs?.p99} / max ${h.loopMs?.max} ms  收 ${h.msgsInPerSec}/s  发 ${h.msgsOutPerSec}/s（${h.framesOutPerSec} 帧）  ${(h.bytesOutPerSec / 1024).toFixed(1)} KB/s  名单重算 平均 ${h.near?.avgMs} / 最长 ${h.near?.maxMs} ms、join+leave ${h.near?.msgsPerSec}/s  在场 ${h.present}  太慢被断 ${h.slowKickedTotal}` : '（取不到 /health）',
       `每人下行 ${(perPerson / 1024).toFixed(2)} KB/s`,
+      h?.kinds ? `按类型（每人）${Object.entries(h.kinds).slice(0, 6).map(([k, v]) => `${k} ${(v.bytesPerSec / 1024 / Math.max(1, online)).toFixed(2)}`).join(' ')} KB/s；估计线上 ${(h.wireEstBytesPerSec / 1024 / Math.max(1, online)).toFixed(2)} KB/s` : '',
+      h?.timings ? '耗时 ' + Object.entries(h.timings).map(([k, t]) => `${k} ${t.n}次 p50 ${t.p50} p99 ${t.p99} max ${t.max} 计 ${Math.round(t.totalMs)}ms`).join('；') : '',
       fmtMove(w.move, sec),
       ...ACTS.map((a) => fmtAct(a, w)),
     ].join(' | '));
