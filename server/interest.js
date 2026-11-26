@@ -28,7 +28,8 @@ export class Interest {
     this.pins = new Map();     // 观看者 -> Map(id -> 到期时间)
     this.grid = new Map(); this.pos = new Map(); this.bounds = null;
     this.stats = { checked: 0, skipped: 0 }; // 测试、指标用：一共算了几次距离、增量跳过了几个观看者
-    this._ids = []; this._d2 = new Float64Array(256); this._idx = new Int32Array(256); // nearest() 重复使用的暂存
+    this._ids = []; this._d2 = new Float64Array(256); this._idx = new Int32Array(256); // near() 重复使用的暂存
+    this._nid = []; this._nd = new Float64Array(128); // near() 的结果
   }
 
   // positions: Map(id -> {x, z})，寺里所有的人（含暂离）
@@ -36,17 +37,20 @@ export class Interest {
     this.tick++;
     // 有人动过（任何一点点都算：不动的人位置完全不变，小的变动累积起来也会换人，#92 Codex）、新来、离开：
     // 他原来和现在的格子都记下这次。上一次的位置自己另存一份（调用的人可能改同一个 Map）
+    // 为了少产生垃圾（#72：1,000 人时 GC 占 19%），上一次的位置、格子的名单都原地重复使用，不每次新建
     if (this.incremental) {
-      const old = this.prev || new Map(), now = new Map();
-      const mark = (x, z) => this.stamp.set(cellKey(Math.floor(x / this.cell), Math.floor(z / this.cell)), this.tick);
+      const prev = this.prev || (this.prev = new Map()), t = this.tick; // prev：id -> [x, z, 这次看到的 tick]
+      const mark = (x, z) => this.stamp.set(cellKey(Math.floor(x / this.cell), Math.floor(z / this.cell)), t);
       for (const [id, p] of positions) {
-        const o = old.get(id); now.set(id, [p.x, p.z]);
-        if (!o || o[0] !== p.x || o[1] !== p.z) { mark(p.x, p.z); if (o) mark(o[0], o[1]); }
+        const o = prev.get(id);
+        if (!o) { prev.set(id, [p.x, p.z, t]); mark(p.x, p.z); continue; }
+        if (o[0] !== p.x || o[1] !== p.z) { mark(o[0], o[1]); mark(p.x, p.z); o[0] = p.x; o[1] = p.z; }
+        o[2] = t;
       }
-      for (const [id, o] of old) if (!positions.has(id)) mark(o[0], o[1]);
-      this.prev = now;
+      for (const [id, o] of prev) if (o[2] !== t) { mark(o[0], o[1]); prev.delete(id); } // 离开了
     }
-    this.grid.clear(); this.pos = positions;
+    for (const list of this.grid.values()) list.length = 0;
+    this.pos = positions;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [id, p] of positions) {
       const cx = Math.floor(p.x / this.cell), cz = Math.floor(p.z / this.cell), key = cellKey(cx, cz);
@@ -57,9 +61,16 @@ export class Interest {
     this.bounds = positions.size ? { x0, x1, z0, z1 } : null;
   }
 
-  // 离 v 最近的 n 个人（不含 v），由近到远，距离完全准确；不够 n 个就全部。回传 [{id, d}]
+  // 离 v 最近的 n 个人（不含 v），由近到远，距离完全准确；不够 n 个就全部。回传 [{id, d}]（测试用；update 用 near()）
   nearest(v, n) {
-    const p = this.pos.get(v); if (!p || !this.bounds || n <= 0) return [];
+    const m = this.near(v, n), out = new Array(m);
+    for (let i = 0; i < m; i++) out[i] = { id: this._nid[i], d: this._nd[i] };
+    return out;
+  }
+
+  // 同上，但不新建物件：结果放在 this._nid（id）和 this._nd（距离），回传有几个
+  near(v, n) {
+    const p = this.pos.get(v); if (!p || !this.bounds || n <= 0) return 0;
     const { x0, x1, z0, z1 } = this.bounds, C = this.cell;
     const cx = Math.floor(p.x / C), cz = Math.floor(p.z / C);
     const maxR = Math.max(cx - x0, x1 - cx, cz - z0, z1 - cz);
@@ -97,11 +108,10 @@ export class Interest {
         if (take - 1 <= j) hi = j; else if (take - 1 >= i) lo = i; else break;
       }
     }
-    const out = new Array(take);
-    for (let i = 0; i < take; i++) out[i] = idx[i];
-    out.sort((a, b) => d2[a] - d2[b]);
-    for (let i = 0; i < take; i++) { const j = out[i]; out[i] = { id: this._ids[j], d: Math.sqrt(d2[j]) }; }
-    return out;
+    idx.subarray(0, take).sort((a, b) => d2[a] - d2[b]);
+    if (this._nd.length < take) { this._nd = new Float64Array(Math.max(take, this._nd.length * 2)); }
+    for (let i = 0; i < take; i++) { const j = idx[i]; this._nid[i] = this._ids[j]; this._nd[i] = Math.sqrt(d2[j]); }
+    return take;
   }
 
   // p 附近 r 米内的格子，在第 since 次 index 之后有没有人动过（范围太大就当作有）
@@ -123,12 +133,13 @@ export class Interest {
       const last = this.reach.get(v);
       if (this.incremental && last && this.sets.has(v) && !this.pins.get(v)?.size && !this.changedNear(p, last.r, last.tick)) { this.stats.skipped++; continue; }
       const cur = this.sets.get(v) || EMPTY, next = new Set();
-      const near = this.nearest(v, this.exit);
-      const kk = Math.min(this.k, near.length);
-      const dk = kk ? near[kk - 1].d : 0, keep = Math.max(this.stayX * dk, dk + this.stayM), keep2 = keep * keep;
+      const m = this.near(v, this.exit), nid = this._nid, nd = this._nd;
+      const kk = Math.min(this.k, m);
+      const dk = kk ? nd[kk - 1] : 0, keep = Math.max(this.stayX * dk, dk + this.stayM), keep2 = keep * keep;
       // 这次的结果只跟这个范围里的人有关：人不够 exit 个时，哪里来了人都可能补进来，所以是无限大
-      this.reach.set(v, { tick: this.tick, r: near.length < this.exit ? Infinity : Math.max(keep, near[near.length - 1].d) });
-      for (let i = 0; i < Math.min(this.core, near.length); i++) next.add(near[i].id); // 身边的人一定在
+      const r = m < this.exit ? Infinity : Math.max(keep, nd[m - 1]);
+      if (last) { last.tick = this.tick; last.r = r; } else this.reach.set(v, { tick: this.tick, r });
+      for (let i = 0; i < Math.min(this.core, m); i++) next.add(nid[i]); // 身边的人一定在
       // pin：先放（排在粘性保留之前），已经接受的 pin 在到期前不会被挤掉（#89 Codex P2）。新的优先；名单到了 max 才丢掉放不下的
       const pins = this.pins.get(v);
       if (pins) {
@@ -139,19 +150,19 @@ export class Interest {
           else pins.delete(id);
         }
       }
-      for (let i = 0; i < near.length && next.size < this.max; i++) if (cur.has(near[i].id)) next.add(near[i].id); // 还在前 exit 名
+      for (let i = 0; i < m && next.size < this.max; i++) if (cur.has(nid[i])) next.add(nid[i]); // 还在前 exit 名
       for (const id of cur) { // 离得不够远：留着
         if (next.size >= this.max) break;
         if (next.has(id)) continue;
         const q = this.pos.get(id); if (!q) continue;
         const ex = q.x - p.x, ez = q.z - p.z; if (ex * ex + ez * ez <= keep2) next.add(id);
       }
-      for (let i = 0; i < near.length && next.size < this.k; i++) next.add(near[i].id); // 空位由近到远补到 k
-      const enter = [], exit = [];
-      for (const id of next) if (!cur.has(id)) { enter.push(id); this.watch(id, v, true); }
-      for (const id of cur) if (!next.has(id)) { exit.push(id); this.watch(id, v, false); }
+      for (let i = 0; i < m && next.size < this.k; i++) next.add(nid[i]); // 空位由近到远补到 k
+      let enter = null, exit = null; // 有变化才建阵列
+      for (const id of next) if (!cur.has(id)) { (enter ||= []).push(id); this.watch(id, v, true); }
+      for (const id of cur) if (!next.has(id)) { (exit ||= []).push(id); this.watch(id, v, false); }
       this.sets.set(v, next);
-      if (enter.length || exit.length) out.push({ v, enter, exit });
+      if (enter || exit) out.push({ v, enter: enter || [], exit: exit || [] });
     }
     return out;
   }
