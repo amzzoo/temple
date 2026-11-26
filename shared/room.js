@@ -61,6 +61,18 @@ export function clearPath(a, b) {
   return true;
 }
 
+// 区域（#75）：x, z 在哪个殿、讲堂里（WORLD.regions），不在就是 null
+export function regionAt(x, z) {
+  for (const [id, r] of Object.entries(WORLD.regions || {})) if (inPoly(x, z, r.poly)) return id;
+  return null;
+}
+// 离 x, z 不超过 m 米的门（最近的一个）：{ id（区域）, door, d }，没有就是 null
+export function doorNear(x, z, m) {
+  let best = null;
+  for (const [id, r] of Object.entries(WORLD.regions || {})) { if (!r.door) continue; const d = Math.hypot(x - r.door.x, z - r.door.z); if (d <= m && (!best || d < best.d)) best = { id, door: r.door, d }; }
+  return best;
+}
+
 // 寻路用的拐点：每个多边形的顶点，沿角平分线往可走的一侧推出去一点
 function nav() {
   const { blocks: BLOCKS } = geo();

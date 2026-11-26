@@ -4,7 +4,7 @@
 // - 诚实原则 2：看不到大家时（连接中、断线）不画别人；暂离的人画成半透明；离开的人淡出。
 // 这个文件只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.min.js';
-import { posAt } from '../shared/room.js';
+import { posAt, regionAt } from '../shared/room.js';
 import { facing } from './geom.js';
 import { part, merge } from './build.js';
 import { poseAt } from './anim.js';
@@ -80,6 +80,8 @@ export function createPeople(scene, S) {
     const visible = S.status === 'live' || S.status === 'demo'; // 看不到大家时不画别人（诚实原则 2）
     for (const id of [...shown.keys()]) if (!visible || id === S.me || !S.people.has(id)) drop(id);
     if (!visible) return;
+    // 区域（#75）：和我不在同一个区域的人（只有在门口才看得到）画得淡一点，"若隐若现"
+    const mp = S.people.get(S.me), mc = mp ? posAt(mp, now) : null, myRegion = mc ? regionAt(mc.x, mc.z) : null;
     for (const [id, p] of S.people) {
       if (id === S.me) continue;
       const e = meshFor(id);
@@ -93,6 +95,7 @@ export function createPeople(scene, S) {
       // 暂离：半透明；离开：淡出
       let op = p.away ? 0.35 : 1;
       if (p.leaving) op *= Math.max(0, 1 - (pnow - p.leaving) / FADE_MS);
+      if (mc && regionAt(c.x, c.z) !== myRegion) op *= 0.45;
       const t = op < 1; if (e.mat.transparent !== t) { e.mat.transparent = t; e.mat.needsUpdate = true; }
       e.mat.opacity = op; e.mesh.visible = op > 0.01;
     }

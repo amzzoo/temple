@@ -9,7 +9,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room } from '../shared/room.js';
-import { setWorld } from '../shared/rules.js';
+import { setWorld, WORLD } from '../shared/rules.js';
 import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
 import { createLectureMedia } from './lecture-media.js';
 import { createStore } from './store.js';
@@ -201,7 +201,15 @@ export function start(opts = {}) {
   // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
   const NEAR_SLICES = 5; let nextSlot = 0;
   const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
-  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM) });
+  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM });
+  // 每个区域（殿、讲堂）里有几个人（#75）：真实人数，变了才发给所有人，最多每秒一次；快照里也有
+  let lastRc = '', lastRcAt = 0;
+  function sendRegionCounts() {
+    const now = Date.now(); if (now - lastRcAt < 1000) return;
+    const s = JSON.stringify(interest.counts); if (s === lastRc) return;
+    lastRc = s; lastRcAt = now;
+    toAll(record({ t: 'rc', n: interest.counts }), 'rc');
+  }
   // 发给谁都先进发送队列（#72），每 FLUSH_MS 合并发出；回给请求者的在处理完请求后立刻发
   const outbox = createOutbox((c, data, n) => safeSend(c.ws, data, metrics, n));
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
@@ -211,7 +219,7 @@ export function start(opts = {}) {
   const joinRec = (p) => record({ t: 'ev', a: 'join', p: room.pub(p) });
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
-  function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m); }
+  function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
   // 重算名单，把变化当成 join / leave 发给观看者
   function refresh(viewers = [...conns.keys()]) {
     const t0 = performance.now(), s0 = interest.stats.skipped; let msgs = 0;
@@ -222,6 +230,7 @@ export function start(opts = {}) {
       for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
     }
     metrics.near(performance.now() - t0, msgs, viewers.length, interest.stats.skipped - s0);
+    sendRegionCounts();
   }
   let lastCount = -1;
   function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(record({ t: 'count', n }), 'count'); } }
@@ -313,7 +322,7 @@ export function start(opts = {}) {
       clearTimeout(c.helloTimer);
       const me = r.person.id;
       reindex(); interest.update([me], Date.now()); // 新来的人的名单直接放进快照
-      send(c, { ...room.snapshot(me, interest.visible(me)), cfg: toBrowser }); // cfg：后台改过的、画面也要用的设定（#20）
+      send(c, { ...room.snapshot(me, interest.visible(me)), cfg: toBrowser, rc: interest.counts }); // rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
       broadcast(r.events);
       // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
       // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）

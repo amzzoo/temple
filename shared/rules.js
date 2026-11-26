@@ -3,7 +3,7 @@
 
 import { buildWorld } from './world.js';
 
-export const PROTOCOL = 10;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 11;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 50;            // 蒲团数 = 同时在寺最多人数
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -65,7 +65,8 @@ export const UI_ONLY = {
 //   服务器可以用环境变量 NEAR_K / NEAR_K_EXIT / NEAR_MAX / INTEREST_MS 调整。
 // core / stayX / stayM：粘性迟滞（#72，server/interest.js 开头）：最近 core 人一定看得到；已经看得到的人，
 // 离你不超过 max(stayX × 第 k 名的距离, 第 k 名 + stayM 米) 就留着
-export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10_000, core: 12, stayX: 2, stayM: 3 };
+// doorM：殿、讲堂的门里门外几米内的人互相看得到（区域化，#75）
+export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10_000, core: 12, stayX: 2, stayM: 3, doorM: 3 };
 
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴
 export const MSG_RATE = 5;          // 每秒补充

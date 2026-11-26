@@ -359,3 +359,33 @@ test('院落数（#73，后台设定 courts）：服务器照它换地图；/cfg
   await new Promise((r) => z.server.once('listening', r));
   try { assert.equal(WORLD.courts, 0); assert.equal(z.cfg.courts, 0); } finally { await z.stop(); setWorld({ courts: COURTS }); }
 });
+
+test('区域化（#75）：殿里、外面的人互相收不到动作；门口里外互相看得到；快照和 rc 是殿里的真实人数', async () => {
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-rg-'), INTEREST_MS: '50' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const H = WORLD.regions.hall, d = H.door;
+    const inside = { x: d.x, z: d.z - 8 }, outside = { x: d.x + 6, z: d.z + 10 };
+    const place = (id, p) => { const q = s.room.people.get(id); q.x = q.dx = p.x; q.z = q.dz = p.z; };
+    const a = client(), b = client(); all.push(a, b);
+    const [sa, sb] = await Promise.all([a, b].map((x) => x.next((m) => m.t === 'snapshot')));
+    assert.deepEqual(Object.keys(sa.rc).sort(), Object.keys(WORLD.regions).sort(), '快照里有每个区域的人数');
+    place(sa.you, inside); place(sb.you, outside);
+    const sees = (c, snap, id) => { let on = snap.people.some((p) => p.id === id); for (const m of c.msgs) if (m.t === 'ev' && ((m.a === 'join' && m.p.id === id) || (m.a === 'leave' && m.id === id))) on = m.a === 'join'; return on; };
+    // 殿里有 1 个人：rc 告诉大家（最多每秒一次）
+    await b.next((m) => m.t === 'rc' && m.n.hall === 1, 3000);
+    await sleep(300);
+    assert.ok(!sees(a, sa, sb.you) && !sees(b, sb, sa.you), '一个在殿里、一个在外面：互相看不到');
+    const n0 = b.msgs.length;
+    a.send({ t: 'do', a: 'gassho' });
+    await a.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sa.you);
+    await sleep(300);
+    assert.equal(b.msgs.slice(n0).filter((m) => m.by === sa.you).length, 0, '殿里的合掌不会送到外面');
+    // 都走到门口（门里、门外各 1.5 米）：互相看得到
+    place(sa.you, { x: d.x, z: d.z - 1.5 }); place(sb.you, { x: d.x + 0.5, z: d.z + 1.5 });
+    await b.next((m) => m.t === 'ev' && m.a === 'join' && m.p.id === sa.you, 3000);
+    await a.next((m) => m.t === 'ev' && m.a === 'join' && m.p.id === sb.you, 3000);
+  } finally { for (const x of all) x.ws.close(); port = saved; await s.stop(); }
+});

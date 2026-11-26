@@ -155,6 +155,71 @@ test('增量重算：再小的移动也算（一步跨过名次的边界、或�
   assert.deepEqual([...inc2.visible('me')], ['c'], '小步累积起来也要算到');
 });
 
+test('区域（#75）：殿里的人只看得到殿里的人，外面的只看得到外面的；门里门外 3 米内互相看得到；人数照实算', () => {
+  // 殿：x −10…10、z −20…0，门在南墙中间（0, 0），朝外 +z
+  const regions = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } };
+  const pos = new Map([
+    ['in1', { x: -5, z: -10 }], ['in2', { x: 5, z: -10 }], ['inDoor', { x: 0, z: -1.5 }],
+    ['out1', { x: -5, z: 8 }], ['out2', { x: 5, z: 8 }], ['outDoor', { x: 0.5, z: 1.5 }],
+  ]);
+  const it = new Interest({ k: 10, exit: 10, max: 12, cell: 2, regions });
+  it.index(pos); it.update([...pos.keys()]);
+  const sees = (v) => [...it.visible(v)].sort();
+  assert.deepEqual(sees('in1'), ['in2', 'inDoor'], '殿里只看得到殿里');
+  assert.deepEqual(sees('out1'), ['out2', 'outDoor'], '外面只看得到外面');
+  assert.deepEqual(sees('inDoor'), ['in1', 'in2', 'outDoor'], '门里 3 米内：也看得到门外 3 米内的人');
+  assert.deepEqual(sees('outDoor'), ['inDoor', 'out1', 'out2']);
+  assert.deepEqual(it.counts, { hall: 3 });
+  assert.equal(it.regionOf('in1'), 'hall'); assert.equal(it.regionOf('out1'), null);
+  // 门外的人走进殿里：外面的人看不到他了，殿里的人看得到
+  pos.set('out2', { x: 5, z: -5 }); it.index(pos); it.update([...pos.keys()]);
+  assert.ok(!it.visible('out1').has('out2') && it.visible('in1').has('out2'));
+  assert.deepEqual(it.counts, { hall: 4 });
+  // 向你鞠躬（pin）照样看得到，不管区域
+  it.force('out1', 'in1', 1000); it.update(['out1'], 10);
+  assert.ok(it.visible('out1').has('in1'));
+});
+
+test('区域：人数只算在线的（和全寺人数同一个标准，#101）；人少的区域只扫那个区域，不动就跳过、和全部重算一样', () => {
+  const regions = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } };
+  // 人数：离线（宽限期内）的人不算
+  const pos = new Map([['a', { x: -5, z: -10 }], ['b', { x: 5, z: -10 }], ['c', { x: 0, z: -5 }], ['out', { x: 0, z: 10 }]]);
+  const it = new Interest({ k: 10, exit: 10, max: 12, cell: 2, regions });
+  it.index(pos, (id) => id !== 'b');
+  assert.deepEqual(it.counts, { hall: 2 }, 'b 离线：不算');
+  it.index(pos); assert.deepEqual(it.counts, { hall: 3 }, '没给就全部算');
+  // 人少的区域（5 人，少于 exit）：殿里的人只扫殿，reach 有限，外面的人走动时殿里的人跳过；结果和全部重算一样
+  seed = 41;
+  const big = new Map(); for (let i = 0; i < 5; i++) big.set('in' + i, { x: -8 + i * 4, z: -10 }); for (let i = 0; i < 300; i++) big.set('o' + i, { x: -40 + R() * 80, z: 5 + R() * 60 });
+  const full = new Interest({ k: 60, exit: 70, max: 80, cell: 2, regions, incremental: false }), inc = new Interest({ k: 60, exit: 70, max: 80, cell: 2, regions });
+  const ids = [...big.keys()], inside = ids.filter((id) => id.startsWith('in'));
+  for (let t = 0; t < 8; t++) {
+    for (const id of ids.filter((x) => x.startsWith('o')).slice(1, 101)) { const p = big.get(id); big.set(id, { x: p.x + 0.8, z: p.z }); } // 外面的人在走（o0 不算：他在第 5 次走进殿，之后不动）
+    if (t === 5) big.set('o0', { x: 0, z: -15 }); // 有人走进殿
+    full.index(new Map(big)); inc.index(new Map(big));
+    const s0 = inc.stats.skipped;
+    full.update(ids, t); inc.update(ids, t);
+    for (const v of ids) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
+    if (t >= 1 && t !== 5) assert.ok(inc.stats.skipped - s0 >= inside.length, `第 ${t} 次：殿里的人（外面的人在走，殿里没变）都跳过`);
+  }
+  assert.ok(inc.visible('in0').has('o0'), '走进殿的人，殿里的人看得到');
+});
+
+test('区域 + 增量重算：大家走进走出殿，结果和每次全部重算完全一样', () => {
+  seed = 33;
+  const regions = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } };
+  const pos = new Map(); for (let i = 0; i < 300; i++) pos.set('p' + i, { x: -14 + R() * 28, z: -20 + R() * 40 });
+  const full = new Interest({ k: 30, exit: 35, max: 40, cell: 2, regions, incremental: false }), inc = new Interest({ k: 30, exit: 35, max: 40, cell: 2, regions });
+  const ids = [...pos.keys()], dest = new Map(ids.map((id) => [id, { x: -14 + R() * 28, z: -20 + R() * 40 }]));
+  for (let t = 0; t < 25; t++) {
+    for (const id of ids.filter((_, i) => i % 3 === 0)) { const p = pos.get(id), q = dest.get(id), dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz); if (L < 1.2) dest.set(id, { x: -14 + R() * 28, z: -20 + R() * 40 }); else pos.set(id, { x: p.x + dx / L * 1.2, z: p.z + dz / L * 1.2 }); }
+    const viewers = ids.filter((_, i) => i % 5 === t % 5);
+    full.index(new Map(pos)); inc.index(new Map(pos)); full.update(viewers, t); inc.update(viewers, t);
+    for (const v of viewers) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
+    assert.deepEqual(inc.counts, full.counts);
+  }
+});
+
 test('用网格索引：算距离的次数远少于两两比较', () => {
   const pos = crowd(2000, 80, 80);
   const it = new Interest({ k: 60, exit: 70, cell: 2 });
