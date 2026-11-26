@@ -25,6 +25,7 @@ export class Interest {
     // 区域：[{ id, poly, box, door }]；rg：人 -> 第几个区域（-1 = 外面）；atDoor：人 -> 在第几个区域的门口（-1 = 不在）
     this.regions = Object.entries(regions).map(([id, r]) => ({ id, poly: r.poly, door: r.door, box: bbox(r.poly) }));
     this.doorM = doorM; this.rg = new Map(); this.atDoor = new Map(); this.counts = {};
+    this.pinDirty = new Set(); // 上次重算之后有新 pin 的观看者
     // 增量（#72）：index() 记下哪些格子有人动过（stamp：格子 -> 第几次 index）。观看者上次重算之后，
     // 他"算得到的范围"（reach.r：第 exit 名和留着的距离，取大的）里没有格子动过、也没有 pin，结果一定一样，就不重算。
     this.incremental = incremental; this.tick = 0; this.stamp = new Map(); this.reach = new Map();
@@ -173,6 +174,15 @@ export class Interest {
   }
   regionOf(id) { const r = this.rg.get(id) ?? -1; return r < 0 ? null : this.regions[r].id; }
 
+  // pin 在上次重算之后没变：没有新的 pin（force）、也没有到期的。pin 只在这两个时候改变名单，
+  // 所以有 pin 的人照样可以跳过（原来有 pin 就一定重算：1,000 人同时鞠躬后，pinMs 内几乎每个人每批都重算，#72 第九次每分钟的长暂停）
+  pinsStable(v, now) {
+    if (this.pinDirty.has(v)) return false;
+    const m = this.pins.get(v); if (!m || !m.size) return true;
+    for (const until of m.values()) if (until < now) return false;
+    return true;
+  }
+
   // 世界座标的范围 [x0, x1, z0, z1] 里的格子，在第 since 次 index 之后有没有人动过
   changedIn(w, since) {
     const C = this.cell, x0 = Math.floor(w[0] / C), x1 = Math.floor(w[1] / C), z0 = Math.floor(w[2] / C), z1 = Math.floor(w[3] / C);
@@ -181,7 +191,8 @@ export class Interest {
     return false;
   }
 
-  pin(v, id, until) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); }
+  // 有新的 pin：下次重算这个人时不能跳过（pinsStable）
+  pin(v, id, until) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); this.pinDirty.add(v); }
 
   // 重算这些观看者的名单。返回 [{ v, enter: [id], exit: [id] }]（只列出有变化的）
   update(viewers, now = 0) {
@@ -189,7 +200,8 @@ export class Interest {
     for (const v of viewers) {
       const p = this.pos.get(v); if (!p) continue;
       const last = this.reach.get(v);
-      if (this.incremental && last && this.sets.has(v) && !this.pins.get(v)?.size && !(last.box ? this.changedIn(last.box, last.tick) || this.changedNear(p, 0, last.tick) : this.changedNear(p, last.r, last.tick))) { this.stats.skipped++; continue; }
+      if (this.incremental && last && this.sets.has(v) && this.pinsStable(v, now) && !(last.box ? this.changedIn(last.box, last.tick) || this.changedNear(p, 0, last.tick) : this.changedNear(p, last.r, last.tick))) { this.stats.skipped++; continue; }
+      this.pinDirty.delete(v);
       const cur = this.sets.get(v) || EMPTY, next = new Set();
       const m = this.near(v, this.exit), nid = this._nid, nd = this._nd;
       const kk = Math.min(this.k, m);
@@ -255,13 +267,13 @@ export class Interest {
     for (const v of had) this.sets.get(v)?.delete(id);
     this.watchers.delete(id);
     for (const s of this.sets.get(id) || []) this.watch(s, id, false);
-    this.sets.delete(id); this.pins.delete(id); this.reach.delete(id);
+    this.sets.delete(id); this.pins.delete(id); this.reach.delete(id); this.pinDirty.delete(id); // 离开了：不留着（#102 Codex）
     for (const m of this.pins.values()) m.delete(id);
     return had;
   }
   // 不再观看（连接断开），但人还在寺里（暂离）：别人照样看得到他
   stopViewing(v) {
     for (const s of this.sets.get(v) || []) this.watch(s, v, false);
-    this.sets.delete(v); this.pins.delete(v); this.reach.delete(v);
+    this.sets.delete(v); this.pins.delete(v); this.reach.delete(v); this.pinDirty.delete(v);
   }
 }

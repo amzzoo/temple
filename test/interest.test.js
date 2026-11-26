@@ -220,6 +220,39 @@ test('区域 + 增量重算：大家走进走出殿，结果和每次全部重�
   }
 });
 
+test('增量重算 + 鞠躬（pin）：有 pin 的人照样可以跳过，结果和每次全部重算一样；新的 pin、到期的 pin 一定重算', () => {
+  seed = 51;
+  const pos = new Map(); for (let i = 0; i < 400; i++) pos.set('p' + i, { x: -20 + R() * 40, z: -20 + R() * 40 });
+  const ids = [...pos.keys()], walkers = ids.filter((id) => pos.get(id).x > 14); // 只有东边角落的人在走
+  const full = new Interest({ k: 30, exit: 35, max: 40, cell: 2, incremental: false }), inc = new Interest({ k: 30, exit: 35, max: 40, cell: 2 });
+  let skippedAfterBows = 0;
+  for (let t = 0; t < 40; t++) {
+    const now = t * 500;
+    for (const id of walkers) { const p = pos.get(id); pos.set(id, { x: Math.max(14, p.x + (R() - 0.5)), z: p.z + (R() - 0.5) }); }
+    if (t % 10 === 3) for (let i = 0; i < 150; i++) { const a = ids[(i * 7) % ids.length], b = ids[(i * 13 + 5) % ids.length]; full.force(b, a, now + 3000); inc.force(b, a, now + 3000); } // 一轮鞠躬：pin 3 秒
+    full.index(new Map(pos)); inc.index(new Map(pos));
+    // 先重算有 pin 的人（量他们跳过了几个），再重算其他人；两边顺序一样
+    const pinned = ids.filter((v) => inc.pins.get(v)?.size), rest = ids.filter((v) => !inc.pins.get(v)?.size);
+    const s0 = inc.stats.skipped;
+    full.update(pinned, now); inc.update(pinned, now);
+    if (t % 10 === 5) skippedAfterBows += inc.stats.skipped - s0; // 鞠躬之后、pin 还没到期的时候：有 pin 的人里跳过了几个
+    full.update(rest, now); inc.update(rest, now);
+    for (const v of ids) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
+  }
+  assert.ok(skippedAfterBows > 0, `鞠躬之后、pin 还没到期时，有 pin、附近又没人动的人照样跳过（跳过 ${skippedAfterBows}）`);
+});
+
+test('被鞠躬（pin）以后、下次重算之前就离开或断线：不留下"要重算"的记号（#102 Codex）', () => {
+  const pos = new Map(); for (let i = 0; i < 1000; i++) pos.set('p' + i, { x: i % 40, z: Math.floor(i / 40) });
+  const it = new Interest({ k: 5, exit: 6, max: 8, cell: 2 });
+  it.index(pos);
+  for (let i = 0; i < 1000; i += 2) it.force('p' + i, 'p' + (i + 1), 1000);
+  assert.equal(it.pinDirty.size, 500);
+  for (let i = 0; i < 500; i += 2) it.stopViewing('p' + i);   // 断线（人还在寺里）
+  for (let i = 500; i < 1000; i += 2) it.forget('p' + i);     // 离开寺
+  assert.equal(it.pinDirty.size, 0);
+});
+
 test('用网格索引：算距离的次数远少于两两比较', () => {
   const pos = crowd(2000, 80, 80);
   const it = new Interest({ k: 60, exit: 70, cell: 2 });
