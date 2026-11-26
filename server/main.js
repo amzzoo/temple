@@ -230,7 +230,7 @@ export function start(opts = {}) {
   // ---------- 兴趣范围（格子订阅，#122）：每人只收到周围几格里的人的移动、状态和个人动作 ----------
   // 钟声、供奉物（大家都看得到的东西）、念珠总数、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
   const NEAR_SLICES = 5; let nextSlot = 0;
-  const interest = new Interest({ max: cfg['near.max'], core: cfg['near.core'], cellIn: cfg['near.cellIn'], cellOut: cfg['near.cellOut'], stayM: NEAR.stayM, regions: WORLD.regions || {}, doorM: NEAR.doorM });
+  const interest = new Interest({ max: cfg['near.max'], core: cfg['near.core'], cellIn: cfg['near.cellIn'], cellOut: cfg['near.cellOut'], stayX: NEAR.stayX, stayM: NEAR.stayM, regions: WORLD.regions || {}, doorM: NEAR.doorM });
   // 每个区域（殿、讲堂）里有几个人（#75）：真实人数，变了才发给所有人，最多每秒一次；快照里也有
   let lastRc = '', lastRcAt = 0;
   function sendRegionCounts() {
