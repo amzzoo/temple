@@ -95,7 +95,8 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   鞠躬事件一定送到鞠躬的人和被鞠躬的人，不论双方名单上有没有对方。对方原来不在你的名单里，就先发他的 `ev:join`，并在 `pinMs` 内一直让你看得到他；
   你的名单已经满了（`max`）就不发 `join`、不固定，只送鞠躬（画面照样提示，只是不画弧线）。
 - 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
-- 设定：快照的 `cfg` 是画面也要用同一个值的后台设定（`settings.js` 里 `browser: true` 的，例如 `seats`、`bow.cooldown`、`bow.reach`）。没有 `cfg`（演示模式）就用规则表的默认值。
+- 设定：快照的 `cfg` 是画面也要用同一个值的后台设定（`settings.js` 里 `browser: true` 的，例如 `seats`、`courts`、`bow.cooldown`、`bow.reach`）。没有 `cfg`（演示模式）就用规则表的默认值。
+  同一份也在 `GET /cfg.json`：浏览器在建 3D 画面**之前**先拿，照院落数 `courts` 换地图（`setWorld`）；之后快照的 `courts` 不一样（后台改了、服务重启）就重新载入一次（#73）。
 - 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz, act?}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
   `act{a, t0, to?}` 是进行中的动作（`t0` 是服务器时间，`ACTIONS[a].dur` 毫秒内有效，一走动就结束），后进来的人用快照的 `now - t0` 从正确的进度开始播放。
   动作事件 `ev{a, by, t0, ...}`（供奉物是 `ev{a, item, t0}`）也带服务器时间 `t0`，实时事件和快照恢复用同一个时间基准。每人同一时间只有一个进行中的动作，新的取代旧的。

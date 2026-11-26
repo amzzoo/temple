@@ -69,7 +69,9 @@ export function buildWorld({ courts = COURTS } = {}) {
     add(`lecture${n}Wall`, wallX(xl, z0, z1, [[zc - C.lectureDoor / 2, zc + C.lectureDoor / 2]])); // 讲堂朝中庭的门
     add(`lecture${n}Seat`, box(side * (C.x0 + C.w - WALL - 1.2), zc, 1.2, 1.2));                // 讲坛（#76 讲经师坐在这里），贴着墙，不留走不出来的缝
     const [lx0, lx1] = side < 0 ? [xout, xl] : [xl, xout];
-    regions[`lecture${n}`] = { poly: rect(lx0, z0, lx1, z1), door: { x: xl, z: zc, w: C.lectureDoor, nx: -side, nz: 0 } };
+    // lecture：讲坛的中心（y 是讲坛的高度）；yaw 是讲经师面向的方向 atan2(dx, dz)（0 = 朝南 +z），面向讲堂的门（#76）
+    const sx = side * (C.x0 + C.w - WALL - 1.2);
+    regions[`lecture${n}`] = { poly: rect(lx0, z0, lx1, z1), door: { x: xl, z: zc, w: C.lectureDoor, nx: -side, nz: 0 }, lecture: { x: sx, y: 0.7, z: zc, yaw: Math.atan2(-side, 0) } };
   }
 
   // 院落南边：钟楼（西）、佛塔（东）；再往南是石栏

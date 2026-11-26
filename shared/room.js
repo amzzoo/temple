@@ -13,15 +13,22 @@ const inPoly = (x, z, poly) => {
   }
   return c;
 };
-const BLOCKS = Object.values(WORLD.blocks);
-const BOX = BLOCKS.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]);
+// 从 WORLD 算出来的东西（障碍、外框、边、寻路的拐点）：WORLD 换了（setWorld）就重算
+let G = null, NAV = null;
+function geo() {
+  if (G && G.world === WORLD) return G;
+  const blocks = Object.values(WORLD.blocks);
+  G = { world: WORLD, blocks, box: blocks.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]), walkEdges: edgesOf(WORLD.walk), blockEdges: blocks.map(edgesOf) };
+  NAV = null;
+  return G;
+}
 const edgesOf = (poly) => poly.map((a, i) => [a, poly[(i + 1) % poly.length]]);
-const WALK_EDGES = edgesOf(WORLD.walk), BLOCK_EDGES = BLOCKS.map(edgesOf);
 const cross = (ax, az, bx, bz, cx, cz) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
 const r2 = (v) => Math.round(v * 100) / 100;
 
 export function walkable(x, z) {
   if (!Number.isFinite(x) || !Number.isFinite(z) || !inPoly(x, z, WORLD.walk)) return false;
+  const { blocks: BLOCKS, box: BOX } = geo();
   for (let i = 0; i < BLOCKS.length; i++) { const [x0, x1, z0, z1] = BOX[i]; if (x >= x0 && x <= x1 && z >= z0 && z <= z1 && inPoly(x, z, BLOCKS[i])) return false; }
   return true;
 }
@@ -38,6 +45,7 @@ const crosses = (edges, a, b) => {
 };
 export function clearPath(a, b) {
   if (!walkable(a.x, a.z) || !walkable(b.x, b.z)) return false;
+  const { blocks: BLOCKS, box: BOX, walkEdges: WALK_EDGES, blockEdges: BLOCK_EDGES } = geo();
   const sx0 = Math.min(a.x, b.x), sx1 = Math.max(a.x, b.x), sz0 = Math.min(a.z, b.z), sz1 = Math.max(a.z, b.z);
   const near = [];
   for (let i = 0; i < BLOCKS.length; i++) { const [x0, x1, z0, z1] = BOX[i]; if (x1 >= sx0 && x0 <= sx1 && z1 >= sz0 && z0 <= sz1) near.push(i); }
@@ -54,8 +62,8 @@ export function clearPath(a, b) {
 }
 
 // 寻路用的拐点：每个多边形的顶点，沿角平分线往可走的一侧推出去一点
-let NAV = null;
 function nav() {
+  const { blocks: BLOCKS } = geo();
   if (NAV) return NAV;
   const pts = [];
   for (const [poly, inward] of [[WORLD.walk, true], ...BLOCKS.map((b) => [b, false])]) {

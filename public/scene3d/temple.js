@@ -98,12 +98,18 @@ const SHAPES = [
   [/^dais$/, platform(0.8)],                  // 说法场的讲座
   [/^rail[WE]/, railing],                     // 石栏
 ];
-for (const [k, poly] of Object.entries(WORLD.blocks)) {
-  if (MODELS[k]) continue;
-  const hit = SHAPES.find(([re]) => re.test(k)); if (hit) MODELS[k] = hit[1](poly);
+// 照现在的 WORLD 做（院落数是后台设定，地图可能在载入之后才换，#73）：照占地做的样子会被换掉，手工做的（香炉、钟……）不动
+export function fitModels() {
+  for (const [k, poly] of Object.entries(WORLD.blocks)) {
+    if (MODELS[k] && !MODELS[k].fit) continue;
+    const hit = SHAPES.find(([re]) => re.test(k)); if (!hit) continue;
+    const make = hit[1](poly); make.fit = true; MODELS[k] = make;
+  }
+  if (WORLD.blocks.stupa) MODELS.stupa = () => MODELS.pagoda().scale(1.45, 1.45, 1.45); // 佛塔：石塔的样子放大
+  if (WORLD.blocks.bodhi) MODELS.bodhi = bodhi;
+  for (const k of Object.keys(WORLD.blocks)) if (k.startsWith('lantern')) MODELS[k] = lantern;
 }
-if (WORLD.blocks.stupa) MODELS.stupa = () => MODELS.pagoda().scale(1.45, 1.45, 1.45); // 佛塔：石塔的样子放大
-if (WORLD.blocks.bodhi) MODELS.bodhi = bodhi;
+fitModels();
 
 // 多边形的中心（摆模型用）
 const center = (poly) => ({ x: poly.reduce((s, p) => s + p[0], 0) / poly.length, z: poly.reduce((s, p) => s + p[1], 0) / poly.length });
@@ -134,6 +140,7 @@ function path() {
 
 // 把寺院加进场景；回传 { objects: { burner: mesh, ... }（可以点的物件）, glow（灯笼的火光，时辰决定多亮） }
 export function buildTemple(scene) {
+  fitModels();
   const mat = flatMaterial();
   const objects = {};
   // 灯笼的火光：不受光照影响的材质（晚上看起来是亮的），大家共用一个，index.js 照时辰调颜色

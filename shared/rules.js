@@ -3,7 +3,7 @@
 
 import { buildWorld } from './world.js';
 
-export const PROTOCOL = 9;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 10;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 50;            // 蒲团数 = 同时在寺最多人数
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -16,7 +16,10 @@ export const WALK_SPEED = 2.4;      // 米/秒
 export const MOVE_PER_SEC = 4;      // 每人每秒最多几次移动消息（任意 1 秒内）
 export const REACH_SLACK = 0.5;     // 距离检查的容差（米），吸收网络延迟
 // 地图由 shared/world.js 产生（#73：参考那烂陀寺放大，院落数是后台设定 courts，默认 COURTS）
-export const WORLD = buildWorld();
+// WORLD 是 let：院落数是后台设定（courts），服务器启动时、浏览器拿到 cfg 时用 setWorld() 换成那个院落数的地图。
+// 载入 WORLD 的人看到的永远是最新的（ES 模块的 live binding）；用它算出东西存起来的（room.js 的障碍外框……）要自己看 WORLD 有没有换。
+export let WORLD = buildWorld();
+export function setWorld(opts) { WORLD = buildWorld(opts); return WORLD; }
 
 // ---------- 随机名字（#7：只用随机法名，不能自己取名） ----------
 // 服务器给每人一个编号 n（0 ≤ n < NAME_ADJ × NAME_NOUN，在寺中不重复）。
