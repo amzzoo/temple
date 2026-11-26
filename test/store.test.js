@@ -48,6 +48,29 @@ test('saveNow：同步写完；在它之前开始的异步写入不会盖掉它�
   assert.deepEqual(read(s), { v: 'later' });
 });
 
+test('saveNow 在异步写入"写完、正要改名"时执行：旧的不会被改名盖回去（#86 Codex P1）', async () => {
+  // 1. 改名如果交给线程池（fs.promises.rename），排着还没执行时跑了 saveNow：之后旧的会被改名盖回去。
+  //    这里把它换成很慢、而且排着的时候就 saveNow 的版本；照现在的写法根本不该用到它。
+  const real = fs.promises.rename;
+  let s, queued = false;
+  fs.promises.rename = async (a, b) => { queued = true; s.saveNow({ v: 'now' }); await new Promise((r) => setTimeout(r, 30)); return real(a, b); };
+  try {
+    s = createStore(tmp(), 'state.json', { delayMs: 5 });
+    s.saveSoon(() => ({ v: 'old' }));
+    await s.idle();
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(queued, false, '最后的改名不经过线程池');
+    assert.deepEqual(read(s), { v: 'old' });
+  } finally { fs.promises.rename = real; }
+  // 2. 正要改名的那一刻（fsync 之后）跑了 saveNow：不改名，临时文件删掉
+  let s2;
+  s2 = createStore(tmp(), 'state.json', { delayMs: 5, beforeReplace: () => s2.saveNow({ v: 'now' }) });
+  s2.saveSoon(() => ({ v: 'old' }));
+  await s2.idle();
+  assert.deepEqual(read(s2), { v: 'now' });
+  assert.equal(fs.existsSync(s2.file + '.tmp-async'), false);
+});
+
 test('坏的存档改名保留，从空状态开始', () => {
   const s = createStore(tmp());
   fs.writeFileSync(s.file, '{坏');

@@ -9,7 +9,7 @@ import path from 'node:path';
 
 export const SAVE_DELAY_MS = 2000;
 
-export function createStore(dir, name = 'state.json', { time = () => {}, delayMs = SAVE_DELAY_MS } = {}) {
+export function createStore(dir, name = 'state.json', { time = () => {}, delayMs = SAVE_DELAY_MS, beforeReplace = () => {} } = {}) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, name);
   let timer = null, writing = null, again = null, gen = 0; // gen：saveNow 一次加 1
@@ -38,8 +38,11 @@ export function createStore(dir, name = 'state.json', { time = () => {}, delayMs
     const tmp = file + '.tmp-async';
     const fh = await fs.promises.open(tmp, 'w', 0o600);
     try { await fh.writeFile(text); await fh.sync(); } finally { await fh.close(); }
-    if (g !== gen) { await fs.promises.rm(tmp, { force: true }); return; }
-    await fs.promises.rename(tmp, file);
+    beforeReplace(); // 测试用
+    // 比对版本号和改名要一起做，中间不能让 saveNow 插进来，所以用同步的 renameSync（只改目录项，很快）。
+    // 不能用 fs.promises.rename：比对之后它排进线程池，真正改名前 saveNow 可能已经换上新的，旧的会被盖回去（Codex 在 #86 指出）。
+    if (g !== gen) { fs.rmSync(tmp, { force: true }); return; }
+    fs.renameSync(tmp, file);
   }
 
   function run(getData) {
