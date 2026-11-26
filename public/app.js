@@ -8,6 +8,7 @@ import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn } from './conn.js';
+import { createEnvironment, formatHour } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { posAt, approachPerson } from './shared/room.js';
 
@@ -33,8 +34,8 @@ const S = { me: null, people: new Map(), offerings: { incense: [], lamp: [] }, b
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
 const DEMO = qp.has('demo') || framed;
 const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
-let preview = qp.has('hour') ? clamp(parseFloat(qp.get('hour')) || 0, 0, 23.99) : null;
-const hourNow = () => { if (preview !== null) return preview; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+const environment = createEnvironment({ initialHour: qp.get('hour'), initialWeather: qp.get('weather') });
+const hourNow = () => environment.hour();
 const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 function shichen(h) {
   const i = h < 4 ? 0 : h < 5 ? 1 : h < 7 ? 2 : h < 11 ? 3 : h < 13 ? 4 : h < 17 ? 5 : h < 19 ? 6 : h < 23 ? 7 : 8;
@@ -46,7 +47,7 @@ const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0, standMo
 // 3D 画面（#30）。浏览器不支持 WebGL 就不画，入寺画面如实请访客换浏览器（不进寺、不连线）
 // 建画面失败（例如显卡驱动拒绝建立 WebGL 2）也一样：如实提示，不让整个页面停住
 const sceneOpts = {
-  S, hour: hourNow, label: (k) => t(k), selected: () => Sel.p, lowPower,
+  S, hour: hourNow, weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
   fps: () => (Med.on ? 10 : 30),
   // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
   walkTo: (p) => { hidePop(); walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }); },
@@ -350,26 +351,52 @@ function updSoundBtn() {
 }
 Sound.on = store.get('js_sound', true);
 $('#btnSound').addEventListener('click', () => { Sound.init(); Sound.setOn(!Sound.on); store.set('js_sound', Sound.on); updSoundBtn(); });
-$('#btnTime').addEventListener('click', (e) => { e.stopPropagation(); $('#langMenu').classList.remove('on'); $('#timePanel').classList.toggle('on'); $('#tSlider').value = hourNow(); });
-$('#tSlider').addEventListener('input', (e) => { preview = parseFloat(e.target.value); });
-$('#tNow').addEventListener('click', () => { preview = null; $('#tSlider').value = hourNow(); });
-$('#btnLang').addEventListener('click', (e) => { e.stopPropagation(); $('#timePanel').classList.remove('on'); $('#langMenu').classList.toggle('on'); });
+function showTimePanel(open) {
+  $('#timePanel').classList.toggle('on', open);
+  $('#btnTime').setAttribute('aria-expanded', String(open));
+}
+function updEnvironment() {
+  const h = hourNow(), clock = formatHour(h), weather = t('weather_' + environment.weather);
+  $('#shichen').textContent = environment.previewing ? t('env_active', { t: clock, w: weather }) : shichen(h);
+  const label = environment.manualTime
+    ? t('t_prev', { t: clock, sc: shichen(h) }) : t('t_now_label', { sc: shichen(h) });
+  if ($('#tLabel').textContent !== label) $('#tLabel').textContent = label;
+  $('#tSlider').value = h;
+  $('#tSlider').setAttribute('aria-valuetext', clock);
+  $('#envWeather').value = environment.weather;
+  $('#btnTime').setAttribute('aria-pressed', String(environment.previewing));
+  document.querySelectorAll('[data-preview-hour]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(environment.manualTime && Math.abs(h - Number(b.dataset.previewHour)) < 0.01));
+  });
+}
+$('#btnTime').addEventListener('click', (e) => {
+  e.stopPropagation(); $('#langMenu').classList.remove('on');
+  showTimePanel(!$('#timePanel').classList.contains('on')); updEnvironment();
+});
+$('#tSlider').addEventListener('input', (e) => { environment.setHour(e.target.value); updEnvironment(); });
+$('#envPresets').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-preview-hour]'); if (!b) return;
+  environment.setHour(b.dataset.previewHour); updEnvironment();
+});
+$('#envWeather').addEventListener('change', (e) => { environment.setWeather(e.target.value); updEnvironment(); });
+$('#tNow').addEventListener('click', () => { environment.reset(); updEnvironment(); });
+$('#btnLang').addEventListener('click', (e) => { e.stopPropagation(); showTimePanel(false); $('#langMenu').classList.toggle('on'); });
 $('#langMenu').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; LANG = b.dataset.l; store.set('js_lang', LANG); applyLang(); $('#langMenu').classList.remove('on'); });
 document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('#langMenu,#btnLang')) $('#langMenu').classList.remove('on');
-  if (!e.target.closest('#timePanel,#btnTime')) $('#timePanel').classList.remove('on');
+  if (!e.target.closest('#timePanel,#btnTime')) showTimePanel(false);
 });
+addEventListener('keydown', (e) => { if (e.code === 'Escape') showTimePanel(false); });
 
-let lastHourInt = Math.floor(hourNow());
+// Bell scheduling always reads the real clock, never the preview clock.
+let lastHourInt = new Date().getHours();
 setInterval(() => {
-  const h = hourNow();
-  $('#shichen').textContent = shichen(h);
-  $('#tLabel').textContent = preview !== null
-    ? t('t_prev', { t: String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60) % 60).padStart(2, '0'), sc: shichen(h) })
-    : t('t_now_label', { sc: shichen(h) });
-  const hi = Math.floor(h);
-  if (preview === null && hi !== lastHourInt) { // 晨钟暮钟：每个人按自己当地时间听到
-    if ((hi === 6 || hi === 18) && scene.FX.entered) { Sound.bell(0.8); scene.ring(); toast(t(hi === 6 ? 'bell_morning' : 'bell_evening')); }
+  updEnvironment();
+  const hi = new Date().getHours();
+  if (hi !== lastHourInt) {
+    if (!environment.manualTime && (hi === 6 || hi === 18) && scene.FX.entered) {
+      Sound.bell(0.8); scene.ring(); toast(t(hi === 6 ? 'bell_morning' : 'bell_evening'));
+    }
     lastHourInt = hi;
   }
 }, 500);
@@ -396,7 +423,7 @@ function applyLang() {
   document.querySelectorAll('#ovSit .chips button').forEach((b) => { b.textContent = t('min', { n: b.dataset.min }); });
   document.title = t('name');
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
-  $('#shichen').textContent = shichen(hourNow());
+  updEnvironment();
   if (bannerKey) banner(bannerKey, bannerBtn);
   if (Sel.p) $('#popName').textContent = nameOf(Sel.p);
   updSoundBtn(); updOnline(); scene.invalidate();

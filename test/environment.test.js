@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from '../public/vendor/three.module.min.js';
+import { createEnvironment, environmentAt, formatHour, WEATHER_TYPES } from '../public/scene3d/environment.js';
+import { skyAt } from '../public/scene3d/sky.js';
+import { createRain } from '../public/scene3d/weather.js';
+
+test('环境预览冻结展示时间，恢复实时后读取当前时钟，不改真实时钟', () => {
+  let clock = new Date(2026, 10, 26, 9, 30);
+  const env = createEnvironment({ now: () => clock });
+  const realNow = Date.now;
+  assert.equal(env.hour(), 9.5); assert.equal(env.previewing, false);
+  env.setHour('18'); env.setWeather('rain');
+  clock = new Date(2026, 10, 26, 10, 15);
+  assert.equal(env.hour(), 18); assert.equal(env.weather, 'rain');
+  env.reset();
+  assert.equal(env.hour(), 10.25); assert.equal(env.weather, 'clear');
+  assert.equal(env.previewing, false); assert.equal(Date.now, realNow);
+});
+
+test('预览参数处理零点、午夜、无效 URL 和只预览天气', () => {
+  const env = createEnvironment({ initialHour: '0', initialWeather: 'fog' });
+  assert.equal(env.hour(), 0); assert.equal(env.manualTime, true);
+  env.setHour(24); assert.equal(env.hour(), 0);
+  env.setHour('not-a-time'); assert.equal(env.hour(), 0);
+  assert.equal(createEnvironment({ initialHour: 'invalid' }).manualTime, false);
+  assert.equal(createEnvironment({ initialHour: '' }).manualTime, false);
+  assert.equal(createEnvironment({ initialWeather: 'rain' }).previewing, true);
+  assert.equal(createEnvironment({ initialWeather: 'invalid' }).previewing, false);
+  assert.equal(formatHour(6.5), '06:30'); assert.equal(formatHour(24), '00:00');
+});
+
+test('天气保留日夜与灯笼变化，阴雨减弱直射光，雾缩短能见度', () => {
+  const lum = (c) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+  for (const weather of WEATHER_TYPES) {
+    const noon = environmentAt(12.5, weather), night = environmentAt(0, weather);
+    assert.ok(lum(noon.sky) > lum(night.sky) * 2, weather);
+    assert.equal(noon.glow, 0); assert.equal(night.glow, 1);
+    for (let h = 0; h <= 24; h += 0.25) {
+      const k = environmentAt(h, weather);
+      for (const value of Object.values(k)) assert.ok(Number.isFinite(value), `${weather}/${h}`);
+      assert.ok(k.fogNear < k.fogFar);
+    }
+  }
+  const clear = environmentAt(12.5), overcast = environmentAt(12.5, 'overcast');
+  assert.equal(clear.sky, skyAt(12.5).sky);
+  assert.ok(overcast.sunI < clear.sunI);
+  assert.equal(overcast.rainOpacity, 0);
+  assert.ok(environmentAt(12.5, 'rain').rainOpacity > 0);
+  assert.ok(environmentAt(12.5, 'fog').fogFar < clear.fogFar);
+  assert.deepEqual(environmentAt(0, 'invalid'), environmentAt(0));
+});
+
+test('雨使用一个可复用网格；非雨天不更新缓冲；低功耗减少雨线并可释放资源', () => {
+  const scene = new THREE.Scene(), rain = createRain(scene), small = createRain(scene, true);
+  const geometry = rain.mesh.geometry, attr = geometry.attributes.position;
+  assert.ok(small.count < rain.count); assert.equal(rain.mesh.visible, false);
+  rain.update(1000, { x: 7, z: 9 }, 0.4);
+  assert.equal(rain.mesh.visible, true); assert.equal(rain.mesh.position.x, 7);
+  assert.equal(attr.count, rain.count * 2);
+  for (const v of attr.array) assert.ok(Number.isFinite(v));
+  const version = attr.version;
+  rain.update(2000, { x: 7, z: 9 }, 0);
+  assert.equal(rain.mesh.visible, false); assert.equal(attr.version, version);
+  rain.update(3000, { x: 8, z: 10 }, 0.3);
+  assert.equal(rain.mesh.geometry, geometry); assert.equal(geometry.attributes.position, attr);
+  let disposed = 0;
+  geometry.addEventListener('dispose', () => disposed++);
+  rain.mesh.material.addEventListener('dispose', () => disposed++);
+  rain.dispose(); small.dispose();
+  assert.equal(disposed, 2); assert.equal(scene.children.length, 0);
+});
