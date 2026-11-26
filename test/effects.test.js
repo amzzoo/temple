@@ -10,6 +10,7 @@ import {scatterPoints} from '../public/scene3d/scatter.js';
 import {createPaving} from '../public/scene3d/paving.js';
 import {createSurfaces} from '../public/scene3d/materials.js';
 import {createSunShadows,createTempleLights} from '../public/scene3d/lighting.js';
+import {createHorizon,distantTreeSites,horizonBounds} from '../public/scene3d/horizon.js';
 
 test('画面设置读取异常值时回退，手机默认关闭重效果，选择不修改共享规则',()=>{
  const before=JSON.stringify(WORLD),d=defaults(true);
@@ -98,6 +99,32 @@ test('倒角保持米制外尺寸，不把装饰扩大到碰撞占地之外',()=
  for(const amount of [0,.04,.5]){const g=beveledBox(2,1,.4,amount);g.computeBoundingBox();const b=g.boundingBox;
   for(const [value,expected]of [[b.max.x,1],[b.min.x,-1],[b.max.y,.5],[b.max.z,.2],[b.min.z,-.2]])assert.ok(Math.abs(value-expected)<1e-6);
   g.dispose();}
+});
+test('砖墙视锥与像素筛选不占用镜头外的预算，保留显示容差',()=>{
+ const {x,z}={x:-22,z:-22};
+ const eye={x,z},parts=wallChunks(WORLD);
+ const [near]=selectChunks(parts,eye,16);
+ assert.ok(near);
+ const frustum={intersectsBox:box=>box===near.box};
+ assert.deepEqual(selectChunks(parts,eye,16,24,{frustum,fov:50,screenH:800}),[near]);
+ assert.deepEqual(selectChunks(parts,eye,16,24,{frustum,fov:50,screenH:1}),[]);
+});
+test('外围树林复用实例且始终落在可走区域之外，关闭时释放资源',()=>{
+ const core=horizonBounds(WORLD),sites=distantTreeSites(core);
+ assert.deepEqual(sites,distantTreeSites(core));
+ assert.ok(sites.length>0&&sites.length<=18*17);
+ for(const {x,z} of sites){
+  assert.ok(!inPolygon(core.x+x,core.z+z,WORLD.walk));
+ }
+ const scene=new THREE.Scene(),horizon=createHorizon(scene,WORLD,0x4a5640);
+ horizon.configure(true);
+ const [group]=scene.children;
+ assert.equal(group.children.filter(mesh=>mesh.isInstancedMesh).length,2);
+ let disposed=0;
+ for(const mesh of group.children)mesh.geometry.addEventListener('dispose',()=>disposed++);
+ horizon.configure(false);
+ assert.equal(scene.children.length,0);
+ assert.equal(disposed,3);
 });
 test('砖墙按当前地图和距离选择，切换关闭释放实例且不提前释放共享几何',()=>{
  const original=JSON.stringify(WORLD),parts=wallChunks(WORLD);assert.ok(parts.length>0);
