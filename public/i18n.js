@@ -188,7 +188,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -216,7 +216,8 @@ const effectWords={
     "图片贴图",
     "近处的暖灯",
     "近处的日光投影",
-    "远处地形与树林"
+    "远处地形与树林",
+    "树木贴图"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -244,7 +245,8 @@ const effectWords={
     "圖片貼圖",
     "近處的暖燈",
     "近處的日光投影",
-    "遠處地形與樹林"
+    "遠處地形與樹林",
+    "樹木貼圖"
   ],
   "en": [
     "Visual effects",
@@ -272,7 +274,8 @@ const effectWords={
     "Image textures",
     "Nearby warm lamps",
     "Nearby sunlight shadows",
-    "Distant terrain and groves"
+    "Distant terrain and groves",
+    "Tree textures"
   ],
   "ja": [
     "画面効果",
@@ -300,7 +303,8 @@ const effectWords={
     "画像テクスチャ",
     "近くの灯明",
     "近くの日差しの影",
-    "遠景の地形と林"
+    "遠景の地形と林",
+    "樹木テクスチャ"
   ],
   "ko": [
     "화면 효과",
@@ -328,7 +332,8 @@ const effectWords={
     "이미지 텍스처",
     "가까운 따뜻한 등불",
     "가까운 햇빛 그림자",
-    "멀리 보이는 지형과 숲"
+    "멀리 보이는 지형과 숲",
+    "나무 텍스처"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -356,7 +361,8 @@ const effectWords={
     "Hoạ tiết từ ảnh",
     "Đèn ấm ở gần",
     "Bóng nắng ở gần",
-    "Địa hình và rừng cây ở xa"
+    "Địa hình và rừng cây ở xa",
+    "Hoạ tiết cây"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -384,10 +390,23 @@ const effectWords={
     "พื้นผิวจากภาพ",
     "แสงประทีปใกล้ตัว",
     "เงาแดดใกล้ตัว",
-    "ภูมิประเทศและแนวไม้ระยะไกล"
+    "ภูมิประเทศและแนวไม้ระยะไกล",
+    "พื้นผิวต้นไม้"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});
+
+const loadKeys=["map", "geometry", "frame", "ready", "details", "paused", "complete", "partial", "diagnostics", "pause", "resume", "perf", "activity", "slow"];
+const loadWords={
+  "zh": ["加载地图设定", "构建基础场景", "绘制首帧", "可以入寺", "场景细节 {n}/{m}", "细节准备已暂停 {n}/{m}", "细节已就绪", "细节已就绪，部分使用简化画面", "加载与性能", "暂停细节准备", "继续细节准备", "首帧 {s} 秒 · 提交 {f} FPS · 帧间隔 P95 {p} ms · 绘制 {c} 次", "等候操作结束 {n}/{m}", "等候绘制余量 {n}/{m}"],
+  "zh-Hant": ["載入地圖設定", "建立基本場景", "繪製首幀", "可以入寺", "場景細節 {n}/{m}", "細節準備已暫停 {n}/{m}", "細節已就緒", "細節已就緒，部分使用簡化畫面", "載入與效能", "暫停細節準備", "繼續細節準備", "首幀 {s} 秒 · 提交 {f} FPS · 幀間隔 P95 {p} ms · 繪製 {c} 次", "等候操作結束 {n}/{m}", "等候繪製餘量 {n}/{m}"],
+  "en": ["Loading map settings", "Building the base scene", "Drawing the first frame", "Ready to enter", "Scene details {n}/{m}", "Detail preparation paused {n}/{m}", "Scene details ready", "Details ready with simplified visuals in some places", "Loading and performance", "Pause detail preparation", "Resume detail preparation", "First frame {s} s · Submitted {f} FPS · P95 frame interval {p} ms · {c} draw calls", "Waiting for input to finish {n}/{m}", "Waiting for rendering headroom {n}/{m}"],
+  "ja": ["地図設定を読み込み中", "基本シーンを作成中", "最初のフレームを描画中", "入寺できます", "シーンの詳細 {n}/{m}", "詳細の準備を一時停止中 {n}/{m}", "詳細の準備完了", "一部を簡易表示して準備完了", "読み込みとパフォーマンス", "詳細の準備を一時停止", "詳細の準備を再開", "初回描画 {s} 秒 · 描画提出 {f} FPS · フレーム間隔 P95 {p} ms · 描画呼び出し {c} 回", "操作が終わるまで待機中 {n}/{m}", "描画の余裕を待機中 {n}/{m}"],
+  "ko": ["지도 설정 불러오는 중", "기본 장면 만드는 중", "첫 프레임 그리는 중", "입장할 수 있습니다", "장면 세부 요소 {n}/{m}", "세부 요소 준비 일시 정지 {n}/{m}", "세부 요소 준비 완료", "일부 간소화된 화면으로 준비 완료", "불러오기 및 성능", "세부 요소 준비 일시 정지", "세부 요소 준비 재개", "첫 프레임 {s}초 · 제출 {f} FPS · 프레임 간격 P95 {p} ms · 그리기 호출 {c}회", "조작이 끝나기를 기다리는 중 {n}/{m}", "그리기 여유를 기다리는 중 {n}/{m}"],
+  "vi": ["Đang tải thiết lập bản đồ", "Đang dựng cảnh cơ bản", "Đang vẽ khung hình đầu tiên", "Có thể vào chùa", "Chi tiết cảnh {n}/{m}", "Đã tạm dừng chuẩn bị chi tiết {n}/{m}", "Chi tiết đã sẵn sàng", "Đã sẵn sàng, một số chi tiết được giản lược", "Tải cảnh và hiệu năng", "Tạm dừng chuẩn bị chi tiết", "Tiếp tục chuẩn bị chi tiết", "Khung hình đầu {s} s · Gửi {f} FPS · Khoảng khung hình P95 {p} ms · {c} lệnh vẽ", "Đang chờ thao tác kết thúc {n}/{m}", "Đang chờ thêm thời gian dựng hình {n}/{m}"],
+  "th": ["กำลังโหลดการตั้งค่าแผนที่", "กำลังสร้างฉากพื้นฐาน", "กำลังวาดเฟรมแรก", "พร้อมเข้าวัด", "รายละเอียดฉาก {n}/{m}", "หยุดเตรียมรายละเอียดชั่วคราว {n}/{m}", "รายละเอียดพร้อมแล้ว", "พร้อมแล้ว บางส่วนแสดงแบบย่อ", "การโหลดและประสิทธิภาพ", "หยุดเตรียมรายละเอียดชั่วคราว", "เตรียมรายละเอียดต่อ", "เฟรมแรก {s} วินาที · ส่งเฟรม {f} FPS · ช่วงเฟรม P95 {p} ms · เรียกวาด {c} ครั้ง", "รอให้หยุดการควบคุม {n}/{m}", "รอเวลาให้การวาดเฟรม {n}/{m}"],
+};
+for(const [lang,words] of Object.entries(loadWords))loadKeys.forEach((key,i)=>{I18N[lang]["load_"+key]=words[i];});
 
 export const LANGS = Object.keys(I18N);
 export const CJK = new Set(['zh', 'zh-Hant', 'ja', 'ko']);

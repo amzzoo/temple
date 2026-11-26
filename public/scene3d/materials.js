@@ -10,7 +10,7 @@ export function worldUV(g,scale=1,scaleV=scale){const p=g.attributes.position,n=
   for(let i=0;i<p.count;i++){const x=Math.abs(n.getX(i)),y=Math.abs(n.getY(i)),z=Math.abs(n.getZ(i));uv[i*2]=(y>=Math.max(x,z)?p.getX(i):x>z?p.getZ(i):p.getX(i))/scale;uv[i*2+1]=(y>=Math.max(x,z)?p.getZ(i):p.getY(i))/scaleV;}
   g.setAttribute('uv',new THREE.BufferAttribute(uv,2));return g;
 }
-export function createSurfaces(maxAnisotropy=1, loadImage=null){
+export function createSurfaces(maxAnisotropy=1, loadImage=null, reportPhotos){
   const n=128,r=seeded(73),height=new Float32Array(n*n),pixels=new Uint8Array(n*n*4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const row=Math.floor(y/32),xx=(x+(row%2)*32)%64,seam=xx<2||y%32<2,h=seam?.18:.75+r()*.12,i=y*n+x;height[i]=h;const v=seam?.65:.94+r()*.06;pixels.set([v*255,v*255,v*255,255],i*4);}
   const brick=new THREE.DataTexture(pixels,n,n);
@@ -29,7 +29,7 @@ export function createSurfaces(maxAnisotropy=1, loadImage=null){
     texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
     texture.repeat.set(...photoRepeat[kind]);
     return texture;
-  }, apply);
+  }, apply, reportPhotos);
   function material(kind='stone'){if(!mats.has(kind))mats.set(kind,new THREE.MeshStandardMaterial({vertexColors:kind!=='ground',roughness:.94,metalness:0,color:kind==='ground'?0xb8ad93:0xffffff}));return mats.get(kind);}
   function apply(){
     const filter=options.anisotropy;
@@ -58,9 +58,9 @@ export function createSurfaces(maxAnisotropy=1, loadImage=null){
       if(kind==='ground')m.color.setScalar(options.terrain.on?1-options.terrain.strength*.3:.67);
     }
   }
-  function configure(next){
+  function configure(next,loadPhotos=true){
     options=next;
-    photos?.setEnabled(next.photo.on);
+    photos?.setEnabled(loadPhotos&&next.photo.on);
     apply();
   }
   return {material,configure,dispose(){

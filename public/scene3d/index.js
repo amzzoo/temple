@@ -36,8 +36,9 @@ const COL = {
 
 export function createScene3D(cv, opts) {
   const initAt = performance.now();
-  const timings = [];
-  const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected } = opts;
+  const timings = [], intervals=[];
+  const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected,
+    onFirstFrame, onLoad } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
 
@@ -80,7 +81,7 @@ export function createScene3D(cv, opts) {
   const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
   const effects = createEffects(scene, WORLD, mobile,
-    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside); // 每个障碍画在它的占地上
+    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad); // 每个障碍画在它的占地上
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
   let lastSkyH = -1, lastWeather = null, palette;
@@ -135,7 +136,12 @@ export function createScene3D(cv, opts) {
   }
 
   // ---------- 操作：左键拖动转视角、点一下走过去；右键拖动转视角并转身；滚轮 / 双指缩放 ----------
-  const ptrs = new Map(); let pinch = null;
+  const ptrs = new Map(); let pinch = null,lastInput=-Infinity;
+  for(const type of ['pointerdown','pointermove','wheel']){
+    cv.addEventListener(type,event=>{
+      if(type!=='pointermove'||event.buttons||event.pointerType==='touch')lastInput=performance.now();
+    },{passive:true});
+  }
   const spread = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
   cv.addEventListener('pointerdown', (e) => {
     if (!FX.entered) return;
@@ -203,6 +209,7 @@ export function createScene3D(cv, opts) {
     const p = S.people.get(S.me);
     if (p) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
+      if(Math.hypot(ex,ez)>0.02)lastInput=tms;
       if (Math.hypot(ex, ez) > 0.02) faceYaw = facing(ex, ez); // 走路时面向前方
       me.visible = true; me.position.set(c.x, 0, c.z);
       const face = applyPose(meBody, p, tms, S, Date.now()); if (face !== null) faceYaw = face; // 动作的姿势；鞠躬时转向对象
@@ -234,12 +241,20 @@ export function createScene3D(cv, opts) {
     const shadowPositions=live?[...S.people.values()].filter(p=>!p.leaving&&!p.away).map(p=>posAt(p,Date.now())):[];
     effects.update(camera.position,shadowPositions,focus,wallView);
   }
-  let last = 0;
+  let last = 0, lastRAF=0,firstFrame=true;
   function frame(tms) {
     requestAnimationFrame(frame);
+    const frameGap=tms-lastRAF;
+    lastRAF=tms;
     if (tms - last < 1000 / fps() - 2) return;
+    const interval=tms-last;
     last = tms; const started = performance.now(); update(tms); renderer.render(scene, camera);
     timings.push(performance.now()-started);if(timings.length>240)timings.shift();
+    if(firstFrame){firstFrame=false;onFirstFrame?.();}
+    else if(!document.hidden){
+      if(interval<1000){intervals.push(interval);if(intervals.length>60)intervals.shift();}
+      effects.tickLoading(tms,frameGap,lastInput);
+    }
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize);
@@ -270,6 +285,15 @@ export function createScene3D(cv, opts) {
 
   return {
     FX, three: true, effects,
+    performance(){
+      if(!intervals.length)return null;
+      const sorted=[...intervals].sort((a,b)=>a-b);
+      return {
+        fps:1000*sorted.length/sorted.reduce((a,b)=>a+b,0),
+        p95:sorted[Math.ceil(sorted.length*.95)-1],
+        calls:renderer.info.render.calls,
+      };
+    },
     setLecture: (frame) => lectureStage.setFrame(frame),
     lectureVolume: (position) => lectureStage.volumeAt(position),
     // 滑鼠移到人身上时变成手指（选人是在"点一下"时，见 tapAt；按下去时还不知道是不是拖动镜头）
