@@ -44,10 +44,15 @@ test('材质过滤默认 4×，受设备限制，关闭回到 1× 并保留贴�
 });
 test('图片模式复用本地贴图，缺图回落，关掉后释放已载入和迟到的贴图',async()=>{
  const requests=new Map();
- const surfaces=createSurfaces(8,url=>new Promise((resolve,reject)=>requests.set(url,{resolve,reject})));
+ const progress=[];
+ const surfaces=createSurfaces(8,url=>new Promise((resolve,reject)=>requests.set(url,{resolve,reject})),p=>progress.push(p));
  const brick=surfaces.material('brick'),stone=surfaces.material('stone');
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ surfaces.configure(defaults(),false);
+ const fallbackMap=brick.map;
+ await settle();
+ assert.equal(requests.size,0);
  surfaces.configure(defaults());
- const fallback=brick.map, settle=()=>new Promise(resolve=>setImmediate(resolve));
  await settle();
  assert.equal(requests.size,12);
  const photo=new THREE.Texture(),late=new THREE.Texture();
@@ -58,12 +63,14 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  requests.get('/textures/brick-normal.webp').reject(Error('missing image'));
  await settle();
  assert.equal(brick.map,photo);
+ assert.deepEqual(progress.at(-1),{done:2,failed:1});
  assert.equal(photo.colorSpace,THREE.SRGBColorSpace);
  assert.equal(photo.anisotropy,4);
  assert.ok(brick.normalMap);
  assert.equal(surfaces.material('brick'),brick);
  surfaces.configure(normalizeEffects({photo:{on:false}}));
- assert.equal(brick.map,fallback);
+ assert.equal(brick.map,fallbackMap);
+ assert.deepEqual(progress.at(-1),{done:0,failed:0});
  assert.equal(released,1);
  requests.get('/textures/stone-color.webp').resolve(late);
  requests.get('/textures/stone-normal.webp').reject(Error('missing image'));
@@ -71,6 +78,7 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  await settle();
  assert.equal(released,2);
  assert.equal(stone.map,null);
+ assert.deepEqual(progress.at(-1),{done:0,failed:0});
  surfaces.dispose();
 });
 test('暖灯受附近位置与实际供灯状态限制，日光投影只跟随启用时的近景',()=>{
