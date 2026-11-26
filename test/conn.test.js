@@ -1,7 +1,8 @@
 // 连线的生命周期（public/conn.js）：用模拟的 WebSocket 和可控的时钟（#46、#47）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createConn } from '../public/conn.js';
+import './_browser-paths.js'; // conn.js 用 './shared/wire.js'（浏览器的网址），这里对应到 shared/
+const { createConn } = await import('../public/conn.js');
 
 function harness({ bye } = {}) {
   let now = 0, nextId = 1;
