@@ -23,18 +23,26 @@ function refList(pos, regions, o, v, cur) {
   const cand = new Set(), all = []; let inner = 0;
   for (const id of pos.keys()) {
     if (id === v) continue;
-    const b = info(id), d2 = (b.x - a.x) ** 2 + (b.z - a.z) ** 2;
+    const b = info(id), ex = b.x - a.x, ez = b.z - a.z, d2 = ex * ex + ez * ez;
     if (see(b)) all.push({ id, d2 });
     if (b.g === a.g) { const d = Math.max(Math.abs(b.cx - a.cx), Math.abs(b.cz - a.cz)); if (d <= 1) { cand.add(id); inner++; } else if (d <= 2 && cur.has(id)) cand.add(id); }
     else if (a.door >= 0 && b.door === a.door && see(b)) { cand.add(id); inner++; }
   }
   const byDist = (x, y) => x.d2 - y.d2 || (x.id < y.id ? -1 : 1);
   if (inner < o.core) for (const { id } of all.sort(byDist).slice(0, o.core)) cand.add(id);
-  if (cand.size <= o.max) return cand;
-  const d2 = new Map(all.map((c) => [c.id, c.d2])), key = (id) => Math.sqrt(d2.get(id)) - (cur.has(id) ? o.stayM : 0); // 已经看得到的人算近 stayM 米
-  return new Set([...cand].map((id) => ({ id, d2: key(id) })).sort(byDist).slice(0, o.max).map((c) => c.id));
+  const kIn = o.max - Math.floor(o.max / 4), kOut = kIn + Math.floor((o.max - kIn) / 2);
+  if (cand.size <= kIn) return cand;
+  // 人太密：身边 core 人一定在；原来就看得到的人，还在前 kOut 名、或离你不超过 max(stayX × 第 kIn 名的距离, 第 kIn 名 + stayM 米) 就留着；不到 kIn 人才补新的
+  const d2 = new Map(all.map((c) => [c.id, c.d2]));
+  const arr = [...cand].map((id) => ({ id, d2: Math.sqrt(d2.get(id)) })).sort(byDist), out = new Set();
+  const dK = arr[kIn - 1].d2, limit = Math.max(o.stayX * dK, dK + o.stayM);
+  for (const c of arr.slice(0, o.core)) if (out.size < o.max) out.add(c.id);
+  for (const c of arr.slice(0, kOut)) if (out.size < o.max && cur.has(c.id)) out.add(c.id);
+  for (const c of arr.slice(kOut)) if (out.size < o.max && cur.has(c.id) && c.d2 <= limit) out.add(c.id);
+  for (const c of arr.slice(0, kOut)) if (out.size < kIn) out.add(c.id);
+  return out;
 }
-const OPTS = { max: NEAR.max, core: NEAR.core, cellIn: NEAR.cellIn, cellOut: NEAR.cellOut, stayM: NEAR.stayM, doorM: NEAR.doorM };
+const OPTS = { max: NEAR.max, core: NEAR.core, cellIn: NEAR.cellIn, cellOut: NEAR.cellOut, stayX: NEAR.stayX, stayM: NEAR.stayM, doorM: NEAR.doorM };
 
 test('格子订阅：名单和慢的参考实现每一轮都一样（真实地图、殿和讲堂、门口、有人走动进出）', () => {
   seed = 7;
@@ -84,23 +92,28 @@ test('人少的地方照样看得到最近的人（3×3 里不到 core 人就往
   assert.deepEqual(sorted(it.visible('me')), ['n0', 'n1', 'n2'], '身边有人了：远处的人（5×5 外）移除');
 });
 
-test('人太密：名单只留最近的 max 个；被鞠躬固定的人先放', () => {
+test('人太密：照 #72 的粘性迟滞，原来就看得到的人先留着、不到 kIn 才补新的；身边的人、被鞠躬固定的人一定在', () => {
   const pos = new Map([['me', { x: 0.1, z: 0.1 }]]);
   for (let i = 1; i <= 10; i++) pos.set('p' + i, { x: 0.1 + i * 0.5, z: 0.2 }); // 全在同一格，第 i 个在 0.5 × i 米处
-  const it = new Interest({ max: 5, core: 0, cellOut: 8 });
+  const it = new Interest({ max: 5, core: 0, cellOut: 8 }); // kIn = 4
   it.index(pos); it.update(['me'], 0);
-  assert.deepEqual(sorted(it.visible('me')), ['p1', 'p2', 'p3', 'p4', 'p5']);
+  assert.deepEqual(sorted(it.visible('me')), ['p1', 'p2', 'p3', 'p4'], '一开始补到 kIn 人');
   it.pin('me', 'p10', 900); it.pin('me', 'p9', 950);
   it.update(['me'], 10);
   assert.deepEqual(sorted(it.visible('me')), ['p1', 'p10', 'p2', 'p3', 'p9'], 'pin 先放，再按远近补满');
-  // 迟滞：名单满了时，已经看得到的人算近 stayM 米。新来的人只近一点点换不掉他，明显更近才换得掉
-  const it2 = new Interest({ max: 3, core: 0, cellOut: 8, stayM: 1 });
-  const m = new Map([['me', { x: 0.1, z: 0.1 }], ['a', { x: 1.1, z: 0.1 }], ['b', { x: 2.1, z: 0.1 }], ['c', { x: 3.1, z: 0.1 }]]);
+  // 粘性：max 8、kIn 6、kOut 7、core 1，同一格里的人排成一条线（第 i 个在 i 米处）
+  const it2 = new Interest({ max: 8, core: 1, cellOut: 16, stayX: 2, stayM: 3 });
+  const m = new Map([['me', { x: 0.1, z: 0.1 }]]); for (let i = 1; i <= 10; i++) m.set('q' + i, { x: 0.1 + i, z: 0.1 });
   it2.index(m); it2.update(['me']);
-  m.set('n', { x: 2.6, z: 0.1 }); it2.index(m); it2.update(['me']); // n 比 c 近 0.5 米：换不掉
-  assert.deepEqual(sorted(it2.visible('me')), ['a', 'b', 'c']);
-  m.set('n', { x: 1.6, z: 0.1 }); it2.index(m); it2.update(['me']); // n 比 c 近 1.5 米：换掉 c
-  assert.deepEqual(sorted(it2.visible('me')), ['a', 'b', 'n']);
+  assert.deepEqual(sorted(it2.visible('me')), ['q1', 'q2', 'q3', 'q4', 'q5', 'q6'], '先补到 kIn');
+  m.set('n', { x: 2.6, z: 0.1 }); it2.index(m); let d = it2.update(['me']); // 新来的人排第 3：名单已经有 kIn 人，老面孔都留着，他等空位
+  assert.deepEqual(d, [], '新来的人不挤掉老面孔');
+  m.set('n', { x: 0.6, z: 0.1 }); it2.index(m); d = it2.update(['me']); // 走到最近（core）：一定加入
+  assert.deepEqual(d[0], { v: 'me', enter: ['n'], exit: [] });
+  m.set('q6', { x: 15.1, z: 0.1 }); it2.index(m); d = it2.update(['me']); // q6 走到 15 米：掉出前 7 名，又超过 max(2 × 第 6 名, 第 6 名 + 3) = 10 米，移除
+  assert.deepEqual(d[0], { v: 'me', enter: [], exit: ['q6'] }, '名单还有 kIn 人（n 和 q1–q5），不用补');
+  m.set('q5', { x: 30.1, z: 0.1 }); it2.index(m); d = it2.update(['me']); // 再走掉一个：不到 kIn，由近到远补 q7
+  assert.deepEqual(d[0], { v: 'me', enter: ['q7'], exit: ['q5'] });
 });
 
 test('区域（#75）：殿里的人只看得到殿里的人，外面的只看得到外面的；门里门外 3 米内互相看得到；人数照实算', () => {
@@ -193,7 +206,7 @@ test('被鞠躬的人一定看得到：force 立刻加入并保留到期；名�
   it.update(['a'], 1500); assert.ok(!it.sees('a', 'far'), '到期后照格子');
   assert.deepEqual(it.forget('b').sort(), ['a', 'far']);
   assert.ok(!it.sees('a', 'b') && !it.audience('b').size);
-  assert.equal([...it.cells.values()].reduce((k, s) => k + (s.has('b') ? 1 : 0), 0), 0, '离开的人不在格子里');
+  assert.equal([...it.cells.values()].reduce((k, s) => k + ([...s].some((q) => q.id === 'b') ? 1 : 0), 0), 0, '离开的人不在格子里');
   it.stopViewing('far'); // 不再观看（断线）：别人还看得到他
   assert.equal(it.visible('far').size, 0);
   // 硬上限：200 人同时向一个人鞠躬，名单也不超过 max
@@ -247,7 +260,7 @@ test('hello 只把一个人放进索引（place）：名单、区域、人数都
     assert.deepEqual(sorted(a.visible(me)), sorted(b.visible(me)), `第 ${round} 轮名单`);
     assert.deepEqual(a.counts, b.counts, `第 ${round} 轮区域人数`);
     assert.equal(a.regionOf(me), b.regionOf(me));
-    assert.equal([...a.cells.values()].reduce((k, s) => k + (s.has(me) ? 1 : 0), 0), 1, '只在一个格子里');
+    assert.equal([...a.cells.values()].reduce((k, s) => k + ([...s].some((q) => q.id === me) ? 1 : 0), 0), 1, '只在一个格子里');
   }
 });
 

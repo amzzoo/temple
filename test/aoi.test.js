@@ -5,7 +5,7 @@ import { Interest } from '../server/interest.js';
 import { createAoi } from '../server/aoi.js';
 import { NEAR, WORLD } from '../shared/rules.js';
 
-const OPTS = { max: NEAR.max, core: NEAR.core, cellIn: NEAR.cellIn, cellOut: NEAR.cellOut, stayM: NEAR.stayM, regions: WORLD.regions, doorM: NEAR.doorM };
+const OPTS = { max: NEAR.max, core: NEAR.core, cellIn: NEAR.cellIn, cellOut: NEAR.cellOut, stayX: NEAR.stayX, stayM: NEAR.stayM, regions: WORLD.regions, doorM: NEAR.doorM };
 const sorted = (s) => [...s].sort();
 
 // 假的 worker：和 server/aoi-worker.js 做一样的事，但什么时候回由测试决定（deliver），可以模拟回得慢、出错、卡住

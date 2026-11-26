@@ -60,10 +60,11 @@ export const UI_ONLY = {
 
 // 兴趣范围（格子订阅，#122，server/interest.js 开头）：每人只收到周围几格里的人的移动、状态和个人动作（钟声、供奉物、人数照常发给所有人）
 //   格子边长：殿、讲堂里 cellIn 米，外面 cellOut 米。看得到 3×3 格里的人，出了 5×5 格才移除（粘性）。
-//   3×3 里不到 core 人就往外补到 core（尽量人人可见）；名单的硬上限是 max（含鞠躬固定的人），超过就只留最近的（已经看得到的人算近 stayM 米，迟滞）。
+//   3×3 里不到 core 人就往外补到 core（尽量人人可见）；名单的硬上限是 max（含鞠躬固定的人）。人太密时最近的四分之三 max 人一定在，
+//   其余原来就看得到的人离你不超过 max(stayX × 那一名的距离, 那一名 + stayM 米) 就留着（粘性迟滞，#72）。
 //   每 everyMs 毫秒（分 5 批）重算有变动的人。有人向你鞠躬时，pinMs 毫秒内让你看得到他；名单满了就不固定，鞠躬照样送到你。
 //   doorM：殿、讲堂的门里门外几米内的人互相看得到（区域化，#75）。core、max、cellIn、cellOut、everyMs 是后台设定（near.*）
-export const NEAR = { max: 80, core: 12, cellIn: 4, cellOut: 8, stayM: 2, everyMs: 500, pinMs: 10_000, doorM: 3 };
+export const NEAR = { max: 80, core: 12, cellIn: 4, cellOut: 8, stayX: 2, stayM: 3, everyMs: 500, pinMs: 10_000, doorM: 3 };
 
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴
 export const MSG_RATE = 5;          // 每秒补充

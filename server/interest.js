@@ -7,8 +7,9 @@
 // - 看得到：你所在的格和周围 8 格（3×3）里的人。区域里外不互通；门口例外：同一个门口 doorM 米内、一里一外的人互相看得到。
 // - 粘性：已经看得到的人，还在你周围 5×5 格里就留着，出了 5×5 才 leave，免得站在格子边上一直进进出出。
 // - 人少：3×3 里（加上门口那边）不到 core 人，就往外找最近的人补到 core（DECISIONS"尽量人人可见"）。
-// - 人太密：名单超过 max 人时，只留最近的 max 个（被鞠躬固定的人先放）。已经看得到的人算近 stayM 米来比（迟滞），
-//   新来的人要明显更近才换得掉他，免得名单边上的人一动就进进出出。
+// - 人太密（候选人超过 kIn = max 的四分之三，80 → 60）：照 #72 的粘性迟滞，只是候选人限在周围的格子里。被鞠躬固定的人先放、
+//   最近的 core 人一定在；原来就看得到的人，还在前 kOut（70）名、或离你不超过 max(stayX × 第 kIn 名的距离, 第 kIn 名 + stayM 米)
+//   就留着；名单不到 kIn 人才由近到远补新的人。新来的人不会挤掉老面孔：名单一直补满最近的人的话，大家都在走时每人每秒进出多一倍。
 // - pin(v, id, until)：在 until 之前强制让 v 看得到 id（id 向 v 鞠躬，v 必须看得到是谁）。名单满了就不 pin，鞠躬照样送到。
 // - 增量：格子里的人只在"跨格、新来、离开"时变动（门口进出另外记）。update() 只重算周围 5×5 格有这种变动的观看者；
 //   名单满了（要按远近挑）的观看者，5×5 里有人动就重算；人少（往外补）的观看者每次都算（人少本来就便宜）。
@@ -18,18 +19,33 @@ const bbox = (poly) => [Math.min(...poly.map((p) => p[0])), Math.max(...poly.map
 const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 // 格子的键用数字：第 g 套格子（0 = 外面，r + 1 = 第 r 个区域）的 (cx, cz)。地图在 ±32,000 格以内
 const cellKey = (g, cx, cz) => g * 4294967296 + (cx + 32768) * 65536 + (cz + 32768);
+// 把 (keys[i], ids[i]) 最小的 k 个移到前面 [0, k)，第 k 小的在 k − 1（key 一样时按 id，和整份排序后取前 k 个完全一样）；was 跟着换。Hoare / Wirth 的 quickselect，平均 O(n)
+function selectSmallest(ids, keys, n, k, was) {
+  if (k <= 0) return;
+  let lo = 0, hi = n - 1; const t = k - 1;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1, pk = keys[m], pid = ids[m]; let i = lo, j = hi;
+    while (i <= j) {
+      while (keys[i] < pk || (keys[i] === pk && ids[i] < pid)) i++;
+      while (keys[j] > pk || (keys[j] === pk && ids[j] > pid)) j--;
+      if (i <= j) { const a = ids[i]; ids[i] = ids[j]; ids[j] = a; const b = keys[i]; keys[i] = keys[j]; keys[j] = b; const c = was[i]; was[i] = was[j]; was[j] = c; i++; j--; }
+    }
+    if (t <= j) hi = j; else if (t >= i) lo = i; else break;
+  }
+}
 
 export class Interest {
   // max：名单上限（含 pin）；core：人少时至少看得到几个最近的人；cellIn / cellOut：区域里 / 外面的格子边长（米）
-  constructor({ max = 80, core = 12, cellIn = 4, cellOut = 8, stayM = 2, regions = {}, doorM = 3, incremental = true } = {}) {
-    this.max = Math.max(1, max); this.core = Math.max(0, Math.min(core, this.max)); this.stayM = stayM;
+  constructor({ max = 80, core = 12, cellIn = 4, cellOut = 8, stayX = 2, stayM = 3, regions = {}, doorM = 3, incremental = true } = {}) {
+    this.max = Math.max(1, max); this.core = Math.max(0, Math.min(core, this.max)); this.stayX = stayX; this.stayM = stayM;
+    this.kIn = this.max - Math.floor(this.max / 4); this.kOut = this.kIn + Math.floor((this.max - this.kIn) / 2); // 人太密时：补到 kIn（80 → 60）、前 kOut 名（70）不移除（#72 的 k / exit）
     this.cellIn = cellIn; this.cellOut = cellOut; this.doorM = doorM; this.incremental = incremental;
     // 区域：[{ id, poly, box, door }]；门口那一圈里站着谁（一里一外的人互相看得到）
     this.regions = Object.entries(regions).map(([id, r]) => ({ id, poly: r.poly, door: r.door, box: bbox(r.poly) }));
     this.doorCrowd = this.regions.map(() => new Set());
     this.counts = Object.fromEntries(this.regions.map((r) => [r.id, 0])); // 每个区域里有几个（算进人数的）人
     this.ps = new Map();     // 人 -> { x, z, r（区域，-1 = 外面）, g（第几套格子）, cx, cz, door（门口，-1 = 不在）, counted }
-    this.cells = new Map();  // 格子 -> Set(人)
+    this.cells = new Map();  // 格子 -> Set(人的状态 { id, x, z, … })：重算时直接拿位置，不用再查 ps
     this.bounds = new Map(); // 第几套格子 -> { x0, x1, z0, z1 }（有人到过的格子范围，往外找人时的边界）
     // 增量：tick 每次 index / place / forget 加 1。memStamp：格子里的人上次变动（跨格、新来、离开）；moveStamp：格子里上次有人动；doorStamp：门口那一圈上次变动
     this.tick = 0; this.memStamp = new Map(); this.moveStamp = new Map(); this.doorStamp = this.regions.map(() => 0);
@@ -42,6 +58,7 @@ export class Interest {
     // 第 2 步（server/aoi.js）：不是 null 时，改到索引和名单的操作照顺序记在这里，送给另一个核上的副本照做（apply）
     this.ops = null;
     this._seen = new Set();
+    this._ids = []; this._was = []; this._keys = new Float64Array(256); // compute() 重复使用的候选人阵列
   }
 
   cellOf(g) { return g ? this.cellIn : this.cellOut; }
@@ -63,11 +80,11 @@ export class Interest {
   }
 
   _stamp(map, g, cx, cz) { map.set(cellKey(g, cx, cz), this.tick); }
-  _cellAdd(id, g, cx, cz) {
-    const k = cellKey(g, cx, cz); let s = this.cells.get(k); if (!s) this.cells.set(k, (s = new Set())); s.add(id);
+  _cellAdd(n, g, cx, cz) {
+    const k = cellKey(g, cx, cz); let s = this.cells.get(k); if (!s) this.cells.set(k, (s = new Set())); s.add(n);
     const b = this.bounds.get(g); if (!b) this.bounds.set(g, { x0: cx, x1: cx, z0: cz, z1: cz }); else { if (cx < b.x0) b.x0 = cx; if (cx > b.x1) b.x1 = cx; if (cz < b.z0) b.z0 = cz; if (cz > b.z1) b.z1 = cz; }
   }
-  _cellDel(id, g, cx, cz) { const s = this.cells.get(cellKey(g, cx, cz)); if (s) s.delete(id); }
+  _cellDel(n, g, cx, cz) { const s = this.cells.get(cellKey(g, cx, cz)); if (s) s.delete(n); }
   _count(s, sign) { if (s.r >= 0 && s.counted) this.counts[this.regions[s.r].id] += sign; }
   _door(id, from, to) {
     if (from === to) return;
@@ -80,15 +97,15 @@ export class Interest {
     if (s && s.x === x && s.z === z) { if (s.counted === counted) return false; this._count(s, -1); s.counted = counted; this._count(s, 1); return true; }
     const r = this.regionAt(x, z), door = this.doorAt(x, z), g = r + 1, C = this.cellOf(g), cx = Math.floor(x / C), cz = Math.floor(z / C);
     if (!s) {
-      const n = { x, z, r, g, cx, cz, door, counted }; this.ps.set(id, n);
-      this._cellAdd(id, g, cx, cz); this._stamp(this.memStamp, g, cx, cz); this._stamp(this.moveStamp, g, cx, cz);
+      const n = { id, x, z, r, g, cx, cz, door, counted }; this.ps.set(id, n);
+      this._cellAdd(n, g, cx, cz); this._stamp(this.memStamp, g, cx, cz); this._stamp(this.moveStamp, g, cx, cz);
       this._door(id, -1, door); this._count(n, 1);
       return true;
     }
     this._count(s, -1);
     if (s.g !== g || s.cx !== cx || s.cz !== cz) {
-      this._cellDel(id, s.g, s.cx, s.cz); this._stamp(this.memStamp, s.g, s.cx, s.cz); this._stamp(this.moveStamp, s.g, s.cx, s.cz);
-      this._cellAdd(id, g, cx, cz); this._stamp(this.memStamp, g, cx, cz);
+      this._cellDel(s, s.g, s.cx, s.cz); this._stamp(this.memStamp, s.g, s.cx, s.cz); this._stamp(this.moveStamp, s.g, s.cx, s.cz);
+      this._cellAdd(s, g, cx, cz); this._stamp(this.memStamp, g, cx, cz);
     }
     this._stamp(this.moveStamp, g, cx, cz);
     this._door(id, s.door, door);
@@ -100,7 +117,7 @@ export class Interest {
   }
   _remove(id) {
     const s = this.ps.get(id); if (!s) return;
-    this._cellDel(id, s.g, s.cx, s.cz); this._stamp(this.memStamp, s.g, s.cx, s.cz); this._stamp(this.moveStamp, s.g, s.cx, s.cz);
+    this._cellDel(s, s.g, s.cx, s.cz); this._stamp(this.memStamp, s.g, s.cx, s.cz); this._stamp(this.moveStamp, s.g, s.cx, s.cz);
     this._door(id, s.door, -1); this._count(s, -1);
     this.ps.delete(id);
   }
@@ -128,7 +145,7 @@ export class Interest {
       for (let r = 0; r <= maxR; r++) {
         for (let dx = -r; dx <= r; dx++) {
           const edge = dx === -r || dx === r;
-          for (let dz = -r; dz <= r; dz += edge ? 1 : 2 * r || 1) { const l = this.cells.get(cellKey(s.g, s.cx + dx, s.cz + dz)); if (l) for (const id of l) take(id); }
+          for (let dz = -r; dz <= r; dz += edge ? 1 : 2 * r || 1) { const l = this.cells.get(cellKey(s.g, s.cx + dx, s.cz + dz)); if (l) for (const q of l) take(q.id); }
         }
         if (found.length >= n) { found.sort((a, b2) => a.d - b2.d || (a.id < b2.id ? -1 : 1)); if (found[n - 1].d <= r * C) return found.slice(0, n); }
       }
@@ -160,30 +177,49 @@ export class Interest {
   }
 
   // 照规则算 v 现在的名单（不看增量）。回传 { next: Set, mode }
+  // 候选人收进重复使用的阵列（ids / keys = 距离 / was = 原来就看得到），距离只算一次；名单满了用 quickselect，不整份排序（#124：入寺时几百人挤在出生点那一格）
   compute(v, now) {
-    const s = this.ps.get(v), cur = this.sets.get(v) || EMPTY;
-    const cand = new Set(); let inner = 0;
+    const s = this.ps.get(v), cur = this.sets.get(v) || EMPTY, ids = this._ids, was = this._was;
+    let keys = this._keys, n = 0, inner = 0;
+    const add = (q, isIn) => {
+      const c = cur.has(q.id); if (!isIn && !c) return;
+      if (n === keys.length) { const k2 = new Float64Array(keys.length * 2); k2.set(keys); this._keys = keys = k2; }
+      const dx = q.x - s.x, dz = q.z - s.z; ids[n] = q.id; keys[n] = Math.sqrt(dx * dx + dz * dz); was[n] = c; n++;
+    };
     for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
       const l = this.cells.get(cellKey(s.g, s.cx + dx, s.cz + dz)); if (!l) continue;
-      const in3 = dx >= -1 && dx <= 1 && dz >= -1 && dz <= 1;
-      for (const id of l) { if (id === v) continue; this.stats.checked++; if (in3) { cand.add(id); inner++; } else if (cur.has(id)) cand.add(id); } // 3×3 都看得到；5×5 外圈只留原来就看得到的
+      const in3 = dx >= -1 && dx <= 1 && dz >= -1 && dz <= 1; // 3×3 都看得到；5×5 外圈只留原来就看得到的
+      this.stats.checked += l.size;
+      for (const q of l) if (q !== s) { add(q, in3); if (in3) inner++; }
     }
-    if (s.door >= 0) for (const id of this.doorCrowd[s.door]) if (id !== v && this.ps.get(id).g !== s.g && this.canSee(v, id)) { cand.add(id); inner++; } // 门口一里一外
+    if (s.door >= 0) for (const id of this.doorCrowd[s.door]) { const q = this.ps.get(id); if (q !== s && q.g !== s.g && this.canSee(v, id)) { add(q, true); inner++; } } // 门口一里一外
     let mode = 'ok';
-    if (inner < this.core) { mode = 'fb'; for (const { id } of this.nearest(v, this.core)) cand.add(id); } // 人少：补到最近的 core 人
+    if (inner < this.core) { // 人少：补到最近的 core 人（人少时候选人本来就少，用 Set 去掉重复）
+      mode = 'fb'; const have = new Set(ids.slice(0, n));
+      for (const { id } of this.nearest(v, this.core)) if (!have.has(id)) { have.add(id); add(this.ps.get(id), true); }
+    }
     const next = new Set(), pins = this.pins.get(v);
     if (pins) for (const [id, until] of [...pins].sort((a, b) => b[1] - a[1])) { // 被鞠躬固定的人先放；名单满了就丢掉放不下的 pin
       if (until < now || !this.ps.has(id) || id === v) pins.delete(id);
       else if (next.size < this.max) next.add(id);
       else pins.delete(id);
     }
-    for (const id of next) cand.delete(id);
-    if (next.size + cand.size <= this.max) { for (const id of cand) next.add(id); return { next, mode }; }
-    // 人太密：按远近只留最近的（已经看得到的人算近 stayM 米；一样时按 id），凑满 max
-    const arr = [...cand].map((id) => { const q = this.ps.get(id); return { id, d: Math.hypot(q.x - s.x, q.z - s.z) - (cur.has(id) ? this.stayM : 0) }; });
-    arr.sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : 1));
-    for (let i = 0; i < arr.length && next.size < this.max; i++) next.add(arr[i].id);
-    return { next, mode: mode === 'fb' ? 'fb' : 'cap' };
+    if (next.size) { let m = 0; for (let i = 0; i < n; i++) if (!next.has(ids[i])) { ids[m] = ids[i]; keys[m] = keys[i]; was[m] = was[i]; m++; } n = m; } // 已经放进去的 pin 不再当候选人
+    if (n <= this.kIn) { for (let i = 0; i < n && next.size < this.max; i++) next.add(ids[i]); }
+    else { // 人太密（候选人超过 kIn）：和 #72 的粘性迟滞一样，原来就看得到的人先留着，空位才补新的人，免得新来一个就挤掉一个
+      if (mode === 'ok') mode = 'cap';
+      const E = Math.min(n, this.kOut); selectSmallest(ids, keys, n, E, was); // 前 kOut 名（只对这几个排序）
+      const top = Array.from({ length: E }, (_, i) => i).sort((a, b) => keys[a] - keys[b] || (ids[a] < ids[b] ? -1 : 1));
+      const dK = keys[top[Math.min(this.kIn, E) - 1]], limit = Math.max(this.stayX * dK, dK + this.stayM);
+      for (let r = 0; r < Math.min(this.core, E) && next.size < this.max; r++) next.add(ids[top[r]]); // 身边的人一定在
+      for (const i of top) if (was[i] && next.size < this.max) next.add(ids[i]);                       // 原来就看得到、还在前 kOut 名
+      const keep = []; for (let i = E; i < n; i++) if (was[i] && keys[i] <= limit) keep.push(i);         // 原来就看得到、离得不够远
+      keep.sort((a, b) => keys[a] - keys[b] || (ids[a] < ids[b] ? -1 : 1));
+      for (const i of keep) { if (next.size >= this.max) break; next.add(ids[i]); }
+      for (const i of top) { if (next.size >= this.kIn) break; next.add(ids[i]); }                      // 空位由近到远补到 kIn
+    }
+    ids.length = 0;
+    return { next, mode };
   }
 
   // 重算这些观看者的名单。返回 [{ v, enter: [id], exit: [id] }]（只列出有变化的）
