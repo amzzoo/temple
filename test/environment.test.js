@@ -43,6 +43,8 @@ test('天气保留日夜与灯笼变化，阴雨减弱直射光，雾缩短能�
     }
   }
   const clear = environmentAt(12.5), overcast = environmentAt(12.5, 'overcast');
+  assert.deepEqual([clear.fogNear, clear.fogFar], [65, 260]);
+  assert.deepEqual([overcast.fogNear, overcast.fogFar], [65, 260]);
   assert.equal(clear.sky, skyAt(12.5).sky);
   assert.ok(overcast.sunI < clear.sunI);
   assert.equal(overcast.rainOpacity, 0);

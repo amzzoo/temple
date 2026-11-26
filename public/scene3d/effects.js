@@ -8,16 +8,17 @@ import {createGravel} from './gravel.js';
 import {createLeaves} from './leaves.js';
 import {createContact} from './contact.js';
 const STORAGE='js_effects_v1';
-export function createEffects(scene,world,mobile,ground){
+export function createEffects(scene,world,mobile,ground,maxAnisotropy=1){
  let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE));}catch{}
- let options=normalizeEffects(saved,mobile);const surfaces=createSurfaces(options);
+ const limits=Object.freeze({anisotropy:Math.max(1,maxAnisotropy)});
+ let options=normalizeEffects(saved,mobile);const surfaces=createSurfaces(limits.anisotropy);
  ground.material.dispose();ground.material=surfaces.material('ground');worldUV(ground.geometry,10);
  let temple=buildTemple(scene,options,surfaces);const walls=createWalls(scene,world,surfaces.material('brickDetail'));
  const paving=createPaving(scene,world,surfaces.material('stone'),options.paving);
  const scatter={grass:createGrass(scene,world,options.grass),gravel:createGravel(scene,world,options.gravel),leaves:createLeaves(scene,world,options.leaves)};
  const contact=createContact(scene,world);surfaces.configure(options);
  const api={
-  get temple(){return temple;},get options(){return structuredClone(options);},
+  get temple(){return temple;},get options(){return structuredClone(options);}, limits,
   configure(patch){const before=options,next=normalizeEffects(Object.fromEntries(Object.keys(options).map(k=>[k,{...options[k],...patch?.[k]}])),mobile);
    options=next;
    if(JSON.stringify(before.smooth)!==JSON.stringify(next.smooth)||JSON.stringify(before.bevel)!==JSON.stringify(next.bevel)){const glow=temple.glow.color.clone();temple.dispose();temple=buildTemple(scene,options,surfaces);temple.glow.color.copy(glow);}

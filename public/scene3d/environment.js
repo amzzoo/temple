@@ -2,6 +2,7 @@
 import { skyAt, mix } from './sky.js';
 
 export const WEATHER_TYPES = Object.freeze(['clear', 'overcast', 'rain', 'fog']);
+export const DISTANT_MIST = Object.freeze([65, 260]);
 const validWeather = (value) => WEATHER_TYPES.includes(value) ? value : 'clear';
 const parseHour = (value) => {
   if (value === null || value === undefined || value === '') return null;
@@ -34,7 +35,8 @@ export function formatHour(hour) {
 // 天气在既有日夜配色上调整，避免夜间被固定的明亮灰色替代。
 export function environmentAt(hour, weather = 'clear') {
   const k = skyAt(hour);
-  if (validWeather(weather) === 'clear') return { ...k, fogNear: 30, fogFar: 90, rainOpacity: 0 };
+  const [fogNear, fogFar] = DISTANT_MIST;
+  if (validWeather(weather) === 'clear') return { ...k, fogNear, fogFar, rainOpacity: 0 };
   const day = Math.max(0, Math.min(1, (k.hemi - 0.55) / 1.2));
   const foggy = weather === 'fog', rainy = weather === 'rain';
   const gray = mix(0x111926, foggy ? 0xb4bec4 : 0x83929e, day);
@@ -44,8 +46,8 @@ export function environmentAt(hour, weather = 'clear') {
     hemiSky: mix(k.hemiSky, gray, 0.5), hemi: k.hemi * (rainy ? 0.75 : 0.9),
     sun: mix(k.sun, gray, 0.35), sunI: k.sunI * (rainy ? 0.12 : foggy ? 0.3 : 0.22),
     stars: 0,
-    fogNear: foggy ? 5 : rainy ? 18 : 30,
-    fogFar: foggy ? 34 : rainy ? 65 : 90,
+    fogNear: foggy ? 5 : rainy ? 18 : fogNear,
+    fogFar: foggy ? 34 : rainy ? 65 : fogFar,
     rainOpacity: rainy ? 0.15 + day * 0.3 : 0,
   };
 }

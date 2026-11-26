@@ -188,7 +188,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -210,7 +210,9 @@ const effectWords={
     "距离（米）",
     "石板尺寸",
     "密度",
-    "强度"
+    "强度",
+    "各向异性过滤",
+    "过滤倍率"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -232,7 +234,9 @@ const effectWords={
     "距離（米）",
     "石板尺寸",
     "密度",
-    "強度"
+    "強度",
+    "各向異性過濾",
+    "過濾倍率"
   ],
   "en": [
     "Visual effects",
@@ -254,7 +258,9 @@ const effectWords={
     "Distance (m)",
     "Slab size",
     "Density",
-    "Strength"
+    "Strength",
+    "Anisotropic filtering",
+    "Filtering level"
   ],
   "ja": [
     "画面効果",
@@ -276,7 +282,9 @@ const effectWords={
     "距離（m）",
     "石板の大きさ",
     "密度",
-    "強さ"
+    "強さ",
+    "異方性フィルタリング",
+    "フィルター倍率"
   ],
   "ko": [
     "화면 효과",
@@ -298,7 +306,9 @@ const effectWords={
     "거리(m)",
     "돌판 크기",
     "밀도",
-    "강도"
+    "강도",
+    "이방성 필터링",
+    "필터링 배율"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -320,7 +330,9 @@ const effectWords={
     "Khoảng cách (m)",
     "Cỡ phiến đá",
     "Mật độ",
-    "Cường độ"
+    "Cường độ",
+    "Lọc bất đẳng hướng",
+    "Mức lọc"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -342,7 +354,9 @@ const effectWords={
     "ระยะทาง (ม.)",
     "ขนาดแผ่นหิน",
     "ความหนาแน่น",
-    "ความเข้ม"
+    "ความเข้ม",
+    "การกรองแบบแอนไอโซทรอปิก",
+    "ระดับการกรอง"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});
