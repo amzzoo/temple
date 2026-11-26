@@ -80,6 +80,27 @@ test('worker 回得慢（晚 0–3 批才回）：主线程的名单只有真实
   assert.ok(aoi.stats.dropped > 0, `有结果因为观看者断线、离开、重新 hello 而不用（${aoi.stats.dropped}）`);
 });
 
+test('结果还在路上时有人向你鞠躬（续 pin）：副本要把你移掉的这个人，主线程不移除、副本加回来；pin 期间一直看得到（#129 Codex P2）', () => {
+  const main = new Interest(OPTS); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), onDiffs: () => {} });
+  aoi.start();
+  const pos = new Map([['v', { x: 0, z: 0 }], ['a', { x: 1, z: 0 }]]);
+  for (let i = 0; i < 70; i++) pos.set('n' + i, { x: 2 + (i % 10) * 0.3, z: 1 + Math.floor(i / 10) * 0.3 }); // v 身边挤满人
+  main.index(new Map(pos)); main.place('v', pos.get('v')); main.update(['v'], 0);
+  aoi.refresh(['v'], 0); w.deliver();
+  assert.ok(main.visible('v').has('a') && w.it.visible('v').has('a'));
+  pos.set('a', { x: 60, z: 0 }); // a 走远：这一批副本会把他移出 v 的名单
+  main.index(new Map(pos)); aoi.refresh(['v'], 100);
+  main.force('v', 'a', 5000); // 结果回来之前，a 向 v 鞠躬：主线程还看得到他，只续 pin
+  w.deliver();
+  assert.ok(main.visible('v').has('a'), '主线程：刚向你鞠躬的人不移除');
+  for (let t = 2; t < 10; t++) { main.index(new Map(pos)); aoi.refresh(['v'], t * 100); w.deliver(); } // 位置都不动：增量可能跳过
+  assert.ok(main.visible('v').has('a') && w.it.visible('v').has('a'), 'pin 期间两边都看得到');
+  assert.deepEqual(sorted(main.visible('v')), sorted(w.it.visible('v')));
+  main.index(new Map(pos)); aoi.refresh(['v'], 6000); w.deliver(); // pin 到期：照距离
+  assert.ok(!main.visible('v').has('a') && !w.it.visible('v').has('a'));
+});
+
 test('worker 出错：停掉它，改在主线程算，排着的那批也照算；名单只有真实的人', () => {
   const main = new Interest(OPTS); let w, failed = null, got = 0;
   const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), alive: (v) => S.viewers.has(v), onDiffs: (d) => { got += d.length; }, onFail: (e) => { failed = e.message; } });
