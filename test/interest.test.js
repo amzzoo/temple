@@ -351,3 +351,24 @@ test('鞠躬的人一定看得到：force 立刻加入并保留到期；离开�
   assert.equal(it.visible('far').size, 0);
   assert.ok(it.sees('a', 'far'));
 });
+
+test('hello 只把新来的人放进索引（place）：名单、区域、人数都和全部重建一样（#72 第十二次）', async () => {
+  const { WORLD } = await import('../shared/rules.js');
+  let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const P = WORLD.regions.hall.poly, hall = [Math.min(...P.map((q) => q[0])), Math.max(...P.map((q) => q[0])), Math.min(...P.map((q) => q[1])), Math.max(...P.map((q) => q[1]))];
+  const spot = (i) => (i % 3 === 0 ? { x: hall[0] + R() * (hall[1] - hall[0]), z: hall[2] + R() * (hall[3] - hall[2]) } : { x: -30 + R() * 60, z: -70 + R() * 140 });
+  for (let round = 0; round < 20; round++) {
+    const pos = new Map();
+    for (let i = 0; i < 300; i++) pos.set('p' + i, spot(i));
+    const off = new Set(['p3', 'p6']); const counted = (id) => !off.has(id);
+    const me = round % 2 ? 'p9' : 'new', at = spot(round); // 奇数轮：已经在寺里的人重连（换了位置）
+    const a = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, regions: WORLD.regions });
+    const b = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, regions: WORLD.regions });
+    a.index(new Map(pos), counted); a.place(me, at, true); a.update([me], 0);
+    const full = new Map(pos); full.set(me, at); b.index(full, counted); b.update([me], 0);
+    assert.deepEqual([...a.visible(me)].sort(), [...b.visible(me)].sort(), `第 ${round} 轮名单`);
+    assert.deepEqual(a.counts, b.counts, `第 ${round} 轮区域人数`);
+    assert.equal(a.regionOf(me), b.regionOf(me));
+    assert.equal([...a.grid.values()].reduce((n, l) => n + l.filter((x) => x === me).length, 0), 1, '只在一个格子里');
+  }
+});
