@@ -22,7 +22,7 @@ export function summary(a) {
 export function createMetrics({ windowMs = WINDOW_MS } = {}) {
   const loop = monitorEventLoopDelay({ resolution: RESOLUTION_MS });
   loop.enable();
-  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0, times: new Map(), kinds: new Map(), wire: 0 });
+  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0, nearViewers: 0, nearSkipped: 0, times: new Map(), kinds: new Map(), wire: 0 });
   let c = zero(); // 这个窗口的计数
   let total = { slow: 0 };
   let cpu = process.cpuUsage(), at = Date.now();
@@ -40,7 +40,7 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
       slowKicked: c.slow,
       cpuPct: +(((u.user + u.system) / 1000 / (sec * 1000)) * 100).toFixed(1), // 占一个核的百分比
       // 兴趣范围重算：每次平均 / 最长几毫秒（含发出 join / leave），每秒因此发出几条 join / leave
-      near: { avgMs: c.near ? +(c.nearMs / c.near).toFixed(2) : 0, maxMs: +c.nearMax.toFixed(2), msgsPerSec: +(c.nearMsgs / sec).toFixed(1) },
+      near: { avgMs: c.near ? +(c.nearMs / c.near).toFixed(2) : 0, maxMs: +c.nearMax.toFixed(2), msgsPerSec: +(c.nearMsgs / sec).toFixed(1), skippedPct: c.nearViewers ? +((100 * c.nearSkipped) / c.nearViewers).toFixed(1) : 0 },
       // 各项在主线程上花的时间（#72 第 1 步）：每次 p50 / p99 / max，和这个窗口的合计（totalMs ÷ 窗口长度 ≈ 占一个核的比例）
       timings: Object.fromEntries([...c.times].map(([k, a]) => [k, summary(a)])),
       // 按消息类型：每秒几条、几字节（应用层，合并前）
@@ -58,7 +58,8 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
     out(bytes, n = 1) { c.out += n; c.frames++; c.outBytes += bytes; c.wire += wireBytes(bytes); }, // n：这一帧合并了几条消息
     kind(name, bytes, n = 1) { const k = c.kinds.get(name); if (k) { k.n += n; k.bytes += bytes * n; } else c.kinds.set(name, { n, bytes: bytes * n }); },
     slow() { c.slow++; total.slow++; },
-    near(ms, msgs) { c.near++; c.nearMs += ms; c.nearMax = Math.max(c.nearMax, ms); c.nearMsgs += msgs; this.time('near', ms); },
+    // viewers：这一批几个观看者；skipped：其中几个因为附近没人动而跳过（增量重算）
+    near(ms, msgs, viewers = 0, skipped = 0) { c.near++; c.nearMs += ms; c.nearMax = Math.max(c.nearMax, ms); c.nearMsgs += msgs; c.nearViewers += viewers; c.nearSkipped += skipped; this.time('near', ms); },
     time(name, ms) { const a = c.times.get(name); if (a) a.push(ms); else c.times.set(name, [ms]); },
     // /health 用：最近一个完整窗口 + 现在的连接数、内存
     report(extra = {}) {

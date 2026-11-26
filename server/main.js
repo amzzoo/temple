@@ -205,14 +205,14 @@ export function start(opts = {}) {
   function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m); }
   // 重算名单，把变化当成 join / leave 发给观看者
   function refresh(viewers = [...conns.keys()]) {
-    const t0 = performance.now(); let msgs = 0;
+    const t0 = performance.now(), s0 = interest.stats.skipped; let msgs = 0;
     const joins = new Map(); // 这一批里同一个人的 join 只编一次
     reindex();
     for (const d of interest.update(viewers, Date.now())) {
       for (const id of d.enter) { const p = room.people.get(id); if (!p) continue; let r = joins.get(id); if (!r) joins.set(id, (r = joinRec(p))); sendTo(d.v, r, 'join'); msgs++; }
       for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
     }
-    metrics.near(performance.now() - t0, msgs);
+    metrics.near(performance.now() - t0, msgs, viewers.length, interest.stats.skipped - s0);
   }
   let lastCount = -1;
   function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(record({ t: 'count', n }), 'count'); } }
