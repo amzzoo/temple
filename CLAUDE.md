@@ -100,7 +100,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   不行就回 `no{a:'move', reason:'blocked'|'rate', x, z}`，带上服务器认为的位置。静坐中移动 = 起身（先发 `ev:state`）。
 - 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart
-- 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。
+- 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。
 
 ## 加一个新动作（例如"供花"）
 
