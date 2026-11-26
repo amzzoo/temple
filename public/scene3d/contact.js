@@ -7,11 +7,11 @@ export function createContact(scene,world){
  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
  const geo=new THREE.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);const rects=Object.values(world.blocks).map(bounds);
  const fixed=new THREE.InstancedMesh(geo,mat,rects.length),obj=new THREE.Object3D();
- rects.forEach((b,i)=>{obj.position.set((b.x0+b.x1)/2,.012,(b.z0+b.z1)/2);obj.scale.set(b.x1-b.x0+.8,1,b.z1-b.z0+.8);obj.updateMatrix();fixed.setMatrixAt(i,obj.matrix);});fixed.computeBoundingSphere();scene.add(fixed);
+ rects.forEach((b,i)=>{obj.position.set((b.x0+b.x1)/2,.04,(b.z0+b.z1)/2);obj.scale.set(b.x1-b.x0+.8,1,b.z1-b.z0+.8);obj.updateMatrix();fixed.setMatrixAt(i,obj.matrix);});fixed.computeBoundingSphere();scene.add(fixed);
  let people=null,capacity=0;
  return {update(options,positions){fixed.visible=options.on;mat.opacity=options.strength;
    if(!options.on){if(people)people.visible=false;return;}
    if(positions.length>capacity){if(people){scene.remove(people);people.dispose();}capacity=Math.max(16,positions.length);people=new THREE.InstancedMesh(geo,mat,capacity);people.frustumCulled=false;scene.add(people);}
-   if(people){people.visible=positions.length>0;people.count=positions.length;positions.forEach((p,i)=>{obj.position.set(p.x,.018,p.z);obj.scale.set(1.5,1,1.2);obj.updateMatrix();people.setMatrixAt(i,obj.matrix);});people.instanceMatrix.needsUpdate=true;}
+   if(people){people.visible=positions.length>0;people.count=positions.length;positions.forEach((p,i)=>{obj.position.set(p.x,.045,p.z);obj.scale.set(1.5,1,1.2);obj.updateMatrix();people.setMatrixAt(i,obj.matrix);});people.instanceMatrix.needsUpdate=true;}
   },debug:()=>({people:people?.visible?people.count:0}),dispose(){for(const m of [fixed,people])if(m){scene.remove(m);m.dispose();}geo.dispose();mat.dispose();tex.dispose();}};
 }

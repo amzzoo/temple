@@ -8,6 +8,7 @@ import { WORLD } from '../shared/rules.js';
 import { part, merge, flatMaterial } from './build.js';
 import { beveledBox } from './bevel.js';
 import { worldUV } from './materials.js';
+import { inPolygon } from './effects-config.js';
 import { varyGeometry } from './variation.js';
 
 export const STONE = {
@@ -61,8 +62,8 @@ export const MODELS = {
   // 水池：石边（池水是平铺的，另外画）
   pool: () => merge([part(new THREE.TorusGeometry(1, 0.08, 6, 24), STONE.sand, { y: 0.08, rx: Math.PI / 2, sx: 2.6, sy: 1.8 })]),
   // 山门柱（塔门的两根柱子；横梁在 extras 里画，跨在两柱之间）。要够高：入寺时镜头在山门外，视线要从横梁下面过去
-  gateL: () => merge([part(box(0.6, 5.2, 0.6), STONE.sand, { y: 2.6 }), part(box(0.8, 0.3, 0.8), STONE.sandDark, { y: 0.15 })]),
-  gateR: () => merge([part(box(0.6, 5.2, 0.6), STONE.sand, { y: 2.6 }), part(box(0.8, 0.3, 0.8), STONE.sandDark, { y: 0.15 })]),
+  gateL: () => merge([part(box(0.6, 8.2, 0.6), STONE.sand, { y: 4.1 }), part(box(0.8, 0.3, 0.8), STONE.sandDark, { y: 0.15 })]),
+  gateR: () => merge([part(box(0.6, 8.2, 0.6), STONE.sand, { y: 4.1 }), part(box(0.8, 0.3, 0.8), STONE.sandDark, { y: 0.15 })]),
 };
 // 石灯笼：石柱 + 灯头（四个都一样）
 const lantern = () => merge([
@@ -126,7 +127,7 @@ function extras() {
   // 塔门的横梁：三道，跨在两根柱子之间，两头翘起
   if (gate && gateR) {
     const w = gateR.x - gate.x + 1.6, cx = (gate.x + gateR.x) / 2;
-    for (const [i, y] of [4.0, 4.5, 5.0].entries()) {
+    for (const [i, y] of [7.0, 7.5, 8.0].entries()) {
       ps.push(part(box(w, 0.22, 0.4), STONE.sand, { x: cx, y, z: gate.z }));
       for (const s of [-1, 1]) ps.push(part(box(0.3, 0.32, 0.42), STONE.sandDark, { x: cx + s * (w / 2), y: y + 0.08, z: gate.z, rz: s * 0.4 }));
       if (i < 2) for (const dx of [-1, 0, 1]) ps.push(part(box(0.14, 0.3, 0.3), STONE.sandDark, { x: cx + dx * 0.9, y: y + 0.24, z: gate.z }));
@@ -148,7 +149,7 @@ export function buildTemple(scene, options = null, surfaces = null) {
   fitModels();
   const mat = surfaces?.material('stone') || flatMaterial();
   const objects = {};
-  const meshes = [], bins = new Map();
+  const meshes = [], roofs = [], bins = new Map();
   const append = (g,kind,c={x:0,z:0}) => {
     g.translate(c.x,0,c.z);const key=`${Math.floor(c.x/20)}:${Math.floor(c.z/20)}:${kind}`;
     if(!bins.has(key))bins.set(key,{kind,parts:[]});bins.get(key).parts.push(g);
@@ -168,14 +169,16 @@ export function buildTemple(scene, options = null, surfaces = null) {
   if(!options)append(path(),'stone');
   // 古印度精舍的柱头、檐带与平顶回廊。柱子只落在现有墙的占地上，不新增碰撞。
   if(options){for(const [id,r]of Object.entries(WORLD.regions||{})){
-    const xs=r.poly.map(p=>p[0]),zs=r.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),h=id==='hall'?5.6:4.2,ps=[];
+    const xs=r.poly.map(p=>p[0]),zs=r.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),h=id==='hall'?5.6:4.2,ps=[],roof=[];
+    append(part(new THREE.BoxGeometry(x1-x0,.02,z1-z0),STONE.flag,{x:(x0+x1)/2,y:.015,z:(z0+z1)/2}),'stone');
+    if(id==='hall')append(part(box(x1-x0,4.4,.2),STONE.brick,{x:(x0+x1)/2,y:2.2,z:z0-.11}),'brick');
     for(const x of [x0,x1])for(const z of [z0+.6,z1-.6]){
       ps.push(part(cyl(.26,.32,h,12),STONE.sand,{x,y:h/2,z}));
       ps.push(part(box(.8,.22,.8),STONE.sandDark,{x,y:h,z}));}
-    for(const x of [x0,x1])ps.push(part(box(1.3,.22,z1-z0+1),STONE.sandDark,{x,y:h+.2,z:(z0+z1)/2}));
-    for(const z of [z0,z1])ps.push(part(box(x1-x0+1,.22,1.3),STONE.sandDark,{x:(x0+x1)/2,y:h+.2,z}));
+    roof.push(part(box(x1-x0+1,.3,z1-z0+1),STONE.sandDark,{x:(x0+x1)/2,y:h+.2,z:(z0+z1)/2}));
     append(merge(ps),'stone',{x:0,z:0});ps.forEach(g=>g.dispose());
+    const mesh=new THREE.Mesh(worldUV(merge(roof)),mat);roof.forEach(g=>g.dispose());scene.add(mesh);meshes.push(mesh);roofs.push({mesh,poly:r.poly});
   }}
-  for(const {kind,parts}of bins.values()){const geometry=worldUV(merge(parts),kind==='brick'?.56:1);parts.forEach(g=>g.dispose());varyGeometry(geometry,options?.variation.on?options.variation.strength:0);const mesh=new THREE.Mesh(geometry,surfaces?.material(kind)||mat);scene.add(mesh);meshes.push(mesh);}
-  return {objects,glow,configure(next){for(const m of meshes)if(m.geometry!==glowGeo)varyGeometry(m.geometry,next.variation.on?next.variation.strength:0);},dispose(){for(const m of meshes){scene.remove(m);if(m.geometry!==glowGeo)m.geometry.dispose();}glowGeo.dispose();glow.dispose();if(!surfaces)mat.dispose();}};
+  for(const {kind,parts}of bins.values()){const geometry=worldUV(merge(parts),kind==='brick'?.56:1,kind==='brick'?.4:1);parts.forEach(g=>g.dispose());varyGeometry(geometry,options?.variation.on?options.variation.strength:0);const mesh=new THREE.Mesh(geometry,surfaces?.material(kind)||mat);scene.add(mesh);meshes.push(mesh);}
+  return {objects,glow,update(viewer){for(const r of roofs)r.mesh.visible=!inPolygon(viewer.x,viewer.z,r.poly);},configure(next){for(const m of meshes)if(m.geometry!==glowGeo)varyGeometry(m.geometry,next.variation.on?next.variation.strength:0);},dispose(){for(const m of meshes){scene.remove(m);if(m.geometry!==glowGeo)m.geometry.dispose();}glowGeo.dispose();glow.dispose();if(!surfaces)mat.dispose();}};
 }

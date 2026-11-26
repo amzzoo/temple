@@ -11,8 +11,8 @@ const STORAGE='js_effects_v1';
 export function createEffects(scene,world,mobile,ground){
  let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE));}catch{}
  let options=normalizeEffects(saved,mobile);const surfaces=createSurfaces(options);
- ground.material.dispose();ground.material=surfaces.material('ground');worldUV(ground.geometry,4);
- let temple=buildTemple(scene,options,surfaces);const walls=createWalls(scene,world,surfaces.material('brick'));
+ ground.material.dispose();ground.material=surfaces.material('ground');worldUV(ground.geometry,10);
+ let temple=buildTemple(scene,options,surfaces);const walls=createWalls(scene,world,surfaces.material('brickDetail'));
  const paving=createPaving(scene,world,surfaces.material('stone'),options.paving);
  const scatter={grass:createGrass(scene,world,options.grass),gravel:createGravel(scene,world,options.gravel),leaves:createLeaves(scene,world,options.leaves)};
  const contact=createContact(scene,world);surfaces.configure(options);
@@ -27,7 +27,7 @@ export function createEffects(scene,world,mobile,ground){
    try{localStorage.setItem(STORAGE,JSON.stringify(options));}catch{}
   },
   reset(){api.configure(normalizeEffects(null,mobile));},
-  update(eye,positions){walls.update(eye,options.bricks);for(const m of Object.values(scatter))m.update(eye);contact.update(options.contact,positions);},
+  update(eye,positions,viewer=eye){temple.update(viewer);walls.update(eye,options.bricks,options.variation.on?options.variation.strength:0);for(const m of Object.values(scatter))m.update(eye);contact.update(options.contact,positions);},
   debug:()=>({options:structuredClone(options),walls:walls.debug(),scatter:Object.fromEntries(Object.entries(scatter).map(([k,m])=>[k,m.debug()])),contact:contact.debug()}),
   dispose(){temple.dispose();walls.dispose();paving.dispose();Object.values(scatter).forEach(m=>m.dispose());contact.dispose();surfaces.dispose();},
  };return api;

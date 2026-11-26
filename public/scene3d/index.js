@@ -69,7 +69,7 @@ export function createScene3D(cv, opts) {
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
   const ground = flat(WORLD.walk, 0, COL.court);scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
-  const effects = createEffects(scene,WORLD,lowPower,ground); // 香炉、钟、塔、山门……每个障碍画在它的占地上
+  const effects = createEffects(scene,WORLD,lowPower||matchMedia('(pointer: coarse)').matches,ground); // 香炉、钟、塔、山门……每个障碍画在它的占地上
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
   let lastSkyH = -1, lastWeather = null, palette;
@@ -213,7 +213,7 @@ export function createScene3D(cv, opts) {
     }
     placeCamera();
     const shadowPositions=live?[...S.people.values()].filter(p=>!p.leaving&&!p.away).map(p=>posAt(p,Date.now())):[];
-    effects.update(camera.position,shadowPositions);
+    effects.update(camera.position,shadowPositions,focus);
   }
   let last = 0;
   function frame(tms) {
