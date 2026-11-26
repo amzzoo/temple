@@ -33,6 +33,8 @@ const COL = {
 };
 
 export function createScene3D(cv, opts) {
+  const initAt = performance.now();
+  const timings = [];
   const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
@@ -214,11 +216,13 @@ export function createScene3D(cv, opts) {
   function frame(tms) {
     requestAnimationFrame(frame);
     if (tms - last < 1000 / fps() - 2) return;
-    last = tms; update(tms); renderer.render(scene, camera);
+    last = tms; const started = performance.now(); update(tms); renderer.render(scene, camera);
+    timings.push(performance.now()-started);if(timings.length>240)timings.shift();
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize);
   resize(); placeCamera();
+  const initMs = performance.now()-initAt;
   requestAnimationFrame(frame);
 
   // 人物在画面上的位置（选人的小框用）；在镜头后面就放到画面外
@@ -253,6 +257,6 @@ export function createScene3D(cv, opts) {
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
     camYaw: () => cam.yaw, // WASD 走路用：前后左右照镜头的方向
-    debug: { lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { stats: () => ({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings]}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }
