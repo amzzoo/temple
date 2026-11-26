@@ -87,6 +87,7 @@ export class Interest {
   // 只把一个人放进（或移到）现在的索引，不重建（#72 第十二次：每个 hello 都 index() 全部人，千人同时重连变成 O(N²)）。
   // 别人的位置照旧是上一次 index() 的（最多晚一批重算的间隔），下一次 index() 照常全部重建、标记格子。
   place(id, p, counted = true) {
+    this.reach.delete(id); // 他的名单一定要重算：同一个 token 换了连线、旧的还开着时，名单和 reach 还在，但位置可能变了（#121 Codex）
     const old = this.pos.get(id);
     if (old) { const l = this.grid.get(cellKey(Math.floor(old.x / this.cell), Math.floor(old.z / this.cell))); const i = l ? l.indexOf(id) : -1; if (i >= 0) l.splice(i, 1); }
     this.pos.set(id, p);

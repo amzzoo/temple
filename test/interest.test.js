@@ -364,8 +364,11 @@ test('hello 只把新来的人放进索引（place）：名单、区域、人数
     const me = round % 2 ? 'p9' : 'new', at = spot(round); // 奇数轮：已经在寺里的人重连（换了位置）
     const a = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, regions: WORLD.regions });
     const b = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, regions: WORLD.regions });
-    a.index(new Map(pos), counted); a.place(me, at, true); a.update([me], 0);
-    const full = new Map(pos); full.set(me, at); b.index(full, counted); b.update([me], 0);
+    // 同一个人原来就在看（换连线时旧的还开着）：先照旧位置算一次名单，再换到新位置。两边的经过一样，结果要一样
+    a.index(new Map(pos), counted); b.index(new Map(pos), counted);
+    if (pos.has(me)) { a.update([me], 0); b.update([me], 0); }
+    a.place(me, at, true); a.update([me], 10);
+    const full = new Map(pos); full.set(me, at); b.index(full, counted); b.update([me], 10);
     assert.deepEqual([...a.visible(me)].sort(), [...b.visible(me)].sort(), `第 ${round} 轮名单`);
     assert.deepEqual(a.counts, b.counts, `第 ${round} 轮区域人数`);
     assert.equal(a.regionOf(me), b.regionOf(me));
