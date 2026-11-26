@@ -242,6 +242,17 @@ test('增量重算 + 鞠躬（pin）：有 pin 的人照样可以跳过，结果
   assert.ok(skippedAfterBows > 0, `鞠躬之后、pin 还没到期时，有 pin、附近又没人动的人照样跳过（跳过 ${skippedAfterBows}）`);
 });
 
+test('被鞠躬（pin）以后、下次重算之前就离开或断线：不留下"要重算"的记号（#102 Codex）', () => {
+  const pos = new Map(); for (let i = 0; i < 1000; i++) pos.set('p' + i, { x: i % 40, z: Math.floor(i / 40) });
+  const it = new Interest({ k: 5, exit: 6, max: 8, cell: 2 });
+  it.index(pos);
+  for (let i = 0; i < 1000; i += 2) it.force('p' + i, 'p' + (i + 1), 1000);
+  assert.equal(it.pinDirty.size, 500);
+  for (let i = 0; i < 500; i += 2) it.stopViewing('p' + i);   // 断线（人还在寺里）
+  for (let i = 500; i < 1000; i += 2) it.forget('p' + i);     // 离开寺
+  assert.equal(it.pinDirty.size, 0);
+});
+
 test('用网格索引：算距离的次数远少于两两比较', () => {
   const pos = crowd(2000, 80, 80);
   const it = new Interest({ k: 60, exit: 70, cell: 2 });

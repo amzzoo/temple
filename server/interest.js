@@ -267,13 +267,13 @@ export class Interest {
     for (const v of had) this.sets.get(v)?.delete(id);
     this.watchers.delete(id);
     for (const s of this.sets.get(id) || []) this.watch(s, id, false);
-    this.sets.delete(id); this.pins.delete(id); this.reach.delete(id);
+    this.sets.delete(id); this.pins.delete(id); this.reach.delete(id); this.pinDirty.delete(id); // 离开了：不留着（#102 Codex）
     for (const m of this.pins.values()) m.delete(id);
     return had;
   }
   // 不再观看（连接断开），但人还在寺里（暂离）：别人照样看得到他
   stopViewing(v) {
     for (const s of this.sets.get(v) || []) this.watch(s, v, false);
-    this.sets.delete(v); this.pins.delete(v); this.reach.delete(v);
+    this.sets.delete(v); this.pins.delete(v); this.reach.delete(v); this.pinDirty.delete(v);
   }
 }
