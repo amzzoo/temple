@@ -1,0 +1,211 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>静山寺 V6.7.23 · 独立人物实验室</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#30343a;color:#f4eee4;font:14px system-ui,sans-serif}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#hud{position:absolute;top:16px;left:18px;pointer-events:none;text-shadow:0 2px 4px #0007}h1{font-size:19px;margin:0 0 6px}#stats{font:12px/1.6 ui-monospace,monospace;white-space:pre-line}aside{position:absolute;top:12px;right:12px;width:295px;max-height:calc(100% - 24px);overflow:auto;background:#212326ed;padding:14px;border:1px solid #ffffff25;border-radius:12px}h2{font-size:14px;margin:0 0 9px}.row{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 13px}button,select{font:13px system-ui;color:#f6eee2;background:#ffffff12;border:1px solid #ffffff22;border-radius:6px;padding:8px;cursor:pointer}option{background:#292a2e}button.active{background:#d7ad75;color:#24190e}label{display:block;margin:10px 0 3px;color:#d8d0c4;font-size:12px}input[type=range]{width:100%;accent-color:#d7ad75}small{display:block;color:#bfc2c7;font-size:11px;line-height:1.6}#error{position:absolute;inset:20% 10% auto;padding:20px;background:#4a2727;border-radius:10px;display:none}#toggle{position:absolute;bottom:14px;right:14px}aside[hidden]{display:none} @media(max-width:650px){aside{top:auto;bottom:50px;right:8px;width:min(320px,calc(100% - 16px));max-height:42vh}#hud{top:8px;left:8px}h1{font-size:15px}}
+</style></head><body><canvas id="c"></canvas><div id="hud"><h1>静山寺 · 独立人物实验室</h1><div id="stats">正在加载 Three.js…</div></div><aside id="panel"><h2>人物控制 · V6.7.23</h2><div class="row" id="actions"><button data-action="idle">站立</button><button data-action="prayer">合掌</button><button data-action="bow">礼拜</button><button class="active" data-action="sit">静坐</button><button data-action="incense">上香</button><button data-action="bell">敲钟</button><button data-action="walk">行走预览</button></div><label>静坐前中衣摆收拢 <span id="robeValue">100%</span></label><input id="robe" type="range" min="0" max="125" value="100" step="5"><div class="row"><button id="oldRobe">整圈收缩对照</button><button id="newRobe">仅前中收拢</button></div><label>观察角度</label><div class="row"><button data-angle="0">正面</button><button data-angle="0.785398">45°</button><button data-angle="1.570796">侧面</button><button data-angle="3.141593">背面</button></div><label>眼睛</label><select id="expression"><option value="smile">弯弯笑眼</option><option value="open">卡通大眼</option></select><label>模型细分</label><select id="detail"><option value="low">低</option><option selected value="medium">中</option><option value="high">高</option></select><label>关节方案</label><select id="batch"><option value="parts">独立关节</option><option value="skin">骨骼蒙皮</option></select><label>动作速度</label><select id="speed"><option value="0.5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select><div class="row"><button id="loop">循环：关</button><button id="props">道具：关</button></div><small>拖动旋转镜头，滚轮缩放。仅人物模型、简单地面与灯光；动作道具默认关闭。DPR 1，实时阴影关闭。</small></aside><button id="toggle">隐藏设置</button><div id="error"></div><script type="module">
+let THREE; const $=id=>document.getElementById(id), photoEl=$;const fail=e=>{ $('error').style.display='block';$('error').textContent='启动失败：'+(e?.message||e);};window.addEventListener('error',e=>fail(e.error||e.message));window.addEventListener('unhandledrejection',e=>fail(e.reason));
+try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.min.js')}catch(e){try{THREE=await import('https://unpkg.com/three@0.185.1/build/three.module.js')}catch(e2){fail('Three.js CDN 无法连接，请联网后重新打开');throw e2;}}
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.NoToneMapping;const scene=new THREE.Scene();scene.background=new THREE.Color(0x30343a);const camera=new THREE.PerspectiveCamera(38,1,.03,30);const sky=new THREE.HemisphereLight(0xfff2df,0x7b8396,2);scene.add(sky);const sun=new THREE.DirectionalLight(0xffe2c3,2.0);sun.position.set(3,5,4);scene.add(sun);const fill=new THREE.DirectionalLight(0xd6e3ff,.85);fill.position.set(-3,2,-2);scene.add(fill);const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x51545a,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.015;scene.add(ground);const opt={monkStyle:'q'},cfg={layout:'assembly'},me={x:0,y:0,z:0},dummy=new THREE.Object3D();let dirty=true,robeStrength=1,oldRobeMode=false,ownMesh=null;
+function norm(v){const m=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/m,v[1]/m,v[2]/m];}
+function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]];}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function mulv(v,s){return [v[0]*s,v[1]*s,v[2]*s];}
+function add(a,b){return [a[0]+b[0],a[1]+b[1],a[2]+b[2]];}
+const qMonkOptions={detail:'medium',face:true,expression:'smile',folds:true,limbs:true,batch:'parts',facing:'travel',nearLimit:60,pixelLOD:true,sprite:'q'};
+let qMonkMat=null;
+const qPartPivots={torso:[0,.70,0],head:[0,1.08,0]};
+const rigParents={torso:null,head:'torso'};
+for(const [side,s] of [['left',-1],['right',1]]){for(const [name,pivot,parent] of [
+ ['UpperArm',[s*.275,.96,0],'torso'],['Forearm',[s*.335,.755,.018],side+'UpperArm'],['Hand',[s*.342,.555,.05],side+'Forearm'],
+ ['Thigh',[s*.145,.46,0],'torso'],['Shin',[s*.145,.25,0],side+'Thigh'],['Foot',[s*.145,.09,.012],side+'Shin']]){qPartPivots[side+name]=pivot;rigParents[side+name]=parent;}}
+const rigNames=Object.keys(qPartPivots),rigIndex=Object.fromEntries(rigNames.map((n,i)=>[n,i]));
+const rigOptions={target:'player',loop:false,speed:1,blend:.075,angles:{Shoulder:0,Elbow:0,Wrist:0,Hip:0,Knee:0,Ankle:0,Head:0}};
+let rigTime=0,rigLastMS=0;
+// World heading is independent of the orbit camera. Local +Z is the face direction.
+const gait={mode:'ik',speed:1.4,step:.38,turn:720,arms:true,bob:true,preview:false,heading:Math.PI,phase:0,blend:0,actual:0,pose:null,root:0};
+const clamp01=x=>Math.max(0,Math.min(1,x));
+function wrapAngle(a){return Math.atan2(Math.sin(a),Math.cos(a));}
+function faceHeading(x,z,eye,isPlayer){if(qMonkOptions.facing==='camera')return Math.atan2(eye[0]-x,eye[2]-z);if(qMonkOptions.facing==='fixed')return 0;if(isPlayer)return gait.heading;if(z>40&&z<83&&Math.abs(x)<27)return Math.atan2(-x,40.9-z);if(z< -43&&Math.abs(x)<22)return Math.atan2(-x,-68-z);return Math.atan2(39-x,-4-z);}
+// During a straight planted phase the foot moves backwards relative to root by exactly the root travel.
+function footTrack(phase,cycle){const t=((phase%1)+1)%1,stance=.58,half=cycle*stance/2;if(t<stance)return {z:half-cycle*t,lift:0};const u=(t-stance)/(1-stance),ease=u*u*(3-2*u);return {z:-half+2*half*ease,lift:.080*Math.sin(Math.PI*u)**2};}
+function solveLeg(z,lift,root){const A=.21,B=Math.hypot(.16,.012),rest=Math.atan2(-.012,.16);let down=.37+root-lift,forward=.012+z;const d=Math.max(.0001,Math.min(A+B-.00001,Math.hypot(down,forward))),dir=Math.atan2(-forward,down),hip=dir-Math.acos(Math.max(-1,Math.min(1,(A*A+d*d-B*B)/(2*A*d)))),knee=Math.acos(Math.max(-1,Math.min(1,(d*d-A*A-B*B)/(2*A*B))))-rest;return [hip,knee,-hip-knee];}
+function buildWalkPose(phase,blend,mode,step,arms,bob){const out={},cycle=2*step/1.25,root=(-.060-Math.max(0,step-.38)*.25+(bob?.010*(1-Math.cos(phase*4*Math.PI)):0))*blend;for(const [side,offset] of [['left',0],['right',.5]]){const t=phase+offset,osc=Math.cos(t*2*Math.PI);let hip,knee,ankle;if(mode==='ik'){const foot=footTrack(t,cycle);[hip,knee,ankle]=solveLeg(foot.z,foot.lift,root/(blend||1));}else{hip=-.47*osc;knee=.65*Math.max(0,-Math.sin(t*2*Math.PI));ankle=-hip-knee;}out[side+'Thigh']=[hip*blend,0,0];out[side+'Shin']=[knee*blend,0,0];out[side+'Foot']=[ankle*blend,0,0];if(arms){out[side+'UpperArm']=[.34*osc*blend,0,0];out[side+'Forearm']=[-(.12+.13*(1-osc))*blend,0,0];out[side+'Hand']=[.035*osc*blend,0,0];}}return {walk:out,root:mode==='ik'?root:(bob?root*.45:0)};}
+function tickGait(dt,moved){gait.actual=dt>0?moved/dt:0;const permitted=opt.monkStyle==='q'&&qMonkOptions.batch!=='merged'&&gait.mode!=='off',distance=gait.preview&&moved===0?gait.speed*dt:moved,active=permitted&&distance>1e-7;if(active)gait.phase=(gait.phase+distance/(2*gait.step))%1;const old=gait.blend;gait.blend=permitted?Math.max(0,Math.min(1,old+(active?1:-1)*dt/(active?.14:.18))):0;if(gait.blend>0){const pose=buildWalkPose(gait.phase,gait.blend,gait.mode,gait.step,gait.arms,gait.bob);gait.pose=pose;gait.root=pose.root;}else{gait.pose=null;gait.root=0;}if(active||old!==gait.blend)dirty=true;}
+function resetGait(){gait.preview=false;gait.phase=0;gait.blend=0;gait.actual=0;gait.pose=null;gait.root=0;gait.heading=Math.PI;const b=photoEl('walkPreview');b.classList.remove('active');b.textContent='原地步态预览：关';dirty=true;}
+
+function rigAnglesFor(active){if(!active)return {};if(!rigOptions.loop)return rigOptions.angles;const t=rigTime*2*Math.PI*.45*rigOptions.speed,u=(1-Math.cos(t))/2;return {Shoulder:-35*u,Elbow:95*u,Wrist:22*u,Hip:-28*u,Knee:65*u,Ankle:-18*u,Head:12*Math.sin(t)};}
+function rigRotation(n,a){if(a.walk)return a.walk[n]||[0,0,0];const d=Math.PI/180;if(n==='head')return [0,(a.Head||0)*d,0];if(n.endsWith('UpperArm'))return [(a.Shoulder||0)*d,0,0];if(n.endsWith('Forearm'))return [-(a.Elbow||0)*d,0,0];if(n.endsWith('Hand'))return [(a.Wrist||0)*d,0,0];if(n.startsWith('left')){if(n.endsWith('Thigh'))return [(a.Hip||0)*d,0,0];if(n.endsWith('Shin'))return [(a.Knee||0)*d,0,0];if(n.endsWith('Foot'))return [(a.Ankle||0)*d,0,0];}return [0,0,0];}
+const rigLocal=new THREE.Object3D(),rigMatrices=rigNames.map(()=>new THREE.Matrix4());
+function rigLocalPosition(n){const p=qPartPivots[n],parent=rigParents[n];return parent?p.map((v,i)=>v-qPartPivots[parent][i]):p;}
+function computeRigMatrices(a){for(const n of rigNames){const i=rigIndex[n];rigLocal.position.set(...rigLocalPosition(n));rigLocal.rotation.set(...rigRotation(n,a));rigLocal.updateMatrix();const parent=rigParents[n];if(parent)rigMatrices[i].multiplyMatrices(rigMatrices[rigIndex[parent]],rigLocal.matrix);else rigMatrices[i].copy(rigLocal.matrix);}return rigMatrices;}
+
+// V6.7.23 ritual poses. Local +Z forward; shared pose, no new bones.
+const ritualLabels={idle:'站立',prayer:'合掌',bow:'礼拜',sit:'静坐',incense:'上香',bell:'敲钟'};
+const ritual={name:'idle',target:'player',speed:1,loop:false,props:true,time:0,weight:0,pose:null,from:null,transition:1,ending:false,strike:false};
+const rI=()=>[1,0,0,0,1,0,0,0,1];
+const rMul=(a,b)=>Array.from({length:9},(_,i)=>[0,1,2].reduce((s,k)=>s+a[Math.floor(i/3)*3+k]*b[k*3+i%3],0));
+const rT=a=>[a[0],a[3],a[6],a[1],a[4],a[7],a[2],a[5],a[8]];
+const rV=(a,v)=>[dot(a.slice(0,3),v),dot(a.slice(3,6),v),dot(a.slice(6,9),v)];
+function rEuler(x=0,y=0,z=0){const a=Math.cos(x),b=Math.sin(x),c=Math.cos(y),d=Math.sin(y),e=Math.cos(z),f=Math.sin(z);return [c*e,-c*f,d,a*f+b*e*d,a*e-b*f*d,-b*c,b*f-a*e*d,b*e+a*f*d,a*c];}
+function rAngles(m){const y=Math.asin(Math.max(-1,Math.min(1,m[2])));return Math.abs(m[2])<.9999999?[Math.atan2(-m[5],m[8]),y,Math.atan2(-m[1],m[0])]:[Math.atan2(m[7],m[4]),y,0];}
+function rAlign(a,b){a=norm(a);b=norm(b);let v=cross(a,b),c=dot(a,b),s=Math.hypot(...v);if(s<1e-8){if(c>0)return rI();v=norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0]));s=0;c=-1;}else v=mulv(v,1/s);const [x,y,z]=v,k=1-c;return [c+x*x*k,x*y*k-z*s,x*z*k+y*s,y*x*k+z*s,c+y*y*k,y*z*k-x*s,z*x*k-y*s,z*y*k+x*s,c+z*z*k];}
+// Analytic two-link target, bend pole in the parent's coordinate frame.
+function ritualChain(out,n1,n2,n3,target,pole,endRot,parentRot=rI(),parentPivot=qPartPivots.torso,root=0){
+ const base=qPartPivots[n1],a=sub(qPartPivots[n2],base),b=sub(qPartPivots[n3],qPartPivots[n2]),A=Math.hypot(...a),B=Math.hypot(...b);
+ const inv=rT(parentRot),localTarget=add(parentPivot,rV(inv,sub(target,add(parentPivot,[0,root,0])))),v=sub(localTarget,base),len=Math.hypot(...v),d=Math.max(Math.abs(A-B)+.0001,Math.min(A+B-.0001,len)),u=norm(v),p=rV(inv,pole);let side=norm(sub(p,mulv(u,dot(p,u))));if(Math.hypot(...side)<.001)side=norm(cross(u,[0,0,1]));const k=(A*A+d*d-B*B)/(2*d),h=Math.sqrt(Math.max(0,A*A-k*k)),first=add(mulv(u,k),mulv(side,h)),second=sub(mulv(u,d),first),q1=rAlign(a,first),q2=rAlign(b,rV(rT(q1),second));out[n1]=rAngles(q1);out[n2]=rAngles(q2);out[n3]=rAngles(rMul(rT(rMul(parentRot,rMul(q1,q2))),endRot));
+}
+const smoothR=x=>{x=clamp01(x);return x*x*(3-2*x);};
+function ritualSample(name,t){const out={},pi=Math.PI;let lean=0,root=0,raise=0,strike=0;if(name==='idle')return {walk:out,root};
+ if(name==='bow'){lean=.65*smoothR(t/.95)*(1-smoothR((t-1.55)/1.05));root=-.095*(lean/.65);}
+ if(name==='sit')root=-.345;
+ if(name==='incense')raise=smoothR(t/.9)*(1-smoothR((t-1.45)/1.1));
+ if(name==='bell')strike=smoothR(t/.65)*(1-smoothR((t-.85)/.55));
+ const torso=rEuler(lean),pivot=qPartPivots.torso;out.torso=[lean,0,0];out.head=[name==='bow'?lean*.18:name==='sit'?.14:name==='incense'?.08:0,0,0];
+ const bodyPoint=p=>add(add(pivot,[0,root,0]),rV(torso,sub(p,pivot)));
+ for(const [side,s] of [['left',-1],['right',1]]){const n=k=>side+k;let wrist,hand,pole;
+  if(name==='sit'){wrist=[s*.106,.515,.155];hand=rEuler(-pi/2,0,-s*.90);pole=[s*.72,-.12,.10];}
+  else if(name==='prayer'||name==='bow'){wrist=[s*.037,.875,.245];hand=rEuler(0,s*pi/2,pi);pole=[s*1.02,-.92,.18];}
+  else if(name==='bell'){wrist=s>0?[.22,.79+.035*strike,.19+.17*strike]:[-.28,.62,.09];hand=rEuler(-.15,0,0);pole=[s,-1,.12];}
+  else {wrist=[s*.040,.94+.12*raise,.245+.055*raise];hand=rEuler(0,s*pi/2,pi);pole=[s,-1,.12];}
+  ritualChain(out,n('UpperArm'),n('Forearm'),n('Hand'),bodyPoint(wrist),rV(torso,pole),rMul(torso,hand),torso,pivot,root);
+  const sitting=name==='sit',foot=sitting?[-s*.055,.09,s>0?.08:.19]:[s*.145,.09,.012];
+  ritualChain(out,n('Thigh'),n('Shin'),n('Foot'),foot,sitting?[s*2.5,0,.7]:[s*.10,0,1],rEuler(0,sitting?-s*.95:0,0),torso,pivot,root);
+ }
+ return {walk:out,root,sitRobe:name==='sit'?1:0};
+}
+function ritualMix(a,b,w){const out={};for(const n of rigNames){const x=a?.walk[n]||[0,0,0],y=b?.walk[n]||[0,0,0];out[n]=x.map((v,i)=>v+wrapAngle(y[i]-v)*w);}return {walk:out,root:(a?.root||0)+((b?.root||0)-(a?.root||0))*w,sitRobe:(a?.sitRobe||0)+((b?.sitRobe||0)-(a?.sitRobe||0))*w};}
+function createQMonkGeometry(){
+ const quality={low:[8,5],medium:[12,8],high:[20,12]}[qMonkOptions.detail], [segments,rings]=quality;
+ const parts=Object.fromEntries(Object.entries(qPartPivots).map(([name,pivot])=>[name,{name,pivot,items:[]} ]));
+ const skin=0xe2ad89,skinLight=0xf3c5a4,skinShade=0xd89778,robe=0xa64626,fold=0x833419,band=0xd78332,edge=0xefad51,dark=0x38231b;
+ const addGeo=(part,g,color)=>parts[part].items.push({g,color});
+ const ell=(part,center,scale,color,s=segments,r=rings,rot=0)=>{const g=new THREE.SphereGeometry(1,s,r);g.scale(...scale);if(rot)g.rotateZ(rot);g.translate(...center);addGeo(part,g,color);};
+ const tube=(part,points,r,color,steps=6,sides=5)=>{const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));addGeo(part,new THREE.TubeGeometry(curve,steps,r,sides,false),color);};
+ const profile=[[.36,.30],[.39,.35],[.53,.325],[.70,.29],[.88,.265],[1.00,.235],[1.06,.17],[1.085,.10]];
+ const lathe=(part,p,color)=>{const g=new THREE.LatheGeometry(p.map(([y,r])=>new THREE.Vector2(r,y)),segments);g.scale(1,1,.73);addGeo(part,g,color);};
+ // Closed hem, rounded robe and a narrow neck; the feet, legs and arms remain separate.
+ lathe('torso',[[.36,0],...profile,[1.085,0]],robe);
+ ell('torso',[0,1.075,0],[.115,.105,.105],skin);
+ const surface=(xx,y)=>{let r=profile[0][1];for(let i=1;i<profile.length;i++){const [a,b]=profile[i-1],[c,d]=profile[i];if(y>=a&&y<=c){r=b+(d-b)*(y-a)/(c-a);break;}}return .73*Math.sqrt(Math.max(.0004,r*r-xx*xx));};
+ // Broad diagonal wrap lies just above robe surface, including the rear side.
+ function wrap(sign){const p=[],idx=[],rows=quality[0];for(let i=0;i<=rows;i++){const t=i/rows,y=1.035-.60*t,xx=-.125+.325*t,w=.085+.018*Math.sin(Math.PI*t);for(const s of [-1,1]){const a=xx+s*w/2;p.push(a,y,sign*(surface(a,y)+.012));}if(i<rows){const a=i*2;if(sign>0)idx.push(a,a+2,a+1,a+1,a+2,a+3);else idx.push(a,a+1,a+2,a+1,a+3,a+2);}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();addGeo('torso',g,band);}
+ wrap(1);wrap(-1);
+ if(qMonkOptions.folds){
+   lathe('torso',[[.385,.349],[.405,.350],[.418,.346]],fold);
+   for(const sign of [-1,1]){for(const [xx,delta] of [[-.19,.03],[-.075,.015],[.13,-.025]]){const pts=[.44,.55,.68].map((y,i)=>{const a=xx+delta*i;return [a,y,sign*(surface(a,y)+.009)];});tube('torso',pts,.008,fold,4,4);}const pts=Array.from({length:7},(_,i)=>{const t=i/6,y=1.035-.60*t,a=-.125+.325*t-.048;return [a,y,sign*(surface(a,y)+.015)];});tube('torso',pts,.009,edge,6,4);}
+ }
+ // Rounded chibi head; face graphics conform to the head rather than floating eyeballs.
+ const headY=1.275,headX=.363,headH=.337,headZ=.305;
+ ell('head',[0,headY,0],[headX,headH,headZ],skinLight,Math.max(segments,16),Math.max(rings,12));
+ const faceZ=(x,y)=>headZ*Math.sqrt(Math.max(.001,1-(x/headX)**2-((y-headY)/headH)**2));
+ // Project colored discs and curved bands onto the head. A small lift clears the faceted surface.
+ function faceBand(cx,cy,rx,lo,hi,color,lift=.003,steps=16){const p=[],idx=[],rows=4;for(let i=0;i<=steps;i++){const t=-1+2*i/steps,x=cx+rx*t,L=lo(t),H=hi(t);for(let j=0;j<=rows;j++){const y=cy+L+(H-L)*j/rows;p.push(x,y,faceZ(x,y)+lift);}if(i<steps)for(let j=0;j<rows;j++){const k=i*(rows+1)+j,n=k+rows+1;idx.push(k,n,k+1,k+1,n,n+1);}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();addGeo('head',g,color);}
+ const disc=(x,y,rx,ry,c,lift=.003)=>faceBand(x,y,rx,t=>-ry*Math.sqrt(Math.max(0,1-t*t)),t=>ry*Math.sqrt(Math.max(0,1-t*t)),c,lift);
+ for(const side of [-1,1]){ell('head',[side*.348,1.235,.005],[.077,.098,.070],skinLight,12,8);if(qMonkOptions.face)ell('head',[side*.379,1.235,.047],[.032,.054,.020],skinShade,8,6);}
+ if(qMonkOptions.face){
+   for(const side of [-1,1]){
+     const x=side*.139;
+     // Tapered, gently arched eyebrows.
+     faceBand(x,1.421,.061,t=>.018*(1-t*t),t=>.018*(1-t*t)+.021*Math.sqrt(Math.max(0,1-t*t)),dark,.007);
+     if(qMonkOptions.expression==='smile'){
+       // Closed smiling eyes: arched stroke with softly tapered ends.
+       faceBand(x,1.275,.076,t=>.036*(1-t*t),t=>.036*(1-t*t)+.023*Math.sqrt(Math.max(0,1-t*t)),dark,.007);
+     }else{
+       disc(x,1.300,.078,.084,dark,.007);disc(x,1.297,.068,.073,0xfff5e9,.010);
+       disc(x-side*.005,1.295,.048,.059,0x92502c,.013);disc(x-side*.005,1.295,.031,.043,0x38231b,.016);
+       disc(x-side*.005-.015,1.319,.014,.016,0xffffff,.019);disc(x-side*.005+.018,1.279,.006,.007,0xffe9cf,.019);
+     }
+   }
+   ell('head',[0,1.218,faceZ(0,1.218)+.006],[.043,.032,.032],skin,10,7);
+   // A single smiling mouth silhouette, with a small tongue and upper teeth.
+   faceBand(0,1.135,.068,t=>-.043*Math.sqrt(Math.max(0,1-t*t)),t=>.015*t*t,dark,.009);
+   faceBand(0,1.133,.053,t=>-.009*Math.sqrt(Math.max(0,1-t*t)),t=>.011*t*t,0xffeee1,.013);
+   disc(0,1.106,.032,.010,0xd98377,.013);
+ }
+ // Contoured arm/leg profiles: thicker upper arm, narrower elbow/wrist, flattened hands.
+ const limb=(name,a,b,profile,color)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),axis=new THREE.Vector3().subVectors(A,B),len=axis.length();const g=new THREE.LatheGeometry(profile.map(([t,r])=>new THREE.Vector2(r,t*len)),segments);g.rotateZ(0);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize()));g.translate(...b);addGeo(name,g,color);};
+ if(qMonkOptions.limbs){for(const [side,s] of [['left',-1],['right',1]]){const N=k=>side+k,P=k=>qPartPivots[N(k)];
+   limb(N('UpperArm'),P('UpperArm'),P('Forearm'),[[-.08,.055],[0,.070],[.25,.092],[.65,.105],[.90,.109],[1.22,.045],[1.27,0]],s<0?robe:skin);
+   if(s<0)limb(N('UpperArm'),P('UpperArm'),P('Forearm'),[[.11,.080],[.16,.092],[.24,.095],[.26,.092]],band);
+   ell(N('Forearm'),P('Forearm'),[.071,.073,.070],skin,segments,rings);
+   limb(N('Forearm'),P('Forearm'),P('Hand'),[[-.08,.038],[0,.047],[.22,.057],[.60,.079],[.88,.073],[1.06,.062],[1.10,0]],skin);
+   // One closed, continuous mitten-like hand per wrist. No separate fingers or thumb blobs.
+   const handGeo=new THREE.LatheGeometry([[-.132,0],[-.127,.026],[-.114,.046],[-.091,.057],[-.063,.059],[-.033,.052],[-.005,.043],[.014,.034],[.020,0]].map(([y,r])=>new THREE.Vector2(r,y)),segments);
+   handGeo.scale(1,1,.62);handGeo.translate(...P('Hand'));addGeo(N('Hand'),handGeo,skinLight);
+   limb(N('Thigh'),P('Thigh'),P('Shin'),[[-.10,.078],[0,.087],[.45,.105],[.90,.115],[1.15,.095],[1.23,0]],fold);
+   ell(N('Shin'),P('Shin'),[.084,.085,.085],skin,segments,rings);
+   limb(N('Shin'),P('Shin'),P('Foot'),[[-.09,.054],[0,.062],[.35,.073],[.70,.089],[1.05,.082],[1.15,0]],skin);
+   ell(N('Foot'),[s*.145,.075,.067],[.105,.075,.163],skinLight,segments,rings);
+ }}
+ return parts;
+}
+function mergeQGeometry(parts,pivot=[0,0,0]){
+ const pos=[],normals=[],colors=[],indices=[];let offset=0;
+ for(const part of parts)for(const {g,color} of part.items){const p=g.attributes.position,n=g.attributes.normal,c=new THREE.Color(color);for(let i=0;i<p.count;i++){pos.push(p.getX(i)-pivot[0],p.getY(i)-pivot[1],p.getZ(i)-pivot[2]);normals.push(n.getX(i),n.getY(i),n.getZ(i));colors.push(c.r,c.g,c.b);}if(g.index){for(let i=0;i<g.index.count;i++)indices.push(offset+g.index.getX(i));}else{for(let i=0;i<p.count;i++)indices.push(offset+i);}offset+=p.count;}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeBoundingSphere();return g;
+}
+function buildSkinGeometry(parts){const g=mergeQGeometry(Object.values(parts)),p=g.attributes.position,ids=[],weights=[];let i=0;
+ for(const part of Object.values(parts))for(const {g:piece} of part.items)for(let k=0;k<piece.attributes.position.count;k++,i++){
+ let a=rigIndex[part.name],b=a,w=1;const match=part.name.match(/^(left|right)(UpperArm|Forearm|Thigh|Shin)$/);if(match&&rigOptions.blend>0){const [_,side,kind]=match,arm=kind==='UpperArm'||kind==='Forearm',upper=side+(arm?'UpperArm':'Thigh'),lower=side+(arm?'Forearm':'Shin');const joint=qPartPivots[lower],dy=p.getY(i)-joint[1];let t=THREE.MathUtils.clamp(.5+dy/(2*rigOptions.blend),0,1);t=t*t*(3-2*t);a=rigIndex[upper];b=rigIndex[lower];w=t;}
+ ids.push(a,b,0,0);weights.push(w,1-w,0,0);}
+ g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));return g;}
+function buildSkinGroup(parts,capacity){const geometry=buildSkinGeometry(parts),meshes=[];for(let i=0;i<capacity;i++){const m=new THREE.SkinnedMesh(geometry,qMonkMat),bones=rigNames.map(n=>{const b=new THREE.Bone();b.name=n;b.position.set(...rigLocalPosition(n));return b;});for(const n of rigNames){const b=bones[rigIndex[n]],parent=rigParents[n];if(parent)bones[rigIndex[parent]].add(b);else m.add(b);}m.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));m.name='QMonk/Skin/'+i;m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;m.visible=false;scene.add(m);meshes.push(m);}return {meshes,geometry,count:geometry.index.count,capacity,q:true,skin:true,values:[],activeCount:0,torsoVertexCount:parts.torso.items.reduce((sum,{g})=>sum+g.attributes.position.count,0)};}
+function buildQMonkGroup(parts,capacity){
+ qMonkMat??=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0});
+ if(qMonkOptions.batch==='skin')return buildSkinGroup(parts,capacity);
+ const lists=qMonkOptions.batch==='merged'?[{name:'merged',pivot:[0,0,0],parts:Object.values(parts)}]:Object.values(parts).filter(p=>p.items.length).map(p=>({name:p.name,pivot:p.pivot,parts:[p]}));
+ const meshes=[];let triangles=0;for(const p of lists){const g=mergeQGeometry(p.parts,p.pivot);const m=new THREE.InstancedMesh(g,qMonkMat,capacity);m.name='QMonk/'+p.name;m.userData.rigName=p.name;m.userData.pivot=p.pivot.slice();m.userData.partMatrix=new THREE.Matrix4().makeTranslation(...p.pivot);m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.castShadow=true;m.receiveShadow=true;scene.add(m);meshes.push(m);triangles+=g.index.count/3;}
+ return {meshes,count:triangles*3,instanced:true,values:[],q:true,capacity};
+}
+// Pose-specific robe tailoring: deform only the torso geometry below the waist.
+// Each player/crowd group owns its geometry; a shared pose needs only one update per group.
+function updateSittingRobe(group,weight){
+ const level=Math.round(Math.max(0,Math.min(1.25,weight*robeStrength))*32),w=level/32, mode=oldRobeMode?1:0, key=level+":"+mode;
+ if(group.robeLevel===key)return;
+ const torso=group.skin?null:group.meshes.find(m=>m.userData.rigName==='torso');
+ const g=group.skin?group.geometry:torso?.geometry;if(!g)return;
+ const p=g.attributes.position,n=g.attributes.normal,offset=group.skin?0:qPartPivots.torso[1],count=group.skin?group.torsoVertexCount:p.count;
+ if(!group.robeRest)group.robeRest={p:p.array.slice(0,count*3),n:n.array.slice(0,count*3)};
+ const rest=group.robeRest;
+ for(let i=0;i<count;i++){
+  const j=i*3,x=rest.p[j],y=rest.p[j+1]+offset,z=rest.p[j+2],nx=rest.n[j],ny=rest.n[j+1],nz=rest.n[j+2];
+  const span=.48,shorten=.18,shrinkX=.32,shrinkZ=.38;
+  const t=Math.max(0,Math.min(1,(y-.36)/span)),f=w*(1-t*t*(3-2*t)),df=-w*6*t*(1-t)/span;
+  if(mode){ // Previous all-around contraction, comparison only.
+   const a=1-shrinkX*f,b=1-shrinkZ*f,dy=1+shorten*df;
+   p.setXYZ(i,x*a,y+shorten*f-offset,z*b);
+   const X=nx/a,Z=nz/b,Y=(ny+shrinkX*df*x*X+shrinkZ*df*z*Z)/dy,L=Math.hypot(X,Y,Z)||1;
+   n.setXYZ(i,X/L,Y/L,Z/L);continue;
+  }
+  // Local +Z is front. Back half and outer sides retain their rest shape.
+  if(z<=0||Math.abs(x)>=.30||f===0){p.setXYZ(i,x,y-offset,z);n.setXYZ(i,nx,ny,nz);continue;}
+  const sz=clamp01(z/.22),sx=clamp01((.30-Math.abs(x))/.22);
+  const front=sz*sz*(3-2*sz),center=sx*sx*(3-2*sx),mask=front*center;
+  const mx=-Math.sign(x)*6*sx*(1-sx)/.22*front,mz=6*sz*(1-sz)/.22*center;
+  const lift=.12,pull=.42,F=f*mask;
+  p.setXYZ(i,x,y+lift*F-offset,z*(1-pull*F));
+  // Inverse-transpose of the local deformation Jacobian keeps lighting continuous.
+  const A=lift*f*mx,B=1+lift*df*mask,C=lift*f*mz;
+  const D=-pull*z*f*mx,E=-pull*z*df*mask,G=1-pull*f*(mask+z*mz);
+  const det=B*G-C*E,Y=(G*ny-E*nz)/det,Z=(B*nz-C*ny)/det,X=nx-A*Y-D*Z,L=Math.hypot(X,Y,Z)||1;
+  n.setXYZ(i,X/L,Y/L,Z/L);
+ }
+ p.needsUpdate=true;n.needsUpdate=true;group.robeLevel=key;
+}
+const qWorldMatrix=new THREE.Matrix4();
+function setQInstances(group,v,eye,bow=0){const isPlayer=group===ownMesh,active=isPlayer||rigOptions.target==='all',ritualPose=(isPlayer||ritual.target==='all')&&qMonkOptions.batch!=='merged'?ritual.pose:null,angles=isPlayer&&gait.pose?gait.pose:ritualPose||rigAnglesFor(active),root=isPlayer&&gait.pose?gait.root:ritualPose?.root||0,poseKey=JSON.stringify(angles),stamp=[qMonkOptions.facing,qMonkOptions.facing==='camera'?eye.map(n=>Math.round(n*2)).join('|'):'',isPlayer?gait.heading:cfg.layout,bow.toFixed(3),poseKey,root,robeStrength,oldRobeMode].join('|');if(group.values===v&&group.stamp===stamp)return;group.values=v;group.stamp=stamp;const count=Math.min(group.capacity,v.length/4);group.activeCount=count;
+ updateSittingRobe(group,isPlayer&&gait.pose?0:ritualPose?.sitRobe||0);
+ if(group.skin){for(let i=0;i<group.meshes.length;i++){const m=group.meshes[i];m.visible=i<count;if(!m.visible)continue;const k=i*4,x=v[k],y=v[k+1],z=v[k+2],sc=v[k+3];m.position.set(x,y+root*sc,z);m.rotation.set(-bow*.75,faceHeading(x,z,eye,isPlayer),0,'YXZ');m.scale.setScalar(sc);for(const n of rigNames)m.skeleton.bones[rigIndex[n]].rotation.set(...rigRotation(n,angles));}return;}
+ const transforms=computeRigMatrices(angles);for(const m of group.meshes)m.count=count;for(let i=0;i<count;i++){const k=i*4,x=v[k],y=v[k+1],z=v[k+2],sc=v[k+3];dummy.position.set(x,y+root*sc,z);dummy.rotation.set(-bow*.75,faceHeading(x,z,eye,isPlayer),0,'YXZ');dummy.scale.setScalar(sc);dummy.updateMatrix();for(const m of group.meshes){qWorldMatrix.multiplyMatrices(dummy.matrix,m.userData.rigName==='merged'?m.userData.partMatrix:transforms[rigIndex[m.userData.rigName]]);m.setMatrixAt(i,qWorldMatrix);}}for(const m of group.meshes)m.instanceMatrix.needsUpdate=true;}
+let ritualPropGroup=null,incenseProp=null,bellProp=null,malletProp=null,bellBody=null;
+function ensureRitualProps(){if(ritualPropGroup)return;ritualPropGroup=new THREE.Group();ritualPropGroup.name='Temporary ritual preview props';scene.add(ritualPropGroup);const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8});const wood=mat(0x795032),bronze=mat(0x98703c),ash=mat(0x5e3824),tip=new THREE.MeshBasicMaterial({color:0xff8a35});const mesh=(parent,g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;};incenseProp=new THREE.Group();ritualPropGroup.add(incenseProp);for(const x of [-.017,0,.017]){mesh(incenseProp,new THREE.CylinderGeometry(.004,.004,.24,6),ash,x,.12,0);mesh(incenseProp,new THREE.SphereGeometry(.008,6,4),tip,x,.245,0);}bellProp=new THREE.Group();ritualPropGroup.add(bellProp);bellProp.position.set(.22,0,.65);for(const x of [-.22,.22])mesh(bellProp,new THREE.BoxGeometry(.055,1.03,.065),wood,x,.515,0);mesh(bellProp,new THREE.BoxGeometry(.5,.07,.085),wood,0,1.04,0);bellBody=new THREE.Group();bellBody.position.y=.99;bellProp.add(bellBody);const profile=[[0,.0],[.045,0],[.085,-.045],[.11,-.14],[.145,-.22],[.16,-.245],[.145,-.255]];mesh(bellBody,new THREE.LatheGeometry(profile.slice().reverse().map(([r,y])=>new THREE.Vector2(r,y)),20),bronze,0,0,0);malletProp=new THREE.Group();ritualPropGroup.add(malletProp);mesh(malletProp,new THREE.CylinderGeometry(.022,.022,.23,8),wood,0,0,.08).rotation.x=Math.PI/2;mesh(malletProp,new THREE.SphereGeometry(.035,8,6),wood,0,0,.20);}
+function updateRitualProps(){const show=ritual.props&&ritual.pose&&(ritual.name==='incense'||ritual.name==='bell')&&opt.monkStyle==='q'&&qMonkOptions.batch!=='merged'&&qMonkOptions.limbs;if(!show){if(ritualPropGroup)ritualPropGroup.visible=false;return;}ensureRitualProps();ritualPropGroup.visible=true;ritualPropGroup.position.set(me.x,me.y,me.z);ritualPropGroup.rotation.y=faceHeading(me.x,me.z,[camera.position.x,camera.position.y,camera.position.z],true);ritualPropGroup.scale.setScalar(1.25);const transforms=computeRigMatrices(ritual.pose),p=n=>new THREE.Vector3().setFromMatrixPosition(transforms[rigIndex[n]]);const l=p('leftHand'),r=p('rightHand');incenseProp.visible=ritual.name==='incense';bellProp.visible=malletProp.visible=ritual.name==='bell';incenseProp.position.copy(l.add(r).multiplyScalar(.5));incenseProp.position.y+=ritual.pose.root+.06;malletProp.position.copy(r);malletProp.position.y+=ritual.pose.root-.035;bellBody.rotation.x=ritual.time>=.65?.10*Math.sin((ritual.time-.65)*18)*Math.exp(-(ritual.time-.65)*3):0;}
+
+
+qMonkOptions.facing='fixed'; ritual.props=false; let action='sit',actionTime=0,transition=1,from={walk:{},root:0},pose=ritualSample('sit',0),angle=.28,pitch=.12,distance=2.8,focus=.72,drag=null;const values=[0,0,0,1.25];
+function rebuild(){if(ownMesh){for(const m of ownMesh.meshes){scene.remove(m);if(m.isSkinnedMesh)m.skeleton.dispose();else m.dispose?.();}if(ownMesh.skin)ownMesh.geometry.dispose();else for(const m of ownMesh.meshes)m.geometry.dispose();}const parts=createQMonkGeometry();ownMesh=buildQMonkGroup(parts,1);for(const p of Object.values(parts))for(const {g} of p.items)g.dispose();}
+rebuild();function selectAction(name){from=pose||{walk:{},root:0};action=name;actionTime=0;transition=0;ritual.name=name;document.querySelectorAll('[data-action]').forEach(b=>b.classList.toggle('active',b.dataset.action===name));}
+for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>selectAction(b.dataset.action);for(const b of document.querySelectorAll('[data-angle]'))b.onclick=()=>{angle=+b.dataset.angle;};$('robe').oninput=e=>{oldRobeMode=false;robeStrength=+e.target.value/100;$('robeValue').textContent=e.target.value+'%';};$('oldRobe').onclick=()=>{oldRobeMode=true;robeStrength=1;$('robe').value=100;$('robeValue').textContent='整圈对照';};$('newRobe').onclick=()=>{oldRobeMode=false;robeStrength=1;$('robe').value=100;$('robeValue').textContent='100%';};for(const id of ['expression','detail','batch'])$(id).onchange=e=>{qMonkOptions[id]=e.target.value;rebuild();};$('speed').onchange=e=>ritual.speed=+e.target.value;$('loop').onclick=()=>{ritual.loop=!ritual.loop;$('loop').textContent='循环：'+(ritual.loop?'开':'关');$('loop').classList.toggle('active',ritual.loop);};$('props').onclick=()=>{ritual.props=!ritual.props;$('props').textContent='道具：'+(ritual.props?'开':'关');$('props').classList.toggle('active',ritual.props);};$('toggle').onclick=()=>{$('panel').hidden=!$('panel').hidden;$('toggle').textContent=$('panel').hidden?'显示设置':'隐藏设置';};
+const canvas=$('c');canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(!drag)return;angle-=(e.clientX-drag[0])*.009;pitch=Math.max(-.28,Math.min(1.1,pitch+(e.clientY-drag[1])*.009));drag=[e.clientX,e.clientY];};canvas.onpointerup=canvas.onpointercancel=()=>drag=null;canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(1.5,Math.min(7,distance*Math.exp(e.deltaY*.001)));},{passive:false});function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/Math.max(1,innerHeight);camera.updateProjectionMatrix();}window.addEventListener('resize',resize);resize();
+let last=performance.now(),sampleStart=last,frames=0;const duration={bow:2.75,incense:2.8,bell:1.8};function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;actionTime+=dt*ritual.speed;transition=Math.min(1,transition+dt/.32);const L=duration[action];if(L&&actionTime>=L){if(ritual.loop)actionTime%=L;else selectAction('idle');}const sample=action==='walk'?buildWalkPose((actionTime*1.4/(2*.38))%1,1,'ik',.38,true,true):ritualSample(action,actionTime);pose=ritualMix(from,sample,smoothR(transition));ritual.pose=pose;ritual.time=actionTime;focus+=( (action==='sit'?.74:1.02)-focus)*Math.min(1,dt*8);camera.position.set(distance*Math.cos(pitch)*Math.sin(angle),focus+distance*Math.sin(pitch),distance*Math.cos(pitch)*Math.cos(angle));camera.lookAt(0,focus,0);setQInstances(ownMesh,values,camera.position.toArray());updateRitualProps();renderer.render(scene,camera);frames++;if(now-sampleStart>=500){$('stats').textContent=`FPS ${(frames*1000/(now-sampleStart)).toFixed(1)} · 绘制 ${renderer.info.render.calls} 次\n人物 ${(ownMesh.count/3).toLocaleString()} 三角面 · ${rigNames.length} 关节\n仅独立人物场景 · ${oldRobeMode?'上版衣摆':Math.round(robeStrength*100)+'% 新版衣摆'}`;frames=0;sampleStart=now;}requestAnimationFrame(frame);}requestAnimationFrame(frame);
+window.monkLab={ritualSample,rigNames,qPartPivots,options:qMonkOptions,selectAction,info:()=>({action,robeStrength,oldRobeMode,triangles:ownMesh.count/3,drawCalls:renderer.info.render.calls})};
+</script></body></html>
