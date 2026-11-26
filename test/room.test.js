@@ -31,7 +31,7 @@ test('入座、满员、无效 token', () => {
   const seats = new Set();
   for (let i = 0; i < SEATS; i++) { const r = room.join(tok(i)); assert.ok(r.person); seats.add(r.person.seat); }
   assert.equal(seats.size, SEATS);
-  assert.equal(room.join(tok(999)).error, 'full');
+  assert.equal(room.join(tok(SEATS + 1)).error, 'full');
 });
 
 test('宽限期内重连：同一个座位、静坐状态保留；过期才离开', () => {

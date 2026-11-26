@@ -14,7 +14,7 @@ const NAME = { incense: '上香', bell: '敲钟', worship: '礼拜', gassho: '�
 export const SETTINGS = [
   // ---------- 人数 ----------
   row('seats', 'int', SEATS, 1, '同时在寺最多人数（蒲团数）', { group: '人数', unit: '人', browser: true,
-    note: '改小时已经在寺里的人留着，离开后不再补人；超过 256 人时随机名字会重复；人多会多花流量' }),
+    note: '改小时已经在寺里的人留着，离开后不再补人；超过 1,024 人时随机名字会重复；人多会多花流量' }),
   row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个' }),
   // ---------- 寺院 ----------
   row('courts', 'int', COURTS, 0, '院落数（每座一间讲堂）', { group: '寺院', unit: '座', browser: true,

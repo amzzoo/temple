@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start, ipKey, safeSend, BUFFER_LIMIT } from '../server/main.js';
-import { PROTOCOL, WORLD, setWorld } from '../shared/rules.js';
+import { PROTOCOL, WORLD, setWorld, SEATS } from '../shared/rules.js';
 import { COURTS } from '../shared/world.js';
 import { decode } from '../shared/wire.js';
 
@@ -299,7 +299,7 @@ test('/health：事件循环延迟、每秒收发消息数、发出字节数、�
     assert.ok(h.memMB.rss > 0 && h.memMB.heap > 0);
     assert.equal(h.slowKickedTotal, 0);
     assert.equal(h.connections, 1);
-    assert.equal(h.seats, 50); // 不是压测模式，座位就是规则的 50
+    assert.equal(h.seats, SEATS); // 不是压测模式，座位就是规则的默认值
     assert.equal(h.loadtest, false);
     a.ws.close();
   } finally { await s.stop(); port = saved; }
@@ -309,7 +309,7 @@ test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时�
   const dir = tmp('js-s-');
   const plain = start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, LOADTEST_SEATS: '60' });
   await new Promise((r) => plain.server.once('listening', r));
-  assert.equal(plain.room.seats, 50); // 没有 LOADTEST=1：LOADTEST_SEATS 不起作用
+  assert.equal(plain.room.seats, SEATS); // 没有 LOADTEST=1：LOADTEST_SEATS 不起作用
   await plain.stop();
   const before = fs.readdirSync(dir).map((n) => n + ':' + fs.statSync(path.join(dir, n)).mtimeMs).sort();
 
@@ -329,7 +329,7 @@ test('压测模式：只有 LOADTEST=1 才放宽座位数；存档写进临时�
 
   assert.throws(() => start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', LOADTEST: '1', ALLOWED_ORIGINS: 'https://a.example' }), /ALLOWED_ORIGINS/);
   for (const HOST of ['0.0.0.0', '::', '192.168.1.5']) assert.throws(() => start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST, LOADTEST: '1' }), /只能监听本机/, HOST);
-  assert.equal(app.room.seats, 50);
+  assert.equal(app.room.seats, SEATS);
 });
 
 test('IP 计数：IPv6 按 /64 网段合并', () => {
