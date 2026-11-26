@@ -49,6 +49,8 @@ export function createScene3D(cv, opts) {
   scene.background = new THREE.Color(COL.sky);
   scene.fog = new THREE.Fog(COL.sky, ...DISTANT_MIST);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, DISTANT_MIST[1] + 20);
+  const viewProjection=new THREE.Matrix4();
+  const wallView={frustum:new THREE.Frustum(),fov:camera.fov,screenH:1};
   const hemi = new THREE.HemisphereLight(0xeef2f6, 0x5b5346, 1.6); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.4); sun.position.set(-12, 20, 10); scene.add(sun);
   const mobile = lowPower || matchMedia('(pointer: coarse)').matches;
@@ -78,7 +80,7 @@ export function createScene3D(cv, opts) {
   const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
   const effects = createEffects(scene, WORLD, mobile,
-    ground, renderer.capabilities.getMaxAnisotropy()); // 每个障碍画在它的占地上
+    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside); // 每个障碍画在它的占地上
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
   let lastSkyH = -1, lastWeather = null, palette;
@@ -226,8 +228,11 @@ export function createScene3D(cv, opts) {
       a.line.material.opacity = 0.9 * (1 - k);
     }
     placeCamera();
+    camera.updateMatrixWorld();
+    wallView.screenH=H*renderer.getPixelRatio();
+    wallView.frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const shadowPositions=live?[...S.people.values()].filter(p=>!p.leaving&&!p.away).map(p=>posAt(p,Date.now())):[];
-    effects.update(camera.position,shadowPositions,focus);
+    effects.update(camera.position,shadowPositions,focus,wallView);
   }
   let last = 0;
   function frame(tms) {

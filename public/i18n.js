@@ -188,7 +188,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -215,7 +215,8 @@ const effectWords={
     "过滤倍率",
     "图片贴图",
     "近处的暖灯",
-    "近处的日光投影"
+    "近处的日光投影",
+    "远处地形与树林"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -242,7 +243,8 @@ const effectWords={
     "過濾倍率",
     "圖片貼圖",
     "近處的暖燈",
-    "近處的日光投影"
+    "近處的日光投影",
+    "遠處地形與樹林"
   ],
   "en": [
     "Visual effects",
@@ -269,7 +271,8 @@ const effectWords={
     "Filtering level",
     "Image textures",
     "Nearby warm lamps",
-    "Nearby sunlight shadows"
+    "Nearby sunlight shadows",
+    "Distant terrain and groves"
   ],
   "ja": [
     "画面効果",
@@ -296,7 +299,8 @@ const effectWords={
     "フィルター倍率",
     "画像テクスチャ",
     "近くの灯明",
-    "近くの日差しの影"
+    "近くの日差しの影",
+    "遠景の地形と林"
   ],
   "ko": [
     "화면 효과",
@@ -323,7 +327,8 @@ const effectWords={
     "필터링 배율",
     "이미지 텍스처",
     "가까운 따뜻한 등불",
-    "가까운 햇빛 그림자"
+    "가까운 햇빛 그림자",
+    "멀리 보이는 지형과 숲"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -350,7 +355,8 @@ const effectWords={
     "Mức lọc",
     "Hoạ tiết từ ảnh",
     "Đèn ấm ở gần",
-    "Bóng nắng ở gần"
+    "Bóng nắng ở gần",
+    "Địa hình và rừng cây ở xa"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -377,7 +383,8 @@ const effectWords={
     "ระดับการกรอง",
     "พื้นผิวจากภาพ",
     "แสงประทีปใกล้ตัว",
-    "เงาแดดใกล้ตัว"
+    "เงาแดดใกล้ตัว",
+    "ภูมิประเทศและแนวไม้ระยะไกล"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});

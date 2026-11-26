@@ -15,6 +15,7 @@ export const EFFECTS = [
   ['photo','fx_photo'],
   ['lamps','fx_lamps','strength',0,2,0.1,1],
   ['sunShadows','fx_sunShadows'],
+  ['horizon','fx_horizon'],
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
   const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));

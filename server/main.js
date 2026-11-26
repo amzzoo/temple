@@ -76,6 +76,7 @@ const ROUTES = {
   '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js',
   '/scene3d/materials.js': 'public/scene3d/materials.js',
+  '/scene3d/horizon.js': 'public/scene3d/horizon.js',
   '/scene3d/photo-textures.js': 'public/scene3d/photo-textures.js',
   '/scene3d/lighting.js': 'public/scene3d/lighting.js',
   ...Object.fromEntries(Object.entries(PHOTO_MAPS).flatMap(([kind,maps]) => maps.map(map => {
