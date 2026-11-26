@@ -11,7 +11,8 @@ import { WORLD, ACTIONS } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
 import { createPeople, monkGeometry, HEAD_Y, applyPose } from './people.js';
-import { buildTemple, MODELS } from './temple.js';
+import { MODELS } from './temple.js';
+import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
 import { environmentAt } from './environment.js';
 import { createRain } from './weather.js';
@@ -33,6 +34,8 @@ const COL = {
 };
 
 export function createScene3D(cv, opts) {
+  const initAt = performance.now();
+  const timings = [];
   const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
@@ -64,9 +67,9 @@ export function createScene3D(cv, opts) {
   };
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: COL.outside }));
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
-  scene.add(flat(WORLD.walk, 0, COL.court)); // 可走的庭院
+  const ground = flat(WORLD.walk, 0, COL.court);scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
-  const temple = buildTemple(scene); // 香炉、钟、塔、山门……每个障碍画在它的占地上
+  const effects = createEffects(scene,WORLD,lowPower||matchMedia('(pointer: coarse)').matches,ground); // 香炉、钟、塔、山门……每个障碍画在它的占地上
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
   let lastSkyH = -1, lastWeather = null, palette;
@@ -79,7 +82,7 @@ export function createScene3D(cv, opts) {
     scene.fog.near = k.fogNear; scene.fog.far = k.fogFar;
     hemi.color.setHex(k.hemiSky); hemi.groundColor.setHex(k.hemiGround); hemi.intensity = k.hemi;
     sun.color.setHex(k.sun); sun.intensity = k.sunI; sun.position.set(d.x * 30, d.y * 30, d.z * 30);
-    temple.glow.color.setHex(mix(0x8a6a3c, 0xffd884, k.glow)); // 白天是灯罩的颜色，晚上亮起来
+    effects.temple.glow.color.setHex(mix(0x8a6a3c, 0xffd884, k.glow)); // 白天是灯罩的颜色，晚上亮起来
     stars.material.opacity = k.stars; stars.visible = k.stars > 0.01;
   }
   for (const b of blockList()) {
@@ -164,7 +167,7 @@ export function createScene3D(cv, opts) {
   function objectAt(x, y) {
     if (S.status !== 'live' && S.status !== 'demo') return null;
     aim(x, y);
-    const h = ray.intersectObjects(Object.values(temple.objects), false)[0];
+    const h = ray.intersectObjects(Object.values(effects.temple.objects), false)[0];
     return h ? actionOf(h.object.userData.object) : null;
   }
   // 点一下：点到人就交给 app.js（打开名牌）；点到物件就去做那个动作；不然算出地面上的点，交给 walk.js 走过去（走不到由 app.js 提示）
@@ -209,16 +212,20 @@ export function createScene3D(cv, opts) {
       a.line.material.opacity = 0.9 * (1 - k);
     }
     placeCamera();
+    const shadowPositions=live?[...S.people.values()].filter(p=>!p.leaving&&!p.away).map(p=>posAt(p,Date.now())):[];
+    effects.update(camera.position,shadowPositions,focus);
   }
   let last = 0;
   function frame(tms) {
     requestAnimationFrame(frame);
     if (tms - last < 1000 / fps() - 2) return;
-    last = tms; update(tms); renderer.render(scene, camera);
+    last = tms; const started = performance.now(); update(tms); renderer.render(scene, camera);
+    timings.push(performance.now()-started);if(timings.length>240)timings.shift();
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize);
   resize(); placeCamera();
+  const initMs = performance.now()-initAt;
   requestAnimationFrame(frame);
 
   // 人物在画面上的位置（选人的小框用）；在镜头后面就放到画面外
@@ -243,7 +250,7 @@ export function createScene3D(cv, opts) {
   }
 
   return {
-    FX, three: true,
+    FX, three: true, effects,
     setLecture: (frame) => lectureStage.setFrame(frame),
     lectureVolume: (position) => lectureStage.volumeAt(position),
     // 滑鼠移到人身上时变成手指（选人是在"点一下"时，见 tapAt；按下去时还不知道是不是拖动镜头）
@@ -253,6 +260,6 @@ export function createScene3D(cv, opts) {
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
     camYaw: () => cam.yaw, // WASD 走路用：前后左右照镜头的方向
-    debug: { lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { stats: () => ({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings]}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

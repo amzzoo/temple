@@ -1,0 +1,227 @@
+{
+  "baseline_commit": "1651635",
+  "code_commit": "5a9385cf4ef928206376405d583f39c5e1f73764",
+  "environment": {
+    "browser": "Chrome/147.0.7727.117",
+    "gpu": [
+      {
+        "vendorId": 32902,
+        "deviceId": 5670,
+        "vendorString": "Google Inc. (Intel Inc.)",
+        "deviceString": "ANGLE (Intel Inc., Intel(R) HD Graphics 6000, OpenGL 4.1 INTEL-18.8.16)",
+        "driverVendor": "INTEL",
+        "driverVersion": "18.8.16"
+      }
+    ],
+    "renderer": "ANGLE (Intel Inc., Intel(R) HD Graphics 6000, OpenGL 4.1 INTEL-18.8.16)",
+    "glVersion": "OpenGL ES 3.0 (ANGLE 2.1.27287 git hash: 82ab43bfda5a)"
+  },
+  "method": {
+    "viewport": [
+      1280,
+      800
+    ],
+    "dpr": 1,
+    "hour": 10,
+    "visitors": 1,
+    "scope": "Local connected visitor; only test camera/position scripted. Same WORLD and renderer baseline at #101. Native Intel GPU, headless Chrome. Default low-power profile on this machine.",
+    "timing": "CPU update+render submission only, p50/p95 of up to last40 frames per view after warmup; browser pacing 30fps. Not GPU frame duration or an FPS guarantee; short samples affected by system load.",
+    "views": [
+      [
+        "gate",
+        0,
+        76,
+        0,
+        12
+      ],
+      [
+        "court",
+        -20,
+        -21,
+        0.7,
+        16
+      ],
+      [
+        "hall",
+        0,
+        -56,
+        0,
+        18
+      ]
+    ],
+    "before": {
+      "phase": "before",
+      "views": [
+        {
+          "name": "gate",
+          "calls": 74,
+          "triangles": 6028,
+          "geometries": 65,
+          "textures": 0,
+          "dpr": 1,
+          "initMs": 1174.300000011921,
+          "submitP50": 4.600000008940697,
+          "submitP95": 21.299999997019768
+        },
+        {
+          "name": "court",
+          "calls": 16,
+          "triangles": 2228,
+          "geometries": 65,
+          "textures": 0,
+          "dpr": 1,
+          "initMs": 1174.300000011921,
+          "submitP50": 2,
+          "submitP95": 5.399999991059303
+        },
+        {
+          "name": "hall",
+          "calls": 10,
+          "triangles": 2084,
+          "geometries": 65,
+          "textures": 0,
+          "dpr": 1,
+          "initMs": 1174.300000011921,
+          "submitP50": 1.5999999940395355,
+          "submitP95": 12.299999997019768
+        }
+      ],
+      "errors": []
+    },
+    "after": {
+      "phase": "after",
+      "views": [
+        {
+          "name": "gate",
+          "calls": 68,
+          "triangles": 19460,
+          "geometries": 53,
+          "textures": 3,
+          "dpr": 1,
+          "initMs": 512.0999999940395,
+          "submitP50": 2,
+          "submitP95": 4.700000002980232
+        },
+        {
+          "name": "court",
+          "calls": 31,
+          "triangles": 46540,
+          "geometries": 54,
+          "textures": 3,
+          "dpr": 1,
+          "initMs": 512.0999999940395,
+          "submitP50": 0.8999999910593033,
+          "submitP95": 2.2000000029802322
+        },
+        {
+          "name": "hall",
+          "calls": 17,
+          "triangles": 32140,
+          "geometries": 54,
+          "textures": 3,
+          "dpr": 1,
+          "initMs": 512.0999999940395,
+          "submitP50": 0.9000000059604645,
+          "submitP95": 1.800000011920929
+        }
+      ],
+      "errors": [],
+      "effects": {
+        "options": {
+          "smooth": {
+            "on": true,
+            "detail": 12
+          },
+          "bevel": {
+            "on": true,
+            "amount": 0.04
+          },
+          "bricks": {
+            "on": true,
+            "distance": 16
+          },
+          "paving": {
+            "on": true,
+            "size": 1
+          },
+          "variation": {
+            "on": true,
+            "strength": 0.18
+          },
+          "terrain": {
+            "on": true,
+            "strength": 0.5
+          },
+          "grass": {
+            "on": false,
+            "density": 0.7
+          },
+          "gravel": {
+            "on": true,
+            "density": 0.5
+          },
+          "leaves": {
+            "on": false,
+            "density": 0.4
+          },
+          "contact": {
+            "on": false,
+            "strength": 0.3
+          },
+          "normals": {
+            "on": false,
+            "strength": 0.35
+          }
+        },
+        "walls": {
+          "chunks": 146,
+          "active": 16,
+          "cached": 24,
+          "pending": 0,
+          "builds": 38
+        },
+        "scatter": {
+          "grass": {
+            "chunks": 0,
+            "visible": 0,
+            "instances": 0
+          },
+          "gravel": {
+            "chunks": 60,
+            "visible": 12,
+            "instances": 800
+          },
+          "leaves": {
+            "chunks": 0,
+            "visible": 0,
+            "instances": 0
+          }
+        },
+        "contact": {
+          "people": 0
+        }
+      }
+    }
+  },
+  "controls": {
+    "result": "PASS",
+    "cases": [
+      "all 11 toggles",
+      "all parameter inputs",
+      "all effects enabled",
+      "real visitor contact shadow only",
+      "three rebuild cycles stable",
+      "all effects disabled and instances released",
+      "no business frames or count changes",
+      "reset defaults",
+      "mobile defaults and panel bounds",
+      "storage denied fallback"
+    ],
+    "geometryCounts": [
+      48,
+      48,
+      48
+    ],
+    "errors": []
+  }
+}
