@@ -19,6 +19,7 @@ import { createOutbox, FLUSH_MS } from './outbox.js';
 import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
 import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
+import { PHOTO_MAPS, photoPath } from '../public/scene3d/photo-textures.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const BUFFER_LIMIT = 256 * 1024; // 发不出去的数据超过这么多，就断开这个慢连接
@@ -65,7 +66,7 @@ export function isPrivate(a) {
 export const trusted = (remote, loadtest) => isLoopback(remote) || (loadtest && isPrivate(remote));
 
 // ---------- 静态文件：固定路由表，启动时读进内存 ----------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
 const ROUTES = {
   '/': 'public/index.html', '/index.html': 'public/index.html',
   '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
@@ -75,6 +76,12 @@ const ROUTES = {
   '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js',
   '/scene3d/materials.js': 'public/scene3d/materials.js',
+  '/scene3d/photo-textures.js': 'public/scene3d/photo-textures.js',
+  '/scene3d/lighting.js': 'public/scene3d/lighting.js',
+  ...Object.fromEntries(Object.entries(PHOTO_MAPS).flatMap(([kind,maps]) => maps.map(map => {
+    const url = photoPath(kind,map);
+    return [url,`public${url}`];
+  }))),
   '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
   '/scene3d/terrain.js': 'public/scene3d/terrain.js',
   '/scene3d/effects.js': 'public/scene3d/effects.js',
@@ -106,7 +113,7 @@ function loadFiles() {
   for (const [url, rel] of Object.entries(ROUTES)) {
     const body = fs.readFileSync(path.join(ROOT, rel));
     const tag = crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16);
-    const gz = body.length > 1024 ? zlib.gzipSync(body, { level: 9 }) : null;
+    const gz = body.length > 1024 && !rel.endsWith('.webp') ? zlib.gzipSync(body, { level: 9 }) : null;
     files[url] = { body, type: TYPES[path.extname(rel)], etag: `"${tag}"`, gz: gz && gz.length < body.length ? gz : null, gzEtag: `"${tag}-gz"` };
   }
   return files;

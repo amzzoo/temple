@@ -17,6 +17,7 @@ import { sunDir, mix } from './sky.js';
 import { DISTANT_MIST, environmentAt } from './environment.js';
 import { createRain } from './weather.js';
 import { createLectureStage } from './lecture.js';
+import { createSunShadows, createTempleLights } from './lighting.js';
 
 // 浏览器能不能用 WebGL 2（three.js 0.185 只用 WebGL 2；不能就请访客换浏览器）
 export function webglOK() {
@@ -41,6 +42,8 @@ export function createScene3D(cv, opts) {
   let W = 1, H = 1;
 
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !lowPower, powerPreference: 'low-power' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COL.sky);
@@ -48,6 +51,9 @@ export function createScene3D(cv, opts) {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, DISTANT_MIST[1] + 20);
   const hemi = new THREE.HemisphereLight(0xeef2f6, 0x5b5346, 1.6); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.4); sun.position.set(-12, 20, 10); scene.add(sun);
+  const mobile = lowPower || matchMedia('(pointer: coarse)').matches;
+  const sunShadows = createSunShadows(scene, sun);
+  const templeLights = createTempleLights(scene, WORLD, mobile ? 1 : 2);
   // 星星：天上一圈点，晚上才看得到（不受雾影响）
   const starPos = new Float32Array(300 * 3);
   for (let i = 0; i < 300; i++) {
@@ -69,9 +75,9 @@ export function createScene3D(cv, opts) {
   const outsideSize = camera.far * 4;
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(outsideSize, outsideSize), new THREE.MeshLambertMaterial({ color: COL.outside }));
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
-  const ground = flat(WORLD.walk, 0, COL.court);scene.add(ground); // 可走的庭院
+  const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
-  const effects = createEffects(scene, WORLD, lowPower || matchMedia('(pointer: coarse)').matches,
+  const effects = createEffects(scene, WORLD, mobile,
     ground, renderer.capabilities.getMaxAnisotropy()); // 每个障碍画在它的占地上
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
@@ -84,7 +90,7 @@ export function createScene3D(cv, opts) {
     scene.background.setHex(k.sky); scene.fog.color.setHex(k.fog);
     scene.fog.near = k.fogNear; scene.fog.far = k.fogFar;
     hemi.color.setHex(k.hemiSky); hemi.groundColor.setHex(k.hemiGround); hemi.intensity = k.hemi;
-    sun.color.setHex(k.sun); sun.intensity = k.sunI; sun.position.set(d.x * 30, d.y * 30, d.z * 30);
+    sun.color.setHex(k.sun); sun.intensity = k.sunI; sunShadows.setDirection(d.x,d.y,d.z);
     effects.temple.glow.color.setHex(mix(0x8a6a3c, 0xffd884, k.glow)); // 白天是灯罩的颜色，晚上亮起来
     stars.material.opacity = k.stars; stars.visible = k.stars > 0.01;
   }
@@ -101,6 +107,7 @@ export function createScene3D(cv, opts) {
   const me = new THREE.Group();
   const meGeo = { stand: monkGeometry(false), sit: monkGeometry(true) };
   const meBody = new THREE.Mesh(meGeo.stand, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  meBody.castShadow=true;
   meBody.userData.id = null; me.add(meBody);
   const meRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 32), new THREE.MeshBasicMaterial({ color: COL.meRing, transparent: true, opacity: 0.45, depthWrite: false }));
   meRing.rotation.x = -Math.PI / 2; meRing.position.y = 0.03; me.add(meRing);
@@ -209,6 +216,8 @@ export function createScene3D(cv, opts) {
     if (sq) { const c2 = posAt(sq, Date.now()); selRing.position.set(c2.x, 0.035, c2.z); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
     if (hour) applySky(hour());
+    sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25));
+    templeLights.update(focus,palette?.glow??0,live ? S.offerings?.lamp?.length??0 : 0,effects.lampOptions);
     rain.update(tms, focus, palette?.rainOpacity || 0);
     const age = (tms - markerT) / 900; marker.material.opacity = age < 1 ? 0.8 * (1 - age) : 0;
     for (const a of [...arcs]) { // 鞠躬的弧线：慢慢淡掉

@@ -9,6 +9,7 @@ import {wallChunks,selectChunks,createWalls} from '../public/scene3d/walls.js';
 import {scatterPoints} from '../public/scene3d/scatter.js';
 import {createPaving} from '../public/scene3d/paving.js';
 import {createSurfaces} from '../public/scene3d/materials.js';
+import {createSunShadows,createTempleLights} from '../public/scene3d/lighting.js';
 
 test('画面设置读取异常值时回退，手机默认关闭重效果，选择不修改共享规则',()=>{
  const before=JSON.stringify(WORLD),d=defaults(true);
@@ -39,6 +40,59 @@ test('材质过滤默认 4×，受设备限制，关闭回到 1× 并保留贴�
  surfaces.configure(normalizeEffects({anisotropy:{on:false,samples:16}}));
  for(const texture of textures)assert.equal(texture.anisotropy,1);
  surfaces.dispose();
+});
+test('图片模式复用本地贴图，缺图回落，关掉后释放已载入和迟到的贴图',async()=>{
+ const requests=new Map();
+ const surfaces=createSurfaces(8,url=>new Promise((resolve,reject)=>requests.set(url,{resolve,reject})));
+ const brick=surfaces.material('brick'),stone=surfaces.material('stone');
+ surfaces.configure(defaults());
+ const fallback=brick.map, settle=()=>new Promise(resolve=>setImmediate(resolve));
+ await settle();
+ assert.equal(requests.size,12);
+ const photo=new THREE.Texture(),late=new THREE.Texture();
+ let released=0;
+ photo.addEventListener('dispose',()=>released++);
+ late.addEventListener('dispose',()=>released++);
+ requests.get('/textures/brick-color.webp').resolve(photo);
+ requests.get('/textures/brick-normal.webp').reject(Error('missing image'));
+ await settle();
+ assert.equal(brick.map,photo);
+ assert.equal(photo.colorSpace,THREE.SRGBColorSpace);
+ assert.equal(photo.anisotropy,4);
+ assert.ok(brick.normalMap);
+ assert.equal(surfaces.material('brick'),brick);
+ surfaces.configure(normalizeEffects({photo:{on:false}}));
+ assert.equal(brick.map,fallback);
+ assert.equal(released,1);
+ requests.get('/textures/stone-color.webp').resolve(late);
+ requests.get('/textures/stone-normal.webp').reject(Error('missing image'));
+ requests.get('/textures/stone-ao.webp').reject(Error('missing image'));
+ await settle();
+ assert.equal(released,2);
+ assert.equal(stone.map,null);
+ surfaces.dispose();
+});
+test('暖灯受附近位置与实际供灯状态限制，日光投影只跟随启用时的近景',()=>{
+ const scene=new THREE.Scene(),sun=new THREE.DirectionalLight();
+ const world={blocks:{lanternA:[[0,0],[2,2]],lanternB:[[20,20],[22,22]]},objects:{lampstand:{x:8,z:0}}};
+ const lights=createTempleLights(scene,world,1),options={on:true,strength:1};
+ lights.update({x:1,z:1},1,0,options);
+ const [light]=scene.children;
+ assert.ok(light.isPointLight&&light.intensity>0);
+ assert.deepEqual(light.position.toArray(),[1,1.22,1]);
+ lights.update({x:8,z:0},0,1,options);
+ assert.deepEqual(light.position.toArray(),[8,1.05,0]);
+ assert.ok(light.intensity>0);
+ lights.update({x:8,z:0},0,0,options);
+ assert.equal(scene.children.length,0);
+ const shadows=createSunShadows(scene,sun);
+ shadows.setDirection(0,1,0);
+ shadows.update({x:7.2,z:9.6},true,true);
+ assert.equal(sun.castShadow,true);
+ assert.deepEqual(sun.position.toArray(),[7,30,10]);
+ assert.deepEqual(sun.target.position.toArray(),[7,0,10]);
+ shadows.update({x:7,z:10},true,false);
+ assert.equal(sun.castShadow,false);
 });
 test('倒角保持米制外尺寸，不把装饰扩大到碰撞占地之外',()=>{
  for(const amount of [0,.04,.5]){const g=beveledBox(2,1,.4,amount);g.computeBoundingBox();const b=g.boundingBox;

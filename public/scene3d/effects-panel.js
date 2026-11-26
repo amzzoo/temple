@@ -9,13 +9,18 @@ export function mountEffectsPanel(root,effects,t){
  for(const [id,label,param,min,max,step]of EFFECTS){
   const row=document.createElement('div');row.className='effectRow';
   const title=document.createElement('label'),toggle=document.createElement('input'),name=document.createElement('span');toggle.type='checkbox';toggle.id='effect-'+id;title.htmlFor=toggle.id;title.append(toggle,name);
+  toggle.addEventListener('change',()=>{pending[id]={...pending[id],on:toggle.checked};flush();});
+  row.append(title);root.append(row);
+  if(!param){
+   rows.push({id,label,toggle,name});
+   continue;
+  }
   const rangeLabel=document.createElement('label'),range=document.createElement('input'),value=document.createElement('output');
   const upperLimit=Math.min(max,effects.limits?.[id]??max);
   range.type='range';range.min=min;range.max=upperLimit;range.step=step;
   range.id='effect-'+id+'-value';rangeLabel.htmlFor=range.id;rangeLabel.append(value);
   toggle.disabled=upperLimit===min;
-  row.append(title,rangeLabel,range);root.append(row);
-  toggle.addEventListener('change',()=>{pending[id]={...pending[id],on:toggle.checked};flush();});
+  row.append(rangeLabel,range);
   range.addEventListener('input',()=>{value.textContent=readout(param,range.value);pending[id]={...pending[id],[param]:Number(range.value)};clearTimeout(timer);timer=setTimeout(flush,160);});
   rows.push({id,label,param,toggle,name,range,value});
  }
@@ -24,6 +29,7 @@ export function mountEffectsPanel(root,effects,t){
   for(const {id,label,param,toggle,name,range,value} of rows){
    toggle.checked=!toggle.disabled&&options[id].on;
    name.textContent=t(label);
+   if(!range)continue;
    range.value=options[id][param];
    range.disabled=!toggle.checked;
    range.setAttribute('aria-label',t(label)+' · '+t('fx_'+param));
