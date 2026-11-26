@@ -12,7 +12,9 @@ import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
 import { createPeople, monkGeometry, HEAD_Y, applyPose } from './people.js';
 import { buildTemple, MODELS } from './temple.js';
-import { skyAt, sunDir, mix } from './sky.js';
+import { sunDir, mix } from './sky.js';
+import { environmentAt } from './environment.js';
+import { createRain } from './weather.js';
 
 // 浏览器能不能用 WebGL 2（three.js 0.185 只用 WebGL 2；不能就请访客换浏览器）
 export function webglOK() {
@@ -30,7 +32,7 @@ const COL = {
 };
 
 export function createScene3D(cv, opts) {
-  const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, selected } = opts;
+  const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
 
@@ -64,11 +66,15 @@ export function createScene3D(cv, opts) {
   scene.add(flat(WORLD.walk, 0, COL.court)); // 可走的庭院
   const temple = buildTemple(scene); // 香炉、钟、塔、山门……每个障碍画在它的占地上
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
-  let lastSkyH = -1;
+  const rain = createRain(scene, lowPower);
+  let lastSkyH = -1, lastWeather = null, palette;
   function applySky(h) {
-    if (Math.abs(h - lastSkyH) < 0.002) return; lastSkyH = h; // 大约 7 秒变一次就够了
-    const k = skyAt(h), d = sunDir(h);
+    const w = weather();
+    if (Math.abs(h - lastSkyH) < 0.002 && w === lastWeather) return;
+    lastSkyH = h; lastWeather = w; // 时间约 7 秒变一次，切换天气立即生效
+    const k = palette = environmentAt(h, w), d = sunDir(h);
     scene.background.setHex(k.sky); scene.fog.color.setHex(k.fog);
+    scene.fog.near = k.fogNear; scene.fog.far = k.fogFar;
     hemi.color.setHex(k.hemiSky); hemi.groundColor.setHex(k.hemiGround); hemi.intensity = k.hemi;
     sun.color.setHex(k.sun); sun.intensity = k.sunI; sun.position.set(d.x * 30, d.y * 30, d.z * 30);
     temple.glow.color.setHex(mix(0x8a6a3c, 0xffd884, k.glow)); // 白天是灯罩的颜色，晚上亮起来
@@ -192,6 +198,7 @@ export function createScene3D(cv, opts) {
     if (sq) { const c2 = posAt(sq, Date.now()); selRing.position.set(c2.x, 0.035, c2.z); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
     if (hour) applySky(hour());
+    rain.update(tms, focus, palette?.rainOpacity || 0);
     const age = (tms - markerT) / 900; marker.material.opacity = age < 1 ? 0.8 * (1 - age) : 0;
     for (const a of [...arcs]) { // 鞠躬的弧线：慢慢淡掉
       const k = (tms - a.t0) / ARC_MS;
@@ -241,6 +248,6 @@ export function createScene3D(cv, opts) {
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
     camYaw: () => cam.yaw, // WASD 走路用：前后左右照镜头的方向
-    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, ...skyAt(lastSkyH) }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

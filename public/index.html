@@ -20,6 +20,8 @@
 <link rel="modulepreload" href="scene3d/build.js">
 <link rel="modulepreload" href="scene3d/temple.js">
 <link rel="modulepreload" href="scene3d/sky.js">
+<link rel="modulepreload" href="scene3d/environment.js">
+<link rel="modulepreload" href="scene3d/weather.js">
 <link rel="modulepreload" href="scene3d/anim.js">
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
@@ -96,8 +98,17 @@ body.med #bar{pointer-events:none}
 #timePanel{position:fixed;right:16px;top:calc(56px + var(--safe-t));width:min(300px,calc(100vw - 32px));padding:14px;border-radius:16px;background:rgba(16,20,25,.86);border:1px solid var(--line);display:none;z-index:4}
 #timePanel.on{display:block}
 #timePanel input{width:100%;accent-color:#e8b86a}
-#timePanel .tr{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink2);margin-top:8px}
-#timePanel .tr button{color:var(--gold);font-size:13px}
+#timePanel{max-height:calc(100dvh - 90px);overflow-y:auto}
+#timePanel h2{font-size:15px;color:var(--gold);margin:0 0 6px}
+#timePanel .envNote{font-size:12px;color:var(--ink2);line-height:1.6;margin:0 0 12px}
+#timePanel label{display:block;font-size:13px;margin:12px 0 8px}
+#timePanel select{width:100%;font:inherit;font-size:14px;padding:8px;color:var(--ink);background:#1e272e;border:1px solid var(--line);border-radius:9px}
+#envPresets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:10px 0}
+#envPresets button{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px 2px}
+#envPresets button[aria-pressed="true"],#btnTime[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+#timePanel :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#timePanel .tr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:13px;color:var(--ink2);margin-top:8px}
+#timePanel .tr button{flex-shrink:0;min-height:32px;color:var(--gold);font-size:13px}
 #intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,rgba(10,13,17,.55),rgba(5,7,9,.92));z-index:10;transition:opacity 2.6s}
 #intro.gone{opacity:0;pointer-events:none}
 #intro .in{text-align:center;padding:24px}
@@ -122,17 +133,33 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
   <div class="brand"><span class="name" data-i18n="name">静山寺</span><span class="sub"><span id="shichen"></span><span id="online"></span></span></div>
   <div class="right">
     <button class="ic" id="btnLang" data-i18n-title="lang_btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.3 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.3-3.8-8.5s1.2-6.1 3.8-8.5z"/></svg></button>
-    <button class="ic" id="btnTime" data-i18n-title="time_btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg></button>
+    <button class="ic" id="btnTime" aria-controls="timePanel" aria-expanded="false" aria-pressed="false" data-i18n-title="time_btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg></button>
     <button class="ic" id="btnSound" aria-pressed="true"></button>
   </div>
 </header>
 <div id="banner"><span><span id="bannerTxt"></span><button id="bannerBtn" hidden></button></span></div>
 <div id="langMenu"></div>
 
-<div id="timePanel">
-  <input type="range" id="tSlider" min="0" max="23.75" step="0.25" data-i18n-label="time_slider">
-  <div class="tr"><span id="tLabel"></span><button id="tNow" data-i18n="t_now_btn"></button></div>
-</div>
+<section id="timePanel" aria-labelledby="envTitle">
+  <h2 id="envTitle" data-i18n="env_title"></h2>
+  <p class="envNote" data-i18n="env_note"></p>
+  <label for="tSlider" data-i18n="time_slider"></label>
+  <input type="range" id="tSlider" min="0" max="23.99" step="0.01" data-i18n-label="time_slider">
+  <div id="envPresets">
+    <button data-preview-hour="6.5" aria-pressed="false" data-i18n="env_dawn"></button>
+    <button data-preview-hour="12" aria-pressed="false" data-i18n="env_noon"></button>
+    <button data-preview-hour="18" aria-pressed="false" data-i18n="env_dusk"></button>
+    <button data-preview-hour="22" aria-pressed="false" data-i18n="env_night"></button>
+  </div>
+  <label for="envWeather" data-i18n="env_weather"></label>
+  <select id="envWeather">
+    <option value="clear" data-i18n="weather_clear"></option>
+    <option value="overcast" data-i18n="weather_overcast"></option>
+    <option value="rain" data-i18n="weather_rain"></option>
+    <option value="fog" data-i18n="weather_fog"></option>
+  </select>
+  <div class="tr"><span id="tLabel" role="status"></span><button id="tNow" data-i18n="env_reset"></button></div>
+</section>
 
 <nav id="bar">
   <button data-act="incense"><svg viewBox="0 0 24 24"><path d="M9 3.5v9M12 2.5v10M15 3.5v9"/><path d="M5 13h14l-1.6 5.5H6.6z"/><path d="M8 21h8"/></svg><span data-i18n="a_incense"></span><i class="cd"></i></button>
