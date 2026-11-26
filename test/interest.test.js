@@ -24,6 +24,88 @@ test('兴趣范围：每人看到的正好是离自己最近的 k 人（和逐�
   for (const v of viewers) for (const id of it.visible(v)) assert.ok(it.audience(id).has(v));
 });
 
+test('nearest：任何 n 都和逐一比较一样，由近到远；人不够就全部', () => {
+  const pos = crowd(300);
+  const it = new Interest({ k: 60, exit: 70, cell: 2 });
+  it.index(pos);
+  for (const n of [1, 5, 12, 60, 70, 299, 400]) {
+    for (const v of ['p0', 'p17', 'p150']) {
+      const got = it.nearest(v, n);
+      assert.deepEqual(got.map((c) => c.id), brute(pos, v, n), `n=${n} v=${v}`);
+      for (let i = 1; i < got.length; i++) assert.ok(got[i].d >= got[i - 1].d);
+    }
+  }
+  // 挤在一起（同一格好几百人）
+  const dense = crowd(800, 4, 4);
+  it.index(dense);
+  assert.deepEqual(it.nearest('p3', 70).map((c) => c.id), brute(dense, 'p3', 70));
+});
+
+test('粘性迟滞：最近 core 人一定在；已经看得到的人走开一点（还没超过 stayX × 第 k 名、或第 k 名 + stayM 米）就留着', () => {
+  // 观看者在原点，p1..p20 在 1..20 米；k = 5、exit = 5（只按名次就没有迟滞）、core = 2
+  const line = () => { const m = new Map([['me', { x: 0, z: 0 }]]); for (let i = 1; i <= 20; i++) m.set('p' + i, { x: i, z: 0 }); return m; };
+  const it = new Interest({ k: 5, exit: 5, max: 10, cell: 2, core: 2, stayX: 2, stayM: 3 });
+  const m = line(); it.index(m); it.update(['me']);
+  assert.deepEqual([...it.visible('me')].sort(), ['p1', 'p2', 'p3', 'p4', 'p5']);
+  // p3 走到 9 米：第 5 名在 6 米，留着的范围是 max(12, 9) = 12 米 → 留着；6 米的 p6 补不进来（已经 5 人）
+  m.set('p3', { x: 9, z: 0 }); it.index(m); let d = it.update(['me']);
+  assert.ok(it.visible('me').has('p3'), '走开一点还留着');
+  assert.equal(d.length, 0, '没有换人');
+  // p3 走到 13 米：超过 12 米 → 移除，6 米的 p6 补进来
+  m.set('p3', { x: 13, z: 0 }); it.index(m); d = it.update(['me']);
+  assert.deepEqual(d[0], { v: 'me', enter: ['p6'], exit: ['p3'] });
+  // 最近 core 人一定在：新来一个贴身的人，就算名单已经满了 k 也加进来
+  m.set('close', { x: 0.5, z: 0 }); it.index(m); d = it.update(['me']);
+  assert.ok(it.visible('me').has('close'));
+  assert.ok(it.visible('me').size <= 10);
+  // stayX = stayM = 0：和只按名次一样
+  const flat = new Interest({ k: 5, exit: 5, max: 10, cell: 2, core: 2, stayX: 0, stayM: 0 });
+  const m2 = line(); flat.index(m2); flat.update(['me']);
+  m2.set('p3', { x: 9, z: 0 }); flat.index(m2); flat.update(['me']);
+  assert.ok(!flat.visible('me').has('p3'));
+});
+
+test('粘性迟滞：大家都在走时换人的次数比只按名次少（1,000 人挤在一起，模拟 10 秒）', () => {
+  const run = (stayX, stayM) => {
+    seed = 11;
+    const pos = crowd(1000, 28, 6), it = new Interest({ k: 60, exit: 70, max: 80, cell: 2, stayX, stayM });
+    const ids = [...pos.keys()], dest = new Map(ids.map((id) => [id, { x: -14 + R() * 28, z: -9 + R() * 6 }]));
+    let churn = 0;
+    for (let t = 0; t < 20; t++) {
+      for (const id of ids) { const p = pos.get(id), q = dest.get(id), dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz); if (L < 1.2) dest.set(id, { x: -14 + R() * 28, z: -9 + R() * 6 }); else pos.set(id, { x: p.x + dx / L * 1.2, z: p.z + dz / L * 1.2 }); }
+      it.index(pos);
+      const out = it.update(ids.slice(0, 100), t * 500);
+      if (t >= 2) for (const d of out) churn += d.enter.length + d.exit.length;
+    }
+    return churn;
+  };
+  const rank = run(0, 0), sticky = run(NEAR.stayX, NEAR.stayM);
+  assert.ok(sticky < rank * 0.6, `粘性 ${sticky} 次，只按名次 ${rank} 次`);
+});
+
+test('pin 排在粘性保留之前：附近越来越挤，向你鞠躬的人在 pinMs 内也一直看得到（#89 Codex P2）', () => {
+  // 观看者在原点；60 人在 1–3 米；鞠躬的人在 3.9 米；之后陆续进来 12、7、1 个更近的人
+  const pos = new Map([['me', { x: 0, z: 0 }]]);
+  const ring = (prefix, n, r0, r1) => { for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI + r0, r = r0 + ((r1 - r0) * i) / n; pos.set(prefix + i, { x: r * Math.cos(a), z: r * Math.sin(a) }); } };
+  ring('p', 60, 1, 3);
+  pos.set('bower', { x: 3.9, z: 0 });
+  const it = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, core: NEAR.core, stayX: NEAR.stayX, stayM: NEAR.stayM });
+  it.index(pos); it.update(['me'], 0);
+  it.force('me', 'bower', NEAR.pinMs);
+  assert.ok(it.sees('me', 'bower'));
+  let t = 0;
+  for (const [prefix, n, r0, r1] of [['a', 12, 0.5, 0.9], ['b', 7, 0.3, 0.45], ['c', 1, 0.2, 0.25]]) {
+    ring(prefix, n, r0, r1); t += 600;
+    it.index(pos); it.update(['me'], t);
+    assert.ok(it.sees('me', 'bower'), `进来 ${prefix} 之后（${t} ms）还要看得到鞠躬的人`);
+    assert.ok(it.visible('me').size <= NEAR.max);
+  }
+  it.index(pos); it.update(['me'], NEAR.pinMs - 1);
+  assert.ok(it.sees('me', 'bower'), '到期前一直在');
+  it.update(['me'], NEAR.pinMs + 1);
+  assert.ok(it.visible('me').size <= NEAR.max, '到期后照粘性规则，名单不超过 max');
+});
+
 test('用网格索引：算距离的次数远少于两两比较', () => {
   const pos = crowd(2000, 80, 80);
   const it = new Interest({ k: 60, exit: 70, cell: 2 });

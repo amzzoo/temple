@@ -84,7 +84,9 @@ export const UI_ONLY = {
 //   有人向你鞠躬时，pinMs 毫秒内让你看得到他。k / exit 是排名的迟滞，不是人数上限：
 //   名单的硬上限是 max（含鞠躬固定的人）；满了就不再固定，鞠躬照样送到你，只是名单上没有对方。
 //   服务器可以用环境变量 NEAR_K / NEAR_K_EXIT / NEAR_MAX / INTEREST_MS 调整。
-export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10_000 };
+// core / stayX / stayM：粘性迟滞（#72，server/interest.js 开头）：最近 core 人一定看得到；已经看得到的人，
+// 离你不超过 max(stayX × 第 k 名的距离, 第 k 名 + stayM 米) 就留着
+export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10_000, core: 12, stayX: 2, stayM: 3 };
 
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴
 export const MSG_RATE = 5;          // 每秒补充
