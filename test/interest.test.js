@@ -1,377 +1,235 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Interest } from '../server/interest.js';
-import { NEAR } from '../shared/rules.js';
+import { NEAR, WORLD } from '../shared/rules.js';
 
 let seed = 3;
 const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-const crowd = (n, w = 28, h = 30) => { const m = new Map(); for (let i = 0; i < n; i++) m.set('p' + i, { x: -w / 2 + R() * w, z: -9 + R() * h }); return m; };
-const brute = (pos, v, n) => [...pos].filter(([id]) => id !== v).map(([id, p]) => ({ id, d: Math.hypot(p.x - pos.get(v).x, p.z - pos.get(v).z) })).sort((a, b) => a.d - b.d).slice(0, n).map((c) => c.id);
+const crowd = (n, w = 28, h = 30, z0 = -9) => { const m = new Map(); for (let i = 0; i < n; i++) m.set('p' + i, { x: -w / 2 + R() * w, z: z0 + R() * h }); return m; };
+const sorted = (s) => [...s].sort();
+const HALL = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } }; // 殿：x −10…10、z −20…0，门在南墙中间
 
-test('兴趣范围：每人看到的正好是离自己最近的 k 人（和逐一比较的结果一样）', () => {
-  const pos = crowd(500);
-  const it = new Interest({ k: NEAR.k, exit: NEAR.exit, cell: NEAR.cell });
-  it.index(pos);
-  const viewers = [...pos.keys()];
-  it.update(viewers);
-  for (const v of viewers.slice(0, 80)) {
-    const got = it.visible(v);
-    assert.equal(got.size, NEAR.k);
-    assert.deepEqual([...got].sort(), brute(pos, v, NEAR.k).sort(), v);
-    assert.ok(!got.has(v), '名单里不含自己');
-  }
-  // 反向索引一致：A 看得到 B ⇔ B 的观看者里有 A
-  for (const v of viewers) for (const id of it.visible(v)) assert.ok(it.audience(id).has(v));
-});
-
-test('nearest：任何 n 都和逐一比较一样，由近到远；人不够就全部', () => {
-  const pos = crowd(300);
-  const it = new Interest({ k: 60, exit: 70, cell: 2 });
-  it.index(pos);
-  for (const n of [1, 5, 12, 60, 70, 299, 400]) {
-    for (const v of ['p0', 'p17', 'p150']) {
-      const got = it.nearest(v, n);
-      assert.deepEqual(got.map((c) => c.id), brute(pos, v, n), `n=${n} v=${v}`);
-      for (let i = 1; i < got.length; i++) assert.ok(got[i].d >= got[i - 1].d);
-    }
-  }
-  // 挤在一起（同一格好几百人）
-  const dense = crowd(800, 4, 4);
-  it.index(dense);
-  assert.deepEqual(it.nearest('p3', 70).map((c) => c.id), brute(dense, 'p3', 70));
-});
-
-test('粘性迟滞：最近 core 人一定在；已经看得到的人走开一点（还没超过 stayX × 第 k 名、或第 k 名 + stayM 米）就留着', () => {
-  // 观看者在原点，p1..p20 在 1..20 米；k = 5、exit = 5（只按名次就没有迟滞）、core = 2
-  const line = () => { const m = new Map([['me', { x: 0, z: 0 }]]); for (let i = 1; i <= 20; i++) m.set('p' + i, { x: i, z: 0 }); return m; };
-  const it = new Interest({ k: 5, exit: 5, max: 10, cell: 2, core: 2, stayX: 2, stayM: 3 });
-  const m = line(); it.index(m); it.update(['me']);
-  assert.deepEqual([...it.visible('me')].sort(), ['p1', 'p2', 'p3', 'p4', 'p5']);
-  // p3 走到 9 米：第 5 名在 6 米，留着的范围是 max(12, 9) = 12 米 → 留着；6 米的 p6 补不进来（已经 5 人）
-  m.set('p3', { x: 9, z: 0 }); it.index(m); let d = it.update(['me']);
-  assert.ok(it.visible('me').has('p3'), '走开一点还留着');
-  assert.equal(d.length, 0, '没有换人');
-  // p3 走到 13 米：超过 12 米 → 移除，6 米的 p6 补进来
-  m.set('p3', { x: 13, z: 0 }); it.index(m); d = it.update(['me']);
-  assert.deepEqual(d[0], { v: 'me', enter: ['p6'], exit: ['p3'] });
-  // 最近 core 人一定在：新来一个贴身的人，就算名单已经满了 k 也加进来
-  m.set('close', { x: 0.5, z: 0 }); it.index(m); d = it.update(['me']);
-  assert.ok(it.visible('me').has('close'));
-  assert.ok(it.visible('me').size <= 10);
-  // stayX = stayM = 0：和只按名次一样
-  const flat = new Interest({ k: 5, exit: 5, max: 10, cell: 2, core: 2, stayX: 0, stayM: 0 });
-  const m2 = line(); flat.index(m2); flat.update(['me']);
-  m2.set('p3', { x: 9, z: 0 }); flat.index(m2); flat.update(['me']);
-  assert.ok(!flat.visible('me').has('p3'));
-});
-
-test('粘性迟滞：大家都在走时换人的次数比只按名次少（1,000 人挤在一起，模拟 10 秒）', () => {
-  const run = (stayX, stayM) => {
-    seed = 11;
-    const pos = crowd(1000, 28, 6), it = new Interest({ k: 60, exit: 70, max: 80, cell: 2, stayX, stayM });
-    const ids = [...pos.keys()], dest = new Map(ids.map((id) => [id, { x: -14 + R() * 28, z: -9 + R() * 6 }]));
-    let churn = 0;
-    for (let t = 0; t < 20; t++) {
-      for (const id of ids) { const p = pos.get(id), q = dest.get(id), dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz); if (L < 1.2) dest.set(id, { x: -14 + R() * 28, z: -9 + R() * 6 }); else pos.set(id, { x: p.x + dx / L * 1.2, z: p.z + dz / L * 1.2 }); }
-      it.index(pos);
-      const out = it.update(ids.slice(0, 100), t * 500);
-      if (t >= 2) for (const d of out) churn += d.enter.length + d.exit.length;
-    }
-    return churn;
+// ---------- 慢的参考实现：照 server/interest.js 开头的规则，每次逐一比较全部的人（不用格子索引） ----------
+const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
+function refList(pos, regions, o, v, cur) {
+  const regs = Object.values(regions);
+  const info = (id) => {
+    const p = pos.get(id); let r = -1, door = -1;
+    regs.forEach((R2, i) => { if (r < 0 && inPoly(p.x, p.z, R2.poly)) r = i; if (door < 0 && R2.door && Math.hypot(p.x - R2.door.x, p.z - R2.door.z) <= o.doorM) door = i; });
+    const g = r + 1, C = g ? o.cellIn : o.cellOut;
+    return { x: p.x, z: p.z, r, door, g, cx: Math.floor(p.x / C), cz: Math.floor(p.z / C) };
   };
-  const rank = run(0, 0), sticky = run(NEAR.stayX, NEAR.stayM);
-  assert.ok(sticky < rank * 0.6, `粘性 ${sticky} 次，只按名次 ${rank} 次`);
-});
-
-test('pin 排在粘性保留之前：附近越来越挤，向你鞠躬的人在 pinMs 内也一直看得到（#89 Codex P2）', () => {
-  // 观看者在原点；60 人在 1–3 米；鞠躬的人在 3.9 米；之后陆续进来 12、7、1 个更近的人
-  const pos = new Map([['me', { x: 0, z: 0 }]]);
-  const ring = (prefix, n, r0, r1) => { for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI + r0, r = r0 + ((r1 - r0) * i) / n; pos.set(prefix + i, { x: r * Math.cos(a), z: r * Math.sin(a) }); } };
-  ring('p', 60, 1, 3);
-  pos.set('bower', { x: 3.9, z: 0 });
-  const it = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, core: NEAR.core, stayX: NEAR.stayX, stayM: NEAR.stayM });
-  it.index(pos); it.update(['me'], 0);
-  it.force('me', 'bower', NEAR.pinMs);
-  assert.ok(it.sees('me', 'bower'));
-  let t = 0;
-  for (const [prefix, n, r0, r1] of [['a', 12, 0.5, 0.9], ['b', 7, 0.3, 0.45], ['c', 1, 0.2, 0.25]]) {
-    ring(prefix, n, r0, r1); t += 600;
-    it.index(pos); it.update(['me'], t);
-    assert.ok(it.sees('me', 'bower'), `进来 ${prefix} 之后（${t} ms）还要看得到鞠躬的人`);
-    assert.ok(it.visible('me').size <= NEAR.max);
+  const a = info(v), see = (b) => a.r === b.r || (a.door >= 0 && a.door === b.door && (a.r === a.door || b.r === a.door) && (a.r === -1 || b.r === -1));
+  const cand = new Set(), all = []; let inner = 0;
+  for (const id of pos.keys()) {
+    if (id === v) continue;
+    const b = info(id), d2 = (b.x - a.x) ** 2 + (b.z - a.z) ** 2;
+    if (see(b)) all.push({ id, d2 });
+    if (b.g === a.g) { const d = Math.max(Math.abs(b.cx - a.cx), Math.abs(b.cz - a.cz)); if (d <= 1) { cand.add(id); inner++; } else if (d <= 2 && cur.has(id)) cand.add(id); }
+    else if (a.door >= 0 && b.door === a.door && see(b)) { cand.add(id); inner++; }
   }
-  it.index(pos); it.update(['me'], NEAR.pinMs - 1);
-  assert.ok(it.sees('me', 'bower'), '到期前一直在');
-  it.update(['me'], NEAR.pinMs + 1);
-  assert.ok(it.visible('me').size <= NEAR.max, '到期后照粘性规则，名单不超过 max');
-});
+  const byDist = (x, y) => x.d2 - y.d2 || (x.id < y.id ? -1 : 1);
+  if (inner < o.core) for (const { id } of all.sort(byDist).slice(0, o.core)) cand.add(id);
+  if (cand.size <= o.max) return cand;
+  const d2 = new Map(all.map((c) => [c.id, c.d2])), key = (id) => Math.sqrt(d2.get(id)) - (cur.has(id) ? o.stayM : 0); // 已经看得到的人算近 stayM 米
+  return new Set([...cand].map((id) => ({ id, d2: key(id) })).sort(byDist).slice(0, o.max).map((c) => c.id));
+}
+const OPTS = { max: NEAR.max, core: NEAR.core, cellIn: NEAR.cellIn, cellOut: NEAR.cellOut, stayM: NEAR.stayM, doorM: NEAR.doorM };
 
-test('增量重算：和每次全部重算的结果完全一样；附近没人动就跳过（一半人不动、一半在走，鞠躬 pin 也在）', () => {
-  seed = 21;
-  // 一半（偶数号）在大殿（z −9 到 −3）不动；一半（奇数号）在远处（z 12 到 21）走动，有时候走进大殿附近
-  const pos = new Map(); for (let i = 0; i < 600; i++) pos.set('p' + i, { x: -14 + R() * 28, z: i % 2 ? 12 + R() * 9 : -9 + R() * 6 });
+test('格子订阅：名单和慢的参考实现每一轮都一样（真实地图、殿和讲堂、门口、有人走动进出）', () => {
+  seed = 7;
+  const regions = WORLD.regions, it = new Interest({ ...OPTS, regions, incremental: false });
+  const xs = WORLD.walk.map((p) => p[0]), zs = WORLD.walk.map((p) => p[1]);
+  const rnd = () => ({ x: Math.min(...xs) + R() * (Math.max(...xs) - Math.min(...xs)), z: Math.min(...zs) + R() * (Math.max(...zs) - Math.min(...zs)) });
+  const hall = WORLD.zones.hall, door = WORLD.regions.hall.door;
+  const pos = new Map();
+  for (let i = 0; i < 400; i++) pos.set('p' + i, i % 3 === 0 ? { x: hall.x0 + R() * (hall.x1 - hall.x0), z: hall.z0 + R() * (hall.z1 - hall.z0) } : i % 7 === 0 ? { x: door.x + (R() - 0.5) * 8, z: door.z + (R() - 0.5) * 8 } : rnd());
   const ids = [...pos.keys()];
-  const full = new Interest({ k: 60, exit: 70, max: 80, cell: 2, incremental: false });
-  const inc = new Interest({ k: 60, exit: 70, max: 80, cell: 2 });
-  const spot = () => ({ x: -14 + R() * 28, z: R() < 0.1 ? -2 + R() * 4 : 12 + R() * 9 });
-  const walkers = ids.filter((_, i) => i % 2 === 1), dest = new Map(walkers.map((id) => [id, spot()]));
-  for (let t = 0; t < 30; t++) {
-    for (const id of walkers) { const p = pos.get(id), q = dest.get(id), dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz); if (L < 1.2) dest.set(id, spot()); else pos.set(id, { x: p.x + dx / L * 1.2, z: p.z + dz / L * 1.2 }); }
-    if (t === 10) { const m = new Map(pos); m.delete('p4'); pos.clear(); for (const [k, v] of m) pos.set(k, v); full.forget('p4'); inc.forget('p4'); } // 有人离开
-    if (t === 12) { pos.set('new', { x: 0, z: 0 }); } // 有人进来
-    if (t === 15) { full.force('p0', 'p599', 9000); inc.force('p0', 'p599', 9000); } // 鞠躬 pin
-    const viewers = [...pos.keys()].filter((_, i) => i % 5 === t % 5); // 分 5 批
-    full.index(new Map(pos)); inc.index(new Map(pos));
-    full.update(viewers, t * 100); inc.update(viewers, t * 100);
-    for (const v of viewers) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
+  for (let t = 0; t < 12; t++) {
+    for (const id of ids) if (R() < 0.3) { const p = pos.get(id); pos.set(id, R() < 0.8 ? { x: p.x + (R() - 0.5) * 6, z: p.z + (R() - 0.5) * 6 } : rnd()); }
+    it.index(new Map(pos));
+    for (const v of ids.filter((_, i) => i % 4 === t % 4)) {
+      const before = new Set(it.visible(v));
+      it.update([v], t);
+      assert.deepEqual(sorted(it.visible(v)), sorted(refList(pos, regions, OPTS, v, before)), `第 ${t} 次、${v}`);
+      assert.ok(!it.visible(v).has(v), '名单里不含自己');
+      assert.ok(it.visible(v).size <= OPTS.max);
+    }
   }
-  assert.ok(inc.stats.skipped > 0, '不动的人附近没人动时会跳过');
-  // 一个人都不动：第二次全部跳过
-  const still = crowd(300), it = new Interest({ k: 60, exit: 70, max: 80, cell: 2 }), vs = [...still.keys()];
-  it.index(new Map(still)); it.update(vs);
-  it.index(new Map(still)); const before = it.stats.skipped; assert.deepEqual(it.update(vs), []);
-  assert.ok(it.stats.skipped - before >= vs.length * 0.95, `跳过 ${it.stats.skipped - before} / ${vs.length}（角落的人范围太大就照算，是保守的做法）`);
+  for (const v of ids) for (const id of it.visible(v)) assert.ok(it.audience(id).has(v), '反向索引一致');
 });
 
-test('增量重算：再小的移动也算（一步跨过名次的边界、或很多小步累积起来），结果和全部重算一样（#92 Codex）', () => {
-  const mk = () => new Interest({ k: 1, exit: 1, max: 1, cell: 2, core: 1, stayX: 0, stayM: 0 });
-  // 一步：b 从 1.001 米走到 0.999 米，比 1 米的 a 近了
-  const full = mk(); full.incremental = false; const inc = mk();
-  const pos = new Map([['me', { x: 0, z: 0 }], ['a', { x: 1, z: 0 }], ['b', { x: 0, z: 1.001 }]]);
-  for (const it of [full, inc]) { it.index(new Map(pos)); it.update(['me']); }
-  assert.deepEqual([...inc.visible('me')], ['a']);
-  pos.set('b', { x: 0, z: 0.999 });
-  for (const it of [full, inc]) { it.index(new Map(pos)); it.update(['me']); }
-  assert.deepEqual([...full.visible('me')], ['b']);
-  assert.deepEqual([...inc.visible('me')], ['b'], '一步不到 5 公厘也要重算');
-  // 很多小步：c 每次只走 1 公厘，从 3 米走到 0.5 米
-  const full2 = mk(); full2.incremental = false; const inc2 = mk();
-  const p2 = new Map([['me', { x: 0, z: 0 }], ['a', { x: 1, z: 0 }], ['c', { x: 0, z: 3 }]]);
-  for (let z = 3; z > 0.5; z -= 0.001) {
-    p2.set('c', { x: 0, z });
-    for (const it of [full2, inc2]) { it.index(new Map(p2)); it.update(['me']); }
-  }
-  assert.deepEqual([...full2.visible('me')], ['c']);
-  assert.deepEqual([...inc2.visible('me')], ['c'], '小步累积起来也要算到');
+test('3×3 格看得到；已经看得到的人还在 5×5 里就留着，出了 5×5 才移除（粘性）', () => {
+  const o = { max: 80, core: 0, cellIn: 4, cellOut: 8 };
+  const it = new Interest(o);
+  const pos = new Map([['me', { x: 4, z: 4 }], ['a', { x: 12, z: 4 }], ['b', { x: 20, z: 4 }]]); // me 在格 (0,0)，a 在 (1,0)，b 在 (2,0)
+  it.index(pos);
+  let d = it.update(['me']);
+  assert.deepEqual(d[0].enter, ['a'], '隔壁格看得到，隔两格看不到');
+  pos.set('a', { x: 20, z: 4 }); it.index(pos); it.update(['me']);
+  assert.ok(it.visible('me').has('a'), 'a 走到隔两格（5×5 以内）：留着');
+  assert.ok(!it.visible('me').has('b'), 'b 原来就看不到，在 5×5 外圈也不加入');
+  pos.set('a', { x: 28, z: 4 }); it.index(pos); d = it.update(['me']);
+  assert.deepEqual(d[0].exit, ['a'], '出了 5×5：移除');
+  assert.deepEqual(it.update(['me']), [], '没有变化就不返回');
+});
+
+test('人少的地方照样看得到最近的人（3×3 里不到 core 人就往外补）；人多了就只看周围几格', () => {
+  const it = new Interest({ max: 80, core: 2, cellIn: 4, cellOut: 8 });
+  const pos = new Map([['me', { x: 4, z: 4 }], ['far1', { x: 40, z: 4 }], ['far2', { x: 4, z: 60 }], ['far3', { x: 90, z: 90 }]]);
+  it.index(pos); it.update(['me']);
+  assert.deepEqual(sorted(it.visible('me')), ['far1', 'far2'], '附近没人：补到最近的 2 人');
+  for (let i = 0; i < 3; i++) pos.set('n' + i, { x: 5 + i, z: 5 });
+  it.index(pos); it.update(['me']);
+  assert.deepEqual(sorted(it.visible('me')), ['n0', 'n1', 'n2'], '身边有人了：远处的人（5×5 外）移除');
+});
+
+test('人太密：名单只留最近的 max 个；被鞠躬固定的人先放', () => {
+  const pos = new Map([['me', { x: 0.1, z: 0.1 }]]);
+  for (let i = 1; i <= 10; i++) pos.set('p' + i, { x: 0.1 + i * 0.5, z: 0.2 }); // 全在同一格，第 i 个在 0.5 × i 米处
+  const it = new Interest({ max: 5, core: 0, cellOut: 8 });
+  it.index(pos); it.update(['me'], 0);
+  assert.deepEqual(sorted(it.visible('me')), ['p1', 'p2', 'p3', 'p4', 'p5']);
+  it.pin('me', 'p10', 900); it.pin('me', 'p9', 950);
+  it.update(['me'], 10);
+  assert.deepEqual(sorted(it.visible('me')), ['p1', 'p10', 'p2', 'p3', 'p9'], 'pin 先放，再按远近补满');
+  // 迟滞：名单满了时，已经看得到的人算近 stayM 米。新来的人只近一点点换不掉他，明显更近才换得掉
+  const it2 = new Interest({ max: 3, core: 0, cellOut: 8, stayM: 1 });
+  const m = new Map([['me', { x: 0.1, z: 0.1 }], ['a', { x: 1.1, z: 0.1 }], ['b', { x: 2.1, z: 0.1 }], ['c', { x: 3.1, z: 0.1 }]]);
+  it2.index(m); it2.update(['me']);
+  m.set('n', { x: 2.6, z: 0.1 }); it2.index(m); it2.update(['me']); // n 比 c 近 0.5 米：换不掉
+  assert.deepEqual(sorted(it2.visible('me')), ['a', 'b', 'c']);
+  m.set('n', { x: 1.6, z: 0.1 }); it2.index(m); it2.update(['me']); // n 比 c 近 1.5 米：换掉 c
+  assert.deepEqual(sorted(it2.visible('me')), ['a', 'b', 'n']);
 });
 
 test('区域（#75）：殿里的人只看得到殿里的人，外面的只看得到外面的；门里门外 3 米内互相看得到；人数照实算', () => {
-  // 殿：x −10…10、z −20…0，门在南墙中间（0, 0），朝外 +z
-  const regions = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } };
   const pos = new Map([
     ['in1', { x: -5, z: -10 }], ['in2', { x: 5, z: -10 }], ['inDoor', { x: 0, z: -1.5 }],
     ['out1', { x: -5, z: 8 }], ['out2', { x: 5, z: 8 }], ['outDoor', { x: 0.5, z: 1.5 }],
   ]);
-  const it = new Interest({ k: 10, exit: 10, max: 12, cell: 2, regions });
+  const it = new Interest({ ...OPTS, regions: HALL });
   it.index(pos); it.update([...pos.keys()]);
-  const sees = (v) => [...it.visible(v)].sort();
+  const sees = (v) => sorted(it.visible(v));
   assert.deepEqual(sees('in1'), ['in2', 'inDoor'], '殿里只看得到殿里');
   assert.deepEqual(sees('out1'), ['out2', 'outDoor'], '外面只看得到外面');
   assert.deepEqual(sees('inDoor'), ['in1', 'in2', 'outDoor'], '门里 3 米内：也看得到门外 3 米内的人');
   assert.deepEqual(sees('outDoor'), ['inDoor', 'out1', 'out2']);
   assert.deepEqual(it.counts, { hall: 3 });
   assert.equal(it.regionOf('in1'), 'hall'); assert.equal(it.regionOf('out1'), null);
-  // 门外的人走进殿里：外面的人看不到他了，殿里的人看得到
-  pos.set('out2', { x: 5, z: -5 }); it.index(pos); it.update([...pos.keys()]);
+  pos.set('out2', { x: 5, z: -5 }); it.index(pos); it.update([...pos.keys()]); // 门外的人走进殿里
   assert.ok(!it.visible('out1').has('out2') && it.visible('in1').has('out2'));
   assert.deepEqual(it.counts, { hall: 4 });
-  // 向你鞠躬（pin）照样看得到，不管区域
-  it.force('out1', 'in1', 1000); it.update(['out1'], 10);
+  it.force('out1', 'in1', 1000); it.update(['out1'], 10); // 向你鞠躬（pin）照样看得到，不管区域
   assert.ok(it.visible('out1').has('in1'));
+  it.index(pos, (id) => id !== 'in2'); assert.deepEqual(it.counts, { hall: 3 }, '人数只算在线的（#101）');
 });
 
-test('区域：人数只算在线的（和全寺人数同一个标准，#101）；人少的区域只扫那个区域，不动就跳过、和全部重算一样', () => {
-  const regions = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } };
-  // 人数：离线（宽限期内）的人不算
-  const pos = new Map([['a', { x: -5, z: -10 }], ['b', { x: 5, z: -10 }], ['c', { x: 0, z: -5 }], ['out', { x: 0, z: 10 }]]);
-  const it = new Interest({ k: 10, exit: 10, max: 12, cell: 2, regions });
-  it.index(pos, (id) => id !== 'b');
-  assert.deepEqual(it.counts, { hall: 2 }, 'b 离线：不算');
-  it.index(pos); assert.deepEqual(it.counts, { hall: 3 }, '没给就全部算');
-  // 人少的区域（5 人，少于 exit）：殿里的人只扫殿，reach 有限，外面的人走动时殿里的人跳过；结果和全部重算一样
-  seed = 41;
-  const big = new Map(); for (let i = 0; i < 5; i++) big.set('in' + i, { x: -8 + i * 4, z: -10 }); for (let i = 0; i < 300; i++) big.set('o' + i, { x: -40 + R() * 80, z: 5 + R() * 60 });
-  const full = new Interest({ k: 60, exit: 70, max: 80, cell: 2, regions, incremental: false }), inc = new Interest({ k: 60, exit: 70, max: 80, cell: 2, regions });
-  const ids = [...big.keys()], inside = ids.filter((id) => id.startsWith('in'));
-  for (let t = 0; t < 8; t++) {
-    for (const id of ids.filter((x) => x.startsWith('o')).slice(1, 101)) { const p = big.get(id); big.set(id, { x: p.x + 0.8, z: p.z }); } // 外面的人在走（o0 不算：他在第 5 次走进殿，之后不动）
-    if (t === 5) big.set('o0', { x: 0, z: -15 }); // 有人走进殿
-    full.index(new Map(big)); inc.index(new Map(big));
-    const s0 = inc.stats.skipped;
-    full.update(ids, t); inc.update(ids, t);
-    for (const v of ids) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
-    if (t >= 1 && t !== 5) assert.ok(inc.stats.skipped - s0 >= inside.length, `第 ${t} 次：殿里的人（外面的人在走，殿里没变）都跳过`);
-  }
-  assert.ok(inc.visible('in0').has('o0'), '走进殿的人，殿里的人看得到');
-});
-
-test('区域 + 增量重算：大家走进走出殿，结果和每次全部重算完全一样', () => {
-  seed = 33;
-  const regions = { hall: { poly: [[-10, -20], [10, -20], [10, 0], [-10, 0]], door: { x: 0, z: 0, w: 6, nx: 0, nz: 1 } } };
-  const pos = new Map(); for (let i = 0; i < 300; i++) pos.set('p' + i, { x: -14 + R() * 28, z: -20 + R() * 40 });
-  const full = new Interest({ k: 30, exit: 35, max: 40, cell: 2, regions, incremental: false }), inc = new Interest({ k: 30, exit: 35, max: 40, cell: 2, regions });
-  const ids = [...pos.keys()], dest = new Map(ids.map((id) => [id, { x: -14 + R() * 28, z: -20 + R() * 40 }]));
-  for (let t = 0; t < 25; t++) {
-    for (const id of ids.filter((_, i) => i % 3 === 0)) { const p = pos.get(id), q = dest.get(id), dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz); if (L < 1.2) dest.set(id, { x: -14 + R() * 28, z: -20 + R() * 40 }); else pos.set(id, { x: p.x + dx / L * 1.2, z: p.z + dz / L * 1.2 }); }
-    const viewers = ids.filter((_, i) => i % 5 === t % 5);
-    full.index(new Map(pos)); inc.index(new Map(pos)); full.update(viewers, t); inc.update(viewers, t);
-    for (const v of viewers) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
+test('增量重算：和每次全部重算的结果完全一样（走动、进出殿、有人来去、鞠躬 pin、hello、断线）；不动的人跳过', () => {
+  seed = 21;
+  const regions = WORLD.regions, hall = WORLD.zones.hall;
+  const full = new Interest({ ...OPTS, regions, incremental: false }), inc = new Interest({ ...OPTS, regions });
+  const both = (f) => { f(full); f(inc); };
+  const spot = () => (R() < 0.5 ? { x: hall.x0 + R() * (hall.x1 - hall.x0), z: hall.z0 + R() * (hall.z1 - hall.z0) } : { x: -35 + R() * 70, z: -40 + R() * 120 });
+  const pos = new Map(); let n = 0;
+  for (let i = 0; i < 500; i++) pos.set('p' + n++, spot());
+  const online = new Set(pos.keys()), cnt = (id) => online.has(id);
+  for (let t = 0; t < 40; t++) {
+    const now = t * 100, ids = [...pos.keys()];
+    for (const id of ids.filter((_, i) => i % 10 === 1)) { const p = pos.get(id); if (R() < 0.6) pos.set(id, { x: p.x + (R() - 0.5) * 3, z: p.z + (R() - 0.5) * 3 }); } // 一成的人在走，其他不动
+    if (t % 7 === 3) { const id = ids[Math.floor(R() * ids.length)]; pos.delete(id); online.delete(id); both((it) => it.forget(id)); } // 有人离开
+    if (t % 5 === 1) for (let i = 0; i < 20; i++) { const a = ids[Math.floor(R() * ids.length)], b = ids[Math.floor(R() * ids.length)]; if (pos.has(a) && pos.has(b)) both((it) => it.force(b, a, now + 400)); } // 鞠躬
+    if (t % 6 === 2) { const id = ids[Math.floor(R() * ids.length)]; if (pos.has(id)) { online.delete(id); both((it) => it.stopViewing(id)); } } // 断线（人还在）
+    both((it) => it.index(new Map(pos), cnt));
+    const viewers = [...pos.keys()].filter((_, i) => i % 5 === t % 5);
+    both((it) => it.update(viewers, now));
+    for (let h = 0; h < 3; h++) { const me = 'p' + n++, at = spot(); pos.set(me, at); online.add(me); both((it) => { it.place(me, at, true); it.update([me], now + h); }); } // hello
+    for (const v of pos.keys()) assert.deepEqual(sorted(inc.visible(v)), sorted(full.visible(v)), `第 ${t} 次、${v}`);
     assert.deepEqual(inc.counts, full.counts);
   }
+  assert.ok(inc.stats.skipped > 0, `附近没变动的人跳过（跳过 ${inc.stats.skipped} 次）`);
+  // 大殿坐满、都不动：第二次全部跳过
+  const still = crowd(400, 30, 20, -60), it = new Interest({ ...OPTS, regions }), vs = [...still.keys()];
+  it.index(new Map(still)); it.update(vs);
+  it.index(new Map(still)); const s0 = it.stats.skipped; assert.deepEqual(it.update(vs), []);
+  // 人少（往外补）的、站在门口又名单满了的观看者保守起见每次都算，只有少数
+  assert.ok(it.stats.skipped - s0 >= vs.length * 0.95, `都不动：几乎全部跳过（${it.stats.skipped - s0} / ${vs.length}）`);
 });
 
-test('增量重算 + 鞠躬（pin）：有 pin 的人照样可以跳过，结果和每次全部重算一样；新的 pin、到期的 pin 一定重算', () => {
-  seed = 51;
-  const pos = new Map(); for (let i = 0; i < 400; i++) pos.set('p' + i, { x: -20 + R() * 40, z: -20 + R() * 40 });
-  const ids = [...pos.keys()], walkers = ids.filter((id) => pos.get(id).x > 14); // 只有东边角落的人在走
-  const full = new Interest({ k: 30, exit: 35, max: 40, cell: 2, incremental: false }), inc = new Interest({ k: 30, exit: 35, max: 40, cell: 2 });
-  let skippedAfterBows = 0;
-  for (let t = 0; t < 40; t++) {
-    const now = t * 500;
-    for (const id of walkers) { const p = pos.get(id); pos.set(id, { x: Math.max(14, p.x + (R() - 0.5)), z: p.z + (R() - 0.5) }); }
-    if (t % 10 === 3) for (let i = 0; i < 150; i++) { const a = ids[(i * 7) % ids.length], b = ids[(i * 13 + 5) % ids.length]; full.force(b, a, now + 3000); inc.force(b, a, now + 3000); } // 一轮鞠躬：pin 3 秒
-    full.index(new Map(pos)); inc.index(new Map(pos));
-    // 先重算有 pin 的人（量他们跳过了几个），再重算其他人；两边顺序一样
-    const pinned = ids.filter((v) => inc.pins.get(v)?.size), rest = ids.filter((v) => !inc.pins.get(v)?.size);
-    const s0 = inc.stats.skipped;
-    full.update(pinned, now); inc.update(pinned, now);
-    if (t % 10 === 5) skippedAfterBows += inc.stats.skipped - s0; // 鞠躬之后、pin 还没到期的时候：有 pin 的人里跳过了几个
-    full.update(rest, now); inc.update(rest, now);
-    for (const v of ids) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
-  }
-  assert.ok(skippedAfterBows > 0, `鞠躬之后、pin 还没到期时，有 pin、附近又没人动的人照样跳过（跳过 ${skippedAfterBows}）`);
-});
-
-test('被鞠躬（pin）以后、下次重算之前就离开或断线：不留下"要重算"的记号（#102 Codex）', () => {
-  const pos = new Map(); for (let i = 0; i < 1000; i++) pos.set('p' + i, { x: i % 40, z: Math.floor(i / 40) });
-  const it = new Interest({ k: 5, exit: 6, max: 8, cell: 2 });
-  it.index(pos);
-  for (let i = 0; i < 1000; i += 2) it.force('p' + i, 'p' + (i + 1), 1000);
-  assert.equal(it.pinDirty.size, 500);
-  for (let i = 0; i < 500; i += 2) it.stopViewing('p' + i);   // 断线（人还在寺里）
-  for (let i = 500; i < 1000; i += 2) it.forget('p' + i);     // 离开寺
-  assert.equal(it.pinDirty.size, 0);
-});
-
-test('向你鞠躬的人原来就在名单上：只续 pin，不用为它重算；原来不在的才重算（#72 第十一次）', () => {
-  const pos = new Map([['me', { x: 0, z: 0 }], ['near', { x: 1, z: 0 }], ['far', { x: 30, z: 0 }]]);
-  for (let i = 0; i < 20; i++) pos.set('o' + i, { x: -5 + i * 0.3, z: 3 });
-  const it = new Interest({ k: 5, exit: 6, max: 8, cell: 2 });
-  it.index(new Map(pos)); it.update(['me'], 0);
-  it.index(new Map(pos)); let s0 = it.stats.skipped; it.update(['me'], 10); assert.equal(it.stats.skipped - s0, 1, '没变就跳过');
-  assert.ok(it.visible('me').has('near'));
-  it.force('me', 'near', 5000); // 原来就看得到
-  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 20);
-  assert.equal(it.stats.skipped - s0, 1, '只续 pin：照样跳过');
-  it.force('me', 'far', 5000); // 原来看不到
-  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 30);
-  assert.equal(it.stats.skipped - s0, 0, '新加进来的 pin：要重算');
-  assert.ok(it.visible('me').has('far'));
-  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 6000);
-  assert.equal(it.stats.skipped - s0, 0, 'pin 到期：要重算');
-});
-
-test('用网格索引：算距离的次数远少于两两比较', () => {
-  const pos = crowd(2000, 80, 80);
-  const it = new Interest({ k: 60, exit: 70, cell: 2 });
-  it.index(pos);
-  it.update([...pos.keys()]);
-  const pairs = pos.size * (pos.size - 1);
-  assert.ok(it.stats.checked < pairs / 10, `算了 ${it.stats.checked} 次距离，两两比较是 ${pairs} 次`);
-});
-
-test('迟滞：前 k 名才加入，掉出前 exit 名才移除；变化以 enter / exit 返回', () => {
-  // 观看者在原点，其他人排成一条线：第 i 个人在 i 米处
-  const line = (shift = 0) => { const m = new Map([['me', { x: 0, z: 0 }]]); for (let i = 1; i <= 20; i++) m.set('p' + i, { x: i + (i === 7 ? shift : 0), z: 0 }); return m; };
-  const it = new Interest({ k: 5, exit: 8, cell: 2 });
-  it.index(line());
-  let d = it.update(['me']);
-  assert.deepEqual(d[0].enter.sort(), ['p1', 'p2', 'p3', 'p4', 'p5']);
-  // p5 被挤到第 7 名（还在前 8 名）：留下
-  const m = line(); m.set('p5', { x: 6.5, z: 0 }); m.set('p6', { x: 4.5, z: 0 }); m.set('p7', { x: 4.6, z: 0 });
-  it.index(m); d = it.update(['me']);
-  assert.ok(it.visible('me').has('p5'), '第 7 名还在 exit 以内，不移除');
-  assert.deepEqual(d[0].enter, ['p6']); // 第 5 名加入
-  assert.ok(!it.visible('me').has('p7'), '第 6 名原来不在名单里，没进前 k 名就不加入');
-  // p5 走到第 9 名以外：移除
-  m.set('p5', { x: 30, z: 0 }); it.index(m); d = it.update(['me']);
-  assert.deepEqual(d[0].exit, ['p5']);
-  // 没有变化就不返回
-  assert.deepEqual(it.update(['me']), []);
-});
-
-test('硬上限：很多人同时向一个人鞠躬，名单也不超过 max；满了就不再固定，新的 pin 优先', () => {
-  // 观看者在原点，200 人排在远处；k = 3、exit = 4、max = 6
-  const pos = new Map([['me', { x: 0, z: 0 }]]);
-  for (let i = 1; i <= 200; i++) pos.set('p' + i, { x: i, z: 0 });
-  const it = new Interest({ k: 3, exit: 4, max: 6, cell: 2 });
-  it.index(pos); it.update(['me'], 0);
-  assert.equal(it.visible('me').size, 3);
-  let added = 0;
-  for (let i = 200; i > 100; i--) if (it.force('me', 'p' + i, 1000 + i)) added++;
-  assert.equal(added, 3, '名单满了（max = 6）就不再加');
-  assert.equal(it.visible('me').size, 6);
-  assert.equal(it.force('me', 'p150', 5000), false); // 满了：不加、不固定
-  assert.ok(!it.sees('me', 'p150'));
-  // 重算：前 k 名 + 固定的人，合起来仍然不超过 max
-  it.update(['me'], 500);
-  assert.ok(it.visible('me').size <= 6, `名单 ${it.visible('me').size} 人`);
-  for (const id of it.visible('me')) assert.ok(it.audience(id).has('me'), '反向索引一致');
-  // 迟滞留下的人占满 exit 时，新的 pin 优先于旧的（到期时间晚的先放）
-  const it2 = new Interest({ k: 2, exit: 2, max: 3, cell: 2 });
-  it2.index(pos); it2.update(['me'], 0);
-  it2.pin('me', 'p100', 900); it2.pin('me', 'p101', 950);
-  it2.update(['me'], 10);
-  assert.deepEqual([...it2.visible('me')].sort(), ['p1', 'p101', 'p2']);
-  // 每个观看者的名单都不超过 max（500 人挤在一起，大家都向同一个人鞠躬）
-  const crowdPos = crowd(500);
-  const it3 = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell });
-  it3.index(crowdPos); it3.update([...crowdPos.keys()], 0);
-  for (const id of crowdPos.keys()) if (id !== 'p0') it3.force('p0', id, 10_000);
-  it3.update([...crowdPos.keys()], 100);
-  for (const v of crowdPos.keys()) assert.ok(it3.visible(v).size <= NEAR.max, `${v}：${it3.visible(v).size}`);
-  assert.equal(it3.visible('p0').size, NEAR.max);
-});
-
-test('鞠躬的人一定看得到：force 立刻加入并保留到期；离开寺就从所有名单拿掉', () => {
-  const pos = new Map([['a', { x: 0, z: 0 }], ['b', { x: 1, z: 0 }], ['far', { x: 20, z: 0 }]]);
-  const it = new Interest({ k: 1, exit: 1, max: 3, cell: 2 });
+test('被鞠躬的人一定看得到：force 立刻加入并保留到期；名单满了就不再固定；离开寺就从所有名单和格子拿掉', () => {
+  const pos = new Map([['a', { x: 1, z: 1 }], ['b', { x: 2, z: 1 }], ['far', { x: 60, z: 1 }]]);
+  const it = new Interest({ max: 3, core: 1, cellOut: 8 });
   it.index(pos); it.update(['a', 'b', 'far']);
   assert.ok(!it.sees('a', 'far'));
   assert.equal(it.force('a', 'far', 1000), true);
   assert.equal(it.force('a', 'far', 1000), false); // 已经看得到
   assert.ok(it.sees('a', 'far') && it.audience('far').has('a'));
   it.update(['a'], 500); assert.ok(it.sees('a', 'far'), '还没到期');
-  it.update(['a'], 1500); assert.ok(!it.sees('a', 'far'), '到期后按距离');
+  it.update(['a'], 1500); assert.ok(!it.sees('a', 'far'), '到期后照格子');
   assert.deepEqual(it.forget('b').sort(), ['a', 'far']);
   assert.ok(!it.sees('a', 'b') && !it.audience('b').size);
-  // 不再观看（断线）：别人还看得到他
-  it.index(new Map([['a', { x: 0, z: 0 }], ['far', { x: 20, z: 0 }]])); it.update(['a', 'far']);
-  it.stopViewing('far');
+  assert.equal([...it.cells.values()].reduce((k, s) => k + (s.has('b') ? 1 : 0), 0), 0, '离开的人不在格子里');
+  it.stopViewing('far'); // 不再观看（断线）：别人还看得到他
   assert.equal(it.visible('far').size, 0);
-  assert.ok(it.sees('a', 'far'));
+  // 硬上限：200 人同时向一个人鞠躬，名单也不超过 max
+  const many = new Map([['me', { x: 1, z: 1 }]]); for (let i = 1; i <= 200; i++) many.set('p' + i, { x: 10 + i, z: 1 });
+  const it2 = new Interest({ max: 6, core: 2, cellOut: 8 });
+  it2.index(many); it2.update(['me'], 0);
+  const before = it2.visible('me').size;
+  let added = 0; for (let i = 200; i > 100; i--) if (it2.force('me', 'p' + i, 1000 + i)) added++;
+  assert.equal(added, 6 - before, '只加到满为止');
+  assert.equal(it2.visible('me').size, 6, '名单满了（max = 6）就不再加');
+  assert.equal(it2.force('me', 'p150', 5000), false);
+  it2.update(['me'], 500); assert.ok(it2.visible('me').size <= 6);
+  for (const id of it2.visible('me')) assert.ok(it2.audience(id).has('me'), '反向索引一致');
 });
 
-test('hello 只把新来的人放进索引（place）：名单、区域、人数都和全部重建一样（#72 第十二次）', async () => {
-  const { WORLD } = await import('../shared/rules.js');
-  let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const P = WORLD.regions.hall.poly, hall = [Math.min(...P.map((q) => q[0])), Math.max(...P.map((q) => q[0])), Math.min(...P.map((q) => q[1])), Math.max(...P.map((q) => q[1]))];
-  const spot = (i) => (i % 3 === 0 ? { x: hall[0] + R() * (hall[1] - hall[0]), z: hall[2] + R() * (hall[3] - hall[2]) } : { x: -30 + R() * 60, z: -70 + R() * 140 });
+test('pin：原来就看得到的人只续 pin、不为它重算；新 pin、到期的 pin 一定重算；离开或断线不留下"要重算"的记号（#102、#109）', () => {
+  const pos = new Map([['me', { x: 1, z: 1 }], ['near', { x: 2, z: 1 }], ['far', { x: 60, z: 1 }]]);
+  for (let i = 0; i < 20; i++) pos.set('o' + i, { x: 1 + i * 0.3, z: 3 });
+  const it = new Interest({ max: 30, core: 5, cellOut: 8 });
+  it.index(new Map(pos)); it.update(['me'], 0);
+  it.index(new Map(pos)); let s0 = it.stats.skipped; it.update(['me'], 10); assert.equal(it.stats.skipped - s0, 1, '没变就跳过');
+  it.force('me', 'near', 5000);
+  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 20); assert.equal(it.stats.skipped - s0, 1, '只续 pin：照样跳过');
+  it.force('me', 'far', 5000);
+  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 30); assert.equal(it.stats.skipped - s0, 0, '新加进来的 pin：要重算');
+  assert.ok(it.visible('me').has('far'));
+  it.index(new Map(pos)); s0 = it.stats.skipped; it.update(['me'], 6000); assert.equal(it.stats.skipped - s0, 0, 'pin 到期：要重算');
+  const big = new Map(); for (let i = 0; i < 1000; i++) big.set('p' + i, { x: i % 40, z: Math.floor(i / 40) });
+  const it2 = new Interest({ max: 8, core: 2 });
+  it2.index(big);
+  for (let i = 0; i < 1000; i += 2) it2.force('p' + i, 'p' + (i + 1), 1000);
+  assert.equal(it2.pinDirty.size, 500);
+  for (let i = 0; i < 500; i += 2) it2.stopViewing('p' + i);
+  for (let i = 500; i < 1000; i += 2) it2.forget('p' + i);
+  assert.equal(it2.pinDirty.size, 0);
+});
+
+test('hello 只把一个人放进索引（place）：名单、区域、人数都和全部重建一样，换连线时（旧的还开着）位置变了也一样（#121）', () => {
+  seed = 9;
+  const hall = WORLD.zones.hall;
+  const spot = (i) => (i % 3 === 0 ? { x: hall.x0 + R() * (hall.x1 - hall.x0), z: hall.z0 + R() * (hall.z1 - hall.z0) } : { x: -30 + R() * 60, z: -70 + R() * 140 });
   for (let round = 0; round < 20; round++) {
-    const pos = new Map();
-    for (let i = 0; i < 300; i++) pos.set('p' + i, spot(i));
-    const off = new Set(['p3', 'p6']); const counted = (id) => !off.has(id);
-    const me = round % 2 ? 'p9' : 'new', at = spot(round); // 奇数轮：已经在寺里的人重连（换了位置）
-    const a = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, regions: WORLD.regions });
-    const b = new Interest({ k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, regions: WORLD.regions });
-    // 同一个人原来就在看（换连线时旧的还开着）：先照旧位置算一次名单，再换到新位置。两边的经过一样，结果要一样
+    const pos = new Map(); for (let i = 0; i < 300; i++) pos.set('p' + i, spot(i));
+    const off = new Set(['p3', 'p6']), counted = (id) => !off.has(id);
+    const me = round % 2 ? 'p9' : 'new', at = spot(round);
+    const a = new Interest({ ...OPTS, regions: WORLD.regions }), b = new Interest({ ...OPTS, regions: WORLD.regions, incremental: false });
     a.index(new Map(pos), counted); b.index(new Map(pos), counted);
     if (pos.has(me)) { a.update([me], 0); b.update([me], 0); }
     a.place(me, at, true); a.update([me], 10);
-    const full = new Map(pos); full.set(me, at); b.index(full, counted); b.update([me], 10);
-    assert.deepEqual([...a.visible(me)].sort(), [...b.visible(me)].sort(), `第 ${round} 轮名单`);
+    const all = new Map(pos); all.set(me, at); b.index(all, counted); b.update([me], 10);
+    assert.deepEqual(sorted(a.visible(me)), sorted(b.visible(me)), `第 ${round} 轮名单`);
     assert.deepEqual(a.counts, b.counts, `第 ${round} 轮区域人数`);
     assert.equal(a.regionOf(me), b.regionOf(me));
-    assert.equal([...a.grid.values()].reduce((n, l) => n + l.filter((x) => x === me).length, 0), 1, '只在一个格子里');
+    assert.equal([...a.cells.values()].reduce((k, s) => k + (s.has(me) ? 1 : 0), 0), 1, '只在一个格子里');
   }
+});
+
+test('只看周围格子：看过的候选远少于两两比较', () => {
+  const pos = crowd(2000, 120, 120);
+  const it = new Interest(OPTS);
+  it.index(pos); it.update([...pos.keys()]);
+  const pairs = pos.size * (pos.size - 1);
+  assert.ok(it.stats.checked < pairs / 10, `看了 ${it.stats.checked} 个候选，两两比较是 ${pairs} 次`);
 });

@@ -54,7 +54,7 @@ server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（�
 server/outbox.js     发送队列（#72）：每个连接的消息每 100 ms 合并成一条二进制消息发出；回给请求者的在处理完请求后立刻发
 shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
 scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
-server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见
+server/interest.js   兴趣范围（纯逻辑，不知道连接）：格子订阅（#122，殿里 4 米、外面 8 米一格，看 3×3、出 5×5 才移除）、人少补到 core、太密留最近 max、被鞠躬时强制可见
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
 shared/settings.js   后台设定表（#20）：每个设定一行（名字、类型、默认值、范围、说明），检查函数，套用到动作表；纯函数
 server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）：照设定表生成表单，存好就请服务重启
@@ -96,9 +96,9 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 线上格式（PROTOCOL 8，#72，`shared/wire.js`）：服务器发的是二进制消息，里面是好几笔记录，按顺序拆开就是上面这些对象（`public/conn.js` 用 `decode`）。
   `move`、`join`（没有进行中的动作时）、`leave`、动作（合掌、鞠躬……，PROTOCOL 13）用紧凑的记录（坐标是公分的整数），其他的是 JSON 记录。**只有 `bye` 用文字 JSON**（旧页面也看得懂 `bye:version`）。客户端 → 服务器照旧是 JSON 文字。
   别人的事件最多晚 100 ms（`server/outbox.js` 的 `FLUSH_MS`）；回给你自己请求的（`no`、`ack`、快照、`pong`）处理完就发。`bye` 一定是最后一条。
-- 兴趣范围（`rules.NEAR`）：每人只收到附近约 `k` 人的 `join / leave / move / state` 和个人动作，每 `everyMs` 重算（分 5 批，每 `everyMs / 5` 重算五分之一的人）。
-  最近 `core` 人一定看得到；排进前 `k` 名加入；已经看得到的人，还在前 `exit` 名、**或者**离你不超过 `max(stayX × 第 k 名的距离, 第 k 名 + stayM 米)` 就留着（粘性迟滞，#72）；空位由近到远补到 `k`。
-  `k` / `exit` 是排名的迟滞，不是人数上限；每人名单的硬上限是 `max`（含下面固定的人）。新来的人在下一次重算时才出现在别人的名单里。
+- 兴趣范围（格子订阅，#122，`rules.NEAR` 和后台设定 `near.*`）：每人只收到周围几格里的人的 `join / leave / move / state` 和个人动作，每 `everyMs` 重算（分 5 批，每 `everyMs / 5` 重算五分之一的人；附近格子没变动的人跳过）。
+  格子边长：殿、讲堂里 `cellIn`（4）米，外面 `cellOut`（8）米。你所在的格和周围 8 格（3×3）里的人看得到；已经看得到的人出了 5×5 格才移除（粘性）。区域和门口的规则照上面。
+  3×3 里（加上门口那边）不到 `core` 人，就往外补最近的人到 `core`；名单超过硬上限 `max`（含下面固定的人）就只留最近的 `max` 个。新来的人在下一次重算时才出现在别人的名单里。
   `ev:join` / `ev:leave` 也用来表示"进入 / 离开你的视野"。钟声、供奉物、`expire`、`total`、`count` 发给所有人。
   鞠躬事件一定送到鞠躬的人和被鞠躬的人，不论双方名单上有没有对方。对方原来不在你的名单里，就先发他的 `ev:join`，并在 `pinMs` 内一直让你看得到他；
   你的名单已经满了（`max`）就不发 `join`、不固定，只送鞠躬（画面照样提示，只是不画弧线）。

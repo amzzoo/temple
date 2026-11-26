@@ -61,7 +61,7 @@ test('后台改设定：不是 JSON、别的网站、值不对都不存；对了
   try {
     assert.equal((await req(admin, { method: 'POST', path: '/api/settings', headers: { 'Content-Type': 'text/plain' }, body: '{"values":{"seats":30}}' })).status, 415, '跨站表单送不出 application/json');
     assert.equal((await post(admin, { seats: 30 }, { Origin: 'https://evil.example' })).status, 403);
-    const bad = await post(admin, { seats: 0, 'near.k': 90 });
+    const bad = await post(admin, { seats: 0, 'near.core': 90 });
     assert.equal(bad.status, 400);
     assert.ok(JSON.parse(bad.body).errors.seats);
     assert.equal(fs.existsSync(file), false, '不对就不存');
@@ -77,19 +77,19 @@ test('后台改设定：不是 JSON、别的网站、值不对都不存；对了
 test('重启后用新的设定：座位数、动作冷却、快照里的 cfg；后台的值比环境变量优先', async () => {
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 30, 'bow.cooldown': 9000, 'bow.reach': 6, maxPerIp: 3 }));
-  const { s, port, admin } = await boot(dir, { MAX_PER_IP: '10', NEAR_K: '5', NEAR_K_EXIT: '6' });
+  const { s, port, admin } = await boot(dir, { MAX_PER_IP: '10', NEAR_CORE: '5' });
   try {
     assert.equal(s.room.seats, 30);
     assert.equal(s.room.actions.bow.cooldown, 9000);
     assert.equal(s.cfg.maxPerIp, 3, '后台改过的比环境变量优先');
-    assert.equal(s.cfg['near.k'], 5, '后台没改的，环境变量照样有用');
+    assert.equal(s.cfg['near.core'], 5, '后台没改的，环境变量照样有用');
     const snap = await snapshot(port);
     assert.equal(snap.cfg.seats, 30);
     assert.equal(snap.cfg['bow.cooldown'], 9000);
     assert.equal(snap.cfg['bow.reach'], 6);
     assert.equal('maxPerIp' in snap.cfg, false, '画面用不到的不发');
     const d = JSON.parse((await req(admin, { path: '/api/settings' })).body);
-    assert.equal(d.source.maxPerIp, 'saved'); assert.equal(d.source['near.k'], 'env'); assert.equal(d.source['lamp.ttl'], 'default');
+    assert.equal(d.source.maxPerIp, 'saved'); assert.equal(d.source['near.core'], 'env'); assert.equal(d.source['lamp.ttl'], 'default');
   } finally { await s.stop(); }
 });
 
@@ -110,27 +110,27 @@ test('#49：环境变量是 20、后台存过 3，再存成默认值 10：重启
   } finally { await b.s.stop(); }
 });
 
-test('#50：存档单项合法、兴趣范围的关系不对（near.k 90 > exit 70）：启动后这一组真的用默认值；和环境变量合起来不对也一样', async () => {
+test('#50：存档单项合法、兴趣范围的关系不对（near.core 90 > max 80）：启动后这一组真的用默认值；和环境变量合起来不对也一样', async () => {
   const dir = tmp();
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ 'near.k': 90, seats: 20 }));
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ 'near.core': 90, seats: 20 }));
   const a = await boot(dir);
   try {
-    assert.equal(a.s.cfg['near.k'], 60); assert.equal(a.s.cfg['near.exit'], 70); assert.equal(a.s.cfg['near.max'], 80);
+    assert.equal(a.s.cfg['near.core'], 12); assert.equal(a.s.cfg['near.max'], 80);
     assert.equal(a.s.cfg.seats, 20, '别的设定照样用存档');
     const d = JSON.parse((await req(a.admin, { path: '/api/settings' })).body);
-    assert.equal(d.source['near.k'], 'default');
+    assert.equal(d.source['near.core'], 'default');
     assert.ok(Object.keys(d.problems).length, '后台页看得到哪里不对');
   } finally { await a.s.stop(); }
-  // 存档 exit 65、max 70 本身没问题（默认 k 60），但环境变量 NEAR_K=68：合起来 k 68 > exit 65
+  // 存档 max 20 本身没问题（默认 core 12），但环境变量 NEAR_CORE=30：合起来 core 30 > max 20
   const dir2 = tmp();
-  fs.writeFileSync(path.join(dir2, 'settings.json'), JSON.stringify({ 'near.exit': 65, 'near.max': 70 }));
-  const b = await boot(dir2, { NEAR_K: '68' });
+  fs.writeFileSync(path.join(dir2, 'settings.json'), JSON.stringify({ 'near.max': 20 }));
+  const b = await boot(dir2, { NEAR_CORE: '30' });
   try {
-    assert.equal(b.s.cfg['near.k'], 60); assert.equal(b.s.cfg['near.exit'], 70); assert.equal(b.s.cfg['near.max'], 80);
-    // 后台存的时候也照"重启后会是多少"检查：环境变量 k 68，送 exit 65 要被挡
-    const r = await post(b.admin, { 'near.exit': 65, 'near.max': 70 });
+    assert.equal(b.s.cfg['near.core'], 12); assert.equal(b.s.cfg['near.max'], 80);
+    // 后台存的时候也照"重启后会是多少"检查：环境变量 core 30，送 max 20 要被挡
+    const r = await post(b.admin, { 'near.max': 20 });
     assert.equal(r.status, 400);
-    assert.ok(JSON.parse(r.body).errors['near.exit']);
+    assert.ok(JSON.parse(r.body).errors['near.max']);
   } finally { await b.s.stop(); }
 });
 

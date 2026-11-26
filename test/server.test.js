@@ -137,8 +137,9 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
   a.ws.close(); b.ws.close();
 });
 
-test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
-  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' }); // 只按名次（粘性迟滞另外测）
+test('兴趣范围：只收到周围格子里的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
+  // 格子 1 米、不往外补（core 0）：看得到隔壁格的人，隔 3 格就看不到（格子订阅的规则另外测，test/interest.test.js）
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_CORE: '0', NEAR_CELL_OUT: '1', NEAR_CELL_IN: '1', INTEREST_MS: '50' });
   await new Promise((r) => s.server.once('listening', r));
   const saved = port;
   port = s.server.address().port;
@@ -147,17 +148,17 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
   const a = client(), b = client(), c = client(); all3.push(a, b, c);
   const [sa, sb, sc] = await Promise.all([a, b, c].map((x) => x.next((m) => m.t === 'snapshot')));
   const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
-  // c 在 3 米外：比 b 远（a 看不到 c），但在鞠躬的 reach（4 米）以内
+  // c 在 3 米外（隔 3 格，a 看不到 c），但在鞠躬的 reach（4 米）以内；b 在隔壁格
   place(sa.you, 0, 10); place(sb.you, 1, 10); place(sc.you, 3, 10);
   await sleep(300);
-  // a 只看得到最近的 b（不论是快照里就有，还是后来收到 join）
+  // a 只看得到隔壁格的 b（不论是快照里就有，还是后来收到 join）
   const seen = (id) => { let on = sa.people.some((p) => p.id === id); for (const m of a.msgs) if (m.t === 'ev' && ((m.a === 'join' && m.p.id === id) || (m.a === 'leave' && m.id === id))) on = m.a === 'join'; return on; };
   assert.ok(seen(sb.you), 'a 应该看得到 b');
   assert.ok(!seen(sc.you), 'a 不该看得到 c');
   const n0 = a.msgs.length;
   c.send({ t: 'do', a: 'gassho' }); b.send({ t: 'do', a: 'gassho' });
   await a.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sb.you);
-  c.send({ t: 'move', x: 3, z: 12 }); // 走完还在 a 的 reach 以内（3.6 米），c 最近的人仍然是 b
+  c.send({ t: 'move', x: 3, z: 12 }); // 走完还在 a 的 reach 以内（3.6 米），离 a 仍然隔 3 格
   await c.next((m) => m.t === 'ev' && m.a === 'move');
   await sleep(100);
   assert.equal(a.msgs.slice(n0).filter((m) => m.by === sc.you || m.id === sc.you).length, 0, '远处的 c 的动作和移动不该送到 a');
@@ -167,7 +168,7 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
   const bow = await a.next((m) => m.t === 'ev' && m.a === 'bow' && m.by === sc.you);
   const joinAt = a.msgs.findIndex((m, i) => i >= n0 && m.t === 'ev' && m.a === 'join' && m.p.id === sc.you);
   assert.ok(joinAt >= 0 && joinAt < a.msgs.indexOf(bow), '鞠躬之前要先收到对方的资料');
-  // 双向看不到：c 的名单里只有 b（看不到 a），c 照样收到自己的鞠躬事件（确认 + 动画）
+  // 双向看不到：c 看不到 a，c 照样收到自己的鞠躬事件（确认 + 动画）
   const cSees = (id) => { let on = sc.people.some((p) => p.id === id); for (const m of c.msgs) if (m.t === 'ev' && ((m.a === 'join' && m.p.id === id) || (m.a === 'leave' && m.id === id))) on = m.a === 'join'; return on; };
   assert.ok(!cSees(sa.you), 'c 看不到 a');
   const own = await c.next((m) => m.t === 'ev' && m.a === 'bow' && m.by === sc.you);

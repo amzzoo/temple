@@ -20,9 +20,10 @@ export const SETTINGS = [
   row('courts', 'int', COURTS, 0, '院落数（每座一间讲堂）', { group: '寺院', unit: '座', browser: true,
     note: '院落越多寺越长；访客的页面会自动重新载入新的地图' }),
   // ---------- 兴趣范围（每人只收到最近几个人的动静） ----------
-  row('near.k', 'int', NEAR.k, 1, '排进前几名就看得到', { group: '兴趣范围', unit: '人' }),
-  row('near.exit', 'int', NEAR.exit, 1, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
+  row('near.core', 'int', NEAR.core, 0, '人少时至少看得到最近几个人（周围格子里人不够就往外补）', { group: '兴趣范围', unit: '人' }),
   row('near.max', 'int', NEAR.max, 1, '每人名单最多几人（含被鞠躬固定的人，要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
+  row('near.cellIn', 'int', NEAR.cellIn, 1, '殿、讲堂里的格子边长（看得到周围 3×3 格）', { group: '兴趣范围', unit: '米', note: '人挤的地方格子小，每人看得到的人才不会太多' }),
+  row('near.cellOut', 'int', NEAR.cellOut, 1, '外面的格子边长（看得到周围 3×3 格）', { group: '兴趣范围', unit: '米', note: '人少的地方格子大，才看得到远一点的人' }),
   row('near.everyMs', 'int', NEAR.everyMs, 1, '多久重算一次名单', { group: '兴趣范围', unit: '毫秒', note: '太小会很吃 CPU' }),
   // ---------- 讲经（UTC 排播，所有访客共用同一时刻） ----------
   row('lecture.enabled', 'int', 1, 0, '讲经启用（0 关闭、1 开启）', { max:1, group:'讲经', browser:true }),
@@ -53,9 +54,9 @@ function check(s, v) {
   return { value: v };
 }
 
-// 兴趣范围三个设定之间的关系：exit ≥ k，max ≥ exit
-const NEAR_KEYS = ['near.k', 'near.exit', 'near.max'];
-export const nearOk = (v) => v['near.exit'] >= v['near.k'] && v['near.max'] >= v['near.exit'];
+// 兴趣范围设定之间的关系：max ≥ core（#122 格子订阅）
+const NEAR_KEYS = ['near.core', 'near.max'];
+export const nearOk = (v) => v['near.max'] >= v['near.core'];
 
 // 照表检查一整组要存的值（{ key: value }）。
 // 回传 { ok, values（检查过的；和默认值一样的也留着：明确存了就照存的值，不会被环境变量盖掉，#49）, errors: { key: 说明 } }。
@@ -71,8 +72,7 @@ export function validate(input, base = {}) {
   }
   // 几个设定之间的关系
   const eff = (k) => (k in values ? values[k] : k in base ? base[k] : BY_KEY.get(k).def);
-  if (!errors['near.exit'] && eff('near.exit') < eff('near.k')) errors['near.exit'] = '要 ≥「排进前几名就看得到」';
-  if (!errors['near.max'] && eff('near.max') < eff('near.exit')) errors['near.max'] = '要 ≥「掉出前几名才看不到」';
+  if (!errors['near.max'] && !errors['near.core'] && eff('near.max') < eff('near.core')) errors['near.max'] = '要 ≥「人少时至少看得到最近几个人」';
   return { ok: Object.keys(errors).length === 0, values, errors };
 }
 
@@ -81,7 +81,7 @@ export function validate(input, base = {}) {
 export function effective(saved = {}) {
   const r = validate(saved && typeof saved === 'object' ? saved : {});
   const used = { ...r.values };
-  if (r.errors['near.exit'] || r.errors['near.max']) for (const k of NEAR_KEYS) delete used[k];
+  if (r.errors['near.core'] || r.errors['near.max']) for (const k of NEAR_KEYS) delete used[k];
   const out = {};
   for (const s of SETTINGS) out[s.key] = s.key in used ? used[s.key] : s.def;
   return { values: out, saved: used, problems: r.errors };

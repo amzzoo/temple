@@ -145,7 +145,7 @@ export function start(opts = {}) {
   const eff = effective(settingsStore.load() || {});
   const saved = eff.saved;   // 真的会用的存档值（兴趣范围关系不对时整组不用，#50）
   if (Object.keys(eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(eff.problems)}`);
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', 'near.core': 'NEAR_CORE', 'near.max': 'NEAR_MAX', 'near.cellIn': 'NEAR_CELL_IN', 'near.cellOut': 'NEAR_CELL_OUT', 'near.everyMs': 'INTEREST_MS' };
   const source = {}, cfg = {}, base = {}; // base：没存在后台时会是多少（环境变量或默认值），后台检查关系用
   for (const s of SETTINGS) {
     const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
@@ -157,13 +157,12 @@ export function start(opts = {}) {
   }
   // 后台的值和环境变量合起来之后，兴趣范围的关系也要对；不对就这一组用默认值（#50）
   if (!nearOk(cfg)) {
-    eff.problems['near.*'] = `合起来不对（k ${cfg['near.k']}、exit ${cfg['near.exit']}、max ${cfg['near.max']}），这一组用默认值`;
+    eff.problems['near.*'] = `合起来不对（core ${cfg['near.core']}、max ${cfg['near.max']}），这一组用默认值`;
     console.error(`[设定] 兴趣范围${eff.problems['near.*']}`);
     for (const k of NEAR_KEYS) { cfg[k] = defaultOf(k); source[k] = 'default'; }
   }
   const MAX_PER_IP = cfg.maxPerIp;
-  const NEAR_K = cfg['near.k'], NEAR_K_EXIT = cfg['near.exit'], NEAR_MAX = cfg['near.max'];
-  const INTEREST_MS = cfg['near.everyMs'], GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
+  const INTEREST_MS = cfg['near.everyMs'], BOW_PIN_MS = NEAR.pinMs;
   // 座位数（= 同时在寺最多人数）：后台设定；压测模式用 LOADTEST_SEATS
   const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : cfg.seats;
   if (LOADTEST) { cfg.seats = seats; console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`); }
@@ -228,12 +227,10 @@ export function start(opts = {}) {
       const set = ip && ipPeople.get(ip); if (set) { set.delete(ev.id); if (!set.size) ipPeople.delete(ip); }
     }
   };
-  // ---------- 兴趣范围：每人只收到最近 NEAR_K 人的移动、状态和个人动作 ----------
+  // ---------- 兴趣范围（格子订阅，#122）：每人只收到周围几格里的人的移动、状态和个人动作 ----------
   // 钟声、供奉物（大家都看得到的东西）、念珠总数、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
-  // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
   const NEAR_SLICES = 5; let nextSlot = 0;
-  const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
-  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM });
+  const interest = new Interest({ max: cfg['near.max'], core: cfg['near.core'], cellIn: cfg['near.cellIn'], cellOut: cfg['near.cellOut'], stayM: NEAR.stayM, regions: WORLD.regions || {}, doorM: NEAR.doorM });
   // 每个区域（殿、讲堂）里有几个人（#75）：真实人数，变了才发给所有人，最多每秒一次；快照里也有
   let lastRc = '', lastRcAt = 0;
   function sendRegionCounts() {
