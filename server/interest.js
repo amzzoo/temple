@@ -92,6 +92,8 @@ export class Interest {
     }
     this._stamp(this.moveStamp, g, cx, cz);
     this._door(id, s.door, door);
+    // 站在门口那一圈里走进或走出区域：门口的人没变，但门那一边的观看者看不看得到他变了（他在另一套格子里的旧格可能不在观看者的 5×5 里，#124 Codex）
+    if (s.r !== r) { if (door >= 0) this.doorStamp[door] = this.tick; if (s.door >= 0) this.doorStamp[s.door] = this.tick; }
     s.x = x; s.z = z; s.r = r; s.g = g; s.cx = cx; s.cz = cz; s.door = door; s.counted = counted;
     this._count(s, 1);
     return true;
