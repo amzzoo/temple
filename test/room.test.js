@@ -196,25 +196,31 @@ test('可走范围：墙外、建筑、水池里去不了；直线穿过建筑�
   const { room, clock, tok } = setup();
   const a = room.join(tok(1)).person;
   const here = room.where(a.id);
-  const bad = [[0, -12], [20, 0], [0, 30], [-8, 11], [9, 7], [0, 3], [-9, 3], [-5, -5], [NaN, 0], ['1', 2], [Infinity, 1]];
+  const xs = WORLD.walk.map((p) => p[0]), zs = WORLD.walk.map((p) => p[1]);
+  const mid = (poly) => [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length];
+  const bad = [[0, Math.min(...zs) - 2], [Math.max(...xs) + 5, 0], [0, Math.max(...zs) + 5],
+    ...['bell', 'burner', 'lampstand', 'stupa', 'dais', 'hallW', 'court1Out'].filter((k) => WORLD.blocks[k]).map((k) => mid(WORLD.blocks[k])),
+    [NaN, 0], ['1', 2], [Infinity, 1]];
   for (const [x, z] of bad) {
     const r = room.move(a.id, x, z);
     assert.equal(r.events.length, 0, `${x},${z}`);
     assert.deepEqual(r.reply[0], { t: 'no', a: 'move', reason: 'blocked', x: here.x, z: here.z });
     clock.t += 300;
   }
-  // 从山门直线走到大殿前会穿过香炉：要绕
-  walkTo(room, clock, a.id, { x: 0, z: 6 });
-  assert.equal(room.move(a.id, 0, 0).reply[0]?.reason, 'blocked');
-  const path = findPath(room.where(a.id), { x: 0, z: 0 });
+  // 从香炉南边直线走到北边会穿过香炉：要绕
+  const B = WORLD.objects.burner, south = { x: B.x, z: B.z + 3 }, north = { x: B.x, z: B.z - 3 };
+  walkTo(room, clock, a.id, south);
+  assert.equal(room.move(a.id, north.x, north.z).reply[0]?.reason, 'blocked');
+  const path = findPath(room.where(a.id), north);
   assert.ok(path.length >= 2);
-  walkTo(room, clock, a.id, { x: 0, z: 0 });
-  assert.deepEqual(room.where(a.id), { x: 0, z: 0 });
+  walkTo(room, clock, a.id, north);
+  assert.deepEqual(room.where(a.id), north);
 });
 
-test('寻路：庭院里任意两个能站的点都走得到，而且每一段服务器都会接受', () => {
+test('寻路：寺里任意两个能站的点都走得到，而且每一段服务器都会接受', () => {
   let seed = 7; const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const [x0, x1] = [-14, 14], [z0, z1] = [-9, 22];
+  const xs = WORLD.walk.map((p) => p[0]), zs = WORLD.walk.map((p) => p[1]);
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)], [z0, z1] = [Math.min(...zs), Math.max(...zs)];
   let n = 0;
   while (n < 150) {
     const a = { x: x0 + R() * (x1 - x0), z: z0 + R() * (z1 - z0) }, b = { x: x0 + R() * (x1 - x0), z: z0 + R() * (z1 - z0) };
@@ -225,13 +231,22 @@ test('寻路：庭院里任意两个能站的点都走得到，而且每一段�
     let prev = a; for (const q of path) { assert.ok(clearPath(prev, q)); prev = q; }
     assert.deepEqual(path.at(-1), b);
   }
-  assert.equal(findPath({ x: 0, z: 14 }, { x: 9, z: 7 }), null); // 钟楼里面站不了
+  const bell = WORLD.objects.bell;
+  assert.equal(findPath({ x: WORLD.spawn.x, z: WORLD.spawn.z }, { x: bell.x, z: bell.z }), null); // 钟楼里面站不了
+  // 从入寺的位置走得到大殿里、每一间讲堂里（#73）
+  for (const [k, r] of Object.entries(WORLD.regions)) {
+    const rx = r.poly.map((p) => p[0]), rz = r.poly.map((p) => p[1]);
+    const c = { x: r.door.x - r.door.nx * 2, z: r.door.z - r.door.nz * 2 }; // 门里面 2 米
+    assert.ok(c.x > Math.min(...rx) && c.x < Math.max(...rx) && c.z > Math.min(...rz) && c.z < Math.max(...rz), `${k} 的门朝外`);
+    assert.ok(findPath({ x: WORLD.spawn.x, z: WORLD.spawn.z }, c), `走得到 ${k}`);
+  }
 });
 
 test('移动消息：任意 1 秒内最多 4 次', () => {
   const { room, clock, tok } = setup();
   const a = room.join(tok(1)).person;
-  const go = (i) => room.move(a.id, (i % 2 ? 0.5 : -0.5), 14);
+  const s = WORLD.spawn;
+  const go = (i) => room.move(a.id, s.x + (i % 2 ? 0.5 : -0.5), s.z);
   for (let i = 0; i < MOVE_PER_SEC; i++) { assert.equal(go(i).events.length, 1); clock.t += 100; }
   const no = go(9).reply[0];
   assert.equal(no.reason, 'rate');

@@ -26,6 +26,9 @@ test('3D 和第三方文件都在服务器的固定路由里', () => {
   const main = read('server/main.js');
   for (const f of fs.readdirSync(new URL('../public/scene3d/', import.meta.url))) assert.ok(main.includes(`'/scene3d/${f}': 'public/scene3d/${f}'`), `scene3d/${f} 没有路由`);
   for (const f of fs.readdirSync(new URL('../public/vendor/', import.meta.url)).filter((f) => f.endsWith('.js'))) assert.ok(main.includes(`'/vendor/${f}': 'public/vendor/${f}'`), `vendor/${f} 没有路由`);
+  // 浏览器载入的 shared/ 文件，它们再载入的 shared/ 文件也要有路由（#73：rules.js 载入 world.js，漏了路由画面就整个起不来）
+  const routed = new Set([...main.matchAll(/'\/shared\/([\w.-]+\.js)': 'shared\/\1'/g)].map((m) => m[1]));
+  for (const f of routed) for (const [, spec] of read('shared/' + f).matchAll(/from ['"]\.\/([\w.-]+\.js)['"]/g)) assert.ok(routed.has(spec), `shared/${f} 载入的 shared/${spec} 没有路由`);
 });
 
 test('第三方文件没有被改过（three.js 0.185.1，SHA-256）', () => {
@@ -67,7 +70,7 @@ test('3D 地图从 WORLD 生成：每个障碍都画出来，物件标成 object
   const list = G.blockList();
   assert.deepEqual(list.map((b) => b.key).sort(), Object.keys(WORLD.blocks).sort());
   for (const k of Object.keys(WORLD.objects)) assert.equal(list.find((b) => b.key === k).kind, 'object', k);
-  assert.equal(list.find((b) => b.key === 'pool').kind, 'water');
+  if (WORLD.blocks.pool) assert.equal(list.find((b) => b.key === 'pool').kind, 'water');
   for (const b of list) assert.ok(b.h > 0 && b.poly.length >= 3, b.key);
 });
 
@@ -103,15 +106,15 @@ test('寺院（#30）：每个障碍都有样子、物件都对得到动作；�
   for (const k of Object.keys(WORLD.objects)) assert.ok(Object.values(ACTIONS).some((r) => r.near === k), `${k} 没有对应的动作`);
 });
 
-test('大殿的屋顶盖在殿身上方：沿着长边、半圆朝上，不伸进庭院（#65 Codex 评审）', async () => {
-  const T = await import('../public/scene3d/temple.js');
-  const hz = T.hallZ(), g = T.hallRoof(hz);
-  g.computeBoundingBox();
-  const b = g.boundingBox, zN = Math.min(...WORLD.walk.map((p) => p[1]));
-  assert.ok(b.min.x <= -T.HALL.w / 2 && b.max.x >= T.HALL.w / 2, `屋顶要盖住殿身的宽（x ${b.min.x.toFixed(1)}…${b.max.x.toFixed(1)}）`);
-  assert.ok(b.max.x - b.min.x > b.max.z - b.min.z, '屋顶的长边沿着 x');
-  assert.ok(b.max.z < zN, `屋顶不能伸进庭院（z 最多 ${b.max.z.toFixed(1)}，庭院北边是 ${zN}）`);
-  assert.ok(b.min.y >= 5.3 && b.max.y > 5.4 + T.HALL.roofR * 0.9, `半圆朝上（y ${b.min.y.toFixed(1)}…${b.max.y.toFixed(1)}）`);
+test('大殿（#73）：墙围住大殿的区域，南墙中间留门；门前有香炉', async () => {
+  const H = WORLD.regions.hall, xs = H.poly.map((p) => p[0]), zs = H.poly.map((p) => p[1]);
+  const { walkable, clearPath } = await import('../shared/room.js');
+  const inside = { x: 0, z: Math.max(...zs) - 3 }, out = { x: 0, z: Math.max(...zs) + 3 };
+  assert.ok(walkable(inside.x, inside.z) && walkable(out.x, out.z));
+  assert.ok(clearPath(out, inside), '从门走得进去');
+  assert.ok(!clearPath({ x: Math.min(...xs) + 2, z: Math.max(...zs) + 2 }, { x: Math.min(...xs) + 2, z: Math.max(...zs) - 2 }), '门以外的南墙走不过去');
+  assert.ok(WORLD.objects.burner.z > Math.max(...zs), '香炉在大殿门前');
+
 });
 
 test('时辰（#30）：天色和光线跟着钟点渐变，过了午夜接得上；白天亮、晚上暗；灯笼和星星晚上才亮', async () => {

@@ -24,19 +24,20 @@ test('方向：照镜头的前后左右；前后、左右同时按会抵消；�
 });
 
 test('最远走得到哪里：直线不穿过障碍、不出可走范围；到公分；一步都走不了是 null', () => {
-  const from = { x: 0, z: 14 }; // 山门内侧
-  const north = farthest(from, { x: 0, z: -1 }, 30);
-  assert.ok(north && north.z < 14, '往北走得动');
+  const from = { x: WORLD.spawn.x, z: WORLD.spawn.z }; // 山门内侧
+  const north = farthest(from, { x: 0, z: -1 }, 80);
+  assert.ok(north && north.z < from.z, '往北走得动');
   assert.ok(walkable(north.x, north.z) && clearPath(from, north), '终点能站、直线走得过去');
-  // 正北方 z = 3 是香炉（障碍）：停在它前面
-  const burner = WORLD.objects.burner;
-  assert.ok(north.z > burner.z, `停在香炉前面（z ${north.z}）`);
+  // 正北方是说法场的讲座（障碍）：停在它前面
+  const dais = WORLD.blocks.dais, daisS = Math.max(...dais.map((p) => p[1]));
+  assert.ok(north.z > daisS && north.z < daisS + 1, `停在讲座前面（z ${north.z}，讲座南边 ${daisS}）`);
   for (const v of [north.x, north.z]) assert.equal(Math.round(v * 100) / 100, v);
   // 往东走到可走范围的边就停
-  const east = farthest(from, { x: 1, z: 0 }, 40);
-  assert.ok(east.x <= Math.max(...WORLD.walk.map((p) => p[0])));
+  const xE = Math.max(...WORLD.walk.map((p) => p[0]));
+  const east = farthest(from, { x: 1, z: 0 }, 80);
+  assert.ok(east.x <= xE && east.x > xE - 1);
   // 贴着边往外：一步都走不了
-  const edge = farthest({ x: 13.9, z: 0 }, { x: 1, z: 0 }, 5);
+  const edge = farthest({ x: xE - 0.1, z: from.z }, { x: 1, z: 0 }, 5);
   assert.equal(edge, null);
 });
 

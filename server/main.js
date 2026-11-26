@@ -59,7 +59,7 @@ const ROUTES = {
   '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
   '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
-  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js',
+  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js',
   // 3D 画面（#30）和 three.js
   '/scene3d/environment.js': 'public/scene3d/environment.js', '/scene3d/weather.js': 'public/scene3d/weather.js',
   '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js', '/scene3d/people.js': 'public/scene3d/people.js', '/scene3d/build.js': 'public/scene3d/build.js', '/scene3d/temple.js': 'public/scene3d/temple.js', '/scene3d/sky.js': 'public/scene3d/sky.js', '/scene3d/anim.js': 'public/scene3d/anim.js',

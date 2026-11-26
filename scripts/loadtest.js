@@ -47,7 +47,10 @@ const SPEED = 2.4, ACK_MS = 3000, CONNECT_MS = 10_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const [X0, X1] = [Math.min(...WORLD.walk.map((p) => p[0])), Math.max(...WORLD.walk.map((p) => p[0]))];
-const randomSpot = (z0 = -9, z1 = 16) => { for (;;) { const p = { x: +rnd(X0, X1).toFixed(2), z: +rnd(z0, z1).toFixed(2) }; if (walkable(p.x, p.z)) return p; } };
+const [Z0, Z1] = [Math.min(...WORLD.walk.map((p) => p[1])), Math.max(...WORLD.walk.map((p) => p[1]))];
+// 全寺随机；zone 给了就在那个范围里（WORLD.zones：hall 大殿里、assembly 说法场……，#73）
+const randomSpot = (zone) => { const [x0, x1, z0, z1] = zone ? [zone.x0, zone.x1, zone.z0, zone.z1] : [X0, X1, Z0, Z1]; for (;;) { const p = { x: +rnd(x0, x1).toFixed(2), z: +rnd(z0, z1).toFixed(2) }; if (walkable(p.x, p.z)) return p; } };
+const HALL = WORLD.zones?.hall;
 const pct = (arr, q) => { if (!arr.length) return 'N/A'; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((q / 100) * s.length))]; };
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
@@ -180,13 +183,13 @@ class Bot {
     const moveLoop = async () => {
       if (phase === 'accept' && this.i % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
         while (!this.ready) await sleep(200);
-        await this.walkTo(randomSpot(-9, -6));
+        await this.walkTo(randomSpot(HALL));
         while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
         return;
       }
       while (Date.now() < until && phase !== 'reconnect') {
         if (this.ready) {
-          const t = phase === 'hall' ? randomSpot(-9, -6) : randomSpot();
+          const t = phase === 'hall' ? randomSpot(HALL) : randomSpot();
           count((s) => s.move.picks++);
           this.walkTo(t); // 不等走完
         }
