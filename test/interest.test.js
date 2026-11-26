@@ -106,6 +106,33 @@ test('pin 排在粘性保留之前：附近越来越挤，向你鞠躬的人在 
   assert.ok(it.visible('me').size <= NEAR.max, '到期后照粘性规则，名单不超过 max');
 });
 
+test('增量重算：和每次全部重算的结果完全一样；附近没人动就跳过（一半人不动、一半在走，鞠躬 pin 也在）', () => {
+  seed = 21;
+  // 一半（偶数号）在大殿（z −9 到 −3）不动；一半（奇数号）在远处（z 12 到 21）走动，有时候走进大殿附近
+  const pos = new Map(); for (let i = 0; i < 600; i++) pos.set('p' + i, { x: -14 + R() * 28, z: i % 2 ? 12 + R() * 9 : -9 + R() * 6 });
+  const ids = [...pos.keys()];
+  const full = new Interest({ k: 60, exit: 70, max: 80, cell: 2, incremental: false });
+  const inc = new Interest({ k: 60, exit: 70, max: 80, cell: 2 });
+  const spot = () => ({ x: -14 + R() * 28, z: R() < 0.1 ? -2 + R() * 4 : 12 + R() * 9 });
+  const walkers = ids.filter((_, i) => i % 2 === 1), dest = new Map(walkers.map((id) => [id, spot()]));
+  for (let t = 0; t < 30; t++) {
+    for (const id of walkers) { const p = pos.get(id), q = dest.get(id), dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz); if (L < 1.2) dest.set(id, spot()); else pos.set(id, { x: p.x + dx / L * 1.2, z: p.z + dz / L * 1.2 }); }
+    if (t === 10) { const m = new Map(pos); m.delete('p4'); pos.clear(); for (const [k, v] of m) pos.set(k, v); full.forget('p4'); inc.forget('p4'); } // 有人离开
+    if (t === 12) { pos.set('new', { x: 0, z: 0 }); } // 有人进来
+    if (t === 15) { full.force('p0', 'p599', 9000); inc.force('p0', 'p599', 9000); } // 鞠躬 pin
+    const viewers = [...pos.keys()].filter((_, i) => i % 5 === t % 5); // 分 5 批
+    full.index(new Map(pos)); inc.index(new Map(pos));
+    full.update(viewers, t * 100); inc.update(viewers, t * 100);
+    for (const v of viewers) assert.deepEqual([...inc.visible(v)].sort(), [...full.visible(v)].sort(), `第 ${t} 次、${v}`);
+  }
+  assert.ok(inc.stats.skipped > 0, '不动的人附近没人动时会跳过');
+  // 一个人都不动：第二次全部跳过
+  const still = crowd(300), it = new Interest({ k: 60, exit: 70, max: 80, cell: 2 }), vs = [...still.keys()];
+  it.index(new Map(still)); it.update(vs);
+  it.index(new Map(still)); const before = it.stats.skipped; assert.deepEqual(it.update(vs), []);
+  assert.ok(it.stats.skipped - before >= vs.length * 0.95, `跳过 ${it.stats.skipped - before} / ${vs.length}（角落的人范围太大就照算，是保守的做法）`);
+});
+
 test('用网格索引：算距离的次数远少于两两比较', () => {
   const pos = crowd(2000, 80, 80);
   const it = new Interest({ k: 60, exit: 70, cell: 2 });

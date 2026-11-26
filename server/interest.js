@@ -17,19 +17,33 @@ const EMPTY = new Set();
 const cellKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 
 export class Interest {
-  constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3 }) {
+  constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true }) {
+    // 增量（#72）：index() 记下哪些格子有人动过（stamp：格子 -> 第几次 index）。观看者上次重算之后，
+    // 他"算得到的范围"（reach.r：第 exit 名和留着的距离，取大的）里没有格子动过、也没有 pin，结果一定一样，就不重算。
+    this.incremental = incremental; this.tick = 0; this.stamp = new Map(); this.reach = new Map();
     this.k = k; this.exit = Math.max(k, exit); this.max = Math.max(this.exit, max ?? this.exit); this.cell = cell;
     this.core = Math.min(core, k); this.stayX = stayX; this.stayM = stayM;
     this.sets = new Map();     // 观看者 -> Set(看得到的人)（不含自己）
     this.watchers = new Map(); // 被看的人 -> Set(看得到他的观看者)：反向索引，转发时用
     this.pins = new Map();     // 观看者 -> Map(id -> 到期时间)
     this.grid = new Map(); this.pos = new Map(); this.bounds = null;
-    this.stats = { checked: 0 }; // 测试用：一共算了几次距离
+    this.stats = { checked: 0, skipped: 0 }; // 测试、指标用：一共算了几次距离、增量跳过了几个观看者
     this._ids = []; this._d2 = new Float64Array(256); this._idx = new Int32Array(256); // nearest() 重复使用的暂存
   }
 
   // positions: Map(id -> {x, z})，寺里所有的人（含暂离）
   index(positions) {
+    this.tick++;
+    if (this.incremental) { // 有人动过（超过 5 公厘）、新来、离开：他原来和现在的格子都记下这次。上一次的位置自己另存一份（调用的人可能改同一个 Map）
+      const old = this.prev || new Map(), now = new Map();
+      const mark = (x, z) => this.stamp.set(cellKey(Math.floor(x / this.cell), Math.floor(z / this.cell)), this.tick);
+      for (const [id, p] of positions) {
+        const o = old.get(id); now.set(id, [p.x, p.z]);
+        if (!o || Math.abs(o[0] - p.x) > 0.005 || Math.abs(o[1] - p.z) > 0.005) { mark(p.x, p.z); if (o) mark(o[0], o[1]); }
+      }
+      for (const [id, o] of old) if (!positions.has(id)) mark(o[0], o[1]);
+      this.prev = now;
+    }
     this.grid.clear(); this.pos = positions;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [id, p] of positions) {
@@ -88,6 +102,15 @@ export class Interest {
     return out;
   }
 
+  // p 附近 r 米内的格子，在第 since 次 index 之后有没有人动过（范围太大就当作有）
+  changedNear(p, r, since) {
+    if (!Number.isFinite(r)) return true;
+    const C = this.cell, x0 = Math.floor((p.x - r) / C), x1 = Math.floor((p.x + r) / C), z0 = Math.floor((p.z - r) / C), z1 = Math.floor((p.z + r) / C);
+    if ((x1 - x0 + 1) * (z1 - z0 + 1) > 900) return true;
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const s = this.stamp.get(cellKey(cx, cz)); if (s !== undefined && s > since) return true; }
+    return false;
+  }
+
   pin(v, id, until) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); }
 
   // 重算这些观看者的名单。返回 [{ v, enter: [id], exit: [id] }]（只列出有变化的）
@@ -95,10 +118,14 @@ export class Interest {
     const out = [];
     for (const v of viewers) {
       const p = this.pos.get(v); if (!p) continue;
+      const last = this.reach.get(v);
+      if (this.incremental && last && this.sets.has(v) && !this.pins.get(v)?.size && !this.changedNear(p, last.r, last.tick)) { this.stats.skipped++; continue; }
       const cur = this.sets.get(v) || EMPTY, next = new Set();
       const near = this.nearest(v, this.exit);
       const kk = Math.min(this.k, near.length);
       const dk = kk ? near[kk - 1].d : 0, keep = Math.max(this.stayX * dk, dk + this.stayM), keep2 = keep * keep;
+      // 这次的结果只跟这个范围里的人有关：人不够 exit 个时，哪里来了人都可能补进来，所以是无限大
+      this.reach.set(v, { tick: this.tick, r: near.length < this.exit ? Infinity : Math.max(keep, near[near.length - 1].d) });
       for (let i = 0; i < Math.min(this.core, near.length); i++) next.add(near[i].id); // 身边的人一定在
       // pin：先放（排在粘性保留之前），已经接受的 pin 在到期前不会被挤掉（#89 Codex P2）。新的优先；名单到了 max 才丢掉放不下的
       const pins = this.pins.get(v);
@@ -155,13 +182,13 @@ export class Interest {
     for (const v of had) this.sets.get(v)?.delete(id);
     this.watchers.delete(id);
     for (const s of this.sets.get(id) || []) this.watch(s, id, false);
-    this.sets.delete(id); this.pins.delete(id);
+    this.sets.delete(id); this.pins.delete(id); this.reach.delete(id);
     for (const m of this.pins.values()) m.delete(id);
     return had;
   }
   // 不再观看（连接断开），但人还在寺里（暂离）：别人照样看得到他
   stopViewing(v) {
     for (const s of this.sets.get(v) || []) this.watch(s, v, false);
-    this.sets.delete(v); this.pins.delete(v);
+    this.sets.delete(v); this.pins.delete(v); this.reach.delete(v);
   }
 }

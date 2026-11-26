@@ -7,8 +7,10 @@
 //   /health 一定用 --url 的同一个主机和端口（不能另外指定），免得检查的是压测实例、连上的却是同机的正式实例。
 //   服务器的压测模式也只能监听本机。要在另一台机器上压，请用明确授权的 SSH 通道把端口转到本机（这时量到的也包含通道的开销）。
 //
-// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10
-// 场景（按时间顺序，总长 --minutes 分钟）：
+// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept
+// --scenario accept（ARCHITECTURE §11 的 1,000 人验收）：一半的人走到大殿里找个位置就不动了，另一半照下面的方式随机走动；
+//   全体每 30 秒鞠躬、合掌照旧；前 80% 的时间都是这样，最后断线重连。
+// --scenario walk（默认），按时间顺序，总长 --minutes 分钟：
 //   前 50%  随机走动：每人平均每 5 秒选一个新目的地（不等上一段走完；没走完就改道，和真人点地面一样）
 //   接着 30% 全部挤到大殿前（每 3–8 秒换一个位置）
 //   全程    每 30 秒全体向最近的人鞠躬；每人每 15–25 秒合掌一次。两者都和走路分开排程
@@ -39,6 +41,8 @@ const URL_WS = args.url || 'ws://127.0.0.1:3000/ws';
 if (args.health) { console.error('--health 已经拿掉：/health 一定用 --url 的同一个主机和端口。'); process.exit(2); }
 const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:'; u.pathname = '/health'; u.search = ''; return u.href; } catch { return ''; } })();
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
+const SCENARIO = args.scenario || 'walk';
+if (!['walk', 'accept'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk 或 accept`); process.exit(2); }
 const SPEED = 2.4, ACK_MS = 3000, CONNECT_MS = 10_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -47,7 +51,7 @@ const randomSpot = (z0 = -9, z1 = 16) => { for (;;) { const p = { x: +rnd(X0, X1
 const pct = (arr, q) => { if (!arr.length) return 'N/A'; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((q / 100) * s.length))]; };
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
-let phase = 'walk';
+let phase = SCENARIO === 'accept' ? 'accept' : 'walk';
 const ACTS = ['gassho', 'bow'];
 const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, lat: [], latAll: [] });
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
@@ -70,6 +74,10 @@ setInterval(() => { const now = Date.now(); for (const [k, r] of reqs) if (now -
 
 const bots = [];
 const byPerson = new Map(); // 人 id -> bot
+// seenBy：人 id -> Set(看得到他的模拟访客的人 id)。跟着每个模拟访客收到的 snapshot / join / leave 更新，
+// 算"应收"时直接查，不用每次都扫过所有模拟访客（1,000 人同时鞠躬时要扫一百万次，压测程序自己会卡住）
+const seenBy = new Map();
+const see = (id, viewer, on) => { let s = seenBy.get(id); if (on) { if (!s) seenBy.set(id, (s = new Set())); s.add(viewer); } else if (s) { s.delete(viewer); if (!s.size) seenBy.delete(id); } };
 
 class Bot {
   constructor(i) { this.i = i; this.token = ('load' + i + 'x'.repeat(24)).slice(0, 24); this.ip = `10.${(i >> 8) & 255}.${i & 255}.${1 + (i % 200)}`; this.people = new Map(); this.walkGen = 0; this.moveWait = null; }
@@ -87,7 +95,7 @@ class Bot {
         if (this.ws !== ws) return finish(false); // 已经换成新连线了，旧连线的关闭不影响现在的状态
         // 不是自己关的、也没收到 bye：服务器直接断开（太慢、心跳超时……），单独记
         if (this.ready && !this.closing && !this.gotBye) stats.closes++;
-        this.ready = false; this.walkGen++; this.moveWait?.done('lost'); finish(false);
+        this.ready = false; this.walkGen++; this.moveWait?.done('lost'); this.unsee(); finish(false);
       });
       ws.on('message', (data, isBinary) => {
         stats.bytesIn += data.length; stats.msgsIn++;
@@ -97,8 +105,8 @@ class Bot {
   }
   onMsg(m, finish) {
     if (m.t === 'snapshot') {
-      this.me = m.you; byPerson.set(this.me, this); this.people.clear();
-      for (const p of m.people) this.people.set(p.id, { ...p });
+      this.unsee(); this.me = m.you; byPerson.set(this.me, this); this.people.clear();
+      for (const p of m.people) { this.people.set(p.id, { ...p }); if (p.id !== this.me) see(p.id, this.me, true); }
       const me = this.people.get(this.me); this.seat = me.seat; this.name = me.n;
       this.ready = true; finish(true);
     } else if (m.t === 'bye') { this.gotBye = true; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
@@ -107,8 +115,8 @@ class Bot {
   }
   onEv(m) {
     const now = Date.now();
-    if (m.a === 'join') this.people.set(m.p.id, { ...m.p });
-    else if (m.a === 'leave') this.people.delete(m.id);
+    if (m.a === 'join') { this.people.set(m.p.id, { ...m.p }); if (m.p.id !== this.me) see(m.p.id, this.me, true); }
+    else if (m.a === 'leave') { this.people.delete(m.id); see(m.id, this.me, false); }
     else if (m.a === 'move') {
       const p = this.people.get(m.id); if (p) { const c = posAt(p, now); Object.assign(p, { x: c.x, z: c.z, dx: m.x, dz: m.z, mt: now }); }
       if (m.id === this.me && this.moveWait && Math.abs(m.x - this.moveWait.x) < 0.02 && Math.abs(m.z - this.moveWait.z) < 0.02) this.moveWait.done('ok');
@@ -131,13 +139,14 @@ class Bot {
     }
   }
   here() { const p = this.people.get(this.me); return p ? posAt(p, Date.now()) : null; }
+  unsee() { if (this.me) for (const id of this.people.keys()) see(id, this.me, false); }
   send(o) { if (this.ws?.readyState === 1) { this.ws.send(JSON.stringify(o)); return true; } return false; }
   act(a, to) {
     if (!this.ready) return;
     const old = reqs.get(this.me + ':' + a); if (old) settle(old);
     // 应收：发出这一刻名单里有我的模拟访客（服务器按它那边的同一份名单转发）
     const expect = new Set();
-    for (const b of bots) if (b !== this && b.ready && b.people.has(this.me)) expect.add(b.me);
+    for (const v of seenBy.get(this.me) || []) if (byPerson.get(v)?.ready) expect.add(v);
     if (to && byPerson.get(to)?.ready) expect.add(to);
     reqs.set(this.me + ':' + a, { id: ++seq, a, t: Date.now(), expect, got: new Set(), own: false, done: false });
     if (this.send({ t: 'do', a, ...(to ? { to } : {}) })) count((s) => { s.act[a].sent++; s.act[a].expect += expect.size; });
@@ -169,6 +178,12 @@ class Bot {
   // 走路、合掌各有各的时间表，不互相等
   async life(until) {
     const moveLoop = async () => {
+      if (phase === 'accept' && this.i % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
+        while (!this.ready) await sleep(200);
+        await this.walkTo(randomSpot(-9, -6));
+        while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
+        return;
+      }
       while (Date.now() < until && phase !== 'reconnect') {
         if (this.ready) {
           const t = phase === 'hall' ? randomSpot(-9, -6) : randomSpot();
@@ -211,7 +226,7 @@ async function main() {
   if (h0.loadtest !== true) { console.error('服务器不在压测模式。请用 LOADTEST=1 启动（见文件开头）。'); process.exit(2); }
   if (h0.protocol !== PROTOCOL) { console.error(`协议版本不一致：服务器 ${h0.protocol}，脚本 ${PROTOCOL}。`); process.exit(2); }
 
-  console.log(`压测：${N} 人，${MINUTES} 分钟，${URL_WS}；服务器座位 ${h0.seats}，每人每秒最多移动 ${MOVE_PER_SEC} 次`);
+  console.log(`压测：${N} 人，${MINUTES} 分钟，场景 ${SCENARIO}，${URL_WS}；服务器座位 ${h0.seats}，每人每秒最多移动 ${MOVE_PER_SEC} 次`);
   console.log(`本机：${os.cpus()[0]?.model}，${os.cpus().length} 核，${(os.totalmem() / 2 ** 30).toFixed(1)} GB，Node ${process.version}，${os.platform()} ${os.release()}`);
   for (let i = 0; i < N; i++) bots.push(new Bot(i));
   const t0 = Date.now();
@@ -223,7 +238,8 @@ async function main() {
   win = newWindow();
   const lives = bots.map((b) => b.life(until));
   const bow = setInterval(() => bots.forEach((b) => b.bowNearest()), 30_000);
-  setTimeout(() => { phase = 'hall'; console.log('—— 场景：全部挤到大殿前'); }, total * 0.5);
+  if (SCENARIO === 'walk') setTimeout(() => { phase = 'hall'; console.log('—— 场景：全部挤到大殿前'); }, total * 0.5);
+  else console.log('—— 场景：一半的人在大殿里不动，另一半随机走动（ARCHITECTURE §11）');
 
   let lastBytes = 0, lastT = Date.now();
   const report = setInterval(async () => {
@@ -234,7 +250,7 @@ async function main() {
     const w = win; win = newWindow();
     console.log([
       `${Math.round((now - start) / 1000)}s ${phase} 在线 ${online}`,
-      h ? `CPU ${h.cpuPct}%  内存 ${h.memMB?.rss} MB  事件循环 p50 ${h.loopMs?.p50} / p99 ${h.loopMs?.p99} / max ${h.loopMs?.max} ms  收 ${h.msgsInPerSec}/s  发 ${h.msgsOutPerSec}/s（${h.framesOutPerSec} 帧）  ${(h.bytesOutPerSec / 1024).toFixed(1)} KB/s  名单重算 平均 ${h.near?.avgMs} / 最长 ${h.near?.maxMs} ms、join+leave ${h.near?.msgsPerSec}/s  在场 ${h.present}  太慢被断 ${h.slowKickedTotal}` : '（取不到 /health）',
+      h ? `CPU ${h.cpuPct}%  内存 ${h.memMB?.rss} MB  事件循环 p50 ${h.loopMs?.p50} / p99 ${h.loopMs?.p99} / max ${h.loopMs?.max} ms  收 ${h.msgsInPerSec}/s  发 ${h.msgsOutPerSec}/s（${h.framesOutPerSec} 帧）  ${(h.bytesOutPerSec / 1024).toFixed(1)} KB/s  名单重算 平均 ${h.near?.avgMs} / 最长 ${h.near?.maxMs} ms、join+leave ${h.near?.msgsPerSec}/s、增量跳过 ${h.near?.skippedPct}%  在场 ${h.present}  太慢被断 ${h.slowKickedTotal}` : '（取不到 /health）',
       `每人下行 ${(perPerson / 1024).toFixed(2)} KB/s`,
       h?.kinds ? `按类型（每人）${Object.entries(h.kinds).slice(0, 6).map(([k, v]) => `${k} ${(v.bytesPerSec / 1024 / Math.max(1, online)).toFixed(2)}`).join(' ')} KB/s；估计线上 ${(h.wireEstBytesPerSec / 1024 / Math.max(1, online)).toFixed(2)} KB/s` : '',
       h?.timings ? '耗时 ' + Object.entries(h.timings).map(([k, t]) => `${k} ${t.n}次 p50 ${t.p50} p99 ${t.p99} max ${t.max} 计 ${Math.round(t.totalMs)}ms`).join('；') : '',
