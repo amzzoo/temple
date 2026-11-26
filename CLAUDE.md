@@ -52,7 +52,7 @@ server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSock
 server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（已减掉 10 ms 的取样间隔，#63）、每秒收发消息数和帧数、字节数、太慢被断开的连接数、CPU、内存、名单重算的耗时和 join / leave 数
 server/outbox.js     发送队列（#72）：每个连接的消息每 100 ms 合并成一条二进制消息发出；回给请求者的在处理完请求后立刻发
 shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
-scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；结果写进 docs/loadtest.md（只连本机、只对压测模式的服务器跑）
+scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
 shared/settings.js   后台设定表（#20）：每个设定一行（名字、类型、默认值、范围、说明），检查函数，套用到动作表；纯函数
@@ -132,6 +132,7 @@ npm test             # 全部测试，必须通过才能提交
 npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示，?hour=6 预览时辰、?weather=rain 预览雨天，?lang=th 指定语言，?debug 暴露 window.__js
 LOADTEST=1 LOADTEST_SEATS=250 PORT=3100 npm start   # 压测模式的服务器：座位数放宽、存档写进临时文件夹；设了 ALLOWED_ORIGINS 就拒绝启动
 node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
+# 两台（窗口 2 执行）：开发机 LOADTEST=1 HOST=<开发机内网 IP> PORT=3910 node server/main.js；压测机 node scripts/loadtest.js --url ws://<开发机内网 IP>:3910/ws --n 1000
 ```
 
 ## 部署

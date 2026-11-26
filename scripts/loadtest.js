@@ -1,11 +1,12 @@
 // 静山寺 · 压测：模拟访客连上服务器，按场景走动、做动作，每 10 秒输出一次指标。
 //
-//   先开压测模式的服务器（只能在本机）：LOADTEST=1 LOADTEST_SEATS=250 PORT=3100 npm start
+//   先开压测模式的服务器（只能监听本机或内网地址）：LOADTEST=1 LOADTEST_SEATS=250 PORT=3100 npm start
 //     压测模式：座位数可以放宽，存档写进新的临时文件夹，设了 ALLOWED_ORIGINS（正式环境）就拒绝启动。
 //   再跑：node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
-//   脚本只连本机（127.0.0.1 / ::1 / localhost），而且先看 /health 确认服务器在压测模式，不是就不跑。
+//   脚本只连本机或内网地址（127.0.0.1 / ::1 / localhost / 10.x / 172.16–31.x / 192.168.x），不连公网；而且先看 /health 确认服务器在压测模式，不是就不跑。
 //   /health 一定用 --url 的同一个主机和端口（不能另外指定），免得检查的是压测实例、连上的却是同机的正式实例。
-//   服务器的压测模式也只能监听本机。要在另一台机器上压，请用明确授权的 SSH 通道把端口转到本机（这时量到的也包含通道的开销）。
+//   两台机器（压测机 + 开发机，同一地区）：服务器 HOST=开发机的内网 IP，压测机直接连那个内网地址，不用 SSH 通道（通道本身很吃 CPU，第十次）。
+//   压测由窗口 2 执行（CONTRIBUTING"压测"）。
 //
 // 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept
 // --scenario accept（ARCHITECTURE §11 的 1,000 人验收）：一半的人走到大殿里找个位置就不动了，另一半照下面的方式随机走动；
@@ -16,7 +17,7 @@
 //   接着 30% 全部挤到大殿前（每 3–8 秒换一个位置）
 //   全程    每 30 秒全体向最近的人鞠躬；每人每 15–25 秒合掌一次。两者都和走路分开排程
 //   最后    全部断线，再同时重连，量多久全部恢复（座位、名字不变）
-// 每个模拟访客用不同的 X-Forwarded-For（服务器只在连线来自本机时才相信它）。
+// 每个模拟访客用不同的 X-Forwarded-For（服务器只在连线来自本机时才相信它；压测模式再加内网）。
 //
 // 动作的量法（合掌、鞠躬分开算）：
 //   发出 = 送出的请求；确认 = 收到自己的 ev；拒绝 = 收到 no（按原因分）；无回音 = 3 秒内两者都没有
@@ -228,7 +229,9 @@ class Bot {
 }
 
 async function health() { try { return await (await fetch(URL_HEALTH)).json(); } catch { return null; } }
-const isLocal = (u) => { try { return ['127.0.0.1', '[::1]', 'localhost'].includes(new URL(u).hostname); } catch { return false; } };
+// 本机或内网地址（和服务器的 isPrivate 一样：10/8、172.16/12、192.168/16）；公网一律不连
+const isPrivate = (h) => { const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h); if (!m) return false; const [x, y] = [+m[1], +m[2]]; return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168); };
+const isLocal = (u) => { try { const h = new URL(u).hostname; return ['127.0.0.1', '[::1]', 'localhost'].includes(h) || isPrivate(h); } catch { return false; } };
 const fmtNo = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join('、') || '0';
 function fmtAct(a, w) {
   const s = w.act[a];
@@ -239,7 +242,7 @@ function fmtAct(a, w) {
 const fmtMove = (m, sec) => `移动：选目的地 ${sec ? (m.picks / sec).toFixed(1) + '/s' : m.picks} 发 ${sec ? (m.sent / sec).toFixed(1) + '/s' : m.sent} 确认 ${m.ok} 拒绝 ${fmtNo(m.no)} 无回音 ${m.silent} 断线 ${m.lost}`;
 
 async function main() {
-  if (!isLocal(URL_WS) || !isLocal(URL_HEALTH)) { console.error('只能对本机的服务器压测（127.0.0.1 / ::1 / localhost）。'); process.exit(2); }
+  if (!isLocal(URL_WS) || !isLocal(URL_HEALTH)) { console.error('只能对本机或内网的服务器压测（127.0.0.1 / ::1 / localhost / 10.x / 172.16–31.x / 192.168.x），不连公网。'); process.exit(2); }
   const h0 = await health();
   if (!h0) { console.error(`取不到 ${URL_HEALTH}。服务器开了吗？`); process.exit(2); }
   if (h0.loadtest !== true) { console.error('服务器不在压测模式。请用 LOADTEST=1 启动（见文件开头）。'); process.exit(2); }
