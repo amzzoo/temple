@@ -133,6 +133,28 @@ test('增量重算：和每次全部重算的结果完全一样；附近没人�
   assert.ok(it.stats.skipped - before >= vs.length * 0.95, `跳过 ${it.stats.skipped - before} / ${vs.length}（角落的人范围太大就照算，是保守的做法）`);
 });
 
+test('增量重算：再小的移动也算（一步跨过名次的边界、或很多小步累积起来），结果和全部重算一样（#92 Codex）', () => {
+  const mk = () => new Interest({ k: 1, exit: 1, max: 1, cell: 2, core: 1, stayX: 0, stayM: 0 });
+  // 一步：b 从 1.001 米走到 0.999 米，比 1 米的 a 近了
+  const full = mk(); full.incremental = false; const inc = mk();
+  const pos = new Map([['me', { x: 0, z: 0 }], ['a', { x: 1, z: 0 }], ['b', { x: 0, z: 1.001 }]]);
+  for (const it of [full, inc]) { it.index(new Map(pos)); it.update(['me']); }
+  assert.deepEqual([...inc.visible('me')], ['a']);
+  pos.set('b', { x: 0, z: 0.999 });
+  for (const it of [full, inc]) { it.index(new Map(pos)); it.update(['me']); }
+  assert.deepEqual([...full.visible('me')], ['b']);
+  assert.deepEqual([...inc.visible('me')], ['b'], '一步不到 5 公厘也要重算');
+  // 很多小步：c 每次只走 1 公厘，从 3 米走到 0.5 米
+  const full2 = mk(); full2.incremental = false; const inc2 = mk();
+  const p2 = new Map([['me', { x: 0, z: 0 }], ['a', { x: 1, z: 0 }], ['c', { x: 0, z: 3 }]]);
+  for (let z = 3; z > 0.5; z -= 0.001) {
+    p2.set('c', { x: 0, z });
+    for (const it of [full2, inc2]) { it.index(new Map(p2)); it.update(['me']); }
+  }
+  assert.deepEqual([...full2.visible('me')], ['c']);
+  assert.deepEqual([...inc2.visible('me')], ['c'], '小步累积起来也要算到');
+});
+
 test('用网格索引：算距离的次数远少于两两比较', () => {
   const pos = crowd(2000, 80, 80);
   const it = new Interest({ k: 60, exit: 70, cell: 2 });

@@ -34,12 +34,14 @@ export class Interest {
   // positions: Map(id -> {x, z})，寺里所有的人（含暂离）
   index(positions) {
     this.tick++;
-    if (this.incremental) { // 有人动过（超过 5 公厘）、新来、离开：他原来和现在的格子都记下这次。上一次的位置自己另存一份（调用的人可能改同一个 Map）
+    // 有人动过（任何一点点都算：不动的人位置完全不变，小的变动累积起来也会换人，#92 Codex）、新来、离开：
+    // 他原来和现在的格子都记下这次。上一次的位置自己另存一份（调用的人可能改同一个 Map）
+    if (this.incremental) {
       const old = this.prev || new Map(), now = new Map();
       const mark = (x, z) => this.stamp.set(cellKey(Math.floor(x / this.cell), Math.floor(z / this.cell)), this.tick);
       for (const [id, p] of positions) {
         const o = old.get(id); now.set(id, [p.x, p.z]);
-        if (!o || Math.abs(o[0] - p.x) > 0.005 || Math.abs(o[1] - p.z) > 0.005) { mark(p.x, p.z); if (o) mark(o[0], o[1]); }
+        if (!o || o[0] !== p.x || o[1] !== p.z) { mark(p.x, p.z); if (o) mark(o[0], o[1]); }
       }
       for (const [id, o] of old) if (!positions.has(id)) mark(o[0], o[1]);
       this.prev = now;
