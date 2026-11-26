@@ -99,7 +99,7 @@ export function start(opts = {}) {
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 
   const files = loadFiles();
-  const store = createStore(DATA_DIR);
+  const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
   const eff = effective(settingsStore.load() || {});
@@ -269,8 +269,10 @@ export function start(opts = {}) {
       if (isBinary) return;
       let m; try { m = JSON.parse(data); } catch { return; }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+      const t0 = performance.now();
       try { handle(c, m); } catch (e) { console.error('[handle]', e); }
       outbox.flush(c); // 回给这个人的（拒绝、确认、快照）立刻发，不等下一轮
+      metrics.time(m.t === 'hello' ? 'hello' : 'handle', performance.now() - t0); // 含转发给附近的人
     });
   }
 
@@ -320,11 +322,13 @@ export function start(opts = {}) {
   }
 
   const tick = setInterval(() => {
+    const t0 = performance.now();
     const r = room.tick();
     if (r.events.length) { broadcast(r.events); save(); }
+    metrics.time('tick', performance.now() - t0);
   }, 1000);
   const near = setInterval(() => refresh(), INTEREST_MS);
-  const flush = setInterval(() => outbox.flushAll(), int(env.FLUSH_MS, FLUSH_MS));
+  const flush = setInterval(() => { const t0 = performance.now(); outbox.flushAll(); metrics.time('flush', performance.now() - t0); }, int(env.FLUSH_MS, FLUSH_MS));
   const beat = setInterval(() => {
     for (const c of all) {
       if (!c.alive) { c.ws.terminate(); continue; }

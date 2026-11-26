@@ -1,4 +1,4 @@
-// 静山寺 · 运行指标：事件循环延迟、收发消息数、发出字节数、因为太慢被断开的连接数、CPU、内存、兴趣范围重算。
+// 静山寺 · 运行指标：事件循环延迟、收发消息数、发出字节数、因为太慢被断开的连接数、CPU、内存、兴趣范围重算、各项耗时。
 // 只计数，不碰连接。每 WINDOW_MS 毫秒结算一次，/health 显示最近一个完整窗口的结果。
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 
@@ -7,11 +7,17 @@ export const WINDOW_MS = 10_000;
 // 所以闲着的时候也是约 RESOLUTION 毫秒（#63：Linux 上 p50 一直是 10.1 ms）。报告里减掉它，只留"比预定晚了多少"。
 export const RESOLUTION_MS = 10;
 const lag = (ns) => +Math.max(0, ns / 1e6 - RESOLUTION_MS).toFixed(2);
+const r2 = (x) => +x.toFixed(2);
+// 一组耗时（毫秒）→ 次数、p50 / p99 / max、合计
+export function summary(a) {
+  const s = [...a].sort((x, y) => x - y), at = (q) => s[Math.min(s.length - 1, Math.floor(q * s.length))];
+  return { n: s.length, p50: r2(at(0.5)), p99: r2(at(0.99)), max: r2(s[s.length - 1]), totalMs: r2(s.reduce((x, y) => x + y, 0)) };
+}
 
 export function createMetrics({ windowMs = WINDOW_MS } = {}) {
   const loop = monitorEventLoopDelay({ resolution: RESOLUTION_MS });
   loop.enable();
-  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0 });
+  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0, times: new Map() });
   let c = zero(); // 这个窗口的计数
   let total = { slow: 0 };
   let cpu = process.cpuUsage(), at = Date.now();
@@ -30,6 +36,8 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
       cpuPct: +(((u.user + u.system) / 1000 / (sec * 1000)) * 100).toFixed(1), // 占一个核的百分比
       // 兴趣范围重算：每次平均 / 最长几毫秒（含发出 join / leave），每秒因此发出几条 join / leave
       near: { avgMs: c.near ? +(c.nearMs / c.near).toFixed(2) : 0, maxMs: +c.nearMax.toFixed(2), msgsPerSec: +(c.nearMsgs / sec).toFixed(1) },
+      // 各项在主线程上花的时间（#72 第 1 步）：每次 p50 / p99 / max，和这个窗口的合计（totalMs ÷ 窗口长度 ≈ 占一个核的比例）
+      timings: Object.fromEntries([...c.times].map(([k, a]) => [k, summary(a)])),
     };
     loop.reset(); cpu = process.cpuUsage(); at = now;
     c = zero();
@@ -40,7 +48,8 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
     in() { c.in++; },
     out(bytes, n = 1) { c.out += n; c.frames++; c.outBytes += bytes; }, // n：这一帧合并了几条消息
     slow() { c.slow++; total.slow++; },
-    near(ms, msgs) { c.near++; c.nearMs += ms; c.nearMax = Math.max(c.nearMax, ms); c.nearMsgs += msgs; },
+    near(ms, msgs) { c.near++; c.nearMs += ms; c.nearMax = Math.max(c.nearMax, ms); c.nearMsgs += msgs; this.time('near', ms); },
+    time(name, ms) { const a = c.times.get(name); if (a) a.push(ms); else c.times.set(name, [ms]); },
     // /health 用：最近一个完整窗口 + 现在的连接数、内存
     report(extra = {}) {
       const m = process.memoryUsage();
