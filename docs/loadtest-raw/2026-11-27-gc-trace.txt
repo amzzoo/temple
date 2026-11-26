@@ -1,0 +1,3 @@
+=== x-gc-trace/server.txt
+Scavenge：4727 次，停顿 p50 1.13 / p99 3.67 / max 30.98 ms，合计 6389 ms；最长：284s 30.98ms 堆26.4MB；163s 30.32ms 堆20.7MB；162s 26.66ms 堆24.7MB；104s 19.41ms 堆26.3MB
+Mark-Compact：160 次，停顿 p50 2.99 / p99 16.3 / max 19.13 ms，合计 602 ms；最长：284s 19.13ms 堆19MB；224s 16.3ms 堆18.7MB；48s 8.66ms 堆19.2MB；9s 8.61ms 堆16.4MB

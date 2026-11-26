@@ -1,0 +1,3 @@
+=== x-gc-semi64/server.txt
+Scavenge：378 次，停顿 p50 2.58 / p99 8.44 / max 12.95 ms，合计 1020 ms；最长：159s 12.95ms 堆25.1MB；39s 11.47ms 堆25.5MB；99s 9.23ms 堆23.8MB；12s 8.44ms 堆24.3MB
+Mark-Compact：45 次，停顿 p50 5.31 / p99 8.8 / max 8.8 ms，合计 246 ms；最长：278s 8.8ms 堆19.1MB；255s 8.26ms 堆20.1MB；233s 7.84ms 堆18.9MB；331s 7.75ms 堆19.1MB
