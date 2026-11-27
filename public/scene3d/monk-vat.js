@@ -2,9 +2,10 @@
 // - 资源在 public/models/（README 有格式和授权）。动作照 V6 原型烘好的四段：待机、行走、礼拜、静坐。
 // - 只是画法：画谁、在哪里、做什么动作，照旧由 people.js 决定（只画服务器确认过的人；看不到大家时不画别人，诚实原则 2）。
 //   people.js 的每个人还留着原来的模型当"替身"（看不见，但选人、名牌、姿势都照旧用它），这里每帧照替身的位置、朝向、姿势画出来。
-// - 光照、雾、影子都用 three.js 自己的 Lambert（换掉顶点的来源）；半透明（暂离、离开、别的区域）用抖动镂空，不用排序。
+// - 近景保留正式站的雾及投影，人物表面用 V6 的柔光，与远景的烘焙图集相配。
 // - 载入失败（网络、浏览器不支持）就照旧画原来的程序模型。
 import * as THREE from '../vendor/three.module.min.js';
+import {patchMonkFade} from './monk-lod.js';
 
 export const VAT = Object.freeze({ width: 1024, rows: 258, verts: 1189, tris: 1818, scale: 1.3 });
 // [起始帧, 帧数, 一圈多少毫秒]
@@ -35,27 +36,36 @@ const VAT_HEAD = `
 uniform highp sampler2D vatTex;
 uniform float vatScale;
 attribute vec3 aAnim;
-attribute float aFade;
-varying float vFade;
+attribute vec3 aFade;
+varying vec2 vMonkFade;
+varying float vMonkTint;
 vec3 vatAt(int frame, int id) { return texelFetch(vatTex, ivec2(id % ${VAT.width}, frame * 3 + id / ${VAT.width}), 0).xyz; }
 `;
 // 帧的位置在 main() 一开头算一次，法线、位置两段共用（深度着色器里的法线段可能被 #ifdef 拿掉）
-const VAT_FRAME = `int vatId = gl_VertexID * 2; int vatN = int(aAnim.y + .5), vatS = int(aAnim.x + .5); int vatA = int(floor(aAnim.z)) % vatN, vatB = (vatA + 1) % vatN; float vatF = fract(aAnim.z);`;
+const VAT_FRAME = `int vatId = gl_VertexID * 2;
+ int vatN = int(aAnim.y + .5), vatS = int(aAnim.x + .5);
+ int vatA = int(floor(aAnim.z)) % vatN;
+ int vatB = vatS == ${CLIPS.worship[0]} ? min(vatA + 1, vatN - 1) : (vatA + 1) % vatN;
+ float vatF = fract(aAnim.z);`;
 export function patchVertex(src) {
   return src
-    .replace('void main() {', `${VAT_HEAD}\nvoid main() {\n vFade = aFade;\n ${VAT_FRAME}`)
+    .replace('void main() {', `${VAT_HEAD}\nvoid main() {\n vMonkFade = aFade.xy; vMonkTint = aFade.z;\n ${VAT_FRAME}`)
     .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normalize(mix(vatAt(vatS + vatA, vatId + 1), vatAt(vatS + vatB, vatId + 1), vatF));\n#ifdef USE_TANGENT\n vec3 objectTangent = vec3(tangent.xyz);\n#endif`)
     .replace('#include <begin_vertex>', `vec3 transformed = mix(vatAt(vatS + vatA, vatId), vatAt(vatS + vatB, vatId), vatF) * vatScale;\n#ifdef USE_ALPHAHASH\n vPosition = vec3(position);\n#endif`);
 }
 // 半透明：照画面上的像素抖动镂空（不用排序，人多也一样快）
-export function patchFragment(src) {
-  return src.replace('void main() {', `varying float vFade;\nvoid main() {\n if (vFade < 0.999) { float vatH = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453); if (vatH >= vFade) discard; }`);
+export function patchFragment(src, softLight=false) {
+  const faded=patchMonkFade(src,true);
+  if(!softLight)return faded;
+  return faded.replace('void main() {','uniform float monkBrightness;\nvarying float vMonkTint;\nvoid main() {')
+    .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
+      'float softLight = .90 + .10 * max(inverseTransformDirection(normal,viewMatrix).y,0.);\n vec3 outgoingLight = diffuseColor.rgb * (softLight * vMonkTint * monkBrightness);');
 }
 
 export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {} } = {}) {
   let state = 'idle', mesh = null, cap = 0, n = 0, geo = null, mat = null, depth = null, vatTex = null, colorTex = null, enabled = true;
-  const uniforms = { vatTex: { value: null }, vatScale: { value: VAT.scale } };
-  const patch = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); sh.vertexShader = patchVertex(sh.vertexShader); sh.fragmentShader = patchFragment(sh.fragmentShader); }; m.customProgramCacheKey = () => 'monk-vat'; return m; };
+  const uniforms = { vatTex: { value: null }, vatScale: { value: VAT.scale }, monkBrightness:{value:1} };
+  const patch = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); sh.vertexShader = patchVertex(sh.vertexShader); sh.fragmentShader = patchFragment(sh.fragmentShader,m.isMeshLambertMaterial); }; m.customProgramCacheKey = () => 'monk-vat-lod'; return m; };
   let anim = null, fade = null;
   function grow(k) {
     if (k <= cap) return;
@@ -63,11 +73,11 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
     if (old) { scene.remove(old); old.dispose(); }
     cap = Math.max(64, 1 << Math.ceil(Math.log2(k)));
     anim = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); anim.setUsage(THREE.DynamicDrawUsage);
-    fade = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); fade.setUsage(THREE.DynamicDrawUsage);
+    fade = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); fade.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aAnim', anim); geo.setAttribute('aFade', fade);
     mesh = new THREE.InstancedMesh(geo, mat, cap); mesh.customDepthMaterial = depth; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); anim.array.set(oldAnim.array); fade.array.set(oldFade.array); }
-    mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0; mesh.name = 'monk-vat';
+    mesh.frustumCulled = false; mesh.castShadow = true; mesh.count = 0; mesh.name = 'monk-vat';
     scene.add(mesh);
   }
   async function load() {
@@ -85,7 +95,7 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
       geo.setIndex(new THREE.BufferAttribute(new Uint16Array(index), 1));
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.65, 0), 1);
-      mat = patch(new THREE.MeshLambertMaterial({ map: colorTex }));
+      mat = patch(new THREE.MeshLambertMaterial({ map: colorTex, side:THREE.DoubleSide, toneMapped:false }));
       depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
       grow(1); state = 'ready';
     } catch (e) { state = 'failed'; console.warn('人物低模载入失败，照旧用原来的模型：', e); }
@@ -97,17 +107,19 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
     get count() { return n; },
     // on：前台设定（monkModel）。第一次打开才下载
     configure(on) { enabled = on; if (on) load(); if (mesh) mesh.visible = this.ready; },
-    begin() { n = 0; },
+    begin(brightness=1) { n = 0; uniforms.monkBrightness.value=brightness; },
     // matrix：替身的 matrixWorld；clip：vatClip 的结果；f：不透明度 0..1
-    add(matrix, clip, f) {
-      if (!this.ready || f <= 0.01) return;
+    add(matrix, clip, f, coverage=1, tint=1) {
+      if (!this.ready || f <= 0.01 || coverage<=0) return;
       grow(n + 1);
-      mesh.setMatrixAt(n, matrix); anim.setXYZ(n, clip[0], clip[1], clip[2]); fade.setX(n, Math.min(1, f)); n++;
+      mesh.setMatrixAt(n, matrix); anim.setXYZ(n, clip[0], clip[1], clip[2]); fade.setXYZ(n, Math.min(1, f),coverage,tint); n++;
     },
     end() {
       if (!mesh) return;
       mesh.count = this.ready ? n : 0; mesh.visible = this.ready;
-      if (n) { mesh.instanceMatrix.needsUpdate = true; anim.needsUpdate = true; fade.needsUpdate = true; }
+      if (n) for(const attribute of [mesh.instanceMatrix,anim,fade]){
+        attribute.clearUpdateRanges();attribute.addUpdateRange(0,n*attribute.itemSize);attribute.needsUpdate=true;
+      }
     },
     dispose() { if (mesh) { scene.remove(mesh); mesh.dispose(); } geo?.dispose(); mat?.dispose(); depth?.dispose(); vatTex?.dispose(); colorTex?.dispose(); },
   };

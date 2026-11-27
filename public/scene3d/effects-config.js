@@ -23,6 +23,7 @@ export const EFFECTS = [
   ['geometryStream','fx_geometryStream'],
   ['crowd','fx_crowd'], // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
   ['monkModel','fx_monkModel'], // 人物低模（#168）：Tripo 1000 Mesh + GPU 顶点动画；关掉就画原来的程序模型
+  ['monkLod','fx_monkLod','nearLimit',0,200,1,60],
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
   const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));

@@ -457,6 +457,19 @@ const loadWords={
 };
 for(const [lang,words] of Object.entries(loadWords))loadKeys.forEach((key,i)=>{I18N[lang]["load_"+key]=words[i];});
 
+const monkLodWords={
+  zh:['人物远近分级','近景人数上限（不含自己）'],
+  'zh-Hant':['人物遠近分級','近景人數上限（不含自己）'],
+  en:['Character detail by distance','Near model limit (excluding yourself)'],
+  ja:['人物の距離別詳細','近景の人数上限（自分を除く）'],
+  ko:['거리별 인물 상세도','가까운 인물 한도 (본인 제외)'],
+  vi:['Chi tiết nhân vật theo khoảng cách','Giới hạn nhân vật gần (không tính bạn)'],
+  th:['ระดับรายละเอียดตัวละครตามระยะ','จำนวนตัวละครระยะใกล้สูงสุด (ไม่รวมตัวเอง)'],
+};
+for(const [lang,words] of Object.entries(monkLodWords)){
+  [I18N[lang].fx_monkLod,I18N[lang].fx_nearLimit]=words;
+}
+
 export const LANGS = Object.keys(I18N);
 export const CJK = new Set(['zh', 'zh-Hant', 'ja', 'ko']);
 
