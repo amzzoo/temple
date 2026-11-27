@@ -1,6 +1,7 @@
 // 只管本机画面，不写服务器 cfg。数字边界是前台效果的操作范围。
 export const EFFECTS = [
   ['smooth','fx_smooth','detail',6,24,2,12],
+  ['monkSmooth','fx_monkSmooth','detail',1,3,1,2],
   ['bevel','fx_bevel','amount',0,0.12,0.01,0.04],
   ['bricks','fx_bricks','distance',4,32,1,16],
   ['paving','fx_paving','size',0.5,2,0.1,1],
@@ -20,7 +21,8 @@ export const EFFECTS = [
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
   const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));
-  return [id, param ? {on, [param]:value} : {on}];
+  const initial=mobile&&id==='monkSmooth'?1:value;
+  return [id, param ? {on, [param]:initial} : {on}];
 }));
 export function normalizeEffects(raw,mobile=false){
   const out=defaults(mobile);
