@@ -1,0 +1,5 @@
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":86.1,"heap":9.3},"ok":true,"protocol":18
+0.51 0.60 0.45 1/170 3110
+gen-done
+dev-stopped
+p-4000-173-dev-mem.txt p-4000-173-dev-vmstat.txt p-4000-173-gen-mpstat.txt p-4000-173-gen-net.txt p-4000-173-gen-vmstat.txt p-4000-173-health.json p-4000-173-s0.txt p-4000-173-s1.txt p-4000-173-s2.txt p-4000-173-s3.txt p-4000-173-server.log 

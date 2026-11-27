@@ -1,0 +1,65 @@
+总 259.0 s，空闲 27.7 s
+self    42006 ms  total    95218 ms  _outer interest.js:267
+self    27690 ms  total    27690 ms  (idle) :0
+self    25526 ms  total    25526 ms  (garbage collector) :0
+self    21914 ms  total    34863 ms  near interest.js:146
+self    16996 ms  total    16996 ms  canSee interest.js:205
+self    16590 ms  total    16590 ms  writev :0
+self    13610 ms  total    13610 ms  hashOf interest.js:251
+self     8867 ms  total    17324 ms  broadcast main.js:413
+self     6337 ms  total     6337 ms  _lw interest.js:258
+self     6148 ms  total   122489 ms  update interest.js:310
+self     5432 ms  total    16350 ms  (anon) interest.js:293
+self     5425 ms  total     5710 ms  push outbox.js:17
+self     5155 ms  total     6648 ms  record wire.js:38
+self     4890 ms  total     4890 ms  concat wire.js:77
+self     2648 ms  total     2762 ms  index interest.js:69
+self     2336 ms  total     2336 ms  watch interest.js:376
+self     2213 ms  total     7256 ms  sendDiffs main.js:317
+self     2115 ms  total     3450 ms  smallest interest.js:177
+self     1747 ms  total     3373 ms  snapshot room.js:234
+self     1698 ms  total    28043 ms  flushAll outbox.js:21
+self     1528 ms  total     5672 ms  toAll main.js:291
+self     1442 ms  total     9440 ms  put interest.js:273
+self     1362 ms  total     3311 ms  sendTo main.js:290
+self     1357 ms  total     2597 ms  mark interest.js:271
+self     1336 ms  total     1336 ms  (anon) interest.js:189
+--- total 最多（不含空闲、program、GC）
+total   147399 ms  processTimers timers:506
+total   147364 ms  listOnTimeout timers:526
+total   122489 ms  update interest.js:310
+total   113922 ms  local aoi.js:20
+total    96249 ms  (anon) main.js:587
+total    95956 ms  refresh main.js:311
+total    95218 ms  _outer interest.js:267
+total    91628 ms  refresh aoi.js:77
+total    34863 ms  near interest.js:146
+total    32596 ms  emit node:events:466
+total    28441 ms  admit main.js:492
+total    28123 ms  (anon) main.js:595
+total    28043 ms  flushAll outbox.js:21
+total    25839 ms  Writable.write writable:504
+total    25538 ms  _write writable:453
+total    25526 ms  (garbage collector) :0
+total    25157 ms  onStreamRead stream_base_commons:166
+total    25126 ms  writeOrBuffer writable:548
+total    25056 ms  Readable.push readable:387
+total    25032 ms  readableAddChunkPushByteMode readable:463
+total    24945 ms  addChunk readable:550
+total    24619 ms  socketOnData websocket.js:1373
+total    24589 ms  _write receiver.js:96
+total    24447 ms  startLoop receiver.js:172
+total    24240 ms  getData receiver.js:480
+total    23970 ms  dataMessage receiver.js:577
+total    23858 ms  receiverOnMessage websocket.js:1238
+total    23792 ms  (anon) main.js:475
+total    23356 ms  (anon) main.js:287
+total    23318 ms  safeSend main.js:44
+total    22681 ms  (anon) aoi.js:86
+total    22681 ms  processImmediate timers:436
+total    22680 ms  fail aoi.js:25
+total    22130 ms  send websocket.js:455
+total    22021 ms  send sender.js:351
+total    21059 ms  handle main.js:538
+total    20938 ms  sendFrame sender.js:563
+total    20881 ms  dispatch sender.js:503

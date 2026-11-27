@@ -18,7 +18,7 @@ import { Interest } from './interest.js';
 import { createAoi } from './aoi.js';
 import { crowdCells, crowdDiff } from '../shared/crowd.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
-import { createOutbox, FLUSH_MS } from './outbox.js';
+import { createOutbox } from './outbox.js';
 import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
 import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
@@ -162,7 +162,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'crowd.ms': 'CROWD_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -224,7 +224,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback } })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts } })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -303,7 +303,9 @@ export function start(opts = {}) {
   const aoi = createAoi({
     interest, alive: (v) => conns.has(v), onDiffs: sendDiffs,
     spawn: env.AOI_WORKER === 'off' ? null : () => new Worker(new URL('./aoi-worker.js', import.meta.url), { workerData: nearOpts }),
-    onFail: (e) => console.error(`[兴趣范围] worker 停了，改在主线程算：${e?.message || e}`),
+    onFail: (e) => console.error(`[兴趣范围] worker 停了，先在主线程算，过一阵再开新的：${e?.message || e}`),
+    onRestart: () => { interest.resyncOps(); console.error('[兴趣范围] 新的 worker 开了，位置和名单整份送过去'); }, // 和后台改兴趣范围时同一条路（applyNear）
+    maxBatch: () => 2 * Math.ceil(conns.size / NEAR_SLICES), // worker 慢的时候，一次最多送两批的人（#72 第十六次）
   });
   aoi.start();
   function refresh(viewers = [...conns.keys()]) {
@@ -590,7 +592,8 @@ export function start(opts = {}) {
   }, Math.max(1, Math.round(cfg['near.everyMs'] / NEAR_SLICES))); };
   startNear();
   // flush：写出所有队列花的时间；queueMax：这一轮排最久的消息在服务器上等了多久（从排进队列到写出去，含写出本身）
-  const flush = setInterval(() => { const t0 = performance.now(); const wait = outbox.flushAll(); metrics.time('flush', performance.now() - t0); metrics.time('queueMax', wait); }, int(env.FLUSH_MS, FLUSH_MS));
+  const flushTick = () => { const t0 = performance.now(); const wait = outbox.flushAll(); metrics.time('flush', performance.now() - t0); metrics.time('queueMax', wait); };
+  let flush = setInterval(flushTick, cfg['flush.ms']); // 后台设定 flush.ms（马上生效，#72）
   const beat = setInterval(() => {
     for (const c of all) {
       if (!c.alive) { c.ws.terminate(); continue; }
@@ -631,6 +634,7 @@ export function start(opts = {}) {
     if (Object.keys(nb).some((k) => nb[k] !== toBrowser[k])) { Object.assign(toBrowser, nb); toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg'); } // 画面也用的（冷却、鞠躬距离）：在寺里的人马上换上
     if (cfg['watch.n'] !== WATCH_N || cfg['watch.ms'] !== WATCH_MS) { WATCH_N = cfg['watch.n']; WATCH_MS = cfg['watch.ms']; clearInterval(watchTimer); watchTimer = setInterval(watchTick, WATCH_MS); watchTick(); }
     if (changes.some((c) => c.key.startsWith('crowd.'))) startCrowd();
+    if (changes.some((c) => c.key === 'flush.ms')) { clearInterval(flush); flushTick(); flush = setInterval(flushTick, cfg['flush.ms']); } // 先把排着的写出去，再照新的间隔
     if (changes.some((c) => c.key.startsWith('near.'))) applyNear();
     log(`[后台] 马上生效（${(performance.now() - t0).toFixed(1)} 毫秒）：${changes.map((c) => `${c.key} ${c.from} → ${c.to}`).join('、')}`);
     return { restart: false, changes };
@@ -648,7 +652,7 @@ export function start(opts = {}) {
       for (const [id, l] of a) { const was = b.get(id); if (was === undefined) { const p = room.people.get(id); if (p) sendTo(v, joinRec(p, l), l ? 'join' + l : 'join'); } else if (was !== l) sendTier(v, id, l); }
       for (const id of b.keys()) if (!a.has(id)) sendTo(v, record({ t: 'ev', a: 'leave', id }), 'leave');
     }
-    aoi.start(); interest.resyncOps();
+    aoi.resume(); interest.resyncOps();
     startNear(); startOuter();
   }
   // 负载历史：每个指标窗口（10 秒）记一笔，留最近 10 分钟，后台的小折线图用。整机 CPU 照 os.cpus() 的差算
