@@ -222,3 +222,23 @@ test('#139 马上生效：存了就换上、不重启；画面也用的发 cfg�
     await post(admin, { 'bow.cooldown': 1234, seats: 50 });
   } finally { for (const c of cs) c.ws.close(); await s.stop(); }
 });
+
+test('#150 / #155：环境变量 NEAR_MAX=150、NEAR_FAR=200 时存 near.exit=100：马上生效，重启读回也是 100（不照默认的 max 80 判错）', async () => {
+  const dir = tmp(), ENV = { NEAR_MAX: '150', NEAR_FAR: '200' };
+  const a = await boot(dir, ENV);
+  try {
+    const r = await post(a.admin, { 'near.exit': 100 });
+    assert.equal(r.status, 200);
+    const d = JSON.parse(r.body);
+    assert.equal(d.restarting, false);
+    assert.deepEqual(d.changes, [{ key: 'near.exit', from: 70, to: 100, live: true }]);
+    assert.equal(a.s.cfg['near.exit'], 100); assert.equal(a.s.cfg['near.max'], 150, '环境变量的 max 还在');
+  } finally { await a.s.stop(); }
+  const b = await boot(dir, ENV);
+  try {
+    assert.equal(b.s.cfg['near.exit'], 100, '重启读回');
+    const d = JSON.parse((await req(b.admin, { path: '/api/settings' })).body);
+    assert.equal(d.source['near.exit'], 'saved'); assert.equal(d.source['near.max'], 'env');
+    assert.deepEqual(d.problems, {}, '没有误报');
+  } finally { await b.s.stop(); }
+});

@@ -96,8 +96,9 @@ export function validate(input, base = {}) {
 
 // 存档读回来的值 → 每个设定现在的值。存档里有不对的值就不用（用默认值），并回传 problems 让服务器印出来。
 // saved：真的会用的存档值（单项检查通过；兴趣范围的关系不对时，这一组整个不用，#50）。
-export function effective(saved = {}) {
-  const r = validate(saved && typeof saved === 'object' ? saved : {});
+// base：没存的设定会是多少（环境变量或默认值），检查设定之间的关系用（和 validate 一样；#150：不给就照默认值）
+export function effective(saved = {}, base = {}) {
+  const r = validate(saved && typeof saved === 'object' ? saved : {}, base);
   const used = { ...r.values };
   if (r.errors['near.exit'] || r.errors['near.max'] || r.errors['near.far'] || r.errors['near.dist2M']) for (const k of NEAR_KEYS) delete used[k];
   const out = {};
