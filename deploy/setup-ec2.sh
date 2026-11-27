@@ -112,8 +112,9 @@ PrivateDevices=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-MemoryMax=600M
-LimitNOFILE=4096
+MemoryMax=460M
+# 每个连线一个文件描述符：不在这里替座位数（后台 seats）设上限（#72 第十五次：4096 只够约 4,000 人）
+LimitNOFILE=65536
 TimeoutStopSec=10
 
 [Install]
@@ -129,6 +130,10 @@ tar -C "$SRC" --exclude=.git --exclude=node_modules --exclude=data -cz . | sudo 
 # ---------- 7. Nginx：网页 + WebSocket、限流、安全头、HTTPS ----------
 echo "==> 设置 Nginx"
 mkdir -p /var/www/certbot
+# 连线数：每个 WebSocket 访客在 Nginx 用两个连线（访客 → Nginx、Nginx → Node）。Ubuntu 默认 worker_connections 768，
+# 两个 worker 只撑得住约 740 人（#72 第十五次实测：1,000 人只进来 742 人）。调大，并把每个 worker 能开的文件数一起调大
+sed -i 's/^\(\s*\)worker_connections [0-9]*;/\1worker_connections 8192;/' /etc/nginx/nginx.conf
+grep -q '^worker_rlimit_nofile' /etc/nginx/nginx.conf || sed -i 's/^worker_processes \(.*\);/worker_processes \1;\nworker_rlimit_nofile 16384;/' /etc/nginx/nginx.conf
 cat > /etc/nginx/conf.d/jingshan-http.conf <<'EOF'
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
 limit_conn_zone $binary_remote_addr zone=js_conn:10m;
