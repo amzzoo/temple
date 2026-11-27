@@ -57,9 +57,11 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
       if (!spawn || w || !interest.incremental) return; // 副本靠增量找出谁动过
       try { w = spawn(); } catch (e) { stats.fallback = String(e?.message || e); onFail(e); return; }
       interest.ops = [];
-      w.on('message', onMessage);
-      w.on('error', (e) => fail(e));
-      w.on('exit', (code) => fail(new Error(`worker 退出（${code}）`)));
+      // 只认自己这个 worker 的事件：后台改参数时会停掉旧的、马上开新的（#139），旧的稍后才真的退出，它的 exit 不能把新的也停掉（#155 Codex P1）
+      const me = w;
+      w.on('message', (msg) => { if (w === me) onMessage(msg); });
+      w.on('error', (e) => { if (w === me) fail(e); });
+      w.on('exit', (code) => { if (w === me) fail(new Error(`worker 退出（${code}）`)); });
     },
     // 重算这些观看者的名单。结果交给 onDiffs(diffs, info)：主线程算时立刻，worker 算时等它回来
     refresh(viewers, now) {
@@ -72,6 +74,6 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
       }
       send(viewers, now);
     },
-    stop() { const x = w; w = null; inflight = null; pending = null; interest.ops = null; if (x) try { x.terminate(); } catch {} },
+    stop() { const x = w; w = null; inflight = null; pending = null; interest.ops = null; if (x) try { x.removeAllListeners('message'); x.terminate(); } catch {} },
   };
 }

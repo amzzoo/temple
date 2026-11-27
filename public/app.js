@@ -9,6 +9,7 @@ import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn } from './conn.js';
+import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { watchState, watchOn, helloOf, enterOf } from './watch.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
@@ -133,6 +134,8 @@ const lecture = createLecturePlayer({
   onFrame: (frame) => scene.setLecture?.(frame),
 });
 const cfgOf = (k, d) => (typeof CFG[k] === "number" ? CFG[k] : d);
+// 换上新的设定：快照是整份替换，cfg 是合并；两条路都照新的冷却重算本地倒计时（断线期间后台改了冷却，重连的快照也要算，#155 ChatGPT）
+function setCfg(next) { const old = CFG; CFG = next; recool(CD, old, CFG, Date.now(), (a) => ACTIONS[a]?.cooldown || 0); }
 
 // vars：词条里的数字（例如排队的位置），没有就是座位数（满员的提示）
 function banner(key, btn, vars) {
@@ -154,8 +157,10 @@ function setStatus(s) { S.status = s; updOnline(); if (s !== 'live' && s !== 'de
 
 // ---------- 冷却显示（以服务器为准，本地只是提示） ----------
 const CD = {};
-const cool = (a) => Math.max(0, (CD[a]?.until || 0) - Date.now());
-function setCool(a, ms) { CD[a] = { until: Date.now() + ms, dur: ms }; }
+const cool = (a) => coolLeft(CD, a, Date.now());
+const cdOf = (a) => cfgOf(`${a}.cooldown`, ACTIONS[a]?.cooldown || 0);
+// 自己送出：从现在开始算；服务器说还要等 wait：推回服务器认为的开始（public/cooldown.js，后台改了冷却会照开始的时间重算）
+function setCool(a, ms, fromServer = false) { const now = Date.now(), cd = cdOf(a); if (fromServer) markCool(CD, a, now + ms - cd, cd, now); else markCool(CD, a, now, ms, now); }
 setInterval(() => {
   document.querySelectorAll('#bar button').forEach((b) => {
     const a = b.dataset.act, left = cool(a);
@@ -180,7 +185,7 @@ function walkThen(key, a) {
 function doAct(a, extra = {}) {
   if (!canAct()) return toast(t('offline_act'));
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
-  if (ACTIONS[a]?.cooldown) setCool(a, cfgOf(`${a}.cooldown`, ACTIONS[a].cooldown));
+  if (ACTIONS[a]?.cooldown) setCool(a, cdOf(a));
   send({ t: 'do', a, ...extra });
 }
 const Act = {
@@ -529,7 +534,7 @@ function handle(m) {
     // 山门外人多，在排队（#116）：还没入寺，跟连接中一样不画别人、不显示人数、按钮变暗；收到快照才入寺
     case 'queue': if (S.status !== 'live') { setStatus('connecting'); banner('queue', null, { n: Math.max(1, m.pos | 0).toLocaleString() }); } break;
     case 'snapshot': {
-      CFG = m.cfg && typeof m.cfg === 'object' ? m.cfg : {};
+      setCfg(m.cfg && typeof m.cfg === 'object' ? m.cfg : {});
       S.rc = m.rc && typeof m.rc === 'object' ? m.rc : {}; // 每个区域（殿、讲堂）里有几个人（#75）
       // 服务器的院落数和画面用的地图不一样（例如后台改了、服务重启）：重新载入一次，换成新的地图。同一个值只重载一次，不会一直重载
       if (Number.isInteger(CFG.courts) && CFG.courts !== WORLD.courts) {
@@ -560,6 +565,7 @@ function handle(m) {
     }
     case 'ev': ev(m); break;
     case 'count': S.count = m.n | 0; updOnline(); break;
+    case 'cfg': if (m.cfg && typeof m.cfg === 'object') setCfg({ ...CFG, ...m.cfg }); break; // 后台改了马上生效的设定（#139，例如冷却、鞠躬距离）：在寺里的人马上换上
     case 'watch': S.free = m.free | 0; if (S.status === 'watch') watchBanner(); break; // 观礼中：有没有空位（#116）
     case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
     case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
@@ -571,7 +577,7 @@ function handle(m) {
         Med.standMove = null; // 静坐中那一步被拒绝：服务器上还在静坐，本地也照样静坐（#58）
         walker.onReject(m); break;
       }
-      if (m.reason === 'cooldown' && m.wait) setCool(m.a, m.wait); else if (CD[m.a]) CD[m.a].until = 0;
+      if (m.reason === 'cooldown' && m.wait) setCool(m.a, m.wait, true); else if (CD[m.a]) CD[m.a].until = 0;
       toast(t((REASON[m.reason] || (() => 'slow_wait'))(m.a)));
       break;
     }

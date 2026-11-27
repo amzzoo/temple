@@ -29,8 +29,7 @@ export class Interest {
     // 增量（#72）：index() 记下哪些格子有人动过（stamp：格子 -> 第几次 index）。观看者上次重算之后，
     // 他"算得到的范围"（reach.r：第 exit 名和留着的距离，取大的）里没有格子动过、也没有 pin，结果一定一样，就不重算。
     this.incremental = incremental; this.tick = 0; this.stamp = new Map(); this.reach = new Map();
-    this.k = k; this.exit = Math.max(k, exit); this.max = Math.max(this.exit, max ?? this.exit); this.cell = cell;
-    this.core = Math.min(core, k); this.stayX = stayX; this.stayM = stayM;
+    this.cell = cell; this.stayX = stayX; this.stayM = stayM; this.core0 = core;
     this.sets = new Map();     // 观看者 -> Set(看得到的人)（不含自己）
     this.watchers = new Map(); // 被看的人 -> Set(看得到他的观看者)：反向索引，转发时用
     this.pins = new Map();     // 观看者 -> Map(id -> 到期时间)
@@ -42,12 +41,25 @@ export class Interest {
     this.ops = null; this.wpos = null; // wpos：副本自己的位置表
     // 名单外的两层（#137）：1 远处 = 排到第 far 名（每 farMs 重算）；2 更远 = far 以外按距离稳定抽样（每 distMs 重算，最多 distMax 人）
     // dist：[[米, 比例 0–1], …] 由近到远，再远用 distRest。layers[0] 就是近处的名单 sets
+    this._params({ k, exit, max, core, far, farMs, dist, distRest, distMs, distMax });
+    this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers, new Map(), new Map()]; this.due = [null, new Map(), new Map()];
+    this.hashes = new Map();
+  }
+  _params({ k, exit, max, core = this.core0, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
+    this.k = k; this.exit = Math.max(k, exit); this.max = Math.max(this.exit, max ?? this.exit);
+    this.core = Math.min(core, k);
     this.far = far > 0 ? Math.max(far, this.max) : 0; this.farOut = this.far ? this.far + Math.floor(this.far / 4) : 0; this.farMs = farMs;
     // 比例是 0 的段也留着当边界（#141 Codex P2）：dist1Pct = 0、dist2Pct = 100 是 50 米内一个都不抽，不是套用下一段的 100%
     this.dist = dist.filter(([m]) => m > 0).sort((a, b) => a[0] - b[0]); this.distRest = distRest; this.distMs = distMs; this.distMax = distMax;
     this.distOn = this.far > 0 && distMax > 0 && (this.dist.some(([, q]) => q > 0) || distRest > 0);
-    this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers, new Map(), new Map()]; this.due = [null, new Map(), new Map()];
-    this.hashes = new Map();
+  }
+  // 后台改了兴趣范围（#139）：马上换参数，不重启。关掉的层直接清空；每个人下一次都全部重算，远处两层也马上重算。
+  // 这里不发消息：调用的人先记下每人原来看得到谁（everyone），重算完再比对，发 join / leave / tier
+  configure(opts) {
+    this._params(opts);
+    for (const l of [1, 2]) if (!this.far || (l === 2 && !this.distOn)) { this.layers[l].clear(); this.lwatch[l].clear(); }
+    this.due[1].clear(); this.due[2].clear();
+    this.invalidate();
   }
   // 每个人下次都全部重算（worker 停了、改在主线程算时）
   invalidate() { this.reach.clear(); }
@@ -349,6 +361,12 @@ export class Interest {
   }
 
   // 在这里算的（hello）：副本照这个结果（名单、pin、名单外两层和它们下次重算的时间）
+  // worker 重开（#139 后台改了兴趣范围）：新的副本是空的，把主线程现在的位置和每个人的三层名单整份送过去
+  resyncOps() {
+    if (!this.ops) return;
+    for (const [id, o] of this.prev || []) this.ops.push(['m', id, o[0], o[1]]);
+    for (const v of this.sets.keys()) this._logR(v);
+  }
   _logR(v) {
     if (!this.ops) return;
     const pm = this.pins.get(v), L = (l) => [...(this.layers[l].get(v) || [])];

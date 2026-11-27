@@ -1,4 +1,4 @@
-// 静山寺 · 后台设定页（浏览器这边）：照服务器给的设定表生成表单
+// 静山寺 · 后台设定页（浏览器这边）：照服务器给的设定表生成表单；上面是负载面板（#139），每 5 秒刷新
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 let table = [], values = {}, saved = {};
@@ -23,7 +23,7 @@ function render(source) {
       if (s.max !== undefined) input.max = s.max;
       const err = el('div', { className: 'err' }); err.dataset.err = s.key;
       const tr = el('tr', {},
-        el('td', {}, s.label, el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err),
+        el('td', {}, s.label, el('span', { className: s.live ? 'tag live' : 'tag', textContent: s.live ? '马上生效' : '要重启' }), el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err),
         el('td', { className: 'num' }, input, ' ', s.unit || ''),
         el('td', { className: 'num' }, String(s.def)),
         el('td', { className: 'num note' }, s.max !== undefined ? `${s.min}–${s.max}` : (s.above ? '> ' : '≥ ') + s.min),
@@ -63,9 +63,59 @@ $('#save').addEventListener('click', async () => {
       msg.className = 'bad'; msg.textContent = '有不对的值，没有保存：' + Object.entries(d.errors || {}).map(([k, v]) => `${k} ${v}`).join('；');
       return;
     }
-    msg.className = 'ok'; msg.textContent = '已保存，服务重启中…几秒后重新载入';
-    setTimeout(() => location.reload(), 4000);
+    if (d.restarting) { msg.className = 'ok'; msg.textContent = '已保存，服务重启中…几秒后重新载入'; setTimeout(() => location.reload(), 4000); return; }
+    msg.className = 'ok';
+    msg.textContent = d.changes?.length ? `已生效（不用重启）：${d.changes.map((c) => `${c.key} ${c.from} → ${c.to}`).join('、')}` : '已保存，没有改变';
+    await load(); refreshLoad();
   } catch (e) { msg.className = 'bad'; msg.textContent = '连不上：' + e.message; }
 });
 
 load().catch((e) => { $('#groups').textContent = '载入失败：' + e.message; });
+
+// ---------- 负载面板（#139） ----------
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '—' : (+v).toLocaleString(undefined, { maximumFractionDigits: d }));
+const timeOf = (t) => new Date(t).toLocaleTimeString();
+function tiles(n) {
+  const T = [
+    ['在线 / 连线', `${fmt(n.present, 0)} / ${fmt(n.connections, 0)}`, `座位 ${fmt(n.seats, 0)}，排队 ${fmt(n.queue, 0)}，观礼 ${fmt(n.watchers, 0)}`],
+    ['事件循环 p99 / max', `${fmt(n.loopP99)} / ${fmt(n.loopMax)} ms`, `最近 ${n.windowSec} 秒`],
+    ['CPU 单核 / 整机', `${fmt(n.cpu)}% / ${fmt(n.sysCpu)}%`, '单核：这个服务占一个核的比例'],
+    ['内存', `${fmt(n.rssMB)} MB`, `堆 ${fmt(n.heapMB)} MB`],
+    ['每人下行', `${fmt(n.kbPerPerson, 2)} KB/s`, '入寺和观礼的人平均；不含 WebSocket / TLS'],
+    ['每秒发出', `${fmt(n.msgsOut, 0)} 条 · ${fmt(n.kbOut)} KB`, ''],
+    ['名单重算（主线程）', `${fmt(n.nearAvg)} / ${fmt(n.nearMax)} ms`, '平均 / 最长'],
+    ['名单重算（worker）', n.aoi === 'worker' ? `${fmt(n.nearWorkerP99)} / ${fmt(n.nearWorkerMax)} ms` : '在主线程算', 'p99 / 最长'],
+    ['太慢被断开', `${fmt(n.slow, 0)}（累计 ${fmt(n.slowTotal, 0)}）`, '这个窗口'],
+  ];
+  $('#tiles').replaceChildren(...T.map(([k, v, s]) => el('div', { className: 'tile' }, el('span', { textContent: k }), el('b', { textContent: v }), el('span', { textContent: s }))));
+}
+// 一张小折线图：series = [[名字, 取值函数], ...]；marks = 改设定的时刻
+function chart(title, unit, hist, series, marks) {
+  const W = 300, H = 90, P = 4, svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': title });
+  const t1 = hist.at(-1)?.t ?? Date.now(), t0 = Math.min(hist[0]?.t ?? t1, t1 - 600_000);
+  let max = 0; for (const [, f] of series) for (const h of hist) max = Math.max(max, f(h) || 0);
+  max = max > 0 ? max * 1.1 : 1;
+  const X = (t) => P + ((t - t0) / Math.max(1, t1 - t0)) * (W - 2 * P), Y = (v) => H - P - ((v || 0) / max) * (H - 2 * P);
+  for (const m of marks) if (m.t >= t0 && m.t <= t1) { const x = X(m.t); const l = svgEl('line', { x1: x, x2: x, y1: 0, y2: H, class: 'mark', 'vector-effect': 'non-scaling-stroke' }); l.append(svgEl('title')); l.firstChild.textContent = `${timeOf(m.t)} ${m.changes.map((c) => `${c.key} ${c.from} → ${c.to}`).join('、')}`; svg.append(l); }
+  series.forEach(([, f], i) => { if (hist.length < 2) return; svg.append(svgEl('polyline', { points: hist.map((h) => `${X(h.t).toFixed(1)},${Y(f(h)).toFixed(1)}`).join(' '), fill: 'none', class: 's' + i, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' })); });
+  const last = hist.at(-1), legend = series.map(([name, f], i) => `${i ? '橙' : '蓝'}：${name} ${last ? fmt(f(last)) : '—'}${unit}`).join('　');
+  return el('figure', {}, el('figcaption', { textContent: `${title}（最高 ${fmt(max / 1.1)}${unit}）　${legend}` }), svg);
+}
+async function refreshLoad() {
+  try {
+    const d = await (await fetch('/api/load')).json();
+    if (!d.now) { $('#tiles').textContent = '没有负载资料'; return; }
+    tiles(d.now);
+    const h = d.history, marks = d.log || [];
+    $('#charts').replaceChildren(
+      chart('CPU', '%', h, [['单核', (x) => x.cpu], ['整机', (x) => x.sysCpu]], marks),
+      chart('事件循环', ' ms', h, [['p99', (x) => x.loopP99], ['max', (x) => x.loopMax]], marks),
+      chart('每人下行', ' KB/s', h, [['每人', (x) => x.kbPerPerson]], marks),
+      chart('在线人数', ' 人', h, [['在线', (x) => x.present]], marks));
+    $('#log').replaceChildren(...[...marks].reverse().slice(0, 50).map((m) => el('li', {}, `${new Date(m.t).toLocaleString()}　`, ...m.changes.flatMap((c, i) => [i ? '、' : '', el('span', { className: 'key', textContent: c.key }), ` ${c.from} → ${c.to}`]), el('span', { className: m.restart ? 'tag' : 'tag live', textContent: m.restart ? '重启' : '马上生效' }))));
+    if (!marks.length) $('#log').replaceChildren(el('li', { textContent: '还没有改过' }));
+  } catch (e) { $('#tiles').textContent = '负载载入失败：' + e.message; }
+}
+refreshLoad(); setInterval(refreshLoad, 5000);

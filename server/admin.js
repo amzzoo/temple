@@ -4,7 +4,9 @@
 // 不另外做密码；但会挡住"别的网页借维护者的浏览器来改设定"：
 //   Host 必须是 localhost / 127.0.0.1（挡 DNS rebinding），写入要 Content-Type: application/json
 //   （跨站的网页送不出这种请求而不先问），Origin 有的话必须是自己。
-// 改设定：照 shared/settings.js 检查 → 存进 DATA_DIR/settings.json（只存改过的）→ 请服务重启（systemd 会拉起来）。
+// 改设定：照 shared/settings.js 检查 → 存进 DATA_DIR/settings.json（只存改过的）→ 改到的都能马上生效就马上换上（#139），
+//   有一项要重启（座位、院落、讲经排播）就请服务重启（systemd 会拉起来）。每次存都记进改动记录（DATA_DIR/settings-log.jsonl）。
+// 负载（#139）：GET /api/load 回传现在的负载、最近 10 分钟的历史和改动记录，后台页每几秒刷新。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,8 +27,9 @@ const HEADERS = {
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const hostOk = (h) => { if (!h) return false; const name = h.startsWith('[') ? h.slice(0, h.indexOf(']') + 1) : h.split(':')[0]; return LOCAL_HOSTS.has(name.toLowerCase()); };
 
-// store：createStore(DATA_DIR, 'settings.json')；current()：回传现在生效的值和来源；onSaved()：存好之后请服务重启
-export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, onSaved, log = () => {} }) {
+// store：createStore(DATA_DIR, 'settings.json')；current()：回传现在生效的值和来源；
+// apply(values)：存好之后套用，回传 { restart, changes }（没给就一律重启）；load()：负载；onSaved()：要重启时请服务重启
+export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, apply = null, load = null, onSaved, log = () => {} }) {
   const files = Object.fromEntries(Object.entries(FILES).map(([u, f]) => [u, { body: fs.readFileSync(path.join(DIR, f.file)), type: f.type }]));
   const json = (res, code, obj) => { res.writeHead(code, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 
@@ -38,6 +41,7 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, o
       const cur = current();
       return json(res, 200, { table: SETTINGS, saved: cur.saved, values: cur.values, source: cur.source, problems: cur.problems });
     }
+    if (url === '/api/load' && req.method === 'GET') return json(res, 200, load ? load() : { now: null, history: [], log: [] });
     if (url === '/api/settings' && req.method === 'POST') {
       const origin = req.headers.origin;
       if (origin && !hostOk(origin.replace(/^https?:\/\//, ''))) return json(res, 403, { error: 'origin' });
@@ -51,9 +55,11 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, o
         const r = validate(input, current().base); // 没送的设定重启后会是环境变量或默认值，照那个检查关系
         if (!r.ok) return json(res, 400, { errors: r.errors });
         try { store.saveNow(r.values); } catch (e) { return json(res, 500, { errors: { '': '存档失败：' + e.message } }); }
-        log(`[后台] 设定已保存：${JSON.stringify(r.values)}，服务重启`);
-        json(res, 200, { ok: true, saved: r.values, restarting: true });
-        setTimeout(() => onSaved?.(r.values), 200); // 先把回应送出去
+        let a;
+        try { a = apply ? apply(r.values) : { restart: true, changes: [] }; } catch (e) { console.error('[后台] 马上生效失败，改成重启：', e); a = { restart: true, changes: [] }; }
+        log(`[后台] 设定已保存：${JSON.stringify(r.values)}，${a.restart ? '服务重启' : a.changes.length ? '马上生效' : '没有改变'}`);
+        json(res, 200, { ok: true, saved: r.values, restarting: !!a.restart, changes: a.changes });
+        if (a.restart) setTimeout(() => onSaved?.(r.values), 200); // 先把回应送出去
       });
       return;
     }
