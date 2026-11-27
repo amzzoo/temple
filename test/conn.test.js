@@ -108,3 +108,16 @@ test('请刷新（版本不对）：停下，不再重连；旧连线的消息�
   assert.ok(g.log.includes('msg:snapshot'));
   assert.equal(g.conn.send('x'), true); assert.deepEqual(Y.sent, ['x']);
 });
+
+test('#116：在山门外排队时，每收到一次 queue 就重新计时，不会 15 秒就重连（重连就排到最后了）', () => {
+  const h = harness();
+  h.conn.connect();
+  const A = h.socks[0];
+  A.readyState = 1; A.onopen();
+  for (let i = 0; i < 5; i++) { h.advance(10000); h.msg(A, { t: 'queue', pos: 5 - i }); } // 排了 50 秒
+  assert.equal(A.closed, 0, '还在排队，没有关掉');
+  assert.equal(h.opens().length, 1);
+  assert.ok(h.log.includes('msg:queue'), '排队的位置照样交给画面');
+  h.advance(15000); // 服务器不再说话：照样 15 秒后关掉重来
+  assert.equal(A.closed, 1);
+});

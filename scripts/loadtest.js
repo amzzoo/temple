@@ -77,7 +77,7 @@ let phase = SCENARIO === 'walk' ? 'walk' : SCENARIO;
 const ACTS = ['gassho', 'bow'];
 const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, none: 0, lat: [], latAll: [] });
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
-const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove() };
+const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, queued: 0, queueMax: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove() };
 const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove() }); // 每个报告窗口的计数
 let win = newWindow();
 const count = (f) => { f(stats); f(win); };
@@ -107,11 +107,13 @@ class Bot {
   connect() {
     return new Promise((resolve) => {
       const ws = (this.ws = new WebSocket(URL_WS, { headers: { 'X-Forwarded-For': this.ip } }));
-      this.ready = false; this.gotBye = false; this.closing = false;
+      this.ready = false; this.gotBye = false; this.closing = false; this.queued = false;
       let settled = false;
       const finish = (ok) => { if (settled) return; settled = true; clearTimeout(timer); resolve(ok); };
-      // CONNECT_MS 内没收到 snapshot（也没断开）：算连线超时，关掉这条连线
-      const timer = setTimeout(() => { if (settled) return; stats.timeouts++; finish(false); this.closing = true; ws.terminate(); }, CONNECT_MS);
+      // CONNECT_MS 内没收到 snapshot（也没断开）：算连线超时，关掉这条连线。在山门外排队（queue，#116）时每收到一次就重新计时
+      const expire = () => { if (settled) return; stats.timeouts++; finish(false); this.closing = true; ws.terminate(); };
+      let timer = setTimeout(expire, CONNECT_MS);
+      this.rearm = () => { if (settled) return; clearTimeout(timer); timer = setTimeout(expire, CONNECT_MS); };
       ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: this.token })));
       ws.on('error', () => { stats.errors++; finish(false); });
       ws.on('close', () => {
@@ -137,6 +139,7 @@ class Bot {
     } else if (m.t === 'bye') { this.gotBye = true; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
     else if (m.t === 'ev') this.onEv(m);
     else if (m.t === 'no') this.onNo(m);
+    else if (m.t === 'queue') { if (!this.queued) { this.queued = true; stats.queued++; } stats.queueMax = Math.max(stats.queueMax, m.pos | 0); this.rearm?.(); }
   }
   onEv(m) {
     const now = Date.now();
@@ -344,6 +347,7 @@ async function main() {
   for (const a of ACTS) console.log('  ' + fmtAct(a, stats));
   console.log('  ' + fmtMove(stats.move));
   console.log(`  断开原因（bye）：${JSON.stringify(stats.byes)}  没有 bye 的意外断线：${stats.closes}  连线错误：${stats.errors}  连线超时：${stats.timeouts}`);
+  if (stats.queued) console.log(`  在山门外排过队（#116）：${stats.queued} 次，最长排到第 ${stats.queueMax} 位`);
   // 数据完整才返回 0（0 不表示通过验收）
   const bad = [];
   if (entered < NB) bad.push(`只有 ${entered}/${NB} 人入寺`);
