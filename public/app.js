@@ -47,6 +47,11 @@ function renderLoading() {
   $('#sceneLoadLabel').textContent=detailText;
   $('#sceneLoadBar').max=detailLoad.total;
   $('#sceneLoadBar').value=detailLoad.done;
+  const geometry=detailLoad.geometry,geometryLabel=$('#sceneGeometryLabel');
+  geometryLabel.hidden=!geometry?.total;
+  if(geometry?.total)geometryLabel.textContent=t('load_geometry_jobs',{
+    n:geometry.done,m:geometry.total,a:geometry.sources.archive,b:geometry.sources.cache,w:geometry.sources.worker,h:geometry.sources.main,
+  });
   const button=$('#sceneLoadPause');
   button.hidden=!pending||!detailLoad.pausable;
   button.textContent=t(detailLoad.paused?'load_resume':'load_pause');
@@ -76,7 +81,7 @@ const sceneOpts = {
   S, hour: hourNow, weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
   onLoad(load){detailLoad=load;renderLoading();},
   onFirstFrame(){
-    firstFrameMs=performance.now();
+    firstFrameMs=performance.mark('temple-first-frame').startTime;
     loadStage=3;
     renderLoading();
     if(qp.has('enter'))enterTemple(true);
@@ -114,7 +119,7 @@ function toast(text, ms = 3200, btn) {
   if (btn) { b.hidden = false; b.textContent = btn.label; b.onclick = () => { btn.fn(); $('#toast').classList.remove('on'); }; } else b.hidden = true;
   $('#toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('on'), ms);
 }
-let bannerKey = null, bannerBtn = null;
+let bannerKey = null, bannerBtn = null, bannerVars = null;
 // 后台设定（#20）：服务器在快照里给的 cfg（座位数、冷却、鞠躬距离）。没有就用规则表的默认值（例如演示模式）
 let CFG = {};
 const lecture = createLecturePlayer({
@@ -126,11 +131,12 @@ const lecture = createLecturePlayer({
 });
 const cfgOf = (k, d) => (typeof CFG[k] === "number" ? CFG[k] : d);
 
-function banner(key, btn) {
-  bannerKey = key; bannerBtn = btn || null;
+// vars：词条里的数字（例如排队的位置），没有就是座位数（满员的提示）
+function banner(key, btn, vars) {
+  bannerKey = key; bannerBtn = btn || null; bannerVars = vars || null;
   const el = $('#banner'); el.classList.toggle('on', !!key); el.classList.toggle('demo', key === 'demo_banner');
   if (!key) return;
-  $('#bannerTxt').textContent = t(key, { n: cfgOf('seats', SEATS) });
+  $('#bannerTxt').textContent = t(key, vars || { n: cfgOf('seats', SEATS) });
   const b = $('#bannerBtn');
   if (btn) { b.hidden = false; b.textContent = t(btn.label); b.onclick = btn.fn; } else b.hidden = true;
 }
@@ -476,7 +482,7 @@ function applyLang() {
   document.title = t('name');
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
   updEnvironment(); lecture.update(); effectsPanel?.update();
-  if (bannerKey) banner(bannerKey, bannerBtn);
+  if (bannerKey) banner(bannerKey, bannerBtn, bannerVars);
   if (Sel.p) $('#popName').textContent = nameOf(Sel.p);
   updSoundBtn(); updOnline(); scene.invalidate();
   if ($('#ovBeads').classList.contains('on')) Beads.render(false);
@@ -517,6 +523,8 @@ const ofType = (a) => Object.prototype.hasOwnProperty.call(S.offerings, a);
 function handle(m) {
   switch (m.t) {
     case 'rc': S.rc = m.n && typeof m.n === 'object' ? m.n : {}; break; // 区域人数变了（#75）
+    // 山门外人多，在排队（#116）：还没入寺，跟连接中一样不画别人、不显示人数、按钮变暗；收到快照才入寺
+    case 'queue': if (S.status !== 'live') { setStatus('connecting'); banner('queue', null, { n: Math.max(1, m.pos | 0).toLocaleString() }); } break;
     case 'snapshot': {
       CFG = m.cfg && typeof m.cfg === 'object' ? m.cfg : {};
       S.rc = m.rc && typeof m.rc === 'object' ? m.rc : {}; // 每个区域（殿、讲堂）里有几个人（#75）
@@ -570,7 +578,8 @@ function ev(m) {
   // 有动画时长的动作：这个人的当前动作换成它
   if (ACTIONS[m.a]?.dur) { const p = S.people.get(m.by ?? m.item?.by); if (p) startAct(p, m.a, m.t0, m.to); }
   switch (m.a) {
-    case 'join': addPerson(m.p, true); restoreAct(m.p); break;
+    case 'join': addPerson(m.l ? { ...m.p, l: m.l } : m.p, true); restoreAct(m.p); break; // l：名单外的哪一层（#137：1 远处、2 更远，只收到位置和状态，看不到他的动作）
+    case 'tier': { const p = S.people.get(m.id); if (p) p.l = m.l | 0; break; }               // 看得到的人换了层（#137）
     case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
@@ -689,7 +698,7 @@ setInterval(()=>{
   if(!$('#sceneDiagnostics').open||!$('#timePanel').classList.contains('on'))return;
   const p=scene.performance?.();
   if(p)$('#scenePerformance').textContent=t('load_perf',{
-    f:p.fps.toFixed(1),p:p.p95.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2),
+    f:p.fps.toFixed(1),p:p.p95.toFixed(1),x:p.max.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2),
   });
 },750);
 applyLang();

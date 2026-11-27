@@ -11,6 +11,10 @@ import {createPaving} from '../public/scene3d/paving.js';
 import {createSurfaces} from '../public/scene3d/materials.js';
 import {createSunShadows,createTempleLights} from '../public/scene3d/lighting.js';
 import {createHorizon,distantTreeSites,horizonBounds} from '../public/scene3d/horizon.js';
+import {buildWorld} from '../shared/world.js';
+import {geometryKey,packGeometry,unpackGeometry} from '../public/scene3d/geometry-data.js';
+const {buildGeometryJob,buildTemple,geometryJobs}=await import('../public/scene3d/temple.js');
+const {createGeometryStream,geometryPriority}=await import('../public/scene3d/geometry-stream.js');
 
 test('画面设置读取异常值时回退，手机默认关闭重效果，选择不修改共享规则',()=>{
  const before=JSON.stringify(WORLD),d=defaults(true);
@@ -133,6 +137,42 @@ test('外围树林复用实例且始终落在可走区域之外，关闭时释�
  horizon.configure(false);
  assert.equal(scene.children.length,0);
  assert.equal(disposed,3);
+});
+
+test('建筑几何可打包往返，院落数和几何设置会切换缓存键',async()=>{
+ const world=buildWorld(),options=defaults();
+ const job=geometryJobs(world).find(job=>job.id==='hall');
+ const original=buildGeometryJob(world,job,options);
+ const buffer=packGeometry(original),records=unpackGeometry(buffer);
+ assert.equal(records.length,original.length);
+ for(const [i,record] of records.entries()){
+  assert.equal(record.kind,original[i].kind);
+  assert.equal(record.roof,original[i].roof);
+  for(const [name,array] of Object.entries(record.attributes)){
+   assert.deepEqual(array,original[i].geometry.attributes[name].array);
+  }
+  original[i].geometry.dispose();
+ }
+ assert.throws(()=>unpackGeometry(buffer.slice(0,-4)));
+ const current=await geometryKey(world,options);
+ assert.notEqual(current,await geometryKey(buildWorld({courts:2}),options));
+ assert.notEqual(current,await geometryKey(world,normalizeEffects({bevel:{on:false}})));
+ assert.equal(current,await geometryKey(world,normalizeEffects({variation:{strength:.4}})));
+});
+test('Worker 不可用时分区重建，先保留代理轮廓，到齐后替换',()=>{
+ const scene=new THREE.Scene(),options=defaults();
+ const temple=buildTemple(scene,options,null,true);
+ const queued=temple.jobs.length;
+ assert.equal(scene.children.filter(mesh=>mesh.name.startsWith('Temple proxy ')).length,queued);
+ const p={x:0,z:0},view={player:p,eye:p,target:p,direction:{x:1,z:0},moving:true};
+ assert.ok(geometryPriority({x:10,z:0},view)<geometryPriority({x:-10,z:0},view));
+ const stream=createGeometryStream(WORLD,options,temple,()=>{});
+ for(let i=0;i<500&&stream.status().done<queued;i++)stream.tick(view);
+ assert.equal(stream.status().done,queued);
+ assert.equal(stream.status().sources.main,queued);
+ assert.equal(scene.children.filter(mesh=>mesh.name.startsWith('Temple proxy ')).length,0);
+ stream.dispose();temple.dispose();
+ assert.equal(scene.children.length,0);
 });
 test('砖墙按当前地图和距离选择，切换关闭释放实例且不提前释放共享几何',()=>{
  const original=JSON.stringify(WORLD),parts=wallChunks(WORLD);assert.ok(parts.length>0);

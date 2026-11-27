@@ -112,7 +112,7 @@ PrivateDevices=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-MemoryMax=300M
+MemoryMax=600M
 LimitNOFILE=4096
 TimeoutStopSec=10
 

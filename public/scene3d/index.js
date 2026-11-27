@@ -10,7 +10,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, ACTIONS } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
-import { createPeople, monkGeometry, HEAD_Y, applyPose } from './people.js';
+import { createPeople, HEAD_Y, applyPose } from './people.js';
 import { MODELS } from './temple.js';
 import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
@@ -105,11 +105,10 @@ export function createScene3D(cv, opts) {
   }
 
   // ---------- 人 ----------
-  const people = createPeople(scene, S); // 别人
+  const people = createPeople(scene,S,effects.monkAppearance); // 别人
   // 自己：和大家一样的僧人，脚下一圈淡淡的光（认得出哪一个是自己）
   const me = new THREE.Group();
-  const meGeo = { stand: monkGeometry(false), sit: monkGeometry(true) };
-  const meBody = new THREE.Mesh(meGeo.stand, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const meBody = new THREE.Mesh(people.geo.selfStand,new THREE.MeshLambertMaterial({vertexColors:true,flatShading:people.flatShading}));
   meBody.castShadow=true;
   meBody.userData.id = null; me.add(meBody);
   const meRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 32), new THREE.MeshBasicMaterial({ color: COL.meRing, transparent: true, opacity: 0.45, depthWrite: false }));
@@ -136,7 +135,7 @@ export function createScene3D(cv, opts) {
   }
 
   // ---------- 操作：左键拖动转视角、点一下走过去；右键拖动转视角并转身；滚轮 / 双指缩放 ----------
-  const ptrs = new Map(); let pinch = null,lastInput=-Infinity;
+  const ptrs = new Map(); let pinch = null,lastInput=-Infinity,lastMove=-Infinity;
   for(const type of ['pointerdown','pointermove','wheel']){
     cv.addEventListener(type,event=>{
       if(type!=='pointermove'||event.buttons||event.pointerType==='touch')lastInput=performance.now();
@@ -206,14 +205,20 @@ export function createScene3D(cv, opts) {
 
   // ---------- 每一帧 ----------
   function update(tms) {
+    people.configure(effects.monkAppearance);
+    if(meBody.material.flatShading!==people.flatShading){
+      meBody.material.flatShading=people.flatShading;
+      meBody.material.needsUpdate=true;
+    }
     const p = S.people.get(S.me);
+    const g=p?.sitting?people.geo.selfSit:people.geo.selfStand;
+    if(meBody.geometry!==g)meBody.geometry=g;
     if (p) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
-      if(Math.hypot(ex,ez)>0.02)lastInput=tms;
+      if(Math.hypot(ex,ez)>0.02)lastInput=lastMove=tms;
       if (Math.hypot(ex, ez) > 0.02) faceYaw = facing(ex, ez); // 走路时面向前方
       me.visible = true; me.position.set(c.x, 0, c.z);
       const face = applyPose(meBody, p, tms, S, Date.now()); if (face !== null) faceYaw = face; // 动作的姿势；鞠躬时转向对象
-      const g = p.sitting ? meGeo.sit : meGeo.stand; if (meBody.geometry !== g) meBody.geometry = g;
       let d = faceYaw - me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.rotation.y += d * 0.25;
       focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
     } else me.visible = false;
@@ -253,7 +258,11 @@ export function createScene3D(cv, opts) {
     if(firstFrame){firstFrame=false;onFirstFrame?.();}
     else if(!document.hidden){
       if(interval<1000){intervals.push(interval);if(intervals.length>60)intervals.shift();}
-      effects.tickLoading(tms,frameGap,lastInput);
+      if(effects.loadingPending)effects.tickLoading(tms,frameGap,lastInput,{
+        player:me.visible?me.position:focus,
+        eye:camera.position,target:focus,
+        direction:{x:-Math.sin(cam.yaw),z:-Math.cos(cam.yaw)},moving:tms-lastMove<1500,
+      });
     }
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
@@ -291,6 +300,7 @@ export function createScene3D(cv, opts) {
       return {
         fps:1000*sorted.length/sorted.reduce((a,b)=>a+b,0),
         p95:sorted[Math.ceil(sorted.length*.95)-1],
+        max:sorted.at(-1),
         calls:renderer.info.render.calls,
       };
     },
