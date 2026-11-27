@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../public/vendor/three.module.min.js';
-import { createEnvironment, environmentAt, formatHour, WEATHER_TYPES } from '../public/scene3d/environment.js';
+import { createEnvironment, environmentAt, formatHour, WEATHER_TYPES, mistAt, MIST_OFF, DISTANT_MIST } from '../public/scene3d/environment.js';
+import { normalizeEffects } from '../public/scene3d/effects-config.js';
 import { skyAt } from '../public/scene3d/sky.js';
 import { createRain } from '../public/scene3d/weather.js';
 
@@ -71,4 +72,20 @@ test('雨使用一个可复用网格；非雨天不更新缓冲；低功耗减�
   rain.mesh.material.addEventListener('dispose', () => disposed++);
   rain.dispose(); small.dispose();
   assert.equal(disposed, 2); assert.equal(scene.children.length, 0);
+});
+
+test('远处淡雾的档位（#74）：默认和原来一样；晴天、阴天乘上倍数；关掉几乎没有雾；雨、雾天气照旧', () => {
+  const d = normalizeEffects(null).mist;
+  assert.deepEqual(d, { on: true, range: 1 });
+  const clear = environmentAt(12, 'clear'), rain = environmentAt(12, 'rain'), fog = environmentAt(12, 'fog'), over = environmentAt(12, 'overcast');
+  assert.deepEqual(mistAt(clear, 'clear', d), [...DISTANT_MIST], '默认 = 原来的 65–260 m');
+  assert.deepEqual(mistAt(clear, 'clear', { on: true, range: 2 }), [130, 520]);
+  assert.deepEqual(mistAt(over, 'overcast', { on: true, range: 0.5 }), [over.fogNear * 0.5, over.fogFar * 0.5]);
+  assert.deepEqual(mistAt(clear, 'clear', { on: false, range: 1 }), [...MIST_OFF]);
+  for (const o of [{ on: false, range: 1 }, { on: true, range: 2 }]) {
+    assert.deepEqual(mistAt(rain, 'rain', o), [rain.fogNear, rain.fogFar], '雨天照旧');
+    assert.deepEqual(mistAt(fog, 'fog', o), [fog.fogNear, fog.fogFar], '雾天照旧');
+  }
+  assert.ok(MIST_OFF[1] > 2 * DISTANT_MIST[1], '关掉比调到最远还远');
+  assert.deepEqual(normalizeEffects({ mist: { on: true, range: 9 } }).mist, { on: true, range: 2 });
 });

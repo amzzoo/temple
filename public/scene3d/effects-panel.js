@@ -3,7 +3,7 @@ import {EFFECTS} from './effects-config.js';
 export function mountEffectsPanel(root,effects,t){
  let timer=null,pending={};const rows=[];
  function flush(){clearTimeout(timer);effects.configure(pending);pending={};update();}
- const readout=(param,value)=>t('fx_'+param)+' '+value+(param==='samples'?'×':'');
+ const readout=(param,value)=>t('fx_'+param)+' '+value+(param==='samples'||param==='range'?'×':'');
  const heading=document.createElement('h2'),note=document.createElement('p'),reset=document.createElement('button');note.className='envNote';reset.type='button';
  root.append(heading,note);
  for(const [id,label,param,min,max,step]of EFFECTS){
