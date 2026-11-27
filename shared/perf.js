@@ -1,0 +1,62 @@
+// 静山寺 · 后台设定的性能影响（#171，维护者 2026-11-27）：每个设定实测过的影响，后台页画成 1–3 格，悬停或点一下看依据。
+// 只放量过的数字，等级照数字算（levelOf），不手写、不编百分比：
+//   - 单项相对变化 < 10% 低、10–30% 中、> 30% 高（对照组和这一组都在同一份报告、同一个版本、同样的人数和场景）
+//   - 量过但差别在一组和一组之间的波动里：noise（"差异在噪声内"）
+//   - 设错了、实际没生效的实验：invalid（"实验无效"），不算等级
+//   - 没有这一行的设定：后台显示"未测"
+// 不做自动调参，也不在运行时打分。新的压测结果出来就在这里加一行（同一个设定可以有好几行：不同的值、不同的人数）。
+// floor：比这个小的绝对差当成噪声（报告里下行只到 0.1 KB/s，差 0.1 不能算成一成）
+export const METRICS = { cpu: { name: 'CPU', unit: '%', floor: 3 }, mem: { name: '内存', unit: ' MB', floor: 5 }, down: { name: '每人下行', unit: ' KB/s', floor: 0.1 }, lat: { name: '延迟', unit: ' ms', floor: 20 } };
+
+// 第十三次：1,000 人 stress，一次只改一个参数（docs/loadtest.md"第十三次"）。CPU 是服务器进程（含 worker，100% = 一个核）的中位数，内存是 RSS 最高，下行是每人中位数
+const R13 = { at: '1,000 人 stress，3 分钟', ref: 'docs/loadtest.md 第十三次' };
+const B1 = { ...R13, ver: '7ef5218' }, B2 = { ...R13, ver: 'bc8801b' };
+const DEF1 = { cpu: 82, mem: 209, down: 0.9 }; // 第一批的默认组
+const DEF2 = { cpu: 87, mem: 215, down: 3.0 }; // 第二批的默认组（有远处人群，每 2 秒）
+
+export const PERF = {
+  'near.far': [
+    { ...B1, from: 120, to: 0, base: DEF1, got: { cpu: 48, mem: 151, down: 0.4 }, note: '关掉远处两层（维护者决定保留，#165）' },
+    { ...B1, from: 120, to: 200, base: DEF1, got: { cpu: 89, mem: 253, down: 1.1 } },
+    { ...B2, from: 120, to: 60, invalid: true, note: '设错了：far 要 ≥ max（80），服务器如实报"合起来不对"，这一组兴趣范围用了默认值；不算' },
+  ],
+  'near.everyMs': [{ ...B1, from: 500, to: 1000, base: DEF1, got: { cpu: 65, mem: 217, down: 0.9 }, note: '走近的人最多晚 1 秒出现在名单上' }],
+  'near.farMs': [{ ...B1, from: 3000, to: 1000, base: DEF1, got: { cpu: 93, mem: 225, down: 0.9 } }],
+  'near.distMax': [
+    { ...B1, from: 80, to: 0, base: DEF1, got: { cpu: 75, mem: 183, down: 0.8 } },
+    { ...B1, from: 80, to: 200, base: DEF1, got: { cpu: 82, mem: 255, down: 0.9 } },
+  ],
+  'near.k': [
+    { ...B1, from: 60, to: 40, noise: true, base: DEF1, got: { cpu: 78, mem: 221, down: 0.9 }, note: 'exit、max 一起改成 50、60' },
+    { ...B1, from: 60, to: 80, noise: true, base: DEF1, got: { cpu: 86, mem: 221, down: 1.0 }, note: 'exit、max 一起改成 90、100；鞠躬 p99 最差，但只跑一次' },
+  ],
+  'crowd.ms': [
+    { ...B2, from: 2000, to: 0, base: DEF2, got: { cpu: 88, mem: 215, down: 0.9 }, note: '关掉远处人群' },
+    { ...B2, from: 2000, to: 5000, base: DEF2, got: { cpu: 87, mem: 216, down: 1.8 } },
+    { ...B2, from: 2000, to: 10000, base: DEF2, got: { cpu: 85, mem: 219, down: 1.4 } },
+  ],
+};
+
+// 量的时候一组和一组之间的波动：比这个小的变化当成噪声（第十三次：同样的默认跑两次，CPU 差约 5%）
+export const NOISE = 0.06;
+// 一个数字的变化 → 等级 0 噪声、1 低、2 中、3 高
+export function levelOf(base, got, m) {
+  if (!(base > 0) || !Number.isFinite(got)) return null;
+  if (Math.abs(got - base) <= (METRICS[m]?.floor ?? 0) + 1e-9) return 0;
+  const r = Math.abs(got - base) / base;
+  return r < NOISE ? 0 : r < 0.1 ? 1 : r <= 0.3 ? 2 : 3;
+}
+// 一行实验 → [{ m, base, got, pct, level }]（每一项指标）
+export function effects(e) {
+  if (e.invalid || !e.base || !e.got) return [];
+  return Object.keys(METRICS).filter((m) => e.base[m] !== undefined && e.got[m] !== undefined)
+    .map((m) => ({ m, base: e.base[m], got: e.got[m], pct: Math.round(((e.got[m] - e.base[m]) / e.base[m]) * 100), level: e.noise ? 0 : levelOf(e.base[m], e.got[m], m) }));
+}
+// 一个设定的总结：最高的等级和它是哪一项；没有资料 → null（"未测"），都无效 → 'invalid'，都在噪声内 → 0
+export function summary(key) {
+  const rows = PERF[key]; if (!rows?.length) return null;
+  const all = rows.flatMap((e) => effects(e).map((x) => ({ ...x, e })));
+  if (!all.length) return { level: 'invalid' };
+  const top = all.reduce((a, b) => (b.level > a.level ? b : a));
+  return { level: top.level, m: top.m };
+}

@@ -1,0 +1,2 @@
+[压测] 压测模式：座位 4200，存档在 /tmp/jingshan-loadtest-fUlpbn（用完可以删）。不要在正式环境用。
+[兴趣范围] worker 停了，改在主线程算：worker 2000 毫秒没有回
