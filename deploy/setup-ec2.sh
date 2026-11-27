@@ -360,6 +360,42 @@ else
   write_site no
 fi
 
+# 检查真正的 Nginx 入口，不只检查 Node 的 /health。
+# 本机回环保留 Host/SNI 和证书校验，不依赖公网 DNS 或 Cloudflare。
+smoke_url=http://127.0.0.1
+smoke_curl=(curl --noproxy '*' --silent --show-error --connect-timeout 3 --max-time 10)
+if [ -n "$DOMAIN" ]; then
+  smoke_url="https://$DOMAIN"
+  smoke_curl+=(--resolve "$DOMAIN:443:127.0.0.1")
+fi
+smoke_http() {
+  local route="$1" expected="$2" status
+  if ! status=$("${smoke_curl[@]}" -o /dev/null -w '%{http_code}' "$smoke_url$route") || [ "$status" != "$expected" ]; then
+    echo "Nginx 入口检查失败：$route，期望 $expected，实际 ${status:-无响应}" >&2
+    return 1
+  fi
+}
+for route in / /app.js /cfg.json /scene3d/index.js /scene3d/materials.js /vendor/three.module.min.js; do
+  smoke_http "$route" 200
+done
+smoke_http /health 404
+# 只验证升级，不发 hello、不创建访客。升级成功后 curl 等待至超时是预期行为。
+ws_headers=$(mktemp)
+ws_rc=0
+"${smoke_curl[@]}" --http1.1 --max-time 2 -D "$ws_headers" -o /dev/null \
+  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $smoke_url" \
+  "$smoke_url/ws" 2>/dev/null || ws_rc=$?
+if { [ "$ws_rc" -ne 0 ] && [ "$ws_rc" -ne 28 ]; } ||
+   ! grep -Eq '^HTTP/1\.[01] 101([[:space:]]|$)' "$ws_headers" ||
+   ! awk 'tolower($1) == "sec-websocket-accept:" { sub(/\r$/, "", $2); if ($2 == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=") ok=1 } END { exit !ok }' "$ws_headers"; then
+  rm -f -- "$ws_headers"
+  echo 'Nginx WebSocket 升级检查失败' >&2
+  exit 1
+fi
+rm -f -- "$ws_headers"
+echo 'Nginx 本机入口检查通过（HTTP、关键资源、WebSocket 升级）'
+
 # ---------- 8. 完成 ----------
 IP=$(curl -fsS --max-time 3 https://checkip.amazonaws.com || echo "你的公网IP")
 echo ""
