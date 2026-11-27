@@ -474,6 +474,32 @@ for(const [lang,values] of Object.entries(renderControlWords)){
   [I18N[lang].load_perfRender,I18N[lang].load_perfResources]=renderMetrics[lang];
 }
 
+const pbrWords={
+  zh: ['附加贴图','PBR 距离简化','缺少贴图：{names}', "应用几何设置"],
+  'zh-Hant': ['附加貼圖','PBR 距離簡化','缺少貼圖：{names}', "套用幾何設定"],
+  en: ['Additional texture maps','PBR distance simplification','Missing texture maps: {names}', "Apply geometry settings"],
+  ja: ['追加テクスチャ','距離で PBR を簡略化','不足しているテクスチャ: {names}', "形状の設定を適用"],
+  ko: ['추가 텍스처 맵','거리별 PBR 단순화','누락된 텍스처 맵: {names}', "지오메트리 설정 적용"],
+  vi: ['Bản đồ kết cấu bổ sung','Đơn giản hóa PBR theo khoảng cách','Thiếu bản đồ kết cấu: {names}', "Áp dụng thiết lập hình học"],
+  th: ['แผนที่พื้นผิวเพิ่มเติม','ลดรายละเอียด PBR ตามระยะ','แผนที่พื้นผิวที่ขาด: {names}', "ใช้การตั้งค่าเรขาคณิต"],
+};
+for(const [lang,words] of Object.entries(pbrWords)){
+  [I18N[lang].fx_allMaps,I18N[lang].fx_pbr,I18N[lang].load_missingMaps,I18N[lang].fx_applyRebuild]=words;
+}
+
+const warmWords={
+  "zh": ["预编译着色器", "正在预编译", "已预编译", "预编译失败"],
+  "zh-Hant": ["預編譯著色器", "正在預編譯", "已預編譯", "預編譯失敗"],
+  "en": ["Precompile shaders", "Precompiling", "Precompiled", "Precompilation failed"],
+  "ja": ["シェーダーを事前コンパイル", "事前コンパイル中", "事前コンパイル完了", "事前コンパイル失敗"],
+  "ko": ["셰이더 사전 컴파일", "사전 컴파일 중", "사전 컴파일 완료", "사전 컴파일 실패"],
+  "vi": ["Biên dịch trước shader", "Đang biên dịch", "Đã biên dịch trước", "Biên dịch thất bại"],
+  "th": ["คอมไพล์เชดเดอร์ล่วงหน้า", "กำลังคอมไพล์", "คอมไพล์เสร็จแล้ว", "คอมไพล์ไม่สำเร็จ"],
+};
+for(const [lang,words] of Object.entries(warmWords)){
+  [I18N[lang].load_prewarm,I18N[lang].load_warming,I18N[lang].load_warmed,I18N[lang].load_warmFailed]=words;
+}
+
 export const LANGS = Object.keys(I18N);
 export const CJK = new Set(['zh', 'zh-Hant', 'ja', 'ko']);
 

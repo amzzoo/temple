@@ -16,6 +16,8 @@ export const EFFECTS = [
   ['normals','fx_normals','strength',0,1,0.05,0.35],
   ['anisotropy','fx_anisotropy','samples',1,16,1,4],
   ['photo','fx_photo'],
+  ['allMaps','fx_allMaps'],
+  ['pbr','fx_pbr','distance',4,80,1,24],
   ['lamps','fx_lamps','strength',0,2,0.1,1],
   ['sunShadows','fx_sunShadows','resolution',[512,1024,2048],null,null,1024],
   ['horizon','fx_horizon'],

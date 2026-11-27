@@ -58,16 +58,23 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  assert.equal(requests.size,0);
  surfaces.configure(defaults());
  await settle();
- assert.equal(requests.size,12);
- const photo=new THREE.Texture(),late=new THREE.Texture();
+ assert.equal(requests.size,17);
+ const photo=new THREE.Texture(),rough=new THREE.Texture(),late=new THREE.Texture();
  let released=0;
  photo.addEventListener('dispose',()=>released++);
  late.addEventListener('dispose',()=>released++);
  requests.get('/textures/brick-color.webp').resolve(photo);
  requests.get('/textures/brick-normal.webp').reject(Error('missing image'));
+ requests.get('/textures/brick-rough.webp').resolve(rough);
  await settle();
  assert.equal(brick.map,photo);
- assert.deepEqual(progress.at(-1),{done:2,failed:1});
+ assert.deepEqual(progress.at(-1),{done:3,failed:1,missing:['brick-normal.webp']});
+ assert.equal(brick.roughnessMap,rough);
+ surfaces.configure(normalizeEffects({allMaps:{on:false}}));
+ assert.equal(brick.map,photo);
+ assert.equal(brick.roughnessMap,null);
+ assert.equal(brick.normalMap,null);
+ surfaces.configure(defaults());
  assert.equal(photo.colorSpace,THREE.SRGBColorSpace);
  assert.equal(photo.anisotropy,4);
  assert.ok(brick.normalMap);
@@ -79,6 +86,7 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  requests.get('/textures/stone-color.webp').resolve(late);
  requests.get('/textures/stone-normal.webp').reject(Error('missing image'));
  requests.get('/textures/stone-ao.webp').reject(Error('missing image'));
+ requests.get('/textures/stone-rough.webp').reject(Error('missing image'));
  await settle();
  assert.equal(released,2);
  assert.equal(stone.map,null);
@@ -89,10 +97,11 @@ test('暖灯受附近位置与实际供灯状态限制，日光投影只跟随�
  const scene=new THREE.Scene(),sun=new THREE.DirectionalLight();
  const world={blocks:{lanternA:[[0,0],[2,2]],lanternB:[[20,20],[22,22]]},objects:{lampstand:{x:8,z:0}}};
  const lights=createTempleLights(scene,world,1),options={on:true,strength:1};
- lights.update({x:1,z:1},1,0,options);
+ lights.update({x:1,z:1},1,0,options,true);
  const [light]=scene.children;
  assert.ok(light.isPointLight&&light.intensity>0);
  assert.deepEqual(light.position.toArray(),[1,1.22,1]);
+ assert.equal(light.castShadow,true);
  lights.update({x:8,z:0},0,1,options);
  assert.deepEqual(light.position.toArray(),[8,1.05,0]);
  assert.ok(light.intensity>0);
@@ -104,6 +113,12 @@ test('暖灯受附近位置与实际供灯状态限制，日光投影只跟随�
  assert.equal(sun.castShadow,true);
  assert.deepEqual(sun.position.toArray(),[7,30,10]);
  assert.deepEqual(sun.target.position.toArray(),[7,0,10]);
+ assert.equal(sun.shadow.mapSize.x,1024);
+ const previousMap=new THREE.WebGLRenderTarget(1024,1024);
+ let released=false;previousMap.addEventListener('dispose',()=>released=true);
+ sun.shadow.map=previousMap;
+ shadows.update({x:7,z:10},true,true,2048);
+ assert.ok(released);assert.equal(sun.shadow.map,null);assert.equal(sun.shadow.mapSize.x,2048);
  shadows.update({x:7,z:10},true,false);
  assert.equal(sun.castShadow,false);
 });
@@ -120,6 +135,7 @@ test('砖墙视锥与像素筛选不占用镜头外的预算，保留显示容�
  const frustum={intersectsBox:box=>box===near.box};
  assert.deepEqual(selectChunks(parts,eye,16,24,{frustum,fov:50,screenH:800}),[near]);
  assert.deepEqual(selectChunks(parts,eye,16,24,{frustum,fov:50,screenH:1}),[]);
+ assert.deepEqual(selectChunks(parts,eye,16,24,{frustum,fov:50,screenH:1,sunShadows:true}),selectChunks(parts,eye,16));
 });
 test('外围树林复用实例且始终落在可走区域之外，关闭时释放资源',()=>{
  const core=horizonBounds(WORLD),sites=distantTreeSites(core);

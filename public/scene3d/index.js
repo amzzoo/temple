@@ -39,8 +39,9 @@ const COL = {
 export function createScene3D(cv, opts) {
   const initAt = performance.now();
   const timings = [], intervals=[], rafIntervals=[], submissions=[];
-  let longTasks=0;
+  let longTasks=null;
   if(globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
+    longTasks=0;
     new PerformanceObserver(list=>{longTasks+=list.getEntries().length;}).observe({type:'longtask'});
   }
   const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected,
@@ -87,7 +88,7 @@ export function createScene3D(cv, opts) {
   const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
   const effects = createEffects(scene, WORLD, mobile,
-    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad); // 每个障碍画在它的占地上
+    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad,texture=>renderer.initTexture(texture)); // 每个障碍画在它的占地上
   const clouds = createClouds(scene);
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
@@ -312,6 +313,7 @@ export function createScene3D(cv, opts) {
 
   return {
     FX, three: true, effects,
+    prewarm:()=>renderer.compileAsync(scene,camera),
     performance(){
       if(!intervals.length)return null;
       const sorted=[...intervals].sort((a,b)=>a-b);
