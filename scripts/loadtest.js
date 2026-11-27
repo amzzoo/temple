@@ -83,6 +83,7 @@ const START_AT = args['start-at'] ? parseInt(args['start-at'], 10) : null;
 let BOW_REACH = ACTIONS.bow.reach, BOW_PAIR_MS = ACTIONS.bow.pairCooldown;
 const SPEED = 2.4, ACK_MS = 3000, CONNECT_MS = 10_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const nap = (ms, until) => sleep(Math.max(0, Math.min(ms, until - Date.now()))); // 睡到 until 为止：该离开的时候不多待（churn 的停留时间照抽到的走）
 const rnd = (a, b) => a + Math.random() * (b - a);
 // 地图的范围：照服务器的院落数（main() 开头拿 /cfg.json 之后 setWorld，再算一次）
 let X0, X1, Z0, Z1, HALL;
@@ -169,6 +170,7 @@ class Bot {
     }
     if (m.t === 'snapshot') {
       if (this.watching) { this.watching = false; this.trying = false; count((s) => s.churn.watchIn++); } // 观礼时按"入寺"进来了
+      this.wantWatch = false; // 真的入寺了就不再是观礼的人（和 public/watch.js 一样）：之后断线重连送一般的 hello，拿回原座位
       this.unsee(); this.me = m.you; byPerson.set(this.me, this); this.people.clear();
       if (m.cfg && Number.isFinite(m.cfg['bow.reach'])) BOW_REACH = m.cfg['bow.reach'];
       if (m.cfg && Number.isFinite(m.cfg['bow.pairCooldown'])) BOW_PAIR_MS = m.cfg['bow.pairCooldown'];
@@ -225,13 +227,13 @@ class Bot {
   // 和真人一样：寻路拆段，一段一段发 move，等服务器确认这一段（目的地对得上）再走；被拒绝或 3 秒没回音就放弃这条路。
   // 选了新目的地就放弃还没走完的路（walkGen 变了），但还在等确认的那个 move 要先有结果，才发新的：
   // 同一时间只有一个等确认的 move，no:move（不带目的地）就不会结算到别的请求上。
-  async walkTo(target) {
+  async walkTo(target, until = Infinity) { // until：该离开了就不走完（像访客走到一半关掉网页）
     const gen = ++this.walkGen;
     while (this.moveWait) await this.moveWait.p; // 等上一个 move 有结果
     const from = this.here(); if (!from || !target || gen !== this.walkGen) return;
     const legs = findPath(from, target); if (!legs) return;
     for (const leg of legs) {
-      if (gen !== this.walkGen || !this.ready) return;
+      if (gen !== this.walkGen || !this.ready || Date.now() >= until) return;
       const a = this.here(); if (!a) return;
       const w = { x: leg.x, z: leg.z };
       w.p = new Promise((resolve) => {
@@ -243,7 +245,7 @@ class Bot {
       const res = await w.p;
       if (res.why === 'ok') count((s) => s.move.ok++);
       else { count((s) => (res.why === 'no' ? bump(s.move.no, res.reason) : s.move[res.why]++)); return; } // silent / lost
-      await sleep((Math.hypot(leg.x - a.x, leg.z - a.z) / SPEED) * 1000 + 50);
+      await nap((Math.hypot(leg.x - a.x, leg.z - a.z) / SPEED) * 1000 + 50, until);
     }
   }
   // 等到连上为止，最多等到活动结束（入寺超时、一直没连上的人不能让整个压测停不下来：极限测试 2,000、3,000 人那几档跑了 13 分钟还不结束）
@@ -258,28 +260,28 @@ class Bot {
         const lectures = Object.keys(WORLD.regions).filter((k) => k.startsWith('lecture'));
         const id = this.r % 10 < 6 || !lectures.length ? 'hall' : lectures[Math.floor(this.r / 10) % lectures.length];
         if (!(await this.waitReady(until))) return;
-        await this.walkTo(spotIn(id) || randomSpot(HALL));
-        while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
+        await this.walkTo(spotIn(id) || randomSpot(HALL), until);
+        while (Date.now() < until && phase !== 'reconnect') await nap(1000, until);
         return;
       }
       if ((phase === 'accept' || phase === 'stress' || phase === 'churn') && this.r % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
         if (!(await this.waitReady(until))) return;
-        await this.walkTo(randomSpot(HALL));
-        while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
+        await this.walkTo(randomSpot(HALL), until);
+        while (Date.now() < until && phase !== 'reconnect') await nap(1000, until);
         return;
       }
       while (Date.now() < until && phase !== 'reconnect') {
         if (this.ready) {
           const t = phase === 'hall' ? randomSpot(HALL) : phase === 'regions' ? spotOutside() : randomSpot();
           count((s) => s.move.picks++);
-          this.walkTo(t); // 不等走完
+          this.walkTo(t, until); // 不等走完
         }
-        await sleep(phase === 'hall' ? rnd(3000, 8000) : rnd(0, 10_000)); // 走动阶段平均约 5 秒选一次
+        await nap(phase === 'hall' ? rnd(3000, 8000) : rnd(0, 10_000), until); // 走动阶段平均约 5 秒选一次
       }
     };
     const gasshoLoop = async () => {
-      await sleep(rnd(0, 20_000));
-      while (Date.now() < until && phase !== 'reconnect') { this.act('gassho'); await sleep(rnd(15_000, 25_000)); }
+      await nap(rnd(0, 20_000), until);
+      while (Date.now() < until && phase !== 'reconnect') { this.act('gassho'); await nap(rnd(15_000, 25_000), until); }
     };
     await Promise.all([moveLoop(), gasshoLoop()]);
     this.walkGen++;
