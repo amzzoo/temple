@@ -9,6 +9,7 @@ import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start, ipKey, safeSend, BUFFER_LIMIT, isPrivate, trusted } from '../server/main.js';
 import { PROTOCOL, WORLD, setWorld, SEATS } from '../shared/rules.js';
+import { walkable, clearPath } from '../shared/room.js';
 import { COURTS } from '../shared/world.js';
 import { decode } from '../shared/wire.js';
 
@@ -207,6 +208,16 @@ test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、�
     const bell = WORLD.objects.bell; const p = s.room.people.get(sa.you); p.x = p.dx = bell.x; p.z = p.dz = bell.z + 1;
     a.send({ t: 'do', a: 'bell' });
     await w.next((m) => m.t === 'ev' && m.a === 'bell', 2000);
+    // 静坐中走动（先 state 再 move）：观礼的人照样收到新的目的地（#148 Codex P2）
+    const here = { x: WORLD.spawn.x, z: WORLD.spawn.z }; p.x = p.dx = here.x; p.z = p.dz = here.z;
+    a.send({ t: 'state', sitting: true });
+    await w.next((m) => m.t === 'ev' && m.a === 'state' && m.id === sa.you && m.sitting === true, 2000);
+    let to = null;
+    for (let r = 1; r <= 4 && !to; r++) for (let i = 0; i < 16 && !to; i++) { const q = { x: Math.round((here.x + r * Math.cos(i * Math.PI / 8)) * 100) / 100, z: Math.round((here.z + r * Math.sin(i * Math.PI / 8)) * 100) / 100 }; if (walkable(q.x, q.z) && clearPath(here, q)) to = q; }
+    assert.ok(to, '钟旁边找得到走得过去的点');
+    a.send({ t: 'move', ...to });
+    const mv = await w.next((m) => m.t === 'ev' && m.a === 'move' && m.id === sa.you && m.x === to.x && m.z === to.z, 2000);
+    assert.ok(mv, '起身走动的目的地送到观礼的人');
     // 还是满的：观礼的人要入寺，如实说满了，留在观礼
     w.send({ t: 'hello', v: PROTOCOL, token: tok('watcher') });
     const no = await w.next((m) => m.t === 'no' && m.a === 'hello');

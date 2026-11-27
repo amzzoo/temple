@@ -334,9 +334,10 @@ export function start(opts = {}) {
   // 看得到山门（WORLD.spawn）附近最近的 watch.n 个真实的人，只发位置和状态（像名单外的远处，不发动作），每 watch.ms 重算一次；
   // 所有观礼的人共用同一份名单，记录只编一次。离开、断线（暂离）马上发，不留假人。有空位时发 watch{free}，浏览器提示可以入寺。
   const WATCH_N = cfg['watch.n'], WATCH_MS = cfg['watch.ms'];
-  const watchList = new Map(); // id -> 上次发给观礼者时的样子（目的地、静坐、暂离）
+  const watchList = new Map(); // id -> { m: 上次发的目的地, s: 上次发的状态（静坐、暂离）}：分开记，只发了状态时目的地照样会补（#148 Codex P2）
   let watchFree = -1;
-  const watchSig = (p) => `${p.dx},${p.dz},${p.sitting ? 1 : 0},${p.away || !p.online ? 1 : 0}`;
+  const moveSig = (p) => `${p.dx},${p.dz}`, stateSig = (p) => `${p.sitting ? 1 : 0},${p.away || !p.online ? 1 : 0}`;
+  const watchSig = (p) => ({ m: moveSig(p), s: stateSig(p) });
   const freeSeats = () => Math.max(0, room.seats - room.people.size);
   function watchPick() {
     if (!WATCH_N) return [];
@@ -351,11 +352,11 @@ export function start(opts = {}) {
     const next = new Set(watchPick());
     for (const id of [...watchList.keys()]) if (!next.has(id)) { watchList.delete(id); toWatchers(record({ t: 'ev', a: 'leave', id }), 'leave'); }
     for (const id of next) {
-      const p = room.people.get(id), sig = watchSig(p), old = watchList.get(id);
-      if (old === sig) continue;
-      watchList.set(id, sig);
-      if (old === undefined) { toWatchers(joinRec(p, 1), 'join1'); continue; }
-      toWatchers(record(room.moveEv(p)), 'move1'); toWatchers(record(room.stateEv(p)), 'state');
+      const p = room.people.get(id), old = watchList.get(id);
+      if (!old) { watchList.set(id, watchSig(p)); toWatchers(joinRec(p, 1), 'join1'); continue; }
+      const m = moveSig(p), st = stateSig(p);
+      if (old.m !== m) { old.m = m; toWatchers(record(room.moveEv(p)), 'move1'); }
+      if (old.s !== st) { old.s = st; toWatchers(record(room.stateEv(p)), 'state'); }
     }
     const free = freeSeats();
     if (free !== watchFree) { watchFree = free; toWatchers(record({ t: 'watch', free }), 'watch'); }
@@ -383,7 +384,7 @@ export function start(opts = {}) {
       if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, rec, kind); if (watchList.delete(ev.id)) toWatchers(rec, kind); continue; } // 观礼的人也马上拿掉
       const who = ev.id || ev.by;
       const to = new Set(interest.audience(who)); to.add(who);
-      if (ev.a === 'state') { for (const l of [1, 2]) for (const v of interest.audienceOf(l, who)) to.add(v); const p = room.people.get(who); if (p && watchList.has(who)) { watchList.set(who, watchSig(p)); toWatchers(rec, kind); } } // 静坐、暂离：名单外两层、观礼的人也马上知道（#137、#116）
+      if (ev.a === 'state') { for (const l of [1, 2]) for (const v of interest.audienceOf(l, who)) to.add(v); const p = room.people.get(who); const w = p && watchList.get(who); if (w) { w.s = stateSig(p); toWatchers(rec, kind); } } // 静坐、暂离：名单外两层、观礼的人也马上知道（#137、#116）
       if (ev.a === 'move') { outerMoved[1].add(who); outerMoved[2].add(who); }                             // 名单外两层：照各自的时间表发最新的目的地
       if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
         const was = interest.layerOf(ev.to, ev.by);
