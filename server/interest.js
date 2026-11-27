@@ -449,11 +449,17 @@ export class Interest {
     for (const id of nOut) if (!keep(id)) rm(0, id);
     for (const id of d.l1Out || []) rm(1, id);
     for (const id of d.l2Out || []) rm(2, id);
-    for (const id of nIn) { if (skip(id)) continue; rm(1, id); rm(2, id); add(0, id); }
+    let full = false;
+    for (const id of nIn) {
+      if (skip(id)) continue;
+      if (!near.has(id) && near.size >= this.max) { full = true; continue; } // 结果在路上时鞠躬（pin）已经把近处加到 max：不超过 max，他留在原来那层（#129 窗口 1）
+      rm(1, id); rm(2, id); add(0, id);
+    }
     for (const id of d.l1In || []) { if (lay(id) === 2) rm(2, id); add(1, id); }
     for (const id of d.l2In || []) add(2, id);
     const enter = [], exit = [], tier = [];
     for (const [id, b] of before) { const a = lay(id); if (b < 0 && a >= 0) enter.push(id); else if (b >= 0 && a < 0) exit.push(id); else if (a !== b) tier.push([id, a]); }
+    if (full) this._logR(v); // 少搬进近处的人副本也不搬：照主线程的三层，两边一样
     return { enter, exit, tier };
   }
 }
