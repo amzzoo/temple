@@ -226,6 +226,22 @@ test('#173 ChatGPT：重开时 worker 开不起来（spawn 出错）也照样退
   aoi.stop(); assert.equal(timers.length, 1); timers.shift().f(); assert.equal(aoi.usingWorker, false, 'stop 以后时间到了也不开');
 });
 
+test('#173 维护者采纳：第一次开 worker 就出错，也退避再试；开成以后整份送过去、照常算；没开成时不假报 worker 模式', () => {
+  let clock = 0, w = null, timers = [], restarted = 0, calls = 0;
+  const main = new Interest(OPTS);
+  const spawn = () => { calls++; if (calls === 1) throw new Error('第一次开不起来'); return (w = fakeWorker(OPTS)); };
+  const aoi = createAoi({ interest: main, spawn, timeoutMs: 2000, clock: () => clock, soon: (f) => f(), later: (f, ms) => { timers.push({ f, ms }); return timers.length; },
+    restartMs: 5000, onDiffs: () => {}, onRestart: () => { restarted++; main.resyncOps(); } });
+  aoi.start();
+  assert.equal(aoi.usingWorker, false, '没开成：不假报 worker 模式'); assert.equal(timers.length, 1); assert.equal(timers[0].ms, 5000);
+  const S = sim(31), step = (t) => { S.step(t, [{ it: main, refresh: (vs, now) => aoi.refresh(vs, now) }]); if (aoi.usingWorker) w.deliver(); };
+  for (let t = 0; t < 6; t++) { step(t); honest(main, S.pos); } // 先在主线程算
+  timers.shift().f(); // 再试：开成了
+  assert.ok(aoi.usingWorker); assert.equal(restarted, 1, '开成以后整份送过去（resync）');
+  for (let t = 6; t < 20; t++) { step(t); for (const v of S.viewers) assert.deepEqual(sorted(main.visible(v)), sorted(w.it.visible(v)), `第 ${t} 次、${v}`); honest(main, S.pos); }
+  aoi.stop(); assert.equal(timers.length, 0, 'stop 以后不排');
+});
+
 test('#72 第十六次：worker 慢的时候，等着送的观看者一次最多送 maxBatch 人，其余留到下一批', () => {
   const main = new Interest(OPTS); let w; const sent = [];
   const aoi = createAoi({ interest: main, spawn: () => { w = fakeWorker(OPTS); const pm = w.postMessage.bind(w); w.postMessage = (m) => { sent.push(m.viewers.length); pm(m); }; return w; }, maxBatch: () => 2, onDiffs: () => {} });
