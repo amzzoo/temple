@@ -10,6 +10,7 @@ import { beveledBox } from './bevel.js';
 import { worldUV } from './materials.js';
 import { inPolygon } from './effects-config.js';
 import { varyGeometry } from './variation.js';
+import { BODHI_CROWNS, createBodhiCards } from './foliage.js';
 
 export const STONE = {
   brick: 0x9c5038, brickDark: 0x763a29, sand: 0xc4a57a, sandDark: 0x9a7f5a, white: 0xe9e3d3,
@@ -86,14 +87,14 @@ const railing = (poly) => () => {
   for (const y of [0.35, 0.65, 0.95]) ps.push(part(box(along ? len : 0.08, 0.1, along ? 0.08 : len), STONE.sandDark, { y }));
   return merge(ps);
 };
-const bodhi = () => {
+const bodhiBase = () => {
   const ps = [part(cyl(0.45, 0.7, 3.2, 8), STONE.wood, { y: 1.6 })];
-  for (const [dx, dy, dz, r] of [[0, 4.2, 0, 2.4], [1.6, 3.6, 0.6, 1.6], [-1.5, 3.7, -0.4, 1.7], [0.3, 3.5, -1.6, 1.5], [-0.4, 3.4, 1.6, 1.5], [0.2, 5.4, 0.2, 1.4]]) {
-    ps.push(part(new THREE.IcosahedronGeometry(r, 0), dy > 4 ? STONE.leaf : STONE.leafDark, { x: dx, y: dy, z: dz }));
-  }
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; ps.push(part(box(0.16, 0.6, 0.16), STONE.sand, { x: Math.cos(a) * 1.0, z: Math.sin(a) * 1.0, y: 0.3 })); }
-  return merge(ps);
+  return ps;
 };
+const bodhiLeaves = () => BODHI_CROWNS.map(([x,y,z,r]) =>
+  part(new THREE.IcosahedronGeometry(r,0), y>4 ? STONE.leaf : STONE.leafDark, {x,y,z}));
+const bodhi = () => merge([...bodhiBase(),...bodhiLeaves()]);
 const SHAPES = [
   [/^hall[WES]/, brickWall(4.4)],             // 大殿的墙
   [/^court\d+/, brickWall(2.8)],              // 院落的墙
@@ -150,6 +151,21 @@ export function buildTemple(scene, options = null, surfaces = null) {
   const mat = surfaces?.material('stone') || flatMaterial();
   const objects = {};
   const meshes = [], roofs = [], bins = new Map();
+  let leafFallback=null, leafCards=null;
+  function setFoliage(texture){
+    if(!leafFallback || (leafCards?.material.map??null)===texture)return;
+    if(leafCards){
+      scene.remove(leafCards);
+      leafCards.geometry.dispose();leafCards.material.dispose();leafCards.dispose();
+      leafCards=null;
+    }
+    leafFallback.visible=!texture;
+    if(texture){
+      leafCards=createBodhiCards(texture);
+      leafCards.position.copy(leafFallback.position);
+      scene.add(leafCards);
+    }
+  }
   const append = (g,kind,c={x:0,z:0}) => {
     g.translate(c.x,0,c.z);const key=`${Math.floor(c.x/20)}:${Math.floor(c.z/20)}:${kind}`;
     if(!bins.has(key))bins.set(key,{kind,parts:[]});bins.get(key).parts.push(g);
@@ -160,6 +176,16 @@ export function buildTemple(scene, options = null, surfaces = null) {
   for (const [key, poly] of Object.entries(WORLD.blocks)) {
     const make = MODELS[key]; if (!make) continue;
     const c = key in WORLD.objects ? WORLD.objects[key] : center(poly);
+    if(key==='bodhi'&&options){
+      const base=bodhiBase(),leaves=bodhiLeaves();
+      append(merge(base),'wood',c);
+      leafFallback=new THREE.Mesh(merge(leaves),flatMaterial());
+      [...base,...leaves].forEach(g=>g.dispose());
+      leafFallback.position.set(c.x,0,c.z);
+      leafFallback.castShadow=true;leafFallback.receiveShadow=true;
+      scene.add(leafFallback);
+      continue;
+    }
     const geometry=make(),kind=/^(hall[WES]|court\d+|lecture\d+Wall)/.test(key)?'brick':'stone';
     if(key in WORLD.objects){const mesh=new THREE.Mesh(worldUV(geometry),mat);mesh.position.set(c.x,0,c.z);mesh.userData.object=key;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);objects[key]=mesh;}
     else append(geometry,kind,c);
@@ -182,5 +208,8 @@ export function buildTemple(scene, options = null, surfaces = null) {
     roof.forEach(g=>g.dispose());scene.add(mesh);meshes.push(mesh);roofs.push({mesh,poly:r.poly});
   }}
   for(const {kind,parts}of bins.values()){const geometry=worldUV(merge(parts),kind==='brick'?.56:1,kind==='brick'?.4:1);parts.forEach(g=>g.dispose());varyGeometry(geometry,options?.variation.on?options.variation.strength:0);const mesh=new THREE.Mesh(geometry,surfaces?.material(kind)||mat);mesh.castShadow=kind!=='paving';mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);}
-  return {objects,glow,update(viewer){for(const r of roofs)r.mesh.visible=!inPolygon(viewer.x,viewer.z,r.poly);},configure(next){for(const m of meshes)if(m.geometry!==glowGeo)varyGeometry(m.geometry,next.variation.on?next.variation.strength:0);},dispose(){for(const m of meshes){scene.remove(m);if(m.geometry!==glowGeo)m.geometry.dispose();}glowGeo.dispose();glow.dispose();if(!surfaces)mat.dispose();}};
+  return {objects,glow,setFoliage,update(viewer){for(const r of roofs)r.mesh.visible=!inPolygon(viewer.x,viewer.z,r.poly);},configure(next){for(const m of meshes)if(m.geometry!==glowGeo)varyGeometry(m.geometry,next.variation.on?next.variation.strength:0);},dispose(){
+    setFoliage(null);
+    if(leafFallback){scene.remove(leafFallback);leafFallback.geometry.dispose();leafFallback.material.dispose();}
+    for(const m of meshes){scene.remove(m);if(m.geometry!==glowGeo)m.geometry.dispose();}glowGeo.dispose();glow.dispose();if(!surfaces)mat.dispose();}};
 }

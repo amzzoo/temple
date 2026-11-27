@@ -68,13 +68,31 @@ export function distantTreeSites({width,depth}) {
   return sites;
 }
 
-function buildHorizon(world,outsideColor) {
+function buildHorizon(world,outsideColor,texture) {
   const core=horizonBounds(world),sites=distantTreeSites(core);
   const group=new THREE.Group();
   group.position.set(core.x,0,core.z);
   group.name='Distant terrain and groves';
   group.add(new THREE.Mesh(horizonRing(core,outsideColor),
     new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
+  if(texture){
+    const faces=2,matrix=new THREE.Object3D(),color=new THREE.Color();
+    const cards=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshLambertMaterial({
+      map:texture,alphaTest:.32,side:THREE.DoubleSide,
+    }),sites.length*faces);
+    for(const [i,t] of sites.entries()){
+      matrix.position.set(t.x,distantHeight(t.x,t.z,core)+t.h*.5,t.z);
+      matrix.scale.set(t.w*2.1,t.h,1);
+      for(let j=0;j<faces;j++){
+        matrix.rotation.y=t.rotation+j*Math.PI/2;
+        matrix.updateMatrix();
+        cards.setMatrixAt(i*faces+j,matrix.matrix);
+        cards.setColorAt(i*faces+j,color.setRGB(.84+t.tint*.16,.85+t.tint*.15,.8+t.tint*.20));
+      }
+    }
+    group.add(cards);
+    return group;
+  }
   const crowns=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshLambertMaterial(),sites.length);
   const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.11,.19,1,5),
     new THREE.MeshLambertMaterial({color:0x6b5133}),sites.length);
@@ -97,13 +115,9 @@ function buildHorizon(world,outsideColor) {
 }
 
 export function createHorizon(scene,world,outsideColor) {
-  let group=null;
-  function configure(on) {
-    if(on===Boolean(group))return;
-    if(on){
-      group=buildHorizon(world,outsideColor);
-      scene.add(group);
-    }else{
+  let group=null,currentTexture=null;
+  function configure(on,texture=null) {
+    if(group&&(!on||texture!==currentTexture)){
       scene.remove(group);
       for(const mesh of group.children){
         mesh.geometry.dispose();
@@ -112,6 +126,10 @@ export function createHorizon(scene,world,outsideColor) {
       }
       group=null;
     }
+    if(group||!on)return;
+    group=buildHorizon(world,outsideColor,texture);
+    currentTexture=texture;
+    scene.add(group);
   }
   return {configure,dispose(){configure(false);}};
 }

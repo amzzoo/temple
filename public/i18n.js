@@ -10,7 +10,7 @@ export const I18N = {
     env_night: "夜间", env_weather: "天气", env_reset: "恢复实时／默认", env_active: "预览 {t} · {w}", weather_clear: "晴天", weather_overcast: "阴天", weather_rain: "雨天", weather_fog: "雾天",
     _n: '简体中文', _html: 'zh-CN', name: '静山寺', plaque: '静 山 寺', tagline: '山中一座小寺<br>与大家静静同在', enter: '入寺', tip: '戴上耳机，效果更好',
     full: '寺中已满（{n} 人），请稍后再来', busy: '这个网络已有太多人在寺中，请稍后再来', origin: '请从静山寺的正式网址进入', version: '静山寺已更新，请刷新页面', replaced: '静山寺已在另一个窗口打开', refresh: '刷新', flood: '操作太频繁，连接已断开。请稍后刷新页面',
-    connecting: '正在入寺…', offline: '暂时连不上寺里，正在重试…', offline_act: '还没连上寺里，暂时不能这样做',
+    queue: '山门外人多，请稍候（排在第 {n} 位）', connecting: '正在入寺…', offline: '暂时连不上寺里，正在重试…', offline_act: '还没连上寺里，暂时不能这样做',
     demo_banner: '演示：这里的其他人都是模拟的，不是真人', demo_count: '演示',
     online: '此刻 {n} 人在寺中', door_in: '可以进去，里面有 {n} 人', sound_on: '声音已开', sound_off: '已静音', time_btn: "环境预览", time_slider: '时辰', lang_btn: '语言',
     a_incense: '上香', a_bell: '敲钟', a_worship: '礼拜', a_beads: '念珠', a_lamp: '点灯', a_sit: '静坐', hint: '点地面走过去 · 拖动转视角', no_webgl: '这个浏览器不能显示 3D 画面（WebGL）。请换用最新版的 Chrome、Edge、Safari 或 Firefox。', bow_pop: '向对方鞠躬',
@@ -36,7 +36,7 @@ export const I18N = {
     env_night: "夜間", env_weather: "天氣", env_reset: "恢復即時／預設", env_active: "預覽 {t} · {w}", weather_clear: "晴天", weather_overcast: "陰天", weather_rain: "雨天", weather_fog: "霧天",
     _n: '繁體中文', _html: 'zh-Hant', name: '靜山寺', plaque: '靜 山 寺', tagline: '山中一座小寺<br>與大家靜靜同在', enter: '入寺', tip: '戴上耳機，效果更好',
     full: '寺中已滿（{n} 人），請稍後再來', busy: '這個網路已有太多人在寺中，請稍後再來', origin: '請從靜山寺的正式網址進入', version: '靜山寺已更新，請重新整理頁面', replaced: '靜山寺已在另一個視窗開啟', refresh: '重新整理', flood: '操作太頻繁，連線已中斷。請稍後重新整理頁面',
-    connecting: '正在入寺…', offline: '暫時連不上寺裡，正在重試…', offline_act: '還沒連上寺裡，暫時不能這樣做',
+    queue: '山門外人多，請稍候（排在第 {n} 位）', connecting: '正在入寺…', offline: '暫時連不上寺裡，正在重試…', offline_act: '還沒連上寺裡，暫時不能這樣做',
     demo_banner: '展示：這裡的其他人都是模擬的，不是真人', demo_count: '展示',
     online: '此刻 {n} 人在寺中', door_in: '可以進去，裡面有 {n} 人', sound_on: '聲音已開', sound_off: '已靜音', time_btn: "環境預覽", time_slider: '時辰', lang_btn: '語言',
     a_incense: '上香', a_bell: '敲鐘', a_worship: '禮拜', a_beads: '念珠', a_lamp: '點燈', a_sit: '靜坐', hint: '點地面走過去 · 拖動轉視角', no_webgl: '這個瀏覽器不能顯示 3D 畫面（WebGL）。請換用最新版的 Chrome、Edge、Safari 或 Firefox。', bow_pop: '向對方鞠躬',
@@ -62,7 +62,7 @@ export const I18N = {
     env_night: "Night", env_weather: "Weather", env_reset: "Live / default", env_active: "Preview {t} · {w}", weather_clear: "Clear", weather_overcast: "Overcast", weather_rain: "Rain", weather_fog: "Fog",
     _n: 'English', _html: 'en', name: 'Jingshan Temple', plaque: '静 山 寺', tagline: 'A small temple in the mountains<br>Sit quietly, together', enter: 'Enter', tip: 'Best with headphones',
     full: 'The temple is full ({n} people). Please come back a little later.', busy: 'Too many people from this network are already here. Please come back later.', origin: 'Please enter through the official Jingshan Temple address', version: 'Jingshan Temple has been updated. Please refresh.', replaced: 'Jingshan Temple is open in another window', refresh: 'Refresh', flood: 'Too many actions, so you were disconnected. Please refresh later.',
-    connecting: 'Entering the temple…', offline: "Can't reach the temple right now. Retrying…", offline_act: "Not connected yet, so you can't do that right now",
+    queue: 'Many people are at the gate. Please wait a moment (you are number {n} in line).', connecting: 'Entering the temple…', offline: "Can't reach the temple right now. Retrying…", offline_act: "Not connected yet, so you can't do that right now",
     demo_banner: 'Demo: the other people here are simulated, not real', demo_count: 'Demo',
     online: '{n} here now', door_in: 'You can go in · {n} inside', sound_on: 'Sound on', sound_off: 'Muted', time_btn: "Environment preview", time_slider: 'Time of day', lang_btn: 'Language',
     a_incense: 'Incense', a_bell: 'Bell', a_worship: 'Prostrate', a_beads: 'Beads', a_lamp: 'Lamp', a_sit: 'Sit', hint: 'Tap the ground to walk · Drag to look around', no_webgl: 'This browser cannot show the 3D temple (WebGL). Please use a recent Chrome, Edge, Safari or Firefox.', bow_pop: 'Bow to them',
@@ -88,7 +88,7 @@ export const I18N = {
     env_night: "กลางคืน", env_weather: "สภาพอากาศ", env_reset: "เวลาจริง / ค่าเริ่มต้น", env_active: "ตัวอย่าง {t} · {w}", weather_clear: "ท้องฟ้าแจ่มใส", weather_overcast: "เมฆครึ้ม", weather_rain: "ฝน", weather_fog: "หมอก",
     _n: 'ไทย', _html: 'th', name: 'วัดจิ้งซาน', plaque: '静 山 寺', tagline: 'วัดเล็ก ๆ กลางขุนเขา<br>นั่งสงบนิ่งไปด้วยกัน', enter: 'เข้าวัด', tip: 'ใส่หูฟังจะได้บรรยากาศดีที่สุด',
     full: 'ในวัดเต็มแล้ว ({n} คน) โปรดกลับมาใหม่ภายหลัง', busy: 'มีผู้คนจากเครือข่ายนี้อยู่ในวัดมากเกินไป โปรดกลับมาใหม่ภายหลัง', origin: 'โปรดเข้าผ่านที่อยู่เว็บทางการของวัดจิ้งซาน', version: 'วัดจิ้งซานมีการอัปเดต โปรดรีเฟรชหน้า', replaced: 'วัดจิ้งซานเปิดอยู่ในหน้าต่างอื่น', refresh: 'รีเฟรช', flood: 'ทำรายการถี่เกินไป การเชื่อมต่อถูกตัด โปรดรีเฟรชภายหลัง',
-    connecting: 'กำลังเข้าวัด…', offline: 'ยังเชื่อมต่อวัดไม่ได้ กำลังลองใหม่…', offline_act: 'ยังไม่ได้เชื่อมต่อ จึงยังทำไม่ได้ในตอนนี้',
+    queue: 'มีผู้คนรออยู่หน้าประตูวัดมาก โปรดรอสักครู่ (คุณอยู่ลำดับที่ {n})', connecting: 'กำลังเข้าวัด…', offline: 'ยังเชื่อมต่อวัดไม่ได้ กำลังลองใหม่…', offline_act: 'ยังไม่ได้เชื่อมต่อ จึงยังทำไม่ได้ในตอนนี้',
     demo_banner: 'โหมดตัวอย่าง: คนอื่นในวัดเป็นการจำลอง ไม่ใช่คนจริง', demo_count: 'ตัวอย่าง',
     online: 'ขณะนี้มี {n} คนในวัด', door_in: 'เข้าไปได้ ข้างในมี {n} คน', sound_on: 'เปิดเสียง', sound_off: 'ปิดเสียง', time_btn: "ตัวอย่างสภาพแวดล้อม", time_slider: 'ช่วงเวลา', lang_btn: 'ภาษา',
     a_incense: 'ธูป', a_bell: 'ระฆัง', a_worship: 'กราบ', a_beads: 'ประคำ', a_lamp: 'ประทีป', a_sit: 'สมาธิ', hint: 'แตะพื้นเพื่อเดินไป · ลากเพื่อหมุนมุมมอง', no_webgl: 'เบราว์เซอร์นี้แสดงภาพ 3D (WebGL) ไม่ได้ กรุณาใช้ Chrome, Edge, Safari หรือ Firefox รุ่นล่าสุด', bow_pop: 'ไหว้',
@@ -114,7 +114,7 @@ export const I18N = {
     env_night: "Ban đêm", env_weather: "Thời tiết", env_reset: "Thời gian thực / mặc định", env_active: "Xem thử {t} · {w}", weather_clear: "Trời quang", weather_overcast: "Âm u", weather_rain: "Mưa", weather_fog: "Sương mù",
     _n: 'Tiếng Việt', _html: 'vi', name: 'Tĩnh Sơn Tự', plaque: '静 山 寺', tagline: 'Một ngôi chùa nhỏ giữa núi<br>Lặng lẽ ngồi cùng nhau', enter: 'Vào chùa', tip: 'Đeo tai nghe để cảm nhận trọn vẹn',
     full: 'Chùa đã đủ người ({n} người). Xin quay lại sau.', busy: 'Có quá nhiều người từ mạng này đang ở chùa. Xin quay lại sau.', origin: 'Xin vào từ địa chỉ chính thức của Tĩnh Sơn Tự', version: 'Tĩnh Sơn Tự đã được cập nhật. Xin tải lại trang.', replaced: 'Tĩnh Sơn Tự đang mở ở một cửa sổ khác', refresh: 'Tải lại', flood: 'Thao tác quá nhanh nên đã bị ngắt kết nối. Xin tải lại trang sau.',
-    connecting: 'Đang vào chùa…', offline: 'Tạm thời chưa kết nối được với chùa, đang thử lại…', offline_act: 'Chưa kết nối, tạm thời chưa thể làm việc này',
+    queue: 'Trước cổng chùa đang đông người, xin đợi một lát (bạn đứng thứ {n}).', connecting: 'Đang vào chùa…', offline: 'Tạm thời chưa kết nối được với chùa, đang thử lại…', offline_act: 'Chưa kết nối, tạm thời chưa thể làm việc này',
     demo_banner: 'Chế độ thử: những người khác ở đây là mô phỏng, không phải người thật', demo_count: 'Thử',
     online: '{n} người đang ở chùa', door_in: 'Có thể vào · bên trong có {n} người', sound_on: 'Đang bật âm thanh', sound_off: 'Đã tắt âm thanh', time_btn: "Xem trước môi trường", time_slider: 'Thời khắc', lang_btn: 'Ngôn ngữ',
     a_incense: 'Hương', a_bell: 'Chuông', a_worship: 'Lễ bái', a_beads: 'Chuỗi hạt', a_lamp: 'Đèn', a_sit: 'Thiền', hint: 'Chạm mặt đất để đi tới · Kéo để xoay góc nhìn', no_webgl: 'Trình duyệt này không hiển thị được hình 3D (WebGL). Hãy dùng Chrome, Edge, Safari hoặc Firefox bản mới.', bow_pop: 'Cúi chào',
@@ -140,7 +140,7 @@ export const I18N = {
     env_night: "夜間", env_weather: "天気", env_reset: "現在時刻・初期設定", env_active: "プレビュー {t} · {w}", weather_clear: "晴れ", weather_overcast: "曇り", weather_rain: "雨", weather_fog: "霧",
     _n: '日本語', _html: 'ja', name: '静山寺', plaque: '静 山 寺', tagline: '山の中の小さなお寺<br>みんなで静かに、ともに', enter: '参拝する', tip: 'ヘッドホンの使用がおすすめです',
     full: '満員です（{n} 人）。しばらくしてからお越しください。', busy: 'このネットワークからの参拝者が多すぎます。しばらくしてからお越しください', origin: '静山寺の正式なアドレスからお入りください', version: '静山寺が更新されました。ページを再読み込みしてください', replaced: '静山寺は別のウィンドウで開いています', refresh: '再読み込み', flood: '操作が多すぎるため、接続を切りました。しばらくしてから再読み込みしてください',
-    connecting: 'お寺に入っています…', offline: 'お寺につながりません。再接続しています…', offline_act: 'まだつながっていないため、いまはできません',
+    queue: '山門の外が混み合っています。少しお待ちください（{n} 番目）', connecting: 'お寺に入っています…', offline: 'お寺につながりません。再接続しています…', offline_act: 'まだつながっていないため、いまはできません',
     demo_banner: 'デモ：ここにいる他の人はシミュレーションで、実在の人ではありません', demo_count: 'デモ',
     online: 'いま {n} 人が参拝中', door_in: '中に入れます · いま {n} 人', sound_on: '音あり', sound_off: 'ミュート', time_btn: "環境プレビュー", time_slider: '時刻', lang_btn: '言語',
     a_incense: '焼香', a_bell: '鐘', a_worship: '礼拝', a_beads: '数珠', a_lamp: '灯明', a_sit: '坐禅', hint: '地面をタップして歩く · ドラッグで見回す', no_webgl: 'このブラウザでは 3D 画面（WebGL）を表示できません。最新の Chrome・Edge・Safari・Firefox をお使いください。', bow_pop: 'お辞儀する',
@@ -166,7 +166,7 @@ export const I18N = {
     env_night: "밤", env_weather: "날씨", env_reset: "현재 시각 / 기본값", env_active: "미리 보기 {t} · {w}", weather_clear: "맑음", weather_overcast: "흐림", weather_rain: "비", weather_fog: "안개",
     _n: '한국어', _html: 'ko', name: '정산사', plaque: '静 山 寺', tagline: '산속의 작은 절<br>함께 고요히 머무는 곳', enter: '절에 들어가기', tip: '이어폰을 끼면 더 좋아요',
     full: '절이 가득 찼습니다({n}명). 잠시 후 다시 와 주세요.', busy: '이 네트워크에서 들어온 사람이 너무 많아요. 잠시 후 다시 와 주세요', origin: '정산사 공식 주소로 들어와 주세요', version: '정산사가 업데이트되었어요. 페이지를 새로고침해 주세요', replaced: '정산사가 다른 창에서 열려 있어요', refresh: '새로고침', flood: '너무 자주 눌러 연결이 끊겼어요. 잠시 후 새로고침해 주세요',
-    connecting: '절에 들어가는 중…', offline: '지금은 절에 연결할 수 없어요. 다시 시도하는 중…', offline_act: '아직 연결되지 않아 지금은 할 수 없어요',
+    queue: '산문 밖에 사람이 많아요. 잠시만 기다려 주세요({n}번째)', connecting: '절에 들어가는 중…', offline: '지금은 절에 연결할 수 없어요. 다시 시도하는 중…', offline_act: '아직 연결되지 않아 지금은 할 수 없어요',
     demo_banner: '데모: 여기 있는 다른 사람들은 실제 사람이 아닌 시뮬레이션입니다', demo_count: '데모',
     online: '지금 {n}명이 절에 있어요', door_in: '들어갈 수 있어요 · 안에 {n}명', sound_on: '소리 켬', sound_off: '음소거', time_btn: "환경 미리 보기", time_slider: '시간대', lang_btn: '언어',
     a_incense: '분향', a_bell: '타종', a_worship: '삼배', a_beads: '염주', a_lamp: '연등', a_sit: '좌선', hint: '바닥을 누르면 걸어가요 · 끌어서 둘러보기', no_webgl: '이 브라우저에서는 3D 화면(WebGL)을 볼 수 없어요. 최신 Chrome, Edge, Safari, Firefox를 사용해 주세요.', bow_pop: '합장 인사하기',
@@ -188,7 +188,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "monkSmooth"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -216,7 +216,9 @@ const effectWords={
     "图片贴图",
     "近处的暖灯",
     "近处的日光投影",
-    "远处地形与树林"
+    "远处地形与树林",
+    "树木贴图",
+    "人物曲面平滑"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -244,7 +246,9 @@ const effectWords={
     "圖片貼圖",
     "近處的暖燈",
     "近處的日光投影",
-    "遠處地形與樹林"
+    "遠處地形與樹林",
+    "樹木貼圖",
+    "人物曲面平滑"
   ],
   "en": [
     "Visual effects",
@@ -272,7 +276,9 @@ const effectWords={
     "Image textures",
     "Nearby warm lamps",
     "Nearby sunlight shadows",
-    "Distant terrain and groves"
+    "Distant terrain and groves",
+    "Tree textures",
+    "Smooth character surfaces"
   ],
   "ja": [
     "画面効果",
@@ -300,7 +306,9 @@ const effectWords={
     "画像テクスチャ",
     "近くの灯明",
     "近くの日差しの影",
-    "遠景の地形と林"
+    "遠景の地形と林",
+    "樹木テクスチャ",
+    "人物の曲面をなめらかに"
   ],
   "ko": [
     "화면 효과",
@@ -328,7 +336,9 @@ const effectWords={
     "이미지 텍스처",
     "가까운 따뜻한 등불",
     "가까운 햇빛 그림자",
-    "멀리 보이는 지형과 숲"
+    "멀리 보이는 지형과 숲",
+    "나무 텍스처",
+    "인물 곡면 부드럽게"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -356,7 +366,9 @@ const effectWords={
     "Hoạ tiết từ ảnh",
     "Đèn ấm ở gần",
     "Bóng nắng ở gần",
-    "Địa hình và rừng cây ở xa"
+    "Địa hình và rừng cây ở xa",
+    "Hoạ tiết cây",
+    "Làm mịn bề mặt nhân vật"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -384,10 +396,24 @@ const effectWords={
     "พื้นผิวจากภาพ",
     "แสงประทีปใกล้ตัว",
     "เงาแดดใกล้ตัว",
-    "ภูมิประเทศและแนวไม้ระยะไกล"
+    "ภูมิประเทศและแนวไม้ระยะไกล",
+    "พื้นผิวต้นไม้",
+    "พื้นผิวตัวละครแบบเรียบ"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});
+
+const loadKeys=["map", "geometry", "frame", "ready", "details", "paused", "complete", "partial", "diagnostics", "pause", "resume", "perf", "activity", "slow"];
+const loadWords={
+  "zh": ["加载地图设定", "构建基础场景", "绘制首帧", "可以入寺", "场景细节 {n}/{m}", "细节准备已暂停 {n}/{m}", "细节已就绪", "细节已就绪，部分使用简化画面", "加载与性能", "暂停细节准备", "继续细节准备", "首帧 {s} 秒 · 提交 {f} FPS · 帧间隔 P95 {p} ms · 绘制 {c} 次", "等候操作结束 {n}/{m}", "等候绘制余量 {n}/{m}"],
+  "zh-Hant": ["載入地圖設定", "建立基本場景", "繪製首幀", "可以入寺", "場景細節 {n}/{m}", "細節準備已暫停 {n}/{m}", "細節已就緒", "細節已就緒，部分使用簡化畫面", "載入與效能", "暫停細節準備", "繼續細節準備", "首幀 {s} 秒 · 提交 {f} FPS · 幀間隔 P95 {p} ms · 繪製 {c} 次", "等候操作結束 {n}/{m}", "等候繪製餘量 {n}/{m}"],
+  "en": ["Loading map settings", "Building the base scene", "Drawing the first frame", "Ready to enter", "Scene details {n}/{m}", "Detail preparation paused {n}/{m}", "Scene details ready", "Details ready with simplified visuals in some places", "Loading and performance", "Pause detail preparation", "Resume detail preparation", "First frame {s} s · Submitted {f} FPS · P95 frame interval {p} ms · {c} draw calls", "Waiting for input to finish {n}/{m}", "Waiting for rendering headroom {n}/{m}"],
+  "ja": ["地図設定を読み込み中", "基本シーンを作成中", "最初のフレームを描画中", "入寺できます", "シーンの詳細 {n}/{m}", "詳細の準備を一時停止中 {n}/{m}", "詳細の準備完了", "一部を簡易表示して準備完了", "読み込みとパフォーマンス", "詳細の準備を一時停止", "詳細の準備を再開", "初回描画 {s} 秒 · 描画提出 {f} FPS · フレーム間隔 P95 {p} ms · 描画呼び出し {c} 回", "操作が終わるまで待機中 {n}/{m}", "描画の余裕を待機中 {n}/{m}"],
+  "ko": ["지도 설정 불러오는 중", "기본 장면 만드는 중", "첫 프레임 그리는 중", "입장할 수 있습니다", "장면 세부 요소 {n}/{m}", "세부 요소 준비 일시 정지 {n}/{m}", "세부 요소 준비 완료", "일부 간소화된 화면으로 준비 완료", "불러오기 및 성능", "세부 요소 준비 일시 정지", "세부 요소 준비 재개", "첫 프레임 {s}초 · 제출 {f} FPS · 프레임 간격 P95 {p} ms · 그리기 호출 {c}회", "조작이 끝나기를 기다리는 중 {n}/{m}", "그리기 여유를 기다리는 중 {n}/{m}"],
+  "vi": ["Đang tải thiết lập bản đồ", "Đang dựng cảnh cơ bản", "Đang vẽ khung hình đầu tiên", "Có thể vào chùa", "Chi tiết cảnh {n}/{m}", "Đã tạm dừng chuẩn bị chi tiết {n}/{m}", "Chi tiết đã sẵn sàng", "Đã sẵn sàng, một số chi tiết được giản lược", "Tải cảnh và hiệu năng", "Tạm dừng chuẩn bị chi tiết", "Tiếp tục chuẩn bị chi tiết", "Khung hình đầu {s} s · Gửi {f} FPS · Khoảng khung hình P95 {p} ms · {c} lệnh vẽ", "Đang chờ thao tác kết thúc {n}/{m}", "Đang chờ thêm thời gian dựng hình {n}/{m}"],
+  "th": ["กำลังโหลดการตั้งค่าแผนที่", "กำลังสร้างฉากพื้นฐาน", "กำลังวาดเฟรมแรก", "พร้อมเข้าวัด", "รายละเอียดฉาก {n}/{m}", "หยุดเตรียมรายละเอียดชั่วคราว {n}/{m}", "รายละเอียดพร้อมแล้ว", "พร้อมแล้ว บางส่วนแสดงแบบย่อ", "การโหลดและประสิทธิภาพ", "หยุดเตรียมรายละเอียดชั่วคราว", "เตรียมรายละเอียดต่อ", "เฟรมแรก {s} วินาที · ส่งเฟรม {f} FPS · ช่วงเฟรม P95 {p} ms · เรียกวาด {c} ครั้ง", "รอให้หยุดการควบคุม {n}/{m}", "รอเวลาให้การวาดเฟรม {n}/{m}"],
+};
+for(const [lang,words] of Object.entries(loadWords))loadKeys.forEach((key,i)=>{I18N[lang]["load_"+key]=words[i];});
 
 export const LANGS = Object.keys(I18N);
 export const CJK = new Set(['zh', 'zh-Hant', 'ja', 'ko']);
