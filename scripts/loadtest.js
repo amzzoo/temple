@@ -96,7 +96,7 @@ setInterval(() => { const now = Date.now(); for (const [k, r] of reqs) if (now -
 
 const bots = [];
 const byPerson = new Map(); // 人 id -> bot
-// seenBy：人 id -> Set(看得到他的模拟访客的人 id)。跟着每个模拟访客收到的 snapshot / join / leave 更新，
+// seenBy：人 id -> Set(近处看得到他的模拟访客的人 id)。跟着每个模拟访客收到的 snapshot / join / leave / tier 更新（名单外两层不算，#137），
 // 算"应收"时直接查，不用每次都扫过所有模拟访客（1,000 人同时鞠躬时要扫一百万次，压测程序自己会卡住）
 const seenBy = new Map();
 const see = (id, viewer, on) => { let s = seenBy.get(id); if (on) { if (!s) seenBy.set(id, (s = new Set())); s.add(viewer); } else if (s) { s.delete(viewer); if (!s.size) seenBy.delete(id); } };
@@ -133,7 +133,7 @@ class Bot {
       this.unsee(); this.me = m.you; byPerson.set(this.me, this); this.people.clear();
       if (m.cfg && Number.isFinite(m.cfg['bow.reach'])) BOW_REACH = m.cfg['bow.reach'];
       if (m.cfg && Number.isFinite(m.cfg['bow.pairCooldown'])) BOW_PAIR_MS = m.cfg['bow.pairCooldown'];
-      for (const p of m.people) { this.people.set(p.id, { ...p }); if (p.id !== this.me) see(p.id, this.me, true); }
+      for (const p of m.people) { this.people.set(p.id, { ...p }); if (p.id !== this.me) see(p.id, this.me, !p.l); } // 名单外两层（l，#137）收不到动作，不算"应收"
       const me = this.people.get(this.me); this.seat = me.seat; this.name = me.n;
       this.ready = true; finish(true);
     } else if (m.t === 'bye') { this.gotBye = true; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
@@ -143,8 +143,9 @@ class Bot {
   }
   onEv(m) {
     const now = Date.now();
-    if (m.a === 'join') { this.people.set(m.p.id, { ...m.p }); if (m.p.id !== this.me) see(m.p.id, this.me, true); }
+    if (m.a === 'join') { this.people.set(m.p.id, { ...m.p, l: m.l || 0 }); if (m.p.id !== this.me) see(m.p.id, this.me, !m.l); }
     else if (m.a === 'leave') { this.people.delete(m.id); see(m.id, this.me, false); }
+    else if (m.a === 'tier') { const q = this.people.get(m.id); if (q) q.l = m.l; see(m.id, this.me, m.l === 0); } // 换层（#137）：只有近处收得到动作
     else if (m.a === 'move') {
       const p = this.people.get(m.id); if (p) { const c = posAt(p, now); Object.assign(p, { x: c.x, z: c.z, dx: m.x, dz: m.z, mt: now }); }
       if (m.id === this.me && this.moveWait && Math.abs(m.x - this.moveWait.x) < 0.02 && Math.abs(m.z - this.moveWait.z) < 0.02) this.moveWait.done('ok');
@@ -254,7 +255,7 @@ class Bot {
     const now = Date.now(), lim = BOW_REACH - 0.3;
     let best = null, bd = Infinity;
     for (const [id, p] of this.people) {
-      if (id === this.me || now - (this.bowedAt.get(id) || 0) < BOW_PAIR_MS) continue;
+      if (id === this.me || p.l || now - (this.bowedAt.get(id) || 0) < BOW_PAIR_MS) continue; // 名单外两层的位置不即时（#137）：只挑近处的
       const q = posAt(p, now), d = Math.hypot(q.x - me.x, q.z - me.z);
       if (d <= lim && d < bd) { bd = d; best = id; }
     }
@@ -324,6 +325,7 @@ async function main() {
       `${Math.round((now - start) / 1000)}s ${phase} 在线 ${online}`,
       h ? `CPU ${h.cpuPct}%  内存 ${h.memMB?.rss} MB  事件循环 p50 ${h.loopMs?.p50} / p99 ${h.loopMs?.p99} / max ${h.loopMs?.max} ms  收 ${h.msgsInPerSec}/s  发 ${h.msgsOutPerSec}/s（${h.framesOutPerSec} 帧）  ${(h.bytesOutPerSec / 1024).toFixed(1)} KB/s  名单重算 平均 ${h.near?.avgMs} / 最长 ${h.near?.maxMs} ms、join+leave ${h.near?.msgsPerSec}/s、增量跳过 ${h.near?.skippedPct}%  在场 ${h.present}  太慢被断 ${h.slowKickedTotal}` : '（取不到 /health）',
       `每人下行 ${(perPerson / 1024).toFixed(2)} KB/s`,
+      (() => { const n = [0, 0, 0]; let k = 0; for (const b of bots) { if (!b.ready) continue; k++; for (const [id, p] of b.people) if (id !== b.me) n[p.l || 0]++; } return `看得到（每人平均）近 ${(n[0] / Math.max(1, k)).toFixed(1)} / 远 ${(n[1] / Math.max(1, k)).toFixed(1)} / 更远 ${(n[2] / Math.max(1, k)).toFixed(1)} 人`; })(), // #137：三层各几个
       h?.kinds ? `按类型（每人）${Object.entries(h.kinds).slice(0, 6).map(([k, v]) => `${k} ${(v.bytesPerSec / 1024 / Math.max(1, online)).toFixed(2)}`).join(' ')} KB/s；估计线上 ${(h.wireEstBytesPerSec / 1024 / Math.max(1, online)).toFixed(2)} KB/s` : '',
       h?.timings ? '耗时 ' + Object.entries(h.timings).map(([k, t]) => `${k} ${t.n}次 p50 ${t.p50} p99 ${t.p99} max ${t.max} 计 ${Math.round(t.totalMs)}ms`).join('；') : '',
       fmtMove(w.move, sec),

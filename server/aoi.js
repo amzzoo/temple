@@ -43,8 +43,8 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
     for (const d of msg.diffs) {
       if (later.has(d.v)) { stats.dropped++; continue; }
       const pv = pinned.get(d.v), keep = pv ? (id) => pv.has(id) : undefined; // 刚向 v 鞠躬的人：不照副本的结果移除（副本照做 f 时会把他加回来）
-      const r = interest.applyDiff(d.v, d.enter, d.exit, skip, keep);
-      if (r.enter.length || r.exit.length) out.push({ v: d.v, enter: r.enter, exit: r.exit });
+      const r = interest.applyDiff(d, skip, keep);
+      if (r.enter.length || r.exit.length || r.tier.length) out.push({ v: d.v, enter: r.enter, exit: r.exit, tier: r.tier });
     }
     onDiffs(out, { applyMs: performance.now() - t0, viewers: msg.n, skipped: msg.skipped, workerMs: msg.ms });
     if (pending) { const p = pending; pending = null; const vs = [...p.viewers].filter(alive); if (vs.length) send(vs, p.now); }

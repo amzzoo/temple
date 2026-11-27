@@ -171,3 +171,51 @@ test('真的 worker（server/aoi-worker.js）：每一轮的名单和只在主�
     }
   } finally { aoi.stop(); }
 });
+
+// ---------- 名单外两层（#137）也在 worker 上算 ----------
+const OPTS3 = { ...OPTS, far: 120, farMs: 300, dist: [[30, 0.5], [60, 0.2]], distRest: 0.05, distMs: 700, distMax: 60 };
+const layersOf = (it, v) => [0, 1, 2].map((l) => sorted(it.layers[l].get(v) || []));
+const honest3 = (it, pos) => { for (const l of [0, 1, 2]) for (const [v, set] of it.layers[l]) for (const id of set) { assert.ok(pos.has(id), `${v} 第 ${l} 层有已经离开的 ${id}`); assert.ok(it.audienceOf(l, id).has(v), '反向索引一致'); } };
+
+test('名单外两层：worker 马上回时，三层每一轮都和只在主线程算完全一样（#137）', () => {
+  const main = new Interest(OPTS3), ref = new Interest(OPTS3); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS3)), onDiffs: () => {} });
+  aoi.start();
+  const S = sim(13);
+  for (let t = 0; t < 30; t++) {
+    S.step(t, [{ it: main, refresh: (vs, now) => { aoi.refresh(vs, now); w.deliver(); } }, { it: ref, refresh: (vs, now) => ref.update(vs, now) }]);
+    for (const v of S.viewers) assert.deepEqual(layersOf(main, v), layersOf(ref, v), `第 ${t} 次、${v}`);
+    honest3(main, S.pos);
+  }
+  assert.ok([...S.viewers].some((v) => main.layers[1].get(v)?.size) && [...S.viewers].some((v) => main.layers[2].get(v)?.size), '远处、更远确实有人（这项测试真的测到名单外两层）');
+});
+
+test('名单外两层：worker 回得慢时三层都只有真实的人；都送完以后三层一模一样（#137）', () => {
+  const main = new Interest(OPTS3); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS3)), alive: (v) => S.viewers.has(v), onDiffs: (diffs) => { for (const d of diffs) for (const id of d.enter) assert.ok(S.pos.has(id)); } });
+  aoi.start();
+  const S = sim(37);
+  for (let t = 0; t < 60; t++) {
+    S.step(t, [{ it: main, refresh: (vs, now) => aoi.refresh(vs, now) }]);
+    if (S.R() < 0.4) w.deliver(1 + Math.floor(S.R() * 2));
+    honest3(main, S.pos);
+  }
+  w.deliver(); aoi.refresh([], 99_000); w.deliver();
+  for (const l of [0, 1, 2]) for (const v of new Set([...main.layers[l].keys(), ...w.it.layers[l].keys()])) assert.deepEqual(sorted(main.layers[l].get(v) || []), sorted(w.it.layers[l].get(v) || []), `第 ${l} 层、${v}`);
+});
+
+test('名单外两层：真的 worker，三层每一轮都和只在主线程算一样（#137）', async () => {
+  const main = new Interest(OPTS3), ref = new Interest(OPTS3); let resolve = null;
+  const aoi = createAoi({ interest: main, spawn: () => new Worker(new URL('../server/aoi-worker.js', import.meta.url), { workerData: OPTS3 }), onDiffs: () => resolve?.() });
+  aoi.start();
+  try {
+    const S = sim(19);
+    for (let t = 0; t < 15; t++) {
+      let wait = null;
+      S.step(t, [{ it: main, refresh: (vs, now) => { wait = new Promise((r) => { resolve = r; }); aoi.refresh(vs, now); } }, { it: ref, refresh: (vs, now) => ref.update(vs, now) }]);
+      await wait; resolve = null;
+      assert.ok(aoi.usingWorker, aoi.stats.fallback);
+      for (const v of S.viewers) assert.deepEqual(layersOf(main, v), layersOf(ref, v), `第 ${t} 次、${v}`);
+    }
+  } finally { aoi.stop(); }
+});

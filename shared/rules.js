@@ -3,7 +3,7 @@
 
 import { buildWorld } from './world.js';
 
-export const PROTOCOL = 14;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 15;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -66,7 +66,10 @@ export const UI_ONLY = {
 // core / stayX / stayM：粘性迟滞（#72，server/interest.js 开头）：最近 core 人一定看得到；已经看得到的人，
 // 离你不超过 max(stayX × 第 k 名的距离, 第 k 名 + stayM 米) 就留着
 // doorM：殿、讲堂的门里门外几米内的人互相看得到（区域化，#75）
-export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10_000, core: 12, stayX: 2, stayM: 3, doorM: 3 };
+// 名单外两层（#137）：far 远处排到第几名（0 = 关掉），每 farMs 重算、发一次位置；更远的人按距离稳定抽样（dist1M 米内 dist1Pct%、
+//   dist2M 米内 dist2Pct%、再远 dist3Pct%，最多 distMax 人），每 distMs 重算、发一次位置。都只发位置和状态，不发动作；都是后台设定 near.*
+export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10_000, core: 12, stayX: 2, stayM: 3, doorM: 3,
+  far: 120, farMs: 3000, distMs: 10_000, dist1M: 50, dist1Pct: 30, dist2M: 100, dist2Pct: 10, dist3Pct: 0, distMax: 80 }; // 3,000 人时三层多用约 22 MB × 2（主线程、worker 各一份），200 / 150 要多约 100 MB，会超过 300 MB 的限制；最后照 #72 调参数定
 
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴
 export const MSG_RATE = 5;          // 每秒补充
