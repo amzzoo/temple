@@ -24,6 +24,10 @@
 //   --burst K：跑到 --burst-at（比例，默认 0.5）那一刻，另外 K 人同时到（山门排队、满了就观礼），之后也照上面流动。
 //   每个窗口印：入寺、离开、被拒（满了）、开始观礼、观礼后入寺、按入寺还是满的；入寺 / 观礼快照的耗时；观礼的人看到几个人、有没有不是 l:1 的（诚实原则）。
 //   不做最后的全体重连（身份一直在换）。
+//   --mix 短,中,长（比例，例如 0.5,0.3,0.2；给了就不用 --stay）：停留时间照比例抽，短 --short 5-30 秒、中 --medium 60-300 秒、长 --long 600-1200 秒（维护者 #72 2026-11-27）。
+//   --rejoin p（默认 0）：离开的人里有 p 的比例是"断线"：同一个 token 过 --rejoin-after 5-50 秒（要在 GRACE_MS 内）重连，
+//     应该拿回同一个座位和名字（分开记：重连、拿回、没拿回、耗时）；其余是真的离开，过宽限期才让出座位。
+//   每个窗口另印：每秒新连线 / 入寺 / 离开 / 重连、来过的总人数（不同的 token），服务器的占座（含暂离）、暂离、heap / external、各个表的大小（#152：要跟着现在的人数走）。
 // --scenario walk（默认），按时间顺序，总长 --minutes 分钟：
 //   前 50%  随机走动：每人平均每 5 秒选一个新目的地（不等上一段走完；没走完就改道，和真人点地面一样）
 //   接着 30% 全部挤到大殿前（每 3–8 秒换一个位置）
@@ -46,7 +50,7 @@
 //       压测程序和服务器在同一台机器上时，压测程序自己也占 CPU，结果要一起看。
 import { WebSocket } from 'ws';
 import os from 'node:os';
-import { PROTOCOL, WORLD, MOVE_PER_SEC, ACTIONS, setWorld } from '../shared/rules.js';
+import { PROTOCOL, WORLD, MOVE_PER_SEC, ACTIONS, GRACE_MS, setWorld } from '../shared/rules.js';
 import { findPath, walkable, posAt } from '../shared/room.js';
 import { decode } from '../shared/wire.js';
 
@@ -57,6 +61,20 @@ const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.prot
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
 const SCENARIO = args.scenario || 'walk';
 if (!['walk', 'accept', 'regions', 'stress', 'churn'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions、stress 或 churn`); process.exit(2); }
+const range = (v, d) => { const [a, b] = String(v || d).split('-').map(Number); if (!(a >= 0 && b >= a)) { console.error(`范围要写成 a-b：${v}`); process.exit(2); } return [a, b]; };
+const MIX = args.mix ? args.mix.split(',').map(Number) : null;
+if (MIX && !(MIX.length === 3 && MIX.every((x) => x >= 0) && MIX.some((x) => x > 0))) { console.error('--mix 要写成三个比例：短,中,长（例如 0.5,0.3,0.2）'); process.exit(2); }
+const STAYS = [range(args.short, '5-30'), range(args.medium, '60-300'), range(args.long, '600-1200')], STAY_NAMES = ['短', '中', '长'];
+const REJOIN = parseFloat(args.rejoin || '0'), REJOIN_AFTER = range(args['rejoin-after'], '5-50');
+if (!(REJOIN >= 0 && REJOIN <= 1)) { console.error('--rejoin 是 0–1 的比例'); process.exit(2); }
+if (REJOIN && REJOIN_AFTER[1] * 1000 >= GRACE_MS) { console.error(`--rejoin-after 要在宽限期（${GRACE_MS / 1000} 秒）以内`); process.exit(2); }
+// 这个人这次待多久（毫秒）、算哪一档（-1：没有 --mix，照 --stay）
+function stayPick() {
+  if (!MIX) return [rnd(0.5, 1.5) * STAY_S * 1000, -1];
+  let u = Math.random() * MIX.reduce((a, b) => a + b, 0), k = 0;
+  while (k < 2 && u >= MIX[k]) { u -= MIX[k]; k++; }
+  return [rnd(STAYS[k][0], STAYS[k][1]) * 1000, k];
+}
 const STAY_S = parseFloat(args.stay || '60'), GAP_S = parseFloat(args.gap || '5'), BURST = parseInt(args.burst || '0', 10), BURST_AT = parseFloat(args['burst-at'] || '0.5');
 const [SHARD, SHARDS] = (args.shard || '0/1').split('/').map((x) => parseInt(x, 10));
 if (!(SHARDS >= 1 && SHARD >= 0 && SHARD < SHARDS)) { console.error('--shard 要写成 i/n，例如 0/2、1/2'); process.exit(2); }
@@ -86,7 +104,9 @@ const ACTS = ['gassho', 'bow'];
 const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, none: 0, lat: [], latAll: [] });
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
 // 访客流动（churn）：enterMs 新访客从连线到入寺快照；watchMs 被拒以后到观礼快照；watchPeople 观礼快照里的人数；notFar 观礼看到的人里不是 l:1 的（不该有）
-const freshChurn = () => ({ enter: 0, leave: 0, full: 0, watch: 0, watchIn: 0, watchFull: 0, enterMs: [], watchMs: [], watchPeople: [], notFar: 0 });
+// conns 新连线（入寺、观礼、重连都算）；rejoin* 同一个 token 在宽限期内重连：试了几次、拿回同一个座位和名字的、没拿回的、耗时；stay 每档开始了几个
+const freshChurn = () => ({ enter: 0, leave: 0, full: 0, watch: 0, watchIn: 0, watchFull: 0, enterMs: [], watchMs: [], watchPeople: [], notFar: 0, conns: 0, drop: 0, rejoin: 0, rejoinSame: 0, rejoinLost: 0, rejoinMs: [], stay: [0, 0, 0] });
+let visitors = 0; // 来过的总人数（不同的 token；重连不算）
 const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, queued: 0, queueMax: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove(), churn: freshChurn() };
 const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove(), churn: freshChurn() }); // 每个报告窗口的计数
 let win = newWindow();
@@ -116,7 +136,7 @@ class Bot {
   constructor(i) { this.i = i; this.r = SHARDS > 1 ? Math.floor(i / SHARDS) : i; this.bowedAt = new Map(); this.token = ('load' + i + 'x'.repeat(24)).slice(0, 24); this.ip = `10.${(i >> 8) & 255}.${i & 255}.${1 + (i % 200)}`; this.people = new Map(); this.walkGen = 0; this.moveWait = null; }
   connect() {
     return new Promise((resolve) => {
-      const ws = (this.ws = new WebSocket(URL_WS, { headers: { 'X-Forwarded-For': this.ip } }));
+      const ws = (this.ws = new WebSocket(URL_WS, { headers: { 'X-Forwarded-For': this.ip } })); count((s) => s.churn.conns++);
       this.ready = false; this.gotBye = false; this.closing = false; this.queued = false;
       let settled = false;
       const finish = (ok) => { if (settled) return; settled = true; clearTimeout(timer); resolve(ok); };
@@ -270,7 +290,7 @@ class Bot {
     this.token = ('ch' + this.i + 'g' + this.gen + 'x'.repeat(24)).slice(0, 24); this.ip = `10.${(j >> 16) & 255}.${(j >> 8) & 255}.${j & 255}`;
     // 旧身份的 byPerson 等它的请求都结算完（ACK_MS）再拿掉：长时间流动，表不会一直长（#176 ChatGPT）；晚到的事件照样认得出是这个进程的
     const old = this.me; if (old) setTimeout(() => { if (byPerson.get(old) === this) byPerson.delete(old); }, ACK_MS + 1000).unref();
-    this.me = null; this.people.clear();
+    this.me = null; this.people.clear(); visitors++;
   }
   // churn：进来（满了就观礼，有空位就入寺）、待一阵、离开、换一个新访客，直到 until
   async churnLife(until) {
@@ -287,10 +307,27 @@ class Bot {
         }
       }
       first = false;
-      const end = Math.min(until, Date.now() + rnd(0.5, 1.5) * STAY_S * 1000);
+      const [ms, k] = stayPick(); if (k >= 0) count((s) => s.churn.stay[k]++);
+      let end = Math.min(until, Date.now() + ms);
       if (this.ready || this.watching) {
         while (this.watching && Date.now() < end) await sleep(500); // 观礼：等空位（watch 消息来了自己按入寺）
-        if (this.ready) { await this.life(end); count((s) => s.churn.leave++); }
+        if (this.ready) {
+          await this.life(end);
+          // 断线（--rejoin）：同一个 token 在宽限期内回来，应该拿回同一个座位和名字；之后照原来剩下的时间待完
+          while (this.ready && REJOIN > 0 && Date.now() < until && Math.random() < REJOIN) {
+            const was = { me: this.me, seat: this.seat, name: this.name };
+            count((s) => s.churn.drop++);
+            this.closing = true; this.unsee(); this.ws?.close(); this.ready = false;
+            await sleep(rnd(REJOIN_AFTER[0], REJOIN_AFTER[1]) * 1000);
+            if (Date.now() >= until) break;
+            const t = Date.now(); await this.connect();
+            if (!this.ready) { count((s) => s.churn.rejoinLost++); break; }
+            const same = this.me === was.me && this.seat === was.seat && this.name === was.name;
+            count((s) => { s.churn.rejoin++; s.churn.rejoinMs.push(Date.now() - t); if (same) s.churn.rejoinSame++; else s.churn.rejoinLost++; });
+            end = Math.min(until, Date.now() + stayPick()[0]); await this.life(end);
+          }
+          if (this.ready) count((s) => s.churn.leave++);
+        }
         this.closing = true; this.wantEnter = false; this.unsee(); this.ws?.close(); this.ready = false; this.watching = false;
       } else await sleep(1000); // 连不上（超时、错误）：等一下换一个人再试
       await sleep(rnd(0, GAP_S * 1000));
@@ -329,7 +366,12 @@ function fmtAct(a, w) {
     `应收（估计）${s.expect} 送达 ${s.got} 缺 ${s.miss} 多 ${s.extra} 太晚 ${s.late}；应收交集延迟 p50 ${pct(s.lat, 50)} / p99 ${pct(s.lat, 99)} ms` +
     (s.none ? `；附近没有可鞠躬的人 ${s.none}` : '');
 }
-const fmtChurn = (c, h, watching) => `流动：入寺 ${c.enter} 离开 ${c.leave} 满了被拒 ${c.full} 开始观礼 ${c.watch} 观礼后入寺 ${c.watchIn} 按入寺还是满 ${c.watchFull}；` +
+const rate = (n, sec) => (sec ? `${(n / sec).toFixed(1)}/s` : `${n}`);
+const fmtSizes = (h) => h?.sizes ? `表 ${Object.entries(h.sizes).filter(([k]) => k !== 'interest').map(([k, v]) => `${k} ${v}`).join(' ')} interest ${Object.entries(h.sizes.interest).map(([k, v]) => `${k} ${v}`).join(' ')}` : '';
+const fmtChurn = (c, h, watching, sec = 0) => `流动：新连线 ${rate(c.conns, sec)} 入寺 ${rate(c.enter, sec)} 离开 ${rate(c.leave, sec)} 满了被拒 ${c.full} 开始观礼 ${c.watch} 观礼后入寺 ${c.watchIn} 按入寺还是满 ${c.watchFull}；` +
+  (MIX ? `停留 短 ${c.stay[0]} 中 ${c.stay[1]} 长 ${c.stay[2]}；` : '') +
+  (REJOIN ? `断线 ${c.drop} 重连 ${rate(c.rejoin, sec)} 拿回原座位 ${c.rejoinSame} 没拿回 ${c.rejoinLost} 重连耗时 p50 ${pct(c.rejoinMs, 50)} / p99 ${pct(c.rejoinMs, 99)} ms；` : '') +
+  `来过 ${visitors} 人（这个进程）；服务器 占座 ${h?.people ?? '?'}（暂离 ${h ? h.people - h.present : '?'}）heap ${h?.memMB?.heap ?? '?'} / external ${h?.memMB?.external ?? '?'} MB；` +
   `入寺耗时 p50 ${pct(c.enterMs, 50)} / p99 ${pct(c.enterMs, 99)} ms，观礼快照 p50 ${pct(c.watchMs, 50)} / p99 ${pct(c.watchMs, 99)} ms；` +
   `观礼的人看到 中位 ${pct(c.watchPeople, 50)} / 最多 ${c.watchPeople.length ? Math.max(...c.watchPeople) : 'N/A'} 人，不是 l:1 的 ${c.notFar}；` +
   `这个进程观礼中 ${watching}；服务器 在场 ${h?.present ?? '?'} 观礼 ${h?.watchers ?? '?'} 排队 ${h?.queue ?? '?'}`;
@@ -376,7 +418,7 @@ async function main() {
   if (SCENARIO === 'walk') setTimeout(() => { phase = 'hall'; console.log('—— 场景：全部挤到大殿前'); }, total * 0.5);
   else if (SCENARIO === 'regions') console.log('—— 场景：六成在大殿、两成在讲堂（不动），两成在外面随机走动（#75）');
   else if (SCENARIO === 'stress') console.log('—— 场景：极限测试，一半在大殿不动、一半走动；每 30 秒全体真的鞠躬（第 3 轮一半）');
-  else if (SCENARIO === 'churn') console.log(`—— 场景：访客流动，每人待约 ${STAY_S} 秒（0.5–1.5 倍）就离开、换新的人；满了就观礼、有空位就入寺${BURST ? `；${Math.round(BURST_AT * 100)}% 时另外 ${BURST} 人同时到` : ''}`);
+  else if (SCENARIO === 'churn') console.log(`—— 场景：访客流动，${MIX ? `停留 短 ${STAYS[0].join('–')} / 中 ${STAYS[1].join('–')} / 长 ${STAYS[2].join('–')} 秒，比例 ${MIX.join(':')}` : `每人待约 ${STAY_S} 秒（0.5–1.5 倍）`}就离开、换新的人${REJOIN ? `；${Math.round(REJOIN * 100)}% 断线后 ${REJOIN_AFTER.join('–')} 秒用同一个 token 重连` : ''}；满了就观礼、有空位就入寺${BURST ? `；${Math.round(BURST_AT * 100)}% 时另外 ${BURST} 人同时到` : ''}`);
   else console.log('—— 场景：一半的人在大殿里不动，另一半随机走动（ARCHITECTURE §11）');
 
   let lastBytes = 0, lastT = Date.now();
@@ -393,7 +435,8 @@ async function main() {
       (() => { const n = [0, 0, 0]; let k = 0; for (const b of bots) { if (!b.ready) continue; k++; for (const [id, p] of b.people) if (id !== b.me) n[p.l || 0]++; } return `看得到（每人平均）近 ${(n[0] / Math.max(1, k)).toFixed(1)} / 远 ${(n[1] / Math.max(1, k)).toFixed(1)} / 更远 ${(n[2] / Math.max(1, k)).toFixed(1)} 人`; })(), // #137：三层各几个
       h?.kinds ? `按类型（每人）${Object.entries(h.kinds).slice(0, 6).map(([k, v]) => `${k} ${(v.bytesPerSec / 1024 / Math.max(1, online)).toFixed(2)}`).join(' ')} KB/s；估计线上 ${(h.wireEstBytesPerSec / 1024 / Math.max(1, online)).toFixed(2)} KB/s` : '',
       h?.timings ? '耗时 ' + Object.entries(h.timings).map(([k, t]) => `${k} ${t.n}次 p50 ${t.p50} p99 ${t.p99} max ${t.max} 计 ${Math.round(t.totalMs)}ms`).join('；') : '',
-      SCENARIO === 'churn' ? fmtChurn(w.churn, h, watching) : '',
+      SCENARIO === 'churn' ? fmtChurn(w.churn, h, watching, sec) : '',
+      SCENARIO === 'churn' ? fmtSizes(h) : '',
       fmtMove(w.move, sec),
       ...ACTS.map((a) => fmtAct(a, w)),
     ].join(' | '));
@@ -442,7 +485,9 @@ async function finishChurn(report, bowFirst, bow, all) {
   clearInterval(report);
   for (const r of reqs.values()) settle(r);
   console.log('—— 全程合计');
-  console.log('  ' + fmtChurn(stats.churn, await health(), all.filter((b) => b.watching).length));
+  const hEnd = await health();
+  console.log('  ' + fmtChurn(stats.churn, hEnd, all.filter((b) => b.watching).length));
+  console.log('  ' + fmtSizes(hEnd));
   for (const a of ACTS) console.log('  ' + fmtAct(a, stats));
   console.log('  ' + fmtMove(stats.move));
   console.log(`  断开原因（bye）：${JSON.stringify(stats.byes)}  没有 bye 的意外断线：${stats.closes}  连线错误：${stats.errors}  连线超时：${stats.timeouts}`);
@@ -452,6 +497,7 @@ async function finishChurn(report, bowFirst, bow, all) {
   if (stats.errors) bad.push(`${stats.errors} 次连线错误`);
   if (stats.timeouts) bad.push(`${stats.timeouts} 次连线超时`);
   if (stats.churn.notFar) bad.push(`观礼的人看到 ${stats.churn.notFar} 个不是 l:1 的人`);
+  if (stats.churn.rejoinLost) bad.push(`${stats.churn.rejoinLost} 次宽限期内重连没拿回原座位`);
   console.log(bad.length ? `数据不完整：${bad.join('；')}（退出码 1）` : '数据完整（退出码 0；不表示通过验收）');
   for (const b of all) { b.closing = true; b.ws?.close(); }
   setTimeout(() => process.exit(bad.length ? 1 : 0), 500);

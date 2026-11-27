@@ -224,7 +224,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback } })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback }, sizes: sizes() })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -288,6 +288,9 @@ export function start(opts = {}) {
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
+  // 各个表有多大（#72 访客流动、#152）：要跟着"现在的人数"走，不能跟着"来过的总人数"一直长
+  const sizes = () => ({ people: room.people.size, byToken: room.byToken.size, bows: room.bows.size, conns: conns.size, ipCount: ipCount.size, ipPeople: ipPeople.size, personIp: personIp.size, watchList: watchList.size,
+    interest: Object.fromEntries(['sets', 'watchers', 'pins', 'pos', 'hashes', 'prev', 'stamp', 'reach', 'rg', 'atDoor'].map((k) => [k, interest[k]?.size ?? null])) });
   const toAll = (rec, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, rec); n++; } for (const c of watchers) { outbox.push(c, rec); n++; } if (n) metrics.kind(kind, rec.length, n); }; // 观礼的人也听得到钟声、看得到人数和供奉
   // join 带层（#137）：0 近处不写，1 远处、2 更远写 l；换层用 tier（画面、压测程序都知道这个人现在在哪一层）
   const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p), l } : { t: 'ev', a: 'join', p: room.pub(p) });
