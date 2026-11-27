@@ -127,7 +127,7 @@ function loadFiles() {
   for (const [url, rel] of Object.entries(ROUTES)) {
     const body = fs.readFileSync(path.join(ROOT, rel));
     const tag = crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16);
-    const gz = body.length > 1024 && !/\.(webp|jpg)$/.test(rel) ? zlib.gzipSync(body, { level: 9 }) : null;
+    const gz = body.length > 1024 && !/\.(webp|jpg|png)$/.test(rel) ? zlib.gzipSync(body, { level: 9 }) : null;
     files[url] = { body, type: TYPES[path.extname(rel)], etag: `"${tag}"`, gz: gz && gz.length < body.length ? gz : null, gzEtag: `"${tag}-gz"` };
   }
   const {version,worlds,assets}=loadGeometryArchive(ROOT);
