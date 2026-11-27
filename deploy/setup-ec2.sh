@@ -135,9 +135,56 @@ limit_conn_zone $binary_remote_addr zone=js_conn:10m;
 limit_req_zone  $binary_remote_addr zone=js_req:10m rate=10r/s;
 EOF
 if [ -n "$CLOUDFLARE" ]; then
-  { echo "# Cloudflare 代理：用 CF-Connecting-IP 当作访客真实 IP（安装时下载的最新 IP 段）"
-    for ip in $(curl -fsS https://www.cloudflare.com/ips-v4) $(curl -fsS https://www.cloudflare.com/ips-v6); do echo "set_real_ip_from $ip;"; done
-    echo "real_ip_header CF-Connecting-IP;"; } > /etc/nginx/conf.d/jingshan-cloudflare.conf
+  # 两份官方列表都下载并验证成功后，才替换现有的 real-IP 信任配置。
+  (
+    set -euo pipefail
+    cf_conf=/etc/nginx/conf.d/jingshan-cloudflare.conf
+    cf_tmp=$(mktemp -d /etc/nginx/conf.d/.jingshan-cf.XXXXXX)
+    trap 'rm -rf -- "$cf_tmp"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    curl -fsS --connect-timeout 5 --max-time 20 --max-filesize 65536 https://www.cloudflare.com/ips-v4 -o "$cf_tmp/v4"
+    curl -fsS --connect-timeout 5 --max-time 20 --max-filesize 65536 https://www.cloudflare.com/ips-v6 -o "$cf_tmp/v6"
+    python3 - "$cf_tmp" <<'PY'
+import ipaddress
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+networks = []
+for family in (4, 6):
+    path = root / f'v{family}'
+    if not 0 < path.stat().st_size <= 65536:
+        raise SystemExit(f'Cloudflare IPv{family} 列表为空或过大')
+    lines = path.read_text(encoding='ascii').splitlines()
+    family_nets = set()
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            if '/' not in line:
+                raise ValueError('缺少 CIDR 前缀')
+            net = ipaddress.ip_network(line, strict=True)
+            if (net.version != family or not net.is_global or net.prefixlen == 0
+                    or net.is_multicast or net.is_link_local or net.is_reserved):
+                raise ValueError('地址类型或范围不合法')
+        except ValueError as exc:
+            raise SystemExit(f'Cloudflare IPv{family} 列表校验失败：{exc}')
+        family_nets.add(net)
+    if not family_nets:
+        raise SystemExit(f'Cloudflare IPv{family} 列表没有有效网段')
+    networks.extend(sorted(family_nets))
+with (root / 'candidate').open('w', encoding='ascii') as out:
+    out.write('# Cloudflare official IP ranges\n')
+    for net in networks:
+        out.write(f'set_real_ip_from {net};\n')
+    out.write('real_ip_header CF-Connecting-IP;\n')
+PY
+    chmod 644 "$cf_tmp/candidate"
+    mv -fT "$cf_tmp/candidate" "$cf_conf"
+  )
 else rm -f /etc/nginx/conf.d/jingshan-cloudflare.conf; fi
 
 LOCATIONS='
