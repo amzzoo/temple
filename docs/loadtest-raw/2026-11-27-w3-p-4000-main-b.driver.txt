@@ -1,0 +1,5 @@
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":84.8,"heap":9.3},"ok":true,"protocol":18
+0.31 0.43 0.28 1/169 2273
+gen-done
+dev-stopped
+p-4000-main-b-dev-mem.txt p-4000-main-b-dev-vmstat.txt p-4000-main-b-gen-mpstat.txt p-4000-main-b-gen-net.txt p-4000-main-b-gen-vmstat.txt p-4000-main-b-health.json p-4000-main-b-s0.txt p-4000-main-b-s1.txt p-4000-main-b-s2.txt p-4000-main-b-s3.txt p-4000-main-b-server.log 

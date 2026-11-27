@@ -62,6 +62,24 @@ test('线上格式：测试向量（服务器、浏览器、压测程序共用 s
   // JSON：类型 0、u32 长度、UTF-8
   assert.equal(hex(jsonRecord('{"t":"pong"}')), '00' + '0000000c' + Buffer.from('{"t":"pong"}').toString('hex'));
   assert.equal(REC.MOVE, 1);
+  // crowd（#116，PROTOCOL 19）：类型 6、格子 200 公分、旗标（小格式 2）、2 格、每格 i8 cx、i8 cz、u8 n、u8 a
+  assert.equal(hex(record({ t: 'crowd', s: 2, c: [[1, -2, 3, 1], [-128, 127, 255, 0]] })), '06' + '00c8' + '02' + '0002' + '01fe0301' + '807fff00');
+  // 放不进小格式（cx 200、n 300）：每格 i16、i16、u16、u16；full 是旗标 1
+  assert.equal(hex(record({ t: 'crowd', s: 1.5, full: true, c: [[200, -3, 300, 2]] })), '06' + '0096' + '01' + '0001' + '00c8fffd012c0002');
+  assert.equal(hex(record({ t: 'crowd', s: 2, full: true, c: [] })), '06' + '00c8' + '03' + '0000');
+});
+
+test('线上格式：远处人群用紧凑的记录 6，拆开和原来一样；放不进的照 JSON（#116）', () => {
+  const ok = [{ t: 'crowd', s: 2, c: [[0, 0, 1, 0], [-40, 33, 12, 5]] }, { t: 'crowd', s: 2.5, full: true, c: [[1000, -1000, 9000, 9000]] }, { t: 'crowd', s: 2, full: true, c: [] }];
+  for (const o of ok) { const r = record(o); assert.equal(r[0], REC.CROWD); assert.deepEqual(decode(r), [o]); }
+  const big = { t: 'crowd', s: 2, c: Array.from({ length: 500 }, (_, i) => [i % 50 - 25, Math.floor(i / 50) - 5, 1 + (i % 7), i % 3]) };
+  assert.ok(record(big).length < JSON.stringify(big).length / 2.5, `500 格：${record(big).length} 字节，JSON ${JSON.stringify(big).length}`);
+  assert.deepEqual(decode(record(big)), [big]);
+  for (const o of [{ t: 'crowd', s: 2, c: [[0.5, 0, 1, 0]] }, { t: 'crowd', s: 2, c: [[0, 0, -1, 0]] }, { t: 'crowd', s: 2, full: false, c: [] }, { t: 'crowd', s: 0.001, c: [] }, { t: 'crowd', s: 2, c: [[0, 0, 1]] }, { t: 'crowd', s: 2, c: [], x: 1 }]) {
+    const r = record(o); assert.equal(r[0], REC.JSON, JSON.stringify(o) + '：照 JSON'); assert.deepEqual(decode(r), [o]);
+  }
+  const r = record(ok[1]); assert.deepEqual(decode(r.subarray(0, r.length - 1)), [], '截断的丢掉');
+  assert.deepEqual(decode(concat([record(ok[0]), record({ t: 'ev', a: 'leave', id: 'ab' })])), [ok[0], { t: 'ev', a: 'leave', id: 'ab' }], '后面的记录照样拆得开');
 });
 
 test('线上格式：拆开后和原来的对象完全一样；放不进紧凑格式的用 JSON，意思不变', () => {

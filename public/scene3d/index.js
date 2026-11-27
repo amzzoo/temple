@@ -15,8 +15,9 @@ import { createCrowd } from './crowd.js';
 import { MODELS } from './temple.js';
 import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
-import { DISTANT_MIST, environmentAt } from './environment.js';
+import { DISTANT_MIST, MIST_OFF, environmentAt, mistAt } from './environment.js';
 import { createRain } from './weather.js';
+import { createClouds } from './clouds.js';
 import { createLectureStage } from './lecture.js';
 import { createSunShadows, createTempleLights } from './lighting.js';
 
@@ -37,7 +38,12 @@ const COL = {
 
 export function createScene3D(cv, opts) {
   const initAt = performance.now();
-  const timings = [], intervals=[];
+  const timings = [], intervals=[], rafIntervals=[], submissions=[];
+  let longTasks=null;
+  if(globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
+    longTasks=0;
+    new PerformanceObserver(list=>{longTasks+=list.getEntries().length;}).observe({type:'longtask'});
+  }
   const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected,
     onFirstFrame, onLoad } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
@@ -76,23 +82,26 @@ export function createScene3D(cv, opts) {
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color })); m.position.y = y; return m;
   };
   // 外围地面延伸到雾的尽头。纯色平面随镜头移动，可覆盖不同院落数的地图。
-  const outsideSize = camera.far * 4;
+  const outsideSize = (MIST_OFF[1] + 20) * 2.5; // 雾的档位（#74）调远或关掉时镜头看得更远，平面也要够大
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(outsideSize, outsideSize), new THREE.MeshLambertMaterial({ color: COL.outside }));
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
   const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
   const effects = createEffects(scene, WORLD, mobile,
-    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad); // 每个障碍画在它的占地上
+    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad,texture=>renderer.initTexture(texture)); // 每个障碍画在它的占地上
+  const clouds = createClouds(scene);
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
-  let lastSkyH = -1, lastWeather = null, palette;
+  let lastSkyH = -1, lastWeather = null, lastMist = null, palette;
   function applySky(h) {
     const w = weather();
-    if (Math.abs(h - lastSkyH) < 0.002 && w === lastWeather) return;
-    lastSkyH = h; lastWeather = w; // 时间约 7 秒变一次，切换天气立即生效
+    const mist = effects.mist;
+    if (Math.abs(h - lastSkyH) < 0.002 && w === lastWeather && mist === lastMist) return;
+    lastSkyH = h; lastWeather = w; lastMist = mist; // 时间约 7 秒变一次，切换天气、雾的档位立即生效
     const k = palette = environmentAt(h, w), d = sunDir(h);
     scene.background.setHex(k.sky); scene.fog.color.setHex(k.fog);
-    scene.fog.near = k.fogNear; scene.fog.far = k.fogFar;
+    [scene.fog.near, scene.fog.far] = mistAt(k, w, mist);
+    if (camera.far !== scene.fog.far + 20) { camera.far = scene.fog.far + 20; camera.updateProjectionMatrix(); } // 雾的尽头再远一点才裁掉，看不到切口
     hemi.color.setHex(k.hemiSky); hemi.groundColor.setHex(k.hemiGround); hemi.intensity = k.hemi;
     sun.color.setHex(k.sun); sun.intensity = k.sunI; sunShadows.setDirection(d.x,d.y,d.z);
     effects.temple.glow.color.setHex(mix(0x8a6a3c, 0xffd884, k.glow)); // 白天是灯罩的颜色，晚上亮起来
@@ -207,7 +216,11 @@ export function createScene3D(cv, opts) {
 
   // ---------- 每一帧 ----------
   function update(tms) {
-    people.configure(effects.monkAppearance);
+    const selectedDpr=effects.pixelRatio;
+    const nativeDpr=devicePixelRatio||1;
+    const dpr=selectedDpr===0?nativeDpr:selectedDpr??Math.min(nativeDpr,lowPower?1:1.5);
+    if(dpr!==renderer.getPixelRatio())renderer.setPixelRatio(dpr);
+    people.configure(effects.monkAppearance, effects.monkModelOn,effects.monkLod);
     if(meBody.material.flatShading!==people.flatShading){
       meBody.material.flatShading=people.flatShading;
       meBody.material.needsUpdate=true;
@@ -224,7 +237,6 @@ export function createScene3D(cv, opts) {
       let d = faceYaw - me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.rotation.y += d * 0.25;
       focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
     } else me.visible = false;
-    people.update(Date.now(), tms);
     crowd.update(Date.now(), tms, effects.crowdOn);
     lectureStage.update(tms);
     // 目标框跟着选中的人（他离开、或看不到大家时就收起来）
@@ -233,8 +245,8 @@ export function createScene3D(cv, opts) {
     if (sq) { const c2 = posAt(sq, Date.now()); selRing.position.set(c2.x, 0.035, c2.z); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
     if (hour) applySky(hour());
-    sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25));
-    templeLights.update(focus,palette?.glow??0,live ? S.offerings?.lamp?.length??0 : 0,effects.lampOptions);
+    sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25),effects.shadowResolution);
+    templeLights.update(focus,palette?.glow??0,live ? S.offerings?.lamp?.length??0 : 0,effects.lampOptions,effects.lampShadows);
     rain.update(tms, focus, palette?.rainOpacity || 0);
     const age = (tms - markerT) / 900; marker.material.opacity = age < 1 ? 0.8 * (1 - age) : 0;
     for (const a of [...arcs]) { // 鞠躬的弧线：慢慢淡掉
@@ -243,9 +255,15 @@ export function createScene3D(cv, opts) {
       a.line.material.opacity = 0.9 * (1 - k);
     }
     placeCamera();
+    clouds.update(effects.clouds,palette,camera.position,lastWeather);
     camera.updateMatrixWorld();
     wallView.screenH=H*renderer.getPixelRatio();
+    wallView.sunShadows=sunShadows.active();
     wallView.frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    people.update(Date.now(),tms,{p:S.people.get(S.me),group:me,body:meBody},{
+      camera,frustum:wallView.frustum,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),
+      brightness:1-.45*(palette?.glow??0),
+    });
     const shadowPositions=live?[...S.people.values()].filter(p=>!p.leaving&&!p.away).map(p=>posAt(p,Date.now())):[];
     effects.update(camera.position,shadowPositions,focus,wallView);
   }
@@ -253,10 +271,13 @@ export function createScene3D(cv, opts) {
   function frame(tms) {
     requestAnimationFrame(frame);
     const frameGap=tms-lastRAF;
+    if(lastRAF&&!document.hidden&&frameGap<1000){rafIntervals.push(frameGap);if(rafIntervals.length>60)rafIntervals.shift();}
     lastRAF=tms;
     if (tms - last < 1000 / fps() - 2) return;
     const interval=tms-last;
-    last = tms; const started = performance.now(); update(tms); renderer.render(scene, camera);
+    last = tms; const started = performance.now(); update(tms);
+    const submitStart=performance.now();renderer.render(scene, camera);
+    submissions.push(performance.now()-submitStart);if(submissions.length>60)submissions.shift();
     timings.push(performance.now()-started);if(timings.length>240)timings.shift();
     if(firstFrame){firstFrame=false;onFirstFrame?.();}
     else if(!document.hidden){
@@ -297,14 +318,21 @@ export function createScene3D(cv, opts) {
 
   return {
     FX, three: true, effects,
+    prewarm:()=>renderer.compileAsync(scene,camera),
     performance(){
       if(!intervals.length)return null;
       const sorted=[...intervals].sort((a,b)=>a-b);
       return {
         fps:1000*sorted.length/sorted.reduce((a,b)=>a+b,0),
+        raf:rafIntervals.length?1000*rafIntervals.length/rafIntervals.reduce((a,b)=>a+b,0):0,
+        cpu:submissions.reduce((a,b)=>a+b,0)/submissions.length,
         p95:sorted[Math.ceil(sorted.length*.95)-1],
         max:sorted.at(-1),
         calls:renderer.info.render.calls,
+        triangles:renderer.info.render.triangles,
+        geometries:renderer.info.memory.geometries,
+        textures:renderer.info.memory.textures,
+        longTasks,
       };
     },
     setLecture: (frame) => lectureStage.setFrame(frame),
@@ -316,6 +344,6 @@ export function createScene3D(cv, opts) {
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
     camYaw: () => cam.yaw, // WASD 走路用：前后左右照镜头的方向
-    debug: { stats: () => ({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings]}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), crowd: () => crowd.count, seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { stats: () => ({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings],clouds:clouds.count(),sunShadow:sunShadows.active(),shadowResolution:sunShadows.resolution(),lampShadow:templeLights.shadowActive()}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), crowd: () => crowd.count, monkLod: () => ({vat:people.vat.count,atlas:people.impostors.count,atlasState:people.impostors.state}), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

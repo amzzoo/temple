@@ -137,7 +137,16 @@ grep -q '^worker_rlimit_nofile' /etc/nginx/nginx.conf || sed -i 's/^worker_proce
 cat > /etc/nginx/conf.d/jingshan-http.conf <<'EOF'
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
 limit_conn_zone $binary_remote_addr zone=js_conn:10m;
-limit_req_zone  $binary_remote_addr zone=js_req:10m rate=10r/s;
+# Static module/texture/model bursts must not share the page/API request budget.
+# Empty limit_req keys are not counted; both zones stay bounded.
+map $uri $js_asset {
+    default 0;
+    ~*\.(?:js|mjs|css|webp|png|jpe?g|gif|svg|ico|avif|woff2?|glb|gltf|bin|ktx2|wasm)$ 1;
+}
+map $js_asset $js_dynamic_key { 0 $binary_remote_addr; 1 ""; }
+map $js_asset $js_asset_key { 0 ""; 1 $binary_remote_addr; }
+limit_req_zone $js_dynamic_key zone=js_dynamic:10m rate=10r/s;
+limit_req_zone $js_asset_key zone=js_asset:10m rate=100r/s;
 EOF
 if [ -n "$CLOUDFLARE" ]; then
   { echo "# Cloudflare 代理：用 CF-Connecting-IP 当作访客真实 IP（安装时下载的最新 IP 段）"
@@ -160,7 +169,9 @@ LOCATIONS='
     }
     location = /health { return 404; }
     location / {
-        limit_req zone=js_req burst=40 nodelay;
+        limit_req_status 429;
+        limit_req zone=js_dynamic burst=40 nodelay;
+        limit_req zone=js_asset burst=300 nodelay;
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;

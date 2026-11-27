@@ -11,10 +11,12 @@
 //       4 动作   动作名（u8 长度 + ASCII）+ by（id）+ f64 t0 + u8 旗标（1 有 to、2 back）+ [to（id）]
 //                → {t:'ev', a, by, t0} 或 {t:'ev', a, by, t0, to, back}（合掌、鞠躬、礼拜……，#72 第十一次：1,000 人同时鞠躬那一秒约 7 万笔）
 //       5 tier   id + u8 层                                       → {t:'ev', a:'tier', id, l}（看得到的人换了层，#137）
+//       6 crowd  u16 格子大小（公分）+ u8 旗标（1 full、2 小格式）+ u16 几格 + 每格（小格式 i8 cx、i8 cz、u8 n、u8 a；否则 i16、i16、u16、u16）
+//                → {t:'crowd', s, c: [[cx, cz, n, a], …][, full: true]}（远处人群 #116，PROTOCOL 19：原来每格 JSON 约 13 字节，小格式 4 字节）
 //     id = u8 长度 + ASCII；坐标是公分（规则本来就只到公分：room.js 的 r2），所以拆开后和 JSON 的数字完全一样。
 //     放不进紧凑格式的（例如 join 带着进行中的动作 act、数字超出范围、多了别的栏位）就用 0 JSON，意思不变。
 // 为什么：1,000 人时 join、leave、move 占了下行的八成（docs/loadtest.md 第六次）。一条 move 的 JSON 约 58 字节，这里 18 字节。
-export const REC = { JSON: 0, MOVE: 1, JOIN: 2, LEAVE: 3, ACT: 4, TIER: 5 };
+export const REC = { JSON: 0, MOVE: 1, JOIN: 2, LEAVE: 3, ACT: 4, TIER: 5, CROWD: 6 };
 const enc = new TextEncoder(), dec = new TextDecoder();
 const I32 = 2 ** 31 - 1;
 const cm = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.round(v * 100) / 100 === v && Math.abs(v * 100) <= I32 ? Math.round(v * 100) : null);
@@ -35,7 +37,29 @@ export function jsonRecord(text) {
 }
 
 // 一个消息对象 → 一笔记录（能紧凑就紧凑，否则 JSON）。text：已经序列化好的 JSON（有的话就不用再 stringify）
+// 远处人群（#116）：每格 [cx, cz, n, a] 都是整数；都放得进 i8 / u8 就用小格式
+function crowdRecord(o) {
+  if (!(keysAre(o, ['t', 's', 'c']) || (keysAre(o, ['t', 's', 'c', 'full']) && o.full === true)) || !Array.isArray(o.c) || o.c.length > 65535) return null;
+  const s = cm(o.s); if (s === null || s < 1 || s > 65535) return null;
+  const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  let small = true;
+  for (const c of o.c) {
+    if (!Array.isArray(c) || c.length !== 4 || !int(c[0], -32768, 32767) || !int(c[1], -32768, 32767) || !int(c[2], 0, 65535) || !int(c[3], 0, 65535)) return null;
+    if (!(int(c[0], -128, 127) && int(c[1], -128, 127) && c[2] <= 255 && c[3] <= 255)) small = false;
+  }
+  const per = small ? 4 : 8, r = new Uint8Array(6 + per * o.c.length), v = new DataView(r.buffer);
+  r[0] = REC.CROWD; v.setUint16(1, s); r[3] = (o.full ? 1 : 0) | (small ? 2 : 0); v.setUint16(4, o.c.length);
+  let at = 6;
+  for (const c of o.c) {
+    if (small) { v.setInt8(at, c[0]); v.setInt8(at + 1, c[1]); r[at + 2] = c[2]; r[at + 3] = c[3]; }
+    else { v.setInt16(at, c[0]); v.setInt16(at + 2, c[1]); v.setUint16(at + 4, c[2]); v.setUint16(at + 6, c[3]); }
+    at += per;
+  }
+  return r;
+}
+
 export function record(o, text) {
+  if (o && o.t === 'crowd') { const r = crowdRecord(o); if (r) return r; }
   if (o && o.t === 'ev') {
     if (o.a === 'move' && keysAre(o, ['t', 'a', 'id', 'x', 'z'])) {
       const id = idBytes(o.id), x = cm(o.x), z = cm(o.z);
@@ -122,6 +146,14 @@ export function decode(data, binary = typeof data !== 'string') {
         const ev = { t: 'ev', a: 'join', p: { id: i, seat: v.getUint16(at), color: b[at + 2], n: v.getUint16(at + 3), sitting: !!(f & 1), away: !!(f & 2), x: c(0), z: c(1), dx: c(2), dz: c(3) } };
         if ((f >> 2) & 3) ev.l = (f >> 2) & 3;
         out.push(ev); at += 22;
+      } else if (t === REC.CROWD) {
+        if (at + 6 > b.length) break;
+        const f = b[at + 3], n = v.getUint16(at + 4), small = !!(f & 2), per = small ? 4 : 8;
+        if (at + 6 + per * n > b.length) break;
+        const c = new Array(n); let p = at + 6;
+        for (let i = 0; i < n; i++, p += per) c[i] = small ? [v.getInt8(p), v.getInt8(p + 1), b[p + 2], b[p + 3]] : [v.getInt16(p), v.getInt16(p + 2), v.getUint16(p + 4), v.getUint16(p + 6)];
+        const m = { t: 'crowd', s: v.getUint16(at + 1) / 100, c }; if (f & 1) m.full = true;
+        out.push(m); at = p;
       } else if (t === REC.TIER) {
         const i = id(); if (at + 1 > b.length) break;
         out.push({ t: 'ev', a: 'tier', id: i, l: b[at] }); at += 1;
