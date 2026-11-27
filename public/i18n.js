@@ -188,7 +188,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "monkSmooth", "geometryStream"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth"];
 const effectWords={
   "zh": [
     "画面效果",

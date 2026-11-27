@@ -136,3 +136,15 @@ test('文案里没有可执行的 HTML（只允许 <br>）', () => {
     }
   }
 });
+
+test('画面效果词条和开关对得上（#142 评审：建筑渐进载入、人物曲面平滑曾经互换）', () => {
+  const expect = {
+    zh: { monkSmooth: '人物曲面平滑', geometryStream: '建筑渐进加载', treeCards: '树木贴图' },
+    en: { monkSmooth: 'Smooth character surfaces', geometryStream: 'Progressive buildings', treeCards: 'Tree textures' },
+  };
+  for (const [lang, words] of Object.entries(expect))
+    for (const [key, text] of Object.entries(words)) assert.equal(I18N[lang]['fx_' + key], text, `${lang} fx_${key}`);
+  // 每种语言的效果词条数和 zh 一样，没有错位
+  const n = Object.keys(I18N.zh).filter(k => k.startsWith('fx_')).length;
+  for (const lang of Object.keys(I18N)) assert.equal(Object.keys(I18N[lang]).filter(k => k.startsWith('fx_') && I18N[lang][k] !== undefined).length, n, lang);
+});
