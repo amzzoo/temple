@@ -149,7 +149,7 @@ export function start(opts = {}) {
   const eff = effective(settingsStore.load() || {});
   const saved = eff.saved;   // 真的会用的存档值（兴趣范围关系不对时整组不用，#50）
   if (Object.keys(eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(eff.problems)}`);
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX' };
   const source = {}, cfg = {}, base = {}; // base：没存在后台时会是多少（环境变量或默认值），后台检查关系用
   for (const s of SETTINGS) {
     const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
@@ -161,7 +161,7 @@ export function start(opts = {}) {
   }
   // 后台的值和环境变量合起来之后，兴趣范围的关系也要对；不对就这一组用默认值（#50）
   if (!nearOk(cfg)) {
-    eff.problems['near.*'] = `合起来不对（k ${cfg['near.k']}、exit ${cfg['near.exit']}、max ${cfg['near.max']}），这一组用默认值`;
+    eff.problems['near.*'] = `合起来不对（k ${cfg['near.k']}、exit ${cfg['near.exit']}、max ${cfg['near.max']}、far ${cfg['near.far']}、dist ${cfg['near.dist1M']} / ${cfg['near.dist2M']} 米），这一组用默认值`;
     console.error(`[设定] 兴趣范围${eff.problems['near.*']}`);
     for (const k of NEAR_KEYS) { cfg[k] = defaultOf(k); source[k] = 'default'; }
   }
@@ -243,7 +243,10 @@ export function start(opts = {}) {
   // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
   const NEAR_SLICES = 5; let nextSlot = 0;
   const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
-  const nearOpts = { k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM };
+  const nearOpts = { k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM,
+    // 名单外两层（#137）
+    far: cfg['near.far'], farMs: cfg['near.farMs'], distMs: cfg['near.distMs'], distMax: cfg['near.distMax'],
+    dist: [[cfg['near.dist1M'], cfg['near.dist1Pct'] / 100], [cfg['near.dist2M'], cfg['near.dist2Pct'] / 100]], distRest: cfg['near.dist3Pct'] / 100 };
   const interest = new Interest(nearOpts);
   // 每个区域（殿、讲堂）里有几个人（#75）：真实人数，变了才发给所有人，最多每秒一次；快照里也有
   let lastRc = '', lastRcAt = 0;
@@ -259,7 +262,9 @@ export function start(opts = {}) {
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
   const toAll = (rec, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, rec); n++; } if (n) metrics.kind(kind, rec.length, n); };
-  const joinRec = (p) => record({ t: 'ev', a: 'join', p: room.pub(p) });
+  // join 带层（#137）：0 近处不写，1 远处、2 更远写 l；换层用 tier（画面、压测程序都知道这个人现在在哪一层）
+  const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p), l } : { t: 'ev', a: 'join', p: room.pub(p) });
+  const tierRec = (id, l) => record({ t: 'ev', a: 'tier', id, l });
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
   function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
@@ -280,10 +285,15 @@ export function start(opts = {}) {
   }
   function sendDiffs(diffs, info) {
     const t0 = performance.now(); let msgs = 0;
-    const joins = new Map(); // 这一批里同一个人的 join 只编一次
+    const joins = new Map(); // 这一批里同一个人（同一层）的 join 只编一次
     for (const d of diffs) {
-      for (const id of d.enter) { const p = room.people.get(id); if (!p) continue; let r = joins.get(id); if (!r) joins.set(id, (r = joinRec(p))); sendTo(d.v, r, 'join'); msgs++; }
+      for (const id of d.enter) {
+        const p = room.people.get(id); if (!p) continue;
+        const l = Math.max(0, interest.layerOf(d.v, id)), key = id + '\u0000' + l;
+        let r = joins.get(key); if (!r) joins.set(key, (r = joinRec(p, l))); sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
+      }
       for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
+      for (const [id, l] of d.tier || []) { sendTo(d.v, tierRec(id, l), 'tier'); msgs++; }
     }
     metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped); nearCarry = 0;
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
@@ -292,6 +302,17 @@ export function start(opts = {}) {
   let lastCount = -1;
   function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(record({ t: 'count', n }), 'count'); } }
 
+  // 名单外两层（#137）：这段时间走动过的人，每 farMs / distMs 把最新的目的地发给看得到他的远处观看者（一笔记录大家共用）
+  const outerMoved = [null, new Set(), new Set()];
+  function sendOuter(l) {
+    for (const id of outerMoved[l]) {
+      const W = interest.audienceOf(l, id); if (!W.size) continue;
+      const p = room.people.get(id); if (!p) continue;
+      const rec = record(room.moveEv(p)); for (const v of W) sendTo(v, rec, 'move' + l);
+    }
+    outerMoved[l].clear();
+  }
+  const outerTimers = nearOpts.far > 0 ? [setInterval(() => sendOuter(1), nearOpts.farMs), setInterval(() => sendOuter(2), nearOpts.distMs)] : [];
   const broadcast = (events) => {
     forget(events);
     for (const ev of events) {
@@ -301,8 +322,12 @@ export function start(opts = {}) {
       if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, rec, kind); continue; }
       const who = ev.id || ev.by;
       const to = new Set(interest.audience(who)); to.add(who);
+      if (ev.a === 'state') for (const l of [1, 2]) for (const v of interest.audienceOf(l, who)) to.add(v); // 静坐、暂离：名单外两层也马上知道（#137）
+      if (ev.a === 'move') { outerMoved[1].add(who); outerMoved[2].add(who); }                             // 名单外两层：照各自的时间表发最新的目的地
       if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
+        const was = interest.layerOf(ev.to, ev.by);
         if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, joinRec(p), 'join'); }
+        else if (was > 0 && interest.layerOf(ev.to, ev.by) === 0) sendTo(ev.to, tierRec(ev.by, 0), 'tier'); // 原来在远处：搬到近处
         to.add(ev.to);
       }
       for (const v of to) sendTo(v, rec, kind);
@@ -377,7 +402,9 @@ export function start(opts = {}) {
     if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
     const me = r.person.id;
     interest.place(me, room.where(me, room.now()), r.person.online); interest.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
-    send(c, { ...room.snapshot(me, interest.visible(me)), cfg: toBrowser, rc: interest.counts }); // rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
+    const seen = interest.everyone(me), snap = room.snapshot(me, seen);
+    for (const p of snap.people) { const l = seen.get(p.id); if (l) p.l = l; } // 名单外两层的人带层（#137）
+    send(c, { ...snap, cfg: toBrowser, rc: interest.counts }); // rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
     broadcast(r.events);
     // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
     // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）
@@ -470,7 +497,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();

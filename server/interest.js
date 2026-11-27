@@ -21,7 +21,7 @@ const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length 
 const cellKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 
 export class Interest {
-  constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3 }) {
+  constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
     // 区域：[{ id, poly, box, door }]；rg：人 -> 第几个区域（-1 = 外面）；atDoor：人 -> 在第几个区域的门口（-1 = 不在）
     this.regions = Object.entries(regions).map(([id, r]) => ({ id, poly: r.poly, door: r.door, box: bbox(r.poly) }));
     this.doorM = doorM; this.rg = new Map(); this.atDoor = new Map(); this.counts = Object.fromEntries(this.regions.map((r) => [r.id, 0])); this.cn = new Set(); // cn：算进区域人数的人
@@ -40,6 +40,13 @@ export class Interest {
     this._nid = []; this._nd = new Float64Array(128); // near() 的结果
     // #122 第 2 步（server/aoi.js）：不是 null 时，改到位置和名单的操作照顺序记在这里，送给另一个核上的副本照做（replay）。要 incremental（靠它找出谁动过）
     this.ops = null; this.wpos = null; // wpos：副本自己的位置表
+    // 名单外的两层（#137）：1 远处 = 排到第 far 名（每 farMs 重算）；2 更远 = far 以外按距离稳定抽样（每 distMs 重算，最多 distMax 人）
+    // dist：[[米, 比例 0–1], …] 由近到远，再远用 distRest。layers[0] 就是近处的名单 sets
+    this.far = far > 0 ? Math.max(far, this.max) : 0; this.farOut = this.far ? this.far + Math.floor(this.far / 4) : 0; this.farMs = farMs;
+    this.dist = dist.filter(([m, q]) => m > 0 && q > 0).sort((a, b) => a[0] - b[0]); this.distRest = distRest; this.distMs = distMs; this.distMax = distMax;
+    this.distOn = this.far > 0 && distMax > 0 && (this.dist.length > 0 || distRest > 0);
+    this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers, new Map(), new Map()]; this.due = [null, new Map(), new Map()];
+    this.hashes = new Map();
   }
   // 每个人下次都全部重算（worker 停了、改在主线程算时）
   invalidate() { this.reach.clear(); }
@@ -226,13 +233,75 @@ export class Interest {
   // dirty：下次重算这个人时不能跳过。对方原来就在名单上时不用（只是续 pin）：名单现在就是全部重算的结果，到期时照样会重算（#72 第十一次）
   pin(v, id, until, dirty = true) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); if (dirty) this.pinDirty.add(v); }
 
+  // ---------- 名单外的两层（#137） ----------
+  // 抽样照 id 的哈希（0–1），同一个人抽到了就一直是他，不会忽隐忽现
+  hashOf(id) {
+    let h = this.hashes.get(id); if (h !== undefined) return h;
+    let x = 2166136261; for (let i = 0; i < id.length; i++) { x ^= id.charCodeAt(i); x = Math.imul(x, 16777619); } // FNV-1a，再用 murmur3 的 fmix32 打散（很像的短 id 也分得均匀）
+    x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16;
+    this.hashes.set(id, (h = (x >>> 0) / 4294967296)); return h;
+  }
+  distPct(d) { for (const [m, q] of this.dist) if (d <= m) return q; return this.distRest; }
+  _lw(l, id, v, on) { const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
+  _layer(l, v) { let s = this.layers[l].get(v); if (!s) this.layers[l].set(v, (s = new Set())); return s; }
+  // v 看得到 id 的哪一层：0 近处、1 远处、2 更远、-1 看不到
+  layerOf(v, id) { for (let l = 0; l < 3; l++) if (this.layers[l].get(v)?.has(id)) return l; return -1; }
+  audienceOf(l, id) { return this.lwatch[l].get(id) || EMPTY; }
+  // v 看得到的所有人（三层合起来）：Map(id -> 层)
+  everyone(v) { const m = new Map(); for (let l = 2; l >= 0; l--) for (const id of this.layers[l].get(v) || []) m.set(id, l); return m; }
+
+  // 近处算好以后，处理远处两层。before：第一次碰到的人原来在哪一层（-1 看不到），最后照它算出 join / leave / 换层
+  _outer(v, p, next, nIn, nOut, now) {
+    const L1 = this._layer(1, v), L2 = this.distOn ? this._layer(2, v) : null, S = [null, L1, L2];
+    const nInS = new Set(nIn), nOutS = new Set(nOut), before = new Map();
+    const layerNow = (id) => (nOutS.has(id) ? 0 : !nInS.has(id) && next.has(id) ? 0 : L1.has(id) ? 1 : L2?.has(id) ? 2 : -1);
+    const mark = (id) => { if (!before.has(id)) before.set(id, layerNow(id)); };
+    const off = (id) => { for (const l of [1, 2]) if (S[l]?.delete(id)) this._lw(l, id, v, false); };
+    const put = (l, id) => { mark(id); off(id); if (l > 0) { S[l].add(id); this._lw(l, id, v, true); } }; // l = -1：拿掉
+    const dOf = (id) => { const q = this.pos.get(id); return q ? Math.hypot(q.x - p.x, q.z - p.z) : Infinity; };
+    const fitsL2 = (id) => L2 && L2.size < this.distMax && this.hashOf(id) < this.distPct(dOf(id));
+    for (const id of nIn) { mark(id); off(id); }                                                    // 进了近处
+    for (const id of nOut) if (this.pos.has(id) && this.canSee(v, id)) put(1, id); else mark(id);   // 离开近处：先放到远处（不发 leave）
+    if (!((this.due[1].get(v) ?? -Infinity) > now)) { // 远处：前 far 名，已经在远处的还在前 farOut 名就留着
+      this.due[1].set(v, now + this.farMs);
+      const m = this.near(v, this.farOut), nid = this._nid, want = new Set();
+      for (let i = 0; i < m; i++) if (L1.has(nid[i]) && !next.has(nid[i])) want.add(nid[i]);
+      for (let i = 0; i < Math.min(m, this.far); i++) if (!next.has(nid[i])) want.add(nid[i]);
+      for (const id of [...L1]) if (!want.has(id)) { if (fitsL2(id)) put(2, id); else put(-1, id); } // 掉出远处：抽得到就到更远那层
+      for (const id of want) if (!L1.has(id)) put(1, id);
+    }
+    if (L2 && !((this.due[2].get(v) ?? -Infinity) > now)) { // 更远：far 以外的人按距离稳定抽样，太多就留哈希最小的
+      this.due[2].set(v, now + this.distMs);
+      const cand = [];
+      for (const [id, q] of this.pos) {
+        if (id === v || next.has(id) || L1.has(id) || !this.canSee(v, id)) continue;
+        const h = this.hashOf(id); if (h < this.distPct(Math.hypot(q.x - p.x, q.z - p.z))) cand.push(id);
+      }
+      if (cand.length > this.distMax) cand.sort((a, b) => this.hashOf(a) - this.hashOf(b) || (a < b ? -1 : 1)).length = this.distMax;
+      const want = new Set(cand);
+      for (const id of [...L2]) if (!want.has(id)) put(-1, id);
+      for (const id of want) if (!L2.has(id)) put(2, id);
+    }
+    const enter = [], exit = [], tier = [], d = { l1In: [], l1Out: [], l2In: [], l2Out: [] };
+    for (const [id, b] of before) {
+      const a = next.has(id) ? 0 : L1.has(id) ? 1 : L2?.has(id) ? 2 : -1;
+      if (b < 0 && a >= 0) enter.push(id); else if (b >= 0 && a < 0) exit.push(id); else if (a !== b) tier.push([id, a]);
+      if (a === 1 && b !== 1) d.l1In.push(id); if (b === 1 && a !== 1) d.l1Out.push(id);
+      if (a === 2 && b !== 2) d.l2In.push(id); if (b === 2 && a !== 2) d.l2Out.push(id);
+    }
+    return { enter, exit, tier, ...d };
+  }
+
   // 重算这些观看者的名单。返回 [{ v, enter: [id], exit: [id] }]（只列出有变化的）
+  // 开了名单外两层（far > 0）时：enter / exit 是三层合起来看得到 / 看不到的人，另外有 tier（[id, 新的层]）和每一层的增减（nIn…l2Out，worker 用）
   update(viewers, now = 0) {
     const out = [];
     for (const v of viewers) {
       const p = this.pos.get(v); if (!p) continue;
       const last = this.reach.get(v);
-      if (this.incremental && last && this.sets.has(v) && this.pinsStable(v, now) && !(last.box ? this.changedIn(last.box, last.tick) || this.changedNear(p, 0, last.tick) : this.changedNear(p, last.r, last.tick))) { this.stats.skipped++; continue; }
+      const skip = this.incremental && last && this.sets.has(v) && this.pinsStable(v, now) && !(last.box ? this.changedIn(last.box, last.tick) || this.changedNear(p, 0, last.tick) : this.changedNear(p, last.r, last.tick));
+      const outerDue = this.far > 0 && (!((this.due[1].get(v) ?? -Infinity) > now) || (this.distOn && !((this.due[2].get(v) ?? -Infinity) > now)));
+      if (skip) { this.stats.skipped++; if (!outerDue) continue; const r = this._outer(v, p, this.sets.get(v), [], [], now); this._logR(v); if (r.enter.length || r.exit.length || r.tier.length || r.l1In.length || r.l1Out.length || r.l2In.length || r.l2Out.length) out.push({ v, nIn: [], nOut: [], ...r }); continue; }
       this.pinDirty.delete(v);
       const cur = this.sets.get(v) || EMPTY, next = new Set();
       const m = this.near(v, this.exit), nid = this._nid, nd = this._nd;
@@ -266,10 +335,23 @@ export class Interest {
       for (const id of next) if (!cur.has(id)) { (enter ||= []).push(id); this.watch(id, v, true); }
       for (const id of cur) if (!next.has(id)) { (exit ||= []).push(id); this.watch(id, v, false); }
       this.sets.set(v, next);
-      if (this.ops) { const pm = this.pins.get(v); this.ops.push(['r', v, [...next], pm ? [...pm] : []]); } // 在这里算的（hello）：副本照这个结果
+      if (this.far > 0) {
+        const r = this._outer(v, p, next, enter || [], exit || [], now);
+        this._logR(v);
+        if (r.enter.length || r.exit.length || r.tier.length || enter || exit || r.l1In.length || r.l1Out.length || r.l2In.length || r.l2Out.length) out.push({ v, nIn: enter || [], nOut: exit || [], ...r });
+        continue;
+      }
+      this._logR(v);
       if (enter || exit) out.push({ v, enter: enter || [], exit: exit || [] });
     }
     return out;
+  }
+
+  // 在这里算的（hello）：副本照这个结果（名单、pin、名单外两层和它们下次重算的时间）
+  _logR(v) {
+    if (!this.ops) return;
+    const pm = this.pins.get(v), L = (l) => [...(this.layers[l].get(v) || [])];
+    this.ops.push(['r', v, [...(this.sets.get(v) || [])], pm ? [...pm] : [], L(1), L(2), this.due[1].get(v) ?? null, this.due[2].get(v) ?? null]);
   }
 
   watch(id, v, on) {
@@ -288,7 +370,8 @@ export class Interest {
     this.pin(v, id, until);
     s.add(id); this.watch(id, v, true);
     if (this.ops) this.ops.push(['f', v, id, until, 1]);
-    return true;
+    let wasOuter = false; for (const l of [1, 2]) if (this.layers[l].get(v)?.delete(id)) { this._lw(l, id, v, false); wasOuter = true; } // 原来在远处（#137）：搬到近处，画面本来就看得到他
+    return !wasOuter;
   }
 
   sees(v, id) { return v === id || !!this.sets.get(v)?.has(id); }
@@ -301,6 +384,12 @@ export class Interest {
     for (const v of had) this.sets.get(v)?.delete(id);
     this.watchers.delete(id);
     for (const s of this.sets.get(id) || []) this.watch(s, id, false);
+    for (const l of [1, 2]) { // 名单外两层也马上拿掉（#137：不能留下假人）
+      for (const v of this.audienceOf(l, id)) { this.layers[l].get(v)?.delete(id); if (!had.includes(v)) had.push(v); }
+      this.lwatch[l].delete(id);
+      for (const s of this.layers[l].get(id) || []) this._lw(l, s, id, false);
+      this.layers[l].delete(id); this.due[l].delete(id);
+    }
     this.sets.delete(id); this.pins.delete(id); this.reach.delete(id); this.pinDirty.delete(id); // 离开了：不留着（#102 Codex）
     for (const m of this.pins.values()) m.delete(id);
     if (this.ops) this.ops.push(['g', id]);
@@ -310,6 +399,7 @@ export class Interest {
   stopViewing(v) {
     for (const s of this.sets.get(v) || []) this.watch(s, v, false);
     this.sets.delete(v); this.pins.delete(v); this.reach.delete(v); this.pinDirty.delete(v);
+    for (const l of [1, 2]) { for (const s of this.layers[l].get(v) || []) this._lw(l, s, v, false); this.layers[l].delete(v); this.due[l].delete(v); }
     if (this.ops) this.ops.push(['s', v]);
   }
 
@@ -327,14 +417,19 @@ export class Interest {
         case 'f': { // 名单里没有他就加回来（主线程续 pin 时还看得到他，副本却刚照自己的结果把他移掉；主线程那边不照结果移除，#129 Codex P2）
           const [, v, id, until] = op;
           let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
-          const add = !s.has(id); if (add) { s.add(id); this.watch(id, v, true); }
+          const add = !s.has(id); if (add) { s.add(id); this.watch(id, v, true); for (const l of [1, 2]) if (this.layers[l].get(v)?.delete(id)) this._lw(l, id, v, false); }
           this.pin(v, id, until, add); break;
         }
         case 'r': {
-          const [, v, ids, pins] = op;
+          const [, v, ids, pins, l1 = [], l2 = [], due1 = null, due2 = null] = op;
           for (const id of this.sets.get(v) || []) this.watch(id, v, false);
           const s = new Set(ids); this.sets.set(v, s); for (const id of s) this.watch(id, v, true);
           if (pins.length) this.pins.set(v, new Map(pins)); else this.pins.delete(v);
+          for (const [l, list, due] of [[1, l1, due1], [2, l2, due2]]) {
+            for (const id of this.layers[l].get(v) || []) this._lw(l, id, v, false);
+            if (list.length) { const t = new Set(list); this.layers[l].set(v, t); for (const id of t) this._lw(l, id, v, true); } else this.layers[l].delete(v);
+            if (due === null) this.due[l].delete(v); else this.due[l].set(v, due);
+          }
           this.reach.delete(v); this.pinDirty.delete(v); break;
         }
         default: throw new Error(`不认得的操作 ${op[0]}`);
@@ -342,12 +437,23 @@ export class Interest {
     }
     this.index(w);
   }
-  // 主线程套用副本算好的变化。skip(id)：副本算完之后这个人离开了寺，不加；keep(id)：副本算完之后他向 v 鞠躬（pin），不移除。回传真的变了的 { enter, exit }
-  applyDiff(v, enter, exit, skip, keep = () => false) {
-    let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
-    const en = [], ex = [];
-    for (const id of exit) if (!keep(id) && s.delete(id)) { this.watch(id, v, false); ex.push(id); }
-    for (const id of enter) if (!s.has(id) && !skip(id)) { s.add(id); this.watch(id, v, true); en.push(id); }
-    return { enter: en, exit: ex };
+  // 主线程套用副本算好的变化 d（update 的一笔）。skip(id)：副本算完之后这个人离开了寺，不加；keep(id)：副本算完之后他向 v 鞠躬（pin），不移除。
+  // 回传主线程这边真的变了的 { enter, exit, tier }（三层合起来；没开名单外两层时就是近处）
+  applyDiff(d, skip, keep = () => false) {
+    const v = d.v, near = this._layer(0, v), S = [near, this.far ? this._layer(1, v) : null, this.distOn ? this._layer(2, v) : null];
+    const nIn = d.nIn ?? d.enter, nOut = d.nOut ?? d.exit, before = new Map();
+    const lay = (id) => (near.has(id) ? 0 : S[1]?.has(id) ? 1 : S[2]?.has(id) ? 2 : -1);
+    const mark = (id) => { if (!before.has(id)) before.set(id, lay(id)); };
+    const rm = (l, id) => { mark(id); if (S[l]?.delete(id)) this._lw(l, id, v, false); };
+    const add = (l, id) => { if (skip(id) || lay(id) >= 0) return; mark(id); S[l].add(id); this._lw(l, id, v, true); };
+    for (const id of nOut) if (!keep(id)) rm(0, id);
+    for (const id of d.l1Out || []) rm(1, id);
+    for (const id of d.l2Out || []) rm(2, id);
+    for (const id of nIn) { if (skip(id)) continue; rm(1, id); rm(2, id); add(0, id); }
+    for (const id of d.l1In || []) { if (lay(id) === 2) rm(2, id); add(1, id); }
+    for (const id of d.l2In || []) add(2, id);
+    const enter = [], exit = [], tier = [];
+    for (const [id, b] of before) { const a = lay(id); if (b < 0 && a >= 0) enter.push(id); else if (b >= 0 && a < 0) exit.push(id); else if (a !== b) tier.push([id, a]); }
+    return { enter, exit, tier };
   }
 }

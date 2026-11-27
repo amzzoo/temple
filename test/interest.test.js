@@ -375,3 +375,62 @@ test('hello 只把新来的人放进索引（place）：名单、区域、人数
     assert.equal([...a.grid.values()].reduce((n, l) => n + l.filter((x) => x === me).length, 0), 1, '只在一个格子里');
   }
 });
+
+// ---------- 名单外两层（#137） ----------
+const line = (n, at = (i) => i) => { const m = new Map([['me', { x: 0, z: 0 }]]); for (let i = 1; i <= n; i++) m.set('p' + i, { x: at(i), z: 0 }); return m; };
+const ids = (l, it, v = 'me') => [...(it.layers[l].get(v) || [])].sort();
+
+test('名单外两层：远处一圈排到第 far 名、和近处不重叠；三层合起来才发 join / leave，换层只发 tier（#137）', () => {
+  const it = new Interest({ k: 5, exit: 6, max: 8, cell: 2, core: 2, far: 15, farMs: 1000 });
+  const pos = line(40);
+  it.index(pos);
+  let d = it.update(['me'], 0)[0];
+  assert.deepEqual(ids(0, it), ['p1', 'p2', 'p3', 'p4', 'p5']);
+  assert.deepEqual(ids(1, it), ['p10', 'p11', 'p12', 'p13', 'p14', 'p15', 'p6', 'p7', 'p8', 'p9']);
+  assert.deepEqual(d.enter.sort(), [...ids(0, it), ...ids(1, it)].sort(), '一开始：三层合起来的人都 join');
+  assert.equal(it.layerOf('me', 'p7'), 1); assert.equal(it.everyone('me').get('p2'), 0);
+  // p3 走到 12.5 米：掉出近处（超过 max(2 × 6, 6 + 3) = 12 米），p6 补进近处。远处还没到重算的时间，照样不发 join / leave，只换层
+  pos.set('p3', { x: 12.5, z: 0 }); it.index(pos);
+  d = it.update(['me'], 100)[0];
+  assert.deepEqual([d.enter, d.exit], [[], []], '只是换层：不 join、不 leave');
+  assert.deepEqual(d.tier.sort(), [['p3', 1], ['p6', 0]]);
+  assert.ok(it.audienceOf(1, 'p3').has('me') && it.audience('p6').has('me') && !it.audienceOf(1, 'p6').has('me'), '反向索引跟着换层');
+  // p15 走到 30 米：远处重算时（每 farMs）掉出前 farOut（18）名，leave；p16 排进前 15 名，join
+  pos.set('p15', { x: 30, z: 0 }); it.index(pos);
+  assert.deepEqual(it.update(['me'], 500), [], '远处还没到重算的时间：近处没变就不回传');
+  d = it.update(['me'], 1000)[0];
+  assert.deepEqual([d.enter, d.exit], [['p16'], ['p15']]);
+  // 离开寺：远处的观看者也马上收到（不能留下假人）
+  assert.ok(it.forget('p7').includes('me')); assert.ok(!it.layers[1].get('me').has('p7'));
+  // 远处的人向你鞠躬：搬到近处，不用再发 join（画面本来就看得到他）
+  assert.equal(it.force('me', 'p8', 5000), false); assert.equal(it.layerOf('me', 'p8'), 0); assert.ok(it.sees('me', 'p8'));
+  // 断线（不再观看）：名单外两层也清掉
+  it.stopViewing('me');
+  assert.equal(it.everyone('me').size, 0); assert.ok(!it.audienceOf(1, 'p9').has('me'));
+});
+
+test('更远的人：far 以外按距离稳定抽样，同一个人一直是他；最多 distMax 人；离开马上拿掉（#137）', () => {
+  const opts = { k: 3, exit: 3, max: 3, cell: 2, core: 1, far: 5, farMs: 1000, dist: [[50, 0.5], [100, 0.2]], distRest: 0, distMs: 5000, distMax: 500 };
+  const it = new Interest(opts);
+  const pos = line(200, (i) => i * 0.75); // 0.75 … 150 米
+  it.index(pos); it.update(['me'], 0);
+  const want = (o, it2, P) => [...P.keys()].filter((id) => {
+    if (id === 'me' || it2.layerOf('me', id) === 0 || it2.layerOf('me', id) === 1) return false;
+    const d = Math.abs(P.get(id).x), q = d <= 50 ? 0.5 : d <= 100 ? 0.2 : 0;
+    return it2.hashOf(id) < q;
+  }).sort();
+  assert.deepEqual(ids(2, it), want(opts, it, pos));
+  const n50 = ids(2, it).filter((id) => pos.get(id).x <= 50).length, n100 = ids(2, it).filter((id) => pos.get(id).x > 50 && pos.get(id).x <= 100).length;
+  assert.ok(n50 > n100 && ids(2, it).every((id) => pos.get(id).x <= 100), `越远抽得越少（50 米内 ${n50}、100 米内 ${n100}、再远 0）`);
+  const first = ids(2, it);
+  for (const [id, p] of pos) if (id !== 'me') pos.set(id, { x: p.x + 0.1, z: 0.2 }); // 大家都动一点（没有跨过 50 / 100 米）
+  it.index(pos); it.update(['me'], 5000);
+  assert.deepEqual(ids(2, it), first, '没人跨过 50 / 100 米：抽到的还是同一批人');
+  assert.ok(it.forget(first[0]).includes('me') && !ids(2, it).includes(first[0]), '离开：马上拿掉');
+  // distMax：太多就留哈希最小的
+  const it3 = new Interest({ ...opts, distMax: 4 }); it3.index(pos); it3.update(['me'], 0);
+  const all = [...pos.keys()].filter((id) => id !== 'me' && it3.layerOf('me', id) !== 0 && it3.layerOf('me', id) !== 1 && it3.hashOf(id) < (Math.abs(pos.get(id).x) <= 50 ? 0.5 : Math.abs(pos.get(id).x) <= 100 ? 0.2 : 0));
+  assert.deepEqual(ids(2, it3), all.sort((a, b) => it3.hashOf(a) - it3.hashOf(b)).slice(0, 4).sort());
+  // 没开（far = 0）：和原来一样，回传只有 enter / exit
+  const off = new Interest({ k: 3, exit: 3, max: 3, cell: 2 }); off.index(line(10)); assert.deepEqual(Object.keys(off.update(['me'], 0)[0]).sort(), ['enter', 'exit', 'v']);
+});

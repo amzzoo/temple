@@ -5,14 +5,16 @@
 //   - 二进制：好几笔记录接在一起（服务器每 100 ms 合并一次，server/outbox.js），按顺序拆开。每笔开头一个类型码：
 //       0 JSON   u32 长度 + UTF-8 的 JSON 对象（和以前一样的消息）
 //       1 move   id + i32 x + i32 z                              → {t:'ev', a:'move', id, x, z}
-//       2 join   id + u16 seat + u8 color + u16 n + u8 旗标（1 静坐、2 暂离）+ i32 x, z, dx, dz → {t:'ev', a:'join', p:{…}}
+//       2 join   id + u16 seat + u8 color + u16 n + u8 旗标（1 静坐、2 暂离、4 / 8 = 层 1 / 2）+ i32 x, z, dx, dz → {t:'ev', a:'join', p:{…}[, l]}
+//                l：名单外的哪一层（#137，PROTOCOL 15：1 远处、2 更远；近处不写）
 //       3 leave  id                                                → {t:'ev', a:'leave', id}
 //       4 动作   动作名（u8 长度 + ASCII）+ by（id）+ f64 t0 + u8 旗标（1 有 to、2 back）+ [to（id）]
 //                → {t:'ev', a, by, t0} 或 {t:'ev', a, by, t0, to, back}（合掌、鞠躬、礼拜……，#72 第十一次：1,000 人同时鞠躬那一秒约 7 万笔）
+//       5 tier   id + u8 层                                       → {t:'ev', a:'tier', id, l}（看得到的人换了层，#137）
 //     id = u8 长度 + ASCII；坐标是公分（规则本来就只到公分：room.js 的 r2），所以拆开后和 JSON 的数字完全一样。
 //     放不进紧凑格式的（例如 join 带着进行中的动作 act、数字超出范围、多了别的栏位）就用 0 JSON，意思不变。
 // 为什么：1,000 人时 join、leave、move 占了下行的八成（docs/loadtest.md 第六次）。一条 move 的 JSON 约 58 字节，这里 18 字节。
-export const REC = { JSON: 0, MOVE: 1, JOIN: 2, LEAVE: 3, ACT: 4 };
+export const REC = { JSON: 0, MOVE: 1, JOIN: 2, LEAVE: 3, ACT: 4, TIER: 5 };
 const enc = new TextEncoder(), dec = new TextDecoder();
 const I32 = 2 ** 31 - 1;
 const cm = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.round(v * 100) / 100 === v && Math.abs(v * 100) <= I32 ? Math.round(v * 100) : null);
@@ -53,13 +55,16 @@ export function record(o, text) {
     } else if (o.a === 'leave' && keysAre(o, ['t', 'a', 'id'])) {
       const id = idBytes(o.id);
       if (id) { const r = new Uint8Array(2 + id.length); r[0] = REC.LEAVE; r[1] = id.length; r.set(id, 2); return r; }
-    } else if (o.a === 'join' && keysAre(o, ['t', 'a', 'p']) && o.p && keysAre(o.p, ['id', 'seat', 'color', 'n', 'sitting', 'away', 'x', 'z', 'dx', 'dz'])) {
+    } else if (o.a === 'tier' && keysAre(o, ['t', 'a', 'id', 'l']) && (o.l === 0 || o.l === 1 || o.l === 2)) {
+      const id = idBytes(o.id);
+      if (id) { const r = new Uint8Array(3 + id.length); r[0] = REC.TIER; r[1] = id.length; r.set(id, 2); r[2 + id.length] = o.l; return r; }
+    } else if (o.a === 'join' && (keysAre(o, ['t', 'a', 'p']) || (keysAre(o, ['t', 'a', 'p', 'l']) && (o.l === 1 || o.l === 2))) && o.p && keysAre(o.p, ['id', 'seat', 'color', 'n', 'sitting', 'away', 'x', 'z', 'dx', 'dz'])) {
       const p = o.p, id = idBytes(p.id), xs = [p.x, p.z, p.dx, p.dz].map(cm);
       const u = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
       if (id && xs.every((v) => v !== null) && u(p.seat, 65535) && u(p.color, 255) && u(p.n, 65535) && typeof p.sitting === 'boolean' && typeof p.away === 'boolean') {
         const at = 2 + id.length, r = new Uint8Array(at + 6 + 16), v = new DataView(r.buffer);
         r[0] = REC.JOIN; r[1] = id.length; r.set(id, 2);
-        v.setUint16(at, p.seat); r[at + 2] = p.color; v.setUint16(at + 3, p.n); r[at + 5] = (p.sitting ? 1 : 0) | (p.away ? 2 : 0);
+        v.setUint16(at, p.seat); r[at + 2] = p.color; v.setUint16(at + 3, p.n); r[at + 5] = (p.sitting ? 1 : 0) | (p.away ? 2 : 0) | ((o.l || 0) << 2);
         xs.forEach((c, i) => v.setInt32(at + 6 + 4 * i, c));
         return r;
       }
@@ -114,8 +119,12 @@ export function decode(data, binary = typeof data !== 'string') {
       } else if (t === REC.JOIN) {
         const i = id(); if (at + 22 > b.length) break;
         const f = b[at + 5], c = (k) => v.getInt32(at + 6 + 4 * k) / 100;
-        out.push({ t: 'ev', a: 'join', p: { id: i, seat: v.getUint16(at), color: b[at + 2], n: v.getUint16(at + 3), sitting: !!(f & 1), away: !!(f & 2), x: c(0), z: c(1), dx: c(2), dz: c(3) } });
-        at += 22;
+        const ev = { t: 'ev', a: 'join', p: { id: i, seat: v.getUint16(at), color: b[at + 2], n: v.getUint16(at + 3), sitting: !!(f & 1), away: !!(f & 2), x: c(0), z: c(1), dx: c(2), dz: c(3) } };
+        if ((f >> 2) & 3) ev.l = (f >> 2) & 3;
+        out.push(ev); at += 22;
+      } else if (t === REC.TIER) {
+        const i = id(); if (at + 1 > b.length) break;
+        out.push({ t: 'ev', a: 'tier', id: i, l: b[at] }); at += 1;
       } else break; // 不认得的类型：后面没法对齐，停下
     }
   } catch { /* 拆到一半对不上：前面拆好的照样回传 */ }

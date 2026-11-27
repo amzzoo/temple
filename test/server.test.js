@@ -138,7 +138,7 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
 });
 
 test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
-  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' }); // 只按名次（粘性迟滞另外测）
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0', NEAR_FAR: '0' }); // 名单外两层另外测 // 只按名次（粘性迟滞另外测）
   await new Promise((r) => s.server.once('listening', r));
   const saved = port;
   port = s.server.address().port;
@@ -177,6 +177,39 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
     for (const x of all3) x.ws.close();
     await s.stop();
     port = saved;
+  }
+});
+
+test('名单外的远处一圈（#137）：join 带 l = 1，看不到他的动作，位置每 farMs 送一次，断线马上知道', async () => {
+  // 近处只有 1 人（k = exit = max = 1），远处排到第 2 名，每 300 ms 送一次位置；更远那层关掉
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-far-'), NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '2', NEAR_FAR_MS: '300', NEAR_DIST_MAX: '0', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all3 = [];
+  try {
+    const a = client(), b = client(), c = client(); all3.push(a, b, c);
+    const [sa, sb, sc] = await Promise.all([a, b, c].map((x) => x.next((m) => m.t === 'snapshot')));
+    const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
+    place(sa.you, 0, 10); place(sb.you, 1, 10); place(sc.you, 3, 10); // b 最近（近处），c 第 2 名（远处）
+    await sleep(800);
+    const layer = (id) => { let l = sa.people.find((p) => p.id === id)?.l ?? (sa.people.some((p) => p.id === id) ? 0 : -1); for (const m of a.msgs) if (m.t === 'ev') { if (m.a === 'join' && m.p.id === id) l = m.l || 0; else if (m.a === 'leave' && m.id === id) l = -1; else if (m.a === 'tier' && m.id === id) l = m.l; } return l; };
+    assert.equal(layer(sb.you), 0, 'b 在近处');
+    assert.equal(layer(sc.you), 1, 'c 在远处一圈（join 带 l = 1，或换层 tier）');
+    const n0 = a.msgs.length;
+    c.send({ t: 'do', a: 'gassho' }); b.send({ t: 'do', a: 'gassho' });
+    await a.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sb.you);
+    await sleep(150);
+    assert.equal(a.msgs.slice(n0).filter((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sc.you).length, 0, '远处的人的动作不送');
+    c.send({ t: 'move', x: 3, z: 12 });
+    const mv = await a.next((m) => m.t === 'ev' && m.a === 'move' && m.id === sc.you, 2000);
+    assert.deepEqual([mv.x, mv.z], [3, 12], '位置照样送到（每 farMs 一次，最新的目的地）');
+    assert.equal(s.room.presentCount(), 3, '人数照样是全寺真的');
+    c.ws.close(); // 断线：远处的观看者也马上知道（暂离）
+    const st = await a.next((m) => m.t === 'ev' && m.a === 'state' && m.id === sc.you, 2000);
+    assert.equal(st.away, true);
+  } finally {
+    for (const x of all3) x.ws.close();
+    await s.stop(); port = saved;
   }
 });
 
