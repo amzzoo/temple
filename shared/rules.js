@@ -3,7 +3,7 @@
 
 import { buildWorld } from './world.js';
 
-export const PROTOCOL = 18;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 19;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
