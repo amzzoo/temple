@@ -17,3 +17,5 @@ Q 版僧人，Tripo 1000 Mesh：1,189 个顶点、1,818 个三角形、单网格
 **授权**（docs/DECISIONS.md 2026-11-27）：维护者用 Tripo 付费套餐生成。Tripo 的 [Terms](https://www.tripo3d.ai/terms)（Paid Content）
 和[价格说明](https://www.tripo3d.ai/product-doc/getting-started/pricing-credits)写明付费期间生成的内容可以公开展示、修改、发布、分发、商用，
 取消订阅后保留。前提是原始输入素材没有第三方权利问题。原始 GLB 和生成 / 付费凭据由维护者有条件时归档。
+
+远景使用交接中原封不动的 `monk-impostor-atlas.png`（3072×1536，32×16 个 96 像素格，8 方位、2 俯角，原四段动作）。SHA-256 为 `c51ee982bfca6f273bbef82968821d0bef9437152a3879af29f0fe3af8bf20b4`。运行时在需要远景图集时才从同源加载，并在当前页面复用。LOD 默认 60 个其他访客加自己，29/23 像素迟滞，280 ms 渐变。图集与 VAT 均取自 [V6.7.28 交接](https://github.com/amzzoo/temple/tree/ae15da49a17310b4abf9d67a470c3ed7b21620ee/experiments/temple-prototype/monk-handoff-v6.7.28)。

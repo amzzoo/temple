@@ -70,7 +70,7 @@ export function isPrivate(a) {
 export const trusted = (remote, loadtest) => isLoopback(remote) || (loadtest && isPrivate(remote));
 
 // ---------- 静态文件：固定路由表，启动时读进内存 ----------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.jpg': 'image/jpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.jpg': 'image/jpeg' };
 const ROUTES = {
   '/': 'public/index.html', '/index.html': 'public/index.html',
   '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
@@ -93,8 +93,10 @@ const ROUTES = {
   }))),
   '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
   '/scene3d/terrain.js': 'public/scene3d/terrain.js',
+  '/scene3d/monk-lod.js': 'public/scene3d/monk-lod.js',
+  '/scene3d/monk-impostors.js': 'public/scene3d/monk-impostors.js',
   '/scene3d/monk-vat.js': 'public/scene3d/monk-vat.js', // 人物低模（#168）和它的资料
-  ...Object.fromEntries(['monk-vat.bin', 'monk-uv.bin', 'monk-index.bin', 'monk-color.jpg'].map((f) => [`/models/${f}`, `public/models/${f}`])),
+  ...Object.fromEntries(['monk-vat.bin', 'monk-uv.bin', 'monk-index.bin', 'monk-color.jpg', 'monk-impostor-atlas.png'].map((f) => [`/models/${f}`, `public/models/${f}`])),
   '/scene3d/crowd.js': 'public/scene3d/crowd.js', '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js',
   '/scene3d/effects.js': 'public/scene3d/effects.js',
   '/scene3d/paving.js': 'public/scene3d/paving.js',
