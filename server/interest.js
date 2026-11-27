@@ -35,7 +35,7 @@ export class Interest {
     this.pins = new Map();     // 观看者 -> Map(id -> 到期时间)
     this.grid = new Map(); this.pos = new Map(); this.bounds = null;
     this.stats = { checked: 0, skipped: 0 }; // 测试、指标用：一共算了几次距离、增量跳过了几个观看者
-    this._ids = []; this._d2 = new Float64Array(256); this._idx = new Int32Array(256); // near() 重复使用的暂存
+    this._ids = []; this._d2 = new Float64Array(256); this._idx = new Int32Array(256); this._pend = new Int32Array(256); // near() 重复使用的暂存
     this._nid = []; this._nd = new Float64Array(128); // near() 的结果
     // #122 第 2 步（server/aoi.js）：不是 null 时，改到位置和名单的操作照顺序记在这里，送给另一个核上的副本照做（replay）。要 incremental（靠它找出谁动过）
     this.ops = null; this.wpos = null; // wpos：副本自己的位置表
@@ -46,6 +46,7 @@ export class Interest {
     this.hashes = new Map();
   }
   _params({ k, exit, max, core = this.core0, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
+    this._ho = null; // 比例改了：抽样的顺序要重排
     this.k = k; this.exit = Math.max(k, exit); this.max = Math.max(this.exit, max ?? this.exit);
     this.core = Math.min(core, k);
     this.far = far > 0 ? Math.max(far, this.max) : 0; this.farOut = this.far ? this.far + Math.floor(this.far / 4) : 0; this.farMs = farMs;
@@ -151,7 +152,7 @@ export class Interest {
     const w = this.scanBox(v), sb = w && { x0: Math.floor(w[0] / C), x1: Math.floor(w[1] / C), z0: Math.floor(w[2] / C), z1: Math.floor(w[3] / C) };
     if (sb) { x0 = Math.max(x0, sb.x0); x1 = Math.min(x1, sb.x1); z0 = Math.max(z0, sb.z0); z1 = Math.min(z1, sb.z1); }
     const maxR = Math.max(cx - x0, x1 - cx, cz - z0, z1 - cz, 0);
-    const ids = this._ids; let d2 = this._d2, m = 0;
+    const ids = this._ids; let d2 = this._d2, m = 0, inside = 0, seen = 0, pend = this._pend, np = 0;
     for (let r = 0; r <= maxR; r++) {
       for (let dx = -r; dx <= r; dx++) {
         const edge = dx === -r || dx === r; // 这一圈：左右两边整列，上下只取两端
@@ -162,12 +163,18 @@ export class Interest {
             if (id === v || !this.canSee(v, id)) continue;
             const q = this.pos.get(id), ex = q.x - p.x, ez = q.z - p.z;
             if (m >= d2.length) { const b = new Float64Array(d2.length * 2); b.set(d2); this._d2 = d2 = b; this._idx = new Int32Array(b.length); }
+            if (m >= pend.length) { const b = new Int32Array(pend.length * 2); b.set(pend); this._pend = pend = b; }
             ids[m] = id; d2[m] = ex * ex + ez * ez; m++;
           }
         }
       }
       // 第 r 圈以外的人，距离至少 r × cell：已经有 n 个比这个近，就不用再往外找
-      if (m >= n) { const lim = (r * C) ** 2; let inside = 0; for (let i = 0; i < m; i++) if (d2[i] <= lim) inside++; if (inside >= n) break; }
+      // 已经在圈内的人不会再出去（圈只会变大）：只看新来的和上次还在圈外的（#72 第十六次：原来每圈全部重数，人挤时是 O(人数 × 圈数)）
+      { const lim = (r * C) ** 2; let k = 0;
+        for (let i = 0; i < np; i++) { const j = pend[i]; if (d2[j] <= lim) inside++; else pend[k++] = j; }
+        for (let j = seen; j < m; j++) { if (d2[j] <= lim) inside++; else pend[k++] = j; }
+        np = k; seen = m;
+        if (m >= n && inside >= n) break; }
     }
     this.stats.checked += m;
     return this.smallest(m, n);
@@ -254,6 +261,18 @@ export class Interest {
     x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16;
     this.hashes.set(id, (h = (x >>> 0) / 4294967296)); return h;
   }
+  // 抽得到的人（哈希小于最大的比例）照（哈希，id）由小到大排好；每次 index 以后、或 place 放进新的人以后才重排
+  _hashOrder() {
+    const o = this._ho;
+    if (o && o.tick === this.tick && o.pos === this.pos && o.size === this.pos.size) return o;
+    let top = this.distRest; for (const [, q] of this.dist) if (q > top) top = q;
+    const list = [];
+    for (const id of this.pos.keys()) { const h = this.hashOf(id); if (h < top) list.push([h, id]); }
+    list.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+    const hs = new Float64Array(list.length), ids = new Array(list.length);
+    for (let i = 0; i < list.length; i++) { hs[i] = list[i][0]; ids[i] = list[i][1]; }
+    return (this._ho = { tick: this.tick, pos: this.pos, size: this.pos.size, ids, hs });
+  }
   distPct(d) { for (const [m, q] of this.dist) if (d <= m) return q; return this.distRest; }
   _lw(l, id, v, on) { const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
   _layer(l, v) { let s = this.layers[l].get(v); if (!s) this.layers[l].set(v, (s = new Set())); return s; }
@@ -285,12 +304,12 @@ export class Interest {
     }
     if (L2 && !((this.due[2].get(v) ?? -Infinity) > now)) { // 更远：far 以外的人按距离稳定抽样，太多就留哈希最小的
       this.due[2].set(v, now + this.distMs);
-      const cand = [];
-      for (const [id, q] of this.pos) {
-        if (id === v || next.has(id) || L1.has(id) || !this.canSee(v, id)) continue;
-        const h = this.hashOf(id); if (h < this.distPct(Math.hypot(q.x - p.x, q.z - p.z))) cand.push(id);
+      // 照哈希由小到大找，找到 distMax 个就停：结果和"全部抽完、太多就留哈希最小的"一样（#72 第十六次：原来每人每次扫全寺，3,000 人时是名单重算的大头）
+      const cand = [], { ids, hs } = this._hashOrder();
+      for (let i = 0; i < ids.length && cand.length < this.distMax; i++) {
+        const id = ids[i]; if (id === v || next.has(id) || L1.has(id) || !this.canSee(v, id)) continue;
+        const q = this.pos.get(id); if (hs[i] < this.distPct(Math.hypot(q.x - p.x, q.z - p.z))) cand.push(id);
       }
-      if (cand.length > this.distMax) cand.sort((a, b) => this.hashOf(a) - this.hashOf(b) || (a < b ? -1 : 1)).length = this.distMax;
       const want = new Set(cand);
       for (const id of [...L2]) if (!want.has(id)) put(-1, id);
       for (const id of want) if (!L2.has(id)) put(2, id);
