@@ -37,3 +37,13 @@ Codex 先读当前 main 的 CLAUDE.md/CONTRIBUTING.md/DECISIONS.md 和 #168；�
 - `reference/monk-lod-v7.mjs`（commit `54fb4bbc73d5367344480a249848fa7c9632e906`）：独立纯 JS 参考模块，稳定 ID、29/23px 迟滞、280ms 可逆渐变、默认其他访客 VAT 60 + 自己；换入等待退场释放名额，降低上限时立即裁剪超额 VAT；断线/视锥外即时移除。使用同一屏幕噪声阈值互补遮罩。图集/VAT 取帧读 manifest，礼拜按一次性动作截断（最后烘焙帧，不循环到起始帧），行走仍循环。
 - 17 项纯 JS 自测在 JS 运行时通过；测试 1000 名其他访客 + 玩家稳定时理论 112778 三角面（不含场景、阴影等其他 pass），不是 FPS。复跑命令见源码文件头；无 GPU 着色器编译/完整场景验收。输入只接受调用方已确认的具体访客；服务器 crowd 格子扣重和聚合绘制仍由正式模块负责，不生成虚假访客。未改已归档二进制、原型 HTML、#185 分支或 main。
 - 下一步：窗口 3 在 #185 近景接入的基础上独立接入远景 atlas 实际渲染，验证正背面光照、方向、切换遮罩、真实人数和场景性能；本文件只提供 LOD/取帧逻辑，不是完整渲染器。
+
+## V6.7.30 接续：动作实验
+新增 `tools/pose_lab.py`、`tools/pose_preview.py`、`reference/pose-lab-template.html`、`reference/pose-preview-template.html`。原始 GLB 的两个静坐动作开头均已屈膝，使用 0.5s 平滑顶点插值连接待机，原动画播放至 2.5s，保持 1s，再逆向起身并回待机。A/B 各 7s；合掌候选从原礼拜 0.7s 提取，保持后回待机；另保留完整礼拜、原地行走和待机。候选尚未通过用户画面验收，顶点插值不是骨骼重新制作，衣摆穿模、手指姿态及脚底接触仍待处理。
+
+复现（在本目录，使用此前 Python 依赖）：
+```sh
+python tools/pose_lab.py assets/monk-1000mesh.glb --template reference/pose-lab-template.html --out pose-lab.html
+python tools/pose_preview.py assets/monk-1000mesh.glb --template reference/pose-preview-template.html --out pose-preview.html
+```
+第一条生成独立 GPU VAT HTML；第二条生成不依赖 WebGL 的正面/侧面/背面逐帧对比 HTML。两个生成命令均已在本地运行。实验 VAT 613 帧，1024×1839 RGBA16F，约 14.4 MiB 解压数据，gzip 5,956,799 字节，不作为现有千人资源替换。CPU 预览已用 Chromium 实测加载、暂停、拖进度、动作及角度切换；WebGL2 上下文在测试环境无法创建，未验证 GPU 渲染或 FPS。生成的大 HTML 不进 Git，源代码与模板已归档。保持正式分支、原资源、协议不变。
