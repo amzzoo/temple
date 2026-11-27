@@ -8,6 +8,7 @@
 #   sudo bash deploy/setup-ec2.sh
 # 其他选项：
 #   --cloudflare     域名开了 Cloudflare 代理（橙色云朵）时加上，才能看到访客的真实 IP
+#   --no-cloudflare  关闭 Cloudflare 代理配置
 #   --no-domain      暂时没有域名，只用 http://IP 访问（不安全，只适合测试）
 set -euo pipefail
 
@@ -16,36 +17,125 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 CONF=/etc/jingshan.env
 
 # ---------- 1. 读取并检查设定（先检查完，再动系统） ----------
-DOMAIN="" EMAIL="" CLOUDFLARE="" NODOMAIN="" DEPLOY_KEY=""
-[ -f "$CONF" ] && . "$CONF"
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --domain) DOMAIN="$2"; shift 2 ;;
-    --email) EMAIL="$2"; shift 2 ;;
-    --deploy-key) DEPLOY_KEY="$2"; shift 2 ;;
-    --cloudflare) CLOUDFLARE=1; shift ;;
-    --no-domain) NODOMAIN=1; DOMAIN=""; shift ;;
-    *) echo "不认识的参数：$1"; exit 1 ;;
-  esac
-done
-if [ -z "$DOMAIN" ] && [ -z "$NODOMAIN" ]; then echo "请提供 --domain 你的域名（或 --no-domain 先用 IP 测试）"; exit 1; fi
-if [ -n "$DOMAIN" ] && [ -z "$EMAIL" ]; then echo "有域名时请同时提供 --email（用来接收证书到期提醒）"; exit 1; fi
-if [ -n "$DEPLOY_KEY" ] && ! printf '%s' "$DEPLOY_KEY" | grep -Eq '^ssh-(ed25519|rsa) [A-Za-z0-9+/=]+( .*)?$'; then echo "--deploy-key 看起来不是 SSH 公钥"; exit 1; fi
-ORIGINS=""; [ -n "$DOMAIN" ] && ORIGINS="https://$DOMAIN"
-umask 077
-cat > "$CONF" <<EOF
-DOMAIN="$DOMAIN"
-EMAIL="$EMAIL"
-CLOUDFLARE="$CLOUDFLARE"
-NODOMAIN="$NODOMAIN"
-DEPLOY_KEY="$DEPLOY_KEY"
-ALLOWED_ORIGINS="$ORIGINS"
-PORT=3000
-HOST=127.0.0.1
-DATA_DIR=/var/lib/jingshan
-MAX_PER_IP=10
-EOF
-chmod 644 "$CONF"; umask 022
+# EnvironmentFile 是数据，不是 shell 程序。保留维护者的其他单行设定；
+# 遇到不支持的格式宁可停止，也不执行或覆盖它。Ubuntu 自带 python3。
+command -v python3 >/dev/null || { echo "需要 python3 才能安全读取 $CONF" >&2; exit 1; }
+setup_values=$(python3 - "$CONF" "$@" <<'PY'
+import argparse
+import os
+import re
+import stat
+import sys
+import tempfile
+from pathlib import Path
+
+p = Path(sys.argv[1])
+parser = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
+domain = parser.add_mutually_exclusive_group()
+domain.add_argument('--domain')
+domain.add_argument('--no-domain', action='store_true')
+cf = parser.add_mutually_exclusive_group()
+cf.add_argument('--cloudflare', dest='cf', action='store_true', default=None)
+cf.add_argument('--no-cloudflare', dest='cf', action='store_false')
+parser.add_argument('--email')
+parser.add_argument('--deploy-key')
+args = parser.parse_args(sys.argv[2:])
+meta = ('DOMAIN', 'EMAIL', 'CLOUDFLARE', 'NODOMAIN', 'DEPLOY_KEY')
+fixed = {'PORT': '3000', 'HOST': '127.0.0.1', 'DATA_DIR': '/var/lib/jingshan'}
+values, keep = {}, []
+
+def fail(msg):
+    raise SystemExit(f'{p}: {msg}')
+
+if p.exists() or p.is_symlink():
+    s = p.lstat()
+    if not stat.S_ISREG(s.st_mode) or s.st_uid != 0 or s.st_mode & 0o022:
+        fail('必须是 root 拥有且其他用户不可写的普通文件')
+    for n, line in enumerate(p.read_text().splitlines(), 1):
+        if any(ord(c) < 32 and c != '\t' for c in line):
+            fail(f'第 {n} 行有控制字符')
+        if not line.strip() or line.lstrip().startswith(('#', ';')):
+            keep.append(line)
+            continue
+        m = re.fullmatch(r'[ \t]*([A-Za-z_][A-Za-z0-9_]*)=(.*)', line)
+        if not m:
+            fail(f'第 {n} 行不是受支持的单行赋值')
+        k, raw = m.group(1), m.group(2).strip()
+        if re.fullmatch(r'"[^"\\]*"', raw) or re.fullmatch(r"'[^']*'", raw):
+            v = raw[1:-1]
+        elif not any(c in raw for c in "\\\"'"):
+            v = raw
+        else:
+            fail(f'第 {n} 行含复杂引号、转义或续行，请先人工迁移')
+        if k in values and k in (*meta, *fixed, 'ALLOWED_ORIGINS'):
+            fail(f'{k} 重复定义，请先人工整理')
+        values[k] = v
+        if k not in (*meta, 'ALLOWED_ORIGINS'):
+            keep.append(line)
+
+old_domain = values.get('DOMAIN', '')
+for k in meta:
+    values.setdefault(k, '')
+if args.domain is not None:
+    values.update(DOMAIN=args.domain, NODOMAIN='')
+if args.no_domain:
+    values.update(DOMAIN='', NODOMAIN='1')
+if args.cf is not None:
+    values['CLOUDFLARE'] = '1' if args.cf else ''
+if args.email is not None:
+    values['EMAIL'] = args.email
+if args.deploy_key is not None:
+    if not args.deploy_key:
+        fail('空公钥不会撤销已有授权，请单独处理密钥撤销')
+    values['DEPLOY_KEY'] = args.deploy_key
+D, E, C, N, K = (values[k] for k in meta)
+if C not in ('', '1') or N not in ('', '1'):
+    fail('CLOUDFLARE/NODOMAIN 只能为空或 1')
+if not D and not N:
+    fail('请提供 --domain 或 --no-domain')
+if D and (len(D) > 253 or not re.fullmatch(r'(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?', D)):
+    fail('域名格式不合法（使用 ASCII/Punycode 域名）')
+if (D and not E) or (E and not re.fullmatch(r'[A-Za-z0-9.!#$%&*+/_=?^`{|}~-]+@[A-Za-z0-9.-]+', E)):
+    fail('请提供合法 email')
+if K:
+    m = re.fullmatch(r'(ssh-(?:ed25519|rsa) [A-Za-z0-9+/=]+)(?: [^\r\n]*)?', K)
+    if not m:
+        fail('公钥格式不合法')
+    K = values['DEPLOY_KEY'] = m.group(1)  # 注释不是密钥的一部分，不写回授权行
+for k, expected in fixed.items():
+    if k in values and values[k] != expected:
+        fail(f'{k} 与本安装脚本的固定配置冲突，请先人工处理')
+    if k not in values:
+        keep.append(f'{k}={expected}')
+if 'MAX_PER_IP' not in values:
+    keep.append('MAX_PER_IP=10')
+origins = values.get('ALLOWED_ORIGINS') if old_domain == D else None
+if origins is None:
+    origins = 'https://' + D if D else ''
+# systemd 双引号中的反斜杠/引号有特殊含义；拒绝复杂的受管理值。
+for k, v in [*((k, values[k]) for k in meta), ('ALLOWED_ORIGINS', origins)]:
+    if any(c in v for c in '\\"\r\n') or any(ord(c) < 32 for c in v):
+        fail(f'{k} 包含不支持的字符')
+    keep.append(f'{k}="{v}"')
+# 同目录原子替换；失败不破坏旧文件。systemd 由 root 读取此文件。
+fd, tmp = tempfile.mkstemp(prefix='.jingshan.env.', dir=p.parent)
+try:
+    with os.fdopen(fd, 'w') as out:
+        out.write('\n'.join(keep).strip('\n') + '\n')
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(tmp, p)
+finally:
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+print(D, E, C, N, K, 'END', sep='\n')
+PY
+)
+mapfile -t setup_fields <<< "$setup_values"
+[ "${#setup_fields[@]}" -eq 6 ] && [ "${setup_fields[5]}" = END ] || { echo "安装设定读取失败" >&2; exit 1; }
+DOMAIN=${setup_fields[0]} EMAIL=${setup_fields[1]} CLOUDFLARE=${setup_fields[2]}
+NODOMAIN=${setup_fields[3]} DEPLOY_KEY=${setup_fields[4]}
+unset setup_values setup_fields
 
 # ---------- 2. 软件：nginx、certbot、Node.js 22（用 NodeSource 的签名软件源） ----------
 echo "==> 安装软件"
