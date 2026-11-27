@@ -188,7 +188,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "monkSmooth"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -217,7 +217,8 @@ const effectWords={
     "近处的暖灯",
     "近处的日光投影",
     "远处地形与树林",
-    "树木贴图"
+    "树木贴图",
+    "人物曲面平滑"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -246,7 +247,8 @@ const effectWords={
     "近處的暖燈",
     "近處的日光投影",
     "遠處地形與樹林",
-    "樹木貼圖"
+    "樹木貼圖",
+    "人物曲面平滑"
   ],
   "en": [
     "Visual effects",
@@ -275,7 +277,8 @@ const effectWords={
     "Nearby warm lamps",
     "Nearby sunlight shadows",
     "Distant terrain and groves",
-    "Tree textures"
+    "Tree textures",
+    "Smooth character surfaces"
   ],
   "ja": [
     "画面効果",
@@ -304,7 +307,8 @@ const effectWords={
     "近くの灯明",
     "近くの日差しの影",
     "遠景の地形と林",
-    "樹木テクスチャ"
+    "樹木テクスチャ",
+    "人物の曲面をなめらかに"
   ],
   "ko": [
     "화면 효과",
@@ -333,7 +337,8 @@ const effectWords={
     "가까운 따뜻한 등불",
     "가까운 햇빛 그림자",
     "멀리 보이는 지형과 숲",
-    "나무 텍스처"
+    "나무 텍스처",
+    "인물 곡면 부드럽게"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -362,7 +367,8 @@ const effectWords={
     "Đèn ấm ở gần",
     "Bóng nắng ở gần",
     "Địa hình và rừng cây ở xa",
-    "Hoạ tiết cây"
+    "Hoạ tiết cây",
+    "Làm mịn bề mặt nhân vật"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -391,7 +397,8 @@ const effectWords={
     "แสงประทีปใกล้ตัว",
     "เงาแดดใกล้ตัว",
     "ภูมิประเทศและแนวไม้ระยะไกล",
-    "พื้นผิวต้นไม้"
+    "พื้นผิวต้นไม้",
+    "พื้นผิวตัวละครแบบเรียบ"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});

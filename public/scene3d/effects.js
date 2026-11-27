@@ -59,6 +59,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
  const api={
   get temple(){return temple;},get options(){return structuredClone(options);}, limits,
   get lampOptions(){return options.lamps;},get sunShadows(){return options.sunShadows.on;},
+  get monkAppearance(){return options.monkSmooth;},
   setLoadPaused(on){paused=on;report();},
   tickLoading(now,frameGap,lastInput){
    if(photosStarted||paused)return;
