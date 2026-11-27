@@ -13,7 +13,9 @@ import { setWorld, WORLD } from '../shared/rules.js';
 import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
 import { createLectureMedia } from './lecture-media.js';
 import { createStore } from './store.js';
+import { Worker } from 'node:worker_threads';
 import { Interest } from './interest.js';
+import { createAoi } from './aoi.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
 import { createOutbox, FLUSH_MS } from './outbox.js';
 import { record } from '../shared/wire.js';
@@ -196,7 +198,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, seats, loadtest: LOADTEST, beads: room.beads })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback } })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -241,7 +243,8 @@ export function start(opts = {}) {
   // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
   const NEAR_SLICES = 5; let nextSlot = 0;
   const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
-  const interest = new Interest({ k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM });
+  const nearOpts = { k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM };
+  const interest = new Interest(nearOpts);
   // 每个区域（殿、讲堂）里有几个人（#75）：真实人数，变了才发给所有人，最多每秒一次；快照里也有
   let lastRc = '', lastRcAt = 0;
   function sendRegionCounts() {
@@ -260,16 +263,30 @@ export function start(opts = {}) {
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
   function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
-  // 重算名单，把变化当成 join / leave 发给观看者
+  // 重算名单（#122 第 2 步：在另一个核上算，server/aoi.js；worker 停了就在主线程算），把变化当成 join / leave 发给观看者。
+  // AOI_WORKER=off：一开始就在主线程算（测试、查问题用）
+  let nearCarry = 0; // 主线程上为名单花的时间（重建索引、送出），记到下一次结果回来时
+  const aoi = createAoi({
+    interest, alive: (v) => conns.has(v), onDiffs: sendDiffs,
+    spawn: env.AOI_WORKER === 'off' ? null : () => new Worker(new URL('./aoi-worker.js', import.meta.url), { workerData: nearOpts }),
+    onFail: (e) => console.error(`[兴趣范围] worker 停了，改在主线程算：${e?.message || e}`),
+  });
+  aoi.start();
   function refresh(viewers = [...conns.keys()]) {
-    const t0 = performance.now(), s0 = interest.stats.skipped; let msgs = 0;
-    const joins = new Map(); // 这一批里同一个人的 join 只编一次
+    const t0 = performance.now();
     reindex();
-    for (const d of interest.update(viewers, Date.now())) {
+    nearCarry += performance.now() - t0;
+    aoi.refresh(viewers, Date.now());
+  }
+  function sendDiffs(diffs, info) {
+    const t0 = performance.now(); let msgs = 0;
+    const joins = new Map(); // 这一批里同一个人的 join 只编一次
+    for (const d of diffs) {
       for (const id of d.enter) { const p = room.people.get(id); if (!p) continue; let r = joins.get(id); if (!r) joins.set(id, (r = joinRec(p))); sendTo(d.v, r, 'join'); msgs++; }
       for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
     }
-    metrics.near(performance.now() - t0, msgs, viewers.length, interest.stats.skipped - s0);
+    metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped); nearCarry = 0;
+    if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
     sendRegionCounts();
   }
   let lastCount = -1;
@@ -453,7 +470,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); metrics.stop();
+    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();
