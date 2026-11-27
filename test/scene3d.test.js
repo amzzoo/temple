@@ -93,6 +93,34 @@ test('人（#30）：Q 版僧人是程序生成的低多边形 + 顶点颜色，
   assert.match(read('public/scene3d/people.js'), /S\.status === 'live' \|\| S\.status === 'demo'/);
 });
 
+test('人物 smooth 使用三档共享几何，切换时同步更新可选的访客并释放旧几何',async()=>{
+  const THREE=await import('../public/vendor/three.module.min.js');
+  const {createPeople}=await import('../public/scene3d/people.js');
+  const scene=new THREE.Scene();
+  const p={x:0,z:0,dx:0,dz:0,sitting:true};
+  const state={status:'live',me:'me',people:new Map([['visitor',p]])};
+  const people=createPeople(scene,state,{on:true,detail:1});
+  people.update(1000,1000);
+  const [mesh]=people.meshes();
+  assert.equal(mesh.material.flatShading,false);
+  assert.equal(mesh.geometry,people.geo.sit);
+  const first=people.geo.sit;
+  let released=0;
+  first.addEventListener('dispose',()=>released++);
+  assert.ok(people.geo.selfSit.attributes.position.count>first.attributes.position.count);
+  for(const detail of [2,3]){
+    people.configure({on:true,detail});
+    assert.equal(mesh.geometry,people.geo.sit);
+    assert.equal(mesh.material.flatShading,false);
+    assert.ok(mesh.geometry.attributes.position.count>first.attributes.position.count);
+  }
+  assert.equal(released,1);
+  people.configure({on:false,detail:3});
+  assert.equal(mesh.material.flatShading,true);
+  assert.equal(people.geo.selfSit,people.geo.sit);
+  assert.equal(people.meshes()[0],mesh);
+});
+
 test('寺院（#30）：每个障碍都有样子、物件都对得到动作；程序生成的低多边形 + 顶点颜色，不用贴图', async () => {
   const T = await import('../public/scene3d/temple.js');
   const { ACTIONS } = await import('../shared/rules.js');

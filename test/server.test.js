@@ -398,3 +398,25 @@ test('压测模式可以走内网：内网地址才算；平常只信本机（Ng
   assert.equal(trusted('172.26.4.119', true), true, '压测模式信内网的压测机');
   assert.equal(trusted('8.8.8.8', true), false, '公网一律不信');
 });
+
+test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道自己第几位；有人走了后面的往前挪；按顺序进来', async () => {
+  const a2 = await boot({ JOIN_RATE: '1', DATA_DIR: tmp('jingshan-queue-') });
+  const keep = port; port = a2.server.address().port;
+  try {
+    const a = client(); await a.next((m) => m.t === 'snapshot');
+    const b = client(); assert.equal((await b.next((m) => m.t === 'queue')).pos, 1);
+    const c = client(); assert.equal((await c.next((m) => m.t === 'queue')).pos, 2);
+    const d = client(); assert.equal((await d.next((m) => m.t === 'queue')).pos, 3);
+    assert.ok(!b.msgs.some((m) => m.t === 'snapshot'), '排队的人还没入寺');
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.queue, 3); assert.equal(h.present, 1, '排队的人不算在人数里');
+    b.ws.close(); await b.closed; // 排第 1 的走了
+    const cs = await c.next((m) => m.t === 'snapshot', 3000); // c 往前挪，下一个令牌就进来
+    assert.equal(cs.count, 2);
+    await d.next((m) => m.t === 'queue' && m.pos === 1, 2000); // d 收到新位置：第 1 位（每秒最多报一次）
+    assert.ok(!d.msgs.some((m) => m.t === 'snapshot'), 'd 还在排');
+    await d.next((m) => m.t === 'snapshot', 3000);
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).queue, 0);
+    for (const x of [a, c, d]) x.ws.close();
+  } finally { port = keep; await a2.stop(); }
+});

@@ -1,5 +1,5 @@
 // 静山寺 · 3D 里的人（#30：人物）。
-// - Q 版僧人：程序生成的低多边形 + 顶点颜色（不用模型文件、不用贴图），所有人同一种颜色。站着、静坐两种姿势。
+// - Q 版僧人：程序几何与顶点色。站姿、坐姿共享几何，画面面板可选择曲面法线。
 // - 只画服务器确认过的人（S.people），位置用 posAt（和服务器、走路同一套算法）。
 // - 诚实原则 2：看不到大家时（连接中、断线）不画别人；暂离的人画成半透明；离开的人淡出。
 // 这个文件只依赖 shared/ 和 vendor/。
@@ -16,23 +16,29 @@ export const MONK = {
   base: 0x6b5a44,      // 静坐时的蒲团
 };
 export const HEAD_Y = { stand: 1.08, sit: 0.74 }; // 头的中心有多高（名牌、弧线、选人用）
+// V6.7.24 人物实验室的 smooth 曲面细节档。
+const SMOOTH_DETAIL = [[10,7],[20,14],[28,20]];
 
 // Q 版僧人：头大（约身高的 4 成）、圆身子、斜披的袈裟、合在胸前的手。面向 +z。
-export function monkGeometry(sitting = false) {
-  const head = new THREE.IcosahedronGeometry(0.27, 1);
+export function monkGeometry(sitting = false, detail = 0, closeHead = false) {
+  const quality=SMOOTH_DETAIL[detail-1];
+  const [segments,rings]=quality??[8,0];
+  const head=quality
+    ? new THREE.SphereGeometry(.27,closeHead?Math.max(32,segments):segments,closeHead?Math.max(24,rings):rings)
+    : new THREE.IcosahedronGeometry(.27,1);
   if (!sitting) {
     return merge([
-      part(new THREE.CylinderGeometry(0.2, 0.36, 0.8, 8), MONK.robe, { y: 0.4 }),                       // 身子（僧袍）
+      part(new THREE.CylinderGeometry(0.2, 0.36, 0.8, segments), MONK.robe, { y: 0.4 }),                // 身子（僧袍）
       part(new THREE.BoxGeometry(0.1, 0.86, 0.06), MONK.robeDark, { y: 0.42, z: 0.2, rz: 0.5, rx: -0.2 }), // 斜披的袈裟
-      part(new THREE.CylinderGeometry(0.36, 0.37, 0.06, 8), MONK.robeDark, { y: 0.03 }),                // 下摆
+      part(new THREE.CylinderGeometry(0.36, 0.37, 0.06, segments), MONK.robeDark, { y: 0.03 }),         // 下摆
       part(new THREE.BoxGeometry(0.16, 0.16, 0.12), MONK.skin, { y: 0.6, z: 0.26 }),                     // 合在胸前的手
       part(head, MONK.skin, { y: HEAD_Y.stand }),                                                        // 光头
     ]);
   }
   return merge([
     part(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 10), MONK.base, { y: 0.05 }),                         // 蒲团
-    part(new THREE.CylinderGeometry(0.46, 0.46, 0.16, 8), MONK.robe, { y: 0.18, sz: 0.8 }),              // 盘着的腿
-    part(new THREE.CylinderGeometry(0.2, 0.32, 0.44, 8), MONK.robe, { y: 0.46 }),                        // 身子
+    part(new THREE.CylinderGeometry(0.46, 0.46, 0.16, segments), MONK.robe, { y: 0.18, sz: 0.8 }),        // 盘着的腿
+    part(new THREE.CylinderGeometry(0.2, 0.32, 0.44, segments), MONK.robe, { y: 0.46 }),                  // 身子
     part(new THREE.BoxGeometry(0.1, 0.5, 0.06), MONK.robeDark, { y: 0.46, z: 0.18, rz: 0.5, rx: -0.25 }),
     part(new THREE.BoxGeometry(0.2, 0.08, 0.14), MONK.skin, { y: 0.3, z: 0.3 }),                         // 手放在腿上（定印）
     part(head, MONK.skin, { y: HEAD_Y.sit }),
@@ -56,9 +62,14 @@ export function applyPose(mesh, p, pnow, S, now) {
 }
 
 // 管理画面上的每一个人（不含自己：自己在 index.js 里，因为镜头和右键转身要跟着自己）
-export function createPeople(scene, S) {
-  const geo = { stand: monkGeometry(false), sit: monkGeometry(true) };
-  const solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+export function createPeople(scene, S, appearance={on:false,detail:1}) {
+  const level=options=>options.on ? Math.round(options.detail) : 0;
+  const make=detail=>{
+    const stand=monkGeometry(false,detail),sit=monkGeometry(true,detail);
+    return {stand,sit,selfStand:detail?monkGeometry(false,detail,true):stand,selfSit:detail?monkGeometry(true,detail,true):sit};
+  };
+  let detail=level(appearance),geo=make(detail);
+  const solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: detail===0 });
   const shown = new Map(); // id -> { mesh, yaw, mat }
 
   function meshFor(id) {
@@ -74,6 +85,21 @@ export function createPeople(scene, S) {
     return e;
   }
   function drop(id) { const e = shown.get(id); if (!e) return; scene.remove(e.mesh); e.mat.dispose(); shown.delete(id); }
+  function configure(next){
+    const desired=level(next);
+    if(desired===detail)return;
+    const previous=geo;
+    detail=desired;
+    geo=make(detail);
+    solid.flatShading=detail===0;
+    for(const [id,e] of shown){
+      e.mesh.geometry=S.people.get(id)?.sitting?geo.sit:geo.stand;
+      if(e.mat.flatShading===solid.flatShading)continue;
+      e.mat.flatShading=solid.flatShading;
+      e.mat.needsUpdate=true;
+    }
+    for(const geometry of new Set(Object.values(previous)))geometry.dispose();
+  }
 
   // 每一帧：now 是 Date.now()（位置），pnow 是 performance.now()（淡出）
   function update(now, pnow) {
@@ -104,5 +130,5 @@ export function createPeople(scene, S) {
   // 可以选的人（画面上看得到、不是正在离开的），给镜头的光线用
   const meshes = () => [...shown.values()].filter((e) => e.mesh.visible && !S.people.get(e.mesh.userData.id)?.leaving).map((e) => e.mesh);
 
-  return { update, meshes, count: () => shown.size, geo };
+  return {update,meshes,configure,count:()=>shown.size,get geo(){return geo;},get flatShading(){return solid.flatShading;}};
 }

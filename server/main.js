@@ -79,6 +79,7 @@ const ROUTES = {
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js',
   '/scene3d/materials.js': 'public/scene3d/materials.js',
   '/scene3d/horizon.js': 'public/scene3d/horizon.js',
+  '/scene3d/foliage.js': 'public/scene3d/foliage.js',
   '/scene3d/photo-textures.js': 'public/scene3d/photo-textures.js',
   '/scene3d/lighting.js': 'public/scene3d/lighting.js',
   ...Object.fromEntries(Object.entries(PHOTO_MAPS).flatMap(([kind,maps]) => maps.map(map => {
@@ -148,7 +149,7 @@ export function start(opts = {}) {
   const eff = effective(settingsStore.load() || {});
   const saved = eff.saved;   // 真的会用的存档值（兴趣范围关系不对时整组不用，#50）
   if (Object.keys(eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(eff.problems)}`);
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS' };
   const source = {}, cfg = {}, base = {}; // base：没存在后台时会是多少（环境变量或默认值），后台检查关系用
   for (const s of SETTINGS) {
     const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
@@ -165,6 +166,12 @@ export function start(opts = {}) {
     for (const k of NEAR_KEYS) { cfg[k] = defaultOf(k); source[k] = 'default'; }
   }
   const MAX_PER_IP = cfg.maxPerIp;
+  // 入场限流（#116）：每秒最多 JOIN_RATE 人入寺（令牌桶，最多攒十分之一秒的量，一次放进来的人不会多到卡住事件循环），
+  // 其余在山门外按到的顺序排队，收到 queue{pos}（第几位）。断线重连的人也一样排（例如重启后上千人同时重连）
+  const JOIN_RATE = cfg.joinRate, JOIN_BURST = Math.max(1, Math.ceil(JOIN_RATE / 10));
+  const gate = { tokens: JOIN_BURST, at: Date.now() };
+  const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
+  const queue = []; // 排队的连接（已经送了 hello），按到的顺序
   const NEAR_K = cfg['near.k'], NEAR_K_EXIT = cfg['near.exit'], NEAR_MAX = cfg['near.max'];
   const INTEREST_MS = cfg['near.everyMs'], GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
   // 座位数（= 同时在寺最多人数）：后台设定；压测模式用 LOADTEST_SEATS
@@ -191,7 +198,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback } })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback } })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -327,6 +334,7 @@ export function start(opts = {}) {
     ws.on('close', () => {
       all.delete(c); outbox.drop(c);
       clearTimeout(c.helloTimer);
+      if (c.queued) { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); c.queued = false; } // 后面的人往前挪，下一次报位置时告诉他们
       if (c.counted) { const n = (ipCount.get(ip) || 1) - 1; if (n > 0) ipCount.set(ip, n); else ipCount.delete(ip); }
       if (c.person && conns.get(c.person.id) === c) {
         conns.delete(c.person.id);
@@ -355,29 +363,61 @@ export function start(opts = {}) {
     });
   }
 
+  // 这个 IP 已经占满了人（含暂离），又不是回来的人：busy。排队时查一次，轮到他时再查一次（排队期间可能有人先进来了）
+  const ipFull = (ip, token) => !room.byToken.has(token) && (ipPeople.get(ip)?.size || 0) >= MAX_PER_IP;
+  // 放一个人入寺（排队轮到了，或者门口没人排、马上就能进）
+  function admit(c, token) {
+    if (ipFull(c.ip, token)) return bye(c, 'busy');
+    const r = room.join(token);
+    if (r.error) return bye(c, r.error);
+    if (!personIp.has(r.person.id)) { const mine = ipPeople.get(c.ip) || new Set(); personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
+    const old = conns.get(r.person.id);
+    c.person = r.person; c.slot = (nextSlot++) % NEAR_SLICES; // 名单在第几批重算
+    conns.set(r.person.id, c);
+    if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
+    const me = r.person.id;
+    interest.place(me, room.where(me, room.now()), r.person.online); interest.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
+    send(c, { ...room.snapshot(me, interest.visible(me)), cfg: toBrowser, rc: interest.counts }); // rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
+    broadcast(r.events);
+    // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
+    // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）
+    save();
+  }
+  // 山门（#116）：每 100 ms 照令牌放排在最前面的人进来；排队的人每秒最多收到一次新位置，位置没变也每 5 秒说一次
+  // （浏览器 15 秒没收到快照会重连，收到 queue 就重新计时，conn.js）
+  let posAt = 0;
+  const gateTimer = setInterval(() => {
+    if (!queue.length) return;
+    const now = Date.now();
+    while (queue.length && gateToken(now)) {
+      const c = queue.shift(); c.queued = false;
+      if (c.closing) continue;
+      const t0 = performance.now();
+      try { admit(c, c.token); } catch (e) { console.error('[admit]', e); }
+      outbox.flush(c);
+      metrics.time('hello', performance.now() - t0);
+    }
+    if (now - posAt < 1000) return;
+    posAt = now;
+    for (let i = 0; i < queue.length; i++) {
+      const c = queue[i], pos = i + 1;
+      if (pos === c.qpos && now - c.qAt < 5000) continue;
+      c.qpos = pos; c.qAt = now;
+      send(c, { t: 'queue', pos }); // 跟着下一次 flushAll 发出
+    }
+  }, 100);
+
   function handle(c, m) {
     if (m.t === 'ping') return send(c, { t: 'pong' });
     if (m.t === 'hello') {
-      if (c.person) return;
+      if (c.person || c.queued) return;
       if (m.v !== PROTOCOL) return bye(c, 'version');
-      const mine = ipPeople.get(c.ip) || new Set();
-      if (!room.byToken.has(m.token) && mine.size >= MAX_PER_IP) return bye(c, 'busy');
-      const r = room.join(m.token);
-      if (r.error) return bye(c, r.error);
-      if (!personIp.has(r.person.id)) { personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
-      const old = conns.get(r.person.id);
-      c.person = r.person; c.slot = (nextSlot++) % NEAR_SLICES; // 名单在第几批重算
-      conns.set(r.person.id, c);
-      if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
-      clearTimeout(c.helloTimer);
-      const me = r.person.id;
-      interest.place(me, room.where(me, room.now()), r.person.online); interest.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
-      send(c, { ...room.snapshot(me, interest.visible(me)), cfg: toBrowser, rc: interest.counts }); // rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
-      broadcast(r.events);
-      // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
-      // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）
-
-      return save();
+      if (ipFull(c.ip, m.token)) return bye(c, 'busy');
+      clearTimeout(c.helloTimer); // 送了 hello 就不算"不说话的连接"：排队多久都不会因为 hello 超时被断开
+      if (!queue.length && gateToken(Date.now())) return admit(c, m.token);
+      c.queued = true; c.token = m.token; queue.push(c); // 山门外人多：排在最后，按顺序进来（#116）
+      c.qpos = queue.length; c.qAt = Date.now();
+      return send(c, { t: 'queue', pos: c.qpos });
     }
     if (!c.person) return;
     const id = c.person.id;
@@ -430,7 +470,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();

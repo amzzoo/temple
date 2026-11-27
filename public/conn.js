@@ -4,6 +4,7 @@
 //
 // 规则：
 // - 每条连线有自己的"15 秒内没收到快照就关掉重来"计时器；旧连线关掉时只清自己的，不会动到新连线的（#46）。
+//   在山门外排队时（queue{pos}，#116）每收到一次就重新计时：服务器至少每 5 秒说一次位置。
 // - 旧连线的消息和关闭一律不理（已经换成新连线了）。
 // - 服务器送了 bye，就由 onBye 决定怎么办（等 30 秒、60 秒、请刷新…）；随后的关闭不再另外安排重连，
 //   不会把满员 / 繁忙的等待时间和横幅盖掉（#47）。
@@ -38,13 +39,15 @@ export function createConn({
     ws = sock;
     try { sock.binaryType = 'arraybuffer'; } catch { /* 模拟的 WebSocket */ }
     let byeSeen = false;
-    const snap = timers.set(() => { if (ws === sock && !isLive()) { try { sock.close(); } catch { /* ignore */ } } }, snapMs);
+    const arm = () => timers.set(() => { if (ws === sock && !isLive()) { try { sock.close(); } catch { /* ignore */ } } }, snapMs);
+    let snap = arm();
     sock.onopen = () => { if (ws === sock) onOpen(sock); };
     sock.onmessage = (e) => {
       if (ws !== sock) return;
       for (const m of decode(e.data)) {
         if (ws !== sock) return;         // 处理到一半换了连线（例如版本不对、已经关掉）
         if (m.t === 'bye') { byeSeen = true; onBye(m.reason); return; }
+        if (m.t === 'queue') { timers.clear(snap); snap = arm(); } // 在山门外排队（#116）：服务器还在，重新计时，不重连（重连就排到最后了）
         onMessage(m);
       }
     };
