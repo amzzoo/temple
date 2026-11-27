@@ -444,3 +444,23 @@ test('更远那层：比例是 0 的距离段照样是边界，不套用下一�
   const off = new Interest({ k: 1, exit: 1, max: 1, cell: 2, far: 1, dist: [[50, 0], [100, 0]], distRest: 0, distMax: 10 });
   assert.equal(off.distOn, false, '每一段都是 0：更远那层关掉');
 });
+
+test('访客一直换（#152）：人数固定、id 一直换，每个表都跟着现在的人数（和格子数）走，不跟着来过的总人数长', () => {
+  const opts = { k: 4, exit: 5, max: 6, cell: 2, core: 2, far: 8, farMs: 0, dist: [[20, 0.6], [60, 0.3]], distRest: 0.1, distMs: 0, distMax: 10 };
+  const it = new Interest(opts);
+  const spots = Array.from({ length: 40 }, (_, i) => ({ x: (i % 8) * 6 - 21, z: Math.floor(i / 8) * 9 - 18 })); // 固定的 40 个位置：格子数不变
+  const pos = new Map(spots.map((q, i) => ['v' + i, q]));
+  let n = 0, now = 0;
+  const step = () => {
+    const ids = [...pos.keys()], gone = ids[(n * 7) % ids.length], q = pos.get(gone);
+    pos.delete(gone); it.forget(gone); pos.set('n' + n++, q); // 有人离开、新的人站到他的位置
+    it.index(pos); it.update([...pos.keys()], (now += 1000));
+  };
+  const sizes = () => Object.fromEntries(Object.entries(it).flatMap(([k, v]) => (v instanceof Map || v instanceof Set ? [[k, v.size]] : Array.isArray(v) ? v.map((x, i) => (x instanceof Map || x instanceof Set ? [k + i, x.size] : null)).filter(Boolean) : [])));
+  for (let i = 0; i < 100; i++) step();
+  const early = sizes();
+  for (let i = 0; i < 2900; i++) step();
+  const late = sizes();
+  for (const [k, v] of Object.entries(late)) assert.ok(v <= Math.max(early[k] ?? 0, pos.size + 1), `${k}：来过 ${n} 人之后 ${v}（一开始 ${early[k]}，现在 ${pos.size} 人）`);
+  assert.ok([...it.layers[2].values()].some((s) => s.size > 0), '更远那层真的用到了（会算哈希）');
+});

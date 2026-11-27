@@ -43,7 +43,6 @@ export class Interest {
     // dist：[[米, 比例 0–1], …] 由近到远，再远用 distRest。layers[0] 就是近处的名单 sets
     this._params({ k, exit, max, core, far, farMs, dist, distRest, distMs, distMax });
     this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers, new Map(), new Map()]; this.due = [null, new Map(), new Map()];
-    this.hashes = new Map();
   }
   _params({ k, exit, max, core = this.core0, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
     this.k = k; this.exit = Math.max(k, exit); this.max = Math.max(this.exit, max ?? this.exit);
@@ -248,11 +247,11 @@ export class Interest {
 
   // ---------- 名单外的两层（#137） ----------
   // 抽样照 id 的哈希（0–1），同一个人抽到了就一直是他，不会忽隐忽现
+  // 每次直接算，不留缓存（#152：缓存会跟着"来过的总人数"一直长；直接算和查表差不多快，量过：约 29 / 25 ns 一次）
   hashOf(id) {
-    let h = this.hashes.get(id); if (h !== undefined) return h;
     let x = 2166136261; for (let i = 0; i < id.length; i++) { x ^= id.charCodeAt(i); x = Math.imul(x, 16777619); } // FNV-1a，再用 murmur3 的 fmix32 打散（很像的短 id 也分得均匀）
     x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16;
-    this.hashes.set(id, (h = (x >>> 0) / 4294967296)); return h;
+    return (x >>> 0) / 4294967296;
   }
   distPct(d) { for (const [m, q] of this.dist) if (d <= m) return q; return this.distRest; }
   _lw(l, id, v, on) { const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
