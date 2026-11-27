@@ -22,6 +22,7 @@ import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
 import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
 import { PHOTO_MAPS, photoPath } from '../public/scene3d/photo-textures.js';
+import { loadGeometryArchive, digest } from './geometry-archive.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const BUFFER_LIMIT = 256 * 1024; // 发不出去的数据超过这么多，就断开这个慢连接
@@ -78,6 +79,9 @@ const ROUTES = {
   '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
   '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js',
   '/scene3d/materials.js': 'public/scene3d/materials.js',
+  '/scene3d/geometry-data.js': 'public/scene3d/geometry-data.js',
+  '/scene3d/geometry-stream.js': 'public/scene3d/geometry-stream.js',
+  '/scene3d/geometry-worker.js': 'public/scene3d/geometry-worker.js',
   '/scene3d/horizon.js': 'public/scene3d/horizon.js',
   '/scene3d/foliage.js': 'public/scene3d/foliage.js',
   '/scene3d/photo-textures.js': 'public/scene3d/photo-textures.js',
@@ -119,6 +123,16 @@ function loadFiles() {
     const tag = crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16);
     const gz = body.length > 1024 && !rel.endsWith('.webp') ? zlib.gzipSync(body, { level: 9 }) : null;
     files[url] = { body, type: TYPES[path.extname(rel)], etag: `"${tag}"`, gz: gz && gz.length < body.length ? gz : null, gzEtag: `"${tag}-gz"` };
+  }
+  const {version,worlds,assets}=loadGeometryArchive(ROOT);
+  const manifest=Buffer.from(JSON.stringify({version,worlds}));
+  files['/scene-data/manifest.json']={
+    body:manifest,type:'application/json',etag:`"${digest(manifest)}"`,
+  };
+  for(const [hash,body] of assets){
+    files['/scene-data/'+hash+'.bin']={
+      body,type:'application/octet-stream',etag:`"${hash}"`,cache:'public, max-age=31536000, immutable',
+    };
   }
   return files;
 }
@@ -209,7 +223,7 @@ export function start(opts = {}) {
       const gz = f.gz && acceptsGzip(req), etag = gz ? f.gzEtag : f.etag;
       const vary = f.gz ? { Vary: 'Accept-Encoding' } : {};
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, ...vary, ...SECURITY }); return res.end(); }
-      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: etag, ...vary, ...(gz ? { 'Content-Encoding': 'gzip' } : {}), ...SECURITY });
+      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': f.cache||'no-cache', ETag: etag, ...vary, ...(gz ? { 'Content-Encoding': 'gzip' } : {}), ...SECURITY });
       res.end(req.method === 'HEAD' ? undefined : gz ? f.gz : f.body);
     } catch (e) {
       console.error('[http]', e.message);

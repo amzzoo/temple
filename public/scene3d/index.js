@@ -135,7 +135,7 @@ export function createScene3D(cv, opts) {
   }
 
   // ---------- 操作：左键拖动转视角、点一下走过去；右键拖动转视角并转身；滚轮 / 双指缩放 ----------
-  const ptrs = new Map(); let pinch = null,lastInput=-Infinity;
+  const ptrs = new Map(); let pinch = null,lastInput=-Infinity,lastMove=-Infinity;
   for(const type of ['pointerdown','pointermove','wheel']){
     cv.addEventListener(type,event=>{
       if(type!=='pointermove'||event.buttons||event.pointerType==='touch')lastInput=performance.now();
@@ -215,7 +215,7 @@ export function createScene3D(cv, opts) {
     if(meBody.geometry!==g)meBody.geometry=g;
     if (p) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
-      if(Math.hypot(ex,ez)>0.02)lastInput=tms;
+      if(Math.hypot(ex,ez)>0.02)lastInput=lastMove=tms;
       if (Math.hypot(ex, ez) > 0.02) faceYaw = facing(ex, ez); // 走路时面向前方
       me.visible = true; me.position.set(c.x, 0, c.z);
       const face = applyPose(meBody, p, tms, S, Date.now()); if (face !== null) faceYaw = face; // 动作的姿势；鞠躬时转向对象
@@ -258,7 +258,11 @@ export function createScene3D(cv, opts) {
     if(firstFrame){firstFrame=false;onFirstFrame?.();}
     else if(!document.hidden){
       if(interval<1000){intervals.push(interval);if(intervals.length>60)intervals.shift();}
-      effects.tickLoading(tms,frameGap,lastInput);
+      if(effects.loadingPending)effects.tickLoading(tms,frameGap,lastInput,{
+        player:me.visible?me.position:focus,
+        eye:camera.position,target:focus,
+        direction:{x:-Math.sin(cam.yaw),z:-Math.cos(cam.yaw)},moving:tms-lastMove<1500,
+      });
     }
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
@@ -296,6 +300,7 @@ export function createScene3D(cv, opts) {
       return {
         fps:1000*sorted.length/sorted.reduce((a,b)=>a+b,0),
         p95:sorted[Math.ceil(sorted.length*.95)-1],
+        max:sorted.at(-1),
         calls:renderer.info.render.calls,
       };
     },

@@ -105,15 +105,15 @@ const SHAPES = [
   [/^rail[WE]/, railing],                     // 石栏
 ];
 // 照现在的 WORLD 做（院落数是后台设定，地图可能在载入之后才换，#73）：照占地做的样子会被换掉，手工做的（香炉、钟……）不动
-export function fitModels() {
-  for (const [k, poly] of Object.entries(WORLD.blocks)) {
+export function fitModels(world = WORLD) {
+  for (const [k, poly] of Object.entries(world.blocks)) {
     if (MODELS[k] && !MODELS[k].fit) continue;
     const hit = SHAPES.find(([re]) => re.test(k)); if (!hit) continue;
     const make = hit[1](poly); make.fit = true; MODELS[k] = make;
   }
-  if (WORLD.blocks.stupa) MODELS.stupa = () => MODELS.pagoda().scale(1.45, 1.45, 1.45); // 佛塔：石塔的样子放大
-  if (WORLD.blocks.bodhi) MODELS.bodhi = bodhi;
-  for (const k of Object.keys(WORLD.blocks)) if (k.startsWith('lantern')) MODELS[k] = lantern;
+  if (world.blocks.stupa) MODELS.stupa = () => MODELS.pagoda().scale(1.45, 1.45, 1.45); // 佛塔：石塔的样子放大
+  if (world.blocks.bodhi) MODELS.bodhi = bodhi;
+  for (const k of Object.keys(world.blocks)) if (k.startsWith('lantern')) MODELS[k] = lantern;
 }
 fitModels();
 
@@ -122,9 +122,9 @@ const center = (poly) => ({ x: poly.reduce((s, p) => s + p[0], 0) / poly.length,
 
 // ---------- 可走范围以外的：塔门横梁、石板路 ----------
 // 大殿、院落、石栏、菩提树都是障碍，照占地画（上面的 SHAPES）。#73 第 2 步换成真的建筑（回廊、屋顶、柱子……）
-function extras() {
+function extras(world) {
   const ps = [];
-  const gate = WORLD.blocks.gateL && center(WORLD.blocks.gateL), gateR = WORLD.blocks.gateR && center(WORLD.blocks.gateR);
+  const gate = world.blocks.gateL && center(world.blocks.gateL), gateR = world.blocks.gateR && center(world.blocks.gateR);
   // 塔门的横梁：三道，跨在两根柱子之间，两头翘起
   if (gate && gateR) {
     const w = gateR.x - gate.x + 1.6, cx = (gate.x + gateR.x) / 2;
@@ -144,16 +144,104 @@ function path() {
   return merge(ps);
 }
 
-// 把寺院加进场景；回传 { objects: { burner: mesh, ... }（可以点的物件）, glow（灯笼的火光，时辰决定多亮） }
-export function buildTemple(scene, options = null, surfaces = null) {
-  style = options;
-  fitModels();
-  const mat = surfaces?.material('stone') || flatMaterial();
-  const objects = {};
-  const meshes = [], roofs = [], bins = new Map();
-  let leafFallback=null, leafCards=null;
+export function geometryJobs(world) {
+  const jobs=new Map();
+  function get(id) {
+    if(!jobs.has(id))jobs.set(id,{id,blocks:[],regions:[]});
+    return jobs.get(id);
+  }
+  get('entrance');
+  for(const key of Object.keys(world.blocks)){
+    if(key in world.objects||key==='bodhi')continue;
+    const court=/^(?:court|lecture)(\d+)/.exec(key);
+    const id=court ? 'court'+court[1] : /^(hall|altar)/.test(key) ? 'hall'
+      : /^(stupa|lantern)/.test(key) ? 'outside' : 'entrance';
+    get(id).blocks.push(key);
+  }
+  for(const key of Object.keys(world.regions)){
+    get(key==='hall'?'hall':'court'+key.replace(/^lecture/,'')).regions.push(key);
+  }
+  return [...jobs.values()].map(job=>{
+    const points=[
+      ...job.blocks.flatMap(key=>world.blocks[key]),
+      ...job.regions.flatMap(key=>world.regions[key].poly),
+    ];
+    return {...job,...(points.length?center(points):world.spawn)};
+  });
+}
+
+function join(parts) {
+  const geometry=merge(parts);
+  for(const part of parts)part.dispose();
+  return geometry;
+}
+
+// Both the synchronous renderer and the Worker use this geometry recipe.
+export function buildGeometryJob(world,job,options) {
+  style=options;
+  fitModels(world);
+  const bins=new Map(),records=[];
+  function append(geometry,kind,c={x:0,z:0}){
+    geometry.translate(c.x,0,c.z);
+    const id=`${Math.floor(c.x/20)}:${Math.floor(c.z/20)}:${kind}`;
+    if(!bins.has(id))bins.set(id,{kind,parts:[]});
+    bins.get(id).parts.push(geometry);
+  }
+  for(const key of job.blocks){
+    const make=MODELS[key];
+    if(!make)continue;
+    const kind=/^(hall[WES]|court\d+|lecture\d+Wall)/.test(key)?'brick':'stone';
+    append(make(),kind,center(world.blocks[key]));
+  }
+  if(job.id==='entrance'){
+    append(extras(world),'stone');
+    if(!options)append(path(),'stone');
+  }
+  if(options)for(const id of job.regions){
+    const r=world.regions[id],{w,d}=extent(r.poly),c=center(r.poly),z0=c.z-d/2;
+    const h=id==='hall'?5.6:4.2,columns=[];
+    append(part(new THREE.BoxGeometry(w,.02,d),STONE.flag,{y:.015}),'paving',c);
+    if(id==='hall')append(part(box(w,4.4,.2),STONE.brick,{y:2.2,z:-d/2-.11}),'brick',c);
+    for(const x of [c.x-w/2,c.x+w/2])for(const z of [z0+.6,z0+d-.6]){
+      columns.push(part(cyl(.26,.32,h,12),STONE.sand,{x,y:h/2,z}));
+      columns.push(part(box(.8,.22,.8),STONE.sandDark,{x,y:h,z}));
+    }
+    append(join(columns),'stone');
+    const roof=part(box(w+1,.3,d+1),STONE.sandDark,{x:c.x,y:h+.2,z:c.z});
+    records.push({kind:'wood',roof:id,geometry:worldUV(roof)});
+  }
+  for(const {kind,parts}of bins.values()){
+    records.push({kind,geometry:worldUV(join(parts),kind==='brick'?.56:1,kind==='brick'?.4:1)});
+  }
+  return records;
+}
+
+function makeProxy(world,job,material){
+  const parts=[];
+  for(const key of job.blocks){
+    const poly=world.blocks[key],{w,d}=extent(poly),{x,z}=center(poly);
+    const height=key.startsWith('hall')?4.4:key.startsWith('court')?2.8:key.includes('Wall')?3.2:1.2;
+    const color=/^(altar|stupa|lantern)/.test(key)?STONE.sand:STONE.brick;
+    parts.push(part(new THREE.BoxGeometry(w,height,d),color,{x,y:height/2,z}));
+  }
+  if(!parts.length)return null;
+  const mesh=new THREE.Mesh(join(parts),material);
+  mesh.name='Temple proxy '+job.id;
+  return mesh;
+}
+
+export function buildTemple(scene,options=null,surfaces=null,progressive=false) {
+  style=options;
+  fitModels(WORLD);
+  let variation=options?.variation.on?options.variation.strength:0,viewer;
+  const mat=surfaces?.material('stone')||flatMaterial();
+  const objects={},meshes=[],roofs=[],proxies=new Map(),proxyMaterial=progressive?flatMaterial():null;
+  const glow=new THREE.MeshBasicMaterial({color:STONE.flame});
+  const glowGeo=new THREE.BoxGeometry(.26,.22,.46);
+  let leafFallback=null,leafCards=null;
+  function add(mesh){meshes.push(mesh);scene.add(mesh);}
   function setFoliage(texture){
-    if(!leafFallback || (leafCards?.material.map??null)===texture)return;
+    if(!leafFallback||(leafCards?.material.map??null)===texture)return;
     if(leafCards){
       scene.remove(leafCards);
       leafCards.geometry.dispose();leafCards.material.dispose();leafCards.dispose();
@@ -166,50 +254,94 @@ export function buildTemple(scene, options = null, surfaces = null) {
       scene.add(leafCards);
     }
   }
-  const append = (g,kind,c={x:0,z:0}) => {
-    g.translate(c.x,0,c.z);const key=`${Math.floor(c.x/20)}:${Math.floor(c.z/20)}:${kind}`;
-    if(!bins.has(key))bins.set(key,{kind,parts:[]});bins.get(key).parts.push(g);
-  };
-  // 灯笼的火光：不受光照影响的材质（晚上看起来是亮的），大家共用一个，index.js 照时辰调颜色
-  const glow = new THREE.MeshBasicMaterial({ color: STONE.flame });
-  const glowGeo = new THREE.BoxGeometry(0.26, 0.22, 0.46);
-  for (const [key, poly] of Object.entries(WORLD.blocks)) {
-    const make = MODELS[key]; if (!make) continue;
-    const c = key in WORLD.objects ? WORLD.objects[key] : center(poly);
-    if(key==='bodhi'&&options){
-      const base=bodhiBase(),leaves=bodhiLeaves();
-      append(merge(base),'wood',c);
-      leafFallback=new THREE.Mesh(merge(leaves),flatMaterial());
-      [...base,...leaves].forEach(g=>g.dispose());
-      leafFallback.position.set(c.x,0,c.z);
-      leafFallback.castShadow=true;leafFallback.receiveShadow=true;
-      scene.add(leafFallback);
-      continue;
+  for(const [key,poly] of Object.entries(WORLD.blocks)){
+    const c=WORLD.objects[key]||center(poly);
+    if(key==='bodhi'){
+      if(options){
+        const base=join(bodhiBase());
+        base.translate(c.x,0,c.z);
+        addStatic({kind:'wood',geometry:worldUV(base)});
+        leafFallback=new THREE.Mesh(join(bodhiLeaves()),flatMaterial());
+        leafFallback.position.set(c.x,0,c.z);
+        leafFallback.castShadow=true;leafFallback.receiveShadow=true;
+        scene.add(leafFallback);
+      }else {
+        const geometry=worldUV(bodhi());
+        geometry.translate(c.x,0,c.z);
+        addStatic({kind:'stone',geometry});
+      }
+    }else if(WORLD.objects[key]&&MODELS[key]){
+      const mesh=new THREE.Mesh(worldUV(MODELS[key]()),mat);
+      mesh.position.set(c.x,0,c.z);
+      mesh.userData.object=key;mesh.castShadow=true;mesh.receiveShadow=true;
+      add(mesh);objects[key]=mesh;
     }
-    const geometry=make(),kind=/^(hall[WES]|court\d+|lecture\d+Wall)/.test(key)?'brick':'stone';
-    if(key in WORLD.objects){const mesh=new THREE.Mesh(worldUV(geometry),mat);mesh.position.set(c.x,0,c.z);mesh.userData.object=key;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);objects[key]=mesh;}
-    else append(geometry,kind,c);
-    if (key.startsWith('lantern')) { const g = new THREE.Mesh(glowGeo, glow); g.position.set(c.x, 1.2, c.z); scene.add(g);meshes.push(g); }
+    if(key.startsWith('lantern')){
+      const flame=new THREE.Mesh(glowGeo,glow);
+      flame.position.set(c.x,1.2,c.z);
+      add(flame);
+    }
   }
-  append(extras(),'stone');
-  if(!options)append(path(),'stone');
-  // 古印度精舍的柱头、檐带与平顶回廊。柱子只落在现有墙的占地上，不新增碰撞。
-  if(options){for(const [id,r]of Object.entries(WORLD.regions||{})){
-    const xs=r.poly.map(p=>p[0]),zs=r.poly.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),h=id==='hall'?5.6:4.2,ps=[],roof=[];
-    append(part(new THREE.BoxGeometry(x1-x0,.02,z1-z0),STONE.flag,{x:(x0+x1)/2,y:.015,z:(z0+z1)/2}),'paving');
-    if(id==='hall')append(part(box(x1-x0,4.4,.2),STONE.brick,{x:(x0+x1)/2,y:2.2,z:z0-.11}),'brick');
-    for(const x of [x0,x1])for(const z of [z0+.6,z1-.6]){
-      ps.push(part(cyl(.26,.32,h,12),STONE.sand,{x,y:h/2,z}));
-      ps.push(part(box(.8,.22,.8),STONE.sandDark,{x,y:h,z}));}
-    roof.push(part(box(x1-x0+1,.3,z1-z0+1),STONE.sandDark,{x:(x0+x1)/2,y:h+.2,z:(z0+z1)/2}));
-    append(merge(ps),'stone',{x:0,z:0});ps.forEach(g=>g.dispose());
-    const mesh=new THREE.Mesh(worldUV(merge(roof)),surfaces?.material('wood')||mat);
-    mesh.castShadow=true;mesh.receiveShadow=true;
-    roof.forEach(g=>g.dispose());scene.add(mesh);meshes.push(mesh);roofs.push({mesh,poly:r.poly});
-  }}
-  for(const {kind,parts}of bins.values()){const geometry=worldUV(merge(parts),kind==='brick'?.56:1,kind==='brick'?.4:1);parts.forEach(g=>g.dispose());varyGeometry(geometry,options?.variation.on?options.variation.strength:0);const mesh=new THREE.Mesh(geometry,surfaces?.material(kind)||mat);mesh.castShadow=kind!=='paving';mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);}
-  return {objects,glow,setFoliage,update(viewer){for(const r of roofs)r.mesh.visible=!inPolygon(viewer.x,viewer.z,r.poly);},configure(next){for(const m of meshes)if(m.geometry!==glowGeo)varyGeometry(m.geometry,next.variation.on?next.variation.strength:0);},dispose(){
-    setFoliage(null);
-    if(leafFallback){scene.remove(leafFallback);leafFallback.geometry.dispose();leafFallback.material.dispose();}
-    for(const m of meshes){scene.remove(m);if(m.geometry!==glowGeo)m.geometry.dispose();}glowGeo.dispose();glow.dispose();if(!surfaces)mat.dispose();}};
+  function prepare(record){
+    const geometry=record.geometry||new THREE.BufferGeometry();
+    if(record.attributes){
+      for(const [name,array] of Object.entries(record.attributes)){
+        geometry.setAttribute(name,new THREE.BufferAttribute(array,name==='uv'?2:3));
+      }
+      geometry.computeBoundingSphere();
+    }
+    const mesh=new THREE.Mesh(geometry,surfaces?.material(record.kind)||mat);
+    mesh.castShadow=record.kind!=='paving';mesh.receiveShadow=true;
+    varyGeometry(geometry,variation);
+    return {mesh,roof:record.roof,strength:variation};
+  }
+  function addStatic(record){commit([prepare(record)]);}
+  function commit(staged,job){
+    for(const {mesh,roof,strength} of staged){
+      if(strength!==variation)varyGeometry(mesh.geometry,variation);
+      if(roof){
+        const poly=WORLD.regions[roof].poly;
+        if(viewer)mesh.visible=!inPolygon(viewer.x,viewer.z,poly);
+        roofs.push({mesh,poly});
+      }
+      add(mesh);
+    }
+    const proxy=job&&proxies.get(job.id);
+    if(proxy){scene.remove(proxy);proxy.geometry.dispose();proxies.delete(job.id);}
+  }
+  const jobs=geometryJobs(WORLD);
+  for(const job of jobs){
+    if(!progressive||job.id==='entrance'){
+      for(const record of buildGeometryJob(WORLD,job,options))addStatic(record);
+    }else{
+      const proxy=makeProxy(WORLD,job,proxyMaterial);
+      if(proxy){scene.add(proxy);proxies.set(job.id,proxy);}
+    }
+  }
+  return {
+    objects,glow,setFoliage,prepare,commit,
+    jobs:progressive?jobs.filter(job=>job.id!=='entrance'):[],
+    update(nextViewer){
+      viewer=nextViewer;
+      for(const {mesh,poly} of roofs)mesh.visible=!inPolygon(viewer.x,viewer.z,poly);
+    },
+    configure(next){
+      const strength=next.variation.on?next.variation.strength:0;
+      if(strength===variation)return;
+      variation=strength;
+      for(const mesh of meshes)if(mesh.geometry!==glowGeo)varyGeometry(mesh.geometry,variation);
+    },
+    dispose(){
+      setFoliage(null);
+      if(leafFallback){scene.remove(leafFallback);leafFallback.geometry.dispose();leafFallback.material.dispose();}
+      for(const mesh of proxies.values()){scene.remove(mesh);mesh.geometry.dispose();}
+      proxyMaterial?.dispose();
+      for(const mesh of meshes){
+        scene.remove(mesh);
+        if(mesh.geometry!==glowGeo)mesh.geometry.dispose();
+      }
+      glowGeo.dispose();glow.dispose();
+      if(!surfaces)mat.dispose();
+    },
+  };
 }
