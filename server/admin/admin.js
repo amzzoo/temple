@@ -79,11 +79,11 @@ const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '�
 const timeOf = (t) => new Date(t).toLocaleTimeString();
 function tiles(n) {
   const T = [
-    ['在线 / 连线', `${fmt(n.present, 0)} / ${fmt(n.connections, 0)}`, `座位 ${fmt(n.seats, 0)}，山门外排队 ${fmt(n.queue, 0)}`],
+    ['在线 / 连线', `${fmt(n.present, 0)} / ${fmt(n.connections, 0)}`, `座位 ${fmt(n.seats, 0)}，排队 ${fmt(n.queue, 0)}，观礼 ${fmt(n.watchers, 0)}`],
     ['事件循环 p99 / max', `${fmt(n.loopP99)} / ${fmt(n.loopMax)} ms`, `最近 ${n.windowSec} 秒`],
     ['CPU 单核 / 整机', `${fmt(n.cpu)}% / ${fmt(n.sysCpu)}%`, '单核：这个服务占一个核的比例'],
     ['内存', `${fmt(n.rssMB)} MB`, `堆 ${fmt(n.heapMB)} MB`],
-    ['每人下行', `${fmt(n.kbPerPerson, 2)} KB/s`, '应用层消息，不含 WebSocket / TLS'],
+    ['每人下行', `${fmt(n.kbPerPerson, 2)} KB/s`, '入寺和观礼的人平均；不含 WebSocket / TLS'],
     ['每秒发出', `${fmt(n.msgsOut, 0)} 条 · ${fmt(n.kbOut)} KB`, ''],
     ['名单重算（主线程）', `${fmt(n.nearAvg)} / ${fmt(n.nearMax)} ms`, '平均 / 最长'],
     ['名单重算（worker）', n.aoi === 'worker' ? `${fmt(n.nearWorkerP99)} / ${fmt(n.nearWorkerMax)} ms` : '在主线程算', 'p99 / 最长'],

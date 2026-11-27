@@ -219,3 +219,18 @@ test('名单外两层：真的 worker，三层每一轮都和只在主线程算�
     }
   } finally { aoi.stop(); }
 });
+
+test('停掉 worker 马上开新的（#139 后台改参数）：旧的稍后才退出，它的 exit 不能把新的也停掉（#155 Codex P1）', async () => {
+  const it = new Interest(OPTS);
+  const spawned = [];
+  const aoi = createAoi({ interest: it, onDiffs: () => {}, spawn: () => { const w = new Worker(new URL('../server/aoi-worker.js', import.meta.url), { workerData: OPTS }); spawned.push(w); return w; } });
+  aoi.start();
+  assert.equal(aoi.usingWorker, true);
+  const old = spawned[0], gone = new Promise((r) => old.once('exit', r));
+  aoi.stop(); aoi.start();
+  assert.equal(spawned.length, 2);
+  await gone; await new Promise((r) => setTimeout(r, 50));
+  assert.equal(aoi.usingWorker, true, '旧的退出以后还在用新的 worker');
+  assert.equal(aoi.stats.fallback, null);
+  aoi.stop();
+});

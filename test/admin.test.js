@@ -209,7 +209,7 @@ test('#139 马上生效：存了就换上、不重启；画面也用的发 cfg�
     assert.equal(saved(), 0, '都是马上生效的：没有重启');
     // 负载和改动记录
     const load = JSON.parse((await req(admin, { path: '/api/load' })).body);
-    assert.equal(load.now.present, 3); assert.ok(Array.isArray(load.history));
+    assert.equal(load.now.present, 3); assert.equal(load.now.connections, 3); assert.equal(load.now.watchers, 0); assert.ok(Array.isArray(load.history));
     assert.equal(load.log.length, 3); assert.equal(load.log[0].changes[0].key, 'near.far'); assert.equal(load.log.every((l) => l.restart === false), true);
     // 要重启的（座位）：照旧重启，也记一笔
     const r4 = await post(admin, { 'bow.cooldown': 1234, seats: 50 });
