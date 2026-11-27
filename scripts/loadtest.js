@@ -17,6 +17,13 @@
 // --scenario accept（ARCHITECTURE §11 的 1,000 人验收）：一半的人走到大殿里找个位置就不动了，另一半照下面的方式随机走动；
 //   全体每 30 秒鞠躬、合掌照旧；前 80% 的时间都是这样，最后断线重连。
 // --scenario regions（#75 区域化的验收）：六成走进大殿、两成平均分到各间讲堂，进去以后不动；两成在殿和讲堂外面随机走动。
+// --scenario churn（访客流动 + 观礼的容量、突发，#72 / #116，维护者同意）：每个人待 --stay 秒左右（0.5–1.5 倍，默认 60）就关掉连线离开，
+//   过 0–--gap 秒（默认 5）换一个新访客（新的 token、新的 IP）进来；断线的人照规则暂离 GRACE_MS 才让出座位，所以座位会被占着。
+//   寺里满了（bye:full）就像访客按"观礼"（hello{watch:true}）；收到 watch{free > 0} 就按"入寺"（同一条连线送一般的 hello）。
+//   在寺里的人照 stress：一半在大殿不动、一半走动，每 30 秒全体真的鞠躬。
+//   --burst K：跑到 --burst-at（比例，默认 0.5）那一刻，另外 K 人同时到（山门排队、满了就观礼），之后也照上面流动。
+//   每个窗口印：入寺、离开、被拒（满了）、开始观礼、观礼后入寺、按入寺还是满的；入寺 / 观礼快照的耗时；观礼的人看到几个人、有没有不是 l:1 的（诚实原则）。
+//   不做最后的全体重连（身份一直在换）。
 // --scenario walk（默认），按时间顺序，总长 --minutes 分钟：
 //   前 50%  随机走动：每人平均每 5 秒选一个新目的地（不等上一段走完；没走完就改道，和真人点地面一样）
 //   接着 30% 全部挤到大殿前（每 3–8 秒换一个位置）
@@ -49,7 +56,8 @@ if (args.health) { console.error('--health 已经拿掉：/health 一定用 --ur
 const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:'; u.pathname = '/health'; u.search = ''; return u.href; } catch { return ''; } })();
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
 const SCENARIO = args.scenario || 'walk';
-if (!['walk', 'accept', 'regions', 'stress'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions 或 stress`); process.exit(2); }
+if (!['walk', 'accept', 'regions', 'stress', 'churn'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions、stress 或 churn`); process.exit(2); }
+const STAY_S = parseFloat(args.stay || '60'), GAP_S = parseFloat(args.gap || '5'), BURST = parseInt(args.burst || '0', 10), BURST_AT = parseFloat(args['burst-at'] || '0.5');
 const [SHARD, SHARDS] = (args.shard || '0/1').split('/').map((x) => parseInt(x, 10));
 if (!(SHARDS >= 1 && SHARD >= 0 && SHARD < SHARDS)) { console.error('--shard 要写成 i/n，例如 0/2、1/2'); process.exit(2); }
 const START_AT = args['start-at'] ? parseInt(args['start-at'], 10) : null;
@@ -77,8 +85,10 @@ let phase = SCENARIO === 'walk' ? 'walk' : SCENARIO;
 const ACTS = ['gassho', 'bow'];
 const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, none: 0, lat: [], latAll: [] });
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
-const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, queued: 0, queueMax: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove() };
-const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove() }); // 每个报告窗口的计数
+// 访客流动（churn）：enterMs 新访客从连线到入寺快照；watchMs 被拒以后到观礼快照；watchPeople 观礼快照里的人数；notFar 观礼看到的人里不是 l:1 的（不该有）
+const freshChurn = () => ({ enter: 0, leave: 0, full: 0, watch: 0, watchIn: 0, watchFull: 0, enterMs: [], watchMs: [], watchPeople: [], notFar: 0 });
+const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, queued: 0, queueMax: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove(), churn: freshChurn() };
+const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove(), churn: freshChurn() }); // 每个报告窗口的计数
 let win = newWindow();
 const count = (f) => { f(stats); f(win); };
 
@@ -114,7 +124,8 @@ class Bot {
       const expire = () => { if (settled) return; stats.timeouts++; finish(false); this.closing = true; ws.terminate(); };
       let timer = setTimeout(expire, CONNECT_MS);
       this.rearm = () => { if (settled) return; clearTimeout(timer); timer = setTimeout(expire, CONNECT_MS); };
-      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: this.token })));
+      this.watching = false; this.trying = false; this.byeReason = null;
+      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: this.token, ...(this.wantWatch ? { watch: true } : {}) })));
       ws.on('error', () => { stats.errors++; finish(false); });
       ws.on('close', () => {
         if (this.ws !== ws) return finish(false); // 已经换成新连线了，旧连线的关闭不影响现在的状态
@@ -129,14 +140,21 @@ class Bot {
     });
   }
   onMsg(m, finish) {
+    if (m.t === 'snapshot' && m.watch) { // 观礼（#116）：不进寺、没有自己的小人；看到的都是山门附近真实的人，而且都带 l: 1
+      this.watching = true; this.ready = false;
+      count((s) => { s.churn.watchPeople.push(m.people.length); s.churn.notFar += m.people.filter((p) => p.l !== 1).length; });
+      finish(true); return;
+    }
     if (m.t === 'snapshot') {
+      if (this.watching) { this.watching = false; this.trying = false; count((s) => s.churn.watchIn++); } // 观礼时按"入寺"进来了
       this.unsee(); this.me = m.you; byPerson.set(this.me, this); this.people.clear();
       if (m.cfg && Number.isFinite(m.cfg['bow.reach'])) BOW_REACH = m.cfg['bow.reach'];
       if (m.cfg && Number.isFinite(m.cfg['bow.pairCooldown'])) BOW_PAIR_MS = m.cfg['bow.pairCooldown'];
       for (const p of m.people) { this.people.set(p.id, { ...p }); if (p.id !== this.me) see(p.id, this.me, !p.l); } // 名单外两层（l，#137）收不到动作，不算"应收"
       const me = this.people.get(this.me); this.seat = me.seat; this.name = me.n;
       this.ready = true; finish(true);
-    } else if (m.t === 'bye') { this.gotBye = true; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
+    } else if (m.t === 'bye') { this.gotBye = true; this.byeReason = m.reason; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
+    else if (m.t === 'watch') { if (this.watching && m.free > 0 && !this.trying && this.wantEnter) { this.trying = true; this.send({ t: 'hello', v: PROTOCOL, token: this.token }); } } // 有空位：按"入寺"
     else if (m.t === 'ev') this.onEv(m);
     else if (m.t === 'no') this.onNo(m);
     else if (m.t === 'queue') { if (!this.queued) { this.queued = true; stats.queued++; } stats.queueMax = Math.max(stats.queueMax, m.pos | 0); this.rearm?.(); }
@@ -160,6 +178,7 @@ class Bot {
     }
   }
   onNo(m) {
+    if (m.a === 'hello') { this.trying = false; if (m.reason === 'full') count((s) => s.churn.watchFull++); return; } // 按"入寺"还是满的：留在观礼
     if (m.a === 'move') {
       const p = this.people.get(this.me); if (p) Object.assign(p, { x: m.x, z: m.z, dx: m.x, dz: m.z, mt: Date.now() }); // 服务器认为的位置
       this.moveWait?.done('no', m.reason);
@@ -221,7 +240,7 @@ class Bot {
         while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
         return;
       }
-      if ((phase === 'accept' || phase === 'stress') && this.r % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
+      if ((phase === 'accept' || phase === 'stress' || phase === 'churn') && this.r % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
         if (!(await this.waitReady(until))) return;
         await this.walkTo(randomSpot(HALL));
         while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
@@ -242,6 +261,36 @@ class Bot {
     };
     await Promise.all([moveLoop(), gasshoLoop()]);
     this.walkGen++;
+  }
+  // churn：新的访客（新的 token、新的 IP；同一个 IP 的连线数有上限，不能一直用同一个）
+  identity() {
+    this.gen = (this.gen || 0) + 1; const j = (this.gen << 16) | (this.i & 0xffff);
+    this.token = ('ch' + this.i + 'g' + this.gen + 'x'.repeat(24)).slice(0, 24); this.ip = `10.${(j >> 16) & 255}.${(j >> 8) & 255}.${j & 255}`;
+    this.me = null; this.people.clear();
+  }
+  // churn：进来（满了就观礼，有空位就入寺）、待一阵、离开、换一个新访客，直到 until
+  async churnLife(until) {
+    let first = true;
+    while (Date.now() < until) {
+      if (!first || (!this.ready && !this.watching)) {
+        this.identity(); this.wantWatch = false; this.wantEnter = true;
+        const t = Date.now(); await this.connect();
+        if (this.ready) count((s) => { s.churn.enter++; s.churn.enterMs.push(Date.now() - t); });
+        else if (this.byeReason === 'full' && Date.now() < until) {
+          count((s) => s.churn.full++);
+          this.wantWatch = true; const t2 = Date.now(); await this.connect(); // 像访客按"观礼"
+          if (this.watching) count((s) => { s.churn.watch++; s.churn.watchMs.push(Date.now() - t2); });
+        }
+      }
+      first = false;
+      const end = Math.min(until, Date.now() + rnd(0.5, 1.5) * STAY_S * 1000);
+      if (this.ready || this.watching) {
+        while (this.watching && Date.now() < end) await sleep(500); // 观礼：等空位（watch 消息来了自己按入寺）
+        if (this.ready) { await this.life(end); count((s) => s.churn.leave++); }
+        this.closing = true; this.wantEnter = false; this.unsee(); this.ws?.close(); this.ready = false; this.watching = false;
+      } else await sleep(1000); // 连不上（超时、错误）：等一下换一个人再试
+      await sleep(rnd(0, GAP_S * 1000));
+    }
   }
   bowNearest() {
     const me = this.here(); if (!me) return;
@@ -276,6 +325,10 @@ function fmtAct(a, w) {
     `应收（估计）${s.expect} 送达 ${s.got} 缺 ${s.miss} 多 ${s.extra} 太晚 ${s.late}；应收交集延迟 p50 ${pct(s.lat, 50)} / p99 ${pct(s.lat, 99)} ms` +
     (s.none ? `；附近没有可鞠躬的人 ${s.none}` : '');
 }
+const fmtChurn = (c, h, watching) => `流动：入寺 ${c.enter} 离开 ${c.leave} 满了被拒 ${c.full} 开始观礼 ${c.watch} 观礼后入寺 ${c.watchIn} 按入寺还是满 ${c.watchFull}；` +
+  `入寺耗时 p50 ${pct(c.enterMs, 50)} / p99 ${pct(c.enterMs, 99)} ms，观礼快照 p50 ${pct(c.watchMs, 50)} / p99 ${pct(c.watchMs, 99)} ms；` +
+  `观礼的人看到 中位 ${pct(c.watchPeople, 50)} / 最多 ${c.watchPeople.length ? Math.max(...c.watchPeople) : 'N/A'} 人，不是 l:1 的 ${c.notFar}；` +
+  `这个进程观礼中 ${watching}；服务器 在场 ${h?.present ?? '?'} 观礼 ${h?.watchers ?? '?'} 排队 ${h?.queue ?? '?'}`;
 const fmtMove = (m, sec) => `移动：选目的地 ${sec ? (m.picks / sec).toFixed(1) + '/s' : m.picks} 发 ${sec ? (m.sent / sec).toFixed(1) + '/s' : m.sent} 确认 ${m.ok} 拒绝 ${fmtNo(m.no)} 无回音 ${m.silent} 断线 ${m.lost}`;
 
 async function main() {
@@ -292,32 +345,40 @@ async function main() {
   for (let i = SHARD; i < N; i += SHARDS) bots.push(new Bot(i)); // --shard：只开编号 ≡ SHARD (mod SHARDS) 的
   const NB = bots.length;
   const t0 = Date.now();
-  for (let i = 0; i < N; i += 20) await Promise.all(bots.slice(i, i + 20).map((b) => b.connect())); // 每批 20 人
+  for (let i = 0; i < N; i += 20) await Promise.all(bots.slice(i, i + 20).map((b) => { b.wantEnter = true; return b.connect(); })); // 每批 20 人
   const entered = bots.filter((b) => b.ready).length;
   console.log(`入寺：${entered}/${NB} 人，用了 ${Date.now() - t0} 毫秒${stats.full ? `（${stats.full} 人被拒：寺中已满）` : ''}${stats.timeouts ? `（${stats.timeouts} 人连线超时）` : ''}`);
 
   if (START_AT) { const wait = START_AT - Date.now(); if (wait > 0) await sleep(wait); else console.log(`（入寺比 --start-at 晚了 ${-wait} 毫秒）`); }
   const total = MINUTES * 60_000, start = START_AT && START_AT > t0 ? Math.max(START_AT, Date.now()) : Date.now(), until = start + total * 0.8;
   win = newWindow();
-  const lives = bots.map((b) => b.life(until));
+  const lives = SCENARIO === 'churn' ? bots.map((b) => b.churnLife(until)) : bots.map((b) => b.life(until));
+  // churn 的突发：那一刻另外 BURST 人同时到（这个进程只开自己那一份）
+  const burst = [];
+  const burstTimer = SCENARIO === 'churn' && BURST > 0 ? setTimeout(() => {
+    for (let k = SHARD; k < BURST; k += SHARDS) burst.push(new Bot(N + k));
+    console.log(`—— 突发：另外 ${burst.length} 人同时到`);
+    for (const b of burst) lives.push(b.churnLife(until));
+  }, Math.max(0, start + total * 0.8 * BURST_AT - Date.now())) : null;
   // 全体鞠躬：从开始算每 30 秒一次（有 --start-at 时几个进程对齐同一刻）。stress 第 3 轮只有一半的人
   let bowRound = 0, bow = null;
   const fireBows = () => {
     bowRound++;
     const half = SCENARIO === 'stress' && bowRound === 3;
     if (half) console.log(`—— 第 ${bowRound} 轮鞠躬：只有一半的人（50%）`);
-    for (const b of bots) { if (half && b.r % 2) continue; if (SCENARIO === 'stress') b.bowSure(); else b.bowNearest(); }
+    for (const b of [...bots, ...burst]) { if (half && b.r % 2) continue; if (SCENARIO === 'stress' || SCENARIO === 'churn') b.bowSure(); else b.bowNearest(); }
   };
   const bowFirst = setTimeout(() => { fireBows(); bow = setInterval(fireBows, 30_000); }, Math.max(0, start + 30_000 - Date.now()));
   if (SCENARIO === 'walk') setTimeout(() => { phase = 'hall'; console.log('—— 场景：全部挤到大殿前'); }, total * 0.5);
   else if (SCENARIO === 'regions') console.log('—— 场景：六成在大殿、两成在讲堂（不动），两成在外面随机走动（#75）');
   else if (SCENARIO === 'stress') console.log('—— 场景：极限测试，一半在大殿不动、一半走动；每 30 秒全体真的鞠躬（第 3 轮一半）');
+  else if (SCENARIO === 'churn') console.log(`—— 场景：访客流动，每人待约 ${STAY_S} 秒（0.5–1.5 倍）就离开、换新的人；满了就观礼、有空位就入寺${BURST ? `；${Math.round(BURST_AT * 100)}% 时另外 ${BURST} 人同时到` : ''}`);
   else console.log('—— 场景：一半的人在大殿里不动，另一半随机走动（ARCHITECTURE §11）');
 
   let lastBytes = 0, lastT = Date.now();
   const report = setInterval(async () => {
     const h = await health(), now = Date.now(), sec = (now - lastT) / 1000;
-    const online = bots.filter((b) => b.ready).length;
+    const everyone = [...bots, ...burst], online = everyone.filter((b) => b.ready).length, watching = everyone.filter((b) => b.watching).length;
     const perPerson = (stats.bytesIn - lastBytes) / sec / Math.max(1, online);
     lastBytes = stats.bytesIn; lastT = now;
     const w = win; win = newWindow();
@@ -328,12 +389,15 @@ async function main() {
       (() => { const n = [0, 0, 0]; let k = 0; for (const b of bots) { if (!b.ready) continue; k++; for (const [id, p] of b.people) if (id !== b.me) n[p.l || 0]++; } return `看得到（每人平均）近 ${(n[0] / Math.max(1, k)).toFixed(1)} / 远 ${(n[1] / Math.max(1, k)).toFixed(1)} / 更远 ${(n[2] / Math.max(1, k)).toFixed(1)} 人`; })(), // #137：三层各几个
       h?.kinds ? `按类型（每人）${Object.entries(h.kinds).slice(0, 6).map(([k, v]) => `${k} ${(v.bytesPerSec / 1024 / Math.max(1, online)).toFixed(2)}`).join(' ')} KB/s；估计线上 ${(h.wireEstBytesPerSec / 1024 / Math.max(1, online)).toFixed(2)} KB/s` : '',
       h?.timings ? '耗时 ' + Object.entries(h.timings).map(([k, t]) => `${k} ${t.n}次 p50 ${t.p50} p99 ${t.p99} max ${t.max} 计 ${Math.round(t.totalMs)}ms`).join('；') : '',
+      SCENARIO === 'churn' ? fmtChurn(w.churn, h, watching) : '',
       fmtMove(w.move, sec),
       ...ACTS.map((a) => fmtAct(a, w)),
     ].join(' | '));
   }, REPORT_S * 1000);
 
-  await Promise.all(lives);
+  while (true) { const n = lives.length; await Promise.all(lives); if (lives.length === n) break; } // 突发的人是后来加进去的
+  clearTimeout(burstTimer);
+  if (SCENARIO === 'churn') return finishChurn(report, bowFirst, () => bow, [...bots, ...burst], entered, NB);
   phase = 'reconnect';
   clearTimeout(bowFirst); clearInterval(bow);
   await sleep(ACK_MS + 500); // 让最后的请求结算完
@@ -365,6 +429,27 @@ async function main() {
   if (stats.timeouts) bad.push(`${stats.timeouts} 次连线超时`);
   console.log(bad.length ? `数据不完整：${bad.join('；')}（退出码 1）` : '数据完整（退出码 0；不表示通过验收）');
   for (const b of bots) { b.closing = true; b.ws.close(); }
+  setTimeout(() => process.exit(bad.length ? 1 : 0), 500);
+}
+// churn：没有全体重连（身份一直在换）；数据完整 = 没有意外断线、连线错误、连线超时，观礼的人看到的都是 l:1
+async function finishChurn(report, bowFirst, bow, all) {
+  clearTimeout(bowFirst); clearInterval(bow());
+  await sleep(ACK_MS + 500); await sleep(REPORT_S * 1000 + 500);
+  clearInterval(report);
+  for (const r of reqs.values()) settle(r);
+  console.log('—— 全程合计');
+  console.log('  ' + fmtChurn(stats.churn, await health(), all.filter((b) => b.watching).length));
+  for (const a of ACTS) console.log('  ' + fmtAct(a, stats));
+  console.log('  ' + fmtMove(stats.move));
+  console.log(`  断开原因（bye）：${JSON.stringify(stats.byes)}  没有 bye 的意外断线：${stats.closes}  连线错误：${stats.errors}  连线超时：${stats.timeouts}`);
+  if (stats.queued) console.log(`  在山门外排过队（#116）：${stats.queued} 次，最长排到第 ${stats.queueMax} 位`);
+  const bad = [];
+  if (stats.closes) bad.push(`${stats.closes} 次意外断线`);
+  if (stats.errors) bad.push(`${stats.errors} 次连线错误`);
+  if (stats.timeouts) bad.push(`${stats.timeouts} 次连线超时`);
+  if (stats.churn.notFar) bad.push(`观礼的人看到 ${stats.churn.notFar} 个不是 l:1 的人`);
+  console.log(bad.length ? `数据不完整：${bad.join('；')}（退出码 1）` : '数据完整（退出码 0；不表示通过验收）');
+  for (const b of all) { b.closing = true; b.ws?.close(); }
   setTimeout(() => process.exit(bad.length ? 1 : 0), 500);
 }
 main();
