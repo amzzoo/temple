@@ -175,7 +175,7 @@ node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
 
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
-- 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 460 MB（#72：维护者 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"，第十五次量过：909 − 约 285 − 约 60 − 100）；Nginx 每个 worker 8192 个连线（Ubuntu 默认 768 只撑得住约 740 人）
+- 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28；909 MB 的机器上约 455 MB，接近 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"第十五次量出的 460 MB；换机器照 docs/loadtest.md 第十五次再量）；Nginx 每个 worker 8192 个连线（Ubuntu 默认 768 只撑得住约 740 人）
 - 维护者自己用 `ubuntu` 账号和自己的密钥登录。
 - 后台设定页（#20）：`ssh -i <钥匙> -L 3001:127.0.0.1:3001 ubuntu@<服务器>`，然后浏览器开 `http://localhost:3001`。
   改过的值存在 `/var/lib/jingshan/settings.json`（只存改过的，部署不会盖掉），按"保存"：标"马上生效"的不用重启；有一项要重启（座位、院落、讲经排播）就服务重启，访客自动重连（#139）。页面上面是负载面板和改动记录。

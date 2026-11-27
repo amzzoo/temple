@@ -112,7 +112,9 @@ PrivateDevices=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-MemoryMax=460M
+# 内存上限按机器内存的比例（维护者 2026-11-28）：909 MB 的机器上 50% ≈ 455 MB，接近公式"总量 − 系统 − Nginx − 100 MB"算出的 460 MB（#72 第十五次）；
+# 换成 2 GB、4 GB 的机器不用改这里，照 docs/loadtest.md 第十五次的量法再量，要调再调比例
+MemoryMax=50%
 # 每个连线一个文件描述符：不在这里替座位数（后台 seats）设上限（#72 第十五次：4096 只够约 4,000 人）
 LimitNOFILE=65536
 TimeoutStopSec=10

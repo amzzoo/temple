@@ -118,7 +118,11 @@
 **改的**（`deploy/setup-ec2.sh`，可重复执行）：
 - Nginx：`worker_connections 8192`、`worker_rlimit_nofile 16384`；
 - Node：`LimitNOFILE=65536`；
-- `MemoryMax=460M`。
+- `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28）。
+
+**换算依据**：
+- systemd 的百分比是相对于实体内存。909 MB × 50% ≈ 455 MB，和上面公式算出的 460 MB 差 5 MB，是最接近的整数百分比（51% ≈ 464 MB 就超过公式了）。
+- 换成 2 GB 的机器，50% 约 1 GB。系统和 Nginx 占的比例会变小，所以 50% 偏保守；到时候照上面的量法（`free -m`、闲置时 used、Nginx 在目标人数时的占用）再量一次，看要不要调高比例。
 
 开发机的 nginx.conf 已经照这样改了（备份在 `/tmp/nginx.conf.bak`）；Node 的两项等维护者重跑 setup 才生效。
 
