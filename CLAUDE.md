@@ -120,7 +120,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 区域（#75，`WORLD.regions`：大殿、每间讲堂）：在区域里只收到同一个区域里的人，在外面只收到外面的人；门里门外 `NEAR.doorM`（3）米内的人互相看得到（画面画得淡一点）。
   `rc{n: {hall: 600, lecture1: 20, …}}` 是每个区域里的真实人数，变了才发给所有人，最多每秒一次；快照里也有 `rc`。走近别的区域的门口，画面提示"可以进去，里面有 N 人"。鞠躬照样不管区域，一定送到。
 - 线上格式（PROTOCOL 8，#72，`shared/wire.js`）：服务器发的是二进制消息，里面是好几笔记录，按顺序拆开就是上面这些对象（`public/conn.js` 用 `decode`）。
-  `move`、`join`（没有进行中的动作时；名单外的层放在旗标里，PROTOCOL 15）、`leave`、动作（合掌、鞠躬……，PROTOCOL 13）、`tier`（换层，PROTOCOL 15）用紧凑的记录（坐标是公分的整数），其他的是 JSON 记录。**只有 `bye` 用文字 JSON**（旧页面也看得懂 `bye:version`）。客户端 → 服务器照旧是 JSON 文字。
+  `move`、`join`（没有进行中的动作时；名单外的层放在旗标里，PROTOCOL 15）、`leave`、动作（合掌、鞠躬……，PROTOCOL 13）、`tier`（换层，PROTOCOL 15）、`crowd`（远处人群，PROTOCOL 19：每格 4 或 8 字节）用紧凑的记录（坐标是公分的整数），其他的是 JSON 记录。**只有 `bye` 用文字 JSON**（旧页面也看得懂 `bye:version`）。客户端 → 服务器照旧是 JSON 文字。
   别人的事件最多晚后台设定 `flush.ms`（默认 `FLUSH_MS` 100 ms，马上生效，#72）；回给你自己请求的（`no`、`ack`、快照、`pong`）处理完就发。`bye` 一定是最后一条。
 - 兴趣范围（`rules.NEAR`）：每人只收到附近约 `k` 人的 `join / leave / move / state` 和个人动作，每 `everyMs` 重算（分 5 批，每 `everyMs / 5` 重算五分之一的人）。
   最近 `core` 人一定看得到；排进前 `k` 名加入；已经看得到的人，还在前 `exit` 名、**或者**离你不超过 `max(stayX × 第 k 名的距离, 第 k 名 + stayM 米)` 就留着（粘性迟滞，#72）；空位由近到远补到 `k`。
