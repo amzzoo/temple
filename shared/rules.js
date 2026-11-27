@@ -3,7 +3,7 @@
 
 import { buildWorld } from './world.js';
 
-export const PROTOCOL = 13;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 14;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -71,3 +71,6 @@ export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴
 export const MSG_RATE = 5;          // 每秒补充
 export const MSG_BURST = 20;        // 最多攒这么多
+
+// 入场限流（#116，ARCHITECTURE 8.3）：每秒最多放几个人入寺（后台设定 joinRate），其余在山门外按顺序排队
+export const JOIN_RATE = 100;
