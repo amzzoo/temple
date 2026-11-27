@@ -80,12 +80,64 @@ if [ -n "$DEPLOY_KEY" ]; then
 fi
 
 # ---------- 4. SSH：只允许密钥登录 ----------
-cat > /etc/ssh/sshd_config.d/50-jingshan.conf <<'EOF'
+(
+  ssh_conf=/etc/ssh/sshd_config.d/50-jingshan.conf
+  ssh_tmp=$(mktemp -d /etc/ssh/sshd_config.d/.jingshan-ssh.XXXXXX)
+  ssh_changed=0
+  ssh_reload() { systemctl reload ssh || systemctl reload sshd; }
+  ssh_finish() {
+    local rc=$?
+    trap - EXIT
+    trap '' HUP INT TERM
+    if [ "$ssh_changed" = 1 ]; then
+      if { [ -f "$ssh_tmp/previous" ] && mv -fT -- "$ssh_tmp/previous" "$ssh_conf"; } ||
+         { [ ! -e "$ssh_tmp/previous" ] && [ "$ssh_had_previous" = 0 ] && rm -f -- "$ssh_conf"; }; then
+        if sshd -t && ssh_reload; then
+          echo 'SSH 配置已恢复并重新加载。' >&2
+        else
+          echo 'SSH 原配置已恢复到磁盘，但校验或 reload 失败，请人工检查。' >&2
+        fi
+      else
+        echo "SSH 配置恢复失败，备份保留在 $ssh_tmp，请人工检查。" >&2
+        exit 1
+      fi
+      rc=1
+    fi
+    rm -rf -- "$ssh_tmp"
+    exit "$rc"
+  }
+  trap ssh_finish EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  ssh_had_previous=0
+  if [ -L "$ssh_conf" ] || { [ -e "$ssh_conf" ] && [ ! -f "$ssh_conf" ]; }; then
+    echo "SSH 配置不是普通文件，拒绝替换：$ssh_conf" >&2
+    exit 1
+  fi
+  if [ -f "$ssh_conf" ]; then
+    cp -p -- "$ssh_conf" "$ssh_tmp/previous"
+    ssh_had_previous=1
+  fi
+  cat > "$ssh_tmp/candidate" <<'SSH_CONF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
-EOF
-sshd -t && { systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true; }
+SSH_CONF
+  chmod 644 "$ssh_tmp/candidate"
+  ssh_changed=1
+  mv -fT -- "$ssh_tmp/candidate" "$ssh_conf"
+  sshd -t
+  ssh_effective=$(sshd -T)
+  for option in 'passwordauthentication no' 'kbdinteractiveauthentication no' 'permitrootlogin no'; do
+    if ! grep -Fxq -- "$option" <<< "$ssh_effective"; then
+      echo "SSH 全局有效配置与预期不同：$option" >&2
+      exit 1
+    fi
+  done
+  ssh_reload
+  ssh_changed=0
+)
 
 # ---------- 5. systemd 服务（加固：专用用户、代码只读、限内存） ----------
 echo "==> 设置服务"
