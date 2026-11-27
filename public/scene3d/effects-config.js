@@ -21,8 +21,8 @@ export const EFFECTS = [
   ['horizon','fx_horizon'],
   ['treeCards','fx_treeCards'],
   ['geometryStream','fx_geometryStream'],
-  ['crowd','fx_crowd'],
-  ['resolution','fx_resolution','scale',0.5,1.5,0.05,1], // 渲染解析度（#74）：自动上限的倍数；1 = 原来的（低功耗 1×、其他最多 1.5×），关掉也是原来的 // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
+  ['crowd','fx_crowd'], // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
+  ['resolution','fx_resolution','scale',0.5,1.5,0.05,1], // 渲染解析度（#74）：自动上限的倍数；1 = 原来的（低功耗 1×、其他最多 1.5×），关掉也是原来的
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
   const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));
