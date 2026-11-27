@@ -223,6 +223,35 @@ test('#139 马上生效：存了就换上、不重启；画面也用的发 cfg�
   } finally { for (const c of cs) c.ws.close(); await s.stop(); }
 });
 
+test('#72 flush.ms 马上生效：别人的事件照新的间隔发出；回给自己的照样马上发', async () => {
+  const { s, port, admin, saved } = await boot(tmp(), { NEAR_K: '2', NEAR_K_EXIT: '2', NEAR_MAX: '2', INTEREST_MS: '50' });
+  const cs = [cli(port), cli(port)];
+  try {
+    const [sa, sb] = await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot')));
+    const sp = s.room.people, put = (id, dz) => { const p = sp.get(id); p.x = p.dx = WORLD.spawn.x; p.z = p.dz = WORLD.spawn.z + dz; };
+    put(sa.you, 0); put(sb.you, 1);
+    await until(() => s.interest.layerOf(sa.you, sb.you) === 0);
+    const gap = async () => { // b 合掌，a 多久收到
+      const n = cs[0].msgs.length, t0 = Date.now(); cs[1].ws.send(JSON.stringify({ t: 'do', a: 'gassho' }));
+      await cs[0].next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sb.you && cs[0].msgs.indexOf(m) >= n, 5000); return Date.now() - t0;
+    };
+    const r = await post(admin, { 'flush.ms': 1500 });
+    assert.deepEqual(JSON.parse(r.body).changes, [{ key: 'flush.ms', from: 100, to: 1500, live: true }]);
+    assert.equal(JSON.parse(r.body).restarting, false);
+    await new Promise((res) => setTimeout(res, 1600)); // 和新的间隔对齐一轮
+    const slow = await gap();
+    assert.ok(slow > 200 && slow <= 2200, `间隔 1,500 毫秒：别人的合掌晚一点到（${slow} 毫秒）`);
+    const n0 = cs[1].msgs.length; cs[1].ws.send(JSON.stringify({ t: 'do', a: 'gassho' })); // 冷却中：回给自己的拒绝马上到
+    const t1 = Date.now(); await cs[1].next((m) => m.t === 'no' && m.a === 'gassho' && cs[1].msgs.indexOf(m) >= n0, 1000);
+    assert.ok(Date.now() - t1 < 500, '回给自己的不等发送队列');
+    await post(admin, { 'flush.ms': 20 });
+    await new Promise((res) => setTimeout(res, 3100)); // 等合掌冷却过去
+    const fast = await gap();
+    assert.ok(fast < 400, `改回 20 毫秒：马上就快（${fast} 毫秒）`);
+    assert.equal(saved(), 0, '没有重启');
+  } finally { for (const c of cs) c.ws.close(); await s.stop(); }
+});
+
 test('#150 / #155：环境变量 NEAR_MAX=150、NEAR_FAR=200 时存 near.exit=100：马上生效，重启读回也是 100（不照默认的 max 80 判错）', async () => {
   const dir = tmp(), ENV = { NEAR_MAX: '150', NEAR_FAR: '200' };
   const a = await boot(dir, ENV);
