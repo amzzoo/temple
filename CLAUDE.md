@@ -63,7 +63,7 @@ server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格
 server/aoi.js        名单放到另一个核（#122 第 2 步）：主线程的 Interest 说了算，worker（aoi-worker.js）上的副本照操作做、替主线程重算；结果带序号，过时的不用；worker 出错或卡住就改在主线程算
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
 shared/settings.js   后台设定表（#20）：每个设定一行（名字、类型、默认值、范围、说明），检查函数，套用到动作表；纯函数
-server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）：照设定表生成表单，存好就请服务重启
+server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）：照设定表生成表单；能马上生效的存了就生效，要重启的请服务重启；负载面板、改动记录（#139）
 server/admin/        后台页的 HTML 和浏览器程序（不在 public/，对外的端口拿不到）
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
 public/app.js        连线、界面、动作（诚实原则写在文件开头）
@@ -97,7 +97,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
 - 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
-- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`bye{reason}`
+- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`cfg{cfg}`、`bye{reason}`
 - 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
   收到 `queue{pos}`（第几位，1 = 下一个）：位置变了才发、每秒最多一次，没变也每 5 秒发一次（浏览器收到就重新计 15 秒的快照计时，不重连）。断线重连的人一样排队。
   排队的人还没入寺：不算人数、画面上不画别人、按钮变暗，横幅显示"山门外人多，请稍候（排在第 N 位）"。`/health` 的 `queue` 是排队人数。
@@ -122,6 +122,9 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   进出这个范围才发 `join`（远处两层带 `l: 1 / 2`）/ `leave`，在层与层之间换只发 `ev{a:'tier', id, l}`；快照里名单外的人也带 `l`。远处的人向你鞠躬，就搬到近处（`tier` 0）。
   `far = 0` 关掉这两层。三层都在 worker 上算（`server/aoi.js`）。
 - 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
+- 后台马上生效（#139，PROTOCOL 17）：设定表标 `live: true` 的（兴趣范围、限流、观礼、动作的数字）存了就生效、不重启；画面也用的那几个（冷却、鞠躬距离）改了，服务器发 `cfg{cfg}` 给所有人，浏览器照新的值用。
+  兴趣范围改了：先记下每人看得到谁，停掉 worker、在主线程照新参数全部重算一次，比对后如实发 `join / leave / tier`（关掉的层马上拿掉），再开新的 worker、把位置和名单整份送过去。
+  `seats`、`courts`、讲经排播仍要重启。每次存都记进 `DATA_DIR/settings-log.jsonl`；后台页上面是负载面板（`GET /api/load`：现在的负载、最近 10 分钟每 10 秒一笔、改动记录）。
 - 设定：快照的 `cfg` 是画面也要用同一个值的后台设定（`settings.js` 里 `browser: true` 的，例如 `seats`、`courts`、`bow.cooldown`、`bow.reach`）。没有 `cfg`（演示模式）就用规则表的默认值。
   同一份也在 `GET /cfg.json`：浏览器在建 3D 画面**之前**先拿，照院落数 `courts` 换地图（`setWorld`）；之后快照的 `courts` 不一样（后台改了、服务重启）就重新载入一次（#73）。
 - 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz, act?}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
@@ -163,9 +166,9 @@ node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 - 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 600 MB（#72，维护者 2026-11-27 18:47；先量过系统和 Nginx 的占用再照"总量 − 系统 − Nginx − 100 MB 余量"细调）。
 - 维护者自己用 `ubuntu` 账号和自己的密钥登录。
 - 后台设定页（#20）：`ssh -i <钥匙> -L 3001:127.0.0.1:3001 ubuntu@<服务器>`，然后浏览器开 `http://localhost:3001`。
-  改过的值存在 `/var/lib/jingshan/settings.json`（只存改过的，部署不会盖掉），按"保存并重启"后服务重启生效，访客自动重连。
+  改过的值存在 `/var/lib/jingshan/settings.json`（只存改过的，部署不会盖掉），按"保存"：标"马上生效"的不用重启；有一项要重启（座位、院落、讲经排播）就服务重启，访客自动重连（#139）。页面上面是负载面板和改动记录。
   优先顺序：后台改过的值 > 环境变量（`/etc/jingshan.env`、测试、压测）> 设定表的默认值。`ADMIN_PORT=off` 关掉后台页；压测模式不开。
-  加一个设定 = 在 `shared/settings.js` 加一行，再在用到它的地方读 `cfg`（服务器）或快照的 `cfg`（画面，要标 `browser: true`）。
+  加一个设定 = 在 `shared/settings.js` 加一行，再在用到它的地方读 `cfg`（服务器）或快照的 `cfg`（画面，要标 `browser: true`）。要马上生效就标 `live: true`，并在 `server/main.js` 的 `applySettings` 里换上新值（读 `cfg` 时每次都读的不用另外做）。
 
 ## 还没做的事（按优先级）
 

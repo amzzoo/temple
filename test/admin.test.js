@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { start } from '../server/main.js';
-import { PROTOCOL, ACTIONS, SEATS } from '../shared/rules.js';
+import { PROTOCOL, ACTIONS, SEATS, WORLD } from '../shared/rules.js';
 import { decode } from '../shared/wire.js';
 
 const made = [];
@@ -156,4 +156,69 @@ test('对外的端口看不到后台；ADMIN_PORT=off 就不开；压测模式�
   made.push(lt.dataDir);
   await new Promise((r) => lt.server.once('listening', r));
   assert.equal(lt.admin, null); await lt.stop();
+});
+
+// ---------- #139：马上生效、改动记录、负载 ----------
+function cli(port) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': `10.7.${(Math.random() * 250) | 0}.${(Math.random() * 250) | 0}` } });
+  const msgs = [], waiters = [];
+  ws.on('message', (d, isBinary) => { for (const m of decode(d, isBinary)) { msgs.push(m); for (const w of [...waiters]) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.res(m); } } });
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: ('live' + Math.random().toString(36).slice(2) + 'x'.repeat(24)).slice(0, 24) })));
+  return { ws, msgs, next(pred, ms = 3000) { const hit = msgs.find(pred); if (hit) return Promise.resolve(hit); return new Promise((res, rej) => { waiters.push({ pred, res }); setTimeout(() => rej(new Error('timeout waiting')), ms); }); } };
+}
+const until = async (f, ms = 3000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 20)); } };
+
+test('#139 马上生效：存了就换上、不重启；画面也用的发 cfg；关掉远处两层，那一层的人马上拿掉（发 leave）；要重启的照旧重启；每次都记进改动记录', async () => {
+  const dir = tmp();
+  const { s, port, admin, saved } = await boot(dir, { NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', INTEREST_MS: '50', NEAR_FAR_MS: '200' });
+  const cs = [cli(port), cli(port), cli(port)];
+  try {
+    const [sa, sb, sc] = await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot')));
+    const sp = s.room.people, put = (id, dz) => { const p = sp.get(id); p.x = p.dx = WORLD.spawn.x; p.z = p.dz = WORLD.spawn.z + dz; }; // 山门前（不在殿、讲堂里）
+    put(sa.you, 0); put(sb.you, 1); put(sc.you, 8);
+    await until(() => s.interest.layerOf(sa.you, sb.you) === 0 && s.interest.layerOf(sa.you, sc.you) === 1);
+    // 关掉远处两层：马上生效，c 从 a 的画面上拿掉
+    const r1 = await post(admin, { 'near.far': 0 });
+    assert.equal(r1.status, 200);
+    const d1 = JSON.parse(r1.body);
+    assert.equal(d1.restarting, false);
+    assert.deepEqual(d1.changes, [{ key: 'near.far', from: 120, to: 0, live: true }]);
+    assert.equal(s.cfg['near.far'], 0);
+    await cs[0].next((m) => m.t === 'ev' && m.a === 'leave' && m.id === sc.you);
+    assert.equal(s.interest.layerOf(sa.you, sc.you), -1, '关掉的层不留人');
+    assert.equal(s.interest.layerOf(sa.you, sb.you), 0, '近处的人还在');
+    // 画面也用的（鞠躬冷却）：在寺里的人收到 cfg
+    const r2 = await post(admin, { 'near.far': 0, 'bow.cooldown': 1234 });
+    assert.equal(JSON.parse(r2.body).restarting, false);
+    assert.equal(s.room.actions.bow.cooldown, 1234);
+    const cf = await cs[1].next((m) => m.t === 'cfg');
+    assert.equal(cf.cfg['bow.cooldown'], 1234);
+    // 再打开远处：c 回到远处一层（join 带 l: 1）
+    const m3 = cs[0].msgs.length;
+    const r3 = await post(admin, { 'bow.cooldown': 1234 });
+    assert.deepEqual(JSON.parse(r3.body).changes.map((c) => c.key), ['near.far']);
+    await until(() => s.interest.layerOf(sa.you, sc.you) === 1);
+    await until(() => cs[0].msgs.slice(m3).some((m) => m.t === 'ev' && m.a === 'join' && m.p?.id === sc.you && m.l === 1));
+    // 新的 worker 接手（整份位置和名单送过去了）：之后几轮都由它算，名单不乱跳
+    const n0 = cs[0].msgs.length;
+    await new Promise((r) => setTimeout(r, 600));
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.aoi.on, 'worker', '改了参数以后还是在 worker 上算');
+    assert.equal(cs[0].msgs.slice(n0).filter((m) => m.t === 'ev' && (m.a === 'join' || m.a === 'leave' || m.a === 'tier')).length, 0, '没人动：worker 算的结果和主线程一样，不多发进出');
+    assert.equal(s.interest.layerOf(sa.you, sb.you), 0); assert.equal(s.interest.layerOf(sa.you, sc.you), 1);
+    assert.equal(saved(), 0, '都是马上生效的：没有重启');
+    // 负载和改动记录
+    const load = JSON.parse((await req(admin, { path: '/api/load' })).body);
+    assert.equal(load.now.present, 3); assert.ok(Array.isArray(load.history));
+    assert.equal(load.log.length, 3); assert.equal(load.log[0].changes[0].key, 'near.far'); assert.equal(load.log.every((l) => l.restart === false), true);
+    // 要重启的（座位）：照旧重启，也记一笔
+    const r4 = await post(admin, { 'bow.cooldown': 1234, seats: 50 });
+    assert.equal(JSON.parse(r4.body).restarting, true);
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(saved(), 1);
+    const log = fs.readFileSync(path.join(dir, 'settings-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.equal(log.length, 4); assert.equal(log[3].restart, true); assert.deepEqual(log[3].changes.map((c) => c.key), ['seats']);
+    // 没有改变：不记
+    await post(admin, { 'bow.cooldown': 1234, seats: 50 });
+  } finally { for (const c of cs) c.ws.close(); await s.stop(); }
 });

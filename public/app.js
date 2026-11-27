@@ -560,6 +560,7 @@ function handle(m) {
     }
     case 'ev': ev(m); break;
     case 'count': S.count = m.n | 0; updOnline(); break;
+    case 'cfg': if (m.cfg && typeof m.cfg === 'object') CFG = { ...CFG, ...m.cfg }; break; // 后台改了马上生效的设定（#139，例如冷却、鞠躬距离）：在寺里的人马上换上
     case 'watch': S.free = m.free | 0; if (S.status === 'watch') watchBanner(); break; // 观礼中：有没有空位（#116）
     case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
     case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;

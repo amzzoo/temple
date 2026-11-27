@@ -161,39 +161,44 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const eff = effective(settingsStore.load() || {});
-  const saved = eff.saved;   // 真的会用的存档值（兴趣范围关系不对时整组不用，#50）
-  if (Object.keys(eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(eff.problems)}`);
   const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS' };
-  const source = {}, cfg = {}, base = {}; // base：没存在后台时会是多少（环境变量或默认值），后台检查关系用
-  for (const s of SETTINGS) {
-    const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
-    const n = parseInt(e, 10), ok = Number.isFinite(n) && (s.above ? n > s.min : n >= s.min); // 照设定表的 min（#97：COURTS=0 要能用）
-    base[s.key] = ok ? n : s.def;
-    if (s.key in saved) { cfg[s.key] = saved[s.key]; source[s.key] = 'saved'; }
-    else if (ok) { cfg[s.key] = n; source[s.key] = 'env'; }
-    else { cfg[s.key] = s.def; source[s.key] = 'default'; }
+  // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
+  function resolveCfg(file) {
+    const eff = effective(file || {});
+    const saved = eff.saved;   // 真的会用的存档值（兴趣范围关系不对时整组不用，#50）
+    const source = {}, cfg = {}, base = {}; // base：没存在后台时会是多少（环境变量或默认值），后台检查关系用
+    for (const s of SETTINGS) {
+      const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
+      const n = parseInt(e, 10), ok = Number.isFinite(n) && (s.above ? n > s.min : n >= s.min); // 照设定表的 min（#97：COURTS=0 要能用）
+      base[s.key] = ok ? n : s.def;
+      if (s.key in saved) { cfg[s.key] = saved[s.key]; source[s.key] = 'saved'; }
+      else if (ok) { cfg[s.key] = n; source[s.key] = 'env'; }
+      else { cfg[s.key] = s.def; source[s.key] = 'default'; }
+    }
+    // 后台的值和环境变量合起来之后，兴趣范围的关系也要对；不对就这一组用默认值（#50）
+    if (!nearOk(cfg)) {
+      eff.problems['near.*'] = `合起来不对（k ${cfg['near.k']}、exit ${cfg['near.exit']}、max ${cfg['near.max']}、far ${cfg['near.far']}、dist ${cfg['near.dist1M']} / ${cfg['near.dist2M']} 米），这一组用默认值`;
+      console.error(`[设定] 兴趣范围${eff.problems['near.*']}`);
+      for (const k of NEAR_KEYS) { cfg[k] = defaultOf(k); source[k] = 'default'; }
+    }
+    return { eff, saved, source, cfg, base };
   }
-  // 后台的值和环境变量合起来之后，兴趣范围的关系也要对；不对就这一组用默认值（#50）
-  if (!nearOk(cfg)) {
-    eff.problems['near.*'] = `合起来不对（k ${cfg['near.k']}、exit ${cfg['near.exit']}、max ${cfg['near.max']}、far ${cfg['near.far']}、dist ${cfg['near.dist1M']} / ${cfg['near.dist2M']} 米），这一组用默认值`;
-    console.error(`[设定] 兴趣范围${eff.problems['near.*']}`);
-    for (const k of NEAR_KEYS) { cfg[k] = defaultOf(k); source[k] = 'default'; }
-  }
-  const MAX_PER_IP = cfg.maxPerIp;
+  let R = resolveCfg(settingsStore.load());
+  if (Object.keys(R.eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(R.eff.problems)}`);
+  const cfg = R.cfg; // 同一个物件：马上生效的设定改它的值（Object.assign），读 cfg 的地方都看得到新的
+  let MAX_PER_IP = cfg.maxPerIp;
   // 入场限流（#116）：每秒最多 JOIN_RATE 人入寺（令牌桶，最多攒十分之一秒的量，一次放进来的人不会多到卡住事件循环），
   // 其余在山门外按到的顺序排队，收到 queue{pos}（第几位）。断线重连的人也一样排（例如重启后上千人同时重连）
-  const JOIN_RATE = cfg.joinRate, JOIN_BURST = Math.max(1, Math.ceil(JOIN_RATE / 10));
+  let JOIN_RATE = cfg.joinRate, JOIN_BURST = Math.max(1, Math.ceil(JOIN_RATE / 10));
   const gate = { tokens: JOIN_BURST, at: Date.now() };
   const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
   const queue = []; // 排队的连接（已经送了 hello），按到的顺序
-  const NEAR_K = cfg['near.k'], NEAR_K_EXIT = cfg['near.exit'], NEAR_MAX = cfg['near.max'];
-  const INTEREST_MS = cfg['near.everyMs'], GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
+  const GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
   // 座位数（= 同时在寺最多人数）：后台设定；压测模式用 LOADTEST_SEATS
   const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : cfg.seats;
   if (LOADTEST) { cfg.seats = seats; console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`); }
   const actions = actionsFrom(cfg);
-  const toBrowser = browserCfg(cfg); // 画面要用同一个值的设定，放进快照
+  const toBrowser = browserCfg(cfg); // 画面要用同一个值的设定，放进快照（同一个物件：马上生效的设定改了也改它，并发 cfg 给大家）
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
   const room = new Room({ seats, actions });
@@ -259,10 +264,11 @@ export function start(opts = {}) {
   // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
   const NEAR_SLICES = 5; let nextSlot = 0;
   const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
-  const nearOpts = { k: NEAR_K, exit: NEAR_K_EXIT, max: NEAR_MAX, cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM,
+  const nearOptsOf = (cfg) => ({ k: cfg['near.k'], exit: cfg['near.exit'], max: cfg['near.max'], cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM,
     // 名单外两层（#137）
     far: cfg['near.far'], farMs: cfg['near.farMs'], distMs: cfg['near.distMs'], distMax: cfg['near.distMax'],
-    dist: [[cfg['near.dist1M'], cfg['near.dist1Pct'] / 100], [cfg['near.dist2M'], cfg['near.dist2Pct'] / 100]], distRest: cfg['near.dist3Pct'] / 100 };
+    dist: [[cfg['near.dist1M'], cfg['near.dist1Pct'] / 100], [cfg['near.dist2M'], cfg['near.dist2Pct'] / 100]], distRest: cfg['near.dist3Pct'] / 100 });
+  const nearOpts = nearOptsOf(cfg); // 同一个物件：后台改了兴趣范围就照新的值改它（worker 重开时也用它）
   const interest = new Interest(nearOpts);
   // 每个区域（殿、讲堂）里有几个人（#75）：真实人数，变了才发给所有人，最多每秒一次；快照里也有
   let lastRc = '', lastRcAt = 0;
@@ -330,11 +336,13 @@ export function start(opts = {}) {
     }
     outerMoved[l].clear();
   }
-  const outerTimers = nearOpts.far > 0 ? [setInterval(() => sendOuter(1), nearOpts.farMs), setInterval(() => sendOuter(2), nearOpts.distMs)] : [];
+  let outerTimers = [];
+  const startOuter = () => { outerTimers = nearOpts.far > 0 ? [setInterval(() => sendOuter(1), nearOpts.farMs), setInterval(() => sendOuter(2), nearOpts.distMs)] : []; };
+  startOuter();
   // 观礼（#116、#12）：寺里满了，访客可以选"观礼"进来（hello{watch: true}）：不进 Room、没有自己的小人、不算人数（诚实原则：画面上不多一个人）。
   // 看得到山门（WORLD.spawn）附近最近的 watch.n 个真实的人，只发位置和状态（像名单外的远处，不发动作），每 watch.ms 重算一次；
   // 所有观礼的人共用同一份名单，记录只编一次。离开、断线（暂离）马上发，不留假人。有空位时发 watch{free}，浏览器提示可以入寺。
-  const WATCH_N = cfg['watch.n'], WATCH_MS = cfg['watch.ms'];
+  let WATCH_N = cfg['watch.n'], WATCH_MS = cfg['watch.ms'];
   const watchList = new Map(); // id -> { m: 上次发的目的地, s: 上次发的状态（静坐、暂离）}：分开记，只发了状态时目的地照样会补（#148 Codex P2）
   let watchFree = -1;
   const moveSig = (p) => `${p.dx},${p.dz}`, stateSig = (p) => `${p.sitting ? 1 : 0},${p.away || !p.online ? 1 : 0}`;
@@ -375,7 +383,7 @@ export function start(opts = {}) {
     send(c, { ...snap, watch: true, free: watchFree, cfg: toBrowser, rc: interest.counts });
   }
   function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
-  const watchTimer = setInterval(watchTick, WATCH_MS);
+  let watchTimer = setInterval(watchTick, WATCH_MS);
   const broadcast = (events) => {
     forget(events);
     for (const ev of events) {
@@ -546,13 +554,14 @@ export function start(opts = {}) {
   }, 1000);
   // 名单重算分批（#72）：每 INTEREST_MS / NEAR_SLICES 毫秒重算一批（入寺时分到的 c.slot），每个人还是每 INTEREST_MS 重算一次，
   // 一次卡住事件循环的时间只有原来的约 1 / NEAR_SLICES
-  let sliceAt = 0;
-  const near = setInterval(() => {
+  let sliceAt = 0, near = 0;
+  const startNear = () => { near = setInterval(() => {
     const viewers = [];
     for (const [id, c] of conns) if (c.slot === sliceAt) viewers.push(id);
     sliceAt = (sliceAt + 1) % NEAR_SLICES;
     if (viewers.length) refresh(viewers);
-  }, Math.max(1, Math.round(INTEREST_MS / NEAR_SLICES)));
+  }, Math.max(1, Math.round(cfg['near.everyMs'] / NEAR_SLICES))); };
+  startNear();
   // flush：写出所有队列花的时间；queueMax：这一轮排最久的消息在服务器上等了多久（从排进队列到写出去，含写出本身）
   const flush = setInterval(() => { const t0 = performance.now(); const wait = outbox.flushAll(); metrics.time('flush', performance.now() - t0); metrics.time('queueMax', wait); }, int(env.FLUSH_MS, FLUSH_MS));
   const beat = setInterval(() => {
@@ -566,7 +575,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();
@@ -574,16 +583,75 @@ export function start(opts = {}) {
     return new Promise((r) => setTimeout(r, 300));
   }
 
-  // 后台设定页（#20）：只监听本机。ADMIN_PORT=off 关掉；压测模式不开。存好设定后请服务重启（onSettingsSaved）。
+  // ---------- 后台：马上生效的设定、改动记录、负载历史（#139） ----------
+  // 存好设定以后：改到的都是 live 的就马上换上（不重启）；有一项要重启就整份照旧重启（onSettingsSaved）。每次存都记一笔改动。
+  const LOG_FILE = path.join(DATA_DIR, 'settings-log.jsonl');
+  function changeLog(n = 200) {
+    try { return fs.readFileSync(LOG_FILE, 'utf8').split('\n').filter(Boolean).slice(-n).map((l) => JSON.parse(l)); } catch { return []; }
+  }
+  function applySettings(file) {
+    const next = resolveCfg(file), changes = [];
+    for (const s of SETTINGS) if (next.cfg[s.key] !== cfg[s.key]) changes.push({ key: s.key, from: cfg[s.key], to: next.cfg[s.key], live: !!s.live });
+    const restart = changes.some((c) => !c.live);
+    if (changes.length) try { fs.appendFileSync(LOG_FILE, JSON.stringify({ t: Date.now(), changes, restart }) + '\n'); } catch (e) { console.error('[后台] 改动记录写不进去：' + e.message); }
+    if (restart || !changes.length) { if (!restart) R = { ...next, cfg }; return { restart, changes }; }
+    const t0 = performance.now();
+    Object.assign(cfg, next.cfg); R = { ...next, cfg };
+    MAX_PER_IP = cfg.maxPerIp;
+    JOIN_RATE = cfg.joinRate; JOIN_BURST = Math.max(1, Math.ceil(JOIN_RATE / 10)); gate.tokens = Math.min(gate.tokens, JOIN_BURST);
+    const acts = actionsFrom(cfg); for (const [a, r] of Object.entries(acts)) Object.assign(room.actions[a], r);
+    const nb = browserCfg(cfg);
+    if (Object.keys(nb).some((k) => nb[k] !== toBrowser[k])) { Object.assign(toBrowser, nb); toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg'); } // 画面也用的（冷却、鞠躬距离）：在寺里的人马上换上
+    if (cfg['watch.n'] !== WATCH_N || cfg['watch.ms'] !== WATCH_MS) { WATCH_N = cfg['watch.n']; WATCH_MS = cfg['watch.ms']; clearInterval(watchTimer); watchTimer = setInterval(watchTick, WATCH_MS); watchTick(); }
+    if (changes.some((c) => c.key.startsWith('near.'))) applyNear();
+    log(`[后台] 马上生效（${(performance.now() - t0).toFixed(1)} 毫秒）：${changes.map((c) => `${c.key} ${c.from} → ${c.to}`).join('、')}`);
+    return { restart: false, changes };
+  }
+  // 兴趣范围换参数：先记下每人看得到谁（三层），停掉 worker，在主线程照新参数全部重算一次，比对之后如实发 join / leave / tier
+  // （关掉的层的人马上拿掉，不留假人）；再开新的 worker（照新参数），把现在的位置和名单整份送给它
+  function applyNear() {
+    const viewers = [...conns.keys()], before = new Map(viewers.map((v) => [v, interest.everyone(v)]));
+    aoi.stop(); clearInterval(near); outerTimers.forEach(clearInterval);
+    Object.assign(nearOpts, nearOptsOf(cfg));
+    interest.configure(nearOpts);
+    reindex(); interest.update(viewers, Date.now());
+    for (const v of viewers) {
+      const b = before.get(v), a = interest.everyone(v);
+      for (const [id, l] of a) { const was = b.get(id); if (was === undefined) { const p = room.people.get(id); if (p) sendTo(v, joinRec(p, l), l ? 'join' + l : 'join'); } else if (was !== l) sendTier(v, id, l); }
+      for (const id of b.keys()) if (!a.has(id)) sendTo(v, record({ t: 'ev', a: 'leave', id }), 'leave');
+    }
+    aoi.start(); interest.resyncOps();
+    startNear(); startOuter();
+  }
+  // 负载历史：每个指标窗口（10 秒）记一笔，留最近 10 分钟，后台的小折线图用。整机 CPU 照 os.cpus() 的差算
+  const loadHist = [], LOAD_KEEP = Math.max(6, Math.ceil(600_000 / metrics.windowMs));
+  let lastCpus = os.cpus();
+  function sysCpu() {
+    const now = os.cpus(); let busy = 0, all = 0;
+    now.forEach((c, i) => { const o = lastCpus[i]?.times || {}, t = c.times; const d = (k) => t[k] - (o[k] || 0); const tot = d('user') + d('nice') + d('sys') + d('idle') + d('irq'); all += tot; busy += tot - d('idle'); });
+    lastCpus = now; return all > 0 ? +((100 * busy) / all).toFixed(1) : 0;
+  }
+  function loadNow() {
+    const h = metrics.report(), n = room.presentCount();
+    return { t: Date.now(), present: n, connections: conns.size, queue: queue.length, cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
+      kbOut: +((h.bytesOutPerSec || 0) / 1024).toFixed(1), kbPerPerson: +((h.bytesOutPerSec || 0) / 1024 / Math.max(1, conns.size)).toFixed(2), msgsOut: h.msgsOutPerSec ?? 0,
+      rssMB: h.memMB?.rss ?? 0, heapMB: h.memMB?.heap ?? 0, nearAvg: h.near?.avgMs ?? 0, nearMax: h.near?.maxMs ?? 0, nearWorkerP99: h.timings?.nearWorker?.p99 ?? null, nearWorkerMax: h.timings?.nearWorker?.max ?? null,
+      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoi.usingWorker ? 'worker' : 'main' };
+  }
+  const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); }, metrics.windowMs);
+
+  // 后台设定页（#20）：只监听本机。ADMIN_PORT=off 关掉；压测模式不开。存好设定后：能马上生效的就生效，要重启的请服务重启（onSettingsSaved）。
   const ADMIN_PORT = env.ADMIN_PORT ?? '3001';
   const admin = LOADTEST || ADMIN_PORT === 'off' ? null : createAdmin({
     host: '127.0.0.1', port: parseInt(ADMIN_PORT, 10), store: settingsStore, log,
-    current: () => ({ values: cfg, source, saved, base, problems: eff.problems }),
+    current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems }),
+    apply: applySettings,
+    load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog() }),
     onSaved: () => opts.onSettingsSaved?.(),
   });
 
   server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
-  return { server, room, stop, admin, cfg, dataDir: DATA_DIR }; // admin / cfg / dataDir：测试用
+  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, applySettings }; // admin / cfg / dataDir / interest / applySettings：测试用
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

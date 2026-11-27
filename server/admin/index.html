@@ -24,14 +24,33 @@
   .bar { position: sticky; bottom: 0; background: Canvas; border-top: 1px solid var(--line); padding: 12px 0; margin-top: 24px; display: flex; gap: 12px; align-items: center; }
   button { font: inherit; padding: 6px 14px; cursor: pointer; }
   #msg.ok { color: var(--ok); } #msg.bad { color: var(--bad); }
+  .tag { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 3px; margin-left: 6px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.live { color: var(--ok); border-color: currentColor; }
+  #load .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+  #load .tile { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  #load .tile b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  #load .tile span { font-size: 12px; color: var(--muted); }
+  #load .charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+  #load figure { margin: 0; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  #load figcaption { font-size: 12px; color: var(--muted); }
+  #load svg { width: 100%; height: 90px; display: block; }
+  #load .s0 { stroke: #2e7dd7; } #load .s1 { stroke: #d9822b; }
+  #load .mark { stroke: #b8860b; stroke-dasharray: 3 3; }
+  #log { font-size: 13px; margin: 8px 0 0; padding-left: 18px; max-height: 12em; overflow: auto; }
+  #log .key { display: inline; }
 </style>
 </head>
 <body>
 <h1>静山寺 · 后台设定</h1>
-<p class="lead">只在服务器本机打开（SSH 通道）。改了按"保存并重启"：照规则检查，存进数据目录，服务重启后生效，访客会自动重连。</p>
+<p class="lead">只在服务器本机打开（SSH 通道）。改了按"保存"：照规则检查，存进数据目录。标<span class="tag live">马上生效</span>的存了就生效、不用重启；有一项标<span class="tag">要重启</span>的，服务会重启（访客自动重连）。</p>
+<section id="load"><h2>负载（每 5 秒刷新；折线图是最近 10 分钟，每 10 秒一点；虚线是改设定的时刻）</h2>
+  <div class="tiles" id="tiles">载入中…</div>
+  <div class="charts" id="charts"></div>
+  <h2>改动记录</h2><ol id="log" reversed></ol>
+</section>
 <div id="problems" class="err"></div>
 <div id="groups">载入中…</div>
-<div class="bar"><button id="save">保存并重启</button><span id="msg"></span></div>
+<div class="bar"><button id="save">保存</button><span id="msg"></span></div>
 <script src="admin.js"></script>
 </body>
 </html>

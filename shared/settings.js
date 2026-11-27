@@ -1,6 +1,7 @@
 // 静山寺 · 后台设定表（#20）
 // 每个设定一行：名字、类型、默认值、范围、说明。后台页照这张表自动生成表单，加设定 = 加一行。
-// 只存改过的值（DATA_DIR/settings.json），没改的用这里的默认值。改了就重启服务生效（不做热更新）。
+// 只存改过的值（DATA_DIR/settings.json），没改的用这里的默认值。
+// live: true 的存了马上生效、不用重启（#139：兴趣范围、限流、动作的数字）；其余的（座位、院落、讲经排播）存了要重启。
 // browser: true 的设定，画面也要用同一个值：服务器放进快照的 cfg 发给浏览器。
 // 纯函数，不碰文件和网络；服务器、后台页、测试都用这一份。
 import { SEATS, ACTIONS, NEAR, JOIN_RATE, WATCH } from './rules.js';
@@ -15,30 +16,30 @@ export const SETTINGS = [
   // ---------- 人数 ----------
   row('seats', 'int', SEATS, 1, '同时在寺最多人数（蒲团数）', { group: '人数', unit: '人', browser: true,
     note: '改小时已经在寺里的人留着，离开后不再补人；超过 1,024 人时随机名字会重复；人多会多花流量' }),
-  row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个' }),
-  row('joinRate', 'int', JOIN_RATE, 1, '每秒最多几个人入寺（其余在山门外排队）', { group: '人数', unit: '人/秒',
+  row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个', live: true }),
+  row('joinRate', 'int', JOIN_RATE, 1, '每秒最多几个人入寺（其余在山门外排队）', { group: '人数', unit: '人/秒', live: true,
     note: '人一下子涌进来（例如重启后大家同时重连）时，按顺序放进来，服务器不卡；太小大家要等很久' }),
-  row('watch.n', 'int', WATCH.n, 0, '观礼的人看得到山门附近几个人（寺里满了才有观礼）', { group: '人数', unit: '人',
+  row('watch.n', 'int', WATCH.n, 0, '观礼的人看得到山门附近几个人（寺里满了才有观礼）', { group: '人数', unit: '人', live: true,
     note: '观礼的人没有自己的小人、不算人数；看到的都是真的人，只有位置和状态，看不到动作。0 = 只听得到钟声、看得到人数' }),
-  row('watch.ms', 'int', WATCH.ms, 1, '观礼的画面多久更新一次', { group: '人数', unit: '毫秒', note: '所有观礼的人共用同一份，人再多也只算一次' }),
+  row('watch.ms', 'int', WATCH.ms, 1, '观礼的画面多久更新一次', { group: '人数', unit: '毫秒', live: true, note: '所有观礼的人共用同一份，人再多也只算一次' }),
   // ---------- 寺院 ----------
   row('courts', 'int', COURTS, 0, '院落数（每座一间讲堂）', { group: '寺院', unit: '座', browser: true,
     note: '院落越多寺越长；访客的页面会自动重新载入新的地图' }),
   // ---------- 兴趣范围（每人只收到最近几个人的动静） ----------
-  row('near.k', 'int', NEAR.k, 1, '排进前几名就看得到', { group: '兴趣范围', unit: '人' }),
-  row('near.exit', 'int', NEAR.exit, 1, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
-  row('near.max', 'int', NEAR.max, 1, '每人名单最多几人（含被鞠躬固定的人，要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
-  row('near.everyMs', 'int', NEAR.everyMs, 1, '多久重算一次名单', { group: '兴趣范围', unit: '毫秒', note: '太小会很吃 CPU' }),
+  row('near.k', 'int', NEAR.k, 1, '排进前几名就看得到', { group: '兴趣范围', live: true, unit: '人' }),
+  row('near.exit', 'int', NEAR.exit, 1, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', live: true, unit: '人' }),
+  row('near.max', 'int', NEAR.max, 1, '每人名单最多几人（含被鞠躬固定的人，要 ≥ 上一项）', { group: '兴趣范围', live: true, unit: '人' }),
+  row('near.everyMs', 'int', NEAR.everyMs, 1, '多久重算一次名单', { group: '兴趣范围', live: true, unit: '毫秒', note: '太小会很吃 CPU' }),
   // 名单外两层（#137）：只发位置和状态，不发动作；人数照样是全寺真的人数
-  row('near.far', 'int', NEAR.far, 0, '远处一圈排到第几名（0 = 关掉；不是 0 就要 ≥ 每人名单最多几人）', { group: '兴趣范围', unit: '人', note: '名单外的人也看得到，只是不即时、看不到动作' }),
-  row('near.farMs', 'int', NEAR.farMs, 1, '远处一圈多久更新一次', { group: '兴趣范围', unit: '毫秒' }),
-  row('near.distMs', 'int', NEAR.distMs, 1, '更远的人多久更新一次', { group: '兴趣范围', unit: '毫秒' }),
-  row('near.dist1M', 'num', NEAR.dist1M, 0, '更远的人：第一段到几米', { group: '兴趣范围', unit: '米', above: true }),
-  row('near.dist1Pct', 'int', NEAR.dist1Pct, 0, '更远的人：第一段抽几成', { max: 100, group: '兴趣范围', unit: '%' }),
-  row('near.dist2M', 'num', NEAR.dist2M, 0, '更远的人：第二段到几米（要 ≥ 第一段）', { group: '兴趣范围', unit: '米', above: true }),
-  row('near.dist2Pct', 'int', NEAR.dist2Pct, 0, '更远的人：第二段抽几成', { max: 100, group: '兴趣范围', unit: '%' }),
-  row('near.dist3Pct', 'int', NEAR.dist3Pct, 0, '更远的人：再远抽几成', { max: 100, group: '兴趣范围', unit: '%' }),
-  row('near.distMax', 'int', NEAR.distMax, 0, '更远的人最多画几个（0 = 关掉这一层）', { group: '兴趣范围', unit: '人', note: '抽样照每个人固定的编号，同一个人抽到了就一直是他' }),
+  row('near.far', 'int', NEAR.far, 0, '远处一圈排到第几名（0 = 关掉；不是 0 就要 ≥ 每人名单最多几人）', { group: '兴趣范围', live: true, unit: '人', note: '名单外的人也看得到，只是不即时、看不到动作' }),
+  row('near.farMs', 'int', NEAR.farMs, 1, '远处一圈多久更新一次', { group: '兴趣范围', live: true, unit: '毫秒' }),
+  row('near.distMs', 'int', NEAR.distMs, 1, '更远的人多久更新一次', { group: '兴趣范围', live: true, unit: '毫秒' }),
+  row('near.dist1M', 'num', NEAR.dist1M, 0, '更远的人：第一段到几米', { group: '兴趣范围', live: true, unit: '米', above: true }),
+  row('near.dist1Pct', 'int', NEAR.dist1Pct, 0, '更远的人：第一段抽几成', { max: 100, group: '兴趣范围', live: true, unit: '%' }),
+  row('near.dist2M', 'num', NEAR.dist2M, 0, '更远的人：第二段到几米（要 ≥ 第一段）', { group: '兴趣范围', live: true, unit: '米', above: true }),
+  row('near.dist2Pct', 'int', NEAR.dist2Pct, 0, '更远的人：第二段抽几成', { max: 100, group: '兴趣范围', live: true, unit: '%' }),
+  row('near.dist3Pct', 'int', NEAR.dist3Pct, 0, '更远的人：再远抽几成', { max: 100, group: '兴趣范围', live: true, unit: '%' }),
+  row('near.distMax', 'int', NEAR.distMax, 0, '更远的人最多画几个（0 = 关掉这一层）', { group: '兴趣范围', live: true, unit: '人', note: '抽样照每个人固定的编号，同一个人抽到了就一直是他' }),
   // ---------- 讲经（UTC 排播，所有访客共用同一时刻） ----------
   row('lecture.enabled', 'int', 1, 0, '讲经启用（0 关闭、1 开启）', { max:1, group:'讲经', browser:true }),
   row('lecture.hourUtc', 'int', 12, 0, '每天开播小时（UTC）', { max:23, group:'讲经', browser:true, note:'北京时间减 8 小时，例如 12 UTC = 北京时间 20 点；保存后重启生效' }),
@@ -46,11 +47,11 @@ export const SETTINGS = [
   row('lecture.mode', 'int', 0, 0, '排播方式（0 每天一次、1 当天循环）', { max:1, group:'讲经', browser:true, note:'每天到开播时间换下一集；起始日期和节目顺序在节目单中' }),
   // ---------- 动作 ----------
   ...Object.entries(ACTIONS).flatMap(([a, r]) => [
-    ...(r.cooldown ? [row(`${a}.cooldown`, 'int', r.cooldown, 0, `${NAME[a] || a}：同一人隔多久才能再做`, { group: '动作', unit: '毫秒', browser: true })] : []),
-    ...(r.roomCooldown ? [row(`${a}.roomCooldown`, 'int', r.roomCooldown, 0, `${NAME[a] || a}：全寺隔多久才能再做`, { group: '动作', unit: '毫秒' })] : []),
-    ...(r.ttl ? [row(`${a}.ttl`, 'int', r.ttl, 1, `${NAME[a] || a}：供上之后留多久`, { group: '动作', unit: '毫秒', note: '改了只影响之后供上的' })] : []),
-    ...(r.slots ? [row(`${a}.slots`, 'int', r.slots, 1, `${NAME[a] || a}：最多同时几个`, { group: '动作', unit: '个', note: '改小时已经供上的不会被拿掉，满了就不能再供' })] : []),
-    ...(r.reach ? [row(`${a}.reach`, 'num', r.reach, 0, `${NAME[a] || a}：离对方几米内才能做`, { group: '动作', unit: '米', browser: true, above: true })] : []),
+    ...(r.cooldown ? [row(`${a}.cooldown`, 'int', r.cooldown, 0, `${NAME[a] || a}：同一人隔多久才能再做`, { group: '动作', live: true, unit: '毫秒', browser: true })] : []),
+    ...(r.roomCooldown ? [row(`${a}.roomCooldown`, 'int', r.roomCooldown, 0, `${NAME[a] || a}：全寺隔多久才能再做`, { group: '动作', live: true, unit: '毫秒' })] : []),
+    ...(r.ttl ? [row(`${a}.ttl`, 'int', r.ttl, 1, `${NAME[a] || a}：供上之后留多久`, { group: '动作', live: true, unit: '毫秒', note: '改了只影响之后供上的' })] : []),
+    ...(r.slots ? [row(`${a}.slots`, 'int', r.slots, 1, `${NAME[a] || a}：最多同时几个`, { group: '动作', live: true, unit: '个', note: '改小时已经供上的不会被拿掉，满了就不能再供' })] : []),
+    ...(r.reach ? [row(`${a}.reach`, 'num', r.reach, 0, `${NAME[a] || a}：离对方几米内才能做`, { group: '动作', live: true, unit: '米', browser: true, above: true })] : []),
   ]),
 ];
 
