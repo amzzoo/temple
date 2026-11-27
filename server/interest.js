@@ -43,8 +43,9 @@ export class Interest {
     // 名单外的两层（#137）：1 远处 = 排到第 far 名（每 farMs 重算）；2 更远 = far 以外按距离稳定抽样（每 distMs 重算，最多 distMax 人）
     // dist：[[米, 比例 0–1], …] 由近到远，再远用 distRest。layers[0] 就是近处的名单 sets
     this.far = far > 0 ? Math.max(far, this.max) : 0; this.farOut = this.far ? this.far + Math.floor(this.far / 4) : 0; this.farMs = farMs;
-    this.dist = dist.filter(([m, q]) => m > 0 && q > 0).sort((a, b) => a[0] - b[0]); this.distRest = distRest; this.distMs = distMs; this.distMax = distMax;
-    this.distOn = this.far > 0 && distMax > 0 && (this.dist.length > 0 || distRest > 0);
+    // 比例是 0 的段也留着当边界（#141 Codex P2）：dist1Pct = 0、dist2Pct = 100 是 50 米内一个都不抽，不是套用下一段的 100%
+    this.dist = dist.filter(([m]) => m > 0).sort((a, b) => a[0] - b[0]); this.distRest = distRest; this.distMs = distMs; this.distMax = distMax;
+    this.distOn = this.far > 0 && distMax > 0 && (this.dist.some(([, q]) => q > 0) || distRest > 0);
     this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers, new Map(), new Map()]; this.due = [null, new Map(), new Map()];
     this.hashes = new Map();
   }

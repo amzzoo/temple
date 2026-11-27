@@ -180,6 +180,35 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
   }
 });
 
+test('远处的人搬到近处（#141 Codex P2）：tier 之后马上补发他最新的目的地，不等名单外的时间表', async () => {
+  // 远处每 60 秒才重算、送一次位置：测试里等不到，搬到近处时只能靠 tier 后面补的 move
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-promote-'), NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '2', NEAR_FAR_MS: '60000', NEAR_DIST_MAX: '0', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all3 = [];
+  try {
+    const a = client(), b = client(), c = client(); all3.push(a, b, c);
+    const [sa, sb, sc] = await Promise.all([a, b, c].map((x) => x.next((m) => m.t === 'snapshot')));
+    const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
+    place(sa.you, 0, 10); place(sc.you, 1, 10); place(sb.you, 3, 10); // c 最近：近处
+    await sleep(400);
+    place(sc.you, 5, 10); // c 走到比 b 远：离开近处的人马上放到远处（tier 1）
+    await a.next((m) => m.t === 'ev' && m.a === 'tier' && m.id === sc.you && m.l === 1, 2000);
+    c.send({ t: 'move', x: 5, z: 12 }); // c 在远处走动：要等名单外的时间表（60 秒）才送给 a
+    await sleep(300);
+    const n0 = a.msgs.length;
+    place(sb.you, 0, 40); // b 走远：c 又是最近的人，搬回近处
+    await a.next((m) => m.t === 'ev' && m.a === 'tier' && m.id === sc.you && m.l === 0, 2000);
+    await sleep(100);
+    const mv = a.msgs.slice(n0).find((m) => m.t === 'ev' && m.a === 'move' && m.id === sc.you);
+    assert.ok(mv, '搬到近处时补发 move');
+    assert.deepEqual([mv.x, mv.z], [5, 12], '最新的目的地，画面不会停在旧位置');
+  } finally {
+    for (const x of all3) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
 test('名单外的远处一圈（#137）：join 带 l = 1，看不到他的动作，位置每 farMs 送一次，断线马上知道', async () => {
   // 近处只有 1 人（k = exit = max = 1），远处排到第 2 名，每 300 ms 送一次位置；更远那层关掉
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-far-'), NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '2', NEAR_FAR_MS: '300', NEAR_DIST_MAX: '0', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' });

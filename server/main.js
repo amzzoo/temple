@@ -265,6 +265,8 @@ export function start(opts = {}) {
   // join 带层（#137）：0 近处不写，1 远处、2 更远写 l；换层用 tier（画面、压测程序都知道这个人现在在哪一层）
   const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p), l } : { t: 'ev', a: 'join', p: room.pub(p) });
   const tierRec = (id, l) => record({ t: 'ev', a: 'tier', id, l });
+  // 换层时补发他最新的目的地：名单外的位置照各自的时间表才送，换层的人那一份可能还没送到（#141 Codex P2），不补的话画面会停在旧位置
+  const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, record(room.moveEv(p)), 'move'); };
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
   function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
@@ -293,7 +295,7 @@ export function start(opts = {}) {
         let r = joins.get(key); if (!r) joins.set(key, (r = joinRec(p, l))); sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
       }
       for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
-      for (const [id, l] of d.tier || []) { sendTo(d.v, tierRec(id, l), 'tier'); msgs++; }
+      for (const [id, l] of d.tier || []) { sendTier(d.v, id, l); msgs += 2; }
     }
     metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped); nearCarry = 0;
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
@@ -327,7 +329,7 @@ export function start(opts = {}) {
       if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
         const was = interest.layerOf(ev.to, ev.by);
         if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, joinRec(p), 'join'); }
-        else if (was > 0 && interest.layerOf(ev.to, ev.by) === 0) sendTo(ev.to, tierRec(ev.by, 0), 'tier'); // 原来在远处：搬到近处
+        else if (was > 0 && interest.layerOf(ev.to, ev.by) === 0) sendTier(ev.to, ev.by, 0); // 原来在远处：搬到近处
         to.add(ev.to);
       }
       for (const v of to) sendTo(v, rec, kind);

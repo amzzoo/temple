@@ -434,3 +434,13 @@ test('更远的人：far 以外按距离稳定抽样，同一个人一直是他�
   // 没开（far = 0）：和原来一样，回传只有 enter / exit
   const off = new Interest({ k: 3, exit: 3, max: 3, cell: 2 }); off.index(line(10)); assert.deepEqual(Object.keys(off.update(['me'], 0)[0]).sort(), ['enter', 'exit', 'v']);
 });
+
+test('更远那层：比例是 0 的距离段照样是边界，不套用下一段的比例（#141 Codex P2）', () => {
+  const it = new Interest({ k: 1, exit: 1, max: 1, cell: 2, far: 1, dist: [[50, 0], [100, 1]], distRest: 0, distMax: 10 });
+  assert.equal(it.distPct(10), 0, '50 米内：0%');
+  assert.equal(it.distPct(70), 1, '50–100 米：100%');
+  assert.equal(it.distPct(150), 0, '再远：distRest');
+  assert.ok(it.distOn);
+  const off = new Interest({ k: 1, exit: 1, max: 1, cell: 2, far: 1, dist: [[50, 0], [100, 0]], distRest: 0, distMax: 10 });
+  assert.equal(off.distOn, false, '每一段都是 0：更远那层关掉');
+});
