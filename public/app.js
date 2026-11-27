@@ -10,6 +10,7 @@ import { createWalker, afterReject } from './walk.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
+import { reloadedFor, markReload, clearReload } from './reload-mark.js';
 import { watchState, watchOn, helloOf, enterOf } from './watch.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
@@ -537,12 +538,15 @@ function handle(m) {
       setCfg(m.cfg && typeof m.cfg === 'object' ? m.cfg : {});
       S.rc = m.rc && typeof m.rc === 'object' ? m.rc : {}; // 每个区域（殿、讲堂）里有几个人（#75）
       // 服务器的院落数和画面用的地图不一样（例如后台改了、服务重启）：重新载入一次，换成新的地图。同一个值只重载一次，不会一直重载
+      const store = (() => { try { return sessionStorage; } catch { return null; } })() || { getItem() { throw 0; }, setItem() { throw 0; }, removeItem() { throw 0; } };
       if (Number.isInteger(CFG.courts) && CFG.courts !== WORLD.courts) {
-        // 记下"这个值已经重载过"：sessionStorage 不能用（浏览器关了存储）就记在网址的 # 上，照样只重载一次（#97 Codex）
-        const k = 'jingshan.courtsReload', v = String(CFG.courts), mark = 'courts=' + v;
-        let done; try { done = sessionStorage.getItem(k) === v; } catch { done = location.hash.includes(mark); }
-        if (!done) { try { sessionStorage.setItem(k, v); } catch { location.hash = mark; } location.reload(); return; }
+        // 记下"这个值已经重载过"（public/reload-mark.js）：同一个值只自动重载一次，不会一直重载（#97）
+        if (!reloadedFor(store, location, CFG.courts)) { markReload(store, location, CFG.courts); location.reload(); return; }
+        // 重载过了还是对不上（例如 /cfg.json 又超时，画面用了默认的地图）：不进入在线，请访客刷新（#157）。
+        // 清掉记号：刷新以后对不上还能再自动重载一次
+        clearReload(store, location); return onBye('version');
       }
+      if (Number.isInteger(CFG.courts)) clearReload(store, location); // 地图对上了：清掉记号
       const known = new Set(S.people.keys());
       walker.cancel();
       S.me = m.watch ? null : m.you; S.offset = m.now - Date.now(); // 观礼（#116）：没有自己的小人
