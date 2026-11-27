@@ -2,9 +2,9 @@ import {Vector2} from '../vendor/three.module.min.js';
 // 地面防重复（#74）：独立模块，前台可开关、调强度。照片地面和程序地面都有效（换的是采样方式，不是换图）。
 // 1. 近景：按世界坐标的噪声选两组随机偏移各采样一次，用噪声权重混合（V6.7.18 surfaceShader 的做法，
 //    参考 Inigo Quilez "texture repetition" 第 3 种）。textureGrad 沿用原来的导数，偏移处没有 mip 接缝。
-//    颜色和法线用同一组偏移，凹凸和颜色对得上。强度 0 时偏移为 0，等于原样。
+//    颜色和法线用同一组偏移、同一个混合权重（只看世界坐标的噪声，不看采样出来的颜色，#147 ChatGPT P2），凹凸和颜色对得上。强度 0 时偏移为 0，等于原样。
 // 2. 宏观色差：两级低频噪声 + 旋转 + 域扭曲，不对齐任何格子；照片模式也有。
-// 3. 远处（tilingFar）：near → near × 3.2 米把会被认出来的纹理细节往这张图的平均色淡（最多六成），宏观色差放大一些留着，
+// 3. 远处（tilingFar，独立开关，不依赖上面两项；#147 ChatGPT P2）：near → near × 3.2 米把会被认出来的纹理细节往这张图的平均色淡（最多六成），宏观色差放大一些留着，
 //    远处不是一片平色，也不是靠模糊或浓雾遮。
 // 开关只改 uniform，不重新编译着色器。
 export const FAR_RATIO=3.2,FAR_FADE=.6; // 远处最多淡掉六成细节，留四成，不是一片平色
@@ -24,15 +24,15 @@ vec4 jsTex(sampler2D t,vec2 uv){
  float k=jsNoise(jsWorld.xz*.19)*8.,i=floor(k),f=fract(k);
  vec2 oa=sin(vec2(3.,7.)*i)*jsTileStrength,ob=sin(vec2(3.,7.)*(i+1.))*jsTileStrength;
  vec4 a=textureGrad(t,uv+oa,dx,dy),b=textureGrad(t,uv+ob,dx,dy);
- return mix(a,b,smoothstep(.2,.8,f-.1*dot(a.rgb-b.rgb,vec3(1.))));
+ return mix(a,b,smoothstep(.2,.8,f)); // 权重只看位置：颜色、法线两次调用算出同一个权重
 }`;
 export const TILING_MAP=`#ifdef USE_MAP
  vec4 sampledDiffuseColor=jsTex(map,vMapUv);
+ float jsFar=jsTileFarOn*smoothstep(jsTileFar.x,jsTileFar.y,length(vViewPosition));
+ if(jsFar>.001)sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,textureLod(map,vec2(.5),16.).rgb,jsFar*${FAR_FADE.toFixed(2)}); // 远处淡化：自己的开关
  if(jsTile>.5){
-  float jsFar=jsTileFarOn*smoothstep(jsTileFar.x,jsTileFar.y,length(vViewPosition));
-  if(jsFar>.001)sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,textureLod(map,vec2(.5),16.).rgb,jsFar*${FAR_FADE.toFixed(2)});
   float jsAmp=(.13+.12*jsFar)*jsTileStrength;
-  sampledDiffuseColor.rgb*=mix(1.-jsAmp,1.+jsAmp,jsLandscape(jsWorld.xz));
+  sampledDiffuseColor.rgb*=mix(1.-jsAmp,1.+jsAmp,jsLandscape(jsWorld.xz)); // 宏观色差：跟着防重复的开关和强度
  }
  diffuseColor*=sampledDiffuseColor;
 #endif`;
