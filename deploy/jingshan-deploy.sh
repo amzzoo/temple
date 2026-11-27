@@ -159,3 +159,36 @@ while IFS= read -r -d '' entry; do
   rm -rf -- "$dir" || echo "旧版本清理失败：$dir" >&2
 done < <(find "$REL" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\0' | sort -zrn)
 echo "部署完成：$(basename "$NEW")"
+
+# 业务代码部署成功不等于系统配置已经应用。只告警，不执行提权操作。
+(
+  warn() { printf '警告：系统配置检查：%s\n' "$1" >&2; }
+  applied=/etc/jingshan-deploy-applied.sha256
+  if ! cmp -s "$NEW/deploy/jingshan-deploy.sh" /usr/local/bin/jingshan-deploy; then
+    warn '发布包中的部署 helper 与已安装版本不同或缺失，请管理员核对。'
+  fi
+  if [ ! -f "$applied" ] || [ -L "$applied" ] || [ "$(stat -c '%u:%a' "$applied" 2>/dev/null)" != 0:644 ]; then
+    warn '没有可信的完整 setup 记录；首次安装或局部更新需管理员核对，不能确认系统配置版本。'
+    exit 0
+  fi
+  expected_hash() { awk -v key="$1" '$2 == key { print $1 }' "$applied"; }
+  current_hash() { sha256sum -- "$1" 2>/dev/null | awk '{print $1}'; }
+  expected=$(expected_hash setup)
+  actual=$(current_hash "$NEW/deploy/setup-ec2.sh") || actual=''
+  if [ -z "$actual" ] || [ "$expected" != "$actual" ]; then
+    warn '发布包中的 setup 与最后一次完整安装记录不同或缺失，请管理员核对系统配置。'
+  fi
+  for file in /etc/systemd/system/jingshan.service /etc/nginx/nginx.conf \
+      /etc/nginx/conf.d/jingshan-http.conf /etc/nginx/sites-available/jingshan \
+      /etc/ssh/sshd_config.d/50-jingshan.conf /etc/nginx/conf.d/jingshan-cloudflare.conf; do
+    expected=$(expected_hash "$file")
+    if [ "$file" = /etc/nginx/conf.d/jingshan-cloudflare.conf ] && [ ! -e "$file" ] && [ ! -L "$file" ]; then
+      actual=absent
+    else
+      actual=$(current_hash "$file") || actual=''
+    fi
+    if [ -z "$actual" ] || [ "$expected" != "$actual" ]; then
+      warn "$file 与上次记录不同、缺失或不可读（可能是有意的本地调整）。"
+    fi
+  done
+) || printf '警告：系统配置检查未能完成，请管理员核对。\n' >&2

@@ -442,6 +442,26 @@ echo 'Nginx 本机入口检查通过（HTTP、关键资源、WebSocket 升级）
 
 # ---------- 8. 完成 ----------
 IP=$(curl -fsS --max-time 3 https://checkip.amazonaws.com || echo "你的公网IP")
+# 记录本次完整 setup 的版本及非敏感配置文件指纹；不包含环境变量或密钥。
+(
+  applied=/etc/jingshan-deploy-applied.sha256
+  applied_tmp=$(mktemp /etc/.jingshan-deploy-applied.XXXXXX)
+  trap 'rm -f -- "$applied_tmp"' EXIT
+  {
+    sha256sum -- "$SRC/deploy/setup-ec2.sh" | awk '{print $1, "setup"}'
+    for file in /etc/systemd/system/jingshan.service /etc/nginx/nginx.conf \
+        /etc/nginx/conf.d/jingshan-http.conf /etc/nginx/sites-available/jingshan \
+        /etc/ssh/sshd_config.d/50-jingshan.conf /etc/nginx/conf.d/jingshan-cloudflare.conf; do
+      if [ "$file" = /etc/nginx/conf.d/jingshan-cloudflare.conf ] && [ ! -e "$file" ] && [ ! -L "$file" ]; then
+        printf 'absent %s\n' "$file"
+      else
+        sha256sum -- "$file"
+      fi
+    done
+  } > "$applied_tmp"
+  chmod 644 "$applied_tmp"
+  mv -fT -- "$applied_tmp" "$applied"
+)
 echo ""
 echo "✅ 静山寺已开门：$([ -n "$DOMAIN" ] && echo "https://$DOMAIN" || echo "http://$IP")"
 echo "   日志：sudo journalctl -u jingshan -f      状态：curl -s http://127.0.0.1:3000/health"
