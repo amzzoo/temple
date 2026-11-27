@@ -5,6 +5,7 @@
 #   scripts/loadgen-ec2.sh up              没在跑就开机，等到 status-ok、SSH 通；印出公网 IP（停机再开会变，不要写死）
 #   scripts/loadgen-ec2.sh down [--force]  确认没有一批在用、上面没有压测程序才停；查不清楚就不停（--force 不管）；停不下来退出码 1
 #   scripts/loadgen-ec2.sh run 命令…       拿到锁 → 开机 → 执行命令（环境变量 GEN_IP 是公网 IP）→ 停机。连续多轮只开关一次
+#                                          已经开着的：上面没有压测程序才接管（结束时照样停）；有、或查不清楚就不跑
 # run 拿着工作机上的锁（LOCK），同一时间只能有一批；手动 down 看到锁被拿着就不停。
 # run 正常结束、出错、Ctrl-C、TERM 都会停机；kill -9、工作机断电这类收不到信号的情况停不了，要手动 down。
 # 钥匙只用 LOADGEN_KEY 指的文件（默认 ~/.ssh/loadtest.pem），不印、不复制。
@@ -63,12 +64,21 @@ down() {
 mkdir -p "$(dirname "$LOCK")"; exec 9>> "$LOCK"
 case ${1:-} in
   status) echo "$(q State.Name) $(q PublicIpAddress) $(q InstanceType)" ;;
-  up) up ;;
+  up) flock -n 9 || { echo "有一批压测正拿着锁（$LOCK），这里不开机" >&2; exit 1; }; up ;; # 和 run、down 用同一把锁（run 里面的 up 不再拿锁）
   down) shift; down "$@" ;;
   run)
     shift; [ $# -gt 0 ] || { echo "用法：$0 run 命令…" >&2; exit 2; }
     flock -n 9 || { echo "另一批压测正在用压测机（$LOCK），这批不跑" >&2; exit 1; }
-    # 拿到锁就算这批负责开关：清理在第一次可能开机之前就挂上（开机、等 SSH 的时候被打断也会停）
+    # 已经开着（不是这批开的，例如维护者手动开了、直接在上面跑）：先确认上面没有压测程序才接管；
+    # 有，或查不清楚，就不跑、也不挂会停机的清理（不能停掉别人的那批，#182 复审）。pending / stopping 这类中间状态也不接管
+    st=$(q State.Name) || { echo "查不到压测机状态，这批不跑" >&2; exit 1; }
+    case $st in
+      stopped) ;;
+      running) n=$(busy) || { echo "压测机已经开着，查不清楚上面有没有压测程序，这批不接管、不跑" >&2; exit 1; }
+               [ "$n" -gt 0 ] && { echo "压测机已经开着，上面有 $n 个压测程序在跑（不是这批的），这批不接管、不跑" >&2; exit 1; } ;;
+      *) echo "压测机是 $st（不是这批开的），这批不接管、不跑" >&2; exit 1 ;;
+    esac
+    # 到这里才算这批负责开关：清理在第一次可能开机之前就挂上（开机、等 SSH 的时候被打断也会停）
     code=1
     cleanup() { trap - EXIT INT TERM; if stop_out=$(down --force 2>&1); then echo "$stop_out" >&2; else echo "$stop_out" >&2; echo "【注意】压测机没有停下来，要手动停（$0 down --force）" >&2; [ "$code" -eq 0 ] && code=1; fi; exit "$code"; }
     child=

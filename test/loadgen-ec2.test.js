@@ -101,3 +101,26 @@ test('压测机开关：同一时间只能有一批；手动 down 看到锁被�
   await new Promise((res) => holder.on('exit', res));
   r = s.run(['down']); assert.equal(r.status, 0, r.stderr); assert.equal(s.state(), 'stopped', '锁放开以后照常');
 });
+
+test('压测机开关：已经开着、上面有别人的压测（没拿锁）：run 不接管、不跑、不停；查不清楚也一样（#182 复审）', { skip: !hasFlock }, () => {
+  const s = sandbox(); s.set('state', 'running\n'); s.set('n', '2');
+  let r = s.run(['run', 'bash', '-c', 'touch "$MOCK/ran"']);
+  assert.equal(r.status, 1); assert.match(r.stderr, /2 个压测程序/);
+  assert.ok(!fs.existsSync(path.join(s.dir, 'ran')), '命令没跑'); assert.ok(!s.log().includes('stop-instances'), '没有停'); assert.equal(s.state(), 'running');
+  s.set('n', null); s.set('sshfail', ''); r = s.run(['run', 'true']);
+  assert.equal(r.status, 1); assert.match(r.stderr, /查不清楚/); assert.ok(!s.log().includes('stop-instances')); assert.equal(s.state(), 'running');
+  s.set('sshfail', null); s.set('state', 'pending\n'); r = s.run(['run', 'true']);
+  assert.equal(r.status, 1); assert.match(r.stderr, /pending/); assert.ok(!s.log().includes('stop-instances') && !s.log().includes('start-instances'));
+  s.set('state', 'running\n'); s.set('n', '0'); r = s.run(['run', 'bash', '-c', 'touch "$MOCK/ran"']);
+  assert.equal(r.status, 0, r.stderr); assert.ok(fs.existsSync(path.join(s.dir, 'ran'))); assert.equal(s.state(), 'stopped', '开着但没人用：接管，跑完照样停');
+});
+
+test('压测机开关：单独 up 也用同一把锁（#182 复审）', { skip: !hasFlock }, async () => {
+  const s = sandbox();
+  const holder = spawn('flock', [path.join(s.dir, 'lock'), 'sleep', '1.5']);
+  await new Promise((r) => setTimeout(r, 200));
+  let r = s.run(['up']);
+  assert.equal(r.status, 1); assert.match(r.stderr, /拿着锁/); assert.ok(!s.log().includes('start-instances'), '没有开机');
+  await new Promise((res) => holder.on('exit', res));
+  r = s.run(['up']); assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout.trim(), '1.2.3.4'); assert.equal(s.state(), 'running');
+});
