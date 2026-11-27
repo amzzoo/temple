@@ -1,0 +1,11 @@
+{
+  "scale": 1,
+  "origin": [0, 0, 0],
+  "elevation_degrees": [10, 40],
+  "clips": [
+    {"name":"idle", "source":"wait.001", "frames":16,"atlas_frames":8,"seconds":6.0416665},
+    {"name":"walk", "source":"walk.001", "frames":24,"atlas_frames":12,"seconds":2.375,"root_velocity":[0,0,0.543016]},
+    {"name":"bow", "source":"合掌鞠躬 和尚那样的.001", "frames":34,"atlas_frames":8,"seconds":5},
+    {"name":"sit", "source":"站立到打坐，注意腰背头要直，不要弯，手放在", "frames":12,"atlas_frames":4,"start_seconds":2.5,"seconds":2.4}
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "source": "V6.7.28 embedded assets",
+  "triangles": 1818,
+  "vertices": 1189,
+  "indices": 5454,
+  "vat": {
+    "width": 1024,
+    "height": 258,
+    "format": "RGBA16F little-endian",
+    "rows_per_frame": 3,
+    "frames": 86,
+    "layout": "two texels per vertex (position, normal), see shader",
+    "clips": [
+      {
+        "name": "idle",
+        "start": 0,
+        "frames": 16,
+        "seconds": 6.0416665
+      },
+      {
+        "name": "walk",
+        "start": 16,
+        "frames": 24,
+        "seconds": 2.375
+      },
+      {
+        "name": "bow",
+        "start": 40,
+        "frames": 34,
+        "seconds": 5
+      },
+      {
+        "name": "sit",
+        "start": 74,
+        "frames": 12,
+        "seconds": 2.4
+      }
+    ]
+  },
+  "atlas": {
+    "width": 3072,
+    "height": 1536,
+    "cell": 96,
+    "columns": 32,
+    "rows": 16,
+    "azimuths": 8,
+    "elevations": 2,
+    "clip_columns": [
+      8,
+      12,
+      8,
+      4
+    ]
+  },
+  "files": {
+    "impostor-atlas.png": {
+      "bytes": 1866962,
+      "sha256": "c51ee982bfca6f273bbef82968821d0bef9437152a3879af29f0fe3af8bf20b4"
+    },
+    "indices.u16le": {
+      "bytes": 10908,
+      "sha256": "350eafc57f39718931189f5843c30576f143adb4527378f48b278f8ae193293d"
+    },
+    "monk-1000mesh.glb": {
+      "bytes": 1463476,
+      "sha256": "c15aa662c1b43271c216da162b6527a5748fb5de20a9c27750e3e805e136e784"
+    },
+    "monk-color.jpg": {
+      "bytes": 156622,
+      "sha256": "14606e6632cfe8e5476a82472cc4d8edbc91124122b3bc636a48328aea00eaa8"
+    },
+    "uv.f32le": {
+      "bytes": 9512,
+      "sha256": "68df7517d641db15df1fed693259aef9f216864c15e548814583279fa72b462d"
+    },
+    "vat.rgba16f.gz": {
+      "bytes": 1010944,
+      "sha256": "cd677520cfdbecbde3bcb8de90da63915924e09cb0ffcdb8164367b77bc11a43"
+    }
+  }
+}

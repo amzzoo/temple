@@ -10,8 +10,24 @@
 
 默认 1000 Mesh：1818 三角面、1189 顶点、65 骨骼、13 源动作；VAT 1024×258 RGBA16F little endian gzip，每帧3行、每顶点2 texel（位置、法线），共86帧；图集3072×1536，32列×16行、96px格，8方位×2俯角(10°/40°)，待机/走路/鞠躬/静坐 16/24/34/12 VAT帧、8/12/8/4图集帧；时长6.0416665/2.375/5/2.4秒。原始GLB SHA256 c15aa662c1b43271c216da162b6527a5748fb5de20a9c27750e3e805e136e784，1463476字节。
 
-## 本地已完成但需补传
-原始 GLB、工具 bake_monk.py / verify_bake.py、配置/依赖、完整场景 HTML V6.7.28、渲染参考摘录及重新烘焙结果，均在完整包 temple_monk_handoff_with_baker_v1.zip（会话附件）。不能把本记录当作这些文件已上传。原始素材许可待核对。完整包可由维护者或本地 Codex 追加至此分支；不得默认加载高模。后续追加文件更新本清单。
+## 本次追加：核心文件全部已归档
+原始 GLB、资源清单 manifest、烘焙工具、配置、依赖、验证脚本、实跑记录及 Three.js 渲染参考摘录均已归档，Git blob SHA 与本地原件一致：
+- assets/monk-1000mesh.glb — a6ac11d42ee74db54ccccc8c85d62afe2054c21c
+- assets/manifest.json — 933e8fcdcc3b443ad00361f37003b2ff1e52df97
+- tools/bake_monk.py — 663a13dcf2846e486a6f9471dfce423a38a3927a
+- tools/README.md — 04786789343c1078c1320a1133a0fb0a41c8ce2d
+- tools/monk-bake-config.json — 2f3eec43b47d2d2ef444dfdd3ea3fc6521d9fa8a
+- tools/requirements.txt — b52a56cbccb5634b2185818ee6c55a8ca7b3b952
+- tools/verify_bake.py — 488845fa8542434af82d7446522d45decae0ba79
+- tools/validation.txt — 473b266c076bc791d3a14f55ad898a3e2587818c
+- reference/tripo-crowd-excerpt.js — 00d5328fbb0f95d8f7cd63163b9443414d96091a
+
+完整场景 HTML V6.7.28、重新烘焙的示例二进制及对照图片仍在完整包 temple_monk_handoff_with_baker_v1.zip（会话附件及维护者文件库 Temple-monk-handoff-v6.7.28.zip），没有在本目录重复存储。新资源可按 tools/README.md 从原始 GLB 重新生成。原始素材许可待核对，公开部署前必须确认。渲染摘录依赖原场景，不是独立生产模块。
+
+快速开始：
+`python -m pip install -r tools/requirements.txt`
+`python tools/bake_monk.py assets/monk-1000mesh.glb --out generated-monk`
+`python tools/verify_bake.py generated-monk --reference assets`
 
 ## 实测边界与接续
 独立 V6 已获维护者验收。V6.7.26 入口45/广场37 FPS 有正常启动未初始化Tripo的bug，不是新人物基线。V6.7.27 修复启动及计数；V6.7.28 增加近景60人+玩家上限、视锥剔除、实例上传限制、行走与动作时序。未做真实WebGL验收。烘焙工具本地实跑：86帧、512格，VAT最大坐标差0.00012207031，图集轮廓IoU 0.9852570059804624，贴图UV索引逐字节相同。静坐衣摆穿模、独立合掌、上香敲钟待做。

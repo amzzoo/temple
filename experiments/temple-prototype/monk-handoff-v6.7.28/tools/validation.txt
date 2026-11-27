@@ -1,0 +1,12 @@
+/mnt/data/monk_rebaked_v1 PASS 1189 vertices; 86 VAT frames; 512 atlas cells
+assets PASS 1189 vertices; 86 VAT frames; 512 atlas cells
+idle position RMSE 0.0 max 0.0
+normal RMSE 7.0568934e-10
+walk position RMSE 6.2562995e-06 max 0.00012207031
+normal RMSE 1.8478397e-06
+bow position RMSE 3.9810956e-07 max 0.00012207031
+normal RMSE 3.4528316e-06
+sit position RMSE 3.6876347e-08 max 7.6293945e-06
+normal RMSE 0.0
+atlas silhouette IoU 0.9852570059804624
+texture / UV / index byte identity True
