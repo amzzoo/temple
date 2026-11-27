@@ -242,3 +242,29 @@ test('#150 / #155：环境变量 NEAR_MAX=150、NEAR_FAR=200 时存 near.exit=10
     assert.deepEqual(d.problems, {}, '没有误报');
   } finally { await b.s.stop(); }
 });
+
+test('#159：远处两层关掉时不收集走动的人；离寺的人拿掉；后台关掉马上清空（走动过的 id 不会一直留着）', async () => {
+  const dir = tmp();
+  const { s, port, admin } = await boot(dir, { NEAR_FAR_MS: '60000', NEAR_DIST_MS: '60000' }); // 远处两层开着，但很久才发一次：Set 里会留着
+  const moveTo = (c, dz) => c.ws.send(JSON.stringify({ t: 'move', x: WORLD.spawn.x, z: WORLD.spawn.z + dz }));
+  try {
+    const a = cli(port), b = cli(port);
+    const [, sb] = await Promise.all([a, b].map((c) => c.next((m) => m.t === 'snapshot')));
+    moveTo(b, 1);
+    await until(() => s.outerMoved[1].has(sb.you));
+    b.ws.close();
+    await until(() => !s.room.people.get(sb.you)?.online);
+    s.room.people.get(sb.you).leftAt -= 10 * 60_000; // 宽限期过了：下一次 tick 真的离寺（走服务器的 leave）
+    await until(() => !s.room.people.has(sb.you), 5000);
+    assert.ok(!s.outerMoved[1].has(sb.you) && !s.outerMoved[2].has(sb.you), '离寺的人拿掉');
+    // 关掉远处两层：马上清空，之后走动也不收集
+    assert.equal((await post(admin, { 'near.far': 0 })).status, 200);
+    assert.equal(s.outerMoved[1].size + s.outerMoved[2].size, 0, '关掉时清空');
+    const c = cli(port), sc = await c.next((m) => m.t === 'snapshot');
+    moveTo(c, 2);
+    await c.next((m) => m.t === 'ev' && m.a === 'move' && m.id === sc.you).catch(() => {});
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(s.outerMoved[1].size + s.outerMoved[2].size, 0, '关掉时不收集');
+    a.ws.close(); c.ws.close();
+  } finally { await s.stop(); }
+});

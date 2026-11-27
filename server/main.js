@@ -341,7 +341,8 @@ export function start(opts = {}) {
     outerMoved[l].clear();
   }
   let outerTimers = [];
-  const startOuter = () => { outerTimers = nearOpts.far > 0 ? [setInterval(() => sendOuter(1), nearOpts.farMs), setInterval(() => sendOuter(2), nearOpts.distMs)] : []; };
+  // 关掉远处两层（far = 0）时不收集、清空（#159：不然走动过的人的 id 一直留着）；重新打开靠重算的 join / tier 带上最新位置
+  const startOuter = () => { outerMoved[1].clear(); outerMoved[2].clear(); outerTimers = nearOpts.far > 0 ? [setInterval(() => sendOuter(1), nearOpts.farMs), setInterval(() => sendOuter(2), nearOpts.distMs)] : []; };
   startOuter();
   // 观礼（#116、#12）：寺里满了，访客可以选"观礼"进来（hello{watch: true}）：不进 Room、没有自己的小人、不算人数（诚实原则：画面上不多一个人）。
   // 看得到山门（WORLD.spawn）附近最近的 watch.n 个真实的人，只发位置和状态（像名单外的远处，不发动作），每 watch.ms 重算一次；
@@ -394,11 +395,11 @@ export function start(opts = {}) {
       const rec = record(ev), kind = kindOf(ev);
       if (isGlobal(ev)) { toAll(rec, kind); continue; }
       if (ev.a === 'join') continue; // 新来的人谁看得到，由 refresh() 决定
-      if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, rec, kind); if (watchList.delete(ev.id)) toWatchers(rec, kind); continue; } // 观礼的人也马上拿掉
+      if (ev.a === 'leave') { outerMoved[1].delete(ev.id); outerMoved[2].delete(ev.id); for (const v of interest.forget(ev.id)) sendTo(v, rec, kind); if (watchList.delete(ev.id)) toWatchers(rec, kind); continue; } // 观礼的人也马上拿掉
       const who = ev.id || ev.by;
       const to = new Set(interest.audience(who)); to.add(who);
       if (ev.a === 'state') { for (const l of [1, 2]) for (const v of interest.audienceOf(l, who)) to.add(v); const p = room.people.get(who); const w = p && watchList.get(who); if (w) { w.s = stateSig(p); toWatchers(rec, kind); } } // 静坐、暂离：名单外两层、观礼的人也马上知道（#137、#116）
-      if (ev.a === 'move') { outerMoved[1].add(who); outerMoved[2].add(who); }                             // 名单外两层：照各自的时间表发最新的目的地
+      if (ev.a === 'move' && outerTimers.length) { outerMoved[1].add(who); outerMoved[2].add(who); }                             // 名单外两层：照各自的时间表发最新的目的地
       if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
         const was = interest.layerOf(ev.to, ev.by);
         if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, joinRec(p), 'join'); }
@@ -656,7 +657,7 @@ export function start(opts = {}) {
   });
 
   server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
-  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, applySettings }; // admin / cfg / dataDir / interest / applySettings：测试用
+  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, applySettings, outerMoved }; // admin / cfg / dataDir / interest / applySettings / outerMoved：测试用
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
