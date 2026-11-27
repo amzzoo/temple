@@ -29,3 +29,14 @@ test('服务器说还要等 wait：推回服务器认为的开始，后台改了
   recool(cd, { 'bell.cooldown': 60_000 }, { 'bell.cooldown': 45_000 }, now, def);
   assert.equal(coolLeft(cd, 'bell', now), 5000, '冷却改成 45 秒：40 秒前敲的，还剩 5 秒');
 });
+
+test('断线期间后台把冷却改成 0、漏掉了 cfg：重连的快照（整份替换）照样放开；快照里没有这项就照规则表的默认值', () => {
+  const cd = {};
+  setCool(cd, 'bell', 1000, 60_000, 1000);
+  const before = { 'bell.cooldown': 60_000, seats: 1000 };
+  recool(cd, before, { 'bell.cooldown': 0, seats: 1000 }, 5000, def); // 重连的快照：cfg 整份换掉
+  assert.equal(coolLeft(cd, 'bell', 5000), 0);
+  setCool(cd, 'bow', 1000, 30_000, 1000);
+  recool(cd, { 'bow.cooldown': 30_000 }, {}, 5000, def); // 快照没有 cfg（演示模式）：回到规则表的 10 秒
+  assert.equal(coolLeft(cd, 'bow', 5000), 6000);
+});
