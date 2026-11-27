@@ -17,14 +17,18 @@ export const EFFECTS = [
   ['anisotropy','fx_anisotropy','samples',1,16,1,4],
   ['photo','fx_photo'],
   ['lamps','fx_lamps','strength',0,2,0.1,1],
-  ['sunShadows','fx_sunShadows'],
+  ['sunShadows','fx_sunShadows','resolution',[512,1024,2048],null,null,1024],
   ['horizon','fx_horizon'],
   ['treeCards','fx_treeCards'],
   ['geometryStream','fx_geometryStream'],
   ['crowd','fx_crowd'], // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
+  ['clouds','fx_clouds'],
+  ['dpr','fx_dpr','pixelRatio',[0.75,1,1.5,2,2.5,0],null,null,1],
+  ['mipmap','fx_mipmap','bias',[0,-1,-2,-3,-4,99],null,null,0],
+  ['lampShadows','fx_lampShadows'],
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
-  const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));
+  const on = !['sunShadows','lampShadows'].includes(id) && !(mobile && ['grass','leaves','normals','contact'].includes(id));
   const initial=mobile&&id==='monkSmooth'?1:value;
   return [id, param ? {on, [param]:initial} : {on}];
 }));
@@ -32,7 +36,10 @@ export function normalizeEffects(raw,mobile=false){
   const out=defaults(mobile);
   for(const [id,,param,min,max] of EFFECTS){const v=raw?.[id];if(!v||typeof v!=='object')continue;
     if(typeof v.on==='boolean')out[id].on=v.on;
-    if(param&&Number.isFinite(v[param]))out[id][param]=Math.min(max,Math.max(min,v[param]));
+    if(param&&Number.isFinite(v[param])){
+      if(Array.isArray(min)){if(min.includes(v[param]))out[id][param]=v[param];}
+      else out[id][param]=Math.min(max,Math.max(min,v[param]));
+    }
   }return out;
 }
 export function seeded(seed=73){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}

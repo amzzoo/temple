@@ -87,6 +87,7 @@ const ROUTES = {
   '/scene3d/foliage.js': 'public/scene3d/foliage.js',
   '/scene3d/photo-textures.js': 'public/scene3d/photo-textures.js',
   '/scene3d/lighting.js': 'public/scene3d/lighting.js',
+  '/scene3d/clouds.js': 'public/scene3d/clouds.js',
   ...Object.fromEntries(Object.entries(PHOTO_MAPS).flatMap(([kind,maps]) => maps.map(map => {
     const url = photoPath(kind,map);
     return [url,`public${url}`];

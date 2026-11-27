@@ -214,7 +214,12 @@ test('地面防重复（#74）：替换点在 three 的原始着色器里都还�
   assert.equal(u.jsTile.value,0,'强度 0 等于关掉');
   const s=createSurfaces(4),ground=s.material('ground');s.configure(o,false);
   assert.equal(typeof ground.onBeforeCompile,'function');
-  assert.equal(ground.customProgramCacheKey(),'js-ground-tiling-1','开关不重新编译');
+  const cacheKey=ground.customProgramCacheKey();
+  configureTiling(u,normalizeEffects({mipmap:{bias:-2}}));
+  assert.equal(u.jsMipBias.value,-2);
+  configureTiling(u,normalizeEffects({mipmap:{on:false,bias:-2}}));
+  assert.equal(u.jsMipBias.value,0);
+  assert.equal(ground.customProgramCacheKey(),cacheKey,'开关不重新编译');
   // #147 ChatGPT P2：颜色和法线的混合权重只看位置（同一个），远处淡化不被防重复的开关拦住
   const {TILING_GLSL,TILING_MAP}=await import('../public/scene3d/ground-tiling.js');
   const mixLine=TILING_GLSL.split('\n').find((l)=>l.includes('return mix(a,b'));

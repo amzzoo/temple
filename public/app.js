@@ -721,9 +721,11 @@ $('#sceneLoadPause').addEventListener('click',()=>scene.effects?.setLoadPaused(!
 setInterval(()=>{
   if(!$('#sceneDiagnostics').open||!$('#timePanel').classList.contains('on'))return;
   const p=scene.performance?.();
-  if(p)$('#scenePerformance').textContent=t('load_perf',{
-    f:p.fps.toFixed(1),p:p.p95.toFixed(1),x:p.max.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2),
-  });
+  if(!p)return;
+  const frame=t('load_perf',{f:p.fps.toFixed(1),p:p.p95.toFixed(1),x:p.max.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2)});
+  const render=t('load_perfRender',{r:p.raf.toFixed(1),u:p.cpu.toFixed(1),g:p.triangles});
+  const resources=t('load_perfResources',{g:p.geometries,t:p.textures,l:p.longTasks});
+  $('#scenePerformance').textContent=[frame,render,resources].join(' · ');
 },750);
 applyLang();
 if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker, handle, lecture }; // 只给测试用

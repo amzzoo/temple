@@ -450,6 +450,30 @@ const loadWords={
 };
 for(const [lang,words] of Object.entries(loadWords))loadKeys.forEach((key,i)=>{I18N[lang]["load_"+key]=words[i];});
 
+const renderControlKeys=["clouds", "dpr", "mipmap", "lampShadows", "auto", "native", "baseMip"];
+const renderControlWords={
+  "zh": ["程序云", "渲染像素比", "地面 Mipmap", "近灯投影", "自动", "设备原生", "原始纹理（可能闪烁）"],
+  "zh-Hant": ["程序雲", "渲染像素比", "地面 Mipmap", "近燈投影", "自動", "裝置原生", "原始紋理（可能閃爍）"],
+  "en": ["Procedural clouds", "Render pixel ratio", "Ground mipmap", "Near-light shadows", "Automatic", "Device native", "Full-resolution texture (may shimmer)"],
+  "ja": ["生成雲", "描画ピクセル比", "地面のミップマップ", "近くの灯りの影", "自動", "端末の解像度", "元のテクスチャ（ちらつく場合あり）"],
+  "ko": ["절차적 구름", "렌더링 픽셀 비율", "지면 밉맵", "가까운 등불의 그림자", "자동", "기기 기본", "원본 텍스처 (깜박임이 생길 수 있음)"],
+  "vi": ["Mây tạo tự động", "Tỷ lệ điểm ảnh hiển thị", "Mipmap mặt đất", "Bóng đèn gần", "Tự động", "Theo thiết bị", "Ảnh gốc (có thể nhấp nháy)"],
+  "th": ["เมฆที่สร้างด้วยโปรแกรม", "อัตราส่วนพิกเซลเรนเดอร์", "Mipmap พื้นดิน", "เงาจากตะเกียงใกล้", "อัตโนมัติ", "ตามอุปกรณ์", "พื้นผิวต้นฉบับ (อาจกะพริบ)"],
+};
+const renderMetrics={
+  "zh": ["rAF {r}/秒 · CPU 提交 {u} ms · {g} 个三角面", "几何 {g} · 纹理 {t} · 长任务 {l}"],
+  "zh-Hant": ["rAF {r}/秒 · CPU 提交 {u} ms · {g} 個三角面", "幾何 {g} · 紋理 {t} · 長任務 {l}"],
+  "en": ["rAF {r}/s · CPU submission {u} ms · {g} triangles", "Geometries {g} · textures {t} · long tasks {l}"],
+  "ja": ["rAF {r}/秒 · CPU 描画送信 {u} ms · 三角形 {g}", "ジオメトリ {g} · テクスチャ {t} · 長時間タスク {l}"],
+  "ko": ["rAF 초당 {r} · CPU 제출 {u} ms · 삼각형 {g}", "지오메트리 {g} · 텍스처 {t} · 긴 작업 {l}"],
+  "vi": ["rAF {r}/giây · gửi lệnh CPU {u} ms · {g} tam giác", "Hình học {g} · kết cấu {t} · tác vụ dài {l}"],
+  "th": ["rAF {r}/วินาที · CPU ส่งคำสั่ง {u} ms · {g} สามเหลี่ยม", "เรขาคณิต {g} · พื้นผิว {t} · งานยาว {l}"],
+};
+for(const [lang,values] of Object.entries(renderControlWords)){
+  renderControlKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});
+  [I18N[lang].load_perfRender,I18N[lang].load_perfResources]=renderMetrics[lang];
+}
+
 export const LANGS = Object.keys(I18N);
 export const CJK = new Set(['zh', 'zh-Hant', 'ja', 'ko']);
 
