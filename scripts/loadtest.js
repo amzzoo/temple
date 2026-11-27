@@ -130,8 +130,9 @@ class Bot {
       ws.on('close', () => {
         if (this.ws !== ws) return finish(false); // 已经换成新连线了，旧连线的关闭不影响现在的状态
         // 不是自己关的、也没收到 bye：服务器直接断开（太慢、心跳超时……），单独记
-        if (this.ready && !this.closing && !this.gotBye) stats.closes++;
-        this.ready = false; this.walkGen++; this.moveWait?.done('lost'); this.unsee(); finish(false);
+        // 观礼的连线（#116）也一样（#176 ChatGPT：原来只算入寺的，观礼断了还当作在观礼）
+        if ((this.ready || this.watching) && !this.closing && !this.gotBye) stats.closes++;
+        this.ready = false; this.watching = false; this.trying = false; this.walkGen++; this.moveWait?.done('lost'); this.unsee(); finish(false);
       });
       ws.on('message', (data, isBinary) => {
         stats.bytesIn += data.length; stats.msgsIn++;
@@ -266,6 +267,8 @@ class Bot {
   identity() {
     this.gen = (this.gen || 0) + 1; const j = (this.gen << 16) | (this.i & 0xffff);
     this.token = ('ch' + this.i + 'g' + this.gen + 'x'.repeat(24)).slice(0, 24); this.ip = `10.${(j >> 16) & 255}.${(j >> 8) & 255}.${j & 255}`;
+    // 旧身份的 byPerson 等它的请求都结算完（ACK_MS）再拿掉：长时间流动，表不会一直长（#176 ChatGPT）；晚到的事件照样认得出是这个进程的
+    const old = this.me; if (old) setTimeout(() => { if (byPerson.get(old) === this) byPerson.delete(old); }, ACK_MS + 1000).unref();
     this.me = null; this.people.clear();
   }
   // churn：进来（满了就观礼，有空位就入寺）、待一阵、离开、换一个新访客，直到 until
