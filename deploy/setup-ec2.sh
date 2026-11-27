@@ -89,7 +89,18 @@ sshd -t && { systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/nu
 
 # ---------- 5. systemd 服务（加固：专用用户、代码只读、限内存） ----------
 echo "==> 设置服务"
-cat > /etc/systemd/system/jingshan.service <<EOF
+# 主 unit 由安装脚本管理；维护者的本地参数放在 jingshan.service.d/ 下。
+# 首次接管或发现本地改动时，不静默覆盖不同的主 unit。
+(
+  set -euo pipefail
+  unit=/etc/systemd/system/jingshan.service
+  stamp=/etc/systemd/system/.jingshan.service.sha256
+  unit_tmp=$(mktemp -d /etc/systemd/system/.jingshan-unit.XXXXXX)
+  trap 'rm -rf -- "$unit_tmp"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  cat > "$unit_tmp/jingshan.service" <<EOF_UNIT
 [Unit]
 Description=Jingshan Temple realtime server
 After=network.target
@@ -118,8 +129,41 @@ TimeoutStopSec=10
 
 [Install]
 WantedBy=multi-user.target
-EOF
-systemctl daemon-reload
+EOF_UNIT
+  if [ -L "$unit" ] || { [ -e "$unit" ] && [ ! -f "$unit" ]; }; then
+    echo "systemd 主配置不是普通文件，拒绝替换：$unit" >&2
+    exit 1
+  fi
+  if [ -f "$unit" ]; then cp -p -- "$unit" "$unit_tmp/previous"; fi
+  if [ -f "$unit" ] && ! cmp -s "$unit" "$unit_tmp/jingshan.service"; then
+    old_hash=$(sha256sum "$unit" | cut -d' ' -f1)
+    managed_hash=""
+    if [ -f "$stamp" ] && [ ! -L "$stamp" ]; then
+      managed_hash=$(cat "$stamp")
+    fi
+    if [ "$old_hash" != "$managed_hash" ] && [ "${JINGSHAN_REPLACE_UNIT:-0}" != 1 ]; then
+      echo 'systemd 主配置存在本地修改或尚未登记；保留原文件，停止安装。' >&2
+      echo '请先比较现有 unit 与安装脚本，迁移本地参数到 jingshan.service.d/。确认后可用 sudo JINGSHAN_REPLACE_UNIT=1 bash deploy/setup-ec2.sh 重新执行。' >&2
+      exit 1
+    fi
+  fi
+  chmod 644 "$unit_tmp/jingshan.service"
+  systemd-analyze verify "$unit_tmp/jingshan.service"
+  sha256sum "$unit_tmp/jingshan.service" | cut -d' ' -f1 > "$unit_tmp/stamp"
+  chmod 644 "$unit_tmp/stamp"
+  mv -fT -- "$unit_tmp/jingshan.service" "$unit"
+  if ! systemctl daemon-reload; then
+    if [ -f "$unit_tmp/previous" ]; then
+      mv -fT -- "$unit_tmp/previous" "$unit"
+    else
+      rm -f -- "$unit"
+    fi
+    systemctl daemon-reload || true
+    echo 'systemd daemon-reload 失败；已尝试恢复原配置，请检查后再重试。' >&2
+    exit 1
+  fi
+  mv -fT -- "$unit_tmp/stamp" "$stamp"
+)
 systemctl enable jingshan >/dev/null
 
 # ---------- 6. 安装当前代码（和 GitHub 自动部署走同一条路） ----------
