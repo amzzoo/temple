@@ -168,6 +168,15 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
 fi
 node -v
 
+# 用不到的背景服务（维护者 #169，2026-11-28）：停掉并 disable，省约 60 MB 内存，照 #170 的比例一并算进去
+# - fwupd：韧体更新，云端虚拟机没有可更新的韧体
+# - snapd：snap 的管理程序。已装的 snap（例如 amazon-ssm-agent）有自己的 systemd 服务，照常跑；只是不再自动更新 snap
+# - multipathd：多路径存储，这台机器只有一颗 NVMe 磁盘
+# 新的机器上没有这个服务就跳过；可重复执行
+for u in fwupd.service fwupd-refresh.timer snapd.service snapd.socket multipathd.service multipathd.socket; do
+  if systemctl list-unit-files --no-legend "$u" 2>/dev/null | grep -q .; then systemctl disable --now "$u" >/dev/null 2>&1 || echo "停不掉 $u（不影响安装）" >&2; fi
+done
+
 # ---------- 3. 用户：jingshan 运行服务（不能登录），deploy 只能部署 ----------
 echo "==> 设置用户"
 id jingshan >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin jingshan
