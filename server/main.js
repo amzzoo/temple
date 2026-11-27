@@ -490,7 +490,10 @@ export function start(opts = {}) {
   function admit(c, token) {
     if (ipFull(c.ip, token)) return bye(c, 'busy');
     const r = room.join(token);
+    // 观礼的人按了"入寺"、排队时最后的空位被别人先占了：回到观礼，如实说满了，不断线（#156；CLAUDE.md 观礼：还是满的留在观礼）
+    if (r.error === 'full' && c.fromWatch) { c.fromWatch = false; startWatching(c); return send(c, { t: 'no', a: 'hello', reason: 'full' }); }
     if (r.error) return bye(c, r.error);
+    c.fromWatch = false;
     if (!personIp.has(r.person.id)) { const mine = ipPeople.get(c.ip) || new Set(); personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
     const old = conns.get(r.person.id);
     c.person = r.person; c.slot = (nextSlot++) % NEAR_SLICES; // 名单在第几批重算
@@ -538,7 +541,7 @@ export function start(opts = {}) {
       if (m.watch === true) { if (!c.watch) startWatching(c); return; } // 观礼（#116）：不占座位、不进 Room
       if (c.watch) { // 观礼的人要入寺：还是满的就如实说（留在观礼），有空位才照一般的路走（可能排队）
         if (!freeSeats() && !room.byToken.has(m.token)) return send(c, { t: 'no', a: 'hello', reason: 'full' });
-        stopWatching(c);
+        stopWatching(c); c.fromWatch = true; // 排队时暂停观礼；轮到时满了就回到观礼（admit）
       }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
       clearTimeout(c.helloTimer); // 送了 hello 就不算"不说话的连接"：排队多久都不会因为 hello 超时被断开

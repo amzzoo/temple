@@ -267,6 +267,40 @@ test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、�
   }
 });
 
+test('观礼的人排队入寺时最后的空位被别人先占了（#156）：回到观礼（观礼快照 + no:hello/full），连线不断、不占座位', async () => {
+  const dir = tmp('js-watchq-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100', JOIN_RATE: '1' }); // 每秒放 1 人：两个人都要排队
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const a = client(); all.push(a);
+    const sa = await a.next((m) => m.t === 'snapshot'); // 用掉山门的令牌
+    const ws = [client({ hello: false }), client({ hello: false })]; all.push(...ws);
+    const opened = ws.map((w) => new Promise((r) => w.ws.on('open', r)));
+    for (const [i, w] of ws.entries()) { await opened[i]; w.send({ t: 'hello', v: PROTOCOL, token: tok('wq' + i), watch: true }); await w.next((m) => m.t === 'snapshot' && m.watch); }
+    const until = async (f, ms = 3000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 20)); } };
+    a.ws.close(); await until(() => !s.room.people.get(sa.you)?.online); s.room.remove(sa.you); // 空出一个座位
+    for (const [i, w] of ws.entries()) w.send({ t: 'hello', v: PROTOCOL, token: tok('wq' + i) });
+    await Promise.all(ws.map((w) => w.next((m) => m.t === 'queue')));    // 两个人都在排队（有空位，令牌还没回来）
+    const after = ws[1].msgs.length, later = (pred) => (m) => ws[1].msgs.indexOf(m) >= after && pred(m); // 只看排队以后收到的
+    const win = await ws[0].next((m) => m.t === 'snapshot' && m.you, 4000); // 第一个先轮到，入寺
+    assert.ok(win.you);
+    const back = await ws[1].next(later((m) => m.t === 'snapshot' && m.watch && m.you === null), 4000);
+    assert.equal(back.free, 0, '回到观礼：没有空位');
+    const no = await ws[1].next(later((m) => m.t === 'no' && m.a === 'hello'));
+    assert.equal(no.reason, 'full');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(ws[1].ws.readyState, 1, '连线不断');
+    assert.equal(s.room.people.size, 1, '不占座位');
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.watchers, 1); assert.equal(h.queue, 0);
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
 test('远处的人搬到近处（#141 Codex P2）：tier 之后马上补发他最新的目的地，不等名单外的时间表', async () => {
   // 远处每 60 秒才重算、送一次位置：测试里等不到，搬到近处时只能靠 tier 后面补的 move
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-promote-'), NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '2', NEAR_FAR_MS: '60000', NEAR_DIST_MAX: '0', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' });
