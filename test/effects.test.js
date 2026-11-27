@@ -195,3 +195,34 @@ test('石板不遮住人物脚下光圈，有材质 UV，关闭时释放独有�
  assert.equal(scene.children.length,1);const g=scene.children[0].geometry;g.computeBoundingBox();assert.ok(g.boundingBox.max.y<.025);assert.ok(g.attributes.uv);
  let disposed=false;g.addEventListener('dispose',()=>disposed=true);paving.configure({on:false,size:1});assert.equal(scene.children.length,0);assert.equal(disposed,true);paving.dispose();mat.dispose();
 });
+
+test('地面防重复（#74）：替换点在 three 的原始着色器里都还在；开关只改 uniform；照片和程序地面用同一份材质', async () => {
+  const {patchTiling,tilingUniforms,configureTiling,FAR_RATIO}=await import('../public/scene3d/ground-tiling.js');
+  const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader,uniforms:{}};
+  patchTiling(shader,THREE.ShaderChunk.normal_fragment_maps);
+  assert.match(shader.vertexShader,/jsWorld=\(modelMatrix\*vec4\(transformed,1\.\)\)\.xyz/);
+  assert.ok(!shader.fragmentShader.includes('#include <map_fragment>'),'颜色贴图换成防重复采样');
+  assert.ok(shader.fragmentShader.includes('jsTex( normalMap, vNormalMapUv )'),'法线用同一组偏移，凹凸和颜色对得上');
+  assert.throws(()=>patchTiling({vertexShader:'',fragmentShader:''},''),/missing/,'three 升级后替换点不见了就报错，不悄悄失效');
+  const o=defaults();
+  assert.ok(o.tiling.on&&o.tilingFar.on&&defaults(true).tiling.on,'默认开着（两次采样，手机也开）');
+  const u=tilingUniforms(o);
+  assert.equal(u.jsTile.value,1);assert.equal(u.jsTileFar.value.y,o.tilingFar.distance*FAR_RATIO);
+  configureTiling(u,normalizeEffects({tiling:{on:false},tilingFar:{distance:20}}));
+  assert.equal(u.jsTile.value,0);assert.deepEqual([u.jsTileFar.value.x,u.jsTileFar.value.y],[20,20*FAR_RATIO]);
+  configureTiling(u,normalizeEffects({tiling:{strength:0}}));
+  assert.equal(u.jsTile.value,0,'强度 0 等于关掉');
+  const s=createSurfaces(4),ground=s.material('ground');s.configure(o,false);
+  assert.equal(typeof ground.onBeforeCompile,'function');
+  assert.equal(ground.customProgramCacheKey(),'js-ground-tiling-1','开关不重新编译');
+  // #147 ChatGPT P2：颜色和法线的混合权重只看位置（同一个），远处淡化不被防重复的开关拦住
+  const {TILING_GLSL,TILING_MAP}=await import('../public/scene3d/ground-tiling.js');
+  const mixLine=TILING_GLSL.split('\n').find((l)=>l.includes('return mix(a,b'));
+  assert.ok(mixLine&&!/a\.|b\./.test(mixLine.replace('mix(a,b','')),'混合权重不用采样出来的颜色');
+  const gate=TILING_MAP.indexOf('if(jsTile>.5)'),far=TILING_MAP.indexOf('jsFar*');
+  assert.ok(far>0&&gate>far,'远处淡化在防重复的开关外面');
+  configureTiling(u,normalizeEffects({tiling:{on:false},tilingFar:{on:true}}));
+  assert.equal(u.jsTile.value,0);assert.equal(u.jsTileFarOn.value,1,'只开远处淡化');
+  assert.notEqual(s.material('stone').customProgramCacheKey(),'js-ground-tiling-1','只改地面');
+  s.dispose();
+});

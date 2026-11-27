@@ -7,6 +7,8 @@ export const EFFECTS = [
   ['paving','fx_paving','size',0.5,2,0.1,1],
   ['variation','fx_variation','strength',0,0.5,0.02,0.18],
   ['terrain','fx_terrain','strength',0,1,0.05,0.5],
+  ['tiling','fx_tiling','strength',0,1,0.05,0.7],
+  ['tilingFar','fx_tilingFar','distance',6,40,1,16],
   ['grass','fx_grass','density',0.1,2,0.1,0.7],
   ['gravel','fx_gravel','density',0.1,2,0.1,0.5],
   ['leaves','fx_leaves','density',0.1,2,0.1,0.4],

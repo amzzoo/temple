@@ -188,7 +188,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -219,7 +219,9 @@ const effectWords={
     "远处地形与树林",
     "树木贴图",
     "建筑渐进加载",
-    "人物曲面平滑"
+    "人物曲面平滑",
+    "地面防重复",
+    "远处地面淡化重复"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -250,7 +252,9 @@ const effectWords={
     "遠處地形與樹林",
     "樹木貼圖",
     "建築漸進載入",
-    "人物曲面平滑"
+    "人物曲面平滑",
+    "地面防重複",
+    "遠處地面淡化重複"
   ],
   "en": [
     "Visual effects",
@@ -281,7 +285,9 @@ const effectWords={
     "Distant terrain and groves",
     "Tree textures",
     "Progressive buildings",
-    "Smooth character surfaces"
+    "Smooth character surfaces",
+    "Break up ground tiling",
+    "Soften distant ground pattern"
   ],
   "ja": [
     "画面効果",
@@ -312,7 +318,9 @@ const effectWords={
     "遠景の地形と林",
     "樹木テクスチャ",
     "建物の段階的読み込み",
-    "人物の曲面をなめらかに"
+    "人物の曲面をなめらかに",
+    "地面の繰り返し模様を軽減",
+    "遠くの地面の模様をやわらげる"
   ],
   "ko": [
     "화면 효과",
@@ -343,7 +351,9 @@ const effectWords={
     "멀리 보이는 지형과 숲",
     "나무 텍스처",
     "건물 점진적 로딩",
-    "인물 곡면 부드럽게"
+    "인물 곡면 부드럽게",
+    "바닥 반복 무늬 줄이기",
+    "먼 바닥 무늬 부드럽게"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -374,7 +384,9 @@ const effectWords={
     "Địa hình và rừng cây ở xa",
     "Hoạ tiết cây",
     "Tải công trình theo từng phần",
-    "Làm mịn bề mặt nhân vật"
+    "Làm mịn bề mặt nhân vật",
+    "Giảm lặp hoạ tiết mặt đất",
+    "Làm dịu hoạ tiết mặt đất ở xa"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -405,7 +417,9 @@ const effectWords={
     "ภูมิประเทศและแนวไม้ระยะไกล",
     "พื้นผิวต้นไม้",
     "ทยอยโหลดอาคาร",
-    "พื้นผิวตัวละครแบบเรียบ"
+    "พื้นผิวตัวละครแบบเรียบ",
+    "ลดลายพื้นที่ซ้ำกัน",
+    "ลดลายพื้นที่อยู่ไกล"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});

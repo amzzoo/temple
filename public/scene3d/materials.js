@@ -3,6 +3,7 @@ import {normalMap} from './normal-map.js';
 import {terrainTexture} from './terrain.js';
 import {seeded} from './effects-config.js';
 import {createPhotoTextures} from './photo-textures.js';
+import {tilingUniforms,configureTiling,applyTiling} from './ground-tiling.js';
 // UV repeat counts account for the scene's UV units and the physical tile sizes.
 const photoRepeat={brick:[.56/2.5,.4/2.5],ground:[2.5,2.5],stone:[1/1.53,1/1.53],paving:[1/1.8,1/1.8],wood:[1,1]};
 // 世界坐标的米制 UV，整面墙合并后砖缝仍连续。
@@ -21,7 +22,7 @@ export function createSurfaces(maxAnisotropy=1, loadImage=null, reportPhotos){
   brick.magFilter=THREE.LinearFilter;
   brick.needsUpdate=true;
   const normal=normalMap(height,n),grain=normalMap(Float32Array.from({length:n*n},()=>.5+r()*.1),n),terrain=terrainTexture(),mats=new Map();
-  const textures=[brick,normal,grain,terrain];
+  const textures=[brick,normal,grain,terrain],tiling=tilingUniforms();
   let options;
   const photos=loadImage && createPhotoTextures(async (url, channel, kind) => {
     const texture=await loadImage(url);
@@ -32,7 +33,9 @@ export function createSurfaces(maxAnisotropy=1, loadImage=null, reportPhotos){
   }, apply, reportPhotos);
   function material(kind='stone'){
     if(!mats.has(kind)){
-      mats.set(kind,new THREE.MeshStandardMaterial({vertexColors:kind!=='ground',roughness:.94,metalness:0,color:kind==='ground'?0xb8ad93:0xffffff}));
+      const m=new THREE.MeshStandardMaterial({vertexColors:kind!=='ground',roughness:.94,metalness:0,color:kind==='ground'?0xb8ad93:0xffffff});
+      if(kind==='ground')applyTiling(m,tiling,THREE.ShaderChunk); // 地面防重复（#74），照片 / 程序地面共用
+      mats.set(kind,m);
       if(options)apply();
     }
     return mats.get(kind);
@@ -46,6 +49,7 @@ export function createSurfaces(maxAnisotropy=1, loadImage=null, reportPhotos){
       texture.needsUpdate=true;
     }
     for(const texture of textures)filterTexture(texture);
+    configureTiling(tiling,options);
     for(const [kind,m] of mats){
       const photo=photos?.get(kind);
       const showColor=kind==='ground' ? options.terrain.on : kind!=='brick'||options.bricks.on;
