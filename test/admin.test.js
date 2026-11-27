@@ -54,6 +54,20 @@ test('后台页：只给本机的 Host；页面有 CSP；设定表和现在的�
   } finally { await s.stop(); }
 });
 
+test('#171 设定表带着实测的性能影响：量过的有等级和依据，没量过的是 null（页面显示"未测"）', async () => {
+  const { s, admin } = await boot(tmp());
+  try {
+    const d = JSON.parse((await req(admin, { path: '/api/settings' })).body);
+    assert.equal(d.perf['near.far'].summary.level, 3);
+    assert.ok(d.perf['near.far'].rows.some((r) => r.invalid), '无效的实验也列出来（写原因）');
+    assert.ok(d.perf['near.far'].rows[0].effects.some((x) => x.m === 'cpu' && x.base === 82 && x.got === 48));
+    assert.equal(d.perf.seats.summary, null);
+    assert.equal(d.metrics.cpu.name, 'CPU');
+    const js = (await req(admin, { path: '/admin.js' })).body;
+    assert.match(js, /未测/); assert.match(js, /实验无效/);
+  } finally { await s.stop(); }
+});
+
 test('后台改设定：不是 JSON、别的网站、值不对都不存；对了就只存改过的值，并请服务重启', async () => {
   const dir = tmp();
   const { s, admin, saved } = await boot(dir);
