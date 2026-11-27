@@ -28,6 +28,8 @@ export const EFFECTS = [
   ['dpr','fx_dpr','pixelRatio',[0.75,1,1.5,2,2.5,0],null,null,1],
   ['mipmap','fx_mipmap','bias',[0,-1,-2,-3,-4,99],null,null,0],
   ['lampShadows','fx_lampShadows'],
+  ['monkModel','fx_monkModel'], // 人物低模（#168）：Tripo 1000 Mesh + GPU 顶点动画；关掉就画原来的程序模型
+  ['monkLod','fx_monkLod','nearLimit',0,200,1,60],
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
   const on = !['sunShadows','lampShadows'].includes(id) && !(mobile && ['grass','leaves','normals','contact'].includes(id));

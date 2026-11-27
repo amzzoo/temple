@@ -12,6 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SETTINGS, validate } from '../shared/settings.js';
+import { PERF, METRICS, effects, summary } from '../shared/perf.js';
+
+// 每个设定实测过的性能影响（#171）：后台页画成 1–3 格，悬停看依据。没有的就是"未测"
+const PERF_VIEW = Object.fromEntries(SETTINGS.map((s) => [s.key, { summary: summary(s.key), rows: (PERF[s.key] || []).map((e) => ({ from: e.from, to: e.to, at: e.at, ver: e.ver, ref: e.ref, note: e.note || '', invalid: !!e.invalid, noise: !!e.noise, effects: effects(e) })) }]));
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'admin');
 const FILES = {
@@ -39,7 +43,7 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, a
     if (req.method === 'GET' && files[url]) { res.writeHead(200, { ...HEADERS, 'Content-Type': files[url].type }); return res.end(files[url].body); }
     if (url === '/api/settings' && req.method === 'GET') {
       const cur = current();
-      return json(res, 200, { table: SETTINGS, saved: cur.saved, values: cur.values, source: cur.source, problems: cur.problems });
+      return json(res, 200, { table: SETTINGS, saved: cur.saved, values: cur.values, source: cur.source, problems: cur.problems, perf: PERF_VIEW, metrics: METRICS });
     }
     if (url === '/api/load' && req.method === 'GET') return json(res, 200, load ? load() : { now: null, history: [], log: [] });
     if (url === '/api/settings' && req.method === 'POST') {

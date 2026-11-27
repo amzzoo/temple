@@ -1,0 +1,258 @@
+top - 06:33:26 up  9:24,  3 users,  load average: 0.04, 0.56, 0.51
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  5.3 us,  0.0 sy,  0.0 ni, 94.7 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   1906.0 total,    842.1 free,    446.4 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1459.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g  78712  49508 S  40.0   4.0   0:00.62 node
+  26190 ubuntu    20   0   11.1g  78664  49328 S  10.0   4.0   0:00.64 node
+
+top - 06:33:36 up  9:24,  3 users,  load average: 0.25, 0.59, 0.52
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 12.9 us,  1.7 sy,  0.0 ni, 83.3 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   1906.0 total,    808.9 free,    479.6 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1426.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26190 ubuntu    20   0   11.1g  96324  49572 S  16.5   4.9   0:02.29 node
+  26189 ubuntu    20   0   11.1g  96660  49700 S  16.4   5.0   0:02.26 node
+
+top - 06:33:46 up  9:24,  3 users,  load average: 0.21, 0.57, 0.52
+Tasks:   2 total,   2 running,   0 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 23.1 us,  0.7 sy,  0.0 ni, 75.3 id,  0.1 wa,  0.0 hi,  0.9 si,  0.0 st 
+MiB Mem :   1906.0 total,    787.3 free,    501.3 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1404.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26190 ubuntu    20   0   11.1g 101088  49572 R  24.6   5.2   0:04.75 node
+  26189 ubuntu    20   0   11.1g 101856  49700 R  24.5   5.2   0:04.71 node
+
+top - 06:33:56 up  9:24,  3 users,  load average: 0.42, 0.60, 0.53
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 32.0 us,  2.6 sy,  0.0 ni, 62.4 id,  0.0 wa,  0.0 hi,  3.0 si,  0.1 st 
+MiB Mem :   1906.0 total,    759.9 free,    528.6 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1377.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 116656  49728 S  37.4   6.0   0:08.45 node
+  26190 ubuntu    20   0   11.1g 121912  49572 S  37.1   6.2   0:08.46 node
+
+top - 06:34:06 up  9:25,  3 users,  load average: 0.35, 0.58, 0.52
+Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 31.2 us,  3.1 sy,  0.0 ni, 61.7 id,  0.0 wa,  0.0 hi,  3.1 si,  1.0 st 
+MiB Mem :   1906.0 total,    728.3 free,    560.2 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1345.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 126708  49844 S  34.8   6.5   0:11.93 node
+  26190 ubuntu    20   0   11.1g 127396  49708 R  34.8   6.5   0:11.94 node
+
+top - 06:34:16 up  9:25,  3 users,  load average: 0.46, 0.60, 0.53
+Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 28.2 us,  2.3 sy,  0.0 ni, 66.7 id,  0.0 wa,  0.0 hi,  2.9 si,  0.0 st 
+MiB Mem :   1906.0 total,    723.7 free,    564.9 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1341.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 132312  49844 S  33.6   6.8   0:15.29 node
+  26190 ubuntu    20   0   11.1g 131948  49708 R  32.5   6.8   0:15.19 node
+
+top - 06:34:26 up  9:25,  3 users,  load average: 0.47, 0.59, 0.53
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 23.7 us,  2.4 sy,  0.0 ni, 71.1 id,  0.0 wa,  0.0 hi,  2.8 si,  0.1 st 
+MiB Mem :   1906.0 total,    721.2 free,    567.3 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1338.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 134456  49844 S  28.3   6.9   0:18.12 node
+  26190 ubuntu    20   0   11.1g 133944  49708 S  27.8   6.9   0:17.97 node
+
+top - 06:34:36 up  9:25,  3 users,  load average: 0.87, 0.67, 0.55
+Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 23.9 us,  2.2 sy,  0.0 ni, 71.2 id,  0.1 wa,  0.0 hi,  2.5 si,  0.1 st 
+MiB Mem :   1906.0 total,    720.7 free,    567.8 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1338.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 134828  49908 S  28.6   6.9   0:20.98 node
+  26190 ubuntu    20   0   11.1g 134352  49772 R  28.0   6.9   0:20.77 node
+
+top - 06:34:46 up  9:25,  3 users,  load average: 0.95, 0.70, 0.56
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 30.2 us,  2.9 sy,  0.0 ni, 63.8 id,  0.0 wa,  0.0 hi,  3.0 si,  0.1 st 
+MiB Mem :   1906.0 total,    717.7 free,    570.7 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1335.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26190 ubuntu    20   0   11.1g 136576  49772 S  35.3   7.0   0:24.30 node
+  26189 ubuntu    20   0   11.1g 138268  49908 S  35.0   7.1   0:24.48 node
+
+top - 06:34:56 up  9:25,  3 users,  load average: 0.97, 0.71, 0.57
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 24.4 us,  2.3 sy,  0.0 ni, 70.4 id,  0.0 wa,  0.0 hi,  2.9 si,  0.1 st 
+MiB Mem :   1906.0 total,    717.5 free,    571.0 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1335.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26190 ubuntu    20   0   11.1g 137964  49772 S  29.3   7.1   0:27.23 node
+  26189 ubuntu    20   0   11.1g 137092  49908 S  29.0   7.0   0:27.38 node
+
+top - 06:35:06 up  9:26,  3 users,  load average: 1.04, 0.74, 0.58
+Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 27.2 us,  2.7 sy,  0.0 ni, 65.9 id,  0.1 wa,  0.0 hi,  2.7 si,  1.5 st 
+MiB Mem :   1906.0 total,    690.9 free,    597.6 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1308.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 137308  49908 S  31.1   7.0   0:30.49 node
+  26190 ubuntu    20   0   11.1g 138160  49772 R  29.3   7.1   0:30.16 node
+
+top - 06:35:16 up  9:26,  3 users,  load average: 0.96, 0.73, 0.58
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 25.3 us,  2.2 sy,  0.0 ni, 69.8 id,  0.0 wa,  0.0 hi,  2.6 si,  0.1 st 
+MiB Mem :   1906.0 total,    704.0 free,    584.5 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.5 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 137588  49908 S  30.2   7.0   0:33.51 node
+  26190 ubuntu    20   0   11.1g 138440  49772 S  29.6   7.1   0:33.12 node
+
+top - 06:35:26 up  9:26,  3 users,  load average: 1.12, 0.77, 0.59
+Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 23.7 us,  2.3 sy,  0.0 ni, 71.4 id,  0.0 wa,  0.0 hi,  2.6 si,  0.1 st 
+MiB Mem :   1906.0 total,    704.0 free,    584.5 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.5 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 138184  49908 S  28.8   7.1   0:36.39 node
+  26190 ubuntu    20   0   11.1g 140052  49772 R  27.8   7.2   0:35.90 node
+
+top - 06:35:36 up  9:26,  3 users,  load average: 1.33, 0.83, 0.61
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 24.6 us,  2.6 sy,  0.0 ni, 70.0 id,  0.0 wa,  0.0 hi,  2.8 si,  0.1 st 
+MiB Mem :   1906.0 total,    703.8 free,    584.7 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26190 ubuntu    20   0   11.1g 140060  49772 S  29.7   7.2   0:38.87 node
+  26189 ubuntu    20   0   11.1g 138192  49908 S  28.6   7.1   0:39.25 node
+
+top - 06:35:46 up  9:26,  3 users,  load average: 1.28, 0.83, 0.62
+Tasks:   2 total,   2 running,   0 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 26.6 us,  2.4 sy,  0.0 ni, 68.5 id,  0.1 wa,  0.0 hi,  2.5 si,  0.1 st 
+MiB Mem :   1906.0 total,    703.8 free,    584.7 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26190 ubuntu    20   0   11.1g 140064  49772 R  31.7   7.2   0:42.04 node
+  26189 ubuntu    20   0   11.1g 138408  49908 R  30.7   7.1   0:42.32 node
+
+top - 06:35:56 up  9:26,  3 users,  load average: 1.08, 0.81, 0.61
+Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 23.4 us,  2.0 sy,  0.0 ni, 72.1 id,  0.0 wa,  0.0 hi,  2.4 si,  0.0 st 
+MiB Mem :   1906.0 total,    703.8 free,    584.7 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 138420  49908 R  28.1   7.1   0:45.13 node
+  26190 ubuntu    20   0   11.1g 140108  49772 S  27.0   7.2   0:44.74 node
+
+top - 06:36:06 up  9:27,  3 users,  load average: 0.91, 0.78, 0.60
+Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 24.7 us,  1.9 sy,  0.0 ni, 69.4 id,  0.0 wa,  0.0 hi,  2.6 si,  1.3 st 
+MiB Mem :   1906.0 total,    703.8 free,    584.7 used,    796.4 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 138424  49908 R  30.2   7.1   0:48.15 node
+  26190 ubuntu    20   0   11.1g 140112  49772 S  29.1   7.2   0:47.65 node
+
+top - 06:36:16 up  9:27,  3 users,  load average: 0.77, 0.75, 0.60
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  9.5 us,  1.2 sy,  0.0 ni, 87.8 id,  0.0 wa,  0.0 hi,  1.5 si,  0.1 st 
+MiB Mem :   1906.0 total,    703.8 free,    584.7 used,    796.5 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26190 ubuntu    20   0   11.1g 141408  49772 S  12.8   7.2   0:48.93 node
+  26189 ubuntu    20   0   11.1g 138876  49908 S  11.4   7.1   0:49.29 node
+
+top - 06:36:26 up  9:27,  3 users,  load average: 0.65, 0.73, 0.59
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  2.5 us,  0.4 sy,  0.0 ni, 96.1 id,  0.0 wa,  0.0 hi,  1.0 si,  0.0 st 
+MiB Mem :   1906.0 total,    703.8 free,    584.7 used,    796.5 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 138876  49908 S   4.1   7.1   0:49.70 node
+  26190 ubuntu    20   0   11.1g 141408  49772 S   3.9   7.2   0:49.32 node
+
+top - 06:36:36 up  9:27,  3 users,  load average: 0.55, 0.70, 0.58
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  2.0 us,  0.3 sy,  0.0 ni, 97.0 id,  0.0 wa,  0.0 hi,  0.7 si,  0.1 st 
+MiB Mem :   1906.0 total,    703.8 free,    584.8 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 138972  49972 S   2.9   7.1   0:49.99 node
+  26190 ubuntu    20   0   11.1g 141500  49836 S   2.8   7.2   0:49.60 node
+
+top - 06:36:46 up  9:27,  3 users,  load average: 0.47, 0.68, 0.58
+Tasks:   2 total,   0 running,   2 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 10.9 us,  1.4 sy,  0.0 ni, 86.3 id,  0.0 wa,  0.0 hi,  1.5 si,  0.0 st 
+MiB Mem :   1906.0 total,    703.8 free,    584.7 used,    796.5 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1321.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26189 ubuntu    20   0   11.1g 139004  49972 S  17.6   7.1   0:51.75 node
+  26190 ubuntu    20   0   11.1g 141552  49836 S   9.1   7.3   0:50.51 node
+
+top - 06:36:56 up  9:27,  3 users,  load average: 0.40, 0.66, 0.57
+Tasks:   1 total,   0 running,   1 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  4.6 us,  0.5 sy,  0.0 ni, 94.5 id,  0.0 wa,  0.0 hi,  0.4 si,  0.0 st 
+MiB Mem :   1906.0 total,    780.1 free,    508.3 used,    796.5 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1397.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  26190 ubuntu    20   0   11.1g 146084  49836 S   5.2   7.5   0:51.03 node
+
+top - 06:37:06 up  9:28,  2 users,  load average: 0.33, 0.63, 0.56
+Tasks:   0 total,   0 running,   0 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  1.6 us,  0.2 sy,  0.0 ni, 98.1 id,  0.0 wa,  0.0 hi,  0.0 si,  0.1 st 
+MiB Mem :   1906.0 total,    877.6 free,    410.9 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1495.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+
+top - 06:37:16 up  9:28,  2 users,  load average: 0.28, 0.61, 0.56
+Tasks:   0 total,   0 running,   0 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   1906.0 total,    877.6 free,    410.9 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1495.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+
+top - 06:37:26 up  9:28,  2 users,  load average: 0.24, 0.59, 0.55
+Tasks:   0 total,   0 running,   0 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   1906.0 total,    877.6 free,    410.9 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1495.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+
+top - 06:37:36 up  9:28,  2 users,  load average: 0.20, 0.57, 0.54
+Tasks:   0 total,   0 running,   0 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni, 99.9 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   1906.0 total,    877.6 free,    410.9 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1495.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+
+top - 06:37:46 up  9:28,  2 users,  load average: 0.17, 0.55, 0.54
+Tasks:   0 total,   0 running,   0 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  1.9 us,  0.6 sy,  0.0 ni, 97.6 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   1906.0 total,    868.5 free,    420.0 used,    796.3 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   1486.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND

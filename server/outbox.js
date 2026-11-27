@@ -7,8 +7,9 @@
 //   每个连接每 100 毫秒最多写一次，系统呼叫的次数就只跟连接数有关，跟消息数无关。
 // - 回给发出请求的人的消息（拒绝、确认、快照）由调用的人在处理完请求后立刻 flush(key)，不用等下一轮。
 import { concat } from '../shared/wire.js';
+import { FLUSH_MS } from '../shared/rules.js';
 
-export const FLUSH_MS = 100;
+export { FLUSH_MS }; // 默认值；实际用后台设定 flush.ms
 export const pack = concat;
 
 export function createOutbox(write, now = () => performance.now()) {

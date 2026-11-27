@@ -403,3 +403,50 @@ test('旧存档（v1，没有位置和名字）也能读；坏位置放回山门
   assert.equal(q.n, 7);
   assert.ok(walkable(q.x, q.z)); // (9, 7) 在钟楼里，被放回山门内
 });
+
+// #72：presentCount 是缓存的计数，每一步都要和全扫一遍（oracle）一样
+const scan = (room) => { let n = 0; for (const p of room.people.values()) if (p.online) n++; return n; };
+test('在场人数的缓存（#72）：入寺、重复 hello、断线、宽限内重连、到期离开、踢出、存档恢复，每一步都等于全扫', () => {
+  const { room, clock, tok } = setup();
+  const eq = (n, why) => { assert.equal(room.presentCount(), n, why); assert.equal(scan(room), n, why + '（全扫）'); };
+  eq(0, '一开始 0');
+  const a = room.join(tok(1)).person; eq(1, '新来 +1');
+  assert.ok(room.join(tok(1)).resumed); eq(1, '已经在线的同一个 token 再 hello：不变');
+  const b = room.join(tok(2)).person; eq(2, '第二个人');
+  room.disconnect(a.id); eq(1, '断线 -1');
+  room.disconnect(a.id); eq(1, '重复断线：不变');
+  room.disconnect('nobody'); eq(1, '不存在的人：不变');
+  clock.t += GRACE_MS - 1000; room.tick(); eq(1, '宽限期内：还没离开');
+  assert.ok(room.join(tok(1)).resumed); eq(2, '宽限期内重连 +1');
+  room.disconnect(b.id); clock.t += GRACE_MS; assert.equal(room.tick().events.filter((e) => e.a === 'leave').length, 1); eq(1, '到期离开：原本就离线，不再减');
+  assert.ok(!room.people.has(b.id));
+  const c = room.join(tok(3)).person; eq(2, '');
+  room.remove(c.id); eq(1, '在线的人被踢 -1');
+  room.disconnect(a.id); eq(0, '');
+  room.remove(a.id); eq(0, '离线的人被踢：不变');
+  room.remove(a.id); eq(0, '重复踢：不变');
+  room.join(tok(4)); room.join(tok(5)); room.disconnect([...room.people.keys()][0]);
+  const saved = JSON.parse(JSON.stringify(room.toJSON()));
+  const r2 = new Room({ now: () => clock.t });
+  r2.restore(saved);
+  assert.equal(r2.people.size, 2); assert.equal(r2.presentCount(), 0); assert.equal(scan(r2), 0, '恢复的人都先算离线');
+  assert.ok(r2.join(tok(5)).resumed); assert.equal(r2.presentCount(), 1); assert.equal(scan(r2), 1, '恢复后连回来 +1');
+});
+
+test('在场人数的缓存（#72）：随机的入寺 / 重复 hello / 断线 / 踢出 / 时间流逝，每一步都等于全扫', () => {
+  for (let round = 0; round < 20; round++) {
+    const { room, clock, tok } = setup();
+    let seed = 7 + round; const r = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+    const ids = () => [...room.people.keys()];
+    for (let step = 0; step < 600; step++) {
+      const k = r();
+      if (k < 0.35) room.join(tok(Math.floor(r() * 40))); // 40 个 token：会碰到已经在线、宽限内、已经离开的
+      else if (k < 0.6) { const l = ids(); if (l.length) room.disconnect(l[Math.floor(r() * l.length)]); }
+      else if (k < 0.7) { const l = ids(); if (l.length) room.remove(l[Math.floor(r() * l.length)]); }
+      else if (k < 0.75) room.disconnect('nobody');
+      else { clock.t += Math.floor(r() * GRACE_MS * 0.4); room.tick(); }
+      assert.equal(room.presentCount(), scan(room), `第 ${round} 轮第 ${step} 步`);
+      assert.ok(room.presentCount() >= 0 && room.presentCount() <= room.people.size);
+    }
+  }
+});
