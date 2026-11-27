@@ -19,6 +19,8 @@ const bbox = (poly) => [Math.min(...poly.map((p) => p[0])), Math.max(...poly.map
 const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 // 格子的键用数字（比字串 "x,z" 快）：地图在 ±32,000 格以内
 const cellKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
+// 一格：里面的人（id）和他们的座标、区域（-1 = 外面），四个阵列对齐
+const newCell = () => ({ ids: [], x: [], z: [], r: [] });
 
 export class Interest {
   constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
@@ -83,7 +85,7 @@ export class Interest {
       }
       for (const [id, o] of prev) if (o[2] !== t) { mark(o[0], o[1]); prev.delete(id); if (this.ops) this.ops.push(['x', id]); } // 离开了
     }
-    for (const list of this.grid.values()) list.length = 0;
+    for (const c of this.grid.values()) { c.ids.length = 0; c.x.length = 0; c.z.length = 0; c.r.length = 0; }
     this.pos = positions;
     if (this.regions.length) {
       this.rg.clear(); this.atDoor.clear(); this.cn.clear();
@@ -102,8 +104,8 @@ export class Interest {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [id, p] of positions) {
       const cx = Math.floor(p.x / this.cell), cz = Math.floor(p.z / this.cell), key = cellKey(cx, cz);
-      let list = this.grid.get(key); if (!list) this.grid.set(key, (list = []));
-      list.push(id);
+      let c = this.grid.get(key); if (!c) this.grid.set(key, (c = newCell()));
+      c.ids.push(id); c.x.push(p.x); c.z.push(p.z); c.r.push(this.rg.get(id) ?? -1);
       if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cz < z0) z0 = cz; if (cz > z1) z1 = cz;
     }
     this.bounds = positions.size ? { x0, x1, z0, z1 } : null;
@@ -115,11 +117,11 @@ export class Interest {
     if (this.ops) this.ops.push(['p', id, p.x, p.z]);
     this.reach.delete(id); // 他的名单一定要重算：同一个 token 换了连线、旧的还开着时，名单和 reach 还在，但位置可能变了（#121 Codex）
     const old = this.pos.get(id);
-    if (old) { const l = this.grid.get(cellKey(Math.floor(old.x / this.cell), Math.floor(old.z / this.cell))); const i = l ? l.indexOf(id) : -1; if (i >= 0) l.splice(i, 1); }
+    if (old) { const c = this.grid.get(cellKey(Math.floor(old.x / this.cell), Math.floor(old.z / this.cell))); const i = c ? c.ids.indexOf(id) : -1; if (i >= 0) { c.ids.splice(i, 1); c.x.splice(i, 1); c.z.splice(i, 1); c.r.splice(i, 1); } }
     this.pos.set(id, p);
     const cx = Math.floor(p.x / this.cell), cz = Math.floor(p.z / this.cell), key = cellKey(cx, cz);
-    let list = this.grid.get(key); if (!list) this.grid.set(key, (list = []));
-    list.push(id);
+    let cell = this.grid.get(key); if (!cell) this.grid.set(key, (cell = newCell()));
+    cell.ids.push(id); cell.x.push(p.x); cell.z.push(p.z); cell.r.push(-1); const at = cell.r.length - 1; // 区域等一下算好再填
     const b = this.bounds;
     this.bounds = b ? { x0: Math.min(b.x0, cx), x1: Math.max(b.x1, cx), z0: Math.min(b.z0, cz), z1: Math.max(b.z1, cz) } : { x0: cx, x1: cx, z0: cz, z1: cz };
     if (!this.regions.length) return;
@@ -132,7 +134,7 @@ export class Interest {
       if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) r = i;
       if (d < 0 && R.door && (p.x - R.door.x) ** 2 + (p.z - R.door.z) ** 2 <= D2) d = i;
     }
-    this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d);
+    this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d); cell.r[at] = r;
     if (r >= 0 && counted) { this.cn.add(id); this.counts = { ...this.counts, [this.regions[r].id]: (this.counts[this.regions[r].id] || 0) + 1 }; }
   }
 
@@ -152,16 +154,18 @@ export class Interest {
     const w = this.scanBox(v), sb = w && { x0: Math.floor(w[0] / C), x1: Math.floor(w[1] / C), z0: Math.floor(w[2] / C), z1: Math.floor(w[3] / C) };
     if (sb) { x0 = Math.max(x0, sb.x0); x1 = Math.min(x1, sb.x1); z0 = Math.max(z0, sb.z0); z1 = Math.min(z1, sb.z1); }
     const maxR = Math.max(cx - x0, x1 - cx, cz - z0, z1 - cz, 0);
-    const ids = this._ids; let d2 = this._d2, m = 0, inside = 0, seen = 0, pend = this._pend, np = 0;
+    const ids = this._ids, hasR = this.regions.length > 0, a = hasR ? (this.rg.get(v) ?? -1) : -1; let d2 = this._d2, m = 0, inside = 0, seen = 0, pend = this._pend, np = 0;
     for (let r = 0; r <= maxR; r++) {
       for (let dx = -r; dx <= r; dx++) {
         const edge = dx === -r || dx === r; // 这一圈：左右两边整列，上下只取两端
         for (let dz = -r; dz <= r; dz += edge ? 1 : 2 * r || 1) {
           if (sb && (cx + dx < sb.x0 || cx + dx > sb.x1 || cz + dz < sb.z0 || cz + dz > sb.z1)) continue;
-          const list = this.grid.get(cellKey(cx + dx, cz + dz)); if (!list) continue;
-          for (const id of list) {
-            if (id === v || !this.canSee(v, id)) continue;
-            const q = this.pos.get(id), ex = q.x - p.x, ez = q.z - p.z;
+          const c = this.grid.get(cellKey(cx + dx, cz + dz)); if (!c) continue;
+          const cid = c.ids, X = c.x, Z = c.z, CR = c.r;
+          for (let i = 0; i < cid.length; i++) {
+            // 格子里直接放座标和区域（#72 第十六次：少查两次 Map）；同一个区域（或都在外面）一定看得到，不同的才照门口的规则查
+            const id = cid[i]; if (id === v || (hasR && CR[i] !== a && !this.canSee(v, id))) continue;
+            const ex = X[i] - p.x, ez = Z[i] - p.z;
             if (m >= d2.length) { const b = new Float64Array(d2.length * 2); b.set(d2); this._d2 = d2 = b; this._idx = new Int32Array(b.length); }
             if (m >= pend.length) { const b = new Int32Array(pend.length * 2); b.set(pend); this._pend = pend = b; }
             ids[m] = id; d2[m] = ex * ex + ez * ez; m++;
