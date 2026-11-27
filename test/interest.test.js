@@ -372,7 +372,7 @@ test('hello 只把新来的人放进索引（place）：名单、区域、人数
     assert.deepEqual([...a.visible(me)].sort(), [...b.visible(me)].sort(), `第 ${round} 轮名单`);
     assert.deepEqual(a.counts, b.counts, `第 ${round} 轮区域人数`);
     assert.equal(a.regionOf(me), b.regionOf(me));
-    assert.equal([...a.grid.values()].reduce((n, l) => n + l.filter((x) => x === me).length, 0), 1, '只在一个格子里');
+    assert.equal([...a.grid.values()].reduce((n, c) => n + c.ids.filter((x) => x === me).length, 0), 1, '只在一个格子里');
   }
 });
 
@@ -409,6 +409,7 @@ test('名单外两层：远处一圈排到第 far 名、和近处不重叠；三
   assert.equal(it.everyone('me').size, 0); assert.ok(!it.audienceOf(1, 'p9').has('me'));
 });
 
+const ids2 = (it, v) => [...(it.layers[2].get(v) || [])].sort();
 test('更远的人：far 以外按距离稳定抽样，同一个人一直是他；最多 distMax 人；离开马上拿掉（#137）', () => {
   const opts = { k: 3, exit: 3, max: 3, cell: 2, core: 1, far: 5, farMs: 1000, dist: [[50, 0.5], [100, 0.2]], distRest: 0, distMs: 5000, distMax: 500 };
   const it = new Interest(opts);
@@ -433,6 +434,25 @@ test('更远的人：far 以外按距离稳定抽样，同一个人一直是他�
   assert.deepEqual(ids(2, it3), all.sort((a, b) => it3.hashOf(a) - it3.hashOf(b)).slice(0, 4).sort());
   // 没开（far = 0）：和原来一样，回传只有 enter / exit
   const off = new Interest({ k: 3, exit: 3, max: 3, cell: 2 }); off.index(line(10)); assert.deepEqual(Object.keys(off.update(['me'], 0)[0]).sort(), ['enter', 'exit', 'v']);
+});
+
+test('更远那层照哈希由小到大找、够了就停（#72 第十六次）：和全部抽完再留哈希最小的 distMax 人一模一样；改了比例、place 新来的人也照算', () => {
+  const ref = (it, v, P) => { // 原来的做法：扫全寺、全部抽完，太多就照（哈希，id）留前 distMax 个
+    const p = P.get(v), c = [];
+    for (const [id, q] of P) { if (id === v || it.layerOf(v, id) === 0 || it.layerOf(v, id) === 1 || !it.canSee(v, id)) continue; if (it.hashOf(id) < it.distPct(Math.hypot(q.x - p.x, q.z - p.z))) c.push(id); }
+    return c.sort((a, b) => it.hashOf(a) - it.hashOf(b) || (a < b ? -1 : 1)).slice(0, it.distMax).sort();
+  };
+  for (const distMax of [3, 40, 1000]) {
+    const opts = { k: 8, exit: 10, max: 12, cell: 2, core: 2, far: 15, farMs: 1000, dist: [[20, 0.5], [60, 0.15]], distRest: 0.02, distMs: 1000, distMax };
+    const it = new Interest(opts), P = crowd(800, 160, 150), vs = [...P.keys()].slice(0, 60);
+    it.index(P); it.update(vs, 0);
+    for (const v of vs) assert.deepEqual(ids2(it, v), ref(it, v, P), `distMax ${distMax}、${v}`);
+    it.configure({ ...opts, dist: [[30, 0.8]], distRest: 0.3 }); it.update(vs, 2000); // 没有重新 index、比例改了：顺序要重排
+    for (const v of vs) assert.deepEqual(ids2(it, v), ref(it, v, P), `改了比例以后、distMax ${distMax}、${v}`);
+    const q = { x: P.get(vs[0]).x + 1, z: P.get(vs[0]).z }; it.place('new', q); // 没有 index、新来的人：也要抽得到
+    it.update(vs, 4000);
+    for (const v of vs) assert.deepEqual(ids2(it, v), ref(it, v, it.pos), `place 以后、distMax ${distMax}、${v}`);
+  }
 });
 
 test('更远那层：比例是 0 的距离段照样是边界，不套用下一段的比例（#141 Codex P2）', () => {
