@@ -96,6 +96,7 @@ const ROUTES = {
   '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
   '/scene3d/terrain.js': 'public/scene3d/terrain.js',
   '/scene3d/monk-lod.js': 'public/scene3d/monk-lod.js',
+  '/scene3d/render-test.js': 'public/scene3d/render-test.js',
   '/scene3d/monk-impostors.js': 'public/scene3d/monk-impostors.js',
   '/scene3d/monk-vat.js': 'public/scene3d/monk-vat.js', // 人物低模（#168）和它的资料
   ...Object.fromEntries(['monk-vat.bin', 'monk-uv.bin', 'monk-index.bin', 'monk-color.jpg', 'monk-impostor-atlas.png'].map((f) => [`/models/${f}`, `public/models/${f}`])),

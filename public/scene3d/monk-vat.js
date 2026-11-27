@@ -62,7 +62,7 @@ export function patchFragment(src, softLight=false) {
       'float softLight = .90 + .10 * max(inverseTransformDirection(normal,viewMatrix).y,0.);\n vec3 outgoingLight = diffuseColor.rgb * (softLight * vMonkTint * monkBrightness);');
 }
 
-export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {} } = {}) {
+export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw } = {}) {
   let state = 'idle', mesh = null, cap = 0, n = 0, geo = null, mat = null, depth = null, vatTex = null, colorTex = null, enabled = true;
   const uniforms = { vatTex: { value: null }, vatScale: { value: VAT.scale }, monkBrightness:{value:1} };
   const patch = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); sh.vertexShader = patchVertex(sh.vertexShader); sh.fragmentShader = patchFragment(sh.fragmentShader,m.isMeshLambertMaterial); }; m.customProgramCacheKey = () => 'monk-vat-lod'; return m; };
@@ -78,6 +78,7 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
     mesh = new THREE.InstancedMesh(geo, mat, cap); mesh.customDepthMaterial = depth; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); anim.array.set(oldAnim.array); fade.array.set(oldFade.array); }
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.count = 0; mesh.name = 'monk-vat';
+    if(onDraw)mesh.onAfterRender=()=>onDraw(mesh.count);
     scene.add(mesh);
   }
   async function load() {

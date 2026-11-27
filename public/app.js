@@ -74,7 +74,8 @@ renderLoading();
 const W = watchState(); // 观礼（#116）：还没真的入寺、连上时要观礼
 const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, beads: { day: '', total: 0 }, offset: 0, status: 'idle' };
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
-const DEMO = qp.has('demo') || framed;
+const RENDER_TEST=qp.has('render-test');
+const DEMO = RENDER_TEST || qp.has('demo') || framed;
 const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
 const environment = createEnvironment({ initialHour: qp.get('hour'), initialWeather: qp.get('weather') });
 const hourNow = () => environment.hour();
@@ -109,6 +110,14 @@ const sceneOpts = {
 // 拿不到（例如没有服务器的演示页、3 秒没回音）就用默认的地图；之后快照的 cfg 不一样，会重新载入一次（见 handle 的 snapshot）
 const BOOT_CFG = await fetch('/cfg.json', { cache: 'no-store', signal: AbortSignal.timeout?.(3000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 if (Number.isInteger(BOOT_CFG.courts) && BOOT_CFG.courts !== WORLD.courts) setWorld({ courts: BOOT_CFG.courts });
+let renderTestCounts=[];
+if(RENDER_TEST){
+  try{
+    const {createRenderTest,TEST_COUNTS}=await import('./scene3d/render-test.js');
+    sceneOpts.renderTest=createRenderTest(WORLD);
+    renderTestCounts=TEST_COUNTS;
+  }catch(error){console.error('[render test]',error);}
+}
 loadStage=1;
 renderLoading();
 // Let the loading status paint before the synchronous base scene is built.
@@ -119,6 +128,7 @@ const NO3D = !scene3d;
 loadStage=NO3D?-1:2;
 renderLoading();
 const scene = scene3d || createInert();
+const demoBanner=RENDER_TEST?(scene.renderTest?'test_banner':'test_unavailable'):'demo_banner';
 const effectsPanel = scene.effects ? mountEffectsPanel($('#effectsPanel'),scene.effects,(key)=>t(key)) : null;
 const canAct = () => S.status === 'live' || S.status === 'demo';
 
@@ -148,7 +158,7 @@ function setCfg(next) { const old = CFG; CFG = next; recool(CD, old, CFG, Date.n
 // vars：词条里的数字（例如排队的位置），没有就是座位数（满员的提示）
 function banner(key, btn, vars) {
   bannerKey = key; bannerBtn = btn || null; bannerVars = vars || null;
-  const el = $('#banner'); el.classList.toggle('on', !!key); el.classList.toggle('demo', key === 'demo_banner');
+  const el = $('#banner'); el.classList.toggle('on', !!key); el.classList.toggle('demo', key === 'demo_banner'||key==='test_banner');
   if (!key) return;
   $('#bannerTxt').textContent = t(key, vars || { n: cfgOf('seats', SEATS) });
   const b = $('#bannerBtn');
@@ -158,7 +168,7 @@ function banner(key, btn, vars) {
 function updOnline() {
   let n = 0; for (const p of S.people.values()) if (!p.leaving && !p.away) n++;
   if (typeof S.count === 'number') n = S.count;
-  $('#online').textContent = S.status === 'demo' ? t('demo_count') : S.status === 'live' || S.status === 'watch' ? t('online', { n }) : ''; // 观礼（#116）：人数照样是全寺真的人数（不含观礼的人）
+  $('#online').textContent = RENDER_TEST?'':S.status === 'demo' ? t('demo_count') : S.status === 'live' || S.status === 'watch' ? t('online', { n }) : ''; // 观礼（#116）：人数照样是全寺真的人数（不含观礼的人）
   document.body.classList.toggle('off', !canAct() && S.status !== 'idle');
 }
 function setStatus(s) { S.status = s; updOnline(); if (s !== 'live' && s !== 'demo') hidePop(); lecture.update(); }
@@ -241,7 +251,7 @@ $('#sitStop').addEventListener('click', () => endMed(false));
 
 // ---------- 念珠 ----------
 const Beads = {
-  idx: store.get('js_bead_idx', 0), count: store.get('js_bead_count', 0), round: store.get('js_bead_round', 1),
+  idx: RENDER_TEST?0:store.get('js_bead_idx', 0), count: RENDER_TEST?0:store.get('js_bead_count', 0), round: RENDER_TEST?1:store.get('js_bead_round', 1),
   pending: 0, inflight: 0, built: false,
   build() {
     const R = 140, N = 108; let html = '';
@@ -263,7 +273,7 @@ const Beads = {
     Sound.init(); Sound.tick();
     this.idx = (this.idx + 1) % 108; this.count++; this.pending++;
     if (this.idx === 0) { this.round++; Sound.qing(0.9); }
-    store.set('js_bead_idx', this.idx); store.set('js_bead_count', this.count); store.set('js_bead_round', this.round);
+    if(!RENDER_TEST){store.set('js_bead_idx', this.idx); store.set('js_bead_count', this.count); store.set('js_bead_round', this.round);}
     this.render(); try { navigator.vibrate?.(8); } catch { /* ignore */ }
   },
   flush() {
@@ -567,7 +577,7 @@ function handle(m) {
       S.count = typeof m.count === 'number' ? m.count : undefined;
       Beads.pending += Beads.inflight; Beads.inflight = 0;
       if (m.watch) { S.free = m.free | 0; setStatus('watch'); watchBanner(); }
-      else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? 'demo_banner' : null); }
+      else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); }
       if (!DEMO) conn.live();
       lecture.refresh();
       scene.FX.meLabelUntil = performance.now() + 15000;
@@ -656,7 +666,7 @@ function ev(m) {
 
 // ---------- 连线 ----------
 let demo = null;
-const token = sessionToken();
+const token = RENDER_TEST?'temple-render-test-self':sessionToken();
 // 连线的生命周期在 conn.js（每条连线有自己的计时器；bye 之后的关闭不另外重连，#46、#47）
 const conn = createConn({
   open: () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'),
@@ -681,7 +691,11 @@ function send(m) {
 }
 function connect() {
   if (DEMO) {
-    if (!demo) import('./demo.js').then(({ startDemo }) => { demo = startDemo(handle); setStatus('demo'); banner('demo_banner'); send({ t: 'hello', v: PROTOCOL, token }); });
+    if (!demo) import('./demo.js').then(({ startDemo }) => {
+      demo=startDemo(handle,{solo:RENDER_TEST});setStatus('demo');
+      banner(demoBanner);
+      send({t:'hello',v:PROTOCOL,token});
+    });
     return;
   }
   conn.connect();
@@ -715,6 +729,7 @@ function enterTemple(automatic=false) {
   else Sound.init();
   $('#intro').classList.add('gone');
   scene.FX.entered=true;sceneEntered=true;
+  if(scene.renderTest)$('#renderTestPanel').hidden=false;
   renderLoading();
   connect();
   if(!automatic){
@@ -723,6 +738,40 @@ function enterTemple(automatic=false) {
   }
 }
 $('#enter').addEventListener('click',()=>enterTemple());
+if(scene.renderTest){
+  const count=$('#renderTestCount');
+  for(const n of renderTestCounts)count.add(new Option(n.toLocaleString(),String(n)));
+  count.addEventListener('change',()=>{scene.renderTest.setCount(Number(count.value));updateRenderTestPanel();});
+  $('#renderTestLOD').addEventListener('change',e=>{scene.renderTest.setLOD(e.target.checked);updateRenderTestPanel();});
+  for(const button of document.querySelectorAll('[data-test-view]')){
+    button.addEventListener('click',()=>{scene.renderTest.setView(button.dataset.testView);updateRenderTestPanel();});
+  }
+  $('#renderTestExit').addEventListener('click',()=>{
+    demo?.stop();
+    scene.renderTest.clear();
+    const url=new URL(location.href);
+    for(const key of ['render-test','demo','enter','debug'])url.searchParams.delete(key);
+    location.assign(url);
+  });
+}
+function updateRenderTestPanel(){
+  if(!scene.renderTest||!sceneEntered)return;
+  const stats=scene.renderTest.stats(),p=scene.performance();
+  for(const button of document.querySelectorAll('[data-test-view]')){
+    button.setAttribute('aria-pressed',String(stats.view===button.dataset.testView));
+  }
+  let status='';
+  if(stats.vatState==='off')status=t('test_model_off');
+  else if(stats.vatState==='failed'||stats.lod&&stats.atlasState==='failed')status=t('test_assets_failed');
+  else if(stats.vatState!=='ready'||stats.lod&&stats.atlasState==='loading'||detailLoad.done<detailLoad.total)status=t('test_loading');
+  $('#renderTestStatus').textContent=status;
+  $('#renderTestPopulation').textContent=t(p&&stats.vatState==='ready'?'test_population':'test_wait_population',stats);
+  $('#renderTestSceneStats').textContent=p?t('test_scene',{
+    fps:p.fps.toFixed(1),ms:(1000/p.fps).toFixed(1),p95:p.p95.toFixed(1),frames:p.frames,dpr:stats.dpr,
+    calls:p.calls,triangles:p.triangles,geometries:p.geometries,textures:p.textures,
+  }):'';
+  $('#renderTestActorsStats').textContent=p?t('test_actors',stats):'';
+}
 $('#sceneLoadPause').addEventListener('click',()=>scene.effects?.setLoadPaused(!detailLoad.paused));
 $('#scenePrewarm').addEventListener('click',async()=>{
   warmState='warming';renderLoading();
@@ -731,6 +780,7 @@ $('#scenePrewarm').addEventListener('click',async()=>{
   renderLoading();
 });
 setInterval(()=>{
+  updateRenderTestPanel();
   if(!$('#sceneDiagnostics').open||!$('#timePanel').classList.contains('on'))return;
   const p=scene.performance?.();
   if(!p)return;

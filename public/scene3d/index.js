@@ -45,7 +45,7 @@ export function createScene3D(cv, opts) {
     new PerformanceObserver(list=>{longTasks+=list.getEntries().length;}).observe({type:'longtask'});
   }
   const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected,
-    onFirstFrame, onLoad } = opts;
+    onFirstFrame, onLoad, renderTest } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
 
@@ -88,7 +88,7 @@ export function createScene3D(cv, opts) {
   const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
   const effects = createEffects(scene, WORLD, mobile,
-    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad,texture=>renderer.initTexture(texture)); // 每个障碍画在它的占地上
+    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad,texture=>renderer.initTexture(texture),{persist:!renderTest}); // 每个障碍画在它的占地上
   const clouds = createClouds(scene);
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
@@ -115,7 +115,7 @@ export function createScene3D(cv, opts) {
   }
 
   // ---------- 人 ----------
-  const people = createPeople(scene,S,effects.monkAppearance); // 别人
+  const people = createPeople(scene,S,effects.monkAppearance,undefined,renderTest); // 别人
   const crowd = createCrowd(scene, S); // 远处人群（#116）：名单外的真人，格子人数，大概位置
   // 自己：和大家一样的僧人，脚下一圈淡淡的光（认得出哪一个是自己）
   const me = new THREE.Group();
@@ -138,6 +138,21 @@ export function createScene3D(cv, opts) {
   // ---------- 视角 ----------
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
   const focus = new THREE.Vector3(WORLD.spawn.x, CAM.height, WORLD.spawn.z);
+  let testAnchor=null;
+  function setTestView(name){
+    const preset=renderTest.setView(name);
+    if(!preset)return;
+    testAnchor=preset;
+    const {x,z,yaw,pitch,dist}=testAnchor;
+    focus.set(x,CAM.height,z);
+    Object.assign(cam,{yaw,pitch,dist});
+    resetTestSample();
+  }
+  function resetTestSample(){
+    intervals.length=0;rafIntervals.length=0;submissions.length=0;
+    people.resetLOD();
+    last=performance.now();lastRAF=0;
+  }
   function placeCamera() {
     const c = orbit(focus, cam.yaw, cam.pitch, cam.dist);
     camera.position.set(c.x, c.y, c.z); camera.lookAt(focus);
@@ -230,12 +245,14 @@ export function createScene3D(cv, opts) {
     if(meBody.geometry!==g)meBody.geometry=g;
     if (p) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
-      if(Math.hypot(ex,ez)>0.02)lastInput=lastMove=tms;
-      if (Math.hypot(ex, ez) > 0.02) faceYaw = facing(ex, ez); // 走路时面向前方
+      if(Math.hypot(ex,ez)>0.02){
+        lastInput=lastMove=tms;faceYaw=facing(ex,ez);
+        if(testAnchor){testAnchor=null;renderTest.manualView();}
+      }
       me.visible = true; me.position.set(c.x, 0, c.z);
       const face = applyPose(meBody, p, tms, S, Date.now()); if (face !== null) faceYaw = face; // 动作的姿势；鞠躬时转向对象
       let d = faceYaw - me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.rotation.y += d * 0.25;
-      focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
+      if(!testAnchor){focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;}
     } else me.visible = false;
     crowd.update(Date.now(), tms, effects.crowdOn);
     lectureStage.update(tms);
@@ -254,6 +271,7 @@ export function createScene3D(cv, opts) {
       if (k >= 1) { scene.remove(a.line); a.line.geometry.dispose(); a.line.material.dispose(); arcs.delete(a); continue; }
       a.line.material.opacity = 0.9 * (1 - k);
     }
+    if(testAnchor&&(cam.pitch!==testAnchor.pitch||cam.yaw!==testAnchor.yaw||cam.dist!==testAnchor.dist))renderTest.manualView();
     placeCamera();
     clouds.update(effects.clouds,palette,camera.position,lastWeather);
     camera.updateMatrixWorld();
@@ -265,6 +283,7 @@ export function createScene3D(cv, opts) {
       brightness:1-.45*(palette?.glow??0),
     });
     const shadowPositions=live?[...S.people.values()].filter(p=>!p.leaving&&!p.away).map(p=>posAt(p,Date.now())):[];
+    if(renderTest&&effects.contactShadows)shadowPositions.push(...people.testPositions());
     effects.update(camera.position,shadowPositions,focus,wallView);
   }
   let last = 0, lastRAF=0,firstFrame=true;
@@ -281,7 +300,7 @@ export function createScene3D(cv, opts) {
     timings.push(performance.now()-started);if(timings.length>240)timings.shift();
     if(firstFrame){firstFrame=false;onFirstFrame?.();}
     else if(!document.hidden){
-      if(interval<1000){intervals.push(interval);if(intervals.length>60)intervals.shift();}
+      if(renderTest||interval<1000){intervals.push(interval);if(intervals.length>60)intervals.shift();}
       if(effects.loadingPending)effects.tickLoading(tms,frameGap,lastInput,{
         player:me.visible?me.position:focus,
         eye:camera.position,target:focus,
@@ -291,6 +310,10 @@ export function createScene3D(cv, opts) {
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize);
+  if(renderTest){
+    setTestView('entrance');
+    document.addEventListener('visibilitychange',resetTestSample);
+  }
   resize(); placeCamera();
   const initMs = performance.now()-initAt;
   requestAnimationFrame(frame);
@@ -323,6 +346,7 @@ export function createScene3D(cv, opts) {
       if(!intervals.length)return null;
       const sorted=[...intervals].sort((a,b)=>a-b);
       return {
+        frames:sorted.length,
         fps:1000*sorted.length/sorted.reduce((a,b)=>a+b,0),
         raf:rafIntervals.length?1000*rafIntervals.length/rafIntervals.reduce((a,b)=>a+b,0):0,
         cpu:submissions.reduce((a,b)=>a+b,0)/submissions.length,
@@ -335,6 +359,13 @@ export function createScene3D(cv, opts) {
         longTasks,
       };
     },
+    renderTest:renderTest?{
+      setCount(count){renderTest.setCount(count);resetTestSample();},
+      setLOD(on){renderTest.setLOD(on);resetTestSample();},
+      setView:setTestView,
+      clear(){renderTest.clear();resetTestSample();},
+      stats:()=>({count:renderTest.count,lod:renderTest.lod,view:renderTest.view,dpr:renderer.getPixelRatio(),...people.testStats()}),
+    }:null,
     setLecture: (frame) => lectureStage.setFrame(frame),
     lectureVolume: (position) => lectureStage.volumeAt(position),
     // 滑鼠移到人身上时变成手指（选人是在"点一下"时，见 tapAt；按下去时还不知道是不是拖动镜头）
