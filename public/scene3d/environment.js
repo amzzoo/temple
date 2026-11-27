@@ -32,6 +32,16 @@ export function formatHour(hour) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+// 远处淡雾的档位（#74，前台设定 mist）：晴天、阴天的淡雾距离乘上倍数；关掉就推到很远（几乎没有雾）。
+// 雨、雾是访客自己选的天气预览，照原来的，不受影响。
+export const MIST_OFF = Object.freeze([600, 2400]);
+export function mistAt(k, weather, o) {
+  const w = validWeather(weather);
+  if (w === 'rain' || w === 'fog' || !o) return [k.fogNear, k.fogFar];
+  if (!o.on) return [...MIST_OFF];
+  return [k.fogNear * o.range, k.fogFar * o.range];
+}
+
 // 天气在既有日夜配色上调整，避免夜间被固定的明亮灰色替代。
 export function environmentAt(hour, weather = 'clear') {
   const k = skyAt(hour);

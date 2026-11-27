@@ -195,7 +195,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "monkModel"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "mist", "range", "monkModel"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -230,6 +230,8 @@ const effectWords={
     "地面防重复",
     "远处地面淡化重复",
     "远处人群（大致位置）",
+    "远处淡雾",
+    "雾的距离",
     "动画人物模型"
   ],
   "zh-Hant": [
@@ -265,6 +267,8 @@ const effectWords={
     "地面防重複",
     "遠處地面淡化重複",
     "遠處人群（大致位置）",
+    "遠處淡霧",
+    "霧的距離",
     "動畫人物模型"
   ],
   "en": [
@@ -300,6 +304,8 @@ const effectWords={
     "Break up ground tiling",
     "Soften distant ground pattern",
     "Distant crowd (approximate positions)",
+    "Distant mist",
+    "Mist distance",
     "Animated character model"
   ],
   "ja": [
@@ -335,6 +341,8 @@ const effectWords={
     "地面の繰り返し模様を軽減",
     "遠くの地面の模様をやわらげる",
     "遠くの人々（おおよその位置）",
+    "遠景のかすみ",
+    "かすみの距離",
     "アニメーション人物モデル"
   ],
   "ko": [
@@ -370,6 +378,8 @@ const effectWords={
     "바닥 반복 무늬 줄이기",
     "먼 바닥 무늬 부드럽게",
     "먼 곳의 사람들(대략적인 위치)",
+    "먼 곳의 옅은 안개",
+    "안개 거리",
     "애니메이션 인물 모델"
   ],
   "vi": [
@@ -405,6 +415,8 @@ const effectWords={
     "Giảm lặp hoạ tiết mặt đất",
     "Làm dịu hoạ tiết mặt đất ở xa",
     "Đám đông ở xa (vị trí gần đúng)",
+    "Sương mờ ở xa",
+    "Khoảng cách sương",
     "Mô hình nhân vật có hoạt ảnh"
   ],
   "th": [
@@ -440,6 +452,8 @@ const effectWords={
     "ลดลายพื้นที่ซ้ำกัน",
     "ลดลายพื้นที่อยู่ไกล",
     "ฝูงชนที่อยู่ไกล (ตำแหน่งโดยประมาณ)",
+    "หมอกจางระยะไกล",
+    "ระยะหมอก",
     "โมเดลตัวละครแบบเคลื่อนไหว"
   ]
 };

@@ -24,6 +24,7 @@ export const EFFECTS = [
   ['treeCards','fx_treeCards'],
   ['geometryStream','fx_geometryStream'],
   ['crowd','fx_crowd'], // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
+  ['mist','fx_mist','range',0.5,2,0.05,1], // 远处淡雾的档位（#74）：晴天、阴天的淡雾距离 × 倍数（range）；关掉几乎没有雾；雨、雾天气照旧
   ['clouds','fx_clouds'],
   ['dpr','fx_dpr','pixelRatio',[0.75,1,1.5,2,2.5,0],null,null,1],
   ['mipmap','fx_mipmap','bias',[0,-1,-2,-3,-4,99],null,null,0],

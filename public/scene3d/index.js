@@ -15,7 +15,7 @@ import { createCrowd } from './crowd.js';
 import { MODELS } from './temple.js';
 import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
-import { DISTANT_MIST, environmentAt } from './environment.js';
+import { DISTANT_MIST, MIST_OFF, environmentAt, mistAt } from './environment.js';
 import { createRain } from './weather.js';
 import { createClouds } from './clouds.js';
 import { createLectureStage } from './lecture.js';
@@ -82,7 +82,7 @@ export function createScene3D(cv, opts) {
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color })); m.position.y = y; return m;
   };
   // 外围地面延伸到雾的尽头。纯色平面随镜头移动，可覆盖不同院落数的地图。
-  const outsideSize = camera.far * 4;
+  const outsideSize = (MIST_OFF[1] + 20) * 2.5; // 雾的档位（#74）调远或关掉时镜头看得更远，平面也要够大
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(outsideSize, outsideSize), new THREE.MeshLambertMaterial({ color: COL.outside }));
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
   const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
@@ -92,14 +92,16 @@ export function createScene3D(cv, opts) {
   const clouds = createClouds(scene);
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
-  let lastSkyH = -1, lastWeather = null, palette;
+  let lastSkyH = -1, lastWeather = null, lastMist = null, palette;
   function applySky(h) {
     const w = weather();
-    if (Math.abs(h - lastSkyH) < 0.002 && w === lastWeather) return;
-    lastSkyH = h; lastWeather = w; // 时间约 7 秒变一次，切换天气立即生效
+    const mist = effects.mist;
+    if (Math.abs(h - lastSkyH) < 0.002 && w === lastWeather && mist === lastMist) return;
+    lastSkyH = h; lastWeather = w; lastMist = mist; // 时间约 7 秒变一次，切换天气、雾的档位立即生效
     const k = palette = environmentAt(h, w), d = sunDir(h);
     scene.background.setHex(k.sky); scene.fog.color.setHex(k.fog);
-    scene.fog.near = k.fogNear; scene.fog.far = k.fogFar;
+    [scene.fog.near, scene.fog.far] = mistAt(k, w, mist);
+    if (camera.far !== scene.fog.far + 20) { camera.far = scene.fog.far + 20; camera.updateProjectionMatrix(); } // 雾的尽头再远一点才裁掉，看不到切口
     hemi.color.setHex(k.hemiSky); hemi.groundColor.setHex(k.hemiGround); hemi.intensity = k.hemi;
     sun.color.setHex(k.sun); sun.intensity = k.sunI; sunShadows.setDirection(d.x,d.y,d.z);
     effects.temple.glow.color.setHex(mix(0x8a6a3c, 0xffd884, k.glow)); // 白天是灯罩的颜色，晚上亮起来
