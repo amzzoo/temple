@@ -195,7 +195,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "relief", "height", "monkModel"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "relief", "height", "mist", "range", "monkModel"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -232,6 +232,8 @@ const effectWords={
     "远处人群（大致位置）",
     "地势起伏",
     "起伏幅度",
+    "远处淡雾",
+    "雾的距离",
     "动画人物模型"
   ],
   "zh-Hant": [
@@ -269,6 +271,8 @@ const effectWords={
     "遠處人群（大致位置）",
     "地勢起伏",
     "起伏幅度",
+    "遠處淡霧",
+    "霧的距離",
     "動畫人物模型"
   ],
   "en": [
@@ -306,6 +310,8 @@ const effectWords={
     "Distant crowd (approximate positions)",
     "Gentle terrain relief",
     "Relief height",
+    "Distant mist",
+    "Mist distance",
     "Animated character model"
   ],
   "ja": [
@@ -343,6 +349,8 @@ const effectWords={
     "遠くの人々（おおよその位置）",
     "地形のゆるやかな起伏",
     "起伏の高さ",
+    "遠景のかすみ",
+    "かすみの距離",
     "アニメーション人物モデル"
   ],
   "ko": [
@@ -380,6 +388,8 @@ const effectWords={
     "먼 곳의 사람들(대략적인 위치)",
     "완만한 지형 기복",
     "기복 높이",
+    "먼 곳의 옅은 안개",
+    "안개 거리",
     "애니메이션 인물 모델"
   ],
   "vi": [
@@ -417,6 +427,8 @@ const effectWords={
     "Đám đông ở xa (vị trí gần đúng)",
     "Địa hình nhấp nhô nhẹ",
     "Độ cao nhấp nhô",
+    "Sương mờ ở xa",
+    "Khoảng cách sương",
     "Mô hình nhân vật có hoạt ảnh"
   ],
   "th": [
@@ -454,6 +466,8 @@ const effectWords={
     "ฝูงชนที่อยู่ไกล (ตำแหน่งโดยประมาณ)",
     "พื้นดินสูงต่ำเล็กน้อย",
     "ความสูงของพื้นดิน",
+    "หมอกจางระยะไกล",
+    "ระยะหมอก",
     "โมเดลตัวละครแบบเคลื่อนไหว"
   ]
 };

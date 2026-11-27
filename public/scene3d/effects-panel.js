@@ -10,7 +10,7 @@ export function mountEffectsPanel(root,effects,t){
   if(immediate)flush();
   else{clearTimeout(timer);timer=setTimeout(flush,160);}
  }
- const readout=(param,value)=>t('fx_'+param)+' '+value+(param==='samples'?'×':'');
+ const readout=(param,value)=>t('fx_'+param)+' '+value+(param==='samples'||param==='range'?'×':'');
  const heading=document.createElement('h2'),note=document.createElement('p'),reset=document.createElement('button'),apply=document.createElement('button');note.className='envNote';reset.type=apply.type='button';
  root.append(heading,note);
  for(const [id,label,param,min,max,step]of EFFECTS){

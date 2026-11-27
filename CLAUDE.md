@@ -63,7 +63,7 @@ server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（�
 server/outbox.js     发送队列（#72）：每个连接的消息每 100 ms 合并成一条二进制消息发出；回给请求者的在处理完请求后立刻发
 shared/crowd.js      远处人群（#116）：格子人数、只发变化、浏览器减掉已经画出来的人（纯函数）
 shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
-scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
+scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；访客流动（`--scenario churn`：来来去去、满了就观礼、突发）；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见
 server/aoi.js        名单放到另一个核（#122 第 2 步）：主线程的 Interest 说了算，worker（aoi-worker.js）上的副本照操作做、替主线程重算；结果带序号，过时的不用；worker 出错或卡住就改在主线程算
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
@@ -122,7 +122,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 区域（#75，`WORLD.regions`：大殿、每间讲堂）：在区域里只收到同一个区域里的人，在外面只收到外面的人；门里门外 `NEAR.doorM`（3）米内的人互相看得到（画面画得淡一点）。
   `rc{n: {hall: 600, lecture1: 20, …}}` 是每个区域里的真实人数，变了才发给所有人，最多每秒一次；快照里也有 `rc`。走近别的区域的门口，画面提示"可以进去，里面有 N 人"。鞠躬照样不管区域，一定送到。
 - 线上格式（PROTOCOL 8，#72，`shared/wire.js`）：服务器发的是二进制消息，里面是好几笔记录，按顺序拆开就是上面这些对象（`public/conn.js` 用 `decode`）。
-  `move`、`join`（没有进行中的动作时；名单外的层放在旗标里，PROTOCOL 15）、`leave`、动作（合掌、鞠躬……，PROTOCOL 13）、`tier`（换层，PROTOCOL 15）用紧凑的记录（坐标是公分的整数），其他的是 JSON 记录。**只有 `bye` 用文字 JSON**（旧页面也看得懂 `bye:version`）。客户端 → 服务器照旧是 JSON 文字。
+  `move`、`join`（没有进行中的动作时；名单外的层放在旗标里，PROTOCOL 15）、`leave`、动作（合掌、鞠躬……，PROTOCOL 13）、`tier`（换层，PROTOCOL 15）、`crowd`（远处人群，PROTOCOL 19：每格 4 或 8 字节）用紧凑的记录（坐标是公分的整数），其他的是 JSON 记录。**只有 `bye` 用文字 JSON**（旧页面也看得懂 `bye:version`）。客户端 → 服务器照旧是 JSON 文字。
   别人的事件最多晚后台设定 `flush.ms`（默认 `FLUSH_MS` 100 ms，马上生效，#72）；回给你自己请求的（`no`、`ack`、快照、`pong`）处理完就发。`bye` 一定是最后一条。
 - 兴趣范围（`rules.NEAR`）：每人只收到附近约 `k` 人的 `join / leave / move / state` 和个人动作，每 `everyMs` 重算（分 5 批，每 `everyMs / 5` 重算五分之一的人）。
   最近 `core` 人一定看得到；排进前 `k` 名加入；已经看得到的人，还在前 `exit` 名、**或者**离你不超过 `max(stayX × 第 k 名的距离, 第 k 名 + stayM 米)` 就留着（粘性迟滞，#72）；空位由近到远补到 `k`。
