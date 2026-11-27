@@ -17,6 +17,7 @@ import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
 import { DISTANT_MIST, environmentAt } from './environment.js';
 import { createRain } from './weather.js';
+import { createClouds } from './clouds.js';
 import { createLectureStage } from './lecture.js';
 import { createSunShadows, createTempleLights } from './lighting.js';
 
@@ -37,7 +38,12 @@ const COL = {
 
 export function createScene3D(cv, opts) {
   const initAt = performance.now();
-  const timings = [], intervals=[];
+  const timings = [], intervals=[], rafIntervals=[], submissions=[];
+  let longTasks=null;
+  if(globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
+    longTasks=0;
+    new PerformanceObserver(list=>{longTasks+=list.getEntries().length;}).observe({type:'longtask'});
+  }
   const { S, fps, lowPower, walkTo, tapPerson, tapObject, hour, weather = () => 'clear', selected,
     onFirstFrame, onLoad } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
@@ -84,7 +90,8 @@ export function createScene3D(cv, opts) {
   const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
   const effects = createEffects(scene, WORLD, mobile,
-    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad); // 每个障碍画在它的占地上
+    ground, renderer.capabilities.getMaxAnisotropy(),COL.outside,onLoad,texture=>renderer.initTexture(texture)); // 每个障碍画在它的占地上
+  const clouds = createClouds(scene);
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
   let lastSkyH = -1, lastWeather = null, palette;
@@ -109,7 +116,7 @@ export function createScene3D(cv, opts) {
 
   // ---------- 人 ----------
   const gy = effects.heightAt; // 地势起伏（#73）：脚下地面的高度（关掉是 0）
-  const people = createPeople(scene,S,effects.monkAppearance,gy); // 别人
+  const people = createPeople(scene,S,effects.monkAppearance,undefined,gy); // 别人（第 4 个是人物低模的选项，用默认）
   const crowd = createCrowd(scene, S, () => effects.relief); // 远处人群（#116）：名单外的真人，格子人数，大概位置
   // 自己：和大家一样的僧人，脚下一圈淡淡的光（认得出哪一个是自己）
   const me = new THREE.Group();
@@ -210,7 +217,11 @@ export function createScene3D(cv, opts) {
 
   // ---------- 每一帧 ----------
   function update(tms) {
-    people.configure(effects.monkAppearance);
+    const selectedDpr=effects.pixelRatio;
+    const nativeDpr=devicePixelRatio||1;
+    const dpr=selectedDpr===0?nativeDpr:selectedDpr??Math.min(nativeDpr,lowPower?1:1.5);
+    if(dpr!==renderer.getPixelRatio())renderer.setPixelRatio(dpr);
+    people.configure(effects.monkAppearance, effects.monkModelOn,effects.monkLod);
     if(meBody.material.flatShading!==people.flatShading){
       meBody.material.flatShading=people.flatShading;
       meBody.material.needsUpdate=true;
@@ -227,7 +238,6 @@ export function createScene3D(cv, opts) {
       let d = faceYaw - me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.rotation.y += d * 0.25;
       focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2; focus.y += (CAM.height + ground - focus.y) * 0.2; // 镜头跟着地势
     } else me.visible = false;
-    people.update(Date.now(), tms);
     crowd.update(Date.now(), tms, effects.crowdOn);
     lectureStage.update(tms);
     // 目标框跟着选中的人（他离开、或看不到大家时就收起来）
@@ -236,8 +246,8 @@ export function createScene3D(cv, opts) {
     if (sq) { const c2 = posAt(sq, Date.now()); selRing.position.set(c2.x, gy(c2.x, c2.z) + 0.035, c2.z); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
     if (hour) applySky(hour());
-    sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25));
-    templeLights.update(focus,palette?.glow??0,live ? S.offerings?.lamp?.length??0 : 0,effects.lampOptions);
+    sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25),effects.shadowResolution);
+    templeLights.update(focus,palette?.glow??0,live ? S.offerings?.lamp?.length??0 : 0,effects.lampOptions,effects.lampShadows);
     rain.update(tms, focus, palette?.rainOpacity || 0);
     const age = (tms - markerT) / 900; marker.material.opacity = age < 1 ? 0.8 * (1 - age) : 0;
     for (const a of [...arcs]) { // 鞠躬的弧线：慢慢淡掉
@@ -246,9 +256,15 @@ export function createScene3D(cv, opts) {
       a.line.material.opacity = 0.9 * (1 - k);
     }
     placeCamera();
+    clouds.update(effects.clouds,palette,camera.position,lastWeather);
     camera.updateMatrixWorld();
     wallView.screenH=H*renderer.getPixelRatio();
+    wallView.sunShadows=sunShadows.active();
     wallView.frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    people.update(Date.now(),tms,{p:S.people.get(S.me),group:me,body:meBody},{
+      camera,frustum:wallView.frustum,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),
+      brightness:1-.45*(palette?.glow??0),
+    });
     const shadowPositions=live?[...S.people.values()].filter(p=>!p.leaving&&!p.away).map(p=>posAt(p,Date.now())):[];
     effects.update(camera.position,shadowPositions,focus,wallView);
   }
@@ -256,10 +272,13 @@ export function createScene3D(cv, opts) {
   function frame(tms) {
     requestAnimationFrame(frame);
     const frameGap=tms-lastRAF;
+    if(lastRAF&&!document.hidden&&frameGap<1000){rafIntervals.push(frameGap);if(rafIntervals.length>60)rafIntervals.shift();}
     lastRAF=tms;
     if (tms - last < 1000 / fps() - 2) return;
     const interval=tms-last;
-    last = tms; const started = performance.now(); update(tms); renderer.render(scene, camera);
+    last = tms; const started = performance.now(); update(tms);
+    const submitStart=performance.now();renderer.render(scene, camera);
+    submissions.push(performance.now()-submitStart);if(submissions.length>60)submissions.shift();
     timings.push(performance.now()-started);if(timings.length>240)timings.shift();
     if(firstFrame){firstFrame=false;onFirstFrame?.();}
     else if(!document.hidden){
@@ -300,14 +319,21 @@ export function createScene3D(cv, opts) {
 
   return {
     FX, three: true, effects,
+    prewarm:()=>renderer.compileAsync(scene,camera),
     performance(){
       if(!intervals.length)return null;
       const sorted=[...intervals].sort((a,b)=>a-b);
       return {
         fps:1000*sorted.length/sorted.reduce((a,b)=>a+b,0),
+        raf:rafIntervals.length?1000*rafIntervals.length/rafIntervals.reduce((a,b)=>a+b,0):0,
+        cpu:submissions.reduce((a,b)=>a+b,0)/submissions.length,
         p95:sorted[Math.ceil(sorted.length*.95)-1],
         max:sorted.at(-1),
         calls:renderer.info.render.calls,
+        triangles:renderer.info.render.triangles,
+        geometries:renderer.info.memory.geometries,
+        textures:renderer.info.memory.textures,
+        longTasks,
       };
     },
     setLecture: (frame) => lectureStage.setFrame(frame),
@@ -319,6 +345,6 @@ export function createScene3D(cv, opts) {
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
     camYaw: () => cam.yaw, // WASD 走路用：前后左右照镜头的方向
-    debug: { stats: () => ({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings]}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), crowd: () => crowd.count, seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { stats: () => ({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings],clouds:clouds.count(),sunShadow:sunShadows.active(),shadowResolution:sunShadows.resolution(),lampShadow:templeLights.shadowActive()}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), crowd: () => crowd.count, monkLod: () => ({vat:people.vat.count,atlas:people.impostors.count,atlasState:people.impostors.state}), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

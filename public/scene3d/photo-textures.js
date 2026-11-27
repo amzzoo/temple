@@ -1,9 +1,9 @@
 export const PHOTO_MAPS = {
-  brick: ['color', 'normal'],
-  ground: ['color', 'normal'],
-  stone: ['color', 'normal', 'ao'],
-  paving: ['color', 'normal', 'ao'],
-  wood: ['color', 'normal'],
+  brick: ['color', 'normal', 'rough'],
+  ground: ['color', 'normal', 'rough'],
+  stone: ['color', 'normal', 'rough', 'ao'],
+  paving: ['color', 'normal', 'rough', 'ao'],
+  wood: ['color', 'normal', 'rough'],
 };
 
 export const photoPath = (kind, map) => `/textures/${kind}-${map}.webp`;
@@ -19,6 +19,7 @@ export function createPhotoTextures(load, refresh, report=()=>{}) {
     enabled = next;
     const started = ++generation;
     let done=0,failed=0;
+    const missing=[];
     report({done,failed});
     if (!enabled) {
       for (const material of maps.values()) {
@@ -33,7 +34,10 @@ export function createPhotoTextures(load, refresh, report=()=>{}) {
       )).then(results => {
         const material = {};
         results.forEach((result, i) => {
-          if (result.status !== 'fulfilled') return;
+          if (result.status !== 'fulfilled') {
+            if(started===generation)missing.push(photoPath(kind,channels[i]).split('/').at(-1));
+            return;
+          }
           if (started === generation) material[channels[i]] = result.value;
           else result.value.dispose();
         });
@@ -42,7 +46,7 @@ export function createPhotoTextures(load, refresh, report=()=>{}) {
         done+=results.length;
         failed+=results.length-Object.keys(material).length;
         refresh();
-        report({done,failed});
+        report(missing.length?{done,failed,missing:[...missing].sort()}:{done,failed});
       });
     }
   }

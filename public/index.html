@@ -199,8 +199,11 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
     <summary data-i18n="load_diagnostics"></summary>
     <div id="sceneLoadLabel"></div>
     <div id="sceneGeometryLabel" hidden></div>
+    <div id="sceneMissingMaps" hidden></div>
     <progress id="sceneLoadBar" aria-describedby="sceneLoadLabel"></progress>
     <button id="sceneLoadPause" type="button" hidden></button>
+    <button id="scenePrewarm" type="button" data-i18n="load_prewarm"></button>
+    <output id="scenePrewarmStatus" aria-live="polite"></output>
     <output id="scenePerformance"></output>
   </details>
   <div id="effectsPanel"></div>

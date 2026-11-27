@@ -35,6 +35,7 @@ let LANG = detectLang(store.get('js_lang', null));
 let t = translator(LANG);
 let loadStage=0, sceneEntered=false, firstFrameMs=0;
 let detailLoad={done:0,total:1,paused:false,failed:0,pausable:false};
+let warmState='';
 function renderLoading() {
   const ready=loadStage===3,pending=detailLoad.done<detailLoad.total;
   $('#introLoad').hidden=loadStage<0;
@@ -56,9 +57,14 @@ function renderLoading() {
   if(geometry?.total)geometryLabel.textContent=t('load_geometry_jobs',{
     n:geometry.done,m:geometry.total,a:geometry.sources.archive,b:geometry.sources.cache,w:geometry.sources.worker,h:geometry.sources.main,
   });
+  const missing=$('#sceneMissingMaps');
+  missing.hidden=!detailLoad.missing?.length;
+  if(!missing.hidden)missing.textContent=t('load_missingMaps',{names:detailLoad.missing.join(', ')});
   const button=$('#sceneLoadPause');
   button.hidden=!pending||!detailLoad.pausable;
   button.textContent=t(detailLoad.paused?'load_resume':'load_pause');
+  $('#scenePrewarm').disabled=!ready||pending||warmState==='warming'||!scene.prewarm;
+  $('#scenePrewarmStatus').textContent=warmState?t('load_'+warmState):'';
 }
 $('#enter').textContent=t('enter');
 renderLoading();
@@ -718,12 +724,20 @@ function enterTemple(automatic=false) {
 }
 $('#enter').addEventListener('click',()=>enterTemple());
 $('#sceneLoadPause').addEventListener('click',()=>scene.effects?.setLoadPaused(!detailLoad.paused));
+$('#scenePrewarm').addEventListener('click',async()=>{
+  warmState='warming';renderLoading();
+  try{await scene.prewarm();warmState='warmed';}
+  catch{warmState='warmFailed';}
+  renderLoading();
+});
 setInterval(()=>{
   if(!$('#sceneDiagnostics').open||!$('#timePanel').classList.contains('on'))return;
   const p=scene.performance?.();
-  if(p)$('#scenePerformance').textContent=t('load_perf',{
-    f:p.fps.toFixed(1),p:p.p95.toFixed(1),x:p.max.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2),
-  });
+  if(!p)return;
+  const frame=t('load_perf',{f:p.fps.toFixed(1),p:p.p95.toFixed(1),x:p.max.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2)});
+  const render=t('load_perfRender',{r:p.raf.toFixed(1),u:p.cpu.toFixed(1),g:p.triangles});
+  const resources=t('load_perfResources',{g:p.geometries,t:p.textures,l:p.longTasks??'—'});
+  $('#scenePerformance').textContent=[frame,render,resources].join(' · ');
 },750);
 applyLang();
 if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker, handle, lecture }; // 只给测试用

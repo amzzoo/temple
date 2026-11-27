@@ -8,6 +8,9 @@ import { posAt, regionAt } from '../shared/room.js';
 import { facing } from './geom.js';
 import { part, merge } from './build.js';
 import { poseAt } from './anim.js';
+import { createMonkVat, vatClip, vatOwnsPose, phaseOf } from './monk-vat.js';
+import {createMonkLOD} from './monk-lod.js';
+import {createMonkImpostors} from './monk-impostors.js';
 
 export const MONK = {
   robe: 0xc8873a,      // 僧袍（大家都一样）
@@ -61,8 +64,26 @@ export function applyPose(mesh, p, pnow, S, now, base = 0) {
   return null;
 }
 
+// 低模的位置矩阵：照替身的位置、朝向、姿势（前倾、下蹲）；礼拜由 VAT 自己播，只取位置和朝向
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
+export function vatMatrix(body, group, anim, out = new THREE.Matrix4(), baseY = 0) { // baseY：脚下地面的高度（地势起伏 #73）
+  const own = vatOwnsPose(anim);
+  if (group) { // 自己：group 是位置和朝向，body 是姿势
+    group.updateMatrix();
+    if (own) return out.copy(group.matrix);
+    body.updateMatrix(); return out.multiplyMatrices(group.matrix, body.matrix);
+  }
+  if (!own) { body.updateMatrix(); return out.copy(body.matrix); }
+  _e.set(0, body.rotation.y, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(body.position.x, baseY, body.position.z);
+  return out.compose(_p, _q, _one);
+}
+
 // 管理画面上的每一个人（不含自己：自己在 index.js 里，因为镜头和右键转身要跟着自己）
-export function createPeople(scene, S, appearance={on:false,detail:1}, heightAt=()=>0) {
+export function createPeople(scene, S, appearance={on:false,detail:1}, vatOptions, heightAt=()=>0) { // heightAt：地势起伏（#73），脚下地面的高度
+  const vat = createMonkVat(scene, vatOptions); // 人物低模（#168）：载入好了就由它画，原来的模型留着当看不见的替身（选人用）
+  const impostors=createMonkImpostors(scene,vatOptions?.loadAtlas);
+  const lod=createMonkLOD(),sphere=new THREE.Sphere(new THREE.Vector3(),1.15),viewCenter=new THREE.Vector3();
+  let lodOptions={on:true,nearLimit:60};
   const level=options=>options.on ? Math.round(options.detail) : 0;
   const make=detail=>{
     const stand=monkGeometry(false,detail),sit=monkGeometry(true,detail);
@@ -79,7 +100,7 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, heightAt=
       const mesh = new THREE.Mesh(geo.stand, mat);
       mesh.userData.id = id;
       scene.add(mesh);
-      e = { mesh, mat, yaw: Math.PI };
+      e = { mesh, mat, yaw: Math.PI, phase:phaseOf(String(id)), matrix:new THREE.Matrix4() };
       shown.set(id, e);
     }
     return e;
@@ -102,10 +123,11 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, heightAt=
   }
 
   // 每一帧：now 是 Date.now()（位置），pnow 是 performance.now()（淡出）
-  function update(now, pnow) {
+  function update(now, pnow, view) {
+    const actors=[];
     const visible = S.status === 'live' || S.status === 'demo' || S.status === 'watch'; // 看不到大家时不画别人（诚实原则 2）；观礼看得到山门附近真的人（#116）
     for (const id of [...shown.keys()]) if (!visible || id === S.me || !S.people.has(id)) drop(id);
-    if (!visible) return;
+    if (!visible) return actors;
     // 区域（#75）：和我不在同一个区域的人（只有在门口才看得到）画得淡一点，"若隐若现"
     const mp = S.people.get(S.me), mc = mp ? posAt(mp, now) : null, myRegion = mc ? regionAt(mc.x, mc.z) : null;
     for (const [id, p] of S.people) {
@@ -123,12 +145,59 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, heightAt=
       if (p.leaving) op *= Math.max(0, 1 - (pnow - p.leaving) / FADE_MS);
       if (mc && regionAt(c.x, c.z) !== myRegion) op *= 0.45;
       const t = op < 1; if (e.mat.transparent !== t) { e.mat.transparent = t; e.mat.needsUpdate = true; }
-      e.mat.opacity = op; e.mesh.visible = op > 0.01;
+      e.mat.opacity = op; e.shown = op > 0.01; e.mesh.visible = e.shown && !vat.ready;
+      if(!vat.ready||!e.shown)continue;
+      const x=e.mesh.position.x,z=e.mesh.position.z;
+      let px=0;
+      if(view){
+        sphere.center.set(x,.64,z);
+        if(!view.frustum.intersectsSphere(sphere))continue;
+        viewCenter.copy(sphere.center).applyMatrix4(view.camera.matrixWorldInverse);
+        px=1.3*view.focal/Math.max(.1,-viewCenter.z);
+      }
+      actors.push({
+        id:String(id),px,x,y:vatOwnsPose(p.anim)?gy:e.mesh.position.y,z,yaw:e.mesh.rotation.y,
+        clip:vatClip(p,pnow,Math.hypot(ex,ez)>.02,e.phase),opacity:op,tint:.91+.09*e.phase,
+        matrix:vatMatrix(e.mesh,null,p.anim,e.matrix,gy),proxy:e.mesh,
+      });
     }
+    return actors;
+  }
+  // 低模每帧：begin → 别人（update）→ 自己（self）→ end
+  function frame(now, pnow, self, view) {
+    const useLod=vat.ready&&lodOptions.on&&view;
+    const brightness=view?.brightness??1;
+    vat.begin(brightness);
+    const actors=update(now,pnow,useLod?view:null);
+    if(useLod){
+      const tiers=lod.update(actors,pnow,{nearLimit:Math.round(lodOptions.nearLimit)});
+      if(tiers.far.length)impostors.load();
+      impostors.draw(tiers.far,view.camera.position,brightness);
+      for(const {actor,coverage} of tiers.near){
+        vat.add(actor.matrix,actor.clip,actor.opacity,impostors.ready?coverage:1,actor.tint);
+      }
+      if(!impostors.ready)for(const {actor,coverage} of tiers.far){
+        actor.proxy.visible=coverage===-1;
+      }
+    }else{
+      lod.reset();impostors.draw([],null,brightness);
+      for(const actor of actors)vat.add(actor.matrix,actor.clip,actor.opacity,1,actor.tint);
+    }
+    if (self) {
+      const p = self.p, on = vat.ready && !!p && self.group.visible;
+      self.body.visible = !on;
+      if (on) {
+        const c = posAt(p, now);
+        vat.add(vatMatrix(self.body, self.group, p.anim), vatClip(p, pnow, Math.hypot(p.dx - c.x, p.dz - c.z) > 0.02, phaseOf(String(S.me))), p.away ? 0.35 : 1);
+      }
+    }
+    vat.end();
   }
 
   // 可以选的人（画面上看得到、不是正在离开的），给镜头的光线用
-  const meshes = () => [...shown.values()].filter((e) => e.mesh.visible && !S.people.get(e.mesh.userData.id)?.leaving).map((e) => e.mesh);
+  const meshes = () => [...shown.values()].filter((e) => e.shown && !S.people.get(e.mesh.userData.id)?.leaving).map((e) => e.mesh);
 
-  return {update,meshes,configure,count:()=>shown.size,get geo(){return geo;},get flatShading(){return solid.flatShading;}};
+  return {update:frame,meshes,configure(next,monkModel=false,nextLod=lodOptions){
+    configure(next);lodOptions=nextLod;vat.configure(monkModel);
+  },vat,impostors,count:()=>shown.size,get geo(){return geo;},get flatShading(){return solid.flatShading;}};
 }
