@@ -136,6 +136,7 @@ class Bot {
       });
       ws.on('message', (data, isBinary) => {
         stats.bytesIn += data.length; stats.msgsIn++;
+        if (this.ws !== ws) return; // 已经换成新连线（新的身份）了：旧连线晚到的消息不能改到新的状态（#176 维护者采纳）
         for (const m of decode(data, isBinary)) this.onMsg(m, finish); // 服务器合并发出（#72，shared/wire.js）
       });
     });
