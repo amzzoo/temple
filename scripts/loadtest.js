@@ -204,19 +204,24 @@ class Bot {
       await sleep((Math.hypot(leg.x - a.x, leg.z - a.z) / SPEED) * 1000 + 50);
     }
   }
+  // 等到连上为止，最多等到活动结束（入寺超时、一直没连上的人不能让整个压测停不下来：极限测试 2,000、3,000 人那几档跑了 13 分钟还不结束）
+  async waitReady(until) {
+    while (!this.ready && Date.now() < until && phase !== 'reconnect') await sleep(200);
+    return this.ready;
+  }
   // 走路、合掌各有各的时间表，不互相等
   async life(until) {
     const moveLoop = async () => {
       if (phase === 'regions' && this.r % 10 < 8) { // 六成大殿、两成讲堂：走进去找个位置，之后不动
         const lectures = Object.keys(WORLD.regions).filter((k) => k.startsWith('lecture'));
         const id = this.r % 10 < 6 || !lectures.length ? 'hall' : lectures[Math.floor(this.r / 10) % lectures.length];
-        while (!this.ready) await sleep(200);
+        if (!(await this.waitReady(until))) return;
         await this.walkTo(spotIn(id) || randomSpot(HALL));
         while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
         return;
       }
       if ((phase === 'accept' || phase === 'stress') && this.r % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
-        while (!this.ready) await sleep(200);
+        if (!(await this.waitReady(until))) return;
         await this.walkTo(randomSpot(HALL));
         while (Date.now() < until && phase !== 'reconnect') await sleep(1000);
         return;
