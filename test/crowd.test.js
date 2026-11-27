@@ -49,3 +49,18 @@ test('单独画的人已经走进隔壁的格子：从最近还有剩的格子�
   const many = crowdLeft(cells, Array.from({ length: 9 }, () => ({ x: 100, z: 100 })), 2);
   assert.deepEqual(many, [], '单独画的比格子里的还多：人群一个都不画');
 });
+
+test('人走了、格子还没更新：照最新的人数减（上一次 100 人、现在只剩自己），单独画的 + 人群不超过此刻的真实人数', async () => {
+  const { crowdBudget } = await import('../shared/crowd.js');
+  const cells = new Map([['0,0', [0, 0, 60, 10]], ['3,3', [3, 3, 40, 0]]]); // 上一次：100 人
+  const me = [{ x: 0.5, z: 0.5 }];
+  assert.equal(crowdBudget(1, {}, me.length), 0);
+  assert.deepEqual(crowdLeft(cells, me, 2, crowdBudget(1, {}, me.length)), [], '只剩自己：人群一个都不画');
+  // 还有 51 人，其中 10 人在大殿：人群最多 40，照比例 60:40 → 24:16，礼拜的不超过这格的人数
+  const b = crowdBudget(51, { hall: 10 }, me.length);
+  assert.equal(b, 40);
+  const left = crowdLeft(cells, me, 2, b);
+  assert.equal(left.reduce((n, c) => n + c[2], 0), 40);
+  assert.deepEqual(left, [[0, 0, 24, 10], [3, 3, 16, 0]]);
+  assert.equal(crowdBudget(undefined, {}, 3), Infinity, '还不知道人数（演示）：不限');
+});

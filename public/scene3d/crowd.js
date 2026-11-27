@@ -5,7 +5,7 @@
 // 这个文件只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.min.js';
 import { posAt, regionAt, walkable } from '../shared/room.js';
-import { crowdLeft, crowdSpot } from '../shared/crowd.js';
+import { crowdLeft, crowdSpot, crowdBudget, cellOf } from '../shared/crowd.js';
 import { monkGeometry } from './people.js';
 
 export function createCrowd(scene, S) {
@@ -34,28 +34,47 @@ export function createCrowd(scene, S) {
   }
   const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), rot = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), one = new THREE.Vector3(1, 1, 1);
   let drawnCount = 0;
+  // 排列只在变了的时候重算（#158 评审：每帧重算 800 个实例在服务器的一个核上要 0.84 毫秒，低端手机慢几倍）：
+  // 格子（S.crowd 换了或 v 变了）、格子大小、能画几个、单独画的人各在哪一格，有一样变了才重排；平常每帧只动在礼拜、鞠躬的那几个
+  let sig = null, crowdObj = null, actingIdx = [];
+  function layout(left, s) {
+    let n = 0; for (const c of left) n += c[2];
+    grow(n);
+    let k = 0; actingIdx = [];
+    for (const [cx, cz, cnt, acting] of left) {
+      for (let i = 0; i < cnt; i++) {
+        const q = spot(cx, cz, i, s); if (!q) continue;
+        if (i < acting) actingIdx.push([k, q, cx * 1.3 + cz * 0.7]);
+        eul.set(0, q.yaw, 0); rot.setFromEuler(eul); pos.set(q.x, 0, q.z);
+        mesh.setMatrixAt(k++, m4.compose(pos, rot, one));
+      }
+    }
+    mesh.count = k; drawnCount = k;
+    mesh.instanceMatrix.needsUpdate = true;
+  }
   return {
     get count() { return drawnCount; },
     update(now, pnow, on) {
       const live = S.status === 'live' || S.status === 'watch';
       const me = S.people.get(S.me), mc = me ? posAt(me, now) : null;
       const cells = S.crowd?.cells;
-      if (!on || !live || !cells?.size || (mc && regionAt(mc.x, mc.z))) { mesh.count = 0; drawnCount = 0; return; }
+      if (!on || !live || !cells?.size || (mc && regionAt(mc.x, mc.z))) { mesh.count = 0; drawnCount = 0; sig = null; return; }
       const s = S.crowd.s || 2, drawn = [];
-      for (const p of S.people.values()) { if (p.leaving) continue; const q = posAt(p, now); if (!regionAt(q.x, q.z)) drawn.push(q); } // 殿、讲堂里的人不在格子里
-      const left = crowdLeft(cells, drawn, s);
-      let n = 0; for (const c of left) n += c[2];
-      grow(n);
-      let k = 0;
-      for (const [cx, cz, cnt, acting] of left) {
-        for (let i = 0; i < cnt; i++) {
-          const q = spot(cx, cz, i, s); if (!q) continue;
-          const tilt = i < acting ? 0.55 * (0.5 - 0.5 * Math.cos(pnow / 700 + cx * 1.3 + cz * 0.7)) : 0; // 礼拜、鞠躬：慢慢前倾
-          eul.set(tilt, q.yaw, 0); rot.setFromEuler(eul); pos.set(q.x, 0, q.z);
-          mesh.setMatrixAt(k++, m4.compose(pos, rot, one));
-        }
+      let dk = '';
+      for (const p of S.people.values()) {
+        if (p.leaving) continue;
+        const q = posAt(p, now); if (regionAt(q.x, q.z)) continue; // 殿、讲堂里的人不在格子里
+        drawn.push(q); const [cx, cz] = cellOf(q.x, q.z, s); dk += cx + ',' + cz + ';';
       }
-      mesh.count = k; drawnCount = k;
+      const budget = crowdBudget(S.count, S.rc, drawn.length); // 不超过此刻的真实人数（#158）
+      const next = `${S.crowd.v | 0}|${s}|${budget}|${dk}`;
+      if (crowdObj !== S.crowd || sig !== next) { crowdObj = S.crowd; sig = next; layout(crowdLeft(cells, drawn, s, budget), s); }
+      if (!actingIdx.length) return;
+      for (const [k, q, ph] of actingIdx) {
+        const tilt = 0.55 * (0.5 - 0.5 * Math.cos(pnow / 700 + ph)); // 礼拜、鞠躬：慢慢前倾
+        eul.set(tilt, q.yaw, 0); rot.setFromEuler(eul); pos.set(q.x, 0, q.z);
+        mesh.setMatrixAt(k, m4.compose(pos, rot, one));
+      }
       mesh.instanceMatrix.needsUpdate = true;
     },
   };

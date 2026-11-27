@@ -37,8 +37,10 @@ export function applyCrowd(cells, list) {
 }
 // 浏览器：每格还要画几个（减掉已经一个一个画出来的人 drawn：[{x, z}]），回传 [[cx, cz, 还要画几个, 其中几个在礼拜]]
 // 格子是服务器上一次数的，单独画的人可能已经走进隔壁的格子：原来那格减不到，就从最近的、还有剩的格子减。
-// 所以"单独画的 + 人群"一定不超过真实人数（宁可少画，不多画一个人；殿里的人不在格子里，调用的人不要放进 drawn）
-export function crowdLeft(cells, drawn, s) {
+// 所以"单独画的 + 人群"不超过上一次数的人数（殿里的人不在格子里，调用的人不要放进 drawn）。
+// budget：现在最多还能画几个（浏览器用最新的全寺人数 − 殿里的人数 − 单独画的人）。格子最多 2 秒前的，人数是马上更新的：
+// 有人离开了、格子还没更新，就照比例把每格减少到 budget 以内，单独画的 + 人群不会超过此刻真实的人数（#158 ChatGPT）
+export function crowdLeft(cells, drawn, s, budget = Infinity) {
   const left = new Map();
   for (const [k, c] of cells) left.set(k, [c[0], c[1], c[2], c[3]]);
   const miss = [];
@@ -53,8 +55,26 @@ export function crowdLeft(cells, drawn, s) {
     best[2]--;
   }
   const out = [];
-  for (const c of left.values()) if (c[2] > 0) out.push([c[0], c[1], c[2], Math.min(c[3], c[2])]);
-  return out;
+  let total = 0;
+  for (const c of left.values()) if (c[2] > 0) { out.push([c[0], c[1], c[2], c[3]]); total += c[2]; }
+  const b = Math.max(0, Math.floor(budget));
+  if (total > b) { // 照比例减（保留人群的形状），余数给小数部分最大的格子；同样的输入一定同样的结果
+    const f = out.map((c, i) => [i, c[2] * b / total]);
+    let used = 0;
+    for (const [i, v] of f) { out[i][2] = Math.floor(v); used += out[i][2]; }
+    f.sort((x, y) => (y[1] % 1) - (x[1] % 1) || x[0] - y[0]);
+    for (let j = 0; used < b; j++, used++) out[f[j][0]][2]++;
+  }
+  const res = [];
+  for (const c of out) if (c[2] > 0) res.push([c[0], c[1], c[2], Math.min(c[3], c[2])]);
+  return res;
+}
+// 浏览器：现在最多还能画几个人群（全寺在场的人数 − 殿和讲堂里的人数 − 单独画在殿外的人数）；还不知道人数就不限
+export function crowdBudget(count, rc, drawnOutside) {
+  if (typeof count !== 'number') return Infinity;
+  let inside = 0;
+  for (const v of Object.values(rc || {})) if (typeof v === 'number' && v > 0) inside += v;
+  return Math.max(0, count - inside - drawnOutside);
 }
 // 格子里的第 i 个人站哪里（固定的伪随机，同一格的人不会每次换位置）：回传 { x, z, yaw }
 export function crowdSpot(cx, cz, i, s) {
