@@ -86,6 +86,7 @@ const ROUTES = {
   }))),
   '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
   '/scene3d/terrain.js': 'public/scene3d/terrain.js',
+  '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js',
   '/scene3d/effects.js': 'public/scene3d/effects.js',
   '/scene3d/paving.js': 'public/scene3d/paving.js',
   '/scene3d/effects-config.js': 'public/scene3d/effects-config.js',
