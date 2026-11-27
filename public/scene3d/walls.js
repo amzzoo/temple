@@ -18,7 +18,7 @@ export function selectChunks(parts,eye,range,max=24,view=null){
  return parts.map(p=>({p,d:chunkDistance(p,eye)})).filter(({p,d})=>{
   const visible=p.mesh?.visible;
   if(d>range+(visible?4:0))return false;
-  if(!view)return true;
+  if(!view||view.sunShadows)return true;
   return pixels/Math.max(.1,d)>=(visible?1.35:1.9)&&view.frustum.intersectsBox(p.box);
  }).sort((a,b)=>(a.d-(a.p.mesh?.visible ? .8 : 0))-(b.d-(b.p.mesh?.visible ? .8 : 0))).slice(0,max).map(v=>v.p);
 }

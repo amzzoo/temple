@@ -58,16 +58,23 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  assert.equal(requests.size,0);
  surfaces.configure(defaults());
  await settle();
- assert.equal(requests.size,12);
- const photo=new THREE.Texture(),late=new THREE.Texture();
+ assert.equal(requests.size,17);
+ const photo=new THREE.Texture(),rough=new THREE.Texture(),late=new THREE.Texture();
  let released=0;
  photo.addEventListener('dispose',()=>released++);
  late.addEventListener('dispose',()=>released++);
  requests.get('/textures/brick-color.webp').resolve(photo);
  requests.get('/textures/brick-normal.webp').reject(Error('missing image'));
+ requests.get('/textures/brick-rough.webp').resolve(rough);
  await settle();
  assert.equal(brick.map,photo);
- assert.deepEqual(progress.at(-1),{done:2,failed:1});
+ assert.deepEqual(progress.at(-1),{done:3,failed:1,missing:['brick-normal.webp']});
+ assert.equal(brick.roughnessMap,rough);
+ surfaces.configure(normalizeEffects({allMaps:{on:false}}));
+ assert.equal(brick.map,photo);
+ assert.equal(brick.roughnessMap,null);
+ assert.equal(brick.normalMap,null);
+ surfaces.configure(defaults());
  assert.equal(photo.colorSpace,THREE.SRGBColorSpace);
  assert.equal(photo.anisotropy,4);
  assert.ok(brick.normalMap);
@@ -79,6 +86,7 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  requests.get('/textures/stone-color.webp').resolve(late);
  requests.get('/textures/stone-normal.webp').reject(Error('missing image'));
  requests.get('/textures/stone-ao.webp').reject(Error('missing image'));
+ requests.get('/textures/stone-rough.webp').reject(Error('missing image'));
  await settle();
  assert.equal(released,2);
  assert.equal(stone.map,null);
@@ -89,10 +97,11 @@ test('暖灯受附近位置与实际供灯状态限制，日光投影只跟随�
  const scene=new THREE.Scene(),sun=new THREE.DirectionalLight();
  const world={blocks:{lanternA:[[0,0],[2,2]],lanternB:[[20,20],[22,22]]},objects:{lampstand:{x:8,z:0}}};
  const lights=createTempleLights(scene,world,1),options={on:true,strength:1};
- lights.update({x:1,z:1},1,0,options);
+ lights.update({x:1,z:1},1,0,options,true);
  const [light]=scene.children;
  assert.ok(light.isPointLight&&light.intensity>0);
  assert.deepEqual(light.position.toArray(),[1,1.22,1]);
+ assert.equal(light.castShadow,true);
  lights.update({x:8,z:0},0,1,options);
  assert.deepEqual(light.position.toArray(),[8,1.05,0]);
  assert.ok(light.intensity>0);
@@ -104,6 +113,12 @@ test('暖灯受附近位置与实际供灯状态限制，日光投影只跟随�
  assert.equal(sun.castShadow,true);
  assert.deepEqual(sun.position.toArray(),[7,30,10]);
  assert.deepEqual(sun.target.position.toArray(),[7,0,10]);
+ assert.equal(sun.shadow.mapSize.x,1024);
+ const previousMap=new THREE.WebGLRenderTarget(1024,1024);
+ let released=false;previousMap.addEventListener('dispose',()=>released=true);
+ sun.shadow.map=previousMap;
+ shadows.update({x:7,z:10},true,true,2048);
+ assert.ok(released);assert.equal(sun.shadow.map,null);assert.equal(sun.shadow.mapSize.x,2048);
  shadows.update({x:7,z:10},true,false);
  assert.equal(sun.castShadow,false);
 });
@@ -120,6 +135,7 @@ test('砖墙视锥与像素筛选不占用镜头外的预算，保留显示容�
  const frustum={intersectsBox:box=>box===near.box};
  assert.deepEqual(selectChunks(parts,eye,16,24,{frustum,fov:50,screenH:800}),[near]);
  assert.deepEqual(selectChunks(parts,eye,16,24,{frustum,fov:50,screenH:1}),[]);
+ assert.deepEqual(selectChunks(parts,eye,16,24,{frustum,fov:50,screenH:1,sunShadows:true}),selectChunks(parts,eye,16));
 });
 test('外围树林复用实例且始终落在可走区域之外，关闭时释放资源',()=>{
  const core=horizonBounds(WORLD),sites=distantTreeSites(core);
@@ -214,7 +230,12 @@ test('地面防重复（#74）：替换点在 three 的原始着色器里都还�
   assert.equal(u.jsTile.value,0,'强度 0 等于关掉');
   const s=createSurfaces(4),ground=s.material('ground');s.configure(o,false);
   assert.equal(typeof ground.onBeforeCompile,'function');
-  assert.equal(ground.customProgramCacheKey(),'js-ground-tiling-1','开关不重新编译');
+  const cacheKey=ground.customProgramCacheKey();
+  configureTiling(u,normalizeEffects({mipmap:{bias:-2}}));
+  assert.equal(u.jsMipBias.value,-2);
+  configureTiling(u,normalizeEffects({mipmap:{on:false,bias:-2}}));
+  assert.equal(u.jsMipBias.value,0);
+  assert.equal(ground.customProgramCacheKey(),cacheKey,'开关不重新编译');
   // #147 ChatGPT P2：颜色和法线的混合权重只看位置（同一个），远处淡化不被防重复的开关拦住
   const {TILING_GLSL,TILING_MAP}=await import('../public/scene3d/ground-tiling.js');
   const mixLine=TILING_GLSL.split('\n').find((l)=>l.includes('return mix(a,b'));

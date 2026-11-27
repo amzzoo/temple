@@ -13,35 +13,51 @@ import {createFoliageAtlases} from './foliage.js';
 import {PHOTO_COUNT} from './photo-textures.js';
 import {createGeometryStream} from './geometry-stream.js';
 const STORAGE='js_effects_v1';
-export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideColor=0x4a5640,onLoad=()=>{}){
+export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideColor=0x4a5640,onLoad=()=>{},prepareTexture=()=>{}){
  let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE));}catch{}
  const limits=Object.freeze({anisotropy:Math.max(1,maxAnisotropy)});
  const loader=new TextureLoader();
  let options=normalizeEffects(saved,mobile);
  let atlases=null,foliageReady=false,foliageFailed=false,photosStarted=false,paused=false,stream=null;
  let photoProgress={done:0,failed:0},lastWork=-Infinity,waiting='';
+ const uploads=[];
+ let photoEpoch=0,preferUpload=true;
  const status=()=>{
   const geometry=stream?.status();
   return {
    done:Number(foliageReady)+(options.photo.on?photoProgress.done:0)+(geometry?.done??0),
    total:1+(options.photo.on?PHOTO_COUNT:0)+(geometry?.total??0),
    failed:Number(foliageFailed&&options.treeCards.on)+(options.photo.on?photoProgress.failed:0)+(geometry?.failed??0),
-   paused,waiting,pausable:!foliageReady||!photosStarted||geometry?.done<geometry?.total,geometry,
+   paused,waiting,pausable:!foliageReady||(options.photo.on&&photoProgress.done<PHOTO_COUNT)||geometry?.done<geometry?.total,geometry,
+   missing:options.photo.on?photoProgress.missing:undefined,
   };
  };
  const report=()=>onLoad(status());
+ function cancelUploads(){
+  photoEpoch++;
+  for(const {texture,reject} of uploads.splice(0)){
+   texture.dispose();reject(new Error('Texture request superseded'));
+  }
+ }
+ function uploadOne(){
+  const {texture,resolve,reject}=uploads.shift();
+  try{prepareTexture(texture);resolve(texture);}
+  catch(error){texture.dispose();reject(error);}
+ }
  function loadTexture(url){
+  const epoch=photoEpoch;
   return new Promise((resolve,reject)=>{
    let expired=false;
    const timer=setTimeout(()=>{expired=true;reject(new Error('Texture load timed out'));},10000);
    loader.loadAsync(url).then(texture=>{
     clearTimeout(timer);
-    if(expired)texture.dispose();
+    if(expired||epoch!==photoEpoch){texture.dispose();reject(new Error('Texture request superseded'));}
     else resolve(texture);
    },error=>{clearTimeout(timer);reject(error);});
   });
  }
- const surfaces=createSurfaces(limits.anisotropy,loadTexture,progress=>{photoProgress=progress;report();});
+ const surfaces=createSurfaces(limits.anisotropy,loadTexture,progress=>{photoProgress=progress;report();},
+  texture=>new Promise((resolve,reject)=>{uploads.push({texture,resolve,reject});}));
  ground.material.dispose();ground.material=surfaces.material('ground');worldUV(ground.geometry,10);
  let temple;
  function build(glow){
@@ -69,8 +85,10 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
  }
  const api={
   get temple(){return temple;},get options(){return structuredClone(options);}, limits,
-  get lampOptions(){return options.lamps;},get sunShadows(){return options.sunShadows.on;},
-  get loadingPending(){return !paused&&(!photosStarted||stream.busy);},
+  get lampOptions(){return options.lamps;},get lampShadows(){return options.lampShadows.on;},
+  get sunShadows(){return options.sunShadows.on;},get shadowResolution(){return options.sunShadows.resolution;},get clouds(){return options.clouds.on;},
+  get pixelRatio(){return options.dpr.on?options.dpr.pixelRatio:null;},
+  get loadingPending(){return !paused&&(!photosStarted||stream.busy||uploads.length>0);},
   get monkAppearance(){return options.monkSmooth;},get crowdOn(){return options.crowd.on;},get monkModelOn(){return options.monkModel.on;},
   get monkLod(){return options.monkLod;},
   setLoadPaused(on){paused=on;report();},
@@ -81,7 +99,8 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
    lastWork=now;
    if(!foliageReady){foliageReady=true;applyFoliage();}
    else if(!photosStarted){photosStarted=true;surfaces.configure(options);}
-   else stream.tick(view);
+   else if(uploads.length&&(!stream.busy||preferUpload)){uploadOne();preferUpload=false;}
+   else{stream.tick(view);preferUpload=true;}
    report();
   },
   configure(patch){const before=options,next=normalizeEffects(Object.fromEntries(Object.keys(options).map(k=>[k,{...options[k],...patch?.[k]}])),mobile);
@@ -91,6 +110,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
     stream.dispose();temple.dispose();build(glow);
    }
    temple.configure(options);surfaces.configure(options,photosStarted);
+   if(before.photo.on&&!next.photo.on)cancelUploads();
    applyFoliage();report();
    if(JSON.stringify(before.paving)!==JSON.stringify(next.paving))paving.configure(next.paving);
    for(const [k,m]of Object.entries(scatter))if(JSON.stringify(before[k])!==JSON.stringify(next[k]))m.configure(next[k]);
@@ -98,7 +118,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
   },
   reset(){api.configure(normalizeEffects(null,mobile));},
   update(eye,positions,viewer=eye,view=null){temple.update(viewer);walls.update(eye,options.bricks,options.variation.on?options.variation.strength:0,view);for(const m of Object.values(scatter))m.update(eye);contact.update(options.contact,positions);},
-  debug:()=>({options:structuredClone(options),geometry:stream.status(),walls:walls.debug(),scatter:Object.fromEntries(Object.entries(scatter).map(([k,m])=>[k,m.debug()])),contact:contact.debug()}),
-  dispose(){stream.dispose();temple.dispose();walls.dispose();paving.dispose();Object.values(scatter).forEach(m=>m.dispose());contact.dispose();horizon.dispose();atlases?.dispose();surfaces.dispose();},
+  debug:()=>({options:structuredClone(options),geometry:stream.status(),uploads:uploads.length,walls:walls.debug(),scatter:Object.fromEntries(Object.entries(scatter).map(([k,m])=>[k,m.debug()])),contact:contact.debug()}),
+  dispose(){stream.dispose();temple.dispose();walls.dispose();paving.dispose();Object.values(scatter).forEach(m=>m.dispose());contact.dispose();horizon.dispose();atlases?.dispose();surfaces.dispose();cancelUploads();},
  };report();return api;
 }
