@@ -64,7 +64,7 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
     // /health 用：最近一个完整窗口 + 现在的连接数、内存
     report(extra = {}) {
       const m = process.memoryUsage();
-      return { ...(last || { windowSec: 0 }), slowKickedTotal: total.slow, memMB: { rss: +(m.rss / 1048576).toFixed(1), heap: +(m.heapUsed / 1048576).toFixed(1) }, ...extra };
+      return { ...(last || { windowSec: 0 }), slowKickedTotal: total.slow, memMB: { rss: +(m.rss / 1048576).toFixed(1), heap: +(m.heapUsed / 1048576).toFixed(1), external: +(m.external / 1048576).toFixed(1), arrayBuffers: +(m.arrayBuffers / 1048576).toFixed(1) }, ...extra };
     },
     windowMs, // 一个窗口多长（后台的负载历史照它取样，#139）
     roll, // 测试用：立刻结算
