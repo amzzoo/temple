@@ -12,8 +12,26 @@
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "请用 sudo 执行：sudo bash $0 $*"; exit 1; }
-SRC="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$(cd "$(dirname "$0")/.." && pwd -P)"
 CONF=/etc/jingshan.env
+
+# 与 CI 一致：仅发布明确的 Git 提交，绝不从任意工作目录打包。
+command -v git >/dev/null || { echo '安装需要 git 和可信的 Git checkout。' >&2; exit 1; }
+# sudo 安装可能由普通用户 clone；仅对本次命令信任明确的源码目录。
+source_git() { git -c safe.directory="$SRC" -C "$SRC" "$@"; }
+if [ "$(source_git rev-parse --show-toplevel 2>/dev/null)" != "$SRC" ]; then
+  echo '安装需要可信的 Git checkout 根目录（不接受任意解压目录）。' >&2
+  exit 1
+fi
+RELEASE_COMMIT=$(source_git rev-parse --verify 'HEAD^{commit}')
+for script in deploy/setup-ec2.sh deploy/jingshan-deploy.sh; do
+  if ! source_git show "$RELEASE_COMMIT:$script" | cmp -s - "$SRC/$script"; then
+    echo "安装脚本与 Git 提交不一致：$script；请先提交或检出正确版本。" >&2
+    exit 1
+  fi
+done
+source_git cat-file -e "$RELEASE_COMMIT:server/main.js"
+echo "安装来源：$RELEASE_COMMIT（未提交内容不会进入发布包）"
 
 # ---------- 1. 读取并检查设定（先检查完，再动系统） ----------
 DOMAIN="" EMAIL="" CLOUDFLARE="" NODOMAIN="" DEPLOY_KEY=""
@@ -124,7 +142,7 @@ systemctl enable jingshan >/dev/null
 
 # ---------- 6. 安装当前代码（和 GitHub 自动部署走同一条路） ----------
 echo "==> 安装程序"
-tar -C "$SRC" --exclude=.git --exclude=node_modules --exclude=data -cz . | sudo -u deploy -H /usr/local/bin/jingshan-deploy
+source_git archive --format=tar.gz "$RELEASE_COMMIT" | sudo -u deploy -H /usr/local/bin/jingshan-deploy
 
 # ---------- 7. Nginx：网页 + WebSocket、限流、安全头、HTTPS ----------
 echo "==> 设置 Nginx"
