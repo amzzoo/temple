@@ -11,6 +11,7 @@ import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { watchState, watchOn, helloOf, enterOf } from './watch.js';
+import { applyCrowd } from './shared/crowd.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
@@ -64,7 +65,7 @@ renderLoading();
 // ---------- 状态 ----------
 // status: idle（未入寺） connecting live offline demo stopped
 const W = watchState(); // 观礼（#116）：还没真的入寺、连上时要观礼
-const S = { me: null, people: new Map(), offerings: { incense: [], lamp: [] }, beads: { day: '', total: 0 }, offset: 0, status: 'idle' };
+const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, beads: { day: '', total: 0 }, offset: 0, status: 'idle' };
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
 const DEMO = qp.has('demo') || framed;
 const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
@@ -536,6 +537,7 @@ function handle(m) {
     case 'snapshot': {
       setCfg(m.cfg && typeof m.cfg === 'object' ? m.cfg : {});
       S.rc = m.rc && typeof m.rc === 'object' ? m.rc : {}; // 每个区域（殿、讲堂）里有几个人（#75）
+      S.crowd = { s: m.crowd?.s || 2, cells: applyCrowd(new Map(), Array.isArray(m.crowd?.c) ? m.crowd.c : []) }; // 远处人群（#116）：完整的一份，之后只收变化
       // 服务器的院落数和画面用的地图不一样（例如后台改了、服务重启）：重新载入一次，换成新的地图。同一个值只重载一次，不会一直重载
       if (Number.isInteger(CFG.courts) && CFG.courts !== WORLD.courts) {
         // 记下"这个值已经重载过"：sessionStorage 不能用（浏览器关了存储）就记在网址的 # 上，照样只重载一次（#97 Codex）
@@ -565,6 +567,7 @@ function handle(m) {
     }
     case 'ev': ev(m); break;
     case 'count': S.count = m.n | 0; updOnline(); break;
+    case 'crowd': if (m.full) S.crowd.cells.clear(); S.crowd.s = m.s || S.crowd.s; applyCrowd(S.crowd.cells, Array.isArray(m.c) ? m.c : []); S.crowd.v = (S.crowd.v | 0) + 1; break; // 远处人群：有变化的格子（#116）
     case 'cfg': if (m.cfg && typeof m.cfg === 'object') setCfg({ ...CFG, ...m.cfg }); break; // 后台改了马上生效的设定（#139，例如冷却、鞠躬距离）：在寺里的人马上换上
     case 'watch': S.free = m.free | 0; if (S.status === 'watch') watchBanner(); break; // 观礼中：有没有空位（#116）
     case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
