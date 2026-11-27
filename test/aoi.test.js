@@ -1,0 +1,221 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+import { Interest } from '../server/interest.js';
+import { createAoi } from '../server/aoi.js';
+import { NEAR, WORLD } from '../shared/rules.js';
+
+const OPTS = { k: NEAR.k, exit: NEAR.exit, max: NEAR.max, cell: NEAR.cell, core: NEAR.core, stayX: NEAR.stayX, stayM: NEAR.stayM, regions: WORLD.regions, doorM: NEAR.doorM };
+const sorted = (s) => [...s].sort();
+
+// 假的 worker：和 server/aoi-worker.js 做一样的事，但什么时候回由测试决定（deliver），可以模拟回得慢、出错、卡住
+function fakeWorker(opts) {
+  const it = new Interest(structuredClone(opts)), on = {}, queue = [];
+  return {
+    it, queue, terminated: false,
+    on(ev, f) { on[ev] = f; },
+    postMessage(msg) {
+      const m = structuredClone(msg); // 和真的一样：送过去的是复本
+      queue.push(() => { it.replay(m.ops); const s0 = it.stats.skipped; const diffs = m.viewers.length ? it.update(m.viewers, m.now) : []; return structuredClone({ seq: m.seq, diffs, n: m.viewers.length, skipped: it.stats.skipped - s0, ms: 0 }); });
+    },
+    deliver(n = Infinity) { while (n-- > 0 && queue.length && !this.terminated) on.message(queue.shift()()); },
+    emit(ev, x) { on[ev]?.(x); },
+    terminate() { this.terminated = true; },
+  };
+}
+
+// 模拟寺里的人：走动、进来（hello）、离开、断线、鞠躬，每 100 毫秒重算一批。main.js 怎么用 Interest，这里就怎么用
+function sim(seed, run) {
+  let s = seed; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const hall = WORLD.zones.hall;
+  const spot = () => (R() < 0.5 ? { x: hall.x0 + R() * (hall.x1 - hall.x0), z: hall.z0 + R() * (hall.z1 - hall.z0) } : { x: -35 + R() * 70, z: -40 + R() * 120 });
+  const pos = new Map(), viewers = new Set(), slot = new Map(); let n = 0;
+  return {
+    pos, viewers, R,
+    step(t, sides) { // sides：[{ it, refresh(vs, now) }]，每一边做一样的事
+      const now = t * 100, ids = [...pos.keys()];
+      for (const id of ids) if (R() < 0.15) { const p = pos.get(id); pos.set(id, { x: p.x + (R() - 0.5) * 4, z: p.z + (R() - 0.5) * 4 }); }
+      for (let h = 0; h < (t < 5 ? 40 : 2); h++) { // 有人进来：先放进索引，名单直接在主线程算（hello）
+        const id = 'p' + n++, at = spot(); pos.set(id, at); viewers.add(id); slot.set(id, n % 5);
+        for (const x of sides) { x.it.place(id, at, true); x.it.update([id], now); }
+      }
+      if (t % 4 === 1 && ids.length) { const id = ids[Math.floor(R() * ids.length)]; if (pos.has(id)) { pos.delete(id); viewers.delete(id); for (const x of sides) x.it.forget(id); } } // 离开
+      if (t % 5 === 2 && ids.length) { const id = ids[Math.floor(R() * ids.length)]; if (viewers.has(id)) { viewers.delete(id); for (const x of sides) x.it.stopViewing(id); } } // 断线，人还在
+      if (t % 6 === 3) for (let i = 0; i < 30; i++) { const a = ids[Math.floor(R() * ids.length)], b = ids[Math.floor(R() * ids.length)]; if (pos.has(a) && viewers.has(b)) for (const x of sides) x.it.force(b, a, now + 800); } // 鞠躬
+      const vs = [...viewers].filter((v) => slot.get(v) === t % 5);
+      for (const x of sides) { x.it.index(new Map(pos)); x.refresh(vs, now); }
+      run?.(t);
+    },
+  };
+}
+const honest = (it, pos) => { for (const [v, set] of it.sets) for (const id of set) { assert.ok(pos.has(id), `${v} 的名单里有已经离开的 ${id}`); assert.ok(it.audience(id).has(v), '反向索引一致'); } };
+
+test('worker 马上回：每一轮的名单和只在主线程算完全一样', () => {
+  const main = new Interest(OPTS), ref = new Interest(OPTS); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), onDiffs: () => {} });
+  aoi.start(); assert.ok(aoi.usingWorker);
+  const S = sim(11);
+  for (let t = 0; t < 40; t++) {
+    S.step(t, [{ it: main, refresh: (vs, now) => { aoi.refresh(vs, now); w.deliver(); } }, { it: ref, refresh: (vs, now) => ref.update(vs, now) }]);
+    for (const v of S.viewers) assert.deepEqual(sorted(main.visible(v)), sorted(ref.visible(v)), `第 ${t} 次、${v}`);
+    honest(main, S.pos);
+  }
+  assert.ok(aoi.usingWorker && aoi.stats.sent >= 40);
+});
+
+test('worker 回得慢（晚 0–3 批才回）：主线程的名单只有真实的人；都送完以后两边的名单一模一样', () => {
+  const main = new Interest(OPTS); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), alive: (v) => S.viewers.has(v), onDiffs: (diffs) => { for (const d of diffs) for (const id of d.enter) assert.ok(S.pos.has(id), `送出 join 的 ${id} 要还在寺里`); } });
+  aoi.start();
+  const S = sim(29);
+  for (let t = 0; t < 80; t++) {
+    S.step(t, [{ it: main, refresh: (vs, now) => aoi.refresh(vs, now) }]);
+    if (S.R() < 0.4) w.deliver(1 + Math.floor(S.R() * 2));
+    honest(main, S.pos);
+  }
+  w.deliver(); aoi.refresh([], 99_000); w.deliver(); // 送完剩下的操作
+  assert.equal(main.ops.length, 0);
+  for (const v of new Set([...main.sets.keys(), ...w.it.sets.keys()])) assert.deepEqual(sorted(main.visible(v)), sorted(w.it.visible(v)), `${v} 两边要一样`);
+  for (const id of new Set([...main.watchers.keys(), ...w.it.watchers.keys()])) assert.deepEqual(sorted(main.audience(id)), sorted(w.it.audience(id)));
+  assert.ok(aoi.stats.dropped > 0, `有结果因为观看者断线、离开、重新 hello 而不用（${aoi.stats.dropped}）`);
+});
+
+test('结果还在路上时有人向你鞠躬（续 pin）：副本要把你移掉的这个人，主线程不移除、副本加回来；pin 期间一直看得到（#129 Codex P2）', () => {
+  const main = new Interest(OPTS); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), onDiffs: () => {} });
+  aoi.start();
+  const pos = new Map([['v', { x: 0, z: 0 }], ['a', { x: 1, z: 0 }]]);
+  for (let i = 0; i < 70; i++) pos.set('n' + i, { x: 2 + (i % 10) * 0.3, z: 1 + Math.floor(i / 10) * 0.3 }); // v 身边挤满人
+  main.index(new Map(pos)); main.place('v', pos.get('v')); main.update(['v'], 0);
+  aoi.refresh(['v'], 0); w.deliver();
+  assert.ok(main.visible('v').has('a') && w.it.visible('v').has('a'));
+  pos.set('a', { x: 60, z: 0 }); // a 走远：这一批副本会把他移出 v 的名单
+  main.index(new Map(pos)); aoi.refresh(['v'], 100);
+  main.force('v', 'a', 5000); // 结果回来之前，a 向 v 鞠躬：主线程还看得到他，只续 pin
+  w.deliver();
+  assert.ok(main.visible('v').has('a'), '主线程：刚向你鞠躬的人不移除');
+  for (let t = 2; t < 10; t++) { main.index(new Map(pos)); aoi.refresh(['v'], t * 100); w.deliver(); } // 位置都不动：增量可能跳过
+  assert.ok(main.visible('v').has('a') && w.it.visible('v').has('a'), 'pin 期间两边都看得到');
+  assert.deepEqual(sorted(main.visible('v')), sorted(w.it.visible('v')));
+  main.index(new Map(pos)); aoi.refresh(['v'], 6000); w.deliver(); // pin 到期：照距离
+  assert.ok(!main.visible('v').has('a') && !w.it.visible('v').has('a'));
+});
+
+test('结果在路上时鞠躬把名单加满：回来的 enter 不让名单超过 max，副本跟着主线程的名单（#129 窗口 1）', () => {
+  const opts = { k: 3, exit: 3, max: 4, cell: 2, core: 1, stayX: 0, stayM: 0 };
+  const main = new Interest(opts); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(opts)), onDiffs: () => {} });
+  aoi.start();
+  const pos = new Map([['v', { x: 0, z: 0 }], ['n0', { x: 1, z: 0 }], ['n1', { x: 2, z: 0 }]]);
+  main.index(new Map(pos)); main.place('v', pos.get('v')); main.update(['v'], 0);
+  aoi.refresh(['v'], 0); w.deliver();
+  assert.deepEqual(sorted(main.visible('v')), ['n0', 'n1']);
+  pos.set('n3', { x: 0.5, z: 0 }); pos.set('b1', { x: 40, z: 0 }); pos.set('b2', { x: 50, z: 0 }); // 新来一个很近的人（这一批副本会让他进 v 的名单）和两个远处的人
+  main.index(new Map(pos)); aoi.refresh(['v'], 100);
+  main.force('v', 'b1', 5000); main.force('v', 'b2', 5000); // 结果回来之前两个人向 v 鞠躬：名单 2 + 2 = max
+  assert.equal(main.visible('v').size, 4);
+  w.deliver();
+  assert.ok(main.visible('v').size <= opts.max, `名单 ${main.visible('v').size} 人，不超过 max`);
+  assert.ok(main.visible('v').has('b1') && main.visible('v').has('b2'), '鞠躬的人照样看得到');
+  for (let t = 2; t < 6; t++) { main.index(new Map(pos)); aoi.refresh(['v'], t * 100); w.deliver(); assert.ok(main.visible('v').size <= opts.max); }
+  assert.deepEqual(sorted(main.visible('v')), sorted(w.it.visible('v')), '两边一样');
+  for (const id of new Set([...main.watchers.keys(), ...w.it.watchers.keys()])) assert.deepEqual(sorted(main.audience(id)), sorted(w.it.audience(id)));
+});
+
+test('worker 出错：停掉它，改在主线程算，排着的那批也照算；名单只有真实的人', () => {
+  const main = new Interest(OPTS); let w, failed = null, got = 0;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), alive: (v) => S.viewers.has(v), onDiffs: (d) => { got += d.length; }, onFail: (e) => { failed = e.message; } });
+  aoi.start();
+  const S = sim(5);
+  for (let t = 0; t < 10; t++) { S.step(t, [{ it: main, refresh: (vs, now) => aoi.refresh(vs, now) }]); if (t % 3 === 0) w.deliver(1); }
+  w.emit('error', new Error('炸了'));
+  assert.equal(failed, '炸了'); assert.ok(w.terminated); assert.equal(aoi.usingWorker, false); assert.equal(main.ops, null);
+  for (let t = 10; t < 20; t++) { const g0 = got; S.step(t, [{ it: main, refresh: (vs, now) => aoi.refresh(vs, now) }]); assert.ok(got >= g0); honest(main, S.pos); }
+  const all = [...S.viewers]; aoi.refresh(all, 30_000); let again = null;
+  const aoi2 = createAoi({ interest: main, onDiffs: (d) => { again = d; } }); aoi2.refresh(all, 30_000);
+  assert.deepEqual(again, [], '主线程算到稳定：再算一次没有变化');
+  // 退出也一样
+  const m2 = new Interest(OPTS); let w2, f2 = null; const a2 = createAoi({ interest: m2, spawn: () => (w2 = fakeWorker(OPTS)), onDiffs: () => {}, onFail: (e) => { f2 = e.message; } });
+  a2.start(); w2.emit('exit', 1); assert.match(f2, /退出/); assert.equal(a2.usingWorker, false);
+});
+
+test('worker 卡住（timeoutMs 内没回）：停掉它，这一批改在主线程算；spawn 失败就一开始在主线程算', () => {
+  let clock = 0, w, failed = null, local = 0;
+  const main = new Interest(OPTS);
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), timeoutMs: 2000, clock: () => clock, onDiffs: (d, info) => { if (info.workerMs === undefined) local++; }, onFail: (e) => { failed = e.message; } });
+  aoi.start();
+  main.index(new Map([['a', { x: 0, z: 0 }], ['b', { x: 1, z: 0 }]])); main.place('a', { x: 0, z: 0 }); main.update(['a']);
+  aoi.refresh(['a'], 0); clock = 1500; aoi.refresh(['a'], 1500);
+  assert.equal(failed, null, '还没超时：排着等');
+  clock = 2600; aoi.refresh(['a'], 2600);
+  assert.match(failed, /没有回/); assert.ok(w.terminated); assert.equal(aoi.usingWorker, false);
+  assert.ok(local >= 1, '超时的那一批（和排着的）在主线程算');
+  w.deliver(); // 停掉以后才回来的结果：不用
+  const m3 = new Interest(OPTS); let f3 = null;
+  const a3 = createAoi({ interest: m3, spawn: () => { throw new Error('没有 worker'); }, onDiffs: () => {}, onFail: (e) => { f3 = e.message; } });
+  a3.start(); assert.equal(f3, '没有 worker'); assert.equal(a3.usingWorker, false); assert.equal(m3.ops, null);
+});
+
+test('真的 worker（server/aoi-worker.js）：每一轮的名单和只在主线程算完全一样', async () => {
+  const main = new Interest(OPTS), ref = new Interest(OPTS); let resolve = null;
+  const aoi = createAoi({ interest: main, spawn: () => new Worker(new URL('../server/aoi-worker.js', import.meta.url), { workerData: OPTS }), onDiffs: () => resolve?.() });
+  aoi.start();
+  try {
+    const S = sim(17);
+    for (let t = 0; t < 25; t++) {
+      let wait = null;
+      S.step(t, [{ it: main, refresh: (vs, now) => { wait = new Promise((r) => { resolve = r; }); aoi.refresh(vs, now); } }, { it: ref, refresh: (vs, now) => ref.update(vs, now) }]);
+      await wait; resolve = null;
+      assert.ok(aoi.usingWorker, `第 ${t} 次还在用 worker（${aoi.stats.fallback}）`);
+      for (const v of S.viewers) assert.deepEqual(sorted(main.visible(v)), sorted(ref.visible(v)), `第 ${t} 次、${v}`);
+    }
+  } finally { aoi.stop(); }
+});
+
+// ---------- 名单外两层（#137）也在 worker 上算 ----------
+const OPTS3 = { ...OPTS, far: 120, farMs: 300, dist: [[30, 0.5], [60, 0.2]], distRest: 0.05, distMs: 700, distMax: 60 };
+const layersOf = (it, v) => [0, 1, 2].map((l) => sorted(it.layers[l].get(v) || []));
+const honest3 = (it, pos) => { for (const l of [0, 1, 2]) for (const [v, set] of it.layers[l]) for (const id of set) { assert.ok(pos.has(id), `${v} 第 ${l} 层有已经离开的 ${id}`); assert.ok(it.audienceOf(l, id).has(v), '反向索引一致'); } };
+
+test('名单外两层：worker 马上回时，三层每一轮都和只在主线程算完全一样（#137）', () => {
+  const main = new Interest(OPTS3), ref = new Interest(OPTS3); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS3)), onDiffs: () => {} });
+  aoi.start();
+  const S = sim(13);
+  for (let t = 0; t < 30; t++) {
+    S.step(t, [{ it: main, refresh: (vs, now) => { aoi.refresh(vs, now); w.deliver(); } }, { it: ref, refresh: (vs, now) => ref.update(vs, now) }]);
+    for (const v of S.viewers) assert.deepEqual(layersOf(main, v), layersOf(ref, v), `第 ${t} 次、${v}`);
+    honest3(main, S.pos);
+  }
+  assert.ok([...S.viewers].some((v) => main.layers[1].get(v)?.size) && [...S.viewers].some((v) => main.layers[2].get(v)?.size), '远处、更远确实有人（这项测试真的测到名单外两层）');
+});
+
+test('名单外两层：worker 回得慢时三层都只有真实的人；都送完以后三层一模一样（#137）', () => {
+  const main = new Interest(OPTS3); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS3)), alive: (v) => S.viewers.has(v), onDiffs: (diffs) => { for (const d of diffs) for (const id of d.enter) assert.ok(S.pos.has(id)); } });
+  aoi.start();
+  const S = sim(37);
+  for (let t = 0; t < 60; t++) {
+    S.step(t, [{ it: main, refresh: (vs, now) => aoi.refresh(vs, now) }]);
+    if (S.R() < 0.4) w.deliver(1 + Math.floor(S.R() * 2));
+    honest3(main, S.pos);
+  }
+  w.deliver(); aoi.refresh([], 99_000); w.deliver();
+  for (const l of [0, 1, 2]) for (const v of new Set([...main.layers[l].keys(), ...w.it.layers[l].keys()])) assert.deepEqual(sorted(main.layers[l].get(v) || []), sorted(w.it.layers[l].get(v) || []), `第 ${l} 层、${v}`);
+});
+
+test('名单外两层：真的 worker，三层每一轮都和只在主线程算一样（#137）', async () => {
+  const main = new Interest(OPTS3), ref = new Interest(OPTS3); let resolve = null;
+  const aoi = createAoi({ interest: main, spawn: () => new Worker(new URL('../server/aoi-worker.js', import.meta.url), { workerData: OPTS3 }), onDiffs: () => resolve?.() });
+  aoi.start();
+  try {
+    const S = sim(19);
+    for (let t = 0; t < 15; t++) {
+      let wait = null;
+      S.step(t, [{ it: main, refresh: (vs, now) => { wait = new Promise((r) => { resolve = r; }); aoi.refresh(vs, now); } }, { it: ref, refresh: (vs, now) => ref.update(vs, now) }]);
+      await wait; resolve = null;
+      assert.ok(aoi.usingWorker, aoi.stats.fallback);
+      for (const v of S.viewers) assert.deepEqual(layersOf(main, v), layersOf(ref, v), `第 ${t} 次、${v}`);
+    }
+  } finally { aoi.stop(); }
+});

@@ -53,6 +53,12 @@ test('线上格式：测试向量（服务器、浏览器、压测程序共用 s
   // join：类型 2、id、seat 300、color 5、n 1234、旗标（静坐 1 + 暂离 2）、x z dx dz
   const p = { id: 'ab', seat: 300, color: 5, n: 1234, sitting: true, away: true, x: 0.01, z: -0.01, dx: 10, dz: -10.5 };
   assert.equal(hex(record({ t: 'ev', a: 'join', p })), '0202' + '6162' + '012c' + '05' + '04d2' + '03' + '00000001' + 'ffffffff' + '000003e8' + 'fffffbe6');
+  // join 带层（#137）：层 2 放在旗标的第 2、3 位（3 | 2 << 2 = 0b1011）
+  assert.equal(hex(record({ t: 'ev', a: 'join', p, l: 2 })), '0202' + '6162' + '012c' + '05' + '04d2' + '0b' + '00000001' + 'ffffffff' + '000003e8' + 'fffffbe6');
+  // tier：类型 5、id、层
+  assert.equal(hex(record({ t: 'ev', a: 'tier', id: 'ab', l: 1 })), '0502' + '6162' + '01');
+  for (const o of [{ t: 'ev', a: 'join', p, l: 1 }, { t: 'ev', a: 'tier', id: 'ab', l: 0 }]) assert.deepEqual(decode(record(o)), [o], '拆开后一样');
+  assert.equal(record({ t: 'ev', a: 'join', p, l: 0 })[0], REC.JSON, '近处的 join 不写 l；写了 0 就照 JSON 发（意思不变）');
   // JSON：类型 0、u32 长度、UTF-8
   assert.equal(hex(jsonRecord('{"t":"pong"}')), '00' + '0000000c' + Buffer.from('{"t":"pong"}').toString('hex'));
   assert.equal(REC.MOVE, 1);
