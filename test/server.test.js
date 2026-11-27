@@ -230,7 +230,8 @@ test('名单外的远处一圈（#137）：join 带 l = 1，看不到他的动�
     await sleep(150);
     assert.equal(a.msgs.slice(n0).filter((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sc.you).length, 0, '远处的人的动作不送');
     c.send({ t: 'move', x: 3, z: 12 });
-    const mv = await a.next((m) => m.t === 'ev' && m.a === 'move' && m.id === sc.you, 2000);
+    // 只认新的目的地：换层时（sendTier）补发的 move 是旧位置，next() 会先翻已收到的消息
+    const mv = await a.next((m) => m.t === 'ev' && m.a === 'move' && m.id === sc.you && m.x === 3 && m.z === 12, 2000);
     assert.deepEqual([mv.x, mv.z], [3, 12], '位置照样送到（每 farMs 一次，最新的目的地）');
     assert.equal(s.room.presentCount(), 3, '人数照样是全寺真的');
     c.ws.close(); // 断线：远处的观看者也马上知道（暂离）
