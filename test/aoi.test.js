@@ -101,6 +101,27 @@ test('结果还在路上时有人向你鞠躬（续 pin）：副本要把你移�
   assert.ok(!main.visible('v').has('a') && !w.it.visible('v').has('a'));
 });
 
+test('结果在路上时鞠躬把名单加满：回来的 enter 不让名单超过 max，副本跟着主线程的名单（#129 窗口 1）', () => {
+  const opts = { k: 3, exit: 3, max: 4, cell: 2, core: 1, stayX: 0, stayM: 0 };
+  const main = new Interest(opts); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(opts)), onDiffs: () => {} });
+  aoi.start();
+  const pos = new Map([['v', { x: 0, z: 0 }], ['n0', { x: 1, z: 0 }], ['n1', { x: 2, z: 0 }]]);
+  main.index(new Map(pos)); main.place('v', pos.get('v')); main.update(['v'], 0);
+  aoi.refresh(['v'], 0); w.deliver();
+  assert.deepEqual(sorted(main.visible('v')), ['n0', 'n1']);
+  pos.set('n3', { x: 0.5, z: 0 }); pos.set('b1', { x: 40, z: 0 }); pos.set('b2', { x: 50, z: 0 }); // 新来一个很近的人（这一批副本会让他进 v 的名单）和两个远处的人
+  main.index(new Map(pos)); aoi.refresh(['v'], 100);
+  main.force('v', 'b1', 5000); main.force('v', 'b2', 5000); // 结果回来之前两个人向 v 鞠躬：名单 2 + 2 = max
+  assert.equal(main.visible('v').size, 4);
+  w.deliver();
+  assert.ok(main.visible('v').size <= opts.max, `名单 ${main.visible('v').size} 人，不超过 max`);
+  assert.ok(main.visible('v').has('b1') && main.visible('v').has('b2'), '鞠躬的人照样看得到');
+  for (let t = 2; t < 6; t++) { main.index(new Map(pos)); aoi.refresh(['v'], t * 100); w.deliver(); assert.ok(main.visible('v').size <= opts.max); }
+  assert.deepEqual(sorted(main.visible('v')), sorted(w.it.visible('v')), '两边一样');
+  for (const id of new Set([...main.watchers.keys(), ...w.it.watchers.keys()])) assert.deepEqual(sorted(main.audience(id)), sorted(w.it.audience(id)));
+});
+
 test('worker 出错：停掉它，改在主线程算，排着的那批也照算；名单只有真实的人', () => {
   const main = new Interest(OPTS); let w, failed = null, got = 0;
   const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), alive: (v) => S.viewers.has(v), onDiffs: (d) => { got += d.length; }, onFail: (e) => { failed = e.message; } });

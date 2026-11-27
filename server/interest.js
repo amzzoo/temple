@@ -347,7 +347,12 @@ export class Interest {
     let s = this.sets.get(v); if (!s) this.sets.set(v, (s = new Set()));
     const en = [], ex = [];
     for (const id of exit) if (!keep(id) && s.delete(id)) { this.watch(id, v, false); ex.push(id); }
-    for (const id of enter) if (!s.has(id) && !skip(id)) { s.add(id); this.watch(id, v, true); en.push(id); }
+    let full = false;
+    for (const id of enter) if (!s.has(id) && !skip(id)) {
+      if (s.size >= this.max) { full = true; continue; } // 结果在路上时鞠躬（pin）已经把名单加到 max：不超过 max（#129 窗口 1）
+      s.add(id); this.watch(id, v, true); en.push(id);
+    }
+    if (full && this.ops) { const pm = this.pins.get(v); this.ops.push(['r', v, [...s], pm ? [...pm] : []]); } // 少加的人副本也不留：照主线程的名单，两边一样
     return { enter: en, exit: ex };
   }
 }
