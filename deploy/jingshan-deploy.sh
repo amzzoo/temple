@@ -56,8 +56,84 @@ trap 'exit 143' TERM
 # mktemp 默认 0700，服务由另一个用户运行，需要可读的发布目录。
 chmod 755 "$NEW"
 
-# 最多读 50 MB；压缩包/解压空间预算另行处理。
-head -c 52428800 | tar -xz -C "$NEW" --no-same-owner --no-same-permissions
+# 完整读取并限制压缩包、解压大小和可用磁盘空间。
+command -v python3 >/dev/null || { echo "部署需要 python3" >&2; exit 1; }
+python3 -c 'import gzip
+import os
+import shutil
+import sys
+import tarfile
+import tempfile
+from pathlib import Path, PurePosixPath
+
+root = Path(sys.argv[1])
+MIB = 1024 * 1024
+PACK_MAX = 128 * MIB
+TAR_MAX = 512 * MIB
+RESERVE = 256 * MIB
+ENTRY_MAX = 20000
+
+
+def space(n=0):
+    if shutil.disk_usage(root).free < RESERVE + n:
+        raise ValueError('\''磁盘剩余空间不足（保留 256 MiB）'\'')
+
+
+def bounded_copy(src, dst, limit, label):
+    total = 0
+    while True:
+        chunk = src.read(min(MIB, limit - total + 1))
+        if not chunk:
+            return
+        total += len(chunk)
+        if total > limit:
+            raise ValueError(f'\''{label}超过 {limit // MIB} MiB'\'')
+        space(len(chunk))
+        dst.write(chunk)
+
+
+try:
+    # 临时文件与发布目录同盘，关闭时删除；完整读取而不是静默截断。
+    with tempfile.TemporaryFile(dir=root) as packed, tempfile.TemporaryFile(dir=root) as raw:
+        bounded_copy(sys.stdin.buffer, packed, PACK_MAX, '\''压缩包'\'')
+        packed.seek(0)
+        with gzip.GzipFile(fileobj=packed) as gz:
+            bounded_copy(gz, raw, TAR_MAX, '\''解压后的 tar'\'')
+        raw.seek(0)
+        count = total = 0
+        with tarfile.open(fileobj=raw, mode='\''r:'\'') as archive:
+            for member in archive:
+                count += 1
+                if count > ENTRY_MAX:
+                    raise ValueError('\''归档条目过多'\'')
+                name = PurePosixPath(member.name)
+                if name.is_absolute() or '\''..'\'' in name.parts:
+                    raise ValueError('\''不安全的归档路径'\'')
+                target = root.joinpath(*name.parts)
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or member.sparse is not None or target == root or member.size < 0:
+                    raise ValueError('\''只接受普通文件和目录，不接受链接、稀疏文件或特殊文件'\'')
+                total += member.size
+                if total > TAR_MAX:
+                    raise ValueError('\''文件总大小超过解压预算'\'')
+                space(member.size)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.extractfile(member) as src, target.open('\''xb'\'') as dst:
+                    bounded_copy(src, dst, member.size, '\''文件'\'')
+                if target.stat().st_size != member.size:
+                    raise ValueError('\''归档文件不完整'\'')
+                target.chmod(0o755 if member.mode & 0o111 else 0o644)
+            # tarfile 可能把坏 header 当结束；必须确有两个零块。
+            raw.seek(archive.offset)
+            if raw.read(1024) != bytes(1024):
+                raise ValueError('\''tar 结束标记缺失或无效'\'')
+    space()
+except (OSError, ValueError, EOFError, tarfile.TarError) as exc:
+    print(f'\''部署包拒绝：{exc}'\'', file=sys.stderr)
+    sys.exit(1)
+' "$NEW"
 if [ ! -f "$NEW/server/main.js" ]; then echo "代码包不完整，取消部署"; exit 1; fi
 
 cd "$NEW"
