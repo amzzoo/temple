@@ -183,6 +183,7 @@ export class Room {
     this.actions = actions;  // 动作表（冷却、寿命、位置数、鞠躬距离）：默认是规则表 ACTIONS；后台设定（#20）可以改
     this.rand = rand;
     this.people = new Map();   // id -> person（含断线但还在宽限期内的人）
+    this.present = 0;          // 在线的人数（p.online 为真的）：只在 join / disconnect / remove 改 online 时跟着改（#72），presentCount 不用每次扫一遍
     this.byToken = new Map();  // token -> id
     this.offerings = {};       // 'incense' | 'lamp' ... -> [{ id, slot, at, by, ttl }]（ttl：供上那一刻的寿命，后台之后再改也不影响已经供上的）
     for (const [a, r] of Object.entries(this.actions)) if (r.kind === 'offering') this.offerings[a] = [];
@@ -208,7 +209,7 @@ export class Room {
     if (this.now() - k.t0 >= this.actions[k.a].dur) { p.act = null; return null; }
     return k;
   }
-  presentCount() { let n = 0; for (const p of this.people.values()) if (p.online) n++; return n; }
+  presentCount() { return this.present; }
   where(id, t = this.now()) { const p = this.people.get(id); return p ? posAt(p, t) : null; }
 
   // 名字编号：在寺中不重复
@@ -259,6 +260,7 @@ export class Room {
     const known = this.byToken.get(token);
     if (known) {
       const p = this.people.get(known);
+      if (!p.online) this.present++; // 已经在线的同一个 token 再 hello：人数不变
       p.online = true; p.away = false; p.leftAt = 0;
       return { person: p, resumed: true, events: [this.stateEv(p)] };
     }
@@ -273,7 +275,7 @@ export class Room {
       sitting: false, away: false, online: true, leftAt: 0,
       last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
     };
-    this.people.set(id, p);
+    this.people.set(id, p); this.present++;
     this.byToken.set(token, id);
     return { person: p, resumed: false, events: [{ t: 'ev', a: 'join', p: this.pub(p) }] };
   }
@@ -282,7 +284,7 @@ export class Room {
   disconnect(id) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [] };
-    p.online = false; p.leftAt = this.now();
+    p.online = false; p.leftAt = this.now(); this.present--;
     return { events: [this.stateEv(p)] };
   }
 
@@ -290,6 +292,7 @@ export class Room {
   remove(id) {
     const p = this.people.get(id);
     if (!p) return { events: [] };
+    if (p.online) this.present--;
     this.people.delete(id); this.byToken.delete(p.token);
     return { events: [{ t: 'ev', a: 'leave', id }] };
   }

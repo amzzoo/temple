@@ -431,6 +431,7 @@ async function main() {
     console.log([
       `${Math.round((now - start) / 1000)}s ${phase} 在线 ${online}`,
       h ? `CPU ${h.cpuPct}%  内存 ${h.memMB?.rss} MB  事件循环 p50 ${h.loopMs?.p50} / p99 ${h.loopMs?.p99} / max ${h.loopMs?.max} ms  收 ${h.msgsInPerSec}/s  发 ${h.msgsOutPerSec}/s（${h.framesOutPerSec} 帧）  ${(h.bytesOutPerSec / 1024).toFixed(1)} KB/s  名单重算 平均 ${h.near?.avgMs} / 最长 ${h.near?.maxMs} ms、join+leave ${h.near?.msgsPerSec}/s、增量跳过 ${h.near?.skippedPct}%  在场 ${h.present}  太慢被断 ${h.slowKickedTotal}` : '（取不到 /health）',
+      h?.aoi ? `名单在 ${h.aoi.on}${h.aoi.fallbacks ? `（回退 ${h.aoi.fallbacks} 次、重开 ${h.aoi.restarts} 次，最近：${h.aoi.fallback}）` : ''}` : '', // #72 第十六次：worker 回退要一眼看得到
       `每人下行 ${(perPerson / 1024).toFixed(2)} KB/s${watching ? '（含观礼的人收到的，除以寺里的人数）' : ''}`,
       (() => { const n = [0, 0, 0]; let k = 0; for (const b of bots) { if (!b.ready) continue; k++; for (const [id, p] of b.people) if (id !== b.me) n[p.l || 0]++; } return `看得到（每人平均）近 ${(n[0] / Math.max(1, k)).toFixed(1)} / 远 ${(n[1] / Math.max(1, k)).toFixed(1)} / 更远 ${(n[2] / Math.max(1, k)).toFixed(1)} 人`; })(), // #137：三层各几个
       h?.kinds ? `按类型（每人）${Object.entries(h.kinds).slice(0, 6).map(([k, v]) => `${k} ${(v.bytesPerSec / 1024 / Math.max(1, online)).toFixed(2)}`).join(' ')} KB/s；估计线上 ${(h.wireEstBytesPerSec / 1024 / Math.max(1, online)).toFixed(2)} KB/s` : '',
