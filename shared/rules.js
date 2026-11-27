@@ -68,7 +68,7 @@ export const UI_ONLY = {
 // doorM：殿、讲堂的门里门外几米内的人互相看得到（区域化，#75）
 // 名单外两层（#137）：far 远处排到第几名（0 = 关掉），每 farMs 重算、发一次位置；更远的人按距离稳定抽样（dist1M 米内 dist1Pct%、
 //   dist2M 米内 dist2Pct%、再远 dist3Pct%，最多 distMax 人），每 distMs 重算、发一次位置。都只发位置和状态，不发动作；都是后台设定 near.*
-// 默认值照 #72 参数实验（docs/loadtest.md 第十三次）：重算 1 秒（单核 CPU 87 → 66%）、更远最多 40 人（远处人群已经数到所有人）
+// 默认值照 #72 参数实验（docs/loadtest.md 第十三次）：重算 1 秒（单独对照：单核 CPU 82 → 65%）、更远最多 40 人（远处人群已经数到所有人）
 export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 1000, cell: 2, pinMs: 10_000, core: 12, stayX: 2, stayM: 3, doorM: 3,
   far: 120, farMs: 3000, distMs: 10_000, dist1M: 50, dist1Pct: 30, dist2M: 100, dist2Pct: 10, dist3Pct: 0, distMax: 40 }; // 3,000 人时三层多用约 22 MB × 2（主线程、worker 各一份），200 / 150 要多约 100 MB，会超过 300 MB 的限制；最后照 #72 调参数定
 
