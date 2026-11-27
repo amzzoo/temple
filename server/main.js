@@ -16,6 +16,7 @@ import { createStore } from './store.js';
 import { Worker } from 'node:worker_threads';
 import { Interest } from './interest.js';
 import { createAoi } from './aoi.js';
+import { crowdCells, crowdDiff } from '../shared/crowd.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
 import { createOutbox, FLUSH_MS } from './outbox.js';
 import { record } from '../shared/wire.js';
@@ -77,7 +78,7 @@ const ROUTES = {
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/lectures.js': 'shared/lectures.js',
   '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
-  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js',
+  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js', '/shared/crowd.js': 'shared/crowd.js',
   '/scene3d/materials.js': 'public/scene3d/materials.js',
   '/scene3d/geometry-data.js': 'public/scene3d/geometry-data.js',
   '/scene3d/geometry-stream.js': 'public/scene3d/geometry-stream.js',
@@ -92,7 +93,7 @@ const ROUTES = {
   }))),
   '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
   '/scene3d/terrain.js': 'public/scene3d/terrain.js',
-  '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js',
+  '/scene3d/crowd.js': 'public/scene3d/crowd.js', '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js',
   '/scene3d/effects.js': 'public/scene3d/effects.js',
   '/scene3d/paving.js': 'public/scene3d/paving.js',
   '/scene3d/effects-config.js': 'public/scene3d/effects-config.js',
@@ -161,7 +162,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'crowd.ms': 'CROWD_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -385,10 +386,28 @@ export function start(opts = {}) {
     c.watch = true; watchers.add(c);
     const snap = room.snapshot(null, new Set(watchList.keys()));
     for (const p of snap.people) p.l = 1;
-    send(c, { ...snap, watch: true, free: watchFree, cfg: toBrowser, rc: interest.counts });
+    send(c, { ...snap, watch: true, free: watchFree, cfg: toBrowser, rc: interest.counts, crowd: crowdFull() });
   }
   function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
   let watchTimer = setInterval(watchTick, WATCH_MS);
+  // 远处人群概况（#116 第 3 项，ARCHITECTURE 6.1）：殿、讲堂以外在场的真人按 crowd.cell 米的格子数（几个人、几个在礼拜或鞠躬），
+  // 每 crowd.ms 把有变化的格子发给所有人（一笔记录大家共用，观礼的人也收到）。浏览器减掉自己一个一个画出来的人，剩下的画成简化的人群。
+  // 人数是真的，位置是格子里的大概位置。快照里带一份完整的（crowdPrev：上一次发出去的，之后的变化都是相对它）
+  let crowdPrev = new Map(), crowdS = cfg['crowd.cell'], crowdTimer = 0;
+  const crowdOn = () => cfg['crowd.ms'] > 0;
+  const crowdFull = () => (crowdOn() ? { s: crowdS, c: [...crowdPrev.values()] } : null);
+  function crowdTick() {
+    if (crowdS !== cfg['crowd.cell']) { crowdS = cfg['crowd.cell']; crowdPrev = new Map(); toAll(record({ t: 'crowd', s: crowdS, full: true, c: [] }), 'crowd'); } // 格子大小改了：大家先清空
+    const next = crowdCells(room.people, room.now(), crowdS), c = crowdDiff(crowdPrev, next);
+    crowdPrev = next;
+    if (c.length) toAll(record({ t: 'crowd', s: crowdS, c }), 'crowd');
+  }
+  function startCrowd() {
+    clearInterval(crowdTimer); crowdTimer = 0;
+    if (crowdOn()) { crowdTimer = setInterval(crowdTick, cfg['crowd.ms']); return; }
+    if (crowdPrev.size) { crowdPrev = new Map(); toAll(record({ t: 'crowd', s: crowdS, full: true, c: [] }), 'crowd'); } // 关掉：大家马上拿掉
+  }
+  startCrowd();
   const broadcast = (events) => {
     forget(events);
     for (const ev of events) {
@@ -481,7 +500,7 @@ export function start(opts = {}) {
     interest.place(me, room.where(me, room.now()), r.person.online); interest.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
     const seen = interest.everyone(me), snap = room.snapshot(me, seen);
     for (const p of snap.people) { const l = seen.get(p.id); if (l) p.l = l; } // 名单外两层的人带层（#137）
-    send(c, { ...snap, cfg: toBrowser, rc: interest.counts }); // rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
+    send(c, { ...snap, cfg: toBrowser, rc: interest.counts, crowd: crowdFull() }); // crowd：远处人群（#116）；rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
     broadcast(r.events);
     // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
     // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）
@@ -580,7 +599,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();
@@ -608,6 +627,7 @@ export function start(opts = {}) {
     const nb = browserCfg(cfg);
     if (Object.keys(nb).some((k) => nb[k] !== toBrowser[k])) { Object.assign(toBrowser, nb); toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg'); } // 画面也用的（冷却、鞠躬距离）：在寺里的人马上换上
     if (cfg['watch.n'] !== WATCH_N || cfg['watch.ms'] !== WATCH_MS) { WATCH_N = cfg['watch.n']; WATCH_MS = cfg['watch.ms']; clearInterval(watchTimer); watchTimer = setInterval(watchTick, WATCH_MS); watchTick(); }
+    if (changes.some((c) => c.key.startsWith('crowd.'))) startCrowd();
     if (changes.some((c) => c.key.startsWith('near.'))) applyNear();
     log(`[后台] 马上生效（${(performance.now() - t0).toFixed(1)} 毫秒）：${changes.map((c) => `${c.key} ${c.from} → ${c.to}`).join('、')}`);
     return { restart: false, changes };

@@ -181,6 +181,31 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
   }
 });
 
+test('远处人群（#116 第 3 项）：快照带完整的格子，之后只发有变化的格子；所有人共用一笔；CROWD_MS=0 关掉', async () => {
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-crowd-'), CROWD_MS: '100' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const cs = [];
+  try {
+    const a = client(); cs.push(a); const sa = await a.next((m) => m.t === 'snapshot');
+    await new Promise((r) => setTimeout(r, 250));
+    const b = client(); cs.push(b); const sb = await b.next((m) => m.t === 'snapshot');
+    assert.equal(sb.crowd.s, 2);
+    assert.equal(sb.crowd.c.reduce((n, c) => n + c[2], 0), 1, '快照里的格子：a 一个人（b 自己还没算进去）');
+    // 把 b 放到 20 米外：之后收到的只有变化的格子，两个人收到同一份
+    const p = s.room.people.get(sb.you); p.x = p.dx = WORLD.spawn.x + 20; p.z = p.dz = WORLD.spawn.z;
+    const want = (m) => m.t === 'crowd' && m.c.some((c) => c[0] === Math.floor((WORLD.spawn.x + 20) / 2) && c[2] === 1);
+    const [ma, mb] = await Promise.all([a.next(want), b.next(want)]);
+    assert.deepEqual(ma, mb, '大家收到同一笔');
+    assert.ok(ma.c.length <= 3, '只发有变化的格子');
+  } finally { for (const c of cs) c.ws.close(); await s.stop(); port = saved; }
+  const off = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-crowd-off-'), CROWD_MS: '0' });
+  await new Promise((r) => off.server.once('listening', r));
+  const saved2 = port; port = off.server.address().port;
+  try { const c = client(); const sn = await c.next((m) => m.t === 'snapshot'); assert.equal(sn.crowd, null, '关掉了：快照不带'); c.ws.close(); }
+  finally { await off.stop(); port = saved2; }
+});
+
 test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、不算人数，看得到山门附近的真人、听得到钟声；离开马上拿掉；有空位才能入寺', async () => {
   const dir = tmp('js-watch-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100' });

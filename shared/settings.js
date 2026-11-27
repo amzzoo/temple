@@ -4,7 +4,7 @@
 // live: true 的存了马上生效、不用重启（#139：兴趣范围、限流、动作的数字）；其余的（座位、院落、讲经排播）存了要重启。
 // browser: true 的设定，画面也要用同一个值：服务器放进快照的 cfg 发给浏览器。
 // 纯函数，不碰文件和网络；服务器、后台页、测试都用这一份。
-import { SEATS, ACTIONS, NEAR, JOIN_RATE, WATCH } from './rules.js';
+import { SEATS, ACTIONS, NEAR, JOIN_RATE, WATCH, CROWD } from './rules.js';
 import { COURTS } from './world.js';
 
 // 维护者决定（#43）：不设人为的上限，只做基本检查（是数字、整数、大于 0 或至少 0、设定之间的关系），配置时自己小心。
@@ -40,6 +40,9 @@ export const SETTINGS = [
   row('near.dist2Pct', 'int', NEAR.dist2Pct, 0, '更远的人：第二段抽几成', { max: 100, group: '兴趣范围', live: true, unit: '%' }),
   row('near.dist3Pct', 'int', NEAR.dist3Pct, 0, '更远的人：再远抽几成', { max: 100, group: '兴趣范围', live: true, unit: '%' }),
   row('near.distMax', 'int', NEAR.distMax, 0, '更远的人最多画几个（0 = 关掉这一层）', { group: '兴趣范围', live: true, unit: '人', note: '抽样照每个人固定的编号，同一个人抽到了就一直是他' }),
+  // 远处人群概况（#116 第 3 项）：名单外的人画成简化的人群，人数是真的、位置是大概的
+  row('crowd.ms', 'int', CROWD.ms, 0, '远处人群多久更新一次（0 = 关掉）', { group: '兴趣范围', unit: '毫秒', live: true, note: '所有人共用同一份，只发有变化的格子；越短越即时、流量越多' }),
+  row('crowd.cell', 'num', CROWD.cell, 0, '远处人群的格子多大', { group: '兴趣范围', unit: '米', above: true, live: true, note: '越大越省流量、位置越粗' }),
   // ---------- 讲经（UTC 排播，所有访客共用同一时刻） ----------
   row('lecture.enabled', 'int', 1, 0, '讲经启用（0 关闭、1 开启）', { max:1, group:'讲经', browser:true }),
   row('lecture.hourUtc', 'int', 12, 0, '每天开播小时（UTC）', { max:23, group:'讲经', browser:true, note:'北京时间减 8 小时，例如 12 UTC = 北京时间 20 点；保存后重启生效' }),
