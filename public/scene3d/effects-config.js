@@ -20,6 +20,7 @@ export const EFFECTS = [
   ['sunShadows','fx_sunShadows'],
   ['horizon','fx_horizon'],
   ['treeCards','fx_treeCards'],
+  ['geometryStream','fx_geometryStream'],
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
   const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));

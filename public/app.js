@@ -47,6 +47,11 @@ function renderLoading() {
   $('#sceneLoadLabel').textContent=detailText;
   $('#sceneLoadBar').max=detailLoad.total;
   $('#sceneLoadBar').value=detailLoad.done;
+  const geometry=detailLoad.geometry,geometryLabel=$('#sceneGeometryLabel');
+  geometryLabel.hidden=!geometry?.total;
+  if(geometry?.total)geometryLabel.textContent=t('load_geometry_jobs',{
+    n:geometry.done,m:geometry.total,a:geometry.sources.archive,b:geometry.sources.cache,w:geometry.sources.worker,h:geometry.sources.main,
+  });
   const button=$('#sceneLoadPause');
   button.hidden=!pending||!detailLoad.pausable;
   button.textContent=t(detailLoad.paused?'load_resume':'load_pause');
@@ -76,7 +81,7 @@ const sceneOpts = {
   S, hour: hourNow, weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
   onLoad(load){detailLoad=load;renderLoading();},
   onFirstFrame(){
-    firstFrameMs=performance.now();
+    firstFrameMs=performance.mark('temple-first-frame').startTime;
     loadStage=3;
     renderLoading();
     if(qp.has('enter'))enterTemple(true);
@@ -573,7 +578,8 @@ function ev(m) {
   // 有动画时长的动作：这个人的当前动作换成它
   if (ACTIONS[m.a]?.dur) { const p = S.people.get(m.by ?? m.item?.by); if (p) startAct(p, m.a, m.t0, m.to); }
   switch (m.a) {
-    case 'join': addPerson(m.p, true); restoreAct(m.p); break;
+    case 'join': addPerson(m.l ? { ...m.p, l: m.l } : m.p, true); restoreAct(m.p); break; // l：名单外的哪一层（#137：1 远处、2 更远，只收到位置和状态，看不到他的动作）
+    case 'tier': { const p = S.people.get(m.id); if (p) p.l = m.l | 0; break; }               // 看得到的人换了层（#137）
     case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
@@ -692,7 +698,7 @@ setInterval(()=>{
   if(!$('#sceneDiagnostics').open||!$('#timePanel').classList.contains('on'))return;
   const p=scene.performance?.();
   if(p)$('#scenePerformance').textContent=t('load_perf',{
-    f:p.fps.toFixed(1),p:p.p95.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2),
+    f:p.fps.toFixed(1),p:p.p95.toFixed(1),x:p.max.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2),
   });
 },750);
 applyLang();

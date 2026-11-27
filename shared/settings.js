@@ -26,6 +26,16 @@ export const SETTINGS = [
   row('near.exit', 'int', NEAR.exit, 1, '掉出前几名才看不到（要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
   row('near.max', 'int', NEAR.max, 1, '每人名单最多几人（含被鞠躬固定的人，要 ≥ 上一项）', { group: '兴趣范围', unit: '人' }),
   row('near.everyMs', 'int', NEAR.everyMs, 1, '多久重算一次名单', { group: '兴趣范围', unit: '毫秒', note: '太小会很吃 CPU' }),
+  // 名单外两层（#137）：只发位置和状态，不发动作；人数照样是全寺真的人数
+  row('near.far', 'int', NEAR.far, 0, '远处一圈排到第几名（0 = 关掉；不是 0 就要 ≥ 每人名单最多几人）', { group: '兴趣范围', unit: '人', note: '名单外的人也看得到，只是不即时、看不到动作' }),
+  row('near.farMs', 'int', NEAR.farMs, 1, '远处一圈多久更新一次', { group: '兴趣范围', unit: '毫秒' }),
+  row('near.distMs', 'int', NEAR.distMs, 1, '更远的人多久更新一次', { group: '兴趣范围', unit: '毫秒' }),
+  row('near.dist1M', 'num', NEAR.dist1M, 0, '更远的人：第一段到几米', { group: '兴趣范围', unit: '米', above: true }),
+  row('near.dist1Pct', 'int', NEAR.dist1Pct, 0, '更远的人：第一段抽几成', { max: 100, group: '兴趣范围', unit: '%' }),
+  row('near.dist2M', 'num', NEAR.dist2M, 0, '更远的人：第二段到几米（要 ≥ 第一段）', { group: '兴趣范围', unit: '米', above: true }),
+  row('near.dist2Pct', 'int', NEAR.dist2Pct, 0, '更远的人：第二段抽几成', { max: 100, group: '兴趣范围', unit: '%' }),
+  row('near.dist3Pct', 'int', NEAR.dist3Pct, 0, '更远的人：再远抽几成', { max: 100, group: '兴趣范围', unit: '%' }),
+  row('near.distMax', 'int', NEAR.distMax, 0, '更远的人最多画几个（0 = 关掉这一层）', { group: '兴趣范围', unit: '人', note: '抽样照每个人固定的编号，同一个人抽到了就一直是他' }),
   // ---------- 讲经（UTC 排播，所有访客共用同一时刻） ----------
   row('lecture.enabled', 'int', 1, 0, '讲经启用（0 关闭、1 开启）', { max:1, group:'讲经', browser:true }),
   row('lecture.hourUtc', 'int', 12, 0, '每天开播小时（UTC）', { max:23, group:'讲经', browser:true, note:'北京时间减 8 小时，例如 12 UTC = 北京时间 20 点；保存后重启生效' }),
@@ -56,8 +66,8 @@ function check(s, v) {
 }
 
 // 兴趣范围三个设定之间的关系：exit ≥ k，max ≥ exit
-const NEAR_KEYS = ['near.k', 'near.exit', 'near.max'];
-export const nearOk = (v) => v['near.exit'] >= v['near.k'] && v['near.max'] >= v['near.exit'];
+const NEAR_KEYS = ['near.k', 'near.exit', 'near.max', 'near.far', 'near.dist1M', 'near.dist2M'];
+export const nearOk = (v) => v['near.exit'] >= v['near.k'] && v['near.max'] >= v['near.exit'] && (v['near.far'] === 0 || v['near.far'] >= v['near.max']) && v['near.dist2M'] >= v['near.dist1M'];
 
 // 照表检查一整组要存的值（{ key: value }）。
 // 回传 { ok, values（检查过的；和默认值一样的也留着：明确存了就照存的值，不会被环境变量盖掉，#49）, errors: { key: 说明 } }。
@@ -75,6 +85,8 @@ export function validate(input, base = {}) {
   const eff = (k) => (k in values ? values[k] : k in base ? base[k] : BY_KEY.get(k).def);
   if (!errors['near.exit'] && eff('near.exit') < eff('near.k')) errors['near.exit'] = '要 ≥「排进前几名就看得到」';
   if (!errors['near.max'] && eff('near.max') < eff('near.exit')) errors['near.max'] = '要 ≥「掉出前几名才看不到」';
+  if (!errors['near.far'] && !errors['near.max'] && eff('near.far') !== 0 && eff('near.far') < eff('near.max')) errors['near.far'] = '要是 0（关掉）或 ≥「每人名单最多几人」';
+  if (!errors['near.dist2M'] && !errors['near.dist1M'] && eff('near.dist2M') < eff('near.dist1M')) errors['near.dist2M'] = '要 ≥「第一段到几米」';
   return { ok: Object.keys(errors).length === 0, values, errors };
 }
 
@@ -83,7 +95,7 @@ export function validate(input, base = {}) {
 export function effective(saved = {}) {
   const r = validate(saved && typeof saved === 'object' ? saved : {});
   const used = { ...r.values };
-  if (r.errors['near.exit'] || r.errors['near.max']) for (const k of NEAR_KEYS) delete used[k];
+  if (r.errors['near.exit'] || r.errors['near.max'] || r.errors['near.far'] || r.errors['near.dist2M']) for (const k of NEAR_KEYS) delete used[k];
   const out = {};
   for (const s of SETTINGS) out[s.key] = s.key in used ? used[s.key] : s.def;
   return { values: out, saved: used, problems: r.errors };
