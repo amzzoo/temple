@@ -103,7 +103,7 @@ export function createPeople(scene, S, appearance={on:false,detail:1}) {
 
   // 每一帧：now 是 Date.now()（位置），pnow 是 performance.now()（淡出）
   function update(now, pnow) {
-    const visible = S.status === 'live' || S.status === 'demo'; // 看不到大家时不画别人（诚实原则 2）
+    const visible = S.status === 'live' || S.status === 'demo' || S.status === 'watch'; // 看不到大家时不画别人（诚实原则 2）；观礼看得到山门附近真的人（#116）
     for (const id of [...shown.keys()]) if (!visible || id === S.me || !S.people.has(id)) drop(id);
     if (!visible) return;
     // 区域（#75）：和我不在同一个区域的人（只有在门口才看得到）画得淡一点，"若隐若现"

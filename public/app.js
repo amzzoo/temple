@@ -121,10 +121,10 @@ function toast(text, ms = 3200, btn) {
 }
 let bannerKey = null, bannerBtn = null, bannerVars = null;
 // 后台设定（#20）：服务器在快照里给的 cfg（座位数、冷却、鞠躬距离）。没有就用规则表的默认值（例如演示模式）
-let CFG = {};
+let CFG = BOOT_CFG && typeof BOOT_CFG === 'object' ? BOOT_CFG : {}; // 先用 /cfg.json 的（收到快照前的横幅，例如"寺中已满（N 人）"，也照后台的座位数），快照的 cfg 再覆盖
 const lecture = createLecturePlayer({
   root: $('#lecturePanel'), media: $('#lectureMedia'), t: (key, values) => t(key, values),
-  now: () => Date.now() + S.offset, config: () => CFG, connected: () => canAct(), entered: () => scene.FX.entered,
+  now: () => Date.now() + S.offset, config: () => CFG, connected: () => canAct() || S.status === 'watch', entered: () => scene.FX.entered,
   muted: () => !Sound.on,
   volume: () => { const p = S.people.get(S.me); return scene.lectureVolume?.(p ? posAt(p, Date.now()) : null) || 0; },
   onFrame: (frame) => scene.setLecture?.(frame),
@@ -144,7 +144,7 @@ function banner(key, btn, vars) {
 function updOnline() {
   let n = 0; for (const p of S.people.values()) if (!p.leaving && !p.away) n++;
   if (typeof S.count === 'number') n = S.count;
-  $('#online').textContent = S.status === 'demo' ? t('demo_count') : S.status === 'live' ? t('online', { n }) : '';
+  $('#online').textContent = S.status === 'demo' ? t('demo_count') : S.status === 'live' || S.status === 'watch' ? t('online', { n }) : ''; // 观礼（#116）：人数照样是全寺真的人数（不含观礼的人）
   document.body.classList.toggle('off', !canAct() && S.status !== 'idle');
 }
 function setStatus(s) { S.status = s; updOnline(); if (s !== 'live' && s !== 'demo') hidePop(); lecture.update(); }
@@ -537,7 +537,7 @@ function handle(m) {
       }
       const known = new Set(S.people.keys());
       walker.cancel();
-      S.me = m.you; S.offset = m.now - Date.now();
+      S.me = m.watch ? null : m.you; S.offset = m.now - Date.now(); // 观礼（#116）：没有自己的小人
       const next = new Map(); for (const p of m.people) next.set(p.id, p);
       for (const id of known) if (!next.has(id)) S.people.delete(id);
       for (const p of m.people) addPerson(p, !known.has(p.id));
@@ -546,20 +546,22 @@ function handle(m) {
       S.beads = m.beads;
       S.count = typeof m.count === 'number' ? m.count : undefined;
       Beads.pending += Beads.inflight; Beads.inflight = 0;
-      setStatus(DEMO ? 'demo' : 'live');
-      banner(DEMO ? 'demo_banner' : null);
+      if (m.watch) { S.free = m.free | 0; setStatus('watch'); watchBanner(); }
+      else { S.wantWatch = false; setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? 'demo_banner' : null); }
       if (!DEMO) conn.live();
       lecture.refresh();
       scene.FX.meLabelUntil = performance.now() + 15000;
-      if (Med.on) send({ t: 'state', sitting: true });
-      if (document.hidden) send({ t: 'state', away: true });
+      if (!m.watch && Med.on) send({ t: 'state', sitting: true });
+      if (!m.watch && document.hidden) send({ t: 'state', away: true });
       break;
     }
     case 'ev': ev(m); break;
     case 'count': S.count = m.n | 0; updOnline(); break;
+    case 'watch': S.free = m.free | 0; if (S.status === 'watch') watchBanner(); break; // 观礼中：有没有空位（#116）
     case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
     case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
     case 'no': {
+      if (m.a === 'hello') { if (S.status === 'watch') { S.free = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的（#116）
       if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
         afterReject(S.people.get(S.me), m, Date.now()); // 只改此刻的位置，服务器那边原来的目的地还在走（#70 评审）
         if (Steer.stopping) Steer.retryAt = performance.now() + (m.wait || 300); // 停下被限流：照 wait 再送
@@ -636,14 +638,14 @@ const token = sessionToken();
 // 连线的生命周期在 conn.js（每条连线有自己的计时器；bye 之后的关闭不另外重连，#46、#47）
 const conn = createConn({
   open: () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'),
-  onOpen: (sock) => sock.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token })),
+  onOpen: (sock) => sock.send(JSON.stringify(S.wantWatch ? { t: 'hello', v: PROTOCOL, token, watch: true } : { t: 'hello', v: PROTOCOL, token })), // 选了观礼（#116）：断线重连也照样观礼
   onMessage: (m) => { try { handle(m); } catch (err) { console.error(err); } },
   onBye: (reason) => onBye(reason),
   ui: {
     connecting: (again) => { if (S.status !== 'live') setStatus(again ? 'offline' : 'connecting'); banner(again ? 'offline' : 'connecting'); },
     offline: () => { setStatus('offline'); banner('offline'); },
   },
-  isLive: () => S.status === 'live',
+  isLive: () => S.status === 'live' || S.status === 'watch',
   isStopped: () => S.status === 'stopped',
 });
 function send(m) {
@@ -667,11 +669,17 @@ function onBye(reason) {
   const stop = (key, btn) => { setStatus('stopped'); banner(key, btn); conn.stop(); };
   const refresh = { label: 'refresh', fn: () => location.reload() };
   if (reason === 'restart') { setStatus('offline'); banner('connecting'); return conn.retry(800 + Math.random() * 3000); }
-  if (reason === 'full') { setStatus('offline'); banner('full'); return conn.retry(30000); }
+  if (reason === 'full') { setStatus('offline'); banner('full', { label: 'watch_btn', fn: startWatch }); return conn.retry(30000); } // 可以选观礼（#116），不选就 30 秒后再试
   if (reason === 'busy') { setStatus('offline'); banner('busy'); return conn.retry(60000); }
   if (reason === 'version' || reason === 'flood' || reason === 'replaced') return stop(reason, refresh);
   if (reason === 'origin') return stop('origin');
   setStatus('offline'); banner('offline'); conn.retry();
+}
+// 观礼（#116）：寺里满了，可以先观礼：没有自己的小人、不算人数，看得到山门附近真的人、听得到钟声。有空位时可以直接入寺（同一条连线送 hello）
+function startWatch() { S.wantWatch = true; banner('connecting'); conn.connect(); }
+function watchBanner() {
+  if (S.free > 0) banner('watch_free', { label: 'watch_enter', fn: () => { S.wantWatch = false; send({ t: 'hello', v: PROTOCOL, token }); } });
+  else banner('watching');
 }
 document.addEventListener('visibilitychange', () => {
   if (S.status === 'live' || S.status === 'demo') send({ t: 'state', away: document.hidden });

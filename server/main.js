@@ -163,7 +163,7 @@ export function start(opts = {}) {
   const eff = effective(settingsStore.load() || {});
   const saved = eff.saved;   // 真的会用的存档值（兴趣范围关系不对时整组不用，#50）
   if (Object.keys(eff.problems).length) console.error(`[设定] settings.json 里有不对的值，用默认值：${JSON.stringify(eff.problems)}`);
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS' };
   const source = {}, cfg = {}, base = {}; // base：没存在后台时会是多少（环境变量或默认值），后台检查关系用
   for (const s of SETTINGS) {
     const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
@@ -198,6 +198,7 @@ export function start(opts = {}) {
   const room = new Room({ seats, actions });
   room.restore(store.load());
   const conns = new Map();   // personId -> conn
+  const watchers = new Set(); // 观礼的连接（#116）：不进 Room、不算人数
   const ipCount = new Map();   // ip -> 当前连接数
   const ipPeople = new Map();  // ip -> 这个 ip 占着的人（含暂离），防止换 token 占座
   const personIp = new Map();
@@ -212,7 +213,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback } })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback } })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -275,7 +276,7 @@ export function start(opts = {}) {
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
-  const toAll = (rec, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, rec); n++; } if (n) metrics.kind(kind, rec.length, n); };
+  const toAll = (rec, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, rec); n++; } for (const c of watchers) { outbox.push(c, rec); n++; } if (n) metrics.kind(kind, rec.length, n); }; // 观礼的人也听得到钟声、看得到人数和供奉
   // join 带层（#137）：0 近处不写，1 远处、2 更远写 l；换层用 tier（画面、压测程序都知道这个人现在在哪一层）
   const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p), l } : { t: 'ev', a: 'join', p: room.pub(p) });
   const tierRec = (id, l) => record({ t: 'ev', a: 'tier', id, l });
@@ -329,16 +330,60 @@ export function start(opts = {}) {
     outerMoved[l].clear();
   }
   const outerTimers = nearOpts.far > 0 ? [setInterval(() => sendOuter(1), nearOpts.farMs), setInterval(() => sendOuter(2), nearOpts.distMs)] : [];
+  // 观礼（#116、#12）：寺里满了，访客可以选"观礼"进来（hello{watch: true}）：不进 Room、没有自己的小人、不算人数（诚实原则：画面上不多一个人）。
+  // 看得到山门（WORLD.spawn）附近最近的 watch.n 个真实的人，只发位置和状态（像名单外的远处，不发动作），每 watch.ms 重算一次；
+  // 所有观礼的人共用同一份名单，记录只编一次。离开、断线（暂离）马上发，不留假人。有空位时发 watch{free}，浏览器提示可以入寺。
+  const WATCH_N = cfg['watch.n'], WATCH_MS = cfg['watch.ms'];
+  const watchList = new Map(); // id -> 上次发给观礼者时的样子（目的地、静坐、暂离）
+  let watchFree = -1;
+  const watchSig = (p) => `${p.dx},${p.dz},${p.sitting ? 1 : 0},${p.away || !p.online ? 1 : 0}`;
+  const freeSeats = () => Math.max(0, room.seats - room.people.size);
+  function watchPick() {
+    if (!WATCH_N) return [];
+    const t = room.now(), v = WORLD.spawn, d = [];
+    for (const id of room.people.keys()) { const q = room.where(id, t); d.push([Math.hypot(q.x - v.x, q.z - v.z), id]); }
+    d.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+    return d.slice(0, WATCH_N).map((x) => x[1]);
+  }
+  const toWatchers = (rec, kind) => { for (const c of watchers) outbox.push(c, rec); if (watchers.size) metrics.kind(kind, rec.length, watchers.size); };
+  function watchTick() {
+    if (!watchers.size) return;
+    const next = new Set(watchPick());
+    for (const id of [...watchList.keys()]) if (!next.has(id)) { watchList.delete(id); toWatchers(record({ t: 'ev', a: 'leave', id }), 'leave'); }
+    for (const id of next) {
+      const p = room.people.get(id), sig = watchSig(p), old = watchList.get(id);
+      if (old === sig) continue;
+      watchList.set(id, sig);
+      if (old === undefined) { toWatchers(joinRec(p, 1), 'join1'); continue; }
+      toWatchers(record(room.moveEv(p)), 'move1'); toWatchers(record(room.stateEv(p)), 'state');
+    }
+    const free = freeSeats();
+    if (free !== watchFree) { watchFree = free; toWatchers(record({ t: 'watch', free }), 'watch'); }
+  }
+  function startWatching(c) {
+    clearTimeout(c.helloTimer);
+    if (!watchers.size) { // 第一个观礼的人：名单直接算好放进快照，不另外发 join
+      watchList.clear();
+      for (const id of watchPick()) watchList.set(id, watchSig(room.people.get(id)));
+      watchFree = freeSeats();
+    }
+    c.watch = true; watchers.add(c);
+    const snap = room.snapshot(null, new Set(watchList.keys()));
+    for (const p of snap.people) p.l = 1;
+    send(c, { ...snap, watch: true, free: watchFree, cfg: toBrowser, rc: interest.counts });
+  }
+  function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
+  const watchTimer = setInterval(watchTick, WATCH_MS);
   const broadcast = (events) => {
     forget(events);
     for (const ev of events) {
       const rec = record(ev), kind = kindOf(ev);
       if (isGlobal(ev)) { toAll(rec, kind); continue; }
       if (ev.a === 'join') continue; // 新来的人谁看得到，由 refresh() 决定
-      if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, rec, kind); continue; }
+      if (ev.a === 'leave') { for (const v of interest.forget(ev.id)) sendTo(v, rec, kind); if (watchList.delete(ev.id)) toWatchers(rec, kind); continue; } // 观礼的人也马上拿掉
       const who = ev.id || ev.by;
       const to = new Set(interest.audience(who)); to.add(who);
-      if (ev.a === 'state') for (const l of [1, 2]) for (const v of interest.audienceOf(l, who)) to.add(v); // 静坐、暂离：名单外两层也马上知道（#137）
+      if (ev.a === 'state') { for (const l of [1, 2]) for (const v of interest.audienceOf(l, who)) to.add(v); const p = room.people.get(who); if (p && watchList.has(who)) { watchList.set(who, watchSig(p)); toWatchers(rec, kind); } } // 静坐、暂离：名单外两层、观礼的人也马上知道（#137、#116）
       if (ev.a === 'move') { outerMoved[1].add(who); outerMoved[2].add(who); }                             // 名单外两层：照各自的时间表发最新的目的地
       if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
         const was = interest.layerOf(ev.to, ev.by);
@@ -375,6 +420,7 @@ export function start(opts = {}) {
     ws.on('close', () => {
       all.delete(c); outbox.drop(c);
       clearTimeout(c.helloTimer);
+      stopWatching(c);
       if (c.queued) { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); c.queued = false; } // 后面的人往前挪，下一次报位置时告诉他们
       if (c.counted) { const n = (ipCount.get(ip) || 1) - 1; if (n > 0) ipCount.set(ip, n); else ipCount.delete(ip); }
       if (c.person && conns.get(c.person.id) === c) {
@@ -455,6 +501,11 @@ export function start(opts = {}) {
     if (m.t === 'hello') {
       if (c.person || c.queued) return;
       if (m.v !== PROTOCOL) return bye(c, 'version');
+      if (m.watch === true) { if (!c.watch) startWatching(c); return; } // 观礼（#116）：不占座位、不进 Room
+      if (c.watch) { // 观礼的人要入寺：还是满的就如实说（留在观礼），有空位才照一般的路走（可能排队）
+        if (!freeSeats() && !room.byToken.has(m.token)) return send(c, { t: 'no', a: 'hello', reason: 'full' });
+        stopWatching(c);
+      }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
       clearTimeout(c.helloTimer); // 送了 hello 就不算"不说话的连接"：排队多久都不会因为 hello 超时被断开
       if (!queue.length && gateToken(Date.now())) return admit(c, m.token);
@@ -513,7 +564,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();

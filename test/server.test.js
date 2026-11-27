@@ -180,6 +180,57 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
   }
 });
 
+test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、不算人数，看得到山门附近的真人、听得到钟声；离开马上拿掉；有空位才能入寺', async () => {
+  const dir = tmp('js-watch-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all3 = [];
+  try {
+    const a = client(); all3.push(a);
+    const sa = await a.next((m) => m.t === 'snapshot');
+    const b = client(); all3.push(b);
+    assert.equal(await b.closed, 1013, '没选观礼的照旧 bye:full');
+    const w = client({ hello: false }); all3.push(w);
+    await new Promise((r) => w.ws.on('open', r));
+    w.send({ t: 'hello', v: PROTOCOL, token: tok('watcher'), watch: true });
+    const sw = await w.next((m) => m.t === 'snapshot');
+    assert.equal(sw.watch, true); assert.equal(sw.you, null, '没有自己的小人');
+    assert.equal(sw.free, 0);
+    assert.deepEqual(sw.people.map((p) => [p.id, p.l]), [[sa.you, 1]], '看得到寺里真的人（只有位置和状态）');
+    assert.equal(s.room.people.size, 1); assert.equal(s.room.presentCount(), 1, '观礼的人不算人数');
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.watchers, 1); assert.equal(h.present, 1);
+    // 观礼的人只能看，不能做事
+    w.send({ t: 'do', a: 'gassho' }); w.send({ t: 'move', x: 0, z: 0 });
+    // 钟声照样听得到
+    const bell = WORLD.objects.bell; const p = s.room.people.get(sa.you); p.x = p.dx = bell.x; p.z = p.dz = bell.z + 1;
+    a.send({ t: 'do', a: 'bell' });
+    await w.next((m) => m.t === 'ev' && m.a === 'bell', 2000);
+    // 还是满的：观礼的人要入寺，如实说满了，留在观礼
+    w.send({ t: 'hello', v: PROTOCOL, token: tok('watcher') });
+    const no = await w.next((m) => m.t === 'no' && m.a === 'hello');
+    assert.equal(no.reason, 'full');
+    assert.equal(s.room.people.size, 1);
+    // a 离开寺（座位让出来）：观礼的人马上看不到他，并收到有空位
+    a.ws.close();
+    await w.next((m) => m.t === 'ev' && m.a === 'state' && m.id === sa.you && m.away === true, 2000);
+    s.room.remove(sa.you);
+    const free = await w.next((m) => m.t === 'watch' && m.free === 1, 2000);
+    assert.ok(free);
+    assert.ok(w.msgs.some((m) => m.t === 'ev' && m.a === 'leave' && m.id === sa.you), '离开的人拿掉，不留假人');
+    // 有空位：同一条连线入寺
+    w.send({ t: 'hello', v: PROTOCOL, token: tok('watcher') });
+    const sn = await w.next((m) => m.t === 'snapshot' && m.you);
+    assert.ok(!sn.watch); assert.equal(s.room.people.size, 1);
+    const h2 = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h2.watchers, 0);
+  } finally {
+    for (const x of all3) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
 test('远处的人搬到近处（#141 Codex P2）：tier 之后马上补发他最新的目的地，不等名单外的时间表', async () => {
   // 远处每 60 秒才重算、送一次位置：测试里等不到，搬到近处时只能靠 tier 后面补的 move
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-promote-'), NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '2', NEAR_FAR_MS: '60000', NEAR_DIST_MAX: '0', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' });
