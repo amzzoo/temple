@@ -30,11 +30,14 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
     try { x.removeAllListeners?.('message'); } catch {} try { x.terminate(); } catch {}
     onFail(err);
     if (pending) { const p = pending; pending = null; local([...p.viewers].filter(alive), p.now); }
-    // 过一阵再开一个新的 worker（退避）：不会一直重启，也不会永远留在主线程
-    if (spawn && !stopped && !restartTimer) {
-      const ms = backoff; backoff = Math.min(maxRestartMs, backoff * 2);
-      restartTimer = later(() => { restartTimer = null; if (stopped || w) return; start(); if (w) { stats.restarts++; onRestart(); } }, ms);
-    }
+    retry();
+  }
+  // 过一阵再开一个新的 worker（退避）：不会一直重启，也不会永远留在主线程。
+  // 开不起来（spawn 本身出错）也照样再排下一次（#173 ChatGPT）；stop 了就不排
+  function retry() {
+    if (!spawn || stopped || restartTimer) return;
+    const ms = backoff; backoff = Math.min(maxRestartMs, backoff * 2);
+    restartTimer = later(() => { restartTimer = null; if (stopped || w) return; start(); if (w) { stats.restarts++; onRestart(); } }, ms);
   }
   function send(viewers, now) {
     const m = cap();
@@ -95,7 +98,7 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
   };
   function start() {
     if (!spawn || w || !interest.incremental) return; // 副本靠增量找出谁动过
-    try { w = spawn(); } catch (e) { stats.fallback = String(e?.message || e); onFail(e); return; }
+    try { w = spawn(); } catch (e) { w = null; stats.fallback = String(e?.message || e); onFail(e); retry(); return; }
     interest.ops = [];
     // 只认自己这个 worker 的事件：后台改参数时会停掉旧的、马上开新的（#139），旧的稍后才真的退出，它的 exit 不能把新的也停掉（#155 Codex P1）
     const me = w;

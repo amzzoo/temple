@@ -200,6 +200,32 @@ test('#72 第十六次：worker 超时以后过一阵（退避）重开新的，
   aoi.stop();
 });
 
+test('#173 ChatGPT：重开时 worker 开不起来（spawn 出错）也照样退避再试；下一次开成了，副本整份送过去、和主线程一样', () => {
+  let clock = 0, w = null, timers = [], restarted = 0, calls = 0, failures = [];
+  const main = new Interest(OPTS);
+  const spawn = () => { calls++; if (calls === 2 || calls === 3) throw new Error(`开不起来 ${calls}`); return (w = fakeWorker(OPTS)); };
+  const aoi = createAoi({ interest: main, spawn, timeoutMs: 2000, clock: () => clock, soon: (f) => f(), later: (f, ms) => { timers.push({ f, ms }); return timers.length; },
+    restartMs: 5000, maxRestartMs: 20_000, onDiffs: () => {}, onFail: (e) => failures.push(e.message), onRestart: () => { restarted++; main.resyncOps(); } });
+  aoi.start();
+  const S = sim(29), step = (t, deliver = true) => { S.step(t, [{ it: main, refresh: (vs, now) => aoi.refresh(vs, now) }]); if (deliver && aoi.usingWorker) w.deliver(); };
+  for (let t = 0; t < 4; t++) step(t);
+  clock = 10_000; step(4, false); clock = 13_000; step(5, false); // 卡住、回退
+  assert.equal(aoi.usingWorker, false); assert.equal(timers.length, 1);
+  timers.shift().f(); // 第一次重开：spawn 出错
+  assert.equal(aoi.usingWorker, false); assert.match(failures.at(-1), /开不起来 2/);
+  assert.equal(timers.length, 1, '开不起来也再排一次'); assert.equal(timers[0].ms, 10_000, '退避加倍');
+  step(6); step(7); // 这段时间主线程自己算
+  timers.shift().f(); // 第二次：又出错
+  assert.equal(timers.length, 1); assert.equal(timers[0].ms, 20_000, '加倍到上限');
+  timers.shift().f(); // 第三次：开成了
+  assert.ok(aoi.usingWorker); assert.equal(restarted, 1); assert.equal(aoi.stats.restarts, 1); assert.equal(timers.length, 0);
+  for (let t = 8; t < 20; t++) { step(t); for (const v of S.viewers) assert.deepEqual(sorted(main.visible(v)), sorted(w.it.visible(v)), `开成以后第 ${t} 次、${v}`); honest(main, S.pos); }
+  // stop 以后：开不起来也不再排
+  aoi.stop(); calls = 1; aoi.resume(); // resume 时 spawn 出错（calls 变成 2）
+  assert.equal(aoi.usingWorker, false); assert.equal(timers.length, 1, 'resume 开不起来照样退避再试');
+  aoi.stop(); assert.equal(timers.length, 1); timers.shift().f(); assert.equal(aoi.usingWorker, false, 'stop 以后时间到了也不开');
+});
+
 test('#72 第十六次：worker 慢的时候，等着送的观看者一次最多送 maxBatch 人，其余留到下一批', () => {
   const main = new Interest(OPTS); let w; const sent = [];
   const aoi = createAoi({ interest: main, spawn: () => { w = fakeWorker(OPTS); const pm = w.postMessage.bind(w); w.postMessage = (m) => { sent.push(m.viewers.length); pm(m); }; return w; }, maxBatch: () => 2, onDiffs: () => {} });
