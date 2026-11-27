@@ -224,7 +224,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback } })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts } })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -303,7 +303,9 @@ export function start(opts = {}) {
   const aoi = createAoi({
     interest, alive: (v) => conns.has(v), onDiffs: sendDiffs,
     spawn: env.AOI_WORKER === 'off' ? null : () => new Worker(new URL('./aoi-worker.js', import.meta.url), { workerData: nearOpts }),
-    onFail: (e) => console.error(`[兴趣范围] worker 停了，改在主线程算：${e?.message || e}`),
+    onFail: (e) => console.error(`[兴趣范围] worker 停了，先在主线程算，过一阵再开新的：${e?.message || e}`),
+    onRestart: () => { interest.resyncOps(); console.error('[兴趣范围] 新的 worker 开了，位置和名单整份送过去'); }, // 和后台改兴趣范围时同一条路（applyNear）
+    maxBatch: () => 2 * Math.ceil(conns.size / NEAR_SLICES), // worker 慢的时候，一次最多送两批的人（#72 第十六次）
   });
   aoi.start();
   function refresh(viewers = [...conns.keys()]) {
@@ -648,7 +650,7 @@ export function start(opts = {}) {
       for (const [id, l] of a) { const was = b.get(id); if (was === undefined) { const p = room.people.get(id); if (p) sendTo(v, joinRec(p, l), l ? 'join' + l : 'join'); } else if (was !== l) sendTier(v, id, l); }
       for (const id of b.keys()) if (!a.has(id)) sendTo(v, record({ t: 'ev', a: 'leave', id }), 'leave');
     }
-    aoi.start(); interest.resyncOps();
+    aoi.resume(); interest.resyncOps();
     startNear(); startOuter();
   }
   // 负载历史：每个指标窗口（10 秒）记一笔，留最近 10 分钟，后台的小折线图用。整机 CPU 照 os.cpus() 的差算

@@ -142,7 +142,7 @@ test('worker 出错：停掉它，改在主线程算，排着的那批也照算�
 test('worker 卡住（timeoutMs 内没回）：停掉它，这一批改在主线程算；spawn 失败就一开始在主线程算', () => {
   let clock = 0, w, failed = null, local = 0;
   const main = new Interest(OPTS);
-  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), timeoutMs: 2000, clock: () => clock, onDiffs: (d, info) => { if (info.workerMs === undefined) local++; }, onFail: (e) => { failed = e.message; } });
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), timeoutMs: 2000, clock: () => clock, soon: (f) => f(), later: () => 0, onDiffs: (d, info) => { if (info.workerMs === undefined) local++; }, onFail: (e) => { failed = e.message; } });
   aoi.start();
   main.index(new Map([['a', { x: 0, z: 0 }], ['b', { x: 1, z: 0 }]])); main.place('a', { x: 0, z: 0 }); main.update(['a']);
   aoi.refresh(['a'], 0); clock = 1500; aoi.refresh(['a'], 1500);
@@ -154,6 +154,63 @@ test('worker 卡住（timeoutMs 内没回）：停掉它，这一批改在主线
   const m3 = new Interest(OPTS); let f3 = null;
   const a3 = createAoi({ interest: m3, spawn: () => { throw new Error('没有 worker'); }, onDiffs: () => {}, onFail: (e) => { f3 = e.message; } });
   a3.start(); assert.equal(f3, '没有 worker'); assert.equal(a3.usingWorker, false); assert.equal(m3.ops, null);
+});
+
+test('#72 第十六次：主线程自己卡住、worker 的结果已经到了只是还没处理：不算超时', () => {
+  let clock = 0, w, failed = null;
+  const main = new Interest(OPTS);
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), timeoutMs: 2000, clock: () => clock, soon: (f) => { w.deliver(); f(); }, onDiffs: () => {}, onFail: (e) => { failed = e.message; } });
+  aoi.start();
+  main.index(new Map([['a', { x: 0, z: 0 }], ['b', { x: 1, z: 0 }]])); main.place('a', { x: 0, z: 0 }); main.update(['a']);
+  aoi.refresh(['a'], 0);
+  clock = 2600; aoi.refresh(['a'], 2600); // 主线程卡了 2.6 秒：计时器先跑，结果排在后面（soon 里先处理完）
+  assert.equal(failed, null, '结果到了：不是超时');
+  assert.ok(aoi.usingWorker);
+  aoi.stop();
+});
+
+test('#72 第十六次：worker 超时以后过一阵（退避）重开新的，位置和名单整份送过去，之后的名单和主线程一样；连续顺利退避回到最短；stop 以后不重开', () => {
+  let clock = 0, w, timers = [], restarted = 0;
+  const main = new Interest(OPTS), ref = new Interest(OPTS);
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), timeoutMs: 2000, clock: () => clock, soon: (f) => f(), later: (f, ms) => { timers.push({ f, ms }); return timers.length; },
+    restartMs: 5000, maxRestartMs: 20_000, okToReset: 3, onDiffs: () => {}, onRestart: () => { restarted++; main.resyncOps(); } });
+  aoi.start();
+  const S = sim(23), step = (t, deliver = true) => { S.step(t, [{ it: main, refresh: (vs, now) => aoi.refresh(vs, now) }, { it: ref, refresh: (vs, now) => ref.update(vs, now) }]); if (deliver) w.deliver(); };
+  for (let t = 0; t < 5; t++) step(t);
+  const stuck = w; clock = 10_000; step(5, false); clock = 13_000; step(6, false); // worker 卡住
+  assert.equal(aoi.usingWorker, false); assert.ok(stuck.terminated); assert.equal(aoi.stats.fallbacks, 1);
+  assert.equal(timers.length, 1); assert.equal(timers[0].ms, 5000, '第一次退避 5 秒');
+  for (let t = 7; t < 10; t++) step(t, false); // 先在主线程算
+  timers.shift().f(); // 时间到：重开
+  assert.ok(aoi.usingWorker); assert.equal(restarted, 1); assert.equal(aoi.stats.restarts, 1); assert.notEqual(w, stuck);
+  for (let t = 10; t < 30; t++) {
+    step(t);
+    // 卡住那段主线程少算了几批，名单有粘性，所以不和"一直只在主线程算"的比；比的是新的副本和主线程一模一样、名单只有真实的人
+    for (const v of S.viewers) assert.deepEqual(sorted(main.visible(v)), sorted(w.it.visible(v)), `重开以后第 ${t} 次、${v}：新的副本和主线程一样`);
+    honest(main, S.pos);
+  }
+  // 再卡一次：连续顺利过（okToReset 3），退避回到 5 秒；没有顺利就加倍
+  clock = 50_000; step(30, false); clock = 53_000; step(31, false);
+  assert.equal(timers.length, 1); assert.equal(timers[0].ms, 5000, '连续顺利过：退避回到最短');
+  timers.shift().f(); clock = 60_000; step(32, false); clock = 63_000; step(33, false);
+  assert.equal(timers[0].ms, 10_000, '刚重开又卡住：退避加倍');
+  aoi.stop(); timers.shift().f();
+  assert.equal(aoi.usingWorker, false, 'stop 以后时间到了也不重开');
+  aoi.resume(); assert.ok(aoi.usingWorker, 'resume（后台改兴趣范围）照样开');
+  aoi.stop();
+});
+
+test('#72 第十六次：worker 慢的时候，等着送的观看者一次最多送 maxBatch 人，其余留到下一批', () => {
+  const main = new Interest(OPTS); let w; const sent = [];
+  const aoi = createAoi({ interest: main, spawn: () => { w = fakeWorker(OPTS); const pm = w.postMessage.bind(w); w.postMessage = (m) => { sent.push(m.viewers.length); pm(m); }; return w; }, maxBatch: () => 2, onDiffs: () => {} });
+  aoi.start();
+  const pos = new Map(['a', 'b', 'c', 'd', 'e'].map((id, i) => [id, { x: i, z: 0 }]));
+  main.index(new Map(pos)); for (const [id, q] of pos) main.place(id, q);
+  aoi.refresh(['a'], 0);                    // 1 人：送出
+  aoi.refresh(['b', 'c', 'd', 'e'], 100);   // 还在路上：排着
+  w.deliver(1); w.deliver(1); w.deliver(1);
+  assert.deepEqual(sent, [1, 2, 2], '排着的 4 人分两批送，每批最多 2 人');
+  aoi.stop();
 });
 
 test('真的 worker（server/aoi-worker.js）：每一轮的名单和只在主线程算完全一样', async () => {
