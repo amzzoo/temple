@@ -13,3 +13,9 @@
 - 句子照 CBETA 的標點切：。！？；之後切；超過 28 個字的，再在，、：和全形空白之後切，字幕一次一行。
 
 `lotus-text.json` 的格式：`{title, translator, canon, source, from, chapters: [{n, title, sentences: [...]}]}`。讀誦的聲音和每句的時間（`cues`）另外做（#76）。
+
+## 讀誦的聲音（製作中）
+
+- 工具：`scripts/lotus-tts.py`（離線製作，不在伺服器上跑），語音模型 MeloTTS 中文（MIT），每一品一個 MP3、每句的時間當字幕，產生 `lectures.json` 的節目。
+- 特別讀音：`scripts/lotus-readings.tsv`（例如迦葉 jiā shè、耆闍崛 qí shé jué、僧伽 qié）。每個音節都要在模型詞典裡找得到同音的單字，打錯了工具會拒絕；固定雜訊比對過，表裡的讀音確實會用上。
+- 樣本：`docs/samples/lotus-sample-v1.mp3`（序品開頭和壽量品偈，1.7 分鐘），維護者聽過再決定做全文。

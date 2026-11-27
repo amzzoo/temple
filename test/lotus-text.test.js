@@ -70,3 +70,17 @@ test('解析：取 <lem> 不取 <rdg>、不取 <note>；私用区的缺字照表
   assert.equal(chapters[0].title, '序品第一');
   assert.deepEqual(chapters[0].sentences, ['如是我聞　阿㝹樓。']);
 });
+
+test('读音表：每行 词、拼音（带声调数字）、说明；拼音个数等于字数；词不重复', () => {
+  const rows = fs.readFileSync(new URL('../scripts/lotus-readings.tsv', import.meta.url), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+  assert.ok(rows.length >= 10);
+  const seen = new Set();
+  for (const r of rows) {
+    const [word, py, note] = r.split('\t');
+    assert.ok(word && py && note, r);
+    const syl = py.split(' ');
+    assert.ok(syl.every((s) => /^[a-zü]+[1-5]$/.test(s)), r);
+    assert.equal(syl.length, [...word].length, r);
+    assert.ok(!seen.has(word), `重复：${word}`); seen.add(word);
+  }
+});
