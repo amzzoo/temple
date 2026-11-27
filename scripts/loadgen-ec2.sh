@@ -1,14 +1,18 @@
 #!/bin/bash
 # 压测机（EC2 c6a.xlarge，新加坡）开机、关机、跑一批压测（#72 / #172）。在工作机上执行（用工作机的 IAM Role，不用 Access Key）。
-# 只动这一台：实例 ID、区域写死，不从列表挑；不创建、终止、升级任何实例。关机是"停止"（stop-instances），不是终止。
+# 只动这一台：实例 ID、区域写死（环境变量改不了）；只 stop-instances，不创建、终止、升级任何实例。
 #   scripts/loadgen-ec2.sh status          状态和公网 IP
-#   scripts/loadgen-ec2.sh up              没在跑就开机，等到 status-ok、SSH 通；公网 IP 印出来（停机再开会变，不要写死）
-#   scripts/loadgen-ec2.sh down [--force]  上面没有 loadtest.js 在跑才停（--force 不管），等到 stopped；停不下来退出码 1
-#   scripts/loadgen-ec2.sh run 命令…       up → 执行命令（环境变量 GEN_IP 是公网 IP）→ 不论成功失败、中途被打断都 down
-# 连续多轮压测只开关一次：把整批写成一个命令交给 run。钥匙只用 LOADGEN_KEY 指的文件（默认 ~/.ssh/loadtest.pem），不印、不复制。
+#   scripts/loadgen-ec2.sh up              没在跑就开机，等到 status-ok、SSH 通；印出公网 IP（停机再开会变，不要写死）
+#   scripts/loadgen-ec2.sh down [--force]  确认没有一批在用、上面没有压测程序才停；查不清楚就不停（--force 不管）；停不下来退出码 1
+#   scripts/loadgen-ec2.sh run 命令…       拿到锁 → 开机 → 执行命令（环境变量 GEN_IP 是公网 IP）→ 停机。连续多轮只开关一次
+# run 拿着工作机上的锁（LOCK），同一时间只能有一批；手动 down 看到锁被拿着就不停。
+# run 正常结束、出错、Ctrl-C、TERM 都会停机；kill -9、工作机断电这类收不到信号的情况停不了，要手动 down。
+# 钥匙只用 LOADGEN_KEY 指的文件（默认 ~/.ssh/loadtest.pem），不印、不复制。
 set -u
-ID=${LOADGEN_ID:-i-01a7b05dbca858755} R=${LOADGEN_REGION:-ap-southeast-1} PORT=${LOADGEN_SSH_PORT:-8443}
-KEY=${LOADGEN_KEY:-$HOME/.ssh/loadtest.pem}
+readonly ID=i-01a7b05dbca858755 R=ap-southeast-1
+PORT=${LOADGEN_SSH_PORT:-8443} KEY=${LOADGEN_KEY:-$HOME/.ssh/loadtest.pem}
+LOCK=${LOADGEN_LOCK:-$HOME/.cache/loadgen-ec2.lock}
+TRIES=${LOADGEN_SSH_TRIES:-6} GAP=${LOADGEN_SSH_GAP:-10} # 开机后等 SSH：试几次、隔几秒
 SSH=(ssh -p "$PORT" -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new)
 q() { aws ec2 describe-instances --instance-ids "$ID" --region "$R" --query "Reservations[0].Instances[0].$1" --output text; }
 ip() { local a; a=$(q PublicIpAddress) || return 1; [ -n "$a" ] && [ "$a" != None ] && echo "$a"; }
@@ -25,34 +29,56 @@ up() {
     *) echo "状态是 $st，不动它" >&2; return 1 ;;
   esac
   local a; a=$(ip) || { echo "查不到公网 IP" >&2; return 1; }
-  for _ in 1 2 3 4 5 6; do "${SSH[@]}" "ubuntu@$a" true 2> /dev/null && { echo "$a"; return 0; }; sleep 10; done
+  for ((i = 1; i <= TRIES; i++)); do "${SSH[@]}" "ubuntu@$a" true 2> /dev/null && { echo "$a"; return 0; }; [ $i -lt $TRIES ] && sleep "$GAP"; done
   echo "SSH 不通：$a" >&2; return 1
 }
 
-down() {
-  local st a n; st=$(q State.Name) || { echo "查不到压测机状态，没有关" >&2; return 1; }
-  [ "$st" = stopped ] && { echo "压测机已经停了" >&2; return 0; }
-  if [ "${1:-}" != --force ] && [ "$st" = running ] && a=$(ip); then
-    n=$("${SSH[@]}" "ubuntu@$a" 'pgrep -fc "scripts/loadtest.js"' 2> /dev/null)
-    [ "${n:-0}" -gt 0 ] 2> /dev/null && { echo "压测机上还有 $n 个压测程序在跑，没有关（确定要关加 --force）" >&2; return 1; }
-  fi
+# 压测机上有几个压测程序：印出个数；SSH 或检查本身失败就回传 1（不能当成"没有"）
+# 用 [s]cripts 当样式：执行这个检查的 shell 自己的命令行里没有 "scripts/loadtest.js"，不会算到自己
+busy() {
+  local a out; a=$(ip) || return 1
+  out=$("${SSH[@]}" "ubuntu@$a" 'n=$(pgrep -fc "[s]cripts/loadtest\.js"); rc=$?; [ $rc -le 1 ] && echo "n=$n"') || return 1
+  case $out in n=[0-9]*) echo "${out#n=}" ;; *) return 1 ;; esac
+}
+
+stop() {
   aws ec2 stop-instances --instance-ids "$ID" --region "$R" --output text > /dev/null || { echo "stop-instances 失败" >&2; return 1; }
   aws ec2 wait instance-stopped --instance-ids "$ID" --region "$R" || { echo "等不到 stopped" >&2; return 1; }
   echo "压测机已停止（$(date -u +%H:%M:%S) UTC）" >&2
 }
 
+down() {
+  local st n; st=$(q State.Name) || { echo "查不到压测机状态，没有关" >&2; return 1; }
+  [ "$st" = stopped ] && { echo "压测机已经停了" >&2; return 0; }
+  if [ "${1:-}" != --force ]; then
+    if ! flock -n 9; then echo "有一批压测正拿着锁（$LOCK），没有关（确定要关加 --force）" >&2; return 1; fi
+    if [ "$st" = running ]; then
+      n=$(busy) || { echo "查不清楚压测机上有没有压测程序（SSH 或检查失败），没有关（确定要关加 --force）" >&2; return 1; }
+      [ "$n" -gt 0 ] && { echo "压测机上还有 $n 个压测程序在跑，没有关（确定要关加 --force）" >&2; return 1; }
+    fi
+  fi
+  stop
+}
+
+mkdir -p "$(dirname "$LOCK")"; exec 9>> "$LOCK"
 case ${1:-} in
   status) echo "$(q State.Name) $(q PublicIpAddress) $(q InstanceType)" ;;
   up) up ;;
   down) shift; down "$@" ;;
   run)
     shift; [ $# -gt 0 ] || { echo "用法：$0 run 命令…" >&2; exit 2; }
-    GEN_IP=$(up) || { echo "压测机没开起来，这批不跑" >&2; down; exit 1; }
+    flock -n 9 || { echo "另一批压测正在用压测机（$LOCK），这批不跑" >&2; exit 1; }
+    # 拿到锁就算这批负责开关：清理在第一次可能开机之前就挂上（开机、等 SSH 的时候被打断也会停）
+    code=1
+    cleanup() { trap - EXIT INT TERM; if stop_out=$(down --force 2>&1); then echo "$stop_out" >&2; else echo "$stop_out" >&2; echo "【注意】压测机没有停下来，要手动停（$0 down --force）" >&2; [ "$code" -eq 0 ] && code=1; fi; exit "$code"; }
+    child=
+    trap cleanup EXIT; trap 'code=130; [ -n "$child" ] && { pkill -TERM -P "$child" 2> /dev/null; kill "$child" 2> /dev/null; }; exit 130' INT TERM
+    GEN_IP=$(up) || { echo "压测机没开起来，这批不跑" >&2; code=1; exit 1; }
     export GEN_IP
-    trap 'down --force || echo "【注意】压测机没有停下来，要手动停" >&2' EXIT
-    trap 'exit 130' INT TERM
-    "$@"; code=$?
+    # 命令放到背景、用 wait 等：bash 要等前景命令结束才处理信号，wait 才能马上被 Ctrl-C / TERM 打断
+    "$@" & child=$!
+    wait "$child"; code=$?; child=
     echo "这批结束（退出码 $code），关压测机" >&2
-    exit $code ;;
-  *) sed -n '2,9p' "$0"; exit 2 ;;
+    exit "$code" ;;
+  *) sed -n '2,11p' "$0"; exit 2 ;;
 esac
