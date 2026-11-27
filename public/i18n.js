@@ -195,7 +195,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "relief", "height"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -229,7 +229,9 @@ const effectWords={
     "人物曲面平滑",
     "地面防重复",
     "远处地面淡化重复",
-    "远处人群（大致位置）"
+    "远处人群（大致位置）",
+    "地势起伏",
+    "起伏幅度"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -263,7 +265,9 @@ const effectWords={
     "人物曲面平滑",
     "地面防重複",
     "遠處地面淡化重複",
-    "遠處人群（大致位置）"
+    "遠處人群（大致位置）",
+    "地勢起伏",
+    "起伏幅度"
   ],
   "en": [
     "Visual effects",
@@ -297,7 +301,9 @@ const effectWords={
     "Smooth character surfaces",
     "Break up ground tiling",
     "Soften distant ground pattern",
-    "Distant crowd (approximate positions)"
+    "Distant crowd (approximate positions)",
+    "Gentle terrain relief",
+    "Relief height"
   ],
   "ja": [
     "画面効果",
@@ -331,7 +337,9 @@ const effectWords={
     "人物の曲面をなめらかに",
     "地面の繰り返し模様を軽減",
     "遠くの地面の模様をやわらげる",
-    "遠くの人々（おおよその位置）"
+    "遠くの人々（おおよその位置）",
+    "地形のゆるやかな起伏",
+    "起伏の高さ"
   ],
   "ko": [
     "화면 효과",
@@ -365,7 +373,9 @@ const effectWords={
     "인물 곡면 부드럽게",
     "바닥 반복 무늬 줄이기",
     "먼 바닥 무늬 부드럽게",
-    "먼 곳의 사람들(대략적인 위치)"
+    "먼 곳의 사람들(대략적인 위치)",
+    "완만한 지형 기복",
+    "기복 높이"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -399,7 +409,9 @@ const effectWords={
     "Làm mịn bề mặt nhân vật",
     "Giảm lặp hoạ tiết mặt đất",
     "Làm dịu hoạ tiết mặt đất ở xa",
-    "Đám đông ở xa (vị trí gần đúng)"
+    "Đám đông ở xa (vị trí gần đúng)",
+    "Địa hình nhấp nhô nhẹ",
+    "Độ cao nhấp nhô"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -433,7 +445,9 @@ const effectWords={
     "พื้นผิวตัวละครแบบเรียบ",
     "ลดลายพื้นที่ซ้ำกัน",
     "ลดลายพื้นที่อยู่ไกล",
-    "ฝูงชนที่อยู่ไกล (ตำแหน่งโดยประมาณ)"
+    "ฝูงชนที่อยู่ไกล (ตำแหน่งโดยประมาณ)",
+    "พื้นดินสูงต่ำเล็กน้อย",
+    "ความสูงของพื้นดิน"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});

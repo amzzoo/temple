@@ -49,11 +49,11 @@ const FADE_MS = 1500; // 离开时淡出多久（和 app.js 删掉这个人的�
 
 // 动作的姿势（anim.js）：以脚为轴往前倾、往下低。先转身（y）再前倾（x），所以旋转顺序是 YXZ。
 // 鞠躬时转向对象：回传要面向的角度（不鞠躬、或对象不在画面上就是 null）
-export function applyPose(mesh, p, pnow, S, now) {
+export function applyPose(mesh, p, pnow, S, now, base = 0) {
   mesh.rotation.order = 'YXZ';
   const pose = poseAt(p.anim, pnow);
   mesh.rotation.x = pose ? pose.tilt : 0;
-  mesh.position.y = pose ? -pose.drop : 0;
+  mesh.position.y = base - (pose ? pose.drop : 0); // base：脚下地面的高度（地势起伏 #73）
   if (pose && p.anim.type === 'bow' && p.anim.to) {
     const q = S.people.get(p.anim.to);
     if (q) { const a = posAt(p, now), b = posAt(q, now); if (Math.hypot(b.x - a.x, b.z - a.z) > 0.05) return facing(b.x - a.x, b.z - a.z); }
@@ -62,7 +62,7 @@ export function applyPose(mesh, p, pnow, S, now) {
 }
 
 // 管理画面上的每一个人（不含自己：自己在 index.js 里，因为镜头和右键转身要跟着自己）
-export function createPeople(scene, S, appearance={on:false,detail:1}) {
+export function createPeople(scene, S, appearance={on:false,detail:1}, heightAt=()=>0) {
   const level=options=>options.on ? Math.round(options.detail) : 0;
   const make=detail=>{
     const stand=monkGeometry(false,detail),sit=monkGeometry(true,detail);
@@ -113,8 +113,8 @@ export function createPeople(scene, S, appearance={on:false,detail:1}) {
       const e = meshFor(id);
       const c = posAt(p, now), ex = p.dx - c.x, ez = p.dz - c.z;
       if (Math.hypot(ex, ez) > 0.02) e.yaw = facing(ex, ez); // 走路时面向前方
-      e.mesh.position.set(c.x, 0, c.z);
-      const face = applyPose(e.mesh, p, pnow, S, now); // 动作的姿势；鞠躬时转向对象
+      const gy = heightAt(c.x, c.z); e.mesh.position.set(c.x, gy, c.z);
+      const face = applyPose(e.mesh, p, pnow, S, now, gy); // 动作的姿势；鞠躬时转向对象
       if (face !== null) e.yaw = face;
       let d = e.yaw - e.mesh.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.mesh.rotation.y += d * 0.25;
       const g = p.sitting ? geo.sit : geo.stand; if (e.mesh.geometry !== g) e.mesh.geometry = g;

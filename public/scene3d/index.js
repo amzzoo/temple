@@ -79,6 +79,8 @@ export function createScene3D(cv, opts) {
   const outsideSize = camera.far * 4;
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(outsideSize, outsideSize), new THREE.MeshLambertMaterial({ color: COL.outside }));
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
+  // 最先画、不写深度：地势起伏（#73）的地面低于 0 的地方不会被它盖住（外围的地形都在它上面）
+  outside.material.depthWrite = false; outside.renderOrder = -1;
   const ground = flat(WORLD.walk, 0, COL.court);ground.receiveShadow=true;scene.add(ground); // 可走的庭院
   const lectureStage = createLectureStage(scene, WORLD);
   const effects = createEffects(scene, WORLD, mobile,
@@ -106,8 +108,9 @@ export function createScene3D(cv, opts) {
   }
 
   // ---------- 人 ----------
-  const people = createPeople(scene,S,effects.monkAppearance); // 别人
-  const crowd = createCrowd(scene, S); // 远处人群（#116）：名单外的真人，格子人数，大概位置
+  const gy = effects.heightAt; // 地势起伏（#73）：脚下地面的高度（关掉是 0）
+  const people = createPeople(scene,S,effects.monkAppearance,gy); // 别人
+  const crowd = createCrowd(scene, S, () => effects.relief); // 远处人群（#116）：名单外的真人，格子人数，大概位置
   // 自己：和大家一样的僧人，脚下一圈淡淡的光（认得出哪一个是自己）
   const me = new THREE.Group();
   const meBody = new THREE.Mesh(people.geo.selfStand,new THREE.MeshLambertMaterial({vertexColors:true,flatShading:people.flatShading}));
@@ -199,9 +202,9 @@ export function createScene3D(cv, opts) {
     const act = objectAt(x, y);
     if (act) { tapObject?.(act); return; }
     aim(x, y);
-    const h = groundHit(ray.ray.origin, ray.ray.direction); if (!h) return;
+    const h = groundHit(ray.ray.origin, ray.ray.direction, effects.relief.on ? gy : null); if (!h) return;
     const g = { x: Math.round(h.x * 100) / 100, z: Math.round(h.z * 100) / 100 }; // 和协议一样到公分
-    marker.position.x = g.x; marker.position.z = g.z; markerT = performance.now();
+    marker.position.set(g.x, gy(g.x, g.z) + 0.05, g.z); markerT = performance.now();
     walkTo?.(g);
   }
 
@@ -219,10 +222,10 @@ export function createScene3D(cv, opts) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
       if(Math.hypot(ex,ez)>0.02)lastInput=lastMove=tms;
       if (Math.hypot(ex, ez) > 0.02) faceYaw = facing(ex, ez); // 走路时面向前方
-      me.visible = true; me.position.set(c.x, 0, c.z);
+      const ground = gy(c.x, c.z); me.visible = true; me.position.set(c.x, ground, c.z);
       const face = applyPose(meBody, p, tms, S, Date.now()); if (face !== null) faceYaw = face; // 动作的姿势；鞠躬时转向对象
       let d = faceYaw - me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.rotation.y += d * 0.25;
-      focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
+      focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2; focus.y += (CAM.height + ground - focus.y) * 0.2; // 镜头跟着地势
     } else me.visible = false;
     people.update(Date.now(), tms);
     crowd.update(Date.now(), tms, effects.crowdOn);
@@ -230,7 +233,7 @@ export function createScene3D(cv, opts) {
     // 目标框跟着选中的人（他离开、或看不到大家时就收起来）
     const sp = selected?.(), live = S.status === 'live' || S.status === 'demo';
     const sq = sp && live && !sp.leaving ? S.people.get(sp.id) : null;
-    if (sq) { const c2 = posAt(sq, Date.now()); selRing.position.set(c2.x, 0.035, c2.z); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
+    if (sq) { const c2 = posAt(sq, Date.now()); selRing.position.set(c2.x, gy(c2.x, c2.z) + 0.035, c2.z); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
     if (hour) applySky(hour());
     sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25));
@@ -278,7 +281,7 @@ export function createScene3D(cv, opts) {
   const v3 = new THREE.Vector3();
   const headY = (p) => (p.sitting ? HEAD_Y.sit : HEAD_Y.stand);
   function seat(p) {
-    const c = posAt(p, Date.now()); v3.set(c.x, headY(p) + 0.45, c.z).project(camera);
+    const c = posAt(p, Date.now()); v3.set(c.x, gy(c.x, c.z) + headY(p) + 0.45, c.z).project(camera);
     if (v3.z > 1) return { x: -999, y: -999, r: 16 };
     return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H, r: 16 };
   }
@@ -288,7 +291,7 @@ export function createScene3D(cv, opts) {
   function arc(byId, toId) {
     const a = S.people.get(byId), b = S.people.get(toId); if (!a || !b) return;
     const pa = posAt(a, Date.now()), pb = posAt(b, Date.now());
-    const A = new THREE.Vector3(pa.x, headY(a) + 0.2, pa.z), B = new THREE.Vector3(pb.x, headY(b) + 0.2, pb.z);
+    const A = new THREE.Vector3(pa.x, gy(pa.x, pa.z) + headY(a) + 0.2, pa.z), B = new THREE.Vector3(pb.x, gy(pb.x, pb.z) + headY(b) + 0.2, pb.z);
     const mid = A.clone().add(B).multiplyScalar(0.5); mid.y += 0.4 + A.distanceTo(B) * 0.2;
     const pts = new THREE.QuadraticBezierCurve3(A, mid, B).getPoints(24);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: COL.arc, transparent: true, opacity: 0.9 }));

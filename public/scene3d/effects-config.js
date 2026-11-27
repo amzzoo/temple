@@ -21,6 +21,7 @@ export const EFFECTS = [
   ['horizon','fx_horizon'],
   ['treeCards','fx_treeCards'],
   ['geometryStream','fx_geometryStream'],
+  ['relief','fx_relief','height',0,2,0.05,0.6], // 地势轻微起伏（#73）：只改画法，服务器、寻路照旧是平面；height 是大范围起伏的幅度（米）
   ['crowd','fx_crowd'], // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {

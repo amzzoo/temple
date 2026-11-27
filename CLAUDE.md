@@ -81,6 +81,8 @@ public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，�
                      sky.js：时辰（纯函数）：天色、光线、太阳方向、灯笼、星星跟着访客当地的钟点渐变；不做季节
                      effects.js：#73 画面效果调度与本机设置；effects-panel.js 在环境面板中提供独立开关和参数
                      bevel / walls / paving / variation / terrain / grass / gravel / leaves / contact / normal-map：独立效果模块；materials 共享材质与米制 UV
+                     height.js（纯函数）/ relief.js：地势轻微起伏（#73）：同一个 heightAt(x, z) 给地面、石板路、草 / 碎石 / 落叶、接触阴影、人物、镜头、点地面走路用；
+                     建筑、殿、讲堂、说法场、山门、物件周围和地图边缘压平，只有画面用（服务器、寻路照旧是平面，不改协议）；前台开关和幅度
                      environment.js：本地时间／天气预览与天气光照参数（#81）；复用 skyAt，不改变服务器时间和规则
                      weather.js：单网格雨线，复用几何；阴雨雾切换在时辰面板，一键恢复实时／默认
                      people.js：Q 版僧人（程序生成的低多边形 + 顶点颜色，大家同一种颜色）；只画服务器确认过的人，看不到大家时不画别人
