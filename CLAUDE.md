@@ -149,7 +149,7 @@ node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
 
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
-- 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 300 MB。
+- 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 600 MB（#72，维护者 2026-11-27 18:47；先量过系统和 Nginx 的占用再照"总量 − 系统 − Nginx − 100 MB 余量"细调）。
 - 维护者自己用 `ubuntu` 账号和自己的密钥登录。
 - 后台设定页（#20）：`ssh -i <钥匙> -L 3001:127.0.0.1:3001 ubuntu@<服务器>`，然后浏览器开 `http://localhost:3001`。
   改过的值存在 `/var/lib/jingshan/settings.json`（只存改过的，部署不会盖掉），按"保存并重启"后服务重启生效，访客自动重连。
