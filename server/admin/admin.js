@@ -1,14 +1,37 @@
 // 静山寺 · 后台设定页（浏览器这边）：照服务器给的设定表生成表单；上面是负载面板（#139），每 5 秒刷新
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let table = [], values = {}, saved = {};
+let table = [], values = {}, saved = {}, perf = {}, metrics = {};
 
 async function load() {
   const r = await fetch('/api/settings');
   const d = await r.json();
-  table = d.table; values = d.values; saved = d.saved || {};
+  table = d.table; values = d.values; saved = d.saved || {}; perf = d.perf || {}; metrics = d.metrics || {};
   $('#problems').textContent = Object.keys(d.problems || {}).length ? '存档里有不对的值，这些用了默认值：' + Object.entries(d.problems).map(([k, v]) => `${k}（${v}）`).join('、') : '';
   render(d.source || {});
+}
+
+// 性能影响（#171）：1–3 格（绿 / 橙 / 红）加文字；悬停看依据，点一下展开（触屏、读屏也看得到）
+const LV = ['差异在噪声内', '低', '中', '高'];
+const sign = (n) => (n > 0 ? '+' : '') + n;
+function perfLines(p) {
+  return p.rows.map((r) => {
+    const head = `${r.from} → ${r.to}（${r.at}，${r.ver}，${r.ref}）`;
+    if (r.invalid) return `${head}：实验无效。${r.note}`;
+    const fx = r.effects.map((x) => `${metrics[x.m]?.name || x.m} ${x.base} → ${x.got}${metrics[x.m]?.unit || ''}（${sign(x.pct)}%，${LV[x.level]}）`).join('；');
+    return `${head}：${fx}${r.noise ? '（整组看作噪声）' : ''}${r.note ? '。' + r.note : ''}`;
+  });
+}
+function badge(key) {
+  const p = perf[key], s = p?.summary;
+  if (!s) return el('span', { className: 'perf none', textContent: '未测' });
+  if (s.level === 'invalid') return el('span', { className: 'perf none', textContent: '实验无效', title: perfLines(p).join('\n') });
+  const lines = perfLines(p), lvl = s.level, txt = lvl === 0 ? '噪声内' : `${LV[lvl]}（${metrics[s.m]?.name || s.m}）`;
+  const bars = el('span', { className: 'bars', ariaHidden: 'true' }, ...[1, 2, 3].map((i) => el('i', { className: i <= lvl ? 'on' : '' })));
+  const more = el('div', { className: 'perf-why', hidden: true }, ...lines.map((l) => el('div', { textContent: l })));
+  const b = el('button', { type: 'button', className: `perf l${lvl}`, title: lines.join('\n'), ariaExpanded: 'false', ariaLabel: `性能影响：${txt}，点一下看依据` }, bars, ' ', txt);
+  b.onclick = () => { more.hidden = !more.hidden; b.ariaExpanded = String(!more.hidden); };
+  return el('span', {}, b, more);
 }
 
 function render(source) {
@@ -23,7 +46,7 @@ function render(source) {
       if (s.max !== undefined) input.max = s.max;
       const err = el('div', { className: 'err' }); err.dataset.err = s.key;
       const tr = el('tr', {},
-        el('td', {}, s.label, el('span', { className: s.live ? 'tag live' : 'tag', textContent: s.live ? '马上生效' : '要重启' }), el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err),
+        el('td', {}, s.label, el('span', { className: s.live ? 'tag live' : 'tag', textContent: s.live ? '马上生效' : '要重启' }), badge(s.key), el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err),
         el('td', { className: 'num' }, input, ' ', s.unit || ''),
         el('td', { className: 'num' }, String(s.def)),
         el('td', { className: 'num note' }, s.max !== undefined ? `${s.min}–${s.max}` : (s.above ? '> ' : '≥ ') + s.min),
