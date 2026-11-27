@@ -8,6 +8,7 @@ import { posAt, regionAt } from '../shared/room.js';
 import { facing } from './geom.js';
 import { part, merge } from './build.js';
 import { poseAt } from './anim.js';
+import { createMonkVat, vatClip, vatOwnsPose, phaseOf } from './monk-vat.js';
 
 export const MONK = {
   robe: 0xc8873a,      // 僧袍（大家都一样）
@@ -61,8 +62,23 @@ export function applyPose(mesh, p, pnow, S, now) {
   return null;
 }
 
+// 低模的位置矩阵：照替身的位置、朝向、姿势（前倾、下蹲）；礼拜由 VAT 自己播，只取位置和朝向
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
+export function vatMatrix(body, group, anim, out = new THREE.Matrix4()) {
+  const own = vatOwnsPose(anim);
+  if (group) { // 自己：group 是位置和朝向，body 是姿势
+    group.updateMatrix();
+    if (own) return out.copy(group.matrix);
+    body.updateMatrix(); return out.multiplyMatrices(group.matrix, body.matrix);
+  }
+  if (!own) { body.updateMatrix(); return out.copy(body.matrix); }
+  _e.set(0, body.rotation.y, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(body.position.x, 0, body.position.z);
+  return out.compose(_p, _q, _one);
+}
+
 // 管理画面上的每一个人（不含自己：自己在 index.js 里，因为镜头和右键转身要跟着自己）
-export function createPeople(scene, S, appearance={on:false,detail:1}) {
+export function createPeople(scene, S, appearance={on:false,detail:1}, vatOptions) {
+  const vat = createMonkVat(scene, vatOptions); // 人物低模（#168）：载入好了就由它画，原来的模型留着当看不见的替身（选人用）
   const level=options=>options.on ? Math.round(options.detail) : 0;
   const make=detail=>{
     const stand=monkGeometry(false,detail),sit=monkGeometry(true,detail);
@@ -123,12 +139,27 @@ export function createPeople(scene, S, appearance={on:false,detail:1}) {
       if (p.leaving) op *= Math.max(0, 1 - (pnow - p.leaving) / FADE_MS);
       if (mc && regionAt(c.x, c.z) !== myRegion) op *= 0.45;
       const t = op < 1; if (e.mat.transparent !== t) { e.mat.transparent = t; e.mat.needsUpdate = true; }
-      e.mat.opacity = op; e.mesh.visible = op > 0.01;
+      e.mat.opacity = op; e.shown = op > 0.01; e.mesh.visible = e.shown && !vat.ready;
+      if (vat.ready && e.shown) vat.add(vatMatrix(e.mesh, null, p.anim), vatClip(p, pnow, Math.hypot(ex, ez) > 0.02, phaseOf(String(id))), op);
     }
+  }
+  // 低模每帧：begin → 别人（update）→ 自己（self）→ end
+  function frame(now, pnow, self) {
+    vat.begin();
+    update(now, pnow);
+    if (self) {
+      const p = self.p, on = vat.ready && !!p && self.group.visible;
+      self.body.visible = !on;
+      if (on) {
+        const c = posAt(p, now);
+        vat.add(vatMatrix(self.body, self.group, p.anim), vatClip(p, pnow, Math.hypot(p.dx - c.x, p.dz - c.z) > 0.02, phaseOf(String(S.me))), p.away ? 0.35 : 1);
+      }
+    }
+    vat.end();
   }
 
   // 可以选的人（画面上看得到、不是正在离开的），给镜头的光线用
-  const meshes = () => [...shown.values()].filter((e) => e.mesh.visible && !S.people.get(e.mesh.userData.id)?.leaving).map((e) => e.mesh);
+  const meshes = () => [...shown.values()].filter((e) => e.shown && !S.people.get(e.mesh.userData.id)?.leaving).map((e) => e.mesh);
 
-  return {update,meshes,configure,count:()=>shown.size,get geo(){return geo;},get flatShading(){return solid.flatShading;}};
+  return {update:frame,meshes,configure:(next,monkModel=false)=>{configure(next);vat.configure(monkModel);},vat,count:()=>shown.size,get geo(){return geo;},get flatShading(){return solid.flatShading;}};
 }

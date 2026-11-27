@@ -71,7 +71,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
   get temple(){return temple;},get options(){return structuredClone(options);}, limits,
   get lampOptions(){return options.lamps;},get sunShadows(){return options.sunShadows.on;},
   get loadingPending(){return !paused&&(!photosStarted||stream.busy);},
-  get monkAppearance(){return options.monkSmooth;},get crowdOn(){return options.crowd.on;},
+  get monkAppearance(){return options.monkSmooth;},get crowdOn(){return options.crowd.on;},get monkModelOn(){return options.monkModel.on;},
   setLoadPaused(on){paused=on;report();},
   tickLoading(now,frameGap,lastInput,view){
    const reason=now-lastInput<650?'activity':frameGap>40?'slow':'';

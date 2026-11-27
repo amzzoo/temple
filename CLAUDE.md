@@ -84,6 +84,8 @@ public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，�
                      environment.js：本地时间／天气预览与天气光照参数（#81）；复用 skyAt，不改变服务器时间和规则
                      weather.js：单网格雨线，复用几何；阴雨雾切换在时辰面板，一键恢复实时／默认
                      people.js：Q 版僧人（程序生成的低多边形 + 顶点颜色，大家同一种颜色）；只画服务器确认过的人，看不到大家时不画别人
+                     monk-vat.js：人物低模（#168，Tripo 1000 Mesh、1,818 面）：GPU 顶点动画（VAT）+ 一个 InstancedMesh 画所有人；people.js 的程序模型留作看不见的替身（选人、姿势），载入失败或前台关掉就照旧画替身
+public/models/       人物低模的资料（VAT、uv、三角形、颜色图），格式和授权见 README
 public/vendor/       第三方程序原样复制（three.js 0.185.1 官方压缩版，MIT），测试检查 SHA-256
 public/audio.js      Web Audio 合成的环境声与动作声
 public/lecture.js    讲堂录播：点击开始听、对齐公共进度、字幕；不显示普通播放器控件

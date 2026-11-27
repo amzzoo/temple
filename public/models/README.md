@@ -1,0 +1,19 @@
+# 人物低模（#168）
+
+Q 版僧人，Tripo 1000 Mesh：1,189 个顶点、1,818 个三角形、单网格单材质。动作烘成 GPU 顶点动画（VAT）。
+从实验原型 V6 原样取出（`experiment/78-hybrid-rendering`，`experiments/temple-prototype/monk-v6-archive`，commit `42efe354`，
+拼回的 HTML SHA-256 `ec76a56d…f5b5`），没有改过数值。10,610 面的高模不放进来（维护者决定默认不用）。
+
+| 文件 | 内容 | 大小 |
+| --- | --- | --- |
+| `monk-vat.bin` | 1024 × 258 的 RGBA 半精度浮点（小端）。第 f 帧、第 v 个顶点：位置在 `(2v % 1024, 3f + 2v / 1024)`，法线在 `2v + 1` 那一格。共 86 帧 | 2,113,536 字节（服务器 gzip 后约 1 MB） |
+| `monk-uv.bin` | 每个顶点的 uv，Float32 × 2（小端） | 9,512 字节 |
+| `monk-index.bin` | 三角形的顶点编号，Uint16 × 3（小端） | 10,908 字节 |
+| `monk-color.jpg` | 颜色图，1024 × 1024；uv 的 v = 0 是图的第一行（不翻转） | 156,622 字节 |
+
+动作（帧的起点、帧数、一圈多长）：待机 0、16、6.04 秒；行走 16、24、2.375 秒；礼拜 40、34、5 秒；静坐 74、12、2.4 秒。
+模型面向 +z，高约 0.97（画的时候放大 1.3 倍，约 1.27 米）。
+
+**授权**（docs/DECISIONS.md 2026-11-27）：维护者用 Tripo 付费套餐生成。Tripo 的 [Terms](https://www.tripo3d.ai/terms)（Paid Content）
+和[价格说明](https://www.tripo3d.ai/product-doc/getting-started/pricing-credits)写明付费期间生成的内容可以公开展示、修改、发布、分发、商用，
+取消订阅后保留。前提是原始输入素材没有第三方权利问题。原始 GLB 和生成 / 付费凭据由维护者有条件时归档。

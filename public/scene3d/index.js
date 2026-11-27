@@ -207,7 +207,7 @@ export function createScene3D(cv, opts) {
 
   // ---------- 每一帧 ----------
   function update(tms) {
-    people.configure(effects.monkAppearance);
+    people.configure(effects.monkAppearance, effects.monkModelOn);
     if(meBody.material.flatShading!==people.flatShading){
       meBody.material.flatShading=people.flatShading;
       meBody.material.needsUpdate=true;
@@ -224,7 +224,7 @@ export function createScene3D(cv, opts) {
       let d = faceYaw - me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.rotation.y += d * 0.25;
       focus.x += (c.x - focus.x) * 0.2; focus.z += (c.z - focus.z) * 0.2;
     } else me.visible = false;
-    people.update(Date.now(), tms);
+    people.update(Date.now(), tms, { p: S.people.get(S.me), group: me, body: meBody });
     crowd.update(Date.now(), tms, effects.crowdOn);
     lectureStage.update(tms);
     // 目标框跟着选中的人（他离开、或看不到大家时就收起来）
