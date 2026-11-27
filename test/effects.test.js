@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import './_browser-paths.js';
 import * as THREE from '../public/vendor/three.module.min.js';
 import {WORLD} from '../shared/rules.js';
-import {defaults,normalizeEffects,inPolygon} from '../public/scene3d/effects-config.js';
+import {defaults,normalizeEffects,inPolygon,pixelRatio} from '../public/scene3d/effects-config.js';
 import {beveledBox} from '../public/scene3d/bevel.js';
 import {wallChunks,selectChunks,createWalls} from '../public/scene3d/walls.js';
 import {scatterPoints} from '../public/scene3d/scatter.js';
@@ -225,4 +225,15 @@ test('地面防重复（#74）：替换点在 three 的原始着色器里都还�
   assert.equal(u.jsTile.value,0);assert.equal(u.jsTileFarOn.value,1,'只开远处淡化');
   assert.notEqual(s.material('stone').customProgramCacheKey(),'js-ground-tiling-1','只改地面');
   s.dispose();
+});
+
+test('渲染解析度（#74）：默认和原来一样（低功耗 1×、其他最多 1.5×），访客可以调倍数', () => {
+  const d = normalizeEffects(null).resolution;
+  assert.deepEqual(d, {on:true,scale:1});
+  for (const [dev,low,want] of [[3,false,1.5],[2,false,1.5],[1,false,1],[1.25,false,1.25],[3,true,1],[undefined,false,1]]) assert.equal(pixelRatio(dev,low,d),want,`设备 ${dev}、低功耗 ${low}`);
+  assert.equal(pixelRatio(3,false,{on:true,scale:0.5}),0.75,'调低：手机省电');
+  assert.equal(pixelRatio(1,false,{on:true,scale:1.5}),1.5,'调高：桌机更清楚');
+  assert.equal(pixelRatio(3,true,{on:false,scale:0.5}),1,'关掉：照原来的自动上限');
+  assert.equal(pixelRatio(0.5,false,{on:true,scale:0.5}),0.5,'最低 0.5');
+  assert.deepEqual(normalizeEffects({resolution:{on:true,scale:9}}).resolution,{on:true,scale:1.5});
 });

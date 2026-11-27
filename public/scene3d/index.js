@@ -12,6 +12,7 @@ import { posAt } from '../shared/room.js';
 import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList } from './geom.js';
 import { createPeople, HEAD_Y, applyPose } from './people.js';
 import { createCrowd } from './crowd.js';
+import { pixelRatio } from './effects-config.js';
 import { MODELS } from './temple.js';
 import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
@@ -207,6 +208,8 @@ export function createScene3D(cv, opts) {
 
   // ---------- 每一帧 ----------
   function update(tms) {
+    const pr = pixelRatio(devicePixelRatio, lowPower, effects.resolution); // 渲染解析度（#74）：访客在画面效果面板里调
+    if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
     people.configure(effects.monkAppearance);
     if(meBody.material.flatShading!==people.flatShading){
       meBody.material.flatShading=people.flatShading;

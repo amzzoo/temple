@@ -21,7 +21,8 @@ export const EFFECTS = [
   ['horizon','fx_horizon'],
   ['treeCards','fx_treeCards'],
   ['geometryStream','fx_geometryStream'],
-  ['crowd','fx_crowd'], // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
+  ['crowd','fx_crowd'],
+  ['resolution','fx_resolution','scale',0.5,1.5,0.05,1], // 渲染解析度（#74）：自动上限的倍数；1 = 原来的（低功耗 1×、其他最多 1.5×），关掉也是原来的 // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
   const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));
@@ -35,6 +36,8 @@ export function normalizeEffects(raw,mobile=false){
     if(param&&Number.isFinite(v[param]))out[id][param]=Math.min(max,Math.max(min,v[param]));
   }return out;
 }
+// 画面的像素比：自动上限（低功耗设备 1，其他最多 1.5，不超过设备的）× 访客选的倍数；最低 0.5、最高 2
+export function pixelRatio(device,lowPower,o){const auto=Math.min(device||1,lowPower?1:1.5),k=o?.on?o.scale:1;return Math.min(2,Math.max(.5,Math.round(auto*k*100)/100));}
 export function seeded(seed=73){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export const bounds = poly => ({x0:Math.min(...poly.map(p=>p[0])),x1:Math.max(...poly.map(p=>p[0])),z0:Math.min(...poly.map(p=>p[1])),z1:Math.max(...poly.map(p=>p[1]))});
 export function inPolygon(x,z,poly){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[c,d]=poly[j];if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)yes=!yes;}return yes;}
