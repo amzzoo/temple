@@ -73,7 +73,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const ROUTES = {
   '/': 'public/index.html', '/index.html': 'public/index.html',
   '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
-  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
+  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/watch.js': 'public/watch.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/lectures.js': 'shared/lectures.js',
   '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',

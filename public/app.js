@@ -9,6 +9,7 @@ import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn } from './conn.js';
+import { watchState, watchOn, helloOf, enterOf } from './watch.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
@@ -61,6 +62,7 @@ renderLoading();
 
 // ---------- 状态 ----------
 // status: idle（未入寺） connecting live offline demo stopped
+const W = watchState(); // 观礼（#116）：还没真的入寺、连上时要观礼
 const S = { me: null, people: new Map(), offerings: { incense: [], lamp: [] }, beads: { day: '', total: 0 }, offset: 0, status: 'idle' };
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
 const DEMO = qp.has('demo') || framed;
@@ -548,7 +550,7 @@ function handle(m) {
       S.count = typeof m.count === 'number' ? m.count : undefined;
       Beads.pending += Beads.inflight; Beads.inflight = 0;
       if (m.watch) { S.free = m.free | 0; setStatus('watch'); watchBanner(); }
-      else { S.wantWatch = false; setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? 'demo_banner' : null); }
+      else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? 'demo_banner' : null); }
       if (!DEMO) conn.live();
       lecture.refresh();
       scene.FX.meLabelUntil = performance.now() + 15000;
@@ -639,7 +641,7 @@ const token = sessionToken();
 // 连线的生命周期在 conn.js（每条连线有自己的计时器；bye 之后的关闭不另外重连，#46、#47）
 const conn = createConn({
   open: () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'),
-  onOpen: (sock) => sock.send(JSON.stringify(S.wantWatch ? { t: 'hello', v: PROTOCOL, token, watch: true } : { t: 'hello', v: PROTOCOL, token })), // 选了观礼（#116）：断线重连也照样观礼
+  onOpen: (sock) => sock.send(JSON.stringify(helloOf(W, PROTOCOL, token))), // 选了观礼（#116）：还没真的入寺，断线重连也照样观礼（public/watch.js）
   onMessage: (m) => { try { handle(m); } catch (err) { console.error(err); } },
   onBye: (reason) => onBye(reason),
   ui: {
@@ -677,9 +679,9 @@ function onBye(reason) {
   setStatus('offline'); banner('offline'); conn.retry();
 }
 // 观礼（#116）：寺里满了，可以先观礼：没有自己的小人、不算人数，看得到山门附近真的人、听得到钟声。有空位时可以直接入寺（同一条连线送 hello）
-function startWatch() { S.wantWatch = true; banner('connecting'); conn.connect(); }
+function startWatch() { watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
 function watchBanner() {
-  if (S.free > 0) banner('watch_free', { label: 'watch_enter', fn: () => { S.wantWatch = false; send({ t: 'hello', v: PROTOCOL, token }); } });
+  if (S.free > 0) banner('watch_free', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }); // 只是请求：真的入寺快照来了才不再观礼
   else banner('watching');
 }
 document.addEventListener('visibilitychange', () => {
