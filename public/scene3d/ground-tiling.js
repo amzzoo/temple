@@ -10,7 +10,7 @@ import {Vector2} from '../vendor/three.module.min.js';
 export const FAR_RATIO=3.2,FAR_FADE=.6; // 远处最多淡掉六成细节，留四成，不是一片平色
 export const TILING_GLSL=`
 varying vec3 jsWorld;
-uniform float jsTile,jsTileStrength,jsTileFarOn;
+uniform float jsTile,jsTileStrength,jsTileFarOn,jsMipBias;
 uniform vec2 jsTileFar;
 float jsHash(vec2 p){return fract(sin(dot(p,vec2(23.17,87.32)))*43758.5453);}
 float jsNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -18,14 +18,17 @@ float jsNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 float jsLandscape(vec2 p){vec2 q=mat2(.819,.574,-.574,.819)*p;
  vec2 warp=vec2(jsNoise(q*.028+vec2(5.,9.)),jsNoise(q*.033+vec2(17.,3.)))-.5;q+=warp*8.;
  return .62*jsNoise(q*.048+vec2(3.,7.))+.38*jsNoise(mat2(.64,.77,-.77,.64)*q*.115+vec2(9.,2.));}
-vec4 jsTex(sampler2D t,vec2 uv){
- if(jsTile<.5)return texture2D(t,uv);
- vec2 dx=dFdx(uv),dy=dFdy(uv);
+vec4 jsTexGrad(sampler2D t,vec2 uv,vec2 dx,vec2 dy){
+ float biasScale=exp2(min(jsMipBias,0.));
+ dx*=biasScale;dy*=biasScale;
+ if(jsTile<.5)return jsMipBias>90.?textureLod(t,uv,0.):textureGrad(t,uv,dx,dy);
  float k=jsNoise(jsWorld.xz*.19)*8.,i=floor(k),f=fract(k);
  vec2 oa=sin(vec2(3.,7.)*i)*jsTileStrength,ob=sin(vec2(3.,7.)*(i+1.))*jsTileStrength;
- vec4 a=textureGrad(t,uv+oa,dx,dy),b=textureGrad(t,uv+ob,dx,dy);
+ vec4 a=jsMipBias>90.?textureLod(t,uv+oa,0.):textureGrad(t,uv+oa,dx,dy);
+ vec4 b=jsMipBias>90.?textureLod(t,uv+ob,0.):textureGrad(t,uv+ob,dx,dy);
  return mix(a,b,smoothstep(.2,.8,f)); // 权重只看位置：颜色、法线两次调用算出同一个权重
-}`;
+}
+vec4 jsTex(sampler2D t,vec2 uv){return jsTexGrad(t,uv,dFdx(uv),dFdy(uv));}`;
 export const TILING_MAP=`#ifdef USE_MAP
  vec4 sampledDiffuseColor=jsTex(map,vMapUv);
  float jsFar=jsTileFarOn*smoothstep(jsTileFar.x,jsTileFar.y,length(vViewPosition));
@@ -51,22 +54,15 @@ export function patchTiling(shader,normalChunk){
 }
 
 export function tilingUniforms(options){
-  const u={jsTile:{value:0},jsTileStrength:{value:0},jsTileFarOn:{value:0},jsTileFar:{value:new Vector2(16,16*FAR_RATIO)}};
+  const u={jsTile:{value:0},jsTileStrength:{value:0},jsTileFarOn:{value:0},jsTileFar:{value:new Vector2(16,16*FAR_RATIO)},jsMipBias:{value:0}};
   if(options)configureTiling(u,options);
   return u;
 }
 export function configureTiling(u,options){
-  const {tiling,tilingFar}=options;
+  const {tiling,tilingFar,mipmap}=options;
   u.jsTile.value=tiling.on&&tiling.strength>0?1:0;
   u.jsTileStrength.value=tiling.strength;
   u.jsTileFarOn.value=tilingFar.on?1:0;
   u.jsTileFar.value.set(tilingFar.distance,tilingFar.distance*FAR_RATIO);
-}
-export function applyTiling(material,uniforms,chunks){
-  material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,uniforms);
-    patchTiling(shader,chunks.normal_fragment_maps);
-  };
-  material.customProgramCacheKey=()=>'js-ground-tiling-1';
-  material.needsUpdate=true;
+  u.jsMipBias.value=mipmap?.on?mipmap.bias:0;
 }

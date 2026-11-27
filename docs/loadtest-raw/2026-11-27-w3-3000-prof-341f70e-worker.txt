@@ -1,0 +1,64 @@
+总 38.6 s，空闲 15.1 s
+self    15074 ms  total    15074 ms  (idle) :0
+self     7255 ms  total    12355 ms  near interest.js:146
+self     4665 ms  total     4665 ms  canSee interest.js:205
+self     3323 ms  total    10394 ms  _outer interest.js:267
+self     1654 ms  total    20797 ms  update interest.js:310
+self     1479 ms  total     1479 ms  (garbage collector) :0
+self     1171 ms  total     1171 ms  hashOf interest.js:251
+self      959 ms  total      959 ms  _lw interest.js:258
+self      620 ms  total      991 ms  smallest interest.js:177
+self      417 ms  total     1241 ms  (anon) interest.js:293
+self      371 ms  total      371 ms  (anon) interest.js:189
+self      248 ms  total    21881 ms  (anon) aoi-worker.js:6
+self      166 ms  total      801 ms  replay interest.js:427
+self      166 ms  total      166 ms  watch interest.js:376
+self      159 ms  total     1113 ms  put interest.js:273
+self      153 ms  total      153 ms  index interest.js:69
+self      143 ms  total      143 ms  layerNow interest.js:270
+self      133 ms  total      273 ms  mark interest.js:271
+self      120 ms  total      120 ms  (program) :0
+self       89 ms  total      356 ms  off interest.js:272
+self       47 ms  total       47 ms  _layer interest.js:259
+self       38 ms  total       38 ms  place interest.js:113
+self       28 ms  total       63 ms  fitsL2 interest.js:275
+self       20 ms  total       36 ms  compileForInternalLoader realm:385
+self       19 ms  total       19 ms  postMessage :0
+--- total 最多（不含空闲、program、GC）
+total    21893 ms  (anon) messageport:19
+total    21892 ms  (anon) event_target:780
+total    21881 ms  (anon) aoi-worker.js:6
+total    20797 ms  update interest.js:310
+total    12355 ms  near interest.js:146
+total    10394 ms  _outer interest.js:267
+total     4665 ms  canSee interest.js:205
+total     1479 ms  (garbage collector) :0
+total     1241 ms  (anon) interest.js:293
+total     1171 ms  hashOf interest.js:251
+total     1113 ms  put interest.js:273
+total      991 ms  smallest interest.js:177
+total      959 ms  _lw interest.js:258
+total      801 ms  replay interest.js:427
+total      371 ms  (anon) interest.js:189
+total      356 ms  off interest.js:272
+total      273 ms  mark interest.js:271
+total      166 ms  watch interest.js:376
+total      153 ms  index interest.js:69
+total      143 ms  layerNow interest.js:270
+total       63 ms  fitsL2 interest.js:275
+total       47 ms  _layer interest.js:259
+total       38 ms  place interest.js:113
+total       36 ms  compileForInternalLoader realm:385
+total       36 ms  requireBuiltin realm:422
+total       20 ms  (anon) node:1
+total       19 ms  postMessage :0
+total       19 ms  dOf interest.js:274
+total       11 ms  scanBox interest.js:213
+total        8 ms  (anon) worker_thread:95
+total        7 ms  pinsStable interest.js:230
+total        6 ms  distPct interest.js:257
+total        5 ms  getModuleJobForImport loader:319
+total        5 ms  (anon) timers:1
+total        5 ms  changedNear interest.js:196
+total        4 ms  (anon) source_map_cache:1
+total        4 ms  runMicrotasks :0

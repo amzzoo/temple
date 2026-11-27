@@ -16,16 +16,24 @@ export const EFFECTS = [
   ['normals','fx_normals','strength',0,1,0.05,0.35],
   ['anisotropy','fx_anisotropy','samples',1,16,1,4],
   ['photo','fx_photo'],
+  ['allMaps','fx_allMaps'],
+  ['pbr','fx_pbr','distance',4,80,1,24],
   ['lamps','fx_lamps','strength',0,2,0.1,1],
-  ['sunShadows','fx_sunShadows'],
+  ['sunShadows','fx_sunShadows','resolution',[512,1024,2048],null,null,1024],
   ['horizon','fx_horizon'],
   ['treeCards','fx_treeCards'],
   ['geometryStream','fx_geometryStream'],
   ['crowd','fx_crowd'], // 远处人群（#116）：名单外的真人画成简化的人群（格子人数是真的，位置是大概的）
   ['mist','fx_mist','range',0.5,2,0.05,1], // 远处淡雾的档位（#74）：晴天、阴天的淡雾距离 × 倍数（range）；关掉几乎没有雾；雨、雾天气照旧
+  ['clouds','fx_clouds'],
+  ['dpr','fx_dpr','pixelRatio',[0.75,1,1.5,2,2.5,0],null,null,1],
+  ['mipmap','fx_mipmap','bias',[0,-1,-2,-3,-4,99],null,null,0],
+  ['lampShadows','fx_lampShadows'],
+  ['monkModel','fx_monkModel'], // 人物低模（#168）：Tripo 1000 Mesh + GPU 顶点动画；关掉就画原来的程序模型
+  ['monkLod','fx_monkLod','nearLimit',0,200,1,60],
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
-  const on = !(mobile && ['grass','leaves','normals','contact','sunShadows'].includes(id));
+  const on = !['sunShadows','lampShadows'].includes(id) && !(mobile && ['grass','leaves','normals','contact'].includes(id));
   const initial=mobile&&id==='monkSmooth'?1:value;
   return [id, param ? {on, [param]:initial} : {on}];
 }));
@@ -33,7 +41,10 @@ export function normalizeEffects(raw,mobile=false){
   const out=defaults(mobile);
   for(const [id,,param,min,max] of EFFECTS){const v=raw?.[id];if(!v||typeof v!=='object')continue;
     if(typeof v.on==='boolean')out[id].on=v.on;
-    if(param&&Number.isFinite(v[param]))out[id][param]=Math.min(max,Math.max(min,v[param]));
+    if(param&&Number.isFinite(v[param])){
+      if(Array.isArray(min)){if(min.includes(v[param]))out[id][param]=v[param];}
+      else out[id][param]=Math.min(max,Math.max(min,v[param]));
+    }
   }return out;
 }
 export function seeded(seed=73){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}

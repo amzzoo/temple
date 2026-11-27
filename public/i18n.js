@@ -195,7 +195,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "mist", "range"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "mist", "range", "monkModel"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -231,7 +231,8 @@ const effectWords={
     "远处地面淡化重复",
     "远处人群（大致位置）",
     "远处淡雾",
-    "雾的距离"
+    "雾的距离",
+    "动画人物模型"
   ],
   "zh-Hant": [
     "畫面效果",
@@ -267,7 +268,8 @@ const effectWords={
     "遠處地面淡化重複",
     "遠處人群（大致位置）",
     "遠處淡霧",
-    "霧的距離"
+    "霧的距離",
+    "動畫人物模型"
   ],
   "en": [
     "Visual effects",
@@ -303,7 +305,8 @@ const effectWords={
     "Soften distant ground pattern",
     "Distant crowd (approximate positions)",
     "Distant mist",
-    "Mist distance"
+    "Mist distance",
+    "Animated character model"
   ],
   "ja": [
     "画面効果",
@@ -339,7 +342,8 @@ const effectWords={
     "遠くの地面の模様をやわらげる",
     "遠くの人々（おおよその位置）",
     "遠景のかすみ",
-    "かすみの距離"
+    "かすみの距離",
+    "アニメーション人物モデル"
   ],
   "ko": [
     "화면 효과",
@@ -375,7 +379,8 @@ const effectWords={
     "먼 바닥 무늬 부드럽게",
     "먼 곳의 사람들(대략적인 위치)",
     "먼 곳의 옅은 안개",
-    "안개 거리"
+    "안개 거리",
+    "애니메이션 인물 모델"
   ],
   "vi": [
     "Hiệu ứng hình ảnh",
@@ -411,7 +416,8 @@ const effectWords={
     "Làm dịu hoạ tiết mặt đất ở xa",
     "Đám đông ở xa (vị trí gần đúng)",
     "Sương mờ ở xa",
-    "Khoảng cách sương"
+    "Khoảng cách sương",
+    "Mô hình nhân vật có hoạt ảnh"
   ],
   "th": [
     "เอฟเฟกต์ภาพ",
@@ -447,7 +453,8 @@ const effectWords={
     "ลดลายพื้นที่อยู่ไกล",
     "ฝูงชนที่อยู่ไกล (ตำแหน่งโดยประมาณ)",
     "หมอกจางระยะไกล",
-    "ระยะหมอก"
+    "ระยะหมอก",
+    "โมเดลตัวละครแบบเคลื่อนไหว"
   ]
 };
 for(const [lang,values]of Object.entries(effectWords))effectKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});
@@ -463,6 +470,69 @@ const loadWords={
   "th": ["กำลังโหลดการตั้งค่าแผนที่", "กำลังสร้างฉากพื้นฐาน", "กำลังวาดเฟรมแรก", "พร้อมเข้าวัด", "รายละเอียดฉาก {n}/{m}", "หยุดเตรียมรายละเอียดชั่วคราว {n}/{m}", "รายละเอียดพร้อมแล้ว", "พร้อมแล้ว บางส่วนแสดงแบบย่อ", "การโหลดและประสิทธิภาพ", "หยุดเตรียมรายละเอียดชั่วคราว", "เตรียมรายละเอียดต่อ", "เฟรมแรก {s} วินาที · ส่งเฟรม {f} FPS · ช่วงเฟรม P95 {p} / MAX {x} ms · เรียกวาด {c} ครั้ง", "รอให้หยุดการควบคุม {n}/{m}", "รอเวลาให้การวาดเฟรม {n}/{m}", "อาคาร {n}/{m} · สร้างไว้ล่วงหน้า {a} · แคช {b} · Worker {w} · เธรดหลัก {h}"],
 };
 for(const [lang,words] of Object.entries(loadWords))loadKeys.forEach((key,i)=>{I18N[lang]["load_"+key]=words[i];});
+
+const renderControlKeys=["clouds", "dpr", "mipmap", "lampShadows", "auto", "native", "baseMip"];
+const renderControlWords={
+  "zh": ["程序云", "渲染像素比", "地面 Mipmap", "近灯投影", "自动", "设备原生", "原始纹理（可能闪烁）"],
+  "zh-Hant": ["程序雲", "渲染像素比", "地面 Mipmap", "近燈投影", "自動", "裝置原生", "原始紋理（可能閃爍）"],
+  "en": ["Procedural clouds", "Render pixel ratio", "Ground mipmap", "Near-light shadows", "Automatic", "Device native", "Full-resolution texture (may shimmer)"],
+  "ja": ["生成雲", "描画ピクセル比", "地面のミップマップ", "近くの灯りの影", "自動", "端末の解像度", "元のテクスチャ（ちらつく場合あり）"],
+  "ko": ["절차적 구름", "렌더링 픽셀 비율", "지면 밉맵", "가까운 등불의 그림자", "자동", "기기 기본", "원본 텍스처 (깜박임이 생길 수 있음)"],
+  "vi": ["Mây tạo tự động", "Tỷ lệ điểm ảnh hiển thị", "Mipmap mặt đất", "Bóng đèn gần", "Tự động", "Theo thiết bị", "Ảnh gốc (có thể nhấp nháy)"],
+  "th": ["เมฆที่สร้างด้วยโปรแกรม", "อัตราส่วนพิกเซลเรนเดอร์", "Mipmap พื้นดิน", "เงาจากตะเกียงใกล้", "อัตโนมัติ", "ตามอุปกรณ์", "พื้นผิวต้นฉบับ (อาจกะพริบ)"],
+};
+const renderMetrics={
+  "zh": ["rAF {r}/秒 · CPU 提交 {u} ms · {g} 个三角面", "几何 {g} · 纹理 {t} · 长任务 {l}"],
+  "zh-Hant": ["rAF {r}/秒 · CPU 提交 {u} ms · {g} 個三角面", "幾何 {g} · 紋理 {t} · 長任務 {l}"],
+  "en": ["rAF {r}/s · CPU submission {u} ms · {g} triangles", "Geometries {g} · textures {t} · long tasks {l}"],
+  "ja": ["rAF {r}/秒 · CPU 描画送信 {u} ms · 三角形 {g}", "ジオメトリ {g} · テクスチャ {t} · 長時間タスク {l}"],
+  "ko": ["rAF 초당 {r} · CPU 제출 {u} ms · 삼각형 {g}", "지오메트리 {g} · 텍스처 {t} · 긴 작업 {l}"],
+  "vi": ["rAF {r}/giây · gửi lệnh CPU {u} ms · {g} tam giác", "Hình học {g} · kết cấu {t} · tác vụ dài {l}"],
+  "th": ["rAF {r}/วินาที · CPU ส่งคำสั่ง {u} ms · {g} สามเหลี่ยม", "เรขาคณิต {g} · พื้นผิว {t} · งานยาว {l}"],
+};
+for(const [lang,values] of Object.entries(renderControlWords)){
+  renderControlKeys.forEach((key,i)=>{I18N[lang]["fx_"+key]=values[i];});
+  [I18N[lang].load_perfRender,I18N[lang].load_perfResources]=renderMetrics[lang];
+}
+
+const pbrWords={
+  zh: ['附加贴图','PBR 距离简化','缺少贴图：{names}', "应用几何设置"],
+  'zh-Hant': ['附加貼圖','PBR 距離簡化','缺少貼圖：{names}', "套用幾何設定"],
+  en: ['Additional texture maps','PBR distance simplification','Missing texture maps: {names}', "Apply geometry settings"],
+  ja: ['追加テクスチャ','距離で PBR を簡略化','不足しているテクスチャ: {names}', "形状の設定を適用"],
+  ko: ['추가 텍스처 맵','거리별 PBR 단순화','누락된 텍스처 맵: {names}', "지오메트리 설정 적용"],
+  vi: ['Bản đồ kết cấu bổ sung','Đơn giản hóa PBR theo khoảng cách','Thiếu bản đồ kết cấu: {names}', "Áp dụng thiết lập hình học"],
+  th: ['แผนที่พื้นผิวเพิ่มเติม','ลดรายละเอียด PBR ตามระยะ','แผนที่พื้นผิวที่ขาด: {names}', "ใช้การตั้งค่าเรขาคณิต"],
+};
+for(const [lang,words] of Object.entries(pbrWords)){
+  [I18N[lang].fx_allMaps,I18N[lang].fx_pbr,I18N[lang].load_missingMaps,I18N[lang].fx_applyRebuild]=words;
+}
+
+const warmWords={
+  "zh": ["预编译着色器", "正在预编译", "已预编译", "预编译失败"],
+  "zh-Hant": ["預編譯著色器", "正在預編譯", "已預編譯", "預編譯失敗"],
+  "en": ["Precompile shaders", "Precompiling", "Precompiled", "Precompilation failed"],
+  "ja": ["シェーダーを事前コンパイル", "事前コンパイル中", "事前コンパイル完了", "事前コンパイル失敗"],
+  "ko": ["셰이더 사전 컴파일", "사전 컴파일 중", "사전 컴파일 완료", "사전 컴파일 실패"],
+  "vi": ["Biên dịch trước shader", "Đang biên dịch", "Đã biên dịch trước", "Biên dịch thất bại"],
+  "th": ["คอมไพล์เชดเดอร์ล่วงหน้า", "กำลังคอมไพล์", "คอมไพล์เสร็จแล้ว", "คอมไพล์ไม่สำเร็จ"],
+};
+for(const [lang,words] of Object.entries(warmWords)){
+  [I18N[lang].load_prewarm,I18N[lang].load_warming,I18N[lang].load_warmed,I18N[lang].load_warmFailed]=words;
+}
+
+const monkLodWords={
+  zh:['人物远近分级','近景人数上限（不含自己）'],
+  'zh-Hant':['人物遠近分級','近景人數上限（不含自己）'],
+  en:['Character detail by distance','Near model limit (excluding yourself)'],
+  ja:['人物の距離別詳細','近景の人数上限（自分を除く）'],
+  ko:['거리별 인물 상세도','가까운 인물 한도 (본인 제외)'],
+  vi:['Chi tiết nhân vật theo khoảng cách','Giới hạn nhân vật gần (không tính bạn)'],
+  th:['ระดับรายละเอียดตัวละครตามระยะ','จำนวนตัวละครระยะใกล้สูงสุด (ไม่รวมตัวเอง)'],
+};
+for(const [lang,words] of Object.entries(monkLodWords)){
+  [I18N[lang].fx_monkLod,I18N[lang].fx_nearLimit]=words;
+}
 
 export const LANGS = Object.keys(I18N);
 export const CJK = new Set(['zh', 'zh-Hant', 'ja', 'ko']);
