@@ -68,8 +68,9 @@ export const UI_ONLY = {
 // doorM：殿、讲堂的门里门外几米内的人互相看得到（区域化，#75）
 // 名单外两层（#137）：far 远处排到第几名（0 = 关掉），每 farMs 重算、发一次位置；更远的人按距离稳定抽样（dist1M 米内 dist1Pct%、
 //   dist2M 米内 dist2Pct%、再远 dist3Pct%，最多 distMax 人），每 distMs 重算、发一次位置。都只发位置和状态，不发动作；都是后台设定 near.*
-export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 500, cell: 2, pinMs: 10_000, core: 12, stayX: 2, stayM: 3, doorM: 3,
-  far: 120, farMs: 3000, distMs: 10_000, dist1M: 50, dist1Pct: 30, dist2M: 100, dist2Pct: 10, dist3Pct: 0, distMax: 80 }; // 3,000 人时三层多用约 22 MB × 2（主线程、worker 各一份），200 / 150 要多约 100 MB，会超过 300 MB 的限制；最后照 #72 调参数定
+// 默认值照 #72 参数实验（docs/loadtest.md 第十三次）：重算 1 秒（单核 CPU 87 → 66%）、更远最多 40 人（远处人群已经数到所有人）
+export const NEAR = { k: 60, exit: 70, max: 80, everyMs: 1000, cell: 2, pinMs: 10_000, core: 12, stayX: 2, stayM: 3, doorM: 3,
+  far: 120, farMs: 3000, distMs: 10_000, dist1M: 50, dist1Pct: 30, dist2M: 100, dist2Pct: 10, dist3Pct: 0, distMax: 40 }; // 3,000 人时三层多用约 22 MB × 2（主线程、worker 各一份），200 / 150 要多约 100 MB，会超过 300 MB 的限制；最后照 #72 调参数定
 
 // 每个连接的消息总量上限（令牌桶）：超出就断开，防止广播风暴
 export const MSG_RATE = 5;          // 每秒补充
@@ -81,4 +82,5 @@ export const JOIN_RATE = 100;
 // 看得到山门（WORLD.spawn）附近最近的 n 个真实的人（只有位置和状态，像名单外的远处），每 ms 重算一次，所有观礼的人共用一份
 export const WATCH = { n: 120, ms: 2000 };
 // 远处人群概况（#116 第 3 项）：殿、讲堂以外的真人按 cell 米的格子数，每 ms 毫秒发一次有变化的格子（后台设定 crowd.ms / crowd.cell，0 = 关掉）
-export const CROWD = { ms: 2000, cell: 2 };
+// 远处人群 10 秒（#72 第十三次：人人都在走时 2 秒一次每人多 2.1 KB/s，10 秒多 0.5 KB/s；维护者：延迟十几秒也可以，性能优先）
+export const CROWD = { ms: 10_000, cell: 2 };
