@@ -30,7 +30,13 @@ export function createSurfaces(maxAnisotropy=1, loadImage=null, reportPhotos){
     texture.repeat.set(...photoRepeat[kind]);
     return texture;
   }, apply, reportPhotos);
-  function material(kind='stone'){if(!mats.has(kind))mats.set(kind,new THREE.MeshStandardMaterial({vertexColors:kind!=='ground',roughness:.94,metalness:0,color:kind==='ground'?0xb8ad93:0xffffff}));return mats.get(kind);}
+  function material(kind='stone'){
+    if(!mats.has(kind)){
+      mats.set(kind,new THREE.MeshStandardMaterial({vertexColors:kind!=='ground',roughness:.94,metalness:0,color:kind==='ground'?0xb8ad93:0xffffff}));
+      if(options)apply();
+    }
+    return mats.get(kind);
+  }
   function apply(){
     const filter=options.anisotropy;
     const anisotropy=filter.on ? Math.min(maxAnisotropy,Math.round(filter.samples)) : 1;

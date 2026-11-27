@@ -11,20 +11,24 @@ import {createContact} from './contact.js';
 import {createHorizon} from './horizon.js';
 import {createFoliageAtlases} from './foliage.js';
 import {PHOTO_COUNT} from './photo-textures.js';
+import {createGeometryStream} from './geometry-stream.js';
 const STORAGE='js_effects_v1';
 export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideColor=0x4a5640,onLoad=()=>{}){
  let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE));}catch{}
  const limits=Object.freeze({anisotropy:Math.max(1,maxAnisotropy)});
  const loader=new TextureLoader();
  let options=normalizeEffects(saved,mobile);
- let atlases=null,foliageReady=false,foliageFailed=false,photosStarted=false,paused=false;
+ let atlases=null,foliageReady=false,foliageFailed=false,photosStarted=false,paused=false,stream=null;
  let photoProgress={done:0,failed:0},lastWork=-Infinity,waiting='';
- const status=()=>({
-  done:Number(foliageReady)+(options.photo.on?photoProgress.done:0),
-  total:1+(options.photo.on?PHOTO_COUNT:0),
-  failed:Number(foliageFailed&&options.treeCards.on)+(options.photo.on?photoProgress.failed:0),
-  paused,waiting,pausable:!foliageReady||!photosStarted,
- });
+ const status=()=>{
+  const geometry=stream?.status();
+  return {
+   done:Number(foliageReady)+(options.photo.on?photoProgress.done:0)+(geometry?.done??0),
+   total:1+(options.photo.on?PHOTO_COUNT:0)+(geometry?.total??0),
+   failed:Number(foliageFailed&&options.treeCards.on)+(options.photo.on?photoProgress.failed:0)+(geometry?.failed??0),
+   paused,waiting,pausable:!foliageReady||!photosStarted||geometry?.done<geometry?.total,geometry,
+  };
+ };
  const report=()=>onLoad(status());
  function loadTexture(url){
   return new Promise((resolve,reject)=>{
@@ -39,7 +43,14 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
  }
  const surfaces=createSurfaces(limits.anisotropy,loadTexture,progress=>{photoProgress=progress;report();});
  ground.material.dispose();ground.material=surfaces.material('ground');worldUV(ground.geometry,10);
- let temple=buildTemple(scene,options,surfaces);const walls=createWalls(scene,world,surfaces.material('brickDetail'));
+ let temple;
+ function build(glow){
+  temple=buildTemple(scene,options,surfaces,options.geometryStream.on);
+  if(glow)temple.glow.color.copy(glow);
+  stream=createGeometryStream(world,options,temple,report);
+ }
+ build();
+ const walls=createWalls(scene,world,surfaces.material('brickDetail'));
  const paving=createPaving(scene,world,surfaces.material('paving'),options.paving);
  const scatter={grass:createGrass(scene,world,options.grass),gravel:createGravel(scene,world,options.gravel),leaves:createLeaves(scene,world,options.leaves)};
  const contact=createContact(scene,world);surfaces.configure(options,false);
@@ -59,21 +70,25 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
  const api={
   get temple(){return temple;},get options(){return structuredClone(options);}, limits,
   get lampOptions(){return options.lamps;},get sunShadows(){return options.sunShadows.on;},
+  get loadingPending(){return !paused&&(!photosStarted||stream.busy);},
   get monkAppearance(){return options.monkSmooth;},
   setLoadPaused(on){paused=on;report();},
-  tickLoading(now,frameGap,lastInput){
-   if(photosStarted||paused)return;
+  tickLoading(now,frameGap,lastInput,view){
    const reason=now-lastInput<650?'activity':frameGap>40?'slow':'';
    if(waiting!==reason){waiting=reason;report();}
    if(reason||now-lastWork<75)return;
    lastWork=now;
    if(!foliageReady){foliageReady=true;applyFoliage();}
-   else{photosStarted=true;surfaces.configure(options);}
+   else if(!photosStarted){photosStarted=true;surfaces.configure(options);}
+   else stream.tick(view);
    report();
   },
   configure(patch){const before=options,next=normalizeEffects(Object.fromEntries(Object.keys(options).map(k=>[k,{...options[k],...patch?.[k]}])),mobile);
    options=next;
-   if(JSON.stringify(before.smooth)!==JSON.stringify(next.smooth)||JSON.stringify(before.bevel)!==JSON.stringify(next.bevel)){const glow=temple.glow.color.clone();temple.dispose();temple=buildTemple(scene,options,surfaces);temple.glow.color.copy(glow);}
+   if(before.geometryStream.on!==next.geometryStream.on||JSON.stringify(before.smooth)!==JSON.stringify(next.smooth)||JSON.stringify(before.bevel)!==JSON.stringify(next.bevel)){
+    const glow=temple.glow.color.clone();
+    stream.dispose();temple.dispose();build(glow);
+   }
    temple.configure(options);surfaces.configure(options,photosStarted);
    applyFoliage();report();
    if(JSON.stringify(before.paving)!==JSON.stringify(next.paving))paving.configure(next.paving);
@@ -82,7 +97,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
   },
   reset(){api.configure(normalizeEffects(null,mobile));},
   update(eye,positions,viewer=eye,view=null){temple.update(viewer);walls.update(eye,options.bricks,options.variation.on?options.variation.strength:0,view);for(const m of Object.values(scatter))m.update(eye);contact.update(options.contact,positions);},
-  debug:()=>({options:structuredClone(options),walls:walls.debug(),scatter:Object.fromEntries(Object.entries(scatter).map(([k,m])=>[k,m.debug()])),contact:contact.debug()}),
-  dispose(){temple.dispose();walls.dispose();paving.dispose();Object.values(scatter).forEach(m=>m.dispose());contact.dispose();horizon.dispose();atlases?.dispose();surfaces.dispose();},
+  debug:()=>({options:structuredClone(options),geometry:stream.status(),walls:walls.debug(),scatter:Object.fromEntries(Object.entries(scatter).map(([k,m])=>[k,m.debug()])),contact:contact.debug()}),
+  dispose(){stream.dispose();temple.dispose();walls.dispose();paving.dispose();Object.values(scatter).forEach(m=>m.dispose());contact.dispose();horizon.dispose();atlases?.dispose();surfaces.dispose();},
  };report();return api;
 }

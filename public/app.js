@@ -47,6 +47,11 @@ function renderLoading() {
   $('#sceneLoadLabel').textContent=detailText;
   $('#sceneLoadBar').max=detailLoad.total;
   $('#sceneLoadBar').value=detailLoad.done;
+  const geometry=detailLoad.geometry,geometryLabel=$('#sceneGeometryLabel');
+  geometryLabel.hidden=!geometry?.total;
+  if(geometry?.total)geometryLabel.textContent=t('load_geometry_jobs',{
+    n:geometry.done,m:geometry.total,a:geometry.sources.archive,b:geometry.sources.cache,w:geometry.sources.worker,h:geometry.sources.main,
+  });
   const button=$('#sceneLoadPause');
   button.hidden=!pending||!detailLoad.pausable;
   button.textContent=t(detailLoad.paused?'load_resume':'load_pause');
@@ -76,7 +81,7 @@ const sceneOpts = {
   S, hour: hourNow, weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
   onLoad(load){detailLoad=load;renderLoading();},
   onFirstFrame(){
-    firstFrameMs=performance.now();
+    firstFrameMs=performance.mark('temple-first-frame').startTime;
     loadStage=3;
     renderLoading();
     if(qp.has('enter'))enterTemple(true);
@@ -692,7 +697,7 @@ setInterval(()=>{
   if(!$('#sceneDiagnostics').open||!$('#timePanel').classList.contains('on'))return;
   const p=scene.performance?.();
   if(p)$('#scenePerformance').textContent=t('load_perf',{
-    f:p.fps.toFixed(1),p:p.p95.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2),
+    f:p.fps.toFixed(1),p:p.p95.toFixed(1),x:p.max.toFixed(1),c:p.calls,s:(firstFrameMs/1000).toFixed(2),
   });
 },750);
 applyLang();
