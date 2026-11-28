@@ -22,8 +22,8 @@ case "$*" in
   *describe-instances*PublicIpAddress*) echo 1.2.3.4 ;;
   *describe-instances*InstanceType*) echo c6a.xlarge ;;
   *start-instances*) echo running > "$MOCK/state" ;;
-  *stop-instances*) [ -f "$MOCK/stopfail" ] && exit 1; echo stopped > "$MOCK/state" ;;
-  *wait*) ;;
+  *stop-instances*) [ -f "$MOCK/stopfail" ] && exit 1; echo stopped > "$MOCK/state"; rm -f "$MOCK/remoteheld" ;; # 停机：整批锁（背景的 sleep）跟着没了
+  *wait*instance-stopped*) if [ -f "$MOCK/waitfail" ]; then exit 255; fi ;;
 esac
 `, { mode: 0o755 });
   // 假的 ssh：sshfail 就连不上（255）；问 pgrep 就回 n=几个
@@ -32,8 +32,8 @@ echo "ssh $*" >> "$MOCK/log"
 [ -f "$MOCK/sshfail" ] && exit 255
 case "$*" in
   *pgrep*) echo "n=$(cat "$MOCK/n" 2>/dev/null || echo 0)" ;;
-  *remote-lock=ok*) if [ -f "$MOCK/remotebusy" ]; then echo "remote-lock=busy other"; else echo remote-lock=ok; touch "$MOCK/remoteheld"; fi ;;
-  *loadgen-batch*) rm -f "$MOCK/remoteheld" ;;
+  *remote-lock=ok*) if [ -f "$MOCK/remotebusy" ]; then echo "remote-lock=busy other"; else echo remote-lock=ok; echo "$*" | grep -oE '[0-9a-f]{40}' | head -1 > "$MOCK/remoteheld"; fi ;;
+  *remote-state*) if [ -f "$MOCK/remotebusy" ]; then echo "remote-state=held other"; elif [ -f "$MOCK/remoteheld" ]; then echo "remote-state=held $(cat "$MOCK/remoteheld")"; else echo remote-state=free; fi ;;
 esac
 exit 0
 `, { mode: 0o755 });
@@ -153,7 +153,7 @@ test('压测锁：run 跑的时候锁在远端、内容是这批的（不含密�
   assert.equal(j.owner, 'test'); assert.equal(j.purpose, '第二十次'); assert.equal(j.instance, ID); assert.ok(j.batch && j.start);
   assert.ok(fs.existsSync(path.join(s.dir, 'rh')), '命令跑的时候压测机上的整批锁拿着');
   assert.equal(s.lock(), '', '跑完、停机以后放掉'); assert.equal(s.state(), 'stopped');
-  assert.ok(!fs.existsSync(path.join(s.dir, 'remoteheld')), '压测机上的整批锁也放了');
+  assert.ok(!fs.existsSync(path.join(s.dir, 'remoteheld')), '压测机上的整批锁随停机没了');
 });
 
 test('压测锁：别人拿着就不开机、不跑、不停，也不动别人的锁', { skip: !hasFlock }, () => {
@@ -223,4 +223,41 @@ test('压测锁：接管开着的机器、上面有别的批次拿着整批锁�
   const r = s.run(['run', 'bash', '-c', 'touch "$MOCK/ran"']);
   assert.equal(r.status, 1); assert.match(r.stderr, /别的批次/);
   assert.ok(!fs.existsSync(path.join(s.dir, 'ran'))); assert.ok(!s.log().includes('stop-instances')); assert.equal(s.state(), 'running'); assert.equal(s.lock(), '');
+});
+
+test('压测锁：两个回合之间（没有压测程序）、整批锁被别的批次拿着：down、down --force 都不停（#224 评审 P1）', { skip: !hasFlock }, () => {
+  const s = sandbox(); s.set('state', 'running\n'); s.set('remotebusy', ''); s.set('n', '0');
+  for (const args of [['down'], ['down', '--force']]) {
+    const r = s.run(args);
+    assert.equal(r.status, 1, args.join(' ')); assert.match(r.stderr, /别的批次/);
+    assert.equal(s.state(), 'running'); assert.ok(!s.log().includes('stop-instances')); assert.equal(s.lock(), '', '这次才拿的锁、没有动手：放回去');
+  }
+  // 整批锁查不到（SSH 不通）：down 不停；--force 照停（run 的清理要能关自己开的机器）
+  s.set('remotebusy', null); s.set('sshfail', '');
+  let r = s.run(['down']); assert.equal(r.status, 1); assert.match(r.stderr, /查不清楚/); assert.equal(s.state(), 'running');
+  r = s.run(['down', '--force']); assert.equal(r.status, 0, r.stderr); assert.equal(s.state(), 'stopped');
+});
+
+test('压测锁：up 也拿压测机上的整批锁，自己的 down 认得；开着的机器上有别的批次就不接管、放回压测锁（#224 评审 P1）', { skip: !hasFlock }, () => {
+  const s = sandbox();
+  let r = s.run(['up']); assert.equal(r.status, 0, r.stderr);
+  const sha = s.lock(); assert.equal(fs.readFileSync(path.join(s.dir, 'remoteheld'), 'utf8').trim(), sha, '整批锁的 owner 是这把压测锁');
+  r = s.run(['down']); assert.equal(r.status, 0, r.stderr); assert.equal(s.state(), 'stopped'); assert.equal(s.lock(), '');
+  s.set('state', 'running\n'); s.set('remotebusy', '');
+  r = s.run(['up']); assert.equal(r.status, 1); assert.match(r.stderr, /不接管/); assert.equal(s.lock(), ''); assert.equal(s.state(), 'running');
+  assert.ok(!fs.existsSync(path.join(s.dir, 'held')), '没拿到就不记');
+});
+
+test('压测锁：down 发了停机却没确认（stop-instances 失败、等不到 stopped）：锁留着，下一次 down 接着用（#224 评审 P2）', { skip: !hasFlock }, () => {
+  for (const fail of ['stopfail', 'waitfail']) {
+    const s = sandbox(); s.set('state', 'running\n'); s.set(fail, '');
+    let r = s.run(['down']);
+    assert.equal(r.status, 1, fail); assert.match(r.stderr, /停机没有确认/);
+    const sha = s.lock(); assert.match(sha, /^[0-9a-f]{40}$/, `${fail}：锁留着`);
+    assert.equal(fs.readFileSync(path.join(s.dir, 'held'), 'utf8').trim(), sha, '记下来');
+    r = s.run(['run', 'true'], { LOADGEN_LOCK: path.join(s.dir, 'lock-b'), LOADGEN_HELD: path.join(s.dir, 'held-b') });
+    assert.equal(r.status, 1, '下一批不能接管'); assert.match(r.stderr, /已经有人拿着/);
+    s.set(fail, null); if (fail === 'waitfail') s.set('state', 'running\n');
+    r = s.run(['down']); assert.equal(r.status, 0, r.stderr); assert.equal(s.state(), 'stopped'); assert.equal(s.lock(), '', '用同一把锁停好、放掉');
+  }
 });

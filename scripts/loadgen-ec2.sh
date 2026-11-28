@@ -2,8 +2,11 @@
 # 压测机（EC2 c6a.xlarge，新加坡）开机、关机、跑一批压测（#72 / #172）。在工作机上执行（用工作机的 IAM Role，不用 Access Key）。
 # 只动这一台：实例 ID、区域写死（环境变量改不了）；只 stop-instances，不创建、终止、升级任何实例。
 #   scripts/loadgen-ec2.sh status          状态、公网 IP、谁拿着压测锁
-#   scripts/loadgen-ec2.sh up              拿到压测锁、没在跑就开机，等到 status-ok、SSH 通；印出公网 IP（停机再开会变，不要写死）。锁一直拿着，down 才放
-#   scripts/loadgen-ec2.sh down [--force]  拿到（或本来就拿着）压测锁、确认上面没有压测程序才停；查不清楚就不停（--force 不查压测程序，照样要锁）
+#   scripts/loadgen-ec2.sh up              拿到压测锁、没在跑就开机，等到 status-ok、SSH 通，再拿压测机上的整批锁；印出公网 IP（停机再开会变，不要写死）。
+#                                          两把锁一直拿着，down 才放（整批锁随停机消失）；开着的机器上有别的批次拿着整批锁就不接管
+#   scripts/loadgen-ec2.sh down [--force]  拿到（或本来就拿着）压测锁、确认压测机上的整批锁不是别的批次的、上面没有压测程序才停；查不清楚就不停
+#                                          --force：不查压测程序，整批锁查不到（SSH 不通）也停；查得到是别的批次的照样不停；照样要锁
+#                                          已经发了停机、结果没确认：压测锁留着（记在 LOADGEN_HELD），之后的 down 接着用这把
 #   scripts/loadgen-ec2.sh run 命令…       拿到压测锁 → 开机 → 压测机上拿整批锁 → 执行命令（环境变量 GEN_IP 是公网 IP）→ 停机 → 确认停了才放锁
 #                                          已经开着的：上面没有压测程序才接管（结束时照样停）；有、或查不清楚就不跑
 #   scripts/loadgen-ec2.sh unlock SHA      人工恢复：确认压测机停了、锁还是 SHA 那一把，才放掉（异常退出留下的锁；不会自动过期）
@@ -86,8 +89,17 @@ remote_take() {
     { echo "压测机上的整批锁：SSH 失败" >&2; return 1; }
   case $out in remote-lock=ok) return 0 ;; *) echo "压测机上的整批锁被别的批次拿着（${out#remote-lock=busy}）" >&2; return 1 ;; esac
 }
-# 放锁：owner 是这批的才放
-remote_drop() { "${SSH[@]}" "ubuntu@$1" "f=\$HOME/.loadgen-batch; if [ \"\$(cat \$f.owner 2> /dev/null)\" = '$2' ]; then kill \$(cat \$f.pid) 2> /dev/null; rm -f \$f.owner \$f.pid; fi; true" 2> /dev/null; }
+# 现在谁拿着整批锁：印出 owner（没人拿着印空的；拿着但没有 owner 印 ?）；SSH 或检查失败回传 1
+# 两个回合之间压测程序（loadtest.js）都结束了，只看 pgrep 会以为没人在用；整批锁整批都拿着（#224 评审 P1）
+remote_state() {
+  local a out w; a=$(ip) || return 1
+  out=$("${SSH[@]}" "ubuntu@$a" "f=\$HOME/.loadgen-batch; if flock -n \$f.lock true; then echo remote-state=free; else echo \"remote-state=held \$(cat \$f.owner 2> /dev/null)\"; fi" 2> /dev/null) || return 1
+  case $out in
+    remote-state=free) echo '' ;;
+    remote-state=held*) w=${out#remote-state=held}; w=${w# }; echo "${w:-?}" ;;
+    *) return 1 ;;
+  esac
+}
 
 up() {
   local st; st=$(q State.Name) || { echo "查不到压测机状态" >&2; return 1; }
@@ -120,15 +132,23 @@ stop() {
   echo "压测机已停止（$(date -u +%H:%M:%S) UTC）" >&2
 }
 
-# 停机（已经拿着压测锁才叫）：$1 = --force 时不查压测程序
+# 停机（已经拿着压测锁才叫）：$1 = 这把压测锁的 SHA（压测机上的整批锁是它的不算别人）；$2 = --force 时不查压测程序
+# 回传 0 = 停了；1 = 没有动手（查过不该停、或查不清楚），机器照原样；3 = 发了停机但没确认停下来（结果不确定，#224 评审 P2）
 halt() {
-  local st n; st=$(q State.Name) || { echo "查不到压测机状态，没有关" >&2; return 1; }
+  local sha=$1 force=${2:-} st n w; st=$(q State.Name) || { echo "查不到压测机状态，没有关" >&2; return 1; }
   [ "$st" = stopped ] && { echo "压测机已经停了" >&2; return 0; }
-  if [ "${1:-}" != --force ] && [ "$st" = running ]; then
-    n=$(busy) || { echo "查不清楚压测机上有没有压测程序（SSH 或检查失败），没有关（确定要关加 --force）" >&2; return 1; }
-    [ "$n" -gt 0 ] && { echo "压测机上还有 $n 个压测程序在跑，没有关（确定要关加 --force）" >&2; return 1; }
+  if [ "$st" = running ]; then
+    if w=$(remote_state); then
+      if [ -n "$w" ] && [ "$w" != "$sha" ]; then echo "压测机上的整批锁被别的批次拿着（$w），没有关（--force 也不关：先确认那一批结束）" >&2; return 1; fi
+    elif [ "$force" != --force ]; then
+      echo "查不清楚压测机上有没有压测（SSH 或检查失败），没有关（确定要关加 --force）" >&2; return 1
+    else echo "查不到压测机上的整批锁（SSH 或检查失败），--force：照样关" >&2; fi
+    if [ "$force" != --force ]; then
+      n=$(busy) || { echo "查不清楚压测机上有没有压测程序（SSH 或检查失败），没有关（确定要关加 --force）" >&2; return 1; }
+      [ "$n" -gt 0 ] && { echo "压测机上还有 $n 个压测程序在跑，没有关（确定要关加 --force）" >&2; return 1; }
+    fi
   fi
-  stop
+  stop || return 3
 }
 
 held() { [ -s "$HELD" ] && cat "$HELD"; }
@@ -141,18 +161,27 @@ case ${1:-} in
     else echo "压测锁：查不到" >&2; fi ;;
   up)
     flock -n 9 || { echo "有一批压测正拿着锁（$LOCK），这里不开机" >&2; exit 1; }
-    sha=$(held); if [ -z "$sha" ] || [ "$(lock_now)" != "$sha" ]; then sha=$(lock_take) || exit 1; echo "$sha" > "$HELD"; fi
-    up || { echo "没开起来；压测锁还拿着（$sha），确认机器状态后用 down 停机、放锁" >&2; exit 1; } ;;
+    sha=$(held) new=0; if [ -z "$sha" ] || [ "$(lock_now)" != "$sha" ]; then sha=$(lock_take) || exit 1; echo "$sha" > "$HELD"; new=1; fi
+    a=$(up) || { echo "没开起来；压测锁还拿着（$sha），确认机器状态后用 down 停机、放锁" >&2; exit 1; }
+    if ! remote_take "$a" "$sha"; then # 开着的机器上有别的批次（或查不清楚）：不接管；这次才拿的压测锁放回去，机器照原样
+      if [ "$new" = 1 ]; then lock_drop "$sha" && rm -f "$HELD"; fi
+      echo "不接管压测机（$a）" >&2; exit 1
+    fi
+    echo "$a" ;;
   down)
     shift
     flock -n 9 || { echo "有一批压测正拿着锁（$LOCK），没有关" >&2; exit 1; }
     sha=$(held); mine=1
     if [ -z "$sha" ] || [ "$(lock_now)" != "$sha" ]; then sha=$(lock_take) || exit 1; mine=0; fi
-    if halt "$@"; then
+    halt "$sha" "$@"; rc=$?
+    if [ $rc = 0 ]; then
       lock_drop "$sha" || exit 1
       if [ "$(held)" = "$sha" ]; then rm -f "$HELD"; fi
+    elif [ $rc = 3 ]; then # 发了停机、结果不确定：不管锁是不是这次才拿的都留着，记下来给下一次 down 用
+      echo "$sha" > "$HELD"
+      echo "【注意】停机没有确认；压测锁留着（$sha）：确认机器状态后再 down（会用这把锁），或手动停机后 unlock $sha" >&2; exit 1
     else
-      if [ "$mine" = 0 ]; then lock_drop "$sha"; else echo "没有停；压测锁还拿着（$sha）" >&2; fi # 这次才拿的锁：没停就放回去（机器照原样）
+      if [ "$mine" = 0 ]; then lock_drop "$sha"; else echo "没有停；压测锁还拿着（$sha）" >&2; fi # 这次才拿的锁、没有动手：放回去（机器照原样）
       exit 1
     fi ;;
   unlock)
@@ -183,10 +212,10 @@ case ${1:-} in
     code=1 GEN_IP= keep=0
     cleanup() {
       trap - EXIT INT TERM
-      [ -n "$GEN_IP" ] && remote_drop "$GEN_IP" "$sha"
+      # 压测机上的整批锁不先放：停机期间一直拿着，机器停了它就没了（#224 评审 P1）；halt 认得出是这批的
       if [ "$keep" = 1 ]; then # 压测机上有别的批次（没走这个入口）：不停它，只放回压测锁
         lock_drop "$sha" || echo "【注意】压测锁没放掉（$sha），确认后 unlock" >&2
-      elif stop_out=$(halt --force 2>&1); then
+      elif stop_out=$(halt "$sha" --force 2>&1); then
         echo "$stop_out" >&2
         lock_drop "$sha" || { echo "【注意】压测机停了，但压测锁没放掉（$sha）：unlock $sha" >&2; [ "$code" -eq 0 ] && code=1; }
       else
