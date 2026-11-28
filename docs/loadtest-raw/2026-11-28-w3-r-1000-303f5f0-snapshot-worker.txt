@@ -1,0 +1,80 @@
+2026-11-28-w3-r-1000-303f5f0-diag/worker1-3209.heapsnapshot
+物件 89,315 个，自身大小合计    22.35 MB
+
+按类型
+ 72.0%    16.10 MB  array
+ 10.5%     2.34 MB  string
+  7.8%     1.74 MB  code
+  3.5%     0.79 MB  object
+  2.1%     0.48 MB  object shape
+  1.6%     0.36 MB  closure
+  1.1%     0.24 MB  hidden
+  0.7%     0.16 MB  native
+  0.5%     0.10 MB  number
+  0.1%     0.02 MB  concatenated string
+  0.0%     0.01 MB  symbol
+  0.0%     0.00 MB  synthetic
+  0.0%     0.00 MB  regexp
+  0.0%     0.00 MB  bigint
+  0.0%     0.00 MB  sliced string
+
+按建构函数 / 类型（前 30；括号是个数）
+ 72.0%    16.10 MB  array  (10,090)
+ 10.5%     2.34 MB  string  (14,322)
+  7.8%     1.74 MB  code  (20,578)
+  2.1%     0.48 MB  object shape  (5,225)
+  1.1%     0.25 MB  object:Array  (8,059)
+  1.1%     0.24 MB  hidden  (4,102)
+  1.0%     0.22 MB  object:Object  (4,520)
+  0.7%     0.16 MB  object:Set  (5,225)
+  0.7%     0.15 MB  native:system / JSArrayBufferData  (43)
+  0.5%     0.10 MB  number  (6,852)
+  0.3%     0.07 MB  object:system / Context  (751)
+  0.3%     0.07 MB  closure:  (1,117)
+  0.2%     0.04 MB  closure:NodeError  (636)
+  0.2%     0.03 MB  object:BuiltinModule  (443)
+  0.1%     0.02 MB  object:Map  (799)
+  0.1%     0.02 MB  closure:native_bind  (492)
+  0.1%     0.02 MB  concatenated string  (709)
+  0.1%     0.02 MB  closure:toString  (332)
+  0.0%     0.01 MB  closure:get  (178)
+  0.0%     0.01 MB  closure:set  (118)
+  0.0%     0.01 MB  symbol  (262)
+  0.0%     0.01 MB  object:Error  (214)
+  0.0%     0.00 MB  native:Node / IsolateData  (1)
+  0.0%     0.00 MB  object:ArrayBuffer  (47)
+  0.0%     0.00 MB  synthetic  (34)
+  0.0%     0.00 MB  closure:wrappedFn  (46)
+  0.0%     0.00 MB  regexp  (46)
+  0.0%     0.00 MB  object:TypeError  (101)
+  0.0%     0.00 MB  object:Float64Array  (19)
+  0.0%     0.00 MB  native:Node / BindingData  (9)
+
+## Set 按持有链
+   5.40 MB    1197 个 Set  object:Interest .lwatch object:Array [element] object:Map .table .#
+   4.91 MB    2000 个 Set  object:Interest .layers object:Array [element] object:Map .table .#
+   2.94 MB    1000 个 Set  object:Interest .watchers object:Map .table .#
+   1.49 MB    1000 个 Set  object:Interest .sets object:Map .table .#
+   0.01 MB       1 个 Set  object:Interest .cn
+   0.00 MB       1 个 Set  object:system / Context .canBeRequiredByUsersList
+   0.00 MB       1 个 Set  object:system / Context .builtInObjects
+   0.00 MB       1 个 Set  object:system / Context .canBeRequiredByUsersWithoutSch
+   0.00 MB       1 个 Set  object:system / Context .processBindingAllowList
+   0.00 MB       1 个 Set  object:system / Context .supported
+   0.00 MB       1 个 Set  object:system / Context .schemelessBlockList
+   0.00 MB       1 个 Set  object:Object .slashedProtocol
+
+## array 按持有者
+array 合计 16.10 MB
+  14.59 MB    5223 个  平均 2929 B  array:  ←  object:Set
+   0.60 MB     793 个  平均 794 B  array:  ←  object:Map
+   0.42 MB    3100 个  平均 144 B  array:(object elements)  ←  object:Array
+   0.17 MB     128 个  平均 1359 B  array:(object properties)  ←  object:Object
+   0.14 MB      18 个  平均 7956 B  array:  ←  synthetic
+   0.05 MB     197 个  平均 252 B  array:(object properties)  ←  object:Error
+   0.02 MB     100 个  平均 244 B  array:(object properties)  ←  object:TypeError
+   0.02 MB      89 个  平均 249 B  array:  ←  hidden
+   0.01 MB      49 个  平均 256 B  array:(object properties)  ←  closure:native_bind
+   0.01 MB     128 个  平均 63 B  array:  ←  code
+   0.01 MB      33 个  平均 244 B  array:(object properties)  ←  object:RangeError
+   0.01 MB      50 个  平均 137 B  array:(object elements)  ←  synthetic

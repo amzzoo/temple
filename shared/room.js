@@ -5,10 +5,11 @@
 import { SEATS, GRACE_MS, TOLERANCE_MS, BOW_BACK_MS, ACTIONS, WORLD, WALK_SPEED, MOVE_PER_SEC, REACH_SLACK, NAME_ADJ, NAME_NOUN } from './rules.js';
 
 // ---------- 地图几何（纯函数：服务器检查、画面寻路、测试都用这一份） ----------
+// 几何的回圈都用索引取值，不用解构（[a, b] = …）：服务器每次 move 都要检查，#72 第二十次的分配取样里 clearPath 占主线程 6%
 const inPoly = (x, z, poly) => {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    const pi = poly[i], pj = poly[j], xi = pi[0], zi = pi[1], xj = pj[0], zj = pj[1];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
   }
   return c;
@@ -29,34 +30,37 @@ const r2 = (v) => Math.round(v * 100) / 100;
 export function walkable(x, z) {
   if (!Number.isFinite(x) || !Number.isFinite(z) || !inPoly(x, z, WORLD.walk)) return false;
   const { blocks: BLOCKS, box: BOX } = geo();
-  for (let i = 0; i < BLOCKS.length; i++) { const [x0, x1, z0, z1] = BOX[i]; if (x >= x0 && x <= x1 && z >= z0 && z <= z1 && inPoly(x, z, BLOCKS[i])) return false; }
+  for (let i = 0; i < BLOCKS.length; i++) { const bx = BOX[i]; if (x >= bx[0] && x <= bx[1] && z >= bx[2] && z <= bx[3] && inPoly(x, z, BLOCKS[i])) return false; }
   return true;
 }
 
 // 从 a 直线走到 b 是否不碰墙、不穿过建筑和水池
 // 只检查外框和这段路的外框有重叠的障碍（#73：地图放大、墙变多以后，其他的障碍不可能碰到这段路），结果和全部检查一样
 const crosses = (edges, a, b) => {
-  for (const [[cx, cz], [dx, dz]] of edges) {
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i], c = e[0], d = e[1], cx = c[0], cz = c[1], dx = d[0], dz = d[1];
     const d1 = cross(cx, cz, dx, dz, a.x, a.z), d2 = cross(cx, cz, dx, dz, b.x, b.z);
     const d3 = cross(a.x, a.z, b.x, b.z, cx, cz), d4 = cross(a.x, a.z, b.x, b.z, dx, dz);
     if (d1 * d2 < 0 && d3 * d4 < 0) return true;
   }
   return false;
 };
+let nearBuf = new Int32Array(0); // clearPath 的暂存：这段路附近的障碍编号
 export function clearPath(a, b) {
   if (!walkable(a.x, a.z) || !walkable(b.x, b.z)) return false;
   const { blocks: BLOCKS, box: BOX, walkEdges: WALK_EDGES, blockEdges: BLOCK_EDGES } = geo();
   const sx0 = Math.min(a.x, b.x), sx1 = Math.max(a.x, b.x), sz0 = Math.min(a.z, b.z), sz1 = Math.max(a.z, b.z);
-  const near = [];
-  for (let i = 0; i < BLOCKS.length; i++) { const [x0, x1, z0, z1] = BOX[i]; if (x1 >= sx0 && x0 <= sx1 && z1 >= sz0 && z0 <= sz1) near.push(i); }
+  if (nearBuf.length < BLOCKS.length) nearBuf = new Int32Array(BLOCKS.length);
+  let nn = 0; const near = nearBuf; // 外框和这段路重叠的障碍（重复使用同一个暂存）
+  for (let i = 0; i < BLOCKS.length; i++) { const bx = BOX[i]; if (bx[1] >= sx0 && bx[0] <= sx1 && bx[3] >= sz0 && bx[2] <= sz1) near[nn++] = i; }
   if (crosses(WALK_EDGES, a, b)) return false;
-  for (const i of near) if (crosses(BLOCK_EDGES[i], a, b)) return false;
+  for (let j = 0; j < nn; j++) if (crosses(BLOCK_EDGES[near[j]], a, b)) return false;
   // 上面的相交检查已经精确；再每隔 1 米抽查一次，挡住刚好贴着边、穿过顶点的情况
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
   for (let k = 1; k < n; k++) {
     const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n;
     if (!inPoly(x, z, WORLD.walk)) return false;
-    for (const i of near) { const [x0, x1, z0, z1] = BOX[i]; if (x >= x0 && x <= x1 && z >= z0 && z <= z1 && inPoly(x, z, BLOCKS[i])) return false; }
+    for (let j = 0; j < nn; j++) { const i = near[j], bx = BOX[i]; if (x >= bx[0] && x <= bx[1] && z >= bx[2] && z <= bx[3] && inPoly(x, z, BLOCKS[i])) return false; }
   }
   return true;
 }
