@@ -353,7 +353,8 @@ User=jingshan
 Group=jingshan
 EnvironmentFile=$CONF
 WorkingDirectory=/opt/jingshan/current
-ExecStart=$(command -v node) server/main.js
+# V8 的参数（后台设定 node.semiSpaceMB，#72）只在启动时读：先跑 server/flags.js 印出参数（出错就什么都不印），再 exec 换成 node（PID 不变）
+ExecStart=/bin/sh -c 'exec $(command -v node) \$\$($(command -v node) server/flags.js) server/main.js'
 Restart=always
 RestartSec=3
 StateDirectory=jingshan
