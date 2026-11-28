@@ -8,8 +8,8 @@ import { posAt, regionAt } from '../shared/room.js';
 import { facing } from './geom.js';
 import { part, merge } from './build.js';
 import { poseAt } from './anim.js';
-import { createMonkVat, vatClip, vatOwnsPose, phaseOf } from './monk-vat.js';
-import {createMonkLOD} from './monk-lod.js';
+import { createMonkVat, vatClip, vatOwnsPose, phaseOf, VAT } from './monk-vat.js';
+import {createMonkLOD,patchMonkFade} from './monk-lod.js';
 import {createMonkImpostors} from './monk-impostors.js';
 
 export const MONK = {
@@ -50,6 +50,45 @@ export function monkGeometry(sitting = false, detail = 0, closeHead = false) {
 
 const FADE_MS = 1500; // 离开时淡出多久（和 app.js 删掉这个人的时间一样）
 
+// 暂用已上线过的直坐模型。真实访客和模拟人群共用一个实例批次，保持暂离与离开的透明度。
+function createSeatedBatch(scene,onDraw) {
+  let mesh, geometry, material, fade;
+  return (seated, matrixFor) => {
+    if(!seated.length){if(mesh)mesh.count=0;return;}
+    if(!geometry){
+      geometry=monkGeometry(true);
+      material=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
+      material.onBeforeCompile=shader=>{
+        shader.vertexShader=shader.vertexShader.replace('void main() {',
+          'attribute vec2 aSeatedFade;\nvarying vec2 vMonkFade;\nvoid main() {\n vMonkFade = aSeatedFade;');
+        shader.fragmentShader=patchMonkFade(shader.fragmentShader,true);
+      };
+    }
+    if(!mesh||mesh.instanceMatrix.count<seated.length){
+      if(mesh){scene.remove(mesh);mesh.dispose();}
+      const capacity=Math.max(16,2**Math.ceil(Math.log2(seated.length)));
+      fade=new THREE.InstancedBufferAttribute(new Float32Array(2*capacity),2).setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('aSeatedFade',fade);
+      mesh=new THREE.InstancedMesh(geometry,material,capacity);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.name='monk-seated';
+      mesh.frustumCulled=false;
+      if(onDraw)mesh.onAfterRender=()=>onDraw(mesh.count,geometry.attributes.position.count/3);
+      scene.add(mesh);
+    }
+    mesh.count=seated.length;
+    seated.forEach((actor,i)=>{
+      mesh.setMatrixAt(i,matrixFor(actor));
+      fade.setXY(i,actor.opacity,1);
+    });
+    for(const attribute of [mesh.instanceMatrix,fade]){
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0,mesh.count*attribute.itemSize);
+      attribute.needsUpdate=true;
+    }
+  };
+}
+
 // 动作的姿势（anim.js）：以脚为轴往前倾、往下低。先转身（y）再前倾（x），所以旋转顺序是 YXZ。
 // 鞠躬时转向对象：回传要面向的角度（不鞠躬、或对象不在画面上就是 null）
 export function applyPose(mesh, p, pnow, S, now, base = 0) {
@@ -79,10 +118,19 @@ export function vatMatrix(body, group, anim, out = new THREE.Matrix4(), baseY = 
 }
 
 // 管理画面上的每一个人（不含自己：自己在 index.js 里，因为镜头和右键转身要跟着自己）
-export function createPeople(scene, S, appearance={on:false,detail:1}, vatOptions, heightAt=()=>0) { // heightAt：地势起伏（#73），脚下地面的高度
-  const vat = createMonkVat(scene, vatOptions); // 人物低模（#168）：载入好了就由它画，原来的模型留着当看不见的替身（选人用）
-  const impostors=createMonkImpostors(scene,vatOptions?.loadAtlas);
+export function createPeople(scene, S, appearance={on:false,detail:1}, vatOptions, heightAt=()=>0, renderTest) {
+  const drawn={vat:0,atlas:0,seated:0,calls:0,triangles:0,textures:0,geometries:0};
+  let testVisible=[],testSelf=false,testSelfVat=false,testSelfSeated=false;
+  function record(kind,count,faces,textures){
+    if(!count)return;
+    drawn[kind]+=count;drawn.calls++;drawn.triangles+=count*faces;drawn.geometries++;drawn.textures+=textures;
+  }
+  const onDraw=renderTest?count=>record('vat',count,VAT.tris,2):undefined;
+  const vat=createMonkVat(scene,{...vatOptions,onDraw});
+  const impostors=createMonkImpostors(scene,vatOptions?.loadAtlas,renderTest?count=>record('atlas',count,2,1):undefined);
+  const drawSeated=createSeatedBatch(scene,renderTest?(count,faces)=>record('seated',count,faces,0):undefined);
   const lod=createMonkLOD(),sphere=new THREE.Sphere(new THREE.Vector3(),1.15),viewCenter=new THREE.Vector3();
+  const testMatrix=new THREE.Matrix4();
   let lodOptions={on:true,nearLimit:60};
   const level=options=>options.on ? Math.round(options.detail) : 0;
   const make=detail=>{
@@ -123,6 +171,13 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, vatOption
   }
 
   // 每一帧：now 是 Date.now()（位置），pnow 是 performance.now()（淡出）
+  function projected(actor,view){
+    sphere.center.set(actor.x,actor.y+.64,actor.z);
+    if(!view.frustum.intersectsSphere(sphere))return false;
+    viewCenter.copy(sphere.center).applyMatrix4(view.camera.matrixWorldInverse);
+    actor.px=1.3*view.focal/Math.max(.1,-viewCenter.z);
+    return true;
+  }
   function update(now, pnow, view) {
     const actors=[];
     const visible = S.status === 'live' || S.status === 'demo' || S.status === 'watch'; // 看不到大家时不画别人（诚实原则 2）；观礼看得到山门附近真的人（#116）
@@ -147,50 +202,68 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, vatOption
       const t = op < 1; if (e.mat.transparent !== t) { e.mat.transparent = t; e.mat.needsUpdate = true; }
       e.mat.opacity = op; e.shown = op > 0.01; e.mesh.visible = e.shown && !vat.ready;
       if(!vat.ready||!e.shown)continue;
-      const x=e.mesh.position.x,z=e.mesh.position.z;
-      let px=0;
-      if(view){
-        sphere.center.set(x,.64,z);
-        if(!view.frustum.intersectsSphere(sphere))continue;
-        viewCenter.copy(sphere.center).applyMatrix4(view.camera.matrixWorldInverse);
-        px=1.3*view.focal/Math.max(.1,-viewCenter.z);
-      }
-      actors.push({
-        id:String(id),px,x,y:vatOwnsPose(p.anim)?gy:e.mesh.position.y,z,yaw:e.mesh.rotation.y,
+      const actor={
+        id:String(id),px:0,x:e.mesh.position.x,y:vatOwnsPose(p.anim)?gy:e.mesh.position.y,z:e.mesh.position.z,yaw:e.mesh.rotation.y,
         clip:vatClip(p,pnow,Math.hypot(ex,ez)>.02,e.phase),opacity:op,tint:.91+.09*e.phase,
-        matrix:vatMatrix(e.mesh,null,p.anim,e.matrix,gy),proxy:e.mesh,
-      });
+        proxy:e.mesh,
+      };
+      if(view&&!projected(actor,view))continue;
+      actor.matrix=vatMatrix(e.mesh,null,p.anim,e.matrix,gy);
+      actors.push(actor);
     }
     return actors;
   }
   // 低模每帧：begin → 别人（update）→ 自己（self）→ end
+  function actorMatrix(actor){
+    return actor.matrix??testMatrix.makeRotationY(actor.heading).setPosition(actor.x,actor.y,actor.z);
+  }
+  function addActor(actor,coverage=1){
+    vat.add(actorMatrix(actor),actor.clip,actor.opacity,coverage,actor.tint);
+  }
   function frame(now, pnow, self, view) {
-    const useLod=vat.ready&&lodOptions.on&&view;
+    const useLod=vat.ready&&(renderTest?.lod??lodOptions.on)&&view;
     const brightness=view?.brightness??1;
     vat.begin(brightness);
-    const actors=update(now,pnow,useLod?view:null);
+    let actors;
+    if(renderTest){
+      for(const key of Object.keys(drawn))drawn[key]=0;
+      actors=vat.ready&&S.status==='demo'&&view?renderTest.actors(pnow).filter(actor=>{
+        actor.y=heightAt(actor.x,actor.z);
+        return projected(actor,view);
+      }):[];
+      testVisible=actors;
+    }else actors=update(now,pnow,useLod?view:null);
+    const seated=actors.filter(actor=>!actor.clip);
+    if(seated.length)actors=actors.filter(actor=>actor.clip);
     if(useLod){
       const tiers=lod.update(actors,pnow,{nearLimit:Math.round(lodOptions.nearLimit)});
       if(tiers.far.length)impostors.load();
       impostors.draw(tiers.far,view.camera.position,brightness);
       for(const {actor,coverage} of tiers.near){
-        vat.add(actor.matrix,actor.clip,actor.opacity,impostors.ready?coverage:1,actor.tint);
+        addActor(actor,impostors.ready?coverage:1);
       }
       if(!impostors.ready)for(const {actor,coverage} of tiers.far){
-        actor.proxy.visible=coverage===-1;
+        if(actor.proxy)actor.proxy.visible=coverage===-1;
       }
     }else{
       lod.reset();impostors.draw([],null,brightness);
-      for(const actor of actors)vat.add(actor.matrix,actor.clip,actor.opacity,1,actor.tint);
+      for(const actor of actors)addActor(actor);
     }
     if (self) {
       const p = self.p, on = vat.ready && !!p && self.group.visible;
+      testSelfVat=false;testSelfSeated=false;
+      if(renderTest)testSelf=!!p&&self.group.visible;
       self.body.visible = !on;
       if (on) {
         const c = posAt(p, now);
-        vat.add(vatMatrix(self.body, self.group, p.anim), vatClip(p, pnow, Math.hypot(p.dx - c.x, p.dz - c.z) > 0.02, phaseOf(String(S.me))), p.away ? 0.35 : 1);
+        const clip=vatClip(p,pnow,Math.hypot(p.dx-c.x,p.dz-c.z)>.02,phaseOf(String(S.me)));
+        const matrix=vatMatrix(self.body,self.group,p.anim);
+        const opacity=p.away?.35:1;
+        if(clip){vat.add(matrix,clip,opacity);testSelfVat=true;}
+        else{seated.push({matrix,opacity});testSelfSeated=true;}
       }
     }
+    drawSeated(seated,actorMatrix);
     vat.end();
   }
 
@@ -199,5 +272,10 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, vatOption
 
   return {update:frame,meshes,configure(next,monkModel=false,nextLod=lodOptions){
     configure(next);lodOptions=nextLod;vat.configure(monkModel);
-  },vat,impostors,count:()=>shown.size,get geo(){return geo;},get flatShading(){return solid.flatShading;}};
+  },resetLOD:()=>lod.reset(),testPositions:()=>testVisible,
+  testStats:()=>renderTest&&({visible:testVisible.length,culled:Math.max(0,renderTest.count-testVisible.length),
+    vatState:vat.ready?'ready':vat.state==='ready'?'off':vat.state,atlasState:impostors.state,...drawn,
+    self:Number(testSelf),vatOther:Math.max(0,drawn.vat-Number(testSelfVat)),
+    seatedOther:Math.max(0,drawn.seated-Number(testSelfSeated))}),
+  vat,impostors,count:()=>shown.size,get geo(){return geo;},get flatShading(){return solid.flatShading;}};
 }

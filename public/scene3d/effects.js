@@ -15,8 +15,9 @@ import {createGeometryStream} from './geometry-stream.js';
 import {createRelief} from './height.js';
 import {reliefGround} from './relief.js';
 const STORAGE='js_effects_v1';
-export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideColor=0x4a5640,onLoad=()=>{},prepareTexture=()=>{}){
- let saved=null;try{saved=JSON.parse(localStorage.getItem(STORAGE));}catch{}
+export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideColor=0x4a5640,onLoad=()=>{},prepareTexture=()=>{},{persist=true}={}){
+ let saved=null;
+ if(persist)try{saved=JSON.parse(localStorage.getItem(STORAGE));}catch{}
  const limits=Object.freeze({anisotropy:Math.max(1,maxAnisotropy)});
  const loader=new TextureLoader();
  let options=normalizeEffects(saved,mobile);
@@ -97,6 +98,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
   get loadingPending(){return !paused&&(!photosStarted||stream.busy||uploads.length>0);},
   get monkAppearance(){return options.monkSmooth;},get relief(){return relief;},get mist(){return options.mist;},heightAt,get crowdOn(){return options.crowd.on;},get monkModelOn(){return options.monkModel.on;},
   get monkLod(){return options.monkLod;},
+  get contactShadows(){return options.contact.on;},
   setLoadPaused(on){paused=on;report();},
   tickLoading(now,frameGap,lastInput,view){
    const reason=now-lastInput<650?'activity':frameGap>40?'slow':'';
@@ -122,7 +124,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
    if(reliefChanged){relief=createRelief(world,next.relief);applyGround();}
    if(reliefChanged||JSON.stringify(before.paving)!==JSON.stringify(next.paving))paving.configure(next.paving);
    for(const [k,m]of Object.entries(scatter))if(reliefChanged||JSON.stringify(before[k])!==JSON.stringify(next[k]))m.configure(next[k]);
-   try{localStorage.setItem(STORAGE,JSON.stringify(options));}catch{}
+   if(persist)try{localStorage.setItem(STORAGE,JSON.stringify(options));}catch{}
   },
   reset(){api.configure(normalizeEffects(null,mobile));},
   update(eye,positions,viewer=eye,view=null){temple.update(viewer);walls.update(eye,options.bricks,options.variation.on?options.variation.strength:0,view);for(const m of Object.values(scatter))m.update(eye);contact.update(options.contact,positions);},

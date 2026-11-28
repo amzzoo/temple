@@ -24,17 +24,17 @@ test('资料：和 V6 原型一样（SHA-256），大小对得上格式；编号
   for (const [s, n] of Object.values(CLIPS)) assert.ok((s + n) * 3 <= VAT.rows && (VAT.verts * 2) <= VAT.width * 3, `${s}+${n}`);
 });
 
-test('动作选段：礼拜照服务器的 t0 播一次（后进来的人从对的进度开始），静坐、行走、待机循环；相位固定', () => {
+test('动作选段：礼拜照服务器的 t0 播一次（后进来的人从对的进度开始），静坐停用 Sit A；行走、待机循环；相位固定', () => {
   const dur = ACTIONS.worship.dur, p = { anim: { type: 'worship', t0: 1000, dur } };
   assert.deepEqual(vatClip(p, 1000, false), [CLIPS.worship[0], CLIPS.worship[1], 0]);
   const mid = vatClip(p, 1000 + dur / 2, false);
   assert.equal(mid[0], CLIPS.worship[0]); assert.ok(Math.abs(mid[2] - CLIPS.worship[1] / 2) < 1e-9);
   assert.equal(vatClip(p, 1000 + dur, false)[0], CLIPS.idle[0], '播完就回到待机');
-  assert.equal(vatClip({ sitting: true }, 5, true)[0], CLIPS.sit[0], '静坐优先');
+  assert.equal(vatClip({ sitting: true }, 5, true), null, '静坐使用程序坐姿');
   assert.equal(vatClip({}, 5, true)[0], CLIPS.walk[0]);
   assert.equal(vatClip({ anim: { type: 'bow', t0: 0, dur: 1900 } }, 5, false)[0], CLIPS.idle[0], '鞠躬照旧用替身的前倾');
-  for (const t of [0, 1234.5, 1e12, -50]) for (const c of [CLIPS.idle, CLIPS.walk, CLIPS.sit]) {
-    const [, n, f] = vatClip(c === CLIPS.sit ? { sitting: true } : {}, t, c === CLIPS.walk, 0.3);
+  for (const t of [0, 1234.5, 1e12, -50]) for (const c of [CLIPS.idle, CLIPS.walk]) {
+    const [, n, f] = vatClip({}, t, c === CLIPS.walk, 0.3);
     assert.ok(f >= 0 && f < n, `${t}: ${f}`);
   }
   assert.ok(vatOwnsPose({ type: 'worship' }) && !vatOwnsPose({ type: 'bow' }) && !vatOwnsPose(undefined));
@@ -100,6 +100,20 @@ test('people.js：低模好了，替身看不见但照旧选得到；关掉低�
   const ray = new THREE.Raycaster(new THREE.Vector3(2, 5, 3), new THREE.Vector3(0, -1, 0));
   proxy.updateMatrixWorld(true);
   assert.equal(ray.intersectObjects(people.meshes(), false)[0]?.object, proxy, '看不见也点得到');
+
+  p.sitting = me.sitting = true;
+  p.away = true;
+  people.update(1050, 1050, { p: me, group, body });
+  const seated = scene.getObjectByName('monk-seated');
+  assert.equal(seated.count, 2, '自己和其他坐着的人共用旧坐姿');
+  assert.ok(Math.abs(seated.geometry.getAttribute('aSeatedFade').getX(0) - 0.35) < 1e-6);
+  assert.equal(people.vat.count, 0, '不向 VAT 或远景图集提交 Sit A');
+
+  p.sitting = me.sitting = false;
+  p.away = false;
+  people.update(1080, 1080, { p: me, group, body });
+  assert.equal(seated.count, 0, '起身后停止绘制静坐实例');
+  assert.equal(people.vat.count, 2);
 
   S.status = 'connecting'; people.update(1100, 1100, { p: me, group, body });
   assert.equal(people.vat.count, 1, '看不到大家时不画别人（只剩自己）');

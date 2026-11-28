@@ -35,7 +35,7 @@ void main() {
   return {vertex,fragment};
 }
 
-export function createMonkImpostors(scene, loadImage=url=>new THREE.TextureLoader().loadAsync(url)) {
+export function createMonkImpostors(scene, loadImage=url=>new THREE.TextureLoader().loadAsync(url), onDraw) {
   const matrix=new THREE.Matrix4();
   let state='idle',mesh,material,atlas,capacity=0,count=0;
   async function load(){
@@ -70,6 +70,7 @@ export function createMonkImpostors(scene, loadImage=url=>new THREE.TextureLoade
     mesh=new THREE.InstancedMesh(geometry,material,capacity);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.name='monk-impostors';mesh.frustumCulled=false;scene.add(mesh);
+    if(onDraw)mesh.onAfterRender=()=>onDraw(mesh.count);
   }
   return {
     load,
@@ -84,7 +85,7 @@ export function createMonkImpostors(scene, loadImage=url=>new THREE.TextureLoade
       material.color.setScalar(brightness);
       for(const [i,{actor,coverage}] of entries.entries()){
         const {x,y,z,yaw,clip,opacity,tint}=actor;
-        const frame=impostorCell(clip,yaw,eye.x-x,eye.y-y,eye.z-z);
+        const frame=impostorCell(clip,actor.heading??yaw,eye.x-x,eye.y-y,eye.z-z);
         cell.setXY(i,frame.col,frame.row);
         fade.setXYZ(i,opacity,coverage+1,tint);
         mesh.setMatrixAt(i,matrix.makeTranslation(x,y,z));

@@ -13,9 +13,10 @@ function randomSpot() {
   for (;;) { const x = ZONE.x0 + Math.random() * (ZONE.x1 - ZONE.x0), z = ZONE.z0 + Math.random() * (ZONE.z1 - ZONE.z0); if (walkable(x, z)) return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; }
 }
 
-export function startDemo(onMessage) {
+export function startDemo(onMessage,{solo=false}={}) {
   const room = new Room();
-  const emit = (m) => setTimeout(() => onMessage(m), 40);
+  let stopped=false;
+  const emit = (m) => setTimeout(() => {if(!stopped)onMessage(m);}, 40);
   const send = (list) => list.forEach(emit);
   const bots = new Map(); // id -> token
   const walking = new Map(); // id -> timer
@@ -53,7 +54,7 @@ export function startDemo(onMessage) {
   const pick = () => { const l = online(); return l[(Math.random() * l.length) | 0]; };
 
   // 开场：已经有人在、香和灯有新有旧
-  for (let i = 0, n = 7 + ((Math.random() * 7) | 0); i < n; i++) addBot();
+  if(!solo)for (let i = 0, n = 7 + ((Math.random() * 7) | 0); i < n; i++) addBot();
   for (const id of online()) {
     if (Math.random() < 0.5) { place(id, approachPoint('burner', randomSpot())); room.act(id, 'incense'); }
     if (Math.random() < 0.6) { place(id, approachPoint('lampstand', randomSpot())); room.act(id, 'lamp'); }
@@ -63,9 +64,10 @@ export function startDemo(onMessage) {
   for (const it of room.offerings.lamp) it.at -= Math.random() * 50 * 60_000;
   room.roomLast = {};
 
-  setInterval(() => {
+  const timer=setInterval(() => {
     const R = Math.random, now = Date.now();
     send(room.tick().events);
+    if(solo)return;
     if (online().length < 15 && R() < 0.03) send(addBot().events || []);
     if (online().length > 6 && R() < 0.02) { const id = pick(); clearTimeout(walking.get(id)); send(room.disconnect(id).events); }
     const id = pick(); if (!id) return;
@@ -91,6 +93,7 @@ export function startDemo(onMessage) {
 
   return {
     send(m) {
+      if(stopped)return;
       if (m.t === 'hello') {
         const r = room.join(m.token);
         if (r.error) return emit({ t: 'bye', reason: r.error });
@@ -104,6 +107,11 @@ export function startDemo(onMessage) {
         r.reply.forEach(emit); send(r.events);
         if (m.a === 'bow' && r.events.length && bots.has(m.to)) setTimeout(() => send(room.act(m.to, 'bow', { to: me }).events), 2200 + Math.random() * 1800);
       } else if (m.t === 'state' && me) send(room.setState(me, m).events);
+    },
+    stop(){
+      stopped=true;clearInterval(timer);
+      for(const walkTimer of walking.values())clearTimeout(walkTimer);
+      walking.clear();
     },
   };
 }
