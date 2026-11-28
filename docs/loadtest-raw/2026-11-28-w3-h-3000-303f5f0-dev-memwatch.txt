@@ -1,0 +1,21 @@
+1795873125 VmHWM=89 VmRSS=89 RssAnon=42 RssFile=46 | MemAvailable=532 Cached=178 SwapFree=0 AnonPages=162 Shmem=2 SReclaimable=20 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286450 
+1795873135 VmHWM=137 VmRSS=137 RssAnon=90 RssFile=46 | MemAvailable=486 Cached=178 SwapFree=0 AnonPages=207 Shmem=2 SReclaimable=20 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873145 VmHWM=190 VmRSS=190 RssAnon=143 RssFile=46 | MemAvailable=430 Cached=179 SwapFree=0 AnonPages=260 Shmem=2 SReclaimable=20 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873155 VmHWM=239 VmRSS=239 RssAnon=192 RssFile=46 | MemAvailable=376 Cached=179 SwapFree=0 AnonPages=309 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873165 VmHWM=275 VmRSS=272 RssAnon=225 RssFile=46 | MemAvailable=334 Cached=179 SwapFree=0 AnonPages=342 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873175 VmHWM=319 VmRSS=319 RssAnon=272 RssFile=46 | MemAvailable=286 Cached=179 SwapFree=0 AnonPages=389 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873186 VmHWM=383 VmRSS=382 RssAnon=335 RssFile=46 | MemAvailable=216 Cached=179 SwapFree=0 AnonPages=453 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873196 VmHWM=384 VmRSS=384 RssAnon=337 RssFile=46 | MemAvailable=218 Cached=179 SwapFree=0 AnonPages=454 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873206 VmHWM=391 VmRSS=391 RssAnon=344 RssFile=46 | MemAvailable=209 Cached=179 SwapFree=0 AnonPages=461 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873216 VmHWM=396 VmRSS=395 RssAnon=348 RssFile=47 | MemAvailable=205 Cached=179 SwapFree=0 AnonPages=465 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873226 VmHWM=411 VmRSS=411 RssAnon=364 RssFile=47 | MemAvailable=191 Cached=179 SwapFree=0 AnonPages=481 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873236 VmHWM=440 VmRSS=440 RssAnon=393 RssFile=47 | MemAvailable=159 Cached=179 SwapFree=0 AnonPages=510 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365824 full:avg10=0.00,total=24286451 
+1795873246 VmHWM=448 VmRSS=447 RssAnon=400 RssFile=47 | MemAvailable=152 Cached=179 SwapFree=0 AnonPages=517 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365843 full:avg10=0.00,total=24286469 
+1795873256 VmHWM=455 VmRSS=455 RssAnon=408 RssFile=47 | MemAvailable=144 Cached=179 SwapFree=0 AnonPages=525 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29365843 full:avg10=0.00,total=24286469 
+1795873266 VmHWM=460 VmRSS=460 RssAnon=413 RssFile=47 | MemAvailable=154 Cached=149 SwapFree=0 AnonPages=530 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29367749 full:avg10=0.00,total=24288375 
+1795873276 VmHWM=467 VmRSS=467 RssAnon=420 RssFile=47 | MemAvailable=140 Cached=149 SwapFree=0 AnonPages=537 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29367749 full:avg10=0.00,total=24288375 
+1795873286 VmHWM=476 VmRSS=476 RssAnon=429 RssFile=47 | MemAvailable=132 Cached=149 SwapFree=0 AnonPages=546 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29367749 full:avg10=0.00,total=24288375 
+1795873296 VmHWM=483 VmRSS=483 RssAnon=436 RssFile=47 | MemAvailable=125 Cached=149 SwapFree=0 AnonPages=553 Shmem=2 SReclaimable=21 | psi some:avg10=0.00,total=29367749 full:avg10=0.00,total=24288375 
+1795873307 | MemAvailable=604 Cached=38 SwapFree=0 AnonPages=117 Shmem=2 SReclaimable=18 | psi some:avg10=0.90,total=30157812 full:avg10=0.72,total=25017129 
+1795873317 | MemAvailable=601 Cached=48 SwapFree=0 AnonPages=117 Shmem=2 SReclaimable=18 | psi some:avg10=3.02,total=30158568 full:avg10=2.79,total=25017885 
+1795873327 | MemAvailable=600 Cached=49 SwapFree=0 AnonPages=117 Shmem=2 SReclaimable=18 | psi some:avg10=1.11,total=30158568 full:avg10=1.02,total=25017885 
