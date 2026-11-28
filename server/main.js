@@ -504,7 +504,7 @@ export function start(opts = {}) {
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
     const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), seats: room.seats, free: freeSeats(), wait: watchQ.length,
       rc: interest.counts, crowd: crowdFull(), beads: room.beads, offerings: room.offerings, cfg: toBrowser,
-      live: Math.max(0, cfg['watch.max'] - watchers.size), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）
+      live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
     shared = { json, gz, etag: `"w${sharedSeq}-${t}"`, at };
   }
