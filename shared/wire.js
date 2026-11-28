@@ -21,14 +21,27 @@ const enc = new TextEncoder(), dec = new TextDecoder();
 const I32 = 2 ** 31 - 1;
 const cm = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.round(v * 100) / 100 === v && Math.abs(v * 100) <= I32 ? Math.round(v * 100) : null);
 // id 只收 ASCII（一个字一个字节）。不用 TextEncoder / TextDecoder：每笔记录只有 8 个字，它们的固定开销比字本身还大
-const idBytes = (id) => {
-  if (typeof id !== 'string' || id.length > 64) return null;
-  const b = new Uint8Array(id.length);
-  for (let i = 0; i < id.length; i++) { const c = id.charCodeAt(i); if (c > 127) return null; b[i] = c; }
-  return b;
+// 编码时不另外新建 id 的位元组、DataView、键的阵列，直接写进那一笔记录（#72 第二十次：主线程每秒分配约 118 MB，record 占 17%、idBytes 4%、keysAre 2%）
+const idLen = (id) => { // 可以放进紧凑记录的 id：回传长度，不行回传 -1
+  if (typeof id !== 'string' || id.length > 64) return -1;
+  for (let i = 0; i < id.length; i++) if (id.charCodeAt(i) > 127) return -1;
+  return id.length;
 };
+const putId = (r, at, id) => { for (let i = 0; i < id.length; i++) r[at + i] = id.charCodeAt(i); return at + id.length; };
+const put16 = (r, at, v) => { r[at] = (v >>> 8) & 255; r[at + 1] = v & 255; }; // 大端，和 DataView 的预设一样
+const put32 = (r, at, v) => { r[at] = (v >>> 24) & 255; r[at + 1] = (v >>> 16) & 255; r[at + 2] = (v >>> 8) & 255; r[at + 3] = v & 255; };
+const f64 = new DataView(new ArrayBuffer(8)), f64b = new Uint8Array(f64.buffer);
+const put64f = (r, at, v) => { f64.setFloat64(0, v); r.set(f64b, at); };
 const ascii = (b, from, to) => { let s = ''; for (let i = from; i < to; i++) s += String.fromCharCode(b[i]); return s; };
-const keysAre = (o, keys) => { const k = Object.keys(o); return k.length === keys.length && keys.every((x) => x in o); };
+// o 自己的键刚好是 keys（顺序不管）。不用 Object.keys（每次新建阵列）
+const keysAre = (o, keys) => {
+  let n = 0;
+  for (const k in o) { if (!Object.hasOwn(o, k)) return false; n++; }
+  if (n !== keys.length) return false;
+  for (let i = 0; i < keys.length; i++) if (!Object.hasOwn(o, keys[i])) return false;
+  return true;
+};
+const u = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 
 export function jsonRecord(text) {
   const b = enc.encode(text), out = new Uint8Array(5 + b.length);
@@ -39,7 +52,7 @@ export function jsonRecord(text) {
 // 一个消息对象 → 一笔记录（能紧凑就紧凑，否则 JSON）。text：已经序列化好的 JSON（有的话就不用再 stringify）
 // 远处人群（#116）：每格 [cx, cz, n, a] 都是整数；都放得进 i8 / u8 就用小格式
 function crowdRecord(o) {
-  if (!(keysAre(o, ['t', 's', 'c']) || (keysAre(o, ['t', 's', 'c', 'full']) && o.full === true)) || !Array.isArray(o.c) || o.c.length > 65535) return null;
+  if (!(keysAre(o, CROWD_KEYS) || (keysAre(o, CROWD_FULL_KEYS) && o.full === true)) || !Array.isArray(o.c) || o.c.length > 65535) return null;
   const s = cm(o.s); if (s === null || s < 1 || s > 65535) return null;
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   let small = true;
@@ -58,38 +71,41 @@ function crowdRecord(o) {
   return r;
 }
 
+const MOVE_KEYS = ['t', 'a', 'id', 'x', 'z'], ACT_KEYS = ['t', 'a', 'by', 't0'], ACT_TO_KEYS = ['t', 'a', 'by', 't0', 'to', 'back'], LEAVE_KEYS = ['t', 'a', 'id'], TIER_KEYS = ['t', 'a', 'id', 'l'];
+const JOIN_KEYS = ['t', 'a', 'p'], JOIN_L_KEYS = ['t', 'a', 'p', 'l'], PUB_KEYS = ['id', 'seat', 'color', 'n', 'sitting', 'away', 'x', 'z', 'dx', 'dz'];
+const CROWD_KEYS = ['t', 's', 'c'], CROWD_FULL_KEYS = ['t', 's', 'c', 'full'];
+
 export function record(o, text) {
   if (o && o.t === 'crowd') { const r = crowdRecord(o); if (r) return r; }
   if (o && o.t === 'ev') {
-    if (o.a === 'move' && keysAre(o, ['t', 'a', 'id', 'x', 'z'])) {
-      const id = idBytes(o.id), x = cm(o.x), z = cm(o.z);
-      if (id && x !== null && z !== null) { const r = new Uint8Array(2 + id.length + 8), v = new DataView(r.buffer); r[0] = REC.MOVE; r[1] = id.length; r.set(id, 2); v.setInt32(2 + id.length, x); v.setInt32(6 + id.length, z); return r; }
-    } else if (typeof o.a === 'string' && typeof o.by === 'string' && Number.isSafeInteger(o.t0) && o.t0 >= 0 && (keysAre(o, ['t', 'a', 'by', 't0']) || (keysAre(o, ['t', 'a', 'by', 't0', 'to', 'back']) && typeof o.to === 'string' && typeof o.back === 'boolean'))) {
-      const a = idBytes(o.a), by = idBytes(o.by), to = o.to !== undefined ? idBytes(o.to) : null;
-      if (a && by && (o.to === undefined || to)) {
-        const n = 1 + 1 + a.length + 1 + by.length + 8 + 1 + (to ? 1 + to.length : 0), r = new Uint8Array(n), v = new DataView(r.buffer);
+    if (o.a === 'move' && keysAre(o, MOVE_KEYS)) {
+      const n = idLen(o.id), x = cm(o.x), z = cm(o.z);
+      if (n >= 0 && x !== null && z !== null) { const r = new Uint8Array(2 + n + 8); r[0] = REC.MOVE; r[1] = n; putId(r, 2, o.id); put32(r, 2 + n, x); put32(r, 6 + n, z); return r; }
+    } else if (typeof o.a === 'string' && typeof o.by === 'string' && Number.isSafeInteger(o.t0) && o.t0 >= 0 && (keysAre(o, ACT_KEYS) || (keysAre(o, ACT_TO_KEYS) && typeof o.to === 'string' && typeof o.back === 'boolean'))) {
+      const na = idLen(o.a), nb = idLen(o.by), nt = o.to !== undefined ? idLen(o.to) : -1;
+      if (na >= 0 && nb >= 0 && (o.to === undefined || nt >= 0)) {
+        const to = o.to !== undefined, r = new Uint8Array(1 + 1 + na + 1 + nb + 8 + 1 + (to ? 1 + nt : 0));
         let at = 0; r[at++] = REC.ACT;
-        r[at++] = a.length; r.set(a, at); at += a.length;
-        r[at++] = by.length; r.set(by, at); at += by.length;
-        v.setFloat64(at, o.t0); at += 8;
+        r[at++] = na; at = putId(r, at, o.a);
+        r[at++] = nb; at = putId(r, at, o.by);
+        put64f(r, at, o.t0); at += 8;
         r[at++] = (to ? 1 : 0) | (o.back ? 2 : 0);
-        if (to) { r[at++] = to.length; r.set(to, at); }
+        if (to) { r[at++] = nt; putId(r, at, o.to); }
         return r;
       }
-    } else if (o.a === 'leave' && keysAre(o, ['t', 'a', 'id'])) {
-      const id = idBytes(o.id);
-      if (id) { const r = new Uint8Array(2 + id.length); r[0] = REC.LEAVE; r[1] = id.length; r.set(id, 2); return r; }
-    } else if (o.a === 'tier' && keysAre(o, ['t', 'a', 'id', 'l']) && (o.l === 0 || o.l === 1 || o.l === 2)) {
-      const id = idBytes(o.id);
-      if (id) { const r = new Uint8Array(3 + id.length); r[0] = REC.TIER; r[1] = id.length; r.set(id, 2); r[2 + id.length] = o.l; return r; }
-    } else if (o.a === 'join' && (keysAre(o, ['t', 'a', 'p']) || (keysAre(o, ['t', 'a', 'p', 'l']) && (o.l === 1 || o.l === 2))) && o.p && keysAre(o.p, ['id', 'seat', 'color', 'n', 'sitting', 'away', 'x', 'z', 'dx', 'dz'])) {
-      const p = o.p, id = idBytes(p.id), xs = [p.x, p.z, p.dx, p.dz].map(cm);
-      const u = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
-      if (id && xs.every((v) => v !== null) && u(p.seat, 65535) && u(p.color, 255) && u(p.n, 65535) && typeof p.sitting === 'boolean' && typeof p.away === 'boolean') {
-        const at = 2 + id.length, r = new Uint8Array(at + 6 + 16), v = new DataView(r.buffer);
-        r[0] = REC.JOIN; r[1] = id.length; r.set(id, 2);
-        v.setUint16(at, p.seat); r[at + 2] = p.color; v.setUint16(at + 3, p.n); r[at + 5] = (p.sitting ? 1 : 0) | (p.away ? 2 : 0) | ((o.l || 0) << 2);
-        xs.forEach((c, i) => v.setInt32(at + 6 + 4 * i, c));
+    } else if (o.a === 'leave' && keysAre(o, LEAVE_KEYS)) {
+      const n = idLen(o.id);
+      if (n >= 0) { const r = new Uint8Array(2 + n); r[0] = REC.LEAVE; r[1] = n; putId(r, 2, o.id); return r; }
+    } else if (o.a === 'tier' && keysAre(o, TIER_KEYS) && (o.l === 0 || o.l === 1 || o.l === 2)) {
+      const n = idLen(o.id);
+      if (n >= 0) { const r = new Uint8Array(3 + n); r[0] = REC.TIER; r[1] = n; putId(r, 2, o.id); r[2 + n] = o.l; return r; }
+    } else if (o.a === 'join' && (keysAre(o, JOIN_KEYS) || (keysAre(o, JOIN_L_KEYS) && (o.l === 1 || o.l === 2))) && o.p && keysAre(o.p, PUB_KEYS)) {
+      const p = o.p, n = idLen(p.id), x = cm(p.x), z = cm(p.z), dx = cm(p.dx), dz = cm(p.dz);
+      if (n >= 0 && x !== null && z !== null && dx !== null && dz !== null && u(p.seat, 65535) && u(p.color, 255) && u(p.n, 65535) && typeof p.sitting === 'boolean' && typeof p.away === 'boolean') {
+        const at = 2 + n, r = new Uint8Array(at + 6 + 16);
+        r[0] = REC.JOIN; r[1] = n; putId(r, 2, p.id);
+        put16(r, at, p.seat); r[at + 2] = p.color; put16(r, at + 3, p.n); r[at + 5] = (p.sitting ? 1 : 0) | (p.away ? 2 : 0) | ((o.l || 0) << 2);
+        put32(r, at + 6, x); put32(r, at + 10, z); put32(r, at + 14, dx); put32(r, at + 18, dz);
         return r;
       }
     }
