@@ -138,6 +138,35 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
   a.ws.close(); b.ws.close();
 });
 
+test('走动中礼拜时，双方先收到停止位置再收到礼拜', async () => {
+  const a = client(), b = client();
+  try {
+    const sa = await a.next((m) => m.t === 'snapshot');
+    await b.next((m) => m.t === 'snapshot');
+    const me = sa.people.find((p) => p.id === sa.you);
+    const target = { x: me.x, z: Math.round((me.z - 4) * 100) / 100 };
+    const move = (m) => m.t === 'ev' && m.a === 'move' && m.id === sa.you;
+    const worship = (m) => m.t === 'ev' && m.a === 'worship' && m.by === sa.you;
+    a.send({ t: 'move', ...target });
+    await b.next((m) => move(m) && m.z === target.z);
+    a.send({ t: 'do', a: 'worship' });
+    for (const c of [a, b]) {
+      const animation = await c.next(worship);
+      const events = c.msgs.filter((m) => move(m) || worship(m));
+      const stop = events[1];
+      assert.deepEqual(events.map((m) => m.a), ['move', 'move', 'worship']);
+      assert.equal(events[2], animation);
+      assert.equal(stop.x, me.x);
+      assert.ok(stop.z <= me.z && stop.z > target.z);
+    }
+    a.send({ t: 'move', ...target });
+    const rejected = await a.next((m) => m.t === 'no' && m.a === 'move');
+    assert.equal(rejected.reason, 'worship');
+  } finally {
+    a.ws.close(); b.ws.close();
+  }
+});
+
 test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0', NEAR_FAR: '0' }); // 名单外两层另外测 // 只按名次（粘性迟滞另外测）
   await new Promise((r) => s.server.once('listening', r));
