@@ -13,15 +13,18 @@ const layout=[
   ['bell',111,24,2000,6,true],
   ['lamp',135,24,2500,6,true],
   ['rise',159,24,3000,6,true],
+  ['worshipV34',183,48,6000,16,true],
 ];
 let nextCell=0;
 const clips=layout.map(([name,start,frames,ms,atlasFrames,oneShot=false],i)=>{
+  if(name==='worshipV34')nextCell=Math.ceil(nextCell/columns)*columns;
   const legacy=i<4,offset=legacy?nextCell/angles:nextCell;
   nextCell+=atlasFrames*angles;
   return {name,start,frames,ms,atlasFrames,oneShot,legacy,offset};
 });
 const rows=Math.ceil(nextCell/columns);
-export const MONK_ATLAS=Object.freeze({width:columns*cell,height:rows*cell,cell,columns,rows,azimuths,elevations});
+// V34 needs more room below the origin when seen from the elevated camera.
+export const MONK_ATLAS=Object.freeze({width:columns*cell,height:rows*cell,cell,columns,rows,azimuths,elevations,originY:84,worshipV34OriginY:80});
 export const MONK_FRAMES={vat:{clips},atlas:MONK_ATLAS};
 
 export function createMonkLOD({nearLimit=60, enterPx=29, exitPx=23, fadeMs=280, incumbentBias=1.12}={}) {

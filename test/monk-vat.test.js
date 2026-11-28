@@ -11,7 +11,7 @@ const { createPeople, vatMatrix } = await import('../public/scene3d/people.js');
 
 const file = (u) => fs.readFileSync(new URL(`../public${u}`, import.meta.url));
 const SHA = {
-  vat: '644847a4535e5dc88e3b82fd14a8088cd80b1b48534495acf964974352eafb9b', uv: '68df7517d641db15df1fed693259aef9f216864c15e548814583279fa72b462d',
+  vat: 'c600a798283431c50641a7c3c49410fd7559858c51b9efca68e91b93c38aa541', uv: '68df7517d641db15df1fed693259aef9f216864c15e548814583279fa72b462d',
   index: '350eafc57f39718931189f5843c30576f143adb4527378f48b278f8ae193293d', color: '14606e6632cfe8e5476a82472cc4d8edbc91124122b3bc636a48328aea00eaa8',
 };
 
@@ -22,11 +22,12 @@ test('资料：SHA-256 与发布资源一致，大小对得上格式；编号都
   assert.equal(idx.length, VAT.tris * 3);
   assert.ok(Math.max(...idx) < VAT.verts);
   for (const [s, n] of Object.values(CLIPS)) assert.ok((s + n) * 3 <= VAT.rows && (VAT.verts * 2) <= VAT.width * 3, `${s}+${n}`);
-  const oldFrameBytes=86*3*VAT.width*8;
   const vat=file(FILES.vat),frameBytes=3*VAT.width*8;
   const frame=i=>vat.subarray(i*frameBytes,(i+1)*frameBytes);
-  assert.equal(crypto.createHash('sha256').update(vat.subarray(0,oldFrameBytes)).digest('hex'),
-    'e2b07b81cd9b2d4988dd83422aea5574d514bda217cdcf2021eb664571b7ea42');
+  const [worshipV34, worshipFrames] = CLIPS.worshipV34;
+  assert.equal(crypto.createHash('sha256').update(vat.subarray(0,worshipV34*frameBytes)).digest('hex'),
+    '644847a4535e5dc88e3b82fd14a8088cd80b1b48534495acf964974352eafb9b');
+  assert.deepEqual(frame(worshipV34),frame(worshipV34+worshipFrames-1));
   assert.deepEqual(frame(CLIPS.rise[0]),frame(CLIPS.sit[0]));
   assert.deepEqual(frame(CLIPS.rise[0]+CLIPS.rise[1]-1),frame(CLIPS.idle[0]));
 });

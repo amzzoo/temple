@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append the approved V33 samples to the deployed #229 VAT and atlas."""
+"""Append the approved V33 samples and optional V34 worship to the deployed #229 assets."""
 import argparse
 import hashlib
 import io
@@ -19,6 +19,7 @@ SAMPLES = {
     "bell": "b965758b0049d48a59b6d1408d444cc58dcdd6dcb7549122650a01c90e45e139",
     "lamp": "0c261b417cfd3614591b2d9056ac0de60d03afac362ca90debedb5216866c5a5",
     "rise": "bda047bf19503effec774be379c47da23bd6df6539fd2f6e1ed1a4ee4e0069cb",
+    "worshipV34": "26c263e5afe752d89a9620448906562888d052c74f5870defc4ddd70c6a3bce9",
 }
 
 
@@ -30,6 +31,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("handoff_tools", "glb", "samples", "base_models", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--worship-v34", type=Path, help="48-frame worship sampler output")
     args = parser.parse_args()
     sys.path.insert(0, str(args.handoff_tools.resolve()))
     from bake_monk import Model, raster
@@ -45,13 +47,16 @@ def main():
     old_atlas_bytes = (args.base_models / "monk-impostor-atlas.png").read_bytes()
     assert sha(old_atlas_bytes) == "db8bc67f40c2d3b0db13c75cb7aa3116fd202c47a1dbd94dbc257af5109b0540"
 
-    clips = layout["vat"]["clips"]
+    clips = [c for c in layout["vat"]["clips"] if args.worship_v34 or c["name"] != "worshipV34"]
     format = layout["atlas"]
     cell, columns = format["cell"], format["columns"]
+    last = clips[-1]
+    end_cell = last["offset"] + last["atlasFrames"] * format["azimuths"] * format["elevations"]
+    height = math.ceil(end_cell / columns) * cell
     old_frames = np.frombuffer(old_vat, dtype="<f2").reshape(86, 3072, 4)
     vat = np.zeros((sum(c["frames"] for c in clips), 3072, 4), dtype="<f2")
     vat[:len(old_frames)] = old_frames
-    atlas = Image.new("RGBA", (format["width"], format["height"]))
+    atlas = Image.new("RGBA", (format["width"], height))
     old_atlas = Image.open(io.BytesIO(old_atlas_bytes)).convert("RGBA")
     atlas.paste(old_atlas, (0, 0))
     color = np.array(Image.open(io.BytesIO(model.image)).convert("RGB"))
@@ -64,8 +69,18 @@ def main():
         if clip["legacy"]:
             continue
         name, start, frames = clip["name"], clip["start"], clip["frames"]
-        positions, normals = samples[name + "_p"], samples[name + "_n"]
-        assert positions.shape == normals.shape == (24, vertex_count, 3)
+        if name == "worshipV34":
+            with np.load(args.worship_v34) as worship:
+                positions, normals = worship["worship_p"], worship["worship_n"]
+                assert worship["duration_s"].item() * 1000 == clip["ms"]
+            assert positions.shape == normals.shape == (frames, vertex_count, 3)
+            assert np.array_equal(positions[0], positions[-1])
+            assert np.array_equal(normals[0], normals[-1])
+            assert positions[:, :, 1].min() > -1e-7
+        else:
+            positions, normals = samples[name + "_p"], samples[name + "_n"]
+            assert positions.shape == normals.shape == (24, vertex_count, 3)
+        origin_y = format["worshipV34OriginY" if name == "worshipV34" else "originY"]
         assert np.isfinite(positions).all() and np.isfinite(normals).all()
         assert sha(positions.astype("<f2").tobytes()) == SAMPLES[name], name
         if name == "rise":
@@ -89,7 +104,7 @@ def main():
                     theta = math.tau * ai / format["azimuths"]
                     right = np.array([math.cos(theta), 0, -math.sin(theta)])
                     up = np.array([-math.sin(theta) * math.sin(phi), math.cos(phi), -math.cos(theta) * math.sin(phi)])
-                    xy = np.column_stack((48 + 75 * (p @ right), 84 - 75 * (p @ up)))
+                    xy = np.column_stack((cell / 2 + 75 * (p @ right), origin_y - 75 * (p @ up)))
                     assert xy.min() >= 0 and xy.max() <= cell, (name, frame, deg, ai)
                     image = Image.fromarray(raster(xy * 2, p @ np.cross(right, up), model.uv, n, model.idx, color, cell * 2))
                     image = image.resize((cell, cell), Image.Resampling.BOX)

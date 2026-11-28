@@ -12,7 +12,8 @@ export function impostorCell(clip, yaw, dx, dy, dz) {
 }
 
 export function patchImpostor(vertex, fragment) {
-  const {cell,width,height}=MONK_ATLAS;
+  const {cell,width,height,columns,originY,worshipV34OriginY}=MONK_ATLAS;
+  const worshipRow=MONK_FRAMES.vat.clips.find(c=>c.name==='worshipV34').offset/columns;
   vertex=vertex.replace('void main() {', `
 attribute vec2 aCell;
 attribute vec3 aFade;
@@ -26,7 +27,8 @@ void main() {
   vMapUv = (aCell * ${cell}. + .5 + corner * ${cell-1}.) / vec2(${width}.,${height}.);
 `).replace('#include <project_vertex>',`
   vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
-  mvPosition.xy += vec2(position.x, position.y + .375) * ${VAT.scale * cell / 75};
+  float groundY = aCell.y >= ${worshipRow}. ? ${worshipV34OriginY}. : ${originY}.;
+  mvPosition.xy += vec2(position.x, position.y + groundY / ${cell}. - .5) * ${VAT.scale * cell / 75};
   gl_Position = projectionMatrix * mvPosition;
 `);
   fragment=patchMonkFade(fragment,false)
