@@ -19,6 +19,8 @@ export const SETTINGS = [
   row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个', live: true }),
   row('listen.backlog', 'int', 4096, 1, '还没接手的新连线最多排几个（listen 队列）', { group: '人数', unit: '个',
     note: '很多人同一刻连进来（重启后大家重连、观礼的人一起拿候补）而服务器正忙时，排不下的连线会被系统丢掉（#200 第二十四、二十五次：511 时每组丢 2 万次、4096 时 0 次）。Node 的默认是 511；Linux 另外受 net.core.somaxconn 限制（setup 设成 16384）；要重启' }),
+  row('closeMs', 'int', 5000, 1, '请连线离开（拒绝、满了、重启）后，最多等对方回应几毫秒，不回就直接断', { group: '人数', unit: '毫秒', live: true,
+    note: '正常的浏览器马上回应，不受影响；不回应的连线（异常或恶意）照这个时间释放，不占着连线。ws 的预设是 30 秒（#200）。改了从新的连线开始用' }),
   row('joinRate', 'int', JOIN_RATE, 1, '每秒最多几个人入寺（其余在山门外排队）', { group: '人数', unit: '人/秒', live: true,
     note: '人一下子涌进来（例如重启后大家同时重连）时，按顺序放进来，服务器不卡；太小大家要等很久' }),
   row('watch.n', 'int', WATCH.n, 0, '观礼的人看得到山门附近几个人（寺里满了才有观礼）', { group: '人数', unit: '人', live: true,
