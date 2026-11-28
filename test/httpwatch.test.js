@@ -10,6 +10,9 @@ test('普通观礼：一次拿最多等 max(10 秒, 2 个周期)；这份多旧�
   assert.equal(snapshotAge(1500, 1000), 0, 'Date 只到秒：比生成时间早就当 0');
   assert.equal(snapshotAge(1000, NaN), 0, '没有 Date');
   assert.ok(isStale(snapshotAge(0, 16000), 5000), '一到就太旧的不能当成新的');
+  assert.equal(snapshotAge(1000, 1000, 10000), 10000, '路上卡了 10 秒：Date 看不出来，要加上去（Codex 在 #239）');
+  assert.ok(isStale(snapshotAge(1000, 1000, 10000), 1000));
+  assert.equal(snapshotAge(1000, NaN, 300), 300);
 });
 
 test('普通观礼（#200 第 4 部分）：照服务器的周期加减 20% 错峰去拿；拿不到加倍退避、最长 60 秒', () => {
