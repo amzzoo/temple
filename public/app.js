@@ -100,7 +100,11 @@ const sceneOpts = {
   },
   fps: () => (Med.on ? 10 : 30),
   // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
-  walkTo: (p) => { hidePop(); walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }); },
+  walkTo: (p) => {
+    hidePop();
+    if (isWorshiping(S.people.get(S.me))) return;
+    walker.to(p, null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+  },
   // 点到一个人（拖动镜头不算）：打开他的名牌（可以鞠躬）；点到自己就说明这是自己
   tapPerson: (p) => { if (p.id === S.me) { hidePop(); return toast(t('my_cushion')); } select(p, false); },
   // 点到香炉、钟、灯台（拖动镜头不算）：和按动作栏一样，走过去再做
@@ -378,7 +382,7 @@ function sendStop(now) {
 }
 function steer(force) {
   const me = S.people.get(S.me);
-  if (!me || !canAct()) return;
+  if (!me || !canAct() || isWorshiping(me)) return;
   const dir = steerDir(Steer.held, scene.camYaw()), now = performance.now();
   if (!dir) { if (Steer.dir) { Steer.dir = null; Steer.stopping = true; } if (Steer.stopping) sendStop(now); return; } // 放开了：停在原地
   const from = here(me);
@@ -524,6 +528,10 @@ function addPerson(p, fresh) {
 function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) startAct(q, p.act.a, p.act.t0, p.act.to); }
 // 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
 const localT0 = (t0) => performance.now() - (typeof t0 === 'number' ? Math.max(0, Date.now() + S.offset - t0) : 0);
+function isWorshiping(p) {
+  const a = p?.anim;
+  return a?.type === 'worship' && performance.now() - a.t0 < a.dur;
+}
 // 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的。
 function startAct(p, a, t0, to) {
   p.anim = animFor(a, p, S.people.get(to), localT0(t0));
@@ -647,7 +655,13 @@ function ev(m) {
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
     case 'gassho': case 'muyu': if (m.by === me) toast(t('did_' + m.a)); break; // 还没有这两个动画，服务器确认后给自己一个提示
     case 'worship': {
-      if (m.by === me) [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
+      const p = S.people.get(m.by);
+      // 同批 move 已确认停下的位置，礼拜时无需走完画面上余下的插值。
+      if (p) { p.x = p.dx; p.z = p.dz; p.mt = Date.now(); }
+      if (m.by === me) {
+        walker.cancel(); Steer.dir = null; Steer.stopping = false;
+        [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
+      }
       break;
     }
     case 'bow': {
