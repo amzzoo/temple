@@ -74,7 +74,7 @@ test('固定路由：网页和共享规则可以取到，带安全标头；/heal
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/conn.js', '/watch.js', '/commands.js', '/app.js', '/scene3d/index.js', '/vendor/three.module.min.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
+  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/conn.js', '/watch.js', '/httpwatch.js', '/commands.js', '/app.js', '/scene3d/index.js', '/vendor/three.module.min.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
   // 压缩：浏览器说能收 gzip 才给压缩版；ETag 分开，不会把压缩版当成原版
   const raw = await new Promise((res, rej) => http.get(`http://127.0.0.1:${port}/vendor/three.core.min.js`, (r) => { const b = []; r.on('data', (d) => b.push(d)); r.on('end', () => res({ h: r.headers, body: Buffer.concat(b) })); }).on('error', rej));
   assert.equal(raw.h['content-encoding'], undefined);
@@ -713,6 +713,161 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
     assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).queue, 0);
     for (const x of [a, c, d]) x.ws.close();
   } finally { port = keep; await a2.stop(); }
+});
+
+test('普通观礼的共享快照（#200 第 4 部分）：GET /watch.json 大家同一份；只有真实的人和人数、没有个人的东西；gzip、ETag / 304', async () => {
+  const dir = tmp('js-shared-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_HTTP_MS: '200' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const get = (h = {}) => new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: '/watch.json', headers: h }, (r) => { const b = []; r.on('data', (d) => b.push(d)); r.on('end', () => res({ status: r.statusCode, headers: r.headers, body: Buffer.concat(b) })); }).on('error', rej));
+    let r = await get();
+    assert.equal(r.status, 200); assert.match(r.headers['content-type'], /json/); assert.match(r.headers['cache-control'], /public/);
+    let j = JSON.parse(r.body);
+    assert.equal(j.v, PROTOCOL); assert.equal(j.count, 0); assert.equal(j.free, 1); assert.deepEqual(j.people, []);
+    const a = client(); all.push(a); const sa = await a.next((m) => m.t === 'snapshot');
+    await sleep(300);
+    r = await get({ 'accept-encoding': 'gzip' });
+    assert.equal(r.headers['content-encoding'], 'gzip');
+    j = JSON.parse(zlib.gunzipSync(r.body));
+    assert.equal(j.count, 1); assert.equal(j.free, 0); assert.equal(j.wait, 0);
+    assert.deepEqual(j.people.map((p) => [p.id, p.l]), [[sa.you, 1]], '真实的人，带 l:1');
+    assert.equal(j.people[0].act, undefined, '不带动作');
+    const text = JSON.stringify(j);
+    for (const k of ['token', 'you', 'pos', 'hold']) assert.ok(!text.includes(`"${k}"`), `没有个人的东西：${k}`);
+    assert.ok(Date.now() - j.t < 2000 && j.every === 200, '带生成时间和周期');
+    const same = await get({ 'if-none-match': r.headers.etag });
+    assert.equal(same.status, 304, '没变就 304');
+    await sleep(500);
+    const later = JSON.parse((await get()).body);
+    assert.ok(later.seq > j.seq, '照 watch.httpMs 更新');
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
+test('实时观礼满了（watch.max，#200 第 4 部分）：观礼的 hello 回 bye:watchfull（浏览器改看共享画面）；共享快照说实时观礼还有几个空位，并带画面要用的设定和供奉', async () => {
+  const dir = tmp('js-watchmax-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1, 'watch.max': 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_HTTP_MS: '100' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  const shared = async () => { await sleep(150); return (await fetch(`http://127.0.0.1:${port}/watch.json`)).json(); };
+  try {
+    const a = client(); all.push(a); await a.next((m) => m.t === 'snapshot');
+    let j = await shared();
+    assert.equal(j.live, 1); assert.equal(j.cfg.seats, 1); assert.ok(j.offerings && Array.isArray(j.offerings.lamp));
+    const w = [client({ hello: false }), client({ hello: false })]; all.push(...w);
+    await Promise.all(w.map((c) => new Promise((r) => c.ws.on('open', r))));
+    w[0].send({ t: 'hello', v: PROTOCOL, token: tok('wm0'), watch: true });
+    await w[0].next((m) => m.t === 'snapshot' && m.watch);
+    j = await shared(); assert.equal(j.live, 0, '实时观礼满了');
+    w[1].send({ t: 'hello', v: PROTOCOL, token: tok('wm1'), watch: true });
+    assert.equal((await w[1].next((m) => m.t === 'bye')).reason, 'watchfull');
+    assert.equal(s.room.people.size, 1);
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.watchers, 1);
+    s.applySettings({ seats: 1, 'watch.max': 2 }); // 马上生效
+    j = await shared(); assert.equal(j.live, 1);
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
+test('普通观礼的候补（#200 第 4 部分第 3 步）：租约和实时观礼排同一列、先来先得；轮到了带租约入寺、改看实时都照原来的位置；没轮到的租约不能插队；候补满了、同一个 IP 太多都如实说', async () => {
+  const dir = tmp('js-lease-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1, 'watch.max': 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100', WATCH_LEASE_MS: '1000' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  const until = async (f, ms = 4000) => { const t = Date.now(); while (!(await f())) { if (Date.now() - t > ms) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 50)); } };
+  const leave = async (c, id) => { c.ws.close(); await until(() => !s.room.people.get(id)?.online); s.room.remove(id); };
+  const lease = async (id, ip = rip(), body = JSON.stringify(id ? { id } : {})) => {
+    const r = await fetch(`http://127.0.0.1:${port}/watch/lease`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body });
+    return { status: r.status, cache: r.headers.get('cache-control'), j: await r.json().catch(() => null) };
+  };
+  try {
+    const a = client(); all.push(a); const sa = await a.next((m) => m.t === 'snapshot');
+    const w0 = client({ hello: false }); all.push(w0); await new Promise((r) => w0.ws.on('open', r));
+    w0.send({ t: 'hello', v: PROTOCOL, token: tok('l0'), watch: true });
+    assert.equal((await w0.next((m) => m.t === 'snapshot' && m.watch)).pos, 1);
+    const l1 = await lease(), l2 = await lease();
+    assert.equal(l1.status, 200); assert.match(l1.cache, /no-store/, '租约是个人的，不缓存');
+    assert.equal(l1.j.pos, 2, '排在实时观礼的人后面'); assert.equal(l2.j.pos, 3); assert.equal(l1.j.wait, 2); assert.equal(l2.j.wait, 3);
+    assert.equal(l1.j.next, 2000, '排在前面的 2 秒续一次'); assert.equal(l1.j.hold, undefined);
+    assert.ok(typeof l1.j.id === 'string' && l1.j.id.length >= 20);
+    let h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.leases, 2, '真实的普通观礼人数 = 有效的租约数'); assert.equal(h.watchers, 1);
+    const shared = await (await fetch(`http://127.0.0.1:${port}/watch.json`)).json();
+    assert.ok(!JSON.stringify(shared).includes(l1.j.id), '共享画面里没有租约');
+    assert.equal((await lease(undefined, rip(), 'x'.repeat(300))).status, 413);
+    assert.equal((await lease(undefined, rip(), '{')).status, 400);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/watch/lease`)).status, 405);
+    assert.equal((await lease('nope')).status, 404, '不认得（过期、重启）：浏览器重新排');
+    // 空出一个座位：只请最前面的（实时观礼的 w0），租约没轮到
+    await leave(a, sa.you);
+    await w0.next((m) => m.t === 'wq' && m.hold > 0);
+    assert.equal((await lease(l1.j.id)).j.hold, undefined, '还没轮到');
+    // 没轮到的租约带着入寺：不算数，照新来的访客，不能插队
+    const x = client({ hello: false }); all.push(x); await new Promise((r) => x.ws.on('open', r));
+    x.send({ t: 'hello', v: PROTOCOL, token: tok('lx'), lease: l2.j.id });
+    assert.equal(await x.closed, 1013, 'bye:full');
+    assert.equal((await lease(l2.j.id)).status, 200, '租约还在、位置照旧');
+    w0.send({ t: 'hello', v: PROTOCOL, token: tok('l0') });
+    const s0 = await w0.next((m) => m.t === 'snapshot' && m.you);
+    // 再空出一个：轮到第一个租约。他下次该来续的时候起再留 holdMs
+    await leave(w0, s0.you);
+    let r1; await until(async () => (r1 = await lease(l1.j.id)).j.hold > 0);
+    assert.equal(r1.j.pos, 1); assert.ok(r1.j.hold > 15_000, '座位替他留');
+    const e = client({ hello: false }); all.push(e); await new Promise((r) => e.ws.on('open', r));
+    e.send({ t: 'hello', v: PROTOCOL, token: tok('l1'), lease: l1.j.id });
+    assert.ok((await e.next((m) => m.t === 'snapshot' && m.you)).you, '带租约入寺');
+    assert.equal((await lease(l1.j.id)).status, 404, '入寺了：租约用掉了');
+    assert.equal((await lease(l2.j.id)).j.pos, 1, '下一位往前');
+    // 改看实时：照原来的位置
+    const v = client({ hello: false }); all.push(v); await new Promise((r) => v.ws.on('open', r));
+    v.send({ t: 'hello', v: PROTOCOL, token: tok('l2'), watch: true, lease: l2.j.id });
+    assert.equal((await v.next((m) => m.t === 'snapshot' && m.watch)).pos, 1);
+    h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.leases, 0); assert.equal(h.watchers, 1);
+    // 上限：候补满了、同一个 IP 太多，都如实说
+    s.applySettings({ seats: 1, 'watch.max': 1, 'watch.queueMax': 1 });
+    const ip = rip(), q1 = await lease(undefined, ip);
+    assert.equal(q1.status, 200);
+    const q2 = await lease(undefined, rip());
+    assert.equal(q2.status, 503); assert.equal(q2.j.error, 'full');
+    s.applySettings({ seats: 1, 'watch.max': 1, maxPerIp: 1 });
+    assert.equal((await lease(undefined, ip)).status, 429, '同一个 IP 太多');
+  } finally {
+    for (const c of all) c.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
+test('普通观礼的候补：照自己的续约间隔三个周期没续就不排了；关掉页面马上拿掉', async () => {
+  const dir = tmp('js-lease2-');
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_LEASE_MS: '1000' });
+  await new Promise((r) => s.server.once('listening', r));
+  try {
+    const url = `http://127.0.0.1:${s.server.address().port}/watch/lease`;
+    const j = await (await fetch(url, { method: 'POST', body: '{}' })).json();
+    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 1);
+    assert.equal(j.next, 2000, '排在最前面：2 秒续一次');
+    await sleep(4500);
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 200, '照他自己的 2 秒算三个周期（6 秒）还没到');
+    await sleep(7500);
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 404);
+    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
+    // 关掉页面（sendBeacon {id, leave: true}）：马上拿掉
+    const k = await (await fetch(url, { method: 'POST', body: '{}' })).json();
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id, leave: true }) })).status, 204);
+    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id }) })).status, 404);
+  } finally { await s.stop(); }
 });
 
 // 原样的 WebSocket 连线：握手、送一个 hello，之后不读也不回 close（不回应的客户端）。回传 socket 被服务器断掉花了几毫秒
