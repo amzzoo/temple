@@ -492,10 +492,9 @@ export function start(opts = {}) {
   const crowdFull = () => (crowdOn() ? { s: crowdS, c: [...crowdPrev.values()] } : null);
   // 普通观礼的共享快照（#200 第 4 部分第 1 步，#116 维护者决定 B：本机直出、不用 CDN）：每 watch.httpMs 只做一份，大家拿同一份。
   // 和 WebSocket 观礼看到的一样（山门附近最近 watch.n 个真实的人，只有位置、目的地、状态，带 l:1）加上全寺人数、空位、排着的观礼人数、区域人数、远处人群；
-  // 没有任何个人的东西（没有 token、没有自己是谁、没有候补位置），所以可以缓存。编一次 JSON、压一次 gzip，同时原子写进 DATA_DIR/watch/（之后给 Nginx 直接发）。
+  // 没有任何个人的东西（没有 token、没有自己是谁、没有候补位置），所以可以快取：编一次 JSON、压一次 gzip，Nginx 再用 proxy_cache 一秒（#200 第 4 步），进 Node 的每秒约一个。
   // 最近 30 秒有人来拿才做，没人看不花 CPU。t 是生成的服务器时间：浏览器照它判断画面多旧，太旧如实说"更新暂停"。
-  const WATCH_DIR = path.join(DATA_DIR, 'watch');
-  let shared = null, sharedSeq = 0, sharedWant = 0, sharedErr = '', sharedTimer = 0;
+  let shared = null, sharedSeq = 0, sharedWant = 0, sharedTimer = 0;
   function buildShared() {
     const t = room.now(), at = Date.now();
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
@@ -504,11 +503,6 @@ export function start(opts = {}) {
       live: Math.max(0, cfg['watch.max'] - watchers.size), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
     shared = { json, gz, etag: `"w${sharedSeq}-${t}"`, at };
-    try {
-      fs.mkdirSync(WATCH_DIR, { recursive: true });
-      for (const [name, buf] of [['watch.json', json], ['watch.json.gz', gz]]) { const f = path.join(WATCH_DIR, name), tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, f); }
-      sharedErr = '';
-    } catch (e) { if (sharedErr !== e.message) console.error(`[观礼快照] 写不进 ${WATCH_DIR}：${e.message}`); sharedErr = e.message; } // 写不进照样从内存给
   }
   const startShared = () => { clearInterval(sharedTimer); sharedTimer = setInterval(() => { if (Date.now() - sharedWant < 30_000) buildShared(); }, cfg['watch.httpMs']); };
   startShared();
