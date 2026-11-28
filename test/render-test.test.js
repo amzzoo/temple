@@ -23,7 +23,7 @@ test('各档共用固定种子，首批位置和动作一致，路段都在正�
   assert.ok(walkable(moving.x,moving.z));
   assert.equal(moving.clip[0],16);
   const sitting=first.find(actor=>actor.action==='sit');
-  assert.equal(sampleTestActor(sitting,1000).clip,null);
+  assert.equal(sampleTestActor(sitting,1000).clip[0],74);
 });
 
 test('重选相机可从相同姿势开始对比；退出清空且不改变地图',()=>{

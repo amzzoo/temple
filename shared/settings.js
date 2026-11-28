@@ -17,6 +17,8 @@ export const SETTINGS = [
   row('seats', 'int', SEATS, 1, '同时在寺最多人数（蒲团数）', { group: '人数', unit: '人', browser: true,
     note: '改小时已经在寺里的人留着，离开后不再补人；超过 1,024 人时随机名字会重复；人多会多花流量' }),
   row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个', live: true }),
+  row('closeMs', 'int', 5000, 1, '请连线离开（拒绝、满了、重启）后，最多等对方回应几毫秒，不回就直接断', { group: '人数', unit: '毫秒', live: true,
+    note: '正常的浏览器马上回应，不受影响；不回应的连线（异常或恶意）照这个时间释放，不占着连线。ws 的预设是 30 秒（#200）。改了从新的连线开始用' }),
   // ---------- 服务器 ----------
   row('node.semiSpaceMB', 'int', 0, 0, '新生代（semi-space）多大：短命的物件先放在这里，满了才整理一次', { group: '服务器', unit: 'MB',
     note: '0 = 照 V8 自己按机器内存决定。调大：整理的次数少、CPU 少，内存多一点（#72 第二十二次：2,000 人 16 MB 时 CPU 141% → 119%、内存 307 → 363 MB）。V8 启动时才读，只在 systemd 服务（deploy/setup-ec2.sh）里生效；要重启' }),

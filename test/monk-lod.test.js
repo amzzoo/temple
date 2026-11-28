@@ -3,23 +3,39 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import './_browser-paths.js';
-import {createMonkLOD} from '../public/scene3d/monk-lod.js';
+import {createMonkLOD,MONK_ATLAS,MONK_FRAMES} from '../public/scene3d/monk-lod.js';
 
 const THREE=await import('../public/vendor/three.module.min.js');
 const {ATLAS_URL,impostorCell,patchImpostor}=await import('../public/scene3d/monk-impostors.js');
 const {patchFragment,patchVertex}=await import('../public/scene3d/monk-vat.js');
 
-test('采用原交接贴图，走路仍循环，礼拜取最后一帧；朝向和俯角选择不同的图集行',()=>{
+test('采用修正静坐的远景图集，走路仍循环，礼拜取最后一帧；朝向和俯角选择不同的图集行',()=>{
   const atlas=readFileSync(new URL('../public'+ATLAS_URL,import.meta.url));
-  assert.equal(createHash('sha256').update(atlas).digest('hex'),'c51ee982bfca6f273bbef82968821d0bef9437152a3879af29f0fe3af8bf20b4');
-  assert.deepEqual([atlas.readUInt32BE(16),atlas.readUInt32BE(20)],[3072,1536]);
+  assert.equal(createHash('sha256').update(atlas).digest('hex'),'7a85b5c3aebd3771df54a50f886f1170cbc7e6072c487ab363d84da13eff7f36');
+  assert.deepEqual([atlas.readUInt32BE(16),atlas.readUInt32BE(20)],[MONK_ATLAS.width,MONK_ATLAS.height]);
   const walk=impostorCell([16,24,23.5],0,-1,1,1);
   assert.deepEqual({...walk,mix:.5},{a:39,b:16,mix:.5,col:19,row:15});
   assert.ok(Math.abs(walk.mix-.5)<1e-12);
   const worship=impostorCell([40,34,34],0,0,0,1);
   assert.deepEqual(worship,{a:73,b:73,mix:0,col:27,row:0});
   assert.equal(impostorCell([40,34,34],Math.PI,0,0,1).row,4);
-  assert.match(patchVertex(THREE.ShaderLib.lambert.vertexShader),/vatS == 40 \? min\(vatA \+ 1, vatN - 1\)/);
+  assert.equal(impostorCell([74,12,0],0,0,0,1).col,28);
+  const shader=patchVertex(THREE.ShaderLib.lambert.vertexShader);
+  const used=new Set();
+  const {columns,rows,azimuths,elevations}=MONK_ATLAS,angles=azimuths*elevations;
+  for(const c of MONK_FRAMES.vat.clips.filter(clip=>!clip.legacy)){
+    for(let slot=c.offset;slot<c.offset+angles*c.atlasFrames;slot++){
+      assert.ok(slot>=512&&slot<columns*rows&&!used.has(slot));
+      used.add(slot);
+    }
+    if(!c.oneShot)continue;
+    const last=impostorCell([c.start,c.frames,c.frames],0,0,0,1);
+    assert.equal(last.a,c.start+c.frames-1);
+    assert.equal(last.b,last.a);
+    assert.equal(last.row*columns+last.col,c.offset+c.atlasFrames-1);
+    assert.ok(shader.includes(`vatS == ${c.start}`));
+  }
+  assert.match(shader,/\? min\(vatA \+ 1, vatN - 1\)/);
 });
 
 test('LOD 限制 60 名近景 + 自己，280 ms 淡变保留名额，断线与视锥外立即清空',()=>{
