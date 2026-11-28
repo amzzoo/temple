@@ -59,7 +59,7 @@ test('压测程序：观礼后入寺的人断线重连，送一般的 hello、�
     if (entered.has(m.token)) { afterEnter.push(!!m.watch); if (!m.watch) return enter(ws, m.token); }
     if (m.watch) {
       ws.send(concat([record({ t: 'snapshot', watch: true, you: null, free: 0, people: [], count: 1, now: Date.now() })]));
-      return setTimeout(() => ws.readyState === 1 && ws.send(concat([record({ t: 'watch', free: 1 })])), 100);
+      return setTimeout(() => ws.readyState === 1 && ws.send(concat([record({ t: 'watch', free: 1 }), record({ t: 'wq', pos: 1, hold: 20000 })])), 100); // 有空位、轮到了（#116 先来先得）
     }
     if (seen.has(m.token)) return enter(ws, m.token); // 观礼中按"入寺"
     seen.set(m.token, true); ws.send(JSON.stringify({ t: 'bye', reason: 'full' })); ws.close();

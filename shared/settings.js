@@ -26,6 +26,8 @@ export const SETTINGS = [
   row('watch.n', 'int', WATCH.n, 0, '观礼的人看得到山门附近几个人（寺里满了才有观礼）', { group: '人数', unit: '人', live: true,
     note: '观礼的人没有自己的小人、不算人数；看到的都是真的人，只有位置和状态，看不到动作。0 = 只听得到钟声、看得到人数' }),
   row('watch.ms', 'int', WATCH.ms, 1, '观礼的画面多久更新一次', { group: '人数', unit: '毫秒', live: true, note: '所有观礼的人共用同一份，人再多也只算一次' }),
+  row('watch.holdMs', 'int', WATCH.holdMs, 1, '有空位时轮到的观礼者，座位替他留几毫秒', { group: '人数', unit: '毫秒', live: true,
+    note: '观礼的人照开始观礼的先后入寺（先来先得，#116）：有空位只请排在最前面的人，这段时间里座位不给别人；没来就排到最后、请下一位' }),
   // ---------- 寺院 ----------
   row('courts', 'int', COURTS, 0, '院落数（每座一间讲堂）', { group: '寺院', unit: '座', browser: true,
     note: '院落越多寺越长；访客的页面会自动重新载入新的地图' }),

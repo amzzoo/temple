@@ -109,14 +109,18 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
 - 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
-- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
+- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
 - 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
   收到 `queue{pos}`（第几位，1 = 下一个）：位置变了才发、每秒最多一次，没变也每 5 秒发一次（浏览器收到就重新计 15 秒的快照计时，不重连）。断线重连的人一样排队。
   排队的人还没入寺：不算人数、画面上不画别人、按钮变暗，横幅显示"山门外人多，请稍候（排在第 N 位）"。`/health` 的 `queue` 是排队人数。
 - 观礼（#116、#12，PROTOCOL 16）：寺里满了（`bye:full`），浏览器的横幅给"观礼"按钮，按了就送 `hello{watch: true}`。观礼的人**不进 Room、没有自己的小人、不算人数**，按钮变暗；
   快照是 `{watch: true, you: null, free, people}`，`people` 是山门（`WORLD.spawn`）附近最近的后台设定 `watch.n`（默认 120）个真实的人（都带 `l: 1`），之后每 `watch.ms`（2 秒）重算一次，
   只发位置和状态（不发动作），所有观礼的人共用一份；离开、断线（暂离）马上发，不留假人。钟声、供奉、人数、区域人数照常收到。
-  空位数变了发 `watch{free}`；有空位时横幅给"入寺"按钮，同一条连线送一般的 `hello`（还是满的回 `no{a:'hello', reason:'full'}`，留在观礼）。`/health` 的 `watchers` 是观礼人数。
+  空位数变了发 `watch{free}`（所有观礼的人共用）。
+- 观礼的人入寺**先来先得**（#116 维护者决定 A，PROTOCOL 20）：服务器照开始观礼的先后排队，快照和 `wq{pos}` 说候补第几位（变了才说，每秒最多一次）。
+  有空位时只请排在最前面的几个人（`wq{pos, hold}`：座位替他留后台设定 `watch.holdMs` 毫秒，默认 20 秒），横幅这时才给"入寺"按钮，同一条连线送一般的 `hello`。
+  没轮到就按入寺回 `no{a:'hello', reason:'full'}`，留在观礼。新来的访客不能插队：空位不比排着的人多就 `bye:full`（可以去观礼、排到最后）；回来的人照旧有原来的座位。
+  轮到了没来就排到最后、请下一位；断线就不排了；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。`/health` 的 `watchers` 是观礼人数。
 - 远处人群（#116 第 3 项，PROTOCOL 18，`shared/crowd.js`）：殿、讲堂以外在场的真人按后台设定 `crowd.cell`（2）米的格子数（每格几个人、几个在礼拜或鞠躬），
   每 `crowd.ms`（10 秒，#72 第十三次；0 = 关掉）把有变化的格子发给所有人：`crowd{s, c: [[cx, cz, n, a], …], full?}`（`n = 0` 是这格没人了，`full` 是先清空）；快照里的 `crowd` 是完整的一份。
   浏览器减掉自己一个一个画出来的人（减不到原格的从最近还有剩的格子减，单独画的 + 人群**不会超过真实人数**），剩下的画成简化的人群（`public/scene3d/crowd.js`），前台开关"远处人群（大致位置）"。在殿里不画；看不到大家时不画。
