@@ -8,7 +8,7 @@
 // 事先在 CELL 米的格子上算好，取值用双线性内插（每帧每人一次也便宜）；格子外是 0。
 export const RELIEF_VERSION = 1; // 形状改了就加 1（#133 预生成几何的缓存键要带它）
 export const APRON = 1.5, RAMP = 10, CELL = 1;
-export const PATH_HALF = 1.6; // 中轴石板路的半宽（paving.js 两排石板在 x = ±0.8，各宽 1.55 m）
+export const PATH_HALF = 1.6; // 中轴石板路的半宽（paving.js 的铺装宽约 3.15 m）
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 // 值噪声：整数格点上的伪随机值，五次曲线内插；结果约在 -1..1
