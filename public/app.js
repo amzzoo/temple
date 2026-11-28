@@ -526,7 +526,10 @@ function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) startAct(
 // 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
 const localT0 = (t0) => performance.now() - (typeof t0 === 'number' ? Math.max(0, Date.now() + S.offset - t0) : 0);
 // 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的。
-function startAct(p, a, t0, to) { p.anim = animFor(a, p, S.people.get(to), localT0(t0)); }
+function startAct(p, a, t0, to) {
+  p.anim = animFor(a, p, S.people.get(to), localT0(t0));
+  p.riseAt = undefined;
+}
 // 有动画长度（ACTIONS[a].dur）的动作都有动画：三拜、鞠躬、合掌、敲木鱼、上香、点灯、敲钟（姿势在 scene3d/anim.js）。
 // t0 是本地 performance 时间：后进来的人从正确的进度开始。鞠躬朝向对象（to）；对象不在画面上时照样鞠躬，只是不转身。
 function animFor(a, p, q, t0) {
@@ -623,6 +626,7 @@ function ev(m) {
       const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
       p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now();
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了
+      p.riseAt = undefined;
       if (m.id === me) {
         // 服务器接受了静坐中送出的那一步：服务器已经让我起身，本地静坐也结束（#44、#58）
         const s = Med.standMove;
@@ -632,7 +636,12 @@ function ev(m) {
       break;
     }
     case 'state': {
-      const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; }
+      const p = S.people.get(m.id);
+      if (p) {
+        if (m.sitting) p.riseAt = undefined;
+        else if (p.sitting) p.riseAt = now;
+        p.sitting = m.sitting; p.away = m.away;
+      }
       if (m.away) chaseLost(m.id, 'away_target');
       break;
     }

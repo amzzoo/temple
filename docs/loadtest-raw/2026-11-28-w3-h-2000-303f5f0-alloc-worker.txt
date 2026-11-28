@@ -1,0 +1,64 @@
+2026-11-28-w3-h-2000-303f5f0-diag/worker1-103349.heapprofile
+取样到的分配共  7645.91 MB（取样估计，含已被 GC 收掉的）
+
+自身（在这个函数里分配）
+ 28.2%  2159.89 MB  _outer  server/interest.js:289
+ 16.1%  1232.46 MB  (anonymous)  server/interest.js:199
+ 13.7%  1044.27 MB  update  server/interest.js:332
+ 12.2%   935.91 MB  add  
+ 11.7%   896.14 MB  index  server/interest.js:71
+  5.0%   381.53 MB  set  
+  3.6%   276.01 MB  sort  
+  2.1%   163.89 MB  near  server/interest.js:148
+  1.2%    91.56 MB  Set  
+  1.2%    89.86 MB  (V8 API)  
+  0.9%    71.86 MB  delete  
+  0.9%    70.84 MB  push  
+  0.7%    51.00 MB  replay  server/interest.js:449
+  0.5%    38.92 MB  hypot  
+  0.4%    28.90 MB  next  
+  0.3%    24.14 MB  Map  
+  0.2%    18.62 MB  subarray  
+  0.2%    14.72 MB  observerCallback  node:internal/perf/observe:530
+  0.2%    11.72 MB  (anonymous)  server/interest.js:274
+  0.2%    11.57 MB  _hashOrder  server/interest.js:268
+  0.1%     7.50 MB  dOf  server/interest.js:296
+  0.1%     4.76 MB  scanBox  server/interest.js:223
+
+含呼叫（只列专案的文件和 ws）
+ 98.5%  7533.43 MB  (anonymous)  server/aoi-worker.js:6
+ 84.4%  6454.86 MB  update  server/interest.js:332
+ 53.9%  4118.32 MB  _outer  server/interest.js:289
+ 22.1%  1689.22 MB  near  server/interest.js:148
+ 16.1%  1232.46 MB  (anonymous)  server/interest.js:199
+ 14.1%  1078.50 MB  replay  server/interest.js:449
+ 13.4%  1027.37 MB  index  server/interest.js:71
+  1.8%   140.96 MB  put  server/interest.js:295
+  0.8%    57.36 MB  off  server/interest.js:294
+  0.7%    55.01 MB  _lw  server/interest.js:280
+  0.3%    24.70 MB  _hashOrder  server/interest.js:268
+  0.2%    15.19 MB  dOf  server/interest.js:296
+  0.2%    11.72 MB  (anonymous)  server/interest.js:274
+  0.1%     5.84 MB  mark  server/interest.js:293
+  0.1%     4.76 MB  scanBox  server/interest.js:223
+  0.0%     3.13 MB  hashOf  server/interest.js:262
+  0.0%     0.84 MB  inPoly  server/interest.js:19
+  0.0%     0.66 MB  distPct  server/interest.js:279
+  0.0%     0.63 MB  smallest  server/interest.js:187
+  0.0%     0.47 MB  watch  server/interest.js:398
+  0.0%     0.13 MB  cellKey  server/interest.js:21
+  0.0%     0.09 MB  mark  server/interest.js:78
+
+按文件（含呼叫）
+ 98.5%  7533.51 MB  node:internal/per_context/messageport
+ 98.5%  7533.43 MB  node:internal/event_target
+ 98.5%  7533.43 MB  server/aoi-worker.js
+ 98.5%  7533.36 MB  server/interest.js
+  0.3%    21.51 MB  node:internal/perf/observe
+  0.0%     1.62 MB  node:internal/timers
+  0.0%     1.09 MB  /home/ubuntu/w3lt/memdiag.cjs
+  0.0%     0.22 MB  node:internal/per_context/primordials
+  0.0%     0.09 MB  node:internal/async_hooks
+  0.0%     0.09 MB  node:internal/perf/performance_entry
+  0.0%     0.03 MB  node:internal/errors
+  0.0%     0.03 MB  node:internal/perf/performance
