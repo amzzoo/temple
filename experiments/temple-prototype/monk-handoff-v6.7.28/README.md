@@ -48,9 +48,9 @@ Codex 先读当前 main 的 CLAUDE.md/CONTRIBUTING.md/DECISIONS.md 和 #168；�
 - **Prayer 合掌候选未通过**，站姿歪。
 - **Sit B 待验收**，维护者未明确通过。
 
-Sit A 和 Prayer 不能直接采用或作为最终基线。正式版 [#204](https://github.com/amzzoo/temple/pull/204) 保留了 V6 原有 86 帧资源，未接入 V6.7.30 的候选动作。正式静坐动作仍待修正。
+正式版 [#185](https://github.com/amzzoo/temple/pull/185) 和 [#204](https://github.com/amzzoo/temple/pull/204) 保留了 V6 的 86 帧资源。正式 `sit` 使用 Sit A 的同一源动作 `站立到打坐，注意腰背头要直，不要弯，手放在`，从 2.5 秒起截取，烘焙为 12 帧 / 2.4 秒。维护者已确认线上使用这一坐姿，歪斜属于已有缺陷。V6.7.30 的 613 帧实验资源未接入正式版。[维护者更正](https://github.com/amzzoo/temple/issues/168#issuecomment-7237311222)
 
-后续先校正直立站姿，再在骨骼层制作正直的静坐和合掌。先验收正面、侧面静态姿势，再制作过渡并重新烘焙。沿用正式 VAT/LOD 架构。[维护者反馈记录](https://github.com/amzzoo/temple/issues/168#issuecomment-7237238290)
+后续先校正直立站姿，再在骨骼层制作正直的静坐和合掌。从正面和侧面验收静态姿势，检查腰、背、头是否挺直及衣摆是否穿模，再制作过渡并重新烘焙。坐姿通过验收后，同步更新近景 VAT 和对应的远景图集，保留其他动作及既有渲染架构。Sit B 仍待维护者验收。[此前反馈](https://github.com/amzzoo/temple/issues/168#issuecomment-7237238290)
 
 复现（在本目录，使用此前 Python 依赖）：
 ```sh
