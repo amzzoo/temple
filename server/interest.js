@@ -17,11 +17,13 @@
 const EMPTY = new Set();
 const NONE = Object.freeze([]); // 共用的空阵列（冻住：谁不小心 push 就会出错）
 const bbox = (poly) => [Math.min(...poly.map((p) => p[0])), Math.max(...poly.map((p) => p[0])), Math.min(...poly.map((p) => p[1])), Math.max(...poly.map((p) => p[1]))];
-const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
+// 不用解构（[a, b] = …）：index() 每个人、每个区域都可能走到这里（#72，和 shared/room.js 同一个原因）
+const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const pi = poly[i], pj = poly[j], xi = pi[0], zi = pi[1], xj = pj[0], zj = pj[1]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 // 格子的键用数字（比字串 "x,z" 快）：地图在 ±32,000 格以内
 const cellKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
-// 一格：里面的人（id）和他们的座标、区域（-1 = 外面），四个阵列对齐
-const newCell = () => ({ ids: [], x: [], z: [], r: [] });
+// 一格：里面的人（id）和他们的座标、区域（-1 = 外面），四个阵列对齐；只有前 n 个有效（后面是上一次留下的，不读）
+// 每次 index() 只把 n 归零、照位置覆写，不用 length = 0：V8 会把阵列的内部表丢掉，push 时又一点一点重新长（#72 第二十次：index 是主线程分配第三多的地方）
+const newCell = () => ({ ids: [], x: [], z: [], r: [], n: 0 });
 
 export class Interest {
   constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
@@ -85,7 +87,7 @@ export class Interest {
       }
       for (const [id, o] of prev) if (o[2] !== t) { mark(o[0], o[1]); prev.delete(id); if (this.ops) this.ops.push(['x', id]); } // 离开了
     }
-    for (const c of this.grid.values()) { c.ids.length = 0; c.x.length = 0; c.z.length = 0; c.r.length = 0; }
+    for (const c of this.grid.values()) c.n = 0;
     this.pos = positions;
     if (this.regions.length) {
       this.rg.clear(); this.atDoor.clear(); this.cn.clear();
@@ -93,8 +95,8 @@ export class Interest {
       for (const [id, p] of positions) {
         let r = -1, d = -1;
         for (let i = 0; i < this.regions.length; i++) {
-          const R = this.regions[i], [x0, x1, z0, z1] = R.box;
-          if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) { r = i; if (!counted || counted(id)) { counts[R.id]++; this.cn.add(id); } }
+          const R = this.regions[i], b = R.box;
+          if (r < 0 && p.x >= b[0] && p.x <= b[1] && p.z >= b[2] && p.z <= b[3] && inPoly(p.x, p.z, R.poly)) { r = i; if (!counted || counted(id)) { counts[R.id]++; this.cn.add(id); } }
           if (d < 0 && R.door && (p.x - R.door.x) ** 2 + (p.z - R.door.z) ** 2 <= D2) d = i;
         }
         this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d);
@@ -105,7 +107,7 @@ export class Interest {
     for (const [id, p] of positions) {
       const cx = Math.floor(p.x / this.cell), cz = Math.floor(p.z / this.cell), key = cellKey(cx, cz);
       let c = this.grid.get(key); if (!c) this.grid.set(key, (c = newCell()));
-      c.ids.push(id); c.x.push(p.x); c.z.push(p.z); c.r.push(this.rg.get(id) ?? -1);
+      const k = c.n++; c.ids[k] = id; c.x[k] = p.x; c.z[k] = p.z; c.r[k] = this.rg.get(id) ?? -1;
       if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cz < z0) z0 = cz; if (cz > z1) z1 = cz;
     }
     this.bounds = positions.size ? { x0, x1, z0, z1 } : null;
@@ -117,11 +119,15 @@ export class Interest {
     if (this.ops) this.ops.push(['p', id, p.x, p.z]);
     this.reach.delete(id); // 他的名单一定要重算：同一个 token 换了连线、旧的还开着时，名单和 reach 还在，但位置可能变了（#121 Codex）
     const old = this.pos.get(id);
-    if (old) { const c = this.grid.get(cellKey(Math.floor(old.x / this.cell), Math.floor(old.z / this.cell))); const i = c ? c.ids.indexOf(id) : -1; if (i >= 0) { c.ids.splice(i, 1); c.x.splice(i, 1); c.z.splice(i, 1); c.r.splice(i, 1); } }
+    if (old) { // 从原来的格子拿掉：后面的往前移一格，顺序和原来的 splice 一样（距离一样的人，照格子里的顺序决定谁先进名单）
+      const c = this.grid.get(cellKey(Math.floor(old.x / this.cell), Math.floor(old.z / this.cell)));
+      const i = c ? c.ids.indexOf(id) : -1;
+      if (i >= 0 && i < c.n) { c.n--; for (let k = i; k < c.n; k++) { c.ids[k] = c.ids[k + 1]; c.x[k] = c.x[k + 1]; c.z[k] = c.z[k + 1]; c.r[k] = c.r[k + 1]; } }
+    }
     this.pos.set(id, p);
     const cx = Math.floor(p.x / this.cell), cz = Math.floor(p.z / this.cell), key = cellKey(cx, cz);
     let cell = this.grid.get(key); if (!cell) this.grid.set(key, (cell = newCell()));
-    cell.ids.push(id); cell.x.push(p.x); cell.z.push(p.z); cell.r.push(-1); const at = cell.r.length - 1; // 区域等一下算好再填
+    const at = cell.n++; cell.ids[at] = id; cell.x[at] = p.x; cell.z[at] = p.z; cell.r[at] = -1; // 区域等一下算好再填
     const b = this.bounds;
     this.bounds = b ? { x0: Math.min(b.x0, cx), x1: Math.max(b.x1, cx), z0: Math.min(b.z0, cz), z1: Math.max(b.z1, cz) } : { x0: cx, x1: cx, z0: cz, z1: cz };
     if (!this.regions.length) return;
@@ -130,8 +136,8 @@ export class Interest {
     this.cn.delete(id); this.atDoor.delete(id);
     let r = -1, d = -1; const D2 = this.doorM ** 2;
     for (let i = 0; i < this.regions.length; i++) {
-      const R = this.regions[i], [x0, x1, z0, z1] = R.box;
-      if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) r = i;
+      const R = this.regions[i], b = R.box;
+      if (r < 0 && p.x >= b[0] && p.x <= b[1] && p.z >= b[2] && p.z <= b[3] && inPoly(p.x, p.z, R.poly)) r = i;
       if (d < 0 && R.door && (p.x - R.door.x) ** 2 + (p.z - R.door.z) ** 2 <= D2) d = i;
     }
     this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d); cell.r[at] = r;
@@ -161,8 +167,8 @@ export class Interest {
         for (let dz = -r; dz <= r; dz += edge ? 1 : 2 * r || 1) {
           if (sb && (cx + dx < sb.x0 || cx + dx > sb.x1 || cz + dz < sb.z0 || cz + dz > sb.z1)) continue;
           const c = this.grid.get(cellKey(cx + dx, cz + dz)); if (!c) continue;
-          const cid = c.ids, X = c.x, Z = c.z, CR = c.r;
-          for (let i = 0; i < cid.length; i++) {
+          const cid = c.ids, X = c.x, Z = c.z, CR = c.r, cn = c.n;
+          for (let i = 0; i < cn; i++) {
             // 格子里直接放座标和区域（#72 第十六次：少查两次 Map）；同一个区域（或都在外面）一定看得到，不同的才照门口的规则查
             const id = cid[i]; if (id === v || (hasR && CR[i] !== a && !this.canSee(v, id))) continue;
             const ex = X[i] - p.x, ez = Z[i] - p.z;
@@ -197,7 +203,13 @@ export class Interest {
         if (take - 1 <= j) hi = j; else if (take - 1 >= i) lo = i; else break;
       }
     }
-    idx.subarray(0, take).sort((a, b) => d2[a] - d2[b]);
+    // 只排这 take 个（几十到一百多个）：插入排序，稳定（和原来的 TypedArray sort 一样，距离一样的照原来的顺序）。
+    // 不用 idx.subarray(0, take).sort(比较函数)：V8 每次把它复制成暂存的阵列来排，是名单重算分配最多的一行（#72 第二十次之后量的）
+    for (let i = 1; i < take; i++) {
+      const x = idx[i], dx = d2[x]; let j = i - 1;
+      while (j >= 0 && d2[idx[j]] > dx) { idx[j + 1] = idx[j]; j--; }
+      idx[j + 1] = x;
+    }
     if (this._nd.length < take) { this._nd = new Float64Array(Math.max(take, this._nd.length * 2)); }
     for (let i = 0; i < take; i++) { const j = idx[i]; this._nid[i] = this._ids[j]; this._nd[i] = Math.sqrt(d2[j]); }
     return take;

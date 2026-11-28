@@ -1,0 +1,35 @@
+[17:31:35] 压测机 52.221.224.253：放 bdd6a84 的压测程序；整批锁：0b75ead11e621dcf21bc156699bb0100ec00b667 拿着 （这批的锁 0b75ead11e621dcf21bc156699bb0100ec00b667）
+[17:31:52] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         484        7203           2         293        7247 
+[17:32:08] == 2026-11-28-w3-p-3000-bdd6a84：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--cpu-prof\ --cpu-prof-dir=/home/ubuntu/w3lt/2026-11-28-w3-p-3000-bdd6a84-prof
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":101.6,"heap":9.5,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[17:36:17] 2026-11-28-w3-p-3000-bdd6a84 压测程序结束
+dev-stopped
+[17:36:50] 2026-11-28-w3-p-3000-bdd6a84 收回 12 个文件
+[17:36:50] == 2026-11-28-w3-w-mix-noka-1：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":97.3,"heap":8.5,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[17:40:49] 2026-11-28-w3-w-mix-noka-1 压测程序结束
+dev-stopped
+[17:41:28] 2026-11-28-w3-w-mix-noka-1 收回 19 个文件
+[17:41:28] == 2026-11-28-w3-w-mix-ka-1：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":99.7,"heap":8.5,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[17:45:27] 2026-11-28-w3-w-mix-ka-1 压测程序结束
+dev-stopped
+[17:46:06] 2026-11-28-w3-w-mix-ka-1 收回 19 个文件
+[17:46:06] == 2026-11-28-w3-w-mix-noka-2：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":97.5,"heap":8.5,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[17:50:05] 2026-11-28-w3-w-mix-noka-2 压测程序结束
+dev-stopped
+[17:50:44] 2026-11-28-w3-w-mix-noka-2 收回 19 个文件
+[17:50:44] == 2026-11-28-w3-w-mix-ka-2：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":93.4,"heap":8.5,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[17:54:43] 2026-11-28-w3-w-mix-ka-2 压测程序结束
+dev-stopped
+[17:55:22] 2026-11-28-w3-w-mix-ka-2 收回 19 个文件
+[17:55:24] 整批锁（结束前）：0b75ead11e621dcf21bc156699bb0100ec00b667 拿着 
+dev-stopped
+[17:55:27] 第二十四次全部跑完

@@ -1,0 +1,80 @@
+2026-11-28-w3-r-1000-303f5f0-diag/main-3209.heapsnapshot
+物件 248,553 个，自身大小合计    46.63 MB
+
+按类型
+ 40.0%    18.65 MB  array
+ 19.7%     9.21 MB  native
+ 12.3%     5.75 MB  string
+ 10.4%     4.87 MB  code
+ 10.0%     4.64 MB  object
+  2.2%     1.02 MB  closure
+  2.2%     1.01 MB  hidden
+  2.1%     0.99 MB  object shape
+  0.9%     0.41 MB  number
+  0.1%     0.05 MB  concatenated string
+  0.0%     0.02 MB  symbol
+  0.0%     0.00 MB  sliced string
+  0.0%     0.00 MB  regexp
+  0.0%     0.00 MB  synthetic
+  0.0%     0.00 MB  bigint
+
+按建构函数 / 类型（前 30；括号是个数）
+ 40.0%    18.65 MB  array  (21,238)
+ 17.9%     8.37 MB  native:system / JSArrayBufferData  (2,533)
+ 12.3%     5.75 MB  string  (28,163)
+ 10.4%     4.87 MB  code  (47,479)
+  2.2%     1.01 MB  hidden  (17,746)
+  2.1%     1.00 MB  object:Object  (17,871)
+  2.1%     0.99 MB  object shape  (11,183)
+  1.2%     0.55 MB  object:Array  (17,944)
+  1.1%     0.50 MB  object:ArrayBuffer  (5,512)
+  1.0%     0.49 MB  closure:  (8,896)
+  0.9%     0.44 MB  object:Uint8Array  (4,416)
+  0.9%     0.41 MB  number  (26,866)
+  0.9%     0.40 MB  native:Node / TCPSocketWrap  (1,000)
+  0.8%     0.35 MB  native:Node / histogram  (1)
+  0.7%     0.34 MB  object:Socket  (1,002)
+  0.7%     0.31 MB  object:system / Context  (5,323)
+  0.6%     0.26 MB  object:Receiver  (1,000)
+  0.4%     0.19 MB  object:Set  (6,255)
+  0.4%     0.19 MB  object:WebSocket  (1,001)
+  0.4%     0.18 MB  object:WritableState  (2,002)
+  0.3%     0.12 MB  object:Timeout  (1,015)
+  0.3%     0.12 MB  object:Buffer  (1,186)
+  0.2%     0.10 MB  object:ReadableState  (1,002)
+  0.2%     0.09 MB  object:Sender  (1,000)
+  0.1%     0.07 MB  object:TCP  (1,002)
+  0.1%     0.06 MB  native:Node / parser_buffer  (1)
+  0.1%     0.06 MB  object:TstNode  (939)
+  0.1%     0.05 MB  concatenated string  (1,774)
+  0.1%     0.04 MB  closure:NodeError  (636)
+  0.1%     0.03 MB  object:BuiltinModule  (443)
+
+## Set 按持有链
+   5.41 MB    1197 个 Set  object:Interest .lwatch object:Array .elements .# object:Map .table .#
+   4.81 MB    2000 个 Set  object:Interest .layers object:Array .elements .# object:Map .table .#
+   2.94 MB    1000 个 Set  object:Interest .watchers object:Map .table .#
+   2.55 MB    1000 个 Set  object:Interest .sets object:Map .table .#
+   0.14 MB    1000 个 Set  object:system / Context .ipPeople object:Map .table .#
+   0.02 MB       1 个 Set  object:system / Context .all
+   0.02 MB       1 个 Set  object:WebSocketServer .clients
+   0.01 MB       2 个 Set  object:system / Context .outerMoved object:Array [element]
+   0.01 MB       1 个 Set  object:Interest .cn
+   0.00 MB       1 个 Set  object:system / Context .canBeRequiredByUsersList
+   0.00 MB       1 个 Set  object:system / Context .badPortsSet
+   0.00 MB       1 个 Set  object:Interest .pinDirty
+
+## array 按持有者
+array 合计 18.65 MB
+  15.74 MB    6253 个  平均 2639 B  array:  ←  object:Set
+   0.89 MB     813 个  平均 1142 B  array:  ←  object:Map
+   0.82 MB    7794 个  平均 110 B  array:(object elements)  ←  object:Array
+   0.50 MB    1369 个  平均 385 B  array:(object properties)  ←  object:Object
+   0.14 MB      18 个  平均 8041 B  array:  ←  synthetic
+   0.09 MB    2966 个  平均 32 B  array:(object elements)  ←  object:Uint8Array
+   0.05 MB     202 个  平均 250 B  array:(object properties)  ←  object:Error
+   0.04 MB     203 个  平均 232 B  array:  ←  hidden
+   0.03 MB      16 个  平均 2035 B  array:(object elements)  ←  object:Object
+   0.02 MB     100 个  平均 244 B  array:(object properties)  ←  object:TypeError
+   0.02 MB      79 个  平均 256 B  array:(object properties)  ←  closure:
+   0.02 MB      63 个  平均 256 B  array:(object properties)  ←  closure:native_bind
