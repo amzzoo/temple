@@ -576,7 +576,7 @@ function handle(m) {
       S.beads = m.beads;
       S.count = typeof m.count === 'number' ? m.count : undefined;
       Beads.pending += Beads.inflight; Beads.inflight = 0;
-      if (m.watch) { S.free = m.free | 0; setStatus('watch'); watchBanner(); }
+      if (m.watch) { S.free = m.free | 0; setTurn(m); setStatus('watch'); watchBanner(); }
       else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); }
       if (!DEMO) conn.live();
       lecture.refresh();
@@ -589,11 +589,12 @@ function handle(m) {
     case 'count': S.count = m.n | 0; updOnline(); break;
     case 'crowd': if (m.full) S.crowd.cells.clear(); S.crowd.s = m.s || S.crowd.s; applyCrowd(S.crowd.cells, Array.isArray(m.c) ? m.c : []); S.crowd.v = (S.crowd.v | 0) + 1; break; // 远处人群：有变化的格子（#116）
     case 'cfg': if (m.cfg && typeof m.cfg === 'object') setCfg({ ...CFG, ...m.cfg }); break; // 后台改了马上生效的设定（#139，例如冷却、鞠躬距离）：在寺里的人马上换上
-    case 'watch': S.free = m.free | 0; if (S.status === 'watch') watchBanner(); break; // 观礼中：有没有空位（#116）
+    case 'watch': S.free = m.free | 0; break; // 观礼中：寺里有几个空位（#116）；能不能入寺看 wq
+    case 'wq': setTurn(m); if (S.status === 'watch') watchBanner(); break; // 观礼中：候补第几位、轮到了没有（先来先得，#116）
     case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
     case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
     case 'no': {
-      if (m.a === 'hello') { if (S.status === 'watch') { S.free = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的（#116）
+      if (m.a === 'hello') { if (S.status === 'watch') { S.turn = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的、或还没轮到（#116）
       if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
         afterReject(S.people.get(S.me), m, Date.now()); // 只改此刻的位置，服务器那边原来的目的地还在走（#70 评审）
         if (Steer.stopping) Steer.retryAt = performance.now() + (m.wait || 300); // 停下被限流：照 wait 再送
@@ -713,9 +714,12 @@ function onBye(reason) {
 }
 // 观礼（#116）：寺里满了，可以先观礼：没有自己的小人、不算人数，看得到山门附近真的人、听得到钟声。有空位时可以直接入寺（同一条连线送 hello）
 function startWatch() { watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
+// 候补（#116 先来先得）：pos 是第几位（1 = 下一个），hold 是轮到了、座位还替你留几毫秒（服务器说了才算）
+function setTurn(m) { S.wpos = m.pos | 0; S.turn = m.hold > 0 ? Date.now() + m.hold : 0; }
 function watchBanner() {
-  if (S.free > 0) banner('watch_free', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }); // 只是请求：真的入寺快照来了才不再观礼
-  else banner('watching');
+  const left = S.turn - Date.now();
+  if (left > 0) banner('watch_turn', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }, { s: Math.max(1, Math.round(left / 1000)) }); // 只是请求：真的入寺快照来了才不再观礼
+  else banner('watching', null, { n: cfgOf('seats', SEATS), pos: S.wpos || '…' });
 }
 document.addEventListener('visibilitychange', () => {
   if (S.status === 'live' || S.status === 'demo') send({ t: 'state', away: document.hidden });
