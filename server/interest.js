@@ -15,6 +15,7 @@
 // - pin(v, id, until)：在 until 之前强制让 v 看得到 id（例如 id 向 v 鞠躬，v 必须看得到是谁）。
 //   名单满了就不再 pin，这时被鞠躬的人照样收到鞠躬（只是名单上没有对方，画面不画弧线）。
 const EMPTY = new Set();
+const NONE = Object.freeze([]); // 共用的空阵列（冻住：谁不小心 push 就会出错）
 const bbox = (poly) => [Math.min(...poly.map((p) => p[0])), Math.max(...poly.map((p) => p[0])), Math.min(...poly.map((p) => p[1])), Math.max(...poly.map((p) => p[1]))];
 const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 // 格子的键用数字（比字串 "x,z" 快）：地图在 ±32,000 格以内
@@ -480,27 +481,39 @@ export class Interest {
   }
   // 主线程套用副本算好的变化 d（update 的一笔）。skip(id)：副本算完之后这个人离开了寺，不加；keep(id)：副本算完之后他向 v 鞠躬（pin），不移除。
   // 回传主线程这边真的变了的 { enter, exit, tier }（三层合起来；没开名单外两层时就是近处）
-  applyDiff(d, skip, keep = () => false) {
-    const v = d.v, near = this._layer(0, v), S = [near, this.far ? this._layer(1, v) : null, this.distOn ? this._layer(2, v) : null];
-    const nIn = d.nIn ?? d.enter, nOut = d.nOut ?? d.exit, before = new Map();
-    const lay = (id) => (near.has(id) ? 0 : S[1]?.has(id) ? 1 : S[2]?.has(id) ? 2 : -1);
-    const mark = (id) => { if (!before.has(id)) before.set(id, lay(id)); };
-    const rm = (l, id) => { mark(id); if (S[l]?.delete(id)) this._lw(l, id, v, false); };
-    const add = (l, id) => { if (skip(id) || lay(id) >= 0) return; mark(id); S[l].add(id); this._lw(l, id, v, true); };
-    for (const id of nOut) if (!keep(id)) rm(0, id);
-    for (const id of d.l1Out || []) rm(1, id);
-    for (const id of d.l2Out || []) rm(2, id);
+  // applyDiff 每批对每个观看者叫一次（#72 第二十次的分配取样：主线程的 10%）：不新建闭包、Map，暂存重复使用；没有变化回共用的空阵列（冻住的，不能改）
+  _dLay(id) { const A = this._ad; return A.near.has(id) ? 0 : A.S1?.has(id) ? 1 : A.S2?.has(id) ? 2 : -1; }
+  _dMark(id) { const b = this._ad.before; if (!b.has(id)) b.set(id, this._dLay(id)); }
+  _dRm(l, id) { const A = this._ad; this._dMark(id); const S = l === 0 ? A.near : l === 1 ? A.S1 : A.S2; if (S?.delete(id)) this._lw(l, id, A.v, false); }
+  _dAdd(l, id, skip) { const A = this._ad; if (skip(id) || this._dLay(id) >= 0) return; this._dMark(id); (l === 0 ? A.near : l === 1 ? A.S1 : A.S2).add(id); this._lw(l, id, A.v, true); }
+  applyDiff(d, skip, keep) {
+    const v = d.v, near = this._layer(0, v);
+    const A = this._ad || (this._ad = { v: null, near: null, S1: null, S2: null, before: new Map() });
+    A.v = v; A.near = near; A.S1 = this.far ? this._layer(1, v) : null; A.S2 = this.distOn ? this._layer(2, v) : null;
+    const before = A.before; before.clear();
+    const nIn = d.nIn ?? d.enter, nOut = d.nOut ?? d.exit, l1Out = d.l1Out || NONE, l2Out = d.l2Out || NONE, l1In = d.l1In || NONE, l2In = d.l2In || NONE;
+    for (let i = 0; i < nOut.length; i++) { const id = nOut[i]; if (!keep || !keep(id)) this._dRm(0, id); }
+    for (let i = 0; i < l1Out.length; i++) this._dRm(1, l1Out[i]);
+    for (let i = 0; i < l2Out.length; i++) this._dRm(2, l2Out[i]);
     let full = false;
-    for (const id of nIn) {
+    for (let i = 0; i < nIn.length; i++) {
+      const id = nIn[i];
       if (skip(id)) continue;
       if (!near.has(id) && near.size >= this.max) { full = true; continue; } // 结果在路上时鞠躬（pin）已经把近处加到 max：不超过 max，他留在原来那层（#129 窗口 1）
-      rm(1, id); rm(2, id); add(0, id);
+      this._dRm(1, id); this._dRm(2, id); this._dAdd(0, id, skip);
     }
-    for (const id of d.l1In || []) { if (lay(id) === 2) rm(2, id); add(1, id); }
-    for (const id of d.l2In || []) add(2, id);
-    const enter = [], exit = [], tier = [];
-    for (const [id, b] of before) { const a = lay(id); if (b < 0 && a >= 0) enter.push(id); else if (b >= 0 && a < 0) exit.push(id); else if (a !== b) tier.push([id, a]); }
+    for (let i = 0; i < l1In.length; i++) { const id = l1In[i]; if (this._dLay(id) === 2) this._dRm(2, id); this._dAdd(1, id, skip); }
+    for (let i = 0; i < l2In.length; i++) this._dAdd(2, l2In[i], skip);
+    let enter = NONE, exit = NONE, tier = NONE;
+    for (const [id, b] of before) {
+      const a = this._dLay(id);
+      if (b < 0 && a >= 0) (enter === NONE ? (enter = []) : enter).push(id);
+      else if (b >= 0 && a < 0) (exit === NONE ? (exit = []) : exit).push(id);
+      else if (a !== b) (tier === NONE ? (tier = []) : tier).push([id, a]);
+    }
+    before.clear(); A.near = A.S1 = A.S2 = null; // 不留着别人的名单
     if (full) this._logR(v); // 少搬进近处的人副本也不搬：照主线程的三层，两边一样
     return { enter, exit, tier };
   }
+
 }

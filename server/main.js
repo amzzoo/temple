@@ -325,18 +325,29 @@ export function start(opts = {}) {
     nearCarry += performance.now() - t0;
     aoi.refresh(viewers, Date.now());
   }
+  // 这一批里同一个人的 join（同一层）、leave、tier、补发的 move 都只编一次，看得到的人共用同一笔记录
+  // （#72 第二十次的分配取样：线上格式的 record 是主线程分配最多的一项；一个人走出很多人的名单时，原来每人编一次 leave）。批次结束就清掉
+  const joinRecs = [new Map(), new Map(), new Map()], leaveRecs = new Map(), tierRecs = [new Map(), new Map(), new Map()], moveRecs = new Map();
   function sendDiffs(diffs, info) {
     const t0 = performance.now(); let msgs = 0;
-    const joins = new Map(); // 这一批里同一个人（同一层）的 join 只编一次
     for (const d of diffs) {
       for (const id of d.enter) {
         const p = room.people.get(id); if (!p) continue;
-        const l = Math.max(0, interest.layerOf(d.v, id)), key = id + '\u0000' + l;
-        let r = joins.get(key); if (!r) joins.set(key, (r = joinRec(p, l))); sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
+        const l = Math.max(0, interest.layerOf(d.v, id));
+        let r = joinRecs[l].get(id); if (!r) joinRecs[l].set(id, (r = joinRec(p, l)));
+        sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
       }
-      for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
-      for (const [id, l] of d.tier || []) { sendTier(d.v, id, l); msgs += 2; }
+      for (const id of d.exit) { let r = leaveRecs.get(id); if (!r) leaveRecs.set(id, (r = record({ t: 'ev', a: 'leave', id }))); sendTo(d.v, r, 'leave'); msgs++; }
+      for (const [id, l] of d.tier || []) { // 和 sendTier 一样：先 tier，再补发他最新的目的地
+        let r = tierRecs[l].get(id); if (!r) tierRecs[l].set(id, (r = tierRec(id, l)));
+        sendTo(d.v, r, 'tier');
+        const p = room.people.get(id);
+        if (p) { let m = moveRecs.get(id); if (!m) moveRecs.set(id, (m = record(room.moveEv(p)))); sendTo(d.v, m, 'move'); }
+        msgs += 2;
+      }
     }
+    for (let l = 0; l < 3; l++) { joinRecs[l].clear(); tierRecs[l].clear(); }
+    leaveRecs.clear(); moveRecs.clear();
     metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped); nearCarry = 0;
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
     sendRegionCounts();
