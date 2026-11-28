@@ -36,3 +36,41 @@ test('压测程序：观礼的连线意外断开算意外断线，数据不完�
   assert.match(out, /数据不完整：.*意外断线/, out);
   assert.equal(code, 1);
 });
+
+// 观礼后按"入寺"进来的人断线重连（--rejoin）：重连送一般的 hello，不是观礼的 hello（原来会当成"没拿回原座位"，#176 第二轮流动压测）。
+// 假的服务器：每个 token 第一次一般的 hello 回 bye:full；观礼后发 watch{free:1}，再送一般的 hello 就入寺；入寺过的 token 再来就照原座位入寺
+test('压测程序：观礼后入寺的人断线重连，送一般的 hello、拿回原座位', async () => {
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ loadtest: true, protocol: PROTOCOL, seats: 1 })); }
+    res.writeHead(404); res.end();
+  });
+  const seen = new Map(), entered = new Map(), afterEnter = []; let next = 1;
+  const enter = (ws, token) => {
+    if (!entered.has(token)) entered.set(token, next++);
+    const id = 'p' + entered.get(token);
+    ws.id = id;
+    ws.send(concat([record({ t: 'snapshot', you: id, people: [{ id, seat: entered.get(token), color: 0, n: 7, sitting: false, away: false, x: 0, z: 0, dx: 0, dz: 0 }], count: 1, now: Date.now() })]));
+  };
+  const wss = new WebSocketServer({ server: srv, path: '/ws' });
+  wss.on('connection', (ws) => ws.on('message', (data) => {
+    const m = JSON.parse(String(data));
+    if (m.t === 'move' && ws.id) return ws.send(concat([record({ t: 'ev', a: 'move', id: ws.id, x: m.x, z: m.z })])); // 照样确认，不让走路卡住时间
+    if (m.t !== 'hello') return;
+    if (entered.has(m.token)) { afterEnter.push(!!m.watch); if (!m.watch) return enter(ws, m.token); }
+    if (m.watch) {
+      ws.send(concat([record({ t: 'snapshot', watch: true, you: null, free: 0, people: [], count: 1, now: Date.now() })]));
+      return setTimeout(() => ws.readyState === 1 && ws.send(concat([record({ t: 'watch', free: 1 })])), 100);
+    }
+    if (seen.has(m.token)) return enter(ws, m.token); // 观礼中按"入寺"
+    seen.set(m.token, true); ws.send(JSON.stringify({ t: 'bye', reason: 'full' })); ws.close();
+  }));
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const p = spawn(process.execPath, ['scripts/loadtest.js', '--url', `ws://127.0.0.1:${port}/ws`, '--n', '1', '--minutes', '0.1', '--scenario', 'churn', '--stay', '1', '--gap', '0', '--rejoin', '1', '--rejoin-after', '0.2-0.3', '--report', '2'], { cwd: new URL('..', import.meta.url).pathname });
+  let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
+  await new Promise((r) => p.on('exit', r));
+  wss.close(); srv.close();
+  assert.ok(afterEnter.length >= 1, `入寺后至少断线重连一次\n${out}`);
+  assert.deepEqual(afterEnter.filter(Boolean), [], `重连都是一般的 hello（不是观礼）\n${out}`);
+  assert.match(out, /没拿回 0 /, out);
+});
