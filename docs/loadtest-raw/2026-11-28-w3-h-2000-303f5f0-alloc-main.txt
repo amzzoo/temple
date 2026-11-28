@@ -1,0 +1,67 @@
+2026-11-28-w3-h-2000-303f5f0-diag/main-103349.heapprofile
+取样到的分配共 11268.09 MB（取样估计，含已被 GC 收掉的）
+
+自身（在这个函数里分配）
+ 17.2%  1940.42 MB  record  shared/wire.js:61
+ 10.6%  1199.88 MB  applyDiff  server/interest.js:483
+  9.0%  1009.30 MB  index  server/interest.js:71
+  6.3%   707.39 MB  clearPath  shared/room.js:46
+  4.9%   553.55 MB  sendDiffs  server/main.js:328
+  4.9%   550.85 MB  flushAll  server/outbox.js:22
+  4.8%   540.76 MB  set  
+  4.4%   501.07 MB  (V8 API)  
+  4.2%   476.29 MB  next  
+  3.9%   434.18 MB  idBytes  shared/wire.js:24
+  3.3%   368.88 MB  keys  
+  2.6%   289.40 MB  doWrite  node:internal/streams/writable:587
+  2.5%   278.31 MB  writeOrBuffer  node:internal/streams/writable:548
+  2.2%   243.72 MB  send  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/sender.js:351
+  2.0%   229.60 MB  add  
+  1.7%   196.46 MB  keysAre  shared/wire.js:31
+  1.7%   187.00 MB  sendTier  server/main.js:307
+  1.6%   174.69 MB  broadcast  server/main.js:424
+  1.4%   153.95 MB  frame  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/sender.js:79
+  1.2%   137.29 MB  walkable  shared/room.js:29
+  1.2%   132.25 MB  clearBuffer  node:internal/streams/writable:744
+  0.8%    92.31 MB  Set  
+
+含呼叫（只列专案的文件和 ws）
+ 49.8%  5613.22 MB  (anonymous)  server/aoi.js:105
+ 49.8%  5613.22 MB  onMessage  server/aoi.js:53
+ 33.4%  3757.95 MB  sendDiffs  server/main.js:328
+ 26.2%  2949.61 MB  record  shared/wire.js:61
+ 16.4%  1850.46 MB  applyDiff  server/interest.js:483
+ 15.9%  1787.52 MB  socketOnData  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/websocket.js:1373
+ 15.8%  1780.26 MB  startLoop  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/receiver.js:172
+ 15.6%  1757.72 MB  dataMessage  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/receiver.js:577
+ 15.6%  1754.40 MB  receiverOnMessage  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/websocket.js:1238
+ 15.5%  1752.18 MB  (anonymous)  server/main.js:486
+ 15.0%  1694.85 MB  handle  server/main.js:549
+ 14.6%  1645.89 MB  flushTick  server/main.js:606
+ 14.6%  1645.76 MB  flushAll  server/outbox.js:22
+ 14.0%  1575.32 MB  sendTier  server/main.js:307
+ 12.1%  1366.96 MB  (anonymous)  server/main.js:598
+ 11.6%  1308.94 MB  reindex  server/main.js:310
+ 11.4%  1288.61 MB  clearPath  shared/room.js:46
+ 10.2%  1149.46 MB  index  server/interest.js:71
+  9.7%  1095.75 MB  safeSend  server/main.js:44
+  9.6%  1078.54 MB  send  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/sender.js:351
+  3.9%   434.18 MB  idBytes  shared/wire.js:24
+  3.3%   370.30 MB  broadcast  server/main.js:424
+
+按文件（含呼叫）
+ 77.9%  8783.31 MB  server/main.js
+ 49.8%  5613.38 MB  server/aoi.js
+ 49.8%  5613.28 MB  node:internal/worker
+ 49.8%  5613.22 MB  node:internal/per_context/messageport
+ 49.8%  5613.22 MB  node:internal/event_target
+ 29.3%  3298.02 MB  node:internal/timers
+ 26.6%  3000.81 MB  server/interest.js
+ 26.2%  2949.61 MB  shared/wire.js
+ 21.8%  2453.81 MB  node:internal/streams/writable
+ 16.0%  1804.00 MB  node:internal/stream_base_commons
+ 16.0%  1801.70 MB  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/websocket.js
+ 16.0%  1799.47 MB  node:internal/streams/readable
+ 15.8%  1780.26 MB  /home/ubuntu/w3lt/303f5f0/node_modules/ws/lib/receiver.js
+ 14.6%  1647.32 MB  server/outbox.js
+ 13.4%  1510.56 MB  shared/room.js
