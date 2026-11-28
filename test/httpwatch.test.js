@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextDelay, isStale, toSnapshot, HTTP_BACKOFF_MAX, fetchTimeout, snapshotAge } from '../public/httpwatch.js';
+import { nextDelay, isStale, toSnapshot, HTTP_BACKOFF_MAX, fetchTimeout, snapshotAge, leaseDelay } from '../public/httpwatch.js';
 
 test('普通观礼：一次拿最多等 max(10 秒, 2 个周期)；这份多旧照服务器的 Date 算（Codex 在 #237）', () => {
   assert.equal(fetchTimeout(5000), 10000);
@@ -42,4 +42,12 @@ test('普通观礼：共享快照换成和 WebSocket 观礼一样的快照消息
   assert.equal(toSnapshot({ ...j, people: null }), null);
   assert.equal(toSnapshot({ ...j, t: '1' }), null);
   assert.equal(toSnapshot(null), null);
+});
+
+test('入寺候补的租约照服务器说的 next 加减 10% 续；不对就 30 秒', () => {
+  assert.equal(leaseDelay(2000, () => 0.5), 2000);
+  assert.equal(leaseDelay(2000, () => 0), 1800);
+  assert.equal(leaseDelay(30000, () => 1), 33000);
+  assert.equal(leaseDelay(undefined, () => 0.5), 30000);
+  assert.equal(leaseDelay(10, () => 0.5), 30000);
 });

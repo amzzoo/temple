@@ -170,7 +170,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -230,10 +230,11 @@ export function start(opts = {}) {
       const raw = req.url || '/';
       const q = raw.indexOf('?');
       const pathname = q < 0 ? raw : raw.slice(0, q); // 不做任何解码：只认路由表里的精确路径
+      if (pathname === '/watch/lease') return leaseHttp(req, res, ipKey(trusted(req.socket.remoteAddress, LOADTEST) && req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress));
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leases.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -387,19 +388,81 @@ export function start(opts = {}) {
   // 断线就不排了；轮到了没来就排到最后、请下一位。入寺成功才离开这一列；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。
   let HOLD_MS = cfg['watch.holdMs'], wseq = 0, wqAt = 0;
   const watchQ = [], turns = new Set(); // 观礼的人（照 wseq 由小到大）；轮到、还没入寺的人
-  const qPut = (c) => { let lo = 0, hi = watchQ.length; while (lo < hi) { const m = (lo + hi) >> 1; if (watchQ[m].wseq < c.wseq) lo = m + 1; else hi = m; } watchQ.splice(lo, 0, c); c.inQ = true; };
-  const qDrop = (c) => { if (!c.inQ) return; const i = watchQ.indexOf(c); if (i >= 0) watchQ.splice(i, 1); c.inQ = false; c.turnUntil = 0; turns.delete(c); };
+  // watchQ 照 wseq 排好：找位置用二分（普通观礼的候补可能有十万人，不能每次从头找）
+  const qAt = (w) => { let lo = 0, hi = watchQ.length; while (lo < hi) { const m = (lo + hi) >> 1; if (watchQ[m].wseq < w) lo = m + 1; else hi = m; } return lo; };
+  const qIndex = (c) => { if (!c.inQ) return -1; const i = qAt(c.wseq); return watchQ[i] === c ? i : -1; };
+  const qPut = (c) => { watchQ.splice(qAt(c.wseq), 0, c); c.inQ = true; };
+  const qDrop = (c) => { if (!c.inQ) return; const i = qIndex(c); if (i >= 0) watchQ.splice(i, 1); c.inQ = false; c.turnUntil = 0; turns.delete(c); };
   const wqMsg = (c, pos, now) => ({ t: 'wq', pos, ...(c.turnUntil > now ? { hold: c.turnUntil - now } : {}) });
+  const tell = (c, m) => { if (!c.lease) send(c, m); }; // 租约不是连线：他下次来续的时候才知道
+  // 普通观礼的候补（#200 第 4 部分第 3 步）：看共享画面的人拿一个租约（POST /watch/lease），和实时观礼的人排同一列（照开始观礼的先后，先来先得）。
+  // 租约不是连线：每 watch.leaseMs 续一次（排在最前面 LEASE_FRONT 位的 2 秒一次），三个周期没续就不排了。真实的普通观礼人数 = 有效的租约数。
+  // 轮到了：座位从他下一次该来续的时候起再留 watch.holdMs（他要续了才知道，不能让他还没听到就过期）。
+  // 带着租约入寺（轮到了）或改看实时（hello 带 lease），照原来的位置；没轮到的租约入寺不算数，照新来的访客。
+  const LEASE_FRONT = 50, leases = new Map(), leaseIp = new Map();
+  let leaseSweepAt = 0;
+  const leaseNext = (pos) => (pos <= LEASE_FRONT ? 2000 : cfg['watch.leaseMs']);
+  function dropLease(L) {
+    qDrop(L); leases.delete(L.id);
+    const n = (leaseIp.get(L.ip) || 1) - 1; if (n > 0) leaseIp.set(L.ip, n); else leaseIp.delete(L.ip);
+  }
+  function takeLease(c, id, mustTurn) { // 把租约的位置（和替他留的座位）交给这条连线
+    const L = typeof id === 'string' ? leases.get(id) : null, now = Date.now();
+    if (!L || (mustTurn && !(L.turnUntil > now))) return false;
+    const w = L.wseq, until = L.turnUntil > now ? L.turnUntil : 0, wasTurn = turns.has(L);
+    dropLease(L);
+    if (c.inQ) qDrop(c);
+    c.wseq = w; qPut(c); c.turnUntil = until; c.wpos = 0;
+    if (until && wasTurn && !mustTurn) turns.add(c); // 改看实时：照样会过期；入寺的照一般的路（排队时不过期）
+    return true;
+  }
+  // 没续的拿掉：每个租约照他上次收到的续约间隔算三个周期（Codex 在 #239 指出前 50 位不该照 30 秒算），但至少 min(LEASE_TTL_MIN, 3 × watch.leaseMs)。
+  // 至少 75 秒：分页在背景久了，浏览器会把计时器压到一分钟一次（Chrome 的 intensive throttling），排在前面的人不能因此掉出候补。
+  // 关掉页面的人不用等：浏览器在 pagehide 送 {id, leave: true} 马上拿掉。
+  const LEASE_TTL_MIN = 75_000;
+  function sweepLeases(now) {
+    if (now - leaseSweepAt < Math.min(5000, cfg['watch.leaseMs'])) return;
+    leaseSweepAt = now;
+    for (const L of leases.values()) if (now > L.exp) dropLease(L);
+  }
+  function leaseHttp(req, res, ip) {
+    const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY };
+    const out = (code, o) => { res.writeHead(code, h); res.end(JSON.stringify(o)); };
+    if (req.method !== 'POST') { res.writeHead(405, SECURITY); return res.end(); }
+    if (ORIGINS.length && !ORIGINS.includes(req.headers.origin)) return out(403, { error: 'origin' });
+    let body = '', big = false;
+    req.setEncoding('utf8');
+    req.on('error', () => {});
+    req.on('data', (d) => { body += d; if (body.length > 256) { big = true; out(413, { error: 'size' }); req.destroy(); } });
+    req.on('end', () => {
+      if (big) return;
+      let id = null, leave = false;
+      try { const b = body ? JSON.parse(body) : null; id = b?.id ?? null; leave = b?.leave === true; } catch { return out(400, { error: 'format' }); }
+      const now = Date.now();
+      let L = typeof id === 'string' ? leases.get(id) : null;
+      if (leave) { if (L) dropLease(L); res.writeHead(204, h); return res.end(); } // 关掉页面：不排了
+      if (id != null && !L) return out(404, { error: 'gone' }); // 过期了（或服务重启）：浏览器重新拿一个，排到最后
+      if (!L) {
+        if (leases.size >= cfg['watch.queueMax']) return out(503, { error: 'full', wait: watchQ.length });
+        if ((leaseIp.get(ip) || 0) >= MAX_PER_IP) return out(429, { error: 'busy' });
+        L = { lease: true, watch: true, id: crypto.randomBytes(16).toString('base64url'), ip, at: now, nextAt: now, wseq: ++wseq, turnUntil: 0, wpos: 0, inQ: false };
+        leases.set(L.id, L); leaseIp.set(ip, (leaseIp.get(ip) || 0) + 1); qPut(L);
+      }
+      const pos = qIndex(L) + 1, next = leaseNext(pos);
+      L.at = now; L.nextAt = now + next; L.exp = now + Math.max(3 * next, Math.min(LEASE_TTL_MIN, 3 * cfg['watch.leaseMs'])); L.wpos = pos;
+      out(200, { id: L.id, pos, wait: watchQ.length, next, ...(L.turnUntil > now ? { hold: L.turnUntil - now } : {}) });
+    });
+  }
   function watchTurns(now) {
     if (!watchQ.length) return;
     for (const c of [...turns]) if (c.turnUntil <= now && c.watch) { // 轮到了没来：排到最后，请下一位
-      turns.delete(c); c.turnUntil = 0; const i = watchQ.indexOf(c); if (i >= 0) watchQ.splice(i, 1); c.wseq = ++wseq; qPut(c); c.wpos = 0;
+      turns.delete(c); c.turnUntil = 0; const i = qIndex(c); if (i >= 0) watchQ.splice(i, 1); c.wseq = ++wseq; qPut(c); c.wpos = 0;
     }
     const free = Math.min(freeSeats(), watchQ.length);
-    for (let i = 0; i < free; i++) { const c = watchQ[i]; if (!c.turnUntil) { c.turnUntil = now + HOLD_MS; turns.add(c); c.wpos = i + 1; send(c, wqMsg(c, i + 1, now)); } }
+    for (let i = 0; i < free; i++) { const c = watchQ[i]; if (!c.turnUntil) { c.turnUntil = (c.lease ? Math.max(now, c.nextAt) : now) + HOLD_MS; turns.add(c); c.wpos = i + 1; tell(c, wqMsg(c, i + 1, now)); } }
     if (now - wqAt < 1000) return; // 位置：变了才说，每秒最多一次
     wqAt = now;
-    for (let i = 0; i < watchQ.length; i++) { const c = watchQ[i]; if (c.wpos !== i + 1 && c.watch) { c.wpos = i + 1; send(c, wqMsg(c, i + 1, now)); } }
+    for (let i = 0; i < watchQ.length; i++) { const c = watchQ[i]; if (c.wpos !== i + 1 && c.watch && !c.lease) { c.wpos = i + 1; send(c, wqMsg(c, i + 1, now)); } }
   }
   function watchPick() {
     if (!WATCH_N) return [];
@@ -432,7 +495,7 @@ export function start(opts = {}) {
     }
     c.watch = true; watchers.add(c);
     if (!c.inQ) { c.wseq = ++wseq; qPut(c); } // 回到观礼的（排队入寺时空位没了）照原来的位置
-    const snap = room.snapshot(null, new Set(watchList.keys())), now = Date.now(), pos = watchQ.indexOf(c) + 1;
+    const snap = room.snapshot(null, new Set(watchList.keys())), now = Date.now(), pos = qIndex(c) + 1;
     for (const p of snap.people) p.l = 1;
     c.wpos = pos;
     send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(c, pos, now), t: 'snapshot', cfg: toBrowser, rc: interest.counts, crowd: crowdFull() }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
@@ -590,6 +653,7 @@ export function start(opts = {}) {
   let posAt = 0;
   const gateTimer = setInterval(() => {
     watchTurns(Date.now()); // 观礼的人：轮到谁、位置（#116）
+    sweepLeases(Date.now()); // 普通观礼的候补：没续的拿掉（#200）
     if (!queue.length) return;
     const now = Date.now();
     while (queue.length && gateToken(now)) {
@@ -618,8 +682,10 @@ export function start(opts = {}) {
       if (m.watch === true) { // 观礼（#116）：不占座位、不进 Room
         if (c.watch) return;
         if (watchers.size >= cfg['watch.max']) return bye(c, 'watchfull'); // 实时观礼满了：浏览器改看共享画面（/watch.json，#200 第 4 部分），不重连
+        takeLease(c, m.lease, false); // 看共享画面的人改看实时：照原来的候补位置
         return startWatching(c);
       }
+      if (!c.watch && takeLease(c, m.lease, true)) c.fromWatch = true; // 看共享画面的人轮到了，带租约入寺：照原来的位置、替他留的座位（没轮到的不算，照新来的访客）
       if (c.watch) { // 观礼的人要入寺：还是满的就如实说（留在观礼），有空位才照一般的路走（可能排队）
         if (!(c.turnUntil > Date.now()) && !room.byToken.has(m.token)) return send(c, { t: 'no', a: 'hello', reason: 'full' }); // 还没轮到：照样候补
         stopWatching(c); c.fromWatch = true; turns.delete(c); // 排队时暂停观礼（位置和替他留的座位照旧）；轮到时满了就回到观礼（admit）

@@ -126,7 +126,11 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   浏览器改拿 `GET /watch.json`：服务器每 `watch.httpMs`（5 秒）只做一份、大家同一份（JSON + gzip、ETag；Nginx 再 `proxy_cache` 一秒，进 Node 的每秒约一个，#200 第 4 步），
   内容是 `{v, t, seq, every, count, seats, free, wait, live, rc, crowd, beads, offerings, cfg, people}`：`people` 和实时观礼一样（山门附近真实的人，只有位置和状态），`live` 是实时观礼还有几个空位；
   没有任何个人的东西（token、自己是谁、候补位置）。浏览器照 `every` 加减 20% 错峰去拿，拿不到加倍退避（最长 60 秒），**不会自己改回去连 WebSocket**；分页在背景时不拿。
-  横幅如实说"每 N 秒更新、M 秒前的画面"；超过 3 个周期没有新的就说"更新暂停"、不画别人。`live > 0` 时给"改看实时"按钮，访客自己按。普通观礼的人还没排进入寺的候补（第 3 步加租约）。
+  横幅如实说"每 N 秒更新、M 秒前的画面"；超过 3 个周期没有新的就说"更新暂停"、不画别人。`live > 0` 时给"改看实时"按钮，访客自己按。
+- 普通观礼的候补（#200 第 4 部分第 3 步）：`POST /watch/lease`（body `{}` 新拿，`{id}` 续）回 `{id, pos, wait, next, hold?}`（`Cache-Control: no-store`，个人的，不进共享画面）。
+  租约和实时观礼的人排**同一列**（照开始观礼的先后）；照 `next` 续（排在前 50 位 2 秒，其他后台设定 `watch.leaseMs`，30 秒），照自己的续约间隔三个周期没续（至少 min(75 秒, 3 × `watch.leaseMs`)，背景分页的计时器会被压到一分钟一次）就不排了（404，浏览器重新排、排到最后）；关掉页面时 `sendBeacon` 送 `{id, leave: true}` 马上拿掉。
+  轮到了（`hold`）：座位从他下一次该来续的时候起再留 `watch.holdMs`。带租约入寺 `hello{token, lease}`（要轮到了才算，不然照新来的访客）或改看实时 `hello{watch: true, lease}`，都照原来的位置。
+  `/health` 的 `leases` 是真实的普通观礼人数（有效的租约数）。候补满了（`watch.queueMax`，十万）回 503、同一个 IP 超过 `maxPerIp` 回 429，浏览器如实说排不进去、只看画面。
 - 远处人群（#116 第 3 项，PROTOCOL 18，`shared/crowd.js`）：殿、讲堂以外在场的真人按后台设定 `crowd.cell`（2）米的格子数（每格几个人、几个在礼拜或鞠躬），
   每 `crowd.ms`（10 秒，#72 第十三次；0 = 关掉）把有变化的格子发给所有人：`crowd{s, c: [[cx, cz, n, a], …], full?}`（`n = 0` 是这格没人了，`full` 是先清空）；快照里的 `crowd` 是完整的一份。
   浏览器减掉自己一个一个画出来的人（减不到原格的从最近还有剩的格子减，单独画的 + 人群**不会超过真实人数**），剩下的画成简化的人群（`public/scene3d/crowd.js`），前台开关"远处人群（大致位置）"。在殿里不画；看不到大家时不画。
