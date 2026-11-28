@@ -14,6 +14,13 @@ export function nextDelay(every, fails = 0, rnd = Math.random) {
 // sinceFresh：本地多久没拿到新的一份（毫秒）
 export const isStale = (sinceFresh, every) => sinceFresh > 3 * every_(every);
 
+// 一次拿（连回应内容）最多等多久：卡住的请求也要结束、照退避再试（Codex 在 #237 指出）
+export const fetchTimeout = (every) => Math.max(10_000, 2 * every_(every));
+
+// 拿到的这份生成了多久：照回应的 Date（服务器那一刻的时间，只到秒）减生成时间 t。
+// 晚到的（路上卡住、分页暂停后才收到）可能一到就已经太旧，不能当成新的（Codex 在 #237 指出）。拿不到 Date 就当 0
+export const snapshotAge = (t, date) => (Number.isFinite(date) && Number.isFinite(t) ? Math.max(0, date - t) : 0);
+
 // 共享快照 → 和 WebSocket 观礼一样的快照消息（同一段程序画）。
 // now：照回应的 Date 估的服务器此刻时间（比生成时间早就用生成时间 t）。格式不对回 null。
 export function toSnapshot(j, now) {

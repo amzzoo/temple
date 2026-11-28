@@ -12,7 +12,7 @@ import { createConn } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { reloadedFor, markReload, clearReload } from './reload-mark.js';
 import { watchState, watchOn, helloOf, enterOf } from './watch.js';
-import { nextDelay, isStale, toSnapshot } from './httpwatch.js';
+import { nextDelay, isStale, toSnapshot, fetchTimeout, snapshotAge } from './httpwatch.js';
 import { applyCrowd } from './shared/crowd.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
@@ -725,9 +725,11 @@ function startHttpWatch() { Object.assign(HW, { on: true, fails: 0, t: -1, fresh
 function stopHttpWatch() { HW.on = false; S.http = false; clearTimeout(HW.timer); }
 async function pollWatch() {
   clearTimeout(HW.timer);
-  if (!HW.on || document.hidden) return;
+  if (!HW.on || document.hidden || HW.busy) return; // 同一时间只拿一份（回到前台时可能还有一份在路上）
+  HW.busy = true;
+  const ac = new AbortController(), kill = setTimeout(() => ac.abort(), fetchTimeout(HW.every)); // 连回应内容一起限时：卡住也会结束、照退避再试
   try {
-    const r = await fetch('/watch.json', { cache: 'no-cache' }); // 浏览器自己带 If-None-Match，没变就是 304
+    const r = await fetch('/watch.json', { cache: 'no-cache', signal: ac.signal }); // 浏览器自己带 If-None-Match，没变就是 304
     if (!r.ok) throw new Error(String(r.status));
     const j = await r.json();
     if (!HW.on) return;
@@ -735,8 +737,9 @@ async function pollWatch() {
     const date = Date.parse(r.headers.get('date') || ''), m = toSnapshot(j, Number.isFinite(date) ? date : undefined);
     if (!m) throw new Error('format');
     HW.fails = 0; HW.every = j.every; HW.live = j.live | 0;
-    if (j.t !== HW.t) { HW.t = j.t; HW.fresh = Date.now(); handle(m); } // 新的一份才重画
-  } catch { HW.fails++; }
+    const age = snapshotAge(j.t, date); // 这份生成了多久（照服务器的钟）：一到就太旧的不画
+    if (j.t !== HW.t && !isStale(age, j.every)) { HW.t = j.t; HW.fresh = Date.now() - age; handle(m); } // 新的一份才重画
+  } catch { HW.fails++; } finally { clearTimeout(kill); HW.busy = false; }
   if (!HW.on) return;
   staleCheck();
   HW.timer = setTimeout(pollWatch, nextDelay(HW.every, HW.fails));

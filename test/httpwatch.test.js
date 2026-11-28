@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextDelay, isStale, toSnapshot, HTTP_BACKOFF_MAX } from '../public/httpwatch.js';
+import { nextDelay, isStale, toSnapshot, HTTP_BACKOFF_MAX, fetchTimeout, snapshotAge } from '../public/httpwatch.js';
+
+test('普通观礼：一次拿最多等 max(10 秒, 2 个周期)；这份多旧照服务器的 Date 算（Codex 在 #237）', () => {
+  assert.equal(fetchTimeout(5000), 10000);
+  assert.equal(fetchTimeout(20000), 40000);
+  assert.equal(fetchTimeout(undefined), 10000);
+  assert.equal(snapshotAge(1000, 21000), 20000);
+  assert.equal(snapshotAge(1500, 1000), 0, 'Date 只到秒：比生成时间早就当 0');
+  assert.equal(snapshotAge(1000, NaN), 0, '没有 Date');
+  assert.ok(isStale(snapshotAge(0, 16000), 5000), '一到就太旧的不能当成新的');
+});
 
 test('普通观礼（#200 第 4 部分）：照服务器的周期加减 20% 错峰去拿；拿不到加倍退避、最长 60 秒', () => {
   assert.equal(nextDelay(5000, 0, () => 0), 4000);
