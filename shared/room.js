@@ -196,10 +196,11 @@ export class Room {
 
   // ---------- 对外公开的人 ----------
   // x, z 是此刻的位置，dx, dz 是目的地：画面从 (x, z) 按 WALK_SPEED 走向 (dx, dz)
-  pub(p) {
+  // withAct = false：不带进行中的动作（名单外的两层本来就不送动作，#72 第十九次：带了 act 的 join 放不进紧凑记录，约 200 字节对 32 字节）
+  pub(p, withAct = true) {
     const c = posAt(p, this.now());
     const o = { id: p.id, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, away: p.away || !p.online, x: r2(c.x), z: r2(c.z), dx: p.dx, dz: p.dz };
-    const act = this.actOf(p);
+    const act = withAct && this.actOf(p);
     if (act) o.act = act;
     return o;
   }

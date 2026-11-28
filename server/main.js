@@ -300,7 +300,8 @@ export function start(opts = {}) {
     interest: Object.fromEntries(['sets', 'watchers', 'pins', 'pos', 'prev', 'stamp', 'reach', 'rg', 'atDoor'].map((k) => [k, interest[k]?.size ?? null])) });
   const toAll = (rec, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, rec); n++; } for (const c of watchers) { outbox.push(c, rec); n++; } if (n) metrics.kind(kind, rec.length, n); }; // 观礼的人也听得到钟声、看得到人数和供奉
   // join 带层（#137）：0 近处不写，1 远处、2 更远写 l；换层用 tier（画面、压测程序都知道这个人现在在哪一层）
-  const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p), l } : { t: 'ev', a: 'join', p: room.pub(p) });
+  // 远处两层不送动作，join 也不带进行中的动作（#72 第十九次 profile：远处的 join 是下行最大的一项，带 act 的要用 JSON）
+  const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p, false), l } : { t: 'ev', a: 'join', p: room.pub(p) });
   const tierRec = (id, l) => record({ t: 'ev', a: 'tier', id, l });
   // 换层时补发他最新的目的地：名单外的位置照各自的时间表才送，换层的人那一份可能还没送到（#141 Codex P2），不补的话画面会停在旧位置
   const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, record(room.moveEv(p)), 'move'); };
