@@ -12,6 +12,7 @@ import { createConn } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { reloadedFor, markReload, clearReload } from './reload-mark.js';
 import { watchState, watchOn, helloOf, enterOf } from './watch.js';
+import { nextDelay, isStale, toSnapshot, fetchTimeout, snapshotAge } from './httpwatch.js';
 import { applyCrowd } from './shared/crowd.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
@@ -589,8 +590,9 @@ function handle(m) {
       Beads.pending += Beads.inflight; Beads.inflight = 0;
       if (m.watch) { S.free = m.free | 0; setTurn(m); setStatus('watch'); watchBanner(); }
       else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); }
-      if (!DEMO) conn.live();
-      lecture.refresh();
+      if (!DEMO && !m.http) conn.live();
+      if (!m.http || !HW.got) lecture.refresh(); // 普通观礼每几秒一份快照：节目单只在第一次拿
+      if (m.http) HW.got = true;
       scene.FX.meLabelUntil = performance.now() + 15000;
       if (!m.watch && Med.on) send({ t: 'state', sitting: true });
       if (!m.watch && document.hidden) send({ t: 'state', away: true });
@@ -729,6 +731,7 @@ function onBye(reason) {
   const stop = (key, btn) => { setStatus('stopped'); banner(key, btn); conn.stop(); };
   const refresh = { label: 'refresh', fn: () => location.reload() };
   if (reason === 'restart') { setStatus('offline'); banner('connecting'); return conn.retry(800 + Math.random() * 3000); }
+  if (reason === 'watchfull') { conn.stop(); return startHttpWatch(); } // 实时观礼满了：改看共享画面（#200 第 4 部分），不重连 WebSocket
   if (reason === 'full') { setStatus('offline'); banner('full', { label: 'watch_btn', fn: startWatch }); return conn.retry(30000); } // 可以选观礼（#116），不选就 30 秒后再试
   if (reason === 'busy') { setStatus('offline'); banner('busy'); return conn.retry(60000); }
   if (reason === 'version' || reason === 'flood' || reason === 'replaced') return stop(reason, refresh);
@@ -736,13 +739,52 @@ function onBye(reason) {
   setStatus('offline'); banner('offline'); conn.retry();
 }
 // 观礼（#116）：寺里满了，可以先观礼：没有自己的小人、不算人数，看得到山门附近真的人、听得到钟声。有空位时可以直接入寺（同一条连线送 hello）
-function startWatch() { watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
+function startWatch() { stopHttpWatch(); watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
+// 普通观礼（#200 第 4 部分第 2 步，public/httpwatch.js）：实时观礼满了，看大家同一份、每几秒更新一次的 /watch.json。
+// 画面上都是真的人（服务器那一刻的位置、目的地、状态），不画动作；太旧就如实说"更新暂停"、不画别人。分页在背景时不拿，回来马上拿。
+// 实时观礼有空位（live）时给"改看实时"按钮，访客自己按才连 WebSocket，不会大家一起自动改回去（#116 维护者决定 B）
+const HW = { on: false, timer: 0, fails: 0, t: -1, fresh: 0, every: 5000, live: 0, got: false };
+function startHttpWatch() { Object.assign(HW, { on: true, fails: 0, t: -1, fresh: Date.now(), got: false }); S.http = true; setStatus('connecting'); banner('connecting'); pollWatch(); }
+function stopHttpWatch() { HW.on = false; S.http = false; clearTimeout(HW.timer); }
+async function pollWatch() {
+  clearTimeout(HW.timer);
+  if (!HW.on || document.hidden || HW.busy) return; // 同一时间只拿一份（回到前台时可能还有一份在路上）
+  HW.busy = true;
+  const ac = new AbortController(), kill = setTimeout(() => ac.abort(), fetchTimeout(HW.every)); // 连回应内容一起限时：卡住也会结束、照退避再试
+  try {
+    const sent = Date.now();
+    const r = await fetch('/watch.json', { cache: 'no-cache', signal: ac.signal }); // 浏览器自己带 If-None-Match，没变就是 304
+    if (!r.ok) throw new Error(String(r.status));
+    const j = await r.json();
+    if (!HW.on) return;
+    if (j.v !== PROTOCOL) { stopHttpWatch(); return onBye('version'); }
+    const date = Date.parse(r.headers.get('date') || ''), m = toSnapshot(j, Number.isFinite(date) ? date : undefined);
+    if (!m) throw new Error('format');
+    HW.fails = 0; HW.every = j.every; HW.live = j.live | 0;
+    const age = snapshotAge(j.t, date, Date.now() - sent); // 这份生成了多久（服务器的钟 + 路上和等着处理的时间）：一到就太旧的不画
+    if (j.t !== HW.t && !isStale(age, j.every)) { HW.t = j.t; HW.fresh = Date.now() - age; handle(m); } // 新的一份才重画
+  } catch { HW.fails++; } finally { clearTimeout(kill); HW.busy = false; }
+  if (!HW.on) return;
+  staleCheck();
+  HW.timer = setTimeout(pollWatch, nextDelay(HW.every, HW.fails));
+}
+function staleCheck() {
+  if (!isStale(Date.now() - HW.fresh, HW.every) || S.status === 'stopped') return false;
+  if (S.status !== 'offline') { setStatus('offline'); banner('watch_stale'); }
+  return true;
+}
 // 候补（#116 先来先得）：pos 是第几位（1 = 下一个），hold 是轮到了、座位还替你留几毫秒（服务器说了才算）
 function setTurn(m) { S.wpos = m.pos | 0; S.turn = m.hold > 0 ? Date.now() + m.hold : 0; }
 // 轮到了：每秒更新"座位替你留 N 秒"；时间到了拿掉入寺按钮（服务器另外排到最后、发新的 wq，Codex 在 #235 指出）
 let turnTimer = 0;
 function watchBanner() {
   clearTimeout(turnTimer);
+  if (S.http) { // 普通观礼：每秒更新"几秒前的画面"
+    if (staleCheck()) return;
+    turnTimer = setTimeout(() => { if (S.status === 'watch') watchBanner(); }, 1000);
+    const age = Math.max(0, Math.round((Date.now() + S.offset - HW.t) / 1000));
+    return banner('watch_http', HW.live > 0 ? { label: 'watch_live', fn: startWatch } : null, { n: cfgOf('seats', SEATS), s: Math.round(HW.every / 1000), age });
+  }
   const left = S.turn - Date.now();
   if (left > 0) turnTimer = setTimeout(() => { if (S.status === 'watch') watchBanner(); }, Math.min(1000, left % 1000 || 1000));
   if (left > 0) banner('watch_turn', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }, { s: Math.max(1, Math.round(left / 1000)) }); // 只是请求：真的入寺快照来了才不再观礼
@@ -750,7 +792,7 @@ function watchBanner() {
 }
 document.addEventListener('visibilitychange', () => {
   if (S.status === 'live' || S.status === 'demo') send({ t: 'state', away: document.hidden });
-  if (document.hidden) { if (!Med.on) Sound.suspend(); } else { Sound.resume(); if (Med.on) wake(); }
+  if (document.hidden) { if (!Med.on) Sound.suspend(); } else { Sound.resume(); if (Med.on) wake(); if (HW.on) pollWatch(); }
 });
 
 // ---------- 入寺 ----------
