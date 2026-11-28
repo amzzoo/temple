@@ -496,7 +496,7 @@ export function start(opts = {}) {
     sendCount();
   };
   const send = (c, obj) => { const rec = record(obj); outbox.push(c, rec); metrics.kind(kindOf(obj), rec.length); };
-  const CLOSE = { full: 1013, busy: 1013, restart: 1012, replaced: 1000, version: 1000 };
+  const CLOSE = { full: 1013, busy: 1013, watchfull: 1013, restart: 1012, replaced: 1000, version: 1000 };
   function bye(c, reason) {
     outbox.flush(c); // 先把排着的发完，bye 最后
     safeSend(c.ws, JSON.stringify({ t: 'bye', reason }), metrics); // bye 用文字：版本不对的旧页面也看得懂（shared/wire.js）
