@@ -1,0 +1,83 @@
+CPU.20261128.173211.144026.1.002.cpuprofile（worker）
+取样 90.0 秒（249 秒的 profile）
+
+自身时间
+ 35.4%    31.9 s  (idle)  
+ 11.5%    10.4 s  near  server/interest.js:155
+  8.8%     8.0 s  update  server/interest.js:345
+  8.4%     7.6 s  _outer  server/interest.js:302
+  8.1%     7.3 s  _lw  server/interest.js:293
+  6.7%     6.1 s  (garbage collector)  
+  3.6%     3.2 s  watch  server/interest.js:411
+  3.3%     3.0 s  smallest  server/interest.js:194
+  2.7%     2.4 s  (anonymous)  server/aoi-worker.js:6
+  1.9%     1.7 s  canSee  server/interest.js:228
+  1.7%     1.5 s  mark  server/interest.js:306
+  1.7%     1.5 s  layerNow  server/interest.js:305
+  1.7%     1.5 s  off  server/interest.js:307
+  1.4%     1.3 s  put  server/interest.js:308
+  1.1%     1.0 s  index  server/interest.js:74
+  0.4%     0.4 s  (program)  
+  0.4%     0.3 s  replay  server/interest.js:462
+  0.2%     0.2 s  _layer  server/interest.js:294
+  0.2%     0.1 s  changedNear  server/interest.js:219
+  0.1%     0.1 s  _hashOrder  server/interest.js:281
+  0.1%     0.1 s  dOf  server/interest.js:309
+  0.1%     0.1 s  pinsStable  server/interest.js:253
+  0.1%     0.1 s  mark  server/interest.js:81
+  0.1%     0.1 s  scanBox  server/interest.js:236
+  0.0%     0.0 s  fitsL2  server/interest.js:310
+  0.0%     0.0 s  distPct  server/interest.js:292
+  0.0%     0.0 s  (anonymous)  server/interest.js:287
+  0.0%     0.0 s  inPoly  server/interest.js:21
+  0.0%     0.0 s  hashOf  server/interest.js:275
+  0.0%     0.0 s  _logR  server/interest.js:405
+  0.0%     0.0 s  (anonymous)  node:internal/per_context/messageport:19
+  0.0%     0.0 s  postMessage  
+  0.0%     0.0 s  (anonymous)  server/interest.js:367
+  0.0%     0.0 s  (anonymous)  node:internal/event_target:780
+  0.0%     0.0 s  now  node:internal/perf/performance:137
+  0.0%     0.0 s  newCell  server/interest.js:26
+  0.0%     0.0 s  iterationCondition  node:internal/event_target:804
+  0.0%     0.0 s  pin  server/interest.js:270
+  0.0%     0.0 s  cellKey  server/interest.js:23
+
+含呼叫（只列专案的文件和 ws）
+ 57.4%    51.7 s  (anonymous)  server/aoi-worker.js:6
+ 53.1%    47.8 s  update  server/interest.js:345
+ 29.8%    26.9 s  _outer  server/interest.js:302
+ 15.1%    13.6 s  near  server/interest.js:155
+ 12.6%    11.3 s  put  server/interest.js:308
+  8.1%     7.3 s  _lw  server/interest.js:293
+  5.3%     4.8 s  off  server/interest.js:307
+  3.6%     3.2 s  watch  server/interest.js:411
+  3.4%     3.0 s  mark  server/interest.js:306
+  3.3%     3.0 s  smallest  server/interest.js:194
+  1.9%     1.7 s  canSee  server/interest.js:228
+  1.7%     1.5 s  layerNow  server/interest.js:305
+  1.6%     1.4 s  replay  server/interest.js:462
+  1.2%     1.1 s  index  server/interest.js:74
+  0.2%     0.2 s  _layer  server/interest.js:294
+  0.2%     0.2 s  fitsL2  server/interest.js:310
+  0.2%     0.1 s  _hashOrder  server/interest.js:281
+  0.2%     0.1 s  changedNear  server/interest.js:219
+  0.1%     0.1 s  dOf  server/interest.js:309
+  0.1%     0.1 s  pinsStable  server/interest.js:253
+  0.1%     0.1 s  mark  server/interest.js:81
+  0.1%     0.1 s  scanBox  server/interest.js:236
+  0.0%     0.0 s  distPct  server/interest.js:292
+  0.0%     0.0 s  (anonymous)  server/interest.js:287
+  0.0%     0.0 s  inPoly  server/interest.js:21
+  0.0%     0.0 s  hashOf  server/interest.js:275
+  0.0%     0.0 s  _logR  server/interest.js:405
+  0.0%     0.0 s  (anonymous)  server/interest.js:367
+  0.0%     0.0 s  newCell  server/interest.js:26
+  0.0%     0.0 s  pin  server/interest.js:270
+  0.0%     0.0 s  cellKey  server/interest.js:23
+
+按文件（含呼叫）
+ 57.4%    51.7 s  node:internal/per_context/messageport
+ 57.4%    51.7 s  node:internal/event_target
+ 57.4%    51.7 s  server/aoi-worker.js
+ 54.7%    49.2 s  server/interest.js
+  0.0%     0.0 s  node:internal/perf/performance
