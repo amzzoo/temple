@@ -819,7 +819,7 @@ test('普通观礼的候补（#200 第 4 部分第 3 步）：租约和实时观
   }
 });
 
-test('普通观礼的候补：三个周期没续就不排了', async () => {
+test('普通观礼的候补：照自己的续约间隔三个周期没续就不排了；关掉页面马上拿掉', async () => {
   const dir = tmp('js-lease2-');
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_LEASE_MS: '1000' });
   await new Promise((r) => s.server.once('listening', r));
@@ -827,8 +827,16 @@ test('普通观礼的候补：三个周期没续就不排了', async () => {
     const url = `http://127.0.0.1:${s.server.address().port}/watch/lease`;
     const j = await (await fetch(url, { method: 'POST', body: '{}' })).json();
     assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 1);
+    assert.equal(j.next, 2000, '排在最前面：2 秒续一次');
     await sleep(4500);
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 200, '照他自己的 2 秒算三个周期（6 秒）还没到');
+    await sleep(7500);
     assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 404);
     assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
+    // 关掉页面（sendBeacon {id, leave: true}）：马上拿掉
+    const k = await (await fetch(url, { method: 'POST', body: '{}' })).json();
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id, leave: true }) })).status, 204);
+    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id }) })).status, 404);
   } finally { await s.stop(); }
 });

@@ -402,11 +402,14 @@ export function start(opts = {}) {
     if (until && wasTurn && !mustTurn) turns.add(c); // 改看实时：照样会过期；入寺的照一般的路（排队时不过期）
     return true;
   }
+  // 没续的拿掉：每个租约照他上次收到的续约间隔算三个周期（Codex 在 #239 指出前 50 位不该照 30 秒算），但至少 min(LEASE_TTL_MIN, 3 × watch.leaseMs)。
+  // 至少 75 秒：分页在背景久了，浏览器会把计时器压到一分钟一次（Chrome 的 intensive throttling），排在前面的人不能因此掉出候补。
+  // 关掉页面的人不用等：浏览器在 pagehide 送 {id, leave: true} 马上拿掉。
+  const LEASE_TTL_MIN = 75_000;
   function sweepLeases(now) {
     if (now - leaseSweepAt < Math.min(5000, cfg['watch.leaseMs'])) return;
     leaseSweepAt = now;
-    const ttl = 3 * cfg['watch.leaseMs'];
-    for (const L of leases.values()) if (now - L.at > ttl) dropLease(L);
+    for (const L of leases.values()) if (now > L.exp) dropLease(L);
   }
   function leaseHttp(req, res, ip) {
     const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY };
@@ -419,10 +422,11 @@ export function start(opts = {}) {
     req.on('data', (d) => { body += d; if (body.length > 256) { big = true; out(413, { error: 'size' }); req.destroy(); } });
     req.on('end', () => {
       if (big) return;
-      let id = null;
-      try { id = body ? JSON.parse(body)?.id ?? null : null; } catch { return out(400, { error: 'format' }); }
+      let id = null, leave = false;
+      try { const b = body ? JSON.parse(body) : null; id = b?.id ?? null; leave = b?.leave === true; } catch { return out(400, { error: 'format' }); }
       const now = Date.now();
       let L = typeof id === 'string' ? leases.get(id) : null;
+      if (leave) { if (L) dropLease(L); res.writeHead(204, h); return res.end(); } // 关掉页面：不排了
       if (id != null && !L) return out(404, { error: 'gone' }); // 过期了（或服务重启）：浏览器重新拿一个，排到最后
       if (!L) {
         if (leases.size >= cfg['watch.queueMax']) return out(503, { error: 'full', wait: watchQ.length });
@@ -431,7 +435,7 @@ export function start(opts = {}) {
         leases.set(L.id, L); leaseIp.set(ip, (leaseIp.get(ip) || 0) + 1); qPut(L);
       }
       const pos = qIndex(L) + 1, next = leaseNext(pos);
-      L.at = now; L.nextAt = now + next; L.wpos = pos;
+      L.at = now; L.nextAt = now + next; L.exp = now + Math.max(3 * next, Math.min(LEASE_TTL_MIN, 3 * cfg['watch.leaseMs'])); L.wpos = pos;
       out(200, { id: L.id, pos, wait: watchQ.length, next, ...(L.turnUntil > now ? { hold: L.turnUntil - now } : {}) });
     });
   }

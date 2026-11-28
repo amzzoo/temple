@@ -739,14 +739,17 @@ async function renewLease() {
     const r = await fetch('/watch/lease', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(HW.lease ? { id: HW.lease } : {}), signal: AbortSignal.timeout?.(10_000) });
     const j = await r.json().catch(() => ({}));
     if (!HW.on) return;
-    if (r.status === 404 && HW.lease) { HW.lease = null; return renewLease(); }
+    if (r.status === 404 && HW.lease) { HW.lease = null; return renewLease(); } // 服务器说不认得了，才重新排
     if (r.ok && typeof j.id === 'string') { HW.lease = j.id; HW.q = ''; setTurn(j); next = j.next; }
-    else { HW.lease = null; S.wpos = 0; S.turn = 0; HW.q = r.status === 429 ? 'busy' : 'full'; next = 60_000; }
+    else if (HW.lease) next = 10_000; // 带着租约还失败（代理的 429 / 502 等）：租约和位置留着，过一会再续（Codex 在 #239）
+    else { S.wpos = 0; S.turn = 0; HW.q = r.status === 429 ? 'busy' : 'full'; next = 60_000; } // 新拿被拒（候补满了、同一个网络太多）
   } catch { next = 10_000; }
   if (!HW.on) return;
   if (S.status === 'watch') watchBanner();
   HW.leaseTimer = setTimeout(renewLease, leaseDelay(next));
 }
+// 关掉页面：马上让出候补的位置（不用等三个周期）。入寺、改看实时的时候租约已经交给连线，不送
+addEventListener('pagehide', () => { if (HW.lease && !HW.entering && S.http) try { navigator.sendBeacon('/watch/lease', JSON.stringify({ id: HW.lease, leave: true })); } catch {} });
 function enterWithLease() { HW.entering = true; stopHttpWatch(); banner('connecting'); conn.connect(); } // 轮到了：开连线、带租约入寺
 async function pollWatch() {
   clearTimeout(HW.timer);
