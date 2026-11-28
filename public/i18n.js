@@ -195,7 +195,7 @@ export const I18N = {
 };
 
 // 画面效果词条，顺序与 keys 对齐。
-const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "mist", "range", "monkModel"];
+const effectKeys=["title", "note", "reset", "smooth", "bevel", "bricks", "paving", "variation", "terrain", "grass", "gravel", "leaves", "contact", "normals", "detail", "amount", "distance", "size", "density", "strength", "anisotropy", "samples", "photo", "lamps", "sunShadows", "horizon", "treeCards", "geometryStream", "monkSmooth", "tiling", "tilingFar", "crowd", "relief", "height", "mist", "range", "monkModel"];
 const effectWords={
   "zh": [
     "画面效果",
@@ -230,6 +230,8 @@ const effectWords={
     "地面防重复",
     "远处地面淡化重复",
     "远处人群（大致位置）",
+    "地势起伏",
+    "起伏幅度",
     "远处淡雾",
     "雾的距离",
     "动画人物模型"
@@ -267,6 +269,8 @@ const effectWords={
     "地面防重複",
     "遠處地面淡化重複",
     "遠處人群（大致位置）",
+    "地勢起伏",
+    "起伏幅度",
     "遠處淡霧",
     "霧的距離",
     "動畫人物模型"
@@ -304,6 +308,8 @@ const effectWords={
     "Break up ground tiling",
     "Soften distant ground pattern",
     "Distant crowd (approximate positions)",
+    "Gentle terrain relief",
+    "Relief height",
     "Distant mist",
     "Mist distance",
     "Animated character model"
@@ -341,6 +347,8 @@ const effectWords={
     "地面の繰り返し模様を軽減",
     "遠くの地面の模様をやわらげる",
     "遠くの人々（おおよその位置）",
+    "地形のゆるやかな起伏",
+    "起伏の高さ",
     "遠景のかすみ",
     "かすみの距離",
     "アニメーション人物モデル"
@@ -378,6 +386,8 @@ const effectWords={
     "바닥 반복 무늬 줄이기",
     "먼 바닥 무늬 부드럽게",
     "먼 곳의 사람들(대략적인 위치)",
+    "완만한 지형 기복",
+    "기복 높이",
     "먼 곳의 옅은 안개",
     "안개 거리",
     "애니메이션 인물 모델"
@@ -415,6 +425,8 @@ const effectWords={
     "Giảm lặp hoạ tiết mặt đất",
     "Làm dịu hoạ tiết mặt đất ở xa",
     "Đám đông ở xa (vị trí gần đúng)",
+    "Địa hình nhấp nhô nhẹ",
+    "Độ cao nhấp nhô",
     "Sương mờ ở xa",
     "Khoảng cách sương",
     "Mô hình nhân vật có hoạt ảnh"
@@ -452,6 +464,8 @@ const effectWords={
     "ลดลายพื้นที่ซ้ำกัน",
     "ลดลายพื้นที่อยู่ไกล",
     "ฝูงชนที่อยู่ไกล (ตำแหน่งโดยประมาณ)",
+    "พื้นดินสูงต่ำเล็กน้อย",
+    "ความสูงของพื้นดิน",
     "หมอกจางระยะไกล",
     "ระยะหมอก",
     "โมเดลตัวละครแบบเคลื่อนไหว"
@@ -540,8 +554,9 @@ const renderTestWords={
   "zh-Hant": ["模擬渲染測試 · 人群僅在此瀏覽器產生", "人物渲染測試", "模擬他人", "山門視角", "廣場視角", "退出測試", "場景資源仍在準備，效能讀數會變化", "動畫人物模型已關閉", "人物資源載入失敗", "模擬渲染測試無法啟動", "模擬 {count} · 視錐內 {visible} · 剔除 {culled} · VAT {vatOther} · 圖集 {atlas} · 自己 {self}", "模擬 {count} · 自己 {self}", "全場景 {fps} FPS · 幀時間 {ms} / P95 {p95} ms · {frames} 幀 · DPR {dpr} · 繪製 {calls} · 三角形 {triangles} · 幾何 {geometries} · 紋理 {textures} · GPU 使用率未知", "人物顏色繪製（含自己）{calls} 次 · 三角形 {triangles} · 使用幾何 {geometries} / 紋理 {textures}"],
   "en": ["Simulated rendering test · Crowd runs only in this browser", "Character rendering test", "Simulated guests", "Gate view", "Plaza view", "Exit test", "Scene assets are still loading; measurements may change", "Animated character models are off", "Character assets failed to load", "The rendering test could not start", "Simulated {count} · in view {visible} · culled {culled} · VAT {vatOther} · atlas {atlas} · self {self}", "Simulated {count} · self {self}", "Scene {fps} FPS · frame {ms} / P95 {p95} ms · {frames} frames · DPR {dpr} · draws {calls} · triangles {triangles} · geometries {geometries} · textures {textures} · GPU utilization unknown", "Character color draws (including yourself) {calls} · triangles {triangles} · active geometries {geometries} / textures {textures}"],
 };
-for(const [lang,words] of Object.entries(renderTestWords)){
-  renderTestKeys.forEach((key,i)=>{I18N[lang]["test_"+key]=words[i];});
+for(const [lang,dict] of Object.entries(I18N)){
+  const words=renderTestWords[lang]??renderTestWords.en;
+  renderTestKeys.forEach((key,i)=>{dict["test_"+key]=words[i];});
 }
 
 export const LANGS = Object.keys(I18N);

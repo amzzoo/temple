@@ -1,0 +1,23 @@
+# 《妙法蓮華經》讀誦的特別讀音（#76）：詞<TAB>拼音（數字聲調，5 是輕聲）<TAB>說明
+# 只放語音合成會念錯的。詞用經文的繁體字（合成前會轉成簡體再查）；單字的一行會取代那個字原來的讀音。
+# scripts/lotus-tts.py 讀這個表；每個音節都要在語音模型的詞典裡找得到同音的單字，打錯了就拒絕。
+迦葉	jia1 she4	摩訶迦葉、優樓頻螺迦葉等，葉讀 shè
+闍	she2	耆闍崛山、闍維；本經的闍都讀 shé
+耆闍崛	qi2 she2 jue2	靈鷲山
+伽	qie2	僧伽、伽陀、伽耶、摩睺羅伽；本經的伽都讀 qié
+優婆塞	you1 po2 se4	在家男眾
+般涅槃	bo1 nie4 pan2	般讀 bō
+舍利弗	she4 li4 fu2	舍讀 shè
+乾闥婆	gan1 ta4 po2	乾讀 gān
+給孤獨	ji3 gu1 du2	祇樹給孤獨園，給讀 jǐ
+宿王華	xiu4 wang2 hua2	宿讀 xiù（宿世的宿照常讀 sù）
+伎樂	ji4 yue4	樂讀 yuè
+妓樂	ji4 yue4	樂讀 yuè
+目揵連	mu4 jian1 lian2	大目揵連，揵讀 jiān
+阿㝹樓馱	a1 nou4 lou2 tuo2	㝹 不在詞典裡
+薄拘羅	bo2 ju1 luo2	薄讀 bó
+貪著	tan1 zhuo2	著讀 zhuó
+染著	ran3 zhuo2	著讀 zhuó
+愛著	ai4 zhuo2	著讀 zhuó
+樂著	le4 zhuo2	著讀 zhuó
+執著	zhi2 zhuo2	著讀 zhuó

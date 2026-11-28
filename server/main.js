@@ -100,7 +100,7 @@ const ROUTES = {
   '/scene3d/monk-impostors.js': 'public/scene3d/monk-impostors.js',
   '/scene3d/monk-vat.js': 'public/scene3d/monk-vat.js', // 人物低模（#168）和它的资料
   ...Object.fromEntries(['monk-vat.bin', 'monk-uv.bin', 'monk-index.bin', 'monk-color.jpg', 'monk-impostor-atlas.png'].map((f) => [`/models/${f}`, `public/models/${f}`])),
-  '/scene3d/crowd.js': 'public/scene3d/crowd.js', '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js',
+  '/scene3d/crowd.js': 'public/scene3d/crowd.js', '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js', '/scene3d/height.js': 'public/scene3d/height.js', '/scene3d/relief.js': 'public/scene3d/relief.js',
   '/scene3d/effects.js': 'public/scene3d/effects.js',
   '/scene3d/paving.js': 'public/scene3d/paving.js',
   '/scene3d/effects-config.js': 'public/scene3d/effects-config.js',

@@ -168,6 +168,15 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
 fi
 node -v
 
+# 用不到的背景服务（维护者 #169，2026-11-28）：停掉并 disable，省约 60 MB 内存，照 #170 的比例一并算进去
+# - fwupd：韧体更新，云端虚拟机没有可更新的韧体
+# - snapd：snap 的管理程序。已装的 snap（例如 amazon-ssm-agent）有自己的 systemd 服务，照常跑；只是不再自动更新 snap
+# - multipathd：多路径存储，这台机器只有一颗 NVMe 磁盘
+# 新的机器上没有这个服务就跳过；可重复执行
+for u in fwupd.service fwupd-refresh.timer snapd.service snapd.socket multipathd.service multipathd.socket; do
+  if systemctl list-unit-files --no-legend "$u" 2>/dev/null | grep -q .; then systemctl disable --now "$u" >/dev/null 2>&1 || echo "停不掉 $u（不影响安装）" >&2; fi
+done
+
 # ---------- 3. 用户：jingshan 运行服务（不能登录），deploy 只能部署 ----------
 echo "==> 设置用户"
 id jingshan >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin jingshan
@@ -283,8 +292,11 @@ PrivateDevices=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-MemoryMax=600M
-LimitNOFILE=4096
+# 内存上限按机器内存的比例（维护者 2026-11-28）：909 MB 的机器上 50% ≈ 455 MB，接近公式"总量 − 系统 − Nginx − 100 MB"算出的 460 MB（#72 第十五次）；
+# 换成 2 GB、4 GB 的机器不用改这里，照 docs/loadtest.md 第十五次的量法再量，要调再调比例
+MemoryMax=50%
+# 每个连线一个文件描述符：不在这里替座位数（后台 seats）设上限（#72 第十五次：4096 只够约 4,000 人）
+LimitNOFILE=65536
 TimeoutStopSec=10
 
 [Install]
@@ -333,6 +345,10 @@ source_git archive --format=tar.gz "$RELEASE_COMMIT" | sudo -u deploy -H /usr/lo
 # ---------- 7. Nginx：网页 + WebSocket、限流、安全头、HTTPS ----------
 echo "==> 设置 Nginx"
 mkdir -p /var/www/certbot
+# 连线数：每个 WebSocket 访客在 Nginx 用两个连线（访客 → Nginx、Nginx → Node）。Ubuntu 默认 worker_connections 768，
+# 两个 worker 只撑得住约 740 人（#72 第十五次实测：1,000 人只进来 742 人）。调大，并把每个 worker 能开的文件数一起调大
+sed -i 's/^\(\s*\)worker_connections [0-9]*;/\1worker_connections 8192;/' /etc/nginx/nginx.conf
+grep -q '^worker_rlimit_nofile' /etc/nginx/nginx.conf || sed -i 's/^worker_processes \(.*\);/worker_processes \1;\nworker_rlimit_nofile 16384;/' /etc/nginx/nginx.conf
 cat > /etc/nginx/conf.d/jingshan-http.conf <<'EOF'
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
 limit_conn_zone $binary_remote_addr zone=js_conn:10m;

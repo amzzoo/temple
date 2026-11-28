@@ -8,7 +8,7 @@ import { posAt, regionAt, walkable } from '../shared/room.js';
 import { crowdLeft, crowdSpot, crowdBudget, cellOf } from '../shared/crowd.js';
 import { monkGeometry } from './people.js';
 
-export function createCrowd(scene, S) {
+export function createCrowd(scene, S, relief = () => ({ key: '', at: () => 0 })) {
   const geo = monkGeometry(false, 0), mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.82 });
   let cap = 0, mesh = null;
   const grow = (n) => {
@@ -34,6 +34,7 @@ export function createCrowd(scene, S) {
   }
   const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), rot = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), one = new THREE.Vector3(1, 1, 1);
   let drawnCount = 0;
+  const ground = (x, z) => relief().at(x, z); // 地势起伏（#73）：站在地面上
   // 排列只在变了的时候重算（#158 评审：每帧重算 800 个实例在服务器的一个核上要 0.84 毫秒，低端手机慢几倍）：
   // 格子（S.crowd 换了或 v 变了）、格子大小、能画几个、单独画的人各在哪一格，有一样变了才重排；平常每帧只动在礼拜、鞠躬的那几个
   let sig = null, crowdObj = null, actingIdx = [];
@@ -45,7 +46,7 @@ export function createCrowd(scene, S) {
       for (let i = 0; i < cnt; i++) {
         const q = spot(cx, cz, i, s); if (!q) continue;
         if (i < acting) actingIdx.push([k, q, cx * 1.3 + cz * 0.7]);
-        eul.set(0, q.yaw, 0); rot.setFromEuler(eul); pos.set(q.x, 0, q.z);
+        eul.set(0, q.yaw, 0); rot.setFromEuler(eul); pos.set(q.x, ground(q.x, q.z), q.z);
         mesh.setMatrixAt(k++, m4.compose(pos, rot, one));
       }
     }
@@ -67,12 +68,12 @@ export function createCrowd(scene, S) {
         drawn.push(q); const [cx, cz] = cellOf(q.x, q.z, s); dk += cx + ',' + cz + ';';
       }
       const budget = crowdBudget(S.count, S.rc, drawn.length); // 不超过此刻的真实人数（#158）
-      const next = `${S.crowd.v | 0}|${s}|${budget}|${dk}`;
+      const next = `${S.crowd.v | 0}|${s}|${budget}|${relief().key}|${dk}`; // 地势起伏改了也重排（#73）
       if (crowdObj !== S.crowd || sig !== next) { crowdObj = S.crowd; sig = next; layout(crowdLeft(cells, drawn, s, budget), s); }
       if (!actingIdx.length) return;
       for (const [k, q, ph] of actingIdx) {
         const tilt = 0.55 * (0.5 - 0.5 * Math.cos(pnow / 700 + ph)); // 礼拜、鞠躬：慢慢前倾
-        eul.set(tilt, q.yaw, 0); rot.setFromEuler(eul); pos.set(q.x, 0, q.z);
+        eul.set(tilt, q.yaw, 0); rot.setFromEuler(eul); pos.set(q.x, ground(q.x, q.z), q.z);
         mesh.setMatrixAt(k, m4.compose(pos, rot, one));
       }
       mesh.instanceMatrix.needsUpdate = true;

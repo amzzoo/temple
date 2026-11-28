@@ -112,6 +112,7 @@ test('people.js：低模好了，替身看不见但照旧选得到；关掉低�
   const m = new THREE.Mesh(); m.rotation.order = 'YXZ'; m.position.set(1, -0.3, 2); m.rotation.set(1, 0.5, 0);
   const e = vatMatrix(m, null, { type: 'worship' }).elements;
   assert.ok(Math.abs(e[13]) < 1e-9, '不往下低'); assert.ok(Math.abs(e[5] - 1) < 1e-9, '不前倾'); assert.ok(Math.abs(e[12] - 1) < 1e-9 && Math.abs(e[14] - 2) < 1e-9);
+  assert.ok(Math.abs(vatMatrix(m, null, { type: 'worship' }, undefined, 0.4).elements[13] - 0.4) < 1e-9, '地势起伏（#73）：礼拜时站在脚下地面的高度，不是 0');
   const b = vatMatrix(m, null, { type: 'bow' }).elements;
   assert.ok(Math.abs(b[13] + 0.3) < 1e-9 && Math.abs(b[5] - Math.cos(1)) < 1e-9, '鞠躬照替身的姿势');
 });
