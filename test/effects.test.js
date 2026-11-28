@@ -212,6 +212,25 @@ test('石板不遮住人物脚下光圈，有材质 UV，关闭时释放独有�
  let disposed=false;g.addEventListener('dispose',()=>disposed=true);paving.configure({on:false,size:1});assert.equal(scene.children.length,0);assert.equal(disposed,true);paving.dispose();mat.dispose();
 });
 
+test('石板沿坡面整体转动，路面保持刚性，石板使用独立 UV',()=>{
+ const scene=new THREE.Scene(),material=new THREE.MeshLambertMaterial();
+ const heightAt=(x,z)=>.04*x+.02*z;
+ const paving=createPaving(scene,WORLD,material,{on:true,size:1},heightAt);
+ const {position,normal,uv}=scene.children[0].geometry.attributes;
+ let topVertices=0,offsetUV=false;
+ for(let i=0;i<position.count;i++){
+  if(normal.getY(i)<.99)continue;
+  const x=position.getX(i),z=position.getZ(i),offset=position.getY(i)-heightAt(x,z);
+  assert.ok(Math.abs(normal.getX(i)/normal.getY(i)+.04)<1e-5);
+  assert.ok(Math.abs(normal.getZ(i)/normal.getY(i)+.02)<1e-5);
+  assert.ok(offset>=.0139&&offset<=.0211);
+  offsetUV||=Math.abs(uv.getX(i)-x)>.1;
+  topVertices++;
+ }
+ assert.ok(topVertices>0&&offsetUV);
+ paving.dispose();material.dispose();
+});
+
 test('地面防重复（#74）：替换点在 three 的原始着色器里都还在；开关只改 uniform；照片和程序地面用同一份材质', async () => {
   const {patchTiling,tilingUniforms,configureTiling,FAR_RATIO}=await import('../public/scene3d/ground-tiling.js');
   const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader,uniforms:{}};
