@@ -1,5 +1,5 @@
 // 静山寺 · 人物低模（#168：维护者决定默认用 Tripo 1000 Mesh，1,818 个三角形；GPU 顶点动画 VAT + Instancing）
-// - 资源在 public/models/（README 有格式和授权）。动作照 V6 原型烘好的四段：待机、行走、礼拜、静坐。
+// - 资源在 public/models/（README 有格式和授权）。使用 V6 原型烘好的待机、行走和礼拜；静坐由旧程序模型绘制。
 // - 只是画法：画谁、在哪里、做什么动作，照旧由 people.js 决定（只画服务器确认过的人；看不到大家时不画别人，诚实原则 2）。
 //   people.js 的每个人还留着原来的模型当"替身"（看不见，但选人、名牌、姿势都照旧用它），这里每帧照替身的位置、朝向、姿势画出来。
 // - 近景保留正式站的雾及投影，人物表面用 V6 的柔光，与远景的烘焙图集相配。
@@ -9,20 +9,21 @@ import {patchMonkFade} from './monk-lod.js';
 
 export const VAT = Object.freeze({ width: 1024, rows: 258, verts: 1189, tris: 1818, scale: 1.3 });
 // [起始帧, 帧数, 一圈多少毫秒]
-export const CLIPS = Object.freeze({ idle: [0, 16, 6041.6665], walk: [16, 24, 2375], worship: [40, 34, 5000], sit: [74, 12, 2400] });
+export const CLIPS = Object.freeze({ idle: [0, 16, 6041.6665], walk: [16, 24, 2375], worship: [40, 34, 5000] });
 export const FILES = Object.freeze({ vat: '/models/monk-vat.bin', uv: '/models/monk-uv.bin', index: '/models/monk-index.bin', color: '/models/monk-color.jpg' });
 export const BYTES = Object.freeze({ vat: VAT.width * VAT.rows * 8, uv: VAT.verts * 8, index: VAT.tris * 6 });
 
 // 每个人这一刻用哪一段、在第几帧（纯函数，测试直接用）。回传 [起始帧, 帧数, 帧的位置 0..帧数)
 // - 礼拜（worship）：从服务器的 t0 开始播一次，长度照规则表的 dur（后进来的人从正确的进度开始）
-// - 静坐、行走、待机：循环；phase 0..1 让大家不同步
+// - 静坐返回 null，停用正式资源里歪斜的 Sit A。行走和待机循环；phase 0..1 让大家不同步。
 export function vatClip(p, pnow, moving, phase = 0) {
   const a = p.anim;
   if (a && a.type === 'worship' && a.dur > 0) {
     const k = (pnow - a.t0) / a.dur;
     if (k >= 0 && k < 1) { const [s, n] = CLIPS.worship; return [s, n, k * n]; }
   }
-  const [s, n, ms] = p.sitting ? CLIPS.sit : moving ? CLIPS.walk : CLIPS.idle;
+  if (p.sitting) return null;
+  const [s, n, ms] = moving ? CLIPS.walk : CLIPS.idle;
   const f = (((pnow / ms + phase) % 1) + 1) % 1;
   return [s, n, f * n];
 }
