@@ -270,8 +270,9 @@ test('上香、敲钟、点灯：要走到物件旁边，由服务器检查距�
   room.move(b.id, path[0].x, path[0].z);
   clock.t += 200;
   assert.equal(room.act(b.id, 'incense').reply[0].reason, 'far');
-  // 在原地就能做的动作不检查距离
-  for (const g of ['worship', 'gassho', 'muyu']) assert.equal(room.act(b.id, g).events[0]?.a, g);
+  // 礼拜不检查距离，先停下来再做。在原地就能合掌或敲木鱼。
+  assert.deepEqual(room.act(b.id, 'worship').events.map((ev) => ev.a), ['move', 'worship']);
+  for (const g of ['gassho', 'muyu']) assert.equal(room.act(b.id, g).events[0]?.a, g);
 });
 
 test('鞠躬：离对方超过 reach 米，服务器回 far；走到旁边就可以', () => {
