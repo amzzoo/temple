@@ -16,7 +16,8 @@
 //   名单满了就不再 pin，这时被鞠躬的人照样收到鞠躬（只是名单上没有对方，画面不画弧线）。
 const EMPTY = new Set();
 const bbox = (poly) => [Math.min(...poly.map((p) => p[0])), Math.max(...poly.map((p) => p[0])), Math.min(...poly.map((p) => p[1])), Math.max(...poly.map((p) => p[1]))];
-const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
+// 不用解构（[a, b] = …）：index() 每个人、每个区域都可能走到这里（#72，和 shared/room.js 同一个原因）
+const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const pi = poly[i], pj = poly[j], xi = pi[0], zi = pi[1], xj = pj[0], zj = pj[1]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 // 格子的键用数字（比字串 "x,z" 快）：地图在 ±32,000 格以内
 const cellKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 // 一格：里面的人（id）和他们的座标、区域（-1 = 外面），四个阵列对齐；只有前 n 个有效（后面是上一次留下的，不读）
@@ -93,8 +94,8 @@ export class Interest {
       for (const [id, p] of positions) {
         let r = -1, d = -1;
         for (let i = 0; i < this.regions.length; i++) {
-          const R = this.regions[i], [x0, x1, z0, z1] = R.box;
-          if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) { r = i; if (!counted || counted(id)) { counts[R.id]++; this.cn.add(id); } }
+          const R = this.regions[i], b = R.box;
+          if (r < 0 && p.x >= b[0] && p.x <= b[1] && p.z >= b[2] && p.z <= b[3] && inPoly(p.x, p.z, R.poly)) { r = i; if (!counted || counted(id)) { counts[R.id]++; this.cn.add(id); } }
           if (d < 0 && R.door && (p.x - R.door.x) ** 2 + (p.z - R.door.z) ** 2 <= D2) d = i;
         }
         this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d);
@@ -134,8 +135,8 @@ export class Interest {
     this.cn.delete(id); this.atDoor.delete(id);
     let r = -1, d = -1; const D2 = this.doorM ** 2;
     for (let i = 0; i < this.regions.length; i++) {
-      const R = this.regions[i], [x0, x1, z0, z1] = R.box;
-      if (r < 0 && p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(p.x, p.z, R.poly)) r = i;
+      const R = this.regions[i], b = R.box;
+      if (r < 0 && p.x >= b[0] && p.x <= b[1] && p.z >= b[2] && p.z <= b[3] && inPoly(p.x, p.z, R.poly)) r = i;
       if (d < 0 && R.door && (p.x - R.door.x) ** 2 + (p.z - R.door.z) ** 2 <= D2) d = i;
     }
     this.rg.set(id, r); if (d >= 0) this.atDoor.set(id, d); cell.r[at] = r;
