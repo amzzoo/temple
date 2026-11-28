@@ -543,6 +543,14 @@ cat >> /etc/nginx/conf.d/jingshan-http.conf <<EOF
 proxy_cache_path /var/cache/nginx/jingshan-watch levels=1 keys_zone=js_watch:1m max_size=10m inactive=1m use_temp_path=off;
 limit_req_zone \$binary_remote_addr zone=js_watch_req:10m rate=${WATCH_REQ_RATE}r/s;
 limit_req_zone \$binary_remote_addr zone=js_lease_req:10m rate=${LEASE_REQ_RATE}r/s;
+# 普通观礼的两个路径对 Node 用 keepalive：不然每个请求（主要是候补租约的续约）都开一条新的 TCP 连线。
+# 第二十三次：开发机上同样的租约量，Node CPU 22% → 15–16%、Nginx 25% → 22%（docs/loadtest.md）。
+# keepalive_timeout 要比 Node 的 keepAliveTimeout（默认 5 秒）短：Node 先关掉闲着的连线时 Nginx 正好拿来送 POST 会变成 502（POST 不重试）
+upstream jingshan_watch {
+    server 127.0.0.1:3000;
+    keepalive 32;
+    keepalive_timeout 4s;
+}
 EOF
 
 if [ -n "$CLOUDFLARE" ]; then install -m 644 "$ngx_tmp/candidate" /etc/nginx/conf.d/jingshan-cloudflare.conf
@@ -579,7 +587,9 @@ WATCH_LOCATIONS="
     location = /watch.json {
         limit_req_status 429;
         limit_req zone=js_watch_req burst=$WATCH_REQ_BURST nodelay;
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://jingshan_watch;
+        proxy_http_version 1.1;
+        proxy_set_header Connection \"\";
         proxy_set_header Host \$host;
         proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_cache js_watch;
@@ -593,7 +603,9 @@ WATCH_LOCATIONS="
         limit_req_status 429;
         limit_req zone=js_lease_req burst=$LEASE_REQ_BURST nodelay;
         client_max_body_size 1k;
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://jingshan_watch;
+        proxy_http_version 1.1;
+        proxy_set_header Connection \"\";
         proxy_set_header Host \$host;
         proxy_set_header Origin \$http_origin;
         proxy_set_header X-Forwarded-For \$remote_addr;
