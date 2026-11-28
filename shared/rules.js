@@ -82,7 +82,7 @@ export const MSG_BURST = 20;        // 最多攒这么多
 export const JOIN_RATE = 100;
 // 观礼（#116、#12，ARCHITECTURE 8.3）：寺里满了，访客可以选"观礼"进来：没有自己的小人、不算人数。
 // 看得到山门（WORLD.spawn）附近最近的 n 个真实的人（只有位置和状态，像名单外的远处），每 ms 重算一次，所有观礼的人共用一份
-export const WATCH = { n: 120, ms: 2000, holdMs: 20_000 }; // holdMs：轮到观礼的人入寺时，座位替他留多久（#116 维护者决定 A：先来先得）
+export const WATCH = { n: 120, ms: 2000, holdMs: 20_000, httpMs: 5000 }; // holdMs：轮到观礼的人入寺时，座位替他留多久（#116 维护者决定 A：先来先得）
 // 远处人群概况（#116 第 3 项）：殿、讲堂以外的真人按 cell 米的格子数，每 ms 毫秒发一次有变化的格子（后台设定 crowd.ms / crowd.cell，0 = 关掉）
 // 远处人群 10 秒（#72 第十三次：人人都在走时 2 秒一次每人多 2.1 KB/s，10 秒多 0.5 KB/s；维护者：延迟十几秒也可以，性能优先）
 export const CROWD = { ms: 10_000, cell: 2 };

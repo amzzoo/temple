@@ -715,6 +715,40 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
   } finally { port = keep; await a2.stop(); }
 });
 
+test('普通观礼的共享快照（#200 第 4 部分）：GET /watch.json 大家同一份；只有真实的人和人数、没有个人的东西；gzip、ETag / 304', async () => {
+  const dir = tmp('js-shared-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_HTTP_MS: '200' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const get = (h = {}) => new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: '/watch.json', headers: h }, (r) => { const b = []; r.on('data', (d) => b.push(d)); r.on('end', () => res({ status: r.statusCode, headers: r.headers, body: Buffer.concat(b) })); }).on('error', rej));
+    let r = await get();
+    assert.equal(r.status, 200); assert.match(r.headers['content-type'], /json/); assert.match(r.headers['cache-control'], /public/);
+    let j = JSON.parse(r.body);
+    assert.equal(j.v, PROTOCOL); assert.equal(j.count, 0); assert.equal(j.free, 1); assert.deepEqual(j.people, []);
+    const a = client(); all.push(a); const sa = await a.next((m) => m.t === 'snapshot');
+    await sleep(300);
+    r = await get({ 'accept-encoding': 'gzip' });
+    assert.equal(r.headers['content-encoding'], 'gzip');
+    j = JSON.parse(zlib.gunzipSync(r.body));
+    assert.equal(j.count, 1); assert.equal(j.free, 0); assert.equal(j.wait, 0);
+    assert.deepEqual(j.people.map((p) => [p.id, p.l]), [[sa.you, 1]], '真实的人，带 l:1');
+    assert.equal(j.people[0].act, undefined, '不带动作');
+    const text = JSON.stringify(j);
+    for (const k of ['token', 'you', 'pos', 'hold']) assert.ok(!text.includes(`"${k}"`), `没有个人的东西：${k}`);
+    assert.ok(Date.now() - j.t < 2000 && j.every === 200, '带生成时间和周期');
+    const same = await get({ 'if-none-match': r.headers.etag });
+    assert.equal(same.status, 304, '没变就 304');
+    await sleep(500);
+    const later = JSON.parse((await get()).body);
+    assert.ok(later.seq > j.seq, '照 watch.httpMs 更新');
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
 // 原样的 WebSocket 连线：握手、送一个 hello，之后不读也不回 close（不回应的客户端）。回传 socket 被服务器断掉花了几毫秒
 function silentWs(p, hello) {
   return new Promise((resolve, reject) => {
