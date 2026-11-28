@@ -364,6 +364,36 @@ test('名单外的远处一圈（#137）：join 带 l = 1，看不到他的动�
   }
 });
 
+test('名单外的人 join 不带进行中的动作（#72 第十九次）：远处本来就不送动作，带了只会让紧凑记录变成 JSON', async () => {
+  // 近处 1 人、远处排到第 2 名：a 看得到 b（近处）、d（远处），c 第 3 名看不到。c 合掌中，把 d 移走，c 就照 join 进到 a 的远处
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-farjoin-'), NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '2', NEAR_FAR_MS: '100', NEAR_DIST_MAX: '0', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const a = client(), b = client(), c = client(), d = client(); all.push(a, b, c, d);
+    const [sa, sb, sc, sd] = await Promise.all([a, b, c, d].map((x) => x.next((m) => m.t === 'snapshot')));
+    const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
+    place(sa.you, 0, 10); place(sb.you, 1, 10); place(sd.you, 2, 10); place(sc.you, 4, 10);
+    await sleep(500);
+    const seen = (id) => a.msgs.some((m) => m.t === 'ev' && m.a === 'join' && m.p.id === id) || sa.people.some((p) => p.id === id);
+    const left = (id) => a.msgs.some((m) => m.t === 'ev' && m.a === 'leave' && m.id === id);
+    assert.ok(!seen(sc.you) || left(sc.you), 'c 一开始看不到');
+    c.send({ t: 'do', a: 'gassho' });
+    await c.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sc.you);
+    assert.ok(s.room.pub(s.room.people.get(sc.you)).act, 'c 正在合掌（服务器的 pub 带 act）');
+    const n0 = a.msgs.length;
+    place(sd.you, 30, 10); // d 走远：c 变成第 2 名
+    const j = await a.next((m) => m.t === 'ev' && m.a === 'join' && m.p.id === sc.you && a.msgs.indexOf(m) >= n0, 2000);
+    assert.equal(j.l, 1, 'c 进到远处那一层');
+    assert.equal(j.p.act, undefined, '远处的 join 不带进行中的动作');
+    assert.deepEqual([j.p.x, j.p.z], [4, 10], '位置照样带');
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
 test('广播风暴：狂发消息的连接被断开，旁观者几乎收不到', async () => {
   const atk = client(), watcher = client();
   await atk.next((m) => m.t === 'snapshot'); await watcher.next((m) => m.t === 'snapshot');
