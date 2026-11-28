@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { start, ipKey, safeSend, BUFFER_LIMIT, isPrivate, trusted } from '../server/main.js';
+import { start, ipKey, safeSend, BUFFER_LIMIT, isPrivate, trusted, listenBacklog } from '../server/main.js';
 import { PROTOCOL, WORLD, setWorld, SEATS } from '../shared/rules.js';
 import { walkable, clearPath } from '../shared/room.js';
 import { COURTS } from '../shared/world.js';
@@ -495,6 +495,12 @@ test('慢连接：缓冲超过上限就断开（防止内存被撑爆），并�
   const ok = { readyState: WebSocket.OPEN, bufferedAmount: 0, send() {} };
   assert.equal(safeSend(ok, '静山', m), true);
   assert.equal(out, 6); // 按 UTF-8 字节计算
+});
+
+test('listen backlog 照 LISTEN_BACKLOG（#200）：正整数才用，不然是 Node 的默认 511，不加人为上限', () => {
+  assert.equal(listenBacklog({ LISTEN_BACKLOG: '16384' }), 16384);
+  assert.equal(listenBacklog({ LISTEN_BACKLOG: '200000' }), 200000);
+  for (const v of [undefined, '', '0', '-5', '1.5', 'abc']) assert.equal(listenBacklog({ LISTEN_BACKLOG: v }), 511, String(v));
 });
 
 test('/health：事件循环延迟、每秒收发消息数、发出字节数、太慢被断开的连接数、连接数、内存、CPU', async () => {

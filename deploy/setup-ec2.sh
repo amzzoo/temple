@@ -10,6 +10,11 @@
 #   --cloudflare     域名开了 Cloudflare 代理（橙色云朵）时加上，才能看到访客的真实 IP
 #   --no-cloudflare  关闭 Cloudflare 代理配置
 #   --no-domain      暂时没有域名，只用 http://IP 访问（不安全，只适合测试）
+# 连线容量（#200；给了就存进 /etc/jingshan.env，之后不带参数照旧；系统已经比这高的不调低）：
+#   --nginx-connections N   每个 Nginx worker 的连线数（默认 32768）
+#   --nginx-nofile N        每个 Nginx worker 能开的文件数（默认 65536，要 ≥ 上一项）
+#   --listen-backlog N      Nginx、Node 的 listen backlog，和 somaxconn、tcp_max_syn_backlog（默认 16384）
+#   --port-range 低-高      本机连出去的临时端口范围（默认 10240-65535；只放宽，新的那一段有服务在听就不放宽）
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "请用 sudo 执行：sudo bash $0 $*"; exit 1; }
@@ -57,8 +62,15 @@ cf.add_argument('--cloudflare', dest='cf', action='store_true', default=None)
 cf.add_argument('--no-cloudflare', dest='cf', action='store_false')
 parser.add_argument('--email')
 parser.add_argument('--deploy-key')
+# 连线容量（#200）：给了就存进设定，之后不带参数也照这个值
+parser.add_argument('--nginx-connections')
+parser.add_argument('--nginx-nofile')
+parser.add_argument('--listen-backlog')
+parser.add_argument('--port-range')
 args = parser.parse_args(sys.argv[2:])
 meta = ('DOMAIN', 'EMAIL', 'CLOUDFLARE', 'NODOMAIN', 'DEPLOY_KEY')
+# 连线容量的默认值（#200，维护者 2026-11-28：底层不先挡掉正常访客，业务人数由后台决定）。1 GB 开发机实测见 docs/loadtest.md 第十五次的补充
+cap = {'NGINX_WORKER_CONNECTIONS': '32768', 'NGINX_RLIMIT_NOFILE': '65536', 'LISTEN_BACKLOG': '16384', 'LOCAL_PORT_RANGE': '10240-65535'}
 fixed = {'PORT': '3000', 'HOST': '127.0.0.1', 'DATA_DIR': '/var/lib/jingshan'}
 values, keep = {}, []
 
@@ -85,10 +97,10 @@ if p.exists() or p.is_symlink():
             v = raw
         else:
             fail(f'第 {n} 行含复杂引号、转义或续行，请先人工迁移')
-        if k in values and k in (*meta, *fixed, 'ALLOWED_ORIGINS'):
+        if k in values and k in (*meta, *cap, *fixed, 'ALLOWED_ORIGINS'):
             fail(f'{k} 重复定义，请先人工整理')
         values[k] = v
-        if k not in (*meta, 'ALLOWED_ORIGINS'):
+        if k not in (*meta, *cap, 'ALLOWED_ORIGINS'):
             keep.append(line)
 
 old_domain = values.get('DOMAIN', '')
@@ -120,6 +132,20 @@ if K:
     if not m:
         fail('公钥格式不合法')
     K = values['DEPLOY_KEY'] = m.group(1)  # 注释不是密钥的一部分，不写回授权行
+# 只做基本检查（是正整数、彼此的关系对），不加人为的上限（CLAUDE.md）
+for k, opt in zip(cap, (args.nginx_connections, args.nginx_nofile, args.listen_backlog, args.port_range)):
+    v = (opt if opt is not None else values.get(k, cap[k])).strip()
+    if k == 'LOCAL_PORT_RANGE':
+        m = re.fullmatch(r'(\d+)-(\d+)', v)
+        if not m or not 1024 <= int(m.group(1)) < int(m.group(2)) <= 65535:
+            fail(f'{k} 要是「低-高」，1024 ≤ 低 < 高 ≤ 65535')
+    elif not re.fullmatch(r'[1-9]\d{0,9}', v):
+        fail(f'{k} 要是正整数')
+    values[k] = v
+if int(values['NGINX_RLIMIT_NOFILE']) < int(values['NGINX_WORKER_CONNECTIONS']):
+    fail('NGINX_RLIMIT_NOFILE 要 ≥ NGINX_WORKER_CONNECTIONS（每个连线一个文件描述符）')
+for k in cap:
+    keep.append(f'{k}="{values[k]}"')
 for k, expected in fixed.items():
     if k in values and values[k] != expected:
         fail(f'{k} 与本安装脚本的固定配置冲突，请先人工处理')
@@ -146,13 +172,14 @@ try:
 finally:
     if os.path.exists(tmp):
         os.unlink(tmp)
-print(D, E, C, N, K, 'END', sep='\n')
+print(D, E, C, N, K, *(values[k] for k in cap), 'END', sep='\n')
 PY
 )
 mapfile -t setup_fields <<< "$setup_values"
-[ "${#setup_fields[@]}" -eq 6 ] && [ "${setup_fields[5]}" = END ] || { echo "安装设定读取失败" >&2; exit 1; }
+[ "${#setup_fields[@]}" -eq 10 ] && [ "${setup_fields[9]}" = END ] || { echo "安装设定读取失败" >&2; exit 1; }
 DOMAIN=${setup_fields[0]} EMAIL=${setup_fields[1]} CLOUDFLARE=${setup_fields[2]}
 NODOMAIN=${setup_fields[3]} DEPLOY_KEY=${setup_fields[4]}
+NGINX_CONNS=${setup_fields[5]} NGINX_NOFILE=${setup_fields[6]} BACKLOG=${setup_fields[7]} PORT_RANGE=${setup_fields[8]}
 unset setup_values setup_fields
 
 # ---------- 2. 软件：nginx、certbot、Node.js 22（用 NodeSource 的签名软件源） ----------
@@ -173,9 +200,56 @@ node -v
 # - snapd：snap 的管理程序。已装的 snap（例如 amazon-ssm-agent）有自己的 systemd 服务，照常跑；只是不再自动更新 snap
 # - multipathd：多路径存储，这台机器只有一颗 NVMe 磁盘
 # 新的机器上没有这个服务就跳过；可重复执行
+# fwupd.service 是 static unit，有程序经 D-Bus 叫它就会起来，disable 挡不住（2026-11-28 重跑 setup 后实测又起来了，#143），所以 mask；
+# 要恢复：sudo systemctl unmask fwupd.service
 for u in fwupd.service fwupd-refresh.timer snapd.service snapd.socket multipathd.service multipathd.socket; do
-  if systemctl list-unit-files --no-legend "$u" 2>/dev/null | grep -q .; then systemctl disable --now "$u" >/dev/null 2>&1 || echo "停不掉 $u（不影响安装）" >&2; fi
+  if systemctl list-unit-files --no-legend "$u" 2>/dev/null | grep -q .; then
+    if [ "$u" = fwupd.service ]; then how=mask; else how=disable; fi
+    systemctl "$how" --now "$u" >/dev/null 2>&1 || echo "停不掉 $u（不影响安装）" >&2
+  fi
 done
+
+# ---------- 2b. 系统的连线容量（#200，维护者 2026-11-28） ----------
+# 底层不先挡掉正常访客：同时在寺的人数由后台 seats 决定，这里只让系统接得住；防洪照旧在 Nginx（#187）和服务器里。
+# 只往上调：机器上已经比这里高的（例如维护者自己调过）照旧，不调低。
+echo "==> 系统连线容量"
+(
+  raise_to() { local cur; cur=$(sysctl -n "$1" 2>/dev/null) || return 1; if [ "$cur" -ge "$2" ] 2>/dev/null; then echo "$cur"; else echo "$2"; fi; }
+  nr_open_want=$(( NGINX_NOFILE > 1048576 ? NGINX_NOFILE : 1048576 ))
+  lines=()
+  for kv in "fs.file-max $nr_open_want" "fs.nr_open $nr_open_want" "net.core.somaxconn $BACKLOG" "net.ipv4.tcp_max_syn_backlog $BACKLOG"; do
+    set -- $kv
+    if v=$(raise_to "$1" "$2"); then lines+=("$1 = $v"); else echo "读不到 $1，跳过" >&2; fi
+  done
+  # 本机连出去的临时端口（Nginx → Node 每个 WebSocket 一个）：只放宽，而且新放进来的那一段不能有服务在听
+  if read -r plo phi < <(sysctl -n net.ipv4.ip_local_port_range 2>/dev/null); then
+    wlo=${PORT_RANGE%-*} whi=${PORT_RANGE#*-}
+    nlo=$(( wlo < plo ? wlo : plo )) nhi=$(( whi > phi ? whi : phi ))
+    clash=$(ss -Htuln 2>/dev/null | awk -v a="$nlo" -v b="$nhi" -v c="$plo" -v d="$phi" '{ n = $5; sub(/.*:/, "", n); n += 0; if (n >= a && n <= b && (n < c || n > d)) print n }' | sort -un | tr '\n' ' ') || clash='ss 量不到在听的端口' # 查不清楚就不放宽
+    if [ -n "$clash" ]; then
+      echo "临时端口范围不放宽：新的那一段有服务在听（$clash），照旧 $plo-$phi" >&2
+    else
+      lines+=("net.ipv4.ip_local_port_range = $nlo $nhi")
+    fi
+  fi
+  sysctl_conf=/etc/sysctl.d/60-jingshan.conf
+  sysctl_tmp=$(mktemp /etc/sysctl.d/.60-jingshan.XXXXXX)
+  trap 'rm -f -- "$sysctl_tmp"' EXIT
+  { echo '# deploy/setup-ec2.sh 产生（#200）：只往上调，不调低机器上已有的值。要改照 --listen-backlog / --port-range 重跑安装'; printf '%s\n' "${lines[@]}"; } > "$sysctl_tmp"
+  chmod 644 "$sysctl_tmp"
+  mv -fT -- "$sysctl_tmp" "$sysctl_conf"
+  sysctl -q -p "$sysctl_conf" || echo "有的内核参数没有套用（例如容器里不能改），不影响安装：$sysctl_conf" >&2
+  # 连线追踪（conntrack）开着就照实印出来，不在这里盲调（要照真实连线和内存量过再定）
+  [ -r /proc/sys/net/netfilter/nf_conntrack_max ] && echo "conntrack：上限 $(cat /proc/sys/net/netfilter/nf_conntrack_max)，现在 $(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null || echo ?)"
+  # Nginx 的文件数上限：机器上已经够高（Ubuntu 默认 524288）就不加；不够才加 drop-in，不调低
+  ngx_hard=$(systemctl show nginx -p LimitNOFILE --value 2>/dev/null || echo 0)
+  case $ngx_hard in infinity) ngx_hard=$NGINX_NOFILE ;; ''|*[!0-9]*) ngx_hard=0 ;; esac
+  if [ "$ngx_hard" -lt "$NGINX_NOFILE" ]; then
+    install -d -m 755 /etc/systemd/system/nginx.service.d
+    printf '[Service]\nLimitNOFILE=%s\n' "$NGINX_NOFILE" > /etc/systemd/system/nginx.service.d/60-jingshan-nofile.conf
+    systemctl daemon-reload
+  fi
+)
 
 # ---------- 3. 用户：jingshan 运行服务（不能登录），deploy 只能部署 ----------
 echo "==> 设置用户"
@@ -345,37 +419,45 @@ source_git archive --format=tar.gz "$RELEASE_COMMIT" | sudo -u deploy -H /usr/lo
 # ---------- 7. Nginx：网页 + WebSocket、限流、安全头、HTTPS ----------
 echo "==> 设置 Nginx"
 mkdir -p /var/www/certbot
-# 连线数：每个 WebSocket 访客在 Nginx 用两个连线（访客 → Nginx、Nginx → Node）。Ubuntu 默认 worker_connections 768，
-# 两个 worker 只撑得住约 740 人（#72 第十五次实测：1,000 人只进来 742 人）。调大，并把每个 worker 能开的文件数一起调大
-sed -i 's/^\(\s*\)worker_connections [0-9]*;/\1worker_connections 8192;/' /etc/nginx/nginx.conf
-grep -q '^worker_rlimit_nofile' /etc/nginx/nginx.conf || sed -i 's/^worker_processes \(.*\);/worker_processes \1;\nworker_rlimit_nofile 16384;/' /etc/nginx/nginx.conf
-cat > /etc/nginx/conf.d/jingshan-http.conf <<'EOF'
-map $http_upgrade $connection_upgrade { default upgrade; '' close; }
-limit_conn_zone $binary_remote_addr zone=js_conn:10m;
-# Static module/texture/model bursts must not share the page/API request budget.
-# Empty limit_req keys are not counted; both zones stay bounded.
-map $uri $js_asset {
-    default 0;
-    ~*\.(?:js|mjs|css|webp|png|jpe?g|gif|svg|ico|avif|woff2?|glb|gltf|bin|ktx2|wasm)$ 1;
+# 这一组设定一起换（#218）：先把要下载的都下载、验证好，再备份整组、写入、检查。
+# 中途失败（下载、写入、nginx -t、reload、申请证书）就整组恢复成原来的，不会留下一半新、一半旧（例如新的限流 zone 配旧的站点）。
+# （下面的 here-document 结尾必须顶格，所以这个子 shell 里不缩排）
+(
+ngx_files=(/etc/nginx/nginx.conf /etc/nginx/conf.d/jingshan-http.conf /etc/nginx/conf.d/jingshan-cloudflare.conf
+           /etc/nginx/sites-available/jingshan /etc/nginx/sites-enabled/jingshan /etc/nginx/sites-enabled/default)
+ngx_tmp=$(mktemp -d /etc/nginx/.jingshan-nginx.XXXXXX) # 不在 conf.d、sites-enabled 里，Nginx 不会读到
+ngx_changed=0
+ngx_saved() { printf '%s/saved%s' "$ngx_tmp" "$(printf %s "$1" | tr / _)"; }
+ngx_finish() {
+  local rc=$? f ok=1
+  trap - EXIT
+  trap '' HUP INT TERM
+  if [ "$ngx_changed" = 1 ]; then
+    for f in "${ngx_files[@]}"; do
+      rm -f -- "$f" || ok=0
+      if [ -e "$(ngx_saved "$f")" ] || [ -L "$(ngx_saved "$f")" ]; then cp -a -- "$(ngx_saved "$f")" "$f" || ok=0; fi
+    done
+    if [ "$ok" = 1 ] && nginx -t >/dev/null 2>&1 && systemctl reload nginx; then
+      echo 'Nginx 设定没有换成功：整组已恢复成原来的，并重新加载。' >&2
+    else
+      echo "Nginx 设定恢复不完整，或恢复后检查、reload 失败；备份留在 $ngx_tmp，请人工检查。" >&2
+      exit 1
+    fi
+    rc=1
+  fi
+  rm -rf -- "$ngx_tmp"
+  exit "$rc"
 }
-map $js_asset $js_dynamic_key { 0 $binary_remote_addr; 1 ""; }
-map $js_asset $js_asset_key { 0 ""; 1 $binary_remote_addr; }
-limit_req_zone $js_dynamic_key zone=js_dynamic:10m rate=10r/s;
-limit_req_zone $js_asset_key zone=js_asset:10m rate=100r/s;
-EOF
+trap ngx_finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# 先下载：Cloudflare 两份官方列表都下载并验证成功，才开始改设定
 if [ -n "$CLOUDFLARE" ]; then
-  # 两份官方列表都下载并验证成功后，才替换现有的 real-IP 信任配置。
-  (
-    set -euo pipefail
-    cf_conf=/etc/nginx/conf.d/jingshan-cloudflare.conf
-    cf_tmp=$(mktemp -d /etc/nginx/conf.d/.jingshan-cf.XXXXXX)
-    trap 'rm -rf -- "$cf_tmp"' EXIT
-    trap 'exit 129' HUP
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
-    curl -fsS --connect-timeout 5 --max-time 20 --max-filesize 65536 https://www.cloudflare.com/ips-v4 -o "$cf_tmp/v4"
-    curl -fsS --connect-timeout 5 --max-time 20 --max-filesize 65536 https://www.cloudflare.com/ips-v6 -o "$cf_tmp/v6"
-    python3 - "$cf_tmp" <<'PY'
+  curl -fsS --connect-timeout 5 --max-time 20 --max-filesize 65536 https://www.cloudflare.com/ips-v4 -o "$ngx_tmp/v4"
+  curl -fsS --connect-timeout 5 --max-time 20 --max-filesize 65536 https://www.cloudflare.com/ips-v6 -o "$ngx_tmp/v6"
+  python3 - "$ngx_tmp" <<'PY'
 import ipaddress
 import sys
 from pathlib import Path
@@ -411,9 +493,42 @@ with (root / 'candidate').open('w', encoding='ascii') as out:
         out.write(f'set_real_ip_from {net};\n')
     out.write('real_ip_header CF-Connecting-IP;\n')
 PY
-    chmod 644 "$cf_tmp/candidate"
-    mv -fT "$cf_tmp/candidate" "$cf_conf"
-  )
+  chmod 644 "$ngx_tmp/candidate"
+fi
+
+# 备份整组（原来没有的就不留，恢复时照样删掉）
+for f in "${ngx_files[@]}"; do
+  if [ -e "$f" ] || [ -L "$f" ]; then cp -a -- "$f" "$(ngx_saved "$f")"; fi
+done
+ngx_changed=1
+
+# 连线数：每个 WebSocket 访客在 Nginx 用两个连线（访客 → Nginx、Nginx → Node）。Ubuntu 默认 worker_connections 768，
+# 两个 worker 只撑得住约 740 人（#72 第十五次）。默认 32768（#200）：1 GB 开发机实测每个 worker 多约 10 MB（预先配置，docs/loadtest.md 第十五次的补充）。
+# 每个 worker 能开的文件数一起调；已经有这一行也照新的值改（原来只在没有时才加，改不了）
+sed -i "s/^\(\s*\)worker_connections [0-9]*;/\1worker_connections $NGINX_CONNS;/" /etc/nginx/nginx.conf
+if grep -q '^\s*worker_rlimit_nofile' /etc/nginx/nginx.conf; then
+  sed -i "s/^\(\s*\)worker_rlimit_nofile [0-9]*;/\1worker_rlimit_nofile $NGINX_NOFILE;/" /etc/nginx/nginx.conf
+else
+  sed -i "s/^worker_processes \(.*\);/worker_processes \1;\nworker_rlimit_nofile $NGINX_NOFILE;/" /etc/nginx/nginx.conf
+fi
+grep -Eq "^\s*worker_connections $NGINX_CONNS;" /etc/nginx/nginx.conf && grep -Eq "^\s*worker_rlimit_nofile $NGINX_NOFILE;" /etc/nginx/nginx.conf ||
+  { echo 'nginx.conf 的 worker_connections / worker_rlimit_nofile 没有改到（格式和预期不同），请人工检查' >&2; exit 1; }
+cat > /etc/nginx/conf.d/jingshan-http.conf <<'EOF'
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+limit_conn_zone $binary_remote_addr zone=js_conn:10m;
+# Static module/texture/model bursts must not share the page/API request budget.
+# Empty limit_req keys are not counted; both zones stay bounded.
+map $uri $js_asset {
+    default 0;
+    ~*\.(?:js|mjs|css|webp|png|jpe?g|gif|svg|ico|avif|woff2?|glb|gltf|bin|ktx2|wasm)$ 1;
+}
+map $js_asset $js_dynamic_key { 0 $binary_remote_addr; 1 ""; }
+map $js_asset $js_asset_key { 0 ""; 1 $binary_remote_addr; }
+limit_req_zone $js_dynamic_key zone=js_dynamic:10m rate=10r/s;
+limit_req_zone $js_asset_key zone=js_asset:10m rate=100r/s;
+EOF
+
+if [ -n "$CLOUDFLARE" ]; then install -m 644 "$ngx_tmp/candidate" /etc/nginx/conf.d/jingshan-cloudflare.conf
 else rm -f /etc/nginx/conf.d/jingshan-cloudflare.conf; fi
 
 LOCATIONS='
@@ -441,21 +556,22 @@ LOCATIONS='
     gzip on;
     gzip_types text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json;'
 
+# backlog：还没 accept 的连线最多排几个（同时重连、开门时用；Linux 默认 511）。和 net.core.somaxconn 一起调（上面 2b）
 write_site() { # $1 = 是否已有证书
   if [ -z "$DOMAIN" ]; then
-    printf 'server {\n    listen 80 default_server;\n    listen [::]:80 default_server;\n    server_name _;%s\n}\n' "$LOCATIONS" > /etc/nginx/sites-available/jingshan
+    printf 'server {\n    listen 80 default_server backlog=%s;\n    listen [::]:80 default_server backlog=%s;\n    server_name _;%s\n}\n' "$BACKLOG" "$BACKLOG" "$LOCATIONS" > /etc/nginx/sites-available/jingshan
   elif [ "$1" = yes ]; then
     cat > /etc/nginx/sites-available/jingshan <<EOF
 server {
-    listen 80;
-    listen [::]:80;
+    listen 80 backlog=$BACKLOG;
+    listen [::]:80 backlog=$BACKLOG;
     server_name $DOMAIN;
     location /.well-known/acme-challenge/ { root /var/www/certbot; }
     location / { return 301 https://\$host\$request_uri; }
 }
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl http2 backlog=$BACKLOG;
+    listen [::]:443 ssl http2 backlog=$BACKLOG;
     server_name $DOMAIN;
     ssl_certificate /etc/letsencrypt/live/$DOMAIN/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$DOMAIN/privkey.pem;
@@ -466,8 +582,8 @@ EOF
   else
     cat > /etc/nginx/sites-available/jingshan <<EOF
 server {
-    listen 80;
-    listen [::]:80;
+    listen 80 backlog=$BACKLOG;
+    listen [::]:80 backlog=$BACKLOG;
     server_name $DOMAIN;
     location /.well-known/acme-challenge/ { root /var/www/certbot; }
     location / { return 503; }
@@ -476,7 +592,8 @@ EOF
   fi
   ln -sf /etc/nginx/sites-available/jingshan /etc/nginx/sites-enabled/jingshan
   rm -f /etc/nginx/sites-enabled/default
-  nginx -t && systemctl reload nginx
+  nginx -t
+  systemctl reload nginx
 }
 
 if [ -n "$DOMAIN" ]; then
@@ -489,6 +606,8 @@ if [ -n "$DOMAIN" ]; then
 else
   write_site no
 fi
+ngx_changed=0
+)
 
 # 检查真正的 Nginx 入口，不只检查 Node 的 /health。
 # 本机回环保留 Host/SNI 和证书校验，不依赖公网 DNS 或 Cloudflare。
@@ -537,7 +656,7 @@ IP=$(curl -fsS --max-time 3 https://checkip.amazonaws.com || echo "你的公网I
     sha256sum -- "$SRC/deploy/setup-ec2.sh" | awk '{print $1, "setup"}'
     for file in /etc/systemd/system/jingshan.service /etc/nginx/nginx.conf \
         /etc/nginx/conf.d/jingshan-http.conf /etc/nginx/sites-available/jingshan \
-        /etc/ssh/sshd_config.d/50-jingshan.conf /etc/nginx/conf.d/jingshan-cloudflare.conf; do
+        /etc/ssh/sshd_config.d/50-jingshan.conf /etc/nginx/conf.d/jingshan-cloudflare.conf /etc/sysctl.d/60-jingshan.conf; do
       if [ "$file" = /etc/nginx/conf.d/jingshan-cloudflare.conf ] && [ ! -e "$file" ] && [ ! -L "$file" ]; then
         printf 'absent %s\n' "$file"
       else

@@ -41,6 +41,9 @@ export function ipKey(ip) {
 
 // metrics（可选）：计数发出的消息、字节数和因为太慢被断开的连接。n：这一帧合并了几条消息（发送队列，#72）
 // data：文字（bye）或 shared/wire.js 的二进制消息
+// listen backlog（#200）：LISTEN_BACKLOG 是正整数就用它，不然是 Node 的默认 511（不加人为上限，内核照 somaxconn 截）
+export const listenBacklog = (env) => { const n = Number(env.LISTEN_BACKLOG); return Number.isInteger(n) && n > 0 ? n : 511; };
+
 export function safeSend(ws, data, metrics, n = 1) {
   if (ws.readyState !== WebSocket.OPEN) return false;
   if (ws.bufferedAmount > BUFFER_LIMIT) { ws.terminate(); metrics?.slow(); return false; }
@@ -694,7 +697,8 @@ export function start(opts = {}) {
     onSaved: () => opts.onSettingsSaved?.(),
   });
 
-  server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
+  // backlog：还没 accept 的连线最多排几个（同时重连、开门时）。安装脚本照 LISTEN_BACKLOG 设，和 Nginx、somaxconn 一样（#200）；没设是 Node 的默认 511
+  server.listen({ port: PORT, host: HOST, backlog: listenBacklog(env) }, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
   return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, applySettings, outerMoved }; // admin / cfg / dataDir / interest / applySettings / outerMoved：测试用
 }
 
