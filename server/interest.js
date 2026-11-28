@@ -201,7 +201,13 @@ export class Interest {
         if (take - 1 <= j) hi = j; else if (take - 1 >= i) lo = i; else break;
       }
     }
-    idx.subarray(0, take).sort((a, b) => d2[a] - d2[b]);
+    // 只排这 take 个（几十到一百多个）：插入排序，稳定（和原来的 TypedArray sort 一样，距离一样的照原来的顺序）。
+    // 不用 idx.subarray(0, take).sort(比较函数)：V8 每次把它复制成暂存的阵列来排，是名单重算分配最多的一行（#72 第二十次之后量的）
+    for (let i = 1; i < take; i++) {
+      const x = idx[i], dx = d2[x]; let j = i - 1;
+      while (j >= 0 && d2[idx[j]] > dx) { idx[j + 1] = idx[j]; j--; }
+      idx[j + 1] = x;
+    }
     if (this._nd.length < take) { this._nd = new Float64Array(Math.max(take, this._nd.length * 2)); }
     for (let i = 0; i < take; i++) { const j = idx[i]; this._nid[i] = this._ids[j]; this._nd[i] = Math.sqrt(d2[j]); }
     return take;
