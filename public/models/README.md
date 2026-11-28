@@ -1,8 +1,8 @@
 # 人物低模（#168）
 
 Q 版僧人，Tripo 1000 Mesh：1,189 个顶点、1,818 个三角形、单网格单材质。动作烘成 GPU 顶点动画（VAT）。
-从实验原型 V6 原样取出（`experiment/78-hybrid-rendering`，`experiments/temple-prototype/monk-v6-archive`，commit `42efe354`，
-拼回的 HTML SHA-256 `ec76a56d…f5b5`），没有改过数值。10,610 面的高模不放进来（维护者决定默认不用）。
+底版来自实验原型 V6（`experiment/78-hybrid-rendering`，`experiments/temple-prototype/monk-v6-archive`，commit `42efe354`，
+拼回的 HTML SHA-256 `ec76a56d…f5b5`）。10,610 面的高模不放进来（维护者决定默认不用）。
 
 | 文件 | 内容 | 大小 |
 | --- | --- | --- |
@@ -18,4 +18,6 @@ Q 版僧人，Tripo 1000 Mesh：1,189 个顶点、1,818 个三角形、单网格
 和[价格说明](https://www.tripo3d.ai/product-doc/getting-started/pricing-credits)写明付费期间生成的内容可以公开展示、修改、发布、分发、商用，
 取消订阅后保留。前提是原始输入素材没有第三方权利问题。原始 GLB 和生成 / 付费凭据由维护者有条件时归档。
 
-远景使用交接中原封不动的 `monk-impostor-atlas.png`（3072×1536，32×16 个 96 像素格，8 方位、2 俯角，原四段动作）。SHA-256 为 `c51ee982bfca6f273bbef82968821d0bef9437152a3879af29f0fe3af8bf20b4`。运行时在需要远景图集时才从同源加载，并在当前页面复用。LOD 默认 60 个其他访客加自己，29/23 像素迟滞，280 ms 渐变。图集与 VAT 均取自 [V6.7.28 交接](https://github.com/amzzoo/temple/tree/ae15da49a17310b4abf9d67a470c3ed7b21620ee/experiments/temple-prototype/monk-handoff-v6.7.28)。
+远景使用 `monk-impostor-atlas.png`（3072×1536，32×16 个 96 像素格，8 方位、2 俯角，原四段动作）。SHA-256 为 `db8bc67f40c2d3b0db13c75cb7aa3116fd202c47a1dbd94dbc257af5109b0540`。运行时在需要远景图集时才从同源加载，并在当前页面复用。LOD 默认 60 个其他访客加自己，29/23 像素迟滞，280 ms 渐变。
+
+03 静坐按 [交接生成器](https://github.com/amzzoo/temple/blob/4bffca60d6cf2c469b821b0666fa5c9a60e76c82/experiments/temple-prototype/monk-handoff-v6.7.28/tools/publish_sit.py) 烘焙，修正脊柱、颈部和头部。VAT 的前 74 帧与原版逐字节一致，图集的前 28 列逐像素一致。

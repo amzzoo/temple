@@ -9,9 +9,9 @@ const THREE=await import('../public/vendor/three.module.min.js');
 const {ATLAS_URL,impostorCell,patchImpostor}=await import('../public/scene3d/monk-impostors.js');
 const {patchFragment,patchVertex}=await import('../public/scene3d/monk-vat.js');
 
-test('采用原交接贴图，走路仍循环，礼拜取最后一帧；朝向和俯角选择不同的图集行',()=>{
+test('采用修正静坐的远景图集，走路仍循环，礼拜取最后一帧；朝向和俯角选择不同的图集行',()=>{
   const atlas=readFileSync(new URL('../public'+ATLAS_URL,import.meta.url));
-  assert.equal(createHash('sha256').update(atlas).digest('hex'),'c51ee982bfca6f273bbef82968821d0bef9437152a3879af29f0fe3af8bf20b4');
+  assert.equal(createHash('sha256').update(atlas).digest('hex'),'db8bc67f40c2d3b0db13c75cb7aa3116fd202c47a1dbd94dbc257af5109b0540');
   assert.deepEqual([atlas.readUInt32BE(16),atlas.readUInt32BE(20)],[3072,1536]);
   const walk=impostorCell([16,24,23.5],0,-1,1,1);
   assert.deepEqual({...walk,mix:.5},{a:39,b:16,mix:.5,col:19,row:15});
@@ -19,6 +19,7 @@ test('采用原交接贴图，走路仍循环，礼拜取最后一帧；朝向�
   const worship=impostorCell([40,34,34],0,0,0,1);
   assert.deepEqual(worship,{a:73,b:73,mix:0,col:27,row:0});
   assert.equal(impostorCell([40,34,34],Math.PI,0,0,1).row,4);
+  assert.equal(impostorCell([74,12,0],0,0,0,1).col,28);
   assert.match(patchVertex(THREE.ShaderLib.lambert.vertexShader),/vatS == 40 \? min\(vatA \+ 1, vatN - 1\)/);
 });
 
