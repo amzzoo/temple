@@ -1,0 +1,48 @@
+[14:09:26] 压测机 54.255.226.157：放 303f5f0 的程序；整批锁：705200fdced4acb2bc85dfd245354bab8d35489e 拿着 （这批的锁 705200fdced4acb2bc85dfd245354bab8d35489e）
+[14:10:29] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；
+[14:10:42] == 2026-11-28-w3-g-2000-base-303f5f0：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-g-2000-base-303f5f0-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":89,"heap":8.6,"external":11.3,"arrayBuff
+退出码: 0 0 0 0
+[14:14:37] 2026-11-28-w3-g-2000-base-303f5f0 压测程序结束
+dev-stopped
+[14:15:06] 2026-11-28-w3-g-2000-base-303f5f0 收回 12 个文件
+[14:15:06] == 2026-11-28-w3-g-2000-s16-303f5f0：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs\ --max-semi-space-size=16 MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-g-2000-s16-303f5f0-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":92.9,"heap":8.7,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[14:19:01] 2026-11-28-w3-g-2000-s16-303f5f0 压测程序结束
+dev-stopped
+[14:19:29] 2026-11-28-w3-g-2000-s16-303f5f0 收回 12 个文件
+[14:19:29] == 2026-11-28-w3-g-2000-s32-303f5f0：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs\ --max-semi-space-size=32 MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-g-2000-s32-303f5f0-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":94.1,"heap":8.8,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[14:23:25] 2026-11-28-w3-g-2000-s32-303f5f0 压测程序结束
+dev-stopped
+[14:23:53] 2026-11-28-w3-g-2000-s32-303f5f0 收回 12 个文件
+[14:23:53] == 2026-11-28-w3-g-3000-base-303f5f0：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-g-3000-base-303f5f0-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":92.7,"heap":8.6,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[14:28:01] 2026-11-28-w3-g-3000-base-303f5f0 压测程序结束
+dev-stopped
+[14:28:31] 2026-11-28-w3-g-3000-base-303f5f0 收回 12 个文件
+[14:28:31] == 2026-11-28-w3-g-3000-s16-303f5f0：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs\ --max-semi-space-size=16 MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-g-3000-s16-303f5f0-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":94.9,"heap":8.7,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[14:32:37] 2026-11-28-w3-g-3000-s16-303f5f0 压测程序结束
+dev-stopped
+/usr/bin/scp: Connection closed
+[14:34:55] 2026-11-28-w3-g-3000-s16-303f5f0 收回 6 个文件
+[14:34:55] == 2026-11-28-w3-g-3000-s32-303f5f0：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs\ --max-semi-space-size=32 MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-g-3000-s32-303f5f0-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":92,"heap":8.7,"external":11.3,"arrayBuff
+退出码: 0 0 0 0
+[14:39:02] 2026-11-28-w3-g-3000-s32-303f5f0 压测程序结束
+Connection to 54.151.201.60 port 22 timed out
+[14:40:14] 2026-11-28-w3-g-3000-s32-303f5f0 收回 12 个文件
+[14:40:14] == 2026-11-28-w3-g-4000-s32-303f5f0：4000 人、座位 4200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs\ --max-semi-space-size=32 MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-g-4000-s32-303f5f0-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":91,"heap":8.7,"external":11.3,"arrayBuff
+退出码: 1 1 1 1
+[14:43:57] 2026-11-28-w3-g-4000-s32-303f5f0 压测程序结束
+dev-stopped
+/usr/bin/scp: Connection closed
+[14:46:14] 2026-11-28-w3-g-4000-s32-303f5f0 收回 6 个文件
+[14:46:17] 整批锁（结束前）：705200fdced4acb2bc85dfd245354bab8d35489e 拿着 
+[14:46:17] 第二十一次全部跑完

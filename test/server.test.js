@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { start, ipKey, safeSend, BUFFER_LIMIT, isPrivate, trusted, listenBacklog } from '../server/main.js';
+import { start, ipKey, safeSend, BUFFER_LIMIT, isPrivate, trusted } from '../server/main.js';
 import { PROTOCOL, WORLD, setWorld, SEATS } from '../shared/rules.js';
 import { walkable, clearPath } from '../shared/room.js';
 import { COURTS } from '../shared/world.js';
@@ -138,6 +138,35 @@ test('后进来的人在快照里看到别人正在做的动作（act 带服务�
   a.ws.close(); b.ws.close();
 });
 
+test('走动中礼拜时，双方先收到停止位置再收到礼拜', async () => {
+  const a = client(), b = client();
+  try {
+    const sa = await a.next((m) => m.t === 'snapshot');
+    await b.next((m) => m.t === 'snapshot');
+    const me = sa.people.find((p) => p.id === sa.you);
+    const target = { x: me.x, z: Math.round((me.z - 4) * 100) / 100 };
+    const move = (m) => m.t === 'ev' && m.a === 'move' && m.id === sa.you;
+    const worship = (m) => m.t === 'ev' && m.a === 'worship' && m.by === sa.you;
+    a.send({ t: 'move', ...target });
+    await b.next((m) => move(m) && m.z === target.z);
+    a.send({ t: 'do', a: 'worship' });
+    for (const c of [a, b]) {
+      const animation = await c.next(worship);
+      const events = c.msgs.filter((m) => move(m) || worship(m));
+      const stop = events[1];
+      assert.deepEqual(events.map((m) => m.a), ['move', 'move', 'worship']);
+      assert.equal(events[2], animation);
+      assert.equal(stop.x, me.x);
+      assert.ok(stop.z <= me.z && stop.z > target.z);
+    }
+    a.send({ t: 'move', ...target });
+    const rejected = await a.next((m) => m.t === 'no' && m.a === 'move');
+    assert.equal(rejected.reason, 'worship');
+  } finally {
+    a.ws.close(); b.ws.close();
+  }
+});
+
 test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0', NEAR_FAR: '0' }); // 名单外两层另外测 // 只按名次（粘性迟滞另外测）
   await new Promise((r) => s.server.once('listening', r));
@@ -206,7 +235,7 @@ test('远处人群（#116 第 3 项）：快照带完整的格子，之后只发
   finally { await off.stop(); port = saved2; }
 });
 
-test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、不算人数，看得到山门附近的真人、听得到钟声；离开马上拿掉；有空位才能入寺', async () => {
+test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、不算人数，看得到山门附近的真人、听得到钟声；离开马上拿掉；轮到了才能入寺', async () => {
   const dir = tmp('js-watch-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100' });
   await new Promise((r) => s.server.once('listening', r));
@@ -222,7 +251,7 @@ test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、�
     w.send({ t: 'hello', v: PROTOCOL, token: tok('watcher'), watch: true });
     const sw = await w.next((m) => m.t === 'snapshot');
     assert.equal(sw.watch, true); assert.equal(sw.you, null, '没有自己的小人');
-    assert.equal(sw.free, 0);
+    assert.equal(sw.free, 0); assert.equal(sw.pos, 1, '候补第 1 位'); assert.equal(sw.hold, undefined);
     assert.deepEqual(sw.people.map((p) => [p.id, p.l]), [[sa.you, 1]], '看得到寺里真的人（只有位置和状态）');
     assert.equal(s.room.people.size, 1); assert.equal(s.room.presentCount(), 1, '观礼的人不算人数');
     const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
@@ -254,8 +283,10 @@ test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、�
     s.room.remove(sa.you);
     const free = await w.next((m) => m.t === 'watch' && m.free === 1, 2000);
     assert.ok(free);
+    const turn = await w.next((m) => m.t === 'wq' && m.hold > 0, 2000);
+    assert.equal(turn.pos, 1); assert.ok(turn.hold <= 20_000, '座位替他留（预设 20 秒）');
     assert.ok(w.msgs.some((m) => m.t === 'ev' && m.a === 'leave' && m.id === sa.you), '离开的人拿掉，不留假人');
-    // 有空位：同一条连线入寺
+    // 轮到了：同一条连线入寺
     w.send({ t: 'hello', v: PROTOCOL, token: tok('watcher') });
     const sn = await w.next((m) => m.t === 'snapshot' && m.you);
     assert.ok(!sn.watch); assert.equal(s.room.people.size, 1);
@@ -267,9 +298,9 @@ test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、�
   }
 });
 
-test('观礼的人排队入寺时最后的空位被别人先占了（#156）：回到观礼（观礼快照 + no:hello/full），连线不断、不占座位', async () => {
+test('观礼的人轮到了、排队入寺时空位又没了（#156）：回到观礼（观礼快照 + no:hello/full），照原来的位置，连线不断、不占座位；没轮到的按入寺如实说满了', async () => {
   const dir = tmp('js-watchq-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
-  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100', JOIN_RATE: '1' }); // 每秒放 1 人：两个人都要排队
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100', JOIN_RATE: '1' }); // 每秒放 1 人：入寺要排队
   await new Promise((r) => s.server.once('listening', r));
   const saved = port; port = s.server.address().port;
   const all = [];
@@ -281,20 +312,69 @@ test('观礼的人排队入寺时最后的空位被别人先占了（#156）：�
     for (const [i, w] of ws.entries()) { await opened[i]; w.send({ t: 'hello', v: PROTOCOL, token: tok('wq' + i), watch: true }); await w.next((m) => m.t === 'snapshot' && m.watch); }
     const until = async (f, ms = 3000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 20)); } };
     a.ws.close(); await until(() => !s.room.people.get(sa.you)?.online); s.room.remove(sa.you); // 空出一个座位
-    for (const [i, w] of ws.entries()) w.send({ t: 'hello', v: PROTOCOL, token: tok('wq' + i) });
-    await Promise.all(ws.map((w) => w.next((m) => m.t === 'queue')));    // 两个人都在排队（有空位，令牌还没回来）
-    const after = ws[1].msgs.length, later = (pred) => (m) => ws[1].msgs.indexOf(m) >= after && pred(m); // 只看排队以后收到的
-    const win = await ws[0].next((m) => m.t === 'snapshot' && m.you, 4000); // 第一个先轮到，入寺
-    assert.ok(win.you);
-    const back = await ws[1].next(later((m) => m.t === 'snapshot' && m.watch && m.you === null), 4000);
-    assert.equal(back.free, 0, '回到观礼：没有空位');
-    const no = await ws[1].next(later((m) => m.t === 'no' && m.a === 'hello'));
-    assert.equal(no.reason, 'full');
+    await ws[0].next((m) => m.t === 'wq' && m.hold > 0); // 只有排在前面的轮到
+    ws[1].send({ t: 'hello', v: PROTOCOL, token: tok('wq1') });
+    assert.equal((await ws[1].next((m) => m.t === 'no' && m.a === 'hello')).reason, 'full', '没轮到：如实说满了');
+    assert.ok(!ws[1].msgs.some((m) => m.t === 'wq' && m.hold > 0), '一个空位只请一个人');
+    ws[0].send({ t: 'hello', v: PROTOCOL, token: tok('wq0') });
+    await ws[0].next((m) => m.t === 'queue'); // 令牌还没回来：在山门排队
+    s.room.join(tok('other')); // 排队时空位没了（例如座位改小）
+    const after = ws[0].msgs.length, later = (pred) => (m) => ws[0].msgs.indexOf(m) >= after && pred(m);
+    const back = await ws[0].next(later((m) => m.t === 'snapshot' && m.watch && m.you === null), 4000);
+    assert.equal(back.free, 0, '回到观礼：没有空位'); assert.equal(back.pos, 1, '照原来的位置');
+    assert.equal((await ws[0].next(later((m) => m.t === 'no' && m.a === 'hello'))).reason, 'full');
     await new Promise((r) => setTimeout(r, 300));
-    assert.equal(ws[1].ws.readyState, 1, '连线不断');
+    assert.equal(ws[0].ws.readyState, 1, '连线不断');
     assert.equal(s.room.people.size, 1, '不占座位');
     const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
-    assert.equal(h.watchers, 1); assert.equal(h.queue, 0);
+    assert.equal(h.watchers, 2); assert.equal(h.queue, 0);
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
+test('观礼的人入寺先来先得（#116 维护者决定 A）：有空位只请排在最前面的人、座位替他留；新来的不能插队；轮到了没来就排到最后、请下一位；断线就不排了', async () => {
+  const dir = tmp('js-watchfifo-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 2 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100', WATCH_HOLD_MS: '600' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  const until = async (f, ms = 3000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 20)); } };
+  const leave = async (c, id) => { c.ws.close(); await until(() => !s.room.people.get(id)?.online); s.room.remove(id); };
+  try {
+    const a = client(), b = client(); all.push(a, b);
+    const sa = await a.next((m) => m.t === 'snapshot'), sb = await b.next((m) => m.t === 'snapshot');
+    const w = []; // 照顺序开始观礼
+    for (let i = 0; i < 4; i++) {
+      const c = client({ hello: false }); all.push(c); w.push(c);
+      await new Promise((r) => c.ws.on('open', r)); c.send({ t: 'hello', v: PROTOCOL, token: tok('fifo' + i), watch: true });
+      assert.equal((await c.next((m) => m.t === 'snapshot' && m.watch)).pos, i + 1, `第 ${i + 1} 个开始观礼的，候补第 ${i + 1} 位`);
+    }
+    w[3].ws.close(); await until(() => s.room.people.size === 2 && w[3].ws.readyState === 3); // 断线就不排了
+    await leave(a, sa.you); // 空出一个座位
+    const t0 = await w[0].next((m) => m.t === 'wq' && m.hold > 0);
+    assert.equal(t0.pos, 1);
+    const n = client(); all.push(n); // 新来的访客：空位不比排着的人多，不能插队
+    assert.equal(await n.closed, 1013, '新来的照样 bye:full（可以去观礼、排到最后）');
+    assert.equal(s.room.people.size, 1);
+    w[0].send({ t: 'hello', v: PROTOCOL, token: tok('fifo0') });
+    assert.ok((await w[0].next((m) => m.t === 'snapshot' && m.you)).you, '第一个先入寺');
+    await w[1].next((m) => m.t === 'wq' && m.pos === 1 && !m.hold, 3000); // 前面的人进去了：位置往前
+    await leave(b, sb.you); // 再空出一个
+    await w[1].next((m) => m.t === 'wq' && m.hold > 0);
+    // w[1] 不按入寺：600 ms 后排到最后，请下一位
+    const t2 = await w[2].next((m) => m.t === 'wq' && m.hold > 0, 3000);
+    assert.equal(t2.pos, 1, '下一位');
+    await w[1].next((m) => m.t === 'wq' && m.pos === 2 && !m.hold, 3000);
+    w[1].send({ t: 'hello', v: PROTOCOL, token: tok('fifo1') });
+    assert.equal((await w[1].next((m) => m.t === 'no' && m.a === 'hello')).reason, 'full', '时间过了：如实说满了');
+    w[2].send({ t: 'hello', v: PROTOCOL, token: tok('fifo2') });
+    assert.ok((await w[2].next((m) => m.t === 'snapshot' && m.you)).you);
+    await w[1].next((m) => m.t === 'wq' && m.pos === 1, 3000);
+    assert.equal(s.room.people.size, 2);
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.watchers, 1);
   } finally {
     for (const x of all) x.ws.close();
     await s.stop(); port = saved;
@@ -497,12 +577,6 @@ test('慢连接：缓冲超过上限就断开（防止内存被撑爆），并�
   assert.equal(out, 6); // 按 UTF-8 字节计算
 });
 
-test('listen backlog 照 LISTEN_BACKLOG（#200）：正整数才用，不然是 Node 的默认 511，不加人为上限', () => {
-  assert.equal(listenBacklog({ LISTEN_BACKLOG: '16384' }), 16384);
-  assert.equal(listenBacklog({ LISTEN_BACKLOG: '200000' }), 200000);
-  for (const v of [undefined, '', '0', '-5', '1.5', 'abc']) assert.equal(listenBacklog({ LISTEN_BACKLOG: v }), 511, String(v));
-});
-
 test('/health：事件循环延迟、每秒收发消息数、发出字节数、太慢被断开的连接数、连接数、内存、CPU', async () => {
   const s = start({ ADMIN_PORT: 'off', QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: tmp('js-h-'), METRICS_MS: '300' });
   await new Promise((r) => s.server.once('listening', r));
@@ -639,4 +713,40 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
     assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).queue, 0);
     for (const x of [a, c, d]) x.ws.close();
   } finally { port = keep; await a2.stop(); }
+});
+
+// 原样的 WebSocket 连线：握手、送一个 hello，之后不读也不回 close（不回应的客户端）。回传 socket 被服务器断掉花了几毫秒
+function silentWs(p, hello) {
+  return new Promise((resolve, reject) => {
+    const s = net.connect(p, '127.0.0.1'); let got = '', t0 = 0, open = false;
+    s.on('connect', () => s.write(`GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nX-Forwarded-For: ${rip()}\r\n\r\n`));
+    s.on('data', (d) => {
+      got += d.toString('latin1');
+      if (!open && got.includes('\r\n\r\n')) {
+        open = true; assert.match(got, /^HTTP\/1\.1 101/);
+        const body = Buffer.from(JSON.stringify(hello)), mask = Buffer.from([1, 2, 3, 4]); // 客户端的帧要加遮罩
+        s.write(Buffer.concat([Buffer.from([0x81, 0x80 | body.length]), mask, Buffer.from(body.map((b, i) => b ^ mask[i % 4]))]));
+        t0 = Date.now();
+      }
+    });
+    s.on('close', () => resolve({ ms: Date.now() - t0, got }));
+    s.on('error', reject);
+    setTimeout(() => { s.destroy(); resolve({ ms: Infinity, got }); }, 8000);
+  });
+}
+
+test('请连线离开后，对方不回 close 就照 closeMs 直接断，不占着连线（#200：ws 预设等 30 秒）；后台改了从新的连线开始用', async () => {
+  const dir = tmp('jingshan-close-'), a = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, CLOSE_MS: '300' });
+  await new Promise((r) => a.server.once('listening', r));
+  const p = a.server.address().port;
+  try {
+    assert.equal(a.cfg.closeMs, 300);
+    let r = await silentWs(p, { t: 'hello', v: 0, token: tok('close1') }); // 版本不对：bye 之后等对方回 close
+    assert.ok(r.got.includes('"reason":"version"'), '照样先送 bye');
+    assert.ok(r.ms < 2000, `300 ms 后就断（实际 ${r.ms} ms）`);
+    const out = a.applySettings({ closeMs: 1500 });
+    assert.equal(out.restart, false, '马上生效，不用重启'); assert.equal(a.cfg.closeMs, 1500);
+    r = await silentWs(p, { t: 'hello', v: 0, token: tok('close2') });
+    assert.ok(r.ms >= 1400 && r.ms < 4000, `新的连线照 1,500 ms（实际 ${r.ms} ms）`);
+  } finally { await a.stop(); }
 });

@@ -100,7 +100,11 @@ const sceneOpts = {
   },
   fps: () => (Med.on ? 10 : 30),
   // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
-  walkTo: (p) => { hidePop(); walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }); },
+  walkTo: (p) => {
+    hidePop();
+    if (isWorshiping(S.people.get(S.me))) return;
+    walker.to(p, null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+  },
   // 点到一个人（拖动镜头不算）：打开他的名牌（可以鞠躬）；点到自己就说明这是自己
   tapPerson: (p) => { if (p.id === S.me) { hidePop(); return toast(t('my_cushion')); } select(p, false); },
   // 点到香炉、钟、灯台（拖动镜头不算）：和按动作栏一样，走过去再做
@@ -378,7 +382,7 @@ function sendStop(now) {
 }
 function steer(force) {
   const me = S.people.get(S.me);
-  if (!me || !canAct()) return;
+  if (!me || !canAct() || isWorshiping(me)) return;
   const dir = steerDir(Steer.held, scene.camYaw()), now = performance.now();
   if (!dir) { if (Steer.dir) { Steer.dir = null; Steer.stopping = true; } if (Steer.stopping) sendStop(now); return; } // 放开了：停在原地
   const from = here(me);
@@ -524,8 +528,15 @@ function addPerson(p, fresh) {
 function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) startAct(q, p.act.a, p.act.t0, p.act.to); }
 // 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
 const localT0 = (t0) => performance.now() - (typeof t0 === 'number' ? Math.max(0, Date.now() + S.offset - t0) : 0);
+function isWorshiping(p) {
+  const a = p?.anim;
+  return a?.type === 'worship' && performance.now() - a.t0 < a.dur;
+}
 // 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的。
-function startAct(p, a, t0, to) { p.anim = animFor(a, p, S.people.get(to), localT0(t0)); }
+function startAct(p, a, t0, to) {
+  p.anim = animFor(a, p, S.people.get(to), localT0(t0));
+  p.riseAt = undefined;
+}
 // 有动画长度（ACTIONS[a].dur）的动作都有动画：三拜、鞠躬、合掌、敲木鱼、上香、点灯、敲钟（姿势在 scene3d/anim.js）。
 // t0 是本地 performance 时间：后进来的人从正确的进度开始。鞠躬朝向对象（to）；对象不在画面上时照样鞠躬，只是不转身。
 function animFor(a, p, q, t0) {
@@ -576,7 +587,7 @@ function handle(m) {
       S.beads = m.beads;
       S.count = typeof m.count === 'number' ? m.count : undefined;
       Beads.pending += Beads.inflight; Beads.inflight = 0;
-      if (m.watch) { S.free = m.free | 0; setStatus('watch'); watchBanner(); }
+      if (m.watch) { S.free = m.free | 0; setTurn(m); setStatus('watch'); watchBanner(); }
       else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); }
       if (!DEMO) conn.live();
       lecture.refresh();
@@ -589,11 +600,12 @@ function handle(m) {
     case 'count': S.count = m.n | 0; updOnline(); break;
     case 'crowd': if (m.full) S.crowd.cells.clear(); S.crowd.s = m.s || S.crowd.s; applyCrowd(S.crowd.cells, Array.isArray(m.c) ? m.c : []); S.crowd.v = (S.crowd.v | 0) + 1; break; // 远处人群：有变化的格子（#116）
     case 'cfg': if (m.cfg && typeof m.cfg === 'object') setCfg({ ...CFG, ...m.cfg }); break; // 后台改了马上生效的设定（#139，例如冷却、鞠躬距离）：在寺里的人马上换上
-    case 'watch': S.free = m.free | 0; if (S.status === 'watch') watchBanner(); break; // 观礼中：有没有空位（#116）
+    case 'watch': S.free = m.free | 0; break; // 观礼中：寺里有几个空位（#116）；能不能入寺看 wq
+    case 'wq': setTurn(m); if (S.status === 'watch') watchBanner(); break; // 观礼中：候补第几位、轮到了没有（先来先得，#116）
     case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
     case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
     case 'no': {
-      if (m.a === 'hello') { if (S.status === 'watch') { S.free = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的（#116）
+      if (m.a === 'hello') { if (S.status === 'watch') { S.turn = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的、或还没轮到（#116）
       if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
         afterReject(S.people.get(S.me), m, Date.now()); // 只改此刻的位置，服务器那边原来的目的地还在走（#70 评审）
         if (Steer.stopping) Steer.retryAt = performance.now() + (m.wait || 300); // 停下被限流：照 wait 再送
@@ -620,6 +632,7 @@ function ev(m) {
       const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
       p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now();
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了
+      p.riseAt = undefined;
       if (m.id === me) {
         // 服务器接受了静坐中送出的那一步：服务器已经让我起身，本地静坐也结束（#44、#58）
         const s = Med.standMove;
@@ -629,7 +642,12 @@ function ev(m) {
       break;
     }
     case 'state': {
-      const p = S.people.get(m.id); if (p) { p.sitting = m.sitting; p.away = m.away; }
+      const p = S.people.get(m.id);
+      if (p) {
+        if (m.sitting) p.riseAt = undefined;
+        else if (p.sitting) p.riseAt = now;
+        p.sitting = m.sitting; p.away = m.away;
+      }
       if (m.away) chaseLost(m.id, 'away_target');
       break;
     }
@@ -637,7 +655,13 @@ function ev(m) {
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
     case 'gassho': case 'muyu': if (m.by === me) toast(t('did_' + m.a)); break; // 还没有这两个动画，服务器确认后给自己一个提示
     case 'worship': {
-      if (m.by === me) [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
+      const p = S.people.get(m.by);
+      // 同批 move 已确认停下的位置，礼拜时无需走完画面上余下的插值。
+      if (p) { p.x = p.dx; p.z = p.dz; p.mt = Date.now(); }
+      if (m.by === me) {
+        walker.cancel(); Steer.dir = null; Steer.stopping = false;
+        [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
+      }
       break;
     }
     case 'bow': {
@@ -713,9 +737,16 @@ function onBye(reason) {
 }
 // 观礼（#116）：寺里满了，可以先观礼：没有自己的小人、不算人数，看得到山门附近真的人、听得到钟声。有空位时可以直接入寺（同一条连线送 hello）
 function startWatch() { watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
+// 候补（#116 先来先得）：pos 是第几位（1 = 下一个），hold 是轮到了、座位还替你留几毫秒（服务器说了才算）
+function setTurn(m) { S.wpos = m.pos | 0; S.turn = m.hold > 0 ? Date.now() + m.hold : 0; }
+// 轮到了：每秒更新"座位替你留 N 秒"；时间到了拿掉入寺按钮（服务器另外排到最后、发新的 wq，Codex 在 #235 指出）
+let turnTimer = 0;
 function watchBanner() {
-  if (S.free > 0) banner('watch_free', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }); // 只是请求：真的入寺快照来了才不再观礼
-  else banner('watching');
+  clearTimeout(turnTimer);
+  const left = S.turn - Date.now();
+  if (left > 0) turnTimer = setTimeout(() => { if (S.status === 'watch') watchBanner(); }, Math.min(1000, left % 1000 || 1000));
+  if (left > 0) banner('watch_turn', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }, { s: Math.max(1, Math.round(left / 1000)) }); // 只是请求：真的入寺快照来了才不再观礼
+  else banner('watching', null, { n: cfgOf('seats', SEATS), pos: S.wpos || '…' });
 }
 document.addEventListener('visibilitychange', () => {
   if (S.status === 'live' || S.status === 'demo') send({ t: 'state', away: document.hidden });

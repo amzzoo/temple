@@ -1,0 +1,103 @@
+CPU.20261128.173211.144026.0.001.cpuprofile（主线程）
+取样 90.0 秒（249 秒的 profile）
+
+自身时间
+ 14.1%    12.7 s  writev  
+ 12.8%    11.5 s  (garbage collector)  
+ 12.8%    11.5 s  (idle)  
+  8.2%     7.4 s  _lw  server/interest.js:293
+  4.7%     4.3 s  send  node_modules/ws/lib/sender.js:351
+  4.2%     3.8 s  sendDiffs  server/main.js:333
+  3.9%     3.5 s  concat  shared/wire.js:117
+  3.3%     3.0 s  _dLay  server/interest.js:497
+  2.5%     2.2 s  sendTo  server/main.js:299
+  2.2%     2.0 s  push  server/outbox.js:18
+  2.2%     2.0 s  (program)  
+  2.1%     1.9 s  broadcast  server/main.js:545
+  2.0%     1.8 s  _dMark  server/interest.js:498
+  1.9%     1.7 s  index  server/interest.js:74
+  1.6%     1.4 s  flushAll  server/outbox.js:22
+  1.4%     1.3 s  applyDiff  server/interest.js:501
+  1.2%     1.1 s  safeSend  server/main.js:44
+  1.1%     1.0 s  writeOrBuffer  node:internal/streams/writable:548
+  1.0%     0.9 s  _dRm  server/interest.js:499
+  0.9%     0.8 s  layerOf  server/interest.js:296
+  0.9%     0.8 s  doWrite  node:internal/streams/writable:587
+  0.7%     0.6 s  _dAdd  server/interest.js:500
+  0.7%     0.6 s  sendOuter  server/main.js:362
+  0.7%     0.6 s  createWriteWrap  node:internal/stream_base_commons:108
+  0.7%     0.6 s  record  shared/wire.js:78
+  0.6%     0.6 s  toBuffer  node_modules/ws/lib/buffer-util.js:87
+  0.6%     0.5 s  clearBuffer  node:internal/streams/writable:744
+  0.5%     0.5 s  kind  server/metrics.js:59
+  0.5%     0.5 s  (anonymous)  server/main.js:729
+  0.5%     0.5 s  keysAre  shared/wire.js:37
+  0.5%     0.5 s  now  
+  0.4%     0.3 s  onMessage  server/aoi.js:53
+  0.4%     0.3 s  reindex  server/main.js:312
+  0.4%     0.3 s  utf8Slice  
+  0.3%     0.3 s  (anonymous)  server/main.js:607
+  0.3%     0.3 s  postMessage  node:internal/worker:380
+  0.3%     0.3 s  Writable.write  node:internal/streams/writable:504
+  0.3%     0.2 s  handle  server/main.js:674
+  0.3%     0.2 s  writevGeneric  node:internal/stream_base_commons:121
+  0.3%     0.2 s  clearPath  shared/room.js:49
+
+含呼叫（只列专案的文件和 ws）
+ 29.5%    26.6 s  flushTick  server/main.js:737
+ 29.5%    26.5 s  flushAll  server/outbox.js:22
+ 25.7%    23.1 s  (anonymous)  server/aoi.js:105
+ 25.7%    23.1 s  onMessage  server/aoi.js:53
+ 25.4%    22.9 s  (anonymous)  server/main.js:296
+ 25.4%    22.9 s  safeSend  server/main.js:44
+ 24.2%    21.8 s  send  node_modules/ws/lib/websocket.js:455
+ 24.1%    21.7 s  send  node_modules/ws/lib/sender.js:351
+ 18.6%    16.7 s  dispatch  node_modules/ws/lib/sender.js:503
+ 18.4%    16.5 s  sendFrame  node_modules/ws/lib/sender.js:563
+ 17.0%    15.3 s  applyDiff  server/interest.js:501
+  9.7%     8.7 s  socketOnData  node_modules/ws/lib/websocket.js:1373
+  9.5%     8.6 s  _write  node_modules/ws/lib/receiver.js:96
+  9.5%     8.5 s  startLoop  node_modules/ws/lib/receiver.js:172
+  9.3%     8.4 s  getData  node_modules/ws/lib/receiver.js:480
+  9.2%     8.2 s  dataMessage  node_modules/ws/lib/receiver.js:577
+  9.1%     8.1 s  receiverOnMessage  node_modules/ws/lib/websocket.js:1238
+  9.0%     8.1 s  (anonymous)  server/main.js:607
+  8.2%     7.4 s  _lw  server/interest.js:293
+  7.8%     7.1 s  sendDiffs  server/main.js:333
+  7.6%     6.9 s  _dRm  server/interest.js:499
+  6.4%     5.7 s  handle  server/main.js:674
+  6.3%     5.7 s  _dAdd  server/interest.js:500
+  5.4%     4.9 s  broadcast  server/main.js:545
+  5.4%     4.9 s  sendTo  server/main.js:299
+  3.9%     3.5 s  concat  shared/wire.js:117
+  3.6%     3.2 s  _dMark  server/interest.js:498
+  3.4%     3.1 s  (anonymous)  server/main.js:729
+  3.3%     3.0 s  _dLay  server/interest.js:497
+  2.9%     2.6 s  refresh  server/main.js:324
+  2.8%     2.5 s  reindex  server/main.js:312
+  2.4%     2.2 s  push  server/outbox.js:18
+  2.2%     1.9 s  index  server/interest.js:74
+  2.1%     1.9 s  (anonymous)  server/main.js:372
+  2.1%     1.9 s  sendOuter  server/main.js:362
+  1.9%     1.7 s  flush  server/outbox.js:19
+  1.4%     1.3 s  record  shared/wire.js:78
+  1.1%     1.0 s  joinRec  server/main.js:306
+  0.9%     0.8 s  layerOf  server/interest.js:296
+  0.8%     0.7 s  toBuffer  node_modules/ws/lib/buffer-util.js:87
+
+按文件（含呼叫）
+ 52.7%    47.5 s  server/main.js
+ 36.2%    32.6 s  node:internal/timers
+ 33.8%    30.4 s  server/outbox.js
+ 32.6%    29.3 s  node_modules/ws/lib/websocket.js
+ 26.9%    24.2 s  node:internal/streams/writable
+ 25.8%    23.2 s  server/aoi.js
+ 25.7%    23.1 s  node:internal/worker
+ 25.7%    23.1 s  node:internal/event_target
+ 25.7%    23.1 s  node:internal/per_context/messageport
+ 24.4%    22.0 s  node_modules/ws/lib/sender.js
+ 24.3%    21.8 s  node:internal/stream_base_commons
+ 20.2%    18.2 s  server/interest.js
+ 10.1%     9.1 s  node:internal/streams/readable
+  9.5%     8.6 s  node_modules/ws/lib/receiver.js
+  5.4%     4.8 s  shared/wire.js

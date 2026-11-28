@@ -137,3 +137,16 @@ test('线上格式：文字消息照旧（bye）；坏的、截断的丢掉，�
   assert.deepEqual(decode(concat([jsonRecord('[1]'), good]), true), [{ t: 'ev', a: 'leave', id: 'ab' }], 'JSON 不是对象就略过，后面照样拆');
   assert.deepEqual(decode(new Uint8Array(0), true), []);
 });
+
+test('线上格式：编码不另外新建暂存（#72 第二十次），边界值照样往返：负的坐标、最大的座位和名字、长 id、大的 t0', () => {
+  const big = 'x'.repeat(64);
+  const cases = [
+    { t: 'ev', a: 'move', id: big, x: -21474836.47, z: 21474836.47 },
+    { t: 'ev', a: 'join', p: { id: 'ab', seat: 65535, color: 255, n: 65535, sitting: true, away: true, x: -0.01, z: 0, dx: -123.45, dz: 99.99 }, l: 2 },
+    { t: 'ev', a: 'tier', id: big, l: 0 },
+    { t: 'ev', a: 'bow', by: 'ab', t0: Number.MAX_SAFE_INTEGER, to: big, back: false },
+  ];
+  for (const o of cases) { const r = record(o); assert.notEqual(r[0], REC.JSON, o.a); assert.deepEqual(decode(r), [o]); }
+  assert.equal(record({ t: 'ev', a: 'move', id: 'x'.repeat(65), x: 1, z: 1 })[0], REC.JSON, 'id 太长就用 JSON');
+  assert.equal(record({ t: 'ev', a: 'move', id: 'ab', x: 21474836.48, z: 1 })[0], REC.JSON, '坐标放不进 int32 就用 JSON');
+});
