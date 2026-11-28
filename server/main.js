@@ -169,7 +169,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -327,18 +327,29 @@ export function start(opts = {}) {
     nearCarry += performance.now() - t0;
     aoi.refresh(viewers, Date.now());
   }
+  // 这一批里同一个人的 join（同一层）、leave、tier、补发的 move 都只编一次，看得到的人共用同一笔记录
+  // （#72 第二十次的分配取样：线上格式的 record 是主线程分配最多的一项；一个人走出很多人的名单时，原来每人编一次 leave）。批次结束就清掉
+  const joinRecs = [new Map(), new Map(), new Map()], leaveRecs = new Map(), tierRecs = [new Map(), new Map(), new Map()], moveRecs = new Map();
   function sendDiffs(diffs, info) {
     const t0 = performance.now(); let msgs = 0;
-    const joins = new Map(); // 这一批里同一个人（同一层）的 join 只编一次
     for (const d of diffs) {
       for (const id of d.enter) {
         const p = room.people.get(id); if (!p) continue;
-        const l = Math.max(0, interest.layerOf(d.v, id)), key = id + '\u0000' + l;
-        let r = joins.get(key); if (!r) joins.set(key, (r = joinRec(p, l))); sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
+        const l = Math.max(0, interest.layerOf(d.v, id));
+        let r = joinRecs[l].get(id); if (!r) joinRecs[l].set(id, (r = joinRec(p, l)));
+        sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
       }
-      for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
-      for (const [id, l] of d.tier || []) { sendTier(d.v, id, l); msgs += 2; }
+      for (const id of d.exit) { let r = leaveRecs.get(id); if (!r) leaveRecs.set(id, (r = record({ t: 'ev', a: 'leave', id }))); sendTo(d.v, r, 'leave'); msgs++; }
+      for (const [id, l] of d.tier || []) { // 和 sendTier 一样：先 tier，再补发他最新的目的地
+        let r = tierRecs[l].get(id); if (!r) tierRecs[l].set(id, (r = tierRec(id, l)));
+        sendTo(d.v, r, 'tier');
+        const p = room.people.get(id);
+        if (p) { let m = moveRecs.get(id); if (!m) moveRecs.set(id, (m = record(room.moveEv(p)))); sendTo(d.v, m, 'move'); }
+        msgs += 2;
+      }
     }
+    for (let l = 0; l < 3; l++) { joinRecs[l].clear(); tierRecs[l].clear(); }
+    leaveRecs.clear(); moveRecs.clear();
     metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped); nearCarry = 0;
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
     sendRegionCounts();
@@ -747,7 +758,7 @@ export function start(opts = {}) {
     onSaved: () => opts.onSettingsSaved?.(),
   });
 
-  server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
+  server.listen({ port: PORT, host: HOST, backlog: cfg['listen.backlog'] }, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
   return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, applySettings, outerMoved }; // admin / cfg / dataDir / interest / applySettings / outerMoved：测试用
 }
 

@@ -270,8 +270,9 @@ test('上香、敲钟、点灯：要走到物件旁边，由服务器检查距�
   room.move(b.id, path[0].x, path[0].z);
   clock.t += 200;
   assert.equal(room.act(b.id, 'incense').reply[0].reason, 'far');
-  // 在原地就能做的动作不检查距离
-  for (const g of ['worship', 'gassho', 'muyu']) assert.equal(room.act(b.id, g).events[0]?.a, g);
+  // 礼拜不检查距离，先停下来再做。在原地就能合掌或敲木鱼。
+  assert.deepEqual(room.act(b.id, 'worship').events.map((ev) => ev.a), ['move', 'worship']);
+  for (const g of ['gassho', 'muyu']) assert.equal(room.act(b.id, g).events[0]?.a, g);
 });
 
 test('鞠躬：离对方超过 reach 米，服务器回 far；走到旁边就可以', () => {
@@ -389,6 +390,34 @@ test('静坐：坐下就停在原地；静坐中移动 = 起身', () => {
   const up = room.move(a.id, from.x, from.z).events;
   assert.deepEqual(up.map((e) => e.a), ['state', 'move']);
   assert.equal(up[0].sitting, false);
+});
+
+test('礼拜开始时停在当前位置，做完后可以再走', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  const from = room.where(a.id);
+  const target = { x: from.x, z: from.z - 4 };
+  assert.equal(room.move(a.id, target.x, target.z).events[0]?.a, 'move');
+  clock.t += 500;
+  const t0 = clock.t;
+
+  const { events } = room.act(a.id, 'worship');
+  const stop = { x: from.x, z: Math.round((from.z - WALK_SPEED / 2) * 100) / 100 };
+  assert.deepEqual(events, [
+    { t: 'ev', a: 'move', id: a.id, ...stop },
+    { t: 'ev', a: 'worship', by: a.id, t0 },
+  ]);
+  clock.t = t0 + ACTIONS.worship.dur - 1;
+  assert.deepEqual(room.where(a.id), stop);
+  assert.deepEqual(room.move(a.id, target.x, target.z), {
+    events: [], reply: [{ t: 'no', a: 'move', reason: 'worship', ...stop }],
+  });
+  assert.deepEqual(room.pub(a).act, { a: 'worship', t0 });
+
+  clock.t += 1;
+  assert.equal(room.move(a.id, target.x, target.z).events[0]?.a, 'move');
+  assert.equal(room.act(a.id, 'worship').reply[0]?.reason, 'cooldown');
+  assert.equal(room.pub(a).dz, target.z);
 });
 
 test('旧存档（v1，没有位置和名字）也能读；坏位置放回山门内', () => {
