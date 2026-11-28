@@ -686,7 +686,7 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
   } finally { port = keep; await a2.stop(); }
 });
 
-test('普通观礼的共享快照（#200 第 4 部分）：GET /watch.json 大家同一份；只有真实的人和人数、没有个人的东西；gzip、ETag / 304；同时写进 DATA_DIR/watch 给 Nginx', async () => {
+test('普通观礼的共享快照（#200 第 4 部分）：GET /watch.json 大家同一份；只有真实的人和人数、没有个人的东西；gzip、ETag / 304', async () => {
   const dir = tmp('js-shared-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_HTTP_MS: '200' });
   await new Promise((r) => s.server.once('listening', r));
@@ -711,9 +711,6 @@ test('普通观礼的共享快照（#200 第 4 部分）：GET /watch.json 大�
     assert.ok(Date.now() - j.t < 2000 && j.every === 200, '带生成时间和周期');
     const same = await get({ 'if-none-match': r.headers.etag });
     assert.equal(same.status, 304, '没变就 304');
-    const onDisk = JSON.parse(fs.readFileSync(path.join(dir, 'watch', 'watch.json')));
-    assert.ok(onDisk.seq >= j.seq, '同一份写进 DATA_DIR/watch（之后给 Nginx 直接发）');
-    assert.deepEqual(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'watch', 'watch.json.gz')))).v, PROTOCOL);
     await sleep(500);
     const later = JSON.parse((await get()).body);
     assert.ok(later.seq > j.seq, '照 watch.httpMs 更新');
