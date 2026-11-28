@@ -8,9 +8,9 @@ import { start } from '../server/main.js';
 import { SETTINGS } from '../shared/settings.js';
 
 // listen 队列（#200 第二十四次：很多人同一刻连进来、服务器正忙时，排不下的连线被系统丢掉）。要重启的设定，环境变量 NODE_BACKLOG
-test('listen 队列：设定表的默认 511（Node 的默认），环境变量 NODE_BACKLOG 改得到；要重启，不是马上生效', async () => {
+test('listen 队列：设定表的默认 4096（Node 自己的默认 511 会丢连线，第二十五次），环境变量 NODE_BACKLOG 改得到；要重启，不是马上生效', async () => {
   const row = SETTINGS.find((s) => s.key === 'listen.backlog');
-  assert.equal(row.def, 511); assert.ok(!row.live);
+  assert.equal(row.def, 4096); assert.ok(!row.live);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-bl-'));
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, NODE_BACKLOG: '1234' });
   try {
