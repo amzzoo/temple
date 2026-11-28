@@ -1,7 +1,28 @@
 // V6.7.29 (#168): 29/23 px, 280 ms 互补遮罩，最多 60 个其他访客使用 VAT。
 // 调用方只传服务器已确认的个人。格子统计由 crowd.js 单独画。
-export const MONK_ATLAS = Object.freeze({"width": 3072, "height": 1536, "cell": 96, "columns": 32, "rows": 16, "azimuths": 8, "elevations": 2, "clip_columns": [8, 12, 8, 4]});
-export const MONK_FRAMES = {vat:{clips:[{"name": "idle", "start": 0, "frames": 16}, {"name": "walk", "start": 16, "frames": 24}, {"name": "bow", "start": 40, "frames": 34}, {"name": "sit", "start": 74, "frames": 12}]},atlas:MONK_ATLAS};
+const columns=32, azimuths=8, elevations=2, cell=96;
+const angles=azimuths*elevations;
+// 原 32×16 保持原布局。新动作每个角度的采样帧相邻，从下一行起连续排入图集。
+const layout=[
+  ['idleV6',0,16,6041.6665,8],
+  ['walk',16,24,2375,12],
+  ['worship',40,34,5000,8,true],
+  ['sit',74,12,2400,4],
+  ['idle',86,1,4000,1],
+  ['incense',87,24,3000,6,true],
+  ['bell',111,24,2000,6,true],
+  ['lamp',135,24,2500,6,true],
+  ['rise',159,24,3000,6,true],
+];
+let nextCell=0;
+const clips=layout.map(([name,start,frames,ms,atlasFrames,oneShot=false],i)=>{
+  const legacy=i<4,offset=legacy?nextCell/angles:nextCell;
+  nextCell+=atlasFrames*angles;
+  return {name,start,frames,ms,atlasFrames,oneShot,legacy,offset};
+});
+const rows=Math.ceil(nextCell/columns);
+export const MONK_ATLAS=Object.freeze({width:columns*cell,height:rows*cell,cell,columns,rows,azimuths,elevations});
+export const MONK_FRAMES={vat:{clips},atlas:MONK_ATLAS};
 
 export function createMonkLOD({nearLimit=60, enterPx=29, exitPx=23, fadeMs=280, incumbentBias=1.12}={}) {
   if(!Number.isInteger(nearLimit)||nearLimit<0||!(enterPx>exitPx&&exitPx>=0)||!(fadeMs>0)||!(incumbentBias>=1)) throw new RangeError("invalid LOD settings");
@@ -55,20 +76,23 @@ export function createMonkLOD({nearLimit=60, enterPx=29, exitPx=23, fadeMs=280, 
   return {update,reset};
 }
 
-export function sampleMonkAnimation(manifest,name,phase,{oneShot=name==="bow",relativeYaw=0,elevation=10}={}){
-  const clips=manifest.vat.clips, i=clips.findIndex(c=>c.name===name);
-  if(i<0||!Number.isFinite(phase)||!Number.isFinite(relativeYaw)||!Number.isFinite(elevation))throw new Error("invalid clip or phase");
-  const c=clips[i],a=manifest.atlas;
-  const p=oneShot?Math.min(1,Math.max(0,phase)):((phase%1)+1)%1;
-  const q=Math.min(p*c.frames,c.frames-1+(oneShot?0:1));
+export function sampleMonkAnimation(manifest,name,phase,{relativeYaw=0,elevation=10}={}){
+  const c=manifest.vat.clips.find(clip=>clip.name===name),a=manifest.atlas;
+  if(!c||!Number.isFinite(phase)||!Number.isFinite(relativeYaw)||!Number.isFinite(elevation))throw new Error("invalid clip or phase");
+  const p=c.oneShot?Math.min(1,Math.max(0,phase)):((phase%1)+1)%1;
+  const q=Math.min(p*c.frames,c.frames-1+(c.oneShot?0:1));
   const frame=Math.min(c.frames-1,Math.floor(q));
-  const next=oneShot?Math.min(frame+1,c.frames-1):(frame+1)%c.frames;
-  const count=a.clip_columns[i],offset=a.clip_columns.slice(0,i).reduce((x,y)=>x+y,0);
+  const next=c.oneShot?Math.min(frame+1,c.frames-1):(frame+1)%c.frames;
   const az=((Math.round(relativeYaw/(2*Math.PI/a.azimuths))%a.azimuths)+a.azimuths)%a.azimuths;
   const angles=a.elevation_degrees??[10,40];
   let level=0;
   for(let j=1;j<angles.length;j++)if(Math.abs(elevation-angles[j])<Math.abs(elevation-angles[level]))level=j;
-  return {a:c.start+frame,b:c.start+next,mix:next===frame?0:q-frame,col:offset+Math.min(count-1,Math.floor(p*count)),row:level*a.azimuths+az};
+  const angle=level*a.azimuths+az;
+  const sample=Math.min(c.atlasFrames-1,Math.floor(p*c.atlasFrames));
+  const index=c.offset+angle*c.atlasFrames+sample;
+  const col=c.legacy?c.offset+sample:index%a.columns;
+  const row=c.legacy?angle:Math.floor(index/a.columns);
+  return {a:c.start+frame,b:c.start+next,mix:next===frame?0:q-frame,col,row};
 }
 
 // 近、远使用相同的像素噪声及互补阈值；人物本来的淡出再用独立阈值。
