@@ -716,8 +716,12 @@ function onBye(reason) {
 function startWatch() { watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
 // 候补（#116 先来先得）：pos 是第几位（1 = 下一个），hold 是轮到了、座位还替你留几毫秒（服务器说了才算）
 function setTurn(m) { S.wpos = m.pos | 0; S.turn = m.hold > 0 ? Date.now() + m.hold : 0; }
+// 轮到了：每秒更新"座位替你留 N 秒"；时间到了拿掉入寺按钮（服务器另外排到最后、发新的 wq，Codex 在 #235 指出）
+let turnTimer = 0;
 function watchBanner() {
+  clearTimeout(turnTimer);
   const left = S.turn - Date.now();
+  if (left > 0) turnTimer = setTimeout(() => { if (S.status === 'watch') watchBanner(); }, Math.min(1000, left % 1000 || 1000));
   if (left > 0) banner('watch_turn', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }, { s: Math.max(1, Math.round(left / 1000)) }); // 只是请求：真的入寺快照来了才不再观礼
   else banner('watching', null, { n: cfgOf('seats', SEATS), pos: S.wpos || '…' });
 }
