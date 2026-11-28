@@ -14,7 +14,20 @@ const B1 = { ...R13, ver: '7ef5218' }, B2 = { ...R13, ver: 'bc8801b' };
 const DEF1 = { cpu: 82, mem: 209, down: 0.9 }; // 第一批的默认组
 const DEF2 = { cpu: 87, mem: 215, down: 3.0 }; // 第二批的默认组（有远处人群，每 2 秒）
 
+// 第二十五次：寺里 2,000 人 + 5 万人经过 Nginx（keepalive）看共享画面、两成拿候补租约，3 分钟（docs/loadtest.md"第二十五次"）。
+// CPU 是 Node 进程的平均（Nginx 另计、没变）；延迟是看共享画面、拿租约的回应 p99（4 个压测进程里最大的）。交错跑了两次，各列一行
+const R25 = { at: '寺里 2,000 人 + 5 万人看共享画面（经过 Nginx），3 分钟', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67' };
+
 export const PERF = {
+  // 3,000 人 stress 各一次：CPU 已经满载（160% 上下），省下的系统呼叫被别的工作填掉；延迟是合掌送达 p50
+  'flush.ms': [
+    { at: '3,000 人 stress，3 分钟（CPU 满载）', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67', from: 100, to: 200, base: { cpu: 162, lat: 153 }, got: { cpu: 155, lat: 221 }, note: '每秒帧数 13,007 → 9,535；鞠躬送达 p50 862 → 557 ms（只跑一次）' },
+    { at: '3,000 人 stress，3 分钟（CPU 满载）', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67', from: 100, to: 300, base: { cpu: 162, lat: 153 }, got: { cpu: 155, lat: 288 }, note: '每秒帧数 13,007 → 7,769；鞠躬送达 p50 862 → 647 ms（只跑一次）' },
+  ],
+  'listen.backlog': [
+    { ...R25, from: 511, to: 4096, base: { cpu: 106, lat: 10321 }, got: { cpu: 108, lat: 8952 }, note: '排不下被系统丢掉的连线 23,809 → 0 次，Nginx 502 181 → 0（第 1 次）' },
+    { ...R25, from: 511, to: 4096, base: { cpu: 108, lat: 10946 }, got: { cpu: 105, lat: 6933 }, note: '排不下被系统丢掉的连线 19,656 → 0 次，Nginx 502 216 → 0（第 2 次）' },
+  ],
   'near.far': [
     { ...B1, from: 120, to: 0, base: DEF1, got: { cpu: 48, mem: 151, down: 0.4 }, note: '关掉远处两层（维护者决定保留，#165）' },
     { ...B1, from: 120, to: 200, base: DEF1, got: { cpu: 89, mem: 253, down: 1.1 } },

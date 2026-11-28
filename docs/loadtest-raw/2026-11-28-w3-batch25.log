@@ -1,0 +1,49 @@
+[18:04:26] 压测机 13.212.50.188：放 d54ca67 的压测程序；整批锁：73be37ad40eab830fb83a68982317f6b20ea4992 拿着 （这批的锁 73be37ad40eab830fb83a68982317f6b20ea4992）
+[18:04:43] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         486        7200           2         294        7244 
+[18:04:59] == 2026-11-28-w3-w-mix-bl511-1：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":97.5,"heap":8.5,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[18:08:58] 2026-11-28-w3-w-mix-bl511-1 压测程序结束
+dev-stopped
+[18:09:37] 2026-11-28-w3-w-mix-bl511-1 收回 19 个文件
+[18:09:37] == 2026-11-28-w3-w-mix-bl4096-1：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":97.7,"heap":8.5,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[18:13:36] 2026-11-28-w3-w-mix-bl4096-1 压测程序结束
+dev-stopped
+[18:14:15] 2026-11-28-w3-w-mix-bl4096-1 收回 19 个文件
+[18:14:15] == 2026-11-28-w3-w-mix-bl511-2：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":94.7,"heap":8.5,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[18:18:14] 2026-11-28-w3-w-mix-bl511-2 压测程序结束
+dev-stopped
+[18:18:54] 2026-11-28-w3-w-mix-bl511-2 收回 19 个文件
+[18:18:54] == 2026-11-28-w3-w-mix-bl4096-2：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":96.4,"heap":8.5,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[18:22:53] 2026-11-28-w3-w-mix-bl4096-2 压测程序结束
+dev-stopped
+/usr/bin/scp: Connection closed
+[18:25:01] scp 第 1 次失败：ubuntu@54.151.201.60:w3lt/2026-11-28-w3-w-mix-bl4096-2-*
+[18:25:38] 2026-11-28-w3-w-mix-bl4096-2 收回 19 个文件
+[18:25:38] == 2026-11-28-w3-f-3000-100-d54ca67：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=100
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":97.5,"heap":8.5,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[18:29:45] 2026-11-28-w3-f-3000-100-d54ca67 压测程序结束
+dev-stopped
+[18:30:12] 2026-11-28-w3-f-3000-100-d54ca67 收回 11 个文件
+[18:30:12] == 2026-11-28-w3-f-3000-200-d54ca67：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":95.4,"heap":8.5,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[18:34:19] 2026-11-28-w3-f-3000-200-d54ca67 压测程序结束
+dev-stopped
+[18:34:46] 2026-11-28-w3-f-3000-200-d54ca67 收回 11 个文件
+[18:34:46] == 2026-11-28-w3-f-3000-300-d54ca67：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=300
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":96.7,"heap":8.5,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[18:38:52] 2026-11-28-w3-f-3000-300-d54ca67 压测程序结束
+dev-stopped
+[18:39:19] 2026-11-28-w3-f-3000-300-d54ca67 收回 11 个文件
+[18:39:22] 整批锁（结束前）：73be37ad40eab830fb83a68982317f6b20ea4992 拿着 
+dev-stopped
+[18:39:24] 第二十五次全部跑完
