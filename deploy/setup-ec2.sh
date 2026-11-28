@@ -67,10 +67,17 @@ parser.add_argument('--nginx-connections')
 parser.add_argument('--nginx-nofile')
 parser.add_argument('--listen-backlog')
 parser.add_argument('--port-range')
+# 普通观礼（#200 第 4 部分第 4 步）：/watch.json、/watch/lease 每个 IP 每秒几个、可以先攒几个（防单一来源的洪水，不是人数上限）
+parser.add_argument('--watch-rate')
+parser.add_argument('--watch-burst')
+parser.add_argument('--lease-rate')
+parser.add_argument('--lease-burst')
 args = parser.parse_args(sys.argv[2:])
 meta = ('DOMAIN', 'EMAIL', 'CLOUDFLARE', 'NODOMAIN', 'DEPLOY_KEY')
 # 连线容量的默认值（#200，维护者 2026-11-28：底层不先挡掉正常访客，业务人数由后台决定）。1 GB 开发机实测见 docs/loadtest.md 第十五次的补充
-cap = {'NGINX_WORKER_CONNECTIONS': '32768', 'NGINX_RLIMIT_NOFILE': '65536', 'LISTEN_BACKLOG': '16384', 'LOCAL_PORT_RANGE': '10240-65535'}
+cap = {'NGINX_WORKER_CONNECTIONS': '32768', 'NGINX_RLIMIT_NOFILE': '65536', 'LISTEN_BACKLOG': '16384', 'LOCAL_PORT_RANGE': '10240-65535',
+       # NAT 后面很多人共用一个 IP（学校、公司、手机的 CGNAT）：每 5 秒拿一次，250 人才到每秒 50 个；快取命中只花 Nginx 一点 CPU，不进 Node
+       'WATCH_REQ_RATE': '50', 'WATCH_REQ_BURST': '200', 'LEASE_REQ_RATE': '5', 'LEASE_REQ_BURST': '50'}
 fixed = {'PORT': '3000', 'HOST': '127.0.0.1', 'DATA_DIR': '/var/lib/jingshan'}
 values, keep = {}, []
 
@@ -133,7 +140,7 @@ if K:
         fail('公钥格式不合法')
     K = values['DEPLOY_KEY'] = m.group(1)  # 注释不是密钥的一部分，不写回授权行
 # 只做基本检查（是正整数、彼此的关系对），不加人为的上限（CLAUDE.md）
-for k, opt in zip(cap, (args.nginx_connections, args.nginx_nofile, args.listen_backlog, args.port_range)):
+for k, opt in zip(cap, (args.nginx_connections, args.nginx_nofile, args.listen_backlog, args.port_range, args.watch_rate, args.watch_burst, args.lease_rate, args.lease_burst)):
     v = (opt if opt is not None else values.get(k, cap[k])).strip()
     if k == 'LOCAL_PORT_RANGE':
         m = re.fullmatch(r'(\d+)-(\d+)', v)
@@ -176,10 +183,11 @@ print(D, E, C, N, K, *(values[k] for k in cap), 'END', sep='\n')
 PY
 )
 mapfile -t setup_fields <<< "$setup_values"
-[ "${#setup_fields[@]}" -eq 10 ] && [ "${setup_fields[9]}" = END ] || { echo "安装设定读取失败" >&2; exit 1; }
+[ "${#setup_fields[@]}" -eq 14 ] && [ "${setup_fields[13]}" = END ] || { echo "安装设定读取失败" >&2; exit 1; }
 DOMAIN=${setup_fields[0]} EMAIL=${setup_fields[1]} CLOUDFLARE=${setup_fields[2]}
 NODOMAIN=${setup_fields[3]} DEPLOY_KEY=${setup_fields[4]}
 NGINX_CONNS=${setup_fields[5]} NGINX_NOFILE=${setup_fields[6]} BACKLOG=${setup_fields[7]} PORT_RANGE=${setup_fields[8]}
+WATCH_REQ_RATE=${setup_fields[9]} WATCH_REQ_BURST=${setup_fields[10]} LEASE_REQ_RATE=${setup_fields[11]} LEASE_REQ_BURST=${setup_fields[12]}
 unset setup_values setup_fields
 
 # ---------- 2. 软件：nginx、certbot、Node.js 22（用 NodeSource 的签名软件源） ----------
@@ -527,6 +535,13 @@ map $js_asset $js_asset_key { 0 ""; 1 $binary_remote_addr; }
 limit_req_zone $js_dynamic_key zone=js_dynamic:10m rate=10r/s;
 limit_req_zone $js_asset_key zone=js_asset:10m rate=100r/s;
 EOF
+# 普通观礼（#200 第 4 部分第 4 步）：共享画面 /watch.json 用 Nginx 自己的快取一秒，大家同一份、进 Node 的每秒约一个；
+# 不读服务的数据夹（StateDirectoryMode=0700 不放宽）。快取放在 Nginx 自己的 /var/cache/nginx 下，只有一个键（gzip / 不 gzip 两份）
+cat >> /etc/nginx/conf.d/jingshan-http.conf <<EOF
+proxy_cache_path /var/cache/nginx/jingshan-watch levels=1 keys_zone=js_watch:1m max_size=10m inactive=1m use_temp_path=off;
+limit_req_zone \$binary_remote_addr zone=js_watch_req:10m rate=${WATCH_REQ_RATE}r/s;
+limit_req_zone \$binary_remote_addr zone=js_lease_req:10m rate=${LEASE_REQ_RATE}r/s;
+EOF
 
 if [ -n "$CLOUDFLARE" ]; then install -m 644 "$ngx_tmp/candidate" /etc/nginx/conf.d/jingshan-cloudflare.conf
 else rm -f /etc/nginx/conf.d/jingshan-cloudflare.conf; fi
@@ -555,6 +570,33 @@ LOCATIONS='
     }
     gzip on;
     gzip_types text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json;'
+# 普通观礼（#200 第 4 部分第 4 步）。/watch.json：一秒的快取（proxy_cache_lock：过期时只放一个请求进 Node，其他人等它；
+# Node 卡住、重启时先给上一份，浏览器照生成时间 t 判断新旧，太旧就如实说"更新暂停"）。快取键不含查询字串（?xxx 打不穿快取）。
+# 不加 add_header：location 里一加，server 层的 HSTS 就不继承了。/watch/lease：个人的，不快取，body 很小
+WATCH_LOCATIONS="
+    location = /watch.json {
+        limit_req_status 429;
+        limit_req zone=js_watch_req burst=$WATCH_REQ_BURST nodelay;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_cache js_watch;
+        proxy_cache_key \$uri;
+        proxy_cache_valid 200 1s;
+        proxy_cache_lock on;
+        proxy_cache_lock_timeout 5s;
+        proxy_cache_use_stale updating error timeout http_502 http_503;
+    }
+    location = /watch/lease {
+        limit_req_status 429;
+        limit_req zone=js_lease_req burst=$LEASE_REQ_BURST nodelay;
+        client_max_body_size 1k;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host \$host;
+        proxy_set_header Origin \$http_origin;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+    }"
+LOCATIONS="$WATCH_LOCATIONS$LOCATIONS"
 
 # backlog：还没 accept 的连线最多排几个（同时重连、开门时用；Linux 默认 511）。和 net.core.somaxconn 一起调（上面 2b）
 write_site() { # $1 = 是否已有证书
