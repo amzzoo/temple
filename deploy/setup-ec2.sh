@@ -536,7 +536,9 @@ limit_req_zone $js_dynamic_key zone=js_dynamic:10m rate=10r/s;
 limit_req_zone $js_asset_key zone=js_asset:10m rate=100r/s;
 EOF
 # 普通观礼（#200 第 4 部分第 4 步）：共享画面 /watch.json 用 Nginx 自己的快取一秒，大家同一份、进 Node 的每秒约一个；
-# 不读服务的数据夹（StateDirectoryMode=0700 不放宽）。快取放在 Nginx 自己的 /var/cache/nginx 下，只有一个键（gzip / 不 gzip 两份）
+# 不读服务的数据夹（StateDirectoryMode=0700 不放宽）。快取放在 Nginx 自己的 /var/cache/nginx 下，只有一个键（gzip / 不 gzip 两份）。
+# Ubuntu 的 nginx 套件没有 /var/cache/nginx，Nginx 只建最后一层（jingshan-watch），上一层要先建好，不然 nginx -t 失败（Codex 在 #241 指出）
+install -d -m 755 /var/cache/nginx
 cat >> /etc/nginx/conf.d/jingshan-http.conf <<EOF
 proxy_cache_path /var/cache/nginx/jingshan-watch levels=1 keys_zone=js_watch:1m max_size=10m inactive=1m use_temp_path=off;
 limit_req_zone \$binary_remote_addr zone=js_watch_req:10m rate=${WATCH_REQ_RATE}r/s;
