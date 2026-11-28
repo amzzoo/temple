@@ -685,3 +685,39 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
     for (const x of [a, c, d]) x.ws.close();
   } finally { port = keep; await a2.stop(); }
 });
+
+// 原样的 WebSocket 连线：握手、送一个 hello，之后不读也不回 close（不回应的客户端）。回传 socket 被服务器断掉花了几毫秒
+function silentWs(p, hello) {
+  return new Promise((resolve, reject) => {
+    const s = net.connect(p, '127.0.0.1'); let got = '', t0 = 0, open = false;
+    s.on('connect', () => s.write(`GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nX-Forwarded-For: ${rip()}\r\n\r\n`));
+    s.on('data', (d) => {
+      got += d.toString('latin1');
+      if (!open && got.includes('\r\n\r\n')) {
+        open = true; assert.match(got, /^HTTP\/1\.1 101/);
+        const body = Buffer.from(JSON.stringify(hello)), mask = Buffer.from([1, 2, 3, 4]); // 客户端的帧要加遮罩
+        s.write(Buffer.concat([Buffer.from([0x81, 0x80 | body.length]), mask, Buffer.from(body.map((b, i) => b ^ mask[i % 4]))]));
+        t0 = Date.now();
+      }
+    });
+    s.on('close', () => resolve({ ms: Date.now() - t0, got }));
+    s.on('error', reject);
+    setTimeout(() => { s.destroy(); resolve({ ms: Infinity, got }); }, 8000);
+  });
+}
+
+test('请连线离开后，对方不回 close 就照 closeMs 直接断，不占着连线（#200：ws 预设等 30 秒）；后台改了从新的连线开始用', async () => {
+  const dir = tmp('jingshan-close-'), a = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, CLOSE_MS: '300' });
+  await new Promise((r) => a.server.once('listening', r));
+  const p = a.server.address().port;
+  try {
+    assert.equal(a.cfg.closeMs, 300);
+    let r = await silentWs(p, { t: 'hello', v: 0, token: tok('close1') }); // 版本不对：bye 之后等对方回 close
+    assert.ok(r.got.includes('"reason":"version"'), '照样先送 bye');
+    assert.ok(r.ms < 2000, `300 ms 后就断（实际 ${r.ms} ms）`);
+    const out = a.applySettings({ closeMs: 1500 });
+    assert.equal(out.restart, false, '马上生效，不用重启'); assert.equal(a.cfg.closeMs, 1500);
+    r = await silentWs(p, { t: 'hello', v: 0, token: tok('close2') });
+    assert.ok(r.ms >= 1400 && r.ms < 4000, `新的连线照 1,500 ms（实际 ${r.ms} ms）`);
+  } finally { await a.stop(); }
+});

@@ -1,0 +1,51 @@
+2026-11-28-w3-p-3000-303f5f0-prof/CPU.20261128.132406.102181.0.001.cpuprofile
+取样 95.0 秒（247 秒的 profile）
+
+自身时间
+ 18.1%    17.2 s  (garbage collector)  
+ 12.1%    11.5 s  writev  
+  9.7%     9.2 s  (idle)  
+  6.4%     6.1 s  _lw  server/interest.js:280
+  4.2%     4.0 s  send  node_modules/ws/lib/sender.js:351
+  3.5%     3.3 s  record  shared/wire.js:61
+  3.4%     3.2 s  concat  shared/wire.js:101
+  3.0%     2.9 s  lay  server/interest.js:486
+  3.0%     2.8 s  sendDiffs  server/main.js:328
+  2.5%     2.4 s  index  server/interest.js:71
+  2.5%     2.4 s  sendTo  server/main.js:297
+  2.1%     2.0 s  (program)  
+  2.1%     2.0 s  broadcast  server/main.js:424
+  2.0%     1.9 s  push  server/outbox.js:18
+
+含呼叫（只列专案的文件和 ws）
+ 25.4%    24.1 s  flushTick  server/main.js:606
+ 25.4%    24.1 s  (anonymous)  server/aoi.js:105
+ 25.4%    24.1 s  onMessage  server/aoi.js:53
+ 25.3%    24.1 s  flushAll  server/outbox.js:22
+ 22.1%    21.0 s  (anonymous)  server/main.js:294
+ 22.1%    21.0 s  safeSend  server/main.js:44
+ 21.0%    20.0 s  send  node_modules/ws/lib/websocket.js:455
+ 20.9%    19.9 s  send  node_modules/ws/lib/sender.js:351
+ 16.1%    15.3 s  dispatch  node_modules/ws/lib/sender.js:503
+ 15.9%    15.1 s  sendFrame  node_modules/ws/lib/sender.js:563
+ 14.3%    13.6 s  applyDiff  server/interest.js:483
+ 11.0%    10.4 s  socketOnData  node_modules/ws/lib/websocket.js:1373
+ 10.8%    10.2 s  _write  node_modules/ws/lib/receiver.js:96
+ 10.7%    10.2 s  startLoop  node_modules/ws/lib/receiver.js:172
+
+按文件（含呼叫）
+ 53.2%    50.5 s  server/main.js
+ 33.1%    31.4 s  node:internal/timers
+ 30.8%    29.2 s  node_modules/ws/lib/websocket.js
+ 29.5%    28.1 s  server/outbox.js
+ 25.7%    24.4 s  node:internal/streams/writable
+ 25.5%    24.2 s  server/aoi.js
+ 25.4%    24.1 s  node:internal/per_context/messageport
+ 25.4%    24.1 s  node:internal/event_target
+ 25.4%    24.1 s  node:internal/worker
+ 23.4%    22.3 s  node:internal/stream_base_commons
+ 21.2%    20.2 s  node_modules/ws/lib/sender.js
+ 18.1%    17.2 s  server/interest.js
+ 11.3%    10.8 s  node:internal/streams/readable
+ 10.8%    10.2 s  node_modules/ws/lib/receiver.js
+  8.2%     7.8 s  shared/wire.js

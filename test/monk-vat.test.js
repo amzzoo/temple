@@ -11,7 +11,7 @@ const { createPeople, vatMatrix } = await import('../public/scene3d/people.js');
 
 const file = (u) => fs.readFileSync(new URL(`../public${u}`, import.meta.url));
 const SHA = {
-  vat: 'e2b07b81cd9b2d4988dd83422aea5574d514bda217cdcf2021eb664571b7ea42', uv: '68df7517d641db15df1fed693259aef9f216864c15e548814583279fa72b462d',
+  vat: '644847a4535e5dc88e3b82fd14a8088cd80b1b48534495acf964974352eafb9b', uv: '68df7517d641db15df1fed693259aef9f216864c15e548814583279fa72b462d',
   index: '350eafc57f39718931189f5843c30576f143adb4527378f48b278f8ae193293d', color: '14606e6632cfe8e5476a82472cc4d8edbc91124122b3bc636a48328aea00eaa8',
 };
 
@@ -22,6 +22,30 @@ test('资料：SHA-256 与发布资源一致，大小对得上格式；编号都
   assert.equal(idx.length, VAT.tris * 3);
   assert.ok(Math.max(...idx) < VAT.verts);
   for (const [s, n] of Object.values(CLIPS)) assert.ok((s + n) * 3 <= VAT.rows && (VAT.verts * 2) <= VAT.width * 3, `${s}+${n}`);
+  const oldFrameBytes=86*3*VAT.width*8;
+  const vat=file(FILES.vat),frameBytes=3*VAT.width*8;
+  const frame=i=>vat.subarray(i*frameBytes,(i+1)*frameBytes);
+  assert.equal(crypto.createHash('sha256').update(vat.subarray(0,oldFrameBytes)).digest('hex'),
+    'e2b07b81cd9b2d4988dd83422aea5574d514bda217cdcf2021eb664571b7ea42');
+  assert.deepEqual(frame(CLIPS.rise[0]),frame(CLIPS.sit[0]));
+  assert.deepEqual(frame(CLIPS.rise[0]+CLIPS.rise[1]-1),frame(CLIPS.idle[0]));
+});
+
+test('V33 动作使用确认的开始时间和规则时长，起身从确认的出定状态开始', () => {
+  for (const type of ['incense','bell','lamp']) {
+    const dur=ACTIONS[type].dur,start=1000,[s,n]=CLIPS[type];
+    const p={anim:{type,t0:start,dur}};
+    assert.deepEqual(vatClip(p,start,false),[s,n,0]);
+    assert.deepEqual(vatClip(p,start+dur/2,false),[s,n,n/2]);
+    assert.deepEqual(vatClip(p,start-1,false),[CLIPS.idle[0],1,0]);
+    assert.deepEqual(vatClip(p,start+dur,false),[CLIPS.idle[0],1,0]);
+    assert.ok(vatOwnsPose(p.anim));
+  }
+  const [s,n,dur]=CLIPS.rise;
+  assert.deepEqual(vatClip({riseAt:500},500,false),[s,n,0]);
+  assert.equal(vatClip({riseAt:500},500+dur,false)[0],CLIPS.idle[0]);
+  assert.equal(vatClip({riseAt:500},750,true)[0],CLIPS.walk[0]);
+  assert.equal(vatClip({riseAt:500,sitting:true},750,false)[0],CLIPS.sit[0]);
 });
 
 test('动作选段：礼拜照服务器的 t0 播一次（后进来的人从对的进度开始），静坐、行走、待机循环；相位固定', () => {
