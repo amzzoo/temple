@@ -234,7 +234,12 @@ export class Room {
     return { x: s.x, z: s.z };
   }
   // 停在此刻的位置（之后的 posAt 都是这里）
-  halt(p, t) { const c = posAt(p, t); p.x = p.dx = r2(c.x); p.z = p.dz = r2(c.z); p.mt = t; }
+  halt(p, t) {
+    const c = posAt(p, t), x = r2(c.x), z = r2(c.z);
+    const changed = p.dx !== x || p.dz !== z;
+    p.x = p.dx = x; p.z = p.dz = z; p.mt = t;
+    return changed;
+  }
 
   // visible：只放这些人（兴趣范围）；不给就放所有人。自己一定在里面。count 是全寺在场的真实人数。
   snapshot(you, visible) {
@@ -312,11 +317,8 @@ export class Room {
     const events = [];
     if (typeof s.sitting === 'boolean' && s.sitting !== p.sitting) {
       p.sitting = s.sitting; changed = true;
-      if (s.sitting) { // 坐下就停在原地；还在走的话，告诉大家停在哪里
-        const t = this.now(), moving = p.dx !== r2(posAt(p, t).x) || p.dz !== r2(posAt(p, t).z);
-        this.halt(p, t);
-        if (moving) events.push(this.moveEv(p));
-      }
+      // 坐下就停在原地；还在走的话，告诉大家停在哪里。
+      if (s.sitting && this.halt(p, this.now())) events.push(this.moveEv(p));
     }
     if (typeof s.away === 'boolean' && s.away !== p.away) { p.away = s.away; changed = true; }
     if (changed) events.push(this.stateEv(p));
@@ -327,12 +329,13 @@ export class Room {
   moveEv(p) { return { t: 'ev', a: 'move', id: p.id, x: p.dx, z: p.dz }; }
 
   // 从此刻的位置直线走向 (x, z)。目的地要能站、直线不能穿过建筑和水池；绕路由客户端拆成几段。
-  // 被拒绝时回传服务器认为的位置，让画面改正。静坐中移动 = 起身。
+  // 被拒绝时回传服务器认为的位置，让画面改正。静坐中移动 = 起身，礼拜中停在原地。
   move(id, x, z) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
     const t = this.now(), cur = posAt(p, t);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a: 'move', reason, x: r2(cur.x), z: r2(cur.z), ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
+    if (p.act?.a === 'worship' && t - p.act.t0 < this.actions.worship.dur) return no('worship');
     p.moves = p.moves.filter((m) => t - m < 1000);
     if (p.moves.length >= MOVE_PER_SEC) return no('rate', 1000 - (t - p.moves[0]));
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
@@ -404,6 +407,8 @@ export class Room {
     if (r.dur) p.act = to ? { a, t0: t, to } : { a, t0: t };
     const ev = { t: 'ev', a, by: id, t0: t }; // t0：服务器时间，画面据此算动画进度（和快照里的 act.t0 同一个基准）
     if (to) { ev.to = to; ev.back = back; }
+    // 先同步停下的位置，再播放礼拜。
+    if (a === 'worship' && this.halt(p, t)) return { events: [this.moveEv(p), ev], reply: [] };
     return { events: [ev], reply: [] };
   }
 
