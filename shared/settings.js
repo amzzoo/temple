@@ -17,6 +17,8 @@ export const SETTINGS = [
   row('seats', 'int', SEATS, 1, '同时在寺最多人数（蒲团数）', { group: '人数', unit: '人', browser: true,
     note: '改小时已经在寺里的人留着，离开后不再补人；超过 1,024 人时随机名字会重复；人多会多花流量' }),
   row('maxPerIp', 'int', 10, 1, '同一个 IP 最多几个连线', { group: '人数', unit: '个', live: true }),
+  row('closeMs', 'int', 5000, 1, '请连线离开（拒绝、满了、重启）后，最多等对方回应几毫秒，不回就直接断', { group: '人数', unit: '毫秒', live: true,
+    note: '正常的浏览器马上回应，不受影响；不回应的连线（异常或恶意）照这个时间释放，不占着连线。ws 的预设是 30 秒（#200）。改了从新的连线开始用' }),
   row('joinRate', 'int', JOIN_RATE, 1, '每秒最多几个人入寺（其余在山门外排队）', { group: '人数', unit: '人/秒', live: true,
     note: '人一下子涌进来（例如重启后大家同时重连）时，按顺序放进来，服务器不卡；太小大家要等很久' }),
   row('watch.n', 'int', WATCH.n, 0, '观礼的人看得到山门附近几个人（寺里满了才有观礼）', { group: '人数', unit: '人', live: true,
