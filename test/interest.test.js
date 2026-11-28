@@ -372,7 +372,7 @@ test('hello 只把新来的人放进索引（place）：名单、区域、人数
     assert.deepEqual([...a.visible(me)].sort(), [...b.visible(me)].sort(), `第 ${round} 轮名单`);
     assert.deepEqual(a.counts, b.counts, `第 ${round} 轮区域人数`);
     assert.equal(a.regionOf(me), b.regionOf(me));
-    assert.equal([...a.grid.values()].reduce((n, c) => n + c.ids.filter((x) => x === me).length, 0), 1, '只在一个格子里');
+    assert.equal([...a.grid.values()].reduce((n, c) => n + c.ids.slice(0, c.n).filter((x) => x === me).length, 0), 1, '只在一个格子里');
   }
 });
 

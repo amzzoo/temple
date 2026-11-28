@@ -1,0 +1,59 @@
+[16:23:29] 压测机 54.254.231.76：放 a949794 的压测程序；整批锁：9809679c4f2f1d79474295ffa040505a4e91f835 拿着 （这批的锁 9809679c4f2f1d79474295ffa040505a4e91f835）
+[16:23:57] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         503        7134           2         344        7228 
+[16:24:32] == 2026-11-28-w3-m-2000-a949794：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-m-2000-a949794-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":93.6,"heap":8.6,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[16:28:27] 2026-11-28-w3-m-2000-a949794 压测程序结束
+dev-stopped
+[16:28:56] 2026-11-28-w3-m-2000-a949794 收回 12 个文件
+[16:28:56] == 2026-11-28-w3-m-2000-db3e1df：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-m-2000-db3e1df-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":93.8,"heap":8.6,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[16:32:51] 2026-11-28-w3-m-2000-db3e1df 压测程序结束
+dev-stopped
+[16:33:20] 2026-11-28-w3-m-2000-db3e1df 收回 12 个文件
+[16:33:20] == 2026-11-28-w3-m-3000-a949794：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-m-3000-a949794-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":93.9,"heap":8.6,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[16:37:29] 2026-11-28-w3-m-3000-a949794 压测程序结束
+dev-stopped
+[16:37:58] 2026-11-28-w3-m-3000-a949794 收回 12 个文件
+[16:37:58] == 2026-11-28-w3-m-3000-db3e1df：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--require\ /home/ubuntu/w3lt/memdiag.cjs MEMDIAG_DIR=/home/ubuntu/w3lt/2026-11-28-w3-m-3000-db3e1df-diag
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":91.7,"heap":8.7,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[16:42:05] 2026-11-28-w3-m-3000-db3e1df 压测程序结束
+dev-stopped
+[16:42:34] 2026-11-28-w3-m-3000-db3e1df 收回 12 个文件
+[16:42:34] == 2026-11-28-w3-w-node-20k：看共享画面 20000 人（node）、两成拿租约、在寺里 0 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":91.9,"heap":8.4,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[16:46:32] 2026-11-28-w3-w-node-20k 压测程序结束
+dev-stopped
+[16:47:03] 2026-11-28-w3-w-node-20k 收回 12 个文件
+[16:47:03] == 2026-11-28-w3-w-ngx-10k：看共享画面 10000 人（ngx）、两成拿租约、在寺里 0 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":93.5,"heap":8.5,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[16:51:01] 2026-11-28-w3-w-ngx-10k 压测程序结束
+dev-stopped
+[16:51:31] 2026-11-28-w3-w-ngx-10k 收回 12 个文件
+[16:51:31] == 2026-11-28-w3-w-ngx-50k：看共享画面 50000 人（ngx）、两成拿租约、在寺里 0 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":93.5,"heap":8.4,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[16:55:30] 2026-11-28-w3-w-ngx-50k 压测程序结束
+dev-stopped
+[16:56:00] 2026-11-28-w3-w-ngx-50k 收回 12 个文件
+[16:56:00] == 2026-11-28-w3-w-ngx-100k：看共享画面 100000 人（ngx）、两成拿租约、在寺里 0 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":93.4,"heap":8.4,"external":11.3,"arrayBu
+退出码: 0 0 0 0
+[16:59:59] 2026-11-28-w3-w-ngx-100k 压测程序结束
+dev-stopped
+[17:00:31] 2026-11-28-w3-w-ngx-100k 收回 12 个文件
+[17:00:31] == 2026-11-28-w3-w-mix：看共享画面 50000 人（ngx）、两成拿租约、在寺里 2000 人、3 分钟
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":92.3,"heap":8.4,"external":11.3,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+[17:04:30] 2026-11-28-w3-w-mix 压测程序结束
+dev-stopped
+[17:05:05] 2026-11-28-w3-w-mix 收回 16 个文件
+[17:05:07] 整批锁（结束前）：9809679c4f2f1d79474295ffa040505a4e91f835 拿着 
+dev-stopped
+[17:05:10] 第二十三次全部跑完

@@ -1,0 +1,51 @@
+2026-11-28-w3-p-4000-303f5f0-prof/CPU.20261128.132846.102752.0.001.cpuprofile
+取样 95.0 秒（285 秒的 profile）
+
+自身时间
+ 14.4%    13.7 s  (garbage collector)  
+  8.1%     7.7 s  near  server/interest.js:148
+  7.6%     7.2 s  writev  
+  7.2%     6.8 s  _outer  server/interest.js:289
+  6.7%     6.4 s  _lw  server/interest.js:280
+  4.9%     4.7 s  update  server/interest.js:332
+  3.9%     3.7 s  sendDiffs  server/main.js:328
+  3.6%     3.4 s  record  shared/wire.js:61
+  3.4%     3.2 s  concat  shared/wire.js:101
+  2.7%     2.5 s  watch  server/interest.js:398
+  2.5%     2.4 s  broadcast  server/main.js:424
+  2.3%     2.2 s  smallest  server/interest.js:187
+  2.1%     2.0 s  push  server/outbox.js:18
+  1.8%     1.7 s  sendTo  server/main.js:297
+
+含呼叫（只列专案的文件和 ws）
+ 52.6%    50.0 s  local  server/aoi.js:20
+ 44.7%    42.4 s  (anonymous)  server/main.js:598
+ 44.4%    42.1 s  refresh  server/main.js:322
+ 42.5%    40.4 s  refresh  server/aoi.js:80
+ 40.8%    38.8 s  update  server/interest.js:332
+ 27.2%    25.8 s  _outer  server/interest.js:289
+ 13.3%    12.7 s  flushTick  server/main.js:606
+ 13.3%    12.6 s  flushAll  server/outbox.js:22
+ 12.3%    11.6 s  near  server/interest.js:148
+ 11.5%    10.9 s  socketOnData  node_modules/ws/lib/websocket.js:1373
+ 11.3%    10.8 s  _write  node_modules/ws/lib/receiver.js:96
+ 11.3%    10.7 s  startLoop  node_modules/ws/lib/receiver.js:172
+ 11.1%    10.6 s  sendDiffs  server/main.js:328
+ 11.1%    10.5 s  getData  node_modules/ws/lib/receiver.js:480
+
+按文件（含呼叫）
+ 74.3%    70.6 s  server/main.js
+ 71.5%    67.9 s  node:internal/timers
+ 53.0%    50.4 s  server/aoi.js
+ 43.4%    41.2 s  server/interest.js
+ 20.7%    19.7 s  node_modules/ws/lib/websocket.js
+ 19.8%    18.8 s  node:internal/streams/writable
+ 18.8%    17.8 s  node:internal/stream_base_commons
+ 17.5%    16.7 s  server/outbox.js
+ 11.7%    11.1 s  node:internal/streams/readable
+ 11.3%    10.8 s  node_modules/ws/lib/receiver.js
+ 10.5%    10.0 s  node_modules/ws/lib/sender.js
+  8.4%     8.0 s  shared/wire.js
+  2.6%     2.4 s  shared/room.js
+  0.6%     0.6 s  server/metrics.js
+  0.3%     0.3 s  node_modules/ws/lib/buffer-util.js
