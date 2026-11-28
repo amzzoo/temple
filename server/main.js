@@ -41,6 +41,7 @@ export function ipKey(ip) {
 
 // metrics（可选）：计数发出的消息、字节数和因为太慢被断开的连接。n：这一帧合并了几条消息（发送队列，#72）
 // data：文字（bye）或 shared/wire.js 的二进制消息
+
 export function safeSend(ws, data, metrics, n = 1) {
   if (ws.readyState !== WebSocket.OPEN) return false;
   if (ws.bufferedAmount > BUFFER_LIMIT) { ws.terminate(); metrics?.slow(); return false; }
@@ -176,7 +177,8 @@ export function start(opts = {}) {
     // 环境变量 NEAR_MAX=150 时存 near.exit=100 是对的，不能照默认的 max 80 判错、整组丢掉
     const source = {}, cfg = {}, base = {}, fromEnv = {};
     for (const s of SETTINGS) {
-      const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
+      let e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
+      if (s.key === 'listen.backlog') e = env.LISTEN_BACKLOG ?? e; // 安装脚本参数优先，兼容 #244 的 NODE_BACKLOG
       const n = parseInt(e, 10), ok = Number.isFinite(n) && (s.above ? n > s.min : n >= s.min); // 照设定表的 min（#97：COURTS=0 要能用）
       base[s.key] = ok ? n : s.def; if (ok) fromEnv[s.key] = true;
     }

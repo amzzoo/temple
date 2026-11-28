@@ -180,7 +180,7 @@ echo "部署完成：$(basename "$NEW")"
   fi
   for file in /etc/systemd/system/jingshan.service /etc/nginx/nginx.conf \
       /etc/nginx/conf.d/jingshan-http.conf /etc/nginx/sites-available/jingshan \
-      /etc/ssh/sshd_config.d/50-jingshan.conf /etc/nginx/conf.d/jingshan-cloudflare.conf; do
+      /etc/ssh/sshd_config.d/50-jingshan.conf /etc/nginx/conf.d/jingshan-cloudflare.conf /etc/sysctl.d/60-jingshan.conf; do
     expected=$(expected_hash "$file")
     if [ "$file" = /etc/nginx/conf.d/jingshan-cloudflare.conf ] && [ ! -e "$file" ] && [ ! -L "$file" ]; then
       actual=absent
