@@ -52,11 +52,11 @@ const FADE_MS = 1500; // 离开时淡出多久（和 app.js 删掉这个人的�
 
 // 动作的姿势（anim.js）：以脚为轴往前倾、往下低。先转身（y）再前倾（x），所以旋转顺序是 YXZ。
 // 鞠躬时转向对象：回传要面向的角度（不鞠躬、或对象不在画面上就是 null）
-export function applyPose(mesh, p, pnow, S, now) {
+export function applyPose(mesh, p, pnow, S, now, base = 0) {
   mesh.rotation.order = 'YXZ';
   const pose = poseAt(p.anim, pnow);
   mesh.rotation.x = pose ? pose.tilt : 0;
-  mesh.position.y = pose ? -pose.drop : 0;
+  mesh.position.y = base - (pose ? pose.drop : 0); // base：脚下地面的高度（地势起伏 #73）
   if (pose && p.anim.type === 'bow' && p.anim.to) {
     const q = S.people.get(p.anim.to);
     if (q) { const a = posAt(p, now), b = posAt(q, now); if (Math.hypot(b.x - a.x, b.z - a.z) > 0.05) return facing(b.x - a.x, b.z - a.z); }
@@ -66,7 +66,7 @@ export function applyPose(mesh, p, pnow, S, now) {
 
 // 低模的位置矩阵：照替身的位置、朝向、姿势（前倾、下蹲）；礼拜由 VAT 自己播，只取位置和朝向
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
-export function vatMatrix(body, group, anim, out = new THREE.Matrix4()) {
+export function vatMatrix(body, group, anim, out = new THREE.Matrix4(), baseY = 0) { // baseY：脚下地面的高度（地势起伏 #73）
   const own = vatOwnsPose(anim);
   if (group) { // 自己：group 是位置和朝向，body 是姿势
     group.updateMatrix();
@@ -74,12 +74,12 @@ export function vatMatrix(body, group, anim, out = new THREE.Matrix4()) {
     body.updateMatrix(); return out.multiplyMatrices(group.matrix, body.matrix);
   }
   if (!own) { body.updateMatrix(); return out.copy(body.matrix); }
-  _e.set(0, body.rotation.y, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(body.position.x, 0, body.position.z);
+  _e.set(0, body.rotation.y, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(body.position.x, baseY, body.position.z);
   return out.compose(_p, _q, _one);
 }
 
 // 管理画面上的每一个人（不含自己：自己在 index.js 里，因为镜头和右键转身要跟着自己）
-export function createPeople(scene, S, appearance={on:false,detail:1}, vatOptions) {
+export function createPeople(scene, S, appearance={on:false,detail:1}, vatOptions, heightAt=()=>0) { // heightAt：地势起伏（#73），脚下地面的高度
   const vat = createMonkVat(scene, vatOptions); // 人物低模（#168）：载入好了就由它画，原来的模型留着当看不见的替身（选人用）
   const impostors=createMonkImpostors(scene,vatOptions?.loadAtlas);
   const lod=createMonkLOD(),sphere=new THREE.Sphere(new THREE.Vector3(),1.15),viewCenter=new THREE.Vector3();
@@ -135,8 +135,8 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, vatOption
       const e = meshFor(id);
       const c = posAt(p, now), ex = p.dx - c.x, ez = p.dz - c.z;
       if (Math.hypot(ex, ez) > 0.02) e.yaw = facing(ex, ez); // 走路时面向前方
-      e.mesh.position.set(c.x, 0, c.z);
-      const face = applyPose(e.mesh, p, pnow, S, now); // 动作的姿势；鞠躬时转向对象
+      const gy = heightAt(c.x, c.z); e.mesh.position.set(c.x, gy, c.z);
+      const face = applyPose(e.mesh, p, pnow, S, now, gy); // 动作的姿势；鞠躬时转向对象
       if (face !== null) e.yaw = face;
       let d = e.yaw - e.mesh.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.mesh.rotation.y += d * 0.25;
       const g = p.sitting ? geo.sit : geo.stand; if (e.mesh.geometry !== g) e.mesh.geometry = g;
@@ -156,9 +156,9 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, vatOption
         px=1.3*view.focal/Math.max(.1,-viewCenter.z);
       }
       actors.push({
-        id:String(id),px,x,y:vatOwnsPose(p.anim)?0:e.mesh.position.y,z,yaw:e.mesh.rotation.y,
+        id:String(id),px,x,y:vatOwnsPose(p.anim)?gy:e.mesh.position.y,z,yaw:e.mesh.rotation.y,
         clip:vatClip(p,pnow,Math.hypot(ex,ez)>.02,e.phase),opacity:op,tint:.91+.09*e.phase,
-        matrix:vatMatrix(e.mesh,null,p.anim,e.matrix),proxy:e.mesh,
+        matrix:vatMatrix(e.mesh,null,p.anim,e.matrix,gy),proxy:e.mesh,
       });
     }
     return actors;

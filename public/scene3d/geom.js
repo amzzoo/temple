@@ -1,6 +1,7 @@
 // 静山寺 · 3D 画面用的纯函数（不碰 three.js、不碰 DOM：测试可以直接用）
 // 座标和 rules.WORLD 一样：x 向东，z 向山门（南），大殿在 z 负方向；3D 里 y 朝上。
 import { WORLD } from '../shared/rules.js';
+import { reliefHit } from './height.js';
 
 // 按下到放开，移动不超过这么多像素才算"点一下"（走过去）；超过就是拖动（转视角）
 export const TAP_PX = 6;
@@ -20,7 +21,9 @@ export const facing = (dx, dz) => Math.atan2(dx, dz);
 export const cameraFacing = (yaw) => yaw + Math.PI;
 
 // 视线和地面（y = 0）的交点；朝上看、或几乎平行就没有交点
-export function groundHit(o, d) {
+// heightAt：地势起伏（#73）打开时，照起伏的地面算（height.js 的 reliefHit）；没有就是 y = 0 的平面
+export function groundHit(o, d, heightAt = null) {
+  if (heightAt) return reliefHit(o, d, heightAt);
   if (!(d.y < -1e-6)) return null;
   const t = -o.y / d.y;
   return { x: o.x + d.x * t, z: o.z + d.z * t };
