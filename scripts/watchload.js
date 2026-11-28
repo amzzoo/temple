@@ -59,6 +59,9 @@ const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y)
 const newWin = () => ({ watch: {}, lease: {}, ms: [], leaseMs: [], age: [], bytes: 0 });
 let win = newWin(); const total = { watch: {}, lease: {}, bytes: 0, errors: 0, ages: [], ms: [] };
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+// 一个窗口可能有几十万笔（十万人、每 5 秒一次）：不能用 push(...a)，超过函数参数的上限会 RangeError（Codex 在 #242 指出）
+const append = (to, a) => { for (let i = 0; i < a.length; i++) to.push(a[i]); };
+const fold = (w) => { append(total.ages, w.age); append(total.ms, w.ms); };
 const leases = new Map(); // 第几个人 -> 租约 id
 let stopping = false;
 
@@ -104,7 +107,7 @@ const fmt = (o) => Object.entries(o).map(([k, v]) => `${k === '0' ? '错误' : k
 const timer = setInterval(() => {
   const s = REPORT / 1000, w = win; win = newWin();
   const req = Object.values(w.watch).reduce((a, b) => a + b, 0), lreq = Object.values(w.lease).reduce((a, b) => a + b, 0);
-  total.ages.push(...w.age); total.ms.push(...w.ms);
+  fold(w);
   console.log(`[${Math.round((Date.now() - t0) / 1000)} 秒] 画面 ${(req / s).toFixed(0)}/s（${fmt(w.watch)}）延迟 p50 ${pct(w.ms, 0.5)?.toFixed(0) ?? 'N/A'} / p99 ${pct(w.ms, 0.99)?.toFixed(0) ?? 'N/A'} ms；` +
     `年龄 p50 ${pct(w.age, 0.5) ?? 'N/A'} / p99 ${pct(w.age, 0.99) ?? 'N/A'} ms；下行 ${(w.bytes / s / 1024).toFixed(0)} KB/s；` +
     `租约 ${(lreq / s).toFixed(0)}/s（${fmt(w.lease)}）p99 ${pct(w.leaseMs, 0.99)?.toFixed(0) ?? 'N/A'} ms；有效租约 ${leases.size}`);
@@ -112,6 +115,7 @@ const timer = setInterval(() => {
 await sleep(MIN * 60_000);
 stopping = true; clearInterval(timer);
 await Promise.race([Promise.all(tasks), sleep(20_000)]);
+fold(win); // 最后一个不满一个窗口的也算进 RESULT 的百分位（Codex 在 #242 指出）
 const n = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 console.log('RESULT ' + JSON.stringify({ n: N, mine: mine.length, shard: `${SHARD}/${SHARDS}`, minutes: MIN, every, watch: total.watch, lease: total.lease, bytes: total.bytes, errors: total.errors,
   watchPerSec: +(n(total.watch) / (MIN * 60)).toFixed(1), msP50: pct(total.ms, 0.5), msP99: pct(total.ms, 0.99), ageP50: pct(total.ages, 0.5), ageP99: pct(total.ages, 0.99) }));

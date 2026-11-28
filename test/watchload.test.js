@@ -31,6 +31,17 @@ test('普通观礼的压测程序（#200）：对压测模式的服务器跑，�
   } finally { await b.done(); }
 });
 
+test('普通观礼的压测程序：跑的时间不到一个窗口，RESULT 的百分位照样有（最后一个窗口也算进去）', async () => {
+  const b = await boot({ LOADTEST: '1', LOADTEST_SEATS: '10' });
+  try {
+    const { code, out } = await run(['--url', b.url, '--n', '5', '--minutes', '0.02', '--report', '10', '--lease', '0', '--age-sample', '1']);
+    assert.equal(code, 0, out);
+    const r = JSON.parse(out.split('\n').find((l) => l.startsWith('RESULT ')).slice(7));
+    assert.ok(r.watch['200'] > 0, out);
+    assert.ok(r.msP50 !== null && r.ageP50 !== null, out);
+  } finally { await b.done(); }
+});
+
 test('普通观礼的压测程序：不是压测模式的服务器、公网地址都不跑', async () => {
   const b = await boot({});
   try {
