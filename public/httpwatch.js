@@ -21,6 +21,9 @@ export const fetchTimeout = (every) => Math.max(10_000, 2 * every_(every));
 // 晚到的（路上卡住、分页暂停后才收到）可能一到就已经太旧，不能当成新的（Codex 在 #237 指出）。拿不到 Date 就当 0
 export const snapshotAge = (t, date) => (Number.isFinite(date) && Number.isFinite(t) ? Math.max(0, date - t) : 0);
 
+// 入寺候补的租约（#200 第 4 部分第 3 步）多久续一次：照服务器说的 next（排在前面 2 秒、其他 30 秒）加减 10%
+export const leaseDelay = (next, rnd = Math.random) => Math.round((Number.isFinite(next) && next >= 1000 ? next : 30_000) * (0.9 + 0.2 * rnd()));
+
 // 共享快照 → 和 WebSocket 观礼一样的快照消息（同一段程序画）。
 // now：照回应的 Date 估的服务器此刻时间（比生成时间早就用生成时间 t）。格式不对回 null。
 export function toSnapshot(j, now) {
