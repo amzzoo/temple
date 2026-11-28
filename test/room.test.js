@@ -391,6 +391,34 @@ test('静坐：坐下就停在原地；静坐中移动 = 起身', () => {
   assert.equal(up[0].sitting, false);
 });
 
+test('礼拜开始时停在当前位置，做完后可以再走', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  const from = room.where(a.id);
+  const target = { x: from.x, z: from.z - 4 };
+  assert.equal(room.move(a.id, target.x, target.z).events[0]?.a, 'move');
+  clock.t += 500;
+  const t0 = clock.t;
+
+  const { events } = room.act(a.id, 'worship');
+  const stop = { x: from.x, z: Math.round((from.z - WALK_SPEED / 2) * 100) / 100 };
+  assert.deepEqual(events, [
+    { t: 'ev', a: 'move', id: a.id, ...stop },
+    { t: 'ev', a: 'worship', by: a.id, t0 },
+  ]);
+  clock.t = t0 + ACTIONS.worship.dur - 1;
+  assert.deepEqual(room.where(a.id), stop);
+  assert.deepEqual(room.move(a.id, target.x, target.z), {
+    events: [], reply: [{ t: 'no', a: 'move', reason: 'worship', ...stop }],
+  });
+  assert.deepEqual(room.pub(a).act, { a: 'worship', t0 });
+
+  clock.t += 1;
+  assert.equal(room.move(a.id, target.x, target.z).events[0]?.a, 'move');
+  assert.equal(room.act(a.id, 'worship').reply[0]?.reason, 'cooldown');
+  assert.equal(room.pub(a).dz, target.z);
+});
+
 test('旧存档（v1，没有位置和名字）也能读；坏位置放回山门内', () => {
   const { room, clock, tok } = setup();
   const r = new Room({ now: () => clock.t });
