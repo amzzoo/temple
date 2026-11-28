@@ -74,7 +74,7 @@ test('固定路由：网页和共享规则可以取到，带安全标头；/heal
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/conn.js', '/watch.js', '/commands.js', '/app.js', '/scene3d/index.js', '/vendor/three.module.min.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
+  for (const p of ['/shared/rules.js', '/shared/room.js', '/walk.js', '/conn.js', '/watch.js', '/httpwatch.js', '/commands.js', '/app.js', '/scene3d/index.js', '/vendor/three.module.min.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 200, p);
   // 压缩：浏览器说能收 gzip 才给压缩版；ETag 分开，不会把压缩版当成原版
   const raw = await new Promise((res, rej) => http.get(`http://127.0.0.1:${port}/vendor/three.core.min.js`, (r) => { const b = []; r.on('data', (d) => b.push(d)); r.on('end', () => res({ h: r.headers, body: Buffer.concat(b) })); }).on('error', rej));
   assert.equal(raw.h['content-encoding'], undefined);
@@ -717,6 +717,35 @@ test('普通观礼的共享快照（#200 第 4 部分）：GET /watch.json 大�
     await sleep(500);
     const later = JSON.parse((await get()).body);
     assert.ok(later.seq > j.seq, '照 watch.httpMs 更新');
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
+test('实时观礼满了（watch.max，#200 第 4 部分）：观礼的 hello 回 bye:watchfull（浏览器改看共享画面）；共享快照说实时观礼还有几个空位，并带画面要用的设定和供奉', async () => {
+  const dir = tmp('js-watchmax-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1, 'watch.max': 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_HTTP_MS: '100' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  const shared = async () => { await sleep(150); return (await fetch(`http://127.0.0.1:${port}/watch.json`)).json(); };
+  try {
+    const a = client(); all.push(a); await a.next((m) => m.t === 'snapshot');
+    let j = await shared();
+    assert.equal(j.live, 1); assert.equal(j.cfg.seats, 1); assert.ok(j.offerings && Array.isArray(j.offerings.lamp));
+    const w = [client({ hello: false }), client({ hello: false })]; all.push(...w);
+    await Promise.all(w.map((c) => new Promise((r) => c.ws.on('open', r))));
+    w[0].send({ t: 'hello', v: PROTOCOL, token: tok('wm0'), watch: true });
+    await w[0].next((m) => m.t === 'snapshot' && m.watch);
+    j = await shared(); assert.equal(j.live, 0, '实时观礼满了');
+    w[1].send({ t: 'hello', v: PROTOCOL, token: tok('wm1'), watch: true });
+    assert.equal((await w[1].next((m) => m.t === 'bye')).reason, 'watchfull');
+    assert.equal(s.room.people.size, 1);
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.watchers, 1);
+    s.applySettings({ seats: 1, 'watch.max': 2 }); // 马上生效
+    j = await shared(); assert.equal(j.live, 1);
   } finally {
     for (const x of all) x.ws.close();
     await s.stop(); port = saved;

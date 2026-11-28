@@ -24,6 +24,8 @@ export const SETTINGS = [
   row('watch.ms', 'int', WATCH.ms, 1, '观礼的画面多久更新一次', { group: '人数', unit: '毫秒', live: true, note: '所有观礼的人共用同一份，人再多也只算一次' }),
   row('watch.httpMs', 'int', WATCH.httpMs, 100, '普通观礼（HTTP）的共享画面多久更新一次', { group: '人数', unit: '毫秒', live: true,
     note: '所有普通观礼的人拿同一份（服务器每次只做一份）；越短越即时，流量越多：十万人、每份约 3 KB 时，5 秒约 60 MB/s（#200）' }),
+  row('watch.max', 'int', WATCH.max, 0, '实时观礼（WebSocket）最多几个人；再多的人改看每 watch.httpMs 更新一次的共享画面', { group: '人数', unit: '人', live: true,
+    note: '实时观礼每人一条连线、每 watch.ms 收一次山门附近的人；超过的人看 /watch.json（大家同一份，#200 第 4 部分）。0 = 都看共享画面。未测' }),
   row('watch.holdMs', 'int', WATCH.holdMs, 1, '有空位时轮到的观礼者，座位替他留几毫秒', { group: '人数', unit: '毫秒', live: true,
     note: '观礼的人照开始观礼的先后入寺（先来先得，#116）：有空位只请排在最前面的人，这段时间里座位不给别人；没来就排到最后、请下一位' }),
   // ---------- 寺院 ----------
