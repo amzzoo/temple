@@ -41,6 +41,17 @@ Codex 先读当前 main 的 CLAUDE.md/CONTRIBUTING.md/DECISIONS.md 和 #168；�
 ## V6.7.30 接续：动作实验
 新增 `tools/pose_lab.py`、`tools/pose_preview.py`、`reference/pose-lab-template.html`、`reference/pose-preview-template.html`。原始 GLB 的两个静坐动作开头均已屈膝，使用 0.5s 平滑顶点插值连接待机，原动画播放至 2.5s，保持 1s，再逆向起身并回待机。A/B 各 7s；合掌候选从原礼拜 0.7s 提取，保持后回待机；另保留完整礼拜、原地行走和待机。候选尚未通过用户画面验收，顶点插值不是骨骼重新制作，衣摆穿模、手指姿态及脚底接触仍待处理。
 
+
+### 维护者验收反馈（2026-11-27，2026-11-28 再确认）
+
+- **Sit A 未通过**，打坐姿势歪。
+- **Prayer 合掌候选未通过**，站姿歪。
+- **Sit B 待验收**，维护者未明确通过。
+
+Sit A 和 Prayer 不能直接采用或作为最终基线。正式版 [#204](https://github.com/amzzoo/temple/pull/204) 保留了 V6 原有 86 帧资源，未接入 V6.7.30 的候选动作。正式静坐动作仍待修正。
+
+后续先校正直立站姿，再在骨骼层制作正直的静坐和合掌。先验收正面、侧面静态姿势，再制作过渡并重新烘焙。沿用正式 VAT/LOD 架构。[维护者反馈记录](https://github.com/amzzoo/temple/issues/168#issuecomment-7237238290)
+
 复现（在本目录，使用此前 Python 依赖）：
 ```sh
 python tools/pose_lab.py assets/monk-1000mesh.glb --template reference/pose-lab-template.html --out pose-lab.html
