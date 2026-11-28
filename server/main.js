@@ -169,7 +169,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -236,6 +236,7 @@ export function start(opts = {}) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
       // 画面要用的设定（和快照的 cfg 一样）：浏览器在建 3D 画面之前先拿，地图（院落数）才对（#73）
+      if (pathname === '/watch.json') return sendShared(req, res); // 普通观礼的共享快照（#200 第 4 部分）
       if (pathname === '/cfg.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY }); return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(toBrowser)); }
       const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
       if (!f) { res.writeHead(404, SECURITY); return res.end('not found'); }
@@ -430,6 +431,36 @@ export function start(opts = {}) {
   let crowdPrev = new Map(), crowdS = cfg['crowd.cell'], crowdTimer = 0;
   const crowdOn = () => cfg['crowd.ms'] > 0;
   const crowdFull = () => (crowdOn() ? { s: crowdS, c: [...crowdPrev.values()] } : null);
+  // 普通观礼的共享快照（#200 第 4 部分第 1 步，#116 维护者决定 B：本机直出、不用 CDN）：每 watch.httpMs 只做一份，大家拿同一份。
+  // 和 WebSocket 观礼看到的一样（山门附近最近 watch.n 个真实的人，只有位置、目的地、状态，带 l:1）加上全寺人数、空位、排着的观礼人数、区域人数、远处人群；
+  // 没有任何个人的东西（没有 token、没有自己是谁、没有候补位置），所以可以缓存。编一次 JSON、压一次 gzip，同时原子写进 DATA_DIR/watch/（之后给 Nginx 直接发）。
+  // 最近 30 秒有人来拿才做，没人看不花 CPU。t 是生成的服务器时间：浏览器照它判断画面多旧，太旧如实说"更新暂停"。
+  const WATCH_DIR = path.join(DATA_DIR, 'watch');
+  let shared = null, sharedSeq = 0, sharedWant = 0, sharedErr = '', sharedTimer = 0;
+  function buildShared() {
+    const t = room.now(), at = Date.now();
+    const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
+    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), seats: room.seats, free: freeSeats(), wait: watchQ.length,
+      rc: interest.counts, crowd: crowdFull(), beads: room.beads, people };
+    const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
+    shared = { json, gz, etag: `"w${sharedSeq}-${t}"`, at };
+    try {
+      fs.mkdirSync(WATCH_DIR, { recursive: true });
+      for (const [name, buf] of [['watch.json', json], ['watch.json.gz', gz]]) { const f = path.join(WATCH_DIR, name), tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, f); }
+      sharedErr = '';
+    } catch (e) { if (sharedErr !== e.message) console.error(`[观礼快照] 写不进 ${WATCH_DIR}：${e.message}`); sharedErr = e.message; } // 写不进照样从内存给
+  }
+  const startShared = () => { clearInterval(sharedTimer); sharedTimer = setInterval(() => { if (Date.now() - sharedWant < 30_000) buildShared(); }, cfg['watch.httpMs']); };
+  startShared();
+  function sendShared(req, res) {
+    sharedWant = Date.now();
+    if (!shared || Date.now() - shared.at >= cfg['watch.httpMs']) buildShared(); // 第一个来拿的（或计时器还没轮到）：马上做一份
+    const h = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1', ETag: shared.etag, Vary: 'Accept-Encoding', ...SECURITY };
+    if (req.headers['if-none-match'] === shared.etag) { res.writeHead(304, h); return res.end(); }
+    const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), buf = gzip ? shared.gz : shared.json;
+    res.writeHead(200, { ...h, ...(gzip ? { 'Content-Encoding': 'gzip' } : {}), 'Content-Length': buf.length });
+    res.end(req.method === 'HEAD' ? undefined : buf);
+  }
   function crowdTick() {
     if (crowdS !== cfg['crowd.cell']) { crowdS = cfg['crowd.cell']; crowdPrev = new Map(); toAll(record({ t: 'crowd', s: crowdS, full: true, c: [] }), 'crowd'); } // 格子大小改了：大家先清空
     const next = crowdCells(room.people, room.now(), crowdS), c = crowdDiff(crowdPrev, next);
@@ -640,7 +671,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();
@@ -668,6 +699,7 @@ export function start(opts = {}) {
     const nb = browserCfg(cfg);
     if (Object.keys(nb).some((k) => nb[k] !== toBrowser[k])) { Object.assign(toBrowser, nb); toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg'); } // 画面也用的（冷却、鞠躬距离）：在寺里的人马上换上
     HOLD_MS = cfg['watch.holdMs'];
+    if (changes.some((c) => c.key === 'watch.httpMs')) startShared();
     if (cfg['watch.n'] !== WATCH_N || cfg['watch.ms'] !== WATCH_MS) { WATCH_N = cfg['watch.n']; WATCH_MS = cfg['watch.ms']; clearInterval(watchTimer); watchTimer = setInterval(watchTick, WATCH_MS); watchTick(); }
     if (changes.some((c) => c.key.startsWith('crowd.'))) startCrowd();
     if (changes.some((c) => c.key === 'flush.ms')) { clearInterval(flush); flushTick(); flush = setInterval(flushTick, cfg['flush.ms']); } // 先把排着的写出去，再照新的间隔
