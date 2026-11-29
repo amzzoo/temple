@@ -511,7 +511,11 @@ export class Interest {
     for (let i = 0; i < nIn.length; i++) {
       const id = nIn[i];
       if (skip(id)) continue;
-      if (!near.has(id) && near.size >= this.max) { full = true; continue; } // 结果在路上时鞠躬（pin）已经把近处加到 max：不超过 max，他留在原来那层（#129 窗口 1）
+      if (!near.has(id) && near.size >= this.max) { // 结果在路上时鞠躬（pin）已经把近处加到 max：不超过 max，他留在原来那层（#129 窗口 1）
+        // 上面的 l1Out / l2Out 已经把他从原来那层拿掉（worker 要他升层）：放回去，不然就看不到他、发了 leave（#151 ChatGPT）
+        full = true; const b = before.get(id); if (b > 0 && this._dLay(id) < 0) this._dAdd(b, id, skip);
+        continue;
+      }
       this._dRm(1, id); this._dRm(2, id); this._dAdd(0, id, skip);
     }
     for (let i = 0; i < l1In.length; i++) { const id = l1In[i]; if (this._dLay(id) === 2) this._dRm(2, id); this._dAdd(1, id, skip); }

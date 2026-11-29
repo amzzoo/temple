@@ -333,3 +333,26 @@ test('停掉 worker 马上开新的（#139 后台改参数）：旧的稍后才�
   assert.equal(aoi.stats.fallback, null);
   aoi.stop();
 });
+
+test('#151 ChatGPT：worker 要把远处的人升到近处、近处却已经被鞠躬加满：升层不做，他留在原来那层（不发 leave），反查表和副本都一致', () => {
+  const opts = { k: 3, exit: 3, max: 4, cell: 2, core: 1, stayX: 0, stayM: 0, far: 6, farMs: 1000, dist: [[100, 1]], distMs: 1000, distMax: 5 };
+  for (const [l, out] of [[1, 'l1Out'], [2, 'l2Out']]) {
+    const main = new Interest(structuredClone(opts)); main.ops = [];
+    const none = () => false;
+    main.applyDiff({ v: 'v', nIn: ['n1', 'n2'], nOut: [], ...(l === 1 ? { l1In: ['A'] } : { l2In: ['A'] }) }, none, none); // 近处 2 人，A 在第 l 层
+    assert.equal(main.layerOf('v', 'A'), l);
+    main.force('v', 'b1', 5000); main.force('v', 'b2', 5000); // 结果在路上时两个人向 v 鞠躬：近处 4 人 = max
+    assert.equal(main.visible('v').size, opts.max);
+    main.ops = [];
+    const r = main.applyDiff({ v: 'v', nIn: ['A'], nOut: [], [out]: ['A'] }, none, none); // worker 要把 A 从第 l 层升到近处
+    assert.deepEqual([r.enter, r.exit, r.tier], [[], [], []], `第 ${l} 层：A 没有变化，不发 join / leave / tier`);
+    assert.equal(main.layerOf('v', 'A'), l, `第 ${l} 层：A 留在原来那层`);
+    assert.ok(main.audienceOf(l, 'A').has('v'), `第 ${l} 层：反查表里 v 还看得到 A`);
+    assert.equal(main.visible('v').size, opts.max, '近处不超过 max');
+    const r2 = main.ops.find((o) => o[0] === 'r' && o[1] === 'v'); // 少搬的人副本也照主线程的三层（_logR）：['r', v, 近处, pins, 第 1 层, 第 2 层, …]
+    assert.ok(r2, '有同步给副本的整份名单');
+    assert.deepEqual(r2[l + 3], ['A'], `副本的第 ${l} 层也有 A`);
+    const rep = new Interest(structuredClone(opts)); rep.replay([r2]);
+    assert.equal(rep.layerOf('v', 'A'), l, '副本照做以后 A 也在第 l 层');
+  }
+});
