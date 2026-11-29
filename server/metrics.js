@@ -40,10 +40,11 @@ export function hostShares(a, b) {
 }
 const readProcStat = () => { try { return parseProcStat(readFileSync('/proc/stat', 'utf8')); } catch { return null; } };
 
-export function createMetrics({ windowMs = WINDOW_MS, procStat = readProcStat } = {}) {
+// onRoll(窗口, 起, 讫)：每个窗口结算完叫一次（运营统计 server/opstats.js 用，#282）
+export function createMetrics({ windowMs = WINDOW_MS, procStat = readProcStat, onRoll = null } = {}) {
   const loop = monitorEventLoopDelay({ resolution: RESOLUTION_MS });
   loop.enable();
-  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0, nearViewers: 0, nearSkipped: 0, times: new Map(), kinds: new Map(), wire: 0 });
+  const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0, nearViewers: 0, nearSkipped: 0, times: new Map(), kinds: new Map(), counts: new Map(), wire: 0 });
   let c = zero(); // 这个窗口的计数
   let total = { slow: 0 };
   let cpu = process.cpuUsage(), at = Date.now();
@@ -69,9 +70,13 @@ export function createMetrics({ windowMs = WINDOW_MS, procStat = readProcStat } 
       kinds: Object.fromEntries([...c.kinds].sort((a, b) => b[1].bytes - a[1].bytes).map(([k, v]) => [k, { perSec: +(v.n / sec).toFixed(1), bytesPerSec: Math.round(v.bytes / sec) }])),
       // 估计的线上字节（含 WebSocket、TLS、TCP/IP 的封包开销，见 wireBytes）。只是估计，不是网卡量到的
       wireEstBytesPerSec: Math.round(c.wire / sec),
+      // 事件次数（#282）：入寺、离开、动作成功 / 被拒（照原因）、走路……这个窗口的合计，键是固定的几种（见 server/main.js 的 count）
+      counts: Object.fromEntries(c.counts),
     };
+    const start = at;
     loop.reset(); cpu = process.cpuUsage(); at = now; stat = st;
     c = zero();
+    if (onRoll) try { onRoll(last, start, now); } catch (e) { console.error('[metrics] onRoll', e.message); }
   }
   const timer = setInterval(roll, windowMs); timer.unref();
 
@@ -82,6 +87,7 @@ export function createMetrics({ windowMs = WINDOW_MS, procStat = readProcStat } 
     slow() { c.slow++; total.slow++; },
     // viewers：这一批几个观看者；skipped：其中几个因为附近没人动而跳过（增量重算）
     near(ms, msgs, viewers = 0, skipped = 0) { c.near++; c.nearMs += ms; c.nearMax = Math.max(c.nearMax, ms); c.nearMsgs += msgs; c.nearViewers += viewers; c.nearSkipped += skipped; this.time('near', ms); },
+    count(name, n = 1) { c.counts.set(name, (c.counts.get(name) || 0) + n); },
     time(name, ms) { const a = c.times.get(name); if (a) a.push(ms); else c.times.set(name, [ms]); },
     // /health 用：最近一个完整窗口 + 现在的连接数、内存
     report(extra = {}) {

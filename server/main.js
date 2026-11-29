@@ -18,6 +18,7 @@ import { Interest } from './interest.js';
 import { createAoi } from './aoi.js';
 import { crowdCells, crowdDiff } from '../shared/crowd.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
+import { createOpStats, activity, releaseSha } from './opstats.js';
 import { createOutbox } from './outbox.js';
 import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
@@ -170,7 +171,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', 'count.ms': 'COUNT_MS', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'opstats.ms': 'OPSTATS_MS', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', 'count.ms': 'COUNT_MS', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -215,7 +216,8 @@ export function start(opts = {}) {
   if (LOADTEST) { cfg.seats = seats; console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`); }
   const actions = actionsFrom(cfg);
   const toBrowser = browserCfg(cfg); // 画面要用同一个值的设定，放进快照（同一个物件：马上生效的设定改了也改它，并发 cfg 给大家）
-  const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS) });
+  let opstats = null; // 运营统计（#282）：下面 room 建好以后才建；metrics 每个窗口结算完交给它
+  const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS), onRoll: (w, a, b) => opstats?.window(w, a, b) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
   const room = new Room({ seats, actions });
   room.restore(store.load());
@@ -236,7 +238,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leases.size, seats, loadtest: LOADTEST, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leases.size, seats, loadtest: LOADTEST, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -301,6 +303,9 @@ export function start(opts = {}) {
   const outbox = createOutbox((c, data, n) => safeSend(c.ws, data, metrics, n));
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
+  // 运营统计的事件键（#282）：动作 / 走路成功是 do.<动作>，被拒是 no.<动作>.<原因>。动作名照动作表、原因照固定的几种，不会因为乱送的消息多出新的键
+  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate']);
+  const countKey = (a, reply) => { const no = reply.find((x) => x.t === 'no'); return no ? `no.${a}.${REASONS.has(no.reason) ? no.reason : 'other'}` : `do.${a}`; };
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
   // 各个表有多大（#72 访客流动、#152）：要跟着"现在的人数"走，不能跟着"来过的总人数"一直长
   const sizes = () => ({ people: room.people.size, byToken: room.byToken.size, bows: room.bows.size, conns: conns.size, ipCount: ipCount.size, ipPeople: ipPeople.size, personIp: personIp.size, watchList: watchList.size,
@@ -594,7 +599,7 @@ export function start(opts = {}) {
     safeSend(c.ws, JSON.stringify({ t: 'bye', reason }), metrics); // bye 用文字：版本不对的旧页面也看得懂（shared/wire.js）
     c.closing = true;
     if (reason === 'flood' && c.person && conns.get(c.person.id) === c) { // 违规：立刻让出座位
-      conns.delete(c.person.id);
+      conns.delete(c.person.id); metrics.count('leave.flood');
       broadcast(room.remove(c.person.id).events);
       c.person = null;
     }
@@ -618,6 +623,7 @@ export function start(opts = {}) {
       if (c.person && conns.get(c.person.id) === c) {
         conns.delete(c.person.id);
         interest.stopViewing(c.person.id); // 不再观看；人还在寺里（暂离），别人照样看得到
+        metrics.count('leave.disconnect');
         broadcast(room.disconnect(c.person.id).events);
         save();
       }
@@ -652,7 +658,8 @@ export function start(opts = {}) {
     const r = room.join(token);
     // 观礼的人按了"入寺"、排队时最后的空位被别人先占了：回到观礼，如实说满了，不断线（#156；CLAUDE.md 观礼：还是满的留在观礼）
     if (r.error === 'full' && c.fromWatch) { c.fromWatch = false; c.turnUntil = 0; startWatching(c); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 照原来的位置，下次有空位再请
-    if (r.error) return bye(c, r.error);
+    if (r.error) { metrics.count(r.error === 'full' ? 'join.full' : 'join.bad'); return bye(c, r.error); }
+    metrics.count(r.resumed ? 'join.resumed' : 'join.new');
     c.fromWatch = false; qDrop(c); // 入寺了：不再排
     if (!personIp.has(r.person.id)) { const mine = ipPeople.get(c.ip) || new Set(); personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
     const old = conns.get(r.person.id);
@@ -728,6 +735,7 @@ export function start(opts = {}) {
     const id = c.person.id;
     if (m.t === 'do') {
       const r = room.act(id, m.a, m);
+      metrics.count(countKey(room.actions[m.a] ? m.a : 'other', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
       if (r.events.length) save();
@@ -735,6 +743,7 @@ export function start(opts = {}) {
     }
     if (m.t === 'move') { // 只同步目的地；能不能走由 room.move 判断
       const r = room.move(id, m.x, m.z);
+      metrics.count(countKey('move', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
       if (r.events.length) save();
@@ -742,6 +751,7 @@ export function start(opts = {}) {
     }
     if (m.t === 'state') {
       const r = room.setState(id, m);
+      if (r.events.length) metrics.count('state');
       broadcast(r.events);
       if (r.events.length) save();
     }
@@ -779,6 +789,7 @@ export function start(opts = {}) {
     if (stopping) return; stopping = true;
     clearInterval(tick); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
+    try { metrics.roll(); opstats?.stopSync(); } catch (e) { console.error('[opstats]', e.message); } // 不满一分钟的也写（partial）
     for (const c of all) bye(c, 'restart');
     server.close();
     admin?.close();
@@ -811,6 +822,7 @@ export function start(opts = {}) {
     if (changes.some((c) => c.key.startsWith('crowd.'))) startCrowd();
     if (changes.some((c) => c.key === 'flush.ms')) { clearInterval(flush); flushTick(); flush = setInterval(flushTick, cfg['flush.ms']); } // 先把排着的写出去，再照新的间隔
     if (changes.some((c) => c.key.startsWith('near.'))) applyNear();
+    opstats.configure(cfg['opstats.ms']);
     log(`[后台] 马上生效（${(performance.now() - t0).toFixed(1)} 毫秒）：${changes.map((c) => `${c.key} ${c.from} → ${c.to}`).join('、')}`);
     return { restart: false, changes };
   }
@@ -848,13 +860,24 @@ export function start(opts = {}) {
   }
   const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); }, metrics.windowMs);
 
+  // 运营统计（#282 第一小步）：每个指标窗口取样一次此刻的人数，每 opstats.ms 写一行。压测模式的存档在临时文件夹，
+  // 要留下压测的统计就设 OPSTATS_DIR。每行带：哪一份程序（SHA）、哪一组设定（revision）、哪一台（匿名 id、机型）、这次开机（epoch）
+  const SHA = releaseSha(ROOT), HOST_INFO = { arch: os.arch(), cpus: os.cpus().length, memMB: Math.round(os.totalmem() / 1048576), node: process.version };
+  const cfgRev = () => crypto.createHash('sha256').update(JSON.stringify(SETTINGS.map((x) => [x.key, cfg[x.key]]))).digest('hex').slice(0, 12);
+  opstats = createOpStats({
+    dir: env.OPSTATS_DIR || path.join(DATA_DIR, 'opstats'), ms: cfg['opstats.ms'], source: LOADTEST ? 'loadtest' : 'live',
+    meta: () => ({ sha: SHA, cfgRev: cfgRev(), seats, machine: HOST_INFO }),
+    sample: () => { const m = process.memoryUsage(); return { ...activity(room, room.now()), connections: all.size, watchers: watchers.size, queue: queue.length, leases: leases.size,
+      regions: { ...interest.counts }, aoi: aoi.usingWorker ? 'worker' : 'main', memMB: { rss: +(m.rss / 1048576).toFixed(1), heap: +(m.heapUsed / 1048576).toFixed(1) } }; },
+  });
+
   // 后台设定页（#20）：只监听本机。ADMIN_PORT=off 关掉；压测模式不开。存好设定后：能马上生效的就生效，要重启的请服务重启（onSettingsSaved）。
   const ADMIN_PORT = env.ADMIN_PORT ?? '3001';
   const admin = LOADTEST || ADMIN_PORT === 'off' ? null : createAdmin({
     host: '127.0.0.1', port: parseInt(ADMIN_PORT, 10), store: settingsStore, log,
     current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems }),
     apply: applySettings,
-    load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog() }),
+    load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog(), opstats: opstats.status(metrics.windowMs) }),
     onSaved: () => opts.onSettingsSaved?.(),
   });
 

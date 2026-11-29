@@ -100,7 +100,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '—' : (+v).toLocaleString(undefined, { maximumFractionDigits: d }));
 const timeOf = (t) => new Date(t).toLocaleTimeString();
-function tiles(n) {
+function tiles(n, o) {
   const T = [
     ['在线 / 连线', `${fmt(n.present, 0)} / ${fmt(n.connections, 0)}`, `座位 ${fmt(n.seats, 0)}，排队 ${fmt(n.queue, 0)}，观礼 ${fmt(n.watchers, 0)}`],
     ['事件循环 p99 / max', `${fmt(n.loopP99)} / ${fmt(n.loopMax)} ms`, `最近 ${n.windowSec} 秒`],
@@ -112,6 +112,8 @@ function tiles(n) {
     ['名单重算（主线程）', `${fmt(n.nearAvg)} / ${fmt(n.nearMax)} ms`, '平均 / 最长'],
     ['名单重算（worker）', n.aoi === 'worker' ? `${fmt(n.nearWorkerP99)} / ${fmt(n.nearWorkerMax)} ms` : '在主线程算', 'p99 / 最长'],
     ['太慢被断开', `${fmt(n.slow, 0)}（累计 ${fmt(n.slowTotal, 0)}）`, '这个窗口'],
+    // 运营统计（#282）：这次开机写了几行、失败 / 丢了几行、最后写进去的时间
+    ['运营统计', !o ? '—' : o.on ? `${fmt(o.records, 0)} 行` : '关着', !o || !o.on ? 'opstats.ms = 0' : `${o.failures || o.dropped ? `失败 ${fmt(o.failures, 0)}、丢了 ${fmt(o.dropped, 0)}${o.full ? '（超过总上限）' : ''}；` : ''}最后写入 ${o.lastWriteAt ? timeOf(o.lastWriteAt) : '还没有'}`],
   ];
   $('#tiles').replaceChildren(...T.map(([k, v, s]) => el('div', { className: 'tile' }, el('span', { textContent: k }), el('b', { textContent: v }), el('span', { textContent: s }))));
 }
@@ -131,7 +133,7 @@ async function refreshLoad() {
   try {
     const d = await (await fetch('/api/load')).json();
     if (!d.now) { $('#tiles').textContent = '没有负载资料'; return; }
-    tiles(d.now);
+    tiles(d.now, d.opstats);
     const h = d.history, marks = d.log || [];
     $('#charts').replaceChildren(
       chart('CPU', '%', h, [['单核', (x) => x.cpu], ['整机', (x) => x.sysCpu]], marks),
