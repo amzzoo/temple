@@ -26,6 +26,8 @@ const R26 = { at: '2,000 人 stress，3 分钟（2 GB 开发机）', ref: 'docs/
 const R34 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；取场景第 60–140 秒）', ref: 'docs/loadtest.md 第三十四次', ver: '15d5d77' };
 // 第三十六次：2 GB 开发机上 2,000 人 regions，3 分钟，运营统计开（opstats.ms 60000）/ 关（0）交错各两次（docs/loadtest.md"第三十六次"）。CPU 取场景第 60–140 秒的中位数，内存是场景中段的 RSS
 const R36 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；取场景第 60–140 秒）', ref: 'docs/loadtest.md 第三十六次', ver: '02b2c60' };
+// 第三十七次：2 GB 开发机上 2,000 人 regions，3 分钟，新生代 0 / 16 MB 交错各两次（docs/loadtest.md"第三十七次"）。CPU 取场景第 60–140 秒的中位数，内存是 RSS 最高
+const R37 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；取场景第 60–140 秒）', ref: 'docs/loadtest.md 第三十七次', ver: 'f86e1dc' };
 const R27 = { at: '2,000 人 stress，3 分钟（2 GB 开发机，没满载）', ref: 'docs/loadtest.md 第二十七次', ver: '8391e62' };
 
 // 第二十八次：2 GB 开发机，空寺 3,000 人在 1 秒内一起入寺（新的 token，压测程序 scripts/burstload.js），直连 Node（docs/loadtest.md"第二十八次"）。
@@ -54,6 +56,8 @@ export const PERF = {
   'node.semiSpaceMB': [
     { ...R26, from: 0, to: 16, base: { cpu: 111, mem: 370 }, got: { cpu: 105, mem: 422 }, note: '0 = node 的默认；事件循环 p99 中位 74 → 67 ms（第 1 次）' },
     { ...R26, from: 0, to: 16, base: { cpu: 117, mem: 372 }, got: { cpu: 105, mem: 421 }, note: '事件循环 p99 中位 68 → 78 ms，和第 1 次方向相反，在噪声里（第 2 次）' },
+    { ...R37, from: 0, to: 16, base: { cpu: 55.5, mem: 288 }, got: { cpu: 50.8, mem: 333 }, note: '比较像真的访客；minor GC 每 10 秒 65 → 33 次，主线程 GC 占时间 3.7 → 2.9%（第 1 次）' },
+    { ...R37, from: 0, to: 16, base: { cpu: 54.2, mem: 289 }, got: { cpu: 52.2, mem: 329 }, note: '第 2 次，和第 1 次交错跑；CPU 的差在噪声门槛内，内存一样多约 40 MB' },
   ],
   // 3,000 人 stress 各一次：CPU 已经满载（160% 上下），省下的系统呼叫被别的工作填掉；延迟是合掌送达 p50
   'opstats.ms': [
