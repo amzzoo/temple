@@ -160,4 +160,20 @@ test('#282 每日短汇总：真的和压测分开、坏行跳过并数出来、
   assert.equal(live.source, 'live'); assert.equal(live.records, 2); assert.equal(live.onlineMax, 30); assert.equal(live.onlineMean, 20);
   assert.equal(live.movingPct, 25, '10 / 40'); assert.equal(live.restarts, 1); assert.equal(live.loopP99MaxMs, 9); assert.deepEqual(live.counts, { 'join.new': 4 });
   assert.equal(lt.source, 'loadtest'); assert.equal(lt.onlineMax, 1000);
+  // 人数分段（#282 第三步）：10 人和 30 人在同一段（10–99），1,000 人另一段；每人下行 = 字节 ÷（人 × 秒）
+  assert.deepEqual(live.bands.map((b) => [b.band, b.minutes, b.onlineMean]), [['10–99', 2, 20]]);
+  assert.equal(lt.bands[0].band, '1000–1999'); assert.equal(lt.bands[0].movingPct, 90);
+});
+
+test('#282 人数分段：分界、每人下行照人 × 秒算、空寺那段的每人数字是 null', async () => {
+  const { summarize, bandOf } = await import('../scripts/opstats-summary.js');
+  assert.deepEqual([0, 0.4, 1, 9.9, 10, 499, 500, 9999].map(bandOf), [0, 0, 1, 1, 10, 100, 500, 5000]);
+  const end = Date.parse('2026-11-29T12:00:00Z');
+  const rec = (online, bytesOut, cpuPct) => ({ v: 1, source: 'live', end, sec: 60, epoch: 1, cpuPct, bytesOut, msgsIn: online * 60, at: { samples: 6, online: { mean: online, max: online }, sitting: { mean: online / 2 } } });
+  const [d] = summarize([rec(0, 6000, 1), rec(200, 200 * 60 * 2048, 30), rec(300, 300 * 60 * 1024, 50)]);
+  assert.deepEqual(d.bands.map((b) => b.band), ['0', '100–499']);
+  assert.equal(d.bands[0].downKBps, null, '空寺：没有人可以平均');
+  const b = d.bands[1];
+  assert.equal(b.minutes, 2); assert.equal(b.cpuMeanPct, 40); assert.equal(b.onlineMean, 250);
+  assert.equal(b.downKBps, 1.4, '(200×2 + 300×1) KB·人 ÷ 500 人'); assert.equal(b.upMsgPerSec, 1); assert.equal(b.sittingPct, 50);
 });
