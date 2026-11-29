@@ -18,7 +18,15 @@ const DEF2 = { cpu: 87, mem: 215, down: 3.0 }; // 第二批的默认组（有远
 // CPU 是 Node 进程的平均（Nginx 另计、没变）；延迟是看共享画面、拿租约的回应 p99（4 个压测进程里最大的）。交错跑了两次，各列一行
 const R25 = { at: '寺里 2,000 人 + 5 万人看共享画面（经过 Nginx），3 分钟', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67' };
 
+// 第二十六次：新的开发机（2 GB、2 核）上 2,000 人 stress，3 分钟，默认和新生代 16 MB 交错各两次（docs/loadtest.md"第二十六次"）。
+// CPU 是服务器进程 14 个窗口的中位数，内存是 RSS；第 1 次和第 1 次、第 2 次和第 2 次比
+const R26 = { at: '2,000 人 stress，3 分钟（2 GB 开发机）', ref: 'docs/loadtest.md 第二十六次', ver: '8391e62' };
+
 export const PERF = {
+  'node.semiSpaceMB': [
+    { ...R26, from: 0, to: 16, base: { cpu: 111, mem: 370 }, got: { cpu: 105, mem: 422 }, note: '0 = node 的默认；事件循环 p99 中位 74 → 67 ms（第 1 次）' },
+    { ...R26, from: 0, to: 16, base: { cpu: 117, mem: 372 }, got: { cpu: 105, mem: 421 }, note: '事件循环 p99 中位 68 → 78 ms，和第 1 次方向相反，在噪声里（第 2 次）' },
+  ],
   // 3,000 人 stress 各一次：CPU 已经满载（160% 上下），省下的系统呼叫被别的工作填掉；延迟是合掌送达 p50
   'flush.ms': [
     { at: '3,000 人 stress，3 分钟（CPU 满载）', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67', from: 100, to: 200, base: { cpu: 162, lat: 153 }, got: { cpu: 155, lat: 221 }, note: '每秒帧数 13,007 → 9,535；鞠躬送达 p50 862 → 557 ms（只跑一次）' },
