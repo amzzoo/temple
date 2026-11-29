@@ -5,10 +5,12 @@
 // 只连内网的压测模式服务器
 import ws from '/home/ubuntu/w3lt/WSDIR/node_modules/ws/index.js';
 const { WebSocket } = ws;
+import { decode } from '/home/ubuntu/w3lt/WSDIR/shared/wire.js'; // 二进制消息照线上格式拆开：排队（queue）不是入寺（#290 Codex）
 const a = process.argv.slice(2), arg = (k, d) => { const i = a.indexOf('--' + k); return i >= 0 ? a[i + 1] : d; };
 const URL_ = arg('url'), N = +arg('n', 20), SPREAD = +arg('spread', 0), HOLD = +arg('hold', 3000), IP = arg('ip', 'one'), XFF = arg('xff', ''), V = +arg('v', 22);
 const out = {}, add = (k) => { out[k] = (out[k] || 0) + 1; };
-const t0 = Date.now(), lat = [];
+const t0 = Date.now(), lat = [], qlat = [];
+const WAIT = +arg('wait', 30000); // 排队的人最多等多久入寺
 let done = 0;
 await new Promise((resolve) => {
   for (let i = 0; i < N; i++) setTimeout(() => {
@@ -18,17 +20,21 @@ await new Promise((resolve) => {
     if (XFF) headers['X-Forwarded-For'] = XFF.replace('{i}', i);
     const ws = new WebSocket(URL_, { headers, handshakeTimeout: 10000 });
     let fin = false; const s = Date.now();
-    const end = (k) => { if (fin) return; fin = true; add(k); lat.push(Date.now() - s); setTimeout(() => { try { ws.close(); } catch {} }, k === 'snapshot' ? HOLD : 0); if (++done === N) setTimeout(resolve, HOLD + 500); };
+    const end = (k) => { if (fin) return; fin = true; add(k); if (k.startsWith('snapshot')) lat.push(Date.now() - s); setTimeout(() => { try { ws.close(); } catch {} }, k === 'snapshot' ? HOLD : 0); if (++done === N) setTimeout(resolve, HOLD + 500); };
     ws.on('unexpected-response', (req, res) => { end('http:' + res.statusCode); req.destroy(); });
     ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: V, token: ('pt' + i + 'abcdefghijklmnopqrstuvwxyz0123').slice(0, 24) })));
+    let queued = false;
     ws.on('message', (d, bin) => {
-      if (!bin) { try { const m = JSON.parse(String(d)); if (m.t === 'bye') return end('bye:' + m.reason); } catch {} }
-      else end('snapshot'); // 二进制：入寺的快照（或排队）
+      for (const m of decode(d, bin)) {
+        if (m.t === 'bye') return end((queued ? 'queued→' : '') + 'bye:' + m.reason);
+        if (m.t === 'snapshot') return end(queued ? 'snapshot（排过队）' : 'snapshot');
+        if (m.t === 'queue' && !queued) { queued = true; qlat.push(Date.now() - s); }
+      }
     });
     ws.on('error', (e) => end('error:' + (e.code || e.message).slice(0, 30)));
-    setTimeout(() => end('timeout'), 15000);
+    setTimeout(() => end(queued ? 'queued→timeout' : 'timeout'), WAIT);
   }, N > 1 ? (SPREAD * i) / (N - 1) : 0);
 });
-lat.sort((x, y) => x - y);
-console.log('RESULT ' + JSON.stringify({ n: N, spreadMs: SPREAD, ip: IP, xff: !!XFF, out, p50: lat[lat.length >> 1], max: lat.at(-1), ms: Date.now() - t0 }));
+lat.sort((x, y) => x - y); qlat.sort((x, y) => x - y);
+console.log('RESULT ' + JSON.stringify({ n: N, spreadMs: SPREAD, ip: IP, xff: !!XFF, out, snapP50: lat[lat.length >> 1], snapMax: lat.at(-1), queued: qlat.length, queueFirstMax: qlat.at(-1), ms: Date.now() - t0 }));
 process.exit(0);
