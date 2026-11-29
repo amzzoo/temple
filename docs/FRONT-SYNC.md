@@ -1,19 +1,9 @@
-# 公开前端 → 私有项目增量同步（#301）
+# 前端同步（#301）
 
-初始同步点是公开仓库根提交 cb73fbd8（私有来源 a1026b35），记录在 FRONT-SYNC.json。所有现有发布类别进入自动流程，包括人物模型/动画、共享规则、联网入口、建筑缓存、贴图、界面和渲染器。public/shared/* 映射到 shared/*，其余保持原路径。旧公开 blob 与私有一致时精确复制；文本存在私有差异时自动三方合并，保留私有独有代码；二进制冲突、文本冲突、越权路径及非普通文件阻断整批。已知发布路径允许无冲突新增、删除。公开仓库的 CI、测试、文档等不进入私有项目。无 public 变化时不生成 PR。三方合并没有语法冲突不代表业务正确，特别是 app.js、规则与协议变更仍需集成测试和批准。
+仅一个发布网站 jingshan.org，复用现有私有 CI/部署；不要求 GitHub Pages。
 
-## 本地 dry-run（默认不写入）
-```sh
-node scripts/sync-front.mjs --main
-node scripts/sync-front.mjs --source <已审核合并的完整公开SHA>
-```
-脚本只取公开 Git 对象，不 checkout 或执行公开代码。源 SHA 必须在公开 main 的历史上，并且是上次同步点的后代。显式 --source 是信任方的审核输入，不代表脚本验证了人的批准记录。--main 自动模式依赖公开 main 的真实审核保护。两种模式都不把公开历史合进私有仓库。
+私有端拉取公开 main 的固定 SHA，使用 Git 原生 diff --binary + apply --3way 同步自上次成功版本以来的 public 增量。public/shared/ 映射为 shared/，其余同路径；包含人物、动画、入口、规则和资源。只允许已知发布路径及普通文件，冲突或意外路径停止。不会执行公开代码，也不会合并公开 Git 历史到私有 main。
 
-## 自动提出 PR
-工作流 frontend-sync.yml 每小时检查（另有手动入口），默认不执行 runner：FRONT_SYNC_ENABLED 未设或不是 true 时跳过。启用前由维护者确认公开 main 具有可信审核和必需 CI、授权确认、以及私有 CI 与部署凭据隔离。必须使用独立可信的临时 GitHub-hosted runner；不借用现有常驻 test/deploy runner。私有 hosted 额度尚可能不足，未经批准不增加费用或启用。
+本地检查：`node scripts/sync-front.mjs --main`（仅拉取 Git 对象并在临时 index 验证，不改工作树）。同步 PR 创建由 frontend-sync.yml 自动完成，正常私有 CI、审核、部署沿用现有流程。仅冲突/测试失败时人工处理；不得自行跳过必要审核。成功同步时随 PR 更新 FRONT-SYNC.json。
 
-需要独立、仅本私有仓库的 FRONT_SYNC_TOKEN（contents/pull requests write；不授予 admin、secrets、workflows 或公开仓库权限），由维护者在私有 Actions Secrets 配置。仅使用 GitHub 默认工作流 token 创建的 PR 不应被假定会自动触发后续 CI。凭据只用于创建同步分支和 PR；公开端没有任何私有凭据。工作流不执行公开代码，不直接推 main，不改已有分支，且不自动合并。仍按现有私有仓库批准、最新 CI 及部署流程执行；尚未核验自动合并权限和 runner 隔离，不能绕过。
-
-异常时停止，保留日志；已有分支但无 PR 时人工核对，禁止 force push。无法自动解决的冲突、未知发布路径、授权变化需单独适配；成功适配后由可信维护者在同步 PR 更新同步点。不要在用户正在工作的目录执行 --apply；它仅允许 clean 的 sync/front-完整源SHA 分支。私有 main 若在同步过程中移动，按普通 PR 重新核对。无意外修改才提交。
-
-当前实现为覆盖全部现有前端发布类别的单向增量同步，不包含自动反向发布、自动批准或自动合并。它不是完整安全扫描，不验证视觉、授权或所有模块依赖。实际自动化验收需完成隔离、仓库设置及一次可信端到端同步。
+启用前确认公开 main 审核保护、素材许可、私有测试和部署凭据隔离；私有仓库设置 FRONT_SYNC_ENABLED=true 及仅私有仓库 Contents/Pull requests write 的 FRONT_SYNC_TOKEN。使用 GitHub-hosted 临时 runner，每小时一次或手动运行；如果 hosted 额度不可用，保持关闭并选择已授权隔离执行环境，不新增费用。公开仓库不存私有凭据。正常自动合并仍取决于仓库规则及批准配置；当前未启用工作流或完成真实端到端同步。

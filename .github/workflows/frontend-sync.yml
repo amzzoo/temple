@@ -57,10 +57,10 @@ jobs:
           fi
           git switch -c "$branch"
           node scripts/sync-front.mjs --source "$SOURCE" --apply
-          git add -A -- public shared docs/FRONT-SYNC.json
+          git add -- docs/FRONT-SYNC.json
           git diff --cached --quiet && exit 0
           git config user.name 'Temple frontend sync'
           git config user.email 'frontend-sync@users.noreply.github.com'
           git commit -m "【同步】temple-front $SOURCE"
           git push origin "HEAD:refs/heads/$branch"
-          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "【同步】前端 $SOURCE" --body "Refs #301. Approved public main SHA: $SOURCE. Mapped frontend increments and automatic text three-way merges; normal private CI and approval required. No automatic bypass of review."
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "【同步】前端 $SOURCE" --body "Refs #301. Approved public main SHA: $SOURCE. Native Git binary patches and three-way merge; normal private CI and approval required. No automatic bypass of review."
