@@ -715,6 +715,27 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
   } finally { port = keep; await a2.stop(); }
 });
 
+test('空位都已经是排在前面的新访客的：新来的人马上收到 bye:full，不用排到前面才知道；有座位的人回来照样排（第二十八次）', async () => {
+  const dir = tmp('js-fullq-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 3 }));
+  const a2 = await boot({ JOIN_RATE: '1', DATA_DIR: dir });
+  const keep = port; port = a2.server.address().port;
+  try {
+    const a = client({ token: tok('fq-a') }); await a.next((m) => m.t === 'snapshot'); // 3 个座位用了 1 个
+    const b = client(); assert.equal((await b.next((m) => m.t === 'queue')).pos, 1);
+    const c = client(); assert.equal((await c.next((m) => m.t === 'queue')).pos, 2); // 剩下的 2 个空位是 b、c 的
+    const t0 = Date.now(), d = client();
+    assert.equal((await d.next((m) => m.t === 'bye' || m.t === 'queue')).reason, 'full', '没有空位了：如实说满了，不排队');
+    assert.ok(Date.now() - t0 < 1000);
+    b.ws.close(); await b.closed; // b 不排了：空出一个
+    const e = client(); assert.equal((await e.next((m) => m.t === 'bye' || m.t === 'queue')).t, 'queue', '又有空位：照样排');
+    a.ws.close(); await a.closed; await sleep(100);
+    const a3 = client({ token: tok('fq-a') }); // a 回来（宽限期内座位还在）：照样排，不算满
+    assert.equal((await a3.next((m) => m.t === 'bye' || m.t === 'queue' || m.t === 'snapshot')).t, 'queue');
+    await c.next((m) => m.t === 'snapshot', 4000); await e.next((m) => m.t === 'snapshot', 4000); await a3.next((m) => m.t === 'snapshot', 4000);
+    for (const x of [a3, c, e, d]) x.ws.close();
+  } finally { port = keep; await a2.stop(); }
+});
+
 test('普通观礼的共享快照（#200 第 4 部分）：GET /watch.json 大家同一份；只有真实的人和人数、没有个人的东西；gzip、ETag / 304', async () => {
   const dir = tmp('js-shared-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_HTTP_MS: '200' });
