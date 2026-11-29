@@ -85,14 +85,6 @@ body.off #bar button{opacity:.45}
 .lnk{font-size:13px;color:var(--ink3);padding:6px 10px}
 textarea{width:100%;height:88px;resize:none;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);font:inherit;font-size:14px;padding:10px 12px;margin-bottom:14px;outline:none;user-select:text;-webkit-user-select:text}
 textarea:focus{border-color:rgba(232,184,106,.45)}
-#ovBeads{flex-direction:column;background:rgba(6,9,12,.62)}
-#beadSvg{width:min(78vw,360px);height:min(78vw,360px);overflow:visible}
-#beadRing{transition:transform .28s cubic-bezier(.3,.7,.3,1)}
-.bnum{font-size:38px;letter-spacing:.06em;margin-top:-4px}
-.bnum span{font-size:15px;color:var(--ink3);margin-left:6px}
-.bsub{font-size:13px;color:var(--ink2);letter-spacing:.1em;margin-top:6px}
-.btip{font-size:12px;color:var(--ink3);letter-spacing:.12em;margin-top:14px}
-#ovBeads .lnk{margin-top:16px}
 #sitRun{position:fixed;left:50%;top:22%;transform:translateX(-50%);text-align:center;display:none;z-index:3}
 #sitTime{font-size:44px;letter-spacing:.12em;font-variant-numeric:tabular-nums;text-shadow:0 2px 18px rgba(0,0,0,.5)}
 #sitLbl{font-size:13px;color:var(--ink2);letter-spacing:.3em;margin-top:4px}
@@ -141,7 +133,7 @@ body.med #lecturePanel{opacity:.3}
 #sceneDiagnostics summary{cursor:pointer}
 @media (max-width:420px){#bar button{min-width:50px;padding:0 5px;height:56px;font-size:12px}#bar{gap:2px;padding:5px}.brand .name{font-size:18px;letter-spacing:.24em}#online{font-size:11.5px}#intro .t{font-size:36px}}
 @media (max-width:340px){#bar button{min-width:44px;padding:0 3px;font-size:11px}#bar{gap:0}}
-html.ls .brand .name,html.ls #shichen,html.ls #online,html.ls #bar button,html.ls .ct,html.ls .bsub,html.ls .btip,html.ls #sitLbl,html.ls #intro .s,html.ls #toast,html.ls #hint{letter-spacing:.02em}
+html.ls .brand .name,html.ls #shichen,html.ls #online,html.ls #bar button,html.ls .ct,html.ls #sitLbl,html.ls #intro .s,html.ls #toast,html.ls #hint{letter-spacing:.02em}
 html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #enter{letter-spacing:.08em;text-indent:0}
 #bar svg{flex:none}.ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #langMenu{position:fixed;right:16px;top:calc(56px + var(--safe-t));padding:6px;border-radius:16px;background:rgba(16,20,25,.9);border:1px solid var(--line);display:none;z-index:4;min-width:150px}#langMenu.on{display:block}#langMenu button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink2)}#langMenu button:hover{background:rgba(255,255,255,.05);color:var(--ink)}#langMenu button.cur{color:var(--gold)}
@@ -234,7 +226,6 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
   <button data-act="incense"><svg viewBox="0 0 24 24"><path d="M9 3.5v9M12 2.5v10M15 3.5v9"/><path d="M5 13h14l-1.6 5.5H6.6z"/><path d="M8 21h8"/></svg><span data-i18n="a_incense"></span><i class="cd"></i></button>
   <button data-act="bell"><svg viewBox="0 0 24 24"><path d="M12 2.5v2"/><path d="M7.5 17c0-7 1.2-11 4.5-11s4.5 4 4.5 11z"/><path d="M5 17h14"/><path d="M10.5 20h3"/></svg><span data-i18n="a_bell"></span><i class="cd"></i></button>
   <button data-act="worship"><svg viewBox="0 0 24 24"><path d="M12 3c-1.6 2.6-3 6-3 10v6"/><path d="M12 3c1.6 2.6 3 6 3 10v6"/><path d="M6.5 19.5h11"/></svg><span data-i18n="a_worship"></span><i class="cd"></i></button>
-  <button data-act="beads"><svg viewBox="0 0 24 24"><circle cx="12" cy="12.5" r="7" stroke-dasharray=".1 3.3" stroke-width="2.6"/><circle cx="12" cy="4.6" r="1.7"/></svg><span data-i18n="a_beads"></span><i class="cd"></i></button>
   <button data-act="lamp"><svg viewBox="0 0 24 24"><path d="M12 3.5c2.2 3 2.2 5.4 0 7.5c-2.2-2.1-2.2-4.5 0-7.5z"/><path d="M5.5 13.5h13l-2.2 4.5H7.7z"/><path d="M10 18v2.5h4V18"/></svg><span data-i18n="a_lamp"></span><i class="cd"></i></button>
   <button data-act="sit"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2.2"/><path d="M12 8.5v5"/><path d="M5.5 18c2-3.4 4.2-4.6 6.5-4.6s4.5 1.2 6.5 4.6"/><path d="M4.5 19.5h15"/></svg><span data-i18n="a_sit"></span><i class="cd"></i></button>
 </nav>
@@ -258,15 +249,6 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
   <textarea id="wish" maxlength="80" data-i18n-ph="lamp_ph"></textarea>
   <div class="row"><button class="btn" data-close data-i18n="cancel"></button><button class="btn primary" id="lampGo" data-i18n="lamp_go"></button></div>
 </div></div>
-
-<div class="ov" id="ovBeads">
-  <svg id="beadSvg" viewBox="-170 -170 340 340" aria-hidden="true"><g id="beadRing"></g></svg>
-  <div class="bnum" id="bNum">0<span>/ 108</span></div>
-  <div class="bsub" id="bRound"></div>
-  <div class="bsub" id="bTotal"></div>
-  <div class="btip" data-i18n="beads_tip"></div>
-  <button class="lnk" id="bClose" data-i18n="beads_close"></button>
-</div>
 
 <div id="sitRun"><div id="sitTime">10:00</div><div id="sitLbl" data-i18n="sit_run"></div><button class="lnk" id="sitStop" data-i18n="sit_stop"></button></div>
 

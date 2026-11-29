@@ -73,7 +73,7 @@ renderLoading();
 // ---------- 状态 ----------
 // status: idle（未入寺） connecting live offline demo stopped
 const W = watchState(); // 观礼（#116）：还没真的入寺、连上时要观礼
-const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, beads: { day: '', total: 0 }, offset: 0, status: 'idle' };
+const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, offset: 0, status: 'idle' };
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
 const RENDER_TEST=qp.has('render-test');
 const DEMO = RENDER_TEST || qp.has('demo') || framed;
@@ -215,7 +215,6 @@ const Act = {
   incense: () => walkThen('burner', 'incense'),
   bell: () => walkThen('bell', 'bell'),
   worship: () => doAct('worship'),
-  beads: () => Beads.open(),
   lamp: () => { if (!canAct()) return toast(t('offline_act')); if (cool('lamp')) return toast(t('slow_lamp')); openOv('#ovLamp'); setTimeout(() => $('#wish').focus(), 50); },
   sit: () => { if (!canAct()) return toast(t('offline_act')); if (!Med.on) openOv('#ovSit'); }, // 观礼、排队、断线时不开始新的静坐（#212）
   gassho: () => doAct('gassho'),
@@ -226,7 +225,7 @@ document.querySelectorAll('#bar button').forEach((b) => b.addEventListener('clic
 const openOv = (s) => $(s).classList.add('on');
 const closeOv = (s) => $(s).classList.remove('on');
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('.ov').classList.remove('on')));
-document.querySelectorAll('.ov').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o && o.id !== 'ovBeads') o.classList.remove('on'); }));
+document.querySelectorAll('.ov').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o) o.classList.remove('on'); }));
 $('#lampGo').addEventListener('click', () => { $('#wish').value = ''; closeOv('#ovLamp'); walkThen('lampstand', 'lamp'); }); // 心愿只清空，从不读取、不发送
 
 // ---------- 静坐 ----------
@@ -255,48 +254,7 @@ function endMed(full, fromServer) {
 }
 $('#sitStop').addEventListener('click', () => endMed(false));
 
-// ---------- 念珠 ----------
-const Beads = {
-  idx: RENDER_TEST?0:store.get('js_bead_idx', 0), count: RENDER_TEST?0:store.get('js_bead_count', 0), round: RENDER_TEST?1:store.get('js_bead_round', 1),
-  pending: 0, inflight: 0, built: false,
-  build() {
-    const R = 140, N = 108; let html = '';
-    for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; html += `<circle cx="${(Math.sin(a) * R).toFixed(2)}" cy="${(-Math.cos(a) * R).toFixed(2)}" r="${i === 0 ? 7.5 : 3.7}" data-i="${i}"/>`; }
-    html += `<path d="M0 ${-R - 8} l-5 -18 l5 4 l5 -4 z" fill="#8a3a28" opacity=".8"/>`;
-    $('#beadRing').innerHTML = html; this.built = true;
-  },
-  open() { if (!this.built) this.build(); openOv('#ovBeads'); this.render(false); },
-  render(anim = true) {
-    const ring = $('#beadRing');
-    if (!anim) { ring.style.transition = 'none'; requestAnimationFrame(() => { ring.style.transition = ''; }); }
-    ring.style.transform = `rotate(${180 - (this.idx / 108) * 360}deg)`;
-    ring.querySelectorAll('circle').forEach((c) => { const i = +c.dataset.i; c.setAttribute('fill', i === this.idx ? '#e8b86a' : i === 0 ? '#8a6a3c' : '#6b4a30'); });
-    $('#bNum').firstChild.textContent = this.count % 108 || (this.count ? 108 : 0);
-    $('#bRound').textContent = t('beads_round', { r: this.round, c: this.count });
-    $('#bTotal').textContent = canAct() ? t('beads_total', { n: (S.beads.total + this.pending + this.inflight).toLocaleString() }) : t('offline');
-  },
-  step() {
-    Sound.init(); Sound.tick();
-    this.idx = (this.idx + 1) % 108; this.count++; this.pending++;
-    if (this.idx === 0) { this.round++; Sound.qing(0.9); }
-    if(!RENDER_TEST){store.set('js_bead_idx', this.idx); store.set('js_bead_count', this.count); store.set('js_bead_round', this.round);}
-    this.render(); try { navigator.vibrate?.(8); } catch { /* ignore */ }
-  },
-  flush() {
-    if (!canAct() || this.inflight || !this.pending) return;
-    this.inflight = Math.min(40, this.pending); this.pending -= this.inflight;
-    send({ t: 'do', a: 'beads', n: this.inflight });
-  },
-  ack(n) { // 服务器只接受人手速度以内的部分，多出来的留到下次
-    this.pending += this.inflight - n; this.inflight = 0; S.beads.total += n;
-    if ($('#ovBeads').classList.contains('on')) this.render(false);
-  },
-};
-setInterval(() => Beads.flush(), 2000);
-$('#ovBeads').addEventListener('click', (e) => { if (e.target.id !== 'bClose') Beads.step(); });
-$('#bClose').addEventListener('click', () => { closeOv('#ovBeads'); Beads.flush(); });
 addEventListener('keydown', (e) => {
-  if ($('#ovBeads').classList.contains('on') && ['Space', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.code)) { e.preventDefault(); Beads.step(); }
   if (e.code === 'Escape') { document.querySelectorAll('.ov.on').forEach((o) => o.classList.remove('on')); hidePop(); cancelChase(); $('#langMenu').classList.remove('on'); }
 });
 
@@ -517,7 +475,6 @@ function applyLang() {
   if (bannerKey) banner(bannerKey, bannerBtn, bannerVars);
   if (Sel.p) $('#popName').textContent = nameOf(Sel.p);
   updSoundBtn(); updOnline(); scene.invalidate();
-  if ($('#ovBeads').classList.contains('on')) Beads.render(false);
 }
 
 // ---------- 收到消息 ----------
@@ -586,9 +543,7 @@ function handle(m) {
       for (const p of m.people) addPerson(p, !known.has(p.id));
       for (const p of m.people) restoreAct(p); // 只恢复画面，不重播声音、不再提示"有人向你鞠躬"
       S.offerings = { incense: [], lamp: [], ...m.offerings };
-      S.beads = m.beads;
       S.count = typeof m.count === 'number' ? m.count : undefined;
-      Beads.pending += Beads.inflight; Beads.inflight = 0;
       if (!m.http) { HW.entering = false; HW.lease = null; S.http = false; } // 连上了（入寺或实时观礼）：租约交给这条连线了
       if (m.watch) { S.free = m.free | 0; if (!m.http) setTurn(m); setStatus('watch'); watchBanner(); } // 普通观礼的候补位置看租约（renewLease）
       else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); }
@@ -606,8 +561,6 @@ function handle(m) {
     case 'cfg': if (m.cfg && typeof m.cfg === 'object') setCfg({ ...CFG, ...m.cfg }); break; // 后台改了马上生效的设定（#139，例如冷却、鞠躬距离）：在寺里的人马上换上
     case 'watch': S.free = m.free | 0; break; // 观礼中：寺里有几个空位（#116）；能不能入寺看 wq
     case 'wq': setTurn(m); if (S.status === 'watch') watchBanner(); break; // 观礼中：候补第几位、轮到了没有（先来先得，#116）
-    case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
-    case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
     case 'no': {
       if (m.a === 'hello') { if (S.status === 'watch') { S.turn = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的、或还没轮到（#116）
       if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
@@ -895,4 +848,4 @@ setInterval(()=>{
   $('#scenePerformance').textContent=[frame,render,resources].join(' · ');
 },750);
 applyLang();
-if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker, handle, lecture }; // 只给测试用
+if (qp.has('debug')) window.__js = { S, scene, Med, send, walker, handle, lecture }; // 只给测试用

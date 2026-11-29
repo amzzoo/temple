@@ -169,7 +169,6 @@ export function posAt(p, t) {
 }
 
 
-export const utcDay = (t) => new Date(t).toISOString().slice(0, 10);
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 export const validToken = (s) => typeof s === 'string' && TOKEN_RE.test(s);
 
@@ -191,9 +190,6 @@ export class Room {
     this.byToken = new Map();  // token -> id
     this.offerings = {};       // 'incense' | 'lamp' ... -> [{ id, slot, at, by, ttl }]（ttl：供上那一刻的寿命，后台之后再改也不影响已经供上的）
     for (const [a, r] of Object.entries(this.actions)) if (r.kind === 'offering') this.offerings[a] = [];
-    this.beads = { day: utcDay(now()), total: 0 };
-    this.beadsSentAt = 0;
-    this.beadsDirty = false;
     this.roomLast = {};        // 全寺共享冷却（例如只有一口钟）
     this.bows = new Map();     // 'from>to' -> { at, answered }
   }
@@ -248,7 +244,6 @@ export class Room {
       t: 'snapshot', you, now: this.now(), count: this.presentCount(),
       people: list.map((p) => this.pub(p)),
       offerings: this.offerings,
-      beads: this.beads,
     };
   }
 
@@ -283,7 +278,7 @@ export class Room {
       id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(),
       x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
       sitting: false, away: false, online: true, leftAt: 0,
-      last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
+      last: {},
     };
     this.people.set(id, p); this.present++;
     this.byToken.set(token, id);
@@ -358,7 +353,6 @@ export class Room {
     const t = this.now();
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
 
-    if (r.kind === 'counter') return this.count(p, a, r, arg, t);
 
     if (r.cooldown) {
       const wait = r.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
@@ -412,23 +406,6 @@ export class Room {
     return { events: [ev], reply: [] };
   }
 
-  // 念珠：按时间补充额度（人手速度上限），回传实际接受的数量
-  count(p, a, r, arg, t) {
-    this.rollDay(t);
-    p.beadBudget = Math.min(r.burst, p.beadBudget + ((t - p.beadAt) / 1000) * r.maxPerSec);
-    p.beadAt = t;
-    const want = Math.max(0, Math.min(200, Math.floor(Number(arg.n) || 0)));
-    const n = Math.min(want, Math.floor(p.beadBudget));
-    p.beadBudget -= n;
-    if (n) { this.beads.total += n; this.beadsDirty = true; }
-    return { events: [], reply: [{ t: 'ack', a, n }] };
-  }
-
-  rollDay(t) {
-    const d = utcDay(t);
-    if (d !== this.beads.day) { this.beads = { day: d, total: 0 }; this.beadsDirty = true; }
-  }
-
   // ---------- 定时：每秒调用一次 ----------
   tick() {
     const t = this.now();
@@ -446,11 +423,6 @@ export class Room {
       }
     }
     for (const [k, b] of this.bows) if (t - b.at > this.actions.bow.pairCooldown) this.bows.delete(k);
-    this.rollDay(t);
-    if (this.beadsDirty && t - this.beadsSentAt >= 2000) {
-      this.beadsDirty = false; this.beadsSentAt = t;
-      events.push({ t: 'total', beads: this.beads });
-    }
     return { events };
   }
 
@@ -462,7 +434,7 @@ export class Room {
         const c = posAt(p, this.now());
         return { id: p.id, token: p.token, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, x: r2(c.x), z: r2(c.z) };
       }),
-      offerings: this.offerings, beads: this.beads,
+      offerings: this.offerings,
     };
   }
 
@@ -480,7 +452,7 @@ export class Room {
       this.people.set(q.id, {
         id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), sitting: !!q.sitting,
         x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
-        away: false, online: false, leftAt: t, last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
+        away: false, online: false, leftAt: t, last: {},
       });
       this.byToken.set(q.token, q.id);
     }
@@ -492,6 +464,5 @@ export class Room {
         .filter((o) => Number.isInteger(o.slot) && o.slot >= 0 && t - o.at < life(o))
         .map((o) => ({ ...o, ttl: life(o) }));
     }
-    if (d.beads && d.beads.day === utcDay(t)) this.beads = { day: d.beads.day, total: d.beads.total | 0 };
   }
 }
