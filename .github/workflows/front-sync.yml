@@ -28,8 +28,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: 公开 → 私有（public/）
+        # token 只在脚本每个指令的参数里，不写进 .git/config（#307 Codex）
         run: |
-          git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/amzzoo/temple.git"
           scripts/front-sync.sh merge
           scripts/front-sync.sh pull
       - name: 私有 → 公开（shared/）

@@ -8,6 +8,8 @@ set -euo pipefail
 FRONT=amzzoo/temple-front PRIV=amzzoo/temple
 api(){ curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
 url(){ echo "https://x-access-token:$GH_TOKEN@github.com/$1.git"; }
+# 带 token 的网址只放在每个指令自己的参数里，不写进 .git/config（自托管是常驻的机器，#307 Codex）；origin 不用、不改
+priv(){ git fetch -q "$(url $PRIV)" "+refs/heads/main:refs/remotes/origin/main" "$@"; }
 openpr(){ # 仓库 分支 标题 内容：已经开着就只更新内容
   local n; n=$(api "https://api.github.com/repos/$1/pulls?state=open&head=${1%%/*}:$2" | jq -r '.[0].number // empty')
   if [ -n "$n" ]; then jq -n --arg b "$4" '{body:$b}' | api -X PATCH "https://api.github.com/repos/$1/pulls/$n" -d @- > /dev/null; echo "更新 $1#$n"
@@ -18,7 +20,7 @@ git config user.name "front-sync" && git config user.email "front-sync@users.nor
 case "${1:-}" in
 pull)
   git fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
-  git fetch -q origin main
+  priv
   last=$(git log origin/main -1 --grep='^Front-Sync: ' --format=%B | sed -n 's/^Front-Sync: //p' | tail -1)
   [ "$F" = "$last" ] && { echo "已经同步到 ${F:0:7}"; exit 0; }
   git diff --quiet origin/main "$F" -- public && { echo "public/ 一样（${F:0:7}），不用同步"; exit 0; }
@@ -30,7 +32,7 @@ pull)
   git commit -qm "前端同步：temple-front ${F:0:7}（#301）
 
 Front-Sync: $F"
-  git push -qf origin front-sync
+  git push -qf "$(url $PRIV)" front-sync
   openpr $PRIV front-sync "【前端同步】temple-front ${F:0:7}" "#301 自动同步：temple-front main \`$F\` 的 \`public/\`（上次 \`${last:-（第一次）}\`）。
 
 - 改动：$stat
@@ -38,24 +40,24 @@ Front-Sync: $F"
 - 公开侧的 \`shared/\` 和私有 main：$sh
 - CI 成功、没有删档才自动合并（\`scripts/front-sync.sh merge\`）；有删档的留给人看。";;
 push)
-  git fetch -q origin main && M=$(git rev-parse origin/main)
+  priv && M=$(git rev-parse origin/main)
   git fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
   git diff --quiet "$F" "$M" -- shared && { echo "shared/ 一样"; exit 0; }
   W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-  git clone -q --no-checkout "$(url $FRONT)" "$W" && git -C "$W" checkout -q -B shared-sync origin/main
+  git clone -q --no-checkout "https://github.com/$FRONT.git" "$W" && git -C "$W" checkout -q -B shared-sync origin/main # 公开仓库，不用 token
   git -C "$W" rm -rq shared 2>/dev/null || true
   git archive "$M" shared | tar x -C "$W" && git -C "$W" add -A shared
   git -C "$W" -c user.name=front-sync -c user.email=front-sync@users.noreply.github.com commit -qm "shared/ 同步自私有仓库 ${M:0:7}（#301，只读复本）
 
 Private-Sync: $M"
-  git -C "$W" push -qf origin shared-sync
+  git -C "$W" push -qf "$(url $FRONT)" shared-sync
   openpr $FRONT shared-sync "【共享规则同步】私有仓库 ${M:0:7}" "私有仓库 main \`${M:0:7}\` 的 \`shared/\`（只读复本，公开侧不改）。改动：$(git diff --stat "$F" "$M" -- shared | tail -1)";;
 merge)
   pr=$(api "https://api.github.com/repos/$PRIV/pulls?state=open&head=amzzoo:front-sync" | jq '.[0] // empty')
   [ -n "$pr" ] || { echo "没有开着的同步 PR"; exit 0; }
   n=$(jq -r .number <<<"$pr") h=$(jq -r .head.sha <<<"$pr")
   # 改了什么在本机用 git 算（#307 Codex）：不分页、改名算删掉、拿不到就停（set -e），不靠 API 的档案列表和 PR 说明
-  git fetch -q origin main "+refs/pull/$n/head:refs/remotes/front-sync-pr"
+  priv "+refs/pull/$n/head:refs/remotes/front-sync-pr"
   [ "$(git rev-parse refs/remotes/front-sync-pr)" = "$h" ] || { echo "#$n 的 head 刚变了，下次再看"; exit 0; }
   ch=$(git diff --no-renames --name-status origin/main...refs/remotes/front-sync-pr)
   del=$(awk -F'\t' '$1=="D"{print $2}' <<<"$ch"); out=$(awk -F'\t' '$2 !~ /^public\//{print $2}' <<<"$ch")
