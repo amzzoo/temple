@@ -1,6 +1,7 @@
 // 静山寺 · 运行指标：事件循环延迟、收发消息数、发出字节数、因为太慢被断开的连接数、CPU、内存、兴趣范围重算、各项耗时。
 // 只计数，不碰连接。每 WINDOW_MS 毫秒结算一次，/health 显示最近一个完整窗口的结果。
 import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { readFileSync } from 'node:fs';
 
 export const WINDOW_MS = 10_000;
 // 事件循环延迟的取样间隔。Node 记下的是两次取样之间的总时间（含取样间隔本身），
@@ -19,17 +20,37 @@ export function summary(a) {
   return { n: s.length, p50: r2(at(0.5)), p99: r2(at(0.99)), max: r2(s[s.length - 1]), totalMs: r2(s.reduce((x, y) => x + y, 0)) };
 }
 
-export function createMetrics({ windowMs = WINDOW_MS } = {}) {
+// 整机 CPU 和 steal（#275）：/proc/stat 第一行「cpu」的累计 tick（user nice system idle iowait irq softirq steal …）。
+// steal 是虚拟机想跑、却被外面（云主机）拿走的时间：Lightsail / T 系列的 CPU 突发额度用完以后会一直很高（第三十四次压测 50–80%），
+// 这时候程序没变、能用的 CPU 少了。os.cpus() 不含 steal，所以另外读。不是 Linux（没有 /proc/stat）就是 null
+export function parseProcStat(text) {
+  const l = String(text).split('\n').find((x) => x.startsWith('cpu '));
+  if (!l) return null;
+  const v = l.trim().split(/\s+/).slice(1, 9).map(Number);
+  if (v.length < 4 || v.some((x) => !Number.isFinite(x))) return null;
+  const [user, nice, system, idle, iowait = 0, irq = 0, softirq = 0, steal = 0] = v;
+  return { busy: user + nice + system + irq + softirq, idle: idle + iowait, steal, total: user + nice + system + idle + iowait + irq + softirq + steal };
+}
+// 两次读数之间：整机忙的比例、被拿走的比例（都占全部时间的百分比，0–100，不分几个核）
+export function hostShares(a, b) {
+  if (!a || !b) return null;
+  const tot = b.total - a.total;
+  if (!(tot > 0)) return null;
+  return { busyPct: +((100 * (b.busy - a.busy)) / tot).toFixed(1), stealPct: +((100 * (b.steal - a.steal)) / tot).toFixed(1) };
+}
+const readProcStat = () => { try { return parseProcStat(readFileSync('/proc/stat', 'utf8')); } catch { return null; } };
+
+export function createMetrics({ windowMs = WINDOW_MS, procStat = readProcStat } = {}) {
   const loop = monitorEventLoopDelay({ resolution: RESOLUTION_MS });
   loop.enable();
   const zero = () => ({ in: 0, out: 0, frames: 0, outBytes: 0, slow: 0, near: 0, nearMs: 0, nearMax: 0, nearMsgs: 0, nearViewers: 0, nearSkipped: 0, times: new Map(), kinds: new Map(), wire: 0 });
   let c = zero(); // 这个窗口的计数
   let total = { slow: 0 };
   let cpu = process.cpuUsage(), at = Date.now();
-  let last = null;
+  let last = null, stat = procStat();
 
   function roll() {
-    const now = Date.now(), sec = Math.max(0.001, (now - at) / 1000), u = process.cpuUsage(cpu);
+    const now = Date.now(), sec = Math.max(0.001, (now - at) / 1000), u = process.cpuUsage(cpu), st = procStat();
     last = {
       windowSec: +sec.toFixed(1),
       loopMs: { p50: lag(loop.percentile(50)), p99: lag(loop.percentile(99)), max: lag(loop.max) }, // 已减掉取样间隔
@@ -39,6 +60,7 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
       bytesOutPerSec: Math.round(c.outBytes / sec),
       slowKicked: c.slow,
       cpuPct: +(((u.user + u.system) / 1000 / (sec * 1000)) * 100).toFixed(1), // 占一个核的百分比
+      host: hostShares(stat, st), // 整机：忙几 %、被云主机拿走（steal）几 %（#275）；读不到是 null
       // 兴趣范围重算：每次平均 / 最长几毫秒（含发出 join / leave），每秒因此发出几条 join / leave
       near: { avgMs: c.near ? +(c.nearMs / c.near).toFixed(2) : 0, maxMs: +c.nearMax.toFixed(2), msgsPerSec: +(c.nearMsgs / sec).toFixed(1), skippedPct: c.nearViewers ? +((100 * c.nearSkipped) / c.nearViewers).toFixed(1) : 0 },
       // 各项在主线程上花的时间（#72 第 1 步）：每次 p50 / p99 / max，和这个窗口的合计（totalMs ÷ 窗口长度 ≈ 占一个核的比例）
@@ -48,7 +70,7 @@ export function createMetrics({ windowMs = WINDOW_MS } = {}) {
       // 估计的线上字节（含 WebSocket、TLS、TCP/IP 的封包开销，见 wireBytes）。只是估计，不是网卡量到的
       wireEstBytesPerSec: Math.round(c.wire / sec),
     };
-    loop.reset(); cpu = process.cpuUsage(); at = now;
+    loop.reset(); cpu = process.cpuUsage(); at = now; stat = st;
     c = zero();
   }
   const timer = setInterval(roll, windowMs); timer.unref();

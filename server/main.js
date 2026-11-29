@@ -837,7 +837,7 @@ export function start(opts = {}) {
     return { t: Date.now(), present: n, connections: all.size, watchers: watchers.size, queue: queue.length, cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
       kbOut: +((h.bytesOutPerSec || 0) / 1024).toFixed(1), kbPerPerson: +((h.bytesOutPerSec || 0) / 1024 / Math.max(1, recv)).toFixed(2), msgsOut: h.msgsOutPerSec ?? 0,
       rssMB: h.memMB?.rss ?? 0, heapMB: h.memMB?.heap ?? 0, nearAvg: h.near?.avgMs ?? 0, nearMax: h.near?.maxMs ?? 0, nearWorkerP99: h.timings?.nearWorker?.p99 ?? null, nearWorkerMax: h.timings?.nearWorker?.max ?? null,
-      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoi.usingWorker ? 'worker' : 'main' };
+      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoi.usingWorker ? 'worker' : 'main', steal: h.host?.stealPct ?? null };
   }
   const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); }, metrics.windowMs);
 

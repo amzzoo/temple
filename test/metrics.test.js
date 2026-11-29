@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMetrics, summary, wireBytes, RESOLUTION_MS } from '../server/metrics.js';
+import { createMetrics, summary, wireBytes, RESOLUTION_MS, parseProcStat, hostShares } from '../server/metrics.js';
 
 test('wireBytes：估计一帧在线上的字节（WebSocket + TLS + TCP/IP 封包开销）', () => {
   assert.equal(wireBytes(70), 70 + 2 + 22 + 52, '小帧：一个封包');
@@ -44,4 +44,18 @@ test('/health 的各项耗时、帧数、名单重算；事件循环延迟已减
     m.roll();
     assert.deepEqual(m.report().timings, {}, '下一个窗口从零开始');
   } finally { m.stop(); }
+});
+
+test('整机 CPU 和 steal：照 /proc/stat 两次读数的差算（#275）', () => {
+  const a = parseProcStat('cpu  100 0 50 800 50 0 0 0 0 0\ncpu0 50 0 25 400 25 0 0 0 0 0\nintr 1\n');
+  assert.deepEqual(a, { busy: 150, idle: 850, steal: 0, total: 1000 });
+  const b = parseProcStat('cpu  200 0 70 950 50 0 10 220 0 0\n'); // 之后 500 tick：忙 130、idle 150、steal 220（第三十四次那种，额度用完）
+  assert.deepEqual(hostShares(a, b), { busyPct: 26, stealPct: 44 });
+  assert.equal(parseProcStat('cpu  1 2 3\n'), null, '少于 4 栏不算');
+  assert.equal(parseProcStat('nothing'), null);
+  assert.equal(hostShares(null, b), null, '读不到（不是 Linux）就是 null');
+  assert.equal(hostShares(b, b), null, '没有经过时间不算');
+  let k = 0; const reads = [a, b];
+  const m = createMetrics({ windowMs: 60_000, procStat: () => reads[Math.min(k++, 1)] });
+  try { m.roll(); assert.deepEqual(m.report().host, { busyPct: 26, stealPct: 44 }, '/health 的 host'); } finally { m.stop(); }
 });
