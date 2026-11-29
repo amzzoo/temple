@@ -105,14 +105,19 @@ export function subdivide(tri, maxEdge) {
   return new Float32Array(out);
 }
 
-// 点地面走路（geom.js 的 groundHit 用）：光线和起伏的地面交在哪里。先和 y = 0 交，再照那里的高度修正几次（坡度很缓，几次就收敛）
-export function reliefHit(o, d, at, rounds = 6) {
+// 点地面走路（geom.js 的 groundHit 用）：光线和起伏的地面第一次交在哪里。
+// 原来先和 y = 0 交、再照那里的高度修正几次：低视角、起伏大时不收敛，会偏好几米（#219：俯角 0.12、起伏 2 米偏 8 米）。
+// 现在照高度的范围（-max 到 max）只看光线在那一段的部分，每 step 米走一步，碰到第一个"光线在地面以下"的地方，再对半找交点
+export function reliefHit(o, d, at, max = 2, step = 0.25) {
   if (!(d.y < -1e-6)) return null;
-  let h = 0, x = 0, z = 0;
-  for (let i = 0; i < rounds; i++) {
-    const t = (h - o.y) / d.y; if (!(t > 0)) return null;
-    x = o.x + d.x * t; z = o.z + d.z * t;
-    const nh = at(x, z); if (Math.abs(nh - h) < 1e-4) break; h = nh;
+  const f = (t) => o.y + d.y * t - at(o.x + d.x * t, o.z + d.z * t); // 光线比地面高多少
+  const t1 = (-max - o.y) / d.y; if (!(t1 > 0)) return null; // 光线到了最低的地面以下：一定交过了
+  let a = Math.max(0, (max - o.y) / d.y); // 在这之前光线比最高的地面还高
+  const dt = step / Math.hypot(d.x, d.y, d.z);
+  let b = a;
+  if (f(a) > 0) {
+    for (;;) { b = Math.min(t1, a + dt); if (f(b) <= 0 || b >= t1) break; a = b; }
+    for (let i = 0; i < 30 && b - a > 1e-5; i++) { const m = (a + b) / 2; if (f(m) > 0) a = m; else b = m; }
   }
-  return { x, z };
+  return { x: o.x + d.x * b, z: o.z + d.z * b };
 }
