@@ -1,0 +1,70 @@
+[11:52:30] 压测机 13.229.90.62：放 e0bc755 的压测程序；整批锁：3180f6cf70fa7cf9ec4c83270ecd44449d0d6faa 拿着 （这批的锁 3180f6cf70fa7cf9ec4c83270ecd44449d0d6faa）
+[11:52:42] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         524        7087           2         372        7207 
+[11:52:56] 开发机：ip-172-26-13-151 2 Mem:            1905         496         422           2        1187        1409 v22.23.5 16384 16384 1024 
+[11:52:56] 压测机：1024 1048576 32768	60999 2 Total: 171 TCP:   7 (estab 1, closed 0, orphaned 0, timewait 0) 
+[11:52:58] == 1. 原来的 Nginx（limit_conn 20），服务器 maxPerIp 50：同一个 IP
+dev-stopped
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.7,"heap":9.4,"external":14.7,"arrayBu
+nginx-on-old
+[11:53:05] -- old-21：--n 21 --hold 3000
+[11:53:05]    前：服务器 fd 27 rss 101292 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":21,"spreadMs":0,"ip":"one","xff":false,"out":{"http:503":1,"snapshot":13,"snapshot（排过队）":7},"snapP50":43,"snapMax":172,"queued":7,"queueFirstMax":48,"ms":3691}
+[11:53:18]    后（8 秒）：服务器 fd 27 rss 97024 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:53:18] -- old-100：--n 100 --hold 3000
+[11:53:19]    前：服务器 fd 27 rss 97128 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":100,"spreadMs":0,"ip":"one","xff":false,"out":{"http:503":80,"snapshot":11,"snapshot（排过队）":9},"snapP50":53,"snapMax":213,"queued":9,"queueFirstMax":52,"ms":3727}
+[11:53:31]    后（8 秒）：服务器 fd 27 rss 100708 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:53:33] == 2. 新的 Nginx（每 IP 200、每秒 10 可以攒 40），maxPerIp 50：同一个 IP
+dev-stopped
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":99.6,"heap":9.4,"external":14.7,"arrayBu
+nginx-on-new
+[11:53:41] -- new-20：--n 20 --hold 3000
+[11:53:41]    前：服务器 fd 27 rss 102268 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":20,"spreadMs":0,"ip":"one","xff":false,"out":{"snapshot":14,"snapshot（排过队）":6},"snapP50":50,"snapMax":133,"queued":6,"queueFirstMax":59,"ms":3645}
+[11:53:54]    后（8 秒）：服务器 fd 27 rss 98740 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:53:59] -- new-21：--n 21 --hold 3000
+[11:53:59]    前：服务器 fd 27 rss 99012 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":21,"spreadMs":0,"ip":"one","xff":false,"out":{"snapshot":10,"snapshot（排过队）":11},"snapP50":114,"snapMax":212,"queued":11,"queueFirstMax":23,"ms":3727}
+[11:54:12]    后（8 秒）：服务器 fd 27 rss 102368 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:54:17] -- new-100burst：--n 100 --hold 3000
+[11:54:17]    前：服务器 fd 27 rss 102376 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":100,"spreadMs":0,"ip":"one","xff":false,"out":{"http:429":59,"snapshot":11,"snapshot（排过队）":30},"snapP50":152,"snapMax":351,"queued":30,"queueFirstMax":48,"ms":3870}
+[11:54:30]    后（8 秒）：服务器 fd 27 rss 103352 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:54:36] -- new-60spread：--n 60 --spread 10000 --hold 3000
+[11:54:37]    前：服务器 fd 27 rss 103368 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":60,"spreadMs":10000,"ip":"one","xff":false,"out":{"snapshot":50,"bye:busy":10},"snapP50":3,"snapMax":8,"queued":0,"ms":13506}
+[11:54:59]    后（8 秒）：服务器 fd 27 rss 106724 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:55:05] -- new-100spread：--n 100 --spread 10000 --hold 3000
+[11:55:05]    前：服务器 fd 27 rss 106732 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":100,"spreadMs":10000,"ip":"one","xff":false,"out":{"snapshot":50,"bye:busy":50},"snapP50":3,"snapMax":8,"queued":0,"ms":13507}
+[11:55:28]    后（8 秒）：服务器 fd 27 rss 107076 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:55:29] == 3. 新的 Nginx，maxPerIp 10（默认）：同一个 IP 10 秒内 100 条；伪造 X-Forwarded-For
+dev-stopped
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.2,"heap":9.4,"external":14.7,"arrayB
+nginx-on-new
+[11:55:37] -- new10-100spread：--n 100 --spread 10000 --hold 3000
+[11:55:38]    前：服务器 fd 27 rss 102876 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":100,"spreadMs":10000,"ip":"one","xff":false,"out":{"snapshot":10,"bye:busy":90},"snapP50":3,"snapMax":13,"queued":0,"ms":13506}
+[11:56:00]    后（8 秒）：服务器 fd 27 rss 99508 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:56:06] -- new10-xff：--n 11 --xff 1.2.{i}.4 --hold 3000
+[11:56:07]    前：服务器 fd 27 rss 99844 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":11,"spreadMs":0,"ip":"one","xff":true,"out":{"snapshot":10,"bye:busy":1},"snapP50":10,"snapMax":12,"queued":0,"ms":3523}
+[11:56:19]    后（8 秒）：服务器 fd 27 rss 101344 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:56:21] == 4. 照 X-Test-IP 当来源（模拟每人一个 IP），maxPerIp 10：千人入寺、再千人同时重连；IPv6 同一个 /64
+dev-stopped
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.9,"heap":9.4,"external":14.7,"arrayBu
+nginx-on-test
+[11:56:29] -- many-1000：--n 1000 --ip distinct --spread 10000 --hold 2000
+[11:56:29]    前：服务器 fd 27 rss 101440 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":1000,"spreadMs":10000,"ip":"distinct","xff":false,"out":{"snapshot":1000},"snapP50":3,"snapMax":26,"queued":0,"ms":12509}
+[11:56:51]    后（8 秒）：服务器 fd 27 rss 146272 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:56:56] -- many-1000again：--n 1000 --ip distinct --spread 0 --hold 2000 --wait 60000
+[11:56:56]    前：服务器 fd 27 rss 127024 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":1000,"spreadMs":0,"ip":"distinct","xff":false,"out":{"snapshot":13,"snapshot（排过队）":987},"snapP50":5196,"snapMax":10229,"queued":987,"queueFirstMax":605,"ms":12918}
+[11:57:18]    后（8 秒）：服务器 fd 27 rss 152256 kB；nginx worker fd 8；"connections":0,"queue":0
+[11:57:24] -- v6-11：--n 11 --ip v6 --hold 3000
+[11:57:24]    前：服务器 fd 27 rss 152088 kB；nginx worker fd 8；"connections":0,"queue":0
+RESULT {"n":11,"spreadMs":0,"ip":"v6","xff":false,"out":{"snapshot":10,"bye:busy":1},"snapP50":14,"snapMax":16,"queued":0,"ms":3528}
+[11:57:37]    后（8 秒）：服务器 fd 27 rss 124640 kB；nginx worker fd 8；"connections":0,"queue":0
+dev-stopped
+[11:58:29] 第四十四次全部跑完
