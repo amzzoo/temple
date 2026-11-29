@@ -7,6 +7,7 @@
 // 改设定：照 shared/settings.js 检查 → 存进 DATA_DIR/settings.json（只存改过的）→ 改到的都能马上生效就马上换上（#139），
 //   有一项要重启（座位、院落、讲经排播）就请服务重启（systemd 会拉起来）。每次存都记进改动记录（DATA_DIR/settings-log.jsonl）。
 // 负载（#139）：GET /api/load 回传现在的负载、最近 10 分钟的历史和改动记录，后台页每几秒刷新。
+// 运营统计（#282）：GET /api/opstats?days=7 回传每日汇总（含人数分段）；按了按钮才拿，汇总在另一个线程算（server/opstats-worker.js）。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +34,7 @@ const hostOk = (h) => { if (!h) return false; const name = h.startsWith('[') ? h
 
 // store：createStore(DATA_DIR, 'settings.json')；current()：回传现在生效的值和来源；
 // apply(values)：存好之后套用，回传 { restart, changes }（没给就一律重启）；load()：负载；onSaved()：要重启时请服务重启
-export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, apply = null, load = null, onSaved, log = () => {} }) {
+export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, apply = null, load = null, opstats = null, onSaved, log = () => {} }) {
   const files = Object.fromEntries(Object.entries(FILES).map(([u, f]) => [u, { body: fs.readFileSync(path.join(DIR, f.file)), type: f.type }]));
   const json = (res, code, obj) => { res.writeHead(code, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 
@@ -46,6 +47,11 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, a
       return json(res, 200, { table: SETTINGS, saved: cur.saved, values: cur.values, source: cur.source, problems: cur.problems, perf: PERF_VIEW, metrics: METRICS, edge: cur.edge || null });
     }
     if (url === '/api/load' && req.method === 'GET') return json(res, 200, load ? load() : { now: null, history: [], log: [] });
+    if (url === '/api/opstats' && req.method === 'GET') {
+      if (!opstats) return json(res, 200, { ok: true, off: true, files: [], days: [] });
+      const days = Math.min(Math.max(parseInt(new URL(req.url, 'http://x').searchParams.get('days'), 10) || 7, 1), 31);
+      return void opstats(days).then((r) => json(res, r.ok ? 200 : 500, r), (e) => json(res, 500, { ok: false, error: e.message }));
+    }
     if (url === '/api/settings' && req.method === 'POST') {
       const origin = req.headers.origin;
       if (origin && !hostOk(origin.replace(/^https?:\/\//, ''))) return json(res, 403, { error: 'origin' });

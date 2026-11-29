@@ -45,6 +45,12 @@
   #load .mark { stroke: #b8860b; stroke-dasharray: 3 3; }
   #log { font-size: 13px; margin: 8px 0 0; padding-left: 18px; max-height: 12em; overflow: auto; }
   #log .key { display: inline; }
+  #ops .day { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; }
+  #ops .day h3 { font-size: 14px; margin: 0 0 4px; }
+  #ops .scroll { overflow-x: auto; }
+  #ops table { table-layout: auto; font-size: 13px; min-width: 560px; }
+  #ops td, #ops th { padding: 3px 6px; white-space: nowrap; }
+  #ops .cpubar { display: inline-block; height: 8px; background: #2e7dd7; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
 </style>
 </head>
 <body>
@@ -54,6 +60,10 @@
   <div class="tiles" id="tiles">载入中…</div>
   <div class="charts" id="charts"></div>
   <h2>改动记录</h2><ol id="log" reversed></ol>
+  <h2>运营统计（每日汇总）</h2>
+  <p class="note">读 <code>DATA_DIR/opstats</code> 的档案（另一个线程算，不卡服务）。真的访客（live）和压测（loadtest）分开；每段照那几分钟的平均在线人数分，不同版本、不同机器的数字不要直接比。</p>
+  <p class="opsbar"><button id="opsLoad" type="button">载入最近 7 天</button> <span id="opsMsg" class="note"></span></p>
+  <div id="ops"></div>
 </section>
 <div id="problems" class="err"></div>
 <div id="groups">载入中…</div>

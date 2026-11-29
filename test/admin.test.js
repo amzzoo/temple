@@ -328,3 +328,23 @@ test('#200 方案 A：后台拿得到 Nginx 那一层的每 IP 上限（安装�
   const b = await boot(tmp());
   try { assert.deepEqual(JSON.parse((await req(b.admin, { path: '/api/settings' })).body).edge, { wsPerIp: null, wsRate: null, wsBurst: null }); } finally { await b.s.stop(); }
 });
+
+test('#282 第四步：后台的每日汇总在另一个线程算：读得到档案、有人数分段、坏行数出来；一分钟内再拿用同一份；没有档案也不出错', async () => {
+  const dir = tmp(), od = path.join(dir, 'opstats'); fs.mkdirSync(od, { recursive: true });
+  const end = Date.parse('2026-11-01T12:00:00Z');
+  const rec = (online) => JSON.stringify({ v: 1, source: 'live', start: end - 60_000, end, sec: 60, epoch: 1, sha: 'abcdef0123', cpuPct: 20, bytesOut: online * 60 * 1024, msgsIn: online * 60, at: { samples: 6, online: { mean: online, max: online } } });
+  fs.writeFileSync(path.join(od, 'opstats-2026-11-01.jsonl'), [rec(0), rec(150), rec(150)].join('\n') + '\n{"坏的\n');
+  const { s, admin } = await boot(dir);
+  try {
+    const r = JSON.parse((await req(admin, { path: '/api/opstats?days=7' })).body);
+    assert.equal(r.ok, true); assert.equal(r.bad, 1); assert.equal(r.records, 3); assert.ok(r.files.includes('opstats-2026-11-01.jsonl'));
+    const d = r.days.find((x) => x.day === '2026-11-01');
+    assert.deepEqual(d.bands.map((b) => [b.band, b.minutes, b.downKBps]), [['0', 1, null], ['100–499', 2, 1]]);
+    const again = JSON.parse((await req(admin, { path: '/api/opstats?days=7' })).body);
+    assert.equal(again.at, r.at, '一分钟内用同一份，不再开线程');
+    const page = (await req(admin, { path: '/' })).body;
+    assert.match(page, /id="opsLoad"/);
+  } finally { await s.stop(); }
+  const empty = tmp(), b = await boot(empty, { OPSTATS_MS: '0' });
+  try { const r = JSON.parse((await req(b.admin, { path: '/api/opstats?days=400' })).body); assert.equal(r.ok, true); assert.deepEqual(r.days, []); } finally { await b.s.stop(); }
+});

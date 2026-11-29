@@ -874,12 +874,30 @@ export function start(opts = {}) {
   // 要留下压测的统计就设 OPSTATS_DIR。每行带：哪一份程序（SHA）、哪一组设定（revision）、哪一台（匿名 id、机型）、这次开机（epoch）
   const SHA = releaseSha(ROOT), HOST_INFO = { arch: os.arch(), cpus: os.cpus().length, memMB: Math.round(os.totalmem() / 1048576), node: process.version };
   const cfgRev = () => crypto.createHash('sha256').update(JSON.stringify(SETTINGS.map((x) => [x.key, cfg[x.key]]))).digest('hex').slice(0, 12);
+  const OPSTATS_DIR = env.OPSTATS_DIR || path.join(DATA_DIR, 'opstats');
   opstats = createOpStats({
-    dir: env.OPSTATS_DIR || path.join(DATA_DIR, 'opstats'), ms: cfg['opstats.ms'], source: LOADTEST ? 'loadtest' : 'live',
+    dir: OPSTATS_DIR, ms: cfg['opstats.ms'], source: LOADTEST ? 'loadtest' : 'live',
     meta: () => ({ sha: SHA, cfgRev: cfgRev(), seats, machine: HOST_INFO }),
     sample: () => { const m = process.memoryUsage(); return { ...activity(room, room.now()), connections: all.size, watchers: watchers.size, queue: queue.length, leases: leases.size,
       regions: { ...interest.counts }, aoi: aoi.usingWorker ? 'worker' : 'main', memMB: { rss: +(m.rss / 1048576).toFixed(1), heap: +(m.heapUsed / 1048576).toFixed(1) } }; },
   });
+
+  // 每日汇总（后台页按了按钮才算，#282 第四步）：在另一个线程读档、汇总，主线程只等结果；同样的天数一分钟内拿过就用上次的，同时只算一份；
+  // 15 秒算不完就停掉那个线程、如实回错（档案很大或磁盘很慢）
+  const opsCache = new Map();
+  const opsSummary = (days) => {
+    const c = opsCache.get(days);
+    if (c && (c.p || Date.now() - c.t < 60_000)) return c.p || Promise.resolve(c.r);
+    const p = new Promise((resolve) => {
+      const w = new Worker(new URL('./opstats-worker.js', import.meta.url), { workerData: { dir: OPSTATS_DIR, days }, resourceLimits: { maxOldGenerationSizeMb: 128 } });
+      const done = (r) => { clearTimeout(timer); w.terminate().catch(() => {}); resolve(r); };
+      const timer = setTimeout(() => done({ ok: false, error: '汇总超过 15 秒，停掉了' }), 15_000);
+      w.once('message', done); w.once('error', (e) => done({ ok: false, error: e.message }));
+      w.once('exit', (code) => done({ ok: false, error: `汇总的线程结束了（${code}）` }));
+    }).then((r) => { const out = { ...r, at: Date.now() }; if (r.ok) opsCache.set(days, { t: out.at, r: out }); else opsCache.delete(days); return out; }); // 失败的不留，下一次重算
+    opsCache.set(days, { p });
+    return p;
+  };
 
   // 后台设定页（#20）：只监听本机。ADMIN_PORT=off 关掉；压测模式不开。存好设定后：能马上生效的就生效，要重启的请服务重启（onSettingsSaved）。
   const ADMIN_PORT = env.ADMIN_PORT ?? '3001';
@@ -888,6 +906,7 @@ export function start(opts = {}) {
     // edge：Nginx 那一层的限制（安装脚本写进 /etc/jingshan.env，#200 方案 A）：后台的 maxPerIp 超过它时，后台页如实提示多的人会先被 Nginx 挡掉
     current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems, edge: { wsPerIp: int(env.WS_PER_IP, 0) || null, wsRate: int(env.WS_REQ_RATE, 0) || null, wsBurst: int(env.WS_REQ_BURST, 0) || null } }),
     apply: applySettings,
+    opstats: opsSummary,
     load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog(), opstats: opstats.status(metrics.windowMs) }),
     onSaved: () => opts.onSettingsSaved?.(),
   });
