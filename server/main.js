@@ -170,7 +170,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', 'count.ms': 'COUNT_MS', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -359,8 +359,16 @@ export function start(opts = {}) {
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
     sendRegionCounts();
   }
-  let lastCount = -1;
-  function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(record({ t: 'count', n }), 'count'); } }
+  // 全寺人数：变了才发给所有人，最多每 count.ms 一次（#72 第二十八次：5,000 人一起入寺时每进来一个人就发一次，
+  // 每秒 23 万条、占下行七成；同一个合并周期里只有最后一条有用）。来不及发的，到时间发最新的，人数最多晚 count.ms
+  let lastCount = -1, lastCountAt = 0, countTimer = null;
+  function sendCount() {
+    if (countTimer) return; // 已经排好了，到时候发最新的
+    const wait = lastCountAt + cfg['count.ms'] - Date.now();
+    if (wait > 0) { countTimer = setTimeout(() => { countTimer = null; sendCount(); }, wait); return; }
+    const n = room.presentCount(); if (n === lastCount) return;
+    lastCount = n; lastCountAt = Date.now(); toAll(record({ t: 'count', n }), 'count');
+  }
 
   // 名单外两层（#137）：这段时间走动过的人，每 farMs / distMs 把最新的目的地发给看得到他的远处观看者（一笔记录大家共用）
   const outerMoved = [null, new Set(), new Set()];
@@ -757,7 +765,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     server.close();

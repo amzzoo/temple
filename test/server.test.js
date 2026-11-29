@@ -191,7 +191,8 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
   await c.next((m) => m.t === 'ev' && m.a === 'move');
   await sleep(100);
   assert.equal(a.msgs.slice(n0).filter((m) => m.by === sc.you || m.id === sc.you).length, 0, '远处的 c 的动作和移动不该送到 a');
-  assert.equal(a.msgs.filter((m) => m.t === 'count').at(-1)?.n ?? sa.count, 3); // 人数照样是全寺 3 人
+  if (sa.count !== 3) await a.next((m) => m.t === 'count' && m.n === 3); // 人数照样是全寺 3 人（最多晚 count.ms）
+  assert.equal(a.msgs.filter((m) => m.t === 'count').at(-1)?.n ?? sa.count, 3);
   // c 向 a 鞠躬：a 先收到 c 的 join，再收到鞠躬
   c.send({ t: 'do', a: 'bow', to: sa.you });
   const bow = await a.next((m) => m.t === 'ev' && m.a === 'bow' && m.by === sc.you);
@@ -500,6 +501,22 @@ test('版本不对、token 不对、来源不对都会被告知原因', async ()
   assert.equal(await probe('https://evil.example'), 'origin');
   assert.equal(await probe('https://www.a.example'), undefined); // 第一条消息是 snapshot，没有 reason
   await strict.stop();
+});
+
+test('全寺人数最多每 count.ms 发一次，最后一定发最新的（#72）', async () => {
+  const a = client(); const sa = await a.next((m) => m.t === 'snapshot');
+  await sleep(1100); // 前面的测试刚发过人数：等过一个 count.ms
+  const n0 = a.msgs.length, t0 = Date.now();
+  const cs = Array.from({ length: 6 }, () => client());
+  await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot')));
+  const want = app.room.presentCount();
+  const last = await a.next((m) => m.t === 'count' && m.n === want); // 最后一定送到最新的人数
+  const counts = a.msgs.slice(n0).filter((m) => m.t === 'count');
+  assert.ok(counts.length <= 2, `1 秒多一点里来了 6 个人，收到 ${counts.length} 次人数`);
+  assert.ok(Date.now() - t0 < 2500, '最新的人数最多晚约 1 秒');
+  assert.equal(last.n, want); assert.ok(sa.count < want);
+  cs.forEach((c) => c.ws.close()); a.ws.close();
+  await sleep(200);
 });
 
 test('同一 IP 超过上限：如实告知 busy', async () => {
