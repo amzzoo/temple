@@ -8,8 +8,9 @@
 // 每个模拟访客一个 X-Forwarded-For（10.x，和 loadtest.js 分开的号段；压测模式的服务器只在连线来自本机、内网时才相信）。
 // 只连本机或内网；wss:// 只对内网的自签凭证放宽检查（--insecure），公网一律不连。
 // 参数：--url ws://172.26.13.151:3911/ws  --mode join  --n 1000  --window 1000  --hold 5000  --timeout 30000  --stay 20000
-//        --shard i/n  --start-at <毫秒>  --base 0（token、IP 的起点，同一批不同组要分开）  --warm 60000  --burst-at <毫秒>  --insecure
-// 结束印一行 RESULT {...}（JSON）：实际发出的时间范围（实际速率）、成功数、延迟 p50 / p95 / p99 / max、失败分类、逾时、排队、座位一致。
+//        --shard i/n  --start-at <毫秒>  --base 0（token、IP 的起点，同一批不同组要分开）  --warm 60000  --burst-at <毫秒>  --insecure  --snap-ms 15000
+// 结束印一行 RESULT {...}（JSON）：实际发出的时间范围（实际速率）、成功数、延迟 p50 / p95 / p99 / max、失败分类、逾时、排队、座位一致、
+// 真的浏览器会不会自己重连（wouldRetry：有一段超过 --snap-ms 没听到服务器，入寺、重连两种模式才有）。
 // 退出码：检查没过 2；否则 0（0 只表示跑完，不表示通过验收）。
 import net from 'node:net';
 import tls from 'node:tls';
@@ -41,7 +42,10 @@ const tokenOf = (i) => ('bu' + (BASE + i) + 'x'.repeat(24)).slice(0, 24);
 const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return Math.round(s[Math.min(s.length - 1, Math.floor(p * s.length))]); };
 
-const R = { tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, sameSeat: 0, changedSeat: 0, perSec: new Map() };
+// wouldRetry：真的浏览器等快照只等 SNAP_MS（public/conn.js 的 15 秒，收到 queue{pos} 重新计时）。从开连线起、或两次 queue 之间、或最后一次 queue 到快照，
+// 有一段超过 SNAP_MS 没听到服务器，真的浏览器就会自己断掉重连（压测程序照样等，只是记下来）。gapMax：最长的那一段
+const SNAP_MS = Number(args['snap-ms'] ?? 15_000);
+const R = { tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, sameSeat: 0, changedSeat: 0, wouldRetry: 0, gaps: [], perSec: new Map() };
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 const sec = (t) => { const k = Math.floor((t - T0) / 1000); let s = R.perSec.get(k); if (!s) R.perSec.set(k, (s = { tried: 0, ok: 0, fail: 0 })); return s; };
 let T0 = 0;
@@ -69,14 +73,15 @@ function one(i, kind, { keep = false, seat = null } = {}) {
       ws.on('close', () => { if (!done) { R.closedEarly++; end(null); } });
       return;
     }
-    let queued = false;
+    let queued = false, heard = t, gap = 0;
+    const hear = () => { const now = Date.now(); gap = Math.max(gap, now - heard); heard = now; };
     ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tokenOf(i) })));
     ws.on('message', (data, bin) => {
       for (const m of decode(data, bin)) {
-        if (m.t === 'queue') { if (!queued) { queued = true; R.queued++; } R.queueMax = Math.max(R.queueMax, m.pos | 0); }
+        if (m.t === 'queue') { hear(); if (!queued) { queued = true; R.queued++; } R.queueMax = Math.max(R.queueMax, m.pos | 0); }
         else if (m.t === 'bye') { bump(R.byes, m.reason); }
         else if (m.t === 'snapshot' && !m.watch && !done) {
-          clearTimeout(timer); ok();
+          clearTimeout(timer); ok(); hear(); R.gaps.push(gap); if (gap > SNAP_MS) R.wouldRetry++;
           const me = m.people.find((p) => p.id === m.you);
           if (seat) { if (me && me.seat === seat.seat && me.n === seat.n) R.sameSeat++; else R.changedSeat++; }
           const info = { seat: me?.seat, n: me?.n };
@@ -128,6 +133,7 @@ console.log('RESULT ' + JSON.stringify({
   tried: R.tried, ok: R.ok, sentMs: spread, sentPerSec: spread > 0 ? Math.round((R.tried - 1) / (spread / 1000)) : null,
   msP50: pct(R.ms, 0.5), msP95: pct(R.ms, 0.95), msP99: pct(R.ms, 0.99), msMax: R.ms.length ? Math.max(...R.ms) : null,
   fail: R.fail, timeout: R.timeout, closedEarly: R.closedEarly, byes: R.byes, queued: R.queued, queueMax: R.queueMax,
+  ...(MODE === 'join' || MODE === 'rejoin' ? { wouldRetry: R.wouldRetry, snapMs: SNAP_MS, gapP99: pct(R.gaps, 0.99), gapMax: R.gaps.length ? Math.max(...R.gaps) : null } : {}),
   ...(MODE === 'rejoin' ? { sameSeat: R.sameSeat, changedSeat: R.changedSeat } : {}),
 }));
 process.exit(0);
