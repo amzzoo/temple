@@ -1,0 +1,21 @@
+[10:36:35] 压测机 54.169.84.167：放 e0bc755 的压测程序；整批锁：c943a627881fd7368c426def1c08389886217dde 拿着 （这批的锁 c943a627881fd7368c426def1c08389886217dde）
+[10:36:46] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         523        7091           2         369        7208 
+[10:36:58] 开发机：ip-172-26-13-151 2 Mem:            1905         527         472           3        1107        1378 v22.23.5 16384 16384 1024 
+[10:36:58] 压测机：1024 1048576 32768	60999 2 Total: 171 TCP:   7 (estab 1, closed 0, orphaned 0, timewait 0) 
+[10:37:00] == 1. 原来的 Nginx（limit_conn 20），服务器 maxPerIp 50：同一个 IP
+dev-stopped
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.2,"heap":9.4,"external":14.7,"arrayB
+nginx: [emerg] bind() to 0.0.0.0:18082 failed (98: Address already in use)
+nginx: [emerg] bind() to 0.0.0.0:18082 failed (98: Address already in use)
+nginx: [emerg] bind() to 0.0.0.0:18082 failed (98: Address already in use)
+nginx: [emerg] bind() to 0.0.0.0:18082 failed (98: Address already in use)
+nginx: [emerg] bind() to 0.0.0.0:18082 failed (98: Address already in use)
+nginx: [emerg] still could not bind()
+nginx-on-old
+[10:37:10] -- old-21：--n 21 --hold 3000
+[10:37:11]    前：服务器 fd 27 rss 99388 kB；nginx worker fd 0；"connections":0,"queue":0
+RESULT {"n":21,"spreadMs":0,"ip":"one","xff":false,"out":{"snapshot":21},"p50":40,"max":43,"ms":3562}
+[10:37:23]    后（8 秒）：服务器 fd 27 rss 100172 kB；nginx worker fd 0；"connections":0,"queue":0
+[10:37:23] -- old-100：--n 100 --hold 3000
+[10:37:24]    前：服务器 fd 27 rss 100180 kB；nginx worker fd 0；"connections":0,"queue":0
+RESULT {"n":100,"spreadMs":0,"ip":"one","xff":false,"out":{"snapshot":41,"http:429":59},"p50":24,"max":59,"ms":3578}
