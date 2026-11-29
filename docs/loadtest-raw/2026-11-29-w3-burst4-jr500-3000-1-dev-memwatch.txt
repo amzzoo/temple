@@ -1,0 +1,5 @@
+1795923012 VmHWM=98 VmRSS=98 RssAnon=45 RssFile=52 | MemAvailable=1386 Cached=805 SwapFree=1023 AnonPages=181 Shmem=3 SReclaimable=94 | psi some:avg10=0.00,total=184370 full:avg10=0.00,total=147286 
+1795923022 VmHWM=130 VmRSS=130 RssAnon=77 RssFile=52 | MemAvailable=1349 Cached=805 SwapFree=1023 AnonPages=216 Shmem=3 SReclaimable=94 | psi some:avg10=0.00,total=184371 full:avg10=0.00,total=147287 
+1795923032 VmHWM=242 VmRSS=238 RssAnon=185 RssFile=52 | MemAvailable=1236 Cached=805 SwapFree=1023 AnonPages=320 Shmem=3 SReclaimable=96 | psi some:avg10=0.00,total=184371 full:avg10=0.00,total=147288 
+1795923042 VmHWM=281 VmRSS=281 RssAnon=228 RssFile=53 | MemAvailable=1193 Cached=805 SwapFree=1023 AnonPages=363 Shmem=3 SReclaimable=96 | psi some:avg10=0.00,total=184373 full:avg10=0.00,total=147290 
+1795923052 VmHWM=292 VmRSS=292 RssAnon=239 RssFile=53 | MemAvailable=1181 Cached=805 SwapFree=1023 AnonPages=375 Shmem=3 SReclaimable=95 | psi some:avg10=0.00,total=184375 full:avg10=0.00,total=147292 
