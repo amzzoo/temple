@@ -374,14 +374,21 @@ export function start(opts = {}) {
   const snapCount = (n) => { if (n !== lastCount) { countStale = true; sendCount(); } }; // 送了快照以后叫：快照里的人数比广播的新
 
   // 名单外两层（#137）：这段时间走动过的人，每 farMs / distMs 把最新的目的地发给看得到他的远处观看者（一笔记录大家共用）
+  // 远处两层没有反查表（#275）：照观看者扫他那一层，和走动过的人比（哪边小扫哪边）
   const outerMoved = [null, new Set(), new Set()];
   function sendOuter(l) {
-    for (const id of outerMoved[l]) {
-      const W = interest.audienceOf(l, id); if (!W.size) continue;
-      const p = room.people.get(id); if (!p) continue;
-      const rec = record(room.moveEv(p)); for (const v of W) sendTo(v, rec, 'move' + l);
+    const moved = outerMoved[l]; if (!moved.size) return;
+    const recs = new Map();
+    const one = (v, id) => {
+      let rec = recs.get(id);
+      if (rec === undefined) { const p = room.people.get(id); rec = p ? record(room.moveEv(p)) : null; recs.set(id, rec); }
+      if (rec) sendTo(v, rec, 'move' + l);
+    };
+    for (const [v, S] of interest.outer(l)) {
+      if (S.size <= moved.size) { for (const id of S) if (moved.has(id)) one(v, id); }
+      else for (const id of moved) if (S.has(id)) one(v, id);
     }
-    outerMoved[l].clear();
+    moved.clear();
   }
   let outerTimers = [];
   // 关掉远处两层（far = 0）时不收集、清空（#159：不然走动过的人的 id 一直留着）；重新打开靠重算的 join / tier 带上最新位置
