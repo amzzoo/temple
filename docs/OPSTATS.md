@@ -28,6 +28,7 @@
 | `msgsIn` / `msgsOut` / `frames` / `bytesOut` | 这一行里的合计：收到的消息、发出的消息（合并前）、实际写出的帧、字节 |
 | `slowKicked` | 太慢被断开的连线 |
 | `timings` | 主线程各项：`n` 次数、`totalMs` 合计、`max` 最长、`p99Max` 各窗口 p99 的最大值（父项含子项，不能加起来） |
+| | 项目（#282 第二步）：`handle` 处理一条消息、`hello` 入寺、`tick`、`flush` 送出（含 `writev`）、`save`；名单：`near`（这一批合计）、`reindex` 重建格子索引、`apply` 套用 worker 的结果、`diffs` 编好送出、`outer1` / `outer2` 名单外两层定时送位置；`watch` 观礼、`crowd` 远处人群、`shared` 普通观礼的共享画面。worker 上（不占主线程）：`nearWorker` 一批合计、`w.replay` 照操作改副本、`w.update` 重算（其中 `w.near` 近处名单、`w.outer` 名单外两层）。都是经过的时间，不是 CPU 时间 |
 | `kinds` | 发出的消息按种类：条数、字节 |
 | `counts` | 事件次数：`join.new` / `join.resumed`、`bye.<原因>`（满了、同一个 IP 太多、版本、违规……所有拒绝和请离开都算，例如 `bye.full`）、`no.hello.full`（观礼的人按入寺没轮到或没抢到）、`leave.disconnect` / `leave.flood`、`do.<动作>`、`no.<动作>.<原因>`、`do.move` / `no.move.<原因>`、`state` |
 | `at` | **取样那一刻**的人数（每个窗口结束时一次，`samples` 次）：`online`、`grace`（断线、宽限期里）、`away` / `sitting` / `moving` / `standing`（在线的人互斥的四类）、`connections`、`watchers`、`queue`、`leases`，各有 `mean` / `min` / `max`；`acting` 是每次取样平均几个人在做哪个动作；`regions` 是最后一次取样的每个区域人数；`aoi` 是名单在 worker 还是主线程算 |

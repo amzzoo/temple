@@ -72,7 +72,7 @@ test('#282 写档：满一个周期写一行、按天一个文件；关机写不
   assert.equal(a.source, 'loadtest'); assert.equal(a.v, 1); assert.equal(a.sha, 'x'); assert.equal(a.windows, 2); assert.equal(a.partial, undefined);
   assert.equal(a.counts['join.new'], 2); assert.match(a.inst, /^[0-9a-f]{16}$/);
   assert.equal(b.partial, true); assert.equal(b.windows, 1);
-  assert.equal(s.status(1000).records, 2);
+  assert.equal(s.status(1000).records, 2); assert.equal(s.status(1000).files, 2, '新的一天的档案也算进去');
   const s2 = createOpStats({ dir, ms: 1000, source: 'live', now: () => t });
   t += 1000; s2.window(win(), t - 1000, t); await s2.flushed();
   assert.equal(lines(dir).at(-1).inst, a.inst, '同一个文件夹：同一个匿名 id');
@@ -143,6 +143,8 @@ test('#282 服务器：每个周期写一行，事件次数和此刻的人数对
   assert.equal(Object.keys(Object.assign({}, ...all.map((l) => l.counts))).some((k) => k.includes('nonsense')), false, '乱送的动作名不会变成键');
   assert.ok(all.some((l) => l.at.online?.max === 1), '取样那一刻有一个人在线');
   assert.ok(all.at(-1).partial, '关机写不满的');
+  const keys = new Set(all.flatMap((l) => Object.keys(l.timings)));
+  for (const k of ['reindex', 'apply', 'diffs', 'w.replay', 'w.update', 'w.near']) assert.ok(keys.has(k), `分项计时 ${k}（#282 第二步）`);
   for (const l of all) { assert.equal(l.source, 'live'); assert.ok(l.end > l.start); assert.equal(l.machine.cpus, os.cpus().length); assert.match(l.cfgRev, /^[0-9a-f]{12}$/); }
   for (const s of [token, '10.9.8.7', ...app.room.people.keys()]) assert.equal(text.includes(s), false, `档案里没有 ${s}`);
 });

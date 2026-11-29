@@ -145,13 +145,14 @@ export function createOpStats({ dir, ms, source, meta = () => ({}), sample = () 
     if (otherBytes + dayBytes + n > maxBytes) { st.full = true; st.dropped++; return false; }
     st.full = false; return true;
   }
+  function wrote(line) { if (!dayBytes) st.files++; dayBytes += Buffer.byteLength(line); st.records++; st.lastWriteAt = now(); } // 今天的第一行：多了一个档案
   async function pump() {
     if (writing) return; writing = true;
     try {
       while (queue.length) {
         const { line, t } = queue.shift(), today = dayOf(t); // 先拿出来再写：关机时 stopSync 只写还排着的，不会把在写的这行再写一次
         if (!room(line, today)) continue;
-        try { await fsp.appendFile(path.join(dir, `opstats-${today}.jsonl`), line, { mode: 0o600 }); dayBytes += Buffer.byteLength(line); st.records++; st.lastWriteAt = now(); }
+        try { await fsp.appendFile(path.join(dir, `opstats-${today}.jsonl`), line, { mode: 0o600 }); wrote(line); }
         catch (e) { st.failures++; st.lastError = e.message; } // 写不进去：这一行不重试（下一行照写），不卡服务
       }
     } finally { writing = false; }
@@ -180,7 +181,7 @@ export function createOpStats({ dir, ms, source, meta = () => ({}), sample = () 
       if (wins.length && ready()) write(true, true);
       for (const { line, t } of queue.splice(0)) {
         const today = dayOf(t); if (!room(line, today)) continue;
-        try { fs.appendFileSync(path.join(dir, `opstats-${today}.jsonl`), line, { mode: 0o600 }); dayBytes += Buffer.byteLength(line); st.records++; st.lastWriteAt = now(); } catch (e) { st.failures++; st.lastError = e.message; }
+        try { fs.appendFileSync(path.join(dir, `opstats-${today}.jsonl`), line, { mode: 0o600 }); wrote(line); } catch (e) { st.failures++; st.lastError = e.message; }
       }
     },
     // /health、后台用：记了几行、最后写进去的时间、失败几次、丢了几行、覆盖率（取样到的窗口 ÷ 照开机多久应该有的窗口）
