@@ -28,6 +28,8 @@ const R34 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；�
 const R36 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；取场景第 60–140 秒）', ref: 'docs/loadtest.md 第三十六次', ver: '02b2c60' };
 // 第三十七次：2 GB 开发机上 2,000 人 regions，3 分钟，新生代 0 / 16 MB 交错各两次（docs/loadtest.md"第三十七次"）。CPU 取场景第 60–140 秒的中位数，内存是 RSS 最高
 const R37 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；取场景第 60–140 秒）', ref: 'docs/loadtest.md 第三十七次', ver: 'f86e1dc' };
+// 第三十九次：2 GB 开发机上寺里 2,000 人 stress，第 120 秒另外 5,000 人 1 秒内来，joinRate 100（docs/loadtest.md"第三十九次"）。延迟是新来的人入寺 p99（4 个压测进程里最大的），交错各两次
+const R39 = { at: '寺里 2,000 人 stress + 5,000 人 1 秒内来，joinRate 100（2 GB 开发机，直连 Node）', ref: 'docs/loadtest.md 第三十九次', ver: '5c031de' };
 const R27 = { at: '2,000 人 stress，3 分钟（2 GB 开发机，没满载）', ref: 'docs/loadtest.md 第二十七次', ver: '8391e62' };
 
 // 第二十八次：2 GB 开发机，空寺 3,000 人在 1 秒内一起入寺（新的 token，压测程序 scripts/burstload.js），直连 Node（docs/loadtest.md"第二十八次"）。
@@ -81,6 +83,10 @@ export const PERF = {
     { ...R28, from: 100, to: 200, base: { cpu: 150, lat: 31249 }, got: { cpu: 152, lat: 18208 }, note: '空寺 3,000 人 1 秒内来：实际每秒放进约 96 → 165 人，都在排队、收到位置（只跑一次）' },
     { ...R28, from: 100, to: 500, base: { cpu: 150, lat: 31249 }, got: { cpu: 184, lat: 23819 }, note: '比 200 慢：服务器忙不过来，没有人排队，最慢的 24 秒听不到服务器（浏览器 15 秒就会重连）（只跑一次）' },
     { ...R28, from: 100, to: 1000, base: { cpu: 150, lat: 31249 }, got: { cpu: 180, lat: 24894 }, note: '和 500 一样：没有人排队（只跑一次）' },
+  ],
+  joinBurstMs: [
+    { ...R39, from: 100, to: 1000, base: { lat: 125500 }, got: { lat: 159500 }, note: '更差：山门每秒放 33 → 97 人，但新的连线进不来（listen 队列超过 1,000 条 14 → 129 秒），没有人收到排队位置、245 人逾时；照做法 D 也有 3,079 人会重连（100 时 0）（第 1 次）' },
+    { ...R39, from: 100, to: 1000, base: { lat: 127900 }, got: { lat: 156100 }, note: '第 2 次一样：167 人逾时、3,016 人照做法 D 也会重连（100 时 670）' },
   ],
   'listen.backlog': [
     { ...R29, ver: '8391e62', at: '空寺 10,000 条 WebSocket 1 秒内握手、不送 hello（2 GB 开发机，直连 Node）', from: 16384, to: 4096, base: { lat: 2600 }, got: { lat: 1234 }, note: '握手 p99：16384 一个都没丢、listen 队列排到 9,333；4096 满了、丢 2,647 个 SYN、压测机 1 秒后重送，反而快（只跑一次）' },
