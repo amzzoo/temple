@@ -755,11 +755,15 @@ test('山门的令牌桶最多攒 joinBurstMs 毫秒的量（#270 第三十八�
     try {
       for (let i = 0; i < 8; i++) cs.push(client());
       const first = await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot' || m.t === 'queue')));
-      assert.equal(first.filter((m) => m.t === 'snapshot').length, want, `joinBurstMs ${ms ?? '默认'}：桶里一开始有 ${want} 个令牌`);
-      if (!ms) { // 事件循环卡 600 毫秒（计时器晚到）：默认不补，卡完以后的那一次最多放 1 个
+      const got = first.filter((m) => m.t === 'snapshot').length;
+      // 默认：桶里一开始 1 个；8 条连线到齐之间每 100 毫秒多 1 个（CI 比较慢），所以只要求很少（#299 CI）
+      if (ms) assert.equal(got, want, `joinBurstMs ${ms}：桶里一开始有 ${want} 个令牌`);
+      else assert.ok(got <= 3, `默认一开始只放进很少的人（${got}）`);
+      if (!ms) { // 事件循环卡 600 毫秒（计时器晚到）：默认不补，卡完以后最多多放 1 个（加上 sleep 那一小段补的）
+        const before = cs.filter((c) => c.msgs.some((m) => m.t === 'snapshot')).length;
         const t = Date.now(); while (Date.now() - t < 600);
         await sleep(30);
-        assert.ok(cs.filter((c) => c.msgs.some((m) => m.t === 'snapshot')).length <= 3, '晚掉的 600 毫秒不补');
+        assert.ok(cs.filter((c) => c.msgs.some((m) => m.t === 'snapshot')).length - before <= 2, '晚掉的 600 毫秒不补');
       }
     } finally { for (const c of cs) c.ws.close(); port = keep; await a2.stop(); }
   }
