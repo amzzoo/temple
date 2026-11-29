@@ -1,0 +1,55 @@
+[09:11:36] 压测机 13.212.101.253：放 15d5d77 的压测程序；整批锁：8cc32117969c133c01f512438afac2e9801df767 拿着 （这批的锁 8cc32117969c133c01f512438afac2e9801df767）
+[09:11:57] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         496        7123           2         363        7234 
+[09:12:19] 开发机：ip-172-26-13-151 2 Mem:            1905         492         410           2        1203        1413 v22.23.5 
+[09:12:53] 开发机（空着）：steal 0%、us+sy 0%
+[09:13:06] 组前 3dcd496 第 1 次：steal 0%、us+sy 0%
+[09:13:06] == 2026-11-29-w3-ab-2000-3dcd496-1：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":99.8,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[09:17:01] 2026-11-29-w3-ab-2000-3dcd496-1 压测程序结束
+dev-stopped
+[09:17:31] 2026-11-29-w3-ab-2000-3dcd496-1 收回 11 个文件
+[09:17:44] 组后 3dcd496 第 1 次：steal 0%、us+sy 0%
+[09:19:56] 组前 15d5d77 第 1 次：steal 0%、us+sy 0%
+[09:19:56] == 2026-11-29-w3-ab-2000-15d5d77-1：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.7,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[09:23:52] 2026-11-29-w3-ab-2000-15d5d77-1 压测程序结束
+dev-stopped
+[09:24:22] 2026-11-29-w3-ab-2000-15d5d77-1 收回 11 个文件
+[09:24:35] 组后 15d5d77 第 1 次：steal 0%、us+sy 0%
+[09:26:47] 组前 3dcd496 第 2 次：steal 0%、us+sy 0%
+[09:26:47] == 2026-11-29-w3-ab-2000-3dcd496-2：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.3,"heap":9.4,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[09:30:42] 2026-11-29-w3-ab-2000-3dcd496-2 压测程序结束
+dev-stopped
+[09:31:13] 2026-11-29-w3-ab-2000-3dcd496-2 收回 11 个文件
+[09:31:25] 组后 3dcd496 第 2 次：steal 0%、us+sy 0%
+[09:33:38] 组前 15d5d77 第 2 次：steal 0%、us+sy 0%
+[09:33:38] == 2026-11-29-w3-ab-2000-15d5d77-2：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.7,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[09:37:34] 2026-11-29-w3-ab-2000-15d5d77-2 压测程序结束
+dev-stopped
+[09:38:04] 2026-11-29-w3-ab-2000-15d5d77-2 收回 11 个文件
+[09:38:17] 组后 15d5d77 第 2 次：steal 0%、us+sy 0%
+[09:40:30] 组前 3dcd496 第 3 次：steal 0%、us+sy 0%
+[09:40:30] == 2026-11-29-w3-ab-2000-3dcd496-3：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.3,"heap":9.4,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[09:44:25] 2026-11-29-w3-ab-2000-3dcd496-3 压测程序结束
+dev-stopped
+[09:44:55] 2026-11-29-w3-ab-2000-3dcd496-3 收回 11 个文件
+[09:45:08] 组后 3dcd496 第 3 次：steal 2%、us+sy 0%
+[09:47:21] 组前 15d5d77 第 3 次：steal 0%、us+sy 0%
+[09:47:21] == 2026-11-29-w3-ab-2000-15d5d77-3：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.7,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[09:51:17] 2026-11-29-w3-ab-2000-15d5d77-3 压测程序结束
+dev-stopped
+[09:51:48] 2026-11-29-w3-ab-2000-15d5d77-3 收回 11 个文件
+[09:52:00] 组后 15d5d77 第 3 次：steal 0%、us+sy 0%
+[09:54:03] 整批锁（结束前）：8cc32117969c133c01f512438afac2e9801df767 拿着 
+dev-stopped
+[09:54:06] 第三十九次全部跑完
