@@ -10,6 +10,11 @@
 //   不会把满员 / 繁忙的等待时间和横幅盖掉（#47）。
 import { decode } from './shared/wire.js';
 
+// 入寺的快照来了，静坐要不要改服务器的（#212 ChatGPT）：服务器照 token 留着你的 sitting（断线宽限期内回来，shared/room.js），
+// 本地却可能不一样：断线时出定（state:false 送不出去）、刷新丢了计时。本地说了算：不一样就回传要送的 sitting，一样回 null。
+// 只看入寺的快照（观礼没有自己的小人）；之后的 ev:state 不用来结束本地静坐（可能是更早请求的回音，#54）
+export const sitResync = (localOn, serverSitting) => (!!localOn === !!serverSitting ? null : !!localOn);
+
 export function createConn({
   open,              // () => WebSocket（可能丢出例外）
   onOpen,            // (sock) => void：连上了，送 hello

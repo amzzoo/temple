@@ -8,7 +8,7 @@ import { createLecturePlayer } from './lecture.js';
 import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
-import { createConn } from './conn.js';
+import { createConn, sitResync } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { reloadedFor, markReload, clearReload } from './reload-mark.js';
 import { watchState, watchOn, helloOf, enterOf } from './watch.js';
@@ -217,7 +217,7 @@ const Act = {
   worship: () => doAct('worship'),
   beads: () => Beads.open(),
   lamp: () => { if (!canAct()) return toast(t('offline_act')); if (cool('lamp')) return toast(t('slow_lamp')); openOv('#ovLamp'); setTimeout(() => $('#wish').focus(), 50); },
-  sit: () => { if (!Med.on) openOv('#ovSit'); },
+  sit: () => { if (!canAct()) return toast(t('offline_act')); if (!Med.on) openOv('#ovSit'); }, // 观礼、排队、断线时不开始新的静坐（#212）
   gassho: () => doAct('gassho'),
   muyu: () => doAct('muyu'),
   bow: () => (Sel.p ? bowTo(Sel.p.id) : toast(t('pick_first'))),
@@ -231,7 +231,8 @@ $('#lampGo').addEventListener('click', () => { $('#wish').value = ''; closeOv('#
 
 // ---------- 静坐 ----------
 document.querySelectorAll('#ovSit .chips button').forEach((b) => b.addEventListener('click', () => {
-  closeOv('#ovSit'); walker.cancel(); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.standMove = null; Med.end = Date.now() + Med.mins * 60000;
+  closeOv('#ovSit'); if (!canAct()) return toast(t('offline_act')); // 选时长的面板开着时断线了（#212）
+  walker.cancel(); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.standMove = null; Med.end = Date.now() + Med.mins * 60000;
   document.body.classList.add('med'); $('#sitRun').style.display = 'block';
   Sound.bell(0.75); scene.ring(); send({ t: 'state', sitting: true });
   wake(); updMed(); Med.timer = setInterval(updMed, 250);
@@ -595,7 +596,7 @@ function handle(m) {
       if (!m.http || !HW.got) lecture.refresh(); // 普通观礼每几秒一份快照：节目单只在第一次拿
       if (m.http) HW.got = true;
       scene.FX.meLabelUntil = performance.now() + 15000;
-      if (!m.watch && Med.on) send({ t: 'state', sitting: true });
+      if (!m.watch) { const s = sitResync(Med.on, m.people.find((p) => p.id === m.you)?.sitting); if (s !== null) send({ t: 'state', sitting: s }); } // 本地和服务器的静坐不一样就照本地改（#212）
       if (!m.watch && document.hidden) send({ t: 'state', away: true });
       break;
     }

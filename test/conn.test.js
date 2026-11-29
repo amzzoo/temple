@@ -121,3 +121,13 @@ test('#116：在山门外排队时，每收到一次 queue 就重新计时，不
   h.advance(15000); // 服务器不再说话：照样 15 秒后关掉重来
   assert.equal(A.closed, 1);
 });
+
+test('#212 入寺的快照：本地的静坐和服务器记的不一样，照本地改；一样就不送', async () => {
+  const { sitResync } = await import('../public/conn.js');
+  assert.equal(sitResync(false, true), false, '断线时出定、或刷新丢了计时：服务器还以为在静坐，送 sitting:false');
+  assert.equal(sitResync(true, false), true, '本地还在静坐（计时没结束就重连上）、服务器以为没有：送 sitting:true');
+  assert.equal(sitResync(true, true), null, '一样：不送');
+  assert.equal(sitResync(false, false), null);
+  assert.equal(sitResync(false, undefined), null, '快照里找不到自己（不该发生）：当成没在静坐');
+  assert.equal(sitResync(true, undefined), true);
+});
