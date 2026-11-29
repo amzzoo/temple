@@ -1,0 +1,39 @@
+[11:19:30] 压测机 47.128.216.203：放 02b2c60 的压测程序；整批锁：a5d4475bc206b316d0c57295b88c2f9cf45cd8a3 拿着 （这批的锁 a5d4475bc206b316d0c57295b88c2f9cf45cd8a3）
+[11:19:52] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         484        7125           2         374        7247 
+[11:20:14] 开发机：ip-172-26-13-151 2 Mem:            1905         482         590           2        1033        1423 v22.23.5 
+[11:20:48] 开发机（空着）：steal 0%、us+sy 0%
+[11:21:01] 组前 opstats 60000 第 1 次：steal 0%、us+sy 0%
+[11:21:01] == 2026-11-29-w3-op-60000-1-02b2c60：2000 人、座位 2200、3 分钟、regions ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 OPSTATS_MS=60000
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.1,"heap":9.6,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[11:24:56] 2026-11-29-w3-op-60000-1-02b2c60 压测程序结束
+dev-stopped
+[11:25:27] 2026-11-29-w3-op-60000-1-02b2c60 收回 11 个文件
+[11:25:40] 组后 opstats 60000 第 1 次：steal 0%、us+sy 0%
+[11:27:53] 组前 opstats 0 第 1 次：steal 0%、us+sy 12%
+[11:27:53] == 2026-11-29-w3-op-0-1-02b2c60：2000 人、座位 2200、3 分钟、regions ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 OPSTATS_MS=0
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.1,"heap":9.6,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[11:31:48] 2026-11-29-w3-op-0-1-02b2c60 压测程序结束
+dev-stopped
+[11:32:19] 2026-11-29-w3-op-0-1-02b2c60 收回 11 个文件
+[11:32:32] 组后 opstats 0 第 1 次：steal 0%、us+sy 0%
+[11:34:44] 组前 opstats 60000 第 2 次：steal 0%、us+sy 0%
+[11:34:44] == 2026-11-29-w3-op-60000-2-02b2c60：2000 人、座位 2200、3 分钟、regions ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 OPSTATS_MS=60000
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.7,"heap":9.6,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[11:38:40] 2026-11-29-w3-op-60000-2-02b2c60 压测程序结束
+dev-stopped
+[11:39:11] 2026-11-29-w3-op-60000-2-02b2c60 收回 11 个文件
+[11:39:23] 组后 opstats 60000 第 2 次：steal 0%、us+sy 0%
+[11:41:36] 组前 opstats 0 第 2 次：steal 0%、us+sy 0%
+[11:41:36] == 2026-11-29-w3-op-0-2-02b2c60：2000 人、座位 2200、3 分钟、regions ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 OPSTATS_MS=0
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.2,"heap":9.6,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[11:45:31] 2026-11-29-w3-op-0-2-02b2c60 压测程序结束
+dev-stopped
+[11:46:02] 2026-11-29-w3-op-0-2-02b2c60 收回 11 个文件
+[11:46:15] 组后 opstats 0 第 2 次：steal 0%、us+sy 0%
+[11:48:17] 整批锁（结束前）：a5d4475bc206b316d0c57295b88c2f9cf45cd8a3 拿着 
+dev-stopped
+[11:48:20] 第四十三次全部跑完

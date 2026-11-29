@@ -24,6 +24,8 @@ const R26 = { at: '2,000 人 stress，3 分钟（2 GB 开发机）', ref: 'docs/
 
 // 第二十七次：2 GB 开发机上 2,000 人 stress（没满载），3 分钟，交错各两次（docs/loadtest.md"第二十七次"）。延迟是合掌送达 p50
 const R34 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；取场景第 60–140 秒）', ref: 'docs/loadtest.md 第三十四次', ver: '15d5d77' };
+// 第三十六次：2 GB 开发机上 2,000 人 regions，3 分钟，运营统计开（opstats.ms 60000）/ 关（0）交错各两次（docs/loadtest.md"第三十六次"）。CPU 取场景第 60–140 秒的中位数，内存是场景中段的 RSS
+const R36 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；取场景第 60–140 秒）', ref: 'docs/loadtest.md 第三十六次', ver: '02b2c60' };
 const R27 = { at: '2,000 人 stress，3 分钟（2 GB 开发机，没满载）', ref: 'docs/loadtest.md 第二十七次', ver: '8391e62' };
 
 // 第二十八次：2 GB 开发机，空寺 3,000 人在 1 秒内一起入寺（新的 token，压测程序 scripts/burstload.js），直连 Node（docs/loadtest.md"第二十八次"）。
@@ -54,6 +56,10 @@ export const PERF = {
     { ...R26, from: 0, to: 16, base: { cpu: 117, mem: 372 }, got: { cpu: 105, mem: 421 }, note: '事件循环 p99 中位 68 → 78 ms，和第 1 次方向相反，在噪声里（第 2 次）' },
   ],
   // 3,000 人 stress 各一次：CPU 已经满载（160% 上下），省下的系统呼叫被别的工作填掉；延迟是合掌送达 p50
+  'opstats.ms': [
+    { ...R36, from: 60000, to: 0, noise: true, base: { cpu: 51.5, mem: 291 }, got: { cpu: 51.9, mem: 287 }, note: '关掉反而高一点：在一组和一组之间的波动里（第 1 次）。本机微基准（含写档、CPU 时间）：10,000 人每分钟约 3 ms（一个核的 0.005%），整机量不出来' },
+    { ...R36, from: 60000, to: 0, noise: true, base: { cpu: 54.3, mem: 285 }, got: { cpu: 51.2, mem: 286 }, note: '第 2 次，和第 1 次交错跑；事件循环 p99 中位四组依序 26、21、20、16 ms，随时间往下，不是开关造成的' },
+  ],
   'flush.ms': [
     { ...R34, from: 100, to: 200, base: { cpu: 58.9, lat: 268 }, got: { cpu: 48.0, lat: 311 }, note: '比较像真的访客（大多数人在殿里不动）。每秒帧数 8,126 → 5,972、每人下行不变（0.48 KB/s）；延迟是合掌送达 p99（第 1 次）' },
     { ...R34, from: 100, to: 200, base: { cpu: 55.7, lat: 250 }, got: { cpu: 47.2, lat: 304 }, note: '每秒帧数 8,114 → 6,033；事件循环 p99 中位 26 → 18 ms（第 2 次，和第 1 次交错跑）' },
