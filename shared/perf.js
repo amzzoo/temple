@@ -23,6 +23,7 @@ const R25 = { at: '寺里 2,000 人 + 5 万人看共享画面（经过 Nginx）�
 const R26 = { at: '2,000 人 stress，3 分钟（2 GB 开发机）', ref: 'docs/loadtest.md 第二十六次', ver: '8391e62' };
 
 // 第二十七次：2 GB 开发机上 2,000 人 stress（没满载），3 分钟，交错各两次（docs/loadtest.md"第二十七次"）。延迟是合掌送达 p50
+const R34 = { at: '2,000 人 regions，3 分钟（2 GB 开发机，没满载；取场景第 60–140 秒）', ref: 'docs/loadtest.md 第三十四次', ver: '15d5d77' };
 const R27 = { at: '2,000 人 stress，3 分钟（2 GB 开发机，没满载）', ref: 'docs/loadtest.md 第二十七次', ver: '8391e62' };
 
 // 第二十八次：2 GB 开发机，空寺 3,000 人在 1 秒内一起入寺（新的 token，压测程序 scripts/burstload.js），直连 Node（docs/loadtest.md"第二十八次"）。
@@ -54,6 +55,8 @@ export const PERF = {
   ],
   // 3,000 人 stress 各一次：CPU 已经满载（160% 上下），省下的系统呼叫被别的工作填掉；延迟是合掌送达 p50
   'flush.ms': [
+    { ...R34, from: 100, to: 200, base: { cpu: 58.9, lat: 268 }, got: { cpu: 48.0, lat: 311 }, note: '比较像真的访客（大多数人在殿里不动）。每秒帧数 8,126 → 5,972、每人下行不变（0.48 KB/s）；延迟是合掌送达 p99（第 1 次）' },
+    { ...R34, from: 100, to: 200, base: { cpu: 55.7, lat: 250 }, got: { cpu: 47.2, lat: 304 }, note: '每秒帧数 8,114 → 6,033；事件循环 p99 中位 26 → 18 ms（第 2 次，和第 1 次交错跑）' },
     { ...R27, from: 100, to: 200, base: { cpu: 112, lat: 80 }, got: { cpu: 100, lat: 135 }, note: '每秒帧数 11,162 → 7,480；事件循环 p99 中位 74 → 63 ms（第 1 次）' },
     { ...R27, from: 100, to: 200, base: { cpu: 109, lat: 80 }, got: { cpu: 107, lat: 142 }, note: '每秒帧数 10,995 → 7,125；事件循环 p99 中位 70 → 79 ms（第 2 次）' },
     { at: '3,000 人 stress，3 分钟（CPU 满载）', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67', from: 100, to: 200, base: { cpu: 162, lat: 153 }, got: { cpu: 155, lat: 221 }, note: '每秒帧数 13,007 → 9,535；鞠躬送达 p50 862 → 557 ms（只跑一次）' },
