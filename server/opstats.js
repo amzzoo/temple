@@ -116,7 +116,7 @@ function instanceId(dir) {
 
 // dir：统计的文件夹；ms：多久写一行（0 = 不记）；meta()：每行都带的（版本、设定 revision……）；sample()：此刻的人数
 export function createOpStats({ dir, ms, source, meta = () => ({}), sample = () => ({}), now = Date.now, keepDays = KEEP_DAYS, maxBytes = MAX_BYTES, fsp = fs.promises }) {
-  let inst = null, wins = [], queue = [], writing = false, day = null, dayBytes = 0, otherBytes = 0;
+  let inst = null, wins = [], queue = [], writing = false, day = null, dayBytes = 0, otherBytes = 0, others = []; // others：今天以外留着的档案（旧到新）
   const epoch = now();
   const st = { records: 0, failures: 0, dropped: 0, lastWriteAt: 0, lastError: null, windows: 0, full: false, files: 0 };
   function ready() {
@@ -131,12 +131,18 @@ export function createOpStats({ dir, ms, source, meta = () => ({}), sample = () 
       for (const n of del) try { fs.unlinkSync(path.join(dir, n)); } catch {}
       dayBytes = files.find((f) => f.name === `opstats-${today}.jsonl`)?.size || 0;
       otherBytes = total - dayBytes; st.files = files.length - del.length;
+      others = files.filter((f) => !del.includes(f.name) && f.name !== `opstats-${today}.jsonl`).sort((a, b) => (a.name < b.name ? -1 : 1));
     } catch (e) { st.failures++; st.lastError = e.message; }
   }
-  // 轮到哪天就先轮转；今天的就超过总上限了：不写，如实记下（full、dropped）
+  // 轮到哪天就先轮转；放不下这一行就从最旧的档案删起（今天的不删，#284 Codex）；只剩今天的还放不下：不写，如实记下（full、dropped）
   function room(line, today) {
     if (today !== day) rotate(today);
-    if (otherBytes + dayBytes + Buffer.byteLength(line) > maxBytes) { st.full = true; st.dropped++; return false; }
+    const n = Buffer.byteLength(line);
+    while (otherBytes + dayBytes + n > maxBytes && others.length) {
+      const f = others.shift();
+      try { fs.unlinkSync(path.join(dir, f.name)); otherBytes -= f.size; st.files--; } catch (e) { st.failures++; st.lastError = e.message; break; }
+    }
+    if (otherBytes + dayBytes + n > maxBytes) { st.full = true; st.dropped++; return false; }
     st.full = false; return true;
   }
   async function pump() {

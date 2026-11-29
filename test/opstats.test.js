@@ -91,6 +91,14 @@ test('#282 写不进去不影响服务：记下失败数、不丢出例外；写
   assert.equal(slow.status().dropped, 200 - 1 - 120, '一行在写、120 行排着，其余丢最旧的');
   release();
 
+  // 放不下新的一行：从最旧的档案删起（#284 Codex：昨天 9,900 字节、上限 10,000，今天的第一行不能因此丢掉）
+  const ev = tmp(); fs.writeFileSync(path.join(ev, 'opstats-2026-11-27.jsonl'), 'x'.repeat(4900)); fs.writeFileSync(path.join(ev, 'opstats-2026-11-28.jsonl'), 'x'.repeat(5000));
+  let te = Date.parse('2026-11-29T01:00:00Z');
+  const evs = createOpStats({ dir: ev, ms: 1, source: 'live', now: () => te, maxBytes: 10_000 });
+  te += 1000; evs.window(win(), te - 1000, te); await evs.flushed();
+  assert.equal(evs.status().records, 1); assert.equal(evs.status().dropped, 0);
+  assert.deepEqual(fs.readdirSync(ev).filter((n) => n.endsWith('.jsonl')).sort(), ['opstats-2026-11-28.jsonl', 'opstats-2026-11-29.jsonl'], '只删最旧的那一个');
+
   const small = createOpStats({ dir: tmp(), ms: 1, source: 'live', now: () => t, maxBytes: 10 });
   t += 1000; small.window(win(), t - 1000, t); await small.flushed();
   assert.equal(small.status().full, true); assert.equal(small.status().records, 0); assert.equal(small.status().dropped, 1);
@@ -113,7 +121,7 @@ test('#282 提交 SHA：部署包里 version.txt 换好的就用它，工作目�
 
 test('#282 服务器：每个周期写一行，事件次数和此刻的人数对得上，没有 IP、token、人物 id；/health 报得出记了几行', async () => {
   const dataDir = tmp(), statDir = tmp();
-  const app = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dataDir, METRICS_MS: '100', OPSTATS_MS: '300', OPSTATS_DIR: statDir });
+  const app = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dataDir, METRICS_MS: '100', OPSTATS_MS: '300', OPSTATS_DIR: statDir, MAX_PER_IP: '1' });
   await new Promise((r) => app.server.once('listening', r));
   const port = app.server.address().port, token = 'opstatsTokenABCDEFGHIJKL';
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': '10.9.8.7' } });
@@ -123,6 +131,7 @@ test('#282 服务器：每个周期写一行，事件次数和此刻的人数对
   ws.send(JSON.stringify({ t: 'do', a: 'gassho' }));
   ws.send(JSON.stringify({ t: 'do', a: 'gassho' })); // 冷却中：被拒
   ws.send(JSON.stringify({ t: 'do', a: 'nonsense' }));
+  const ws2 = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': '10.9.8.7' } }); ws2.on('error', () => {}); // 同一个 IP 第二个：bye:busy
   await sleep(900);
   const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
   assert.ok(h.opstats.records >= 1, '记了几行'); assert.equal(h.opstats.failures, 0); assert.equal(h.opstats.source, 'live');
@@ -130,6 +139,7 @@ test('#282 服务器：每个周期写一行，事件次数和此刻的人数对
   const all = lines(statDir), text = fs.readFileSync(path.join(statDir, fs.readdirSync(statDir).find((n) => n.endsWith('.jsonl'))), 'utf8');
   const sum = (k) => all.reduce((s, l) => s + (l.counts[k] || 0), 0);
   assert.equal(sum('join.new'), 1); assert.equal(sum('do.gassho'), 1); assert.equal(sum('no.gassho.cooldown'), 1);
+  assert.equal(sum('bye.busy'), 1, '拒绝都经过 bye 计数（#284 Codex）'); assert.equal(sum('bye.restart'), 1, '关机请大家离开的也记在最后一行');
   assert.equal(Object.keys(Object.assign({}, ...all.map((l) => l.counts))).some((k) => k.includes('nonsense')), false, '乱送的动作名不会变成键');
   assert.ok(all.some((l) => l.at.online?.max === 1), '取样那一刻有一个人在线');
   assert.ok(all.at(-1).partial, '关机写不满的');

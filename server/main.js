@@ -595,6 +595,7 @@ export function start(opts = {}) {
   const send = (c, obj) => { const rec = record(obj); outbox.push(c, rec); metrics.kind(kindOf(obj), rec.length); };
   const CLOSE = { full: 1013, busy: 1013, watchfull: 1013, restart: 1012, replaced: 1000, version: 1000 };
   function bye(c, reason) {
+    metrics.count('bye.' + reason); // 运营统计（#282）：原因是固定的几种（满了、太多、版本……），所有拒绝的路径都经过这里（#284 Codex）
     outbox.flush(c); // 先把排着的发完，bye 最后
     safeSend(c.ws, JSON.stringify({ t: 'bye', reason }), metrics); // bye 用文字：版本不对的旧页面也看得懂（shared/wire.js）
     c.closing = true;
@@ -657,8 +658,8 @@ export function start(opts = {}) {
     if (!c.fromWatch && !room.byToken.has(token) && watchQ.length && freeSeats() <= watchQ.length) return bye(c, 'full');
     const r = room.join(token);
     // 观礼的人按了"入寺"、排队时最后的空位被别人先占了：回到观礼，如实说满了，不断线（#156；CLAUDE.md 观礼：还是满的留在观礼）
-    if (r.error === 'full' && c.fromWatch) { c.fromWatch = false; c.turnUntil = 0; startWatching(c); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 照原来的位置，下次有空位再请
-    if (r.error) { metrics.count(r.error === 'full' ? 'join.full' : 'join.bad'); return bye(c, r.error); }
+    if (r.error === 'full' && c.fromWatch) { c.fromWatch = false; c.turnUntil = 0; startWatching(c); metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 照原来的位置，下次有空位再请
+    if (r.error) return bye(c, r.error); // 计数在 bye 里（bye.full、bye.hello）
     metrics.count(r.resumed ? 'join.resumed' : 'join.new');
     c.fromWatch = false; qDrop(c); // 入寺了：不再排
     if (!personIp.has(r.person.id)) { const mine = ipPeople.get(c.ip) || new Set(); personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
@@ -716,7 +717,7 @@ export function start(opts = {}) {
       }
       if (!c.watch && takeLease(c, m.lease, true)) c.fromWatch = true; // 看共享画面的人轮到了，带租约入寺：照原来的位置、替他留的座位（没轮到的不算，照新来的访客）
       if (c.watch) { // 观礼的人要入寺：还是满的就如实说（留在观礼），有空位才照一般的路走（可能排队）
-        if (!(c.turnUntil > Date.now()) && !room.byToken.has(m.token)) return send(c, { t: 'no', a: 'hello', reason: 'full' }); // 还没轮到：照样候补
+        if (!(c.turnUntil > Date.now()) && !room.byToken.has(m.token)) { metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 还没轮到：照样候补
         stopWatching(c); c.fromWatch = true; turns.delete(c); // 排队时暂停观礼（位置和替他留的座位照旧）；轮到时满了就回到观礼（admit）
       }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
@@ -789,8 +790,8 @@ export function start(opts = {}) {
     if (stopping) return; stopping = true;
     clearInterval(tick); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
-    try { metrics.roll(); opstats?.stopSync(); } catch (e) { console.error('[opstats]', e.message); } // 不满一分钟的也写（partial）
     for (const c of all) bye(c, 'restart');
+    try { metrics.roll(); opstats?.stopSync(); } catch (e) { console.error('[opstats]', e.message); } // 不满一分钟的也写（partial），含刚才的 bye.restart
     server.close();
     admin?.close();
     return new Promise((r) => setTimeout(r, 300));

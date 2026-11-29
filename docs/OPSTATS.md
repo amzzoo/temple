@@ -3,7 +3,7 @@
 服务器每个指标窗口（`METRICS_MS`，10 秒）取样一次，每 `opstats.ms`（后台设定，默认 60 秒，0 = 不记，马上生效）写一行 JSON 到 `DATA_DIR/opstats/opstats-YYYY-MM-DD.jsonl`（UTC 日期）。
 程序在 `server/opstats.js`，每日短汇总 `node scripts/opstats-summary.js <文件夹> [--days 7] [--json]`。
 
-- **保留**：最多 30 天、合起来最多 64 MB（换日和开机时删旧的；今天的超过上限就不写、`/health` 的 `opstats.full` 标出来）。
+- **保留**：最多 30 天、合起来最多 64 MB（换日和开机时删超过 30 天的；放不下新的一行就从最旧的删起；只剩今天的还放不下就不写、`/health` 的 `opstats.full` 标出来）。
 - **隐私**：只有人数和合计。没有 IP、token、名字、人物 id、位置、轨迹（测试会检查）。
 - **真的和压测分开**：`source` 是 `live` 或 `loadtest`（压测模式一定是 `loadtest`）。现在还没上线，开发机上的都不是真的访客。
 - **写不进去不影响服务**：只记失败次数（`/health` 的 `opstats.failures`、`lastError`）；写得慢时最多排 120 行，再多丢最旧的（`dropped`）。关机时把不满一分钟的写成 `partial: true`。
@@ -29,7 +29,7 @@
 | `slowKicked` | 太慢被断开的连线 |
 | `timings` | 主线程各项：`n` 次数、`totalMs` 合计、`max` 最长、`p99Max` 各窗口 p99 的最大值（父项含子项，不能加起来） |
 | `kinds` | 发出的消息按种类：条数、字节 |
-| `counts` | 事件次数：`join.new` / `join.resumed` / `join.full` / `join.bad`、`leave.disconnect` / `leave.flood`、`do.<动作>`、`no.<动作>.<原因>`、`do.move` / `no.move.<原因>`、`state` |
+| `counts` | 事件次数：`join.new` / `join.resumed`、`bye.<原因>`（满了、同一个 IP 太多、版本、违规……所有拒绝和请离开都算，例如 `bye.full`）、`no.hello.full`（观礼的人按入寺没轮到或没抢到）、`leave.disconnect` / `leave.flood`、`do.<动作>`、`no.<动作>.<原因>`、`do.move` / `no.move.<原因>`、`state` |
 | `at` | **取样那一刻**的人数（每个窗口结束时一次，`samples` 次）：`online`、`grace`（断线、宽限期里）、`away` / `sitting` / `moving` / `standing`（在线的人互斥的四类）、`connections`、`watchers`、`queue`、`leases`，各有 `mean` / `min` / `max`；`acting` 是每次取样平均几个人在做哪个动作；`regions` 是最后一次取样的每个区域人数；`aoi` 是名单在 worker 还是主线程算 |
 | `memMB` / `rssMaxMB` | 最后一次取样的 RSS、堆；这一行里 RSS 最高 |
 
