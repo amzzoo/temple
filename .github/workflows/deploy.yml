@@ -41,7 +41,8 @@ jobs:
     needs: test
     # 仓库变量 DEPLOY_ENABLED = true 时才部署；没设置时显示为已跳过
     if: vars.DEPLOY_ENABLED == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    # #300：和 test 一样在自托管 runner 上（CI_RUNNER = hosted 回到 GitHub 主机）
+    runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64", "temple-ci"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,8 +52,10 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
           HOST: ${{ secrets.EC2_HOST }}
         run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # 自托管 runner 是常驻的机器（#300）：钥匙只放在这次的临时目录（700 / 600），结束时（成功、失败、取消）都删掉，不进 ~/.ssh
+          K=$(mktemp -d "${RUNNER_TEMP:-/tmp}/deploy.XXXXXX")
+          trap 'rm -rf "$K"' EXIT
+          chmod 700 "$K"
+          (umask 077; printf '%s\n' "$SSH_KEY" > "$K/key"; printf '%s\n' "$KNOWN_HOSTS" > "$K/known_hosts")
           # 服务器那边这把钥匙只能执行 jingshan-deploy：它从标准输入读代码包、部署、检查，失败自动退回
-          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes "deploy@$HOST"
+          git archive --format=tar.gz HEAD | ssh -i "$K/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$K/known_hosts" -o GlobalKnownHostsFile=/dev/null "deploy@$HOST"
