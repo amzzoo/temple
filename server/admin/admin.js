@@ -154,3 +154,31 @@ async function refreshLoad() {
   } catch (e) { $('#tiles').textContent = '负载载入失败：' + e.message; }
 }
 refreshLoad(); setInterval(refreshLoad, 5000);
+
+// ---------- 运营统计的每日汇总（#282 第四步） ----------
+// 按了才拿（/api/opstats，服务器在另一个线程算）；每天一块：概要一行 + 人数分段的表。CPU 的横条照这几段里最高的那段画，旁边一定有数字
+function opsDay(d) {
+  const top = Math.max(1, ...d.bands.map((b) => b.cpuMeanPct || 0));
+  const head = `${d.day} · ${d.source === 'live' ? '真的访客（live）' : '压测（loadtest）'}`;
+  const sub = `${fmt(d.records, 0)} 行，覆盖一天的 ${fmt(d.coveragePct)}%${d.restarts ? `，重启 ${fmt(d.restarts, 0)} 次` : ''}；在线平均 ${fmt(d.onlineMean)}、最多 ${fmt(d.onlineMax, 0)}；CPU 平均 ${fmt(d.cpuMeanPct)}%、最高 ${fmt(d.cpuMaxPct)}%；steal 最高 ${fmt(d.stealMaxPct)}%；版本 ${d.shas.join(' ') || '不明'}`;
+  const th = (t, num) => el('th', { className: num ? 'num' : '', textContent: t });
+  const td = (t, num) => el('td', { className: num ? 'num' : '', textContent: t });
+  const rows = d.bands.map((b) => el('tr', {},
+    td(`${b.band} 人`), td(fmt(b.minutes), true),
+    el('td', {}, el('span', { className: 'cpubar', style: `width:${Math.round((60 * (b.cpuMeanPct || 0)) / top)}px` }), `${fmt(b.cpuMeanPct)}%`),
+    td(`${fmt(b.loopP99MaxMs)} ms`, true), td(b.downKBps == null ? '—' : `${fmt(b.downKBps, 2)} KB/s`, true), td(b.upMsgPerSec == null ? '—' : fmt(b.upMsgPerSec, 2), true),
+    td(b.movingPct == null ? '—' : `${fmt(b.movingPct)}% / ${fmt(b.sittingPct)}%`, true), td(b.shas.join(' ') || '不明')));
+  const table = el('table', {}, el('thead', {}, el('tr', {}, th('在线'), th('分钟', 1), th('CPU 平均（一个核）'), th('事件循环 p99 最高', 1), th('每人下行', 1), th('每人上行（条/秒）', 1), th('走动 / 静坐', 1), th('版本'))), el('tbody', {}, ...rows));
+  return el('div', { className: 'day' }, el('h3', { textContent: head }), el('p', { className: 'note', textContent: sub }), el('div', { className: 'scroll' }, table));
+}
+$('#opsLoad').addEventListener('click', async () => {
+  const msg = $('#opsMsg'), btn = $('#opsLoad');
+  btn.disabled = true; msg.textContent = '汇总中…';
+  try {
+    const r = await (await fetch('/api/opstats?days=7')).json();
+    if (!r.ok) { msg.textContent = '汇总失败：' + (r.error || '不明'); return; }
+    if (r.off) { msg.textContent = '这个服务没有运营统计'; $('#ops').replaceChildren(); return; }
+    msg.textContent = `${r.files.length} 个档案、${fmt(r.records, 0)} 行${r.bad ? `、${fmt(r.bad, 0)} 行坏的（跳过）` : ''}${r.missing?.length ? `、${r.missing.length} 个档案读的时候被删掉了（保留规则）` : ''}；${new Date(r.at).toLocaleTimeString()} 算的（一分钟内再按用同一份）`;
+    $('#ops').replaceChildren(...(r.days.length ? [...r.days].reverse().map(opsDay) : [el('p', { className: 'note', textContent: '还没有记录' })]));
+  } catch (e) { msg.textContent = '连不上：' + e.message; } finally { btn.disabled = false; }
+});
