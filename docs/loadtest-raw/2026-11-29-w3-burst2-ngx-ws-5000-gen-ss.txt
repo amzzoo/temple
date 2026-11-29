@@ -1,0 +1,10 @@
+Total: 177
+TCP:   7684 (estab 1, closed 7671, orphaned 6, timewait 7671)
+
+Transport Total     IP        IPv6
+RAW	  1         0         1        
+UDP	  5         4         1        
+TCP	  13        11        2        
+INET	  19        15        4        
+FRAG	  0         0         0        
+

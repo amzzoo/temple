@@ -1,0 +1,3 @@
+突发连接压测：ws://172.26.13.151:18081/ws，模式 join，全部 100 人、这个进程 25 人（2/4），在 1000 ms 内发出；hold 5000 ms、逾时 20000 ms
+[0 秒] 发起 25、成功 3、失败 0；累计成功 3/25、逾时 0、排队过 0（最长第 0 位）
+RESULT {"mode":"join","n":100,"mine":25,"shard":"2/4","window":1000,"tls":false,"tried":25,"ok":3,"sentMs":959,"sentPerSec":25,"msP50":10,"msP95":25,"msP99":25,"msMax":25,"fail":{},"timeout":0,"closedEarly":22,"byes":{"busy":22},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":26,"gapMax":26}

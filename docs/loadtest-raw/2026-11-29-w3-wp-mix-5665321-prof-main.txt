@@ -1,0 +1,20 @@
+== CPU.20261129.024516.251394.0.001.cpuprofile 总 237.0 s
+   32.3%  (idle) (native):0
+   12.0%  writev (native):0
+    7.5%  (garbage collector) (native):0
+    5.3%  _lw interest.js:298
+    2.9%  (program) (native):0
+    2.4%  sendDiffs main.js:338
+    2.0%  concat wire.js:117
+    1.9%  _dLay interest.js:515
+    1.9%  push outbox.js:18
+    1.8%  sendTo main.js:304
+    1.5%  broadcast main.js:550
+    1.5%  index interest.js:76
+    1.1%  record wire.js:78
+    1.0%  _dMark interest.js:516
+    0.9%  flushAll outbox.js:22
+    0.8%  safeSend main.js:45
+    0.8%  writevGeneric stream_base_commons:121
+    0.7%  applyDiff interest.js:519
+  按文件: (native) 56.0%, interest.js 13.6%, main.js 10.3%, wire.js 3.7%, node 3.2%, outbox.js 2.9%, writable 2.0%, room.js 1.9%, stream_base_commons 1.5%, sender.js 0.7%
