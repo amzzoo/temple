@@ -29,7 +29,20 @@ const R27 = { at: '2,000 人 stress，3 分钟（2 GB 开发机，没满载）',
 // CPU 是服务器进程每秒一笔里最高的，延迟是入寺 p99（从开连线到收到入寺快照，含排队）
 const R28 = { at: '空寺 3,000 人 1 秒内一起入寺（2 GB 开发机，直连 Node）', ref: 'docs/loadtest.md 第二十八次', ver: '8391e62' };
 
+// 第二十九次：2 GB 开发机，空寺很多人在 1 秒内一起入寺（scripts/burstload.js），直连 Node，入寺 20 秒后离开（docs/loadtest.md"第二十九次"第 5 节）。
+// CPU 是在场超过 50 人的每秒一笔的平均（服务器进程），下行是每人中位数，延迟是入寺 p99（从开连线到收到快照，含排队）
+const R29 = { ref: 'docs/loadtest.md 第二十九次', ver: '908041f' };
+const R29a = { ...R29, at: '空寺 5,000 人 1 秒内一起入寺、joinRate 100（2 GB 开发机，直连 Node）' };
+const R29b = { ...R29, at: '空寺 3,000 人 1 秒内一起入寺（2 GB 开发机，直连 Node）' };
+
 export const PERF = {
+  // 预设 1000；0 = 原来的做法（每进来、离开一个人就发给所有人）
+  'count.ms': [
+    { ...R29a, from: 1000, to: 0, base: { cpu: 100, down: 1.43, lat: 53178 }, got: { cpu: 115, down: 6.09, lat: 56596 }, note: '发送每秒 1.8 万 → 19.5 万条；整组 Node CPU 77 → 91 秒；事件循环 p50 中位 0.3 → 29 ms（第 1 次）' },
+    { ...R29a, from: 1000, to: 0, base: { cpu: 100, down: 1.47, lat: 52012 }, got: { cpu: 116, down: 6.08, lat: 56582 }, note: '发送每秒 1.9 万 → 19.6 万条；整组 Node CPU 75 → 91 秒（第 2 次）' },
+    { ...R29b, from: 1000, to: 0, base: { cpu: 80, down: 1.46, lat: 15071 }, got: { cpu: 96, down: 4.08, lat: 17764 }, note: 'joinRate 200：发送每秒 2.4 万 → 24.0 万条；整组 Node CPU 32 → 40 秒（只跑一次）' },
+    { ...R29b, from: 1000, to: 0, base: { cpu: 105, down: 1.63, lat: 11265 }, got: { cpu: 108, down: 14.7, lat: 25098 }, note: 'joinRate 500：476 人超过浏览器等快照的 15 秒（会自己重连），1000 时 0 人；整组 Node CPU 31 → 50 秒（只跑一次）' },
+  ],
   'node.semiSpaceMB': [
     { ...R26, from: 0, to: 16, base: { cpu: 111, mem: 370 }, got: { cpu: 105, mem: 422 }, note: '0 = node 的默认；事件循环 p99 中位 74 → 67 ms（第 1 次）' },
     { ...R26, from: 0, to: 16, base: { cpu: 117, mem: 372 }, got: { cpu: 105, mem: 421 }, note: '事件循环 p99 中位 68 → 78 ms，和第 1 次方向相反，在噪声里（第 2 次）' },
@@ -42,11 +55,13 @@ export const PERF = {
     { at: '3,000 人 stress，3 分钟（CPU 满载）', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67', from: 100, to: 300, base: { cpu: 162, lat: 153 }, got: { cpu: 155, lat: 288 }, note: '每秒帧数 13,007 → 7,769；鞠躬送达 p50 862 → 647 ms（只跑一次）' },
   ],
   joinRate: [
+    { ...R29b, from: 200, to: 500, base: { cpu: 80, lat: 15071 }, got: { cpu: 105, lat: 11265 }, note: 'count.ms 1000（#258）以后：500 反而比 200 快，约每秒 266 人；没有人排队（服务器决定快慢，不是闸门），没有人超过 15 秒（只跑一次）' },
     { ...R28, from: 100, to: 200, base: { cpu: 150, lat: 31249 }, got: { cpu: 152, lat: 18208 }, note: '空寺 3,000 人 1 秒内来：实际每秒放进约 96 → 165 人，都在排队、收到位置（只跑一次）' },
     { ...R28, from: 100, to: 500, base: { cpu: 150, lat: 31249 }, got: { cpu: 184, lat: 23819 }, note: '比 200 慢：服务器忙不过来，没有人排队，最慢的 24 秒听不到服务器（浏览器 15 秒就会重连）（只跑一次）' },
     { ...R28, from: 100, to: 1000, base: { cpu: 150, lat: 31249 }, got: { cpu: 180, lat: 24894 }, note: '和 500 一样：没有人排队（只跑一次）' },
   ],
   'listen.backlog': [
+    { ...R29, ver: '8391e62', at: '空寺 10,000 条 WebSocket 1 秒内握手、不送 hello（2 GB 开发机，直连 Node）', from: 16384, to: 4096, base: { lat: 2600 }, got: { lat: 1234 }, note: '握手 p99：16384 一个都没丢、listen 队列排到 9,333；4096 满了、丢 2,647 个 SYN、压测机 1 秒后重送，反而快（只跑一次）' },
     { ...R28, from: 16384, to: 4096, base: { cpu: 184, lat: 23819 }, got: { cpu: 180, lat: 24964 }, note: '3,000 人 1 秒内入寺、joinRate 500：listen 队列最深 2,321 / 2,282，都没满、没丢（只跑一次）' },
     { ...R25, from: 511, to: 4096, base: { cpu: 106, lat: 10321 }, got: { cpu: 108, lat: 8952 }, note: '排不下被系统丢掉的连线 23,809 → 0 次，Nginx 502 181 → 0（第 1 次）' },
     { ...R25, from: 511, to: 4096, base: { cpu: 108, lat: 10946 }, got: { cpu: 105, lat: 6933 }, note: '排不下被系统丢掉的连线 19,656 → 0 次，Nginx 502 216 → 0（第 2 次）' },

@@ -1,0 +1,5 @@
+#kernel
+TcpExtSyncookiesSent            0                  0.0
+TcpExtListenOverflows           2878               0.0
+TcpExtListenDrops               2878               0.0
+TcpExtTCPReqQFullDrop           0                  0.0

@@ -1,0 +1,202 @@
+[01:46:27] 压测机 13.212.27.207：放 3bbf9c3 的压测程序；整批锁：a510579a76551bb3a00caab8e69c62f5248eefd9 拿着 （这批的锁 a510579a76551bb3a00caab8e69c62f5248eefd9）
+[01:46:36] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         511        7160           2         310        7220 
+[01:46:47] 开发机：ip-172-26-13-151 2 Mem:            1905         460         680           3         950        1445 v22.23.5 16384 16384 1024 
+[01:46:47] 压测机：1024 1048576 32768	60999 2 Total: 171 TCP:   7 (estab 1, closed 0, orphaned 0, timewait 0) 
+nginx: the configuration file /home/ubuntu/w3lt/ngxb/nginx.conf syntax is ok
+nginx: configuration file /home/ubuntu/w3lt/ngxb/nginx.conf test is successful
+[01:46:48] == 2026-11-29-w3-burst2-d16384：直连 Node 的 TCP / 握手，LISTEN_BACKLOG=16384
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.3,"heap":9.4,"external":14.7,"arrayB
+[01:46:52] -- 2026-11-29-w3-burst2-d16384-tcp-1000：tcp 1000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"0/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":0,"msP95":4,"msP99":9,"msMax":10,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"1/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":0,"msP95":4,"msP99":8,"msMax":10,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"2/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":994,"sentPerSec":251,"msP50":1,"msP95":4,"msP99":7,"msMax":10,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"3/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":994,"sentPerSec":251,"msP50":1,"msP95":4,"msP99":10,"msMax":10,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:47:18] -- 2026-11-29-w3-burst2-d16384-tcp-3000：tcp 3000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":0,"msP95":1,"msP99":2,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":0,"msP95":1,"msP99":3,"msMax":4,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":0,"msP95":1,"msP99":2,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":0,"msP95":1,"msP99":3,"msMax":7,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:47:43] -- 2026-11-29-w3-burst2-d16384-tcp-5000：tcp 5000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":0,"msP95":1,"msP99":4,"msMax":9,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":999,"sentPerSec":1250,"msP50":0,"msP95":1,"msP99":3,"msMax":9,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":997,"sentPerSec":1253,"msP50":0,"msP95":1,"msP99":4,"msMax":6,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":0,"msP95":1,"msP99":3,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:48:09] -- 2026-11-29-w3-burst2-d16384-tcp-10000：tcp 10000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":10000,"mine":2500,"shard":"0/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1815,"sentPerSec":1377,"msP50":1,"msP95":854,"msP99":855,"msMax":855,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":10000,"mine":2500,"shard":"1/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1014,"sentPerSec":2464,"msP50":1,"msP95":949,"msP99":950,"msMax":950,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":10000,"mine":2500,"shard":"2/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1013,"sentPerSec":2467,"msP50":1,"msP95":938,"msP99":939,"msMax":940,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":10000,"mine":2500,"shard":"3/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1528,"sentPerSec":1635,"msP50":1,"msP95":653,"msP99":653,"msMax":654,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:48:35] -- 2026-11-29-w3-burst2-d16384-ws-1000：ws 1000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"0/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":994,"sentPerSec":251,"msP50":1,"msP95":2,"msP99":13,"msMax":22,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"1/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":1,"msP95":2,"msP99":13,"msMax":22,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"2/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":1,"msP95":2,"msP99":13,"msMax":19,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"3/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":1,"msP95":3,"msP99":13,"msMax":21,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:49:01] -- 2026-11-29-w3-burst2-d16384-ws-3000：ws 3000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":999,"sentPerSec":750,"msP50":2,"msP95":23,"msP99":34,"msMax":38,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":1,"msP95":26,"msP99":34,"msMax":37,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":1,"msP95":25,"msP99":33,"msMax":37,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":2,"msP95":25,"msP99":35,"msMax":45,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:49:27] -- 2026-11-29-w3-burst2-d16384-ws-5000：ws 5000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":161,"msP95":200,"msP99":212,"msMax":213,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":162,"msP95":200,"msP99":212,"msMax":213,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":161,"msP95":201,"msP99":212,"msMax":213,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":161,"msP95":201,"msP99":212,"msMax":214,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:49:52] -- 2026-11-29-w3-burst2-d16384-ws-10000：ws 10000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"0/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1037,"sentPerSec":2410,"msP50":2098,"msP95":2578,"msP99":2592,"msMax":2595,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"1/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1159,"sentPerSec":2156,"msP50":2097,"msP95":2589,"msP99":2599,"msMax":2618,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"2/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1103,"sentPerSec":2266,"msP50":2096,"msP95":2580,"msP99":2593,"msMax":2597,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"3/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1158,"sentPerSec":2158,"msP50":2102,"msP95":2587,"msP99":2600,"msMax":2622,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 dev-stopped
+[01:52:31] 2026-11-29-w3-burst2-d16384 收回 101 个文件
+[01:52:31] == 2026-11-29-w3-burst2-d4096：直连 Node 的 TCP / 握手，LISTEN_BACKLOG=4096
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.1,"heap":9.4,"external":14.7,"arrayB
+[01:52:35] -- 2026-11-29-w3-burst2-d4096-tcp-1000：tcp 1000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"0/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":0,"msP95":1,"msP99":5,"msMax":6,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"1/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":0,"msP95":1,"msP99":8,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"2/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":994,"sentPerSec":251,"msP50":0,"msP95":1,"msP99":4,"msMax":9,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"3/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":994,"sentPerSec":251,"msP50":0,"msP95":1,"msP99":5,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:53:01] -- 2026-11-29-w3-burst2-d4096-tcp-3000：tcp 3000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":0,"msP95":1,"msP99":3,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":0,"msP95":1,"msP99":3,"msMax":7,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":0,"msP95":1,"msP99":3,"msMax":7,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":0,"msP95":1,"msP99":3,"msMax":5,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:53:26] -- 2026-11-29-w3-burst2-d4096-tcp-5000：tcp 5000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":0,"msP95":1,"msP99":4,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":0,"msP95":1,"msP99":4,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":0,"msP95":1,"msP99":4,"msMax":7,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":997,"sentPerSec":1253,"msP50":0,"msP95":1,"msP99":4,"msMax":8,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:53:52] -- 2026-11-29-w3-burst2-d4096-tcp-10000：tcp 10000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":10000,"mine":2500,"shard":"0/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1672,"sentPerSec":1495,"msP50":1,"msP95":760,"msP99":761,"msMax":761,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":10000,"mine":2500,"shard":"1/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1232,"sentPerSec":2028,"msP50":1,"msP95":691,"msP99":692,"msMax":692,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":10000,"mine":2500,"shard":"2/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1427,"sentPerSec":1751,"msP50":1,"msP95":580,"msP99":580,"msMax":1101,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":10000,"mine":2500,"shard":"3/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1427,"sentPerSec":1751,"msP50":1,"msP95":582,"msP99":582,"msMax":1086,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:54:18] -- 2026-11-29-w3-burst2-d4096-ws-1000：ws 1000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"0/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":1,"msP95":3,"msP99":13,"msMax":18,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"1/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":1,"msP95":3,"msP99":14,"msMax":18,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"2/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":996,"sentPerSec":250,"msP50":1,"msP95":3,"msP99":9,"msMax":15,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"3/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":994,"sentPerSec":251,"msP50":1,"msP95":3,"msP99":13,"msMax":17,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:54:44] -- 2026-11-29-w3-burst2-d4096-ws-3000：ws 3000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":998,"sentPerSec":751,"msP50":4,"msP95":40,"msP99":50,"msMax":54,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":4,"msP95":41,"msP99":50,"msMax":52,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":4,"msP95":40,"msP99":47,"msMax":50,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":4,"msP95":38,"msP99":47,"msMax":51,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:55:10] -- 2026-11-29-w3-burst2-d4096-ws-5000：ws 5000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":186,"msP95":215,"msP99":217,"msMax":218,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":186,"msP95":215,"msP99":218,"msMax":230,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":186,"msP95":215,"msP99":218,"msMax":221,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":997,"sentPerSec":1253,"msP50":186,"msP95":214,"msP99":216,"msMax":218,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:55:35] -- 2026-11-29-w3-burst2-d4096-ws-10000：ws 10000 人、1 秒内发出 --hold 5000 --timeout 15000 --base 0
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"0/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1035,"sentPerSec":2414,"msP50":723,"msP95":1150,"msP99":1227,"msMax":1250,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"1/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1268,"sentPerSec":1971,"msP50":732,"msP95":1147,"msP99":1234,"msMax":1243,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"2/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1041,"sentPerSec":2401,"msP50":704,"msP95":1155,"msP99":1224,"msMax":1247,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"3/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1222,"sentPerSec":2045,"msP50":698,"msP95":1134,"msP99":1215,"msMax":1245,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 2647 TcpExtListenDrops 2647 TcpExtTCPReqQFullDrop 0 dev-stopped
+[01:58:13] 2026-11-29-w3-burst2-d4096 收回 101 个文件
+[01:58:13] == 2026-11-29-w3-burst2-ngx：经过隔离 Nginx 的 TCP / TLS / 握手
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.2,"heap":9.4,"external":14.7,"arrayB
+nginx-on
+[01:58:18] -- 2026-11-29-w3-burst2-ngx-ws-1000：ws 1000 人、1 秒内发出 --hold 5000 --timeout 15000
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"0/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":1,"msP95":6,"msP99":12,"msMax":17,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"1/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":1,"msP95":6,"msP99":14,"msMax":19,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"2/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":1,"msP95":6,"msP99":15,"msMax":19,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"3/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":994,"sentPerSec":251,"msP50":1,"msP95":6,"msP99":15,"msMax":23,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:58:44] -- 2026-11-29-w3-burst2-ngx-ws-3000：ws 3000 人、1 秒内发出 --hold 5000 --timeout 15000
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":90,"msP95":148,"msP99":160,"msMax":168,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":90,"msP95":148,"msP99":166,"msMax":171,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":90,"msP95":148,"msP99":157,"msMax":163,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":90,"msP95":148,"msP99":155,"msMax":159,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:59:10] -- 2026-11-29-w3-burst2-ngx-ws-5000：ws 5000 人、1 秒内发出 --hold 5000 --timeout 15000
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":156,"msP95":209,"msP99":216,"msMax":218,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":153,"msP95":210,"msP99":217,"msMax":219,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":158,"msP95":209,"msP99":217,"msMax":218,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":153,"msP95":210,"msP99":218,"msMax":226,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [01:59:36] -- 2026-11-29-w3-burst2-ngx-ws-10000：ws 10000 人、1 秒内发出 --hold 5000 --timeout 15000
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"0/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1152,"sentPerSec":2169,"msP50":1321,"msP95":1399,"msP99":1413,"msMax":1417,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"1/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1361,"sentPerSec":1836,"msP50":1228,"msP95":1396,"msP99":1413,"msMax":1419,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"2/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1006,"sentPerSec":2484,"msP50":1349,"msP95":1589,"msP99":1594,"msMax":1597,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"3/4","window":1000,"tls":false,"tried":2500,"ok":2500,"sentMs":1193,"sentPerSec":2095,"msP50":1259,"msP95":1391,"msP99":1399,"msMax":1401,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [02:00:03] -- 2026-11-29-w3-burst2-ngx-tls-1000：tcp 1000 人、1 秒内发出 --hold 5000 --timeout 15000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"0/4","window":1000,"tls":true,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":76,"msP95":140,"msP99":143,"msMax":143,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"1/4","window":1000,"tls":true,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":76,"msP95":140,"msP99":142,"msMax":143,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"2/4","window":1000,"tls":true,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":77,"msP95":142,"msP99":143,"msMax":144,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"3/4","window":1000,"tls":true,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":77,"msP95":141,"msP99":144,"msMax":144,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [02:00:28] -- 2026-11-29-w3-burst2-ngx-tls-3000：tcp 3000 人、1 秒内发出 --hold 5000 --timeout 15000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":true,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":1234,"msP95":2280,"msP99":2365,"msMax":2384,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":true,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":1235,"msP95":2278,"msP99":2363,"msMax":2383,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":true,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":1236,"msP95":2281,"msP99":2362,"msMax":2382,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":true,"tried":750,"ok":750,"sentMs":997,"sentPerSec":751,"msP50":1234,"msP95":2278,"msP99":2362,"msMax":2384,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [02:00:56] -- 2026-11-29-w3-burst2-ngx-tls-5000：tcp 5000 人、1 秒内发出 --hold 5000 --timeout 15000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":true,"tried":1250,"ok":1250,"sentMs":1043,"sentPerSec":1198,"msP50":2326,"msP95":4505,"msP99":4540,"msMax":4548,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":true,"tried":1250,"ok":1250,"sentMs":1097,"sentPerSec":1139,"msP50":2017,"msP95":3806,"msP99":4513,"msMax":4521,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":true,"tried":1250,"ok":1250,"sentMs":1030,"sentPerSec":1213,"msP50":2442,"msP95":4312,"msP99":4346,"msMax":4355,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"tcp","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":true,"tried":1250,"ok":1250,"sentMs":1002,"sentPerSec":1247,"msP50":2328,"msP95":4127,"msP99":4157,"msMax":4166,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [02:01:27] -- 2026-11-29-w3-burst2-ngx-wss-1000：ws 1000 人、1 秒内发出 --hold 5000 --timeout 15000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"0/4","window":1000,"tls":true,"tried":250,"ok":250,"sentMs":996,"sentPerSec":250,"msP50":306,"msP95":554,"msP99":562,"msMax":564,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"1/4","window":1000,"tls":true,"tried":250,"ok":250,"sentMs":994,"sentPerSec":251,"msP50":304,"msP95":552,"msP99":559,"msMax":560,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"2/4","window":1000,"tls":true,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":313,"msP95":552,"msP99":560,"msMax":564,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":1000,"mine":250,"shard":"3/4","window":1000,"tls":true,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":302,"msP95":550,"msP99":559,"msMax":561,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [02:01:53] -- 2026-11-29-w3-burst2-ngx-wss-3000：ws 3000 人、1 秒内发出 --hold 5000 --timeout 15000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":true,"tried":750,"ok":750,"sentMs":1002,"sentPerSec":748,"msP50":2089,"msP95":3420,"msP99":3578,"msMax":3582,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":true,"tried":750,"ok":750,"sentMs":1008,"sentPerSec":743,"msP50":2037,"msP95":3515,"msP99":3592,"msMax":3594,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":true,"tried":750,"ok":750,"sentMs":998,"sentPerSec":751,"msP50":2070,"msP95":3417,"msP99":3561,"msMax":3586,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":true,"tried":750,"ok":750,"sentMs":998,"sentPerSec":751,"msP50":2076,"msP95":3452,"msP99":3566,"msMax":3585,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [02:02:22] -- 2026-11-29-w3-burst2-ngx-wss-5000：ws 5000 人、1 秒内发出 --hold 5000 --timeout 15000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":true,"tried":1250,"ok":1250,"sentMs":1010,"sentPerSec":1237,"msP50":2769,"msP95":4337,"msP99":4407,"msMax":4424,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":true,"tried":1250,"ok":1250,"sentMs":1053,"sentPerSec":1186,"msP50":3374,"msP95":4963,"msP99":5005,"msMax":5013,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":true,"tried":1250,"ok":1250,"sentMs":1433,"sentPerSec":872,"msP50":2138,"msP95":5507,"msP99":5575,"msMax":5586,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":true,"tried":1250,"ok":1250,"sentMs":1052,"sentPerSec":1187,"msP50":3958,"msP95":5419,"msP99":5750,"msMax":5756,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 [02:02:54] -- 2026-11-29-w3-burst2-ngx-wss-10000：ws 10000 人、1 秒内发出 --hold 5000 --timeout 15000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"0/4","window":1000,"tls":true,"tried":2500,"ok":2500,"sentMs":1306,"sentPerSec":1913,"msP50":12528,"msP95":12998,"msP99":13184,"msMax":13200,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"1/4","window":1000,"tls":true,"tried":2500,"ok":2500,"sentMs":1318,"sentPerSec":1896,"msP50":12599,"msP95":14954,"msP99":14978,"msMax":14986,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"2/4","window":1000,"tls":true,"tried":2500,"ok":2500,"sentMs":1259,"sentPerSec":1985,"msP50":12278,"msP95":12619,"msP99":12703,"msMax":12734,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+RESULT {"mode":"ws","n":10000,"mine":2500,"shard":"3/4","window":1000,"tls":true,"tried":2500,"ok":2500,"sentMs":1275,"sentPerSec":1960,"msP50":12325,"msP95":12616,"msP99":12706,"msMax":12733,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 dev-stopped
+[02:06:30] 2026-11-29-w3-burst2-ngx 收回 138 个文件
+[02:06:30] == 2026-11-29-w3-burst2-j100-3000-http：经过 Nginx（http）入寺 3,000 人、joinRate 100
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.5,"heap":9.4,"external":14.7,"arrayBu
+nginx-on
+[02:06:36] -- 2026-11-29-w3-burst2-j100-3000-http：join 3000 人、1 秒内发出 --timeout 90000 --stay 20000 --base 100000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":false,"tried":750,"ok":0,"sentMs":997,"sentPerSec":751,"msP50":null,"msP95":null,"msP99":null,"msMax":null,"fail":{},"timeout":0,"closedEarly":750,"byes":{"version":750},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":null,"gapMax":null}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":false,"tried":750,"ok":0,"sentMs":997,"sentPerSec":751,"msP50":null,"msP95":null,"msP99":null,"msMax":null,"fail":{},"timeout":0,"closedEarly":750,"byes":{"version":750},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":null,"gapMax":null}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":false,"tried":750,"ok":0,"sentMs":996,"sentPerSec":752,"msP50":null,"msP95":null,"msP99":null,"msMax":null,"fail":{},"timeout":0,"closedEarly":750,"byes":{"version":750},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":null,"gapMax":null}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":false,"tried":750,"ok":0,"sentMs":997,"sentPerSec":751,"msP50":null,"msP95":null,"msP99":null,"msMax":null,"fail":{},"timeout":0,"closedEarly":750,"byes":{"version":750},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":null,"gapMax":null}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 dev-stopped
+[02:07:23] 2026-11-29-w3-burst2-j100-3000-http 收回 16 个文件
+[02:07:23] == 2026-11-29-w3-burst2-j100-3000-tls：经过 Nginx（tls）入寺 3,000 人、joinRate 100
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":99.6,"heap":9.6,"external":14.7,"arrayBu
+nginx-on
+[02:07:29] -- 2026-11-29-w3-burst2-j100-3000-tls：join 3000 人、1 秒内发出 --timeout 90000 --stay 20000 --base 100000 --insecure
+退出码: 0 0 0 0
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":true,"tried":750,"ok":0,"sentMs":1005,"sentPerSec":745,"msP50":null,"msP95":null,"msP99":null,"msMax":null,"fail":{},"timeout":0,"closedEarly":750,"byes":{"version":750},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":null,"gapMax":null}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":true,"tried":750,"ok":0,"sentMs":1000,"sentPerSec":749,"msP50":null,"msP95":null,"msP99":null,"msMax":null,"fail":{},"timeout":0,"closedEarly":750,"byes":{"version":750},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":null,"gapMax":null}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":true,"tried":750,"ok":0,"sentMs":996,"sentPerSec":752,"msP50":null,"msP95":null,"msP99":null,"msMax":null,"fail":{},"timeout":0,"closedEarly":750,"byes":{"version":750},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":null,"gapMax":null}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":true,"tried":750,"ok":0,"sentMs":1001,"sentPerSec":748,"msP50":null,"msP95":null,"msP99":null,"msMax":null,"fail":{},"timeout":0,"closedEarly":750,"byes":{"version":750},"queued":0,"queueMax":0,"wouldRetry":0,"snapMs":15000,"gapP99":null,"gapMax":null}
+TcpExtSyncookiesSent 0 TcpExtListenOverflows 0 TcpExtListenDrops 0 TcpExtTCPReqQFullDrop 0 dev-stopped

@@ -1,0 +1,3 @@
+突发连接压测：ws://172.26.13.151:3911/ws，模式 tcp，全部 1000 人、这个进程 250 人（0/4），在 1000 ms 内发出；hold 5000 ms、逾时 15000 ms
+[0 秒] 发起 250、成功 250、失败 0；累计成功 250/250、逾时 0、排队过 0（最长第 0 位）
+RESULT {"mode":"tcp","n":1000,"mine":250,"shard":"0/4","window":1000,"tls":false,"tried":250,"ok":250,"sentMs":995,"sentPerSec":250,"msP50":0,"msP95":1,"msP99":5,"msMax":6,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":0,"queueMax":0}
