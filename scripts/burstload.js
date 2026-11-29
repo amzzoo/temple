@@ -8,9 +8,10 @@
 // 每个模拟访客一个 X-Forwarded-For（10.x，和 loadtest.js 分开的号段；压测模式的服务器只在连线来自本机、内网时才相信）。
 // 只连本机或内网；wss:// 只对内网的自签凭证放宽检查（--insecure），公网一律不连。
 // 参数：--url ws://172.26.13.151:3911/ws  --mode join  --n 1000  --window 1000  --hold 5000  --timeout 30000  --stay 20000
-//        --shard i/n  --start-at <毫秒>  --base 0（token、IP 的起点，同一批不同组要分开）  --warm 60000  --burst-at <毫秒>  --insecure  --snap-ms 15000
+//        --shard i/n  --start-at <毫秒>  --base 0（token、IP 的起点，同一批不同组要分开）  --warm 60000  --burst-at <毫秒>  --insecure  --snap-ms 15000  --connect-ms 45000
 // 结束印一行 RESULT {...}（JSON）：实际发出的时间范围（实际速率）、成功数、延迟 p50 / p95 / p99 / max、失败分类、逾时、排队、座位一致、
 // 真的浏览器会不会自己重连（wouldRetry：有一段超过 --snap-ms 没听到服务器，入寺、重连两种模式才有）。
+// wouldRetryOpen：浏览器改成 WebSocket 打开以后才开始算 --snap-ms、打开之前另等 --connect-ms 时（#270 做法 D），会自己重连的人数。
 // 退出码：检查没过 2；服务器回 bye:version（PROTOCOL 不一样）3；否则 0（0 只表示跑完，不表示通过验收）。
 import net from 'node:net';
 import tls from 'node:tls';
@@ -45,7 +46,11 @@ const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y)
 // wouldRetry：真的浏览器等快照只等 SNAP_MS（public/conn.js 的 15 秒，收到 queue{pos} 重新计时）。从开连线起、或两次 queue 之间、或最后一次 queue 到快照，
 // 有一段超过 SNAP_MS 没听到服务器，真的浏览器就会自己断掉重连（压测程序照样等，只是记下来）。gapMax：最长的那一段
 const SNAP_MS = Number(args['snap-ms'] ?? 15_000);
-const R = { tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, sameSeat: 0, changedSeat: 0, wouldRetry: 0, gaps: [], perSec: new Map() };
+// wouldRetryOpen（#270 的做法 D）：浏览器改成「WebSocket 打开以后才开始算 SNAP_MS；打开之前另外等 CONNECT_MS」时，会自己重连的人数。
+// 打开之前：连线可能还排在服务器的 listen 队列里，服务器没办法告诉它排在第几位。openMs：从开连线到打开
+const CONNECT_MS = Number(args['connect-ms'] ?? 45_000);
+const fresh = () => ({ tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, wouldRetry: 0, gaps: [], wouldRetryOpen: 0, gapsOpen: [], openMs: [], perSec: new Map() });
+const R = { ...fresh(), sameSeat: 0, changedSeat: 0 };
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 const sec = (t) => { const k = Math.floor((t - T0) / 1000); let s = R.perSec.get(k); if (!s) R.perSec.set(k, (s = { tried: 0, ok: 0, fail: 0 })); return s; };
 let T0 = 0;
@@ -74,10 +79,14 @@ function one(i, kind, { keep = false, seat = null } = {}) {
       ws.on('close', () => { if (!done) { R.closedEarly++; end(null); } });
       return;
     }
-    let queued = false, heard = t, gap = 0, settled = false;
-    const hear = () => { const now = Date.now(); gap = Math.max(gap, now - heard); heard = now; };
-    settle = () => { if (settled) return; settled = true; hear(); R.gaps.push(gap); if (gap > SNAP_MS) R.wouldRetry++; };
-    ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tokenOf(i) })));
+    let queued = false, heard = t, gap = 0, settled = false, openAt = 0, heardO = 0, gapO = 0;
+    const hear = () => { const now = Date.now(); gap = Math.max(gap, now - heard); heard = now; if (openAt) { gapO = Math.max(gapO, now - heardO); heardO = now; } };
+    settle = () => {
+      if (settled) return; settled = true; hear(); R.gaps.push(gap); if (gap > SNAP_MS) R.wouldRetry++;
+      const om = (openAt || Date.now()) - t; R.openMs.push(om); R.gapsOpen.push(gapO);
+      if (om > CONNECT_MS || gapO > SNAP_MS) R.wouldRetryOpen++;
+    };
+    ws.on('open', () => { openAt = heardO = Date.now(); ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tokenOf(i) })); });
     ws.on('message', (data, bin) => {
       for (const m of decode(data, bin)) {
         if (m.t === 'queue') { hear(); if (!queued) { queued = true; R.queued++; } R.queueMax = Math.max(R.queueMax, m.pos | 0); }
@@ -120,7 +129,7 @@ if (MODE === 'rejoin') {
   const warm = await (async () => { const ps = []; for (let k = 0; k < mine.length; k++) { const at = T0 + (k / mine.length) * WARM; if (at > Date.now()) await sleep(at - Date.now()); ps.push(one(mine[k], 'join', { keep: true })); } return Promise.all(ps); })();
   warm.forEach((r, k) => { if (r) seats.set(mine[k], r); });
   console.log(`第一段：入寺 ${seats.size}/${mine.length} 人`);
-  Object.assign(R, { tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, wouldRetry: 0, gaps: [], perSec: new Map() }); // 第一段（暖身）的不算
+  Object.assign(R, fresh()); // 第一段（暖身）的不算
   const at = BURST_AT || Date.now() + 5000; if (at > Date.now()) await sleep(at - Date.now());
   for (const r of seats.values()) r.ws.terminate(); // 全部同时断线（不送 close，像断网）
   T0 = Date.now();
@@ -135,7 +144,8 @@ console.log('RESULT ' + JSON.stringify({
   tried: R.tried, ok: R.ok, sentMs: spread, sentPerSec: spread > 0 ? Math.round((R.tried - 1) / (spread / 1000)) : null,
   msP50: pct(R.ms, 0.5), msP95: pct(R.ms, 0.95), msP99: pct(R.ms, 0.99), msMax: R.ms.length ? Math.max(...R.ms) : null,
   fail: R.fail, timeout: R.timeout, closedEarly: R.closedEarly, byes: R.byes, queued: R.queued, queueMax: R.queueMax,
-  ...(MODE === 'join' || MODE === 'rejoin' ? { wouldRetry: R.wouldRetry, snapMs: SNAP_MS, gapP99: pct(R.gaps, 0.99), gapMax: R.gaps.length ? Math.max(...R.gaps) : null } : {}),
+  ...(MODE === 'join' || MODE === 'rejoin' ? { wouldRetry: R.wouldRetry, snapMs: SNAP_MS, gapP99: pct(R.gaps, 0.99), gapMax: R.gaps.length ? Math.max(...R.gaps) : null,
+    wouldRetryOpen: R.wouldRetryOpen, connectMs: CONNECT_MS, openP99: pct(R.openMs, 0.99), openMax: R.openMs.length ? Math.max(...R.openMs) : null, gapOpenMax: R.gapsOpen.length ? Math.max(...R.gapsOpen) : null } : {}),
   ...(MODE === 'rejoin' ? { sameSeat: R.sameSeat, changedSeat: R.changedSeat } : {}),
 }));
 process.exit(0);
