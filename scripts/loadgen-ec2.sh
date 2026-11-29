@@ -77,17 +77,26 @@ lock_drop() {
 
 # ---------- 压测机上的整批锁 ----------
 # 拿锁：flock 由背景的 sleep 拿着（setsid），SSH 断了也不放；owner 是这批的、锁确实被拿着才算拿到
+# 开机后 SSH 有时通了一下又断一阵（第二十二、二十三、三十五次都遇过）：SSH 本身失败（退出码 255）就照 up 的 TRIES / GAP 再试。
+# 远端那段可以重跑：上一次其实拿到了，这次看到 owner 是自己、锁拿着，照样是 ok
 remote_take() {
-  local out
-  out=$("${SSH[@]}" "ubuntu@$1" "f=\$HOME/.loadgen-batch
+  local out i rc
+  for ((i = 1; i <= TRIES; i++)); do
+    out=$(remote_take_once "$1" "$2"); rc=$?
+    [ $rc -ne 255 ] && break
+    [ $i -lt $TRIES ] && { echo "压测机上的整批锁：SSH 第 $i 次失败，$GAP 秒后再试" >&2; sleep "$GAP"; }
+  done
+  [ $rc -eq 0 ] || { echo "压测机上的整批锁：SSH 失败" >&2; return 1; }
+  case $out in remote-lock=ok) return 0 ;; *) echo "压测机上的整批锁被别的批次拿着（${out#remote-lock=busy}）" >&2; return 1 ;; esac
+}
+remote_take_once() {
+  "${SSH[@]}" "ubuntu@$1" "f=\$HOME/.loadgen-batch
     if flock -n \$f.lock true; then
       rm -f \$f.owner
       setsid nohup flock -n \$f.lock sh -c 'echo \$\$ > \$0.pid; echo \"\$1\" > \$0.owner; exec sleep 86400' \$f '$2' > /dev/null 2>&1 < /dev/null &
       for i in 1 2 3 4 5 6 7 8 9 10; do [ -s \$f.owner ] && ! flock -n \$f.lock true && break; sleep 0.2; done
     fi
-    if [ \"\$(cat \$f.owner 2> /dev/null)\" = '$2' ] && ! flock -n \$f.lock true; then echo remote-lock=ok; else echo \"remote-lock=busy \$(cat \$f.owner 2> /dev/null)\"; fi" 2> /dev/null) ||
-    { echo "压测机上的整批锁：SSH 失败" >&2; return 1; }
-  case $out in remote-lock=ok) return 0 ;; *) echo "压测机上的整批锁被别的批次拿着（${out#remote-lock=busy}）" >&2; return 1 ;; esac
+    if [ \"\$(cat \$f.owner 2> /dev/null)\" = '$2' ] && ! flock -n \$f.lock true; then echo remote-lock=ok; else echo \"remote-lock=busy \$(cat \$f.owner 2> /dev/null)\"; fi" 2> /dev/null
 }
 # 现在谁拿着整批锁：印出 owner（没人拿着印空的；拿着但没有 owner 印 ?）；SSH 或检查失败回传 1
 # 两个回合之间压测程序（loadtest.js）都结束了，只看 pgrep 会以为没人在用；整批锁整批都拿着（#224 评审 P1）

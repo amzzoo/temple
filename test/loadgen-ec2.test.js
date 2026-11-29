@@ -30,6 +30,8 @@ esac
   fs.writeFileSync(path.join(bin, 'ssh'), `#!/bin/bash
 echo "ssh $*" >> "$MOCK/log"
 [ -f "$MOCK/sshfail" ] && exit 255
+# lockfail：拿整批锁的那条 SSH 先失败几次（开机后 SSH 通了一下又断一阵）
+if [[ "$*" == *remote-lock=ok* ]] && [ -s "$MOCK/lockfail" ] && [ "$(cat "$MOCK/lockfail")" -gt 0 ]; then echo $(( $(cat "$MOCK/lockfail") - 1 )) > "$MOCK/lockfail"; exit 255; fi
 case "$*" in
   *pgrep*) echo "n=$(cat "$MOCK/n" 2>/dev/null || echo 0)" ;;
   *remote-lock=ok*) if [ -f "$MOCK/remotebusy" ]; then echo "remote-lock=busy other"; else echo remote-lock=ok; echo "$*" | grep -oE '[0-9a-f]{40}' | head -1 > "$MOCK/remoteheld"; fi ;;
@@ -260,4 +262,18 @@ test('压测锁：down 发了停机却没确认（stop-instances 失败、等不
     s.set(fail, null); if (fail === 'waitfail') s.set('state', 'running\n');
     r = s.run(['down']); assert.equal(r.status, 0, r.stderr); assert.equal(s.state(), 'stopped'); assert.equal(s.lock(), '', '用同一把锁停好、放掉');
   }
+});
+
+test('整批锁：开机后拿锁的 SSH 断一下就照 TRIES 再试；一直不通才不跑、照样停机（第三十五次）', { skip: !hasFlock }, () => {
+  const s = sandbox();
+  s.set('lockfail', '2');
+  let r = s.run(['run', 'bash', '-c', 'touch "$MOCK/ran"'], { LOADGEN_SSH_TRIES: '3' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /SSH 第 1 次失败/); assert.match(r.stderr, /SSH 第 2 次失败/);
+  assert.ok(fs.existsSync(`${s.dir}/ran`), '第三次拿到锁，这批照跑');
+  assert.equal(s.state(), 'stopped');
+  const s2 = sandbox(); s2.set('lockfail', '5');
+  r = s2.run(['run', 'bash', '-c', 'touch "$MOCK/ran"'], { LOADGEN_SSH_TRIES: '3' });
+  assert.equal(r.status, 1); assert.match(r.stderr, /整批锁：SSH 失败/); assert.match(r.stderr, /这批不跑/);
+  assert.ok(!fs.existsSync(`${s2.dir}/ran`)); assert.equal(s2.state(), 'stopped', '这批开的机器照样停');
 });
