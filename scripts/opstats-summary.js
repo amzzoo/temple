@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 运营统计的每日短汇总（#282）：读 DATA_DIR/opstats 的 JSONL，每天一段：有几行、覆盖了多少时间、人数、活动比例、CPU、事件次数。
 // 只在本机读档案，不连网络。真的访客（live）和压测（loadtest）分开算，不混在一起。
-// 人数分段（#282 第三步）：每一分钟照那一分钟的平均在线人数归到一段，每段的 CPU、事件循环、每人下行和每人上行消息，
+// 人数分段（#282 第三步）：每一行（预设一分钟，关机时的可能不满）照那一行的平均在线人数归到一段，分钟数照每行实际的秒数加起来（#292 Codex），每段的 CPU、事件循环、每人下行和每人上行消息，
 // 用来看「几个人、在做什么」对应多少成本（同一台机器、同一个版本才好比，所以每段也列版本）。
 //   node scripts/opstats-summary.js /var/lib/jingshan/opstats [--days 7] [--json]
 import fs from 'node:fs';
@@ -15,15 +15,15 @@ function bands(recs) {
   const by = new Map();
   for (const r of recs) {
     const on = r.at?.online?.mean ?? 0, b = bandOf(on), sec = r.sec || 0;
-    const d = by.get(b) || { band: bandName(b), min: b, minutes: 0, sec: 0, cpuSec: 0, loopP99Max: 0, personSec: 0, bytesOut: 0, msgsIn: 0, moving: 0, sitting: 0, samples: 0, shas: new Set() };
+    const d = by.get(b) || { band: bandName(b), min: b, records: 0, sec: 0, cpuSec: 0, loopP99Max: 0, personSec: 0, bytesOut: 0, msgsIn: 0, moving: 0, sitting: 0, samples: 0, shas: new Set() };
     by.set(b, d);
-    d.minutes++; d.sec += sec; d.cpuSec += ((r.cpuPct || 0) * sec) / 100; d.personSec += on * sec; d.bytesOut += r.bytesOut || 0; d.msgsIn += r.msgsIn || 0;
+    d.records++; d.sec += sec; d.cpuSec += ((r.cpuPct || 0) * sec) / 100; d.personSec += on * sec; d.bytesOut += r.bytesOut || 0; d.msgsIn += r.msgsIn || 0;
     d.loopP99Max = Math.max(d.loopP99Max, ...(r.loopP99s || []).filter((x) => typeof x === 'number'));
     if (on) { d.moving += (r.at?.moving?.mean || 0) * sec; d.sitting += (r.at?.sitting?.mean || 0) * sec; }
     if (r.sha) d.shas.add(r.sha.slice(0, 7));
   }
   return [...by.values()].sort((a, b) => a.min - b.min).map((d) => ({
-    band: d.band, minutes: d.minutes, cpuMeanPct: d.sec ? +((100 * d.cpuSec) / d.sec).toFixed(1) : 0, loopP99MaxMs: d.loopP99Max,
+    band: d.band, records: d.records, minutes: +(d.sec / 60).toFixed(1), cpuMeanPct: d.sec ? +((100 * d.cpuSec) / d.sec).toFixed(1) : 0, loopP99MaxMs: d.loopP99Max,
     onlineMean: d.sec ? +(d.personSec / d.sec).toFixed(1) : 0,
     // 每人：除以「人 × 秒」，没有人的那段是 null（不是 0：空寺也在发，例如人数、钟声）
     downKBps: d.personSec ? +(d.bytesOut / d.personSec / 1024).toFixed(2) : null, upMsgPerSec: d.personSec ? +(d.msgsIn / d.personSec).toFixed(2) : null,

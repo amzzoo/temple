@@ -169,10 +169,11 @@ test('#282 人数分段：分界、每人下行照人 × 秒算、空寺那段�
   const { summarize, bandOf } = await import('../scripts/opstats-summary.js');
   assert.deepEqual([0, 0.4, 1, 9.9, 10, 499, 500, 9999].map(bandOf), [0, 0, 1, 1, 10, 100, 500, 5000]);
   const end = Date.parse('2026-11-29T12:00:00Z');
-  const rec = (online, bytesOut, cpuPct) => ({ v: 1, source: 'live', end, sec: 60, epoch: 1, cpuPct, bytesOut, msgsIn: online * 60, at: { samples: 6, online: { mean: online, max: online }, sitting: { mean: online / 2 } } });
-  const [d] = summarize([rec(0, 6000, 1), rec(200, 200 * 60 * 2048, 30), rec(300, 300 * 60 * 1024, 50)]);
+  const rec = (online, bytesOut, cpuPct, sec = 60) => ({ v: 1, source: 'live', end, sec, epoch: 1, cpuPct, bytesOut, msgsIn: online * 60, at: { samples: 6, online: { mean: online, max: online }, sitting: { mean: online / 2 } } });
+  const [d] = summarize([rec(0, 6000, 1), rec(200, 200 * 60 * 2048, 30), rec(300, 300 * 60 * 1024, 50), rec(0, 100, 1, 10)]);
   assert.deepEqual(d.bands.map((b) => b.band), ['0', '100–499']);
   assert.equal(d.bands[0].downKBps, null, '空寺：没有人可以平均');
+  assert.equal(d.bands[0].records, 2); assert.equal(d.bands[0].minutes, 1.2, '关机时只有 10 秒的那一行不算成一分钟（#292 Codex）');
   const b = d.bands[1];
   assert.equal(b.minutes, 2); assert.equal(b.cpuMeanPct, 40); assert.equal(b.onlineMean, 250);
   assert.equal(b.downKBps, 1.4, '(200×2 + 300×1) KB·人 ÷ 500 人'); assert.equal(b.upMsgPerSec, 1); assert.equal(b.sittingPct, 50);
