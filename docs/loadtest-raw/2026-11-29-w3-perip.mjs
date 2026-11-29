@@ -20,7 +20,7 @@ await new Promise((resolve) => {
     if (XFF) headers['X-Forwarded-For'] = XFF.replace('{i}', i);
     const ws = new WebSocket(URL_, { headers, handshakeTimeout: 10000 });
     let fin = false; const s = Date.now();
-    const end = (k) => { if (fin) return; fin = true; add(k); if (k.startsWith('snapshot')) lat.push(Date.now() - s); setTimeout(() => { try { ws.close(); } catch {} }, k === 'snapshot' ? HOLD : 0); if (++done === N) setTimeout(resolve, HOLD + 500); };
+    const end = (k) => { if (fin) return; fin = true; add(k); if (k.startsWith('snapshot')) lat.push(Date.now() - s); setTimeout(() => { try { ws.close(); } catch {} }, k.startsWith('snapshot') ? HOLD : 0) /* 排过队才入寺的也照样留 --hold（#291 Codex） */ + (0); if (++done === N) setTimeout(resolve, HOLD + 500); };
     ws.on('unexpected-response', (req, res) => { end('http:' + res.statusCode); req.destroy(); });
     ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: V, token: ('pt' + i + 'abcdefghijklmnopqrstuvwxyz0123').slice(0, 24) })));
     let queued = false;
