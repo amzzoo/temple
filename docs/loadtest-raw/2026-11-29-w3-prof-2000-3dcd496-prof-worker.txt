@@ -1,0 +1,20 @@
+== CPU.20261129.075654.762941.1.002.cpuprofile（60–150 秒，90.0 秒取样）
+  自身  60.3%  (idle) (native):0
+  自身   9.5%  near interest.js:157
+  自身   7.7%  update interest.js:351
+  自身   5.6%  _outer interest.js:308
+  自身   4.0%  (garbage collector) (native):0
+  自身   2.7%  smallest interest.js:196
+  自身   2.0%  (anon) aoi-worker.js:6
+  自身   1.8%  index interest.js:76
+  自身   1.2%  canSee interest.js:230
+  自身   1.1%  mark interest.js:312
+  自身   1.0%  layerNow interest.js:311
+  自身   1.0%  off interest.js:313
+  自身   0.5%  put interest.js:314
+  自身   0.3%  replay interest.js:480
+  自身   0.3%  (program) (native):0
+  自身   0.2%  _layer interest.js:299
+  按文件: (native) 64.6%, interest.js 33.4%, aoi-worker.js 2.0%, event_target 0.0%, messageport 0.0%, errors 0.0%, util 0.0%, performance 0.0%
+  含呼叫  13.8%  _outer interest.js:308
+  含呼叫  12.3%  near interest.js:157
