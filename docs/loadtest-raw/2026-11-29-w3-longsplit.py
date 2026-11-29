@@ -4,7 +4,7 @@ b, cut = sys.argv[1], float(sys.argv[2])
 pre=[];post=[]
 for f in sorted(glob.glob(b+'-s[0-3].txt')):
     for l in open(f):
-        m=re.match(r'(\d+)s stress 在线 \d+ \| .*事件循环 p50 ([\d.]+) / p99 ([\d.]+)',l)
+        m=re.match(r'(\d+)s (?:stress|regions) 在线 \d+ \| .*事件循环 p50 ([\d.]+) / p99 ([\d.]+)',l)
         if not m: continue
         t,p50,p99=float(m.group(1)),float(m.group(2)),float(m.group(3))
         if t<cut-30: pre.append((p50,p99))
