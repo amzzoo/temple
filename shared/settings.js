@@ -59,6 +59,8 @@ export const SETTINGS = [
   row('near.distMax', 'int', NEAR.distMax, 0, '更远的人最多画几个（0 = 关掉这一层）', { group: '兴趣范围', live: true, unit: '人', note: '抽样照每个人固定的编号，同一个人抽到了就一直是他' }),
   // 远处人群概况（#116 第 3 项）：名单外的人画成简化的人群，人数是真的、位置是大概的
   row('flush.ms', 'int', FLUSH_MS, 10, '发送队列多久写一次（别人的事件最多晚这么久）', { group: '兴趣范围', unit: '毫秒', live: true, note: '调大：每个连接写得少（系统呼叫、帧数减少），别人的动作晚一点到；回给你自己的（拒绝、确认、快照）照样马上发' }),
+  row('count.ms', 'int', 1000, 0, '全寺人数最多多久发一次（变了才发；0 = 每变一次就发）', { group: '人数', unit: '毫秒', live: true,
+    note: '很多人同时进出时，每个人都会收到很多次人数；调大：发得少，人数晚一点更新（最多晚这么久）' }),
   row('crowd.ms', 'int', CROWD.ms, 0, '远处人群多久更新一次（0 = 关掉）', { group: '兴趣范围', unit: '毫秒', live: true, note: '所有人共用同一份，只发有变化的格子；越短越即时、流量越多' }),
   row('crowd.cell', 'num', CROWD.cell, 0, '远处人群的格子多大', { group: '兴趣范围', unit: '米', above: true, live: true, note: '越大越省流量、位置越粗' }),
   // ---------- 讲经（UTC 排播，所有访客共用同一时刻） ----------

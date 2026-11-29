@@ -191,7 +191,8 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
   await c.next((m) => m.t === 'ev' && m.a === 'move');
   await sleep(100);
   assert.equal(a.msgs.slice(n0).filter((m) => m.by === sc.you || m.id === sc.you).length, 0, '远处的 c 的动作和移动不该送到 a');
-  assert.equal(a.msgs.filter((m) => m.t === 'count').at(-1)?.n ?? sa.count, 3); // 人数照样是全寺 3 人
+  if (sa.count !== 3) await a.next((m) => m.t === 'count' && m.n === 3); // 人数照样是全寺 3 人（最多晚 count.ms）
+  assert.equal(a.msgs.filter((m) => m.t === 'count').at(-1)?.n ?? sa.count, 3);
   // c 向 a 鞠躬：a 先收到 c 的 join，再收到鞠躬
   c.send({ t: 'do', a: 'bow', to: sa.you });
   const bow = await a.next((m) => m.t === 'ev' && m.a === 'bow' && m.by === sc.you);
@@ -500,6 +501,37 @@ test('版本不对、token 不对、来源不对都会被告知原因', async ()
   assert.equal(await probe('https://evil.example'), 'origin');
   assert.equal(await probe('https://www.a.example'), undefined); // 第一条消息是 snapshot，没有 reason
   await strict.stop();
+});
+
+test('全寺人数最多每 count.ms 发一次，最后一定发最新的（#72）', async () => {
+  const a = client(); const sa = await a.next((m) => m.t === 'snapshot');
+  await sleep(1100); // 前面的测试刚发过人数：等过一个 count.ms
+  const n0 = a.msgs.length, t0 = Date.now();
+  const cs = Array.from({ length: 6 }, () => client());
+  await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot')));
+  const want = app.room.presentCount();
+  const last = await a.next((m) => m.t === 'count' && m.n === want); // 最后一定送到最新的人数
+  const counts = a.msgs.slice(n0).filter((m) => m.t === 'count');
+  assert.ok(counts.length <= 2, `1 秒多一点里来了 6 个人，收到 ${counts.length} 次人数`);
+  assert.ok(Date.now() - t0 < 2500, '最新的人数最多晚约 1 秒');
+  assert.equal(last.n, want); assert.ok(sa.count < want);
+  cs.forEach((c) => c.ws.close()); a.ws.close();
+  await sleep(200);
+});
+
+test('节流的那一段里进来的人：人数又回到上一次广播的值，也会收到最新的人数（#258 Codex：1 → 2 → 1）', async () => {
+  await sleep(1100); // 前面的测试刚发过人数：等过一个 count.ms
+  const a = client(); await a.next((m) => m.t === 'snapshot');
+  await sleep(1100);
+  const b = client(); await b.next((m) => m.t === 'snapshot');
+  await a.next((m) => m.t === 'count' && m.n === app.room.presentCount()); // b 进来：马上广播（上一次已经过了 count.ms）
+  const c = client(); const sc = await c.next((m) => m.t === 'snapshot'); // 节流中：c 从快照拿到新的人数
+  b.ws.close(); await b.closed; // 人数回到上一次广播的值
+  const want = app.room.presentCount();
+  assert.notEqual(sc.count, want);
+  const got = await c.next((m) => m.t === 'count' && m.n === want, 2500);
+  assert.equal(got.n, want, 'c 不会一直显示快照里的人数');
+  a.ws.close(); c.ws.close(); await sleep(200);
 });
 
 test('同一 IP 超过上限：如实告知 busy', async () => {
