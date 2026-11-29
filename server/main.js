@@ -207,6 +207,8 @@ export function start(opts = {}) {
   const gate = { tokens: JOIN_BURST, at: Date.now() };
   const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
   const queue = []; // 排队的连接（已经送了 hello），按到的顺序
+  let qNew = 0; // 其中新来的访客（没有座位、不是轮到的观礼者）：进来都要一个空位
+  const unqueue = (c) => { c.queued = false; if (c.qNew) { c.qNew = false; qNew--; } };
   const GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
   // 座位数（= 同时在寺最多人数）：后台设定；压测模式用 LOADTEST_SEATS
   const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : cfg.seats;
@@ -592,7 +594,7 @@ export function start(opts = {}) {
       all.delete(c); outbox.drop(c);
       clearTimeout(c.helloTimer);
       stopWatching(c); qDrop(c); // 断线就不排了
-      if (c.queued) { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); c.queued = false; } // 后面的人往前挪，下一次报位置时告诉他们
+      if (c.queued) { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); unqueue(c); } // 后面的人往前挪，下一次报位置时告诉他们
       if (c.counted) { const n = (ipCount.get(ip) || 1) - 1; if (n > 0) ipCount.set(ip, n); else ipCount.delete(ip); }
       if (c.person && conns.get(c.person.id) === c) {
         conns.delete(c.person.id);
@@ -657,7 +659,7 @@ export function start(opts = {}) {
     if (!queue.length) return;
     const now = Date.now();
     while (queue.length && gateToken(now)) {
-      const c = queue.shift(); c.queued = false;
+      const c = queue.shift(); unqueue(c);
       if (c.closing) continue;
       const t0 = performance.now();
       try { admit(c, c.token); } catch (e) { console.error('[admit]', e); }
@@ -692,8 +694,13 @@ export function start(opts = {}) {
       }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
       clearTimeout(c.helloTimer); // 送了 hello 就不算"不说话的连接"：排队多久都不会因为 hello 超时被断开
+      const fresh = !c.fromWatch && !room.byToken.has(m.token);
+      // 空位都已经是排在前面的新访客、候补的观礼者的了：现在就如实说满了，不用排到前面才知道（第二十八次：座位满时 3,000 人
+      // 排了最多 30 秒才收到 bye:full）。回来的人（有座位）、轮到的观礼者照样排
+      if (fresh && freeSeats() <= qNew + watchQ.length) return bye(c, 'full');
       if (!queue.length && gateToken(Date.now())) return admit(c, m.token);
       c.queued = true; c.token = m.token; queue.push(c); // 山门外人多：排在最后，按顺序进来（#116）
+      if (fresh) { c.qNew = true; qNew++; }
       c.qpos = queue.length; c.qAt = Date.now();
       return send(c, { t: 'queue', pos: c.qpos });
     }
