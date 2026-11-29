@@ -10,7 +10,7 @@ const sorted = (s) => [...s].sort();
 
 // 假的 worker：和 server/aoi-worker.js 做一样的事，但什么时候回由测试决定（deliver），可以模拟回得慢、出错、卡住
 function fakeWorker(opts) {
-  const it = new Interest(structuredClone(opts)), on = {}, queue = [];
+  const it = new Interest({ ...structuredClone(opts), reverse: false }), on = {}, queue = []; // 和 aoi-worker.js 一样：副本没有反向索引
   return {
     it, queue, terminated: false,
     on(ev, f) { on[ev] = f; },
@@ -48,6 +48,8 @@ function sim(seed, run) {
     },
   };
 }
+// 副本没有反向索引（reverse: false）：照它的名单反过来算，谁看得到 id
+const revOf = (it, id) => [...it.sets].filter(([, x]) => x.has(id)).map(([v]) => v);
 const honest = (it, pos) => { for (const [v, set] of it.sets) for (const id of set) { assert.ok(pos.has(id), `${v} 的名单里有已经离开的 ${id}`); assert.ok(it.audience(id).has(v), '反向索引一致'); } };
 
 test('worker 马上回：每一轮的名单和只在主线程算完全一样', () => {
@@ -76,7 +78,7 @@ test('worker 回得慢（晚 0–3 批才回）：主线程的名单只有真实
   w.deliver(); aoi.refresh([], 99_000); w.deliver(); // 送完剩下的操作
   assert.equal(main.ops.length, 0);
   for (const v of new Set([...main.sets.keys(), ...w.it.sets.keys()])) assert.deepEqual(sorted(main.visible(v)), sorted(w.it.visible(v)), `${v} 两边要一样`);
-  for (const id of new Set([...main.watchers.keys(), ...w.it.watchers.keys()])) assert.deepEqual(sorted(main.audience(id)), sorted(w.it.audience(id)));
+  for (const id of new Set([...main.watchers.keys(), ...[...w.it.sets.values()].flatMap((x) => [...x])])) assert.deepEqual(sorted(main.audience(id)), sorted(revOf(w.it, id))); // 主线程的反向索引 = 副本名单反过来
   assert.ok(aoi.stats.dropped > 0, `有结果因为观看者断线、离开、重新 hello 而不用（${aoi.stats.dropped}）`);
 });
 
@@ -119,7 +121,7 @@ test('结果在路上时鞠躬把名单加满：回来的 enter 不让名单超�
   assert.ok(main.visible('v').has('b1') && main.visible('v').has('b2'), '鞠躬的人照样看得到');
   for (let t = 2; t < 6; t++) { main.index(new Map(pos)); aoi.refresh(['v'], t * 100); w.deliver(); assert.ok(main.visible('v').size <= opts.max); }
   assert.deepEqual(sorted(main.visible('v')), sorted(w.it.visible('v')), '两边一样');
-  for (const id of new Set([...main.watchers.keys(), ...w.it.watchers.keys()])) assert.deepEqual(sorted(main.audience(id)), sorted(w.it.audience(id)));
+  for (const id of new Set([...main.watchers.keys(), ...[...w.it.sets.values()].flatMap((x) => [...x])])) assert.deepEqual(sorted(main.audience(id)), sorted(revOf(w.it, id))); // 主线程的反向索引 = 副本名单反过来
 });
 
 test('worker 出错：停掉它，改在主线程算，排着的那批也照算；名单只有真实的人', () => {

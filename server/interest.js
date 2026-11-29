@@ -26,7 +26,9 @@ const cellKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 const newCell = () => ({ ids: [], x: [], z: [], r: [], n: 0 });
 
 export class Interest {
-  constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
+  // reverse：要不要维护反向索引（被看的人 -> 看得到他的观看者）。只有转发事件要用；worker 的副本只算名单，关掉（#72 第二十七次：3,000 人时副本每秒约 8 万次加减、约一成的核）
+  constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0, reverse = true }) {
+    this.reverse = reverse;
     // 区域：[{ id, poly, box, door }]；rg：人 -> 第几个区域（-1 = 外面）；atDoor：人 -> 在第几个区域的门口（-1 = 不在）
     this.regions = Object.entries(regions).map(([id, r]) => ({ id, poly: r.poly, door: r.door, box: bbox(r.poly) }));
     this.doorM = doorM; this.rg = new Map(); this.atDoor = new Map(); this.counts = Object.fromEntries(this.regions.map((r) => [r.id, 0])); this.cn = new Set(); // cn：算进区域人数的人
@@ -293,11 +295,12 @@ export class Interest {
     return (this._ho = { tick: this.tick, pos: this.pos, size: this.pos.size, ids, hs });
   }
   distPct(d) { for (const [m, q] of this.dist) if (d <= m) return q; return this.distRest; }
-  _lw(l, id, v, on) { const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
+  _lw(l, id, v, on) { if (!this.reverse) return; const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
   _layer(l, v) { let s = this.layers[l].get(v); if (!s) this.layers[l].set(v, (s = new Set())); return s; }
   // v 看得到 id 的哪一层：0 近处、1 远处、2 更远、-1 看不到
   layerOf(v, id) { for (let l = 0; l < 3; l++) if (this.layers[l].get(v)?.has(id)) return l; return -1; }
-  audienceOf(l, id) { return this.lwatch[l].get(id) || EMPTY; }
+  audienceOf(l, id) { this._needReverse(); return this.lwatch[l].get(id) || EMPTY; }
+  _needReverse() { if (!this.reverse) throw new Error('这个 Interest 没有反向索引（reverse: false，worker 的副本）'); }
   // v 看得到的所有人（三层合起来）：Map(id -> 层)
   everyone(v) { const m = new Map(); for (let l = 2; l >= 0; l--) for (const id of this.layers[l].get(v) || []) m.set(id, l); return m; }
 
@@ -412,6 +415,7 @@ export class Interest {
   }
 
   watch(id, v, on) {
+    if (!this.reverse) return;
     let s = this.watchers.get(id);
     if (on) { if (!s) this.watchers.set(id, (s = new Set())); s.add(v); }
     else if (s) { s.delete(v); if (!s.size) this.watchers.delete(id); }
@@ -432,11 +436,12 @@ export class Interest {
   }
 
   sees(v, id) { return v === id || !!this.sets.get(v)?.has(id); }
-  audience(id) { return this.watchers.get(id) || EMPTY; }
+  audience(id) { this._needReverse(); return this.watchers.get(id) || EMPTY; }
   visible(v) { return this.sets.get(v) || EMPTY; }
 
   // 有人离开寺（或断开不再观看）：从所有名单里拿掉。返回原来看得到他的观看者
   forget(id) {
+    if (!this.reverse) return this._forgetScan(id);
     const had = [...this.audience(id)];
     for (const v of had) this.sets.get(v)?.delete(id);
     this.watchers.delete(id);
@@ -451,6 +456,16 @@ export class Interest {
     for (const m of this.pins.values()) m.delete(id);
     if (this.ops) this.ops.push(['g', id]);
     return had;
+  }
+  // 没有反向索引（worker 的副本）：扫过每个观看者的三层拿掉他。离开很少（每秒几个），3,000 人时一次约几十万分之一秒到几毫秒
+  _forgetScan(id) {
+    const had = new Set();
+    for (let l = 0; l < 3; l++) for (const [v, s] of this.layers[l]) if (s.delete(id)) had.add(v);
+    for (const l of [1, 2]) { this.layers[l].delete(id); this.due[l].delete(id); }
+    this.sets.delete(id); this.pins.delete(id); this.reach.delete(id); this.pinDirty.delete(id);
+    for (const m of this.pins.values()) m.delete(id);
+    if (this.ops) this.ops.push(['g', id]);
+    return [...had];
   }
   // 不再观看（连接断开），但人还在寺里（暂离）：别人照样看得到他
   stopViewing(v) {

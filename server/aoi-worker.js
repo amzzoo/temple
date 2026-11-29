@@ -2,7 +2,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { Interest } from './interest.js';
 
-const it = new Interest(workerData);
+const it = new Interest({ ...workerData, reverse: false }); // 副本只算名单，不转发事件：不用反向索引（#72 第二十七次）
 parentPort.on('message', ({ seq, ops, viewers, now }) => {
   const t0 = performance.now();
   it.replay(ops);
