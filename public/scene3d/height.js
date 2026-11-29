@@ -85,7 +85,7 @@ export function createRelief(world, { on = true, height = 0.6 } = {}) {
     const i = Math.min(nx - 2, Math.floor(u)), j = Math.min(nz - 2, Math.floor(v)), s = u - i, t = v - j, k = j * nx + i;
     return (g[k] * (1 - s) + g[k + 1] * s) * (1 - t) + (g[k + nx] * (1 - s) + g[k + nx + 1] * s) * t;
   }
-  return { on: true, height: h, key, at, max };
+  return { on: true, height: h, key, at, max, box: b }; // box：有起伏的范围，外面 at() 都是 0（点地面只在里面走，#259）
 }
 
 // 地面的三角形切细（最长边对半切，直到每条边都不超过 maxEdge）：同一条边两边的三角形切出来的点一样（只看边长），不会有裂缝。
@@ -107,17 +107,32 @@ export function subdivide(tri, maxEdge) {
 
 // 点地面走路（geom.js 的 groundHit 用）：光线和起伏的地面第一次交在哪里。
 // 原来先和 y = 0 交、再照那里的高度修正几次：低视角、起伏大时不收敛，会偏好几米（#219：俯角 0.12、起伏 2 米偏 8 米）。
-// 现在照高度的范围（-max 到 max）只看光线在那一段的部分，每 step 米走一步，碰到第一个"光线在地面以下"的地方，再对半找交点
-export function reliefHit(o, d, at, max = 2, step = 0.25) {
+// 现在照高度的范围（-max 到 max）只看光线在那一段的部分，每 step 米走一步，碰到第一个"光线在地面以下"的地方，再对半找交点。
+// box：有起伏的范围（createRelief 的 box）；外面是平的 y = 0，直接算，只在 box 里面走（#259 Codex：几乎水平的光线原来要走几百万步）
+export function reliefHit(o, d, at, max = 2, step = 0.25, box = null) {
   if (!(d.y < -1e-6)) return null;
   const f = (t) => o.y + d.y * t - at(o.x + d.x * t, o.z + d.z * t); // 光线比地面高多少
-  const t1 = (-max - o.y) / d.y; if (!(t1 > 0)) return null; // 光线到了最低的地面以下：一定交过了
+  const pt = (t) => ({ x: o.x + d.x * t, z: o.z + d.z * t });
   let a = Math.max(0, (max - o.y) / d.y); // 在这之前光线比最高的地面还高
+  let end = (-max - o.y) / d.y; if (!(end > 0)) return null; // 光线到了最低的地面以下：一定交过了
+  const tp = -o.y / d.y; // 和外面平的地面（y = 0）交在哪里
+  if (box) {
+    let tin = 0, tout = Infinity;
+    for (const [p, v, lo, hi] of [[o.x, d.x, box.x0, box.x1], [o.z, d.z, box.z0, box.z1]]) {
+      if (Math.abs(v) < 1e-12) { if (p < lo || p > hi) { tin = Infinity; break; } continue; }
+      const t0 = (lo - p) / v, t1 = (hi - p) / v;
+      tin = Math.max(tin, Math.min(t0, t1)); tout = Math.min(tout, Math.max(t0, t1));
+    }
+    if (tp > 0 && (tp < tin || tin > tout)) return pt(tp); // 进 box 之前（或根本不经过 box）就碰到外面平的地面
+    a = Math.max(a, tin); end = Math.min(end, tout);
+    if (a > end) return pt(tp); // box 里面那一段光线都比地面高：出了 box 才碰到平的地面
+  }
   const dt = step / Math.hypot(d.x, d.y, d.z);
   let b = a;
   if (f(a) > 0) {
-    for (;;) { b = Math.min(t1, a + dt); if (f(b) <= 0 || b >= t1) break; a = b; }
+    for (;;) { b = Math.min(end, a + dt); if (f(b) <= 0 || b >= end) break; a = b; }
+    if (box && f(b) > 0) return pt(Math.max(tp, b)); // 走出 box 还没碰到：外面是平的
     for (let i = 0; i < 30 && b - a > 1e-5; i++) { const m = (a + b) / 2; if (f(m) > 0) a = m; else b = m; }
   }
-  return { x: o.x + d.x * b, z: o.z + d.z * b };
+  return pt(b);
 }

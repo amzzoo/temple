@@ -226,7 +226,7 @@ export function createScene3D(cv, opts) {
     const act = objectAt(x, y);
     if (act) { tapObject?.(act); return; }
     aim(x, y);
-    const h = groundHit(ray.ray.origin, ray.ray.direction, effects.relief.on ? gy : null, effects.relief.max); if (!h) return;
+    const h = groundHit(ray.ray.origin, ray.ray.direction, effects.relief.on ? gy : null, effects.relief.max, effects.relief.box); if (!h) return;
     const g = { x: Math.round(h.x * 100) / 100, z: Math.round(h.z * 100) / 100 }; // 和协议一样到公分
     marker.position.set(g.x, gy(g.x, g.z) + 0.05, g.z); markerT = performance.now();
     walkTo?.(g);
