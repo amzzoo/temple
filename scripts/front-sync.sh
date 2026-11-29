@@ -24,7 +24,7 @@ pull)
   git diff --quiet origin/main "$F" -- public && { echo "public/ 一样（${F:0:7}），不用同步"; exit 0; }
   git checkout -q -B front-sync origin/main
   git rm -rq public && git checkout -q "$F" -- public
-  del=$(git diff --cached --name-only --diff-filter=D origin/main | tr '\n' ' ')
+  del=$(git diff --cached --no-renames --name-only --diff-filter=D origin/main | tr '\n' ' ') # 改名也算删掉原来的网址（#307 Codex）
   sh=$(git diff --quiet origin/main "$F" -- shared && echo 一样 || echo "**不一样**（公开侧不该改 shared/，这次不同步它）")
   stat=$(git diff --cached --stat origin/main | tail -1)
   git commit -qm "前端同步：temple-front ${F:0:7}（#301）
@@ -54,9 +54,13 @@ merge)
   pr=$(api "https://api.github.com/repos/$PRIV/pulls?state=open&head=amzzoo:front-sync" | jq '.[0] // empty')
   [ -n "$pr" ] || { echo "没有开着的同步 PR"; exit 0; }
   n=$(jq -r .number <<<"$pr") h=$(jq -r .head.sha <<<"$pr")
-  grep -q '删掉的档案：没有' <<<"$(jq -r .body <<<"$pr")" || { echo "#$n 有删档，留给人看"; exit 0; }
-  files=$(api "https://api.github.com/repos/$PRIV/pulls/$n/files?per_page=100" | jq -r '.[].filename' | grep -v '^public/' || true)
-  [ -z "$files" ] || { echo "#$n 动到 public/ 以外：$files，留给人看"; exit 0; }
+  # 改了什么在本机用 git 算（#307 Codex）：不分页、改名算删掉、拿不到就停（set -e），不靠 API 的档案列表和 PR 说明
+  git fetch -q origin main "+refs/pull/$n/head:refs/remotes/front-sync-pr"
+  [ "$(git rev-parse refs/remotes/front-sync-pr)" = "$h" ] || { echo "#$n 的 head 刚变了，下次再看"; exit 0; }
+  ch=$(git diff --no-renames --name-status origin/main...refs/remotes/front-sync-pr)
+  del=$(awk -F'\t' '$1=="D"{print $2}' <<<"$ch"); out=$(awk -F'\t' '$2 !~ /^public\//{print $2}' <<<"$ch")
+  [ -z "$del" ] || { echo "#$n 有删档（$(echo $del)），留给人看"; exit 0; }
+  [ -z "$out" ] || { echo "#$n 动到 public/ 以外（$(echo $out)），留给人看"; exit 0; }
   ci=$(api "https://api.github.com/repos/$PRIV/actions/runs?head_sha=$h&event=pull_request" | jq -r '[.workflow_runs[] | select(.name=="Test and deploy")] | sort_by(.created_at) | last | "\(.status) \(.conclusion)"')
   [ "$ci" = "completed success" ] || { echo "#$n CI：$ci，还不合并"; exit 0; }
   jq -n --arg s "$h" '{merge_method:"merge", sha:$s}' | api -X PUT "https://api.github.com/repos/$PRIV/pulls/$n/merge" -d @- | jq -r '"合并 #'"$n"'：\(.message)"';;
