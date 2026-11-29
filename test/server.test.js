@@ -747,6 +747,28 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
   } finally { port = keep; await a2.stop(); }
 });
 
+test('山门的令牌桶最多攒 joinBurstMs 毫秒的量（#270 第三十八次）：默认 100 一次只放 joinRate 的十分之一；1000 时计时器晚到也补得上', async () => {
+  for (const [ms, want] of [[undefined, 1], ['1000', 8]]) {
+    const a2 = await boot({ JOIN_RATE: '10', ...(ms ? { JOIN_BURST_MS: ms } : {}), DATA_DIR: tmp('js-burst-') });
+    const keep = port; port = a2.server.address().port;
+    const cs = [];
+    try {
+      for (let i = 0; i < 8; i++) cs.push(client());
+      const first = await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot' || m.t === 'queue')));
+      const got = first.filter((m) => m.t === 'snapshot').length;
+      // 默认：桶里一开始 1 个；8 条连线到齐之间每 100 毫秒多 1 个（CI 比较慢），所以只要求很少（#299 CI）
+      if (ms) assert.equal(got, want, `joinBurstMs ${ms}：桶里一开始有 ${want} 个令牌`);
+      else assert.ok(got <= 3, `默认一开始只放进很少的人（${got}）`);
+      if (!ms) { // 事件循环卡 600 毫秒（计时器晚到）：默认不补，卡完以后最多多放 1 个（加上 sleep 那一小段补的）
+        const before = cs.filter((c) => c.msgs.some((m) => m.t === 'snapshot')).length;
+        const t = Date.now(); while (Date.now() - t < 600);
+        await sleep(30);
+        assert.ok(cs.filter((c) => c.msgs.some((m) => m.t === 'snapshot')).length - before <= 2, '晚掉的 600 毫秒不补');
+      }
+    } finally { for (const c of cs) c.ws.close(); port = keep; await a2.stop(); }
+  }
+});
+
 test('空位都已经是排在前面的新访客的：新来的人马上收到 bye:full，不用排到前面才知道；有座位的人回来照样排（第二十八次）', async () => {
   const dir = tmp('js-fullq-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 3 }));
   const a2 = await boot({ JOIN_RATE: '1', DATA_DIR: dir });

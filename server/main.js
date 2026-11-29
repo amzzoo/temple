@@ -171,7 +171,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'opstats.ms': 'OPSTATS_MS', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', 'count.ms': 'COUNT_MS', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'opstats.ms': 'OPSTATS_MS', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', joinBurstMs: 'JOIN_BURST_MS', 'count.ms': 'COUNT_MS', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -204,7 +204,9 @@ export function start(opts = {}) {
   let MAX_PER_IP = cfg.maxPerIp;
   // 入场限流（#116）：每秒最多 JOIN_RATE 人入寺（令牌桶，最多攒十分之一秒的量，一次放进来的人不会多到卡住事件循环），
   // 其余在山门外按到的顺序排队，收到 queue{pos}（第几位）。断线重连的人也一样排（例如重启后上千人同时重连）
-  let JOIN_RATE = cfg.joinRate, JOIN_BURST = Math.max(1, Math.ceil(JOIN_RATE / 10));
+  // 桶最多攒 joinBurstMs 毫秒的量（默认 100 = 计时器的间隔，忙的时候晚掉的不补；#270 第三十八次）
+  const burstOf = () => Math.max(1, Math.ceil(cfg.joinRate * cfg.joinBurstMs / 1000));
+  let JOIN_RATE = cfg.joinRate, JOIN_BURST = burstOf();
   const gate = { tokens: JOIN_BURST, at: Date.now() };
   const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
   const queue = []; // 排队的连接（已经送了 hello），按到的顺序
@@ -822,7 +824,7 @@ export function start(opts = {}) {
     Object.assign(cfg, next.cfg); R = { ...next, cfg };
     MAX_PER_IP = cfg.maxPerIp;
     wss.options.closeTimeout = cfg.closeMs; // 新的连线照新的值（ws 建连线时从这里拿）
-    JOIN_RATE = cfg.joinRate; JOIN_BURST = Math.max(1, Math.ceil(JOIN_RATE / 10)); gate.tokens = Math.min(gate.tokens, JOIN_BURST);
+    JOIN_RATE = cfg.joinRate; JOIN_BURST = burstOf(); gate.tokens = Math.min(gate.tokens, JOIN_BURST);
     const acts = actionsFrom(cfg); for (const [a, r] of Object.entries(acts)) Object.assign(room.actions[a], r);
     const nb = browserCfg(cfg);
     if (Object.keys(nb).some((k) => nb[k] !== toBrowser[k])) { Object.assign(toBrowser, nb); toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg'); } // 画面也用的（冷却、鞠躬距离）：在寺里的人马上换上
