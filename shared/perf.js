@@ -25,6 +25,10 @@ const R26 = { at: '2,000 人 stress，3 分钟（2 GB 开发机）', ref: 'docs/
 // 第二十七次：2 GB 开发机上 2,000 人 stress（没满载），3 分钟，交错各两次（docs/loadtest.md"第二十七次"）。延迟是合掌送达 p50
 const R27 = { at: '2,000 人 stress，3 分钟（2 GB 开发机，没满载）', ref: 'docs/loadtest.md 第二十七次', ver: '8391e62' };
 
+// 第二十八次：2 GB 开发机，空寺 3,000 人在 1 秒内一起入寺（新的 token，压测程序 scripts/burstload.js），直连 Node（docs/loadtest.md"第二十八次"）。
+// CPU 是服务器进程每秒一笔里最高的，延迟是入寺 p99（从开连线到收到入寺快照，含排队）
+const R28 = { at: '空寺 3,000 人 1 秒内一起入寺（2 GB 开发机，直连 Node）', ref: 'docs/loadtest.md 第二十八次', ver: '8391e62' };
+
 export const PERF = {
   'node.semiSpaceMB': [
     { ...R26, from: 0, to: 16, base: { cpu: 111, mem: 370 }, got: { cpu: 105, mem: 422 }, note: '0 = node 的默认；事件循环 p99 中位 74 → 67 ms（第 1 次）' },
@@ -37,7 +41,13 @@ export const PERF = {
     { at: '3,000 人 stress，3 分钟（CPU 满载）', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67', from: 100, to: 200, base: { cpu: 162, lat: 153 }, got: { cpu: 155, lat: 221 }, note: '每秒帧数 13,007 → 9,535；鞠躬送达 p50 862 → 557 ms（只跑一次）' },
     { at: '3,000 人 stress，3 分钟（CPU 满载）', ref: 'docs/loadtest.md 第二十五次', ver: 'd54ca67', from: 100, to: 300, base: { cpu: 162, lat: 153 }, got: { cpu: 155, lat: 288 }, note: '每秒帧数 13,007 → 7,769；鞠躬送达 p50 862 → 647 ms（只跑一次）' },
   ],
+  joinRate: [
+    { ...R28, from: 100, to: 200, base: { cpu: 150, lat: 31249 }, got: { cpu: 152, lat: 18208 }, note: '空寺 3,000 人 1 秒内来：实际每秒放进约 96 → 165 人，都在排队、收到位置（只跑一次）' },
+    { ...R28, from: 100, to: 500, base: { cpu: 150, lat: 31249 }, got: { cpu: 184, lat: 23819 }, note: '比 200 慢：服务器忙不过来，没有人排队，最慢的 24 秒听不到服务器（浏览器 15 秒就会重连）（只跑一次）' },
+    { ...R28, from: 100, to: 1000, base: { cpu: 150, lat: 31249 }, got: { cpu: 180, lat: 24894 }, note: '和 500 一样：没有人排队（只跑一次）' },
+  ],
   'listen.backlog': [
+    { ...R28, from: 16384, to: 4096, base: { cpu: 184, lat: 23819 }, got: { cpu: 180, lat: 24964 }, note: '3,000 人 1 秒内入寺、joinRate 500：listen 队列最深 2,321 / 2,282，都没满、没丢（只跑一次）' },
     { ...R25, from: 511, to: 4096, base: { cpu: 106, lat: 10321 }, got: { cpu: 108, lat: 8952 }, note: '排不下被系统丢掉的连线 23,809 → 0 次，Nginx 502 181 → 0（第 1 次）' },
     { ...R25, from: 511, to: 4096, base: { cpu: 108, lat: 10946 }, got: { cpu: 105, lat: 6933 }, note: '排不下被系统丢掉的连线 19,656 → 0 次，Nginx 502 216 → 0（第 2 次）' },
   ],
