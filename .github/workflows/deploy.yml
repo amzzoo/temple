@@ -25,7 +25,9 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # #300：GitHub 主机的分钟数用完（私有仓库），test 改在工作机上的自托管 runner（帐户 ghrunner，标签 temple-ci，只跑这个私有仓库的程序）。
+    # 仓库变量 CI_RUNNER = hosted 就回到 GitHub 主机（云端的恢复方式）；没设就用自托管。deploy 照旧，另一个 PR 再搬
+    runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64", "temple-ci"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
