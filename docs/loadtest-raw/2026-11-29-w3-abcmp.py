@@ -18,8 +18,8 @@ for b in sys.argv[1:]:
         st0=DT.datetime.fromisoformat(m0.group(1)); seg=[]
         for l in open(b+'-dev-vmstat.txt'):
             f=l.split()
-            if len(f)>=19 and f[0].isdigit():
-                t=DT.datetime.fromisoformat(f[17]+' '+f[18]); d=(t-st0).total_seconds()
+            if len(f)>=20 and f[0].isdigit():
+                t=DT.datetime.fromisoformat(f[-2]+' '+f[-1]); d=(t-st0).total_seconds() # 最后两栏是日期、时间（st 后面还有 gu，#288 Codex）
                 if LO<=d<=HI: seg.append((int(f[12])+int(f[13]), int(f[16])))
     else:
         pk=max(range(len(rows)), key=lambda i: rows[i][0]) if rows else 0
