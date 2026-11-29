@@ -49,7 +49,7 @@ export class Interest {
     // 名单外的两层（#137）：1 远处 = 排到第 far 名（每 farMs 重算）；2 更远 = far 以外按距离稳定抽样（每 distMs 重算，最多 distMax 人）
     // dist：[[米, 比例 0–1], …] 由近到远，再远用 distRest。layers[0] 就是近处的名单 sets
     this._params({ k, exit, max, core, far, farMs, dist, distRest, distMs, distMax });
-    this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers, new Map(), new Map()]; this.due = [null, new Map(), new Map()];
+    this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers]; this.due = [null, new Map(), new Map()];
   }
   _params({ k, exit, max, core = this.core0, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
     this._ho = null; // 比例改了：抽样的顺序要重排
@@ -64,7 +64,7 @@ export class Interest {
   // 这里不发消息：调用的人先记下每人原来看得到谁（everyone），重算完再比对，发 join / leave / tier
   configure(opts) {
     this._params(opts);
-    for (const l of [1, 2]) if (!this.far || (l === 2 && !this.distOn)) { this.layers[l].clear(); this.lwatch[l].clear(); }
+    for (const l of [1, 2]) if (!this.far || (l === 2 && !this.distOn)) this.layers[l].clear();
     this.due[1].clear(); this.due[2].clear();
     this.invalidate();
   }
@@ -295,11 +295,20 @@ export class Interest {
     return (this._ho = { tick: this.tick, pos: this.pos, size: this.pos.size, ids, hs });
   }
   distPct(d) { for (const [m, q] of this.dist) if (d <= m) return q; return this.distRest; }
-  _lw(l, id, v, on) { if (!this.reverse) return; const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
+  // 反查表只留近处（层 0：每个动作、走动都要找看得到他的人）。远处两层不留（#275）：那两层的人进进出出最多（本机 600 人 stress 量过，
+  // 反查表的加减七成是远处两层），用到的只有每 farMs / distMs 发一次位置（照观看者扫，outer）、静坐 / 暂离和离开（都很少，扫一遍）
+  _lw(l, id, v, on) { if (!this.reverse || l) return; const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
   _layer(l, v) { let s = this.layers[l].get(v); if (!s) this.layers[l].set(v, (s = new Set())); return s; }
   // v 看得到 id 的哪一层：0 近处、1 远处、2 更远、-1 看不到
   layerOf(v, id) { for (let l = 0; l < 3; l++) if (this.layers[l].get(v)?.has(id)) return l; return -1; }
-  audienceOf(l, id) { this._needReverse(); return this.lwatch[l].get(id) || EMPTY; }
+  audienceOf(l, id) {
+    this._needReverse();
+    if (!l) return this.watchers.get(id) || EMPTY;
+    const s = new Set(); for (const [v, S] of this.layers[l]) if (S.has(id)) s.add(v); // 远处两层没有反查表：扫过每个观看者（只给很少发生的事用）
+    return s;
+  }
+  // 远处第 l 层：观看者 -> 他看得到的人（Map(v -> Set)）。照观看者发位置用，不要改它
+  outer(l) { return this.layers[l]; }
   _needReverse() { if (!this.reverse) throw new Error('这个 Interest 没有反向索引（reverse: false，worker 的副本）'); }
   // v 看得到的所有人（三层合起来）：Map(id -> 层)
   everyone(v) { const m = new Map(); for (let l = 2; l >= 0; l--) for (const id of this.layers[l].get(v) || []) m.set(id, l); return m; }
@@ -442,20 +451,18 @@ export class Interest {
   // 有人离开寺（或断开不再观看）：从所有名单里拿掉。返回原来看得到他的观看者
   forget(id) {
     if (!this.reverse) return this._forgetScan(id);
-    const had = [...this.audience(id)];
+    const had = new Set(this.audience(id));
     for (const v of had) this.sets.get(v)?.delete(id);
     this.watchers.delete(id);
     for (const s of this.sets.get(id) || []) this.watch(s, id, false);
     for (const l of [1, 2]) { // 名单外两层也马上拿掉（#137：不能留下假人）
-      for (const v of this.audienceOf(l, id)) { this.layers[l].get(v)?.delete(id); if (!had.includes(v)) had.push(v); }
-      this.lwatch[l].delete(id);
-      for (const s of this.layers[l].get(id) || []) this._lw(l, s, id, false);
+      for (const [v, S] of this.layers[l]) if (S.delete(id)) had.add(v); // 没有反查表：扫过每个观看者（离开每秒几个）
       this.layers[l].delete(id); this.due[l].delete(id);
     }
     this.sets.delete(id); this.pins.delete(id); this.reach.delete(id); this.pinDirty.delete(id); // 离开了：不留着（#102 Codex）
     for (const m of this.pins.values()) m.delete(id);
     if (this.ops) this.ops.push(['g', id]);
-    return had;
+    return [...had];
   }
   // 没有反向索引（worker 的副本）：扫过每个观看者的三层拿掉他。离开很少（每秒几个），3,000 人时一次约几十万分之一秒到几毫秒
   _forgetScan(id) {
