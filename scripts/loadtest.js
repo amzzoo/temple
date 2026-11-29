@@ -400,6 +400,8 @@ async function main() {
   if (START_AT) { const wait = START_AT - Date.now(); if (wait > 0) await sleep(wait); else console.log(`（入寺比 --start-at 晚了 ${-wait} 毫秒）`); }
   const total = MINUTES * 60_000, start = START_AT && START_AT > t0 ? Math.max(START_AT, Date.now()) : Date.now(), until = start + total * 0.8;
   win = newWindow();
+  // 场景开始和结束的绝对时间（UTC）：开发机的 vmstat 带时间，照这两个时间切出同一段，整机和服务器的 CPU 才对得上（第四十次 A/B）
+  console.log(`场景时间：开始 ${new Date(start).toISOString()}，场景到 ${new Date(until).toISOString()}，之后是全部断线重连`);
   const lives = SCENARIO === 'churn' ? bots.map((b) => b.churnLife(until)) : bots.map((b) => b.life(until));
   // churn 的突发：那一刻另外 BURST 人同时到（这个进程只开自己那一份）
   const burst = [];
