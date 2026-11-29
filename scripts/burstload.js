@@ -57,7 +57,8 @@ function one(i, kind, { keep = false, seat = null } = {}) {
   const fail = (why) => { bump(R.fail, why); sec(Date.now()).fail++; };
   return new Promise((resolve) => {
     let done = false; const end = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
-    const timer = setTimeout(() => { R.timeout++; sec(Date.now()).fail++; try { s?.destroy?.(); ws?.terminate?.(); } catch {} end(null); }, TIMEOUT);
+    let settle = null; // 入寺、重连：这个连线结束时把最长没听到服务器的一段记下来（成功、bye、逾时、提早断都算，只算一次）
+    const timer = setTimeout(() => { R.timeout++; sec(Date.now()).fail++; settle?.(); try { s?.destroy?.(); ws?.terminate?.(); } catch {} end(null); }, TIMEOUT);
     let s = null, ws = null;
     if (kind === 'tcp') {
       s = TLS ? tls.connect({ host, port, rejectUnauthorized: !INSECURE }) : net.connect({ host, port });
@@ -73,15 +74,16 @@ function one(i, kind, { keep = false, seat = null } = {}) {
       ws.on('close', () => { if (!done) { R.closedEarly++; end(null); } });
       return;
     }
-    let queued = false, heard = t, gap = 0;
+    let queued = false, heard = t, gap = 0, settled = false;
     const hear = () => { const now = Date.now(); gap = Math.max(gap, now - heard); heard = now; };
+    settle = () => { if (settled) return; settled = true; hear(); R.gaps.push(gap); if (gap > SNAP_MS) R.wouldRetry++; };
     ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tokenOf(i) })));
     ws.on('message', (data, bin) => {
       for (const m of decode(data, bin)) {
         if (m.t === 'queue') { hear(); if (!queued) { queued = true; R.queued++; } R.queueMax = Math.max(R.queueMax, m.pos | 0); }
-        else if (m.t === 'bye') { bump(R.byes, m.reason); }
+        else if (m.t === 'bye') { bump(R.byes, m.reason); settle(); } // 服务器说话了（满了、繁忙…）：浏览器照 bye 处理，不是等不到快照
         else if (m.t === 'snapshot' && !m.watch && !done) {
-          clearTimeout(timer); ok(); hear(); R.gaps.push(gap); if (gap > SNAP_MS) R.wouldRetry++;
+          clearTimeout(timer); ok(); settle();
           const me = m.people.find((p) => p.id === m.you);
           if (seat) { if (me && me.seat === seat.seat && me.n === seat.n) R.sameSeat++; else R.changedSeat++; }
           const info = { seat: me?.seat, n: me?.n };
@@ -89,7 +91,7 @@ function one(i, kind, { keep = false, seat = null } = {}) {
         }
       }
     });
-    ws.on('close', () => { if (!done) { R.closedEarly++; end(null); } });
+    ws.on('close', () => { if (!done) { R.closedEarly++; settle(); end(null); } });
   });
 }
 
@@ -118,7 +120,7 @@ if (MODE === 'rejoin') {
   const warm = await (async () => { const ps = []; for (let k = 0; k < mine.length; k++) { const at = T0 + (k / mine.length) * WARM; if (at > Date.now()) await sleep(at - Date.now()); ps.push(one(mine[k], 'join', { keep: true })); } return Promise.all(ps); })();
   warm.forEach((r, k) => { if (r) seats.set(mine[k], r); });
   console.log(`第一段：入寺 ${seats.size}/${mine.length} 人`);
-  Object.assign(R, { tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, perSec: new Map() });
+  Object.assign(R, { tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, wouldRetry: 0, gaps: [], perSec: new Map() }); // 第一段（暖身）的不算
   const at = BURST_AT || Date.now() + 5000; if (at > Date.now()) await sleep(at - Date.now());
   for (const r of seats.values()) r.ws.terminate(); // 全部同时断线（不送 close，像断网）
   T0 = Date.now();
