@@ -319,7 +319,8 @@ export function start(opts = {}) {
   const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, record(room.moveEv(p)), 'move'); };
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
-  function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
+  const reindex = () => { const t0 = performance.now(); reindex0(); metrics.time('reindex', performance.now() - t0); }; // 照此刻的位置重建主线程的格子索引（#282 第二步计时）
+  function reindex0() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
   // 重算名单（#122 第 2 步：在另一个核上算，server/aoi.js；worker 停了就在主线程算），把变化当成 join / leave 发给观看者。
   // AOI_WORKER=off：一开始就在主线程算（测试、查问题用）
   let nearCarry = 0; // 主线程上为名单花的时间（重建索引、送出），记到下一次结果回来时
@@ -362,6 +363,10 @@ export function start(opts = {}) {
     leaveRecs.clear(); moveRecs.clear();
     metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped); nearCarry = 0;
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
+    // 分项（#282 第二步）：主线程套用 worker 的结果、编好送出；worker 上照操作改副本、重算（其中近处名单、名单外两层）。父项含子项，不能加起来
+    if (info.applyMs !== undefined) metrics.time('apply', info.applyMs);
+    metrics.time('diffs', performance.now() - t0);
+    if (info.workerT) for (const k of ['replay', 'update', 'near', 'outer']) metrics.time('w.' + k, info.workerT[k]);
     sendRegionCounts();
   }
   // 全寺人数：变了才发给所有人，最多每 count.ms 一次（#72 第二十八次：5,000 人一起入寺时每进来一个人就发一次，
@@ -381,7 +386,8 @@ export function start(opts = {}) {
   // 名单外两层（#137）：这段时间走动过的人，每 farMs / distMs 把最新的目的地发给看得到他的远处观看者（一笔记录大家共用）
   // 远处两层没有反查表（#275）：照观看者扫他那一层，和走动过的人比（哪边小扫哪边）
   const outerMoved = [null, new Set(), new Set()];
-  function sendOuter(l) {
+  function sendOuter(l) { const t0 = performance.now(); sendOuter0(l); metrics.time('outer' + l, performance.now() - t0); } // 名单外两层定时送位置（#282 第二步计时）
+  function sendOuter0(l) {
     const moved = outerMoved[l]; if (!moved.size) return;
     const recs = new Map();
     const one = (v, id) => {
@@ -497,7 +503,8 @@ export function start(opts = {}) {
     return d.slice(0, WATCH_N).map((x) => x[1]);
   }
   const toWatchers = (rec, kind) => { for (const c of watchers) outbox.push(c, rec); if (watchers.size) metrics.kind(kind, rec.length, watchers.size); };
-  function watchTick() {
+  function watchTick() { const t0 = performance.now(); watchTick0(); metrics.time('watch', performance.now() - t0); } // 观礼的人看到的山门附近（#282 第二步计时）
+  function watchTick0() {
     if (!watchers.size) return;
     const next = new Set(watchPick());
     for (const id of [...watchList.keys()]) if (!next.has(id)) { watchList.delete(id); toWatchers(record({ t: 'ev', a: 'leave', id }), 'leave'); }
@@ -539,7 +546,8 @@ export function start(opts = {}) {
   // 没有任何个人的东西（没有 token、没有自己是谁、没有候补位置），所以可以快取：编一次 JSON、压一次 gzip，Nginx 再用 proxy_cache 一秒（#200 第 4 步），进 Node 的每秒约一个。
   // 最近 30 秒有人来拿才做，没人看不花 CPU。t 是生成的服务器时间：浏览器照它判断画面多旧，太旧如实说"更新暂停"。
   let shared = null, sharedSeq = 0, sharedWant = 0, sharedTimer = 0;
-  function buildShared() {
+  function buildShared() { const t0 = performance.now(); buildShared0(); metrics.time('shared', performance.now() - t0); } // 普通观礼的共享画面（#282 第二步计时）
+  function buildShared0() {
     const t = room.now(), at = Date.now();
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
     const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), seats: room.seats, free: freeSeats(), wait: watchQ.length,
@@ -559,7 +567,8 @@ export function start(opts = {}) {
     res.writeHead(200, { ...h, ...(gzip ? { 'Content-Encoding': 'gzip' } : {}), 'Content-Length': buf.length });
     res.end(req.method === 'HEAD' ? undefined : buf);
   }
-  function crowdTick() {
+  function crowdTick() { const t0 = performance.now(); crowdTick0(); metrics.time('crowd', performance.now() - t0); } // 远处人群（#282 第二步计时）
+  function crowdTick0() {
     if (crowdS !== cfg['crowd.cell']) { crowdS = cfg['crowd.cell']; crowdPrev = new Map(); toAll(record({ t: 'crowd', s: crowdS, full: true, c: [] }), 'crowd'); } // 格子大小改了：大家先清空
     const next = crowdCells(room.people, room.now(), crowdS), c = crowdDiff(crowdPrev, next);
     crowdPrev = next;

@@ -364,10 +364,11 @@ export class Interest {
       const last = this.reach.get(v);
       const skip = this.incremental && last && this.sets.has(v) && this.pinsStable(v, now) && !(last.box ? this.changedIn(last.box, last.tick) || this.changedNear(p, 0, last.tick) : this.changedNear(p, last.r, last.tick));
       const outerDue = this.far > 0 && (!((this.due[1].get(v) ?? -Infinity) > now) || (this.distOn && !((this.due[2].get(v) ?? -Infinity) > now)));
-      if (skip) { this.stats.skipped++; if (!outerDue) continue; const r = this._outer(v, p, this.sets.get(v), [], [], now); this._logR(v); if (r.enter.length || r.exit.length || r.tier.length || r.l1In.length || r.l1Out.length || r.l2In.length || r.l2Out.length) out.push({ v, nIn: [], nOut: [], ...r }); continue; }
+      if (skip) { this.stats.skipped++; if (!outerDue) continue; const o0 = this.tm && performance.now(); const r = this._outer(v, p, this.sets.get(v), [], [], now); if (this.tm) this.tm.outer += performance.now() - o0; this._logR(v); if (r.enter.length || r.exit.length || r.tier.length || r.l1In.length || r.l1Out.length || r.l2In.length || r.l2Out.length) out.push({ v, nIn: [], nOut: [], ...r }); continue; }
       this.pinDirty.delete(v);
       const cur = this.sets.get(v) || EMPTY, next = new Set();
-      const m = this.near(v, this.exit), nid = this._nid, nd = this._nd;
+      const n0 = this.tm && performance.now(), m = this.near(v, this.exit), nid = this._nid, nd = this._nd;
+      if (this.tm) this.tm.near += performance.now() - n0;
       const kk = Math.min(this.k, m);
       const dk = kk ? nd[kk - 1] : 0, keep = Math.max(this.stayX * dk, dk + this.stayM), keep2 = keep * keep;
       // 这次的结果只跟这个范围里的人有关：人不够 exit 个时，哪里来了人都可能补进来，所以是无限大
@@ -399,7 +400,8 @@ export class Interest {
       for (const id of cur) if (!next.has(id)) { (exit ||= []).push(id); this.watch(id, v, false); }
       this.sets.set(v, next);
       if (this.far > 0) {
-        const r = this._outer(v, p, next, enter || [], exit || [], now);
+        const o0 = this.tm && performance.now(), r = this._outer(v, p, next, enter || [], exit || [], now);
+        if (this.tm) this.tm.outer += performance.now() - o0;
         this._logR(v);
         if (r.enter.length || r.exit.length || r.tier.length || enter || exit || r.l1In.length || r.l1Out.length || r.l2In.length || r.l2Out.length) out.push({ v, nIn: enter || [], nOut: exit || [], ...r });
         continue;
