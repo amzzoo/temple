@@ -174,6 +174,9 @@ test('#282 人数分段：分界、每人下行照人 × 秒算、空寺那段�
   assert.deepEqual(d.bands.map((b) => b.band), ['0', '100–499']);
   assert.equal(d.bands[0].downKBps, null, '空寺：没有人可以平均');
   assert.equal(d.bands[0].records, 2); assert.equal(d.bands[0].minutes, 1.2, '关机时只有 10 秒的那一行不算成一分钟（#292 Codex）');
+  // opstats.ms 改成 120 秒：一行就是两分钟；CPU 照秒数加权（120 秒 60% + 60 秒 30% → 50%）
+  const [v] = summarize([rec(200, 0, 60, 120), rec(300, 0, 30, 60)]);
+  assert.equal(v.bands[0].records, 2); assert.equal(v.bands[0].minutes, 3, '120 秒的一行算成 2 分钟'); assert.equal(v.bands[0].cpuMeanPct, 50);
   const b = d.bands[1];
   assert.equal(b.minutes, 2); assert.equal(b.cpuMeanPct, 40); assert.equal(b.onlineMean, 250);
   assert.equal(b.downKBps, 1.4, '(200×2 + 300×1) KB·人 ÷ 500 人'); assert.equal(b.upMsgPerSec, 1); assert.equal(b.sittingPct, 50);
