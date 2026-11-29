@@ -1,0 +1,67 @@
+[10:31:33] 压测机 13.229.112.188：放 e0bc755 的压测程序；整批锁：0cb1a1b1f23831c7b22b59bcc54944651d3c3919 拿着 （这批的锁 0cb1a1b1f23831c7b22b59bcc54944651d3c3919）
+[10:31:44] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         515        7101           2         367        7215 
+[10:31:59] 开发机：ip-172-26-13-151 2 Mem:            1905         482         520           2        1104        1423 v22.23.5 16384 16384 1024 
+[10:31:59] 压测机：1024 1048576 32768	60999 2 Total: 171 TCP:   7 (estab 1, closed 0, orphaned 0, timewait 0) 
+[10:32:00] == 1. 原来的 Nginx（limit_conn 20），服务器 maxPerIp 50：同一个 IP
+dev-stopped
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":97.9,"heap":9.4,"external":14.7,"arrayBu
+nginx: [warn] 8192 worker_connections exceed open file resource limit: 1024
+nginx-on-old
+[10:32:07] -- old-21：--n 21 --hold 3000
+[10:32:08]    前：服务器 fd 27 rss 100620 kB；nginx worker fd 8；"connections":0,"queue":0
+file:///home/ubuntu/w3lt/perip.mjs:6
+import { WebSocket } from '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js';
+         ^^^^^^^^^
+SyntaxError: Named export 'WebSocket' not found. The requested module '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js' is a CommonJS module, which may not support all module.exports as named exports.
+CommonJS modules can always be imported via the default export, for example using:
+
+import pkg from '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js';
+const { WebSocket } = pkg;
+
+    at #asyncInstantiate (node:internal/modules/esm/module_job:463:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:561:5)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.13.1
+[10:32:17]    后（8 秒）：服务器 fd 27 rss 94736 kB；nginx worker fd 8；"connections":0,"queue":0
+[10:32:17] -- old-100：--n 100 --hold 3000
+[10:32:18]    前：服务器 fd 27 rss 94840 kB；nginx worker fd 8；"connections":0,"queue":0
+file:///home/ubuntu/w3lt/perip.mjs:6
+import { WebSocket } from '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js';
+         ^^^^^^^^^
+SyntaxError: Named export 'WebSocket' not found. The requested module '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js' is a CommonJS module, which may not support all module.exports as named exports.
+CommonJS modules can always be imported via the default export, for example using:
+
+import pkg from '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js';
+const { WebSocket } = pkg;
+
+    at #asyncInstantiate (node:internal/modules/esm/module_job:463:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:561:5)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.13.1
+[10:32:27]    后（8 秒）：服务器 fd 27 rss 95092 kB；nginx worker fd 8；"connections":0,"queue":0
+[10:32:28] == 2. 新的 Nginx（每 IP 200、每秒 10 可以攒 40），maxPerIp 50：同一个 IP
+dev-stopped
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.8,"heap":9.5,"external":14.7,"arrayBu
+nginx: [warn] 8192 worker_connections exceed open file resource limit: 1024
+nginx-on-new
+[10:32:36] -- new-20：--n 20 --hold 3000
+[10:32:37]    前：服务器 fd 27 rss 101380 kB；nginx worker fd 8；"connections":0,"queue":0
+file:///home/ubuntu/w3lt/perip.mjs:6
+import { WebSocket } from '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js';
+         ^^^^^^^^^
+SyntaxError: Named export 'WebSocket' not found. The requested module '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js' is a CommonJS module, which may not support all module.exports as named exports.
+CommonJS modules can always be imported via the default export, for example using:
+
+import pkg from '/home/ubuntu/w3lt/e0bc755/node_modules/ws/index.js';
+const { WebSocket } = pkg;
+
+    at #asyncInstantiate (node:internal/modules/esm/module_job:463:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:561:5)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.13.1
