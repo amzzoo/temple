@@ -7,15 +7,21 @@ import { summarize } from '../scripts/opstats-summary.js';
 
 const { dir, days } = workerData;
 const DAY_RE = /^opstats-\d{4}-\d{2}-\d{2}\.jsonl$/;
-try {
-  const files = fs.readdirSync(dir).filter((n) => DAY_RE.test(n)).sort().slice(-days);
-  let bad = 0, records = 0; const out = [];
+// 目录不存在 = 还没有档案；单一个档案在读的时候不见了（保留规则删掉最旧的）= 跳过那一个、数出来，其他照算（#296 Codex）
+function run() {
+  let files = [];
+  try { files = fs.readdirSync(dir).filter((n) => DAY_RE.test(n)).sort().slice(-days); }
+  catch (e) { if (e.code !== 'ENOENT') return { ok: false, error: e.message }; }
+  let bad = 0, records = 0; const out = [], read = [], missing = [];
   for (const n of files) {
+    let text;
+    try { text = fs.readFileSync(path.join(dir, n), 'utf8'); } catch (e) { if (e.code === 'ENOENT') { missing.push(n); continue; } return { ok: false, error: e.message }; }
     const recs = [];
-    for (const l of fs.readFileSync(path.join(dir, n), 'utf8').split('\n')) { if (!l) continue; try { recs.push(JSON.parse(l)); } catch { bad++; } }
-    records += recs.length; out.push(...summarize(recs));
+    for (const l of text.split('\n')) { if (!l) continue; try { recs.push(JSON.parse(l)); } catch { bad++; } }
+    records += recs.length; out.push(...summarize(recs)); read.push(n);
   }
-  parentPort.postMessage({ ok: true, files, bad, records, days: out });
-} catch (e) {
-  parentPort.postMessage(e.code === 'ENOENT' ? { ok: true, files: [], bad: 0, records: 0, days: [] } : { ok: false, error: e.message });
+  return { ok: true, files: read, missing, bad, records, days: out };
 }
+let r;
+try { r = run(); } catch (e) { r = { ok: false, error: e.message }; }
+parentPort.postMessage(r);

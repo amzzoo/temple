@@ -882,20 +882,30 @@ export function start(opts = {}) {
       regions: { ...interest.counts }, aoi: aoi.usingWorker ? 'worker' : 'main', memMB: { rss: +(m.rss / 1048576).toFixed(1), heap: +(m.heapUsed / 1048576).toFixed(1) } }; },
   });
 
-  // 每日汇总（后台页按了按钮才算，#282 第四步）：在另一个线程读档、汇总，主线程只等结果；同样的天数一分钟内拿过就用上次的，同时只算一份；
-  // 15 秒算不完就停掉那个线程、如实回错（档案很大或磁盘很慢）
+  // 每日汇总（后台页按了按钮才算，#282 第四步）：在另一个线程读档、汇总，主线程只等结果；
+  // 整个入口同时只开一个线程（不同天数也排同一列，#296 Codex），轮到了先看一分钟内有没有算过同样的天数；
+  // 15 秒算不完就停掉那个线程、如实回错；失败的（含线程开不起来）不留，下一次重算
   const opsCache = new Map();
+  let opsChain = Promise.resolve();
+  const opsRun = (days) => new Promise((resolve) => {
+    let w, timer;
+    const done = (r) => { clearTimeout(timer); w?.terminate().catch(() => {}); resolve(r); };
+    try { w = new Worker(new URL('./opstats-worker.js', import.meta.url), { workerData: { dir: OPSTATS_DIR, days }, resourceLimits: { maxOldGenerationSizeMb: 128 } }); }
+    catch (e) { return done({ ok: false, error: '汇总的线程开不起来：' + e.message }); }
+    timer = setTimeout(() => done({ ok: false, error: '汇总超过 15 秒，停掉了' }), 15_000);
+    w.once('message', done); w.once('error', (e) => done({ ok: false, error: e.message }));
+    w.once('exit', (code) => done({ ok: false, error: `汇总的线程结束了（${code}）` }));
+  });
   const opsSummary = (days) => {
-    const c = opsCache.get(days);
-    if (c && (c.p || Date.now() - c.t < 60_000)) return c.p || Promise.resolve(c.r);
-    const p = new Promise((resolve) => {
-      const w = new Worker(new URL('./opstats-worker.js', import.meta.url), { workerData: { dir: OPSTATS_DIR, days }, resourceLimits: { maxOldGenerationSizeMb: 128 } });
-      const done = (r) => { clearTimeout(timer); w.terminate().catch(() => {}); resolve(r); };
-      const timer = setTimeout(() => done({ ok: false, error: '汇总超过 15 秒，停掉了' }), 15_000);
-      w.once('message', done); w.once('error', (e) => done({ ok: false, error: e.message }));
-      w.once('exit', (code) => done({ ok: false, error: `汇总的线程结束了（${code}）` }));
-    }).then((r) => { const out = { ...r, at: Date.now() }; if (r.ok) opsCache.set(days, { t: out.at, r: out }); else opsCache.delete(days); return out; }); // 失败的不留，下一次重算
-    opsCache.set(days, { p });
+    const fresh = () => { const c = opsCache.get(days); return c && Date.now() - c.at < 60_000 ? c : null; };
+    if (fresh()) return Promise.resolve(fresh());
+    const p = opsChain.then(async () => {
+      if (fresh()) return fresh(); // 排队的时候前一个人已经算好同样的天数
+      const r = await opsRun(days), out = { ...r, at: Date.now() };
+      if (r.ok) opsCache.set(days, out); else opsCache.delete(days);
+      return out;
+    }).catch((e) => ({ ok: false, error: e.message, at: Date.now() }));
+    opsChain = p;
     return p;
   };
 

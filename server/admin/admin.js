@@ -178,7 +178,7 @@ $('#opsLoad').addEventListener('click', async () => {
     const r = await (await fetch('/api/opstats?days=7')).json();
     if (!r.ok) { msg.textContent = '汇总失败：' + (r.error || '不明'); return; }
     if (r.off) { msg.textContent = '这个服务没有运营统计'; $('#ops').replaceChildren(); return; }
-    msg.textContent = `${r.files.length} 个档案、${fmt(r.records, 0)} 行${r.bad ? `、${fmt(r.bad, 0)} 行坏的（跳过）` : ''}；${new Date(r.at).toLocaleTimeString()} 算的（一分钟内再按用同一份）`;
+    msg.textContent = `${r.files.length} 个档案、${fmt(r.records, 0)} 行${r.bad ? `、${fmt(r.bad, 0)} 行坏的（跳过）` : ''}${r.missing?.length ? `、${r.missing.length} 个档案读的时候被删掉了（保留规则）` : ''}；${new Date(r.at).toLocaleTimeString()} 算的（一分钟内再按用同一份）`;
     $('#ops').replaceChildren(...(r.days.length ? [...r.days].reverse().map(opsDay) : [el('p', { className: 'note', textContent: '还没有记录' })]));
   } catch (e) { msg.textContent = '连不上：' + e.message; } finally { btn.disabled = false; }
 });
