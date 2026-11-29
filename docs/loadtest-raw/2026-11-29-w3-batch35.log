@@ -1,0 +1,39 @@
+[06:26:37] 压测机 47.131.213.144：放 16867a1 的压测程序；整批锁：678e2f3fac7f98d5fab45f8d50a15af1ba6e0e08 拿着 （这批的锁 678e2f3fac7f98d5fab45f8d50a15af1ba6e0e08）
+[06:26:58] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         495        7136           2         352        7235 
+[06:27:19] 开发机：ip-172-26-13-151 2 Mem:            1905         485         545           2        1075        1419 v22.23.5 
+[06:27:53] 开发机（空着）：steal 0%、us+sy 0%
+[06:28:05] 组前 200 人：steal 1%、us+sy 0%
+[06:28:05] == 2026-11-29-w3-t-200-16867a1：200 人、座位 400、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.3,"heap":9.4,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[06:31:41] 2026-11-29-w3-t-200-16867a1 压测程序结束
+dev-stopped
+[06:32:11] 2026-11-29-w3-t-200-16867a1 收回 11 个文件
+[06:32:24] 组后 200 人：steal 0%、us+sy 0%
+[06:33:09] 组前 500 人：
+[06:33:09] == 2026-11-29-w3-t-500-16867a1：500 人、座位 700、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.3,"heap":9.4,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[06:36:49] 2026-11-29-w3-t-500-16867a1 压测程序结束
+dev-stopped
+[06:37:19] 2026-11-29-w3-t-500-16867a1 收回 11 个文件
+[06:37:31] 组后 500 人：steal 0%、us+sy 0%
+[06:37:44] 组前 1000 人：steal 0%、us+sy 0%
+[06:37:44] == 2026-11-29-w3-t-1000-16867a1：1000 人、座位 1200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.1,"heap":9.4,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[06:41:28] 2026-11-29-w3-t-1000-16867a1 压测程序结束
+dev-stopped
+[06:41:58] 2026-11-29-w3-t-1000-16867a1 收回 11 个文件
+[06:42:10] 组后 1000 人：steal 2%、us+sy 0%
+[06:42:23] 组前 2000 人：steal 0%、us+sy 0%
+[06:42:23] == 2026-11-29-w3-t-2000-16867a1：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.8,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[06:46:18] 2026-11-29-w3-t-2000-16867a1 压测程序结束
+dev-stopped
+[06:46:48] 2026-11-29-w3-t-2000-16867a1 收回 11 个文件
+[06:47:00] 组后 2000 人：steal 0%、us+sy 0%
+[06:47:03] 整批锁（结束前）：678e2f3fac7f98d5fab45f8d50a15af1ba6e0e08 拿着 
+dev-stopped
+[06:47:05] 第三十五次全部跑完

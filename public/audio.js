@@ -43,7 +43,6 @@ export const Sound = {
     this.noise(0.18, 'lowpass', 700, 0.7, 0.25 * v, 0, 0.002, 0.3);
   },
   qing(v = 1) { if (!this.ctx) return; for (const [f, a, d] of [[528, 1, 4.5], [1412, 0.42, 3.2], [2692, 0.16, 2], [531, 0.5, 4]]) this.tone(f, a * 0.09 * v, d, 0, 'sine', 0.003, 0.6); },
-  tick() { if (!this.ctx) return; const p = 0.9 + Math.random() * 0.25; this.noise(0.04, 'bandpass', 2600 * p, 4, 0.22, 0, 0.001, 0.15); this.tone(1650 * p, 0.06, 0.06, 0, 'triangle', 0.001, 0.1); },
   strike() { if (!this.ctx) return; this.noise(0.35, 'highpass', 2200, 0.7, 0.06, 0, 0.02, 0.2); this.noise(0.9, 'lowpass', 500, 0.5, 0.05, 0.15, 0.2, 0.3); },
   chime() { if (!this.ctx) return; this.tone(1318, 0.05, 2.8, 0, 'sine', 0.004, 0.7); this.tone(1976, 0.03, 2.2, 0.06, 'sine', 0.004, 0.7); this.tone(2637, 0.015, 1.6, 0.12, 'sine', 0.004, 0.7); },
   soft() { if (!this.ctx) return; this.tone(660, 0.03, 1.6, 0, 'sine', 0.01, 0.7); this.tone(990, 0.015, 1.2, 0.05, 'sine', 0.01, 0.7); },

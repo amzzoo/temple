@@ -19,7 +19,7 @@
 // --scenario regions（#75 区域化的验收）：六成走进大殿、两成平均分到各间讲堂，进去以后不动；两成在殿和讲堂外面随机走动。
 // --scenario churn（访客流动 + 观礼的容量、突发，#72 / #116，维护者同意）：每个人待 --stay 秒左右（0.5–1.5 倍，默认 60）就关掉连线离开，
 //   过 0–--gap 秒（默认 5）换一个新访客（新的 token、新的 IP）进来；断线的人照规则暂离 GRACE_MS 才让出座位，所以座位会被占着。
-//   寺里满了（bye:full）就像访客按"观礼"（hello{watch:true}）；收到 watch{free > 0} 就按"入寺"（同一条连线送一般的 hello）。
+//   寺里满了（bye:full）就像访客按"观礼"（hello{watch:true}）；轮到了（wq{hold}，先来先得，#116）就按"入寺"（同一条连线送一般的 hello）。
 //   在寺里的人照 stress：一半在大殿不动、一半走动，每 30 秒全体真的鞠躬。
 //   --burst K：跑到 --burst-at（比例，默认 0.5）那一刻，另外 K 人同时到（山门排队、满了就观礼），之后也照上面流动。
 //   每个窗口印：入寺、离开、被拒（满了）、开始观礼、观礼后入寺、按入寺还是满的；入寺 / 观礼快照的耗时；观礼的人看到几个人、有没有不是 l:1 的（诚实原则）。
@@ -106,7 +106,7 @@ const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, mis
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
 // 访客流动（churn）：enterMs 新访客从连线到入寺快照；watchMs 被拒以后到观礼快照；watchPeople 观礼快照里的人数；notFar 观礼看到的人里不是 l:1 的（不该有）
 // conns 新连线（入寺、观礼、重连都算）；rejoin* 同一个 token 在宽限期内重连：试了几次、拿回同一个座位和名字的、没拿回的、耗时；stay 每档开始了几个
-const freshChurn = () => ({ enter: 0, leave: 0, full: 0, watch: 0, watchIn: 0, watchFull: 0, enterMs: [], watchMs: [], watchPeople: [], notFar: 0, conns: 0, drop: 0, rejoin: 0, rejoinSame: 0, rejoinLost: 0, rejoinMs: [], stay: [0, 0, 0] });
+const freshChurn = () => ({ enter: 0, leave: 0, full: 0, watch: 0, watchIn: 0, watchFull: 0, turn: 0, enterMs: [], watchMs: [], watchPeople: [], notFar: 0, conns: 0, drop: 0, rejoin: 0, rejoinSame: 0, rejoinLost: 0, rejoinMs: [], stay: [0, 0, 0] });
 let visitors = 0; // 来过的总人数（不同的 token；重连不算）
 const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, queued: 0, queueMax: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove(), churn: freshChurn() };
 const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove(), churn: freshChurn() }); // 每个报告窗口的计数
@@ -178,7 +178,7 @@ class Bot {
       const me = this.people.get(this.me); this.seat = me.seat; this.name = me.n;
       this.ready = true; finish(true);
     } else if (m.t === 'bye') { this.gotBye = true; this.byeReason = m.reason; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
-    else if (m.t === 'watch') { if (this.watching && m.free > 0 && !this.trying && this.wantEnter) { this.trying = true; this.send({ t: 'hello', v: PROTOCOL, token: this.token }); } } // 有空位：按"入寺"
+    else if (m.t === 'wq') { if (m.hold > 0) count((s) => s.churn.turn++); if (this.watching && m.hold > 0 && !this.trying && this.wantEnter) { this.trying = true; this.send({ t: 'hello', v: PROTOCOL, token: this.token }); } } // 轮到了：按"入寺"
     else if (m.t === 'ev') this.onEv(m);
     else if (m.t === 'no') this.onNo(m);
     else if (m.t === 'queue') { if (!this.queued) { this.queued = true; stats.queued++; } stats.queueMax = Math.max(stats.queueMax, m.pos | 0); this.rearm?.(); }
@@ -370,7 +370,7 @@ function fmtAct(a, w) {
 }
 const rate = (n, sec) => (sec ? `${(n / sec).toFixed(1)}/s` : `${n}`);
 const fmtSizes = (h) => h?.sizes ? `表 ${Object.entries(h.sizes).filter(([k]) => k !== 'interest').map(([k, v]) => `${k} ${v}`).join(' ')} interest ${Object.entries(h.sizes.interest).map(([k, v]) => `${k} ${v}`).join(' ')}` : '';
-const fmtChurn = (c, h, watching, sec = 0) => `流动：新连线 ${rate(c.conns, sec)} 入寺 ${rate(c.enter, sec)} 离开 ${rate(c.leave, sec)} 满了被拒 ${c.full} 开始观礼 ${c.watch} 观礼后入寺 ${c.watchIn} 按入寺还是满 ${c.watchFull}；` +
+const fmtChurn = (c, h, watching, sec = 0) => `流动：新连线 ${rate(c.conns, sec)} 入寺 ${rate(c.enter, sec)} 离开 ${rate(c.leave, sec)} 满了被拒 ${c.full} 开始观礼 ${c.watch} 轮到 ${c.turn} 观礼后入寺 ${c.watchIn} 按入寺还是满 ${c.watchFull}；` +
   (MIX ? `停留 短 ${c.stay[0]} 中 ${c.stay[1]} 长 ${c.stay[2]}；` : '') +
   (REJOIN ? `断线 ${c.drop} 重连 ${rate(c.rejoin, sec)} 拿回原座位 ${c.rejoinSame} 没拿回 ${c.rejoinLost} 重连耗时 p50 ${pct(c.rejoinMs, 50)} / p99 ${pct(c.rejoinMs, 99)} ms；` : '') +
   `来过 ${visitors} 人（这个进程）；服务器 占座 ${h?.people ?? '?'}（暂离 ${h ? h.people - h.present : '?'}）heap ${h?.memMB?.heap ?? '?'} / external ${h?.memMB?.external ?? '?'} MB；` +
@@ -400,6 +400,8 @@ async function main() {
   if (START_AT) { const wait = START_AT - Date.now(); if (wait > 0) await sleep(wait); else console.log(`（入寺比 --start-at 晚了 ${-wait} 毫秒）`); }
   const total = MINUTES * 60_000, start = START_AT && START_AT > t0 ? Math.max(START_AT, Date.now()) : Date.now(), until = start + total * 0.8;
   win = newWindow();
+  // 场景开始和结束的绝对时间（UTC）：开发机的 vmstat 带时间，照这两个时间切出同一段，整机和服务器的 CPU 才对得上（第四十次 A/B）
+  console.log(`场景时间：开始 ${new Date(start).toISOString()}，场景到 ${new Date(until).toISOString()}，之后是全部断线重连`);
   const lives = SCENARIO === 'churn' ? bots.map((b) => b.churnLife(until)) : bots.map((b) => b.life(until));
   // churn 的突发：那一刻另外 BURST 人同时到（这个进程只开自己那一份）
   const burst = [];

@@ -1,12 +1,12 @@
 // 静山寺 · 后台设定页（浏览器这边）：照服务器给的设定表生成表单；上面是负载面板（#139），每 5 秒刷新
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let table = [], values = {}, saved = {}, perf = {}, metrics = {};
+let table = [], values = {}, saved = {}, perf = {}, metrics = {}, edge = null;
 
 async function load() {
   const r = await fetch('/api/settings');
   const d = await r.json();
-  table = d.table; values = d.values; saved = d.saved || {}; perf = d.perf || {}; metrics = d.metrics || {};
+  table = d.table; values = d.values; saved = d.saved || {}; perf = d.perf || {}; metrics = d.metrics || {}; edge = d.edge || null;
   $('#problems').textContent = Object.keys(d.problems || {}).length ? '存档里有不对的值，这些用了默认值：' + Object.entries(d.problems).map(([k, v]) => `${k}（${v}）`).join('、') : '';
   render(d.source || {});
 }
@@ -45,8 +45,9 @@ function render(source) {
       input.dataset.key = s.key;
       if (s.max !== undefined) input.max = s.max;
       const err = el('div', { className: 'err' }); err.dataset.err = s.key;
+      const hint = s.key === 'maxPerIp' ? el('div', { className: 'err', id: 'edgeHint' }) : null; // Nginx 那一层的每 IP 上限（#200 方案 A）
       const tr = el('tr', {},
-        el('td', {}, s.label, el('span', { className: s.live ? 'tag live' : 'tag', textContent: s.live ? '马上生效' : '要重启' }), badge(s.key), el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err),
+        el('td', {}, s.label, el('span', { className: s.live ? 'tag live' : 'tag', textContent: s.live ? '马上生效' : '要重启' }), badge(s.key), el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err, hint || ''),
         el('td', { className: 'num' }, input, ' ', s.unit || ''),
         el('td', { className: 'num' }, String(s.def)),
         el('td', { className: 'num note' }, s.max !== undefined ? `${s.min}–${s.max}` : (s.above ? '> ' : '≥ ') + s.min),
@@ -66,7 +67,14 @@ function mark() {
   for (const i of document.querySelectorAll('input[data-key]')) {
     const s = table.find((t) => t.key === i.dataset.key);
     i.closest('tr').classList.toggle('changed', Number(i.value) !== s.def);
+    if (s.key === 'maxPerIp') { const h = $('#edgeHint'); if (h) h.textContent = edgeNote(Number(i.value), edge); }
   }
+}
+// 后台的 maxPerIp 和 Nginx 那一层（安装参数 --ws-per-ip、--ws-rate）对照：超过就如实说多的人会先被 Nginx 挡掉（浏览器只看到连不上，不是「同一个网络的人太多」）
+function edgeNote(v, e) {
+  if (!e || !e.wsPerIp) return 'Nginx 那一层的每 IP 上限不明（/etc/jingshan.env 没有 WS_PER_IP；旧的安装是 20）。超过它的连线会先被 Nginx 挡掉。';
+  const rate = e.wsRate ? `；Nginx 每个 IP 每秒最多新开 ${e.wsRate} 条（可以先攒 ${e.wsBurst ?? '—'} 条）` : '';
+  return v > e.wsPerIp ? `超过 Nginx 的每 IP 上限 ${e.wsPerIp}：第 ${e.wsPerIp + 1} 个以后会先被 Nginx 挡掉（浏览器只看到连不上）。要放宽就重跑安装脚本加 --ws-per-ip${rate}。` : `Nginx 的每 IP 上限是 ${e.wsPerIp}${rate}。`;
 }
 
 $('#save').addEventListener('click', async () => {
@@ -100,17 +108,20 @@ const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? '—' : (+v).toLocaleString(undefined, { maximumFractionDigits: d }));
 const timeOf = (t) => new Date(t).toLocaleTimeString();
-function tiles(n) {
+function tiles(n, o) {
   const T = [
     ['在线 / 连线', `${fmt(n.present, 0)} / ${fmt(n.connections, 0)}`, `座位 ${fmt(n.seats, 0)}，排队 ${fmt(n.queue, 0)}，观礼 ${fmt(n.watchers, 0)}`],
     ['事件循环 p99 / max', `${fmt(n.loopP99)} / ${fmt(n.loopMax)} ms`, `最近 ${n.windowSec} 秒`],
     ['CPU 单核 / 整机', `${fmt(n.cpu)}% / ${fmt(n.sysCpu)}%`, '单核：这个服务占一个核的比例'],
+    ['CPU 被拿走（steal）', `${fmt(n.steal)}%`, n.steal > 10 ? '偏高：多半是云主机的 CPU 突发额度用完了，能用的 CPU 变少（#275）' : '云主机拿走的时间；突发额度用完会一直很高（#275）'],
     ['内存', `${fmt(n.rssMB)} MB`, `堆 ${fmt(n.heapMB)} MB`],
     ['每人下行', `${fmt(n.kbPerPerson, 2)} KB/s`, '入寺和观礼的人平均；不含 WebSocket / TLS'],
     ['每秒发出', `${fmt(n.msgsOut, 0)} 条 · ${fmt(n.kbOut)} KB`, ''],
     ['名单重算（主线程）', `${fmt(n.nearAvg)} / ${fmt(n.nearMax)} ms`, '平均 / 最长'],
     ['名单重算（worker）', n.aoi === 'worker' ? `${fmt(n.nearWorkerP99)} / ${fmt(n.nearWorkerMax)} ms` : '在主线程算', 'p99 / 最长'],
     ['太慢被断开', `${fmt(n.slow, 0)}（累计 ${fmt(n.slowTotal, 0)}）`, '这个窗口'],
+    // 运营统计（#282）：这次开机写了几行、失败 / 丢了几行、最后写进去的时间
+    ['运营统计', !o ? '—' : o.on ? `${fmt(o.records, 0)} 行` : '关着', !o || !o.on ? 'opstats.ms = 0' : `${o.failures || o.dropped ? `失败 ${fmt(o.failures, 0)}、丢了 ${fmt(o.dropped, 0)}${o.full ? '（超过总上限）' : ''}；` : ''}最后写入 ${o.lastWriteAt ? timeOf(o.lastWriteAt) : '还没有'}`],
   ];
   $('#tiles').replaceChildren(...T.map(([k, v, s]) => el('div', { className: 'tile' }, el('span', { textContent: k }), el('b', { textContent: v }), el('span', { textContent: s }))));
 }
@@ -130,10 +141,11 @@ async function refreshLoad() {
   try {
     const d = await (await fetch('/api/load')).json();
     if (!d.now) { $('#tiles').textContent = '没有负载资料'; return; }
-    tiles(d.now);
+    tiles(d.now, d.opstats);
     const h = d.history, marks = d.log || [];
     $('#charts').replaceChildren(
       chart('CPU', '%', h, [['单核', (x) => x.cpu], ['整机', (x) => x.sysCpu]], marks),
+      chart('CPU 被拿走（steal）', '%', h, [['steal', (x) => x.steal]], marks),
       chart('事件循环', ' ms', h, [['p99', (x) => x.loopP99], ['max', (x) => x.loopMax]], marks),
       chart('每人下行', ' KB/s', h, [['每人', (x) => x.kbPerPerson]], marks),
       chart('在线人数', ' 人', h, [['在线', (x) => x.present]], marks));
@@ -142,3 +154,31 @@ async function refreshLoad() {
   } catch (e) { $('#tiles').textContent = '负载载入失败：' + e.message; }
 }
 refreshLoad(); setInterval(refreshLoad, 5000);
+
+// ---------- 运营统计的每日汇总（#282 第四步） ----------
+// 按了才拿（/api/opstats，服务器在另一个线程算）；每天一块：概要一行 + 人数分段的表。CPU 的横条照这几段里最高的那段画，旁边一定有数字
+function opsDay(d) {
+  const top = Math.max(1, ...d.bands.map((b) => b.cpuMeanPct || 0));
+  const head = `${d.day} · ${d.source === 'live' ? '真的访客（live）' : '压测（loadtest）'}`;
+  const sub = `${fmt(d.records, 0)} 行，覆盖一天的 ${fmt(d.coveragePct)}%${d.restarts ? `，重启 ${fmt(d.restarts, 0)} 次` : ''}；在线平均 ${fmt(d.onlineMean)}、最多 ${fmt(d.onlineMax, 0)}；CPU 平均 ${fmt(d.cpuMeanPct)}%、最高 ${fmt(d.cpuMaxPct)}%；steal 最高 ${fmt(d.stealMaxPct)}%；版本 ${d.shas.join(' ') || '不明'}`;
+  const th = (t, num) => el('th', { className: num ? 'num' : '', textContent: t });
+  const td = (t, num) => el('td', { className: num ? 'num' : '', textContent: t });
+  const rows = d.bands.map((b) => el('tr', {},
+    td(`${b.band} 人`), td(fmt(b.minutes), true),
+    el('td', {}, el('span', { className: 'cpubar', style: `width:${Math.round((60 * (b.cpuMeanPct || 0)) / top)}px` }), `${fmt(b.cpuMeanPct)}%`),
+    td(`${fmt(b.loopP99MaxMs)} ms`, true), td(b.downKBps == null ? '—' : `${fmt(b.downKBps, 2)} KB/s`, true), td(b.upMsgPerSec == null ? '—' : fmt(b.upMsgPerSec, 2), true),
+    td(b.movingPct == null ? '—' : `${fmt(b.movingPct)}% / ${fmt(b.sittingPct)}%`, true), td(b.shas.join(' ') || '不明')));
+  const table = el('table', {}, el('thead', {}, el('tr', {}, th('在线'), th('分钟', 1), th('CPU 平均（一个核）'), th('事件循环 p99 最高', 1), th('每人下行', 1), th('每人上行（条/秒）', 1), th('走动 / 静坐', 1), th('版本'))), el('tbody', {}, ...rows));
+  return el('div', { className: 'day' }, el('h3', { textContent: head }), el('p', { className: 'note', textContent: sub }), el('div', { className: 'scroll' }, table));
+}
+$('#opsLoad').addEventListener('click', async () => {
+  const msg = $('#opsMsg'), btn = $('#opsLoad');
+  btn.disabled = true; msg.textContent = '汇总中…';
+  try {
+    const r = await (await fetch('/api/opstats?days=7')).json();
+    if (!r.ok) { msg.textContent = '汇总失败：' + (r.error || '不明'); return; }
+    if (r.off) { msg.textContent = '这个服务没有运营统计'; $('#ops').replaceChildren(); return; }
+    msg.textContent = `${r.files.length} 个档案、${fmt(r.records, 0)} 行${r.bad ? `、${fmt(r.bad, 0)} 行坏的（跳过）` : ''}${r.missing?.length ? `、${r.missing.length} 个档案读的时候被删掉了（保留规则）` : ''}；${new Date(r.at).toLocaleTimeString()} 算的（一分钟内再按用同一份）`;
+    $('#ops').replaceChildren(...(r.days.length ? [...r.days].reverse().map(opsDay) : [el('p', { className: 'note', textContent: '还没有记录' })]));
+  } catch (e) { msg.textContent = '连不上：' + e.message; } finally { btn.disabled = false; }
+});

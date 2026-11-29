@@ -1,0 +1,24 @@
+== CPU.20261129.075207.762299.0.001.cpuprofile（60–150 秒，90.0 秒取样）
+  自身  70.9%  (idle) (native):0
+  自身   6.1%  writev (native):0
+  自身   3.8%  (garbage collector) (native):0
+  自身   2.1%  _lw interest.js:298
+  自身   2.0%  (program) (native):0
+  自身   1.1%  _dLay interest.js:515
+  自身   0.9%  sendDiffs main.js:338
+  自身   0.8%  sendTo main.js:304
+  自身   0.7%  broadcast main.js:562
+  自身   0.7%  index interest.js:76
+  自身   0.7%  concat wire.js:117
+  自身   0.7%  push outbox.js:18
+  自身   0.5%  _dMark interest.js:516
+  自身   0.4%  flushAll outbox.js:22
+  自身   0.4%  safeSend main.js:45
+  自身   0.4%  applyDiff interest.js:519
+  按文件: (native) 83.2%, interest.js 5.8%, main.js 3.7%, wire.js 1.4%, outbox.js 1.1%, writable 0.8%, stream_base_commons 0.6%, node 0.5%, room.js 0.5%, sender.js 0.4%
+  含呼叫  11.1%  listOnTimeout timers:526
+  含呼叫   9.2%  flushTick main.js:760
+  含呼叫   7.5%  sendFrame sender.js:563
+  含呼叫   7.3%  onMessage aoi.js:53
+  含呼叫   4.8%  applyDiff interest.js:519
+  含呼叫   4.3%  socketOnData websocket.js:1373

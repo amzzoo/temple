@@ -22,8 +22,9 @@ export const cameraFacing = (yaw) => yaw + Math.PI;
 
 // 视线和地面（y = 0）的交点；朝上看、或几乎平行就没有交点
 // heightAt：地势起伏（#73）打开时，照起伏的地面算（height.js 的 reliefHit）；没有就是 y = 0 的平面
-export function groundHit(o, d, heightAt = null) {
-  if (heightAt) return reliefHit(o, d, heightAt);
+// max、box：起伏的高度范围和有起伏的地方（createRelief 的 max、box）
+export function groundHit(o, d, heightAt = null, max = 2, box = null) {
+  if (heightAt) return reliefHit(o, d, heightAt, max, 0.25, box);
   if (!(d.y < -1e-6)) return null;
   const t = -o.y / d.y;
   return { x: o.x + d.x * t, z: o.z + d.z * t };

@@ -18,6 +18,7 @@ import { Interest } from './interest.js';
 import { createAoi } from './aoi.js';
 import { crowdCells, crowdDiff } from '../shared/crowd.js';
 import { createMetrics, WINDOW_MS } from './metrics.js';
+import { createOpStats, activity, releaseSha } from './opstats.js';
 import { createOutbox } from './outbox.js';
 import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
@@ -41,6 +42,7 @@ export function ipKey(ip) {
 
 // metrics（可选）：计数发出的消息、字节数和因为太慢被断开的连接。n：这一帧合并了几条消息（发送队列，#72）
 // data：文字（bye）或 shared/wire.js 的二进制消息
+
 export function safeSend(ws, data, metrics, n = 1) {
   if (ws.readyState !== WebSocket.OPEN) return false;
   if (ws.bufferedAmount > BUFFER_LIMIT) { ws.terminate(); metrics?.slow(); return false; }
@@ -74,7 +76,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const ROUTES = {
   '/': 'public/index.html', '/index.html': 'public/index.html',
   '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
-  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/watch.js': 'public/watch.js', '/cooldown.js': 'public/cooldown.js', '/reload-mark.js': 'public/reload-mark.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
+  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/watch.js': 'public/watch.js', '/httpwatch.js': 'public/httpwatch.js', '/cooldown.js': 'public/cooldown.js', '/reload-mark.js': 'public/reload-mark.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
   '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
   '/shared/lectures.js': 'shared/lectures.js',
   '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
@@ -169,14 +171,15 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', joinRate: 'JOIN_RATE', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'opstats.ms': 'OPSTATS_MS', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', 'count.ms': 'COUNT_MS', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
     // 环境变量 NEAR_MAX=150 时存 near.exit=100 是对的，不能照默认的 max 80 判错、整组丢掉
     const source = {}, cfg = {}, base = {}, fromEnv = {};
     for (const s of SETTINGS) {
-      const e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
+      let e = ENV_OF[s.key] ? env[ENV_OF[s.key]] : undefined; // 只有表里列了环境变量的设定才看环境变量
+      if (s.key === 'listen.backlog') e = env.LISTEN_BACKLOG ?? e; // 安装脚本参数优先，兼容 #244 的 NODE_BACKLOG
       const n = parseInt(e, 10), ok = Number.isFinite(n) && (s.above ? n > s.min : n >= s.min); // 照设定表的 min（#97：COURTS=0 要能用）
       base[s.key] = ok ? n : s.def; if (ok) fromEnv[s.key] = true;
     }
@@ -205,13 +208,16 @@ export function start(opts = {}) {
   const gate = { tokens: JOIN_BURST, at: Date.now() };
   const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
   const queue = []; // 排队的连接（已经送了 hello），按到的顺序
+  let qNew = 0; // 其中新来的访客（没有座位、不是轮到的观礼者）：进来都要一个空位
+  const unqueue = (c) => { c.queued = false; if (c.qNew) { c.qNew = false; qNew--; } };
   const GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
   // 座位数（= 同时在寺最多人数）：后台设定；压测模式用 LOADTEST_SEATS
   const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : cfg.seats;
   if (LOADTEST) { cfg.seats = seats; console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`); }
   const actions = actionsFrom(cfg);
   const toBrowser = browserCfg(cfg); // 画面要用同一个值的设定，放进快照（同一个物件：马上生效的设定改了也改它，并发 cfg 给大家）
-  const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS) });
+  let opstats = null; // 运营统计（#282）：下面 room 建好以后才建；metrics 每个窗口结算完交给它
+  const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS), onRoll: (w, a, b) => opstats?.window(w, a, b) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
   const room = new Room({ seats, actions });
   room.restore(store.load());
@@ -228,14 +234,16 @@ export function start(opts = {}) {
       const raw = req.url || '/';
       const q = raw.indexOf('?');
       const pathname = q < 0 ? raw : raw.slice(0, q); // 不做任何解码：只认路由表里的精确路径
+      if (pathname === '/watch/lease') return leaseHttp(req, res, ipKey(trusted(req.socket.remoteAddress, LOADTEST) && req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress));
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leases.size, seats, loadtest: LOADTEST, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
       // 画面要用的设定（和快照的 cfg 一样）：浏览器在建 3D 画面之前先拿，地图（院落数）才对（#73）
+      if (pathname === '/watch.json') return sendShared(req, res); // 普通观礼的共享快照（#200 第 4 部分）
       if (pathname === '/cfg.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY }); return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(toBrowser)); }
       const f = Object.prototype.hasOwnProperty.call(files, pathname) ? files[pathname] : null;
       if (!f) { res.writeHead(404, SECURITY); return res.end('not found'); }
@@ -273,7 +281,7 @@ export function start(opts = {}) {
     }
   };
   // ---------- 兴趣范围：每人只收到最近 NEAR_K 人的移动、状态和个人动作 ----------
-  // 钟声、供奉物（大家都看得到的东西）、念珠总数、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
+  // 钟声、供奉物（大家都看得到的东西）、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
   // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
   const NEAR_SLICES = 5; let nextSlot = 0;
   const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
@@ -295,6 +303,9 @@ export function start(opts = {}) {
   const outbox = createOutbox((c, data, n) => safeSend(c.ws, data, metrics, n));
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
+  // 运营统计的事件键（#282）：动作 / 走路成功是 do.<动作>，被拒是 no.<动作>.<原因>。动作名照动作表、原因照固定的几种，不会因为乱送的消息多出新的键
+  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate']);
+  const countKey = (a, reply) => { const no = reply.find((x) => x.t === 'no'); return no ? `no.${a}.${REASONS.has(no.reason) ? no.reason : 'other'}` : `do.${a}`; };
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
   // 各个表有多大（#72 访客流动、#152）：要跟着"现在的人数"走，不能跟着"来过的总人数"一直长
   const sizes = () => ({ people: room.people.size, byToken: room.byToken.size, bows: room.bows.size, conns: conns.size, ipCount: ipCount.size, ipPeople: ipPeople.size, personIp: personIp.size, watchList: watchList.size,
@@ -308,7 +319,8 @@ export function start(opts = {}) {
   const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, record(room.moveEv(p)), 'move'); };
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
-  function reindex() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
+  const reindex = () => { const t0 = performance.now(); reindex0(); metrics.time('reindex', performance.now() - t0); }; // 照此刻的位置重建主线程的格子索引（#282 第二步计时）
+  function reindex0() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
   // 重算名单（#122 第 2 步：在另一个核上算，server/aoi.js；worker 停了就在主线程算），把变化当成 join / leave 发给观看者。
   // AOI_WORKER=off：一开始就在主线程算（测试、查问题用）
   let nearCarry = 0; // 主线程上为名单花的时间（重建索引、送出），记到下一次结果回来时
@@ -326,34 +338,68 @@ export function start(opts = {}) {
     nearCarry += performance.now() - t0;
     aoi.refresh(viewers, Date.now());
   }
+  // 这一批里同一个人的 join（同一层）、leave、tier、补发的 move 都只编一次，看得到的人共用同一笔记录
+  // （#72 第二十次的分配取样：线上格式的 record 是主线程分配最多的一项；一个人走出很多人的名单时，原来每人编一次 leave）。批次结束就清掉
+  const joinRecs = [new Map(), new Map(), new Map()], leaveRecs = new Map(), tierRecs = [new Map(), new Map(), new Map()], moveRecs = new Map();
   function sendDiffs(diffs, info) {
     const t0 = performance.now(); let msgs = 0;
-    const joins = new Map(); // 这一批里同一个人（同一层）的 join 只编一次
     for (const d of diffs) {
       for (const id of d.enter) {
         const p = room.people.get(id); if (!p) continue;
-        const l = Math.max(0, interest.layerOf(d.v, id)), key = id + '\u0000' + l;
-        let r = joins.get(key); if (!r) joins.set(key, (r = joinRec(p, l))); sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
+        const l = Math.max(0, interest.layerOf(d.v, id));
+        let r = joinRecs[l].get(id); if (!r) joinRecs[l].set(id, (r = joinRec(p, l)));
+        sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
       }
-      for (const id of d.exit) { sendTo(d.v, record({ t: 'ev', a: 'leave', id }), 'leave'); msgs++; }
-      for (const [id, l] of d.tier || []) { sendTier(d.v, id, l); msgs += 2; }
+      for (const id of d.exit) { let r = leaveRecs.get(id); if (!r) leaveRecs.set(id, (r = record({ t: 'ev', a: 'leave', id }))); sendTo(d.v, r, 'leave'); msgs++; }
+      for (const [id, l] of d.tier || []) { // 和 sendTier 一样：先 tier，再补发他最新的目的地
+        let r = tierRecs[l].get(id); if (!r) tierRecs[l].set(id, (r = tierRec(id, l)));
+        sendTo(d.v, r, 'tier');
+        const p = room.people.get(id);
+        if (p) { let m = moveRecs.get(id); if (!m) moveRecs.set(id, (m = record(room.moveEv(p)))); sendTo(d.v, m, 'move'); }
+        msgs += 2;
+      }
     }
+    for (let l = 0; l < 3; l++) { joinRecs[l].clear(); tierRecs[l].clear(); }
+    leaveRecs.clear(); moveRecs.clear();
     metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped); nearCarry = 0;
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
+    // 分项（#282 第二步）：主线程套用 worker 的结果、编好送出；worker 上照操作改副本、重算（其中近处名单、名单外两层）。父项含子项，不能加起来
+    if (info.applyMs !== undefined) metrics.time('apply', info.applyMs);
+    metrics.time('diffs', performance.now() - t0);
+    if (info.workerT) for (const k of ['replay', 'update', 'near', 'outer']) metrics.time('w.' + k, info.workerT[k]);
     sendRegionCounts();
   }
-  let lastCount = -1;
-  function sendCount() { const n = room.presentCount(); if (n !== lastCount) { lastCount = n; toAll(record({ t: 'count', n }), 'count'); } }
+  // 全寺人数：变了才发给所有人，最多每 count.ms 一次（#72 第二十八次：5,000 人一起入寺时每进来一个人就发一次，
+  // 每秒 23 万条、占下行七成；同一个合并周期里只有最后一条有用）。来不及发的，到时间发最新的，人数最多晚 count.ms
+  // countStale：有人从快照拿到的人数和上一次广播的不一样（节流的那一段里进来的人）。这时就算人数又回到上一次广播的值，
+  // 也要再发一次，不然他会一直看到快照里的那个数字（#258 Codex：1 → 2 → 1，中间进来的人一直显示 2）
+  let lastCount = -1, lastCountAt = 0, countTimer = null, countStale = false;
+  function sendCount() {
+    if (countTimer) return; // 已经排好了，到时候发最新的
+    const wait = lastCountAt + cfg['count.ms'] - Date.now();
+    if (wait > 0) { countTimer = setTimeout(() => { countTimer = null; sendCount(); }, wait); return; }
+    const n = room.presentCount(); if (n === lastCount && !countStale) return;
+    lastCount = n; lastCountAt = Date.now(); countStale = false; toAll(record({ t: 'count', n }), 'count');
+  }
+  const snapCount = (n) => { if (n !== lastCount) { countStale = true; sendCount(); } }; // 送了快照以后叫：快照里的人数比广播的新
 
   // 名单外两层（#137）：这段时间走动过的人，每 farMs / distMs 把最新的目的地发给看得到他的远处观看者（一笔记录大家共用）
+  // 远处两层没有反查表（#275）：照观看者扫他那一层，和走动过的人比（哪边小扫哪边）
   const outerMoved = [null, new Set(), new Set()];
-  function sendOuter(l) {
-    for (const id of outerMoved[l]) {
-      const W = interest.audienceOf(l, id); if (!W.size) continue;
-      const p = room.people.get(id); if (!p) continue;
-      const rec = record(room.moveEv(p)); for (const v of W) sendTo(v, rec, 'move' + l);
+  function sendOuter(l) { const t0 = performance.now(); sendOuter0(l); metrics.time('outer' + l, performance.now() - t0); } // 名单外两层定时送位置（#282 第二步计时）
+  function sendOuter0(l) {
+    const moved = outerMoved[l]; if (!moved.size) return;
+    const recs = new Map();
+    const one = (v, id) => {
+      let rec = recs.get(id);
+      if (rec === undefined) { const p = room.people.get(id); rec = p ? record(room.moveEv(p)) : null; recs.set(id, rec); }
+      if (rec) sendTo(v, rec, 'move' + l);
+    };
+    for (const [v, S] of interest.outer(l)) {
+      if (S.size <= moved.size) { for (const id of S) if (moved.has(id)) one(v, id); }
+      else for (const id of moved) if (S.has(id)) one(v, id);
     }
-    outerMoved[l].clear();
+    moved.clear();
   }
   let outerTimers = [];
   // 关掉远处两层（far = 0）时不收集、清空（#159：不然走动过的人的 id 一直留着）；重新打开靠重算的 join / tier 带上最新位置
@@ -368,6 +414,87 @@ export function start(opts = {}) {
   const moveSig = (p) => `${p.dx},${p.dz}`, stateSig = (p) => `${p.sitting ? 1 : 0},${p.away || !p.online ? 1 : 0}`;
   const watchSig = (p) => ({ m: moveSig(p), s: stateSig(p) });
   const freeSeats = () => Math.max(0, room.seats - room.people.size);
+  // 观礼的人入寺：先来先得（#116 维护者决定 A，2026-11-27）。照开始观礼的先后排（c.wseq），有空位只请排在最前面的几个人（轮到：c.turnUntil），
+  // 座位替他留 watch.holdMs；没轮到的按"入寺"如实说满了。新来的访客不能越过排着的人：空位不比排着的人多就是满的（bye:full，可以去观礼、排到最后）。
+  // 断线就不排了；轮到了没来就排到最后、请下一位。入寺成功才离开这一列；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。
+  let HOLD_MS = cfg['watch.holdMs'], wseq = 0, wqAt = 0;
+  const watchQ = [], turns = new Set(); // 观礼的人（照 wseq 由小到大）；轮到、还没入寺的人
+  // watchQ 照 wseq 排好：找位置用二分（普通观礼的候补可能有十万人，不能每次从头找）
+  const qAt = (w) => { let lo = 0, hi = watchQ.length; while (lo < hi) { const m = (lo + hi) >> 1; if (watchQ[m].wseq < w) lo = m + 1; else hi = m; } return lo; };
+  const qIndex = (c) => { if (!c.inQ) return -1; const i = qAt(c.wseq); return watchQ[i] === c ? i : -1; };
+  const qPut = (c) => { watchQ.splice(qAt(c.wseq), 0, c); c.inQ = true; };
+  const qDrop = (c) => { if (!c.inQ) return; const i = qIndex(c); if (i >= 0) watchQ.splice(i, 1); c.inQ = false; c.turnUntil = 0; turns.delete(c); };
+  const wqMsg = (c, pos, now) => ({ t: 'wq', pos, ...(c.turnUntil > now ? { hold: c.turnUntil - now } : {}) });
+  const tell = (c, m) => { if (!c.lease) send(c, m); }; // 租约不是连线：他下次来续的时候才知道
+  // 普通观礼的候补（#200 第 4 部分第 3 步）：看共享画面的人拿一个租约（POST /watch/lease），和实时观礼的人排同一列（照开始观礼的先后，先来先得）。
+  // 租约不是连线：每 watch.leaseMs 续一次（排在最前面 LEASE_FRONT 位的 2 秒一次），三个周期没续就不排了。真实的普通观礼人数 = 有效的租约数。
+  // 轮到了：座位从他下一次该来续的时候起再留 watch.holdMs（他要续了才知道，不能让他还没听到就过期）。
+  // 带着租约入寺（轮到了）或改看实时（hello 带 lease），照原来的位置；没轮到的租约入寺不算数，照新来的访客。
+  const LEASE_FRONT = 50, leases = new Map(), leaseIp = new Map();
+  let leaseSweepAt = 0;
+  const leaseNext = (pos) => (pos <= LEASE_FRONT ? 2000 : cfg['watch.leaseMs']);
+  function dropLease(L) {
+    qDrop(L); leases.delete(L.id);
+    const n = (leaseIp.get(L.ip) || 1) - 1; if (n > 0) leaseIp.set(L.ip, n); else leaseIp.delete(L.ip);
+  }
+  function takeLease(c, id, mustTurn) { // 把租约的位置（和替他留的座位）交给这条连线
+    const L = typeof id === 'string' ? leases.get(id) : null, now = Date.now();
+    if (!L || (mustTurn && !(L.turnUntil > now))) return false;
+    const w = L.wseq, until = L.turnUntil > now ? L.turnUntil : 0, wasTurn = turns.has(L);
+    dropLease(L);
+    if (c.inQ) qDrop(c);
+    c.wseq = w; qPut(c); c.turnUntil = until; c.wpos = 0;
+    if (until && wasTurn && !mustTurn) turns.add(c); // 改看实时：照样会过期；入寺的照一般的路（排队时不过期）
+    return true;
+  }
+  // 没续的拿掉：每个租约照他上次收到的续约间隔算三个周期（Codex 在 #239 指出前 50 位不该照 30 秒算），但至少 min(LEASE_TTL_MIN, 3 × watch.leaseMs)。
+  // 至少 75 秒：分页在背景久了，浏览器会把计时器压到一分钟一次（Chrome 的 intensive throttling），排在前面的人不能因此掉出候补。
+  // 关掉页面的人不用等：浏览器在 pagehide 送 {id, leave: true} 马上拿掉。
+  const LEASE_TTL_MIN = 75_000;
+  function sweepLeases(now) {
+    if (now - leaseSweepAt < Math.min(5000, cfg['watch.leaseMs'])) return;
+    leaseSweepAt = now;
+    for (const L of leases.values()) if (now > L.exp) dropLease(L);
+  }
+  function leaseHttp(req, res, ip) {
+    const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY };
+    const out = (code, o) => { res.writeHead(code, h); res.end(JSON.stringify(o)); };
+    if (req.method !== 'POST') { res.writeHead(405, SECURITY); return res.end(); }
+    if (ORIGINS.length && !ORIGINS.includes(req.headers.origin)) return out(403, { error: 'origin' });
+    let body = '', big = false;
+    req.setEncoding('utf8');
+    req.on('error', () => {});
+    req.on('data', (d) => { body += d; if (body.length > 256) { big = true; out(413, { error: 'size' }); req.destroy(); } });
+    req.on('end', () => {
+      if (big) return;
+      let id = null, leave = false;
+      try { const b = body ? JSON.parse(body) : null; id = b?.id ?? null; leave = b?.leave === true; } catch { return out(400, { error: 'format' }); }
+      const now = Date.now();
+      let L = typeof id === 'string' ? leases.get(id) : null;
+      if (leave) { if (L) dropLease(L); res.writeHead(204, h); return res.end(); } // 关掉页面：不排了
+      if (id != null && !L) return out(404, { error: 'gone' }); // 过期了（或服务重启）：浏览器重新拿一个，排到最后
+      if (!L) {
+        if (leases.size >= cfg['watch.queueMax']) return out(503, { error: 'full', wait: watchQ.length });
+        if ((leaseIp.get(ip) || 0) >= MAX_PER_IP) return out(429, { error: 'busy' });
+        L = { lease: true, watch: true, id: crypto.randomBytes(16).toString('base64url'), ip, at: now, nextAt: now, wseq: ++wseq, turnUntil: 0, wpos: 0, inQ: false };
+        leases.set(L.id, L); leaseIp.set(ip, (leaseIp.get(ip) || 0) + 1); qPut(L);
+      }
+      const pos = qIndex(L) + 1, next = leaseNext(pos);
+      L.at = now; L.nextAt = now + next; L.exp = now + Math.max(3 * next, Math.min(LEASE_TTL_MIN, 3 * cfg['watch.leaseMs'])); L.wpos = pos;
+      out(200, { id: L.id, pos, wait: watchQ.length, next, ...(L.turnUntil > now ? { hold: L.turnUntil - now } : {}) });
+    });
+  }
+  function watchTurns(now) {
+    if (!watchQ.length) return;
+    for (const c of [...turns]) if (c.turnUntil <= now && c.watch) { // 轮到了没来：排到最后，请下一位
+      turns.delete(c); c.turnUntil = 0; const i = qIndex(c); if (i >= 0) watchQ.splice(i, 1); c.wseq = ++wseq; qPut(c); c.wpos = 0;
+    }
+    const free = Math.min(freeSeats(), watchQ.length);
+    for (let i = 0; i < free; i++) { const c = watchQ[i]; if (!c.turnUntil) { c.turnUntil = (c.lease ? Math.max(now, c.nextAt) : now) + HOLD_MS; turns.add(c); c.wpos = i + 1; tell(c, wqMsg(c, i + 1, now)); } }
+    if (now - wqAt < 1000) return; // 位置：变了才说，每秒最多一次
+    wqAt = now;
+    for (let i = 0; i < watchQ.length; i++) { const c = watchQ[i]; if (c.wpos !== i + 1 && c.watch && !c.lease) { c.wpos = i + 1; send(c, wqMsg(c, i + 1, now)); } }
+  }
   function watchPick() {
     if (!WATCH_N) return [];
     const t = room.now(), v = WORLD.spawn, d = [];
@@ -376,7 +503,8 @@ export function start(opts = {}) {
     return d.slice(0, WATCH_N).map((x) => x[1]);
   }
   const toWatchers = (rec, kind) => { for (const c of watchers) outbox.push(c, rec); if (watchers.size) metrics.kind(kind, rec.length, watchers.size); };
-  function watchTick() {
+  function watchTick() { const t0 = performance.now(); watchTick0(); metrics.time('watch', performance.now() - t0); } // 观礼的人看到的山门附近（#282 第二步计时）
+  function watchTick0() {
     if (!watchers.size) return;
     const next = new Set(watchPick());
     for (const id of [...watchList.keys()]) if (!next.has(id)) { watchList.delete(id); toWatchers(record({ t: 'ev', a: 'leave', id }), 'leave'); }
@@ -398,9 +526,12 @@ export function start(opts = {}) {
       watchFree = freeSeats();
     }
     c.watch = true; watchers.add(c);
-    const snap = room.snapshot(null, new Set(watchList.keys()));
+    if (!c.inQ) { c.wseq = ++wseq; qPut(c); } // 回到观礼的（排队入寺时空位没了）照原来的位置
+    const snap = room.snapshot(null, new Set(watchList.keys())), now = Date.now(), pos = qIndex(c) + 1;
     for (const p of snap.people) p.l = 1;
-    send(c, { ...snap, watch: true, free: watchFree, cfg: toBrowser, rc: interest.counts, crowd: crowdFull() });
+    c.wpos = pos;
+    snapCount(snap.count);
+    send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(c, pos, now), t: 'snapshot', cfg: toBrowser, rc: interest.counts, crowd: crowdFull() }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
   }
   function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
   let watchTimer = setInterval(watchTick, WATCH_MS);
@@ -410,7 +541,34 @@ export function start(opts = {}) {
   let crowdPrev = new Map(), crowdS = cfg['crowd.cell'], crowdTimer = 0;
   const crowdOn = () => cfg['crowd.ms'] > 0;
   const crowdFull = () => (crowdOn() ? { s: crowdS, c: [...crowdPrev.values()] } : null);
-  function crowdTick() {
+  // 普通观礼的共享快照（#200 第 4 部分第 1 步，#116 维护者决定 B：本机直出、不用 CDN）：每 watch.httpMs 只做一份，大家拿同一份。
+  // 和 WebSocket 观礼看到的一样（山门附近最近 watch.n 个真实的人，只有位置、目的地、状态，带 l:1）加上全寺人数、空位、排着的观礼人数、区域人数、远处人群；
+  // 没有任何个人的东西（没有 token、没有自己是谁、没有候补位置），所以可以快取：编一次 JSON、压一次 gzip，Nginx 再用 proxy_cache 一秒（#200 第 4 步），进 Node 的每秒约一个。
+  // 最近 30 秒有人来拿才做，没人看不花 CPU。t 是生成的服务器时间：浏览器照它判断画面多旧，太旧如实说"更新暂停"。
+  let shared = null, sharedSeq = 0, sharedWant = 0, sharedTimer = 0;
+  function buildShared() { const t0 = performance.now(); buildShared0(); metrics.time('shared', performance.now() - t0); } // 普通观礼的共享画面（#282 第二步计时）
+  function buildShared0() {
+    const t = room.now(), at = Date.now();
+    const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
+    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), seats: room.seats, free: freeSeats(), wait: watchQ.length,
+      rc: interest.counts, crowd: crowdFull(), offerings: room.offerings, cfg: toBrowser,
+      live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
+    const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
+    shared = { json, gz, etag: `"w${sharedSeq}-${t}"`, at };
+  }
+  const startShared = () => { clearInterval(sharedTimer); sharedTimer = setInterval(() => { if (Date.now() - sharedWant < 30_000) buildShared(); }, cfg['watch.httpMs']); };
+  startShared();
+  function sendShared(req, res) {
+    sharedWant = Date.now();
+    if (!shared || Date.now() - shared.at >= cfg['watch.httpMs']) buildShared(); // 第一个来拿的（或计时器还没轮到）：马上做一份
+    const h = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1', ETag: shared.etag, Vary: 'Accept-Encoding', ...SECURITY };
+    if (req.headers['if-none-match'] === shared.etag) { res.writeHead(304, h); return res.end(); }
+    const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), buf = gzip ? shared.gz : shared.json;
+    res.writeHead(200, { ...h, ...(gzip ? { 'Content-Encoding': 'gzip' } : {}), 'Content-Length': buf.length });
+    res.end(req.method === 'HEAD' ? undefined : buf);
+  }
+  function crowdTick() { const t0 = performance.now(); crowdTick0(); metrics.time('crowd', performance.now() - t0); } // 远处人群（#282 第二步计时）
+  function crowdTick0() {
     if (crowdS !== cfg['crowd.cell']) { crowdS = cfg['crowd.cell']; crowdPrev = new Map(); toAll(record({ t: 'crowd', s: crowdS, full: true, c: [] }), 'crowd'); } // 格子大小改了：大家先清空
     const next = crowdCells(room.people, room.now(), crowdS), c = crowdDiff(crowdPrev, next);
     crowdPrev = next;
@@ -444,13 +602,14 @@ export function start(opts = {}) {
     sendCount();
   };
   const send = (c, obj) => { const rec = record(obj); outbox.push(c, rec); metrics.kind(kindOf(obj), rec.length); };
-  const CLOSE = { full: 1013, busy: 1013, restart: 1012, replaced: 1000, version: 1000 };
+  const CLOSE = { full: 1013, busy: 1013, watchfull: 1013, restart: 1012, replaced: 1000, version: 1000 };
   function bye(c, reason) {
+    metrics.count('bye.' + reason); // 运营统计（#282）：原因是固定的几种（满了、太多、版本……），所有拒绝的路径都经过这里（#284 Codex）
     outbox.flush(c); // 先把排着的发完，bye 最后
     safeSend(c.ws, JSON.stringify({ t: 'bye', reason }), metrics); // bye 用文字：版本不对的旧页面也看得懂（shared/wire.js）
     c.closing = true;
     if (reason === 'flood' && c.person && conns.get(c.person.id) === c) { // 违规：立刻让出座位
-      conns.delete(c.person.id);
+      conns.delete(c.person.id); metrics.count('leave.flood');
       broadcast(room.remove(c.person.id).events);
       c.person = null;
     }
@@ -468,12 +627,13 @@ export function start(opts = {}) {
     ws.on('close', () => {
       all.delete(c); outbox.drop(c);
       clearTimeout(c.helloTimer);
-      stopWatching(c);
-      if (c.queued) { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); c.queued = false; } // 后面的人往前挪，下一次报位置时告诉他们
+      stopWatching(c); qDrop(c); // 断线就不排了
+      if (c.queued) { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); unqueue(c); } // 后面的人往前挪，下一次报位置时告诉他们
       if (c.counted) { const n = (ipCount.get(ip) || 1) - 1; if (n > 0) ipCount.set(ip, n); else ipCount.delete(ip); }
       if (c.person && conns.get(c.person.id) === c) {
         conns.delete(c.person.id);
         interest.stopViewing(c.person.id); // 不再观看；人还在寺里（暂离），别人照样看得到
+        metrics.count('leave.disconnect');
         broadcast(room.disconnect(c.person.id).events);
         save();
       }
@@ -503,11 +663,14 @@ export function start(opts = {}) {
   // 放一个人入寺（排队轮到了，或者门口没人排、马上就能进）
   function admit(c, token) {
     if (ipFull(c.ip, token)) return bye(c, 'busy');
+    // 新来的访客不能越过排着的观礼者（回来的人原本就有座位，轮到的观礼者有替他留的座位）
+    if (!c.fromWatch && !room.byToken.has(token) && watchQ.length && freeSeats() <= watchQ.length) return bye(c, 'full');
     const r = room.join(token);
     // 观礼的人按了"入寺"、排队时最后的空位被别人先占了：回到观礼，如实说满了，不断线（#156；CLAUDE.md 观礼：还是满的留在观礼）
-    if (r.error === 'full' && c.fromWatch) { c.fromWatch = false; startWatching(c); return send(c, { t: 'no', a: 'hello', reason: 'full' }); }
-    if (r.error) return bye(c, r.error);
-    c.fromWatch = false;
+    if (r.error === 'full' && c.fromWatch) { c.fromWatch = false; c.turnUntil = 0; startWatching(c); metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 照原来的位置，下次有空位再请
+    if (r.error) return bye(c, r.error); // 计数在 bye 里（bye.full、bye.hello）
+    metrics.count(r.resumed ? 'join.resumed' : 'join.new');
+    c.fromWatch = false; qDrop(c); // 入寺了：不再排
     if (!personIp.has(r.person.id)) { const mine = ipPeople.get(c.ip) || new Set(); personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
     const old = conns.get(r.person.id);
     c.person = r.person; c.slot = (nextSlot++) % NEAR_SLICES; // 名单在第几批重算
@@ -517,6 +680,7 @@ export function start(opts = {}) {
     interest.place(me, room.where(me, room.now()), r.person.online); interest.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
     const seen = interest.everyone(me), snap = room.snapshot(me, seen);
     for (const p of snap.people) { const l = seen.get(p.id); if (l) p.l = l; } // 名单外两层的人带层（#137）
+    snapCount(snap.count);
     send(c, { ...snap, cfg: toBrowser, rc: interest.counts, crowd: crowdFull() }); // crowd：远处人群（#116）；rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
     broadcast(r.events);
     // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
@@ -527,10 +691,12 @@ export function start(opts = {}) {
   // （浏览器 15 秒没收到快照会重连，收到 queue 就重新计时，conn.js）
   let posAt = 0;
   const gateTimer = setInterval(() => {
+    watchTurns(Date.now()); // 观礼的人：轮到谁、位置（#116）
+    sweepLeases(Date.now()); // 普通观礼的候补：没续的拿掉（#200）
     if (!queue.length) return;
     const now = Date.now();
     while (queue.length && gateToken(now)) {
-      const c = queue.shift(); c.queued = false;
+      const c = queue.shift(); unqueue(c);
       if (c.closing) continue;
       const t0 = performance.now();
       try { admit(c, c.token); } catch (e) { console.error('[admit]', e); }
@@ -552,15 +718,26 @@ export function start(opts = {}) {
     if (m.t === 'hello') {
       if (c.person || c.queued) return;
       if (m.v !== PROTOCOL) return bye(c, 'version');
-      if (m.watch === true) { if (!c.watch) startWatching(c); return; } // 观礼（#116）：不占座位、不进 Room
+      if (m.watch === true) { // 观礼（#116）：不占座位、不进 Room
+        if (c.watch) return;
+        if (watchers.size >= cfg['watch.max']) return bye(c, 'watchfull'); // 实时观礼满了：浏览器改看共享画面（/watch.json，#200 第 4 部分），不重连
+        takeLease(c, m.lease, false); // 看共享画面的人改看实时：照原来的候补位置
+        return startWatching(c);
+      }
+      if (!c.watch && takeLease(c, m.lease, true)) c.fromWatch = true; // 看共享画面的人轮到了，带租约入寺：照原来的位置、替他留的座位（没轮到的不算，照新来的访客）
       if (c.watch) { // 观礼的人要入寺：还是满的就如实说（留在观礼），有空位才照一般的路走（可能排队）
-        if (!freeSeats() && !room.byToken.has(m.token)) return send(c, { t: 'no', a: 'hello', reason: 'full' });
-        stopWatching(c); c.fromWatch = true; // 排队时暂停观礼；轮到时满了就回到观礼（admit）
+        if (!(c.turnUntil > Date.now()) && !room.byToken.has(m.token)) { metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 还没轮到：照样候补
+        stopWatching(c); c.fromWatch = true; turns.delete(c); // 排队时暂停观礼（位置和替他留的座位照旧）；轮到时满了就回到观礼（admit）
       }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
       clearTimeout(c.helloTimer); // 送了 hello 就不算"不说话的连接"：排队多久都不会因为 hello 超时被断开
+      const fresh = !c.fromWatch && !room.byToken.has(m.token);
+      // 空位都已经是排在前面的新访客、候补的观礼者的了：现在就如实说满了，不用排到前面才知道（第二十八次：座位满时 3,000 人
+      // 排了最多 30 秒才收到 bye:full）。回来的人（有座位）、轮到的观礼者照样排
+      if (fresh && freeSeats() <= qNew + watchQ.length) return bye(c, 'full');
       if (!queue.length && gateToken(Date.now())) return admit(c, m.token);
       c.queued = true; c.token = m.token; queue.push(c); // 山门外人多：排在最后，按顺序进来（#116）
+      if (fresh) { c.qNew = true; qNew++; }
       c.qpos = queue.length; c.qAt = Date.now();
       return send(c, { t: 'queue', pos: c.qpos });
     }
@@ -568,6 +745,7 @@ export function start(opts = {}) {
     const id = c.person.id;
     if (m.t === 'do') {
       const r = room.act(id, m.a, m);
+      metrics.count(countKey(room.actions[m.a] ? m.a : 'other', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
       if (r.events.length) save();
@@ -575,6 +753,7 @@ export function start(opts = {}) {
     }
     if (m.t === 'move') { // 只同步目的地；能不能走由 room.move 判断
       const r = room.move(id, m.x, m.z);
+      metrics.count(countKey('move', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
       if (r.events.length) save();
@@ -582,6 +761,7 @@ export function start(opts = {}) {
     }
     if (m.t === 'state') {
       const r = room.setState(id, m);
+      if (r.events.length) metrics.count('state');
       broadcast(r.events);
       if (r.events.length) save();
     }
@@ -617,9 +797,10 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
     try { store.saveNow(room.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
+    try { metrics.roll(); opstats?.stopSync(); } catch (e) { console.error('[opstats]', e.message); } // 不满一分钟的也写（partial），含刚才的 bye.restart
     server.close();
     admin?.close();
     return new Promise((r) => setTimeout(r, 300));
@@ -645,10 +826,13 @@ export function start(opts = {}) {
     const acts = actionsFrom(cfg); for (const [a, r] of Object.entries(acts)) Object.assign(room.actions[a], r);
     const nb = browserCfg(cfg);
     if (Object.keys(nb).some((k) => nb[k] !== toBrowser[k])) { Object.assign(toBrowser, nb); toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg'); } // 画面也用的（冷却、鞠躬距离）：在寺里的人马上换上
+    HOLD_MS = cfg['watch.holdMs'];
+    if (changes.some((c) => c.key === 'watch.httpMs')) startShared();
     if (cfg['watch.n'] !== WATCH_N || cfg['watch.ms'] !== WATCH_MS) { WATCH_N = cfg['watch.n']; WATCH_MS = cfg['watch.ms']; clearInterval(watchTimer); watchTimer = setInterval(watchTick, WATCH_MS); watchTick(); }
     if (changes.some((c) => c.key.startsWith('crowd.'))) startCrowd();
     if (changes.some((c) => c.key === 'flush.ms')) { clearInterval(flush); flushTick(); flush = setInterval(flushTick, cfg['flush.ms']); } // 先把排着的写出去，再照新的间隔
     if (changes.some((c) => c.key.startsWith('near.'))) applyNear();
+    opstats.configure(cfg['opstats.ms']);
     log(`[后台] 马上生效（${(performance.now() - t0).toFixed(1)} 毫秒）：${changes.map((c) => `${c.key} ${c.from} → ${c.to}`).join('、')}`);
     return { restart: false, changes };
   }
@@ -682,21 +866,62 @@ export function start(opts = {}) {
     return { t: Date.now(), present: n, connections: all.size, watchers: watchers.size, queue: queue.length, cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
       kbOut: +((h.bytesOutPerSec || 0) / 1024).toFixed(1), kbPerPerson: +((h.bytesOutPerSec || 0) / 1024 / Math.max(1, recv)).toFixed(2), msgsOut: h.msgsOutPerSec ?? 0,
       rssMB: h.memMB?.rss ?? 0, heapMB: h.memMB?.heap ?? 0, nearAvg: h.near?.avgMs ?? 0, nearMax: h.near?.maxMs ?? 0, nearWorkerP99: h.timings?.nearWorker?.p99 ?? null, nearWorkerMax: h.timings?.nearWorker?.max ?? null,
-      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoi.usingWorker ? 'worker' : 'main' };
+      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoi.usingWorker ? 'worker' : 'main', steal: h.host?.stealPct ?? null };
   }
   const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); }, metrics.windowMs);
+
+  // 运营统计（#282 第一小步）：每个指标窗口取样一次此刻的人数，每 opstats.ms 写一行。压测模式的存档在临时文件夹，
+  // 要留下压测的统计就设 OPSTATS_DIR。每行带：哪一份程序（SHA）、哪一组设定（revision）、哪一台（匿名 id、机型）、这次开机（epoch）
+  const SHA = releaseSha(ROOT), HOST_INFO = { arch: os.arch(), cpus: os.cpus().length, memMB: Math.round(os.totalmem() / 1048576), node: process.version };
+  const cfgRev = () => crypto.createHash('sha256').update(JSON.stringify(SETTINGS.map((x) => [x.key, cfg[x.key]]))).digest('hex').slice(0, 12);
+  const OPSTATS_DIR = env.OPSTATS_DIR || path.join(DATA_DIR, 'opstats');
+  opstats = createOpStats({
+    dir: OPSTATS_DIR, ms: cfg['opstats.ms'], source: LOADTEST ? 'loadtest' : 'live',
+    meta: () => ({ sha: SHA, cfgRev: cfgRev(), seats, machine: HOST_INFO }),
+    sample: () => { const m = process.memoryUsage(); return { ...activity(room, room.now()), connections: all.size, watchers: watchers.size, queue: queue.length, leases: leases.size,
+      regions: { ...interest.counts }, aoi: aoi.usingWorker ? 'worker' : 'main', memMB: { rss: +(m.rss / 1048576).toFixed(1), heap: +(m.heapUsed / 1048576).toFixed(1) } }; },
+  });
+
+  // 每日汇总（后台页按了按钮才算，#282 第四步）：在另一个线程读档、汇总，主线程只等结果；
+  // 整个入口同时只开一个线程（不同天数也排同一列，#296 Codex），轮到了先看一分钟内有没有算过同样的天数；
+  // 15 秒算不完就停掉那个线程、如实回错；失败的（含线程开不起来）不留，下一次重算
+  const opsCache = new Map();
+  let opsChain = Promise.resolve();
+  const opsRun = (days) => new Promise((resolve) => {
+    let w, timer;
+    const done = (r) => { clearTimeout(timer); w?.terminate().catch(() => {}); resolve(r); };
+    try { w = new Worker(new URL('./opstats-worker.js', import.meta.url), { workerData: { dir: OPSTATS_DIR, days }, resourceLimits: { maxOldGenerationSizeMb: 128 } }); }
+    catch (e) { return done({ ok: false, error: '汇总的线程开不起来：' + e.message }); }
+    timer = setTimeout(() => done({ ok: false, error: '汇总超过 15 秒，停掉了' }), 15_000);
+    w.once('message', done); w.once('error', (e) => done({ ok: false, error: e.message }));
+    w.once('exit', (code) => done({ ok: false, error: `汇总的线程结束了（${code}）` }));
+  });
+  const opsSummary = (days) => {
+    const fresh = () => { const c = opsCache.get(days); return c && Date.now() - c.at < 60_000 ? c : null; };
+    if (fresh()) return Promise.resolve(fresh());
+    const p = opsChain.then(async () => {
+      if (fresh()) return fresh(); // 排队的时候前一个人已经算好同样的天数
+      const r = await opsRun(days), out = { ...r, at: Date.now() };
+      if (r.ok) opsCache.set(days, out); else opsCache.delete(days);
+      return out;
+    }).catch((e) => ({ ok: false, error: e.message, at: Date.now() }));
+    opsChain = p;
+    return p;
+  };
 
   // 后台设定页（#20）：只监听本机。ADMIN_PORT=off 关掉；压测模式不开。存好设定后：能马上生效的就生效，要重启的请服务重启（onSettingsSaved）。
   const ADMIN_PORT = env.ADMIN_PORT ?? '3001';
   const admin = LOADTEST || ADMIN_PORT === 'off' ? null : createAdmin({
     host: '127.0.0.1', port: parseInt(ADMIN_PORT, 10), store: settingsStore, log,
-    current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems }),
+    // edge：Nginx 那一层的限制（安装脚本写进 /etc/jingshan.env，#200 方案 A）：后台的 maxPerIp 超过它时，后台页如实提示多的人会先被 Nginx 挡掉
+    current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems, edge: { wsPerIp: int(env.WS_PER_IP, 0) || null, wsRate: int(env.WS_REQ_RATE, 0) || null, wsBurst: int(env.WS_REQ_BURST, 0) || null } }),
     apply: applySettings,
-    load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog() }),
+    opstats: opsSummary,
+    load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog(), opstats: opstats.status(metrics.windowMs) }),
     onSaved: () => opts.onSettingsSaved?.(),
   });
 
-  server.listen(PORT, HOST, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
+  server.listen({ port: PORT, host: HOST, backlog: cfg['listen.backlog'] }, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
   return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, applySettings, outerMoved }; // admin / cfg / dataDir / interest / applySettings / outerMoved：测试用
 }
 

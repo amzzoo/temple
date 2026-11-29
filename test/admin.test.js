@@ -311,3 +311,46 @@ test('#159：远处两层关掉时不收集走动的人；离寺的人拿掉；�
     a.ws.close(); c.ws.close();
   } finally { await s.stop(); }
 });
+
+test('#200 方案 A：后台拿得到 Nginx 那一层的每 IP 上限（安装脚本写进环境），maxPerIp 超过它时如实提示；不知道就说不明', async () => {
+  const vm = await import('node:vm');
+  const { s, admin } = await boot(tmp(), { WS_PER_IP: '200', WS_REQ_RATE: '10', WS_REQ_BURST: '40' });
+  try {
+    const d = JSON.parse((await req(admin, { path: '/api/settings' })).body);
+    assert.deepEqual(d.edge, { wsPerIp: 200, wsRate: 10, wsBurst: 40 });
+    // 后台页的提示文字（edgeNote 是页面程序里的函数，拿出来在沙盒里跑）
+    const js = (await req(admin, { path: '/admin.js' })).body, src = js.slice(js.indexOf('function edgeNote'));
+    const edgeNote = vm.runInNewContext(src.slice(0, src.indexOf('\n}\n') + 2) + '; edgeNote');
+    assert.match(edgeNote(201, d.edge), /超过 Nginx 的每 IP 上限 200：第 201 个以后/);
+    assert.match(edgeNote(200, d.edge), /^Nginx 的每 IP 上限是 200；Nginx 每个 IP 每秒最多新开 10 条（可以先攒 40 条）/);
+    assert.match(edgeNote(10, null), /不明.*旧的安装是 20/);
+  } finally { await s.stop(); }
+  const b = await boot(tmp());
+  try { assert.deepEqual(JSON.parse((await req(b.admin, { path: '/api/settings' })).body).edge, { wsPerIp: null, wsRate: null, wsBurst: null }); } finally { await b.s.stop(); }
+});
+
+test('#282 第四步：后台的每日汇总在另一个线程算：读得到档案、有人数分段、坏行数出来；一分钟内再拿用同一份；没有档案也不出错', async () => {
+  const dir = tmp(), od = path.join(dir, 'opstats'); fs.mkdirSync(od, { recursive: true });
+  const end = Date.parse('2026-11-01T12:00:00Z');
+  const rec = (online) => JSON.stringify({ v: 1, source: 'live', start: end - 60_000, end, sec: 60, epoch: 1, sha: 'abcdef0123', cpuPct: 20, bytesOut: online * 60 * 1024, msgsIn: online * 60, at: { samples: 6, online: { mean: online, max: online } } });
+  fs.writeFileSync(path.join(od, 'opstats-2026-11-01.jsonl'), [rec(0), rec(150), rec(150)].join('\n') + '\n{"坏的\n');
+  const { s, admin } = await boot(dir);
+  try {
+    const r = JSON.parse((await req(admin, { path: '/api/opstats?days=7' })).body);
+    assert.equal(r.ok, true); assert.equal(r.bad, 1); assert.equal(r.records, 3); assert.ok(r.files.includes('opstats-2026-11-01.jsonl'));
+    const d = r.days.find((x) => x.day === '2026-11-01');
+    assert.deepEqual(d.bands.map((b) => [b.band, b.minutes, b.downKBps]), [['0', 1, null], ['100–499', 2, 1]]);
+    const again = JSON.parse((await req(admin, { path: '/api/opstats?days=7' })).body);
+    assert.equal(again.at, r.at, '一分钟内用同一份，不再开线程');
+    const page = (await req(admin, { path: '/' })).body;
+    assert.match(page, /id="opsLoad"/);
+    // 读的时候一个档案不见了（这里用指到不存在的档案的连结代替被删掉）：跳过那一个、数出来，其他的照算（#296 Codex）
+    fs.symlinkSync(path.join(od, 'gone.jsonl'), path.join(od, 'opstats-2026-11-02.jsonl'));
+    // 不同天数同时来：排同一列，一个一个算；每一份都对
+    const [a3, a5, a7] = await Promise.all([3, 5, 7].map(async (n) => JSON.parse((await req(admin, { path: `/api/opstats?days=${n}` })).body)));
+    for (const x of [a3, a5]) { assert.equal(x.ok, true); assert.deepEqual(x.missing, ['opstats-2026-11-02.jsonl']); assert.equal(x.records, 3); assert.ok(x.days.some((d) => d.day === '2026-11-01')); }
+    assert.equal(a7.at, r.at, '7 天的还在一分钟内，用同一份');
+  } finally { await s.stop(); }
+  const empty = tmp(), b = await boot(empty, { OPSTATS_MS: '0' });
+  try { const r = JSON.parse((await req(b.admin, { path: '/api/opstats?days=400' })).body); assert.equal(r.ok, true); assert.deepEqual(r.days, []); } finally { await b.s.stop(); }
+});

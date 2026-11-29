@@ -1,0 +1,23 @@
+[07:50:36] 压测机 13.229.50.179：放 3dcd496 的压测程序；整批锁：e788789ec44d835b1b596dbe54ade500eae83177 拿着 （这批的锁 e788789ec44d835b1b596dbe54ade500eae83177）
+[07:50:56] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         501        7127           2         354        7229 
+[07:51:19] 开发机：ip-172-26-13-151 2 Mem:            1905         482         465           2        1158        1423 v22.23.5 
+[07:51:52] 开发机（空着）：steal 0%、us+sy 0%
+[07:52:04] 组前 1000 人：steal 2%、us+sy 0%
+[07:52:04] == 2026-11-29-w3-prof-1000-3dcd496：1000 人、座位 1200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--cpu-prof\ --cpu-prof-dir=/home/ubuntu/w3lt/2026-11-29-w3-prof-1000-3dcd496-prof
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":104.3,"heap":10.4,"external":14.7,"array
+退出码: 0 0 0 0
+[07:55:49] 2026-11-29-w3-prof-1000-3dcd496 压测程序结束
+dev-stopped
+[07:56:26] 2026-11-29-w3-prof-1000-3dcd496 收回 12 个文件
+[07:56:38] 组后 1000 人：steal 0%、us+sy 0%
+[07:56:51] 组前 2000 人：steal 0%、us+sy 0%
+[07:56:51] == 2026-11-29-w3-prof-2000-3dcd496：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--cpu-prof\ --cpu-prof-dir=/home/ubuntu/w3lt/2026-11-29-w3-prof-2000-3dcd496-prof
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":107.5,"heap":10.4,"external":14.7,"array
+退出码: 0 0 0 0
+[08:00:46] 2026-11-29-w3-prof-2000-3dcd496 压测程序结束
+dev-stopped
+[08:01:23] 2026-11-29-w3-prof-2000-3dcd496 收回 12 个文件
+[08:01:35] 组后 2000 人：steal 0%、us+sy 0%
+[08:01:37] 整批锁（结束前）：e788789ec44d835b1b596dbe54ade500eae83177 拿着 
+dev-stopped
+[08:01:40] 第三十七次全部跑完

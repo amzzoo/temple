@@ -8,10 +8,11 @@ import { createLecturePlayer } from './lecture.js';
 import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
-import { createConn } from './conn.js';
+import { createConn, sitResync } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { reloadedFor, markReload, clearReload } from './reload-mark.js';
 import { watchState, watchOn, helloOf, enterOf } from './watch.js';
+import { nextDelay, isStale, toSnapshot, fetchTimeout, snapshotAge, leaseDelay } from './httpwatch.js';
 import { applyCrowd } from './shared/crowd.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { createEnvironment, formatHour } from './scene3d/environment.js';
@@ -72,7 +73,7 @@ renderLoading();
 // ---------- 状态 ----------
 // status: idle（未入寺） connecting live offline demo stopped
 const W = watchState(); // 观礼（#116）：还没真的入寺、连上时要观礼
-const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, beads: { day: '', total: 0 }, offset: 0, status: 'idle' };
+const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, offset: 0, status: 'idle' };
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
 const RENDER_TEST=qp.has('render-test');
 const DEMO = RENDER_TEST || qp.has('demo') || framed;
@@ -100,7 +101,11 @@ const sceneOpts = {
   },
   fps: () => (Med.on ? 10 : 30),
   // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
-  walkTo: (p) => { hidePop(); walker.to(p, null, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }); },
+  walkTo: (p) => {
+    hidePop();
+    if (isWorshiping(S.people.get(S.me))) return;
+    walker.to(p, null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+  },
   // 点到一个人（拖动镜头不算）：打开他的名牌（可以鞠躬）；点到自己就说明这是自己
   tapPerson: (p) => { if (p.id === S.me) { hidePop(); return toast(t('my_cushion')); } select(p, false); },
   // 点到香炉、钟、灯台（拖动镜头不算）：和按动作栏一样，走过去再做
@@ -210,9 +215,8 @@ const Act = {
   incense: () => walkThen('burner', 'incense'),
   bell: () => walkThen('bell', 'bell'),
   worship: () => doAct('worship'),
-  beads: () => Beads.open(),
   lamp: () => { if (!canAct()) return toast(t('offline_act')); if (cool('lamp')) return toast(t('slow_lamp')); openOv('#ovLamp'); setTimeout(() => $('#wish').focus(), 50); },
-  sit: () => { if (!Med.on) openOv('#ovSit'); },
+  sit: () => { if (!canAct()) return toast(t('offline_act')); if (!Med.on) openOv('#ovSit'); }, // 观礼、排队、断线时不开始新的静坐（#212）
   gassho: () => doAct('gassho'),
   muyu: () => doAct('muyu'),
   bow: () => (Sel.p ? bowTo(Sel.p.id) : toast(t('pick_first'))),
@@ -221,12 +225,13 @@ document.querySelectorAll('#bar button').forEach((b) => b.addEventListener('clic
 const openOv = (s) => $(s).classList.add('on');
 const closeOv = (s) => $(s).classList.remove('on');
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('.ov').classList.remove('on')));
-document.querySelectorAll('.ov').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o && o.id !== 'ovBeads') o.classList.remove('on'); }));
+document.querySelectorAll('.ov').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o) o.classList.remove('on'); }));
 $('#lampGo').addEventListener('click', () => { $('#wish').value = ''; closeOv('#ovLamp'); walkThen('lampstand', 'lamp'); }); // 心愿只清空，从不读取、不发送
 
 // ---------- 静坐 ----------
 document.querySelectorAll('#ovSit .chips button').forEach((b) => b.addEventListener('click', () => {
-  closeOv('#ovSit'); walker.cancel(); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.standMove = null; Med.end = Date.now() + Med.mins * 60000;
+  closeOv('#ovSit'); if (!canAct()) return toast(t('offline_act')); // 选时长的面板开着时断线了（#212）
+  walker.cancel(); Med.mins = +b.dataset.min; Med.on = true; Med.bows = 0; Med.standMove = null; Med.end = Date.now() + Med.mins * 60000;
   document.body.classList.add('med'); $('#sitRun').style.display = 'block';
   Sound.bell(0.75); scene.ring(); send({ t: 'state', sitting: true });
   wake(); updMed(); Med.timer = setInterval(updMed, 250);
@@ -249,48 +254,7 @@ function endMed(full, fromServer) {
 }
 $('#sitStop').addEventListener('click', () => endMed(false));
 
-// ---------- 念珠 ----------
-const Beads = {
-  idx: RENDER_TEST?0:store.get('js_bead_idx', 0), count: RENDER_TEST?0:store.get('js_bead_count', 0), round: RENDER_TEST?1:store.get('js_bead_round', 1),
-  pending: 0, inflight: 0, built: false,
-  build() {
-    const R = 140, N = 108; let html = '';
-    for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; html += `<circle cx="${(Math.sin(a) * R).toFixed(2)}" cy="${(-Math.cos(a) * R).toFixed(2)}" r="${i === 0 ? 7.5 : 3.7}" data-i="${i}"/>`; }
-    html += `<path d="M0 ${-R - 8} l-5 -18 l5 4 l5 -4 z" fill="#8a3a28" opacity=".8"/>`;
-    $('#beadRing').innerHTML = html; this.built = true;
-  },
-  open() { if (!this.built) this.build(); openOv('#ovBeads'); this.render(false); },
-  render(anim = true) {
-    const ring = $('#beadRing');
-    if (!anim) { ring.style.transition = 'none'; requestAnimationFrame(() => { ring.style.transition = ''; }); }
-    ring.style.transform = `rotate(${180 - (this.idx / 108) * 360}deg)`;
-    ring.querySelectorAll('circle').forEach((c) => { const i = +c.dataset.i; c.setAttribute('fill', i === this.idx ? '#e8b86a' : i === 0 ? '#8a6a3c' : '#6b4a30'); });
-    $('#bNum').firstChild.textContent = this.count % 108 || (this.count ? 108 : 0);
-    $('#bRound').textContent = t('beads_round', { r: this.round, c: this.count });
-    $('#bTotal').textContent = canAct() ? t('beads_total', { n: (S.beads.total + this.pending + this.inflight).toLocaleString() }) : t('offline');
-  },
-  step() {
-    Sound.init(); Sound.tick();
-    this.idx = (this.idx + 1) % 108; this.count++; this.pending++;
-    if (this.idx === 0) { this.round++; Sound.qing(0.9); }
-    if(!RENDER_TEST){store.set('js_bead_idx', this.idx); store.set('js_bead_count', this.count); store.set('js_bead_round', this.round);}
-    this.render(); try { navigator.vibrate?.(8); } catch { /* ignore */ }
-  },
-  flush() {
-    if (!canAct() || this.inflight || !this.pending) return;
-    this.inflight = Math.min(40, this.pending); this.pending -= this.inflight;
-    send({ t: 'do', a: 'beads', n: this.inflight });
-  },
-  ack(n) { // 服务器只接受人手速度以内的部分，多出来的留到下次
-    this.pending += this.inflight - n; this.inflight = 0; S.beads.total += n;
-    if ($('#ovBeads').classList.contains('on')) this.render(false);
-  },
-};
-setInterval(() => Beads.flush(), 2000);
-$('#ovBeads').addEventListener('click', (e) => { if (e.target.id !== 'bClose') Beads.step(); });
-$('#bClose').addEventListener('click', () => { closeOv('#ovBeads'); Beads.flush(); });
 addEventListener('keydown', (e) => {
-  if ($('#ovBeads').classList.contains('on') && ['Space', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.code)) { e.preventDefault(); Beads.step(); }
   if (e.code === 'Escape') { document.querySelectorAll('.ov.on').forEach((o) => o.classList.remove('on')); hidePop(); cancelChase(); $('#langMenu').classList.remove('on'); }
 });
 
@@ -378,7 +342,7 @@ function sendStop(now) {
 }
 function steer(force) {
   const me = S.people.get(S.me);
-  if (!me || !canAct()) return;
+  if (!me || !canAct() || isWorshiping(me)) return;
   const dir = steerDir(Steer.held, scene.camYaw()), now = performance.now();
   if (!dir) { if (Steer.dir) { Steer.dir = null; Steer.stopping = true; } if (Steer.stopping) sendStop(now); return; } // 放开了：停在原地
   const from = here(me);
@@ -511,7 +475,6 @@ function applyLang() {
   if (bannerKey) banner(bannerKey, bannerBtn, bannerVars);
   if (Sel.p) $('#popName').textContent = nameOf(Sel.p);
   updSoundBtn(); updOnline(); scene.invalidate();
-  if ($('#ovBeads').classList.contains('on')) Beads.render(false);
 }
 
 // ---------- 收到消息 ----------
@@ -524,6 +487,10 @@ function addPerson(p, fresh) {
 function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) startAct(q, p.act.a, p.act.t0, p.act.to); }
 // 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
 const localT0 = (t0) => performance.now() - (typeof t0 === 'number' ? Math.max(0, Date.now() + S.offset - t0) : 0);
+function isWorshiping(p) {
+  const a = p?.anim;
+  return a?.type === 'worship' && performance.now() - a.t0 < a.dur;
+}
 // 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的。
 function startAct(p, a, t0, to) {
   p.anim = animFor(a, p, S.people.get(to), localT0(t0));
@@ -576,15 +543,15 @@ function handle(m) {
       for (const p of m.people) addPerson(p, !known.has(p.id));
       for (const p of m.people) restoreAct(p); // 只恢复画面，不重播声音、不再提示"有人向你鞠躬"
       S.offerings = { incense: [], lamp: [], ...m.offerings };
-      S.beads = m.beads;
       S.count = typeof m.count === 'number' ? m.count : undefined;
-      Beads.pending += Beads.inflight; Beads.inflight = 0;
-      if (m.watch) { S.free = m.free | 0; setStatus('watch'); watchBanner(); }
+      if (!m.http) { HW.entering = false; HW.lease = null; S.http = false; } // 连上了（入寺或实时观礼）：租约交给这条连线了
+      if (m.watch) { S.free = m.free | 0; if (!m.http) setTurn(m); setStatus('watch'); watchBanner(); } // 普通观礼的候补位置看租约（renewLease）
       else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); }
-      if (!DEMO) conn.live();
-      lecture.refresh();
+      if (!DEMO && !m.http) conn.live();
+      if (!m.http || !HW.got) lecture.refresh(); // 普通观礼每几秒一份快照：节目单只在第一次拿
+      if (m.http) HW.got = true;
       scene.FX.meLabelUntil = performance.now() + 15000;
-      if (!m.watch && Med.on) send({ t: 'state', sitting: true });
+      if (!m.watch) { const s = sitResync(Med.on, m.people.find((p) => p.id === m.you)?.sitting); if (s !== null) send({ t: 'state', sitting: s }); } // 本地和服务器的静坐不一样就照本地改（#212）
       if (!m.watch && document.hidden) send({ t: 'state', away: true });
       break;
     }
@@ -592,11 +559,10 @@ function handle(m) {
     case 'count': S.count = m.n | 0; updOnline(); break;
     case 'crowd': if (m.full) S.crowd.cells.clear(); S.crowd.s = m.s || S.crowd.s; applyCrowd(S.crowd.cells, Array.isArray(m.c) ? m.c : []); S.crowd.v = (S.crowd.v | 0) + 1; break; // 远处人群：有变化的格子（#116）
     case 'cfg': if (m.cfg && typeof m.cfg === 'object') setCfg({ ...CFG, ...m.cfg }); break; // 后台改了马上生效的设定（#139，例如冷却、鞠躬距离）：在寺里的人马上换上
-    case 'watch': S.free = m.free | 0; if (S.status === 'watch') watchBanner(); break; // 观礼中：有没有空位（#116）
-    case 'total': S.beads = m.beads; if ($('#ovBeads').classList.contains('on')) Beads.render(false); break;
-    case 'ack': if (m.a === 'beads') Beads.ack(m.n | 0); break;
+    case 'watch': S.free = m.free | 0; break; // 观礼中：寺里有几个空位（#116）；能不能入寺看 wq
+    case 'wq': setTurn(m); if (S.status === 'watch') watchBanner(); break; // 观礼中：候补第几位、轮到了没有（先来先得，#116）
     case 'no': {
-      if (m.a === 'hello') { if (S.status === 'watch') { S.free = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的（#116）
+      if (m.a === 'hello') { if (S.status === 'watch') { S.turn = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的、或还没轮到（#116）
       if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
         afterReject(S.people.get(S.me), m, Date.now()); // 只改此刻的位置，服务器那边原来的目的地还在走（#70 评审）
         if (Steer.stopping) Steer.retryAt = performance.now() + (m.wait || 300); // 停下被限流：照 wait 再送
@@ -646,7 +612,13 @@ function ev(m) {
     case 'bell': scene.ring(); Sound.bell(m.by === me ? 1 : 0.65); break;
     case 'gassho': case 'muyu': if (m.by === me) toast(t('did_' + m.a)); break; // 还没有这两个动画，服务器确认后给自己一个提示
     case 'worship': {
-      if (m.by === me) [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
+      const p = S.people.get(m.by);
+      // 同批 move 已确认停下的位置，礼拜时无需走完画面上余下的插值。
+      if (p) { p.x = p.dx; p.z = p.dz; p.mt = Date.now(); }
+      if (m.by === me) {
+        walker.cancel(); Steer.dir = null; Steer.stopping = false;
+        [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
+      }
       break;
     }
     case 'bow': {
@@ -679,7 +651,11 @@ const token = RENDER_TEST?'temple-render-test-self':sessionToken();
 // 连线的生命周期在 conn.js（每条连线有自己的计时器；bye 之后的关闭不另外重连，#46、#47）
 const conn = createConn({
   open: () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'),
-  onOpen: (sock) => sock.send(JSON.stringify(helloOf(W, PROTOCOL, token))), // 选了观礼（#116）：还没真的入寺，断线重连也照样观礼（public/watch.js）
+  onOpen: (sock) => { // 选了观礼（#116）：还没真的入寺，断线重连也照样观礼（public/watch.js）
+    const h = HW.entering ? enterOf(PROTOCOL, token) : helloOf(W, PROTOCOL, token);
+    if (HW.lease) h.lease = HW.lease; // 看共享画面的人入寺、改看实时：照原来的候补位置（#200）
+    sock.send(JSON.stringify(h));
+  },
   onMessage: (m) => { try { handle(m); } catch (err) { console.error(err); } },
   onBye: (reason) => onBye(reason),
   ui: {
@@ -714,6 +690,8 @@ function onBye(reason) {
   const stop = (key, btn) => { setStatus('stopped'); banner(key, btn); conn.stop(); };
   const refresh = { label: 'refresh', fn: () => location.reload() };
   if (reason === 'restart') { setStatus('offline'); banner('connecting'); return conn.retry(800 + Math.random() * 3000); }
+  if (reason === 'watchfull') { conn.stop(); return startHttpWatch(); } // 实时观礼满了：改看共享画面（#200 第 4 部分），不重连 WebSocket
+  if (reason === 'full' && HW.entering) { HW.entering = false; conn.stop(); return startHttpWatch(); } // 带租约入寺时已经不是他的轮次：回去看共享画面，租约（位置）照旧
   if (reason === 'full') { setStatus('offline'); banner('full', { label: 'watch_btn', fn: startWatch }); return conn.retry(30000); } // 可以选观礼（#116），不选就 30 秒后再试
   if (reason === 'busy') { setStatus('offline'); banner('busy'); return conn.retry(60000); }
   if (reason === 'version' || reason === 'flood' || reason === 'replaced') return stop(reason, refresh);
@@ -721,14 +699,85 @@ function onBye(reason) {
   setStatus('offline'); banner('offline'); conn.retry();
 }
 // 观礼（#116）：寺里满了，可以先观礼：没有自己的小人、不算人数，看得到山门附近真的人、听得到钟声。有空位时可以直接入寺（同一条连线送 hello）
-function startWatch() { watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
+function startWatch() { stopHttpWatch(); watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
+// 普通观礼（#200 第 4 部分第 2 步，public/httpwatch.js）：实时观礼满了，看大家同一份、每几秒更新一次的 /watch.json。
+// 画面上都是真的人（服务器那一刻的位置、目的地、状态），不画动作；太旧就如实说"更新暂停"、不画别人。分页在背景时不拿，回来马上拿。
+// 实时观礼有空位（live）时给"改看实时"按钮，访客自己按才连 WebSocket，不会大家一起自动改回去（#116 维护者决定 B）
+const HW = { on: false, timer: 0, fails: 0, t: -1, fresh: 0, every: 5000, live: 0, got: false, lease: null, q: '', leaseTimer: 0, entering: false };
+function startHttpWatch() { Object.assign(HW, { on: true, fails: 0, t: -1, fresh: Date.now(), got: false, q: '' }); S.http = true; S.wpos = 0; S.turn = 0; setStatus('connecting'); banner('connecting'); pollWatch(); renewLease(); }
+function stopHttpWatch() { HW.on = false; S.http = false; clearTimeout(HW.timer); clearTimeout(HW.leaseTimer); } // 租约（HW.lease）留着：入寺、改看实时时交给连线
+// 入寺候补的租约（#200 第 4 部分第 3 步）：和实时观礼的人排同一列，照服务器说的 next 续（分页在背景也续，不然会失去位置）。
+// 位置、轮到了没有都以服务器回的为准；不认得了（过期、服务重启）就重新排，排到最后（照实）。排不进去（候补满了、同一个网络太多）如实说，只看画面。
+async function renewLease() {
+  clearTimeout(HW.leaseTimer);
+  if (!HW.on) return;
+  let next = 30_000;
+  try {
+    const r = await fetch('/watch/lease', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(HW.lease ? { id: HW.lease } : {}), signal: AbortSignal.timeout?.(10_000) });
+    const j = await r.json().catch(() => ({}));
+    if (!HW.on) return;
+    if (r.status === 404 && HW.lease) { HW.lease = null; return renewLease(); } // 服务器说不认得了，才重新排
+    if (r.ok && typeof j.id === 'string') { HW.lease = j.id; HW.q = ''; setTurn(j); next = j.next; }
+    else if (HW.lease) next = 10_000; // 带着租约还失败（代理的 429 / 502 等）：租约和位置留着，过一会再续（Codex 在 #239）
+    else { S.wpos = 0; S.turn = 0; HW.q = r.status === 429 ? 'busy' : 'full'; next = 60_000; } // 新拿被拒（候补满了、同一个网络太多）
+  } catch { next = 10_000; }
+  if (!HW.on) return;
+  if (S.status === 'watch') watchBanner();
+  HW.leaseTimer = setTimeout(renewLease, leaseDelay(next));
+}
+// 关掉页面：马上让出候补的位置（不用等三个周期）。入寺、改看实时的时候租约已经交给连线，不送
+addEventListener('pagehide', () => { if (HW.lease && !HW.entering && S.http) try { navigator.sendBeacon('/watch/lease', JSON.stringify({ id: HW.lease, leave: true })); } catch {} });
+function enterWithLease() { HW.entering = true; stopHttpWatch(); banner('connecting'); conn.connect(); } // 轮到了：开连线、带租约入寺
+async function pollWatch() {
+  clearTimeout(HW.timer);
+  if (!HW.on || document.hidden || HW.busy) return; // 同一时间只拿一份（回到前台时可能还有一份在路上）
+  HW.busy = true;
+  const ac = new AbortController(), kill = setTimeout(() => ac.abort(), fetchTimeout(HW.every)); // 连回应内容一起限时：卡住也会结束、照退避再试
+  try {
+    const sent = Date.now();
+    const r = await fetch('/watch.json', { cache: 'no-cache', signal: ac.signal }); // 浏览器自己带 If-None-Match，没变就是 304
+    if (!r.ok) throw new Error(String(r.status));
+    const j = await r.json();
+    if (!HW.on) return;
+    if (j.v !== PROTOCOL) { stopHttpWatch(); return onBye('version'); }
+    const date = Date.parse(r.headers.get('date') || ''), m = toSnapshot(j, Number.isFinite(date) ? date : undefined);
+    if (!m) throw new Error('format');
+    HW.fails = 0; HW.every = j.every; HW.live = j.live | 0;
+    const age = snapshotAge(j.t, date, Date.now() - sent); // 这份生成了多久（服务器的钟 + 路上和等着处理的时间）：一到就太旧的不画
+    if (j.t !== HW.t && !isStale(age, j.every)) { HW.t = j.t; HW.fresh = Date.now() - age; handle(m); } // 新的一份才重画
+  } catch { HW.fails++; } finally { clearTimeout(kill); HW.busy = false; }
+  if (!HW.on) return;
+  staleCheck();
+  HW.timer = setTimeout(pollWatch, nextDelay(HW.every, HW.fails));
+}
+function staleCheck() {
+  if (!isStale(Date.now() - HW.fresh, HW.every) || S.status === 'stopped') return false;
+  if (S.status !== 'offline') { setStatus('offline'); banner('watch_stale'); }
+  return true;
+}
+// 候补（#116 先来先得）：pos 是第几位（1 = 下一个），hold 是轮到了、座位还替你留几毫秒（服务器说了才算）
+function setTurn(m) { S.wpos = m.pos | 0; S.turn = m.hold > 0 ? Date.now() + m.hold : 0; }
+// 轮到了：每秒更新"座位替你留 N 秒"；时间到了拿掉入寺按钮（服务器另外排到最后、发新的 wq，Codex 在 #235 指出）
+let turnTimer = 0;
 function watchBanner() {
-  if (S.free > 0) banner('watch_free', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }); // 只是请求：真的入寺快照来了才不再观礼
-  else banner('watching');
+  clearTimeout(turnTimer);
+  if (S.http) { // 普通观礼：每秒更新"几秒前的画面"
+    if (staleCheck()) return;
+    turnTimer = setTimeout(() => { if (S.status === 'watch') watchBanner(); }, 1000);
+    const age = Math.max(0, Math.round((Date.now() + S.offset - HW.t) / 1000));
+    const left = S.turn - Date.now();
+    if (left > 0) return banner('watch_turn', { label: 'watch_enter', fn: enterWithLease }, { s: Math.max(1, Math.round(left / 1000)) });
+    const key = HW.lease && S.wpos ? 'watch_http_pos' : HW.q ? 'watch_q_no' : 'watch_http';
+    return banner(key, HW.live > 0 ? { label: 'watch_live', fn: startWatch } : null, { n: cfgOf('seats', SEATS), s: Math.round(HW.every / 1000), age, pos: S.wpos });
+  }
+  const left = S.turn - Date.now();
+  if (left > 0) turnTimer = setTimeout(() => { if (S.status === 'watch') watchBanner(); }, Math.min(1000, left % 1000 || 1000));
+  if (left > 0) banner('watch_turn', { label: 'watch_enter', fn: () => send(enterOf(PROTOCOL, token)) }, { s: Math.max(1, Math.round(left / 1000)) }); // 只是请求：真的入寺快照来了才不再观礼
+  else banner('watching', null, { n: cfgOf('seats', SEATS), pos: S.wpos || '…' });
 }
 document.addEventListener('visibilitychange', () => {
   if (S.status === 'live' || S.status === 'demo') send({ t: 'state', away: document.hidden });
-  if (document.hidden) { if (!Med.on) Sound.suspend(); } else { Sound.resume(); if (Med.on) wake(); }
+  if (document.hidden) { if (!Med.on) Sound.suspend(); } else { Sound.resume(); if (Med.on) wake(); if (HW.on) pollWatch(); }
 });
 
 // ---------- 入寺 ----------
@@ -799,4 +848,4 @@ setInterval(()=>{
   $('#scenePerformance').textContent=[frame,render,resources].join(' · ');
 },750);
 applyLang();
-if (qp.has('debug')) window.__js = { S, scene, Beads, Med, send, walker, handle, lecture }; // 只给测试用
+if (qp.has('debug')) window.__js = { S, scene, Med, send, walker, handle, lecture }; // 只给测试用

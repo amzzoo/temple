@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Room, utcDay, walkable, clearPath, findPath, approachPoint, approachPerson, nearObject } from '../shared/room.js';
+import { Room, walkable, clearPath, findPath, approachPoint, approachPerson, nearObject } from '../shared/room.js';
 import { SEATS, GRACE_MS, ACTIONS, WORLD, WALK_SPEED, MOVE_PER_SEC, NAME_ADJ, NAME_NOUN } from '../shared/rules.js';
 
 function setup(start = Date.UTC(2026, 10, 24, 10, 0, 0)) {
@@ -114,18 +114,17 @@ test('鞠躬：同一对人 60 秒一次；回礼由服务器判断，不能伪�
   assert.equal(e2.back, false); // a 的回礼不再要求回礼
 });
 
-test('念珠：人手速度封顶，回传实际接受数量；按 UTC 日归零', () => {
-  const { room, clock, tok } = setup(Date.UTC(2026, 10, 24, 23, 59, 0));
+test('念珠已取消（#211）：beads 当成不存在的动作，快照、存档、定时都没有念珠；旧存档里的念珠照样读得进来', () => {
+  const { room, clock, tok } = setup();
   const a = room.join(tok(1)).person;
-  assert.equal(room.act(a.id, 'beads', { n: 500 }).reply[0].n, ACTIONS.beads.burst);
-  assert.equal(room.act(a.id, 'beads', { n: 10 }).reply[0].n, 0);
-  clock.t += 1000;
-  assert.equal(room.act(a.id, 'beads', { n: 10 }).reply[0].n, ACTIONS.beads.maxPerSec);
-  assert.equal(room.beads.total, ACTIONS.beads.burst + ACTIONS.beads.maxPerSec);
-  clock.t += 60_000; // 跨过 UTC 午夜
-  const ev = room.tick().events.find((e) => e.t === 'total');
-  assert.equal(ev.beads.total, 0);
-  assert.equal(ev.beads.day, utcDay(clock.t));
+  assert.equal(ACTIONS.beads, undefined);
+  assert.deepEqual(room.act(a.id, 'beads', { n: 10 }), { events: [], reply: [] });
+  assert.ok(!('beads' in room.snapshot(a.id)) && !('beads' in room.toJSON()));
+  clock.t += 60_000;
+  assert.ok(!room.tick().events.some((e) => e.t === 'total'));
+  const r = new Room({ now: () => clock.t });
+  r.restore({ v: 2, people: [{ id: 'cccc3333', token: tok(3), seat: 5, color: 1, n: 3, sitting: false, x: 0, z: 0 }], offerings: {}, beads: { day: '2026-11-29', total: 5 } });
+  assert.equal(r.join(tok(3)).person.seat, 5);
 });
 
 test('不存在的动作、离线的人、原型链上的名字都被忽略', () => {
@@ -270,8 +269,9 @@ test('上香、敲钟、点灯：要走到物件旁边，由服务器检查距�
   room.move(b.id, path[0].x, path[0].z);
   clock.t += 200;
   assert.equal(room.act(b.id, 'incense').reply[0].reason, 'far');
-  // 在原地就能做的动作不检查距离
-  for (const g of ['worship', 'gassho', 'muyu']) assert.equal(room.act(b.id, g).events[0]?.a, g);
+  // 礼拜不检查距离，先停下来再做。在原地就能合掌或敲木鱼。
+  assert.deepEqual(room.act(b.id, 'worship').events.map((ev) => ev.a), ['move', 'worship']);
+  for (const g of ['gassho', 'muyu']) assert.equal(room.act(b.id, g).events[0]?.a, g);
 });
 
 test('鞠躬：离对方超过 reach 米，服务器回 far；走到旁边就可以', () => {
@@ -336,7 +336,7 @@ test('快照只放看得到的人（兴趣范围）：自己一定在、人数�
   assert.equal(room.snapshot(me.id).people.length, 4);
 });
 
-test('进行中的动作：供奉物也算；一走动就结束；被拒绝的动作、念珠不产生 act', () => {
+test('进行中的动作：供奉物也算；一走动就结束；被拒绝的动作、不存在的动作不产生 act', () => {
   const { room, clock, tok } = setup();
   const c = room.join(tok(1)).person, b = room.join(tok(2)).person;
   walkTo(room, clock, c.id, approachPoint('burner', room.where(c.id)));
@@ -391,10 +391,38 @@ test('静坐：坐下就停在原地；静坐中移动 = 起身', () => {
   assert.equal(up[0].sitting, false);
 });
 
+test('礼拜开始时停在当前位置，做完后可以再走', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  const from = room.where(a.id);
+  const target = { x: from.x, z: from.z - 4 };
+  assert.equal(room.move(a.id, target.x, target.z).events[0]?.a, 'move');
+  clock.t += 500;
+  const t0 = clock.t;
+
+  const { events } = room.act(a.id, 'worship');
+  const stop = { x: from.x, z: Math.round((from.z - WALK_SPEED / 2) * 100) / 100 };
+  assert.deepEqual(events, [
+    { t: 'ev', a: 'move', id: a.id, ...stop },
+    { t: 'ev', a: 'worship', by: a.id, t0 },
+  ]);
+  clock.t = t0 + ACTIONS.worship.dur - 1;
+  assert.deepEqual(room.where(a.id), stop);
+  assert.deepEqual(room.move(a.id, target.x, target.z), {
+    events: [], reply: [{ t: 'no', a: 'move', reason: 'worship', ...stop }],
+  });
+  assert.deepEqual(room.pub(a).act, { a: 'worship', t0 });
+
+  clock.t += 1;
+  assert.equal(room.move(a.id, target.x, target.z).events[0]?.a, 'move');
+  assert.equal(room.act(a.id, 'worship').reply[0]?.reason, 'cooldown');
+  assert.equal(room.pub(a).dz, target.z);
+});
+
 test('旧存档（v1，没有位置和名字）也能读；坏位置放回山门内', () => {
   const { room, clock, tok } = setup();
   const r = new Room({ now: () => clock.t });
-  r.restore({ v: 1, people: [{ id: 'aaaa1111', token: tok(1), seat: 3, color: 2, sitting: true }], offerings: {}, beads: { day: utcDay(clock.t), total: 5 } });
+  r.restore({ v: 1, people: [{ id: 'aaaa1111', token: tok(1), seat: 3, color: 2, sitting: true }], offerings: {} });
   room.restore({ v: 2, people: [{ id: 'bbbb2222', token: tok(2), seat: 4, color: 1, n: 7, sitting: false, x: 9, z: 7 }] });
   const p = r.join(tok(1)).person;
   assert.equal(p.seat, 3);

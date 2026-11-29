@@ -169,7 +169,6 @@ export function posAt(p, t) {
 }
 
 
-export const utcDay = (t) => new Date(t).toISOString().slice(0, 10);
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 export const validToken = (s) => typeof s === 'string' && TOKEN_RE.test(s);
 
@@ -191,9 +190,6 @@ export class Room {
     this.byToken = new Map();  // token -> id
     this.offerings = {};       // 'incense' | 'lamp' ... -> [{ id, slot, at, by, ttl }]（ttl：供上那一刻的寿命，后台之后再改也不影响已经供上的）
     for (const [a, r] of Object.entries(this.actions)) if (r.kind === 'offering') this.offerings[a] = [];
-    this.beads = { day: utcDay(now()), total: 0 };
-    this.beadsSentAt = 0;
-    this.beadsDirty = false;
     this.roomLast = {};        // 全寺共享冷却（例如只有一口钟）
     this.bows = new Map();     // 'from>to' -> { at, answered }
   }
@@ -234,7 +230,12 @@ export class Room {
     return { x: s.x, z: s.z };
   }
   // 停在此刻的位置（之后的 posAt 都是这里）
-  halt(p, t) { const c = posAt(p, t); p.x = p.dx = r2(c.x); p.z = p.dz = r2(c.z); p.mt = t; }
+  halt(p, t) {
+    const c = posAt(p, t), x = r2(c.x), z = r2(c.z);
+    const changed = p.dx !== x || p.dz !== z;
+    p.x = p.dx = x; p.z = p.dz = z; p.mt = t;
+    return changed;
+  }
 
   // visible：只放这些人（兴趣范围）；不给就放所有人。自己一定在里面。count 是全寺在场的真实人数。
   snapshot(you, visible) {
@@ -243,7 +244,6 @@ export class Room {
       t: 'snapshot', you, now: this.now(), count: this.presentCount(),
       people: list.map((p) => this.pub(p)),
       offerings: this.offerings,
-      beads: this.beads,
     };
   }
 
@@ -278,7 +278,7 @@ export class Room {
       id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(),
       x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
       sitting: false, away: false, online: true, leftAt: 0,
-      last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
+      last: {},
     };
     this.people.set(id, p); this.present++;
     this.byToken.set(token, id);
@@ -312,11 +312,8 @@ export class Room {
     const events = [];
     if (typeof s.sitting === 'boolean' && s.sitting !== p.sitting) {
       p.sitting = s.sitting; changed = true;
-      if (s.sitting) { // 坐下就停在原地；还在走的话，告诉大家停在哪里
-        const t = this.now(), moving = p.dx !== r2(posAt(p, t).x) || p.dz !== r2(posAt(p, t).z);
-        this.halt(p, t);
-        if (moving) events.push(this.moveEv(p));
-      }
+      // 坐下就停在原地；还在走的话，告诉大家停在哪里。
+      if (s.sitting && this.halt(p, this.now())) events.push(this.moveEv(p));
     }
     if (typeof s.away === 'boolean' && s.away !== p.away) { p.away = s.away; changed = true; }
     if (changed) events.push(this.stateEv(p));
@@ -327,12 +324,13 @@ export class Room {
   moveEv(p) { return { t: 'ev', a: 'move', id: p.id, x: p.dx, z: p.dz }; }
 
   // 从此刻的位置直线走向 (x, z)。目的地要能站、直线不能穿过建筑和水池；绕路由客户端拆成几段。
-  // 被拒绝时回传服务器认为的位置，让画面改正。静坐中移动 = 起身。
+  // 被拒绝时回传服务器认为的位置，让画面改正。静坐中移动 = 起身，礼拜中停在原地。
   move(id, x, z) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
     const t = this.now(), cur = posAt(p, t);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a: 'move', reason, x: r2(cur.x), z: r2(cur.z), ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
+    if (p.act?.a === 'worship' && t - p.act.t0 < this.actions.worship.dur) return no('worship');
     p.moves = p.moves.filter((m) => t - m < 1000);
     if (p.moves.length >= MOVE_PER_SEC) return no('rate', 1000 - (t - p.moves[0]));
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
@@ -355,7 +353,6 @@ export class Room {
     const t = this.now();
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
 
-    if (r.kind === 'counter') return this.count(p, a, r, arg, t);
 
     if (r.cooldown) {
       const wait = r.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
@@ -404,24 +401,9 @@ export class Room {
     if (r.dur) p.act = to ? { a, t0: t, to } : { a, t0: t };
     const ev = { t: 'ev', a, by: id, t0: t }; // t0：服务器时间，画面据此算动画进度（和快照里的 act.t0 同一个基准）
     if (to) { ev.to = to; ev.back = back; }
+    // 先同步停下的位置，再播放礼拜。
+    if (a === 'worship' && this.halt(p, t)) return { events: [this.moveEv(p), ev], reply: [] };
     return { events: [ev], reply: [] };
-  }
-
-  // 念珠：按时间补充额度（人手速度上限），回传实际接受的数量
-  count(p, a, r, arg, t) {
-    this.rollDay(t);
-    p.beadBudget = Math.min(r.burst, p.beadBudget + ((t - p.beadAt) / 1000) * r.maxPerSec);
-    p.beadAt = t;
-    const want = Math.max(0, Math.min(200, Math.floor(Number(arg.n) || 0)));
-    const n = Math.min(want, Math.floor(p.beadBudget));
-    p.beadBudget -= n;
-    if (n) { this.beads.total += n; this.beadsDirty = true; }
-    return { events: [], reply: [{ t: 'ack', a, n }] };
-  }
-
-  rollDay(t) {
-    const d = utcDay(t);
-    if (d !== this.beads.day) { this.beads = { day: d, total: 0 }; this.beadsDirty = true; }
   }
 
   // ---------- 定时：每秒调用一次 ----------
@@ -441,11 +423,6 @@ export class Room {
       }
     }
     for (const [k, b] of this.bows) if (t - b.at > this.actions.bow.pairCooldown) this.bows.delete(k);
-    this.rollDay(t);
-    if (this.beadsDirty && t - this.beadsSentAt >= 2000) {
-      this.beadsDirty = false; this.beadsSentAt = t;
-      events.push({ t: 'total', beads: this.beads });
-    }
     return { events };
   }
 
@@ -457,7 +434,7 @@ export class Room {
         const c = posAt(p, this.now());
         return { id: p.id, token: p.token, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, x: r2(c.x), z: r2(c.z) };
       }),
-      offerings: this.offerings, beads: this.beads,
+      offerings: this.offerings,
     };
   }
 
@@ -475,7 +452,7 @@ export class Room {
       this.people.set(q.id, {
         id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), sitting: !!q.sitting,
         x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
-        away: false, online: false, leftAt: t, last: {}, beadBudget: this.actions.beads.burst, beadAt: t,
+        away: false, online: false, leftAt: t, last: {},
       });
       this.byToken.set(q.token, q.id);
     }
@@ -487,6 +464,5 @@ export class Room {
         .filter((o) => Number.isInteger(o.slot) && o.slot >= 0 && t - o.at < life(o))
         .map((o) => ({ ...o, ttl: life(o) }));
     }
-    if (d.beads && d.beads.day === utcDay(t)) this.beads = { day: d.beads.day, total: d.beads.total | 0 };
   }
 }

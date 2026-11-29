@@ -1,0 +1,46 @@
+[00:22:32] 压测机 47.129.101.127：放 8391e62 的压测程序；整批锁：43416fc104543927d9f49aab6c43d4739e0541f0 拿着 （这批的锁 43416fc104543927d9f49aab6c43d4739e0541f0）
+[00:22:50] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         497        7177           2         307        7233 
+[00:23:09] 开发机：ip-172-26-13-151 2 Mem:            1905         467         695           3         926        1438 v22.23.5 
+[00:23:11] == 2026-11-29-w3-lw-3000-8391e62：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 NODE_OPTIONS=--import\ /home/ubuntu/w3lt/lwprobe.mjs LWPROBE_ROOT=/home/ubuntu/w3lt/8391e62 LWPROBE_OUT=/home/ubuntu/w3lt/2026-11-29-w3-lw-3000-8391e62-dev-lwprobe
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":99.9,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[00:27:18] 2026-11-29-w3-lw-3000-8391e62 压测程序结束
+dev-stopped
+[00:27:47] 2026-11-29-w3-lw-3000-8391e62 收回 13 个文件
+[00:27:47] == 2026-11-29-w3-n-3000-8391e62：3000 人、座位 3200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.5,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[00:31:54] 2026-11-29-w3-n-3000-8391e62 压测程序结束
+dev-stopped
+[00:32:20] 2026-11-29-w3-n-3000-8391e62 收回 11 个文件
+[00:32:20] == 2026-11-29-w3-f2k-100-1-8391e62：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=100
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.2,"heap":9.4,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[00:36:17] 2026-11-29-w3-f2k-100-1-8391e62 压测程序结束
+dev-stopped
+[00:36:42] 2026-11-29-w3-f2k-100-1-8391e62 收回 11 个文件
+[00:36:42] == 2026-11-29-w3-f2k-200-1-8391e62：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.5,"heap":9.3,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[00:40:38] 2026-11-29-w3-f2k-200-1-8391e62 压测程序结束
+Connection to 54.151.201.60 port 8443 timed out
+[00:41:23] 停开发机的压测服务器失败（第 1 次），10 秒后再试
+dev-stopped
+/usr/bin/scp: Connection closed
+[00:43:47] scp 第 1 次失败：ubuntu@47.129.101.127:w3lt/2026-11-29-w3-f2k-200-1-8391e62-*
+[00:44:05] 2026-11-29-w3-f2k-200-1-8391e62 收回 11 个文件
+[00:44:05] == 2026-11-29-w3-f2k-100-2-8391e62：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=100
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.2,"heap":9.3,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[00:48:00] 2026-11-29-w3-f2k-100-2-8391e62 压测程序结束
+dev-stopped
+[00:48:26] 2026-11-29-w3-f2k-100-2-8391e62 收回 11 个文件
+[00:48:26] == 2026-11-29-w3-f2k-200-2-8391e62：2000 人、座位 2200、3 分钟、stress ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.2,"heap":9.4,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[00:52:21] 2026-11-29-w3-f2k-200-2-8391e62 压测程序结束
+dev-stopped
+[00:52:47] 2026-11-29-w3-f2k-200-2-8391e62 收回 11 个文件
+[00:52:50] 整批锁（结束前）：43416fc104543927d9f49aab6c43d4739e0541f0 拿着 
+dev-stopped
+[00:52:52] 第二十七次全部跑完

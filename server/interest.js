@@ -15,6 +15,7 @@
 // - pin(v, id, until)：在 until 之前强制让 v 看得到 id（例如 id 向 v 鞠躬，v 必须看得到是谁）。
 //   名单满了就不再 pin，这时被鞠躬的人照样收到鞠躬（只是名单上没有对方，画面不画弧线）。
 const EMPTY = new Set();
+const NONE = Object.freeze([]); // 共用的空阵列（冻住：谁不小心 push 就会出错）
 const bbox = (poly) => [Math.min(...poly.map((p) => p[0])), Math.max(...poly.map((p) => p[0])), Math.min(...poly.map((p) => p[1])), Math.max(...poly.map((p) => p[1]))];
 // 不用解构（[a, b] = …）：index() 每个人、每个区域都可能走到这里（#72，和 shared/room.js 同一个原因）
 const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const pi = poly[i], pj = poly[j], xi = pi[0], zi = pi[1], xj = pj[0], zj = pj[1]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
@@ -25,7 +26,9 @@ const cellKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 const newCell = () => ({ ids: [], x: [], z: [], r: [], n: 0 });
 
 export class Interest {
-  constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
+  // reverse：要不要维护反向索引（被看的人 -> 看得到他的观看者）。只有转发事件要用；worker 的副本只算名单，关掉（#72 第二十七次：3,000 人时副本每秒约 8 万次加减、约一成的核）
+  constructor({ k, exit, max, cell = 2, core = 12, stayX = 2, stayM = 3, incremental = true, regions = {}, doorM = 3, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0, reverse = true }) {
+    this.reverse = reverse;
     // 区域：[{ id, poly, box, door }]；rg：人 -> 第几个区域（-1 = 外面）；atDoor：人 -> 在第几个区域的门口（-1 = 不在）
     this.regions = Object.entries(regions).map(([id, r]) => ({ id, poly: r.poly, door: r.door, box: bbox(r.poly) }));
     this.doorM = doorM; this.rg = new Map(); this.atDoor = new Map(); this.counts = Object.fromEntries(this.regions.map((r) => [r.id, 0])); this.cn = new Set(); // cn：算进区域人数的人
@@ -46,7 +49,7 @@ export class Interest {
     // 名单外的两层（#137）：1 远处 = 排到第 far 名（每 farMs 重算）；2 更远 = far 以外按距离稳定抽样（每 distMs 重算，最多 distMax 人）
     // dist：[[米, 比例 0–1], …] 由近到远，再远用 distRest。layers[0] 就是近处的名单 sets
     this._params({ k, exit, max, core, far, farMs, dist, distRest, distMs, distMax });
-    this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers, new Map(), new Map()]; this.due = [null, new Map(), new Map()];
+    this.layers = [this.sets, new Map(), new Map()]; this.lwatch = [this.watchers]; this.due = [null, new Map(), new Map()];
   }
   _params({ k, exit, max, core = this.core0, far = 0, farMs = 3000, dist = [], distRest = 0, distMs = 10_000, distMax = 0 }) {
     this._ho = null; // 比例改了：抽样的顺序要重排
@@ -61,7 +64,7 @@ export class Interest {
   // 这里不发消息：调用的人先记下每人原来看得到谁（everyone），重算完再比对，发 join / leave / tier
   configure(opts) {
     this._params(opts);
-    for (const l of [1, 2]) if (!this.far || (l === 2 && !this.distOn)) { this.layers[l].clear(); this.lwatch[l].clear(); }
+    for (const l of [1, 2]) if (!this.far || (l === 2 && !this.distOn)) this.layers[l].clear();
     this.due[1].clear(); this.due[2].clear();
     this.invalidate();
   }
@@ -266,6 +269,9 @@ export class Interest {
 
   // 有新的 pin：下次重算这个人时不能跳过（pinsStable）
   // dirty：下次重算这个人时不能跳过。对方原来就在名单上时不用（只是续 pin）：名单现在就是全部重算的结果，到期时照样会重算（#72 第十一次）
+  // 到期的 pin 拿掉（#154 ChatGPT）：worker 模式下主线程不跑 update，pin 只在这里清。now 是那一批送出时的时间：
+  // 结果在路上时续的 pin 到期时间比它晚，不会被清掉。副本自己在 update 里照同样的 until < now 清，不用另外同步
+  prunePins(v, now) { const m = this.pins.get(v); if (!m) return; for (const [id, until] of m) if (until < now) m.delete(id); if (!m.size) this.pins.delete(v); }
   pin(v, id, until, dirty = true) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); if (dirty) this.pinDirty.add(v); }
 
   // ---------- 名单外的两层（#137） ----------
@@ -289,11 +295,21 @@ export class Interest {
     return (this._ho = { tick: this.tick, pos: this.pos, size: this.pos.size, ids, hs });
   }
   distPct(d) { for (const [m, q] of this.dist) if (d <= m) return q; return this.distRest; }
-  _lw(l, id, v, on) { const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
+  // 反查表只留近处（层 0：每个动作、走动都要找看得到他的人）。远处两层不留（#275）：那两层的人进进出出最多（本机 600 人 stress 量过，
+  // 反查表的加减七成是远处两层），用到的只有每 farMs / distMs 发一次位置（照观看者扫，outer）、静坐 / 暂离和离开（都很少，扫一遍）
+  _lw(l, id, v, on) { if (!this.reverse || l) return; const W = this.lwatch[l]; let s = W.get(id); if (on) { if (!s) W.set(id, (s = new Set())); s.add(v); } else if (s) { s.delete(v); if (!s.size) W.delete(id); } }
   _layer(l, v) { let s = this.layers[l].get(v); if (!s) this.layers[l].set(v, (s = new Set())); return s; }
   // v 看得到 id 的哪一层：0 近处、1 远处、2 更远、-1 看不到
   layerOf(v, id) { for (let l = 0; l < 3; l++) if (this.layers[l].get(v)?.has(id)) return l; return -1; }
-  audienceOf(l, id) { return this.lwatch[l].get(id) || EMPTY; }
+  audienceOf(l, id) {
+    this._needReverse();
+    if (!l) return this.watchers.get(id) || EMPTY;
+    const s = new Set(); for (const [v, S] of this.layers[l]) if (S.has(id)) s.add(v); // 远处两层没有反查表：扫过每个观看者（只给很少发生的事用）
+    return s;
+  }
+  // 远处第 l 层：观看者 -> 他看得到的人（Map(v -> Set)）。照观看者发位置用，不要改它
+  outer(l) { return this.layers[l]; }
+  _needReverse() { if (!this.reverse) throw new Error('这个 Interest 没有反向索引（reverse: false，worker 的副本）'); }
   // v 看得到的所有人（三层合起来）：Map(id -> 层)
   everyone(v) { const m = new Map(); for (let l = 2; l >= 0; l--) for (const id of this.layers[l].get(v) || []) m.set(id, l); return m; }
 
@@ -348,10 +364,11 @@ export class Interest {
       const last = this.reach.get(v);
       const skip = this.incremental && last && this.sets.has(v) && this.pinsStable(v, now) && !(last.box ? this.changedIn(last.box, last.tick) || this.changedNear(p, 0, last.tick) : this.changedNear(p, last.r, last.tick));
       const outerDue = this.far > 0 && (!((this.due[1].get(v) ?? -Infinity) > now) || (this.distOn && !((this.due[2].get(v) ?? -Infinity) > now)));
-      if (skip) { this.stats.skipped++; if (!outerDue) continue; const r = this._outer(v, p, this.sets.get(v), [], [], now); this._logR(v); if (r.enter.length || r.exit.length || r.tier.length || r.l1In.length || r.l1Out.length || r.l2In.length || r.l2Out.length) out.push({ v, nIn: [], nOut: [], ...r }); continue; }
+      if (skip) { this.stats.skipped++; if (!outerDue) continue; const o0 = this.tm && performance.now(); const r = this._outer(v, p, this.sets.get(v), [], [], now); if (this.tm) this.tm.outer += performance.now() - o0; this._logR(v); if (r.enter.length || r.exit.length || r.tier.length || r.l1In.length || r.l1Out.length || r.l2In.length || r.l2Out.length) out.push({ v, nIn: [], nOut: [], ...r }); continue; }
       this.pinDirty.delete(v);
       const cur = this.sets.get(v) || EMPTY, next = new Set();
-      const m = this.near(v, this.exit), nid = this._nid, nd = this._nd;
+      const n0 = this.tm && performance.now(), m = this.near(v, this.exit), nid = this._nid, nd = this._nd;
+      if (this.tm) this.tm.near += performance.now() - n0;
       const kk = Math.min(this.k, m);
       const dk = kk ? nd[kk - 1] : 0, keep = Math.max(this.stayX * dk, dk + this.stayM), keep2 = keep * keep;
       // 这次的结果只跟这个范围里的人有关：人不够 exit 个时，哪里来了人都可能补进来，所以是无限大
@@ -383,7 +400,8 @@ export class Interest {
       for (const id of cur) if (!next.has(id)) { (exit ||= []).push(id); this.watch(id, v, false); }
       this.sets.set(v, next);
       if (this.far > 0) {
-        const r = this._outer(v, p, next, enter || [], exit || [], now);
+        const o0 = this.tm && performance.now(), r = this._outer(v, p, next, enter || [], exit || [], now);
+        if (this.tm) this.tm.outer += performance.now() - o0;
         this._logR(v);
         if (r.enter.length || r.exit.length || r.tier.length || enter || exit || r.l1In.length || r.l1Out.length || r.l2In.length || r.l2Out.length) out.push({ v, nIn: enter || [], nOut: exit || [], ...r });
         continue;
@@ -408,6 +426,7 @@ export class Interest {
   }
 
   watch(id, v, on) {
+    if (!this.reverse) return;
     let s = this.watchers.get(id);
     if (on) { if (!s) this.watchers.set(id, (s = new Set())); s.add(v); }
     else if (s) { s.delete(v); if (!s.size) this.watchers.delete(id); }
@@ -428,25 +447,34 @@ export class Interest {
   }
 
   sees(v, id) { return v === id || !!this.sets.get(v)?.has(id); }
-  audience(id) { return this.watchers.get(id) || EMPTY; }
+  audience(id) { this._needReverse(); return this.watchers.get(id) || EMPTY; }
   visible(v) { return this.sets.get(v) || EMPTY; }
 
   // 有人离开寺（或断开不再观看）：从所有名单里拿掉。返回原来看得到他的观看者
   forget(id) {
-    const had = [...this.audience(id)];
+    if (!this.reverse) return this._forgetScan(id);
+    const had = new Set(this.audience(id));
     for (const v of had) this.sets.get(v)?.delete(id);
     this.watchers.delete(id);
     for (const s of this.sets.get(id) || []) this.watch(s, id, false);
     for (const l of [1, 2]) { // 名单外两层也马上拿掉（#137：不能留下假人）
-      for (const v of this.audienceOf(l, id)) { this.layers[l].get(v)?.delete(id); if (!had.includes(v)) had.push(v); }
-      this.lwatch[l].delete(id);
-      for (const s of this.layers[l].get(id) || []) this._lw(l, s, id, false);
+      for (const [v, S] of this.layers[l]) if (S.delete(id)) had.add(v); // 没有反查表：扫过每个观看者（离开每秒几个）
       this.layers[l].delete(id); this.due[l].delete(id);
     }
     this.sets.delete(id); this.pins.delete(id); this.reach.delete(id); this.pinDirty.delete(id); // 离开了：不留着（#102 Codex）
     for (const m of this.pins.values()) m.delete(id);
     if (this.ops) this.ops.push(['g', id]);
-    return had;
+    return [...had];
+  }
+  // 没有反向索引（worker 的副本）：扫过每个观看者的三层拿掉他。离开很少（每秒几个），3,000 人时一次约几十万分之一秒到几毫秒
+  _forgetScan(id) {
+    const had = new Set();
+    for (let l = 0; l < 3; l++) for (const [v, s] of this.layers[l]) if (s.delete(id)) had.add(v);
+    for (const l of [1, 2]) { this.layers[l].delete(id); this.due[l].delete(id); }
+    this.sets.delete(id); this.pins.delete(id); this.reach.delete(id); this.pinDirty.delete(id);
+    for (const m of this.pins.values()) m.delete(id);
+    if (this.ops) this.ops.push(['g', id]);
+    return [...had];
   }
   // 不再观看（连接断开），但人还在寺里（暂离）：别人照样看得到他
   stopViewing(v) {
@@ -492,27 +520,43 @@ export class Interest {
   }
   // 主线程套用副本算好的变化 d（update 的一笔）。skip(id)：副本算完之后这个人离开了寺，不加；keep(id)：副本算完之后他向 v 鞠躬（pin），不移除。
   // 回传主线程这边真的变了的 { enter, exit, tier }（三层合起来；没开名单外两层时就是近处）
-  applyDiff(d, skip, keep = () => false) {
-    const v = d.v, near = this._layer(0, v), S = [near, this.far ? this._layer(1, v) : null, this.distOn ? this._layer(2, v) : null];
-    const nIn = d.nIn ?? d.enter, nOut = d.nOut ?? d.exit, before = new Map();
-    const lay = (id) => (near.has(id) ? 0 : S[1]?.has(id) ? 1 : S[2]?.has(id) ? 2 : -1);
-    const mark = (id) => { if (!before.has(id)) before.set(id, lay(id)); };
-    const rm = (l, id) => { mark(id); if (S[l]?.delete(id)) this._lw(l, id, v, false); };
-    const add = (l, id) => { if (skip(id) || lay(id) >= 0) return; mark(id); S[l].add(id); this._lw(l, id, v, true); };
-    for (const id of nOut) if (!keep(id)) rm(0, id);
-    for (const id of d.l1Out || []) rm(1, id);
-    for (const id of d.l2Out || []) rm(2, id);
+  // applyDiff 每批对每个观看者叫一次（#72 第二十次的分配取样：主线程的 10%）：不新建闭包、Map，暂存重复使用；没有变化回共用的空阵列（冻住的，不能改）
+  _dLay(id) { const A = this._ad; return A.near.has(id) ? 0 : A.S1?.has(id) ? 1 : A.S2?.has(id) ? 2 : -1; }
+  _dMark(id) { const b = this._ad.before; if (!b.has(id)) b.set(id, this._dLay(id)); }
+  _dRm(l, id) { const A = this._ad; this._dMark(id); const S = l === 0 ? A.near : l === 1 ? A.S1 : A.S2; if (S?.delete(id)) this._lw(l, id, A.v, false); }
+  _dAdd(l, id, skip) { const A = this._ad; if (skip(id) || this._dLay(id) >= 0) return; this._dMark(id); (l === 0 ? A.near : l === 1 ? A.S1 : A.S2).add(id); this._lw(l, id, A.v, true); }
+  applyDiff(d, skip, keep) {
+    const v = d.v, near = this._layer(0, v);
+    const A = this._ad || (this._ad = { v: null, near: null, S1: null, S2: null, before: new Map() });
+    A.v = v; A.near = near; A.S1 = this.far ? this._layer(1, v) : null; A.S2 = this.distOn ? this._layer(2, v) : null;
+    const before = A.before; before.clear();
+    const nIn = d.nIn ?? d.enter, nOut = d.nOut ?? d.exit, l1Out = d.l1Out || NONE, l2Out = d.l2Out || NONE, l1In = d.l1In || NONE, l2In = d.l2In || NONE;
+    for (let i = 0; i < nOut.length; i++) { const id = nOut[i]; if (!keep || !keep(id)) this._dRm(0, id); }
+    for (let i = 0; i < l1Out.length; i++) this._dRm(1, l1Out[i]);
+    for (let i = 0; i < l2Out.length; i++) this._dRm(2, l2Out[i]);
     let full = false;
-    for (const id of nIn) {
+    for (let i = 0; i < nIn.length; i++) {
+      const id = nIn[i];
       if (skip(id)) continue;
-      if (!near.has(id) && near.size >= this.max) { full = true; continue; } // 结果在路上时鞠躬（pin）已经把近处加到 max：不超过 max，他留在原来那层（#129 窗口 1）
-      rm(1, id); rm(2, id); add(0, id);
+      if (!near.has(id) && near.size >= this.max) { // 结果在路上时鞠躬（pin）已经把近处加到 max：不超过 max，他留在原来那层（#129 窗口 1）
+        // 上面的 l1Out / l2Out 已经把他从原来那层拿掉（worker 要他升层）：放回去，不然就看不到他、发了 leave（#151 ChatGPT）
+        full = true; const b = before.get(id); if (b > 0 && this._dLay(id) < 0) this._dAdd(b, id, skip);
+        continue;
+      }
+      this._dRm(1, id); this._dRm(2, id); this._dAdd(0, id, skip);
     }
-    for (const id of d.l1In || []) { if (lay(id) === 2) rm(2, id); add(1, id); }
-    for (const id of d.l2In || []) add(2, id);
-    const enter = [], exit = [], tier = [];
-    for (const [id, b] of before) { const a = lay(id); if (b < 0 && a >= 0) enter.push(id); else if (b >= 0 && a < 0) exit.push(id); else if (a !== b) tier.push([id, a]); }
+    for (let i = 0; i < l1In.length; i++) { const id = l1In[i]; if (this._dLay(id) === 2) this._dRm(2, id); this._dAdd(1, id, skip); }
+    for (let i = 0; i < l2In.length; i++) this._dAdd(2, l2In[i], skip);
+    let enter = NONE, exit = NONE, tier = NONE;
+    for (const [id, b] of before) {
+      const a = this._dLay(id);
+      if (b < 0 && a >= 0) (enter === NONE ? (enter = []) : enter).push(id);
+      else if (b >= 0 && a < 0) (exit === NONE ? (exit = []) : exit).push(id);
+      else if (a !== b) (tier === NONE ? (tier = []) : tier).push([id, a]);
+    }
+    before.clear(); A.near = A.S1 = A.S2 = null; // 不留着别人的名单
     if (full) this._logR(v); // 少搬进近处的人副本也不搬：照主线程的三层，两边一样
     return { enter, exit, tier };
   }
+
 }

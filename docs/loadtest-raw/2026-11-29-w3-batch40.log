@@ -1,0 +1,39 @@
+[09:58:27] 压测机 13.212.25.8：放 15d5d77 的压测程序；整批锁：8bdaaf682af55148e2d07e1c7472171254d21163 拿着 （这批的锁 8bdaaf682af55148e2d07e1c7472171254d21163）
+[09:58:48] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         503        7117           2         363        7228 
+[09:59:11] 开发机：ip-172-26-13-151 2 Mem:            1905         476         420           2        1209        1429 v22.23.5 
+[09:59:45] 开发机（空着）：steal 0%、us+sy 0%
+[09:59:57] 组前 flush 100 第 1 次：steal 0%、us+sy 0%
+[09:59:57] == 2026-11-29-w3-fl-100-1-15d5d77：2000 人、座位 2200、3 分钟、regions ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=100
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.6,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[10:03:53] 2026-11-29-w3-fl-100-1-15d5d77 压测程序结束
+dev-stopped
+[10:04:23] 2026-11-29-w3-fl-100-1-15d5d77 收回 11 个文件
+[10:04:36] 组后 flush 100 第 1 次：steal 0%、us+sy 0%
+[10:06:49] 组前 flush 200 第 1 次：steal 0%、us+sy 0%
+[10:06:49] == 2026-11-29-w3-fl-200-1-15d5d77：2000 人、座位 2200、3 分钟、regions ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.2,"heap":9.4,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[10:10:44] 2026-11-29-w3-fl-200-1-15d5d77 压测程序结束
+dev-stopped
+[10:11:14] 2026-11-29-w3-fl-200-1-15d5d77 收回 11 个文件
+[10:11:27] 组后 flush 200 第 1 次：steal 0%、us+sy 0%
+[10:13:39] 组前 flush 100 第 2 次：steal 0%、us+sy 2%
+[10:13:39] == 2026-11-29-w3-fl-100-2-15d5d77：2000 人、座位 2200、3 分钟、regions ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=100
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":95.7,"heap":9.4,"external":14.7,"arrayBu
+退出码: 0 0 0 0
+[10:17:36] 2026-11-29-w3-fl-100-2-15d5d77 压测程序结束
+dev-stopped
+[10:18:06] 2026-11-29-w3-fl-100-2-15d5d77 收回 11 个文件
+[10:18:19] 组后 flush 100 第 2 次：steal 0%、us+sy 1%
+[10:20:32] 组前 flush 200 第 2 次：steal 0%、us+sy 0%
+[10:20:32] == 2026-11-29-w3-fl-200-2-15d5d77：2000 人、座位 2200、3 分钟、regions ；服务器 INTEREST_MS=1000 NEAR_DIST_MAX=40 CROWD_MS=10000 FLUSH_MS=200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":103.4,"heap":9.5,"external":14.7,"arrayB
+退出码: 0 0 0 0
+[10:24:27] 2026-11-29-w3-fl-200-2-15d5d77 压测程序结束
+dev-stopped
+[10:24:58] 2026-11-29-w3-fl-200-2-15d5d77 收回 11 个文件
+[10:25:10] 组后 flush 200 第 2 次：steal 1%、us+sy 0%
+[10:27:12] 整批锁（结束前）：8bdaaf682af55148e2d07e1c7472171254d21163 拿着 
+dev-stopped
+[10:27:15] 第四十次全部跑完

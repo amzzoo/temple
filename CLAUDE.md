@@ -1,6 +1,6 @@
 # 静山寺 · 给 Claude Code 的工作说明
 
-一座线上山寺：访客看到同一座寺、看得到彼此，可以上香、敲钟、礼拜、拨念珠、点灯、静坐、互相鞠躬，不能聊天。画面随访客当地时间变化，界面有 7 种语言。单台 AWS Lightsail（US$7 方案：1 GB、2 TB 流量，新加坡），网址 https://jingshan.org。同时在寺最多人数是后台设定 `seats`（默认 1,000，#73；上线前照机器调）。
+一座线上山寺：访客看到同一座寺、看得到彼此，可以上香、敲钟、礼拜、点灯、静坐、互相鞠躬，不能聊天。画面随访客当地时间变化，界面有 7 种语言。单台 AWS Lightsail（US$7 方案：1 GB、2 TB 流量，新加坡），网址 https://jingshan.org。同时在寺最多人数是后台设定 `seats`（默认 1,000，#73；上线前照机器调）。
 
 **现在还没上线**：jingshan.org 是开发用的机器，不是运营机器，没有访客，谁看到半成品都无所谓；压测、重启、短时间变慢都可以直接做。
 "上线"只指正式开放给访客（Q 版人物做完后由维护者宣布）；加进 main 后自动更新服务器叫"部署"，不叫上线。
@@ -65,6 +65,7 @@ server/outbox.js     发送队列（#72）：每个连接的消息每 100 ms 合
 shared/crowd.js      远处人群（#116）：格子人数、只发变化、浏览器减掉已经画出来的人（纯函数）
 shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
 scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；访客流动（`--scenario churn`：来来去去、满了就观礼、突发）；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
+scripts/watchload.js 普通观礼的压测（#200）：很多人每 every 拿一次 /watch.json、拿候补租约照 next 续；只连本机或内网，共享画面里有 loadtest: true 才跑（可以打 Node，也可以打前面的 Nginx）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见
 server/aoi.js        名单放到另一个核（#122 第 2 步）：主线程的 Interest 说了算，worker（aoi-worker.js）上的副本照操作做、替主线程重算；结果带序号，过时的不用；worker 出错或卡住就改在主线程算
 server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
@@ -77,6 +78,7 @@ public/app.js        连线、界面、动作（诚实原则写在文件开头�
 public/steer.js      WASD / 方向键走路（纯函数）：按着的键 + 镜头方向 → 走的方向、这个方向上走得到的最远点；W/A/S/D 是保留键（#27）
 public/conn.js       连线的生命周期（纯逻辑，WebSocket 和计时器由外面传进来）：每条连线自己的快照计时器，bye 之后的关闭不另外重连
 public/watch.js      观礼（#116）的连线语义（纯函数）：真的入寺快照来了才不再观礼；按"入寺"没抢到座位、排队中断线，重连都回到观礼
+public/httpwatch.js  普通观礼（#200 第 4 部分，纯函数）：实时观礼满了改拿共享画面 /watch.json：错峰、退避、太旧就如实说更新暂停
 public/cooldown.js   冷却的本地提示（纯函数）：记下从什么时候开始算；后台改了冷却（cfg）照"开始 + 新的冷却"重算，缩短了马上放开
 public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，帧率上限（平时 30，静坐 10）。只依赖 shared/ 和 vendor/
                      geom.js 是纯函数（镜头、点地面、障碍），测试直接用；不支持 WebGL 时 app.js 请访客换浏览器
@@ -109,14 +111,27 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
 - 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
-- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
+- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
 - 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
   收到 `queue{pos}`（第几位，1 = 下一个）：位置变了才发、每秒最多一次，没变也每 5 秒发一次（浏览器收到就重新计 15 秒的快照计时，不重连）。断线重连的人一样排队。
   排队的人还没入寺：不算人数、画面上不画别人、按钮变暗，横幅显示"山门外人多，请稍候（排在第 N 位）"。`/health` 的 `queue` 是排队人数。
 - 观礼（#116、#12，PROTOCOL 16）：寺里满了（`bye:full`），浏览器的横幅给"观礼"按钮，按了就送 `hello{watch: true}`。观礼的人**不进 Room、没有自己的小人、不算人数**，按钮变暗；
   快照是 `{watch: true, you: null, free, people}`，`people` 是山门（`WORLD.spawn`）附近最近的后台设定 `watch.n`（默认 120）个真实的人（都带 `l: 1`），之后每 `watch.ms`（2 秒）重算一次，
   只发位置和状态（不发动作），所有观礼的人共用一份；离开、断线（暂离）马上发，不留假人。钟声、供奉、人数、区域人数照常收到。
-  空位数变了发 `watch{free}`；有空位时横幅给"入寺"按钮，同一条连线送一般的 `hello`（还是满的回 `no{a:'hello', reason:'full'}`，留在观礼）。`/health` 的 `watchers` 是观礼人数。
+  空位数变了发 `watch{free}`（所有观礼的人共用）。
+- 观礼的人入寺**先来先得**（#116 维护者决定 A，PROTOCOL 20）：服务器照开始观礼的先后排队，快照和 `wq{pos}` 说候补第几位（变了才说，每秒最多一次）。
+  有空位时只请排在最前面的几个人（`wq{pos, hold}`：座位替他留后台设定 `watch.holdMs` 毫秒，默认 20 秒），横幅这时才给"入寺"按钮，同一条连线送一般的 `hello`。
+  没轮到就按入寺回 `no{a:'hello', reason:'full'}`，留在观礼。新来的访客不能插队：空位不比排着的人多就 `bye:full`（可以去观礼、排到最后）；回来的人照旧有原来的座位。
+  轮到了没来就排到最后、请下一位；断线就不排了；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。`/health` 的 `watchers` 是观礼人数。
+- 普通观礼（#200 第 4 部分，#116 维护者决定 B，PROTOCOL 21）：实时观礼（WebSocket）已经有后台设定 `watch.max`（默认 2,000）人，观礼的 `hello` 回 `bye:watchfull`，
+  浏览器改拿 `GET /watch.json`：服务器每 `watch.httpMs`（5 秒）只做一份、大家同一份（JSON + gzip、ETag；Nginx 再 `proxy_cache` 一秒，进 Node 的每秒约一个，#200 第 4 步），
+  内容是 `{v, t, seq, every, count, seats, free, wait, live, rc, crowd, offerings, cfg, people}`：`people` 和实时观礼一样（山门附近真实的人，只有位置和状态），`live` 是实时观礼还有几个空位；
+  没有任何个人的东西（token、自己是谁、候补位置）。浏览器照 `every` 加减 20% 错峰去拿，拿不到加倍退避（最长 60 秒），**不会自己改回去连 WebSocket**；分页在背景时不拿。
+  横幅如实说"每 N 秒更新、M 秒前的画面"；超过 3 个周期没有新的就说"更新暂停"、不画别人。`live > 0` 时给"改看实时"按钮，访客自己按。
+- 普通观礼的候补（#200 第 4 部分第 3 步）：`POST /watch/lease`（body `{}` 新拿，`{id}` 续）回 `{id, pos, wait, next, hold?}`（`Cache-Control: no-store`，个人的，不进共享画面）。
+  租约和实时观礼的人排**同一列**（照开始观礼的先后）；照 `next` 续（排在前 50 位 2 秒，其他后台设定 `watch.leaseMs`，30 秒），照自己的续约间隔三个周期没续（至少 min(75 秒, 3 × `watch.leaseMs`)，背景分页的计时器会被压到一分钟一次）就不排了（404，浏览器重新排、排到最后）；关掉页面时 `sendBeacon` 送 `{id, leave: true}` 马上拿掉。
+  轮到了（`hold`）：座位从他下一次该来续的时候起再留 `watch.holdMs`。带租约入寺 `hello{token, lease}`（要轮到了才算，不然照新来的访客）或改看实时 `hello{watch: true, lease}`，都照原来的位置。
+  `/health` 的 `leases` 是真实的普通观礼人数（有效的租约数）。候补满了（`watch.queueMax`，十万）回 503、同一个 IP 超过 `maxPerIp` 回 429，浏览器如实说排不进去、只看画面。
 - 远处人群（#116 第 3 项，PROTOCOL 18，`shared/crowd.js`）：殿、讲堂以外在场的真人按后台设定 `crowd.cell`（2）米的格子数（每格几个人、几个在礼拜或鞠躬），
   每 `crowd.ms`（10 秒，#72 第十三次；0 = 关掉）把有变化的格子发给所有人：`crowd{s, c: [[cx, cz, n, a], …], full?}`（`n = 0` 是这格没人了，`full` 是先清空）；快照里的 `crowd` 是完整的一份。
   浏览器减掉自己一个一个画出来的人（减不到原格的从最近还有剩的格子减，单独画的 + 人群**不会超过真实人数**），剩下的画成简化的人群（`public/scene3d/crowd.js`），前台开关"远处人群（大致位置）"。在殿里不画；看不到大家时不画。
@@ -139,7 +154,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
 - 后台马上生效（#139，PROTOCOL 17）：设定表标 `live: true` 的（兴趣范围、限流、观礼、动作的数字）存了就生效、不重启；画面也用的那几个（冷却、鞠躬距离）改了，服务器发 `cfg{cfg}` 给所有人，浏览器照新的值用。
   兴趣范围改了：先记下每人看得到谁，停掉 worker、在主线程照新参数全部重算一次，比对后如实发 `join / leave / tier`（关掉的层马上拿掉），再开新的 worker、把位置和名单整份送过去。
-  `seats`、`courts`、讲经排播仍要重启。每次存都记进 `DATA_DIR/settings-log.jsonl`；后台页上面是负载面板（`GET /api/load`：现在的负载、最近 10 分钟每 10 秒一笔、改动记录）。
+  `seats`、`courts`、`listen.backlog`、讲经排播仍要重启。每次存都记进 `DATA_DIR/settings-log.jsonl`；后台页上面是负载面板（`GET /api/load`：现在的负载、最近 10 分钟每 10 秒一笔、改动记录）。
 - 设定：快照的 `cfg` 是画面也要用同一个值的后台设定（`settings.js` 里 `browser: true` 的，例如 `seats`、`courts`、`bow.cooldown`、`bow.reach`）。没有 `cfg`（演示模式）就用规则表的默认值。
   同一份也在 `GET /cfg.json`：浏览器在建 3D 画面**之前**先拿，照院落数 `courts` 换地图（`setWorld`）；之后快照的 `courts` 不一样（后台改了、服务重启）就重新载入一次（#73）。
 - 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz, act?}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
@@ -149,7 +164,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   目的地要能站、直线不能穿过障碍（绕路由客户端拆成几段），任意 1 秒内最多 `MOVE_PER_SEC` 次；
   不行就回 `no{a:'move', reason:'blocked'|'rate', x, z}`，带上服务器认为的位置。静坐中移动 = 起身（先发 `ev:state`）。
 - 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair
-- `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart
+- `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart / watchfull
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。
 
 ## 加一个新动作（例如"供花"）
@@ -160,7 +175,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 2. `shared/room.js` 不用改：它按 `kind` 通用处理。
 3. `public/scene3d/temple.js` 的 `MODELS` 加一个画花台的函数（键和 `WORLD.blocks` 一样）。点一下就会去做 `near` 是它的那个动作，不用另外接。
 4. `public/i18n.js` 每种语言加 `a_flower`、`mine_flower`、`full_flower` 等词条，以及斜杠别名 `sl_flower`（例如 `'供花|花'`，同一种语言里不能和别的命令重复）。`npm test` 会检查有没有漏。
-5. `public/app.js` 的 `Act` 加一行。底栏已经有 6 个按钮，新的供奉建议放进"供奉"面板，或者只能点场景里的物件。
+5. `public/app.js` 的 `Act` 加一行。底栏已经有 5 个按钮（念珠在 #211 取消了，PROTOCOL 22），新的供奉建议放进"供奉"面板，或者只能点场景里的物件。
 
 ## 常用命令
 
@@ -178,7 +193,10 @@ node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
 
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
-- 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28；909 MB 的机器上约 455 MB，接近 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"第十五次量出的 460 MB；换机器照 docs/loadtest.md 第十五次再量）；Nginx 每个 worker 8192 个连线（Ubuntu 默认 768 只撑得住约 740 人）
+- 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28；909 MB 的机器上约 455 MB，接近 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"第十五次量出的 460 MB；换机器照 docs/loadtest.md 第十五次再量）
+- 连线容量（#200，维护者 2026-11-28：底层不先挡掉正常访客，同时在寺的人数由后台 `seats` 决定）：安装脚本的参数，存进 `/etc/jingshan.env`，之后不带参数照旧；只往上调，机器上已经比这高的不调低：
+  Nginx 每个 worker `--nginx-connections`（默认 32768；Ubuntu 默认 768 只撑得住约 740 人）、`--nginx-nofile`（65536）；`--listen-backlog`（16384：Nginx、Node 的 listen backlog 和 somaxconn、tcp_max_syn_backlog，写在 `/etc/sysctl.d/60-jingshan.conf`）；
+  `--port-range`（临时端口，默认 10240-65535，新放进来的那一段有服务在听就不放宽）。conntrack 只印出来、不调。Nginx 的设定整组一起换，中途失败整组恢复（#218）
 - 维护者自己用 `ubuntu` 账号和自己的密钥登录。
 - 后台设定页（#20）：`ssh -i <钥匙> -L 3001:127.0.0.1:3001 ubuntu@<服务器>`，然后浏览器开 `http://localhost:3001`。
   改过的值存在 `/var/lib/jingshan/settings.json`（只存改过的，部署不会盖掉），按"保存"：标"马上生效"的不用重启；有一项要重启（座位、院落、讲经排播）就服务重启，访客自动重连（#139）。页面上面是负载面板和改动记录。

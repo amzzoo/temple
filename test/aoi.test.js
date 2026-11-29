@@ -10,7 +10,7 @@ const sorted = (s) => [...s].sort();
 
 // 假的 worker：和 server/aoi-worker.js 做一样的事，但什么时候回由测试决定（deliver），可以模拟回得慢、出错、卡住
 function fakeWorker(opts) {
-  const it = new Interest(structuredClone(opts)), on = {}, queue = [];
+  const it = new Interest({ ...structuredClone(opts), reverse: false }), on = {}, queue = []; // 和 aoi-worker.js 一样：副本没有反向索引
   return {
     it, queue, terminated: false,
     on(ev, f) { on[ev] = f; },
@@ -48,6 +48,8 @@ function sim(seed, run) {
     },
   };
 }
+// 副本没有反向索引（reverse: false）：照它的名单反过来算，谁看得到 id
+const revOf = (it, id) => [...it.sets].filter(([, x]) => x.has(id)).map(([v]) => v);
 const honest = (it, pos) => { for (const [v, set] of it.sets) for (const id of set) { assert.ok(pos.has(id), `${v} 的名单里有已经离开的 ${id}`); assert.ok(it.audience(id).has(v), '反向索引一致'); } };
 
 test('worker 马上回：每一轮的名单和只在主线程算完全一样', () => {
@@ -76,7 +78,7 @@ test('worker 回得慢（晚 0–3 批才回）：主线程的名单只有真实
   w.deliver(); aoi.refresh([], 99_000); w.deliver(); // 送完剩下的操作
   assert.equal(main.ops.length, 0);
   for (const v of new Set([...main.sets.keys(), ...w.it.sets.keys()])) assert.deepEqual(sorted(main.visible(v)), sorted(w.it.visible(v)), `${v} 两边要一样`);
-  for (const id of new Set([...main.watchers.keys(), ...w.it.watchers.keys()])) assert.deepEqual(sorted(main.audience(id)), sorted(w.it.audience(id)));
+  for (const id of new Set([...main.watchers.keys(), ...[...w.it.sets.values()].flatMap((x) => [...x])])) assert.deepEqual(sorted(main.audience(id)), sorted(revOf(w.it, id))); // 主线程的反向索引 = 副本名单反过来
   assert.ok(aoi.stats.dropped > 0, `有结果因为观看者断线、离开、重新 hello 而不用（${aoi.stats.dropped}）`);
 });
 
@@ -119,7 +121,7 @@ test('结果在路上时鞠躬把名单加满：回来的 enter 不让名单超�
   assert.ok(main.visible('v').has('b1') && main.visible('v').has('b2'), '鞠躬的人照样看得到');
   for (let t = 2; t < 6; t++) { main.index(new Map(pos)); aoi.refresh(['v'], t * 100); w.deliver(); assert.ok(main.visible('v').size <= opts.max); }
   assert.deepEqual(sorted(main.visible('v')), sorted(w.it.visible('v')), '两边一样');
-  for (const id of new Set([...main.watchers.keys(), ...w.it.watchers.keys()])) assert.deepEqual(sorted(main.audience(id)), sorted(w.it.audience(id)));
+  for (const id of new Set([...main.watchers.keys(), ...[...w.it.sets.values()].flatMap((x) => [...x])])) assert.deepEqual(sorted(main.audience(id)), sorted(revOf(w.it, id))); // 主线程的反向索引 = 副本名单反过来
 });
 
 test('worker 出错：停掉它，改在主线程算，排着的那批也照算；名单只有真实的人', () => {
@@ -332,4 +334,47 @@ test('停掉 worker 马上开新的（#139 后台改参数）：旧的稍后才�
   assert.equal(aoi.usingWorker, true, '旧的退出以后还在用新的 worker');
   assert.equal(aoi.stats.fallback, null);
   aoi.stop();
+});
+
+test('#151 ChatGPT：worker 要把远处的人升到近处、近处却已经被鞠躬加满：升层不做，他留在原来那层（不发 leave），反查表和副本都一致', () => {
+  const opts = { k: 3, exit: 3, max: 4, cell: 2, core: 1, stayX: 0, stayM: 0, far: 6, farMs: 1000, dist: [[100, 1]], distMs: 1000, distMax: 5 };
+  for (const [l, out] of [[1, 'l1Out'], [2, 'l2Out']]) {
+    const main = new Interest(structuredClone(opts)); main.ops = [];
+    const none = () => false;
+    main.applyDiff({ v: 'v', nIn: ['n1', 'n2'], nOut: [], ...(l === 1 ? { l1In: ['A'] } : { l2In: ['A'] }) }, none, none); // 近处 2 人，A 在第 l 层
+    assert.equal(main.layerOf('v', 'A'), l);
+    main.force('v', 'b1', 5000); main.force('v', 'b2', 5000); // 结果在路上时两个人向 v 鞠躬：近处 4 人 = max
+    assert.equal(main.visible('v').size, opts.max);
+    main.ops = [];
+    const r = main.applyDiff({ v: 'v', nIn: ['A'], nOut: [], [out]: ['A'] }, none, none); // worker 要把 A 从第 l 层升到近处
+    assert.deepEqual([r.enter, r.exit, r.tier], [[], [], []], `第 ${l} 层：A 没有变化，不发 join / leave / tier`);
+    assert.equal(main.layerOf('v', 'A'), l, `第 ${l} 层：A 留在原来那层`);
+    assert.ok(main.audienceOf(l, 'A').has('v'), `第 ${l} 层：反查表里 v 还看得到 A`);
+    assert.equal(main.visible('v').size, opts.max, '近处不超过 max');
+    const r2 = main.ops.find((o) => o[0] === 'r' && o[1] === 'v'); // 少搬的人副本也照主线程的三层（_logR）：['r', v, 近处, pins, 第 1 层, 第 2 层, …]
+    assert.ok(r2, '有同步给副本的整份名单');
+    assert.deepEqual(r2[l + 3], ['A'], `副本的第 ${l} 层也有 A`);
+    const rep = new Interest(structuredClone(opts)); rep.replay([r2]);
+    assert.equal(rep.layerOf('v', 'A'), l, '副本照做以后 A 也在第 l 层');
+  }
+});
+
+test('#154 ChatGPT：worker 模式下主线程的 pin 到期也清掉（不只名单移除）；结果在路上时续的 pin 不清', () => {
+  const main = new Interest(OPTS); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), onDiffs: () => {} });
+  aoi.start();
+  const pos = new Map([['v', { x: 0, z: 0 }], ['a', { x: 60, z: 0 }], ['b', { x: 61, z: 0 }], ['c', { x: 62, z: 0 }]]);
+  main.index(new Map(pos)); main.place('v', pos.get('v')); main.update(['v'], 0);
+  aoi.refresh(['v'], 0); w.deliver();
+  main.force('v', 'a', 500); main.force('v', 'b', 500); // 两个人向 v 鞠躬，pin 到 500
+  for (let t = 1; t < 4; t++) { main.index(new Map(pos)); aoi.refresh(['v'], t * 100); w.deliver(); }
+  assert.deepEqual(sorted(main.pins.get('v').keys()), ['a', 'b'], 'pin 期间主线程留着');
+  main.index(new Map(pos)); aoi.refresh(['v'], 1000);
+  main.force('v', 'b', 5000); // 结果回来之前 b 又鞠躬：续到 5000
+  w.deliver();
+  assert.deepEqual(sorted(main.pins.get('v')?.keys() || []), ['b'], '到期的 a 清掉；结果在路上时续的 b 留着');
+  main.index(new Map(pos)); aoi.refresh(['v'], 1100); w.deliver(); // 续的 pin（f 操作）跟着下一批送到副本
+  assert.deepEqual([sorted(main.pins.get('v')?.keys() || []), sorted(w.it.pins.get('v')?.keys() || [])], [['b'], ['b']], '主线程和副本都只留着 b');
+  main.index(new Map(pos)); aoi.refresh(['v'], 6000); w.deliver();
+  assert.ok(!main.pins.has('v'), '都到期了：空的 Map 也不留');
 });

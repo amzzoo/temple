@@ -47,12 +47,12 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
       viewers = viewers.slice(0, m);
     }
     const ops = interest.ops; interest.ops = [];
-    inflight = { seq: ++seq, at: clock() }; stats.sent++;
+    inflight = { seq: ++seq, at: clock(), viewers, now }; stats.sent++;
     try { w.postMessage({ seq, ops, viewers, now }); } catch (e) { fail(e); local(viewers, now); }
   }
   function onMessage(msg) {
     if (!w || !inflight || msg.seq !== inflight.seq) return;
-    const t0 = performance.now(); inflight = null;
+    const t0 = performance.now(), batch = inflight; inflight = null;
     // 送出之后才记下的操作（还在 interest.ops 里）：碰到的观看者、离开的人、鞠躬固定的人（v → 被固定的 id）
     const later = new Set(), gone = new Set(), pinned = new Map();
     for (const op of interest.ops) {
@@ -67,7 +67,8 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
       const r = interest.applyDiff(d, skip, keep);
       if (r.enter.length || r.exit.length || r.tier.length) out.push({ v: d.v, enter: r.enter, exit: r.exit, tier: r.tier });
     }
-    onDiffs(out, { applyMs: performance.now() - t0, viewers: msg.n, skipped: msg.skipped, workerMs: msg.ms });
+    for (const v of batch.viewers) if (!later.has(v)) interest.prunePins(v, batch.now); // 这一批的人（没变化的副本不回）：到期的 pin 清掉（#154）
+    onDiffs(out, { applyMs: performance.now() - t0, viewers: msg.n, skipped: msg.skipped, workerMs: msg.ms, workerT: msg.t });
     if (++okStreak >= okToReset) backoff = restartMs; // 连续顺利：下次出事从最短的退避开始
     if (pending) { const p = pending; pending = null; const vs = [...p.viewers].filter(alive); if (vs.length) send(vs, p.now); }
   }

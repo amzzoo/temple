@@ -1,0 +1,28 @@
+[05:52:34] 压测机 47.129.253.188：放 15d0f22 的压测程序；整批锁：f9c2df9dc9ca39f41c656885aaa3c6d461575c20 拿着 （这批的锁 f9c2df9dc9ca39f41c656885aaa3c6d461575c20）
+[05:52:46] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         522        7120           2         340        7209 
+[05:52:58] 开发机：ip-172-26-13-151 2 Mem:            1905         478         502           3        1125        1427 v22.23.5 16384 16384 1024 
+[05:52:59] 压测机：1024 1048576 32768	60999 2 Total: 171 TCP:   7 (estab 1, closed 0, orphaned 0, timewait 0) 
+nginx: the configuration file /home/ubuntu/w3lt/ngxb/nginx.conf syntax is ok
+nginx: configuration file /home/ubuntu/w3lt/ngxb/nginx.conf test is successful
+nginx: the configuration file /home/ubuntu/w3lt/ngxe/nginx.conf syntax is ok
+nginx: configuration file /home/ubuntu/w3lt/ngxe/nginx.conf test is successful
+[05:53:00] == 2026-11-29-w3-burst7-m3000-j100-1：寺里 2,000 人 stress 6 分钟（第 288 秒才全部断线重连），第 120 秒另外 3000 人 1 秒内来、座位 5200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.5,"heap":9.4,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":998,"sentPerSec":751,"msP50":23094,"msP95":51810,"msP99":54524,"msMax":55239,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":735,"queueMax":2113,"wouldRetry":0,"snapMs":15000,"gapP99":13114,"gapMax":13116,"wouldRetryOpen":0,"connectMs":45000,"openP99":13114,"openMax":13116,"gapOpenMax":1772}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":995,"sentPerSec":753,"msP50":23294,"msP95":51698,"msP99":54366,"msMax":54953,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":736,"queueMax":2114,"wouldRetry":0,"snapMs":15000,"gapP99":13114,"gapMax":13116,"wouldRetryOpen":0,"connectMs":45000,"openP99":13114,"openMax":13116,"gapOpenMax":1772}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":23395,"msP95":51850,"msP99":54545,"msMax":55234,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":733,"queueMax":2118,"wouldRetry":0,"snapMs":15000,"gapP99":13115,"gapMax":13117,"wouldRetryOpen":0,"connectMs":45000,"openP99":13114,"openMax":13116,"gapOpenMax":1829}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":false,"tried":750,"ok":750,"sentMs":996,"sentPerSec":752,"msP50":23286,"msP95":51825,"msP99":54505,"msMax":54973,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":731,"queueMax":2116,"wouldRetry":0,"snapMs":15000,"gapP99":13114,"gapMax":13116,"wouldRetryOpen":0,"connectMs":45000,"openP99":13114,"openMax":13116,"gapOpenMax":1772}
+dev-stopped
+[06:00:05] 2026-11-29-w3-burst7-m3000-j100-1 收回 19 个文件
+[06:00:05] == 2026-11-29-w3-burst7-m3000-j100-2：寺里 2,000 人 stress 6 分钟（第 288 秒才全部断线重连），第 120 秒另外 3000 人 1 秒内来、座位 5200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":98.6,"heap":9.4,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"0/4","window":1000,"tls":false,"tried":750,"ok":10,"sentMs":996,"sentPerSec":752,"msP50":90115,"msP95":116272,"msP99":116272,"msMax":116272,"fail":{},"timeout":740,"closedEarly":0,"byes":{},"queued":0,"queueMax":0,"wouldRetry":750,"snapMs":15000,"gapP99":120001,"gapMax":120002,"wouldRetryOpen":750,"connectMs":45000,"openP99":120001,"openMax":120002,"gapOpenMax":3117}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"1/4","window":1000,"tls":false,"tried":750,"ok":17,"sentMs":997,"sentPerSec":751,"msP50":40604,"msP95":107463,"msP99":107463,"msMax":107463,"fail":{},"timeout":733,"closedEarly":0,"byes":{},"queued":0,"queueMax":0,"wouldRetry":742,"snapMs":15000,"gapP99":120001,"gapMax":120002,"wouldRetryOpen":740,"connectMs":45000,"openP99":120001,"openMax":120002,"gapOpenMax":4489}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"2/4","window":1000,"tls":false,"tried":750,"ok":19,"sentMs":997,"sentPerSec":751,"msP50":31865,"msP95":113867,"msP99":113867,"msMax":113867,"fail":{},"timeout":731,"closedEarly":0,"byes":{},"queued":0,"queueMax":0,"wouldRetry":746,"snapMs":15000,"gapP99":120001,"gapMax":120002,"wouldRetryOpen":739,"connectMs":45000,"openP99":120001,"openMax":120002,"gapOpenMax":3347}
+RESULT {"mode":"join","n":3000,"mine":750,"shard":"3/4","window":1000,"tls":false,"tried":750,"ok":15,"sentMs":996,"sentPerSec":752,"msP50":40669,"msP95":119944,"msP99":119944,"msMax":119944,"fail":{},"timeout":735,"closedEarly":0,"byes":{},"queued":0,"queueMax":0,"wouldRetry":749,"snapMs":15000,"gapP99":120001,"gapMax":120002,"wouldRetryOpen":742,"connectMs":45000,"openP99":120001,"openMax":120002,"gapOpenMax":3356}
+dev-stopped
+[06:06:58] 2026-11-29-w3-burst7-m3000-j100-2 收回 19 个文件
+[06:06:58] == 2026-11-29-w3-burst7-m3000-j100-3：寺里 2,000 人 stress 6 分钟（第 288 秒才全部断线重连），第 120 秒另外 3000 人 1 秒内来、座位 5200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100,"heap":9.3,"external":14.7,"arrayBuf
