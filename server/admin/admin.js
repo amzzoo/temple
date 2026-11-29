@@ -105,6 +105,7 @@ function tiles(n) {
     ['在线 / 连线', `${fmt(n.present, 0)} / ${fmt(n.connections, 0)}`, `座位 ${fmt(n.seats, 0)}，排队 ${fmt(n.queue, 0)}，观礼 ${fmt(n.watchers, 0)}`],
     ['事件循环 p99 / max', `${fmt(n.loopP99)} / ${fmt(n.loopMax)} ms`, `最近 ${n.windowSec} 秒`],
     ['CPU 单核 / 整机', `${fmt(n.cpu)}% / ${fmt(n.sysCpu)}%`, '单核：这个服务占一个核的比例'],
+    ['CPU 被拿走（steal）', `${fmt(n.steal)}%`, n.steal > 10 ? '偏高：多半是云主机的 CPU 突发额度用完了，能用的 CPU 变少（#275）' : '云主机拿走的时间；突发额度用完会一直很高（#275）'],
     ['内存', `${fmt(n.rssMB)} MB`, `堆 ${fmt(n.heapMB)} MB`],
     ['每人下行', `${fmt(n.kbPerPerson, 2)} KB/s`, '入寺和观礼的人平均；不含 WebSocket / TLS'],
     ['每秒发出', `${fmt(n.msgsOut, 0)} 条 · ${fmt(n.kbOut)} KB`, ''],
@@ -134,6 +135,7 @@ async function refreshLoad() {
     const h = d.history, marks = d.log || [];
     $('#charts').replaceChildren(
       chart('CPU', '%', h, [['单核', (x) => x.cpu], ['整机', (x) => x.sysCpu]], marks),
+      chart('CPU 被拿走（steal）', '%', h, [['steal', (x) => x.steal]], marks),
       chart('事件循环', ' ms', h, [['p99', (x) => x.loopP99], ['max', (x) => x.loopMax]], marks),
       chart('每人下行', ' KB/s', h, [['每人', (x) => x.kbPerPerson]], marks),
       chart('在线人数', ' 人', h, [['在线', (x) => x.present]], marks));
