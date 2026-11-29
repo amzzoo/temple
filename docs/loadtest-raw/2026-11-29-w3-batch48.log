@@ -1,0 +1,55 @@
+[14:31:28] 压测机 13.213.16.153：放 72a9582 的压测程序；整批锁：40610aa071fc9aa089e5eb97caeb0b6e1da3714e 拿着 （这批的锁 40610aa071fc9aa089e5eb97caeb0b6e1da3714e）
+[14:31:41] 压测机 node：/home/ubuntu/node/bin/node v26.13.1；4 Mem:            7731         527        7072           2         385        7204 
+[14:31:55] 开发机：ip-172-26-13-151 2 Mem:            1905         493         386           2        1226        1412 v22.23.5 16384 16384 1024 
+[14:31:56] 压测机：1024 1048576 32768	60999 2 Total: 171 TCP:   7 (estab 1, closed 0, orphaned 0, timewait 0) 
+nginx: the configuration file /home/ubuntu/w3lt/ngxb/nginx.conf syntax is ok
+nginx: configuration file /home/ubuntu/w3lt/ngxb/nginx.conf test is successful
+nginx: the configuration file /home/ubuntu/w3lt/ngxe/nginx.conf syntax is ok
+nginx: configuration file /home/ubuntu/w3lt/ngxe/nginx.conf test is successful
+[14:32:08] 组前 j50-1：steal 0%、us+sy 0%
+[14:32:08] == 2026-11-29-w3-burst10-j50-1：寺里 2,000 人 stress 9 分钟（第 432 秒才全部断线重连，joinRate 50 时慢的人不会碰到），第 120 秒另外 5000 人 1 秒内来、座位 7200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.5,"heap":9.7,"external":15.1,"arrayB
+退出码: 0 0 0 0 0 0 0 0
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":73150,"msP95":156769,"msP99":163538,"msMax":165118,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1250,"queueMax":4683,"wouldRetry":0,"snapMs":15000,"gapP99":7428,"gapMax":7432,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":7428,"openMax":7431,"gapOpenMax":1713}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":73563,"msP95":156879,"msP99":163543,"msMax":165129,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1243,"queueMax":4686,"wouldRetry":0,"snapMs":15000,"gapP99":7428,"gapMax":7432,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":7427,"openMax":7431,"gapOpenMax":1713}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":78617,"msP95":156890,"msP99":163552,"msMax":165273,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1250,"queueMax":4687,"wouldRetry":0,"snapMs":15000,"gapP99":7428,"gapMax":7432,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":7428,"openMax":7431,"gapOpenMax":1713}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":74822,"msP95":156874,"msP99":163458,"msMax":165126,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1250,"queueMax":4685,"wouldRetry":0,"snapMs":15000,"gapP99":7428,"gapMax":7432,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":7427,"openMax":7432,"gapOpenMax":1713}
+dev-stopped
+[14:41:54] 2026-11-29-w3-burst10-j50-1 收回 19 个文件
+[14:42:05] 组后 j50-1：steal 2%
+[14:43:45] 组前 j100-1：steal 0%、us+sy 0%
+[14:43:45] == 2026-11-29-w3-burst10-j100-1：寺里 2,000 人 stress 9 分钟（第 432 秒才全部断线重连，joinRate 50 时慢的人不会碰到），第 120 秒另外 5000 人 1 秒内来、座位 7200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":99,"heap":9.7,"external":14.7,"arrayBuff
+退出码: 0 0 0 0 0 0 0 0
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":997,"sentPerSec":1253,"msP50":52917,"msP95":113227,"msP99":117948,"msMax":119204,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1196,"queueMax":4071,"wouldRetry":0,"snapMs":15000,"gapP99":10965,"gapMax":11018,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":10964,"openMax":11018,"gapOpenMax":2224}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":47365,"msP95":113245,"msP99":117967,"msMax":119239,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1250,"queueMax":4076,"wouldRetry":0,"snapMs":15000,"gapP99":10966,"gapMax":11037,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":10965,"openMax":11018,"gapOpenMax":2225}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":998,"sentPerSec":1252,"msP50":48833,"msP95":113265,"msP99":117973,"msMax":119226,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1232,"queueMax":4074,"wouldRetry":0,"snapMs":15000,"gapP99":10965,"gapMax":11019,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":10965,"openMax":11018,"gapOpenMax":2226}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":997,"sentPerSec":1253,"msP50":49417,"msP95":113215,"msP99":117955,"msMax":119222,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1250,"queueMax":4073,"wouldRetry":0,"snapMs":15000,"gapP99":10965,"gapMax":11019,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":10965,"openMax":11019,"gapOpenMax":2225}
+dev-stopped
+[14:53:11] 2026-11-29-w3-burst10-j100-1 收回 19 个文件
+[14:53:22] 组后 j100-1：steal 0%
+[14:55:02] 组前 j50-2：steal 2%、us+sy 0%
+[14:55:02] == 2026-11-29-w3-burst10-j50-2：寺里 2,000 人 stress 9 分钟（第 432 秒才全部断线重连，joinRate 50 时慢的人不会碰到），第 120 秒另外 5000 人 1 秒内来、座位 7200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":100.6,"heap":9.7,"external":14.7,"arrayB
+退出码: 0 0 0 0 0 0 0 0
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":997,"sentPerSec":1253,"msP50":73770,"msP95":158504,"msP99":164764,"msMax":166425,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1243,"queueMax":4740,"wouldRetry":0,"snapMs":15000,"gapP99":5170,"gapMax":5180,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":5170,"openMax":5179,"gapOpenMax":1913}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":1000,"sentPerSec":1249,"msP50":73511,"msP95":158493,"msP99":165844,"msMax":166757,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1250,"queueMax":4750,"wouldRetry":0,"snapMs":15000,"gapP99":5177,"gapMax":5226,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":5176,"openMax":5225,"gapOpenMax":1913}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":994,"sentPerSec":1257,"msP50":74050,"msP95":158714,"msP99":165353,"msMax":166641,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1250,"queueMax":4746,"wouldRetry":0,"snapMs":15000,"gapP99":5172,"gapMax":5230,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":5172,"openMax":5227,"gapOpenMax":1913}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":1250,"sentMs":995,"sentPerSec":1255,"msP50":74460,"msP95":158404,"msP99":165031,"msMax":166519,"fail":{},"timeout":0,"closedEarly":0,"byes":{},"queued":1249,"queueMax":4742,"wouldRetry":0,"snapMs":15000,"gapP99":5175,"gapMax":5177,"wouldRetryOpen":0,"openCensored":0,"connectMs":45000,"openP99":5174,"openMax":5176,"gapOpenMax":1913}
+dev-stopped
+[15:04:56] 2026-11-29-w3-burst10-j50-2 收回 19 个文件
+[15:05:06] 组后 j50-2：steal 1%
+[15:06:47] 组前 j100-2：steal 0%、us+sy 0%
+[15:06:47] == 2026-11-29-w3-burst10-j100-2：寺里 2,000 人 stress 9 分钟（第 432 秒才全部断线重连，joinRate 50 时慢的人不会碰到），第 120 秒另外 5000 人 1 秒内来、座位 7200
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":99.5,"heap":9.7,"external":14.7,"arrayBu
+退出码: 1 1 1 1 0 0 0 0
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"0/4","window":1000,"tls":false,"tried":1250,"ok":83,"sentMs":997,"sentPerSec":1253,"msP50":166140,"msP95":288189,"msP99":291875,"msMax":291875,"fail":{},"timeout":1167,"closedEarly":0,"byes":{},"queued":0,"queueMax":0,"wouldRetry":1250,"snapMs":15000,"gapP99":300002,"gapMax":300007,"wouldRetryOpen":1248,"openCensored":0,"connectMs":45000,"openP99":300002,"openMax":300007,"gapOpenMax":5038}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"1/4","window":1000,"tls":false,"tried":1250,"ok":81,"sentMs":998,"sentPerSec":1252,"msP50":173976,"msP95":276209,"msP99":295475,"msMax":295475,"fail":{},"timeout":1169,"closedEarly":0,"byes":{},"queued":0,"queueMax":0,"wouldRetry":1249,"snapMs":15000,"gapP99":300001,"gapMax":300003,"wouldRetryOpen":1242,"openCensored":0,"connectMs":45000,"openP99":300001,"openMax":300003,"gapOpenMax":3358}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"2/4","window":1000,"tls":false,"tried":1250,"ok":80,"sentMs":998,"sentPerSec":1252,"msP50":135821,"msP95":296532,"msP99":299732,"msMax":299732,"fail":{},"timeout":1170,"closedEarly":0,"byes":{},"queued":0,"queueMax":0,"wouldRetry":1241,"snapMs":15000,"gapP99":300002,"gapMax":300003,"wouldRetryOpen":1227,"openCensored":0,"connectMs":45000,"openP99":300002,"openMax":300003,"gapOpenMax":2946}
+RESULT {"mode":"join","n":5000,"mine":1250,"shard":"3/4","window":1000,"tls":false,"tried":1250,"ok":81,"sentMs":997,"sentPerSec":1253,"msP50":153824,"msP95":280995,"msP99":293806,"msMax":293806,"fail":{},"timeout":1169,"closedEarly":0,"byes":{},"queued":0,"queueMax":0,"wouldRetry":1250,"snapMs":15000,"gapP99":300001,"gapMax":300006,"wouldRetryOpen":1250,"openCensored":0,"connectMs":45000,"openP99":300001,"openMax":300006,"gapOpenMax":2566}
+dev-stopped
+[15:16:01] 2026-11-29-w3-burst10-j100-2 收回 19 个文件
+[15:16:11] 组后 j100-2：steal 2%
+[15:17:42] 整批锁（结束前）：40610aa071fc9aa089e5eb97caeb0b6e1da3714e 拿着 
+dev-stopped
+[15:17:42] 第四十八次全部跑完
