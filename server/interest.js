@@ -267,6 +267,9 @@ export class Interest {
 
   // 有新的 pin：下次重算这个人时不能跳过（pinsStable）
   // dirty：下次重算这个人时不能跳过。对方原来就在名单上时不用（只是续 pin）：名单现在就是全部重算的结果，到期时照样会重算（#72 第十一次）
+  // 到期的 pin 拿掉（#154 ChatGPT）：worker 模式下主线程不跑 update，pin 只在这里清。now 是那一批送出时的时间：
+  // 结果在路上时续的 pin 到期时间比它晚，不会被清掉。副本自己在 update 里照同样的 until < now 清，不用另外同步
+  prunePins(v, now) { const m = this.pins.get(v); if (!m) return; for (const [id, until] of m) if (until < now) m.delete(id); if (!m.size) this.pins.delete(v); }
   pin(v, id, until, dirty = true) { let m = this.pins.get(v); if (!m) this.pins.set(v, (m = new Map())); m.set(id, until); if (dirty) this.pinDirty.add(v); }
 
   // ---------- 名单外的两层（#137） ----------

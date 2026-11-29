@@ -356,3 +356,23 @@ test('#151 ChatGPT：worker 要把远处的人升到近处、近处却已经被�
     assert.equal(rep.layerOf('v', 'A'), l, '副本照做以后 A 也在第 l 层');
   }
 });
+
+test('#154 ChatGPT：worker 模式下主线程的 pin 到期也清掉（不只名单移除）；结果在路上时续的 pin 不清', () => {
+  const main = new Interest(OPTS); let w;
+  const aoi = createAoi({ interest: main, spawn: () => (w = fakeWorker(OPTS)), onDiffs: () => {} });
+  aoi.start();
+  const pos = new Map([['v', { x: 0, z: 0 }], ['a', { x: 60, z: 0 }], ['b', { x: 61, z: 0 }], ['c', { x: 62, z: 0 }]]);
+  main.index(new Map(pos)); main.place('v', pos.get('v')); main.update(['v'], 0);
+  aoi.refresh(['v'], 0); w.deliver();
+  main.force('v', 'a', 500); main.force('v', 'b', 500); // 两个人向 v 鞠躬，pin 到 500
+  for (let t = 1; t < 4; t++) { main.index(new Map(pos)); aoi.refresh(['v'], t * 100); w.deliver(); }
+  assert.deepEqual(sorted(main.pins.get('v').keys()), ['a', 'b'], 'pin 期间主线程留着');
+  main.index(new Map(pos)); aoi.refresh(['v'], 1000);
+  main.force('v', 'b', 5000); // 结果回来之前 b 又鞠躬：续到 5000
+  w.deliver();
+  assert.deepEqual(sorted(main.pins.get('v')?.keys() || []), ['b'], '到期的 a 清掉；结果在路上时续的 b 留着');
+  main.index(new Map(pos)); aoi.refresh(['v'], 1100); w.deliver(); // 续的 pin（f 操作）跟着下一批送到副本
+  assert.deepEqual([sorted(main.pins.get('v')?.keys() || []), sorted(w.it.pins.get('v')?.keys() || [])], [['b'], ['b']], '主线程和副本都只留着 b');
+  main.index(new Map(pos)); aoi.refresh(['v'], 6000); w.deliver();
+  assert.ok(!main.pins.has('v'), '都到期了：空的 Map 也不留');
+});
