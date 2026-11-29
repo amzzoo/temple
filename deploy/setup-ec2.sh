@@ -15,6 +15,8 @@
 #   --nginx-nofile N        每个 Nginx worker 能开的文件数（默认 65536，要 ≥ 上一项）
 #   --listen-backlog N      Nginx、Node 的 listen backlog，和 somaxconn、tcp_max_syn_backlog（默认 16384）
 #   --port-range 低-高      本机连出去的临时端口范围（默认 10240-65535；只放宽，新的那一段有服务在听就不放宽）
+#   --ws-per-ip N           /ws 每个 IP 同时几条连线（Nginx 防洪，默认 200；业务上的人数上限是后台的 maxPerIp，#200 方案 A）
+#   --ws-rate N --ws-burst N  /ws 每个 IP 每秒新开几条、可以先攒几条（默认 10、40；只是候选值，照实测再调）
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "请用 sudo 执行：sudo bash $0 $*"; exit 1; }
@@ -72,12 +74,19 @@ parser.add_argument('--watch-rate')
 parser.add_argument('--watch-burst')
 parser.add_argument('--lease-rate')
 parser.add_argument('--lease-burst')
+# /ws（#200 方案 A，维护者 2026-11-29）：Nginx 这一层只防洪（同时几条、每秒新开几条），业务上每个 IP 几个人由后台 maxPerIp 决定
+parser.add_argument('--ws-per-ip')
+parser.add_argument('--ws-rate')
+parser.add_argument('--ws-burst')
 args = parser.parse_args(sys.argv[2:])
 meta = ('DOMAIN', 'EMAIL', 'CLOUDFLARE', 'NODOMAIN', 'DEPLOY_KEY')
 # 连线容量的默认值（#200，维护者 2026-11-28：底层不先挡掉正常访客，业务人数由后台决定）。1 GB 开发机实测见 docs/loadtest.md 第十五次的补充
 cap = {'NGINX_WORKER_CONNECTIONS': '32768', 'NGINX_RLIMIT_NOFILE': '65536', 'LISTEN_BACKLOG': '16384', 'LOCAL_PORT_RANGE': '10240-65535',
        # NAT 后面很多人共用一个 IP（学校、公司、手机的 CGNAT）：每 5 秒拿一次，250 人才到每秒 50 个；快取命中只花 Nginx 一点 CPU，不进 Node
-       'WATCH_REQ_RATE': '50', 'WATCH_REQ_BURST': '200', 'LEASE_REQ_RATE': '5', 'LEASE_REQ_BURST': '50'}
+       'WATCH_REQ_RATE': '50', 'WATCH_REQ_BURST': '200', 'LEASE_REQ_RATE': '5', 'LEASE_REQ_BURST': '50',
+       # 学校、佛学院、共修、CGNAT、公司出口：一个 IP 后面很多真人。原来写死 20，后台 maxPerIp 调到 20 以上就被 Nginx 先挡（503，不是如实的 bye:busy）。
+       # 新开的速率挡「一个 IP 一直开新连线」；被 Node 拒绝的连线 closeMs（5 秒）内切断，所以同时占着的约 速率 × 5 秒（#200 设计）
+       'WS_PER_IP': '200', 'WS_REQ_RATE': '10', 'WS_REQ_BURST': '40'}
 fixed = {'PORT': '3000', 'HOST': '127.0.0.1', 'DATA_DIR': '/var/lib/jingshan'}
 values, keep = {}, []
 
@@ -140,7 +149,7 @@ if K:
         fail('公钥格式不合法')
     K = values['DEPLOY_KEY'] = m.group(1)  # 注释不是密钥的一部分，不写回授权行
 # 只做基本检查（是正整数、彼此的关系对），不加人为的上限（CLAUDE.md）
-for k, opt in zip(cap, (args.nginx_connections, args.nginx_nofile, args.listen_backlog, args.port_range, args.watch_rate, args.watch_burst, args.lease_rate, args.lease_burst)):
+for k, opt in zip(cap, (args.nginx_connections, args.nginx_nofile, args.listen_backlog, args.port_range, args.watch_rate, args.watch_burst, args.lease_rate, args.lease_burst, args.ws_per_ip, args.ws_rate, args.ws_burst), strict=True):
     v = (opt if opt is not None else values.get(k, cap[k])).strip()
     if k == 'LOCAL_PORT_RANGE':
         m = re.fullmatch(r'(\d+)-(\d+)', v)
@@ -183,11 +192,12 @@ print(D, E, C, N, K, *(values[k] for k in cap), 'END', sep='\n')
 PY
 )
 mapfile -t setup_fields <<< "$setup_values"
-[ "${#setup_fields[@]}" -eq 14 ] && [ "${setup_fields[13]}" = END ] || { echo "安装设定读取失败" >&2; exit 1; }
+[ "${#setup_fields[@]}" -eq 17 ] && [ "${setup_fields[16]}" = END ] || { echo "安装设定读取失败" >&2; exit 1; }
 DOMAIN=${setup_fields[0]} EMAIL=${setup_fields[1]} CLOUDFLARE=${setup_fields[2]}
 NODOMAIN=${setup_fields[3]} DEPLOY_KEY=${setup_fields[4]}
 NGINX_CONNS=${setup_fields[5]} NGINX_NOFILE=${setup_fields[6]} BACKLOG=${setup_fields[7]} PORT_RANGE=${setup_fields[8]}
 WATCH_REQ_RATE=${setup_fields[9]} WATCH_REQ_BURST=${setup_fields[10]} LEASE_REQ_RATE=${setup_fields[11]} LEASE_REQ_BURST=${setup_fields[12]}
+WS_PER_IP=${setup_fields[13]} WS_REQ_RATE=${setup_fields[14]} WS_REQ_BURST=${setup_fields[15]}
 unset setup_values setup_fields
 
 # ---------- 2. 软件：nginx、certbot、Node.js 22（用 NodeSource 的签名软件源） ----------
@@ -544,6 +554,8 @@ cat >> /etc/nginx/conf.d/jingshan-http.conf <<EOF
 proxy_cache_path /var/cache/nginx/jingshan-watch levels=1 keys_zone=js_watch:1m max_size=10m inactive=1m use_temp_path=off;
 limit_req_zone \$binary_remote_addr zone=js_watch_req:10m rate=${WATCH_REQ_RATE}r/s;
 limit_req_zone \$binary_remote_addr zone=js_lease_req:10m rate=${LEASE_REQ_RATE}r/s;
+# /ws 新开连线的速率（#200 方案 A）。注意：limit_req 在 TLS 握手之后才算，挡不住 TCP / TLS 层的洪水或分布式攻击，只挡单一 IP 一直开新连线
+limit_req_zone \$binary_remote_addr zone=js_ws_req:10m rate=${WS_REQ_RATE}r/s;
 # 普通观礼的两个路径对 Node 用 keepalive：不然每个请求（主要是候补租约的续约）都开一条新的 TCP 连线。
 # 第二十三次：开发机上同样的租约量，Node CPU 22% → 15–16%、Nginx 25% → 22%（docs/loadtest.md）。
 # keepalive_timeout 要比 Node 的 keepAliveTimeout（默认 5 秒）短：Node 先关掉闲着的连线时 Nginx 正好拿来送 POST 会变成 502（POST 不重试）
@@ -559,7 +571,10 @@ else rm -f /etc/nginx/conf.d/jingshan-cloudflare.conf; fi
 
 LOCATIONS='
     location = /ws {
-        limit_conn js_conn 20;
+        limit_conn js_conn '"$WS_PER_IP"';
+        limit_conn_status 503;
+        limit_req zone=js_ws_req burst='"$WS_REQ_BURST"' nodelay;
+        limit_req_status 429;
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;

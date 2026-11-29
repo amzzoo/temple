@@ -1,12 +1,12 @@
 // 静山寺 · 后台设定页（浏览器这边）：照服务器给的设定表生成表单；上面是负载面板（#139），每 5 秒刷新
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let table = [], values = {}, saved = {}, perf = {}, metrics = {};
+let table = [], values = {}, saved = {}, perf = {}, metrics = {}, edge = null;
 
 async function load() {
   const r = await fetch('/api/settings');
   const d = await r.json();
-  table = d.table; values = d.values; saved = d.saved || {}; perf = d.perf || {}; metrics = d.metrics || {};
+  table = d.table; values = d.values; saved = d.saved || {}; perf = d.perf || {}; metrics = d.metrics || {}; edge = d.edge || null;
   $('#problems').textContent = Object.keys(d.problems || {}).length ? '存档里有不对的值，这些用了默认值：' + Object.entries(d.problems).map(([k, v]) => `${k}（${v}）`).join('、') : '';
   render(d.source || {});
 }
@@ -45,8 +45,9 @@ function render(source) {
       input.dataset.key = s.key;
       if (s.max !== undefined) input.max = s.max;
       const err = el('div', { className: 'err' }); err.dataset.err = s.key;
+      const hint = s.key === 'maxPerIp' ? el('div', { className: 'err', id: 'edgeHint' }) : null; // Nginx 那一层的每 IP 上限（#200 方案 A）
       const tr = el('tr', {},
-        el('td', {}, s.label, el('span', { className: s.live ? 'tag live' : 'tag', textContent: s.live ? '马上生效' : '要重启' }), badge(s.key), el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err),
+        el('td', {}, s.label, el('span', { className: s.live ? 'tag live' : 'tag', textContent: s.live ? '马上生效' : '要重启' }), badge(s.key), el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err, hint || ''),
         el('td', { className: 'num' }, input, ' ', s.unit || ''),
         el('td', { className: 'num' }, String(s.def)),
         el('td', { className: 'num note' }, s.max !== undefined ? `${s.min}–${s.max}` : (s.above ? '> ' : '≥ ') + s.min),
@@ -66,7 +67,14 @@ function mark() {
   for (const i of document.querySelectorAll('input[data-key]')) {
     const s = table.find((t) => t.key === i.dataset.key);
     i.closest('tr').classList.toggle('changed', Number(i.value) !== s.def);
+    if (s.key === 'maxPerIp') { const h = $('#edgeHint'); if (h) h.textContent = edgeNote(Number(i.value), edge); }
   }
+}
+// 后台的 maxPerIp 和 Nginx 那一层（安装参数 --ws-per-ip、--ws-rate）对照：超过就如实说多的人会先被 Nginx 挡掉（浏览器只看到连不上，不是「同一个网络的人太多」）
+function edgeNote(v, e) {
+  if (!e || !e.wsPerIp) return 'Nginx 那一层的每 IP 上限不明（/etc/jingshan.env 没有 WS_PER_IP；旧的安装是 20）。超过它的连线会先被 Nginx 挡掉。';
+  const rate = e.wsRate ? `；Nginx 每个 IP 每秒最多新开 ${e.wsRate} 条（可以先攒 ${e.wsBurst ?? '—'} 条）` : '';
+  return v > e.wsPerIp ? `超过 Nginx 的每 IP 上限 ${e.wsPerIp}：第 ${e.wsPerIp + 1} 个以后会先被 Nginx 挡掉（浏览器只看到连不上）。要放宽就重跑安装脚本加 --ws-per-ip${rate}。` : `Nginx 的每 IP 上限是 ${e.wsPerIp}${rate}。`;
 }
 
 $('#save').addEventListener('click', async () => {
