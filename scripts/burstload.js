@@ -49,7 +49,8 @@ const SNAP_MS = Number(args['snap-ms'] ?? 15_000);
 // wouldRetryOpen（#270 的做法 D）：浏览器改成「WebSocket 打开以后才开始算 SNAP_MS；打开之前另外等 CONNECT_MS」时，会自己重连的人数。
 // 打开之前：连线可能还排在服务器的 listen 队列里，服务器没办法告诉它排在第几位。openMs：从开连线到打开
 const CONNECT_MS = Number(args['connect-ms'] ?? 45_000);
-const fresh = () => ({ tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, wouldRetry: 0, gaps: [], wouldRetryOpen: 0, gapsOpen: [], openMs: [], perSec: new Map() });
+// 逾时（--timeout）先到、还看不出来会不会照新的规则重连的（还没打开但不到 CONNECT_MS、打开了但不到 SNAP_MS），另外记 openCensored，不算成不重连（#271 Codex）
+const fresh = () => ({ tried: 0, ok: 0, ms: [], fail: {}, timeout: 0, byes: {}, queued: 0, queueMax: 0, closedEarly: 0, first: Infinity, last: 0, wouldRetry: 0, gaps: [], wouldRetryOpen: 0, openCensored: 0, gapsOpen: [], openMs: [], perSec: new Map() });
 const R = { ...fresh(), sameSeat: 0, changedSeat: 0 };
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 const sec = (t) => { const k = Math.floor((t - T0) / 1000); let s = R.perSec.get(k); if (!s) R.perSec.set(k, (s = { tried: 0, ok: 0, fail: 0 })); return s; };
@@ -63,7 +64,7 @@ function one(i, kind, { keep = false, seat = null } = {}) {
   return new Promise((resolve) => {
     let done = false; const end = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
     let settle = null; // 入寺、重连：这个连线结束时把最长没听到服务器的一段记下来（成功、bye、逾时、提早断都算，只算一次）
-    const timer = setTimeout(() => { R.timeout++; sec(Date.now()).fail++; settle?.(); try { s?.destroy?.(); ws?.terminate?.(); } catch {} end(null); }, TIMEOUT);
+    const timer = setTimeout(() => { R.timeout++; sec(Date.now()).fail++; settle?.(true); try { s?.destroy?.(); ws?.terminate?.(); } catch {} end(null); }, TIMEOUT);
     let s = null, ws = null;
     if (kind === 'tcp') {
       s = TLS ? tls.connect({ host, port, rejectUnauthorized: !INSECURE }) : net.connect({ host, port });
@@ -81,10 +82,11 @@ function one(i, kind, { keep = false, seat = null } = {}) {
     }
     let queued = false, heard = t, gap = 0, settled = false, openAt = 0, heardO = 0, gapO = 0;
     const hear = () => { const now = Date.now(); gap = Math.max(gap, now - heard); heard = now; if (openAt) { gapO = Math.max(gapO, now - heardO); heardO = now; } };
-    settle = () => {
+    settle = (timedOut = false) => {
       if (settled) return; settled = true; hear(); R.gaps.push(gap); if (gap > SNAP_MS) R.wouldRetry++;
       const om = (openAt || Date.now()) - t; R.openMs.push(om); R.gapsOpen.push(gapO);
       if (om > CONNECT_MS || gapO > SNAP_MS) R.wouldRetryOpen++;
+      else if (timedOut) R.openCensored++; // 还没到新规则的期限就被逾时切掉：不知道
     };
     ws.on('open', () => { openAt = heardO = Date.now(); ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: tokenOf(i) })); });
     ws.on('message', (data, bin) => {
@@ -120,6 +122,7 @@ const report = setInterval(() => {
   if (s) console.log(`[${k} 秒] 发起 ${s.tried}、成功 ${s.ok}、失败 ${s.fail}；累计成功 ${R.ok}/${R.tried}、逾时 ${R.timeout}、排队过 ${R.queued}（最长第 ${R.queueMax} 位）`);
 }, 1000);
 
+if ((MODE === 'join' || MODE === 'rejoin') && TIMEOUT < CONNECT_MS + SNAP_MS) console.error(`注意：--timeout ${TIMEOUT} 比 --connect-ms + --snap-ms（${CONNECT_MS + SNAP_MS}）短，逾时的连线看不出会不会照新规则重连，记在 openCensored`);
 if (START > Date.now()) await sleep(START - Date.now());
 T0 = Date.now();
 console.log(`突发连接压测：${URL_WS}，模式 ${MODE}，全部 ${N} 人、这个进程 ${mine.length} 人（${SHARD}/${SHARDS}），在 ${WINDOW} ms 内发出；hold ${HOLD} ms、逾时 ${TIMEOUT} ms`);
@@ -145,7 +148,7 @@ console.log('RESULT ' + JSON.stringify({
   msP50: pct(R.ms, 0.5), msP95: pct(R.ms, 0.95), msP99: pct(R.ms, 0.99), msMax: R.ms.length ? Math.max(...R.ms) : null,
   fail: R.fail, timeout: R.timeout, closedEarly: R.closedEarly, byes: R.byes, queued: R.queued, queueMax: R.queueMax,
   ...(MODE === 'join' || MODE === 'rejoin' ? { wouldRetry: R.wouldRetry, snapMs: SNAP_MS, gapP99: pct(R.gaps, 0.99), gapMax: R.gaps.length ? Math.max(...R.gaps) : null,
-    wouldRetryOpen: R.wouldRetryOpen, connectMs: CONNECT_MS, openP99: pct(R.openMs, 0.99), openMax: R.openMs.length ? Math.max(...R.openMs) : null, gapOpenMax: R.gapsOpen.length ? Math.max(...R.gapsOpen) : null } : {}),
+    wouldRetryOpen: R.wouldRetryOpen, openCensored: R.openCensored, connectMs: CONNECT_MS, openP99: pct(R.openMs, 0.99), openMax: R.openMs.length ? Math.max(...R.openMs) : null, gapOpenMax: R.gapsOpen.length ? Math.max(...R.gapsOpen) : null } : {}),
   ...(MODE === 'rejoin' ? { sameSeat: R.sameSeat, changedSeat: R.changedSeat } : {}),
 }));
 process.exit(0);
