@@ -311,3 +311,20 @@ test('#159：远处两层关掉时不收集走动的人；离寺的人拿掉；�
     a.ws.close(); c.ws.close();
   } finally { await s.stop(); }
 });
+
+test('#200 方案 A：后台拿得到 Nginx 那一层的每 IP 上限（安装脚本写进环境），maxPerIp 超过它时如实提示；不知道就说不明', async () => {
+  const vm = await import('node:vm');
+  const { s, admin } = await boot(tmp(), { WS_PER_IP: '200', WS_REQ_RATE: '10', WS_REQ_BURST: '40' });
+  try {
+    const d = JSON.parse((await req(admin, { path: '/api/settings' })).body);
+    assert.deepEqual(d.edge, { wsPerIp: 200, wsRate: 10, wsBurst: 40 });
+    // 后台页的提示文字（edgeNote 是页面程序里的函数，拿出来在沙盒里跑）
+    const js = (await req(admin, { path: '/admin.js' })).body, src = js.slice(js.indexOf('function edgeNote'));
+    const edgeNote = vm.runInNewContext(src.slice(0, src.indexOf('\n}\n') + 2) + '; edgeNote');
+    assert.match(edgeNote(201, d.edge), /超过 Nginx 的每 IP 上限 200：第 201 个以后/);
+    assert.match(edgeNote(200, d.edge), /^Nginx 的每 IP 上限是 200；Nginx 每个 IP 每秒最多新开 10 条（可以先攒 40 条）/);
+    assert.match(edgeNote(10, null), /不明.*旧的安装是 20/);
+  } finally { await s.stop(); }
+  const b = await boot(tmp());
+  try { assert.deepEqual(JSON.parse((await req(b.admin, { path: '/api/settings' })).body).edge, { wsPerIp: null, wsRate: null, wsBurst: null }); } finally { await b.s.stop(); }
+});
