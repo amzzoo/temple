@@ -122,9 +122,38 @@ test('地面和石板路照同一个高度抬高；点地面走路照起伏的�
     const l = Math.hypot(d.x, d.y, d.z), u = { x: d.x / l, y: d.y / l, z: d.z / l };
     const h = groundHit(o, u, relief.at), t = (relief.at(h.x, h.z) - o.y) / u.y;
     assert.ok(Math.hypot(o.x + u.x * t - h.x, o.z + u.z * t - h.z) < 0.01, '交点在地面上');
-    assert.deepEqual(groundHit(o, u, null), reliefHit(o, u, () => 0));
+    assert.deepEqual(groundHit(o, u, null), reliefHit(o, u, () => 0, 0));
   }
   assert.equal(groundHit(o, { x: 0, y: 1, z: 0 }, relief.at), null, '朝上的光线碰不到地面');
+});
+
+test('点地面：低视角、起伏 2 米也交在第一个交点上（#219：原来俯角 0.12 时偏 8 米）', () => {
+  const r2 = createRelief(WORLD, { on: true, height: 2 }), b = bboxOf(WORLD.walk);
+  // 对照：沿光线每 1 公分走一步，第一个"光线在地面以下"的地方再对半找
+  const truth = (o, d) => {
+    const f = (t) => o.y + d.y * t - r2.at(o.x + d.x * t, o.z + d.z * t);
+    let a = 0; while (f(a + 0.01) > 0) { a += 0.01; if (a > 500) return null; }
+    let c = a + 0.01; for (let i = 0; i < 40; i++) { const m = (a + c) / 2; if (f(m) > 0) a = m; else c = m; }
+    return { x: o.x + d.x * c, z: o.z + d.z * c };
+  };
+  // #219 的例子
+  const o0 = { x: 25, y: 1.6, z: -24 }, d0 = { x: -Math.cos(0.12), y: -Math.sin(0.12), z: 0 };
+  const h0 = groundHit(o0, d0, r2.at, r2.max), t0 = truth(o0, d0); // 对照约 x = 19.77，原来是 11.74
+  assert.ok(Math.hypot(h0.x - t0.x, h0.z - t0.z) < 0.05, `#219 的例子：差 ${Math.hypot(h0.x - t0.x, h0.z - t0.z).toFixed(2)} 米`);
+  // 地图里规则取样：四个方向、俯角 0.12 / 0.3，镜头在当地地面上 1.6 米。
+  // 交点要在地面上，交点之前光线不能钻到地面下超过 1 公分（擦过小土包几毫秒的切点不算交到，那是点不到的）
+  let n = 0, deep = 0, off = 0;
+  for (let x = b.x0 + 5; x < b.x1 - 5; x += 7) for (let z = b.z0 + 5; z < b.z1 - 5; z += 7) for (const yaw of [0, 1.57, 3.14, 4.71]) for (const pitch of [0.12, 0.3]) {
+    const o = { x, y: r2.at(x, z) + 1.6, z }, d = { x: Math.cos(yaw) * Math.cos(pitch), y: -Math.sin(pitch), z: Math.sin(yaw) * Math.cos(pitch) };
+    const h = groundHit(o, d, r2.at, r2.max); if (!h) continue;
+    const th = Math.abs(d.x) > Math.abs(d.z) ? (h.x - o.x) / d.x : (h.z - o.z) / d.z;
+    off = Math.max(off, Math.abs(o.y + d.y * th - r2.at(h.x, h.z)));
+    for (let t = 0; t < th - 0.01; t += 0.02) deep = Math.max(deep, r2.at(o.x + d.x * t, o.z + d.z * t) - (o.y + d.y * t));
+    n++;
+  }
+  assert.ok(n > 1000, `取样 ${n} 条`);
+  assert.ok(off < 0.001, `交点离地面 ${(off * 100).toFixed(2)} 公分`);
+  assert.ok(deep < 0.01, `交点之前光线钻到地面下 ${(deep * 100).toFixed(2)} 公分`);
 });
 
 test('前台设定：地势起伏可以开关、调幅度（0–2 米），默认开、0.6 米', () => {
