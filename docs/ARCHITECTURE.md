@@ -177,6 +177,8 @@ server/main.js         把上面的模块接起来
 
 ## 10. 协议演进（PROTOCOL 4 起）
 
+- PROTOCOL 23（#168、#246）：礼拜从权威的 `t0` 播放 18 秒。礼拜中的 `move` 需要 `interruptWorship: true`，并通过原有的移动校验才取消。确认的 `ev:move` 同时让自己和可见的其他访客结束动作。
+
 - 新增：`steer`（持续操控）、`pos`（校正）、`crowd`（人群概况，增量）、`world`（世界版本变化）、`mode`（移动方式切换通知）、`name`（改名）。
 - 快照和 join 带上进行中的动作：`act{a, t0}`。
 - 服务器发出的事件合并成 `batch[...]`（#72 已做：PROTOCOL 7 是 JSON 数组；PROTOCOL 8 改成二进制，`shared/wire.js`）。

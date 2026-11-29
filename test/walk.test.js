@@ -25,7 +25,7 @@ test('追人走到一半取消（Esc / 点地面）：停下，到了也不会�
     const { me, sent } = setup();
     const walker = createWalker({ send: (m) => { sent.push(m); return true; }, me: () => me });
     let bowed = 0;
-    walker.to({ x: 0, z: 10 }, () => { bowed++; }, null, 'bow:7');
+    walker.to({ x: 0, z: 10 }, () => { bowed++; }, null, { tag: 'bow:7' });
     assert.equal(sent.length, 1);
     confirm(walker, me, sent[0]);
     mock.timers.tick(500);

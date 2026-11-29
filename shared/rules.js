@@ -5,11 +5,13 @@ import { buildWorld } from './world.js';
 
 // 发送队列（server/outbox.js）：别人的事件最多晚这么久才发出（每个连接每这么久最多写一次）；后台设定 flush.ms（#72）
 export const FLUSH_MS = 100;
-export const PROTOCOL = 22;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 23;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
 export const BOW_BACK_MS = 30_000;  // 被鞠躬后多久内鞠躬回去算"回礼"
+export const WORSHIP_BOW_MS = 6_000;
+export const WORSHIP_BOWS = 3;
 
 // ---------- 寺院地图（单位：米；x 向东，z 向山门，hall 在 z 负方向） ----------
 // 可走范围 = walk 多边形之内，且不在任何 blocks 多边形里。服务器用它检查每一次移动。
@@ -47,7 +49,7 @@ export const NAME_NOUN = 32;
 export const ACTIONS = {
   incense: { kind: 'offering', cooldown: 30_000, ttl: 10 * 60_000, slots: SEATS, perPerson: 1, near: 'burner', dur: 3_000, ui: { icon: 'incense', key: '1', slash: ['incense', 'offer'] } },
   bell:    { kind: 'gesture',  cooldown: 15_000, roomCooldown: 8_000, near: 'bell', dur: 2_000, ui: { icon: 'bell', key: '2', slash: ['bell', 'ring'] } },
-  worship: { kind: 'gesture',  cooldown: 10_000, dur: 6_000, ui: { icon: 'worship', key: '3', slash: ['worship', 'prostrate'] } },   // 三拜
+  worship: { kind: 'gesture',  cooldown: 10_000, dur: WORSHIP_BOW_MS * WORSHIP_BOWS, ui: { icon: 'worship', key: '3', slash: ['worship', 'prostrate'] } },
   gassho:  { kind: 'gesture',  cooldown: 3_000, dur: 2_500, ui: { icon: 'gassho', key: '4', slash: ['gassho', 'palms'] } },   // 合掌
   muyu:    { kind: 'gesture',  cooldown: 5_000, dur: 4_000, ui: { icon: 'muyu', key: '5', slash: ['muyu', 'woodenfish'] } }, // 敲木鱼（一次是一小段）
   bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000, reach: 4, dur: 1_900, ui: { icon: 'bow', key: '6', slash: ['bow'] } }, // reach：离对方几米内才能鞠躬

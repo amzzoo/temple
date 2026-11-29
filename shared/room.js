@@ -324,13 +324,13 @@ export class Room {
   moveEv(p) { return { t: 'ev', a: 'move', id: p.id, x: p.dx, z: p.dz }; }
 
   // 从此刻的位置直线走向 (x, z)。目的地要能站、直线不能穿过建筑和水池；绕路由客户端拆成几段。
-  // 被拒绝时回传服务器认为的位置，让画面改正。静坐中移动 = 起身，礼拜中停在原地。
-  move(id, x, z) {
+  // 被拒绝时回传服务器认为的位置。礼拜中只有明确的中断意图能移动，走路检查通过后才结束动作。
+  move(id, x, z, interruptWorship = false) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
     const t = this.now(), cur = posAt(p, t);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a: 'move', reason, x: r2(cur.x), z: r2(cur.z), ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
-    if (p.act?.a === 'worship' && t - p.act.t0 < this.actions.worship.dur) return no('worship');
+    if (interruptWorship !== true && this.worshipLeft(p, t) > 0) return no('worship');
     p.moves = p.moves.filter((m) => t - m < 1000);
     if (p.moves.length >= MOVE_PER_SEC) return no('rate', 1000 - (t - p.moves[0]));
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
@@ -346,6 +346,10 @@ export class Room {
   }
 
   // ---------- 动作 ----------
+  worshipLeft(p, t) {
+    return p.act?.a === 'worship' ? this.actions.worship.dur - (t - p.act.t0) : 0;
+  }
+
   act(id, a, arg = {}) {
     const p = this.people.get(id);
     const r = Object.prototype.hasOwnProperty.call(this.actions, a) ? this.actions[a] : null;
@@ -354,6 +358,8 @@ export class Room {
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
 
 
+    // 10 秒冷却从开始算；仍在三拜时，即使冷却已过也不重新开始。
+    if (a === 'worship' && this.worshipLeft(p, t) > 0) return no('worship');
     if (r.cooldown) {
       const wait = r.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
       if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);

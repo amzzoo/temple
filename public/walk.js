@@ -19,15 +19,21 @@ export function createWalker({ send, me }) {
   const here = () => { const p = me(); return p ? posAt(p, Date.now()) : null; };
 
   function cancel() { if (job) clearTimeout(job.timer); job = null; }
-  function sendLeg() { const leg = job.legs[job.i]; job.waiting = true; if (!send({ t: 'move', x: leg.x, z: leg.z })) fail('offline'); }
+  function sendLeg() {
+    const leg = job.legs[job.i];
+    job.waiting = true;
+    const m = { t: 'move', x: leg.x, z: leg.z };
+    if (!job.i && job.interruptWorship) m.interruptWorship = true;
+    if (!send(m)) fail('offline');
+  }
   function fail(reason, m) { const j = job; cancel(); j?.fail?.(reason, m); }
 
   // 走到 target，到了调用 then；走不到调用 fail(reason)。tag：给这次走路做记号，之后可以只取消它（drop）
-  function to(target, then, onFail, tag) {
+  function to(target, then, onFail, { tag, interruptWorship = false } = {}) {
     cancel();
     const from = here(); if (!from) return onFail?.('offline');
     const legs = findPath(from, target); if (!legs) return onFail?.('blocked');
-    job = { legs, i: 0, waiting: false, timer: 0, then, fail: onFail, tag };
+    job = { legs, i: 0, waiting: false, timer: 0, then, fail: onFail, tag, interruptWorship };
     sendLeg();
   }
   // 正在走的是带 tag 的那次，就停下（then 不会再被调用）；别的走路不受影响
@@ -40,7 +46,11 @@ export function createWalker({ send, me }) {
     to(ap, then, onFail);
   }
   // 停下：告诉服务器停在此刻的位置
-  function stop() { cancel(); const c = here(); if (c) send({ t: 'move', x: Math.round(c.x * 100) / 100, z: Math.round(c.z * 100) / 100 }); }
+  function stop(interruptWorship = false) {
+    cancel();
+    const c = here();
+    if (c) send({ t: 'move', x: Math.round(c.x * 100) / 100, z: Math.round(c.z * 100) / 100, ...(interruptWorship ? { interruptWorship: true } : {}) });
+  }
 
   // app.js 收到自己的 ev:move 后调用（自己的位置已经更新）
   function onMove(m) {

@@ -1,5 +1,6 @@
 // 静山寺 · 声音：全部用 Web Audio 合成，不需要音频文件。
 // 浏览器要求用户点过一次才能出声，所以 init() 只在点击时调用。
+import { WORSHIP_BOW_MS, WORSHIP_BOWS } from './shared/rules.js';
 
 export const Sound = {
   ctx: null, master: null, dry: null, wet: null, noiseBuf: null, on: true, night: 0, day: 0, ambientTimer: 0,
@@ -27,6 +28,7 @@ export const Sound = {
     o.type = type; o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, a), t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); this.out(g, wet); o.start(t); o.stop(t + dur + 0.05);
+    return o;
   },
   noise(dur, type, f, q, a, when = 0, atk = 0.003, wet = 0.4) {
     const c = this.ctx, t = c.currentTime + when, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
@@ -42,7 +44,23 @@ export const Sound = {
     }
     this.noise(0.18, 'lowpass', 700, 0.7, 0.25 * v, 0, 0.002, 0.3);
   },
-  qing(v = 1) { if (!this.ctx) return; for (const [f, a, d] of [[528, 1, 4.5], [1412, 0.42, 3.2], [2692, 0.16, 2], [531, 0.5, 4]]) this.tone(f, a * 0.09 * v, d, 0, 'sine', 0.003, 0.6); },
+  qing(v = 1) {
+    if (!this.ctx) return [];
+    return [[528, 1, 4.5], [1412, 0.42, 3.2], [2692, 0.16, 2], [531, 0.5, 4]]
+      .map(([f, a, d]) => this.tone(f, a * 0.09 * v, d, 0, 'sine', 0.003, 0.6));
+  },
+  worship(elapsed) {
+    const timers = [], notes = [];
+    const t0 = performance.now() - elapsed;
+    for (let i = 0; i < WORSHIP_BOWS; i++) {
+      const strikeAt = i * WORSHIP_BOW_MS + 600;
+      if (strikeAt < elapsed) continue; // 重连时不重播已敲的磬
+      timers.push(setTimeout(() => {
+        if (this.ctx?.state === 'running' && performance.now() - t0 < (i + 1) * WORSHIP_BOW_MS) notes.push(...this.qing(0.8));
+      }, strikeAt - elapsed));
+    }
+    return () => { for (const timer of timers) clearTimeout(timer); for (const note of notes) note.stop(); };
+  },
   strike() { if (!this.ctx) return; this.noise(0.35, 'highpass', 2200, 0.7, 0.06, 0, 0.02, 0.2); this.noise(0.9, 'lowpass', 500, 0.5, 0.05, 0.15, 0.2, 0.3); },
   chime() { if (!this.ctx) return; this.tone(1318, 0.05, 2.8, 0, 'sine', 0.004, 0.7); this.tone(1976, 0.03, 2.2, 0.06, 'sine', 0.004, 0.7); this.tone(2637, 0.015, 1.6, 0.12, 'sine', 0.004, 0.7); },
   soft() { if (!this.ctx) return; this.tone(660, 0.03, 1.6, 0, 'sine', 0.01, 0.7); this.tone(990, 0.015, 1.2, 0.05, 'sine', 0.01, 0.7); },

@@ -22,7 +22,11 @@ export function vatClip(p, pnow, moving, phase = 0) {
   const a = p.anim;
   if (vatOwnsPose(a) && a.dur > 0) {
     const k = (pnow - a.t0) / a.dur;
-    if (k >= 0 && k < 1) { const [s, n] = CLIPS[a.type]; return [s, n, k * n]; }
+    if (k >= 0 && k < 1) {
+      const [s, n, ms] = CLIPS[a.type === 'worship' ? 'worshipV34' : a.type];
+      const progress = a.type === 'worship' ? ((pnow - a.t0) % ms) / ms : k;
+      return [s, n, progress * n];
+    }
   }
   const k=(pnow-p.riseAt)/CLIPS.rise[2];
   if(!p.sitting&&!moving&&k>=0&&k<1)return [CLIPS.rise[0],CLIPS.rise[1],k*CLIPS.rise[1]];

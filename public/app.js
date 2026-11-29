@@ -74,6 +74,7 @@ renderLoading();
 // status: idle（未入寺） connecting live offline demo stopped
 const W = watchState(); // 观礼（#116）：还没真的入寺、连上时要观礼
 const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, offset: 0, status: 'idle' };
+let stopWorshipSound;
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
 const RENDER_TEST=qp.has('render-test');
 const DEMO = RENDER_TEST || qp.has('demo') || framed;
@@ -103,8 +104,8 @@ const sceneOpts = {
   // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
   walkTo: (p) => {
     hidePop();
-    if (isWorshiping(S.people.get(S.me))) return;
-    walker.to(p, null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+    walker.to(p, null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); },
+      { interruptWorship: isWorshiping(S.people.get(S.me)) });
   },
   // 点到一个人（拖动镜头不算）：打开他的名牌（可以鞠躬）；点到自己就说明这是自己
   tapPerson: (p) => { if (p.id === S.me) { hidePop(); return toast(t('my_cushion')); } select(p, false); },
@@ -176,7 +177,12 @@ function updOnline() {
   $('#online').textContent = RENDER_TEST?'':S.status === 'demo' ? t('demo_count') : S.status === 'live' || S.status === 'watch' ? t('online', { n }) : ''; // 观礼（#116）：人数照样是全寺真的人数（不含观礼的人）
   document.body.classList.toggle('off', !canAct() && S.status !== 'idle');
 }
-function setStatus(s) { S.status = s; updOnline(); if (s !== 'live' && s !== 'demo') hidePop(); lecture.update(); }
+function setStatus(s) {
+  S.status = s;
+  updOnline();
+  if (s !== 'live' && s !== 'demo') { hidePop(); endWorshipSound(); }
+  lecture.update();
+}
 
 // ---------- 冷却显示（以服务器为准，本地只是提示） ----------
 const CD = {};
@@ -188,12 +194,12 @@ setInterval(() => {
   document.querySelectorAll('#bar button').forEach((b) => {
     const a = b.dataset.act, left = cool(a);
     b.style.setProperty('--p', left ? (left / CD[a].dur).toFixed(3) : '0'); // 魔兽式的扇形遮罩：剩下的比例（ARCHITECTURE §4）
-    b.classList.toggle('wait', !!left);
+    b.classList.toggle('wait', !!left || (a === 'worship' && isWorshiping(S.people.get(S.me))));
   });
 }, 200);
 const SLOW = { incense: 'slow_incense', bell: 'slow_bell', worship: 'slow_worship', lamp: 'slow_lamp' };
 const REASON = {
-  cooldown: (a) => SLOW[a] || 'slow_wait', room: () => 'slow_bell', target: () => 'gone', pair: () => 'pair_bow',
+  cooldown: (a) => SLOW[a] || 'slow_wait', worship: () => 'slow_worship', room: () => 'slow_bell', target: () => 'gone', pair: () => 'pair_bow',
   mine: (a) => 'mine_' + a, full: (a) => 'full_' + a, far: () => 'far',
 };
 
@@ -207,6 +213,7 @@ function walkThen(key, a) {
 }
 function doAct(a, extra = {}) {
   if (!canAct()) return toast(t('offline_act'));
+  if (a === 'worship' && isWorshiping(S.people.get(S.me))) return toast(t('slow_worship'));
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
   if (ACTIONS[a]?.cooldown) setCool(a, cdOf(a));
   send({ t: 'do', a, ...extra });
@@ -255,7 +262,11 @@ function endMed(full, fromServer) {
 $('#sitStop').addEventListener('click', () => endMed(false));
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') { document.querySelectorAll('.ov.on').forEach((o) => o.classList.remove('on')); hidePop(); cancelChase(); $('#langMenu').classList.remove('on'); }
+  if (e.code !== 'Escape') return;
+  const overlays = document.querySelectorAll('.ov.on');
+  if (!overlays.length && !e.repeat && canAct() && isWorshiping(S.people.get(S.me))) walker.stop(true);
+  overlays.forEach((o) => o.classList.remove('on'));
+  hidePop(); cancelChase(); $('#langMenu').classList.remove('on');
 });
 
 // ---------- 选中再鞠躬、点场景里的物件 ----------
@@ -301,7 +312,7 @@ function bowTo(id, tries = 0) {
   if (tries >= 3) return toast(t('far'));
   const spot = approachPerson(here(q), here(S.people.get(S.me)), cfgOf('bow.reach', ACTIONS.bow.reach)); // 站在后台设定的鞠躬距离以内
   if (!spot) return toast(t('blocked'));
-  walker.to(spot, () => bowTo(id, tries + 1), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, 'bow:' + id);
+  walker.to(spot, () => bowTo(id, tries + 1), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, { tag: 'bow:' + id });
 }
 const cancelChase = () => { for (const id of S.people.keys()) if (walker.drop('bow:' + id)) return id; return null; };
 // 追的人离开了或暂离了：停下，说明原因
@@ -342,7 +353,7 @@ function sendStop(now) {
 }
 function steer(force) {
   const me = S.people.get(S.me);
-  if (!me || !canAct() || isWorshiping(me)) return;
+  if (!me || !canAct()) return;
   const dir = steerDir(Steer.held, scene.camYaw()), now = performance.now();
   if (!dir) { if (Steer.dir) { Steer.dir = null; Steer.stopping = true; } if (Steer.stopping) sendStop(now); return; } // 放开了：停在原地
   const from = here(me);
@@ -356,13 +367,13 @@ function steer(force) {
   if (now - Steer.last < 280) return;
   Steer.last = now; Steer.dir = dir; Steer.stopping = false;
   hidePop();
-  walker.to(to, null, () => {}); // 被拒绝（太快、走不过去）就停下，键还按着下一次会再试
+  walker.to(to, null, () => {}, { interruptWorship: isWorshiping(me) }); // 被拒绝时仍按着键就再试
 }
 setInterval(() => { if (Steer.held.size || Steer.dir || Steer.stopping) steer(false); }, 150);
 addEventListener('keydown', (e) => {
   if (!STEER_KEYS[e.code] || !steerOn(e)) return;
   e.preventDefault();
-  if (!Steer.held.has(e.code)) { Steer.held.add(e.code); steer(true); }
+  if (!e.repeat && !Steer.held.has(e.code)) { Steer.held.add(e.code); steer(true); }
 });
 addEventListener('keyup', (e) => { if (Steer.held.delete(e.code)) steer(true); });
 addEventListener('blur', () => { if (Steer.held.size) { Steer.held.clear(); steer(true); } }); // 切走视窗：当成放开
@@ -491,10 +502,19 @@ function isWorshiping(p) {
   const a = p?.anim;
   return a?.type === 'worship' && performance.now() - a.t0 < a.dur;
 }
+function endWorshipSound() { stopWorshipSound?.(); stopWorshipSound = undefined; }
 // 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的。
 function startAct(p, a, t0, to) {
   p.anim = animFor(a, p, S.people.get(to), localT0(t0));
   p.riseAt = undefined;
+  if (p.id === S.me) {
+    endWorshipSound();
+    if (isWorshiping(p)) {
+      const elapsed = performance.now() - p.anim.t0;
+      setCool('worship', Math.max(0, cdOf('worship') - elapsed), true);
+      stopWorshipSound = Sound.worship(elapsed);
+    }
+  }
 }
 // 有动画长度（ACTIONS[a].dur）的动作都有动画：三拜、鞠躬、合掌、敲木鱼、上香、点灯、敲钟（姿势在 scene3d/anim.js）。
 // t0 是本地 performance 时间：后进来的人从正确的进度开始。鞠躬朝向对象（to）；对象不在画面上时照样鞠躬，只是不转身。
@@ -537,11 +557,12 @@ function handle(m) {
       if (Number.isInteger(CFG.courts)) clearReload(store, location); // 地图对上了：清掉记号
       const known = new Set(S.people.keys());
       walker.cancel();
+      endWorshipSound();
       S.me = m.watch ? null : m.you; S.offset = m.now - Date.now(); // 观礼（#116）：没有自己的小人
       const next = new Map(); for (const p of m.people) next.set(p.id, p);
       for (const id of known) if (!next.has(id)) S.people.delete(id);
       for (const p of m.people) addPerson(p, !known.has(p.id));
-      for (const p of m.people) restoreAct(p); // 只恢复画面，不重播声音、不再提示"有人向你鞠躬"
+      for (const p of m.people) restoreAct(p); // 只恢复当前进度；礼拜只排未敲的磬声
       S.offerings = { incense: [], lamp: [], ...m.offerings };
       S.count = typeof m.count === 'number' ? m.count : undefined;
       if (!m.http) { HW.entering = false; HW.lease = null; S.http = false; } // 连上了（入寺或实时观礼）：租约交给这条连线了
@@ -569,7 +590,7 @@ function handle(m) {
         Med.standMove = null; // 静坐中那一步被拒绝：服务器上还在静坐，本地也照样静坐（#58）
         walker.onReject(m); break;
       }
-      if (m.reason === 'cooldown' && m.wait) setCool(m.a, m.wait, true); else if (CD[m.a]) CD[m.a].until = 0;
+      if (m.reason === 'cooldown' && m.wait) setCool(m.a, m.wait, true); else if (m.reason !== 'worship' && CD[m.a]) CD[m.a].until = 0;
       toast(t((REASON[m.reason] || (() => 'slow_wait'))(m.a)));
       break;
     }
@@ -591,6 +612,7 @@ function ev(m) {
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了
       p.riseAt = undefined;
       if (m.id === me) {
+        endWorshipSound();
         // 服务器接受了静坐中送出的那一步：服务器已经让我起身，本地静坐也结束（#44、#58）
         const s = Med.standMove;
         if (Med.on && s && Math.abs(s.x - m.x) < 0.011 && Math.abs(s.z - m.z) < 0.011) { Med.standMove = null; endMed(false, true); }
@@ -616,8 +638,7 @@ function ev(m) {
       // 同批 move 已确认停下的位置，礼拜时无需走完画面上余下的插值。
       if (p) { p.x = p.dx; p.z = p.dz; p.mt = Date.now(); }
       if (m.by === me) {
-        walker.cancel(); Steer.dir = null; Steer.stopping = false;
-        [0, 2, 4].forEach((s) => setTimeout(() => Sound.qing(0.8), s * 1000 + 600));
+        walker.cancel(); Steer.held.clear(); Steer.dir = null; Steer.stopping = false;
       }
       break;
     }

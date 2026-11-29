@@ -65,6 +65,8 @@ test('冷却有 1 秒容差', () => {
   const { room, clock, tok } = setup();
   const a = room.join(tok(1)).person;
   assert.equal(room.act(a.id, 'worship').events.length, 1);
+  const at = room.where(a.id);
+  assert.equal(room.move(a.id, at.x, at.z, true).events[0]?.a, 'move');
   clock.t += ACTIONS.worship.cooldown - 1500;
   assert.equal(room.act(a.id, 'worship').reply[0].reason, 'cooldown');
   clock.t += 600; // 冷却前 0.9 秒
@@ -297,11 +299,11 @@ test('快照和 join 带上进行中的动作 act{a, t0}：后进来的人从正
   const a = room.join(tok(1)).person, b = room.join(tok(2)).person;
   const t0 = clock.t;
   room.act(a.id, 'worship');
-  clock.t += 2500; // 三拜拜到第二下
+  clock.t += 8500; // 三拜拜到第二下
   const c = room.join(tok(3));
   const snapA = room.snapshot(c.person.id).people.find((p) => p.id === a.id);
   assert.deepEqual(snapA.act, { a: 'worship', t0 });
-  assert.equal(room.snapshot('x').now - snapA.act.t0, 2500);
+  assert.equal(room.snapshot('x').now - snapA.act.t0, 8500);
   assert.equal(room.snapshot('x').people.find((p) => p.id === b.id).act, undefined); // 没在做动作的人没有 act
   // 鞠躬带上对象
   room.act(b.id, 'bow', { to: a.id });
@@ -412,11 +414,32 @@ test('礼拜开始时停在当前位置，做完后可以再走', () => {
     events: [], reply: [{ t: 'no', a: 'move', reason: 'worship', ...stop }],
   });
   assert.deepEqual(room.pub(a).act, { a: 'worship', t0 });
+  assert.equal(room.act(a.id, 'worship').reply[0]?.reason, 'worship', '冷却已过，仍不能重开当前礼拜');
 
   clock.t += 1;
   assert.equal(room.move(a.id, target.x, target.z).events[0]?.a, 'move');
-  assert.equal(room.act(a.id, 'worship').reply[0]?.reason, 'cooldown');
   assert.equal(room.pub(a).dz, target.z);
+  assert.equal(room.act(a.id, 'worship').events.at(-1)?.a, 'worship');
+});
+
+test('三拜每一拜都可通过合法移动中断，拒绝的移动不改变礼拜；重连恢复权威状态', () => {
+  for (const elapsed of [1000, 7000, 13_000]) {
+    const { room, clock, tok } = setup();
+    const a = room.join(tok(1)).person;
+    const at = room.where(a.id), t0 = clock.t;
+    room.act(a.id, 'worship');
+    clock.t += elapsed;
+    room.disconnect(a.id);
+    assert.equal(room.join(tok(1)).resumed, true);
+    assert.deepEqual(room.pub(a).act, { a: 'worship', t0 });
+    assert.equal(room.move(a.id, 1000, 1000, true).reply[0]?.reason, 'blocked');
+    assert.deepEqual(room.pub(a).act, { a: 'worship', t0 });
+    const to = { x: at.x, z: at.z - 1 };
+    assert.deepEqual(room.move(a.id, to.x, to.z, true).events, [{ t: 'ev', a: 'move', id: a.id, ...to }]);
+    room.disconnect(a.id);
+    assert.equal(room.pub(room.join(tok(1)).person).act, undefined);
+    if (elapsed < ACTIONS.worship.cooldown) assert.equal(room.act(a.id, 'worship').reply[0]?.reason, 'cooldown');
+  }
 });
 
 test('旧存档（v1，没有位置和名字）也能读；坏位置放回山门内', () => {

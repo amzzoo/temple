@@ -99,7 +99,7 @@ export function startDemo(onMessage,{solo=false}={}) {
         me = r.person.id;
         emit(room.snapshot(me)); send(r.events);
       } else if (m.t === 'move' && me) {
-        const r = room.move(me, m.x, m.z);
+        const r = room.move(me, m.x, m.z, m.interruptWorship);
         r.reply.forEach(emit); send(r.events);
       } else if (m.t === 'do' && me) {
         const r = room.act(me, m.a, m);

@@ -49,11 +49,16 @@ test('V33 动作使用确认的开始时间和规则时长，起身从确认的�
   assert.equal(vatClip({riseAt:500,sitting:true},750,false)[0],CLIPS.sit[0]);
 });
 
-test('动作选段：礼拜照服务器的 t0 播一次（后进来的人从对的进度开始），静坐、行走、待机循环；相位固定', () => {
+test('动作选段：从服务器 t0 播完整三拜，晚加入也使用同一 V34 帧；静坐、行走、待机循环', () => {
   const dur = ACTIONS.worship.dur, p = { anim: { type: 'worship', t0: 1000, dur } };
-  assert.deepEqual(vatClip(p, 1000, false), [CLIPS.worship[0], CLIPS.worship[1], 0]);
-  const mid = vatClip(p, 1000 + dur / 2, false);
-  assert.equal(mid[0], CLIPS.worship[0]); assert.ok(Math.abs(mid[2] - CLIPS.worship[1] / 2) < 1e-9);
+  const [first, frames, bowMs] = CLIPS.worshipV34;
+  assert.equal(dur, 18000);
+  assert.equal(bowMs, 6000);
+  for (const at of [1000, 7000, 13000]) {
+    assert.deepEqual(vatClip(p, at, false), [first, frames, 0]);
+    assert.deepEqual(vatClip(p, at + 3000, false), [first, frames, frames / 2]);
+    assert.ok(vatClip(p, at + 5999, false)[2] > frames - 1);
+  }
   assert.equal(vatClip(p, 1000 + dur, false)[0], CLIPS.idle[0], '播完就回到待机');
   assert.equal(vatClip({ sitting: true }, 5, true)[0], CLIPS.sit[0], '静坐优先');
   assert.equal(vatClip({}, 5, true)[0], CLIPS.walk[0]);

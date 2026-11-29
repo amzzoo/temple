@@ -1,13 +1,13 @@
 // 完整寺院的人物渲染测试。数据只交给渲染器，始终独立于 Room 和 S.people。
 import {walkable,clearPath} from '../shared/room.js';
-import {WALK_SPEED} from '../shared/rules.js';
+import {ACTIONS,WALK_SPEED} from '../shared/rules.js';
 import {bounds,seeded} from './effects-config.js';
-import {CLIPS,vatClip} from './monk-vat.js';
+import {vatClip} from './monk-vat.js';
 
 export const TEST_COUNTS=Object.freeze([0,100,500,1000,3000,10000]);
 export const TEST_SEED=168;
-const ACTIONS=['idle','walk','sit','worship'];
-const WORSHIP_CYCLE=11000;
+const TEST_ACTIONS=['idle','walk','sit','worship'];
+const WORSHIP_CYCLE=ACTIONS.worship.dur+6000;
 
 export function createTestActors(world,count) {
   if(!TEST_COUNTS.includes(count))throw new RangeError('Invalid render test count');
@@ -26,7 +26,7 @@ export function createTestActors(world,count) {
   }
   return Array.from({length:count},(_,i)=>{
     const start=point(areas[i%areas.length]);
-    const action=ACTIONS[i%ACTIONS.length],yaw=random()*2*Math.PI,phase=random();
+    const action=TEST_ACTIONS[i%TEST_ACTIONS.length],yaw=random()*2*Math.PI,phase=random();
     let end=start,legMs=0,walkYaw=yaw;
     if(action==='walk'){
       for(let j=0;j<8;j++){
@@ -48,7 +48,7 @@ export function sampleTestActor(actor,elapsed) {
     if(cycle>1)actor.heading+=Math.PI;
   }
   actor.clip=vatClip(action==='worship'?{
-    anim:{type:'worship',dur:CLIPS.worship[2],t0:elapsed-(elapsed+phase*WORSHIP_CYCLE)%WORSHIP_CYCLE},
+    anim:{type:'worship',dur:ACTIONS.worship.dur,t0:elapsed-(elapsed+phase*WORSHIP_CYCLE)%WORSHIP_CYCLE},
   }:{sitting:action==='sit'},elapsed,legMs>0,phase);
   return actor;
 }

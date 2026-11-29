@@ -162,6 +162,11 @@ test('走动中礼拜时，双方先收到停止位置再收到礼拜', async ()
     a.send({ t: 'move', ...target });
     const rejected = await a.next((m) => m.t === 'no' && m.a === 'move');
     assert.equal(rejected.reason, 'worship');
+    a.send({ t: 'move', interruptWorship: true, x: 1000, z: 1000 });
+    assert.equal((await a.next((m) => m.t === 'no' && m.reason === 'blocked')).a, 'move');
+    const resume = { x: target.x, z: target.z - 1 };
+    a.send({ t: 'move', ...resume, interruptWorship: true });
+    for (const c of [a, b]) assert.deepEqual(await c.next((m) => move(m) && m.z === resume.z), { t: 'ev', a: 'move', id: sa.you, ...resume });
   } finally {
     a.ws.close(); b.ws.close();
   }
