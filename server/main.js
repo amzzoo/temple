@@ -361,14 +361,17 @@ export function start(opts = {}) {
   }
   // 全寺人数：变了才发给所有人，最多每 count.ms 一次（#72 第二十八次：5,000 人一起入寺时每进来一个人就发一次，
   // 每秒 23 万条、占下行七成；同一个合并周期里只有最后一条有用）。来不及发的，到时间发最新的，人数最多晚 count.ms
-  let lastCount = -1, lastCountAt = 0, countTimer = null;
+  // countStale：有人从快照拿到的人数和上一次广播的不一样（节流的那一段里进来的人）。这时就算人数又回到上一次广播的值，
+  // 也要再发一次，不然他会一直看到快照里的那个数字（#258 Codex：1 → 2 → 1，中间进来的人一直显示 2）
+  let lastCount = -1, lastCountAt = 0, countTimer = null, countStale = false;
   function sendCount() {
     if (countTimer) return; // 已经排好了，到时候发最新的
     const wait = lastCountAt + cfg['count.ms'] - Date.now();
     if (wait > 0) { countTimer = setTimeout(() => { countTimer = null; sendCount(); }, wait); return; }
-    const n = room.presentCount(); if (n === lastCount) return;
-    lastCount = n; lastCountAt = Date.now(); toAll(record({ t: 'count', n }), 'count');
+    const n = room.presentCount(); if (n === lastCount && !countStale) return;
+    lastCount = n; lastCountAt = Date.now(); countStale = false; toAll(record({ t: 'count', n }), 'count');
   }
+  const snapCount = (n) => { if (n !== lastCount) { countStale = true; sendCount(); } }; // 送了快照以后叫：快照里的人数比广播的新
 
   // 名单外两层（#137）：这段时间走动过的人，每 farMs / distMs 把最新的目的地发给看得到他的远处观看者（一笔记录大家共用）
   const outerMoved = [null, new Set(), new Set()];
@@ -508,6 +511,7 @@ export function start(opts = {}) {
     const snap = room.snapshot(null, new Set(watchList.keys())), now = Date.now(), pos = qIndex(c) + 1;
     for (const p of snap.people) p.l = 1;
     c.wpos = pos;
+    snapCount(snap.count);
     send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(c, pos, now), t: 'snapshot', cfg: toBrowser, rc: interest.counts, crowd: crowdFull() }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
   }
   function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
@@ -652,6 +656,7 @@ export function start(opts = {}) {
     interest.place(me, room.where(me, room.now()), r.person.online); interest.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
     const seen = interest.everyone(me), snap = room.snapshot(me, seen);
     for (const p of snap.people) { const l = seen.get(p.id); if (l) p.l = l; } // 名单外两层的人带层（#137）
+    snapCount(snap.count);
     send(c, { ...snap, cfg: toBrowser, rc: interest.counts, crowd: crowdFull() }); // crowd：远处人群（#116）；rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
     broadcast(r.events);
     // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
