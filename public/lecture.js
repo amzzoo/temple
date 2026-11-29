@@ -1,7 +1,7 @@
 // 讲堂媒体：用户点击后跟上服务器时钟的公共进度，不显示普通播放器控制条。
 import { normalizeProgram, playingAt, captionAt } from './shared/lectures.js';
 
-export function createLecturePlayer({ root, media, t, now, config, connected, entered, muted, volume, onFrame, fetchProgram = () => fetch('/lectures.json', {cache:'no-store'}) }) {
+export function createLecturePlayer({ root, media, t, now, config, connected, entered, muted, volume, onFrame, fetchProgram = () => fetch(new URL('lectures.json', import.meta.url), {cache:'no-store'}) }) {
   const title=root.querySelector('[data-lecture="title"]'), status=root.querySelector('[data-lecture="status"]');
   const credit=root.querySelector('[data-lecture="credit"]'), caption=root.querySelector('[data-lecture="caption"]'), button=root.querySelector('button');
   let program=null, loadFailed=false, wanted=false, failed=false, pending=false, generation=0, source=null, cycle=null, frame={state:'empty'}, disposed=false;
