@@ -1,0 +1,66 @@
+name: Frontend sync
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-sync
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    # Enable only after public main review protection, source rights and
+    # private test/deployment isolation have been checked by the maintainer.
+    if: vars.FRONT_SYNC_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    # Deliberately NOT the persistent test/deployment runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Plan approved public main
+        id: plan
+        run: |
+          node scripts/sync-front.mjs --main > "$RUNNER_TEMP/front-plan.json"
+          cat "$RUNNER_TEMP/front-plan.json"
+          echo "source=$(jq -er .source "$RUNNER_TEMP/front-plan.json")" >> "$GITHUB_OUTPUT"
+          echo "needed=$(jq -r .needed "$RUNNER_TEMP/front-plan.json")" >> "$GITHUB_OUTPUT"
+      - name: Propose private sync PR
+        if: steps.plan.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FRONT_SYNC_TOKEN }}
+          SOURCE: ${{ steps.plan.outputs.source }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          test -n "$GH_TOKEN"
+          branch="sync/front-$SOURCE"
+          if gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number // empty' | grep -q .; then
+            echo 'Sync PR already open'; exit 0
+          fi
+          # Do not overwrite or revive an existing branch.
+          gh auth setup-git
+          if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+            echo 'Existing sync branch requires review'; exit 1
+          else
+            code=$?; test "$code" = 2
+          fi
+          git switch -c "$branch"
+          node scripts/sync-front.mjs --source "$SOURCE" --apply
+          git add -u
+          git diff --cached --quiet && exit 0
+          git config user.name 'Temple frontend sync'
+          git config user.email 'frontend-sync@users.noreply.github.com'
+          git commit -m "【同步】temple-front $SOURCE"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "【同步】前端 $SOURCE" --body "Refs #301. Approved public main SHA: $SOURCE. Exact allowlisted increments; normal private CI and approval required. No automatic bypass of review."
