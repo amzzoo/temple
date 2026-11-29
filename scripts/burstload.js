@@ -11,7 +11,7 @@
 //        --shard i/n  --start-at <毫秒>  --base 0（token、IP 的起点，同一批不同组要分开）  --warm 60000  --burst-at <毫秒>  --insecure  --snap-ms 15000
 // 结束印一行 RESULT {...}（JSON）：实际发出的时间范围（实际速率）、成功数、延迟 p50 / p95 / p99 / max、失败分类、逾时、排队、座位一致、
 // 真的浏览器会不会自己重连（wouldRetry：有一段超过 --snap-ms 没听到服务器，入寺、重连两种模式才有）。
-// 退出码：检查没过 2；否则 0（0 只表示跑完，不表示通过验收）。
+// 退出码：检查没过 2；服务器回 bye:version（PROTOCOL 不一样）3；否则 0（0 只表示跑完，不表示通过验收）。
 import net from 'node:net';
 import tls from 'node:tls';
 import { WebSocket } from 'ws';
@@ -81,7 +81,7 @@ function one(i, kind, { keep = false, seat = null } = {}) {
     ws.on('message', (data, bin) => {
       for (const m of decode(data, bin)) {
         if (m.t === 'queue') { hear(); if (!queued) { queued = true; R.queued++; } R.queueMax = Math.max(R.queueMax, m.pos | 0); }
-        else if (m.t === 'bye') { bump(R.byes, m.reason); settle(); } // 服务器说话了（满了、繁忙…）：浏览器照 bye 处理，不是等不到快照
+        else if (m.t === 'bye') { if (m.reason === 'version') { console.error(`!! 服务器回 bye:version：服务器和压测程序的 PROTOCOL 不一样（压测程序是 ${PROTOCOL}），停止`); process.exit(3); } bump(R.byes, m.reason); settle(); } // 服务器说话了（满了、繁忙…）：浏览器照 bye 处理，不是等不到快照
         else if (m.t === 'snapshot' && !m.watch && !done) {
           clearTimeout(timer); ok(); settle();
           const me = m.people.find((p) => p.id === m.you);
