@@ -1,7 +1,8 @@
 import {buildGeometryJob} from './temple.js';
 import {geometryKey,packGeometry,unpackGeometry} from './geometry-data.js';
 
-const archive=fetch('/scene-data/manifest.json',{cache:'no-cache'})
+const archiveRoot=new URL('../scene-data/',import.meta.url); // 相对这个模块（#301）
+const archive=fetch(new URL('manifest.json',archiveRoot),{cache:'no-cache'})
   .then(response=>response.ok?response.json():null).catch(()=>null);
 let cache;
 function openCache(){
@@ -54,7 +55,7 @@ async function saveCache(key,buffer){
 async function staticGeometry(hash){
   if(typeof DecompressionStream==='undefined'||!/^[0-9a-f]{64}$/.test(hash))return null;
   try{
-    const response=await fetch('/scene-data/'+hash+'.bin');
+    const response=await fetch(new URL(hash+'.bin',archiveRoot));
     if(!response.ok||!response.body)return null;
     const buffer=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     unpackGeometry(buffer);

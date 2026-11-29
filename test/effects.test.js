@@ -47,6 +47,7 @@ test('材质过滤默认 4×，受设备限制，关闭回到 1× 并保留贴�
  surfaces.dispose();
 });
 test('图片模式复用本地贴图，缺图回落，关掉后释放已载入和迟到的贴图',async()=>{
+ const tex=(n)=>new URL(`../public/textures/${n}.webp`,import.meta.url).href; // 贴图网址相对模块（#301）
  const requests=new Map();
  const progress=[];
  const surfaces=createSurfaces(8,url=>new Promise((resolve,reject)=>requests.set(url,{resolve,reject})),p=>progress.push(p));
@@ -63,9 +64,9 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  let released=0;
  photo.addEventListener('dispose',()=>released++);
  late.addEventListener('dispose',()=>released++);
- requests.get('/textures/brick-color.webp').resolve(photo);
- requests.get('/textures/brick-normal.webp').reject(Error('missing image'));
- requests.get('/textures/brick-rough.webp').resolve(rough);
+ requests.get(tex('brick-color')).resolve(photo);
+ requests.get(tex('brick-normal')).reject(Error('missing image'));
+ requests.get(tex('brick-rough')).resolve(rough);
  await settle();
  assert.equal(brick.map,photo);
  assert.deepEqual(progress.at(-1),{done:3,failed:1,missing:['brick-normal.webp']});
@@ -83,10 +84,10 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  assert.equal(brick.map,fallbackMap);
  assert.deepEqual(progress.at(-1),{done:0,failed:0});
  assert.equal(released,1);
- requests.get('/textures/stone-color.webp').resolve(late);
- requests.get('/textures/stone-normal.webp').reject(Error('missing image'));
- requests.get('/textures/stone-ao.webp').reject(Error('missing image'));
- requests.get('/textures/stone-rough.webp').reject(Error('missing image'));
+ requests.get(tex('stone-color')).resolve(late);
+ requests.get(tex('stone-normal')).reject(Error('missing image'));
+ requests.get(tex('stone-ao')).reject(Error('missing image'));
+ requests.get(tex('stone-rough')).reject(Error('missing image'));
  await settle();
  assert.equal(released,2);
  assert.equal(stone.map,null);

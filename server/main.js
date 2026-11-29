@@ -23,7 +23,7 @@ import { createOutbox } from './outbox.js';
 import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
 import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
-import { PHOTO_MAPS, photoPath } from '../public/scene3d/photo-textures.js';
+import { PHOTO_MAPS, photoFile } from '../public/scene3d/photo-textures.js';
 import { loadGeometryArchive, digest } from './geometry-archive.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -92,8 +92,8 @@ const ROUTES = {
   '/scene3d/clouds.js': 'public/scene3d/clouds.js',
   '/scene3d/pbr-distance.js': 'public/scene3d/pbr-distance.js',
   ...Object.fromEntries(Object.entries(PHOTO_MAPS).flatMap(([kind,maps]) => maps.map(map => {
-    const url = photoPath(kind,map);
-    return [url,`public${url}`];
+    const f = photoFile(kind,map);
+    return ['/' + f, 'public/' + f];
   }))),
   '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
   '/scene3d/terrain.js': 'public/scene3d/terrain.js',

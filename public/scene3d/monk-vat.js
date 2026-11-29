@@ -12,7 +12,9 @@ export const VAT = Object.freeze({ width: 1024, rows: 3*clips.reduce((n,c)=>n+c.
 // [起始帧, 帧数, 一圈多少毫秒]
 export const CLIPS=Object.freeze(Object.fromEntries(clips.map(c=>[c.name,[c.start,c.frames,c.ms]])));
 const bodyActions=new Set(clips.filter(c=>c.oneShot&&c.name!=='rise').map(c=>c.name));
-export const FILES = Object.freeze({ vat: '/models/monk-vat.bin', uv: '/models/monk-uv.bin', index: '/models/monk-index.bin', color: '/models/monk-color.jpg' });
+// 相对这个模块（#301）：网站根目录和 GitHub Pages 的子路径都对
+const modelURL = (name) => new URL('../models/' + name, import.meta.url).href;
+export const FILES = Object.freeze({ vat: modelURL('monk-vat.bin'), uv: modelURL('monk-uv.bin'), index: modelURL('monk-index.bin'), color: modelURL('monk-color.jpg') });
 export const BYTES = Object.freeze({ vat: VAT.width * VAT.rows * 8, uv: VAT.verts * 8, index: VAT.tris * 6 });
 
 // 每个人这一刻用哪一段、在第几帧（纯函数，测试直接用）。回传 [起始帧, 帧数, 帧的位置 0..帧数)
