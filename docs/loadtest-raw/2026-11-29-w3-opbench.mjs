@@ -1,4 +1,4 @@
-// #282：运营统计本身的耗时（微基准）：每个 10 秒窗口一次 activity() + window()，满 opstats.ms 时 aggregate + JSON + 写一行
+// #282：运营统计本身的 CPU（微基准，#294 Codex 改过：写档也算在里面、量 CPU 时间不是经过的时间）：每个 10 秒窗口一次 activity() + window()，满 opstats.ms 时 aggregate + JSON + 写一行
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const R = process.argv[2]; const { activity, createOpStats } = await import(R + '/server/opstats.js');
 const acts = ['worship', 'bow', 'gassho', 'bell', 'beads'];
@@ -14,11 +14,20 @@ for (const n of [1000, 2000, 5000, 10000]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opb-')); let t = Date.parse('2026-11-29T00:00:00Z');
   const s = createOpStats({ dir, ms: 60000, source: 'loadtest', now: () => t, meta: () => ({ sha: 'x', cfgRev: 'y', seats: 1000, machine: {} }),
     sample: () => ({ ...activity(room, 1e9), connections: n, watchers: 0, queue: 0, leases: 0, regions: { hall: 100, lecture1: 20 }, aoi: 'worker', memMB: { rss: 1, heap: 1 } }) });
-  // 每个窗口（不写）与写的那个窗口分开量
-  let wNo = 0, wYes = 0, reps = 300;
-  for (let i = 0; i < reps; i++) { const t0 = process.hrtime.bigint(); t += 10000; s.window(win(), t - 10000, t); const d = Number(process.hrtime.bigint() - t0) / 1e6; if ((i + 1) % 6 === 0) wYes += d; else wNo += d; }
-  await s.flushed(); s.stopSync();
+  // 每个窗口（不写）与写的那个窗口分开量；写的那个窗口等这一行真的写完（appendFile 在背景，#294 Codex），
+  // 时间用 process.cpuUsage()（这个进程所有线程的 CPU，含 libuv 写档的线程），不是经过的时间
+  const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+  let wNo = 0, wYes = 0, reps = 300; const c0 = cpu(), w0 = Date.now();
+  for (let i = 0; i < reps; i++) {
+    const write = (i + 1) % 6 === 0, a0 = cpu(); t += 10000; s.window(win(), t - 10000, t);
+    if (write) await s.flushed();
+    const d = cpu() - a0; if (write) wYes += d; else wNo += d;
+  }
+  const total = cpu() - c0, wall = Date.now() - w0, minutes = reps / 6;
+  s.stopSync();
+  const st = s.status(10000);
   const line = fs.readFileSync(fs.readdirSync(dir).map((f) => path.join(dir, f)).find((f) => f.endsWith('.jsonl')), 'utf8').split('\n')[0];
-  console.log(JSON.stringify({ n, activityMs: +a.toFixed(3), windowMs: +(wNo / (reps * 5 / 6)).toFixed(3), writeWindowMs: +(wYes / (reps / 6)).toFixed(3), lineBytes: line.length, perMinMs: +((wNo / (reps * 5 / 6)) * 5 + wYes / (reps / 6)).toFixed(2) }));
+  console.log(JSON.stringify({ n, activityMs: +a.toFixed(3), records: st.records, failures: st.failures, cpuPerWindowMs: +(wNo / (reps * 5 / 6)).toFixed(3), cpuWriteWindowMs: +(wYes / (reps / 6)).toFixed(3),
+    cpuPerMinMs: +(total / minutes).toFixed(2), corePct: +((100 * total / minutes) / 60000).toFixed(4), wallPerMinMs: +(wall / minutes).toFixed(2), lineBytes: line.length }));
   fs.rmSync(dir, { recursive: true });
 }
