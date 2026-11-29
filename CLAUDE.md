@@ -1,6 +1,6 @@
 # 静山寺 · 给 Claude Code 的工作说明
 
-一座线上山寺：访客看到同一座寺、看得到彼此，可以上香、敲钟、礼拜、拨念珠、点灯、静坐、互相鞠躬，不能聊天。画面随访客当地时间变化，界面有 7 种语言。单台 AWS Lightsail（US$7 方案：1 GB、2 TB 流量，新加坡），网址 https://jingshan.org。同时在寺最多人数是后台设定 `seats`（默认 1,000，#73；上线前照机器调）。
+一座线上山寺：访客看到同一座寺、看得到彼此，可以上香、敲钟、礼拜、点灯、静坐、互相鞠躬，不能聊天。画面随访客当地时间变化，界面有 7 种语言。单台 AWS Lightsail（US$7 方案：1 GB、2 TB 流量，新加坡），网址 https://jingshan.org。同时在寺最多人数是后台设定 `seats`（默认 1,000，#73；上线前照机器调）。
 
 **现在还没上线**：jingshan.org 是开发用的机器，不是运营机器，没有访客，谁看到半成品都无所谓；压测、重启、短时间变慢都可以直接做。
 "上线"只指正式开放给访客（Q 版人物做完后由维护者宣布）；加进 main 后自动更新服务器叫"部署"，不叫上线。
@@ -111,7 +111,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
 - 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
-- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`ack{a:'beads', n}`、`total{beads}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
+- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
 - 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
   收到 `queue{pos}`（第几位，1 = 下一个）：位置变了才发、每秒最多一次，没变也每 5 秒发一次（浏览器收到就重新计 15 秒的快照计时，不重连）。断线重连的人一样排队。
   排队的人还没入寺：不算人数、画面上不画别人、按钮变暗，横幅显示"山门外人多，请稍候（排在第 N 位）"。`/health` 的 `queue` 是排队人数。
@@ -125,7 +125,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   轮到了没来就排到最后、请下一位；断线就不排了；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。`/health` 的 `watchers` 是观礼人数。
 - 普通观礼（#200 第 4 部分，#116 维护者决定 B，PROTOCOL 21）：实时观礼（WebSocket）已经有后台设定 `watch.max`（默认 2,000）人，观礼的 `hello` 回 `bye:watchfull`，
   浏览器改拿 `GET /watch.json`：服务器每 `watch.httpMs`（5 秒）只做一份、大家同一份（JSON + gzip、ETag；Nginx 再 `proxy_cache` 一秒，进 Node 的每秒约一个，#200 第 4 步），
-  内容是 `{v, t, seq, every, count, seats, free, wait, live, rc, crowd, beads, offerings, cfg, people}`：`people` 和实时观礼一样（山门附近真实的人，只有位置和状态），`live` 是实时观礼还有几个空位；
+  内容是 `{v, t, seq, every, count, seats, free, wait, live, rc, crowd, offerings, cfg, people}`：`people` 和实时观礼一样（山门附近真实的人，只有位置和状态），`live` 是实时观礼还有几个空位；
   没有任何个人的东西（token、自己是谁、候补位置）。浏览器照 `every` 加减 20% 错峰去拿，拿不到加倍退避（最长 60 秒），**不会自己改回去连 WebSocket**；分页在背景时不拿。
   横幅如实说"每 N 秒更新、M 秒前的画面"；超过 3 个周期没有新的就说"更新暂停"、不画别人。`live > 0` 时给"改看实时"按钮，访客自己按。
 - 普通观礼的候补（#200 第 4 部分第 3 步）：`POST /watch/lease`（body `{}` 新拿，`{id}` 续）回 `{id, pos, wait, next, hold?}`（`Cache-Control: no-store`，个人的，不进共享画面）。
@@ -175,7 +175,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 2. `shared/room.js` 不用改：它按 `kind` 通用处理。
 3. `public/scene3d/temple.js` 的 `MODELS` 加一个画花台的函数（键和 `WORLD.blocks` 一样）。点一下就会去做 `near` 是它的那个动作，不用另外接。
 4. `public/i18n.js` 每种语言加 `a_flower`、`mine_flower`、`full_flower` 等词条，以及斜杠别名 `sl_flower`（例如 `'供花|花'`，同一种语言里不能和别的命令重复）。`npm test` 会检查有没有漏。
-5. `public/app.js` 的 `Act` 加一行。底栏已经有 6 个按钮，新的供奉建议放进"供奉"面板，或者只能点场景里的物件。
+5. `public/app.js` 的 `Act` 加一行。底栏已经有 5 个按钮（念珠在 #211 取消了，PROTOCOL 22），新的供奉建议放进"供奉"面板，或者只能点场景里的物件。
 
 ## 常用命令
 
