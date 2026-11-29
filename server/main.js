@@ -234,7 +234,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leases.size, seats, loadtest: LOADTEST, beads: room.beads, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leases.size, seats, loadtest: LOADTEST, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -277,7 +277,7 @@ export function start(opts = {}) {
     }
   };
   // ---------- 兴趣范围：每人只收到最近 NEAR_K 人的移动、状态和个人动作 ----------
-  // 钟声、供奉物（大家都看得到的东西）、念珠总数、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
+  // 钟声、供奉物（大家都看得到的东西）、人数照常发给所有人。以某人为对象的事件（鞠躬）一定送到那个人。
   // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
   const NEAR_SLICES = 5; let nextSlot = 0;
   const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
@@ -517,7 +517,7 @@ export function start(opts = {}) {
     const t = room.now(), at = Date.now();
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
     const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), seats: room.seats, free: freeSeats(), wait: watchQ.length,
-      rc: interest.counts, crowd: crowdFull(), beads: room.beads, offerings: room.offerings, cfg: toBrowser,
+      rc: interest.counts, crowd: crowdFull(), offerings: room.offerings, cfg: toBrowser,
       live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
     shared = { json, gz, etag: `"w${sharedSeq}-${t}"`, at };

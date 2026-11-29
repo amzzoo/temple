@@ -81,7 +81,6 @@ export function startDemo(onMessage,{solo=false}={}) {
     if (idle && R() < 0.02) send(room.act(id, 'gassho').events);
     if (idle && R() < 0.015) send(room.act(id, 'muyu').events);
     if (idle && R() < 0.03) send(room.setState(id, { sitting: !sitting }).events);
-    if (R() < 0.3) room.act(id, 'beads', { n: 1 + ((R() * 8) | 0) });
     // 鞠躬也要先走到对方旁边（服务器检查 4 米）
     const bowAfterWalk = (from, to, then) => botGo(from, approachPerson(room.where(to), room.where(from)), () => { const r = room.act(from, 'bow', { to }); send(r.events); if (r.events.length) then?.(); });
     if (idle && R() < 0.02) {

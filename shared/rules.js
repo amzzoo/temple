@@ -5,7 +5,7 @@ import { buildWorld } from './world.js';
 
 // 发送队列（server/outbox.js）：别人的事件最多晚这么久才发出（每个连接每这么久最多写一次）；后台设定 flush.ms（#72）
 export const FLUSH_MS = 100;
-export const PROTOCOL = 21;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
+export const PROTOCOL = 22;         // 协议版本：前后端不一致时，服务器会请旧页面刷新
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -36,7 +36,6 @@ export const NAME_NOUN = 32;
 // 三类动作：
 //   offering 供奉物：占一个位置、有寿命（香、灯，以后的花、水、果）
 //   gesture  动作：瞬时、没有状态（钟、礼拜、鞠躬、合掌、木鱼）
-//   counter  计数：累加（念珠）
 // near: 要站在 WORLD.objects 里这个物件旁边才能做（服务器检查距离）
 // reach: 有目标的动作（鞠躬），离目标几米内才能做（服务器检查距离，加 REACH_SLACK 容差）
 // dur:  这个人做这个动作的动画有多长（毫秒）。这段时间内，快照和 join 里的人会带上 act{a, t0, to?}，
@@ -52,7 +51,6 @@ export const ACTIONS = {
   gassho:  { kind: 'gesture',  cooldown: 3_000, dur: 2_500, ui: { icon: 'gassho', key: '4', slash: ['gassho', 'palms'] } },   // 合掌
   muyu:    { kind: 'gesture',  cooldown: 5_000, dur: 4_000, ui: { icon: 'muyu', key: '5', slash: ['muyu', 'woodenfish'] } }, // 敲木鱼（一次是一小段）
   bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000, reach: 4, dur: 1_900, ui: { icon: 'bow', key: '6', slash: ['bow'] } }, // reach：离对方几米内才能鞠躬
-  beads:   { kind: 'counter',  maxPerSec: 8, burst: 80, ui: { icon: 'beads', key: '7', slash: ['beads'] } },
   lamp:    { kind: 'offering', cooldown: 60_000, ttl: 60 * 60_000, slots: 60, perPerson: 1, near: 'lampstand', dur: 2_500, ui: { icon: 'lamp', key: '8', slash: ['lamp', 'light'] } },
 };
 // 静坐是"状态"（state.sitting），不是动作，但也要有快捷键和斜杠命令

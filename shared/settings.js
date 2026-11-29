@@ -10,7 +10,7 @@ import { COURTS } from './world.js';
 // 维护者决定（#43）：不设人为的上限，只做基本检查（是数字、整数、大于 0 或至少 0、设定之间的关系），配置时自己小心。
 // min：最小值；above: true 表示要"大于" min（不能等于）。冷却可以是 0（不用等）。
 const row = (key, type, def, min, label, extra = {}) => ({ key, type, def, min, label, ...extra });
-const NAME = { incense: '上香', bell: '敲钟', worship: '礼拜', gassho: '合掌', muyu: '木鱼', bow: '鞠躬', beads: '念珠', lamp: '点灯' }; // 后台页显示用
+const NAME = { incense: '上香', bell: '敲钟', worship: '礼拜', gassho: '合掌', muyu: '木鱼', bow: '鞠躬', lamp: '点灯' }; // 后台页显示用
 
 export const SETTINGS = [
   // ---------- 人数 ----------
