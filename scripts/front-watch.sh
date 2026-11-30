@@ -12,7 +12,8 @@ while :; do
   sha=$(timeout 20 git ls-remote https://github.com/amzzoo/temple-front.git refs/heads/main 2>/dev/null | cut -f1)
   if [ -z "$sha" ]; then fail "拿不到公开 main 的 SHA"; continue; fi
   if [ "$sha" != "$last" ]; then
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST -H "Authorization: Bearer $(cat "$TOKEN_FILE")" -H "Accept: application/vnd.github+json" "$API" -d '{"ref":"main"}')
+    # token 经标准输入交给 curl（-K -），不出现在进程参数里（#309 Codex）；printf 是 shell 内建的
+    code=$(printf 'header = "Authorization: Bearer %s"\n' "$(<"$TOKEN_FILE")" | curl -s -K - -o /dev/null -w '%{http_code}' --max-time 20 -X POST -H "Accept: application/vnd.github+json" "$API" -d '{"ref":"main"}')
     if [ "$code" != 204 ]; then fail "触发失败（HTTP $code）"; continue; fi
     log "公开 main ${sha:0:7}：已触发 Front sync"; last=$sha; echo "$sha" > "$STATE"
   fi

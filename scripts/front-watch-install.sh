@@ -5,11 +5,17 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 id frontwatch >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin frontwatch
-read -rs -p "Actions token: " TOK; echo
-[ -n "$TOK" ] || { echo "没有输入 token"; exit 1; }
 install -d -o root -g frontwatch -m 750 /etc/temple-front-watch
-install -o frontwatch -g frontwatch -m 600 /dev/null /etc/temple-front-watch/token
-printf '%s' "$TOK" > /etc/temple-front-watch/token; unset TOK
+read -rs -p "Actions token（已经装过、直接按 Enter 就沿用原来的）: " TOK; echo
+if [ -n "$TOK" ]; then
+  install -o frontwatch -g frontwatch -m 600 /dev/null /etc/temple-front-watch/token
+  printf '%s' "$TOK" > /etc/temple-front-watch/token
+elif [ ! -s /etc/temple-front-watch/token ]; then echo "没有输入 token"; exit 1; fi
+unset TOK
+chown frontwatch:frontwatch /etc/temple-front-watch/token; chmod 600 /etc/temple-front-watch/token
+# 启用前只检查读不读得到，不打印内容；CI 帐户读得到就停下（#309 Codex）
+if id ghrunner >/dev/null 2>&1 && sudo -u ghrunner test -r /etc/temple-front-watch/token; then echo "ghrunner 读得到 token，停下"; exit 1; fi
+echo "ghrunner 读不到 token：好"
 install -d -o frontwatch -g frontwatch -m 700 /var/lib/temple-front-watch
 install -o root -g root -m 755 front-watch.sh /usr/local/bin/temple-front-watch
 cat > /etc/systemd/system/temple-front-watch.service <<'UNIT'
@@ -33,8 +39,7 @@ PrivateTmp=yes
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable --now temple-front-watch
+systemctl enable temple-front-watch
+systemctl restart temple-front-watch
 sleep 3; systemctl --no-pager status temple-front-watch | head -5; journalctl -u temple-front-watch -n 3 --no-pager
-echo "== ghrunner 读不读得到 token（应该显示 Permission denied）："
-sudo -u ghrunner cat /etc/temple-front-watch/token 2>&1 | head -1 || true
 echo "完成"
