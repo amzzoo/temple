@@ -484,7 +484,9 @@ export class Interest {
 
   // 在这里算的（hello）：副本照这个结果（名单、pin、名单外两层和它们下次重算的时间）
   // worker 重开（#139 后台改了兴趣范围）：新的副本是空的，把主线程现在的位置和每个人的三层名单整份送过去
+  // 整群跳过的记号（#320）全部清掉：之后每个人照原来的路重算（主线程这时有 ops，本来就不跳过；新的副本是空的，replay 的 r 也会清）
   resyncOps() {
+    this.gt.clear();
     if (!this.ops) return;
     for (const [id, o] of this.prev || []) this.ops.push(['m', id, o[0], o[1]]);
     for (const v of this.sets.keys()) this._logR(v);

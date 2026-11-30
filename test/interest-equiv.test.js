@@ -55,7 +55,7 @@ function run(kind, seed, { N = 150, batches = 200, reverse = true, ops = false }
     else if (kind === 'door') add(i < 4 ? 'door' : q < 0.6 ? 'hall' : q < 0.8 ? 'lecture' : 'walk');
     else add(q < 0.6 ? 'hall' : q < 0.8 ? 'lecture' : q < 0.9 ? 'walk' : 'stand'); // regions、events
   }
-  const A = new Ref(opts({ reverse })), B = new Interest(opts({ reverse }));
+  let A = new Ref(opts({ reverse })), B = new Interest(opts({ reverse }));
   if (ops) { A.ops = []; B.ops = []; }
   const viewing = new Set(pos.keys());
   let now = 1_000_000;
@@ -82,7 +82,15 @@ function run(kind, seed, { N = 150, batches = 200, reverse = true, ops = false }
       // 新来的人（hello）
       if (t % 13 === 6) { const v = add(r() < 0.5 ? 'hall' : 'walk'); viewing.add(v); both((it) => { it.place(v, { ...pos.get(v) }); return it.update([v], now); }, `join ${v}`); }
       // 后台改兴趣范围
-      if (t === 120) { const o = opts({ k: 40, exit: 50, max: 60, far: 100 }); A.configure(o); B.configure(o); }
+      if (t === 120) { const o = opts({ k: 40, exit: 50, max: 60, far: 100 }); A.configure(o); B.configure(o); assert.equal(B.gt.size, 0, '后台改兴趣范围以后跳过的记号全部清掉'); }
+      // worker 重开（aoi.js 的 onRestart → resyncOps）：新的副本是空的，照主线程整份送过去的位置和名单接着算；之后换成比对两份新的副本
+      if (t === 160) {
+        const take = (it) => { const keep = it.ops; it.ops = []; it.resyncOps(); const o = it.ops; it.ops = keep; return o; };
+        const oa = take(A), ob = take(B); assert.equal(B.gt.size, 0, '主线程 resyncOps 以后跳过的记号全部清掉'); assert.deepEqual(ob, oa, `${kind} 种子 ${seed}：resyncOps 送的整份`);
+        const o = opts({ k: 40, exit: 50, max: 60, far: 100, reverse: false });
+        const A2 = new Ref(o), B2 = new Interest(o); A2.replay(oa); B2.replay(ob); A = A2; B = B2;
+        both(state, `第 ${t} 批 worker 重开以后的状态`);
+      }
       // 离寺、hello 之后、下一次 index 之前就重算别人（正式的 main.js 不会这样，照样要一样）
       if (t % 7 === 3 || t % 13 === 6) { const early = [...viewing].filter((_, i) => i % 5 === (t + 2) % 5); both((it) => it.update(early, now), `第 ${t} 批 index 之前的 update`); }
     }
