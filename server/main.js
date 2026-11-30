@@ -208,7 +208,7 @@ export function start(opts = {}) {
   const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
   const queue = []; // 排队的连接（已经送了 hello），按到的顺序
   let qNew = 0; // 其中新来的访客（没有座位、不是轮到的观礼者）：进来都要一个空位
-  const unqueue = (c) => { c.queued = false; if (c.qNew) { c.qNew = false; qNew--; } };
+  const unqueue = (c) => { c.queued = false; if (c.qNew) { c.qNew = false; qNew--; } if (c.held) { c.held = false; room.release(c.token); } }; // 不排了：回来的人重新算宽限期（#327）
   const GRID_CELL = NEAR.cell, BOW_PIN_MS = NEAR.pinMs;
   // 座位数（= 同时在寺最多人数）：后台设定；压测模式用 LOADTEST_SEATS
   const seats = LOADTEST ? int(env.LOADTEST_SEATS, SEATS) : cfg.seats;
@@ -736,7 +736,7 @@ export function start(opts = {}) {
       if (fresh && freeSeats() <= qNew + watchQ.length) return bye(c, 'full');
       if (!queue.length && gateToken(Date.now())) return admit(c, m.token);
       c.queued = true; c.token = m.token; queue.push(c); // 山门外人多：排在最后，按顺序进来（#116）
-      if (fresh) { c.qNew = true; qNew++; }
+      if (fresh) { c.qNew = true; qNew++; } else c.held = room.hold(m.token); // 回来的人：排队期间座位不过期（#327，#144 D3：排超过 60 秒就变成新的人）
       c.qpos = queue.length; c.qAt = Date.now();
       return send(c, { t: 'queue', pos: c.qpos });
     }
