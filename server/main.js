@@ -23,7 +23,8 @@ import { createOutbox } from './outbox.js';
 import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
 import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
-import { loadGeometryArchive, digest } from './geometry-archive.js';
+import { digest } from './geometry-archive.js';
+import { SECURITY, staticFiles } from './static-routes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 这个进程是从哪一版的目录跑起来的（#328）：Node 照实际路径载入，所以是发布目录本身，不是 current 那个指针。
@@ -73,77 +74,15 @@ export function isPrivate(a) {
 // 这个连线来的地方可以信 X-Forwarded-For、看 /health 吗：平常只有本机（Nginx）；压测模式再加内网（压测机）
 export const trusted = (remote, loadtest) => isLoopback(remote) || (loadtest && isPrivate(remote));
 
-// ---------- 静态文件：固定路由表，启动时读进内存 ----------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.jpg': 'image/jpeg' };
-const ROUTES = {
-  '/': 'public/index.html', '/index.html': 'public/index.html',
-  '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
-  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/watch.js': 'public/watch.js', '/httpwatch.js': 'public/httpwatch.js', '/cooldown.js': 'public/cooldown.js', '/reload-mark.js': 'public/reload-mark.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
-  '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
-  '/shared/lectures.js': 'shared/lectures.js',
-  '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
-  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js', '/shared/crowd.js': 'shared/crowd.js',
-  '/scene3d/materials.js': 'public/scene3d/materials.js',
-  '/scene3d/geometry-data.js': 'public/scene3d/geometry-data.js',
-  '/scene3d/geometry-stream.js': 'public/scene3d/geometry-stream.js',
-  '/scene3d/geometry-worker.js': 'public/scene3d/geometry-worker.js',
-  '/scene3d/horizon.js': 'public/scene3d/horizon.js',
-  '/scene3d/foliage.js': 'public/scene3d/foliage.js',
-  '/scene3d/photo-textures.js': 'public/scene3d/photo-textures.js',
-  '/scene3d/lighting.js': 'public/scene3d/lighting.js',
-  '/scene3d/clouds.js': 'public/scene3d/clouds.js',
-  '/scene3d/pbr-distance.js': 'public/scene3d/pbr-distance.js',
-  // 照片贴图：只读 public/textures/ 里的档名列路由，不 import public/ 的程序（#317：public/ 来自公开仓库，服务器不执行它）
-  ...Object.fromEntries(fs.readdirSync(path.join(ROOT, 'public/textures')).filter((f) => /^[a-z0-9-]+\.webp$/.test(f)).map((f) => ['/textures/' + f, 'public/textures/' + f])),
-  '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
-  '/scene3d/terrain.js': 'public/scene3d/terrain.js',
-  '/scene3d/monk-lod.js': 'public/scene3d/monk-lod.js',
-  '/scene3d/render-test.js': 'public/scene3d/render-test.js',
-  '/scene3d/monk-impostors.js': 'public/scene3d/monk-impostors.js',
-  '/scene3d/monk-vat.js': 'public/scene3d/monk-vat.js', // 人物低模（#168）和它的资料
-  ...Object.fromEntries(['monk-vat.bin', 'monk-uv.bin', 'monk-index.bin', 'monk-color.jpg', 'monk-impostor-atlas.png'].map((f) => [`/models/${f}`, `public/models/${f}`])),
-  '/scene3d/crowd.js': 'public/scene3d/crowd.js', '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js', '/scene3d/height.js': 'public/scene3d/height.js', '/scene3d/relief.js': 'public/scene3d/relief.js',
-  '/scene3d/effects.js': 'public/scene3d/effects.js',
-  '/scene3d/paving.js': 'public/scene3d/paving.js',
-  '/scene3d/effects-config.js': 'public/scene3d/effects-config.js',
-  '/scene3d/contact.js': 'public/scene3d/contact.js',
-  '/scene3d/walls.js': 'public/scene3d/walls.js',
-  '/scene3d/normal-map.js': 'public/scene3d/normal-map.js',
-  '/scene3d/bevel.js': 'public/scene3d/bevel.js',
-  '/scene3d/gravel.js': 'public/scene3d/gravel.js',
-  '/scene3d/variation.js': 'public/scene3d/variation.js',
-  '/scene3d/grass.js': 'public/scene3d/grass.js',
-  '/scene3d/leaves.js': 'public/scene3d/leaves.js',
-  '/scene3d/scatter.js': 'public/scene3d/scatter.js',
-  // 3D 画面（#30）和 three.js
-  '/scene3d/environment.js': 'public/scene3d/environment.js', '/scene3d/weather.js': 'public/scene3d/weather.js',
-  '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js', '/scene3d/people.js': 'public/scene3d/people.js', '/scene3d/build.js': 'public/scene3d/build.js', '/scene3d/temple.js': 'public/scene3d/temple.js', '/scene3d/sky.js': 'public/scene3d/sky.js', '/scene3d/anim.js': 'public/scene3d/anim.js',
-  '/vendor/three.module.min.js': 'public/vendor/three.module.min.js', '/vendor/three.core.min.js': 'public/vendor/three.core.min.js',
-};
-const SECURITY = {
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-};
-
-// 启动时也先压缩好（gzip）：three.js 官方压缩版约 750 KB，gzip 后约 187 KB。浏览器说能收 gzip 才给压缩版
+// ---------- 静态文件：固定路由表（server/static-routes.js），启动时读进内存 ----------
+// 启动时也先压缩好（gzip）：three.js 官方压缩版约 750 KB，gzip 后约 187 KB。浏览器说能收 gzip 才给压缩版。
+// 档的内容和部署时 Nginx 直接给的静态发布是同一份（server/static-routes.js 的 staticFiles，#329）
 function loadFiles() {
   const files = {};
-  for (const [url, rel] of Object.entries(ROUTES)) {
-    const body = fs.readFileSync(path.join(ROOT, rel));
-    const tag = crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16);
-    const gz = body.length > 1024 && !/\.(webp|jpg|png)$/.test(rel) ? zlib.gzipSync(body, { level: 9 }) : null;
-    files[url] = { body, type: TYPES[path.extname(rel)], etag: `"${tag}"`, gz: gz && gz.length < body.length ? gz : null, gzEtag: `"${tag}-gz"` };
-  }
-  const {version,worlds,assets}=loadGeometryArchive(ROOT);
-  const manifest=Buffer.from(JSON.stringify({version,worlds}));
-  files['/scene-data/manifest.json']={
-    body:manifest,type:'application/json',etag:`"${digest(manifest)}"`,
-  };
-  for(const [hash,body] of assets){
-    files['/scene-data/'+hash+'.bin']={
-      body,type:'application/octet-stream',etag:`"${hash}"`,cache:'public, max-age=31536000, immutable',
-    };
+  for (const [url, f] of staticFiles(ROOT)) {
+    if (url.startsWith('/scene-data/')) { files[url] = { ...f, etag: `"${url.endsWith('.bin') ? url.slice(12, -4) : digest(f.body)}"` }; continue; }
+    const tag = crypto.createHash('sha1').update(f.body).digest('base64url').slice(0, 16);
+    files[url] = { ...f, etag: `"${tag}"`, gzEtag: `"${tag}-gz"` };
   }
   return files;
 }
