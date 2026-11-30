@@ -250,7 +250,7 @@ test('#72 flush.ms 马上生效：别人的事件照新的间隔发出；回给�
       await cs[0].next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sb.you && cs[0].msgs.indexOf(m) >= n, 5000); return Date.now() - t0;
     };
     const r = await post(admin, { 'flush.ms': 1500 });
-    assert.deepEqual(JSON.parse(r.body).changes, [{ key: 'flush.ms', from: 100, to: 1500, live: true }]);
+    assert.deepEqual(JSON.parse(r.body).changes, [{ key: 'flush.ms', from: 200, to: 1500, live: true }]);
     assert.equal(JSON.parse(r.body).restarting, false);
     await new Promise((res) => setTimeout(res, 1600)); // 和新的间隔对齐一轮
     const slow = await gap();
