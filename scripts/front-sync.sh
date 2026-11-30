@@ -43,6 +43,9 @@ push)
   priv && M=$(git rev-parse origin/main)
   git fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
   git diff --quiet "$F" "$M" -- shared && { echo "shared/ 一样"; exit 0; }
+  # 只更新公开仓库已经有的档案（维护者确认公开的那一份，#307 Codex）；私有这边多了或少了档案就整批停下，留给人审
+  pub=$(git ls-tree -r --name-only "$F" -- shared) mine=$(git ls-tree -r --name-only "$M" -- shared)
+  [ "$pub" = "$mine" ] || { echo "shared/ 的档案清单和公开仓库不一样，不自动推，要人审："; diff <(echo "$pub") <(echo "$mine") || true; exit 1; }
   W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
   git clone -q --no-checkout "https://github.com/$FRONT.git" "$W" && git -C "$W" checkout -q -B shared-sync origin/main # 公开仓库，不用 token
   git -C "$W" rm -rq shared 2>/dev/null || true
