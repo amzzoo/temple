@@ -8,7 +8,7 @@
 //   两台机器（压测机 + 开发机，同一地区）：服务器 HOST=开发机的内网 IP，压测机直接连那个内网地址，不用 SSH 通道（通道本身很吃 CPU，第十次）。
 //   压测由窗口 2 执行（CONTRIBUTING"压测"）。
 //
-// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress|churn|idle  --shard i/n  --start-at <毫秒>
+// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress|churn|idle|sitall  --shard i/n  --start-at <毫秒>
 // --shard i/n（分成几个进程压，用满压测机的每个核）：--n 是全部的人数，这个进程只开编号 ≡ i (mod n) 的模拟访客。
 //   鞠躬、合掌的"应收 / 送达 / 延迟"只算同一个进程里的发出者和收件人（别的进程的请求看不到发出时间，直接略过）。
 //   几个进程要同时开跑：给同一个 --start-at（墙钟毫秒）。入寺以后等到那一刻才开始活动，全体鞠躬、最后的全体重连都照它对齐。
@@ -17,6 +17,7 @@
 // --scenario accept（ARCHITECTURE §11 的 1,000 人验收）：一半的人走到大殿里找个位置就不动了，另一半照下面的方式随机走动；
 //   全体每 30 秒鞠躬、合掌照旧；前 80% 的时间都是这样，最后断线重连。
 // --scenario regions（#75 区域化的验收）：六成走进大殿、两成平均分到各间讲堂，进去以后不动；两成在殿和讲堂外面随机走动。
+// --scenario sitall（集体静坐，#321 P2、#247 共修）：六成在大殿、两成在讲堂、两成在外面站着；第 40 秒起每 20 秒全体同一秒坐下，10 秒后同一秒起身；不鞠躬、不合掌。看事件循环 max。
 // --scenario idle（静止底数，#320）：八成走进大殿、两成留在入寺的地方，到了就静坐，之后不动、不合掌、不鞠躬；看没人动时名单还花多少（/health 的 w.update、cpuPct）。
 // --scenario churn（访客流动 + 观礼的容量、突发，#72 / #116，维护者同意）：每个人待 --stay 秒左右（0.5–1.5 倍，默认 60）就关掉连线离开，
 //   过 0–--gap 秒（默认 5）换一个新访客（新的 token、新的 IP）进来；断线的人照规则暂离 GRACE_MS 才让出座位，所以座位会被占着。
@@ -61,7 +62,7 @@ if (args.health) { console.error('--health 已经拿掉：/health 一定用 --ur
 const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:'; u.pathname = '/health'; u.search = ''; return u.href; } catch { return ''; } })();
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
 const SCENARIO = args.scenario || 'walk';
-if (!['walk', 'accept', 'regions', 'stress', 'churn', 'idle'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions、stress、churn 或 idle`); process.exit(2); }
+if (!['walk', 'accept', 'regions', 'stress', 'churn', 'idle', 'sitall'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions、stress、churn、idle 或 sitall`); process.exit(2); }
 const range = (v, d) => { const [a, b] = String(v || d).split('-').map(Number); if (!(a >= 0 && b >= a)) { console.error(`范围要写成 a-b：${v}`); process.exit(2); } return [a, b]; };
 const MIX = args.mix ? args.mix.split(',').map(Number) : null;
 if (MIX && !(MIX.length === 3 && MIX.every((x) => x >= 0) && MIX.some((x) => x > 0))) { console.error('--mix 要写成三个比例：短,中,长（例如 0.5,0.3,0.2）'); process.exit(2); }
@@ -102,6 +103,7 @@ const pct = (arr, q) => { if (!arr.length) return 'N/A'; const s = [...arr].sort
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
 let phase = SCENARIO === 'walk' ? 'walk' : SCENARIO;
+let sitT0 = 0; // sitall：全体坐下、起身的时间表从这里算（所有分片 --start-at 一样，所以同一秒）
 const ACTS = ['gassho', 'bow'];
 const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, none: 0, lat: [], latAll: [] });
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
@@ -256,6 +258,20 @@ class Bot {
   }
   // 走路、合掌各有各的时间表，不互相等
   async life(until) {
+    if (phase === 'sitall') { // 集体静坐（#321）：先走到位置，之后照共同的时间表一起坐下、一起起身
+      if (!(await this.waitReady(until))) return;
+      const lectures = Object.keys(WORLD.regions).filter((k) => k.startsWith('lecture')), k = this.r % 10;
+      if (k < 8) await this.walkTo(spotIn(k < 6 || !lectures.length ? 'hall' : lectures[Math.floor(this.r / 10) % lectures.length]) || randomSpot(HALL), until);
+      for (let i = 0; ; i++) {
+        const at = sitT0 + 40_000 + i * 20_000; if (at >= until) break;
+        await nap(at - Date.now(), until); if (phase === 'reconnect' || Date.now() >= until) break;
+        this.send({ t: 'state', sitting: true });
+        await nap(at + 10_000 - Date.now(), until); if (phase === 'reconnect' || Date.now() >= until) break;
+        this.send({ t: 'state', sitting: false });
+      }
+      while (Date.now() < until && phase !== 'reconnect') await nap(1000, until);
+      this.walkGen++; return;
+    }
     if (phase === 'idle') { // 八成走进大殿、两成就在原地，静坐，之后什么都不做（#320）
       if (!(await this.waitReady(until))) return;
       if (this.r % 10 < 8) await this.walkTo(spotIn('hall') || randomSpot(HALL), until);
@@ -407,6 +423,7 @@ async function main() {
 
   if (START_AT) { const wait = START_AT - Date.now(); if (wait > 0) await sleep(wait); else console.log(`（入寺比 --start-at 晚了 ${-wait} 毫秒）`); }
   const total = MINUTES * 60_000, start = START_AT && START_AT > t0 ? Math.max(START_AT, Date.now()) : Date.now(), until = start + total * 0.8;
+  sitT0 = START_AT && START_AT > t0 ? START_AT : start;
   win = newWindow();
   // 场景开始和结束的绝对时间（UTC）：开发机的 vmstat 带时间，照这两个时间切出同一段，整机和服务器的 CPU 才对得上（第四十次 A/B）
   console.log(`场景时间：开始 ${new Date(start).toISOString()}，场景到 ${new Date(until).toISOString()}，之后是全部断线重连`);
@@ -426,9 +443,10 @@ async function main() {
     if (half) console.log(`—— 第 ${bowRound} 轮鞠躬：只有一半的人（50%）`);
     for (const b of [...bots, ...burst]) { if (half && b.r % 2) continue; if (SCENARIO === 'stress' || SCENARIO === 'churn') b.bowSure(); else b.bowNearest(); }
   };
-  const bowFirst = SCENARIO === 'idle' ? null : setTimeout(() => { fireBows(); bow = setInterval(fireBows, 30_000); }, Math.max(0, start + 30_000 - Date.now())); // idle 不鞠躬
+  const bowFirst = SCENARIO === 'idle' || SCENARIO === 'sitall' ? null : setTimeout(() => { fireBows(); bow = setInterval(fireBows, 30_000); }, Math.max(0, start + 30_000 - Date.now())); // idle 不鞠躬
   if (SCENARIO === 'walk') setTimeout(() => { phase = 'hall'; console.log('—— 场景：全部挤到大殿前'); }, total * 0.5);
   else if (SCENARIO === 'regions') console.log('—— 场景：六成在大殿、两成在讲堂（不动），两成在外面随机走动（#75）');
+  else if (SCENARIO === 'sitall') console.log('—— 场景：集体静坐，第 40 秒起每 20 秒全体同一秒坐下、10 秒后同一秒起身（#321）');
   else if (SCENARIO === 'idle') console.log('—— 场景：静止底数，八成在大殿、两成在入寺的地方，静坐不动、不做动作（#320）');
   else if (SCENARIO === 'stress') console.log('—— 场景：极限测试，一半在大殿不动、一半走动；每 30 秒全体真的鞠躬（第 3 轮一半）');
   else if (SCENARIO === 'churn') console.log(`—— 场景：访客流动，${MIX ? `停留 短 ${STAYS[0].join('–')} / 中 ${STAYS[1].join('–')} / 长 ${STAYS[2].join('–')} 秒，比例 ${MIX.join(':')}` : `每人待约 ${STAY_S} 秒（0.5–1.5 倍）`}就离开、换新的人${REJOIN ? `；${Math.round(REJOIN * 100)}% 断线后 ${REJOIN_AFTER.join('–')} 秒用同一个 token 重连` : ''}；满了就观礼、有空位就入寺${BURST ? `；${Math.round(BURST_AT * 100)}% 时另外 ${BURST} 人同时到` : ''}`);
