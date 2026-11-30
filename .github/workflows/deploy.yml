@@ -1,4 +1,5 @@
 # 每次推送到 main：先跑测试，通过了才部署到 EC2。拉取请求（PR）只跑测试。
+# 合并 PR 推到 main 时，若 main 上的树和 PR 上测过、通过的那一棵完全一样，就不重测、直接部署（#301）
 # 需要在 GitHub 仓库 Settings → Secrets and variables → Actions 里添加 3 个 Secret：
 #   EC2_HOST         EC2 的公网 IP（Elastic IP）
 #   EC2_DEPLOY_KEY   部署专用私钥的全部内容（对应的公钥用 --deploy-key 交给安装脚本）
@@ -29,13 +30,42 @@ jobs:
     # 仓库变量 CI_RUNNER = hosted 就回到 GitHub 主机（云端的恢复方式）；没设就用自托管。deploy 照旧，另一个 PR 再搬
     runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64", "temple-ci"]') }}
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # 查 PR 上那次测试的结果
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # #301：同一棵树在 PR 上测过、通过了，就不在 main 上重测（省掉约 3 分钟）。三个条件都要成立：
+      #   1. 这是合并提交，树和 PR 的 head（HEAD^2）完全一样；
+      #   2. 合并前的 main（HEAD^1）是 PR head 的祖先：PR 测试时合进去的 main 都已经在 head 里，测的树就是这一棵；
+      #   3. 这个仓库自己的 PR 跑这个工作流、对 head 的结果是成功。
+      # 拿不到、不确定（squash、main 动过、API 失败）就照常全部测试
+      - name: 同一棵树在 PR 上测过就不重测
+        id: tested
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          skip=false
+          if git rev-parse -q --verify 'HEAD^2' > /dev/null \
+            && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ] \
+            && git merge-base --is-ancestor 'HEAD^1' 'HEAD^2'; then
+            p=$(git rev-parse 'HEAD^2')
+            n=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$p&event=pull_request&status=success" \
+              | jq --arg w "$GITHUB_WORKFLOW" --arg p "$p" --arg r "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.name == $w and .head_sha == $p and .conclusion == "success" and .head_repository.full_name == $r)] | length' || echo 0)
+            [ "${n:-0}" -gt 0 ] && skip=true && echo "树和 PR head ${p:0:7} 一样，PR 上的测试已通过：不重测"
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.tested.outputs.skip != 'true'
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+        if: steps.tested.outputs.skip != 'true'
       - run: npm test
+        if: steps.tested.outputs.skip != 'true'
 
   deploy:
     needs: test
