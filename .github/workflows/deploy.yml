@@ -37,11 +37,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # #301：同一棵树在 PR 上测过、通过了，就不在 main 上重测（省掉约 3 分钟）。三个条件都要成立：
-      #   1. 这是合并提交，树和 PR 的 head（HEAD^2）完全一样；
-      #   2. 合并前的 main（HEAD^1）是 PR head 的祖先：PR 测试时合进去的 main 都已经在 head 里，测的树就是这一棵；
-      #   3. 这个仓库自己的 PR 跑这个工作流、对 head 的结果是成功。
-      # 拿不到、不确定（squash、main 动过、API 失败）就照常全部测试
+      # #301：PR 默认 checkout 的是模拟合并树，不能仅凭 head_sha 证明测试树一致。
+      # 只有这次实际 checkout 的树等于 PR head 的树、且 base 为 main，才可在测试通过后留下复用标记。
+      - name: 核对 PR 实际测试树
+        id: pr_tree
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          reusable=false
+          if head_tree=$(git rev-parse "$PR_HEAD^{tree}") && [ "$(git rev-parse 'HEAD^{tree}')" = "$head_tree" ]; then
+            reusable=true
+          fi
+          echo "reusable=$reusable" >> "$GITHUB_OUTPUT"
+      # 拿不到对应工作流、实际测试成功标记，或 main 发生变化，照常全部测试。
       - name: 同一棵树在 PR 上测过就不重测
         id: tested
         if: github.event_name == 'push'
@@ -49,13 +58,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           skip=false
+          api() { curl --max-time 15 -fsS -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$1"; }
           if git rev-parse -q --verify 'HEAD^2' > /dev/null \
             && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ] \
             && git merge-base --is-ancestor 'HEAD^1' 'HEAD^2'; then
             p=$(git rev-parse 'HEAD^2')
-            n=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$p&event=pull_request&status=success" \
-              | jq --arg w "$GITHUB_WORKFLOW" --arg p "$p" --arg r "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.name == $w and .head_sha == $p and .conclusion == "success" and .head_repository.full_name == $r)] | length' || echo 0)
-            [ "${n:-0}" -gt 0 ] && skip=true && echo "树和 PR head ${p:0:7} 一样，PR 上的测试已通过：不重测"
+            if runs=$(api "actions/workflows/deploy.yml/runs?head_sha=$p&event=pull_request&per_page=30" | jq -r --arg p "$p" --arg r "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.head_sha == $p and .event == "pull_request" and .head_repository.full_name == $r)] | sort_by(.created_at) | last | select(.status == "completed" and .conclusion == "success") | [.id,.run_attempt] | @tsv'); then
+              if [ -n "$runs" ]; then
+                read -r run attempt <<< "$runs"
+                if jobs=$(api "actions/runs/$run/attempts/$attempt/jobs?per_page=100") && jq -e 'any(.jobs[]; .name == "test" and .conclusion == "success" and any(.steps[]; .name == "Run npm test" and .conclusion == "success") and any(.steps[]; .name == "PR main tree tested v1" and .conclusion == "success"))' <<< "$jobs" > /dev/null; then
+                  skip=true
+                  echo "树和 PR head ${p:0:7} 一样，实际测试树有成功标记：不重测"
+                fi
+              fi
+            fi
           fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -66,6 +82,10 @@ jobs:
         if: steps.tested.outputs.skip != 'true'
       - run: npm test
         if: steps.tested.outputs.skip != 'true'
+      # 此步在实际 npm test 成功后才执行；main 上只认同一 run attempt 的成功标记。
+      - name: PR main tree tested v1
+        if: github.event_name == 'pull_request' && steps.pr_tree.outputs.reusable == 'true'
+        run: echo "PR checkout tree equals head tree; tests succeeded"
 
   deploy:
     needs: test
