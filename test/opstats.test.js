@@ -50,6 +50,17 @@ test('#282 一分钟的合计：次数、字节、时间加起来；p99 不平�
   assert.deepEqual(a.host, { busyPct: 20, stealPct: 2, stealPctMax: 3 });
 });
 
+test('#326 候补的计数和在寺的人页面在背景多久：awaySec = 每个窗口那一刻暂离的人数 × 窗口长度；候补人数、轮到的人数照取样', () => {
+  const w = (counts) => ({ windowSec: 10, cpuPct: 0, loopMs: { p50: 0, p99: 0, max: 0 }, msgsInPerSec: 0, msgsOutPerSec: 0, framesOutPerSec: 0, bytesOutPerSec: 0, slowKicked: 0, host: null, near: { skippedPct: 0 }, timings: {}, kinds: {}, counts });
+  const a = aggregate([
+    { w: w({ 'wl.offer': 2, 'wl.take': 1 }), at: { online: 5, away: 2, waitlist: 7, offered: 2 } },
+    { w: w({ 'wl.offer': 1, 'wl.timeout': 1 }), at: { online: 5, away: 3, waitlist: 5, offered: 1 } },
+  ]);
+  assert.equal(a.at.awaySec, 50);
+  assert.deepEqual(a.at.waitlist, { mean: 6, min: 5, max: 7 }); assert.deepEqual(a.at.offered, { mean: 1.5, min: 1, max: 2 });
+  assert.deepEqual(a.counts, { 'wl.offer': 3, 'wl.take': 1, 'wl.timeout': 1 });
+});
+
 test('#282 轮转：超过 30 天的删；合起来超过上限从最旧的删，今天的不删', () => {
   const f = (day, size) => ({ name: `opstats-${day}.jsonl`, size });
   const files = [f('2026-10-01', 10), f('2026-10-31', 10), f('2026-11-28', 50), f('2026-11-29', 60), { name: 'instance', size: 17 }];
