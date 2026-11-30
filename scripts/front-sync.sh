@@ -47,9 +47,12 @@ push)
   pub=$(git ls-tree -r --name-only "$F" -- shared) mine=$(git ls-tree -r --name-only "$M" -- shared)
   [ "$pub" = "$mine" ] || { echo "shared/ 的档案清单和公开仓库不一样，不自动推，要人审："; diff <(echo "$pub") <(echo "$mine") || true; exit 1; }
   W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-  git clone -q --no-checkout "https://github.com/$FRONT.git" "$W" && git -C "$W" checkout -q -B shared-sync origin/main # 公开仓库，不用 token
+  git clone -q --no-checkout "https://github.com/$FRONT.git" "$W" && git -C "$W" checkout -q -B shared-sync "$F" # 公开仓库，不用 token；分支从刚才核对的那个 SHA 建（#307 Codex）
   git -C "$W" rm -rq shared 2>/dev/null || true
   git archive "$M" shared | tar x -C "$W" && git -C "$W" add -A shared
+  # 推之前照实际暂存的差异再核一次：只能是这份基线里已有的档案被修改，不能新增、删除
+  bad=$(git -C "$W" diff --cached --no-renames --name-status "$F" | awk -F'\t' -v L="$pub" 'BEGIN{n=split(L,a,"\n"); for(i=1;i<=n;i++) ok[a[i]]=1} $1!="M" || !ok[$2]')
+  [ -z "$bad" ] || { echo "要推的差异超出公开的档案，不推："; echo "$bad"; exit 1; }
   git -C "$W" -c user.name=front-sync -c user.email=front-sync@users.noreply.github.com commit -qm "shared/ 同步自私有仓库 ${M:0:7}（#301，只读复本）
 
 Private-Sync: $M"
