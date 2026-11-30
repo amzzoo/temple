@@ -15,14 +15,30 @@ PREV=""
 phase=staging
 
 switch() { ln -sfn "$1" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"; }
-restart() { sudo -n /usr/bin/systemctl restart jingshan; }
+restart() { sudo -n /usr/bin/systemctl restart jingshan; restarted=1; }
+restarted=0
+# 健康检查（#328，#144 D5）：重启后正好是所有人一起重连，/health 和重连的人排同一个队列，人多时会慢。
+# 进程还活着（systemd 说 active）就一直等，最多约 2 分钟；进程死了马上判失败，不白等
 healthy() {
   local i
-  for ((i=0; i<30; i++)); do
-    sleep 0.5
-    if curl -fsS --connect-timeout 1 --max-time 2 http://127.0.0.1:3000/health >/dev/null 2>&1; then return 0; fi
+  for ((i=0; i<120; i++)); do
+    sleep 1
+    if curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:3000/health >/dev/null 2>&1; then return 0; fi
+    if [ "$i" -ge 5 ] && ! systemctl is-active --quiet jingshan; then echo "服务没有在跑" >&2; return 1; fi
   done
   return 1
+}
+# 进程自己报的那一版（/health 的 release，#328）；问不到（旧进程、没在跑）就是空的
+running() { curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:3000/health 2>/dev/null | python3 -c 'import json,sys,re
+r=json.load(sys.stdin).get("release","")
+print(r if re.fullmatch(r"[0-9]{8}-[0-9]{6}-[A-Za-z0-9]{6}",r) else "")' 2>/dev/null || true; }
+# 服务器进程用得到的档（程序、规则、网页、讲经、依赖）和那一版完全一样：不用重启（#328，#144 D1）。
+# 只改了 .github、scripts、test、deploy、docs 的合并就只换 current，在寺的人不断线
+same_runtime() {
+  local a=$1 b=$2 p
+  for p in server shared public package.json package-lock.json; do
+    if [ -e "$a/$p" ] || [ -e "$b/$p" ]; then diff -rq --no-dereference -- "$a/$p" "$b/$p" >/dev/null 2>&1 || return 1; fi
+  done
 }
 finish() {
   local rc=$?
@@ -32,7 +48,7 @@ finish() {
     rc=1
     if [ -n "$PREV" ] && [ -d "$PREV" ]; then
       echo "新版本部署失败，退回上一个版本" >&2
-      if switch "$PREV" && restart && healthy; then
+      if switch "$PREV" && { [ "$restarted" = 0 ] || restart; } && healthy; then
         echo "旧版本已恢复并通过健康检查" >&2
         phase=staging
       else
@@ -144,17 +160,24 @@ PREV="$(readlink -e "$BASE/current" 2>/dev/null || true)"
 if [ -e "$BASE/current" ] && [ ! -L "$BASE/current" ]; then
   echo "current 不是符号链接，取消部署" >&2; exit 1
 fi
+RUN="$(running)"; RUNDIR=""
+[ -n "$RUN" ] && [ -d "$REL/$RUN" ] && RUNDIR="$REL/$RUN"
 phase=switching
 switch "$NEW"
-restart
+if [ -n "$RUNDIR" ] && same_runtime "$NEW" "$RUNDIR"; then
+  echo "服务器用到的档和在跑的 $RUN 一样：只换 current，不重启（#328）"
+else
+  restart
+fi
 healthy
 phase=committed
+[ "$restarted" = 1 ] && RUNDIR="$(readlink -e "$BASE/current")"
 
 # 保留当前、上一个版本及最多一个其他最近版本；清理失败不影响已验证的服务。
 kept=0
 while IFS= read -r -d '' entry; do
   dir="${entry#* }"
-  if [ "$dir" = "$NEW" ] || [ "$dir" = "$PREV" ]; then continue; fi
+  if [ "$dir" = "$NEW" ] || [ "$dir" = "$PREV" ] || [ "$dir" = "$RUNDIR" ]; then continue; fi # 进程在跑的那一版一定留着：worker 重开要从那里读档（#328）
   if [ "$kept" -lt 1 ]; then kept=$((kept+1)); continue; fi
   rm -rf -- "$dir" || echo "旧版本清理失败：$dir" >&2
 done < <(find "$REL" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\0' | sort -zrn)
