@@ -318,7 +318,8 @@ export function start(opts = {}) {
   const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p, false), l } : { t: 'ev', a: 'join', p: room.pub(p) });
   const tierRec = (id, l) => record({ t: 'ev', a: 'tier', id, l });
   // 换层时补发他最新的目的地：名单外的位置照各自的时间表才送，换层的人那一份可能还没送到（#141 Codex P2），不补的话画面会停在旧位置
-  const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, record(room.moveEv(p)), 'move'); };
+  const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, record(room.moveEv(p)), 'move'); if (!l) catchState(v, id); };
+  const catchState = (v, id) => { const s = outerState.get(id); if (s) sendTo(v, s.rec, s.kind); }; // #321：远处搬到近处时，这个发送周期还没发的状态先补
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
   const reindex = () => { const t0 = performance.now(); reindex0(); metrics.time('reindex', performance.now() - t0); }; // 照此刻的位置重建主线程的格子索引（#282 第二步计时）
@@ -358,6 +359,7 @@ export function start(opts = {}) {
         sendTo(d.v, r, 'tier');
         const p = room.people.get(id);
         if (p) { let m = moveRecs.get(id); if (!m) moveRecs.set(id, (m = record(room.moveEv(p)))); sendTo(d.v, m, 'move'); }
+        if (!l) catchState(d.v, id);
         msgs += 2;
       }
     }
@@ -582,16 +584,36 @@ export function start(opts = {}) {
     if (crowdPrev.size) { crowdPrev = new Map(); toAll(record({ t: 'crowd', s: crowdS, full: true, c: [] }), 'crowd'); } // 关掉：大家马上拿掉
   }
   startCrowd();
+  // 名单外两层的静坐 / 暂离（#321，#72 P2）：近处、观礼的人马上发；远处两层先记着每人最新的一笔，下一次发送（flush.ms）时扫一遍观看者一起发。
+  // 原来每个事件扫一遍所有观看者（1,000 人同一秒坐下 182 ms、5,000 人 4 秒的卡顿）。离开马上拿掉、不发
+  const outerState = new Map(); // id -> { rec, kind }
+  function sendOuterState() {
+    if (!outerState.size) return;
+    const ids = new Set(outerState.keys());
+    for (const l of [1, 2]) for (const [id, vs] of interest.audienceOfMany(l, ids)) { const { rec, kind } = outerState.get(id); for (const v of vs) if (v !== id) sendTo(v, rec, kind); }
+    outerState.clear();
+  }
   const broadcast = (events) => {
     forget(events);
-    for (const ev of events) {
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
       const rec = record(ev), kind = kindOf(ev);
       if (isGlobal(ev)) { toAll(rec, kind); continue; }
       if (ev.a === 'join') continue; // 新来的人谁看得到，由 refresh() 决定
-      if (ev.a === 'leave') { outerMoved[1].delete(ev.id); outerMoved[2].delete(ev.id); for (const v of interest.forget(ev.id)) sendTo(v, rec, kind); if (watchList.delete(ev.id)) toWatchers(rec, kind); continue; } // 观礼的人也马上拿掉
+      if (ev.a === 'leave') { // 连在一起的离开（宽限期同一个 tick 到期）一次拿掉，名单外两层只扫一遍（#321）；结果和一个一个做一样
+        let j = i; while (j + 1 < events.length && events[j + 1].a === 'leave' && !isGlobal(events[j + 1])) j++;
+        const run = events.slice(i, j + 1), had = interest.forgetMany(run.map((e) => e.id));
+        for (const e of run) {
+          const r = e === ev ? rec : record(e);
+          outerMoved[1].delete(e.id); outerMoved[2].delete(e.id); outerState.delete(e.id);
+          for (const v of had.get(e.id)) sendTo(v, r, kind);
+          if (watchList.delete(e.id)) toWatchers(r, kind); // 观礼的人也马上拿掉
+        }
+        i = j; continue;
+      }
       const who = ev.id || ev.by;
       const to = new Set(interest.audience(who)); to.add(who);
-      if (ev.a === 'state') { for (const l of [1, 2]) for (const v of interest.audienceOf(l, who)) to.add(v); const p = room.people.get(who); const w = p && watchList.get(who); if (w) { w.s = stateSig(p); toWatchers(rec, kind); } } // 静坐、暂离：名单外两层、观礼的人也马上知道（#137、#116）
+      if (ev.a === 'state') { outerState.set(who, { rec, kind }); const p = room.people.get(who); const w = p && watchList.get(who); if (w) { w.s = stateSig(p); toWatchers(rec, kind); } } // 静坐、暂离：观礼的人马上知道，名单外两层在这个发送周期一起发（#137、#116、#321）
       if (ev.a === 'move' && outerTimers.length) { outerMoved[1].add(who); outerMoved[2].add(who); }                             // 名单外两层：照各自的时间表发最新的目的地
       if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
         const was = interest.layerOf(ev.to, ev.by);
@@ -786,7 +808,7 @@ export function start(opts = {}) {
   }, Math.max(1, Math.round(cfg['near.everyMs'] / NEAR_SLICES))); };
   startNear();
   // flush：写出所有队列花的时间；queueMax：这一轮排最久的消息在服务器上等了多久（从排进队列到写出去，含写出本身）
-  const flushTick = () => { const t0 = performance.now(); const wait = outbox.flushAll(); metrics.time('flush', performance.now() - t0); metrics.time('queueMax', wait); };
+  const flushTick = () => { const t0 = performance.now(); sendOuterState(); const wait = outbox.flushAll(); metrics.time('flush', performance.now() - t0); metrics.time('queueMax', wait); };
   let flush = setInterval(flushTick, cfg['flush.ms']); // 后台设定 flush.ms（马上生效，#72）
   const beat = setInterval(() => {
     for (const c of all) {

@@ -538,6 +538,45 @@ export class Interest {
     if (this.ops) this.ops.push(['g', id]);
     return [...had];
   }
+  // 好几个人一起离开（#321，#72 P2：宽限期同一个 tick 到期）：结果和照顺序一个一个 forget 完全一样（含每个人回传的观看者顺序），
+  // 但名单外两层只扫一遍观看者，不是每个人扫一遍。回传 Map(id -> 原来看得到他的观看者)
+  forgetMany(ids) {
+    if (!this.reverse || ids.length < 2) return new Map(ids.map((id) => [id, this.forget(id)]));
+    const idx = new Map(ids.map((id, i) => [id, i])), had = new Map();
+    for (const id of ids) { // 近处有反查表：照顺序做，和 forget 一样
+      const h = new Set(this.audience(id));
+      for (const v of h) this.sets.get(v)?.delete(id);
+      this.watchers.delete(id);
+      for (const s of this.sets.get(id) || []) this.watch(s, id, false);
+      had.set(id, h);
+    }
+    for (const l of [1, 2]) {
+      for (const [v, S] of this.layers[l]) {
+        const iv = idx.has(v) ? idx.get(v) : Infinity; // 一个一个做时，排在前面离开的观看者那时已经不在了
+        if (S.size <= idx.size) { for (const id of S) if (idx.has(id) && idx.get(id) < iv) { S.delete(id); had.get(id).add(v); } }
+        else for (const id of ids) if (idx.get(id) < iv && S.delete(id)) had.get(id).add(v);
+      }
+      for (const id of ids) { this.layers[l].delete(id); this.due[l].delete(id); }
+    }
+    const out = new Map();
+    for (const id of ids) {
+      this.sets.delete(id); this.pins.delete(id); this.reach.delete(id); this.pinDirty.delete(id);
+      this._gForget(id, had.get(id));
+      if (this.ops) this.ops.push(['g', id]);
+      out.set(id, [...had.get(id)]);
+    }
+    return out;
+  }
+  // 好几个人改了状态（静坐、暂离）：远处第 l 层谁看得到他们，扫一遍观看者（#321）。回传 Map(id -> Set(观看者))，顺序和 audienceOf 一样
+  audienceOfMany(l, ids) {
+    this._needReverse();
+    const out = new Map(); for (const id of ids) out.set(id, new Set());
+    for (const [v, S] of this.layers[l]) {
+      if (S.size <= ids.size) { for (const id of S) if (ids.has(id)) out.get(id).add(v); }
+      else for (const id of ids) if (S.has(id)) out.get(id).add(v);
+    }
+    return out;
+  }
   // 离开寺（#320）：名单被改过的人、pin 着他的人都交还给原来的判断；他那一群（和门口）当作在下一次 index 动过（下一次 index 之前重算的人，原来的程序照旧看得到他的位置）
   _gForget(id, had) {
     const G = this.gt; G.delete(id); for (const v of had) G.delete(v);
