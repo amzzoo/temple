@@ -236,6 +236,31 @@ test('远处人群（#116 第 3 项）：快照带完整的格子，之后只发
   finally { await off.stop(); port = saved2; }
 });
 
+test('#323 殿里的人不收远处人群：进殿发一笔清空，之后的变化不发；出殿马上补一笔完整的', async () => {
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-crowd-in-'), CROWD_MS: '100', INTEREST_MS: '100' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const cs = [];
+  try {
+    const a = client(); cs.push(a); await a.next((m) => m.t === 'snapshot');
+    const b = client(); cs.push(b); const sb = await b.next((m) => m.t === 'snapshot');
+    const poly = WORLD.regions.hall.poly, cx = poly.reduce((n, p) => n + p[0], 0) / poly.length, cz = poly.reduce((n, p) => n + p[1], 0) / poly.length;
+    const pb = s.room.people.get(sb.you); pb.x = pb.dx = cx; pb.z = pb.dz = cz; // 直接放进殿里
+    const clear = await b.next((m) => m.t === 'crowd' && m.full && m.c.length === 0);
+    assert.ok(clear, '进殿：一笔清空');
+    assert.equal(s.interest.regionOf(sb.you), 'hall');
+    b.msgs.length = 0;
+    const pa = s.room.people.get([...s.room.people.keys()].find((k) => k !== sb.you));
+    pa.x = pa.dx = WORLD.spawn.x + 20; pa.z = pa.dz = WORLD.spawn.z; // a 在外面走动：a 收到变化，b 不收
+    await a.next((m) => m.t === 'crowd' && !m.full && m.c.some((c) => c[0] === Math.floor((WORLD.spawn.x + 20) / 2)));
+    await sleep(300);
+    assert.ok(!b.msgs.some((m) => m.t === 'crowd'), '在殿里：不收人群的变化');
+    pb.x = pb.dx = WORLD.spawn.x; pb.z = pb.dz = WORLD.spawn.z; // 出殿
+    const full = await b.next((m) => m.t === 'crowd' && m.full && m.c.length > 0);
+    assert.ok(full.c.some((c) => c[0] === Math.floor((WORLD.spawn.x + 20) / 2) && c[2] >= 1), '出殿：完整的一份，看得到 a');
+  } finally { for (const c of cs) c.ws.close(); await s.stop(); port = saved; }
+});
+
 test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、不算人数，看得到山门附近的真人、听得到钟声；离开马上拿掉；轮到了才能入寺', async () => {
   const dir = tmp('js-watch-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100' });

@@ -320,7 +320,7 @@ export function start(opts = {}) {
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
   // 同一次重算里，所有人的位置都按同一个时刻算
   const reindex = () => { const t0 = performance.now(); reindex0(); metrics.time('reindex', performance.now() - t0); }; // 照此刻的位置重建主线程的格子索引（#282 第二步计时）
-  function reindex0() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); } // 区域人数只算在线的（和 count 一样）
+  function reindex0() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); crowdSubs(); } // 区域人数只算在线的（和 count 一样）
   // 重算名单（#122 第 2 步：在另一个核上算，server/aoi.js；worker 停了就在主线程算），把变化当成 join / leave 发给观看者。
   // AOI_WORKER=off：一开始就在主线程算（测试、查问题用）
   let nearCarry = 0; // 主线程上为名单花的时间（重建索引、送出），记到下一次结果回来时
@@ -569,11 +569,29 @@ export function start(opts = {}) {
     res.end(req.method === 'HEAD' ? undefined : buf);
   }
   function crowdTick() { const t0 = performance.now(); crowdTick0(); metrics.time('crowd', performance.now() - t0); } // 远处人群（#282 第二步计时）
+  // 殿、讲堂里的人不收远处人群（#323，#72 P4）：画面在区域里本来就不画它（public/scene3d/crowd.js），regions 场景里它占下行的两三成。
+  // 走进区域时发一笔清空，走出来时发一笔完整的（full），在外面照旧收变化。名单每批重算后（INTEREST_MS / 5）就看一次，出殿不用等 crowd.ms
+  const crowdClear = () => record({ t: 'crowd', s: crowdS, full: true, c: [] });
+  function crowdSubs() {
+    if (!crowdOn()) return;
+    let clear = null, full = null;
+    for (const c of conns.values()) {
+      const inside = interest.regionOf(c.person.id) !== null;
+      if (inside === !!c.crowdOff) continue;
+      c.crowdOff = inside;
+      if (inside) { clear ||= crowdClear(); outbox.push(c, clear); metrics.kind('crowd', clear.length); }
+      else { full ||= record({ t: 'crowd', s: crowdS, full: true, c: [...crowdPrev.values()] }); outbox.push(c, full); metrics.kind('crowd', full.length); }
+    }
+  }
   function crowdTick0() {
-    if (crowdS !== cfg['crowd.cell']) { crowdS = cfg['crowd.cell']; crowdPrev = new Map(); toAll(record({ t: 'crowd', s: crowdS, full: true, c: [] }), 'crowd'); } // 格子大小改了：大家先清空
+    if (crowdS !== cfg['crowd.cell']) { crowdS = cfg['crowd.cell']; crowdPrev = new Map(); toAll(crowdClear(), 'crowd'); } // 格子大小改了：大家先清空
     const next = crowdCells(room.people, room.now(), crowdS), c = crowdDiff(crowdPrev, next);
     crowdPrev = next;
-    if (c.length) toAll(record({ t: 'crowd', s: crowdS, c }), 'crowd');
+    if (!c.length) return;
+    const rec = record({ t: 'crowd', s: crowdS, c }); let n = watchers.size;
+    for (const k of conns.values()) if (!k.crowdOff) { outbox.push(k, rec); n++; } // 在区域里的人不收（#323）
+    for (const k of watchers) outbox.push(k, rec); // 观礼的人在山门外：照收
+    if (n) metrics.kind('crowd', rec.length, n);
   }
   function startCrowd() {
     clearInterval(crowdTimer); crowdTimer = 0;
@@ -702,7 +720,8 @@ export function start(opts = {}) {
     const seen = interest.everyone(me), snap = room.snapshot(me, seen);
     for (const p of snap.people) { const l = seen.get(p.id); if (l) p.l = l; } // 名单外两层的人带层（#137）
     snapCount(snap.count);
-    send(c, { ...snap, cfg: toBrowser, rc: interest.counts, crowd: crowdFull() }); // crowd：远处人群（#116）；rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
+    c.crowdOff = interest.regionOf(me) !== null; // #323：在殿、讲堂里入寺的（回来的人）不带人群
+    send(c, { ...snap, cfg: toBrowser, rc: interest.counts, crowd: c.crowdOff ? null : crowdFull() }); // crowd：远处人群（#116）；rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
     broadcast(r.events);
     // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
     // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）
