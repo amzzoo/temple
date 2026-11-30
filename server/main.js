@@ -23,7 +23,6 @@ import { createOutbox } from './outbox.js';
 import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
 import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
-import { PHOTO_MAPS, photoFile } from '../public/scene3d/photo-textures.js';
 import { loadGeometryArchive, digest } from './geometry-archive.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -91,10 +90,8 @@ const ROUTES = {
   '/scene3d/lighting.js': 'public/scene3d/lighting.js',
   '/scene3d/clouds.js': 'public/scene3d/clouds.js',
   '/scene3d/pbr-distance.js': 'public/scene3d/pbr-distance.js',
-  ...Object.fromEntries(Object.entries(PHOTO_MAPS).flatMap(([kind,maps]) => maps.map(map => {
-    const f = photoFile(kind,map);
-    return ['/' + f, 'public/' + f];
-  }))),
+  // 照片贴图：只读 public/textures/ 里的档名列路由，不 import public/ 的程序（#317：public/ 来自公开仓库，服务器不执行它）
+  ...Object.fromEntries(fs.readdirSync(path.join(ROOT, 'public/textures')).filter((f) => /^[a-z0-9-]+\.webp$/.test(f)).map((f) => ['/textures/' + f, 'public/textures/' + f])),
   '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
   '/scene3d/terrain.js': 'public/scene3d/terrain.js',
   '/scene3d/monk-lod.js': 'public/scene3d/monk-lod.js',
