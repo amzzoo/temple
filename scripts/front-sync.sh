@@ -56,6 +56,9 @@ push)
   git -C "$W" -c user.name=front-sync -c user.email=front-sync@users.noreply.github.com commit -qm "shared/ 同步自私有仓库 ${M:0:7}（#301，只读复本）
 
 Private-Sync: $M"
+  # clone 之后、推之前，公开 main 都要还是核对过的 $F；变了就整批停下，下次重取清单（#307 Codex）
+  [ "$(git -C "$W" rev-parse origin/main)" = "$F" ] || { echo "公开 main 在核对以后变了，这次不推"; exit 1; }
+  [ "$(git ls-remote "https://github.com/$FRONT.git" refs/heads/main | cut -f1)" = "$F" ] || { echo "公开 main 在推之前变了，这次不推"; exit 1; }
   git -C "$W" push -qf "$(url $FRONT)" shared-sync
   openpr $FRONT shared-sync "【共享规则同步】私有仓库 ${M:0:7}" "私有仓库 main \`${M:0:7}\` 的 \`shared/\`（只读复本，公开侧不改）。改动：$(git diff --stat "$F" "$M" -- shared | tail -1)";;
 merge)
