@@ -1,0 +1,36 @@
+# #301 前端同步：每 30 分钟（也可以手动）。只跑 scripts/front-sync.sh（git 和 GitHub API），不执行公开仓库的程序。
+# 需要仓库 Secret FRONT_SYNC_TOKEN：能写 amzzoo/temple 和 amzzoo/temple-front 的 contents、pull requests 的 token。
+# 用 GITHUB_TOKEN 开的 PR 不会触发 CI，所以要另外一个 token。
+name: Front sync
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: front-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'amzzoo/temple'
+    runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64", "temple-ci"]') }}
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.FRONT_SYNC_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 公开 → 私有（public/）
+        # token 只在脚本每个指令的参数里，不写进 .git/config（#307 Codex）
+        run: |
+          scripts/front-sync.sh merge
+          scripts/front-sync.sh pull
+      - name: 私有 → 公开（shared/）
+        run: scripts/front-sync.sh push
