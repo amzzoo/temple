@@ -8,7 +8,7 @@ parentPort.on('message', ({ seq, ops, viewers, now }) => {
   const t0 = performance.now();
   it.replay(ops);
   const t1 = performance.now(); it.tm.near = 0; it.tm.outer = 0;
-  const s0 = it.stats.skipped, diffs = viewers.length ? it.update(viewers, now) : [];
+  const s0 = it.stats.skipped, i0 = it.stats.idle, diffs = viewers.length ? it.update(viewers, now) : [];
   const t2 = performance.now();
-  parentPort.postMessage({ seq, diffs, n: viewers.length, skipped: it.stats.skipped - s0, ms: t2 - t0, t: { replay: t1 - t0, update: t2 - t1, near: it.tm.near, outer: it.tm.outer } });
+  parentPort.postMessage({ seq, diffs, n: viewers.length, skipped: it.stats.skipped - s0, idle: it.stats.idle - i0, ms: t2 - t0, t: { replay: t1 - t0, update: t2 - t1, near: it.tm.near, outer: it.tm.outer } });
 });

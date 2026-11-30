@@ -362,7 +362,7 @@ export function start(opts = {}) {
     }
     for (let l = 0; l < 3; l++) { joinRecs[l].clear(); tierRecs[l].clear(); }
     leaveRecs.clear(); moveRecs.clear();
-    metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped); nearCarry = 0;
+    metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped, info.idle || 0); nearCarry = 0;
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
     // 分项（#282 第二步）：主线程套用 worker 的结果、编好送出；worker 上照操作改副本、重算（其中近处名单、名单外两层）。父项含子项，不能加起来
     if (info.applyMs !== undefined) metrics.time('apply', info.applyMs);
