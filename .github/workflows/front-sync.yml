@@ -36,6 +36,8 @@ jobs:
         # token 只在脚本每个指令的参数里，不写进 .git/config（#307 Codex）
         run: |
           scripts/front-sync.sh merge
-          scripts/front-sync.sh pull
+          # CI 跑完触发的（workflow_run）只判断合并，不重新同步（#309 Codex）
+          [ "$GITHUB_EVENT_NAME" = workflow_run ] || scripts/front-sync.sh pull
       - name: 私有 → 公开（shared/）
+        if: github.event_name != 'workflow_run'
         run: scripts/front-sync.sh push

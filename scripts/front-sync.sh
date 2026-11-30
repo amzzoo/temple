@@ -24,6 +24,9 @@ pull)
   last=$(git log origin/main -1 --grep='^Front-Sync: ' --format=%B | sed -n 's/^Front-Sync: //p' | tail -1)
   [ "$F" = "$last" ] && { echo "已经同步到 ${F:0:7}"; exit 0; }
   git diff --quiet origin/main "$F" -- public && { echo "public/ 一样（${F:0:7}），不用同步"; exit 0; }
+  # 同步 PR 已经是这个 SHA（等 CI、失败或要人看）就不重推，免得重复跑 CI（#309 Codex）
+  pend=$(git ls-remote "$(url $PRIV)" refs/heads/front-sync | cut -f1)
+  if [ -n "$pend" ] && git fetch -q "$(url $PRIV)" "$pend" 2>/dev/null && git log -1 --format=%B FETCH_HEAD | grep -qx "Front-Sync: $F"; then echo "同步 PR 已经是 ${F:0:7}，不重推"; exit 0; fi
   git checkout -q -B front-sync origin/main
   git rm -rq public && git checkout -q "$F" -- public
   del=$(git diff --cached --no-renames --name-only --diff-filter=D origin/main | tr '\n' ' ') # 改名也算删掉原来的网址（#307 Codex）
