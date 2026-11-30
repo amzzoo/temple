@@ -210,7 +210,7 @@ test('#329 部署顺序：切换前做好静态发布、放进共用的前缀目
   assert.ok(i('npm ci') < i('node scripts/build-static.mjs "$NEW"'));
   assert.ok(i('node scripts/build-static.mjs "$NEW"') < i('cp -al -- "$NEW/static/r/$PREFIX"'));
   assert.ok(i('mv -T -- "$STORE/.$PREFIX.tmp" "$STORE/$PREFIX"') < i('phase=switching'));
-  assert.ok(i('\nhealthy\n') < i('static_parity "$PREFIX"') && i('static_parity "$PREFIX"') < i('phase=committed'), '比对失败时还在 switching，会回滚');
+  assert.ok(i('healthy "$(basename "$NEW")"') < i('static_parity "$PREFIX"') && i('static_parity "$PREFIX"') < i('phase=committed'), '比对失败时还在 switching，会回滚');
   assert.match(deploy, /same_runtime "\$NEW" "\$RUNDIR" "\$STATIC"/);
   // 比对的是同一组标头：大小写、\r、顺序不影响；少一个、值不同都算不一样
   const norm = (h) => sh(`${fn('sec_headers')}\nprintf '%s' "$1" | sec_headers`, h);
