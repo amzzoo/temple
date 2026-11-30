@@ -15,23 +15,34 @@ PREV=""
 phase=staging
 
 switch() { ln -sfn "$1" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"; }
-restart() { sudo -n /usr/bin/systemctl restart jingshan; restarted=1; }
+# 先记下「试过重启」再重启（#342 ChatGPT 审计）：重启可能已经停掉旧进程、新的却没起来，这时回滚一定要再重启一次，不能只把 current 换回去
+restart() { restarted=1; sudo -n /usr/bin/systemctl restart jingshan; }
 restarted=0
+# /health 里的 release（进程从哪一版的目录跑起来，#328）；不是发布目录的名字就当空的
+release_of() { python3 -c 'import json,sys,re
+try: r=json.load(sys.stdin).get("release","")
+except Exception: r=""
+print(r if isinstance(r,str) and re.fullmatch(r"[0-9]{8}-[0-9]{6}-[A-Za-z0-9]{6}",r) else "")' 2>/dev/null || true; }
+health() { curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:3000/health 2>/dev/null; }
+# 进程自己报的那一版；问不到（旧进程、没在跑）就是空的
+running() { { health | release_of; } || true; } # 服务没在跑（第一次装、当掉了）：curl 失败不能让 set -e / pipefail 中断部署
 # 健康检查（#328，#144 D5）：重启后正好是所有人一起重连，/health 和重连的人排同一个队列，人多时会慢。
-# 进程还活着（systemd 说 active）就一直等，最多约 2 分钟；进程死了马上判失败，不白等
+# 进程还活着（systemd 说 active）就一直等，最多 120 秒（照时间算，不照次数）；进程死了马上判失败。
+# 给了 want 就还要核对进程报的版本是 want：健康的却是别的版本，不算发布成功（#342 ChatGPT 审计）
 healthy() {
-  local i
-  for ((i=0; i<120; i++)); do
+  local want=${1:-} t0=$SECONDS body got
+  while (( SECONDS - t0 < 120 )); do
     sleep 1
-    if curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:3000/health >/dev/null 2>&1; then return 0; fi
-    if [ "$i" -ge 5 ] && ! systemctl is-active --quiet jingshan; then echo "服务没有在跑" >&2; return 1; fi
+    if body=$(health); then
+      [ -z "$want" ] && return 0
+      got=$(release_of <<<"$body")
+      [ "$got" = "$want" ] && return 0
+      echo "健康检查：在跑的是「${got:-没报版本}」，不是 $want" >&2; return 1
+    fi
+    if (( SECONDS - t0 >= 5 )) && ! systemctl is-active --quiet jingshan; then echo "服务没有在跑" >&2; return 1; fi
   done
-  return 1
+  echo "健康检查：120 秒内没有回应" >&2; return 1
 }
-# 进程自己报的那一版（/health 的 release，#328）；问不到（旧进程、没在跑）就是空的
-running() { curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:3000/health 2>/dev/null | python3 -c 'import json,sys,re
-r=json.load(sys.stdin).get("release","")
-print(r if re.fullmatch(r"[0-9]{8}-[0-9]{6}-[A-Za-z0-9]{6}",r) else "")' 2>/dev/null || true; }
 # 服务器进程用得到的档（程序、规则、网页、讲经、依赖）和那一版完全一样：不用重启（#328，#144 D1）。
 # 只改了 .github、scripts、test、deploy、docs 的合并就只换 current，在寺的人不断线
 same_runtime() {
@@ -48,7 +59,9 @@ finish() {
     rc=1
     if [ -n "$PREV" ] && [ -d "$PREV" ]; then
       echo "新版本部署失败，退回上一个版本" >&2
-      if switch "$PREV" && { [ "$restarted" = 0 ] || restart; } && healthy; then
+      # 重启过（或试过）：重启回旧版、核对是旧版；没重启过：进程还是原来那个，核对它还在、还是它
+      if [ "$restarted" = 1 ]; then want="$(basename "$PREV")"; else want="$RUN"; fi
+      if switch "$PREV" && { [ "$restarted" = 0 ] || restart; } && healthy "$want"; then
         echo "旧版本已恢复并通过健康检查" >&2
         phase=staging
       else
@@ -160,7 +173,7 @@ PREV="$(readlink -e "$BASE/current" 2>/dev/null || true)"
 if [ -e "$BASE/current" ] && [ ! -L "$BASE/current" ]; then
   echo "current 不是符号链接，取消部署" >&2; exit 1
 fi
-RUN="$(running)"; RUNDIR=""
+RUN="$(running)"; RUNDIR=""; want=""
 [ -n "$RUN" ] && [ -d "$REL/$RUN" ] && RUNDIR="$REL/$RUN"
 phase=switching
 switch "$NEW"
@@ -169,7 +182,7 @@ if [ -n "$RUNDIR" ] && same_runtime "$NEW" "$RUNDIR"; then
 else
   restart
 fi
-healthy
+if [ "$restarted" = 1 ]; then healthy "$(basename "$NEW")"; else healthy "$RUN"; fi
 phase=committed
 [ "$restarted" = 1 ] && RUNDIR="$(readlink -e "$BASE/current")"
 
