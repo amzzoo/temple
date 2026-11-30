@@ -6,7 +6,11 @@ name: Front sync
 on:
   schedule:
     - cron: '*/30 * * * *'
-  workflow_dispatch:
+  workflow_dispatch: # 工作机上的 temple-front-watch 看到公开 main 变了就从这里触发（scripts/front-watch.sh，每 10 秒）
+  # 同步 PR 的 CI 一跑完就判断能不能合并，不等下一次定时（#301）
+  workflow_run:
+    workflows: ['Test and deploy']
+    types: [completed]
 
 permissions:
   contents: read
@@ -17,7 +21,8 @@ concurrency:
 
 jobs:
   sync:
-    if: github.repository == 'amzzoo/temple'
+    # workflow_run 只管 front-sync 分支的 PR；main 的 CI 跑完不用再跑
+    if: github.repository == 'amzzoo/temple' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'front-sync')
     runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64", "temple-ci"]') }}
     timeout-minutes: 10
     env:
@@ -31,6 +36,8 @@ jobs:
         # token 只在脚本每个指令的参数里，不写进 .git/config（#307 Codex）
         run: |
           scripts/front-sync.sh merge
-          scripts/front-sync.sh pull
+          # CI 跑完触发的（workflow_run）只判断合并，不重新同步（#309 Codex）
+          [ "$GITHUB_EVENT_NAME" = workflow_run ] || scripts/front-sync.sh pull
       - name: 私有 → 公开（shared/）
+        if: github.event_name != 'workflow_run'
         run: scripts/front-sync.sh push
