@@ -1,0 +1,3 @@
+# shared/ 里只有服务器用、不公开的档（一行一个）：push 同步时当作不存在，不推到 temple-front、也不因为公开侧没有它就整批停下。
+# 加进来之前确认 public/ 没有任何档 import 它（test/front-sync-private.test.js 会检查）；要公开的档不放这里，照旧整批停下、留给人审。
+shared/waitlist.js

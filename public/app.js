@@ -7,6 +7,7 @@ import { Sound } from './audio.js';
 import { createLecturePlayer } from './lecture.js';
 import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
+import { circuitPoints, lapRoute } from './scene3d/circuit.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
 import { createConn, sitResync } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
@@ -74,7 +75,7 @@ renderLoading();
 // ---------- 状态 ----------
 // status: idle（未入寺） connecting live offline demo stopped
 const W = watchState(); // 观礼（#116）：还没真的入寺、连上时要观礼
-const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, offset: 0, status: 'idle' };
+const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, garden: null, leaves: null, offset: 0, status: 'idle' };
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
 const RENDER_TEST=qp.has('render-test');
 const DEMO = RENDER_TEST || qp.has('demo') || framed;
@@ -94,7 +95,7 @@ const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0, standMo
 // 3D 画面（#30）。浏览器不支持 WebGL 就不画，入寺画面如实请访客换浏览器（不进寺、不连线）
 // 建画面失败（例如显卡驱动拒绝建立 WebGL 2）也一样：如实提示，不让整个页面停住
 const sceneOpts = {
-  S, hour: hourNow, weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
+  S, hour: hourNow, birdsNear: (near, dn) => { Sound.near = near; if (dn) { Sound.day = dn.day; Sound.night = dn.night; } }, // #382：画面告诉声音鸟多近、白天还是夜里 weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
   onLoad(load){detailLoad=load;renderLoading();},
   onFirstFrame(){
     firstFrameMs=performance.mark('temple-first-frame').startTime;
@@ -112,8 +113,20 @@ const sceneOpts = {
   // 点到一个人（拖动镜头不算）：打开他的名牌（可以鞠躬）；点到自己就说明这是自己
   tapPerson: (p) => { if (p.id === S.me) { hidePop(); return toast(t('my_cushion')); } select(p, false); },
   // 点到香炉、钟、灯台（拖动镜头不算）：和按动作栏一样，走过去再做
-  tapObject: (a) => { hidePop(); Act[a]?.(); },
+  tapObject: (a) => { hidePop(); if (/^plot\d+$/.test(a)) return tend(Number(a.slice(4))); if (a === 'tank') return tankTap(); if (a === 'well') return wellTap(); if (a === 'brickpile' || a === 'bricksite') return brickTap(a); if (/^leaf\d+$/.test(a)) return sweepAt(Number(a.slice(4))); if (a === 'circuit') return circuitTap(); Act[a]?.(); }, // 菜园的土畦、水缸（#366）、水井（#369）
   // 点到蒲团（#344）：看得到有人坐着就说有人（最后由服务器裁决）；不然走到蒲团正上方，到了再选静坐时长
+  // 点到佛前礼拜垫（#359）：看得到有人正在那个垫子上拜就说有人（最后由服务器裁决）；不然走到垫子正上方，到了就礼拜（佛像不能点）
+  tapMat: (m) => {
+    hidePop();
+    if (!canAct()) return toast(t('offline_act'));
+    const now = Date.now(), mine = S.people.get(S.me);
+    if (isWorshiping(mine)) return;
+    const on = (q) => Math.round(q.x * 100) === Math.round(m.x * 100) && Math.round(q.z * 100) === Math.round(m.z * 100);
+    for (const p of S.people.values()) if (p.id !== S.me && !p.leaving && isWorshiping(p) && on(posAt(p, now))) return toast(t('mat_taken'));
+    const at = mine && posAt(mine, now);
+    if (at && on(at) && !Math.hypot(mine.dx - at.x, mine.dz - at.z)) return doAct('worship');
+    walker.to({ x: m.x, z: m.z }, () => doAct('worship'), (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+  },
   tapCushion: (c) => {
     hidePop();
     if (!canAct()) return toast(t('offline_act'));
@@ -173,7 +186,8 @@ const lecture = createLecturePlayer({
   root: $('#lecturePanel'), media: $('#lectureMedia'), t: (key, values) => t(key, values),
   now: () => Date.now() + S.offset, config: () => CFG, connected: () => canAct() || S.status === 'watch', entered: () => scene.FX.entered,
   muted: () => !Sound.on,
-  volume: () => { if (S.status === 'watch') return WATCH_VOLUME; const p = S.people.get(S.me); return scene.lectureVolume?.(p ? posAt(p, Date.now()) : null) || 0; }, // 观礼的人没有自己的位置：固定音量（#148 Codex P2）
+  volume: () => { if (S.status === 'watch') return 0; const p = S.people.get(S.me); return scene.lectureVolume?.(p ? posAt(p, Date.now()) : null) || 0; }, // 走近讲堂、露天说法场就自动听到（#76）
+  positionless: () => S.status === 'watch', manualVolume: WATCH_VOLUME, // 观礼的人没有自己的位置：不自动播放，自己按"开始听"才用固定音量听（#76、#148 Codex P2）
   onFrame: (frame) => scene.setLecture?.(frame),
 });
 const cfgOf = (k, d) => (typeof CFG[k] === "number" ? CFG[k] : d);
@@ -216,7 +230,8 @@ setInterval(() => {
 const SLOW = { incense: 'slow_incense', bell: 'slow_bell', worship: 'slow_worship', lamp: 'slow_lamp' };
 const REASON = {
   cooldown: (a) => SLOW[a] || 'slow_wait', room: () => 'slow_bell', target: () => 'gone', pair: () => 'pair_bow',
-  mine: (a) => 'mine_' + a, full: (a) => 'full_' + a, far: () => 'far',
+  mine: (a) => 'mine_' + a, full: (a) => 'full_' + a, far: () => 'far', taken: (a) => (a === 'worship' ? 'mat_taken' : 'cushion_taken'), // 礼拜垫（#359）、蒲团（#344）有人
+  changed: () => 'garden_changed', growing: () => 'garden_growing', dry: () => 'garden_dry', empty: (a) => (a === 'brick' ? 'brick_empty' : 'water_empty'), clean: () => 'sweep_clean', // 菜园（#366）、挑水（#369）、落叶（#368）
 };
 
 // ---------- 动作：发出请求，等服务器确认 ----------
@@ -232,6 +247,69 @@ function doAct(a, extra = {}) {
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
   if (ACTIONS[a]?.cooldown) setCool(a, cdOf(a));
   send({ t: 'do', a, ...extra });
+}
+// 公共菜园（amzzoo/temple#366）：点一块土畦 → 走到旁边 → 照它此刻的样子做一下（空地播种、要浇水就浇、成熟就收），带上看到的状态 s。
+// 别人刚做了（状态不一样）服务器回 changed；在长的不用走过去，直接说还要多久；结果等服务器的 ev:garden 回来才说（诚实原则 3）
+const GARDEN_DUR = 2500; // 弯腰劳动的动画长度（和 shared/garden.js 的 GARDEN.dur 一样）
+function plotStage(n) {
+  const g = S.garden, p = g?.plots?.[n]; if (!p) return null;
+  return p[0] === 2 && Date.now() + S.offset - p[1] >= g.grow ? 3 : p[0];
+}
+function tend(n) {
+  if (!canAct()) return toast(t('offline_act'));
+  const s = plotStage(n); if (s === null) return;
+  if (s === 2) { const p = S.garden.plots[n]; return toast(t('garden_growing', { m: Math.max(1, Math.ceil((p[1] + S.garden.grow - Date.now() - S.offset) / 60000)) })); }
+  if (s === 1 && S.garden.tank <= 0) return toast(t('garden_dry'));
+  walker.toObject('plot' + n, () => { const now = plotStage(n); if (now !== null && canAct()) send({ t: 'do', a: 'garden', n, s: now }); },
+    (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+}
+function tankInfo() { if (S.garden && canAct()) toast(t('garden_tank', { n: S.garden.tank, c: S.garden.cap })); }
+// 挑水（amzzoo/temple#369）：点水井 → 走过去打两桶（挑着的话是倒回井里）；挑着水点水缸 → 走过去倒进去。挑着没挑着照服务器的 w
+// 打扫落叶（amzzoo/temple#368）：点落叶堆 → 走到旁边 → 扫一下（带上看到的堆数）；扫掉一堆等服务器的 ev:sweep 才算
+const SWEEP_DUR = 2500; // 扫地动画的长度（和 shared/sweep.js 的 SWEEP.dur 一样）
+function leafCount(n) {
+  const L = S.leaves, s = L?.spots?.[n]; if (!s) return null;
+  return s[0] >= L.cap ? L.cap : Math.min(L.cap, s[0] + Math.floor(Math.max(0, Date.now() + S.offset - s[1]) / L.regrow));
+}
+function sweepAt(n) {
+  if (!canAct()) return toast(t('offline_act'));
+  if (!leafCount(n)) return toast(t('sweep_clean'));
+  walker.toObject('leaf' + n, () => { const s = leafCount(n); if (s !== null && canAct()) send({ t: 'do', a: 'sweep', n, s }); },
+    (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+}
+// 绕塔（amzzoo/temple#360）：点佛塔西边的石板 → 选 1 / 3 / 7 圈 → 走到起点，照顺时针的路线一段一段走（每段照样等服务器确认）。
+// 点别处、做别的动作、断线就停（walk.js 照旧作废这次走路），不会留下过期的移动
+function circuitTap() { if (!canAct()) return toast(t('offline_act')); openOv('#ovCircuit'); }
+function circuitGo(laps) {
+  if (!canAct()) return toast(t('offline_act'));
+  const pts = circuitPoints(WORLD); if (!pts) return toast(t('blocked'));
+  toast(t('circuit_go', { n: laps }));
+  walker.route([pts[0], ...lapRoute(pts, laps)], () => toast(t('circuit_done', { n: laps }), 5000),
+    (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, 'circuit');
+}
+document.querySelectorAll('#ovCircuit .chips button').forEach((b) => b.addEventListener('click', () => { closeOv('#ovCircuit'); circuitGo(Number(b.dataset.laps)); }));
+// 搬砖（amzzoo/temple#367）：点砖堆 → 走过去抱一块（抱着再点砖堆是放回去）；点工地 → 走过去放下。抱没抱着、工地几块都照服务器
+const holdingBrick = () => (S.people.get(S.me)?.b | 0) > 0;
+function brickTap(key) {
+  if (!canAct()) return toast(t('offline_act'));
+  if (!S.bricks) return;
+  if (key === 'bricksite' && !holdingBrick()) return toast(t('brick_site', { n: S.bricks.count, cap: S.bricks.cap }));
+  if (key === 'bricksite' && S.bricks.count >= S.bricks.cap) return toast(t('full_brick'));
+  walker.toObject(key, () => { if (canAct()) send({ t: 'do', a: 'brick' }); }, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+}
+const Haul = { back: false };
+const carrying = () => (S.people.get(S.me)?.w | 0) > 0;
+function haulAt(key) {
+  if (!canAct()) return toast(t('offline_act'));
+  walker.toObject(key, () => { if (canAct()) { Haul.back = key === 'well' && carrying(); send({ t: 'do', a: 'water' }); } },
+    (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
+}
+function wellTap() { if (S.garden) haulAt('well'); }
+function tankTap() {
+  if (!S.garden) return;
+  if (!carrying()) return tankInfo();
+  if (S.garden.tank >= S.garden.cap) return toast(t('full_water'));
+  haulAt('tank');
 }
 const Act = {
   incense: () => walkThen('burner', 'incense'),
@@ -498,6 +576,7 @@ function applyLang() {
     if (k) b.setAttribute('aria-keyshortcuts', k); else b.removeAttribute('aria-keyshortcuts');
   });
   document.querySelectorAll('#ovSit .chips button').forEach((b) => { b.textContent = t('min', { n: b.dataset.min }); });
+  document.querySelectorAll('#ovCircuit .chips button').forEach((b) => { b.textContent = t('laps', { n: b.dataset.laps }); });
   document.title = t('name');
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
   updEnvironment(); lecture.update(); effectsPanel?.update();
@@ -528,7 +607,7 @@ function startAct(p, a, t0, to) {
 // 有动画长度（ACTIONS[a].dur）的动作都有动画：三拜、鞠躬、合掌、敲木鱼、上香、点灯、敲钟（姿势在 scene3d/anim.js）。
 // t0 是本地 performance 时间：后进来的人从正确的进度开始。鞠躬朝向对象（to）；对象不在画面上时照样鞠躬，只是不转身。
 function animFor(a, p, q, t0) {
-  const dur = ACTIONS[a]?.dur;
+  const dur = a === 'garden' ? GARDEN_DUR : a === 'sweep' ? SWEEP_DUR : ACTIONS[a]?.dur;
   if (!dur) return null;
   return { type: a, t0, dur, to: q ? q.id : null };
 }
@@ -572,6 +651,9 @@ function handle(m) {
       for (const p of m.people) addPerson(p, !known.has(p.id));
       for (const p of m.people) restoreAct(p); // 只恢复画面，不重播声音、不再提示"有人向你鞠躬"
       S.offerings = { incense: [], lamp: [], ...m.offerings };
+      S.leaves = m.leaves || null; // 落叶（#368）
+      S.garden = m.garden || null; // 菜园（#366）：服务器没有（旧版、演示模式）就不画菜
+      S.bricks = m.bricks || null; // 搬砖（#367）：工地的真实砖数
       S.count = typeof m.count === 'number' ? m.count : undefined;
       if (!m.http) { HW.entering = false; HW.lease = null; S.http = false; } // 连上了（入寺或实时观礼）：租约交给这条连线了
       if (m.watch) { S.free = m.free | 0; if (!m.http) setTurn(m); setStatus('watch'); watchBanner(); } // 普通观礼的候补位置看租约（renewLease）
@@ -619,6 +701,23 @@ function ev(m) {
   // 有动画时长的动作：这个人的当前动作换成它
   if (ACTIONS[m.a]?.dur) { const p = S.people.get(m.by ?? m.item?.by); if (p) startAct(p, m.a, m.t0, m.to); }
   switch (m.a) {
+    case 'sweep': { // 落叶（#368）：大家看到同一处少了一堆；扫的人扫地；自己扫的才说
+      if (S.leaves?.spots && Number.isInteger(m.n) && m.n < S.leaves.spots.length) S.leaves.spots[m.n] = m.spot;
+      const p = S.people.get(m.by); if (p) startAct(p, 'sweep', m.t0);
+      if (m.by === me) toast(t(m.spot?.[0] > 0 ? 'sweep_done' : 'sweep_all'));
+      break;
+    }
+    case 'brick': // 搬砖（#367）：工地多了一块（发给所有人）；是自己放的才说
+      if (S.bricks && Number.isInteger(m.count)) S.bricks.count = m.count;
+      if (m.by === me) toast(t('brick_put', { n: m.count }));
+      break;
+    case 'garden': { // 菜园（#366）：大家看到同一块畦的同一个样子；做的人弯腰；是自己做的才说做了什么
+      if (S.garden?.plots && Number.isInteger(m.n) && m.n < S.garden.plots.length) S.garden.plots[m.n] = m.plot;
+      if (S.garden && Number.isInteger(m.tank)) S.garden.tank = m.tank; // 倒水（#369，step 'pour'）只改缸里的水
+      const p = S.people.get(m.by); if (p) startAct(p, 'garden', m.t0);
+      if (m.by === me) toast(t('garden_' + m.step));
+      break;
+    }
     case 'join': addPerson(m.l ? { ...m.p, l: m.l } : m.p, true); restoreAct(m.p); break; // l：名单外的哪一层（#137：1 远处、2 更远，只收到位置和状态，看不到他的动作）
     case 'tier': { const p = S.people.get(m.id); if (p) p.l = m.l | 0; break; }               // 看得到的人换了层（#137）
     case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
@@ -642,6 +741,12 @@ function ev(m) {
         if (m.sitting) p.riseAt = undefined;
         else if (p.sitting) p.riseAt = now;
         p.sitting = m.sitting; p.away = m.away;
+        const w = m.w | 0; // 挑着几份水（#369）：服务器说了才画扁担；自己的才说
+        if (m.id === me) { if (w > 0 && !(p.w > 0)) toast(t('water_fetch')); else if (!w && p.w > 0 && Haul.back) toast(t('water_back')); Haul.back = false; }
+        p.w = w;
+        const b = m.b | 0; // 抱着砖（#367）：服务器说了才画；自己的才说
+        if (m.id === me && b !== (p.b | 0)) toast(t(b ? 'brick_pick' : 'brick_back'));
+        p.b = b;
       }
       if (m.away) chaseLost(m.id, 'away_target');
       break;
@@ -857,7 +962,7 @@ document.addEventListener('visibilitychange', () => {
 function enterTemple(automatic=false) {
   if(loadStage!==3||sceneEntered)return;
   if(automatic){$('#intro').style.transition='none';scene.FX.veil=0;}
-  else Sound.init();
+  else { Sound.init(); lecture.unlock(); } // 入寺那一下点击：替讲堂的声音拿到播放许可，之后走近就自动听到（#76；iOS 只认点击里的播放）
   $('#intro').classList.add('gone');
   scene.FX.entered=true;sceneEntered=true;
   if(scene.renderTest)$('#renderTestPanel').hidden=false;

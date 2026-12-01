@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import './_browser-paths.js';
 import { WORLD } from '../shared/rules.js';
+import { fileURLToPath } from 'node:url';
+import { staticRoutes } from '../server/static-routes.js';
 
 const G = await import('../public/scene3d/geom.js');
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -24,7 +26,10 @@ test('3D 取代 2D：没有人再用 2D 的 scene.js；3D 只依赖 shared/ 和 
 
 test('3D 和第三方文件都在服务器的固定路由里', () => {
   const main = read('server/static-routes.js'); // 路由表（#329 从 main.js 搬过去）
-  for (const f of fs.readdirSync(new URL('../public/scene3d/', import.meta.url))) assert.ok(main.includes(`'/scene3d/${f}': 'public/scene3d/${f}'`), `scene3d/${f} 没有路由`);
+  // scene3d/ 照目录列（#366）：每个模组都有路由，路由表里也没有目录外的东西
+  const routes = staticRoutes(fileURLToPath(new URL('..', import.meta.url)));
+  for (const f of fs.readdirSync(new URL('../public/scene3d/', import.meta.url))) assert.equal(routes[`/scene3d/${f}`], `public/scene3d/${f}`, `scene3d/${f} 没有路由`);
+  for (const [u, f] of Object.entries(routes)) if (u.startsWith('/scene3d/')) assert.match(u, /^\/scene3d\/[a-z0-9-]+\.js$/, `${u} -> ${f}`);
   for (const f of fs.readdirSync(new URL('../public/vendor/', import.meta.url)).filter((f) => f.endsWith('.js'))) assert.ok(main.includes(`'/vendor/${f}': 'public/vendor/${f}'`), `vendor/${f} 没有路由`);
   // 浏览器载入的 shared/ 文件，它们再载入的 shared/ 文件也要有路由（#73：rules.js 载入 world.js，漏了路由画面就整个起不来）
   const routed = new Set([...main.matchAll(/'\/shared\/([\w.-]+\.js)': 'shared\/\1'/g)].map((m) => m[1]));

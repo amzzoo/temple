@@ -1,6 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import './_browser-paths.js';
+import {readFileSync} from 'node:fs';
+const AUTO=/releaseMs/.test(readFileSync(new URL('../public/lecture.js',import.meta.url),'utf8'));
+// temple-front 7334659（#76）把讲堂改成走近自动听。新版 public/lecture.js 同步进来以后，这里「点击才听」的旧行为不再适用，
+// 改由 lecture-player-auto.test.js 测；前端同步合并以后删掉本档（照 #358 的做法：先让测试两版都过，同步才过得了）
+const t=AUTO?test.skip:test;
 const {createLecturePlayer}=await import('../public/lecture.js');
 class Element extends EventTarget{ textContent='';disabled=false;attrs={};setAttribute(k,v){this.attrs[k]=v;} }
 class Media extends EventTarget{
@@ -18,7 +23,7 @@ async function setup(){
  await wait();
  return{player,media,root,button:root.querySelector('button'),nodes,advance:ms=>clock+=ms,online:v=>online=v,fetchFails:v=>fetchFails=v,frames};
 }
-test('不自动播放；点击后迟到从公共进度听，个人停止和恢复不改变排播',async()=>{
+t('不自动播放；点击后迟到从公共进度听，个人停止和恢复不改变排播',async()=>{
  const h=await setup();try{
   assert.equal(h.media.src,'');assert.equal(h.media.paused,true);
   h.button.dispatchEvent(new Event('click'));await wait();
@@ -29,7 +34,7 @@ test('不自动播放；点击后迟到从公共进度听，个人停止和恢�
   h.button.dispatchEvent(new Event('click'));await wait();assert.equal(h.media.currentTime,13);
  }finally{h.player.dispose();}
 });
-test('浏览器拒播时不显示收听成功，重试可恢复；掉线停下，重连对齐进度',async()=>{
+t('浏览器拒播时不显示收听成功，重试可恢复；掉线停下，重连对齐进度',async()=>{
  const h=await setup();try{
   h.media.blocked=true;h.button.dispatchEvent(new Event('click'));await wait();
   assert.equal(h.player.debug().failed,true);assert.equal(h.player.debug().wanted,false);
@@ -40,7 +45,7 @@ test('浏览器拒播时不显示收听成功，重试可恢复；掉线停下�
  }finally{h.player.dispose();}
 });
 
-test('节目单重取失败时停止媒体并撤下展示，恢复后等待用户重新开始',async()=>{
+t('节目单重取失败时停止媒体并撤下展示，恢复后等待用户重新开始',async()=>{
  const h=await setup();try{
   h.button.dispatchEvent(new Event('click'));await wait();assert.equal(h.media.paused,false);
   h.fetchFails(true);await h.player.refresh();assert.equal(h.media.paused,true);assert.equal(h.frames.at(-1).active,false);
@@ -48,7 +53,7 @@ test('节目单重取失败时停止媒体并撤下展示，恢复后等待用�
  }finally{h.player.dispose();}
 });
 
-test('掉线期间仍可取消收听，取消后重连不自动恢复',async()=>{
+t('掉线期间仍可取消收听，取消后重连不自动恢复',async()=>{
  const h=await setup();try{
   h.button.dispatchEvent(new Event('click'));await wait();
   h.online(false);h.player.update();assert.equal(h.button.disabled,false);
