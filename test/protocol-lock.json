@@ -1,13 +1,13 @@
 {
   "protocol": 25,
-  "why": "#359 佛前礼拜垫：shared/cushions.js 加 matLayout / matAt；Room 在垫子上礼拜就占着、别人回 no:worship taken（合进 #381 的讲经音量之后）",
+  "why": "#76 节目单加可选的 links（外部收听）：没有 links 的节目单照旧，旧页面不认识就不显示，PROTOCOL 不变",
   "files": {
     "shared/rules.js": "349d8ceec8e72d909fa4def9c6573b0a72d4be2af58eebc0b1f56b4c688d6f42",
     "shared/room.js": "08ce3df00853d4039372a638ba6da5656599f6bc5d661050dc139af9ba6bab6c",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "d940c1d94d9c346f614cf4453b94541323f918d08676d1a8693fb95bd29c263c",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
-    "shared/lectures.js": "1f89900e77db7af02326b76ea1444cc17421296ca6664e060a84ca27dc9ad10d",
+    "shared/lectures.js": "71eed983e0e2f06c43873e2814ce253e7cb673251285deaf7a152efc6ccc2af6",
     "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c"
   }
 }
