@@ -1,13 +1,13 @@
 {
   "protocol": 24,
-  "why": "#344 蒲团：shared/cushions.js（新）、Room 占用蒲团；state 要坐下回请求者 ok / no:taken（排在 #326 第三段的 23 之后）",
+  "why": "#76 lectureGain 改成自然空间听感（远处真正 0、门口渐弱）：只影响浏览器的音量，消息格式、地图、规则都没变，旧页面照旧对得上",
   "files": {
     "shared/rules.js": "76f971ab05ea47a1d7e0edad973b22452cbd7248e8c17ad44bd99d262e903fb6",
     "shared/room.js": "176dda06504c977192076a971b57c9d0368ecfe66d7dc8baf22373bf99266a0f",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "d940c1d94d9c346f614cf4453b94541323f918d08676d1a8693fb95bd29c263c",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
-    "shared/lectures.js": "d6e405b5efc61eda4a4d153ba3d67dc169761775d99dd0bcd1cfca1d82dc2c87",
+    "shared/lectures.js": "1f89900e77db7af02326b76ea1444cc17421296ca6664e060a84ca27dc9ad10d",
     "shared/cushions.js": "9196a6ddec37cde8cb0d9016e2bca7b9cfece98b959961975dcb06839c04a48b"
   }
 }
