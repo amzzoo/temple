@@ -131,7 +131,10 @@ test('人物 smooth 使用三档共享几何，切换时同步更新可选的访
 test('寺院（#30）：每个障碍都有样子、物件都对得到动作；程序生成的低多边形 + 顶点颜色，不用贴图', async () => {
   const T = await import('../public/scene3d/temple.js');
   const { ACTIONS } = await import('../shared/rules.js');
+  // 传送的入口（#414：物件带 to，例如 toBamboo）的样子由前端会话做（第 4 步）；在那之前画成方块，点了送 go{map}
+  const portal = (k) => !!WORLD.objects[k]?.to;
   for (const k of Object.keys(WORLD.blocks)) {
+    if (portal(k) && !T.MODELS[k]) continue;
     assert.ok(T.MODELS[k], `${k} 没有样子（会画成方块）`);
     const g = T.MODELS[k]();
     assert.ok(g.attributes.color, `${k} 有顶点颜色`);
@@ -139,7 +142,7 @@ test('寺院（#30）：每个障碍都有样子、物件都对得到动作；�
   }
   // 可以点的物件，每个都有一个动作要站在它旁边做（点了就去做那个动作）
   // 菜园的土畦、水缸（#366）、水井（#369）、落叶（#368）、砖堆和工地（#367）不在动作表：点了照物件的名字做（app.js 的 tapObject、scene3d/index.js 的 actionOf）
-  for (const k of Object.keys(WORLD.objects)) assert.ok(Object.values(ACTIONS).some((r) => r.near === k) || /^plot\d+$|^tank$|^well$|^leaf\d+$|^brickpile$|^bricksite$/.test(k), `${k} 没有对应的动作`);
+  for (const k of Object.keys(WORLD.objects)) assert.ok(Object.values(ACTIONS).some((r) => r.near === k) || /^plot\d+$|^tank$|^well$|^leaf\d+$|^brickpile$|^bricksite$/.test(k) || portal(k), `${k} 没有对应的动作`); // 入口：点了送 go{map}（#414）
 });
 
 test('大殿（#73）：墙围住大殿的区域，南墙中间留门；门前有香炉', async () => {

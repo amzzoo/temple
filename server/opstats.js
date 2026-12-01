@@ -74,7 +74,7 @@ export function aggregate(wins) {
     near: { skippedPctMean: wmean((w) => w.near?.skippedPct) },
     timings, kinds, counts,
     // awaySec：在寺、在线的人页面在背景（暂离）的人·秒，照每个窗口结束那一刻的人数 × 窗口长度估计（#326，匿名合计）
-    at: { samples: ats.length, ...at, awaySec: Math.round(wins.reduce((s, x) => s + (x.at?.away || 0) * x.w.windowSec, 0)), acting, regions: lastAt?.regions || null, aoi: lastAt?.aoi ?? null },
+    at: { samples: ats.length, ...at, awaySec: Math.round(wins.reduce((s, x) => s + (x.at?.away || 0) * x.w.windowSec, 0)), acting, regions: lastAt?.regions || null, maps: lastAt?.maps || null, aoi: lastAt?.aoi ?? null },
     memMB: lastAt?.memMB || null, rssMaxMB: Math.max(0, ...ats.map((a) => a.memMB?.rss || 0)),
   };
 }
