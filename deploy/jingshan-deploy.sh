@@ -48,10 +48,18 @@ healthy() {
 # 第三个参数是 static（Nginx 直接给静态档，#329）：public/ 改由 Nginx 照 current 给，Node 不再回静态档，
 # 只剩 Node 自己给的讲经节目单和素材（public/lectures.json、public/lecture-media/）算服务器用得到的档
 same_runtime() {
-  local a=$1 b=$2 p paths=(server shared package.json package-lock.json)
+  local a=$1 b=$2 p skip paths=(server shared package.json package-lock.json)
   if [ "${3:-}" = static ]; then paths+=(public/lectures.json public/lecture-media); else paths+=(public); fi
+  # 目录里每个档的杂凑（排好序）；skip 是要略过的那一个路径。不解析 diff 的文字输出（档名有特殊字元时 diff 会加引号）
+  sums() { (cd "$1" && find . -type f ! -path "$2" -print0 | LC_ALL=C sort -z | xargs -0r sha256sum) 2>/dev/null || echo "读不到 $1"; }
   for p in "${paths[@]}"; do
-    if [ -e "$a/$p" ] || [ -e "$b/$p" ]; then diff -rq --no-dereference -- "$a/$p" "$b/$p" >/dev/null 2>&1 || return 1; fi
+    [ -e "$a/$p" ] || [ -e "$b/$p" ] || continue
+    if [ -d "$a/$p" ] || [ -d "$b/$p" ]; then
+      [ -d "$a/$p" ] && [ -d "$b/$p" ] || return 1
+      # server/version.txt 是 git archive 填进去的提交 SHA（.gitattributes 的 export-subst），每一版都不一样：只略过这一个路径（#342 审计）
+      skip=/none; [ "$p" = server ] && skip=./version.txt
+      [ "$(sums "$a/$p" "$skip")" = "$(sums "$b/$p" "$skip")" ] || return 1
+    else cmp -s -- "$a/$p" "$b/$p" || return 1; fi
   done
 }
 # Nginx 直接给静态档了吗（#329）：安装脚本写的站点设定里有 /opt/jingshan/static 才算；没有就照 #328，public/ 改了要重启 Node
