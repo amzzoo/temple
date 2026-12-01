@@ -39,6 +39,9 @@ export function staticRoutes(root) {
     '/scene3d/pbr-distance.js': 'public/scene3d/pbr-distance.js',
     // 照片贴图：只读 public/textures/ 里的档名列路由，不 import public/ 的程序（#317：public/ 来自公开仓库，服务器不执行它）
     ...Object.fromEntries(fs.readdirSync(path.join(root, 'public/textures')).filter((f) => /^[a-z0-9-]+\.webp$/.test(f)).map((f) => ['/textures/' + f, 'public/textures/' + f])),
+    // 3D 画面的模组：一样照 public/scene3d/ 的档名列（只认小写字母、数字、连字号的 .js，不进子目录）。公开仓库加了新的模组，同步进来就有路由，
+    // 不用另外改这张表（#366：同步 PR 只带 public/，表里没有的新档测试过不了、画面也载入不到）。这些档本来就在公开仓库里
+    ...Object.fromEntries(fs.readdirSync(path.join(root, 'public/scene3d')).filter((f) => /^[a-z0-9-]+\.js$/.test(f)).map((f) => ['/scene3d/' + f, 'public/scene3d/' + f])),
     '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
     '/scene3d/terrain.js': 'public/scene3d/terrain.js',
     '/scene3d/monk-lod.js': 'public/scene3d/monk-lod.js',
