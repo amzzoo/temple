@@ -1,13 +1,13 @@
 {
-  "protocol": 24,
-  "why": "#76 lectureGain 改成自然空间听感（远处真正 0、门口渐弱）：只影响浏览器的音量，消息格式、地图、规则都没变，旧页面照旧对得上",
+  "protocol": 25,
+  "why": "#359 佛前礼拜垫：shared/cushions.js 加 matLayout / matAt；Room 在垫子上礼拜就占着、别人回 no:worship taken（合进 #381 的讲经音量之后）",
   "files": {
-    "shared/rules.js": "76f971ab05ea47a1d7e0edad973b22452cbd7248e8c17ad44bd99d262e903fb6",
-    "shared/room.js": "176dda06504c977192076a971b57c9d0368ecfe66d7dc8baf22373bf99266a0f",
+    "shared/rules.js": "349d8ceec8e72d909fa4def9c6573b0a72d4be2af58eebc0b1f56b4c688d6f42",
+    "shared/room.js": "08ce3df00853d4039372a638ba6da5656599f6bc5d661050dc139af9ba6bab6c",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "d940c1d94d9c346f614cf4453b94541323f918d08676d1a8693fb95bd29c263c",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
     "shared/lectures.js": "1f89900e77db7af02326b76ea1444cc17421296ca6664e060a84ca27dc9ad10d",
-    "shared/cushions.js": "9196a6ddec37cde8cb0d9016e2bca7b9cfece98b959961975dcb06839c04a48b"
+    "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c"
   }
 }
