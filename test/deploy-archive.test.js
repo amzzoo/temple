@@ -50,3 +50,27 @@ test('#342 真的走 git archive：version.txt 每版不一样也不算；只改
     assert.equal(sameStatic(d6, d7), false, 'public/lectures.json 是 Node 给的：要重启');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+const older = (a, b) => spawnSync('bash', ['-c', `${fn('older_than_live')}\nolder_than_live "$1" "$2"`, 'x', a, b]).status === 0;
+
+test('#434 真的走 git archive：包里档案的修改时间就是提交的时间；比线上那一版旧的代码包算「旧」，同一版、新的不算', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'js-older-'));
+  const repo = path.join(root, 'repo');
+  const git = (env, ...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.autocrlf=false', ...a], { encoding: 'utf8', env: { ...process.env, ...env } }).trim();
+  try {
+    fs.mkdirSync(path.join(repo, 'server'), { recursive: true }); git({}, 'init', '-q');
+    const commit = (body, when) => {
+      fs.writeFileSync(path.join(repo, 'server/main.js'), body);
+      const env = { GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when };
+      git(env, 'add', '-A'); git(env, 'commit', '-q', '-m', body); return git({}, 'rev-parse', 'HEAD');
+    };
+    const out = (sha) => { const d = path.join(root, sha.slice(0, 8)); fs.mkdirSync(d); execFileSync('tar', ['-xf', '-'], { cwd: d, input: execFileSync('git', ['-C', repo, 'archive', '--format=tar', sha]) }); return d; };
+    const oldC = commit('old', '2026-12-01T10:00:00Z'), newC = commit('new', '2026-12-01T11:00:00Z');
+    const dOld = out(oldC), dNew = out(newC), dNew2 = dNew; // 同一版：和自己比
+    assert.equal(Math.round(fs.statSync(path.join(dOld, 'server/main.js')).mtimeMs / 1000), Date.parse('2026-12-01T10:00:00Z') / 1000, '修改时间就是提交时间（不然这个检查没有意义）');
+    assert.equal(older(dOld, dNew), true, '旧的包比线上旧：不部署');
+    assert.equal(older(dNew, dOld), false, '新的包：照样部署');
+    assert.equal(older(dNew, dNew2), false, '同一版重新部署：照样部署');
+    assert.equal(older(dNew, path.join(root, 'nothing')), false, '线上那一版没有 server/main.js：不算旧');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

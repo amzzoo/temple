@@ -139,16 +139,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # #434：只部署 main 现在的那个提交。重跑、手动触发旧的运行（例如 TEMPLE_SYNC_TRIGGER 漏出去，#64 审计）不能把线上退回旧版；
-      # 部署前刚好又有新的推送，这次就让给新的那一次（照实说、不部署、不算失败）。真的要退版是维护者在机器上做
-      - name: 只部署 main 现在的那个提交
-        id: current
-        run: |
-          head=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ -n "$head" ] && [ "$head" = "$GITHUB_SHA" ]; then echo ok=1 >> "$GITHUB_OUTPUT"
-          else echo "::notice::这次的提交 ${GITHUB_SHA:0:7} 不是 main 现在的 ${head:0:7}：不部署（旧的运行不能退版）"; fi
       - name: Deploy over SSH
-        if: steps.current.outputs.ok == '1'
         env:
           SSH_KEY: ${{ secrets.EC2_DEPLOY_KEY }}
           KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}

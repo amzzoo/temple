@@ -15,6 +15,8 @@ PREV=""
 phase=staging
 
 switch() { ln -sfn "$1" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"; }
+# 代码包比线上那一版旧（#434）：照 server/main.js 的修改时间比（git archive 设成提交的时间）；线上那一版没有这个档就不算旧
+older_than_live() { [ -f "$2/server/main.js" ] && [ "$(stat -c %Y "$1/server/main.js")" -lt "$(stat -c %Y "$2/server/main.js")" ]; }
 # 先记下「试过重启」再重启（#342 ChatGPT 审计）：重启可能已经停掉旧进程、新的却没起来，这时回滚一定要再重启一次，不能只把 current 换回去
 restart() { restarted=1; sudo -n /usr/bin/systemctl restart jingshan; }
 restarted=0
@@ -200,6 +202,14 @@ except (OSError, ValueError, EOFError, tarfile.TarError) as exc:
     sys.exit(1)
 ' "$NEW"
 if [ ! -f "$NEW/server/main.js" ]; then echo "代码包不完整，取消部署"; exit 1; fi
+# #434：比线上那一版旧的代码包不部署。git archive 包里每个档的修改时间就是那个提交的时间，所以重跑、手动触发旧的运行
+# （不管当时的 workflow 档长什么样）都退不了版；之后只改文档的合并也不影响前一次代码合并照样部署。
+# 真的要退版是维护者在机器上做：JINGSHAN_ALLOW_OLDER=1（部署钥匙的 forced command 收不到用户端的环境变数）
+LIVE="$(readlink -e "$BASE/current" 2>/dev/null || true)"
+if [ -n "$LIVE" ] && [ "${JINGSHAN_ALLOW_OLDER:-}" != 1 ] && older_than_live "$NEW" "$LIVE"; then
+  echo "这个代码包（提交时间 $(date -u -d "@$(stat -c %Y "$NEW/server/main.js")" '+%F %T') UTC）比线上那一版（$(date -u -d "@$(stat -c %Y "$LIVE/server/main.js")" '+%F %T') UTC）旧，不部署（#434）" >&2
+  exit 1
+fi
 
 cd "$NEW"
 if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund --ignore-scripts --loglevel=error
