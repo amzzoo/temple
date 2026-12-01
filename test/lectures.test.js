@@ -84,3 +84,15 @@ test('#76 自然空间听感：讲堂里 1、门外渐弱到 0、背面墙外 0�
  const xs=l.poly.map(p=>p[0]),zs=l.poly.map(p=>p[1]);
  assert.equal(g(door.nx>0?Math.min(...xs)-1:Math.max(...xs)+1,(Math.min(...zs)+Math.max(...zs))/2),0,'讲堂背面墙外 1 米');
 });
+
+test('#76 外部收听：只收 https、最多 20 条、标题必填；没有 links 时节目单照旧', () => {
+ const base = { version: 1, firstDay: '2026-11-30', episodes: [] };
+ assert.equal(normalizeProgram(base).links, undefined);
+ const p = normalizeProgram({ ...base, links: [{ title: ' 修行要诀 ', speaker: '元音老人', url: 'https://www.ffxzxy.com/video', source: '印心之家' }] });
+ assert.deepEqual(p.links, [{ title: '修行要诀', url: 'https://www.ffxzxy.com/video', host: 'www.ffxzxy.com', speaker: '元音老人', source: '印心之家' }]);
+ for (const bad of [{ title: 'x', url: 'http://a.example/' }, { title: 'x', url: 'javascript:alert(1)' }, { title: '', url: 'https://a.example/' }, { title: 'x', url: 'https://a.example/"><script>' }, 'x'])
+   assert.throws(() => normalizeProgram({ ...base, links: [bad] }), /外部链接/);
+ assert.throws(() => normalizeProgram({ ...base, links: 'x' }), /外部链接/);
+ const many = Array.from({ length: 30 }, (_, i) => ({ title: 't' + i, url: 'https://a.example/' + i }));
+ assert.equal(normalizeProgram({ ...base, links: many }).links.length, 20);
+});
