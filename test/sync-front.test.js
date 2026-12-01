@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync,rmSync,mkdirSync,writeFileSync,readFileSync,symlinkSync,existsSync} from 'node:fs';
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {syncPatch} from '../scripts/sync-front.mjs';
@@ -39,11 +39,11 @@ test('conflicting private change stops before worktree modification',t=>{
   assert.throws(()=>syncPatch(root,base,source,true));
   assert.equal(git('status','--porcelain'),'');
 });
-// Windows 没开开发者模式时建不了符号连结（EPERM）：那就跳过这一项，照实说原因（Linux 的 CI 照样测）
-const canLink=(()=>{const d=mkdtempSync(join(tmpdir(),'link-probe-'));try{symlinkSync('x',join(d,'l'));return true;}catch{return false;}finally{rmSync(d,{recursive:true,force:true});}})();
-test('reject symlink and unknown path',{skip:!canLink&&'这台机器建不了符号连结'},t=>{
+test('reject symlink and unknown path',t=>{
   const {root,git,base,source}=fixture(t);
   git('switch','--detach',source);
-  symlinkSync('app.js',join(root,'public/scene3d/link.js'));git('add','.');git('commit','-qm','link');
+  // 直接在索引里放一个符号连结（120000），不在磁碟上建：Windows 一般用户不能建符号连结，Linux 上意思一样
+  const blob=execFileSync('git',['hash-object','-w','--stdin'],{cwd:root,input:'app.js',encoding:'utf8'}).trim();
+  git('update-index','--add','--cacheinfo','120000,'+blob+',public/scene3d/link.js');git('commit','-qm','link');
   assert.throws(()=>syncPatch(root,base,git('rev-parse','HEAD')),/Non-regular/);
 });

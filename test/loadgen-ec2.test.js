@@ -1,3 +1,4 @@
+import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,7 +45,7 @@ exit 0
   // GitHub 上的压测锁用本机的 bare 仓库代替（真的 git、真的 --force-with-lease 语义）
   const remote = path.join(dir, 'remote.git');
   spawnSync('git', ['init', '-q', '--bare', remote]);
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, MOCK: dir, LOADGEN_LOCK: path.join(dir, 'lock'), LOADGEN_KEY: path.join(dir, 'key'), LOADGEN_SSH_TRIES: '2', LOADGEN_SSH_GAP: '0',
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, MOCK: dir, LOADGEN_LOCK: path.join(dir, 'lock'), LOADGEN_KEY: path.join(dir, 'key'), LOADGEN_SSH_TRIES: '2', LOADGEN_SSH_GAP: '0',
     LOADGEN_LOCK_REMOTE: remote, LOADGEN_HELD: path.join(dir, 'held'), LOADGEN_OWNER: 'test' };
   const run = (args, extra = {}) => spawnSync('bash', [SCRIPT, ...args], { env: { ...env, ...extra }, encoding: 'utf8' });
   const log = () => (fs.existsSync(path.join(dir, 'log')) ? fs.readFileSync(path.join(dir, 'log'), 'utf8') : '');
