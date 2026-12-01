@@ -1,3 +1,4 @@
+import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 // 前端同步自动合并的白名单（#318，#144 e）：只有画面的档自动合并，联网入口和执行面留给人看
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

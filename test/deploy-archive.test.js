@@ -1,3 +1,4 @@
+import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 // #342 审计：部署包是 git archive 做的，server/version.txt 会被 export-subst 换成提交的 SHA。
 // 真的走一次 git archive：只差 docs/、test/ 的两个提交要判成「一样」（不用重启）；server/ 里别的档、别处的同名档有变要判「不一样」
 import { test } from 'node:test';

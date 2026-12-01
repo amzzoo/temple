@@ -1,3 +1,4 @@
+import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 // 只有服务器用的 shared/ 档（scripts/shared-private.txt）：push 同步不推它、也不因为公开侧没有它就整批停下（2026-12-01 shared/waitlist.js 卡住同步）。
 // 跑真的 front-sync.sh push：git 是真的（github.com 的网址用 url.insteadOf 换成本机的 bare 仓库），GitHub API（curl）和 jq 是假的
 import { test } from 'node:test';

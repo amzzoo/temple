@@ -1,3 +1,4 @@
+import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 // 纯前端免重启（#329，#144 D2，#315 更正 1–2）：Nginx 直接给的静态发布
 // - 照路由表做（一份清单）、照内容的前缀、首页指到前缀、几何清单和 Node 给的一样、表外的档不发布
 // - Nginx 设定：每个静态 location 带和 Node 一样的安全标头（HTTPS 时还有 HSTS），动态路径照旧给 Node
