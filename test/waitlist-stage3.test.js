@@ -23,8 +23,8 @@ async function boot(env = {}) {
   app.port = app.server.address().port;
   return app;
 }
-function client(app, token, hello = {}) {
-  const ws = new WebSocket(`ws://127.0.0.1:${app.port}/ws`, { headers: { 'X-Forwarded-For': rip() } });
+function client(app, token, hello = {}, ip = rip()) {
+  const ws = new WebSocket(`ws://127.0.0.1:${app.port}/ws`, { headers: { 'X-Forwarded-For': ip } });
   const c = { ws, msgs: [], waiters: [] };
   ws.on('message', (d, bin) => { for (const m of decode(d, bin)) { c.msgs.push(m); for (const w of [...c.waiters]) if (w.f(m)) { c.waiters.splice(c.waiters.indexOf(w), 1); w.res(m); } } });
   ws.on('error', () => {});
@@ -106,5 +106,38 @@ test('#326 第三段：轮到了没来就拿掉、如实说（wq reason timeout�
     app.room.remove(app.room.byToken.get(tok('b'))); await sleep(150);
     const d = await lease(app, {});
     assert.deepEqual(d.j, { go: true, pos: 0 }, '有空位又没人在等：租约直接回可以入寺，不发号');
+  } finally { for (const c of cs) c.ws.close(); await app.stop(); }
+});
+
+test('#372 审计：同一个 token 两个观礼分页，在一个按「取消候补」，两个都收到不在候补了（不会一直显示第 N 位）', async () => {
+  const app = await boot({ LOADTEST: '1', LOADTEST_SEATS: '1' });
+  const cs = [];
+  try {
+    const a = client(app, tok('a')); cs.push(a); await a.next((m) => m.t === 'snapshot' && !m.watch);
+    const t1 = client(app, tok('t'), { watch: true }); cs.push(t1); await t1.next((m) => m.t === 'snapshot' && m.watch);
+    const t2 = client(app, tok('t'), { watch: true }); cs.push(t2); await t2.next((m) => m.t === 'snapshot' && m.watch);
+    t1.send({ t: 'wait' }); await t1.after((m) => m.t === 'wq' && m.pos === 1);
+    t2.send({ t: 'wait' }); await t2.after((m) => m.t === 'wq' && m.pos === 1); // 同一张票：两个分页都是第 1 位
+    const w2 = t2.after((m) => m.t === 'wq' && m.pos === 0);
+    t1.send({ t: 'unwait' });
+    await t1.after((m) => m.t === 'wq' && m.pos === 0);
+    assert.equal((await w2).pos, 0, '另一个分页也知道不在候补了');
+    assert.equal(app.waitlist.size, 0);
+  } finally { for (const c of cs) c.ws.close(); await app.stop(); }
+});
+
+test('#372 审计：同一个网路的票满了，但有空位又没人在等：直接入寺（go），不说排不进去', async () => {
+  const app = await boot({ LOADTEST: '1', LOADTEST_SEATS: '1', MAX_PER_IP: '1' });
+  const cs = [], ip = '10.9.9.9';
+  try {
+    const a = client(app, tok('a')); cs.push(a); await a.next((m) => m.t === 'snapshot' && !m.watch); // 寺里满了
+    const x = client(app, tok('x'), { watch: true }, ip); cs.push(x); await x.next((m) => m.t === 'snapshot' && m.watch);
+    x.send({ t: 'wait' }); await x.after((m) => m.t === 'wq' && m.pos === 1); // 同一个网路的人排上（这个网路的票满了：1 张）
+    x.ws.close(); await x.closed; await sleep(100); // 断线：票留着（宽限期内），但人不在、不会被请
+    app.room.remove(app.room.byToken.get(tok('a'))); await sleep(150); // 空出座位，现在在等的人没有
+    const w = client(app, tok('w'), { watch: true }, ip); cs.push(w); await w.next((m) => m.t === 'snapshot' && m.watch);
+    w.send({ t: 'wait' });
+    const r = await w.after((m) => m.t === 'wq');
+    assert.equal(r.go, true, `有空位又没人在等：不用排（原来先查票数，回 busy、说排不进去）；收到 ${JSON.stringify(r)}`);
   } finally { for (const c of cs) c.ws.close(); await app.stop(); }
 });

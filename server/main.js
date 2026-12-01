@@ -451,6 +451,7 @@ export function start(opts = {}) {
     const key = c.wkey || c.wtok;
     if (!key || room.byToken.has(key)) return;
     if (wl.byToken.get(key)) { const v = attach(c, key, now); return send(c, wqMsg(v)); }
+    if (wl.open(freeSeats(), qNew) > 0) return send(c, { t: 'wq', pos: 0, go: true }); // 有空位又没人在等：不用排，直接入寺（先于票数检查）
     if (ipTickets(c.ip) >= MAX_PER_IP) return send(c, { t: 'wq', pos: 0, reason: 'busy' }); // 3.5：同一个 IP 的票满了，如实说排不进去
     const r = wl.request(key, now, freeSeats(), qNew);
     if (r.direct) return send(c, { t: 'wq', pos: 0, go: true });
@@ -461,7 +462,7 @@ export function start(opts = {}) {
   function unwait(c, now) { // 自己取消：拿掉这张票，照样观礼
     const key = c.wkey; if (!key) return;
     const e = wl.byToken.get(key);
-    if (e && !e.door) { for (const k of live.get(key) || []) { k.wkey = null; k.wpos = 0; } live.delete(key); wl.cancel(key, e.seq); unticket(key); save(); }
+    if (e && !e.door) { for (const k of live.get(key) || []) { k.wkey = null; k.wpos = 0; if (k !== c) send(k, { t: 'wq', pos: 0 }); } live.delete(key); wl.cancel(key, e.seq); unticket(key); save(); } // 同一个 token 的别的分页也马上知道
     send(c, { t: 'wq', pos: 0 });
   }
   function leaseHttp(req, res, ip) {
@@ -489,6 +490,7 @@ export function start(opts = {}) {
       if (e) { own(key, ip); leaseUp.add(key); v = wl.seen(key, e.seq, now); }
       else {
         if (leaseAll.size >= cfg['watch.queueMax']) return out(503, { error: 'full', wait: wl.size });
+        if (wl.open(freeSeats(), qNew) > 0) return out(200, { go: true, pos: 0 }); // 有空位又没人在等：不用排（先于票数检查，#372 审计）
         if (ipTickets(ip) >= MAX_PER_IP) return out(429, { error: 'busy' }); // 3.5：实时观礼的票和租约合起来算
         id = crypto.randomBytes(16).toString('base64url'); key = leaseKey(id);
         const r = wl.request(key, now, freeSeats(), qNew); // 第三段：浏览器只有访客按了「排队入寺」才来拿
