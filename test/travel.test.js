@@ -140,7 +140,8 @@ function client(port, token = tok('t' + Math.random().toString(36).slice(2))) {
     ws, msgs, token,
     next(pred, ms = 3000, from = 0) { const hit = msgs.slice(from).find(pred); if (hit) return Promise.resolve(hit); return new Promise((res, rej) => { const w = { pred, res }; waiters.push(w); setTimeout(() => rej(new Error('timeout waiting')), ms); }); },
     send(o) { ws.send(JSON.stringify(o)); },
-    close() { ws.close(); return new Promise((r) => ws.once('close', r)); },
+    // 已经关了（例如同一个 token 另开分页，被服务器 bye:replaced 关掉）就不用等 close 事件，不然会一直等
+    close() { if (ws.readyState === WebSocket.CLOSED) return Promise.resolve(); ws.close(); return new Promise((r) => ws.once('close', r)); },
   };
   return c;
 }
@@ -260,7 +261,9 @@ test('Room.mapCounts：每张图在场的真实人数，加起来是全寺人数
   const a = room.join(tok('mc-a')).person, b = room.join(tok('mc-b')).person;
   room.join(tok('mc-c'));
   assert.deepEqual(room.mapCounts(), { nalanda: 3, bamboo: 0 });
-  b.map = 'bamboo';
+  const w = room.maps.nalanda.world, at = approachPoint('toBamboo', w.spawn, w);
+  b.x = b.dx = at.x; b.z = b.dz = at.z; b.mt = now; now += GO_MS + 1;
+  assert.deepEqual(room.go(b.id, 'bamboo').reply, []);
   assert.deepEqual(room.mapCounts(), { nalanda: 2, bamboo: 1 });
   room.disconnect(a.id);
   assert.deepEqual(room.mapCounts(), { nalanda: 1, bamboo: 1 });
@@ -282,6 +285,55 @@ test('服务器：传送以后各图人数跟着变（count 的 m），全寺人
     const c = await b.next((m) => m.t === 'count' && m.m && m.m.bamboo === 1, 3000, n);
     assert.equal(c.n, 2, '全寺人数不变'); assert.equal(c.m.nalanda, 1);
   } finally { await Promise.all([a, b].map((x) => x.close())); await app.stop(); }
+});
+
+test('性质：各图人数跟着 join / disconnect / remove / go / 重连加减，随时等于扫一遍算出来的数（#432 审计第 2 点）', () => {
+  let now = 10_000_000;
+  const room = new Room({ now: () => now, maps: { nalanda: buildWorld({ courts: 4 }), bamboo: BAMBOO } });
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const toks = Array.from({ length: 12 }, (_, i) => tok('prop' + i));
+  for (let step = 0; step < 400; step++) {
+    now += 500;
+    const k = toks[(rnd() * toks.length) | 0], id = room.byToken.get(k), p = id && room.people.get(id), r = rnd();
+    if (!p || r < 0.25) room.join(k);
+    else if (r < 0.45) room.disconnect(p.id);
+    else if (r < 0.55) room.remove(p.id);
+    else if (p.online) {
+      const to = p.map === 'bamboo' ? 'nalanda' : 'bamboo', w = room.maps[p.map].world;
+      const at = approachPoint(Object.keys(w.objects).find((o) => w.objects[o].to === to), w.spawn, w);
+      if (at) { p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = now; now += GO_MS + 1; room.go(p.id, to); }
+    }
+    assert.deepEqual(room.mapCounts(), room.mapCountsScan(), `第 ${step} 步`);
+    const m = room.mapCounts(); assert.equal(m.nalanda + m.bamboo, room.presentCount());
+  }
+});
+
+test('服务器：节流窗口里两次方向相反的传送，窗口中间拿到快照的人最后也会收到对的各图人数（#432 审计第 1 点）', async () => {
+  const app = await boot({ AOI_WORKER: 'off', COUNT_MS: '3500' }); // 窗口要比传送的冷却（3 秒）长，才来得及来回
+  const port = app.server.address().port;
+  const tokC = tok('mc-window-c');
+  const a = client(port), b = client(port), c = client(port, tokC);
+  let c2;
+  try {
+    const sa = await a.next((m) => m.t === 'snapshot'); await b.next((m) => m.t === 'snapshot'); await c.next((m) => m.t === 'snapshot');
+    await b.next((m) => m.t === 'count' && m.n === 3, 5000); // 三个人进来的人数发了（这一次开了节流窗口）
+    await sleep(3700); // 等这个窗口过去：d 进来就马上广播
+    const d = client(port); await d.next((m) => m.t === 'snapshot'); // d 进来：马上广播一次（窗口从这里开始），m = {nalanda: 4, bamboo: 0}
+    await b.next((m) => m.t === 'count' && m.n === 4);
+    put(app, sa.you, atGate());
+    a.send({ t: 'go', map: 'bamboo' });
+    await a.next((m) => m.t === 'snapshot' && m.map === 'bamboo');
+    c2 = client(port, tokC); // 同一个 token 再开一个分页：人数不变，拿到一份 mc = {3, 1} 的快照
+    const s2 = await c2.next((m) => m.t === 'snapshot');
+    assert.deepEqual(s2.mc, { nalanda: 3, bamboo: 1 });
+    await sleep(GO_MS + 150);
+    put(app, sa.you, atGate(BAMBOO));
+    a.send({ t: 'go', map: 'nalanda' });
+    await a.next((m) => m.t === 'snapshot' && m.map === 'nalanda'); // 各图人数又回到广播过的 {4, 0}
+    const fix = await c2.next((m) => m.t === 'count' && m.m && m.m.bamboo === 0, 5000);
+    assert.deepEqual(fix.m, { nalanda: 4, bamboo: 0 }, '窗口中间拿到快照的人也收到对的数');
+    d.close();
+  } finally { await Promise.all([a, b, c, c2].filter(Boolean).map((x) => x.close())); await app.stop(); }
 });
 
 test('服务器：传送后断线重连、重启，都回到原来那张图（存档带地图）', async () => {
