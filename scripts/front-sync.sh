@@ -60,14 +60,21 @@ Front-Sync: $F"
 push)
   priv && M=$(git rev-parse origin/main)
   g fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
-  git diff --quiet "$F" "$M" -- shared && { echo "shared/ 一样"; exit 0; }
+  # 只有服务器用的档（scripts/shared-private.txt，照要同步的那个提交读）：当作不存在，不推、不比
+  only=$(git show "$M:scripts/shared-private.txt" 2>/dev/null | sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' || true)
+  ex=(); while IFS= read -r p; do if [ -n "$p" ]; then ex+=(":(exclude)$p"); fi; done <<<"$only"
+  git diff --quiet "$F" "$M" -- shared "${ex[@]}" && { echo "shared/ 一样"; exit 0; }
   # 只更新公开仓库已经有的档案（维护者确认公开的那一份，#307 Codex）；私有这边多了或少了档案就整批停下，留给人审
-  pub=$(git ls-tree -r --name-only "$F" -- shared) mine=$(git ls-tree -r --name-only "$M" -- shared)
+  pub=$(git ls-tree -r --name-only "$F" -- shared) mine=$(git ls-tree -r --name-only "$M" -- shared | grep -vxF -f <(printf '%s\n' "$only") || true)
+  hit=$(grep -xF -f <(printf '%s\n' "$only") <<<"$pub" || true)
+  [ -z "$only" ] || [ -z "$hit" ] || { echo "公开仓库已经有不公开清单里的档，不推，要人审：$hit"; exit 1; }
   [ "$pub" = "$mine" ] || { echo "shared/ 的档案清单和公开仓库不一样，不自动推，要人审："; diff <(echo "$pub") <(echo "$mine") || true; exit 1; }
   W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
   git clone -q --no-checkout "https://github.com/$FRONT.git" "$W" && git -C "$W" checkout -q -B shared-sync "$F" # 公开仓库，不用 token；分支从刚才核对的那个 SHA 建（#307 Codex）
   git -C "$W" rm -rq shared 2>/dev/null || true
-  git archive "$M" shared | tar x -C "$W" && git -C "$W" add -A shared
+  git archive "$M" shared | tar x -C "$W"
+  while IFS= read -r p; do if [ -n "$p" ]; then rm -f -- "$W/$p"; fi; done <<<"$only"
+  git -C "$W" add -A shared
   # 推之前照实际暂存的差异再核一次：只能是这份基线里已有的档案被修改，不能新增、删除
   bad=$(git -C "$W" diff --cached --no-renames --name-status "$F" | awk -F'\t' -v L="$pub" 'BEGIN{n=split(L,a,"\n"); for(i=1;i<=n;i++) ok[a[i]]=1} $1!="M" || !ok[$2]')
   [ -z "$bad" ] || { echo "要推的差异超出公开的档案，不推："; echo "$bad"; exit 1; }
@@ -78,7 +85,7 @@ Private-Sync: $M"
   [ "$(git -C "$W" rev-parse origin/main)" = "$F" ] || { echo "公开 main 在核对以后变了，这次不推"; exit 1; }
   [ "$(git ls-remote "https://github.com/$FRONT.git" refs/heads/main | cut -f1)" = "$F" ] || { echo "公开 main 在推之前变了，这次不推"; exit 1; }
   g -C "$W" push -qf "$(url $FRONT)" shared-sync
-  openpr $FRONT shared-sync "【共享规则同步】私有仓库 ${M:0:7}" "私有仓库 main \`${M:0:7}\` 的 \`shared/\`（只读复本，公开侧不改）。改动：$(git diff --stat "$F" "$M" -- shared | tail -1)";;
+  openpr $FRONT shared-sync "【共享规则同步】私有仓库 ${M:0:7}" "私有仓库 main \`${M:0:7}\` 的 \`shared/\`（只读复本，公开侧不改）。改动：$(git diff --stat "$F" "$M" -- shared "${ex[@]}" | tail -1)";;
 merge)
   pr=$(api "https://api.github.com/repos/$PRIV/pulls?state=open&head=amzzoo:front-sync" | jq '.[0] // empty')
   [ -n "$pr" ] || { echo "没有开着的同步 PR"; exit 0; }
