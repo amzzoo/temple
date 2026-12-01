@@ -300,3 +300,21 @@ test('性质测试：随机事件，每一步检查 I1–I7', () => {
   for (const n of ['arrive', 'request', 'cancel', 'disconnect', 'late', 'twoConn', 'reconnect', 'enter', 'dupEnter', 'admit', 'leave', 'save', 'restart']) assert.ok(counts[n] > 100, n);
   assert.ok(performance.now() - t0 < 5000, '跑得快');
 });
+
+test('换认人的键（#326）：租约 id 换成 token，位置、顺序号、轮到都照旧；同一个人两张票留轮到的、否则留先排的', () => {
+  const w = new Waitlist({ holdMs: 1000 });
+  const l = w.request('L:x', 0, 0), t = w.request('tok', 0, 0), m = w.request('L:y', 0, 0);
+  assert.equal(w.rekey('L:nope', 'tok'), null);
+  const kept = w.rekey('L:x', 'tok');
+  assert.equal(kept.seq, l.seq, '先排的那张留下'); assert.equal(w.size, 2);
+  assert.equal(w.status('tok', 0).pos, 1); assert.equal(w.status('L:x', 0).pos, 0);
+  assert.equal(w.leave('tok', t.seq, 0), false, '拿掉的那张的顺序号对不上了');
+  w.seen('tok', l.seq, 0, true); w.seen('L:y', m.seq, 0, true);
+  w.tick(0, 1, 0); // 请 tok
+  w.request('u', 0, 0);
+  const r = w.rekey('u', 'tok');
+  assert.equal(r.seq, l.seq, '轮到的那张留下'); assert.equal(w.offered, 1);
+  w.tick(0, 2, 0);
+  assert.equal(w.rekey('L:y', 'v').until > 0, true, '轮到了也照样换'); assert.equal(w.offered, 2);
+  assert.equal(w.take('v'), true); assert.equal(w.offered, 1);
+});

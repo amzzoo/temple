@@ -105,6 +105,20 @@ export class Waitlist {
     return true;
   }
 
+  // 换认人的键（#326 第二段：旧页面的共享画面续约只带租约 id、不带 token，票先照租约 id 认；改看实时、带租约入寺时换成 token）。
+  // to 已经有票：同一个人两张票只留一张（轮到的优先，否则留先排的），另一张拿掉。回传留下的那张（没有 from 的票回 null）
+  rekey(from, to) {
+    const a = this.byToken.get(from);
+    if (!a || from === to) return a || null;
+    const b = this.byToken.get(to);
+    if (b) {
+      if (!!b.until > !!a.until || (!!b.until === !!a.until && b.seq < a.seq)) { this.drop(a, null); this.ended.delete(from); return b; }
+      this.drop(b, null);
+    }
+    this.byToken.delete(from); a.token = to; this.byToken.set(to, a); this.ended.delete(to);
+    return a;
+  }
+
   // 提交点：room.join 成功的那一刻、同一段同步的程序里叫（不是快照发出去以后）。在寺的人不留票（I4），所以不看 seq。
   // 回 true 表示用的是替他留的座位（外面不要再当新访客算）
   take(token) { const e = this.byToken.get(token); if (!e) return false; const had = !!e.until; this.drop(e, null); this.ended.delete(token); return had; }
