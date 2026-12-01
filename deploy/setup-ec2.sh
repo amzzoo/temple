@@ -606,7 +606,7 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         add_header Cache-Control "no-cache";
         #js-headers#
         location ~ \.gz$ { return 404; }
-        try_files $uri @node;
+        try_files $uri $uri/index.html @node; # 首页 / 也照静态发布给（只写 $uri 的话目录不算档，/ 会掉到 Node、拿到没改写的 index.html）
     }
     location @node {
         proxy_pass http://127.0.0.1:3000;
@@ -639,7 +639,7 @@ types {
         }
         default_type application/octet-stream;
         charset utf-8;
-        charset_types text/html text/javascript;
+        charset_types text/javascript; # text/html 本来就在预设里，再写一次 Nginx 会警告 duplicate MIME type
         gzip off;
         gzip_static on;
         gzip_vary on;
@@ -797,6 +797,9 @@ for route in / /app.js "/r/$static_prefix/app.js"; do
   done
   if [ -n "$DOMAIN" ] && ! grep -q '^strict-transport-security:' <<<"$smoke_headers"; then echo "Nginx 静态档缺 HSTS：$route" >&2; exit 1; fi
 done
+# 首页 / 要是静态发布那一份（指到这一版的前缀）：/ 掉到 Node 的话拿到的是没改写的首页，没有不混版的保证（#365，审计 7296945236）
+smoke_home=$("${smoke_curl[@]}" "$smoke_url/" 2>/dev/null) || smoke_home=''
+grep -qF "/r/$static_prefix/" <<<"$smoke_home" || { echo "Nginx 首页 / 没有指到这一版的静态前缀 /r/$static_prefix/（/ 是不是掉到 Node 了？）" >&2; exit 1; }
 # 只验证升级，不发 hello、不创建访客。升级成功后 curl 等待至超时是预期行为。
 ws_headers=$(mktemp)
 ws_rc=0
