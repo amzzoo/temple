@@ -116,11 +116,10 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
         if: steps.tested.outputs.skip != 'true' && steps.docs.outputs.only != 'true'
-      # #404：node 默认同时跑「核数 − 1」个测试档，cc-test-1 只有 2 核，等于一个一个跑；测试多半在等计时器和本机连线，同时跑 3 个
       # 步骤名字 Run npm test 不能改：上面 #301 照这个名字认 PR 上测过
       - name: Run npm test
         if: steps.tested.outputs.skip != 'true' && steps.docs.outputs.only != 'true'
-        run: npm test -- --test-concurrency=3
+        run: npm test
       # 此步在实际 npm test 成功后才执行（只改文档、没跑测试的不留）；main 上只认同一 run attempt 的成功标记。
       - name: PR main tree tested v1
         if: github.event_name == 'pull_request' && steps.pr_tree.outputs.reusable == 'true' && steps.docs.outputs.only != 'true'
