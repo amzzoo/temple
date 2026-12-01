@@ -2,6 +2,7 @@
 // 服务器、浏览器（演示模式）、测试都读这一个文件。改规则只改这里。
 
 import { buildWorld } from './world.js';
+import { buildBamboo, BAMBOO_ID } from './bamboo.js';
 
 // 发送队列（server/outbox.js）：别人的事件最多晚这么久才发出（每个连接每这么久最多写一次）；后台设定 flush.ms（#72）
 export const FLUSH_MS = 200; // 维护者 2026-12-01（#280、#331）：100 → 200，第三十四次 regions CPU 约 −17%、合掌 p99 0.26 → 0.31 秒
@@ -22,7 +23,8 @@ export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么�
 // WORLD 是 let：院落数是后台设定（courts），服务器启动时、浏览器拿到 cfg 时用 setWorld() 换成那个院落数的地图。
 // 载入 WORLD 的人看到的永远是最新的（ES 模块的 live binding）；用它算出东西存起来的（room.js 的障碍外框……）要自己看 WORLD 有没有换。
 export let WORLD = buildWorld();
-export function setWorld(opts) { WORLD = buildWorld(opts); return WORLD; }
+// 换地图（#414）：浏览器到了竹林精舍就把 WORLD 换成竹林（room.js 的几何、画面的模组都读 WORLD）；服务器每张图有自己的 world，不靠这个
+export function setWorld(opts = {}) { WORLD = opts.map === BAMBOO_ID ? buildBamboo() : buildWorld(opts); return WORLD; }
 
 // ---------- 随机名字（#7：只用随机法名，不能自己取名） ----------
 // 服务器给每人一个编号 n（0 ≤ n < NAME_ADJ × NAME_NOUN，在寺中不重复）。

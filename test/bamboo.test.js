@@ -21,3 +21,14 @@ test('从到达点走得到：回那烂陀寺的入口、池边、亭子里、�
   }
   assert.ok(!walkable(-14, -2, w), '池里不能走');
 });
+
+test('setWorld({ map: bamboo })：浏览器换地图时 WORLD 换成竹林；其他照旧是那烂陀寺（#414）', async () => {
+  const { setWorld, WORLD } = await import('../shared/rules.js');
+  const was = WORLD.courts;
+  try {
+    const b = setWorld({ map: BAMBOO_ID });
+    assert.equal(b.map, BAMBOO_ID); assert.ok(b.objects.toNalanda);
+    const n = setWorld({ courts: 4 });
+    assert.notEqual(n.map, BAMBOO_ID); assert.equal(n.courts, 4);
+  } finally { setWorld({ courts: was }); }
+});
