@@ -26,14 +26,24 @@ concurrency:
 
 jobs:
   test:
-    # #300：GitHub 主机的分钟数用完（私有仓库），test 改在工作机上的自托管 runner（帐户 ghrunner，标签 temple-ci，只跑这个私有仓库的程序）。
-    # 仓库变量 CI_RUNNER = hosted 就回到 GitHub 主机（云端的恢复方式）；没设就用自托管。deploy 照旧，另一个 PR 再搬
-    runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64", "temple-ci"]') }}
+    # #300：GitHub 主机的分钟数用完（私有仓库），test 在工作机上的自托管 runner 跑。仓库变量 CI_RUNNER = hosted 就回到 GitHub 主机。
+    # #319 d（#144 7282230420 第 2 项）：test 会执行同步进来的 public/（公开仓库的程序），所以跑在另一个**没有任何 secret** 的帐户
+    # ghtest（runner cc-test-1，标签 temple-test）；deploy、front-sync 留在 ghrunner（temple-ci），只有它们拿得到部署钥匙和同步 token
+    runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64", "temple-test"]') }}
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read # 查 PR 上那次测试的结果
     steps:
+      # #319 d：先确认这是隔开的帐户。读得到 ghrunner 的家目录（runner、部署时放钥匙的临时目录都在那里）就停，不执行任何测试的程序
+      - name: 确认测试帐户和部署帐户隔开
+        if: vars.CI_RUNNER != 'hosted'
+        run: |
+          echo "测试帐户：$(id -un)（uid $(id -u)）"
+          [ "$(id -un)" != ghrunner ] || { echo "::error::测试跑在部署帐户 ghrunner 上"; exit 1; }
+          if ls /home/ghrunner >/dev/null 2>&1; then echo "::error::读得到 /home/ghrunner"; exit 1; fi
+          if sudo -n true 2>/dev/null; then echo "::error::测试帐户可以免密码 sudo"; exit 1; fi
+          echo "隔开：不是 ghrunner、读不到 /home/ghrunner、不能 sudo"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

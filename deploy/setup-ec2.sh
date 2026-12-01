@@ -169,6 +169,11 @@ for k, expected in fixed.items():
         keep.append(f'{k}={expected}')
 if 'MAX_PER_IP' not in values:
     keep.append('MAX_PER_IP=10')
+# 讲经素材目录（#76）：没设过才加；已经有的（维护者改过的）照旧
+if 'LECTURE_MEDIA_DIR' not in values:
+    keep.append('LECTURE_MEDIA_DIR=/var/lib/jingshan-media')
+if 'LECTURE_PROGRAM_FILE' not in values:
+    keep.append('LECTURE_PROGRAM_FILE=/var/lib/jingshan-media/lectures.json')
 origins = values.get('ALLOWED_ORIGINS') if old_domain == D else None
 if origins is None:
     origins = 'https://' + D if D else ''
@@ -276,6 +281,9 @@ id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy
 passwd -l deploy >/dev/null
 # /opt/jingshan/static/r：照内容的发布前缀（#329），部署脚本放进去、留有界的几个旧的，不随旧版本目录一起删
 install -d -o deploy -g deploy -m 755 /opt/jingshan /opt/jingshan/releases /opt/jingshan/static /opt/jingshan/static/r
+# 讲经素材（#76）：音视频原档和节目单不进 Git、部署不会换掉；root 拥有、服务只读。素材由维护者 / 管理的人用 ubuntu 账号放进来（新服务器要另外搬，#83）
+install -d -o root -g jingshan -m 0750 /var/lib/jingshan-media
+[ -e /var/lib/jingshan-media/lectures.json ] || { printf '{"version":1,"firstDay":"2026-12-01","episodes":[]}\n' > /var/lib/jingshan-media/lectures.json; chown root:jingshan /var/lib/jingshan-media/lectures.json; chmod 0640 /var/lib/jingshan-media/lectures.json; }
 install -o root -g root -m 755 "$SRC/deploy/jingshan-deploy.sh" /usr/local/bin/jingshan-deploy
 cat > /etc/sudoers.d/jingshan-deploy <<'EOF'
 deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart jingshan
@@ -606,7 +614,7 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         add_header Cache-Control "no-cache";
         #js-headers#
         location ~ \.gz$ { return 404; }
-        try_files $uri @node;
+        try_files $uri $uri/index.html @node; # 首页 / 也照静态发布给（只写 $uri 的话目录不算档，/ 会掉到 Node、拿到没改写的 index.html）
     }
     location @node {
         proxy_pass http://127.0.0.1:3000;
@@ -639,7 +647,7 @@ types {
         }
         default_type application/octet-stream;
         charset utf-8;
-        charset_types text/html text/javascript;
+        charset_types text/javascript; # text/html 本来就在预设里，再写一次 Nginx 会警告 duplicate MIME type
         gzip off;
         gzip_static on;
         gzip_vary on;
@@ -797,6 +805,9 @@ for route in / /app.js "/r/$static_prefix/app.js"; do
   done
   if [ -n "$DOMAIN" ] && ! grep -q '^strict-transport-security:' <<<"$smoke_headers"; then echo "Nginx 静态档缺 HSTS：$route" >&2; exit 1; fi
 done
+# 首页 / 要是静态发布那一份（指到这一版的前缀）：/ 掉到 Node 的话拿到的是没改写的首页，没有不混版的保证（#365，审计 7296945236）
+smoke_home=$("${smoke_curl[@]}" "$smoke_url/" 2>/dev/null) || smoke_home=''
+grep -qF "/r/$static_prefix/" <<<"$smoke_home" || { echo "Nginx 首页 / 没有指到这一版的静态前缀 /r/$static_prefix/（/ 是不是掉到 Node 了？）" >&2; exit 1; }
 # 只验证升级，不发 hello、不创建访客。升级成功后 curl 等待至超时是预期行为。
 ws_headers=$(mktemp)
 ws_rc=0
