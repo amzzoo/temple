@@ -18,22 +18,26 @@ const inPoly = (x, z, poly) => {
   }
   return c;
 };
-// 从 WORLD 算出来的东西（障碍、外框、边、寻路的拐点）：WORLD 换了（setWorld）就重算
-let G = null, NAV = null;
-function geo() {
-  if (G && G.world === WORLD) return G;
-  const blocks = Object.values(WORLD.blocks);
-  G = { world: WORLD, blocks, box: blocks.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]), walkEdges: edgesOf(WORLD.walk), blockEdges: blocks.map(edgesOf) };
-  NAV = null;
-  return G;
+// 从一张地图算出来的东西（障碍、外框、边、寻路的拐点）：每张地图一份，记在 WeakMap 里（#414 多地图：几张地图同时在用）。
+// 几何函数最后一个参数都是 world，不给就是现在的 WORLD（setWorld 换了地图，WORLD 跟着变，快取照新的那张算）
+const GEO = new WeakMap();
+let lastW = null, lastG = null; // 最近用的那一张：每次 move 都要检查（热路径），先比一次身分，不用每次查 WeakMap
+function geo(w) {
+  if (w === lastW) return lastG;
+  let g = GEO.get(w);
+  if (g) { lastW = w; lastG = g; return g; }
+  const blocks = Object.values(w.blocks);
+  g = { world: w, blocks, box: blocks.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]), walkEdges: edgesOf(w.walk), blockEdges: blocks.map(edgesOf), nav: null };
+  GEO.set(w, g); lastW = w; lastG = g;
+  return g;
 }
 const edgesOf = (poly) => poly.map((a, i) => [a, poly[(i + 1) % poly.length]]);
 const cross = (ax, az, bx, bz, cx, cz) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
 const r2 = (v) => Math.round(v * 100) / 100;
 
-export function walkable(x, z) {
-  if (!Number.isFinite(x) || !Number.isFinite(z) || !inPoly(x, z, WORLD.walk)) return false;
-  const { blocks: BLOCKS, box: BOX } = geo();
+export function walkable(x, z, w = WORLD) {
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !inPoly(x, z, w.walk)) return false;
+  const { blocks: BLOCKS, box: BOX } = geo(w);
   for (let i = 0; i < BLOCKS.length; i++) { const bx = BOX[i]; if (x >= bx[0] && x <= bx[1] && z >= bx[2] && z <= bx[3] && inPoly(x, z, BLOCKS[i])) return false; }
   return true;
 }
@@ -50,9 +54,9 @@ const crosses = (edges, a, b) => {
   return false;
 };
 let nearBuf = new Int32Array(0); // clearPath 的暂存：这段路附近的障碍编号
-export function clearPath(a, b) {
-  if (!walkable(a.x, a.z) || !walkable(b.x, b.z)) return false;
-  const { blocks: BLOCKS, box: BOX, walkEdges: WALK_EDGES, blockEdges: BLOCK_EDGES } = geo();
+export function clearPath(a, b, w = WORLD) {
+  if (!walkable(a.x, a.z, w) || !walkable(b.x, b.z, w)) return false;
+  const { blocks: BLOCKS, box: BOX, walkEdges: WALK_EDGES, blockEdges: BLOCK_EDGES } = geo(w);
   const sx0 = Math.min(a.x, b.x), sx1 = Math.max(a.x, b.x), sz0 = Math.min(a.z, b.z), sz1 = Math.max(a.z, b.z);
   if (nearBuf.length < BLOCKS.length) nearBuf = new Int32Array(BLOCKS.length);
   let nn = 0; const near = nearBuf; // 外框和这段路重叠的障碍（重复使用同一个暂存）
@@ -63,30 +67,30 @@ export function clearPath(a, b) {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
   for (let k = 1; k < n; k++) {
     const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n;
-    if (!inPoly(x, z, WORLD.walk)) return false;
+    if (!inPoly(x, z, w.walk)) return false;
     for (let j = 0; j < nn; j++) { const i = near[j], bx = BOX[i]; if (x >= bx[0] && x <= bx[1] && z >= bx[2] && z <= bx[3] && inPoly(x, z, BLOCKS[i])) return false; }
   }
   return true;
 }
 
 // 区域（#75）：x, z 在哪个殿、讲堂里（WORLD.regions），不在就是 null
-export function regionAt(x, z) {
-  for (const [id, r] of Object.entries(WORLD.regions || {})) if (inPoly(x, z, r.poly)) return id;
+export function regionAt(x, z, w = WORLD) {
+  for (const [id, r] of Object.entries(w.regions || {})) if (inPoly(x, z, r.poly)) return id;
   return null;
 }
 // 离 x, z 不超过 m 米的门（最近的一个）：{ id（区域）, door, d }，没有就是 null
-export function doorNear(x, z, m) {
+export function doorNear(x, z, m, w = WORLD) {
   let best = null;
-  for (const [id, r] of Object.entries(WORLD.regions || {})) { if (!r.door) continue; const d = Math.hypot(x - r.door.x, z - r.door.z); if (d <= m && (!best || d < best.d)) best = { id, door: r.door, d }; }
+  for (const [id, r] of Object.entries(w.regions || {})) { if (!r.door) continue; const d = Math.hypot(x - r.door.x, z - r.door.z); if (d <= m && (!best || d < best.d)) best = { id, door: r.door, d }; }
   return best;
 }
 
 // 寻路用的拐点：每个多边形的顶点，沿角平分线往可走的一侧推出去一点
-function nav() {
-  const { blocks: BLOCKS } = geo();
-  if (NAV) return NAV;
+function nav(w) {
+  const g = geo(w), { blocks: BLOCKS } = g;
+  if (g.nav) return g.nav;
   const pts = [];
-  for (const [poly, inward] of [[WORLD.walk, true], ...BLOCKS.map((b) => [b, false])]) {
+  for (const [poly, inward] of [[w.walk, true], ...BLOCKS.map((b) => [b, false])]) {
     let area = 0; for (let i = 0; i < poly.length; i++) { const [x1, z1] = poly[i], [x2, z2] = poly[(i + 1) % poly.length]; area += x1 * z2 - x2 * z1; }
     const s = (area > 0 ? 1 : -1) * (inward ? -1 : 1);
     for (let i = 0; i < poly.length; i++) {
@@ -96,27 +100,27 @@ function nav() {
       let ox = n1[0] / l1 + n2[0] / l2, oz = n1[1] / l1 + n2[1] / l2;
       const lo = Math.hypot(ox, oz) || 1; ox = (ox / lo) * s * 0.45; oz = (oz / lo) * s * 0.45;
       const p = { x: r2(vx + ox), z: r2(vz + oz) };
-      if (walkable(p.x, p.z)) pts.push(p);
+      if (walkable(p.x, p.z, w)) pts.push(p);
     }
   }
   // 拐点之间看不看得到：用到才算，算过就记下（0 还没算、1 看得到、2 看不到）。地图放大以后一开始全部算完要一秒多（#73）
-  NAV = { pts, see: new Uint8Array(pts.length * pts.length) };
-  return NAV;
+  g.nav = { pts, see: new Uint8Array(pts.length * pts.length) };
+  return g.nav;
 }
-function sees(i, j) {
+function sees(NAV, i, j, w) {
   const { pts, see } = NAV, N = pts.length, k = i * N + j;
-  if (!see[k]) { const v = clearPath(pts[i], pts[j]) ? 1 : 2; see[k] = v; see[j * N + i] = v; }
+  if (!see[k]) { const v = clearPath(pts[i], pts[j], w) ? 1 : 2; see[k] = v; see[j * N + i] = v; }
   return see[k] === 1;
 }
 
 // 最短的一串直线段（不含起点）；走不到就返回 null。每一段都满足 clearPath。
-export function findPath(a, b) {
-  if (!walkable(a.x, a.z) || !walkable(b.x, b.z)) return null;
-  if (clearPath(a, b)) return [{ x: b.x, z: b.z }];
-  const { pts } = nav();
+export function findPath(a, b, w = WORLD) {
+  if (!walkable(a.x, a.z, w) || !walkable(b.x, b.z, w)) return null;
+  if (clearPath(a, b, w)) return [{ x: b.x, z: b.z }];
+  const NAV = nav(w), { pts } = NAV;
   const N = pts.length, S = N, T = N + 1;
   const P = [...pts, a, b];
-  const link = (i, j) => (i < N && j < N ? sees(i, j) : clearPath(P[i], P[j]));
+  const link = (i, j) => (i < N && j < N ? sees(NAV, i, j, w) : clearPath(P[i], P[j], w));
   // A*：估计值是到终点的直线距离（不会高估），所以找到的照样是最短的；比 Dijkstra 少看很多拐点
   const h = (i) => Math.hypot(P[i].x - b.x, P[i].z - b.z);
   const dist = new Array(N + 2).fill(Infinity), prev = new Array(N + 2).fill(-1), done = new Array(N + 2).fill(false);
@@ -139,30 +143,30 @@ export function findPath(a, b) {
 }
 
 // 走到物件旁边该站的位置：朝着来的方向，在 reach 以内找一个能站的点
-export function approachPoint(key, from) {
-  const o = WORLD.objects[key]; if (!o) return null;
-  return standNear(o, from, [o.reach - 0.7, o.reach - 0.4, o.reach - 1]);
+export function approachPoint(key, from, w = WORLD) {
+  const o = w.objects[key]; if (!o) return null;
+  return standNear(o, from, [o.reach - 0.7, o.reach - 0.4, o.reach - 1], w);
 }
 // 走到某人旁边该站的位置（鞠躬前用）：离对方约 1.4 米，朝着来的方向。
 // reach：后台可以改鞠躬距离，站的位置一定要在 reach 以内（留 0.2 米余量）
-export const approachPerson = (target, from, reach = ACTIONS.bow.reach) => {
+export const approachPerson = (target, from, reach = ACTIONS.bow.reach, w = WORLD) => {
   const ds = [1.4, 1, 2, 2.8].filter((d) => d <= reach - 0.2);
-  return standNear(target, from, ds.length ? ds : [reach * 0.6]);
+  return standNear(target, from, ds.length ? ds : [reach * 0.6], w);
 };
 
-function standNear(c, from, dists) {
+function standNear(c, from, dists, w = WORLD) {
   const base = Math.atan2(from.z - c.z, from.x - c.x);
   for (const d of dists) {
     for (let k = 0; k <= 12; k++) for (const sgn of k ? [1, -1] : [1]) {
       const a = base + sgn * k * (Math.PI / 12);
       const p = { x: r2(c.x + Math.cos(a) * d), z: r2(c.z + Math.sin(a) * d) };
-      if (walkable(p.x, p.z)) return p;
+      if (walkable(p.x, p.z, w)) return p;
     }
   }
   return null;
 }
 
-export const nearObject = (key, pos) => { const o = WORLD.objects[key]; return !!o && Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach + REACH_SLACK; };
+export const nearObject = (key, pos, w = WORLD) => { const o = w.objects[key]; return !!o && Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach + REACH_SLACK; };
 
 // 某一时刻的位置：从 (x, z) 在 mt 时出发，按 WALK_SPEED 直线走向 (dx, dz)
 export function posAt(p, t) {
@@ -184,7 +188,8 @@ function randomId(rand) {
 }
 
 export class Room {
-  constructor({ now = Date.now, rand = Math.random, seats = SEATS, actions = ACTIONS } = {}) {
+  constructor({ now = Date.now, rand = Math.random, seats = SEATS, actions = ACTIONS , world = null } = {}) {
+    this._world = world; // 这个房间的地图（#414）：不给就是现在的 WORLD（setWorld 换了也跟着换，和原来一样）
     this.now = now;
     this.seats = seats;      // 座位数 = 同时在寺最多人数（默认是规则的 SEATS；后台设定和本机压测可以改）
     this.actions = actions;  // 动作表（冷却、寿命、位置数、鞠躬距离）：默认是规则表 ACTIONS；后台设定（#20）可以改
@@ -202,6 +207,8 @@ export class Room {
     this.cushions = new Map(); // 蒲团（#344）：cushion key -> 坐在上面的人的 id（服务器说了算：一个蒲团同时只有一个人）
     this.mats = new Map();     // 佛前礼拜垫（#359）：mat key -> { id, t0 } 最近在上面礼拜的人（拜完自然失效）
   }
+
+  get world() { return this._world || WORLD; }
 
   // 蒲团（#344）：起身（出定、走动）、离寺、被踢、宽限期到了，放掉他占的蒲团
   unsit(p) {
@@ -239,10 +246,10 @@ export class Room {
     return free[(this.rand() * free.length) | 0];
   }
   spawnPoint() {
-    const s = WORLD.spawn;
+    const w = this.world, s = w.spawn;
     for (let k = 0; k < 20; k++) {
       const x = r2(s.x + (this.rand() * 2 - 1) * s.r), z = r2(s.z + (this.rand() * 2 - 1) * s.r);
-      if (walkable(x, z)) return { x, z };
+      if (walkable(x, z, w)) return { x, z };
     }
     return { x: s.x, z: s.z };
   }
@@ -353,7 +360,7 @@ export class Room {
       if (s.sitting) {
         const halted = this.halt(p, this.now()); // 坐下就停在原地；还在走的话，告诉大家停在哪里
         if (halted) events.push(this.moveEv(p));
-        const c = cushionAt(WORLD, p.dx, p.dz), holder = c && this.cushions.get(c.key);
+        const c = cushionAt(this.world, p.dx, p.dz), holder = c && this.cushions.get(c.key);
         if (holder && holder !== p.id && this.people.has(holder)) reply.push({ t: 'no', a: 'state', reason: 'taken' });
         else {
           p.sitting = true; changed = true;
@@ -382,7 +389,7 @@ export class Room {
     if (p.moves.length >= MOVE_PER_SEC) return no('rate', 1000 - (t - p.moves[0]));
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
     const to = { x: r2(x), z: r2(z) };
-    if (!clearPath(cur, to)) return no('blocked');
+    if (!clearPath(cur, to, this.world)) return no('blocked');
     p.moves.push(t);
     p.x = cur.x; p.z = cur.z; p.dx = to.x; p.dz = to.z; p.mt = t;
     p.act = null; // 一走动，进行中的动作就结束了
@@ -413,7 +420,7 @@ export class Room {
       const wait = r.roomCooldown - TOLERANCE_MS - (t - (this.roomLast[a] || 0));
       if (wait > 0) return no('room', wait + TOLERANCE_MS);
     }
-    if (r.near && !nearObject(r.near, posAt(p, t))) return no('far');
+    if (r.near && !nearObject(r.near, posAt(p, t), this.world)) return no('far');
 
     let to = null, back = false;
     if (r.target) {
@@ -451,7 +458,7 @@ export class Room {
     // 佛前礼拜垫（#359）：停下来正好在垫子上礼拜就占着它，这一拜做完（dur）或走开（act 清掉）自然放掉；别人正在那个垫子上拜就如实说有人
     let mat = null;
     if (a === 'worship') {
-      const c = posAt(p, t); mat = matAt(WORLD, r2(c.x), r2(c.z));
+      const c = posAt(p, t); mat = matAt(this.world, r2(c.x), r2(c.z));
       const h = mat && this.mats.get(mat.key), q = h && h.id !== id && this.people.get(h.id);
       if (q && q.act?.a === 'worship' && q.act.t0 === h.t0 && t - h.t0 < r.dur) return no('taken');
     }
@@ -476,7 +483,7 @@ export class Room {
     if (!Number.isInteger(n) || n < 0 || n >= this.garden.plots.length) return no('target');
     const wait = GARDEN.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
-    if (!nearObject(`plot${n}`, posAt(p, t))) return no('far');
+    if (!nearObject(`plot${n}`, posAt(p, t), this.world)) return no('far');
     const r = this.garden.work(n, arg.s, t, this.rand);
     if (r.reason) return no(r.reason);
     p.last[a] = t;
@@ -496,7 +503,7 @@ export class Room {
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     const wait = GARDEN.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
-    const at = posAt(p, t), well = nearObject('well', at), tank = nearObject('tank', at);
+    const at = posAt(p, t), well = nearObject('well', at, this.world), tank = nearObject('tank', at, this.world);
     const events = [];
     if (well) {
       p.carry = p.carry ? 0 : GARDEN.carry;
@@ -524,7 +531,7 @@ export class Room {
     if (!Number.isInteger(n) || n < 0 || n >= this.leaves.spots.length) return no('target');
     const wait = SWEEP.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
-    if (!nearObject(`leaf${n}`, posAt(p, t))) return no('far');
+    if (!nearObject(`leaf${n}`, posAt(p, t), this.world)) return no('far');
     const r = this.leaves.sweep(n, arg.s, t);
     if (r.reason) return no(r.reason);
     p.last[a] = t;
@@ -544,7 +551,7 @@ export class Room {
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     const wait = BRICKS.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
-    const at = posAt(p, t), pile = nearObject('brickpile', at), site = nearObject('bricksite', at);
+    const at = posAt(p, t), pile = nearObject('brickpile', at, this.world), site = nearObject('bricksite', at, this.world);
     const events = [];
     if (pile) p.brick = p.brick ? 0 : 1;
     else if (site) {
@@ -607,7 +614,7 @@ export class Room {
       // 座位号超过现在的座位数（后台刚改小）也留着：在寺里的人不会因为改设定被请出去，离开后就不再补人
       if (!validToken(q.token) || this.people.has(q.id) || !(Number.isInteger(q.seat) && q.seat >= 0)) continue;
       if ([...this.people.values()].some((p) => p.seat === q.seat)) continue;
-      const at = walkable(q.x, q.z) ? { x: r2(q.x), z: r2(q.z) } : this.spawnPoint();
+      const at = walkable(q.x, q.z, this.world) ? { x: r2(q.x), z: r2(q.z) } : this.spawnPoint();
       const nameOk = Number.isInteger(q.n) && q.n >= 0 && q.n < NAME_ADJ * NAME_NOUN && ![...this.people.values()].some((p) => p.n === q.n);
       this.people.set(q.id, {
         id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), sitting: !!q.sitting,
@@ -621,7 +628,7 @@ export class Room {
     for (const p of this.people.values()) {
       p.cushion = null;
       if (!p.sitting) continue;
-      const c = cushionAt(WORLD, p.x, p.z);
+      const c = cushionAt(this.world, p.x, p.z);
       if (!c) continue;
       if (this.cushions.has(c.key)) { p.sitting = false; continue; }
       this.cushions.set(c.key, p.id); p.cushion = c.key;
