@@ -1014,3 +1014,24 @@ test('请连线离开后，对方不回 close 就照 closeMs 直接断，不占�
     assert.ok(r.ms >= 1400 && r.ms < 4000, `新的连线照 1,500 ms（实际 ${r.ms} ms）`);
   } finally { await a.stop(); }
 });
+
+test('#344 蒲团：两个人站在同一个蒲团上要坐下，只有先送的那个收到 ok，另一个收到 no:taken；/shared/cushions.js 浏览器拿得到', async () => {
+  const { cushionLayout } = await import('../shared/cushions.js');
+  const c1 = cushionLayout(WORLD).find((r) => r.id === 'hall').points[0];
+  const a = client({ token: tok('cushionA') }), b = client({ token: tok('cushionB') });
+  const sa = await a.next((m) => m.t === 'snapshot'), sb = await b.next((m) => m.t === 'snapshot');
+  for (const id of [sa.you, sb.you]) { const p = app.room.people.get(id); p.x = p.dx = c1.x; p.z = p.dz = c1.z; }
+  a.send({ t: 'state', sitting: true });
+  assert.deepEqual(await a.next((m) => m.t === 'ok' && m.a === 'state'), { t: 'ok', a: 'state', sitting: true });
+  b.send({ t: 'state', sitting: true });
+  assert.equal((await b.next((m) => m.t === 'no' && m.a === 'state')).reason, 'taken');
+  assert.equal(app.room.people.get(sb.you).sitting, false);
+  a.send({ t: 'state', sitting: false });
+  await a.next((m) => m.t === 'ev' && m.a === 'state' && m.id === sa.you && m.sitting === false);
+  b.send({ t: 'state', sitting: true });
+  await b.next((m) => m.t === 'ok' && m.a === 'state');
+  assert.equal(app.room.cushions.get(c1.key), sb.you);
+  const r = await fetch(`http://127.0.0.1:${port}/shared/cushions.js`);
+  assert.equal(r.status, 200); assert.match(await r.text(), /export function cushionAt/);
+  a.ws.close(); b.ws.close();
+});

@@ -253,7 +253,7 @@ export function start(opts = {}) {
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
   // 运营统计的事件键（#282）：动作 / 走路成功是 do.<动作>，被拒是 no.<动作>.<原因>。动作名照动作表、原因照固定的几种，不会因为乱送的消息多出新的键
-  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate']);
+  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate', 'taken']);
   const countKey = (a, reply) => { const no = reply.find((x) => x.t === 'no'); return no ? `no.${a}.${REASONS.has(no.reason) ? no.reason : 'other'}` : `do.${a}`; };
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
   // 各个表有多大（#72 访客流动、#152）：要跟着"现在的人数"走，不能跟着"来过的总人数"一直长
@@ -824,9 +824,10 @@ export function start(opts = {}) {
       if (r.events.length) save();
       return;
     }
-    if (m.t === 'state') {
+    if (m.t === 'state') { // 要坐下的回请求者 ok / no（#344：蒲团已经有人就 no:taken），一个请求最多一条
       const r = room.setState(id, m);
-      if (r.events.length) metrics.count('state');
+      if (r.events.length || r.reply.some((x) => x.t === 'no')) metrics.count(r.reply.some((x) => x.t === 'no') ? countKey('state', r.reply) : 'state');
+      for (const x of r.reply) send(c, x);
       broadcast(r.events);
       if (r.events.length) save();
     }
