@@ -127,12 +127,14 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   快照是 `{watch: true, you: null, free, people}`，`people` 是山门（`WORLD.spawn`）附近最近的后台设定 `watch.n`（默认 120）个真实的人（都带 `l: 1`），之后每 `watch.ms`（2 秒）重算一次，
   只发位置和状态（不发动作），所有观礼的人共用一份；离开、断线（暂离）马上发，不留假人。钟声、供奉、人数、区域人数照常收到。
   空位数变了发 `watch{free}`（所有观礼的人共用）。
-- 观礼的人入寺**先来先得**（#116 维护者决定 A，PROTOCOL 20）：服务器照开始观礼的先后排队，快照和 `wq{pos}` 说候补第几位（变了才说，每秒最多一次）。
+- 观礼的人入寺**先来先得**（#116 维护者决定 A；方案 A 第三段 #326，PROTOCOL 23）：**观礼和排队入寺分开**，观礼不会自动进候补。访客自己按「排队入寺」才发号
+  （实时观礼送 `{t:'wait'}`、取消送 `{t:'unwait'}`；共享画面 `POST /watch/lease {}`、取消 `{id, cancel:true}`）；照按的先后排，`wq{pos}` 说候补第几位（变了才说，每秒最多一次）。
+  有空位又没人在等就直接入寺（`wq{go:true}` / 租约回 `{go:true}`，浏览器照一般的 `hello`），不发号；同一个网路排太多、候补满了回 `wq{pos:0, reason:'busy'|'full'}`，如实说。
   有空位时只请排在最前面的几个人（`wq{pos, hold}`：座位替他留后台设定 `watch.holdMs` 毫秒，默认 20 秒），横幅这时才给"入寺"按钮，同一条连线送一般的 `hello`。
   没轮到就按入寺回 `no{a:'hello', reason:'full'}`，留在观礼。新来的访客不能插队：空位减掉山门排队的新访客、轮到的人、现在在等的候补，不够就 `bye:full`（可以去观礼、排到最后）；回来的人照旧有原来的座位。
   候补是 `shared/waitlist.js`（#326）：照 token 认人（同一个 token 几个分页一张票），断线只当不在、宽限期（60 秒）内同一个 token 回来照原来的位置，不在的不被请；
   请人照 I2（轮到的 + 山门排队的新访客 ≤ 空位），排到了的新访客一定进得来；候补和 Room 存在同一个存档里，重启顺序、轮到的人照旧。
-  轮到了没来就排到最后、请下一位（兼容旧页面，第三段改成如实说候补取消）；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。`/health` 的 `watchers` 是观礼人数，`waitlist` 是候补人数和累计请了几个、进来几个。
+  轮到了没来就拿掉、如实说（`wq{pos:0, reason:'timeout'}`；租约 404 `reason:'timeout'`），照样观礼，要再排自己再按，不自动重排；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。`/health` 的 `watchers` 是观礼人数，`waitlist` 是候补人数和累计请了几个、进来几个。
 - 普通观礼（#200 第 4 部分，#116 维护者决定 B，PROTOCOL 21）：实时观礼（WebSocket）已经有后台设定 `watch.max`（默认 2,000）人，观礼的 `hello` 回 `bye:watchfull`，
   浏览器改拿 `GET /watch.json`：服务器每 `watch.httpMs`（5 秒）只做一份、大家同一份（JSON + gzip、ETag；Nginx 再 `proxy_cache` 一秒，进 Node 的每秒约一个，#200 第 4 步），
   内容是 `{v, t, seq, every, count, seats, free, wait, live, rc, crowd, offerings, cfg, people}`：`people` 和实时观礼一样（山门附近真实的人，只有位置和状态），`live` 是实时观礼还有几个空位；
