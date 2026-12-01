@@ -78,7 +78,8 @@ export function buildWorld({ courts = COURTS } = {}) {
   }
 
   // 院落南边：钟楼（西）、佛塔（东）；再往南是石栏
-  const zCourtEnd = rows ? zTop + rows * (C.d + C.gap) - C.gap : zTop;
+  // 没有院落时照 #415 以前的位置（H.z1 + 12）：第一排北墙往北移了以后，0 个院落的钟和佛塔会贴着大殿南墙，绕塔的圈撞墙（temple-front#45 审计）
+  const zCourtEnd = rows ? zTop + rows * (C.d + C.gap) - C.gap : H.z1 + 12;
   const zBell = zCourtEnd + 6;
   objects.bell = { x: -16, z: zBell, reach: 3.6 };
   blocks.bell = box(-16, zBell, 2.2, 2.2);
