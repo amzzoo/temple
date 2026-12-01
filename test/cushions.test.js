@@ -149,3 +149,52 @@ test('蒲团以外照旧自由静坐、不占任何东西（同一个地方两�
   assert.deepEqual(room.setState(a, { away: true }).reply, []);
   assert.deepEqual(room.setState(a, { sitting: false }).reply, []);
 });
+
+test('#359 佛前礼拜垫：3 个、在大殿中间走道尽头、面向佛像、走得到、不和蒲团重叠', async () => {
+  const { matLayout, matAt, MAT_GAP } = await import('../shared/cushions.js');
+  for (const courts of [0, 1, 4, 7]) {
+    const world = setWorld({ courts });
+    try {
+      const mats = matLayout(world), altar = world.blocks.altar, front = Math.max(...altar.map((p) => p[1]));
+      assert.equal(mats.length, 3);
+      for (const m of mats) {
+        assert.ok(walkable(m.x, m.z)); assert.ok(findPath(world.spawn, m), '从山门走得到');
+        assert.equal(matAt(world, m.x, m.z), m); assert.equal(matAt(world, m.x, m.z + 0.01), null);
+        assert.ok(Math.abs(m.z - front - MAT_GAP) < 0.011, '离佛座正面 MAT_GAP 米（留给三拜）');
+        assert.ok(Math.sin(m.yaw) * (0 - m.x) + Math.cos(m.yaw) * (front - 2 - m.z) > 0, '面向佛像');
+        assert.equal(cushionAt(world, m.x, m.z), null);
+        for (const c of cushionLayout(world)[0].points) assert.ok(Math.hypot(c.x - m.x, c.z - m.z) > 1.2, '离蒲团够远');
+      }
+    } finally { setWorld({}); }
+  }
+});
+
+test('#359 同一个礼拜垫：有人正在拜，后到的回 taken；不同垫子可以同时拜；拜完、走开就放掉；垫子以外照旧原地礼拜', async () => {
+  const { matLayout } = await import('../shared/cushions.js');
+  const { ACTIONS } = await import('../shared/rules.js');
+  const { room, clock, join } = setup();
+  const [m1, m2] = matLayout(WORLD);
+  const a = join(), b = join(), c = join(), d = join();
+  walkTo(room, clock, a, m1); walkTo(room, clock, b, m1); walkTo(room, clock, c, m2);
+  const ra = room.act(a, 'worship');
+  assert.ok(ra.events.some((e) => e.a === 'worship' && e.by === a));
+  assert.deepEqual(room.act(b, 'worship').reply, [{ t: 'no', a: 'worship', reason: 'taken' }], '有人正在这个垫子上拜');
+  assert.ok(room.act(c, 'worship').events.some((e) => e.a === 'worship'), '另一个垫子照样拜');
+  clock.t += ACTIONS.worship.dur + 1;
+  assert.ok(room.act(b, 'worship').events.some((e) => e.a === 'worship' && e.by === b), 'a 拜完了：b 拜得下去');
+  // 拜的人走开：马上放掉
+  clock.t += ACTIONS.worship.cooldown + 1;
+  room.act(a, 'worship'); // a 站在 m1 旁边（被 b 占着）——会被拒；换 c 的垫子测走开
+  clock.t += ACTIONS.worship.cooldown + 1;
+  assert.ok(room.act(c, 'worship').events.some((e) => e.a === 'worship'));
+  clock.t += ACTIONS.worship.dur + 1; // 礼拜中不能走：等拜完再走
+  const away = findPath(room.where(c), { x: m2.x, z: m2.z + 2 })[0];
+  room.move(c, away.x, away.z);
+  walkTo(room, clock, d, m2);
+  assert.ok(room.act(d, 'worship').events.some((e) => e.a === 'worship' && e.by === d), 'c 走开了：d 拜得下去');
+  // 垫子以外：两个人站在同一个地方照样原地礼拜
+  const e = join(), f = join(), spot = { x: WORLD.spawn.x, z: WORLD.spawn.z };
+  walkTo(room, clock, e, spot); walkTo(room, clock, f, spot);
+  assert.ok(room.act(e, 'worship').events.some((x) => x.a === 'worship'));
+  assert.ok(room.act(f, 'worship').events.some((x) => x.a === 'worship'), '不在垫子上：不占任何东西');
+});
