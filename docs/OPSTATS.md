@@ -32,7 +32,7 @@
 | `start` / `end` / `sec` / `windows` | 这一行涵盖的时间（毫秒时间戳）、实际秒数、几个窗口；`partial` 是关机时写的不满的一行 |
 | `epoch` | 这次开机的时间（同一个 epoch = 同一个进程；换了就是重启过） |
 | `inst` | 匿名的实例 id（第一次随机产生，存在统计文件夹的 `instance`；不是机器名、不是 IP） |
-| `sha` | 程序的提交（部署包里 `server/version.txt` 由 `git archive` 换上；读不到是 null） |
+| `sha` | 程序的提交（部署包里 `server/version.txt` 由 `git archive` 换上；读不到是 null）。是**进程启动时那一版**：只改 docs / test / scripts 的部署不重启（#328），这时 `sha` 会落后于 `current`；后端在跑哪一版以进程自己报的为准（#315 更正 3） |
 | `cfgRev` | 后台设定那一刻所有值的指纹（前 12 码）；不一样就是设定改过，改了什么看 `settings-log.jsonl` |
 | `seats` / `machine` | 座位数；机型（CPU 架构、核数、内存 MB、Node 版本） |
 | `cpuPct` / `cpuPctMax` | 这个进程（主线程 + worker）占一个核的百分比：按时间加权的平均 / 最高的窗口 |

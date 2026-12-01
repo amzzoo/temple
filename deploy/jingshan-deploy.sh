@@ -46,9 +46,18 @@ healthy() {
 # 服务器进程用得到的档（程序、规则、网页、讲经、依赖）和那一版完全一样：不用重启（#328，#144 D1）。
 # 只改了 .github、scripts、test、deploy、docs 的合并就只换 current，在寺的人不断线
 same_runtime() {
-  local a=$1 b=$2 p
-  for p in server shared public package.json package-lock.json; do
-    if [ -e "$a/$p" ] || [ -e "$b/$p" ]; then diff -rq --no-dereference -- "$a/$p" "$b/$p" >/dev/null 2>&1 || return 1; fi
+  local a=$1 b=$2 p skip
+  # 目录里每个档的杂凑（排好序）；skip 是要略过的那一个路径。不解析 diff 的文字输出（档名有特殊字元时 diff 会加引号）
+  sums() { (cd "$1" && find . -type f ! -path "$2" -print0 | LC_ALL=C sort -z | xargs -0r sha256sum) 2>/dev/null || echo "读不到 $1"; }
+  for p in server shared public; do
+    [ -e "$a/$p" ] || [ -e "$b/$p" ] || continue
+    [ -d "$a/$p" ] && [ -d "$b/$p" ] || return 1
+    # server/version.txt 是 git archive 填进去的提交 SHA（.gitattributes 的 export-subst），每一版都不一样：只略过这一个路径（#342 审计）
+    skip=/none; [ "$p" = server ] && skip=./version.txt
+    [ "$(sums "$a/$p" "$skip")" = "$(sums "$b/$p" "$skip")" ] || return 1
+  done
+  for p in package.json package-lock.json; do
+    if [ -e "$a/$p" ] || [ -e "$b/$p" ]; then cmp -s -- "$a/$p" "$b/$p" || return 1; fi
   done
 }
 finish() {
