@@ -5,7 +5,8 @@
   "generated_at": "2026-12-02",
   "limits": {
     "per_file_bytes": 15728640,
-    "batch_bytes": 52428800
+    "batch_bytes": 52428800,
+    "p01_per_file_limit_bytes": 26214400
   },
   "items": [
     {
@@ -185,6 +186,27 @@
       "reason": "Automated fetch of 3d.si.edu returned HTTP 403 / 'Smithsonian request verification' page; verification not bypassed."
     },
     {
+      "id": "B09",
+      "name": "Stone Figure with Red Bib",
+      "author": "tevy",
+      "source_url": "https://tevy.dev/models/stone-figure-red-bib",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Model page states: 'All assets are CC0 1.0.'"
+      },
+      "file": "B09/stone-figure-red-bib-lod0.glb",
+      "bytes": 275008,
+      "sha256": "cf6fcc18c0ada9a85f33ac8cc7c054fc48c724f87dd2a4927d9555acb72325b1",
+      "format": "GLB (glTF binary v2; header magic glTF, version 2, declared length 275008)",
+      "geometry": {
+        "triangles": "1172",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "downloaded"
+    },
+    {
       "id": "P01",
       "name": "Buddhist temple pagoda",
       "author": "Innerscene",
@@ -194,17 +216,17 @@
         "url": "https://creativecommons.org/publicdomain/zero/1.0/",
         "evidence": "Model page states CC0 / public domain dedication and offers a direct GLB download without login."
       },
-      "file": null,
-      "bytes": null,
-      "sha256": null,
-      "format": null,
+      "file": "P01/buddhist-temple-pagoda.glb",
+      "bytes": 18817472,
+      "sha256": "4050a4becbc0628ee2d8fd4f60162903b0635706c83da25bf9c0d5aaf91f6f47",
+      "format": "GLB (glTF binary v2; header magic glTF, version 2, declared length 18817472)",
       "geometry": {
         "triangles": "unknown",
         "vertices": "unknown",
         "textures": "unknown"
       },
-      "status": "skipped",
-      "reason": "Listed GLB size 17.9 MB exceeds the 15 MiB per-file cap; not downloaded."
+      "status": "downloaded",
+      "note": "Follow-up instruction allows up to 25 MiB for P01 (2026-12-02)."
     },
     {
       "id": "P02",
@@ -270,6 +292,27 @@
       },
       "status": "skipped",
       "reason": "Page exposes no direct GLB URL (download is served through the site UI and likely auth); listed size 113.5 KiB but no fetchable URL was found."
+    },
+    {
+      "id": "P05",
+      "name": "Snow-Viewing Stone Lantern",
+      "author": "tevy",
+      "source_url": "https://tevy.dev/models/snow-viewing-stone-lantern",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Model page states: 'All assets are CC0 1.0.'"
+      },
+      "file": "P05/snow-viewing-stone-lantern-lod0.glb",
+      "bytes": 783044,
+      "sha256": "5d5297425a67ef9bc26abe6b8527240527caf6a630279315236dfb8c421e0805",
+      "format": "GLB (glTF binary v2; header magic glTF, version 2, declared length 783044)",
+      "geometry": {
+        "triangles": "3544",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "downloaded"
     }
   ]
 }
