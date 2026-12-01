@@ -169,6 +169,11 @@ for k, expected in fixed.items():
         keep.append(f'{k}={expected}')
 if 'MAX_PER_IP' not in values:
     keep.append('MAX_PER_IP=10')
+# 讲经素材目录（#76）：没设过才加；已经有的（维护者改过的）照旧
+if 'LECTURE_MEDIA_DIR' not in values:
+    keep.append('LECTURE_MEDIA_DIR=/var/lib/jingshan-media')
+if 'LECTURE_PROGRAM_FILE' not in values:
+    keep.append('LECTURE_PROGRAM_FILE=/var/lib/jingshan-media/lectures.json')
 origins = values.get('ALLOWED_ORIGINS') if old_domain == D else None
 if origins is None:
     origins = 'https://' + D if D else ''
@@ -276,6 +281,9 @@ id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy
 passwd -l deploy >/dev/null
 # /opt/jingshan/static/r：照内容的发布前缀（#329），部署脚本放进去、留有界的几个旧的，不随旧版本目录一起删
 install -d -o deploy -g deploy -m 755 /opt/jingshan /opt/jingshan/releases /opt/jingshan/static /opt/jingshan/static/r
+# 讲经素材（#76）：音视频原档和节目单不进 Git、部署不会换掉；root 拥有、服务只读。素材由维护者 / 管理的人用 ubuntu 账号放进来（新服务器要另外搬，#83）
+install -d -o root -g jingshan -m 0750 /var/lib/jingshan-media
+[ -e /var/lib/jingshan-media/lectures.json ] || { printf '{"version":1,"firstDay":"2026-12-01","episodes":[]}\n' > /var/lib/jingshan-media/lectures.json; chown root:jingshan /var/lib/jingshan-media/lectures.json; chmod 0640 /var/lib/jingshan-media/lectures.json; }
 install -o root -g root -m 755 "$SRC/deploy/jingshan-deploy.sh" /usr/local/bin/jingshan-deploy
 cat > /etc/sudoers.d/jingshan-deploy <<'EOF'
 deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart jingshan
