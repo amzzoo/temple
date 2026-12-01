@@ -345,10 +345,11 @@ test('#282 第四步：后台的每日汇总在另一个线程算：读得到档
     const page = (await req(admin, { path: '/' })).body;
     assert.match(page, /id="opsLoad"/);
     // 读的时候一个档案不见了（这里用指到不存在的档案的连结代替被删掉）：跳过那一个、数出来，其他的照算（#296 Codex）
-    fs.symlinkSync(path.join(od, 'gone.jsonl'), path.join(od, 'opstats-2026-11-02.jsonl'));
+    let linked = true; // Windows 没开开发者模式建不了连结（EPERM）：「档案不见了」这一项就不测，其余照测
+    try { fs.symlinkSync(path.join(od, 'gone.jsonl'), path.join(od, 'opstats-2026-11-02.jsonl')); } catch (e) { if (e.code !== 'EPERM') throw e; linked = false; }
     // 不同天数同时来：排同一列，一个一个算；每一份都对
     const [a3, a5, a7] = await Promise.all([3, 5, 7].map(async (n) => JSON.parse((await req(admin, { path: `/api/opstats?days=${n}` })).body)));
-    for (const x of [a3, a5]) { assert.equal(x.ok, true); assert.deepEqual(x.missing, ['opstats-2026-11-02.jsonl']); assert.equal(x.records, 3); assert.ok(x.days.some((d) => d.day === '2026-11-01')); }
+    for (const x of [a3, a5]) { assert.equal(x.ok, true); assert.deepEqual(x.missing, linked ? ['opstats-2026-11-02.jsonl'] : []); assert.equal(x.records, 3); assert.ok(x.days.some((d) => d.day === '2026-11-01')); }
     assert.equal(a7.at, r.at, '7 天的还在一分钟内，用同一份');
   } finally { await s.stop(); }
   const empty = tmp(), b = await boot(empty, { OPSTATS_MS: '0' });

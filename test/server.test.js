@@ -556,6 +556,8 @@ test('节流的那一段里进来的人：人数又回到上一次广播的值�
   await a.next((m) => m.t === 'count' && m.n === app.room.presentCount()); // b 进来：马上广播（上一次已经过了 count.ms）
   const c = client(); const sc = await c.next((m) => m.t === 'snapshot'); // 节流中：c 从快照拿到新的人数
   b.ws.close(); await b.closed; // 人数回到上一次广播的值
+  // 客户端看到关了，服务器不一定已经处理（慢的机器上常常还没有）：等服务器真的少了 b 才取 want，不然 want 还是含 b 的人数
+  for (let i = 0; i < 50 && app.room.presentCount() === sc.count; i++) await sleep(20);
   const want = app.room.presentCount();
   assert.notEqual(sc.count, want);
   const got = await c.next((m) => m.t === 'count' && m.n === want, 2500);
