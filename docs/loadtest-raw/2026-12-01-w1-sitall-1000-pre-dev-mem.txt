@@ -1,0 +1,19 @@
+               total        used        free      shared  buff/cache   available
+Mem:            1905         660         394           2        1052        1245
+Swap:           1023           0        1023
+   312.1 MB  node
+    59.3 MB  nginx
+    46.2 MB  其他:systemd-journal
+    24.8 MB  其他:systemd
+    22.5 MB  其他:unattended-upgr
+    20.7 MB  其他:amazon-ssm-agen
+    20.3 MB  其他:networkd-dispat
+    13.2 MB  其他:udisksd
+    12.4 MB  其他:systemd-resolve
+    12.2 MB  其他:ModemManager
+     9.5 MB  其他:systemd-logind
+     9.2 MB  其他:systemd-network
+     8.2 MB  其他:systemd-udevd
+     8.2 MB  sshd
+MemoryCurrent=50057216
+MemoryMax=999288832
