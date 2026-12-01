@@ -55,7 +55,7 @@ export function aggregate(wins) {
   }
   // 取样那一刻的人数：每个窗口结束时一次，记平均、最少、最多、最后一次
   const ats = wins.map((x) => x.at).filter(Boolean), at = {};
-  for (const k of ['online', 'grace', 'away', 'sitting', 'moving', 'standing', 'connections', 'watchers', 'queue', 'leases']) {
+  for (const k of ['online', 'grace', 'away', 'sitting', 'moving', 'standing', 'connections', 'watchers', 'queue', 'leases', 'waitlist', 'offered']) {
     const v = ats.map((a) => a[k]).filter((x) => typeof x === 'number');
     if (v.length) at[k] = { mean: r1(v.reduce((s, x) => s + x, 0) / v.length), min: Math.min(...v), max: Math.max(...v) };
   }
@@ -73,7 +73,8 @@ export function aggregate(wins) {
     slowKicked: sum((w) => w.slowKicked),
     near: { skippedPctMean: wmean((w) => w.near?.skippedPct) },
     timings, kinds, counts,
-    at: { samples: ats.length, ...at, acting, regions: lastAt?.regions || null, aoi: lastAt?.aoi ?? null },
+    // awaySec：在寺、在线的人页面在背景（暂离）的人·秒，照每个窗口结束那一刻的人数 × 窗口长度估计（#326，匿名合计）
+    at: { samples: ats.length, ...at, awaySec: Math.round(wins.reduce((s, x) => s + (x.at?.away || 0) * x.w.windowSec, 0)), acting, regions: lastAt?.regions || null, aoi: lastAt?.aoi ?? null },
     memMB: lastAt?.memMB || null, rssMaxMB: Math.max(0, ...ats.map((a) => a.memMB?.rss || 0)),
   };
 }

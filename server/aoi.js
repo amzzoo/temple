@@ -18,9 +18,9 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
   const cap = () => { const m = typeof maxBatch === 'function' ? maxBatch() : maxBatch; return m > 0 ? m : Infinity; };
 
   function local(viewers, now) {
-    const t0 = performance.now(), s0 = interest.stats.skipped;
+    const t0 = performance.now(), s0 = interest.stats.skipped, i0 = interest.stats.idle;
     const diffs = interest.update(viewers, now);
-    onDiffs(diffs, { applyMs: performance.now() - t0, viewers: viewers.length, skipped: interest.stats.skipped - s0 });
+    onDiffs(diffs, { applyMs: performance.now() - t0, viewers: viewers.length, skipped: interest.stats.skipped - s0, idle: interest.stats.idle - i0 });
   }
   function fail(err) {
     if (!w) return;
@@ -68,7 +68,7 @@ export function createAoi({ interest, spawn = null, timeoutMs = 2000, alive = ()
       if (r.enter.length || r.exit.length || r.tier.length) out.push({ v: d.v, enter: r.enter, exit: r.exit, tier: r.tier });
     }
     for (const v of batch.viewers) if (!later.has(v)) interest.prunePins(v, batch.now); // 这一批的人（没变化的副本不回）：到期的 pin 清掉（#154）
-    onDiffs(out, { applyMs: performance.now() - t0, viewers: msg.n, skipped: msg.skipped, workerMs: msg.ms, workerT: msg.t });
+    onDiffs(out, { applyMs: performance.now() - t0, viewers: msg.n, skipped: msg.skipped, idle: msg.idle, workerMs: msg.ms, workerT: msg.t });
     if (++okStreak >= okToReset) backoff = restartMs; // 连续顺利：下次出事从最短的退避开始
     if (pending) { const p = pending; pending = null; const vs = [...p.viewers].filter(alive); if (vs.length) send(vs, p.now); }
   }

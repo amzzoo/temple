@@ -2,7 +2,7 @@
 # #301 前端同步（维护者 2026-11-29 同意的做法：两边同一份档案，靠 git 同步）
 #   pull   temple-front main 的 public/ → 私有仓库，开（或更新）分支 front-sync 的 PR；提交带 Front-Sync: <公开 SHA>
 #   push   私有 main 的 shared/ → temple-front，开（或更新）分支 shared-sync 的 PR（公开侧审核合并）
-#   merge  front-sync 的 PR：CI 成功、没有删档、没有动到 shared/ 才合并（合并后照常部署）；不然留给人看
+#   merge  front-sync 的 PR：CI 成功、没有删档、只改白名单里的画面档（#318）才合并（合并后照常部署）；不然留给人看
 # 只跑 git 和 GitHub API，不执行公开仓库的程序。需要 GH_TOKEN（两个仓库的 contents、pull requests 写入）
 set -euo pipefail
 FRONT=amzzoo/temple-front PRIV=amzzoo/temple
@@ -15,6 +15,15 @@ openpr(){ # 仓库 分支 标题 内容：已经开着就只更新内容
   if [ -n "$n" ]; then jq -n --arg b "$4" '{body:$b}' | api -X PATCH "https://api.github.com/repos/$1/pulls/$n" -d @- > /dev/null; echo "更新 $1#$n"
   else jq -n --arg t "$3" --arg b "$4" --arg h "$2" '{title:$t, body:$b, head:$h, base:"main"}' | api -X POST "https://api.github.com/repos/$1/pulls" -d @- | jq -r '"开了 \(.html_url)"'; fi
 }
+# 自动合并的白名单（#318，#144 e）：只有画面的档（scene3d 模块、模型、贴图、预生成的几何资料、其他画面小模块）不经人看就合并。
+# 联网和入寺的入口（app / conn / watch / httpwatch / reload-mark）、翻译（会进 innerHTML）、index.html、manifest、图示、
+# 讲经节目单和媒体（服务器在用）、vendor/（第三方程序），以及白名单以外的任何档，都留给人看。
+# 用法：allow < 档名清单（一行一个）→ 印出不在白名单里的；不需要 GH_TOKEN、不碰 git
+allowed(){
+  [[ "$1" =~ ^public/(scene3d/[a-z0-9-]+\.js|models/[a-z0-9-]+\.(bin|jpg|png|webp)|textures/[a-z0-9-]+\.webp|scene-data/([0-9a-f]{64}\.bin|manifest\.json)|(models|textures)/README\.md|[a-z0-9-]+\.js)$ ]] &&
+    ! [[ "$1" =~ ^public/(app|conn|watch|httpwatch|reload-mark|i18n)\.js$ ]]
+}
+if [ "${1:-}" = allow ]; then while IFS= read -r p; do [ -z "$p" ] || allowed "$p" || echo "$p"; done; exit 0; fi
 git config user.name "front-sync" && git config user.email "front-sync@users.noreply.github.com"
 
 case "${1:-}" in
@@ -76,6 +85,8 @@ merge)
   del=$(awk -F'\t' '$1=="D"{print $2}' <<<"$ch"); out=$(awk -F'\t' '$2 !~ /^public\//{print $2}' <<<"$ch")
   [ -z "$del" ] || { echo "#$n 有删档（$(echo $del)），留给人看"; exit 0; }
   [ -z "$out" ] || { echo "#$n 动到 public/ 以外（$(echo $out)），留给人看"; exit 0; }
+  out=$(awk -F'\t' '{print $2}' <<<"$ch" | while IFS= read -r p; do allowed "$p" || echo "$p"; done)
+  [ -z "$out" ] || { echo "#$n 改到白名单以外的档（$(echo $out)），留给人看（#318）"; exit 0; }
   ci=$(api "https://api.github.com/repos/$PRIV/actions/runs?head_sha=$h&event=pull_request" | jq -r '[.workflow_runs[] | select(.name=="Test and deploy")] | sort_by(.created_at) | last | "\(.status) \(.conclusion)"')
   [ "$ci" = "completed success" ] || { echo "#$n CI：$ci，还不合并"; exit 0; }
   jq -n --arg s "$h" '{merge_method:"merge", sha:$s}' | api -X PUT "https://api.github.com/repos/$PRIV/pulls/$n/merge" -d @- | jq -r '"合并 #'"$n"'：\(.message)"';;
