@@ -118,7 +118,7 @@ test('十万人：一趟 tick 清掉几万个过期的不卡', () => {
   for (let i = 0; i < 100_000; i++) w.request('t' + i, i % 2 ? 0 : 1000, 0);
   const t0 = performance.now(), r = w.tick(91_000, 10, 0), ms = performance.now() - t0;
   assert.equal(r.gone.length, 50_000); assert.equal(w.size, 50_000);
-  assert.ok(ms < 500, `${ms.toFixed(1)} ms`);
+  assert.ok(ms < 3000, `${ms.toFixed(1)} ms`); // 本机约 0.3 秒；要挡的是平方量级（一个一个 splice 五万个要几分钟），2 核的 runner 同时跑两个 job 时 500 ms 会误判（#373）
   assert.equal(w.request('x', 91_000, 0).pos, 50_001);
   const full = new Waitlist({ queueMax: 1 }); full.request('a', 0, 0);
   assert.deepEqual(full.request('b', 0, 0), { full: true });
