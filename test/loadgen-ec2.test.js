@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 // scripts/loadgen-ec2.sh（#182 评审）：用假的 aws / ssh 跑，记下它们被怎么叫，不碰真的机器
-const SCRIPT = new URL('../scripts/loadgen-ec2.sh', import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL('../scripts/loadgen-ec2.sh', import.meta.url)).replace(/\\/g, '/'); // 不用 .pathname（Windows 上是 /C:/…）；bash 吃正斜线
 const hasFlock = spawnSync('sh', ['-c', 'command -v flock']).status === 0;
 const ID = 'i-01a7b05dbca858755';
 

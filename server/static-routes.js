@@ -26,7 +26,7 @@ export function staticRoutes(root) {
     '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
     '/shared/lectures.js': 'shared/lectures.js',
     '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
-    '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js', '/shared/crowd.js': 'shared/crowd.js', '/shared/cushions.js': 'shared/cushions.js', '/shared/garden.js': 'shared/garden.js', '/shared/bricks.js': 'shared/bricks.js',
+    '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js', '/shared/crowd.js': 'shared/crowd.js', '/shared/cushions.js': 'shared/cushions.js', '/shared/garden.js': 'shared/garden.js', '/shared/sweep.js': 'shared/sweep.js', '/shared/bricks.js': 'shared/bricks.js',
     '/scene3d/materials.js': 'public/scene3d/materials.js',
     '/scene3d/geometry-data.js': 'public/scene3d/geometry-data.js',
     '/scene3d/geometry-stream.js': 'public/scene3d/geometry-stream.js',
