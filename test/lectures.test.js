@@ -42,10 +42,10 @@ test('后台排播只限制时钟和枚举的合法值，快照携带配置；�
 test('讲堂内外音量只读取区域多边形；旧地图按距离衰减，空位置不出声',()=>{
  const places=[{x:0,z:0,poly:[[-3,-3],[3,-3],[3,3],[-3,3]]}];
  assert.equal(lectureGain({x:0,z:0},places),1);
- assert.equal(lectureGain({x:5,z:0},places),0.08);
+ assert.equal(lectureGain({x:5,z:0},places),0.75,'露天（没有门）：出了范围照离边的距离渐弱');assert.equal(lectureGain({x:20,z:0},places),0,'远处真正 0（#76 2026-12-01 09:39）');
  assert.equal(lectureGain(null,places),0);
  assert.equal(lectureGain({x:5,z:0},[{x:0,z:0}]),1);
- assert.equal(lectureGain({x:30,z:0},[{x:0,z:0}]),0.08);
+ assert.equal(lectureGain({x:30,z:0},[{x:0,z:0}]),0,'旧地点：再远也是真正 0');
 });
 
 test('#76 两个地点：编号最小的一间讲堂 + 露天说法场，同一个节目；说法场在讲座上、面向听众、不放幕布，听讲范围是说法场',()=>{
@@ -58,7 +58,7 @@ test('#76 两个地点：编号最小的一间讲堂 + 露天说法场，同一�
   assert.ok(a.z0>d.z,'听众在讲座南边');
   assert.equal(lectureGain({x:(a.x0+a.x1)/2,z:(a.z0+a.z1)/2},places),1,'站在说法场中间听得清楚');
   assert.equal(lectureGain({x:a.x0,z:a.z1-0.5},places),1,'说法场边上也听得清楚');
-  assert.equal(lectureGain(world.spawn,places),0.08,'山门外只有很小声');
+  assert.ok(lectureGain(world.spawn,places)>0,'山门就在露天说法场旁边：听得到');assert.equal(lectureGain({x:0,z:-70},places),0,'大殿佛座前：听不到讲经');
  }
 });
 
@@ -71,4 +71,16 @@ test('新地图录播锚点落在讲坛并朝向讲堂门；院落数变化不�
  }
  assert.deepEqual(lecturePlaces(buildWorld({courts:0})).map(p=>p.id),['dais'],'没有院落：只剩露天说法场');
  const explicit={regions:{a:{lecture:{x:1,z:2,y:3,yaw:0.5}}}};assert.equal(lecturePlaces(explicit)[0].y,3);
+});
+
+test('#76 自然空间听感：讲堂里 1、门外渐弱到 0、背面墙外 0（隔墙不漏音）',async()=>{
+ const {LECTURE_DOOR_M}=await import('../shared/lectures.js');
+ const world=buildWorld(),places=lecturePlaces(world),l=places.find(p=>p.id==='lecture1'),door=l.door;
+ assert.ok(door,'讲堂带门的位置');
+ const g=(x,z)=>lectureGain({x,z},places),at=(m)=>g(door.x+door.nx*m,door.z+door.nz*m);
+ assert.equal(g(l.x,l.z),1);
+ assert.ok(at(2.5)>0.3&&at(2.5)<0.7,`门外 2.5 米一半左右（${at(2.5)}）`);
+ assert.equal(at(LECTURE_DOOR_M+0.5),0,'门外再远：0');
+ const xs=l.poly.map(p=>p[0]),zs=l.poly.map(p=>p[1]);
+ assert.equal(g(door.nx>0?Math.min(...xs)-1:Math.max(...xs)+1,(Math.min(...zs)+Math.max(...zs))/2),0,'讲堂背面墙外 1 米');
 });
