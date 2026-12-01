@@ -1,9 +1,9 @@
 {
   "protocol": 34,
-  "why": "#432 审计：各图人数改成跟着加减（不扫），协议照旧是这个 PR 的 34",
+  "why": "#432 审计的小事：各图人数加一个版本号，sendCount 比整数；协议不变",
   "files": {
     "shared/rules.js": "c275d14e556f3e61a10144476819c761aa06a710f846e8b8148b3980a1fe43db",
-    "shared/room.js": "9b9bae097127c7d8cbaa0cb56e47958322ccfcc3ae5c90640f5d15cc521f33a4",
+    "shared/room.js": "ad251c8b7774eb167759a9defa3ae6d11841af339553f13426e343d56c5fba64",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "1cfb650b1ab73ae3bfbbcb33cfbc8c8c1e376b437d5d5c10a2319bad5071df33",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
