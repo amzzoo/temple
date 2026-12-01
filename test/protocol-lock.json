@@ -1,6 +1,6 @@
 {
   "protocol": 27,
-  "why": "PROTOCOL 27",
+  "why": "合 #366（main 的 shared/ 更新，PROTOCOL 照旧 27）",
   "files": {
     "shared/rules.js": "55f755fe7c93d417f97c71fb54b0a3e266ad8931d73bfedc8daeef031573fe28",
     "shared/room.js": "f9ef883551f32365c5c056b776f212f6a2661013f8bad346f52f23efe3f92ac3",
