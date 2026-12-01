@@ -1,0 +1,275 @@
+{
+  "issue": 424,
+  "branch": "experiment/424-buddhist-assets",
+  "base_main_commit": "b0ea7f2bb636255d00f2ed698290dd9e47b4fb07",
+  "generated_at": "2026-12-02",
+  "limits": {
+    "per_file_bytes": 15728640,
+    "batch_bytes": 52428800
+  },
+  "items": [
+    {
+      "id": "B01",
+      "name": "Buddha Statue",
+      "author": "GiovanniLucca",
+      "source_url": "https://blendswap.com/blend/4611",
+      "license": {
+        "name": "CC0 1.0 (as stated on Blendswap page per issue)",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Issue 424 records the page as CC0; page could not be fetched for direct confirmation."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "unknown",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "blendswap.com returned a Cloudflare challenge (title: 'Just a moment...') and download requires browser/account interaction; not bypassed."
+    },
+    {
+      "id": "B02",
+      "name": "Seated Lotus Buddha at The British Museum, London",
+      "author": "Scan-the-World",
+      "source_url": "https://zenodo.org/records/21165462",
+      "license": {
+        "name": "CC BY-NC-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "evidence": "Zenodo API metadata.license.id = cc-by-nc-sa-4.0; metadata.access_right = open."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "unknown",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "License is NC-SA, not CC0 or CC BY 4.0; skipped per issue rules. Target file a0e8390fc202741a055c6e0d29b59027_normalized-0.500.glb (141032 bytes) was listed but not downloaded."
+    },
+    {
+      "id": "B03",
+      "name": "Great Buddha at Kamakura",
+      "author": "Scan-the-World",
+      "source_url": "https://zenodo.org/records/21679954",
+      "license": {
+        "name": "CC BY-NC-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "evidence": "Zenodo API metadata.license.id = cc-by-nc-sa-4.0; metadata.access_right = open."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "unknown",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "License is NC-SA, not CC0 or CC BY 4.0; skipped per issue rules. Target file 82baab92cad4c7cb0a4ab1e81eaa9840_normalized-0.500.glb (146388 bytes) was listed but not downloaded."
+    },
+    {
+      "id": "B04",
+      "name": "Sitting Bodhisattva Avalokiteshvara",
+      "author": "Scan-the-World",
+      "source_url": "https://zenodo.org/records/21247932",
+      "license": {
+        "name": "CC BY-NC-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "evidence": "Zenodo API metadata.license.id = cc-by-nc-sa-4.0; metadata.access_right = open."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "unknown",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "License is NC-SA, not CC0 or CC BY 4.0; skipped per issue rules. Target file 06ef022e172a398fc39d13f25154c670_normalized-0.500.glb (812280 bytes) was listed but not downloaded."
+    },
+    {
+      "id": "B05",
+      "name": "Buddha Calling on Earth to Witness (Bihar, Pala seated Buddha)",
+      "author": "Cleveland Museum of Art",
+      "source_url": "https://sketchfab.com/3d-models/1935146-buddha-calling-on-earth-to-witness-e33fc223cece454bb85f7c8756c3ac37",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Issue 424 records Cleveland Museum of Art CC0."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "69300",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "Sketchfab download requires an authenticated account/login; no existing authorized login was available; not bypassed."
+    },
+    {
+      "id": "B06",
+      "name": "3rd C CE Gandhara Buddha",
+      "author": "Minneapolis Institute of Art",
+      "source_url": "https://sketchfab.com/3d-models/3rd-c-ce-gandhara-buddha-1cd1470645334a76ae23b755b53fb736",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Issue 424 records Minneapolis Institute of Art CC0."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "72100",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "Sketchfab download requires an authenticated account/login; no existing authorized login was available; not bypassed."
+    },
+    {
+      "id": "B07",
+      "name": "Seated Buddha (gilded, lotus base)",
+      "author": "Cleveland Museum of Art",
+      "source_url": "https://sketchfab.com/3d-models/197385-seated-buddha-d86bda08fa92458397596d2a42b30f46",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Issue 424 records Cleveland Museum of Art CC0."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "unknown",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "Sketchfab download requires an authenticated account/login; no existing authorized login was available; not bypassed. Large asset, smallest legal format not reachable without login."
+    },
+    {
+      "id": "B08",
+      "name": "Buddha Draped in Robes Portraying Realms of Existence (Northern Qi)",
+      "author": "Smithsonian Institution",
+      "source_url": "https://3d.si.edu/object/3d/buddha-draped-robes-portraying-realms-existence%3Ad8c62be8-4ebc-11ea-b77f-2e728ce88125",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Issue 424 records Smithsonian official CC0 with a listed download option."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "unknown",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "Automated fetch of 3d.si.edu returned HTTP 403 / 'Smithsonian request verification' page; verification not bypassed."
+    },
+    {
+      "id": "P01",
+      "name": "Buddhist temple pagoda",
+      "author": "Innerscene",
+      "source_url": "https://www.innerscene.com/tools/library/3d-parts/buddhist-temple-pagoda-c5ebacdc",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Model page states CC0 / public domain dedication and offers a direct GLB download without login."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "unknown",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "Listed GLB size 17.9 MB exceeds the 15 MiB per-file cap; not downloaded."
+    },
+    {
+      "id": "P02",
+      "name": "Stone pagoda, three storeys (generic)",
+      "author": "Innerscene",
+      "source_url": "https://www.innerscene.com/tools/library/3d-parts/stone-pagoda-three-storeys-generic-d0d4f39a",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Model page states CC0 / public domain dedication. Direct GLB download offered without login."
+      },
+      "file": "P02/stone-pagoda-three-storeys-generic.glb",
+      "bytes": 243224,
+      "sha256": "f5610da7f26bb59ce097c9ce0a069884bf44f3abd333962a3a31c2cb76bbf2c1",
+      "format": "GLB (glTF binary v2; header magic glTF, version 2, declared length 243224)",
+      "geometry": {
+        "triangles": "unknown",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "downloaded"
+    },
+    {
+      "id": "P03",
+      "name": "Lidded incense burner (xianglu)",
+      "author": "Smithsonian Institution",
+      "source_url": "https://sketchfab.com/3d-models/lidded-incense-burner-xianglu-6469bce920fc45abbb065eb6915d7ce4",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Issue 424 records Smithsonian CC0."
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "150000",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "Sketchfab download requires an authenticated account/login; no existing authorized login was available; not bypassed."
+    },
+    {
+      "id": "P04",
+      "name": "Stone lantern",
+      "author": "Low Poly 3D",
+      "source_url": "https://lowpoly3d.org/models/stone-lantern?access=free",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "evidence": "Model page explicitly states: 'Released under CC0 1.0 for use and modification in personal and commercial projects.'"
+      },
+      "file": null,
+      "bytes": null,
+      "sha256": null,
+      "format": null,
+      "geometry": {
+        "triangles": "404",
+        "vertices": "unknown",
+        "textures": "unknown"
+      },
+      "status": "skipped",
+      "reason": "Page exposes no direct GLB URL (download is served through the site UI and likely auth); listed size 113.5 KiB but no fetchable URL was found."
+    }
+  ]
+}
