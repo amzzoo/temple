@@ -1035,3 +1035,21 @@ test('#344 蒲团：两个人站在同一个蒲团上要坐下，只有先送的
   assert.equal(r.status, 200); assert.match(await r.text(), /export function cushionAt/);
   a.ws.close(); b.ws.close();
 });
+
+test('#366 菜园：一个人在菜畦旁播种，山门那边的人也收到同一个 ev（全寺共用）；快照带 garden；同一块畦两个人同时点只算一次', async () => {
+  const { approachPoint } = await import('../shared/room.js');
+  const a = client({ token: tok('gardenA') }), b = client({ token: tok('gardenB') }), far = client({ token: tok('gardenFar') });
+  const sa = await a.next((m) => m.t === 'snapshot'), sb = await b.next((m) => m.t === 'snapshot');
+  await far.next((m) => m.t === 'snapshot');
+  assert.equal(sa.garden.plots.length, 8); assert.ok(Number.isInteger(sa.garden.tank));
+  const at = approachPoint('plot3', WORLD.spawn);
+  for (const id of [sa.you, sb.you]) { const p = app.room.people.get(id); p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = app.room.now(); }
+  const s = app.room.garden.stage(3, app.room.now());
+  a.send({ t: 'do', a: 'garden', n: 3, s }); b.send({ t: 'do', a: 'garden', n: 3, s });
+  const ev = await far.next((m) => m.t === 'ev' && m.a === 'garden' && m.n === 3);
+  assert.equal(ev.by, sa.you, '先到的那一下算');
+  assert.equal((await b.next((m) => m.t === 'no' && m.a === 'garden')).reason, 'changed');
+  const r = await fetch(`http://127.0.0.1:${port}/shared/garden.js`);
+  assert.equal(r.status, 200); assert.match(await r.text(), /export class Garden/);
+  a.ws.close(); b.ws.close(); far.ws.close();
+});
