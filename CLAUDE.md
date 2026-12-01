@@ -72,6 +72,7 @@ server/outbox.js     发送队列（#72）：每个连接的消息每 `flush.ms`
 shared/crowd.js      远处人群（#116）：格子人数、只发变化、浏览器减掉已经画出来的人（纯函数）
 shared/waitlist.js   入寺候补（#324，服务器接线 #326）：照 token 认人、顺序号当代际，离开只当不在；I2 记账（轮到的 + 山门排队的新访客 ≤ 空位）；和 Room 存在同一个存档里（纯逻辑）
 shared/garden.js     公共菜园（#366）：菜畦状态机（空地 → 播种 → 浇水 → 照服务器时间成熟 → 收）和公用水缸；不计时、不按访客存东西；和 Room 存在同一个存档里（纯逻辑）
+shared/sweep.js      打扫落叶（#368）：几处固定的落叶，存 [n0, t0]，照服务器时间落回来、到上限为止（不计时）；和 Room 存在同一个存档里（纯逻辑）
 shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
 scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；访客流动（`--scenario churn`：来来去去、满了就观礼、突发）；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
 scripts/watchload.js 普通观礼的压测（#200）：很多人每 every 拿一次 /watch.json、拿候补租约照 next 续；只连本机或内网，共享画面里有 loadtest: true 才跑（可以打 Node，也可以打前面的 Nginx）
@@ -170,6 +171,8 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   快照和 `/watch.json` 的 `garden` 是 `{plots, tank, cap, grow}`。在长的照 `at + grow` 自己算成熟，服务器不计时、不另外发。
 - 挑水（#369，PROTOCOL 26）：`WORLD.objects.well`（菜园南头）。`do{a:'water'}` 做什么看站在哪里：井边没挑着就打两桶，挑着就倒回井里；缸边挑着就倒进去（满了回 `full`、照样挑着），没挑着回 `empty`。
   挑着几份水是人的 `w`（快照、`ev:join`、`ev:state` 里，没挑就不写，紧凑的 join 记录照旧），只有看得到他的人收到；倒进缸里是发给所有人的 `ev{a:'garden', step:'pour', by, t0, tank}`。断线、重启都不留着：水回井里，缸里不会凭空多。
+- 打扫落叶（#368，PROTOCOL 28，`shared/sweep.js`）：`WORLD.objects` 的 `leaf0…leaf5`（不是障碍）。`do{a:'sweep', n, s}`（`s` 是看到的堆数），要站在旁边、每人 2 秒一次；
+  不一样回 `changed`，扫干净了回 `clean`。扫掉一堆是发给所有人的 `ev{a:'sweep', by, t0, n, spot:[n0, t0]}`；快照和 `/watch.json` 的 `leaves` 是 `{spots, cap, regrow}`，画面照 `n0 + (now − t0) / regrow`（到 cap）自己算。
 - 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
 - 后台马上生效（#139，PROTOCOL 17）：设定表标 `live: true` 的（兴趣范围、限流、观礼、动作的数字）存了就生效、不重启；画面也用的那几个（冷却、鞠躬距离）改了，服务器发 `cfg{cfg}` 给所有人，浏览器照新的值用。
   兴趣范围改了：先记下每人看得到谁，停掉 worker、在主线程照新参数全部重算一次，比对后如实发 `join / leave / tier`（关掉的层马上拿掉），再开新的 worker、把位置和名单整份送过去。
