@@ -478,3 +478,49 @@ test('在场人数的缓存（#72）：随机的入寺 / 重复 hello / 断线 /
     }
   }
 });
+
+// ---------- #327（#144 D3）：回来的人在山门外排队，不因为排得久丢座位；重启不延长已经离开的人 ----------
+test('#327 回来的人排队期间不过期；不排了从那一刻重新算宽限期', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person;
+  room.setState(a.id, { sitting: true });
+  room.disconnect(a.id);
+  clock.t += 10_000;
+  assert.equal(room.hold(tok(1)), true, '有座位的 token 才 hold');
+  assert.equal(room.hold(tok(9)), false, '不认识的 token 不 hold');
+  clock.t += GRACE_MS * 3; // 排了很久
+  assert.ok(!room.tick().events.some((e) => e.a === 'leave'), '排队中：不移除');
+  const back = room.join(tok(1));
+  assert.ok(back.resumed); assert.equal(back.person.id, a.id); assert.equal(back.person.seat, a.seat); assert.equal(back.person.sitting, true);
+  room.release(tok(1));
+  assert.equal(room.people.get(a.id).online, true);
+
+  // 排着排着断线：从断线那一刻起重新算 60 秒
+  room.disconnect(a.id); room.hold(tok(1)); room.hold(tok(1)); // 两条连线在排
+  clock.t += GRACE_MS * 2;
+  room.release(tok(1)); assert.ok(!room.tick().events.some((e) => e.a === 'leave'), '还有一条在排');
+  room.release(tok(1));
+  clock.t += GRACE_MS - 1000; assert.ok(!room.tick().events.some((e) => e.a === 'leave'), '重新算的宽限期内');
+  clock.t += 1000; assert.ok(room.tick().events.some((e) => e.a === 'leave' && e.id === a.id), '到期离开');
+  room.release(tok(1)); // 人已经走了，多叫一次不出错
+});
+
+test('#327 存档记下已经离开的时间：重启不让断线的人多留', () => {
+  const { room, clock, tok } = setup();
+  const a = room.join(tok(1)).person, b = room.join(tok(2)).person;
+  room.disconnect(b.id);
+  clock.t += GRACE_MS - 5000;
+  const saved = JSON.parse(JSON.stringify(room.toJSON()));
+  assert.equal(saved.people.find((p) => p.id === a.id).leftAt, undefined, '在线的人不记');
+  const t2 = { t: clock.t + 2000 };
+  const r2 = new Room({ now: () => t2.t });
+  r2.restore(saved);
+  t2.t += 3000; // b 离开满 60 秒；a 从重启起才 3 秒
+  assert.deepEqual(r2.tick().events.filter((e) => e.a === 'leave').map((e) => e.id), [b.id]);
+  assert.ok(r2.join(tok(1)).resumed);
+  // 存档里的时间不对（未来、不是数字）：照重启的时间算
+  const r3 = new Room({ now: () => t2.t });
+  r3.restore({ ...saved, people: saved.people.map((p) => ({ ...p, leftAt: p.id === b.id ? t2.t + 1e9 : 'x' })) });
+  assert.equal(r3.people.get(b.id).leftAt, t2.t);
+  assert.equal(r3.people.get(a.id).leftAt, t2.t);
+});

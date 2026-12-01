@@ -236,6 +236,31 @@ test('远处人群（#116 第 3 项）：快照带完整的格子，之后只发
   finally { await off.stop(); port = saved2; }
 });
 
+test('#323 殿里的人不收远处人群：进殿发一笔清空，之后的变化不发；出殿马上补一笔完整的', async () => {
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-crowd-in-'), CROWD_MS: '100', INTEREST_MS: '100' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const cs = [];
+  try {
+    const a = client(); cs.push(a); await a.next((m) => m.t === 'snapshot');
+    const b = client(); cs.push(b); const sb = await b.next((m) => m.t === 'snapshot');
+    const poly = WORLD.regions.hall.poly, cx = poly.reduce((n, p) => n + p[0], 0) / poly.length, cz = poly.reduce((n, p) => n + p[1], 0) / poly.length;
+    const pb = s.room.people.get(sb.you); pb.x = pb.dx = cx; pb.z = pb.dz = cz; // 直接放进殿里
+    const clear = await b.next((m) => m.t === 'crowd' && m.full && m.c.length === 0);
+    assert.ok(clear, '进殿：一笔清空');
+    assert.equal(s.interest.regionOf(sb.you), 'hall');
+    b.msgs.length = 0;
+    const pa = s.room.people.get([...s.room.people.keys()].find((k) => k !== sb.you));
+    pa.x = pa.dx = WORLD.spawn.x + 20; pa.z = pa.dz = WORLD.spawn.z; // a 在外面走动：a 收到变化，b 不收
+    await a.next((m) => m.t === 'crowd' && !m.full && m.c.some((c) => c[0] === Math.floor((WORLD.spawn.x + 20) / 2)));
+    await sleep(300);
+    assert.ok(!b.msgs.some((m) => m.t === 'crowd'), '在殿里：不收人群的变化');
+    pb.x = pb.dx = WORLD.spawn.x; pb.z = pb.dz = WORLD.spawn.z; // 出殿
+    const full = await b.next((m) => m.t === 'crowd' && m.full && m.c.length > 0);
+    assert.ok(full.c.some((c) => c[0] === Math.floor((WORLD.spawn.x + 20) / 2) && c[2] >= 1), '出殿：完整的一份，看得到 a');
+  } finally { for (const c of cs) c.ws.close(); await s.stop(); port = saved; }
+});
+
 test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、不算人数，看得到山门附近的真人、听得到钟声；离开马上拿掉；轮到了才能入寺', async () => {
   const dir = tmp('js-watch-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100' });
@@ -335,7 +360,7 @@ test('观礼的人轮到了、排队入寺时空位又没了（#156）：回到�
   }
 });
 
-test('观礼的人入寺先来先得（#116 维护者决定 A）：有空位只请排在最前面的人、座位替他留；新来的不能插队；轮到了没来就排到最后、请下一位；断线就不排了', async () => {
+test('观礼的人入寺先来先得（#116 维护者决定 A）：有空位只请排在最前面的人、座位替他留；新来的不能插队；轮到了没来就排到最后、请下一位；断线不取消、位置留到宽限期（#326，3.2）', async () => {
   const dir = tmp('js-watchfifo-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 2 }));
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100', WATCH_HOLD_MS: '600' });
   await new Promise((r) => s.server.once('listening', r));
@@ -352,7 +377,7 @@ test('观礼的人入寺先来先得（#116 维护者决定 A）：有空位只�
       await new Promise((r) => c.ws.on('open', r)); c.send({ t: 'hello', v: PROTOCOL, token: tok('fifo' + i), watch: true });
       assert.equal((await c.next((m) => m.t === 'snapshot' && m.watch)).pos, i + 1, `第 ${i + 1} 个开始观礼的，候补第 ${i + 1} 位`);
     }
-    w[3].ws.close(); await until(() => s.room.people.size === 2 && w[3].ws.readyState === 3); // 断线就不排了
+    w[3].ws.close(); await until(() => s.room.people.size === 2 && w[3].ws.readyState === 3); // 断线：不取消，只当不在（#326，3.2）；不在的不被请，位置留着
     await leave(a, sa.you); // 空出一个座位
     const t0 = await w[0].next((m) => m.t === 'wq' && m.hold > 0);
     assert.equal(t0.pos, 1);
@@ -367,15 +392,18 @@ test('观礼的人入寺先来先得（#116 维护者决定 A）：有空位只�
     // w[1] 不按入寺：600 ms 后排到最后，请下一位
     const t2 = await w[2].next((m) => m.t === 'wq' && m.hold > 0, 3000);
     assert.equal(t2.pos, 1, '下一位');
-    await w[1].next((m) => m.t === 'wq' && m.pos === 2 && !m.hold, 3000);
+    await w[1].next((m) => m.t === 'wq' && m.pos === 3 && !m.hold, 3000); // 排在 w[2]（轮到了）和断线的 w[3]（位置留着）后面
     w[1].send({ t: 'hello', v: PROTOCOL, token: tok('fifo1') });
     assert.equal((await w[1].next((m) => m.t === 'no' && m.a === 'hello')).reason, 'full', '时间过了：如实说满了');
     w[2].send({ t: 'hello', v: PROTOCOL, token: tok('fifo2') });
     assert.ok((await w[2].next((m) => m.t === 'snapshot' && m.you)).you);
-    await w[1].next((m) => m.t === 'wq' && m.pos === 1, 3000);
+    await w[1].next((m) => m.t === 'wq' && m.pos === 2, 3000);
+    const back = client({ hello: false }); all.push(back); await new Promise((r) => back.ws.on('open', r)); // w[3] 在宽限期内用同一个 token 回来：照原来的位置，排在 w[1] 前面
+    back.send({ t: 'hello', v: PROTOCOL, token: tok('fifo3'), watch: true });
+    assert.equal((await back.next((m) => m.t === 'snapshot' && m.watch)).pos, 1);
     assert.equal(s.room.people.size, 2);
     const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
-    assert.equal(h.watchers, 1);
+    assert.equal(h.watchers, 2);
   } finally {
     for (const x of all) x.ws.close();
     await s.stop(); port = saved;
@@ -923,7 +951,7 @@ test('普通观礼的候补（#200 第 4 部分第 3 步）：租约和实时观
   }
 });
 
-test('普通观礼的候补：照自己的续约间隔三个周期没续就不排了；关掉页面马上拿掉', async () => {
+test('普通观礼的候补：照自己的续约间隔三个周期没续就不排了；关掉页面只当不在（#326）', async () => {
   const dir = tmp('js-lease2-');
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_LEASE_MS: '1000' });
   await new Promise((r) => s.server.once('listening', r));
@@ -937,11 +965,12 @@ test('普通观礼的候补：照自己的续约间隔三个周期没续就不�
     await sleep(7500);
     assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 404);
     assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
-    // 关掉页面（sendBeacon {id, leave: true}）：马上拿掉
+    // 关掉页面（sendBeacon {id, leave: true}）：马上不算普通观礼的人数，但不取消候补（#326：重载、bfcache 回来接着排；宽限期过了才拿掉）
     const k = await (await fetch(url, { method: 'POST', body: '{}' })).json();
     assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id, leave: true }) })).status, 204);
     assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
-    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id }) })).status, 404);
+    const again = await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id }) });
+    assert.equal(again.status, 200); assert.equal((await again.json()).pos, 1, '回来接着排');
   } finally { await s.stop(); }
 });
 

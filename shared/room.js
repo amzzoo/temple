@@ -293,6 +293,20 @@ export class Room {
     return { events: [this.stateEv(p)] };
   }
 
+  // 回来的人已经送了 hello、在山门外排队（#327，#144 D3）：排队期间不算过期，座位、名字、位置、静坐都留着。
+  // 同一个 token 可能有两条连线在排，所以是计数。不在排了（轮到、断线）就 release：还没回来的人从这一刻重新算宽限期。
+  hold(token) {
+    const p = this.people.get(this.byToken.get(token));
+    if (!p) return false;
+    p.held = (p.held || 0) + 1;
+    return true;
+  }
+  release(token) {
+    const p = this.people.get(this.byToken.get(token));
+    if (!p || !p.held) return;
+    if (--p.held === 0 && !p.online) p.leftAt = this.now();
+  }
+
   // 立即离开（不给宽限期）：用于违规被踢的连接
   remove(id) {
     const p = this.people.get(id);
@@ -417,7 +431,7 @@ export class Room {
       }
     }
     for (const p of [...this.people.values()]) {
-      if (!p.online && t - p.leftAt >= GRACE_MS) {
+      if (!p.online && !p.held && t - p.leftAt >= GRACE_MS) {
         this.people.delete(p.id); this.byToken.delete(p.token);
         events.push({ t: 'ev', a: 'leave', id: p.id });
       }
@@ -432,13 +446,16 @@ export class Room {
       v: 2, savedAt: this.now(),
       people: [...this.people.values()].map((p) => {
         const c = posAt(p, this.now());
-        return { id: p.id, token: p.token, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, x: r2(c.x), z: r2(c.z) };
+        const o = { id: p.id, token: p.token, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, x: r2(c.x), z: r2(c.z) };
+        if (!p.online) o.leftAt = p.leftAt; // 已经断线的人：照原来离开的时间算宽限期，重启不让他多留（#327）
+        return o;
       }),
       offerings: this.offerings,
     };
   }
 
-  // 重启后：所有人先算"暂离"，宽限期内回来就能回到原座位、原位置、原名字
+  // 重启后：所有人先算"暂离"，宽限期内回来就能回到原座位、原位置、原名字。
+  // 存档时在线的人从重启这一刻起算宽限期；存档时已经断线的人照原来离开的时间算（#327：连续重启不会一直留着）
   // v1 存档（还没有位置和名字）也能读：位置放在山门内，名字重新分配。
   restore(d) {
     if (!d || (d.v !== 1 && d.v !== 2)) return;
@@ -452,7 +469,7 @@ export class Room {
       this.people.set(q.id, {
         id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), sitting: !!q.sitting,
         x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
-        away: false, online: false, leftAt: t, last: {},
+        away: false, online: false, leftAt: Number.isFinite(q.leftAt) && q.leftAt > 0 && q.leftAt <= t ? q.leftAt : t, last: {},
       });
       this.byToken.set(q.token, q.id);
     }
