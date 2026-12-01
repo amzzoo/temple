@@ -5,6 +5,7 @@
 import { SEATS, GRACE_MS, TOLERANCE_MS, BOW_BACK_MS, ACTIONS, WORLD, WALK_SPEED, MOVE_PER_SEC, REACH_SLACK, NAME_ADJ, NAME_NOUN } from './rules.js';
 import { cushionAt, matAt } from './cushions.js';
 import { Garden, GARDEN } from './garden.js';
+import { Leaves, SWEEP } from './sweep.js';
 
 // ---------- 地图几何（纯函数：服务器检查、画面寻路、测试都用这一份） ----------
 // 几何的回圈都用索引取值，不用解构（[a, b] = …）：服务器每次 move 都要检查，#72 第二十次的分配取样里 clearPath 占主线程 6%
@@ -194,6 +195,7 @@ export class Room {
     for (const [a, r] of Object.entries(this.actions)) if (r.kind === 'offering') this.offerings[a] = [];
     this.roomLast = {};        // 全寺共享冷却（例如只有一口钟）
     this.bows = new Map();     // 'from>to' -> { at, answered }
+    this.leaves = new Leaves(); // 落叶（#368）：几处固定的落叶，照服务器时间落回来，不计时
     this.garden = new Garden(); // 公共菜园和水缸（#366）：全寺共用一份，状态照服务器时间算，不计时
     this.cushions = new Map(); // 蒲团（#344）：cushion key -> 坐在上面的人的 id（服务器说了算：一个蒲团同时只有一个人）
     this.mats = new Map();     // 佛前礼拜垫（#359）：mat key -> { id, t0 } 最近在上面礼拜的人（拜完自然失效）
@@ -257,6 +259,7 @@ export class Room {
       people: list.map((p) => this.pub(p)),
       offerings: this.offerings,
       garden: this.garden.pub(this.now()),
+      leaves: this.leaves.pub(),
     };
   }
 
@@ -388,6 +391,7 @@ export class Room {
   act(id, a, arg = {}) {
     if (a === 'garden') return this.work(id, arg);
     if (a === 'water') return this.haul(id);
+    if (a === 'sweep') return this.sweep(id, arg);
     const p = this.people.get(id);
     const r = Object.prototype.hasOwnProperty.call(this.actions, a) ? this.actions[a] : null;
     if (!p || !p.online || !r) return { events: [], reply: [] };
@@ -503,6 +507,25 @@ export class Room {
     return { events, reply: [] };
   }
 
+  // 打扫（#368）：do{a:'sweep', n: 第几处, s: 访客看到的堆数}。要站在那处旁边，每人 SWEEP.cooldown 一次；
+  // 扫掉一堆发给所有人（ev{a:'sweep', by, t0, n, spot:[n0, t0]}）：次数受落回来的速度管着
+  sweep(id, arg) {
+    const p = this.people.get(id);
+    if (!p || !p.online) return { events: [], reply: [] };
+    const t = this.now(), a = 'sweep';
+    const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
+    const n = arg.n;
+    if (!Number.isInteger(n) || n < 0 || n >= this.leaves.spots.length) return no('target');
+    const wait = SWEEP.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
+    if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
+    if (!nearObject(`leaf${n}`, posAt(p, t))) return no('far');
+    const r = this.leaves.sweep(n, arg.s, t);
+    if (r.reason) return no(r.reason);
+    p.last[a] = t;
+    const ev = { t: 'ev', a, by: id, t0: t, n, spot: r.spot };
+    return this.halt(p, t) ? { events: [this.moveEv(p), ev], reply: [] } : { events: [ev], reply: [] };
+  }
+
   // ---------- 定时：每秒调用一次 ----------
   tick() {
     const t = this.now();
@@ -536,6 +559,7 @@ export class Room {
       }),
       offerings: this.offerings,
       garden: this.garden.toJSON(),
+      leaves: this.leaves.toJSON(),
     };
   }
 
@@ -568,7 +592,8 @@ export class Room {
       if (this.cushions.has(c.key)) { p.sitting = false; continue; }
       this.cushions.set(c.key, p.id); p.cushion = c.key;
     }
-    this.garden.restore(d.garden, t); // 菜照原来的时间接着长（停机的时间也算），水量照存档
+    this.garden.restore(d.garden, t);
+    this.leaves.restore(d.leaves, t); // 落叶照原来的时间接着落 // 菜照原来的时间接着长（停机的时间也算），水量照存档
     for (const a of Object.keys(this.offerings)) {
       // 已经供上的照原来的寿命、原来的位置留着（承诺由规则保证，后台改了也一样）；
       // 旧存档没有 ttl，那时的寿命就是规则表的值
