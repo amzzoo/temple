@@ -165,11 +165,11 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   两层都只收到位置（每 `farMs` / `distMs` 发一次最新的目的地）、状态（静坐、暂离，马上发）和 join / leave，**不发动作**（join 也不带进行中的动作 `act`，#72 第十九次）；离开马上拿掉。三层合起来才是"看得到"：
   进出这个范围才发 `join`（远处两层带 `l: 1 / 2`）/ `leave`，在层与层之间换只发 `ev{a:'tier', id, l}`；快照里名单外的人也带 `l`。远处的人向你鞠躬，就搬到近处（`tier` 0）。
   `far = 0` 关掉这两层。三层都在 worker 上算（`server/aoi.js`）。
-- 公共菜园（#366，PROTOCOL 25，`shared/garden.js`）：`WORLD.objects` 的 `plot0…plot7`（说法场东边两排）和 `tank`（水缸）。
+- 公共菜园（#366，PROTOCOL 26，`shared/garden.js`）：`WORLD.objects` 的 `plot0…plot7`（说法场东边两排）和 `tank`（水缸）。
   点一块畦送 `do{a:'garden', n, s}`（`s` 是访客看到的状态：0 空地、1 要浇水、2 在长、3 成熟）；要站在那块畦旁边、每人 2 秒一次。服务器照现在的状态决定做什么（播种、浇水、收），
   状态和 `s` 不一样（别人刚做了）回 `no:changed`、什么都不改；在长的回 `growing`，缸里没水回 `dry`。结果 `ev{a:'garden', by, t0, n, step, plot:[s, at, c], tank}` 发给所有人；
   快照和 `/watch.json` 的 `garden` 是 `{plots, tank, cap, grow}`。在长的照 `at + grow` 自己算成熟，服务器不计时、不另外发。
-- 挑水（#369，PROTOCOL 26）：`WORLD.objects.well`（菜园南头）。`do{a:'water'}` 做什么看站在哪里：井边没挑着就打两桶，挑着就倒回井里；缸边挑着就倒进去（满了回 `full`、照样挑着），没挑着回 `empty`。
+- 挑水（#369，PROTOCOL 27）：`WORLD.objects.well`（菜园南头）。`do{a:'water'}` 做什么看站在哪里：井边没挑着就打两桶，挑着就倒回井里；缸边挑着就倒进去（满了回 `full`、照样挑着），没挑着回 `empty`。
   挑着几份水是人的 `w`（快照、`ev:join`、`ev:state` 里，没挑就不写，紧凑的 join 记录照旧），只有看得到他的人收到；倒进缸里是发给所有人的 `ev{a:'garden', step:'pour', by, t0, tank}`。断线、重启都不留着：水回井里，缸里不会凭空多。
 - 打扫落叶（#368，PROTOCOL 28，`shared/sweep.js`）：`WORLD.objects` 的 `leaf0…leaf5`（不是障碍）。`do{a:'sweep', n, s}`（`s` 是看到的堆数），要站在旁边、每人 2 秒一次；
   不一样回 `changed`，扫干净了回 `clean`。扫掉一堆是发给所有人的 `ev{a:'sweep', by, t0, n, spot:[n0, t0]}`；快照和 `/watch.json` 的 `leaves` 是 `{spots, cap, regrow}`，画面照 `n0 + (now − t0) / regrow`（到 cap）自己算。
