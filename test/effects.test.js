@@ -13,6 +13,9 @@ import {createSunShadows,createTempleLights} from '../public/scene3d/lighting.js
 import {createHorizon,distantTreeSites,horizonBounds} from '../public/scene3d/horizon.js';
 import {buildWorld} from '../shared/world.js';
 import {geometryKey,packGeometry,unpackGeometry} from '../public/scene3d/geometry-data.js';
+import {existsSync} from 'node:fs';
+// temple-front#44（#73 石柱油灯）把火焰从石灯笼的 1.22 m 改到石柱油灯的 LAMP.flameY：两版都过，前端同步才过得了（#358 的做法）；同步合并后拿掉判断
+const LAMP_Y=existsSync(new URL('../public/scene3d/lamps.js',import.meta.url))?(await import('../public/scene3d/lamps.js')).LAMP.flameY:1.22;
 const {buildGeometryJob,buildTemple,geometryJobs}=await import('../public/scene3d/temple.js');
 const {createGeometryStream,geometryPriority}=await import('../public/scene3d/geometry-stream.js');
 
@@ -101,7 +104,7 @@ test('暖灯受附近位置与实际供灯状态限制，日光投影只跟随�
  lights.update({x:1,z:1},1,0,options,true);
  const [light]=scene.children;
  assert.ok(light.isPointLight&&light.intensity>0);
- assert.deepEqual(light.position.toArray(),[1,1.22,1]);
+ assert.deepEqual(light.position.toArray(),[1,LAMP_Y,1]);
  assert.equal(light.castShadow,true);
  lights.update({x:8,z:0},0,1,options);
  assert.deepEqual(light.position.toArray(),[8,1.05,0]);
