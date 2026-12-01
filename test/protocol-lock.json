@@ -1,13 +1,14 @@
 {
-  "protocol": 25,
-  "why": "#76 节目单加可选的 links（外部收听）：没有 links 的节目单照旧，旧页面不认识就不显示，PROTOCOL 不变",
+  "protocol": 26,
+  "why": "PROTOCOL 26",
   "files": {
-    "shared/rules.js": "349d8ceec8e72d909fa4def9c6573b0a72d4be2af58eebc0b1f56b4c688d6f42",
-    "shared/room.js": "08ce3df00853d4039372a638ba6da5656599f6bc5d661050dc139af9ba6bab6c",
+    "shared/rules.js": "4dda4ada69e1072f796844cb0831fb7eb58cd088a3dc66777c41804a84aabe56",
+    "shared/room.js": "719b16928631e9e3e3fc7877458bdf295466efae72e75e0b16594cdc8a694944",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
-    "shared/world.js": "d940c1d94d9c346f614cf4453b94541323f918d08676d1a8693fb95bd29c263c",
+    "shared/world.js": "08cfe8d1f263f93445260dcdbc14dc59c12295abf96f94d097298c310df68be9",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
     "shared/lectures.js": "71eed983e0e2f06c43873e2814ce253e7cb673251285deaf7a152efc6ccc2af6",
-    "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c"
+    "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c",
+    "shared/garden.js": "d04162e4d6ccbb49acee540846513a4c732b29841ea8a688b4dd3d8fd8dc8820"
   }
 }
