@@ -164,7 +164,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   两层都只收到位置（每 `farMs` / `distMs` 发一次最新的目的地）、状态（静坐、暂离，马上发）和 join / leave，**不发动作**（join 也不带进行中的动作 `act`，#72 第十九次）；离开马上拿掉。三层合起来才是"看得到"：
   进出这个范围才发 `join`（远处两层带 `l: 1 / 2`）/ `leave`，在层与层之间换只发 `ev{a:'tier', id, l}`；快照里名单外的人也带 `l`。远处的人向你鞠躬，就搬到近处（`tier` 0）。
   `far = 0` 关掉这两层。三层都在 worker 上算（`server/aoi.js`）。
-- 公共菜园（#366，PROTOCOL 25，`shared/garden.js`）：`WORLD.objects` 的 `plot0…plot7`（说法场东边两排）和 `tank`（水缸）。
+- 公共菜园（#366，PROTOCOL 26，`shared/garden.js`）：`WORLD.objects` 的 `plot0…plot7`（说法场东边两排）和 `tank`（水缸）。
   点一块畦送 `do{a:'garden', n, s}`（`s` 是访客看到的状态：0 空地、1 要浇水、2 在长、3 成熟）；要站在那块畦旁边、每人 2 秒一次。服务器照现在的状态决定做什么（播种、浇水、收），
   状态和 `s` 不一样（别人刚做了）回 `no:changed`、什么都不改；在长的回 `growing`，缸里没水回 `dry`。结果 `ev{a:'garden', by, t0, n, step, plot:[s, at, c], tank}` 发给所有人；
   快照和 `/watch.json` 的 `garden` 是 `{plots, tank, cap, grow}`。在长的照 `at + grow` 自己算成熟，服务器不计时、不另外发。往缸里加水是挑水（#369）。
