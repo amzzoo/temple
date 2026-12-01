@@ -1055,3 +1055,20 @@ test('#366 菜园：一个人在菜畦旁播种，山门那边的人也收到同
   assert.equal(r.status, 200); assert.match(await r.text(), /export class Garden/);
   a.ws.close(); b.ws.close(); far.ws.close();
 });
+
+test('#367 搬砖：砖堆抱一块、工地放下，山门那边的人也收到工地的砖数；快照带 bricks；/shared/bricks.js 拿得到', async () => {
+  const { approachPoint } = await import('../shared/room.js');
+  const a = client({ token: tok('brickA') }), far = client({ token: tok('brickFar') });
+  const sa = await a.next((m) => m.t === 'snapshot'); await far.next((m) => m.t === 'snapshot');
+  assert.ok(Number.isInteger(sa.bricks.count) && sa.bricks.cap > 0);
+  const before = app.room.bricks.count, p = app.room.people.get(sa.you);
+  const go = (key) => { const at = approachPoint(key, WORLD.spawn); p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = app.room.now(); };
+  go('brickpile'); a.send({ t: 'do', a: 'brick' });
+  await a.next((m) => m.t === 'ev' && m.a === 'state' && m.id === sa.you && m.b === 1);
+  p.last.brick = 0; go('bricksite'); a.send({ t: 'do', a: 'brick' });
+  const ev = await far.next((m) => m.t === 'ev' && m.a === 'brick' && m.step === 'put');
+  assert.equal(ev.by, sa.you); assert.equal(ev.count, before + 1);
+  const r = await fetch(`http://127.0.0.1:${port}/shared/bricks.js`);
+  assert.equal(r.status, 200); assert.match(await r.text(), /export class Bricks/);
+  a.ws.close(); far.ws.close();
+});
