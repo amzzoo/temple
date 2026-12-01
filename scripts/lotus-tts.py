@@ -53,7 +53,9 @@ def lexicon_with_readings(model, work, t2s):
         mine.append(' '.join([word] + ph + tones)); words.add(word)
     for f in ('model.onnx', 'tokens.txt', 'phone.fst', 'date.fst', 'number.fst'):
         dst = Path(work) / f
-        if not dst.exists(): os.symlink(Path(model).resolve() / f, dst)
+        if not dst.exists():
+            try: os.symlink(Path(model).resolve() / f, dst)
+            except OSError: shutil.copyfile(Path(model).resolve() / f, dst)  # Windows 不是管理员、没开开发人员模式就不能建符号链接：复制
     (Path(work) / 'lexicon.txt').write_text('\n'.join(mine + [ln for ln in lines if ln.split(' ', 1)[0] not in words]) + '\n', encoding='utf-8')
     return len(mine)
 
