@@ -15,14 +15,50 @@ PREV=""
 phase=staging
 
 switch() { ln -sfn "$1" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"; }
-restart() { sudo -n /usr/bin/systemctl restart jingshan; }
+# 先记下「试过重启」再重启（#342 ChatGPT 审计）：重启可能已经停掉旧进程、新的却没起来，这时回滚一定要再重启一次，不能只把 current 换回去
+restart() { restarted=1; sudo -n /usr/bin/systemctl restart jingshan; }
+restarted=0
+# /health 里的 release（进程从哪一版的目录跑起来，#328）；不是发布目录的名字就当空的
+release_of() { python3 -c 'import json,sys,re
+try: r=json.load(sys.stdin).get("release","")
+except Exception: r=""
+print(r if isinstance(r,str) and re.fullmatch(r"[0-9]{8}-[0-9]{6}-[A-Za-z0-9]{6}",r) else "")' 2>/dev/null || true; }
+health() { curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:3000/health 2>/dev/null; }
+# 进程自己报的那一版；问不到（旧进程、没在跑）就是空的
+running() { { health | release_of; } || true; } # 服务没在跑（第一次装、当掉了）：curl 失败不能让 set -e / pipefail 中断部署
+# 健康检查（#328，#144 D5）：重启后正好是所有人一起重连，/health 和重连的人排同一个队列，人多时会慢。
+# 进程还活着（systemd 说 active）就一直等，最多 120 秒（照时间算，不照次数）；进程死了马上判失败。
+# 给了 want 就还要核对进程报的版本是 want：健康的却是别的版本，不算发布成功（#342 ChatGPT 审计）
 healthy() {
-  local i
-  for ((i=0; i<30; i++)); do
-    sleep 0.5
-    if curl -fsS --connect-timeout 1 --max-time 2 http://127.0.0.1:3000/health >/dev/null 2>&1; then return 0; fi
+  local want=${1:-} t0=$SECONDS body got
+  while (( SECONDS - t0 < 120 )); do
+    sleep 1
+    if body=$(health); then
+      [ -z "$want" ] && return 0
+      got=$(release_of <<<"$body")
+      [ "$got" = "$want" ] && return 0
+      echo "健康检查：在跑的是「${got:-没报版本}」，不是 $want" >&2; return 1
+    fi
+    if (( SECONDS - t0 >= 5 )) && ! systemctl is-active --quiet jingshan; then echo "服务没有在跑" >&2; return 1; fi
   done
-  return 1
+  echo "健康检查：120 秒内没有回应" >&2; return 1
+}
+# 服务器进程用得到的档（程序、规则、网页、讲经、依赖）和那一版完全一样：不用重启（#328，#144 D1）。
+# 只改了 .github、scripts、test、deploy、docs 的合并就只换 current，在寺的人不断线
+same_runtime() {
+  local a=$1 b=$2 p skip
+  # 目录里每个档的杂凑（排好序）；skip 是要略过的那一个路径。不解析 diff 的文字输出（档名有特殊字元时 diff 会加引号）
+  sums() { (cd "$1" && find . -type f ! -path "$2" -print0 | LC_ALL=C sort -z | xargs -0r sha256sum) 2>/dev/null || echo "读不到 $1"; }
+  for p in server shared public; do
+    [ -e "$a/$p" ] || [ -e "$b/$p" ] || continue
+    [ -d "$a/$p" ] && [ -d "$b/$p" ] || return 1
+    # server/version.txt 是 git archive 填进去的提交 SHA（.gitattributes 的 export-subst），每一版都不一样：只略过这一个路径（#342 审计）
+    skip=/none; [ "$p" = server ] && skip=./version.txt
+    [ "$(sums "$a/$p" "$skip")" = "$(sums "$b/$p" "$skip")" ] || return 1
+  done
+  for p in package.json package-lock.json; do
+    if [ -e "$a/$p" ] || [ -e "$b/$p" ]; then cmp -s -- "$a/$p" "$b/$p" || return 1; fi
+  done
 }
 finish() {
   local rc=$?
@@ -32,7 +68,9 @@ finish() {
     rc=1
     if [ -n "$PREV" ] && [ -d "$PREV" ]; then
       echo "新版本部署失败，退回上一个版本" >&2
-      if switch "$PREV" && restart && healthy; then
+      # 重启过（或试过）：重启回旧版、核对是旧版；没重启过：进程还是原来那个，核对它还在、还是它
+      if [ "$restarted" = 1 ]; then want="$(basename "$PREV")"; else want="$RUN"; fi
+      if switch "$PREV" && { [ "$restarted" = 0 ] || restart; } && healthy "$want"; then
         echo "旧版本已恢复并通过健康检查" >&2
         phase=staging
       else
@@ -144,17 +182,24 @@ PREV="$(readlink -e "$BASE/current" 2>/dev/null || true)"
 if [ -e "$BASE/current" ] && [ ! -L "$BASE/current" ]; then
   echo "current 不是符号链接，取消部署" >&2; exit 1
 fi
+RUN="$(running)"; RUNDIR=""; want=""
+[ -n "$RUN" ] && [ -d "$REL/$RUN" ] && RUNDIR="$REL/$RUN"
 phase=switching
 switch "$NEW"
-restart
-healthy
+if [ -n "$RUNDIR" ] && same_runtime "$NEW" "$RUNDIR"; then
+  echo "服务器用到的档和在跑的 $RUN 一样：只换 current，不重启（#328）"
+else
+  restart
+fi
+if [ "$restarted" = 1 ]; then healthy "$(basename "$NEW")"; else healthy "$RUN"; fi
 phase=committed
+[ "$restarted" = 1 ] && RUNDIR="$(readlink -e "$BASE/current")"
 
 # 保留当前、上一个版本及最多一个其他最近版本；清理失败不影响已验证的服务。
 kept=0
 while IFS= read -r -d '' entry; do
   dir="${entry#* }"
-  if [ "$dir" = "$NEW" ] || [ "$dir" = "$PREV" ]; then continue; fi
+  if [ "$dir" = "$NEW" ] || [ "$dir" = "$PREV" ] || [ "$dir" = "$RUNDIR" ]; then continue; fi # 进程在跑的那一版一定留着：worker 重开要从那里读档（#328）
   if [ "$kept" -lt 1 ]; then kept=$((kept+1)); continue; fi
   rm -rf -- "$dir" || echo "旧版本清理失败：$dir" >&2
 done < <(find "$REL" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\0' | sort -zrn)
