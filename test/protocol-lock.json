@@ -7,7 +7,7 @@
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "08cfe8d1f263f93445260dcdbc14dc59c12295abf96f94d097298c310df68be9",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
-    "shared/lectures.js": "1f89900e77db7af02326b76ea1444cc17421296ca6664e060a84ca27dc9ad10d",
+    "shared/lectures.js": "71eed983e0e2f06c43873e2814ce253e7cb673251285deaf7a152efc6ccc2af6",
     "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c",
     "shared/garden.js": "d04162e4d6ccbb49acee540846513a4c732b29841ea8a688b4dd3d8fd8dc8820"
   }
