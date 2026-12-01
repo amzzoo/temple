@@ -47,7 +47,11 @@ function deploy(W, tgz) {
 }
 const running = (W) => fs.readFileSync(path.join(W.st, 'running'), 'utf8').trim();
 const current = (W) => path.basename(fs.realpathSync(path.join(W.base, 'current')));
-const base = { 'server/main.js': 'v1', 'shared/rules.js': 'r', 'public/app.js': 'a', 'package.json': '{}' };
+// #347 起部署会跑 scripts/build-static.mjs：这里放一个只产生 static/PREFIX 和空目录的替身（这个测试只管重启和回滚）
+const fakeBuild = "import fs from 'node:fs'; const d = process.argv[2], p = '0123456789abcdef';"
+  + " for (const x of ['static/r/' + p, 'static/live']) fs.mkdirSync(d + '/' + x, { recursive: true });"
+  + " fs.writeFileSync(d + '/static/PREFIX', p);";
+const base = { 'server/main.js': 'v1', 'shared/rules.js': 'r', 'public/app.js': 'a', 'package.json': '{}', 'scripts/build-static.mjs': fakeBuild };
 
 function first(W) { // 先成功部署一版、服务在跑它
   const r = deploy(W, pack(W.root, 'v1', base));

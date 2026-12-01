@@ -39,5 +39,13 @@ test('#342 真的走 git archive：version.txt 每版不一样也不算；只改
     assert.equal(same(d2, d3), true, '只改 test/：不重启');
     assert.equal(same(d3, d4), false, 'server/ 里别的档改了：要重启');
     assert.equal(same(d4, d5), false, 'public/version.txt 不是 server/version.txt：不能被排除');
+    // #347：Nginx 直接给静态档时，纯前端的改动不用重启；Node 自己给的讲经节目单有变照样重启
+    const sameStatic = (x, y) => spawnSync('bash', ['-c', `${fn('same_runtime')}\nsame_runtime "$1" "$2" static`, 'x', x, y]).status === 0;
+    write('public/app.js', 'a2'); const c6 = commit('front');
+    write('public/lectures.json', '[]'); const c7 = commit('lectures');
+    const [d6, d7] = [c6, c7].map(out);
+    assert.equal(sameStatic(d5, d6), true, 'Nginx 直接给静态档：只改 public/app.js 不重启');
+    assert.equal(same(d5, d6), false, '还没有 Nginx 直接给的机器：public/ 改了照旧重启');
+    assert.equal(sameStatic(d6, d7), false, 'public/lectures.json 是 Node 给的：要重启');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

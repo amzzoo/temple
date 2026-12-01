@@ -45,20 +45,47 @@ healthy() {
 }
 # 服务器进程用得到的档（程序、规则、网页、讲经、依赖）和那一版完全一样：不用重启（#328，#144 D1）。
 # 只改了 .github、scripts、test、deploy、docs 的合并就只换 current，在寺的人不断线
+# 第三个参数是 static（Nginx 直接给静态档，#329）：public/ 改由 Nginx 照 current 给，Node 不再回静态档，
+# 只剩 Node 自己给的讲经节目单和素材（public/lectures.json、public/lecture-media/）算服务器用得到的档
 same_runtime() {
-  local a=$1 b=$2 p skip
+  local a=$1 b=$2 p skip paths=(server shared package.json package-lock.json)
+  if [ "${3:-}" = static ]; then paths+=(public/lectures.json public/lecture-media); else paths+=(public); fi
   # 目录里每个档的杂凑（排好序）；skip 是要略过的那一个路径。不解析 diff 的文字输出（档名有特殊字元时 diff 会加引号）
   sums() { (cd "$1" && find . -type f ! -path "$2" -print0 | LC_ALL=C sort -z | xargs -0r sha256sum) 2>/dev/null || echo "读不到 $1"; }
-  for p in server shared public; do
+  for p in "${paths[@]}"; do
     [ -e "$a/$p" ] || [ -e "$b/$p" ] || continue
-    [ -d "$a/$p" ] && [ -d "$b/$p" ] || return 1
-    # server/version.txt 是 git archive 填进去的提交 SHA（.gitattributes 的 export-subst），每一版都不一样：只略过这一个路径（#342 审计）
-    skip=/none; [ "$p" = server ] && skip=./version.txt
-    [ "$(sums "$a/$p" "$skip")" = "$(sums "$b/$p" "$skip")" ] || return 1
+    if [ -d "$a/$p" ] || [ -d "$b/$p" ]; then
+      [ -d "$a/$p" ] && [ -d "$b/$p" ] || return 1
+      # server/version.txt 是 git archive 填进去的提交 SHA（.gitattributes 的 export-subst），每一版都不一样：只略过这一个路径（#342 审计）
+      skip=/none; [ "$p" = server ] && skip=./version.txt
+      [ "$(sums "$a/$p" "$skip")" = "$(sums "$b/$p" "$skip")" ] || return 1
+    else cmp -s -- "$a/$p" "$b/$p" || return 1; fi
   done
-  for p in package.json package-lock.json; do
-    if [ -e "$a/$p" ] || [ -e "$b/$p" ]; then cmp -s -- "$a/$p" "$b/$p" || return 1; fi
+}
+# Nginx 直接给静态档了吗（#329）：安装脚本写的站点设定里有 /opt/jingshan/static 才算；没有就照 #328，public/ 改了要重启 Node
+SITE=/etc/nginx/sites-available/jingshan
+nginx_static() { grep -qs -- "$BASE/static" "${1:-$SITE}"; }
+# 安全标头一致（#329）：同一个静态档问 Nginx 和问 Node，CSP、nosniff、Referrer-Policy 要一样；HTTPS 时 Nginx 还要带 HSTS。
+# 首页要指到这一版的前缀。不一致就部署失败、退回上一个版本。没装 Nginx 直接给的机器跳过
+sec_headers() { tr -d '\r' | awk '{ k = tolower($1) } k ~ /^(content-security-policy|x-content-type-options|referrer-policy):$/ { $1 = k; print }' | sort; }
+static_parity() {
+  local prefix=$1 site=${2:-$SITE} url=http://127.0.0.1 dom p np ngx node hdr
+  local -a c=(curl --noproxy '*' -sS --connect-timeout 3 --max-time 10)
+  dom=$(sed -n 's#^[[:space:]]*ssl_certificate /etc/letsencrypt/live/\([^/]*\)/fullchain\.pem;$#\1#p' "$site" | head -n 1)
+  if [ -n "$dom" ]; then url="https://$dom"; c+=(--resolve "$dom:443:127.0.0.1"); fi
+  for p in / /app.js /vendor/three.module.min.js "/r/$prefix/app.js" "/r/$prefix/scene3d/index.js" "/r/$prefix/scene-data/manifest.json"; do
+    np=${p#"/r/$prefix"}
+    hdr=$("${c[@]}" -o /dev/null -D - "$url$p") || { echo "Nginx 没有回应：$p" >&2; return 1; }
+    head -n 1 <<<"$hdr" | grep -Eq '^HTTP/[0-9.]+ 200' || { echo "Nginx 给的 $p 不是 200：$(head -n 1 <<<"$hdr")" >&2; return 1; }
+    if [ -n "$dom" ] && ! grep -qi '^strict-transport-security:' <<<"$hdr"; then echo "Nginx 给的 $p 缺 HSTS" >&2; return 1; fi
+    ngx=$(sec_headers <<<"$hdr")
+    node=$(curl --noproxy '*' -sS --connect-timeout 3 --max-time 10 -o /dev/null -D - "http://127.0.0.1:3000$np" | sec_headers) || node=''
+    if [ -z "$ngx" ] || [ "$ngx" != "$node" ]; then
+      echo "安全标头不一致：$p（< Node、> Nginx）" >&2; diff <(echo "$node") <(echo "$ngx") >&2 || true; return 1
+    fi
   done
+  hdr=$("${c[@]}" "$url/") || hdr='' # 先整个收下再找（直接接 grep -q，pipefail 会把 curl 被提早关掉算成失败）
+  grep -q -- "/r/$prefix/" <<<"$hdr" || { echo "Nginx 给的首页没有指到这一版的前缀 /r/$prefix/" >&2; return 1; }
 }
 finish() {
   local rc=$?
@@ -178,6 +205,21 @@ cd "$NEW"
 if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund --ignore-scripts --loglevel=error
 else npm install --omit=dev --no-audit --no-fund --ignore-scripts --loglevel=error; fi
 
+# 静态发布（#329）：切换之前做好 static/（照路由表、照内容的前缀 P、预压的 .gz、首页指到 /r/P/），
+# 再把 static/r/P 放进不随版本目录删掉的 $BASE/static/r（硬连结，不多占磁碟；同样内容的前缀已经在就不动，只更新时间）
+node scripts/build-static.mjs "$NEW"
+PREFIX="$(cat "$NEW/static/PREFIX")"
+[[ "$PREFIX" =~ ^[0-9a-f]{16}$ ]] || { echo "静态发布的前缀不对：$PREFIX" >&2; exit 1; }
+STORE="$BASE/static/r"
+mkdir -p -- "$STORE"
+if [ ! -d "$STORE/$PREFIX" ]; then
+  rm -rf -- "$STORE/.$PREFIX.tmp"
+  cp -al -- "$NEW/static/r/$PREFIX" "$STORE/.$PREFIX.tmp" 2>/dev/null || { rm -rf -- "$STORE/.$PREFIX.tmp"; cp -a -- "$NEW/static/r/$PREFIX" "$STORE/.$PREFIX.tmp"; }
+  mv -T -- "$STORE/.$PREFIX.tmp" "$STORE/$PREFIX"
+fi
+touch -- "$STORE/$PREFIX"
+STATIC=""; if nginx_static; then STATIC=static; fi
+
 PREV="$(readlink -e "$BASE/current" 2>/dev/null || true)"
 if [ -e "$BASE/current" ] && [ ! -L "$BASE/current" ]; then
   echo "current 不是符号链接，取消部署" >&2; exit 1
@@ -186,12 +228,13 @@ RUN="$(running)"; RUNDIR=""; want=""
 [ -n "$RUN" ] && [ -d "$REL/$RUN" ] && RUNDIR="$REL/$RUN"
 phase=switching
 switch "$NEW"
-if [ -n "$RUNDIR" ] && same_runtime "$NEW" "$RUNDIR"; then
-  echo "服务器用到的档和在跑的 $RUN 一样：只换 current，不重启（#328）"
+if [ -n "$RUNDIR" ] && same_runtime "$NEW" "$RUNDIR" "$STATIC"; then
+  echo "服务器用到的档和在跑的 $RUN 一样：只换 current，不重启（#328${STATIC:+；静态档由 Nginx 直接给，#329}）"
 else
   restart
 fi
 if [ "$restarted" = 1 ]; then healthy "$(basename "$NEW")"; else healthy "$RUN"; fi
+if [ -n "$STATIC" ]; then static_parity "$PREFIX"; echo "Nginx 静态档的安全标头和 Node 一致，首页指到 /r/$PREFIX/（#329）"; fi
 phase=committed
 [ "$restarted" = 1 ] && RUNDIR="$(readlink -e "$BASE/current")"
 
@@ -203,7 +246,21 @@ while IFS= read -r -d '' entry; do
   if [ "$kept" -lt 1 ]; then kept=$((kept+1)); continue; fi
   rm -rf -- "$dir" || echo "旧版本清理失败：$dir" >&2
 done < <(find "$REL" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\0' | sort -zrn)
-echo "部署完成：$(basename "$NEW")"
+# 发布前缀留有界的几个（#329）：这一版、上一版、进程在跑的那一版用到的一定留着（回滚、还开着的页面），其他照时间留最近 6 个。
+# 旧页面要的前缀清掉了就是 404（Nginx 不改给别一版的档，不混版）；清理失败不影响已验证的服务
+prefix_of() { if [ -n "$1" ]; then cat -- "$1/static/PREFIX" 2>/dev/null || true; fi; }
+prune_prefixes() { # $1 = 放前缀的目录，$2 = 一定留着的前缀（空格隔开）
+  local store=$1 keep=" $2 " entry dir p kept=0
+  while IFS= read -r -d '' entry; do
+    dir="${entry#* }"; p="${dir##*/}"
+    [[ "$p" =~ ^[0-9a-f]{16}$ ]] || continue
+    case "$keep" in *" $p "*) continue ;; esac
+    if [ "$kept" -lt 6 ]; then kept=$((kept+1)); continue; fi
+    rm -rf -- "$dir" || echo "旧的静态前缀清理失败：$dir" >&2
+  done < <(find "$store" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\0' | sort -zrn)
+}
+prune_prefixes "$STORE" "$PREFIX $(prefix_of "$PREV") $(prefix_of "$RUNDIR")" || echo "旧的静态前缀清理没有做完" >&2
+echo "部署完成：$(basename "$NEW")（静态前缀 /r/$PREFIX/）"
 
 # 业务代码部署成功不等于系统配置已经应用。只告警，不执行提权操作。
 (

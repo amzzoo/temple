@@ -65,6 +65,8 @@ shared/world.js      寺院地图（#73，参考那烂陀寺）：buildWorld({ c
 shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
+server/static-routes.js 对外给的静态档的路由表、类型、安全标头（#329：唯一的一份，Node 和部署时的静态发布都照它；不在表里的 404）
+scripts/build-static.mjs 部署时做静态发布（#329）：static/r/<P>/（照内容的前缀、预压 .gz、几何清单）+ static/live/（首页指到 /r/<P>/）；不执行 public/ 的程序
 server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（已减掉 10 ms 的取样间隔，#63）、每秒收发消息数和帧数、字节数、太慢被断开的连接数、CPU、内存、名单重算的耗时和 join / leave 数
 server/outbox.js     发送队列（#72）：每个连接的消息每 `flush.ms`（默认 200 ms）合并成一条二进制消息发出；回给请求者的在处理完请求后立刻发
 shared/crowd.js      远处人群（#116）：格子人数、只发变化、浏览器减掉已经画出来的人（纯函数）
@@ -201,6 +203,7 @@ node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
 
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
+- 静态档由 Nginx 直接给（#329，安装脚本跑过才生效）：`/r/<P>/…` 在 `/opt/jingshan/static/r`（照内容的前缀、一年不可变快取，留最近 6 个和现在 / 上一版 / 进程那一版的），其他在 `current/static/live`；`/cfg.json`、讲经、`/ws`、观礼照旧给 Node。只改 `public/`（讲经节目单、素材除外）的部署只换 current、不重启；部署时比对 Nginx 和 Node 的安全标头，不一致就退回
 - 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28；909 MB 的机器上约 455 MB，接近 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"第十五次量出的 460 MB；换机器照 docs/loadtest.md 第十五次再量）
 - 连线容量（#200，维护者 2026-11-28：底层不先挡掉正常访客，同时在寺的人数由后台 `seats` 决定）：安装脚本的参数，存进 `/etc/jingshan.env`，之后不带参数照旧；只往上调，机器上已经比这高的不调低：
   Nginx 每个 worker `--nginx-connections`（默认 32768；Ubuntu 默认 768 只撑得住约 740 人）、`--nginx-nofile`（65536）；`--listen-backlog`（16384：Nginx、Node 的 listen backlog 和 somaxconn、tcp_max_syn_backlog，写在 `/etc/sysctl.d/60-jingshan.conf`）；
