@@ -48,13 +48,27 @@ test('讲堂内外音量只读取区域多边形；旧地图按距离衰减，�
  assert.equal(lectureGain({x:30,z:0},[{x:0,z:0}]),0.08);
 });
 
+test('#76 两个地点：编号最小的一间讲堂 + 露天说法场，同一个节目；说法场在讲座上、面向听众、不放幕布，听讲范围是说法场',()=>{
+ for(const courts of [0,1,4,7]){
+  const world=buildWorld({courts}),places=lecturePlaces(world);
+  assert.deepEqual(places.map(p=>p.id),courts?['lecture1','dais']:['dais']);
+  const d=places.at(-1),b=world.blocks.dais,a=world.zones.assembly;
+  assert.equal(d.screen,false);assert.equal(d.builtInPlatform,true);assert.equal(d.yaw,0,'面向南边（+z）的说法场');
+  assert.ok(d.x>=Math.min(...b.map(v=>v[0]))&&d.x<=Math.max(...b.map(v=>v[0]))&&d.z>=Math.min(...b.map(v=>v[1]))&&d.z<=Math.max(...b.map(v=>v[1])),'在讲座上');
+  assert.ok(a.z0>d.z,'听众在讲座南边');
+  assert.equal(lectureGain({x:(a.x0+a.x1)/2,z:(a.z0+a.z1)/2},places),1,'站在说法场中间听得清楚');
+  assert.equal(lectureGain({x:a.x0,z:a.z1-0.5},places),1,'说法场边上也听得清楚');
+  assert.equal(lectureGain(world.spawn,places),0.08,'山门外只有很小声');
+ }
+});
+
 test('新地图录播锚点落在讲坛并朝向讲堂门；院落数变化不保留旧舞台',()=>{
- const world=buildWorld(),places=lecturePlaces(world);assert.equal(places.length,world.courts);
+ const world=buildWorld(),places=lecturePlaces(world).filter(p=>p.id!=='dais');assert.equal(places.length,1,'首版只用一间室内讲堂');
  for(const p of places){const seat=world.blocks[p.id+'Seat'],door=world.regions[p.id].door;
   assert.ok(p.x>=Math.min(...seat.map(v=>v[0]))&&p.x<=Math.max(...seat.map(v=>v[0])));
   assert.equal(p.z,door.z);assert.equal(Math.sin(p.yaw),door.nx);assert.ok(Math.abs(Math.cos(p.yaw)-door.nz)<1e-10);
   assert.equal(lectureGain({x:(p.x+door.x)/2,z:p.z},[p]),1);
  }
- assert.equal(lecturePlaces(buildWorld({courts:0})).length,0);
+ assert.deepEqual(lecturePlaces(buildWorld({courts:0})).map(p=>p.id),['dais'],'没有院落：只剩露天说法场');
  const explicit={regions:{a:{lecture:{x:1,z:2,y:3,yaw:0.5}}}};assert.equal(lecturePlaces(explicit)[0].y,3);
 });
