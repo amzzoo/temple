@@ -323,6 +323,7 @@ test('性质：各图人数跟着 join / disconnect / remove / go / 重连加减
   const room = new Room({ now: () => now, maps: { nalanda: buildWorld({ courts: 4 }), bamboo: BAMBOO } });
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   const toks = Array.from({ length: 12 }, (_, i) => tok('prop' + i));
+  let prevMc = JSON.stringify(room.mapCounts()), prevV = room.mcVersion;
   for (let step = 0; step < 400; step++) {
     now += 500;
     const k = toks[(rnd() * toks.length) | 0], id = room.byToken.get(k), p = id && room.people.get(id), r = rnd();
@@ -335,6 +336,9 @@ test('性质：各图人数跟着 join / disconnect / remove / go / 重连加减
       if (at) { p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = now; now += GO_MS + 1; room.go(p.id, to); }
     }
     assert.deepEqual(room.mapCounts(), room.mapCountsScan(), `第 ${step} 步`);
+    const now2 = JSON.stringify(room.mapCounts());
+    if (now2 !== prevMc) assert.notEqual(room.mcVersion, prevV, `第 ${step} 步：各图人数变了，版本号也要变（sendCount 只比版本号）`);
+    prevMc = now2; prevV = room.mcVersion;
     const m = room.mapCounts(); assert.equal(m.nalanda + m.bamboo, room.presentCount());
   }
 });

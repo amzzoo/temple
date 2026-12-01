@@ -355,17 +355,18 @@ export function start(opts = {}) {
   // 每秒 23 万条、占下行七成；同一个合并周期里只有最后一条有用）。来不及发的，到时间发最新的，人数最多晚 count.ms
   // countStale：有人从快照拿到的人数和上一次广播的不一样（节流的那一段里进来的人）。这时就算人数又回到上一次广播的值，
   // 也要再发一次，不然他会一直看到快照里的那个数字（#258 Codex：1 → 2 → 1，中间进来的人一直显示 2）
-  let lastCount = -1, lastCountAt = 0, countTimer = null, countStale = false, lastMc = '';
+  let lastCount = -1, lastCountAt = 0, countTimer = null, countStale = false, lastMcV = -1; // lastMcV：上一次广播时的各图人数版本（#432 审计：比整数，不每次复制、stringify）
   function sendCount() {
     if (countTimer) return; // 已经排好了，到时候发最新的
     const wait = lastCountAt + cfg['count.ms'] - Date.now();
     if (wait > 0) { countTimer = setTimeout(() => { countTimer = null; sendCount(); }, wait); return; }
     // m：每张图在场的人数（#414 第 4 步）；全寺人数没变、只是有人传送，各图人数变了也照样发
-    const n = room.presentCount(), m = room.mapCounts(), ms = JSON.stringify(m); if (n === lastCount && ms === lastMc && !countStale) return;
-    lastCount = n; lastMc = ms; lastCountAt = Date.now(); countStale = false; toAll(record({ t: 'count', n, m }), 'count');
+    const n = room.presentCount(), v = room.mcVersion; if (n === lastCount && v === lastMcV && !countStale) return;
+    lastCount = n; lastMcV = v; lastCountAt = Date.now(); countStale = false; toAll(record({ t: 'count', n, m: room.mapCounts() }), 'count');
   }
   // 送了快照以后叫：快照里的人数（或各图人数 mc）比广播的新，就要再发一次（#432 审计第 1 点：节流窗口里两次方向相反的传送，各图人数会回到广播过的值，快照的 mc 却是中间那份）
-  const snapCount = (n, mc) => { if (n !== lastCount || (mc && JSON.stringify(mc) !== lastMc)) { countStale = true; sendCount(); } };
+  // 快照是这一刻做的：它的 mc 就是现在的版本；和上一次广播的版本不一样就要再发（版本变了又回到一样的数，最多多发一次一样的）
+  const snapCount = (n) => { if (n !== lastCount || room.mcVersion !== lastMcV) { countStale = true; sendCount(); } };
 
   // 名单外两层（#137）：这段时间走动过的人，每 farMs / distMs 把最新的目的地发给看得到他的远处观看者（一笔记录大家共用）
   // 远处两层没有反查表（#275）：照观看者扫他那一层，和走动过的人比（哪边小扫哪边）
@@ -568,7 +569,7 @@ export function start(opts = {}) {
     const v = attach(c, c.wkey || c.wtok, Date.now()); // 回到观礼的（排队入寺时空位没了）、断线回来的：照原来的位置
     const snap = room.snapshot(null, new Set(watchList.keys()));
     for (const p of snap.people) p.l = 1;
-    snapCount(snap.count, snap.mc);
+    snapCount(snap.count);
     send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: M0.interest.counts, crowd: crowdFull(M0) }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
   }
   function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
@@ -752,7 +753,7 @@ export function start(opts = {}) {
     I.place(me, room.where(me, room.now()), p.online); I.update([me], Date.now()); // 只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
     const seen = I.everyone(me), snap = room.snapshot(me, seen); // snap.map：这是哪一张图
     for (const q of snap.people) { const l = seen.get(q.id); if (l) q.l = l; } // 名单外两层的人带层（#137）
-    snapCount(snap.count, snap.mc);
+    snapCount(snap.count);
     c.crowdOff = I.regionOf(me) !== null; // #323：在殿、讲堂里入寺的（回来的人）不带人群
     send(c, { ...snap, cfg: toBrowser, rc: I.counts, crowd: c.crowdOff ? null : crowdFull(m) }); // crowd：这张图的远处人群（#116）；rc：这张图每个区域里有几个人（#75）；cfg：后台改过的、画面也要用的设定（#20）
   }
