@@ -369,7 +369,8 @@ export function start(opts = {}) {
   // 实时观礼的连线在、共享画面来续约，都只是"我还在"；断线、pagehide 只当不在，宽限期（GRACE_MS）内回来接着排（#144 7286464517 的 3.2）。
   // 记账照 I2：轮到的人数 + 山门排队的新访客数 ≤ 空位数（3.4）；和 Room 存在同一个存档里（3.3）；同一个 IP 的票（实时观礼 + 租约）合起来算（3.5）。
   // 有空位只请排在最前面、现在在的人（轮到：座位替他留 watch.holdMs）；没轮到的按"入寺"如实说满了；新来的访客照 wl.open() 才放进山门排队，不能越过排着的人。
-  // 第二段兼容旧页面：实时观礼一连上照旧自动排；轮到了没来、连线还在的照旧排到最后（第三段拿掉这两条，PROTOCOL 那时才加 1）。
+  // 方案 A 第三段（#326，PROTOCOL 23）：观礼和排队入寺分开。只有访客自己按「排队入寺」（实时观礼送 {t:'wait'}、共享画面 POST /watch/lease）才发号；
+  // 有空位又没人在等就直接入寺（wq{go}）；轮到了没来就拿掉、如实说（wq{reason:'timeout'}），照样观礼，要再排自己再按。不再自动排、不再自动重排（I5）。
   // 普通观礼的候补（#200 第 4 部分第 3 步）：旧页面的共享画面续约只带租约 id、不带 token，所以租约的票照 'L:' + id 认；
   // 改看实时、带租约入寺（hello 带 lease）时换成 token（wl.rekey），位置、替他留的座位照旧。没轮到的租约入寺不算数，照新来的访客。
   // 租约每 watch.leaseMs 续一次（排在最前面 LEASE_FRONT 位的 2 秒一次），照自己的续约间隔三个周期没续（至少 min(75 秒, 3 × watch.leaseMs)：背景分页的计时器会被压到一分钟一次）就不排了。
@@ -391,13 +392,9 @@ export function start(opts = {}) {
   }
   const wqMsg = (v) => ({ t: 'wq', pos: v.pos || 0, ...(v.hold > 0 ? { hold: v.hold } : {}) });
   // 这条连线拿 key 的票实时观礼：已经有票就接着用（重复 hello、同一个 token 的另一个分页、断线回来都回原来的位置，I4）；
-  // 没有票就照旧自动排（兼容）；在寺的人不排（I4）；同一个 IP 的票满了不排（3.5：照样观礼，位置是 0）
+  // 没有票就不发（第三段：只有自己要求才排，见 wait）；在寺的人不排（I4）
   function attach(c, key, now) {
-    let e = wl.byToken.get(key);
-    if (!e && !room.byToken.has(key) && ipTickets(c.ip) < MAX_PER_IP) {
-      wl.request(key, now, 0, 0); // 兼容：有没有空位都发号（空位传 0 = 不直接入寺），下一次 tick 有空位就请他
-      e = wl.byToken.get(key); if (e) save();
-    }
+    const e = wl.byToken.get(key);
     if (!e) { c.wkey = null; return { pos: 0 }; }
     own(key, c.ip);
     c.wkey = key; c.wseq = e.seq;
@@ -435,7 +432,7 @@ export function start(opts = {}) {
     for (const k of r.timeouts) {
       unticket(k); wlStats.timeouts++; metrics.count('wl.timeout');
       const set = live.get(k);
-      if (set) { live.delete(k); for (const c of set) { attach(c, k, now); c.wpos = 0; } } // 兼容：连线还在的照旧排到最后（第三段拿掉，改成如实说候补取消了）
+      if (set) { live.delete(k); for (const c of set) { c.wkey = null; c.wpos = 0; send(c, { t: 'wq', pos: 0, reason: 'timeout' }); } } // 轮到了没来：拿掉、如实说，照样观礼（不自动重排，第三段）
     }
     for (const o of r.offers) {
       wlStats.offers++; metrics.count('wl.offer');
@@ -449,6 +446,24 @@ export function start(opts = {}) {
       if (set) for (const c of set) if (c.wpos !== e.pos) { c.wpos = e.pos; send(c, wqMsg(wl.view(e, now))); }
     }
   }
+  // 观礼的人按「排队入寺」（{t:'wait'}）：有空位又没人在等就直接入寺（wq{go}，浏览器接着送 hello）；不然发号（已经有票就回原来的位置，I4）
+  function wait(c, now) {
+    const key = c.wkey || c.wtok;
+    if (!key || room.byToken.has(key)) return;
+    if (wl.byToken.get(key)) { const v = attach(c, key, now); return send(c, wqMsg(v)); }
+    if (ipTickets(c.ip) >= MAX_PER_IP) return send(c, { t: 'wq', pos: 0, reason: 'busy' }); // 3.5：同一个 IP 的票满了，如实说排不进去
+    const r = wl.request(key, now, freeSeats(), qNew);
+    if (r.direct) return send(c, { t: 'wq', pos: 0, go: true });
+    if (r.full) return send(c, { t: 'wq', pos: 0, reason: 'full' }); // 候补满了（watch.queueMax）
+    save();
+    send(c, wqMsg(attach(c, key, now)));
+  }
+  function unwait(c, now) { // 自己取消：拿掉这张票，照样观礼
+    const key = c.wkey; if (!key) return;
+    const e = wl.byToken.get(key);
+    if (e && !e.door) { for (const k of live.get(key) || []) { k.wkey = null; k.wpos = 0; } live.delete(key); wl.cancel(key, e.seq); unticket(key); save(); }
+    send(c, { t: 'wq', pos: 0 });
+  }
   function leaseHttp(req, res, ip) {
     const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY };
     const out = (code, o) => { res.writeHead(code, h); res.end(JSON.stringify(o)); };
@@ -460,10 +475,12 @@ export function start(opts = {}) {
     req.on('data', (d) => { body += d; if (body.length > 256) { big = true; out(413, { error: 'size' }); req.destroy(); } });
     req.on('end', () => {
       if (big) return;
-      let id = null, leave = false;
-      try { const b = body ? JSON.parse(body) : null; id = b?.id ?? null; leave = b?.leave === true; } catch { return out(400, { error: 'format' }); }
+      let id = null, leave = false, cancel = false;
+      try { const b = body ? JSON.parse(body) : null; id = b?.id ?? null; leave = b?.leave === true; cancel = b?.cancel === true; } catch { return out(400, { error: 'format' }); }
       const now = Date.now();
       let key = leaseKey(id), e = key ? wl.byToken.get(key) : null;
+      // 自己按「取消候补」（方案 A 第三段）：拿掉这张票，照样看共享画面
+      if (cancel) { if (e && !e.door) { wl.cancel(key, e.seq); unticket(key); save(); } res.writeHead(204, h); return res.end(); }
       // 关掉页面（pagehide）：不取消，只当"现在不在"（重载、从 bfcache 回来接着排；宽限期过了才拿掉）。带这张票的顺序号
       if (leave) { if (e) { wl.leave(key, e.seq, now); leaseUp.delete(key); } res.writeHead(204, h); return res.end(); }
       // 不在候补里：状态码照旧 404（旧页面重新拿一个，排到最后），另外说原因：timeout = 轮到了没来，gone = 过期、入寺用掉了或不认得
@@ -474,7 +491,9 @@ export function start(opts = {}) {
         if (leaseAll.size >= cfg['watch.queueMax']) return out(503, { error: 'full', wait: wl.size });
         if (ipTickets(ip) >= MAX_PER_IP) return out(429, { error: 'busy' }); // 3.5：实时观礼的票和租约合起来算
         id = crypto.randomBytes(16).toString('base64url'); key = leaseKey(id);
-        wl.request(key, now, 0, 0); // 兼容：有没有空位都发号（第三段才改成访客自己要求、有空位直接入寺）
+        const r = wl.request(key, now, freeSeats(), qNew); // 第三段：浏览器只有访客按了「排队入寺」才来拿
+        if (r.direct) return out(200, { go: true, pos: 0 }); // 有空位又没人在等：直接入寺，不发号
+        if (r.full) return out(503, { error: 'full', wait: wl.size });
         own(key, ip); leaseAll.add(key); leaseUp.add(key); v = wl.status(key, now); save();
       }
       out(200, { id, pos: v.pos, wait: v.wait, next: v.next, ...(v.hold > 0 ? { hold: v.hold } : {}) });
@@ -767,7 +786,8 @@ export function start(opts = {}) {
       }
       if (c.watch) { // 观礼的人要入寺：还是满的就如实说（留在观礼），有空位才照一般的路走（可能排队）
         if (c.wkey && wl.enter(c.wkey, now, c.wseq)) { detach(c, now, false); stopWatching(c); c.fromWatch = true; } // 排队时暂停观礼（位置和替他留的座位照旧）；轮到时满了就回到观礼（admit）
-        else if (!room.byToken.has(m.token)) { metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 还没轮到：照样候补
+        else if (!room.byToken.has(m.token) && wl.open(freeSeats(), qNew) <= 0) { metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 还没轮到、也没有空着的位置：照样观礼
+        else if (!room.byToken.has(m.token)) { detach(c, now, true); stopWatching(c); } // 有空位又没人在等（wq{go}）：照新来的访客
         else { detach(c, now, true); stopWatching(c); } // 回来的人（座位还在）
       }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
@@ -782,6 +802,8 @@ export function start(opts = {}) {
       c.qpos = queue.length; c.qAt = Date.now();
       return send(c, { t: 'queue', pos: c.qpos });
     }
+    if (c.watch && m.t === 'wait') return wait(c, Date.now()); // 观礼的人按「排队入寺」（方案 A 第三段）
+    if (c.watch && m.t === 'unwait') return unwait(c, Date.now()); // 取消候补，照样观礼
     if (!c.person) return;
     const id = c.person.id;
     if (m.t === 'do') {

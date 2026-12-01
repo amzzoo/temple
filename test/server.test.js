@@ -277,7 +277,8 @@ test('观礼（#116）：寺里满了可以选观礼：没有自己的小人、�
     w.send({ t: 'hello', v: PROTOCOL, token: tok('watcher'), watch: true });
     const sw = await w.next((m) => m.t === 'snapshot');
     assert.equal(sw.watch, true); assert.equal(sw.you, null, '没有自己的小人');
-    assert.equal(sw.free, 0); assert.equal(sw.pos, 1, '候补第 1 位'); assert.equal(sw.hold, undefined);
+    assert.equal(sw.free, 0); assert.equal(sw.pos ?? 0, 0, '观礼不会自动进候补（方案 A 第三段）'); assert.equal(sw.hold, undefined);
+    w.send({ t: 'wait' }); assert.equal((await w.next((m) => m.t === 'wq')).pos, 1, '自己按了「排队入寺」：候补第 1 位');
     assert.deepEqual(sw.people.map((p) => [p.id, p.l]), [[sa.you, 1]], '看得到寺里真的人（只有位置和状态）');
     assert.equal(s.room.people.size, 1); assert.equal(s.room.presentCount(), 1, '观礼的人不算人数');
     const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
@@ -335,7 +336,7 @@ test('观礼的人轮到了、排队入寺时空位又没了（#156）：回到�
     const sa = await a.next((m) => m.t === 'snapshot'); // 用掉山门的令牌
     const ws = [client({ hello: false }), client({ hello: false })]; all.push(...ws);
     const opened = ws.map((w) => new Promise((r) => w.ws.on('open', r)));
-    for (const [i, w] of ws.entries()) { await opened[i]; w.send({ t: 'hello', v: PROTOCOL, token: tok('wq' + i), watch: true }); await w.next((m) => m.t === 'snapshot' && m.watch); }
+    for (const [i, w] of ws.entries()) { await opened[i]; w.send({ t: 'hello', v: PROTOCOL, token: tok('wq' + i), watch: true }); await w.next((m) => m.t === 'snapshot' && m.watch); w.send({ t: 'wait' }); await w.next((m) => m.t === 'wq' && m.pos === i + 1); }
     const until = async (f, ms = 3000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 20)); } };
     a.ws.close(); await until(() => !s.room.people.get(sa.you)?.online); s.room.remove(sa.you); // 空出一个座位
     await ws[0].next((m) => m.t === 'wq' && m.hold > 0); // 只有排在前面的轮到
@@ -375,7 +376,8 @@ test('观礼的人入寺先来先得（#116 维护者决定 A）：有空位只�
     for (let i = 0; i < 4; i++) {
       const c = client({ hello: false }); all.push(c); w.push(c);
       await new Promise((r) => c.ws.on('open', r)); c.send({ t: 'hello', v: PROTOCOL, token: tok('fifo' + i), watch: true });
-      assert.equal((await c.next((m) => m.t === 'snapshot' && m.watch)).pos, i + 1, `第 ${i + 1} 个开始观礼的，候补第 ${i + 1} 位`);
+      assert.equal((await c.next((m) => m.t === 'snapshot' && m.watch)).pos ?? 0, 0, '观礼不会自动进候补');
+      c.send({ t: 'wait' }); assert.equal((await c.next((m) => m.t === 'wq')).pos, i + 1, `第 ${i + 1} 个按「排队入寺」的，候补第 ${i + 1} 位`);
     }
     w[3].ws.close(); await until(() => s.room.people.size === 2 && w[3].ws.readyState === 3); // 断线：不取消，只当不在（#326，3.2）；不在的不被请，位置留着
     await leave(a, sa.you); // 空出一个座位
@@ -389,15 +391,14 @@ test('观礼的人入寺先来先得（#116 维护者决定 A）：有空位只�
     await w[1].next((m) => m.t === 'wq' && m.pos === 1 && !m.hold, 3000); // 前面的人进去了：位置往前
     await leave(b, sb.you); // 再空出一个
     await w[1].next((m) => m.t === 'wq' && m.hold > 0);
-    // w[1] 不按入寺：600 ms 后排到最后，请下一位
+    // w[1] 不按入寺：600 ms 后拿掉、如实说（方案 A 第三段：不再自动排到最后），请下一位
     const t2 = await w[2].next((m) => m.t === 'wq' && m.hold > 0, 3000);
     assert.equal(t2.pos, 1, '下一位');
-    await w[1].next((m) => m.t === 'wq' && m.pos === 3 && !m.hold, 3000); // 排在 w[2]（轮到了）和断线的 w[3]（位置留着）后面
+    assert.equal((await w[1].next((m) => m.t === 'wq' && m.reason === 'timeout', 3000)).pos, 0, '轮到了没来：退出候补，照样观礼');
     w[1].send({ t: 'hello', v: PROTOCOL, token: tok('fifo1') });
     assert.equal((await w[1].next((m) => m.t === 'no' && m.a === 'hello')).reason, 'full', '时间过了：如实说满了');
     w[2].send({ t: 'hello', v: PROTOCOL, token: tok('fifo2') });
     assert.ok((await w[2].next((m) => m.t === 'snapshot' && m.you)).you);
-    await w[1].next((m) => m.t === 'wq' && m.pos === 2, 3000);
     const back = client({ hello: false }); all.push(back); await new Promise((r) => back.ws.on('open', r)); // w[3] 在宽限期内用同一个 token 回来：照原来的位置，排在 w[1] 前面
     back.send({ t: 'hello', v: PROTOCOL, token: tok('fifo3'), watch: true });
     assert.equal((await back.next((m) => m.t === 'snapshot' && m.watch)).pos, 1);
@@ -897,7 +898,8 @@ test('普通观礼的候补（#200 第 4 部分第 3 步）：租约和实时观
     const a = client(); all.push(a); const sa = await a.next((m) => m.t === 'snapshot');
     const w0 = client({ hello: false }); all.push(w0); await new Promise((r) => w0.ws.on('open', r));
     w0.send({ t: 'hello', v: PROTOCOL, token: tok('l0'), watch: true });
-    assert.equal((await w0.next((m) => m.t === 'snapshot' && m.watch)).pos, 1);
+    await w0.next((m) => m.t === 'snapshot' && m.watch);
+    w0.send({ t: 'wait' }); assert.equal((await w0.next((m) => m.t === 'wq')).pos, 1, '按了「排队入寺」才排（方案 A 第三段）');
     const l1 = await lease(), l2 = await lease();
     assert.equal(l1.status, 200); assert.match(l1.cache, /no-store/, '租约是个人的，不缓存');
     assert.equal(l1.j.pos, 2, '排在实时观礼的人后面'); assert.equal(l2.j.pos, 3); assert.equal(l1.j.wait, 2); assert.equal(l2.j.wait, 3);
@@ -953,8 +955,11 @@ test('普通观礼的候补（#200 第 4 部分第 3 步）：租约和实时观
 
 test('普通观礼的候补：照自己的续约间隔三个周期没续就不排了；关掉页面只当不在（#326）', async () => {
   const dir = tmp('js-lease2-');
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 })); // 寺里满了才发号（方案 A 第三段：有空位又没人在等就直接入寺）
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_LEASE_MS: '1000' });
   await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const inside = client(); await inside.next((m) => m.t === 'snapshot');
   try {
     const url = `http://127.0.0.1:${s.server.address().port}/watch/lease`;
     const j = await (await fetch(url, { method: 'POST', body: '{}' })).json();
@@ -971,7 +976,7 @@ test('普通观礼的候补：照自己的续约间隔三个周期没续就不�
     assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
     const again = await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id }) });
     assert.equal(again.status, 200); assert.equal((await again.json()).pos, 1, '回来接着排');
-  } finally { await s.stop(); }
+  } finally { inside.ws.close(); await s.stop(); port = saved; }
 });
 
 // 原样的 WebSocket 连线：握手、送一个 hello，之后不读也不回 close（不回应的客户端）。回传 socket 被服务器断掉花了几毫秒
