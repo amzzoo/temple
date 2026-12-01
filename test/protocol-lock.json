@@ -1,8 +1,8 @@
 {
-  "protocol": 22,
-  "why": "#76 lecturePlaces 改成一间讲堂 + 露天说法场：只影响画面和音量，消息格式、地图、规则都没变，旧页面照旧对得上",
+  "protocol": 23,
+  "why": "第三段 PROTOCOL 23",
   "files": {
-    "shared/rules.js": "47d0a7bfa057f4157827516d60b84a3fff5c2d9c81b5816706dce2b71a182b2f",
+    "shared/rules.js": "855531c77a8cfb55c825d77fb7ca367f1d618955fca4ac1e4ab357ec60a23495",
     "shared/room.js": "4d2614687316aba86f03650402d34c70141a60d2057ec8e0f331f59f2d611b5f",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "d940c1d94d9c346f614cf4453b94541323f918d08676d1a8693fb95bd29c263c",
