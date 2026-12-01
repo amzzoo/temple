@@ -137,7 +137,7 @@ test('寺院（#30）：每个障碍都有样子、物件都对得到动作；�
   }
   // 可以点的物件，每个都有一个动作要站在它旁边做（点了就去做那个动作）
   // 菜园的土畦、水缸（#366）不在动作表：点了照物件的名字做（app.js 的 tapObject、scene3d/index.js 的 actionOf）
-  for (const k of Object.keys(WORLD.objects)) assert.ok(Object.values(ACTIONS).some((r) => r.near === k) || /^plot\d+$|^tank$/.test(k), `${k} 没有对应的动作`);
+  for (const k of Object.keys(WORLD.objects)) assert.ok(Object.values(ACTIONS).some((r) => r.near === k) || /^plot\d+$|^tank$|^well$/.test(k), `${k} 没有对应的动作`);
 });
 
 test('大殿（#73）：墙围住大殿的区域，南墙中间留门；门前有香炉', async () => {

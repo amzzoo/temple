@@ -1,14 +1,14 @@
 {
-  "protocol": 26,
-  "why": "PROTOCOL 26",
+  "protocol": 27,
+  "why": "合 #366（main 的 shared/ 更新，PROTOCOL 照旧 27）",
   "files": {
-    "shared/rules.js": "4dda4ada69e1072f796844cb0831fb7eb58cd088a3dc66777c41804a84aabe56",
-    "shared/room.js": "719b16928631e9e3e3fc7877458bdf295466efae72e75e0b16594cdc8a694944",
+    "shared/rules.js": "55f755fe7c93d417f97c71fb54b0a3e266ad8931d73bfedc8daeef031573fe28",
+    "shared/room.js": "f9ef883551f32365c5c056b776f212f6a2661013f8bad346f52f23efe3f92ac3",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
-    "shared/world.js": "08cfe8d1f263f93445260dcdbc14dc59c12295abf96f94d097298c310df68be9",
+    "shared/world.js": "b23b38cdf8adc771d79c145d8cebe3514bf50d3eefafb8fc9323e37720c8cb36",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
     "shared/lectures.js": "71eed983e0e2f06c43873e2814ce253e7cb673251285deaf7a152efc6ccc2af6",
     "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c",
-    "shared/garden.js": "d04162e4d6ccbb49acee540846513a4c732b29841ea8a688b4dd3d8fd8dc8820"
+    "shared/garden.js": "7a611c658521f21eab6077b1985ff458d5ceb10137ac5ce82fb8ee0f22ea39ce"
   }
 }

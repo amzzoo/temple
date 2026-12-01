@@ -105,6 +105,56 @@ test('地图：每种院落数，菜畦和水缸都从山门走得到、站得�
       }
       const t = approachPoint('tank', w.spawn);
       assert.ok(t && findPath(w.spawn, t), `courts ${courts} 水缸走得到`);
+      const wl = approachPoint('well', w.spawn);
+      assert.ok(wl && findPath(w.spawn, wl) && findPath(wl, t), `courts ${courts} 水井走得到、井到缸有路（#369）`);
+      assert.ok(w.objects.well.x - 0.9 > A.x1, `courts ${courts} 水井在说法场外`);
     }
   } finally { setWorld({ courts: was.courts }); }
+});
+
+test('挑水（#369）：井边打两桶 → 走到缸边倒进去（发给所有人）；满了照样挑着；只剩一份就倒一份；井边再按是倒回井里', () => {
+  let now = 2_000_000;
+  const room = new Room({ now: () => now });
+  const { id } = room.join(tok('water')).person;
+  const p = room.people.get(id);
+  const put = (key) => { const at = approachPoint(key, room.where(id)); p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = now; };
+  const step = () => { now += GARDEN.cooldown + 1; };
+  assert.equal(room.act(id, 'water').reply[0].reason, 'far');
+  put('tank');
+  assert.equal(room.act(id, 'water').reply[0].reason, 'empty', '没挑着水不能倒');
+  room.garden.tank = GARDEN.tankCap - 1; // 缸里只剩一个空位
+  put('well'); step();
+  let r = room.act(id, 'water');
+  assert.deepEqual(r.events[0], { t: 'ev', a: 'state', id, sitting: false, away: false, w: GARDEN.carry });
+  assert.equal(room.snapshot(id).people.find((q) => q.id === id).w, GARDEN.carry, '快照里看得到他挑着水');
+  put('tank'); step();
+  r = room.act(id, 'water');
+  assert.equal(room.garden.tank, GARDEN.tankCap);
+  assert.equal(p.carry, GARDEN.carry - 1, '只倒得进一份，另一份照样挑着');
+  assert.deepEqual(r.events.find((e) => e.a === 'garden'), { t: 'ev', a: 'garden', by: id, t0: now, step: 'pour', tank: GARDEN.tankCap });
+  step();
+  assert.equal(room.act(id, 'water').reply[0].reason, 'full', '满了如实说、照样挑着');
+  assert.equal(p.carry, GARDEN.carry - 1);
+  put('well'); step();
+  room.act(id, 'water');
+  assert.equal(p.carry, 0, '井边再按：倒回井里');
+  assert.equal(room.stateEv(p).w, undefined, '没挑的人不写 w');
+});
+
+test('挑水（#369）：断线就倒回井里，缸里不多；重启不留着；冷却', () => {
+  const now = 3_000_000;
+  const room = new Room({ now: () => now });
+  const { id } = room.join(tok('water2')).person;
+  const p = room.people.get(id);
+  const at = approachPoint('well', room.where(id)); p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = now;
+  room.act(id, 'water');
+  assert.equal(room.act(id, 'water').reply[0].reason, 'cooldown');
+  assert.equal(p.carry, GARDEN.carry);
+  const saved = JSON.parse(JSON.stringify(room.toJSON()));
+  const before = room.garden.tank;
+  const ev = room.disconnect(id).events[0];
+  assert.equal(ev.w, undefined); assert.equal(p.carry, 0); assert.equal(room.garden.tank, before);
+  const back = new Room({ now: () => now });
+  back.restore(saved);
+  assert.ok(!back.people.get(id).carry, '重启后没挑着');
 });

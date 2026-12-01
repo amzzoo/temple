@@ -98,6 +98,8 @@ export function buildWorld({ courts = COURTS } = {}) {
     objects[`plot${i}`] = { x, z, reach: 2.6 };
     blocks[`plot${i}`] = box(x, z, 1.25, 2.1);
   }
+  objects.well = { x: 34, z: zG + 1.5, reach: 2.2 };          // 水井（#369）：菜园南头，到水缸约 28 米
+  blocks.well = ring(34, zG + 1.5, 0.9, 0.9, 10);
   objects.tank = { x: 34, z: zG + 30, reach: 2.2 };
   blocks.tank = ring(34, zG + 30, 0.8, 0.8, 10);
   const zS = zA + A.d + 6;                                   // 寺的南边界（山门）
