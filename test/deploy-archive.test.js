@@ -4,6 +4,7 @@ import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -51,9 +52,13 @@ test('#342 真的走 git archive：version.txt 每版不一样也不算；只改
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+// #434：真的走部署脚本自己的解包（那一段 Python 不留档案的修改时间，#436 审计），不是系统的 tar
+const PY = process.env.PYTHON3 || 'python3';
+const hasPy = spawnSync(PY, ['--version']).status === 0;
+const unpackCode = () => { const m = /python3 -c '(import gzip[\s\S]*?)' "\$NEW"/.exec(script); assert.ok(m, '找得到解包那一段'); return m[1].replace(/'\\''/g, "'"); };
 const older = (a, b) => spawnSync('bash', ['-c', `${fn('older_than_live')}\nolder_than_live "$1" "$2"`, 'x', a, b]).status === 0;
 
-test('#434 真的走 git archive：包里档案的修改时间就是提交的时间；比线上那一版旧的代码包算「旧」，同一版、新的不算', () => {
+test('#434 部署脚本自己解包：照包里的提交时间写下 .commit-time；比线上那一版旧的不部署，同一版、新的、线上没有记号档的照样部署', { skip: !hasPy && '没有 python3（设 PYTHON3 指到 Python 也可以）' }, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'js-older-'));
   const repo = path.join(root, 'repo');
   const git = (env, ...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.autocrlf=false', ...a], { encoding: 'utf8', env: { ...process.env, ...env } }).trim();
@@ -64,13 +69,21 @@ test('#434 真的走 git archive：包里档案的修改时间就是提交的时
       const env = { GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when };
       git(env, 'add', '-A'); git(env, 'commit', '-q', '-m', body); return git({}, 'rev-parse', 'HEAD');
     };
-    const out = (sha) => { const d = path.join(root, sha.slice(0, 8)); fs.mkdirSync(d); execFileSync('tar', ['-xf', '-'], { cwd: d, input: execFileSync('git', ['-C', repo, 'archive', '--format=tar', sha]) }); return d; };
+    const code = unpackCode();
+    const unpack = (sha) => {
+      const d = path.join(root, 'rel-' + sha.slice(0, 8)); fs.mkdirSync(d);
+      const gz = zlib.gzipSync(execFileSync('git', ['-C', repo, 'archive', '--format=tar', sha]));
+      const r = spawnSync(PY, ['-c', code, d], { input: gz });
+      assert.equal(r.status, 0, String(r.stderr));
+      return d;
+    };
     const oldC = commit('old', '2026-12-01T10:00:00Z'), newC = commit('new', '2026-12-01T11:00:00Z');
-    const dOld = out(oldC), dNew = out(newC), dNew2 = dNew; // 同一版：和自己比
-    assert.equal(Math.round(fs.statSync(path.join(dOld, 'server/main.js')).mtimeMs / 1000), Date.parse('2026-12-01T10:00:00Z') / 1000, '修改时间就是提交时间（不然这个检查没有意义）');
+    const dOld = unpack(oldC), dNew = unpack(newC);
+    assert.equal(fs.readFileSync(path.join(dOld, '.commit-time'), 'utf8').trim(), String(Date.parse('2026-12-01T10:00:00Z') / 1000), '记下的就是提交的时间');
     assert.equal(older(dOld, dNew), true, '旧的包比线上旧：不部署');
     assert.equal(older(dNew, dOld), false, '新的包：照样部署');
-    assert.equal(older(dNew, dNew2), false, '同一版重新部署：照样部署');
-    assert.equal(older(dNew, path.join(root, 'nothing')), false, '线上那一版没有 server/main.js：不算旧');
+    assert.equal(older(dNew, dNew), false, '同一版重新部署：照样部署');
+    const legacy = path.join(root, 'legacy'); fs.mkdirSync(path.join(legacy, 'server'), { recursive: true }); fs.writeFileSync(path.join(legacy, 'server/main.js'), 'x');
+    assert.equal(older(dOld, legacy), false, '线上那一版没有 .commit-time（这个改动以前部署的）：不算旧');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

@@ -15,8 +15,9 @@ PREV=""
 phase=staging
 
 switch() { ln -sfn "$1" "$BASE/current.tmp" && mv -Tf "$BASE/current.tmp" "$BASE/current"; }
-# 代码包比线上那一版旧（#434）：照 server/main.js 的修改时间比（git archive 设成提交的时间）；线上那一版没有这个档就不算旧
-older_than_live() { [ -f "$2/server/main.js" ] && [ "$(stat -c %Y "$1/server/main.js")" -lt "$(stat -c %Y "$2/server/main.js")" ]; }
+# 代码包比线上那一版旧（#434）：比两边的 .commit-time（解包时照包里成员的 mtime 写下的提交时间）。
+# 线上那一版没有这个档（这个改动以前部署的，档案的修改时间是部署的时刻，不能拿来比）就不算旧
+older_than_live() { [ -f "$1/.commit-time" ] && [ -f "$2/.commit-time" ] && [ "$(cat "$1/.commit-time")" -lt "$(cat "$2/.commit-time")" ]; }
 # 先记下「试过重启」再重启（#342 ChatGPT 审计）：重启可能已经停掉旧进程、新的却没起来，这时回滚一定要再重启一次，不能只把 current 换回去
 restart() { restarted=1; sudo -n /usr/bin/systemctl restart jingshan; }
 restarted=0
@@ -167,7 +168,7 @@ try:
         with gzip.GzipFile(fileobj=packed) as gz:
             bounded_copy(gz, raw, TAR_MAX, '\''解压后的 tar'\'')
         raw.seek(0)
-        count = total = 0
+        count = total = newest = 0
         with tarfile.open(fileobj=raw, mode='\''r:'\'') as archive:
             for member in archive:
                 count += 1
@@ -192,22 +193,25 @@ try:
                 if target.stat().st_size != member.size:
                     raise ValueError('\''归档文件不完整'\'')
                 target.chmod(0o755 if member.mode & 0o111 else 0o644)
+                newest = max(newest, int(member.mtime))
             # tarfile 可能把坏 header 当结束；必须确有两个零块。
             raw.seek(archive.offset)
             if raw.read(1024) != bytes(1024):
                 raise ValueError('\''tar 结束标记缺失或无效'\'')
+        # #434：git archive 的包里每个成员的 mtime 就是那个提交的时间；这里不留档案的修改时间，所以明写下来给 older_than_live 比
+        (root / '\''.commit-time'\'').write_text(str(newest))
     space()
 except (OSError, ValueError, EOFError, tarfile.TarError) as exc:
     print(f'\''部署包拒绝：{exc}'\'', file=sys.stderr)
     sys.exit(1)
 ' "$NEW"
 if [ ! -f "$NEW/server/main.js" ]; then echo "代码包不完整，取消部署"; exit 1; fi
-# #434：比线上那一版旧的代码包不部署。git archive 包里每个档的修改时间就是那个提交的时间，所以重跑、手动触发旧的运行
+# #434：比线上那一版旧的代码包不部署。解包时照 git archive 包里的提交时间写下 .commit-time，所以重跑、手动触发旧的运行
 # （不管当时的 workflow 档长什么样）都退不了版；之后只改文档的合并也不影响前一次代码合并照样部署。
 # 真的要退版是维护者在机器上做：JINGSHAN_ALLOW_OLDER=1（部署钥匙的 forced command 收不到用户端的环境变数）
 LIVE="$(readlink -e "$BASE/current" 2>/dev/null || true)"
 if [ -n "$LIVE" ] && [ "${JINGSHAN_ALLOW_OLDER:-}" != 1 ] && older_than_live "$NEW" "$LIVE"; then
-  echo "这个代码包（提交时间 $(date -u -d "@$(stat -c %Y "$NEW/server/main.js")" '+%F %T') UTC）比线上那一版（$(date -u -d "@$(stat -c %Y "$LIVE/server/main.js")" '+%F %T') UTC）旧，不部署（#434）" >&2
+  echo "这个代码包（提交时间 $(date -u -d "@$(cat "$NEW/.commit-time")" '+%F %T') UTC）比线上那一版（$(date -u -d "@$(cat "$LIVE/.commit-time")" '+%F %T') UTC）旧，不部署（#434）" >&2
   exit 1
 fi
 
