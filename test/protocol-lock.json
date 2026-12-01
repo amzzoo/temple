@@ -1,11 +1,11 @@
 {
-  "protocol": 31,
-  "why": "#73：0 个院落时钟和佛塔照旧离大殿南墙留出空间，绕塔不撞墙（PROTOCOL 31）",
+  "protocol": 32,
+  "why": "#73 第 2 步：佛塔搬到西南（12 m 见方）、钟搬到东边、塔门 9.6 m（PROTOCOL 32）",
   "files": {
-    "shared/rules.js": "b8060a4ebce54bda537d6ddbbea8060ffd84d3a4f3a3f18b0b58b1b089587982",
+    "shared/rules.js": "3dc0b7808183900ed2a2f9d9f400f5780c5977c2b2d422442404e00e2d020edb",
     "shared/room.js": "1ec7b2537c8f78745cdaaf38a09632adcf23f467fd15d5e28430023368f6d80f",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
-    "shared/world.js": "ca1e2b92f4e8bcde9d4acc269f1180da4958f96381c6fd17d4bd9e2ec9efa122",
+    "shared/world.js": "abda4e9a9938938f725a55547f4ae4a0cc52b25cd6faab8cce10540cb9058463",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
     "shared/lectures.js": "71eed983e0e2f06c43873e2814ce253e7cb673251285deaf7a152efc6ccc2af6",
     "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c",
