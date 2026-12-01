@@ -1,9 +1,9 @@
 {
   "protocol": 32,
-  "why": "#414 第 1 步：几何函数多一个可选的 world 参数、Room 用 this.world；只有一张地图时行为完全一样，旧页面照旧对得上",
+  "why": "#414 第 2 步：Room 按地图的状态收进 MapState（只有一张地图），快照、事件、线上格式都不变；存档只有一张图时格式完全一样，旧页面照旧对得上",
   "files": {
     "shared/rules.js": "3dc0b7808183900ed2a2f9d9f400f5780c5977c2b2d422442404e00e2d020edb",
-    "shared/room.js": "c5abd25f77d3bca5c8ed51d2d1981f44d9e8cf43800483f7f3c4319f7f695dd8",
+    "shared/room.js": "3b2b8be039980c7423f5eceab3c1565ae667383da294a98aa19fa0097d38dae4",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "abda4e9a9938938f725a55547f4ae4a0cc52b25cd6faab8cce10540cb9058463",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",

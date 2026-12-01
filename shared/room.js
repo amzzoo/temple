@@ -187,32 +187,80 @@ function randomId(rand) {
   return s;
 }
 
+// #414 多地图：一张地图上的东西（地图本身、蒲团、礼拜垫、供奉、钟的冷却、菜园、落叶、砖）收在一个 MapState 里。
+// 照坐标当键的（蒲团、礼拜垫）分图存，两张图同一个坐标也不会互相占；"这张图有没有菜园"就是这个 MapState 的物件。
+// 全寺一份的（人、token、座位、名字、鞠躬的配对）留在 Room 上。
+export const DEFAULT_MAP = 'nalanda';
+// 事件属于哪一张地图（只给没有"做的人"可查的事件：供奉物、供奉到期、离开寺，人已经不在 Room 里了）。
+// 不可列举的 Symbol：线上格式（wire.js）、JSON、deepStrictEqual 都看不到它，旧的呼叫照旧。服务器照它只发给这张图的人
+export const EV_MAP = Symbol('map');
+const onMap = (ev, id) => Object.defineProperty(ev, EV_MAP, { value: id });
+
+export class MapState {
+  constructor(id, world = null, actions = ACTIONS) {
+    this.id = id;
+    this._world = world;       // 这张图（#414）：不给就是现在的 WORLD（setWorld 换了也跟着换，和原来一样）
+    this.offerings = {};       // 'incense' | 'lamp' ... -> [{ id, slot, at, by, ttl }]（ttl：供上那一刻的寿命，后台之后再改也不影响已经供上的）
+    for (const [a, r] of Object.entries(actions)) if (r.kind === 'offering') this.offerings[a] = [];
+    this.roomLast = {};        // 这张图共享的冷却（例如只有一口钟）
+    this.leaves = new Leaves(); // 落叶（#368）：几处固定的落叶，照服务器时间落回来，不计时
+    this.garden = new Garden(); // 公共菜园和水缸（#366）：这张图的人共用一份，状态照服务器时间算，不计时
+    this.bricks = new Bricks(); // 搬砖（#367）：工地上有几块砖（共用、存档）
+    this.cushions = new Map(); // 蒲团（#344）：cushion key -> 坐在上面的人的 id（服务器说了算：一个蒲团同时只有一个人）
+    this.mats = new Map();     // 佛前礼拜垫（#359）：mat key -> { id, t0 } 最近在上面礼拜的人（拜完自然失效）
+  }
+  get world() { return this._world || WORLD; }
+  // 存档里这张图的部分（默认地图的照旧写在存档的最上层，旧版程序读得懂）
+  toJSON() { return { offerings: this.offerings, garden: this.garden.toJSON(), leaves: this.leaves.toJSON(), bricks: this.bricks.toJSON() }; }
+  // 菜、落叶照原来的时间接着算（停机的时间也算），水量、砖数照存档；已经供上的照原来的寿命、原来的位置留着
+  restore(d, t) {
+    this.garden.restore(d?.garden, t);
+    this.leaves.restore(d?.leaves, t);
+    this.bricks.restore(d?.bricks);
+    for (const a of Object.keys(this.offerings)) {
+      // 承诺由规则保证，后台改了也一样；旧存档没有 ttl，那时的寿命就是规则表的值
+      const life = (o) => (Number.isFinite(o.ttl) && o.ttl > 0 ? o.ttl : ACTIONS[a].ttl);
+      this.offerings[a] = (d?.offerings?.[a] || [])
+        .filter((o) => Number.isInteger(o.slot) && o.slot >= 0 && t - o.at < life(o))
+        .map((o) => ({ ...o, ttl: life(o) }));
+    }
+  }
+}
+
 export class Room {
-  constructor({ now = Date.now, rand = Math.random, seats = SEATS, actions = ACTIONS , world = null } = {}) {
-    this._world = world; // 这个房间的地图（#414）：不给就是现在的 WORLD（setWorld 换了也跟着换，和原来一样）
+  // maps：{ 地图 id: world }（#414），第一张是默认地图（新来的人、观礼、旧存档）；不给就是只有一张 DEFAULT_MAP，地图是 world（不给就跟着 WORLD）
+  constructor({ now = Date.now, rand = Math.random, seats = SEATS, actions = ACTIONS, world = null, maps = null } = {}) {
     this.now = now;
     this.seats = seats;      // 座位数 = 同时在寺最多人数（默认是规则的 SEATS；后台设定和本机压测可以改）
     this.actions = actions;  // 动作表（冷却、寿命、位置数、鞠躬距离）：默认是规则表 ACTIONS；后台设定（#20）可以改
     this.rand = rand;
-    this.people = new Map();   // id -> person（含断线但还在宽限期内的人）
+    this.people = new Map();   // id -> person（含断线但还在宽限期内的人）；p.map 是他在哪一张地图
     this.present = 0;          // 在线的人数（p.online 为真的）：只在 join / disconnect / remove 改 online 时跟着改（#72），presentCount 不用每次扫一遍
     this.byToken = new Map();  // token -> id
-    this.offerings = {};       // 'incense' | 'lamp' ... -> [{ id, slot, at, by, ttl }]（ttl：供上那一刻的寿命，后台之后再改也不影响已经供上的）
-    for (const [a, r] of Object.entries(this.actions)) if (r.kind === 'offering') this.offerings[a] = [];
-    this.roomLast = {};        // 全寺共享冷却（例如只有一口钟）
     this.bows = new Map();     // 'from>to' -> { at, answered }
-    this.leaves = new Leaves(); // 落叶（#368）：几处固定的落叶，照服务器时间落回来，不计时
-    this.garden = new Garden(); // 公共菜园和水缸（#366）：全寺共用一份，状态照服务器时间算，不计时
-    this.bricks = new Bricks(); // 搬砖（#367）：工地上有几块砖（全寺共用、存档）
-    this.cushions = new Map(); // 蒲团（#344）：cushion key -> 坐在上面的人的 id（服务器说了算：一个蒲团同时只有一个人）
-    this.mats = new Map();     // 佛前礼拜垫（#359）：mat key -> { id, t0 } 最近在上面礼拜的人（拜完自然失效）
+    this.maps = {};            // 地图 id -> MapState
+    for (const [id, w] of Object.entries(maps || { [DEFAULT_MAP]: world })) this.maps[id] = new MapState(id, w, actions);
+    this.defaultMap = Object.keys(this.maps)[0];
   }
 
-  get world() { return this._world || WORLD; }
+  // 这个人所在的地图（不认得的地图就是默认地图）
+  mapOf(p) { return this.maps[p.map] || this.maps[this.defaultMap]; }
+  // 旧的呼叫（只有一张地图时的 room.garden、room.offerings……、演示模式的 room.roomLast = {}）：照默认地图
+  get map0() { return this.maps[this.defaultMap]; }
+  get world() { return this.map0.world; }
+  get offerings() { return this.map0.offerings; }
+  get roomLast() { return this.map0.roomLast; }
+  set roomLast(v) { this.map0.roomLast = v; }
+  get garden() { return this.map0.garden; }
+  get leaves() { return this.map0.leaves; }
+  get bricks() { return this.map0.bricks; }
+  get cushions() { return this.map0.cushions; }
+  get mats() { return this.map0.mats; }
 
   // 蒲团（#344）：起身（出定、走动）、离寺、被踢、宽限期到了，放掉他占的蒲团
   unsit(p) {
-    if (p.cushion && this.cushions.get(p.cushion) === p.id) this.cushions.delete(p.cushion);
+    const C = this.mapOf(p).cushions;
+    if (p.cushion && C.get(p.cushion) === p.id) C.delete(p.cushion);
     p.cushion = null;
   }
 
@@ -245,8 +293,8 @@ export class Room {
     if (!free.length) return (this.rand() * NAME_ADJ * NAME_NOUN) | 0; // 名字用完了（超过 NAME_ADJ × NAME_NOUN = 1,024 人才会，例如压测）：允许重复
     return free[(this.rand() * free.length) | 0];
   }
-  spawnPoint() {
-    const w = this.world, s = w.spawn;
+  spawnPoint(M = this.map0) {
+    const w = M.world, s = w.spawn;
     for (let k = 0; k < 20; k++) {
       const x = r2(s.x + (this.rand() * 2 - 1) * s.r), z = r2(s.z + (this.rand() * 2 - 1) * s.r);
       if (walkable(x, z, w)) return { x, z };
@@ -261,16 +309,18 @@ export class Room {
     return changed;
   }
 
-  // visible：只放这些人（兴趣范围）；不给就放所有人。自己一定在里面。count 是全寺在场的真实人数。
+  // visible：只放这些人（兴趣范围）；不给就放同一张图的所有人。自己一定在里面。count 是全寺在场的真实人数。
+  // 地图是 you 所在的那一张；没有 you（观礼）就是默认地图
   snapshot(you, visible) {
-    const list = [...this.people.values()].filter((p) => !visible || p.id === you || visible.has(p.id));
+    const me = you != null && this.people.get(you), M = me ? this.mapOf(me) : this.map0;
+    const list = [...this.people.values()].filter((p) => p.id === you || (this.mapOf(p) === M && (!visible || visible.has(p.id))));
     return {
       t: 'snapshot', you, now: this.now(), count: this.presentCount(),
       people: list.map((p) => this.pub(p)),
-      offerings: this.offerings,
-      garden: this.garden.pub(this.now()),
-      leaves: this.leaves.pub(),
-      bricks: this.bricks.pub(),
+      offerings: M.offerings,
+      garden: M.garden.pub(this.now()),
+      leaves: M.leaves.pub(),
+      bricks: M.bricks.pub(),
     };
   }
 
@@ -302,7 +352,8 @@ export class Room {
     let id; do { id = randomId(this.rand); } while (this.people.has(id));
     const at = this.spawnPoint();
     const p = {
-      id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(),
+      id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(), map: this.defaultMap, // 新来的人在默认地图的山门
+
       x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
       sitting: false, away: false, online: true, leftAt: 0,
       last: {},
@@ -343,7 +394,7 @@ export class Room {
     if (p.online) this.present--;
     this.unsit(p);
     this.people.delete(id); this.byToken.delete(p.token);
-    return { events: [{ t: 'ev', a: 'leave', id }] };
+    return { events: [onMap({ t: 'ev', a: 'leave', id }, this.mapOf(p).id)] };
   }
 
   stateEv(p) { const e = { t: 'ev', a: 'state', id: p.id, sitting: p.sitting, away: p.away || !p.online }; if (p.carry) e.w = p.carry; if (p.brick) e.b = 1; return e; } // w：挑着几份水（#369）；b：抱着砖（#367）；没有就不写
@@ -360,11 +411,11 @@ export class Room {
       if (s.sitting) {
         const halted = this.halt(p, this.now()); // 坐下就停在原地；还在走的话，告诉大家停在哪里
         if (halted) events.push(this.moveEv(p));
-        const c = cushionAt(this.world, p.dx, p.dz), holder = c && this.cushions.get(c.key);
+        const M = this.mapOf(p), c = cushionAt(M.world, p.dx, p.dz), holder = c && M.cushions.get(c.key);
         if (holder && holder !== p.id && this.people.has(holder)) reply.push({ t: 'no', a: 'state', reason: 'taken' });
         else {
           p.sitting = true; changed = true;
-          if (c) { this.cushions.set(c.key, p.id); p.cushion = c.key; }
+          if (c) { M.cushions.set(c.key, p.id); p.cushion = c.key; }
           reply.push({ t: 'ok', a: 'state', sitting: true });
         }
       } else { p.sitting = false; changed = true; this.unsit(p); }
@@ -389,7 +440,7 @@ export class Room {
     if (p.moves.length >= MOVE_PER_SEC) return no('rate', 1000 - (t - p.moves[0]));
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
     const to = { x: r2(x), z: r2(z) };
-    if (!clearPath(cur, to, this.world)) return no('blocked');
+    if (!clearPath(cur, to, this.mapOf(p).world)) return no('blocked');
     p.moves.push(t);
     p.x = cur.x; p.z = cur.z; p.dx = to.x; p.dz = to.z; p.mt = t;
     p.act = null; // 一走动，进行中的动作就结束了
@@ -408,7 +459,7 @@ export class Room {
     const p = this.people.get(id);
     const r = Object.prototype.hasOwnProperty.call(this.actions, a) ? this.actions[a] : null;
     if (!p || !p.online || !r) return { events: [], reply: [] };
-    const t = this.now();
+    const t = this.now(), M = this.mapOf(p);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
 
 
@@ -417,16 +468,16 @@ export class Room {
       if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
     }
     if (r.roomCooldown) {
-      const wait = r.roomCooldown - TOLERANCE_MS - (t - (this.roomLast[a] || 0));
+      const wait = r.roomCooldown - TOLERANCE_MS - (t - (M.roomLast[a] || 0));
       if (wait > 0) return no('room', wait + TOLERANCE_MS);
     }
-    if (r.near && !nearObject(r.near, posAt(p, t), this.world)) return no('far');
+    if (r.near && !nearObject(r.near, posAt(p, t), M.world)) return no('far');
 
     let to = null, back = false;
     if (r.target) {
       to = typeof arg.to === 'string' ? arg.to : '';
       const q = this.people.get(to);
-      if (!q || !q.online || to === id) return no('target');
+      if (!q || !q.online || to === id || this.mapOf(q) !== M) return no('target'); // 别的地图上的人：看不到，也不能向他鞠躬（#414）
       if (r.reach) {
         const a = posAt(p, t), b = posAt(q, t);
         if (Math.hypot(a.x - b.x, a.z - b.z) > r.reach + REACH_SLACK) return no('far');
@@ -440,7 +491,7 @@ export class Room {
     }
 
     if (r.kind === 'offering') {
-      const list = this.offerings[a];
+      const list = M.offerings[a];
       if (list.filter((o) => o.by === id).length >= r.perPerson) return no('mine');
       if (list.length >= r.slots) return no('full'); // 后台把位置数改小时，已经供上的照样留着，满了就不能再供
       const used = new Set(list.map((o) => o.slot));
@@ -449,22 +500,22 @@ export class Room {
       if (!free.length) return no('full');
       const item = { id: randomId(this.rand), slot: free[(this.rand() * free.length) | 0], at: t, by: id, ttl: r.ttl };
       list.push(item);
-      p.last[a] = t; if (r.roomCooldown) this.roomLast[a] = t;
+      p.last[a] = t; if (r.roomCooldown) M.roomLast[a] = t;
       if (r.dur) p.act = { a, t0: t };
-      return { events: [{ t: 'ev', a, item, t0: t }], reply: [] };
+      return { events: [onMap({ t: 'ev', a, item, t0: t }, M.id)], reply: [] };
     }
 
     // gesture
     // 佛前礼拜垫（#359）：停下来正好在垫子上礼拜就占着它，这一拜做完（dur）或走开（act 清掉）自然放掉；别人正在那个垫子上拜就如实说有人
     let mat = null;
     if (a === 'worship') {
-      const c = posAt(p, t); mat = matAt(this.world, r2(c.x), r2(c.z));
-      const h = mat && this.mats.get(mat.key), q = h && h.id !== id && this.people.get(h.id);
+      const c = posAt(p, t); mat = matAt(M.world, r2(c.x), r2(c.z));
+      const h = mat && M.mats.get(mat.key), q = h && h.id !== id && this.people.get(h.id);
       if (q && q.act?.a === 'worship' && q.act.t0 === h.t0 && t - h.t0 < r.dur) return no('taken');
     }
-    p.last[a] = t; if (r.roomCooldown) this.roomLast[a] = t;
+    p.last[a] = t; if (r.roomCooldown) M.roomLast[a] = t;
     if (r.dur) p.act = to ? { a, t0: t, to } : { a, t0: t };
-    if (mat) this.mats.set(mat.key, { id, t0: t }); // 最多 3 笔（垫子数），不用另外清
+    if (mat) M.mats.set(mat.key, { id, t0: t }); // 最多 3 笔（垫子数），不用另外清
     const ev = { t: 'ev', a, by: id, t0: t }; // t0：服务器时间，画面据此算动画进度（和快照里的 act.t0 同一个基准）
     if (to) { ev.to = to; ev.back = back; }
     // 先同步停下的位置，再播放礼拜。
@@ -477,17 +528,17 @@ export class Room {
   work(id, arg) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
-    const t = this.now(), a = 'garden';
+    const t = this.now(), a = 'garden', M = this.mapOf(p);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     const n = arg.n;
-    if (!Number.isInteger(n) || n < 0 || n >= this.garden.plots.length) return no('target');
+    if (!Number.isInteger(n) || n < 0 || n >= M.garden.plots.length) return no('target');
     const wait = GARDEN.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
-    if (!nearObject(`plot${n}`, posAt(p, t), this.world)) return no('far');
-    const r = this.garden.work(n, arg.s, t, this.rand);
+    if (!nearObject(`plot${n}`, posAt(p, t), M.world)) return no('far');
+    const r = M.garden.work(n, arg.s, t, this.rand);
     if (r.reason) return no(r.reason);
     p.last[a] = t;
-    const ev = { t: 'ev', a, by: id, t0: t, n, step: r.step, plot: r.plot, tank: this.garden.tank };
+    const ev = { t: 'ev', a, by: id, t0: t, n, step: r.step, plot: r.plot, tank: M.garden.tank };
     return this.halt(p, t) ? { events: [this.moveEv(p), ev], reply: [] } : { events: [ev], reply: [] }; // 先停下来，再弯腰
   }
 
@@ -499,20 +550,20 @@ export class Room {
   haul(id) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
-    const t = this.now(), a = 'water';
+    const t = this.now(), a = 'water', M = this.mapOf(p);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     const wait = GARDEN.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
-    const at = posAt(p, t), well = nearObject('well', at, this.world), tank = nearObject('tank', at, this.world);
+    const at = posAt(p, t), well = nearObject('well', at, M.world), tank = nearObject('tank', at, M.world);
     const events = [];
     if (well) {
       p.carry = p.carry ? 0 : GARDEN.carry;
     } else if (tank) {
       if (!p.carry) return no('empty');
-      const k = this.garden.fill(p.carry);
+      const k = M.garden.fill(p.carry);
       if (!k) return no('full');
       p.carry -= k;
-      events.push({ t: 'ev', a: 'garden', by: id, t0: t, step: 'pour', tank: this.garden.tank });
+      events.push({ t: 'ev', a: 'garden', by: id, t0: t, step: 'pour', tank: M.garden.tank });
     } else return no('far');
     p.last[a] = t;
     if (this.halt(p, t)) events.unshift(this.moveEv(p)); // 先停下来
@@ -525,14 +576,14 @@ export class Room {
   sweep(id, arg) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
-    const t = this.now(), a = 'sweep';
+    const t = this.now(), a = 'sweep', M = this.mapOf(p);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     const n = arg.n;
-    if (!Number.isInteger(n) || n < 0 || n >= this.leaves.spots.length) return no('target');
+    if (!Number.isInteger(n) || n < 0 || n >= M.leaves.spots.length) return no('target');
     const wait = SWEEP.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
-    if (!nearObject(`leaf${n}`, posAt(p, t), this.world)) return no('far');
-    const r = this.leaves.sweep(n, arg.s, t);
+    if (!nearObject(`leaf${n}`, posAt(p, t), M.world)) return no('far');
+    const r = M.leaves.sweep(n, arg.s, t);
     if (r.reason) return no(r.reason);
     p.last[a] = t;
     const ev = { t: 'ev', a, by: id, t0: t, n, spot: r.spot };
@@ -547,18 +598,18 @@ export class Room {
   carryBrick(id) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
-    const t = this.now(), a = 'brick';
+    const t = this.now(), a = 'brick', M = this.mapOf(p);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     const wait = BRICKS.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
-    const at = posAt(p, t), pile = nearObject('brickpile', at, this.world), site = nearObject('bricksite', at, this.world);
+    const at = posAt(p, t), pile = nearObject('brickpile', at, M.world), site = nearObject('bricksite', at, M.world);
     const events = [];
     if (pile) p.brick = p.brick ? 0 : 1;
     else if (site) {
       if (!p.brick) return no('empty');
-      if (!this.bricks.put()) return no('full');
+      if (!M.bricks.put()) return no('full');
       p.brick = 0;
-      events.push({ t: 'ev', a, by: id, t0: t, step: 'put', count: this.bricks.count });
+      events.push({ t: 'ev', a, by: id, t0: t, step: 'put', count: M.bricks.count });
     } else return no('far');
     p.last[a] = t;
     if (this.halt(p, t)) events.unshift(this.moveEv(p)); // 先停下来
@@ -570,17 +621,19 @@ export class Room {
   tick() {
     const t = this.now();
     const events = [];
-    for (const [a, list] of Object.entries(this.offerings)) {
-      const ttl = this.actions[a].ttl;
-      for (let i = list.length - 1; i >= 0; i--) {
-        if (t - list[i].at >= (list[i].ttl || ttl)) { events.push({ t: 'ev', a: 'expire', kind: a, id: list[i].id }); list.splice(i, 1); }
+    for (const M of Object.values(this.maps)) { // 每张图的供奉各自到期（只有一张图时和原来一样）
+      for (const [a, list] of Object.entries(M.offerings)) {
+        const ttl = this.actions[a].ttl;
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (t - list[i].at >= (list[i].ttl || ttl)) { events.push(onMap({ t: 'ev', a: 'expire', kind: a, id: list[i].id }, M.id)); list.splice(i, 1); }
+        }
       }
     }
     for (const p of [...this.people.values()]) {
       if (!p.online && !p.held && t - p.leftAt >= GRACE_MS) {
         this.unsit(p);
         this.people.delete(p.id); this.byToken.delete(p.token);
-        events.push({ t: 'ev', a: 'leave', id: p.id });
+        events.push(onMap({ t: 'ev', a: 'leave', id: p.id }, this.mapOf(p).id));
       }
     }
     for (const [k, b] of this.bows) if (t - b.at > this.actions.bow.pairCooldown) this.bows.delete(k);
@@ -588,25 +641,28 @@ export class Room {
   }
 
   // ---------- 存档 ----------
+  // 默认地图的菜园、落叶、砖、供奉照旧写在最上层（旧版程序、旧的存档都是这个样子）；别的地图写在 maps 里，人带 map（在默认地图的不写）。
+  // 只有一张图时，写出来的和原来完全一样
   toJSON() {
+    const M0 = this.map0, others = Object.values(this.maps).filter((M) => M !== M0);
     return {
       v: 2, savedAt: this.now(),
       people: [...this.people.values()].map((p) => {
         const c = posAt(p, this.now());
         const o = { id: p.id, token: p.token, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, x: r2(c.x), z: r2(c.z) };
         if (!p.online) o.leftAt = p.leftAt; // 已经断线的人：照原来离开的时间算宽限期，重启不让他多留（#327）
+        if (this.mapOf(p) !== M0) o.map = p.map;
         return o;
       }),
-      offerings: this.offerings,
-      garden: this.garden.toJSON(),
-      leaves: this.leaves.toJSON(),
-      bricks: this.bricks.toJSON(),
+      ...M0.toJSON(),
+      ...(others.length ? { maps: Object.fromEntries(others.map((M) => [M.id, M.toJSON()])) } : {}),
     };
   }
 
   // 重启后：所有人先算"暂离"，宽限期内回来就能回到原座位、原位置、原名字。
   // 存档时在线的人从重启这一刻起算宽限期；存档时已经断线的人照原来离开的时间算（#327：连续重启不会一直留着）
   // v1 存档（还没有位置和名字）也能读：位置放在山门内，名字重新分配。
+  // 地图（#414）：没写 map 的（旧存档、在默认地图的）在默认地图；写了但现在没有那张图（设定改了）就放到默认地图的山门、站着
   restore(d) {
     if (!d || (d.v !== 1 && d.v !== 2)) return;
     const t = this.now();
@@ -614,35 +670,28 @@ export class Room {
       // 座位号超过现在的座位数（后台刚改小）也留着：在寺里的人不会因为改设定被请出去，离开后就不再补人
       if (!validToken(q.token) || this.people.has(q.id) || !(Number.isInteger(q.seat) && q.seat >= 0)) continue;
       if ([...this.people.values()].some((p) => p.seat === q.seat)) continue;
-      const at = walkable(q.x, q.z, this.world) ? { x: r2(q.x), z: r2(q.z) } : this.spawnPoint();
+      const known = q.map === undefined || (typeof q.map === 'string' && Object.prototype.hasOwnProperty.call(this.maps, q.map));
+      const M = known && q.map !== undefined ? this.maps[q.map] : this.map0;
+      const at = known && walkable(q.x, q.z, M.world) ? { x: r2(q.x), z: r2(q.z) } : this.spawnPoint(M);
       const nameOk = Number.isInteger(q.n) && q.n >= 0 && q.n < NAME_ADJ * NAME_NOUN && ![...this.people.values()].some((p) => p.n === q.n);
       this.people.set(q.id, {
-        id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), sitting: !!q.sitting,
+        id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), map: M.id, sitting: known && !!q.sitting,
         x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
         away: false, online: false, leftAt: Number.isFinite(q.leftAt) && q.leftAt > 0 && q.leftAt <= t ? q.leftAt : t, last: {},
       });
       this.byToken.set(q.token, q.id);
     }
-    // 蒲团照"谁坐在哪个蒲团上"重建（#344）；旧存档里两个人坐在同一个蒲团上（锁之前的资料）：留先读到的，后面的改成站着
-    this.cushions.clear();
+    // 蒲团照"谁坐在哪个蒲团上"重建（#344），每张图各自一份；旧存档里两个人坐在同一个蒲团上（锁之前的资料）：留先读到的，后面的改成站着
+    for (const M of Object.values(this.maps)) M.cushions.clear();
     for (const p of this.people.values()) {
       p.cushion = null;
       if (!p.sitting) continue;
-      const c = cushionAt(this.world, p.x, p.z);
+      const M = this.mapOf(p), c = cushionAt(M.world, p.x, p.z);
       if (!c) continue;
-      if (this.cushions.has(c.key)) { p.sitting = false; continue; }
-      this.cushions.set(c.key, p.id); p.cushion = c.key;
+      if (M.cushions.has(c.key)) { p.sitting = false; continue; }
+      M.cushions.set(c.key, p.id); p.cushion = c.key;
     }
-    this.garden.restore(d.garden, t); // 菜照原来的时间接着长（停机的时间也算），水量照存档
-    this.leaves.restore(d.leaves, t); // 落叶照原来的时间接着落（#368）
-    this.bricks.restore(d.bricks);    // 工地的砖数照存档（#367）
-    for (const a of Object.keys(this.offerings)) {
-      // 已经供上的照原来的寿命、原来的位置留着（承诺由规则保证，后台改了也一样）；
-      // 旧存档没有 ttl，那时的寿命就是规则表的值
-      const life = (o) => (Number.isFinite(o.ttl) && o.ttl > 0 ? o.ttl : ACTIONS[a].ttl);
-      this.offerings[a] = (d.offerings?.[a] || [])
-        .filter((o) => Number.isInteger(o.slot) && o.slot >= 0 && t - o.at < life(o))
-        .map((o) => ({ ...o, ttl: life(o) }));
-    }
+    // 菜园、落叶、砖、供奉：默认地图读最上层（旧存档就是这样），别的地图读 maps 里自己的那一份（没有就是新的）
+    for (const M of Object.values(this.maps)) M.restore(M === this.map0 ? d : d.maps?.[M.id], t);
   }
 }

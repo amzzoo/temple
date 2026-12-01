@@ -8,9 +8,9 @@ import os from 'node:os';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
-import { Room, validToken } from '../shared/room.js';
+import { Room, validToken, posAt as posOf, EV_MAP } from '../shared/room.js';
 import { Waitlist } from '../shared/waitlist.js';
-import { setWorld, WORLD } from '../shared/rules.js';
+import { setWorld } from '../shared/rules.js';
 import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
 import { createLectureMedia } from './lecture-media.js';
 import { createStore } from './store.js';
@@ -234,19 +234,27 @@ export function start(opts = {}) {
   // NEAR_STAY_X / NEAR_STAY_M：测试用（0 = 只按名次迟滞），平常用 rules.NEAR
   const NEAR_SLICES = 5; let nextSlot = 0;
   const num0 = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : d; };
-  const nearOptsOf = (cfg) => ({ k: cfg['near.k'], exit: cfg['near.exit'], max: cfg['near.max'], cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: WORLD.regions || {}, doorM: NEAR.doorM,
+  const nearOptsOf = (cfg, world) => ({ k: cfg['near.k'], exit: cfg['near.exit'], max: cfg['near.max'], cell: GRID_CELL, core: NEAR.core, stayX: num0(env.NEAR_STAY_X, NEAR.stayX), stayM: num0(env.NEAR_STAY_M, NEAR.stayM), regions: world.regions || {}, doorM: NEAR.doorM,
     // 名单外两层（#137）
     far: cfg['near.far'], farMs: cfg['near.farMs'], distMs: cfg['near.distMs'], distMax: cfg['near.distMax'],
     dist: [[cfg['near.dist1M'], cfg['near.dist1Pct'] / 100], [cfg['near.dist2M'], cfg['near.dist2Pct'] / 100]], distRest: cfg['near.dist3Pct'] / 100 });
-  const nearOpts = nearOptsOf(cfg); // 同一个物件：后台改了兴趣范围就照新的值改它（worker 重开时也用它）
-  const interest = new Interest(nearOpts);
-  // 每个区域（殿、讲堂）里有几个人（#75）：真实人数，变了才发给所有人，最多每秒一次；快照里也有
-  let lastRc = '', lastRcAt = 0;
-  function sendRegionCounts() {
-    const now = Date.now(); if (now - lastRcAt < 1000) return;
-    const s = JSON.stringify(interest.counts); if (s === lastRc) return;
-    lastRc = s; lastRcAt = now;
-    toAll(record({ t: 'rc', n: interest.counts }), 'rc');
+  // 兴趣范围按地图分开（#414，审计 7318639734）：每张地图一个 Interest 和它在 worker 上的副本，不靠坐标平移；
+  // 跨图结构上就看不到（near() 没有最大距离，放在同一个索引里人少时会把别的图的人补进来）。只有一张图时就是原来那一个。
+  // opts：同一个物件，后台改了兴趣范围就照新的值改它（worker 重开时也用它）。nearCarry：主线程上为名单花的时间（重建索引、送出），记到下一次结果回来时
+  const maps = new Map(); // 地图 id -> { id, opts, interest, aoi, nearCarry, lastRc, lastRcAt }
+  for (const id of Object.keys(room.maps)) { const opts = nearOptsOf(cfg, room.maps[id].world); maps.set(id, { id, opts, interest: new Interest(opts), aoi: null, nearCarry: 0, lastRc: '', lastRcAt: 0 }); }
+  const M0 = maps.get(room.defaultMap); // 默认地图：观礼的人看它的山门（V1），/health、运营统计的兴趣范围也报它
+  const interest = M0.interest;
+  const mapOfP = (p) => maps.get(p.map) || M0;
+  const mapOfId = (id) => { const p = room.people.get(id); return p ? mapOfP(p) : M0; };
+  // 事件属于哪一张图：Room 标了的（供奉物、到期、离开寺：人可能已经不在了）照标的，其他的照做的人所在的图
+  const evMap = (ev) => maps.get(ev[EV_MAP]) || mapOfId(ev.by ?? ev.id);
+  // 每个区域（殿、讲堂）里有几个人（#75）：真实人数，变了才发给这张图的人（默认地图连观礼的人），最多每秒一次；快照里也有
+  function sendRegionCounts(m) {
+    const now = Date.now(); if (now - m.lastRcAt < 1000) return;
+    const s = JSON.stringify(m.interest.counts); if (s === m.lastRc) return;
+    m.lastRc = s; m.lastRcAt = now;
+    toMap(m, record({ t: 'rc', n: m.interest.counts }), 'rc');
   }
   // 发给谁都先进发送队列（#72），每 FLUSH_MS 合并发出；回给请求者的在处理完请求后立刻发
   const outbox = createOutbox((c, data, n) => safeSend(c.ws, data, metrics, n));
@@ -260,6 +268,8 @@ export function start(opts = {}) {
   const sizes = () => ({ people: room.people.size, byToken: room.byToken.size, bows: room.bows.size, conns: conns.size, ipCount: ipCount.size, ipPeople: ipPeople.size, personIp: personIp.size, watchList: watchList.size,
     interest: Object.fromEntries(['sets', 'watchers', 'pins', 'pos', 'prev', 'stamp', 'reach', 'rg', 'atDoor'].map((k) => [k, interest[k]?.size ?? null])) });
   const toAll = (rec, kind) => { let n = 0; for (const c of conns.values()) { outbox.push(c, rec); n++; } for (const c of watchers) { outbox.push(c, rec); n++; } if (n) metrics.kind(kind, rec.length, n); }; // 观礼的人也听得到钟声、看得到人数和供奉
+  // 发给这张图的人（#414）：钟声、供奉、菜园、落叶、砖、区域人数。观礼的人看默认地图的山门（V1），收默认地图的。只有一张图时就是 toAll
+  const toMap = (m, rec, kind) => { let n = 0; for (const c of conns.values()) if (c.person.map === m.id) { outbox.push(c, rec); n++; } if (m === M0) for (const c of watchers) { outbox.push(c, rec); n++; } if (n) metrics.kind(kind, rec.length, n); };
   // join 带层（#137）：0 近处不写，1 远处、2 更远写 l；换层用 tier（画面、压测程序都知道这个人现在在哪一层）
   // 远处两层不送动作，join 也不带进行中的动作（#72 第十九次 profile：远处的 join 是下行最大的一项，带 act 的要用 JSON）
   const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p, false), l } : { t: 'ev', a: 'join', p: room.pub(p) });
@@ -269,34 +279,36 @@ export function start(opts = {}) {
   const catchState = (v, id) => { const s = outerState.get(id); if (s) sendTo(v, s.rec, s.kind); }; // #321：远处搬到近处时，这个发送周期还没发的状态先补
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ev.a === 'garden' || ev.a === 'sweep' || ev.a === 'brick' || ACTIONS[ev.a]?.kind === 'offering'; // 菜园（#366）、落叶（#368）、工地的砖数（#367）：大家看到同一个样子
   // 同一次重算里，所有人的位置都按同一个时刻算
-  const reindex = () => { const t0 = performance.now(); reindex0(); metrics.time('reindex', performance.now() - t0); }; // 照此刻的位置重建主线程的格子索引（#282 第二步计时）
-  function reindex0() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); crowdSubs(); } // 区域人数只算在线的（和 count 一样）
-  // 重算名单（#122 第 2 步：在另一个核上算，server/aoi.js；worker 停了就在主线程算），把变化当成 join / leave 发给观看者。
+  const reindex = (m) => { const t0 = performance.now(); reindex0(m); metrics.time('reindex', performance.now() - t0); }; // 照此刻的位置重建这张图主线程的格子索引（#282 第二步计时）
+  function reindex0(m) { const t = room.now(), pos = new Map(); for (const p of room.people.values()) if (p.map === m.id) pos.set(p.id, posOf(p, t)); m.interest.index(pos, (id) => room.people.get(id)?.online); crowdSubs(); } // 只放这张图的人；区域人数只算在线的（和 count 一样）
+  // 重算名单（#122 第 2 步：在另一个核上算，server/aoi.js；worker 停了就在主线程算），把变化当成 join / leave 发给观看者。每张图各自一个（#414）
   // AOI_WORKER=off：一开始就在主线程算（测试、查问题用）
-  let nearCarry = 0; // 主线程上为名单花的时间（重建索引、送出），记到下一次结果回来时
-  const aoi = createAoi({
-    interest, alive: (v) => conns.has(v), onDiffs: sendDiffs,
-    spawn: env.AOI_WORKER === 'off' ? null : () => new Worker(new URL('./aoi-worker.js', import.meta.url), { workerData: nearOpts }),
-    onFail: (e) => console.error(`[兴趣范围] worker 停了，先在主线程算，过一阵再开新的：${e?.message || e}`),
-    onRestart: () => { interest.resyncOps(); console.error('[兴趣范围] 新的 worker 开了，位置和名单整份送过去'); }, // 和后台改兴趣范围时同一条路（applyNear）
-    maxBatch: () => 2 * Math.ceil(conns.size / NEAR_SLICES), // worker 慢的时候，一次最多送两批的人（#72 第十六次）
-  });
-  aoi.start();
-  function refresh(viewers = [...conns.keys()]) {
+  for (const m of maps.values()) {
+    m.aoi = createAoi({
+      interest: m.interest, alive: (v) => conns.has(v), onDiffs: (diffs, info) => sendDiffs(m, diffs, info),
+      spawn: env.AOI_WORKER === 'off' ? null : () => new Worker(new URL('./aoi-worker.js', import.meta.url), { workerData: m.opts }),
+      onFail: (e) => console.error(`[兴趣范围] worker 停了，先在主线程算，过一阵再开新的：${e?.message || e}`),
+      onRestart: () => { m.interest.resyncOps(); console.error('[兴趣范围] 新的 worker 开了，位置和名单整份送过去'); }, // 和后台改兴趣范围时同一条路（applyNear）
+      maxBatch: () => 2 * Math.ceil(conns.size / NEAR_SLICES), // worker 慢的时候，一次最多送两批的人（#72 第十六次）
+    });
+    m.aoi.start();
+  }
+  const aoi = M0.aoi; // /health、负载面板报默认地图的（只有一张图时就是全部）
+  function refresh(m, viewers) {
     const t0 = performance.now();
-    reindex();
-    nearCarry += performance.now() - t0;
-    aoi.refresh(viewers, Date.now());
+    reindex(m);
+    m.nearCarry += performance.now() - t0;
+    m.aoi.refresh(viewers, Date.now());
   }
   // 这一批里同一个人的 join（同一层）、leave、tier、补发的 move 都只编一次，看得到的人共用同一笔记录
   // （#72 第二十次的分配取样：线上格式的 record 是主线程分配最多的一项；一个人走出很多人的名单时，原来每人编一次 leave）。批次结束就清掉
   const joinRecs = [new Map(), new Map(), new Map()], leaveRecs = new Map(), tierRecs = [new Map(), new Map(), new Map()], moveRecs = new Map();
-  function sendDiffs(diffs, info) {
+  function sendDiffs(m, diffs, info) {
     const t0 = performance.now(); let msgs = 0;
     for (const d of diffs) {
       for (const id of d.enter) {
         const p = room.people.get(id); if (!p) continue;
-        const l = Math.max(0, interest.layerOf(d.v, id));
+        const l = Math.max(0, m.interest.layerOf(d.v, id));
         let r = joinRecs[l].get(id); if (!r) joinRecs[l].set(id, (r = joinRec(p, l)));
         sendTo(d.v, r, l ? 'join' + l : 'join'); msgs++;
       }
@@ -312,13 +324,13 @@ export function start(opts = {}) {
     }
     for (let l = 0; l < 3; l++) { joinRecs[l].clear(); tierRecs[l].clear(); }
     leaveRecs.clear(); moveRecs.clear();
-    metrics.near(nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped, info.idle || 0); nearCarry = 0;
+    metrics.near(m.nearCarry + info.applyMs + performance.now() - t0, msgs, info.viewers, info.skipped, info.idle || 0); m.nearCarry = 0;
     if (info.workerMs !== undefined) metrics.time('nearWorker', info.workerMs); // worker 上算一批花的时间（不占主线程）
     // 分项（#282 第二步）：主线程套用 worker 的结果、编好送出；worker 上照操作改副本、重算（其中近处名单、名单外两层）。父项含子项，不能加起来
     if (info.applyMs !== undefined) metrics.time('apply', info.applyMs);
     metrics.time('diffs', performance.now() - t0);
     if (info.workerT) for (const k of ['replay', 'update', 'near', 'outer']) metrics.time('w.' + k, info.workerT[k]);
-    sendRegionCounts();
+    sendRegionCounts(m);
   }
   // 全寺人数：变了才发给所有人，最多每 count.ms 一次（#72 第二十八次：5,000 人一起入寺时每进来一个人就发一次，
   // 每秒 23 万条、占下行七成；同一个合并周期里只有最后一条有用）。来不及发的，到时间发最新的，人数最多晚 count.ms
@@ -346,7 +358,7 @@ export function start(opts = {}) {
       if (rec === undefined) { const p = room.people.get(id); rec = p ? record(room.moveEv(p)) : null; recs.set(id, rec); }
       if (rec) sendTo(v, rec, 'move' + l);
     };
-    for (const [v, S] of interest.outer(l)) {
+    for (const m of maps.values()) for (const [v, S] of m.interest.outer(l)) { // 每张图各自的观看者（别的图的人不在他们的名单里）
       if (S.size <= moved.size) { for (const id of S) if (moved.has(id)) one(v, id); }
       else for (const id of moved) if (S.has(id)) one(v, id);
     }
@@ -354,7 +366,7 @@ export function start(opts = {}) {
   }
   let outerTimers = [];
   // 关掉远处两层（far = 0）时不收集、清空（#159：不然走动过的人的 id 一直留着）；重新打开靠重算的 join / tier 带上最新位置
-  const startOuter = () => { outerMoved[1].clear(); outerMoved[2].clear(); outerTimers = nearOpts.far > 0 ? [setInterval(() => sendOuter(1), nearOpts.farMs), setInterval(() => sendOuter(2), nearOpts.distMs)] : []; };
+  const startOuter = () => { outerMoved[1].clear(); outerMoved[2].clear(); outerTimers = M0.opts.far > 0 ? [setInterval(() => sendOuter(1), M0.opts.farMs), setInterval(() => sendOuter(2), M0.opts.distMs)] : []; }; // 这几个参数每张图都一样（照 cfg）
   startOuter();
   // 观礼（#116、#12）：寺里满了，访客可以选"观礼"进来（hello{watch: true}）：不进 Room、没有自己的小人、不算人数（诚实原则：画面上不多一个人）。
   // 看得到山门（WORLD.spawn）附近最近的 watch.n 个真实的人，只发位置和状态（像名单外的远处，不发动作），每 watch.ms 重算一次；
@@ -503,8 +515,8 @@ export function start(opts = {}) {
   }
   function watchPick() {
     if (!WATCH_N) return [];
-    const t = room.now(), v = WORLD.spawn, d = [];
-    for (const id of room.people.keys()) { const q = room.where(id, t); d.push([Math.hypot(q.x - v.x, q.z - v.z), id]); }
+    const t = room.now(), v = room.map0.world.spawn, d = []; // V1：观礼的人看默认地图的山门（#414），只挑那张图上的人
+    for (const p of room.people.values()) { if (p.map !== M0.id) continue; const q = posOf(p, t); d.push([Math.hypot(q.x - v.x, q.z - v.z), p.id]); }
     d.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
     return d.slice(0, WATCH_N).map((x) => x[1]);
   }
@@ -536,7 +548,7 @@ export function start(opts = {}) {
     const snap = room.snapshot(null, new Set(watchList.keys()));
     for (const p of snap.people) p.l = 1;
     snapCount(snap.count);
-    send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: interest.counts, crowd: crowdFull() }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
+    send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: M0.interest.counts, crowd: crowdFull() }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
   }
   function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
   let watchTimer = setInterval(watchTick, WATCH_MS);
@@ -553,10 +565,10 @@ export function start(opts = {}) {
   let shared = null, sharedSeq = 0, sharedWant = 0, sharedTimer = 0;
   function buildShared() { const t0 = performance.now(); buildShared0(); metrics.time('shared', performance.now() - t0); } // 普通观礼的共享画面（#282 第二步计时）
   function buildShared0() {
-    const t = room.now(), at = Date.now();
+    const t = room.now(), at = Date.now(), S0 = room.map0; // 共享画面也是默认地图的山门（V1，#414）
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
     const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), seats: room.seats, free: freeSeats(), wait: wl.size,
-      rc: interest.counts, crowd: crowdFull(), offerings: room.offerings, garden: room.garden.pub(t), leaves: room.leaves.pub(), bricks: room.bricks.pub(), cfg: toBrowser,
+      rc: M0.interest.counts, crowd: crowdFull(), offerings: S0.offerings, garden: S0.garden.pub(t), leaves: S0.leaves.pub(), bricks: S0.bricks.pub(), cfg: toBrowser,
       live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
     shared = { json, gz, etag: `"w${sharedSeq}-${t}"`, at };
@@ -580,7 +592,7 @@ export function start(opts = {}) {
     if (!crowdOn()) return;
     let clear = null, full = null;
     for (const c of conns.values()) {
-      const inside = interest.regionOf(c.person.id) !== null;
+      const inside = mapOfP(c.person).interest.regionOf(c.person.id) !== null;
       if (inside === !!c.crowdOff) continue;
       c.crowdOff = inside;
       if (inside) { clear ||= crowdClear(); outbox.push(c, clear); metrics.kind('crowd', clear.length); }
@@ -609,7 +621,7 @@ export function start(opts = {}) {
   function sendOuterState() {
     if (!outerState.size) return;
     const ids = new Set(outerState.keys());
-    for (const l of [1, 2]) for (const [id, vs] of interest.audienceOfMany(l, ids)) { const { rec, kind } = outerState.get(id); for (const v of vs) if (v !== id) sendTo(v, rec, kind); }
+    for (const m of maps.values()) for (const l of [1, 2]) for (const [id, vs] of m.interest.audienceOfMany(l, ids)) { const { rec, kind } = outerState.get(id); for (const v of vs) if (v !== id) sendTo(v, rec, kind); } // 别的图的人在这张图没有观看者（空的）
     outerState.clear();
   }
   const broadcast = (events) => {
@@ -617,11 +629,12 @@ export function start(opts = {}) {
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
       const rec = record(ev), kind = kindOf(ev);
-      if (isGlobal(ev)) { toAll(rec, kind); continue; }
+      if (isGlobal(ev)) { if (ev.t === 'ev') toMap(evMap(ev), rec, kind); else toAll(rec, kind); continue; } // 大家看得到的东西：发给同一张图的人（#414）
       if (ev.a === 'join') continue; // 新来的人谁看得到，由 refresh() 决定
-      if (ev.a === 'leave') { // 连在一起的离开（宽限期同一个 tick 到期）一次拿掉，名单外两层只扫一遍（#321）；结果和一个一个做一样
-        let j = i; while (j + 1 < events.length && events[j + 1].a === 'leave' && !isGlobal(events[j + 1])) j++;
-        const run = events.slice(i, j + 1), had = interest.forgetMany(run.map((e) => e.id));
+      if (ev.a === 'leave') { // 连在一起的离开（宽限期同一个 tick 到期）一次拿掉，名单外两层只扫一遍（#321）；结果和一个一个做一样。同一张图的连在一起（#414）
+        const m = evMap(ev);
+        let j = i; while (j + 1 < events.length && events[j + 1].a === 'leave' && !isGlobal(events[j + 1]) && evMap(events[j + 1]) === m) j++;
+        const run = events.slice(i, j + 1), had = m.interest.forgetMany(run.map((e) => e.id));
         for (const e of run) {
           const r = e === ev ? rec : record(e);
           outerMoved[1].delete(e.id); outerMoved[2].delete(e.id); outerState.delete(e.id);
@@ -630,7 +643,7 @@ export function start(opts = {}) {
         }
         i = j; continue;
       }
-      const who = ev.id || ev.by;
+      const who = ev.id || ev.by, interest = mapOfId(who).interest; // 他所在那张图的兴趣范围（#414）
       const to = new Set(interest.audience(who)); to.add(who);
       if (ev.a === 'state') { outerState.set(who, { rec, kind }); const p = room.people.get(who); const w = p && watchList.get(who); if (w) { w.s = stateSig(p); toWatchers(rec, kind); } } // 静坐、暂离：观礼的人马上知道，名单外两层在这个发送周期一起发（#137、#116、#321）
       if (ev.a === 'move' && outerTimers.length) { outerMoved[1].add(who); outerMoved[2].add(who); }                             // 名单外两层：照各自的时间表发最新的目的地
@@ -677,7 +690,7 @@ export function start(opts = {}) {
       if (c.counted) { const n = (ipCount.get(ip) || 1) - 1; if (n > 0) ipCount.set(ip, n); else ipCount.delete(ip); }
       if (c.person && conns.get(c.person.id) === c) {
         conns.delete(c.person.id);
-        interest.stopViewing(c.person.id); // 不再观看；人还在寺里（暂离），别人照样看得到
+        mapOfP(c.person).interest.stopViewing(c.person.id); // 不再观看；人还在寺里（暂离），别人照样看得到
         metrics.count('leave.disconnect');
         broadcast(room.disconnect(c.person.id).events);
         save();
@@ -728,13 +741,13 @@ export function start(opts = {}) {
     metrics.count(r.resumed ? 'join.resumed' : 'join.new');
     if (!personIp.has(r.person.id)) { const mine = ipPeople.get(c.ip) || new Set(); personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
     if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
-    const me = r.person.id;
-    interest.place(me, room.where(me, room.now()), r.person.online); interest.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
-    const seen = interest.everyone(me), snap = room.snapshot(me, seen);
+    const me = r.person.id, I = mapOfP(r.person).interest; // 他所在那张图的兴趣范围（#414）
+    I.place(me, room.where(me, room.now()), r.person.online); I.update([me], Date.now()); // 新来的人的名单直接放进快照。只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
+    const seen = I.everyone(me), snap = room.snapshot(me, seen);
     for (const p of snap.people) { const l = seen.get(p.id); if (l) p.l = l; } // 名单外两层的人带层（#137）
     snapCount(snap.count);
-    c.crowdOff = interest.regionOf(me) !== null; // #323：在殿、讲堂里入寺的（回来的人）不带人群
-    send(c, { ...snap, cfg: toBrowser, rc: interest.counts, crowd: c.crowdOff ? null : crowdFull() }); // crowd：远处人群（#116）；rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
+    c.crowdOff = I.regionOf(me) !== null; // #323：在殿、讲堂里入寺的（回来的人）不带人群
+    send(c, { ...snap, cfg: toBrowser, rc: I.counts, crowd: c.crowdOff ? null : crowdFull() }); // crowd：远处人群（#116）；rc：每个区域里有几个人（#75） // cfg：后台改过的、画面也要用的设定（#20）
     broadcast(r.events);
     // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
     // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）
@@ -843,10 +856,10 @@ export function start(opts = {}) {
   // 一次卡住事件循环的时间只有原来的约 1 / NEAR_SLICES
   let sliceAt = 0, near = 0;
   const startNear = () => { near = setInterval(() => {
-    const viewers = [];
-    for (const [id, c] of conns) if (c.slot === sliceAt) viewers.push(id);
+    const batch = new Map(); // 地图 id -> 这一批在那张图上的观看者（#414：每张图各自重算）
+    for (const [id, c] of conns) if (c.slot === sliceAt) { const k = c.person.map; let vs = batch.get(k); if (!vs) batch.set(k, (vs = [])); vs.push(id); }
     sliceAt = (sliceAt + 1) % NEAR_SLICES;
-    if (viewers.length) refresh(viewers);
+    for (const [k, vs] of batch) refresh(maps.get(k) || M0, vs);
   }, Math.max(1, Math.round(cfg['near.everyMs'] / NEAR_SLICES))); };
   startNear();
   // flush：写出所有队列花的时间；queueMax：这一轮排最久的消息在服务器上等了多久（从排进队列到写出去，含写出本身）
@@ -863,7 +876,7 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); aoi.stop();
+    clearInterval(tick); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); for (const m of maps.values()) m.aoi.stop();
     try { store.saveNow(persist()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     try { metrics.roll(); opstats?.stopSync(); } catch (e) { console.error('[opstats]', e.message); } // 不满一分钟的也写（partial），含刚才的 bye.restart
@@ -904,18 +917,23 @@ export function start(opts = {}) {
   }
   // 兴趣范围换参数：先记下每人看得到谁（三层），停掉 worker，在主线程照新参数全部重算一次，比对之后如实发 join / leave / tier
   // （关掉的层的人马上拿掉，不留假人）；再开新的 worker（照新参数），把现在的位置和名单整份送给它
+  // 每张图各自做一次（#414）
   function applyNear() {
-    const viewers = [...conns.keys()], before = new Map(viewers.map((v) => [v, interest.everyone(v)]));
-    aoi.stop(); clearInterval(near); outerTimers.forEach(clearInterval);
-    Object.assign(nearOpts, nearOptsOf(cfg));
-    interest.configure(nearOpts);
-    reindex(); interest.update(viewers, Date.now());
-    for (const v of viewers) {
-      const b = before.get(v), a = interest.everyone(v);
-      for (const [id, l] of a) { const was = b.get(id); if (was === undefined) { const p = room.people.get(id); if (p) sendTo(v, joinRec(p, l), l ? 'join' + l : 'join'); } else if (was !== l) sendTier(v, id, l); }
-      for (const id of b.keys()) if (!a.has(id)) sendTo(v, record({ t: 'ev', a: 'leave', id }), 'leave');
+    clearInterval(near); outerTimers.forEach(clearInterval);
+    for (const m of maps.values()) {
+      const viewers = [], before = new Map();
+      for (const [v, c] of conns) if (c.person.map === m.id) { viewers.push(v); before.set(v, m.interest.everyone(v)); }
+      m.aoi.stop();
+      Object.assign(m.opts, nearOptsOf(cfg, room.maps[m.id].world));
+      m.interest.configure(m.opts);
+      reindex(m); m.interest.update(viewers, Date.now());
+      for (const v of viewers) {
+        const b = before.get(v), a = m.interest.everyone(v);
+        for (const [id, l] of a) { const was = b.get(id); if (was === undefined) { const p = room.people.get(id); if (p) sendTo(v, joinRec(p, l), l ? 'join' + l : 'join'); } else if (was !== l) sendTier(v, id, l); }
+        for (const id of b.keys()) if (!a.has(id)) sendTo(v, record({ t: 'ev', a: 'leave', id }), 'leave');
+      }
+      m.aoi.resume(); m.interest.resyncOps();
     }
-    aoi.resume(); interest.resyncOps();
     startNear(); startOuter();
   }
   // 负载历史：每个指标窗口（10 秒）记一笔，留最近 10 分钟，后台的小折线图用。整机 CPU 照 os.cpus() 的差算
