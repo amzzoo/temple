@@ -254,6 +254,36 @@ test('服务器：go 的地图 id 是客户端给的：不认得的、继承来�
   } finally { await a.close(); await app.stop(); }
 });
 
+test('Room.mapCounts：每张图在场的真实人数，加起来是全寺人数；断线的不算（#414 第 4 步）', () => {
+  let now = 9_000_000;
+  const room = new Room({ now: () => now, maps: { nalanda: buildWorld({ courts: 4 }), bamboo: BAMBOO } });
+  const a = room.join(tok('mc-a')).person, b = room.join(tok('mc-b')).person;
+  room.join(tok('mc-c'));
+  assert.deepEqual(room.mapCounts(), { nalanda: 3, bamboo: 0 });
+  b.map = 'bamboo';
+  assert.deepEqual(room.mapCounts(), { nalanda: 2, bamboo: 1 });
+  room.disconnect(a.id);
+  assert.deepEqual(room.mapCounts(), { nalanda: 1, bamboo: 1 });
+  const m = room.mapCounts(); assert.equal(m.nalanda + m.bamboo, room.presentCount());
+  assert.deepEqual(room.snapshot(b.id).mc, m, '快照带 mc');
+});
+
+test('服务器：传送以后各图人数跟着变（count 的 m），全寺人数不变；快照带 mc（#414 第 4 步）', async () => {
+  const app = await boot({ AOI_WORKER: 'off', 'COUNT_MS': '0' });
+  const port = app.server.address().port;
+  const a = client(port), b = client(port);
+  try {
+    const sa = await a.next((m) => m.t === 'snapshot'); await b.next((m) => m.t === 'snapshot');
+    assert.ok(sa.mc && Number.isInteger(sa.mc.nalanda), '快照带 mc');
+    put(app, sa.you, atGate());
+    let n = b.msgs.length;
+    a.send({ t: 'go', map: 'bamboo' });
+    await a.next((m) => m.t === 'snapshot' && m.map === 'bamboo');
+    const c = await b.next((m) => m.t === 'count' && m.m && m.m.bamboo === 1, 3000, n);
+    assert.equal(c.n, 2, '全寺人数不变'); assert.equal(c.m.nalanda, 1);
+  } finally { await Promise.all([a, b].map((x) => x.close())); await app.stop(); }
+});
+
 test('服务器：传送后断线重连、重启，都回到原来那张图（存档带地图）', async () => {
   const dir = tmp('js-travel-restart-');
   let app = await boot({ AOI_WORKER: 'off', DATA_DIR: dir });

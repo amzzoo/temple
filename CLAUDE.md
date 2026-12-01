@@ -178,6 +178,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 打扫落叶（#368，PROTOCOL 28，`shared/sweep.js`）：`WORLD.objects` 的 `leaf0…leaf5`（不是障碍）。`do{a:'sweep', n, s}`（`s` 是看到的堆数），要站在旁边、每人 2 秒一次；
   不一样回 `changed`，扫干净了回 `clean`。扫掉一堆是发给所有人的 `ev{a:'sweep', by, t0, n, spot:[n0, t0]}`；快照和 `/watch.json` 的 `leaves` 是 `{spots, cap, regrow}`，画面照 `n0 + (now − t0) / regrow`（到 cap）自己算。
 - 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
+  各图人数（#414 第 4 步，PROTOCOL 34）：`count{n, m}` 的 `m` 是每张图在场的真实人数（`{nalanda, bamboo}`，加起来是 `n`），快照和 `/watch.json` 带一样的 `mc`；照 `Room.mapCounts()`（照人数算，不照兴趣范围的区域计数）。只是有人传送、全寺人数没变也照样发，节流照 `count.ms`。山门照它显示每个区域有多少人。
 - 多地图（#414，PROTOCOL 33）：一个 Room、每人带 `p.map`（`nalanda` 默认、`bamboo` 竹林精舍）；按地图的状态在 `MapState`，服务器每张图一个兴趣范围和 worker，远处人群、区域人数 `rc`、钟声、供奉、菜园这类"发给大家"的只发给同一张图（观礼的人看默认地图的山门）；座位、人数、候补、存档照旧全寺一份。
   快照、`/watch.json` 带 `map`；没有菜园、落叶、工地的地图，快照不带 `garden` / `leaves` / `bricks`。
   传送 `go{map}`：要站在这张图往那张图的入口物件旁边（`objects` 里 `to` 是目的地的那个），每人 `GO_MS`（3 秒）一次，还要拿到山门的入寺令牌（`joinRate`），拿不到回 `no{a:'go', reason:'busy', wait}`；

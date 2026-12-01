@@ -289,6 +289,13 @@ export class Room {
     return k;
   }
   presentCount() { return this.present; }
+  // 每张图在场的真实人数（#414 第 4 步，山门显示各区人数）：照人数，不照兴趣范围的区域计数（没有人在看的图不会重建索引，那个数会停住，#429 审计第 4 点）。
+  // 加起来就是 presentCount()；最多每 count.ms 算一次（和全寺人数一起发）
+  mapCounts() {
+    const o = {}; for (const id of Object.keys(this.maps)) o[id] = 0;
+    for (const p of this.people.values()) if (p.online) o[p.map in o ? p.map : this.defaultMap]++;
+    return o;
+  }
   where(id, t = this.now()) { const p = this.people.get(id); return p ? posAt(p, t) : null; }
 
   // 名字编号：在寺中不重复
@@ -321,7 +328,7 @@ export class Room {
     const me = you != null && this.people.get(you), M = me ? this.mapOf(me) : this.map0;
     const list = [...this.people.values()].filter((p) => p.id === you || (this.mapOf(p) === M && (!visible || visible.has(p.id))));
     return {
-      t: 'snapshot', you, map: M.id, now: this.now(), count: this.presentCount(), // map：这份快照是哪一张图（#414：画面照它换地图）
+      t: 'snapshot', you, map: M.id, now: this.now(), count: this.presentCount(), mc: this.mapCounts(), // map：这份快照是哪一张图（#414：画面照它换地图）；mc：每张图在场的人数（第 4 步）
       people: list.map((p) => this.pub(p)),
       ...M.pub(this.now()), // 供奉，和这张图有的菜园、落叶、砖
     };

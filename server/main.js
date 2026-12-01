@@ -355,13 +355,14 @@ export function start(opts = {}) {
   // 每秒 23 万条、占下行七成；同一个合并周期里只有最后一条有用）。来不及发的，到时间发最新的，人数最多晚 count.ms
   // countStale：有人从快照拿到的人数和上一次广播的不一样（节流的那一段里进来的人）。这时就算人数又回到上一次广播的值，
   // 也要再发一次，不然他会一直看到快照里的那个数字（#258 Codex：1 → 2 → 1，中间进来的人一直显示 2）
-  let lastCount = -1, lastCountAt = 0, countTimer = null, countStale = false;
+  let lastCount = -1, lastCountAt = 0, countTimer = null, countStale = false, lastMc = '';
   function sendCount() {
     if (countTimer) return; // 已经排好了，到时候发最新的
     const wait = lastCountAt + cfg['count.ms'] - Date.now();
     if (wait > 0) { countTimer = setTimeout(() => { countTimer = null; sendCount(); }, wait); return; }
-    const n = room.presentCount(); if (n === lastCount && !countStale) return;
-    lastCount = n; lastCountAt = Date.now(); countStale = false; toAll(record({ t: 'count', n }), 'count');
+    // m：每张图在场的人数（#414 第 4 步）；全寺人数没变、只是有人传送，各图人数变了也照样发
+    const n = room.presentCount(), m = room.mapCounts(), ms = JSON.stringify(m); if (n === lastCount && ms === lastMc && !countStale) return;
+    lastCount = n; lastMc = ms; lastCountAt = Date.now(); countStale = false; toAll(record({ t: 'count', n, m }), 'count');
   }
   const snapCount = (n) => { if (n !== lastCount) { countStale = true; sendCount(); } }; // 送了快照以后叫：快照里的人数比广播的新
 
@@ -587,7 +588,7 @@ export function start(opts = {}) {
   function buildShared0() {
     const t = room.now(), at = Date.now(), S0 = room.map0; // 共享画面也是默认地图的山门（V1，#414）
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
-    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), seats: room.seats, free: freeSeats(), wait: wl.size,
+    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), mc: room.mapCounts(), seats: room.seats, free: freeSeats(), wait: wl.size,
       rc: M0.interest.counts, crowd: crowdFull(M0), ...S0.pub(t), map: S0.id, cfg: toBrowser, // map：看的是哪一张图（#414）
       live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
@@ -774,6 +775,7 @@ export function start(opts = {}) {
     if (watchList.delete(id)) toWatchers(lv, 'leave');
     enterMap(c);
     sendRegionCounts(from); sendRegionCounts(mapOfP(c.person));
+    sendCount(); // 各图人数变了（全寺人数不变）
     save();
   }
   // 这个 IP 已经占满了人（含暂离），又不是回来的人：busy。排队时查一次，轮到他时再查一次（排队期间可能有人先进来了）

@@ -1,9 +1,9 @@
 {
-  "protocol": 33,
-  "why": "setWorld({map:'bamboo'}) 让浏览器换成竹林的地图；PROTOCOL 33 的协议不变",
+  "protocol": 34,
+  "why": "PROTOCOL 34",
   "files": {
-    "shared/rules.js": "e4bff91239e1e82409077c1fe81bfe50c3d3de93683893448ec2871cfad46314",
-    "shared/room.js": "d6aab5b8973bb3d3c6eeb9058e27f81c2ef83ce1f5dec7ad6275509bec680f20",
+    "shared/rules.js": "c275d14e556f3e61a10144476819c761aa06a710f846e8b8148b3980a1fe43db",
+    "shared/room.js": "2443fac787450db3ad71fedd0790c1360ad5fa4197e5a6d2a15270cccd3a8ad8",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "1cfb650b1ab73ae3bfbbcb33cfbc8c8c1e376b437d5d5c10a2319bad5071df33",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
