@@ -606,7 +606,7 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         add_header Cache-Control "no-cache";
         #js-headers#
         location ~ \.gz$ { return 404; }
-        try_files $uri @node;
+        try_files $uri $uri/index.html @node; # 首页 / 也照静态发布给（只写 $uri 的话目录不算档，/ 会掉到 Node、拿到没改写的 index.html）
     }
     location @node {
         proxy_pass http://127.0.0.1:3000;

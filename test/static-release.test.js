@@ -155,7 +155,7 @@ test('#329 Nginx：每个静态 location 带和 Node 一样的安全标头，HTT
     assert.match(b['^~ /r/'], /try_files \$uri @strip;/);
     assert.match(b['/'], /root \/opt\/jingshan\/current\/static\/live;/);
     assert.match(b['/'], /Cache-Control "no-cache";/);
-    assert.match(b['/'], /try_files \$uri @node;/);
+    assert.match(b['/'], /try_files \$uri \$uri\/index\.html @node;/, '首页 / 也照静态发布给，不掉到 Node');
     // 动态的照旧给 Node：/ws、/watch.json、/watch/lease 不动；/health 不对外
     for (const loc of ['= /ws', '= /watch.json', '= /watch/lease']) assert.match(b[loc], /proxy_pass http:\/\/(?:127\.0\.0\.1:3000|jingshan_watch);/, loc);
     assert.match(b['= /health'], /return 404;/);
