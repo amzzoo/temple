@@ -24,7 +24,7 @@ export const COURTS = 4;      // 院落数的默认值（后台设定 courts）
 const WALL = 0.4;             // 墙的半宽（含人物半径的余量）
 export const HALL = { x0: -21, x1: 21, z0: -74, z1: -46, door: 12 };
 export const AVENUE = 8;      // 大道的半宽
-export const COURT = { w: 24, d: 26, gap: 6, door: 6, lecture: 8, lectureDoor: 5, x0: 10 }; // x0：院落离中轴最近的那面墙
+export const COURT = { w: 24, d: 26, gap: 5, door: 6, lecture: 8, lectureDoor: 5, x0: 28 }; // x0：院落离中轴最近的那面墙
 const ASSEMBLY = { hw: 28, d: 40 };
 
 // 一面直墙（x 或 z 固定），中间可以留一个门：gaps = [[from, to], ...]
@@ -57,7 +57,7 @@ export function buildWorld({ courts = COURTS } = {}) {
   blocks.lampstand = box(-7, H.z1 + 6, 1.7, 0.7);
 
   // 院落：西、东、西、东……；第 r 排的北墙在 zTop + r × (d + gap)
-  const C = COURT, rows = Math.ceil(courts / 2), zTop = H.z1 + 12;
+  const C = COURT, rows = Math.ceil(courts / 2), zTop = H.z1 - 2; // 第一排北墙（#73 第 1 步：三排中心 z −35 / −4 / 27，照那烂陀原型）
   for (let i = 0; i < courts; i++) {
     const side = i % 2 === 0 ? -1 : 1, row = Math.floor(i / 2);
     const z0 = zTop + row * (C.d + C.gap), z1 = z0 + C.d, zc = (z0 + z1) / 2;
