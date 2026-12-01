@@ -147,7 +147,8 @@ test('#329 Nginx：每个静态 location 带和 Node 一样的安全标头，HTT
       for (const [ext, type] of Object.entries(TYPES)) {
         const [mime, cs] = type.split('; charset=');
         assert.match(s, new RegExp(`^\\s*${mime.replace(/[+.]/g, '\\$&')} ${ext.slice(1)};$`, 'm'), `${loc} 的 ${ext}`);
-        if (cs) assert.match(s, new RegExp(`charset_types [^;]*\\b${mime.replace('/', '\\/')}\\b`), `${ext} 带 charset`);
+        // text/html 本来就在 Nginx charset_types 的预设里（再写一次会警告 duplicate MIME type，#365），其他要明写
+        if (cs && mime !== 'text/html') assert.match(s, new RegExp(`charset_types [^;]*\\b${mime.replace('/', '\\/')}\\b`), `${ext} 带 charset`);
       }
     }
     assert.match(b['^~ /r/'], /root \/opt\/jingshan\/static;/);
@@ -156,6 +157,7 @@ test('#329 Nginx：每个静态 location 带和 Node 一样的安全标头，HTT
     assert.match(b['/'], /root \/opt\/jingshan\/current\/static\/live;/);
     assert.match(b['/'], /Cache-Control "no-cache";/);
     assert.match(b['/'], /try_files \$uri \$uri\/index\.html @node;/, '首页 / 也照静态发布给，不掉到 Node');
+    assert.match(setup, /grep -qF "\/r\/\$static_prefix\/" <<<"\$smoke_home"/, '安装时就核对首页 / 指到这一版的前缀（#365）');
     // 动态的照旧给 Node：/ws、/watch.json、/watch/lease 不动；/health 不对外
     for (const loc of ['= /ws', '= /watch.json', '= /watch/lease']) assert.match(b[loc], /proxy_pass http:\/\/(?:127\.0\.0\.1:3000|jingshan_watch);/, loc);
     assert.match(b['= /health'], /return 404;/);
