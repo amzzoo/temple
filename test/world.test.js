@@ -30,7 +30,8 @@ test('院落数 0–9：区域 = 大殿 + 每座院落一间讲堂；西、东�
       assert.ok(d.w > 2, `${courts} 座：${k} 的门够宽`);
     }
     for (const [k, poly] of Object.entries(w.blocks)) { assert.ok(poly.length >= 3, k); const b = bounds(poly); assert.ok(b.x0 >= site.x0 - 0.5 && b.x1 <= site.x1 + 0.5 && b.z0 >= site.z0 - 0.5 && b.z1 <= site.z1 + 0.5, `${courts} 座：${k} 在寺里`); }
-    for (const k of Object.keys(w.objects)) assert.ok(w.blocks[k], `${courts} 座：物件 ${k} 有占地`);
+    // 落叶（#368 leaf0…）只是地上的一处、不是障碍，没有占地（不挡路，test/sweep.test.js 查）；其他物件都有占地
+    for (const k of Object.keys(w.objects)) assert.ok(w.blocks[k] || /^leaf\d+$/.test(k), `${courts} 座：物件 ${k} 有占地`);
     // 院落越多，寺越长（大道跟着变长）
     if (courts > 2) assert.ok(site.z1 > bounds(buildWorld({ courts: courts - 2 }).walk).z1, `${courts} 座：比 ${courts - 2} 座长`);
   }
