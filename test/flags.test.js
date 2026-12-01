@@ -4,11 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { semiSpaceMB, v8Flags } from '../server/flags.js';
 import { SETTINGS } from '../shared/settings.js';
-import { fileURLToPath } from 'node:url';
 
-const FLAGS = fileURLToPath(new URL('../server/flags.js', import.meta.url));
+const FLAGS = fileURLToPath(new URL('../server/flags.js', import.meta.url)); // 不用 .pathname（Windows 上是 /C:/…）
 const run = (env, settings) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-flags-'));
   if (settings !== undefined) fs.writeFileSync(path.join(dir, 'settings.json'), typeof settings === 'string' ? settings : JSON.stringify(settings));

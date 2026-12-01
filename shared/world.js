@@ -13,6 +13,9 @@
 //
 // blocks：走不进去的地方（已经含人物半径的余量），画面在每个障碍的占地上画东西（scene3d/temple.js）。
 // regions：殿和讲堂的范围和门（#75 区域化用）：{ poly, door: { x, z, w, nx, nz } }，(nx, nz) 是门朝外的方向。
+import { GARDEN } from './garden.js';
+import { SWEEP } from './sweep.js';
+
 export const box = (x, z, hx, hz) => [[x - hx, z - hz], [x + hx, z - hz], [x + hx, z + hz], [x - hx, z + hz]];
 export const ring = (x, z, rx, rz, n) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [+(x + Math.cos(a) * rx).toFixed(2), +(z + Math.sin(a) * rz).toFixed(2)]; });
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -88,6 +91,22 @@ export function buildWorld({ courts = COURTS } = {}) {
   const A = ASSEMBLY, zA = zRail + 2;
   blocks.dais = box(0, zA + 2.5, 4, 1.8);
   blocks.bodhi = ring(-8, zA + 2.5, 1.0, 1.0, 8);           // 菩提树的树干和树下的小石栏
+  // 公共菜园（#366）：说法场东边的空地（x 28..40，不进说法场），两排菜畦、中间走道，北头一口水缸。
+  // 布局是 ChatGPT 在 #366 用这几个函数实际跑过的（courts 0..12 都从山门走得到、点对点都有路）
+  const zG = zA + 5;
+  for (let i = 0; i < GARDEN.plots; i++) {
+    const x = i % 2 ? 36.2 : 31.8, z = zG + 7 + 6 * (i >> 1);
+    objects[`plot${i}`] = { x, z, reach: 2.6 };
+    blocks[`plot${i}`] = box(x, z, 1.25, 2.1);
+  }
+  objects.well = { x: 34, z: zG + 1.5, reach: 2.2 };          // 水井（#369）：菜园南头，到水缸约 28 米
+  blocks.well = ring(34, zG + 1.5, 0.9, 0.9, 10);
+  objects.tank = { x: 34, z: zG + 30, reach: 2.2 };
+  blocks.tank = ring(34, zG + 30, 0.8, 0.8, 10);
+  // 打扫落叶（#368）：几处固定的落叶，都在本来就走得到的地上（不是障碍，不改能不能走）：
+  // 菩提树西边、南边，大殿门前两边，钟楼和佛塔的南边。院落数不管多少都是这 6 处
+  [[-11.5, zA + 2.5], [-8, zA + 6], [-4.5, H.z1 + 5], [4.5, H.z1 + 5], [-12, zBell + 4.5], [12, zBell + 4.5]].slice(0, SWEEP.spots)
+    .forEach(([x, z], i) => { objects[`leaf${i}`] = { x, z, reach: 2.2 }; });
   const zS = zA + A.d + 6;                                   // 寺的南边界（山门）
   blocks.gateL = box(-3, zS - 0.6, 0.45, 0.45);
   blocks.gateR = box(3, zS - 0.6, 0.45, 0.45);

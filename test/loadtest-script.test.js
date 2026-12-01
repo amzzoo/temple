@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url'; // 不用 .pathname：Windows 上是 /C:/…，spawn 找不到目录（ENOENT），测试失败又没关掉服务器，整个 npm test 卡住
 import { WebSocketServer } from 'ws';
 import { PROTOCOL } from '../shared/rules.js';
 import { record, concat } from '../shared/wire.js';
-import { fileURLToPath } from 'node:url';
 
 // scripts/loadtest.js 自己的统计（#176 ChatGPT）：观礼的连线被服务器直接断开（没有 bye），要算意外断线、数据不完整。
 // 假的服务器：一般的 hello 回 bye:full（寺里满了）；观礼的 hello 回观礼快照，过一下就直接断开

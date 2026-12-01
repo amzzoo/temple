@@ -253,7 +253,7 @@ export function start(opts = {}) {
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
   // 运营统计的事件键（#282）：动作 / 走路成功是 do.<动作>，被拒是 no.<动作>.<原因>。动作名照动作表、原因照固定的几种，不会因为乱送的消息多出新的键
-  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate', 'taken']);
+  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate', 'taken', 'changed', 'growing', 'dry', 'empty', 'clean']);
   const countKey = (a, reply) => { const no = reply.find((x) => x.t === 'no'); return no ? `no.${a}.${REASONS.has(no.reason) ? no.reason : 'other'}` : `do.${a}`; };
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
   // 各个表有多大（#72 访客流动、#152）：要跟着"现在的人数"走，不能跟着"来过的总人数"一直长
@@ -267,7 +267,7 @@ export function start(opts = {}) {
   // 换层时补发他最新的目的地：名单外的位置照各自的时间表才送，换层的人那一份可能还没送到（#141 Codex P2），不补的话画面会停在旧位置
   const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, record(room.moveEv(p)), 'move'); if (!l) catchState(v, id); };
   const catchState = (v, id) => { const s = outerState.get(id); if (s) sendTo(v, s.rec, s.kind); }; // #321：远处搬到近处时，这个发送周期还没发的状态先补
-  const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ACTIONS[ev.a]?.kind === 'offering';
+  const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ev.a === 'garden' || ev.a === 'sweep' || ACTIONS[ev.a]?.kind === 'offering'; // 菜园（#366）、落叶（#368）：大家看到同一个样子
   // 同一次重算里，所有人的位置都按同一个时刻算
   const reindex = () => { const t0 = performance.now(); reindex0(); metrics.time('reindex', performance.now() - t0); }; // 照此刻的位置重建主线程的格子索引（#282 第二步计时）
   function reindex0() { const t = room.now(), m = new Map(); for (const id of room.people.keys()) m.set(id, room.where(id, t)); interest.index(m, (id) => room.people.get(id)?.online); crowdSubs(); } // 区域人数只算在线的（和 count 一样）
@@ -556,7 +556,7 @@ export function start(opts = {}) {
     const t = room.now(), at = Date.now();
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
     const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), seats: room.seats, free: freeSeats(), wait: wl.size,
-      rc: interest.counts, crowd: crowdFull(), offerings: room.offerings, cfg: toBrowser,
+      rc: interest.counts, crowd: crowdFull(), offerings: room.offerings, garden: room.garden.pub(t), leaves: room.leaves.pub(), cfg: toBrowser,
       live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
     shared = { json, gz, etag: `"w${sharedSeq}-${t}"`, at };
@@ -810,7 +810,7 @@ export function start(opts = {}) {
     const id = c.person.id;
     if (m.t === 'do') {
       const r = room.act(id, m.a, m);
-      metrics.count(countKey(room.actions[m.a] ? m.a : 'other', r.reply));
+      metrics.count(countKey(room.actions[m.a] || m.a === 'garden' || m.a === 'water' || m.a === 'sweep' ? m.a : 'other', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
       if (r.events.length) save();
