@@ -14,14 +14,9 @@ aws_() { "$AWS" ec2 "$@" --region "$R" --output text; }
 state() { aws_ describe-instances --instance-ids "$ID" --query 'Reservations[0].Instances[0].State.Name'; }
 # 两个孟买 runner 有几个在跑（GitHub 看到的；机器关着时是 offline、0 个）
 busy() { gh api "repos/$REPO/actions/runners" --jq '[.runners[] | select(.name | startswith("mumbai-")) | select(.busy)] | length'; }
-# 在排、要 temple-test 的测试 job 有几个（只看最近 30 个还没跑完的 run）
-queued() {
-  local n=0 id
-  for id in $(gh api "repos/$REPO/actions/runs?status=queued&per_page=30" --jq '.workflow_runs[].id') $(gh api "repos/$REPO/actions/runs?status=in_progress&per_page=30" --jq '.workflow_runs[].id'); do
-    n=$((n + $(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select(.status == "queued" and (.labels | index("temple-test")))] | length')))
-  done
-  echo "$n"
-}
+# 在排的测试有几个：「Test and deploy」的第一个 job 就是测试，run 还是 queued 就表示测试在等 runner（#408 审计：一次 API 就够，
+# 原来每个 run 各问一次，最坏每分钟 60 多次，而这台机器上所有会话共用同一个 gh 的额度）
+queued() { gh api "repos/$REPO/actions/runs?status=queued&per_page=100" --jq '[.workflow_runs[] | select(.name == "Test and deploy")] | length'; }
 now() { date +%s; }
 log() { echo "$(date -u +%H:%M:%S) $*"; }
 case "${1:-status}" in
@@ -37,7 +32,8 @@ case "${1:-status}" in
     if [ "$s" = running ] && [ "$q" = 0 ] && [ "$b" = 0 ]; then
       last=$(cat "$STATE" 2>/dev/null || echo 0); [ "$last" -gt 0 ] || { now > "$STATE"; last=$(now); }
       idle=$(( ($(now) - last) / 60 ))
-      if [ "$idle" -ge "$IDLE_MIN" ]; then aws_ stop-instances --instance-ids "$ID" > /dev/null; log "闲了 $idle 分钟 → 关机"; rm -f "$STATE"; exit 0; fi
+      # 关之前再问一次在跑的（#408 审计）：判断到关机之间要是刚好有 job 分到孟买 runner，就不关
+      if [ "$idle" -ge "$IDLE_MIN" ] && [ "$(busy)" = 0 ]; then aws_ stop-instances --instance-ids "$ID" > /dev/null; log "闲了 $idle 分钟 → 关机"; rm -f "$STATE"; exit 0; fi
       log "机器开着、闲了 $idle / $IDLE_MIN 分钟"
     else log "机器 $s；在排 $q 个；孟买 runner 在跑 $b 个"; fi ;;
   loop) while true; do "$0" auto || true; sleep 60; done ;;
