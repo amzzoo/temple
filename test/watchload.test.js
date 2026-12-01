@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url'; // 不用 .pathname：Windows 上是 /C:/…，spawn 找不到目录（ENOENT），测试失败又没关掉服务器，整个 npm test 卡住
 import { start } from '../server/main.js';
 
 const run = (argv) => new Promise((res) => {
-  const p = spawn(process.execPath, ['scripts/watchload.js', ...argv], { cwd: new URL('..', import.meta.url).pathname });
+  const p = spawn(process.execPath, ['scripts/watchload.js', ...argv], { cwd: fileURLToPath(new URL('..', import.meta.url)) });
   let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
   p.on('exit', (code) => res({ code, out }));
 });
