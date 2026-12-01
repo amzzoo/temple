@@ -60,7 +60,8 @@ test('#329 首页的相对网址都改成 /r/<P>/…，指到的档都在；表�
   try {
     const { prefix } = buildStatic(ROOT, out);
     const src = read('public/index.html'), html = fs.readFileSync(path.join(out, 'live/index.html'), 'utf8');
-    const refs = (h) => [...h.matchAll(/\s(?:href|src)=["']([^"']*)["']/g)].map((m) => m[1]);
+    // 只看相对网址：带协议的外部链接（例如论坛 https://jingshan.discourse.group/，#313）、锚点照原样，不改写、不在静态档里
+    const refs = (h) => [...h.matchAll(/\s(?:href|src)=["']([^"']*)["']/g)].map((m) => m[1]).filter((u) => !/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(u) && !(u.startsWith('/') && !u.startsWith('/r/')));
     assert.ok(refs(src).length >= 17, '现在 index.html 有 17 处以上的相对网址');
     assert.equal(refs(html).length, refs(src).length);
     for (const u of refs(html)) {
