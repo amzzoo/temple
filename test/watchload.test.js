@@ -5,9 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { start } from '../server/main.js';
+import { fileURLToPath } from 'node:url';
 
 const run = (argv) => new Promise((res) => {
-  const p = spawn(process.execPath, ['scripts/watchload.js', ...argv], { cwd: new URL('..', import.meta.url).pathname });
+  const p = spawn(process.execPath, ['scripts/watchload.js', ...argv], { cwd: fileURLToPath(new URL('..', import.meta.url)) });
   let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
   p.on('exit', (code) => res({ code, out }));
 });

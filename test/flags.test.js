@@ -6,8 +6,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { semiSpaceMB, v8Flags } from '../server/flags.js';
 import { SETTINGS } from '../shared/settings.js';
+import { fileURLToPath } from 'node:url';
 
-const FLAGS = new URL('../server/flags.js', import.meta.url).pathname;
+const FLAGS = fileURLToPath(new URL('../server/flags.js', import.meta.url));
 const run = (env, settings) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-flags-'));
   if (settings !== undefined) fs.writeFileSync(path.join(dir, 'settings.json'), typeof settings === 'string' ? settings : JSON.stringify(settings));

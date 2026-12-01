@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { PROTOCOL } from '../shared/rules.js';
 import { record, concat } from '../shared/wire.js';
+import { fileURLToPath } from 'node:url';
 
 // scripts/loadtest.js 自己的统计（#176 ChatGPT）：观礼的连线被服务器直接断开（没有 bye），要算意外断线、数据不完整。
 // 假的服务器：一般的 hello 回 bye:full（寺里满了）；观礼的 hello 回观礼快照，过一下就直接断开
@@ -25,7 +26,7 @@ test('压测程序：观礼的连线意外断开算意外断线，数据不完�
   }));
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
-  const p = spawn(process.execPath, ['scripts/loadtest.js', '--url', `ws://127.0.0.1:${port}/ws`, '--n', '1', '--minutes', '0.1', '--scenario', 'churn', '--stay', '30', '--gap', '0', '--report', '2'], { cwd: new URL('..', import.meta.url).pathname });
+  const p = spawn(process.execPath, ['scripts/loadtest.js', '--url', `ws://127.0.0.1:${port}/ws`, '--n', '1', '--minutes', '0.1', '--scenario', 'churn', '--stay', '30', '--gap', '0', '--report', '2'], { cwd: fileURLToPath(new URL('..', import.meta.url)) });
   let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
   const code = await new Promise((r) => p.on('exit', r));
   wss.close(); srv.close();
@@ -66,7 +67,7 @@ test('压测程序：观礼后入寺的人断线重连，送一般的 hello、�
   }));
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
-  const p = spawn(process.execPath, ['scripts/loadtest.js', '--url', `ws://127.0.0.1:${port}/ws`, '--n', '1', '--minutes', '0.1', '--scenario', 'churn', '--stay', '1', '--gap', '0', '--rejoin', '1', '--rejoin-after', '0.2-0.3', '--report', '2'], { cwd: new URL('..', import.meta.url).pathname });
+  const p = spawn(process.execPath, ['scripts/loadtest.js', '--url', `ws://127.0.0.1:${port}/ws`, '--n', '1', '--minutes', '0.1', '--scenario', 'churn', '--stay', '1', '--gap', '0', '--rejoin', '1', '--rejoin-after', '0.2-0.3', '--report', '2'], { cwd: fileURLToPath(new URL('..', import.meta.url)) });
   let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
   await new Promise((r) => p.on('exit', r));
   wss.close(); srv.close();

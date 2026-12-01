@@ -1,3 +1,4 @@
+import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 // 部署脚本的故障注入（#342 ChatGPT 审计）：照原样跑 deploy/jingshan-deploy.sh，只把 /opt/jingshan 换成临时目录，
 // sudo / systemctl / curl / npm 换成模拟的（照一个状态档模拟「服务在跑哪一版」）。要 bash、flock、python3、GNU 工具：Linux CI 上跑，缺了就跳过
 import { test } from 'node:test';

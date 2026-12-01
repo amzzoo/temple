@@ -1,3 +1,4 @@
+import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 // #374：同步 token 不上命令行。同一台机器上别的帐户（测试帐户 ghtest）读得到每个进程的命令行（/proc/<pid>/cmdline、ps）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

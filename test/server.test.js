@@ -552,10 +552,12 @@ test('节流的那一段里进来的人：人数又回到上一次广播的值�
   await sleep(1100); // 前面的测试刚发过人数：等过一个 count.ms
   const a = client(); await a.next((m) => m.t === 'snapshot');
   await sleep(1100);
-  const b = client(); await b.next((m) => m.t === 'snapshot');
+  const b = client(); const sb = await b.next((m) => m.t === 'snapshot');
   await a.next((m) => m.t === 'count' && m.n === app.room.presentCount()); // b 进来：马上广播（上一次已经过了 count.ms）
   const c = client(); const sc = await c.next((m) => m.t === 'snapshot'); // 节流中：c 从快照拿到新的人数
-  b.ws.close(); await b.closed; // 人数回到上一次广播的值
+  // 人数回到上一次广播的值；客户端的 close 可能比服务器处理断线先到（Windows 上常见），等服务器真的把 b 当成不在
+  b.ws.close(); await b.closed;
+  for (const t = Date.now(); app.room.people.get(sb.you)?.online;) { if (Date.now() - t > 3000) throw new Error('服务器 3 秒还没处理 b 断线'); await sleep(20); }
   const want = app.room.presentCount();
   assert.notEqual(sc.count, want);
   const got = await c.next((m) => m.t === 'count' && m.n === want, 2500);
