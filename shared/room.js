@@ -212,6 +212,7 @@ export class Room {
     const o = { id: p.id, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, away: p.away || !p.online, x: r2(c.x), z: r2(c.z), dx: p.dx, dz: p.dz };
     const act = withAct && this.actOf(p);
     if (act) o.act = act;
+    if (p.carry) o.w = p.carry; // 挑着水（#369）：没挑的人不写，紧凑的 join 记录照旧
     return o;
   }
   // 进行中的动作：{a, t0, to?}（t0 是服务器时间）；动画已经结束、或之后走动了，就没有
@@ -301,6 +302,7 @@ export class Room {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [] };
     p.online = false; p.leftAt = this.now(); this.present--;
+    p.carry = 0; // 挑着的水（#369）：断线就倒回井里，不会凭空进缸
     return { events: [this.stateEv(p)] };
   }
 
@@ -328,7 +330,7 @@ export class Room {
     return { events: [{ t: 'ev', a: 'leave', id }] };
   }
 
-  stateEv(p) { return { t: 'ev', a: 'state', id: p.id, sitting: p.sitting, away: p.away || !p.online }; }
+  stateEv(p) { const e = { t: 'ev', a: 'state', id: p.id, sitting: p.sitting, away: p.away || !p.online }; if (p.carry) e.w = p.carry; return e; } // w：挑着几份水（#369，没挑就不写）
 
   // 只有状态真的变了才广播（防止"出定"广播风暴）
   // 要坐下（sitting: true）一定回请求者一条（#344，有界：一个请求一条）：ok{a:'state', sitting} 坐下了；no{a:'state', reason:'taken'} 蒲团已经有人
@@ -384,6 +386,7 @@ export class Room {
   // ---------- 动作 ----------
   act(id, a, arg = {}) {
     if (a === 'garden') return this.work(id, arg);
+    if (a === 'water') return this.haul(id);
     const p = this.people.get(id);
     const r = Object.prototype.hasOwnProperty.call(this.actions, a) ? this.actions[a] : null;
     if (!p || !p.online || !r) return { events: [], reply: [] };
@@ -460,6 +463,35 @@ export class Room {
     p.last[a] = t;
     const ev = { t: 'ev', a, by: id, t0: t, n, step: r.step, plot: r.plot, tank: this.garden.tank };
     return this.halt(p, t) ? { events: [this.moveEv(p), ev], reply: [] } : { events: [ev], reply: [] }; // 先停下来，再弯腰
+  }
+
+  // 挑水（#369）：do{a:'water'}，做什么看站在哪里：
+  //   井边、没挑着 → 打两桶（p.carry = GARDEN.carry）；井边、挑着 → 倒回井里（不想挑了）；
+  //   缸边、挑着 → 倒进缸里（满了回 full、照样挑着；缸只剩一份就倒一份、另一份照样挑着）；缸边、没挑着 → empty；都不在 → far。
+  // 挑着的状态跟着 ev:state 走（w），只有看得到他的人收到；缸里的水变了是 ev:garden（pour）发给所有人（倒水的次数有缸的上限管着）。
+  // 断线、离寺、重启都不留着（不存档）：水回到井里，缸里不会凭空多
+  haul(id) {
+    const p = this.people.get(id);
+    if (!p || !p.online) return { events: [], reply: [] };
+    const t = this.now(), a = 'water';
+    const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
+    const wait = GARDEN.cooldown - TOLERANCE_MS - (t - (p.last[a] || 0));
+    if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
+    const at = posAt(p, t), well = nearObject('well', at), tank = nearObject('tank', at);
+    const events = [];
+    if (well) {
+      p.carry = p.carry ? 0 : GARDEN.carry;
+    } else if (tank) {
+      if (!p.carry) return no('empty');
+      const k = this.garden.fill(p.carry);
+      if (!k) return no('full');
+      p.carry -= k;
+      events.push({ t: 'ev', a: 'garden', by: id, t0: t, step: 'pour', tank: this.garden.tank });
+    } else return no('far');
+    p.last[a] = t;
+    if (this.halt(p, t)) events.unshift(this.moveEv(p)); // 先停下来
+    events.unshift(this.stateEv(p));
+    return { events, reply: [] };
   }
 
   // ---------- 定时：每秒调用一次 ----------
