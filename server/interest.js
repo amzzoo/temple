@@ -473,7 +473,10 @@ export class Interest {
       }
       if (G) {
         let s = G.get(v); if (!s) G.set(v, (s = [0, 0, 0]));
-        if (e0 >= 0) s[0] = e0;
+        // 近处这次照原来的程序跳过（范围里没人动）：名单和上次真的算的一样。上次的记号有效（真的算过、顺序稳定）就往前推到这一批。
+        // 不推的话，大家坐定之后近处一直走这条路，记号停在很早以前，后来走进殿的人让整群跳过永远不成立，远处两层照样到期重算
+        // （#320 第四十二次整机、本机 1,000 人 idle：w.update 13.7 → 3.4 毫秒/秒）
+        if (e0 >= 0) s[0] = e0; else if (skip && s[0] > 0) s[0] = this.tick;
         if (this.far > 0) { const t = this.tick; s[1] = this.due[1].get(v) !== d1 ? t : changed ? 0 : s[1]; s[2] = this.due[2].get(v) !== d2 ? t : changed ? 0 : s[2]; }
       }
     }

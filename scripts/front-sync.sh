@@ -6,10 +6,15 @@
 # 只跑 git 和 GitHub API，不执行公开仓库的程序。需要 GH_TOKEN（两个仓库的 contents、pull requests 写入）
 set -euo pipefail
 FRONT=amzzoo/temple-front PRIV=amzzoo/temple
-api(){ curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
-url(){ echo "https://x-access-token:$GH_TOKEN@github.com/$1.git"; }
+# token 不上命令行（#374）：同一台机器上别的帐户读得到每个进程的命令行（/proc/<pid>/cmdline）。
+# curl：Authorization 标头从 --config 的档案描述符读（printf 是 shell 内建，不另开进程）；有的请求的 body 走标准输入，所以不用 -H @-
+# git：网址不带 token，改用只从环境变量读的 credential helper（单引号里命令行上只有字面的 $GH_TOKEN）；第一个空的 helper 清掉机器上别的
+export GH_TOKEN
+api(){ curl -fsS -K <(printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN") -H "Accept: application/vnd.github+json" "$@"; }
+url(){ echo "https://github.com/$1.git"; }
+g(){ git -c credential.helper= -c 'credential.helper=!f(){ test "$1" = get || return 0; echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' "$@"; }
 # 带 token 的网址只放在每个指令自己的参数里，不写进 .git/config（自托管是常驻的机器，#307 Codex）；origin 不用、不改
-priv(){ git fetch -q "$(url $PRIV)" "+refs/heads/main:refs/remotes/origin/main" "$@"; }
+priv(){ g fetch -q "$(url $PRIV)" "+refs/heads/main:refs/remotes/origin/main" "$@"; }
 openpr(){ # 仓库 分支 标题 内容：已经开着就只更新内容
   local n; n=$(api "https://api.github.com/repos/$1/pulls?state=open&head=${1%%/*}:$2" | jq -r '.[0].number // empty')
   if [ -n "$n" ]; then jq -n --arg b "$4" '{body:$b}' | api -X PATCH "https://api.github.com/repos/$1/pulls/$n" -d @- > /dev/null; echo "更新 $1#$n"
@@ -28,7 +33,7 @@ git config user.name "front-sync" && git config user.email "front-sync@users.nor
 
 case "${1:-}" in
 pull)
-  git fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
+  g fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
   priv
   last=$(git log origin/main -1 --grep='^Front-Sync: ' --format=%B | sed -n 's/^Front-Sync: //p' | tail -1)
   [ "$F" = "$last" ] && { echo "已经同步到 ${F:0:7}"; exit 0; }
@@ -36,7 +41,7 @@ pull)
   # 开着的同步 PR 已经是这个 SHA（等 CI、失败或要人看）就不重推，免得重复跑 CI（#309 Codex）。
   # 只看开着的 PR：分支推上去了、开 PR 失败的，下一次照样重推、重开 PR
   pend=$(api "https://api.github.com/repos/$PRIV/pulls?state=open&head=amzzoo:front-sync" | jq -r '.[0].head.sha // empty')
-  if [ -n "$pend" ] && git fetch -q "$(url $PRIV)" "$pend" && git log -1 --format=%B FETCH_HEAD | grep -qx "Front-Sync: $F"; then echo "同步 PR 已经是 ${F:0:7}，不重推"; exit 0; fi
+  if [ -n "$pend" ] && g fetch -q "$(url $PRIV)" "$pend" && git log -1 --format=%B FETCH_HEAD | grep -qx "Front-Sync: $F"; then echo "同步 PR 已经是 ${F:0:7}，不重推"; exit 0; fi
   git checkout -q -B front-sync origin/main
   git rm -rq public && git checkout -q "$F" -- public
   del=$(git diff --cached --no-renames --name-only --diff-filter=D origin/main | tr '\n' ' ') # 改名也算删掉原来的网址（#307 Codex）
@@ -45,7 +50,7 @@ pull)
   git commit -qm "前端同步：temple-front ${F:0:7}（#301）
 
 Front-Sync: $F"
-  git push -qf "$(url $PRIV)" front-sync
+  g push -qf "$(url $PRIV)" front-sync
   openpr $PRIV front-sync "【前端同步】temple-front ${F:0:7}" "#301 自动同步：temple-front main \`$F\` 的 \`public/\`（上次 \`${last:-（第一次）}\`）。
 
 - 改动：$stat
@@ -54,7 +59,7 @@ Front-Sync: $F"
 - CI 成功、没有删档才自动合并（\`scripts/front-sync.sh merge\`）；有删档的留给人看。";;
 push)
   priv && M=$(git rev-parse origin/main)
-  git fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
+  g fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
   git diff --quiet "$F" "$M" -- shared && { echo "shared/ 一样"; exit 0; }
   # 只更新公开仓库已经有的档案（维护者确认公开的那一份，#307 Codex）；私有这边多了或少了档案就整批停下，留给人审
   pub=$(git ls-tree -r --name-only "$F" -- shared) mine=$(git ls-tree -r --name-only "$M" -- shared)
@@ -72,7 +77,7 @@ Private-Sync: $M"
   # clone 之后、推之前，公开 main 都要还是核对过的 $F；变了就整批停下，下次重取清单（#307 Codex）
   [ "$(git -C "$W" rev-parse origin/main)" = "$F" ] || { echo "公开 main 在核对以后变了，这次不推"; exit 1; }
   [ "$(git ls-remote "https://github.com/$FRONT.git" refs/heads/main | cut -f1)" = "$F" ] || { echo "公开 main 在推之前变了，这次不推"; exit 1; }
-  git -C "$W" push -qf "$(url $FRONT)" shared-sync
+  g -C "$W" push -qf "$(url $FRONT)" shared-sync
   openpr $FRONT shared-sync "【共享规则同步】私有仓库 ${M:0:7}" "私有仓库 main \`${M:0:7}\` 的 \`shared/\`（只读复本，公开侧不改）。改动：$(git diff --stat "$F" "$M" -- shared | tail -1)";;
 merge)
   pr=$(api "https://api.github.com/repos/$PRIV/pulls?state=open&head=amzzoo:front-sync" | jq '.[0] // empty')

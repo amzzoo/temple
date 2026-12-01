@@ -32,7 +32,8 @@ test('边界检查本身抓得到各种写法', () => {
 
 test('server/ 和 shared/ 不载入 public/ 的程序', () => {
   const bad = [];
-  for (const f of [...files('server'), ...files('shared')]) {
+  // scripts/build-static.mjs 在服务器上部署时执行（#329），一样只把 public/ 当资料读
+  for (const f of [...files('server'), ...files('shared'), 'scripts/build-static.mjs']) {
     for (const p of publicLoads(fs.readFileSync(path.join(ROOT, f), 'utf8'))) bad.push(`${f} → ${p}`);
   }
   assert.deepEqual(bad, [], '服务器会执行公开仓库的程序');

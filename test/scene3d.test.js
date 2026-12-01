@@ -11,7 +11,7 @@ const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 test('3D 取代 2D：没有人再用 2D 的 scene.js；3D 只依赖 shared/ 和 vendor/；共用的规则和走路不依赖画面', () => {
   assert.ok(!fs.existsSync(new URL('../public/scene.js', import.meta.url)), '2D 画面的代码已经删掉');
   assert.match(read('public/app.js'), /^import \{[^}]*createScene3D[^}]*\} from '\.\/scene3d\/index\.js';$/m);
-  for (const f of ['public/app.js', 'public/index.html', 'server/main.js']) assert.doesNotMatch(read(f), /['"\/]scene\.js/, `${f} 还在用 scene.js`);
+  for (const f of ['public/app.js', 'public/index.html', 'server/main.js', 'server/static-routes.js']) assert.doesNotMatch(read(f), /['"\/]scene\.js/, `${f} 还在用 scene.js`);
   for (const f of ['public/walk.js', 'public/demo.js', 'public/audio.js', 'public/i18n.js', 'public/commands.js', 'shared/room.js', 'shared/rules.js']) {
     assert.doesNotMatch(read(f), /(from|import\()\s*['"][^'"]*(scene3d|vendor\/)/, `${f} 不能依赖画面`);
   }
@@ -23,7 +23,7 @@ test('3D 取代 2D：没有人再用 2D 的 scene.js；3D 只依赖 shared/ 和 
 });
 
 test('3D 和第三方文件都在服务器的固定路由里', () => {
-  const main = read('server/main.js');
+  const main = read('server/static-routes.js'); // 路由表（#329 从 main.js 搬过去）
   for (const f of fs.readdirSync(new URL('../public/scene3d/', import.meta.url))) assert.ok(main.includes(`'/scene3d/${f}': 'public/scene3d/${f}'`), `scene3d/${f} 没有路由`);
   for (const f of fs.readdirSync(new URL('../public/vendor/', import.meta.url)).filter((f) => f.endsWith('.js'))) assert.ok(main.includes(`'/vendor/${f}': 'public/vendor/${f}'`), `vendor/${f} 没有路由`);
   // 浏览器载入的 shared/ 文件，它们再载入的 shared/ 文件也要有路由（#73：rules.js 载入 world.js，漏了路由画面就整个起不来）

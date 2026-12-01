@@ -169,6 +169,11 @@ for k, expected in fixed.items():
         keep.append(f'{k}={expected}')
 if 'MAX_PER_IP' not in values:
     keep.append('MAX_PER_IP=10')
+# 讲经素材目录（#76）：没设过才加；已经有的（维护者改过的）照旧
+if 'LECTURE_MEDIA_DIR' not in values:
+    keep.append('LECTURE_MEDIA_DIR=/var/lib/jingshan-media')
+if 'LECTURE_PROGRAM_FILE' not in values:
+    keep.append('LECTURE_PROGRAM_FILE=/var/lib/jingshan-media/lectures.json')
 origins = values.get('ALLOWED_ORIGINS') if old_domain == D else None
 if origins is None:
     origins = 'https://' + D if D else ''
@@ -274,7 +279,11 @@ echo "==> 设置用户"
 id jingshan >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin jingshan
 id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy
 passwd -l deploy >/dev/null
-install -d -o deploy -g deploy -m 755 /opt/jingshan /opt/jingshan/releases
+# /opt/jingshan/static/r：照内容的发布前缀（#329），部署脚本放进去、留有界的几个旧的，不随旧版本目录一起删
+install -d -o deploy -g deploy -m 755 /opt/jingshan /opt/jingshan/releases /opt/jingshan/static /opt/jingshan/static/r
+# 讲经素材（#76）：音视频原档和节目单不进 Git、部署不会换掉；root 拥有、服务只读。素材由维护者 / 管理的人用 ubuntu 账号放进来（新服务器要另外搬，#83）
+install -d -o root -g jingshan -m 0750 /var/lib/jingshan-media
+[ -e /var/lib/jingshan-media/lectures.json ] || { printf '{"version":1,"firstDay":"2026-12-01","episodes":[]}\n' > /var/lib/jingshan-media/lectures.json; chown root:jingshan /var/lib/jingshan-media/lectures.json; chmod 0640 /var/lib/jingshan-media/lectures.json; }
 install -o root -g root -m 755 "$SRC/deploy/jingshan-deploy.sh" /usr/local/bin/jingshan-deploy
 cat > /etc/sudoers.d/jingshan-deploy <<'EOF'
 deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart jingshan
@@ -569,6 +578,91 @@ EOF
 if [ -n "$CLOUDFLARE" ]; then install -m 644 "$ngx_tmp/candidate" /etc/nginx/conf.d/jingshan-cloudflare.conf
 else rm -f /etc/nginx/conf.d/jingshan-cloudflare.conf; fi
 
+# 静态档由 Nginx 直接给（#329，#144 D2）：Node 主线程不再回静态请求，只改 public/ 的部署不用重启 Node。
+# 档是部署时 scripts/build-static.mjs 照 server/static-routes.js 的路由表做的（只有表里的档，README、lecture-media 不在里面）：
+#   /r/<P>/…  照内容的发布前缀（不可变网址，一年快取），放在 /opt/jingshan/static/r（部署脚本留有界的几个旧前缀）
+#   其他       /opt/jingshan/current/static/live（不带前缀、index.html 指到 /r/<P>/）；每个请求都重走 current 这个符号链接，部署换 current 就生效，不用 reload
+# 不在里面的（/cfg.json、/lectures.json、/lecture-media/…、未知路径）照旧转给 Node，由 Node 判断、带 Node 的安全标头。
+# add_header：location 里一加，server 层的 HSTS 就不继承，所以每个静态 location 自己带安全标头（和 server/static-routes.js 的 SECURITY 一样，
+# test/static-release.test.js 核对；部署时 jingshan-deploy 也问 Nginx 和 Node 比对），HTTPS 时 #js-hsts# 换成 HSTS（write_site）。
+# disable_symlinks ... from=$document_root：root 以下不跟符号链接（root 里的 current 照旧可以是链接）；目录请求 403（autoindex 关），不列档。
+# .gz 只给 gzip_static 内部用，直接打网址 404
+STATIC_LOCATIONS=$(cat <<'EOF'
+
+    location ^~ /r/ {
+        limit_req_status 429;
+        limit_req zone=js_dynamic burst=40 nodelay;
+        limit_req zone=js_asset burst=300 nodelay;
+        root /opt/jingshan/static;
+        disable_symlinks on from=$document_root;
+        autoindex off;
+        #js-static#
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        #js-headers#
+        location ~ \.gz$ { return 404; }
+        try_files $uri @strip;
+    }
+    location / {
+        limit_req_status 429;
+        limit_req zone=js_dynamic burst=40 nodelay;
+        limit_req zone=js_asset burst=300 nodelay;
+        root /opt/jingshan/current/static/live;
+        disable_symlinks on from=$document_root;
+        autoindex off;
+        index index.html;
+        #js-static#
+        add_header Cache-Control "no-cache";
+        #js-headers#
+        location ~ \.gz$ { return 404; }
+        try_files $uri $uri/index.html @node; # 首页 / 也照静态发布给（只写 $uri 的话目录不算档，/ 会掉到 Node、拿到没改写的 index.html）
+    }
+    location @node {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+    location @strip {
+        rewrite ^/r/[^/]+(/lectures\.json|/lecture-media/.+)$ $1 break;
+        rewrite ^ /r/ break;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+EOF
+)
+# @strip：模块相对自己拿的讲经节目单、素材（/r/<P>/lectures.json）去掉前缀交给 Node；其他拿不到的（旧前缀已经清掉）
+# 一律 404（改成 /r/ 问 Node，Node 不认），不让旧页面拿到另一版的档、混版（#315 更正 1）
+# 档的类型和 Node 一样（server/static-routes.js 的 TYPES）；不在线上现压（gzip off），只给部署时压好的 .gz
+STATIC_TYPES=$(cat <<'EOF'
+types {
+            text/html html;
+            text/javascript js;
+            image/svg+xml svg;
+            image/webp webp;
+            image/png png;
+            application/manifest+json webmanifest;
+            application/octet-stream bin;
+            image/jpeg jpg;
+            application/json json;
+        }
+        default_type application/octet-stream;
+        charset utf-8;
+        charset_types text/javascript; # text/html 本来就在预设里，再写一次 Nginx 会警告 duplicate MIME type
+        gzip off;
+        gzip_static on;
+        gzip_vary on;
+EOF
+)
+STATIC_HEADERS=$(cat <<'EOF'
+add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
+        #js-hsts#
+EOF
+)
+STATIC_LOCATIONS=${STATIC_LOCATIONS//'#js-static#'/"$STATIC_TYPES"}
+STATIC_LOCATIONS=${STATIC_LOCATIONS//'#js-headers#'/"$STATIC_HEADERS"}
+
 LOCATIONS='
     location = /ws {
         limit_conn js_conn '"$WS_PER_IP"';
@@ -585,15 +679,7 @@ LOCATIONS='
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
     }
-    location = /health { return 404; }
-    location / {
-        limit_req_status 429;
-        limit_req zone=js_dynamic burst=40 nodelay;
-        limit_req zone=js_asset burst=300 nodelay;
-        proxy_pass http://127.0.0.1:3000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $remote_addr;
-    }
+    location = /health { return 404; }'"$STATIC_LOCATIONS"'
     gzip on;
     gzip_types text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json;'
 # 普通观礼（#200 第 4 部分第 4 步）。/watch.json：一秒的快取（proxy_cache_lock：过期时只放一个请求进 Node，其他人等它；
@@ -630,8 +716,11 @@ LOCATIONS="$WATCH_LOCATIONS$LOCATIONS"
 
 # backlog：还没 accept 的连线最多排几个（同时重连、开门时用；Linux 默认 511）。和 net.core.somaxconn 一起调（上面 2b）
 write_site() { # $1 = 是否已有证书
+  # 静态 location 自己的 add_header 盖掉了 server 层的 HSTS，HTTPS 时在每个静态 location 里再带一次（#329）
+  local tls_locations=${LOCATIONS//'#js-hsts#'/'add_header Strict-Transport-Security "max-age=31536000" always;'}
+  local http_locations=${LOCATIONS//'#js-hsts#'/'# 没有 HTTPS：不发 HSTS'}
   if [ -z "$DOMAIN" ]; then
-    printf 'server {\n    listen 80 default_server backlog=%s;\n    listen [::]:80 default_server backlog=%s;\n    server_name _;%s\n}\n' "$BACKLOG" "$BACKLOG" "$LOCATIONS" > /etc/nginx/sites-available/jingshan
+    printf 'server {\n    listen 80 default_server backlog=%s;\n    listen [::]:80 default_server backlog=%s;\n    server_name _;%s\n}\n' "$BACKLOG" "$BACKLOG" "$http_locations" > /etc/nginx/sites-available/jingshan
   elif [ "$1" = yes ]; then
     cat > /etc/nginx/sites-available/jingshan <<EOF
 server {
@@ -648,7 +737,7 @@ server {
     ssl_certificate /etc/letsencrypt/live/$DOMAIN/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$DOMAIN/privkey.pem;
     add_header Strict-Transport-Security "max-age=31536000" always;
-$LOCATIONS
+$tls_locations
 }
 EOF
   else
@@ -700,6 +789,25 @@ for route in / /app.js /cfg.json /scene3d/index.js /scene3d/materials.js /vendor
   smoke_http "$route" 200
 done
 smoke_http /health 404
+# Nginx 直接给的静态档（#329）：带前缀的 200、表外的 404，静态档的安全标头都在（HTTPS 时还要有 HSTS）
+static_prefix=$(cat /opt/jingshan/current/static/PREFIX 2>/dev/null || true)
+[[ "$static_prefix" =~ ^[0-9a-f]{16}$ ]] || { echo "找不到这一版的静态发布前缀（/opt/jingshan/current/static/PREFIX）" >&2; exit 1; }
+for route in "/r/$static_prefix/app.js" "/r/$static_prefix/scene-data/manifest.json" "/r/$static_prefix/lectures.json" /scene-data/manifest.json; do
+  smoke_http "$route" 200
+done
+for route in /server/main.js /.env /app.js.gz /textures/README.md /lecture-media/README.md "/r/$static_prefix/server/main.js" /r/0000000000000000/app.js; do
+  smoke_http "$route" 404
+done
+for route in / /app.js "/r/$static_prefix/app.js"; do
+  smoke_headers=$("${smoke_curl[@]}" -o /dev/null -D - "$smoke_url$route" | tr -d '\r' | tr 'A-Z' 'a-z')
+  for h in 'content-security-policy: default-src' 'x-content-type-options: nosniff' 'referrer-policy: no-referrer'; do
+    grep -q "^$h" <<<"$smoke_headers" || { echo "Nginx 静态档缺安全标头：$route（$h）" >&2; exit 1; }
+  done
+  if [ -n "$DOMAIN" ] && ! grep -q '^strict-transport-security:' <<<"$smoke_headers"; then echo "Nginx 静态档缺 HSTS：$route" >&2; exit 1; fi
+done
+# 首页 / 要是静态发布那一份（指到这一版的前缀）：/ 掉到 Node 的话拿到的是没改写的首页，没有不混版的保证（#365，审计 7296945236）
+smoke_home=$("${smoke_curl[@]}" "$smoke_url/" 2>/dev/null) || smoke_home=''
+grep -qF "/r/$static_prefix/" <<<"$smoke_home" || { echo "Nginx 首页 / 没有指到这一版的静态前缀 /r/$static_prefix/（/ 是不是掉到 Node 了？）" >&2; exit 1; }
 # 只验证升级，不发 hello、不创建访客。升级成功后 curl 等待至超时是预期行为。
 ws_headers=$(mktemp)
 ws_rc=0

@@ -24,9 +24,13 @@ import { createOutbox } from './outbox.js';
 import { record } from '../shared/wire.js';
 import { createAdmin } from './admin.js';
 import { SETTINGS, effective, actionsFrom, browserCfg, nearOk, defaultOf, NEAR_KEYS } from '../shared/settings.js';
-import { loadGeometryArchive, digest } from './geometry-archive.js';
+import { digest } from './geometry-archive.js';
+import { SECURITY, staticFiles } from './static-routes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// 这个进程是从哪一版的目录跑起来的（#328）：Node 照实际路径载入，所以是发布目录本身，不是 current 那个指针。
+// 部署脚本照这个判断要不要重启、清理时留着哪一版（后端在跑哪一版以进程自己报的为准，#315 更正 3）
+const RELEASE = path.basename(fs.realpathSync(ROOT));
 export const BUFFER_LIMIT = 256 * 1024; // 发不出去的数据超过这么多，就断开这个慢连接
 
 // ---------- 小工具（导出给测试） ----------
@@ -71,77 +75,15 @@ export function isPrivate(a) {
 // 这个连线来的地方可以信 X-Forwarded-For、看 /health 吗：平常只有本机（Nginx）；压测模式再加内网（压测机）
 export const trusted = (remote, loadtest) => isLoopback(remote) || (loadtest && isPrivate(remote));
 
-// ---------- 静态文件：固定路由表，启动时读进内存 ----------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.jpg': 'image/jpeg' };
-const ROUTES = {
-  '/': 'public/index.html', '/index.html': 'public/index.html',
-  '/app.js': 'public/app.js', '/audio.js': 'public/audio.js',
-  '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/watch.js': 'public/watch.js', '/httpwatch.js': 'public/httpwatch.js', '/cooldown.js': 'public/cooldown.js', '/reload-mark.js': 'public/reload-mark.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
-  '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
-  '/shared/lectures.js': 'shared/lectures.js',
-  '/lecture.js': 'public/lecture.js', '/scene3d/lecture.js': 'public/scene3d/lecture.js',
-  '/shared/rules.js': 'shared/rules.js', '/shared/room.js': 'shared/room.js', '/shared/wire.js': 'shared/wire.js', '/shared/world.js': 'shared/world.js', '/shared/crowd.js': 'shared/crowd.js', '/shared/cushions.js': 'shared/cushions.js',
-  '/scene3d/materials.js': 'public/scene3d/materials.js',
-  '/scene3d/geometry-data.js': 'public/scene3d/geometry-data.js',
-  '/scene3d/geometry-stream.js': 'public/scene3d/geometry-stream.js',
-  '/scene3d/geometry-worker.js': 'public/scene3d/geometry-worker.js',
-  '/scene3d/horizon.js': 'public/scene3d/horizon.js',
-  '/scene3d/foliage.js': 'public/scene3d/foliage.js',
-  '/scene3d/photo-textures.js': 'public/scene3d/photo-textures.js',
-  '/scene3d/lighting.js': 'public/scene3d/lighting.js',
-  '/scene3d/clouds.js': 'public/scene3d/clouds.js',
-  '/scene3d/pbr-distance.js': 'public/scene3d/pbr-distance.js',
-  // 照片贴图：只读 public/textures/ 里的档名列路由，不 import public/ 的程序（#317：public/ 来自公开仓库，服务器不执行它）
-  ...Object.fromEntries(fs.readdirSync(path.join(ROOT, 'public/textures')).filter((f) => /^[a-z0-9-]+\.webp$/.test(f)).map((f) => ['/textures/' + f, 'public/textures/' + f])),
-  '/scene3d/effects-panel.js': 'public/scene3d/effects-panel.js',
-  '/scene3d/terrain.js': 'public/scene3d/terrain.js',
-  '/scene3d/monk-lod.js': 'public/scene3d/monk-lod.js',
-  '/scene3d/render-test.js': 'public/scene3d/render-test.js',
-  '/scene3d/monk-impostors.js': 'public/scene3d/monk-impostors.js',
-  '/scene3d/monk-vat.js': 'public/scene3d/monk-vat.js', // 人物低模（#168）和它的资料
-  ...Object.fromEntries(['monk-vat.bin', 'monk-uv.bin', 'monk-index.bin', 'monk-color.jpg', 'monk-impostor-atlas.png'].map((f) => [`/models/${f}`, `public/models/${f}`])),
-  '/scene3d/crowd.js': 'public/scene3d/crowd.js', '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js', '/scene3d/height.js': 'public/scene3d/height.js', '/scene3d/relief.js': 'public/scene3d/relief.js',
-  '/scene3d/effects.js': 'public/scene3d/effects.js',
-  '/scene3d/paving.js': 'public/scene3d/paving.js',
-  '/scene3d/effects-config.js': 'public/scene3d/effects-config.js',
-  '/scene3d/contact.js': 'public/scene3d/contact.js',
-  '/scene3d/walls.js': 'public/scene3d/walls.js',
-  '/scene3d/normal-map.js': 'public/scene3d/normal-map.js',
-  '/scene3d/bevel.js': 'public/scene3d/bevel.js',
-  '/scene3d/gravel.js': 'public/scene3d/gravel.js',
-  '/scene3d/variation.js': 'public/scene3d/variation.js',
-  '/scene3d/grass.js': 'public/scene3d/grass.js',
-  '/scene3d/leaves.js': 'public/scene3d/leaves.js',
-  '/scene3d/scatter.js': 'public/scene3d/scatter.js',
-  // 3D 画面（#30）和 three.js
-  '/scene3d/environment.js': 'public/scene3d/environment.js', '/scene3d/weather.js': 'public/scene3d/weather.js',
-  '/scene3d/index.js': 'public/scene3d/index.js', '/scene3d/geom.js': 'public/scene3d/geom.js', '/scene3d/people.js': 'public/scene3d/people.js', '/scene3d/build.js': 'public/scene3d/build.js', '/scene3d/temple.js': 'public/scene3d/temple.js', '/scene3d/sky.js': 'public/scene3d/sky.js', '/scene3d/anim.js': 'public/scene3d/anim.js',
-  '/vendor/three.module.min.js': 'public/vendor/three.module.min.js', '/vendor/three.core.min.js': 'public/vendor/three.core.min.js',
-};
-const SECURITY = {
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-};
-
-// 启动时也先压缩好（gzip）：three.js 官方压缩版约 750 KB，gzip 后约 187 KB。浏览器说能收 gzip 才给压缩版
+// ---------- 静态文件：固定路由表（server/static-routes.js），启动时读进内存 ----------
+// 启动时也先压缩好（gzip）：three.js 官方压缩版约 750 KB，gzip 后约 187 KB。浏览器说能收 gzip 才给压缩版。
+// 档的内容和部署时 Nginx 直接给的静态发布是同一份（server/static-routes.js 的 staticFiles，#329）
 function loadFiles() {
   const files = {};
-  for (const [url, rel] of Object.entries(ROUTES)) {
-    const body = fs.readFileSync(path.join(ROOT, rel));
-    const tag = crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16);
-    const gz = body.length > 1024 && !/\.(webp|jpg|png)$/.test(rel) ? zlib.gzipSync(body, { level: 9 }) : null;
-    files[url] = { body, type: TYPES[path.extname(rel)], etag: `"${tag}"`, gz: gz && gz.length < body.length ? gz : null, gzEtag: `"${tag}-gz"` };
-  }
-  const {version,worlds,assets}=loadGeometryArchive(ROOT);
-  const manifest=Buffer.from(JSON.stringify({version,worlds}));
-  files['/scene-data/manifest.json']={
-    body:manifest,type:'application/json',etag:`"${digest(manifest)}"`,
-  };
-  for(const [hash,body] of assets){
-    files['/scene-data/'+hash+'.bin']={
-      body,type:'application/octet-stream',etag:`"${hash}"`,cache:'public, max-age=31536000, immutable',
-    };
+  for (const [url, f] of staticFiles(ROOT)) {
+    if (url.startsWith('/scene-data/')) { files[url] = { ...f, etag: `"${url.endsWith('.bin') ? url.slice(12, -4) : digest(f.body)}"` }; continue; }
+    const tag = crypto.createHash('sha1').update(f.body).digest('base64url').slice(0, 16);
+    files[url] = { ...f, etag: `"${tag}"`, gzEtag: `"${tag}-gz"` };
   }
   return files;
 }
@@ -245,7 +187,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: { on: aoi.usingWorker ? 'worker' : 'main', dropped: aoi.stats.dropped, fallback: aoi.stats.fallback, fallbacks: aoi.stats.fallbacks, restarts: aoi.stats.restarts }, sizes: sizes() })));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -427,7 +369,8 @@ export function start(opts = {}) {
   // 实时观礼的连线在、共享画面来续约，都只是"我还在"；断线、pagehide 只当不在，宽限期（GRACE_MS）内回来接着排（#144 7286464517 的 3.2）。
   // 记账照 I2：轮到的人数 + 山门排队的新访客数 ≤ 空位数（3.4）；和 Room 存在同一个存档里（3.3）；同一个 IP 的票（实时观礼 + 租约）合起来算（3.5）。
   // 有空位只请排在最前面、现在在的人（轮到：座位替他留 watch.holdMs）；没轮到的按"入寺"如实说满了；新来的访客照 wl.open() 才放进山门排队，不能越过排着的人。
-  // 第二段兼容旧页面：实时观礼一连上照旧自动排；轮到了没来、连线还在的照旧排到最后（第三段拿掉这两条，PROTOCOL 那时才加 1）。
+  // 方案 A 第三段（#326，PROTOCOL 23）：观礼和排队入寺分开。只有访客自己按「排队入寺」（实时观礼送 {t:'wait'}、共享画面 POST /watch/lease）才发号；
+  // 有空位又没人在等就直接入寺（wq{go}）；轮到了没来就拿掉、如实说（wq{reason:'timeout'}），照样观礼，要再排自己再按。不再自动排、不再自动重排（I5）。
   // 普通观礼的候补（#200 第 4 部分第 3 步）：旧页面的共享画面续约只带租约 id、不带 token，所以租约的票照 'L:' + id 认；
   // 改看实时、带租约入寺（hello 带 lease）时换成 token（wl.rekey），位置、替他留的座位照旧。没轮到的租约入寺不算数，照新来的访客。
   // 租约每 watch.leaseMs 续一次（排在最前面 LEASE_FRONT 位的 2 秒一次），照自己的续约间隔三个周期没续（至少 min(75 秒, 3 × watch.leaseMs)：背景分页的计时器会被压到一分钟一次）就不排了。
@@ -449,13 +392,9 @@ export function start(opts = {}) {
   }
   const wqMsg = (v) => ({ t: 'wq', pos: v.pos || 0, ...(v.hold > 0 ? { hold: v.hold } : {}) });
   // 这条连线拿 key 的票实时观礼：已经有票就接着用（重复 hello、同一个 token 的另一个分页、断线回来都回原来的位置，I4）；
-  // 没有票就照旧自动排（兼容）；在寺的人不排（I4）；同一个 IP 的票满了不排（3.5：照样观礼，位置是 0）
+  // 没有票就不发（第三段：只有自己要求才排，见 wait）；在寺的人不排（I4）
   function attach(c, key, now) {
-    let e = wl.byToken.get(key);
-    if (!e && !room.byToken.has(key) && ipTickets(c.ip) < MAX_PER_IP) {
-      wl.request(key, now, 0, 0); // 兼容：有没有空位都发号（空位传 0 = 不直接入寺），下一次 tick 有空位就请他
-      e = wl.byToken.get(key); if (e) save();
-    }
+    const e = wl.byToken.get(key);
     if (!e) { c.wkey = null; return { pos: 0 }; }
     own(key, c.ip);
     c.wkey = key; c.wseq = e.seq;
@@ -493,7 +432,7 @@ export function start(opts = {}) {
     for (const k of r.timeouts) {
       unticket(k); wlStats.timeouts++; metrics.count('wl.timeout');
       const set = live.get(k);
-      if (set) { live.delete(k); for (const c of set) { attach(c, k, now); c.wpos = 0; } } // 兼容：连线还在的照旧排到最后（第三段拿掉，改成如实说候补取消了）
+      if (set) { live.delete(k); for (const c of set) { c.wkey = null; c.wpos = 0; send(c, { t: 'wq', pos: 0, reason: 'timeout' }); } } // 轮到了没来：拿掉、如实说，照样观礼（不自动重排，第三段）
     }
     for (const o of r.offers) {
       wlStats.offers++; metrics.count('wl.offer');
@@ -507,6 +446,25 @@ export function start(opts = {}) {
       if (set) for (const c of set) if (c.wpos !== e.pos) { c.wpos = e.pos; send(c, wqMsg(wl.view(e, now))); }
     }
   }
+  // 观礼的人按「排队入寺」（{t:'wait'}）：有空位又没人在等就直接入寺（wq{go}，浏览器接着送 hello）；不然发号（已经有票就回原来的位置，I4）
+  function wait(c, now) {
+    const key = c.wkey || c.wtok;
+    if (!key || room.byToken.has(key)) return;
+    if (wl.byToken.get(key)) { const v = attach(c, key, now); return send(c, wqMsg(v)); }
+    if (wl.open(freeSeats(), qNew) > 0) return send(c, { t: 'wq', pos: 0, go: true }); // 有空位又没人在等：不用排，直接入寺（先于票数检查）
+    if (ipTickets(c.ip) >= MAX_PER_IP) return send(c, { t: 'wq', pos: 0, reason: 'busy' }); // 3.5：同一个 IP 的票满了，如实说排不进去
+    const r = wl.request(key, now, freeSeats(), qNew);
+    if (r.direct) return send(c, { t: 'wq', pos: 0, go: true });
+    if (r.full) return send(c, { t: 'wq', pos: 0, reason: 'full' }); // 候补满了（watch.queueMax）
+    save();
+    send(c, wqMsg(attach(c, key, now)));
+  }
+  function unwait(c, now) { // 自己取消：拿掉这张票，照样观礼
+    const key = c.wkey; if (!key) return;
+    const e = wl.byToken.get(key);
+    if (e && !e.door) { for (const k of live.get(key) || []) { k.wkey = null; k.wpos = 0; if (k !== c) send(k, { t: 'wq', pos: 0 }); } live.delete(key); wl.cancel(key, e.seq); unticket(key); save(); } // 同一个 token 的别的分页也马上知道
+    send(c, { t: 'wq', pos: 0 });
+  }
   function leaseHttp(req, res, ip) {
     const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY };
     const out = (code, o) => { res.writeHead(code, h); res.end(JSON.stringify(o)); };
@@ -518,10 +476,12 @@ export function start(opts = {}) {
     req.on('data', (d) => { body += d; if (body.length > 256) { big = true; out(413, { error: 'size' }); req.destroy(); } });
     req.on('end', () => {
       if (big) return;
-      let id = null, leave = false;
-      try { const b = body ? JSON.parse(body) : null; id = b?.id ?? null; leave = b?.leave === true; } catch { return out(400, { error: 'format' }); }
+      let id = null, leave = false, cancel = false;
+      try { const b = body ? JSON.parse(body) : null; id = b?.id ?? null; leave = b?.leave === true; cancel = b?.cancel === true; } catch { return out(400, { error: 'format' }); }
       const now = Date.now();
       let key = leaseKey(id), e = key ? wl.byToken.get(key) : null;
+      // 自己按「取消候补」（方案 A 第三段）：拿掉这张票，照样看共享画面
+      if (cancel) { if (e && !e.door) { wl.cancel(key, e.seq); unticket(key); save(); } res.writeHead(204, h); return res.end(); }
       // 关掉页面（pagehide）：不取消，只当"现在不在"（重载、从 bfcache 回来接着排；宽限期过了才拿掉）。带这张票的顺序号
       if (leave) { if (e) { wl.leave(key, e.seq, now); leaseUp.delete(key); } res.writeHead(204, h); return res.end(); }
       // 不在候补里：状态码照旧 404（旧页面重新拿一个，排到最后），另外说原因：timeout = 轮到了没来，gone = 过期、入寺用掉了或不认得
@@ -530,9 +490,12 @@ export function start(opts = {}) {
       if (e) { own(key, ip); leaseUp.add(key); v = wl.seen(key, e.seq, now); }
       else {
         if (leaseAll.size >= cfg['watch.queueMax']) return out(503, { error: 'full', wait: wl.size });
+        if (wl.open(freeSeats(), qNew) > 0) return out(200, { go: true, pos: 0 }); // 有空位又没人在等：不用排（先于票数检查，#372 审计）
         if (ipTickets(ip) >= MAX_PER_IP) return out(429, { error: 'busy' }); // 3.5：实时观礼的票和租约合起来算
         id = crypto.randomBytes(16).toString('base64url'); key = leaseKey(id);
-        wl.request(key, now, 0, 0); // 兼容：有没有空位都发号（第三段才改成访客自己要求、有空位直接入寺）
+        const r = wl.request(key, now, freeSeats(), qNew); // 第三段：浏览器只有访客按了「排队入寺」才来拿
+        if (r.direct) return out(200, { go: true, pos: 0 }); // 有空位又没人在等：直接入寺，不发号
+        if (r.full) return out(503, { error: 'full', wait: wl.size });
         own(key, ip); leaseAll.add(key); leaseUp.add(key); v = wl.status(key, now); save();
       }
       out(200, { id, pos: v.pos, wait: v.wait, next: v.next, ...(v.hold > 0 ? { hold: v.hold } : {}) });
@@ -825,7 +788,8 @@ export function start(opts = {}) {
       }
       if (c.watch) { // 观礼的人要入寺：还是满的就如实说（留在观礼），有空位才照一般的路走（可能排队）
         if (c.wkey && wl.enter(c.wkey, now, c.wseq)) { detach(c, now, false); stopWatching(c); c.fromWatch = true; } // 排队时暂停观礼（位置和替他留的座位照旧）；轮到时满了就回到观礼（admit）
-        else if (!room.byToken.has(m.token)) { metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 还没轮到：照样候补
+        else if (!room.byToken.has(m.token) && wl.open(freeSeats(), qNew) <= 0) { metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); } // 还没轮到、也没有空着的位置：照样观礼
+        else if (!room.byToken.has(m.token)) { detach(c, now, true); stopWatching(c); } // 有空位又没人在等（wq{go}）：照新来的访客
         else { detach(c, now, true); stopWatching(c); } // 回来的人（座位还在）
       }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
@@ -840,6 +804,8 @@ export function start(opts = {}) {
       c.qpos = queue.length; c.qAt = Date.now();
       return send(c, { t: 'queue', pos: c.qpos });
     }
+    if (c.watch && m.t === 'wait') return wait(c, Date.now()); // 观礼的人按「排队入寺」（方案 A 第三段）
+    if (c.watch && m.t === 'unwait') return unwait(c, Date.now()); // 取消候补，照样观礼
     if (!c.person) return;
     const id = c.person.id;
     if (m.t === 'do') {

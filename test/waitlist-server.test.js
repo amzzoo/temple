@@ -37,6 +37,8 @@ function client(app, token, hello = {}, ip = rip()) {
   c.closed = new Promise((r) => ws.on('close', (code) => r(code)));
   return c;
 }
+// 方案 A 第三段：观礼的人自己按「排队入寺」（{t:'wait'}）才发号；等到服务器回位置
+const queueUp = async (c) => { const n = c.msgs.length; c.send({ t: 'wait' }); await c.next((m) => c.msgs.indexOf(m) >= n && m.t === 'wq'); };
 const wpos = (c) => c.last((m) => m.t === 'wq' || (m.t === 'snapshot' && m.watch))?.pos;
 const lease = async (app, body, ip = rip()) => {
   const r = await fetch(`http://127.0.0.1:${app.port}/watch/lease`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(body) });
@@ -76,8 +78,8 @@ test('3.2 候补位置绑 token、不绑连线：断线一下用同一个 token 
   const all = [];
   try {
     const p = client(app, tok('inside')); all.push(p); await p.next((m) => m.t === 'snapshot');
-    let a = client(app, tok('A'), { watch: true }); all.push(a); await a.next((m) => m.t === 'snapshot' && m.watch);
-    const b = client(app, tok('B'), { watch: true }); all.push(b); await b.next((m) => m.t === 'snapshot' && m.watch);
+    let a = client(app, tok('A'), { watch: true }); all.push(a); await a.next((m) => m.t === 'snapshot' && m.watch); await queueUp(a);
+    const b = client(app, tok('B'), { watch: true }); all.push(b); await b.next((m) => m.t === 'snapshot' && m.watch); await queueUp(b);
     assert.deepEqual([wpos(a), wpos(b)], [1, 2]);
     a.ws.terminate(); await sleep(200); // A 的网络断了一下
     a = client(app, tok('A'), { watch: true }); all.push(a); await a.next((m) => m.t === 'snapshot' && m.watch);
@@ -99,7 +101,7 @@ test('3.3 重启不打乱顺序：候补和 Room 存在同一个存档里；轮�
   const x = client(app, tok('inside1')); all.push(x); const sx = await x.next((m) => m.t === 'snapshot');
   const y = client(app, tok('inside2')); all.push(y); await y.next((m) => m.t === 'snapshot');
   const ws = [];
-  for (const n of ['A', 'B', 'C']) { const c = client(app, tok(n), { watch: true }); all.push(c); ws.push(c); await c.next((m) => m.t === 'snapshot' && m.watch); }
+  for (const n of ['A', 'B', 'C']) { const c = client(app, tok(n), { watch: true }); all.push(c); ws.push(c); await c.next((m) => m.t === 'snapshot' && m.watch); await queueUp(c); }
   x.ws.close(); await until(() => !app.room.people.get(sx.you)?.online); app.room.remove(sx.you); // 空出一个：请 A
   await ws[0].next((m) => m.t === 'wq' && m.hold > 0);
   await app.stop(); for (const c of all) c.ws.close();
@@ -133,7 +135,7 @@ test('3.5 同一个 IP 的上限合起来算：实时观礼的票 + 租约', asy
   const all = [], ip = '10.9.9.9';
   try {
     const p = client(app, tok('inside')); all.push(p); await p.next((m) => m.t === 'snapshot');
-    const w = client(app, tok('w'), { watch: true }, ip); all.push(w); await w.next((m) => m.t === 'snapshot' && m.watch);
+    const w = client(app, tok('w'), { watch: true }, ip); all.push(w); await w.next((m) => m.t === 'snapshot' && m.watch); await queueUp(w);
     assert.equal((await lease(app, {}, ip)).status, 200);
     const r = await lease(app, {}, ip);
     assert.equal(r.status, 429, '同一个 IP 已经有 2 张票（1 个实时观礼 + 1 个租约）：改之前租约另外算，还拿得到');
@@ -171,7 +173,7 @@ test('代际：同一个 token 两个分页观礼，关掉一个不算离开；�
   const all = [];
   try {
     const p = client(app, tok('inside')); all.push(p); const sp = await p.next((m) => m.t === 'snapshot');
-    const t1 = client(app, tok('T'), { watch: true }); all.push(t1); await t1.next((m) => m.t === 'snapshot' && m.watch);
+    const t1 = client(app, tok('T'), { watch: true }); all.push(t1); await t1.next((m) => m.t === 'snapshot' && m.watch); await queueUp(t1);
     const t2 = client(app, tok('T'), { watch: true }); all.push(t2); await t2.next((m) => m.t === 'snapshot' && m.watch);
     assert.equal(app.waitlist.size, 1, '同一个 token 一张票（I4）');
     t1.ws.close(); await t1.closed; await sleep(100);

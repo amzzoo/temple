@@ -53,6 +53,7 @@ test('#46：旧连线晚到的关闭，不会取消新连线的"15 秒没快照�
   h.advance(800); // 重连：B 建好了，A 的关闭还没到
   const B = h.socks[1];
   assert.ok(B, '重连了');
+  B.readyState = 1; B.onopen(); // B 打开了（#332：15 秒从 WebSocket 打开时才开始算；旧的 conn.js 从 open() 算，这样写两种都对）
   A.onclose(); // A 的关闭这时才到
   h.advance(15000);
   assert.equal(B.closed, 1, 'B 15 秒内没收到快照，照样被关掉重来');

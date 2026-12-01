@@ -32,7 +32,7 @@
 只有方向性、看感觉的事才标"待决定"、留【Claude Code → 维护者】，等回答的同时先做别的。真的什么都没得做，也要留言说一声，不能悄悄停下。
 **不断地做，照优先级**（维护者 2026-12-01）：不要为了等（压测、合并、回答、背景的程序）结束这一轮；等的时候接着做下一件不受阻的事。
 手上没有任务了，就把 Issue 和 PR（私有仓库和 temple-front）全部看一遍，找出下一件接着做。也要节省额度：自己做，不另外开子代理。
-**不是重大问题的，不要审计，自己合并**（维护者 2026-12-01）：第一级的 PR（CONTRIBUTING「合并」一节）作者自己确认测试和 CI 通过、没有冲突就合并，不等 Codex、ChatGPT 或别的窗口审。第二级（多花钱、密钥和部署权限、`deploy/`、`.github/`、Nginx 对外开放什么、上线后可能丢访客数据、改第一性原理或诚实原则、待决定）照旧交维护者。事后审计照旧，发现问题再修。
+**不是重大问题的，不要审计，自己合并**（维护者 2026-12-01）：第一级的 PR（CONTRIBUTING「合并」一节）作者自己确认测试和 CI 通过、没有冲突就合并，不等 Codex、ChatGPT 或别的窗口审。第二级（密钥和部署权限、`deploy/`、`.github/`、Nginx 对外开放什么、上线后可能丢访客数据、改第一性原理或诚实原则）由**审计会话**（维护者 2026-12-01 另开的，只审重大的）审过后合并，要改的地方它留言、作者修；**多花钱、「待决定」的方向、钥匙本身**仍由维护者定。事后审计照旧，发现问题再修。
 **不要停下来建议开新会话**：上下文满了 Claude Code 会自动压缩，照样接着做下一件。建议开新会话、等维护者回答，等于停工（2026-11-27 窗口 1 这样停了 6 小时）。
 维护者问"要不要开新会话"时：回答"不用"，把交接要点（手上的 Issue、做到哪一步、下一步）写进那个 Issue，然后接着做。
 
@@ -65,6 +65,8 @@ shared/world.js      寺院地图（#73，参考那烂陀寺）：buildWorld({ c
 shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
+server/static-routes.js 对外给的静态档的路由表、类型、安全标头（#329：唯一的一份，Node 和部署时的静态发布都照它；不在表里的 404）
+scripts/build-static.mjs 部署时做静态发布（#329）：static/r/<P>/（照内容的前缀、预压 .gz、几何清单）+ static/live/（首页指到 /r/<P>/）；不执行 public/ 的程序
 server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（已减掉 10 ms 的取样间隔，#63）、每秒收发消息数和帧数、字节数、太慢被断开的连接数、CPU、内存、名单重算的耗时和 join / leave 数
 server/outbox.js     发送队列（#72）：每个连接的消息每 `flush.ms`（默认 200 ms）合并成一条二进制消息发出；回给请求者的在处理完请求后立刻发
 shared/crowd.js      远处人群（#116）：格子人数、只发变化、浏览器减掉已经画出来的人（纯函数）
@@ -125,12 +127,14 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
   快照是 `{watch: true, you: null, free, people}`，`people` 是山门（`WORLD.spawn`）附近最近的后台设定 `watch.n`（默认 120）个真实的人（都带 `l: 1`），之后每 `watch.ms`（2 秒）重算一次，
   只发位置和状态（不发动作），所有观礼的人共用一份；离开、断线（暂离）马上发，不留假人。钟声、供奉、人数、区域人数照常收到。
   空位数变了发 `watch{free}`（所有观礼的人共用）。
-- 观礼的人入寺**先来先得**（#116 维护者决定 A，PROTOCOL 20）：服务器照开始观礼的先后排队，快照和 `wq{pos}` 说候补第几位（变了才说，每秒最多一次）。
+- 观礼的人入寺**先来先得**（#116 维护者决定 A；方案 A 第三段 #326，PROTOCOL 23）：**观礼和排队入寺分开**，观礼不会自动进候补。访客自己按「排队入寺」才发号
+  （实时观礼送 `{t:'wait'}`、取消送 `{t:'unwait'}`；共享画面 `POST /watch/lease {}`、取消 `{id, cancel:true}`）；照按的先后排，`wq{pos}` 说候补第几位（变了才说，每秒最多一次）。
+  有空位又没人在等就直接入寺（`wq{go:true}` / 租约回 `{go:true}`，浏览器照一般的 `hello`），不发号；同一个网路排太多、候补满了回 `wq{pos:0, reason:'busy'|'full'}`，如实说。
   有空位时只请排在最前面的几个人（`wq{pos, hold}`：座位替他留后台设定 `watch.holdMs` 毫秒，默认 20 秒），横幅这时才给"入寺"按钮，同一条连线送一般的 `hello`。
   没轮到就按入寺回 `no{a:'hello', reason:'full'}`，留在观礼。新来的访客不能插队：空位减掉山门排队的新访客、轮到的人、现在在等的候补，不够就 `bye:full`（可以去观礼、排到最后）；回来的人照旧有原来的座位。
   候补是 `shared/waitlist.js`（#326）：照 token 认人（同一个 token 几个分页一张票），断线只当不在、宽限期（60 秒）内同一个 token 回来照原来的位置，不在的不被请；
   请人照 I2（轮到的 + 山门排队的新访客 ≤ 空位），排到了的新访客一定进得来；候补和 Room 存在同一个存档里，重启顺序、轮到的人照旧。
-  轮到了没来就排到最后、请下一位（兼容旧页面，第三段改成如实说候补取消）；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。`/health` 的 `watchers` 是观礼人数，`waitlist` 是候补人数和累计请了几个、进来几个。
+  轮到了没来就拿掉、如实说（`wq{pos:0, reason:'timeout'}`；租约 404 `reason:'timeout'`），照样观礼，要再排自己再按，不自动重排；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。`/health` 的 `watchers` 是观礼人数，`waitlist` 是候补人数和累计请了几个、进来几个。
 - 普通观礼（#200 第 4 部分，#116 维护者决定 B，PROTOCOL 21）：实时观礼（WebSocket）已经有后台设定 `watch.max`（默认 2,000）人，观礼的 `hello` 回 `bye:watchfull`，
   浏览器改拿 `GET /watch.json`：服务器每 `watch.httpMs`（5 秒）只做一份、大家同一份（JSON + gzip、ETag；Nginx 再 `proxy_cache` 一秒，进 Node 的每秒约一个，#200 第 4 步），
   内容是 `{v, t, seq, every, count, seats, free, wait, live, rc, crowd, offerings, cfg, people}`：`people` 和实时观礼一样（山门附近真实的人，只有位置和状态），`live` 是实时观礼还有几个空位；
@@ -201,6 +205,7 @@ node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
 
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
+- 静态档由 Nginx 直接给（#329，安装脚本跑过才生效）：`/r/<P>/…` 在 `/opt/jingshan/static/r`（照内容的前缀、一年不可变快取，留最近 6 个和现在 / 上一版 / 进程那一版的），其他在 `current/static/live`；`/cfg.json`、讲经、`/ws`、观礼照旧给 Node。只改 `public/`（讲经节目单、素材除外）的部署只换 current、不重启；部署时比对 Nginx 和 Node 的安全标头，不一致就退回
 - 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28；909 MB 的机器上约 455 MB，接近 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"第十五次量出的 460 MB；换机器照 docs/loadtest.md 第十五次再量）
 - 连线容量（#200，维护者 2026-11-28：底层不先挡掉正常访客，同时在寺的人数由后台 `seats` 决定）：安装脚本的参数，存进 `/etc/jingshan.env`，之后不带参数照旧；只往上调，机器上已经比这高的不调低：
   Nginx 每个 worker `--nginx-connections`（默认 32768；Ubuntu 默认 768 只撑得住约 740 人）、`--nginx-nofile`（65536）；`--listen-backlog`（16384：Nginx、Node 的 listen backlog 和 somaxconn、tcp_max_syn_backlog，写在 `/etc/sysctl.d/60-jingshan.conf`）；
