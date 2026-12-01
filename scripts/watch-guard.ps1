@@ -1,0 +1,64 @@
+﻿# 静山寺 · 监看的守护（备用闹钟，CONTRIBUTING"后台监看"第 2 点，#110 / #111）
+# 每分钟看一次，平常一声不响、不用 Claude 的额度；下面两种情况满 K × 30 分钟才退出（退出 = 唤醒 Claude Code）：
+#   1. 监看（.watch/watch.pid 里的进程）停了；
+#   2. 这个会话自己闲着：$Job\state.json 的 tempo 不是 active（一轮做完了、在等、被额度挡住）。
+#      监看是几个会话共用的，别的会话在跑监看时，第 1 条永远不响——会话自己写完总结停下来，只有第 2 条叫得醒。
+#
+# 用法（在仓库根目录；先把本文件复制成 .watch/guard.ps1，切换分支也不会断）：
+#   Copy-Item scripts/watch-guard.ps1 .watch/guard.ps1 -Force
+#   powershell -NoProfile -ExecutionPolicy Bypass -File .watch/guard.ps1 -K 1     # K = 1…12 各开一个，后台命令
+#
+# 响了之后：处理 .watch/pending.txt → 把 Issue / PR 看一遍、接着做 → 监看停了就重启 → 重开这一个守护（同一个 K）。
+# 会话的进程被换掉之后（Claude Code 升级、闲置满 60 分钟被收回），旧的守护叫不醒新的进程：
+# 每次会话开始先照 CONTRIBUTING 清掉没人听的旧守护，再重开 12 个。
+param(
+  [Parameter(Mandatory = $true)][int]$K,
+  [string]$Job = $env:CLAUDE_JOB_DIR,   # 这个会话的任务目录（里面有 state.json）；空 = 只看监看
+  [int]$StepMin = 30,                   # 每一级多少分钟
+  [int]$PollSec = 60,                   # 多久看一次
+  [string]$Dir = ''                     # .watch 目录；空 = 自己找
+)
+
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+if (-not $Dir) {
+  $Dir = if ((Split-Path -Leaf $PSScriptRoot) -eq '.watch') { $PSScriptRoot } else { Join-Path (Split-Path -Parent $PSScriptRoot) '.watch' }
+}
+$pidFile = Join-Path $Dir 'watch.pid'
+$stateFile = if ($Job) { Join-Path $Job 'state.json' } else { $null }
+$limit = $K * $StepMin * 60
+
+$dead = 0            # 监看已经停了几秒
+$idleSince = $null   # 会话从什么时候开始闲着（UTC）；$null = 在忙，或者不知道
+$seenWrite = $null   # 上次看到的 state.json 修改时间
+
+while ($true) {
+  # 1. 监看还在不在
+  $alive = $false
+  if (Test-Path $pidFile) {
+    $id = (Get-Content $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($id -and (Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue)) { $alive = $true }
+  }
+  if ($alive) { $dead = 0 } else { $dead += $PollSec }
+  if ($dead -ge $limit) { "guard-${K}：监看停了 $([int]($dead / 60)) 分钟。处理待办、重启监看、重开这个守护"; exit 0 }
+
+  # 2. 会话自己是不是闲着
+  if ($stateFile -and (Test-Path $stateFile)) {
+    try {
+      $write = (Get-Item $stateFile).LastWriteTimeUtc
+      $s = [IO.File]::ReadAllText($stateFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+      if ($s.tempo -eq 'active') {
+        $idleSince = $null
+      } elseif ($null -eq $idleSince) {
+        $idleSince = $write                  # 这一轮结束的时刻
+      } elseif ($write -ne $seenWrite -and $s.state -ne 'blocked' -and $s.tempo -ne 'blocked') {
+        $idleSince = $write                  # 两次检查之间做过一轮又停了：从新的时刻算
+      }                                      # 被额度挡住的唤醒不算做过事：照原来的时刻算，下一级守护照 30 分钟一级接着叫
+      $seenWrite = $write
+    } catch { }                              # 正好在写、读不到：这一分钟照上次的算
+    if ($null -ne $idleSince) {
+      $idle = ((Get-Date).ToUniversalTime() - $idleSince).TotalSeconds
+      if ($idle -ge $limit) { "guard-${K}：这个会话闲了 $([int]($idle / 60)) 分钟（$($s.state) / $($s.tempo)）。处理待办、把 Issue / PR 看一遍接着做、重开这个守护"; exit 0 }
+    }
+  }
+  Start-Sleep -Seconds $PollSec
+}
