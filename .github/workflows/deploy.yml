@@ -117,9 +117,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
         if: steps.tested.outputs.skip != 'true' && steps.docs.outputs.only != 'true'
       # 步骤名字 Run npm test 不能改：上面 #301 照这个名字认 PR 上测过
+      # 步骤名照旧是 Run npm test（#301 认这个名字）。同时跑几个测试档写明（#404）：Node 默认是「核数 − 1」，2 核的 cc-test-1 只跑 1 个，
+      # 4 核的孟买 runner 是 3 个（实测 93–96 秒，cc-test-1 259–264 秒）。至少 2 个；选项要放在档名前面才生效（#405 审计）
       - name: Run npm test
         if: steps.tested.outputs.skip != 'true' && steps.docs.outputs.only != 'true'
-        run: npm test
+        run: |
+          n=$(( $(nproc) > 2 ? $(nproc) - 1 : 2 ))
+          echo "同时跑 $n 个测试档（$(nproc) 核）"
+          node --test --test-concurrency=$n test/*.test.js
       # 此步在实际 npm test 成功后才执行（只改文档、没跑测试的不留）；main 上只认同一 run attempt 的成功标记。
       - name: PR main tree tested v1
         if: github.event_name == 'pull_request' && steps.pr_tree.outputs.reusable == 'true' && steps.docs.outputs.only != 'true'
