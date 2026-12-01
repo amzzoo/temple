@@ -102,6 +102,11 @@ export function buildWorld({ courts = COURTS } = {}) {
   blocks.well = ring(34, zG + 1.5, 0.9, 0.9, 10);
   objects.tank = { x: 34, z: zG + 30, reach: 2.2 };
   blocks.tank = ring(34, zG + 30, 0.8, 0.8, 10);
+  // 搬砖（#367）：说法场西边、和东边的菜园分开（ChatGPT 在 #367 01:26 实测的位置，courts 0..12 都走得到）。砖堆和工地都是矮的障碍
+  objects.brickpile = { x: -34, z: zG + 4.5, reach: 2.2 };
+  blocks.brickpile = box(-34, zG + 4.5, 1.0, 0.7);
+  objects.bricksite = { x: -34, z: zG + 20, reach: 2.4 };
+  blocks.bricksite = box(-34, zG + 20, 1.6, 1.2);
   const zS = zA + A.d + 6;                                   // 寺的南边界（山门）
   blocks.gateL = box(-3, zS - 0.6, 0.45, 0.45);
   blocks.gateR = box(3, zS - 0.6, 0.45, 0.45);
