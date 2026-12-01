@@ -1,14 +1,14 @@
 {
   "protocol": 29,
-  "why": "#367 搬砖：shared/bricks.js（新）、world 砖堆 / 工地、Room 搬砖与 b 栏位",
+  "why": "#367 搬砖：砖堆、工地、抱着的砖（PROTOCOL 29）",
   "files": {
     "shared/rules.js": "a584f2817f3ed04fbd0f52d82955d617b6c0475e633c2ee27f0db211b7523941",
-    "shared/room.js": "9f7a76af759a301eafd24f638aaf0a9d1c7a8bdd44928b9b82356fa10bae376d",
+    "shared/room.js": "8d210f344a622615db7812fdf06e2c93c00ca9ef91ec6f03e69d894f80b3c644",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "d46e03d2507ceacdacf197fc154814eca1e631d81db93a3053f544fe5a448ec2",
     "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
-    "shared/lectures.js": "d6e405b5efc61eda4a4d153ba3d67dc169761775d99dd0bcd1cfca1d82dc2c87",
-    "shared/cushions.js": "9196a6ddec37cde8cb0d9016e2bca7b9cfece98b959961975dcb06839c04a48b",
+    "shared/lectures.js": "71eed983e0e2f06c43873e2814ce253e7cb673251285deaf7a152efc6ccc2af6",
+    "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c",
     "shared/garden.js": "7a611c658521f21eab6077b1985ff458d5ceb10137ac5ce82fb8ee0f22ea39ce",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549"
   }
