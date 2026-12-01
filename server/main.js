@@ -266,7 +266,7 @@ export function start(opts = {}) {
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
   // 运营统计的事件键（#282）：动作 / 走路成功是 do.<动作>，被拒是 no.<动作>.<原因>。动作名照动作表、原因照固定的几种，不会因为乱送的消息多出新的键
-  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate', 'taken', 'changed', 'growing', 'dry', 'empty', 'clean', 'busy']);
+  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate', 'taken', 'changed', 'growing', 'dry', 'empty', 'clean', 'busy', 'worship']);
   const countKey = (a, reply) => { const no = reply.find((x) => x.t === 'no'); return no ? `no.${a}.${REASONS.has(no.reason) ? no.reason : 'other'}` : `do.${a}`; };
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
   // 各个表有多大（#72 访客流动、#152）：要跟着"现在的人数"走，不能跟着"来过的总人数"一直长
@@ -761,7 +761,8 @@ export function start(opts = {}) {
   // 新图：放进索引、送他一份新的快照（带 map）；那张图的人在下一次定时重算看到他
   function travel(c, to) {
     const id = c.person.id;
-    const r = room.go(id, to, () => gateToken(Date.now()) || Math.max(100, Math.ceil(((1 - gate.tokens) * 1000) / JOIN_RATE)));
+    // 山门外有人在排队，传送就让他们先进（#429 审计第 3 点）：不拿令牌，照排队的人数估要等多久
+    const r = room.go(id, to, () => (queue.length ? Math.max(100, Math.ceil((queue.length * 1000) / JOIN_RATE)) : gateToken(Date.now()) || Math.max(100, Math.ceil(((1 - gate.tokens) * 1000) / JOIN_RATE))));
     metrics.count(countKey('go', r.reply));
     for (const x of r.reply) send(c, x);
     if (!r.from) return;

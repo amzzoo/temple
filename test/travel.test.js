@@ -254,6 +254,37 @@ test('服务器：go 的地图 id 是客户端给的：不认得的、继承来�
   } finally { await a.close(); await app.stop(); }
 });
 
+test('服务器：山门外有人在排队时，传送让他们先进（#429 审计第 3 点）；排完了才走', async () => {
+  const app = await boot({ AOI_WORKER: 'off', JOIN_RATE: '1' });
+  const port = app.server.address().port;
+  const a = client(port);
+  const others = [];
+  try {
+    const sa = await a.next((m) => m.t === 'snapshot');
+    put(app, sa.you, atGate());
+    others.push(client(port), client(port)); // 令牌刚被 a 用掉：这两个在山门外排队
+    for (let i = 0; i < 40 && app.gate().queue === 0; i++) await sleep(25);
+    await sleep(1100); // 令牌桶早就补回来了，但还有人在排
+    if (app.gate().queue > 0) {
+      const n = a.msgs.length;
+      a.send({ t: 'go', map: 'bamboo' });
+      const no = await a.next((m) => m.t === 'no' && m.a === 'go', 2000, n);
+      assert.equal(no.reason, 'busy', '排队的人先'); assert.ok(no.wait >= 100);
+      assert.equal(app.room.people.get(sa.you).map, 'nalanda');
+    }
+    for (let i = 0; i < 200 && app.gate().queue > 0; i++) await sleep(25);
+    let moved = false;
+    for (let k = 0; k < 6 && !moved; k++) {
+      await sleep(1100);
+      const n = a.msgs.length;
+      a.send({ t: 'go', map: 'bamboo' });
+      const m = await a.next((x) => (x.t === 'snapshot' && x.map === 'bamboo') || (x.t === 'no' && x.a === 'go'), 3000, n);
+      moved = m.t === 'snapshot';
+    }
+    assert.ok(moved, '排队的人都进来了以后就走得了');
+  } finally { await Promise.all([a, ...others].map((x) => x.close())); await app.stop(); }
+});
+
 test('服务器：传送后断线重连、重启，都回到原来那张图（存档带地图）', async () => {
   const dir = tmp('js-travel-restart-');
   let app = await boot({ AOI_WORKER: 'off', DATA_DIR: dir });
