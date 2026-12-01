@@ -2,7 +2,8 @@
 // 格式和 buildWorld() 一样：walk（可走范围）、blocks（障碍，已含人物半径的余量）、objects（可以点的物件）、regions、zones、spawn（到达点）。
 // 首版简朴：一片竹林围起来的空地，南边进来；西边一口小池、东边一座小亭，竹丛散在四周，留出几条清幽的小径。具体布局等实景验收再调。
 // - spawn：从那烂陀寺传送过来的到达点（南门内）。
-// - objects.toNalanda：回那烂陀寺的入口（站在旁边点「前往」，#414 第 3 步接 go{map}）。
+// - objects.toNalanda：回那烂陀寺的入口（站在旁边点「前往」，送 go{map: 'nalanda'}；物件的 to 是目的地）。
+// 没有菜园、落叶、工地：这张图的 MapState 不建那些状态，快照也不带（#414 审计第 6 点）。
 import { box, ring } from './world.js';
 
 export const BAMBOO_ID = 'bamboo';
@@ -24,7 +25,7 @@ export function buildBamboo() {
   // 小亭（东边）：四根柱子各是一个小障碍，亭子中间可以走进去
   for (const [dx, dz] of [[-2.2, -2.2], [2.2, -2.2], [2.2, 2.2], [-2.2, 2.2]]) blocks[`pavilion${dx > 0 ? 'E' : 'W'}${dz > 0 ? 'S' : 'N'}`] = box(15 + dx, -2 + dz, 0.35, 0.35);
   // 回那烂陀寺的入口：南门旁边的一块石碑（障碍很小，站在旁边点）
-  objects.toNalanda = { x: 4, z: 26, reach: 2.4 };
+  objects.toNalanda = { x: 4, z: 26, reach: 2.4, to: 'nalanda' }; // to：传送到哪一张地图（服务器照它判断，#414）
   blocks.toNalanda = box(4, 26, 0.5, 0.3);
   return {
     map: BAMBOO_ID,

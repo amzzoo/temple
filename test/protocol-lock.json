@@ -1,16 +1,17 @@
 {
-  "protocol": 32,
-  "why": "#414 第 2 步：Room 按地图的状态收进 MapState（只有一张地图），快照、事件、线上格式都不变；存档只有一张图时格式完全一样，旧页面照旧对得上",
+  "protocol": 33,
+  "why": "PROTOCOL 33：#414 第 3 步 竹林精舍、go{map}、快照带 map、竹林精舍没有菜园落叶砖（快照不带）",
   "files": {
-    "shared/rules.js": "3dc0b7808183900ed2a2f9d9f400f5780c5977c2b2d422442404e00e2d020edb",
-    "shared/room.js": "3b2b8be039980c7423f5eceab3c1565ae667383da294a98aa19fa0097d38dae4",
+    "shared/rules.js": "a8067735a08c4c64b77c3b7d3861aabcf27386766dba0fe213d9feb1543aacea",
+    "shared/room.js": "d6aab5b8973bb3d3c6eeb9058e27f81c2ef83ce1f5dec7ad6275509bec680f20",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
-    "shared/world.js": "abda4e9a9938938f725a55547f4ae4a0cc52b25cd6faab8cce10540cb9058463",
-    "shared/crowd.js": "65497e352f197dd5232a686b84cce874c09bb18456c057880a55c56c47b2a1ff",
+    "shared/world.js": "1cfb650b1ab73ae3bfbbcb33cfbc8c8c1e376b437d5d5c10a2319bad5071df33",
+    "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
     "shared/lectures.js": "71eed983e0e2f06c43873e2814ce253e7cb673251285deaf7a152efc6ccc2af6",
     "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c",
     "shared/garden.js": "7a611c658521f21eab6077b1985ff458d5ceb10137ac5ce82fb8ee0f22ea39ce",
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
-    "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549"
+    "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
+    "shared/bamboo.js": "3fd2b954ef242e2fdf9cdd7410a5ed3a4f372c3e4af775bd55525d6611c86a02"
   }
 }

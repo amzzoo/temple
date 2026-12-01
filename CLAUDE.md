@@ -64,7 +64,8 @@
 ```
 shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（= world.js 的 buildWorld()）、走速、名字表大小
 shared/world.js      寺院地图（#73，参考那烂陀寺）：buildWorld({ courts }) 产生可走范围、障碍（墙、殿、物件）、区域（大殿、讲堂和门，#75 用）、几个位置范围（zones）；布局草图在 #73
-shared/room.js       Room：join / disconnect / remove / setState / move / act / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）
+shared/bamboo.js     第二张地图竹林精舍（#414）：buildBamboo()，格式和 buildWorld() 一样；没有菜园、落叶、工地。入口物件带 to（目的地图）：那烂陀的 toBamboo、竹林的 toNalanda
+shared/room.js       Room：join / disconnect / remove / setState / move / act / go / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）；按地图的状态在 MapState（#414）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
                      MapState（#414）：每张地图一份的 world、蒲团、礼拜垫、供奉、钟的冷却、菜园、落叶、砖；Room.maps、每人 p.map（现在只有默认的 nalanda）；人、座位、token、候补是全寺一份
 server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
@@ -123,7 +124,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
-- 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`ping`
+- 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`go{map}`、`ping`
 - 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
 - 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
   收到 `queue{pos}`（第几位，1 = 下一个）：位置变了才发、每秒最多一次，没变也每 5 秒发一次（浏览器收到就重新计 15 秒的快照计时，不重连）。断线重连的人一样排队。
@@ -177,6 +178,11 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 打扫落叶（#368，PROTOCOL 28，`shared/sweep.js`）：`WORLD.objects` 的 `leaf0…leaf5`（不是障碍）。`do{a:'sweep', n, s}`（`s` 是看到的堆数），要站在旁边、每人 2 秒一次；
   不一样回 `changed`，扫干净了回 `clean`。扫掉一堆是发给所有人的 `ev{a:'sweep', by, t0, n, spot:[n0, t0]}`；快照和 `/watch.json` 的 `leaves` 是 `{spots, cap, regrow}`，画面照 `n0 + (now − t0) / regrow`（到 cap）自己算。
 - 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
+- 多地图（#414，PROTOCOL 33）：一个 Room、每人带 `p.map`（`nalanda` 默认、`bamboo` 竹林精舍）；按地图的状态在 `MapState`，服务器每张图一个兴趣范围和 worker，远处人群、区域人数 `rc`、钟声、供奉、菜园这类"发给大家"的只发给同一张图（观礼的人看默认地图的山门）；座位、人数、候补、存档照旧全寺一份。
+  快照、`/watch.json` 带 `map`；没有菜园、落叶、工地的地图，快照不带 `garden` / `leaves` / `bricks`。
+  传送 `go{map}`：要站在这张图往那张图的入口物件旁边（`objects` 里 `to` 是目的地的那个），每人 `GO_MS`（3 秒）一次，还要拿到山门的入寺令牌（`joinRate`），拿不到回 `no{a:'go', reason:'busy', wait}`；
+  其他拒绝：`target`（不认得的地图、已经在那里、没有入口）、`far`、`cooldown`、`worship`。走的时候照"离开"：起身放掉蒲团、水和砖放回、动作结束、鞠躬的 pin 清掉；
+  旧图看得到他的人收到 `ev:leave`，他自己收到新图的快照（带 `map`，人在到达点 `spawn`），新图的人在下一次重算看到他。存档带 `map`，重连、重启回到原来那张图。
 - 后台马上生效（#139，PROTOCOL 17）：设定表标 `live: true` 的（兴趣范围、限流、观礼、动作的数字）存了就生效、不重启；画面也用的那几个（冷却、鞠躬距离）改了，服务器发 `cfg{cfg}` 给所有人，浏览器照新的值用。
   兴趣范围改了：先记下每人看得到谁，停掉 worker、在主线程照新参数全部重算一次，比对后如实发 `join / leave / tier`（关掉的层马上拿掉），再开新的 worker、把位置和名单整份送过去。
   `seats`、`courts`、`listen.backlog`、讲经排播仍要重启。每次存都记进 `DATA_DIR/settings-log.jsonl`；后台页上面是负载面板（`GET /api/load`：现在的负载、最近 10 分钟每 10 秒一笔、改动记录）。

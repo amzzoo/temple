@@ -164,6 +164,22 @@ export class Interest {
     if (r >= 0 && counted) { this.cn.add(id); this.counts = { ...this.counts, [this.regions[r].id]: (this.counts[this.regions[r].id] || 0) + 1 }; }
   }
 
+  // 有人离开这张图（#414 传送；先 stopViewing、forget）：马上从格子索引、区域人数拿掉，不等下一次 index。
+  // 不然下一次 index 之前这张图有人 hello（只放他一个进索引、照旧的格子算名单），会把已经去了别的图的人算进名单。
+  // 副本照 'x'（离开索引）做；上一次的位置（prev）留着，下一次 index 照常发现他不在了、标记格子
+  unplace(id) {
+    const old = this.pos.get(id); if (!old) return;
+    if (this.ops) this.ops.push(['x', id]);
+    const c = this.grid.get(cellKey(Math.floor(old.x / this.cell), Math.floor(old.z / this.cell)));
+    const i = c ? c.ids.indexOf(id) : -1;
+    if (i >= 0 && i < c.n) { c.n--; for (let k = i; k < c.n; k++) { c.ids[k] = c.ids[k + 1]; c.x[k] = c.x[k + 1]; c.z[k] = c.z[k + 1]; c.r[k] = c.r[k + 1]; } }
+    this.pos.delete(id); this._ho = null; // 抽样的顺序要重排（快取照人数认，拿掉一个、又放进一个时人数一样）
+    const r = this.rg.get(id) ?? -1;
+    this._gMark(r, this.atDoor.get(id), this.tick + 1); // 他那一群（和门口）当作在下一次 index 动过（和 place 一样）
+    if (r >= 0 && this.cn.has(id)) this.counts = { ...this.counts, [this.regions[r].id]: this.counts[this.regions[r].id] - 1 };
+    this.cn.delete(id); this.rg.delete(id); this.atDoor.delete(id);
+  }
+
   // 离 v 最近的 n 个人（不含 v），由近到远，距离完全准确；不够 n 个就全部。回传 [{id, d}]（测试用；update 用 near()）
   nearest(v, n) {
     const m = this.near(v, n), out = new Array(m);
