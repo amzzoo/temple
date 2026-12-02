@@ -1,13 +1,20 @@
-// #444：闲着又有待办，就把会话叫醒（Stop / StopFailure 的 asyncRewake hook）。
-// 用法：node idle-rewake.mjs <待办档>；环境变量 IDLE_MS（默认 5 分钟）、MAX_MS（最多等多久，默认 23 小时，要小于 hook 的 timeout）
-// - 每一轮结束都会起一个；只有最新的一个算数（lock 档记最新的编号），旧的自己退出
-// - 会话又动了（对话记录档的修改时间变了）就安静退出
-// - 闲满 IDLE_MS 且待办不空：exit 2，stderr 的话会被当成系统提示送进会话、马上叫醒
+// #444：闲着又有待办就叫醒；额度挡住了就在恢复后叫醒（Stop / StopFailure 的 asyncRewake hook）。
+// 用法：node idle-rewake.mjs <待办档>
+// 环境变量：IDLE_MS（闲多久叫，默认 5 分钟）、RETRY_MS（读不到恢复时间时多久再试，默认 5 分钟）、
+//           MAX_MS（最多等多久，默认 23 小时，要小于 hook 的 timeout）
+// - 每一轮结束（Stop）或失败（StopFailure）都会起一个；只有最新的一个算数（lock 档记最新的编号），旧的自己退出
+// - Stop 之后：待办（todo.mjs 的 actionable）不空、会话（对话记录档）闲满 IDLE_MS，就 exit 2：stderr 送进会话、马上叫醒；
+//   会话又动了就重新计时；没有待办就接着等，之后进来的也接得住
+// - StopFailure 之后（额度、服务器错误）：被打断的那一轮本身就是没做完的事，待办空着也叫——
+//   读得到恢复时间就在恢复后 60 秒，读不到就 RETRY_MS 后；叫了还被挡，下一个 StopFailure 会再挂一个
+// - 每次挂上都把收到的栏位记进 rewake.log（StopFailure 的格式文档没写全，照实记）
 import fs from 'node:fs';
 import path from 'node:path';
+import { actionable, resetAt } from './todo.mjs';
 
 const todo = process.argv[2];
 const IDLE_MS = Number(process.env.IDLE_MS || 300_000);
+const RETRY_MS = Number(process.env.RETRY_MS || 300_000);
 const MAX_MS = Number(process.env.MAX_MS || 82_800_000);
 const dir = path.dirname(todo);
 const LOCK = path.join(dir, 'rewake.lock');
@@ -19,22 +26,38 @@ try { input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch {}
 const me = `${process.pid}-${Date.now()}`;
 fs.writeFileSync(LOCK, me);
 const mtime = () => { try { return fs.statSync(input.transcript_path).mtimeMs; } catch { return 0; } };
-const items = () => { try { return fs.readFileSync(todo, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')); } catch { return []; } };
+const items = () => { try { return actionable(fs.readFileSync(todo, 'utf8')); } catch { return []; } };
+
+const failed = input.hook_event_name === 'StopFailure';
+const errText = [input.error, input.error_details, input.last_assistant_message]
+  .map((v) => (typeof v === 'string' ? v : v ? JSON.stringify(v) : '')).join(' ');
+const reset = failed ? resetAt(errText) : null;
+const wakeAt = failed ? (reset ? reset + 60_000 : Date.now() + RETRY_MS) : null;
 
 const start = Date.now();
 let last = mtime();
 let quietSince = Date.now();
-log(`armed ${me} event=${input.hook_event_name} err=${input.error || ''}`);
+const fields = Object.fromEntries(Object.entries(input).filter(([k]) => !/transcript|prompt/.test(k))
+  .map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 300) : v]));
+log(`armed ${me} event=${input.hook_event_name}${failed ? ` wakeAt=${new Date(wakeAt).toISOString()} reset=${reset ? new Date(reset).toISOString() : 'unknown'}` : ''} fields=${JSON.stringify(fields).slice(0, 1500)}`);
+
+const wake = (msg) => { log(`rewake ${me}: ${msg.slice(0, 80)}`); process.stderr.write(msg); process.exit(2); };
 
 const tick = () => {
   if (fs.readFileSync(LOCK, 'utf8') !== me) { log(`superseded ${me}`); process.exit(0); }
-  const m = mtime();
-  if (m !== last) { last = m; quietSince = Date.now(); } // 会话在动
-  const n = items().length; // 没有待办就接着等（之后进来的事也接得住），不叫
-  if (n && Date.now() - quietSince >= IDLE_MS) {
-    log(`rewake ${me}: ${n} item(s), idle ${Math.round((Date.now() - quietSince) / 1000)}s`);
-    process.stderr.write(`还有 ${n} 件任务没做完（${todo}），会话已经闲了 ${Math.round((Date.now() - quietSince) / 60000)} 分钟。不要因为要确认就停，不要停：要决定的事照工作规则记下来、先照默认做，接着做下一件。`);
-    process.exit(2);
+  const n = items().length;
+  if (failed) {
+    if (Date.now() >= wakeAt) {
+      wake(`上一轮被打断了（${input.error || 'API 错误'}${reset ? `，额度 ${new Date(reset).toISOString()} 恢复` : ''}）。接着做被打断的事` +
+        (n ? `，待办还有 ${n} 件（${todo}）` : '') + `。不要因为要确认就停，不要停。`);
+    }
+  } else {
+    const m = mtime();
+    if (m !== last) { last = m; quietSince = Date.now(); } // 会话在动
+    if (n && Date.now() - quietSince >= IDLE_MS) {
+      wake(`还有 ${n} 件任务没做完（${todo}），会话已经闲了 ${Math.round((Date.now() - quietSince) / 60000)} 分钟。` +
+        `不要因为要确认就停，不要停：要决定的事照工作规则记下来、先照默认做，接着做下一件。`);
+    }
   }
   if (Date.now() - start > MAX_MS) { log(`max wait, exit ${me}`); process.exit(0); }
   setTimeout(tick, 10_000);
