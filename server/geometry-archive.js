@@ -3,6 +3,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 
 const ARCHIVE='public/scene-data';
+// 配方表改了，temple-front 的 scripts/geometry-version.mjs 也要一起改（预生成档放在那边，它的 CI 照那一份检查 manifest 的 version，#407）
 const RECIPE=[
   'public/scene3d/temple.js', 'public/scene3d/build.js', 'public/scene3d/bevel.js',
   'public/scene3d/materials.js', 'public/scene3d/foliage.js', 'public/scene3d/geometry-data.js',
