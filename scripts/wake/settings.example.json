@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "Stop": [{ "hooks": [
+      { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/wake/stop-guard.mjs\" <待办档的绝对路径>" },
+      { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/wake/idle-rewake.mjs\" <待办档的绝对路径>", "asyncRewake": true, "timeout": 86400 }
+    ]}],
+    "StopFailure": [{ "hooks": [
+      { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/wake/idle-rewake.mjs\" <待办档的绝对路径>", "asyncRewake": true, "timeout": 86400 }
+    ]}]
+  },
+  "env": { "IDLE_MS": "300000" }
+}
