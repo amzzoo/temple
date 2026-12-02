@@ -1,0 +1,10 @@
+w1-accept-1000 [accept] 窗口 11 | CPU 42.4% | RSS 最高 238.4 MB | 循环 p99 24.7 ms | 发 42155.6/s | 每人下行 0.90 KB/s | move 120.5/s | 数据 ok/ok/ok/ok
+w1-accept-2000 [accept] 窗口 11 | CPU 92.2% | RSS 最高 321.2 MB | 循环 p99 58.6 ms | 发 105359.9/s | 每人下行 1.14 KB/s | move 243.5/s | 数据 ok/ok/ok/ok
+w1-maps-1000 [maps] 窗口 11 | CPU 65.7% | RSS 最高 271.3 MB | 循环 p99 39.8 ms | 发 77969.1/s | 每人下行 1.66 KB/s | move 229.1/s | 数据 ok/ok/ok/ok | 传送 发 668 到 668 拒 {} 窗口 p99 最高 534 ms | 最后各图 nalanda 534 bamboo 466
+w1-maps-2000 [maps] 窗口 11 | CPU 140.1% | RSS 最高 358.7 MB | 循环 p99 208.6 ms | 发 188458.2/s | 每人下行 2.08 KB/s | move 459.9/s | 数据 ok/ok/ok/ok | 传送 发 1350 到 1338 拒 {"busy":6,"far":6} 窗口 p99 最高 666 ms | 最后各图 nalanda 1063 bamboo 937
+w1-mapsctl-1000 [maps] 窗口 11 | CPU 63.3% | RSS 最高 240.3 MB | 循环 p99 32.2 ms | 发 93060.5/s | 每人下行 2.00 KB/s | move 233.6/s | 数据 ok/ok/ok/ok | 传送 发 0 到 0 拒 {} 窗口 p99 最高 N/A ms | 最后各图 nalanda 1000 bamboo 0
+w1-mapsctl-2000 [maps] 窗口 11 | CPU 150.1% | RSS 最高 335.8 MB | 循环 p99 225.4 ms | 发 212104.9/s | 每人下行 2.42 KB/s | move 466.7/s | 数据 ok/ok/ok/ok | 传送 发 0 到 0 拒 {} 窗口 p99 最高 N/A ms | 最后各图 nalanda 2000 bamboo 0
+w1-regions-1000 [regions] 窗口 11 | CPU 26.0% | RSS 最高 233.5 MB | 循环 p99 11.1 ms | 发 18327.0/s | 每人下行 0.39 KB/s | move 56.7/s | 数据 ok/ok/ok/ok
+w1-regions-2000 [regions] 窗口 11 | CPU 56.0% | RSS 最高 320.8 MB | 循环 p99 30.8 ms | 发 46951.1/s | 每人下行 0.50 KB/s | move 113.6/s | 数据 ok/ok/ok/ok
+w1-wasd-1000 [wasd] 窗口 11 | CPU 70.3% | RSS 最高 243.4 MB | 循环 p99 44.5 ms | 发 111053.5/s | 每人下行 2.26 KB/s | move 641.1/s | 数据 ok/ok/ok/ok
+w1-wasd-2000 [wasd] 窗口 11 | CPU 145.7% | RSS 最高 334.9 MB | 循环 p99 243.4 ms | 发 248973.1/s | 每人下行 2.60 KB/s | move 1287.7/s | 数据 ok/ok/ok/ok
