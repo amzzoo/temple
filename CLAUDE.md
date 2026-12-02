@@ -189,6 +189,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 后台马上生效（#139，PROTOCOL 17）：设定表标 `live: true` 的（兴趣范围、限流、观礼、动作的数字）存了就生效、不重启；画面也用的那几个（冷却、鞠躬距离）改了，服务器发 `cfg{cfg}` 给所有人，浏览器照新的值用。
   兴趣范围改了：先记下每人看得到谁，停掉 worker、在主线程照新参数全部重算一次，比对后如实发 `join / leave / tier`（关掉的层马上拿掉），再开新的 worker、把位置和名单整份送过去。
   `seats`、`courts`、`listen.backlog`、讲经排播仍要重启。每次存都记进 `DATA_DIR/settings-log.jsonl`；后台页上面是负载面板（`GET /api/load`：现在的负载、最近 10 分钟每 10 秒一笔、改动记录）。
+- 移动方式（#10 / #450）：后台 `move.mode`（0 自动、1 一直可以键盘走、2 只能点地面走）。`cfg` 里的 `move.click` 不是设定，是服务器照 `move.mode` 和事件循环 p99 算的（1 = 现在只能点地面走）；自动时连续几个窗口忙才切过去、连续更多个窗口闲才切回来（`move.autoP99` / `autoWin` / `autoBackP99` / `autoBackWin`），变了发 `cfg` 给大家。浏览器照它关掉 WASD 并如实提示；限流照旧靠 `MOVE_PER_SEC`。
 - 设定：快照的 `cfg` 是画面也要用同一个值的后台设定（`settings.js` 里 `browser: true` 的，例如 `seats`、`courts`、`bow.cooldown`、`bow.reach`）。没有 `cfg`（演示模式）就用规则表的默认值。
   同一份也在 `GET /cfg.json`：浏览器在建 3D 画面**之前**先拿，照院落数 `courts` 换地图（`setWorld`）；之后快照的 `courts` 不一样（后台改了、服务重启）就重新载入一次（#73）。
 - 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz, act?}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
