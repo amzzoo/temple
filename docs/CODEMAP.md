@@ -1,0 +1,78 @@
+# 静山寺 · 代码目录
+
+什么时候读：找文件在哪、改一个模块之前。加了文件、改了模块的职责，就更新这里（原来写在 CLAUDE.md 的「目录」）。规则、原则和按需阅读索引在 `CLAUDE.md`。
+
+<!-- 原样搬自 CLAUDE.md「## 目录」（2026-12-02，#457，基线 3726b05）；文字没改 -->
+
+## 目录
+
+```
+shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（= world.js 的 buildWorld()）、走速、名字表大小
+shared/world.js      寺院地图（#73，参考那烂陀寺）：buildWorld({ courts }) 产生可走范围、障碍（墙、殿、物件）、区域（大殿、讲堂和门，#75 用）、几个位置范围（zones）；布局草图在 #73
+shared/bamboo.js     第二张地图竹林精舍（#414）：buildBamboo()，格式和 buildWorld() 一样；没有菜园、落叶、工地。入口物件带 to（目的地图）：那烂陀的 toBamboo、竹林的 toNalanda
+shared/room.js       Room：join / disconnect / remove / setState / move / act / go / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）；按地图的状态在 MapState（#414）
+                     以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
+                     MapState（#414）：每张地图一份的 world、蒲团、礼拜垫、供奉、钟的冷却、菜园、落叶、砖；Room.maps、每人 p.map（现在只有默认的 nalanda）；人、座位、token、候补是全寺一份
+server/main.js       HTTP 固定路由（文件启动时读进内存）+ WebSocket（ws 库）+ 限流 + 心跳 + 优雅重启
+server/static-routes.js 对外给的静态档的路由表、类型、安全标头（#329：唯一的一份，Node 和部署时的静态发布都照它；不在表里的 404）
+scripts/build-static.mjs 部署时做静态发布（#329）：static/r/<P>/（照内容的前缀、预压 .gz、几何清单）+ static/live/（首页指到 /r/<P>/）；不执行 public/ 的程序
+server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（已减掉 10 ms 的取样间隔，#63）、每秒收发消息数和帧数、字节数、太慢被断开的连接数、CPU、内存、名单重算的耗时和 join / leave 数
+server/outbox.js     发送队列（#72）：每个连接的消息每 `flush.ms`（默认 200 ms）合并成一条二进制消息发出；回给请求者的在处理完请求后立刻发
+shared/crowd.js      远处人群（#116）：格子人数、只发变化、浏览器减掉已经画出来的人（纯函数）
+shared/waitlist.js   入寺候补（#324，服务器接线 #326）：照 token 认人、顺序号当代际，离开只当不在；I2 记账（轮到的 + 山门排队的新访客 ≤ 空位）；和 Room 存在同一个存档里（纯逻辑）
+shared/garden.js     公共菜园（#366）：菜畦状态机（空地 → 播种 → 浇水 → 照服务器时间成熟 → 收）和公用水缸；不计时、不按访客存东西；和 Room 存在同一个存档里（纯逻辑）
+shared/sweep.js      打扫落叶（#368）：几处固定的落叶，存 [n0, t0]，照服务器时间落回来、到上限为止（不计时）；和 Room 存在同一个存档里（纯逻辑）
+shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
+scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；访客流动（`--scenario churn`：来来去去、满了就观礼、突发）；多地图（`--scenario maps`：一部分人传送到竹林精舍、一成来回，#414）；键盘走路（`--scenario wasd`：照浏览器的 WASD 节奏，量持续操控的成本，#10）；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
+scripts/watchload.js 普通观礼的压测（#200）：很多人每 every 拿一次 /watch.json、拿候补租约照 next 续；只连本机或内网，共享画面里有 loadtest: true 才跑（可以打 Node，也可以打前面的 Nginx）
+server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见；服务器每张地图一个（和它的 worker），发给"大家"的事件只发给同一张图的人（#414）
+server/aoi.js        名单放到另一个核（#122 第 2 步）：主线程的 Interest 说了算，worker（aoi-worker.js）上的副本照操作做、替主线程重算；结果带序号，过时的不用；worker 出错或卡住就改在主线程算
+server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
+shared/settings.js   后台设定表（#20）：每个设定一行（名字、类型、默认值、范围、说明），检查函数，套用到动作表；纯函数
+shared/perf.js       后台设定的实测性能影响（#171）：每个设定量过的对照（人数场景、版本、报告），等级照数字算（< 10% / 10–30% / > 30%、噪声、实验无效）；后台页画 1–3 格，没有的显示"未测"
+server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）：照设定表生成表单；能马上生效的存了就生效，要重启的请服务重启；负载面板、改动记录（#139）
+server/admin/        后台页的 HTML 和浏览器程序（不在 public/，对外的端口拿不到）
+public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
+public/app.js        连线、界面、动作（诚实原则写在文件开头）
+public/steer.js      WASD / 方向键走路（纯函数）：按着的键 + 镜头方向 → 走的方向、这个方向上走得到的最远点；W/A/S/D 是保留键（#27）
+public/conn.js       连线的生命周期（纯逻辑，WebSocket 和计时器由外面传进来）：每条连线自己的快照计时器，bye 之后的关闭不另外重连
+public/watch.js      观礼（#116）的连线语义（纯函数）：真的入寺快照来了才不再观礼；按"入寺"没抢到座位、排队中断线，重连都回到观礼
+public/httpwatch.js  普通观礼（#200 第 4 部分，纯函数）：实时观礼满了改拿共享画面 /watch.json：错峰、退避、太旧就如实说更新暂停
+public/cooldown.js   冷却的本地提示（纯函数）：记下从什么时候开始算；后台改了冷却（cfg）照"开始 + 新的冷却"重算，缩短了马上放开
+public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，帧率上限（平时 30，静坐 10）。只依赖 shared/ 和 vendor/
+                     geom.js 是纯函数（镜头、点地面、障碍），测试直接用；不支持 WebGL 时 app.js 请访客换浏览器
+                     temple.js：寺院（佛陀时代：精舍、佛塔、塔门、石栏、菩提树），每个障碍画在 WORLD 的占地上；build.js 合成顶点颜色的几何体
+                     anim.js：动作的姿势（纯函数）：以脚为轴前倾、下蹲；长度照 ACTIONS[a].dur，开始时间是服务器的 t0
+                     lecture.js：投影幕布与标为录播的讲经人物，不计访客人数
+                     sky.js：时辰（纯函数）：天色、光线、太阳方向、灯笼、星星跟着访客当地的钟点渐变；不做季节
+                     effects.js：#73 画面效果调度与本机设置；effects-panel.js 在环境面板中提供独立开关和参数
+                     bevel / walls / paving / variation / terrain / grass / gravel / leaves / contact / normal-map：独立效果模块；materials 共享材质与米制 UV
+                     height.js（纯函数）/ relief.js：地势轻微起伏（#73）：同一个 heightAt(x, z) 给地面、石板路、草 / 碎石 / 落叶、接触阴影、人物、镜头、点地面走路用；
+                     建筑、殿、讲堂、说法场、山门、物件周围和地图边缘压平，只有画面用（服务器、寻路照旧是平面，不改协议）；前台开关和幅度
+                     environment.js：本地时间／天气预览与天气光照参数（#81）；复用 skyAt，不改变服务器时间和规则
+                     weather.js：单网格雨线，复用几何；阴雨雾切换在时辰面板，一键恢复实时／默认
+                     people.js：Q 版僧人（程序生成的低多边形 + 顶点颜色，大家同一种颜色）；只画服务器确认过的人，看不到大家时不画别人
+                     monk-vat.js：人物低模（#168，Tripo 1000 Mesh、1,818 面）：GPU 顶点动画（VAT）+ 一个 InstancedMesh 画所有人；people.js 的程序模型留作看不见的替身（选人、姿势），载入失败或前台关掉就照旧画替身
+public/models/       人物低模的资料（VAT、uv、三角形、颜色图），格式和授权见 README
+public/vendor/       第三方程序原样复制（three.js 0.185.1 官方压缩版，MIT），测试检查 SHA-256
+public/audio.js      Web Audio 合成的环境声与动作声
+public/lecture.js    讲堂录播：点击开始听、对齐公共进度、字幕；不显示普通播放器控件
+shared/lectures.js   节目单校验与 UTC 日排播纯函数；服务器、浏览器、测试复用
+server/lecture-media.js 白名单媒体文件的 Range 流式读取与公开节目单，大文件不进 World 内存
+public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
+public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送
+public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事
+public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客（也一段一段走过去，守同样的规则）
+test/*.test.js       node --test：规则、地图与寻路、服务器攻击场景、演示模式、翻译完整性与名字表
+deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（deploy 用户的唯一命令）
+```
+
+## 模块备注
+
+<!-- 原样搬自 CLAUDE.md「结尾 讲堂媒体（#76）一段」（2026-12-02，#457，基线 3726b05）；文字没改 -->
+
+讲堂媒体（#76）：正式节目由 `public/lectures.json` 配置，素材接入与 UTC 排播方式见 `public/lecture-media/README.md`。没有素材时显示“暂无节目”；尚未引入真实大德录音或付费 TTS。
+
+<!-- 原样搬自 CLAUDE.md「结尾 #73 画面参数一段」（2026-12-02，#457，基线 3726b05）；文字没改 -->
+
+#73 画面参数只存在本机 `js_effects_v1`，不发业务消息。低功耗设备或触屏初次默认关闭草、落叶、接触阴影、法线，保留手动选择；没有自动画质。立体砖每帧最多构建一段，另设 2ms 启动预算，可见最多 24 段、不可见缓存 8 段；关闭即释放实例。殿内剖开屋顶显示内部，装饰柱落在既有墙占地，不改 WORLD。地面混合纹理和法线均为程序生成，法线不是扫描资产；接触阴影为柔边贴地平面。
