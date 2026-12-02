@@ -10,6 +10,8 @@ import { spawnSync } from 'node:child_process';
 const Q = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'quiet.mjs');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'quiet-'));
 
+// 假命令结束要用 process.exitCode = N，不要用 process.exit(N)：stdout 接管道时是非同步写的，马上 exit 会丢掉还没写完的输出
+// （2026-12-02 CI run 46976707989：印了 300 多行只收到 229 行，摘要没了，测试时好时坏）
 function runQuiet(script, extra = []) {
   const d = tmp();
   const f = path.join(d, 'cmd.mjs');
@@ -35,7 +37,7 @@ test('失败：结束码照传，印 FAIL 和「✖ failing tests」那一段，
   const r = runQuiet(`for (let i = 0; i < 300; i++) console.log('noise ' + i);
 console.log('ℹ tests 2'); console.log('ℹ pass 1'); console.log('ℹ fail 1');
 console.log(''); console.log('✖ failing tests:'); console.log(''); console.log('test at test/a.test.js:3:1');
-console.log('✖ 灯台满了要拒绝 (2ms)'); console.error('  AssertionError: 1 !== 2'); process.exit(7);`);
+console.log('✖ 灯台满了要拒绝 (2ms)'); console.error('  AssertionError: 1 !== 2'); process.exitCode = 7;`);
   assert.strictEqual(r.status, 7);
   assert.match(r.lines[0], /^FAIL（结束码 7） t · tests 2 pass 1 fail 1/);
   assert.ok(r.stdout.includes('✖ 灯台满了要拒绝'));
@@ -44,11 +46,11 @@ console.log('✖ 灯台满了要拒绝 (2ms)'); console.error('  AssertionError:
 });
 
 test('失败但没有测试摘要：印最后 --lines 行；太多就截断并说还有几行', () => {
-  const r = runQuiet(`for (let i = 0; i < 100; i++) console.log('line ' + i); process.exit(3);`, ['--lines', '5']);
+  const r = runQuiet(`for (let i = 0; i < 100; i++) console.log('line ' + i); process.exitCode = 3;`, ['--lines', '5']);
   assert.strictEqual(r.status, 3);
   assert.match(r.lines[0], /^FAIL（结束码 3） t · 100 行输出/);
   assert.deepStrictEqual(r.lines.slice(1), ['line 95', 'line 96', 'line 97', 'line 98', 'line 99']);
-  const many = runQuiet(`console.log('ℹ fail 1'); console.log('✖ failing tests:'); for (let i = 0; i < 20; i++) console.log('✖ t' + i); process.exit(1);`, ['--lines', '4']);
+  const many = runQuiet(`console.log('ℹ fail 1'); console.log('✖ failing tests:'); for (let i = 0; i < 20; i++) console.log('✖ t' + i); process.exitCode = 1;`, ['--lines', '4']);
   assert.strictEqual(many.lines.length, 6);
   assert.match(many.lines[5], /还有 16 行/);
 });
@@ -65,7 +67,7 @@ test('印出来的片段遮掉像钥匙的字串，记录档照原样', async ()
   assert.strictEqual(redact('AKIA' + 'B'.repeat(16)), '[已遮]');
   assert.strictEqual(redact('Authorization: Bearer abc.def'), 'Authorization: Bearer [已遮]');
   assert.strictEqual(redact('-----BEGIN OPENSSH PRIVATE KEY-----\nxyz\n-----END OPENSSH PRIVATE KEY-----'), '[已遮]');
-  const r = runQuiet(`console.log('${tok}'); process.exit(1);`);
+  const r = runQuiet(`console.log('${tok}'); process.exitCode = 1;`);
   assert.doesNotMatch(r.stdout, /ghp_A/);
   assert.match(r.log, /ghp_A/);
 });
