@@ -41,3 +41,11 @@ export function resolve(input, argvTodo, env = process.env) {
   if (fs.existsSync(path.join(dir, 'pause'))) return null;
   return { job, todo: c.todo, dir, idleMs: c.idleMs ?? null, jobState };
 }
+
+// 叫醒程序一挂就是几个钟头；这段时间里维护者可能放了 pause 档或 --remove（要停这个窗口）。
+// 每次要叫之前重新看一次：暂停了、不登记了就不叫、也不 resume（#462 Fable：不然先 pause 再 claude stop 的窗口会被叫回来）
+export function stillActive(r, argvTodo) {
+  if (fs.existsSync(path.join(r.dir, 'pause'))) return false;
+  if (argvTodo) return true;
+  return !!readJson(path.join(HOME(), 'config.json'))?.jobs?.[r.job]?.todo;
+}

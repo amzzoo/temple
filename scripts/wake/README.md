@@ -12,7 +12,7 @@ node scripts/wake/install.mjs --remove <job ID>                 # 取消登记
 node scripts/wake/install.mjs --uninstall                       # 撤：从 settings.json 拿掉这几个 hook（别的设定不动）
 ```
 
-暂停某个窗口：在 `~/.claude/wake/state/<job ID>/` 放一个 `pause` 档，删掉就恢复。脚本改了要重新执行一次安装（复制新的 bin）。
+暂停某个窗口：在 `~/.claude/wake/state/<job ID>/` 放一个 `pause` 档，删掉就恢复。已经挂着的叫醒程序每一轮都重新看 `pause` 和登记，看到就退出、不叫也不 resume；**要停一个窗口，先放 `pause`（或 `--remove`）再 `claude stop`**，不然闲满 5 分钟会被 resume 叫回来（#462）。脚本改了要重新执行一次安装（复制新的 bin）。
 
 ## 待办档
 

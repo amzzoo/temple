@@ -168,3 +168,28 @@ else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
   assert.match(a[3], /还有 1 件任务/);
   assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /resume .*process gone/);
 });
+
+for (const how of ['pause', 'remove']) {
+  test(`端到端：挂上以后维护者${how === 'pause' ? '放了 pause 档' : '取消登记（--remove）'}，就不叫、也不 resume（#462 Fable：人工停止后不复活）`, async () => {
+    const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 1500 } });
+    fs.writeFileSync(todo, '做 A\n');
+    setJob(h, 'c57b1269', { state: 'done', tempo: 'idle', sessionId: 'sess-1' });
+    const calls = path.join(h, 'calls.txt');
+    const fake = path.join(h, 'fake-claude.mjs');
+    fs.writeFileSync(fake, `import fs from 'node:fs';
+const a = process.argv.slice(2);
+if (a[0] === 'agents') process.stdout.write(JSON.stringify([{ id: 'c57b1269', state: 'done' }])); // 进程不在：没改的话会 resume
+else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
+    const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs')], {
+      env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), TICK_MS: '100', WAKE_CLAUDE_CMD: JSON.stringify([process.execPath, fake]) },
+    });
+    p.stdin.end(JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-1', cwd: h }));
+    await new Promise((r) => setTimeout(r, 400)); // 已经挂上（lock 写了），还没到 idleMs
+    if (how === 'pause') fs.writeFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'pause'), '');
+    else fs.writeFileSync(path.join(h, 'wake', 'config.json'), JSON.stringify({ jobs: {} }));
+    const code = await new Promise((r) => p.on('exit', r));
+    assert.strictEqual(code, 0);
+    assert.ok(!fs.existsSync(calls), '不能 resume');
+    assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /paused\/removed/);
+  });
+}

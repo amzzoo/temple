@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { actionable, resetAt, wakeBlock } from './todo.mjs';
-import { resolve } from './resolve.mjs';
+import { resolve, stillActive } from './resolve.mjs';
 
 let input = {};
 try { input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch {}
@@ -78,6 +78,7 @@ let waking = false;
 const tick = () => {
   if (waking) return;
   if (fs.readFileSync(LOCK, 'utf8') !== me) { log(`superseded ${me}`); process.exit(0); }
+  if (!stillActive(r, process.argv[2])) { log(`paused/removed, exit ${me}`); process.exit(0); }
   const n = items().length;
   const block = wakeBlock(jobState());
   if (block && block !== noted) { noted = block; log(`hold ${me}: ${block}`); }
