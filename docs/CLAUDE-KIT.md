@@ -18,6 +18,7 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 | 自动清上下文 | `scripts/wake/auto-clear.mjs`、`boot.mjs`（`claude stop` + `claude --resume <原 session id> --bg "/clear"`） | **回退方案**，实测可用，但没装（维护者 2026-12-02 改走 Mod 调度，#444 7357862562） |
 | Mod 调度 | `scripts/sched/`（`claude --bg --plugin-dir scripts/sched/mod …` 载入，不改 settings；`scripts/sched/install.mjs` 登记，和 hook 互斥） | **第 1 阶段**（#444 7358748435）：5 秒看一次待办、忙闲、额度和上下文，只在该叫的时候交一次提示；上下文过门槛时自己清。决定函数 `decide.mjs` 附测试。分阶段替换 hook，见 `scripts/sched/README.md` |
 | 任务收集器 | `scripts/watch-github.ps1`（GitHub 点名 → 待办档）、`scripts/sched/collector.ps1`（不依赖会话，每 10 秒跑一次，失败或额度用完就退避） | 监看**在用**；收集器实验通过。点名规则（`$FrontNames`、`$ServerNames`、收件人 ID）是静山寺的，搬过去要改 |
+| 备用闹钟 | `scripts/watch-guard.ps1`（每分钟看一次、不用额度；监看停了，或会话闲着而待办有能做的事，满 K × 30 分钟就结束，结束就叫醒会话；K = 1…12 各开一个） | 前端窗口**在用**（#541：只剩「等：」时不响）；用法写在档头 |
 | 测试 | `test/wake.test.js`、`test/sched.test.js`、`test/quiet.test.js`、`test/kit-export.test.js` | 跟着导出 |
 
 ## 搬到新项目
