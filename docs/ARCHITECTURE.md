@@ -41,6 +41,8 @@
 
 `MOVE_MODE = 'click' | 'free' | 'auto'`（服务器参数，客户端只能选服务器允许的方式）
 
+做法（#450）：后台设定 `move.mode`（0 `auto` 默认、1 `free`、2 `click`，马上生效）。服务器照它和事件循环 p99 算出 `cfg` 的 `move.click`（1 = 现在只能点地面走），变了就发 `cfg` 给大家：`auto` 连续 `move.autoWin` 个 10 秒窗口 p99 ≥ `move.autoP99` 就改成只能点，连续 `move.autoBackWin` 个窗口 < `move.autoBackP99` 才恢复。第四十四次量过：一直用 WASD 的人 CPU 是点地面走的 1.6–1.7 倍、每人下行 2.3–2.5 倍。
+
 ### 3.1 点地面走（click）
 - 点一次发一条 `move{x,z}`（目的地），站着不动时**零流量**。
 - 绕路由客户端拆成几段，服务器逐段检查。

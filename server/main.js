@@ -159,6 +159,10 @@ export function start(opts = {}) {
   if (LOADTEST) { cfg.seats = seats; console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`); }
   const actions = actionsFrom(cfg);
   const toBrowser = browserCfg(cfg); // 画面要用同一个值的设定，放进快照（同一个物件：马上生效的设定改了也改它，并发 cfg 给大家）
+  // 移动方式（#10 / #450）：move.click 不是设定，是照 move.mode 和负载算出来的（1 = 现在只能点地面走），跟着 cfg 发给浏览器
+  const MV = { click: false, hot: 0, cool: 0, switches: 0 };
+  const moveClick = () => cfg['move.mode'] === 2 || (cfg['move.mode'] === 0 && MV.click);
+  toBrowser['move.click'] = moveClick() ? 1 : 0;
   let opstats = null; // 运营统计（#282）：下面 room 建好以后才建；metrics 每个窗口结算完交给它
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS), onRoll: (w, a, b) => opstats?.window(w, a, b) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
@@ -964,6 +968,8 @@ export function start(opts = {}) {
     JOIN_RATE = cfg.joinRate; JOIN_BURST = burstOf(); gate.tokens = Math.min(gate.tokens, JOIN_BURST);
     const acts = actionsFrom(cfg); for (const [a, r] of Object.entries(acts)) Object.assign(room.actions[a], r);
     const nb = browserCfg(cfg);
+    if (cfg['move.mode'] !== 0) { MV.click = false; MV.hot = MV.cool = 0; } // 不是自动：自动的状态从头算
+    nb['move.click'] = moveClick() ? 1 : 0;
     if (Object.keys(nb).some((k) => nb[k] !== toBrowser[k])) { Object.assign(toBrowser, nb); toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg'); } // 画面也用的（冷却、鞠躬距离）：在寺里的人马上换上
     Object.assign(wl, wlLive()); // 候补：替他留多久、没续的最短期限（马上生效）
     if (changes.some((c) => c.key === 'watch.httpMs')) startShared();
@@ -1010,9 +1016,21 @@ export function start(opts = {}) {
     return { t: Date.now(), present: n, connections: all.size, watchers: watchers.size, queue: queue.length, cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
       kbOut: +((h.bytesOutPerSec || 0) / 1024).toFixed(1), kbPerPerson: +((h.bytesOutPerSec || 0) / 1024 / Math.max(1, recv)).toFixed(2), msgsOut: h.msgsOutPerSec ?? 0,
       rssMB: h.memMB?.rss ?? 0, heapMB: h.memMB?.heap ?? 0, nearAvg: h.near?.avgMs ?? 0, nearMax: h.near?.maxMs ?? 0, nearWorkerP99: h.timings?.nearWorker?.p99 ?? null, nearWorkerMax: h.timings?.nearWorker?.max ?? null,
-      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoiOn(), steal: h.host?.stealPct ?? null };
+      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoiOn(), steal: h.host?.stealPct ?? null, moveClick: toBrowser['move.click'], moveSwitches: MV.switches };
   }
-  const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); }, metrics.windowMs);
+  // 自动的移动方式（#450）：每个窗口照事件循环 p99 算一次；连续 autoWin 个窗口忙 → 只能点地面走，连续 autoBackWin 个窗口闲 → 恢复（迟滞，不来回切）
+  function moveTick(p99) {
+    if (cfg['move.mode'] === 0) {
+      if (!MV.click) { MV.hot = p99 >= cfg['move.autoP99'] ? MV.hot + 1 : 0; if (MV.hot >= cfg['move.autoWin']) { MV.click = true; MV.cool = 0; MV.switches++; } }
+      else { MV.cool = p99 < cfg['move.autoBackP99'] ? MV.cool + 1 : 0; if (MV.cool >= cfg['move.autoBackWin']) { MV.click = false; MV.hot = 0; MV.switches++; } }
+    }
+    const v = moveClick() ? 1 : 0;
+    if (toBrowser['move.click'] !== v) {
+      toBrowser['move.click'] = v; toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg');
+      console.log(`[移动方式] ${v ? '只能点地面走' : '可以键盘走'}（事件循环 p99 ${p99} ms，#450）`);
+    }
+  }
+  const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); moveTick(x.loopP99); }, metrics.windowMs);
 
   // 运营统计（#282 第一小步）：每个指标窗口取样一次此刻的人数，每 opstats.ms 写一行。压测模式的存档在临时文件夹，
   // 要留下压测的统计就设 OPSTATS_DIR。每行带：哪一份程序（SHA）、哪一组设定（revision）、哪一台（匿名 id、机型）、这次开机（epoch）
@@ -1066,7 +1084,7 @@ export function start(opts = {}) {
   });
 
   server.listen({ port: PORT, host: HOST, backlog: cfg['listen.backlog'] }, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
-  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, maps, applySettings, outerMoved, waitlist: wl, gate: () => ({ qNew, queue: queue.length }) }; // admin / cfg / dataDir / interest / maps（每张图的兴趣范围，#414）/ applySettings / outerMoved / waitlist / gate：测试用
+  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, maps, applySettings, moveTick, outerMoved, waitlist: wl, gate: () => ({ qNew, queue: queue.length }) }; // admin / cfg / dataDir / interest / maps（每张图的兴趣范围，#414）/ applySettings / outerMoved / waitlist / gate：测试用
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
