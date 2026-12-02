@@ -151,7 +151,10 @@ test('#329 Nginx：每个静态 location 带和 Node 一样的安全标头，HTT
       const s = b[loc]; assert.ok(s, loc);
       for (const [k, v] of Object.entries(SECURITY)) assert.ok(s.includes(`add_header ${k} "${v}" always;`), `${loc} 缺 ${k}`);
       assert.equal(s.includes('add_header Strict-Transport-Security "max-age=31536000" always;'), tls, `${loc} 的 HSTS`);
-      assert.match(s, /disable_symlinks on from=\$document_root;/);
+      // from 是字面的 root 路径：写 $document_root 的话 Ubuntu 的 brotli_static 整个不给 .br（#354，开发机上量过）
+      const root = s.match(/\n\s*root ([^;]+);/)[1];
+      assert.ok(s.includes(`disable_symlinks on from=${root};`), `${loc} 的 disable_symlinks from 要和 root 一样`);
+      assert.ok(!s.includes('from=$document_root'), `${loc} 不用变量`);
       assert.match(s, /autoindex off;/);
       assert.match(s, /gzip_static on;\n\s+brotli_static on;/, 'brotli_static 和 gzip_static 一起开（#354）');
       assert.match(s, /location ~ \\\.\(gz\|br\)\$ \{ return 404; \}/, '.gz、.br 不能直接拿');
