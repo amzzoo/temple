@@ -10,7 +10,7 @@
 | `mod/hooks/register.ts` | Mod 本体：每 5 秒 tick 一次；只管 `~/.claude/sched/config.json` 里登记的 job（用 `CLAUDE_JOB_DIR` 认），其他会话什么都不做 |
 | `mod/hooks/decide.mjs` | 交不交提示（`decideSubmit`）、清不清上下文（`decideClear`）的纯函数，`test/sched.test.js` 测试 |
 | `install.mjs` | 登记：`--add <job ID> <待办档> [交接档]`、`--remove`、`--status`。**已经登记在叫醒 hook 的 job 会被拒绝**；反过来，`scripts/wake/install.mjs --add` 也拒绝已登记在这里的 job |
-| `collector.ps1` | 不依赖会话的收集器：每 10 秒跑一次 `watch-github.ps1 -Once`，失败或 GraphQL 额度用完就退避；在 StateDir 放 `stop` 档就停。第 3 阶段才用，现在各窗口照用自己的监看 |
+| `collector.ps1` | 不依赖会话的收集器：每 10 秒跑一次 `watch-github.ps1 -Once`，失败或 GraphQL 额度用完就退避；在 StateDir 放 `stop` 档就停。第 3 阶段才用，现在各窗口照用自己的监看。要用 `Start-Process` 起：A4(b) 实测，这样起的不随会话结束 |
 
 ## 载入
 
@@ -49,14 +49,15 @@ claude --bg --plugin-dir C:/…/scripts/sched/mod -n <名字> "<开机提示>"
 ## 踩过的坑
 
 1. 在 Git Bash 下跑 `claude --resume … --bg "/clear"`，MSYS 会把 `/clear` 改写成 `C:/Program Files/Git/clear`，当成普通提示送进去。要从 PowerShell 跑，或者加 `MSYS_NO_PATHCONV=1`。
-2. `claude stop` 刚返回就马上 `--resume`，会回「还在跑」，另开一份副本。resume 之前要等 `claude agents --json --all` 里那个 job 变成 stopped。
-3. 改 Mod 档会热重载；但会话卡在等权限时不会重载，推迟到什么时候没查清。
+2. `claude stop` 刚返回就马上 `--resume`，会回「还在跑」，另开一份副本。resume 之前要等不带 `--all` 的 `claude agents --json` 里没有那个 job 了，才算停好（带 `--all` 时 state 一直是 done，看不出停没停；#444 A4 2026-12-02 实测）。
+3. **给已有的后台 job 在 resume 时加参数（例如 `--plugin-dir`），不会改那个 job，而是开出一份副本**：job ID、sessionId 都换新，名字、模型、权限模式这些原来的参数也没了（模型会变成默认的）。原来的参数存在 `~/.claude/jobs/<id>/state.json` 的 `respawnFlags`；不带参数 resume 才会接着原来那个 job（#444 A4 2026-12-02 实测）。
+4. 改 Mod 档会热重载；但会话卡在等权限时不会重载，推迟到什么时候没查清。
 
 ## 分阶段（同一时间只换一个窗口）
 
-1. **第 1 阶段**（这一版）：程序、决定函数和测试、两套登记互斥、README、DECISIONS。补两项实测：(a) 一开始不带 `--plugin-dir` 的 job，stop 以后加参数 resume；(b) 用 `Start-Process` 起收集器，停掉起它的会话以后，它还在不在。结果贴在 #444。
-2. **第 2 阶段**：先拿 Fable（`c57b1269`）试点。顺序：`node scripts/wake/install.mjs --remove c57b1269`，再 `node scripts/sched/install.mjs --add c57b1269 <待办档> <交接档>`；从 PowerShell `claude stop c57b1269`，等它变成 stopped，再 `claude --resume <sessionId> --bg --plugin-dir … "读 handoff.md 开机"`。观察 24 小时，有空叫或重复叫就退回 hook。
+1. **第 1 阶段**（这一版）：程序、决定函数和测试、两套登记互斥、README、DECISIONS。两项实测已经做完（#444）：(a) resume 时加参数会开出副本；改 `respawnFlags` 再不带参数 resume，job ID 不变、Mod 载入（见第 2 阶段）。(b) 用 `Start-Process` 起的收集器，停掉起它的会话以后照样在跑（停掉后 37 秒又跑了 7 次），放 `stop` 档就退出。
+2. **第 2 阶段**：先拿 Fable（`c57b1269`）试点。按 A4(a) 实测，**不能**用「stop 再 `--resume … --plugin-dir`」：那样会开出副本、换掉 job ID。实测可行的办法：先 `node scripts/wake/install.mjs --remove c57b1269`，再 `node scripts/sched/install.mjs --add c57b1269 <待办档> <交接档>`；从 PowerShell `claude stop c57b1269`，等它从 `claude agents --json` 里消失；备份 `~/.claude/jobs/c57b1269/state.json`，在 `respawnFlags` 后面加上 `"--plugin-dir","<绝对路径>/scripts/sched/mod"`；再**不带参数** `claude --resume <sessionId> --bg "读 handoff.md 开机"`。CLI 会回「woke session … with its saved options (…, --plugin-dir)」，job ID 和 sessionId 都不变，Mod 载入以后照待办只交一次。改的是 Claude Code 的内部档，没有文档保证，版本更新以后可能失效。观察 24 小时，有空叫或重复叫就退回 hook。
 3. **第 3 阶段**：合并成一个收集器（不随会话结束，每个身份一个队列）。
 4. **第 4 阶段**：审计复核记录以后才退旧机制。
 
-**还没验的**：真的用完额度再恢复、清空时后台 shell 还在不在、stop 再 resume 带新参数以后 pin 还在不在、等权限时的热重载。
+**还没验的**：真的用完额度再恢复、清空时后台 shell 还在不在、改 `respawnFlags` 再 resume 以后 pin 还在不在（实验 job 没 pin）、等权限时的热重载。

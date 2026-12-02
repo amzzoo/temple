@@ -45,7 +45,8 @@ node scripts/wake/install.mjs --uninstall                       # 撤：从 sett
 - **闲满 60 分钟，后台会话的进程会被收回**（04:31 实测），背景的叫醒程序还活着。所以叫醒前先看进程在不在：在就照常叫（不停会话）；**不在了才**用官方的 `claude --resume <会话 ID> --bg` 在原 ID 上叫回来——04:46 实测：同一个 ID、没有副本、10 秒内做完待办。没有待办就不叫回来，闲着不花额度。
 - 还在测：真实的额度用完再恢复。macOS / Linux 没测（只用 Node 标准库）。
 - #446 自动清（2026-12-02 19:50–19:58 UTC，一次性会话，#446 7357049893）：`claude stop` + `claude --resume <原 session id> --bg "/clear"` 在同一个 job 开了空对话（问先前的话回 `NONE`），不调用模型；SessionStart(clear) 的 asyncRewake exit 2 马上叫醒它（回了 `BOOTED`）。Git Bash 会把开头的 `/clear` 改成路径，要 `MSYS_NO_PATHCONV=1`；hook 从 node 直接起 claude，不经过 shell，没有这个问题。还没在正式窗口跑过：pin 清空后还在不在、真实的接续那一轮花多少，第一次实跑时记。
-- **`claude stop` 刚返回就马上 `--resume`，会说「还在跑」并另开一份副本**（2026-12-02 Mod 实验，#444 7358492964）：resume 之前先等 `claude agents --json --all` 里那个 job 的状态变成 stopped / done。
+- **`claude stop` 刚返回就马上 `--resume`，会说「还在跑」并另开一份副本**（2026-12-02 Mod 实验，#444 7358492964）：resume 之前要等不带 `--all` 的 `claude agents --json` 里没有那个 job 了，才算停好（带 `--all` 时 state 一直是 done，看不出停没停；#444 A4 2026-12-02 实测）。
+- **给已有的后台 job 在 resume 时加参数（例如 `--plugin-dir`），不会改那个 job，而是开出一份副本**：job ID、sessionId 都换新，名字、模型、权限模式这些原来的参数也没了（模型会变成默认的）。原来的参数存在 `~/.claude/jobs/<id>/state.json` 的 `respawnFlags`；不带参数 resume 才会接着原来那个 job（#444 A4 2026-12-02 实测）。
 - Mod 调度实验（同一条）：`--plugin-dir` 载入、不用全局安装；`$.prompt.submit` 在后台 shell 跑着时照样马上进去；`$.session.load({messages:[]})` 在后台 job 里能清空，进程、Mod 和定时器都不换。`state.json` 的 `sessionId` 一直是最初那个，`resumeSessionId` 跟着当前对话走。
 
 ## Mod 调度（分阶段替换这里）
