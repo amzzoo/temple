@@ -171,6 +171,48 @@ else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
   assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /resume .*process gone/);
 });
 
+// #444 7343090743：等满 MAX_MS（正式是 23 小时）不能就此没人管。这里缩短成 400 ms 做确定性回归；真的 23 小时长测另记
+async function waitLog(logf, re, ms = 15000) {
+  const t0 = Date.now();
+  while (!(fs.existsSync(logf) && re.test(fs.readFileSync(logf, 'utf8')))) {
+    if (Date.now() - t0 > ms) assert.fail(`等不到 ${re}：\n${fs.existsSync(logf) ? fs.readFileSync(logf, 'utf8') : '(没有 log)'}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+for (const alive of [false, true]) {
+  test(`端到端：等满 MAX_MS 交给接班的；之后进来待办，${alive ? '会话进程还在就不 resume，pause 后接班的退出' : '进程不在了由接班的 resume'}`, async () => {
+    const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 200 } });
+    setJob(h, 'c57b1269', { state: 'done', tempo: 'idle', sessionId: 'sess-1' });
+    const calls = path.join(h, 'calls.txt');
+    const fake = path.join(h, 'fake-claude.mjs');
+    fs.writeFileSync(fake, `import fs from 'node:fs';
+const a = process.argv.slice(2);
+if (a[0] === 'agents') process.stdout.write(JSON.stringify([{ id: 'c57b1269', state: 'done'${alive ? `, pid: ${process.pid}` : ''} }]));
+else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
+    const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs')], {
+      env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), TICK_MS: '100', MAX_MS: '400', RECHECK_MS: '100', WAKE_CLAUDE_CMD: JSON.stringify([process.execPath, fake]) },
+    });
+    p.stdin.end(JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-1', cwd: h }));
+    const logf = path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log');
+    assert.strictEqual(await new Promise((r) => p.on('exit', r)), 0); // 待办空着：到期交班、自己退出
+    await waitLog(logf, /max wait, handoff[\s\S]*armed \S+ relay/);
+    fs.writeFileSync(todo, '做 A\n'); // 23 小时以后才进来的待办
+    if (!alive) {
+      await waitLog(logf, /resume .*process gone/);
+      await waitLog(calls, /--resume/); // log 先写，假 claude 稍后才记下参数
+      const a =JSON.parse(fs.readFileSync(calls, 'utf8').trim());
+      assert.deepStrictEqual(a.slice(0, 3), ['--resume', 'sess-1', '--bg']);
+      assert.match(a[3], /还有 1 件任务/);
+    } else {
+      await waitLog(logf, /relay \S+: session process alive/);
+      assert.ok(!fs.existsSync(calls), '进程还在：不能 resume，免得叫出副本');
+    }
+    fs.writeFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'pause'), ''); // 收尾：接班的看到 pause 就退出
+    if (alive) await waitLog(logf, /paused\/removed/);
+    await new Promise((r) => setTimeout(r, alive ? 0 : 3500)); // resume 之后接班的 3 秒内自己退出
+  });
+}
+
 for (const how of ['pause', 'remove']) {
   test(`端到端：挂上以后维护者${how === 'pause' ? '放了 pause 档' : '取消登记（--remove）'}，就不叫、也不 resume（#462 Fable：人工停止后不复活）`, async () => {
     const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 5000 } }); // 看到 pause 下一轮就退出，idleMs 大一点不会拖慢测试
