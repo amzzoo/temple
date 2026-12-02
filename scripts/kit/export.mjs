@@ -15,6 +15,7 @@ export const FILES = [
   'scripts/kit/export.mjs',
   'scripts/quiet.mjs',
   'scripts/watch-github.ps1',
+  'scripts/sched/.claude-plugin/marketplace.json',
   'scripts/sched/README.md',
   'scripts/sched/collector.ps1',
   'scripts/sched/install.mjs',
