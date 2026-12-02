@@ -6,7 +6,7 @@
 // 什么时候清（全都满足才清，任何一条不满足就不动）：
 //   - 会话闲满 clear.idleMs（默认 10 分钟：对话记录档没再动、job 状态不是在做事 / 压缩震荡）
 //   - 待办档只剩「等：」（有能做的事交给 idle-rewake 叫醒，不清）
-//   - 上下文 ≥ clear.minTokens（默认 9 万：最后一次请求的 input + cache 读 + cache 写；清空后的底线约 5–6 万，再低清了也省不多）
+//   - 上下文 ≥ clear.minTokens（默认 15 万，和 CLAUDE.md「额度第一」的门槛同一个数，不另设门槛：最后一次请求的 input + cache 读 + cache 写）
 //   - 交接档（clear.handoff）在会话最后一次动之前 30 分钟（clear.handoffSlackMs）以内更新过：状态存好了才清
 //   - 30 分钟内没清过这个 job（防止来回清）
 // 用法：node auto-clear.mjs（hook 用，读 stdin 的 hook 输入）；node auto-clear.mjs --watch <输入档>（hook 分离起的看门程序）
@@ -21,7 +21,7 @@ import { resolve, stillActive, HOME } from './resolve.mjs';
 const SELF = fileURLToPath(import.meta.url);
 const [CLAUDE_BIN, ...CLAUDE_PRE] = JSON.parse(process.env.WAKE_CLAUDE_CMD || '["claude"]');
 
-export const DEFAULTS = { idleMs: 600_000, minTokens: 90_000, handoffSlackMs: 1_800_000, againMs: 1_800_000 };
+export const DEFAULTS = { idleMs: 600_000, minTokens: 150_000, handoffSlackMs: 1_800_000, againMs: 1_800_000 };
 
 // 对话记录档最后一次请求的上下文大小（token）；读不到回 0
 export function contextTokens(transcript) {
