@@ -25,6 +25,7 @@
 // --scenario maps（多地图，#414 第 6 步）：五成留在那烂陀寺随机走动；四成开始后几秒内走到山门旁的入口（toBamboo）、送 go{map:'bamboo'}，
 //   到了竹林精舍就在那里随机走动；一成来回传送：每 --hop 30-60 秒走到所在地图的入口、去另一张图。大家照旧合掌、每 30 秒鞠躬（只会对同一张图的人）。
 //   传送照规则走：要站在入口旁边、每人 GO_MS 一次、拿山门的入寺令牌（拿不到 no:busy 就照 wait 再试）。
+//   --travel 0：对照组，走法一样、没有人传送（全部在那烂陀寺）。
 //   每个窗口另印：传送 发 / 到 / 拒绝（按原因）/ 无回音（5 秒）、go 到新地图快照的耗时、服务器 count 的各图人数（m）和脚本自己数的。
 // --scenario churn（访客流动 + 观礼的容量、突发，#72 / #116，维护者同意）：每个人待 --stay 秒左右（0.5–1.5 倍，默认 60）就关掉连线离开，
 //   过 0–--gap 秒（默认 5）换一个新访客（新的 token、新的 IP）进来；断线的人照规则暂离 GRACE_MS 才让出座位，所以座位会被占着。
@@ -103,6 +104,7 @@ fitWorld();
 const BAMBOO = buildBamboo();
 const worldOf = (map) => (map === 'bamboo' ? BAMBOO : WORLD);
 const spotOn = (w) => { const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]); for (;;) { const p = { x: +rnd(Math.min(...xs), Math.max(...xs)).toFixed(2), z: +rnd(Math.min(...zs), Math.max(...zs)).toFixed(2) }; if (walkable(p.x, p.z, w)) return p; } };
+const TRAVEL = args.travel !== '0'; // maps：--travel 0 = 大家照样随机走、但没有人传送（对照组：同样的走法只在那烂陀寺，看第二张图本身多花多少）
 const HOP = range(args.hop, '30-60'); // maps：来回传送的人隔多久（秒）去另一张图
 // wasd：从 from 往 dir 直走，最远能到哪里（和 public/steer.js 的 farthest 一样：12 米内、每 0.25 米试一次、到公分）
 const farthest = (from, dir, maxD = 12, step = 0.25) => { let best = null; for (let d = step; d <= maxD + 1e-9; d += step) { const p = { x: Math.round((from.x + dir.x * d) * 100) / 100, z: Math.round((from.z + dir.z * d) * 100) / 100 }; if (!walkable(p.x, p.z) || !clearPath(from, p)) break; best = p; } return best; };
@@ -349,8 +351,8 @@ class Bot {
       if (phase === 'maps') { // 五成留在那烂陀寺、四成去竹林精舍、一成来回（#414 第 6 步）
         if (!(await this.waitReady(until))) return;
         const k = this.r % 10;
-        let hopAt = k === 9 ? Date.now() + rnd(HOP[0], HOP[1]) * 1000 : Infinity;
-        if (k >= 5) { await nap(rnd(0, Math.min(20_000, (until - Date.now()) * 0.2)), until); await this.travel('bamboo', until); }
+        let hopAt = TRAVEL && k === 9 ? Date.now() + rnd(HOP[0], HOP[1]) * 1000 : Infinity;
+        if (TRAVEL && k >= 5) { await nap(rnd(0, Math.min(20_000, (until - Date.now()) * 0.2)), until); await this.travel('bamboo', until); }
         while (Date.now() < until && phase !== 'reconnect') {
           if (this.ready && Date.now() >= hopAt) { await this.travel(this.map === 'bamboo' ? 'nalanda' : 'bamboo', until); hopAt = Date.now() + rnd(HOP[0], HOP[1]) * 1000; continue; }
           if (this.ready) { count((s) => s.move.picks++); this.walkTo(spotOn(worldOf(this.map)), until); }
