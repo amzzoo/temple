@@ -16,15 +16,15 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 | 输出缩减 | `scripts/quiet.mjs`；`package.json` 加 `"test:q": "node scripts/quiet.mjs --name test -- <原来的测试命令>"` | **在用**。成功只印一行，失败只印失败的测试；结束码照传，完整记录存档。全套测试印出来的从 68 KB 降到 153 字 |
 | 待办驱动的叫醒 hook | `scripts/wake/*.mjs`（`install.mjs` 装进 `~/.claude/settings.json`） | **在用**：stop-guard（还有能做的就不让这一轮停）、idle-rewake（闲满 N 分钟、额度恢复后叫醒） |
 | 自动清上下文 | `scripts/wake/auto-clear.mjs`、`boot.mjs`（`claude stop` + `claude --resume <原 session id> --bg "/clear"`） | **回退方案**，实测可用，但没装（维护者 2026-12-02 改走 Mod 调度，#444 7357862562） |
-| Mod 调度 | `scripts/wake/mod/`（`claude --bg --plugin-dir scripts/wake/mod …` 载入，不改 settings） | **实验通过、还没换上**（#444 7358492964）：5 秒看一次待办、忙闲、额度和上下文，只在该叫的时候交一次提示；也能直接在会话里清空 |
-| 任务收集器 | `scripts/watch-github.ps1`（GitHub 点名 → 待办档）、`scripts/wake/collector.ps1`（不依赖会话，每 10 秒跑一次，失败或额度用完就退避） | 监看**在用**；收集器实验通过。点名规则（`$FrontNames`、`$ServerNames`、收件人 ID）是静山寺的，搬过去要改 |
-| 测试 | `test/wake.test.js`、`test/quiet.test.js`、`test/kit-export.test.js` | 跟着导出 |
+| Mod 调度 | `scripts/sched/`（`claude --bg --plugin-dir scripts/sched/mod …` 载入，不改 settings；`scripts/sched/install.mjs` 登记，和 hook 互斥） | **第 1 阶段**（#444 7358748435）：5 秒看一次待办、忙闲、额度和上下文，只在该叫的时候交一次提示；上下文过门槛时自己清。决定函数 `decide.mjs` 附测试。分阶段替换 hook，见 `scripts/sched/README.md` |
+| 任务收集器 | `scripts/watch-github.ps1`（GitHub 点名 → 待办档）、`scripts/sched/collector.ps1`（不依赖会话，每 10 秒跑一次，失败或额度用完就退避） | 监看**在用**；收集器实验通过。点名规则（`$FrontNames`、`$ServerNames`、收件人 ID）是静山寺的，搬过去要改 |
+| 测试 | `test/wake.test.js`、`test/sched.test.js`、`test/quiet.test.js`、`test/kit-export.test.js` | 跟着导出 |
 
 ## 搬到新项目
 
-1. `node scripts/kit/export.mjs <新项目>`，在新项目跑 `node --test test/wake.test.js test/quiet.test.js test/kit-export.test.js`。
+1. `node scripts/kit/export.mjs <新项目>`，在新项目跑 `node --test test/wake.test.js test/sched.test.js test/quiet.test.js test/kit-export.test.js`。
 2. `package.json` 加 `test:q`（见上表）。
-3. 叫醒 hook（整台机器装一次，已装就跳过）：`node scripts/wake/install.mjs`；每个后台会话登记一次：`node scripts/wake/install.mjs --add <job ID> <待办档> [分钟]`。job ID 就是 `CLAUDE_JOB_DIR` 的最后一段。`--status` 看状态，`--remove` / `--uninstall` 撤。改的是常驻设定，要机器主人本人同意。
+3. 叫醒：每个 job 只选一种。Mod 调度见 `scripts/sched/README.md`；用叫醒 hook 的话（整台机器装一次，已装就跳过）：`node scripts/wake/install.mjs`；每个后台会话登记一次：`node scripts/wake/install.mjs --add <job ID> <待办档> [分钟]`。job ID 就是 `CLAUDE_JOB_DIR` 的最后一段。`--status` 看状态，`--remove` / `--uninstall` 撤。改的是常驻设定，要机器主人本人同意。
 4. 用 GitHub 派任务的话，改 `watch-github.ps1` 的 `-Repo` 和点名规则，再用 `-Names`、`-StateDir`、`-PendingPath` 跑；不用 GitHub 的话，直接往待办档写。
 5. 把下面的规则贴进新项目的 CLAUDE.md，路径和门槛照新项目改。
 

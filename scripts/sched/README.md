@@ -1,0 +1,62 @@
+# #444 Mod 调度：会话里的 Mod 自己看待办、忙闲和额度，该叫才叫
+
+用来分阶段替换叫醒 hook（`scripts/wake/`）。方向由审计定（#444 7358748435，`docs/DECISIONS.md`），**旧机制先不退**，备用闹钟照留。
+现在是**第 1 阶段**：程序和测试进仓库，还没有正在用的会话换过来。
+
+## 档案
+
+| 档 | 做什么 |
+| --- | --- |
+| `mod/hooks/register.ts` | Mod 本体：每 5 秒 tick 一次；只管 `~/.claude/sched/config.json` 里登记的 job（用 `CLAUDE_JOB_DIR` 认），其他会话什么都不做 |
+| `mod/hooks/decide.mjs` | 交不交提示（`decideSubmit`）、清不清上下文（`decideClear`）的纯函数，`test/sched.test.js` 测试 |
+| `install.mjs` | 登记：`--add <job ID> <待办档> [交接档]`、`--remove`、`--status`。**已经登记在叫醒 hook 的 job 会被拒绝**；反过来，`scripts/wake/install.mjs --add` 也拒绝已登记在这里的 job |
+| `collector.ps1` | 不依赖会话的收集器：每 10 秒跑一次 `watch-github.ps1 -Once`，失败或 GraphQL 额度用完就退避；在 StateDir 放 `stop` 档就停。第 3 阶段才用，现在各窗口照用自己的监看 |
+
+## 载入
+
+```powershell
+# 不改 settings.json：参数写进 job 的 state.json respawnFlags，--resume 会带回来（实测）
+claude --bg --plugin-dir C:/…/scripts/sched/mod -n <名字> "<开机提示>"
+```
+
+- 暂停：和 hook 共用 `~/.claude/wake/state/<job>/pause`，有这个档就不交、不清（人工暂停不会被复活）。
+- 记录：`~/.claude/sched/state/<job>/mod.log`，每次决定的原因变了就记一行，此外每 10 分钟记一行。
+- 人工清（实测用）：在同一个文件夹放 `clear-now`。内容写 `command`（默认）或 `load`。
+
+## 规则（`decide.mjs`）
+
+**交提示**：有能做的待办、会话 idle、额度有剩，并且下面这些情况都不是，才交，而且只交一次：
+- 有 `pause`；
+- 只剩「等：」或注解；
+- 上一次交的还在跑；
+- 交了还没看到 busy，而且还没到 2 分钟超时（`consumeMs`）；
+- 会话在等权限，或者不是 idle；
+- 某项额度到了 100%，还没到 `resetsAt`；
+- 上一轮做完以后，待办和那时一模一样，而且还在 5 分钟退避内。
+
+**清上下文**：同时满足这几条才清：上下文 ≥ 15 万（CLAUDE.md「额度第一」的门槛）、闲满 10 分钟、只剩「等：」、交接档 30 分钟内更新过、30 分钟内没清过。
+清的时候先用 `$.command.run({command:'clear'})`，不行再用 `$.session.load({messages:[]})`。清完以后，有任务才交提示。
+
+## API（Claude Code 2.1.334 的类型定义，实测用到的）
+
+- `$.prompt.submit({text, asUser?, wait?, consent?})` → `{text, context?, origin?}` 或 `{drop}`。默认等会话闲了才进去；`wait:false` 是插进正在跑的那一轮。
+- `$.session.usage()` → `{startedAt, context:{tokens?, window, percent?}, rateLimits:[{kind, percentUsed, resetsAt?}], cost?}`。
+- `$.session.info().state.status` 是 busy / waiting / idle，`waitingFor` 说明在等什么；另外也有 `session.state` 事件。
+- `$.session.load({messages:[]})` 会清空。文档说「终端以外会拒绝」，但后台 job 的 surface 是 `terminal`，实测能用。`$.command.run({command, args?})` 会等会话闲了才跑。
+- `$.env.get('名字')`：名字必须写成字面字串（validate 会把它们列出来）。`$.fs.read / write / stat（mtimeMs）/ exists / remove`，`$.clock.now / every`。
+- 环境里没有 Node：只能 import 插件文件夹里的档，不能写 `import()`。带 `$` 的辅助函数要写成文件顶层的 function 声明，否则过不了 validate。检查：`claude plugin validate scripts/sched/mod`（LICENSE、图标只是插件目录上架才要求的，不影响）。
+
+## 踩过的坑
+
+1. 在 Git Bash 下跑 `claude --resume … --bg "/clear"`，MSYS 会把 `/clear` 改写成 `C:/Program Files/Git/clear`，当成普通提示送进去。要从 PowerShell 跑，或者加 `MSYS_NO_PATHCONV=1`。
+2. `claude stop` 刚返回就马上 `--resume`，会回「还在跑」，另开一份副本。resume 之前要等 `claude agents --json --all` 里那个 job 变成 stopped。
+3. 改 Mod 档会热重载；但会话卡在等权限时不会重载，推迟到什么时候没查清。
+
+## 分阶段（同一时间只换一个窗口）
+
+1. **第 1 阶段**（这一版）：程序、决定函数和测试、两套登记互斥、README、DECISIONS。补两项实测：(a) 一开始不带 `--plugin-dir` 的 job，stop 以后加参数 resume；(b) 用 `Start-Process` 起收集器，停掉起它的会话以后，它还在不在。结果贴在 #444。
+2. **第 2 阶段**：先拿 Fable（`c57b1269`）试点。顺序：`node scripts/wake/install.mjs --remove c57b1269`，再 `node scripts/sched/install.mjs --add c57b1269 <待办档> <交接档>`；从 PowerShell `claude stop c57b1269`，等它变成 stopped，再 `claude --resume <sessionId> --bg --plugin-dir … "读 handoff.md 开机"`。观察 24 小时，有空叫或重复叫就退回 hook。
+3. **第 3 阶段**：合并成一个收集器（不随会话结束，每个身份一个队列）。
+4. **第 4 阶段**：审计复核记录以后才退旧机制。
+
+**还没验的**：真的用完额度再恢复、清空时后台 shell 还在不在、stop 再 resume 带新参数以后 pin 还在不在、等权限时的热重载。

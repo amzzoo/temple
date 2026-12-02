@@ -9,28 +9,32 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-// 加新的通用档就加在这里；test/kit-export.test.js 会检查 scripts/wake/ 下的档都在清单里。
+// 加新的通用档就加在这里；test/kit-export.test.js 会检查 scripts/wake/、scripts/sched/ 下的档都在清单里。
 export const FILES = [
   'docs/CLAUDE-KIT.md',
   'scripts/kit/export.mjs',
   'scripts/quiet.mjs',
   'scripts/watch-github.ps1',
+  'scripts/sched/README.md',
+  'scripts/sched/collector.ps1',
+  'scripts/sched/install.mjs',
+  'scripts/sched/mod/.claude-plugin/.gitignore',
+  'scripts/sched/mod/.claude-plugin/plugin.json',
+  'scripts/sched/mod/hooks/decide.mjs',
+  'scripts/sched/mod/hooks/hooks.json',
+  'scripts/sched/mod/hooks/register.ts',
+  'scripts/sched/mod/tsconfig.json',
   'scripts/wake/README.md',
   'scripts/wake/auto-clear.mjs',
   'scripts/wake/boot.mjs',
-  'scripts/wake/collector.ps1',
   'scripts/wake/idle-rewake.mjs',
   'scripts/wake/install.mjs',
   'scripts/wake/resolve.mjs',
   'scripts/wake/stop-guard.mjs',
   'scripts/wake/todo.mjs',
-  'scripts/wake/mod/.claude-plugin/.gitignore',
-  'scripts/wake/mod/.claude-plugin/plugin.json',
-  'scripts/wake/mod/hooks/hooks.json',
-  'scripts/wake/mod/hooks/register.ts',
-  'scripts/wake/mod/tsconfig.json',
   'test/kit-export.test.js',
   'test/quiet.test.js',
+  'test/sched.test.js',
   'test/wake.test.js',
 ];
 

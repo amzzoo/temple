@@ -70,7 +70,7 @@
 - 部署、服务器、Nginx、连线容量、后台设定页的操作，加一个后台设定之前：`docs/OPERATIONS.md`（原「部署」）
 - 挑下一件事、正式运营前核对：`docs/TODO.md`（原「还没做的事」）；阶段计划 `docs/ARCHITECTURE.md` 第 12 节
 - 分工、合并、压测、外部建议的流程：`CONTRIBUTING.md`；已经定过的事：`docs/DECISIONS.md`；压测结果：`docs/loadtest.md`
-- 把省额度、叫醒、监看的方法带到别的项目，或改了 `scripts/wake/`、`scripts/quiet.mjs` 之后：`docs/CLAUDE-KIT.md`（`node scripts/kit/export.mjs <文件夹>`；新加的档要加进导出清单，测试会查）
+- 把省额度、叫醒、监看的方法带到别的项目，或改了 `scripts/wake/`、`scripts/sched/`、`scripts/quiet.mjs` 之后：`docs/CLAUDE-KIT.md`（`node scripts/kit/export.mjs <文件夹>`；新加的档要加进导出清单，测试会查）
 
 ## 一定要守的（原文，分文档里也有一份）
 

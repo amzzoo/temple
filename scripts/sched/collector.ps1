@@ -2,7 +2,7 @@
 # Reuses scripts/watch-github.ps1 as-is (IdVerdict fixed-ID routing + old-rule fallback, seen.json dedupe)
 # by running it with -Once every IntervalSec, and adds what it lacks: backoff on failure / rate limit.
 # Stop it by creating <StateDir>/stop. Example:
-#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/wake/collector.ps1 -StateDir C:/x/watch -PendingPath C:/x/todo.txt
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sched/collector.ps1 -StateDir C:/x/watch -PendingPath C:/x/todo.txt
 param(
   [string]$Watch = (Join-Path $PSScriptRoot '..\watch-github.ps1'),
   [string]$Names = 'server',
