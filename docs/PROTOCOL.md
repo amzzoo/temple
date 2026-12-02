@@ -6,7 +6,7 @@
 
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
-- 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`go{map}`、`ping`
+- 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z, interruptWorship?}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`go{map}`、`ping`
 - 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
 - 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
   收到 `queue{pos}`（第几位，1 = 下一个）：位置变了才发、每秒最多一次，没变也每 5 秒发一次（浏览器收到就重新计 15 秒的快照计时，不重连）。断线重连的人一样排队。
@@ -77,7 +77,15 @@
   动作事件 `ev{a, by, t0, ...}`（供奉物是 `ev{a, item, t0}`）也带服务器时间 `t0`，实时事件和快照恢复用同一个时间基准。每人同一时间只有一个进行中的动作，新的取代旧的。
 - 移动只同步目的地：`ev{a:'move', id, x, z}`。服务器和各个画面都从各自"此刻的位置"按 `WALK_SPEED` 直线走过去。
   目的地要能站、直线不能穿过障碍（绕路由客户端拆成几段），任意 1 秒内最多 `MOVE_PER_SEC` 次；
-  不行就回 `no{a:'move', reason:'blocked'|'rate', x, z}`，带上服务器认为的位置。静坐中移动 = 起身（先发 `ev:state`）。
-- 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair
+  不行就回 `no{a:'move', reason:'blocked'|'rate'|'worship', x, z}`，带上服务器认为的位置。静坐中移动 = 起身（先发 `ev:state`）。礼拜中要带 `interruptWorship: true` 才能走（见上面的三拜）。
+- 可中断的三拜（#246，PROTOCOL 35，维护者 2026-11-28「三拜吧，可以随时中断」）：礼拜 `ACTIONS.worship.dur` = `WORSHIP_BOWS`（3）× `WORSHIP_BOW_MS`（6 秒）= 18 秒。
+  后进来、重连的人照快照 / `ev:join` 的 `act{a:'worship', t0}` 用 `worshipBow(now − t0)`（`shared/rules.js`，回 `{bow: 0|1|2, into}`，拜完了回 `null`）从同一拜的同一个进度开始播。
+  礼拜中没带 `interruptWorship` 的 `move` 照旧回 `no{a:'move', reason:'worship', x, z}`（走到一半的路线、按住的键），礼拜继续。
+  要中断（方向键、点地面）就送 `move{x, z, interruptWorship: true}`（只认 `true`），**Esc = 走到原地**（`x, z` 是自己现在的位置）。服务器照一般的移动检查（限流、能不能站、直线能不能走）：
+  通过了才结束礼拜，发一般的 `ev{a:'move', id, x, z}`（紧凑的 move 记录，没有新的消息种类）给自己和看得到他的人（近处名单 = 收到 `ev:worship` 的人；名单外两层本来就不送动作，照各自的周期收到位置），
+  画面收到这个人的 `ev:move` 就结束他的礼拜动画、取消余下的磬声；被拒绝（`blocked` / `rate`）回 `no{a:'move', reason, x, z, wait?}`，什么都不改，礼拜照样继续。
+  重复礼拜：还在三拜时（冷却过了也一样）回 `no{a:'worship', reason:'worship', wait}`（`wait` 是这三拜还剩几毫秒）；10 秒冷却照旧从起拜算，中断之后照冷却（`no:cooldown`）。
+  其他动作不变：走动照旧直接结束合掌、木鱼等，不用带 `interruptWorship`；三拜中做别的动作照旧"新的取代旧的"（画面也要结束礼拜、取消磬声）。传送 `go` 在三拜中照旧回 `worship`。
+- 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair / worship（还在三拜，#246）
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart / watchfull
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。

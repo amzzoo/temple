@@ -167,6 +167,63 @@ test('走动中礼拜时，双方先收到停止位置再收到礼拜', async ()
   }
 });
 
+// 可中断的三拜（#246）：中断要经服务器确认；被拒绝的中断不发给任何人、礼拜照样继续；确认了就发 ev:move 给自己和看得到他的人
+test('三拜中：拒绝的中断照样拜；确认的中断（点地 / Esc）自己和别人都收到 ev:move，后进来的人看不到礼拜', async () => {
+  const a = client(), b = client();
+  try {
+    const sa = await a.next((m) => m.t === 'snapshot');
+    await b.next((m) => m.t === 'snapshot');
+    const me = sa.people.find((p) => p.id === sa.you);
+    const move = (m) => m.t === 'ev' && m.a === 'move' && m.id === sa.you;
+    a.send({ t: 'do', a: 'worship' });
+    for (const c of [a, b]) await c.next((m) => m.t === 'ev' && m.a === 'worship' && m.by === sa.you);
+    a.send({ t: 'do', a: 'worship' }); // 还在拜：不能重开
+    const again = await a.next((m) => m.t === 'no' && m.a === 'worship');
+    assert.equal(again.reason, 'worship');
+    assert.ok(again.wait > 15_000 && again.wait <= 18_000, `还剩 ${again.wait} 毫秒`);
+    a.send({ t: 'move', interruptWorship: true, x: 1000, z: 1000 }); // 走不到：拒绝
+    assert.equal((await a.next((m) => m.t === 'no' && m.a === 'move' && m.reason === 'blocked')).x, me.x);
+    a.send({ t: 'move', interruptWorship: 'yes', x: me.x, z: me.z }); // 不是 true 不算
+    assert.equal((await a.next((m) => m.t === 'no' && m.a === 'move' && m.reason === 'worship')).x, me.x);
+    await sleep(300);
+    for (const c of [a, b]) assert.equal(c.msgs.filter(move).length, 0, '拒绝的中断不发 ev:move');
+    const c = client();
+    const sc = await c.next((m) => m.t === 'snapshot');
+    assert.equal(sc.people.find((p) => p.id === sa.you).act?.a, 'worship', '被拒绝之后还在拜');
+    c.ws.close();
+    a.send({ t: 'move', interruptWorship: true, x: me.x, z: me.z }); // Esc：原地
+    for (const v of [a, b]) assert.deepEqual(await v.next(move), { t: 'ev', a: 'move', id: sa.you, x: me.x, z: me.z });
+    const d = client();
+    const sd = await d.next((m) => m.t === 'snapshot');
+    assert.equal(sd.people.find((p) => p.id === sa.you).act, undefined, '中断了：后进来的人不播礼拜');
+    d.ws.close();
+  } finally {
+    a.ws.close(); b.ws.close();
+  }
+});
+
+test('三拜到一半重连：快照照服务器时间带 act，进度接得上，之后照样能中断', async () => {
+  const token = tok('worship-back');
+  const a = client({ token });
+  const sa = await a.next((m) => m.t === 'snapshot');
+  a.send({ t: 'do', a: 'worship' });
+  const ev = await a.next((m) => m.t === 'ev' && m.a === 'worship');
+  await sleep(400);
+  a.ws.close(); await a.closed;
+  const a2 = client({ token });
+  try {
+    const s2 = await a2.next((m) => m.t === 'snapshot');
+    assert.equal(s2.you, sa.you);
+    const self = s2.people.find((p) => p.id === s2.you);
+    assert.deepEqual(self.act, { a: 'worship', t0: ev.t0 });
+    assert.ok(s2.now - self.act.t0 >= 400 && s2.now - self.act.t0 < 6000, `进度 ${s2.now - self.act.t0} 毫秒（第一拜）`);
+    a2.send({ t: 'move', interruptWorship: true, x: self.x, z: self.z });
+    assert.equal((await a2.next((m) => m.t === 'ev' && m.a === 'move' && m.id === s2.you)).x, self.x);
+  } finally {
+    a2.ws.close();
+  }
+});
+
 test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0', NEAR_FAR: '0' }); // 名单外两层另外测 // 只按名次（粘性迟滞另外测）
   await new Promise((r) => s.server.once('listening', r));
