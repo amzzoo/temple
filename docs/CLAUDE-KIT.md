@@ -62,4 +62,4 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 
 真的用完额度再恢复后接着做（等它自然发生）、Mod 方案下的 pin、macOS / Linux。
 
-已经验过：Mod 用 `command.run({command:'clear'})` 清空，会话里 `run_in_background` 的后台命令照跑（#444 A4(c)）；`claude stop` 会停掉后台命令，但晚大约 10 秒；用 `Start-Process` 起的程序不随会话结束（A4(b)）。
+已经验过：Mod 用 `command.run({command:'clear'})` 清空，会话里 `run_in_background` 的后台命令照跑（#444 A4(c)）；`claude stop` **不一定**停掉后台命令（一次实验晚大约 10 秒停了；Fable 换 job 那次 39 个 bash 进程都还在跑，#444 7360337641），换 job 以后要自己核对、停掉旧 job 起的进程；用 `Start-Process` 起的程序不随会话结束（A4(b)）。

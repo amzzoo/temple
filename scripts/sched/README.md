@@ -38,6 +38,9 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 4. CLI 回 `backgrounded · <新 job ID> · <名字>`。这次 sessionId **没变**，新 job ID 就是 sessionId 的前 8 位。用这个 ID `node scripts/sched/install.mjs --add <新 ID> <待办档> <交接档>`；Mod 每分钟重读登记档，先开再登记也接得上。
 5. 用只读方式看新 job 的 `state.json`，确认 `respawnFlags` 带着原来的参数和 `--plugin-dir`，以后不带参数 resume 也会带着 Mod 回来；再看 `mod.log` 有 `registered`。
 6. 旧 job 只 stop、**不要 `rm`**：`rm` 会把它的工作树一起删掉。
+   - **核对旧 job 的后台进程**：2026-12-02 Fable 那次，`claude stop c57b1269` 以后，它的监看和 12 个闹钟（一共 39 个 bash 进程）都还在跑（Fable 7360337641），和 A4 记的「晚大约 10 秒会停掉」不一样。
+   - 它们的 `CLAUDE_JOB_DIR` 还指着旧 job：监看会去叫醒已经停掉的旧 job，闹钟看的也是旧 job 的状态。
+   - 新 job 开机以后，按 `CLAUDE_JOB_DIR` 或命令列找出旧 job 起的进程，全部停掉，再在新 job 里重开。
 7. **pin 要维护者在 agent view 按 Ctrl+T**，AI 不能代按。固定之前，副本闲 60 分钟就会被收回，Mod 也跟着停；所以每次醒来看它还在不在，不在、又有点名时，就不带参数 resume。
 
 **新开的 job**：`claude --bg --plugin-dir <仓库>/scripts/sched/mod -n <名字> "<开机提示>"`。参数存在 job 里，`--resume` 会带回来（实测）。
