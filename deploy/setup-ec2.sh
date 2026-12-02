@@ -621,6 +621,7 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_max_temp_file_size 0; # 不把 Node 的回应先写进暂存档：讲经素材照听众的速度送（#496）
     }
     location @strip {
         rewrite ^/r/[^/]+(/lectures\.json|/lecture-media/.+)$ $1 break;
@@ -628,9 +629,14 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_max_temp_file_size 0; # 不把 Node 的回应先写进暂存档：讲经素材照听众的速度送（#496）
     }
 EOF
 )
+# proxy_max_temp_file_size 0（#496）：Nginx 默认把上游回应先读进暂存档（每个请求最多 1 GB）。讲经素材一个档 5–120 MB，
+# 听众（<audio> 送 Range: bytes=0-）每秒只拿 24 KB，Nginx 却马上把整档从 Node 拉完写进磁盘：20 人同时开始听，
+# Node 15 秒读档 2.3 GB、约六成单核，Nginx 写盘 2.3 GB；1,000 人就是约 115 GB，磁盘只有 49 GB。设 0 以后只用记忆体里的缓冲，
+# Node 照听众的速度送（实测见 docs/loadtest.md 第四十九次）。别的转给 Node 的回应都小于缓冲，没有差别。
 # @strip：模块相对自己拿的讲经节目单、素材（/r/<P>/lectures.json）去掉前缀交给 Node；其他拿不到的（旧前缀已经清掉）
 # 一律 404（改成 /r/ 问 Node，Node 不认），不让旧页面拿到另一版的档、混版（#315 更正 1）
 # 档的类型和 Node 一样（server/static-routes.js 的 TYPES）；不在线上现压（gzip off），只给部署时压好的 .gz、.br
