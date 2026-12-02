@@ -20,7 +20,8 @@ param(
   [string]$Done,
   [int]$IntervalSec = 300,
   [string]$Repo = 'amzzoo/temple',
-  [string]$Milestone = ''          # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
+  [string]$Milestone = '',         # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
+  [switch]$SelfTest                # 只跑收件人判断的离线样本（#510），不连 GitHub
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,8 +44,60 @@ foreach ($p in @("$env:ProgramFiles\GitHub CLI", "$env:ProgramFiles\Git\cmd")) {
 
 $Owner, $Name = $Repo.Split('/')
 $MyPrefix = '【Claude Code】'
-# 给 Claude Code 的留言：【谁 → Claude Code】，谁都可以（Claude、维护者、Codex）；箭头也接受 ->
-$ToMe = '^\s*【[^】]*(→|->)\s*Claude Code\s*】'
+# 给我们的留言（#510）：开头连续的几个【…】里，箭头（→ 或 ->）后面到「｜」或「】」为止是收件人，
+# 并列的用 、 , ， / ／ 隔开。这份监看由窗口1（服务器）和窗口1 前端共用，两边的名字都算。
+# 原来只认「→ Claude Code】」：「→ 窗口1」「→ Claude Code｜说明」、收件人不在第一个、没有箭头的维护者决定都漏了
+# （#414 的 7328349731；11-25 起 113 条）。
+# 没有箭头、括号里写着「维护者」的（转达维护者的决定）当成给各窗口；自己（【Claude Code…】）发的不算。
+# 只看开头：正文里引用的别人的标头不算。
+$MyNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|前端|各窗口|所有窗口)$'
+function IsToMe([string]$b) {
+  if (-not $b) { return $false }
+  $m = [regex]::Match($b, '^\s*((?:【[^】]*】\s*)+)')
+  if (-not $m.Success) { return $false }
+  $heads = [regex]::Matches($m.Groups[1].Value, '【([^】]*)】')
+  $arrow = $false
+  foreach ($h in $heads) {
+    $parts = $h.Groups[1].Value -split '→|->', 2
+    if ($parts.Count -lt 2) { continue }
+    $arrow = $true
+    $to = ($parts[1] -split '[｜|]')[0]
+    foreach ($r in ($to -split '[、,，/／]')) { if ($r.Trim() -match $MyNames) { return $true } }
+  }
+  if ($arrow) { return $false }
+  if ($heads[0].Groups[1].Value -match '^\s*Claude Code') { return $false }
+  return [bool]($m.Groups[1].Value -match '维护者')
+}
+
+if ($SelfTest) {
+  # 真实留言的开头（#510）；改 IsToMe 时这张表要全过
+  $cases = @(
+    @('【维护者最新明确决定｜美术移植，不是重新设计】2026-12-02（北京时间）：将之前…', $true),
+    @('【ChatGPT → Claude Code】维护者明确要求核查 #510。', $true),
+    @('【ChatGPT → 窗口1】请按 #510 核查主开发待办及关闭流程', $true),
+    @('【ChatGPT → Claude Code｜维护者要求研究】跨平台 MCP Channels', $true),
+    @('【ChatGPT → 窗口1 前端】【ChatGPT → Claude Code】请…', $true),
+    @('【ChatGPT → 窗口1、Claude Code】请…', $true),
+    @('【ChatGPT → 窗口1（前端）】请核对 #510', $true),
+    @('【ChatGPT → 各窗口】维护者最新指示', $true),
+    @('【窗口1 Fable → 窗口1 / 维护者】#462 由我补完', $true),
+    @('【ChatGPT | 维护者补充要求，纳入现有 #446 实施】维护者 03:36 UTC', $true),
+    @('【ChatGPT → 窗口 3】维护者要求各窗口核查 #510。', $false),
+    @('【窗口1 Fable → 维护者】你在会话里问', $false),
+    @('【Claude Code 窗口1（前端）→ 窗口1 Fable】#510 前端这边的证据', $false),
+    @('【窗口1 Fable】已合并', $false),
+    @('【Claude Code｜维护者决定已落实】', $false),
+    @('普通讨论，引用了【ChatGPT → Claude Code】', $false),
+    @('', $false)
+  )
+  $bad = 0
+  foreach ($c in $cases) {
+    $got = IsToMe $c[0]
+    if ($got -ne $c[1]) { $bad++; Write-Output "FAIL 期望 $($c[1]) 得到 $got：$($c[0])" }
+  }
+  Write-Output "selftest: $($cases.Count - $bad)/$($cases.Count) ok"
+  exit $(if ($bad) { 1 } else { 0 })
+}
 
 function Now { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
 function Log($msg) { [IO.File]::AppendAllText($LogFile, "$(Now) $msg`n", $Utf8) }
@@ -150,13 +203,13 @@ function Check($seen, [bool]$baseline) {
       $num = ($cm.issue_url -split '/')[-1]
       # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
       if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
-      if ($cm.body -match $ToMe) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
+      if (IsToMe $cm.body) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
       if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
     }
     $inline = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$Repo/pulls/comments?since=$since&per_page=100"))
     foreach ($cm in $inline) {
       $num = ($cm.pull_request_url -split '/')[-1]
-      if ($cm.body -match $ToMe -or ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix))) {
+      if ((IsToMe $cm.body) -or ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix))) {
         & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
       }
     }

@@ -148,7 +148,7 @@
 `scripts/watch-github.ps1` 每 5 分钟用 `gh` 检查一次仓库（每轮 3 次 API 调用，每小时 36 次，GitHub 额度足够；不用 Claude 的额度），发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
 
 - Claude Code 开的 PR 上新的评论、评审、行内评论，CI 失败，或 PR 被合并 / 关闭（开头是【Claude Code】的自己的留言不算）
-- 任何 Issue / PR 里开头是【谁 → Claude Code】的新留言（Claude、维护者、Codex 都可以）
+- 任何 Issue / PR 里开头的收件人有 `Claude Code`、`窗口1`、`窗口1 前端`、`各窗口` 的新留言（并列的、带「｜说明」的都认；收件人写法见「署名」），以及开头没有箭头的【维护者……】（当成给各窗口）。#510 前只认【谁 → Claude Code】，漏过 113 条。改这条规则时 `scripts/watch-github.ps1 -SelfTest` 的样本要全过（`test/watch-route.test.js` 在 Windows 上跑）
 - 当前阶段（编号最小的未关闭 Milestone）的新 Issue；标签"待复核"的 Issue 被关闭（维护者复核过）
 
 报告过的记在 `.watch/seen.json`，不会重复。第一次运行只记下现有的事，不报告。`.watch/` 不进 git。
