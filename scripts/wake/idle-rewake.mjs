@@ -11,6 +11,7 @@
 // - 每次挂上都把收到的栏位记进 rewake.log（StopFailure 的格式文档没写全，照实记）
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
 import { actionable, resetAt, wakeBlock } from './todo.mjs';
 import { resolve } from './resolve.mjs';
 
@@ -45,9 +46,37 @@ const fields = Object.fromEntries(Object.entries(input).filter(([k]) => !/transc
   .map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 300) : v]));
 log(`armed ${me} job=${r.job || '?'} event=${input.hook_event_name}${failed ? ` wakeAt=${new Date(wakeAt).toISOString()} reset=${reset ? new Date(reset).toISOString() : 'unknown'}` : ''} fields=${JSON.stringify(fields).slice(0, 1500)}`);
 
-const wake = (msg) => { log(`rewake ${me}: ${msg.slice(0, 80)}`); process.stderr.write(msg); process.exit(2); };
+// 闲满 60 分钟的后台会话，进程会被收回（#444 实测：04:31 收回，这个背景程序还活着）。
+// 叫之前先看会话进程还在不在：在就照常 exit 2；不在了就用官方的 `claude --resume <会话 ID> --bg` 在原 ID 上叫回来。
+// 只在确认进程不在时才这样做（维护者：stop/resume 不当日常通知，只当进程真的不在时的兜底）。
+const [CLAUDE_BIN, ...CLAUDE_PRE] = JSON.parse(process.env.WAKE_CLAUDE_CMD || '["claude"]'); // 测试换成假的
+function sessionGone() {
+  if (process.env.WAKE_ASSUME_ALIVE === '1' || !r.job) return false;
+  try {
+    const out = execFileSync(CLAUDE_BIN, [...CLAUDE_PRE, 'agents', '--json', '--all'], { encoding: 'utf8', timeout: 60_000, windowsHide: true });
+    const a = JSON.parse(out).find((x) => x.id === r.job);
+    if (!a) return false; // 读不到就当它还在，不冒险叫出副本
+    if (!a.pid) return true;
+    try { process.kill(a.pid, 0); return false; } catch { return true; }
+  } catch (e) { log(`agents check failed: ${e.message.slice(0, 120)}`); return false; }
+}
+const wake = (msg) => {
+  waking = true;
+  if (sessionGone()) {
+    const sid = jobState()?.sessionId || input.session_id;
+    log(`resume ${me}: process gone, claude --resume ${sid} --bg`);
+    const p = spawn(CLAUDE_BIN, [...CLAUDE_PRE, '--resume', sid, '--bg', msg], { cwd: input.cwd || undefined, detached: true, stdio: 'ignore', windowsHide: true });
+    p.on('error', (e) => { log(`resume failed: ${e.message}`); process.exit(0); });
+    p.unref();
+    setTimeout(() => process.exit(0), 3000);
+    return;
+  }
+  log(`rewake ${me}: ${msg.slice(0, 80)}`); process.stderr.write(msg); process.exit(2);
+};
+let waking = false;
 
 const tick = () => {
+  if (waking) return;
   if (fs.readFileSync(LOCK, 'utf8') !== me) { log(`superseded ${me}`); process.exit(0); }
   const n = items().length;
   const block = wakeBlock(jobState());

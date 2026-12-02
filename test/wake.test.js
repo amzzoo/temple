@@ -136,7 +136,7 @@ test('端到端：压缩震荡时不叫醒，状态恢复后才叫', async () =>
   const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 300 } });
   fs.writeFileSync(todo, '做 A\n');
   setJob(h, 'c57b1269', { state: 'blocked', tempo: 'active', detail: 'Autocompact is thrashing: x' });
-  const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs')], { env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), TICK_MS: '100' } });
+  const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs')], { env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), TICK_MS: '100', WAKE_ASSUME_ALIVE: '1' } });
   p.stdin.end(JSON.stringify({ hook_event_name: 'Stop' }));
   let code = null; p.on('exit', (c) => { code = c; });
   await new Promise((r) => setTimeout(r, 1200));
@@ -145,4 +145,26 @@ test('端到端：压缩震荡时不叫醒，状态恢复后才叫', async () =>
   await new Promise((r) => { if (code !== null) r(); else p.on('exit', r); });
   assert.strictEqual(code, 2);
   assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /hold .*thrashing[\s\S]*rewake/);
+});
+
+test('端到端：会话进程被收回（闲满 60 分钟）就用 claude --resume <会话 ID> --bg 在原 ID 上叫回来', async () => {
+  const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 200 } });
+  fs.writeFileSync(todo, '做 A\n');
+  setJob(h, 'c57b1269', { state: 'done', tempo: 'idle', sessionId: 'sess-after-clear' });
+  const calls = path.join(h, 'calls.txt');
+  const fake = path.join(h, 'fake-claude.mjs');
+  fs.writeFileSync(fake, `import fs from 'node:fs';
+const a = process.argv.slice(2);
+if (a[0] === 'agents') process.stdout.write(JSON.stringify([{ id: 'c57b1269', state: 'done' }])); // 列得到、没有 pid = 进程不在
+else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
+  const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs')], {
+    env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), TICK_MS: '100', WAKE_CLAUDE_CMD: JSON.stringify([process.execPath, fake]) },
+  });
+  p.stdin.end(JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-old', cwd: h }));
+  const code = await new Promise((r) => p.on('exit', r));
+  assert.strictEqual(code, 0); // 不是 exit 2：会话已经不在，改用 resume
+  const a = JSON.parse(fs.readFileSync(calls, 'utf8').trim());
+  assert.deepStrictEqual(a.slice(0, 3), ['--resume', 'sess-after-clear', '--bg']); // 用 job 现在的会话 ID（清空后会变）
+  assert.match(a[3], /还有 1 件任务/);
+  assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /resume .*process gone/);
 });
