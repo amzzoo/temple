@@ -801,7 +801,7 @@ export function start(opts = {}) {
     // 新来的访客进山门时已经照 wl.open() 算过名额（I2）；这里只守住轮到的人替他留的座位（回来的人原本就有座位）
     if (!c.fromWatch && !room.byToken.has(token) && freeSeats() <= wl.offered) return bye(c, 'full');
     const r = room.join(token);
-    // 观礼的人按了"入寺"、排队时最后的空位没了（例如座位改小）：回到观礼、候补原来的位置，如实说满了，不断线（#156；CLAUDE.md 观礼：还是满的留在观礼）
+    // 观礼的人按了"入寺"、排队时最后的空位没了（例如座位改小）：回到观礼、候补原来的位置，如实说满了，不断线（#156；docs/PROTOCOL.md 观礼：还是满的留在观礼）
     if (r.error === 'full' && c.fromWatch) { wl.back(c.wkey, Date.now(), false); c.fromWatch = false; save(); startWatching(c); metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); }
     if (r.error) return bye(c, r.error); // 计数在 bye 里（bye.full、bye.hello）
     // 提交点（#315 7289532623 第 2 节）：room.join 成功的这一刻、同一段同步的程序里消掉票（票消掉 ⇔ 人在 Room 里，I4），
