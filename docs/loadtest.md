@@ -40,6 +40,7 @@
 - **改 `proxy_max_temp_file_size 0` 以后照听众的速度送**，写盘 0、Node 的 CPU 和 RSS 在噪声内。PR #496 把它加进 `@node`、`@strip`（别的转给 Node 的回应都比缓冲小，没有差别）。
 - **还没量的**：几百、一千人同时听（这次只有 20 人，从一台家用电脑连）。之后可以再比"Nginx 直接给素材档"（`sendfile`，Node 完全不碰；但 Nginx 要读得到 `/var/lib/jingshan-media`，素材的白名单也要改成在 Nginx 这边）。
 - 实验 B 是暂时改线上的 Nginx 设定量的，量完已改回；PR 合并部署后才生效。
+- **部署后复核**（#496 合并后在开发机跑 main `f7e03be` 的 `setup-ec2.sh`，`nginx -T` 里两处都有 `proxy_max_temp_file_size 0`；同样 20 人 × 24 KB/s × 90 秒）：每人拿到 2.0 MB；Nginx 写盘 0；Node 读档 120 MB（头 10 秒 74 MB 的缓冲，之后照听众的速度）；Node CPU 第 10–90 秒共 1.0 秒（约 1.3% 单核）；**RSS 157 → 157 MB**；**Node 打开的档 52 → 74**（每个听众约多 1 个，听完回到 33）。审计估的"每条 stream 约 64 KB、1,000 人约 60–70 MB"这次 20 人量不出来（在噪声里），几百人时再量。
 
 ---
 
