@@ -171,7 +171,7 @@ else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
 
 for (const how of ['pause', 'remove']) {
   test(`端到端：挂上以后维护者${how === 'pause' ? '放了 pause 档' : '取消登记（--remove）'}，就不叫、也不 resume（#462 Fable：人工停止后不复活）`, async () => {
-    const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 1500 } });
+    const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 5000 } }); // 看到 pause 下一轮就退出，idleMs 大一点不会拖慢测试
     fs.writeFileSync(todo, '做 A\n');
     setJob(h, 'c57b1269', { state: 'done', tempo: 'idle', sessionId: 'sess-1' });
     const calls = path.join(h, 'calls.txt');
@@ -184,7 +184,8 @@ else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
       env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), TICK_MS: '100', WAKE_CLAUDE_CMD: JSON.stringify([process.execPath, fake]) },
     });
     p.stdin.end(JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-1', cwd: h }));
-    await new Promise((r) => setTimeout(r, 400)); // 已经挂上（lock 写了），还没到 idleMs
+    const logf = path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log');
+    while (!(fs.existsSync(logf) && /armed/.test(fs.readFileSync(logf, 'utf8')))) await new Promise((r) => setTimeout(r, 50)); // 等它真的挂上（机器忙时启动慢，固定等会偶发失败）
     if (how === 'pause') fs.writeFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'pause'), '');
     else fs.writeFileSync(path.join(h, 'wake', 'config.json'), JSON.stringify({ jobs: {} }));
     const code = await new Promise((r) => p.on('exit', r));
