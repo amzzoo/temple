@@ -97,6 +97,10 @@ function uninstall() {
 function add(job, todo, mins) {
   if (!/^[0-9a-f]{8}$/.test(job || '')) throw new Error('job ID 是 8 位十六进制，例如 c57b1269（CLAUDE_JOB_DIR 的最后一段）');
   if (!todo) throw new Error('要给待办档的路径');
+  // 同一个 job 只能有一个叫醒者（#444 Fable 7358748435 A1）：已经登记在 Mod 调度的拒绝
+  const sched = process.env.SCHED_HOME || path.join(CLAUDE, 'sched');
+  if (readJson(path.join(sched, 'config.json'), { jobs: {} })?.jobs?.[job])
+    throw new Error(`${job} 已经登记在 Mod 调度（${fwd(path.join(sched, 'config.json'))}）：同一个 job 只能有一个叫醒者，先 node scripts/sched/install.mjs --remove ${job}`);
   const cfg = readJson(CONFIG, { jobs: {} });
   cfg.jobs ||= {};
   cfg.jobs[job] = { todo: fwd(path.resolve(todo)), ...(mins ? { idleMs: Math.round(Number(mins) * 60_000) } : {}) };

@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// #444 Mod 调度的登记（Fable 7358748435 A1）：~/.claude/sched/config.json。不改 settings.json，Mod 靠 --plugin-dir 载入。
+// 同一个 job 只能有一个叫醒者：已经登记在叫醒 hook（~/.claude/wake/config.json）的，这里拒绝；反过来 scripts/wake/install.mjs 也拒绝。
+//   node scripts/sched/install.mjs --add <job ID> <待办档> [交接档]   交接档给了才会自动清（门槛见 mod/hooks/decide.mjs）
+//   node scripts/sched/install.mjs --remove <job ID>
+//   node scripts/sched/install.mjs --status
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const CLAUDE = path.join(os.homedir(), '.claude');
+export const SCHED_HOME = () => process.env.SCHED_HOME || path.join(CLAUDE, 'sched');
+export const WAKE_HOME = () => process.env.WAKE_HOME || path.join(CLAUDE, 'wake');
+const fwd = (p) => p.replace(/\\/g, '/');
+
+export function readJson(f, d) {
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {
+    if (e.code === 'ENOENT') return d;
+    throw new Error(`${f} 不是合法的 JSON，没有改动：${e.message}`);
+  }
+}
+function writeJson(f, o) {
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f + '.tmp', JSON.stringify(o, null, 2) + '\n');
+  fs.renameSync(f + '.tmp', f);
+}
+
+// 另一边有没有登记这个 job（两边都用这个函数，规则只写一份）
+export function registeredIn(home, job) {
+  return !!readJson(path.join(home, 'config.json'), { jobs: {} })?.jobs?.[job];
+}
+
+export function add(job, todo, handoff) {
+  if (!/^[0-9a-f]{8}$/.test(job || '')) throw new Error('job ID 是 8 位十六进制，例如 c57b1269（CLAUDE_JOB_DIR 的最后一段）');
+  if (!todo) throw new Error('要给待办档的路径');
+  if (registeredIn(WAKE_HOME(), job))
+    throw new Error(`${job} 已经登记在叫醒 hook（${fwd(path.join(WAKE_HOME(), 'config.json'))}）：同一个 job 只能有一个叫醒者，先 node scripts/wake/install.mjs --remove ${job}`);
+  const f = path.join(SCHED_HOME(), 'config.json');
+  const cfg = readJson(f, { jobs: {} });
+  cfg.jobs ||= {};
+  cfg.jobs[job] = { todo: fwd(path.resolve(todo)), ...(handoff ? { handoff: fwd(path.resolve(handoff)) } : {}) };
+  writeJson(f, cfg);
+  return cfg.jobs[job];
+}
+
+export function remove(job) {
+  const f = path.join(SCHED_HOME(), 'config.json');
+  const cfg = readJson(f, { jobs: {} });
+  delete cfg.jobs?.[job];
+  writeJson(f, cfg);
+}
+
+function status() {
+  const cfg = readJson(path.join(SCHED_HOME(), 'config.json'), { jobs: {} });
+  const jobs = Object.entries(cfg.jobs || {});
+  if (!jobs.length) return console.log('Mod 调度还没有登记任何 job。');
+  for (const [job, c] of jobs) {
+    let last = '-';
+    try { last = fs.readFileSync(path.join(SCHED_HOME(), 'state', job, 'mod.log'), 'utf8').trim().split('\n').pop().slice(0, 160); } catch {}
+    const paused = fs.existsSync(path.join(WAKE_HOME(), 'state', job, 'pause'));
+    console.log(`${job}  ${c.todo}${c.handoff ? `  交接档 ${c.handoff}` : '  （没给交接档，不自动清）'}${paused ? '  [暂停]' : ''}` +
+      `${registeredIn(WAKE_HOME(), job) ? '  ！！也登记在叫醒 hook' : ''}\n  mod.log: ${last}`);
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const [cmd, a, b, c] = process.argv.slice(2);
+  try {
+    if (cmd === '--add') { const r = add(a, b, c); console.log(`Mod 调度登记了 ${a} → ${r.todo}${r.handoff ? `，交接档 ${r.handoff}` : ''}`); }
+    else if (cmd === '--remove') { remove(a); console.log(`Mod 调度取消登记 ${a}`); }
+    else if (cmd === '--status' || !cmd) status();
+    else throw new Error(`不认识的参数 ${cmd}`);
+  } catch (e) { console.error(e.message); process.exit(1); }
+}
