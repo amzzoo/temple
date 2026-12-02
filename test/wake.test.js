@@ -118,10 +118,13 @@ test('安装：合并进 settings、别人的 hook 不动、装两次不重复�
   const s0 = { theme: 'dark', hooks: { Stop: [{ hooks: [other] }] } };
   const s1 = merge(merge(s0, 'C:/Users/U/.claude/wake/bin'), 'C:/Users/U/.claude/wake/bin');
   assert.strictEqual(s1.theme, 'dark');
-  assert.strictEqual(s1.hooks.Stop.length, 2);
+  assert.strictEqual(s1.hooks.Stop.length, 3); // 别人的、叫醒、自动清（#446）
   assert.deepStrictEqual(s1.hooks.Stop[0].hooks, [other]);
   assert.strictEqual(s1.hooks.Stop[1].hooks.filter((h) => h.asyncRewake).length, 1);
+  assert.match(s1.hooks.Stop[2].hooks[0].command, /auto-clear\.mjs/);
   assert.strictEqual(s1.hooks.StopFailure[0].hooks[0].asyncRewake, true);
+  assert.deepStrictEqual(s1.hooks.SessionStart.map((g) => g.matcher), ['clear']); // 只在清空后叫，开机、resume 不叫
+  assert.strictEqual(s1.hooks.SessionStart[0].hooks[0].asyncRewake, true);
   assert.deepStrictEqual(strip(s1), s0);
   assert.deepStrictEqual(strip({ theme: 'x' }), { theme: 'x' });
 });
@@ -238,3 +241,93 @@ else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
     assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /paused\/removed/);
   });
 }
+
+// #446 自动清：什么时候清（纯函数），端到端用假的 claude 看它照顺序 stop、再用 job 原来的 session id resume "/clear"
+const loadC = () => import(pathToFileURL(path.join(W, 'auto-clear.mjs')).href);
+test('自动清：闲满、只剩「等：」、上下文够大、交接档新、30 分钟内没清过，全都满足才清', async () => {
+  const { decide } = await loadC();
+  const now = 10_000_000;
+  const base = { now, quietSince: now - 700_000, block: null, todoItems: 0, tokens: 150_000, handoffMtime: now - 900_000, transcriptMtime: now - 700_000, lastClear: 0, cfg: { handoff: 'h.md' } };
+  assert.strictEqual(decide(base).ok, true);
+  assert.deepStrictEqual(decide({ ...base, block: 'busy' }), { ok: false, why: 'job busy' }); // 在做事：接着等
+  assert.strictEqual(decide({ ...base, quietSince: now - 60_000 }).final, undefined); // 闲不够：接着等
+  assert.match(decide({ ...base, todoItems: 2 }).why, /actionable/); // 有能做的事：交给叫醒，不清
+  assert.strictEqual(decide({ ...base, tokens: 60_000 }).final, true); // 上下文小：这次不清
+  assert.strictEqual(decide({ ...base, cfg: {} }).final, true); // 没登记交接档：不清
+  assert.match(decide({ ...base, handoffMtime: now - 3 * 3_600_000 }).why, /handoff/); // 交接档旧：不清
+  assert.match(decide({ ...base, lastClear: now - 600_000 }).why, /recently/);
+  assert.strictEqual(decide({ ...base, tokens: 50_000, cfg: { handoff: 'h.md', minTokens: 40_000 } }).ok, true); // 门槛可调
+});
+
+test('自动清：上下文大小照对话记录档最后一次请求的 usage 算', async () => {
+  const { contextTokens } = await loadC();
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-')), 't.jsonl');
+  fs.writeFileSync(f, [{ type: 'assistant', message: { usage: { input_tokens: 1, cache_read_input_tokens: 5 } } },
+    { type: 'user', message: { content: 'x' } },
+    { type: 'assistant', message: { usage: { input_tokens: 3, cache_read_input_tokens: 100_000, cache_creation_input_tokens: 2_000 } } }, { type: 'system' }]
+    .map((x) => JSON.stringify(x)).join('\n') + '\n');
+  assert.strictEqual(contextTokens(f), 102_003);
+  assert.strictEqual(contextTokens(path.join(path.dirname(f), 'none.jsonl')), 0);
+});
+
+function fakeClaude(h) {
+  const calls = path.join(h, 'calls.txt');
+  const fake = path.join(h, 'fake-claude.mjs');
+  fs.writeFileSync(fake, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)) + '\\n');`);
+  return { calls, cmd: JSON.stringify([process.execPath, fake]) };
+}
+const usageLine = (n) => JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 1, cache_read_input_tokens: n } } }) + '\n';
+function clearHome(todoText, clearCfg) {
+  const f = fakeHome({ c57b1269: {}, aa8ed493: {} });
+  fs.writeFileSync(f.todo, todoText);
+  const handoff = path.join(f.h, 'handoff.md'); fs.writeFileSync(handoff, '交接');
+  const cfgf = path.join(f.h, 'wake', 'config.json');
+  const cfg = JSON.parse(fs.readFileSync(cfgf, 'utf8')); cfg.jobs.c57b1269.clear = { handoff, ...clearCfg }; fs.writeFileSync(cfgf, JSON.stringify(cfg));
+  setJob(f.h, 'c57b1269', { state: 'done', tempo: 'idle', sessionId: 'sess-original' });
+  const tr = path.join(f.h, 't.jsonl'); fs.writeFileSync(tr, usageLine(200_000));
+  const { calls, cmd } = fakeClaude(f.h);
+  const run = (job) => spawnSync(process.execPath, [path.join(W, 'auto-clear.mjs')], {
+    input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-after-clear', transcript_path: tr, cwd: f.h }), encoding: 'utf8',
+    env: { ...f.env, CLAUDE_JOB_DIR: path.join(f.h, 'jobs', job), TICK_MS: '100', WAKE_CLAUDE_CMD: cmd } });
+  return { ...f, handoff, calls, run, logf: path.join(f.h, 'wake', 'state', 'c57b1269', 'clear.log') };
+}
+
+test('端到端自动清：安全断点先 claude stop <job>，再用 job 原来的 session id resume "/clear"；没开 clear 的 job 什么都不做', async () => {
+  const { h, calls, run, logf } = clearHome('等：CI\n', { idleMs: 300 });
+  assert.strictEqual(run('aa8ed493').status, 0);
+  assert.strictEqual(fs.existsSync(path.join(h, 'wake', 'state', 'aa8ed493', 'clear.log')), false); // 没开 clear：连记录都没有
+  const t0 = Date.now();
+  assert.strictEqual(run('c57b1269').status, 0); // hook 本身马上结束，不挡会话
+  assert.ok(Date.now() - t0 < 5000);
+  await waitLog(logf, /resumed/);
+  const a = fs.readFileSync(calls, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepStrictEqual(a, [['stop', 'c57b1269'], ['--resume', 'sess-original', '--bg', '/clear']]); // 用 job 原来的 id：新 id 会另开 job
+});
+
+test('端到端自动清：交接档旧就不清；有能做的事一直等、不清', async () => {
+  const o = clearHome('等：CI\n', { idleMs: 200 });
+  const old = (Date.now() - 4 * 3_600_000) / 1000; fs.utimesSync(o.handoff, old, old);
+  o.run('c57b1269');
+  await waitLog(o.logf, /skip .*handoff/);
+  assert.strictEqual(fs.existsSync(o.calls), false);
+
+  const b = clearHome('做 A\n', { idleMs: 200 });
+  b.run('c57b1269');
+  await waitLog(b.logf, /armed/);
+  await new Promise((r) => setTimeout(r, 1200));
+  assert.doesNotMatch(fs.readFileSync(b.logf, 'utf8'), /clear \d|skip/);
+  assert.strictEqual(fs.existsSync(b.calls), false);
+  fs.writeFileSync(path.join(b.h, 'wake', 'state', 'c57b1269', 'pause'), ''); // 让看门程序退出
+  await waitLog(b.logf, /paused/);
+});
+
+test('端到端 boot：清空后（SessionStart clear）exit 2 送接续的话，提到交接档和待办档；没开 clear 的不叫', () => {
+  const { h, todo, env } = fakeHome({ c57b1269: { clear: { handoff: 'C:/x/handoff.md' } }, aa8ed493: {} });
+  const run = (job) => spawnSync(process.execPath, [path.join(W, 'boot.mjs')], { input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'clear', session_id: 'n' }),
+    encoding: 'utf8', env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', job), BOOT_DELAY_MS: '10' } });
+  const b = run('c57b1269');
+  assert.strictEqual(b.status, 2);
+  assert.match(b.stderr, /handoff\.md/);
+  assert.ok(b.stderr.includes(todo));
+  assert.strictEqual(run('aa8ed493').status, 0);
+});
