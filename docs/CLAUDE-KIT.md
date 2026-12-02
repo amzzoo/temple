@@ -60,4 +60,6 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 
 ## 还没验的
 
-真的用完额度再恢复后接着做（等它自然发生）、Mod 方案下的 pin、清空时后台 shell 还在不在、macOS / Linux。
+真的用完额度再恢复后接着做（等它自然发生）、Mod 方案下的 pin、macOS / Linux。
+
+已经验过：Mod 用 `command.run({command:'clear'})` 清空，会话里 `run_in_background` 的后台命令照跑（#444 A4(c)）；`claude stop` 会停掉后台命令，但晚大约 10 秒；用 `Start-Process` 起的程序不随会话结束（A4(b)）。
