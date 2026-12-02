@@ -98,13 +98,15 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
   if(!options.treeCards.on&&atlases){atlases.dispose();atlases=null;}
  }
  const api={
-  get temple(){return temple;},get options(){return structuredClone(options);}, limits,
-  get lampOptions(){return options.lamps;},get lampShadows(){return options.lampShadows.on;},
+  get temple(){return temple;},get options(){return structuredClone(options);}, limits, mobile,
+  get lampOptions(){return options.lamps;},get lampGlow(){return options.lampGlow;},get lampShadows(){return options.lampShadows.on;},
   get sunShadows(){return options.sunShadows.on;},get shadowResolution(){return options.sunShadows.resolution;},get clouds(){return options.clouds.on;},
   get pixelRatio(){return options.dpr.on?options.dpr.pixelRatio:null;},
   get loadingPending(){return !paused&&(!photosStarted||stream.busy||uploads.length>0);},
-  get monkAppearance(){return options.monkSmooth;},get relief(){return relief;},get mist(){return options.mist;},heightAt,get crowdOn(){return options.crowd.on;},get crowdLook(){return {atlas:options.crowdAtlas.on,faint:options.crowd.faint};},get monkModelOn(){return options.monkModel.on;},get birds(){return options.birds;},get lotus(){return options.lotus;},
+  get monkAppearance(){return options.monkSmooth;},get relief(){return relief;},get mist(){return options.mist;},heightAt,get crowdOn(){return options.crowd.on;},get crowdLook(){return {atlas:options.crowdAtlas.on,atlasScale:api.monkAtlasScale,faint:options.crowd.faint};},get monkModelOn(){return options.monkModel.on;},get birds(){return options.birds;},get lotus(){return options.lotus;},
   get monkLod(){return options.monkLod;},
+  // 远景人物和远处人群的图集用哪一种解析度（#481）：1 完整、0.5 一半（少下载）；关掉这一项就是完整的
+  get monkAtlasScale(){return options.monkAtlas.on?options.monkAtlas.scale:1;},
   get contactShadows(){return options.contact.on;},
   setLoadPaused(on){paused=on;report();},
   tickLoading(now,frameGap,lastInput,view){

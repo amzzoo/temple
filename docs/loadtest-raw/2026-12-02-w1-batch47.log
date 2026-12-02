@@ -1,0 +1,28 @@
+压测机 i-01a7b05dbca858755：stopped
+Warning: Permanently added '[54.179.240.200]:8443' (ED25519) to the list of known hosts.
+[04:56:16] 压测机 54.179.240.200：4 v26.13.1 
+
+added 1 package in 872ms
+gen-ready
+
+added 1 package in 368ms
+dev-ready
+[04:57:12] 组前 off-1：us+sy 1%、steal 0%
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":128.3,"heap":9.6,"external":32.4,"arrayB
+[04:57:16] == 2026-12-02-w1-jauto-off-1：寺里 2,000 人 stress 9 分钟，第 120 秒另外 5,000 人 1 秒内来（join.auto 关），AT=1796187444314
+[05:05:36] off-1 完成："ok":1250, "msP99":102117 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":103618 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":102372 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":102034 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 
+[05:07:09] 组前 auto-1：us+sy 1%、steal 0%
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":124.7,"heap":9.6,"external":32.4,"arrayB
+[05:07:14] == 2026-12-02-w1-jauto-auto-1：寺里 2,000 人 stress 9 分钟，第 120 秒另外 5,000 人 1 秒内来（JOIN_AUTO=1），AT=1796188041969
+[05:15:34] auto-1 完成："ok":1250, "msP99":136447 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":134102 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":135299 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":134567 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 
+[05:17:07] 组前 off-2：us+sy 1%、steal 0%
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":120.6,"heap":9.6,"external":32.4,"arrayB
+[05:17:13] == 2026-12-02-w1-jauto-off-2：寺里 2,000 人 stress 9 分钟，第 120 秒另外 5,000 人 1 秒内来（join.auto 关），AT=1796188641010
+[05:25:33] off-2 完成："ok":1250, "msP99":94506 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":94695 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":94456 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":94306 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 
+[05:27:06] 组前 auto-2：us+sy 0%、steal 0%
+server ok: {"windowSec":0,"slowKickedTotal":0,"memMB":{"rss":122.2,"heap":9.6,"external":32.4,"arrayB
+[05:27:10] == 2026-12-02-w1-jauto-auto-2：寺里 2,000 人 stress 9 分钟，第 120 秒另外 5,000 人 1 秒内来（JOIN_AUTO=1），AT=1796189238439
+[05:35:29] auto-2 完成："ok":1250, "msP99":142918 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":141351 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":142758 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 "ok":1250, "msP99":142550 "timeout":0 "wouldRetry":0 "wouldRetryOpen":0 
+[05:35:29] 全部完成
+这批结束（退出码 0），关压测机
+压测机已停止（05:35:52 UTC）

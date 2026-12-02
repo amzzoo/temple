@@ -167,6 +167,63 @@ test('走动中礼拜时，双方先收到停止位置再收到礼拜', async ()
   }
 });
 
+// 可中断的三拜（#246）：中断要经服务器确认；被拒绝的中断不发给任何人、礼拜照样继续；确认了就发 ev:move 给自己和看得到他的人
+test('三拜中：拒绝的中断照样拜；确认的中断（点地 / Esc）自己和别人都收到 ev:move，后进来的人看不到礼拜', async () => {
+  const a = client(), b = client();
+  try {
+    const sa = await a.next((m) => m.t === 'snapshot');
+    await b.next((m) => m.t === 'snapshot');
+    const me = sa.people.find((p) => p.id === sa.you);
+    const move = (m) => m.t === 'ev' && m.a === 'move' && m.id === sa.you;
+    a.send({ t: 'do', a: 'worship' });
+    for (const c of [a, b]) await c.next((m) => m.t === 'ev' && m.a === 'worship' && m.by === sa.you);
+    a.send({ t: 'do', a: 'worship' }); // 还在拜：不能重开
+    const again = await a.next((m) => m.t === 'no' && m.a === 'worship');
+    assert.equal(again.reason, 'worship');
+    assert.ok(again.wait > 15_000 && again.wait <= 18_000, `还剩 ${again.wait} 毫秒`);
+    a.send({ t: 'move', interruptWorship: true, x: 1000, z: 1000 }); // 走不到：拒绝
+    assert.equal((await a.next((m) => m.t === 'no' && m.a === 'move' && m.reason === 'blocked')).x, me.x);
+    a.send({ t: 'move', interruptWorship: 'yes', x: me.x, z: me.z }); // 不是 true 不算
+    assert.equal((await a.next((m) => m.t === 'no' && m.a === 'move' && m.reason === 'worship')).x, me.x);
+    await sleep(300);
+    for (const c of [a, b]) assert.equal(c.msgs.filter(move).length, 0, '拒绝的中断不发 ev:move');
+    const c = client();
+    const sc = await c.next((m) => m.t === 'snapshot');
+    assert.equal(sc.people.find((p) => p.id === sa.you).act?.a, 'worship', '被拒绝之后还在拜');
+    c.ws.close();
+    a.send({ t: 'move', interruptWorship: true, x: me.x, z: me.z }); // Esc：原地
+    for (const v of [a, b]) assert.deepEqual(await v.next(move), { t: 'ev', a: 'move', id: sa.you, x: me.x, z: me.z });
+    const d = client();
+    const sd = await d.next((m) => m.t === 'snapshot');
+    assert.equal(sd.people.find((p) => p.id === sa.you).act, undefined, '中断了：后进来的人不播礼拜');
+    d.ws.close();
+  } finally {
+    a.ws.close(); b.ws.close();
+  }
+});
+
+test('三拜到一半重连：快照照服务器时间带 act，进度接得上，之后照样能中断', async () => {
+  const token = tok('worship-back');
+  const a = client({ token });
+  const sa = await a.next((m) => m.t === 'snapshot');
+  a.send({ t: 'do', a: 'worship' });
+  const ev = await a.next((m) => m.t === 'ev' && m.a === 'worship');
+  await sleep(400);
+  a.ws.close(); await a.closed;
+  const a2 = client({ token });
+  try {
+    const s2 = await a2.next((m) => m.t === 'snapshot');
+    assert.equal(s2.you, sa.you);
+    const self = s2.people.find((p) => p.id === s2.you);
+    assert.deepEqual(self.act, { a: 'worship', t0: ev.t0 });
+    assert.ok(s2.now - self.act.t0 >= 400 && s2.now - self.act.t0 < 6000, `进度 ${s2.now - self.act.t0} 毫秒（第一拜）`);
+    a2.send({ t: 'move', interruptWorship: true, x: self.x, z: self.z });
+    assert.equal((await a2.next((m) => m.t === 'ev' && m.a === 'move' && m.id === s2.you)).x, self.x);
+  } finally {
+    a2.ws.close();
+  }
+});
+
 test('兴趣范围：只收到最近的人的动作和移动；人数是全寺的；远处的人向你鞠躬，你先收到他的 join', async () => {
   const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-near-'), NEAR_K: '1', NEAR_K_EXIT: '1', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0', NEAR_FAR: '0' }); // 名单外两层另外测 // 只按名次（粘性迟滞另外测）
   await new Promise((r) => s.server.once('listening', r));
@@ -504,6 +561,57 @@ test('名单外的人 join 不带进行中的动作（#72 第十九次）：远�
   }
 });
 
+test('快照里名单外的人也不带进行中的动作（#137 ChatGPT）：近处照旧带，远处和 join 一样不带', async () => {
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-farsnap-'), NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '5', NEAR_FAR_MS: '100', NEAR_DIST_MAX: '0', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const ta = tok('farsnap');
+    const a = client({ token: ta }), b = client(), c = client(); all.push(a, b, c);
+    const [sa, sb, sc] = await Promise.all([a, b, c].map((x) => x.next((m) => m.t === 'snapshot')));
+    const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
+    place(sa.you, 0, 10); place(sb.you, 1, 10); place(sc.you, 4, 10);
+    await sleep(300);
+    for (const x of [b, c]) x.send({ t: 'do', a: 'gassho' });
+    await Promise.all([[b, sb], [c, sc]].map(([x, sx]) => x.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sx.you)));
+    a.ws.close(); await sleep(100);
+    const a2 = client({ token: ta }); all.push(a2);
+    const s2 = await a2.next((m) => m.t === 'snapshot');
+    assert.equal(s2.you, sa.you, '断线回来还是同一个人');
+    const pb = s2.people.find((p) => p.id === sb.you), pc = s2.people.find((p) => p.id === sc.you);
+    assert.ok(pb && !pb.l && pb.act?.a === 'gassho', '近处的 b 照旧带进行中的合掌');
+    assert.ok(pc && pc.l && pc.act === undefined, '远处的 c 带层、不带动作');
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
+test('观礼的快照不带进行中的动作（#137 ChatGPT）：和观礼收到的 join 一样', async () => {
+  const dir = tmp('js-watchact-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const a = client(); all.push(a);
+    const sa = await a.next((m) => m.t === 'snapshot');
+    a.send({ t: 'do', a: 'gassho' });
+    await a.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sa.you);
+    const w = client({ hello: false }); all.push(w);
+    await new Promise((r) => w.ws.on('open', r));
+    w.send({ t: 'hello', v: PROTOCOL, token: tok('watchact'), watch: true });
+    const sw = await w.next((m) => m.t === 'snapshot');
+    const pa = sw.people.find((p) => p.id === sa.you);
+    assert.ok(pa && pa.l === 1, '看得到 a');
+    assert.equal(pa.act, undefined, '不带 a 进行中的合掌');
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
 test('广播风暴：狂发消息的连接被断开，旁观者几乎收不到', async () => {
   const atk = client(), watcher = client();
   await atk.next((m) => m.t === 'snapshot'); await watcher.next((m) => m.t === 'snapshot');
@@ -776,6 +884,23 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
     assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).queue, 0);
     for (const x of [a, c, d]) x.ws.close();
   } finally { port = keep; await a2.stop(); }
+});
+
+test('山门实际放人（#270）：/health 的 gate 照有人排队的时间算实际每秒放几人；没人排队就是 null', async () => {
+  const a2 = await boot({ JOIN_RATE: '2', METRICS_MS: '1500', DATA_DIR: tmp('js-gate-') });
+  const keep = port; port = a2.server.address().port;
+  const cs = [];
+  try {
+    const h0 = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.deepEqual(h0.gate, { rate: 2, actual: null }, '还没人排队');
+    for (let i = 0; i < 8; i++) cs.push(client());
+    await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot' || m.t === 'queue')));
+    await sleep(3200); // 至少一个整窗口都有人排队
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.gate.rate, 2);
+    assert.ok(h.gate.actual > 0.5 && h.gate.actual <= 3, `实际放人接近上限 2（${h.gate.actual}）`);
+    assert.ok(h.gate.tickMs >= 90 && h.gate.tickMs < 300, `计时器约 100 ms 一次（${h.gate.tickMs}）`);
+  } finally { for (const c of cs) c.ws.close(); port = keep; await a2.stop(); }
 });
 
 test('山门的令牌桶最多攒 joinBurstMs 毫秒的量（#270 第三十八次）：默认 100 一次只放 joinRate 的十分之一；1000 时计时器晚到也补得上', async () => {

@@ -1,0 +1,21 @@
+# 静山寺 · 部署与服务器操作
+
+什么时候读：部署、服务器上的文件和服务、Nginx、连线容量、后台设定页的操作，以及加一个后台设定之前。部署和权限的硬规则在 `CLAUDE.md` 也有一份（改了这里同时对 CLAUDE.md）；常用命令在 `CLAUDE.md`。
+
+<!-- 原样搬自 CLAUDE.md「## 部署」（2026-12-02，#457，基线 3726b05）；文字没改 -->
+
+## 部署
+
+推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
+
+- 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
+- 静态档由 Nginx 直接给（#329，安装脚本跑过才生效）：`/r/<P>/…` 在 `/opt/jingshan/static/r`（照内容的前缀、一年不可变快取，留最近 6 个和现在 / 上一版 / 进程那一版的），其他在 `current/static/live`；`/cfg.json`、讲经、`/ws`、观礼照旧给 Node。只改 `public/`（讲经节目单、素材除外）的部署只换 current、不重启；部署时比对 Nginx 和 Node 的安全标头，不一致就退回
+- 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28；909 MB 的机器上约 455 MB，接近 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"第十五次量出的 460 MB；换机器照 docs/loadtest.md 第十五次再量）
+- 连线容量（#200，维护者 2026-11-28：底层不先挡掉正常访客，同时在寺的人数由后台 `seats` 决定）：安装脚本的参数，存进 `/etc/jingshan.env`，之后不带参数照旧；只往上调，机器上已经比这高的不调低：
+  Nginx 每个 worker `--nginx-connections`（默认 32768；Ubuntu 默认 768 只撑得住约 740 人）、`--nginx-nofile`（65536）；`--listen-backlog`（16384：Nginx、Node 的 listen backlog 和 somaxconn、tcp_max_syn_backlog，写在 `/etc/sysctl.d/60-jingshan.conf`）；
+  `--port-range`（临时端口，默认 10240-65535，新放进来的那一段有服务在听就不放宽）。conntrack 只印出来、不调。Nginx 的设定整组一起换，中途失败整组恢复（#218）
+- 维护者自己用 `ubuntu` 账号和自己的密钥登录。
+- 后台设定页（#20）：`ssh -i <钥匙> -L 3001:127.0.0.1:3001 ubuntu@<服务器>`，然后浏览器开 `http://localhost:3001`。
+  改过的值存在 `/var/lib/jingshan/settings.json`（只存改过的，部署不会盖掉），按"保存"：标"马上生效"的不用重启；有一项要重启（座位、院落、讲经排播）就服务重启，访客自动重连（#139）。页面上面是负载面板和改动记录。
+  优先顺序：后台改过的值 > 环境变量（`/etc/jingshan.env`、测试、压测）> 设定表的默认值。`ADMIN_PORT=off` 关掉后台页；压测模式不开。
+  加一个设定 = 在 `shared/settings.js` 加一行，再在用到它的地方读 `cfg`（服务器）或快照的 `cfg`（画面，要标 `browser: true`）。要马上生效就标 `live: true`，并在 `server/main.js` 的 `applySettings` 里换上新值（读 `cfg` 时每次都读的不用另外做）。

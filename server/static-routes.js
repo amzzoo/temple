@@ -18,7 +18,7 @@ export const SECURITY = {
 };
 
 // root = 发布目录（里面有 public/、shared/）。照片贴图照 public/textures/ 的档名列，所以要读目录
-export const MODEL_FILE = /^monk\d*-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas\.(?:png|webp))$/;
+export const MODEL_FILE = /^monk\d*-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas(?:-half)?\.(?:png|webp))$/; // -half：一半解析度的远景图集（#481，前台画质选项）
 const modelRoutes = (root) => Object.fromEntries(fs.readdirSync(path.join(root, 'public/models')).filter((f) => MODEL_FILE.test(f)).sort().map((f) => [`/models/${f}`, `public/models/${f}`]));
 export function staticRoutes(root) {
   return {

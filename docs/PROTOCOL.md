@@ -1,0 +1,91 @@
+# 静山寺 · 协议（现状）
+
+什么时候读：改协议、消息格式、线上格式（`shared/wire.js`）、`PROTOCOL` 之前；改浏览器也用到的规则（地图 `WORLD`、动作表）之前。改了协议就更新这里（原来写在 CLAUDE.md 的「协议」）。最后一条（PROTOCOL 加 1）在 `CLAUDE.md` 也有一份，改了两边一起改。以后的协议演进计划在 `docs/ARCHITECTURE.md` 第 10 节。
+
+<!-- 原样搬自 CLAUDE.md「## 协议（版本号在 rules.js 的 PROTOCOL）」（2026-12-02，#457，基线 3726b05）；文字没改 -->
+
+## 协议（版本号在 rules.js 的 PROTOCOL）
+
+- 客户端 → 服务器：`hello{v, token, watch?}`、`move{x, z, interruptWorship?}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`go{map}`、`ping`
+- 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
+- 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
+  收到 `queue{pos}`（第几位，1 = 下一个）：位置变了才发、每秒最多一次，没变也每 5 秒发一次（浏览器收到就重新计 15 秒的快照计时，不重连）。断线重连的人一样排队。
+  排队的人还没入寺：不算人数、画面上不画别人、按钮变暗，横幅显示"山门外人多，请稍候（排在第 N 位）"。`/health` 的 `queue` 是排队人数。
+- 观礼（#116、#12，PROTOCOL 16）：寺里满了（`bye:full`），浏览器的横幅给"观礼"按钮，按了就送 `hello{watch: true}`。观礼的人**不进 Room、没有自己的小人、不算人数**，按钮变暗；
+  快照是 `{watch: true, you: null, free, people}`，`people` 是山门（`WORLD.spawn`）附近最近的后台设定 `watch.n`（默认 120）个真实的人（都带 `l: 1`），之后每 `watch.ms`（2 秒）重算一次，
+  只发位置和状态（不发动作），所有观礼的人共用一份；离开、断线（暂离）马上发，不留假人。钟声、供奉、人数、区域人数照常收到。
+  空位数变了发 `watch{free}`（所有观礼的人共用）。
+- 观礼的人入寺**先来先得**（#116 维护者决定 A；方案 A 第三段 #326，PROTOCOL 23）：**观礼和排队入寺分开**，观礼不会自动进候补。访客自己按「排队入寺」才发号
+  （实时观礼送 `{t:'wait'}`、取消送 `{t:'unwait'}`；共享画面 `POST /watch/lease {}`、取消 `{id, cancel:true}`）；照按的先后排，`wq{pos}` 说候补第几位（变了才说，每秒最多一次）。
+  有空位又没人在等就直接入寺（`wq{go:true}` / 租约回 `{go:true}`，浏览器照一般的 `hello`），不发号；同一个网路排太多、候补满了回 `wq{pos:0, reason:'busy'|'full'}`，如实说。
+  有空位时只请排在最前面的几个人（`wq{pos, hold}`：座位替他留后台设定 `watch.holdMs` 毫秒，默认 20 秒），横幅这时才给"入寺"按钮，同一条连线送一般的 `hello`。
+  没轮到就按入寺回 `no{a:'hello', reason:'full'}`，留在观礼。新来的访客不能插队：空位减掉山门排队的新访客、轮到的人、现在在等的候补，不够就 `bye:full`（可以去观礼、排到最后）；回来的人照旧有原来的座位。
+  候补是 `shared/waitlist.js`（#326）：照 token 认人（同一个 token 几个分页一张票），断线只当不在、宽限期（60 秒）内同一个 token 回来照原来的位置，不在的不被请；
+  请人照 I2（轮到的 + 山门排队的新访客 ≤ 空位），排到了的新访客一定进得来；候补和 Room 存在同一个存档里，重启顺序、轮到的人照旧。
+  轮到了没来就拿掉、如实说（`wq{pos:0, reason:'timeout'}`；租约 404 `reason:'timeout'`），照样观礼，要再排自己再按，不自动重排；排队入寺时空位又没了（座位改小），回到观礼、照原来的位置。`/health` 的 `watchers` 是观礼人数，`waitlist` 是候补人数和累计请了几个、进来几个。
+- 普通观礼（#200 第 4 部分，#116 维护者决定 B，PROTOCOL 21）：实时观礼（WebSocket）已经有后台设定 `watch.max`（默认 2,000）人，观礼的 `hello` 回 `bye:watchfull`，
+  浏览器改拿 `GET /watch.json`：服务器每 `watch.httpMs`（5 秒）只做一份、大家同一份（JSON + gzip、ETag；Nginx 再 `proxy_cache` 一秒，进 Node 的每秒约一个，#200 第 4 步），
+  内容是 `{v, t, seq, every, count, seats, free, wait, live, rc, crowd, offerings, cfg, people}`：`people` 和实时观礼一样（山门附近真实的人，只有位置和状态），`live` 是实时观礼还有几个空位；
+  没有任何个人的东西（token、自己是谁、候补位置）。浏览器照 `every` 加减 20% 错峰去拿，拿不到加倍退避（最长 60 秒），**不会自己改回去连 WebSocket**；分页在背景时不拿。
+  横幅如实说"每 N 秒更新、M 秒前的画面"；超过 3 个周期没有新的就说"更新暂停"、不画别人。`live > 0` 时给"改看实时"按钮，访客自己按。
+- 普通观礼的候补（#200 第 4 部分第 3 步）：`POST /watch/lease`（body `{}` 新拿，`{id}` 续）回 `{id, pos, wait, next, hold?}`（`Cache-Control: no-store`，个人的，不进共享画面）。
+  租约和实时观礼的人排**同一列**（照开始观礼的先后）；照 `next` 续（排在前 50 位 2 秒，其他后台设定 `watch.leaseMs`，30 秒），照自己的续约间隔三个周期没续（至少 min(75 秒, 3 × `watch.leaseMs`)，背景分页的计时器会被压到一分钟一次）就不排了（404，浏览器重新排、排到最后；回应带 `reason`：`timeout` 轮到了没来、`gone` 过期或不认得）；关掉页面时 `sendBeacon` 送 `{id, leave: true}`：马上不算人数，候补只当不在（重载、bfcache 回来接着排），宽限期过了才拿掉。
+  轮到了（`hold`）：座位从他下一次该来续的时候起再留 `watch.holdMs`。带租约入寺 `hello{token, lease}`（要轮到了才算，不然照新来的访客）或改看实时 `hello{watch: true, lease}`，都照原来的位置。
+  `/health` 的 `leases` 是真实的普通观礼人数（有效的租约数）。候补满了（`watch.queueMax`，十万）回 503、同一个 IP 的票（实时观礼 + 租约合起来）超过 `maxPerIp` 回 429，浏览器如实说排不进去、只看画面。
+- 远处人群（#116 第 3 项，PROTOCOL 18，`shared/crowd.js`）：殿、讲堂以外在场的真人按后台设定 `crowd.cell`（2）米的格子数（每格几个人、几个在礼拜或鞠躬），
+  每 `crowd.ms`（10 秒，#72 第十三次；0 = 关掉）把有变化的格子发给所有人：`crowd{s, c: [[cx, cz, n, a], …], full?}`（`n = 0` 是这格没人了，`full` 是先清空）；快照里的 `crowd` 是完整的一份。
+  浏览器减掉自己一个一个画出来的人（减不到原格的从最近还有剩的格子减，单独画的 + 人群**不会超过真实人数**），剩下的画成简化的人群（`public/scene3d/crowd.js`），前台开关"远处人群（大致位置）"。在殿里不画；看不到大家时不画。
+- 区域（#75，`WORLD.regions`：大殿、每间讲堂）：在区域里只收到同一个区域里的人，在外面只收到外面的人；门里门外 `NEAR.doorM`（3）米内的人互相看得到（画面画得淡一点）。
+  `rc{n: {hall: 600, lecture1: 20, …}}` 是每个区域里的真实人数，变了才发给所有人，最多每秒一次；快照里也有 `rc`。走近别的区域的门口，画面提示"可以进去，里面有 N 人"。鞠躬照样不管区域，一定送到。
+- 线上格式（PROTOCOL 8，#72，`shared/wire.js`）：服务器发的是二进制消息，里面是好几笔记录，按顺序拆开就是上面这些对象（`public/conn.js` 用 `decode`）。
+  `move`、`join`（没有进行中的动作时；名单外的层放在旗标里，PROTOCOL 15）、`leave`、动作（合掌、鞠躬……，PROTOCOL 13）、`tier`（换层，PROTOCOL 15）、`crowd`（远处人群，PROTOCOL 19：每格 4 或 8 字节）用紧凑的记录（坐标是公分的整数），其他的是 JSON 记录。**只有 `bye` 用文字 JSON**（旧页面也看得懂 `bye:version`）。客户端 → 服务器照旧是 JSON 文字。
+  别人的事件最多晚后台设定 `flush.ms`（默认 `FLUSH_MS` 200 ms，马上生效，#72；维护者 2026-12-01 由 100 改 200，#331）；回给你自己请求的（`no`、`ack`、快照、`pong`）处理完就发。`bye` 一定是最后一条。
+- 兴趣范围（`rules.NEAR`）：每人只收到附近约 `k` 人的 `join / leave / move / state` 和个人动作，每 `everyMs` 重算（分 5 批，每 `everyMs / 5` 重算五分之一的人）。
+  最近 `core` 人一定看得到；排进前 `k` 名加入；已经看得到的人，还在前 `exit` 名、**或者**离你不超过 `max(stayX × 第 k 名的距离, 第 k 名 + stayM 米)` 就留着（粘性迟滞，#72）；空位由近到远补到 `k`。
+  `k` / `exit` 是排名的迟滞，不是人数上限；每人名单的硬上限是 `max`（含下面固定的人）。新来的人在下一次重算时才出现在别人的名单里。
+  `ev:join` / `ev:leave` 也用来表示"进入 / 离开你的视野"。钟声、供奉物、`expire`、`total`、`count` 发给所有人。
+  鞠躬事件一定送到鞠躬的人和被鞠躬的人，不论双方名单上有没有对方。对方原来不在你的名单里，就先发他的 `ev:join`，并在 `pinMs` 内一直让你看得到他；
+  你的名单已经满了（`max`）就不发 `join`、不固定，只送鞠躬（画面照样提示，只是不画弧线）。
+- 名单外两层（#137，PROTOCOL 15，后台设定 `near.far`…`near.distMax`）：近处（上面的名单，层 0）以外，**远处**（层 1）排到第 `far` 名、每 `farMs` 重算一次；
+  **更远**（层 2）是 `far` 以外按距离稳定抽样（照 id 的哈希，同一个人抽到了就一直是他；`dist1M` 米内 `dist1Pct`%、`dist2M` 米内 `dist2Pct`%、再远 `dist3Pct`%，最多 `distMax` 人），每 `distMs` 重算。
+  两层都只收到位置（每 `farMs` / `distMs` 发一次最新的目的地）、状态（静坐、暂离，马上发）和 join / leave，**不发动作**（join 也不带进行中的动作 `act`，#72 第十九次）；离开马上拿掉。三层合起来才是"看得到"：
+  进出这个范围才发 `join`（远处两层带 `l: 1 / 2`）/ `leave`，在层与层之间换只发 `ev{a:'tier', id, l}`；快照里名单外的人也带 `l`。远处的人向你鞠躬，就搬到近处（`tier` 0）。
+  `far = 0` 关掉这两层。三层都在 worker 上算（`server/aoi.js`）。
+- 公共菜园（#366，PROTOCOL 26，`shared/garden.js`）：`WORLD.objects` 的 `plot0…plot7`（说法场东边两排）和 `tank`（水缸）。
+  点一块畦送 `do{a:'garden', n, s}`（`s` 是访客看到的状态：0 空地、1 要浇水、2 在长、3 成熟）；要站在那块畦旁边、每人 2 秒一次。服务器照现在的状态决定做什么（播种、浇水、收），
+  状态和 `s` 不一样（别人刚做了）回 `no:changed`、什么都不改；在长的回 `growing`，缸里没水回 `dry`。结果 `ev{a:'garden', by, t0, n, step, plot:[s, at, c], tank}` 发给所有人；
+  快照和 `/watch.json` 的 `garden` 是 `{plots, tank, cap, grow}`。在长的照 `at + grow` 自己算成熟，服务器不计时、不另外发。
+- 挑水（#369，PROTOCOL 27）：`WORLD.objects.well`（菜园南头）。`do{a:'water'}` 做什么看站在哪里：井边没挑着就打两桶，挑着就倒回井里；缸边挑着就倒进去（满了回 `full`、照样挑着），没挑着回 `empty`。
+  挑着几份水是人的 `w`（快照、`ev:join`、`ev:state` 里，没挑就不写，紧凑的 join 记录照旧），只有看得到他的人收到；倒进缸里是发给所有人的 `ev{a:'garden', step:'pour', by, t0, tank}`。断线、重启都不留着：水回井里，缸里不会凭空多。
+- 打扫落叶（#368，PROTOCOL 28，`shared/sweep.js`）：`WORLD.objects` 的 `leaf0…leaf5`（不是障碍）。`do{a:'sweep', n, s}`（`s` 是看到的堆数），要站在旁边、每人 2 秒一次；
+  不一样回 `changed`，扫干净了回 `clean`。扫掉一堆是发给所有人的 `ev{a:'sweep', by, t0, n, spot:[n0, t0]}`；快照和 `/watch.json` 的 `leaves` 是 `{spots, cap, regrow}`，画面照 `n0 + (now − t0) / regrow`（到 cap）自己算。
+- 人数：快照的 `count` 和 `count{n}` 是全寺在场的真实人数（画面上只画附近的人，人数照样是全寺的）。
+  各图人数（#414 第 4 步，PROTOCOL 34）：`count{n, m}` 的 `m` 是每张图在场的真实人数（`{nalanda, bamboo}`，加起来是 `n`），快照和 `/watch.json` 带一样的 `mc`；照 `Room.mapCounts()`（照人数算，不照兴趣范围的区域计数）。只是有人传送、全寺人数没变也照样发，节流照 `count.ms`。山门照它显示每个区域有多少人。
+- 多地图（#414，PROTOCOL 33）：一个 Room、每人带 `p.map`（`nalanda` 默认、`bamboo` 竹林精舍）；按地图的状态在 `MapState`，服务器每张图一个兴趣范围和 worker，远处人群、区域人数 `rc`、钟声、供奉、菜园这类"发给大家"的只发给同一张图（观礼的人看默认地图的山门）；座位、人数、候补、存档照旧全寺一份。
+  快照、`/watch.json` 带 `map`；没有菜园、落叶、工地的地图，快照不带 `garden` / `leaves` / `bricks`。
+  传送 `go{map}`：要站在这张图往那张图的入口物件旁边（`objects` 里 `to` 是目的地的那个），每人 `GO_MS`（3 秒）一次，还要拿到山门的入寺令牌（`joinRate`），拿不到回 `no{a:'go', reason:'busy', wait}`；
+  其他拒绝：`target`（不认得的地图、已经在那里、没有入口）、`far`、`cooldown`、`worship`。走的时候照"离开"：起身放掉蒲团、水和砖放回、动作结束、鞠躬的 pin 清掉；
+  旧图看得到他的人收到 `ev:leave`，他自己收到新图的快照（带 `map`，人在到达点 `spawn`），新图的人在下一次重算看到他。存档带 `map`，重连、重启回到原来那张图。
+- 后台马上生效（#139，PROTOCOL 17）：设定表标 `live: true` 的（兴趣范围、限流、观礼、动作的数字）存了就生效、不重启；画面也用的那几个（冷却、鞠躬距离）改了，服务器发 `cfg{cfg}` 给所有人，浏览器照新的值用。
+  兴趣范围改了：先记下每人看得到谁，停掉 worker、在主线程照新参数全部重算一次，比对后如实发 `join / leave / tier`（关掉的层马上拿掉），再开新的 worker、把位置和名单整份送过去。
+  `seats`、`courts`、`listen.backlog`、讲经排播仍要重启。每次存都记进 `DATA_DIR/settings-log.jsonl`；后台页上面是负载面板（`GET /api/load`：现在的负载、最近 10 分钟每 10 秒一笔、改动记录）。
+- 移动方式（#10 / #450）：后台 `move.mode`（0 自动、1 一直可以键盘走、2 只能点地面走）。`cfg` 里的 `move.click` 不是设定，是服务器照 `move.mode` 和事件循环 p99 算的（1 = 现在只能点地面走）；自动时连续几个窗口忙才切过去、连续更多个窗口闲才切回来（`move.autoP99` / `autoWin` / `autoBackP99` / `autoBackWin`），变了发 `cfg` 给大家。浏览器照它关掉 WASD 并如实提示；限流照旧靠 `MOVE_PER_SEC`。
+- 设定：快照的 `cfg` 是画面也要用同一个值的后台设定（`settings.js` 里 `browser: true` 的，例如 `seats`、`courts`、`bow.cooldown`、`bow.reach`）。没有 `cfg`（演示模式）就用规则表的默认值。
+  同一份也在 `GET /cfg.json`：浏览器在建 3D 画面**之前**先拿，照院落数 `courts` 换地图（`setWorld`）；之后快照的 `courts` 不一样（后台改了、服务重启）就重新载入一次（#73）。
+- 快照和 `ev:join` 里的人：`{id, seat, color, n, sitting, away, x, z, dx, dz, act?}`。`x, z` 是此刻的位置，`dx, dz` 是目的地，`n` 是名字编号。
+  `act{a, t0, to?}` 是进行中的动作（`t0` 是服务器时间，`ACTIONS[a].dur` 毫秒内有效，一走动就结束），后进来的人用快照的 `now - t0` 从正确的进度开始播放。
+  动作事件 `ev{a, by, t0, ...}`（供奉物是 `ev{a, item, t0}`）也带服务器时间 `t0`，实时事件和快照恢复用同一个时间基准。每人同一时间只有一个进行中的动作，新的取代旧的。
+- 移动只同步目的地：`ev{a:'move', id, x, z}`。服务器和各个画面都从各自"此刻的位置"按 `WALK_SPEED` 直线走过去。
+  目的地要能站、直线不能穿过障碍（绕路由客户端拆成几段），任意 1 秒内最多 `MOVE_PER_SEC` 次；
+  不行就回 `no{a:'move', reason:'blocked'|'rate'|'worship', x, z}`，带上服务器认为的位置。静坐中移动 = 起身（先发 `ev:state`）。礼拜中要带 `interruptWorship: true` 才能走（见上面的三拜）。
+- 可中断的三拜（#246，PROTOCOL 35，维护者 2026-11-28「三拜吧，可以随时中断」）：礼拜 `ACTIONS.worship.dur` = `WORSHIP_BOWS`（3）× `WORSHIP_BOW_MS`（6 秒）= 18 秒。
+  后进来、重连的人照快照 / `ev:join` 的 `act{a:'worship', t0}` 用 `worshipBow(now − t0)`（`shared/rules.js`，回 `{bow: 0|1|2, into}`，拜完了回 `null`）从同一拜的同一个进度开始播。
+  礼拜中没带 `interruptWorship` 的 `move` 照旧回 `no{a:'move', reason:'worship', x, z}`（走到一半的路线、按住的键），礼拜继续。
+  要中断（方向键、点地面）就送 `move{x, z, interruptWorship: true}`（只认 `true`），**Esc = 走到原地**（`x, z` 是自己现在的位置）。服务器照一般的移动检查（限流、能不能站、直线能不能走）：
+  通过了才结束礼拜，发一般的 `ev{a:'move', id, x, z}`（紧凑的 move 记录，没有新的消息种类）给自己和看得到他的人（近处名单 = 收到 `ev:worship` 的人；名单外两层本来就不送动作，照各自的周期收到位置），
+  画面收到这个人的 `ev:move` 就结束他的礼拜动画、取消余下的磬声；被拒绝（`blocked` / `rate`）回 `no{a:'move', reason, x, z, wait?}`，什么都不改，礼拜照样继续。
+  重复礼拜：还在三拜时（冷却过了也一样）回 `no{a:'worship', reason:'worship', wait}`（`wait` 是这三拜还剩几毫秒）；10 秒冷却照旧从起拜算，中断之后照冷却（`no:cooldown`）。
+  其他动作不变：走动照旧直接结束合掌、木鱼等，不用带 `interruptWorship`；三拜中做别的动作照旧"新的取代旧的"（画面也要结束礼拜、取消磬声）。传送 `go` 在三拜中照旧回 `worship`。
+- 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair / worship（还在三拜，#246）
+- `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart / watchfull
+- 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。
