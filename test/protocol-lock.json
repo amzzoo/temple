@@ -1,8 +1,8 @@
 {
-  "protocol": 35,
-  "why": "PROTOCOL 35",
+  "protocol": 36,
+  "why": "PROTOCOL 36",
   "files": {
-    "shared/rules.js": "aed21f1812633d9333c80eb29fdf5af64b395830670a5d276379a5ac682d4382",
+    "shared/rules.js": "5616875477ab385929016c092b29dc3ecf0d8cfd38b876f808809267602beed0",
     "shared/room.js": "9bb27430a580a8c9a53957f5b8f4d102ff0e1db060ec671582ac501849008b6e",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "1cfb650b1ab73ae3bfbbcb33cfbc8c8c1e376b437d5d5c10a2319bad5071df33",
@@ -12,6 +12,6 @@
     "shared/garden.js": "7a611c658521f21eab6077b1985ff458d5ceb10137ac5ce82fb8ee0f22ea39ce",
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
-    "shared/bamboo.js": "3fd2b954ef242e2fdf9cdd7410a5ed3a4f372c3e4af775bd55525d6611c86a02"
+    "shared/bamboo.js": "212136c024586063cd967db016f1145ebe58c0a2879ab0cc1a85e4ca2c38d23e"
   }
 }
