@@ -3,6 +3,7 @@
 //   node scripts/wake/install.mjs --uninstall  撤：从 settings.json 拿掉这两个 hook（别的设定不动）；bin、config 留着
 //   node scripts/wake/install.mjs --add <job ID> <待办档> [闲多久叫，分钟]   登记一个窗口（job ID 是 CLAUDE_JOB_DIR 的最后一段）
 //   node scripts/wake/install.mjs --remove <job ID>                         取消登记
+//   node scripts/wake/install.mjs --clear <job ID> <交接档> [门槛，千 token]  开自动清（#446，默认 90k）；--clear <job ID> off 关掉
 //   node scripts/wake/install.mjs --status     看装了没有、登记了哪些、每个窗口的待办件数和最近的记录
 // 没登记的会话 hook 什么都不做；要某个窗口暂停：在 ~/.claude/wake/state/<job>/ 放一个 pause 档。
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ const HOME = process.env.WAKE_HOME || path.join(CLAUDE, 'wake');
 const BIN = path.join(HOME, 'bin');
 const SETTINGS = path.join(CLAUDE, 'settings.json');
 const CONFIG = path.join(HOME, 'config.json');
-const FILES = ['todo.mjs', 'resolve.mjs', 'stop-guard.mjs', 'idle-rewake.mjs'];
+const FILES = ['todo.mjs', 'resolve.mjs', 'stop-guard.mjs', 'idle-rewake.mjs', 'auto-clear.mjs', 'boot.mjs'];
 const MARK = '/.claude/wake/bin/';
 
 const fwd = (p) => p.replace(/\\/g, '/');
@@ -44,8 +45,13 @@ export function hookEntries(bin = BIN) {
       { type: 'command', command: `node "${b}/idle-rewake.mjs"`, asyncRewake: true, timeout: 86400 },
     ],
     StopFailure: [{ type: 'command', command: `node "${b}/idle-rewake.mjs"`, asyncRewake: true, timeout: 86400 }],
+    // #446 自动清：Stop 后分离起看门程序（马上结束，不挡会话）；清空后 SessionStart(clear) 叫起来接续。登记里没开 clear 的 job 都不做事
+    StopClear: [{ type: 'command', command: `node "${b}/auto-clear.mjs"`, timeout: 30 }],
+    SessionStart: [{ type: 'command', command: `node "${b}/boot.mjs"`, asyncRewake: true, timeout: 120 }],
   };
 }
+// 事件名 → settings.json 里的 { 事件, matcher }（StopClear 是另一个 Stop 组，分开放好让 strip/merge 各自认）
+const GROUP = { StopClear: { ev: 'Stop' }, SessionStart: { ev: 'SessionStart', matcher: 'clear' } };
 
 // 从 settings 拿掉我们的 hook（别人的不动）；空了的组、事件也拿掉
 export function strip(settings) {
@@ -61,7 +67,10 @@ export function strip(settings) {
 export function merge(settings, bin = BIN) {
   const s = strip(settings);
   s.hooks ||= {};
-  for (const [ev, hooks] of Object.entries(hookEntries(bin))) (s.hooks[ev] ||= []).push({ hooks });
+  for (const [k, hooks] of Object.entries(hookEntries(bin))) {
+    const { ev = k, matcher } = GROUP[k] || {};
+    (s.hooks[ev] ||= []).push(matcher ? { matcher, hooks } : { hooks });
+  }
   return s;
 }
 
@@ -95,6 +104,17 @@ function add(job, todo, mins) {
   console.log(`登记了 ${job} → ${cfg.jobs[job].todo}${mins ? `，闲 ${mins} 分钟叫` : '，闲 5 分钟叫'}`);
 }
 
+// #446：给已登记的窗口开 / 关自动清。交接档必填：清空前要看它新不新，清空后接续的那一轮先读它
+function clear(job, handoff, kTokens) {
+  const cfg = readJson(CONFIG, { jobs: {} });
+  if (!cfg.jobs?.[job]) throw new Error(`${job} 还没登记，先 --add`);
+  if (handoff === 'off') { delete cfg.jobs[job].clear; writeJson(CONFIG, cfg); return console.log(`${job} 关掉自动清`); }
+  if (!handoff) throw new Error('要给交接档的路径（或 off 关掉）');
+  cfg.jobs[job].clear = { handoff: fwd(path.resolve(handoff)), ...(kTokens ? { minTokens: Math.round(Number(kTokens) * 1000) } : {}) };
+  writeJson(CONFIG, cfg);
+  console.log(`${job} 开了自动清：交接档 ${cfg.jobs[job].clear.handoff}，上下文 ≥ ${kTokens || 90}k、闲 10 分钟、只剩「等：」才清`);
+}
+
 function remove(job) {
   const cfg = readJson(CONFIG, { jobs: {} });
   delete cfg.jobs?.[job];
@@ -111,7 +131,8 @@ function status() {
     let n = '?'; try { n = actionable(fs.readFileSync(c.todo, 'utf8')).length; } catch { n = '读不到'; }
     const dir = path.join(HOME, 'state', job);
     const tail = (f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8').trim().split('\n').pop().slice(0, 140); } catch { return '-'; } };
-    console.log(`${job}  待办 ${n} 件  ${c.todo}${fs.existsSync(path.join(dir, 'pause')) ? '  [暂停]' : ''}\n  guard:  ${tail('guard.log')}\n  rewake: ${tail('rewake.log')}`);
+    console.log(`${job}  待办 ${n} 件  ${c.todo}${fs.existsSync(path.join(dir, 'pause')) ? '  [暂停]' : ''}\n  guard:  ${tail('guard.log')}\n  rewake: ${tail('rewake.log')}` +
+      (c.clear ? `\n  clear:  ${tail('clear.log')}（交接档 ${c.clear.handoff}）` : ''));
   }
   if (!Object.keys(cfg.jobs || {}).length) console.log('还没有登记任何窗口。');
 }
@@ -123,6 +144,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     else if (cmd === '--uninstall') uninstall();
     else if (cmd === '--add') add(a, b, c);
     else if (cmd === '--remove') remove(a);
+    else if (cmd === '--clear') clear(a, b, c);
     else if (cmd === '--status') status();
     else throw new Error(`不认识的参数 ${cmd}`);
   } catch (e) { console.error(e.message); process.exit(1); }
