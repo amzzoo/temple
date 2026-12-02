@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { decideSubmit, decideClear, actionable, limitedBy, DEFAULTS } from '../scripts/sched/mod/hooks/decide.mjs';
+import { decideSubmit, decideClear, actionable, limitedBy, nextDone, backoffFor, owedAfterTurn, DEFAULTS } from '../scripts/sched/mod/hooks/decide.mjs';
 import { actionable as wakeActionable } from '../scripts/wake/todo.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -131,4 +131,49 @@ test('A1 两套登记互斥：登记在一边，另一边的 --add 拒绝', () =
     const cfg = JSON.parse(fs.readFileSync(path.join(d, 'sched', 'config.json'), 'utf8'));
     assert.deepStrictEqual(Object.keys(cfg.jobs).sort(), ['aaaaaaaa', 'bbbbbbbb']);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('退避加倍：同样的待办连续做完，5、10、20…分钟，最长 60 分钟；待办变了就重来', () => {
+  let d = nextDone(null, 'x', T);
+  assert.strictEqual(d.streak, 0);
+  assert.strictEqual(backoffFor(d), 5 * 60_000);
+  d = nextDone(d, 'x', T); assert.strictEqual(backoffFor(d), 10 * 60_000);
+  d = nextDone(d, 'x', T); assert.strictEqual(backoffFor(d), 20 * 60_000);
+  for (let i = 0; i < 30; i++) d = nextDone(d, 'x', T);
+  assert.strictEqual(backoffFor(d), 60 * 60_000);
+  assert.strictEqual(nextDone(d, 'y', T).streak, 0);
+  const s = { ...base, todoText: 'x\n', lastDone: { snap: 'x', at: T - 15 * 60_000, streak: 2 } }; // 退避 20 分钟，才过 15
+  assert.strictEqual(decideSubmit(s).why, 'same-items-backoff');
+  assert.strictEqual(decideSubmit({ ...s, now: T + 5 * 60_000 }).submit, true);
+});
+
+test('第 3 项：一轮结束时额度用完，欠一次 resume，到 resetsAt 才交、待办空着也交，只交一次', () => {
+  const rl = [{ kind: 'five_hour', percentUsed: 100, resetsAt: '2026-12-03T01:00:00Z' }];
+  const owed = owedAfterTurn(rl, T);
+  assert.deepStrictEqual(owed, { kind: 'resume', due: Date.parse('2026-12-03T01:00:00Z') });
+  assert.strictEqual(owedAfterTurn([{ kind: 'five_hour', percentUsed: 80 }], T), null);
+  assert.strictEqual(owedAfterTurn([{ kind: 'weekly', percentUsed: 100 }], T).due, T + DEFAULTS.noResetRetryMs);
+  const empty = { ...base, todoText: '等：CI\n', owed };
+  assert.strictEqual(decideSubmit({ ...empty, rateLimits: rl }).why, 'owed-resume-not-due');
+  const after = Date.parse('2026-12-03T01:00:01Z');
+  const d = decideSubmit({ ...empty, now: after, rateLimits: rl }); // usage 还是旧的 100%，但已经过了 resetsAt
+  assert.deepStrictEqual([d.submit, d.owed, d.why], [true, true, 'owed-resume']);
+  assert.strictEqual(decideSubmit({ ...empty, now: after, owed: null }).submit, false); // 交了、清掉 owed 以后不再交
+  assert.strictEqual(decideSubmit({ ...empty, now: after, paused: true }).submit, false);
+  assert.strictEqual(decideSubmit({ ...empty, now: after, status: 'busy' }).submit, false);
+});
+
+test('清空后的开机提示（boot）：马上到期，待办空着也交一次', () => {
+  const d = decideSubmit({ ...base, todoText: '', owed: { kind: 'boot', due: T } });
+  assert.deepStrictEqual([d.submit, d.owed, d.why], [true, true, 'owed-boot']);
+});
+
+test('第 4 项：额度 100% 又没给 resetsAt，等满 30 分钟试一次', () => {
+  const rl = [{ kind: 'weekly', percentUsed: 100 }];
+  assert.strictEqual(decideSubmit({ ...base, rateLimits: rl }).why, 'quota-weekly-until-?');
+  assert.strictEqual(decideSubmit({ ...base, rateLimits: rl, limitedSince: T - DEFAULTS.noResetRetryMs + 1 }).submit, false);
+  const d = decideSubmit({ ...base, rateLimits: rl, limitedSince: T - DEFAULTS.noResetRetryMs });
+  assert.deepStrictEqual([d.submit, d.why], [true, 'submit-quota-retry']);
+  // 有 resetsAt 的照旧等到 resetsAt，不提前试
+  assert.strictEqual(decideSubmit({ ...base, rateLimits: [{ kind: 'five_hour', percentUsed: 100, resetsAt: '2026-12-03T05:00:00Z' }], limitedSince: T - 10 * DEFAULTS.noResetRetryMs }).submit, false);
 });

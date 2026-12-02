@@ -2,6 +2,7 @@
 // #444 Mod 调度的登记（Fable 7358748435 A1）：~/.claude/sched/config.json。不改 settings.json，Mod 靠 --plugin-dir 载入。
 // 同一个 job 只能有一个叫醒者：已经登记在叫醒 hook（~/.claude/wake/config.json）的，这里拒绝；反过来 scripts/wake/install.mjs 也拒绝。
 //   node scripts/sched/install.mjs --add <job ID> <待办档> [交接档]   交接档给了才会自动清（门槛见 mod/hooks/decide.mjs）
+//   node scripts/sched/install.mjs --boot <job ID> <开机提示|off>      清空以后交一次（后台命令要重开时用）
 //   node scripts/sched/install.mjs --remove <job ID>
 //   node scripts/sched/install.mjs --status
 import fs from 'node:fs';
@@ -44,6 +45,17 @@ export function add(job, todo, handoff) {
   return cfg.jobs[job];
 }
 
+// 清空以后交一次的开机提示（例如「读交接档，重开后台的监看和闹钟」）；off 拿掉。见 README「清上下文」
+export function boot(job, text) {
+  const f = path.join(SCHED_HOME(), 'config.json');
+  const cfg = readJson(f, { jobs: {} });
+  if (!cfg.jobs?.[job]) throw new Error(`${job} 还没登记，先 --add`);
+  if (!text) throw new Error('要给开机提示（或 off 拿掉）');
+  if (text === 'off') delete cfg.jobs[job].boot; else cfg.jobs[job].boot = text;
+  writeJson(f, cfg);
+  return cfg.jobs[job];
+}
+
 export function remove(job) {
   const f = path.join(SCHED_HOME(), 'config.json');
   const cfg = readJson(f, { jobs: {} });
@@ -68,6 +80,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const [cmd, a, b, c] = process.argv.slice(2);
   try {
     if (cmd === '--add') { const r = add(a, b, c); console.log(`Mod 调度登记了 ${a} → ${r.todo}${r.handoff ? `，交接档 ${r.handoff}` : ''}`); }
+    else if (cmd === '--boot') { const r = boot(a, b); console.log(r.boot ? `${a} 清空以后交：${r.boot}` : `${a} 拿掉开机提示`); }
     else if (cmd === '--remove') { remove(a); console.log(`Mod 调度取消登记 ${a}`); }
     else if (cmd === '--status' || !cmd) status();
     else throw new Error(`不认识的参数 ${cmd}`);
