@@ -23,7 +23,7 @@ node scripts/wake/install.mjs --uninstall                       # 撤：从 sett
 | 文件 | 什么时候 | 做什么 |
 | --- | --- | --- |
 | `stop-guard.mjs` | 每一轮要结束（Stop） | 待办还有能做的：回 `{"decision":"block","reason":…}`，会话把 reason 当成下一步接着做。同一份待办拦 6 次不变就放行（卡住），记进 `guard.log`；Claude Code 自己另有连续 8 次的上限 |
-| `idle-rewake.mjs` | 每一轮结束或失败（Stop / StopFailure），背景跑（`asyncRewake`） | 待办不空、闲满 N 分钟、job 不在做事：exit 2，把"还有任务，不要因为要确认就停，不要停"送进会话、马上叫醒。额度挡住（StopFailure）：被打断的那一轮就是没做完的事，恢复时间后 60 秒叫（读不到就每 5 分钟）；还被挡，下一个 StopFailure 再挂。压缩震荡（Autocompact is thrashing）不叫——叫醒只会再满一次，要人 `/clear` 或照交接重开。只有最新挂上的一个算数 |
+| `idle-rewake.mjs` | 每一轮结束或失败（Stop / StopFailure），背景跑（`asyncRewake`） | 待办不空、闲满 N 分钟、job 不在做事：exit 2，把"还有任务，不要因为要确认就停，不要停"送进会话、马上叫醒。额度挡住（StopFailure）：被打断的那一轮就是没做完的事，恢复时间后 60 秒叫（读不到就每 5 分钟）；还被挡，下一个 StopFailure 再挂。压缩震荡（Autocompact is thrashing）不叫——叫醒只会再满一次，要人 `/clear` 或照交接重开。只有最新挂上的一个算数。等满 23 小时（`MAX_MS`，hook timeout 之前）还没叫：分离起一个接班的接着等、自己退出（#444 7343090743）；接班的不调用模型，只在会话进程确认不在时 `--resume`，进程还在就每 5 分钟（`RECHECK_MS`）再看，到期再交下一个，pause / `--remove` 照样停 |
 
 共用：`todo.mjs`（哪些行算待办、读额度恢复时间、照 job 状态判断能不能叫）、`resolve.mjs`（job ID → 登记的待办档）。测试在 `test/wake.test.js`。
 
