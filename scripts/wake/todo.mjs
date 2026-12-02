@@ -9,6 +9,17 @@ export function actionable(text) {
     .filter((l) => l && !l.startsWith('#') && !/^等\s*[：:]/.test(l));
 }
 
+// 照 job 的 state.json 判断这时候能不能叫（读不到就不挡，退回只看对话记录档）。
+// - 在做事（tempo active、state working）：不叫，等它做完
+// - 压缩震荡（Autocompact is thrashing）：不叫——叫醒只会再满一次，要人 /clear 或照交接重开
+// - 其他 blocked（停下来问人、额度挡住）、done：可以叫
+export function wakeBlock(state) {
+  if (!state) return null;
+  if (/autocompact is thrashing/i.test(state.detail || '')) return 'thrashing';
+  if (state.tempo === 'active' || state.state === 'working' || state.state === 'running') return 'busy';
+  return null;
+}
+
 // 从额度提示里读恢复时间，例如 "You've hit your 5-hour limit · resets 10:40pm (Asia/Singapore)"。
 // 回传 now 之后最近的那一刻（毫秒）；读不到回 null。
 export function resetAt(text, now = Date.now()) {

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync, spawn } from 'node:child_process';
 
+delete process.env.CLAUDE_JOB_DIR; // 在后台会话里跑测试时，别让子程序读到这个会话自己的 job 状态
 const W = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'wake');
 const load = () => import(pathToFileURL(path.join(W, 'todo.mjs')).href);
 
@@ -66,4 +67,82 @@ test('idle-rewake：新挂上的一个接手，旧的自己退出；没有待办
   const logText = fs.readFileSync(path.join(d, 'rewake.log'), 'utf8');
   assert.match(logText, /superseded/);
   assert.match(logText, /rewake .*1 件/);
+});
+
+// ---- 用户级安装、按 job ID 隔离（#444：维护者 03:42 UTC 要求）
+const loadR = () => import(pathToFileURL(path.join(W, 'resolve.mjs')).href);
+const loadI = () => import(pathToFileURL(path.join(W, 'install.mjs')).href);
+
+function fakeHome(jobs = {}) {
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'wakehome-'));
+  const todo = path.join(h, 'todo.txt');
+  fs.writeFileSync(todo, '');
+  fs.mkdirSync(path.join(h, 'wake'), { recursive: true });
+  fs.writeFileSync(path.join(h, 'wake', 'config.json'), JSON.stringify({ jobs: Object.fromEntries(Object.entries(jobs).map(([j, o]) => [j, { todo, ...o }])) }));
+  fs.mkdirSync(path.join(h, 'jobs'), { recursive: true });
+  return { h, todo, env: { ...process.env, WAKE_HOME: path.join(h, 'wake'), WAKE_JOBS_DIR: path.join(h, 'jobs') } };
+}
+const setJob = (h, job, state) => { fs.mkdirSync(path.join(h, 'jobs', job), { recursive: true }); fs.writeFileSync(path.join(h, 'jobs', job, 'state.json'), JSON.stringify(state)); };
+
+test('resolve：照 job ID 找登记的待办档；没登记、暂停的不管；没有 CLAUDE_JOB_DIR 就照 sessionId 反查', async () => {
+  const { resolve, jobId } = await loadR();
+  const { h, todo, env } = fakeHome({ c57b1269: {} });
+  const saved = process.env.WAKE_HOME; process.env.WAKE_HOME = env.WAKE_HOME;
+  try {
+    const r = resolve({}, undefined, { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269') });
+    assert.strictEqual(r.job, 'c57b1269');
+    assert.strictEqual(r.todo, todo);
+    assert.strictEqual(resolve({}, undefined, { ...env, CLAUDE_JOB_DIR: '/x/aa8ed493' }), null);
+    fs.writeFileSync(path.join(r.dir, 'pause'), '');
+    assert.strictEqual(resolve({}, undefined, { ...env, CLAUDE_JOB_DIR: '/x/c57b1269' }), null);
+    setJob(h, 'c57b1269', { sessionId: 'new-after-clear' });
+    const noJobDir = { ...env }; delete noJobDir.CLAUDE_JOB_DIR;
+    assert.strictEqual(jobId({ session_id: 'new-after-clear' }, noJobDir), 'c57b1269');
+  } finally { if (saved === undefined) delete process.env.WAKE_HOME; else process.env.WAKE_HOME = saved; }
+});
+
+test('wakeBlock：在做事、压缩震荡不叫；done、停下来问人、额度挡住可以叫', async () => {
+  const { wakeBlock } = await load();
+  assert.strictEqual(wakeBlock(null), null);
+  assert.strictEqual(wakeBlock({ state: 'working', tempo: 'active' }), 'busy');
+  assert.strictEqual(wakeBlock({ state: 'blocked', tempo: 'active', detail: 'Autocompact is thrashing: the context refilled' }), 'thrashing');
+  assert.strictEqual(wakeBlock({ state: 'done', tempo: 'idle' }), null);
+  assert.strictEqual(wakeBlock({ state: 'blocked', tempo: 'idle', detail: '颜色选红还是蓝？' }), null);
+});
+
+test('安装：合并进 settings、别人的 hook 不动、装两次不重复；撤销只拿掉自己的', async () => {
+  const { merge, strip } = await loadI();
+  const other = { type: 'command', command: 'echo mine' };
+  const s0 = { theme: 'dark', hooks: { Stop: [{ hooks: [other] }] } };
+  const s1 = merge(merge(s0, 'C:/Users/U/.claude/wake/bin'), 'C:/Users/U/.claude/wake/bin');
+  assert.strictEqual(s1.theme, 'dark');
+  assert.strictEqual(s1.hooks.Stop.length, 2);
+  assert.deepStrictEqual(s1.hooks.Stop[0].hooks, [other]);
+  assert.strictEqual(s1.hooks.Stop[1].hooks.filter((h) => h.asyncRewake).length, 1);
+  assert.strictEqual(s1.hooks.StopFailure[0].hooks[0].asyncRewake, true);
+  assert.deepStrictEqual(strip(s1), s0);
+  assert.deepStrictEqual(strip({ theme: 'x' }), { theme: 'x' });
+});
+
+test('端到端：没登记的窗口 Stop hook 什么都不做；登记了、有待办就拦', () => {
+  const { h, todo, env } = fakeHome({ c57b1269: {} });
+  fs.writeFileSync(todo, '做 A\n');
+  const run = (job) => spawnSync(process.execPath, [path.join(W, 'stop-guard.mjs')], { input: '{}', encoding: 'utf8', env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', job) } });
+  assert.strictEqual(run('aa8ed493').stdout, '');
+  assert.strictEqual(JSON.parse(run('c57b1269').stdout).decision, 'block');
+});
+
+test('端到端：压缩震荡时不叫醒，状态恢复后才叫', async () => {
+  const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 300 } });
+  fs.writeFileSync(todo, '做 A\n');
+  setJob(h, 'c57b1269', { state: 'blocked', tempo: 'active', detail: 'Autocompact is thrashing: x' });
+  const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs')], { env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), TICK_MS: '100' } });
+  p.stdin.end(JSON.stringify({ hook_event_name: 'Stop' }));
+  let code = null; p.on('exit', (c) => { code = c; });
+  await new Promise((r) => setTimeout(r, 1200));
+  assert.strictEqual(code, null); // 还在等，没叫
+  setJob(h, 'c57b1269', { state: 'done', tempo: 'idle' });
+  await new Promise((r) => { if (code !== null) r(); else p.on('exit', r); });
+  assert.strictEqual(code, 2);
+  assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /hold .*thrashing[\s\S]*rewake/);
 });
