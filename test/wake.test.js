@@ -16,6 +16,8 @@ test('待办：空行、# 注解、"等：" 开头的不算', async () => {
   assert.deepStrictEqual(actionable('a\n\n  # 卡住：x\n等：CI #12\n等:作者改\nb\r\n'), ['a', 'b']);
   assert.deepStrictEqual(actionable(''), []);
   assert.deepStrictEqual(actionable('等待 CI 不是"等："开头，算'), ['等待 CI 不是"等："开头，算']);
+  // Issue 编号开头的是任务（#444 踩到的坑），# 后面不是数字的才是注解
+  assert.deepStrictEqual(actionable('#444 实测验收\n#注解\n# 444 也是注解\n等：#12 CI'), ['#444 实测验收']);
 });
 
 test('额度恢复时间：照提示里的时区找下一个那一刻；读不到回 null', async () => {
