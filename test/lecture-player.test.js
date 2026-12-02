@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import './_browser-paths.js';
-const {createLecturePlayer}=await import('../public/lecture.js');
+const {createLecturePlayer,LECTURE_START}=await import('../public/lecture.js');
+const oldTest=(name,fn)=>test(name,{skip:CLICK&&'#76 P1：点击才听，见 lecture-player-click.test.js'},fn);
+const CLICK=LECTURE_START==='click'; // #76 P1（点击才听）以后这份的「走近就自动听」跳过，改跑 lecture-player-click.test.js；两份都同步进来以后再清掉（#358 的做法）
 const {lectureGain,lecturePlaces,LECTURE_DOOR_M}=await import('../shared/lectures.js');
 const {buildWorld}=await import('../shared/world.js');
 class Element extends EventTarget{ textContent='';disabled=false;attrs={};setAttribute(k,v){this.attrs[k]=v;}getAttribute(k){return this.attrs[k]??null;} }
@@ -23,7 +25,7 @@ async function setup({near=0.5,watch=false}={}){
  return{player,media,root,button,nodes,status,step,clock:()=>clock,gain:v=>gain=v,mute:v=>mute=v,online:v=>online=v,fetchFails:v=>fetchFails=v,watch:v=>positionless=v,frames};
 }
 
-test('走近就自动听，从公共进度接上；不用按"开始听"；音量渐强到位置给的值',async()=>{
+oldTest('走近就自动听，从公共进度接上；不用按"开始听"；音量渐强到位置给的值',async()=>{
  const h=await setup({near:0.5});try{
   await wait();
   assert.equal(h.media.src,'/lecture-media/a.wav');assert.equal(h.media.paused,false,'走近：自动开始');
@@ -35,7 +37,7 @@ test('走近就自动听，从公共进度接上；不用按"开始听"；音量
  }finally{h.player.dispose();}
 });
 
-test('离开：渐弱到 0、过一会才暂停（门口来回不反复启停），再过一阵放掉音源不再下载；再走近照进度接上',async()=>{
+oldTest('离开：渐弱到 0、过一会才暂停（门口来回不反复启停），再过一阵放掉音源不再下载；再走近照进度接上',async()=>{
  const h=await setup({near:1});try{
   await wait();for(let i=0;i<4;i++)await h.step();
   const plays=h.media.plays;
@@ -54,7 +56,7 @@ test('离开：渐弱到 0、过一会才暂停（门口来回不反复启停）
  }finally{h.player.dispose();}
 });
 
-test('访客按"停止听"就不自动开始（走近也不），再按"开始听"才恢复；全寺静音照样生效',async()=>{
+oldTest('访客按"停止听"就不自动开始（走近也不），再按"开始听"才恢复；全寺静音照样生效',async()=>{
  const h=await setup({near:1});try{
   await wait();assert.equal(h.media.paused,false);
   h.button.dispatchEvent(new Event('click'));await h.step();
@@ -65,7 +67,7 @@ test('访客按"停止听"就不自动开始（走近也不），再按"开始�
  }finally{h.player.dispose();}
 });
 
-test('浏览器不让自动播放：只提示一次「启用声音」，不反复试；按一下（真的点击）就听得到',async()=>{
+oldTest('浏览器不让自动播放：只提示一次「启用声音」，不反复试；按一下（真的点击）就听得到',async()=>{
  const h=await setup({near:0});try{
   h.media.blocked=true;h.gain(1);await h.step();await wait();await h.step();
   const tries=h.media.plays;
@@ -77,7 +79,7 @@ test('浏览器不让自动播放：只提示一次「启用声音」，不反�
  }finally{h.player.dispose();}
 });
 
-test('入寺那一下 unlock：先拿到播放许可（播一下就停），之后走近就能自动播',async()=>{
+oldTest('入寺那一下 unlock：先拿到播放许可（播一下就停），之后走近就能自动播',async()=>{
  const h=await setup({near:0});try{
   h.player.unlock();await wait();
   assert.equal(h.media.plays,1);assert.equal(h.media.paused,true,'远处：拿到许可就停，不出声');
@@ -85,7 +87,7 @@ test('入寺那一下 unlock：先拿到播放许可（播一下就停），之�
  }finally{h.player.dispose();}
 });
 
-test('观礼（没有自己的位置）：不自动播放；自己按"开始听"才用固定音量听',async()=>{
+oldTest('观礼（没有自己的位置）：不自动播放；自己按"开始听"才用固定音量听',async()=>{
  const h=await setup({near:0.9,watch:true});try{
   await wait();for(let i=0;i<4;i++)await h.step();
   assert.equal(h.media.paused,true,'观礼不默认播放');assert.equal(h.status(),'lecture_join');
@@ -94,7 +96,7 @@ test('观礼（没有自己的位置）：不自动播放；自己按"开始听"
  }finally{h.player.dispose();}
 });
 
-test('掉线停下，重连照进度接上；节目单重取失败停止并撤下展示',async()=>{
+oldTest('掉线停下，重连照进度接上；节目单重取失败停止并撤下展示',async()=>{
  const h=await setup({near:1});try{
   await wait();assert.equal(h.media.paused,false);
   h.online(false);for(let i=0;i<8;i++)await h.step();assert.equal(h.media.paused,true);assert.equal(h.status(),'lecture_offline');
