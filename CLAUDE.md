@@ -80,7 +80,7 @@ shared/waitlist.js   入寺候补（#324，服务器接线 #326）：照 token �
 shared/garden.js     公共菜园（#366）：菜畦状态机（空地 → 播种 → 浇水 → 照服务器时间成熟 → 收）和公用水缸；不计时、不按访客存东西；和 Room 存在同一个存档里（纯逻辑）
 shared/sweep.js      打扫落叶（#368）：几处固定的落叶，存 [n0, t0]，照服务器时间落回来、到上限为止（不计时）；和 Room 存在同一个存档里（纯逻辑）
 shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
-scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；访客流动（`--scenario churn`：来来去去、满了就观礼、突发）；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
+scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；访客流动（`--scenario churn`：来来去去、满了就观礼、突发）；多地图（`--scenario maps`：一部分人传送到竹林精舍、一成来回，#414）；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
 scripts/watchload.js 普通观礼的压测（#200）：很多人每 every 拿一次 /watch.json、拿候补租约照 next 续；只连本机或内网，共享画面里有 loadtest: true 才跑（可以打 Node，也可以打前面的 Nginx）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见；服务器每张地图一个（和它的 worker），发给"大家"的事件只发给同一张图的人（#414）
 server/aoi.js        名单放到另一个核（#122 第 2 步）：主线程的 Interest 说了算，worker（aoi-worker.js）上的副本照操作做、替主线程重算；结果带序号，过时的不用；worker 出错或卡住就改在主线程算

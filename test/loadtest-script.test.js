@@ -75,3 +75,28 @@ test('压测程序：观礼后入寺的人断线重连，送一般的 hello、�
   assert.deepEqual(afterEnter.filter(Boolean), [], `重连都是一般的 hello（不是观礼）\n${out}`);
   assert.match(out, /没拿回 0 /, out);
 });
+
+// --scenario maps（#414 第 6 步）：对真的服务器（压测模式）跑：有人真的传送到竹林精舍，服务器 count 的各图人数（m）和脚本自己数的一样
+test('压测程序：maps 场景真的传送，各图人数和服务器的一样', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const { start } = await import('../server/main.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-ltmaps-'));
+  const app = start({ LOADTEST: '1', LOADTEST_SEATS: '50', ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir });
+  let out = '', code;
+  try {
+    await new Promise((r) => app.server.once('listening', r));
+    const port = app.server.address().port;
+    const p = spawn(process.execPath, ['scripts/loadtest.js', '--url', `ws://127.0.0.1:${port}/ws`, '--n', '10', '--minutes', '0.4', '--scenario', 'maps', '--hop', '3-6', '--report', '4'], { cwd: fileURLToPath(new URL('..', import.meta.url)) });
+    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
+    code = await new Promise((r) => p.on('exit', r));
+  } finally { await app.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+  const lines = [...out.matchAll(/传送：发 (\d+) 到 (\d+)[^|]*\| 各图（服务器 m）([^（]*)（脚本自己数 ([^）]*)）/g)];
+  assert.ok(lines.length >= 2, out);
+  assert.ok(lines.reduce((n, m) => n + +m[2], 0) >= 4, `四成以上的人传送到了：\n${out}`);
+  const last = lines.at(-1);
+  assert.match(last[3], /bamboo [1-9]/, `竹林精舍有人：${last[0]}`);
+  const parse = (t) => Object.fromEntries([...t.matchAll(/([a-z]+) (\d+)/g)].map((m) => [m[1], +m[2]]));
+  const srv = parse(last[3]), mine = parse(last[4]);
+  for (const k of Object.keys(mine)) assert.equal(srv[k], mine[k], `${k}：服务器 ${last[3]}、脚本 ${last[4]}`);
+  assert.equal(code, 0, out);
+});

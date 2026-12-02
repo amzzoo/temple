@@ -8,7 +8,7 @@
 //   两台机器（压测机 + 开发机，同一地区）：服务器 HOST=开发机的内网 IP，压测机直接连那个内网地址，不用 SSH 通道（通道本身很吃 CPU，第十次）。
 //   压测由窗口 2 执行（CONTRIBUTING"压测"）。
 //
-// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress|churn|idle|sitall  --shard i/n  --start-at <毫秒>
+// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress|churn|idle|sitall|maps  --shard i/n  --start-at <毫秒>
 // --shard i/n（分成几个进程压，用满压测机的每个核）：--n 是全部的人数，这个进程只开编号 ≡ i (mod n) 的模拟访客。
 //   鞠躬、合掌的"应收 / 送达 / 延迟"只算同一个进程里的发出者和收件人（别的进程的请求看不到发出时间，直接略过）。
 //   几个进程要同时开跑：给同一个 --start-at（墙钟毫秒）。入寺以后等到那一刻才开始活动，全体鞠躬、最后的全体重连都照它对齐。
@@ -19,6 +19,10 @@
 // --scenario regions（#75 区域化的验收）：六成走进大殿、两成平均分到各间讲堂，进去以后不动；两成在殿和讲堂外面随机走动。
 // --scenario sitall（集体静坐，#321 P2、#247 共修）：六成在大殿、两成在讲堂、两成在外面站着；第 40 秒起每 20 秒全体同一秒坐下，10 秒后同一秒起身；不鞠躬、不合掌。看事件循环 max。
 // --scenario idle（静止底数，#320）：八成走进大殿、两成留在入寺的地方，到了就静坐，之后不动、不合掌、不鞠躬；看没人动时名单还花多少（/health 的 w.update、cpuPct）。
+// --scenario maps（多地图，#414 第 6 步）：五成留在那烂陀寺随机走动；四成开始后几秒内走到山门旁的入口（toBamboo）、送 go{map:'bamboo'}，
+//   到了竹林精舍就在那里随机走动；一成来回传送：每 --hop 30-60 秒走到所在地图的入口、去另一张图。大家照旧合掌、每 30 秒鞠躬（只会对同一张图的人）。
+//   传送照规则走：要站在入口旁边、每人 GO_MS 一次、拿山门的入寺令牌（拿不到 no:busy 就照 wait 再试）。
+//   每个窗口另印：传送 发 / 到 / 拒绝（按原因）/ 无回音（5 秒）、go 到新地图快照的耗时、服务器 count 的各图人数（m）和脚本自己数的。
 // --scenario churn（访客流动 + 观礼的容量、突发，#72 / #116，维护者同意）：每个人待 --stay 秒左右（0.5–1.5 倍，默认 60）就关掉连线离开，
 //   过 0–--gap 秒（默认 5）换一个新访客（新的 token、新的 IP）进来；断线的人照规则暂离 GRACE_MS 才让出座位，所以座位会被占着。
 //   寺里满了（bye:full）就像访客按"观礼"（hello{watch:true}）；轮到了（wq{hold}，先来先得，#116）就按"入寺"（同一条连线送一般的 hello）。
@@ -53,7 +57,8 @@
 import { WebSocket } from 'ws';
 import os from 'node:os';
 import { PROTOCOL, WORLD, MOVE_PER_SEC, ACTIONS, GRACE_MS, setWorld } from '../shared/rules.js';
-import { findPath, walkable, posAt } from '../shared/room.js';
+import { findPath, walkable, posAt, approachPoint } from '../shared/room.js';
+import { buildBamboo } from '../shared/bamboo.js';
 import { decode } from '../shared/wire.js';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, l) => (v.startsWith('--') ? [...a, [v.slice(2), l[i + 1]]] : a), []));
@@ -62,7 +67,7 @@ if (args.health) { console.error('--health 已经拿掉：/health 一定用 --ur
 const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:'; u.pathname = '/health'; u.search = ''; return u.href; } catch { return ''; } })();
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
 const SCENARIO = args.scenario || 'walk';
-if (!['walk', 'accept', 'regions', 'stress', 'churn', 'idle', 'sitall'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions、stress、churn、idle 或 sitall`); process.exit(2); }
+if (!['walk', 'accept', 'regions', 'stress', 'churn', 'idle', 'sitall', 'maps'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions、stress、churn、idle、sitall 或 maps`); process.exit(2); }
 const range = (v, d) => { const [a, b] = String(v || d).split('-').map(Number); if (!(a >= 0 && b >= a)) { console.error(`范围要写成 a-b：${v}`); process.exit(2); } return [a, b]; };
 const MIX = args.mix ? args.mix.split(',').map(Number) : null;
 if (MIX && !(MIX.length === 3 && MIX.every((x) => x >= 0) && MIX.some((x) => x > 0))) { console.error('--mix 要写成三个比例：短,中,长（例如 0.5,0.3,0.2）'); process.exit(2); }
@@ -91,6 +96,12 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 let X0, X1, Z0, Z1, HALL;
 const fitWorld = () => { const xs = WORLD.walk.map((p) => p[0]), zs = WORLD.walk.map((p) => p[1]); [X0, X1, Z0, Z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; HALL = WORLD.zones?.hall; };
 fitWorld();
+// 多地图（#414）：每个模拟访客照自己所在的地图寻路、选目的地（快照的 map）；竹林精舍只有一种布局
+const BAMBOO = buildBamboo();
+const worldOf = (map) => (map === 'bamboo' ? BAMBOO : WORLD);
+const spotOn = (w) => { const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]); for (;;) { const p = { x: +rnd(Math.min(...xs), Math.max(...xs)).toFixed(2), z: +rnd(Math.min(...zs), Math.max(...zs)).toFixed(2) }; if (walkable(p.x, p.z, w)) return p; } };
+const HOP = range(args.hop, '30-60'); // maps：来回传送的人隔多久（秒）去另一张图
+let serverMc = null; // 服务器最近一次 count 的各图人数（m）
 // 全寺随机；zone 给了就在那个范围里（WORLD.zones：hall 大殿里、assembly 说法场……，#73）
 // 在哪个区域里（和 shared/room.js 的 regionAt 一样；压测程序自己算，旧版本的 room.js 没有它也能跑）
 const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
@@ -107,12 +118,13 @@ let sitT0 = 0; // sitall：全体坐下、起身的时间表从这里算（所�
 const ACTS = ['gassho', 'bow'];
 const fresh = () => ({ sent: 0, ok: 0, no: {}, silent: 0, expect: 0, got: 0, miss: 0, extra: 0, late: 0, none: 0, lat: [], latAll: [] });
 const freshMove = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, picks: 0 });
+const freshGo = () => ({ sent: 0, ok: 0, no: {}, silent: 0, lost: 0, ms: [] }); // 传送（maps）：ms 是 go 到新地图快照的耗时
 // 访客流动（churn）：enterMs 新访客从连线到入寺快照；watchMs 被拒以后到观礼快照；watchPeople 观礼快照里的人数；notFar 观礼看到的人里不是 l:1 的（不该有）
 // conns 新连线（入寺、观礼、重连都算）；rejoin* 同一个 token 在宽限期内重连：试了几次、拿回同一个座位和名字的、没拿回的、耗时；stay 每档开始了几个
 const freshChurn = () => ({ enter: 0, leave: 0, full: 0, watch: 0, watchIn: 0, watchFull: 0, turn: 0, enterMs: [], watchMs: [], watchPeople: [], notFar: 0, conns: 0, drop: 0, rejoin: 0, rejoinSame: 0, rejoinLost: 0, rejoinMs: [], stay: [0, 0, 0] });
 let visitors = 0; // 来过的总人数（不同的 token；重连不算）
-const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, queued: 0, queueMax: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove(), churn: freshChurn() };
-const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove(), churn: freshChurn() }); // 每个报告窗口的计数
+const stats = { bytesIn: 0, msgsIn: 0, byes: {}, errors: 0, closes: 0, timeouts: 0, full: 0, queued: 0, queueMax: 0, act: { gassho: fresh(), bow: fresh() }, move: freshMove(), go: freshGo(), churn: freshChurn() };
+const newWindow = () => ({ act: { gassho: fresh(), bow: fresh() }, move: freshMove(), go: freshGo(), churn: freshChurn() }); // 每个报告窗口的计数
 let win = newWindow();
 const count = (f) => { f(stats); f(win); };
 
@@ -156,7 +168,7 @@ class Bot {
         // 不是自己关的、也没收到 bye：服务器直接断开（太慢、心跳超时……），单独记
         // 观礼的连线（#116）也一样（#176 ChatGPT：原来只算入寺的，观礼断了还当作在观礼）
         if ((this.ready || this.watching) && !this.closing && !this.gotBye) stats.closes++;
-        this.ready = false; this.watching = false; this.trying = false; this.walkGen++; this.moveWait?.done('lost'); this.unsee(); finish(false);
+        this.ready = false; this.watching = false; this.trying = false; this.walkGen++; this.moveWait?.done('lost'); this.goWait?.done('lost'); this.unsee(); finish(false);
       });
       ws.on('message', (data, isBinary) => {
         stats.bytesIn += data.length; stats.msgsIn++;
@@ -174,6 +186,8 @@ class Bot {
     if (m.t === 'snapshot') {
       if (this.watching) { this.watching = false; this.trying = false; count((s) => s.churn.watchIn++); } // 观礼时按"入寺"进来了
       this.wantWatch = false; // 真的入寺了就不再是观礼的人（和 public/watch.js 一样）：之后断线重连送一般的 hello，拿回原座位
+      const map = m.map || 'nalanda'; if (this.map && map !== this.map) this.walkGen++; // 换了地图：旧地图上还没走完的路不走了
+      this.map = map; if (m.mc) serverMc = m.mc; if (this.goWait && map === this.goWait.to) this.goWait.done('ok');
       this.unsee(); this.me = m.you; byPerson.set(this.me, this); this.people.clear();
       if (m.cfg && Number.isFinite(m.cfg['bow.reach'])) BOW_REACH = m.cfg['bow.reach'];
       if (m.cfg && Number.isFinite(m.cfg['bow.pairCooldown'])) BOW_PAIR_MS = m.cfg['bow.pairCooldown'];
@@ -183,6 +197,7 @@ class Bot {
     } else if (m.t === 'bye') { this.gotBye = true; this.byeReason = m.reason; bump(stats.byes, m.reason); if (m.reason === 'full') stats.full++; }
     else if (m.t === 'wq') { if (m.hold > 0) count((s) => s.churn.turn++); if (this.watching && m.hold > 0 && !this.trying && this.wantEnter) { this.trying = true; this.send({ t: 'hello', v: PROTOCOL, token: this.token }); } } // 轮到了：按"入寺"
     else if (m.t === 'ev') this.onEv(m);
+    else if (m.t === 'count') { if (m.m) serverMc = m.m; }
     else if (m.t === 'no') this.onNo(m);
     else if (m.t === 'queue') { if (!this.queued) { this.queued = true; stats.queued++; } stats.queueMax = Math.max(stats.queueMax, m.pos | 0); this.rearm?.(); }
   }
@@ -206,6 +221,7 @@ class Bot {
   }
   onNo(m) {
     if (m.a === 'hello') { this.trying = false; if (m.reason === 'full') count((s) => s.churn.watchFull++); return; } // 按"入寺"还是满的：留在观礼
+    if (m.a === 'go') { this.goWait?.done('no', m.reason, m.wait); return; }
     if (m.a === 'move') {
       const p = this.people.get(this.me); if (p) Object.assign(p, { x: m.x, z: m.z, dx: m.x, dz: m.z, mt: Date.now() }); // 服务器认为的位置
       this.moveWait?.done('no', m.reason);
@@ -234,7 +250,7 @@ class Bot {
     const gen = ++this.walkGen;
     while (this.moveWait) await this.moveWait.p; // 等上一个 move 有结果
     const from = this.here(); if (!from || !target || gen !== this.walkGen) return;
-    const legs = findPath(from, target); if (!legs) return;
+    const legs = findPath(from, target, worldOf(this.map)); if (!legs) return;
     for (const leg of legs) {
       if (gen !== this.walkGen || !this.ready || Date.now() >= until) return;
       const a = this.here(); if (!a) return;
@@ -250,6 +266,32 @@ class Bot {
       else { count((s) => (res.why === 'no' ? bump(s.move.no, res.reason) : s.move[res.why]++)); return; } // silent / lost
       await nap((Math.hypot(leg.x - a.x, leg.z - a.z) / SPEED) * 1000 + 50, until);
     }
+  }
+  // 传送（maps，#414）：走到所在地图往 to 的入口旁边，送 go{map}，等新地图的快照；busy / cooldown 照 wait 再试，最多 5 次
+  async travel(to, until) {
+    for (let tries = 0; tries < 5 && this.ready && Date.now() < until && phase !== 'reconnect'; tries++) {
+      const w = worldOf(this.map), key = Object.keys(w.objects || {}).find((k) => w.objects[k].to === to);
+      const here = this.here(); if (!key || !here) return false;
+      const at = approachPoint(key, here, w); if (!at) return false;
+      await this.walkTo(at, until);
+      while (this.moveWait) await this.moveWait.p;
+      if (!this.ready || Date.now() >= until || phase === 'reconnect') return false;
+      const g = { to, t: Date.now() };
+      g.p = new Promise((resolve) => {
+        const timer = setTimeout(() => g.done('silent'), 5000);
+        g.done = (why, reason, wait) => { clearTimeout(timer); if (this.goWait === g) this.goWait = null; resolve({ why, reason, wait }); };
+      });
+      this.goWait = g;
+      if (!this.send({ t: 'go', map: to })) { g.done('lost'); return false; }
+      count((s) => s.go.sent++);
+      const r = await g.p;
+      if (r.why === 'ok') { count((s) => { s.go.ok++; s.go.ms.push(Date.now() - g.t); }); return true; }
+      count((s) => (r.why === 'no' ? bump(s.go.no, r.reason) : s.go[r.why]++));
+      if (r.why === 'no' && (r.reason === 'busy' || r.reason === 'cooldown')) { await nap(Math.max(200, r.wait || 1000), until); continue; }
+      if (r.why === 'no' && r.reason === 'far') continue; // 还没走到（被挡了一下）：再走一次
+      return false;
+    }
+    return false;
   }
   // 等到连上为止，最多等到活动结束（入寺超时、一直没连上的人不能让整个压测停不下来：极限测试 2,000、3,000 人那几档跑了 13 分钟还不结束）
   async waitReady(until) {
@@ -280,6 +322,18 @@ class Bot {
       this.walkGen++; return;
     }
     const moveLoop = async () => {
+      if (phase === 'maps') { // 五成留在那烂陀寺、四成去竹林精舍、一成来回（#414 第 6 步）
+        if (!(await this.waitReady(until))) return;
+        const k = this.r % 10;
+        let hopAt = k === 9 ? Date.now() + rnd(HOP[0], HOP[1]) * 1000 : Infinity;
+        if (k >= 5) { await nap(rnd(0, Math.min(20_000, (until - Date.now()) * 0.2)), until); await this.travel('bamboo', until); }
+        while (Date.now() < until && phase !== 'reconnect') {
+          if (this.ready && Date.now() >= hopAt) { await this.travel(this.map === 'bamboo' ? 'nalanda' : 'bamboo', until); hopAt = Date.now() + rnd(HOP[0], HOP[1]) * 1000; continue; }
+          if (this.ready) { count((s) => s.move.picks++); this.walkTo(spotOn(worldOf(this.map)), until); }
+          await nap(rnd(0, 10_000), until);
+        }
+        return;
+      }
       if (phase === 'regions' && this.r % 10 < 8) { // 六成大殿、两成讲堂：走进去找个位置，之后不动
         const lectures = Object.keys(WORLD.regions).filter((k) => k.startsWith('lecture'));
         const id = this.r % 10 < 6 || !lectures.length ? 'hall' : lectures[Math.floor(this.r / 10) % lectures.length];
@@ -401,6 +455,7 @@ const fmtChurn = (c, h, watching, sec = 0) => `流动：新连线 ${rate(c.conns
   `入寺耗时 p50 ${pct(c.enterMs, 50)} / p99 ${pct(c.enterMs, 99)} ms，观礼快照 p50 ${pct(c.watchMs, 50)} / p99 ${pct(c.watchMs, 99)} ms；` +
   `观礼的人看到 中位 ${pct(c.watchPeople, 50)} / 最多 ${c.watchPeople.length ? Math.max(...c.watchPeople) : 'N/A'} 人，不是 l:1 的 ${c.notFar}；` +
   `这个进程观礼中 ${watching}；服务器 在场 ${h?.present ?? '?'} 观礼 ${h?.watchers ?? '?'} 排队 ${h?.queue ?? '?'}`;
+const fmtGo = (g, everyone) => { const mine = {}; for (const b of everyone) if (b.ready) bump(mine, b.map || 'nalanda'); return `传送：发 ${g.sent} 到 ${g.ok} 拒 ${fmtNo(g.no)} 无回音 ${g.silent} 断线 ${g.lost} 耗时 p50 ${pct(g.ms, 50)} / p99 ${pct(g.ms, 99)} ms | 各图（服务器 m）${serverMc ? Object.entries(serverMc).map(([k, v]) => `${k} ${v}`).join(' ') : 'N/A'}（脚本自己数 ${Object.entries(mine).map(([k, v]) => `${k} ${v}`).join(' ') || '0'}）`; };
 const fmtMove = (m, sec) => `移动：选目的地 ${sec ? (m.picks / sec).toFixed(1) + '/s' : m.picks} 发 ${sec ? (m.sent / sec).toFixed(1) + '/s' : m.sent} 确认 ${m.ok} 拒绝 ${fmtNo(m.no)} 无回音 ${m.silent} 断线 ${m.lost}`;
 
 async function main() {
@@ -449,6 +504,7 @@ async function main() {
   else if (SCENARIO === 'sitall') console.log('—— 场景：集体静坐，第 40 秒起每 20 秒全体同一秒坐下、10 秒后同一秒起身（#321）');
   else if (SCENARIO === 'idle') console.log('—— 场景：静止底数，八成在大殿、两成在入寺的地方，静坐不动、不做动作（#320）');
   else if (SCENARIO === 'stress') console.log('—— 场景：极限测试，一半在大殿不动、一半走动；每 30 秒全体真的鞠躬（第 3 轮一半）');
+  else if (SCENARIO === 'maps') console.log(`—— 场景：多地图，五成留在那烂陀寺、四成去竹林精舍、一成每 ${HOP.join('–')} 秒来回传送（#414）`);
   else if (SCENARIO === 'churn') console.log(`—— 场景：访客流动，${MIX ? `停留 短 ${STAYS[0].join('–')} / 中 ${STAYS[1].join('–')} / 长 ${STAYS[2].join('–')} 秒，比例 ${MIX.join(':')}` : `每人待约 ${STAY_S} 秒（0.5–1.5 倍）`}就离开、换新的人${REJOIN ? `；${Math.round(REJOIN * 100)}% 断线后 ${REJOIN_AFTER.join('–')} 秒用同一个 token 重连` : ''}；满了就观礼、有空位就入寺${BURST ? `；${Math.round(BURST_AT * 100)}% 时另外 ${BURST} 人同时到` : ''}`);
   else console.log('—— 场景：一半的人在大殿里不动，另一半随机走动（ARCHITECTURE §11）');
 
@@ -469,6 +525,7 @@ async function main() {
       h?.timings ? '耗时 ' + Object.entries(h.timings).map(([k, t]) => `${k} ${t.n}次 p50 ${t.p50} p99 ${t.p99} max ${t.max} 计 ${Math.round(t.totalMs)}ms`).join('；') : '',
       SCENARIO === 'churn' ? fmtChurn(w.churn, h, watching, sec) : '',
       SCENARIO === 'churn' ? fmtSizes(h) : '',
+      SCENARIO === 'maps' ? fmtGo(w.go, everyone) : '',
       fmtMove(w.move, sec),
       ...ACTS.map((a) => fmtAct(a, w)),
     ].join(' | '));
