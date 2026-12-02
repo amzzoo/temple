@@ -59,8 +59,24 @@ $MyPrefix = '【Claude Code】'
 $FrontNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|前端|各窗口|所有窗口)$'
 $ServerNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(服务器|（服务器）|\(服务器\))|主开发|各窗口|所有窗口)$'
 $MyNames = if ($Names -eq 'server') { $ServerNames } elseif ($Names) { $Names } else { $FrontNames }
+# 固定收件人 ID（#510 维护者 2026-12-02 14:28 UTC 决定 7348625133）：【1前端】【1fable审计】【1总经理】【1所有人】【1主开发】。
+# 开头连续的标头里有任何一个 ID，就只照 ID 投（精确路由）：有自己的 ID 或【1所有人】才算；没有 ID 才走下面的旧规则（兼容兜底，不删）。
+# 同一条留言只判一次，ID + 旧标头不会报两次；正文、引用（> 开头）里的 ID 不算。
+# 前端那一份认【1前端】，-Names server 那一份认【1主开发】；自订 -Names（窗口2/3 还没分配 ID）照旧规则，不看 ID。
+# 总经理没有监看（只接审计升级、不主动巡查），【1所有人】不会叫它；给【1总经理】的由窗口1 Fable 的监看收下、照既有机制转交。
+$IdPat = '【1(前端|fable审计|总经理|所有人|主开发)】'
+$MyIds = if ($Names -eq 'server') { '主开发' } elseif ($Names) { $null } else { '前端' }
+function IdVerdict([string]$b) {
+  # 回传 $null：开头没有 ID（或这一份不看 ID），照旧规则；$true / $false：照 ID 定
+  if (-not $MyIds -or -not $b) { return $null }
+  $m = [regex]::Match($b, '^\s*((?:【[^】]*】\s*)+)')
+  if (-not $m.Success -or $m.Groups[1].Value -notmatch $IdPat) { return $null }
+  return [bool]($m.Groups[1].Value -match "【1($MyIds|所有人)】")
+}
 function IsToMe([string]$b) {
   if (-not $b) { return $false }
+  $v = IdVerdict $b
+  if ($null -ne $v) { return $v }
   $m = [regex]::Match($b, '^\s*((?:【[^】]*】\s*)+)')
   if (-not $m.Success) { return $false }
   $heads = [regex]::Matches($m.Groups[1].Value, '【([^】]*)】')
@@ -97,7 +113,18 @@ if ($SelfTest) {
     @('【Claude Code｜维护者决定已落实】', $false),
     @('普通讨论，引用了【ChatGPT → Claude Code】', $false),
     @('', $false),
-    @('【1fable审计】【1主开发】【窗口1（前端）→ 窗口1 Fable / 窗口1（服务器）】P2 的两个 PR 都开了', $false)
+    @('【1fable审计】【1主开发】【窗口1（前端）→ 窗口1 Fable / 窗口1（服务器）】P2 的两个 PR 都开了', $false),
+    # #510 固定 ID：五种、多个、ID + 旧标头（照 ID）、正文和引用里的不算
+    @('【1前端】请核对 front#110', $true),
+    @('【1所有人】【1fable审计】【ChatGPT → 各窗口】维护者 2026-12-02 14:28 UTC 明确决定', $true),
+    @('【1主开发】【1前端】两边都看', $true),
+    @('【1主开发】请改 #76', $false),
+    @('【1fable审计】请审 #529', $false),
+    @('【1总经理】流程问题', $false),
+    @('【1主开发】【ChatGPT → Claude Code】只给主开发', $false),
+    @('【1前端】【ChatGPT → 窗口1 前端】ID 加旧标头', $true),
+    @('普通讨论，提到【1前端】和【1所有人】', $false),
+    @('> 【1前端】引用别人的', $false)
   )
   # 窗口1（服务器）那一份（-Names server）
   $serverCases = @(
@@ -106,13 +133,25 @@ if ($SelfTest) {
     @('【窗口1 Fable → 窗口1（服务器）】#76 节目单', $true),
     @('【维护者最新明确决定｜美术移植，不是重新设计】2026-12-02', $true),
     @('【ChatGPT → 窗口1（前端）】请核对 #510', $false),
-    @('【窗口1 Fable → 窗口1 前端】front#110', $false)
+    @('【窗口1 Fable → 窗口1 前端】front#110', $false),
+    @('【1主开发】请改 #76', $true),
+    @('【1所有人】【1fable审计】【ChatGPT → 各窗口】维护者 2026-12-02 14:28 UTC 明确决定', $true),
+    @('【1前端】请核对 front#110', $false),
+    @('【1fable审计】【1总经理】', $false),
+    @('【1前端】【ChatGPT → 窗口1（服务器）】只给前端', $false),
+    @('【1主开发】【窗口1 Fable → 窗口1（服务器）】ID 加旧标头', $true)
+  )
+  # 自订 -Names（窗口2/3）：不看 ID，照旧规则
+  $customCases = @(
+    @('【1所有人】【ChatGPT → 窗口 3】', $true),
+    @('【1主开发】', $false)
   )
   $bad = 0
   $all = @()
-  foreach ($set in @(@($FrontNames, $cases), @($ServerNames, $serverCases))) {
+  foreach ($set in @(@($FrontNames, '前端', $cases), @($ServerNames, '主开发', $serverCases), @('^窗口\s*3$', $null, $customCases))) {
     $MyNames = $set[0]
-    foreach ($c in $set[1]) {
+    $MyIds = $set[1]
+    foreach ($c in $set[2]) {
       $all += ,$c
       $got = IsToMe $c[0]
       if ($got -ne $c[1]) { $bad++; Write-Output "FAIL 期望 $($c[1]) 得到 $got：$($c[0])" }
@@ -227,12 +266,13 @@ function Check($seen, [bool]$baseline) {
       # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
       if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
       if (IsToMe $cm.body) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
-      if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
+      # 自己开的 PR 上的留言照旧报；但开头写了 ID、又不是给我的（精确路由，#510），就不报
+      if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
     }
     $inline = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$Repo/pulls/comments?since=$since&per_page=100"))
     foreach ($cm in $inline) {
       $num = ($cm.pull_request_url -split '/')[-1]
-      if ((IsToMe $cm.body) -or ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix))) {
+      if ((IsToMe $cm.body) -or ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
         & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
       }
     }
