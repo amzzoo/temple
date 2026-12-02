@@ -33,7 +33,7 @@ export const SETTINGS = [
   row('join.auto', 'int', 0, 0, '山门自动调慢（0 关、1 开）：服务器忙、山门外有人排队时，实际放人比 joinRate 少；闲了慢慢回到 joinRate', { max: 1, group: '人数', live: true,
     note: '#270 实验中：要第四十一次那样的场景（寺里 2,000 人、5,000 人 1 秒内来）量过重连的人、新来的人都没变差，才改成默认开。joinRate 照旧是上限；实际值和原因在负载面板「山门实际放人」' }),
   row('join.autoP99', 'num', 100, 0, '山门自动调慢：事件循环 p99 到几毫秒算忙（每个窗口放人减半；低于一半算闲，放人乘 1.5、回到 joinRate 为止）', { group: '人数', unit: '毫秒', live: true, above: true }),
-  row('join.autoMin', 'int', 10, 1, '山门自动调慢：最慢每秒放几人（大于 joinRate 就照 joinRate）', { group: '人数', unit: '人/秒', live: true }),
+  row('join.autoMin', 'int', 50, 1, '山门自动调慢：最慢每秒放几人（大于 joinRate 就照 joinRate）', { group: '人数', unit: '人/秒', live: true, note: '默认 50：第四十、四十一次量过 joinRate 50 时 5,000 人冲进来都排得到队、没有人会重连（代价是 p99 多约 40 秒）；再小大家要等很久' }),
   row('watch.n', 'int', WATCH.n, 0, '观礼的人看得到山门附近几个人（寺里满了才有观礼）', { group: '人数', unit: '人', live: true,
     note: '观礼的人没有自己的小人、不算人数；看到的都是真的人，只有位置和状态，看不到动作。0 = 只听得到钟声、看得到人数' }),
   row('watch.ms', 'int', WATCH.ms, 1, '观礼的画面多久更新一次', { group: '人数', unit: '毫秒', live: true, note: '所有观礼的人共用同一份，人再多也只算一次' }),
