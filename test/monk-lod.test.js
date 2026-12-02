@@ -11,7 +11,7 @@ const {patchFragment,patchVertex}=await import('../public/scene3d/monk-vat.js');
 
 test('采用修正静坐的远景图集，走路仍循环，礼拜取最后一帧；朝向和俯角选择不同的图集行',()=>{
   const atlas=readFileSync(new URL(ATLAS_URL));
-  assert.equal(createHash('sha256').update(atlas).digest('hex'),'7a85b5c3aebd3771df54a50f886f1170cbc7e6072c487ab363d84da13eff7f36');
+  assert.equal(createHash('sha256').update(atlas).digest('hex'),'c0cb9d64617b6b5d4a9ad9433f028c14a8089e68776d74de5db94411ab7cb1c1');
   assert.deepEqual([atlas.readUInt32BE(16),atlas.readUInt32BE(20)],[MONK_ATLAS.width,MONK_ATLAS.height]);
   const walk=impostorCell([16,24,23.5],0,-1,1,1);
   assert.deepEqual({...walk,mix:.5},{a:39,b:16,mix:.5,col:19,row:15});
