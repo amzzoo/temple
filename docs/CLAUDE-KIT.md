@@ -48,7 +48,7 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 - **待办档**：`#444 实测` 这种以编号开头的行一开始被当成注解，算成 0 件，后来改了（`todo.mjs`，`#` 后面接数字的算任务）。
 - **闲满 60 分钟，后台会话的进程会被收回**（背景的叫醒程序还活着）。所以叫之前先看进程在不在，不在了就用 `--resume` 叫回来。
 - `claude stop` 刚返回就马上 `--resume`，会回「还在跑」，另开一份副本。resume 之前要等不带 `--all` 的 `claude agents --json` 里没有那个 job 了，才算停好（带 `--all` 时 state 一直是 done，看不出停没停；#444 A4 2026-12-02 实测）。
-- **给已有的后台 job 在 resume 时加参数（例如 `--plugin-dir`），不会改那个 job，而是开出一份副本**：job ID、sessionId 都换新，名字、模型、权限模式这些原来的参数也没了（模型会变成默认的）。原来的参数存在 `~/.claude/jobs/<id>/state.json` 的 `respawnFlags`；不带参数 resume 才会接着原来那个 job（#444 A4 2026-12-02 实测）。要给已有的 job 加上 Mod，用 local 范围安装再不带参数 resume（`scripts/sched/README.md`「载入」）；**不要改** `state.json` 这类内部未公开的状态档（维护者 2026-12-02，#444 7355369177）。
+- **给已有的后台 job 在 resume 时加参数（例如 `--plugin-dir`），不会改那个 job，而是开出一份副本**：job ID 换新（2026-12-02 Fable 那次 sessionId 没变，新 ID 是 sessionId 的前 8 位），名字、模型、权限模式这些原来的参数也没了（模型会变成默认的）。原来的参数存在 `~/.claude/jobs/<id>/state.json` 的 `respawnFlags`；不带参数 resume 才会接着原来那个 job（#444 A4 2026-12-02 实测）。要给已有的 job 加上 Mod，看 `scripts/sched/README.md`「载入」：插件设定按 job 起动时的目录读；起动目录是它自己的文件夹，就用 local 安装再不带参数 resume；起动目录是主 checkout，就用 B，带全部原来的参数开副本、请维护者 Ctrl+T 固定；**不要改** `state.json` 这类内部未公开的状态档（维护者 2026-12-02，#444 7355369177）。
 - 在 Git Bash 下跑 `claude --resume … --bg "/clear"`，MSYS 会把 `/clear` 改写成 `C:/Program Files/Git/clear`，当成普通提示送进去，白调一次模型。要从 PowerShell 跑，或者加 `MSYS_NO_PATHCONV=1`。
 - 用 job **原来的** session id 续，才回到同一个 job（pin 和登记都在）；用清空后的新 id 或 job 短 ID 续会另开一个。
 - `SendMessage` 送 `/clear` 没用：跨会话消息只当文字读。
@@ -62,4 +62,4 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 
 真的用完额度再恢复后接着做（等它自然发生）、Mod 方案下的 pin、macOS / Linux。
 
-已经验过：Mod 用 `command.run({command:'clear'})` 清空，会话里 `run_in_background` 的后台命令照跑（#444 A4(c)）；`claude stop` 会停掉后台命令，但晚大约 10 秒；用 `Start-Process` 起的程序不随会话结束（A4(b)）。
+已经验过：Mod 用 `command.run({command:'clear'})` 清空，会话里 `run_in_background` 的后台命令照跑（#444 A4(c)）；`claude stop` **不一定**停掉后台命令（一次实验晚大约 10 秒停了；Fable 换 job 那次 39 个 bash 进程都还在跑，#444 7360337641），换 job 以后要自己核对、停掉旧 job 起的进程；用 `Start-Process` 起的程序不随会话结束（A4(b)）。

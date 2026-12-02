@@ -14,7 +14,9 @@
 
 ## 载入
 
-**已经在跑的 job（第 2 阶段用这个，A4(d) 实测）**：在那个 job 的工作目录用 local 范围装，再不带参数 resume。job ID、sessionId、原来的参数都不变；不碰 `~/.claude/settings.json`，也不碰任何内部状态档：
+**先看 job 的起动目录**：插件设定按 job **起动时**的目录读（`~/.claude/jobs/<id>/state.json` 的 `cwd`），不按后来 `EnterWorktree` 进去的工作树读（`claude agents --json` 显示的是工作树）。A4(e)、A4(e2) 实测：在主 checkout 起动、再进工作树的 job，只在工作树里做 local 安装，不管从哪里 resume 都载不进来。
+
+**已经在跑的 job，起动目录就是它自己的文件夹（A4(d) 实测）**：在那个文件夹用 local 范围装，再不带参数 resume。job ID、sessionId、原来的参数都不变；不碰 `~/.claude/settings.json`，也不碰任何内部状态档：
 
 ```powershell
 Set-Location <那个 job 的工作目录>
@@ -27,6 +29,19 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 - 只写 `settings.local.json` 不装，是**载不进来**的（A4(d) 第一次）：要用上面两条命令。它们还会改用户级的 `~/.claude/plugins/known_marketplaces.json`、`installed_plugins.json`，并在 `~/.claude/plugins/cache/jingshan-sched/` 放一份复制。
 - **载入的是 cache 里那份复制，不是仓库**：改了 `mod/` 以后要把 `mod/.claude-plugin/plugin.json` 的 version 加 1，再 `claude plugin update wake-sched@jingshan-sched --scope local`，然后重开会话才会生效。
 - 退回：`claude plugin uninstall wake-sched@jingshan-sched --scope local`、`claude plugin marketplace remove jingshan-sched`，再 stop、resume，Mod 就不载了（实测）。
+- 起动目录是主 checkout（`C:\temple\jingshan`）的 job **不要用这个办法**：装在那里，从主 checkout 起动的每个会话（维护者自己的、前端、总经理）都会载入，等于常驻设定，要维护者本人同意（Fable 7359848689）。改用下面的 B。
+
+**已经在跑的 job，起动目录是主 checkout（办法 B，第 2 阶段 Fable 用的，2026-12-02 实测）**：接受开出副本。
+1. 把 `origin/main` 的 `scripts/sched/mod` 复制到固定的地方：`git archive -o mod.tar origin/main scripts/sched/mod`，解开后放到 `~/.claude/sched/mod-<main 短号>/`，再跑 `claude plugin validate`。不要指向主 checkout 或工作树：那边会切分支，Mod 会跟着变或不见。`--plugin-dir` 读的是这个文件夹本身，不是 cache。
+2. `node scripts/wake/install.mjs --remove <job>`，然后从 PowerShell `claude stop <job>`，等它从不带 `--all` 的 `claude agents --json` 里消失。
+3. 在起动目录，从 PowerShell 跑 `claude --resume <sessionId> --bg <state.json 的 respawnFlags，一个都不能少> -n "<名字>" --plugin-dir <上面的复制> -- "<开机提示>"`。少了 `--permission-mode`，副本会卡在权限提示上；少了 `--model`，会变成默认模型。
+4. CLI 回 `backgrounded · <新 job ID> · <名字>`。这次 sessionId **没变**，新 job ID 就是 sessionId 的前 8 位。用这个 ID `node scripts/sched/install.mjs --add <新 ID> <待办档> <交接档>`；Mod 每分钟重读登记档，先开再登记也接得上。
+5. 用只读方式看新 job 的 `state.json`，确认 `respawnFlags` 带着原来的参数和 `--plugin-dir`，以后不带参数 resume 也会带着 Mod 回来；再看 `mod.log` 有 `registered`。
+6. 旧 job 只 stop、**不要 `rm`**：`rm` 会把它的工作树一起删掉。
+   - **核对旧 job 的后台进程**：2026-12-02 Fable 那次，`claude stop c57b1269` 以后，它的监看和 12 个闹钟（一共 39 个 bash 进程）都还在跑（Fable 7360337641），和 A4 记的「晚大约 10 秒会停掉」不一样。
+   - 它们的 `CLAUDE_JOB_DIR` 还指着旧 job：监看会去叫醒已经停掉的旧 job，闹钟看的也是旧 job 的状态。
+   - 新 job 开机以后，按 `CLAUDE_JOB_DIR` 或命令列找出旧 job 起的进程，全部停掉，再在新 job 里重开。
+7. **pin 要维护者在 agent view 按 Ctrl+T**，AI 不能代按。固定之前，副本闲 60 分钟就会被收回，Mod 也跟着停；所以每次醒来看它还在不在，不在、又有点名时，就不带参数 resume。
 
 **新开的 job**：`claude --bg --plugin-dir <仓库>/scripts/sched/mod -n <名字> "<开机提示>"`。参数存在 job 里，`--resume` 会带回来（实测）。
 
@@ -67,14 +82,14 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 
 1. 在 Git Bash 下跑 `claude --resume … --bg "/clear"`，MSYS 会把 `/clear` 改写成 `C:/Program Files/Git/clear`，当成普通提示送进去。要从 PowerShell 跑，或者加 `MSYS_NO_PATHCONV=1`。
 2. `claude stop` 刚返回就马上 `--resume`，会回「还在跑」，另开一份副本。resume 之前要等不带 `--all` 的 `claude agents --json` 里没有那个 job 了，才算停好（带 `--all` 时 state 一直是 done，看不出停没停；#444 A4 2026-12-02 实测）。
-3. **给已有的后台 job 在 resume 时加参数（例如 `--plugin-dir`），不会改那个 job，而是开出一份副本**：job ID、sessionId 都换新，名字、模型、权限模式这些原来的参数也没了（模型会变成默认的）。原来的参数存在 `~/.claude/jobs/<id>/state.json` 的 `respawnFlags`；不带参数 resume 才会接着原来那个 job（#444 A4 2026-12-02 实测）。要给已有的 job 加上 Mod，用 local 范围安装再不带参数 resume（`scripts/sched/README.md`「载入」）；**不要改** `state.json` 这类内部未公开的状态档（维护者 2026-12-02，#444 7355369177）。
+3. **给已有的后台 job 在 resume 时加参数（例如 `--plugin-dir`），不会改那个 job，而是开出一份副本**：job ID 换新（2026-12-02 Fable 那次 sessionId 没变，新 ID 是 sessionId 的前 8 位），名字、模型、权限模式这些原来的参数也没了（模型会变成默认的）。原来的参数存在 `~/.claude/jobs/<id>/state.json` 的 `respawnFlags`；不带参数 resume 才会接着原来那个 job（#444 A4 2026-12-02 实测）。要给已有的 job 加上 Mod，看「载入」：起动目录是它自己的文件夹，就用 local 安装再不带参数 resume；起动目录是主 checkout，就用 B，带全部原来的参数开副本；**不要改** `state.json` 这类内部未公开的状态档（维护者 2026-12-02，#444 7355369177）。
 4. 改 Mod 档会热重载；但会话卡在等权限时不会重载，推迟到什么时候没查清。
 
 ## 分阶段（同一时间只换一个窗口）
 
 1. **第 1 阶段**（这一版）：程序、决定函数和测试、两套登记互斥、README、DECISIONS。两项实测已经做完（#444）：(a) resume 时加参数会开出副本，不能这样换（**不要改** `~/.claude/jobs/*/state.json` 这些内部未公开的状态档，维护者 2026-12-02 18:55 决定，#444 7355369177）；(c) 清空不停后台命令；(d) local 范围安装再不带参数 resume 可行（见「载入」）。(b) 用 `Start-Process` 起的收集器，停掉起它的会话以后照样在跑（停掉后 37 秒又跑了 7 次），放 `stop` 档就退出。
-2. **第 2 阶段**：先拿 Fable（`c57b1269`，工作目录 `C:/temple/jingshan/.claude/worktrees/fable-level2-label`）试点（Fable 7359353674）。顺序：先 `node scripts/wake/install.mjs --remove c57b1269`，再 `node scripts/sched/install.mjs --add c57b1269 <待办档> <交接档>`；在 Fable 的工作目录照「载入」里的 local 安装（办法 D），然后从 PowerShell `claude stop c57b1269`，等它从 `claude agents --json` 里消失，再**不带参数** `claude --resume <sessionId> --bg "读 handoff.md 开机"`。完了用只读方式看 `~/.claude/jobs/pins.json` 里还有没有 `c57b1269`、`mod.log` 有没有 `session.start`。D 不行就用 **B（接受副本）**：新的 job ID 重新登记；旧 job 先 stop，确认副本正常后再 `rm`；**pin 要维护者在 agent view 按 Ctrl+T**（AI 不能代按，没 pin 的话闲 60 分钟就被收回），固定好了才算试点开始。观察 24 小时，有空叫或重复叫就退回 hook。
+2. **第 2 阶段**（2026-12-02 开始）：拿 Fable 试点。原 job `c57b1269` 是在主 checkout 起动的，local 安装载不进来（A4(e)），所以照「载入」的 B 做（Fable 7359848689、7359988505）：新 job `8f2d7f4f`，Mod 复制在 `~/.claude/sched/mod-a08e73a`。旧的 `c57b1269` 已停、没有删。等维护者 Ctrl+T 固定，再观察 24 小时；有空叫或重复叫就退回 hook（`sched --remove 8f2d7f4f`、`wake --add 8f2d7f4f <待办档>`）。结果写在 #444。
 3. **第 3 阶段**：合并成一个收集器（不随会话结束，每个身份一个队列）。
 4. **第 4 阶段**：审计复核记录以后才退旧机制。
 
-**还没验的**：真的用完额度再恢复、local 安装再 resume 以后 pin 还在不在（实验 job 没 pin）、等权限时的热重载。
+**还没验的**：真的用完额度再恢复、local 安装再 resume 以后 pin 还在不在（实验 job 没 pin）、B 的副本固定以后能不能一直留着、等权限时的热重载。
