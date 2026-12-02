@@ -321,3 +321,10 @@ http {
     fs.rmSync(base, { recursive: true, force: true }); fs.rmSync(data, { recursive: true, force: true });
   }
 });
+
+test('public/models 里的人物资料（两种人物，#354）每一个都有路由：少了一个线上就是 404、那种人物画不出来', () => {
+  const root = path.resolve(import.meta.dirname, '..'), routes = staticRoutes(root);
+  const files = fs.readdirSync(path.join(root, 'public/models')).filter((f) => /^monk\d*-.+\.(?:bin|jpg|png)$/.test(f));
+  assert.ok(files.some((f) => f.startsWith('monk2-')), '有 V4.1 的资料');
+  for (const f of files) assert.equal(routes[`/models/${f}`], `public/models/${f}`, f);
+});
