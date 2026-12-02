@@ -146,18 +146,33 @@ export function start(opts = {}) {
   // 入场限流（#116）：每秒最多 JOIN_RATE 人入寺（令牌桶，最多攒十分之一秒的量，一次放进来的人不会多到卡住事件循环），
   // 其余在山门外按到的顺序排队，收到 queue{pos}（第几位）。断线重连的人也一样排（例如重启后上千人同时重连）
   // 桶最多攒 joinBurstMs 毫秒的量（默认 100 = 计时器的间隔，忙的时候晚掉的不补；#270 第三十八次）
-  const burstOf = () => Math.max(1, Math.ceil(cfg.joinRate * cfg.joinBurstMs / 1000));
-  let JOIN_RATE = cfg.joinRate, JOIN_BURST = burstOf();
+  const burstOf = (r = JOIN_RATE) => Math.max(1, Math.ceil(r * cfg.joinBurstMs / 1000));
+  let JOIN_RATE = cfg.joinRate, JOIN_BURST = burstOf(cfg.joinRate); // JOIN_RATE 是现在实际照的速率：平常就是 joinRate；山门自动调慢（join.auto，#270）时比它小
+  const JA = { rate: null, downs: 0 }; // 山门自动调慢的状态：rate 是调慢后的速率（null = 没调慢），downs 是累计调慢了几次
   const gate = { tokens: JOIN_BURST, at: Date.now() };
   const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
   // 山门实际每秒放几人（#270）：只算山门外有人排队的时间（排队不到 1 秒不算：那是来的人少，不是放得慢）。
   // 计时器每 100 ms 一次，主线程忙的时候会晚，桶又不补晚掉的（joinBurstMs），所以实际会比上限慢；平均间隔超过 150 ms 就如实说是主线程忙
   const gateStatus = (h) => {
     const k = h.counts || {}, ms = k.gateQueuedMs || 0;
-    if (ms < 1000) return { rate: JOIN_RATE, actual: null };
+    const auto = cfg['join.auto'] ? { auto: JOIN_RATE, autoDowns: JA.downs } : {}; // 开了自动调慢：现在照的速率、累计调慢几次
+    if (ms < 1000) return { rate: cfg.joinRate, ...auto, actual: null };
     const actual = +(((k.gateAdmit || 0) * 1000) / ms).toFixed(1), tickMs = Math.round(ms / Math.max(1, k.gateTicks || 0));
-    return { rate: JOIN_RATE, actual, tickMs, slow: actual < 0.8 * JOIN_RATE ? (tickMs > 150 ? 'busy' : 'other') : null };
+    const slow = JOIN_RATE < cfg.joinRate ? 'auto' : actual < 0.8 * JOIN_RATE ? (tickMs > 150 ? 'busy' : 'other') : null;
+    return { rate: cfg.joinRate, ...auto, actual, tickMs, slow };
   };
+  // 山门自动调慢（#270，后台 join.auto，默认关）：每个窗口照事件循环 p99 算一次。山门外有人排队、p99 到 join.autoP99 就减半（最慢 join.autoMin），
+  // 低于一半就乘 1.5、回到 joinRate 为止；排队的人照样先来先进，只是放得慢一点，不加别的限制
+  function joinTick(p99, queued) {
+    if (!cfg['join.auto']) JA.rate = null;
+    else {
+      const base = JA.rate ?? cfg.joinRate, floor = Math.min(cfg['join.autoMin'], cfg.joinRate);
+      if (queued && p99 >= cfg['join.autoP99']) { const r = Math.max(floor, Math.floor(base / 2)); if (r < base) { JA.rate = r; JA.downs++; } }
+      else if (JA.rate != null && p99 < cfg['join.autoP99'] / 2) { const r = Math.ceil(base * 1.5); JA.rate = r >= cfg.joinRate ? null : r; }
+    }
+    const eff = JA.rate ?? cfg.joinRate;
+    if (eff !== JOIN_RATE) { JOIN_RATE = eff; JOIN_BURST = burstOf(); gate.tokens = Math.min(gate.tokens, JOIN_BURST); }
+  }
   const queue = []; // 排队的连接（已经送了 hello），按到的顺序
   let qNew = 0; // 其中新来的访客（没有座位、不是轮到的观礼者）：进来都要一个空位
   const unqueue = (c) => { c.queued = false; if (c.qNew) { c.qNew = false; qNew--; } if (c.held) { c.held = false; room.release(c.token); } }; // 不排了：回来的人重新算宽限期（#327）
@@ -976,7 +991,8 @@ export function start(opts = {}) {
     Object.assign(cfg, next.cfg); R = { ...next, cfg };
     MAX_PER_IP = cfg.maxPerIp;
     wss.options.closeTimeout = cfg.closeMs; // 新的连线照新的值（ws 建连线时从这里拿）
-    JOIN_RATE = cfg.joinRate; JOIN_BURST = burstOf(); gate.tokens = Math.min(gate.tokens, JOIN_BURST);
+    if (!cfg['join.auto'] || (JA.rate != null && JA.rate >= cfg.joinRate)) JA.rate = null; // 关了自动调慢、或上限改得比调慢后的还低：照上限
+    JOIN_RATE = JA.rate ?? cfg.joinRate; JOIN_BURST = burstOf(); gate.tokens = Math.min(gate.tokens, JOIN_BURST);
     const acts = actionsFrom(cfg); for (const [a, r] of Object.entries(acts)) Object.assign(room.actions[a], r);
     const nb = browserCfg(cfg);
     if (cfg['move.mode'] !== 0) { MV.click = false; MV.hot = MV.cool = 0; } // 不是自动：自动的状态从头算
@@ -1041,7 +1057,7 @@ export function start(opts = {}) {
       console.log(`[移动方式] ${v ? '只能点地面走' : '可以键盘走'}（事件循环 p99 ${p99} ms，#450）`);
     }
   }
-  const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); moveTick(x.loopP99); }, metrics.windowMs);
+  const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); moveTick(x.loopP99); joinTick(x.loopP99, x.gate.actual != null || queue.length > 0); }, metrics.windowMs);
 
   // 运营统计（#282 第一小步）：每个指标窗口取样一次此刻的人数，每 opstats.ms 写一行。压测模式的存档在临时文件夹，
   // 要留下压测的统计就设 OPSTATS_DIR。每行带：哪一份程序（SHA）、哪一组设定（revision）、哪一台（匿名 id、机型）、这次开机（epoch）
@@ -1095,7 +1111,7 @@ export function start(opts = {}) {
   });
 
   server.listen({ port: PORT, host: HOST, backlog: cfg['listen.backlog'] }, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
-  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, maps, applySettings, moveTick, outerMoved, waitlist: wl, gate: () => ({ qNew, queue: queue.length }) }; // admin / cfg / dataDir / interest / maps（每张图的兴趣范围，#414）/ applySettings / outerMoved / waitlist / gate：测试用
+  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, maps, applySettings, moveTick, joinTick, outerMoved, waitlist: wl, gate: () => ({ qNew, queue: queue.length }) }; // admin / cfg / dataDir / interest / maps（每张图的兴趣范围，#414）/ applySettings / outerMoved / waitlist / gate：测试用
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
