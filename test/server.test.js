@@ -778,6 +778,23 @@ test('入场限流（#116）：超过 joinRate 的人在山门外排队、知道
   } finally { port = keep; await a2.stop(); }
 });
 
+test('山门实际放人（#270）：/health 的 gate 照有人排队的时间算实际每秒放几人；没人排队就是 null', async () => {
+  const a2 = await boot({ JOIN_RATE: '2', METRICS_MS: '1500', DATA_DIR: tmp('js-gate-') });
+  const keep = port; port = a2.server.address().port;
+  const cs = [];
+  try {
+    const h0 = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.deepEqual(h0.gate, { rate: 2, actual: null }, '还没人排队');
+    for (let i = 0; i < 8; i++) cs.push(client());
+    await Promise.all(cs.map((c) => c.next((m) => m.t === 'snapshot' || m.t === 'queue')));
+    await sleep(3200); // 至少一个整窗口都有人排队
+    const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(h.gate.rate, 2);
+    assert.ok(h.gate.actual > 0.5 && h.gate.actual <= 3, `实际放人接近上限 2（${h.gate.actual}）`);
+    assert.ok(h.gate.tickMs >= 90 && h.gate.tickMs < 300, `计时器约 100 ms 一次（${h.gate.tickMs}）`);
+  } finally { for (const c of cs) c.ws.close(); port = keep; await a2.stop(); }
+});
+
 test('山门的令牌桶最多攒 joinBurstMs 毫秒的量（#270 第三十八次）：默认 100 一次只放 joinRate 的十分之一；1000 时计时器晚到也补得上', async () => {
   for (const [ms, want] of [[undefined, 1], ['1000', 8]]) {
     const a2 = await boot({ JOIN_RATE: '10', ...(ms ? { JOIN_BURST_MS: ms } : {}), DATA_DIR: tmp('js-burst-') });

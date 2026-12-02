@@ -111,6 +111,8 @@ const timeOf = (t) => new Date(t).toLocaleTimeString();
 function tiles(n, o) {
   const T = [
     ['在线 / 连线', `${fmt(n.present, 0)} / ${fmt(n.connections, 0)}`, `座位 ${fmt(n.seats, 0)}，排队 ${fmt(n.queue, 0)}，观礼 ${fmt(n.watchers, 0)}`],
+    ['山门实际放人', n.gate?.actual == null ? `— / 上限 ${fmt(n.gate?.rate, 0)} 人/秒` : `${fmt(n.gate.actual)} / 上限 ${fmt(n.gate.rate, 0)} 人/秒`,
+      n.gate?.actual == null ? '山门外没人排队（不到 1 秒），量不到' : n.gate.slow === 'busy' ? `比上限慢：主线程忙（山门的计时器平均 ${fmt(n.gate.tickMs, 0)} ms 一次，应该 100）（#270）` : n.gate.slow ? '比上限慢，原因不明（#270）' : '照上限放'],
     ['事件循环 p99 / max', `${fmt(n.loopP99)} / ${fmt(n.loopMax)} ms`, `最近 ${n.windowSec} 秒`],
     ['CPU 单核 / 整机', `${fmt(n.cpu)}% / ${fmt(n.sysCpu)}%`, '单核：这个服务占一个核的比例'],
     ['CPU 被拿走（steal）', `${fmt(n.steal)}%`, n.steal > 10 ? '偏高：多半是云主机的 CPU 突发额度用完了，能用的 CPU 变少（#275）' : '云主机拿走的时间；突发额度用完会一直很高（#275）'],
