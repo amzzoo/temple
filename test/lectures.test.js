@@ -48,10 +48,10 @@ test('讲堂内外音量只读取区域多边形；旧地图按距离衰减，�
  assert.equal(lectureGain({x:30,z:0},[{x:0,z:0}]),0,'旧地点：再远也是真正 0');
 });
 
-test('#76 两个地点：编号最小的一间讲堂 + 露天说法场，同一个节目；说法场在讲座上、面向听众、不放幕布，听讲范围是说法场',()=>{
+test('#76 地点：每间讲堂 + 露天说法场，主堂（编号最小的讲堂）和说法场同一个节目；说法场在讲座上、面向听众、不放幕布，听讲范围是说法场',()=>{
  for(const courts of [0,1,4,7]){
   const world=buildWorld({courts}),places=lecturePlaces(world);
-  assert.deepEqual(places.map(p=>p.id),courts?['lecture1','dais']:['dais']);
+  assert.deepEqual(places.filter(p=>p.main).map(p=>p.id),courts?['lecture1','dais']:['dais']);assert.equal(places.at(-1).id,'dais');
   const d=places.at(-1),b=world.blocks.dais,a=world.zones.assembly;
   assert.equal(d.screen,false);assert.equal(d.builtInPlatform,true);assert.equal(d.yaw,0,'面向南边（+z）的说法场');
   assert.ok(d.x>=Math.min(...b.map(v=>v[0]))&&d.x<=Math.max(...b.map(v=>v[0]))&&d.z>=Math.min(...b.map(v=>v[1]))&&d.z<=Math.max(...b.map(v=>v[1])),'在讲座上');
@@ -63,7 +63,8 @@ test('#76 两个地点：编号最小的一间讲堂 + 露天说法场，同一�
 });
 
 test('新地图录播锚点落在讲坛并朝向讲堂门；院落数变化不保留旧舞台',()=>{
- const world=buildWorld(),places=lecturePlaces(world).filter(p=>p.id!=='dais');assert.equal(places.length,1,'首版只用一间室内讲堂');
+ const world=buildWorld(),places=lecturePlaces(world).filter(p=>p.id!=='dais');assert.deepEqual(places.map(p=>p.id),['lecture1','lecture2','lecture3','lecture4'],'每间讲堂各一个听区（#76 P2）');
+ assert.deepEqual(lecturePlaces(world).filter(p=>p.main).map(p=>p.id),['lecture1','dais'],'主堂：编号最小的讲堂 + 露天说法场');
  for(const p of places){const seat=world.blocks[p.id+'Seat'],door=world.regions[p.id].door;
   assert.ok(p.x>=Math.min(...seat.map(v=>v[0]))&&p.x<=Math.max(...seat.map(v=>v[0])));
   assert.equal(p.z,door.z);assert.equal(Math.sin(p.yaw),door.nx);assert.ok(Math.abs(Math.cos(p.yaw)-door.nz)<1e-10);
@@ -95,4 +96,26 @@ test('#76 外部收听：只收 https、最多 20 条、标题必填；没有 li
  assert.throws(() => normalizeProgram({ ...base, links: 'x' }), /外部链接/);
  const many = Array.from({ length: 30 }, (_, i) => ({ title: 't' + i, url: 'https://a.example/' + i }));
  assert.equal(normalizeProgram({ ...base, links: many }).links.length, 20);
+});
+
+test('#76 P2 分堂：节目照 hall 分到各堂；不带 hall 的在主堂；门牌照实标"筹备中"',async()=>{
+ const {programFor,hallSign}=await import('../shared/lectures.js');
+ const ep=(id,extra={})=>({id,kind:'audio',title:id,speaker:'讲者'+id,duration:60,file:id+'.mp3',...extra});
+ const program=normalizeProgram({version:1,firstDay:'2026-01-01',episodes:[ep('a'),ep('b',{hall:'lecture2'}),ep('c',{hall:'lecture2'})],
+  links:[{title:'外链',url:'https://example.org/x',hall:'lecture3'}],halls:{lecture2:{name:' 英语堂 ',lang:'English'},lecture4:{name:'米拉日巴堂',speaker:'米拉日巴尊者道歌'}}});
+ assert.equal(program.episodes[1].hall,'lecture2');assert.equal(program.episodes[0].hall,undefined);
+ assert.deepEqual(program.halls.lecture2,{name:'英语堂',speaker:'',lang:'English'});
+ const world=buildWorld(),P=Object.fromEntries(lecturePlaces(world).map(p=>[p.id,p]));
+ assert.deepEqual(programFor(program,P.lecture1).episodes.map(e=>e.id),['a']);
+ assert.deepEqual(programFor(program,P.dais).episodes.map(e=>e.id),['a'],'露天说法场和主堂同一节目');
+ assert.deepEqual(programFor(program,P.lecture2).episodes.map(e=>e.id),['b','c']);
+ assert.equal(programFor(program,P.lecture3).episodes.length,0);assert.equal(programFor(program,P.lecture3).links.length,1);
+ assert.equal(playingAt(Date.parse('2026-01-02T12:00:30Z'),programFor(program,P.lecture2)).episode.id,'c','各堂自己排播');
+ assert.deepEqual(hallSign(program,P.lecture2),{id:'lecture2',name:'英语堂',speaker:'讲者b',lang:'English',ready:true});
+ assert.equal(hallSign(program,P.lecture3).ready,true,'只有外部链接也算有内容');
+ assert.deepEqual(hallSign(program,P.lecture4),{id:'lecture4',name:'米拉日巴堂',speaker:'米拉日巴尊者道歌',lang:'',ready:false},'有门牌、没节目：筹备中');
+ assert.equal(hallSign(normalizeProgram({version:1,episodes:[]}),P.lecture1).ready,false);
+ assert.throws(()=>normalizeProgram({version:1,episodes:[ep('x',{hall:'../a'})]}),/讲堂编号/);
+ assert.throws(()=>normalizeProgram({version:1,episodes:[],halls:{lecture1:{name:''}}}),/堂名/);
+ assert.throws(()=>normalizeProgram({version:1,episodes:[],halls:[]}),/门牌/);
 });

@@ -86,6 +86,9 @@
   画面收到这个人的 `ev:move` 就结束他的礼拜动画、取消余下的磬声；被拒绝（`blocked` / `rate`）回 `no{a:'move', reason, x, z, wait?}`，什么都不改，礼拜照样继续。
   重复礼拜：还在三拜时（冷却过了也一样）回 `no{a:'worship', reason:'worship', wait}`（`wait` 是这三拜还剩几毫秒）；10 秒冷却照旧从起拜算，中断之后照冷却（`no:cooldown`）。
   其他动作不变：走动照旧直接结束合掌、木鱼等，不用带 `interruptWorship`；三拜中做别的动作照旧"新的取代旧的"（画面也要结束礼拜、取消磬声）。传送 `go` 在三拜中照旧回 `worship`。
+- 分堂（#76 P2，PROTOCOL 37；不是 WebSocket 消息，是 `/lectures.json` 的格式和 `shared/lectures.js` 的地点）：`lecturePlaces()` 回每间讲堂（lecture1–lecture4）加上露天说法场 `dais`；
+  编号最小的讲堂和说法场是主堂（`main: true`）。节目和外部链接可以带 `hall`（地点 id），不带的在主堂播；`programFor(program, place)` 取一处的节目单，各堂照同一套时刻各自排播。
+  `halls{地点 id: {name, speaker, lang}}` 是门口牌匾上的字；`hallSign()` 回 `ready`，没有节目、也没有外部链接的是「筹备中」。旧页面只认主堂，会把别堂的节目当主堂的，所以要加 1。
 - 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair / worship（还在三拜，#246）
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart / watchfull
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。
