@@ -100,3 +100,24 @@ test('压测程序：maps 场景真的传送，各图人数和服务器的一样
   for (const k of Object.keys(mine)) assert.equal(srv[k], mine[k], `${k}：服务器 ${last[3]}、脚本 ${last[4]}`);
   assert.equal(code, 0, out);
 });
+
+// --scenario wasd（MOVE_MODE / #10）：照浏览器的 WASD 走，真的服务器都确认、不撞到移动的限流（每人两次至少隔 280 毫秒）
+test('压测程序：wasd 场景照浏览器的节奏送 move，服务器都确认', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const { start } = await import('../server/main.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-ltwasd-'));
+  const app = start({ LOADTEST: '1', LOADTEST_SEATS: '50', ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir });
+  let out = '', code;
+  try {
+    await new Promise((r) => app.server.once('listening', r));
+    const port = app.server.address().port;
+    const p = spawn(process.execPath, ['scripts/loadtest.js', '--url', `ws://127.0.0.1:${port}/ws`, '--n', '8', '--minutes', '0.3', '--scenario', 'wasd', '--turn', '0.3-1', '--report', '4'], { cwd: fileURLToPath(new URL('..', import.meta.url)) });
+    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
+    code = await new Promise((r) => p.on('exit', r));
+  } finally { await app.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+  const moves = [...out.matchAll(/^\d+s wasd.*?移动：选目的地 [^ ]+ 发 [^ ]+ 确认 (\d+) 拒绝 ([^ ]+(?: \d+)?) 无回音 (\d+)/gm)];
+  assert.ok(moves.length >= 2, out);
+  assert.ok(moves.reduce((n, m) => n + +m[1], 0) >= 20, `一直在转向、送 move：\n${out}`);
+  for (const m of moves) { assert.equal(m[2], '0', `没有被拒绝（rate / blocked）：${m[0]}`); assert.equal(m[3], '0', m[0]); }
+  assert.equal(code, 0, out);
+});
