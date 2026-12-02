@@ -13,7 +13,7 @@ import net from 'node:net';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildStatic, prefixOf, rewriteIndex } from '../scripts/build-static.mjs';
-import { staticRoutes, staticFiles, SECURITY, TYPES } from '../server/static-routes.js';
+import { staticRoutes, staticFiles, SECURITY, TYPES, MODEL_FILE } from '../server/static-routes.js';
 import { loadGeometryArchive } from '../server/geometry-archive.js';
 import { start } from '../server/main.js';
 
@@ -349,4 +349,9 @@ test('public/models 里的人物资料（两种人物，#354）每一个都有�
   const files = fs.readdirSync(path.join(root, 'public/models')).filter((f) => /^monk\d*-.+\.(?:bin|jpg|png|webp)$/.test(f));
   assert.ok(files.some((f) => f.startsWith('monk2-')), '有 V4.1 的资料');
   for (const f of files) assert.equal(routes[`/models/${f}`], `public/models/${f}`, f);
+});
+
+test('一半解析度的远景图集（#481）也有路由；名字随便的档照旧不放出去', () => {
+  for (const f of ['monk-impostor-atlas-half.webp', 'monk2-impostor-atlas-half.webp']) assert.ok(MODEL_FILE.test(f), f);
+  for (const f of ['monk-impostor-atlas-x.webp', 'monk-impostor-atlas-half.webp.bak', 'monk-secret.txt']) assert.ok(!MODEL_FILE.test(f), f);
 });
