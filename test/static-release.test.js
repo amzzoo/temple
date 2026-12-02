@@ -38,7 +38,13 @@ test('#329 静态发布：路由表里的每个档都在（前缀和不带前缀
     const r = path.join(out, 'r', prefix), live = path.join(out, 'live');
     for (const dir of [r, live]) {
       const got = walk(dir);
-      assert.deepEqual(got.filter((f) => !f.endsWith('.gz')), urls, '只有路由表里的档');
+      assert.deepEqual(got.filter((f) => !/\.(gz|br)$/.test(f)), urls, '只有路由表里的档');
+      for (const f of got.filter((f) => f.endsWith('.br'))) { // brotli（#354）：解开一样，而且比 .gz 小
+        const body = f === '/index.html.br' && dir === live ? fs.readFileSync(path.join(live, 'index.html')) : files.get(f.slice(0, -3)).body;
+        assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(dir, f))), body, f);
+        const gz = path.join(dir, f.slice(0, -3) + '.gz');
+        assert.ok(fs.existsSync(gz) && fs.statSync(path.join(dir, f)).size < fs.statSync(gz).size, f + ' 比 .gz 小');
+      }
       for (const f of got.filter((f) => f.endsWith('.gz'))) {
         assert.ok(files.has(f.slice(0, -3)), f);
         const body = f === '/index.html.gz' && dir === live ? fs.readFileSync(path.join(live, 'index.html')) : files.get(f.slice(0, -3)).body;
@@ -53,6 +59,9 @@ test('#329 静态发布：路由表里的每个档都在（前缀和不带前缀
     }
     assert.ok(fs.existsSync(path.join(r, 'app.js.gz')) && fs.existsSync(path.join(r, 'vendor/three.module.min.js.gz')), 'JS 预压给 gzip_static');
     assert.ok(!fs.existsSync(path.join(r, 'models/monk-color.jpg.gz')), '图片不压');
+    assert.ok(!fs.existsSync(path.join(r, 'models/monk-color.jpg.br')), '图片不压（brotli 也是）');
+    const vat = path.join(r, 'models/monk2-vat.bin');
+    assert.ok(fs.statSync(vat + '.br').size < fs.statSync(vat + '.gz').size / 2, 'V4.1 的 VAT：brotli 比 gzip 小一半以上（#354：5.3 MB → 约 1.6 MB）');
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
@@ -144,8 +153,8 @@ test('#329 Nginx：每个静态 location 带和 Node 一样的安全标头，HTT
       assert.equal(s.includes('add_header Strict-Transport-Security "max-age=31536000" always;'), tls, `${loc} 的 HSTS`);
       assert.match(s, /disable_symlinks on from=\$document_root;/);
       assert.match(s, /autoindex off;/);
-      assert.match(s, /gzip_static on;/);
-      assert.match(s, /location ~ \\\.gz\$ \{ return 404; \}/, '.gz 不能直接拿');
+      assert.match(s, /gzip_static on;\n\s+brotli_static on;/, 'brotli_static 和 gzip_static 一起开（#354）');
+      assert.match(s, /location ~ \\\.\(gz\|br\)\$ \{ return 404; \}/, '.gz、.br 不能直接拿');
       for (const [ext, type] of Object.entries(TYPES)) {
         const [mime, cs] = type.split('; charset=');
         assert.match(s, new RegExp(`^\\s*${mime.replace(/[+.]/g, '\\$&')} ${ext.slice(1)};$`, 'm'), `${loc} 的 ${ext}`);
@@ -174,7 +183,8 @@ test('#329 安装脚本：建好放前缀的目录（deploy 拥有）；HTTPS �
   assert.match(setup, /install -d -o deploy -g deploy -m 755 [^\n]*\/opt\/jingshan\/static \/opt\/jingshan\/static\/r/);
   assert.match(setup, /^\$tls_locations$/m);
   assert.match(setup, /server_name _;%s\\n\}\\n' "\$BACKLOG" "\$BACKLOG" "\$http_locations"/);
-  for (const p of ['/server/main.js', '/.env', '/app.js.gz', '/textures/README.md']) assert.ok(setup.includes(p), p);
+  for (const p of ['/server/main.js', '/.env', '/app.js.gz', '/app.js.br', '/textures/README.md']) assert.ok(setup.includes(p), p);
+  assert.match(setup, /apt-get install -y nginx libnginx-mod-http-brotli-static /, '装 brotli_static 模组（#354）');
   assert.match(setup, /strict-transport-security/);
 });
 
@@ -273,10 +283,13 @@ test('#329 真的 Nginx：照安装脚本的 location 给静态档，标头和 N
     assert.notEqual(pA, pB);
     for (const [rel, p] of [[relA, pA], [relB, pB]]) fs.cpSync(path.join(rel, 'static/r', p), path.join(base, 'static/r', p), { recursive: true });
     fs.symlinkSync(relA, path.join(base, 'current'));
-    const locs = render(false).replaceAll('/opt/jingshan/', base + '/').replaceAll('127.0.0.1:3000', '127.0.0.1:' + nodePort);
+    // brotli_static（#354）：机器上有模组就载入（安装脚本装的是 libnginx-mod-http-brotli-static），没有就拿掉那一行，其他照测
+    const brMod = '/usr/lib/nginx/modules/ngx_http_brotli_static_module.so', hasBr = fs.existsSync(brMod);
+    let locs = render(false).replaceAll('/opt/jingshan/', base + '/').replaceAll('127.0.0.1:3000', '127.0.0.1:' + nodePort);
+    if (!hasBr) locs = locs.replace(/\n\s*brotli_static on;[^\n]*/g, '');
     const conf = path.join(base, 'nginx.conf');
     const zones = ['js_dynamic', 'js_asset', 'js_watch_req', 'js_lease_req', 'js_ws_req'].map((z) => `limit_req_zone $binary_remote_addr zone=${z}:1m rate=10000r/s;`).join('\n  ');
-    fs.writeFileSync(conf, `pid ${base}/nginx.pid; error_log ${base}/error.log; events {}
+    fs.writeFileSync(conf, `${hasBr ? `load_module ${brMod};\n` : ''}pid ${base}/nginx.pid; error_log ${base}/error.log; events {}
 http {
   access_log off; client_body_temp_path ${base}/t1; proxy_temp_path ${base}/t2; fastcgi_temp_path ${base}/t3; uwsgi_temp_path ${base}/t4; scgi_temp_path ${base}/t5;
   map $http_upgrade $connection_upgrade { default upgrade; '' close; }
@@ -303,7 +316,13 @@ http {
     assert.equal((await fetch(url + '/app.js')).headers.get('cache-control'), 'no-cache');
     assert.match(await (await fetch(url + '/')).text(), new RegExp(`/r/${pA}/app\\.js`));
     assert.equal((await fetch(`${url}/r/${pA}/lectures.json`)).status, 200, '讲经节目单去掉前缀给 Node');
-    for (const p of ['/server/main.js', '/.env', '/app.js.gz', `/r/${pA}/app.js.gz`, '/textures/README.md', '/r/0000000000000000/app.js', `/r/${pA}/server/main.js`, '/scene3d/']) {
+    if (hasBr) { // #354：能收 br 的给部署时压好的 .br，只收 gzip 的照旧 .gz
+      const res = await fetch(`${url}/r/${pA}/app.js`, { headers: { 'Accept-Encoding': 'br' } });
+      assert.equal(res.headers.get('content-encoding'), 'br');
+      assert.equal(await res.text(), read('public/app.js'));
+      assert.equal((await fetch(`${url}/r/${pA}/app.js`, { headers: { 'Accept-Encoding': 'gzip' } })).headers.get('content-encoding'), 'gzip');
+    }
+    for (const p of ['/server/main.js', '/.env', '/app.js.gz', '/app.js.br', `/r/${pA}/app.js.gz`, `/r/${pA}/app.js.br`, '/textures/README.md', '/r/0000000000000000/app.js', `/r/${pA}/server/main.js`, '/scene3d/']) {
       const res = await fetch(url + p);
       assert.ok(res.status === 404 || (p.endsWith('/') && res.status === 403), `${p} → ${res.status}`);
       if (res.status === 404) assert.equal(res.headers.get('content-security-policy'), SECURITY['Content-Security-Policy'], `${p} 的 404 也带 CSP`);

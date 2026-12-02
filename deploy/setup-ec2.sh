@@ -209,7 +209,7 @@ unset setup_values setup_fields
 echo "==> 安装软件"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y nginx certbot rsync curl ca-certificates gnupg
+apt-get install -y nginx libnginx-mod-http-brotli-static certbot rsync curl ca-certificates gnupg # brotli_static：部署时压好的 .br（#354）
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
   install -d -m 0755 /etc/apt/keyrings
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
@@ -586,7 +586,7 @@ else rm -f /etc/nginx/conf.d/jingshan-cloudflare.conf; fi
 # add_header：location 里一加，server 层的 HSTS 就不继承，所以每个静态 location 自己带安全标头（和 server/static-routes.js 的 SECURITY 一样，
 # test/static-release.test.js 核对；部署时 jingshan-deploy 也问 Nginx 和 Node 比对），HTTPS 时 #js-hsts# 换成 HSTS（write_site）。
 # disable_symlinks ... from=$document_root：root 以下不跟符号链接（root 里的 current 照旧可以是链接）；目录请求 403（autoindex 关），不列档。
-# .gz 只给 gzip_static 内部用，直接打网址 404
+# .gz / .br 只给 gzip_static / brotli_static 内部用，直接打网址 404
 STATIC_LOCATIONS=$(cat <<'EOF'
 
     location ^~ /r/ {
@@ -599,7 +599,7 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         #js-static#
         add_header Cache-Control "public, max-age=31536000, immutable";
         #js-headers#
-        location ~ \.gz$ { return 404; }
+        location ~ \.(gz|br)$ { return 404; }
         try_files $uri @strip;
     }
     location / {
@@ -613,7 +613,7 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         #js-static#
         add_header Cache-Control "no-cache";
         #js-headers#
-        location ~ \.gz$ { return 404; }
+        location ~ \.(gz|br)$ { return 404; }
         try_files $uri $uri/index.html @node; # 首页 / 也照静态发布给（只写 $uri 的话目录不算档，/ 会掉到 Node、拿到没改写的 index.html）
     }
     location @node {
@@ -632,7 +632,7 @@ EOF
 )
 # @strip：模块相对自己拿的讲经节目单、素材（/r/<P>/lectures.json）去掉前缀交给 Node；其他拿不到的（旧前缀已经清掉）
 # 一律 404（改成 /r/ 问 Node，Node 不认），不让旧页面拿到另一版的档、混版（#315 更正 1）
-# 档的类型和 Node 一样（server/static-routes.js 的 TYPES）；不在线上现压（gzip off），只给部署时压好的 .gz
+# 档的类型和 Node 一样（server/static-routes.js 的 TYPES）；不在线上现压（gzip off），只给部署时压好的 .gz、.br
 STATIC_TYPES=$(cat <<'EOF'
 types {
             text/html html;
@@ -650,6 +650,7 @@ types {
         charset_types text/javascript; # text/html 本来就在预设里，再写一次 Nginx 会警告 duplicate MIME type
         gzip off;
         gzip_static on;
+        brotli_static on; # 能收 br 的浏览器给部署时压好的 .br（#354：人物 VAT 5.3 MB → 1.5 MB）；没有 .br 照旧 .gz
         gzip_vary on;
 EOF
 )
@@ -795,7 +796,7 @@ static_prefix=$(cat /opt/jingshan/current/static/PREFIX 2>/dev/null || true)
 for route in "/r/$static_prefix/app.js" "/r/$static_prefix/scene-data/manifest.json" "/r/$static_prefix/lectures.json" /scene-data/manifest.json; do
   smoke_http "$route" 200
 done
-for route in /server/main.js /.env /app.js.gz /textures/README.md /lecture-media/README.md "/r/$static_prefix/server/main.js" /r/0000000000000000/app.js; do
+for route in /server/main.js /.env /app.js.gz /app.js.br /textures/README.md /lecture-media/README.md "/r/$static_prefix/server/main.js" /r/0000000000000000/app.js; do
   smoke_http "$route" 404
 done
 for route in / /app.js "/r/$static_prefix/app.js"; do
