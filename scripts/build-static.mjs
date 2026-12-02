@@ -22,9 +22,12 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const SAFE = /^\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 // 前缀 P = 对外给的档（网址 + 内容）的杂凑。内容一样前缀就一样：只改服务器的部署不让访客的快取作废（#315 更正 1）
+// FORMAT：发布的做法（不是档的内容）变了就换一个，前缀跟着变。部署脚本看到同样的前缀已经在就不动，
+// 所以多做了一种档（例如 #354 的 .br）却沿用旧前缀，旧目录里就永远没有新的档
+export const FORMAT = 'gz+br';
 export function prefixOf(files) {
   const list = [...files].filter(([url]) => url !== '/').map(([url, f]) => [url, sha(f.body)]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return sha(JSON.stringify(list)).slice(0, 16);
+  return sha(JSON.stringify([FORMAT, list])).slice(0, 16);
 }
 
 // index.html 里的相对网址（href / src）改成 /r/<P>/…。CSP 是 base-uri 'none'，不能用 <base>。

@@ -585,7 +585,8 @@ else rm -f /etc/nginx/conf.d/jingshan-cloudflare.conf; fi
 # 不在里面的（/cfg.json、/lectures.json、/lecture-media/…、未知路径）照旧转给 Node，由 Node 判断、带 Node 的安全标头。
 # add_header：location 里一加，server 层的 HSTS 就不继承，所以每个静态 location 自己带安全标头（和 server/static-routes.js 的 SECURITY 一样，
 # test/static-release.test.js 核对；部署时 jingshan-deploy 也问 Nginx 和 Node 比对），HTTPS 时 #js-hsts# 换成 HSTS（write_site）。
-# disable_symlinks ... from=$document_root：root 以下不跟符号链接（root 里的 current 照旧可以是链接）；目录请求 403（autoindex 关），不列档。
+# disable_symlinks ... from=<root>：root 以下不跟符号链接（root 里的 current 照旧可以是链接）；目录请求 403（autoindex 关），不列档。
+# from 写字面的路径，不写 $document_root：Ubuntu 的 brotli_static（1.0.0~rc）遇到变量就整个不给 .br（#354，开发机上量过）；意思一样，root 就是这个路径
 # .gz / .br 只给 gzip_static / brotli_static 内部用，直接打网址 404
 STATIC_LOCATIONS=$(cat <<'EOF'
 
@@ -594,7 +595,7 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         limit_req zone=js_dynamic burst=40 nodelay;
         limit_req zone=js_asset burst=300 nodelay;
         root /opt/jingshan/static;
-        disable_symlinks on from=$document_root;
+        disable_symlinks on from=/opt/jingshan/static;
         autoindex off;
         #js-static#
         add_header Cache-Control "public, max-age=31536000, immutable";
@@ -607,7 +608,7 @@ STATIC_LOCATIONS=$(cat <<'EOF'
         limit_req zone=js_dynamic burst=40 nodelay;
         limit_req zone=js_asset burst=300 nodelay;
         root /opt/jingshan/current/static/live;
-        disable_symlinks on from=$document_root;
+        disable_symlinks on from=/opt/jingshan/current/static/live;
         autoindex off;
         index index.html;
         #js-static#
