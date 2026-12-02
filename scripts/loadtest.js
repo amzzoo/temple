@@ -8,7 +8,7 @@
 //   两台机器（压测机 + 开发机，同一地区）：服务器 HOST=开发机的内网 IP，压测机直接连那个内网地址，不用 SSH 通道（通道本身很吃 CPU，第十次）。
 //   压测由窗口 2 执行（CONTRIBUTING"压测"）。
 //
-// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress|churn|idle|sitall|maps  --shard i/n  --start-at <毫秒>
+// 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress|churn|idle|sitall|maps|wasd  --shard i/n  --start-at <毫秒>
 // --shard i/n（分成几个进程压，用满压测机的每个核）：--n 是全部的人数，这个进程只开编号 ≡ i (mod n) 的模拟访客。
 //   鞠躬、合掌的"应收 / 送达 / 延迟"只算同一个进程里的发出者和收件人（别的进程的请求看不到发出时间，直接略过）。
 //   几个进程要同时开跑：给同一个 --start-at（墙钟毫秒）。入寺以后等到那一刻才开始活动，全体鞠躬、最后的全体重连都照它对齐。
@@ -19,6 +19,9 @@
 // --scenario regions（#75 区域化的验收）：六成走进大殿、两成平均分到各间讲堂，进去以后不动；两成在殿和讲堂外面随机走动。
 // --scenario sitall（集体静坐，#321 P2、#247 共修）：六成在大殿、两成在讲堂、两成在外面站着；第 40 秒起每 20 秒全体同一秒坐下，10 秒后同一秒起身；不鞠躬、不合掌。看事件循环 max。
 // --scenario idle（静止底数，#320）：八成走进大殿、两成留在入寺的地方，到了就静坐，之后不动、不合掌、不鞠躬；看没人动时名单还花多少（/health 的 w.update、cpuPct）。
+// --scenario wasd（键盘走路的成本，MOVE_MODE / #10）：一半在大殿不动（和 accept 一样），另一半照 public/app.js 的 WASD 走：
+//   每 --turn 0.5-3 秒换一个方向，送 move 到这个方向最远走得到的点（12 米内，和 public/steer.js 的 farthest 一样），快走到尽头（1.5 米内）再送一次；
+//   两次至少隔 280 毫秒（和浏览器一样）。拿来和 accept 同样人数对照：持续操控比点地面走多花多少 CPU、下行（ARCHITECTURE §3 估计 4–5 倍，没量过）。
 // --scenario maps（多地图，#414 第 6 步）：五成留在那烂陀寺随机走动；四成开始后几秒内走到山门旁的入口（toBamboo）、送 go{map:'bamboo'}，
 //   到了竹林精舍就在那里随机走动；一成来回传送：每 --hop 30-60 秒走到所在地图的入口、去另一张图。大家照旧合掌、每 30 秒鞠躬（只会对同一张图的人）。
 //   传送照规则走：要站在入口旁边、每人 GO_MS 一次、拿山门的入寺令牌（拿不到 no:busy 就照 wait 再试）。
@@ -57,7 +60,7 @@
 import { WebSocket } from 'ws';
 import os from 'node:os';
 import { PROTOCOL, WORLD, MOVE_PER_SEC, ACTIONS, GRACE_MS, setWorld } from '../shared/rules.js';
-import { findPath, walkable, posAt, approachPoint } from '../shared/room.js';
+import { findPath, walkable, posAt, approachPoint, clearPath } from '../shared/room.js';
 import { buildBamboo } from '../shared/bamboo.js';
 import { decode } from '../shared/wire.js';
 
@@ -67,7 +70,7 @@ if (args.health) { console.error('--health 已经拿掉：/health 一定用 --ur
 const URL_HEALTH = (() => { try { const u = new URL(URL_WS); u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:'; u.pathname = '/health'; u.search = ''; return u.href; } catch { return ''; } })();
 const N = parseInt(args.n || '50', 10), MINUTES = parseFloat(args.minutes || '3'), REPORT_S = parseInt(args.report || '10', 10);
 const SCENARIO = args.scenario || 'walk';
-if (!['walk', 'accept', 'regions', 'stress', 'churn', 'idle', 'sitall', 'maps'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions、stress、churn、idle、sitall 或 maps`); process.exit(2); }
+if (!['walk', 'accept', 'regions', 'stress', 'churn', 'idle', 'sitall', 'maps', 'wasd'].includes(SCENARIO)) { console.error(`--scenario 只能是 walk、accept、regions、stress、churn、idle、sitall、maps 或 wasd`); process.exit(2); }
 const range = (v, d) => { const [a, b] = String(v || d).split('-').map(Number); if (!(a >= 0 && b >= a)) { console.error(`范围要写成 a-b：${v}`); process.exit(2); } return [a, b]; };
 const MIX = args.mix ? args.mix.split(',').map(Number) : null;
 if (MIX && !(MIX.length === 3 && MIX.every((x) => x >= 0) && MIX.some((x) => x > 0))) { console.error('--mix 要写成三个比例：短,中,长（例如 0.5,0.3,0.2）'); process.exit(2); }
@@ -101,6 +104,9 @@ const BAMBOO = buildBamboo();
 const worldOf = (map) => (map === 'bamboo' ? BAMBOO : WORLD);
 const spotOn = (w) => { const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]); for (;;) { const p = { x: +rnd(Math.min(...xs), Math.max(...xs)).toFixed(2), z: +rnd(Math.min(...zs), Math.max(...zs)).toFixed(2) }; if (walkable(p.x, p.z, w)) return p; } };
 const HOP = range(args.hop, '30-60'); // maps：来回传送的人隔多久（秒）去另一张图
+// wasd：从 from 往 dir 直走，最远能到哪里（和 public/steer.js 的 farthest 一样：12 米内、每 0.25 米试一次、到公分）
+const farthest = (from, dir, maxD = 12, step = 0.25) => { let best = null; for (let d = step; d <= maxD + 1e-9; d += step) { const p = { x: Math.round((from.x + dir.x * d) * 100) / 100, z: Math.round((from.z + dir.z * d) * 100) / 100 }; if (!walkable(p.x, p.z) || !clearPath(from, p)) break; best = p; } return best; };
+const TURN = range(args.turn, '0.5-3'); // wasd：隔多久换一个方向（秒）
 let serverMc = null; // 服务器最近一次 count 的各图人数（m）
 // 全寺随机；zone 给了就在那个范围里（WORLD.zones：hall 大殿里、assembly 说法场……，#73）
 // 在哪个区域里（和 shared/room.js 的 regionAt 一样；压测程序自己算，旧版本的 room.js 没有它也能跑）
@@ -322,6 +328,24 @@ class Bot {
       this.walkGen++; return;
     }
     const moveLoop = async () => {
+      if (phase === 'wasd') { // 另一半：照浏览器的 WASD 走（public/app.js 的 steer）
+        if (!(await this.waitReady(until))) return;
+        let dir = null, turnAt = 0, last = 0;
+        while (Date.now() < until && phase !== 'reconnect') {
+          const now = Date.now(), me = this.here(), p = this.people.get(this.me);
+          if (this.ready && me && p && !this.moveWait && now - last >= 280) {
+            const turned = now >= turnAt;
+            if (turned) { const a = rnd(0, 2 * Math.PI); dir = { x: Math.cos(a), z: Math.sin(a) }; turnAt = now + rnd(TURN[0], TURN[1]) * 1000; }
+            if (turned || Math.hypot(p.dx - me.x, p.dz - me.z) < 1.5) {
+              const to = farthest(me, dir);
+              if (to && Math.hypot(to.x - me.x, to.z - me.z) >= 0.3) { last = now; count((s) => s.move.picks++); this.walkTo(to, until); }
+              else turnAt = 0; // 前面就是墙：下一次换方向
+            }
+          }
+          await nap(150, until); // 和浏览器一样每 150 毫秒看一次
+        }
+        return;
+      }
       if (phase === 'maps') { // 五成留在那烂陀寺、四成去竹林精舍、一成来回（#414 第 6 步）
         if (!(await this.waitReady(until))) return;
         const k = this.r % 10;
@@ -342,7 +366,7 @@ class Bot {
         while (Date.now() < until && phase !== 'reconnect') await nap(1000, until);
         return;
       }
-      if ((phase === 'accept' || phase === 'stress' || phase === 'churn') && this.r % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
+      if ((phase === 'accept' || phase === 'stress' || phase === 'churn' || phase === 'wasd') && this.r % 2 === 0) { // 一半的人：走到大殿里找个位置，之后不动
         if (!(await this.waitReady(until))) return;
         await this.walkTo(randomSpot(HALL), until);
         while (Date.now() < until && phase !== 'reconnect') await nap(1000, until);
@@ -504,6 +528,7 @@ async function main() {
   else if (SCENARIO === 'sitall') console.log('—— 场景：集体静坐，第 40 秒起每 20 秒全体同一秒坐下、10 秒后同一秒起身（#321）');
   else if (SCENARIO === 'idle') console.log('—— 场景：静止底数，八成在大殿、两成在入寺的地方，静坐不动、不做动作（#320）');
   else if (SCENARIO === 'stress') console.log('—— 场景：极限测试，一半在大殿不动、一半走动；每 30 秒全体真的鞠躬（第 3 轮一半）');
+  else if (SCENARIO === 'wasd') console.log(`—— 场景：一半在大殿不动，一半照 WASD 走（每 ${TURN.join('–')} 秒换方向，MOVE_MODE / #10）`);
   else if (SCENARIO === 'maps') console.log(`—— 场景：多地图，五成留在那烂陀寺、四成去竹林精舍、一成每 ${HOP.join('–')} 秒来回传送（#414）`);
   else if (SCENARIO === 'churn') console.log(`—— 场景：访客流动，${MIX ? `停留 短 ${STAYS[0].join('–')} / 中 ${STAYS[1].join('–')} / 长 ${STAYS[2].join('–')} 秒，比例 ${MIX.join(':')}` : `每人待约 ${STAY_S} 秒（0.5–1.5 倍）`}就离开、换新的人${REJOIN ? `；${Math.round(REJOIN * 100)}% 断线后 ${REJOIN_AFTER.join('–')} 秒用同一个 token 重连` : ''}；满了就观礼、有空位就入寺${BURST ? `；${Math.round(BURST_AT * 100)}% 时另外 ${BURST} 人同时到` : ''}`);
   else console.log('—— 场景：一半的人在大殿里不动，另一半随机走动（ARCHITECTURE §11）');
