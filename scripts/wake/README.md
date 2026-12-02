@@ -48,6 +48,10 @@ node scripts/wake/install.mjs --uninstall                       # 撤：从 sett
 - **`claude stop` 刚返回就马上 `--resume`，会说「还在跑」并另开一份副本**（2026-12-02 Mod 实验，#444 7358492964）：resume 之前先等 `claude agents --json --all` 里那个 job 的状态变成 stopped / done。
 - Mod 调度实验（同一条）：`--plugin-dir` 载入、不用全局安装；`$.prompt.submit` 在后台 shell 跑着时照样马上进去；`$.session.load({messages:[]})` 在后台 job 里能清空，进程、Mod 和定时器都不换。`state.json` 的 `sessionId` 一直是最初那个，`resumeSessionId` 跟着当前对话走。
 
+## Mod 调度和收集器（实验通过，还没换上）
+
+`mod/` 是 #444 7358492964 实测过的 Mod（`claude --bg --plugin-dir scripts/wake/mod …`，不改 settings）；`collector.ps1` 是不依赖会话的收集器（每 10 秒跑一次 `watch-github.ps1 -Once`，失败就退避）。原来只在本机 `C:/temple/chan-exp-mod/`，2026-12-03 收进仓库。用之前改 `mod/hooks/register.ts` 顶上的 `DIR`。带到别的项目：`docs/CLAUDE-KIT.md`。
+
 ## MCP Channel（后台会话里载入不了，留作记录）
 
 `channel-plugin/`：本地 marketplace `jingshan-exp` + 插件 `wake`（`wake-channel.mjs`）。后台会话（`--bg`）会剥掉 `--dangerously-load-development-channels`；`--channels` 只认 managed settings 的 `allowedChannelPlugins`，要写 `HKCU\SOFTWARE\Policies\ClaudeCode` 才能放行。上面的 hook 不需要这些，所以没有继续。
