@@ -187,5 +187,6 @@ Claude Code 的做法：
 ## 提交前
 
 - 常规或重大改动，提交前运行 `npm test` 并确保通过。低影响改动以 PR 的 CI 结果为准。
+- PR 开了 10 分钟还没有任何检查（`gh api "repos/amzzoo/temple/actions/runs?branch=<分支>" --jq .total_count` 是 0）：先看 https://www.githubstatus.com （Actions 出事故时运行根本不会建，关掉重开也没用），没有事故才关掉重开一次。事故期间不合并，恢复后照上面的办法补跑；main 的 push 漏跑了，用 `gh workflow run deploy.yml --ref main` 补（2026-12-02 17:42 UTC Actions 事故，#527 / #528）。
 - 改了消息格式就把 `PROTOCOL` 加 1。
 - 遵守 `CLAUDE.md` 的诚实原则。

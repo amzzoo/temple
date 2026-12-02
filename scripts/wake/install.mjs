@@ -22,7 +22,18 @@ const MARK = '/.claude/wake/bin/';
 
 const fwd = (p) => p.replace(/\\/g, '/');
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return d; throw new Error(`${f} 不是合法的 JSON，没有改动：${e.message}`); } };
-const writeJson = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o, null, 2) + '\n'); fs.renameSync(f + '.tmp', f); };
+// 内容没变就不写（重装只为复制新的 bin 时，settings.json 不用动）。Windows 上 settings.json 被正在跑的 Claude Code 占着时
+// rename 会 EPERM（2026-12-02 重装 #527 时遇到）：改成直接覆写，再删掉 .tmp
+function writeJson(f, o) {
+  const text = JSON.stringify(o, null, 2) + '\n';
+  try { if (fs.readFileSync(f, 'utf8') === text) return; } catch {}
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f + '.tmp', text);
+  try { fs.renameSync(f + '.tmp', f); } catch (e) {
+    if (e.code !== 'EPERM' && e.code !== 'EBUSY' && e.code !== 'EACCES') throw e;
+    fs.writeFileSync(f, text); fs.rmSync(f + '.tmp', { force: true });
+  }
+}
 const ours = (h) => typeof h?.command === 'string' && fwd(h.command).includes(MARK);
 
 export function hookEntries(bin = BIN) {
