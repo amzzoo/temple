@@ -13,7 +13,7 @@ function targetPath(p) {
   if (/^public\/shared\/(?:crowd|lectures|room|rules|world)\.js$/.test(p)) return p.slice(7);
   if (/^public\/(?:app\.js|audio\.js|commands\.js|cooldown\.js|demo\.js|i18n\.js|icon\.svg|index\.html|lecture\.js|lectures\.json|manifest\.webmanifest|steer\.js|walk\.js)$/.test(p)
     || /^public\/scene3d\/[a-z0-9-]+\.js$/.test(p)
-    || /^public\/models\/(?:README\.md|monk2?-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas\.png)|monk2-manifest\.json)$/.test(p)
+    || /^public\/models\/(?:README\.md|monk2?-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas\.(?:png|webp))|monk2-manifest\.json)$/.test(p)
     || /^public\/scene-data\/(?:manifest\.json|[a-f0-9]{64}\.bin)$/.test(p)
     || /^public\/textures\/(?:README\.md|(?:brick|ground|stone|paving|wood)-(?:color|normal|rough|ao)\.webp)$/.test(p)
     || /^public\/vendor\/(?:README\.md|three\.(?:module\.min\.js|core\.min\.js|LICENSE))$/.test(p)) return p;
