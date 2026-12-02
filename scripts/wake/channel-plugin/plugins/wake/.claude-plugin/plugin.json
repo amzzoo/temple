@@ -1,0 +1,13 @@
+{
+  "name": "wake",
+  "version": "0.0.1",
+  "description": "#444 experiment: local wake channel",
+  "mcpServers": {
+    "wake": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/wake-channel.mjs"],
+      "env": { "WAKE_DIR": "${CLAUDE_PLUGIN_DATA}", "WAKE_PORT": "8792", "WAKE_RETRY_MS": "300000" }
+    }
+  },
+  "channels": [{ "server": "wake" }]
+}
