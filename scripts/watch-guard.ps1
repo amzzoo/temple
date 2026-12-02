@@ -1,7 +1,9 @@
 ﻿# 静山寺 · 监看的守护（备用闹钟，CONTRIBUTING"后台监看"第 2 点，#110 / #111）
 # 每分钟看一次，平常一声不响、不用 Claude 的额度；下面两种情况满 K × 30 分钟才退出（退出 = 唤醒 Claude Code）：
 #   1. 监看（.watch/watch.pid 里的进程）停了；
-#   2. 这个会话自己闲着：$Job\state.json 的 tempo 不是 active（一轮做完了、在等、被额度挡住）。
+#   2. 这个会话自己闲着：$Job\state.json 的 tempo 不是 active（一轮做完了、在等、被额度挡住），**而且待办档里有能做的事**。
+#      待办档没有能做的事就不响（#444 Fable 7360337641：修掉空叫）。「能做的事」照 scripts/wake/todo.mjs 的 actionable()：
+#      空行、# 开头的注解（#数字 开头的算任务）、「等：」开头的都不算。
 #      监看是几个会话共用的，别的会话在跑监看时，第 1 条永远不响——会话自己写完总结停下来，只有第 2 条叫得醒。
 #
 # 用法（在仓库根目录；先把本文件复制成 .watch/guard.ps1，切换分支也不会断）：
@@ -17,7 +19,8 @@ param(
   [string]$Job = $env:CLAUDE_JOB_DIR,   # 这个会话的任务目录（里面有 state.json）；空 = 只看监看
   [int]$StepMin = 30,                   # 每一级多少分钟
   [int]$PollSec = 60,                   # 多久看一次
-  [string]$Dir = ''                     # .watch 目录；空 = 自己找
+  [string]$Dir = '',                    # .watch 目录；空 = 自己找
+  [string]$Todo = ''                    # 待办档；空 = .watch/pending.txt
 )
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -25,6 +28,17 @@ if (-not $Dir) {
   $Dir = if ((Split-Path -Leaf $PSScriptRoot) -eq '.watch') { $PSScriptRoot } else { Join-Path (Split-Path -Parent $PSScriptRoot) '.watch' }
 }
 $pidFile = Join-Path $Dir 'watch.pid'
+if (-not $Todo) { $Todo = Join-Path $Dir 'pending.txt' }
+# 待办档里能做的事有几件（和 scripts/wake/todo.mjs 的 actionable() 同一个规则）
+function Get-Actionable {
+  if (-not (Test-Path $Todo)) { return 0 }
+  $n = 0
+  foreach ($l in [IO.File]::ReadAllLines($Todo, [Text.Encoding]::UTF8)) {
+    $t = $l.Trim()
+    if ($t -and $t -notmatch '^#(?!\d)' -and $t -notmatch '^等\s*[：:]') { $n++ }
+  }
+  $n
+}
 # 维护者 2026-12-02 20:31 UTC（#444 7357884738）：备用闹钟留着，每次响都记一行：时间、K、原因、主机制当时的状态（监看在不在、心跳多久没更新；登记了叫醒 hook 的再加 rewake.log）。
 # 实际效果由会话处理完以后补记在 #444（这里只记响的那一刻看得到的）
 $firesFile = Join-Path $Dir 'guard-fires.log'
@@ -75,7 +89,7 @@ while ($true) {
     } catch { }                              # 正好在写、读不到：这一分钟照上次的算
     if ($null -ne $idleSince) {
       $idle = ((Get-Date).ToUniversalTime() - $idleSince).TotalSeconds
-      if ($idle -ge $limit) { [void](Write-Fire "会话闲了 $([int]($idle / 60)) 分钟（$($s.state) / $($s.tempo)）"); "guard-${K}：这个会话闲了 $([int]($idle / 60)) 分钟（$($s.state) / $($s.tempo)）。处理待办、把 Issue / PR 看一遍接着做、重开这个守护"; exit 0 }
+      if ($idle -ge $limit -and ($todoN = Get-Actionable) -gt 0) { [void](Write-Fire "会话闲了 $([int]($idle / 60)) 分钟（$($s.state) / $($s.tempo)），待办有 $todoN 件能做的事"); "guard-${K}：这个会话闲了 $([int]($idle / 60)) 分钟（$($s.state) / $($s.tempo)）。处理待办、把 Issue / PR 看一遍接着做、重开这个守护"; exit 0 }
     }
   }
   Start-Sleep -Seconds $PollSec
