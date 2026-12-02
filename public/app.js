@@ -197,13 +197,17 @@ const lecture = createLecturePlayer({
   root: $('#lecturePanel'), media: $('#lectureMedia'), t: (key, values) => t(key, values),
   now: () => Date.now() + S.offset, config: () => CFG, connected: () => canAct() || S.status === 'watch', entered: () => scene.FX.entered,
   muted: () => !Sound.on,
-  volume: () => { if (S.status === 'watch') return 0; const p = S.people.get(S.me); return scene.lectureVolume?.(p ? posAt(p, Date.now()) : null) || 0; }, // 走近讲堂、露天说法场就自动听到（#76）
+  volume: () => { if (S.status === 'watch') return 0; const p = S.people.get(S.me); return scene.lectureVolume?.(p ? posAt(p, Date.now()) : null) || 0; }, // 离讲堂、露天说法场多近：> 0 才显示"开始听"；按了以后照它定音量（#76 P1）
   positionless: () => S.status === 'watch', manualVolume: WATCH_VOLUME, // 观礼的人没有自己的位置：不自动播放，自己按"开始听"才用固定音量听（#76、#148 Codex P2）
   onFrame: (frame) => scene.setLecture?.(frame),
 });
 const cfgOf = (k, d) => (typeof CFG[k] === "number" ? CFG[k] : d);
 // 换上新的设定：快照是整份替换，cfg 是合并；两条路都照新的冷却重算本地倒计时（断线期间后台改了冷却，重连的快照也要算，#155 ChatGPT）
-function setCfg(next) { const old = CFG; CFG = next; recool(CD, old, CFG, Date.now(), (a) => ACTIONS[a]?.cooldown || 0); }
+function setCfg(next) {
+  const old = CFG; CFG = next; recool(CD, old, CFG, Date.now(), (a) => ACTIONS[a]?.cooldown || 0);
+  // 移动方式（amzzoo/temple#450）：服务器忙的时候暂时只能点地面走；变了如实说一声（还没进到画面里就不说，按方向键时再说）
+  if (old && old !== next && (old['move.click'] === 1) !== (next['move.click'] === 1) && typeof onMoveMode === 'function') onMoveMode(next['move.click'] === 1);
+}
 
 // vars：词条里的数字（例如排队的位置），没有就是座位数（满员的提示）；btn2：第二个按钮（观礼：排队入寺 + 改看实时）
 function banner(key, btn, vars, btn2) {
@@ -461,6 +465,14 @@ const moving = (me) => { const c = here(me); return Math.hypot(me.dx - c.x, me.d
 // 服务器那边已经停了（目的地就是此刻的位置）就不用送
 // 键盘走路的节奏照后台设定 steer.ms、steer.turnDeg（amzzoo/temple#450；人多时维护者调大，送的 move 少）。没有就照原来的 280 毫秒、10 度
 const steerMs = () => Math.max(250, cfgOf('steer.ms', 280));
+// 现在只能点地面走吗（amzzoo/temple#450）：服务器照后台 move.mode 和负载算的 cfg['move.click']；没有就照旧可以键盘走
+const clickOnly = () => cfgOf('move.click', 0) === 1;
+let clickToldAt = 0;
+function tellClickOnly() { const now = performance.now(); if (now - clickToldAt > 4000) { clickToldAt = now; toast(t('move_click')); } }
+function onMoveMode(click) {
+  if (click && (Steer.held.size || Steer.dir)) { Steer.held.clear(); steer(true); } // 正在键盘走：停在原地
+  if (scene.FX.entered) toast(t(click ? 'move_click' : 'move_free'));
+}
 const steerTurn = () => { const d = cfgOf('steer.turnDeg', 10); return d >= 180 ? Infinity : 2 * Math.sin((Math.max(0, d) * Math.PI) / 360); }; // 两个单位向量的距离：转 d 度 = 2·sin(d/2)
 function sendStop(now) {
   const me = S.people.get(S.me);
@@ -471,7 +483,7 @@ function sendStop(now) {
 function steer(force) {
   const me = S.people.get(S.me);
   if (!me || !canAct() || isWorshiping(me)) return;
-  const dir = steerDir(Steer.held, scene.camYaw()), now = performance.now();
+  const dir = clickOnly() ? null : steerDir(Steer.held, scene.camYaw()), now = performance.now(); // 只能点地面走：当成放开
   if (!dir) { if (Steer.dir) { Steer.dir = null; Steer.stopping = true; } if (Steer.stopping) sendStop(now); return; } // 放开了：停在原地
   const from = here(me);
   const turned = !Steer.dir || Math.hypot(dir.x - Steer.dir.x, dir.z - Steer.dir.z) > steerTurn(); // 转了 steer.turnDeg（默认 10）度以上
@@ -490,6 +502,7 @@ setInterval(() => { if (Steer.held.size || Steer.dir || Steer.stopping) steer(fa
 addEventListener('keydown', (e) => {
   if (!STEER_KEYS[e.code] || !steerOn(e)) return;
   e.preventDefault();
+  if (clickOnly()) { if (!e.repeat) tellClickOnly(); return; }
   if (!Steer.held.has(e.code)) { Steer.held.add(e.code); steer(true); }
 });
 addEventListener('keyup', (e) => { if (Steer.held.delete(e.code)) steer(true); });
@@ -992,7 +1005,7 @@ document.addEventListener('visibilitychange', () => {
 function enterTemple(automatic=false) {
   if(loadStage!==3||sceneEntered)return;
   if(automatic){$('#intro').style.transition='none';scene.FX.veil=0;}
-  else { Sound.init(); lecture.unlock(); } // 入寺那一下点击：替讲堂的声音拿到播放许可，之后走近就自动听到（#76；iOS 只认点击里的播放）
+  else Sound.init(); // 讲堂不在这里先拿播放许可、不拉取媒体（#76 P1）：走近讲堂按了"开始听"才在那一下点击里播
   $('#intro').classList.add('gone');
   scene.FX.entered=true;sceneEntered=true;
   if(scene.renderTest)$('#renderTestPanel').hidden=false;
