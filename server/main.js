@@ -595,7 +595,7 @@ export function start(opts = {}) {
     c.watch = true; watchers.add(c);
     const v = attach(c, c.wkey || c.wtok, Date.now()); // 回到观礼的（排队入寺时空位没了）、断线回来的：照原来的位置
     const snap = room.snapshot(null, new Set(watchList.keys()));
-    for (const p of snap.people) p.l = 1;
+    for (const p of snap.people) { p.l = 1; delete p.act; } // 观礼看到的都在名单外：和 join 一样不带进行中的动作（#137）
     snapCount(snap.count);
     send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: M0.interest.counts, crowd: crowdFull(M0) }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
   }
@@ -779,7 +779,7 @@ export function start(opts = {}) {
     freshen(m);
     I.place(me, room.where(me, room.now()), p.online); I.update([me], Date.now()); // 只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
     const seen = I.everyone(me), snap = room.snapshot(me, seen); // snap.map：这是哪一张图
-    for (const q of snap.people) { const l = seen.get(q.id); if (l) q.l = l; } // 名单外两层的人带层（#137）
+    for (const q of snap.people) { const l = seen.get(q.id); if (l) { q.l = l; delete q.act; } } // 名单外两层的人带层、不带进行中的动作（#137：和 join 一样）
     snapCount(snap.count);
     c.crowdOff = I.regionOf(me) !== null; // #323：在殿、讲堂里入寺的（回来的人）不带人群
     send(c, { ...snap, cfg: toBrowser, rc: I.counts, crowd: c.crowdOff ? null : crowdFull(m) }); // crowd：这张图的远处人群（#116）；rc：这张图每个区域里有几个人（#75）；cfg：后台改过的、画面也要用的设定（#20）

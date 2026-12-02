@@ -504,6 +504,57 @@ test('名单外的人 join 不带进行中的动作（#72 第十九次）：远�
   }
 });
 
+test('快照里名单外的人也不带进行中的动作（#137 ChatGPT）：近处照旧带，远处和 join 一样不带', async () => {
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-farsnap-'), NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '5', NEAR_FAR_MS: '100', NEAR_DIST_MAX: '0', INTEREST_MS: '50', NEAR_STAY_X: '0', NEAR_STAY_M: '0' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const ta = tok('farsnap');
+    const a = client({ token: ta }), b = client(), c = client(); all.push(a, b, c);
+    const [sa, sb, sc] = await Promise.all([a, b, c].map((x) => x.next((m) => m.t === 'snapshot')));
+    const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
+    place(sa.you, 0, 10); place(sb.you, 1, 10); place(sc.you, 4, 10);
+    await sleep(300);
+    for (const x of [b, c]) x.send({ t: 'do', a: 'gassho' });
+    await Promise.all([[b, sb], [c, sc]].map(([x, sx]) => x.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sx.you)));
+    a.ws.close(); await sleep(100);
+    const a2 = client({ token: ta }); all.push(a2);
+    const s2 = await a2.next((m) => m.t === 'snapshot');
+    assert.equal(s2.you, sa.you, '断线回来还是同一个人');
+    const pb = s2.people.find((p) => p.id === sb.you), pc = s2.people.find((p) => p.id === sc.you);
+    assert.ok(pb && !pb.l && pb.act?.a === 'gassho', '近处的 b 照旧带进行中的合掌');
+    assert.ok(pc && pc.l && pc.act === undefined, '远处的 c 带层、不带动作');
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
+test('观礼的快照不带进行中的动作（#137 ChatGPT）：和观礼收到的 join 一样', async () => {
+  const dir = tmp('js-watchact-'); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 }));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_MS: '100' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port; port = s.server.address().port;
+  const all = [];
+  try {
+    const a = client(); all.push(a);
+    const sa = await a.next((m) => m.t === 'snapshot');
+    a.send({ t: 'do', a: 'gassho' });
+    await a.next((m) => m.t === 'ev' && m.a === 'gassho' && m.by === sa.you);
+    const w = client({ hello: false }); all.push(w);
+    await new Promise((r) => w.ws.on('open', r));
+    w.send({ t: 'hello', v: PROTOCOL, token: tok('watchact'), watch: true });
+    const sw = await w.next((m) => m.t === 'snapshot');
+    const pa = sw.people.find((p) => p.id === sa.you);
+    assert.ok(pa && pa.l === 1, '看得到 a');
+    assert.equal(pa.act, undefined, '不带 a 进行中的合掌');
+  } finally {
+    for (const x of all) x.ws.close();
+    await s.stop(); port = saved;
+  }
+});
+
 test('广播风暴：狂发消息的连接被断开，旁观者几乎收不到', async () => {
   const atk = client(), watcher = client();
   await atk.next((m) => m.t === 'snapshot'); await watcher.next((m) => m.t === 'snapshot');
