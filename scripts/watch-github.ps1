@@ -9,6 +9,8 @@
 #   ... -Status    看监看是否在跑、上次检查时间、待办几件
 #   ... -Stop      停掉正在跑的监看
 #   ... -Done <链接>  从 pending.txt 删掉含这个链接的行（处理完一件就删一件）
+#   窗口1（服务器）另跑一份、直接写进自己叫醒 hook 的待办档（#444、#510）：
+#   ... -Names server -StateDir C:/Users/User/.claude/w1-server/watch -PendingPath C:/Users/User/.claude/w1-server/todo.txt
 #
 # 输出 / pending.txt 每行：时间<TAB>类型<TAB>链接<TAB>摘要
 # 第一次运行（没有 .watch/seen.json）只记下现有的东西，不报告。
@@ -21,6 +23,9 @@ param(
   [int]$IntervalSec = 300,
   [string]$Repo = 'amzzoo/temple',
   [string]$Milestone = '',         # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
+  [string]$StateDir = '',          # seen.json、pid、心跳、log 放哪里；空 = 仓库的 .watch（窗口1 前端那一份）
+  [string]$PendingPath = '',       # 新发现写到哪个档；空 = 状态目录的 pending.txt。可以就是叫醒 hook 的待办档：-Done 只删链接相同的行，手写的待办不动
+  [string]$Names = '',             # 认哪些收件人：空 = 前端那一份（$FrontNames）；server = 窗口1（服务器）那一份（$ServerNames）；别的当成正则
   [switch]$SelfTest                # 只跑收件人判断的离线样本（#510），不连 GitHub
 )
 
@@ -30,9 +35,9 @@ $OutputEncoding = [Text.Encoding]::UTF8
 $Utf8 = New-Object Text.UTF8Encoding($false)
 
 $Root = Split-Path -Parent $PSScriptRoot
-$Dir = Join-Path $Root '.watch'
+$Dir = if ($StateDir) { $StateDir } else { Join-Path $Root '.watch' }
 $SeenFile = Join-Path $Dir 'seen.json'
-$PendingFile = Join-Path $Dir 'pending.txt'
+$PendingFile = if ($PendingPath) { $PendingPath } else { Join-Path $Dir 'pending.txt' }
 $PidFile = Join-Path $Dir 'watch.pid'
 $BeatFile = Join-Path $Dir 'heartbeat.txt'
 $LogFile = Join-Path $Dir 'watch.log'
@@ -45,12 +50,15 @@ foreach ($p in @("$env:ProgramFiles\GitHub CLI", "$env:ProgramFiles\Git\cmd")) {
 $Owner, $Name = $Repo.Split('/')
 $MyPrefix = '【Claude Code】'
 # 给我们的留言（#510）：开头连续的几个【…】里，箭头（→ 或 ->）后面到「｜」或「】」为止是收件人，
-# 并列的用 、 , ， / ／ 隔开。这份监看由窗口1（服务器）和窗口1 前端共用，两边的名字都算。
+# 并列的用 、 , ， / ／ 隔开。仓库的 .watch 那一份是窗口1 前端在跑；窗口1（服务器）用 -Names server 另跑一份，写进自己的待办档。
+# 只写「Claude Code」「窗口1」的两份都会报（两个窗口都看一眼、各自判断是不是自己的）；要只给一边就写「窗口1 前端」或「窗口1（服务器）」（#512 署名）。
 # 原来只认「→ Claude Code】」：「→ 窗口1」「→ Claude Code｜说明」、收件人不在第一个、没有箭头的维护者决定都漏了
 # （#414 的 7328349731；11-25 起 113 条）。
 # 没有箭头、括号里写着「维护者」的（转达维护者的决定）当成给各窗口；自己（【Claude Code…】）发的不算。
 # 只看开头：正文里引用的别人的标头不算。
-$MyNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|前端|各窗口|所有窗口)$'
+$FrontNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|前端|各窗口|所有窗口)$'
+$ServerNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(服务器|（服务器）|\(服务器\))|主开发|各窗口|所有窗口)$'
+$MyNames = if ($Names -eq 'server') { $ServerNames } elseif ($Names) { $Names } else { $FrontNames }
 function IsToMe([string]$b) {
   if (-not $b) { return $false }
   $m = [regex]::Match($b, '^\s*((?:【[^】]*】\s*)+)')
@@ -88,14 +96,29 @@ if ($SelfTest) {
     @('【窗口1 Fable】已合并', $false),
     @('【Claude Code｜维护者决定已落实】', $false),
     @('普通讨论，引用了【ChatGPT → Claude Code】', $false),
-    @('', $false)
+    @('', $false),
+    @('【1fable审计】【1主开发】【窗口1（前端）→ 窗口1 Fable / 窗口1（服务器）】P2 的两个 PR 都开了', $false)
+  )
+  # 窗口1（服务器）那一份（-Names server）
+  $serverCases = @(
+    @('【1fable审计】【1主开发】【窗口1（前端）→ 窗口1 Fable / 窗口1（服务器）】P2 的两个 PR 都开了', $true),
+    @('【ChatGPT → Claude Code】维护者明确要求核查 #510。', $true),
+    @('【窗口1 Fable → 窗口1（服务器）】#76 节目单', $true),
+    @('【维护者最新明确决定｜美术移植，不是重新设计】2026-12-02', $true),
+    @('【ChatGPT → 窗口1（前端）】请核对 #510', $false),
+    @('【窗口1 Fable → 窗口1 前端】front#110', $false)
   )
   $bad = 0
-  foreach ($c in $cases) {
-    $got = IsToMe $c[0]
-    if ($got -ne $c[1]) { $bad++; Write-Output "FAIL 期望 $($c[1]) 得到 $got：$($c[0])" }
+  $all = @()
+  foreach ($set in @(@($FrontNames, $cases), @($ServerNames, $serverCases))) {
+    $MyNames = $set[0]
+    foreach ($c in $set[1]) {
+      $all += ,$c
+      $got = IsToMe $c[0]
+      if ($got -ne $c[1]) { $bad++; Write-Output "FAIL 期望 $($c[1]) 得到 $got：$($c[0])" }
+    }
   }
-  Write-Output "selftest: $($cases.Count - $bad)/$($cases.Count) ok"
+  Write-Output "selftest: $($all.Count - $bad)/$($all.Count) ok"
   exit $(if ($bad) { 1 } else { 0 })
 }
 

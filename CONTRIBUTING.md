@@ -152,6 +152,8 @@
 
 - Claude Code 开的 PR 上新的评论、评审、行内评论，CI 失败，或 PR 被合并 / 关闭（开头是【Claude Code】的自己的留言不算）
 - 任何 Issue / PR 里开头的收件人有 `Claude Code`、`窗口1`、`窗口1 前端`、`各窗口` 的新留言（并列的、带「｜说明」的都认；收件人写法见「署名」），以及开头没有箭头的【维护者……】（当成给各窗口）。#510 前只认【谁 → Claude Code】，漏过 113 条。改这条规则时 `scripts/watch-github.ps1 -SelfTest` 的样本要全过（`test/watch-route.test.js` 在 Windows 上跑）
+  - 仓库 `.watch` 那一份是窗口1 前端在跑。**窗口1（服务器）另跑一份**，认 `Claude Code`、`窗口1`、`窗口1（服务器）`、`主开发`、`各窗口`，发现的直接写进它叫醒 hook 的待办档：`... -Names server -StateDir C:/Users/User/.claude/w1-server/watch -PendingPath C:/Users/User/.claude/w1-server/todo.txt`。2026-12-02 它只靠共用那一份，派给它的 #76 节目单没进它的待办，hook 也就没叫它
+  - 只写 `Claude Code`、`窗口1` 的两份都会报，两个窗口各自判断是不是自己的；要只给一边，就写 `窗口1 前端` 或 `窗口1（服务器）`
 - 当前阶段（编号最小的未关闭 Milestone）的新 Issue；标签"待复核"的 Issue 被关闭（维护者复核过）
 
 报告过的记在 `.watch/seen.json`，不会重复。第一次运行只记下现有的事，不报告。`.watch/` 不进 git。
