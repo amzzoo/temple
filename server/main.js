@@ -919,7 +919,7 @@ export function start(opts = {}) {
       return;
     }
     if (m.t === 'move') { // 只同步目的地；能不能走由 room.move 判断
-      const r = room.move(id, m.x, m.z);
+      const r = room.move(id, m.x, m.z, m.interruptWorship === true); // 礼拜中要带 interruptWorship 才中断（#246）
       metrics.count(countKey('move', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
