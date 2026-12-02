@@ -150,6 +150,14 @@ export function start(opts = {}) {
   let JOIN_RATE = cfg.joinRate, JOIN_BURST = burstOf();
   const gate = { tokens: JOIN_BURST, at: Date.now() };
   const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
+  // 山门实际每秒放几人（#270）：只算山门外有人排队的时间（排队不到 1 秒不算：那是来的人少，不是放得慢）。
+  // 计时器每 100 ms 一次，主线程忙的时候会晚，桶又不补晚掉的（joinBurstMs），所以实际会比上限慢；平均间隔超过 150 ms 就如实说是主线程忙
+  const gateStatus = (h) => {
+    const k = h.counts || {}, ms = k.gateQueuedMs || 0;
+    if (ms < 1000) return { rate: JOIN_RATE, actual: null };
+    const actual = +(((k.gateAdmit || 0) * 1000) / ms).toFixed(1), tickMs = Math.round(ms / Math.max(1, k.gateTicks || 0));
+    return { rate: JOIN_RATE, actual, tickMs, slow: actual < 0.8 * JOIN_RATE ? (tickMs > 150 ? 'busy' : 'other') : null };
+  };
   const queue = []; // 排队的连接（已经送了 hello），按到的顺序
   let qNew = 0; // 其中新来的访客（没有座位、不是轮到的观礼者）：进来都要一个空位
   const unqueue = (c) => { c.queued = false; if (c.qNew) { c.qNew = false; qNew--; } if (c.held) { c.held = false; room.release(c.token); } }; // 不排了：回来的人重新算宽限期（#327）
@@ -193,7 +201,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: aoiStats(), sizes: sizes(), maps: perMap() }))); // maps：每张图的在场人数、区域人数、兴趣范围（#414）
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, gate: gateStatus(metrics.report()), watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: aoiStats(), sizes: sizes(), maps: perMap() }))); // maps：每张图的在场人数、区域人数、兴趣范围（#414）
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -819,13 +827,16 @@ export function start(opts = {}) {
   // 山门（#116）：每 100 ms 照令牌放排在最前面的人进来；排队的人每秒最多收到一次新位置，位置没变也每 5 秒说一次
   // （浏览器 15 秒没收到快照会重连，收到 queue 就重新计时，conn.js）
   let posAt = 0;
+  let gateTickAt = Date.now();
   const gateTimer = setInterval(() => {
     watchTurns(Date.now()); // 候补：轮到谁、位置、没续的拿掉（#116、#200、#326）
+    const now = Date.now(), gap = now - gateTickAt; gateTickAt = now;
     if (!queue.length) return;
-    const now = Date.now();
+    metrics.count('gateQueuedMs', gap); metrics.count('gateTicks'); // 山门外有人排队的时间（#270 gateStatus）
     while (queue.length && gateToken(now)) {
       const c = queue.shift(); unqueue(c);
       if (c.closing) continue;
+      metrics.count('gateAdmit');
       const t0 = performance.now();
       try { admit(c, c.token); } catch (e) { console.error('[admit]', e); }
       outbox.flush(c);
@@ -1013,7 +1024,7 @@ export function start(opts = {}) {
   function loadNow() {
     const h = metrics.report(), n = room.presentCount();
     const recv = conns.size + watchers.size; // 收消息的人：入寺的 + 观礼的（排队的只收 queue，几乎没有流量）
-    return { t: Date.now(), present: n, connections: all.size, watchers: watchers.size, queue: queue.length, cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
+    return { t: Date.now(), present: n, connections: all.size, watchers: watchers.size, queue: queue.length, gate: gateStatus(h), cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
       kbOut: +((h.bytesOutPerSec || 0) / 1024).toFixed(1), kbPerPerson: +((h.bytesOutPerSec || 0) / 1024 / Math.max(1, recv)).toFixed(2), msgsOut: h.msgsOutPerSec ?? 0,
       rssMB: h.memMB?.rss ?? 0, heapMB: h.memMB?.heap ?? 0, nearAvg: h.near?.avgMs ?? 0, nearMax: h.near?.maxMs ?? 0, nearWorkerP99: h.timings?.nearWorker?.p99 ?? null, nearWorkerMax: h.timings?.nearWorker?.max ?? null,
       slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoiOn(), steal: h.host?.stealPct ?? null, moveClick: toBrowser['move.click'], moveSwitches: MV.switches };
