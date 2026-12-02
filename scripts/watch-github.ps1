@@ -111,7 +111,7 @@ function Check($seen, [bool]$baseline) {
     if (-not $baseline) { [void]$found.Add("$(Now)`t$type`t$url`t$(Short $note)") }
   }
 
-  $r = (Get-GhJson @('api', 'graphql', '-f', "query=$Query", '-F', "owner=$Owner", '-F', "name=$Name", '-f', 'label=待决定')).data.repository
+  $r = (Get-GhJson @('api', 'graphql', '-f', "query=$Query", '-F', "owner=$Owner", '-F', "name=$Name", '-f', 'label=待复核')).data.repository
   $mine = @{}
   foreach ($pr in $r.pullRequests.nodes) {
     if (-not $pr.title.StartsWith($MyPrefix)) { continue }
@@ -138,7 +138,7 @@ function Check($seen, [bool]$baseline) {
   # 3. 当前阶段 Milestone 的新 Issue
   $ms = $r.milestones.nodes | Where-Object { if ($Milestone) { $_.title -eq $Milestone } else { $true } } | Select-Object -First 1
   if ($ms) { foreach ($i in $ms.issues.nodes) { & $add "ms:$($i.number)" 'milestone-issue' $i.url "#$($i.number) $($i.title)" } }
-  # 3. "待决定"的 Issue 被关闭
+  # 3. "待复核"的 Issue 被关闭（维护者复核过；2026-12-02 前叫"待决定"）
   foreach ($i in $r.decided.nodes) { & $add "decided:$($i.number)" 'decided' $i.url "#$($i.number) $($i.title)" }
 
   # 1 + 2. 新留言（Issue 和 PR 的对话区），以及 PR 的行内评论
