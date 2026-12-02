@@ -8,7 +8,7 @@
 #   Copy-Item scripts/watch-guard.ps1 .watch/guard.ps1 -Force
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .watch/guard.ps1 -K 1     # K = 1…12 各开一个，后台命令
 #
-# 每次响都在 .watch/guard-fires.log 记一行（时间、K、原因、叫醒 hook 当时的状态；#444）；实际效果由会话补记在 #444。
+# 每次响都在 .watch/guard-fires.log 记一行（时间、K、原因、主机制当时的状态；#444）；实际效果由会话补记在 #444。
 # 响了之后：处理 .watch/pending.txt → 把 Issue / PR 看一遍、接着做 → 监看停了就重启 → 重开这一个守护（同一个 K）。
 # 会话的进程被换掉之后（Claude Code 升级、闲置满 60 分钟被收回），旧的守护叫不醒新的进程：
 # 每次会话开始先照 CONTRIBUTING 清掉没人听的旧守护，再重开 12 个。
@@ -25,13 +25,19 @@ if (-not $Dir) {
   $Dir = if ((Split-Path -Leaf $PSScriptRoot) -eq '.watch') { $PSScriptRoot } else { Join-Path (Split-Path -Parent $PSScriptRoot) '.watch' }
 }
 $pidFile = Join-Path $Dir 'watch.pid'
-# 维护者 2026-12-02 20:31 UTC（#444 7357884738）：备用闹钟留着，每次响都记一行：时间、K、原因、主机制（叫醒 hook）当时的状态。
+# 维护者 2026-12-02 20:31 UTC（#444 7357884738）：备用闹钟留着，每次响都记一行：时间、K、原因、主机制当时的状态（监看在不在、心跳多久没更新；登记了叫醒 hook 的再加 rewake.log）。
 # 实际效果由会话处理完以后补记在 #444（这里只记响的那一刻看得到的）
 $firesFile = Join-Path $Dir 'guard-fires.log'
 function Write-Fire([string]$why) {
   $jobId = if ($Job) { Split-Path -Leaf $Job } else { '' }
   $rewake = if ($jobId) { [IO.Path]::Combine($env:USERPROFILE, '.claude', 'wake', 'state', $jobId, 'rewake.log') } else { '' }
-  $hook = if ($rewake -and (Test-Path $rewake)) { "rewake.log 最后一行：" + ((Get-Content $rewake -Tail 1 -ErrorAction SilentlyContinue) -replace '\s+', ' ') } elseif ($jobId) { "叫醒 hook 没有这个 job（$jobId）的状态" } else { '没给 -Job' }
+  # 主机制当时在不在工作：监看（.watch/watch.pid 的进程、heartbeat.txt 多久没更新）；登记进叫醒 hook 的 job 再加 rewake.log 最后一行（#444 Fable 7358491910）
+  $wpid = (Get-Content $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+  $walive = $wpid -and (Get-Process -Id ([int]$wpid) -ErrorAction SilentlyContinue)
+  $beat = Join-Path $Dir 'heartbeat.txt'
+  $age = if (Test-Path $beat) { "heartbeat $([int]((Get-Date).ToUniversalTime() - (Get-Item $beat).LastWriteTimeUtc).TotalMinutes) 分钟前" } else { '没有 heartbeat.txt' }
+  $hook = "监看 " + $(if ($walive) { "pid $wpid 在跑" } elseif ($wpid) { "pid $wpid 不在了" } else { '没有 watch.pid' }) + "，$age"
+  if ($rewake -and (Test-Path $rewake)) { $hook += "；rewake.log 最后一行：" + (((Get-Content $rewake -Tail 1 -Encoding UTF8 -ErrorAction SilentlyContinue) -replace '\s+', ' ') -replace '^(.{160}).+', '$1…') }
   $line = "$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) K=$K 原因：$why｜主机制：$hook"
   try { [IO.File]::AppendAllText($firesFile, $line + "`n", (New-Object Text.UTF8Encoding $false)) } catch { }
   $line
