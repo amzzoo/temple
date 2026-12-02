@@ -1,0 +1,1 @@
+RESULT {"mode":"first","shard":"0/1","paths":115,"rate":1.02,"started":60,"ok":60,"failed":0,"timeout":0,"skipped":0,"bytes":457313643,"status":{"200":6900},"errors":{},"msP50":66,"msP95":92,"msP99":212,"msMax":212,"bytesPerLoad":7621894,"mbPerSec":7.39,"seconds":59.1}

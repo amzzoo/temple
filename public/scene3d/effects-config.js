@@ -33,12 +33,13 @@ export const EFFECTS = [
   ['lampShadows','fx_lampShadows'],
   ['monkModel','fx_monkModel'], // 人物低模（#168）：Tripo 1000 Mesh + GPU 顶点动画；关掉就画原来的程序模型
   ['monkLod','fx_monkLod','nearLimit',0,200,1,60],
+  ['monkAtlas','fx_monkAtlas','scale',[1,0.5],null,null,1], // 远景人物、远处人群的图集（amzzoo/temple#481）：1 完整（96 像素一格）、0.5 一半（48 像素一格，两张约少下载 2.2 MB）；手机默认一半；关掉就是完整的
   ['lotus','fx_lotus','density',0.2,2,0.1,1], // 莲池的莲叶、莲花（amzzoo/temple#382）：画在地图上的池子里（竹林精舍），只是画面
   ['birds','fx_birds','count',0,16,1,8], // 鸟（amzzoo/temple#382）：停在菩提树、佛塔顶上，偶尔飞过；靠近才听得见鸟叫。只是画面，不算人数
 ];
 export const defaults = (mobile=false) => Object.fromEntries(EFFECTS.map(([id,,param,,,,value]) => {
   const on = !['sunShadows','lampShadows'].includes(id) && !(mobile && ['grass','leaves','normals'].includes(id));
-  const initial=mobile&&id==='monkSmooth'?1:mobile&&id==='contact'?.20:value;
+  const initial=mobile&&id==='monkSmooth'?1:mobile&&id==='contact'?.20:mobile&&id==='monkAtlas'?0.5:value;
   return [id, param ? {on, [param]:initial} : {on}];
 }));
 export function normalizeEffects(raw,mobile=false){
@@ -50,6 +51,30 @@ export function normalizeEffects(raw,mobile=false){
       else out[id][param]=Math.min(max,Math.max(min,v[param]));
     }
   }return out;
+}
+// 画质档（ARCHITECTURE 第 9 节、第 12 节第 5 阶段的"前台画质选单"）：访客自己按一下换一整组，之后每一项照样能自己调。
+// 不是自动画质（不量 FPS、不替访客改）。只动马上生效、吃设备的几项；要重建的（smooth、bevel、monkSmooth）、地势、地面图案不动。
+// "均衡"就是这台设备的默认值（手机照样关草、落叶、法线）。各档的内容是起点，维护者看过再调。
+export const PRESETS=['saver','balanced','fine'];
+const PRESET_SWITCHED=['bricks','grass','gravel','leaves','contact','normals','photo','allMaps','pbr','sunShadows','lampShadows','clouds','lotus','birds'];
+export const PRESET_KEYS=[...PRESET_SWITCHED,'anisotropy','dpr','monkLod','monkAtlas'];
+export function presetPatch(name,mobile=false){
+  if(!PRESETS.includes(name))return null;
+  const base=defaults(mobile),out=Object.fromEntries(PRESET_KEYS.map(id=>[id,{...base[id]}]));
+  if(name==='saver'){
+    for(const id of PRESET_SWITCHED)out[id].on=false;
+    out.anisotropy.samples=1;out.dpr.pixelRatio=0.75;out.monkLod.nearLimit=20;out.monkAtlas.scale=0.5;
+  }else if(name==='fine'){
+    for(const id of PRESET_SWITCHED)out[id].on=true;
+    out.anisotropy.samples=8;out.dpr.pixelRatio=0;out.sunShadows.resolution=2048;out.pbr.distance=40;out.monkLod.nearLimit=120;out.monkAtlas.scale=1;
+  }
+  return out;
+}
+// 现在的设定正好是哪一档；自己调过其中任何一项就是 'custom'。
+export function matchPreset(options,mobile=false){
+  for(const name of PRESETS){const p=presetPatch(name,mobile);
+    if(PRESET_KEYS.every(id=>Object.entries(p[id]).every(([k,v])=>options?.[id]?.[k]===v)))return name;}
+  return 'custom';
 }
 export function seeded(seed=73){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export const bounds = poly => ({x0:Math.min(...poly.map(p=>p[0])),x1:Math.max(...poly.map(p=>p[0])),z0:Math.min(...poly.map(p=>p[1])),z1:Math.max(...poly.map(p=>p[1]))});

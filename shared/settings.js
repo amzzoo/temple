@@ -30,6 +30,10 @@ export const SETTINGS = [
     note: '人一下子涌进来（例如重启后大家同时重连）时，按顺序放进来，服务器不卡；太小大家要等很久' }),
   row('joinBurstMs', 'int', 100, 1, '山门一次最多放进来几毫秒的量（joinRate × 这个 ÷ 1000 人）', { group: '人数', unit: '毫秒', live: true,
     note: '山门每 100 毫秒照 joinRate 放人。服务器忙、计时器晚到时，晚掉的时间最多补这么多：100 = 不补，所以两个核都满时 joinRate 100 每秒实际只放 33–44 人（#270 第三十八次）；调大放得比较接近 joinRate，但量过更差：1000 时新的连线进不来、没有人收到排队位置，5,000 人冲进来有 167–245 人逾时（#270 第三十九次）' }),
+  row('join.auto', 'int', 0, 0, '山门自动调慢（0 关、1 开）：服务器忙、山门外有人排队时，实际放人比 joinRate 少；闲了慢慢回到 joinRate', { max: 1, group: '人数', live: true,
+    note: '影响：延迟（新来的人）高、主线程卡顿低。量过（#270 第四十七次，寺里 2,000 人、5,000 人 1 秒内来，joinRate 100，off / auto 各两组）：开了新来的人 p99 从 95–104 秒变成 136–143 秒；排队时事件循环 p99 最高值从 1.1–1.3 秒降到 0.4–0.6 秒；两边都没有人会重连。没量到好处，所以默认关。joinRate 照旧是上限；实际值和原因在负载面板「山门实际放人」' }),
+  row('join.autoP99', 'num', 100, 0, '山门自动调慢：事件循环 p99 到几毫秒算忙（每个窗口放人减半；低于一半算闲，放人乘 1.5、回到 joinRate 为止）', { group: '人数', unit: '毫秒', live: true, above: true }),
+  row('join.autoMin', 'int', 50, 1, '山门自动调慢：最慢每秒放几人（大于 joinRate 就照 joinRate）', { group: '人数', unit: '人/秒', live: true, note: '默认 50：第四十、四十一次量过 joinRate 50 时 5,000 人冲进来都排得到队、没有人会重连（代价是 p99 多约 40 秒）；再小大家要等很久' }),
   row('watch.n', 'int', WATCH.n, 0, '观礼的人看得到山门附近几个人（寺里满了才有观礼）', { group: '人数', unit: '人', live: true,
     note: '观礼的人没有自己的小人、不算人数；看到的都是真的人，只有位置和状态，看不到动作。0 = 只听得到钟声、看得到人数' }),
   row('watch.ms', 'int', WATCH.ms, 1, '观礼的画面多久更新一次', { group: '人数', unit: '毫秒', live: true, note: '所有观礼的人共用同一份，人再多也只算一次' }),
@@ -62,7 +66,15 @@ export const SETTINGS = [
   row('near.dist3Pct', 'int', NEAR.dist3Pct, 0, '更远的人：再远抽几成', { max: 100, group: '兴趣范围', live: true, unit: '%' }),
   row('near.distMax', 'int', NEAR.distMax, 0, '更远的人最多画几个（0 = 关掉这一层）', { group: '兴趣范围', live: true, unit: '人', note: '抽样照每个人固定的编号，同一个人抽到了就一直是他' }),
   // 远处人群概况（#116 第 3 项）：名单外的人画成简化的人群，人数是真的、位置是大概的
-  row('flush.ms', 'int', FLUSH_MS, 10, '发送队列多久写一次（别人的事件最多晚这么久）', { group: '兴趣范围', unit: '毫秒', live: true, note: '调大：每个连接写得少（系统呼叫、帧数减少），别人的动作晚一点到；回给你自己的（拒绝、确认、快照）照样马上发' }),
+  row('flush.ms', 'int', FLUSH_MS, 10, '发送队列多久写一次（别人的事件最多晚这么久）', { group: '兴趣范围', unit: '毫秒', live: true, note: '调大：每个连接写得少（系统呼叫、帧数减少），别人的动作晚一点到；回给你自己的（拒绝、确认、快照）照样马上发。省的主要是 TCP / TLS 封包：1,000 人 200 → 400 时网卡出站 0.55 → 0.47 MB/s（−14%），别人的合掌最多晚约 200 → 400 ms（第四十八次）。流量不够时再调大' }),
+  // 移动方式（MOVE_MODE，#10 / #450）：0 auto（平常可以键盘走，事件循环 p99 连续几个窗口超过门槛就只能点地面走，降下来再恢复）、1 一直可以键盘走、2 只能点地面走。
+  // 服务器只是照这个算出 cfg 的 move.click（1 = 现在只能点地面走）发给浏览器；限流照旧靠 MOVE_PER_SEC
+  row('move.mode', 'int', 0, 0, '移动方式（0 自动、1 一直可以键盘走、2 只能点地面走）', { max: 2, group: '移动', live: true, browser: true,
+    note: '自动：人多、服务器忙时暂时只能点地面走。第四十四次（#450）：一直用 WASD 的人 CPU 是点地面走的 1.6–1.7 倍、下行 2.3–2.5 倍' }),
+  row('move.autoP99', 'num', 100, 0, '自动：事件循环 p99 到几毫秒算忙', { group: '移动', unit: '毫秒', live: true, above: true }),
+  row('move.autoWin', 'int', 2, 1, '自动：连续几个 10 秒的窗口都忙，才改成只能点地面走', { group: '移动', unit: '个', live: true }),
+  row('move.autoBackP99', 'num', 50, 0, '自动：事件循环 p99 低于几毫秒算闲（要小于「算忙」的门槛）', { group: '移动', unit: '毫秒', live: true, above: true }),
+  row('move.autoBackWin', 'int', 6, 1, '自动：连续几个窗口都闲，才恢复可以键盘走', { group: '移动', unit: '个', live: true, note: '比「改成只能点」的窗口数多：不会一下忙一下闲来回切换' }),
   // 键盘走路（WASD，#450）：浏览器照这两个值送 move；服务器另外照 MOVE_PER_SEC 限流。持续操控比点地面走多送几倍 move（#450 本机粗量约 5 倍），人多时调大
   row('steer.ms', 'int', 280, 250, '键盘走路（WASD）：两次送 move 至少隔多久', { group: '移动', unit: '毫秒', live: true, browser: true, note: '调大：持续操控送的 move 少（服务器转发少、每人下行少），转向时反应慢一点；最少 250（服务器每人每秒最多 4 次）' }),
   row('steer.turnDeg', 'int', 10, 1, '键盘走路：方向转了几度以上才重送 move', { group: '移动', unit: '度', live: true, browser: true, note: '调大：转得小的时候不送，move 少；走的方向跟镜头差一点；180 以上 = 转向不重送，只在快走到尽头时送' }),
@@ -121,6 +133,7 @@ export function validate(input, base = {}) {
   if (!errors['near.max'] && eff('near.max') < eff('near.exit')) errors['near.max'] = '要 ≥「掉出前几名才看不到」';
   if (!errors['near.far'] && !errors['near.max'] && eff('near.far') !== 0 && eff('near.far') < eff('near.max')) errors['near.far'] = '要是 0（关掉）或 ≥「每人名单最多几人」';
   if (!errors['near.dist2M'] && !errors['near.dist1M'] && eff('near.dist2M') < eff('near.dist1M')) errors['near.dist2M'] = '要 ≥「第一段到几米」';
+  if (!errors['move.autoBackP99'] && !errors['move.autoP99'] && eff('move.autoBackP99') >= eff('move.autoP99')) errors['move.autoBackP99'] = '要小于「到几毫秒算忙」（不然一忙就闲、来回切换）';
   return { ok: Object.keys(errors).length === 0, values, errors };
 }
 
@@ -131,6 +144,7 @@ export function effective(saved = {}, base = {}) {
   const r = validate(saved && typeof saved === 'object' ? saved : {}, base);
   const used = { ...r.values };
   if (r.errors['near.exit'] || r.errors['near.max'] || r.errors['near.far'] || r.errors['near.dist2M']) for (const k of NEAR_KEYS) delete used[k];
+  if (r.errors['move.autoBackP99']) { delete used['move.autoP99']; delete used['move.autoBackP99']; } // 两个门槛的关系不对：这一对都用默认
   const out = {};
   for (const s of SETTINGS) out[s.key] = s.key in used ? used[s.key] : s.def;
   return { values: out, saved: used, problems: r.errors };

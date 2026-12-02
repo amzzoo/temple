@@ -25,7 +25,7 @@ import { createGarden } from './garden.js';
 import { createCarry } from './carry.js';
 import { createSweep } from './sweep.js';
 import { createCircuitMarker } from './circuit.js';
-import { createBirds, dayNight } from './birds.js';
+import { createBirds, dayNight, bellSpots, bellNear } from './birds.js';
 import { createLotus } from './lotus.js';
 import { createSunShadows, createTempleLights } from './lighting.js';
 
@@ -140,10 +140,11 @@ export function createScene3D(cv, opts) {
   const sweepPiles = createSweep(scene, WORLD, (x, z) => gy(x, z)); // 要打扫的落叶（#368）：只画服务器确认过的堆数 // 挑水的扁担和水桶（#369）：只画服务器说挑着水的人 // 菜园的菜和水面（#366）：只画服务器确认过的状态
   const circuitMark = createCircuitMarker(scene, WORLD, (x, z) => gy(x, z)); // 绕塔的起点（#360）：佛塔本身不能点，点这块石板
   const birds = createBirds(scene, WORLD); // 鸟（#382）：画面的装饰，不是访客
+  const bells = bellSpots(WORLD); // 风铃（#382）：只有声音，佛塔、亭子旁边才听得见
   const lotus = createLotus(scene, WORLD, (x, z) => gy(x, z)); // 莲池的莲叶、莲花（#382）：画面的装饰，只在有池子的地图
   const people = createPeople(scene,S,effects.monkAppearance,undefined,gy,renderTest); // 别人（人物低模用默认选项）
   const crowd = createCrowd(scene, S, () => effects.relief, renderTest); // 远处人群（#116）：名单外的真人，格子人数，大概位置；渲染测试只画模拟的格子（#333）
-  if (effects.crowdOn && effects.crowdLook.atlas) crowd.preload(); // R5（#333 第 3 步）：图集先载，人群出现时已经在了（和远景人物共用一份，只下载一次）
+  if (effects.crowdOn && effects.crowdLook.atlas) crowd.preload(effects.monkAtlasScale); // R5（#333 第 3 步）：图集先载，人群出现时已经在了（和远景人物共用一份，只下载一次）
   // 自己：和大家一样的僧人，脚下一圈淡淡的光（认得出哪一个是自己）
   const me = new THREE.Group();
   const meBody = new THREE.Mesh(people.geo.selfStand,new THREE.MeshLambertMaterial({vertexColors:true,flatShading:people.flatShading}));
@@ -304,7 +305,7 @@ export function createScene3D(cv, opts) {
     const nativeDpr=devicePixelRatio||1;
     const dpr=selectedDpr===0?nativeDpr:selectedDpr??Math.min(nativeDpr,lowPower?1:1.5);
     if(dpr!==renderer.getPixelRatio())renderer.setPixelRatio(dpr);
-    people.configure(effects.monkAppearance, effects.monkModelOn,effects.monkLod);
+    people.configure(effects.monkAppearance, effects.monkModelOn,effects.monkLod,effects.monkAtlasScale);
     if(meBody.material.flatShading!==people.flatShading){
       meBody.material.flatShading=people.flatShading;
       meBody.material.needsUpdate=true;
@@ -329,7 +330,7 @@ export function createScene3D(cv, opts) {
     crowd.update(Date.now(), tms, effects.crowdOn, { ...effects.crowdLook, brightness: monkLight?.brightness ?? 1, light: monkLight }); // 画法、淡一点、此刻的光线（和远景人物同一种亮度）
     lectureStage.update(tms);
     lotus.update(tms, effects.lotus);
-    { const near = birds.update(tms, effects.birds, focus); if (tms - earAt > 1000) { earAt = tms; opts.birdsNear?.(near, hour ? dayNight(hour()) : null); } } // 一秒告诉声音一次：最近的鸟多近、现在白天还是夜里
+    { const near = birds.update(tms, effects.birds, focus); if (tms - earAt > 1000) { earAt = tms; opts.birdsNear?.(near, hour ? dayNight(hour()) : null, bellNear(bells, focus)); } } // 一秒告诉声音一次：最近的鸟多近、现在白天还是夜里、离风铃多近
     garden.update(S.status === 'live' || S.status === 'demo' ? S.garden : null, Date.now() + (S.offset || 0), tms);
     carry.update(Date.now()); bricks.update(Date.now());
     sweepPiles.update(S.status === 'live' || S.status === 'demo' ? S.leaves : null, Date.now() + (S.offset || 0), tms);
@@ -492,6 +493,6 @@ export function createScene3D(cv, opts) {
       scene.clear();
       renderer.renderLists.dispose(); if (ownRenderer) renderer.dispose(); // 借来的 renderer 留给下一个画面
     },
-    debug: { cushionHits: () => ({ ...cushionHits }), stats: () => ({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings],clouds:clouds.count(),sunShadow:sunShadows.active(),shadowResolution:sunShadows.resolution(),lampShadow:templeLights.shadowActive()}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, monkLight, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), crowd: () => crowd.count, monkLod: () => people.monkCounts(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { cushionHits: () => ({ ...cushionHits }), stats: () => ({rain:rain.visible,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings],clouds:clouds.count(),sunShadow:sunShadows.active(),shadowResolution:sunShadows.resolution(),lampShadow:templeLights.shadowActive()}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, monkLight, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), crowd: () => crowd.count, monkLod: () => people.monkCounts(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = WORLD.objects[key]; if (!o) return null; v3.set(o.x, 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

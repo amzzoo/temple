@@ -112,7 +112,7 @@ export function start(opts = {}) {
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
   const settingsStore = createStore(DATA_DIR, 'settings.json');
-  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'opstats.ms': 'OPSTATS_MS', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', joinBurstMs: 'JOIN_BURST_MS', 'count.ms': 'COUNT_MS', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
+  const ENV_OF = { seats: null, courts: 'COURTS', maxPerIp: 'MAX_PER_IP', closeMs: 'CLOSE_MS', 'listen.backlog': 'NODE_BACKLOG', 'opstats.ms': 'OPSTATS_MS', 'node.semiSpaceMB': 'NODE_SEMI_SPACE_MB', joinRate: 'JOIN_RATE', joinBurstMs: 'JOIN_BURST_MS', 'join.auto': 'JOIN_AUTO', 'join.autoP99': 'JOIN_AUTO_P99', 'join.autoMin': 'JOIN_AUTO_MIN', 'count.ms': 'COUNT_MS', 'near.k': 'NEAR_K', 'near.exit': 'NEAR_K_EXIT', 'near.max': 'NEAR_MAX', 'near.everyMs': 'INTEREST_MS', 'near.far': 'NEAR_FAR', 'near.farMs': 'NEAR_FAR_MS', 'near.distMs': 'NEAR_DIST_MS', 'near.distMax': 'NEAR_DIST_MAX', 'watch.n': 'WATCH_N', 'watch.ms': 'WATCH_MS', 'watch.holdMs': 'WATCH_HOLD_MS', 'watch.max': 'WATCH_MAX', 'watch.leaseMs': 'WATCH_LEASE_MS', 'watch.queueMax': 'WATCH_QUEUE_MAX', 'watch.httpMs': 'WATCH_HTTP_MS', 'crowd.ms': 'CROWD_MS', 'flush.ms': 'FLUSH_MS' };
   // 存档的值 + 环境变量 + 默认值 → 现在的设定。启动时用一次；后台存了、可以马上生效的（#139）再用一次
   function resolveCfg(file) {
     // base：没存在后台时会是多少（环境变量或默认值）。先算好，存档的值照它检查关系（和后台保存时同一个基准，#150、#155 ChatGPT）：
@@ -146,10 +146,33 @@ export function start(opts = {}) {
   // 入场限流（#116）：每秒最多 JOIN_RATE 人入寺（令牌桶，最多攒十分之一秒的量，一次放进来的人不会多到卡住事件循环），
   // 其余在山门外按到的顺序排队，收到 queue{pos}（第几位）。断线重连的人也一样排（例如重启后上千人同时重连）
   // 桶最多攒 joinBurstMs 毫秒的量（默认 100 = 计时器的间隔，忙的时候晚掉的不补；#270 第三十八次）
-  const burstOf = () => Math.max(1, Math.ceil(cfg.joinRate * cfg.joinBurstMs / 1000));
-  let JOIN_RATE = cfg.joinRate, JOIN_BURST = burstOf();
+  const burstOf = (r = JOIN_RATE) => Math.max(1, Math.ceil(r * cfg.joinBurstMs / 1000));
+  let JOIN_RATE = cfg.joinRate, JOIN_BURST = burstOf(cfg.joinRate); // JOIN_RATE 是现在实际照的速率：平常就是 joinRate；山门自动调慢（join.auto，#270）时比它小
+  const JA = { rate: null, downs: 0 }; // 山门自动调慢的状态：rate 是调慢后的速率（null = 没调慢），downs 是累计调慢了几次
   const gate = { tokens: JOIN_BURST, at: Date.now() };
   const gateToken = (now) => { gate.tokens = Math.min(JOIN_BURST, gate.tokens + ((now - gate.at) / 1000) * JOIN_RATE); gate.at = now; if (gate.tokens < 1) return false; gate.tokens -= 1; return true; };
+  // 山门实际每秒放几人（#270）：只算山门外有人排队的时间（排队不到 1 秒不算：那是来的人少，不是放得慢）。
+  // 计时器每 100 ms 一次，主线程忙的时候会晚，桶又不补晚掉的（joinBurstMs），所以实际会比上限慢；平均间隔超过 150 ms 就如实说是主线程忙
+  const gateStatus = (h) => {
+    const k = h.counts || {}, ms = k.gateQueuedMs || 0;
+    const auto = cfg['join.auto'] ? { auto: JOIN_RATE, autoDowns: JA.downs } : {}; // 开了自动调慢：现在照的速率、累计调慢几次
+    if (ms < 1000) return { rate: cfg.joinRate, ...auto, actual: null };
+    const actual = +(((k.gateAdmit || 0) * 1000) / ms).toFixed(1), tickMs = Math.round(ms / Math.max(1, k.gateTicks || 0));
+    const slow = JOIN_RATE < cfg.joinRate ? 'auto' : actual < 0.8 * JOIN_RATE ? (tickMs > 150 ? 'busy' : 'other') : null;
+    return { rate: cfg.joinRate, ...auto, actual, tickMs, slow };
+  };
+  // 山门自动调慢（#270，后台 join.auto，默认关）：每个窗口照事件循环 p99 算一次。山门外有人排队、p99 到 join.autoP99 就减半（最慢 join.autoMin），
+  // 低于一半就乘 1.5、回到 joinRate 为止；排队的人照样先来先进，只是放得慢一点，不加别的限制
+  function joinTick(p99, queued) {
+    if (!cfg['join.auto']) JA.rate = null;
+    else {
+      const base = JA.rate ?? cfg.joinRate, floor = Math.min(cfg['join.autoMin'], cfg.joinRate);
+      if (queued && p99 >= cfg['join.autoP99']) { const r = Math.max(floor, Math.floor(base / 2)); if (r < base) { JA.rate = r; JA.downs++; } }
+      else if (JA.rate != null && p99 < cfg['join.autoP99'] / 2) { const r = Math.ceil(base * 1.5); JA.rate = r >= cfg.joinRate ? null : r; }
+    }
+    const eff = JA.rate ?? cfg.joinRate;
+    if (eff !== JOIN_RATE) { JOIN_RATE = eff; JOIN_BURST = burstOf(); gate.tokens = Math.min(gate.tokens, JOIN_BURST); }
+  }
   const queue = []; // 排队的连接（已经送了 hello），按到的顺序
   let qNew = 0; // 其中新来的访客（没有座位、不是轮到的观礼者）：进来都要一个空位
   const unqueue = (c) => { c.queued = false; if (c.qNew) { c.qNew = false; qNew--; } if (c.held) { c.held = false; room.release(c.token); } }; // 不排了：回来的人重新算宽限期（#327）
@@ -159,6 +182,10 @@ export function start(opts = {}) {
   if (LOADTEST) { cfg.seats = seats; console.error(`[压测] 压测模式：座位 ${seats}，存档在 ${DATA_DIR}（用完可以删）。不要在正式环境用。`); }
   const actions = actionsFrom(cfg);
   const toBrowser = browserCfg(cfg); // 画面要用同一个值的设定，放进快照（同一个物件：马上生效的设定改了也改它，并发 cfg 给大家）
+  // 移动方式（#10 / #450）：move.click 不是设定，是照 move.mode 和负载算出来的（1 = 现在只能点地面走），跟着 cfg 发给浏览器
+  const MV = { click: false, hot: 0, cool: 0, switches: 0 };
+  const moveClick = () => cfg['move.mode'] === 2 || (cfg['move.mode'] === 0 && MV.click);
+  toBrowser['move.click'] = moveClick() ? 1 : 0;
   let opstats = null; // 运营统计（#282）：下面 room 建好以后才建；metrics 每个窗口结算完交给它
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS), onRoll: (w, a, b) => opstats?.window(w, a, b) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
@@ -189,7 +216,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: aoiStats(), sizes: sizes(), maps: perMap() }))); // maps：每张图的在场人数、区域人数、兴趣范围（#414）
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, gate: gateStatus(metrics.report()), watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: aoiStats(), sizes: sizes(), maps: perMap() }))); // maps：每张图的在场人数、区域人数、兴趣范围（#414）
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -568,7 +595,7 @@ export function start(opts = {}) {
     c.watch = true; watchers.add(c);
     const v = attach(c, c.wkey || c.wtok, Date.now()); // 回到观礼的（排队入寺时空位没了）、断线回来的：照原来的位置
     const snap = room.snapshot(null, new Set(watchList.keys()));
-    for (const p of snap.people) p.l = 1;
+    for (const p of snap.people) { p.l = 1; delete p.act; } // 观礼看到的都在名单外：和 join 一样不带进行中的动作（#137）
     snapCount(snap.count);
     send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: M0.interest.counts, crowd: crowdFull(M0) }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
   }
@@ -752,7 +779,7 @@ export function start(opts = {}) {
     freshen(m);
     I.place(me, room.where(me, room.now()), p.online); I.update([me], Date.now()); // 只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
     const seen = I.everyone(me), snap = room.snapshot(me, seen); // snap.map：这是哪一张图
-    for (const q of snap.people) { const l = seen.get(q.id); if (l) q.l = l; } // 名单外两层的人带层（#137）
+    for (const q of snap.people) { const l = seen.get(q.id); if (l) { q.l = l; delete q.act; } } // 名单外两层的人带层、不带进行中的动作（#137：和 join 一样）
     snapCount(snap.count);
     c.crowdOff = I.regionOf(me) !== null; // #323：在殿、讲堂里入寺的（回来的人）不带人群
     send(c, { ...snap, cfg: toBrowser, rc: I.counts, crowd: c.crowdOff ? null : crowdFull(m) }); // crowd：这张图的远处人群（#116）；rc：这张图每个区域里有几个人（#75）；cfg：后台改过的、画面也要用的设定（#20）
@@ -789,7 +816,7 @@ export function start(opts = {}) {
     // 新来的访客进山门时已经照 wl.open() 算过名额（I2）；这里只守住轮到的人替他留的座位（回来的人原本就有座位）
     if (!c.fromWatch && !room.byToken.has(token) && freeSeats() <= wl.offered) return bye(c, 'full');
     const r = room.join(token);
-    // 观礼的人按了"入寺"、排队时最后的空位没了（例如座位改小）：回到观礼、候补原来的位置，如实说满了，不断线（#156；CLAUDE.md 观礼：还是满的留在观礼）
+    // 观礼的人按了"入寺"、排队时最后的空位没了（例如座位改小）：回到观礼、候补原来的位置，如实说满了，不断线（#156；docs/PROTOCOL.md 观礼：还是满的留在观礼）
     if (r.error === 'full' && c.fromWatch) { wl.back(c.wkey, Date.now(), false); c.fromWatch = false; save(); startWatching(c); metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); }
     if (r.error) return bye(c, r.error); // 计数在 bye 里（bye.full、bye.hello）
     // 提交点（#315 7289532623 第 2 节）：room.join 成功的这一刻、同一段同步的程序里消掉票（票消掉 ⇔ 人在 Room 里，I4），
@@ -815,13 +842,16 @@ export function start(opts = {}) {
   // 山门（#116）：每 100 ms 照令牌放排在最前面的人进来；排队的人每秒最多收到一次新位置，位置没变也每 5 秒说一次
   // （浏览器 15 秒没收到快照会重连，收到 queue 就重新计时，conn.js）
   let posAt = 0;
+  let gateTickAt = Date.now();
   const gateTimer = setInterval(() => {
     watchTurns(Date.now()); // 候补：轮到谁、位置、没续的拿掉（#116、#200、#326）
+    const now = Date.now(), gap = now - gateTickAt; gateTickAt = now;
     if (!queue.length) return;
-    const now = Date.now();
+    metrics.count('gateQueuedMs', gap); metrics.count('gateTicks'); // 山门外有人排队的时间（#270 gateStatus）
     while (queue.length && gateToken(now)) {
       const c = queue.shift(); unqueue(c);
       if (c.closing) continue;
+      metrics.count('gateAdmit');
       const t0 = performance.now();
       try { admit(c, c.token); } catch (e) { console.error('[admit]', e); }
       outbox.flush(c);
@@ -889,7 +919,7 @@ export function start(opts = {}) {
       return;
     }
     if (m.t === 'move') { // 只同步目的地；能不能走由 room.move 判断
-      const r = room.move(id, m.x, m.z);
+      const r = room.move(id, m.x, m.z, m.interruptWorship === true); // 礼拜中要带 interruptWorship 才中断（#246）
       metrics.count(countKey('move', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
@@ -961,9 +991,12 @@ export function start(opts = {}) {
     Object.assign(cfg, next.cfg); R = { ...next, cfg };
     MAX_PER_IP = cfg.maxPerIp;
     wss.options.closeTimeout = cfg.closeMs; // 新的连线照新的值（ws 建连线时从这里拿）
-    JOIN_RATE = cfg.joinRate; JOIN_BURST = burstOf(); gate.tokens = Math.min(gate.tokens, JOIN_BURST);
+    if (!cfg['join.auto'] || (JA.rate != null && JA.rate >= cfg.joinRate)) JA.rate = null; // 关了自动调慢、或上限改得比调慢后的还低：照上限
+    JOIN_RATE = JA.rate ?? cfg.joinRate; JOIN_BURST = burstOf(); gate.tokens = Math.min(gate.tokens, JOIN_BURST);
     const acts = actionsFrom(cfg); for (const [a, r] of Object.entries(acts)) Object.assign(room.actions[a], r);
     const nb = browserCfg(cfg);
+    if (cfg['move.mode'] !== 0) { MV.click = false; MV.hot = MV.cool = 0; } // 不是自动：自动的状态从头算
+    nb['move.click'] = moveClick() ? 1 : 0;
     if (Object.keys(nb).some((k) => nb[k] !== toBrowser[k])) { Object.assign(toBrowser, nb); toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg'); } // 画面也用的（冷却、鞠躬距离）：在寺里的人马上换上
     Object.assign(wl, wlLive()); // 候补：替他留多久、没续的最短期限（马上生效）
     if (changes.some((c) => c.key === 'watch.httpMs')) startShared();
@@ -1007,12 +1040,24 @@ export function start(opts = {}) {
   function loadNow() {
     const h = metrics.report(), n = room.presentCount();
     const recv = conns.size + watchers.size; // 收消息的人：入寺的 + 观礼的（排队的只收 queue，几乎没有流量）
-    return { t: Date.now(), present: n, connections: all.size, watchers: watchers.size, queue: queue.length, cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
+    return { t: Date.now(), present: n, connections: all.size, watchers: watchers.size, queue: queue.length, gate: gateStatus(h), cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
       kbOut: +((h.bytesOutPerSec || 0) / 1024).toFixed(1), kbPerPerson: +((h.bytesOutPerSec || 0) / 1024 / Math.max(1, recv)).toFixed(2), msgsOut: h.msgsOutPerSec ?? 0,
       rssMB: h.memMB?.rss ?? 0, heapMB: h.memMB?.heap ?? 0, nearAvg: h.near?.avgMs ?? 0, nearMax: h.near?.maxMs ?? 0, nearWorkerP99: h.timings?.nearWorker?.p99 ?? null, nearWorkerMax: h.timings?.nearWorker?.max ?? null,
-      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoiOn(), steal: h.host?.stealPct ?? null };
+      slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoiOn(), steal: h.host?.stealPct ?? null, moveClick: toBrowser['move.click'], moveSwitches: MV.switches };
   }
-  const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); }, metrics.windowMs);
+  // 自动的移动方式（#450）：每个窗口照事件循环 p99 算一次；连续 autoWin 个窗口忙 → 只能点地面走，连续 autoBackWin 个窗口闲 → 恢复（迟滞，不来回切）
+  function moveTick(p99) {
+    if (cfg['move.mode'] === 0) {
+      if (!MV.click) { MV.hot = p99 >= cfg['move.autoP99'] ? MV.hot + 1 : 0; if (MV.hot >= cfg['move.autoWin']) { MV.click = true; MV.cool = 0; MV.switches++; } }
+      else { MV.cool = p99 < cfg['move.autoBackP99'] ? MV.cool + 1 : 0; if (MV.cool >= cfg['move.autoBackWin']) { MV.click = false; MV.hot = 0; MV.switches++; } }
+    }
+    const v = moveClick() ? 1 : 0;
+    if (toBrowser['move.click'] !== v) {
+      toBrowser['move.click'] = v; toAll(record({ t: 'cfg', cfg: toBrowser }), 'cfg');
+      console.log(`[移动方式] ${v ? '只能点地面走' : '可以键盘走'}（事件循环 p99 ${p99} ms，#450）`);
+    }
+  }
+  const loadTimer = setInterval(() => { const x = loadNow(); x.sysCpu = sysCpu(); loadHist.push(x); if (loadHist.length > LOAD_KEEP) loadHist.shift(); moveTick(x.loopP99); joinTick(x.loopP99, x.gate.actual != null || queue.length > 0); }, metrics.windowMs);
 
   // 运营统计（#282 第一小步）：每个指标窗口取样一次此刻的人数，每 opstats.ms 写一行。压测模式的存档在临时文件夹，
   // 要留下压测的统计就设 OPSTATS_DIR。每行带：哪一份程序（SHA）、哪一组设定（revision）、哪一台（匿名 id、机型）、这次开机（epoch）
@@ -1066,7 +1111,7 @@ export function start(opts = {}) {
   });
 
   server.listen({ port: PORT, host: HOST, backlog: cfg['listen.backlog'] }, () => log(`静山寺 running on http://${HOST}:${server.address().port}  (protocol ${PROTOCOL})`));
-  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, maps, applySettings, outerMoved, waitlist: wl, gate: () => ({ qNew, queue: queue.length }) }; // admin / cfg / dataDir / interest / maps（每张图的兴趣范围，#414）/ applySettings / outerMoved / waitlist / gate：测试用
+  return { server, room, stop, admin, cfg, dataDir: DATA_DIR, interest, maps, applySettings, moveTick, joinTick, outerMoved, waitlist: wl, gate: () => ({ qNew, queue: queue.length }) }; // admin / cfg / dataDir / interest / maps（每张图的兴趣范围，#414）/ applySettings / outerMoved / waitlist / gate：测试用
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
