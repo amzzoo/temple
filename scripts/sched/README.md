@@ -11,7 +11,7 @@
 | `mod/hooks/scheduler.mjs` | 状态和每 5 秒那一圈（#547 从 register.ts 搬出来，测试用假的 `$` 直接跑）：只管 `~/.claude/sched/config.json` 里登记的、`CLAUDE_JOB_DIR` 自己的那个 job，其他会话什么都不做；`MOD_VERSION` 是版本标记 |
 | `mod/hooks/decide.mjs` | 交不交提示（`decideSubmit`）、清不清上下文（`decideClear`）的纯函数，`test/sched.test.js` 测试 |
 | `install.mjs` | 登记：`--add <job ID> <待办档> [交接档]`、`--boot <job ID> <开机提示|off>`（清空以后交一次）、`--remove`、`--status`。会话开着时登记也行，Mod 每分钟重读一次登记档。**已经登记在叫醒 hook 的 job 会被拒绝**；反过来，`scripts/wake/install.mjs --add` 也拒绝已登记在这里的 job |
-| `revive.mjs` | 登记在这里的 job 被收回（没固定、闲满 60 分钟）时叫回来（#547 Fable 7379620913）。不在 `claude agents --json`（不带 `--all`）里、待办有能做的行、没暂停，先等 2 分钟宽限（刚 stop 就 resume 会开副本），动手前再查一次，再从 `state.json` 的 `cwd` 用**完整 sessionId、不带参数** `claude --resume <sessionId> --bg "<开机提示>"`（存着的参数带 `--plugin-dir`，Mod 一起回来）。叫了还不在就退避 5、10 分钟再叫，连着 3 次失败就停手、记一行，看到它回来才重新算。记录 `state/<job>/revive.log`。`--once` 看一次，`--every <秒>` 一直看：由一个会在线的会话（主开发 37d64872）放在背景跑，写进它交接档的开机步骤。维护者固定以后留着当后备 |
+| `revive.mjs` | 登记在这里的 job 被收回（没固定、闲满 60 分钟）时叫回来（#547 Fable 7379620913）。不在 `claude agents --json`（不带 `--all`）里、待办有能做的行、没暂停，先等 2 分钟宽限（刚 stop 就 resume 会开副本），动手前再查一次，再从 `state.json` 的 `cwd` 用**完整 sessionId、不带参数** `claude --resume <sessionId> --bg "<开机提示>"`（存着的参数带 `--plugin-dir`，Mod 一起回来）。叫了还不在就退避 5、10 分钟再叫，连着 3 次失败就停手、记一行，看到它回来才重新算。`state.json` 是 `stopped`（有人 `claude stop`）或有暂停档，就不叫。记录 `state/<job>/revive.log`。`--once` 看一次，`--every <秒>` 一直看：由一个会在线的会话（主开发 37d64872）放在背景跑，写进它交接档的开机步骤。维护者固定以后留着当后备 |
 | `collector.ps1` | 不依赖会话的收集器：每 10 秒跑一次 `watch-github.ps1 -Once`，失败或 GraphQL 额度用完就退避；在 StateDir 放 `stop` 档就停。第 3 阶段才用，现在各窗口照用自己的监看。要用 `Start-Process` 起：A4(b) 实测，这样起的不随会话结束 |
 
 ## 载入
@@ -49,14 +49,15 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 1. `git archive origin/main scripts/sched/mod` 解到暂存文件夹，确认 `scheduler.mjs` 的 `MOD_VERSION` 是要的版本，**再跑 `claude plugin validate <暂存文件夹>`**：「Validating hooks」那段不能有 ✘（只有 README、LICENSE、icon 那几条「plugin directory」的问题不算）。引擎拒绝载入时 `mod.log` 一行都不会写，看不出来（#549）；
 2. **先备份**：把 job 正在用的 Mod 文件夹（`state.json` 的 `respawnFlags` 里 `--plugin-dir` 那一个，只读看）整个复制一份到旁边（例如 `mod-a08e73a.bak-<日期>`）；
 3. 再把新的档放进那个文件夹（引擎自己生成的 `.claude-plugin/types/` 留着无妨）；
-4. 会话闲着时 `claude stop <job>`，再从 job 原来的起动文件夹（`state.json` 的 `cwd`）不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
-5. **1 分钟内** `mod.log` 要出现 `registered: mod=<新版本> job=<job>`（或 `session.start mod=<新版本>`）；旧版的这两行没有 `mod=`。
+4. **先放暂停档** `~/.claude/wake/state/<job>/pause`（`revive.mjs` 看到就不叫回来，Mod 看到就不交、不清；登记照样会写 `registered`），再趁会话闲着 `claude stop <job>`，再从 job 原来的起动文件夹（`state.json` 的 `cwd`）不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
+5. **1 分钟内** `mod.log` 要出现 `registered: mod=<新版本> job=<job>`（或 `session.start mod=<新版本>`）；旧版的这两行没有 `mod=`。看到了才删暂停档。
 6. **看不到就退回**：备份换回原来的文件夹，再 stop、不带参数 resume，确认旧版的记录又出现，然后在 #547 留言（原因、`claude plugin validate` 的结果）。2026-12-03 547 版就是少了第 5、6 步：载入器拒绝了，`mod.log` 一行都没有，也没人发现。
 7. 照「载入」B 第 6 步核对旧进程留下的后台命令。
 
 **新开的 job**：`claude --bg --plugin-dir <仓库>/scripts/sched/mod -n <名字> "<开机提示>"`。参数存在 job 里，`--resume` 会带回来（实测）。
 
-- 暂停：和 hook 共用 `~/.claude/wake/state/<job>/pause`，有这个档就不交、不清（人工暂停不会被复活）。
+- 暂停：和 hook 共用 `~/.claude/wake/state/<job>/pause`，有这个档就不交、不清（人工暂停不会被复活）；`revive.mjs` 看到也不叫回来。
+- **要故意停一个登记在 `sched/config.json` 的 job**：先放暂停档，或者先 `node scripts/sched/install.mjs --remove <job>`，再 stop（#555 Fable 7379932427）。`revive.mjs` 只看 `state.json`：`claude stop` 会写 `state: "stopped"`，revive 看到就不叫；被收回的 job 留着最后一轮的状态（例如 `done`），revive 才叫。这是看旧 job 推出来的（stop 过的 82b82bf1、7f2ad913 是 `stopped`，被收回的 e5b1ffdf 是 `done`），**还没在真的收回时比过**。暂停档是靠得住的那一道。
 - 记录：`~/.claude/sched/state/<job>/mod.log`，每次决定的原因变了就记一行，此外每 10 分钟记一行；只留最后 2,000 行（`$.fs` 没有追加，每次是整档写回）。
 - 人工清（实测用）：在同一个文件夹放 `clear-now`。内容写 `command`（默认）或 `load`。
 
