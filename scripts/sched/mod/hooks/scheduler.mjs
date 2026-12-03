@@ -28,15 +28,16 @@ export async function loadCtx(io) {
   if (!jobDir || !home) return { why: 'no-job-dir' };
   const job = fwd(jobDir).split('/').pop();
   const base = `${fwd(home)}/.claude`;
-  let text;
-  try { text = await io.fs.read(`${base}/sched/config.json`); } catch { return { why: 'no-config' }; }
-  let cfg;
-  try { cfg = JSON.parse(text); } catch { return { why: 'config-unreadable' }; }
-  const c = cfg?.jobs?.[job];
-  if (!c?.todo) return { why: 'not-registered' };
   const st = `${base}/sched/state/${job}`;
+  const log = `${st}/mod.log`; // 没登记也知道记录写哪里：第一次读登记就失败时也记一行（#552 Fable 第 4 项）
+  let text;
+  try { text = await io.fs.read(`${base}/sched/config.json`); } catch { return { why: 'no-config', log }; }
+  let cfg;
+  try { cfg = JSON.parse(text); } catch { return { why: 'config-unreadable', log }; }
+  const c = cfg?.jobs?.[job];
+  if (!c?.todo) return { why: 'not-registered', log };
   return { ctx: { job, todo: c.todo, handoff: c.handoff, prompt: c.prompt, boot: c.boot, cfg: c.cfg,
-    stateFile: `${fwd(jobDir)}/state.json`, pause: `${base}/wake/state/${job}/pause`, log: `${st}/mod.log`, clearNow: `${st}/clear-now`, owedFile: `${st}/owed.json` } };
+    stateFile: `${fwd(jobDir)}/state.json`, pause: `${base}/wake/state/${job}/pause`, log, clearNow: `${st}/clear-now`, owedFile: `${st}/owed.json` } };
 }
 
 export function createScheduler(opts = {}) {
@@ -47,9 +48,8 @@ export function createScheduler(opts = {}) {
   };
   let logChain = Promise.resolve();
 
-  function log(io, line) {
-    if (!s.ctx) return logChain;
-    const file = s.ctx.log;
+  function log(io, line, file = s.ctx?.log) {
+    if (!file) return logChain;
     logChain = logChain.then(async () => {
       const t = new Date(await io.clock.now()).toISOString();
       let old = '';
@@ -89,11 +89,16 @@ export function createScheduler(opts = {}) {
   // 重读设定：登记了就换成新的设定；没登记（含读不到、读不懂）就停手
   async function reload(io) {
     const r = await loadCtx(io).catch((e) => ({ why: `load-error ${msg(e)}` }));
-    if (r.ctx) return register(io, r);
+    if (r.ctx) { s.unregWhy = undefined; return register(io, r); }
     if (s.ctx) {
       await log(io, `unregistered: ${r.why}; no submit, no clear${s.outstanding ? ', outstanding dropped' : ''}`);
       s.ctx = null; s.outstanding = null;
-    } else s.ctx = null;
+    } else {
+      // 一直没登记上：原因变了才记一行（不每分钟记）
+      if (r.log && r.why !== s.unregWhy) await log(io, `unregistered: ${r.why}; no submit, no clear (job not managed yet)`, r.log);
+      s.ctx = null;
+    }
+    s.unregWhy = r.why;
   }
 
   async function clearNow(io, how) {

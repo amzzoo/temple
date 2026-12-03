@@ -46,10 +46,12 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 
 **换新版本（已经在跑 Mod 的 job，例如试点 `8f2d7f4f`）**：不要换 `--plugin-dir` 的路径（换路径要带参数 resume，会开出副本、丢掉 pin、换 job ID）。照原来的路径换内容：
 1. `git archive origin/main scripts/sched/mod` 解到暂存文件夹，确认 `scheduler.mjs` 的 `MOD_VERSION` 是要的版本，**再跑 `claude plugin validate <暂存文件夹>`**：「Validating hooks」那段不能有 ✘（只有 README、LICENSE、icon 那几条「plugin directory」的问题不算）。引擎拒绝载入时 `mod.log` 一行都不会写，看不出来（#549）；
-2. 清空 job 正在用的 Mod 文件夹（`state.json` 的 `respawnFlags` 里 `--plugin-dir` 那一个，只读看），把新的档放进去；
-3. 会话闲着时 `claude stop <job>`，再不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
-4. `mod.log` 出现 `registered: mod=<新版本> job=<job>`（或 `session.start mod=<新版本>`）就是新版本；旧版的这两行没有 `mod=`。
-5. 照第 6 步核对旧进程留下的后台命令。
+2. **先备份**：把 job 正在用的 Mod 文件夹（`state.json` 的 `respawnFlags` 里 `--plugin-dir` 那一个，只读看）整个复制一份到旁边（例如 `mod-a08e73a.bak-<日期>`）；
+3. 再把新的档放进那个文件夹（引擎自己生成的 `.claude-plugin/types/` 留着无妨）；
+4. 会话闲着时 `claude stop <job>`，再从 job 原来的起动文件夹（`state.json` 的 `cwd`）不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
+5. **1 分钟内** `mod.log` 要出现 `registered: mod=<新版本> job=<job>`（或 `session.start mod=<新版本>`）；旧版的这两行没有 `mod=`。
+6. **看不到就退回**：备份换回原来的文件夹，再 stop、不带参数 resume，确认旧版的记录又出现，然后在 #547 留言（原因、`claude plugin validate` 的结果）。2026-12-03 547 版就是少了第 5、6 步：载入器拒绝了，`mod.log` 一行都没有，也没人发现。
+7. 照「载入」B 第 6 步核对旧进程留下的后台命令。
 
 **新开的 job**：`claude --bg --plugin-dir <仓库>/scripts/sched/mod -n <名字> "<开机提示>"`。参数存在 job 里，`--resume` 会带回来（实测）。
 

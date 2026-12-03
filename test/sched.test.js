@@ -251,6 +251,8 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   await sch.onStart(f.$, 'bg');
   await ticks(sch, f, 13);
   assert.strictEqual(f.submits.length, 0, '没登记不交');
+  // 第一次读登记就失败也记一行；原因没变，之后每分钟重读不再记（#552 Fable 第 4 项）
+  assert.strictEqual((f.files.get(f.LOG) || '').match(/unregistered: no-config; no submit, no clear \(job not managed yet\)/g)?.length, 1);
   f.register();
   await ticks(sch, f, 12);
   assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
