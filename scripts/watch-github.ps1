@@ -319,7 +319,8 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
     foreach ($cm in $inline) {
       $num = ($cm.pull_request_url -split '/')[-1]
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
-      if ((IsToMe $cm.body) -or (-not $repoNew -and $mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
+      # 在等的 PR（WaitedPrs）也报行内评论：只有行内评论的评审（Codex 那种），外壳在上面被跳过，要靠这里报（#565 Codex）
+      if ((IsToMe $cm.body) -or (-not $repoNew -and ($mine.ContainsKey($num) -or $waited.ContainsKey($num)) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
         & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
       }
     }

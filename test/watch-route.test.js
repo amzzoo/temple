@@ -33,4 +33,5 @@ test('监看：待办档「等：」行点名的 PR 也报合并、关闭和评�
   assert.match(t, /\$waited = WaitedPrs \(ReadLines \$PendingFile\) \$repo/);
   assert.match(t, /if \(-not \$own -and -not \$waited\.ContainsKey\(\[string\]\$pr\.number\)\) \{ continue \}/);
   assert.match(t, /if \(-not \$own\) \{ continue \}/, '在等的别人的 PR 不报 CI 失败');
+  assert.match(t, /\(\$mine\.ContainsKey\(\$num\) -or \$waited\.ContainsKey\(\$num\)\)/, '只有行内评论的评审：在等的 PR 也要报（#565 Codex）');
 });
