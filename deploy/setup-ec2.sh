@@ -649,6 +649,7 @@ types {
             image/png png;
             application/manifest+json webmanifest;
             application/octet-stream bin;
+            model/gltf-binary glb;
             image/jpeg jpg;
             application/json json;
         }

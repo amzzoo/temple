@@ -8,7 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { loadGeometryArchive } from './geometry-archive.js';
 
-export const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.jpg': 'image/jpeg', '.json': 'application/json' };
+export const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.json': 'application/json' };
 export const IMMUTABLE = 'public, max-age=31536000, immutable';
 // 安全标头：Node 每个回应都带；Nginx 直接给的每个位置也一样带（deploy/setup-ec2.sh，部署时比对两边，#329）
 export const SECURITY = {
@@ -18,7 +18,7 @@ export const SECURITY = {
 };
 
 // root = 发布目录（里面有 public/、shared/）。照片贴图照 public/textures/ 的档名列，所以要读目录
-export const MODEL_FILE = /^monk\d*-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas(?:-half)?\.(?:png|webp))$/; // -half：一半解析度的远景图集（#481，前台画质选项）
+export const MODEL_FILE = /^(?:monk\d*-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas(?:-half)?\.(?:png|webp))|plaza-buddha\.glb|background-buddha\.glb)$/; // 双佛（#111）：两个确切的档名，不收别的 .glb； // -half：一半解析度的远景图集（#481，前台画质选项）
 const modelRoutes = (root) => Object.fromEntries(fs.readdirSync(path.join(root, 'public/models')).filter((f) => MODEL_FILE.test(f)).sort().map((f) => [`/models/${f}`, `public/models/${f}`]));
 export function staticRoutes(root) {
   return {

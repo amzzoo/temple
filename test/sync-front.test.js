@@ -47,3 +47,16 @@ test('reject symlink and unknown path',t=>{
   git('update-index','--add','--cacheinfo','120000,'+blob+',public/scene3d/link.js');git('commit','-qm','link');
   assert.throws(()=>syncPatch(root,base,git('rev-parse','HEAD')),/Non-regular/);
 });
+
+test('#111 双佛 GLB：同步收 plaza-buddha.glb、background-buddha.glb，别的 .glb 整批拒绝', t => {
+  const {root,git,put,base}=fixture(t);
+  const priv=git('rev-parse','HEAD');
+  git('switch','-q','--detach',base);
+  put('public/models/plaza-buddha.glb',Buffer.from([1,2]));put('public/models/background-buddha.glb',Buffer.from([3,4]));
+  git('add','.');git('commit','-qm','buddhas');const ok=git('rev-parse','HEAD');
+  put('public/models/evil.glb',Buffer.from([5]));git('add','.');git('commit','-qm','evil');const evil=git('rev-parse','HEAD');
+  git('switch','-q','--detach',priv);
+  assert.throws(()=>syncPatch(root,base,evil),/Unknown publication path: public\/models\/evil\.glb/);
+  assert.equal(syncPatch(root,base,ok,true).length,2);
+  assert.deepEqual(readFileSync(join(root,'public/models/plaza-buddha.glb')),Buffer.from([1,2]));
+});
