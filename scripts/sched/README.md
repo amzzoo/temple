@@ -64,6 +64,8 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 7. **pin 要维护者在 agent view 按 Ctrl+T**，AI 不能代按。旧 job 的固定不会跟过来（2026-12-02 Fable 那次维护者固定的是旧的 c57b1269，副本 8f2d7f4f 清空后闲 60 分钟就被收回，Fable 7375464283）；`--add`、`--status` 会只读 `~/.claude/jobs/pins.json`，没固定就印「未固定」。固定之前，副本闲 60 分钟就会被收回，Mod 也跟着停；所以每次醒来看它还在不在，不在、又有点名时，就不带参数 resume。
 
 **换新版本（已经在跑 Mod 的 job，例如试点 `8f2d7f4f`）**：不要换 `--plugin-dir` 的路径（换路径要带参数 resume，会开出副本、丢掉 pin、换 job ID）。照原来的路径换内容：
+- **`--plugin-dir` 的 job 清空一次就换好，不一定要 stop/resume**（2026-12-03 #567 换版实测）：`--plugin-dir` 直接读那个文件夹，新档放进去以后，Mod 下一次清空会话，就照新档登记（8f2d7f4f 21:31:19 写了 `registered: mod=547-settled`，没 stop、没 resume）。所以第 1–3 步照做，然后看 `mod.log`：等得到下一次清空，就不必做第 4 步；急着换才做第 4 步。第 5、6 步（看新版的 `registered`，看不到就退回）照样要做。
+- **用户级插件的 job 要重开**：它载入的是 `~/.claude/plugins/cache/` 里那份复制，`plugin update` 以后 CLI 写「Restart to apply changes」（清空会话会不会换版，没测过），要照第 4 步 stop、不带参数 resume。会话不能停掉自己：用分离执行的脚本等它闲下来再 stop / resume（`Start-Process node`，例子见 #547）。
 1. `git archive origin/main scripts/sched/mod` 解到暂存文件夹，确认 `scheduler.mjs` 的 `MOD_VERSION` 是要的版本，**再跑 `claude plugin validate <暂存文件夹>`**：「Validating hooks」那段不能有 ✘（只有 README、LICENSE、icon 那几条「plugin directory」的问题不算）。引擎拒绝载入时 `mod.log` 一行都不会写，看不出来（#549）；
 2. **先备份**：把 job 正在用的 Mod 文件夹（`state.json` 的 `respawnFlags` 里 `--plugin-dir` 那一个，只读看）整个复制一份到旁边（例如 `mod-a08e73a.bak-<日期>`）；
 3. 再把新的档放进那个文件夹（引擎自己生成的 `.claude-plugin/types/` 留着无妨）；
