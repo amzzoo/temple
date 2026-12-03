@@ -104,7 +104,7 @@ export function buildWorld({ courts = COURTS } = {}) {
   blocks.stupa = box(-48, zA + 14, 6, 6);
   // 绕塔的柱子（#360 实景反馈）：立在佛塔东边、台阶前面（朝说法场，远处看得到），点它选绕几圈。
   // 离绕塔的圈（半径 6√2 + 1.2 ≈ 9.69 米，前端 circuit.js 照佛塔占地推）再往外 1.5 米：绕完站在圈上的起点，和柱子分开；前端照柱子的方向定起点
-  blocks.circuitpost = box(-48 + 6 * Math.SQRT2 + 1.2 + 1.5, zA + 14, 0.35, 0.35);
+  blocks.circuitpost = box(-48 + 6 * Math.SQRT2 + 1.2 + 1.5, zA + 14, 0.4, 0.4);
   for (let i = 0; i < GARDEN.plots; i++) {
     const x = i % 2 ? 36.2 : 31.8, z = zG + 7 + 6 * (i >> 1);
     objects[`plot${i}`] = { x, z, reach: 2.6 };
