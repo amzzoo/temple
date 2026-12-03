@@ -448,3 +448,75 @@ test('#549 引擎的规则：$ 不传出去、$.env.get 只收字面的名字；
   for (const m of reg.matchAll(/\$\.env\.get\(([^)]*)\)/g)) assert.match(m[1], /^'[A-Z_]+'$/, `$.env.get 要字面的名字：${m[0]}`);
   for (const f of ['scheduler.mjs', 'decide.mjs']) assert.doesNotMatch(code(f).replace(/\$\{/g, ''), /\$/, `${f} 用到了 $：只能用 register.ts 组的 io`);
 });
+
+// ---------- #547 revive.mjs：登记在 Mod 的 job 被收回时叫回来 ----------
+test('#547 revive 决定：在就不叫；不见了先等宽限；有能做的事、没暂停、读得到 state 才叫；退避加倍，连着 3 次失败就停手', async () => {
+  const { decideRevive, REVIVE } = await import('../scripts/sched/revive.mjs');
+  const st = { sessionId: '8f2d7f4f-3d9a', cwd: 'C:\\temple\\jingshan' };
+  const base = { now: T, alive: false, paused: false, todoText: '做 A\n', st, rec: {} };
+  assert.deepStrictEqual(decideRevive({ ...base, alive: true }), { action: 'none', why: 'alive', rec: {} });
+  let d = decideRevive(base);
+  assert.deepStrictEqual([d.action, d.why, d.rec.goneSince], ['wait', 'grace', T], '刚不见：先等（刚 stop 就 resume 会开副本）');
+  for (const [why, over] of [['pause', { paused: true }], ['no-work', { todoText: '等：CI\n' }], ['no-state', { st: null }], ['no-state', { st: { sessionId: 'x' } }]])
+    assert.strictEqual(decideRevive({ ...base, ...over, now: T + REVIVE.graceMs, rec: { goneSince: T } }).why, why, why);
+  let now = T + REVIVE.graceMs, rec = { goneSince: T };
+  const seq = [];
+  for (let i = 0; i < 12; i++) {
+    d = decideRevive({ ...base, now, rec });
+    seq.push(d.action === 'wait' ? '.' : d.action === 'resume' ? 'R' : d.action === 'give-up' ? 'X' : 'n');
+    rec = d.rec; now += 60_000;
+  }
+  // 第 1 次马上叫；之后 5、10 分钟退避；3 次都没回来就停手，只记一次
+  assert.strictEqual(seq.join(''), 'R....R......', '第 0 分钟叫；退避 5 分钟，第 5 分钟再叫；再退避 10 分钟');
+  // 跑完 40 分钟：一共叫 3 次，然后停手一次，之后都是 gave-up
+  now = T + REVIVE.graceMs; rec = { goneSince: T };
+  const acts = [];
+  for (let i = 0; i < 40; i++) { d = decideRevive({ ...base, now, rec }); acts.push(d.action); rec = d.rec; now += 60_000; }
+  assert.strictEqual(acts.filter((a) => a === 'resume').length, 3);
+  assert.strictEqual(acts.filter((a) => a === 'give-up').length, 1);
+  assert.strictEqual(decideRevive({ ...base, now, rec }).why, 'gave-up');
+  // 回来了：清零
+  d = decideRevive({ ...base, alive: true, rec });
+  assert.deepStrictEqual([d.why, d.rec], ['back', {}]);
+});
+
+test('#547 revive --once：用完整 sessionId、从 state.json 的 cwd、不带参数 resume；在的、没登记的不叫', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'revive-'));
+  try {
+    const sched = path.join(d, 'sched'), jobs = path.join(d, 'jobs'), wake = path.join(d, 'wake');
+    const todo = path.join(d, 'todo.txt'); fs.writeFileSync(todo, '做 A\n');
+    fs.mkdirSync(sched, { recursive: true });
+    fs.writeFileSync(path.join(sched, 'config.json'), JSON.stringify({ jobs: { aaaaaaaa: { todo, handoff: path.join(d, 'h.md') }, bbbbbbbb: { todo } } }));
+    for (const j of ['aaaaaaaa', 'bbbbbbbb']) { fs.mkdirSync(path.join(jobs, j), { recursive: true }); fs.writeFileSync(path.join(jobs, j, 'state.json'), JSON.stringify({ sessionId: `${j}-1111-2222`, cwd: d })); }
+    const calls = path.join(d, 'calls.txt'), fake = path.join(d, 'fake.mjs');
+    fs.writeFileSync(fake, `import fs from 'node:fs';
+const a = process.argv.slice(2);
+if (a[0] === 'agents') console.log(JSON.stringify([{ id: 'bbbbbbbb' }, { id: '37d64872' }]));
+else { fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ a, cwd: process.cwd() }) + '\\n'); console.log('note: woke session ' + a[1].slice(0, 8)); }`);
+    const env = { ...process.env, SCHED_HOME: sched, CLAUDE_JOBS_HOME: jobs, WAKE_HOME: wake, WAKE_CLAUDE_CMD: JSON.stringify([process.execPath, fake]) };
+    const run = () => spawnSync(process.execPath, [path.join(ROOT, 'scripts/sched/revive.mjs'), '--once'], { env, encoding: 'utf8' });
+    let r = run();
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.ok(!fs.existsSync(calls), '刚不见：宽限内不叫');
+    // 宽限过了（把 goneSince 往前拨）
+    const rf = path.join(sched, 'state', 'aaaaaaaa', 'revive.json');
+    fs.writeFileSync(rf, JSON.stringify({ ...JSON.parse(fs.readFileSync(rf, 'utf8')), goneSince: Date.now() - 200_000 }));
+    r = run();
+    assert.strictEqual(r.status, 0, r.stderr);
+    const got = fs.readFileSync(calls, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.strictEqual(got.length, 1, '只叫 aaaaaaaa（bbbbbbbb 还在）');
+    assert.deepStrictEqual(got[0].a.slice(0, 3), ['--resume', 'aaaaaaaa-1111-2222', '--bg'], '完整 sessionId、不带别的参数');
+    assert.strictEqual(got[0].a.length, 4);
+    assert.match(got[0].a[3], /读交接档 .*h\.md 开机/);
+    assert.strictEqual(fs.realpathSync(got[0].cwd), fs.realpathSync(d), 'state.json 的 cwd');
+    assert.match(fs.readFileSync(path.join(sched, 'state', 'aaaaaaaa', 'revive.log'), 'utf8'), /gone; claude --resume aaaaaaaa-1111-2222 --bg.*exit 0 note: woke session/);
+    // 马上再跑：退避内不再叫
+    run();
+    assert.strictEqual(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 1);
+    // 暂停了：不叫
+    fs.mkdirSync(path.join(wake, 'state', 'aaaaaaaa'), { recursive: true }); fs.writeFileSync(path.join(wake, 'state', 'aaaaaaaa', 'pause'), '');
+    fs.writeFileSync(rf, JSON.stringify({ goneSince: 0, fails: 0 }));
+    run();
+    assert.strictEqual(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 1, '暂停不叫');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
