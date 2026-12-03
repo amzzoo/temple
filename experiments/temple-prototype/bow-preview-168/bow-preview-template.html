@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鞠躬动作预览 · 01 bow.001 与 11 合掌鞠躬（#168）</title>
+<style>
+ body{margin:0;font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4efe6;color:#2d2620}
+ main{max-width:1180px;margin:0 auto;padding:20px}
+ h1{font-size:22px;margin:0 0 4px} .note{color:#6b5d4f;font-size:13px}
+ .bar{position:sticky;top:0;background:#f4efe6;padding:10px 0;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #d8cbb7;z-index:2}
+ button,select{font:inherit;padding:5px 12px;border:1px solid #a8957d;background:#fff;border-radius:6px;cursor:pointer}
+ .clip{background:#fff;border:1px solid #d8cbb7;border-radius:10px;margin:16px 0;padding:14px}
+ .clip h2{font-size:17px;margin:0 0 2px} .views{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+ .view{text-align:center;font-size:13px;color:#6b5d4f} canvas{display:block;background:#e8ddc9;border-radius:6px;width:240px;height:240px}
+ input[type=range]{width:100%} table{border-collapse:collapse;font-size:13px;margin-top:8px} td,th{border:1px solid #d8cbb7;padding:2px 8px;text-align:left}
+ .hl{background:#fff3c8}
+</style>
+</head>
+<body><main>
+<h1>鞠躬动作预览（#168，维护者选用，未替换正式资源）</h1>
+<div class="note" id="src"></div>
+<div class="bar">
+ <button id="play">暂停</button>
+ <label><input type="checkbox" id="loop" checked> 循环</label>
+ <label>速度 <select id="speed"><option value="orig">原速（照 GLB 的时长）</option><option value="rule">现行规则：整段 1.9 秒</option><option value="half">0.5 倍慢放</option></select></label>
+ <span class="note">原骨骼采样、线性蒙皮，每秒 12 格；没有叠加整体前倾，也没有套新版动作。</span>
+</div>
+<div id="clips"></div>
+<h2 style="font-size:16px">这个 GLB 里的全部动画</h2>
+<table id="all"><tr><th>编号</th><th>名称</th><th>时长（秒）</th></tr></table>
+<p class="note">编号 = GLB 里 animations 的顺序（从 00 起）；维护者 2026-11-29 选的 01、03、10、11 就是这个顺序。01 的「修正版」至今没有找到，这页只有原版。</p>
+</main>
+<script>
+const D=/*DATA*/null;
+document.getElementById('src').textContent=`来源：私有仓库 commit 4bffca60d6cf…:experiments/temple-prototype/monk-handoff-v6.7.28/assets/monk-1000mesh.glb，SHA-256 ${D.sha}`;
+const picked=new Set(D.clips.map(c=>c.no));
+for(const a of D.all){const tr=document.createElement('tr');if(picked.has(a.no))tr.className='hl';tr.innerHTML=`<td>${a.no}</td><td></td><td>${a.seconds}</td>`;tr.children[1].textContent=a.name;document.getElementById('all').append(tr);}
+const S=D.size,state={playing:true,loop:true,speed:'orig'},cards=[];
+for(const c of D.clips){
+ const el=document.createElement('section');el.className='clip';
+ el.innerHTML=`<h2></h2><div class="note"></div><div class="views"></div><input type="range" min="0" step="0.001"><div class="note t"></div>`;
+ el.querySelector('h2').textContent=`${c.no} · ${c.name}`;
+ el.querySelector('.note').textContent=`原时长 ${c.seconds} 秒（${c.keys} 个关键帧），这里画 ${c.frames} 格`;
+ const views=[],imgs=[];
+ ['正面','侧面','背面'].forEach((label,k)=>{const v=document.createElement('div');v.className='view';const cv=document.createElement('canvas');cv.width=cv.height=S;v.append(cv,label);el.querySelector('.views').append(v);views.push(cv.getContext('2d'));const im=new Image();im.src='data:image/jpeg;base64,'+c.sheets[k];imgs.push(im);});
+ const range=el.querySelector('input');range.max=c.seconds;
+ const card={c,views,imgs,range,t:0,label:el.querySelector('.t')};
+ range.addEventListener('input',()=>{card.t=+range.value;draw(card);});
+ cards.push(card);document.getElementById('clips').append(el);
+}
+function draw(card){const {c}=card,f=Math.min(c.frames-1,Math.round(card.t*c.fps)),x=(f%c.cols)*S,y=Math.floor(f/c.cols)*S;
+ card.views.forEach((g,k)=>{if(card.imgs[k].complete)g.drawImage(card.imgs[k],x,y,S,S,0,0,S,S);});
+ card.range.value=card.t;card.label.textContent=`第 ${card.t.toFixed(2)} 秒 / ${c.seconds} 秒`;}
+let last=performance.now();
+function tick(now){const dt=(now-last)/1000;last=now;
+ for(const card of cards){if(state.playing){const rate=state.speed==='rule'?card.c.seconds/1.9:state.speed==='half'?.5:1;card.t+=dt*rate;
+  if(card.t>card.c.seconds){card.t=state.loop?card.t%card.c.seconds:card.c.seconds;}}draw(card);}
+ requestAnimationFrame(tick);}
+requestAnimationFrame(tick);
+const play=document.getElementById('play');play.onclick=()=>{state.playing=!state.playing;play.textContent=state.playing?'暂停':'播放';};
+document.getElementById('loop').onchange=e=>{state.loop=e.target.checked;if(state.loop)for(const c of cards)if(c.t>=c.c.seconds)c.t=0;};
+document.getElementById('speed').onchange=e=>{state.speed=e.target.value;};
+</script>
+</body></html>
