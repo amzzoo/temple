@@ -5,6 +5,7 @@
 //   node scripts/sched/revive.mjs --every <秒>      一直看（默认 120 秒）；由一个会在线的会话放在背景跑（写进它交接档的开机步骤）
 // 每个 job：不在 `claude agents --json`（不带 --all）里、待办有能做的行、没暂停，就从 state.json 的 cwd 跑
 //   claude --resume <完整 sessionId> --bg "<开机提示>"（只给 8 位 job ID 会开出副本，README「踩过的坑」）。
+// 故意停的不叫：state.json 是 stopped（claude stop 写的）或有暂停档。换 Mod 版本、维护者停 job 前先放暂停档（README）。
 // 防误开副本：不见了要先等 graceMs（job 刚 stop 就 resume 会回「还在跑」开出副本），动手前再查一次。
 // 失败上限：叫了以后还不在，下一次照退避加倍再叫；连着 maxFails 次都没回来就停手、记一行，看到它回来才重新算。
 // 只读 state.json（维护者 2026-12-02 18:55：内部状态档不准改）。记录写 ~/.claude/sched/state/<job>/revive.log，状态 revive.json。
@@ -26,6 +27,8 @@ export function decideRevive({ now, alive, paused, todoText, st, rec = {}, cfg =
   if (paused) return no('none', 'pause');
   if (!actionable(todoText).length) return no('none', 'no-work');
   if (!st?.sessionId || !st?.cwd) return no('none', 'no-state');
+  // 有人 claude stop：state.json 写 stopped（82b82bf1、7f2ad913）；被收回的留着最后一轮的 done（e5b1ffdf）。故意停的不叫回来（#555 Fable 7379932427）
+  if (st.state === 'stopped') return no('none', 'stopped');
   if (now - r.goneSince < c.graceMs) return no('wait', 'grace');
   const fails = r.fails || 0;
   if (r.lastTry != null && now - r.lastTry < c.backoffMs * 2 ** Math.max(0, fails - 1)) return no('wait', 'backoff');

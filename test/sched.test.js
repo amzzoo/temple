@@ -457,7 +457,7 @@ test('#547 revive 决定：在就不叫；不见了先等宽限；有能做的�
   assert.deepStrictEqual(decideRevive({ ...base, alive: true }), { action: 'none', why: 'alive', rec: {} });
   let d = decideRevive(base);
   assert.deepStrictEqual([d.action, d.why, d.rec.goneSince], ['wait', 'grace', T], '刚不见：先等（刚 stop 就 resume 会开副本）');
-  for (const [why, over] of [['pause', { paused: true }], ['no-work', { todoText: '等：CI\n' }], ['no-state', { st: null }], ['no-state', { st: { sessionId: 'x' } }]])
+  for (const [why, over] of [['pause', { paused: true }], ['no-work', { todoText: '等：CI\n' }], ['no-state', { st: null }], ['no-state', { st: { sessionId: 'x' } }], ['stopped', { st: { ...st, state: 'stopped' } }]])
     assert.strictEqual(decideRevive({ ...base, ...over, now: T + REVIVE.graceMs, rec: { goneSince: T } }).why, why, why);
   let now = T + REVIVE.graceMs, rec = { goneSince: T };
   const seq = [];
