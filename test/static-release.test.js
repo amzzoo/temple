@@ -357,3 +357,19 @@ test('一半解析度的远景图集（#481）也有路由；名字随便的档�
   for (const f of ['monk-impostor-atlas-half.webp', 'monk2-impostor-atlas-half.webp']) assert.ok(MODEL_FILE.test(f), f);
   for (const f of ['monk-impostor-atlas-x.webp', 'monk-impostor-atlas-half.webp.bak', 'monk-secret.txt']) assert.ok(!MODEL_FILE.test(f), f);
 });
+
+test('#111 双佛 GLB：只有 plaza-buddha.glb、background-buddha.glb 有路由，类型 model/gltf-binary；别的 .glb 没有路由（404）', () => {
+  for (const f of ['plaza-buddha.glb', 'background-buddha.glb']) assert.ok(MODEL_FILE.test(f), f);
+  for (const f of ['evil.glb', 'plaza-buddha.glb.bak', 'x-plaza-buddha.glb', 'monk-vat.glb', 'background-buddha.gltf', 'plaza-buddha.GLB']) assert.ok(!MODEL_FILE.test(f), f);
+  assert.equal(TYPES['.glb'], 'model/gltf-binary');
+  const r = fs.mkdtempSync(path.join(os.tmpdir(), 'js-glb-'));
+  try {
+    for (const d of ['public/models', 'public/textures', 'public/scene3d']) fs.mkdirSync(path.join(r, d), { recursive: true });
+    for (const f of ['plaza-buddha.glb', 'background-buddha.glb', 'evil.glb', 'monk-vat.bin']) fs.writeFileSync(path.join(r, 'public/models', f), 'x');
+    const routes = staticRoutes(r);
+    assert.equal(routes['/models/plaza-buddha.glb'], 'public/models/plaza-buddha.glb');
+    assert.equal(routes['/models/background-buddha.glb'], 'public/models/background-buddha.glb');
+    assert.equal(routes['/models/evil.glb'], undefined, '别的 .glb 没有路由，Node 和 Nginx 都回 404');
+    assert.equal(routes['/models/monk-vat.bin'], 'public/models/monk-vat.bin', '原来的人物资料照旧');
+  } finally { fs.rmSync(r, { recursive: true, force: true }); }
+});
