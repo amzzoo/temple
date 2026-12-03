@@ -1,5 +1,5 @@
-// #444 Mod 调度的状态和每 5 秒那一圈（#547 从 register.ts 搬出来，测试用假的 $ 直接跑这一份；register.ts 只接事件）。
-// 只用 $ 给的东西（$.fs / $.clock / $.env / $.session / $.prompt / $.command），不 import Node：Mod 的环境没有 Node。
+// #444 Mod 调度的状态和每 5 秒那一圈（#547 从 register.ts 搬出来，测试用假的 io 直接跑这一份；register.ts 只接事件）。
+// 只用 io 给的东西（register.ts 用 $ 组的，形状和 $ 一样：io.fs / io.clock / io.env / io.session / io.prompt / io.command）。$ 本身不能传进来（引擎拒绝载入，#549）；不 import Node：Mod 的环境没有 Node。
 // 只管 ~/.claude/sched/config.json 里登记的、而且是 CLAUDE_JOB_DIR 自己那一个 job。
 // - 设定每分钟重读（#547 A）：读不到、读不懂、被 --remove，都当成没登记：不交、不清，丢掉在途的提示，记一行 unregistered。
 // - 欠的一次（owed）写在 state/<job>/owed.json（#547 B）：开机读回来；交了要真的跑过一轮（busy → idle）才删，交失败、没消费就留着。
@@ -14,22 +14,22 @@ export const RESUME_PROMPT = (todo) =>
   `额度恢复了。上一轮结束时额度已经用完，可能被打断：先看交接档和待办档 ${todo}，接着做被打断的事；没有被打断的事就照待办做，都没有就结束。`;
 
 // 版本标记：mod.log 的 registered、session.start 行带 mod=<这个>，换了复制以后看这一栏就知道载入的是哪一版（旧版没有这一栏）
-export const MOD_VERSION = '547';
+export const MOD_VERSION = '549';
 export const MAX_LOG_LINES = 2000;
 export const RELOAD_TICKS = 12; // 每 12 圈（5 秒一圈 = 1 分钟）重读一次设定
 
-const fwd = (p) => p.replace(/\\/g, '/').replace(/\/+$/, '');
+const fwd = (p) => p.replace(/\\/g, '/').replace(/\/+io/, '');
 const msg = (e) => String(e?.message ?? e);
 
 // 读登记：回 { ctx } 或 { why }（为什么当成没登记）
-export async function loadCtx($) {
-  const jobDir = await $.env.get('CLAUDE_JOB_DIR');
-  const home = (await $.env.get('USERPROFILE')) || (await $.env.get('HOME'));
+export async function loadCtx(io) {
+  const jobDir = await io.env.get('CLAUDE_JOB_DIR');
+  const home = (await io.env.get('USERPROFILE')) || (await io.env.get('HOME'));
   if (!jobDir || !home) return { why: 'no-job-dir' };
   const job = fwd(jobDir).split('/').pop();
   const base = `${fwd(home)}/.claude`;
   let text;
-  try { text = await $.fs.read(`${base}/sched/config.json`); } catch { return { why: 'no-config' }; }
+  try { text = await io.fs.read(`${base}/sched/config.json`); } catch { return { why: 'no-config' }; }
   let cfg;
   try { cfg = JSON.parse(text); } catch { return { why: 'config-unreadable' }; }
   const c = cfg?.jobs?.[job];
@@ -47,84 +47,84 @@ export function createScheduler(opts = {}) {
   };
   let logChain = Promise.resolve();
 
-  function log($, line) {
+  function log(io, line) {
     if (!s.ctx) return logChain;
     const file = s.ctx.log;
     logChain = logChain.then(async () => {
-      const t = new Date(await $.clock.now()).toISOString();
+      const t = new Date(await io.clock.now()).toISOString();
       let old = '';
-      try { old = await $.fs.read(file); } catch {}
-      // $.fs 没有追加：读出来、加一行、只留最后 MAX_LOG_LINES 行再写回（Fable 7359158443 建议）
+      try { old = await io.fs.read(file); } catch {}
+      // io.fs 没有追加：读出来、加一行、只留最后 MAX_LOG_LINES 行再写回（Fable 7359158443 建议）
       const lines = `${old}${t} [${inst}] ${line}\n`.split('\n');
-      await $.fs.write(file, lines.slice(Math.max(0, lines.length - 1 - MAX_LOG_LINES)).join('\n'));
+      await io.fs.write(file, lines.slice(Math.max(0, lines.length - 1 - MAX_LOG_LINES)).join('\n'));
     }).catch(() => {});
     return logChain;
   }
 
-  const read = async ($, p) => { try { return await $.fs.read(p); } catch { return ''; } };
+  const read = async (io, p) => { try { return await io.fs.read(p); } catch { return ''; } };
   const norm = (o) => (o && (o.resume || o.boot)
     ? { ...(o.resume ? { resume: { due: o.resume.due, ...(o.resume.turnAt != null ? { turnAt: o.resume.turnAt } : {}) } } : {}), ...(o.boot ? { boot: true } : {}) }
     : null);
 
-  async function readOwed($) {
-    try { return norm(JSON.parse(await $.fs.read(s.ctx.owedFile))); } catch { return null; }
+  async function readOwed(io) {
+    try { return norm(JSON.parse(await io.fs.read(s.ctx.owedFile))); } catch { return null; }
   }
-  async function saveOwed($) {
+  async function saveOwed(io) {
     s.owed = norm(s.owed);
     try {
-      if (s.owed) await $.fs.write(s.ctx.owedFile, JSON.stringify(s.owed));
-      else if (await $.fs.exists(s.ctx.owedFile)) await $.fs.remove(s.ctx.owedFile);
-    } catch (e) { await log($, `owed.json write failed: ${msg(e)}`); }
+      if (s.owed) await io.fs.write(s.ctx.owedFile, JSON.stringify(s.owed));
+      else if (await io.fs.exists(s.ctx.owedFile)) await io.fs.remove(s.ctx.owedFile);
+    } catch (e) { await log(io, `owed.json write failed: ${msg(e)}`); }
   }
 
-  async function register($, r) {
+  async function register(io, r) {
     const first = !s.ctx;
     s.ctx = r.ctx;
     if (first) {
-      s.owed = await readOwed($);
-      await log($, `registered: mod=${MOD_VERSION} job=${s.ctx.job} sid=${await $.session.id().catch(() => '?')} owed=${JSON.stringify(s.owed)}`);
+      s.owed = await readOwed(io);
+      await log(io, `registered: mod=${MOD_VERSION} job=${s.ctx.job} sid=${await io.session.id().catch(() => '?')} owed=${JSON.stringify(s.owed)}`);
     }
   }
 
   // 重读设定：登记了就换成新的设定；没登记（含读不到、读不懂）就停手
-  async function reload($) {
-    const r = await loadCtx($).catch((e) => ({ why: `load-error ${msg(e)}` }));
-    if (r.ctx) return register($, r);
+  async function reload(io) {
+    const r = await loadCtx(io).catch((e) => ({ why: `load-error ${msg(e)}` }));
+    if (r.ctx) return register(io, r);
     if (s.ctx) {
-      await log($, `unregistered: ${r.why}; no submit, no clear${s.outstanding ? ', outstanding dropped' : ''}`);
+      await log(io, `unregistered: ${r.why}; no submit, no clear${s.outstanding ? ', outstanding dropped' : ''}`);
       s.ctx = null; s.outstanding = null;
     } else s.ctx = null;
   }
 
-  async function clearNow($, how) {
+  async function clearNow(io, how) {
     try {
-      const r = how === 'load' ? await $.session.load({ messages: [] }) : await $.command.run({ command: 'clear' });
-      await log($, `clear via ${how}: ${JSON.stringify(r).slice(0, 160)}`);
+      const r = how === 'load' ? await io.session.load({ messages: [] }) : await io.command.run({ command: 'clear' });
+      await log(io, `clear via ${how}: ${JSON.stringify(r).slice(0, 160)}`);
       return true;
     } catch (e) {
-      await log($, `clear via ${how} rejected: ${msg(e)}`);
+      await log(io, `clear via ${how} rejected: ${msg(e)}`);
       return false;
     }
   }
 
-  async function afterClear($, now, tokens) {
+  async function afterClear(io, now, tokens) {
     s.clearMark = { tokens, turned: false, at: now };
     s.outstanding = null;
     s.lastStatus = 'idle';
-    if (s.ctx?.boot) { s.owed = { ...s.owed, boot: true }; await saveOwed($); }
+    if (s.ctx?.boot) { s.owed = { ...s.owed, boot: true }; await saveOwed(io); }
   }
 
-  async function tick($) {
+  async function tick(io) {
     s.ticks++;
-    if (s.ticks % RELOAD_TICKS === 1 || s.ctx === undefined) await reload($);
+    if (s.ticks % RELOAD_TICKS === 1 || s.ctx === undefined) await reload(io);
     const ctx = s.ctx;
     if (!ctx) return;
-    const now = await $.clock.now();
-    const info = await $.session.info().catch(() => ({}));
+    const now = await io.clock.now();
+    const info = await io.session.info().catch(() => ({}));
     const status = info?.state?.status ?? s.state;
-    const paused = await $.fs.exists(ctx.pause).catch(() => false);
-    const todoText = await read($, ctx.todo);
-    const u = await $.session.usage().catch(() => ({}));
+    const paused = await io.fs.exists(ctx.pause).catch(() => false);
+    const todoText = await read(io, ctx.todo);
+    const u = await io.session.usage().catch(() => ({}));
     const tokens = u?.context?.tokens;
 
     const turnEnded = status === 'idle' && s.lastStatus !== 'idle';
@@ -138,38 +138,38 @@ export function createScheduler(opts = {}) {
       if (s.owed && (o.resume || o.boot)) {
         if (o.resume) delete s.owed.resume;
         if (o.boot) delete s.owed.boot;
-        await saveOwed($);
+        await saveOwed(io);
       }
-      await log($, `consumed: the submitted turn ran and the session is idle again (same-items streak ${s.lastDone.streak}${o.resume ? ', resume done' : ''}${o.boot ? ', boot done' : ''})`);
+      await log(io, `consumed: the submitted turn ran and the session is idle again (same-items streak ${s.lastDone.streak}${o.resume ? ', resume done' : ''}${o.boot ? ', boot done' : ''})`);
     }
     // 一轮结束（不管是不是 Mod 交的）：额度用完了就欠一次「恢复后接着做」（Fable 7359158443 第 3 项）
     if (turnEnded) {
       const o = owedAfterTurn(u?.rateLimits, now, ctx.cfg);
-      if (o) { s.owed = { ...s.owed, resume: { ...o, turnAt: s.busySince ?? now } }; await saveOwed($); await log($, `turn ended at quota limit: owe one resume at ${new Date(o.due).toISOString()}`); }
+      if (o) { s.owed = { ...s.owed, resume: { ...o, turnAt: s.busySince ?? now } }; await saveOwed(io); await log(io, `turn ended at quota limit: owe one resume at ${new Date(o.due).toISOString()}`); }
     }
 
     // 欠着 resume、那一轮其实已经照约定收尾（state.json 是 done）：删掉，不交、也不挡清空（#549 Fable H）
     if (s.owed?.resume && !s.outstanding?.resume && ctx.stateFile) {
-      const st = await read($, ctx.stateFile);
+      const st = await read(io, ctx.stateFile);
       if (settledSince(st, s.owed.resume.turnAt ?? 0)) {
         delete s.owed.resume;
-        await saveOwed($);
-        await log($, 'resume skipped: last turn settled (state.json done)');
+        await saveOwed(io);
+        await log(io, 'resume skipped: last turn settled (state.json done)');
       }
     }
 
     // 人工要求清（实测用）：state 目录放 clear-now，内容 command（默认）或 load
-    if (await $.fs.exists(ctx.clearNow).catch(() => false)) {
-      const how = (await read($, ctx.clearNow)).trim() || 'command';
-      try { await $.fs.remove(ctx.clearNow); } catch {}
-      if (await clearNow($, how)) await afterClear($, now, tokens);
+    if (await io.fs.exists(ctx.clearNow).catch(() => false)) {
+      const how = (await read(io, ctx.clearNow)).trim() || 'command';
+      try { await io.fs.remove(ctx.clearNow); } catch {}
+      if (await clearNow(io, how)) await afterClear(io, now, tokens);
       return;
     }
 
     const cl = decideClear({ now, paused, tokens, status, waitingFor: s.waitingFor, idleSince: s.idleSince, outstanding: s.outstanding, clearMark: s.clearMark, owed: s.owed, cfg: ctx.cfg });
     if (cl.clear) {
-      await log($, `auto clear: ctx=${tokens} idle=${Math.round((now - s.idleSince) / 1000)}s`);
-      if ((await clearNow($, 'command')) || (await clearNow($, 'load'))) await afterClear($, now, tokens);
+      await log(io, `auto clear: ctx=${tokens} idle=${Math.round((now - s.idleSince) / 1000)}s`);
+      if ((await clearNow(io, 'command')) || (await clearNow(io, 'load'))) await afterClear(io, now, tokens);
       return;
     }
 
@@ -177,10 +177,10 @@ export function createScheduler(opts = {}) {
     if (lim && !lim.resetsAt) s.limitedSince ??= now;
     else s.limitedSince = undefined;
     const d = decideSubmit({ now, paused, todoText, status, waitingFor: s.waitingFor, outstanding: s.outstanding, rateLimits: u?.rateLimits, lastDone: s.lastDone, owed: s.owed, limitedSince: s.limitedSince, cfg: ctx.cfg });
-    if (d.drop) { s.outstanding = null; await log($, 'submitted prompt never turned busy: dropped, may submit again (owed kept)'); }
+    if (d.drop) { s.outstanding = null; await log(io, 'submitted prompt never turned busy: dropped, may submit again (owed kept)'); }
     const rl = (u?.rateLimits ?? []).map((r) => `${r.kind}=${r.percentUsed}%`).join(',');
     if (d.why !== s.lastWhy || s.ticks % 120 === 0 || d.submit)
-      await log($, `tick ${s.ticks} status=${status} items=${d.items} ctx=${tokens ?? '-'} rl=${rl || '-'} owed=${JSON.stringify(s.owed)} clear=${cl.why} -> ${d.why}`);
+      await log(io, `tick ${s.ticks} status=${status} items=${d.items} ctx=${tokens ?? '-'} rl=${rl || '-'} owed=${JSON.stringify(s.owed)} clear=${cl.why} -> ${d.why}`);
     s.lastWhy = d.why;
     if (!d.submit) return;
     s.outstanding = { at: now, snap: d.snap, sawBusy: false, resume: d.resume, boot: d.boot };
@@ -188,24 +188,24 @@ export function createScheduler(opts = {}) {
     const body = d.resume ? RESUME_PROMPT(ctx.todo) : (ctx.prompt || DEFAULT_PROMPT(ctx.todo));
     const text = d.boot && ctx.boot ? `${ctx.boot}\n\n${body}` : body;
     try {
-      const r = await $.prompt.submit({ text });
-      await log($, `submit resolved: ${JSON.stringify(r).slice(0, 160)}`);
+      const r = await io.prompt.submit({ text });
+      await log(io, `submit resolved: ${JSON.stringify(r).slice(0, 160)}`);
     } catch (e) {
       s.outstanding = null; // owed 留着，下一圈再交
-      await log($, `submit rejected: ${msg(e)}`);
+      await log(io, `submit rejected: ${msg(e)}`);
     }
   }
 
-  async function onStart($, surface) {
-    if (s.ctx === undefined) await reload($);
-    s.idleSince ??= await $.clock.now();
+  async function onStart(io, surface) {
+    if (s.ctx === undefined) await reload(io);
+    s.idleSince ??= await io.clock.now();
     // 没登记的会话（包括维护者自己开的）不交、不清，只每分钟看一次登记档
-    if (s.ctx) await log($, `session.start mod=${MOD_VERSION} surface=${surface} job=${s.ctx.job} sid=${await $.session.id().catch(() => '?')}`);
+    if (s.ctx) await log(io, `session.start mod=${MOD_VERSION} surface=${surface} job=${s.ctx.job} sid=${await io.session.id().catch(() => '?')}`);
   }
 
-  async function onState($, status, waitingFor) {
+  async function onState(io, status, waitingFor) {
     // 忙闲一律记（晚登记的 job 也要知道闲了多久）；没登记的不写记录
-    const now = await $.clock.now();
+    const now = await io.clock.now();
     if (status === 'idle' && s.state !== 'idle') s.idleSince = now;
     if (status !== 'idle') s.idleSince = undefined;
     if (status === 'busy' && s.state !== 'busy') s.busySince = now;
@@ -215,8 +215,8 @@ export function createScheduler(opts = {}) {
     s.state = status;
     s.waitingFor = waitingFor;
     if (status === 'busy' && s.outstanding) s.outstanding.sawBusy = true;
-    if (s.ctx) await log($, `session.state ${status}${waitingFor ? ' ' + waitingFor : ''}`);
+    if (s.ctx) await log(io, `session.state ${status}${waitingFor ? ' ' + waitingFor : ''}`);
   }
 
-  return { s, tick, onStart, onState, error: ($, e) => log($, `tick error ${msg(e)}`), flush: () => logChain };
+  return { s, tick, onStart, onState, error: (io, e) => log(io, `tick error ${msg(e)}`), flush: () => logChain };
 }
