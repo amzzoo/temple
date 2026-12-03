@@ -1,7 +1,8 @@
 // 寺院地图（shared/world.js，#73）：院落数改了，地图照样完整
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWorld, COURTS, COURT, AVENUE } from '../shared/world.js';
+import { buildWorld, COURTS, COURT, AVENUE, STUPA_BAND } from '../shared/world.js';
+import { walkable, clearPath } from '../shared/room.js';
 import { WORLD } from '../shared/rules.js';
 
 const bounds = (poly) => { const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; };
@@ -72,4 +73,20 @@ test('院落的尺寸照 #73 的草图：24 × 26，讲堂 8 宽；大道宽 16'
   assert.equal(r.z1 - r.z0, COURT.d);
   assert.equal(AVENUE * 2, 16);
   assert.ok(WORLD.zones.assembly.x1 - WORLD.zones.assembly.x0 >= 50, '说法场够大');
+});
+
+test('绕塔（#360 实景反馈）：佛塔西边的地面往外扩，能走的地方 10 米宽；石栏挡住扩出来那块的角；东边台阶前有绕塔的柱子', () => {
+  for (const courts of [0, 1, 2, 3, 4, 7, 9, 12]) {
+    const w = buildWorld({ courts }), s = bounds(w.blocks.stupa), cz = (s.z0 + s.z1) / 2, rail = bounds(w.blocks.railW);
+    let edge = s.x0; while (walkable(edge - 0.05, cz, w) || edge === s.x0) edge -= 0.05;
+    assert.ok(s.x0 - edge >= 9.9, `${courts} 座：佛塔西边能走 ${(s.x0 - edge).toFixed(2)} 米`);
+    assert.ok(Math.abs(bounds(w.walk).x0 + COURT.x0 + COURT.w + 6 + STUPA_BAND) < 1e-9, `${courts} 座：西边界`);
+    assert.ok(rail.x0 <= bounds(w.walk).x0, `${courts} 座：石栏延长到新的西边`);
+    assert.equal(walkable(-60, rail.z0 - 1, w), false, `${courts} 座：石栏以北没有扩`);
+    assert.equal(clearPath({ x: -58.5, z: rail.z1 + 0.6 }, { x: -57.5, z: rail.z0 - 0.6 }, w), false, `${courts} 座：扩出来那块和北边之间的角走不过去`);
+    const p = bounds(w.blocks.circuitpost), px = (p.x0 + p.x1) / 2, pz = (p.z0 + p.z1) / 2;
+    assert.ok(px > s.x1 && Math.abs(pz - cz) < 1e-9, `${courts} 座：柱子在佛塔东边、正对着台阶`);
+    const r = Math.hypot(6, 6) + 1.2;
+    assert.ok(Math.abs(px - (-48 + r + 1.5)) < 1e-9 && walkable(-48 + r, cz, w), `${courts} 座：柱子离绕塔的圈 1.5 米，圈上的起点能站`);
+  }
 });
