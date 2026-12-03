@@ -11,6 +11,7 @@
 | `mod/hooks/scheduler.mjs` | 状态和每 5 秒那一圈（#547 从 register.ts 搬出来，测试用假的 `$` 直接跑）：只管 `~/.claude/sched/config.json` 里登记的、`CLAUDE_JOB_DIR` 自己的那个 job，其他会话什么都不做；`MOD_VERSION` 是版本标记 |
 | `mod/hooks/decide.mjs` | 交不交提示（`decideSubmit`）、清不清上下文（`decideClear`）的纯函数，`test/sched.test.js` 测试 |
 | `install.mjs` | 登记：`--add <job ID> <待办档> [交接档]`、`--boot <job ID> <开机提示|off>`（清空以后交一次）、`--remove`、`--status`。会话开着时登记也行，Mod 每分钟重读一次登记档。**已经登记在叫醒 hook 的 job 会被拒绝**；反过来，`scripts/wake/install.mjs --add` 也拒绝已登记在这里的 job |
+| `revive.mjs` | 登记在这里的 job 被收回（没固定、闲满 60 分钟）时叫回来（#547 Fable 7379620913）。不在 `claude agents --json`（不带 `--all`）里、待办有能做的行、没暂停，先等 2 分钟宽限（刚 stop 就 resume 会开副本），动手前再查一次，再从 `state.json` 的 `cwd` 用**完整 sessionId、不带参数** `claude --resume <sessionId> --bg "<开机提示>"`（存着的参数带 `--plugin-dir`，Mod 一起回来）。叫了还不在就退避 5、10 分钟再叫，连着 3 次失败就停手、记一行，看到它回来才重新算。记录 `state/<job>/revive.log`。`--once` 看一次，`--every <秒>` 一直看：由一个会在线的会话（主开发 37d64872）放在背景跑，写进它交接档的开机步骤。维护者固定以后留着当后备 |
 | `collector.ps1` | 不依赖会话的收集器：每 10 秒跑一次 `watch-github.ps1 -Once`，失败或 GraphQL 额度用完就退避；在 StateDir 放 `stop` 档就停。第 3 阶段才用，现在各窗口照用自己的监看。要用 `Start-Process` 起：A4(b) 实测，这样起的不随会话结束 |
 
 ## 载入
@@ -30,7 +31,7 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 - 只写 `settings.local.json` 不装，是**载不进来**的（A4(d) 第一次）：要用上面两条命令。它们还会改用户级的 `~/.claude/plugins/known_marketplaces.json`、`installed_plugins.json`，并在 `~/.claude/plugins/cache/jingshan-sched/` 放一份复制。
 - **载入的是 cache 里那份复制，不是仓库**：改了 `mod/` 以后要把 `mod/.claude-plugin/plugin.json` 的 version 加 1，再 `claude plugin update wake-sched@jingshan-sched --scope local`，然后重开会话才会生效。
 - 退回：`claude plugin uninstall wake-sched@jingshan-sched --scope local`、`claude plugin marketplace remove jingshan-sched`，再 stop、resume，Mod 就不载了（实测）。
-- 起动目录是主 checkout（`C:\temple\jingshan`）的 job **不要用这个办法**：装在那里，从主 checkout 起动的每个会话（维护者自己的、前端、总经理）都会载入，等于常驻设定，要维护者本人同意（Fable 7359848689）。改用下面的 B。
+- 起动目录是主 checkout（`C:\temple\jingshan`）的 job **不要用这个办法**：装在那里，从主 checkout 起动的每个会话（维护者自己的、前端、总经理）都会载入，等于常驻设定，要维护者本人同意（Fable 7359848689）。改用下面的 B。**用户级（`--scope user`）范围更大**：维护者自己开的会话也会载入，一样是常驻设定，没有维护者本人一句话谁都不装，转达的不算（#519 7379620084）。
 
 **已经在跑的 job，起动目录是主 checkout（办法 B，第 2 阶段 Fable 用的，2026-12-02 实测）**：接受开出副本。
 1. 把 `origin/main` 的 `scripts/sched/mod` 复制到固定的地方：`git archive -o mod.tar origin/main scripts/sched/mod`，解开后放到 `~/.claude/sched/mod-<main 短号>/`，再跑 `claude plugin validate`。不要指向主 checkout 或工作树：那边会切分支，Mod 会跟着变或不见。`--plugin-dir` 读的是这个文件夹本身，不是 cache。
