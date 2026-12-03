@@ -37,7 +37,9 @@ test('失败：结束码照传，印 FAIL 和「✖ failing tests」那一段，
   const r = runQuiet(`for (let i = 0; i < 300; i++) console.log('noise ' + i);
 console.log('ℹ tests 2'); console.log('ℹ pass 1'); console.log('ℹ fail 1');
 console.log(''); console.log('✖ failing tests:'); console.log(''); console.log('test at test/a.test.js:3:1');
-console.log('✖ 灯台满了要拒绝 (2ms)'); console.error('  AssertionError: 1 !== 2'); process.exitCode = 7;`);
+console.log('✖ 灯台满了要拒绝 (2ms)'); console.log('  AssertionError: 1 !== 2'); process.exitCode = 7;`);
+  // AssertionError 印在 stdout，跟真的 node --test 一样。印到 stderr 的话，两条管道谁先到不一定：Windows 上 stderr 先到，
+  // 落在「✖ failing tests」那一段前面，摘要里就没有它（2026-12-03 本机连续 5 次失败，CI 的 Linux 上是过的）
   assert.strictEqual(r.status, 7);
   assert.match(r.lines[0], /^FAIL（结束码 7） t · tests 2 pass 1 fail 1/);
   assert.ok(r.stdout.includes('✖ 灯台满了要拒绝'));
