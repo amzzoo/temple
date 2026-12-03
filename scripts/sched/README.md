@@ -93,6 +93,8 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 
 ## 踩过的坑
 
+- **环境变量 `CLAUDE_CODE_PLUGIN_DIRS` 载入的 Mod，resume 以后就没有了**（2026-12-03 一次性 job，#547 7379558347）：起 job 时设这个变量，Mod 会载入，没登记时只写一行 `unregistered: …`；可是变量不存进 `respawnFlags`、`providerEnv`，stop 以后不带参数 resume（或被收回再叫回来），job ID 还是原来的，Mod 却没了。不能拿它代替 `--plugin-dir`。
+- **`--resume` 要给完整的 sessionId**：只给 8 位的 job ID（例如 `df981deb`）会开出副本（新的 job ID），CLI 会印 `started a copy of that conversation as …`。完整的 sessionId 在 `state.json` 的 `sessionId`，或 `claude agents --json`。
 0. **`$` 不能传给 import 进来的函数**（2026-12-03，547 版换上 8f2d7f4f 以后 `mod.log` 一行都没有）：`claude plugin validate` 报 `$ itself is passed as an argument`，引擎拒绝载入整个 Mod。同一个档里的函数它追得到（旧版 `log($, …)` 可以）。所以 `register.ts` 组一个 `io`，每个方法直接写 `$.名词.方法(...)`，`scheduler.mjs` 只收 `io`。`$.env.get` 也只收字面的名字。`test/sched.test.js` 有静态检查。
 1. 在 Git Bash 下跑 `claude --resume … --bg "/clear"`，MSYS 会把 `/clear` 改写成 `C:/Program Files/Git/clear`，当成普通提示送进去。要从 PowerShell 跑，或者加 `MSYS_NO_PATHCONV=1`。
 2. `claude stop` 刚返回就马上 `--resume`，会回「还在跑」，另开一份副本。resume 之前要等不带 `--all` 的 `claude agents --json` 里没有那个 job 了，才算停好（带 `--all` 时 state 一直是 done，看不出停没停；#444 A4 2026-12-02 实测）。
