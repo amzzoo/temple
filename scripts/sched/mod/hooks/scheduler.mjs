@@ -5,7 +5,7 @@
 // - 欠的一次（owed）写在 state/<job>/owed.json（#547 B）：开机读回来；交了要真的跑过一轮（busy → idle）才删，交失败、没消费就留着。
 // - 清空照 decide.mjs 的 decideClear（维护者 2026-12-03：15 万 + 真的闲满 60 秒，不看待办、不看交接档）。
 // - 清空以后（#547 E）：登记了 boot 就欠一次开机提示，但待办有能做的事才交，没有就不调用模型。
-import { decideSubmit, decideClear, limitedBy, nextDone, owedAfterTurn } from './decide.mjs';
+import { decideSubmit, decideClear, limitedBy, nextDone, owedAfterTurn, settledSince } from './decide.mjs';
 
 export const DEFAULT_PROMPT = (todo) =>
   `待办档 ${todo} 里有现在就能做的事。照 CLAUDE.md 处理第一件（空行、# 注解、等： 开头的不算），做完删掉那一行，接着做下一件；在等别人的改成「等：」开头。`;
@@ -36,14 +36,14 @@ export async function loadCtx($) {
   if (!c?.todo) return { why: 'not-registered' };
   const st = `${base}/sched/state/${job}`;
   return { ctx: { job, todo: c.todo, handoff: c.handoff, prompt: c.prompt, boot: c.boot, cfg: c.cfg,
-    pause: `${base}/wake/state/${job}/pause`, log: `${st}/mod.log`, clearNow: `${st}/clear-now`, owedFile: `${st}/owed.json` } };
+    stateFile: `${fwd(jobDir)}/state.json`, pause: `${base}/wake/state/${job}/pause`, log: `${st}/mod.log`, clearNow: `${st}/clear-now`, owedFile: `${st}/owed.json` } };
 }
 
 export function createScheduler(opts = {}) {
   const inst = opts.inst ?? Math.random().toString(36).slice(2, 8);
   const s = {
     ctx: undefined, state: 'idle', waitingFor: undefined, idleSince: undefined, ticks: 0, lastWhy: '',
-    outstanding: null, lastDone: null, owed: null, limitedSince: undefined, lastStatus: 'idle', clearMark: null,
+    outstanding: null, lastDone: null, owed: null, limitedSince: undefined, lastStatus: 'idle', clearMark: null, busySince: undefined,
   };
   let logChain = Promise.resolve();
 
@@ -62,7 +62,9 @@ export function createScheduler(opts = {}) {
   }
 
   const read = async ($, p) => { try { return await $.fs.read(p); } catch { return ''; } };
-  const norm = (o) => (o && (o.resume || o.boot) ? { ...(o.resume ? { resume: { due: o.resume.due } } : {}), ...(o.boot ? { boot: true } : {}) } : null);
+  const norm = (o) => (o && (o.resume || o.boot)
+    ? { ...(o.resume ? { resume: { due: o.resume.due, ...(o.resume.turnAt != null ? { turnAt: o.resume.turnAt } : {}) } } : {}), ...(o.boot ? { boot: true } : {}) }
+    : null);
 
   async function readOwed($) {
     try { return norm(JSON.parse(await $.fs.read(s.ctx.owedFile))); } catch { return null; }
@@ -143,7 +145,17 @@ export function createScheduler(opts = {}) {
     // 一轮结束（不管是不是 Mod 交的）：额度用完了就欠一次「恢复后接着做」（Fable 7359158443 第 3 项）
     if (turnEnded) {
       const o = owedAfterTurn(u?.rateLimits, now, ctx.cfg);
-      if (o) { s.owed = { ...s.owed, resume: o }; await saveOwed($); await log($, `turn ended at quota limit: owe one resume at ${new Date(o.due).toISOString()}`); }
+      if (o) { s.owed = { ...s.owed, resume: { ...o, turnAt: s.busySince ?? now } }; await saveOwed($); await log($, `turn ended at quota limit: owe one resume at ${new Date(o.due).toISOString()}`); }
+    }
+
+    // 欠着 resume、那一轮其实已经照约定收尾（state.json 是 done）：删掉，不交、也不挡清空（#549 Fable H）
+    if (s.owed?.resume && !s.outstanding?.resume && ctx.stateFile) {
+      const st = await read($, ctx.stateFile);
+      if (settledSince(st, s.owed.resume.turnAt ?? 0)) {
+        delete s.owed.resume;
+        await saveOwed($);
+        await log($, 'resume skipped: last turn settled (state.json done)');
+      }
     }
 
     // 人工要求清（实测用）：state 目录放 clear-now，内容 command（默认）或 load
@@ -154,7 +166,7 @@ export function createScheduler(opts = {}) {
       return;
     }
 
-    const cl = decideClear({ now, paused, tokens, status, waitingFor: s.waitingFor, idleSince: s.idleSince, outstanding: s.outstanding, clearMark: s.clearMark, cfg: ctx.cfg });
+    const cl = decideClear({ now, paused, tokens, status, waitingFor: s.waitingFor, idleSince: s.idleSince, outstanding: s.outstanding, clearMark: s.clearMark, owed: s.owed, cfg: ctx.cfg });
     if (cl.clear) {
       await log($, `auto clear: ctx=${tokens} idle=${Math.round((now - s.idleSince) / 1000)}s`);
       if ((await clearNow($, 'command')) || (await clearNow($, 'load'))) await afterClear($, now, tokens);
@@ -193,8 +205,13 @@ export function createScheduler(opts = {}) {
 
   async function onState($, status, waitingFor) {
     // 忙闲一律记（晚登记的 job 也要知道闲了多久）；没登记的不写记录
-    if (status === 'idle' && s.state !== 'idle') s.idleSince = await $.clock.now();
+    const now = await $.clock.now();
+    if (status === 'idle' && s.state !== 'idle') s.idleSince = now;
     if (status !== 'idle') s.idleSince = undefined;
+    if (status === 'busy' && s.state !== 'busy') s.busySince = now;
+    // 清过以后跑过一轮：事件里就记，不靠 5 秒一圈的轮询（短的一轮会漏掉）；清空命令自己引起的 busy 不到 0.1 秒，2 秒以内的不算
+    if (s.clearMark && status === 'busy' && now - s.clearMark.at >= 2000) s.clearMark.sawBusy = true;
+    if (s.clearMark && status === 'idle' && s.clearMark.sawBusy) s.clearMark.turned = true;
     s.state = status;
     s.waitingFor = waitingFor;
     if (status === 'busy' && s.outstanding) s.outstanding.sawBusy = true;

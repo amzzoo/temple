@@ -74,12 +74,23 @@ export function decideSubmit({ now, paused, todoText, status, waitingFor, outsta
   return { submit: true, why, drop, resume: due, boot, items: items.length, snap };
 }
 
+// 欠着 resume 时看 job 的 state.json（只读，维护者 2026-12-02 18:55 准了只读）：那一轮开始以后 state 已经是 done，
+// 就是那一轮照约定写了 result: 才结束（只是额度刚好到 100%），不用再交「接着做」（#549 Fable H）。读不到、读不懂都回 false（照旧欠着）
+export function settledSince(stateText, sinceMs) {
+  try {
+    const s = JSON.parse(stateText);
+    const at = Date.parse(s?.updatedAt);
+    return s?.state === 'done' && Number.isFinite(at) && at >= sinceMs;
+  } catch { return false; }
+}
+
 // 回 { clear, why }（维护者 2026-12-03 10:43 / 11:04，#547）：
 //   没暂停、上下文 ≥ 15 万、真的闲着（idle，不在等审批）、闲满 60 秒、没有已交未消费的提示，就清。
 //   **不看待办、不看交接档的修改时间**：每一轮结束时进度已经写进 Issue 或交接档（CLAUDE.md 现有规则），Mod 不检查、不为它叫醒模型。
 // clearMark：上次清空时 { tokens, turned }。清空以后 usage 还会报旧的数字，要等跑过一轮（busy → idle，turned）、
 //   数字也重新量过（和清空时不一样）才能再清；不拿时间往后推。
-export function decideClear({ now, paused, tokens, status, waitingFor, idleSince, outstanding, clearMark, cfg = {} }) {
+// owed.resume 欠着（一轮被额度打断、接续还没跑完）不清：那一轮做到一半，进度可能只在上下文里（#549 Fable G）
+export function decideClear({ now, paused, tokens, status, waitingFor, idleSince, outstanding, clearMark, owed, cfg = {} }) {
   const c = { ...DEFAULTS, ...cfg };
   const no = (why) => ({ clear: false, why });
   if (paused) return no('pause');
@@ -87,6 +98,7 @@ export function decideClear({ now, paused, tokens, status, waitingFor, idleSince
   if (status !== 'idle' || waitingFor) return no(waitingFor ? `session-${status}(${waitingFor})` : `session-${status || 'unknown'}`);
   if (idleSince == null || now - idleSince < c.clearIdleMs) return no('not-idle-long-enough');
   if (outstanding) return no('outstanding');
+  if (owed?.resume) return no('owed-resume');
   if (clearMark && (!clearMark.turned || tokens === clearMark.tokens)) return no('cleared-awaiting-turn');
   return { clear: true, why: 'clear' };
 }

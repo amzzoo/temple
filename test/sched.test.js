@@ -361,3 +361,78 @@ test('#547 旧 hook 的 --clear 停用：开启报错、指向 Mod；off 照样�
     assert.ok(!JSON.parse(fs.readFileSync(cfgFile, 'utf8')).jobs.aaaaaaaa.clear);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+// 一轮结束时额度 100%（一小时后恢复）：模拟那一轮 busy → idle
+async function quotaTurn(sch, f) {
+  f.env.rateLimits = [{ kind: 'five_hour', percentUsed: 100, resetsAt: new Date(f.env.t + 3_600_000).toISOString() }];
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 1);
+  f.env.status = 'idle'; await sch.onState(f.$, 'idle'); await ticks(sch, f, 1);
+}
+
+test('#549 G：被额度打断、欠着接续时不清；接续真的跑完以后再闲 60 秒才清', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register(); f.todo('');
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  f.env.tokens = 200_000;
+  await quotaTurn(sch, f);
+  assert.ok(sch.s.owed?.resume, '欠一次接续');
+  await ticks(sch, f, 13); // 闲 65 秒，state.json 读不到：照旧欠着
+  assert.strictEqual(f.clears.length, 0, '欠着接续：不清');
+  f.env.t = sch.s.owed.resume.due; f.env.rateLimits = [];
+  await ticks(sch, f, 1);
+  assert.strictEqual(f.submits.length, 1); assert.match(f.submits[0], /^额度恢复了/);
+  assert.strictEqual(f.clears.length, 0);
+  await runTurn(sch, f);
+  assert.ok(!sch.s.owed?.resume, '接续跑完：删掉');
+  await ticks(sch, f, 13);
+  assert.deepStrictEqual(f.clears, ['command'], '跑完、再闲 60 秒：清');
+});
+
+test('#549 H：那一轮已经收尾（state.json 是 done、在那一轮开始以后）就删掉 resume、不交、不挡清；working / blocked / 读不到照旧交', async () => {
+  const STATE = '/jobs/aaaaaaaa/state.json';
+  for (const [st, settled] of [['done', true], ['working', false], ['blocked', false], [null, false], ['{坏的', false]]) {
+    const f = fakeEnv(), sch = await loadSch();
+    f.register(); f.todo('');
+    await sch.onStart(f.$, 'bg');
+    await ticks(sch, f, 1);
+    f.env.tokens = 200_000;
+    await quotaTurn(sch, f);
+    if (st === '{坏的') f.files.set(STATE, st);
+    else if (st) f.files.set(STATE, JSON.stringify({ state: st, updatedAt: new Date(f.env.t).toISOString() }));
+    await ticks(sch, f, 14);
+    const label = `state=${st}`;
+    if (settled) {
+      assert.ok(!sch.s.owed?.resume && !f.files.has(f.OWED), label + '：删掉');
+      assert.match(f.files.get(f.LOG), /resume skipped: last turn settled/);
+      assert.deepStrictEqual(f.clears, ['command'], label + '：不挡清空');
+    } else {
+      assert.ok(sch.s.owed?.resume, label + '：照旧欠着');
+      assert.strictEqual(f.clears.length, 0, label + '：不清');
+    }
+    f.env.t = Date.parse(f.env.rateLimits[0].resetsAt) + 1000; f.env.rateLimits = [];
+    await ticks(sch, f, 1);
+    assert.strictEqual(f.submits.length, settled ? 0 : 1, label + (settled ? '：不交' : '：到时交接续'));
+  }
+  // 那一轮开始以前就是 done（旧的）：不算收尾
+  const { settledSince } = await import('../scripts/sched/mod/hooks/decide.mjs');
+  assert.strictEqual(settledSince(JSON.stringify({ state: 'done', updatedAt: '2026-12-03T00:00:00Z' }), Date.parse('2026-12-03T01:00:00Z')), false);
+});
+
+test('#549 小问题：清过以后比 5 秒短的一轮也算跑过一轮（事件里记）；清空自己的 busy（2 秒内）不算', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register(); f.todo('');
+  await sch.onStart(f.$, 'bg');
+  f.env.tokens = 160_000;
+  await ticks(sch, f, 14);
+  assert.strictEqual(f.clears.length, 1);
+  f.env.t = sch.s.clearMark.at + 50; // 清空那一刻
+  await sch.onState(f.$, 'busy'); await sch.onState(f.$, 'idle'); // 清空命令自己的 busy
+  assert.ok(!sch.s.clearMark.turned, '2 秒内的不算');
+  f.env.t += 3000;
+  await sch.onState(f.$, 'busy'); f.env.t += 1000; await sch.onState(f.$, 'idle'); // 1 秒的一轮，轮询看不到
+  assert.ok(sch.s.clearMark.turned, '事件里记到了');
+  f.env.tokens = 170_000;
+  await ticks(sch, f, 13);
+  assert.strictEqual(f.clears.length, 2, '跑过一轮、数字也变了：再清');
+});
