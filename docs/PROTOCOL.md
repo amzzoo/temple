@@ -90,6 +90,7 @@
   编号最小的讲堂和说法场是主堂（`main: true`）。节目和外部链接可以带 `hall`（地点 id），不带的在主堂播；`programFor(program, place)` 取一处的节目单，各堂照同一套时刻各自排播。
   `halls{地点 id: {name, speaker, lang}}` 是门口牌匾上的字；`hallSign()` 回 `ready`，没有节目、也没有外部链接的是「筹备中」。旧页面只认主堂，会把别堂的节目当主堂的，所以要加 1。
 - 开放场地的蒲团（#511，PROTOCOL 38，维护者 2026-12-03「竹林精舍也要加上铺垫」）：地图可以写 `cushionFields`（竹林的 `meditation`：北边禅修场 96 个，面向佛像亭、中轴留走道、南边池亭不铺）。`cushionLayout(world)` 除了 `regions` 里的 hall、lectureN，也照它排，多回一项 `{ id, c, w, d, points, open: true }`，点的 `room` 是场地名（不是 AOI 区域）。占用、`taken`、起身、传送、重连、重启都和大殿的蒲团一样（`MapState.cushions`，每张图各一份）。浏览器也用这份布局，所以加 1。
+- 绕塔的地面和柱子（#360 维护者 2026-12-03 实景反馈，PROTOCOL 39；只改地图的范围，服务器的代码没改）：`WORLD.walk` 不再是长方形，石栏（`railW`）以南往西多扩 `STUPA_BAND`（6）米，西南主塔西边能走的地方从 4 米宽成 10 米宽，`railW` 跟着延长到新的西边；佛塔东边、台阶前立一根绕塔的柱子 `blocks.circuitpost`（障碍，0.8 米见方，离绕塔的圈再往外 1.5 米），前端照柱子的方向定绕塔的起点、点柱子选圈数。不是 `objects`：服务器没有这个动作，绕塔照旧是一段一段的 `move`
 - 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair / worship（还在三拜，#246）
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart / watchfull
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。

@@ -1,11 +1,11 @@
 {
-  "protocol": 38,
-  "why": "PROTOCOL 38",
+  "protocol": 39,
+  "why": "同一个还没上线的 PROTOCOL 39：绕塔柱子的占地 0.7 → 0.8 米见方（#360）",
   "files": {
-    "shared/rules.js": "0ad67e730681a0f302e4dd45d98fcb4de04d4aeabf460425cdeb79a957ca57b1",
+    "shared/rules.js": "9f94b165f5419047d463188be4aa4849128f2b35dacb6ca2341a1d7f9a90aca0",
     "shared/room.js": "9bb27430a580a8c9a53957f5b8f4d102ff0e1db060ec671582ac501849008b6e",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
-    "shared/world.js": "1cfb650b1ab73ae3bfbbcb33cfbc8c8c1e376b437d5d5c10a2319bad5071df33",
+    "shared/world.js": "5636cea7999951c58c256bd8bdb763b1240b1b41693ddc5b5f748181cda6e704",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
     "shared/lectures.js": "30bf10c8778597cbd012f8b511e265a35f8733488942530a5bc7279d285d3f08",
     "shared/cushions.js": "229b26bf228ab650095c1e96b9c097d4114978ed0bd67563d46ce2680006cbc8",
