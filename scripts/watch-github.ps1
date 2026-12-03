@@ -61,8 +61,8 @@ $MyPrefix = '【Claude Code】'
 # （#414 的 7328349731；11-25 起 113 条）。
 # 没有箭头、括号里写着「维护者」的（转达维护者的决定）当成给各窗口；自己（【Claude Code…】）发的不算。
 # 只看开头：正文里引用的别人的标头不算。
-$FrontNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|前端|各窗口|所有窗口)$'
-$ServerNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(服务器|（服务器）|\(服务器\))|主开发|各窗口|所有窗口)$'
+$FrontNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|1?前端|各窗口|所有窗口)$'
+$ServerNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(服务器|（服务器）|\(服务器\))|1?主开发|各窗口|所有窗口)$'
 $MyNames = if ($Names -eq 'server') { $ServerNames } elseif ($Names) { $Names } else { $FrontNames }
 # 固定收件人 ID（#510 维护者 2026-12-02 14:28 UTC 决定 7348625133）：【1前端】【1fable审计】【1总经理】【1所有人】【1主开发】。
 # 开头连续的标头里有任何一个 ID，就只照 ID 投（精确路由）：有自己的 ID 或【1所有人】才算；没有 ID 才走下面的旧规则（兼容兜底，不删）。
@@ -98,9 +98,27 @@ function IsToMe([string]$b) {
   return [bool]($m.Groups[1].Value -match '维护者')
 }
 
+# 待办档里「等：」开头的行点名的 PR 也报合并、关闭和评审（不报 CI、不报一般留言）：标题不是【Claude Code】开头的
+# ——第二级 PR 标题必须以「二级：」开头、别的窗口的 PR——在等它，就要在它动了的时候被叫醒（#561 19:47 合并，
+# 主开发的待办只剩「等：」，监看不报，闲了 70 分钟才被留言叫醒）。#561 = 私有仓库；front#116、temple-front#116 = 前端仓库；也认 PR 链接。
+function WaitedPrs([string[]]$lines, [string]$repo) {
+  $set = @{}
+  foreach ($l in $lines) {
+    if (-not $l -or $l.TrimStart() -notmatch '^等[：:]') { continue }
+    foreach ($m in [regex]::Matches($l, '(?<![\w/-])(?:(?:amzzoo/)?(temple-front|front|temple))?#(\d+)|github\.com/amzzoo/(temple-front|temple)/pull/(\d+)')) {
+      $r = if ($m.Groups[2].Success) { $m.Groups[1].Value } else { $m.Groups[3].Value }
+      $n = if ($m.Groups[2].Success) { $m.Groups[2].Value } else { $m.Groups[4].Value }
+      $full = if ($r -in @('front', 'temple-front')) { 'amzzoo/temple-front' } else { 'amzzoo/temple' }
+      if ($full -eq $repo) { $set[$n] = $true }
+    }
+  }
+  return $set
+}
+
 if ($SelfTest) {
   # 真实留言的开头（#510）；改 IsToMe 时这张表要全过
   $cases = @(
+    @('【窗口1 Fable → 1前端】收到', $true),
     @('【维护者最新明确决定｜美术移植，不是重新设计】2026-12-02（北京时间）：将之前…', $true),
     @('【ChatGPT → Claude Code】维护者明确要求核查 #510。', $true),
     @('【ChatGPT → 窗口1】请按 #510 核查主开发待办及关闭流程', $true),
@@ -133,6 +151,7 @@ if ($SelfTest) {
   )
   # 窗口1（服务器）那一份（-Names server）
   $serverCases = @(
+    @('【窗口1 Fable → 1主开发】#561 已合', $true),
     @('【1fable审计】【1主开发】【窗口1（前端）→ 窗口1 Fable / 窗口1（服务器）】P2 的两个 PR 都开了', $true),
     @('【ChatGPT → Claude Code】维护者明确要求核查 #510。', $true),
     @('【窗口1 Fable → 窗口1（服务器）】#76 节目单', $true),
@@ -161,6 +180,14 @@ if ($SelfTest) {
       $got = IsToMe $c[0]
       if ($got -ne $c[1]) { $bad++; Write-Output "FAIL 期望 $($c[1]) 得到 $got：$($c[0])" }
     }
+  }
+  # 「等：」行点名的 PR（WaitedPrs）：只认「等：」开头的行；#N 是私有仓库，front#N 是前端仓库
+  $wl = @('等：#561 二级 Fable 审；合了以后在 #510、front#111 告诉前端合 front#116', '#999 能做的事不算', '  等：https://github.com/amzzoo/temple-front/pull/120 CI', '等: temple#77、temple-front#5、看 issues/510#issuecomment-7391976465')
+  $wp = WaitedPrs $wl 'amzzoo/temple'
+  $wf = WaitedPrs $wl 'amzzoo/temple-front'
+  foreach ($c in @(@($wp, '561', $true), @($wp, '510', $true), @($wp, '77', $true), @($wp, '999', $false), @($wp, '116', $false), @($wp, '120', $false), @($wp, '5', $false), @($wf, '116', $true), @($wf, '111', $true), @($wf, '120', $true), @($wf, '5', $true), @($wf, '561', $false))) {
+    $all += ,$c
+    if ($c[0].ContainsKey($c[1]) -ne $c[2]) { $bad++; Write-Output "FAIL WaitedPrs 期望 $($c[2])：$($c[1])" }
   }
   Write-Output "selftest: $($all.Count - $bad)/$($all.Count) ok"
   exit $(if ($bad) { 1 } else { 0 })
@@ -239,9 +266,11 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
 
   $r = (Get-GhJson @('api', 'graphql', '-f', "query=$Query", '-F', "owner=$Owner", '-F', "name=$Name", '-f', 'label=待复核')).data.repository
   $mine = @{}
+  $waited = WaitedPrs (ReadLines $PendingFile) $repo
   foreach ($pr in $r.pullRequests.nodes) {
-    if (-not $pr.title.StartsWith($MyPrefix)) { continue }
-    $mine[[string]$pr.number] = $pr
+    $own = $pr.title.StartsWith($MyPrefix)
+    if (-not $own -and -not $waited.ContainsKey([string]$pr.number)) { continue }
+    if ($own) { $mine[[string]$pr.number] = $pr }
     # 1. Claude Code 的 PR：新的评审
     foreach ($rv in $pr.reviews.nodes) {
       if ($rv.body -and $rv.body.TrimStart().StartsWith($MyPrefix)) { continue }
@@ -250,6 +279,7 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
     }
     # 1. Claude Code 的 PR 被合并或关闭（合并后要接着做下一个、迁移叠在上面的 PR）
     if ($pr.state -ne 'OPEN') { & $add "state:$($pr.number):$($pr.state)" ($pr.state.ToLower()) $pr.url "PR #$($pr.number) $($pr.title)"; continue }
+    if (-not $own) { continue }   # 只是在等的 PR：CI 失败归作者管，不报
     # 1. Claude Code 的 PR：CI 失败（只看还开着的）
     foreach ($c in $pr.commits.nodes) {
       foreach ($x in $c.commit.statusCheckRollup.contexts.nodes) {
@@ -289,7 +319,8 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
     foreach ($cm in $inline) {
       $num = ($cm.pull_request_url -split '/')[-1]
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
-      if ((IsToMe $cm.body) -or (-not $repoNew -and $mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
+      # 在等的 PR（WaitedPrs）也报行内评论：只有行内评论的评审（Codex 那种），外壳在上面被跳过，要靠这里报（#565 Codex）
+      if ((IsToMe $cm.body) -or (-not $repoNew -and ($mine.ContainsKey($num) -or $waited.ContainsKey($num)) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
         & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
       }
     }

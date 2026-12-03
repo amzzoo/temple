@@ -25,3 +25,13 @@ test('监看默认看两个仓库；私有仓库的 seen 键不带前缀（旧 s
   assert.strictEqual((t.match(/\$repoNew -and \[DateTime\]::Parse\(\[string\]\$cm\.created_at\)/g) || []).length, 2, '留言和行内评论都按建立时间挡');
   assert.ok(!/repos\/\$Repo\//.test(t), 'REST 查询要用这一圈的 $repo，不用参数 $Repo');
 });
+
+// #561：第二级 PR 标题以「二级：」开头，不是【Claude Code】，合并了监看不报，主开发闲等 70 分钟。待办档「等：」行点名的 PR 也报（规则在 -SelfTest 里测）
+test('监看：待办档「等：」行点名的 PR 也报合并、关闭和评审（CI 只报自己的）', async () => {
+  const fs = await import('node:fs');
+  const t = fs.readFileSync(path.join(root, 'scripts', 'watch-github.ps1'), 'utf8');
+  assert.match(t, /\$waited = WaitedPrs \(ReadLines \$PendingFile\) \$repo/);
+  assert.match(t, /if \(-not \$own -and -not \$waited\.ContainsKey\(\[string\]\$pr\.number\)\) \{ continue \}/);
+  assert.match(t, /if \(-not \$own\) \{ continue \}/, '在等的别人的 PR 不报 CI 失败');
+  assert.match(t, /\(\$mine\.ContainsKey\(\$num\) -or \$waited\.ContainsKey\(\$num\)\)/, '只有行内评论的评审：在等的 PR 也要报（#565 Codex）');
+});
