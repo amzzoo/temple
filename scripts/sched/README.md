@@ -41,7 +41,7 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
    - **核对旧 job 的后台进程**：2026-12-02 Fable 那次，`claude stop c57b1269` 以后，它的监看和 12 个闹钟（一共 39 个 bash 进程）都还在跑（Fable 7360337641），和 A4 记的「晚大约 10 秒会停掉」不一样。
    - 它们的 `CLAUDE_JOB_DIR` 还指着旧 job：监看会去叫醒已经停掉的旧 job，闹钟看的也是旧 job 的状态。
    - 新 job 开机以后，按 `CLAUDE_JOB_DIR` 或命令列找出旧 job 起的进程，全部停掉，再在新 job 里重开。
-7. **pin 要维护者在 agent view 按 Ctrl+T**，AI 不能代按。固定之前，副本闲 60 分钟就会被收回，Mod 也跟着停；所以每次醒来看它还在不在，不在、又有点名时，就不带参数 resume。
+7. **pin 要维护者在 agent view 按 Ctrl+T**，AI 不能代按。旧 job 的固定不会跟过来（2026-12-02 Fable 那次维护者固定的是旧的 c57b1269，副本 8f2d7f4f 清空后闲 60 分钟就被收回，Fable 7375464283）；`--add`、`--status` 会只读 `~/.claude/jobs/pins.json`，没固定就印「未固定」。固定之前，副本闲 60 分钟就会被收回，Mod 也跟着停；所以每次醒来看它还在不在，不在、又有点名时，就不带参数 resume。
 
 **新开的 job**：`claude --bg --plugin-dir <仓库>/scripts/sched/mod -n <名字> "<开机提示>"`。参数存在 job 里，`--resume` 会带回来（实测）。
 

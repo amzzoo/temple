@@ -133,6 +133,28 @@ test('A1 两套登记互斥：登记在一边，另一边的 --add 拒绝', () =
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('#444 固定：--add、--status 只读 pins.json，没固定就提醒；读不到说不知道；pins.json 一个字都不改', () => {
+  const { d, env } = homes();
+  try {
+    const jobs = path.join(d, 'jobs'), pins = path.join(jobs, 'pins.json'), e = { ...env, CLAUDE_JOBS_HOME: jobs };
+    const todo = path.join(d, 'todo.txt'), I = path.join(ROOT, 'scripts/sched/install.mjs');
+    let r = node(e, I, '--add', 'cccccccc', todo);
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.match(r.stdout, /不知道 cccccccc 固定了没有/, '没有 pins.json：不当成固定了');
+    fs.mkdirSync(jobs, { recursive: true });
+    const before = '["c57b1269","aaaaaaaa"]\n';
+    fs.writeFileSync(pins, before);
+    r = node(e, I, '--add', 'dddddddd', todo);
+    assert.match(r.stdout, /未固定：dddddddd 闲 60 分钟后会被收回.*Ctrl\+T/);
+    r = node(e, I, '--add', 'aaaaaaaa', todo);
+    assert.doesNotMatch(r.stdout, /固定/, '固定了就不提醒');
+    r = node(e, I, '--status');
+    assert.match(r.stdout, /未固定：cccccccc/); assert.match(r.stdout, /未固定：dddddddd/);
+    assert.doesNotMatch(r.stdout, /未固定：aaaaaaaa/);
+    assert.strictEqual(fs.readFileSync(pins, 'utf8'), before, 'pins.json 没被改');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('退避加倍：同样的待办连续做完，5、10、20…分钟，最长 60 分钟；待办变了就重来', () => {
   let d = nextDone(null, 'x', T);
   assert.strictEqual(d.streak, 0);
