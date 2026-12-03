@@ -45,11 +45,13 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 7. **pin 要维护者在 agent view 按 Ctrl+T**，AI 不能代按。旧 job 的固定不会跟过来（2026-12-02 Fable 那次维护者固定的是旧的 c57b1269，副本 8f2d7f4f 清空后闲 60 分钟就被收回，Fable 7375464283）；`--add`、`--status` 会只读 `~/.claude/jobs/pins.json`，没固定就印「未固定」。固定之前，副本闲 60 分钟就会被收回，Mod 也跟着停；所以每次醒来看它还在不在，不在、又有点名时，就不带参数 resume。
 
 **换新版本（已经在跑 Mod 的 job，例如试点 `8f2d7f4f`）**：不要换 `--plugin-dir` 的路径（换路径要带参数 resume，会开出副本、丢掉 pin、换 job ID）。照原来的路径换内容：
-1. `git archive origin/main scripts/sched/mod` 解到暂存文件夹，确认 `scheduler.mjs` 的 `MOD_VERSION` 是要的版本；
-2. 清空 job 正在用的 Mod 文件夹（`state.json` 的 `respawnFlags` 里 `--plugin-dir` 那一个，只读看），把新的档放进去；
-3. 会话闲着时 `claude stop <job>`，再不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
-4. `mod.log` 出现 `registered: mod=<新版本> job=<job>`（或 `session.start mod=<新版本>`）就是新版本；旧版的这两行没有 `mod=`。
-5. 照第 6 步核对旧进程留下的后台命令。
+1. `git archive origin/main scripts/sched/mod` 解到暂存文件夹，确认 `scheduler.mjs` 的 `MOD_VERSION` 是要的版本，**再跑 `claude plugin validate <暂存文件夹>`**：「Validating hooks」那段不能有 ✘（只有 README、LICENSE、icon 那几条「plugin directory」的问题不算）。引擎拒绝载入时 `mod.log` 一行都不会写，看不出来（#549）；
+2. **先备份**：把 job 正在用的 Mod 文件夹（`state.json` 的 `respawnFlags` 里 `--plugin-dir` 那一个，只读看）整个复制一份到旁边（例如 `mod-a08e73a.bak-<日期>`）；
+3. 再把新的档放进那个文件夹（引擎自己生成的 `.claude-plugin/types/` 留着无妨）；
+4. 会话闲着时 `claude stop <job>`，再从 job 原来的起动文件夹（`state.json` 的 `cwd`）不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
+5. **1 分钟内** `mod.log` 要出现 `registered: mod=<新版本> job=<job>`（或 `session.start mod=<新版本>`）；旧版的这两行没有 `mod=`。
+6. **看不到就退回**：备份换回原来的文件夹，再 stop、不带参数 resume，确认旧版的记录又出现，然后在 #547 留言（原因、`claude plugin validate` 的结果）。2026-12-03 547 版就是少了第 5、6 步：载入器拒绝了，`mod.log` 一行都没有，也没人发现。
+7. 照「载入」B 第 6 步核对旧进程留下的后台命令。
 
 **新开的 job**：`claude --bg --plugin-dir <仓库>/scripts/sched/mod -n <名字> "<开机提示>"`。参数存在 job 里，`--resume` 会带回来（实测）。
 
@@ -91,6 +93,7 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 
 ## 踩过的坑
 
+0. **`$` 不能传给 import 进来的函数**（2026-12-03，547 版换上 8f2d7f4f 以后 `mod.log` 一行都没有）：`claude plugin validate` 报 `$ itself is passed as an argument`，引擎拒绝载入整个 Mod。同一个档里的函数它追得到（旧版 `log($, …)` 可以）。所以 `register.ts` 组一个 `io`，每个方法直接写 `$.名词.方法(...)`，`scheduler.mjs` 只收 `io`。`$.env.get` 也只收字面的名字。`test/sched.test.js` 有静态检查。
 1. 在 Git Bash 下跑 `claude --resume … --bg "/clear"`，MSYS 会把 `/clear` 改写成 `C:/Program Files/Git/clear`，当成普通提示送进去。要从 PowerShell 跑，或者加 `MSYS_NO_PATHCONV=1`。
 2. `claude stop` 刚返回就马上 `--resume`，会回「还在跑」，另开一份副本。resume 之前要等不带 `--all` 的 `claude agents --json` 里没有那个 job 了，才算停好（带 `--all` 时 state 一直是 done，看不出停没停；#444 A4 2026-12-02 实测）。
 3. **给已有的后台 job 在 resume 时加参数（例如 `--plugin-dir`），不会改那个 job，而是开出一份副本**：job ID 换新（2026-12-02 Fable 那次 sessionId 没变，新 ID 是 sessionId 的前 8 位），名字、模型、权限模式这些原来的参数也没了（模型会变成默认的）。原来的参数存在 `~/.claude/jobs/<id>/state.json` 的 `respawnFlags`；不带参数 resume 才会接着原来那个 job（#444 A4 2026-12-02 实测）。要给已有的 job 加上 Mod，看「载入」：起动目录是它自己的文件夹，就用 local 安装再不带参数 resume；起动目录是主 checkout，就用 B，带全部原来的参数开副本；**不要改** `state.json` 这类内部未公开的状态档（维护者 2026-12-02，#444 7355369177）。

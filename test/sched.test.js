@@ -251,10 +251,12 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   await sch.onStart(f.$, 'bg');
   await ticks(sch, f, 13);
   assert.strictEqual(f.submits.length, 0, '没登记不交');
+  // 第一次读登记就失败也记一行；原因没变，之后每分钟重读不再记（#552 Fable 第 4 项）
+  assert.strictEqual((f.files.get(f.LOG) || '').match(/unregistered: no-config; no submit, no clear \(job not managed yet\)/g)?.length, 1);
   f.register();
   await ticks(sch, f, 12);
   assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
-  assert.match(f.files.get(f.LOG), /registered: mod=547 job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
+  assert.match(f.files.get(f.LOG), /registered: mod=549 job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
   assert.ok(sch.s.outstanding, '交了、还没消费');
   f.files.delete(f.CFG); // --remove（这里等于登记档没了）
   await ticks(sch, f, 12);
@@ -435,4 +437,14 @@ test('#549 小问题：清过以后比 5 秒短的一轮也算跑过一轮（事
   f.env.tokens = 170_000;
   await ticks(sch, f, 13);
   assert.strictEqual(f.clears.length, 2, '跑过一轮、数字也变了：再清');
+});
+
+test('#549 引擎的规则：$ 不传出去、$.env.get 只收字面的名字；scheduler.mjs、decide.mjs 不碰 $（违反了整个 Mod 载入不了、一行记录都没有）', () => {
+  const H = path.join(ROOT, 'scripts/sched/mod/hooks');
+  const code = (f) => fs.readFileSync(path.join(H, f), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  const reg = code('register.ts').replace(/async \(\$, e, next\)/g, 'HOOK'); // hook 自己的参数列可以有 $
+  assert.doesNotMatch(reg, /[(,]\s*\$\s*[,)]/, 'register.ts 把 $ 当参数传出去了：传给 import 进来的函数，引擎会拒绝载入整个 Mod（同一个档里的函数它追得到、可以，这里一律不传，省得分不清）');
+  assert.doesNotMatch(reg, /=\s*\$\s*[;\n]|\.\.\.\$\b|return\s+\$\s*[;\n]/, 'register.ts 把 $ 存起来、展开或回传了');
+  for (const m of reg.matchAll(/\$\.env\.get\(([^)]*)\)/g)) assert.match(m[1], /^'[A-Z_]+'$/, `$.env.get 要字面的名字：${m[0]}`);
+  for (const f of ['scheduler.mjs', 'decide.mjs']) assert.doesNotMatch(code(f).replace(/\$\{/g, ''), /\$/, `${f} 用到了 $：只能用 register.ts 组的 io`);
 });
