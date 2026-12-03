@@ -12,7 +12,7 @@ import { Room, approachPoint, nearObject, walkable, findPath } from '../shared/r
 import { WORLD, GO_MS, PROTOCOL } from '../shared/rules.js';
 import { buildWorld } from '../shared/world.js';
 import { buildBamboo, BAMBOO_ID } from '../shared/bamboo.js';
-import { cushionLayout } from '../shared/cushions.js';
+import { cushionLayout, cushionAt, CUSHION_RADIUS } from '../shared/cushions.js';
 import { applyCrowd } from '../shared/crowd.js';
 import { decode } from '../shared/wire.js';
 import { Interest } from '../server/interest.js';
@@ -93,6 +93,66 @@ test('go：起身放掉蒲团（别人坐得下）、挑着的水和抱着的砖
   place(b, { x: a.x, z: a.z }); clock.t += 60_000;
   assert.equal(room.act(b.id, 'bow', { to: a.id }).reply[0]?.reason, 'target', '别的图的人：不能鞠躬');
   assert.equal(room.presentCount(), 2, '全寺人数不变');
+});
+
+// ---------- 竹林禅修场的蒲团（#511，维护者 2026-12-03） ----------
+test('竹林禅修场的蒲团：开放场地（不是 AOI 房间）、在禅修场里、面向佛像、留中轴走道、不铺满；都站得上、从到达点走得到、不碰障碍', () => {
+  assert.deepEqual(BAMBOO.regions, {}, '竹林照旧没有 AOI 房间');
+  const layout = cushionLayout(BAMBOO);
+  assert.equal(layout.length, 1);
+  const [f] = layout, A = BAMBOO.zones.assembly;
+  assert.equal(f.id, 'meditation'); assert.equal(f.open, true);
+  assert.equal(f.points.length, 96);
+  const keys = new Set();
+  for (const p of f.points) {
+    assert.equal(p.room, 'meditation');
+    assert.ok(p.x > A.x0 && p.x < A.x1 && p.z > A.z0 && p.z < A.z1, `在禅修场里 ${p.key}`);
+    assert.ok(Math.abs(p.x) >= 3 - 1e-9, '中轴留走道');
+    assert.ok(p.z <= -25, '南边到池亭那一段留空');
+    assert.ok(Math.sin(p.yaw) * (0 - p.x) + Math.cos(p.yaw) * (-48 - p.z) > 0, '面向佛像亭');
+    assert.ok(!keys.has(p.key)); keys.add(p.key);
+    assert.ok(walkable(p.x, p.z, BAMBOO));
+    const legs = findPath(BAMBOO.spawn, p, BAMBOO); assert.ok(legs, `走得到 ${p.key}`);
+    assert.ok(Math.hypot(legs.at(-1).x - p.x, legs.at(-1).z - p.z) <= 0.011, '寻路的终点就是蒲团');
+    for (const poly of Object.values(BAMBOO.blocks)) {
+      const xs = poly.map((q) => q[0]), zs = poly.map((q) => q[1]), m = CUSHION_RADIUS + 0.29;
+      assert.ok(p.x <= Math.min(...xs) - m || p.x >= Math.max(...xs) + m || p.z <= Math.min(...zs) - m || p.z >= Math.max(...zs) + m, `不碰障碍 ${p.key}`);
+    }
+  }
+  assert.equal(new Set(f.points.map((p) => p.yaw.toFixed(6))).size, 1, '朝向一样');
+  const area = (A.x1 - A.x0) * (A.z1 - A.z0), used = (f.w + 2) * (f.d + 2);
+  assert.ok(used < area * 0.5, `不铺满禅修场（用了 ${used.toFixed(0)} / ${area.toFixed(0)} 平方米）`);
+  assert.equal(cushionAt(BAMBOO, f.points[0].x, f.points[0].z), f.points[0]);
+  assert.equal(cushionAt(WORLD, f.points[0].x, f.points[0].z), null, '那烂陀寺查不到竹林的蒲团');
+});
+
+test('竹林禅修场的蒲团：坐下就占着、别人回 taken、起身和传送走都放掉；重启照原样重建；那烂陀寺的蒲团不受影响', () => {
+  const { room, clock, join, place } = setup();
+  const [c1, c2] = cushionLayout(BAMBOO)[0].points;
+  const a = join('ba'), b = join('bb'), n = join('bn');
+  for (const p of [a, b]) { place(p, atGate()); assert.equal(room.go(p.id, 'bamboo').from, 'nalanda'); assert.equal(p.map, 'bamboo'); }
+  place(a, c1); place(b, c1);
+  assert.deepEqual(room.setState(a.id, { sitting: true }).reply, [{ t: 'ok', a: 'state', sitting: true }]);
+  assert.equal(room.maps.bamboo.cushions.get(c1.key), a.id); assert.equal(a.cushion, c1.key);
+  assert.equal(room.setState(b.id, { sitting: true }).reply[0].reason, 'taken', '一个蒲团一个人');
+  place(b, c2);
+  assert.deepEqual(room.setState(b.id, { sitting: true }).reply, [{ t: 'ok', a: 'state', sitting: true }], '别的蒲团坐得下');
+  assert.equal(room.maps.nalanda.cushions.size, 0, '那烂陀寺的蒲团没被占');
+  const h = cushionLayout(WORLD).find((r) => r.id === 'hall').points[0];
+  place(n, h); room.setState(n.id, { sitting: true });
+  assert.equal(room.maps.nalanda.cushions.get(h.key), n.id);
+  // 重启：照谁坐在哪个蒲团重建（两张图各自的）
+  const saved = JSON.parse(JSON.stringify(room.toJSON()));
+  const r2 = new Room({ now: () => clock.t, maps: { nalanda: WORLD, bamboo: BAMBOO } });
+  r2.restore(saved);
+  assert.equal(r2.maps.bamboo.cushions.get(c1.key), a.id); assert.equal(r2.maps.bamboo.cushions.get(c2.key), b.id);
+  assert.equal(r2.maps.nalanda.cushions.get(h.key), n.id);
+  // 起身放掉；传送走也放掉
+  room.setState(b.id, { sitting: false });
+  assert.equal(room.maps.bamboo.cushions.has(c2.key), false);
+  place(a, atGate(BAMBOO)); clock.t += GO_MS + 1;
+  assert.equal(room.go(a.id, 'nalanda').from, 'bamboo');
+  assert.equal(a.cushion, null); assert.equal(room.maps.bamboo.cushions.size, 0, '传送走就放掉');
 });
 
 test('没有菜园、落叶、工地的地图：不建那些状态，快照、存档都不带；那里做菜园、扫地、搬砖如实拒绝', () => {

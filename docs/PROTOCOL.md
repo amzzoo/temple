@@ -89,6 +89,7 @@
 - 分堂（#76 P2，PROTOCOL 37；不是 WebSocket 消息，是 `/lectures.json` 的格式和 `shared/lectures.js` 的地点）：`lecturePlaces()` 回每间讲堂（lecture1–lecture4）加上露天说法场 `dais`；
   编号最小的讲堂和说法场是主堂（`main: true`）。节目和外部链接可以带 `hall`（地点 id），不带的在主堂播；`programFor(program, place)` 取一处的节目单，各堂照同一套时刻各自排播。
   `halls{地点 id: {name, speaker, lang}}` 是门口牌匾上的字；`hallSign()` 回 `ready`，没有节目、也没有外部链接的是「筹备中」。旧页面只认主堂，会把别堂的节目当主堂的，所以要加 1。
+- 开放场地的蒲团（#511，PROTOCOL 38，维护者 2026-12-03「竹林精舍也要加上铺垫」）：地图可以写 `cushionFields`（竹林的 `meditation`：北边禅修场 96 个，面向佛像亭、中轴留走道、南边池亭不铺）。`cushionLayout(world)` 除了 `regions` 里的 hall、lectureN，也照它排，多回一项 `{ id, c, w, d, points, open: true }`，点的 `room` 是场地名（不是 AOI 区域）。占用、`taken`、起身、传送、重连、重启都和大殿的蒲团一样（`MapState.cushions`，每张图各一份）。浏览器也用这份布局，所以加 1。
 - 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair / worship（还在三拜，#246）
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart / watchfull
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。
