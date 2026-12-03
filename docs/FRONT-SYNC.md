@@ -8,6 +8,13 @@
 
 启用前确认公开 main 审核保护、素材许可、私有测试和部署凭据隔离；私有仓库设置 FRONT_SYNC_ENABLED=true 及仅私有仓库 Contents/Pull requests write 的 FRONT_SYNC_TOKEN。使用 GitHub-hosted 临时 runner，每小时一次或手动运行；如果 hosted 额度不可用，保持关闭并选择已授权隔离执行环境，不新增费用。公开仓库不存私有凭据。正常自动合并仍取决于仓库规则及批准配置；当前未启用工作流或完成真实端到端同步。
 
+## 私有仓库的测试拷贝（公开 → 私有）
+
+同步只搬 `public/` 和 `shared/`，不搬 `test/`。私有仓库有几份前端测试的拷贝（例如 `test/monk-lod.test.js`、`test/monk-vat.test.js`）。前端 PR 改了这些测试测的行为时，同步 PR 的私有 CI 就会红（#358、#492、#571）。处理办法：
+1. 前端 PR 合并前，先查私有仓库有没有同名的测试：`git -C <私有> ls-files test/ | grep <名字>`。
+2. 有的话，先比对私有拷贝和前端改之前的版本（忽略行尾）。逐字相同，就把前端的新版放进同步 PR 的分支（`front-sync`），在私有仓库跑过 `npm run -s test:q` 再推，不用另开 PR。不相同，说明私有那份有自己的断言，要逐条合并，不能整份覆盖。
+3. 私有拷贝要能在新旧两版前端上都通过的，照 #358 的做法写成两版都成立的断言。
+
 ## 私有 → 公开（`shared-sync`）
 
 私有 main 的 `shared/` 一改，`scripts/front-sync.sh push` 就在 temple-front 开（或更新）分支 `shared-sync` 的 PR。审计（窗口1 Fable）核三件事：只动 `shared/`；每个档和私有那个提交（`Private-Sync:`）的 blob 一样；分支不落后公开 main。都对了才在公开侧合并。
