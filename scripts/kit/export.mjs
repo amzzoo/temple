@@ -25,6 +25,7 @@ export const FILES = [
   'scripts/sched/mod/hooks/decide.mjs',
   'scripts/sched/mod/hooks/hooks.json',
   'scripts/sched/mod/hooks/register.ts',
+  'scripts/sched/mod/hooks/scheduler.mjs',
   'scripts/sched/mod/tsconfig.json',
   'scripts/wake/README.md',
   'scripts/wake/auto-clear.mjs',

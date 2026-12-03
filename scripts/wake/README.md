@@ -30,7 +30,7 @@ node scripts/wake/install.mjs --uninstall                       # 撤：从 sett
 
 共用：`todo.mjs`（哪些行算待办、读额度恢复时间、照 job 状态判断能不能叫）、`resolve.mjs`（job ID → 登记的待办档）。测试在 `test/wake.test.js`。
 
-**开自动清**：`node scripts/wake/install.mjs --clear <job ID> <交接档> [门槛，千 token]`；关：`--clear <job ID> off`。开了以后：
+**自动清改由 Mod 调度做（#547，维护者 2026-12-03）**：`--clear <job ID> <交接档>` 停用了，会报错、指到 `scripts/sched/install.mjs --add`；只剩 `--clear <job ID> off` 关掉旧的登记。`auto-clear.mjs`、`boot.mjs` 留着当记录和回退参考，登记里没有 `clear` 就什么都不做。以下是停用前的行为：开了以后：
 - 闲下来之前先更新交接档（手上的事、做到哪、下一步、后台命令怎么重开）；交接档旧就不清，宁可不清也不丢状态。
 - `claude stop` 会停掉会话里的后台命令（监看、闹钟），接续那一轮照交接档重开。
 - 为什么用 job 原来的 session id：job 的 state.json 记的一直是最初那个，用它续才回到同一个 job（pin、叫醒登记都在）；用清空后的新 id 或 job 短 ID 续会另开一个 job 或复制一份。`--resume` 时加任何参数（例如 `--settings`）也会另开复制，所以 hook 只能放在平常的 settings.json。

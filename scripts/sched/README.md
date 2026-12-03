@@ -7,7 +7,8 @@
 
 | 档 | 做什么 |
 | --- | --- |
-| `mod/hooks/register.ts` | Mod 本体：每 5 秒 tick 一次；只管 `~/.claude/sched/config.json` 里登记的 job（用 `CLAUDE_JOB_DIR` 认），其他会话什么都不做 |
+| `mod/hooks/register.ts` | Mod 的入口：只接 `session.start`、`session.state` 事件，起每 5 秒一圈的计时器 |
+| `mod/hooks/scheduler.mjs` | 状态和每 5 秒那一圈（#547 从 register.ts 搬出来，测试用假的 `$` 直接跑）：只管 `~/.claude/sched/config.json` 里登记的、`CLAUDE_JOB_DIR` 自己的那个 job，其他会话什么都不做；`MOD_VERSION` 是版本标记 |
 | `mod/hooks/decide.mjs` | 交不交提示（`decideSubmit`）、清不清上下文（`decideClear`）的纯函数，`test/sched.test.js` 测试 |
 | `install.mjs` | 登记：`--add <job ID> <待办档> [交接档]`、`--boot <job ID> <开机提示|off>`（清空以后交一次）、`--remove`、`--status`。会话开着时登记也行，Mod 每分钟重读一次登记档。**已经登记在叫醒 hook 的 job 会被拒绝**；反过来，`scripts/wake/install.mjs --add` 也拒绝已登记在这里的 job |
 | `collector.ps1` | 不依赖会话的收集器：每 10 秒跑一次 `watch-github.ps1 -Once`，失败或 GraphQL 额度用完就退避；在 StateDir 放 `stop` 档就停。第 3 阶段才用，现在各窗口照用自己的监看。要用 `Start-Process` 起：A4(b) 实测，这样起的不随会话结束 |
@@ -43,6 +44,13 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
    - 新 job 开机以后，按 `CLAUDE_JOB_DIR` 或命令列找出旧 job 起的进程，全部停掉，再在新 job 里重开。
 7. **pin 要维护者在 agent view 按 Ctrl+T**，AI 不能代按。旧 job 的固定不会跟过来（2026-12-02 Fable 那次维护者固定的是旧的 c57b1269，副本 8f2d7f4f 清空后闲 60 分钟就被收回，Fable 7375464283）；`--add`、`--status` 会只读 `~/.claude/jobs/pins.json`，没固定就印「未固定」。固定之前，副本闲 60 分钟就会被收回，Mod 也跟着停；所以每次醒来看它还在不在，不在、又有点名时，就不带参数 resume。
 
+**换新版本（已经在跑 Mod 的 job，例如试点 `8f2d7f4f`）**：不要换 `--plugin-dir` 的路径（换路径要带参数 resume，会开出副本、丢掉 pin、换 job ID）。照原来的路径换内容：
+1. `git archive origin/main scripts/sched/mod` 解到暂存文件夹，确认 `scheduler.mjs` 的 `MOD_VERSION` 是要的版本；
+2. 清空 job 正在用的 Mod 文件夹（`state.json` 的 `respawnFlags` 里 `--plugin-dir` 那一个，只读看），把新的档放进去；
+3. 会话闲着时 `claude stop <job>`，再不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
+4. `mod.log` 出现 `registered: mod=<新版本> job=<job>`（或 `session.start mod=<新版本>`）就是新版本；旧版的这两行没有 `mod=`。
+5. 照第 6 步核对旧进程留下的后台命令。
+
 **新开的 job**：`claude --bg --plugin-dir <仓库>/scripts/sched/mod -n <名字> "<开机提示>"`。参数存在 job 里，`--resume` 会带回来（实测）。
 
 - 暂停：和 hook 共用 `~/.claude/wake/state/<job>/pause`，有这个档就不交、不清（人工暂停不会被复活）。
@@ -60,12 +68,15 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 - 某项额度到了 100%，还没到 `resetsAt`；没给 `resetsAt` 的，等满 30 分钟试一次（闲着不发请求，`usage` 不会更新）；
 - 上一轮做完以后，待办和那时一模一样，而且还在退避期内。连续一样就加倍：5、10、20 分钟……最长 60 分钟；待办一变就重来。
 
-**欠的一次**（`owed`，待办空着也交，交一次就清掉）：
-- `resume`：一轮结束时某项额度 ≥ 100%（那一轮可能被打断），到 `resetsAt` 以后交「额度恢复了，接着做被打断的事」；没给 `resetsAt` 就 30 分钟以后。不管那一轮是不是 Mod 交的都算。
-- `boot`：清空以后，登记里有开机提示（`--boot`）就马上交一次。
+**欠的一次**（`owed`，写在 `~/.claude/sched/state/<job>/owed.json`，#547）：开机读回来；交了要真的跑过一轮（看到 busy、又回到 idle）才删，交失败、交了 120 秒没变 busy 都留着、下一次再交。
+- `resume`：一轮结束时某项额度 ≥ 100%（那一轮可能被打断），到 `resetsAt` 以后交「额度恢复了，接着做被打断的事」；没给 `resetsAt` 就 30 分钟以后。不管那一轮是不是 Mod 交的都算。欠着的时候每一圈只读一次 job 的 `state.json`（只读，不写）：那一轮开始以后 `state` 已经是 `done`，就是那一轮照约定写了 `result:` 才结束、只是额度刚好到 100%，删掉 `resume`、记 `resume skipped: last turn settled`，不交、也不挡清空；读不到、读不懂、`working`、`blocked` 都照旧欠着（#549 Fable H）。
+- `boot`：清空以后，登记里有开机提示（`--boot`）就欠一次；**待办有能做的事才交**，开机提示放在那次提示的最前面（不受退避限制）。只剩「等：」就不交、不调用模型（#547 E）。
 
-**清上下文**：同时满足这几条才清：上下文 ≥ 15 万（CLAUDE.md「额度第一」的门槛）、闲满 10 分钟、只剩「等：」、交接档 30 分钟内更新过、30 分钟内没清过。
-清的时候先用 `$.command.run({command:'clear'})`，不行再用 `$.session.load({messages:[]})`。清完以后有 `boot` 就交一次，此外有任务才交提示。
+**清上下文**（维护者 2026-12-03 10:43 / 11:04，#547）：没暂停、上下文 ≥ 15 万（CLAUDE.md「额度第一」的门槛）、真的闲着（idle、不在等审批）满 60 秒、没有交了还没跑的提示、**没有欠着 `resume`**（一轮被额度打断，接续还没跑完：那一轮做到一半，进度可能只在上下文里，#549 Fable G），就清。**不看待办、不看交接档的修改时间**：每一轮结束之前进度已经写进 Issue 或交接档（CLAUDE.md），Mod 不检查。
+清过以后 `usage` 还会报清空前的旧数字，所以要等跑过一轮（busy → idle；在 `session.state` 事件里记，清空后 2 秒内的 busy 是清空命令自己的、不算）、数字也和清空时不一样，才会再清；不拿时间往后推。
+清的时候先用 `$.command.run({command:'clear'})`，不行再用 `$.session.load({messages:[]})`。
+
+**登记每分钟重读**（#547 A）：登记档读不到、读不懂、job 被 `--remove`，都当成没登记：不交、不清，交了还没跑的那一次丢掉，`mod.log` 记一行 `unregistered: <原因>`。
 
 **清空不会停掉后台命令**（A4(c) 2026-12-02 实测）：会话里用 `run_in_background` 跑的循环，在 `command.run({command:'clear'})` 以后照写不误（26 秒内 7 → 13 行），上下文 59,413 → 33,828，`boot` 5 秒后交了一次、只交一次。所以清空以后不用重开监看和闹钟，`boot` 可以不设。`claude stop` 会停掉后台命令，但晚大约 10 秒。
 
