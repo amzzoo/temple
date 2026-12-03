@@ -3,9 +3,9 @@
 // 只管 ~/.claude/sched/config.json 里登记的、而且是 CLAUDE_JOB_DIR 自己那一个 job。
 // - 设定每分钟重读（#547 A）：读不到、读不懂、被 --remove，都当成没登记：不交、不清，丢掉在途的提示，记一行 unregistered。
 // - 欠的一次（owed）写在 state/<job>/owed.json（#547 B）：开机读回来；交了要真的跑过一轮（busy → idle）才删，交失败、没消费就留着。
-// - 清空照 decide.mjs 的 decideClear（维护者 2026-12-03：15 万 + 真的闲满 60 秒，不看待办、不看交接档）。
+// - 清空照 decide.mjs 的 decideClear（维护者 2026-12-03：15 万；待办没事闲满 60 秒，待办有事上一轮写了 result: 就先清再交，Fable 7389813378；不看交接档）。
 // - 清空以后（#547 E）：登记了 boot 就欠一次开机提示，但待办有能做的事才交，没有就不调用模型。
-import { decideSubmit, decideClear, limitedBy, nextDone, owedAfterTurn, settledSince } from './decide.mjs';
+import { decideSubmit, decideClear, limitedBy, nextDone, owedAfterTurn, settledSince, actionable, DEFAULTS } from './decide.mjs';
 
 export const DEFAULT_PROMPT = (todo) =>
   `待办档 ${todo} 里有现在就能做的事。照 CLAUDE.md 处理第一件（空行、# 注解、等： 开头的不算），做完删掉那一行，接着做下一件；在等别人的改成「等：」开头。`;
@@ -14,7 +14,7 @@ export const RESUME_PROMPT = (todo) =>
   `额度恢复了。上一轮结束时额度已经用完，可能被打断：先看交接档和待办档 ${todo}，接着做被打断的事；没有被打断的事就照待办做，都没有就结束。`;
 
 // 版本标记：mod.log 的 registered、session.start 行带 mod=<这个>，换了复制以后看这一栏就知道载入的是哪一版（旧版没有这一栏）
-export const MOD_VERSION = '549';
+export const MOD_VERSION = '547-settled';
 export const MAX_LOG_LINES = 2000;
 export const RELOAD_TICKS = 12; // 每 12 圈（5 秒一圈 = 1 分钟）重读一次设定
 
@@ -171,9 +171,14 @@ export function createScheduler(opts = {}) {
       return;
     }
 
-    const cl = decideClear({ now, paused, tokens, status, waitingFor: s.waitingFor, idleSince: s.idleSince, outstanding: s.outstanding, clearMark: s.clearMark, owed: s.owed, cfg: ctx.cfg });
+    // 待办有事：上一轮写了 result: 收尾（state.json 是 done、这次闲下来时写的）就先清再交（#547 Fable 7389813378）
+    const hasItems = actionable(todoText).length > 0;
+    let settled = false;
+    if (hasItems && tokens >= (ctx.cfg?.clearTokens ?? DEFAULTS.clearTokens) && status === 'idle' && s.idleSince != null && ctx.stateFile)
+      settled = settledSince(await read(io, ctx.stateFile), s.idleSince - (ctx.cfg?.settleGraceMs ?? DEFAULTS.settleGraceMs));
+    const cl = decideClear({ now, paused, tokens, status, waitingFor: s.waitingFor, idleSince: s.idleSince, outstanding: s.outstanding, clearMark: s.clearMark, owed: s.owed, hasItems, settled, cfg: ctx.cfg });
     if (cl.clear) {
-      await log(io, `auto clear: ctx=${tokens} idle=${Math.round((now - s.idleSince) / 1000)}s`);
+      await log(io, `auto clear (${cl.why}): ctx=${tokens} idle=${Math.round((now - s.idleSince) / 1000)}s items=${hasItems ? 'yes' : 'no'}`);
       if ((await clearNow(io, 'command')) || (await clearNow(io, 'load'))) await afterClear(io, now, tokens);
       return;
     }
