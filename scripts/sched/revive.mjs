@@ -27,7 +27,7 @@ export function decideRevive({ now, alive, paused, todoText, st, rec = {}, cfg =
   if (paused) return no('none', 'pause');
   if (!actionable(todoText).length) return no('none', 'no-work');
   if (!st?.sessionId || !st?.cwd) return no('none', 'no-state');
-  // 有人 claude stop：state.json 写 stopped（82b82bf1、7f2ad913）；被收回的留着最后一轮的 done（e5b1ffdf）。故意停的不叫回来（#555 Fable 7379932427）
+  // 做事时被 claude stop 的会写 stopped（82b82bf1、7f2ad913），不叫。闲着被 stop 的还是 done（7575396e 实测），分不出来：故意停要先放暂停档（README）
   if (st.state === 'stopped') return no('none', 'stopped');
   if (now - r.goneSince < c.graceMs) return no('wait', 'grace');
   const fails = r.fails || 0;

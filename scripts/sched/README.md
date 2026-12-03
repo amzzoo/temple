@@ -16,6 +16,23 @@
 
 ## 载入
 
+**用户级插件（2026-12-04 起用这个，维护者本人同意，#519）**：装一次，以后每个会话都载入，迁移不用开副本，固定也保留。
+
+```powershell
+# marketplace 放固定的地方（不放工作树：工作树会删）。取自 origin/main
+git archive -o market.tar origin/main scripts/sched/.claude-plugin scripts/sched/mod   # 解开后把 scripts/sched 复制成 ~/.claude/sched/market
+claude plugin validate ~/.claude/sched/market/mod      # 「Validating hooks」那段不能有 ✘
+claude plugin marketplace add ~/.claude/sched/market --scope user
+claude plugin install wake-sched@jingshan-sched --scope user
+```
+
+- 已经在跑的 job 要重开才载入：先放暂停档，`claude stop <job>`，等它从不带 `--all` 的 `claude agents --json` 消失，再从 `state.json` 的 `cwd` 用**完整 sessionId、不带参数** `claude --resume <sessionId> --bg "<开机提示>"`。job ID 不变，固定也还在。
+- 2026-12-04 一次性 job 实测：(a) 新 job 会载入；(b) stop 后不带参数 resume，同一个 job ID，Mod 还在（`respawnFlags` 里没有 `--plugin-dir`，是靠用户设定载入的）；(c) 没登记只写一行 `unregistered: not-registered…`；(d) 没有 job 的普通会话（`claude -p`，没有 `CLAUDE_JOB_DIR`）17 秒正常结束，`sched/state` 下什么都没多；(e) 同时带 `--plugin-dir` 的 job 也只载入一份（`mod.log` 只有一个实例）。
+- **换新版本**：把新的 `mod/.claude-plugin/plugin.json` 的 version 加 1，复制进 `~/.claude/sched/market/mod`，`claude plugin marketplace update jingshan-sched`、`claude plugin update wake-sched@jingshan-sched --scope user`，再照下面「换新版本」第 4–7 步重开各个 job（载入的是 `~/.claude/plugins/cache/` 里那份复制）。
+- 退回：`claude plugin uninstall wake-sched@jingshan-sched --scope user`，再 `claude plugin marketplace remove jingshan-sched`，然后重开 job。
+
+下面 A、B、`--plugin-dir` 几种办法是装用户级插件之前用的，留着当退路。
+
 **先看 job 的起动目录**：插件设定按 job **起动时**的目录读（`~/.claude/jobs/<id>/state.json` 的 `cwd`），不按后来 `EnterWorktree` 进去的工作树读（`claude agents --json` 显示的是工作树）。A4(e)、A4(e2) 实测：在主 checkout 起动、再进工作树的 job，只在工作树里做 local 安装，不管从哪里 resume 都载不进来。
 
 **已经在跑的 job，起动目录就是它自己的文件夹（A4(d) 实测）**：在那个文件夹用 local 范围装，再不带参数 resume。job ID、sessionId、原来的参数都不变；不碰 `~/.claude/settings.json`，也不碰任何内部状态档：
@@ -31,7 +48,7 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 - 只写 `settings.local.json` 不装，是**载不进来**的（A4(d) 第一次）：要用上面两条命令。它们还会改用户级的 `~/.claude/plugins/known_marketplaces.json`、`installed_plugins.json`，并在 `~/.claude/plugins/cache/jingshan-sched/` 放一份复制。
 - **载入的是 cache 里那份复制，不是仓库**：改了 `mod/` 以后要把 `mod/.claude-plugin/plugin.json` 的 version 加 1，再 `claude plugin update wake-sched@jingshan-sched --scope local`，然后重开会话才会生效。
 - 退回：`claude plugin uninstall wake-sched@jingshan-sched --scope local`、`claude plugin marketplace remove jingshan-sched`，再 stop、resume，Mod 就不载了（实测）。
-- 起动目录是主 checkout（`C:\temple\jingshan`）的 job **不要用这个办法**：装在那里，从主 checkout 起动的每个会话（维护者自己的、前端、总经理）都会载入，等于常驻设定，要维护者本人同意（Fable 7359848689）。改用下面的 B。**用户级（`--scope user`）范围更大**：维护者自己开的会话也会载入，一样是常驻设定，没有维护者本人一句话谁都不装，转达的不算（#519 7379620084）。
+- 起动目录是主 checkout（`C:\temple\jingshan`）的 job **不要用这个办法**：装在那里，从主 checkout 起动的每个会话（维护者自己的、前端、总经理）都会载入，等于常驻设定，要维护者本人同意（Fable 7359848689）。改用下面的 B。**用户级（`--scope user`）范围更大**：维护者自己开的会话也会载入，一样是常驻设定，要维护者本人同意，转达的不算（#519 7379620084）；2026-12-04 维护者本人已同意，见上面。
 
 **已经在跑的 job，起动目录是主 checkout（办法 B，第 2 阶段 Fable 用的，2026-12-02 实测）**：接受开出副本。
 1. 把 `origin/main` 的 `scripts/sched/mod` 复制到固定的地方：`git archive -o mod.tar origin/main scripts/sched/mod`，解开后放到 `~/.claude/sched/mod-<main 短号>/`，再跑 `claude plugin validate`。不要指向主 checkout 或工作树：那边会切分支，Mod 会跟着变或不见。`--plugin-dir` 读的是这个文件夹本身，不是 cache。
@@ -57,7 +74,7 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 **新开的 job**：`claude --bg --plugin-dir <仓库>/scripts/sched/mod -n <名字> "<开机提示>"`。参数存在 job 里，`--resume` 会带回来（实测）。
 
 - 暂停：和 hook 共用 `~/.claude/wake/state/<job>/pause`，有这个档就不交、不清（人工暂停不会被复活）；`revive.mjs` 看到也不叫回来。
-- **要故意停一个登记在 `sched/config.json` 的 job**：先放暂停档，或者先 `node scripts/sched/install.mjs --remove <job>`，再 stop（#555 Fable 7379932427）。`revive.mjs` 只看 `state.json`：`claude stop` 会写 `state: "stopped"`，revive 看到就不叫；被收回的 job 留着最后一轮的状态（例如 `done`），revive 才叫。这是看旧 job 推出来的（stop 过的 82b82bf1、7f2ad913 是 `stopped`，被收回的 e5b1ffdf 是 `done`），**还没在真的收回时比过**。暂停档是靠得住的那一道。
+- **要故意停一个登记在 `sched/config.json` 的 job**：先放暂停档，或者先 `node scripts/sched/install.mjs --remove <job>`，再 stop（#555 Fable 7379932427）。`state.json` 的 `stopped` 只挡得住一部分：82b82bf1、7f2ad913 是做事时被 stop 的，写了 `stopped`；**闲着（`done`）的 job 被 `claude stop`，`state.json` 还是 `done`**（2026-12-04 一次性 job 7575396e 实测），和被收回的（e5b1ffdf）分不出来。所以要故意停，**一定要先放暂停档或 `--remove`**，不然 2 分钟后会被 revive 叫回来。
 - 记录：`~/.claude/sched/state/<job>/mod.log`，每次决定的原因变了就记一行，此外每 10 分钟记一行；只留最后 2,000 行（`$.fs` 没有追加，每次是整档写回）。
 - 人工清（实测用）：在同一个文件夹放 `clear-now`。内容写 `command`（默认）或 `load`。
 
@@ -95,6 +112,7 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 
 ## 踩过的坑
 
+- **从 Claude Code 的 PowerShell 工具跑 `claude -p` 会一直卡着**（2026-12-04，停用插件也一样，跟 Mod 无关）：改在 Git Bash 跑，接上空的 stdin：`claude -p … </dev/null`。
 - **环境变量 `CLAUDE_CODE_PLUGIN_DIRS` 载入的 Mod，resume 以后就没有了**（2026-12-03 一次性 job，#547 7379558347）：起 job 时设这个变量，Mod 会载入，没登记时只写一行 `unregistered: …`；可是变量不存进 `respawnFlags`、`providerEnv`，stop 以后不带参数 resume（或被收回再叫回来），job ID 还是原来的，Mod 却没了。不能拿它代替 `--plugin-dir`。
 - **`--resume` 要给完整的 sessionId**：只给 8 位的 job ID（例如 `df981deb`）会开出副本（新的 job ID），CLI 会印 `started a copy of that conversation as …`。完整的 sessionId 在 `state.json` 的 `sessionId`，或 `claude agents --json`。
 0. **`$` 不能传给 import 进来的函数**（2026-12-03，547 版换上 8f2d7f4f 以后 `mod.log` 一行都没有）：`claude plugin validate` 报 `$ itself is passed as an argument`，引擎拒绝载入整个 Mod。同一个档里的函数它追得到（旧版 `log($, …)` 可以）。所以 `register.ts` 组一个 `io`，每个方法直接写 `$.名词.方法(...)`，`scheduler.mjs` 只收 `io`。`$.env.get` 也只收字面的名字。`test/sched.test.js` 有静态检查。
