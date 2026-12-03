@@ -6,7 +6,7 @@ name: Front sync
 on:
   schedule:
     - cron: '*/30 * * * *'
-  workflow_dispatch: # 工作机上的 temple-front-watch 看到公开 main 变了就从这里触发（scripts/front-watch.sh，每 10 秒）
+  workflow_dispatch: # 公开仓库 main 一变，那边的 workflow 就从这里触发（#301 新的事件触发；工作机上旧的 temple-front-watch 已停用、脚本已删）
   # 同步 PR 的 CI 一跑完就判断能不能合并，不等下一次定时（#301）
   workflow_run:
     workflows: ['Test and deploy']
