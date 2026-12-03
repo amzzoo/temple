@@ -13,3 +13,15 @@ test('监看收件人：真实留言开头的样本全过（→ 窗口1、→ Cl
   assert.strictEqual(r.status, 0, `${r.stdout}\n${r.stderr}`);
   assert.match(r.stdout, /selftest: (\d+)\/\1 ok/);
 });
+
+// #510 Fable 7386538481：两个仓库。逻辑要连 GitHub，验收另外做（两边各点一次名）；这里只挡住被改回只看一个仓库
+test('监看默认看两个仓库；私有仓库的 seen 键不带前缀（旧 seen.json 照用）；新加的仓库第一圈按建立时间只收 48 小时内的', async () => {
+  const fs = await import('node:fs');
+  const t = fs.readFileSync(path.join(root, 'scripts', 'watch-github.ps1'), 'utf8');
+  assert.match(t, /\[string\]\$Repo = 'amzzoo\/temple,amzzoo\/temple-front'/);
+  assert.match(t, /\$Primary = 'amzzoo\/temple'/);
+  assert.match(t, /\$pre = if \(\$repo -eq \$Primary\) \{ '' \}/);
+  assert.match(t, /\$NewRepoLookbackHours = 48/);
+  assert.strictEqual((t.match(/\$repoNew -and \[DateTime\]::Parse\(\[string\]\$cm\.created_at\)/g) || []).length, 2, '留言和行内评论都按建立时间挡');
+  assert.ok(!/repos\/\$Repo\//.test(t), 'REST 查询要用这一圈的 $repo，不用参数 $Repo');
+});
