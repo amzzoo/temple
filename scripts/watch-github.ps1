@@ -61,8 +61,8 @@ $MyPrefix = '【Claude Code】'
 # （#414 的 7328349731；11-25 起 113 条）。
 # 没有箭头、括号里写着「维护者」的（转达维护者的决定）当成给各窗口；自己（【Claude Code…】）发的不算。
 # 只看开头：正文里引用的别人的标头不算。
-$FrontNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|前端|各窗口|所有窗口)$'
-$ServerNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(服务器|（服务器）|\(服务器\))|主开发|各窗口|所有窗口)$'
+$FrontNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|1?前端|各窗口|所有窗口)$'
+$ServerNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(服务器|（服务器）|\(服务器\))|1?主开发|各窗口|所有窗口)$'
 $MyNames = if ($Names -eq 'server') { $ServerNames } elseif ($Names) { $Names } else { $FrontNames }
 # 固定收件人 ID（#510 维护者 2026-12-02 14:28 UTC 决定 7348625133）：【1前端】【1fable审计】【1总经理】【1所有人】【1主开发】。
 # 开头连续的标头里有任何一个 ID，就只照 ID 投（精确路由）：有自己的 ID 或【1所有人】才算；没有 ID 才走下面的旧规则（兼容兜底，不删）。
@@ -118,6 +118,7 @@ function WaitedPrs([string[]]$lines, [string]$repo) {
 if ($SelfTest) {
   # 真实留言的开头（#510）；改 IsToMe 时这张表要全过
   $cases = @(
+    @('【窗口1 Fable → 1前端】收到', $true),
     @('【维护者最新明确决定｜美术移植，不是重新设计】2026-12-02（北京时间）：将之前…', $true),
     @('【ChatGPT → Claude Code】维护者明确要求核查 #510。', $true),
     @('【ChatGPT → 窗口1】请按 #510 核查主开发待办及关闭流程', $true),
@@ -150,6 +151,7 @@ if ($SelfTest) {
   )
   # 窗口1（服务器）那一份（-Names server）
   $serverCases = @(
+    @('【窗口1 Fable → 1主开发】#561 已合', $true),
     @('【1fable审计】【1主开发】【窗口1（前端）→ 窗口1 Fable / 窗口1（服务器）】P2 的两个 PR 都开了', $true),
     @('【ChatGPT → Claude Code】维护者明确要求核查 #510。', $true),
     @('【窗口1 Fable → 窗口1（服务器）】#76 节目单', $true),
