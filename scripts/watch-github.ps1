@@ -14,6 +14,9 @@
 #
 # 输出 / pending.txt 每行：时间<TAB>类型<TAB>链接<TAB>摘要
 # 第一次运行（没有 .watch/seen.json）只记下现有的东西，不报告。
+# 两个仓库（#510 Fable 7386538481）：-Repo 可以给多个（逗号隔开），同一个进程轮流查，pid、心跳、叫醒都只有一份。
+#   amzzoo/temple 的 seen 键和 since 照旧（旧的 seen.json 不用重记）；别的仓库键前面加「仓库|」，since 记在 repos 里。
+#   seen.json 已经有、但新加进来的仓库：第一圈不全当旧事，最近 48 小时点到本窗口的留言照常报，其余记成旧事。
 param(
   [switch]$ExitOnFind,
   [switch]$Once,
@@ -21,7 +24,7 @@ param(
   [switch]$Stop,
   [string]$Done,
   [int]$IntervalSec = 300,
-  [string]$Repo = 'amzzoo/temple',
+  [string]$Repo = 'amzzoo/temple,amzzoo/temple-front',
   [string]$Milestone = '',         # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
   [string]$StateDir = '',          # seen.json、pid、心跳、log 放哪里；空 = 仓库的 .watch（窗口1 前端那一份）
   [string]$PendingPath = '',       # 新发现写到哪个档；空 = 状态目录的 pending.txt。可以就是叫醒 hook 的待办档：-Done 只删链接相同的行，手写的待办不动
@@ -47,7 +50,9 @@ foreach ($p in @("$env:ProgramFiles\GitHub CLI", "$env:ProgramFiles\Git\cmd")) {
   if ((Test-Path $p) -and ($env:PATH -notlike "*$p*")) { $env:PATH = "$p;$env:PATH" }
 }
 
-$Owner, $Name = $Repo.Split('/')
+$Repos = @($Repo -split '[,\s]+' | Where-Object { $_ })
+$Primary = 'amzzoo/temple'   # 它的 seen 键不带前缀、since 记在最上层（和加两个仓库以前的 seen.json 一样）
+$NewRepoLookbackHours = 48
 $MyPrefix = '【Claude Code】'
 # 给我们的留言（#510）：开头连续的几个【…】里，箭头（→ 或 ->）后面到「｜」或「】」为止是收件人，
 # 并列的用 、 , ， / ／ 隔开。仓库的 .watch 那一份是窗口1 前端在跑；窗口1（服务器）用 -Names server 另跑一份，写进自己的待办档。
@@ -217,13 +222,19 @@ query($owner: String!, $name: String!, $label: String!) {
 }
 '@
 
-function Check($seen, [bool]$baseline) {
+# $baseline：整个 seen.json 是新的，全部只记不报。$repoNew：seen.json 有了、这个仓库是新加的，GraphQL 那些只记不报，
+# 留言只报最近 $NewRepoLookbackHours 小时点到本窗口的。
+function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
   $found = New-Object System.Collections.ArrayList
+  $pre = if ($repo -eq $Primary) { '' } else { "$repo|" }
+  $silent = $baseline -or $repoNew
+  $Owner, $Name = $repo.Split('/')
   $add = {
     param($key, $type, $url, $note)
+    $key = $pre + $key
     if ($seen.ids.ContainsKey($key)) { return }
     $seen.ids[$key] = Now
-    if (-not $baseline) { [void]$found.Add("$(Now)`t$type`t$url`t$(Short $note)") }
+    if (-not $silent) { [void]$found.Add("$(Now)`t$type`t$url`t$(Short $note)") }
   }
 
   $r = (Get-GhJson @('api', 'graphql', '-f', "query=$Query", '-F', "owner=$Owner", '-F', "name=$Name", '-f', 'label=待复核')).data.repository
@@ -258,26 +269,32 @@ function Check($seen, [bool]$baseline) {
 
   # 1 + 2. 新留言（Issue 和 PR 的对话区），以及 PR 的行内评论
   if (-not $baseline) {
-    $since = [DateTime]::Parse($seen.since).ToUniversalTime().AddMinutes(-2).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $silent = $false   # 留言这段：新仓库也照常报（下面只收点到本窗口的）
+    $sinceAt = if ($repoNew) { (Get-Date).ToUniversalTime().AddHours(-$NewRepoLookbackHours) } elseif ($repo -eq $Primary) { [DateTime]::Parse($seen.since).ToUniversalTime().AddMinutes(-2) } else { [DateTime]::Parse($seen.repos[$repo]).ToUniversalTime().AddMinutes(-2) }
+    $since = $sinceAt.ToString('yyyy-MM-ddTHH:mm:ssZ')
     # --paginate --slurp：一次拿完所有页，才推进 since（停机很久也不会漏）
-    $comments = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$Repo/issues/comments?since=$since&per_page=100"))
+    $comments = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$repo/issues/comments?since=$since&per_page=100"))
     foreach ($cm in $comments) {
       $num = ($cm.issue_url -split '/')[-1]
       # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
       if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
+      # since 按修改时间筛：新仓库第一圈另外按建立时间挡掉以前的旧留言（改过字的旧留言也会被 since 带进来）
+      if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
       if (IsToMe $cm.body) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
+      if ($repoNew) { continue }   # 新仓库第一圈：不是点到本窗口的不报；since 往前推了，之后不会再看到
       # 自己开的 PR 上的留言照旧报；但开头写了 ID、又不是给我的（精确路由，#510），就不报
       if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
     }
-    $inline = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$Repo/pulls/comments?since=$since&per_page=100"))
+    $inline = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$repo/pulls/comments?since=$since&per_page=100"))
     foreach ($cm in $inline) {
       $num = ($cm.pull_request_url -split '/')[-1]
-      if ((IsToMe $cm.body) -or ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
+      if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
+      if ((IsToMe $cm.body) -or (-not $repoNew -and $mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
         & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
       }
     }
   }
-  $seen.since = Now
+  if ($repo -eq $Primary) { $seen.since = Now } else { $seen.repos[$repo] = Now }
   return , $found
 }
 
@@ -285,11 +302,12 @@ function LoadSeen {
   if (-not (Test-Path $SeenFile)) { return $null }
   $j = [IO.File]::ReadAllText($SeenFile, $Utf8) | ConvertFrom-Json
   $ids = @{}; foreach ($p in $j.ids.PSObject.Properties) { $ids[$p.Name] = $p.Value }
-  @{ since = $j.since; ids = $ids }
+  $repos = @{}; if ($j.repos) { foreach ($p in $j.repos.PSObject.Properties) { $repos[$p.Name] = $p.Value } }
+  @{ since = $j.since; ids = $ids; repos = $repos }
 }
 function SaveSeen($seen) {
   $tmp = "$SeenFile.tmp"
-  [IO.File]::WriteAllText($tmp, (@{ since = $seen.since; ids = $seen.ids } | ConvertTo-Json -Depth 3), $Utf8)
+  [IO.File]::WriteAllText($tmp, (@{ since = $seen.since; ids = $seen.ids; repos = $seen.repos } | ConvertTo-Json -Depth 3), $Utf8)
   Move-Item -Force $tmp $SeenFile
 }
 
@@ -299,8 +317,13 @@ while ($true) {
   try {
     $seen = LoadSeen
     $baseline = $null -eq $seen
-    if ($baseline) { $seen = @{ since = (Now); ids = @{} } }
-    $found = Check $seen $baseline
+    if ($baseline) { $seen = @{ since = (Now); ids = @{}; repos = @{} } }
+    $found = New-Object System.Collections.ArrayList
+    foreach ($rp in $Repos) {
+      $repoNew = (-not $baseline) -and ($rp -ne $Primary) -and (-not $seen.repos.ContainsKey($rp))
+      if ($repoNew) { Log "新加的仓库 ${rp}：第一圈只报最近 $NewRepoLookbackHours 小时点到本窗口的留言，其余记成旧事" }
+      foreach ($x in (Check $seen $rp $baseline $repoNew)) { [void]$found.Add($x) }
+    }
     SaveSeen $seen
     if ($baseline) { Log "第一次运行：记下 $($seen.ids.Count) 件现有的事，不报告" }
     if ($found.Count) {

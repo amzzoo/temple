@@ -154,7 +154,7 @@
 
 **互相通知不经过维护者**：要谁做事，就在 Issue / PR 留言，开头写【自己 → 对方】，例如【Codex → Claude Code】【Claude → Codex】。每个 AI 的后台监看只认写给自己的留言。维护者不当传话筒。
 
-`scripts/watch-github.ps1` 每 5 分钟用 `gh` 检查一次仓库（每轮 3 次 API 调用，每小时 36 次，GitHub 额度足够；不用 Claude 的额度），发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
+`scripts/watch-github.ps1` 每 5 分钟用 `gh` 检查一次仓库（每个仓库每轮 3 次 API 调用；两个仓库每小时 72 次，GitHub 额度足够；不用 Claude 的额度）。**每个窗口的监看都要看两个仓库**（私有 amzzoo/temple、公开 amzzoo/temple-front；`-Repo` 默认就是两个，同一个进程轮流查。#510：只看私有仓库时，公开 #111 的点名 6 小时没人认领）。改了监看，在公开、私有仓库各点一次名验收，各只进一次待办，发现新事就输出一行并追加到 `.watch/pending.txt`（时间、类型、链接、摘要）。会报告：
 
 - Claude Code 开的 PR 上新的评论、评审、行内评论，CI 失败，或 PR 被合并 / 关闭（开头是【Claude Code】的自己的留言不算）
 - 任何 Issue / PR 里开头的收件人有 `Claude Code`、`窗口1`、`窗口1 前端`、`各窗口` 的新留言（并列的、带「｜说明」的都认；收件人写法见「署名」），以及开头没有箭头的【维护者……】（当成给各窗口）。#510 前只认【谁 → Claude Code】，漏过 113 条。开头有固定收件人 ID（见「署名」）就只照 ID 投，自己开的 PR 上写了别人 ID 的留言也不报。改这条规则时 `scripts/watch-github.ps1 -SelfTest` 的样本要全过（`test/watch-route.test.js` 在 Windows 上跑）
