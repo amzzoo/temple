@@ -30,6 +30,7 @@ claude plugin install wake-sched@jingshan-sched --scope user
 - 2026-12-04 一次性 job 实测：(a) 新 job 会载入；(b) stop 后不带参数 resume，同一个 job ID，Mod 还在（`respawnFlags` 里没有 `--plugin-dir`，是靠用户设定载入的）；(c) 没登记只写一行 `unregistered: not-registered…`；(d) 没有 job 的普通会话（`claude -p`，没有 `CLAUDE_JOB_DIR`）17 秒正常结束，`sched/state` 下什么都没多；(e) 同时带 `--plugin-dir` 的 job 也只载入一份（`mod.log` 只有一个实例）。
 - **换新版本**：把新的 `mod/.claude-plugin/plugin.json` 的 version 加 1，复制进 `~/.claude/sched/market/mod`，`claude plugin marketplace update jingshan-sched`、`claude plugin update wake-sched@jingshan-sched --scope user`，再照下面「换新版本」第 4–7 步重开各个 job（载入的是 `~/.claude/plugins/cache/` 里那份复制）。
 - 退回：`claude plugin uninstall wake-sched@jingshan-sched --scope user`，再 `claude plugin marketplace remove jingshan-sched`，然后重开 job。
+- 2026-12-04 主开发 37d64872 照这个办法迁好了（#547）：stop 到 resume 2 秒，resume 后 1 秒就写了 `registered`。会话用 `run_in_background` 起的背景程序（watcher、quota-waker、revive）经过 stop + resume 都还在，不用重开。
 
 下面 A、B、`--plugin-dir` 几种办法是装用户级插件之前用的，留着当退路。
 
