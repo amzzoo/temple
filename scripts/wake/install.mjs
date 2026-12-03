@@ -3,7 +3,7 @@
 //   node scripts/wake/install.mjs --uninstall  撤：从 settings.json 拿掉这两个 hook（别的设定不动）；bin、config 留着
 //   node scripts/wake/install.mjs --add <job ID> <待办档> [闲多久叫，分钟]   登记一个窗口（job ID 是 CLAUDE_JOB_DIR 的最后一段）
 //   node scripts/wake/install.mjs --remove <job ID>                         取消登记
-//   node scripts/wake/install.mjs --clear <job ID> <交接档> [门槛，千 token]  开自动清（#446，默认 150k，同 CLAUDE.md 门槛）；--clear <job ID> off 关掉
+//   node scripts/wake/install.mjs --clear <job ID> off   关掉旧的自动清（#547 起停用、只能关；自动清改用 Mod 调度 scripts/sched）。原来是：开自动清（#446，默认 150k，同 CLAUDE.md 门槛）；--clear <job ID> off 关掉
 //   node scripts/wake/install.mjs --status     看装了没有、登记了哪些、每个窗口的待办件数和最近的记录
 // 没登记的会话 hook 什么都不做；要某个窗口暂停：在 ~/.claude/wake/state/<job>/ 放一个 pause 档。
 import fs from 'node:fs';
@@ -113,10 +113,8 @@ function clear(job, handoff, kTokens) {
   const cfg = readJson(CONFIG, { jobs: {} });
   if (!cfg.jobs?.[job]) throw new Error(`${job} 还没登记，先 --add`);
   if (handoff === 'off') { delete cfg.jobs[job].clear; writeJson(CONFIG, cfg); return console.log(`${job} 关掉自动清`); }
-  if (!handoff) throw new Error('要给交接档的路径（或 off 关掉）');
-  cfg.jobs[job].clear = { handoff: fwd(path.resolve(handoff)), ...(kTokens ? { minTokens: Math.round(Number(kTokens) * 1000) } : {}) };
-  writeJson(CONFIG, cfg);
-  console.log(`${job} 开了自动清：交接档 ${cfg.jobs[job].clear.handoff}，上下文 ≥ ${kTokens || 150}k、闲 10 分钟、只剩「等：」才清`);
+  // #547（维护者 2026-12-03）：自动清只留 Mod 一套（15 万 + 真的闲满 60 秒），不让两套规则并存；这里只能关，不能再开
+  throw new Error(`hook 的自动清停用了（#547）：改用 Mod 调度，node scripts/sched/install.mjs --add ${job} <待办档>（见 scripts/sched/README.md）。旧的登记用 --clear ${job} off 关掉`);
 }
 
 function remove(job) {

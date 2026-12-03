@@ -81,22 +81,28 @@ test('一连串的 tick：同一件事只交一次', () => {
   assert.strictEqual(n, 1);
 });
 
-const clearBase = { now: T, paused: false, tokens: 160_000, status: 'idle', idleSince: T - DEFAULTS.clearIdleMs, todoText: '等：CI\n', handoffMtime: T - 60_000, lastClear: null };
+const clearBase = { now: T, paused: false, tokens: 160_000, status: 'idle', waitingFor: undefined, idleSince: T - DEFAULTS.clearIdleMs, outstanding: null, clearMark: null };
 
-test('A3 清空：门槛、闲着、只剩等、交接档新、最近没清过，都满足才清', () => {
+test('#547 清空（维护者 2026-12-03）：没暂停、≥ 15 万、真的闲满 60 秒、不在等审批、没有在途的提示就清；不看待办、不看交接档', () => {
   assert.deepStrictEqual(decideClear(clearBase), { clear: true, why: 'clear' });
+  assert.strictEqual(DEFAULTS.clearTokens, 150_000); // CLAUDE.md「额度第一」的门槛
+  assert.strictEqual(DEFAULTS.clearIdleMs, 60_000);
+  assert.ok(!('handoffFreshMs' in DEFAULTS) && !('clearAgainMs' in DEFAULTS), '不再用交接档时间、不拿时间往后推');
   const cases = {
     pause: { paused: true },
     'below-threshold': { tokens: 149_999 },
     'session-busy': { status: 'busy' },
+    'session-idle(permission)': { waitingFor: 'permission' },
     'not-idle-long-enough': { idleSince: T - DEFAULTS.clearIdleMs + 1 },
-    'has-work': { todoText: '做 A\n' },
-    'no-handoff': { handoffMtime: undefined },
-    'handoff-stale': { handoffMtime: T - DEFAULTS.handoffFreshMs - 1 },
-    'cleared-recently': { lastClear: T - 1000 },
+    outstanding: { outstanding: { at: T - 1000, snap: 'x', sawBusy: false } },
+    'cleared-awaiting-turn': { clearMark: { tokens: 160_000, turned: false } },
   };
   for (const [why, over] of Object.entries(cases)) assert.strictEqual(decideClear({ ...clearBase, ...over }).why, why, why);
-  assert.strictEqual(DEFAULTS.clearTokens, 150_000); // CLAUDE.md「额度第一」的门槛
+  // 待办有事、没事都一样清（不读待办）；decideClear 根本不收待办和交接档
+  assert.strictEqual(decideClear({ ...clearBase, todoText: '做 A\n', handoffMtime: undefined }).clear, true);
+  // 清过以后：跑过一轮、数字也重新量过才再清；只跑过一轮但 usage 还报旧数字，不清
+  assert.strictEqual(decideClear({ ...clearBase, clearMark: { tokens: 160_000, turned: true } }).why, 'cleared-awaiting-turn');
+  assert.strictEqual(decideClear({ ...clearBase, tokens: 170_000, clearMark: { tokens: 160_000, turned: true } }).clear, true);
 });
 
 function homes() {
@@ -169,25 +175,30 @@ test('退避加倍：同样的待办连续做完，5、10、20…分钟，最长
   assert.strictEqual(decideSubmit({ ...s, now: T + 5 * 60_000 }).submit, true);
 });
 
-test('第 3 项：一轮结束时额度用完，欠一次 resume，到 resetsAt 才交、待办空着也交，只交一次', () => {
+test('第 3 项：一轮结束时额度用完，欠一次 resume，到 resetsAt 才交、待办空着也交', () => {
   const rl = [{ kind: 'five_hour', percentUsed: 100, resetsAt: '2026-12-03T01:00:00Z' }];
-  const owed = owedAfterTurn(rl, T);
-  assert.deepStrictEqual(owed, { kind: 'resume', due: Date.parse('2026-12-03T01:00:00Z') });
+  const r = owedAfterTurn(rl, T);
+  assert.deepStrictEqual(r, { due: Date.parse('2026-12-03T01:00:00Z') });
   assert.strictEqual(owedAfterTurn([{ kind: 'five_hour', percentUsed: 80 }], T), null);
   assert.strictEqual(owedAfterTurn([{ kind: 'weekly', percentUsed: 100 }], T).due, T + DEFAULTS.noResetRetryMs);
-  const empty = { ...base, todoText: '等：CI\n', owed };
+  const empty = { ...base, todoText: '等：CI\n', owed: { resume: r } };
   assert.strictEqual(decideSubmit({ ...empty, rateLimits: rl }).why, 'owed-resume-not-due');
   const after = Date.parse('2026-12-03T01:00:01Z');
   const d = decideSubmit({ ...empty, now: after, rateLimits: rl }); // usage 还是旧的 100%，但已经过了 resetsAt
-  assert.deepStrictEqual([d.submit, d.owed, d.why], [true, true, 'owed-resume']);
-  assert.strictEqual(decideSubmit({ ...empty, now: after, owed: null }).submit, false); // 交了、清掉 owed 以后不再交
+  assert.deepStrictEqual([d.submit, d.resume, d.why], [true, true, 'owed-resume']);
+  assert.strictEqual(decideSubmit({ ...empty, now: after, owed: null }).submit, false); // 做完、删掉 owed 以后不再交
   assert.strictEqual(decideSubmit({ ...empty, now: after, paused: true }).submit, false);
   assert.strictEqual(decideSubmit({ ...empty, now: after, status: 'busy' }).submit, false);
+  assert.strictEqual(decideSubmit({ ...empty, now: after, outstanding: { at: after - 1000, snap: '', sawBusy: false } }).why, 'not-consumed', '交了还没消费：不重复交');
 });
 
-test('清空后的开机提示（boot）：马上到期，待办空着也交一次', () => {
-  const d = decideSubmit({ ...base, todoText: '', owed: { kind: 'boot', due: T } });
-  assert.deepStrictEqual([d.submit, d.owed, d.why], [true, true, 'owed-boot']);
+test('#547 E：清空后的开机提示（boot）只在待办有能做的事时交，放在那次提示里；待办空着不调用模型', () => {
+  assert.strictEqual(decideSubmit({ ...base, todoText: '', owed: { boot: true } }).why, 'todo-empty');
+  assert.strictEqual(decideSubmit({ ...base, todoText: '等：CI\n', owed: { boot: true } }).why, 'only-waiting');
+  const d = decideSubmit({ ...base, owed: { boot: true } });
+  assert.deepStrictEqual([d.submit, d.boot, d.resume, d.why], [true, true, false, 'submit+boot']);
+  // 同样的待办刚做过（在退避里）也交：清空以后第一轮要读交接档开机
+  assert.strictEqual(decideSubmit({ ...base, owed: { boot: true }, lastDone: { at: T - 1000, snap: '做一件事', streak: 3 } }).submit, true);
 });
 
 test('第 4 项：额度 100% 又没给 resetsAt，等满 30 分钟试一次', () => {
@@ -198,4 +209,155 @@ test('第 4 项：额度 100% 又没给 resetsAt，等满 30 分钟试一次', (
   assert.deepStrictEqual([d.submit, d.why], [true, 'submit-quota-retry']);
   // 有 resetsAt 的照旧等到 resetsAt，不提前试
   assert.strictEqual(decideSubmit({ ...base, rateLimits: [{ kind: 'five_hour', percentUsed: 100, resetsAt: '2026-12-03T05:00:00Z' }], limitedSince: T - 10 * DEFAULTS.noResetRetryMs }).submit, false);
+});
+
+// ---------- #547 scheduler.mjs 用假的 $ 跑（不碰真的会话、不烧额度） ----------
+function fakeEnv() {
+  const files = new Map(), submits = [], clears = [];
+  const env = { t: Date.UTC(2026, 11, 3, 12, 0, 0), status: 'idle', tokens: 50_000, rateLimits: [], submitFails: 0 };
+  const H = '/h/.claude', CFG = `${H}/sched/config.json`, ST = `${H}/sched/state/aaaaaaaa`;
+  const $ = {
+    env: { get: async (k) => ({ CLAUDE_JOB_DIR: '/jobs/aaaaaaaa', USERPROFILE: '/h' })[k] },
+    clock: { now: async () => env.t },
+    fs: {
+      read: async (p) => { if (!files.has(p)) throw new Error('ENOENT ' + p); return files.get(p); },
+      write: async (p, s) => { files.set(p, s); },
+      exists: async (p) => files.has(p),
+      remove: async (p) => { files.delete(p); },
+      stat: async (p) => ({ mtimeMs: env.t }),
+    },
+    session: {
+      info: async () => ({ state: { status: env.status } }),
+      usage: async () => ({ context: { tokens: env.tokens }, rateLimits: env.rateLimits }),
+      id: async () => 'sid-1',
+      load: async () => { clears.push('load'); return {}; },
+    },
+    command: { run: async () => { clears.push('command'); return { text: '' }; } },
+    prompt: { submit: async ({ text }) => { if (env.submitFails > 0) { env.submitFails--; throw new Error('rejected'); } submits.push(text); return {}; } },
+  };
+  const register = (extra = {}) => files.set(CFG, JSON.stringify({ jobs: { aaaaaaaa: { todo: '/todo.txt', ...extra } } }));
+  const todo = (s) => files.set('/todo.txt', s);
+  return { $, env, files, submits, clears, register, todo, CFG, OWED: `${ST}/owed.json`, LOG: `${ST}/mod.log` };
+}
+async function loadSch() { return (await import('../scripts/sched/mod/hooks/scheduler.mjs')).createScheduler({ inst: 'test' }); }
+// 走 n 圈（每圈 5 秒）
+async function ticks(sch, f, n) { for (let i = 0; i < n; i++) { f.env.t += 5000; await sch.tick(f.$); } await sch.flush(); }
+// 模拟交进去的那一轮真的跑完：busy 一下再 idle
+async function runTurn(sch, f) { f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 1); f.env.status = 'idle'; await sch.onState(f.$, 'idle'); await ticks(sch, f, 1); }
+
+test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，不交、不清，在途的提示丢掉', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.todo('做 A\n');
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 13);
+  assert.strictEqual(f.submits.length, 0, '没登记不交');
+  f.register();
+  await ticks(sch, f, 12);
+  assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
+  assert.match(f.files.get(f.LOG), /registered: mod=547 job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
+  assert.ok(sch.s.outstanding, '交了、还没消费');
+  f.files.delete(f.CFG); // --remove（这里等于登记档没了）
+  await ticks(sch, f, 12);
+  assert.strictEqual(sch.s.ctx, null); assert.strictEqual(sch.s.outstanding, null, '在途的提示丢掉');
+  assert.match(f.files.get(f.LOG), /unregistered: no-config; no submit, no clear, outstanding dropped/);
+  f.env.tokens = 200_000;
+  await ticks(sch, f, 30);
+  assert.strictEqual(f.submits.length, 1); assert.strictEqual(f.clears.length, 0, '没登记：不交也不清');
+  f.register(); await ticks(sch, f, 12);
+  f.files.set(f.CFG, '{ 坏掉的 JSON');
+  await ticks(sch, f, 12);
+  assert.strictEqual(sch.s.ctx, null); assert.match(f.files.get(f.LOG), /unregistered: config-unreadable/);
+});
+
+test('#547 清空：≥ 15 万、真的闲满 60 秒就清，有待办也清；等审批不清；清过以后 usage 还报旧数字就不再清', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register({ boot: '读交接档开机' }); f.todo('等：CI\n');
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  f.env.tokens = 160_000;
+  await sch.onState(f.$, 'idle', 'permission'); // 等审批
+  await ticks(sch, f, 20);
+  assert.strictEqual(f.clears.length, 0, '等审批不清');
+  await sch.onState(f.$, 'busy'); await sch.onState(f.$, 'idle'); // 审批完、跑完、闲下来
+  f.todo('做 A\n'); // 有能做的事：照样清（不看待办）
+  sch.s.outstanding = null;
+  await ticks(sch, f, 11);
+  assert.strictEqual(f.clears.length, 0, '闲不到 60 秒不清');
+  // 有能做的事时这几圈会交提示；先把它当成跑完，再闲 60 秒
+  if (f.submits.length) await runTurn(sch, f);
+  await ticks(sch, f, 13);
+  assert.deepStrictEqual(f.clears, ['command'], '清了一次');
+  assert.match(f.files.get(f.LOG), /auto clear: ctx=160000/);
+  assert.deepStrictEqual(JSON.parse(f.files.get(f.OWED)), { boot: true }, '登记了 boot：欠一次开机提示');
+  await ticks(sch, f, 30);
+  assert.strictEqual(f.clears.length, 1, 'usage 还报 16 万（旧数字）：不再清');
+});
+
+test('#547 E：清空以后待办空着不交（不调用模型）；有能做的事才交，开机提示放最前面，跑完才删 owed.json', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register({ boot: '读交接档开机' }); f.todo('等：CI\n');
+  await sch.onStart(f.$, 'bg');
+  f.env.tokens = 160_000;
+  await ticks(sch, f, 14);
+  assert.strictEqual(f.clears.length, 1);
+  await ticks(sch, f, 30);
+  assert.strictEqual(f.submits.length, 0, '只剩「等：」：不交');
+  f.todo('做 A\n');
+  await ticks(sch, f, 1);
+  assert.strictEqual(f.submits.length, 1);
+  assert.ok(f.submits[0].startsWith('读交接档开机\n\n'), f.submits[0]);
+  assert.ok(f.files.has(f.OWED), '还没跑完：owed.json 留着');
+  await runTurn(sch, f);
+  assert.ok(!f.files.has(f.OWED), '跑完了：删掉');
+});
+
+test('#547 B：欠的 resume 写进 owed.json；交失败、没消费都留着；重启读回来；做完删掉、不再交', async () => {
+  const f = fakeEnv();
+  let sch = await loadSch();
+  f.register(); f.todo('');
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  // 一轮结束时额度用完（没给恢复时间：30 分钟后试）
+  f.env.rateLimits = [{ kind: 'five_hour', percentUsed: 100 }];
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 1);
+  f.env.status = 'idle'; await sch.onState(f.$, 'idle'); await ticks(sch, f, 1);
+  const owed = JSON.parse(f.files.get(f.OWED));
+  assert.ok(owed.resume && owed.resume.due > f.env.t, JSON.stringify(owed));
+  // 重启（进程被收回、重新载入）：读回来
+  sch = await loadSch();
+  await sch.onStart(f.$, 'bg');
+  assert.deepStrictEqual(sch.s.owed, owed);
+  f.env.rateLimits = [];
+  f.env.t = owed.resume.due;
+  f.env.submitFails = 1;
+  await ticks(sch, f, 1);
+  assert.strictEqual(f.submits.length, 0); assert.ok(f.files.has(f.OWED), '交失败：留着');
+  await ticks(sch, f, 1);
+  assert.strictEqual(f.submits.length, 1, '下一圈再交');
+  assert.match(f.submits[0], /^额度恢复了/);
+  await ticks(sch, f, 25); // 120 秒还没变 busy：丢掉那一次
+  assert.ok(f.files.has(f.OWED), '没消费：留着');
+  assert.strictEqual(f.submits.length, 2, '丢掉以后再交一次');
+  await runTurn(sch, f);
+  assert.ok(!f.files.has(f.OWED), '真的跑完了才删');
+  await ticks(sch, f, 60);
+  assert.strictEqual(f.submits.length, 2, '做完了：待办空着就不再交');
+});
+
+test('#547 旧 hook 的 --clear 停用：开启报错、指向 Mod；off 照样能关掉旧的登记', () => {
+  const { d, env } = homes();
+  try {
+    const I = path.join(ROOT, 'scripts/wake/install.mjs'), todo = path.join(d, 'todo.txt');
+    assert.strictEqual(node(env, I, '--add', 'aaaaaaaa', todo).status, 0);
+    const cfgFile = path.join(d, 'wake', 'config.json');
+    const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+    cfg.jobs.aaaaaaaa.clear = { handoff: 'x' }; // 以前开过的
+    fs.writeFileSync(cfgFile, JSON.stringify(cfg));
+    let r = node(env, I, '--clear', 'aaaaaaaa', path.join(d, 'handoff.md'));
+    assert.strictEqual(r.status, 1);
+    assert.match(r.stderr, /停用了（#547）.*scripts\/sched\/install\.mjs --add/);
+    r = node(env, I, '--clear', 'aaaaaaaa', 'off');
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.ok(!JSON.parse(fs.readFileSync(cfgFile, 'utf8')).jobs.aaaaaaaa.clear);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

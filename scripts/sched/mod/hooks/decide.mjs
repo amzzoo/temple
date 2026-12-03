@@ -1,4 +1,4 @@
-// #444 Mod 调度：交不交提示、清不清上下文的纯函数（Fable 7358748435 A2、A3）。
+// #444 Mod 调度：交不交提示、清不清上下文的纯函数（Fable 7358748435 A2、A3；清空规则照维护者 2026-12-03，#547）。
 // 不 import 任何东西：Mod 的环境没有 Node，只能 import 插件文件夹里的档；node --test 也直接 import 这一份（test/sched.test.js）。
 
 export const DEFAULTS = {
@@ -7,9 +7,7 @@ export const DEFAULTS = {
   backoffMaxMs: 3_600_000, // 加倍到 60 分钟为止
   noResetRetryMs: 1_800_000, // 额度 100% 又没给 resetsAt：闲着不发请求 usage 不会更新，30 分钟试一次（Fable 7359158443 第 4 项）
   clearTokens: 150_000,   // CLAUDE.md「额度第一」的门槛，不另设
-  clearIdleMs: 600_000,   // 闲满 10 分钟才清
-  handoffFreshMs: 1_800_000, // 交接档 30 分钟内更新过才清
-  clearAgainMs: 1_800_000,   // 清过一次，30 分钟内不再清
+  clearIdleMs: 60_000,    // 真的闲满 60 秒就清（维护者 2026-12-03 10:43 / 11:04，#547）
 };
 
 // 和 scripts/wake/todo.mjs 的 actionable 同一条规则（测试比对）：空行、# 注解（#数字 开头的算任务）、等： 开头的不算
@@ -35,53 +33,60 @@ export function backoffFor(lastDone, cfg = {}) {
   return Math.min(c.backoffMs * 2 ** Math.min(lastDone?.streak || 0, 20), c.backoffMaxMs);
 }
 
-// 一轮结束时某项额度 ≥ 100%：那一轮可能被打断了，欠一次「额度恢复了，接着做」（Fable 7359158443 第 3 项）
+// 一轮结束时某项额度 ≥ 100%：那一轮可能被打断了，欠一次「额度恢复了，接着做」（Fable 7359158443 第 3 项）。回 { due } 或 null
 export function owedAfterTurn(rateLimits, now, cfg = {}) {
   const c = { ...DEFAULTS, ...cfg };
   const lim = (rateLimits || []).find((r) => r && r.percentUsed >= 100);
   if (!lim) return null;
   const reset = lim.resetsAt ? Date.parse(lim.resetsAt) : NaN;
-  return { kind: 'resume', due: Number.isFinite(reset) ? reset : now + c.noResetRetryMs };
+  return { due: Number.isFinite(reset) ? reset : now + c.noResetRetryMs };
 }
 
-// 回 { submit, why, drop, owed }：drop = true 表示 outstanding 已经超时，调用的人要把它清掉；
-// owed = true 表示这次交的是欠的那一次（用 owed.kind 的提示，交了就清掉 owed），待办空着也交。
+// 回 { submit, why, drop, resume, boot, items, snap }。
+// owed：{ resume?: { due }, boot?: true } 欠的（写在 state/<job>/owed.json，真的做完才删，#547 B）：
+//   resume：额度打断后欠的一次「恢复了接着做」，到期就交，待办空着也交（被打断的事不一定在待办里）；
+//   boot：清空以后的开机提示，**待办有能做的事才交**，放在那次提示的最前面（#547 E：无任务不调用模型）。
+// resume / boot 回 true：这次的提示要带上它，调用的人要把它记进 outstanding，消费了才从 owed 删掉。
 // outstanding：{ at, snap, sawBusy } 交了还没做完的那一次；lastDone：{ at, snap, streak } 上一次做完时的待办；
-// owed：{ kind: 'resume' | 'boot', due } 欠的一次；limitedSince：第一次看到「额度 100%、没有 resetsAt」的时间
+// limitedSince：第一次看到「额度 100%、没有 resetsAt」的时间
 export function decideSubmit({ now, paused, todoText, status, waitingFor, outstanding, rateLimits, lastDone, owed, limitedSince, cfg = {} }) {
   const c = { ...DEFAULTS, ...cfg };
   const items = actionable(todoText);
   const snap = items.join('\n');
   let drop = false;
   if (outstanding && !outstanding.sawBusy && now - outstanding.at >= c.consumeMs) { outstanding = null; drop = true; }
-  const due = !!owed && now >= owed.due;
-  const no = (why) => ({ submit: false, why, drop, owed: false, items: items.length, snap });
+  const due = !!owed?.resume && now >= owed.resume.due;
+  const no = (why) => ({ submit: false, why, drop, resume: false, boot: false, items: items.length, snap });
   if (paused) return no('pause');
-  if (!items.length && !due) return no(owed ? `owed-${owed.kind}-not-due` : String(todoText || '').trim() ? 'only-waiting' : 'todo-empty');
+  if (!items.length && !due) return no(owed?.resume ? 'owed-resume-not-due' : String(todoText || '').trim() ? 'only-waiting' : 'todo-empty');
   if (outstanding && !outstanding.sawBusy) return no('not-consumed');
   if (outstanding) return no('turn-running');
-  if (status !== 'idle') return no(waitingFor ? `session-${status}(${waitingFor})` : `session-${status || 'unknown'}`);
+  if (status !== 'idle' || waitingFor) return no(waitingFor ? `session-${status}(${waitingFor})` : `session-${status || 'unknown'}`);
   const lim = limitedBy(rateLimits, now);
-  let why = due ? `owed-${owed.kind}` : 'submit';
+  let why = due ? 'owed-resume' : 'submit';
   if (lim) {
     if (lim.resetsAt || limitedSince == null || now - limitedSince < c.noResetRetryMs) return no(`quota-${lim.kind}-until-${lim.resetsAt || '?'}`);
     why = `${why}-quota-retry`; // 没有恢复时间、等满 30 分钟：试一次
   }
-  if (!due && lastDone && lastDone.snap === snap && now - lastDone.at < backoffFor(lastDone, c)) return no('same-items-backoff');
-  return { submit: true, why, drop, owed: due, items: items.length, snap };
+  const boot = !!owed?.boot && items.length > 0;
+  if (!due && !boot && lastDone && lastDone.snap === snap && now - lastDone.at < backoffFor(lastDone, c)) return no('same-items-backoff');
+  if (boot) why = `${why}+boot`;
+  return { submit: true, why, drop, resume: due, boot, items: items.length, snap };
 }
 
-// 回 { clear, why }。上下文 ≥ 门槛、闲着满 clearIdleMs、只剩「等：」、交接档够新、最近没清过，才清
-export function decideClear({ now, paused, tokens, status, idleSince, todoText, handoffMtime, lastClear, cfg = {} }) {
+// 回 { clear, why }（维护者 2026-12-03 10:43 / 11:04，#547）：
+//   没暂停、上下文 ≥ 15 万、真的闲着（idle，不在等审批）、闲满 60 秒、没有已交未消费的提示，就清。
+//   **不看待办、不看交接档的修改时间**：每一轮结束时进度已经写进 Issue 或交接档（CLAUDE.md 现有规则），Mod 不检查、不为它叫醒模型。
+// clearMark：上次清空时 { tokens, turned }。清空以后 usage 还会报旧的数字，要等跑过一轮（busy → idle，turned）、
+//   数字也重新量过（和清空时不一样）才能再清；不拿时间往后推。
+export function decideClear({ now, paused, tokens, status, waitingFor, idleSince, outstanding, clearMark, cfg = {} }) {
   const c = { ...DEFAULTS, ...cfg };
   const no = (why) => ({ clear: false, why });
   if (paused) return no('pause');
   if (!(tokens >= c.clearTokens)) return no('below-threshold');
-  if (status !== 'idle' || idleSince == null) return no(`session-${status || 'unknown'}`);
-  if (now - idleSince < c.clearIdleMs) return no('not-idle-long-enough');
-  if (actionable(todoText).length) return no('has-work');
-  if (handoffMtime == null) return no('no-handoff');
-  if (now - handoffMtime > c.handoffFreshMs) return no('handoff-stale');
-  if (lastClear != null && now - lastClear < c.clearAgainMs) return no('cleared-recently');
+  if (status !== 'idle' || waitingFor) return no(waitingFor ? `session-${status}(${waitingFor})` : `session-${status || 'unknown'}`);
+  if (idleSince == null || now - idleSince < c.clearIdleMs) return no('not-idle-long-enough');
+  if (outstanding) return no('outstanding');
+  if (clearMark && (!clearMark.turned || tokens === clearMark.tokens)) return no('cleared-awaiting-turn');
   return { clear: true, why: 'clear' };
 }
