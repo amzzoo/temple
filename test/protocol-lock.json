@@ -1,17 +1,17 @@
 {
-  "protocol": 37,
-  "why": "PROTOCOL 37",
+  "protocol": 38,
+  "why": "PROTOCOL 38",
   "files": {
-    "shared/rules.js": "30112dc462dd17bdc62290b8c82d6b460f79abc0afabc329c8877486c092954b",
+    "shared/rules.js": "0ad67e730681a0f302e4dd45d98fcb4de04d4aeabf460425cdeb79a957ca57b1",
     "shared/room.js": "9bb27430a580a8c9a53957f5b8f4d102ff0e1db060ec671582ac501849008b6e",
     "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
     "shared/world.js": "1cfb650b1ab73ae3bfbbcb33cfbc8c8c1e376b437d5d5c10a2319bad5071df33",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
     "shared/lectures.js": "30bf10c8778597cbd012f8b511e265a35f8733488942530a5bc7279d285d3f08",
-    "shared/cushions.js": "d33ed23277a70f3abc919c71c0ff1d98ea13f1425d57d5be82af2ca629a33e6c",
+    "shared/cushions.js": "229b26bf228ab650095c1e96b9c097d4114978ed0bd67563d46ce2680006cbc8",
     "shared/garden.js": "7a611c658521f21eab6077b1985ff458d5ceb10137ac5ce82fb8ee0f22ea39ce",
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
-    "shared/bamboo.js": "212136c024586063cd967db016f1145ebe58c0a2879ab0cc1a85e4ca2c38d23e"
+    "shared/bamboo.js": "cb48b1fab05545d0de5c26534c748d65efb250e315914b2442090be6c72970ab"
   }
 }
