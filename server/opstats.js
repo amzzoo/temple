@@ -21,10 +21,12 @@ export const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
 // 此刻的人物活动（纯函数）：在线的人按身体状态分成互斥的四类（暂离 > 静坐 > 走动 > 站着），动作另外数（做动作的人也在上面某一类里）。
 // grace：断线了、还在宽限期里保留座位的人（不算在线）
 export function activity(room, t) {
-  const o = { online: 0, grace: 0, away: 0, sitting: 0, moving: 0, standing: 0, acting: {} };
+  // test、maint（#579）：在线、带测试 / 维护标识的人（也算在 online 里）；普通访客 = online − test − maint
+  const o = { online: 0, test: 0, maint: 0, grace: 0, away: 0, sitting: 0, moving: 0, standing: 0, acting: {} };
   for (const p of room.people.values()) {
     if (!p.online) { o.grace++; continue; }
     o.online++;
+    if (p.tg === 1) o.test++; else if (p.tg === 2) o.maint++;
     if (p.away) o.away++;
     else if (p.sitting) o.sitting++;
     else { const q = posAt(p, t); if (q.x !== p.dx || q.z !== p.dz) o.moving++; else o.standing++; }
@@ -55,7 +57,7 @@ export function aggregate(wins) {
   }
   // 取样那一刻的人数：每个窗口结束时一次，记平均、最少、最多、最后一次
   const ats = wins.map((x) => x.at).filter(Boolean), at = {};
-  for (const k of ['online', 'grace', 'away', 'sitting', 'moving', 'standing', 'connections', 'watchers', 'queue', 'leases', 'waitlist', 'offered']) {
+  for (const k of ['online', 'test', 'maint', 'grace', 'away', 'sitting', 'moving', 'standing', 'connections', 'watchers', 'queue', 'leases', 'waitlist', 'offered']) {
     const v = ats.map((a) => a[k]).filter((x) => typeof x === 'number');
     if (v.length) at[k] = { mean: r1(v.reduce((s, x) => s + x, 0) / v.length), min: Math.min(...v), max: Math.max(...v) };
   }

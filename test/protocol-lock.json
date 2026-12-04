@@ -1,10 +1,10 @@
 {
-  "protocol": 39,
-  "why": "#76 露天说法场改放佛号咒语（lecture.dais）：只是浏览器的节目选择和排播，服务器不用；旧页面照旧把主堂节目放在说法场，和服务器对得上",
+  "protocol": 40,
+  "why": "PROTOCOL 40：人物多了 tg（测试 / 维护访客标识，#579）；合并 main 带进 #581 的 lectures.js",
   "files": {
-    "shared/rules.js": "9f94b165f5419047d463188be4aa4849128f2b35dacb6ca2341a1d7f9a90aca0",
-    "shared/room.js": "9bb27430a580a8c9a53957f5b8f4d102ff0e1db060ec671582ac501849008b6e",
-    "shared/wire.js": "8cdea8d04cff1c090c82c620259c107a6590ab74f25224b28dce05e986f64190",
+    "shared/rules.js": "b86e593033d732c566a1bd2a7ab678a57398c338c2f1f1a101390c9835cc07db",
+    "shared/room.js": "550a2738cb048efaaa5b625daa031f473cc2c19cc9cf4c41ce2ea6c3f2e3c954",
+    "shared/wire.js": "fbff88e5c1e09edb55262dcbc02f1445efbec3191fd8be08c1c12e3f27b13726",
     "shared/world.js": "5636cea7999951c58c256bd8bdb763b1240b1b41693ddc5b5f748181cda6e704",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
     "shared/lectures.js": "2a2d7863ffcf8a00f86ebacac1478d664ea6bd838faeeacfc13ffa593e5619bf",

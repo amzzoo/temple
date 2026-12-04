@@ -14,6 +14,7 @@ import { Waitlist } from '../shared/waitlist.js';
 import { setWorld } from '../shared/rules.js';
 import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
 import { createLectureMedia } from './lecture-media.js';
+import { createBadges } from './badges.js';
 import { createStore } from './store.js';
 import { Worker } from 'node:worker_threads';
 import { Interest } from './interest.js';
@@ -108,6 +109,9 @@ export function start(opts = {}) {
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
 
   const files = loadFiles();
+  const badges = createBadges(); // 测试 / 维护标识的一次性票（#579）：只在这个进程的内存
+  // 在线、带标识的人数（#579）：普通访客 = 在线 − test − maint
+  const badged = () => { let test = 0, maint = 0; for (const p of room.people.values()) if (p.online && p.tg) { if (p.tg === 1) test++; else maint++; } return { test, maint }; };
   const lectureMedia = createLectureMedia({ programFile: env.LECTURE_PROGRAM_FILE || path.join(ROOT, 'public/lectures.json'), mediaDir: env.LECTURE_MEDIA_DIR || path.join(ROOT, 'public/lecture-media'), security: SECURITY });
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
@@ -216,7 +220,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), people: room.people.size, connections: all.size, queue: queue.length, gate: gateStatus(metrics.report()), watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: aoiStats(), sizes: sizes(), maps: perMap() }))); // maps：每张图的在场人数、区域人数、兴趣范围（#414）
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), badged: badged(), people: room.people.size, connections: all.size, queue: queue.length, gate: gateStatus(metrics.report()), watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: aoiStats(), sizes: sizes(), maps: perMap() }))); // maps：每张图的在场人数、区域人数、兴趣范围（#414）
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -815,10 +819,14 @@ export function start(opts = {}) {
     if (ipFull(c.ip, token)) return bye(c, 'busy');
     // 新来的访客进山门时已经照 wl.open() 算过名额（I2）；这里只守住轮到的人替他留的座位（回来的人原本就有座位）
     if (!c.fromWatch && !room.byToken.has(token) && freeSeats() <= wl.offered) return bye(c, 'full');
-    const r = room.join(token);
+    // 标识（#579）：只有这次新建人物才兑换 hello 带的票；回来的人、票无效、过期、用过的一律照普通访客，不回错误
+    const tag = room.byToken.has(token) ? 0 : badges.peek(c.badge);
+    const r = room.join(token, tag);
     // 观礼的人按了"入寺"、排队时最后的空位没了（例如座位改小）：回到观礼、候补原来的位置，如实说满了，不断线（#156；docs/PROTOCOL.md 观礼：还是满的留在观礼）
     if (r.error === 'full' && c.fromWatch) { wl.back(c.wkey, Date.now(), false); c.fromWatch = false; save(); startWatching(c); metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); }
     if (r.error) return bye(c, r.error); // 计数在 bye 里（bye.full、bye.hello）
+    if (tag && !r.resumed) { badges.take(c.badge); metrics.count(tag === 1 ? 'badge.test' : 'badge.maint'); }
+    c.badge = null;
     // 提交点（#315 7289532623 第 2 节）：room.join 成功的这一刻、同一段同步的程序里消掉票（票消掉 ⇔ 人在 Room 里，I4），
     // 马上绑连线，之后才做会出错的事（名单、快照、存档）。快照有没有送到和这件事无关：之后他是"回来的人"
     const k = c.wkey;
@@ -895,6 +903,7 @@ export function start(opts = {}) {
         else { detach(c, now, true); stopWatching(c); } // 回来的人（座位还在）
       }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
+      c.badge = typeof m.badge === 'string' && m.badge.length <= 64 ? m.badge : null; // 测试 / 维护标识的票（#579）：入寺时（admit）才看，不记日志
       clearTimeout(c.helloTimer); // 送了 hello 就不算"不说话的连接"：排队多久都不会因为 hello 超时被断开
       const fresh = !c.fromWatch && !room.byToken.has(m.token);
       // 空位都已经是排在前面的新访客、轮到的人、现在在等的候补的了（I2、wl.open）：现在就如实说满了，不用排到前面才知道（第二十八次：座位满时 3,000 人
@@ -1040,7 +1049,7 @@ export function start(opts = {}) {
   function loadNow() {
     const h = metrics.report(), n = room.presentCount();
     const recv = conns.size + watchers.size; // 收消息的人：入寺的 + 观礼的（排队的只收 queue，几乎没有流量）
-    return { t: Date.now(), present: n, connections: all.size, watchers: watchers.size, queue: queue.length, gate: gateStatus(h), cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
+    return { t: Date.now(), present: n, ...badged(), connections: all.size, watchers: watchers.size, queue: queue.length, gate: gateStatus(h), cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
       kbOut: +((h.bytesOutPerSec || 0) / 1024).toFixed(1), kbPerPerson: +((h.bytesOutPerSec || 0) / 1024 / Math.max(1, recv)).toFixed(2), msgsOut: h.msgsOutPerSec ?? 0,
       rssMB: h.memMB?.rss ?? 0, heapMB: h.memMB?.heap ?? 0, nearAvg: h.near?.avgMs ?? 0, nearMax: h.near?.maxMs ?? 0, nearWorkerP99: h.timings?.nearWorker?.p99 ?? null, nearWorkerMax: h.timings?.nearWorker?.max ?? null,
       slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoiOn(), steal: h.host?.stealPct ?? null, moveClick: toBrowser['move.click'], moveSwitches: MV.switches };
@@ -1106,6 +1115,7 @@ export function start(opts = {}) {
     current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems, chants: lectureMedia.chants, edge: { wsPerIp: int(env.WS_PER_IP, 0) || null, wsRate: int(env.WS_REQ_RATE, 0) || null, wsBurst: int(env.WS_REQ_BURST, 0) || null } }),
     apply: applySettings,
     opstats: opsSummary,
+    badges, publicOrigin: ORIGINS[0] || null, // 签发测试 / 维护标识（#579）：维护链接照对外的网址
     load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog(), opstats: opstats.status(metrics.windowMs) }),
     onSaved: () => opts.onSettingsSaved?.(),
   });

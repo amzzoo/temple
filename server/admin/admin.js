@@ -86,6 +86,18 @@ function edgeNote(v, e) {
   return v > e.wsPerIp ? `超过 Nginx 的每 IP 上限 ${e.wsPerIp}：第 ${e.wsPerIp + 1} 个以后会先被 Nginx 挡掉（浏览器只看到连不上）。要放宽就重跑安装脚本加 --ws-per-ip${rate}。` : `Nginx 的每 IP 上限是 ${e.wsPerIp}${rate}。`;
 }
 
+// 测试 / 维护标识（#579）：签一张维护的票，给出链接（对外的网址 + #badge=票）。票不留在页面以外的地方
+$('#badgeMaint').addEventListener('click', async () => {
+  const msg = $('#badgeMsg'), out = $('#badgeLink'); msg.textContent = '签发中…'; out.hidden = true; out.value = '';
+  try {
+    const r = await fetch('/api/badge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'maint' }) });
+    const d = await r.json();
+    if (!r.ok) { msg.textContent = d.error || '签发失败'; return; }
+    out.value = d.link || '#badge=' + d.ticket; out.hidden = false; out.select();
+    msg.textContent = `${new Date(d.redeemBy).toLocaleTimeString()} 前用${d.link ? '' : '（这台没设 ALLOWED_ORIGINS：自己接在网站网址后面）'}`;
+  } catch (e) { msg.textContent = '签发失败：' + e.message; }
+});
+
 $('#save').addEventListener('click', async () => {
   const out = {};
   for (const i of document.querySelectorAll('input[data-key]')) {
