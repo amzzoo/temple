@@ -13,5 +13,6 @@
 - [x] 更多语言：缅甸文、高棉文、僧伽罗文、印地文（temple-front#92，2026-12-02）
 - [ ] 从右到左的语言（阿拉伯文、希伯来文等）需要另外调整布局
 - [ ] 背景分页断线以后多久才重连、会不会超过宽限期（`GRACE_MS` 60 秒）丢座位：还没在普通机器上量过（#330 7414562780：devbox CPU 满载的 headless Chrome 上要好几分钟，回来成了新人物；Chrome 隐藏分页的计时器节流、省电模式冻结分页都可能拖慢，未验证）。丢了座位现在会照实结束本地静坐（temple-front#133）。要量时：普通 Chrome 分页放背景 10 分钟以上，网站机 `ss -K` 切连线，记重连花几秒、人物 id 变没变
+- [ ] `seats` 改成后台存了马上生效、不重启（CLAUDE.md「能即时生效就不重启」；#588 评估，2026-12-04，#498 期间不做）：蒲团和 seats 无关（`shared/cushions.js`），seats 只是 `room.seats` 容量；改小时 `Room.freeSeat` 已经留着在寺的人、满了如实说满；候补每轮用 `freeSeats()` 读 `room.seats`，改大自然发空位；seats 本来就 `browser: true`，马上生效的路径会推 cfg 给浏览器。要做的：`shared/settings.js` 标 `live`、`applySettings` 里 `room.seats = cfg.seats`（压测模式照旧用 `LOADTEST_SEATS`）、`server/main.js` 的 `/health`、`meta`、`load` 改读 `room.seats`，测试改大发候补、改小不踢人；设定名「（蒲团数）」顺手改掉。`courts`、`lecture.*` 要重建地图或排播，`listen.backlog`、`node.semiSpaceMB` 是进程启动参数，照旧重启
 - [ ] 正式运营前：备份和恢复演练。备份不放在同一个云账号里、要加密（存哪里、钥匙由维护者定）；正式运营换新服务器那次就当恢复演练，记下中断多久、恢复到哪一刻（#83）
 - [ ] 同 IP 上限挡不住大量代理 IP 占座（没有账号体系就无法彻底解决），必要时在 Nginx 层加更严格的限制

@@ -25,6 +25,16 @@ devbox 是几个 Claude 窗口共用的。2026-12-04 一次 headless Chrome 开�
 - 开之前看一下 CPU（`(Get-CimInstance Win32_Processor).LoadPercentage`），已经很高就先不开；开着的时候 CPU 一直满，先关掉自己的 Chrome，再想别的办法。
 - 要长时间开着 3D 画面的验收（例如等 30 分钟静坐），在普通机器上做，或请维护者在自己的浏览器看。
 
+## 入寺慢、入寺失败：怎么查日志（#588）
+
+维护者说「正在入寺 → 连不上」时，先在网站机保存日志（`/var/log/nginx/access.log*`、`error.log*`、`journalctl -u jingshan`、`journalctl -k | grep -i oom` 复制到 `~/diag-<Issue>/`，只给 ubuntu 读，不带出、不公开），再对照：
+
+- `sudo node /opt/jingshan/current/scripts/entry-timeline.mjs [--from 13:00] [--to 15:00]`：窗口里载入过的每个真浏览器来源（IP + 浏览器分开算，加盐 hash，不印 IP、token；一次 `/ws` 都没有的也列）每次载入到入寺几秒、非 101 的 `/ws`；只按载入时刻筛，入寺和 `/ws` 落在窗口外也照算；同来源 30 秒内又载入、前一次没入寺的标「分不开」（刷新或两个分页），加上 opstats 有 join / leave / bye 的分钟。2026-12-04 正常的是 3–8 秒。
+- 怎么判断入寺：载入时抓一次 `cfg.json`、`lectures.json`，入寺拿到快照后再抓一次 `lectures.json`（前端改了要重核）。Nginx 的 `/ws` 那一行在**连线关掉时**才写；请求一到 Nginx 就一定留一行，**卡住的那段一行都没有 = 请求没到 Nginx**（浏览器还没开连线，或 TCP / TLS 在 HTTP 之前断了），不是服务器的事。
+- 后台存设定**会重启的只有 8 项**（`shared/settings.js` 里没标 `live` 的，2026-12-04 核）：`seats`、`courts`、`lecture.enabled`、`lecture.hourUtc`、`lecture.minuteUtc`、`lecture.mode`、`listen.backlog`、`node.semiSpaceMB`；其余 54 项马上生效、不断线。存到这 8 项之一：服务器送 `bye:restart` 后自己结束，systemd 等 `RestartSec=3` 才拉起来，**大约停 4 秒**，这几秒重连的会拿到 502（2026-12-04 11:22 维护者因此刷新两次）。前端收到 `bye:restart` 等 4–7 秒才重连、20 秒内照样显示「正在入寺」（temple-front#138）。`RestartSec=3` 不改（防一直崩溃、一直重启，#588 Fable 7416763664）。部署走 `systemctl restart`，约 1 秒。
+- journal 看重启（`设定改了，重启服务` / `systemctl restart`）、部署（`Accepted publickey for deploy`、`USER=deploy … jingshan-deploy`）的时刻。
+- 维护者下次遇到时要的最小诊断：第几分钟、自己恢复还是刷新了；方便的话 DevTools → Network → 筛 `ws` 那一行的状态和时间（没有那一行 = 浏览器还没开连线）。
+
 ## 部署
 
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
