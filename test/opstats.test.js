@@ -27,7 +27,7 @@ test('#282 活动：在线的人分成互斥的四类（暂离 > 静坐 > 走动
     at(0, 0, { online: false }), // 宽限期
   ];
   const room = { people: new Map(people.map((p, i) => [i, p])), actions: { worship: { dur: 100 }, bow: { dur: 100 } } };
-  assert.deepEqual(activity(room, 1000), { online: 6, grace: 1, away: 1, sitting: 1, moving: 1, standing: 3, acting: { worship: 1 } });
+  assert.deepEqual(activity(room, 1000), { online: 6, test: 0, maint: 0, grace: 1, away: 1, sitting: 1, moving: 1, standing: 3, acting: { worship: 1 } });
 });
 
 test('#282 一分钟的合计：次数、字节、时间加起来；p99 不平均，留每个窗口的；人数是取样那一刻的（平均、最少、最多）', () => {
