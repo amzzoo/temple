@@ -1,12 +1,12 @@
 // 静山寺 · 后台设定页（浏览器这边）：照服务器给的设定表生成表单；上面是负载面板（#139），每 5 秒刷新
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let table = [], values = {}, saved = {}, perf = {}, metrics = {}, edge = null;
+let table = [], values = {}, saved = {}, perf = {}, metrics = {}, edge = null, chants = null;
 
 async function load() {
   const r = await fetch('/api/settings');
   const d = await r.json();
-  table = d.table; values = d.values; saved = d.saved || {}; perf = d.perf || {}; metrics = d.metrics || {}; edge = d.edge || null;
+  table = d.table; values = d.values; saved = d.saved || {}; perf = d.perf || {}; metrics = d.metrics || {}; edge = d.edge || null; chants = d.chants || null;
   $('#problems').textContent = Object.keys(d.problems || {}).length ? '存档里有不对的值，这些用了默认值：' + Object.entries(d.problems).map(([k, v]) => `${k}（${v}）`).join('、') : '';
   render(d.source || {});
 }
@@ -45,7 +45,7 @@ function render(source) {
       input.dataset.key = s.key;
       if (s.max !== undefined) input.max = s.max;
       const err = el('div', { className: 'err' }); err.dataset.err = s.key;
-      const hint = s.key === 'maxPerIp' ? el('div', { className: 'err', id: 'edgeHint' }) : null; // Nginx 那一层的每 IP 上限（#200 方案 A）
+      const hint = s.key === 'maxPerIp' ? el('div', { className: 'err', id: 'edgeHint' }) : s.key === 'lecture.dais' ? el('div', { className: 'err', id: 'chantHint' }) : null; // Nginx 那一层的每 IP 上限（#200 方案 A）；露天说法场实际有的素材（#76）
       const tr = el('tr', {},
         el('td', {}, s.label, el('span', { className: s.live ? 'tag live' : 'tag', textContent: s.live ? '马上生效' : '要重启' }), badge(s.key), el('div', { className: 'key' }, s.key + (source[s.key] && source[s.key] !== 'default' ? `（来源：${source[s.key] === 'saved' ? '后台' : '环境变量'}）` : '')), s.note ? el('div', { className: 'note' }, s.note) : '', err, hint || ''),
         el('td', { className: 'num' }, input, ' ', s.unit || ''),
@@ -68,7 +68,16 @@ function mark() {
     const s = table.find((t) => t.key === i.dataset.key);
     i.closest('tr').classList.toggle('changed', Number(i.value) !== s.def);
     if (s.key === 'maxPerIp') { const h = $('#edgeHint'); if (h) h.textContent = edgeNote(Number(i.value), edge); }
+    if (s.key === 'lecture.dais') { const h = $('#chantHint'); if (h) h.textContent = chantNote(Number(i.value), chants); }
   }
+}
+// 露天说法场（#76）：照服务器载入的节目单如实写每种佛号、咒语有没有素材；选的那种没有就写"未就绪"（门牌筹备中、不播）
+const CHANT_KEYS = ['', 'amitabha', 'shurangama'];
+function chantNote(v, c) {
+  if (!c) return '实际素材不明（服务器没有回报节目单）。';
+  const list = CHANT_KEYS.filter(Boolean).map((k) => { const x = c[k]; return x && x.count ? `${x.name}：${x.count} 段、共 ${Math.round(x.seconds / 60)} 分钟（${x.titles.join('、')}）` : `${x ? x.name : k}：没有素材，未就绪`; });
+  const pick = c[CHANT_KEYS[v]];
+  return `实际可用素材：${list.join('；')}。` + (v === 0 ? '现在选的是关闭。' : pick && !pick.count ? `现在选的${pick.name}没有素材：门牌显示筹备中、不播。` : '');
 }
 // 后台的 maxPerIp 和 Nginx 那一层（安装参数 --ws-per-ip、--ws-rate）对照：超过就如实说多的人会先被 Nginx 挡掉（浏览器只看到连不上，不是「同一个网络的人太多」）
 function edgeNote(v, e) {

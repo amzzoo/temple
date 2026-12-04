@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream';
-import { normalizeProgram } from '../shared/lectures.js';
+import { normalizeProgram, chantStatus } from '../shared/lectures.js';
 
 const MIME = { mp3:'audio/mpeg', m4a:'audio/mp4', ogg:'audio/ogg', opus:'audio/ogg', wav:'audio/wav', mp4:'video/mp4', webm:'video/webm' };
 export function byteRange(value, size) {
@@ -30,7 +30,9 @@ export function createLectureMedia({ programFile, mediaDir, security = {} }) {
   }
   const publicProgram={...program,episodes:program.episodes.map(({file,...e})=>e)};
   const json=Buffer.from(JSON.stringify(publicProgram));
-  return function serve(req,res,pathname){
+  serve.chants=chantStatus(program); // 后台：露天说法场的佛号、咒语实际有没有素材（#76）
+  return serve;
+  function serve(req,res,pathname){
     if(pathname==='/lectures.json'){
       res.writeHead(200,{...security,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Content-Length':json.length});
       res.end(req.method==='HEAD'?undefined:json);return true;
@@ -46,5 +48,5 @@ export function createLectureMedia({ programFile, mediaDir, security = {} }) {
     if(req.method==='HEAD'||!f.size){res.end();return true;}
     pipeline(fs.createReadStream(f.file,{start:range.start,end:range.end}),res,err=>{if(err&&!res.destroyed)res.destroy(err);});
     return true;
-  };
+  }
 }

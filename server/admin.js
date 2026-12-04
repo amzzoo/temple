@@ -44,7 +44,7 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, a
     if (req.method === 'GET' && files[url]) { res.writeHead(200, { ...HEADERS, 'Content-Type': files[url].type }); return res.end(files[url].body); }
     if (url === '/api/settings' && req.method === 'GET') {
       const cur = current();
-      return json(res, 200, { table: SETTINGS, saved: cur.saved, values: cur.values, source: cur.source, problems: cur.problems, perf: PERF_VIEW, metrics: METRICS, edge: cur.edge || null });
+      return json(res, 200, { table: SETTINGS, saved: cur.saved, values: cur.values, source: cur.source, problems: cur.problems, perf: PERF_VIEW, metrics: METRICS, edge: cur.edge || null, chants: cur.chants || null });
     }
     if (url === '/api/load' && req.method === 'GET') return json(res, 200, load ? load() : { now: null, history: [], log: [] });
     if (url === '/api/opstats' && req.method === 'GET') {
