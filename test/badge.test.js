@@ -70,6 +70,27 @@ test('#579 签票脚本：只连网站机本机的后台，kind 只能是 test /
   assert.match(remoteCommand('test'), /"kind":"test"/);
 });
 
+test('#579 线上验收脚本 badge-check：url 只收 ws(s)://主机/ws，判定四项', async () => {
+  const { parseArgs: checkArgs, judge } = await import('../scripts/badge-check.mjs');
+  assert.equal(checkArgs(['--ssh', 'ubuntu@10.0.0.5']).url, 'wss://jingshan.org/ws');
+  assert.equal(checkArgs(['--ssh', 'ubuntu@10.0.0.5', '--url', 'ws://127.0.0.1:3100/ws', '--kind', 'maint']).kind, 'maint');
+  assert.throws(() => checkArgs(['--ssh', 'ubuntu@10.0.0.5', '--url', 'https://x/ws']), /--url/);
+  assert.throws(() => checkArgs(['--ssh', 'ubuntu@10.0.0.5', '--url', 'wss://a b/ws']), /--url/);
+  const snap = (you, people) => ({ t: 'snapshot', you, people });
+  const join = (p) => ({ t: 'ev', a: 'join', p });
+  const good = {
+    A: { me: 'a', msgs: [snap('a', [{ id: 'a', tg: 1 }]), join({ id: 'b' }), join({ id: 'c' })] },
+    B: { me: 'b', msgs: [snap('b', [{ id: 'a', tg: 1 }, { id: 'b' }])] },
+    C: { me: 'c', msgs: [snap('c', [{ id: 'c' }])] },
+  };
+  assert.equal(judge(good, 'test').ok, true);
+  assert.equal(judge(good, 'maint').ok, false, '要维护票却是测试票');
+  const reused = structuredClone(good); reused.A.msgs[2] = join({ id: 'c', tg: 1 });
+  assert.deepEqual(judge(reused, 'test').checks, { aSelf: true, bSeesA: true, bPlain: true, cReused: false });
+  const missing = structuredClone(good); missing.A.msgs = [snap('a', [{ id: 'a', tg: 1 }])];
+  assert.equal(judge(missing, 'test').ok, false, '没收到 B 的 join 不算通过');
+});
+
 // ---------- 整个服务器：后台签票 → hello 带票入寺 ----------
 let app, port, adminPort, dataDir;
 before(async () => {
