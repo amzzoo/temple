@@ -37,6 +37,8 @@
 
 同步 PR 合并、部署成功后，用 `curl -s https://jingshan.org/ | grep -o '/r/[a-z0-9]*/app.js'` 拿到新的版本路径，再看这次改的档里有没有新的代码，确认上线的是新版，然后才做真浏览器检查。
 
+真浏览器连线上也要**带测试票**（`docs/OPERATIONS.md`「测试 / 维护标识」），不然会被算进公开人数（#344 2026-12-04 15:36 那次就没带）。开页面之前用 `node scripts/badge.mjs --ssh ubuntu@<网站机> --key <钥匙路径> --kind test` 签一张，写进 `sessionStorage` 的 `js_badge`：Playwright 用 `addInitScript`；直接用 CDP 的脚本在 `Page.navigate` 之前送 `Page.addScriptToEvaluateOnNewDocument`。只写一次（例如另设一个记号），重新载入时别再写已经用掉的票。画面上自己的名牌旁边有「测试」小字、首页人数不算自己，就是带上了。
+
 截图不进 main。放在私有仓库的 `shots/<Issue 号>` 分支，档案放在根目录（已有 `shots/74`、`shots/111`、`shots/360`、`shots/367`、`shots/368`），没有这个分支就先从 main 开一个。用 contents API 传，不用切换工作树：
 
 ```bash
