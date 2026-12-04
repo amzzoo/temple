@@ -34,7 +34,7 @@ const hostOk = (h) => { if (!h) return false; const name = h.startsWith('[') ? h
 
 // store：createStore(DATA_DIR, 'settings.json')；current()：回传现在生效的值和来源；
 // apply(values)：存好之后套用，回传 { restart, changes }（没给就一律重启）；load()：负载；onSaved()：要重启时请服务重启
-export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, apply = null, load = null, opstats = null, onSaved, log = () => {} }) {
+export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, apply = null, load = null, opstats = null, onSaved, log = () => {}, badges = null, publicOrigin = null }) {
   const files = Object.fromEntries(Object.entries(FILES).map(([u, f]) => [u, { body: fs.readFileSync(path.join(DIR, f.file)), type: f.type }]));
   const json = (res, code, obj) => { res.writeHead(code, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 
@@ -52,10 +52,33 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, a
       const days = Math.min(Math.max(parseInt(new URL(req.url, 'http://x').searchParams.get('days'), 10) || 7, 1), 31);
       return void opstats(days).then((r) => json(res, r.ok ? 200 : 500, r), (e) => json(res, 500, { ok: false, error: e.message }));
     }
-    if (url === '/api/settings' && req.method === 'POST') {
+    // 写入的请求（存设定、签标识）：别的网站的页面不能叫本机浏览器送（Origin），也不能用表单送（只收 application/json）
+    const writeOk = () => {
       const origin = req.headers.origin;
-      if (origin && !hostOk(origin.replace(/^https?:\/\//, ''))) return json(res, 403, { error: 'origin' });
-      if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return json(res, 415, { error: '要用 application/json' });
+      if (origin && !hostOk(origin.replace(/^https?:\/\//, ''))) { json(res, 403, { error: 'origin' }); return false; }
+      if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) { json(res, 415, { error: '要用 application/json' }); return false; }
+      return true;
+    };
+    // 测试 / 维护标识（#579）：签一张一次性、10 分钟内要用的票。回的票不写日志、不存档；日志只写签了哪一种、几点前用
+    if (url === '/api/badge' && req.method === 'POST') {
+      if (!writeOk()) return;
+      if (!badges) return json(res, 404, { error: '这台没有开标识' });
+      let body = '';
+      req.setEncoding('utf8');
+      req.on('data', (d) => { body += d; if (body.length > 1024) req.destroy(); });
+      req.on('end', () => {
+        let kind;
+        try { kind = JSON.parse(body).kind; } catch { return json(res, 400, { error: '不是 JSON' }); }
+        const r = badges.issue(kind);
+        if (r.error === 'kind') return json(res, 400, { error: 'kind 要是 test 或 maint' });
+        if (r.error === 'full') return json(res, 429, { error: '待用的票太多了（最多 20 张），等 10 分钟作废或先用掉' });
+        log(`[后台] 签发${kind === 'test' ? '测试' : '维护'}标识 1 张，${new Date(r.redeemBy).toISOString().slice(11, 16)} UTC 前用`);
+        json(res, 200, { ticket: r.ticket, redeemBy: r.redeemBy, ...(publicOrigin ? { link: `${publicOrigin}/#badge=${r.ticket}` } : {}) });
+      });
+      return;
+    }
+    if (url === '/api/settings' && req.method === 'POST') {
+      if (!writeOk()) return;
       let body = '';
       req.setEncoding('utf8');
       req.on('data', (d) => { body += d; if (body.length > 64 * 1024) req.destroy(); });

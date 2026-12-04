@@ -4,6 +4,15 @@
 
 <!-- 原样搬自 CLAUDE.md「## 部署」（2026-12-02，#457，基线 3726b05）；文字没改 -->
 
+## 测试 / 维护标识（#579）
+
+线上验收、维护时让画面上的人如实标出「测试」「维护」（名牌旁的灰色小字），不另开账号、不加钥匙，沿用「SSH → 后台 127.0.0.1:3001」的认证：
+
+- 开发、验收：`node scripts/badge.mjs --ssh ubuntu@<网站机> --key <钥匙路径> [--kind test]`（也可以设 `JINGSHAN_SSH`、`JINGSHAN_KEY`；钥匙路径不进 GitHub）。印出一张票，每跑一次签一张；Playwright 用 `addInitScript` 写进 sessionStorage，前端在 hello 带上。
+- 维护：后台设定页「测试 / 维护标识」按「签发维护标识」，得到 `https://jingshan.org/#badge=<票>`（# 后面不送服务器、不进 Nginx 日志）。已经在寺里的先主动离寺再开。
+- 票 10 分钟内用、只能用一次、待用最多 20 张；只在主进程内存，不写存档、opstats、日志（日志只写签了哪一种、几点前用）。人物离开（宽限期过了）或服务重启就变回普通访客，下次再签。
+- 人数：`/health` 的 `badged`、后台负载、opstats 的 `test` / `maint`；普通访客 = online − test − maint。
+
 ## 部署
 
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
