@@ -12,6 +12,17 @@
 - 维护：后台设定页「测试 / 维护标识」按「签发维护标识」，得到 `https://jingshan.org/#badge=<票>`（# 后面不送服务器、不进 Nginx 日志）。已经在寺里的先主动离寺再开。
 - 票 10 分钟内用、只能用一次、待用最多 20 张；只在主进程内存，不写存档、opstats、日志（日志只写签了哪一种、几点前用）。人物离开（宽限期过了）或服务重启就变回普通访客，下次再签。
 - 人数：`/health` 的 `badged`、后台负载、opstats 的 `test` / `maint`；普通访客 = online − test − maint。
+- 线上验收（窗口1 Fable 7411084694）：`node scripts/badge-check.mjs --ssh ubuntu@<网站机> --key <钥匙路径> [--kind test|maint] [--url wss://jingshan.org/ws]`。签一张票，开三条连线：A 带票、B 普通、C 再用同一张票；通过（结束码 0）= A 自己和 B 都看到 A 带标识、B 和 C 是普通访客（票只能用一次）。印一行 JSON，不印票。三条连线最后关掉，座位过了断线宽限期放掉。改了 badge、前端半做完、正式运营换新服务器以后都再跑一次，`--kind test`、`--kind maint` 各一次。
+
+## devbox 上的浏览器验收（#330 Fable 7414650555）
+
+devbox 是几个 Claude 窗口共用的。2026-12-04 一次 headless Chrome 开着两个分页跑了两个小时，CPU 一直满，把电脑卡住，维护者叫停。为什么这么吃：devbox 的 headless Chrome 没有显卡，WebGL 由 CPU 用软件画（swiftshader），每一格都在 CPU 上算；维护者自己的浏览器用显卡画，同一个页面 CPU 才 30% 左右。
+
+- **维护者 2026-12-04 14:55 UTC：尽量不用 headless 浏览器；真要用，先和另一个窗口（服务器 ↔ 前端）在相关 Issue 说好，同一时间只能一个窗口用**，用完在同一处说一声。
+- 能用 Node 连线（`ws`，像 `scripts/badge-check.mjs`）验的协议、人数、标识、重连、PROTOCOL 升级，就不开浏览器。
+- 一定要看画面时：视窗开小（400×300），分页只开要的几个，看完马上关掉整个 Chrome（不只关分页），不留着等下一步。
+- 开之前看一下 CPU（`(Get-CimInstance Win32_Processor).LoadPercentage`），已经很高就先不开；开着的时候 CPU 一直满，先关掉自己的 Chrome，再想别的办法。
+- 要长时间开着 3D 画面的验收（例如等 30 分钟静坐），在普通机器上做，或请维护者在自己的浏览器看。
 
 ## 部署
 
