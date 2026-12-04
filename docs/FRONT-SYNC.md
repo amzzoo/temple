@@ -25,3 +25,17 @@
 3. 再核一次公开的 `shared/` 和私有一致，然后关掉 `shared-sync` 的 PR。
 
 不要为了让同步 PR 变绿，去公开侧改 `shared/` 的内容；也不要合 CI 红的 PR。
+
+## 部署后的线上检查和截图
+
+同步 PR 合并、部署成功后，用 `curl -s https://jingshan.org/ | grep -o '/r/[a-z0-9]*/app.js'` 拿到新的版本路径，再看这次改的档里有没有新的代码，确认上线的是新版，然后才做真浏览器检查。
+
+截图不进 main。放在私有仓库的 `shots/<Issue 号>` 分支，档案放在根目录（已有 `shots/74`、`shots/111`、`shots/360`、`shots/367`、`shots/368`），没有这个分支就先从 main 开一个。用 contents API 传，不用切换工作树：
+
+```bash
+base64 -w0 x.png > b64.txt
+printf '{"message":"shots: #74 …","branch":"shots/74","content":"%s"}' "$(cat b64.txt)" > put.json
+gh api -X PUT repos/amzzoo/temple/contents/<档名>.png --input put.json
+```
+
+报告里这样引用：`![](https://github.com/amzzoo/temple/blob/shots/74/<档名>.png?raw=true)`。分支名是 `shots/74`，**不是** `shots` 分支下的 `74/` 资料夹，写错的话 API 会回 404 "Branch shots not found"（2026-12-04 #74 碰到过）。
