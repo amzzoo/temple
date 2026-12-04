@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeProgram, playingAt, captionAt, DAY_MS, lectureGain, lecturePlaces } from '../shared/lectures.js';
 import { buildWorld } from '../shared/world.js';
-import { validate, effective, browserCfg } from '../shared/settings.js';
+import { validate, effective, browserCfg, SETTINGS } from '../shared/settings.js';
 
 const raw=()=>({version:1,firstDay:'2026-11-26',episodes:[{id:'a',title:'甲',kind:'audio',file:'001.wav',duration:120,cues:[{start:0,end:10,text:'甲一'},{start:10,end:20,text:'甲二'}]},{id:'b',title:'乙',kind:'video',file:'b.webm',duration:180}]});
 const start=Date.UTC(2026,10,26,12);
@@ -48,10 +48,10 @@ test('讲堂内外音量只读取区域多边形；旧地图按距离衰减，�
  assert.equal(lectureGain({x:30,z:0},[{x:0,z:0}]),0,'旧地点：再远也是真正 0');
 });
 
-test('#76 地点：每间讲堂 + 露天说法场，主堂（编号最小的讲堂）和说法场同一个节目；说法场在讲座上、面向听众、不放幕布，听讲范围是说法场',()=>{
+test('#76 地点：每间讲堂 + 露天说法场，主堂是编号最小的讲堂，说法场另放佛号、咒语（#76 2026-12-04）；说法场在讲座上、面向听众、不放幕布，听讲范围是说法场',()=>{
  for(const courts of [0,1,4,7]){
   const world=buildWorld({courts}),places=lecturePlaces(world);
-  assert.deepEqual(places.filter(p=>p.main).map(p=>p.id),courts?['lecture1','dais']:['dais']);assert.equal(places.at(-1).id,'dais');
+  assert.deepEqual(places.filter(p=>p.main).map(p=>p.id),courts?['lecture1']:[]);assert.equal(places.at(-1).id,'dais');
   const d=places.at(-1),b=world.blocks.dais,a=world.zones.assembly;
   assert.equal(d.screen,false);assert.equal(d.builtInPlatform,true);assert.equal(d.yaw,0,'面向南边（+z）的说法场');
   assert.ok(d.x>=Math.min(...b.map(v=>v[0]))&&d.x<=Math.max(...b.map(v=>v[0]))&&d.z>=Math.min(...b.map(v=>v[1]))&&d.z<=Math.max(...b.map(v=>v[1])),'在讲座上');
@@ -64,7 +64,7 @@ test('#76 地点：每间讲堂 + 露天说法场，主堂（编号最小的讲�
 
 test('新地图录播锚点落在讲坛并朝向讲堂门；院落数变化不保留旧舞台',()=>{
  const world=buildWorld(),places=lecturePlaces(world).filter(p=>p.id!=='dais');assert.deepEqual(places.map(p=>p.id),['lecture1','lecture2','lecture3','lecture4'],'每间讲堂各一个听区（#76 P2）');
- assert.deepEqual(lecturePlaces(world).filter(p=>p.main).map(p=>p.id),['lecture1','dais'],'主堂：编号最小的讲堂 + 露天说法场');
+ assert.deepEqual(lecturePlaces(world).filter(p=>p.main).map(p=>p.id),['lecture1'],'主堂：编号最小的讲堂（露天说法场 #76 2026-12-04 起另放佛号）');
  for(const p of places){const seat=world.blocks[p.id+'Seat'],door=world.regions[p.id].door;
   assert.ok(p.x>=Math.min(...seat.map(v=>v[0]))&&p.x<=Math.max(...seat.map(v=>v[0])));
   assert.equal(p.z,door.z);assert.equal(Math.sin(p.yaw),door.nx);assert.ok(Math.abs(Math.cos(p.yaw)-door.nz)<1e-10);
@@ -107,7 +107,7 @@ test('#76 P2 分堂：节目照 hall 分到各堂；不带 hall 的在主堂；�
  assert.deepEqual(program.halls.lecture2,{name:'英语堂',speaker:'',lang:'English'});
  const world=buildWorld(),P=Object.fromEntries(lecturePlaces(world).map(p=>[p.id,p]));
  assert.deepEqual(programFor(program,P.lecture1).episodes.map(e=>e.id),['a']);
- assert.deepEqual(programFor(program,P.dais).episodes.map(e=>e.id),['a'],'露天说法场和主堂同一节目');
+ assert.deepEqual(programFor(program,P.dais).episodes.map(e=>e.id),[],'露天说法场不再和主堂共用节目（#76 2026-12-04）');
  assert.deepEqual(programFor(program,P.lecture2).episodes.map(e=>e.id),['b','c']);
  assert.equal(programFor(program,P.lecture3).episodes.length,0);assert.equal(programFor(program,P.lecture3).links.length,1);
  assert.equal(playingAt(Date.parse('2026-01-02T12:00:30Z'),programFor(program,P.lecture2)).episode.id,'c','各堂自己排播');
@@ -118,4 +118,38 @@ test('#76 P2 分堂：节目照 hall 分到各堂；不带 hall 的在主堂；�
  assert.throws(()=>normalizeProgram({version:1,episodes:[ep('x',{hall:'../a'})]}),/讲堂编号/);
  assert.throws(()=>normalizeProgram({version:1,episodes:[],halls:{lecture1:{name:''}}}),/堂名/);
  assert.throws(()=>normalizeProgram({version:1,episodes:[],halls:[]}),/门牌/);
+});
+
+test('#76 露天说法场放佛号、咒语：后台 lecture.dais 选，整天照服务器时钟循环，主堂和其他讲堂不变', async () => {
+ const {programFor,hallSign,chantStatus,DAIS_CHANTS}=await import('../shared/lectures.js');
+ const ep=(id,extra={})=>({id,kind:'audio',title:id,speaker:'',duration:60,file:id+'.mp3',...extra});
+ const program=normalizeProgram({version:1,firstDay:'2026-01-01',episodes:[ep('talk'),ep('b',{hall:'lecture2'}),ep('ami1',{hall:'dais',chant:'amitabha',duration:100}),ep('ami2',{hall:'dais',chant:'amitabha',duration:50})]});
+ const P=Object.fromEntries(lecturePlaces(buildWorld()).map(p=>[p.id,p]));
+ assert.equal(P.dais.main,false);assert.equal(P.dais.chant,true);assert.equal(P.lecture1.main,true);
+ assert.deepEqual(programFor(program,P.lecture1).episodes.map(e=>e.id),['talk'],'主堂照旧，不放佛号');
+ assert.deepEqual(programFor(program,P.lecture2).episodes.map(e=>e.id),['b']);
+ assert.deepEqual(programFor(program,P.dais).episodes.map(e=>e.id),['ami1','ami2'],'没给设定照默认 1 = 阿弥陀佛');
+ assert.deepEqual(programFor(program,P.dais,{'lecture.dais':0}).episodes,[],'0 关闭');
+ assert.deepEqual(programFor(program,P.dais,{'lecture.dais':2}).episodes,[],'楞严咒没有素材：不拿别的顶替');
+ assert.equal(hallSign(program,P.dais,{'lecture.dais':2}).ready,false,'没有素材：筹备中');
+ assert.equal(hallSign(program,P.dais,{'lecture.dais':1}).ready,true);
+ // 整天循环：不看 hourUtc、mode；从 firstDay 00:00 UTC 一段接一段，一轮 150 秒
+ const t0=Date.parse('2026-01-01T00:00:00Z'), d=programFor(program,P.dais,{'lecture.dais':1});
+ const at=(sec,cfg={})=>playingAt(t0+sec*1000,d,cfg);
+ assert.equal(at(-1).state,'waiting');
+ assert.equal(at(10).episode.id,'ami1');assert.equal(at(10).position,10);
+ assert.equal(at(120).episode.id,'ami2');assert.equal(at(120).position,20);assert.equal(at(120).nextAt,t0+150000);
+ assert.equal(at(160).episode.id,'ami1');assert.equal(at(160).cycle,1);assert.ok(Math.abs(at(160).position-10)<1e-9);
+ const late=at(86400*3+7,{'lecture.hourUtc':23,'lecture.mode':0});assert.equal(late.state,'playing','每天开播时间、排播方式不管佛号');
+ assert.equal(late.episode.id,'ami1');assert.ok(Math.abs(late.position-((86400*3+7)%150))<1e-6);
+ assert.equal(at(10,{'lecture.enabled':0}).state,'disabled','讲经总开关照样关得掉');
+ // 素材检查：chant 只能是那两种、只能在 dais
+ assert.throws(()=>normalizeProgram({version:1,episodes:[ep('x',{chant:'amitabha'})]}),/佛号/);
+ assert.throws(()=>normalizeProgram({version:1,episodes:[ep('x',{hall:'dais',chant:'om'})]}),/佛号/);
+ assert.deepEqual(DAIS_CHANTS,['','amitabha','shurangama']);
+ const st=chantStatus(program);assert.equal(st.amitabha.count,2);assert.equal(st.amitabha.seconds,150);assert.equal(st.shurangama.count,0);
+ // 后台设定：马上生效、浏览器也拿到、范围 0–2
+ const row=SETTINGS.find(r=>r.key==='lecture.dais');assert.ok(row.live&&row.browser);assert.equal(row.def,1);
+ assert.equal(validate({'lecture.dais':2}).ok,true);assert.equal(validate({'lecture.dais':3}).ok,false);
+ assert.equal(browserCfg(effective({'lecture.dais':2}).values)['lecture.dais'],2);
 });
