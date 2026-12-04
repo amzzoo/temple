@@ -22,6 +22,8 @@
 2. 有 Codex 等评审意见，先查是不是已经在这一版修好了（例如 #587 那条是旧提交的，front#132 修了）。没修好的照 CLAUDE.md 逐条查证。
 3. 查 CI（`gh pr checks`），**另外一条命令**再合：`gh pr merge <N> --merge --match-head-commit <完整 40 位 SHA>`。短 SHA 会被 GitHub 拒绝。合了以后照下面「部署后的线上检查」做。
 
+前端在 `public/` 最上层加了新的 `.js`：私有的 `server/static-routes.js` 要加一行路由（最上层不照目录列，`scene3d/` 才照目录列），不然线上 import 404、整个画面起不来。私有测试 `test/scene3d.test.js` 会查到（同步 PR 的 CI 红）。能放进已有的档就放（#330、#588 都这样做），同步 PR 就不用另外改私有的档。
+
 ## 私有 → 公开（`shared-sync`）
 
 私有 main 的 `shared/` 一改，`scripts/front-sync.sh push` 就在 temple-front 开（或更新）分支 `shared-sync` 的 PR。审计（窗口1 Fable）核三件事：只动 `shared/`；每个档和私有那个提交（`Private-Sync:`）的 blob 一样；分支不落后公开 main。都对了才在公开侧合并。

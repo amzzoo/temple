@@ -30,6 +30,8 @@ test('3D 和第三方文件都在服务器的固定路由里', () => {
   const routes = staticRoutes(fileURLToPath(new URL('..', import.meta.url)));
   for (const f of fs.readdirSync(new URL('../public/scene3d/', import.meta.url))) assert.equal(routes[`/scene3d/${f}`], `public/scene3d/${f}`, `scene3d/${f} 没有路由`);
   for (const [u, f] of Object.entries(routes)) if (u.startsWith('/scene3d/')) assert.match(u, /^\/scene3d\/[a-z0-9-]+\.js$/, `${u} -> ${f}`);
+  // public/ 最上层的模组不照目录列，是一个一个写的：前端加了新档、这里没加，线上 import 就 404、整个画面起不来（amzzoo/temple#588 记下的坑）
+  for (const f of fs.readdirSync(new URL('../public/', import.meta.url)).filter((f) => f.endsWith('.js'))) assert.equal(routes[`/${f}`], `public/${f}`, `public/${f} 没有路由：加进 server/static-routes.js，或放进已有的档`);
   for (const f of fs.readdirSync(new URL('../public/vendor/', import.meta.url)).filter((f) => f.endsWith('.js'))) assert.ok(main.includes(`'/vendor/${f}': 'public/vendor/${f}'`), `vendor/${f} 没有路由`);
   // 浏览器载入的 shared/ 文件，它们再载入的 shared/ 文件也要有路由（#73：rules.js 载入 world.js，漏了路由画面就整个起不来）
   const routed = new Set([...main.matchAll(/'\/shared\/([\w.-]+\.js)': 'shared\/\1'/g)].map((m) => m[1]));
