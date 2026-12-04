@@ -1103,7 +1103,7 @@ export function start(opts = {}) {
   const admin = LOADTEST || ADMIN_PORT === 'off' ? null : createAdmin({
     host: '127.0.0.1', port: parseInt(ADMIN_PORT, 10), store: settingsStore, log,
     // edge：Nginx 那一层的限制（安装脚本写进 /etc/jingshan.env，#200 方案 A）：后台的 maxPerIp 超过它时，后台页如实提示多的人会先被 Nginx 挡掉
-    current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems, edge: { wsPerIp: int(env.WS_PER_IP, 0) || null, wsRate: int(env.WS_REQ_RATE, 0) || null, wsBurst: int(env.WS_REQ_BURST, 0) || null } }),
+    current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems, chants: lectureMedia.chants, edge: { wsPerIp: int(env.WS_PER_IP, 0) || null, wsRate: int(env.WS_REQ_RATE, 0) || null, wsBurst: int(env.WS_REQ_BURST, 0) || null } }),
     apply: applySettings,
     opstats: opsSummary,
     load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog(), opstats: opstats.status(metrics.windowMs) }),
