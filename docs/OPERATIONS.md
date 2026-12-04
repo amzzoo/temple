@@ -11,7 +11,8 @@
 - 开发、验收：`node scripts/badge.mjs --ssh ubuntu@<网站机> --key <钥匙路径> [--kind test]`（也可以设 `JINGSHAN_SSH`、`JINGSHAN_KEY`；钥匙路径不进 GitHub）。印出一张票，每跑一次签一张；Playwright 用 `addInitScript` 写进 sessionStorage，前端在 hello 带上。
 - 维护：后台设定页「测试 / 维护标识」按「签发维护标识」，得到 `https://jingshan.org/#badge=<票>`（# 后面不送服务器、不进 Nginx 日志）。已经在寺里的先主动离寺再开。
 - 票 10 分钟内用、只能用一次、待用最多 20 张；只在主进程内存，不写存档、opstats、日志（日志只写签了哪一种、几点前用）。人物离开（宽限期过了）或服务重启就变回普通访客，下次再签。
-- 人数：`/health` 的 `badged`、后台负载、opstats 的 `test` / `maint`；普通访客 = online − test − maint。
+- 人数（7414595932）：访客看到的数字只数普通访客；`/health` 的 `present` 是实际在线、`kinds` 是 `{visitors, test, maint, npc}`（加起来 = `present`），后台负载并列这几个数，opstats 记 `online` / `visitors` / `test` / `maint` / `npc`。`tg` 进存档：部署（重启）后带标识的人还是带标识。
+- CC（各会话）在网站机上的线上测试**一律用后台签的票**（`scripts/badge.mjs` 签、hello 带 `badge`），不靠昵称或客户端自报；没带票的测试连线会被算进公开人数。
 - 线上验收（窗口1 Fable 7411084694）：`node scripts/badge-check.mjs --ssh ubuntu@<网站机> --key <钥匙路径> [--kind test|maint] [--url wss://jingshan.org/ws]`。签一张票，开三条连线：A 带票、B 普通、C 再用同一张票；通过（结束码 0）= A 自己和 B 都看到 A 带标识、B 和 C 是普通访客（票只能用一次）。印一行 JSON，不印票。三条连线最后关掉，座位过了断线宽限期放掉。改了 badge、前端半做完、正式运营换新服务器以后都再跑一次，`--kind test`、`--kind maint` 各一次。
 
 ## devbox 上的浏览器验收（#330 Fable 7414650555）

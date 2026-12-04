@@ -132,6 +132,8 @@ const timeOf = (t) => new Date(t).toLocaleTimeString();
 function tiles(n, o) {
   const T = [
     ['在线 / 连线', `${fmt(n.present, 0)} / ${fmt(n.connections, 0)}`, `座位 ${fmt(n.seats, 0)}，排队 ${fmt(n.queue, 0)}，观礼 ${fmt(n.watchers, 0)}`],
+    // #579 d：在线的人照标识分类，四个加起来是上面的「在线」；访客看到的人数只数普通访客
+    ['普通访客（公开人数）', fmt(n.visitors, 0), `测试 ${fmt(n.test, 0)}，维护 ${fmt(n.maint, 0)}，NPC ${fmt(n.npc, 0)}（预留）；加起来 = 在线 ${fmt(n.present, 0)}`],
     ['山门实际放人', n.gate?.actual == null ? `— / 上限 ${fmt(n.gate?.rate, 0)} 人/秒` : `${fmt(n.gate.actual)} / 上限 ${fmt(n.gate.rate, 0)} 人/秒`,
       (n.gate?.auto != null && n.gate.auto < n.gate.rate ? `自动调慢：现在每秒最多 ${fmt(n.gate.auto, 0)} 人（事件循环忙、山门外有人排队；累计调慢 ${fmt(n.gate.autoDowns, 0)} 次）。` : '') +
       (n.gate?.actual == null ? '山门外没人排队（不到 1 秒），量不到' : n.gate.slow === 'auto' ? '' : n.gate.slow === 'busy' ? `比上限慢：主线程忙（山门的计时器平均 ${fmt(n.gate.tickMs, 0)} ms 一次，应该 100）（#270）` : n.gate.slow ? '比上限慢，原因不明（#270）' : '照上限放')],
@@ -172,7 +174,7 @@ async function refreshLoad() {
       chart('CPU 被拿走（steal）', '%', h, [['steal', (x) => x.steal]], marks),
       chart('事件循环', ' ms', h, [['p99', (x) => x.loopP99], ['max', (x) => x.loopMax]], marks),
       chart('每人下行', ' KB/s', h, [['每人', (x) => x.kbPerPerson]], marks),
-      chart('在线人数', ' 人', h, [['在线', (x) => x.present]], marks));
+      chart('在线人数', ' 人', h, [['在线', (x) => x.present], ['普通访客', (x) => x.visitors]], marks));
     $('#log').replaceChildren(...[...marks].reverse().slice(0, 50).map((m) => el('li', {}, `${new Date(m.t).toLocaleString()}　`, ...m.changes.flatMap((c, i) => [i ? '、' : '', el('span', { className: 'key', textContent: c.key }), ` ${c.from} → ${c.to}`]), el('span', { className: m.restart ? 'tag' : 'tag live', textContent: m.restart ? '重启' : '马上生效' }))));
     if (!marks.length) $('#log').replaceChildren(el('li', { textContent: '还没有改过' }));
   } catch (e) { $('#tiles').textContent = '负载载入失败：' + e.message; }
