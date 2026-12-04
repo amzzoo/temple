@@ -9,11 +9,11 @@ import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { circuitPoints, lapRoute } from './scene3d/circuit.js';
 import { STEER_KEYS, steerDir, farthest } from './steer.js';
-import { createConn, sitResync } from './conn.js';
+import { createConn, medOnSnapshot } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { reloadedFor, markReload, clearReload } from './reload-mark.js';
 import { planReload, saveMed, loadMed, ownPrefix, createVersionWatch } from './reload-mark.js'; // #330：协议升级时自己重载（放在已有的档里，私有侧的路由表不用改）
-import { watchState, watchOn, helloOf, enterOf, wqKind, waitMsg, unwaitMsg } from './watch.js';
+import { watchState, watchOn, helloOf, enterOf, wqKind, waitMsg, unwaitMsg, adoptHashBadge, dropBadge, helloToSend, badgeKey } from './watch.js';
 import { nextDelay, isStale, toSnapshot, fetchTimeout, snapshotAge, leaseDelay, leaseKind, leaseCancel } from './httpwatch.js';
 import { applyCrowd } from './shared/crowd.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
@@ -91,7 +91,7 @@ function shichen(h) {
 
 const Sel = { p: null };
 const SS = (() => { try { return sessionStorage; } catch { return null; } })(); // #330
-const Med = { on: false, end: 0, mins: 0, timer: 0, lock: null, bows: 0, standMove: null, pending: 0, cushion: null }; // standMove：静坐中送出、还没被服务器接受的那一步（#58）
+const Med = { on: false, id: null, end: 0, mins: 0, timer: 0, lock: null, bows: 0, standMove: null, pending: 0, cushion: null }; // standMove：静坐中送出、还没被服务器接受的那一步（#58）
 // pending：选了时长、已经送出 state、还在等服务器确认的分钟数（#344：服务器 ok 了才开始计时，蒲团被抢了 no:taken 如实说）；cushion：正要去坐的蒲团
 // 3D 画面（#30）。浏览器不支持 WebGL 就不画，入寺画面如实请访客换浏览器（不进寺、不连线）
 // 建画面失败（例如显卡驱动拒绝建立 WebGL 2）也一样：如实提示，不让整个页面停住
@@ -366,13 +366,13 @@ document.querySelectorAll('#ovSit .chips button').forEach((b) => b.addEventListe
   if (!send({ t: 'state', sitting: true })) { Med.pending = 0; toast(t('offline_act')); }
 }));
 function startMed(mins) {
-  Med.mins = mins; Med.on = true; Med.bows = 0; Med.standMove = null; Med.end = Date.now() + Med.mins * 60000; saveMed(SS, Med);
+  Med.mins = mins; Med.on = true; Med.id = S.me; Med.bows = 0; Med.standMove = null; Med.end = Date.now() + Med.mins * 60000; saveMed(SS, Med); // id：哪个人物坐的（#330 接续失败、成了新人物就结束）
   document.body.classList.add('med'); $('#sitRun').style.display = 'block';
   Sound.bell(0.75); scene.ring();
   wake(); updMed(); Med.timer = setInterval(updMed, 250);
 }
 // 协议升级自己重载以后（#330）：还没坐完的接着坐，画面照原来的结束时间倒数；不送 state，第一份快照的 sitResync 照本地对齐服务器
-{ const m = loadMed(SS, Date.now()); if (m) { Med.on = true; Med.mins = m.mins; Med.end = m.end; Med.bows = 0; Med.standMove = null; document.body.classList.add('med'); $('#sitRun').style.display = 'block'; wake(); updMed(); Med.timer = setInterval(updMed, 250); } }
+{ const m = loadMed(SS, Date.now()); if (m) { Med.on = true; Med.id = m.id || null; Med.mins = m.mins; Med.end = m.end; Med.bows = 0; Med.standMove = null; document.body.classList.add('med'); $('#sitRun').style.display = 'block'; wake(); updMed(); Med.timer = setInterval(updMed, 250); } }
 function wake() { try { navigator.wakeLock?.request('screen').then((l) => { Med.lock = l; }).catch(() => {}); } catch { /* 不支持 */ } }
 function updMed() {
   const left = Math.max(0, Med.end - Date.now());
@@ -404,6 +404,13 @@ addEventListener('keydown', (e) => {
 const here = (p) => posAt(p, Date.now());
 const distTo = (p) => { const me = S.people.get(S.me); if (!me) return Infinity; const a = here(me), b = here(p); return Math.hypot(a.x - b.x, a.z - b.z); };
 const nameOf = (p) => personName(LANG, p.n);
+// 名牌（#579）：服务器给了 tg 才在名字旁加灰色小字「测试」「维护」；普通访客完全照旧
+const tagOf = (p) => { const k = badgeKey(p); return k ? t(k) : ''; };
+function fillName(el, p) {
+  el.textContent = nameOf(p);
+  const tg = tagOf(p);
+  if (tg) { const s = document.createElement('span'); s.className = 'tg'; s.textContent = tg; el.append(s); }
+}
 function hidePop() { Sel.p = null; $('#pop').style.display = 'none'; }
 function placePop() {
   const p = Sel.p; if (!p) return;
@@ -412,9 +419,9 @@ function placePop() {
 }
 function select(p, announce) {
   Sel.p = p;
-  $('#popName').textContent = nameOf(p);
+  fillName($('#popName'), p);
   placePop();
-  if (announce) $('#sr').textContent = t('sel_who', { name: nameOf(p), m: Math.max(1, Math.round(distTo(p))) });
+  if (announce) $('#sr').textContent = t('sel_who', { name: nameOf(p) + (tagOf(p) ? ' · ' + tagOf(p) : ''), m: Math.max(1, Math.round(distTo(p))) });
 }
 // 附近的人，由近到远（不含自己、正在离开的人、暂离的人：暂离可能已经断线，服务器会拒绝向他鞠躬）
 const nearby = () => [...S.people.values()].filter((p) => p.id !== S.me && !p.leaving && !p.away).sort((a, b) => distTo(a) - distTo(b));
@@ -637,7 +644,7 @@ function applyLang() {
   $('#langMenu').innerHTML = LANGS.map((l) => `<button data-l="${l}" lang="${I18N[l]._html}" class="${l === LANG ? 'cur' : ''}">${I18N[l]._n}</button>`).join('');
   updEnvironment(); lecture.update(); effectsPanel?.update();
   if (bannerKey) banner(bannerKey, bannerBtn, bannerVars, bannerBtn2);
-  if (Sel.p) $('#popName').textContent = nameOf(Sel.p);
+  if (Sel.p) fillName($('#popName'), Sel.p);
   updSoundBtn(); updOnline(); scene.invalidate();
 }
 
@@ -736,7 +743,7 @@ function handle(m) {
       if (!m.http || !HW.got) lecture.refresh(); // 普通观礼每几秒一份快照：节目单只在第一次拿
       if (m.http) HW.got = true;
       scene.FX.meLabelUntil = performance.now() + 15000;
-      if (!m.watch) { const s = sitResync(Med.on, m.people.find((p) => p.id === m.you)?.sitting); if (s !== null) send({ t: 'state', sitting: s }); } // 本地和服务器的静坐不一样就照本地改（#212）
+      { const you = m.watch ? null : m.you, r = medOnSnapshot(Med.on, Med.id, you, you && m.people.find((p) => p.id === you)?.sitting); if (r.end) endMed(false, true); if (r.send !== null) send({ t: 'state', sitting: r.send }); } // 同一个人物：本地和服务器的静坐不一样就照本地改（#212）；接续失败成了新人物、或只能观礼：本地静坐跟着结束（#330）
       if (!m.watch && document.hidden) send({ t: 'state', away: true });
       break;
     }
@@ -866,6 +873,8 @@ function ev(m) {
 // ---------- 连线 ----------
 let demo = null;
 const token = RENDER_TEST?'temple-render-test-self':sessionToken();
+// 测试 / 维护标识的票（#579）：#badge=<票> 移进 sessionStorage、从网址去掉；入寺的 hello 带上，送出去就删掉（onOpen、send 里）
+if (!DEMO && !RENDER_TEST) adoptHashBadge(location, history, SS);
 // 连线的生命周期在 conn.js（每条连线有自己的计时器；bye 之后的关闭不另外重连，#46、#47）
 // 只改前端的新版本（#330 维护者 2026-12-04 10:56）：首页里对外的 /r/<P>/ 和这一页的不一样，横幅请访客点一下刷新。
 // 不自动刷新、不打断静坐礼拜听经绕塔；关掉以后同一版不再提示；协议升级已经排了自动刷新（bye:version）就不提示。
@@ -882,7 +891,9 @@ const conn = createConn({
   onOpen: (sock) => { // 选了观礼（#116）：还没真的入寺，断线重连也照样观礼（public/watch.js）
     const h = HW.entering ? enterOf(PROTOCOL, token) : helloOf(W, PROTOCOL, token);
     if (HW.lease) h.lease = HW.lease; // 看共享画面的人入寺、改看实时：照原来的候补位置（#200）
-    sock.send(JSON.stringify(h));
+    const [hm, ticket] = helloToSend(h, SS); // 测试 / 维护标识（#579）：入寺的 hello 带上票，送出去就删掉
+    sock.send(JSON.stringify(hm));
+    if (ticket) dropBadge(SS);
   },
   onMessage: (m) => { try { handle(m); } catch (err) { console.error(err); } },
   onBye: (reason) => onBye(reason),
@@ -895,7 +906,10 @@ const conn = createConn({
 });
 function send(m) {
   let ok;
+  let ticket = null;
+  if (!demo) [m, ticket] = helloToSend(m, SS); // 观礼中轮到入寺的 hello（#579）
   if (demo) { demo.send(m); ok = true; } else ok = conn.send(JSON.stringify(m));
+  if (ticket && ok) dropBadge(SS);
   // 静坐中送出移动 = 要起身（服务器的规则，见 docs/PROTOCOL.md）。先记下这一步，等服务器接受了（自己的 ev:move，目的地对得上）
   // 才结束本地静坐（#44）；被拒绝（no:move：太快、走不过去）或根本没送出去，就照样在静坐（#58）。
   // 不看 ev:state 的 sitting：那可能是更早请求的回音，会误结束新的静坐（#54 评审）
