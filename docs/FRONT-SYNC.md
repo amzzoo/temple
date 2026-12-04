@@ -15,6 +15,13 @@
 2. 有的话，先比对私有拷贝和前端改之前的版本（忽略行尾）。逐字相同，就把前端的新版放进同步 PR 的分支（`front-sync`），在私有仓库跑过 `npm run -s test:q` 再推，不用另开 PR。不相同，说明私有那份有自己的断言，要逐条合并，不能整份覆盖。
 3. 私有拷贝要能在新旧两版前端上都通过的，照 #358 的做法写成两版都成立的断言。
 
+## 同步 PR 不自动合的时候（公开 → 私有）
+
+`scripts/front-sync.sh merge` 只合三种条件都满足的同步 PR：CI 成功、没有删档、改到的档都在白名单里（同一支脚本的 `allowed()`，#318）。`public/app.js`、`conn.js`、`watch.js`、`httpwatch.js`、`reload-mark.js`、`i18n.js` 故意不在白名单里：CI 绿了也会一直开着，Actions 的记录里会写「留给人看」。这时由前端 PR 的作者合：
+1. 核对同步分支里每个改到的档和前端 main 的 blob 一样：`git rev-parse <前端 main>:public/<档>` 对 `git rev-parse origin/front-sync:public/<档>`。
+2. 有 Codex 等评审意见，先查是不是已经在这一版修好了（例如 #587 那条是旧提交的，front#132 修了）。没修好的照 CLAUDE.md 逐条查证。
+3. 查 CI（`gh pr checks`），**另外一条命令**再合：`gh pr merge <N> --merge --match-head-commit <完整 40 位 SHA>`。短 SHA 会被 GitHub 拒绝。合了以后照下面「部署后的线上检查」做。
+
 ## 私有 → 公开（`shared-sync`）
 
 私有 main 的 `shared/` 一改，`scripts/front-sync.sh push` 就在 temple-front 开（或更新）分支 `shared-sync` 的 PR。审计（窗口1 Fable）核三件事：只动 `shared/`；每个档和私有那个提交（`Private-Sync:`）的 blob 一样；分支不落后公开 main。都对了才在公开侧合并。
