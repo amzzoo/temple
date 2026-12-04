@@ -110,8 +110,6 @@ export function start(opts = {}) {
 
   const files = loadFiles();
   const badges = createBadges(); // 测试 / 维护标识的一次性票（#579）：只在这个进程的内存
-  // 在线、带标识的人数（#579）：普通访客 = 在线 − test − maint
-  const badged = () => { let test = 0, maint = 0; for (const p of room.people.values()) if (p.online && p.tg) { if (p.tg === 1) test++; else maint++; } return { test, maint }; };
   const lectureMedia = createLectureMedia({ programFile: env.LECTURE_PROGRAM_FILE || path.join(ROOT, 'public/lectures.json'), mediaDir: env.LECTURE_MEDIA_DIR || path.join(ROOT, 'public/lecture-media'), security: SECURITY });
   const store = createStore(DATA_DIR, 'state.json', { time: (n, ms) => metrics.time(n, ms) }); // metrics 在下面才建；存档最早 2 秒后才用到
   // 后台设定（#20）：后台改过的值 > 环境变量（测试、压测、/etc/jingshan.env）> 设定表的默认值
@@ -220,7 +218,7 @@ export function start(opts = {}) {
       if (pathname === '/health') {
         if (!trusted(req.socket.remoteAddress, LOADTEST) || req.headers['x-forwarded-for']) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), badged: badged(), people: room.people.size, connections: all.size, queue: queue.length, gate: gateStatus(metrics.report()), watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: aoiStats(), sizes: sizes(), maps: perMap() }))); // maps：每张图的在场人数、区域人数、兴趣范围（#414）
+        return res.end(JSON.stringify(metrics.report({ ok: true, protocol: PROTOCOL, release: RELEASE, opstats: opstats?.status(metrics.windowMs), present: room.presentCount(), kinds: room.kindCounts(), people: room.people.size, connections: all.size, queue: queue.length, gate: gateStatus(metrics.report()), watchers: watchers.size, leases: leaseUp.size, waitlist: { size: wl.size, offered: wl.offered, ready: wl.ready, ...wlStats }, seats, loadtest: LOADTEST, aoi: aoiStats(), sizes: sizes(), maps: perMap() }))); // maps：每张图的在场人数、区域人数、兴趣范围（#414）
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY); return res.end(); }
       if (lectureMedia(req, res, pathname)) return;
@@ -316,7 +314,7 @@ export function start(opts = {}) {
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ev.a === 'garden' || ev.a === 'sweep' || ev.a === 'brick' || ACTIONS[ev.a]?.kind === 'offering'; // 菜园（#366）、落叶（#368）、工地的砖数（#367）：大家看到同一个样子
   // 同一次重算里，所有人的位置都按同一个时刻算
   const reindex = (m) => { const t0 = performance.now(); reindex0(m); metrics.time('reindex', performance.now() - t0); }; // 照此刻的位置重建这张图主线程的格子索引（#282 第二步计时）
-  function reindex0(m) { const t = room.now(), pos = new Map(); for (const p of room.people.values()) if (inMap(p, m)) pos.set(p.id, posOf(p, t)); m.interest.index(pos, (id) => room.people.get(id)?.online); m.indexedAt = Date.now(); crowdSubs(); } // 只放这张图的人；区域人数只算在线的（和 count 一样）
+  function reindex0(m) { const t = room.now(), pos = new Map(); for (const p of room.people.values()) if (inMap(p, m)) pos.set(p.id, posOf(p, t)); m.interest.index(pos, (id) => { const p = room.people.get(id); return !!p?.online && !p.tg; }); m.indexedAt = Date.now(); crowdSubs(); } // 只放这张图的人；区域人数只算在线的普通访客（和 count 一样，#579）
   // hello、传送只把一个人放进索引、照现在的格子算他的名单。这张图很久没有人重算（没有在线的观看者）时索引可能很旧（例如里面的人宽限期到了），先重建一次；
   // 有人在看的图每 near.everyMs / 5 本来就重建，不用（千人同时入寺时不是 O(N²)，#72 第十二次）
   const freshen = (m) => { if (Date.now() - m.indexedAt > cfg['near.everyMs']) reindex(m); };
@@ -392,8 +390,9 @@ export function start(opts = {}) {
     const wait = lastCountAt + cfg['count.ms'] - Date.now();
     if (wait > 0) { countTimer = setTimeout(() => { countTimer = null; sendCount(); }, wait); return; }
     // m：每张图在场的人数（#414 第 4 步）；全寺人数没变、只是有人传送，各图人数变了也照样发
-    const n = room.presentCount(), v = room.mcVersion; if (n === lastCount && v === lastMcV && !countStale) return;
-    lastCount = n; lastMcV = v; lastCountAt = Date.now(); countStale = false; toAll(record({ t: 'count', n, m: room.mapCounts() }), 'count');
+    // 访客看到的人数只数普通访客（#579）：带标识的人进出也会让版本变，最多多发一次一样的数字
+    const n = room.publicCount(), v = room.mcVersion; if (n === lastCount && v === lastMcV && !countStale) return;
+    lastCount = n; lastMcV = v; lastCountAt = Date.now(); countStale = false; toAll(record({ t: 'count', n, m: room.publicMapCounts() }), 'count');
   }
   // 送了快照以后叫：快照里的人数（或各图人数 mc）比广播的新，就要再发一次（#432 审计第 1 点：节流窗口里两次方向相反的传送，各图人数会回到广播过的值，快照的 mc 却是中间那份）
   // 快照是这一刻做的：它的 mc 就是现在的版本；和上一次广播的版本不一样就要再发（版本变了又回到一样的数，最多多发一次一样的）
@@ -621,7 +620,7 @@ export function start(opts = {}) {
   function buildShared0() {
     const t = room.now(), at = Date.now(), S0 = room.map0; // 共享画面也是默认地图的山门（V1，#414）
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
-    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.presentCount(), mc: room.mapCounts(), seats: room.seats, free: freeSeats(), wait: wl.size,
+    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.publicCount(), mc: room.publicMapCounts(), seats: room.seats, free: freeSeats(), wait: wl.size,
       rc: M0.interest.counts, crowd: crowdFull(M0), ...S0.pub(t), map: S0.id, cfg: toBrowser, // map：看的是哪一张图（#414）
       live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
@@ -781,7 +780,7 @@ export function start(opts = {}) {
   function enterMap(c) {
     const p = c.person, me = p.id, m = mapOfP(p), I = m.interest;
     freshen(m);
-    I.place(me, room.where(me, room.now()), p.online); I.update([me], Date.now()); // 只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
+    I.place(me, room.where(me, room.now()), p.online && !p.tg); I.update([me], Date.now()); // 只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
     const seen = I.everyone(me), snap = room.snapshot(me, seen); // snap.map：这是哪一张图
     for (const q of snap.people) { const l = seen.get(q.id); if (l) { q.l = l; delete q.act; } } // 名单外两层的人带层、不带进行中的动作（#137：和 join 一样）
     snapCount(snap.count);
@@ -1049,7 +1048,7 @@ export function start(opts = {}) {
   function loadNow() {
     const h = metrics.report(), n = room.presentCount();
     const recv = conns.size + watchers.size; // 收消息的人：入寺的 + 观礼的（排队的只收 queue，几乎没有流量）
-    return { t: Date.now(), present: n, ...badged(), connections: all.size, watchers: watchers.size, queue: queue.length, gate: gateStatus(h), cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
+    return { t: Date.now(), present: n, ...room.kindCounts(), connections: all.size, watchers: watchers.size, queue: queue.length, gate: gateStatus(h), cpu: h.cpuPct ?? 0, loopP99: h.loopMs?.p99 ?? 0, loopMax: h.loopMs?.max ?? 0,
       kbOut: +((h.bytesOutPerSec || 0) / 1024).toFixed(1), kbPerPerson: +((h.bytesOutPerSec || 0) / 1024 / Math.max(1, recv)).toFixed(2), msgsOut: h.msgsOutPerSec ?? 0,
       rssMB: h.memMB?.rss ?? 0, heapMB: h.memMB?.heap ?? 0, nearAvg: h.near?.avgMs ?? 0, nearMax: h.near?.maxMs ?? 0, nearWorkerP99: h.timings?.nearWorker?.p99 ?? null, nearWorkerMax: h.timings?.nearWorker?.max ?? null,
       slow: h.slowKicked ?? 0, slowTotal: h.slowKickedTotal ?? 0, aoi: aoiOn(), steal: h.host?.stealPct ?? null, moveClick: toBrowser['move.click'], moveSwitches: MV.switches };

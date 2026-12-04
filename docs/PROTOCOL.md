@@ -6,7 +6,7 @@
 
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
-- 测试 / 维护标识（#579，PROTOCOL 40，窗口1 Fable 7409940674）：`hello` 可以带 `badge`（后台 `POST /api/badge` 签的一次性票，10 分钟内用、只能用一次）。只有这次 hello **新建人物**才兑换：票有效就消掉，人物带 `tg`（1 测试、2 维护）；票无效、过期、用过，同一个 token 已经有人物（回来的人），观礼，一律照普通访客，不回错误、不提示票对不对。`tg` 只由服务器设，跟着人物（断线重连、宽限期里回来、换分页都在），不写进存档：宽限期过了或服务器重启就没了。`Room.pub()` 只在有 `tg` 时写；二进制 join 放在旗标 16 / 32（普通访客的字节不变），move、动作不带。座位、同 IP 上限、山门令牌桶、公开人数都照真实连线算，不放宽
+- 测试 / 维护标识（#579，PROTOCOL 40，窗口1 Fable 7409940674）：`hello` 可以带 `badge`（后台 `POST /api/badge` 签的一次性票，10 分钟内用、只能用一次）。只有这次 hello **新建人物**才兑换：票有效就消掉，人物带 `tg`（1 测试、2 维护）；票无效、过期、用过，同一个 token 已经有人物（回来的人），观礼，一律照普通访客，不回错误、不提示票对不对。`tg` 只由服务器设，跟着人物（断线重连、宽限期里回来、换分页都在），写进存档（重启后照旧）；服务器另记一张 token → 标识的小表（最后一次上线或断线后 24 小时，最多 200 个，也进存档），宽限期过了、同一个 token 再回来，新建人物照表给，别的 token 不给（7414595932 a）。`Room.pub()` 只在有 `tg` 时写；二进制 join 放在旗标 16 / 32（普通访客的字节不变），move、动作不带。座位、同 IP 上限、山门令牌桶、候补、兴趣范围都照真实连线算，不放宽。**公开的数字只数普通访客**（7414595932 b，取代原来「公开人数照真实连线算」）：`count.n`、`count.m`、快照的 `count` / `mc`、区域人数 `rc`、观礼的 http 快照，都不算带 `tg` 的人；格式不变，所以 PROTOCOL 不加。后台、`/health` 的 `kinds` 并列 `visitors` / `test` / `maint` / `npc`（NPC 是 `tg` 3，预留，现在没有），加起来是实际在线 `present`
 - 客户端 → 服务器：`hello{v, token, watch?, badge?}`、`move{x, z, interruptWorship?}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`go{map}`、`ping`
 - 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
 - 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
