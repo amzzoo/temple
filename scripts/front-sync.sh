@@ -28,6 +28,11 @@ allowed(){
   [[ "$1" =~ ^public/(scene3d/[a-z0-9-]+\.js|models/[a-z0-9-]+\.(bin|jpg|png|webp)|textures/[a-z0-9-]+\.webp|scene-data/([0-9a-f]{64}\.bin|manifest\.json)|(models|textures)/README\.md|[a-z0-9-]+\.js)$ ]] &&
     ! [[ "$1" =~ ^public/(app|conn|watch|httpwatch|reload-mark|i18n)\.js$ ]]
 }
+# 只有服务器用的档（scripts/shared-private.txt，照私有仓库那个提交读）→ 全域 only（清单）、ex（git pathspec 的 exclude），比较 shared/ 时当作不存在（pull、push 共用，#579）
+privex(){
+  local p; only=$(git show "$1:scripts/shared-private.txt" 2>/dev/null | sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' || true)
+  ex=(); while IFS= read -r p; do if [ -n "$p" ]; then ex+=(":(exclude)$p"); fi; done <<<"$only"
+}
 if [ "${1:-}" = allow ]; then while IFS= read -r p; do [ -z "$p" ] || allowed "$p" || echo "$p"; done; exit 0; fi
 git config user.name "front-sync" && git config user.email "front-sync@users.noreply.github.com"
 
@@ -45,7 +50,8 @@ pull)
   git checkout -q -B front-sync origin/main
   git rm -rq public && git checkout -q "$F" -- public
   del=$(git diff --cached --no-renames --name-only --diff-filter=D origin/main | tr '\n' ' ') # 改名也算删掉原来的网址（#307 Codex）
-  sh=$(git diff --quiet origin/main "$F" -- shared && echo 一样 || echo "**不一样**（公开侧不该改 shared/，这次不同步它）")
+  privex origin/main # 公开侧本来就没有只给服务器用的档：不排除的话每次都报「不一样」，把真的分歧盖掉（#579 Fable 7414595932 第 4 点）
+  sh=$(git diff --quiet origin/main "$F" -- shared "${ex[@]}" && echo 一样 || echo "**不一样**（公开侧不该改 shared/，这次不同步它）")
   stat=$(git diff --cached --stat origin/main | tail -1)
   git commit -qm "前端同步：temple-front ${F:0:7}（#301）
 
@@ -60,9 +66,7 @@ Front-Sync: $F"
 push)
   priv && M=$(git rev-parse origin/main)
   g fetch -q "$(url $FRONT)" main && F=$(git rev-parse FETCH_HEAD)
-  # 只有服务器用的档（scripts/shared-private.txt，照要同步的那个提交读）：当作不存在，不推、不比
-  only=$(git show "$M:scripts/shared-private.txt" 2>/dev/null | sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' || true)
-  ex=(); while IFS= read -r p; do if [ -n "$p" ]; then ex+=(":(exclude)$p"); fi; done <<<"$only"
+  privex "$M" # 只有服务器用的档：当作不存在，不推、不比
   git diff --quiet "$F" "$M" -- shared "${ex[@]}" && { echo "shared/ 一样"; exit 0; }
   # 只更新公开仓库已经有的档案（维护者确认公开的那一份，#307 Codex）；私有这边多了或少了档案就整批停下，留给人审
   pub=$(git ls-tree -r --name-only "$F" -- shared) mine=$(git ls-tree -r --name-only "$M" -- shared | grep -vxF -f <(printf '%s\n' "$only") || true)

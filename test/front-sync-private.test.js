@@ -54,7 +54,7 @@ function fixture(t, { priv }) {
   const bin = P('bin'); fs.mkdirSync(bin);
   const sh = (n, body) => { fs.writeFileSync(path.join(bin, n), `#!/usr/bin/env bash\n${body}\n`); fs.chmodSync(path.join(bin, n), 0o755); };
   sh('curl', `printf '%s\\n' "$*" >> '${P('api.log')}'; cat > /dev/null 2>&1 || true; echo '[]'`);
-  sh('jq', `cat > /dev/null; case "$*" in *开了*) echo '开了 fake';; *) ;; esac`);
+  sh('jq', `printf '%s\\n' "$*" >> '${P('jq.log')}'; cat > /dev/null; case "$*" in *开了*) echo '开了 fake';; *) ;; esac`);
   const env = {
     ...process.env, GH_TOKEN: 'fake', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1',
     PATH: `${bin}${path.delimiter}${process.env.PATH}`,
@@ -62,12 +62,13 @@ function fixture(t, { priv }) {
     GIT_CONFIG_KEY_0: `url.${P('front.git')}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/amzzoo/temple-front.git',
     GIT_CONFIG_KEY_1: `url.${P('priv.git')}.insteadOf`, GIT_CONFIG_VALUE_1: 'https://github.com/amzzoo/temple.git',
   };
-  const run = () => spawnSync('bash', [script, 'push'], { cwd: work, env, encoding: 'utf8' });
+  const run = (mode = 'push') => spawnSync('bash', [script, mode], { cwd: work, env, encoding: 'utf8' });
   const pushed = () => {
     try { return git(root, '--git-dir', P('front.git'), 'ls-tree', '-r', '--name-only', 'shared-sync', '--', 'shared').split('\n'); } catch { return null; }
   };
   const show = (f) => git(root, '--git-dir', P('front.git'), 'show', `shared-sync:${f}`);
-  return { run, pushed, show };
+  const pulled = () => { try { return fs.readFileSync(P('jq.log'), 'utf8').split('\n').find((l) => l.includes('公开侧的')) ?? null; } catch { return null; } }; // 同步 PR 说明里「shared/ 和私有 main」那一行
+  return { run, pushed, show, pulled };
 }
 
 const LIST = '# 注释\nshared/waitlist.js\n';
@@ -102,4 +103,21 @@ test('没有清单（旧的提交）：多了档照旧整批停下', (t) => {
   const r = f.run();
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /档案清单和公开仓库不一样/);
+});
+
+test('pull：shared/ 只差不公开的档时，同步说明写「一样」，不当成分歧（#579 Fable 7414595932 第 4 点）', (t) => {
+  const f = fixture(t, { priv: { 'public/app.js': 'old-a\n', 'shared/rules.js': 'old\n', 'shared/world.js': 'w\n', 'shared/waitlist.js': 's\n', 'scripts/shared-private.txt': LIST } });
+  const r = f.run('pull');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const msg = f.pulled();
+  assert.ok(msg, '推了同步分支：' + r.stdout + r.stderr);
+  assert.doesNotMatch(msg, /不一样/);
+  assert.match(msg, /一样/);
+});
+
+test('pull：公开侧真的改了 shared/，照样报「不一样」', (t) => {
+  const f = fixture(t, { priv: { 'public/app.js': 'old-a\n', 'shared/rules.js': 'new\n', 'shared/world.js': 'w\n', 'shared/waitlist.js': 's\n', 'scripts/shared-private.txt': LIST } });
+  const r = f.run('pull');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(f.pulled() || '', /不一样/);
 });
