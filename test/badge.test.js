@@ -19,6 +19,7 @@ test('#579 票：一次性、10 分钟作废、待用最多 20 张、只认 test
   let t = 1000;
   const b = createBadges({ now: () => t });
   assert.deepEqual(b.issue('admin'), { error: 'kind' });
+  for (const k of ['toString', '__proto__', 'constructor', { toString: null }, ['test'], 1, null, undefined]) assert.deepEqual(b.issue(k), { error: 'kind' }, '继承名、非字符串一律拒绝、不抛错（#583 Codex）');
   const a = b.issue('test'), m = b.issue('maint');
   assert.match(a.ticket, /^[A-Za-z0-9_-]{22}$/); assert.equal(a.redeemBy, 1000 + 600_000);
   assert.notEqual(a.ticket, m.ticket);
@@ -95,6 +96,7 @@ test('#579 后台 /api/badge：查 Origin 和 JSON，签了才给票；日志不
   assert.equal((await fetch(`http://127.0.0.1:${adminPort}/api/badge`, { method: 'POST', body: '{"kind":"test"}' })).status, 415, '不是 application/json');
   assert.equal((await issue({ kind: 'test' }, { Origin: 'https://evil.example' })).status, 403);
   assert.equal((await issue({ kind: 'root' })).status, 400);
+  assert.equal((await issue({ kind: { toString: null } })).status, 400, '对象当种类不弄倒服务器');
   const r = await issue({ kind: 'test' }); assert.equal(r.status, 200);
   const d = await r.json(); assert.match(d.ticket, /^[A-Za-z0-9_-]{22}$/); assert.ok(d.redeemBy > Date.now());
   assert.equal('link' in d, false, '没设 ALLOWED_ORIGINS：不编网址');

@@ -25,7 +25,7 @@ export const remoteCommand = (kind) => `curl -sS --fail-with-body --max-time 10 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let o;
   try { o = parseArgs(process.argv.slice(2), process.env); } catch (e) { console.error(e.message); process.exit(2); }
-  const args = [...(o.key ? ['-i', o.key] : []), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', o.ssh, remoteCommand(o.kind)];
+  const args = [...(o.key ? ['-i', o.key] : []), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '--', o.ssh, remoteCommand(o.kind)];
   let out;
   try { out = execFileSync('ssh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }); }
   catch (e) { console.error('签发失败：' + (e.stdout || e.message)); process.exit(1); }

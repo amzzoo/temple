@@ -19,7 +19,8 @@ export function createBadges({ now = Date.now, ttlMs = 600_000, max = 20 } = {})
   };
   return {
     issue(kind) {
-      const tag = BADGE_KINDS[kind]; if (!tag) return { error: 'kind' };
+      const tag = typeof kind === 'string' && Object.hasOwn(BADGE_KINDS, kind) ? BADGE_KINDS[kind] : 0; // 先验字符串、自有键：对象当键会抛错、toString 会被当真（#583 Codex）
+      if (!tag) return { error: 'kind' };
       sweep(); if (live.size >= max) return { error: 'full' };
       const ticket = crypto.randomBytes(16).toString('base64url'), until = now() + ttlMs;
       live.set(ticket, { tag, until });
