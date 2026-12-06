@@ -273,7 +273,7 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   f.register();
   await ticks(sch, f, 12);
   assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
-  assert.match(f.files.get(f.LOG), /registered: mod=547-settled job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
+  assert.match(f.files.get(f.LOG), /registered: mod=547-bgwait job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
   assert.ok(sch.s.outstanding, '交了、还没消费');
   f.files.delete(f.CFG); // --remove（这里等于登记档没了）
   await ticks(sch, f, 12);
@@ -315,6 +315,7 @@ test('#547 先清再交（scheduler）：有待办、上一轮 done → 闲 5 �
   for (const [label, st, at, cleared] of [
     ['done，比闲下来早 0.2 秒', 'done', -200, true],
     ['done，比闲下来早 9 秒', 'done', -9000, true],
+    ['blocked（写了 needs input:，#547 7458556199）', 'blocked', -200, true],
     ['working', 'working', -200, false],
     ['done 但早于这次闲下来 31 秒以上（上一轮以前的）', 'done', -31_000, false],
     ['读不到', null, 0, false],
@@ -573,4 +574,123 @@ else { fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ a, cwd: proc
     run();
     assert.strictEqual(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 1, '暂停不叫');
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+// ---------- #547 7458556199：等自己的后台命令时不空转（BlueV8 c0d35414 12-06 13:19–13:48 的 mod.log 重现） ----------
+test('#547 7458556199 bg-wait（decide）：上一轮留着自己开的后台命令、待办没变就不交；命令做完、待办变了、满 60 分钟、resume 到期、boot 照交', async () => {
+  const { bgTasks, settledSince } = await import('../scripts/sched/mod/hooks/decide.mjs');
+  const lastTurn = { at: T - 60_000, snap: '做一件事', bg: ['b1'] };
+  const running = { b1: T - 120_000 };
+  assert.strictEqual(decideSubmit({ ...base, lastTurn, running }).why, 'bg-wait');
+  assert.strictEqual(decideSubmit({ ...base, lastTurn, running: {} }).submit, true, '命令做完（fan 里没了）：回到平常的规则');
+  assert.strictEqual(decideSubmit({ ...base, todoText: '做一件事\n新的事\n', lastTurn, running }).submit, true, '新的事：交');
+  assert.strictEqual(decideSubmit({ ...base, lastTurn, running: { b1: T - DEFAULTS.bgWaitMaxMs } }).submit, true, '满 60 分钟：不再等它');
+  assert.strictEqual(decideSubmit({ ...base, lastTurn, running, owed: { resume: { due: T - 1 } } }).why, 'owed-resume', 'resume 到期照交');
+  assert.match(decideSubmit({ ...base, lastTurn, running, owed: { boot: true } }).why, /\+boot$/, '清空后的 boot 照交');
+  assert.strictEqual(decideSubmit({ ...base, lastTurn: { ...lastTurn, bg: [] }, running }).submit, true, '不是那一轮开的（早就在跑的监看）不算');
+  assert.strictEqual(decideSubmit({ ...base, lastTurn, running, lastDone: { snap: '做一件事', at: T - 1000 } }).why, 'bg-wait', 'bg-wait 先于退避');
+  assert.strictEqual(decideSubmit({ ...base, lastTurn, running: {}, lastDone: { snap: '做一件事', at: T - 1000 } }).why, 'same-items-backoff', '做完以后照旧退避');
+  // bgTasks：fan 的 id、startedAt；读不懂、没有 fan 都当没有
+  const st = JSON.stringify({ fan: [{ id: 'old', startedAt: 100 }, { id: 'new', startedAt: 200 }, { id: 'bad' }] });
+  assert.deepStrictEqual(bgTasks(st, 150), { running: { old: 100, new: 200 }, since: ['new'] });
+  assert.deepStrictEqual(bgTasks('{坏的', 0), { running: {}, since: [] });
+  assert.deepStrictEqual(bgTasks(JSON.stringify({ state: 'done' }), 0), { running: {}, since: [] });
+  // settledSince：默认只认 done（resume 用）；先清再交另外认 blocked
+  const blocked = JSON.stringify({ state: 'blocked', updatedAt: new Date(T).toISOString() });
+  assert.strictEqual(settledSince(blocked, T - 1), false);
+  assert.strictEqual(settledSince(blocked, T - 1, ['done', 'blocked']), true);
+  assert.strictEqual(settledSince(JSON.stringify({ state: 'working', updatedAt: new Date(T).toISOString() }), T - 1, ['done', 'blocked']), false);
+});
+
+// state.json：fan 放后台命令（和真的一样：开了就写进去、做完就消失）
+function setFan(f, list, state = 'working') {
+  f.files.set('/jobs/aaaaaaaa/state.json', JSON.stringify({ state, updatedAt: new Date(f.env.t).toISOString(), fan: list }));
+}
+// 交进去的那一轮：busy，跑 2 圈，中间做 during()（开后台命令、改待办），再 idle
+async function modTurn(sch, f, during) {
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 2);
+  await during();
+  f.env.status = 'idle'; await sch.onState(f.$, 'idle');
+}
+
+test('#547 7458556199 重现 c0d35414：那一轮改了那一行、留着后台测量 → 测量跑着一次都不交；做完由后台通知叫醒会话接着做，Mod 不多交', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  const watcher = { id: 'bwatch', kind: 'shell', startedAt: f.env.t - 86_400_000 }; // 早就在跑的监看，不算
+  f.register(); f.todo('V2 任务 1\n'); setFan(f, [watcher]);
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  assert.strictEqual(f.submits.length, 1, '有事：交');
+  await modTurn(sch, f, async () => {
+    setFan(f, [watcher, { id: 'bmeas', kind: 'shell', startedAt: f.env.t }]);
+    f.todo('V2 任务 1：回归在后台跑，跑完写报告\n'); // 改了字，还是能做的事（会话没改成「等：」）
+  });
+  await ticks(sch, f, 12 * 30);
+  assert.strictEqual(f.submits.length, 1, '测量跑了 30 分钟：一次都不交（以前 13:29、13:34、13:44 交了 3 次）');
+  assert.match(f.files.get(f.LOG), /same-items streak 0, bg bmeas\)/);
+  assert.match(f.files.get(f.LOG), /-> bg-wait/);
+  // 测量做完：后台通知叫醒会话（不是 Mod 交的），这一轮写完报告、删掉那一行
+  setFan(f, [watcher]);
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 2);
+  f.todo('');
+  f.env.status = 'idle'; await sch.onState(f.$, 'idle');
+  await ticks(sch, f, 12 * 90);
+  assert.strictEqual(f.submits.length, 1, '会话自己接着做完了：Mod 不多交');
+});
+
+test('#547 7458556199 那一轮改了那一行的字、没有后台命令：比的是结束时的待办，退避 5 分钟才再交（以前马上又交）', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register(); f.todo('做 A\n');
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  await modTurn(sch, f, async () => { f.todo('做 A：第一步做完了\n'); });
+  await ticks(sch, f, 1);
+  assert.match(f.files.get(f.LOG), /same-items streak 0\)/);
+  assert.strictEqual(f.submits.length, 1, '刚做完、待办没再变：不马上交');
+  await ticks(sch, f, 58);
+  assert.strictEqual(f.submits.length, 1, '5 分钟内不交');
+  await ticks(sch, f, 2);
+  assert.strictEqual(f.submits.length, 2, '5 分钟到了再交一次（真的还没做完的事照样推进）');
+});
+
+test('#547 7458556199 等后台命令时来了新的事：马上交；后台通知丢了（命令没了、会话没醒）：照退避再交一次', async () => {
+  { // 新的事
+    const f = fakeEnv(), sch = await loadSch();
+    f.register(); f.todo('做 A\n'); setFan(f, []);
+    await sch.onStart(f.$, 'bg');
+    await ticks(sch, f, 1);
+    await modTurn(sch, f, async () => { setFan(f, [{ id: 'bbuild', kind: 'shell', startedAt: f.env.t }]); });
+    await ticks(sch, f, 24);
+    assert.strictEqual(f.submits.length, 1, '构建跑着：不交');
+    f.todo('做 A\n新点名 600\n');
+    await ticks(sch, f, 1);
+    assert.strictEqual(f.submits.length, 2, '新的事：下一圈就交');
+  }
+  { // 命令没了但会话没被叫醒：不卡住，照退避（结束后 5 分钟）交一次
+    const f = fakeEnv(), sch = await loadSch();
+    f.register(); f.todo('做 A\n'); setFan(f, []);
+    await sch.onStart(f.$, 'bg');
+    await ticks(sch, f, 1);
+    await modTurn(sch, f, async () => { setFan(f, [{ id: 'bbuild', kind: 'shell', startedAt: f.env.t }]); });
+    await ticks(sch, f, 12);
+    setFan(f, []);
+    await ticks(sch, f, 46);
+    assert.strictEqual(f.submits.length, 1, '还在退避（结束后不到 5 分钟）');
+    await ticks(sch, f, 3);
+    assert.strictEqual(f.submits.length, 2, '命令没了、到了退避：交一次');
+  }
+});
+
+test('#547 7458556199 等后台命令时被额度打断：resume 到期照交（不被 bg-wait 挡住）', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register(); f.todo('做 A\n'); setFan(f, []);
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  f.env.rateLimits = [{ kind: 'five_hour', percentUsed: 100, resetsAt: new Date(f.env.t + 600_000).toISOString() }];
+  await modTurn(sch, f, async () => { setFan(f, [{ id: 'blong', kind: 'shell', startedAt: f.env.t }]); });
+  await ticks(sch, f, 1);
+  assert.ok(sch.s.owed?.resume, '欠一次 resume');
+  f.env.t = Date.parse(f.env.rateLimits[0].resetsAt) + 1000; f.env.rateLimits = [];
+  await ticks(sch, f, 1);
+  assert.strictEqual(f.submits.length, 2, 'resume 到期：交');
+  assert.ok(f.submits[1].startsWith('额度恢复了'), '交的是 resume');
 });

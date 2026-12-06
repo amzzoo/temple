@@ -5,16 +5,18 @@
 // - 欠的一次（owed）写在 state/<job>/owed.json（#547 B）：开机读回来；交了要真的跑过一轮（busy → idle）才删，交失败、没消费就留着。
 // - 清空照 decide.mjs 的 decideClear（维护者 2026-12-03：15 万；待办没事闲满 60 秒，待办有事上一轮写了 result: 就先清再交，Fable 7389813378；不看交接档）。
 // - 清空以后（#547 E）：登记了 boot 就欠一次开机提示，但待办有能做的事才交，没有就不调用模型。
-import { decideSubmit, decideClear, limitedBy, nextDone, owedAfterTurn, settledSince, actionable, DEFAULTS } from './decide.mjs';
+// - 每一轮结束（session.state 变 idle 那一刻）记下待办和那一轮开的、还在跑的后台命令（lastTurn，#547 7458556199）：
+//   退避比的是那一刻的待办（README「上一轮做完以后，待办和那时一模一样」），不是交的时候的；后台命令还在跑就 bg-wait。
+import { decideSubmit, decideClear, limitedBy, nextDone, owedAfterTurn, settledSince, actionable, bgTasks, DEFAULTS } from './decide.mjs';
 
 export const DEFAULT_PROMPT = (todo) =>
-  `待办档 ${todo} 里有现在就能做的事。照 CLAUDE.md 处理第一件（空行、# 注解、等： 开头的不算），做完删掉那一行，接着做下一件；在等别人的改成「等：」开头。`;
+  `待办档 ${todo} 里有现在就能做的事。照 CLAUDE.md 处理第一件（空行、# 注解、等： 开头的不算），做完删掉那一行，接着做下一件；在等别人或等自己后台命令的，改成「等：」开头（后台命令做完会自己叫醒你）。`;
 
 export const RESUME_PROMPT = (todo) =>
   `额度恢复了。上一轮结束时额度已经用完，可能被打断：先看交接档和待办档 ${todo}，接着做被打断的事；没有被打断的事就照待办做，都没有就结束。`;
 
 // 版本标记：mod.log 的 registered、session.start 行带 mod=<这个>，换了复制以后看这一栏就知道载入的是哪一版（旧版没有这一栏）
-export const MOD_VERSION = '547-settled';
+export const MOD_VERSION = '547-bgwait';
 export const MAX_LOG_LINES = 2000;
 export const RELOAD_TICKS = 12; // 每 12 圈（5 秒一圈 = 1 分钟）重读一次设定
 
@@ -44,7 +46,7 @@ export function createScheduler(opts = {}) {
   const inst = opts.inst ?? Math.random().toString(36).slice(2, 8);
   const s = {
     ctx: undefined, state: 'idle', waitingFor: undefined, idleSince: undefined, ticks: 0, lastWhy: '',
-    outstanding: null, lastDone: null, owed: null, limitedSince: undefined, lastStatus: 'idle', clearMark: null, busySince: undefined,
+    outstanding: null, lastDone: null, lastTurn: null, owed: null, limitedSince: undefined, lastStatus: 'idle', clearMark: null, busySince: undefined,
   };
   let logChain = Promise.resolve();
 
@@ -138,14 +140,16 @@ export function createScheduler(opts = {}) {
     // 交的那一轮真的跑完了：欠的、这次带上的部分才删掉（#547 B）
     if (s.outstanding && s.outstanding.sawBusy && status === 'idle') {
       const o = s.outstanding;
-      s.lastDone = nextDone(s.lastDone, o.snap, now);
+      // 比的是那一轮结束时的待办（那一轮可能改了那一行的字，c0d35414 12-06 13:29 就因为比交的时候的待办，马上又交了一次）
+      const endSnap = s.lastTurn && s.lastTurn.at >= o.at ? s.lastTurn.snap : actionable(todoText).join('\n');
+      s.lastDone = nextDone(s.lastDone, endSnap, now);
       s.outstanding = null;
       if (s.owed && (o.resume || o.boot)) {
         if (o.resume) delete s.owed.resume;
         if (o.boot) delete s.owed.boot;
         await saveOwed(io);
       }
-      await log(io, `consumed: the submitted turn ran and the session is idle again (same-items streak ${s.lastDone.streak}${o.resume ? ', resume done' : ''}${o.boot ? ', boot done' : ''})`);
+      await log(io, `consumed: the submitted turn ran and the session is idle again (same-items streak ${s.lastDone.streak}${s.lastTurn?.bg?.length ? `, bg ${s.lastTurn.bg.join(',')}` : ''}${o.resume ? ', resume done' : ''}${o.boot ? ', boot done' : ''})`);
     }
     // 一轮结束（不管是不是 Mod 交的）：额度用完了就欠一次「恢复后接着做」（Fable 7359158443 第 3 项）
     if (turnEnded) {
@@ -175,7 +179,7 @@ export function createScheduler(opts = {}) {
     const hasItems = actionable(todoText).length > 0;
     let settled = false;
     if (hasItems && tokens >= (ctx.cfg?.clearTokens ?? DEFAULTS.clearTokens) && status === 'idle' && s.idleSince != null && ctx.stateFile)
-      settled = settledSince(await read(io, ctx.stateFile), s.idleSince - (ctx.cfg?.settleGraceMs ?? DEFAULTS.settleGraceMs));
+      settled = settledSince(await read(io, ctx.stateFile), s.idleSince - (ctx.cfg?.settleGraceMs ?? DEFAULTS.settleGraceMs), ['done', 'blocked']);
     const cl = decideClear({ now, paused, tokens, status, waitingFor: s.waitingFor, idleSince: s.idleSince, outstanding: s.outstanding, clearMark: s.clearMark, owed: s.owed, hasItems, settled, cfg: ctx.cfg });
     if (cl.clear) {
       await log(io, `auto clear (${cl.why}): ctx=${tokens} idle=${Math.round((now - s.idleSince) / 1000)}s items=${hasItems ? 'yes' : 'no'}`);
@@ -186,7 +190,9 @@ export function createScheduler(opts = {}) {
     const lim = limitedBy(u?.rateLimits, now);
     if (lim && !lim.resetsAt) s.limitedSince ??= now;
     else s.limitedSince = undefined;
-    const d = decideSubmit({ now, paused, todoText, status, waitingFor: s.waitingFor, outstanding: s.outstanding, rateLimits: u?.rateLimits, lastDone: s.lastDone, owed: s.owed, limitedSince: s.limitedSince, cfg: ctx.cfg });
+    // 上一轮留着后台命令：每圈看一次 state.json 的 fan 还有没有它（做完就消失）
+    const running = s.lastTurn?.bg?.length && status === 'idle' && ctx.stateFile ? bgTasks(await read(io, ctx.stateFile), Infinity).running : {};
+    const d = decideSubmit({ now, paused, todoText, status, waitingFor: s.waitingFor, outstanding: s.outstanding, rateLimits: u?.rateLimits, lastDone: s.lastDone, owed: s.owed, limitedSince: s.limitedSince, lastTurn: s.lastTurn, running, cfg: ctx.cfg });
     if (d.drop) { s.outstanding = null; await log(io, 'submitted prompt never turned busy: dropped, may submit again (owed kept)'); }
     const rl = (u?.rateLimits ?? []).map((r) => `${r.kind}=${r.percentUsed}%`).join(',');
     if (d.why !== s.lastWhy || s.ticks % 120 === 0 || d.submit)
@@ -216,7 +222,16 @@ export function createScheduler(opts = {}) {
   async function onState(io, status, waitingFor) {
     // 忙闲一律记（晚登记的 job 也要知道闲了多久）；没登记的不写记录
     const now = await io.clock.now();
-    if (status === 'idle' && s.state !== 'idle') s.idleSince = now;
+    if (status === 'idle' && s.state !== 'idle') {
+      s.idleSince = now;
+      // 一轮结束的那一刻：记下待办和这一轮开的后台命令（加上前几轮留着、还在跑的）。5 秒一圈才看会把这几秒里新来的事算成旧的
+      if (s.ctx) {
+        const snap = actionable(await read(io, s.ctx.todo)).join('\n');
+        const bg = s.ctx.stateFile ? bgTasks(await read(io, s.ctx.stateFile), s.busySince ?? Infinity) : { running: {}, since: [] };
+        const kept = (s.lastTurn?.bg || []).filter((id) => bg.running[id] != null);
+        s.lastTurn = { at: now, snap, bg: [...new Set([...kept, ...bg.since])] };
+      }
+    }
     if (status !== 'idle') s.idleSince = undefined;
     if (status === 'busy' && s.state !== 'busy') s.busySince = now;
     // 清过以后跑过一轮：事件里就记，不靠 5 秒一圈的轮询（短的一轮会漏掉）；清空命令自己引起的 busy 不到 0.1 秒，2 秒以内的不算
