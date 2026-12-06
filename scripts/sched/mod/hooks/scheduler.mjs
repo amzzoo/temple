@@ -134,7 +134,11 @@ export function createScheduler(opts = {}) {
     const u = await io.session.usage().catch(() => ({}));
     const tokens = u?.context?.tokens;
 
-    const turnEnded = status === 'idle' && s.lastStatus !== 'idle';
+    // 一轮结束：轮询看到 busy → idle，或事件里记了一轮结束（lastTurn）而这一圈还没处理。比 5 秒一圈短的一轮轮询看不到，
+    // 被额度打断的短一轮也要欠 resume，不然 blocked 收尾会被清掉、做到一半的事就丢了（#610 Codex P1）
+    const evTurn = !!s.lastTurn && s.lastTurn.at !== s.turnSeenAt;
+    s.turnSeenAt = s.lastTurn?.at;
+    const turnEnded = (status === 'idle' && s.lastStatus !== 'idle') || evTurn;
     s.lastStatus = status;
     if (turnEnded && s.clearMark) s.clearMark.turned = true;
     // 交的那一轮真的跑完了：欠的、这次带上的部分才删掉（#547 B）

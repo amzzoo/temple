@@ -680,6 +680,28 @@ test('#547 7458556199 等后台命令时来了新的事：马上交；后台通�
   }
 });
 
+test('#610 Codex P1：比 5 秒一圈还短、被额度打断的一轮（state=blocked）也欠 resume、不清（轮询看不到，靠事件）', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register(); f.todo('等：CI\n');
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  f.env.tokens = 200_000;
+  f.env.rateLimits = [{ kind: 'five_hour', percentUsed: 100, resetsAt: new Date(f.env.t + 3_600_000).toISOString() }];
+  // 两圈之间：busy 1 秒就 idle，轮询的 status 一直是 idle
+  f.env.t += 1000; await sch.onState(f.$, 'busy');
+  f.todo('做 A\n');
+  f.env.t += 1000;
+  f.files.set('/jobs/aaaaaaaa/state.json', JSON.stringify({ state: 'blocked', updatedAt: new Date(f.env.t).toISOString() }));
+  await sch.onState(f.$, 'idle');
+  await ticks(sch, f, 1);
+  assert.ok(sch.s.owed?.resume, '欠一次 resume');
+  assert.match(f.files.get(f.LOG), /turn ended at quota limit/);
+  assert.strictEqual(f.clears.length, 0, 'blocked 但欠着 resume：不清');
+  await ticks(sch, f, 12);
+  assert.strictEqual(f.clears.length, 0, '之后也不清');
+  assert.match(f.files.get(f.LOG), /items-not-settled|clear=owed-resume/);
+});
+
 test('#547 7458556199 等后台命令时被额度打断：resume 到期照交（不被 bg-wait 挡住）', async () => {
   const f = fakeEnv(), sch = await loadSch();
   f.register(); f.todo('做 A\n'); setFan(f, []);
