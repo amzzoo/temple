@@ -1,6 +1,7 @@
 // #444 Mod 调度（scripts/sched/）：交不交、清不清的纯函数，待办规则和叫醒 hook 一致，两套登记互斥（Fable 7358748435 A1–A3）。
 import { test } from 'node:test';
 import assert from 'node:assert';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -715,4 +716,40 @@ test('#547 7458556199 等后台命令时被额度打断：resume 到期照交（
   await ticks(sch, f, 1);
   assert.strictEqual(f.submits.length, 2, 'resume 到期：交');
   assert.ok(f.submits[1].startsWith('额度恢复了'), '交的是 resume');
+});
+
+// 用户级插件只在 plugin.json 的 version 变了才换 ~/.claude/plugins/cache 里那份；换上没有，看 mod.log 的 MOD_VERSION（README「换新版本」第 5 步）。
+// #610 改了 Mod、没把 version 加 1：plugin update 不换，旧版照跑也看不出来。所以改了 mod/ 的档：version 加 1、MOD_VERSION 换新名字，再在表尾加一行（sha256 照失败讯息填）。
+const MOD_RELEASES = [
+  { version: '0.1.0', mod: '549' },
+  { version: '0.1.1', mod: '547-settled' },
+  { version: '0.1.2', mod: '547-bgwait', sha256: '6975695991f94669f223476315ab2b74908dd8bbfe6066b466042dc82224270c' },
+];
+
+function modTreeHash() {
+  const dir = path.join(ROOT, 'scripts/sched/mod');
+  const files = [];
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (r === '.claude-plugin') continue; // plugin.json 本身、引擎生成的 types/
+      if (e.isDirectory()) walk(r); else files.push(r);
+    }
+  };
+  walk('');
+  const h = crypto.createHash('sha256');
+  for (const f of files.sort()) h.update(`${f}\n${fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n')}\n`);
+  return h.digest('hex');
+}
+
+test('#610 改了 Mod 就要换 plugin.json 的 version 和 MOD_VERSION（不然 plugin update 不换、mod.log 看不出来）', () => {
+  const last = MOD_RELEASES.at(-1);
+  const sha = modTreeHash();
+  assert.strictEqual(sha, last.sha256, `scripts/sched/mod 改过了：plugin.json 的 version 加 1、scheduler.mjs 的 MOD_VERSION 换新名字，在 MOD_RELEASES 尾加一行，sha256 填 ${sha}`);
+  const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/sched/mod/.claude-plugin/plugin.json'), 'utf8'));
+  assert.strictEqual(plugin.version, last.version, 'plugin.json 的 version 要和表尾一样');
+  const mod = fs.readFileSync(path.join(ROOT, 'scripts/sched/mod/hooks/scheduler.mjs'), 'utf8').match(/export const MOD_VERSION = '([^']+)'/)[1];
+  assert.strictEqual(mod, last.mod, 'MOD_VERSION 要和表尾一样');
+  assert.strictEqual(new Set(MOD_RELEASES.map((r) => r.version)).size, MOD_RELEASES.length, 'version 不能重用');
+  assert.strictEqual(new Set(MOD_RELEASES.map((r) => r.mod)).size, MOD_RELEASES.length, 'MOD_VERSION 不能重用');
 });
