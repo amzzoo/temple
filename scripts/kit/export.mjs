@@ -21,6 +21,7 @@ export const FILES = [
   'scripts/sched/collector.ps1',
   'scripts/sched/install.mjs',
   'scripts/sched/revive.mjs',
+  'scripts/sched/reload.mjs',
   'scripts/sched/mod/.claude-plugin/.gitignore',
   'scripts/sched/mod/.claude-plugin/plugin.json',
   'scripts/sched/mod/hooks/decide.mjs',

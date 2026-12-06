@@ -12,6 +12,7 @@
 | `mod/hooks/decide.mjs` | 交不交提示（`decideSubmit`）、清不清上下文（`decideClear`）的纯函数，`test/sched.test.js` 测试 |
 | `install.mjs` | 登记：`--add <job ID> <待办档> [交接档]`、`--boot <job ID> <开机提示|off>`（清空以后交一次）、`--remove`、`--status`。会话开着时登记也行，Mod 每分钟重读一次登记档。**已经登记在叫醒 hook 的 job 会被拒绝**；反过来，`scripts/wake/install.mjs --add` 也拒绝已登记在这里的 job |
 | `revive.mjs` | 登记在这里的 job 被收回（没固定、闲满 60 分钟）时叫回来（#547 Fable 7379620913）。不在 `claude agents --json`（不带 `--all`）里、待办有能做的行、没暂停，先等 2 分钟宽限（刚 stop 就 resume 会开副本），动手前再查一次，再从 `state.json` 的 `cwd` 用**完整 sessionId、不带参数** `claude --resume <sessionId> --bg "<开机提示>"`（存着的参数带 `--plugin-dir`，Mod 一起回来）。叫了还不在就退避 5、10 分钟再叫，连着 3 次失败就停手、记一行，看到它回来才重新算。`state.json` 是 `stopped`（有人 `claude stop`）或有暂停档，就不叫。记录 `state/<job>/revive.log`。`--once` 看一次，`--every <秒>` 一直看：由一个会在线的会话（主开发 37d64872）放在背景跑，写进它交接档的开机步骤。维护者固定以后留着当后备 |
+| `reload.mjs` | 换版以后逐个重开登记的 job（「换新版本」第 4–5 步写成程序，#547 Fable 7459042726）：已换上、欠着额度接续的跳过；放暂停档 → 闲满 30 秒才 stop → 不在列表再用 state.json 的完整 sessionId 不带参数 resume → 见到 `mod=<版本>` 删暂停档；45 分钟等不到闲就删暂停档跳过。记录 `~/.claude/sched/reload-<版本>.log`，`--inbox <待办档>` 结束时写一行 |
 | `collector.ps1` | 不依赖会话的收集器：每 10 秒跑一次 `watch-github.ps1 -Once`，失败或 GraphQL 额度用完就退避；在 StateDir 放 `stop` 档就停。第 3 阶段才用，现在各窗口照用自己的监看。要用 `Start-Process` 起：A4(b) 实测，这样起的不随会话结束 |
 
 ## 载入
@@ -28,7 +29,14 @@ claude plugin install wake-sched@jingshan-sched --scope user
 
 - 已经在跑的 job 要重开才载入：先放暂停档，`claude stop <job>`，等它从不带 `--all` 的 `claude agents --json` 消失，再从 `state.json` 的 `cwd` 用**完整 sessionId、不带参数** `claude --resume <sessionId> --bg "<开机提示>"`。job ID 不变，固定也还在。
 - 2026-12-04 一次性 job 实测：(a) 新 job 会载入；(b) stop 后不带参数 resume，同一个 job ID，Mod 还在（`respawnFlags` 里没有 `--plugin-dir`，是靠用户设定载入的）；(c) 没登记只写一行 `unregistered: not-registered…`；(d) 没有 job 的普通会话（`claude -p`，没有 `CLAUDE_JOB_DIR`）17 秒正常结束，`sched/state` 下什么都没多；(e) 同时带 `--plugin-dir` 的 job 也只载入一份（`mod.log` 只有一个实例）。
-- **换新版本**：把新的 `mod/.claude-plugin/plugin.json` 的 version 加 1（改 `mod/` 的 PR 就要加，同时换 `MOD_VERSION`、在 `test/sched.test.js` 的 `MOD_RELEASES` 尾加一行，测试会查；#610 漏了，version 一样 `plugin update` 不换），复制进 `~/.claude/sched/market/mod`，`claude plugin marketplace update jingshan-sched`、`claude plugin update wake-sched@jingshan-sched --scope user`，再照下面「换新版本」第 4–7 步重开各个 job（载入的是 `~/.claude/plugins/cache/` 里那份复制）。
+- **换新版本**：把新的 `mod/.claude-plugin/plugin.json` 的 version 加 1（改 `mod/` 的 PR 就要加，同时换 `MOD_VERSION`、在 `test/sched.test.js` 的 `MOD_RELEASES` 尾加一行，测试会查；#610 漏了，version 一样 `plugin update` 不换），复制进 `~/.claude/sched/market/mod`，`claude plugin marketplace update jingshan-sched`、`claude plugin update wake-sched@jingshan-sched --scope user`，再重开各个 job（载入的是 `~/.claude/plugins/cache/` 里那份复制）：**只装用户级插件的 job 闲着也不会自己换版**（#567、#610 两次实测，100 秒内都没有；带 `--plugin-dir` 的下一次闲下来会自己换上，只是观察），用 `reload.mjs` 重开，然后照下面「换新版本」第 5–7 步核对。会话不能停自己，要分离执行；先 `--dry` 只读看一遍：
+
+  ```powershell
+  node scripts/sched/reload.mjs <MOD_VERSION> <job>… --dry
+  Start-Process node -ArgumentList '<仓库>/scripts/sched/reload.mjs','<MOD_VERSION>','<job>',…,'--inbox','<自己的待办档>' -WindowStyle Hidden
+  ```
+
+  2026-12-06 换 547-bgwait：5 个 job 各 7 秒左右换好，job ID 不变（#547 7459042726）。
 - 退回：`claude plugin uninstall wake-sched@jingshan-sched --scope user`，再 `claude plugin marketplace remove jingshan-sched`，然后重开 job。
 - **会话自己迁自己**（2026-12-03 窗口1 前端 aa8ed493，#547 7393040461）：`claude stop` 会把下指令的会话一起停掉，所以 stop → 等它从 `claude agents --json` 消失 → resume → 等 `mod.log` 的 `registered` 再删暂停档，这几步写成一个 PowerShell 脚本，用 `Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',<脚本> -WindowStyle Hidden` 分离起动；脚本先等 `state.json` 的 `tempo` 连续 20 秒不是 `active`（这一轮写完 `result:` 结束）再 stop。实测 stop 到 resume 5 秒，resume 后 1 秒 `registered`，背景程序都还在。**脚本里有中文就存成 UTF-8 带 BOM**：Windows PowerShell 5.1 读不带 BOM 的 `.ps1` 照系统代码页解，中文字串把引号吃掉、整个脚本解析失败，分离起动时一行都不跑、也不留错误（第一次就是这样）；先用 `[System.Management.Automation.Language.Parser]::ParseFile` 查过没有解析错误再起动。找 `registered` 要找 `] registered: `，不然 `unregistered` 也会对上。
 - 2026-12-04 主开发 37d64872 照这个办法迁好了（#547）：stop 到 resume 2 秒，resume 后 1 秒就写了 `registered`。会话用 `run_in_background` 起的背景程序（watcher、quota-waker、revive）经过 stop + resume 都还在，不用重开。
@@ -70,7 +78,7 @@ claude --resume <原 sessionId> --bg "<开机提示>"   # 不带任何参数
 1. `git archive origin/main scripts/sched/mod` 解到暂存文件夹，确认 `scheduler.mjs` 的 `MOD_VERSION` 是要的版本，**再跑 `claude plugin validate <暂存文件夹>`**：「Validating hooks」那段不能有 ✘（只有 README、LICENSE、icon 那几条「plugin directory」的问题不算）。引擎拒绝载入时 `mod.log` 一行都不会写，看不出来（#549）；
 2. **先备份**：把 job 正在用的 Mod 文件夹（`state.json` 的 `respawnFlags` 里 `--plugin-dir` 那一个，只读看）整个复制一份到旁边（例如 `mod-a08e73a.bak-<日期>`）；
 3. 再把新的档放进那个文件夹（引擎自己生成的 `.claude-plugin/types/` 留着无妨）；
-4. **先放暂停档** `~/.claude/wake/state/<job>/pause`（`revive.mjs` 看到就不叫回来，Mod 看到就不交、不清；登记照样会写 `registered`），再趁会话闲着 `claude stop <job>`，再从 job 原来的起动文件夹（`state.json` 的 `cwd`）不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
+4. （第 4、5 步可以用 `reload.mjs` 自动做，见上面「载入」的「换新版本」）**先放暂停档** `~/.claude/wake/state/<job>/pause`（`revive.mjs` 看到就不叫回来，Mod 看到就不交、不清；登记照样会写 `registered`），再趁会话闲着 `claude stop <job>`，再从 job 原来的起动文件夹（`state.json` 的 `cwd`）不带参数 `claude --resume <sessionId> --bg "读交接档开机"`（不带参数才是同一个 job）；
 5. **1 分钟内** `mod.log` 要出现 `registered: mod=<新版本> job=<job>`（或 `session.start mod=<新版本>`）；旧版的这两行没有 `mod=`。看到了才删暂停档。
 6. **看不到就退回**：备份换回原来的文件夹，再 stop、不带参数 resume，确认旧版的记录又出现，然后在 #547 留言（原因、`claude plugin validate` 的结果）。2026-12-03 547 版就是少了第 5、6 步：载入器拒绝了，`mod.log` 一行都没有，也没人发现。
 7. 照「载入」B 第 6 步核对旧进程留下的后台命令。

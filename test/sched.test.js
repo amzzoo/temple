@@ -753,3 +753,76 @@ test('#610 改了 Mod 就要换 plugin.json 的 version 和 MOD_VERSION（不然
   assert.strictEqual(new Set(MOD_RELEASES.map((r) => r.version)).size, MOD_RELEASES.length, 'version 不能重用');
   assert.strictEqual(new Set(MOD_RELEASES.map((r) => r.mod)).size, MOD_RELEASES.length, 'MOD_VERSION 不能重用');
 });
+
+// ---------- #547 reload.mjs：换版以后逐个重开登记的 job（7459042726） ----------
+const iso = (ms) => new Date(ms).toISOString();
+test('#547 reload 判断：已换上、欠额度接续、没有 state 都跳过；闲不闲看 tempo 和最后一行 session.state；欠 boot 带开机提示', async () => {
+  const { planJob, idleSince, loadedIn, promptFor, childEnv, lastTick } = await import('../scripts/sched/reload.mjs');
+  const now = Date.now();
+  const old = [`${iso(now - 600_000)} [a] registered: mod=547-settled job=x sid=s owed=null`, `${iso(now - 500_000)} [a] session.state idle`, `${iso(now - 400_000)} [a] tick 9 status=idle items=0 ctx=1 rl= owed={"boot":true} clear=x -> only-waiting`];
+  const st = { sessionId: 'x-1', cwd: 'C:/x', tempo: 'idle' };
+  assert.strictEqual(planJob({ lines: old, ver: '547-bgwait', st }), 'go');
+  assert.strictEqual(planJob({ lines: old, ver: '547-settled', st }), 'loaded');
+  assert.strictEqual(planJob({ lines: old, ver: '547-bgwait', st: { cwd: 'C:/x' } }), 'no-state');
+  assert.strictEqual(planJob({ lines: [...old, `${iso(now)} [a] tick 10 status=idle owed={"resume":{"at":1}} clear=x`], ver: '547-bgwait', st }), 'owed-resume');
+  assert.ok(!loadedIn([`${iso(now)} [a] unregistered: mod=547-bgwait`], '547-bgwait'), 'unregistered 不算');
+  assert.ok(!loadedIn(old, '547-settled', now - 1000), '只算 since 以后的');
+  assert.strictEqual(idleSince(old, 'idle'), now - 500_000);
+  assert.strictEqual(idleSince(old, 'active'), null, 'tempo active 不算闲');
+  assert.strictEqual(idleSince([...old, `${iso(now)} [a] session.state busy`], 'idle'), null);
+  assert.strictEqual(idleSince([`${iso(now)} [a] tick 1 status=idle`], 'idle'), null, '没有 session.state 不当成闲');
+  const c = { todo: 'T.txt', boot: '先读交接档。' };
+  assert.ok(promptFor({ ver: 'v', c, tick: lastTick(old) }).startsWith('先读交接档。 【Mod 换版重开'), '欠 boot：开机提示放前面');
+  assert.ok(promptFor({ ver: 'v', c, tick: 'owed=null' }).startsWith('【Mod 换版重开'));
+  assert.match(promptFor({ ver: 'v', c }), /待办档 T\.txt/);
+  assert.deepStrictEqual(childEnv({ CLAUDE_JOB_DIR: 'j', CLAUDECODE: '1', PATH: 'p' }), { PATH: 'p' });
+});
+
+test('#547 reload 整个跑：放暂停档 → 闲了才 stop → 不在列表再用完整 sessionId 不带参数 resume → 见到新版删暂停档；忙的等不到就删暂停档跳过', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'reload-'));
+  try {
+    const sched = path.join(d, 'sched'), jobs = path.join(d, 'jobs'), wake = path.join(d, 'wake');
+    const now = Date.now(), V = '547-bgwait';
+    const J = { aaaaaaaa: 'idle', bbbbbbbb: 'loaded', cccccccc: 'owed-resume', dddddddd: 'busy', eeeeeeee: 'paused' };
+    const conf = {};
+    for (const [j, kind] of Object.entries(J)) {
+      conf[j] = { todo: path.join(d, `${j}.txt`), boot: `开机${j}。` };
+      fs.mkdirSync(path.join(jobs, j), { recursive: true });
+      fs.writeFileSync(path.join(jobs, j, 'state.json'), JSON.stringify({ sessionId: `${j}-1111-2222`, cwd: d, tempo: kind === 'busy' ? 'active' : 'idle' }));
+      const log = [`${iso(now - 600_000)} [o] registered: mod=547-settled job=${j} sid=s owed=null`, `${iso(now - 500_000)} [o] session.state idle`,
+        `${iso(now - 400_000)} [o] tick 9 status=idle owed=${kind === 'owed-resume' ? '{"resume":{"at":1}}' : '{"boot":true}'} clear=x`];
+      if (kind === 'loaded') log.push(`${iso(now - 300_000)} [n] registered: mod=${V} job=${j} sid=s owed=null`);
+      fs.mkdirSync(path.join(sched, 'state', j), { recursive: true });
+      fs.writeFileSync(path.join(sched, 'state', j, 'mod.log'), log.join('\n') + '\n');
+    }
+    fs.writeFileSync(path.join(sched, 'config.json'), JSON.stringify({ jobs: conf }));
+    fs.mkdirSync(path.join(wake, 'state', 'eeeeeeee'), { recursive: true }); fs.writeFileSync(path.join(wake, 'state', 'eeeeeeee', 'pause'), 'by hand');
+    const listedF = path.join(d, 'listed.json'), calls = path.join(d, 'calls.txt'), fake = path.join(d, 'fake.mjs');
+    fs.writeFileSync(listedF, JSON.stringify(Object.keys(J)));
+    fs.writeFileSync(fake, `import fs from 'node:fs'; import path from 'node:path';
+const a = process.argv.slice(2), L = ${JSON.stringify(listedF)}, ids = JSON.parse(fs.readFileSync(L, 'utf8'));
+const rec = (o) => fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ a, cwd: process.cwd(), jobDir: process.env.CLAUDE_JOB_DIR ?? null, ...o }) + '\\n');
+if (a[0] === 'agents') console.log(JSON.stringify(ids.map((id) => ({ id }))));
+else if (a[0] === 'stop') { rec({ paused: fs.existsSync(path.join(${JSON.stringify(wake)}, 'state', a[1], 'pause')) }); fs.writeFileSync(L, JSON.stringify(ids.filter((i) => i !== a[1]))); console.log('stopped ' + a[1]); }
+else { const j = a[1].slice(0, 8); rec({}); fs.writeFileSync(L, JSON.stringify([...ids, j]));
+  fs.appendFileSync(path.join(${JSON.stringify(sched)}, 'state', j, 'mod.log'), new Date().toISOString() + ' [n] registered: mod=${V} job=' + j + ' sid=s owed=null\\n'); console.log('backgrounded · ' + j); }`);
+    const inbox = path.join(d, 'inbox.txt');
+    const env = { ...process.env, SCHED_HOME: sched, CLAUDE_JOBS_HOME: jobs, WAKE_HOME: wake, CLAUDE_JOB_DIR: 'me', WAKE_CLAUDE_CMD: JSON.stringify([process.execPath, fake]),
+      RELOAD_CFG: JSON.stringify({ idleMs: 50, waitIdleMs: 400, goneMs: 2000, graceMs: 10, regMs: 3000, pollMs: 20 }) };
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/sched/reload.mjs'), V, ...Object.keys(J), '--inbox', inbox], { env, encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    const got = fs.readFileSync(calls, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepStrictEqual(got.map((g) => `${g.a[0]} ${g.a[1]}`), ['stop aaaaaaaa', '--resume aaaaaaaa-1111-2222', 'stop eeeeeeee', '--resume eeeeeeee-1111-2222'], '只重开 a、e：b 已换上、c 欠接续、d 一直忙');
+    assert.ok(got.filter((g) => g.a[0] === 'stop').every((g) => g.paused), 'stop 时暂停档在');
+    const res = got.find((g) => g.a[0] === '--resume');
+    assert.strictEqual(res.a.length, 4, '不带别的参数');
+    assert.ok(res.a[3].startsWith('开机aaaaaaaa。 【Mod 换版重开'), '欠 boot：带开机提示');
+    assert.strictEqual(fs.realpathSync(res.cwd), fs.realpathSync(d), 'state.json 的 cwd');
+    assert.ok(got.every((g) => g.jobDir === null), '子进程不带 CLAUDE_JOB_DIR');
+    assert.ok(!fs.existsSync(path.join(wake, 'state', 'aaaaaaaa', 'pause')), 'a 换好删暂停档');
+    assert.ok(!fs.existsSync(path.join(wake, 'state', 'dddddddd', 'pause')), 'd 等不到闲：暂停档也删');
+    assert.strictEqual(fs.readFileSync(path.join(wake, 'state', 'eeeeeeee', 'pause'), 'utf8'), 'by hand', '原本的暂停档不动');
+    assert.match(fs.readFileSync(inbox, 'utf8'), /aaaaaaaa ok，bbbbbbbb loaded，cccccccc owed-resume，dddddddd busy，eeeeeeee ok/);
+    assert.match(fs.readFileSync(path.join(sched, `reload-${V}.log`), 'utf8'), /aaaaaaaa: OK/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
