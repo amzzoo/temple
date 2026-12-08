@@ -146,12 +146,13 @@ export function settledSince(stateText, sinceMs, states = ['done']) {
 }
 
 // 回 { clear, why }（维护者 2026-12-03 10:43 / 11:04，#547；有待办那条照 Fable 7389813378「先清再交」）：
-//   共同条件：没暂停、上下文 ≥ 15 万（6 万–15 万见下面第三种）、真的闲着（idle，不在等审批）、没有已交未消费的提示、没欠 owed.resume、清过以后跑过一轮。
-//   - 待办有能做的事（hasItems）：上一轮写了 result: 或 needs input: 收尾（settled：state.json 是 done / blocked、是这次闲下来时写的）就马上清，
-//     不等 60 秒（有待办时 Mod 闲 5 秒就交，60 秒永远等不到）；清完照 #547 E 交开机提示、待办放在最前面，只交一次。
-//     没收尾（working、blocked、读不到）：那一轮可能做到一半、进度只在上下文里，不清，照旧交。
-//   - 待办没有能做的事：真的闲满 60 秒就清，不看 state.json。
-//   - 上下文 6 万–15 万（idleClearTokens，#547 7518336706）：只在长时间闲着时清：上一轮收尾（settled，同上）、真的闲满 50 分钟
+//   共同条件：没暂停、上下文 ≥ 6 万、真的闲着（idle，不在等审批）、没有已交未消费的提示、没欠 owed.resume、清过以后跑过一轮。
+//   照缓存定（Fable 7532100071）：闲着不发请求、留着上下文不花钱，缓存 1 小时才失效，所以缓存还在、不到 25 万就不清，只有下面两种例外。
+//   - ≥ 15 万（big）、待办有能做的事（hasItems）：上一轮写了 result: 或 needs input: 收尾（settled：state.json 是 done / blocked、是这次闲下来时写的）就马上清，
+//     不等（有待办时 Mod 闲 5 秒就交）；清完照 #547 E 交开机提示、待办放在最前面，只交一次。清一次多花约 3.8 万折算、之后每个请求省约 1 万，
+//     约 4 个请求回本，一件待办平均约 10 个请求（Fable 7532100071）。没收尾（working、blocked、读不到）：可能做到一半，不清，照旧交。
+//   - ≥ 25 万（handoffTokens）、待办没事：真的闲满 60 秒就清（到断点就清，接近上限），不看 state.json。
+//   - 其余（6 万–25 万；待办没事，或不是 Mod 交的）（idleClearTokens，#547 7518336706）：只在长时间闲着时清：上一轮收尾（settled，同上）、真的闲满 50 分钟
 //     （idleClearMs，缓存只留 1 小时）。不看待办：待办有事时 Mod 5 秒就交，闲得了 50 分钟的是交不出去（额度用完、退避、等后台命令），
 //     醒来时缓存一样过期（#547 7518632924）；清完照 #547 E 交开机提示。没收尾（可能做到一半）不清。用定时器、不在交提示时才清：
 //     后台命令做完、有人打字、resume 这些叫醒都不经过 Mod 交提示。
@@ -160,8 +161,8 @@ export function settledSince(stateText, sinceMs, states = ['done']) {
 // clearMark：上次清空时 { tokens, turned }。清空以后 usage 还会报旧的数字，要等跑过一轮（busy → idle，turned）、
 //   数字也重新量过（和清空时不一样）才能再清；不拿时间往后推。
 // owed.resume 欠着（一轮被额度打断、接续还没跑完）不清：那一轮做到一半，进度可能只在上下文里（#549 Fable G）
-// byMod：上一轮是 Mod 交的。不是（人在会话里打字、后台通知；Mod 刚起来不知道的也算不是）的，不到 25 万就照 6–15 万那条：
-// 闲满 50 分钟、上一轮收尾才清；待办来了照旧交、不先清。一问一答时每轮都写 result:，照 60 秒清，下一句就到了空会话（#546 Fable 7525943431）
+// byMod：上一轮是 Mod 交的。不是（人在会话里打字、后台通知；Mod 刚起来不知道的也算不是）的，不到 25 万就照 50 分钟那条：
+// 闲满 50 分钟、上一轮收尾才清；待办来了照旧交、不先清（byMod 只差在先清再交）。一问一答时每轮都写 result:，照 60 秒清，下一句就到了空会话（#546 Fable 7525943431）
 export function decideClear({ now, paused, tokens, status, waitingFor, idleSince, outstanding, clearMark, owed, hasItems = false, settled = false, byMod = false, cfg = {} }) {
   const c = { ...DEFAULTS, ...cfg };
   const no = (why) => ({ clear: false, why });
@@ -172,11 +173,11 @@ export function decideClear({ now, paused, tokens, status, waitingFor, idleSince
   if (outstanding) return no('outstanding');
   if (owed?.resume) return no('owed-resume');
   if (clearMark && (!clearMark.turned || tokens === clearMark.tokens)) return no('cleared-awaiting-turn');
-  if (!big) {
-    if (idleSince == null || now - idleSince < c.idleClearMs) return no('not-idle-long-enough');
-    return settled ? { clear: true, why: 'clear-idle' } : no('idle-not-settled');
+  if (big && hasItems) return settled ? { clear: true, why: 'clear-settled' } : no('items-not-settled');
+  if (tokens >= c.handoffTokens) {
+    if (idleSince == null || now - idleSince < c.clearIdleMs) return no('not-idle-long-enough');
+    return { clear: true, why: 'clear' };
   }
-  if (hasItems) return settled ? { clear: true, why: 'clear-settled' } : no('items-not-settled');
-  if (idleSince == null || now - idleSince < c.clearIdleMs) return no('not-idle-long-enough');
-  return { clear: true, why: 'clear' };
+  if (idleSince == null || now - idleSince < c.idleClearMs) return no('not-idle-long-enough');
+  return settled ? { clear: true, why: 'clear-idle' } : no('idle-not-settled');
 }
