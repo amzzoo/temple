@@ -9,6 +9,8 @@ export const DEFAULTS = {
   noResetRetryMs: 1_800_000, // 额度 100% 又没给 resetsAt：闲着不发请求 usage 不会更新，30 分钟试一次（Fable 7359158443 第 4 项）
   clearTokens: 150_000,   // CLAUDE.md「额度第一」的门槛，不另设
   clearIdleMs: 60_000,    // 待办没有能做的事：真的闲满 60 秒就清（维护者 2026-12-03 10:43 / 11:04，#547）
+  idleClearTokens: 60_000, // 不到 15 万、长时间闲着也清（CLAUDE.md「预计要长时间闲着…」，#547 7518336706）；开机固定的一段约 4.2 万，再低清了也省不了多少
+  idleClearMs: 3_000_000,  // 闲满 50 分钟：缓存只留 1 小时。清空不调用模型，什么时候清都不花钱；1 小时内醒来读缓存便宜、上下文也在，过了才要整段重写
   settleGraceMs: 30_000,  // 待办有事：state.json 的 done 晚于「闲下来 − 30 秒」才算这一轮收尾。实测 52 轮 done 都早于 idle 0.1–9 秒、没有晚于的（#547 Fable 7389813378）
 };
 
@@ -110,11 +112,16 @@ export function settledSince(stateText, sinceMs, states = ['done']) {
 }
 
 // 回 { clear, why }（维护者 2026-12-03 10:43 / 11:04，#547；有待办那条照 Fable 7389813378「先清再交」）：
-//   共同条件：没暂停、上下文 ≥ 15 万、真的闲着（idle，不在等审批）、没有已交未消费的提示、没欠 owed.resume、清过以后跑过一轮。
+//   共同条件：没暂停、上下文 ≥ 15 万（6 万–15 万见下面第三种）、真的闲着（idle，不在等审批）、没有已交未消费的提示、没欠 owed.resume、清过以后跑过一轮。
 //   - 待办有能做的事（hasItems）：上一轮写了 result: 或 needs input: 收尾（settled：state.json 是 done / blocked、是这次闲下来时写的）就马上清，
 //     不等 60 秒（有待办时 Mod 闲 5 秒就交，60 秒永远等不到）；清完照 #547 E 交开机提示、待办放在最前面，只交一次。
 //     没收尾（working、blocked、读不到）：那一轮可能做到一半、进度只在上下文里，不清，照旧交。
 //   - 待办没有能做的事：真的闲满 60 秒就清，不看 state.json。
+//   - 上下文 6 万–15 万（idleClearTokens，#547 7518336706）：只在长时间闲着时清：上一轮收尾（settled，同上）、真的闲满 50 分钟
+//     （idleClearMs，缓存只留 1 小时）。不看待办：待办有事时 Mod 5 秒就交，闲得了 50 分钟的是交不出去（额度用完、退避、等后台命令），
+//     醒来时缓存一样过期（#547 7518632924）；清完照 #547 E 交开机提示。没收尾（可能做到一半）不清。用定时器、不在交提示时才清：
+//     后台命令做完、有人打字、resume 这些叫醒都不经过 Mod 交提示。
+//     前端 11 万闲过夜，醒两次整段重写 85.9k、89.1k，占全部缓存写的 68%；清空后醒来只写开机那一段加交接档。
 //   不看交接档的修改时间：每一轮结束时进度已经写进 Issue 或交接档（CLAUDE.md 现有规则），Mod 不检查、不为它叫醒模型。
 // clearMark：上次清空时 { tokens, turned }。清空以后 usage 还会报旧的数字，要等跑过一轮（busy → idle，turned）、
 //   数字也重新量过（和清空时不一样）才能再清；不拿时间往后推。
@@ -123,11 +130,16 @@ export function decideClear({ now, paused, tokens, status, waitingFor, idleSince
   const c = { ...DEFAULTS, ...cfg };
   const no = (why) => ({ clear: false, why });
   if (paused) return no('pause');
-  if (!(tokens >= c.clearTokens)) return no('below-threshold');
+  const big = tokens >= c.clearTokens;
+  if (!big && !(tokens >= c.idleClearTokens)) return no('below-threshold');
   if (status !== 'idle' || waitingFor) return no(waitingFor ? `session-${status}(${waitingFor})` : `session-${status || 'unknown'}`);
   if (outstanding) return no('outstanding');
   if (owed?.resume) return no('owed-resume');
   if (clearMark && (!clearMark.turned || tokens === clearMark.tokens)) return no('cleared-awaiting-turn');
+  if (!big) {
+    if (idleSince == null || now - idleSince < c.idleClearMs) return no('not-idle-long-enough');
+    return settled ? { clear: true, why: 'clear-idle' } : no('idle-not-settled');
+  }
   if (hasItems) return settled ? { clear: true, why: 'clear-settled' } : no('items-not-settled');
   if (idleSince == null || now - idleSince < c.clearIdleMs) return no('not-idle-long-enough');
   return { clear: true, why: 'clear' };

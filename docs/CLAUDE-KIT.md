@@ -15,7 +15,7 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 | --- | --- | --- |
 | 输出缩减 | `scripts/quiet.mjs`；`package.json` 加 `"test:q": "node scripts/quiet.mjs --name test -- <原来的测试命令>"` | **在用**。成功只印一行，失败只印失败的测试；结束码照传，完整记录存档。全套测试印出来的从 68 KB 降到 153 字 |
 | 待办驱动的叫醒 hook | `scripts/wake/*.mjs`（`install.mjs` 装进 `~/.claude/settings.json`） | **在用**：stop-guard（还有能做的就不让这一轮停）、idle-rewake（闲满 N 分钟、额度恢复后叫醒） |
-| 自动清上下文 | `scripts/wake/auto-clear.mjs`、`boot.mjs`（`claude stop` + `claude --resume <原 session id> --bg "/clear"`） | **停用**（#547）：`--clear` 只能关、不能开；自动清只留 Mod 调度一套（`scripts/sched/`：15 万 + 真的闲满 60 秒，不看待办、不看交接档；清空后有能做的事才交开机提示） |
+| 自动清上下文 | `scripts/wake/auto-clear.mjs`、`boot.mjs`（`claude stop` + `claude --resume <原 session id> --bg "/clear"`） | **停用**（#547）：`--clear` 只能关、不能开；自动清只留 Mod 调度一套（`scripts/sched/`：15 万 + 真的闲满 60 秒，不看待办、不看交接档；6 万–15 万的收尾了、闲满 50 分钟才清，不看待办；清空后有能做的事才交开机提示） |
 | Mod 调度 | `scripts/sched/`（`claude --bg --plugin-dir scripts/sched/mod …` 载入，不改 settings；`scripts/sched/install.mjs` 登记，和 hook 互斥） | **第 1 阶段**（#444 7358748435）：5 秒看一次待办、忙闲、额度和上下文，只在该叫的时候交一次提示；上下文过门槛时自己清。决定函数 `decide.mjs` 附测试。分阶段替换 hook，见 `scripts/sched/README.md` |
 | 任务收集器 | `scripts/watch-github.ps1`（GitHub 点名 → 待办档）、`scripts/sched/collector.ps1`（不依赖会话，每 10 秒跑一次，失败或额度用完就退避） | 监看**在用**；收集器实验通过。点名规则（`$FrontNames`、`$ServerNames`、收件人 ID）是静山寺的，搬过去要改 |
 | 备用闹钟 | `scripts/watch-guard.ps1`（每分钟看一次、不用额度；监看停了，或会话闲着而待办有能做的事，满 K × 30 分钟就结束，结束就叫醒会话；K = 1…12 各开一个） | 前端窗口**在用**（#541：只剩「等：」时不响）；用法写在档头 |
@@ -38,7 +38,7 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 **上下文照大小清，不照任务数清：**
 - 不到 15 万 token 不清；过了 15 万，在下一个自然的断点清（PR 开了、等 CI、一件事做完）。
 - 过了 25 万：先把交接（手上的事、做到哪、下一步、后台命令怎么重开）写进交接档，再清。
-- 要长时间闲着：先存交接、清了再闲着（缓存只留 1 小时，闲久了带着大上下文醒来最贵）。
+- 要长时间闲着：先存交接、清了再闲着（缓存只留 1 小时，闲久了带着大上下文醒来最贵）。有 Mod 调度的照常收尾就好，它在缓存快过期时（闲满 50 分钟）替你清；不要一闲下来就清，1 小时内醒来读缓存比重新开机便宜。
 
 **平常就省：** 读档只读要的那一段；命令输出限行数；互不相干的命令放在同一步发；
 大范围搜索交给子代理，只拿结论回来；跑测试用 `npm run -s test:q`，别的长输出命令用 `node scripts/quiet.mjs --name 名字 -- <命令>`。
