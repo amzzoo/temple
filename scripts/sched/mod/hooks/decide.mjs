@@ -7,7 +7,9 @@ export const DEFAULTS = {
   backoffMaxMs: 3_600_000, // 加倍到 60 分钟为止
   bgWaitMaxMs: 3_600_000, // 一轮结束时留着自己开的后台命令、待办没变：等它跑完（会话会被后台完成通知叫醒）；一个后台命令最多等 60 分钟（#547 7458556199）
   noResetRetryMs: 1_800_000, // 额度 100% 又没给 resetsAt：闲着不发请求 usage 不会更新，30 分钟试一次（Fable 7359158443 第 4 项）
-  clearTokens: 150_000,   // CLAUDE.md「额度第一」的门槛，不另设
+  clearTokens: 150_000,   // CLAUDE.md「额度第一」的门槛，不另设；一轮中间过了这条线也插一句（#546 ②B）
+  handoffTokens: 250_000, // CLAUDE.md「额度第一」：过了 25 万先写交接；一轮中间过线再插一句（#546 ②B）
+  handoffWarnBytes: 4096, // 清空后的开机提示：交接档超过 4 KB 就加一句叫它精简（#546 ④）
   clearIdleMs: 60_000,    // 待办没有能做的事：真的闲满 60 秒就清（维护者 2026-12-03 10:43 / 11:04，#547）
   idleClearTokens: 60_000, // 不到 15 万、长时间闲着也清（CLAUDE.md「预计要长时间闲着…」，#547 7518336706）；开机固定的一段约 4.2 万，再低清了也省不了多少
   idleClearMs: 3_000_000,  // 闲满 50 分钟：缓存只留 1 小时。清空不调用模型，什么时候清都不花钱；1 小时内醒来读缓存便宜、上下文也在，过了才要整段重写
@@ -20,6 +22,38 @@ export function actionable(text) {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !/^#(?!\d)/.test(l) && !/^等\s*[：:]/.test(l));
+}
+
+// #546 ②B：一轮中间过了 15 万 / 25 万，插一句（prompt.submit 的 wait:false）让会话自己看到数字。回 { level, noticed }：
+//   level 0 = 不插，1 = 15 万那句，2 = 25 万那句；noticed 是插过的最高一级，调用的人存起来下一圈传回来。
+// 每过一次线只插一次；掉回 15 万以下（清空、压缩）才重新计。一下跳过 25 万只插 25 万那句。
+// 只在 busy 插：闲着时 wait:false 会另开一轮（类型定义：「may wait to start the next turn」），等于多叫一次模型；暂停、等审批不插。
+// stale：刚清过、usage 还报清空前的数字（README），不当真。
+export function decideNotice({ tokens, status, waitingFor, paused, stale, noticed = 0, cfg = {} }) {
+  const c = { ...DEFAULTS, ...cfg };
+  if (typeof tokens !== 'number' || stale) return { level: 0, noticed };
+  const lv = tokens >= c.handoffTokens ? 2 : tokens >= c.clearTokens ? 1 : 0;
+  if (!lv) return { level: 0, noticed: 0 };
+  if (lv <= noticed || paused || waitingFor || status !== 'busy') return { level: 0, noticed };
+  return { level: lv, noticed: lv };
+}
+
+// 插进去的那句，照 CLAUDE.md「额度第一」写，不另立规则（#546 Fable 7519404113 第 4 项）：不叫它马上停，不丢掉没存的进度
+export function noticeText(level, tokens, cfg = {}) {
+  const c = { ...DEFAULTS, ...cfg };
+  const wan = (t) => `${Math.round(t / 1000) / 10} 万`;
+  const n = wan(tokens);
+  const save = level >= 2
+    ? `过了 ${wan(c.handoffTokens)}：先把交接（手上的 Issue、做到哪一步、下一步）写进 Issue / 交接档`
+    : '先把进度写进 Issue / 交接档';
+  return `【Mod：上下文 ${n}】到下一个自然的断点（PR 开了、等 CI、一件事做完），${save}；还要接着做的留成待办一行（不用「等：」开头），再写 \`result:\` 收尾，Mod 会先清再交。不用马上停，也不要丢掉没存的进度。`;
+}
+
+// #546 ④：清空后的开机提示，交接档超过 4 KB 就加这一句；没超过（或读不到大小）回空字串
+export function handoffNote(size, cfg = {}) {
+  const c = { ...DEFAULTS, ...cfg };
+  if (typeof size !== 'number' || size <= c.handoffWarnBytes) return '';
+  return `交接档 ${Math.round(size / 102.4) / 10} KB，超过 ${c.handoffWarnBytes / 1024} KB：先精简，只留现状和下一步，历史放 Issue。`;
 }
 
 // 额度用完、还没到恢复时间的那一项；没给 resetsAt 就当还没恢复

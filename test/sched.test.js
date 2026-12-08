@@ -257,7 +257,7 @@ test('第 4 项：额度 100% 又没给 resetsAt，等满 30 分钟试一次', (
 
 // ---------- #547 scheduler.mjs 用假的 $ 跑（不碰真的会话、不烧额度） ----------
 function fakeEnv() {
-  const files = new Map(), submits = [], clears = [];
+  const files = new Map(), submits = [], clears = [], args = [];
   const env = { t: Date.UTC(2026, 11, 3, 12, 0, 0), status: 'idle', tokens: 50_000, rateLimits: [], submitFails: 0 };
   const H = '/h/.claude', CFG = `${H}/sched/config.json`, ST = `${H}/sched/state/aaaaaaaa`;
   const $ = {
@@ -268,7 +268,7 @@ function fakeEnv() {
       write: async (p, s) => { files.set(p, s); },
       exists: async (p) => files.has(p),
       remove: async (p) => { files.delete(p); },
-      stat: async (p) => ({ mtimeMs: env.t }),
+      stat: async (p) => { if (!files.has(p)) throw new Error('ENOENT ' + p); return { mtimeMs: env.t, size: Buffer.byteLength(files.get(p)) }; },
     },
     session: {
       info: async () => ({ state: { status: env.status } }),
@@ -277,11 +277,11 @@ function fakeEnv() {
       load: async () => { clears.push('load'); return {}; },
     },
     command: { run: async () => { clears.push('command'); return { text: '' }; } },
-    prompt: { submit: async ({ text }) => { if (env.submitFails > 0) { env.submitFails--; throw new Error('rejected'); } submits.push(text); return {}; } },
+    prompt: { submit: async (a) => { if (env.submitFails > 0) { env.submitFails--; throw new Error('rejected'); } if (a.wait !== false) submits.push(a.text); args.push(a); return {}; } }, // submits 只记交的那一轮；wait:false 插进正在跑的那一轮的只在 args
   };
   const register = (extra = {}) => files.set(CFG, JSON.stringify({ jobs: { aaaaaaaa: { todo: '/todo.txt', ...extra } } }));
   const todo = (s) => files.set('/todo.txt', s);
-  return { $, env, files, submits, clears, register, todo, CFG, OWED: `${ST}/owed.json`, LOG: `${ST}/mod.log` };
+  return { $, env, files, submits, clears, args, register, todo, CFG, OWED: `${ST}/owed.json`, LOG: `${ST}/mod.log`, CLEAR_NOW: `${ST}/clear-now` };
 }
 async function loadSch() { return (await import('../scripts/sched/mod/hooks/scheduler.mjs')).createScheduler({ inst: 'test' }); }
 // 走 n 圈（每圈 5 秒）
@@ -300,7 +300,7 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   f.register();
   await ticks(sch, f, 12);
   assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
-  assert.match(f.files.get(f.LOG), /registered: mod=547-idleclear job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
+  assert.match(f.files.get(f.LOG), /registered: mod=546-notice job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
   assert.ok(sch.s.outstanding, '交了、还没消费');
   f.files.delete(f.CFG); // --remove（这里等于登记档没了）
   await ticks(sch, f, 12);
@@ -803,6 +803,7 @@ const MOD_RELEASES = [
   { version: '0.1.1', mod: '547-settled' },
   { version: '0.1.2', mod: '547-bgwait', sha256: '6975695991f94669f223476315ab2b74908dd8bbfe6066b466042dc82224270c' },
   { version: '0.1.3', mod: '547-idleclear', sha256: '33a5a88685de0c43f87942cddb5c69c77f62098c1409ffa3d8f9aff86116f9e7' },
+  { version: '0.1.4', mod: '546-notice', sha256: '635622ab0ba85aa9f50dcbcc7d55090f5dc6dec899d500119f51d39a6f485ed1' },
 ];
 
 function modTreeHash() {
@@ -909,4 +910,87 @@ else { const j = a[1].slice(0, 8); rec({}); fs.writeFileSync(L, JSON.stringify([
     assert.match(fs.readFileSync(inbox, 'utf8'), /aaaaaaaa ok，bbbbbbbb loaded，cccccccc owed-resume，dddddddd busy，eeeeeeee ok/);
     assert.match(fs.readFileSync(path.join(sched, `reload-${V}.log`), 'utf8'), /aaaaaaaa: OK/);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+// ---------- #546 ②B 一轮中间过线插一句、④ 开机提示报交接档大小（Fable 7519404113） ----------
+test('#546 ②B decideNotice：busy 过 15 万插一次、过 25 万再插一次；掉回 15 万以下才重新计；闲着、暂停、等审批、旧数字都不插', async () => {
+  const { decideNotice, noticeText, DEFAULTS } = await import('../scripts/sched/mod/hooks/decide.mjs');
+  assert.strictEqual(DEFAULTS.handoffTokens, 250_000);
+  const b = { status: 'busy', noticed: 0 };
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: 149_999 }), { level: 0, noticed: 0 });
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: 150_000 }), { level: 1, noticed: 1 }, '过 15 万：插');
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: 200_000, noticed: 1 }), { level: 0, noticed: 1 }, '同一条线只插一次');
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: 250_000, noticed: 1 }), { level: 2, noticed: 2 }, '过 25 万再插一次');
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: 300_000, noticed: 2 }), { level: 0, noticed: 2 });
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: 260_000 }), { level: 2, noticed: 2 }, '一下跳过 25 万：只插 25 万那句');
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: 40_000, noticed: 2 }), { level: 0, noticed: 0 }, '清空、压缩后掉回去：重新计');
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: 160_000, noticed: 0 }), { level: 1, noticed: 1 }, '重新计以后再过线又插');
+  for (const [k, v] of [['status', 'idle'], ['status', 'waiting'], ['waitingFor', 'permission'], ['paused', true], ['stale', true]])
+    assert.deepStrictEqual(decideNotice({ ...b, tokens: 160_000, [k]: v }), { level: 0, noticed: 0 }, `${k}=${v} 不插（闲着插会另开一轮）`);
+  assert.deepStrictEqual(decideNotice({ ...b, tokens: undefined, noticed: 1 }), { level: 0, noticed: 1 }, '读不到数字：不动');
+  const t1 = noticeText(1, 153_456), t2 = noticeText(2, 251_000);
+  assert.match(t1, /上下文 15\.3 万/); assert.match(t1, /result:/); assert.match(t1, /不用「等：」开头/); assert.match(t1, /不用马上停/);
+  assert.doesNotMatch(t1, /25 万/);
+  assert.match(t2, /上下文 25\.1 万/); assert.match(t2, /过了 25 万：先把交接/);
+  assert.match(noticeText(2, 77_522, { handoffTokens: 70_926 }), /上下文 7\.8 万.*过了 7\.1 万：先把交接/, '门槛照设定写（2026-12-08 实测时写死的 25 万对不上）');
+});
+
+test('#546 ②B scheduler：一轮中间过线用 wait:false 插一句、只插一次；两轮之间不插、不多交；清空后的旧数字不插', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register(); f.todo('等：CI\n');
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy');
+  f.env.tokens = 120_000; await ticks(sch, f, 2);
+  assert.strictEqual(f.args.length, 0, '不到 15 万不插');
+  f.env.tokens = 155_000; await ticks(sch, f, 3);
+  assert.strictEqual(f.args.length, 1, '过 15 万插一次（3 圈也只一次）');
+  assert.strictEqual(f.args[0].wait, false, 'wait:false：进正在跑的那一轮，不另开一轮');
+  assert.match(f.args[0].text, /上下文 15\.5 万/);
+  assert.match(f.files.get(f.LOG), /notice level 1 inserted: ctx=155000/);
+  f.env.status = 'idle'; await sch.onState(f.$, 'idle');
+  f.env.tokens = 260_000; await ticks(sch, f, 5);
+  assert.strictEqual(f.args.length, 1, '闲着过 25 万不插（插了会另开一轮）；待办只有等：也不交');
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 2);
+  assert.strictEqual(f.args.length, 2, '下一轮 busy 时插 25 万那句');
+  assert.match(f.args[1].text, /过了 25 万/); assert.strictEqual(f.args[1].wait, false);
+  f.env.status = 'idle'; await sch.onState(f.$, 'idle');
+  // 人工清空：usage 还报清空前的数字，不当真；数字掉下来才重新计
+  f.files.set(f.CLEAR_NOW, 'command'); await ticks(sch, f, 1);
+  assert.strictEqual(f.clears.length, 1);
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy');
+  await ticks(sch, f, 2);
+  assert.strictEqual(f.args.length, 2, '清空后旧数字（26 万）不插');
+  f.env.tokens = 50_000; await ticks(sch, f, 1);
+  f.env.tokens = 151_000; await ticks(sch, f, 1);
+  assert.strictEqual(f.args.length, 3, '掉回去以后再过 15 万：又插');
+  // 暂停不插
+  f.env.tokens = 40_000; await ticks(sch, f, 1);
+  f.files.set('/h/.claude/wake/state/aaaaaaaa/pause', 'x');
+  f.env.tokens = 170_000; await ticks(sch, f, 2);
+  assert.strictEqual(f.args.length, 3, '暂停不插');
+});
+
+test('#546 ④ 开机提示：交接档超过 4 KB 加一句叫它精简；没超过、没登记交接档都不加', async () => {
+  const { handoffNote } = await import('../scripts/sched/mod/hooks/decide.mjs');
+  assert.strictEqual(handoffNote(4096), '', '刚好 4 KB 不加');
+  assert.strictEqual(handoffNote(4097), '交接档 4 KB，超过 4 KB：先精简，只留现状和下一步，历史放 Issue。');
+  assert.match(handoffNote(10_650), /^交接档 10\.4 KB，超过 4 KB/);
+  assert.strictEqual(handoffNote(undefined), '', '读不到大小不加');
+  for (const [size, want] of [[5000, true], [3000, false]]) {
+    const f = fakeEnv(), sch = await loadSch();
+    f.register({ boot: '读交接档开机。', handoff: '/h.md' }); f.todo('做 A\n');
+    f.files.set('/h.md', 'x'.repeat(size));
+    await sch.onStart(f.$, 'bg');
+    f.files.set(f.CLEAR_NOW, 'command'); await ticks(sch, f, 1);
+    await ticks(sch, f, 2);
+    assert.strictEqual(f.submits.length, 1, '清空后交一次开机提示');
+    assert.ok(f.submits[0].startsWith('读交接档开机。'), '开机提示放最前面');
+    assert.strictEqual(/交接档 4\.9 KB，超过 4 KB：先精简/.test(f.submits[0]), want, `交接档 ${size} 字节`);
+  }
+  const f = fakeEnv(), sch = await loadSch();
+  f.register({ boot: '开机。' }); f.todo('做 A\n');
+  await sch.onStart(f.$, 'bg');
+  f.files.set(f.CLEAR_NOW, 'command'); await ticks(sch, f, 3);
+  assert.ok(f.submits[0].startsWith('开机。\n\n'), '没登记交接档：照旧');
 });
