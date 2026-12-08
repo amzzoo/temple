@@ -5,12 +5,15 @@
 //   放暂停档 → 等它真的闲满 idleMs（state.json 的 tempo 不是 active、mod.log 最后一行 session.state 是 idle）；等满 waitIdleMs 还没闲 → 删暂停档、跳过；
 //   claude stop → 等它从 claude agents --json 消失（goneMs 还在就不 resume，免得开出副本，暂停档留着要人看）→ 等 graceMs
 //   → 从 state.json 的 cwd、用 state.json 的完整 sessionId、不带参数 resume → regMs 内等 mod.log 出现 mod=<版本> → 删暂停档。
+//   待办档没有能做的事就连提示也不带（只载入新版、不调用模型；之后交不交由 Mod 照待办决定。维护者 2026-12-08：没事做就不要叫醒）。
+//   实测（2026-12-08，一次性 haiku job）：stop 后不带提示 `--resume <sid> --bg` → 同一个 job ID、「idle — send a prompt to start」，对话记录没多一条助手消息。
 // 原本就有暂停档的 job 不删它。子进程不带本会话的 CLAUDE* 变量（继承了 CLAUDE_JOB_DIR 等会被当成本会话的子会话）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { SCHED_HOME, WAKE_HOME, JOBS_HOME, readJson } from './install.mjs';
+import { actionable } from './mod/hooks/decide.mjs';
 
 export const RELOAD = { idleMs: 30_000, waitIdleMs: 45 * 60_000, goneMs: 60_000, graceMs: 3_000, regMs: 120_000, pollMs: 5_000 };
 
@@ -40,10 +43,12 @@ export function planJob({ lines, ver, st }) {
   return 'go';
 }
 
+// 待办档没有能做的事 → null：不交提示，免得叫醒模型（只为告诉它「没事就结束」也要读整段上下文）。
 // 欠 boot 的（Mod 清过、开机提示还没交）把登记的开机提示放前面：owed 只在内存里，重开会丢
-export function promptFor({ ver, c = {}, tick = '' }) {
+export function promptFor({ ver, c = {}, tick = '', todoText = '' }) {
+  if (!actionable(todoText).length) return null;
   const boot = tick.includes('"boot":true') && c.boot ? `${c.boot} ` : '';
-  return `${boot}【Mod 换版重开，#547】Mod 调度换成 ${ver}：这个会话刚被 stop、不带参数 resume（这次重开没清上下文，背景程序照旧）。不用回报；照常继续：待办档 ${c.todo || '（没登记）'} 有能做的事就做，没有就结束这一轮（写 result:）。`;
+  return `${boot}【Mod 换版重开，#547】Mod 调度换成 ${ver}：这个会话刚被 stop、不带参数 resume（这次重开没清上下文，背景程序照旧）。不用回报；照常继续：待办档 ${c.todo} 有能做的事，照它做。`;
 }
 
 export const childEnv = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('CLAUDE')));
@@ -51,6 +56,7 @@ export const childEnv = (env) => Object.fromEntries(Object.entries(env).filter((
 const [CLAUDE_BIN, ...CLAUDE_PRE] = JSON.parse(process.env.WAKE_CLAUDE_CMD || '["claude"]'); // 测试换成假的
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const lines = (job) => { try { return fs.readFileSync(path.join(SCHED_HOME(), 'state', job, 'mod.log'), 'utf8').split('\n'); } catch { return []; } };
+const todoOf = (c) => { try { return c?.todo ? fs.readFileSync(c.todo, 'utf8') : ''; } catch { return ''; } };
 const stateOf = (job) => readJson(path.join(JOBS_HOME(), job, 'state.json'), null);
 
 export async function run({ ver, jobs, cfg = {}, log = console.log, dry = false }) {
@@ -87,8 +93,9 @@ export async function run({ ver, jobs, cfg = {}, log = console.log, dry = false 
     if (listed(job) !== false) { log(`${job}: stop 以后还在 claude agents 里，不 resume（免得开出副本）；暂停档留着，要人看`); out[job] = 'still-listed'; continue; }
     await sleep(c.graceMs); // 刚 stop 就 resume 可能回「还在跑」开出副本（revive.mjs 的 graceMs）
     const tRes = Date.now();
-    const r2 = claude(['--resume', st.sessionId, '--bg', promptFor({ ver, c: conf[job], tick: lastTick(lines(job)) })], { cwd: st.cwd });
-    log(`${job}: claude --resume ${st.sessionId} --bg（cwd ${st.cwd}）→ ${r2.status} ${first(r2)}`);
+    const p = promptFor({ ver, c: conf[job], tick: lastTick(lines(job)), todoText: todoOf(conf[job]) });
+    const r2 = claude(['--resume', st.sessionId, '--bg', ...(p ? [p] : [])], { cwd: st.cwd });
+    log(`${job}: claude --resume ${st.sessionId} --bg ${p ? '带提示' : '不带提示（待办没有能做的事）'}（cwd ${st.cwd}）→ ${r2.status} ${first(r2)}`);
     while (Date.now() - tRes < c.regMs && !loadedIn(lines(job), ver, tRes - 1000)) await sleep(Math.min(c.pollMs, 2000));
     unpause();
     const ok = loadedIn(lines(job), ver, tRes - 1000);
