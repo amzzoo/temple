@@ -19,8 +19,8 @@ test('清单里的档都存在', () => {
   for (const f of FILES) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });
 
-test('scripts/wake/、scripts/sched/ 下的档都在清单里（新加的档别忘了导出）', () => {
-  const missing = [...walk('scripts/wake'), ...walk('scripts/sched')].filter(f => !FILES.includes(f));
+test('scripts/wake/、scripts/sched/、scripts/quota/ 下的档都在清单里（新加的档别忘了导出）', () => {
+  const missing = [...walk('scripts/wake'), ...walk('scripts/sched'), ...walk('scripts/quota')].filter(f => !FILES.includes(f));
   assert.deepStrictEqual(missing, []);
 });
 
