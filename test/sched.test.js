@@ -300,7 +300,7 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   f.register();
   await ticks(sch, f, 12);
   assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
-  assert.match(f.files.get(f.LOG), /registered: mod=546-notice job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
+  assert.match(f.files.get(f.LOG), /registered: mod=546-recheck job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
   assert.ok(sch.s.outstanding, '交了、还没消费');
   f.files.delete(f.CFG); // --remove（这里等于登记档没了）
   await ticks(sch, f, 12);
@@ -804,6 +804,7 @@ const MOD_RELEASES = [
   { version: '0.1.2', mod: '547-bgwait', sha256: '6975695991f94669f223476315ab2b74908dd8bbfe6066b466042dc82224270c' },
   { version: '0.1.3', mod: '547-idleclear', sha256: '33a5a88685de0c43f87942cddb5c69c77f62098c1409ffa3d8f9aff86116f9e7' },
   { version: '0.1.4', mod: '546-notice', sha256: '635622ab0ba85aa9f50dcbcc7d55090f5dc6dec899d500119f51d39a6f485ed1' },
+  { version: '0.1.5', mod: '546-recheck', sha256: '9007f628bdaf693301674211e90529d36b54c637115cccfc0509341d73acb687' },
 ];
 
 function modTreeHash() {
@@ -969,6 +970,22 @@ test('#546 ②B scheduler：一轮中间过线用 wait:false 插一句、只插�
   f.files.set('/h/.claude/wake/state/aaaaaaaa/pause', 'x');
   f.env.tokens = 170_000; await ticks(sch, f, 2);
   assert.strictEqual(f.args.length, 3, '暂停不插');
+});
+
+test('#546 ②B scheduler：这一圈 await 时那一轮结束了（usage 期间来了 idle）：不插；下一轮 busy 再插（#616 Codex）', async () => {
+  const f = fakeEnv(), sch = await loadSch();
+  f.register(); f.todo('等：CI\n');
+  await sch.onStart(f.$, 'bg');
+  await ticks(sch, f, 1);
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy');
+  const usage = f.$.session.usage;
+  f.$.session.usage = async () => { f.env.status = 'idle'; await sch.onState(f.$, 'idle'); f.$.session.usage = usage; return usage(); };
+  f.env.tokens = 155_000; await ticks(sch, f, 3);
+  assert.strictEqual(f.args.length, 0, '那一轮已经结束：不交 wait:false（会另开一轮）');
+  assert.match(f.files.get(f.LOG), /notice level 1 dropped: turn ended before insert/);
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 1);
+  assert.strictEqual(f.args.length, 1, '没插成的不算插过：下一轮 busy 插');
+  assert.strictEqual(f.args[0].wait, false);
 });
 
 test('#546 ④ 开机提示：交接档超过 4 KB 加一句叫它精简；没超过、没登记交接档都不加', async () => {
