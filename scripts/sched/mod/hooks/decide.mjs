@@ -160,11 +160,13 @@ export function settledSince(stateText, sinceMs, states = ['done']) {
 // clearMark：上次清空时 { tokens, turned }。清空以后 usage 还会报旧的数字，要等跑过一轮（busy → idle，turned）、
 //   数字也重新量过（和清空时不一样）才能再清；不拿时间往后推。
 // owed.resume 欠着（一轮被额度打断、接续还没跑完）不清：那一轮做到一半，进度可能只在上下文里（#549 Fable G）
-export function decideClear({ now, paused, tokens, status, waitingFor, idleSince, outstanding, clearMark, owed, hasItems = false, settled = false, cfg = {} }) {
+// byMod：上一轮是 Mod 交的。不是（人在会话里打字、后台通知；Mod 刚起来不知道的也算不是）的，不到 25 万就照 6–15 万那条：
+// 闲满 50 分钟、上一轮收尾才清；待办来了照旧交、不先清。一问一答时每轮都写 result:，照 60 秒清，下一句就到了空会话（#546 Fable 7525943431）
+export function decideClear({ now, paused, tokens, status, waitingFor, idleSince, outstanding, clearMark, owed, hasItems = false, settled = false, byMod = false, cfg = {} }) {
   const c = { ...DEFAULTS, ...cfg };
   const no = (why) => ({ clear: false, why });
   if (paused) return no('pause');
-  const big = tokens >= c.clearTokens;
+  const big = tokens >= c.clearTokens && (byMod || tokens >= c.handoffTokens);
   if (!big && !(tokens >= c.idleClearTokens)) return no('below-threshold');
   if (status !== 'idle' || waitingFor) return no(waitingFor ? `session-${status}(${waitingFor})` : `session-${status || 'unknown'}`);
   if (outstanding) return no('outstanding');

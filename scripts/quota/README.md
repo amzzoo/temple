@@ -58,6 +58,16 @@ node scripts/quota/carry.mjs 2026-12-03 jingshan   # 4. 哪些工具结果进了
 
 会话用哪个模型、自动压缩的门槛、关掉用不到的工具和技能，都是用户级的常驻设定，要维护者本人改；建议和设定名字写在 #546（设定名字是照官方文档查的，没有在这台机器上验过）。
 
+## 一个会话的缓存什么时候过期（#546 Fable 7526104000）
+
+能推算，看不到服务器上的真实状态：会话记录最后一个 assistant 请求的 `timestamp` 加上缓存时长。时长看最近一次写缓存的 `usage.cache_creation`：`ephemeral_1h_input_tokens` 有数是 1 小时档，否则 5 分钟；每读一次缓存，时长从那一刻重新算。
+
+```bash
+node -e "const a=require('fs').readFileSync(process.argv[1],'utf8').trim().split('\n').map(s=>{try{return JSON.parse(s)}catch{}}).filter(o=>o?.type==='assistant'&&o.message?.usage),l=a.at(-1),u=l.message.usage,w=a.findLast(o=>o.message.usage.cache_creation_input_tokens>0)?.message.usage,h=w?.cache_creation?.ephemeral_1h_input_tokens>0,t=Date.parse(l.timestamp)+(h?3600e3:300e3);console.log('last',l.timestamp,'read',u.cache_read_input_tokens,'write',u.cache_creation_input_tokens,h?'1h':'5m','expires',new Date(t).toISOString(),'left',Math.round((t-Date.now())/60e3)+'min')" ~/.claude/projects/<项目>/<会话 id>.jsonl
+```
+
+会话 id 是 Mod 登记的 `sid`（`mod.log` 的 `registered:` 那行）。局限：缓存是 API 尽力保留的，不保证留满 1 小时；真的有没有命中，要看下一个请求的 `cache_read_input_tokens`（命中）和 `cache_creation_input_tokens`（重写）。Mod 的 50 分钟从「闲下来那一刻」算，和最后一个请求只差几秒。
+
 ## 下次复盘
 
 1. 跑上面四步，时间从上次复盘那天起。
