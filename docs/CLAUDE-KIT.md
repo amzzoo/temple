@@ -19,11 +19,12 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 | Mod 调度 | `scripts/sched/`（`claude --bg --plugin-dir scripts/sched/mod …` 载入，不改 settings；`scripts/sched/install.mjs` 登记，和 hook 互斥） | **第 1 阶段**（#444 7358748435）：5 秒看一次待办、忙闲、额度和上下文，只在该叫的时候交一次提示；上下文过门槛时自己清。决定函数 `decide.mjs` 附测试。分阶段替换 hook，见 `scripts/sched/README.md` |
 | 任务收集器 | `scripts/watch-github.ps1`（GitHub 点名 → 待办档）、`scripts/sched/collector.ps1`（不依赖会话，每 10 秒跑一次，失败或额度用完就退避） | 监看**在用**；收集器实验通过。点名规则（`$FrontNames`、`$ServerNames`、收件人 ID）是静山寺的，搬过去要改 |
 | 备用闹钟 | `scripts/watch-guard.ps1`（每分钟看一次、不用额度；监看停了，或会话闲着而待办有能做的事，满 K × 30 分钟就结束，结束就叫醒会话；K = 1…12 各开一个） | 前端窗口**在用**（#541：只剩「等：」时不响）；用法写在档头 |
-| 测试 | `test/wake.test.js`、`test/sched.test.js`、`test/quiet.test.js`、`test/kit-export.test.js` | 跟着导出 |
+| 量额度花在哪 | `scripts/quota/`（`dump.mjs` → `fit.mjs` → `report.mjs`、`carry.mjs`；只读本机的会话记录和 Mod 日志，结果留在本机） | **在用**（#546）：按会话、模型、上下文大小、这一轮是什么引起的分；用 Mod 日志里的真实周额度百分比量每种模型的倍数（2026-12-08：Fable 约是 Opus 的 5 倍，估）。量法、局限、上次的结论见 `scripts/quota/README.md` |
+| 测试 | `test/wake.test.js`、`test/sched.test.js`、`test/quiet.test.js`、`test/quota.test.js`、`test/kit-export.test.js` | 跟着导出 |
 
 ## 搬到新项目
 
-1. `node scripts/kit/export.mjs <新项目>`，在新项目跑 `node --test test/wake.test.js test/sched.test.js test/quiet.test.js test/kit-export.test.js`。
+1. `node scripts/kit/export.mjs <新项目>`，在新项目跑 `node --test test/wake.test.js test/sched.test.js test/quiet.test.js test/quota.test.js test/kit-export.test.js`。
 2. `package.json` 加 `test:q`（见上表）。
 3. 叫醒：每个 job 只选一种。Mod 调度见 `scripts/sched/README.md`；用叫醒 hook 的话（整台机器装一次，已装就跳过）：`node scripts/wake/install.mjs`；每个后台会话登记一次：`node scripts/wake/install.mjs --add <job ID> <待办档> [分钟]`。job ID 就是 `CLAUDE_JOB_DIR` 的最后一段。`--status` 看状态，`--remove` / `--uninstall` 撤。改的是常驻设定，要机器主人本人同意。
 4. 用 GitHub 派任务的话，改 `watch-github.ps1` 的 `-Repo` 和点名规则，再用 `-Names`、`-StateDir`、`-PendingPath` 跑；不用 GitHub 的话，直接往待办档写。
@@ -42,6 +43,9 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 
 **平常就省：** 读档只读要的那一段；命令输出限行数；互不相干的命令放在同一步发；
 大范围搜索交给子代理，只拿结论回来；跑测试用 `npm run -s test:q`，别的长输出命令用 `node scripts/quiet.mjs --name 名字 -- <命令>`。
+
+**模型和交接档：** 贵的模型同样的用量耗的额度是几倍（用 `scripts/quota/fit.mjs` 量自己的）；派子代理不指定比自己贵的模型，查文档、搜索用便宜的。
+交接档、进度档不超过 4 KB，只留现状和下一步，历史放 Issue：清空后每次都要整段读。
 ```
 
 ## 踩过的坑（照着避开）

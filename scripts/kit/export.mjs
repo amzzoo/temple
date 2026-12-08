@@ -9,11 +9,17 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-// 加新的通用档就加在这里；test/kit-export.test.js 会检查 scripts/wake/、scripts/sched/ 下的档都在清单里。
+// 加新的通用档就加在这里；test/kit-export.test.js 会检查 scripts/wake/、scripts/sched/、scripts/quota/ 下的档都在清单里。
 export const FILES = [
   'docs/CLAUDE-KIT.md',
   'scripts/kit/export.mjs',
   'scripts/quiet.mjs',
+  'scripts/quota/README.md',
+  'scripts/quota/carry.mjs',
+  'scripts/quota/dump.mjs',
+  'scripts/quota/fit.mjs',
+  'scripts/quota/lib.mjs',
+  'scripts/quota/report.mjs',
   'scripts/watch-github.ps1',
   'scripts/watch-guard.ps1',
   'scripts/sched/.claude-plugin/marketplace.json',
@@ -39,6 +45,7 @@ export const FILES = [
   'scripts/wake/todo.mjs',
   'test/kit-export.test.js',
   'test/quiet.test.js',
+  'test/quota.test.js',
   'test/sched.test.js',
   'test/wake.test.js',
 ];
