@@ -18,7 +18,7 @@ export const RESUME_PROMPT = (todo) =>
   `额度恢复了。上一轮结束时额度已经用完，可能被打断：先看交接档和待办档 ${todo}，接着做被打断的事；没有被打断的事就照待办做，都没有就结束。`;
 
 // 版本标记：mod.log 的 registered、session.start 行带 mod=<这个>，换了复制以后看这一栏就知道载入的是哪一版（旧版没有这一栏）
-export const MOD_VERSION = '546-recheck';
+export const MOD_VERSION = '546-byother';
 export const MAX_LOG_LINES = 2000;
 export const RELOAD_TICKS = 12; // 每 12 圈（5 秒一圈 = 1 分钟）重读一次设定
 
@@ -143,6 +143,8 @@ export function createScheduler(opts = {}) {
     const turnEnded = (status === 'idle' && s.lastStatus !== 'idle') || evTurn;
     s.lastStatus = status;
     if (turnEnded && s.clearMark) s.clearMark.turned = true;
+    // 这一轮是不是 Mod 交的（交了、看到 busy 的那一轮结束）：不是的，过 15 万也不照 60 秒清（#546 Fable 7525943431）
+    if (turnEnded) s.byMod = !!s.outstanding?.sawBusy;
     // 交的那一轮真的跑完了：欠的、这次带上的部分才删掉（#547 B）
     if (s.outstanding && s.outstanding.sawBusy && status === 'idle') {
       const o = s.outstanding;
@@ -203,9 +205,9 @@ export function createScheduler(opts = {}) {
     if (status === 'idle' && s.idleSince != null && ctx.stateFile
       && ((hasItems && tokens >= (ctx.cfg?.clearTokens ?? DEFAULTS.clearTokens)) || (idleLong && tokens >= (ctx.cfg?.idleClearTokens ?? DEFAULTS.idleClearTokens))))
       settled = settledSince(await read(io, ctx.stateFile), s.idleSince - (ctx.cfg?.settleGraceMs ?? DEFAULTS.settleGraceMs), ['done', 'blocked']);
-    const cl = decideClear({ now, paused, tokens, status, waitingFor: s.waitingFor, idleSince: s.idleSince, outstanding: s.outstanding, clearMark: s.clearMark, owed: s.owed, hasItems, settled, cfg: ctx.cfg });
+    const cl = decideClear({ now, paused, tokens, status, waitingFor: s.waitingFor, idleSince: s.idleSince, outstanding: s.outstanding, clearMark: s.clearMark, owed: s.owed, hasItems, settled, byMod: !!s.byMod, cfg: ctx.cfg });
     if (cl.clear) {
-      await log(io, `auto clear (${cl.why}): ctx=${tokens} idle=${Math.round((now - s.idleSince) / 1000)}s items=${hasItems ? 'yes' : 'no'}`);
+      await log(io, `auto clear (${cl.why}): ctx=${tokens} idle=${Math.round((now - s.idleSince) / 1000)}s items=${hasItems ? 'yes' : 'no'} by=${s.byMod ? 'mod' : 'other'}`);
       if ((await clearNow(io, 'command')) || (await clearNow(io, 'load'))) await afterClear(io, now, tokens);
       return;
     }
