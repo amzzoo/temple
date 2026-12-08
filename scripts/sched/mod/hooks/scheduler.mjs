@@ -18,7 +18,7 @@ export const RESUME_PROMPT = (todo) =>
   `额度恢复了。上一轮结束时额度已经用完，可能被打断：先看交接档和待办档 ${todo}，接着做被打断的事；没有被打断的事就照待办做，都没有就结束。`;
 
 // 版本标记：mod.log 的 registered、session.start 行带 mod=<这个>，换了复制以后看这一栏就知道载入的是哪一版（旧版没有这一栏）
-export const MOD_VERSION = '546-byother';
+export const MOD_VERSION = '618-turnstart';
 export const MAX_LOG_LINES = 2000;
 export const RELOAD_TICKS = 12; // 每 12 圈（5 秒一圈 = 1 分钟）重读一次设定
 
@@ -143,8 +143,8 @@ export function createScheduler(opts = {}) {
     const turnEnded = (status === 'idle' && s.lastStatus !== 'idle') || evTurn;
     s.lastStatus = status;
     if (turnEnded && s.clearMark) s.clearMark.turned = true;
-    // 这一轮是不是 Mod 交的（交了、看到 busy 的那一轮结束）：不是的，过 15 万也不照 60 秒清（#546 Fable 7525943431）
-    if (turnEnded) s.byMod = !!s.outstanding?.sawBusy;
+    // 这一轮是不是 Mod 交的（onState 在它开始的那一刻定的）：不是的，过 15 万也不照 60 秒清（#546 Fable 7525943431）
+    if (turnEnded) s.byMod = !!s.turnByMod;
     // 交的那一轮真的跑完了：欠的、这次带上的部分才删掉（#547 B）
     if (s.outstanding && s.outstanding.sawBusy && status === 'idle') {
       const o = s.outstanding;
@@ -260,6 +260,9 @@ export function createScheduler(opts = {}) {
     }
     if (status !== 'idle') s.idleSince = undefined;
     if (status === 'busy' && s.state !== 'busy') s.busySince = now;
+    // 一轮开始（闲 → 不闲）的那一刻定它是不是 Mod 交的：交了提示、还没看到忙起来的才是。不在一轮结束时从 outstanding 推：
+    // Mod 那一轮刚结束、5 秒一圈还没处理，人或后台通知就开了新一轮，outstanding 还在，人那一轮会被当成 Mod 的、过 15 万照 60 秒清（#618 Codex）
+    if (status !== 'idle' && s.state === 'idle') s.turnByMod = !!s.outstanding && !s.outstanding.sawBusy;
     // 清过以后跑过一轮：事件里就记，不靠 5 秒一圈的轮询（短的一轮会漏掉）；清空命令自己引起的 busy 不到 0.1 秒，2 秒以内的不算
     if (s.clearMark && status === 'busy' && now - s.clearMark.at >= 2000) s.clearMark.sawBusy = true;
     if (s.clearMark && status === 'idle' && s.clearMark.sawBusy) s.clearMark.turned = true;

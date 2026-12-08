@@ -304,7 +304,7 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   f.register();
   await ticks(sch, f, 12);
   assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
-  assert.match(f.files.get(f.LOG), /registered: mod=546-byother job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
+  assert.match(f.files.get(f.LOG), /registered: mod=618-turnstart job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
   assert.ok(sch.s.outstanding, '交了、还没消费');
   f.files.delete(f.CFG); // --remove（这里等于登记档没了）
   await ticks(sch, f, 12);
@@ -826,6 +826,7 @@ const MOD_RELEASES = [
   { version: '0.1.4', mod: '546-notice', sha256: '635622ab0ba85aa9f50dcbcc7d55090f5dc6dec899d500119f51d39a6f485ed1' },
   { version: '0.1.5', mod: '546-recheck', sha256: '9007f628bdaf693301674211e90529d36b54c637115cccfc0509341d73acb687' },
   { version: '0.1.6', mod: '546-byother', sha256: '816274d44b32f00f73798208b9d60f1274ba72b9ad847fc1a9b8b52012053015' },
+  { version: '0.1.7', mod: '618-turnstart', sha256: 'b12c699a31ed924b0766d9d0580320f050e244fca199393f36d97437a689d800' },
 ];
 
 function modTreeHash() {
@@ -1033,6 +1034,26 @@ test('#546 scheduler：人打字的那一轮 20 万、收尾了 → 闲 60 秒�
   await ticks(sch, f, 13);
   assert.deepStrictEqual(f.clears, ['command'], 'Mod 交的那一轮跑完、只剩「等：」：闲 60 秒清');
   assert.match(f.files.get(f.LOG), /auto clear \(clear\): ctx=200000 idle=\d+s items=no by=mod/);
+});
+
+test('#618 Codex：Mod 那一轮刚结束、5 秒一圈还没处理，人就开了新一轮 → 人那一轮不算 Mod 交的，20 万收尾了闲 60 秒也不清', async () => {
+  const STATE = '/jobs/aaaaaaaa/state.json';
+  const f = fakeEnv(), sch = await loadSch();
+  f.register({ boot: '读交接档开机' }); f.todo('做 A\n');
+  await sch.onStart(f.$, 'bg');
+  f.env.tokens = 200_000;
+  await ticks(sch, f, 1);
+  assert.strictEqual(f.submits.length, 1, 'Mod 交了');
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 1);
+  f.todo('等：CI\n');
+  f.env.status = 'idle'; await sch.onState(f.$, 'idle'); // Mod 那一轮结束
+  f.env.status = 'busy'; await sch.onState(f.$, 'busy'); // 下一圈之前，维护者问了一句
+  await ticks(sch, f, 1);
+  f.files.set(STATE, JSON.stringify({ state: 'done', updatedAt: new Date(f.env.t).toISOString() }));
+  f.env.status = 'idle'; await sch.onState(f.$, 'idle');
+  await ticks(sch, f, 20);
+  assert.strictEqual(f.clears.length, 0, '人那一轮：闲 100 秒不清');
+  assert.strictEqual(f.submits.length, 1, '只剩「等：」，不交');
 });
 
 test('#546 ④ 开机提示：交接档超过 4 KB 加一句叫它精简；没超过、没登记交接档都不加', async () => {
