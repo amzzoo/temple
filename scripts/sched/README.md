@@ -12,7 +12,7 @@
 | `mod/hooks/decide.mjs` | 交不交提示（`decideSubmit`）、清不清上下文（`decideClear`）的纯函数，`test/sched.test.js` 测试 |
 | `install.mjs` | 登记：`--add <job ID> <待办档> [交接档]`、`--boot <job ID> <开机提示|off>`（清空以后交一次）、`--remove`、`--status`。会话开着时登记也行，Mod 每分钟重读一次登记档。**已经登记在叫醒 hook 的 job 会被拒绝**；反过来，`scripts/wake/install.mjs --add` 也拒绝已登记在这里的 job |
 | `revive.mjs` | 登记在这里的 job 被收回（没固定、闲满 60 分钟）时叫回来（#547 Fable 7379620913）。不在 `claude agents --json`（不带 `--all`）里、待办有能做的行、没暂停，先等 2 分钟宽限（刚 stop 就 resume 会开副本），动手前再查一次，再从 `state.json` 的 `cwd` 用**完整 sessionId、不带参数** `claude --resume <sessionId> --bg "<开机提示>"`（存着的参数带 `--plugin-dir`，Mod 一起回来）。叫了还不在就退避 5、10 分钟再叫，连着 3 次失败就停手、记一行，看到它回来才重新算。`state.json` 是 `stopped`（有人 `claude stop`）或有暂停档，就不叫。记录 `state/<job>/revive.log`。`--once` 看一次，`--every <秒>` 一直看：由一个会在线的会话（主开发 37d64872）放在背景跑，写进它交接档的开机步骤。维护者固定以后留着当后备 |
-| `reload.mjs` | 换版以后逐个重开登记的 job（「换新版本」第 4–5 步写成程序，#547 Fable 7459042726）：已换上、欠着额度接续的跳过；放暂停档 → 闲满 30 秒才 stop → 不在列表再用 state.json 的完整 sessionId 不带参数 resume → 见到 `mod=<版本>` 删暂停档；45 分钟等不到闲就删暂停档跳过。记录 `~/.claude/sched/reload-<版本>.log`，`--inbox <待办档>` 结束时写一行 |
+| `reload.mjs` | 换版以后逐个重开登记的 job（「换新版本」第 4–5 步写成程序，#547 Fable 7459042726）：已换上、欠着额度接续的跳过；放暂停档 → 闲满 30 秒才 stop → 不在列表再用 state.json 的完整 sessionId 不带参数 resume → 见到 `mod=<版本>` 删暂停档；45 分钟等不到闲就删暂停档跳过。**待办档没有能做的事就连提示也不带**（`--resume <sid> --bg` 后面什么都不加：只载入新版、不调用模型，之后交不交由 Mod 照待办决定；2026-12-08 一次性 haiku job 实测：同一个 job ID、停在「idle — send a prompt to start」，对话记录没多一条助手消息；`claude respawn <id>` 也一样不调用模型）记录 `~/.claude/sched/reload-<版本>.log`，`--inbox <待办档>` 结束时写一行 |
 | `collector.ps1` | 不依赖会话的收集器：每 10 秒跑一次 `watch-github.ps1 -Once`，失败或 GraphQL 额度用完就退避；在 StateDir 放 `stop` 档就停。第 3 阶段才用，现在各窗口照用自己的监看。要用 `Start-Process` 起：A4(b) 实测，这样起的不随会话结束 |
 
 ## 载入

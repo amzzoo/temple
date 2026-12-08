@@ -851,13 +851,16 @@ test('#547 reload 判断：已换上、欠额度接续、没有 state 都跳过�
   assert.strictEqual(idleSince([...old, `${iso(now)} [a] session.state busy`], 'idle'), null);
   assert.strictEqual(idleSince([`${iso(now)} [a] tick 1 status=idle`], 'idle'), null, '没有 session.state 不当成闲');
   const c = { todo: 'T.txt', boot: '先读交接档。' };
-  assert.ok(promptFor({ ver: 'v', c, tick: lastTick(old) }).startsWith('先读交接档。 【Mod 换版重开'), '欠 boot：开机提示放前面');
-  assert.ok(promptFor({ ver: 'v', c, tick: 'owed=null' }).startsWith('【Mod 换版重开'));
-  assert.match(promptFor({ ver: 'v', c }), /待办档 T\.txt/);
+  const todoText = '# 注解\n等：CI\n做 #12\n';
+  assert.ok(promptFor({ ver: 'v', c, tick: lastTick(old), todoText }).startsWith('先读交接档。 【Mod 换版重开'), '欠 boot：开机提示放前面');
+  assert.ok(promptFor({ ver: 'v', c, tick: 'owed=null', todoText }).startsWith('【Mod 换版重开'));
+  assert.match(promptFor({ ver: 'v', c, todoText }), /待办档 T\.txt/);
+  assert.strictEqual(promptFor({ ver: 'v', c, tick: lastTick(old), todoText: '# 注解\n等：CI\n\n' }), null, '待办没有能做的事：不交提示（维护者 2026-12-08：没事就不叫醒）');
+  assert.strictEqual(promptFor({ ver: 'v', c }), null, '待办档读不到也不交');
   assert.deepStrictEqual(childEnv({ CLAUDE_JOB_DIR: 'j', CLAUDECODE: '1', PATH: 'p' }), { PATH: 'p' });
 });
 
-test('#547 reload 整个跑：放暂停档 → 闲了才 stop → 不在列表再用完整 sessionId 不带参数 resume → 见到新版删暂停档；忙的等不到就删暂停档跳过', () => {
+test('#547 reload 整个跑：放暂停档 → 闲了才 stop → 不在列表再用完整 sessionId 不带参数 resume（待办没事连提示也不带）→ 见到新版删暂停档；忙的等不到就删暂停档跳过', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'reload-'));
   try {
     const sched = path.join(d, 'sched'), jobs = path.join(d, 'jobs'), wake = path.join(d, 'wake');
@@ -875,6 +878,7 @@ test('#547 reload 整个跑：放暂停档 → 闲了才 stop → 不在列表�
       fs.writeFileSync(path.join(sched, 'state', j, 'mod.log'), log.join('\n') + '\n');
     }
     fs.writeFileSync(path.join(sched, 'config.json'), JSON.stringify({ jobs: conf }));
+    fs.writeFileSync(conf.aaaaaaaa.todo, '做 #12\n'); fs.writeFileSync(conf.eeeeeeee.todo, '# 注解\n等：CI\n');
     fs.mkdirSync(path.join(wake, 'state', 'eeeeeeee'), { recursive: true }); fs.writeFileSync(path.join(wake, 'state', 'eeeeeeee', 'pause'), 'by hand');
     const listedF = path.join(d, 'listed.json'), calls = path.join(d, 'calls.txt'), fake = path.join(d, 'fake.mjs');
     fs.writeFileSync(listedF, JSON.stringify(Object.keys(J)));
@@ -896,6 +900,7 @@ else { const j = a[1].slice(0, 8); rec({}); fs.writeFileSync(L, JSON.stringify([
     const res = got.find((g) => g.a[0] === '--resume');
     assert.strictEqual(res.a.length, 4, '不带别的参数');
     assert.ok(res.a[3].startsWith('开机aaaaaaaa。 【Mod 换版重开'), '欠 boot：带开机提示');
+    assert.deepStrictEqual(got.find((g) => g.a[1] === 'eeeeeeee-1111-2222').a, ['--resume', 'eeeeeeee-1111-2222', '--bg'], 'e 的待办只有等：不带提示，不叫醒模型');
     assert.strictEqual(fs.realpathSync(res.cwd), fs.realpathSync(d), 'state.json 的 cwd');
     assert.ok(got.every((g) => g.jobDir === null), '子进程不带 CLAUDE_JOB_DIR');
     assert.ok(!fs.existsSync(path.join(wake, 'state', 'aaaaaaaa', 'pause')), 'a 换好删暂停档');
