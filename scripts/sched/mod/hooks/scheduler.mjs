@@ -18,7 +18,7 @@ export const RESUME_PROMPT = (todo) =>
   `额度恢复了。上一轮结束时额度已经用完，可能被打断：先看交接档和待办档 ${todo}，接着做被打断的事；没有被打断的事就照待办做，都没有就结束。`;
 
 // 版本标记：mod.log 的 registered、session.start 行带 mod=<这个>，换了复制以后看这一栏就知道载入的是哪一版（旧版没有这一栏）
-export const MOD_VERSION = '546-notice';
+export const MOD_VERSION = '546-recheck';
 export const MAX_LOG_LINES = 2000;
 export const RELOAD_TICKS = 12; // 每 12 圈（5 秒一圈 = 1 分钟）重读一次设定
 
@@ -175,8 +175,12 @@ export function createScheduler(opts = {}) {
 
     // #546 ②B：一轮中间过线插一句（wait:false 进正在跑的那一轮；只在 busy 插，闲着插会另开一轮）
     const nt = decideNotice({ tokens, status, waitingFor: s.waitingFor, paused, stale: !!s.clearMark && tokens === s.clearMark.tokens, noticed: s.noticed, cfg: ctx.cfg });
-    s.noticed = nt.noticed;
-    if (nt.level) {
+    // 交之前再看一次：这一圈前面 await 的时候那一轮可能已经结束（onState 记了 idle、status 还是旧的），闲着交 wait:false 会另开一轮（#616 Codex）。
+    // 没插成的不算插过，下一轮 busy 再插
+    const still = nt.level && s.state !== 'idle' && !s.waitingFor && (await io.session.info().catch(() => ({})))?.state?.status === 'busy' && s.state !== 'idle';
+    if (nt.level && !still) await log(io, `notice level ${nt.level} dropped: turn ended before insert`);
+    else s.noticed = nt.noticed;
+    if (still) {
       try {
         const r = await io.prompt.submit({ text: noticeText(nt.level, tokens, ctx.cfg), wait: false });
         await log(io, `notice level ${nt.level} inserted: ctx=${tokens} -> ${JSON.stringify(r).slice(0, 120)}`);
