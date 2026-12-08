@@ -117,8 +117,10 @@ export function settledSince(stateText, sinceMs, states = ['done']) {
 //     不等 60 秒（有待办时 Mod 闲 5 秒就交，60 秒永远等不到）；清完照 #547 E 交开机提示、待办放在最前面，只交一次。
 //     没收尾（working、blocked、读不到）：那一轮可能做到一半、进度只在上下文里，不清，照旧交。
 //   - 待办没有能做的事：真的闲满 60 秒就清，不看 state.json。
-//   - 上下文 6 万–15 万（idleClearTokens，#547 7518336706）：只在长时间闲着时清：待办没有能做的事、上一轮收尾（settled，同上）、
-//     真的闲满 50 分钟（idleClearMs，缓存只留 1 小时）。待办有事、没收尾（可能在等自己的后台命令）都不清。
+//   - 上下文 6 万–15 万（idleClearTokens，#547 7518336706）：只在长时间闲着时清：上一轮收尾（settled，同上）、真的闲满 50 分钟
+//     （idleClearMs，缓存只留 1 小时）。不看待办：待办有事时 Mod 5 秒就交，闲得了 50 分钟的是交不出去（额度用完、退避、等后台命令），
+//     醒来时缓存一样过期（#547 7518632924）；清完照 #547 E 交开机提示。没收尾（可能做到一半）不清。用定时器、不在交提示时才清：
+//     后台命令做完、有人打字、resume 这些叫醒都不经过 Mod 交提示。
 //     前端 11 万闲过夜，醒两次整段重写 85.9k、89.1k，占全部缓存写的 68%；清空后醒来只写开机那一段加交接档。
 //   不看交接档的修改时间：每一轮结束时进度已经写进 Issue 或交接档（CLAUDE.md 现有规则），Mod 不检查、不为它叫醒模型。
 // clearMark：上次清空时 { tokens, turned }。清空以后 usage 还会报旧的数字，要等跑过一轮（busy → idle，turned）、
@@ -135,7 +137,6 @@ export function decideClear({ now, paused, tokens, status, waitingFor, idleSince
   if (owed?.resume) return no('owed-resume');
   if (clearMark && (!clearMark.turned || tokens === clearMark.tokens)) return no('cleared-awaiting-turn');
   if (!big) {
-    if (hasItems) return no('below-threshold');
     if (idleSince == null || now - idleSince < c.idleClearMs) return no('not-idle-long-enough');
     return settled ? { clear: true, why: 'clear-idle' } : no('idle-not-settled');
   }
