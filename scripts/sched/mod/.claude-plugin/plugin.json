@@ -1,1 +1,1 @@
-{ "name": "wake-sched", "version": "0.1.3", "description": "#444: wake the session only when its todo file has an actionable line, the session is idle and quota is left" }
+{ "name": "wake-sched", "version": "0.1.4", "description": "#444: wake the session only when its todo file has an actionable line, the session is idle and quota is left" }

@@ -25,6 +25,7 @@ export const register: Register = on => {
         read: (p: string) => $.fs.read(p),
         write: (p: string, s: string) => $.fs.write(p, s),
         exists: (p: string) => $.fs.exists(p),
+        stat: (p: string) => $.fs.stat(p),
         remove: (p: string) => $.fs.remove(p),
       },
       session: {

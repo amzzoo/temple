@@ -7,7 +7,9 @@
 // - 清空以后（#547 E）：登记了 boot 就欠一次开机提示，但待办有能做的事才交，没有就不调用模型。
 // - 每一轮结束（session.state 变 idle 那一刻）记下待办和那一轮开的、还在跑的后台命令（lastTurn，#547 7458556199）：
 //   退避比的是那一刻的待办（README「上一轮做完以后，待办和那时一模一样」），不是交的时候的；后台命令还在跑就 bg-wait。
-import { decideSubmit, decideClear, limitedBy, nextDone, owedAfterTurn, settledSince, actionable, bgTasks, DEFAULTS } from './decide.mjs';
+// - 一轮中间过了 15 万 / 25 万（#546 ②B）：用 wait:false 插一句，让会话自己看到数字、到断点收尾；每过一次线只插一次，掉回 15 万以下才重新计。
+// - 清空后的开机提示（#546 ④）：交接档超过 4 KB 就加一句叫它精简。
+import { decideSubmit, decideClear, decideNotice, noticeText, handoffNote, limitedBy, nextDone, owedAfterTurn, settledSince, actionable, bgTasks, DEFAULTS } from './decide.mjs';
 
 export const DEFAULT_PROMPT = (todo) =>
   `待办档 ${todo} 里有现在就能做的事。照 CLAUDE.md 处理第一件（空行、# 注解、等： 开头的不算），做完删掉那一行，接着做下一件；在等别人或等自己后台命令的，改成「等：」开头（后台命令做完会自己叫醒你）。`;
@@ -16,7 +18,7 @@ export const RESUME_PROMPT = (todo) =>
   `额度恢复了。上一轮结束时额度已经用完，可能被打断：先看交接档和待办档 ${todo}，接着做被打断的事；没有被打断的事就照待办做，都没有就结束。`;
 
 // 版本标记：mod.log 的 registered、session.start 行带 mod=<这个>，换了复制以后看这一栏就知道载入的是哪一版（旧版没有这一栏）
-export const MOD_VERSION = '547-idleclear';
+export const MOD_VERSION = '546-notice';
 export const MAX_LOG_LINES = 2000;
 export const RELOAD_TICKS = 12; // 每 12 圈（5 秒一圈 = 1 分钟）重读一次设定
 
@@ -46,7 +48,7 @@ export function createScheduler(opts = {}) {
   const inst = opts.inst ?? Math.random().toString(36).slice(2, 8);
   const s = {
     ctx: undefined, state: 'idle', waitingFor: undefined, idleSince: undefined, ticks: 0, lastWhy: '',
-    outstanding: null, lastDone: null, lastTurn: null, owed: null, limitedSince: undefined, lastStatus: 'idle', clearMark: null, busySince: undefined,
+    outstanding: null, lastDone: null, lastTurn: null, owed: null, limitedSince: undefined, lastStatus: 'idle', clearMark: null, busySince: undefined, noticed: 0,
   };
   let logChain = Promise.resolve();
 
@@ -171,6 +173,16 @@ export function createScheduler(opts = {}) {
       }
     }
 
+    // #546 ②B：一轮中间过线插一句（wait:false 进正在跑的那一轮；只在 busy 插，闲着插会另开一轮）
+    const nt = decideNotice({ tokens, status, waitingFor: s.waitingFor, paused, stale: !!s.clearMark && tokens === s.clearMark.tokens, noticed: s.noticed, cfg: ctx.cfg });
+    s.noticed = nt.noticed;
+    if (nt.level) {
+      try {
+        const r = await io.prompt.submit({ text: noticeText(nt.level, tokens, ctx.cfg), wait: false });
+        await log(io, `notice level ${nt.level} inserted: ctx=${tokens} -> ${JSON.stringify(r).slice(0, 120)}`);
+      } catch (e) { await log(io, `notice level ${nt.level} rejected (not retried): ${msg(e)}`); }
+    }
+
     // 人工要求清（实测用）：state 目录放 clear-now，内容 command（默认）或 load
     if (await io.fs.exists(ctx.clearNow).catch(() => false)) {
       const how = (await read(io, ctx.clearNow)).trim() || 'command';
@@ -209,7 +221,8 @@ export function createScheduler(opts = {}) {
     s.outstanding = { at: now, snap: d.snap, sawBusy: false, resume: d.resume, boot: d.boot };
     if (d.why.includes('quota-retry')) s.limitedSince = now;
     const body = d.resume ? RESUME_PROMPT(ctx.todo) : (ctx.prompt || DEFAULT_PROMPT(ctx.todo));
-    const text = d.boot && ctx.boot ? `${ctx.boot}\n\n${body}` : body;
+    const note = d.boot && ctx.boot && ctx.handoff ? handoffNote((await io.fs.stat(ctx.handoff).catch(() => null))?.size, ctx.cfg) : '';
+    const text = d.boot && ctx.boot ? `${ctx.boot}${note ? `\n${note}` : ''}\n\n${body}` : body;
     try {
       const r = await io.prompt.submit({ text });
       await log(io, `submit resolved: ${JSON.stringify(r).slice(0, 160)}`);
