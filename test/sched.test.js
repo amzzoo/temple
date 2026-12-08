@@ -84,8 +84,9 @@ test('一连串的 tick：同一件事只交一次', () => {
 
 const clearBase = { now: T, paused: false, tokens: 160_000, status: 'idle', waitingFor: undefined, idleSince: T - DEFAULTS.clearIdleMs, outstanding: null, clearMark: null, byMod: true };
 
-test('#547 清空（维护者 2026-12-03）：待办没事时，没暂停、≥ 15 万、真的闲满 60 秒、不在等审批、没有在途的提示就清；不看交接档', () => {
-  assert.deepStrictEqual(decideClear(clearBase), { clear: true, why: 'clear' });
+test('#547 清空（维护者 2026-12-03）：待办没事时，没暂停、≥ 25 万、真的闲满 60 秒、不在等审批、没有在途的提示就清；不看交接档', () => {
+  const big = { ...clearBase, tokens: 260_000 }; // 15 万–25 万见下面 Fable 7532100071 那个测试
+  assert.deepStrictEqual(decideClear(big), { clear: true, why: 'clear' });
   assert.strictEqual(DEFAULTS.clearTokens, 150_000); // CLAUDE.md「额度第一」的门槛
   assert.strictEqual(DEFAULTS.clearIdleMs, 60_000);
   assert.strictEqual(DEFAULTS.settleGraceMs, 30_000);
@@ -97,14 +98,28 @@ test('#547 清空（维护者 2026-12-03）：待办没事时，没暂停、≥ 
     'session-idle(permission)': { waitingFor: 'permission' },
     'not-idle-long-enough': { idleSince: T - DEFAULTS.clearIdleMs + 1 },
     outstanding: { outstanding: { at: T - 1000, snap: 'x', sawBusy: false } },
-    'cleared-awaiting-turn': { clearMark: { tokens: 160_000, turned: false } },
+    'cleared-awaiting-turn': { clearMark: { tokens: 260_000, turned: false } },
   };
-  for (const [why, over] of Object.entries(cases)) assert.strictEqual(decideClear({ ...clearBase, ...over }).why, why, why);
+  for (const [why, over] of Object.entries(cases)) assert.strictEqual(decideClear({ ...big, ...over }).why, why, why);
   // decideClear 不收交接档；待办只收「有没有能做的事」（hasItems，见下一个测试）
-  assert.strictEqual(decideClear({ ...clearBase, todoText: '做 A\n', handoffMtime: undefined }).clear, true);
+  assert.strictEqual(decideClear({ ...big, todoText: '做 A\n', handoffMtime: undefined }).clear, true);
   // 清过以后：跑过一轮、数字也重新量过才再清；只跑过一轮但 usage 还报旧数字，不清
-  assert.strictEqual(decideClear({ ...clearBase, clearMark: { tokens: 160_000, turned: true } }).why, 'cleared-awaiting-turn');
-  assert.strictEqual(decideClear({ ...clearBase, tokens: 170_000, clearMark: { tokens: 160_000, turned: true } }).clear, true);
+  assert.strictEqual(decideClear({ ...big, clearMark: { tokens: 260_000, turned: true } }).why, 'cleared-awaiting-turn');
+  assert.strictEqual(decideClear({ ...big, tokens: 270_000, clearMark: { tokens: 260_000, turned: true } }).clear, true);
+});
+
+// Fable 7532100071：闲着不发请求、留着上下文不花钱，缓存 1 小时才失效。15 万–25 万、待办没事，Mod 交的那一轮也不照 60 秒清，
+// 和别的情况一样闲满 50 分钟（快过期）、收尾了才清；有待办照旧先清再交（约 4 个请求回本）；25 万以上照旧
+test('#546 缓存还在不清（Fable 7532100071）：15 万–25 万、待办没事，Mod 交的也要闲满 50 分钟、收尾才清；先清再交、25 万以上照旧', () => {
+  const o = { ...clearBase, tokens: 200_000, settled: true };
+  assert.strictEqual(decideClear(o).why, 'not-idle-long-enough', '1. Mod 交的、闲 60 秒：不清（缓存还在）');
+  assert.strictEqual(decideClear({ ...o, tokens: 150_000 }).why, 'not-idle-long-enough', '1. 15 万整也一样');
+  assert.strictEqual(decideClear({ ...o, idleSince: T - DEFAULTS.idleClearMs + 1 }).why, 'not-idle-long-enough', '1. 差 1 毫秒不满 50 分钟');
+  assert.deepStrictEqual(decideClear({ ...o, idleSince: T - DEFAULTS.idleClearMs }), { clear: true, why: 'clear-idle' }, '3. 闲满 50 分钟、收尾了：清');
+  assert.strictEqual(decideClear({ ...o, idleSince: T - DEFAULTS.idleClearMs, settled: false }).why, 'idle-not-settled', '3/5. 没收尾不清');
+  assert.deepStrictEqual(decideClear({ ...o, hasItems: true, idleSince: T - 5000 }), { clear: true, why: 'clear-settled' }, '2. 有待办、收尾了：先清再交');
+  assert.deepStrictEqual(decideClear({ ...o, tokens: 250_000 }), { clear: true, why: 'clear' }, '4. 25 万以上：闲 60 秒清');
+  assert.strictEqual(decideClear({ ...o, tokens: 249_999 }).why, 'not-idle-long-enough', '4. 差一点 25 万');
 });
 
 // Fable 7389813378：待办一直有事时 Mod 闲 5 秒就交，60 秒永远等不到。有待办、上一轮写了 result:（settled）就先清再交
@@ -145,8 +160,9 @@ test('#547 闲置清：6 万–15 万、上一轮收尾、闲满 50 分钟就清
   assert.strictEqual(decideClear({ ...idle, clearMark: { tokens: 110_000, turned: true } }).why, 'cleared-awaiting-turn', '7. 刚清过、usage 还报旧数字');
   assert.strictEqual(decideClear({ ...idle, paused: true }).why, 'pause');
   assert.strictEqual(decideClear({ ...idle, cfg: { idleClearMs: 10 * 60_000 }, idleSince: T - 10 * 60_000 }).clear, true, '8. config.json 的 cfg 可以改');
-  // 15 万以上照旧：待办没事闲满 60 秒就清，不看 settled
-  assert.deepStrictEqual(decideClear({ ...idle, tokens: 150_000, settled: false, idleSince: T - DEFAULTS.clearIdleMs }), { clear: true, why: 'clear' });
+  // 25 万以上照旧：待办没事闲满 60 秒就清，不看 settled（15 万–25 万也走 50 分钟，Fable 7532100071）
+  assert.deepStrictEqual(decideClear({ ...idle, tokens: 250_000, settled: false, idleSince: T - DEFAULTS.clearIdleMs }), { clear: true, why: 'clear' });
+  assert.deepStrictEqual(decideClear({ ...idle, tokens: 150_000 }), { clear: true, why: 'clear-idle' }, '15 万、Mod 交的：一样闲满 50 分钟清');
 });
 
 function homes() {
@@ -304,7 +320,7 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   f.register();
   await ticks(sch, f, 12);
   assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
-  assert.match(f.files.get(f.LOG), /registered: mod=618-turnstart job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
+  assert.match(f.files.get(f.LOG), /registered: mod=546-cache job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
   assert.ok(sch.s.outstanding, '交了、还没消费');
   f.files.delete(f.CFG); // --remove（这里等于登记档没了）
   await ticks(sch, f, 12);
@@ -319,12 +335,12 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   assert.strictEqual(sch.s.ctx, null); assert.match(f.files.get(f.LOG), /unregistered: config-unreadable/);
 });
 
-test('#547 清空：待办没事时 ≥ 15 万、真的闲满 60 秒就清；等审批不清；清过以后 usage 还报旧数字就不再清', async () => {
+test('#547 清空：待办没事时 ≥ 25 万、真的闲满 60 秒就清；等审批不清；清过以后 usage 还报旧数字就不再清', async () => {
   const f = fakeEnv(), sch = await loadSch();
   f.register({ boot: '读交接档开机' }); f.todo('等：CI\n');
   await sch.onStart(f.$, 'bg');
   await ticks(sch, f, 1);
-  f.env.tokens = 160_000;
+  f.env.tokens = 260_000;
   await sch.onState(f.$, 'idle', 'permission'); // 等审批
   await ticks(sch, f, 20);
   assert.strictEqual(f.clears.length, 0, '等审批不清');
@@ -334,10 +350,10 @@ test('#547 清空：待办没事时 ≥ 15 万、真的闲满 60 秒就清；等
   assert.strictEqual(f.clears.length, 0, '闲不到 60 秒不清');
   await ticks(sch, f, 2);
   assert.deepStrictEqual(f.clears, ['command'], '清了一次');
-  assert.match(f.files.get(f.LOG), /auto clear \(clear\): ctx=160000/);
+  assert.match(f.files.get(f.LOG), /auto clear \(clear\): ctx=260000/);
   assert.deepStrictEqual(JSON.parse(f.files.get(f.OWED)), { boot: true }, '登记了 boot：欠一次开机提示');
   await ticks(sch, f, 30);
-  assert.strictEqual(f.clears.length, 1, 'usage 还报 16 万（旧数字）：不再清');
+  assert.strictEqual(f.clears.length, 1, 'usage 还报 26 万（旧数字）：不再清');
   assert.strictEqual(f.submits.length, 0, '只剩「等：」：清了也不交');
 });
 
@@ -351,7 +367,8 @@ test('#546 不是 Mod 交的那一轮：不到 25 万照 6–15 万那条（闲�
   assert.deepStrictEqual(decideClear({ ...o, tokens: 250_000 }), { clear: true, why: 'clear' }, '4. 25 万以上照旧：闲 60 秒清');
   assert.deepStrictEqual(decideClear({ ...o, tokens: 250_000, hasItems: true, idleSince: T - 5000 }), { clear: true, why: 'clear-settled' }, '4. 25 万以上、有待办、收尾：先清再交');
   assert.strictEqual(decideClear({ ...o, byMod: undefined }).why, 'not-idle-long-enough', '5. 没说（Mod 刚起来不知道）：当不是 Mod 交的');
-  assert.deepStrictEqual(decideClear({ ...o, byMod: true }), { clear: true, why: 'clear' }, '6. Mod 交的：照旧 60 秒');
+  assert.strictEqual(decideClear({ ...o, byMod: true }).why, 'not-idle-long-enough', '6. Mod 交的、待办没事：也不照 60 秒清（Fable 7532100071）');
+  assert.deepStrictEqual(decideClear({ ...o, byMod: true, hasItems: true, idleSince: T - 5000 }), { clear: true, why: 'clear-settled' }, '6. Mod 交的、有待办：先清再交（byMod 只差在这里）');
 });
 
 // #547 7518336706：15 万以下、收尾了、待办没事：闲满 50 分钟才清（缓存只留 1 小时）；没收尾不清
@@ -451,7 +468,7 @@ test('#547 E：清空以后待办空着不交（不调用模型）；有能做�
   const f = fakeEnv(), sch = await loadSch();
   f.register({ boot: '读交接档开机' }); f.todo('等：CI\n');
   await sch.onStart(f.$, 'bg'); lastByMod(sch);
-  f.env.tokens = 160_000;
+  f.env.tokens = 260_000;
   await ticks(sch, f, 14);
   assert.strictEqual(f.clears.length, 1);
   await ticks(sch, f, 30);
@@ -528,7 +545,7 @@ test('#549 G：被额度打断、欠着接续时不清；接续真的跑完以�
   f.register(); f.todo('');
   await sch.onStart(f.$, 'bg');
   await ticks(sch, f, 1);
-  f.env.tokens = 200_000;
+  f.env.tokens = 260_000;
   await quotaTurn(sch, f);
   assert.ok(sch.s.owed?.resume, '欠一次接续');
   await ticks(sch, f, 13); // 闲 65 秒，state.json 读不到：照旧欠着
@@ -550,7 +567,7 @@ test('#549 H：那一轮已经收尾（state.json 是 done、在那一轮开始�
     f.register(); f.todo('');
     await sch.onStart(f.$, 'bg');
     await ticks(sch, f, 1);
-    f.env.tokens = 200_000;
+    f.env.tokens = 260_000;
     modNext(sch, f);
     await quotaTurn(sch, f);
     if (st === '{坏的') f.files.set(STATE, st);
@@ -578,7 +595,7 @@ test('#549 小问题：清过以后比 5 秒短的一轮也算跑过一轮（事
   const f = fakeEnv(), sch = await loadSch();
   f.register(); f.todo('');
   await sch.onStart(f.$, 'bg'); lastByMod(sch);
-  f.env.tokens = 160_000;
+  f.env.tokens = 260_000;
   await ticks(sch, f, 14);
   assert.strictEqual(f.clears.length, 1);
   f.env.t = sch.s.clearMark.at + 50; // 清空那一刻
@@ -588,7 +605,7 @@ test('#549 小问题：清过以后比 5 秒短的一轮也算跑过一轮（事
   modNext(sch, f);
   await sch.onState(f.$, 'busy'); f.env.t += 1000; await sch.onState(f.$, 'idle'); // 1 秒的一轮，轮询看不到
   assert.ok(sch.s.clearMark.turned, '事件里记到了');
-  f.env.tokens = 170_000;
+  f.env.tokens = 270_000;
   await ticks(sch, f, 13);
   assert.strictEqual(f.clears.length, 2, '跑过一轮、数字也变了：再清');
 });
@@ -827,6 +844,7 @@ const MOD_RELEASES = [
   { version: '0.1.5', mod: '546-recheck', sha256: '9007f628bdaf693301674211e90529d36b54c637115cccfc0509341d73acb687' },
   { version: '0.1.6', mod: '546-byother', sha256: '816274d44b32f00f73798208b9d60f1274ba72b9ad847fc1a9b8b52012053015' },
   { version: '0.1.7', mod: '618-turnstart', sha256: 'b12c699a31ed924b0766d9d0580320f050e244fca199393f36d97437a689d800' },
+  { version: '0.1.8', mod: '546-cache', sha256: '06c4bb4ab26bd2674d36f5640a2d7ba94aef6938a7e7f1649758a690868bc222' },
 ];
 
 function modTreeHash() {
@@ -1010,7 +1028,7 @@ test('#546 ②B scheduler：这一圈 await 时那一轮结束了（usage 期间
   assert.strictEqual(f.args[0].wait, false);
 });
 
-test('#546 scheduler：人打字的那一轮 20 万、收尾了 → 闲 60 秒不清、待办来了照交不先清；Mod 交的那一轮跑完才回到 60 秒（#546 Fable 7525943431）', async () => {
+test('#546 scheduler：人打字的那一轮 20 万、收尾了 → 闲 60 秒不清、待办来了照交不先清；Mod 交的那一轮跑完也闲满 50 分钟才清（#546 Fable 7525943431、7532100071）', async () => {
   const STATE = '/jobs/aaaaaaaa/state.json';
   const f = fakeEnv(), sch = await loadSch();
   f.register({ boot: '读交接档开机' }); f.todo('等：CI\n');
@@ -1032,8 +1050,10 @@ test('#546 scheduler：人打字的那一轮 20 万、收尾了 → 闲 60 秒�
   f.files.set(STATE, JSON.stringify({ state: 'done', updatedAt: new Date(f.env.t).toISOString() }));
   f.env.status = 'idle'; await sch.onState(f.$, 'idle');
   await ticks(sch, f, 13);
-  assert.deepStrictEqual(f.clears, ['command'], 'Mod 交的那一轮跑完、只剩「等：」：闲 60 秒清');
-  assert.match(f.files.get(f.LOG), /auto clear \(clear\): ctx=200000 idle=\d+s items=no by=mod/);
+  assert.strictEqual(f.clears.length, 0, 'Mod 交的那一轮跑完、只剩「等：」：闲 60 秒也不清（缓存还在，Fable 7532100071）');
+  await ticks(sch, f, DEFAULTS.idleClearMs / 5000);
+  assert.deepStrictEqual(f.clears, ['command'], '闲满 50 分钟：清');
+  assert.match(f.files.get(f.LOG), /auto clear \(clear-idle\): ctx=200000 idle=\d+s items=no by=mod/);
 });
 
 test('#618 Codex：Mod 那一轮刚结束、5 秒一圈还没处理，人就开了新一轮 → 人那一轮不算 Mod 交的，20 万收尾了闲 60 秒也不清', async () => {
