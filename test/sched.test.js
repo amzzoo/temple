@@ -92,7 +92,7 @@ test('#547 清空（维护者 2026-12-03）：待办没事时，没暂停、≥ 
   assert.ok(!('handoffFreshMs' in DEFAULTS) && !('clearAgainMs' in DEFAULTS), '不再用交接档时间、不拿时间往后推');
   const cases = {
     pause: { paused: true },
-    'below-threshold': { tokens: 149_999 },
+    'below-threshold': { tokens: 59_999 },
     'session-busy': { status: 'busy' },
     'session-idle(permission)': { waitingFor: 'permission' },
     'not-idle-long-enough': { idleSince: T - DEFAULTS.clearIdleMs + 1 },
@@ -121,6 +121,31 @@ test('#547 先清再交：有待办、上一轮收尾（settled）就清，不�
   assert.strictEqual(decideClear({ ...items, paused: true }).why, 'pause');
   // 待办没事那条不变：闲满 60 秒才清，不看 settled
   assert.strictEqual(decideClear({ ...clearBase, idleSince: T - 5000, settled: true }).why, 'not-idle-long-enough');
+});
+
+// #547 7518336706：Mod 只在 15 万以上清，15 万以下的窗口带着大上下文过夜，醒来整段重写（前端 11 万，两次 85.9k、89.1k）
+test('#547 闲置清：6 万–15 万、待办没事、上一轮收尾、闲满 50 分钟就清；待办有事、没收尾、闲不够、不到 6 万都不清', () => {
+  assert.strictEqual(DEFAULTS.idleClearTokens, 60_000);
+  assert.strictEqual(DEFAULTS.idleClearMs, 50 * 60_000, '缓存只留 1 小时，留 10 分钟余量');
+  const idle = { ...clearBase, tokens: 110_000, idleSince: T - DEFAULTS.idleClearMs, settled: true };
+  assert.deepStrictEqual(decideClear(idle), { clear: true, why: 'clear-idle' }, '1. 11 万、闲满 50 分钟、收尾了：清');
+  assert.strictEqual(decideClear({ ...idle, tokens: 60_000 }).clear, true, '1. 6 万整也清');
+  assert.strictEqual(decideClear({ ...idle, idleSince: T - DEFAULTS.idleClearMs + 1 }).why, 'not-idle-long-enough', '2. 闲不满 50 分钟（缓存还在，醒来便宜）');
+  assert.strictEqual(decideClear({ ...idle, idleSince: T - DEFAULTS.clearIdleMs }).why, 'not-idle-long-enough', '2. 15 万的 60 秒不适用');
+  assert.strictEqual(decideClear({ ...idle, idleSince: undefined }).why, 'not-idle-long-enough');
+  assert.strictEqual(decideClear({ ...idle, settled: false }).why, 'idle-not-settled', '3. 没写 result: / needs input:（可能在等自己的后台命令、做到一半）');
+  assert.strictEqual(decideClear({ ...idle, hasItems: true }).why, 'below-threshold', '4. 待办有事：Mod 会交，上下文还用得着');
+  assert.strictEqual(decideClear({ ...idle, tokens: 59_999 }).why, 'below-threshold', '5. 不到 6 万');
+  assert.strictEqual(decideClear({ ...idle, tokens: undefined }).why, 'below-threshold', '5. usage 读不到');
+  assert.strictEqual(decideClear({ ...idle, owed: { resume: { due: T } } }).why, 'owed-resume', '6. 欠接续');
+  assert.strictEqual(decideClear({ ...idle, waitingFor: 'permission' }).why, 'session-idle(permission)', '6. 等审批');
+  assert.strictEqual(decideClear({ ...idle, status: 'busy' }).why, 'session-busy');
+  assert.strictEqual(decideClear({ ...idle, outstanding: { at: T - 1000, snap: 'x', sawBusy: false } }).why, 'outstanding');
+  assert.strictEqual(decideClear({ ...idle, clearMark: { tokens: 110_000, turned: true } }).why, 'cleared-awaiting-turn', '7. 刚清过、usage 还报旧数字');
+  assert.strictEqual(decideClear({ ...idle, paused: true }).why, 'pause');
+  assert.strictEqual(decideClear({ ...idle, cfg: { idleClearMs: 10 * 60_000 }, idleSince: T - 10 * 60_000 }).clear, true, '8. config.json 的 cfg 可以改');
+  // 15 万以上照旧：待办没事闲满 60 秒就清，不看 settled
+  assert.deepStrictEqual(decideClear({ ...idle, tokens: 150_000, settled: false, idleSince: T - DEFAULTS.clearIdleMs }), { clear: true, why: 'clear' });
 });
 
 function homes() {
@@ -274,7 +299,7 @@ test('#547 A：设定每分钟重读；--remove、读不懂都当成没登记，
   f.register();
   await ticks(sch, f, 12);
   assert.strictEqual(f.submits.length, 1, '登记了，一分钟内接上');
-  assert.match(f.files.get(f.LOG), /registered: mod=547-bgwait job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
+  assert.match(f.files.get(f.LOG), /registered: mod=547-idleclear job=aaaaaaaa/, '版本标记：换了复制以后靠这一行认新版');
   assert.ok(sch.s.outstanding, '交了、还没消费');
   f.files.delete(f.CFG); // --remove（这里等于登记档没了）
   await ticks(sch, f, 12);
@@ -308,6 +333,31 @@ test('#547 清空：待办没事时 ≥ 15 万、真的闲满 60 秒就清；等
   await ticks(sch, f, 30);
   assert.strictEqual(f.clears.length, 1, 'usage 还报 16 万（旧数字）：不再清');
   assert.strictEqual(f.submits.length, 0, '只剩「等：」：清了也不交');
+});
+
+// #547 7518336706：15 万以下、收尾了、待办没事：闲满 50 分钟才清（缓存只留 1 小时）；没收尾不清
+test('#547 闲置清（scheduler）：11 万、上一轮 done / blocked、只剩「等：」→ 闲满 50 分钟清一次，不交；working 不清', async () => {
+  const STATE = '/jobs/aaaaaaaa/state.json';
+  for (const [st, cleared] of [['done', true], ['blocked', true], ['working', false]]) {
+    const f = fakeEnv(), sch = await loadSch();
+    f.register({ boot: '读交接档开机' }); f.todo('等：CI\n');
+    await sch.onStart(f.$, 'bg');
+    await ticks(sch, f, 1);
+    f.env.tokens = 110_000;
+    f.env.status = 'busy'; await sch.onState(f.$, 'busy'); await ticks(sch, f, 2);
+    f.files.set(STATE, JSON.stringify({ state: st, updatedAt: new Date(f.env.t - 200).toISOString() }));
+    f.env.status = 'idle'; await sch.onState(f.$, 'idle');
+    await ticks(sch, f, 50 * 12 - 2); // 差 10 秒满 50 分钟
+    assert.strictEqual(f.clears.length, 0, st + '：闲不满 50 分钟不清（15 万的 60 秒不适用）');
+    await ticks(sch, f, 3);
+    if (cleared) {
+      assert.deepStrictEqual(f.clears, ['command'], st + '：闲满 50 分钟清');
+      assert.match(f.files.get(f.LOG), /auto clear \(clear-idle\): ctx=110000 idle=30\d\ds items=no/);
+    } else assert.strictEqual(f.clears.length, 0, st + '：没收尾不清');
+    await ticks(sch, f, 12 * 30);
+    assert.strictEqual(f.clears.length, cleared ? 1 : 0, st + '：usage 还报旧数字，不再清');
+    assert.strictEqual(f.submits.length, 0, st + '：只剩「等：」，不交、不调用模型');
+  }
 });
 
 // Fable 7389813378 + 实测：state.json 的 done 比 Mod 看到 idle 早 0.1–9 秒（52 轮），所以拿「闲下来 − 30 秒」比
@@ -724,6 +774,7 @@ const MOD_RELEASES = [
   { version: '0.1.0', mod: '549' },
   { version: '0.1.1', mod: '547-settled' },
   { version: '0.1.2', mod: '547-bgwait', sha256: '6975695991f94669f223476315ab2b74908dd8bbfe6066b466042dc82224270c' },
+  { version: '0.1.3', mod: '547-idleclear', sha256: '1fcc0b0abd4a9147067e22e4a4da626b8fc705dcfa51f85d49c63ceace4bcfb5' },
 ];
 
 function modTreeHash() {
