@@ -1,0 +1,97 @@
+// 静山寺 · 寺里的僧人（temple-front#146）：一队成年僧人经行、打坐。他们不是访客。
+// - 在哪里、做什么，全部照 shared/monks.js 的固定行程和服务器时间算，大家看到的一样；这里只画，不送消息、不进 S.people、不算人数、点不到。
+// - 头上不挂牌子（维护者 temple-front#146 的 7772858238「只要是成年人都是npc」）：寺里的人一律是成年人，访客的形象一律是小和尚，看身形就分得出来
+//   （test/visitor-look.test.js 守着）；看不到大家时一起不画（诚实原则 2）。
+// - 一份低模（monk3-*，scripts/monk3-assets.py），8 位一次画完；资料约 1.7 MB，入寺以后才下载。没载到就不画。
+import * as THREE from '../vendor/three.module.min.js';
+import { monksAt, monkCushions, MONKS } from '../shared/monks.js';
+import { createMonkVat } from './monk-vat.js';
+import { PAVING_TOP } from './temple.js';
+
+const clip = (name, start, frames, oneShot = false) => Object.freeze({ name, start, frames, oneShot });
+// 站姿（第 0 帧）和行走的第一帧紧挨着：[0, 2, k] 就是从站姿过渡到迈步（袍子差 18 公分，直接换会跳一下），不用另外烘
+const IDLE = clip('idle', 0, 1), WALK = clip('walk', 1, 32), SIT = clip('sit', 33, 8), RISE = clip('rise', 41, 24, true);
+export const MONK3 = Object.freeze({ prefix: 'monk3', vat: Object.freeze({ width: 1024, rows: 195, rowsPerFrame: 3, verts: 1223, tris: 1904, scale: 1.222, clips: [IDLE, WALK, SIT, RISE] }) });
+const STEP_OFF = Object.freeze({ start: 0, frames: 2 });
+export const LOOP = 2.152;      // 行走一圈动画（4 步）走多远（米）
+export const CUSHION_LIFT = 0.05; // 打坐的那几帧已经抬高这么多（坐垫的厚度）；站在坐垫上时由这里补
+const STAND = 1.735, SEATED = 0.95; // 头顶多高（从动画资料量的，含抬高）
+const BREATH_MS = 4800, SETTLE_MS = 2000, UP = 0.6, WAIT = 0.2; // 一口气多久；停下来多久站定；起身：前六成站起来、后四成转身；坐下：先站定两成
+
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+// 每位僧人一圈动画走几米：微调到整圈路正好是整数圈，走回坐垫时两脚并拢，接得上站姿。
+const strides = new WeakMap();
+export function strideOf(world, i) {
+  let out = strides.get(world);
+  if (!out) {
+    out = [];
+    for (let u = 0; u < MONKS.cycleMs; u += MONKS.standMs / 2) monksAt(world, u).forEach((m, k) => { if (m.st === 'settle') out[k] = m.d / Math.round(m.d / LOOP); });
+    strides.set(world, out);
+  }
+  return out[i] || LOOP;
+}
+
+// t（服务器时间）这一刻每一位怎么画：{ x, z, yaw, lift 比地面高多少, height 头顶, clip: [起始帧, 帧数, 第几帧], st, still 坐定或站定了，灯的影子不用每帧重画 }
+export function monkFigures(world, t) {
+  const seats = monkCushions(world);
+  return monksAt(world, t).map((m, i) => {
+    const seat = seats[i], k = clamp((t - m.since) / MONKS.standMs);
+    const at = (c, f, lift = 0, height = STAND, yaw = m.yaw) => ({ x: m.x, z: m.z, yaw, lift, height, clip: [c.start, c.frames, f], st: m.st });
+    const rising = (up, yaw) => at(RISE, up * (RISE.frames - 1), CUSHION_LIFT * smooth(0.5, 1, up), SEATED + (STAND - SEATED) * smooth(0.05, 0.95, up), yaw);
+    if (m.st === 'sit') return { ...at(SIT, (((t - m.since) / BREATH_MS) % 1) * SIT.frames, 0, SEATED), still: t - m.since > 300 };
+    if (m.st === 'rise') { // 行程表的 yaw 从一开始就匀速转；这里先站起来再转身，起点、终点不变（front#146 7770352567）
+      if (k < UP) return rising(k / UP, seat.yaw);
+      const turn = clamp((k - UP) / (1 - UP));
+      const step = (turn - 0.3) / 0.7, yaw = seat.yaw + ((m.yaw - seat.yaw) / k) * smooth(0, 1, turn); // 先迈开（0.5 秒），再原地踏两步转过去
+      return at(step < 0 ? STEP_OFF : WALK, step < 0 ? turn / 0.3 : step * WALK.frames / 2, CUSHION_LIFT, STAND, yaw);
+    }
+    if (m.st === 'settle' && k < WAIT) return at(STEP_OFF, 1 - k / WAIT - 1e-6, CUSHION_LIFT); // 两脚站定
+    if (m.st === 'settle') return rising(1 - clamp((k - WAIT) / (1 - WAIT)), m.yaw); // 坐下 = 起身倒着播
+    const lift = CUSHION_LIFT * (1 - smooth(0.3, 0.65, Math.hypot(m.x - seat.x, m.z - seat.z))); // 从坐垫上走下来
+    const foot = ((m.d / strideOf(world, i)) % 1) * WALK.frames; // 这一刻迈到哪里
+    if (m.st === 'walk') return at(WALK, foot, lift);
+    if (m.st !== 'stand') return at(IDLE, 0, lift); // 以后新加的状态：先当作站着
+    // 停在林荫道上。停的那一刻不一定两脚并拢：一边转身一边原地踏到并拢再站定；走之前迈开、踏回原来的步子，接得上前后
+    const on = t - m.since, back = on > MONKS.pauseMs / 2, half = WALK.frames / 2;
+    const set = back ? (MONKS.pauseMs - on) / MONKS.turnMs : on / SETTLE_MS; // 0 = 在走，1 = 站定
+    if (set >= 1) return { ...at(IDLE, 0, lift), still: set > 1.15 };
+    if (set > 0.75) return at(STEP_OFF, clamp((1 - set) * 4), lift);
+    let close = half * (back ? Math.floor(foot / half) : Math.ceil(foot / half)); if (!back && close - foot < 5) close += half; // 至少踏一步
+    return at(WALK, (foot + (close - foot) * set / 0.75) % WALK.frames, lift);
+  });
+}
+
+const NONE = Object.freeze([]);
+
+export function createTempleMonks(scene, world, { heightAt = () => 0, groundAt = heightAt, vatOptions } = {}) {
+  if (!monkCushions(world).length) return { update: () => {}, positions: () => NONE, busy: () => false, debug: () => null, dispose() {} }; // 竹林精舍没有
+  const vat = createMonkVat(scene, { ...vatOptions, variant: MONK3 });
+  const door = world.regions.hall.door, matrix = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
+  let figures = NONE, drawn = 0;
+
+  // 脚下：殿外照地面、石板的顶面；殿里是石板，中间走道铺着地毯
+  const floor = (x, z) => (z < door.z ? Math.max(heightAt(x, z), PAVING_TOP + (Math.abs(x) < 1.5 ? 0.01 : 0)) : groundAt(x, z));
+
+  return {
+    // t：服务器时间；view：{ frustum, brightness, monkLight }
+    update(S, on, t, view) {
+      const visible = on && (S.status === 'live' || S.status === 'demo' || S.status === 'watch'); // 看不到大家时不画（诚实原则 2）
+      if (visible && (S.status === 'watch' || S.people.has(S.me))) vat.configure(true); // 第一次才下载
+      figures = visible && vat.ready ? monkFigures(world, t) : NONE;
+      vat.begin(view.brightness, view.monkLight);
+      drawn = 0;
+      for (const f of figures) {
+        const y = floor(f.x, f.z) + f.lift; sphere.center.set(f.x, y + 0.9, f.z);
+        if (!view.frustum.intersectsSphere(sphere)) continue;
+        drawn++; vat.add(matrix.makeRotationY(f.yaw).setPosition(f.x, y, f.z), f.clip, 1);
+      }
+      vat.end();
+    },
+    positions: () => figures, // 接触阴影用
+    busy: (x, z, r) => figures.some((f) => !f.still && (f.x - x) ** 2 + (f.z - z) ** 2 < (r + 1) ** 2), // 灯的影子要每帧重画
+    debug: () => ({ state: vat.state, drawn, at: figures.map((f) => ({ x: +f.x.toFixed(2), z: +f.z.toFixed(2), st: f.st })) }),
+    dispose: () => vat.dispose(),
+  };
+}
