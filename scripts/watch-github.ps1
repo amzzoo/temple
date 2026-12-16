@@ -60,6 +60,8 @@ $MyPrefix = '【Claude Code】'
 # 原来只认「→ Claude Code】」：「→ 窗口1」「→ Claude Code｜说明」、收件人不在第一个、没有箭头的维护者决定都漏了
 # （#414 的 7328349731；11-25 起 113 条）。
 # 没有箭头、括号里写着「维护者」的（转达维护者的决定）当成给各窗口；自己（【Claude Code…】）发的不算。
+# 例外：维护者自己写的【维护者 to 窗口1 claude】（#654）分不出是哪个窗口1，原来两份都报、每条白叫醒一个窗口；
+# 照没有标头的规则（下面的 ByRepo）按仓库投一个，标头或正文点了另一个窗口的名，那个窗口也报。
 # 只看开头：正文里引用的别人的标头不算。
 $FrontNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(前端|（前端）|\(前端\))|1?前端|各窗口|所有窗口)$'
 $ServerNames = '^(Claude Code|窗口\s*1|窗口\s*1\s*(服务器|（服务器）|\(服务器\))|1?主开发|各窗口|所有窗口)$'
@@ -83,11 +85,12 @@ function IsBare([string]$b) {
   $u = (Unquote $b).TrimStart()
   return [bool]($u -and $u -notmatch '^(【|<!--|@codex\b)')
 }
-function IsBareToMe([string]$repo, [string]$b) { return [bool]($Bare -and (IsBare $b) -and ($repo -eq $Bare[0] -or ($b -replace '(?m)^[ \t]*>.*$', '') -match $Bare[1])) }
+function ByRepo([string]$repo, [string]$b) { return [bool]($repo -eq $Bare[0] -or ($b -replace '(?m)^[ \t]*>.*$', '') -match $Bare[1]) }
+function IsBareToMe([string]$repo, [string]$b) { return [bool]($Bare -and (IsBare $b) -and (ByRepo $repo $b)) }
 # 新 Issue：标题和正文的标头都看（先看正文的 ID，再看标题的 ID，再看旧标头）；两处都没有标头、又是仓库主人开的，照上面没有标头的规则
 function IssueToMe([string]$repo, [string]$title, [string]$body, [bool]$byOwner) {
   foreach ($b in @($body, $title)) { $v = IdVerdict $b; if ($null -ne $v) { return $v } }
-  if ((IsToMe $title) -or (IsToMe $body)) { return $true }
+  if ((IsToMe $repo "$title`n$body") -or (IsToMe $repo $body)) { return $true }   # 标题带着正文：标头在标题、点名在正文的也认
   if (-not $byOwner -or -not (IsBare $title) -or ((Unquote $body).Trim() -and -not (IsBare $body))) { return $false }
   return IsBareToMe $repo "$title`n$body"
 }
@@ -99,7 +102,7 @@ function IdVerdict([string]$b) {
   if (-not $m.Success -or $m.Groups[1].Value -notmatch $IdPat) { return $null }
   return [bool]($m.Groups[1].Value -match "【1($MyIds|所有人)】")
 }
-function IsToMe([string]$b) {
+function IsToMe([string]$repo, [string]$b) {
   if (-not $b) { return $false }
   $v = IdVerdict $b
   if ($null -ne $v) { return $v }
@@ -117,6 +120,7 @@ function IsToMe([string]$b) {
   }
   if ($arrow) { return $false }
   if ($heads[0].Groups[1].Value -match '^\s*Claude Code') { return $false }
+  if ($Bare -and $m.Groups[1].Value -match '【维护者\s*to\b') { return ByRepo $repo $b }
   return [bool]($m.Groups[1].Value -match '维护者')
 }
 # 自己写的：开头是【Claude Code…】，或第一个带箭头的标头里箭头前面是本窗口（【窗口1 → 评审】）。回自己 PR 的评审不该把自己叫醒（#651）
@@ -211,7 +215,7 @@ if ($SelfTest) {
     $MyIds = $set[1]
     foreach ($c in $set[2]) {
       $all += ,$c
-      $got = IsToMe $c[0]
+      $got = IsToMe $Primary $c[0]
       if ($got -ne $c[1]) { $bad++; Write-Output "FAIL 期望 $($c[1]) 得到 $got：$($c[0])" }
     }
   }
@@ -242,13 +246,22 @@ if ($SelfTest) {
     @($T, '【ChatGPT｜维护者实景反馈】入寺偶发失败', '【1主开发】【1前端】维护者实景反馈', $true, $true, $true),
     @($T, '【建议】MOVE_MODE 还没做', '## 发现', $true, $false, $false),
     @($F, '加四种语言', '【Claude Code 窗口1（前端）】私有仓库 docs/TODO.md', $true, $false, $false),
-    @($T, '【窗口1 Fable → 窗口1 前端】移植', '## 范围', $true, $true, $false)
+    @($T, '【窗口1 Fable → 窗口1 前端】移植', '## 范围', $true, $true, $false),
+    # 维护者自己写的「to」（#654）：按仓库投一个；标头或正文点名的也报，引用里的不算。转达的决定照旧两边都报
+    @($T, '【维护者 to 窗口1 claude】我要把网站机移到美国lightsale 要做什么', '静态ip能不能移动过去', $true, $false, $true),
+    @($T, $null, "【维护者 to 窗口1 claude】`n`n", $true, $false, $true),
+    @($F, $null, '【维护者 to 窗口1 claude】灯太亮了', $true, $true, $false),
+    @($T, $null, '【维护者 to 窗口1 前端】灯太亮了', $true, $true, $true),
+    @($T, '【维护者 to 窗口1 claude】灯太亮了', '1前端也看下', $true, $true, $true),
+    @($T, $null, "【维护者 to 窗口1 claude】好的`n> 1前端已经上线", $true, $false, $true),
+    @($T, $null, '【维护者最新决定｜美工和动画一起简化】', $true, $true, $true),
+    @($T, '【ChatGPT｜维护者决定】', '清扫 V1', $true, $true, $true)
   )
   foreach ($set in @(@($FrontNames, '前端', $FrontBare, 4), @($ServerNames, '主开发', $ServerBare, 5))) {
     $MyNames = $set[0]; $MyIds = $set[1]; $Bare = $set[2]
     foreach ($c in $bareCases) {
       $all += ,$c
-      $got = if ($null -eq $c[1]) { (IsToMe $c[2]) -or ($c[3] -and (IsBareToMe $c[0] $c[2])) } else { IssueToMe $c[0] $c[1] $c[2] $c[3] }
+      $got = if ($null -eq $c[1]) { (IsToMe $c[0] $c[2]) -or ($c[3] -and (IsBareToMe $c[0] $c[2])) } else { IssueToMe $c[0] $c[1] $c[2] $c[3] }
       if ($got -ne $c[$set[3]]) { $bad++; Write-Output "FAIL $($set[1]) 期望 $($c[$set[3]]) 得到 $got：$($c[0]) $($c[1]) $($c[2])" }
     }
   }
@@ -400,7 +413,7 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       if ($cm.body -like 'You have reached your Codex usage limits*') { continue }
       # since 按修改时间筛：新仓库第一圈另外按建立时间挡掉以前的旧留言（改过字的旧留言也会被 since 带进来）
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
-      if ((IsToMe $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body))) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
+      if ((IsToMe $repo $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body))) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
       if ($repoNew) { continue }   # 新仓库第一圈：不是点到本窗口的不报；since 往前推了，之后不会再看到
       # 自己开的 PR 上的留言照旧报；但开头写了 ID、又不是给我的（精确路由，#510），就不报
       if ($mine.ContainsKey($num) -and -not (IsFromMe $cm.body) -and ((IdVerdict $cm.body) -ne $false)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
@@ -410,7 +423,7 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       $num = ($cm.pull_request_url -split '/')[-1]
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
       # 在等的 PR（WaitedPrs）也报行内评论：只有行内评论的评审（Codex 那种），外壳在上面被跳过，要靠这里报（#565 Codex）
-      if ((IsToMe $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body)) -or (-not $repoNew -and ($mine.ContainsKey($num) -or $waited.ContainsKey($num)) -and -not (IsFromMe $cm.body) -and ((IdVerdict $cm.body) -ne $false))) {
+      if ((IsToMe $repo $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body)) -or (-not $repoNew -and ($mine.ContainsKey($num) -or $waited.ContainsKey($num)) -and -not (IsFromMe $cm.body) -and ((IdVerdict $cm.body) -ne $false))) {
         & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
       }
     }
