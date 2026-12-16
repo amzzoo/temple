@@ -153,7 +153,8 @@ test('#282 服务器：每个周期写一行，事件次数和此刻的人数对
   assert.equal(sum('bye.busy'), 1, '拒绝都经过 bye 计数（#284 Codex）'); assert.equal(sum('bye.restart'), 1, '关机请大家离开的也记在最后一行');
   assert.equal(Object.keys(Object.assign({}, ...all.map((l) => l.counts))).some((k) => k.includes('nonsense')), false, '乱送的动作名不会变成键');
   assert.ok(all.some((l) => l.at.online?.max === 1), '取样那一刻有一个人在线');
-  assert.ok(all.at(-1).partial, '关机写不满的');
+  // 关机那一刻最后一行可能刚好写满，就不是 partial（#655 的 CI 撞上过）；一定会写 partial 的情况在上面「写档」那个测试里，时间是给定的
+  for (const l of all) assert.equal(!!l.partial, l.end - l.start < 299, `不满一个周期的才标 partial：${l.end - l.start} ms`);
   const keys = new Set(all.flatMap((l) => Object.keys(l.timings)));
   for (const k of ['reindex', 'apply', 'diffs', 'w.replay', 'w.update', 'w.near']) assert.ok(keys.has(k), `分项计时 ${k}（#282 第二步）`);
   for (const l of all) { assert.equal(l.source, 'live'); assert.ok(l.end > l.start); assert.equal(l.machine.cpus, os.cpus().length); assert.match(l.cfgRev, /^[0-9a-f]{12}$/); }
