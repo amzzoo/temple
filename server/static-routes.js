@@ -20,6 +20,9 @@ export const SECURITY = {
 // root = 发布目录（里面有 public/、shared/）。照片贴图照 public/textures/ 的档名列，所以要读目录
 export const MODEL_FILE = /^(?:monk\d*-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas(?:-half)?\.(?:png|webp))|plaza-buddha\.glb|background-buddha\.glb)$/; // 双佛（#111）：两个确切的档名，不收别的 .glb； // -half：一半解析度的远景图集（#481，前台画质选项）
 const modelRoutes = (root) => Object.fromEntries(fs.readdirSync(path.join(root, 'public/models')).filter((f) => MODEL_FILE.test(f)).sort().map((f) => [`/models/${f}`, `public/models/${f}`]));
+// 扫地、上香两个新动作的资料（temple-front#143）：只收这三个确切的档名；还没同步进来时没有这个文件夹，就没有路由
+export const COURT_FILE = /^(?:actions\.json|(?:sweep|incense)\.bin)$/;
+const courtRoutes = (root) => { const d = path.join(root, 'public/court'); return fs.existsSync(d) ? Object.fromEntries(fs.readdirSync(d).filter((f) => COURT_FILE.test(f)).sort().map((f) => [`/court/${f}`, `public/court/${f}`])) : {}; };
 export function staticRoutes(root) {
   return {
     '/': 'public/index.html', '/index.html': 'public/index.html',
@@ -50,6 +53,7 @@ export function staticRoutes(root) {
     '/scene3d/render-test.js': 'public/scene3d/render-test.js',
     '/scene3d/monk-impostors.js': 'public/scene3d/monk-impostors.js',
     '/scene3d/monk-vat.js': 'public/scene3d/monk-vat.js', // 人物低模（#168）和它的资料
+    ...courtRoutes(root),
     ...modelRoutes(root), // 人物资料：照 public/models 里实际有的档（monk、monk2 …；远景图集 png 或 webp 都可以，换格式时两边的同步先后都不会少档）
     '/scene3d/crowd.js': 'public/scene3d/crowd.js', '/scene3d/ground-tiling.js': 'public/scene3d/ground-tiling.js', '/scene3d/height.js': 'public/scene3d/height.js', '/scene3d/relief.js': 'public/scene3d/relief.js',
     '/scene3d/effects.js': 'public/scene3d/effects.js',

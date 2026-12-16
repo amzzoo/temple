@@ -346,6 +346,16 @@ http {
   }
 });
 
+test('扫地、上香的动作资料（temple-front#143）：只给三个确切的档名；没有这个文件夹也不出错', () => {
+  const r = fs.mkdtempSync(path.join(os.tmpdir(), 'court-'));
+  try {
+    for (const d of ['public/models', 'public/textures', 'public/scene3d']) fs.mkdirSync(path.join(r, d), { recursive: true });
+    assert.ok(!Object.keys(staticRoutes(r)).some((u) => u.startsWith('/court/')));
+    fs.mkdirSync(path.join(r, 'public/court'));
+    for (const f of ['actions.json', 'sweep.bin', 'incense.bin', 'evil.bin', 'README.md']) fs.writeFileSync(path.join(r, 'public/court', f), 'x');
+    assert.deepEqual(Object.keys(staticRoutes(r)).filter((u) => u.startsWith('/court/')).sort(), ['/court/actions.json', '/court/incense.bin', '/court/sweep.bin']);
+  } finally { fs.rmSync(r, { recursive: true, force: true }); }
+});
 test('public/models 里的人物资料（两种人物，#354）每一个都有路由：少了一个线上就是 404、那种人物画不出来', () => {
   const root = path.resolve(import.meta.dirname, '..'), routes = staticRoutes(root);
   const files = fs.readdirSync(path.join(root, 'public/models')).filter((f) => /^monk\d*-.+\.(?:bin|jpg|png|webp)$/.test(f));
@@ -372,4 +382,10 @@ test('#111 双佛 GLB：只有 plaza-buddha.glb、background-buddha.glb 有路�
     assert.equal(routes['/models/evil.glb'], undefined, '别的 .glb 没有路由，Node 和 Nginx 都回 404');
     assert.equal(routes['/models/monk-vat.bin'], 'public/models/monk-vat.bin', '原来的人物资料照旧');
   } finally { fs.rmSync(r, { recursive: true, force: true }); }
+});
+
+// 配方档（含 shared/world.js）改了没重建，服务器就整份不用预算好的几何、每个访客在浏览器里现算，而且没有别的测试会报（#407、temple-front#143）
+test('预先算好的几何和配方档是同一版：整份用得上', () => {
+  const { worlds, assets } = loadGeometryArchive(fileURLToPath(new URL('..', import.meta.url)));
+  assert.ok(Object.keys(worlds).length > 0 && assets.size > 0, '几何失效了：跑 node scripts/prebuild-scene-geometry.mjs，把 public/scene-data 一起提交');
 });

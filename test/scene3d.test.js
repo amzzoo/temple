@@ -137,6 +137,7 @@ test('寺院（#30）：每个障碍都有样子、物件都对得到动作；�
   const portal = (k) => !!WORLD.objects[k]?.to;
   for (const k of Object.keys(WORLD.blocks)) {
     if (portal(k) && !T.MODELS[k]) continue;
+    if (k.startsWith('shadeTree')) continue; // 林荫树由前端的 courtyard-art.js 画（temple-front#143），不在 MODELS
     assert.ok(T.MODELS[k], `${k} 没有样子（会画成方块）`);
     const g = T.MODELS[k]();
     assert.ok(g.attributes.color, `${k} 有顶点颜色`);

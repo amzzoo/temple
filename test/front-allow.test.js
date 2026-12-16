@@ -11,6 +11,7 @@ const denied = (paths) => execFileSync('bash', [script, 'allow'], { input: paths
 test('#318 画面的档自动合并', () => {
   assert.deepEqual(denied([
     'public/scene3d/crowd.js', 'public/scene3d/monk-vat.js', 'public/models/monk-vat.bin', 'public/models/monk-color.jpg',
+    'public/court/actions.json', 'public/court/sweep.bin', 'public/court/incense.bin',
     'public/textures/brick-color.webp', 'public/scene-data/manifest.json',
     'public/scene-data/0e3caee6e1911a60167381692e30dd0ac5ff3b69afcc561c9599578b78fc0931.bin',
     'public/audio.js', 'public/steer.js', 'public/models/README.md',
@@ -22,6 +23,7 @@ test('#318 联网入口、翻译、HTML、讲经、vendor 和白名单以外的�
     'public/app.js', 'public/conn.js', 'public/watch.js', 'public/httpwatch.js', 'public/reload-mark.js', 'public/i18n.js',
     'public/index.html', 'public/manifest.webmanifest', 'public/icon.svg', 'public/lectures.json',
     'public/lecture-media/lotus/lotus-text.json', 'public/vendor/three.module.min.js',
+    'public/court/other.bin', 'public/court/sub/sweep.bin', 'public/court/x.js',
     'public/scene3d/sub/x.js', 'public/scene3d/X.js', 'public/scene3d/a.mjs', 'public/textures/x.png',
     'public/scene-data/notahash.bin', 'shared/rules.js', 'server/main.js', '.github/workflows/deploy.yml', 'public/../server/main.js',
   ];
