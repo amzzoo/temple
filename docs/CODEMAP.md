@@ -20,6 +20,7 @@ server/metrics.js    运行指标（/health）：事件循环延迟 p50/p99（�
 server/outbox.js     发送队列（#72）：每个连接的消息每 `flush.ms`（默认 200 ms）合并成一条二进制消息发出；回给请求者的在处理完请求后立刻发
 shared/crowd.js      远处人群（#116）：格子人数、只发变化、浏览器减掉已经画出来的人（纯函数）
 shared/waitlist.js   入寺候补（#324，服务器接线 #326）：照 token 认人、顺序号当代际，离开只当不在；I2 记账（轮到的 + 山门排队的新访客 ≤ 空位）；和 Room 存在同一个存档里（纯逻辑）
+shared/monks.js      寺里的僧人（temple-front#146）：经行、打坐的固定行程表，照服务器时间算 monksAt()；monkCushions() 是大殿留给他们的 8 个坐垫（纯函数）
 shared/garden.js     公共菜园（#366）：菜畦状态机（空地 → 播种 → 浇水 → 照服务器时间成熟 → 收）和公用水缸；不计时、不按访客存东西；和 Room 存在同一个存档里（纯逻辑）
 shared/sweep.js      打扫落叶（#368）：几处固定的落叶，存 [n0, t0]，照服务器时间落回来、到上限为止（不计时）；和 Room 存在同一个存档里（纯逻辑）
 shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
