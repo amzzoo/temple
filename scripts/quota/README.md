@@ -68,6 +68,22 @@ node -e "const a=require('fs').readFileSync(process.argv[1],'utf8').trim().split
 
 会话 id 是 Mod 登记的 `sid`（`mod.log` 的 `registered:` 那行）。局限：缓存是 API 尽力保留的，不保证留满 1 小时；真的有没有命中，要看下一个请求的 `cache_read_input_tokens`（命中）和 `cache_creation_input_tokens`（重写）。Mod 的 50 分钟从「闲下来那一刻」算，和最后一个请求只差几秒。
 
+## 关掉用不到的工具、技能（#546 Fable 7532683142，2026-12-08 改用户级设定）
+
+每个会话开头都带着工具定义和几段清单，每个请求都要读（读缓存按 1/10 计），每次清空或新开会话还要整段重写（按 2 倍计）。7 天 151 个会话里一次都没用过的，从 `~/.claude/settings.json` 拿掉了：`disableClaudeAiConnectors`、`disableBundledSkills`、`skillOverrides`（claude.ai 同步来的 13 个技能设成 `off`）、`permissions.deny`（`mcp__claude-artifacts` 和几个没用的内置工具）。量到的（savvycan，同一个项目改之前和改之后比）：
+
+| | 改之前 | 改之后 |
+|---|---:|---:|
+| 新会话第一个请求的输入 | 约 3.08 万 token | 约 2.14 万 token |
+| 技能清单 | 19,227 字符 | 404–1,317 |
+| 延迟工具清单 | 6,444 | 832–852 |
+| MCP 服务器说明 | 5,484 | 3,501 |
+
+- **正在跑的会话**：工具当场拿掉，但定义还留在开头，缓存不重写，也省不下来；要到清空或新会话才省。所以改设定不用挑时间，也不用为它重开会话。
+- **`deny` 挡不掉 MCP 服务器的说明**：`mcp__claude-artifacts` 的工具拒绝了，它那段说明（3,501 字符）每次开机照样插进来，要用 `/mcp` 把整个服务器关掉才没有。
+- `skillOverrides` 对 claude.ai 同步来的技能有用（文档没写，这次量到的）。
+- 统计哪些工具没用过：扫 `~/.claude/projects/*/*.jsonl` 里的 `tool_use`，按 `name` 数（`Skill` 看 `input.skill`）；清单大小看 `type: attachment` 的 `skill_listing`、`deferred_tools_delta`、`mcp_instructions_delta`、`agent_listing_delta`。
+
 ## 下次复盘
 
 1. 跑上面四步，时间从上次复盘那天起。

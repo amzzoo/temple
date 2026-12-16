@@ -71,9 +71,30 @@ $MyNames = if ($Names -eq 'server') { $ServerNames } elseif ($Names) { $Names } 
 # 总经理没有监看（只接审计升级、不主动巡查），【1所有人】不会叫它；给【1总经理】的由窗口1 Fable 的监看收下、照既有机制转交。
 $IdPat = '【1(前端|fable审计|总经理|所有人|主开发)】'
 $MyIds = if ($Names -eq 'server') { '主开发' } elseif ($Names) { $null } else { '前端' }
+# 没有标头的（front#143，维护者 2026-12-16：「出口1前端也回复下，是监控问题还是什么」）：维护者直接在网页上写的 Issue、留言不加标头，
+# 原来只认标头和 Milestone，#143 开了没有一个窗口被叫到。AI 写的都有标头，所以没有标头、又是仓库主人的帐号写的，就当成维护者本人写的：
+# 按仓库投一个窗口（temple-front → 前端，temple → 服务器），文字里点了另一个窗口的名，那个窗口也报。自订 -Names 的不报。
+$FrontBare = @('amzzoo/temple-front', '1\s*[（(]?前端')          # 仓库、文字里的点名（引用行不看）
+$ServerBare = @('amzzoo/temple', '1\s*[（(]?服务器|主开发')
+$Bare = if ($Names -eq 'server') { $ServerBare } elseif ($Names) { $null } else { $FrontBare }
+function Unquote([string]$b) { $b -replace '^(?:[ \t]*(?:>[^\n]*)?(?:\r?\n|$))+', '' }   # 去掉开头的引用行和空行
+function IsBare([string]$b) {
+  # 有内容、开头（跳过引用）不是【…】；<!-- 开头的是机器人的留言，@codex 是叫 Codex 评审，都不算
+  $u = (Unquote $b).TrimStart()
+  return [bool]($u -and $u -notmatch '^(【|<!--|@codex\b)')
+}
+function IsBareToMe([string]$repo, [string]$b) { return [bool]($Bare -and (IsBare $b) -and ($repo -eq $Bare[0] -or ($b -replace '(?m)^[ \t]*>.*$', '') -match $Bare[1])) }
+# 新 Issue：标题和正文的标头都看（先看正文的 ID，再看标题的 ID，再看旧标头）；两处都没有标头、又是仓库主人开的，照上面没有标头的规则
+function IssueToMe([string]$repo, [string]$title, [string]$body, [bool]$byOwner) {
+  foreach ($b in @($body, $title)) { $v = IdVerdict $b; if ($null -ne $v) { return $v } }
+  if ((IsToMe $title) -or (IsToMe $body)) { return $true }
+  if (-not $byOwner -or -not (IsBare $title) -or ((Unquote $body).Trim() -and -not (IsBare $body))) { return $false }
+  return IsBareToMe $repo "$title`n$body"
+}
 function IdVerdict([string]$b) {
   # 回传 $null：开头没有 ID（或这一份不看 ID），照旧规则；$true / $false：照 ID 定
   if (-not $MyIds -or -not $b) { return $null }
+  $b = Unquote $b
   $m = [regex]::Match($b, '^\s*((?:【[^】]*】\s*)+)')
   if (-not $m.Success -or $m.Groups[1].Value -notmatch $IdPat) { return $null }
   return [bool]($m.Groups[1].Value -match "【1($MyIds|所有人)】")
@@ -82,6 +103,7 @@ function IsToMe([string]$b) {
   if (-not $b) { return $false }
   $v = IdVerdict $b
   if ($null -ne $v) { return $v }
+  $b = Unquote $b
   $m = [regex]::Match($b, '^\s*((?:【[^】]*】\s*)+)')
   if (-not $m.Success) { return $false }
   $heads = [regex]::Matches($m.Groups[1].Value, '【([^】]*)】')
@@ -147,7 +169,9 @@ if ($SelfTest) {
     @('【1主开发】【ChatGPT → Claude Code】只给主开发', $false),
     @('【1前端】【ChatGPT → 窗口1 前端】ID 加旧标头', $true),
     @('普通讨论，提到【1前端】和【1所有人】', $false),
-    @('> 【1前端】引用别人的', $false)
+    @('> 【1前端】引用别人的', $false),
+    @("> 【1主开发】引用别人的`n`n【1前端】回你这条", $true),
+    @("> 【1前端】引用别人的`n`n【1主开发】给主开发", $false)
   )
   # 窗口1（服务器）那一份（-Names server）
   $serverCases = @(
@@ -188,6 +212,35 @@ if ($SelfTest) {
   foreach ($c in @(@($wp, '561', $true), @($wp, '510', $true), @($wp, '77', $true), @($wp, '999', $false), @($wp, '116', $false), @($wp, '120', $false), @($wp, '5', $false), @($wf, '116', $true), @($wf, '111', $true), @($wf, '120', $true), @($wf, '5', $true), @($wf, '561', $false))) {
     $all += ,$c
     if ($c[0].ContainsKey($c[1]) -ne $c[2]) { $bad++; Write-Output "FAIL WaitedPrs 期望 $($c[2])：$($c[1])" }
+  }
+  # 没有标头的留言、新 Issue（front#143）：仓库、标题（$null = 留言）、正文、是不是仓库主人、前端要不要报、服务器要不要报
+  $F = 'amzzoo/temple-front'; $T = 'amzzoo/temple'
+  $bareCases = @(
+    @($F, '提交了一个pr 审计下 合并', '- GitHub 分支 preview/bodhi-tall (https://github.com/amzzoo/temple-front/tree/preview/bodhi-tall)', $true, $true, $false),
+    @($F, $null, '出口1前端也回复下，是监控问题还是什么', $true, $true, $false),
+    @($T, $null, '出口1前端也回复下，是监控问题还是什么', $true, $true, $true),
+    @($T, '网站打不开', '', $true, $false, $true),
+    @($F, $null, '窗口1 服务器来合并', $true, $true, $true),
+    @($F, $null, "> 【窗口1（服务器）→ 窗口1 前端】这件我接了`n`n好的，合吧", $true, $true, $false),
+    @($F, $null, '> 只有引用', $true, $false, $false),
+    @($F, $null, '<!-- codex-pull-request-review-summary -->', $true, $false, $false),
+    @($F, $null, '@codex review', $true, $false, $false),
+    @($F, $null, '别人写的留言', $false, $false, $false),
+    @($F, $null, '【窗口1（前端）→ 维护者】是监看的问题', $true, $false, $false),
+    @($F, '外人开的 Issue', '没有标头', $false, $false, $false),
+    @($T, 'quiet.test.js 偶发失败', '【1主开发】【窗口1 Fable → 窗口1（服务器）】前端在 #444', $true, $false, $true),
+    @($T, '【ChatGPT｜维护者实景反馈】入寺偶发失败', '【1主开发】【1前端】维护者实景反馈', $true, $true, $true),
+    @($T, '【建议】MOVE_MODE 还没做', '## 发现', $true, $false, $false),
+    @($F, '加四种语言', '【Claude Code 窗口1（前端）】私有仓库 docs/TODO.md', $true, $false, $false),
+    @($T, '【窗口1 Fable → 窗口1 前端】移植', '## 范围', $true, $true, $false)
+  )
+  foreach ($set in @(@($FrontNames, '前端', $FrontBare, 4), @($ServerNames, '主开发', $ServerBare, 5))) {
+    $MyNames = $set[0]; $MyIds = $set[1]; $Bare = $set[2]
+    foreach ($c in $bareCases) {
+      $all += ,$c
+      $got = if ($null -eq $c[1]) { (IsToMe $c[2]) -or ($c[3] -and (IsBareToMe $c[0] $c[2])) } else { IssueToMe $c[0] $c[1] $c[2] $c[3] }
+      if ($got -ne $c[$set[3]]) { $bad++; Write-Output "FAIL $($set[1]) 期望 $($c[$set[3]]) 得到 $got：$($c[0]) $($c[1]) $($c[2])" }
+    }
   }
   Write-Output "selftest: $($all.Count - $bad)/$($all.Count) ok"
   exit $(if ($bad) { 1 } else { 0 })
@@ -244,6 +297,7 @@ query($owner: String!, $name: String!, $label: String!) {
     milestones(states: OPEN, first: 20, orderBy: { field: NUMBER, direction: ASC }) { nodes {
       title number issues(first: 100, states: [OPEN, CLOSED]) { nodes { number title url } }
     } }
+    fresh: issues(states: OPEN, first: 50, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { number title url body createdAt author { login } } }
     decided: issues(states: CLOSED, first: 50, labels: [$label], orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number title url } }
   }
 }
@@ -302,6 +356,11 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
     $silent = $false   # 留言这段：新仓库也照常报（下面只收点到本窗口的）
     $sinceAt = if ($repoNew) { (Get-Date).ToUniversalTime().AddHours(-$NewRepoLookbackHours) } elseif ($repo -eq $Primary) { [DateTime]::Parse($seen.since).ToUniversalTime().AddMinutes(-2) } else { [DateTime]::Parse($seen.repos[$repo]).ToUniversalTime().AddMinutes(-2) }
     $since = $sinceAt.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    # 上次检查以后新开的 Issue：点到本窗口的，和没有标头的（front#143）。键和 Milestone 那段相同，同一个 Issue 只报一次
+    foreach ($i in $r.fresh.nodes) {
+      if ([DateTime]::Parse([string]$i.createdAt).ToUniversalTime() -lt $sinceAt) { continue }
+      if (IssueToMe $repo $i.title $i.body ($i.author.login -eq $Owner)) { & $add "ms:$($i.number)" 'issue' $i.url "#$($i.number) $($i.title)" }
+    }
     # --paginate --slurp：一次拿完所有页，才推进 since（停机很久也不会漏）
     $comments = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$repo/issues/comments?since=$since&per_page=100"))
     foreach ($cm in $comments) {
@@ -310,7 +369,7 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
       # since 按修改时间筛：新仓库第一圈另外按建立时间挡掉以前的旧留言（改过字的旧留言也会被 since 带进来）
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
-      if (IsToMe $cm.body) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
+      if ((IsToMe $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body))) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
       if ($repoNew) { continue }   # 新仓库第一圈：不是点到本窗口的不报；since 往前推了，之后不会再看到
       # 自己开的 PR 上的留言照旧报；但开头写了 ID、又不是给我的（精确路由，#510），就不报
       if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
@@ -320,7 +379,7 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       $num = ($cm.pull_request_url -split '/')[-1]
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
       # 在等的 PR（WaitedPrs）也报行内评论：只有行内评论的评审（Codex 那种），外壳在上面被跳过，要靠这里报（#565 Codex）
-      if ((IsToMe $cm.body) -or (-not $repoNew -and ($mine.ContainsKey($num) -or $waited.ContainsKey($num)) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
+      if ((IsToMe $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body)) -or (-not $repoNew -and ($mine.ContainsKey($num) -or $waited.ContainsKey($num)) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
         & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
       }
     }

@@ -161,7 +161,8 @@
 - 任何 Issue / PR 里开头的收件人有 `Claude Code`、`窗口1`、`窗口1 前端`、`各窗口` 的新留言（并列的、带「｜说明」的都认；收件人写法见「署名」），以及开头没有箭头的【维护者……】（当成给各窗口）。#510 前只认【谁 → Claude Code】，漏过 113 条。开头有固定收件人 ID（见「署名」）就只照 ID 投，自己开的 PR 上写了别人 ID 的留言也不报。改这条规则时 `scripts/watch-github.ps1 -SelfTest` 的样本要全过（`test/watch-route.test.js` 在 Windows 上跑）
   - 仓库 `.watch` 那一份是窗口1 前端在跑。**窗口1（服务器）另跑一份**，认 `Claude Code`、`窗口1`、`窗口1（服务器）`、`主开发`、`各窗口`，发现的直接写进它叫醒 hook 的待办档：`... -Names server -StateDir C:/Users/User/.claude/w1-server/watch -PendingPath C:/Users/User/.claude/w1-server/todo.txt`。2026-12-02 它只靠共用那一份，派给它的 #76 节目单没进它的待办，hook 也就没叫它
   - 只写 `Claude Code`、`窗口1` 的两份都会报，两个窗口各自判断是不是自己的；要只给一边，就写 `窗口1 前端` 或 `窗口1（服务器）`
-- 当前阶段（编号最小的未关闭 Milestone）的新 Issue；标签"待复核"的 Issue 被关闭（维护者复核过）
+- **没有标头的新 Issue 和留言**（front#143，2026-12-16）：维护者直接在网页上写的不用加标头。仓库主人帐号写的、开头（跳过引用行）没有【…】的，`temple-front` 的报给窗口1 前端，`temple` 的报给窗口1（服务器）；文字里点了另一个窗口的名（「1前端」「窗口1 服务器」「主开发」），那个窗口也报。所有 AI 用的是同一个帐号，只能靠标头分辨，**所以 AI 写的 Issue、留言一定要有标头**（`@codex review` 除外），不然会当成维护者写的、白白叫醒窗口
+- 点到本窗口的新 Issue（标题或正文的标头，规则同留言）；当前阶段（编号最小的未关闭 Milestone）的新 Issue；标签"待复核"的 Issue 被关闭（维护者复核过）
 
 报告过的记在 `.watch/seen.json`，不会重复。第一次运行只记下现有的事，不报告。`.watch/` 不进 git。
 
@@ -194,6 +195,7 @@ Claude Code 的做法：
 ## 提交前
 
 - 常规或重大改动，提交前运行 `npm test` 并确保通过。低影响改动以 PR 的 CI 结果为准。
+- **测试在 GitHub 主机上跑，部署和前端同步在自托管的 `ghrunner`**（#623，维护者 2026-12-16）。测试一两秒就失败、没有分配 runner，多半是这个月的免费分钟用完（#300）：确认 `cc-test-1` 在线后，把仓库变量 `CI_TEST_RUNNER` 设成 `self`，下个月再删掉。检查一直 `queued` 就看 `gh api repos/amzzoo/temple/actions/runners` 有没有对应标签的 runner 在线；2026-12-08 到 12-16 执行器全部离线，排满 24 小时被取消了两次，没有人告诉维护者
 - PR 开了 10 分钟还没有任何检查（`gh api "repos/amzzoo/temple/actions/runs?branch=<分支>" --jq .total_count` 是 0）：先看 https://www.githubstatus.com （Actions 出事故时运行根本不会建，关掉重开也没用），没有事故才关掉重开一次。事故期间不合并，恢复后照上面的办法补跑；main 的 push 漏跑了，用 `gh workflow run deploy.yml --ref main` 补（2026-12-02 17:42 UTC Actions 事故，#527 / #528）。
 - 改了消息格式就把 `PROTOCOL` 加 1。
 - 遵守 `CLAUDE.md` 的诚实原则。
