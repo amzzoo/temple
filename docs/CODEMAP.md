@@ -55,7 +55,7 @@ public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，�
                        林荫树的位置是地图的障碍 `WORLD.blocks.shadeTree*`（shared/world.js），院落少的时候会少几棵；子模块 bodhi.js（最靠近大殿的西边那棵菩提树，`shadeTreeW0`）/ gable.js（山墙）/ ridges.js（远山）/ interior.js（大殿室内、讲堂的梁、日光、树冠贴图）/ morning.js（花粉）
                      ritual-motion.js：扫地、上香的细动作（开关 ritualMotion）：照服务器确认过的动作画，不送消息；资料在 public/court/（约 1.2 MB，入寺以后才下载），载不到就照原来的动作
                      room-camera.js（纯函数）：镜头在大殿、讲堂里不穿墙、不穿屋顶
-                     environment.js：本地时间／天气预览与天气光照参数（#81）；`sceneHour`：夜晚几分钟过完（temple-front#146，后台 `night.minutes`，0 = 照当地时间）；复用 skyAt，不改变服务器时间和规则
+                     environment.js：本地时间／天气预览与天气光照参数（#81）；`sceneHour`：夜晚几分钟过完（temple-front#146，后台 `night.minutes`，0 = 照当地时间）；`mistAt`：雾的远近（后台 `scene.mist` × 访客自己的档位）；复用 skyAt，不改变服务器时间和规则
                      weather.js：单网格雨线，复用几何；阴雨雾切换在时辰面板，一键恢复实时／默认
                      people.js：Q 版僧人（程序生成的低多边形 + 顶点颜色，大家同一种颜色）；只画服务器确认过的人，看不到大家时不画别人
                      monk-vat.js：人物低模（#168，Tripo 1000 Mesh、1,818 面）：GPU 顶点动画（VAT）+ 一个 InstancedMesh 画所有人；people.js 的程序模型留作看不见的替身（选人、姿势），载入失败或前台关掉就照旧画替身
