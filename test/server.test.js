@@ -236,9 +236,9 @@ test('兴趣范围：只收到最近的人的动作和移动；人数是全寺�
   const place = (id, x, z) => { const p = s.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; };
   // c 在 3 米外：比 b 远（a 看不到 c），但在鞠躬的 reach（4 米）以内
   place(sa.you, 0, 10); place(sb.you, 1, 10); place(sc.you, 3, 10);
-  await sleep(300);
   // a 只看得到最近的 b（不论是快照里就有，还是后来收到 join）
   const seen = (id) => { let on = sa.people.some((p) => p.id === id); for (const m of a.msgs) if (m.t === 'ev' && ((m.a === 'join' && m.p.id === id) || (m.a === 'leave' && m.id === id))) on = m.a === 'join'; return on; };
+  for (let i = 0; i < 250 && !(seen(sb.you) && !seen(sc.you)); i++) await sleep(20); // 等到名单更新为止（最多 5 秒）：机器忙的时候固定等 300 毫秒不够（#624 同步前误红过）
   assert.ok(seen(sb.you), 'a 应该看得到 b');
   assert.ok(!seen(sc.you), 'a 不该看得到 c');
   const n0 = a.msgs.length;
