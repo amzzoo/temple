@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildWorld, COURTS, COURT, AVENUE, STUPA_BAND } from '../shared/world.js';
-import { walkable, clearPath } from '../shared/room.js';
+import { walkable, clearPath, findPath } from '../shared/room.js';
+import { cushionLayout } from '../shared/cushions.js';
 import { WORLD } from '../shared/rules.js';
 
 const bounds = (poly) => { const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; };
@@ -88,5 +89,25 @@ test('绕塔（#360 实景反馈）：佛塔西边的地面往外扩，能走的
     assert.ok(px > s.x1 && Math.abs(pz - cz) < 1e-9, `${courts} 座：柱子在佛塔东边、正对着台阶`);
     const r = Math.hypot(6, 6) + 1.2;
     assert.ok(Math.abs(px - (-48 + r + 1.5)) < 1e-9 && walkable(-48 + r, cz, w), `${courts} 座：柱子离绕塔的圈 1.5 米，圈上的起点能站`);
+  }
+});
+
+// 试景的宽敞布局（temple-front#143）：只有前端预览用，服务器不用；默认的地图不能跟着变
+test('spacious：默认关；只加深前两间讲堂（50 个座位），每样东西从门口照样走得到', () => {
+  assert.deepEqual(buildWorld({ spacious: false }), buildWorld());
+  assert.ok(!Object.keys(buildWorld().blocks).some((k) => k.startsWith('shadeTree')));
+  const w = buildWorld({ spacious: true }), old = buildWorld();
+  const deep = (r) => { const b = bounds(r.poly); return +(b.x1 - b.x0).toFixed(6); };
+  for (let n = 1; n <= 4; n++) {
+    assert.deepEqual(w.regions[`lecture${n}`].door, old.regions[`lecture${n}`].door);
+    assert.equal(deep(w.regions[`lecture${n}`]), n <= 2 ? 13 : 8);
+  }
+  for (const room of cushionLayout(w)) {
+    if (room.id === 'lecture1' || room.id === 'lecture2') assert.equal(room.points.length, 50);
+    for (const p of room.points) assert.ok(walkable(p.x, p.z, w) && findPath(w.spawn, p, w), `${room.id} ${p.x},${p.z}`);
+  }
+  for (const [k, o] of Object.entries(w.objects)) {
+    const near = Array.from({ length: 32 }, (_, i) => ({ x: o.x + o.reach * 0.95 * Math.cos(i * Math.PI / 16), z: o.z + o.reach * 0.95 * Math.sin(i * Math.PI / 16) }));
+    assert.ok(near.some((p) => walkable(p.x, p.z, w) && findPath(w.spawn, p, w)), `${k} 走得到`);
   }
 });
