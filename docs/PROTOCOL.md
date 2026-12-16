@@ -95,7 +95,7 @@
 - 宽敞的地图（temple-front#143，维护者 2026-12-16「把场景合并到网站」，PROTOCOL 41；只改地图，消息格式没变）：最北一排的两间讲堂（`lecture1`、`lecture2`）从 8 米加深到 13 米、各 50 个座位，其余照旧 8 米；寺的东西边界各外移 5 米；大道和院落之间加 20 棵林荫树 `shadeTreeW0…9`、`shadeTreeE0…9`（障碍，1.58 米见方），院落少、寺院短时只种到钟楼以北。存档里的人正好站在新障碍上，重启时照旧放回山门
 - 寺里的僧人（temple-front#146，PROTOCOL 42，`shared/monks.js`；消息只多一个拒绝原因）：`monksAt(world, 服务器时间)` 回 8 位僧人这一刻的 `{x, z, yaw, st, since, d}`（`st`：`sit` 打坐、`rise` 起身、`walk` 经行、`settle` 站定准备坐下；PROTOCOL 43 起多了 `stand` 停在林荫道上和 `free` 现在会不会回礼；PROTOCOL 44 起多了 `sweep` 停着扫地、`errand` 停在讲堂门口办事，和 `job`：`sweep` / `carry` / null，出去做事的那一趟从起身到坐下都带着），一轮 15 分钟（PROTOCOL 43 以前是 10 分钟）；服务器不存、不广播，不进 `Room.people`、不算人数，竹林精舍回 `[]`。
   `monkCushions(world)` 是留给他们的 8 个坐垫（大殿最靠近佛像那一排、走道左右各 4 个）：访客在上面坐下回 `no{a:'state', reason:'monk'}`，僧人去经行时也一样；重启时存档里正好坐在上面的人改成站着。
-  向僧人鞠躬（PROTOCOL 43）：`do{a:'bow', to:'monk0'…'monk7'}`，距离、冷却、同一对一分钟一次都和向访客鞠躬一样；他在打坐、走路（经行、去做事的路上）、起身、准备坐下就回 `no{a:'bow', reason:'monk'}`。成功照旧是 `ev{a:'bow', by, t0, to:'monk3', back:false}`，只发给看得到鞠躬的人的访客；僧人在 `t0 + MONKS.bowBackMs` 回礼，各自的画面照这个时间演，服务器不另发消息。停着扫地、停在讲堂门口时（PROTOCOL 44）也会回礼。提示不用真人的「已回礼」，也没有「回礼」按钮。
+  向僧人鞠躬（PROTOCOL 43）：`do{a:'bow', to:'monk0'…'monk7'}`，距离、冷却、同一对一分钟一次都和向访客鞠躬一样；他在打坐、走路（经行、去做事的路上）、起身、准备坐下就回 `no{a:'bow', reason:'monk'}`。成功照旧是 `ev{a:'bow', by, t0, to:'monk3', back:false}`，只发给看得到鞠躬的人的访客；僧人在 `t0 + MONKS.bowBackMs` 回礼（站着微微低头，不合掌、不弯腰，见 DECISIONS 2026-12-16），各自的画面照这个时间演，服务器不另发消息。停着扫地、停在讲堂门口时（PROTOCOL 44）也会回礼。提示不用真人的「已回礼」，也没有「回礼」按钮。
 - 动作的拒绝原因：cooldown / room / far（离物件太远，或鞠躬时离对方超过 `reach` 米）/ mine / full / target / pair / worship（还在三拜，#246）
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart / watchfull
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。

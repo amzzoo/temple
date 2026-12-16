@@ -1,6 +1,6 @@
 {
   "protocol": 44,
-  "why": "PROTOCOL 44：寺里的僧人多了扫地、送东西，一轮改成 15 分钟（temple-front#146）",
+  "why": "PROTOCOL 44：寺里的僧人多了扫地、送东西，一轮改成 15 分钟；注释写明回礼是点头（temple-front#146）",
   "files": {
     "shared/rules.js": "9a2e08401652d28305af094fff5ec7d5154fb879809e3ba28535c9d90917e5f9",
     "shared/room.js": "480a399030c555ed015bc8d646e9da644dc3db74e6254948e98f4b4879822b27",
@@ -9,7 +9,7 @@
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
     "shared/lectures.js": "2a2d7863ffcf8a00f86ebacac1478d664ea6bd838faeeacfc13ffa593e5619bf",
     "shared/cushions.js": "229b26bf228ab650095c1e96b9c097d4114978ed0bd67563d46ce2680006cbc8",
-    "shared/monks.js": "5310c67ab9706e2af99cd2a9e47431d202c9feea937d6f8e7c5df9fe70b25332",
+    "shared/monks.js": "e94d85221925836c752d64e8c4078256ce9124dd2cc899971e1cbdc5a608821b",
     "shared/garden.js": "7a611c658521f21eab6077b1985ff458d5ceb10137ac5ce82fb8ee0f22ea39ce",
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
