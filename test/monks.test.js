@@ -52,10 +52,10 @@ test('一整轮：每一步都走得到、不瞬移、转身不跳、不踩别�
   }
 });
 
-test('一轮里打坐、起身、经行、站定都有，大家至少有三分钟一起坐着；同一刻算几次都一样，隔一轮也一样', () => {
+test('一轮里打坐、起身、经行、站定、扫地、办事都有，大家至少有三分钟一起坐着；同一刻算几次都一样，隔一轮也一样', () => {
   const seen = new Set(); let together = 0;
   for (let t = T0; t < T0 + MONKS.cycleMs; t += 1000) { const a = monksAt(WORLD, t); a.forEach((m) => seen.add(m.st)); if (a.every((m) => m.st === 'sit')) together++; }
-  assert.deepEqual([...seen].sort(), ['rise', 'settle', 'sit', 'stand', 'walk']);
+  assert.deepEqual([...seen].sort(), ['errand', 'rise', 'settle', 'sit', 'stand', 'sweep', 'walk']);
   assert.ok(together >= 180, `一起坐着 ${together} 秒`);
   const t = T0 + 90_000, a = monksAt(WORLD, t);
   assert.deepEqual(monksAt(WORLD, t), a);
@@ -114,7 +114,7 @@ test('停在林荫道上的两分钟：整队一起停、站着不动、面向�
 });
 
 test('向停着的僧人鞠躬：广播谁向哪位僧人鞠躬，走之前来得及回礼；太远、同一对太快照旧拒绝；不算进真人的回礼', () => {
-  const free = times((a) => a.every((m) => m.free)), some = times((a) => a.some((m) => m.free));
+  const free = times((a) => a.every((m) => m.free)), some = times((a) => a.some((m) => m.st === 'stand' && m.free));
   assert.deepEqual(free, some);
   const last = free.at(-1), bowed = monksAt(WORLD, last + MONKS.bowBackMs + MONKS.bowMs - 1);
   assert.ok(bowed.every((m, i) => m.st === 'stand' && m.yaw === monksAt(WORLD, last)[i].yaw), '最后一刻的鞠躬，回礼回完还没转身');
@@ -128,6 +128,54 @@ test('向停着的僧人鞠躬：广播谁向哪位僧人鞠躬，走之前来�
   assert.equal(room.act(id, 'bow', { to: monkId(3) }).reply[0].reason, 'pair');
   assert.equal(room.act(id, 'bow', { to: monkId(4) }).events[0].to, 'monk4');
   assert.equal(room.people.size, 2);
+});
+
+test('做事（第三步）：外侧 4 位出去，两位扫地、两位送东西，左右各一位；中间 4 位一直坐着；没有讲堂的小寺院少送东西的；院落 0–12 座都一样', () => {
+  for (let courts = 0; courts <= 12; courts++) {
+    const w = buildWorld({ courts }), spots = new Map(), jobs = new Map();
+    for (let t = T0; t < T0 + MONKS.cycleMs; t += 500) {
+      const a = monksAt(w, t);
+      if (a.some((m) => m.job)) assert.ok(a.slice(0, 4).every((m) => m.st === 'sit'), '有人做事时，中间 4 位坐着');
+      a.forEach((m, i) => {
+        assert.equal(m.job !== null && m.st === 'sit', false);
+        if (m.job) { assert.ok(Math.sign(m.x) === Math.sign(monkCushions(w)[i].x), '各走各的一边'); jobs.set(i, m.job); }
+        if (m.st !== 'sweep' && m.st !== 'errand') return;
+        assert.equal(m.job, m.st === 'sweep' ? 'sweep' : 'carry');
+        if (m.st === 'errand') {
+          const { door } = w.regions[m.x < 0 ? 'lecture1' : 'lecture2'];
+          assert.ok(Math.abs(m.z - door.z) >= door.w / 2 + 0.4, `courts ${courts}：挡在讲堂门口`);
+          if (m.free) assert.ok(turn(m.yaw, Math.atan2(door.x - m.x, door.z - m.z)) < 0.2, '面向门');
+        }
+        const k = `${i} ${m.x.toFixed(2)},${m.z.toFixed(2)}`; spots.set(k, (spots.get(k) || 0) + 0.5);
+      });
+    }
+    const want = [[4, 'sweep'], [5, 'sweep'], ...(w.regions.lecture2 ? [[6, 'carry']] : []), ...(w.regions.lecture1 ? [[7, 'carry']] : [])];
+    assert.deepEqual([...jobs].sort((a, b) => a[0] - b[0]), want, `courts ${courts}`);
+    const count = (i) => [...spots].filter(([k]) => k.startsWith(i + ' '));
+    for (const [i, job] of want) {
+      assert.equal(count(i).length, job === 'sweep' ? 3 : 1);
+      for (const [, s] of count(i)) assert.ok(Math.abs(s - (job === 'sweep' ? MONKS.sweepMs : MONKS.errandMs) / 1000) <= 1);
+    }
+  }
+});
+
+test('做事的僧人：停着扫地、停在讲堂门口时会回礼，回完才转身、才走；走路时如实回绝', () => {
+  for (const i of [4, 5, 6, 7]) {
+    const free = times((a) => a[i].job && a[i].free), last = free.filter((t) => !monksAt(WORLD, t + 100)[i].free);
+    assert.equal(last.length, i < 6 ? 3 : 1);
+    for (const t of last) { const m = monksAt(WORLD, t)[i], e = monksAt(WORLD, t + MONKS.bowBackMs + MONKS.bowMs - 1)[i]; assert.deepEqual([e.x, e.z, e.yaw, e.st], [m.x, m.z, m.yaw, m.st]); }
+    for (const [t, ok] of [[free[0], true], [times((a) => a[i].job && a[i].st === 'walk')[50], false]]) {
+      const room = new Room({ now: () => t }), id = room.join('monkbowexxxxxxxxxxxxxxxx').person.id, m = monksAt(WORLD, t)[i];
+      put(room, id, { x: m.x + 1, z: m.z });
+      const r = room.act(id, 'bow', { to: monkId(i) });
+      if (ok) assert.equal(r.events[0]?.to, monkId(i)); else assert.deepEqual(r, { events: [], reply: [{ t: 'no', a: 'bow', reason: 'monk' }] });
+    }
+  }
+});
+
+test('一轮里至少有三成的时间，找得到会回礼的僧人（窗口1 Fable，#641）', () => {
+  const k = times((a) => a.some((m) => m.free)).length / (MONKS.cycleMs / 100);
+  assert.ok(k >= 0.3, `只有 ${(k * 100).toFixed(1)}%`);
 });
 
 test('打坐、经行、起身、准备坐下的时候不回应（no:monk），哪怕就站在旁边；不认得的编号、竹林精舍、别的有对象的动作都是 target', () => {
