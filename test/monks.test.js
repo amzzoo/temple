@@ -6,7 +6,7 @@ import { WORLD } from '../shared/rules.js';
 import { buildWorld } from '../shared/world.js';
 import { buildBamboo } from '../shared/bamboo.js';
 import { cushionLayout, cushionKey, matLayout, MAT_SIZE, CUSHION_RADIUS } from '../shared/cushions.js';
-import { MONKS, monksAt, monkCushions, isMonkCushion } from '../shared/monks.js';
+import { MONKS, monksAt, monkCushions, isMonkCushion, monkId, monkIndex } from '../shared/monks.js';
 
 const T0 = Math.ceil(Date.UTC(2026, 11, 16, 12) / MONKS.cycleMs) * MONKS.cycleMs; // 一轮的开头
 const STEP = 200;
@@ -55,7 +55,7 @@ test('一整轮：每一步都走得到、不瞬移、转身不跳、不踩别�
 test('一轮里打坐、起身、经行、站定都有，大家至少有三分钟一起坐着；同一刻算几次都一样，隔一轮也一样', () => {
   const seen = new Set(); let together = 0;
   for (let t = T0; t < T0 + MONKS.cycleMs; t += 1000) { const a = monksAt(WORLD, t); a.forEach((m) => seen.add(m.st)); if (a.every((m) => m.st === 'sit')) together++; }
-  assert.deepEqual([...seen].sort(), ['rise', 'settle', 'sit', 'walk']);
+  assert.deepEqual([...seen].sort(), ['rise', 'settle', 'sit', 'stand', 'walk']);
   assert.ok(together >= 180, `一起坐着 ${together} 秒`);
   const t = T0 + 90_000, a = monksAt(WORLD, t);
   assert.deepEqual(monksAt(WORLD, t), a);
@@ -92,4 +92,51 @@ test('重启：存档里正好坐在僧人坐垫上的访客改成站着，坐�
   assert.equal(again.people.get(a).sitting, false); assert.equal(again.people.get(a).cushion, null);
   assert.equal(again.people.get(b).sitting, true); assert.equal(again.people.get(b).cushion, side.key);
   assert.ok(!again.cushions.has(seat.key));
+});
+
+const times = (f) => { const out = []; for (let t = T0; t < T0 + MONKS.cycleMs; t += 100) if (f(monksAt(WORLD, t))) out.push(t); return out; };
+const same = (m) => ({ x: m.x, z: m.z });
+
+test('停在林荫道上的两分钟：整队一起停、站着不动、面向大道；院落 0–12 座都一样', () => {
+  for (let courts = 0; courts <= 12; courts++) {
+    const w = buildWorld({ courts }); let first = null, n = 0;
+    for (let t = T0; t < T0 + MONKS.cycleMs; t += 1000) {
+      const a = monksAt(w, t), k = a.filter((m) => m.st === 'stand').length;
+      assert.ok(k === 0 || k === 8, `courts ${courts}：只有 ${k} 位停下`);
+      if (!k) continue;
+      n++; first ??= a;
+      assert.deepEqual(a.map(same), first.map(same));
+      assert.ok(a.every((m) => m.z > w.regions.hall.door.z + 10 && m.since === a[0].since && m.since + MONKS.pauseMs > t));
+      if (a[0].free) assert.ok(turn(a[0].yaw, Math.PI / 2) < 0.2, '领头的在西侧，面向东边的大道');
+    }
+    assert.equal(n, MONKS.pauseMs / 1000);
+  }
+});
+
+test('向停着的僧人鞠躬：广播谁向哪位僧人鞠躬，走之前来得及回礼；太远、同一对太快照旧拒绝；不算进真人的回礼', () => {
+  const free = times((a) => a.every((m) => m.free)), some = times((a) => a.some((m) => m.free));
+  assert.deepEqual(free, some);
+  const last = free.at(-1), bowed = monksAt(WORLD, last + MONKS.bowBackMs + MONKS.bowMs - 1);
+  assert.ok(bowed.every((m, i) => m.st === 'stand' && m.yaw === monksAt(WORLD, last)[i].yaw), '最后一刻的鞠躬，回礼回完还没转身');
+  let t = free[0];
+  const room = new Room({ now: () => t }), id = room.join('monkbowaxxxxxxxxxxxxxxxx').person.id, far = room.join('monkbowbxxxxxxxxxxxxxxxx').person.id;
+  const m = monksAt(WORLD, t)[3];
+  put(room, id, { x: m.x + 2, z: m.z });
+  assert.deepEqual(room.act(id, 'bow', { to: monkId(3) }), { events: [{ t: 'ev', a: 'bow', by: id, t0: t, to: 'monk3', back: false }], reply: [] });
+  assert.equal(room.act(far, 'bow', { to: monkId(3) }).reply[0].reason, 'far');
+  t += 10_000;
+  assert.equal(room.act(id, 'bow', { to: monkId(3) }).reply[0].reason, 'pair');
+  assert.equal(room.act(id, 'bow', { to: monkId(4) }).events[0].to, 'monk4');
+  assert.equal(room.people.size, 2);
+});
+
+test('打坐、经行、起身、准备坐下的时候不回应（no:monk），哪怕就站在旁边；不认得的编号、竹林精舍、别的有对象的动作都是 target', () => {
+  for (const st of ['sit', 'walk', 'rise', 'settle']) {
+    const t = times((a) => a[0].st === st)[0], room = new Room({ now: () => t }), id = room.join('monkbowcxxxxxxxxxxxxxxxx').person.id, m = monksAt(WORLD, t)[0];
+    put(room, id, { x: m.x + 1, z: m.z });
+    assert.deepEqual(room.act(id, 'bow', { to: 'monk0' }), { events: [], reply: [{ t: 'no', a: 'bow', reason: 'monk' }] }, st);
+  }
+  const t = times((a) => a[0].free)[0], room = new Room({ now: () => t }), id = room.join('monkbowdxxxxxxxxxxxxxxxx').person.id;
+  for (const to of ['monk8', 'monk', 'monk00', 'monk-1']) assert.equal(room.act(id, 'bow', { to }).reply[0].reason, 'target', to);
+  assert.deepEqual([monkIndex('monk7'), monkIndex('monk10'), monkIndex(null)], [7, -1, -1]);
 });
