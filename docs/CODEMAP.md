@@ -28,7 +28,8 @@ scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬�
 scripts/watchload.js 普通观礼的压测（#200）：很多人每 every 拿一次 /watch.json、拿候补租约照 next 续；只连本机或内网，共享画面里有 loadtest: true 才跑（可以打 Node，也可以打前面的 Nginx）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见；服务器每张地图一个（和它的 worker），发给"大家"的事件只发给同一张图的人（#414）
 server/aoi.js        名单放到另一个核（#122 第 2 步）：主线程的 Interest 说了算，worker（aoi-worker.js）上的副本照操作做、替主线程重算；结果带序号，过时的不用；worker 出错或卡住就改在主线程算
-server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
+server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）、后台设定（settings.json）、近 24 小时来访（visits.json）都用它
+server/visits.js     近 24 小时的来访（#645）：几位访客、每次在线时间的中位数、从什么时候算起；只存时间和还原不了 token 的代号，满 24 小时删；快照和 /watch.json 的 day
 shared/settings.js   后台设定表（#20）：每个设定一行（名字、类型、默认值、范围、说明），检查函数，套用到动作表；纯函数
 shared/perf.js       后台设定的实测性能影响（#171）：每个设定量过的对照（人数场景、版本、报告），等级照数字算（< 10% / 10–30% / > 30%、噪声、实验无效）；后台页画 1–3 格，没有的显示"未测"
 server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）：照设定表生成表单；能马上生效的存了就生效，要重启的请服务重启；负载面板、改动记录（#139）

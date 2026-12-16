@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { WebSocket } from 'ws';
+import { createVisits, DAY_MS } from '../server/visits.js';
+import { start } from '../server/main.js';
+import { PROTOCOL } from '../shared/rules.js';
+import { decode } from '../shared/wire.js';
+
+const MIN = 60_000, T0 = Date.UTC(2026, 11, 16);
+function setup(opts = {}) {
+  const clock = { t: T0 }, here = new Set();
+  const v = createVisits({ now: () => clock.t, ...opts });
+  return { clock, here, v,
+    come(tok) { here.add(tok); v.enter(tok); },
+    drop(tok) { v.left(tok); },                          // 断线，还在宽限期
+    gone(tok) { v.left(tok); here.delete(tok); v.sweep((x) => here.has(x)); },
+    go(ms) { clock.t += ms; v.sweep((x) => here.has(x)); } };
+}
+
+test('#645 来访：几位、中位在线时间；还在寺里的算到此刻', () => {
+  const s = setup();
+  assert.deepEqual(s.v.stats(), { n: 0, med: null, since: T0 }, '还没有人来过：中位数是 null，不写 0');
+  s.come('a'); s.go(10 * MIN); s.gone('a');             // a 10 分钟
+  s.come('b'); s.come('c'); s.go(20 * MIN); s.gone('b'); // b 20 分钟
+  s.go(10 * MIN);                                        // c 还在，30 分钟
+  assert.deepEqual(s.v.stats(), { n: 3, med: 20 * MIN, since: T0 });
+});
+
+test('#645 断线后宽限期内回来是同一次；没回来的话，宽限期不算进在线时间；同一个分页再来算同一位、另一次', () => {
+  const s = setup();
+  s.come('a'); s.go(5 * MIN); s.drop('a'); s.go(30_000); s.come('a'); s.go(30_000 + 4 * MIN);
+  assert.deepEqual(s.v.stats(), { n: 1, med: 10 * MIN, since: T0 }, '同一次，10 分钟');
+  s.drop('a'); s.go(MIN); s.here.delete('a'); s.go(1000); // 宽限期过了
+  s.come('a'); s.go(20 * MIN);
+  const r = s.v.stats();
+  assert.equal(r.n, 1, '还是一位');
+  assert.equal(r.med, 15 * MIN, '两次：10 分钟（不含断线的那一分钟）和 20 分钟');
+});
+
+test('#645 满 24 小时的删掉；还在寺里的不删；since 最多退到 24 小时前', () => {
+  const s = setup();
+  s.come('long'); s.come('a'); s.go(MIN); s.gone('a');
+  s.go(DAY_MS - 2 * MIN); assert.equal(s.v.stats().n, 2);
+  s.go(3 * MIN);
+  const r = s.v.stats();
+  assert.equal(r.n, 1, 'a 离开满 24 小时，不算了；long 还在');
+  assert.equal(r.since, s.clock.t - DAY_MS);
+});
+
+test('#645 存档：重启后接得上；重启时还在的人回来算同一次，没回来的算到存档那一刻；档里没有 token', () => {
+  const s = setup();
+  s.come('token-aaaa'); s.come('token-bbbb'); s.go(10 * MIN);
+  const text = JSON.stringify(s.v);
+  assert.ok(!text.includes('token-'), '存档里没有 token');
+  const clock = { t: s.clock.t + 10_000 };
+  const v = createVisits({ now: () => clock.t, saved: JSON.parse(text), tokens: ['token-aaaa', 'token-bbbb'] });
+  v.enter('token-aaaa');
+  clock.t += MIN; v.sweep((x) => x === 'token-aaaa');   // bbbb 没回来
+  clock.t += 8 * MIN + 50_000;                          // aaaa 一共 20 分钟
+  assert.deepEqual(v.stats(), { n: 2, med: 15 * MIN, since: T0 });
+});
+
+test('#645 档案坏了或不认得：从现在重新算，不编数字', () => {
+  for (const saved of [null, {}, { v: 9 }, { v: 1, salt: 'x', since: T0 + DAY_MS }, { v: 1, salt: 'x', since: T0, done: [['k', 5, 1], 'bad', ['k', 1, T0 + DAY_MS]], open: [null] }]) {
+    assert.deepEqual(createVisits({ now: () => T0, saved }).stats(), { n: 0, med: null, since: T0 });
+  }
+});
+
+test('#645 来访太多：丢最旧的，since 往后移，如实说从什么时候算起', () => {
+  const s = setup({ max: 10 });
+  for (let i = 0; i < 12; i++) { s.come('t' + i); s.go(MIN); s.gone('t' + i); }
+  s.go(MIN);
+  const r = s.v.stats();
+  assert.equal(r.n, 10); assert.equal(r.since, T0 + 2 * MIN);
+});
+
+test('#645 服务器：快照和 /watch.json 带 day；观礼的人不算；重启后人数还在', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-visits-'));
+  const boot = async () => { const a = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir }); await new Promise((r) => a.server.once('listening', r)); return a; };
+  const snap = (port, token, extra = {}) => new Promise((res, rej) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const timer = setTimeout(() => rej(new Error('等不到快照')), 5000);
+    ws.on('error', rej);
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token, ...extra })));
+    ws.on('message', (d, bin) => { for (const m of decode(d, bin)) if (m.t === 'snapshot') { clearTimeout(timer); res({ ws, m }); } });
+  });
+  let app;
+  try {
+    app = await boot();
+    const before = Date.now();
+    const a = await snap(app.server.address().port, 'visitorAAAAAAAAAAAAAAAAA');
+    assert.equal(a.m.day.n, 1, '自己也算进去');
+    assert.ok(a.m.day.med >= 0 && a.m.day.med < 5000); assert.ok(a.m.day.since <= before);
+    const w = await snap(app.server.address().port, 'watcherAAAAAAAAAAAAAAAAA', { watch: true });
+    assert.equal(w.m.watch, true); assert.equal(w.m.day.n, 1, '观礼的人不算');
+    const j = await (await fetch(`http://127.0.0.1:${app.server.address().port}/watch.json`)).json();
+    assert.equal(j.day.n, 1); assert.deepEqual(Object.keys(j.day).sort(), ['med', 'n', 'since'], '只有合计，没有个人的东西');
+    a.ws.close(); w.ws.close();
+    await app.stop(); app = await boot();
+    const b = await snap(app.server.address().port, 'visitorBBBBBBBBBBBBBBBBB');
+    assert.equal(b.m.day.n, 2, '重启前的那一位还在'); assert.equal(b.m.day.since, a.m.day.since);
+    b.ws.close();
+  } finally { await app?.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+});
