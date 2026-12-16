@@ -33,6 +33,8 @@ test('监看：待办档「等：」行点名的 PR 也报合并、关闭和评�
   assert.match(t, /\$waited = WaitedPrs \(ReadLines \$PendingFile\) \$repo/);
   assert.match(t, /if \(-not \$own -and -not \$waited\.ContainsKey\(\[string\]\$pr\.number\)\) \{ continue \}/);
   assert.match(t, /if \(-not \$own\) \{ continue \}/, '在等的别人的 PR 不报 CI 失败');
+  // #659：没在等的 PR 合并了不报，也不记进 seen（之后才写「等：」的照样报）
+  assert.match(t, /if \(\$pr\.state -eq 'MERGED' -and -not \$waited\.ContainsKey\(\[string\]\$pr\.number\)\) \{ continue \}\n\s*if \(\$pr\.state -ne 'OPEN'\) \{ & \$add/);
   assert.match(t, /\(\$mine\.ContainsKey\(\$num\) -or \$waited\.ContainsKey\(\$num\)\)/, '只有行内评论的评审：在等的 PR 也要报（#565 Codex）');
 });
 
