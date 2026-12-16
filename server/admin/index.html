@@ -51,11 +51,38 @@
   #ops table { table-layout: auto; font-size: 13px; min-width: 560px; }
   #ops td, #ops th { padding: 3px 6px; white-space: nowrap; }
   #ops .cpubar { display: inline-block; height: 8px; background: #2e7dd7; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  #visits .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+  #visits .tile { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  #visits .tile b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  #visits .tile span { font-size: 12px; color: var(--muted); }
+  #visits .pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0 8px; }
+  #visits .pick button[aria-pressed="true"] { border: 2px solid #2e7dd7; font-weight: 600; }
+  #visits select { font: inherit; padding: 4px; }
+  #visits figure { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  #visits figcaption { font-weight: 600; }
+  #visits .read { font-size: 13px; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+  #visits svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+  #visits svg text { font-size: 12px; fill: var(--muted); }
+  #visits .gridline { stroke: var(--line); } #visits .cursor { stroke: var(--muted); stroke-dasharray: 3 3; }
+  #visits .s0 { stroke: #2e7dd7; } #visits .s1 { stroke: #d9822b; }
+  #visits polyline { fill: none; stroke-width: 2; } #visits circle.s0 { fill: #2e7dd7; } #visits circle.s1 { fill: #d9822b; }
+  #visits .shares { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  #visits .share { display: grid; grid-template-columns: 8.5em 1fr auto; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; }
+  #visits .share i { height: 10px; background: #2e7dd7; border-radius: 2px; display: block; min-width: 1px; }
 </style>
 </head>
 <body>
 <h1>静山寺 · 后台设定</h1>
 <p class="lead">只在服务器本机打开（SSH 通道）。改了按"保存"：照规则检查，存进数据目录。标<span class="tag live">马上生效</span>的存了就生效、不用重启；有一项标<span class="tag">要重启</span>的，服务会重启（访客自动重连）。</p>
+<section id="visits"><h2>来访统计（每分钟刷新）</h2>
+  <p class="note" id="vNote">载入中…</p>
+  <div class="tiles" id="vTiles"></div>
+  <div class="pick" id="vPick"></div>
+  <div id="vCharts"></div>
+  <div class="pick"><label>国家、浏览器、设备看哪一段：<select id="vDay"></select></label></div>
+  <div class="shares" id="vShares"></div>
+  <p class="note" id="vShareNote"></p>
+</section>
 <section id="load"><h2>负载（每 5 秒刷新；折线图是最近 10 分钟，每 10 秒一点；虚线是改设定的时刻）</h2>
   <div class="tiles" id="tiles">载入中…</div>
   <div class="charts" id="charts"></div>
@@ -74,5 +101,6 @@
 <div id="groups">载入中…</div>
 <div class="bar"><button id="save">保存</button><span id="msg"></span></div>
 <script src="admin.js"></script>
+<script src="visits.js"></script>
 </body>
 </html>

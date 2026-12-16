@@ -12,7 +12,8 @@ export const MAX_DONE = 20_000;   // 最多留几次已经结束的来访；再�
 const PRUNE_MS = 60_000;          // 隔多久清一次过期的
 const MED_MS = 10_000;            // 中位数隔多久重算一次（要排序；千人同时入寺时不能每人算一次）
 
-export function createVisits({ now = Date.now, saved = null, tokens = [], max = MAX_DONE } = {}) {
+// log：后台的来访统计（visit-stats.js），进、出、结束各告诉它一声
+export function createVisits({ now = Date.now, saved = null, tokens = [], max = MAX_DONE, log = null } = {}) {
   const t0 = now(), ok = saved?.v === 1 && typeof saved.salt === 'string' && Number.isFinite(saved.since) && saved.since <= t0;
   const salt = ok ? saved.salt : randomBytes(16).toString('base64url');
   let since = ok ? saved.since : t0;
@@ -32,7 +33,7 @@ export function createVisits({ now = Date.now, saved = null, tokens = [], max = 
     for (const r of saved.open || []) {
       if (!valid(r)) continue;
       inc(r[0]);
-      if (here.has(r[0])) open.set(here.get(r[0]), { k: r[0], s: r[1], e: r[2] }); else done.push([r[0], r[1], r[2]]);
+      if (here.has(r[0])) open.set(here.get(r[0]), { k: r[0], s: r[1], e: r[2] }); else { done.push([r[0], r[1], r[2]]); log?.end(r[1], r[2]); }
     }
     prune(t0);
   }
@@ -50,18 +51,18 @@ export function createVisits({ now = Date.now, saved = null, tokens = [], max = 
   }
 
   return {
-    // 普通访客入寺，或断线后回来
-    enter(token) {
-      const v = open.get(token);
-      if (v) { v.e = null; dirty = true; return; }
-      const k = keyOf(token);
-      open.set(token, { k, s: now(), e: null }); inc(k); dirty = true;
+    // 普通访客入寺，或断线后回来；info（国家、浏览器、设备）只转给 log，这里不存
+    enter(token, info) {
+      const v = open.get(token), k = v ? v.k : keyOf(token);
+      if (v) v.e = null; else { open.set(token, { k, s: now(), e: null }); inc(k); }
+      dirty = true; log?.on(k, info);
     },
     // 断线、或被请出去：先记下时刻，人真的离寺了（sweep）才算这次来访结束
-    left(token) { const v = open.get(token); if (v && v.e === null) { v.e = now(); dirty = true; } },
+    left(token) { const v = open.get(token); if (v && v.e === null) { v.e = now(); dirty = true; log?.off(v.k); } },
     // 每秒一次：has(token) 是人还在不在寺里（含宽限期）
     sweep(has) {
-      for (const [token, v] of open) if (v.e !== null && !has(token)) { open.delete(token); done.push([v.k, v.s, v.e]); dirty = true; }
+      for (const [token, v] of open) if (v.e !== null && !has(token)) { open.delete(token); done.push([v.k, v.s, v.e]); dirty = true; log?.end(v.s, v.e); }
+      log?.tick();
       const t = now();
       if (t - prunedAt >= PRUNE_MS || done.length > max * 1.1) prune(t);
     },
@@ -77,6 +78,8 @@ export function createVisits({ now = Date.now, saved = null, tokens = [], max = 
       }
       return { n: seen.size, med, since: Math.max(since, t - DAY_MS) };
     },
+    // 此刻在线的人里待得最久的多久（后台页；没人是 null）
+    longest() { let s = Infinity; for (const v of open.values()) if (v.e === null && v.s < s) s = v.s; return s === Infinity ? null : now() - s; },
     get dirty() { return dirty || open.size > 0; }, // 有人在寺里也要存：突然断电时才知道他至少待到什么时候
     // 存档：还在线的人写此刻；突然断电时，重启后照最后一次存的时刻算离开
     toJSON() { const t = now(); dirty = false; return { v: 1, salt, since, done, open: [...open.values()].map((v) => [v.k, v.s, v.e ?? t]) }; },

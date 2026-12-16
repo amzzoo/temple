@@ -17,6 +17,9 @@ import { createLectureMedia } from './lecture-media.js';
 import { createBadges } from './badges.js';
 import { createStore } from './store.js';
 import { createVisits } from './visits.js';
+import { createVisitStats } from './visit-stats.js';
+import { loadGeo } from './geo.js';
+import { parseUa } from './ua.js';
 import { Worker } from 'node:worker_threads';
 import { Interest } from './interest.js';
 import { createAoi } from './aoi.js';
@@ -211,8 +214,14 @@ export function start(opts = {}) {
   const save = () => store.saveSoon(persist);
   // 近 24 小时的来访（#645）：单独一个档，有变化或有人在寺里才每分钟存一次（不跟着 state.json 每 2 秒存，来访多时那份会很大）；关机时同步存
   const visitStore = createStore(DATA_DIR, 'visits.json', { delayMs: 0 });
-  const visits = createVisits({ saved: visitStore.load(), tokens: room.byToken.keys() });
-  const visitTimer = setInterval(() => { if (visits.dirty) visitStore.saveSoon(() => visits.toJSON()); }, 60_000);
+  // 后台的来访统计（#645）：每小时、每天的合计，另一个档；国家从本机的对照表查，IP 和 User-Agent 用完就丢
+  const vstatStore = createStore(DATA_DIR, 'visit-stats.json', { delayMs: 0 });
+  const vstats = createVisitStats({ saved: vstatStore.load() }), geo = loadGeo();
+  const visits = createVisits({ saved: visitStore.load(), tokens: room.byToken.keys(), log: vstats });
+  const visitTimer = setInterval(() => {
+    if (visits.dirty) visitStore.saveSoon(() => visits.toJSON());
+    if (vstats.dirty) vstatStore.saveSoon(() => vstats.toJSON());
+  }, 60_000);
 
   const server = http.createServer((req, res) => {
     try {
@@ -742,7 +751,7 @@ export function start(opts = {}) {
     const remote = req.socket.remoteAddress;
     const xf = req.headers['x-forwarded-for'];
     const ip = ipKey(trusted(remote, LOADTEST) && xf ? String(xf).split(',')[0].trim() : remote);
-    const c = { ws, ip, person: null, alive: true, bucket: { tokens: MSG_BURST, at: Date.now() }, counted: false };
+    const c = { ws, ip, ua: req.headers['user-agent'], person: null, alive: true, bucket: { tokens: MSG_BURST, at: Date.now() }, counted: false };
     all.add(c);
     ws.on('error', () => {});
     ws.on('pong', () => { c.alive = true; });
@@ -831,7 +840,7 @@ export function start(opts = {}) {
     // 观礼的人按了"入寺"、排队时最后的空位没了（例如座位改小）：回到观礼、候补原来的位置，如实说满了，不断线（#156；docs/PROTOCOL.md 观礼：还是满的留在观礼）
     if (r.error === 'full' && c.fromWatch) { wl.back(c.wkey, Date.now(), false); c.fromWatch = false; save(); startWatching(c); metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); }
     if (r.error) return bye(c, r.error); // 计数在 bye 里（bye.full、bye.hello）
-    if (!r.person.tg) visits.enter(token); // 近 24 小时的来访（#645）：只数普通访客
+    if (!r.person.tg) visits.enter(token, { cc: geo.country(c.ip), ...parseUa(c.ua) }); // 来访（#645）：只数普通访客
     if (tag && !r.resumed) { badges.take(c.badge); metrics.count(tag === 1 ? 'badge.test' : 'badge.maint'); }
     c.badge = null;
     // 提交点（#315 7289532623 第 2 节）：room.join 成功的这一刻、同一段同步的程序里消掉票（票消掉 ⇔ 人在 Room 里，I4），
@@ -985,7 +994,7 @@ export function start(opts = {}) {
     if (stopping) return; stopping = true;
     clearInterval(tick); clearInterval(visitTimer); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); for (const m of maps.values()) m.aoi.stop();
     try { store.saveNow(persist()); } catch (e) { console.error('[store]', e.message); }
-    try { visitStore.saveNow(visits.toJSON()); } catch (e) { console.error('[store]', e.message); }
+    try { visitStore.saveNow(visits.toJSON()); vstatStore.saveNow(vstats.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     try { metrics.roll(); opstats?.stopSync(); } catch (e) { console.error('[opstats]', e.message); } // 不满一分钟的也写（partial），含刚才的 bye.restart
     server.close();
@@ -1124,6 +1133,7 @@ export function start(opts = {}) {
     current: () => ({ values: cfg, source: R.source, saved: R.saved, base: R.base, problems: R.eff.problems, chants: lectureMedia.chants, edge: { wsPerIp: int(env.WS_PER_IP, 0) || null, wsRate: int(env.WS_REQ_RATE, 0) || null, wsBurst: int(env.WS_REQ_BURST, 0) || null } }),
     apply: applySettings,
     opstats: opsSummary,
+    visits: () => ({ ...vstats.view(), longest: visits.longest(), geoDate: geo.date }),
     badges, publicOrigin: ORIGINS[0] || null, // 签发测试 / 维护标识（#579）：维护链接照对外的网址
     load: () => ({ now: { ...loadNow(), sysCpu: loadHist.at(-1)?.sysCpu ?? null, seats, windowSec: metrics.windowMs / 1000 }, history: loadHist, log: changeLog(), opstats: opstats.status(metrics.windowMs) }),
     onSaved: () => opts.onSettingsSaved?.(),
