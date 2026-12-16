@@ -373,7 +373,9 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       if (-not $rv.body -and $rv.state -eq 'COMMENTED') { continue }   # 只是行内评论的外壳，行内评论另外报告
       & $add "review:$($rv.id)" 'review' $rv.url "PR #$($pr.number) $($rv.state) $($rv.body)"
     }
-    # 1. Claude Code 的 PR 被合并或关闭（合并后要接着做下一个、迁移叠在上面的 PR）
+    # 1. 没合就关掉的报；合并的只报待办档「等：」行点名的：第一级 PR 是作者自己合的，没在等就没有事可做，
+    #    两个窗口的标题又都是【Claude Code】开头，原来合一个就白叫醒两个窗口（#659）。没报的不记进 seen：之后才写「等：」的照样报，不会漏
+    if ($pr.state -eq 'MERGED' -and -not $waited.ContainsKey([string]$pr.number)) { continue }
     if ($pr.state -ne 'OPEN') { & $add "state:$($pr.number):$($pr.state)" ($pr.state.ToLower()) $pr.url "PR #$($pr.number) $($pr.title)"; continue }
     if (-not $own) { continue }   # 只是在等的 PR：CI 失败归作者管，不报
     # 1. Claude Code 的 PR：CI 失败（只看还开着的）
