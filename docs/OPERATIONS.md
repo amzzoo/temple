@@ -40,7 +40,9 @@ devbox 是几个 Claude 窗口共用的。2026-12-04 一次 headless Chrome 开�
 
 ## 国内打不开网站：先分清挡的是什么（#654）
 
-2026-12-16 查清：江苏移动上被挡的是 `jingshan.org` 这个网址，不是机房地区，也不是 IP；搬机器、换 IP 没有用。是不是全国都这样还没量。再有人说国内打不开，请他关掉 VPN / 代理，照顺序看：
+2026-12-16 查清：维护者的江苏移动网络上，`jingshan.org` 这个网址被切断，不是机房地区，也不是 IP；搬机器、换 IP 没有用。**不是全国都这样**：同一天国内 32 个测试点（8 个是中国移动的）全部打得开首页；江苏移动的家用网络没有测试点，没测到；进寺的 `/ws` 也没测。
+
+再有人说国内打不开，先从国内测试点看一次范围（见本节最后），再请他**整个退出** VPN / 代理（Clash 切成「直连」不算：TUN 模式下连线还是先经过它，它会替对方说「接通了」），照顺序看：
 
 1. **地区**：打开 http://ec2-reachability.amazonaws.com/ ，看 Singapore 那一块是不是绿的。
 2. **IP**：打开 `http://<网站机 IP>/`。出现证书警告 = IP 连得到。用 IP 进得了页面、连不进寺是正常的（`ALLOWED_ORIGINS` 只认网址）。
@@ -56,7 +58,9 @@ sudo tcpdump -tttt -nvr /var/tmp/cn.pcap      # 看完：sudo systemctl stop cn-
 
 - 浏览器的第一句（ClientHello）之后不到 1 毫秒来一个 RST，它的 TTL 每次都不一样、和浏览器自己的包对不上，我们也没有发过 RST = 中间有人照网址切断。
 - 连 SYN 都没有 = 没连到这台机器：DNS 给了错的 IP，或 IP 被挡（第 2 步能分清）。
-- 从外面的测试网站连 jingshan.org 会把网址交给第三方，先问维护者；只连亚马逊公开的测试 IP 不用问。
+- 对方贴来的 `nc -vz` 结果，先确认没有代理在替答，不然 `succeeded` 不算数：`route -n get <IP> | grep interface` 是 `utun` 加数字 = 还在经过 VPN；`nc -vz -G 5 192.0.2.1 9999`（写说明专用的地址，没有这台机器）也 `succeeded` = 有东西在替答。再从 devbox 连同样的端口对照（2026-12-16：没开的 111、1111 在他那边全是 `succeeded`，差点当成证据）。
+- 看范围：https://globalping.io 免费、不用登录，选 HTTP、HTTPS、地点 China。用程序就 POST `https://api.globalping.io/v1/measurements`；第二次把 `locations` 写成上一次的测量编号，就是同一批测试点，拿来对照只用 IP 和别的网站。每个 IP 每小时 250 次（`/v1/limits` 看还剩多少），用完等它恢复。
+- 从外面的测试网站连 jingshan.org 会把网址交给第三方：globalping 维护者 2026-12-16 准过（#654），换别的网站先问；只连亚马逊公开的测试 IP 不用问。
 
 ## 部署
 
