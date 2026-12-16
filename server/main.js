@@ -707,7 +707,7 @@ export function start(opts = {}) {
       const to = new Set(interest.audience(who)); to.add(who);
       if (ev.a === 'state') { outerState.set(who, { rec, kind }); const p = room.people.get(who); const w = p && watchList.get(who); if (w) { w.s = stateSig(p); toWatchers(rec, kind); } } // 静坐、暂离：观礼的人马上知道，名单外两层在这个发送周期一起发（#137、#116、#321）
       if (ev.a === 'move' && outerTimers.length) { outerMoved[1].add(who); outerMoved[2].add(who); }                             // 名单外两层：照各自的时间表发最新的目的地
-      if (ev.a === 'bow' && ev.to) { // 被鞠躬的人一定要看得到是谁
+      if (ev.a === 'bow' && ev.to && room.people.has(ev.to)) { // 被鞠躬的人一定要看得到是谁；对象是寺里的僧人（monk0…）就没有这一步，只发给看得到鞠躬的人的访客
         const was = interest.layerOf(ev.to, ev.by);
         if (interest.force(ev.to, ev.by, Date.now() + BOW_PIN_MS)) { const p = room.people.get(ev.by); if (p) sendTo(ev.to, joinRec(p), 'join'); }
         else if (was > 0 && interest.layerOf(ev.to, ev.by) === 0) sendTier(ev.to, ev.by, 0); // 原来在远处：搬到近处

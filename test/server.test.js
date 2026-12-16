@@ -1197,3 +1197,28 @@ test('#367 搬砖：砖堆抱一块、工地放下，山门那边的人也收到
   assert.equal(r.status, 200); assert.match(await r.text(), /export class Bricks/);
   a.ws.close(); far.ws.close();
 });
+
+test('temple-front#146 向寺里的僧人鞠躬：鞠躬的人和看得到鞠躬的人的访客都收到，人数不变；/shared/monks.js 浏览器拿得到', async () => {
+  const { monksAt, MONKS } = await import('../shared/monks.js');
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: tmp('js-monk-'), INTEREST_MS: '50' });
+  await new Promise((r) => s.server.once('listening', r));
+  const saved = port, both = [];
+  port = s.server.address().port;
+  try {
+    const a = client(), b = client(); both.push(a, b);
+    const [sa, sb] = await Promise.all([a, b].map((x) => x.next((m) => m.t === 'snapshot')));
+    // 房间的时钟往后拨到僧人停在林荫道上的时候（往后拨不超过一轮）
+    const real = Date.now(); let t = real; while (!monksAt(WORLD, t)[0].free) t += 1000;
+    s.room.now = () => Date.now() - real + t;
+    const m = monksAt(WORLD, t)[0];
+    for (const [i, id] of [sa.you, sb.you].entries()) { const p = s.room.people.get(id); p.x = p.dx = m.x + 2 + i; p.z = p.dz = m.z; }
+    a.send({ t: 'do', a: 'bow', to: 'monk0' });
+    for (const x of [a, b]) { const ev = await x.next((q) => q.t === 'ev' && q.a === 'bow'); assert.equal(ev.by, sa.you); assert.equal(ev.to, 'monk0'); assert.equal(ev.back, false); }
+    assert.equal(s.room.people.size, 2);
+    s.room.now = () => t + MONKS.pauseMs; // 走了
+    b.send({ t: 'do', a: 'bow', to: 'monk0' });
+    assert.equal((await b.next((q) => q.t === 'no' && q.a === 'bow')).reason, 'monk');
+    const r = await fetch(`http://127.0.0.1:${port}/shared/monks.js`);
+    assert.equal(r.status, 200); assert.match(await r.text(), /export function monksAt/);
+  } finally { for (const x of both) x.ws.close(); await s.stop(); port = saved; }
+});
