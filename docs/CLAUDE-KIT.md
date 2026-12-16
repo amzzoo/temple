@@ -17,7 +17,7 @@ node scripts/kit/export.mjs <别的项目的文件夹>   # 按原来的目录结
 | 待办驱动的叫醒 hook | `scripts/wake/*.mjs`（`install.mjs` 装进 `~/.claude/settings.json`） | **在用**：stop-guard（还有能做的就不让这一轮停）、idle-rewake（闲满 N 分钟、额度恢复后叫醒） |
 | 自动清上下文 | `scripts/wake/auto-clear.mjs`、`boot.mjs`（`claude stop` + `claude --resume <原 session id> --bg "/clear"`） | **停用**（#547）：`--clear` 只能关、不能开；自动清只留 Mod 调度一套（`scripts/sched/`，照缓存定：15 万以上、待办有事、上一轮收尾就先清再交；25 万以上待办没事闲满 60 秒清；其余 6 万以上收尾了、闲满 50 分钟才清；不看交接档；清空后有能做的事才交开机提示） |
 | Mod 调度 | `scripts/sched/`（`claude --bg --plugin-dir scripts/sched/mod …` 载入，不改 settings；`scripts/sched/install.mjs` 登记，和 hook 互斥） | **第 1 阶段**（#444 7358748435）：5 秒看一次待办、忙闲、额度和上下文，只在该叫的时候交一次提示；上下文过门槛时自己清。决定函数 `decide.mjs` 附测试。分阶段替换 hook，见 `scripts/sched/README.md` |
-| 任务收集器 | `scripts/watch-github.ps1`（GitHub 点名 → 待办档）、`scripts/sched/collector.ps1`（不依赖会话，每 10 秒跑一次，失败或额度用完就退避） | 监看**在用**；收集器实验通过。点名规则（`$FrontNames`、`$ServerNames`、收件人 ID）是静山寺的，搬过去要改 |
+| 任务收集器 | `scripts/watch-github.ps1`（GitHub 点名 → 待办档）、`scripts/sched/collector.ps1`（不依赖会话，每 10 秒跑一次，失败或额度用完就退避） | 监看**在用**；收集器实验通过。点名规则（`$FrontNames`、`$ServerNames`、收件人 ID，以及没有标头的照仓库投的 `$FrontBare`、`$ServerBare`）是静山寺的，搬过去要改 |
 | 备用闹钟 | `scripts/watch-guard.ps1`（每分钟看一次、不用额度；监看停了，或会话闲着而待办有能做的事，满 K × 30 分钟就结束，结束就叫醒会话；K = 1…12 各开一个） | 前端窗口**在用**（#541：只剩「等：」时不响）；用法写在档头 |
 | 量额度花在哪 | `scripts/quota/`（`dump.mjs` → `fit.mjs` → `report.mjs`、`carry.mjs`；只读本机的会话记录和 Mod 日志，结果留在本机） | **在用**（#546）：按会话、模型、上下文大小、这一轮是什么引起的分；用 Mod 日志里的真实周额度百分比量每种模型的倍数（2026-12-08：Fable 约是 Opus 的 5 倍，估）。量法、局限、上次的结论见 `scripts/quota/README.md` |
 | 测试 | `test/wake.test.js`、`test/sched.test.js`、`test/quiet.test.js`、`test/quota.test.js`、`test/kit-export.test.js` | 跟着导出 |

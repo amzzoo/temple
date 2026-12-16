@@ -35,3 +35,12 @@ test('监看：待办档「等：」行点名的 PR 也报合并、关闭和评�
   assert.match(t, /if \(-not \$own\) \{ continue \}/, '在等的别人的 PR 不报 CI 失败');
   assert.match(t, /\(\$mine\.ContainsKey\(\$num\) -or \$waited\.ContainsKey\(\$num\)\)/, '只有行内评论的评审：在等的 PR 也要报（#565 Codex）');
 });
+
+// front#143：维护者开的 Issue、写的留言没有标头，也没放进 Milestone，没有一个窗口被叫到（规则在 -SelfTest 里测，这里挡住检查那一圈没接上）
+test('监看：新 Issue 会查点名；没有标头、仓库主人写的 Issue、留言、行内评论也报', async () => {
+  const fs = await import('node:fs');
+  const t = fs.readFileSync(path.join(root, 'scripts', 'watch-github.ps1'), 'utf8');
+  assert.match(t, /fresh: issues\(states: OPEN, first: 50, orderBy: \{ field: CREATED_AT, direction: DESC \}\) \{ nodes \{ number title url body createdAt author \{ login \} \} \}/);
+  assert.match(t, /if \(IssueToMe \$repo \$i\.title \$i\.body \(\$i\.author\.login -eq \$Owner\)\) \{ & \$add "ms:\$\(\$i\.number\)"/, '键和 Milestone 那段相同，同一个 Issue 只报一次');
+  assert.strictEqual((t.match(/\(IsToMe \$cm\.body\) -or \(\$cm\.user\.login -eq \$Owner -and \(IsBareToMe \$repo \$cm\.body\)\)/g) || []).length, 2, '留言和行内评论都认没有标头的');
+});
