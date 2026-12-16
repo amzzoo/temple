@@ -63,5 +63,13 @@ test('动作表：换上改过的数字，不改原来的规则表；只把画�
   assert.equal(ACTIONS.bow.cooldown, 4000, '原来的规则表不变');
   const b = browserCfg(v);
   assert.equal(b['bow.cooldown'], 9000); assert.equal(b['bow.reach'], 6); assert.equal(b.seats, SEATS);
+  assert.equal(b['night.minutes'], 5); // 夜晚几分钟过完（temple-front#146）：画面要用，马上生效
   assert.equal('lamp.slots' in b, false); assert.equal('maxPerIp' in b, false);
+});
+
+test('夜晚几分钟过完：0（不缩短）和小数都可以，负数挡下来；马上生效、不用重启（temple-front#146）', () => {
+  const s = settingOf('night.minutes');
+  assert.ok(s.live && s.browser);
+  for (const v of [0, 2.5, 60]) assert.equal(validate({ 'night.minutes': v }).values['night.minutes'], v);
+  assert.ok(validate({ 'night.minutes': -1 }).errors['night.minutes']);
 });
