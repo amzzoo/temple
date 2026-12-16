@@ -1,6 +1,6 @@
 {
   "protocol": 42,
-  "why": "PROTOCOL 42",
+  "why": "PROTOCOL 42：加寺里僧人的行程表 shared/monks.js，大殿留 8 个坐垫给他们，访客坐下回 no:monk（temple-front#146）",
   "files": {
     "shared/rules.js": "393659485319f92c4c2b216ed454e01b2050dc9a2518990fef2ff1078b565b89",
     "shared/room.js": "081582944f6053a75be670c00daf1925d463731ee8ac89a2418ca5734c9de3ae",
