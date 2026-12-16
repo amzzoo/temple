@@ -20,7 +20,8 @@ export const MONKS = Object.freeze({
   bowBackMs: 1200,    // 有人鞠躬以后过多久回礼（鞠躬本身 1.9 秒）
   bowMs: 1900,        // 回礼这一躬多长，和访客的鞠躬一样
   sitMs: 180_000,     // 经行回来，大家一起坐多久，外侧 4 位才起身做事
-  sweepMs: 30_000,    // 扫地：每一处停多久（共 3 处）
+  sweepMs: 45_000,    // 扫地：每一处停多久（共 3 处）
+  sweepLagMs: 25_000, // 西边扫地的比东边晚多久起身：不同时走开，找得到人回礼的时间长一点
   errandMs: 60_000,   // 送东西：在讲堂门口停多久
   cycleMs: 900_000,   // 一轮多久：其余时间都在打坐
 });
@@ -78,15 +79,15 @@ function loopPath(world) {
 // 做事的那一趟：第 4、5 位扫地，第 6、7 位送东西到自己那一边的讲堂；别的人、没有讲堂的小寺院是 null（继续坐着）。
 // 左右各走各的一边，不穿过中轴；送东西的贴着大殿前面走，避开灯台和林荫树。{ job, up, end, down, legs: [{ path, d, from, to, stop, yaw, next }…] }：时刻是一轮里的毫秒；
 // 每一段 from–to 在走，to–stop 停着做事（最后一段不停）；d：这一段之前走了几米；yaw、next：停下时、走之前的朝向
-function workPlan(world, { seat, out }, i, up) {
+function workPlan(world, { seat, out }, i, start) {
   const side = Math.sign(seat.x), { door } = world.regions.hall, hall = world.regions[side < 0 ? 'lecture1' : 'lecture2'];
   const job = i === 4 || i === 5 ? 'sweep' : (i === 6 || i === 7) && hall ? 'carry' : null;
   if (!job) return null;
-  const exit = [...out, [side * 1.6, door.z + 1.5]];
+  const up = start + (i === 5 ? MONKS.sweepLagMs : 0), exit = [...out, [side * 1.6, door.z + 1.5]];
   const lane = [...exit, [side * 3, door.z + 4], [side * 3, door.z + 10], [side * LANE, door.z + 15]];
   const routes = job === 'sweep'
     ? [lane, [lane.at(-1), [side * LANE, door.z + 19]], [[side * LANE, door.z + 19], [side * LANE, door.z + 23]], [[side * LANE, door.z + 23], ...lane.slice().reverse()]]
-    : [[...exit, [side * 4, door.z + 3], [side * 22, door.z + 3], [side * 26, hall.door.z], [hall.door.x - side * 2, hall.door.z]]];
+    : [[...exit, [side * 4, door.z + 3], [side * 22, door.z + 3], [side * 26, hall.door.z], ...[[8, 5], [5.7, 4.9], [3.5, 3]].map(([x, z]) => [hall.door.x - side * x, hall.door.z + z])]]; // 停在门边，离门的中线 3 米、斜着面向门：不挡访客进门
   if (job === 'carry') routes.push(routes[0].slice().reverse());
   const stopMs = job === 'sweep' ? MONKS.sweepMs : MONKS.errandMs;
   let at = up + MONKS.standMs, d = 0;

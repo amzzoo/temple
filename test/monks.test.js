@@ -141,6 +141,11 @@ test('做事（第三步）：外侧 4 位出去，两位扫地、两位送东�
         if (m.job) { assert.ok(Math.sign(m.x) === Math.sign(monkCushions(w)[i].x), '各走各的一边'); jobs.set(i, m.job); }
         if (m.st !== 'sweep' && m.st !== 'errand') return;
         assert.equal(m.job, m.st === 'sweep' ? 'sweep' : 'carry');
+        if (m.st === 'errand') {
+          const { door } = w.regions[m.x < 0 ? 'lecture1' : 'lecture2'];
+          assert.ok(Math.abs(m.z - door.z) >= door.w / 2 + 0.4, `courts ${courts}：挡在讲堂门口`);
+          if (m.free) assert.ok(turn(m.yaw, Math.atan2(door.x - m.x, door.z - m.z)) < 0.2, '面向门');
+        }
         const k = `${i} ${m.x.toFixed(2)},${m.z.toFixed(2)}`; spots.set(k, (spots.get(k) || 0) + 0.5);
       });
     }
@@ -166,6 +171,11 @@ test('做事的僧人：停着扫地、停在讲堂门口时会回礼，回完�
       if (ok) assert.equal(r.events[0]?.to, monkId(i)); else assert.deepEqual(r, { events: [], reply: [{ t: 'no', a: 'bow', reason: 'monk' }] });
     }
   }
+});
+
+test('一轮里至少有三成的时间，找得到会回礼的僧人（窗口1 Fable，#641）', () => {
+  const k = times((a) => a.some((m) => m.free)).length / (MONKS.cycleMs / 100);
+  assert.ok(k >= 0.3, `只有 ${(k * 100).toFixed(1)}%`);
 });
 
 test('打坐、经行、起身、准备坐下的时候不回应（no:monk），哪怕就站在旁边；不认得的编号、竹林精舍、别的有对象的动作都是 target', () => {
