@@ -28,10 +28,11 @@ concurrency:
 
 jobs:
   test:
-    # #300：GitHub 主机的分钟数用完（私有仓库），test 在工作机上的自托管 runner 跑。仓库变量 CI_RUNNER = hosted 就回到 GitHub 主机。
+    # #623（维护者 2026-12-16）：test 在 GitHub 主机上跑，用每月的免费分钟；deploy、front-sync 照旧在自托管的 ghrunner（见下面的 CI_RUNNER）。
+    # 免费分钟用完时 job 会在一两秒内失败、没有 runner（#300 就是这样）：先确认 cc-test-1 在线，再把仓库变量 CI_TEST_RUNNER 设成 self，就回到自己的机器
     # #319 d（#144 7282230420 第 2 项）：test 会执行同步进来的 public/（公开仓库的程序），所以跑在另一个**没有任何 secret** 的帐户
-    # ghtest（runner cc-test-1，标签 temple-test）；deploy、front-sync 留在 ghrunner（temple-ci），只有它们拿得到部署钥匙和同步 token
-    runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64", "temple-test"]') }}
+    # ghtest（runner cc-test-1，标签 temple-test），或 GitHub 主机（每次全新的机器）；deploy、front-sync 留在 ghrunner（temple-ci），只有它们拿得到部署钥匙和同步 token
+    runs-on: ${{ vars.CI_TEST_RUNNER == 'self' && fromJSON('["self-hosted", "linux", "x64", "temple-test"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -39,7 +40,7 @@ jobs:
     steps:
       # #319 d：先确认这是隔开的帐户。读得到 ghrunner 的家目录（runner、部署时放钥匙的临时目录都在那里）就停，不执行任何测试的程序
       - name: 确认测试帐户和部署帐户隔开
-        if: vars.CI_RUNNER != 'hosted'
+        if: runner.environment == 'self-hosted'
         run: |
           echo "测试帐户：$(id -un)（uid $(id -u)）"
           [ "$(id -un)" != ghrunner ] || { echo "::error::测试跑在部署帐户 ghrunner 上"; exit 1; }
