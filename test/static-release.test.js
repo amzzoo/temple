@@ -346,7 +346,7 @@ http {
   }
 });
 
-test('试景预览的动作资料（temple-front#143）：只给三个确切的档名；没有这个文件夹也不出错', () => {
+test('扫地、上香的动作资料（temple-front#143）：只给三个确切的档名；没有这个文件夹也不出错', () => {
   const r = fs.mkdtempSync(path.join(os.tmpdir(), 'court-'));
   try {
     for (const d of ['public/models', 'public/textures', 'public/scene3d']) fs.mkdirSync(path.join(r, d), { recursive: true });

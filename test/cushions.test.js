@@ -36,7 +36,7 @@ test('布局：每个院落数都一样、坐标到公分、查得到；都走�
       const layout = cushionLayout(world);
       assert.equal(layout, cushionLayout(world), '同一份 world 只算一次');
       assert.equal(layout.length, 1 + courts);
-      assert.equal(layout.reduce((n, r) => n + r.points.length, 0), 144 + 20 * courts);
+      assert.equal(layout.reduce((n, r) => n + r.points.length, 0), 144 + 20 * courts + 30 * Math.min(courts, 2)); // 前两间讲堂 50 个（temple-front#143）
       const keys = new Set();
       for (const r of layout) for (const p of r.points) {
         assert.equal(Math.round(p.x * 100) / 100, p.x); assert.equal(Math.round(p.z * 100) / 100, p.z);

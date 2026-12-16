@@ -1,11 +1,11 @@
 {
-  "protocol": 40,
-  "why": "只加了默认关闭的 spacious 参数（temple-front#143 试景预览）：默认地图在 0–8 座院落下和改之前逐项相同，服务器不用它，旧页面照旧对得上",
+  "protocol": 41,
+  "why": "宽敞的地图成为默认（temple-front#143）：讲堂 1、2 加深、东西边界各外移 5 米、20 棵林荫树是障碍；消息格式没变",
   "files": {
-    "shared/rules.js": "b86e593033d732c566a1bd2a7ab678a57398c338c2f1f1a101390c9835cc07db",
+    "shared/rules.js": "10ab14e2615ef77f979e0986de454931f439aec021f7bdce0d834dcdb0c15445",
     "shared/room.js": "42804051a90cc05cd25ad814e343260de4a7df47b76ca90ee8808ad4cc3b326f",
     "shared/wire.js": "fbff88e5c1e09edb55262dcbc02f1445efbec3191fd8be08c1c12e3f27b13726",
-    "shared/world.js": "3dd39778b27097b50dff15467833e2a76aeaccf7e921ad6088b17268c4371f7b",
+    "shared/world.js": "d4f30634c97ca087fa23185481700d0df42ebeedd318a89f8dd2b2279fe8b020",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
     "shared/lectures.js": "2a2d7863ffcf8a00f86ebacac1478d664ea6bd838faeeacfc13ffa593e5619bf",
     "shared/cushions.js": "229b26bf228ab650095c1e96b9c097d4114978ed0bd67563d46ce2680006cbc8",
