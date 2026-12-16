@@ -44,3 +44,11 @@ test('监看：新 Issue 会查点名；没有标头、仓库主人写的 Issue�
   assert.match(t, /if \(IssueToMe \$repo \$i\.title \$i\.body \(\$i\.author\.login -eq \$Owner\)\) \{ & \$add "ms:\$\(\$i\.number\)"/, '键和 Milestone 那段相同，同一个 Issue 只报一次');
   assert.strictEqual((t.match(/\(IsToMe \$cm\.body\) -or \(\$cm\.user\.login -eq \$Owner -and \(IsBareToMe \$repo \$cm\.body\)\)/g) || []).length, 2, '留言和行内评论都认没有标头的');
 });
+
+// #652：没有事可做的留言不该叫醒：自己回评审的（规则在 -SelfTest 里测，这里挡住没接上）、Codex 额度用完的通知
+test('监看：自己写的、Codex 额度用完的通知都不报', async () => {
+  const fs = await import('node:fs');
+  const t = fs.readFileSync(path.join(root, 'scripts', 'watch-github.ps1'), 'utf8');
+  assert.strictEqual((t.match(/-not \(IsFromMe \$cm\.body\)/g) || []).length, 2, '留言和行内评论都跳过自己写的');
+  assert.match(t, /-like 'You have reached your Codex usage limits\*'\) \{ continue \}/);
+});

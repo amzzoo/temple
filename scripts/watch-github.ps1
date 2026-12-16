@@ -396,6 +396,8 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       $num = ($cm.issue_url -split '/')[-1]
       # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
       if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
+      # Codex 评审额度用完的通知：没有事可做，每开一个 PR 都会来一条（#652）
+      if ($cm.body -like 'You have reached your Codex usage limits*') { continue }
       # since 按修改时间筛：新仓库第一圈另外按建立时间挡掉以前的旧留言（改过字的旧留言也会被 since 带进来）
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
       if ((IsToMe $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body))) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
