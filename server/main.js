@@ -16,6 +16,7 @@ import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/r
 import { createLectureMedia } from './lecture-media.js';
 import { createBadges } from './badges.js';
 import { createStore } from './store.js';
+import { createVisits } from './visits.js';
 import { Worker } from 'node:worker_threads';
 import { Interest } from './interest.js';
 import { createAoi } from './aoi.js';
@@ -208,6 +209,10 @@ export function start(opts = {}) {
   const personIp = new Map();
   const all = new Set();     // 所有连接（含还没 hello 的）
   const save = () => store.saveSoon(persist);
+  // 近 24 小时的来访（#645）：单独一个档，有变化或有人在寺里才每分钟存一次（不跟着 state.json 每 2 秒存，来访多时那份会很大）；关机时同步存
+  const visitStore = createStore(DATA_DIR, 'visits.json', { delayMs: 0 });
+  const visits = createVisits({ saved: visitStore.load(), tokens: room.byToken.keys() });
+  const visitTimer = setInterval(() => { if (visits.dirty) visitStore.saveSoon(() => visits.toJSON()); }, 60_000);
 
   const server = http.createServer((req, res) => {
     try {
@@ -600,7 +605,7 @@ export function start(opts = {}) {
     const snap = room.snapshot(null, new Set(watchList.keys()));
     for (const p of snap.people) { p.l = 1; delete p.act; } // 观礼看到的都在名单外：和 join 一样不带进行中的动作（#137）
     snapCount(snap.count);
-    send(c, { ...snap, watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: M0.interest.counts, crowd: crowdFull(M0) }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
+    send(c, { ...snap, day: visits.stats(), watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: M0.interest.counts, crowd: crowdFull(M0) }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
   }
   function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
   let watchTimer = setInterval(watchTick, WATCH_MS);
@@ -620,7 +625,7 @@ export function start(opts = {}) {
   function buildShared0() {
     const t = room.now(), at = Date.now(), S0 = room.map0; // 共享画面也是默认地图的山门（V1，#414）
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
-    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.publicCount(), mc: room.publicMapCounts(), seats: room.seats, free: freeSeats(), wait: wl.size,
+    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.publicCount(), mc: room.publicMapCounts(), seats: room.seats, free: freeSeats(), wait: wl.size, day: visits.stats(),
       rc: M0.interest.counts, crowd: crowdFull(M0), ...S0.pub(t), map: S0.id, cfg: toBrowser, // map：看的是哪一张图（#414）
       live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
@@ -726,6 +731,7 @@ export function start(opts = {}) {
     c.closing = true;
     if (reason === 'flood' && c.person && conns.get(c.person.id) === c) { // 违规：立刻让出座位
       conns.delete(c.person.id); metrics.count('leave.flood');
+      visits.left(c.person.token);
       broadcast(room.remove(c.person.id).events);
       c.person = null;
     }
@@ -752,6 +758,7 @@ export function start(opts = {}) {
         conns.delete(c.person.id);
         mapOfP(c.person).interest.stopViewing(c.person.id); // 不再观看；人还在寺里（暂离），别人照样看得到
         metrics.count('leave.disconnect');
+        visits.left(c.person.token);
         broadcast(room.disconnect(c.person.id).events);
         save();
       }
@@ -785,7 +792,7 @@ export function start(opts = {}) {
     for (const q of snap.people) { const l = seen.get(q.id); if (l) { q.l = l; delete q.act; } } // 名单外两层的人带层、不带进行中的动作（#137：和 join 一样）
     snapCount(snap.count);
     c.crowdOff = I.regionOf(me) !== null; // #323：在殿、讲堂里入寺的（回来的人）不带人群
-    send(c, { ...snap, cfg: toBrowser, rc: I.counts, crowd: c.crowdOff ? null : crowdFull(m) }); // crowd：这张图的远处人群（#116）；rc：这张图每个区域里有几个人（#75）；cfg：后台改过的、画面也要用的设定（#20）
+    send(c, { ...snap, day: visits.stats(), cfg: toBrowser, rc: I.counts, crowd: c.crowdOff ? null : crowdFull(m) }); // crowd：这张图的远处人群（#116）；rc：这张图每个区域里有几个人（#75）；cfg：后台改过的、画面也要用的设定（#20）
   }
   // 传送（#414，go{map}）：Room 照规则检查、让他离开旧图（起身、水和砖放回、动作结束），再放到新图的到达点。
   // 拿得到山门的入寺令牌才走（和入寺同一个桶，#414 审计：几百人同时传送不是没有限流的重连风暴），拿不到回 no{a:'go', reason:'busy', wait}。
@@ -824,6 +831,7 @@ export function start(opts = {}) {
     // 观礼的人按了"入寺"、排队时最后的空位没了（例如座位改小）：回到观礼、候补原来的位置，如实说满了，不断线（#156；docs/PROTOCOL.md 观礼：还是满的留在观礼）
     if (r.error === 'full' && c.fromWatch) { wl.back(c.wkey, Date.now(), false); c.fromWatch = false; save(); startWatching(c); metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); }
     if (r.error) return bye(c, r.error); // 计数在 bye 里（bye.full、bye.hello）
+    if (!r.person.tg) visits.enter(token); // 近 24 小时的来访（#645）：只数普通访客
     if (tag && !r.resumed) { badges.take(c.badge); metrics.count(tag === 1 ? 'badge.test' : 'badge.maint'); }
     c.badge = null;
     // 提交点（#315 7289532623 第 2 节）：room.join 成功的这一刻、同一段同步的程序里消掉票（票消掉 ⇔ 人在 Room 里，I4），
@@ -948,6 +956,7 @@ export function start(opts = {}) {
     const t0 = performance.now();
     const r = room.tick();
     if (r.events.length) { broadcast(r.events); save(); }
+    visits.sweep((token) => room.byToken.has(token));
     metrics.time('tick', performance.now() - t0);
   }, 1000);
   // 名单重算分批（#72）：每 INTEREST_MS / NEAR_SLICES 毫秒重算一批（入寺时分到的 c.slot），每个人还是每 INTEREST_MS 重算一次，
@@ -974,8 +983,9 @@ export function start(opts = {}) {
   let stopping = false;
   function stop() {
     if (stopping) return; stopping = true;
-    clearInterval(tick); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); for (const m of maps.values()) m.aoi.stop();
+    clearInterval(tick); clearInterval(visitTimer); clearTimeout(countTimer); clearInterval(beat); clearInterval(near); clearInterval(flush); clearInterval(gateTimer); clearInterval(watchTimer); clearInterval(sharedTimer); clearInterval(crowdTimer); clearInterval(loadTimer); outerTimers.forEach(clearInterval); metrics.stop(); for (const m of maps.values()) m.aoi.stop();
     try { store.saveNow(persist()); } catch (e) { console.error('[store]', e.message); }
+    try { visitStore.saveNow(visits.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     try { metrics.roll(); opstats?.stopSync(); } catch (e) { console.error('[opstats]', e.message); } // 不满一分钟的也写（partial），含刚才的 bye.restart
     server.close();
