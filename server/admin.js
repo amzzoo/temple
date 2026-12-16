@@ -7,6 +7,7 @@
 // 改设定：照 shared/settings.js 检查 → 存进 DATA_DIR/settings.json（只存改过的）→ 改到的都能马上生效就马上换上（#139），
 //   有一项要重启（座位、院落、讲经排播）就请服务重启（systemd 会拉起来）。每次存都记进改动记录（DATA_DIR/settings-log.jsonl）。
 // 负载（#139）：GET /api/load 回传现在的负载、最近 10 分钟的历史和改动记录，后台页每几秒刷新。
+// 来访统计（#645）：GET /api/visits 回传每小时、每天的合计（server/visit-stats.js），admin/visits.js 画图。
 // 运营统计（#282）：GET /api/opstats?days=7 回传每日汇总（含人数分段）；按了按钮才拿，汇总在另一个线程算（server/opstats-worker.js）。
 import http from 'node:http';
 import fs from 'node:fs';
@@ -22,6 +23,7 @@ const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'admin');
 const FILES = {
   '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
   '/admin.js': { file: 'admin.js', type: 'text/javascript; charset=utf-8' },
+  '/visits.js': { file: 'visits.js', type: 'text/javascript; charset=utf-8' },
 };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
@@ -34,7 +36,7 @@ const hostOk = (h) => { if (!h) return false; const name = h.startsWith('[') ? h
 
 // store：createStore(DATA_DIR, 'settings.json')；current()：回传现在生效的值和来源；
 // apply(values)：存好之后套用，回传 { restart, changes }（没给就一律重启）；load()：负载；onSaved()：要重启时请服务重启
-export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, apply = null, load = null, opstats = null, onSaved, log = () => {}, badges = null, publicOrigin = null }) {
+export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, apply = null, load = null, visits = null, opstats = null, onSaved, log = () => {}, badges = null, publicOrigin = null }) {
   const files = Object.fromEntries(Object.entries(FILES).map(([u, f]) => [u, { body: fs.readFileSync(path.join(DIR, f.file)), type: f.type }]));
   const json = (res, code, obj) => { res.writeHead(code, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 
@@ -47,6 +49,7 @@ export function createAdmin({ host = '127.0.0.1', port = 3001, store, current, a
       return json(res, 200, { table: SETTINGS, saved: cur.saved, values: cur.values, source: cur.source, problems: cur.problems, perf: PERF_VIEW, metrics: METRICS, edge: cur.edge || null, chants: cur.chants || null });
     }
     if (url === '/api/load' && req.method === 'GET') return json(res, 200, load ? load() : { now: null, history: [], log: [] });
+    if (url === '/api/visits' && req.method === 'GET') return json(res, 200, visits ? visits() : { off: true });
     if (url === '/api/opstats' && req.method === 'GET') {
       if (!opstats) return json(res, 200, { ok: true, off: true, files: [], days: [] });
       const days = Math.min(Math.max(parseInt(new URL(req.url, 'http://x').searchParams.get('days'), 10) || 7, 1), 31);
