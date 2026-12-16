@@ -38,6 +38,26 @@ devbox 是几个 Claude 窗口共用的。2026-12-04 一次 headless Chrome 开�
 - journal 看重启（`设定改了，重启服务` / `systemctl restart`）、部署（`Accepted publickey for deploy`、`USER=deploy … jingshan-deploy`）的时刻。
 - 维护者下次遇到时要的最小诊断：第几分钟、自己恢复还是刷新了；方便的话 DevTools → Network → 筛 `ws` 那一行的状态和时间（没有那一行 = 浏览器还没开连线）。
 
+## 国内打不开网站：先分清挡的是什么（#654）
+
+2026-12-16 查清：江苏移动上被挡的是 `jingshan.org` 这个网址，不是机房地区，也不是 IP；搬机器、换 IP 没有用。是不是全国都这样还没量。再有人说国内打不开，请他关掉 VPN / 代理，照顺序看：
+
+1. **地区**：打开 http://ec2-reachability.amazonaws.com/ ，看 Singapore 那一块是不是绿的。
+2. **IP**：打开 `http://<网站机 IP>/`。出现证书警告 = IP 连得到。用 IP 进得了页面、连不进寺是正常的（`ALLOWED_ORIGINS` 只认网址）。
+3. **网址**：打开 https://jingshan.org/ 。前两步都行、这一步立刻报 `ERR_CONNECTION_CLOSED` / `ERR_CONNECTION_RESET`，多半是网址被挡。
+
+要确认就在网站机上抓连线的开头（Nginx 的记录看不出来：TLS 没接通就没有记录，也不写用的是哪个网址）。只抓对方那一段 IP，限时限量，看完就停、删掉：
+
+```bash
+sudo systemd-run --unit=cn-cap --collect -p RuntimeMaxSec=1h /usr/bin/tcpdump -i ens5 -n -U -s 700 -c 20000 -Z root -w /var/tmp/cn.pcap \
+  'net <对方 IP 段> and tcp port 443 and ((tcp[13] & 7 != 0) or (tcp[((tcp[12] & 0xf0) >> 2)] = 0x16))'
+sudo tcpdump -tttt -nvr /var/tmp/cn.pcap      # 看完：sudo systemctl stop cn-cap; sudo rm /var/tmp/cn.pcap
+```
+
+- 浏览器的第一句（ClientHello）之后不到 1 毫秒来一个 RST，它的 TTL 每次都不一样、和浏览器自己的包对不上，我们也没有发过 RST = 中间有人照网址切断。
+- 连 SYN 都没有 = 没连到这台机器：DNS 给了错的 IP，或 IP 被挡（第 2 步能分清）。
+- 从外面的测试网站连 jingshan.org 会把网址交给第三方，先问维护者；只连亚马逊公开的测试 IP 不用问。
+
 ## 部署
 
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
