@@ -220,7 +220,7 @@ export function start(opts = {}) {
   const visits = createVisits({ saved: visitStore.load(), tokens: room.byToken.keys(), log: vstats });
   const visitTimer = setInterval(() => {
     if (visits.dirty) visitStore.saveSoon(() => visits.toJSON());
-    if (vstats.dirty) vstatStore.saveSoon(() => vstats.toJSON());
+    vstatStore.saveSoon(() => vstats.toJSON()); // 没人时「记了多久」也在涨，每分钟都存（#651）
   }, 60_000);
 
   const server = http.createServer((req, res) => {

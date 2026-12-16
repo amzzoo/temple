@@ -20,7 +20,7 @@ export function createVisitStats({ now = Date.now, saved = null } = {}) {
   const t0 = now(), ok = saved?.v === 1 && num(saved.since) && saved.since <= t0;
   const since = ok ? saved.since : t0;
   const online = new Map(); // 代号 -> { cc, br, dv }：此刻在线的普通访客
-  let last = t0, dirty = !ok;
+  let last = t0;
   // 小时和天是同一套：rows（最后一行是现在这一格）、seen（这一格来过的代号）
   const grid = (day, of, keep, s) => {
     const g = { day, of, keep, rows: (ok && Array.isArray(s?.rows) ? s.rows : []).filter((r) => goodRow(r, day) && r.t <= t0), seen: new Set() };
@@ -37,7 +37,7 @@ export function createVisitStats({ now = Date.now, saved = null } = {}) {
     g.rows.push(row(g.of(t), g.day)); g.seen = new Set();
     if (g.rows.length > g.keep) g.rows.splice(0, g.rows.length - g.keep);
     for (const [k, info] of online) meet(g, k, info);
-    g.rows.at(-1).peak = online.size; dirty = true;
+    g.rows.at(-1).peak = online.size;
   }
   const hours = grid(false, hourOf, KEEP_HOURS, saved?.hours), days = grid(true, dayOf, KEEP_DAYS, saved?.days), both = [hours, days];
 
@@ -64,12 +64,11 @@ export function createVisitStats({ now = Date.now, saved = null } = {}) {
     end(s, e) {
       for (const g of both) {
         const r = g.rows.findLast((x) => x.t === g.of(e)); if (!r) continue;
-        r.v++; r.min = r.min === null ? e - s : Math.min(r.min, e - s); r.max = Math.max(r.max ?? 0, e - s); dirty = true;
+        r.v++; r.min = r.min === null ? e - s : Math.min(r.min, e - s); r.max = Math.max(r.max ?? 0, e - s);
       }
     },
     tick,
-    get dirty() { return dirty || online.size > 0; },
     view() { tick(); return { since, now: last, tzMs: TZ_MS, online: online.size, hours: hours.rows, days: days.rows }; },
-    toJSON() { tick(); dirty = false; return { v: 1, since, hours: { rows: hours.rows, seen: [...hours.seen] }, days: { rows: days.rows, seen: [...days.seen] } }; },
+    toJSON() { tick(); return { v: 1, since, hours: { rows: hours.rows, seen: [...hours.seen] }, days: { rows: days.rows, seen: [...days.seen] } }; },
   };
 }

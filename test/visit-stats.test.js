@@ -130,3 +130,17 @@ test('#645 服务器：入寺记一笔，/api/visits 看得到；存档和回应
     for (const x of ['114.114', 'secret-ua', 'visit-stats-token']) assert.ok(!text.includes(x), x);
   } finally { await app.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
+
+test('#651 服务器：没有人在线时也每分钟存一次，程序崩了不会少记「记了多久」', { timeout: 20_000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-vs-')), file = path.join(dir, 'visit-stats.json');
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const app = start({ QUIET: '1', PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir, ADMIN_PORT: '0' });
+  try {
+    for (const s of [app.server, app.admin]) if (!s.listening) await new Promise((r) => s.once('listening', r));
+    for (const n of [1, 2]) { // 第二次最要紧：第一次存过以后没有任何访客进出
+      t.mock.timers.tick(60_000);
+      for (let i = 0; i < 50 && !fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 50));
+      assert.ok(fs.existsSync(file), `第 ${n} 分钟存了`); fs.rmSync(file);
+    }
+  } finally { await app.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+});
