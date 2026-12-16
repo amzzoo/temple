@@ -115,9 +115,12 @@ test('压测程序：wasd 场景照浏览器的节奏送 move，服务器都确�
     p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
     code = await new Promise((r) => p.on('exit', r));
   } finally { await app.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
-  const moves = [...out.matchAll(/^\d+s wasd.*?移动：选目的地 [^ ]+ 发 [^ ]+ 确认 (\d+) 拒绝 ([^ ]+(?: \d+)?) 无回音 (\d+)/gm)];
+  const moves = [...out.matchAll(/^\d+s wasd.*?移动：选目的地 [^ ]+ 发 [^ ]+ 确认 (\d+) 拒绝 (.+?) 无回音 (\d+)/gm)];
   assert.ok(moves.length >= 2, out);
   assert.ok(moves.reduce((n, m) => n + +m[1], 0) >= 20, `一直在转向、送 move：\n${out}`);
-  for (const m of moves) { assert.equal(m[2], '0', `没有被拒绝（rate / blocked）：${m[0]}`); assert.equal(m[3], '0', m[0]); }
+  // blocked 容许极少数：压测程序照自己推算的位置挑最远点，服务器从晚几十毫秒的位置检查，人刚好在墙角时会差几公分（离线量过：差 50–150 毫秒时每次 0.1–0.4%，#651 的 CI 碰到 1 次）
+  let blocked = 0;
+  for (const m of moves) { const rest = m[2].replace(/blocked (\d+)/, (_, n) => { blocked += +n; return '0'; }); assert.equal(rest, '0', `没有因为 rate 等别的原因被拒绝：${m[0]}`); assert.equal(m[3], '0', m[0]); }
+  assert.ok(blocked <= Math.max(2, moves.reduce((n, m) => n + +m[1], 0) * 0.03), `blocked 太多（${blocked}）：\n${out}`);
   assert.equal(code, 0, out);
 });
