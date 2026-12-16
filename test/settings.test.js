@@ -73,3 +73,12 @@ test('夜晚几分钟过完：0（不缩短）和小数都可以，负数挡下�
   for (const v of [0, 2.5, 60]) assert.equal(validate({ 'night.minutes': v }).values['night.minutes'], v);
   assert.ok(validate({ 'night.minutes': -1 }).errors['night.minutes']);
 });
+
+test('雾多浓、晚上灯光多亮：0 和小数都可以，负数挡下来；画面要用，马上生效、不用重启（temple-front#146）', () => {
+  for (const [key, def] of [['scene.mist', 1.1], ['scene.lamps', 1]]) {
+    const s = settingOf(key);
+    assert.ok(s.live && s.browser && s.def === def, key);
+    for (const v of [0, 0.5, 3]) assert.equal(validate({ [key]: v }).values[key], v);
+    assert.ok(validate({ [key]: -1 }).errors[key]);
+  }
+});
