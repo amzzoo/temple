@@ -45,6 +45,8 @@ devbox 是几个 Claude 窗口共用的。2026-12-04 一次 headless Chrome 开�
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
 - 静态档由 Nginx 直接给（#329，安装脚本跑过才生效）：`/r/<P>/…` 在 `/opt/jingshan/static/r`（照内容的前缀、一年不可变快取，留最近 6 个和现在 / 上一版 / 进程那一版的），其他在 `current/static/live`；`/cfg.json`、讲经、`/ws`、观礼照旧给 Node。只改 `public/`（讲经节目单、素材除外）的部署只换 current、不重启；部署时比对 Nginx 和 Node 的安全标头，不一致就退回
 - 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28；909 MB 的机器上约 455 MB，接近 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"第十五次量出的 460 MB；换机器照 docs/loadtest.md 第十五次再量）
+- **临时改内存上限用完要删**（#645）：`systemctl set-property` 会写进 `/etc/systemd/system.control/jingshan.service.d/`，重启、重跑安装脚本都还在，一直盖过 `MemoryMax=50%`（11-27 压测设的 600 MB 就这样留到 12-16）。压测要临时改就加 `--runtime`；查有没有留下：`systemctl show jingshan -p MemoryMax,DropInPaths`，`DropInPaths` 应该没有 `50-MemoryMax.conf`；有就删掉那个文件、`sudo systemctl daemon-reload`，马上生效，不用重启服务
+- **换网站机（或换回旧机器）以后要核对三样**（#645，12-16 换回 1 GB 那台时都碰到了）：① SSH 指纹会变：先请维护者在 Lightsail 网页的终端机执行 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` 核对，再更新本机 known_hosts，不要直接略过检查；② 后台设定和数据都在机器上，不跟着走：照 DECISIONS 定过的值重设（那次 `lecture.mode` 变回每天播一次）；③ 上一条的 `DropInPaths`
 - 连线容量（#200，维护者 2026-11-28：底层不先挡掉正常访客，同时在寺的人数由后台 `seats` 决定）：安装脚本的参数，存进 `/etc/jingshan.env`，之后不带参数照旧；只往上调，机器上已经比这高的不调低：
   Nginx 每个 worker `--nginx-connections`（默认 32768；Ubuntu 默认 768 只撑得住约 740 人）、`--nginx-nofile`（65536）；`--listen-backlog`（16384：Nginx、Node 的 listen backlog 和 somaxconn、tcp_max_syn_backlog，写在 `/etc/sysctl.d/60-jingshan.conf`）；
   `--port-range`（临时端口，默认 10240-65535，新放进来的那一段有服务在听就不放宽）。conntrack 只印出来、不调。Nginx 的设定整组一起换，中途失败整组恢复（#218）
