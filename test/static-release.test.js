@@ -386,6 +386,6 @@ test('#111 双佛 GLB：只有 plaza-buddha.glb、background-buddha.glb 有路�
 
 // 配方档（含 shared/world.js）改了没重建，服务器就整份不用预算好的几何、每个访客在浏览器里现算，而且没有别的测试会报（#407、temple-front#143）
 test('预先算好的几何和配方档是同一版：整份用得上', () => {
-  const { worlds, assets } = loadGeometryArchive(root);
+  const { worlds, assets } = loadGeometryArchive(fileURLToPath(new URL('..', import.meta.url)));
   assert.ok(Object.keys(worlds).length > 0 && assets.size > 0, '几何失效了：跑 node scripts/prebuild-scene-geometry.mjs，把 public/scene-data 一起提交');
 });
