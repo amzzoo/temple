@@ -17,10 +17,11 @@ import { createCrowd } from './crowd.js';
 import { MODELS, createBricks, stupaBoxes } from './temple.js';
 import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
-import { DISTANT_MIST, MIST_OFF, environmentAt, mistAt } from './environment.js';
+import { DISTANT_MIST, MIST_OFF, MIST_AMOUNT, environmentAt, mistAt } from './environment.js';
 import { createRain } from './weather.js';
 import { createClouds } from './clouds.js';
 import { createLampGlow } from './lamp-glow.js';
+import { brighter } from './lamps.js';
 import { createOfferings } from './offerings.js';
 import { createLectureStage } from './lecture.js';
 import { createBackgroundBuddha } from './background-buddha.js';
@@ -35,6 +36,7 @@ import { trackShadowDepth, resetShadowDepth } from './shadow-depth.js';
 import { ringFitter } from './support.js';
 import { createCourtyards } from './courtyard-art.js';
 import { createMotion } from './ritual-motion.js';
+import { createTempleMonks } from './temple-monks.js';
 import { roomCamera } from './room-camera.js';
 trackShadowDepth(THREE.Object3D); // 换地图时共用的影子深度材质别再上传旧贴图（#74，见 shadow-depth.js）
 
@@ -45,7 +47,7 @@ export function webglOK() {
 
 // 不支持 WebGL 时用：同样的接口，什么都不画（app.js 会请访客换浏览器，不进寺）
 export function createInert() {
-  return { FX: { entered: false, veil: 0, meLabelUntil: 0 }, hit: () => null, palette: () => null, seat: () => ({ x: -999, y: -999, r: 16 }), invalidate() {}, ring() {}, flare() {}, arc() {}, width: 0, camYaw: () => 0 };
+  return { FX: { entered: false, veil: 0, meLabelUntil: 0 }, hit: () => null, palette: () => null, seat: () => ({ x: -999, y: -999, r: 16 }), monks: () => [], monkBow() {}, invalidate() {}, ring() {}, flare() {}, arc() {}, width: 0, camYaw: () => 0 };
 }
 
 const COL = {
@@ -87,7 +89,7 @@ export function createScene3D(cv, opts) {
   const sunShadows = createSunShadows(scene, sun, WORLD);
   const templeLights = createTempleLights(scene, WORLD, mobile ? 1 : 2);
   // 近灯投影（#168 7445228091）：投影范围里有人在走、在做动作（鞠躬、礼拜、上香……）、刚起身，影子要每帧跟上
-  const shadowBusy = (x, z, r) => (S.status === 'live' || S.status === 'demo') && busyNear(S.people.values(), x, z, r, Date.now(), performance.now(), posAt);
+  const shadowBusy = (x, z, r) => (S.status === 'live' || S.status === 'demo') && (templeMonks.busy(x, z, r) || busyNear(S.people.values(), x, z, r, Date.now(), performance.now(), posAt));
   // 星星：天上一圈点，晚上才看得到（不受雾影响）
   const starPos = new Float32Array(300 * 3);
   for (let i = 0; i < 300; i++) {
@@ -124,17 +126,17 @@ export function createScene3D(cv, opts) {
   const offerings = createOfferings(scene, WORLD); // 供灯的火焰、香炉里的香和香烟（#74）：照服务器确认过的 S.offerings 画
   // 时辰：照访客当地的钟点换天色、光线、灯笼、星星
   const rain = createRain(scene, lowPower);
-  let lastSkyH = -1, lastWeather = null, lastMist = null, palette, monkLight;
+  let lastSkyH = -1, lastWeather = null, lastMist = null, lastAmount = null, palette, monkLight;
   function applySky(h) {
     const w = weather();
-    const mist = effects.mist;
-    if (Math.abs(h - lastSkyH) < 0.002 && w === lastWeather && mist === lastMist) return;
-    lastSkyH = h; lastWeather = w; lastMist = mist; // 时间约 7 秒变一次，切换天气、雾的档位立即生效
+    const mist = effects.mist, amount = S.mistAmount ?? MIST_AMOUNT; // 后台 scene.mist
+    if (Math.abs(h - lastSkyH) < 0.002 && w === lastWeather && mist === lastMist && amount === lastAmount) return;
+    lastSkyH = h; lastWeather = w; lastMist = mist; lastAmount = amount; // 时间约 7 秒变一次，切换天气、雾的档位立即生效
     const k = palette = environmentAt(h, w), d = sunDir(h);
     k.sunVector=d;
     monkLight=monkSceneLight(k,d,w);
     scene.background.setHex(k.sky); scene.fog.color.setHex(k.fog);
-    [scene.fog.near, scene.fog.far] = mistAt(k, w, mist);
+    [scene.fog.near, scene.fog.far] = mistAt(k, w, mist, amount);
     if (camera.far !== scene.fog.far + 20) { camera.far = scene.fog.far + 20; camera.updateProjectionMatrix(); } // 雾的尽头再远一点才裁掉，看不到切口
     hemi.color.setHex(k.hemiSky); hemi.groundColor.setHex(k.hemiGround); hemi.intensity = k.hemi;
     lectureStage.setBuddhaLight(k.weatherDay); // #102: local gold reflection follows daylight, not an emissive statue
@@ -143,7 +145,7 @@ export function createScene3D(cv, opts) {
       const f=Math.min(1,k.weatherDay*1.23)
       scene.background.lerp(new THREE.Color(0xffefce),.97*f)
       scene.fog.color.lerp(new THREE.Color(0xffefce),.95*f)
-      if(mist?.on)scene.fog.near+=(9-scene.fog.near)*f // 远端照淡雾档位（mistAt），不另外拉近：拉到 158 m 时从山门看大殿七成是雾（amzzoo/temple#638）
+      if(mist?.on&&amount>0)scene.fog.near+=(9-scene.fog.near)*f // 远端照淡雾档位（mistAt），不另外拉近：拉到 158 m 时从山门看大殿七成是雾（amzzoo/temple#638）
       hemi.color.lerp(new THREE.Color(0xfff4dd),.85*f)
       hemi.groundColor.lerp(new THREE.Color(0xffddbd),.85*f)
       hemi.intensity+=(1.68-hemi.intensity)*f
@@ -175,6 +177,7 @@ export function createScene3D(cv, opts) {
   const bells = bellSpots(WORLD); // 风铃（#382）：只有声音，佛塔、亭子旁边才听得见
   const lotus = createLotus(scene, WORLD, (x, z) => gy(x, z)); // 莲池的莲叶、莲花（#382）：画面的装饰，只在有池子的地图
   const people = createPeople(scene,S,effects.monkAppearance,undefined,gy,renderTest); // 别人（人物低模用默认选项）
+  const templeMonks = createTempleMonks(scene, WORLD, { heightAt: gy, groundAt: effects.groundAt }); // 寺里的僧人（#146）：不是访客，不在 S.people 里
   const crowd = createCrowd(scene, S, () => effects.relief, renderTest); // 远处人群（#116）：名单外的真人，格子人数，大概位置；渲染测试只画模拟的格子（#333）
   if (effects.crowdOn && effects.crowdLook.atlas) crowd.preload(effects.monkAtlasScale); // R5（#333 第 3 步）：图集先载，人群出现时已经在了（和远景人物共用一份，只下载一次）
   // 自己：和大家一样的僧人，脚下一圈淡淡的光（认得出哪一个是自己）
@@ -278,11 +281,13 @@ export function createScene3D(cv, opts) {
     ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
   }
-  // 光线碰到的人（别人或自己），离镜头近的优先
+  // 光线碰到的人（别人、自己、寺里的僧人），离镜头近的优先。僧人不在 S.people 里，回 { id: 'monk0', monk: true }；隔着墙、屋顶点不到（#146）
   function personAt(x, y) {
     if (S.status !== 'live' && S.status !== 'demo') return null;
     aim(x, y);
     const h = ray.intersectObjects([...people.meshes(), ...(me.visible && S.people.get(S.me)?.sitting ? [meBody] : [])], false)[0]; // 自己只在坐着时点得到（「这是你的蒲团」）；站着点到自己当没点到，点的是后面的东西（#360：绕完站在柱子前面再点一次）
+    const m = templeMonks.pick(ray.ray);
+    if (m && !(h && h.distance < m.distance) && !occludedBefore(m.distance)) return { id: m.id, monk: true };
     if (!h) return null;
     return h.object === meBody ? S.people.get(S.me) || null : S.people.get(h.object.userData.id) || null;
   }
@@ -412,19 +417,21 @@ export function createScene3D(cv, opts) {
       sweepPiles.update(live ? S.leaves : null, Date.now() + (S.offset || 0), tms, p ? posAt(p, Date.now()) : null); }
     // 目标框跟着选中的人（他离开、或看不到大家时就收起来）
     const sp = selected?.(), live = S.status === 'live' || S.status === 'demo';
-    const sq = sp && live && !sp.leaving ? S.people.get(sp.id) : null;
-    if (sq) { const c2 = posAt(sq, Date.now()), b2 = gy(c2.x, c2.z); selRing.position.set(c2.x, b2, c2.z); fitSelRing(c2.x, c2.z, b2, effects.groundAt, effects.supportVersion); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
+    const sq = sp && live && !sp.leaving ? S.people.get(sp.id) ?? templeMonks.at(sp.id) : null;
+    if (sq) { const c2 = S.people.has(sp.id) ? posAt(sq, Date.now()) : sq, b2 = gy(c2.x, c2.z); selRing.position.set(c2.x, b2, c2.z); fitSelRing(c2.x, c2.z, b2, effects.groundAt, effects.supportVersion); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
     if(courtyards&&!firstFrame)courtyards.step();
     const look=effects.courtyard,styled=!!courtyards?.ready&&look.on;
     if(styled!==restyled){restyled=styled;lectureStage.hangPlaques(styled);lastSkyH=-1;sunShadows.invalidate();}
     if (hour) applySky(hour());
-    if(palette)courtyards?.update(focus,{dir:palette.sunVector,day:palette.weatherDay,clear:lastWeather==='clear',glow:palette.glow,halo:effects.lampGlow,lampLight:effects.lampLight,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms},look);
+    // 后台 scene.lamps（temple-front#146）：大家一起的灯光亮度，乘在访客自己的「画面设定」上；供灯、上香的光也一起
+    const lampK=S.lampAmount??1,lampOptions=brighter(effects.lampOptions,lampK),lampLight=brighter(effects.lampLight,lampK),lampHalo=brighter(effects.lampGlow,lampK);
+    if(palette)courtyards?.update(focus,{dir:palette.sunVector,day:palette.weatherDay,clear:lastWeather==='clear',glow:palette.glow,power:lampK,halo:lampHalo,lampLight,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms},look);
     focus.keepRoof=restyled; // 新屋顶盖在原来的位置上：原来的大殿、东讲堂屋顶收起来，走进去也不剖开
     sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25),effects.shadowResolution,effects.staticShadows,tms);
     { const glow = palette?.glow ?? 0, lit = live ? S.offerings?.lamp?.length ?? 0 : 0, incense = live ? S.offerings?.incense?.length ?? 0 : 0;
-      templeLights.update(focus,glow,lit,effects.lampOptions,effects.lampShadows,incense,tms,shadowBusy);
-      effects.lampLightMap.update(effects.lampLight,glow,lit,incense,templeLights.near()); // 远处灯火照明（#74）：近处有真灯光的那一两盏扣掉烘焙的那一份
+      templeLights.update(focus,glow,lit,lampOptions,effects.lampShadows,incense,tms,shadowBusy,restyled);
+      effects.lampLightMap.update(lampLight,glow,lit,incense,templeLights.near(),restyled); // 远处灯火照明（#74）：近处有真灯光的那一两盏扣掉烘焙的那一份
       effects.temple.glow.visible = glow > 0.04; } // 石柱油灯白天不点（lamps.js：天黑了才亮），不是白天也挂着一朵火
     rain.update(tms, focus, palette?.rainOpacity || 0);
     const age = (tms - markerT) / 900; marker.material.opacity = age < 1 ? 0.8 * (1 - age) : 0;
@@ -438,14 +445,15 @@ export function createScene3D(cv, opts) {
     clouds.update(effects.clouds,palette,camera.position,lastWeather);
     camera.updateMatrixWorld();
     wallView.screenH=H*renderer.getPixelRatio();
-    lampGlow.update(palette?.glow??0,effects.lampGlow,wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms);
-    offerings.update(live ? S.offerings : null,palette?.glow??0,tms,Date.now()+(S.offset||0),effects.lampGlow,wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)));
+    lampGlow.update(palette?.glow??0,lampHalo,wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms);
+    offerings.update(live ? S.offerings : null,palette?.glow??0,tms,Date.now()+(S.offset||0),lampHalo,wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)));
     wallView.sunShadows=sunShadows.active();
     wallView.frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     people.update(Date.now(),tms,{p:S.people.get(S.me),group:me,body:meBody},{
       camera,frustum:wallView.frustum,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),
       brightness:monkLight?.brightness??1, monkLight, motion,ritualMotion:effects.ritualMotion,
     });
+    templeMonks.update(S,effects.templeMonks&&!renderTest,Date.now()+(S.offset||0),{frustum:wallView.frustum,brightness:monkLight?.brightness??1,monkLight});
     const shadowPositions=[];
     if(effects.contactShadows){
       const now=Date.now();
@@ -456,9 +464,11 @@ export function createScene3D(cv, opts) {
         const addNear=p=>{if(shadowPositions.length<max&&(p.x-focus.x)**2+(p.z-focus.z)**2<=144)shadowPositions.push(p);};
         if(live)for(const [id,p] of S.people){if(shadowPositions.length>=max)break;if(id!==S.me&&!p.leaving&&!p.away)addNear(posAt(p,now));}
         if(renderTest)for(const p of people.testPositions()){if(shadowPositions.length>=max)break;addNear(p);}
+        templeMonks.positions().forEach(addNear);
       }else{
         if(live)for(const p of S.people.values())if(!p.leaving&&!p.away)shadowPositions.push(posAt(p,now));
         if(renderTest)shadowPositions.push(...people.testPositions());
+        shadowPositions.push(...templeMonks.positions());
       }
     }
     if(effects.update(camera.position,shadowPositions,focus,wallView))sunShadows.invalidate(); // 关着室内遮光、走进殿里：屋顶不再投影，静态投影要重画
@@ -499,18 +509,22 @@ export function createScene3D(cv, opts) {
   // 人物在画面上的位置（选人的小框用）；在镜头后面就放到画面外
   const v3 = new THREE.Vector3();
   const headY = (p) => (p.sitting ? HEAD_Y.sit : HEAD_Y.stand);
+  // 一个人的头顶在哪里（世界坐标，再高 up 米）：访客照服务器的位置，僧人照画出来的那一位；没画出来的僧人是 null
+  function headAt(p, up, out = new THREE.Vector3()) {
+    const m = p.monk ? templeMonks.at(p.id) : null; if (p.monk && !m) return null;
+    const c = m ?? posAt(p, Date.now());
+    return out.set(c.x, (m?.y ?? gy(c.x, c.z)) + (m ? m.height : headY(p)) + up, c.z);
+  }
   function seat(p) {
-    const c = posAt(p, Date.now()); v3.set(c.x, gy(c.x, c.z) + headY(p) + 0.45, c.z).project(camera);
-    if (v3.z > 1) return { x: -999, y: -999, r: 16 };
+    if (!headAt(p, 0.45, v3) || v3.project(camera).z > 1) return { x: -999, y: -999, r: 16 };
     return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H, r: 16 };
   }
 
-  // 鞠躬：两个人的头之间画一道弧线，1.6 秒淡掉（两个人都要在画面上）
+  // 鞠躬：两个人的头之间画一道弧线，1.6 秒淡掉（两个人都要在画面上；对象也可以是僧人）
   const ARC_MS = 1600, arcs = new Set();
   function arc(byId, toId) {
-    const a = S.people.get(byId), b = S.people.get(toId); if (!a || !b) return;
-    const pa = posAt(a, Date.now()), pb = posAt(b, Date.now());
-    const A = new THREE.Vector3(pa.x, gy(pa.x, pa.z) + headY(a) + 0.2, pa.z), B = new THREE.Vector3(pb.x, gy(pb.x, pb.z) + headY(b) + 0.2, pb.z);
+    const a = S.people.get(byId), b = S.people.get(toId) ?? { id: toId, monk: true }; if (!a) return;
+    const A = headAt(a, 0.2), B = headAt(b, 0.2); if (!B) return;
     const mid = A.clone().add(B).multiplyScalar(0.5); mid.y += 0.4 + A.distanceTo(B) * 0.2;
     const pts = new THREE.QuadraticBezierCurve3(A, mid, B).getPoints(24);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: COL.arc, transparent: true, opacity: 0.9 }));
@@ -553,6 +567,7 @@ export function createScene3D(cv, opts) {
     hit: targetAt,
     palette: () => null,
     seat,
+    monks: templeMonks.ids, monkBow: templeMonks.bow, // 寺里的僧人（#146）：画面上有的那几位的 id；服务器确认了有人向他鞠躬
     invalidate() {}, ring() {}, flare() {}, arc,
     get width() { return W; },
     camYaw: () => cam.yaw, // WASD 走路用：前后左右照镜头的方向
@@ -577,11 +592,11 @@ export function createScene3D(cv, opts) {
         if (o.isLight) o.dispose?.(); // 灯的阴影贴图（shadow.map）不在任何材质上，要灯自己放
       });
       for (const t of [scene.background, scene.environment]) if (t && t.isTexture) t.dispose();
-      for (const m of [effects, motion, offerings, people, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
+      for (const m of [effects, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
       scene.clear();
       renderer.renderLists.dispose(); if (ownRenderer) renderer.dispose(); // 借来的 renderer 留给下一个画面
       else resetShadowDepth(renderer); // 它的影子深度材质还指着刚放掉的贴图：标成要重选程式，下一个画面不会把旧贴图传回 GPU（#74）
     },
-    debug: { motion:()=>motion.debug(), courtyards:()=>({restyled,...courtyards?.debug()}), cushionHits: () => ({ ...cushionHits }), offerings: () => offerings.debug(), lampLight: () => ({ mix: effects.lampLightMap.mix(), bake: effects.lampLightMap.bake, near: templeLights.near(), shadowRedraws: templeLights.shadowRedraws(), shadow: templeLights.shadowActive() }), sweep: () => sweepPiles.debug(), backgroundBuddha: () => backgroundBuddha.debug(), circuit: () => ({ post: circuitMark?.post ?? null, start: circuitMark?.start ?? null, arm, dist: cam.dist, yaw: cam.yaw, circling: !!opts.circling?.(), cam: { x: camera.position.x, y: camera.position.y, z: camera.position.z } }), stats: () => ({rain:rain.visible,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings],clouds:clouds.count(),sunShadow:sunShadows.active(),shadowResolution:sunShadows.resolution(),lampShadow:templeLights.shadowActive()}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, targetAt, tapProbe: (fn) => { tapProbe = typeof fn === 'function' ? fn : null; }, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, monkLight, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), crowd: () => crowd.count, monkLod: () => people.monkCounts(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = typeof key === 'string' ? WORLD.objects[key] : key; if (!o) return null; v3.set(o.x, o.y ?? 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
+    debug: { motion:()=>motion.debug(), templeMonks:()=>templeMonks.debug(), courtyards:()=>({restyled,...courtyards?.debug()}), cushionHits: () => ({ ...cushionHits }), offerings: () => offerings.debug(), lampLight: () => ({ mix: effects.lampLightMap.mix(), bake: effects.lampLightMap.bake, near: templeLights.near(), shadowRedraws: templeLights.shadowRedraws(), shadow: templeLights.shadowActive() }), sweep: () => sweepPiles.debug(), backgroundBuddha: () => backgroundBuddha.debug(), circuit: () => ({ post: circuitMark?.post ?? null, start: circuitMark?.start ?? null, arm, dist: cam.dist, yaw: cam.yaw, circling: !!opts.circling?.(), cam: { x: camera.position.x, y: camera.position.y, z: camera.position.z } }), stats: () => ({rain:rain.visible,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,dpr:renderer.getPixelRatio(),initMs,timings:[...timings],clouds:clouds.count(),sunShadow:sunShadows.active(),shadowResolution:sunShadows.resolution(),lampShadow:templeLights.shadowActive()}), lecture: () => lectureStage.debug(), cam, me: () => ({ x: me.position.x, z: me.position.z, ry: me.rotation.y, visible: me.visible }), tapAt, objectAt, targetAt, tapProbe: (fn) => { tapProbe = typeof fn === 'function' ? fn : null; }, target: () => selRing.visible, sky: () => ({ h: lastSkyH, weather: lastWeather, ...palette, monkLight, rainVisible: rain.mesh.visible, rainCount: rain.count }), people: () => people.count(), crowd: () => crowd.count, monkLod: () => people.monkCounts(), seatOf: (id) => { const p = S.people.get(id); return p ? seat(p) : null; }, screenOf: (key) => { const o = typeof key === 'string' ? WORLD.objects[key] : key; if (!o) return null; v3.set(o.x, o.y ?? 1.0, o.z).project(camera); return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H }; } },
   };
 }

@@ -119,6 +119,14 @@ function IsToMe([string]$b) {
   if ($heads[0].Groups[1].Value -match '^\s*Claude Code') { return $false }
   return [bool]($m.Groups[1].Value -match '维护者')
 }
+# 自己写的：开头是【Claude Code…】，或第一个带箭头的标头里箭头前面是本窗口（【窗口1 → 评审】）。回自己 PR 的评审不该把自己叫醒（#651）
+function IsFromMe([string]$b) {
+  $m = [regex]::Match((Unquote $b), '^\s*((?:【[^】]*】\s*)+)')
+  if (-not $m.Success) { return $false }
+  if ($m.Value.TrimStart().StartsWith($MyPrefix)) { return $true }
+  $h = [regex]::Match($m.Value, '【([^】→]*?)\s*(?:→|->)')
+  return [bool]($h.Success -and (($h.Groups[1].Value -split '[｜|]')[0] -replace '^\s*Claude Code\s+(?=\S)', '').Trim() -match $MyNames)
+}
 
 # 待办档里「等：」开头的行点名的 PR 也报合并、关闭和评审（不报 CI、不报一般留言）：标题不是【Claude Code】开头的
 # ——第二级 PR 标题必须以「二级：」开头、别的窗口的 PR——在等它，就要在它动了的时候被叫醒（#561 19:47 合并，
@@ -242,6 +250,25 @@ if ($SelfTest) {
       $all += ,$c
       $got = if ($null -eq $c[1]) { (IsToMe $c[2]) -or ($c[3] -and (IsBareToMe $c[0] $c[2])) } else { IssueToMe $c[0] $c[1] $c[2] $c[3] }
       if ($got -ne $c[$set[3]]) { $bad++; Write-Output "FAIL $($set[1]) 期望 $($c[$set[3]]) 得到 $got：$($c[0]) $($c[1]) $($c[2])" }
+    }
+  }
+  # 自己写的（#651）：文字、前端那一份、服务器那一份
+  $fromCases = @(
+    @('【窗口1 → 评审】成立，已改', $true, $true),
+    @('【Claude Code】已改', $true, $true),
+    @('【窗口1（服务器）→ 评审】已改', $false, $true),
+    @('【Claude Code 窗口1（前端）-> 评审】已改', $true, $false),
+    @("> 原来的意见`n`n【窗口1（服务器）→ 评审】已改", $false, $true),
+    @('【窗口1 Fable → 窗口1（服务器）】请改', $false, $false),
+    @('【窗口 3 → 评审】', $false, $false),
+    @('【各窗口】请看', $false, $false),
+    @('**Mark coverage dirty** 【窗口1 → 评审】', $false, $false)
+  )
+  foreach ($set in @(@($FrontNames, 1), @($ServerNames, 2))) {
+    $MyNames = $set[0]
+    foreach ($c in $fromCases) {
+      $all += ,$c
+      if ((IsFromMe $c[0]) -ne $c[$set[1]]) { $bad++; Write-Output "FAIL 自己写的 $($set[1]) 期望 $($c[$set[1]])：$($c[0])" }
     }
   }
   Write-Output "selftest: $($all.Count - $bad)/$($all.Count) ok"
@@ -369,19 +396,21 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       $num = ($cm.issue_url -split '/')[-1]
       # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
       if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
+      # Codex 评审额度用完的通知：没有事可做，每开一个 PR 都会来一条（#652）
+      if ($cm.body -like 'You have reached your Codex usage limits*') { continue }
       # since 按修改时间筛：新仓库第一圈另外按建立时间挡掉以前的旧留言（改过字的旧留言也会被 since 带进来）
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
       if ((IsToMe $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body))) { & $add "c:$($cm.id)" 'message' $cm.html_url $cm.body; continue }
       if ($repoNew) { continue }   # 新仓库第一圈：不是点到本窗口的不报；since 往前推了，之后不会再看到
       # 自己开的 PR 上的留言照旧报；但开头写了 ID、又不是给我的（精确路由，#510），就不报
-      if ($mine.ContainsKey($num) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
+      if ($mine.ContainsKey($num) -and -not (IsFromMe $cm.body) -and ((IdVerdict $cm.body) -ne $false)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
     }
     $inline = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$repo/pulls/comments?since=$since&per_page=100"))
     foreach ($cm in $inline) {
       $num = ($cm.pull_request_url -split '/')[-1]
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
       # 在等的 PR（WaitedPrs）也报行内评论：只有行内评论的评审（Codex 那种），外壳在上面被跳过，要靠这里报（#565 Codex）
-      if ((IsToMe $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body)) -or (-not $repoNew -and ($mine.ContainsKey($num) -or $waited.ContainsKey($num)) -and -not $cm.body.TrimStart().StartsWith($MyPrefix) -and ((IdVerdict $cm.body) -ne $false))) {
+      if ((IsToMe $cm.body) -or ($cm.user.login -eq $Owner -and (IsBareToMe $repo $cm.body)) -or (-not $repoNew -and ($mine.ContainsKey($num) -or $waited.ContainsKey($num)) -and -not (IsFromMe $cm.body) -and ((IdVerdict $cm.body) -ne $false))) {
         & $add "rc:$($cm.id)" 'review-comment' $cm.html_url "PR #$num $($cm.body)"
       }
     }

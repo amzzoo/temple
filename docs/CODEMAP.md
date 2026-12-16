@@ -28,7 +28,10 @@ scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬�
 scripts/watchload.js 普通观礼的压测（#200）：很多人每 every 拿一次 /watch.json、拿候补租约照 next 续；只连本机或内网，共享画面里有 loadtest: true 才跑（可以打 Node，也可以打前面的 Nginx）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见；服务器每张地图一个（和它的 worker），发给"大家"的事件只发给同一张图的人（#414）
 server/aoi.js        名单放到另一个核（#122 第 2 步）：主线程的 Interest 说了算，worker（aoi-worker.js）上的副本照操作做、替主线程重算；结果带序号，过时的不用；worker 出错或卡住就改在主线程算
-server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）和后台设定（settings.json）都用它
+server/store.js      原子存档（临时文件 + rename），坏文件改名保留；room 状态（state.json）、后台设定（settings.json）、近 24 小时来访（visits.json）都用它
+server/visits.js     近 24 小时的来访（#645）：几位访客、每次在线时间的中位数、从什么时候算起；只存时间和还原不了 token 的代号，满 24 小时删；快照和 /watch.json 的 day
+server/visit-stats.js 后台的来访统计（#645）：每小时（留 31 天）、每天（留 800 天，UTC+8）的人数、同时最多、累计在线、最长最短，每天的国家 / 浏览器 / 设备；只有合计，存 visit-stats.json；后台页 /api/visits、server/admin/visits.js 画图
+server/geo.js        IP → 国家（#645）：查 server/geo.bin.gz，不问外面；重做对照表 scripts/build-geo.mjs（步骤写在开头，建议半年一次）；server/ua.js 认浏览器和设备
 shared/settings.js   后台设定表（#20）：每个设定一行（名字、类型、默认值、范围、说明），检查函数，套用到动作表；纯函数
 shared/perf.js       后台设定的实测性能影响（#171）：每个设定量过的对照（人数场景、版本、报告），等级照数字算（< 10% / 10–30% / > 30%、噪声、实验无效）；后台页画 1–3 格，没有的显示"未测"
 server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）：照设定表生成表单；能马上生效的存了就生效，要重启的请服务重启；负载面板、改动记录（#139）
@@ -54,7 +57,7 @@ public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，�
                        林荫树的位置是地图的障碍 `WORLD.blocks.shadeTree*`（shared/world.js），院落少的时候会少几棵；子模块 bodhi.js（最靠近大殿的西边那棵菩提树，`shadeTreeW0`）/ gable.js（山墙）/ ridges.js（远山）/ interior.js（大殿室内、讲堂的梁、日光、树冠贴图）/ morning.js（花粉）
                      ritual-motion.js：扫地、上香的细动作（开关 ritualMotion）：照服务器确认过的动作画，不送消息；资料在 public/court/（约 1.2 MB，入寺以后才下载），载不到就照原来的动作
                      room-camera.js（纯函数）：镜头在大殿、讲堂里不穿墙、不穿屋顶
-                     environment.js：本地时间／天气预览与天气光照参数（#81）；`sceneHour`：夜晚几分钟过完（temple-front#146，后台 `night.minutes`，0 = 照当地时间）；复用 skyAt，不改变服务器时间和规则
+                     environment.js：本地时间／天气预览与天气光照参数（#81）；`sceneHour`：夜晚几分钟过完（temple-front#146，后台 `night.minutes`，0 = 照当地时间）；`mistAt`：雾的远近（后台 `scene.mist` × 访客自己的档位）；复用 skyAt，不改变服务器时间和规则
                      weather.js：单网格雨线，复用几何；阴雨雾切换在时辰面板，一键恢复实时／默认
                      people.js：Q 版僧人（程序生成的低多边形 + 顶点颜色，大家同一种颜色）；只画服务器确认过的人，看不到大家时不画别人
                      monk-vat.js：人物低模（#168，Tripo 1000 Mesh、1,818 面）：GPU 顶点动画（VAT）+ 一个 InstancedMesh 画所有人；people.js 的程序模型留作看不见的替身（选人、姿势），载入失败或前台关掉就照旧画替身

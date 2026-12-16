@@ -1,8 +1,8 @@
 // 静山寺 · 入口：连线、界面、动作。
-// 诚实原则：① 生产环境里，画面上的每个人都对应一个真实连线；演示模式只能显式打开，并一直显示横幅。
+// 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
 //           ② 连不上时不画别人、不显示人数。③ 所有"成功"提示都等服务器确认后才出现。
 import { PROTOCOL, ACTIONS, SEATS, WORLD, setWorld, WORSHIP_BOW_MS, WORSHIP_BOWS } from './shared/rules.js';
-import { I18N, LANGS, CJK, detectLang, translator, personName } from './i18n.js';
+import { I18N, LANGS, CJK, detectLang, translator, personName, dayText } from './i18n.js';
 import { Sound } from './audio.js';
 import { createLecturePlayer } from './lecture.js';
 import { createScene3D, createInert, webglOK } from './scene3d/index.js';
@@ -18,9 +18,9 @@ import { nextDelay, isStale, toSnapshot, fetchTimeout, snapshotAge, leaseDelay, 
 import { applyCrowd } from './shared/crowd.js';
 import { mountEffectsPanel } from './scene3d/effects-panel.js';
 import { pileOffset } from './scene3d/sweep.js';
-import { createEnvironment, formatHour } from './scene3d/environment.js';
+import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
-import { isMonkCushion } from './shared/monks.js';
+import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
 import { posAt, approachPerson, regionAt, doorNear, walkable, findPath } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
@@ -83,7 +83,7 @@ renderLoading();
 // status: idle（未入寺） connecting live offline demo stopped
 const NIGHT_MINUTES = 5; // 夜晚几分钟过完（temple-front#146）：后台没有送 night.minutes 时用这个
 const W = watchState(); // 观礼（#116）：还没真的入寺、连上时要观礼
-const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, garden: null, leaves: null, offset: 0, status: 'idle', map: 'nalanda', nightMinutes: NIGHT_MINUTES }; // map：画面现在是哪一张地图（#414），快照的 map 不一样就换
+const S = { crowd: { s: 2, cells: new Map() }, me: null, people: new Map(), offerings: { incense: [], lamp: [] }, garden: null, leaves: null, offset: 0, status: 'idle', map: 'nalanda', nightMinutes: NIGHT_MINUTES, mistAmount: MIST_AMOUNT, lampAmount: 1 }; // map：画面现在是哪一张地图（#414），快照的 map 不一样就换
 let stopWorshipSound = null; // 自己三拜的磬声：Sound.worship 回传的停止函数（#246；放在前面，setStatus 早早就会用到）
 let framed = false; try { framed = window.top !== window.self; } catch { framed = true; }
 const RENDER_TEST=qp.has('render-test');
@@ -209,9 +209,13 @@ function toast(text, ms = 3200, btn) {
 let bannerKey = null, bannerBtn = null, bannerVars = null, bannerBtn2 = null;
 // 后台设定（#20）：服务器在快照里给的 cfg（座位数、冷却、鞠躬距离）。没有就用规则表的默认值（例如演示模式）
 const WATCH_VOLUME = 0.6; // 观礼时讲堂录播的音量（没有自己的位置，不照距离算）
-const cfgNight = (c) => (Number.isFinite(c['night.minutes']) ? c['night.minutes'] : NIGHT_MINUTES);
+// 后台「寺院」那一组管的画面（temple-front#146）：夜晚几分钟过完、雾多浓、晚上灯多亮；没有送就用默认值
+function cfgScene(c) {
+  const num = (k, d) => (Number.isFinite(c[k]) && c[k] >= 0 ? c[k] : d);
+  S.nightMinutes = num('night.minutes', NIGHT_MINUTES); S.mistAmount = num('scene.mist', MIST_AMOUNT); S.lampAmount = num('scene.lamps', 1);
+}
 let CFG = BOOT_CFG && typeof BOOT_CFG === 'object' ? BOOT_CFG : {}; // 先用 /cfg.json 的（收到快照前的横幅，例如"寺中已满（N 人）"，也照后台的座位数），快照的 cfg 再覆盖
-S.avatars = CFG.avatars; S.nightMinutes = cfgNight(CFG); // 人物外观用几款（#168）：画面照 S.avatars 选，后台改了经 cfg 跟着换（setCfg）
+S.avatars = CFG.avatars; cfgScene(CFG); // 人物外观用几款（#168）：画面照 S.avatars 选，后台改了经 cfg 跟着换（setCfg）
 const lecture = createLecturePlayer({
   root: $('#lecturePanel'), media: $('#lectureMedia'), listenButton: $('#btnListen'), /* 顶部的耳机图标（#76） */ t: (key, values) => t(key, values),
   now: () => Date.now() + S.offset, config: () => CFG, connected: () => canAct() || S.status === 'watch', entered: () => scene.FX.entered,
@@ -226,7 +230,7 @@ const lecture = createLecturePlayer({
 const cfgOf = (k, d) => (typeof CFG[k] === "number" ? CFG[k] : d);
 // 换上新的设定：快照是整份替换，cfg 是合并；两条路都照新的冷却重算本地倒计时（断线期间后台改了冷却，重连的快照也要算，#155 ChatGPT）
 function setCfg(next) {
-  const old = CFG; CFG = next; S.avatars = next.avatars; S.nightMinutes = cfgNight(next); recool(CD, old, CFG, Date.now(), (a) => ACTIONS[a]?.cooldown || 0);
+  const old = CFG; CFG = next; S.avatars = next.avatars; cfgScene(next); recool(CD, old, CFG, Date.now(), (a) => ACTIONS[a]?.cooldown || 0);
   // 移动方式（amzzoo/temple#450）：服务器忙的时候暂时只能点地面走；变了如实说一声（还没进到画面里就不说，按方向键时再说）
   if (old && old !== next && (old['move.click'] === 1) !== (next['move.click'] === 1) && typeof onMoveMode === 'function') onMoveMode(next['move.click'] === 1);
 }
@@ -249,7 +253,13 @@ function updOnline() {
   $('#online').textContent = RENDER_TEST?'':S.status === 'demo' ? t('demo_count') : S.status === 'live' || S.status === 'watch' ? t('online', { n }) : ''; // 观礼（#116）：人数照样是全寺真的人数（不含观礼的人）
   document.body.classList.toggle('off', !canAct() && S.status !== 'idle');
 }
-function setStatus(s) { S.status = s; updOnline(); if (s !== 'live' && s !== 'demo') { $('#scene').style.cursor = 'default'; hidePop(); Med.pending = 0; Med.cushion = null; endWorshipSound(); } lecture.update(); } // 断线：等确认的坐下作废（重连后照常再选）；余下的磬声不敲（重连后照快照的进度再排）
+// 近 24 小时的来访（temple-front#158）：看得到大家的时候才写；演示模式、旧的服务器没有 day，就没有这一行。只在状态、语言变了时重写
+function updDay() {
+  const el = $('#day'), s = !RENDER_TEST && (S.status === 'live' || S.status === 'watch') ? dayText(LANG, S.day, S.dayAt) : [];
+  el.replaceChildren(...s.map((x) => Object.assign(document.createElement('span'), { textContent: x }))); el.title = t('day_note'); el.hidden = !s.length;
+}
+$('#day').addEventListener('click', () => toast(t('day_note'), 8000));
+function setStatus(s) { S.status = s; updOnline(); updDay(); if (s !== 'live' && s !== 'demo') { $('#scene').style.cursor = 'default'; hidePop(); Med.pending = 0; Med.cushion = null; endWorshipSound(); } lecture.update(); } // 断线：等确认的坐下作废（重连后照常再选）；余下的磬声不敲（重连后照快照的进度再排）
 
 // ---------- 冷却显示（以服务器为准，本地只是提示） ----------
 const CD = {};
@@ -269,6 +279,7 @@ const SLOW = { incense: 'slow_incense', bell: 'slow_bell', worship: 'slow_worshi
 const REASON = {
   cooldown: (a) => SLOW[a] || 'slow_wait', worship: () => 'slow_worship', room: () => 'slow_bell', target: () => 'gone', pair: () => 'pair_bow',
   mine: (a) => 'mine_' + a, full: (a) => 'full_' + a, far: () => 'far', taken: (a) => (a === 'worship' ? 'mat_taken' : 'cushion_taken'), // 礼拜垫（#359）、蒲团（#344）有人
+  monk: () => 'monk_busy', // 他在打坐、经行、走路，现在不回应（temple-front#146）
   changed: () => 'garden_changed', growing: () => 'garden_growing', dry: () => 'garden_dry', empty: (a) => (a === 'brick' ? 'brick_empty' : 'water_empty'), clean: () => 'sweep_clean', // 菜园（#366）、挑水（#369）、落叶（#368）
 };
 
@@ -424,11 +435,13 @@ addEventListener('keydown', (e) => {
 
 // ---------- 选中再鞠躬、点场景里的物件 ----------
 // 点人物 = 选中（脚下光环、名字、「鞠躬」按钮）；点地面或 Esc 取消。键盘：Tab / Shift+Tab 按远近依次选人，Enter 鞠躬。
-const here = (p) => posAt(p, Date.now());
+// 寺里的僧人（temple-front#146）不是访客，不在 S.people 里：要选他、向他鞠躬时，照行程表和服务器时间现算他此刻在哪里、会不会回礼（free）。不是僧人的 id 是 null
+const monkAt = (id) => { const m = monksAt(WORLD, Date.now() + S.offset)[monkIndex(id)]; return m ? { id, monk: true, free: m.free, x: m.x, z: m.z, dx: m.x, dz: m.z, mt: 0 } : null; };
+const here = (p) => posAt((p.monk && monkAt(p.id)) || p, Date.now());
 const distTo = (p) => { const me = S.people.get(S.me); if (!me) return Infinity; const a = here(me), b = here(p); return Math.hypot(a.x - b.x, a.z - b.z); };
-const nameOf = (p) => personName(LANG, p.n);
+const nameOf = (p) => (p.monk ? t('monk_name') : personName(LANG, p.n)); // 僧人的名牌：「寺里的僧人 · 不是访客」，选中了才看得到（头上没有牌子）
 // 名牌（#579）：服务器给了 tg 才在名字旁加灰色小字「测试」「维护」；普通访客完全照旧
-const tagOf = (p) => { const k = badgeKey(p); return k ? t(k) : ''; };
+const tagOf = (p) => { if (p.monk) return t('monk_tag'); const k = badgeKey(p); return k ? t(k) : ''; };
 function fillName(el, p) {
   el.textContent = nameOf(p);
   const tg = tagOf(p);
@@ -438,7 +451,8 @@ function hidePop() { Sel.p = null; $('#pop').style.display = 'none'; }
 function placePop() {
   const p = Sel.p; if (!p) return;
   const s = scene.seat(p), pop = $('#pop');
-  pop.style.left = clamp(s.x, 70, scene.width - 70) + 'px'; pop.style.top = s.y - s.r * 2.8 + 'px'; pop.style.display = 'block';
+  pop.style.display = 'block'; const half = pop.offsetWidth / 2 + 8; // 整块留在画面里：走近高的人（僧人）时，头顶已经贴近画面上缘
+  pop.style.left = clamp(s.x, half, scene.width - half) + 'px'; pop.style.top = Math.max(s.y - s.r * 2.8, pop.offsetHeight + 8) + 'px';
 }
 function select(p, announce) {
   Sel.p = p;
@@ -446,8 +460,8 @@ function select(p, announce) {
   placePop();
   if (announce) $('#sr').textContent = t('sel_who', { name: nameOf(p) + (tagOf(p) ? ' · ' + tagOf(p) : ''), m: Math.max(1, Math.round(distTo(p))) });
 }
-// 附近的人，由近到远（不含自己、正在离开的人、暂离的人：暂离可能已经断线，服务器会拒绝向他鞠躬）
-const nearby = () => [...S.people.values()].filter((p) => p.id !== S.me && !p.leaving && !p.away).sort((a, b) => distTo(a) - distTo(b));
+// 附近的人，由近到远（不含自己、正在离开的人、暂离的人：暂离可能已经断线，服务器会拒绝向他鞠躬）；寺里的僧人只在会回礼的时候算进来
+const nearby = () => [...S.people.values()].filter((p) => p.id !== S.me && !p.leaving && !p.away).concat(scene.monks().map(monkAt).filter((m) => m?.free)).sort((a, b) => distTo(a) - distTo(b));
 // 返回 false = 已经过了最后一个人（或没有人），让 Tab 照常把焦点移到界面按钮上
 function tabSelect(back) {
   if (!canAct()) return false;
@@ -463,9 +477,10 @@ function tabSelect(back) {
 // 鞠躬：对方在 reach 米内就直接鞠躬；太远就先走到旁边。对方可能还在走，最多追 3 次。
 // 追人的走路带记号 'bow:<对方 id>'：Esc、点地面会取消它（cancelChase），不会到了之后自己鞠躬；去上香等别的走路不受影响。
 function bowTo(id, tries = 0) {
-  const q = S.people.get(id);
-  if (!q || q.leaving) return toast(t('gone'));
   if (!canAct()) return toast(t('offline_act'));
+  const q = S.people.get(id) ?? monkAt(id);
+  if (!q || q.leaving) return toast(t('gone'));
+  if (q.monk && !q.free) return toast(t('monk_busy')); // 打坐、经行的僧人不回礼：先说，不叫人走过去（走到了会再问一次）
   if (cool('bow')) return toast(t('slow_wait'));
   if (distTo(q) <= cfgOf('bow.reach', ACTIONS.bow.reach)) return doAct('bow', { to: id });
   if (q.away) return toast(t('away_target')); // 暂离（可能已断线）：不追过去，免得走到了才被拒绝
@@ -474,7 +489,7 @@ function bowTo(id, tries = 0) {
   if (!spot) return toast(t('blocked'));
   walker.to(spot, () => bowTo(id, tries + 1), (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, { tag: 'bow:' + id });
 }
-const cancelChase = () => { for (const id of S.people.keys()) if (walker.drop('bow:' + id)) return id; return null; };
+const cancelChase = () => { const tag = walker.tag(); if (tag?.startsWith('bow:')) walker.drop(tag); };
 // 追的人离开了或暂离了：停下，说明原因
 function chaseLost(id, key) { if (walker.drop('bow:' + id)) toast(t(key)); }
 
@@ -668,7 +683,7 @@ function applyLang() {
   updEnvironment(); lecture.update(); effectsPanel?.update();
   if (bannerKey) banner(bannerKey, bannerBtn, bannerVars, bannerBtn2);
   if (Sel.p) fillName($('#popName'), Sel.p);
-  updSoundBtn(); updOnline(); scene.invalidate();
+  updSoundBtn(); updOnline(); updDay(); scene.invalidate();
 }
 
 // ---------- 收到消息 ----------
@@ -678,7 +693,7 @@ function addPerson(p, fresh) {
   const old = S.people.get(p.id);
   S.people.set(p.id, { ...p, mt: Date.now(), born: old && !fresh ? old.born : performance.now(), anim: null, leaving: 0 });
 }
-function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) startAct(q, p.act.a, p.act.t0, p.act.to); }
+function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) { startAct(q, p.act.a, p.act.t0, p.act.to); if (p.act.a === 'bow') scene.monkBow(p.act.to, p.act.t0, p.id); } }
 // 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
 const localT0 = (t0) => performance.now() - (typeof t0 === 'number' ? Math.max(0, Date.now() + S.offset - t0) : 0);
 function isWorshiping(p) {
@@ -690,6 +705,7 @@ function endWorshipSound() { stopWorshipSound?.(); stopWorshipSound = null; }
 // 每人同一时间只有一个进行中的动作（和服务器的 p.act 一致）：新的动作取代旧的。
 function startAct(p, a, t0, to) {
   p.anim = animFor(a, p, S.people.get(to), localT0(t0));
+  const monk = p.anim && a === 'bow' && !p.anim.to && monkAt(to); if (monk) p.anim.at = { x: monk.x, z: monk.z }; // 向寺里的僧人鞠躬：转向他（#146）
   p.riseAt = undefined;
   if (p.id !== S.me) return;
   endWorshipSound();
@@ -759,6 +775,7 @@ function handle(m) {
       S.garden = m.garden || null; // 菜园（#366）：服务器没有（旧版、演示模式）就不画菜
       S.bricks = m.bricks || null; // 搬砖（#367）：工地的真实砖数
       S.count = typeof m.count === 'number' ? m.count : undefined;
+      S.day = m.day; S.dayAt = m.now; // 近 24 小时的来访：快照那一刻的，之后不更新
       if (!m.http) { HW.entering = false; HW.lease = null; S.http = false; } // 连上了（入寺或实时观礼）：租约交给这条连线了
       if (m.watch) { S.free = m.free | 0; if (!m.http) setTurn(m); setStatus('watch'); watchBanner(); } // 普通观礼的候补位置看租约（renewLease）
       else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); if (!DEMO) { versionWatch.check(); showNewVersion(); } } // 重连成功也查一次有没有只改前端的新版本（#330）
@@ -871,8 +888,9 @@ function ev(m) {
       break;
     }
     case 'bow': {
-      // 对方或自己不在名单上也不能漏掉"有人向你鞠躬"的提示；弧线只在两人都在时画
-      if (S.people.has(m.by) && S.people.has(m.to)) scene.arc(m.by, m.to);
+      // 对方或自己不在名单上也不能漏掉"有人向你鞠躬"的提示；弧线只在两人都在时画（scene.arc 自己看）
+      scene.arc(m.by, m.to); scene.monkBow(m.to, m.t0, m.by); // 对象是寺里的僧人（#146）：画面照 t0 演他看过来、点头
+      if (m.by === me && monkIndex(m.to) >= 0) setTimeout(() => { if (canAct()) toast(t('monk_nod')); }, Math.max(0, m.t0 + MONKS.bowBackMs - Date.now() - S.offset)); // 他点头的那一刻才说；不说「已回礼」，那是真人的
       if (m.by === me) Sound.soft();
       if (m.to === me) {
         if (m.back) { Sound.soft(); toast(t('bowed_back')); }
@@ -967,10 +985,10 @@ function onBye(reason) {
   if (reason === 'origin') return stop('origin');
   setStatus('offline'); banner('offline'); conn.retry();
 }
-// 观礼（#116）：寺里满了，可以先观礼：没有自己的小人、不算人数，看得到山门附近真的人、听得到钟声。有空位时可以直接入寺（同一条连线送 hello）
+// 观礼（#116）：寺里满了，可以先观礼：没有自己的小人、不算人数，看得到山门附近真的访客、听得到钟声。有空位时可以直接入寺（同一条连线送 hello）
 function startWatch() { stopHttpWatch(); watchOn(W, 'choose'); banner('connecting'); conn.connect(); }
 // 普通观礼（#200 第 4 部分第 2 步，public/httpwatch.js）：实时观礼满了，看大家同一份、每几秒更新一次的 /watch.json。
-// 画面上都是真的人（服务器那一刻的位置、目的地、状态），不画动作；太旧就如实说"更新暂停"、不画别人。分页在背景时不拿，回来马上拿。
+// 画面上的访客都是真的人（服务器那一刻的位置、目的地、状态），不画动作；太旧就如实说"更新暂停"、不画别人。分页在背景时不拿，回来马上拿。
 // 实时观礼有空位（live）时给"改看实时"按钮，访客自己按才连 WebSocket，不会大家一起自动改回去（#116 维护者决定 B）
 const HW = { on: false, timer: 0, fails: 0, t: -1, fresh: 0, every: 5000, live: 0, got: false, lease: null, q: '', leaseTimer: 0, entering: false, want: false };
 // 第三段（#326）：不再一进来就拿租约；按了「排队入寺」才拿（HW.want）。从实时观礼掉下来、本来就在排的（HW.lease）照旧续
