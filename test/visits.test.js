@@ -95,6 +95,15 @@ test('front#158 每周、每月：不重复的人数（每天都来算一位）�
   assert.equal(JSON.parse(JSON.stringify(s.v)).done.length, 0);
 });
 
+test('front#158 旧版（只留 24 小时）的存档：week、month 的 since 不早过 24 小时前，不把删掉的说成算过', () => {
+  const now = T0 + 3 * DAY_MS;
+  const saved = { v: 1, salt: 'x', since: T0, done: [['k1', now - 2 * 3600_000, now - 3600_000]], open: [] }; // 旧版：没有 keep
+  const r = createVisits({ now: () => now, saved }).stats();
+  assert.equal(r.week.since, now - DAY_MS); assert.equal(r.month.since, now - DAY_MS); assert.equal(r.week.n, 1);
+  const again = createVisits({ now: () => now, saved: { ...saved, keep: 30 * DAY_MS } }).stats();
+  assert.equal(again.week.since, T0, '新版存的（留 30 天）照原来的 since');
+});
+
 test('front#158 每周前 3 个国家：照不重复的人数大到小，一样多照代码；ZZ、不知道的不排；同一位算最后一次来访的国家；没有就不给', () => {
   const s = setup();
   s.come('x'); s.go(MIN);

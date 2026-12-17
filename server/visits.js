@@ -24,7 +24,8 @@ const goodCc = (x) => typeof x === 'string' && /^[A-Z]{2}$/.test(x) && x !== 'ZZ
 export function createVisits({ now = Date.now, saved = null, tokens = [], max = MAX_DONE, log = null } = {}) {
   const t0 = now(), ok = saved?.v === 1 && typeof saved.salt === 'string' && Number.isFinite(saved.since) && saved.since <= t0;
   const salt = ok ? saved.salt : randomBytes(16).toString('base64url');
-  let since = ok ? saved.since : t0;
+  // keep：存档那一版留多久；旧版（没写）只留 24 小时，更早离开的已经删了，since 不能早过那时（不然一周、一个月会少算却说从更早算起）
+  let since = ok ? Math.max(saved.since, t0 - (Number.isFinite(saved.keep) ? Math.min(saved.keep, KEEP_MS) : DAY_MS)) : t0;
   const keyOf = (token) => createHmac('sha256', salt).update(token).digest('base64url').slice(0, 12);
   const open = new Map();   // token -> { k, s, e, cc }：还没结束的来访；e 是断线的时刻，在线是 null；cc 国家（不知道是 null）
   let done = [];            // [k, s, e, cc]：结束了的来访，cc 不知道就没有第 4 项
@@ -114,6 +115,6 @@ export function createVisits({ now = Date.now, saved = null, tokens = [], max = 
     longest() { let s = Infinity; for (const v of open.values()) if (v.e === null && v.s < s) s = v.s; return s === Infinity ? null : now() - s; },
     get dirty() { return dirty || open.size > 0; }, // 有人在寺里也要存：突然断电时才知道他至少待到什么时候
     // 存档：还在线的人写此刻；突然断电时，重启后照最后一次存的时刻算离开
-    toJSON() { const t = now(); dirty = false; return { v: 1, salt, since, done, open: [...open.values()].map((v) => rec(v.k, v.s, v.e ?? t, v.cc)) }; },
+    toJSON() { const t = now(); dirty = false; return { v: 1, keep: KEEP_MS, salt, since, done, open: [...open.values()].map((v) => rec(v.k, v.s, v.e ?? t, v.cc)) }; },
   };
 }
