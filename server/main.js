@@ -614,7 +614,7 @@ export function start(opts = {}) {
     const snap = room.snapshot(null, new Set(watchList.keys()));
     for (const p of snap.people) { p.l = 1; delete p.act; } // 观礼看到的都在名单外：和 join 一样不带进行中的动作（#137）
     snapCount(snap.count);
-    send(c, { ...snap, day: visits.stats(), watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: M0.interest.counts, crowd: crowdFull(M0) }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
+    send(c, { ...snap, ...visits.stats(), watch: true, free: watchFree, ...wqMsg(v), t: 'snapshot', cfg: toBrowser, rc: M0.interest.counts, crowd: crowdFull(M0) }); // pos：候补第几位；hold：轮到了，座位还留几毫秒
   }
   function stopWatching(c) { if (!c.watch) return; c.watch = false; watchers.delete(c); if (!watchers.size) watchList.clear(); }
   let watchTimer = setInterval(watchTick, WATCH_MS);
@@ -634,7 +634,7 @@ export function start(opts = {}) {
   function buildShared0() {
     const t = room.now(), at = Date.now(), S0 = room.map0; // 共享画面也是默认地图的山门（V1，#414）
     const people = watchPick().map((id) => ({ ...room.pub(room.people.get(id), false), l: 1 }));
-    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.publicCount(), mc: room.publicMapCounts(), seats: room.seats, free: freeSeats(), wait: wl.size, day: visits.stats(),
+    const body = { v: PROTOCOL, t, seq: ++sharedSeq, every: cfg['watch.httpMs'], count: room.publicCount(), mc: room.publicMapCounts(), seats: room.seats, free: freeSeats(), wait: wl.size, ...visits.stats(),
       rc: M0.interest.counts, crowd: crowdFull(M0), ...S0.pub(t), map: S0.id, cfg: toBrowser, // map：看的是哪一张图（#414）
       live: Math.max(0, cfg['watch.max'] - watchers.size), ...(LOADTEST ? { loadtest: true } : {}), people }; // live：实时观礼还有几个空位（有空位时浏览器给"改看实时"按钮，访客自己按）；loadtest：普通观礼的压测程序（scripts/watchload.js）照这个确认打的是压测模式的服务器
     const json = Buffer.from(JSON.stringify(body)), gz = zlib.gzipSync(json);
@@ -801,7 +801,7 @@ export function start(opts = {}) {
     for (const q of snap.people) { const l = seen.get(q.id); if (l) { q.l = l; delete q.act; } } // 名单外两层的人带层、不带进行中的动作（#137：和 join 一样）
     snapCount(snap.count);
     c.crowdOff = I.regionOf(me) !== null; // #323：在殿、讲堂里入寺的（回来的人）不带人群
-    send(c, { ...snap, day: visits.stats(), cfg: toBrowser, rc: I.counts, crowd: c.crowdOff ? null : crowdFull(m) }); // crowd：这张图的远处人群（#116）；rc：这张图每个区域里有几个人（#75）；cfg：后台改过的、画面也要用的设定（#20）
+    send(c, { ...snap, ...visits.stats(), cfg: toBrowser, rc: I.counts, crowd: c.crowdOff ? null : crowdFull(m) }); // crowd：这张图的远处人群（#116）；rc：这张图每个区域里有几个人（#75）；cfg：后台改过的、画面也要用的设定（#20）
   }
   // 传送（#414，go{map}）：Room 照规则检查、让他离开旧图（起身、水和砖放回、动作结束），再放到新图的到达点。
   // 拿得到山门的入寺令牌才走（和入寺同一个桶，#414 审计：几百人同时传送不是没有限流的重连风暴），拿不到回 no{a:'go', reason:'busy', wait}。
