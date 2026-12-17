@@ -81,7 +81,8 @@ export function createVisits({ now = Date.now, saved = null, tokens = [], max = 
     // 普通访客入寺，或断线后回来；info.cc 国家记在这次来访上，浏览器、设备只转给 log，这里不存
     enter(token, info) {
       let v = open.get(token);
-      if (v) v.e = null; else open.set(token, (v = { k: keyOf(token), s: now(), e: null, cc: goodCc(info?.cc) ? info.cc : null }));
+      // 回来的：没有国家就补上（#661 上线前就在线、从存档还原的人没存国家；允许永久在线，不补就永远排不进去），已有的不改
+      if (v) { v.e = null; if (!v.cc && goodCc(info?.cc)) v.cc = info.cc; } else open.set(token, (v = { k: keyOf(token), s: now(), e: null, cc: goodCc(info?.cc) ? info.cc : null }));
       for (const w of NAMES) seen[w].set(v.k, v.cc);
       dirty = true; log?.on(v.k, info);
     },
