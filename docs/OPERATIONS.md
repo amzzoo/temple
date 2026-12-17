@@ -62,6 +62,15 @@ sudo tcpdump -tttt -nvr /var/tmp/cn.pcap      # 看完：sudo systemctl stop cn-
 - 看范围：https://globalping.io 免费、不用登录，选 HTTP、HTTPS、地点 China。用程序就 POST `https://api.globalping.io/v1/measurements`；第二次把 `locations` 写成上一次的测量编号，就是同一批测试点，拿来对照只用 IP 和别的网站。每个 IP 每小时 250 次（`/v1/limits` 看还剩多少），用完等它恢复。
 - 从外面的测试网站连 jingshan.org 会把网址交给第三方：globalping 维护者 2026-12-16 准过（#654），换别的网站先问；只连亚马逊公开的测试 IP 不用问。
 
+## 新连线卡十几秒、之后很快：先查 IPv6（temple-front#169）
+
+2026-12-17 查清：jingshan.org 有 AAAA（12-16 15:54 UTC 加的），但 **Lightsail 的 IPv6 防火墙只开了 80**。Lightsail 的 IPv4、IPv6 防火墙是分开的两张表，v4 那张开了 443 不代表 v6 也开了。v6 的 443 封包到不了机器，浏览器、代理先试 v6，等超时才换 v4。Chrome 直连只多等约 0.3 秒；经过代理（Clash 等）常卡十几秒。首页卡一次，进寺的 `/ws` 是另开的连线，又卡一次；中间走 HTTP/2 共用连线，所以很快。
+
+- 查：`node scripts/check-ipv6.mjs`。网址有 AAAA 时，从同一批 Globalping 测试点测 v6 的 80、v6 的 443、v4 的 443。结束码 1 = v6 的 443 不通。
+- 证据：Nginx 有听 `[::]:443`、本机没有防火墙（`ufw status`、`ip6tables -S INPUT`），v6 的 80 通、443 不通，就是 Lightsail 那一层。要确认就在网站机上抓 `ip6 and tcp and (dst port 443 or dst port 80)`：443 的 SYN 一个都没到。`access.log` 里 v6 客户端（第一栏有冒号）只有 80 的 301、没有 443 的请求，也是同一个征兆。
+- 修（AI 没有 Lightsail、域名的权限，要维护者做）：Lightsail 控制台 → 机器 → Networking → IPv6 firewall → 加 HTTPS（TCP 443），马上生效；或者在域名商删掉 AAAA。
+- **换服务器、加或改 AAAA、改 Lightsail 防火墙之后都跑一次 `check-ipv6.mjs`**。服务器的同 IP 座位上限对 v6 按 /64 算（`server/main.js` 的 `ipKey`），开 v6 不会让人多占座。
+
 ## 部署
 
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
