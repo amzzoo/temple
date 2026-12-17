@@ -64,7 +64,7 @@ sudo tcpdump -tttt -nvr /var/tmp/cn.pcap      # 看完：sudo systemctl stop cn-
 
 ## 新连线卡十几秒、之后很快：先查 IPv6（temple-front#169）
 
-2026-12-17 查清：jingshan.org 有 AAAA（12-16 15:54 UTC 加的），但 **Lightsail 的 IPv6 防火墙只开了 80**。Lightsail 的 IPv4、IPv6 防火墙是分开的两张表，v4 那张开了 443 不代表 v6 也开了。v6 的 443 封包到不了机器，浏览器、代理先试 v6，等超时才换 v4。Chrome 直连只多等约 0.3 秒；经过代理（Clash 等）常卡十几秒。首页卡一次，进寺的 `/ws` 是另开的连线，又卡一次；中间走 HTTP/2 共用连线，所以很快。
+2026-12-17 查清：jingshan.org 有 AAAA（12-16 15:54 UTC 加的），但 **Lightsail 的 IPv6 防火墙只开了 80**。Lightsail 的 IPv4、IPv6 防火墙是分开的两张表，v4 那张开了 443 不代表 v6 也开了。v6 的 443 封包到不了机器，浏览器、代理先试 v6，等超时才换 v4。Chrome 直连只多等约 0.3 秒；经过代理（Clash 等）常卡十几秒。首页卡一次，进寺的 `/ws` 是另开的连线，又卡一次；中间走 HTTP/2 共用连线，所以很快。访客看到的样子：一直显示「正在入寺」，有时刷新一下人物才出来。这是因为页面等一条连线最多 20 秒，连不上就照退避重试（`public/conn.js`，约 1、2、4、8… 秒，最多 20 秒左右），连着失败几次以后，等下一次重试比刷新重来还慢。维护者 12-17 16:22 UTC 在 IPv6 防火墙开了 443，复测 3/3 通，他确认已经快了。
 
 - 查：`node scripts/check-ipv6.mjs`。网址有 AAAA 时，从同一批 Globalping 测试点测 v6 的 80、v6 的 443、v4 的 443。结束码 1 = v6 的 443 不通。
 - 证据：Nginx 有听 `[::]:443`、本机没有防火墙（`ufw status`、`ip6tables -S INPUT`），v6 的 80 通、443 不通，就是 Lightsail 那一层。要确认就在网站机上抓 `ip6 and tcp and (dst port 443 or dst port 80)`：443 的 SYN 一个都没到。`access.log` 里 v6 客户端（第一栏有冒号）只有 80 的 301、没有 443 的请求，也是同一个征兆。
