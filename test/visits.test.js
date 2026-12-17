@@ -119,6 +119,18 @@ test('front#158 每周前 3 个国家：照不重复的人数大到小，一样�
   assert.deepEqual(v.stats().week.cc, [['CN', 2], ['JP', 2], ['SG', 2]], '重启后还在');
 });
 
+test('#661 存档里没有国家、一直在线的人：重连时补上国家；已有的不改', () => {
+  const clock = { t: T0 + DAY_MS };
+  const old = createVisits({ now: () => clock.t - 10 * MIN });
+  old.enter('tok-long');                                  // 上线前进来的：没有国家
+  const v = createVisits({ now: () => clock.t, saved: JSON.parse(JSON.stringify(old)), tokens: ['tok-long'] });
+  v.enter('tok-long', { cc: 'SG' });                       // 部署重启后重连
+  assert.deepEqual(v.stats().week.cc, [['SG', 1]], '补上了');
+  v.left('tok-long'); v.enter('tok-long', { cc: 'JP' });  // 宽限期内回来，同一次来访
+  clock.t += 11_000;
+  assert.deepEqual(v.stats().week.cc, [['SG', 1]], '已有的不改');
+});
+
 test('#645 服务器：快照和 /watch.json 带 day；观礼的人不算；重启后人数还在', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-visits-'));
   const boot = async () => { const a = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir }); await new Promise((r) => a.server.once('listening', r)); return a; };
