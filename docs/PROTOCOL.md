@@ -114,6 +114,7 @@
 - 兜率天 `tushita`（#716，PROTOCOL 52）：夜摩天最北边、最高的云边 `toTushita` 带子上去，兜率天最南边的 `toYama` 回来，落在夜摩天 `arrive.tushita`。消息格式没变。
 - 灵鹫山 `gijjhakuta`（#730，PROTOCOL 53）：竹林精舍东边横路尽头的 `toGijjhakuta` 带子过去，山脚的 `toBamboo` 回来，落在竹林精舍 `arrive.gijjhakuta`。入口物件可以写 `yaw`（只给画面用：刚到时朝哪边看）。消息格式没变。
 - 五台山佛光寺 `foguang`（#714，PROTOCOL 54）：山水寺院云顶塔院西边多了一条山路（`shared/land.js` 的 `TRAIL`，设计），尽头的 `toFoguang` 带子过去；佛光寺山门外的 `toMountain` 回来，落在山水寺院 `arrive.foguang`。不能飞（人间的寺）。消息格式没变。带子上的 `seen` 只给画面用：落脚点离带子直线这么多米以内，刚到时背对它看。
+- 桑耶寺 `samye`（#737，PROTOCOL 57）：山水寺院藏寺前院东边石板路尽头的 `toSamye` 带子过去，东门外沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.samye`。消息格式没变。
 - 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
   活动范围（#718）：地图可以写 `flyBounds`（多边形），没写就用 `walk` 的外框；范围外是远景，飞不进去。目的地在范围外，服务器拉回范围里离它最近、直线飞得到的落脚处（`flyLand()`，广播的是真正的落点）；目的地在范围里但直线会飞出范围（凹形的边界），回 `blocked`（`flyPath()`）。
   飞多高、飞不过去的高物（#716，PROTOCOL 52）：地图可以写 `flyHigh`（最高离地几米，没写是 `FLY_HIGH` 18；兜率天 40）和 `flySolid: [{ x, z, r, r0?, low?, high, gap? }]`（圆柱或环，离地 `low` 到 `high` 米之间飞不过去；`gap: { a, hw, low }` 是环上朝 `a` 的门道，低于 `low` 可以过）。写了的图，`flyPath()` 照 `flyStep()` 一步一步算这条直线上每一处的高度，会撞上就回 `blocked`；高得过去就从上面过。没写的图照旧，中间的障碍一律不查。高度照样不进协议：服务器和浏览器用同一份算法（`flownAt()`），半路改目的地从此刻的高度接着算。
