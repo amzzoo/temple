@@ -63,8 +63,22 @@ export function makeGate(T) {
   }
   for(const s of [-1,1])
     put(new T.PlaneGeometry(5.42,21.5),0xffffff,s*6.35,12.7,0,0,-s*Math.PI/2);
-  flush(new T.MeshStandardMaterial({map:tex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,vertexColors:true,roughness:.48,metalness:.16}));
+  flush(new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.21,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,vertexColors:true,roughness:.48,metalness:.16}));
   for(const s of [-1,1]){
+    for(const f of [-1,1])for(let j=0;j<4;j++){
+      const u=s*(14.825+j*6.05);
+      for(let i=0;i<22;i++){
+        const a=Math.PI*i/22,b=Math.PI*(i+1)/22;
+        const X=t=>2.7*Math.cos(t),Y=t=>20.3+3.95*Math.sin(t);
+        const l=Math.hypot(X(b)-X(a),Y(b)-Y(a));
+        put(new T.BoxGeometry(l+.026,.128,.23),light,u+(X(a)+X(b))/2,(Y(a)+Y(b))/2,3.085*f,0,0,Math.atan2(Y(b)-Y(a),X(b)-X(a)));
+      }
+      for(let k=-1;k<=1;k++){
+        const y=14.42+5.14*k;
+        put(new T.SphereGeometry(.32,12,8).scale(1,1.28,.65),j%2?jade:red,u,y,f*3.06);
+        put(new T.TorusGeometry(.4,.074,6,16).scale(1,1.28,1),light,u,y,f*3.09);
+      }
+    }
     const x=21.35*s;
     box(x,15,0,30,30,6,gold,.12);
     for(const [y,h,d,c] of [[.36,.72,6.9,blue],[.94,.44,7,light],[2.1,1.9,6.25,bronze],[3.2,.42,6.7,gold],[3.55,.22,6.4,light],[25,.6,6.55,bronze],[25.5,.45,6.95,light],[27.7,.5,6.65,jade],[28.2,.47,7,light],[29.7,.55,6.9,gold]])
@@ -111,7 +125,7 @@ export function makeGate(T) {
       turn(u,36.48,0,[[.82,0],[.61,.52],[.2,.61],[.4,1],[0,2.15]],light,16);
     }
   }
-  box(0,27.7,0,12.71,4.6,6,silver,.09);
+  box(0,27.74,0,12.71,4.52,6,silver,.09);
   for(const f of [-1,1]){
     box(0,27.7,f*3.12,13.1,3.8,.48,blue,.1);
     for(const y of [25.8,29.6])box(0,y,3.25*f,13.8,.32,.58,light,.07);
@@ -131,11 +145,11 @@ export function makeGate(T) {
       if(i===6)turn(x,y,3.8*f,[[.18,-.42],[.13,-.34],[.09,-.12],[0,0]],gold,8);
     }
     if(f>0){
-      box(0,25.475,0,12.68,.09,5.9,blue);
+      box(0,25.505,0,12.68,.09,5.9,blue);
       for(let i=-4;i<=4;i++)for(let j=-1;j<=1;j++){
         const x=1.4*i,z=1.8*j;
-        put(new T.BoxGeometry(.94,.03,.94),light,x,25.415,z,0,Math.PI/4);
-        put(new T.BoxGeometry(.7,.02,.7),jade,x,25.41,z,0,Math.PI/4);
+        put(new T.BoxGeometry(.94,.03,.94),light,x,25.445,z,0,Math.PI/4);
+        put(new T.BoxGeometry(.7,.02,.7),jade,x,25.417,z,0,Math.PI/4);
       }
     }
   }
@@ -154,7 +168,7 @@ export function makeGate(T) {
       #include <color_fragment>
       float ao=1.-.35*exp(-max(gp.y,0.)*.88)-.22*exp(-abs(gp.y-24.95));
       float silk=sin(17.*gp.y+sin(3.*gp.x)+sin(gp.z*9.))*sin(8.*gp.x+gp.z);
-      diffuseColor.rgb*=ao*(.95+.044*silk+.056*sin(.8*gp.y+.2*gp.x));
+      diffuseColor.rgb*=ao*(.87+.085*silk+.16*sin(.8*gp.y+.2*gp.x))*(1.-.35*exp(-abs(gp.y-3.01)*3.));
     `);
   };
   flush(metal);
