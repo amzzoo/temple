@@ -99,7 +99,7 @@ const EVERY = 160, MANY = 10; // 隔多久放一批（毫秒）、一批最多�
 export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, rest = pacer(signal) } = {}) {
   let done; const all = new Promise((r) => { done = r; });
   if (!parallel(renderer)) return { first: async () => {}, open: () => done(), frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
-  const known = new WeakMap(), lit = new WeakSet(), busy = new WeakSet(), held = new Map(), queue = new Set(), ready = new Set(), shades = [], had = new Set(), fade = fader(renderer), of = (m) => renderer.properties.get(m);
+  const known = new WeakMap(), lit = new WeakSet(), early = new WeakSet(), busy = new WeakSet(), held = new Map(), queue = new Set(), ready = new Set(), shades = [], had = new Set(), fade = fader(renderer), of = (m) => renderer.properties.get(m);
   let opened = false, running = false, last = 0, swaps = 0, spare = false;
   const mats = (o) => [o.material].flat().filter(Boolean), sort = (o) => [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.geometry?.attributes.color, !!o.geometry?.attributes.uv, !!o.geometry?.attributes.normal].join(); // 同一个材质，这几样不同就是不同的着色器
   const met = (o) => mats(o).every((m) => known.get(m)?.has(sort(o))), meet = (o) => { for (const m of mats(o)) { if (!known.has(m)) known.set(m, new Set()); known.get(m).add(sort(o)); } };
@@ -140,7 +140,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
     scene.traverseVisible((o) => {
       if (o.isLight) { if (!lit.has(o)) { lit.add(o); lamps.push(o); } return; }
       if (!o.material || held.has(o) || !drawn(o)) return;
-      if (!met(o)) { held.set(o, o.layers.mask); o.layers.mask = 0; queue.add(o); return; }
+      if (!met(o) || !opened && !early.has(o)) { held.set(o, o.layers.mask); o.layers.mask = 0; queue.add(o); return; }
       for (const m of mats(o)) if (!busy.has(m) && of(m).__version !== undefined && of(m).__version !== m.version) { if (!stale.has(m)) stale.set(m, []); stale.get(m).push(o); }
     });
     for (const [m, users] of stale) swap(m, users);
@@ -163,7 +163,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
     async first(list = null) {
       scene.traverseVisible((o) => { if (o.isLight) lit.add(o); });
       if (!list) { list = []; scene.traverseVisible((o) => { if (o.material && drawn(o)) list.push(o); }); }
-      renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(renderer, programs(renderer, fade.stage.children), signal); list.forEach(meet);
+      renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(renderer, programs(renderer, fade.stage.children), signal); for (const o of list) { meet(o); early.add(o); } // 没叫 open 以前只有这些露出来：后来建的就算材质已经编译过也先藏着，一座房子不会先出来半座
     },
     open() { opened = true; },
     frame(draw) {
