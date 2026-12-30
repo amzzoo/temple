@@ -10,6 +10,7 @@ import { PROTOCOL } from '../shared/rules.js';
 import { buildSumeru } from '../shared/sumeru.js';
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
 import { buildYama } from '../shared/yama.js';
+import { buildNaga } from '../shared/naga.js';
 import { decode } from '../shared/wire.js';
 import { start } from '../server/main.js';
 
@@ -99,4 +100,13 @@ test('忉利天和夜摩天：从城南走得到北边的云边，两边的带�
   assert.equal(edgeAt(T.arrive.yama, T), null); assert.equal(edgeAt(Y.spawn, Y), null);
   const p = room.join('yamaabcdefghijklmnopqrs').person; p.map = 'trayastrimsa'; p.x = p.dx = 0; p.z = p.dz = -83;
   assert.equal(room.go(p.id, 'yama').from, 'trayastrimsa'); assert.ok(Math.hypot(p.x, p.z - Y.spawn.z) < 3);
+});
+
+test('须弥山东岸和龙宫：走得到、带子互通、回来落在东岸（#705）', () => {
+  const N = buildNaga(), room = new Room({ now: () => 1e9, maps: { sumeru: S, naga: N } });
+  assert.ok(findPath(S.spawn, { x: 14.4, z: 22 }, S)); assert.ok(findPath(N.spawn, { x: 0, z: 64.2 }, N));
+  assert.equal(edgeAt({ x: 14.4, z: 22 }, S), 'toNaga'); assert.equal(edgeAt({ x: 0, z: 64.2 }, N), 'toSumeru');
+  assert.equal(edgeAt(S.arrive.naga, S), null); assert.equal(edgeAt(N.spawn, N), null);
+  const p = room.join('nagaabcdefghijklmnopqrs').person; p.map = 'naga'; p.x = p.dx = 0; p.z = p.dz = 64.2;
+  assert.equal(room.go(p.id, 'sumeru').from, 'naga'); assert.ok(Math.hypot(p.x - 11, p.z - 22) < 3);
 });

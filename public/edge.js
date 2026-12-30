@@ -28,6 +28,9 @@ export function createEdge({ find, send, later = setTimeout, clear = clearTimeou
 // 点到入口外面那一片（海、湖、天空）：那里不能走，改成走到入口的带子里。别的点原样回传
 export function pastEdge(p, w) {
   if (walkable(p.x, p.z, w)) return p;
-  const o = Object.values(w.objects).find((k) => k.edge && Math.abs(p.x - k.x) < k.hw && (p.z - k.z) * (k.z - w.spawn.z) > 0);
+  const all = Object.values(w.objects).filter((k) => k.edge);
+  const side = all.find((k) => k.hd > k.hw && Math.abs(p.z - k.z) < k.hd && (p.x - k.x) * (k.x - w.spawn.x) > 0); // 开在东西两边的
+  if (side) return { x: side.x, z: p.z };
+  const o = all.find((k) => k.hd <= k.hw && Math.abs(p.x - k.x) < k.hw && (p.z - k.z) * (k.z - w.spawn.z) > 0);
   return o ? { x: p.x, z: o.z } : p;
 }

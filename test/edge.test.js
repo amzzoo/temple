@@ -73,7 +73,7 @@ test('点到入口外面的湖、海：改成走进带子；旁边的、能走�
   assert.deepEqual(pastEdge({ x: 90, z: 40 }, M), { x: 90, z: 40 });
   assert.deepEqual(pastEdge({ x: 3, z: -150 }, S), { x: 3, z: -131 });
   assert.deepEqual(pastEdge({ x: 5, z: 60 }, S), { x: 5, z: 29.2 });
-  for (const p of [{ x: 0, z: 10 }, { x: 20, z: 24 }, { x: 0, z: -73 }]) assert.deepEqual(pastEdge(p, S), p);
+  for (const p of [{ x: 0, z: 10 }, { x: 20, z: 27 }, { x: 0, z: -73 }]) assert.deepEqual(pastEdge(p, S), p);
 });
 
 test('刚到时背对入口；点地面照阶道的高度', () => {

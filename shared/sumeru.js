@@ -47,9 +47,10 @@ export function buildSumeru() {
     // 设计：往海里走到尽头就回湖山的岸边（shared/land.js 的 SPIT；经文没有写人怎样走到山脚）
     objects: {
       toTrayastrimsa: { x: 0, z: -131, hw: 8, hd: 1, to: 'trayastrimsa', edge: true },
+      toNaga: { x: 14.4, z: 22, hw: 0.6, hd: 3.2, to: 'naga', edge: true }, // 东岸：三道宝路走进海里，到龙宫（放在这里是设计）
       toMountain: { x: 0, z: 29.2, hw: 15, hd: 0.8, to: 'mountain', edge: true },
     },
-    arrive: { trayastrimsa: { x: 0, z: -125, r: 1 }, mountain: { x: 0, z: 24, r: 1.5 } },
+    arrive: { trayastrimsa: { x: 0, z: -125, r: 1 }, mountain: { x: 0, z: 24, r: 1.5 }, naga: { x: 11, z: 22, r: 1 } },
     stops: [{ key: 'summit', x: 0, z: -125 }], // 直达山顶（move{visit}，和山水寺院的七站同一条规则）：预览用，不用每次爬 2 分钟
     blocks, regions: {}, courts: 0,
     zones: Object.fromEntries(STAGES.map((s) => [s.key, { x0: -s.half, x1: s.half, z0: s.z1, z1: s.z0 }])),

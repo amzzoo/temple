@@ -4,6 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { STAGES, PALACES, elevation } from '../shared/sumeru.js';
 import { unpack } from './landscape.js';
+import { seaGate } from './sea-gate.js';
 import { createFigures } from './figures.js';
 
 const S = Object.fromEntries(STAGES.map((s) => [s.key, s]));
@@ -483,6 +484,8 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   scene.userData.ground = { elevation, flights: FLIGHTS }; // 访客的脚和影子照这个踩（ground-shadow.js）
   const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, onArrive: () => { renderer.shadowMap.needsUpdate = true; } });
   root.add(npcs.group);
+  const shore = seaGate({ x0: S.shore.half, z: 22, envMap: env.texture, lowPower, sand: (x) => -.0035 * Math.max(0, x - S.shore.half - 4) ** 2 + (x > S.shore.half + 4 ? .12 * Math.sin(x * .31 + 4.4) * Math.min(1, (x - 19) / 8) : 0) }); // 东岸往龙宫的宝路
+  shore.traverse((o) => { if (o.isMesh) { keep(o.geometry); keep(o.material); } }); root.add(shore);
   const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3();
   function update(tms, focus) {
     uniforms.clock.value = (tms * .001) % 4000;
