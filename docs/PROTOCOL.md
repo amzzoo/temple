@@ -107,7 +107,8 @@
 - 须弥山 `sumeru`、忉利天 `trayastrimsa`（#673，PROTOCOL 46）：入口物件带 `edge: true` 的没有牌子，画面看到自己走进它的带子（中心 `x`、`z`，半宽 `hw`、半深 `hd`；`edgeAt()`）就送 `go{map}`；被回 `no{a:'go', wait}` 而人还在带子里，等 `wait` 到了再送一次，走开就不送，服务器照旧查距离、冷却和入寺令牌。目的地的地图写了 `arrive[来的地图]` 就落在那里，没写照 `spawn`。消息格式没变。
 - 夜摩天 `yama`（#706，PROTOCOL 47）：忉利天北边的 `toYama` 带子上去，夜摩天最南边的 `toTrayastrimsa` 回来，落在忉利天 `arrive.yama`。消息格式没变。
 - 龙宫 `naga`（#705，PROTOCOL 48）：须弥山海边东岸的 `toNaga` 带子下去（开在东边，`hd` 大于 `hw`），龙宫海边的 `toSumeru` 回来，落在须弥山 `arrive.naga`。消息格式没变。
-- 五台山佛光寺 `foguang`（#714，PROTOCOL 51；50 留给祇园 #715）：山水寺院云顶塔院西边多了一条山路（`shared/land.js` 的 `TRAIL`，设计），尽头的 `toFoguang` 带子过去；佛光寺山门外的 `toMountain` 回来，落在山水寺院 `arrive.foguang`。不能飞（人间的寺）。消息格式没变。带子上的 `seen` 只给画面用：落脚点离带子直线这么多米以内，刚到时背对它看。
+- 祇树给孤独园 `jeta`（#715，PROTOCOL 50）：竹林精舍西边横路尽头的 `toJeta` 带子过去，园子东边尽头的 `toBamboo` 回来，落在竹林精舍 `arrive.jeta`。两处实际相距很远，连在一起是设计。消息格式没变。
+- 五台山佛光寺 `foguang`（#714，PROTOCOL 52）：山水寺院云顶塔院西边多了一条山路（`shared/land.js` 的 `TRAIL`，设计），尽头的 `toFoguang` 带子过去；佛光寺山门外的 `toMountain` 回来，落在山水寺院 `arrive.foguang`。不能飞（人间的寺）。消息格式没变。带子上的 `seen` 只给画面用：落脚点离带子直线这么多米以内，刚到时背对它看。
 - 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
   活动范围（#718）：地图可以写 `flyBounds`（多边形），没写就用 `walk` 的外框；范围外是远景，飞不进去。目的地在范围外，服务器拉回范围里离它最近、直线飞得到的落脚处（`flyLand()`，广播的是真正的落点）；目的地在范围里但直线会飞出范围（凹形的边界），回 `blocked`（`flyPath()`）。画面的高度最多离地 `HIGH`（18）米。
   速度是 `FLY_SPEED`（14 米/秒），`posAt()` 照这一段是飞还是走算，AOI、动作距离、远处人群都用它；限流、起身、中断三拜和走路同一套。

@@ -6,6 +6,7 @@
 // 外围的密竹林、两侧微微抬起的地势只画在画面上：可走范围的边界就是竹林边，不一丛一丛算碰撞（#511）。
 // 可走范围里另有几丛竹（CLUMPS，沿用首版的竹丛样子和碰撞），放在山门内两旁和佛像亭两旁，竹林前后有层次（维护者 2026-12-02 13:47：保留现有风格）。
 // - spawn：从那烂陀寺传送过来的到达点（南山门内）。
+// - objects.toJeta：西边走到尽头去祇树给孤独园（带 edge，走进去就送 go，#715）；从那里回来落在 arrive.jeta。
 // - objects.toNalanda：回那烂陀寺的入口（站在旁边点「前往」，送 go{map: 'nalanda'}；物件的 to 是目的地）。
 // 没有菜园、落叶、工地：这张图的 MapState 不建那些状态，快照也不带（#414 审计第 6 点）。
 import { box, ring } from './world.js';
@@ -17,6 +18,7 @@ export const GATE_Z = 44;                                  // 南山门
 export const PONDS = { W: { x: -13, z: 13, w: 16, d: 22 }, E: { x: 13, z: 13, w: 16, d: 22 } };
 export const PAVILIONS = { W: { x: -13, z: -1 }, E: { x: 13, z: -1 }, N: { x: 0, z: -48 } }; // 亭：平台 10×7，四根柱子在 (±4, ±2.6)
 export const POST = [4, 2.6];
+export const WEST_ROAD = { z: -7, half: 2.5 };             // 往西穿过竹林的路，接着亭前的横路
 export const STATUE = { x: 0, z: -48 };                    // 佛像亭里的佛像
 // 可走范围里的竹丛 [x, z, 半径]：不挡中轴、池边、亭和禅修场
 export const CLUMPS = [
@@ -45,10 +47,13 @@ export function buildBamboo() {
   // 回那烂陀寺的入口：山门内东侧的一块石碑（障碍很小，站在旁边点）
   objects.toNalanda = { x: 5, z: 41, reach: 2.4, to: 'nalanda' }; // to：传送到哪一张地图（服务器照它判断，#414）
   blocks.toNalanda = box(5, 41, 0.5, 0.3);
+  // 西边：亭子和禅修场中间的横路走到尽头，就是去祇树给孤独园的路（#715）；没有牌子
+  objects.toJeta = { x: -21.3, z: WEST_ROAD.z, hw: 0.7, hd: WEST_ROAD.half - 0.2, to: 'jeta', edge: true };
   return {
     map: BAMBOO_ID,
     walk: [[-HW, Z0], [HW, Z0], [HW, Z1], [-HW, Z1]],
     spawn: { x: 0, z: 39, r: 1.5 },
+    arrive: { jeta: { x: -17.5, z: WEST_ROAD.z, r: 1 } },
     objects, blocks, regions: {},
     cushionFields: { meditation: MEDITATION },   // 开放场地的蒲团：不是 AOI 房间，大家都看得到（shared/cushions.js）
     zones: {
