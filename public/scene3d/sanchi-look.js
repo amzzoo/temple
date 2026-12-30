@@ -6,7 +6,7 @@ import { normalMap } from './normal-map.js';
 import { photoPath } from './photo-textures.js';
 import { look as base } from './foguang-look.js';
 import { fbm, noise } from './foguang-kit.js';
-import { relief } from './sanchi-relief.js';
+import { reliefMaps } from './sanchi-relief.js';
 import { atOnce } from './warm.js';
 import { STUPA, THIRD } from '../shared/sanchi.js';
 
@@ -33,7 +33,7 @@ function* greens() {
   const t = new T.DataTexture(px, N, N); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 export async function textures(low, pause = async () => {}) {
-  const run = pause.run || (async (it) => atOnce(it)), t = {}; [t.cloud, t.cloudN] = await run(clouds(256)); await pause(); t.leaf = await run(greens()); await pause(); [t.relief, t.reliefN] = await run(relief(low ? 512 : 1024));
+  const run = pause.run || (async (it) => atOnce(it)), t = {}; [t.cloud, t.cloudN] = await run(clouds(256)); await pause(); t.leaf = await run(greens()); [t.relief, t.reliefN] = reliefMaps(1024); // 浮雕那张等地面出来以后才算（sanchi-scene.js）；手机也用整张的，近看才清楚
   if (typeof document !== 'undefined') { const load = new T.TextureLoader(); for (const k of ['stone', 'ground', 'paving']) for (const [s, map] of [['', 'color'], ['N', 'normal']]) { if (low && s) continue; const q = t[k + s] = load.load(photoPath(k, map)); q.wrapS = q.wrapT = T.RepeatWrapping; q.anisotropy = low ? 2 : 8; } }
   return t;
 }

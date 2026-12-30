@@ -12,7 +12,10 @@ export const CELLS = {
 };
 export const uvIn = (cell, u, v) => { const [x, y, w, h] = CELLS[cell]; return [(x + 1.5 + u * (w - 3)) / S, (y + 1.5 + v * (h - 3)) / S]; };
 
-export function* relief(n = 1024) {
+// 先给两张空的（可以先编译材质），relief 算好了再写进去
+export const reliefMaps = (n) => [0, 0].map(() => { const t = new T.DataTexture(new Uint8Array(n * n * 4), n, n); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; return t; });
+export function* relief(maps) {
+  const n = maps[0].image.width;
   const H = new Float32Array(n * n), k = n / S; let box = CELLS.plain;
   const noise = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
   // 画一笔：在外框里逐点取 d（0 在中心、1 在边上），鼓起来，边上圆
@@ -69,14 +72,14 @@ export function* relief(n = 1024) {
   cell('vine'); for (let t = 0; t < 278; t += 1.2) oval(t, 59 + 27 * Math.sin(t / 278 * Math.PI * 8), 4, 4, .6); for (let i = 0; i < 8; i++) { const x = 17.4 + i * 34.75; flower(x, i % 2 ? 84 : 34, 16, 9); } yield;
 
   // 石面的细坑；高的磨亮，低的积灰
-  const shade = new Uint8Array(n * n * 4), bump = new Uint8Array(n * n * 4), at = (x, y) => H[Math.max(0, Math.min(n - 1, y)) * n + Math.max(0, Math.min(n - 1, x))], gain = 2.6 * n / 1024;
-  for (let i = 0; i < n * n; i++) H[i] += .035 * noise(i % n, Math.floor(i / n));
+  const [shade, bump] = maps.map((t) => t.image.data), gain = 2.6 * n / 1024, edge = (d) => Int32Array.from({ length: n }, (_, i) => Math.max(0, Math.min(n - 1, i + d))), [N1, P1, N4, P4, N7, P7] = [-1, 1, -4, 4, -7, 7].map((d) => edge(Math.abs(d) > 1 ? Math.round(d * k) : d)); // 每一点的左邻右舍先算好，不出边
+  for (let y = 0; y < n; y++) { for (let x = 0; x < n; x++) H[y * n + x] += .035 * noise(x, y); if (y % 64 === 63) yield; }
   for (let y = 0; y < n; y++) {
-    if (y % 32 === 31) yield;
+    if (y % 16 === 15) yield; const r = y * n, up = P1[y] * n, dn = N1[y] * n, u4 = P4[y] * n, d4 = N4[y] * n, u7 = P7[y] * n, d7 = N7[y] * n;
     for (let x = 0; x < n; x++) {
-      const i = (y * n + x) * 4, h = at(x, y), dx = (at(x + 1, y) - at(x - 1, y)) * gain, dy = (at(x, y + 1) - at(x, y - 1)) * gain, l = Math.hypot(dx, dy, 1); let round = 0; for (const [a, b] of [[4, 0], [-4, 0], [0, 4], [0, -4], [7, 7], [-7, 7], [7, -7], [-7, -7]]) round += at(x + Math.round(a * k), y + Math.round(b * k));
-      const c = Math.max(40, Math.min(255, 158 + 52 * Math.min(1, h) - 96 * Math.max(0, round / 8 - h) + 40 * Math.max(0, h - round / 8))); shade.set([c, c, c, 255], i); bump.set([128 - 127 * dx / l, 128 - 127 * dy / l, 128 + 127 / l, 255], i);
+      const i = (r + x) * 4, h = H[r + x], dx = (H[r + P1[x]] - H[r + N1[x]]) * gain, dy = (H[up + x] - H[dn + x]) * gain, l = Math.sqrt(dx * dx + dy * dy + 1), round = (H[r + P4[x]] + H[r + N4[x]] + H[u4 + x] + H[d4 + x] + H[u7 + P7[x]] + H[u7 + N7[x]] + H[d7 + P7[x]] + H[d7 + N7[x]]) / 8;
+      shade[i] = shade[i + 1] = shade[i + 2] = Math.max(40, Math.min(255, 158 + 52 * Math.min(1, h) - 96 * Math.max(0, round - h) + 40 * Math.max(0, h - round))); bump[i] = 128 - 127 * dx / l; bump[i + 1] = 128 - 127 * dy / l; bump[i + 2] = 128 + 127 / l; shade[i + 3] = bump[i + 3] = 255;
     }
   }
-  return [shade, bump].map((px) => { const t = new T.DataTexture(px, n, n); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; });
+  for (const t of maps) t.needsUpdate = true; return maps;
 }
