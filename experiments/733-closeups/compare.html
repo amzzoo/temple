@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>静山寺 · 五件样件对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:3vw;max-width:1140px;background:#142424;color:#f9f0d7;font:16px system-ui}h1{font:500 clamp(23px,4vw,38px) serif;letter-spacing:.08em}nav{display:flex;gap:.55em;flex-wrap:wrap;margin:20px 0}button{font:inherit;background:transparent;color:inherit;border:1px solid #8c9788;padding:.5em 1em;border-radius:100px;cursor:pointer}button[aria-pressed=true]{color:#142424;background:#f6d490;border-color:#f6d490}figure{margin:0;position:relative;aspect-ratio:1.6;overflow:hidden}img{position:absolute;inset:0;width:100%;height:100%}#old{clip-path:inset(0 calc(100% - var(--p)) 0 0)}#divider{position:absolute;inset:0 auto 0 var(--p);border-left:2px solid white;box-shadow:0 0 8px #0009}footer{display:flex;align-items:center;gap:1em;margin:1em 0;white-space:nowrap}input{width:100%;accent-color:#f6d490}p{line-height:1.7;color:#c4d3ca}
+</style>
+<h1>静山寺 · 近景对照</h1>
+<nav aria-label="样件"></nav>
+<figure style="--p:50%"><img id="new" alt="调整后"><img id="old" alt="调整前"><span id="divider"></span></figure>
+<footer>原版<input type="range" aria-label="原版占画面比例" min="0" max="100" value="50">新版</footer>
+<p aria-live="polite"></p>
+<script>
+const data=[
+ ['tree','宝树','detail','检查银叶中脉和侧脉。远景树保留原轮廓。'],
+ ['pond','莲花','detail','对照花瓣尖端、纵纹及向花心收拢的暗部。'],
+ ['throne','坐垫','detail','看滚边内侧的曲线、织纹和底色变化。'],
+ ['king-palace','天王宫','front','对照三座筒拱、轮辐和檐口。上部为设计推定。'],
+ ['sumeru-rock','须弥山','front','看云带边缘的透光和岩壁遮挡。云层为静态。']
+];
+const get=s=>document.querySelector(s);
+for(const [folder,label,view,hint] of data){
+ const b=document.createElement('button');b.textContent=label;
+ b.onclick=()=>{
+   for(const btn of document.querySelectorAll('button'))btn.setAttribute('aria-pressed',btn===b);
+   get('#old').src=folder+'/before.jpg';get('#new').src=folder+'/'+view+'.jpg';get('p').textContent=hint;
+ };
+ get('nav').append(b);
+}
+get('input').oninput=e=>get('figure').style.setProperty('--p',e.target.value+'%');
+get('button').click();
+</script></html>
