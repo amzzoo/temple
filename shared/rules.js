@@ -11,6 +11,7 @@ import { buildTushita, TUSHITA_ID } from './tushita.js';
 import { buildGijjhakuta, GIJJHAKUTA_ID } from './gijjhakuta.js';
 import { buildFoguang, FOGUANG_ID } from './foguang.js';
 import { buildSamye, SAMYE_ID } from './samye.js';
+import { buildJingshansong, JINGSHANSONG_ID } from './jingshansong.js';
 import { buildWorld } from './world.js';
 import { buildBamboo, BAMBOO_ID } from './bamboo.js';
 
@@ -48,7 +49,7 @@ export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么�
 // 载入 WORLD 的人看到的永远是最新的（ES 模块的 live binding）；用它算出东西存起来的（room.js 的障碍外框……）要自己看 WORLD 有没有换。
 export let WORLD = buildWorld();
 // 换地图（#414）：浏览器到了竹林精舍就把 WORLD 换成竹林（room.js 的几何、画面的模组都读 WORLD）；服务器每张图有自己的 world，不靠这个
-const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta], [TUSHITA_ID, buildTushita], [GIJJHAKUTA_ID, buildGijjhakuta], [FOGUANG_ID, buildFoguang], [SAMYE_ID, buildSamye]]);
+const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta], [TUSHITA_ID, buildTushita], [GIJJHAKUTA_ID, buildGijjhakuta], [FOGUANG_ID, buildFoguang], [SAMYE_ID, buildSamye], [JINGSHANSONG_ID, buildJingshansong]]);
 export const isMap = (id) => id === 'nalanda' || BUILD.has(id); // 登记过的地图
 export function setWorld(opts = {}) { WORLD = (BUILD.get(opts.map) || (() => buildWorld(opts)))(); return WORLD; }
 
