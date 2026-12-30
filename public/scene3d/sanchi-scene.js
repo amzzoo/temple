@@ -8,7 +8,9 @@ import { Batch, flat, place, rnd, reseed } from './foguang-kit.js';
 import { SUN, textures, uniforms, materials, sky, fog, mist, shafts } from './sanchi-look.js';
 import { pacer } from './warm.js';
 import * as S from './sanchi-stupa.js';
-import { torana, lion, elephant } from './sanchi-gate.js';
+import { torana, capitals } from './sanchi-gate.js';
+import { capital, bracket, ashoka, stamp, FAR, FINE, PHONE } from './sanchi-capital.js';
+import { relief } from './sanchi-relief.js';
 import * as N from './sanchi-hill.js';
 
 // 镜头不钻进塔里、石栏里：圆的东西拆成一条条框，横着、竖着各排一遍
@@ -40,9 +42,12 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const bins = (...k) => Object.fromEntries(k.map((n) => [n, new Batch()])), put = (key, b) => { for (const k of Object.keys(b)) if (b[k].tris) add(`${key}-${k}`, b[k].build(), mat[k]); };
   reseed(35); { const b = bins('pave'); await pause.run(S.paving(b.pave, lowPower)); add('path', b.pave.build(), mat.pave, false); } await pause();
   scene.userData.ground = { elevation, light: { dir: SUN.toArray(), cast: .5, soft: .1 } }; // 阶梯是弯的：每一级的高低写在 elevation 里
+  // 柱头：离镜头最近、又够近的那座门用细的一份，别的用远看的；影子只画一次，那一格都用细的
+  const lods = [], eye = new T.Vector3(0, 0, 80); let shown = null; root.getObjectByName('sky').onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); };
+  const unfold = (all) => { if (!lods.length) return; const best = lods.filter((l) => !l.solo).map((l) => ({ l, q: Math.hypot(eye.x - l.x, eye.z - l.z) / (lowPower ? 24 : 34) * (l === shown ? .93 : 1) })).sort((a, b) => a.q - b.q)[0]; shown = best.q < 1 ? best.l : null; for (const l of lods) { l.near.visible = all || (l.solo ? Math.hypot(eye.x - l.x, eye.z - l.z) < (l.near.visible ? 27 : 25) : l === shown); l.far.visible = !l.near.visible; } }; // solo：石柱自己算自己的
   const place3d = {
     root, sun, solids: solids(), pitch: -.10, floor: solid, far: 400, // 刚到时往上看一点，塔顶在画面里
-    update(tms) { U.tick.value = tms * .001 % 3600; },
+    update(tms) { U.tick.value = tms * .001 % 3600; unfold(!!renderer?.shadowMap.needsUpdate); },
     dispose() {
       root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
       if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, autoUpdate: kept.auto, type: kept.type }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
@@ -53,8 +58,17 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // ---- 大塔和石栏、四座塔门、石柱、空座、三号塔 ----
   const sharp = async (it) => { flat.on = lowPower; try { for (;;) { flat.on = lowPower; const { done } = it.next(); flat.on = false; await pause(); if (done) return; } } finally { flat.on = false; } };
   reseed(3); { const b = bins('lime', 'pave', 'red'); await sharp(S.great(b, lowPower)); await sharp(S.railing(b, lowPower)); for (const k of Object.keys(b)) { add(`stupa-${k}`, b[k].build(), mat[k]).userData.together = 'stupa'; await pause(); } }
+  await pause.run(relief([tex.relief, tex.reliefN])); await pause();
   { const b = bins('gate'); for (const g of GATES) await sharp(torana(b.gate, place(g.x, STUPA.pave - .02, g.z, g.a), g.key, lowPower)); put('torana', b); await pause(); }
-  { const b = bins('red', 'lime', 'pave', 'gate'); S.pillar(b, lowPower, lion); S.seat(b, lowPower, land(SEAT.x, SEAT.z)); await pause(); await sharp(S.third(b, lowPower)); await sharp(torana(b.gate, place(THIRD.x, STUPA.pave - .02, THIRD.z + THIRD.gate, 0, 0, 0, [.62, .53, .62]), 's', lowPower, true)); put('third', b); await pause(); }
+  { const b = bins('red', 'lime', 'pave', 'gate'); S.pillar(b, lowPower); S.seat(b, lowPower, land(SEAT.x, SEAT.z)); await pause(); await sharp(S.third(b, lowPower)); await sharp(torana(b.gate, place(THIRD.x, STUPA.pave - .02, THIRD.z + THIRD.gate), 's', lowPower, true)); put('third', b); await pause(); }
+  { const fine = {}, rough = {}, L = lowPower ? PHONE : FINE, arm = bracket(L); await pause(); const armFar = bracket(FAR), doors = [...GATES.map((g) => [g.key, place(g.x, STUPA.pave - .02, g.z, g.a), false]), ['third', place(THIRD.x, STUPA.pave - .02, THIRD.z + THIRD.gate), true]];
+    for (const [key, m, bare] of doors) {
+      const { kind, at, arms } = capitals(m, bare ? 's' : key, bare); if (!fine[kind]) { fine[kind] = capital(kind, L); await pause(); rough[kind] = capital(kind, FAR); await pause(); }
+      const b = new Batch(), near = new T.Group(), far = new T.Group(); near.name = `capital-${key}`; far.name = `capital-${key}-far`; near.userData.together = far.userData.together = true; root.add(near, far);
+      for (const [q, g, r] of [...at.map((q) => [q, fine[kind], rough[kind]]), ...arms.map((q) => [q, arm, armFar])]) { stamp(b, r, q); const o = new T.Mesh(g, mat.gate); o.name = 'capital'; o.applyMatrix4(q); near.add(o); } const o = new T.Mesh(b.build(), mat.gate); o.name = 'capital-far'; far.add(o);
+      for (const g of [near, far]) { still(g); for (const o of g.children) { o.castShadow = o.receiveShadow = true; still(o); } } far.visible = false; const p = new T.Vector3().setFromMatrixPosition(m); lods.push({ x: p.x, z: p.z, near, far });
+    } for (const g of [...Object.values(rough), armFar]) g.dispose(); await pause();
+    const top = ['near', 'far'].map((k, i) => { const g = new T.Group(), o = new T.Mesh(ashoka(i || lowPower ? PHONE : FINE, S.CROWN.color), mat.red); g.name = `crown-${k}`; g.userData.together = true; o.name = 'crown'; o.castShadow = o.receiveShadow = true; g.add(o); root.add(g); o.applyMatrix4(place(PILLAR.x, S.CROWN.y, PILLAR.z, Math.PI / 4, 0, 0, S.CROWN.s)); still(o); still(g); return g; }); top[1].visible = false; lods.push({ x: PILLAR.x, z: PILLAR.z, near: top[0], far: top[1], solo: true }); await pause(); }
   more?.(); // 塔都齐了，先淡入，不等草木
   add('rocks', await pause.run(N.rocks(lowPower)), mat.rock); await pause();
 
@@ -67,6 +81,6 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // 早上的光从东边石栏的空当、东门里斜斜地漏进来，落在绕塔的路上
   const rays = [], n = lowPower ? 14 : 30; for (let i = 0; i < n; i++) { const a = .62 + 1.75 * i / n, r = railAt(a) - .3; for (const y of [.95, 1.7]) rays.push([[r * Math.sin(a), y, r * Math.cos(a)], [0, .42, 0], 7, .035 * (.5 + rnd()) * (30 / n)]); }
   root.add(still(shafts(U, rays)));
-  return place3d;
+  unfold(false); return place3d;
   } catch (e) { root.removeFromParent(); free(); throw e; }
 }
