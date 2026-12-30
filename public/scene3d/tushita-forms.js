@@ -85,7 +85,7 @@ export function chaitya(fin, half, y0, y1, y2, hex, { n = 5, deep = .3, proud = 
   return f;
 }
 // 半开的莲，浮雕：几瓣扇开，中间高两边低，瓣尖一点金。L 中间那瓣多长；朝 +z
-function relief(m, x, y, z, L, n = 7, lo = 0xe8d6c6) {
+export function relief(m, x, y, z, L, n = 7, lo = 0xe8d6c6) {
   const d = rgb(lo, .9), e = rgb(0xfffaf2), g = rgb(GOLD), h = (n - 1) / 2;
   for (let k = 0; k < n; k++) {
     const u = k - h, t = u * 1.08 / h, l = L * (1 - Math.abs(u) / h * .28), w = L * .17, o = Math.abs(u) / h * L * .06, P = (a, v, q) => [x + sin(t) * v + cos(t) * a, y + cos(t) * v - sin(t) * a, z + q * L - o], b = P(0, .02 * L, 0), r = P(w, l * .55, .02), f = P(-w, l * .55, .02), c = P(0, l * .6, .1), p = P(0, l, .04);
@@ -94,12 +94,12 @@ function relief(m, x, y, z, L, n = 7, lo = 0xe8d6c6) {
   return m;
 }
 // 斗托：三级往外挑，托着檐。朝 +z，z0 是墙面；y 是最下面，h 总高，out 挑出多少
-function corbel(m, x, y, z0, w, h, out, steps = 3, hex = GOLD, s = METAL) {
+export function corbel(m, x, y, z0, w, h, out, steps = 3, hex = GOLD, s = METAL) {
   for (let i = 0; i < steps; i++) { const k = (i + 1) / steps, a = w * (.45 + .55 * k) / 2; m.step(x - a, y + h * i / steps, x + a, y + h * (i + 1) / steps, z0 + out * k, i % 2 ? PEARL : hex, i % 2 ? GEM : s, z0 - .1); }
   return m;
 }
 // 覆莲：一圈往下翻的花瓣，做柱础、台脚
-const turned = (m, x, y, z, r0, r1, h, n, hex = PEARL, nv = 3) => m.bloom(n, { x, y, z, r0, r1, y0: h, y1: .03, w: PI * (r0 + r1) / 2 / n * 1.08, cup: 0, out: (r1 - r0) * .35, lo: hex, hi: hex, k0: 1, k1: .82, s: GEM, nv, tip: .25 });
+export const turned = (m, x, y, z, r0, r1, h, n, hex = PEARL, nv = 3) => m.bloom(n, { x, y, z, r0, r1, y0: h, y1: .03, w: PI * (r0 + r1) / 2 / n * 1.08, cup: 0, out: (r1 - r0) * .35, lo: hex, hi: hex, k0: 1, k1: .82, s: GEM, nv, tip: .25 });
 // 相轮和宝珠：方台、一层一层越来越小的轮、一颗珠
 export function spire(m, x, y, z, r, rings = 5, n = 8) {
   m.lathe(x, y, z, [[r * .8, 0, PEARL], [r * .8, r * .4, PEARL], [r * 1.12, r * .52, GOLD], [r * 1.12, r * .72, GOLD], [r * .3, r * .8, GOLD]], 4, GEM); let h = y + r * .8;

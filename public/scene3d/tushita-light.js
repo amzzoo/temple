@@ -1,7 +1,7 @@
 // 静山寺 · 兜率天的光、材质、天空、水（tushita-scene.js 用）。天、光、远近的淡只写一份（AIR），所有材质共用，反光也照它算；不用阴影、不用环境贴图。
 // 经：摩尼「表裏暎徹」、光「右旋婉轉」、渠「八色具足」、水「上湧游梁棟間」。没有写的（天色、光从哪边来）是设计。依据见 docs/sutra/places/tushita.md、docs/sutra/light.md。
 import * as T from '../vendor/three.module.min.js';
-import { HILL, PALACE, WALL_OUT, TOWER, GARDEN, BASIN, CANAL, FLOWERS, THRONE, MANI } from '../shared/tushita.js';
+import { UP, HILL, PALACE, WALL_OUT, TOWER, GARDEN, BASIN, CANAL, FLOWERS, THRONE, MANI } from '../shared/tushita.js';
 import { PEEK } from './near-far.js';
 import { FIN_GLSL } from './finish.js';
 import { rgb, rnd, seedAt, span, TAU } from './yama-forms.js';
@@ -112,7 +112,7 @@ export function materials(uniforms, low) {
 
   // ---------- 地 ----------
   // 路：一段一段的线，边上一道绀琉璃、两道金线。园子是绀琉璃地，莲花坡是花瓣，其余是淡琉璃的宝地，金线分格，交点嵌一朵莲（设计）
-  const PATHS = [[0, 150, 4, 60], [4, 60, 8, 0], [8, 0, 24, -56], [0, 142, -42, 134], [4, 50, 36, 46], [8, 6, 88, 2]];
+  const PATHS = [[0, 150, 4, 60], [4, 60, 8, 0], [8, 0, 24, -56], [0, 142, -42, 134], [4, 50, 36, 46], [8, 6, 88, 2], [-66, -148, UP.x, UP.z - 1]];
   const ground = make('ground', `${HEAD} void main(){ vec3 p=position,n=normal; ${PLACE} }`, `${HEAD}${LINE}${AIR} uniform sampler2D foot;
     vec2 seg(vec2 p,vec2 a,vec2 b){ vec2 q=p-a,d=b-a; float l=length(d),t=clamp(dot(q,d)/l,0.,l); return vec2(length(q-d/l*t),t); }
     vec2 nearer(vec2 a,vec2 b){ return a.x<b.x?a:b; } // (离多远, 顺着走了几米)
@@ -195,7 +195,7 @@ export function materials(uniforms, low) {
 }
 
 // 一丛叶：红 = 明暗，绿 = 金（脉、花心），蓝 = 金里偏白，alpha = 有没有
-function sprayTexture(n = 128) {
+export function sprayTexture(n = 128) {
   seedAt(5); const px = new Uint8Array(n * n * 4), leaves = Array.from({ length: 34 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + .5) / 34) * .37; return [.5 + Math.cos(a) * r, .5 + Math.sin(a) * r, a + span(-.5, .5), span(.085, .125), span(.35, 1)]; });
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const o = (x + y * n) * 4, u = (x + .5) / n, v = (y + .5) / n; let c = [0, 0, 0, 0];
