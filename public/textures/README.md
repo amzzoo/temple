@@ -9,3 +9,5 @@
 | stone | [Old Sandstone 02](https://polyhaven.com/a/old_sandstone_02) | Dimitrios Savva | 色图、法线、粗糙度、环境光遮蔽 |
 | paving | [Monastery Stone Floor](https://polyhaven.com/a/monastery_stone_floor) | Amal Kumar | 色图、法线、粗糙度、环境光遮蔽 |
 | wood | [Wood Plank Wall](https://polyhaven.com/a/wood_plank_wall) | Dimitrios Savva | 色图、法线、粗糙度 |
+
+`sumeru-rock.webp` 不是照片：须弥山石壁的晶柱，由 `scripts/sumeru-rock.py` 算出来（R、G 法线，B 明暗），只有须弥山用，到了那里才下载。
