@@ -1,6 +1,7 @@
 // 静山寺 · 径山寺的光、雾、材质：早晨，太阳从东南斜照进来，山坳里的雾还没有散。材质的底子和佛光寺共用（foguang-look.js）。
 import * as T from '../vendor/three.module.min.js';
 import { normalMap } from './normal-map.js';
+import { atOnce } from './warm.js';
 import { look as base, textures as common } from './foguang-look.js';
 import { noise, fbm } from './foguang-kit.js';
 import { GATE, HALL, DHARMA, BELL, CORRIDOR, SENG, OUTER, LINK } from '../shared/jingshansong.js';
@@ -15,18 +16,18 @@ function tiles() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n * 2, d = Math.abs(u - Math.round(u)), v = y / n * 3 % 1, k = Math.floor(y / n * 3), r = d < .235, top = r ? Math.sqrt(1 - (d / .235) ** 2) : 0; h[y * n + x] = r ? .25 + .75 * top - .1 * v : .16 * Math.abs(d - .5) + .1 - .12 * v; const id = noise(Math.round(u) % 2 * 7.7 + (r ? 0 : 40), k * 5.1), joint = v < .07 ? .55 : 1, g = Math.min(255, (r ? 118 + 50 * top : 74 + 30 * v) * joint * (.82 + .36 * id) * (.9 + .2 * noise(x * .4, y * .4))); c.set([g, g, g, 255], (y * n + x) * 4); }
   const t = new T.DataTexture(c, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; const m = normalMap(h, n); m.anisotropy = 8; return [t, m];
 }
-function greens() {
+function* greens() {
   const N = 512, H = N / 2, px = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) px.set([110, 110, 110, 0], i * 4);
   const dot = (cell, x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 2 || y < 2 || x > H - 3 || y > H - 3) return; px.set([c, c, c, 255], (((cell >> 1) * H + y) * N + (cell & 1) * H + x) * 4); };
   const line = (cell, x, y, a, l, w, c0, c1, bend = 0) => { for (let t = 0; t < l; t += .6) { const k = t / l, q = a + bend * k, r = w * Math.sin(Math.PI * Math.min(1, .12 + k * .9)) ** .8; x += Math.cos(q) * .6; y += Math.sin(q) * .6; for (let d = -r; d <= r; d += .7) dot(cell, x - Math.sin(q) * d, y + Math.cos(q) * d, (c0 + (c1 - c0) * k) * (d > 0 ? 1.06 : .9)); } };
-  for (let k = 0; k < 40; k++) { // 杉枝：从中间散出去的小枝，两边排着短的针叶，枝头往下垂
+  for (let k = 0; k < 40; k++) { if (k % 8 === 0) yield; // 杉枝：从中间散出去的小枝，两边排着短的针叶，枝头往下垂
     const a = k * 2.39996, r0 = 14 + 46 * noise(k, 3), l = 34 + 46 * noise(k * 1.3, 8), x0 = H / 2 + Math.cos(a) * r0, y0 = H / 2 + Math.sin(a) * r0 * .8, tone = 105 + 95 * noise(k * 1.7, 5); let x = x0, y = y0;
     for (let i = 0; i < l; i += 2.4) { const q = a - .5 * i / l * Math.cos(a); x += Math.cos(q) * 2.4; y += Math.sin(q) * 2.4 - i / l * .8; for (const s of [-1, 1]) line(0, x, y, q + s * .85, 12 * (1 - .55 * i / l) + 3, 1.1, tone * .75, tone * 1.15); }
   }
-  for (let y = 2; y < 30; y++) for (let x = -3; x <= 3; x++) dot(1, H / 2 + x, y, 62); // 远处一棵杉：尖塔形，一层层
+  yield; for (let y = 2; y < 30; y++) for (let x = -3; x <= 3; x++) dot(1, H / 2 + x, y, 62); // 远处一棵杉：尖塔形，一层层
   for (let k = 0; k < 64; k++) for (const s of [-1, 1]) { const y0 = 16 + k / 64 * 232, w = (250 - y0) ** .82 * .62 * (.5 + .75 * noise(k * .83, s * 3 + 9)) + 3, tone = 88 + 70 * noise(k * 2.2, s + 4); for (let t = 0; t < w; t += .8) { const y = y0 + 6 - t * .34, th = 8 * (1 - t / w * .75) + 4 * noise(t * .4, k); for (let d = 0; d < th; d++) dot(1, H / 2 + s * t, y - d, tone * (1.15 - .5 * d / th) * (.75 + .4 * t / w)); } }
-  for (let k = 0; k < 15; k++) { const s = k % 2 ? 1 : -1, a = Math.PI / 2 - s * (.12 + .085 * k), l = 170 + 50 * noise(k, 2); let x = H / 2 + s * 3, y = 4; for (let i = 0; i < l; i += 5) { const q = a - s * .9 * (i / l) ** 1.6; x += Math.cos(q) * 5; y += Math.sin(q) * 5; const p = 22 * Math.sin(Math.PI * (.12 + .86 * i / l)); for (const e of [-1, 1]) line(2, x, y, q + e * 1.15, p, 2, 100 + 60 * i / l, 150 + 60 * i / l); } } // 蕨
-  for (let k = 0; k < 24; k++) { // 竹叶：细枝，枝头三五片披针形的叶，垂着
+  yield; for (let k = 0; k < 15; k++) { yield; const s = k % 2 ? 1 : -1, a = Math.PI / 2 - s * (.12 + .085 * k), l = 170 + 50 * noise(k, 2); let x = H / 2 + s * 3, y = 4; for (let i = 0; i < l; i += 5) { const q = a - s * .9 * (i / l) ** 1.6; x += Math.cos(q) * 5; y += Math.sin(q) * 5; const p = 22 * Math.sin(Math.PI * (.12 + .86 * i / l)); for (const e of [-1, 1]) line(2, x, y, q + e * 1.15, p, 2, 100 + 60 * i / l, 150 + 60 * i / l); } } // 蕨
+  for (let k = 0; k < 24; k++) { if (k % 6 === 0) yield; // 竹叶：细枝，枝头三五片披针形的叶，垂着
     const a = k * 2.39996, r = 96 * Math.sqrt((k + .5) / 24), x = H / 2 + Math.cos(a) * r, y = H / 2 + 14 + Math.sin(a) * r * .86, tone = 120 + 80 * noise(k * 1.9, 4); line(3, H / 2 + Math.cos(a) * r * .3, H / 2 + 14 + Math.sin(a) * r * .3, a, r * .72, .8, 90, 100); const n = 4 + Math.floor(noise(k, 7) * 3); for (let i = 0; i < n; i++) line(3, x, y, -Math.PI / 2 + (i - (n - 1) / 2) * .52 + Math.cos(a) * .5, 40 + 26 * noise(k, i), 4.4, tone * .72, tone * 1.12, Math.cos(a) * -.3);
   }
   const t = new T.DataTexture(px, N, N); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
@@ -36,7 +37,7 @@ function names() { // 单上的字：墨书的圆圈里一个字（图 5 就是�
   const all = [...NAMES]; for (let i = 0; i < all.length; i++) { const x = (i % SHEET + .5) * n, y = (Math.floor(i / SHEET) + .5) * n; c.fillStyle = 'rgba(214,200,168,.93)'; c.beginPath(); c.arc(x, y, n * .42, 0, 7); c.fill(); c.strokeStyle = 'rgba(38,28,22,.85)'; c.lineWidth = 2.4; c.stroke(); c.fillStyle = 'rgba(28,21,17,.94)'; c.fillText(all[i], x, y + 2); }
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-export async function textures(pause = () => {}) { const t = common(); t.leaf.dispose(); await pause(); [t.roof, t.roofN] = tiles(); await pause(); t.leaf = greens(); await pause(); const n = names(); if (n) t.names = n; return t; }
+export async function textures(pause = async () => {}) { const t = pause.run ? await pause.run(common()) : atOnce(common()); t.leaf.dispose(); await pause(); [t.roof, t.roofN] = tiles(); await pause(); t.leaf = pause.run ? await pause.run(greens()) : atOnce(greens()); await pause(); const n = names(); if (n) t.names = n; return t; }
 
 // ---- 檐下、堂里的明暗 ----
 const f3 = (v) => v.toFixed(2), sum = (l) => l.reduce((a, b) => a + b) / 2, hs = (o) => `vec2(${f3(sum(o.bays))},${f3(sum(o.deep))})`;

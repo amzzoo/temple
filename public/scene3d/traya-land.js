@@ -22,13 +22,13 @@ export const ROADS = (() => {
 const gapTo = ([x0, z0, x1, z1, w], x, z) => { const qx = Math.max(x0 - x, x - x1) - (x0 === x1 ? w : 0), qz = Math.max(z0 - z, z - z1) - (x0 === x1 ? 0 : w); const ox = Math.max(qx, 0), oz = Math.max(qz, 0); return Math.min(Math.max(qx, qz), 0) + Math.sqrt(ox * ox + oz * oz); };
 export const roadGap = (x, z) => ROADS.reduce((d, r) => Math.min(d, gapTo(r, x, z)), 99); // 离最近的阶道边多远，里面是负的
 // 地面图：红 = 离阶道边的距离（-8 到 8 米），绿 = 高墙、宫殿、树冠底下的暗处
-export function planTexture(n, trees) {
+export function* planTexture(n, trees) {
   const d = new Float32Array(n * n).fill(8), a = new Float32Array(n * n), s = PLAN * 2 / n, clip = (v) => Math.min(n - 1, Math.max(0, Math.round((v + PLAN) / s)));
   const over = (x0, z0, x1, z1, fn) => { for (let j = clip(z0); j <= clip(z1); j++) for (let i = clip(x0); i <= clip(x1); i++) fn(i + j * n, (i + .5) * s - PLAN, (j + .5) * s - PLAN); };
-  for (const r of ROADS) over(r[0] - r[4] - 8, r[1] - r[4] - 8, r[2] + r[4] + 8, r[3] + r[4] + 8, (k, x, z) => { const v = gapTo(r, x, z); if (v < d[k]) d[k] = v; });
+  for (const r of ROADS) yield over(r[0] - r[4] - 8, r[1] - r[4] - 8, r[2] + r[4] + 8, r[3] + r[4] + 8, (k, x, z) => { const v = gapTo(r, x, z); if (v < d[k]) d[k] = v; });
   const dark = (cx, cz, hx, hz, soft, deep) => over(cx - hx - soft, cz - hz - soft, cx + hx + soft, cz + hz + soft, (k, x, z) => { const ox = Math.max(Math.abs(x - cx) - hx, 0), oz = Math.max(Math.abs(z - cz) - hz, 0), q = Math.sqrt(ox * ox + oz * oz) / soft; if (q < 1) a[k] = Math.max(a[k], deep * (1 - q) ** 2); });
   const m = (W + CITY.inner) / 2, t = (W - CITY.inner) / 2; for (const e of [-1, 1]) { dark(0, e * m, W, t, 9, .75); dark(e * m, 0, t, W, 9, .75); } dark(0, PALACE.z, PALACE.half, PALACE.half, 7, .6); dark(0, 0, h, h, 5, .45); dark(TREE.x, TREE.z, 3, 3, 13, .5);
-  for (const q of trees) dark(q.x, q.z, .3, .3, q.s * 1.7, .5);
+  let c = 0; for (const q of trees) { if (++c % 16 === 0) yield; dark(q.x, q.z, .3, .3, q.s * 1.7, .5); } yield;
   const px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { px[i * 4] = Math.round((d[i] / 16 + .5) * 255); px[i * 4 + 1] = Math.round(a[i] * 255); px[i * 4 + 3] = 255; } return texture(px, n, n, T.RGBAFormat);
 }
 

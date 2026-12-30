@@ -19,7 +19,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   await Promise.all(PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); }));
   signal?.throwIfAborted();
   const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.smooth(g, { ground: 0, refine: 0, glow: ['mat', 2], ...o }); P.useFinish(fin);
-  await fin.rest(); const tex = textures(); await fin.rest(); const mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .5 : 1; root.name = 'naga'; scene.add(root);
+  await fin.rest(); const tex = await fin.rest.run(textures()); await fin.rest(); const mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .5 : 1; root.name = 'naga'; scene.add(root);
   await fin.rest(); const look = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = new T.Fog(0x0b4a63, 6, 140);
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
   // 场景的灯只照访客：景自己在着色器里算

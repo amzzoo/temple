@@ -1,6 +1,6 @@
 // 静山寺 · 山水游线。联机位置来自服务器，客户端只负责镜头、表现和拾取。
 import { createExitGlow } from './exit-glow.js';
-import { dawn, warm } from './warm.js';
+import { dawn, lateGuard, warm } from './warm.js';
 import { faceDetail } from './lens.js';
 import { scripture } from './sutra.js';
 import { dailyLife } from './daily.js';
@@ -25,7 +25,7 @@ export function createMountain(cv, opts) {
   const oldShadow=renderer.shadowMap.autoUpdate;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
   const scene = new THREE.Scene(), empty = new THREE.Scene(), waiting = empty.background = dawn(); // 第一批没好以前只画 empty（warm.js）
-  let shown = false, cool = null;
+  let shown = false, cool = null, late = null;
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const viewer = scripture(cv,renderer,on);
   const light = daylight(scene, camera, renderer, lowPower);
@@ -126,7 +126,7 @@ export function createMountain(cv, opts) {
     await Promise.all([base, people.ready, ...names.map(place)]);
     scene.updateMatrixWorld(true);
     if (life.signal.aborted) return;
-    try { update(performance.now()); lod(performance.now()); cool = await warm(renderer, scene, camera, { signal: life.signal }); } catch (e) { if (life.signal.aborted) return; console.warn('[mountain] 着色器没有先编译：', e); }
+    try { update(performance.now()); lod(performance.now()); cool = await warm(renderer, scene, camera, { signal: life.signal }); late = lateGuard(renderer, scene, camera, life.signal); } catch (e) { if (life.signal.aborted) return; console.warn('[mountain] 着色器没有先编译：', e); }
     shown = opened = true; renderer.shadowMap.needsUpdate = true;
   }
   let faceYaw = Math.PI, following = false;
@@ -268,7 +268,7 @@ export function createMountain(cv, opts) {
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
     if (viewer.active) { exits?.hide(); return viewer.frame(tms); }
-    update(tms);lod(tms); renderer.render(shown ? scene : empty, camera);
+    update(tms);lod(tms); if (shown) late?.(); renderer.render(shown ? scene : empty, camera);
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   on(window,'resize', resize);

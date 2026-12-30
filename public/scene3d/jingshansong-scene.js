@@ -17,6 +17,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   signal?.throwIfAborted(); let since = performance.now(), tex = null, mat = null; const root = new T.Group(); root.name = 'jingshansong';
   const free = () => { root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.name === 'contact') o.material.map.dispose(); o.material?.dispose(); }); for (const x of [...Object.values(tex || {}), ...Object.values(mat || {})]) x.dispose(); };
   const pause = async () => { if (performance.now() - since < SLICE) return; await new Promise((r) => setTimeout(r)); since = performance.now(); if (signal?.aborted) { free(); signal.throwIfAborted(); } };
+  pause.run = async (steps) => { for (;;) { const { done, value } = steps.next(); if (done) return value; await pause(); } };
   tex = await textures(pause); await pause(); const U = uniforms(tex); mat = materials(tex, U, lowPower); const old = { background: scene.background, fog: scene.fog };
   const add = (name, g, m, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
   const many = (name, g, m, list, { cast = true, hue = null } = {}) => { if (!list.length) return g.dispose(); const o = new T.InstancedMesh(g, m, list.length), c = new T.Color(); o.name = name; list.forEach((q, i) => { o.setMatrixAt(i, q); if (hue) o.setColorAt(i, c.setRGB(...hue(rnd(), q.elements[12], q.elements[14]))); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); };

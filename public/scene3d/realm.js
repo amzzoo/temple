@@ -6,7 +6,7 @@ import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
 import { createFlights, flySpotOf, cameraRise } from './flight.js';
 import { createExitGlow } from './exit-glow.js';
-import { dawn, warm } from './warm.js';
+import { dawn, lateGuard, warm } from './warm.js';
 import { armLength, arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt, walkable, flyHigh, roofAt } from '../shared/room.js';
@@ -71,10 +71,9 @@ export function createRealm(cv, opts, { elevation, load }) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
   const scene = new THREE.Scene();
   const waiting = scene.background = dawn(), empty = new THREE.Scene(); empty.background = waiting; // 地方还没好以前只画 empty：不画建到一半的，也不会为它停下来编译
-  scene.userData.prepare = (list) => warm(renderer, scene, camera, { signal: life.signal, list }).then(() => {}, () => {}); // 晚到的（figures.js）也先编译再出现
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
-  let built = null, exits = null, cool = null; // exits：可以去下一处的地方的光（#734）
+  let built = null, exits = null, cool = null, late = null; // exits：可以去下一处的地方的光（#734）
 
   function release(root) {
     const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose?.(); } };
@@ -114,8 +113,9 @@ export function createRealm(cv, opts, { elevation, load }) {
     // 照第一格会画的样子排好远近、人物，着色器先编译好，再一起出现（warm.js）
     try {
       await people.ready; if (life.signal.aborted) return b.dispose?.();
-      const tms = performance.now(); b.update?.(tms, focus); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H);
-      cool = await warm(renderer, scene, camera, { signal: life.signal });
+      const drops = []; cool = () => drops.forEach((f) => f());
+      for (let k = 0; k < 2; k++) { const tms = performance.now(); b.update?.(tms, focus); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); drops.push(await warm(renderer, scene, camera, { signal: life.signal })); } // 第二次：等的时候才露出来的，多半已经有了，很快
+      late = lateGuard(renderer, scene, camera, life.signal);
     } catch (e) { if (life.signal.aborted) return b.dispose?.(); console.warn('[realm] 着色器没有先编译：', e); }
     built = b; renderer.shadowMap.needsUpdate = true;
   }
@@ -236,7 +236,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     requestAnimationFrame(frame);
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
-    update(tms); renderer.render(built ? scene : empty, camera);
+    update(tms); if (built) late?.(); renderer.render(built ? scene : empty, camera);
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   on(window, 'resize', resize);

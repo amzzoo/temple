@@ -6,7 +6,7 @@ import { unpack } from './landscape.js';
 import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish } from './finish.js';
-import { contactMap, solidsOf } from './ground-shadow.js';
+import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
 import { createField } from './traya-field.js';
 import { backdrop, scenery } from './traya-far.js';
@@ -33,8 +33,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   signal?.throwIfAborted();
   const world = buildTrayastrimsa(), peek = { value: new T.Vector4() }, clock = { value: 0 }, stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
   await fin.rest(); const { trees, planters, flowers } = planting(lowPower), size = lowPower ? 512 : 1024;
-  await fin.rest(); const touch = contactMap({ x0: -PLAN, x1: PLAN, z0: -PLAN, z1: PLAN }, solidsOf(Object.fromEntries(Object.entries(world.blocks).filter(([k]) => !/^(corner|hall|rail|pool)/.test(k)))), size);
-  await fin.rest(); const plan = planTexture(size, trees); await fin.rest(); const tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan, near: touch.map }; await fin.rest();
+  await fin.rest(); const touch = await fin.rest.run(contacting({ x0: -PLAN, x1: PLAN, z0: -PLAN, z1: PLAN }, solidsOf(Object.fromEntries(Object.entries(world.blocks).filter(([k]) => !/^(corner|hall|rail|pool)/.test(k)))), size));
+  await fin.rest(); const plan = await fin.rest.run(planTexture(size, trees)); await fin.rest(); const tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan, near: touch.map }; await fin.rest();
   const mat = materials({ fin, tex, peek, clock, area: touch.area }), root = new T.Group(), field = createField(root); root.name = 'trayastrimsa'; scene.add(root);
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
   // 一种东西：make(2 近 | 1 中 | 0 远)，r0、r1 是换的距离，没有 r1 就只有近、中两种；手机多半只有中、远两种，圈也小；end 以外看不到了，不画

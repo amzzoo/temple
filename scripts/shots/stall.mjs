@@ -1,5 +1,5 @@
 // 换图时主线程被什么占住、连线有没有断（#758）：一趟走完各处，每处报多久到、最长的几段（建几何等程序 / 着色器 / 贴图 / 顶点 / 绘制 / 回读 / canvas）
-//   node scripts/shot.mjs <repo> "debug" <out.png> "1" 5 scripts/shots/stall.mjs <high|low> [地图,地图…] [slow：照正式网站的网路，往返 270 毫秒、每秒 1.5 MB] [block=33：最后占住主线程 33 秒]
+//   node scripts/shot.mjs <repo> "debug" <out.png> "1" 5 scripts/shots/stall.mjs <high|low> [地图,地图…] [slow：照正式网站的网路，往返 270 毫秒、每秒 1.5 MB] [profile=档名：连程序花在哪里一起存下来] [cap=90：走到第几秒就不再去下一处] [block=33：最后占住主线程 33 秒]
 // 只有电脑，没有真手机：low 是同一台电脑上开手机画质
 const ALL = 'mountain,sumeru,trayastrimsa,yama,tushita,nirmanarati,naga,bamboo,jeta,gijjhakuta,foguang,samye,jingshansong,mogao';
 const probe = (cores) => `(()=>{
@@ -11,8 +11,8 @@ const probe = (cores) => `(()=>{
   wrap(G,'着色器',/^(compileShader|linkProgram|getProgramParameter|getShaderParameter|getProgramInfoLog|getShaderInfoLog|getActive|getUniformLocation|getAttribLocation|useProgram)/);
   wrap(G,'传贴图',/^(tex(Sub)?Image|texStorage|compressedTex|generateMipmap)/);wrap(G,'传顶点',/^buffer(Sub)?Data/);wrap(G,'绘制',/^(draw|clear)/);wrap(G,'回读',/^(readPixels|getBufferSubData|finish|clientWaitSync)/);
   wrap(CanvasRenderingContext2D.prototype,'canvas',/^(fill|stroke|drawImage|getImageData|putImageData|createImageData)/);
-  const src=new WeakMap(),sh=G.shaderSource,at=G.attachShader;G.shaderSource=function(s,t){src.set(s,(/#define SHADER_NAME (\S+)/.exec(t)||[])[1]);return sh.call(this,s,t)};G.attachShader=function(p,s){if(src.get(s))src.set(p,src.get(s));return at.call(this,p,s)};
-  const gp=G.getProgramParameter;G.getProgramParameter=function(p,k){const t=performance.now(),v=gp.call(this,p,k),u=performance.now()-t;if(u>60)L.calls.push([t,.01,'@'+src.get(p)+' '+Math.round(u)]);return v};
+  const src=new WeakMap(),sh=G.shaderSource,at=G.attachShader;G.shaderSource=function(s,t){src.set(s,(/#define SHADER_NAME (\\S+)/.exec(t)||[])[1]);return sh.call(this,s,t)};G.attachShader=function(p,s){if(src.get(s))src.set(p,src.get(s));return at.call(this,p,s)};
+  for(const n of ['getProgramParameter','getProgramInfoLog']){const g=G[n];G[n]=function(p,k){const t=performance.now(),v=g.call(this,p,k),u=performance.now()-t;if(u>40)L.calls.push([t,.01,'@'+src.get(p)+' '+Math.round(u)]);return v}}
   const tick=t=>{L.frames.push(performance.now());requestAnimationFrame(tick)};requestAnimationFrame(tick);
   const W=window.WebSocket;window.WebSocket=class extends W{constructor(...a){super(...a);const n=performance.now();for(const k of['open','close'])this.addEventListener(k,e=>L.sock.push([k,Math.round(performance.now()),e.code]))}};
   let was;setInterval(()=>{const s=window.__js?.S;if(!s)return;const k=s.map+' '+s.status;if(k!==was){was=k;L.status.push([Math.round(performance.now()),k])}},20);
@@ -25,12 +25,15 @@ const STEADY = (from) => `(()=>{const a=__stall.frames.filter(t=>t>=${from});let
 const line = (name, ready, r, steady = '-') => console.log(name.padEnd(13), '好了', String(ready).padStart(6), '稳定出帧', steady, '最长', r.top[0]?.[1] ?? 0, '超过200的', r.over, '段 |', r.top.map((t) => `${t[0]}起 ${t[1]}（${t[2]}）`).join('；'), '| 合计', JSON.stringify(r.sum), '|', r.status.map((s) => s.join(' ')).join(' → '), r.close.length ? '断线 ' + JSON.stringify(r.close) : '');
 
 export default async function ({ app, ev, send, until, sleep, port, args: [tier = 'low', ...more] }) {
-  const block = +(more.find((a) => a.startsWith('block='))?.slice(6) || 0), slow = more.includes('slow'), maps = (more.find((a) => a !== 'slow' && !a.startsWith('block=')) || ALL).split(',').filter((m) => m !== '-');
+  const block = +(more.find((a) => a.startsWith('block='))?.slice(6) || 0), slow = more.includes('slow'), save = more.find((a) => a.startsWith('profile='))?.slice(8), maps = (more.find((a) => a !== 'slow' && !a.includes('=')) || ALL).split(',').filter((m) => m !== '-');
   await send('Page.addScriptToEvaluateOnNewDocument', { source: probe(tier === 'low' ? 4 : 8) });
   if (slow) { await send('Network.setCacheDisabled', { cacheDisabled: true }); await send('Network.emulateNetworkConditions', { offline: false, latency: 270, downloadThroughput: 1.5e6, uploadThroughput: 1e6 }); }
+  if (save) { await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 1000 }); await send('Profiler.start'); }
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/?enter&debug` }); await sleep(500); await until(`__js.S.status==='live'`, 60); line('nalanda', await ev('Math.round(performance.now())'), JSON.parse(await ev(REPORT(0))));
   const room = app.room, me = await ev('__js.S.me'), p = () => room.people.get(me);
+  const stop = Date.now() + 1000 * +(more.find((a) => a.startsWith('cap='))?.slice(4) || 90); // 一次开浏览器不超过两分钟
   for (const map of maps) {
+    if (Date.now() > stop) { console.log(map, '时间到了，没有量'); continue; }
     try {
       const w = room.maps[p().map ?? 'nalanda'].world, q = room.where(me), had = Object.entries(w.objects).find(([, o]) => o.to === map); if (had) delete w.objects[had[0]]; w.objects.test = { x: q.x, z: q.z, reach: 5, to: map }; p().last.go = 0;
       const from = await ev(`(()=>{const t=performance.now();__js.send({t:'go',map:'${map}'});return t})()`); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 60); delete w.objects.test; if (had) w.objects[had[0]] = had[1];
@@ -38,6 +41,7 @@ export default async function ({ app, ev, send, until, sleep, port, args: [tier 
       line(map, ready, JSON.parse(await ev(REPORT(from))), steady === null ? '14 秒内没有' : `+${steady}`);
     } catch (e) { console.log(map, '失败', e.message, await ev('JSON.stringify([__stall.status.slice(-4),__stall.sock])')); }
   }
+  if (save) { const { profile } = await send('Profiler.stop'); (await import('node:fs')).writeFileSync(save, JSON.stringify({ profile, long: await ev('JSON.stringify(__stall.long)'), origin: await ev('performance.timeOrigin') })); }
   if (block) {
     const from = await ev('performance.now()'); console.log('占住主线程', block, '秒'); await ev(`(()=>{const e=performance.now()+${block * 1000};while(performance.now()<e);})()`);
     console.log('  服务器还认得这个人在线：', JSON.stringify({ away: p()?.away, gone: p()?.gone, on: room.online?.(me) })); await sleep(2500); const r = JSON.parse(await ev(REPORT(from))); console.log('  状态', JSON.stringify(r.status), '断线', JSON.stringify(r.close));

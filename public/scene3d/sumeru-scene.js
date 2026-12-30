@@ -21,11 +21,12 @@ export const FLIGHTS = STAGES.filter((s) => s.stair).map((s) => ({ axis: 'z', fr
 async function models(signal) {
   const names = ['mountain', 'kit', 'city'], picture = fetch('/textures/sumeru-rock.webp', { signal }).then(async (r) => { if (!r.ok) throw new Error('Scene HTTP ' + r.status); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); });
   picture.catch(() => {}); // 下面等模型时先不报
-  const files = await Promise.all(names.map(async (f) => {
+  const raw = await Promise.all(names.map(async (f) => {
     const r = await fetch(`/models/sumeru-${f}.bin`, { signal });
     if (!r.ok) throw new Error('Scene HTTP ' + r.status);
-    return unpackTight(await r.arrayBuffer());
+    return r.arrayBuffer();
   }));
+  const files = []; for (const b of raw) { files.push(unpackTight(b)); await new Promise((r) => setTimeout(r)); } // 一个一个拆
   return { ...Object.fromEntries(names.map((k, i) => [k, files[i]])), picture: await picture };
 }
 

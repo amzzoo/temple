@@ -7,7 +7,7 @@
 // - 动作（anim.js）：鞠躬、三拜、合掌、敲木鱼、上香、点灯、敲钟都有姿势；鞠躬时转向对象。打开名牌的人脚下有一圈金色的目标框。
 // 给 app.js 的接口：FX、hit、seat、ring、flare、arc、invalidate、width。这个文件夹只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.min.js';
-import { warm } from './warm.js';
+import { lateGuard, warm } from './warm.js';
 import { WORLD, ACTIONS } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { cushionAt, matAt } from '../shared/cushions.js';
@@ -488,7 +488,7 @@ export function createScene3D(cv, opts) {
     if(effects.update(camera.position,shadowPositions,focus,wallView))sunShadows.invalidate(); // 关着室内遮光、走进殿里：屋顶不再投影，静态投影要重画
   }
   let last = 0, lastRAF=0,firstFrame=true;
-  let warmed=0,cool=null;const empty=new THREE.Scene(); // 着色器先编译好才画第一格（warm.js）：0 还没开始，1 在编译，2 好了
+  let warmed=0,cool=null,late=null;const empty=new THREE.Scene(); // 着色器先编译好才画第一格（warm.js）：0 还没开始，1 在编译，2 好了
   function frame(tms) {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
@@ -499,9 +499,10 @@ export function createScene3D(cv, opts) {
     const interval=tms-last;
     last = tms; const started = performance.now(); update(tms);
     if(warmed<2){
-      if(!warmed){warmed=1;warm(renderer,scene,camera,{signal:life.signal}).then(f=>{cool=f;if(disposed)f();},e=>{if(!disposed)console.warn('[3d] 着色器没有先编译：',e);}).finally(()=>{warmed=2;});}
+      if(!warmed){warmed=1;warm(renderer,scene,camera,{signal:life.signal}).then(f=>{cool=f;if(disposed)f();else late=lateGuard(renderer,scene,camera,life.signal);},e=>{if(!disposed)console.warn('[3d] 着色器没有先编译：',e);}).finally(()=>{warmed=2;});}
       empty.background=scene.background;renderer.render(empty,camera);return;
     }
+    late?.();
     const submitStart=performance.now();const restoreCasters=sunShadows.beforeRender(scene);renderer.render(scene, camera);restoreCasters?.();
     submissions.push(performance.now()-submitStart);if(submissions.length>60)submissions.shift();
     timings.push(performance.now()-started);if(timings.length>240)timings.shift();

@@ -18,11 +18,15 @@ export function pacer(signal, every = 12) {
 export const atOnce = (steps) => { for (;;) { const { done, value } = steps.next(); if (done) return value; } };
 
 const parallel = (renderer) => !!renderer?.extensions?.has?.('KHR_parallel_shader_compile');
-export async function settled(renderer, signal) { // 送去编译的都好了
+const asked = new WeakSet();
+async function settled(list, signal) { // 送去编译的都好了
   const stop = performance.now() + LIMIT;
-  while (performance.now() < stop && renderer.info.programs.some((p) => !p.isReady())) { await new Promise((r) => setTimeout(r, 16)); signal?.throwIfAborted(); }
+  while (performance.now() < stop && list.some((p) => !p.isReady())) { await new Promise((r) => setTimeout(r, 16)); signal?.throwIfAborted(); }
+  // 第一次用还要问一遍变数的名字和位置，每问一次都要等显卡那边回话：一个一个问，中间让出
+  const rest = pacer(signal); for (const p of list) if (!asked.has(p) && p.program && p.isReady()) { asked.add(p); p.getUniforms(); p.getAttributes(); await rest(); }
 }
 
+const programs = (renderer, list) => [...new Set(list.flatMap((o) => [o.material].flat()).flatMap((m) => [...renderer.properties.get(m).programs?.values() ?? []]))];
 const batch = (list) => ({ traverse: (f) => list.forEach(f), traverseVisible() {} }); // renderer.compile 只要这两样；灯从 scene 数，不重复算
 const drawn = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite;
 
@@ -54,16 +58,45 @@ export async function warm(renderer, scene, camera, { signal, rest = pacer(signa
     const target = new T.WebGLRenderTarget(4, 4), kept = scene.fog, was = renderer.getRenderTarget(); scene.fog = null; renderer.setRenderTarget(target);
     try { renderer.compile(batch(shade), camera, scene); } finally { renderer.setRenderTarget(was); scene.fog = kept; target.dispose(); }
   }
-  await settled(renderer, signal);
-  send(hidden).catch(() => {}); // 离开了就不编
+  await settled(programs(renderer, [...seen, ...shade]), signal);
+  send(hidden).then(() => settled(programs(renderer, hidden), signal)).catch(() => {}); // 离开了就不编
   return () => { for (const o of shade) if (o.material.isMeshDepthMaterial) o.material.dispose(); };
+}
+
+// 画面出来以后的两种新着色器，每格画之前叫一次：
+//   才到、才露出来的东西（人物、晚下载的构件）：没编译好就先藏着（layers，不动别人管的 visible），好了再放出来
+//   已经在画、贴图到了要换着色器的材质（那烂陀寺的照片贴图）：先照旧的画，用一份替身把新的编译好，再换过去
+export function lateGuard(renderer, scene, camera, signal) {
+  if (!parallel(renderer)) return () => {};
+  const known = new WeakSet(), busy = new WeakSet(), of = (m) => renderer.properties.get(m), ready = (m) => { const p = of(m).currentProgram; return !!p && asked.has(p); };
+  const swap = (m, users) => {
+    const next = m.version, data = m.userData; m.userData = {}; const copy = m.clone(); m.userData = data; copy.onBeforeCompile = m.onBeforeCompile; copy.customProgramCacheKey = m.customProgramCacheKey; m.version = of(m).__version; busy.add(m);
+    const list = users.map((o) => Object.create(o, { material: { value: copy } }));
+    const done = () => { m.version = Math.max(next, m.version + 1); busy.delete(m); setTimeout(() => copy.dispose(), 1000); }; // 晚一点放：等原来的材质接手同一个程序
+    warm(renderer, scene, camera, { signal, list }).then((drop) => { done(); drop(); }, done);
+  };
+  return () => {
+    const list = [], stale = new Map();
+    scene.traverseVisible((o) => {
+      if (!o.material || !o.layers.mask || !drawn(o)) return; let wait = false;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (busy.has(m)) continue;
+        if (!known.has(m)) { if (ready(m)) known.add(m); else wait = true; } else if (of(m).__version !== undefined && of(m).__version !== m.version) { if (!stale.has(m)) stale.set(m, []); stale.get(m).push(o); }
+      }
+      if (wait) list.push(o);
+    });
+    for (const [m, users] of stale) swap(m, users);
+    if (!list.length) return;
+    const masks = list.map((o) => o.layers.mask), back = () => list.forEach((o, i) => { o.layers.mask = masks[i]; for (const m of [o.material].flat()) known.add(m); }); for (const o of list) o.layers.mask = 0;
+    warm(renderer, scene, camera, { signal, list }).then((drop) => { back(); signal.addEventListener('abort', drop, { once: true }); }, back);
+  };
 }
 
 // 要马上画进贴图的一段（反光的环境、压贴图）：先照着走一遍，只把用到的着色器送去编译、什么都不画；好了再真的画。work 会被叫两次，第一次拿到的 renderer 是假的
 export async function rehearsed(renderer, work, signal) {
   if (parallel(renderer)) {
     const fake = new Proxy(renderer, { get: (r, k) => (k === 'render' ? (o, c) => { r.compile(o, c); } : k === 'clear' || k === 'readRenderTargetPixels' ? () => {} : typeof r[k] === 'function' ? r[k].bind(r) : r[k]), set: (r, k, v) => { r[k] = v; return true; } });
-    const drop = work(fake, true); await settled(renderer, signal); const made = work(renderer, false); drop?.(); return made;
+    const had = new Set(renderer.info.programs), drop = work(fake, true); await settled(renderer.info.programs.filter((p) => !had.has(p)), signal); const made = work(renderer, false); drop?.(); return made;
   }
   return work(renderer, false);
 }

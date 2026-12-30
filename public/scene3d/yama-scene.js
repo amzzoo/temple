@@ -34,7 +34,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   };
 
   // 天、云、地
-  root.add(dome(mat.make)); add('ground', land(lowPower ? 3 : 2.7), mat.ground); await fin.rest();
+  await fin.rest(); root.add(dome(mat.make)); add('ground', await fin.rest.run(land(lowPower ? 3 : 2.7)), mat.ground); await fin.rest();
   const { rim, under, far } = cloudRows(lowPower), puff = lowPower ? 2 : 3;
   for (const [name, rows, detail] of [['cloud-rim', rim, puff], ['cloud-under', under, 1], ['cloud-far', far, 2]]) { for (const k of [0, 1]) { seedAt(rows.length * 7 + k); await fin.rest(); many(`${name}-${k}`, cumulus(k ? 2 : detail), mat.cloud, rows.filter((_, i) => i % 2 === k)); } await fin.rest(); }
   seedAt(9); const mist = [];
