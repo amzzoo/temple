@@ -2,10 +2,20 @@
 export const stone=0xd3ac81, lightStone=0xe5c49a, ochre=0xba8960, shade=0x875c40;
 export function carving(T){
  const parts=[];
- function mesh(p,idx,color){
+ function mesh(p,idx,color,crease=0){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
    g.setIndex(idx);g.computeVertexNormals();
+   if(crease){
+     const flat=g.toNonIndexed(),smooth=flat.attributes.normal.clone();
+     flat.computeVertexNormals();
+     const normal=flat.attributes.normal,u=new T.Vector3(),v=new T.Vector3();
+     for(let i=0;i<normal.count;i++){
+       u.fromBufferAttribute(smooth,i).lerp(v.fromBufferAttribute(normal,i),crease).normalize();
+       normal.setXYZ(i,u.x,u.y,u.z)
+     }
+     g.dispose();parts.push([flat,color]);return
+   }
    parts.push([g,color])
  }
  function rings(rows,n=8,c=stone){
@@ -72,7 +82,7 @@ export function carving(T){
    root.userData.dispose=()=>{root.removeFromParent();for(const o of root.children){o.geometry.dispose();o.dispose()}m.dispose()};
    return root
  }
- return {rings,box,oval,bar,capital,finish}
+ return {rings,box,oval,bar,mesh,flush,capital,finish}
 }
 export const views={front:[.85,.93,2.71,0,.68,0,34],side:[1.72,.34,1.94,0,.66,0,39],far:[2.8,1.31,6,0,.67,0,23]};
 export function light(T,s,r){
