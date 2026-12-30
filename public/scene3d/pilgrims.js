@@ -59,7 +59,7 @@ export function pilgrims(scene, parts, S, selected) {
     group.add(mark,foot);
     scene.add(group);
     group.rotation.y=Math.PI;
-    return {group,upper,head,arms,legs,seated,mark,yaw:Math.PI};
+    return {group,upper,head,arms,legs,seated,mark,foot,yaw:Math.PI};
   }
   function update(t,faceYaw) {
     const live = S.status==='live' || S.status==='demo';

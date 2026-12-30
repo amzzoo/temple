@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { faceDetail } from './lens.js';
 import { FIGURE_PARTS, loadParts } from './land-parts.js';
 import { pilgrims } from './pilgrims.js';
+import { createFlights, flyPose, HIGH } from './flight.js';
 import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt, walkable } from '../shared/room.js';
@@ -76,6 +77,7 @@ function plainScene(scene, elevation) {
 
 export function createRealm(cv, opts, { elevation, load }) {
   const { S, fps, lowPower, walkTo, renderer } = opts;
+  const air = createFlights(); // 飞（#713）：每个人离地多高，只是画面
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
   const life = new AbortController();
@@ -154,9 +156,10 @@ export function createRealm(cv, opts, { elevation, load }) {
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
   let faceYaw = cameraFacing(cam.yaw), following = false, placed = false;
   const lift = () => CAM.height + Math.max(0, cam.dist - CAM.dist) * .29;
+  let soar = 0; // 自己飞得多高（0 到 1）：镜头跟着拉远、抬高，落地回到原来的；cam 是访客自己转的，不改它
   const focus = new THREE.Vector3(WORLD.spawn.x, CAM.height + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
   function placeCamera() {
-    const c = orbit(focus, cam.yaw, cam.pitch, cam.dist);
+    const c = orbit(focus, cam.yaw, Math.min(CAM.pitchMax, cam.pitch + .16 * soar), cam.dist * (1 + .55 * soar) + 2 * soar);
     camera.position.set(c.x, Math.max(c.y, elevation(c.x, c.z) + 1.4), c.z);
     camera.lookAt(focus);
     camera.updateMatrixWorld();
@@ -209,36 +212,62 @@ export function createRealm(cv, opts, { elevation, load }) {
     const h = hit(x, y);
     opts.onPick(h);
     if (h) return;
-    const g = groundPick(ray.ray.origin, ray.ray.direction, elevation);
+    const { origin: o, direction: d } = ray.ray, fly = opts.flying?.() === true;
+    let g = groundPick(o, d, elevation, fly ? 600 : 180);
+    if (fly) { // 点到天空、看不到地面的方向：往那个方向飞（落在哪里由 app.js 算）
+      const flat = Math.hypot(d.x, d.z);
+      if (!g && flat < .05) return;
+      g = walkTo?.(g || { dir: { x: d.x / flat, z: d.z / flat } });
+    }
     if (!g) return;
     marker.position.set(g.x, elevation(g.x, g.z) + .11, g.z);
     markerT = performance.now();
-    walkTo?.(g);
+    if (!fly) walkTo?.(g);
   }
 
   function update(tms) {
     const p = S.people.get(S.me);
     if (p) {
+      const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / HIGH);
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
-      if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, elevation(c.x, c.z) + lift(), c.z); }
+      if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, elevation(c.x, c.z) + lift() + up, c.z); }
       if (moving) faceYaw = facing(ex, ez);
       if (following && moving) { const d = faceYaw - Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * .14; }
       const speed = Math.hypot(focus.x - c.x, focus.z - c.z) > 9 ? 1 : .28;
       focus.x += (c.x - focus.x) * speed;
       focus.z += (c.z - focus.z) * speed;
-      focus.y += (lift() + elevation(c.x, c.z) - (p.sitting ? .6 : 0) - focus.y) * speed;
+      focus.y += (lift() + elevation(c.x, c.z) + up - (p.sitting ? .6 : 0) - focus.y) * speed;
     }
     if (people) {
       // pilgrims.js 照湖山的高度和祇园讲席的方向摆：高度换成这里的，坐着的人不转向那里没有的讲席
       const still = [...people.figures].filter(([id]) => id !== S.me && S.people.get(id)?.sitting && !S.people.get(id).anim).map(([, f]) => [f, f.group.rotation.y]);
       people.update(tms, faceYaw);
       for (const [f, ry] of still) f.group.rotation.y = ry;
-      for (const f of people.figures.values()) { const g = f.group.position; g.y = elevation(g.x, g.z) + .005; }
+      for (const [id, f] of people.figures) { const g = f.group.position, q = S.people.get(id), h = air.at(id, q, Date.now(), tms); g.y = elevation(g.x, g.z) + .005 + h; soarPose(f, h, tms, q.seat); }
+      air.keep(people.figures);
     }
     if (built?.npcs) built.npcs.visible = live() && opts.showNPC?.() !== false; // 看不到大家时，寺里、天上的人物也不画
     marker.material.opacity = .83 * Math.max(0, 1 - (tms - markerT) / 900);
     placeCamera();
     built?.update?.(tms, focus);
+  }
+  // 飞的姿势：身体前倾、腿往后、衣摆轻轻动；脚下的影子和光环留在地上，飞高了变大变淡
+  function soarPose(f, h, tms, seed) {
+    if (!h && !f.soaring) return;
+    f.soaring = h > 0;
+    const s = flyPose(h, tms, seed);
+    f.upper.rotation.x += s.lean; f.upper.rotation.z = s.sway;
+    f.head.rotation.x -= s.lean * .7;
+    for (const [i, side] of [-1, 1].entries()) {
+      f.legs[i].rotation.x = f.legs[i].rotation.x * (1 - s.k) + (s.lean + .25 * s.k + s.flap);
+      f.arms[i].rotation.x = f.arms[i].rotation.x * (1 - s.k) + (.5 * s.k + s.flap);
+      f.arms[i].rotation.z = f.arms[i].rotation.z * (1 - s.k) + side * .35 * s.k;
+    }
+    if (f.foot) {
+      f.shade ??= f.foot.material = f.foot.material.clone(); f.shadeFull ??= f.shade.opacity;
+      f.foot.position.y = .024 - h; f.foot.scale.setScalar(s.size); f.shade.opacity = f.shadeFull * s.shade;
+    }
+    if (f.mark) f.mark.position.y = .029 - h;
   }
   let last = 0;
   function frame(tms) {
@@ -255,7 +284,7 @@ export function createRealm(cv, opts, { elevation, load }) {
 
   const v3 = new THREE.Vector3();
   function seat(p) {
-    const c = posAt(p, Date.now()); v3.set(c.x, elevation(c.x, c.z) + (p.sitting ? 1.25 : 1.84), c.z).project(camera);
+    const c = posAt(p, Date.now()); v3.set(c.x, elevation(c.x, c.z) + air.get(p.id) + (p.sitting ? 1.25 : 1.84), c.z).project(camera);
     if (v3.z > 1) return { x: -999, y: -999, r: 16 };
     return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H, r: 16 };
   }

@@ -293,7 +293,7 @@ export function start(opts = {}) {
   // opts：同一个物件，后台改了兴趣范围就照新的值改它（worker 重开时也用它）。nearCarry：主线程上为名单花的时间（重建索引、送出），记到下一次结果回来时
   // crowdPrev：这张图上一次发出去的远处人群（#414 审计第 1 点：每张图各一份）；indexedAt：主线程的索引上一次重建的时间
   const maps = new Map(); // 地图 id -> { id, opts, interest, aoi, nearCarry, lastRc, lastRcAt, crowdPrev, indexedAt }
-  for (const id of Object.keys(room.maps)) { const opts = nearOptsOf(cfg, room.maps[id].world); maps.set(id, { id, opts, interest: new Interest(opts), aoi: null, nearCarry: 0, lastRc: '', lastRcAt: 0, crowdPrev: new Map(), indexedAt: 0 }); }
+  for (const id of Object.keys(room.maps)) { const opts = nearOptsOf(cfg, room.maps[id].world); maps.set(id, { id, opts, interest: new Interest(opts), aoi: null, nearCarry: 0, lastRc: '', lastRcAt: 0, crowdPrev: new Map(), indexedAt: 0, fly: room.maps[id].world.fly === true }); } // fly：这张图能飞（#713）
   const M0 = maps.get(room.defaultMap); // 默认地图：新来的人、观礼的人看它的山门（V1）
   const interest = M0.interest;
   // 这个人在哪一张图：服务器各处"在不在这张图"只用这一个判断（#414 审计第 3 点），规则和 room.mapOf 一样（不认得的地图算默认地图）
@@ -314,7 +314,7 @@ export function start(opts = {}) {
   // rec：shared/wire.js 的记录（同一个事件只编一次，发给谁都共用）。kind：消息类型（ev 用 a，其他用 t），按类型记条数和字节
   const kindOf = (o) => (o.t === 'ev' ? o.a : o.t);
   // 运营统计的事件键（#282）：动作 / 走路成功是 do.<动作>，被拒是 no.<动作>.<原因>。动作名照动作表、原因照固定的几种，不会因为乱送的消息多出新的键
-  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate', 'taken', 'changed', 'growing', 'dry', 'empty', 'clean', 'busy', 'worship']);
+  const REASONS = new Set(['cooldown', 'room', 'far', 'mine', 'full', 'target', 'pair', 'blocked', 'rate', 'taken', 'changed', 'growing', 'dry', 'empty', 'clean', 'busy', 'worship', 'fly', 'nofly']);
   const countKey = (a, reply) => { const no = reply.find((x) => x.t === 'no'); return no ? `no.${a}.${REASONS.has(no.reason) ? no.reason : 'other'}` : `do.${a}`; };
   const sendTo = (id, rec, kind) => { const c = conns.get(id); if (c) { outbox.push(c, rec); metrics.kind(kind, rec.length); } };
   // 各个表有多大（#72 访客流动、#152）：要跟着"现在的人数"走，不能跟着"来过的总人数"一直长
@@ -328,7 +328,9 @@ export function start(opts = {}) {
   const joinRec = (p, l = 0) => record(l ? { t: 'ev', a: 'join', p: room.pub(p, false), l } : { t: 'ev', a: 'join', p: room.pub(p) });
   const tierRec = (id, l) => record({ t: 'ev', a: 'tier', id, l });
   // 换层时补发他最新的目的地：名单外的位置照各自的时间表才送，换层的人那一份可能还没送到（#141 Codex P2），不补的话画面会停在旧位置
-  const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, record(room.moveEv(p)), 'move'); if (!l) catchState(v, id); };
+  // 名单外两层只有几秒一次的位置：能飞的图（#713）那几秒可以差出一百多米，所以补的是「此刻在哪里、要去哪里」（join 记录），不是只有目的地
+  const catchUp = (p, l) => (mapOfP(p).fly ? joinRec(p, l) : record(room.moveEv(p)));
+  const sendTier = (v, id, l) => { sendTo(v, tierRec(id, l), 'tier'); const p = room.people.get(id); if (p) sendTo(v, catchUp(p, l), 'move'); if (!l) catchState(v, id); };
   const catchState = (v, id) => { const s = outerState.get(id); if (s) sendTo(v, s.rec, s.kind); }; // #321：远处搬到近处时，这个发送周期还没发的状态先补
   const isGlobal = (ev) => ev.t !== 'ev' || ev.a === 'bell' || ev.a === 'expire' || ev.a === 'garden' || ev.a === 'sweep' || ev.a === 'brick' || ACTIONS[ev.a]?.kind === 'offering'; // 菜园（#366）、落叶（#368）、工地的砖数（#367）：大家看到同一个样子
   // 同一次重算里，所有人的位置都按同一个时刻算
@@ -398,7 +400,7 @@ export function start(opts = {}) {
         let r = tierRecs[l].get(id); if (!r) tierRecs[l].set(id, (r = tierRec(id, l)));
         sendTo(d.v, r, 'tier');
         const p = room.people.get(id);
-        if (p) { let m = moveRecs.get(id); if (!m) moveRecs.set(id, (m = record(room.moveEv(p)))); sendTo(d.v, m, 'move'); }
+        if (p) { const recs = m.fly ? joinRecs[l] : moveRecs; let r = recs.get(id); if (!r) recs.set(id, (r = catchUp(p, l))); sendTo(d.v, r, 'move'); }
         if (!l) catchState(d.v, id);
         msgs += 2;
       }
@@ -440,7 +442,7 @@ export function start(opts = {}) {
     const recs = new Map();
     const one = (v, id) => {
       let rec = recs.get(id);
-      if (rec === undefined) { const p = room.people.get(id); rec = p ? record(room.moveEv(p)) : null; recs.set(id, rec); }
+      if (rec === undefined) { const p = room.people.get(id); rec = p ? catchUp(p, l) : null; recs.set(id, rec); }
       if (rec) sendTo(v, rec, 'move' + l);
     };
     for (const m of maps.values()) for (const [v, S] of m.interest.outer(l)) { // 每张图各自的观看者（别的图的人不在他们的名单里）
@@ -963,7 +965,7 @@ export function start(opts = {}) {
       return;
     }
     if (m.t === 'move') { // 只同步目的地；能不能走由 room.move 判断
-      const r = room.move(id, m.x, m.z, m.interruptWorship === true, m.visit); // 礼拜中要带 interruptWorship 才中断（#246）
+      const r = room.move(id, m.x, m.z, m.interruptWorship === true, m.visit, m.fly === true); // 礼拜中要带 interruptWorship 才中断（#246）；fly：飞过去（#713）
       metrics.count(countKey('move', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);

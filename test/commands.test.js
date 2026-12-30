@@ -54,7 +54,7 @@ test('快捷键：/key 改键，存在本机；同一个键只给一个动作；
   assert.deepEqual(parseCommand('/phím tắt cúi chào 0', 'vi'), { a: 'key', target: 'bow', key: '0' });
   assert.equal(parseCommand('/key bow //', 'en').error, 'badkey');
   assert.equal(parseCommand('/key bow', 'en').error, 'badkey');
-  assert.equal(parseCommand('/key fly 3', 'en').error, 'unknown');
+  assert.equal(parseCommand('/key dance 3', 'en').error, 'unknown');
   const map = keyMap({ bow: '1', toString: '2', incense: '!!' });
   assert.equal(actionForKey(map, '1'), 'bow');
   assert.equal(map.incense, ''); // 1 被鞠躬拿走了，上香暂时没有快捷键
