@@ -42,7 +42,7 @@
     });
     // 忉利天会把镜头和访客之间的东西打成网点；镜头不跟人时关掉
     if (!peeks) { peeks = []; scene.traverse((o) => { for (const m of [o.material].flat()) { const p = m && renderer().properties.get(m).uniforms?.peek; if (p) peeks.push(p); } }); if (!peeks.length) peeks = null; }
-    if (!shot.follow) for (const p of peeks || []) p.value.w = 0;
+    if (!shot.follow || shot.monk?.fly) for (const p of peeks || []) p.value.w = 0;
   }
   const renderer = () => __js.scene.renderer;
   function hook() {
@@ -54,13 +54,13 @@
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(r.domElement, 0, 0, out.width, out.height);
     };
   }
-  // 小和尚照脚本走：只改这个画面里他自己的位置，速度还是网站的 2.4 米/秒
-  function place(m) { const p = __js.S.people.get(__js.S.me); if (p && m) Object.assign(p, { x: m.from[0], z: m.from[1], dx: (m.to || m.from)[0], dz: (m.to || m.from)[1], mt: date, sitting: false, anim: null }); }
+  // 小和尚照脚本走：只改这个画面里他自己的位置，速度还是网站的：走 2.4 米/秒，fly 时 14 米/秒
+  function place(m) { const p = __js.S.people.get(__js.S.me); if (p && m) Object.assign(p, { x: m.from[0], z: m.from[1], dx: (m.to || m.from)[0], dz: (m.to || m.from)[1], mt: date, fly: !!m.fly, sitting: false, anim: null }); }
   window.__cap = {
     start(s, w, h, hour) {
       out.width = w; out.height = h; shot = s; u = 0; peeks = null; lastSun = null; hook();
       frozen = true; perf = Math.max(1e6, perf + 1000); date = RealDate.UTC(2026, 11, 30, hour - 8);
-      for (let i = 0; i < 24; i++) { place(s.monk); this.step(0); } // 先跑几格让画面、影子就位，人也转到要走的方向
+      for (let i = 0; i < (s.monk?.fly ? 120 : 24); i++) { place(s.monk); this.step(0); } // 先跑几格让画面、影子就位，人也转到要走的方向；飞的先升到飞稳的高度
       place(s.monk); drawn = 0; return { people: __js.scene.debug.people?.().length, placeholder: __js.scene.debug.placeholder, size: [renderer().domElement.width, renderer().domElement.height] };
     },
     step(t) { u = t; perf += 1000 / 30; date += 1000 / 30; flush(perf); },

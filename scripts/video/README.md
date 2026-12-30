@@ -19,7 +19,7 @@ node scripts/video/make.mjs scripts/video/001.mjs <工作文件夹>           # 
 | `sheet.py` | 拼联系表（300 KB 以内） |
 
 - 要有：Chrome、Python 加 Pillow、Blender 4.5（路径不同就设环境变量 `BLENDER`）。不用 ffmpeg。
-- 同时只能开一个自动化的 Chrome（#683）：有别的在跑就等，最多 40 分钟。每次约 100 秒就关掉，剩下的下一次接着拍。
+- 同时只能开一个自动化的 Chrome（#683）：有别的在跑就等，最多两小时。每次约 80 秒就关掉，隔一分多钟再接着拍。
 - 不改网站的程序。镜头是在 `renderer.render` 前面换的；界面不在画布里，自然拍不到。`capture.mjs` 会检查画面上只有一个小和尚，不是就停。
 - 字体：Blender 自带的 Noto Sans CJK，SIL OFL 1.1，可以商用。不用微软雅黑：授权没有查清。
 - 没有声音，发布的人自己选音乐。
