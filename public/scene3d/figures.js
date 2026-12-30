@@ -60,12 +60,15 @@ export function createFigures(spots, { lowPower = false, envMap = null, onArrive
     busy = true;
     try {
       const { geometry, texture } = await loadFigure(f.key, { signal: stop, small: lowPower });
+      let top = group; while (top.parent) top = top.parent; const prepare = top.userData.prepare; // realm.js 给的：着色器先编译好再出现（warm.js），不在走路时停一下
       const material = skin(texture, { clock, near, appear: f.appear }, { envMap, envMapIntensity: .8 });
       f.meshes = f.spots.map((s) => { // 一处一个，看不见的那边不画
         const mesh = new T.Mesh(geometry, material); mesh.position.set(s.x, s.y, s.z); mesh.rotation.y = s.angle; mesh.scale.setScalar(s.height);
-        mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
+        mesh.castShadow = mesh.receiveShadow = true; mesh.visible = !prepare; group.add(mesh); return mesh;
       });
       onArrive?.(f.key);
+      if (prepare) await prepare(f.meshes);
+      f.shown = true;
     } catch (e) {
       if (!stop.aborted) { f.retry = now + Math.min(60, 5 * 2 ** f.fails++) * 1000; console.warn('[figures]', f.key, e.message); }
     } finally { busy = false; }
@@ -80,7 +83,7 @@ export function createFigures(spots, { lowPower = false, envMap = null, onArrive
       near.value.set(at.x, 0, at.z, far);
       let next = null, best = far + 30; // 离看得见还有三十米就开始下载
       for (const f of all) {
-        if (f.meshes) { f.appear.value = Math.min(1, f.appear.value + dt / 700); for (const m of f.meshes) m.visible = distance(m.position, at) < far; continue; }
+        if (f.meshes) { if (!f.shown) continue; f.appear.value = Math.min(1, f.appear.value + dt / 700); for (const m of f.meshes) m.visible = distance(m.position, at) < far; continue; }
         const d = Math.min(...f.spots.map((s) => distance(s, at)));
         if (d < best && tms >= f.retry) { best = d; next = f; }
       }

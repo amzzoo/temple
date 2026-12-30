@@ -1,0 +1,45 @@
+// 换图时主线程被什么占住、连线有没有断（#758）：一趟走完各处，每处报多久到、最长的几段（建几何等程序 / 着色器 / 贴图 / 顶点 / 绘制 / 回读 / canvas）
+//   node scripts/shot.mjs <repo> "debug" <out.png> "1" 5 scripts/shots/stall.mjs <high|low> [地图,地图…] [slow：照正式网站的网路，往返 270 毫秒、每秒 1.5 MB] [block=33：最后占住主线程 33 秒]
+// 只有电脑，没有真手机：low 是同一台电脑上开手机画质
+const ALL = 'mountain,sumeru,trayastrimsa,yama,tushita,nirmanarati,naga,bamboo,jeta,gijjhakuta,foguang,samye,jingshansong,mogao';
+const probe = (cores) => `(()=>{
+  Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>${cores}});
+  const L=window.__stall={frames:[],names:new Map(),long:[],calls:[],status:[],sock:[]};
+  new PerformanceObserver(l=>{for(const e of l.getEntries())L.long.push([e.startTime,e.duration])}).observe({entryTypes:['longtask']});
+  const wrap=(proto,cat,test)=>{for(const k of Object.getOwnPropertyNames(proto)){if(!test.test(k))continue;const d=Object.getOwnPropertyDescriptor(proto,k);if(typeof d.value!=='function')continue;const f=d.value;proto[k]=function(...a){const t=performance.now();try{return f.apply(this,a)}finally{const u=performance.now()-t;if(u>.4)L.calls.push([t,u,cat])}}}};
+  const G=WebGL2RenderingContext.prototype;
+  wrap(G,'着色器',/^(compileShader|linkProgram|getProgramParameter|getShaderParameter|getProgramInfoLog|getShaderInfoLog|getActive|getUniformLocation|getAttribLocation|useProgram)/);
+  wrap(G,'传贴图',/^(tex(Sub)?Image|texStorage|compressedTex|generateMipmap)/);wrap(G,'传顶点',/^buffer(Sub)?Data/);wrap(G,'绘制',/^(draw|clear)/);wrap(G,'回读',/^(readPixels|getBufferSubData|finish|clientWaitSync)/);
+  wrap(CanvasRenderingContext2D.prototype,'canvas',/^(fill|stroke|drawImage|getImageData|putImageData|createImageData)/);
+  const src=new WeakMap(),sh=G.shaderSource,at=G.attachShader;G.shaderSource=function(s,t){src.set(s,(/#define SHADER_NAME (\S+)/.exec(t)||[])[1]);return sh.call(this,s,t)};G.attachShader=function(p,s){if(src.get(s))src.set(p,src.get(s));return at.call(this,p,s)};
+  const gp=G.getProgramParameter;G.getProgramParameter=function(p,k){const t=performance.now(),v=gp.call(this,p,k),u=performance.now()-t;if(u>60)L.calls.push([t,.01,'@'+src.get(p)+' '+Math.round(u)]);return v};
+  const tick=t=>{L.frames.push(performance.now());requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  const W=window.WebSocket;window.WebSocket=class extends W{constructor(...a){super(...a);const n=performance.now();for(const k of['open','close'])this.addEventListener(k,e=>L.sock.push([k,Math.round(performance.now()),e.code]))}};
+  let was;setInterval(()=>{const s=window.__js?.S;if(!s)return;const k=s.map+' '+s.status;if(k!==was){was=k;L.status.push([Math.round(performance.now()),k])}},20);
+})()`;
+const REPORT = (from) => `(()=>{const L=__stall,f=${from};const rows=L.long.filter(l=>l[0]+l[1]>f).map(([t,d])=>{const by={};let known=0;for(const [a,u,c] of L.calls)if(a>=t-1&&a<t+d){by[c]=(by[c]||0)+u;known+=u}by['程序']=Math.max(0,d-known);return[Math.round(t-f),Math.round(d),Object.entries(by).sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>8||x[0][0]==='@').map(([c,u])=>c[0]==='@'?c:c+' '+Math.round(u)).join(' ')]});
+  const sum={};for(const [a,u,c] of L.calls)if(a>=f&&c[0]!=='@')sum[c]=Math.round((sum[c]||0)+u);
+  return JSON.stringify({n:rows.length,over:rows.filter(r=>r[1]>200).length,top:rows.sort((a,b)=>b[1]-a[1]).slice(0,5),sum,status:L.status.filter(s=>s[0]>=f-30).map(s=>[Math.round(s[0]-f),s[1]]),close:L.sock.filter(s=>s[0]==='close'&&s[1]>=f)})})()`;
+// 稳定出帧：从这一刻起两秒以内每一格都不超过 120 毫秒
+const STEADY = (from) => `(()=>{const a=__stall.frames.filter(t=>t>=${from});let s=0;for(let i=1;i<a.length;i++){if(a[i]-a[i-1]>120)s=i;if(a[i]-a[s]>2000)return Math.round(a[s]-${from})}return null})()`;
+const line = (name, ready, r, steady = '-') => console.log(name.padEnd(13), '好了', String(ready).padStart(6), '稳定出帧', steady, '最长', r.top[0]?.[1] ?? 0, '超过200的', r.over, '段 |', r.top.map((t) => `${t[0]}起 ${t[1]}（${t[2]}）`).join('；'), '| 合计', JSON.stringify(r.sum), '|', r.status.map((s) => s.join(' ')).join(' → '), r.close.length ? '断线 ' + JSON.stringify(r.close) : '');
+
+export default async function ({ app, ev, send, until, sleep, port, args: [tier = 'low', ...more] }) {
+  const block = +(more.find((a) => a.startsWith('block='))?.slice(6) || 0), slow = more.includes('slow'), maps = (more.find((a) => a !== 'slow' && !a.startsWith('block=')) || ALL).split(',').filter((m) => m !== '-');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: probe(tier === 'low' ? 4 : 8) });
+  if (slow) { await send('Network.setCacheDisabled', { cacheDisabled: true }); await send('Network.emulateNetworkConditions', { offline: false, latency: 270, downloadThroughput: 1.5e6, uploadThroughput: 1e6 }); }
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?enter&debug` }); await sleep(500); await until(`__js.S.status==='live'`, 60); line('nalanda', await ev('Math.round(performance.now())'), JSON.parse(await ev(REPORT(0))));
+  const room = app.room, me = await ev('__js.S.me'), p = () => room.people.get(me);
+  for (const map of maps) {
+    try {
+      const w = room.maps[p().map ?? 'nalanda'].world, q = room.where(me), had = Object.entries(w.objects).find(([, o]) => o.to === map); if (had) delete w.objects[had[0]]; w.objects.test = { x: q.x, z: q.z, reach: 5, to: map }; p().last.go = 0;
+      const from = await ev(`(()=>{const t=performance.now();__js.send({t:'go',map:'${map}'});return t})()`); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 60); delete w.objects.test; if (had) w.objects[had[0]] = had[1];
+      const ready = await ev(`(async()=>{await __js.scene.ready;return Math.round(performance.now()-${from})})()`); let steady = null; for (let i = 0; i < 20 && steady === null; i++) { await sleep(700); steady = await ev(STEADY(`(${from}+${ready})`)); }
+      line(map, ready, JSON.parse(await ev(REPORT(from))), steady === null ? '14 秒内没有' : `+${steady}`);
+    } catch (e) { console.log(map, '失败', e.message, await ev('JSON.stringify([__stall.status.slice(-4),__stall.sock])')); }
+  }
+  if (block) {
+    const from = await ev('performance.now()'); console.log('占住主线程', block, '秒'); await ev(`(()=>{const e=performance.now()+${block * 1000};while(performance.now()<e);})()`);
+    console.log('  服务器还认得这个人在线：', JSON.stringify({ away: p()?.away, gone: p()?.gone, on: room.online?.(me) })); await sleep(2500); const r = JSON.parse(await ev(REPORT(from))); console.log('  状态', JSON.stringify(r.status), '断线', JSON.stringify(r.close));
+  }
+}

@@ -132,7 +132,7 @@ export function contactMap({ x0, x1, z0, z1 }, solids, w, h = w) {
     const cut = (v, n) => Math.min(n - 1, Math.max(0, v)), i1 = cut(Math.ceil((x + hx + WIDE - x0) / sx), w), j1 = cut(Math.ceil((z + hz + WIDE - z0) / sz), h);
     for (let j = cut(Math.floor((z - hz - WIDE - z0) / sz), h); j <= j1; j++) for (let i = cut(Math.floor((x - hx - WIDE - x0) / sx), w); i <= i1; i++) {
       const px = Math.abs(x0 + (i + .5) * sx - x), pz = Math.abs(z0 + (j + .5) * sz - z), qx = px - hx, qz = pz - hz;
-      const v = r ? Math.hypot(px, pz) - r : Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0); if (v < d[i + j * w]) d[i + j * w] = v;
+      const ox = Math.max(qx, 0), oz = Math.max(qz, 0), v = r ? Math.sqrt(px * px + pz * pz) - r : Math.sqrt(ox * ox + oz * oz) + Math.min(Math.max(qx, qz), 0); if (v < d[i + j * w]) d[i + j * w] = v;
     }
   }
   const px = Uint8Array.from(d, (v) => Math.round((Math.max(NEAR, v) - NEAR) / (WIDE - NEAR) * 255)), map = new T.DataTexture(px, w, h, T.RedFormat);

@@ -5,8 +5,9 @@
 //   new Mould()…box(…) { for (const f of fin.box(x0, y0, z0, x1, y1, z1)) this.quad(...f, col); }
 //   const g = fin.polish(mould.done(), { ground: 0 });   // 圆滑法线 + 凹处压暗，压暗写进顶点颜色
 //   const mat = fin.dress(new MeshStandardMaterial({ vertexColors: true }));  // 或在自己的着色器里用 FIN_GLSL
-//   scene.environment = fin.reflections({ zenith, sky, horizon, ground }).texture;
+//   scene.environment = (await fin.reflections({ zenith, sky, horizon, ground })).texture;
 import * as T from '../vendor/three.module.min.js';
+import { atOnce, pacer, rehearsed } from './warm.js';
 
 // ---------- 倒角的盒子 ----------
 // 回传一组四角面（逆时针朝外），第四点和第三点相同的是三角形。bottom = false：底面、底边不做（贴地或看不见的）
@@ -66,7 +67,8 @@ function occlusion(P, ground, most) {
 }
 // crease：两面夹角小于它就圆滑地接（度）；大于它的留住棱。shade：最暗处压掉几成。ground：地面的高（压暗底部），没有就 null。
 // refine：压暗在一条边的中间差得比这多，就把那条边切开；0 不切。颜色超过 1 的自己发光，不压；发光写在别的属性里的，用 glow: ['mat', 2] 说明是哪一个
-export function polish(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null } = {}) {
+export const polish = (g, o) => atOnce(polishing(g, o));
+function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null } = {}) {
   const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, n = P.length / 9, N3 = n * 3, lim = Math.cos(crease * Math.PI / 180);
   const rest = Object.entries(src.attributes).filter(([k, a]) => !['position', 'normal', 'surface'].includes(k) && !a.isInstancedBufferAttribute).map(([k, a]) => ({ k, size: a.itemSize, a: a.array }));
   // 每个角：同一点上、夹角不大的那些面，照面积平均。大面的法线几乎不动，倒角那一条就从一面匀到另一面
@@ -83,14 +85,15 @@ export function polish(g, { crease = 57, shade = .78, ground = null, refine = .1
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1e-12; F[t * 3] = x; F[t * 3 + 1] = y; F[t * 3 + 2] = z; len[t] = l;
     const a = Math.atan2(l, ux * vx + uy * vy + uz * vz), b = Math.atan2(l, -(ux * wx + uy * wy + uz * wz)); turn[t * 3] = a; turn[t * 3 + 1] = b; turn[t * 3 + 2] = Math.max(0, Math.PI - a - b); // 每个角张多大：四角面切成两个三角形时，两边算得一样重
   }
-  const N = new Float32Array(N3 * 3);
+  yield; const N = new Float32Array(N3 * 3);
   for (let c = 0; c < N3; c++) {
+    if ((c & 16383) === 16383) yield;
     const t = (c / 3) | 0, a = F[t * 3], b = F[t * 3 + 1], d = F[t * 3 + 2], least = lim * len[t]; let x = 0, y = 0, z = 0;
     for (let e = first[ids[c]]; e >= 0; e = next[e]) { const s = (e / 3) | 0, X = F[s * 3], Y = F[s * 3 + 1], Z = F[s * 3 + 2]; if (X * a + Y * b + Z * d >= least * len[s]) { const w = turn[e]; x += X * w; y += Y * w; z += Z * w; } }
     const l = Math.sqrt(x * x + y * y + z * z) || 1; N[c * 3] = x / l; N[c * 3 + 1] = y / l; N[c * 3 + 2] = z / l;
   }
-  const shut = shade > 0 ? occlusion(P, ground, Math.min(voxels, 4e4 + n * 120)) : null;
-  // 位置、法线、颜色……都一样的角并成一个顶点；压暗每个顶点只算一次
+  yield; const shut = shade > 0 ? occlusion(P, ground, Math.min(voxels, 4e4 + n * 120)) : null;
+  yield; // 位置、法线、颜色……都一样的角并成一个顶点；压暗每个顶点只算一次
   const E = rest.reduce((k, r) => k + r.size, 0), at = (key, i = 0) => { let o = 0; for (const r of rest) { if (r.k === key) return o + i; o += r.size; } return -1; }, X = new Float32Array(N3 * E); // 其余的属性排成一列
   { let o = 0; for (const r of rest) { for (let c = 0; c < N3; c++) for (let i = 0; i < r.size; i++) X[c * E + o + i] = r.a[c * r.size + i]; o += r.size; } }
   let cap = N3 + 256, vp = new Float32Array(cap * 3), vn = new Float32Array(cap * 3), ve = new Float32Array(cap * E), vs = new Float32Array(cap), mate = new Int32Array(cap), many = 0, index = new Uint32Array(N3 * 2), used = 0;
@@ -126,13 +129,13 @@ export function polish(g, { crease = 57, shade = .78, ground = null, refine = .1
     else if (X) { cut(a, x, c, d); cut(x, b, c, d); } else if (Y) { cut(b, y, a, d); cut(y, c, a, d); } else if (Z) { cut(c, z, b, d); cut(z, a, b, d); }
     else { if (used + 3 > index.length) index = longer(index, index.length * 2); index[used++] = a; index[used++] = b; index[used++] = c; }
   };
-  for (let t = 0; t < n; t++) { const a = vert(t * 3), b = vert(t * 3 + 1), c = vert(t * 3 + 2); if (many + 3 > cap) { cap *= 2; vp = longer(vp, cap * 3); vn = longer(vn, cap * 3); ve = longer(ve, cap * E); vs = longer(vs, cap); mate = longer(mate, cap); } cut(a, b, c, deep); }
+  yield; for (let t = 0; t < n; t++) { if ((t & 511) === 511) yield; const a = vert(t * 3), b = vert(t * 3 + 1), c = vert(t * 3 + 2); if (many + 3 > cap) { cap *= 2; vp = longer(vp, cap * 3); vn = longer(vn, cap * 3); ve = longer(ve, cap * E); vs = longer(vs, cap); mate = longer(mate, cap); } cut(a, b, c, deep); }
   if (shut && tint >= 0) for (let v = 0; v < many; v++) {
     const o = v * E + tint; if (Math.max(ve[o], ve[o + 1], ve[o + 2]) > 1) continue;
     const k = 1 - shade * Math.min(1, vs[v] * 1.25) * (lamp < 0 ? 1 : Math.max(0, 1 - ve[v * E + lamp] * 2)); ve[o] *= k; ve[o + 1] *= k; ve[o + 2] *= k;
   }
-  const made = new T.BufferGeometry(); made.setAttribute('position', new T.BufferAttribute(vp.slice(0, many * 3), 3)); made.setAttribute('normal', new T.BufferAttribute(vn.slice(0, many * 3), 3));
-  for (const r of rest) { const a = new Float32Array(many * r.size), o = at(r.k); for (let v = 0; v < many; v++) for (let i = 0; i < r.size; i++) a[v * r.size + i] = ve[v * E + o + i]; made.setAttribute(r.k, new T.BufferAttribute(a, r.size)); }
+  yield; const made = new T.BufferGeometry(); made.setAttribute('position', new T.BufferAttribute(vp.slice(0, many * 3), 3)); made.setAttribute('normal', new T.BufferAttribute(vn.slice(0, many * 3), 3));
+  for (const r of rest) { yield; const a = new Float32Array(many * r.size), o = at(r.k); for (let v = 0; v < many; v++) for (let i = 0; i < r.size; i++) a[v * r.size + i] = ve[v * E + o + i]; made.setAttribute(r.k, new T.BufferAttribute(a, r.size)); }
   made.setIndex(new T.BufferAttribute(many < 65536 ? Uint16Array.from(index.subarray(0, used)) : index.slice(0, used), 1)); made.computeBoundingSphere(); made.computeBoundingBox();
   if (src !== g) src.dispose(); g.dispose(); return made;
 }
@@ -218,7 +221,7 @@ export function dress(material, { low = false, bump = .11, glow = .16, tag = '' 
 }
 
 // ---------- 反光：有明有暗的一圈天。金银只映得出周围，四周一片匀的话，金就成了黄漆 ----------
-export function reflections(renderer, { zenith = 0x4a78bd, sky = 0xb4d3e6, horizon = 0xfff0d6, ground = 0xb98a4c, light = [-.35, .8, .5], strength = 1 } = {}) {
+export async function reflections(renderer, { zenith = 0x4a78bd, sky = 0xb4d3e6, horizon = 0xfff0d6, ground = 0xb98a4c, light = [-.35, .8, .5], strength = 1 } = {}, signal) {
   const box = new T.Scene(), col = (hex) => ({ value: new T.Color(hex) });
   const shell = new T.Mesh(new T.SphereGeometry(50, 48, 32), new T.ShaderMaterial({ side: T.BackSide, uniforms: { a: col(zenith), b: col(sky), c: col(horizon), d: col(ground), l: { value: new T.Vector3(...light).normalize() }, k: { value: strength } },
     vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -229,23 +232,22 @@ export function reflections(renderer, { zenith = 0x4a78bd, sky = 0xb4d3e6, horiz
       o+=vec3(1.,.95,.84)*(7.*smoothstep(.93,.985,dot(v,l))+1.1*smoothstep(.6,.95,dot(v,l)));                                                 // 一大片柔光
       o+=vec3(1.,.93,.8)*1.6*smoothstep(.9,.97,cos(t*3.+.6))*smoothstep(.2,.3,h)*(1.-smoothstep(.5,.62,h));                                  // 三扇亮窗：转头时金面上有光走过
       gl_FragColor=vec4(o*k,1.); }` }));
-  box.add(shell); const gen = new T.PMREMGenerator(renderer), made = gen.fromScene(box, .015, .1, 100); gen.dispose(); shell.geometry.dispose(); shell.material.dispose(); return made;
+  box.add(shell); const made = await environment(renderer, box, signal); shell.geometry.dispose(); shell.material.dispose(); return made;
 }
 
-// 建场景中间让出主线程：await fin.rest()，离上次让出不到 every 毫秒就不等。离开了（signal）就停下
-export function pacer(signal, every = 12) {
-  let last = performance.now();
-  return async () => { if (performance.now() - last > every) { await new Promise((r) => setTimeout(r)); last = performance.now(); } signal?.throwIfAborted(); };
-}
+// 把 box 里的天做成反光用的环境；着色器先编译好再画（warm.js）
+export const environment = (renderer, box, signal) => rehearsed(renderer, (r, dry) => { const gen = new T.PMREMGenerator(r), made = gen.fromScene(box, .015, .1, 100); if (dry) return () => { made.dispose(); gen.dispose(); }; gen.dispose(); return made; }, signal);
 
 export function createFinish({ renderer = null, lowPower = false, bevel = .035, signal } = {}) {
+  const rest = pacer(signal); // 建场景中间让出主线程：await fin.rest()；一大件用 await fin.smooth(几何, …)，和 polish 做出来的一样，中间会让
+  const own = (o) => ({ ...o, ...(lowPower ? { refine: 0, voxels: 1.5e5 } : {}) });
   return {
-    rest: pacer(signal),
+    rest, smooth: (g, o = {}) => rest.run(polishing(g, own(o))),
     low: lowPower, texture: finishTexture(),
     // 太小的（最短边不到 13 厘米）和手机：照旧的直角盒子，只有六面
     box: (x0, y0, z0, x1, y1, z1, r = bevel) => chamferBox(x0, y0, z0, x1, y1, z1, lowPower || Math.min(x1 - x0, y1 - y0, z1 - z0) < .13 ? 0 : r),
-    polish: (g, o = {}) => polish(g, { ...o, ...(lowPower ? { refine: 0, voxels: 1.5e5 } : {}) }),
+    polish: (g, o = {}) => polish(g, own(o)),
     dress: (m, o = {}) => dress(m, { low: lowPower, ...o }),
-    reflections: (o) => (renderer ? reflections(renderer, o) : null),
+    reflections: async (o) => (renderer ? reflections(renderer, o, signal) : null),
   };
 }

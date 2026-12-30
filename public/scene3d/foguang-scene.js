@@ -7,6 +7,7 @@ import { SUN, textures, uniforms, look, sky, fog, contact } from './foguang-look
 import * as H from './foguang-hall.js';
 import * as Y from './foguang-yard.js';
 import { place, round, rnd, reseed } from './foguang-kit.js';
+import { pacer } from './warm.js';
 
 const PI = Math.PI;
 export async function buildScene({ scene, renderer, lowPower, signal }) {
@@ -30,32 +31,32 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const add = (name, g, m, { x = 0, y = 0, z = 0, cast = true, get = true } = {}) => { const o = new T.Mesh(g, m); o.name = name; o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = get; root.add(o); return o; };
   const many = (name, g, m, list, { cast = true, tint = 0, hue = null } = {}) => { const o = new T.InstancedMesh(g, m, list.length), c = new T.Color(); o.name = name; list.forEach((q, i) => { o.setMatrixAt(i, q); if (tint) o.setColorAt(i, hue ? c.setRGB(...hue(rnd(), q.elements[12], q.elements[14])) : c.setScalar(1 - tint / 2 + rnd() * tint)); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); return o; };
 
-  const pause = async () => { if (renderer) await new Promise((r) => setTimeout(r)); signal?.throwIfAborted(); }; // 做一段让一让，画面不卡住
+  const pause = pacer(signal); // 做一段让一让，画面不卡住
 
   // ---- 山、院落 ----
-  root.add(sky(U)); add('land', Y.terrain(lowPower), mat.earth, { cast: false }); add('cliff', Y.cliff(), mat.rock); add('grounds', Y.grounds(), mat.earth, { cast: false }); add('paths', Y.paths(), mat.stone, { cast: false });
-  add('steps', Y.steps(), mat.stone); add('walls', Y.walls(), mat.masonry); add('bricks', Y.bricks(), mat.brick); add('kiln-doors', Y.kilnBacks(), mat.wood, { cast: false });
-  await pause(); const h = Y.houses(lowPower); add('house-wood', h.wood, mat.wood); add('house-roof', h.tiles, mat.roof); add('house-stone', h.stone, mat.stone); add('house-wall', h.wall, mat.wall);
-  add('pillars', Y.pillars(), mat.stone); add('pagoda', Y.pagoda(), mat.stone);
+  root.add(sky(U)); await pause(); add('land', Y.terrain(lowPower), mat.earth, { cast: false }); await pause(); add('cliff', Y.cliff(), mat.rock); await pause(); add('grounds', Y.grounds(), mat.earth, { cast: false }); await pause(); add('paths', Y.paths(), mat.stone, { cast: false });
+  await pause(); add('steps', Y.steps(), mat.stone); await pause(); add('walls', Y.walls(), mat.masonry); await pause(); add('bricks', Y.bricks(), mat.brick); await pause(); add('kiln-doors', Y.kilnBacks(), mat.wood, { cast: false });
+  await pause(); const h = Y.houses(lowPower); await pause(); add('house-wood', h.wood, mat.wood); await pause(); add('house-roof', h.tiles, mat.roof); await pause(); add('house-stone', h.stone, mat.stone); await pause(); add('house-wall', h.wall, mat.wall);
+  await pause(); add('pillars', Y.pillars(), mat.stone); await pause(); add('pagoda', Y.pagoda(), mat.stone);
   await pause();
   const trees = Y.forest(lowPower ? 420 : 900), nearPine = Y.pine(lowPower ? 200 : 430, 3, 1), stand = (l) => l.map(([x, y, z, s], i) => place(x, y, z, i * 2.4, 0, 0, s));
-  many('pine-trunk', nearPine.trunk, mat.wood, stand(trees.near)); many('pine-leaf', nearPine.leaf, mat.leaf, stand(trees.near), { tint: .2 }); many('weeds', Y.grass(), mat.leaf, stand(Y.weeds(lowPower ? 260 : 700)), { cast: false, tint: 1, hue: (q) => [1.5 + q * 1.3, 1.45 + q * .6, .9] }); many('forest', Y.spruce(), mat.leaf, trees.far.map(Y.treeShape), { cast: false, tint: 1, hue: (q, x, z) => Y.treeTone(x, z, q) });
+  await pause(); many('pine-trunk', nearPine.trunk, mat.wood, stand(trees.near)); await pause(); many('pine-leaf', nearPine.leaf, mat.leaf, stand(trees.near), { tint: .2 }); await pause(); many('weeds', Y.grass(), mat.leaf, stand(Y.weeds(lowPower ? 260 : 700)), { cast: false, tint: 1, hue: (q) => [1.5 + q * 1.3, 1.45 + q * .6, .9] }); await pause(); many('forest', Y.spruce(), mat.leaf, trees.far.map(Y.treeShape), { cast: false, tint: 1, hue: (q, x, z) => Y.treeTone(x, z, q) });
 
   await pause();
 
   // ---- 东大殿 ----
   const at = { x: HALL.x, y: FLOOR, z: 0 }, up = (x, z) => COLUMN + H.rise(x, z);
-  reseed(99); add('hall-timber', H.timber(), mat.wood, at); add('hall-masonry', H.masonry(), mat.wall, at); add('hall-plinth', H.plinth(), mat.stone, at); add('hall-floor', H.floors(), mat.paving, { ...at, cast: false }); add('hall-ceiling', H.ceiling(), mat.coffer, at); add('hall-boards', H.boards(), mat.wood, at); add('hall-roof', H.roof(lowPower), mat.roof, at);
+  reseed(99); await pause(); add('hall-timber', H.timber(), mat.wood, at); await pause(); add('hall-masonry', H.masonry(), mat.wall, at); await pause(); add('hall-plinth', H.plinth(), mat.stone, at); await pause(); add('hall-floor', H.floors(), mat.paving, { ...at, cast: false }); await pause(); add('hall-ceiling', H.ceiling(), mat.coffer, at); await pause(); add('hall-boards', H.boards(), mat.wood, at); await pause(); add('hall-roof', H.roof(lowPower), mat.roof, at);
   const outer = [], inner = [], heads = [], corners = [], mids = [], world = (x, y, z, ry = 0, sy = 1) => place(HALL.x + x, FLOOR + y, z, ry, 0, 0, [1, sy, 1]); // 局部 x 正向转到朝外
   const X = ROWS.map((x) => x - HALL.x), hx = HALL.hx, hz = HALL.hz, turn = (nx, nz) => Math.atan2(-nz, nx);
   X.forEach((x, i) => LINES.forEach((z, k) => { const ex = i === 0 || i === 4, ez = k === 0 || k === 7, tall = up(x, z); if (ex || ez) { outer.push(world(x, 0, z, 0, tall / COLUMN)); if (ex && ez) corners.push(world(x, tall, z, turn(Math.sign(x), Math.sign(z)) + PI / 4)); else heads.push(world(x, tall, z, ex ? turn(Math.sign(x), 0) : turn(0, Math.sign(z)))); return; }
     if (i === 2 && k > 1 && k < 6) return; inner.push(world(x, 0, z)); const cx = i === 2 ? 0 : -Math.sign(x), cz = k === 1 ? 1 : k === 6 ? -1 : 0; if (i === 2) mids.push(world(x, COLUMN, z, turn(0, cz))); else mids.push(world(x, COLUMN, z, turn(cx, 0))); if (i !== 2 && cz) mids.push(world(x, COLUMN, z, turn(0, cz)), world(x, COLUMN, z, turn(cx, cz))); }));
   const between = []; for (const s of [-1, 1]) { LINES.slice(0, 7).forEach((z, i) => { const m = (z + LINES[i + 1]) / 2; between.push(world(s * hx, up(hx, m), m, turn(s, 0))); }); X.slice(0, 4).forEach((x, i) => { const m = (x + X[i + 1]) / 2; between.push(world(m, up(m, hz), s * hz, turn(0, s))); }); }
-  await pause(); const S = H.sets(lowPower); many('column', H.column(.54, lowPower), mat.wood, outer, { tint: .16 }); many('inner-column', H.column(.57, lowPower), mat.wood, inner, { tint: .16 }); many('base', H.base(lowPower), mat.stone, [...outer, ...inner].map((m) => { const p = new T.Vector3().setFromMatrixPosition(m); return place(p.x, p.y, p.z); }));
-  many('bracket', S.head, mat.wood, heads, { tint: .2 }); many('bracket-mid', S.mid, mat.wood, between, { tint: .2 }); many('bracket-corner', S.corner, mat.wood, corners, { tint: .1 }); many('bracket-inner', S.inner, mat.wood, mids, { tint: .2 });
-  const shift = new T.Matrix4().makeTranslation(HALL.x, FLOOR, 0); many('rafter', H.rafter(lowPower), mat.wood, H.rafters().map((m) => m.premultiply(shift)), { tint: .24 });
-  const ridge = H.roofY(0, 0) - .15, tail = 1.5 * 17 * .298 + 1; many('chiwei', H.chiwei(), mat.roof, [-1, 1].map((s) => world(0, ridge, s * tail, s * PI / 2)));
-  many('nail', new T.ConeGeometry(.036, .03, 5, 1, true).rotateX(PI / 2), mat.iron, H.nails().map(([x, y, z]) => { const s = LINES.some((l) => Math.abs(z - l - .69) < .02) ? 1 : -1; return world(x, y, z, s > 0 ? 0 : PI); }), { cast: false });
+  await pause(); const S = H.sets(lowPower); await pause(); many('column', H.column(.54, lowPower), mat.wood, outer, { tint: .16 }); await pause(); many('inner-column', H.column(.57, lowPower), mat.wood, inner, { tint: .16 }); await pause(); many('base', H.base(lowPower), mat.stone, [...outer, ...inner].map((m) => { const p = new T.Vector3().setFromMatrixPosition(m); return place(p.x, p.y, p.z); }));
+  await pause(); many('bracket', S.head, mat.wood, heads, { tint: .2 }); await pause(); many('bracket-mid', S.mid, mat.wood, between, { tint: .2 }); await pause(); many('bracket-corner', S.corner, mat.wood, corners, { tint: .1 }); await pause(); many('bracket-inner', S.inner, mat.wood, mids, { tint: .2 });
+  const shift = new T.Matrix4().makeTranslation(HALL.x, FLOOR, 0); await pause(); many('rafter', H.rafter(lowPower), mat.wood, H.rafters().map((m) => m.premultiply(shift)), { tint: .24 });
+  const ridge = H.roofY(0, 0) - .15, tail = 1.5 * 17 * .298 + 1; await pause(); many('chiwei', H.chiwei(), mat.roof, [-1, 1].map((s) => world(0, ridge, s * tail, s * PI / 2)));
+  await pause(); many('nail', new T.ConeGeometry(.036, .03, 5, 1, true).rotateX(PI / 2), mat.iron, H.nails().map(([x, y, z]) => { const s = LINES.some((l) => Math.abs(z - l - .69) < .02) ? 1 : -1; return world(x, y, z, s > 0 ? 0 : PI); }), { cast: false });
 
   // ---- 贴地的暗影：柱脚、墙脚、幢、松、塔 ----
   const pads = [...outer, ...inner].map((m) => { const p = new T.Vector3().setFromMatrixPosition(m); return [p.x, FLOOR, p.z, 2.1, 2.1]; });

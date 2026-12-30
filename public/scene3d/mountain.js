@@ -1,5 +1,6 @@
 // 静山寺 · 山水游线。联机位置来自服务器，客户端只负责镜头、表现和拾取。
 import { createExitGlow } from './exit-glow.js';
+import { dawn, warm } from './warm.js';
 import { faceDetail } from './lens.js';
 import { scripture } from './sutra.js';
 import { dailyLife } from './daily.js';
@@ -23,7 +24,8 @@ export function createMountain(cv, opts) {
   const on=(el,type,fn,opt)=>el.addEventListener(type,fn,{...opt,signal:life.signal});
   const oldShadow=renderer.shadowMap.autoUpdate;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(), empty = new THREE.Scene(), waiting = empty.background = dawn(); // 第一批没好以前只画 empty（warm.js）
+  let shown = false, cool = null;
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const viewer = scripture(cv,renderer,on);
   const light = daylight(scene, camera, renderer, lowPower);
@@ -58,7 +60,7 @@ export function createMountain(cv, opts) {
     });
   }
   function dispose(){
-    life.abort(); viewer.dispose(release); exits?.dispose(); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
+    life.abort(); cool?.(); waiting.dispose(); viewer.dispose(release); exits?.dispose(); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
     renderer.shadowMap.autoUpdate=oldShadow;
     renderer.renderLists.dispose();
   }
@@ -83,7 +85,7 @@ export function createMountain(cv, opts) {
       } catch (e) {
         if (life.signal.aborted) throw e;
         if (n === 2) {
-          if (!failed.size) { opened = true; giveUp(e); opts.onLoadError?.(e); }
+          if (!failed.size) { shown = opened = true; giveUp(e); opts.onLoadError?.(e); }
           failed.add(name);
           opts.onLoad?.({ done: 0, total: failed.size, paused: false, failed: failed.size, pausable: false });
         }
@@ -123,7 +125,9 @@ export function createMountain(cv, opts) {
     });
     await Promise.all([base, people.ready, ...names.map(place)]);
     scene.updateMatrixWorld(true);
-    opened = true;
+    if (life.signal.aborted) return;
+    try { update(performance.now()); lod(performance.now()); cool = await warm(renderer, scene, camera, { signal: life.signal }); } catch (e) { if (life.signal.aborted) return; console.warn('[mountain] 着色器没有先编译：', e); }
+    shown = opened = true; renderer.shadowMap.needsUpdate = true;
   }
   let faceYaw = Math.PI, following = false;
 
@@ -230,7 +234,7 @@ export function createMountain(cv, opts) {
     faceYaw=cameraFacing(cam.yaw);
     focus.set(stop.x,eyeLevel(cam.dist)+elevation(stop.x,stop.z),stop.z);
     markerT=-1000;
-    placeCamera(); opened = true; pump(); // 直达：先载这一站
+    placeCamera(); shown = opened = true; pump(); // 直达：先载这一站
   }
   function update(tms) {
     const p=S.people.get(S.me);
@@ -264,7 +268,7 @@ export function createMountain(cv, opts) {
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
     if (viewer.active) { exits?.hide(); return viewer.frame(tms); }
-    update(tms);lod(tms); renderer.render(scene, camera);
+    update(tms);lod(tms); renderer.render(shown ? scene : empty, camera);
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   on(window,'resize', resize);

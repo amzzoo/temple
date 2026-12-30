@@ -6,6 +6,8 @@ import { POOLS, STAGES, buildSumeru, elevation } from '../shared/sumeru.js';
 import { seaGate } from './sea-gate.js';
 import { createFigures } from './figures.js';
 import { contactMap, solidsOf } from './ground-shadow.js';
+import { environment } from './finish.js';
+import { pacer } from './warm.js';
 import { GOLD, LANDINGS, LAPIS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
 import { createField } from './sumeru-field.js';
@@ -29,7 +31,7 @@ async function models(signal) {
 
 // 山体分成几块，看不到的那几块不画；顶点共用
 export function rockChunks(whole) {
-  whole.computeVertexNormals();
+  if (!whole.getAttribute('normal')) whole.computeVertexNormals();
   const p = whole.getAttribute('position'), ix = whole.index.array, cuts = [-120, -205, -325, -500], lists = Array.from({ length: 10 }, () => []);
   for (let i = 0; i < ix.length; i += 3) {
     const x = p.getX(ix[i]) + p.getX(ix[i + 1]) + p.getX(ix[i + 2]), z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3;
@@ -91,23 +93,23 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
 }
 
 export async function buildScene({ scene, renderer, lowPower = false, signal }) {
-  const small = lowPower || !!renderer && !canSqueeze(renderer), wait = models(signal); wait.catch(() => {});
+  const rest = pacer(signal), small = lowPower || !!renderer && !canSqueeze(renderer), wait = models(signal); wait.catch(() => {});
   const summit = await loadCity({ renderer, lowPower, small, signal }), { picture, ...parts } = await wait;
   if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
   const { mountain, kit, city } = parts, root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
-  const near = contactMap({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
+  await rest(); const near = contactMap({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
     ...solidsOf(buildSumeru().blocks),
     ...STAGES.filter((s) => s.key !== 'shore').flatMap((s) => [-1, 1].map((side) => ({ x: side * (s.half + (s.key === 'kings' || s.key === 'summit' || s.key === 'clouds' ? .5 : .4)), z: (s.z0 + s.z1) / 2, hx: .1, hz: (s.z0 - s.z1) / 2 }))),
   ], lowPower ? 128 : 256, lowPower ? 512 : 1024);
-  keep(near.map);
+  keep(near.map); await rest(); const grains = keep(grain()); await rest();
   const rockMap = keep(new T.Texture(picture)); Object.assign(rockMap, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, flipY: false, anisotropy: 4, needsUpdate: true }); rockMap.addEventListener('dispose', () => picture.close());
-  const uniforms = { rockMap: { value: rockMap }, grainMap: { value: keep(grain()) }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: near.map }, nearArea: { value: near.area } };
+  const uniforms = { rockMap: { value: rockMap }, grainMap: { value: grains }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: near.map }, nearArea: { value: near.area } };
   const old = { fog: scene.fog, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadow: renderer.shadowMap.enabled, type: renderer.shadowMap.type, auto: renderer.shadowMap.autoUpdate, before: scene.onBeforeRender };
 
   // 反光用的环境：同一个天空
-  const pm = new T.PMREMGenerator(renderer), stage = new T.Scene(), dome = skyMesh(uniforms, true);
+  const stage = new T.Scene(), dome = skyMesh(uniforms, true);
   stage.add(dome);
-  const env = keep(pm.fromScene(stage, .015, .1, 100)); pm.dispose(); dome.geometry.dispose(); dome.material.dispose();
+  const env = keep(await environment(renderer, stage, signal)); dome.geometry.dispose(); dome.material.dispose();
   renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; // 压住金、银的高光；不亮的颜色不变
   scene.fog = null; // 远近的空气由各材质自己算（sumeru-look.js 的 AIR）
 
@@ -115,21 +117,21 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   const jewel = keep(jewelled(uniforms, env.texture)), lace = lowPower ? jewel : keep(jewelled(uniforms, env.texture, { soft: true }));
   const sky = add(skyMesh(uniforms)); sky.frustumCulled = false; sky.renderOrder = 4; // 最后画：被山挡住的天不用算
   add(seaMesh(uniforms)).renderOrder = 3;
-  add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
-  add(new T.Mesh(groundGeometry(), jewel), false, true);
+  await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
+  await rest(); add(new T.Mesh(groundGeometry(), jewel), false, true);
   const stone = rock(uniforms, env.texture);
-  for (const g of rockChunks(keep(mountain.get(lowPower ? 'rockFar' : 'rock')))) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
+  const whole = keep(mountain.get(lowPower ? 'rockFar' : 'rock')); await rest(); whole.computeVertexNormals(); await rest(); for (const g of rockChunks(whole)) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
 
   const field = createField(root), top = S.summit.y1;
-  plant(field, parts, { jewel: lace, lace, lowPower, keep });
+  await rest(); plant(field, parts, { jewel: lace, lace, lowPower, keep });
 
   // ---------- 山顶宫城：忉利天的城 ----------
-  const castle = dressCity(summit, { uniforms, envMap: env.texture, renderer, lowPower });
+  await rest(); const castle = dressCity(summit, { uniforms, envMap: env.texture, renderer, lowPower });
   add(castle.city, false, true); add(castle.far); add(castle.gate, true); trash.push(castle);
   const glow = glowMesh(uniforms, 8.8, 17); glow.position.set(0, top + 8.6, 205 + OFFSET); add(glow).renderOrder = 6;
   const halo = haloMesh(uniforms, 330); halo.position.set(0, top + 62, -690); add(halo).renderOrder = 4.5;
 
-  add(cloudMesh(uniforms, clouds(lowPower)));
+  await rest(); add(cloudMesh(uniforms, clouds(lowPower)));
   add(birdMesh(uniforms, lowPower ? 20 : 48)).renderOrder = 2;
 
   // ---------- 光：和太阳同一个方向；阴影只在走远了才重画 ----------
