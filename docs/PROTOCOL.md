@@ -105,3 +105,4 @@
 - `bye` 的原因：full / busy / origin / version / flood / hello / replaced / restart / watchfull
 - 改了消息格式就把 `PROTOCOL` 加 1，旧页面会被提示刷新。**浏览器也用到的规则改了（例如地图 `WORLD`、动作表）也要加 1**：旧页面用旧地图寻路、画画面，会和服务器对不上（#95 Codex）。
 - 须弥山 `sumeru`、忉利天 `trayastrimsa`（#673，PROTOCOL 46）：入口物件带 `edge: true` 的没有牌子，画面看到自己走进它的带子（中心 `x`、`z`，半宽 `hw`、半深 `hd`；`edgeAt()`）就送 `go{map}`；被回 `no{a:'go', wait}` 而人还在带子里，等 `wait` 到了再送一次，走开就不送，服务器照旧查距离、冷却和入寺令牌。目的地的地图写了 `arrive[来的地图]` 就落在那里，没写照 `spawn`。消息格式没变。
+- 夜摩天 `yama`（#706，PROTOCOL 47）：忉利天北边的 `toYama` 带子上去，夜摩天最南边的 `toTrayastrimsa` 回来，落在忉利天 `arrive.yama`。消息格式没变。

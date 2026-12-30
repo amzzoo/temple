@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const FILES = ['shared/rules.js', 'shared/room.js', 'shared/wire.js', 'shared/world.js', 'shared/crowd.js', 'shared/lectures.js', 'shared/cushions.js', 'shared/monks.js', 'shared/garden.js', 'shared/sweep.js', 'shared/bricks.js', 'shared/bamboo.js', 'shared/land.js', 'shared/sumeru.js', 'shared/trayastrimsa.js'];
+export const FILES = ['shared/rules.js', 'shared/room.js', 'shared/wire.js', 'shared/world.js', 'shared/crowd.js', 'shared/lectures.js', 'shared/cushions.js', 'shared/monks.js', 'shared/garden.js', 'shared/sweep.js', 'shared/bricks.js', 'shared/bamboo.js', 'shared/land.js', 'shared/sumeru.js', 'shared/trayastrimsa.js', 'shared/yama.js'];
 export const LOCK = path.join(ROOT, 'test/protocol-lock.json');
 // 换行一律当 \n：Windows 的工作目录（core.autocrlf）不算改动
 export const digest = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

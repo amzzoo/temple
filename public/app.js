@@ -3,6 +3,7 @@ import { createEdge, pastEdge } from './edge.js';
 import { STOPS } from './shared/land.js';
 import { elevation as sumeruHeight, STAGES as SUMERU_STAGES } from './shared/sumeru.js';
 import { elevation as trayaHeight } from './shared/trayastrimsa.js';
+import { elevation as yamaHeight } from './shared/yama.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -204,6 +205,7 @@ const REALMS = {
   sumeru: { elevation: (x, z) => sumeruHeight(x, z), load: () => import('./scene3d/sumeru-scene.js'), models: ['sumeru-mountain', 'sumeru-kit', 'sumeru-city'] },
   trayastrimsa: { elevation: (x) => trayaHeight(x), load: () => import('./scene3d/trayastrimsa-scene.js'),
     models: ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'].map((n) => 'sutra-' + n) },
+  yama: { elevation: (x, z) => yamaHeight(x, z), load: () => import('./scene3d/yama-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -212,6 +214,7 @@ const ahead = {};
 const NEXT = {
   mountain: { map: 'sumeru', near: (p) => Math.hypot(p.x - WORLD.objects.toSumeru.x, p.z - WORLD.objects.toSumeru.z) < 40 }, // 走路约 17 秒
   sumeru: { map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
+  trayastrimsa: { map: 'yama', near: (p) => p.z < -40 }, // 出了善见城北门
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
 let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
@@ -746,7 +749,7 @@ const isChinese=()=>LANG.startsWith('zh');
 const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'):t('map_'+key);
 let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
-// ?go=sumeru、?go=trayastrimsa：给维护者直接看天上的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
+// ?go=sumeru、?go=trayastrimsa、?go=yama：给维护者直接看天上的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
 let trip=isRealm(qp.get('go'))?qp.get('go'):null;
 function tripStep(){
   if(!trip)return;
@@ -755,7 +758,8 @@ function tripStep(){
   if(map==='nalanda')goTap('toMountain');
   else if(map==='mountain')hop('shore',WORLD.objects.toSumeru);
   else if(map==='sumeru')hop('summit',WORLD.objects.toTrayastrimsa);
-  else if(map==='trayastrimsa')walker.to(WORLD.objects.toSumeru);
+  else if(map==='trayastrimsa'){ if(trip==='yama')hop('north',WORLD.objects.toYama); else walker.to(WORLD.objects.toSumeru); }
+  else if(map==='yama')walker.to(WORLD.objects.toTrayastrimsa);
 }
 let firstRealm=-1; // 载入经景的程序以后才查得到（loadMountain）
 const tour=$('#tour');

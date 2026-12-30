@@ -4,6 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
 import { GROUND_HALF as G, CITY, HALL, PALACE, GARDENS, GARDEN_HALF, STONE_OFF, STONE_R, POOL, TREE, NAGA, STAIRS } from '../shared/trayastrimsa.js';
+import { cumulus } from './yama-forms.js';
 import { buildStairs, EDGE_Z, MIST } from './jeweled-stairs.js';
 import { PEEK, SWAP_FRAG, SWAP_VERT, coarse, createSwaps, share } from './near-far.js';
 
@@ -11,7 +12,7 @@ export const RIM = G + 11;           // 平台画到这里；G 以外不能走�
 export const CLOUD_Y = -10.5;        // 云海：日月都在这层云下面
 const PARTS = ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'];
 const [LANE0, LANE1] = EDGE_Z;       // 平台给三道宝阶留的缺口
-const SOUTH = 8;                     // 南边入口的半宽，和 shared 的 toSumeru 一样
+const SOUTH = 8;                     // 南边、北边入口的半宽，和 shared 的 toSumeru、toYama 一样
 
 // 七宝的颜色（配对照长阿含：金树银叶、银树金叶……）
 const C = { gold: 0xe8ba5c, silver: 0xd3dfea, crystal: 0xb9e2ea, lapis: 0x1f56a8, deep: 0x123a78, ruby: 0xc8453f, agate: 0xb9683f, shell: 0xf4ebe0, teal: 0x2f9f9b, rose: 0xe79aae };
@@ -488,7 +489,7 @@ function planting(low) {
   const grove = { east: [0, 4, 0, 5], south: [0, 1, 2, 3, 4, 5, 6], west: [2, 3, 6, 1], north: [6, 6, 1, 6] };
   for (const [key, g] of Object.entries(GARDENS)) for (let i = 0; i < 16; i++) { // 园后的树林：前低后高
     const back = i % 2, u = -GARDEN_HALF - 3 + i * 2.35 + span(-.5, .5), v = G + (back ? span(6, 8.5) : span(2.2, 3.6)), s = back ? span(1.9, 2.4) : span(1.25, 1.6);
-    if (key === 'south' && Math.abs(u) < SOUTH + 2.4 || key === 'east' && u > LANE0 - 3.5) continue;
+    if ((key === 'south' || key === 'north') && Math.abs(u) < SOUTH + 2.4 || key === 'east' && u > LANE0 - 3.5) continue;
     add(g.x ? Math.sign(g.x) * v : u, g.x ? u : Math.sign(g.z) * v, s, TREES[grove[key][i % grove[key].length]]);
   }
   for (const [sx, sz, n] of [[1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 5]]) for (let i = 0; i < n; i++) { // 四角几棵；中间留白，看得到云和远处的宫殿
@@ -553,7 +554,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const p of [POOL, NAGA]) { const h = p.half - .5; land.holes.push(new T.Path([[-h, -h], [-h, h], [h, h], [h, -h]].map(([a, b]) => V2([p.x + a, -p.z + b])))); }
   add('ground', new T.ShapeGeometry(land).rotateX(-Math.PI / 2), mat.ground); add('skirt', skirt(), mat.stone);
   const rails = [], e = G + .45, side = Math.PI / 2; // 平台边的栏楯
-  for (let u = -G + 2; u < G; u += 4) { if (Math.abs(u) > SOUTH + 1) rails.push([u, 0, e]); rails.push([u, 0, -e], [-e, 0, u, side]); if (u + 2 < LANE0 || u - 2 > LANE1) rails.push([e, 0, u, side]); }
+  for (let u = -G + 2; u < G; u += 4) { if (Math.abs(u) > SOUTH + 1) rails.push([u, 0, e], [u, 0, -e]); rails.push([-e, 0, u, side]); if (u + 2 < LANE0 || u - 2 > LANE1) rails.push([e, 0, u, side]); }
   for (const s of [-1, 1]) for (const z of [G + 2.8, G + 6.8]) rails.push([s * (SOUTH + .4), 0, z, side]);
   rails.push([e, 0, (LANE0 + 16) / 2, side, (LANE0 - 16) / 4.3, 1, 1]); // 接到宝阶的望柱
   swap('rim-rail', fence(), fence(true), mat.stone, rails, 34);
@@ -608,6 +609,12 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   seed = 63; const puffs = []; for (const [x, z] of far) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; puffs.push([x + Math.cos(a) * span(10, 15), CLOUD_Y + span(-.5, 1.6), z + Math.sin(a) * span(10, 15), span(8, 13)]); }
   for (let i = 0; i < (lowPower ? 36 : 72); i++) { const [x, , z] = face(i % 4, span(-112, 112), RIM + span(6, 26), 0), y = CLOUD_Y + span(-1, 2.2), s = span(7, 14); if (x > G && z > LANE0 - 12 && z < LANE1 + 12 && x < STAIRS.x1 + 12) continue; puffs.push([x, y, z, s]); }
   for (let i = 0; i < 16; i++) puffs.push([STAIRS.x1 + span(8, 26), CLOUD_Y + span(-.8, .8), span(LANE0 - 14, LANE1 + 14), span(5, 9)]);
+  // 北边升上夜摩天的云路（设计）：一团团云接成宽阔的坡，越远越高、越窄
+  seed = 17; const road = [], roadTint = []; for (let i = 0; i < 26; i++) { // 走远了向西弯，缓缓升高
+    const t = i / 25, w = 5 - 2.6 * t, x = -34 * t * t, y = -3 + 2 * t + 15 * t * t, z = -90 - 88 * t;
+    for (const s of [-1, 1]) { road.push([x + s * w * span(.8, 1.15), y + span(-.5, .4), z + span(-1.2, 1.2), rnd() * 6.3, span(5, 7.6) * (1 - .3 * t), span(3.6, 5) * (1 - .25 * t), span(4.6, 6.4) * (1 - .3 * t)]); roadTint.push([0xfff4e4, 0xf1f3fb, 0xffe9e2][(i + (s > 0 ? 1 : 0)) % 3]); }
+  }
+  many('north-road', cumulus(lowPower ? 2 : 3), new T.MeshLambertMaterial({ color: 0xc4cad6, emissive: 0x5d6b8c, emissiveIntensity: .3 }), road, roadTint);
   root.add(billows(puffs, tex));
 
   // 空中的宝珠和微光：头顶以上，慢慢浮动
