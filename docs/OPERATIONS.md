@@ -17,6 +17,8 @@
 
 ## devbox 上的浏览器验收（#330 Fable 7414650555）
 
+**2026-12-30 更新（#674）：Chrome 可以用显卡画。** 维护者：「你不是有显卡吗 也可以调用chrome？」这台有 Intel Iris Xe 和 NVIDIA T500。headless Chrome 加 `--headless=new --use-angle=d3d11` 用 Intel，再加 `--force_high_performance_gpu` 用 NVIDIA（Chrome 实测报出的显卡名，各试一次；寺院整页的帧率还没量）。以后要看画面就带这个参数，**开了先查 `WEBGL_debug_renderer_info`，报 SwiftShader 就马上关掉**。下面「没有显卡、由 CPU 画」说的是没带参数的情形；通报、同一时间一个窗口、视窗开小、用完就关照旧。
+
 devbox 是几个 Claude 窗口共用的。2026-12-04 一次 headless Chrome 开着两个分页跑了两个小时，CPU 一直满，把电脑卡住，维护者叫停。为什么这么吃：devbox 的 headless Chrome 没有显卡，WebGL 由 CPU 用软件画（swiftshader），每一格都在 CPU 上算；维护者自己的浏览器用显卡画，同一个页面 CPU 才 30% 左右。
 
 - **维护者 2026-12-04 14:55 UTC：尽量不用 headless 浏览器；真要用，先和另一个窗口（服务器 ↔ 前端）在相关 Issue 说好，同一时间只能一个窗口用**，用完在同一处说一声。「说好」的做法见下一条。
