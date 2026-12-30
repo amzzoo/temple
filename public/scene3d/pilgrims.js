@@ -25,6 +25,19 @@ export function feetOf(clip, high = 0) {
   return [-1, 1].map((s) => (walk ? [s * .08, .035 - s * .17 * Math.cos(a), high + .02 * Math.max(0, s * Math.sin(a))] : [s * .1, .06, high]));
 }
 
+// 身体此刻有多高、重心往前多少（米，从 monk-vat.bin 量的）：[第几格, 高, 往前]。坐、鞠躬、拜下去，影子跟着变矮、往前移
+const SHAPES = {
+  sit: [[0, .84, -.1]], rise: [[0, .84, -.1], [12, .9, -.07], [18, 1.17, 0], [24, 1.31, 0]],
+  bow: [[0, 1.31, 0], [6, 1.27, .1], [13, .85, .2], [20, 1.07, .16], [27, 1.28, .05], [34, 1.31, 0]],
+  worshipV34: [[0, 1.31, 0], [9, 1.31, 0], [13, .88, -.08], [17, .84, -.01], [19, .72, .08], [21, .52, .12], [23, .4, .13], [30, .42, .13], [32, .63, .1], [34, .83, .01], [38, .92, -.07], [40, 1.23, -.03], [42, 1.31, 0]],
+};
+export function shapeOf(clip) {
+  const keys = Object.entries(SHAPES).find(([k]) => CLIPS[k][0] === clip[0])?.[1]; if (!keys) return { tall: 1.31, ahead: 0 };
+  const i = keys.findIndex((k) => k[0] > clip[2]), b = keys.at(i), a = i > 0 ? keys[i - 1] : b, u = b === a ? 0 : (clip[2] - a[0]) / (b[0] - a[0]);
+  return { tall: a[1] + (b[1] - a[1]) * u, ahead: a[2] + (b[2] - a[2]) * u };
+}
+const KID = 1.31 / 1.76; // 小和尚和 ground-shadow.js 里那个人的身高比
+
 // 镜头看着离地多高的地方：平常照旧（人在画面下方，看得到前面的路），拉近时降到脸
 export const eyeLevel = (dist) => (dist > 6.6 ? 2.12 + (dist - 6.6) * .29 : 1 + 1.12 * T.MathUtils.smoothstep(dist, 2.5, 6.6));
 // 镜头最低离地多高：拉近时可以和脸一样高
@@ -107,7 +120,7 @@ export function pilgrims(root, S, { heightAt, selected, seatYaw = () => undefine
   function create(id, c) {
     const group = new T.Group(), pick = new T.Mesh(body, hidden), mark = new T.Mesh(circle, ring); // pick：点人用，看不见
     mark.rotation.x = -Math.PI / 2; group.add(pick, mark); group.rotation.y = Math.PI; root.add(group);
-    return { group, pick, mark, yaw: Math.PI, walked: phaseOf(String(id)), x: c.x, z: c.z, spot: null };
+    return { group, pick, mark, yaw: Math.PI, y: null, t: 0, walked: phaseOf(String(id)), x: c.x, z: c.z, spot: null };
   }
   function drop(id) { root.remove(figures.get(id).group); figures.delete(id); }
   function update(tms, faceYaw, camera, height) {
@@ -125,15 +138,16 @@ export function pilgrims(root, S, { heightAt, selected, seatYaw = () => undefine
       else if (p.sitting) f.yaw = seatYaw(c) ?? f.yaw;
       const d = f.yaw - f.group.rotation.y, clip = vatClip(p, tms, moving, phaseOf(String(id)));
       if (clip[0] === CLIPS.walk[0]) clip[2] = f.walked * clip[1];
-      const pose = vatOwnsPose(a) ? null : poseAt(a, tms), style = monkStatusStyle(p.away, false, p.leaving, tms), ground = heightAt(c.x, c.z);
+      const pose = vatOwnsPose(a) ? null : poseAt(a, tms), style = monkStatusStyle(p.away, false, p.leaving, tms), floor = heightAt(c.x, c.z);
+      f.y = Math.abs(floor - (f.y ?? 1e9)) > .5 ? floor : f.y + (floor - f.y) * (1 - Math.exp(-Math.min(100, Math.max(0, tms - f.t)) / 45)); f.t = tms; const ground = f.y; // 上下踏步：很快地移过去，不跳
       const spot = f.spot = { id, own, x: c.x, y: ground - (pose?.drop ?? 0), z: c.z, ground, yaw: f.group.rotation.y + Math.atan2(Math.sin(d), Math.cos(d)) * .31, pitch: pose?.tilt ?? 0, roll: 0, clip, moving, sitting: !!p.sitting, ...style };
       place?.(spot, p, tms);
       f.group.position.set(spot.x, spot.y, spot.z); f.group.rotation.y = spot.yaw;
       f.pick.visible = !p.leaving; f.pick.scale.y = spot.sitting ? TOP.sit : TOP.stand;
       f.mark.position.y = spot.ground - spot.y + .024;
       f.mark.visible = own || selected()?.id === id;
-      const high = Math.max(0, spot.y - spot.ground); // 飞在空中（#713）：影子留在地上，飞得越高越淡、越大
-      shadows.add(spot.x, spot.z, spot.yaw, { feet: feetOf(spot.clip, high), sit: +spot.sitting, fade: (spot.opacity ?? 1) * (spot.shade ?? 1), size: spot.shadeSize ?? 1, level: spot.ground });
+      const high = Math.max(0, spot.y - spot.ground), { tall, ahead } = shapeOf(spot.clip); // 飞在空中（#713）：影子留在地上，飞得越高越淡、越大
+      shadows.add(spot.x + Math.sin(spot.yaw) * ahead, spot.z + Math.cos(spot.yaw) * ahead, spot.yaw, { feet: feetOf(spot.clip, high).map(([a, b, up]) => [a, b - ahead, up]), sit: (1.76 - tall / KID) / .78, fade: (spot.opacity ?? 1) * (spot.shade ?? 1), size: KID * (spot.shadeSize ?? 1), level: spot.ground });
       visitors.draw(spot);
     }
     for (const add of others) add(shadows);
