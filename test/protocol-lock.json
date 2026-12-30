@@ -1,8 +1,8 @@
 {
-  "protocol": 46,
-  "why": "须弥山加直达山顶一站（预览用）；PROTOCOL 46 还没有部署过",
+  "protocol": 47,
+  "why": "PROTOCOL 47",
   "files": {
-    "shared/rules.js": "fe51b976f4c5719ef92d39cf1e53cfc327efdf381912cdc3d44434d26aad49d0",
+    "shared/rules.js": "1b402cd22ae0b0ce75c290f055e6dac1a50cc4cffecee3db26bf9aa8fb9893ea",
     "shared/room.js": "d47f2ec67980028355e4e293ed24949b1fb319b2b0052e7e2582e88df30b4069",
     "shared/wire.js": "fbff88e5c1e09edb55262dcbc02f1445efbec3191fd8be08c1c12e3f27b13726",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -16,6 +16,7 @@
     "shared/bamboo.js": "cb48b1fab05545d0de5c26534c748d65efb250e315914b2442090be6c72970ab",
     "shared/land.js": "10706bdd7b17da5c0f18207ddc3db0584d6da6c098a369d61788948374e8074d",
     "shared/sumeru.js": "d99cdb2f0cb9d65a6bd3eb9d383a4b397ca6e153a52fc71f0766f2dc728ac939",
-    "shared/trayastrimsa.js": "b6e0b64eb2ff9fad2b78cb4bf73291dd42f0c5aa816a797d87bc6316fc70ab99"
+    "shared/trayastrimsa.js": "d9c4ccd30050c86bf6a3b100094d093dc0f8495554c23334134ad668dde1942e",
+    "shared/yama.js": "564a510b84c4ff28ee4985ff88f944a1ae1b56e33edf2652ad8602a219933b89"
   }
 }

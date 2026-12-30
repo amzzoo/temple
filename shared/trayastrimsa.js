@@ -63,8 +63,11 @@ export function buildTrayastrimsa() {
     map: TRAYA_ID,
     walk: [[-G, -G], [G, -G], [G, za], [x1, za], [x1, zb], [G, zb], [G, G], [-G, G]],
     spawn: { x: 0, z: 76, r: 1.5 },
-    // 走到南边尽头就回须弥山顶（edge：没有牌子，走进这条带子就换）
-    objects: { toSumeru: { x: 0, z: 83, hw: 8, hd: 1, to: 'sumeru', edge: true } },
+    // 走到南边尽头就回须弥山顶；北边尽头有云路升上去，到夜摩天（edge：没有牌子，走进这条带子就换）
+    // 设计：经文没有写从忉利天走上去的路。夜摩天在虚空中（俱舍十一），所以接在云上
+    objects: { toSumeru: { x: 0, z: 83, hw: 8, hd: 1, to: 'sumeru', edge: true }, toYama: { x: 0, z: -83, hw: 8, hd: 1, to: 'yama', edge: true } },
+    arrive: { yama: { x: 0, z: -77, r: 1 } },
+    stops: [{ key: 'north', x: 0, z: -77 }], // 直达北边：预览用（同须弥山的 summit）
     blocks, regions: {}, courts: 0,
     zones: {
       city: { x0: -C, x1: C, z0: -C, z1: C },
