@@ -1,6 +1,6 @@
 {
   "protocol": 54,
-  "why": "PROTOCOL 54",
+  "why": "忉利天加南门两边的墙和飞不过去的高物；和 PROTOCOL 54 一起还没有上线",
   "files": {
     "shared/rules.js": "52504c1a09f83019c4fee78ed9b7ba600dc13448d53f00f491bba6e50baec7be",
     "shared/room.js": "f1cc18785dd2cdea306adcc48d81efc3fb8e90cea965f53ced96858d81b7809b",
@@ -16,7 +16,7 @@
     "shared/bamboo.js": "944310b35c329ea4ceb455b307fe8c238baa4b4d97104b9cc3a46c5e25527e0d",
     "shared/land.js": "10706bdd7b17da5c0f18207ddc3db0584d6da6c098a369d61788948374e8074d",
     "shared/sumeru.js": "3b518be9d71503ff5a4fa022c095e8a62fcb1b3866636275bbf82e473ee5a316",
-    "shared/trayastrimsa.js": "06ec7a859e4e495bd9836b16adfbc17541e441a2e2ec2bc605c223c0176fb5a4",
+    "shared/trayastrimsa.js": "379cba477d5a224f8fe78c66aeed1f2ebfff6d1ab7f45a9c2ad8829ef38961ca",
     "shared/yama.js": "b63cda635877f7dc1b90eb2c7151f8f36f442baa189270508c5c8ccd089119a4",
     "shared/naga.js": "1bb96ab5a5d928aa245ec03b153430463beac1a4e8d64050cc28d48d0f09d87f",
     "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168",

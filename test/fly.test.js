@@ -265,8 +265,8 @@ test('名单外的远处：能飞的图补的是此刻的位置（飞过去又�
   try {
     const [a, b, c] = all, ids = []; for (const x of all) ids.push((await x.next((m) => m.t === 'snapshot', '快照')).you);
     const put = (id, x, z) => { const p = app.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; p.mt = app.room.now(); };
-    put(ids[0], 0, 201); put(ids[1], 1, 201); put(ids[2], 10, 201); await sleep(900);
-    const n = a.msgs.length; c.send({ t: 'move', x: 10, z: 195, fly: true }); await sleep(500); c.send({ t: 'move', x: 10, z: 193 });
+    put(ids[0], 0, 201); put(ids[1], 1, 201); put(ids[2], 20, 201); await sleep(900);
+    const n = a.msgs.length; c.send({ t: 'move', x: 20, z: 195, fly: true }); await sleep(500); c.send({ t: 'move', x: 20, z: 193 });
     const seen = await a.next((m) => a.msgs.indexOf(m) >= n && m.a === 'join' && m.p.id === ids[2] && m.p.dz === 193, '远处的位置');
     assert.equal(seen.l, 1); assert.ok(seen.p.z <= 195.01 && seen.p.z > 192.9); assert.ok(!seen.p.fly);
     assert.ok(b);
