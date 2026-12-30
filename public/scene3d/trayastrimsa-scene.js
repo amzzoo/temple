@@ -5,6 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
 import { GROUND_HALF as G, CITY, HALL, PALACE, GARDENS, GARDEN_HALF, STONE_OFF, STONE_R, POOL, TREE, NAGA, STAIRS } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
+import { createFinish, FIN_GLSL } from './finish.js';
 import { buildStairs, EDGE_Z, MIST } from './jeweled-stairs.js';
 import { PEEK, SWAP_FRAG, SWAP_VERT, coarse, createSwaps, share } from './near-far.js';
 
@@ -28,8 +29,9 @@ const spin = (s, x0, z0, x1, z1) => [[x0, z0, x1, z1], [z0, -x1, z1, -x0], [-x1,
 const face = (s, u, r, h) => [[u, h, r], [r, h, -u], [-u, h, -r], [-r, h, u]][s];
 
 // ---------- 拼几何：盒子、旋转体、屋顶都并进一个 mesh ----------
+let fin = createFinish({ lowPower: true }); // 倒角、圆滑、压暗、宝石的纹理（finish.js）；buildScene 照这台机器换
 class Mould {
-  constructor() { this.p = []; this.n = []; this.c = []; }
+  constructor(finish) { this.p = []; this.n = []; this.c = []; this.finish = finish; } // finish：polish 的设定；false = 法线已经自己写好（叶、花）
   tri(a, b, c, col) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(...n);
@@ -38,10 +40,7 @@ class Mould {
   }
   quad(a, b, c, d, hex, k) { const col = Array.isArray(hex) ? hex : rgb(hex, k); this.tri(a, b, c, col); this.tri(a, c, d, col); }
   box(x0, y0, z0, x1, y1, z1, hex, k = 1) {
-    const col = rgb(hex, k);
-    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col); if (y0 > .02) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], col);
+    const col = rgb(hex, k); for (const q of fin.box(x0, y0, z0, x1, y1, z1)) this.quad(...q, col);
     return this;
   }
   // 旋转体：rows = [[半径, 高, 颜色], ...]；wave 让边缘起莲瓣
@@ -87,15 +86,22 @@ class Mould {
   // 墙上的拱龛：金边、宝石底、一朵莲；d 是朝外的方向
   niche(x, y, z, d, w, h, hex, flower) {
     const rim = (k, dz) => { const a = w / 2 * k, b = y + (h - w / 2) , q = [[x - a, y + (1 - k), z + dz * d], [x + a, y + (1 - k), z + dz * d]]; for (let i = 0; i <= 10; i++) { const t = i / 10 * Math.PI; q.push([x + Math.cos(t) * a, b + Math.sin(t) * a * (1 + .22 * Math.sin(t) ** 6), z + dz * d]); } return q; };
-    for (const [k, dz, c] of [[1, .03, C.shell], [.9, .05, C.gold], [.78, .07, hex]]) { const q = rim(k, dz); for (let i = 1; i < q.length - 1; i++) d > 0 ? this.tri(q[0], q[i], q[i + 1], rgb(c)) : this.tri(q[0], q[i + 1], q[i], rgb(c)); }
-    for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI * 2, P = (r, e) => [x + Math.cos(t + e) * r, y + h * .56 + Math.sin(t + e) * r, z + .085 * d]; this.quad(P(.1, 0), P(.36, -.3), P(.62, 0), P(.36, .3), flower); }
+    const lay = (a, b, c) => { for (let i = 0; i < a.length; i++) { const j = (i + 1) % a.length; d > 0 ? this.quad(a[i], a[j], b[j], b[i], c) : this.quad(a[j], a[i], b[i], b[j], c); } };
+    const line = [[1.02, .02], [1, .1, C.shell], [.93, .13, C.shell], [.9, .1, C.shell], [.88, .15, C.gold], [.82, .17, C.gold], [.78, .12, C.gold], [.76, .035, C.gold]]; // 一道道线脚：外白内金，里面退进去
+    for (let i = 1; i < line.length; i++) lay(rim(...line[i - 1]), rim(...line[i]), line[i][2]);
+    const q = rim(.76, .035); for (let i = 1; i < q.length - 1; i++) d > 0 ? this.tri(q[0], q[i], q[i + 1], rgb(hex)) : this.tri(q[0], q[i + 1], q[i], rgb(hex));
+    const petal = (t, a, b, e, up, c) => { // 一瓣：中间鼓起
+      const P = (r, o, f) => [x + Math.cos(t + o) * r, y + h * .56 + Math.sin(t + o) * r, z + f * d], m = P((a + b) / 2, 0, up), e4 = [P(a, 0, .04), P((a + b) * .55, -e, .05), P(b, 0, .05), P((a + b) * .55, e, .05)];
+      for (let i = 0; i < 4; i++) { const u = e4[i], v = e4[(i + 1) % 4]; d > 0 ? this.tri(u, v, m, rgb(c)) : this.tri(v, u, m, rgb(c)); }
+    };
+    for (let i = 0; i < 8; i++) { petal(i / 8 * Math.PI * 2, .12, .64, .3, .13, flower); petal((i + .5) / 8 * Math.PI * 2, .08, .36, .32, .17, C.gold); }
     this.box(x - .5, y + .42, z + Math.min(0, .16 * d), x + .5, y + .56, z + Math.max(0, .16 * d), C.gold);
   }
   bud(x, y, z, r, hex = C.crystal) { return this.lathe(x, z, [[r * .5, y, C.gold], [r, y + r * .7, hex], [r * .7, y + r * 1.6, hex], [.001, y + r * 2.5, hex]], 6); }
   done() {
     const g = new T.BufferGeometry();
     for (const [k, a] of [['position', this.p], ['normal', this.n], ['color', this.c]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(a), 3));
-    g.computeBoundingSphere(); return g;
+    return this.finish === false ? g : fin.polish(g, { ground: 0, ...this.finish });
   }
 }
 
@@ -177,41 +183,35 @@ wp0=instanceMatrix*wp0;
 #endif
 wpos=(modelMatrix*wp0).xyz;`;
 function materials(tex, peek, clock) {
-  const jewel = (flat, move) => {
-    const m = new T.MeshStandardMaterial({ vertexColors: true, flatShading: flat, side: T.DoubleSide });
+  const jewel = (move) => {
+    const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide });
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { peek, clock, grain: { value: tex.noise } });
+      Object.assign(s.uniforms, { peek, clock });
       s.vertexShader = SWAP_VERT.head + 'varying vec3 wpos; uniform float clock;\n' + s.vertexShader.replace('#include <begin_vertex>', worldVary(move) + SWAP_VERT.body);
-      s.fragmentShader = SWAP_FRAG.head + 'varying vec3 wpos; uniform sampler2D grain;\n' + s.fragmentShader
-        .replace('#include <clipping_planes_fragment>', SWAP_FRAG.body + PEEK)
-        .replace('#include <roughnessmap_fragment>', '')
-        // 颜色看得出是金的就当金属；其余是宝石。宫殿自己发亮（经：天的宮殿、城墎有光明）
-        .replace('#include <metalnessmap_fragment>', `float lamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); vec3 q=diffuseColor.rgb/max(max(diffuseColor.r,diffuseColor.g),max(diffuseColor.b,.001));
-          float gilt=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)), metalnessFactor=gilt*.8;
-          float argent=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.3,.45,q.b-q.r)); metalnessFactor=max(metalnessFactor*(1.-min(1.,lamp*2.)),argent*.6);
-          float wear=texture2D(grain,wpos.xz*.21+wpos.y*vec2(.37,.29)).r, roughnessFactor=mix(.34,.3,gilt)+wear*.22; diffuseColor.rgb*=(.86+wear*.26)*mix(mix(.72,1.35,argent),1.55,gilt)*mix(.66,1.,smoothstep(-.2,3.2,wpos.y+step(wpos.y,-.05)*9.));`)
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*(.1+lamp*.9);');
+      s.fragmentShader = SWAP_FRAG.head + 'varying vec3 wpos;\n' + s.fragmentShader
+        .replace('#include <clipping_planes_fragment>', SWAP_FRAG.body + PEEK);
     };
     if (move) { const own = m.onBeforeCompile; m.onBeforeCompile = (s) => { own(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); }; }
-    m.customProgramCacheKey = () => 'traya' + flat + !!move;
-    return m;
+    m.customProgramCacheKey = () => 'traya' + !!move;
+    return fin.dress(m, move ? { bump: 0, glow: .22 } : {}); // 宝石、金银的纹理和反光
   };
   const ground = new T.MeshStandardMaterial();
   ground.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { plan: { value: tex.plan }, grain: { value: tex.noise } });
+    Object.assign(s.uniforms, { peek, plan: { value: tex.plan }, grain: { value: tex.noise }, finTex: { value: fin.texture } });
     s.vertexShader = 'varying vec3 wpos;\n' + s.vertexShader.replace('#include <begin_vertex>', worldVary());
-    s.fragmentShader = 'varying vec3 wpos; uniform sampler2D plan,grain; float gilt=0., soft=0., n3=0.;\nfloat line(float d,float w){float f=fwidth(d)+.001;return 1.-smoothstep(w-f,w+f,abs(d));}\n' + s.fragmentShader
+    s.fragmentShader = FIN_GLSL + 'varying vec3 wpos; uniform vec4 peek; uniform sampler2D plan,grain; float gilt=0., soft=0., n3=0., cut=0., veins=0.;\nfloat line(float d,float w){float f=fwidth(d)+.001;return 1.-smoothstep(w-f,w+f,abs(d));}\n' + s.fragmentShader
       .replace('#include <color_fragment>', `
         vec2 p=wpos.xz, a=abs(p); vec4 pl=texture2D(plan,p/${(2 * RIM).toFixed(1)}+.5); float road=(pl.r-.5)*16.;
         float n1=texture2D(grain,p*.021).r, n2=texture2D(grain,p*.13+.4).r; n3=texture2D(grain,p*.9).r;
+        vec4 fa=texture2D(finTex,p*.083), fb=texture2D(finTex,p*.61+.3); veins=clamp(fa.g*.7+fb.g*.6,0.,1.); finBend=vec3(fb.b-.5,0.,fb.a-.5)*2.; // cut：刻下去多深，finCarve 用
         // 外面：青玉色的软地，随远近深浅；城内：白玉铺地；四园各有自己的地色
-        vec3 c=mix(${glsl(0x5d9c88)},${glsl(0xa3cbaa)},smoothstep(.32,.7,n1*.7+n2*.35)); c*=.8+.34*n3; soft=1.;
+        vec3 c=mix(${glsl(0x5d9c88)},${glsl(0xa3cbaa)},smoothstep(.32,.7,n1*.7+n2*.35)); c*=(.62+.5*fa.r)*(.86+.3*n3); c=mix(c,c*vec3(1.5,1.4,1.25)+.03,veins*.38); soft=1.;
         // 细草花：近处看得到，远了自己淡掉
         vec2 fc=p*2.3, fi=floor(fc); float fh=fract(sin(dot(fi,vec2(41.3,289.1)))*4375.5), fd=length(fract(fc)-.5-.25*vec2(sin(fh*40.),cos(fh*70.))), fk=step(.66,fh)*(1.-smoothstep(.08,.13,fd))*(1.-smoothstep(.05,.25,fwidth(fc.x)+fwidth(fc.y)));
         c=mix(c,.7+.3*cos(vec3(0.,1.2,2.4)+fh*60.),fk);
         float city=max(a.x,a.y)-${CITY.half.toFixed(1)};
         if(city<0.){ vec2 t=abs(fract(p/4.)-.5)*4.; float seam=min(2.-t.x,2.-t.y), dia=abs(t.x+t.y-1.); vec2 id=floor(p/4.);
-          c=mix(${glsl(0xc3cbbf)},${glsl(0xe2d8c0)},fract(sin(dot(id,vec2(12.9,78.2)))*43.7)); c*=.9+.14*n2; soft=.2;
+          c=mix(${glsl(0xc3cbbf)},${glsl(0xe2d8c0)},fract(sin(dot(id,vec2(12.9,78.2)))*43.7)); c*=(.84+.2*fa.r)*(.94+.1*n2); c=mix(c,c*vec3(.66,.78,.82),veins*.55); soft=.12; cut=-.018*(1.-smoothstep(.0,.07,seam))-.008*line(dia,.05);
           c=mix(c,${glsl(0x6fa6b4)},line(dia,.05)*.75); c=mix(c,${glsl(C.gold)},line(seam,.05)*.8); gilt=line(seam,.05)*.7; }
         float hi=max(a.x,a.y), lo=min(a.x,a.y), plot=max(abs(hi-${GARDENS.east.x.toFixed(1)}),lo)-${GARDEN_HALF.toFixed(1)};
         if(plot<.6){ vec3 k; float swirl=n1*9.+n2*2.+dot(p,vec2(.05,.08));
@@ -220,12 +220,14 @@ function materials(tex, peek, clock) {
           c=mix(c,mix(k*(.8+.34*n3),.7+.3*cos(vec3(0.,1.2,2.4)+fh*60.),fk),(1.-smoothstep(-.8,.0,plot))*.85); float e=max(line(plot+.1,.16),line(plot+1.1,.05)); c=mix(c,${glsl(C.gold)},e); gilt=max(gilt,e); }
         // 阶道：象牙白，两边金、青两道线，中间一格一朵莲
         float on=1.-smoothstep(-.04,.04,road); vec2 cell=fract(p/2.)-.5; float an=atan(cell.y,cell.x), pet=length(cell)*(1.-.22*abs(cos(an*4.)))-.21;
-        vec3 r=mix(${glsl(0xf3e6c8)},${glsl(0xe6d3ad)},n2); r=mix(r,${glsl(0x8fc0c4)},line(pet,.018)*.8*step(road,-.9)); r=mix(r,${glsl(0x2f6aa8)},line(road+.62,.07));
-        c=mix(c,r,on); float rim=line(road+.2,.2); c=mix(c,${glsl(C.gold)},rim); gilt=max(gilt*(1.-on),rim); soft*=1.-on;
-        diffuseColor.rgb=c*(1.-.62*pl.g)*.74;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.34,.85,soft)+.15*n3,.28,gilt);')
+        vec3 r=mix(${glsl(0xf3e6c8)},${glsl(0xe0c79a)},n2*.6+fa.r*.5); r=mix(r,r*vec3(.8,.72,.6),veins*.45); r=mix(r,${glsl(0x8fc0c4)},line(pet,.018)*.8*step(road,-.9)); r=mix(r,${glsl(0x2f6aa8)},line(road+.62,.07));
+        cut=mix(cut,.012*smoothstep(.0,.05,-pet)-.01*line(pet,.02),on); c=mix(c,r,on); float rim=line(road+.2,.2); c=mix(c,${glsl(C.gold)},rim); gilt=max(gilt*(1.-on),rim); soft*=1.-on; cut=mix(cut,.03*(1.-smoothstep(.12,.2,abs(road+.2))),smoothstep(-.5,-.4,road));
+        vec4 me=peek.w>.5?finBody(wpos,peek.xyz):vec4(0.); c=mix(c,me.rgb,me.a*.3*(1.-soft)); // 光地上淡淡的倒影
+        diffuseColor.rgb=c*(1.-.62*pl.g)*.78;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.2,.85,soft)+.12*n3+.1*veins,.26+.1*n3,gilt);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gilt*.75;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*(.05+gilt*.1);');
+      .replace('#include <normal_fragment_maps>', 'normal=finCarve(normalize(normal-(viewMatrix*vec4(finBend,0.)).xyz*mix(.05,.3,soft)),-vViewPosition,cut);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*(.04+gilt*.3);');
   };
   const water = new T.MeshStandardMaterial({ color: 0x2f9ca8, roughness: .06 });
   water.onBeforeCompile = (s) => {
@@ -242,8 +244,8 @@ function materials(tex, peek, clock) {
     s.fragmentShader = SWAP_FRAG.head + s.fragmentShader.replace('#include <clipping_planes_fragment>', SWAP_FRAG.body);
   };
   return {
-    flower, stone: jewel(false), facet: jewel(true), ground, water,
-    leaf: jewel(false, 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(1.,position.y);'),
+    flower, stone: jewel(), ground, water,
+    leaf: jewel('float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(1.,position.y);'),
     net: new T.MeshStandardMaterial({ map: tex.net, alphaTest: .35, side: T.DoubleSide, roughness: .35, metalness: .3, emissive: 0x6b4c18, emissiveIntensity: .5 }),
   };
 }
@@ -383,14 +385,14 @@ function stoneStack(key) {
   rows.push([rows.at(-1)[0] - .35, 1.78, list[1]], [.001, 1.84, list[1]]); return new Mould().lathe(0, 0, rows, 20).done();
 }
 function parasol() { // 宝盖，悬在石垛上空：两层素绢、金缘、垂珠
-  const silk = 0xf3e4cf, m = new Mould().lathe(0, 0, [[1.5, 0, C.gold], [1.56, .1, C.gold], [1.5, .2, C.lapis], [1.46, .26, C.gold], [1.2, .5, silk], [.72, .68, silk], [.7, .74, C.gold], [.74, .92, C.gold], [.6, 1.08, silk], [.2, 1.26, silk], [.16, 1.34, C.gold], [.24, 1.5, C.crystal], [.05, 1.7, C.gold], [.001, 2.1, C.gold]], 20);
+  const silk = 0xf3e4cf, m = new Mould({ ground: null }).lathe(0, 0, [[1.5, 0, C.gold], [1.56, .1, C.gold], [1.5, .2, C.lapis], [1.46, .26, C.gold], [1.2, .5, silk], [.72, .68, silk], [.7, .74, C.gold], [.74, .92, C.gold], [.6, 1.08, silk], [.2, 1.26, silk], [.16, 1.34, C.gold], [.24, 1.5, C.crystal], [.05, 1.7, C.gold], [.001, 2.1, C.gold]], 20);
   for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2, x = Math.cos(a) * 1.5, z = Math.sin(a) * 1.5, l = i % 5 ? .34 : .7; m.box(x - .012, -l, z - .012, x + .012, 0, z + .012, C.gold); m.lathe(x, z, [[.001, -l - .1, C.shell], [.05, -l - .02, i % 5 ? C.shell : C.gold], [.001, -l + .08, C.shell]], 4); }
   return m.done();
 }
 
 // 池、龙宫的水坑：「七重寶塹周匝砌廁」，一层一层往下收，一层一色
 function basin(half, depth, floor) {
-  const m = new Mould(), hue = [C.gold, C.silver, C.lapis, C.crystal, C.ruby, C.agate, C.shell], n = 4;
+  const m = new Mould({ ground: null }), hue = [C.gold, C.silver, C.lapis, C.crystal, C.ruby, C.agate, C.shell], n = 4;
   for (let i = 0; i < n; i++) {
     const a = half - i * .42, b = a - .42, y = -i * depth / n, q = y - depth / n;
     for (let s = 0; s < 4; s++) { m.quad(face(s, a, a, q), face(s, -a, a, q), face(s, -a, a, y), face(s, a, a, y), hue[(i * 2) % 7]); m.quad(face(s, -a, a, q), face(s, a, a, q), face(s, b, b, q), face(s, -b, b, q), hue[(i * 2 + 1) % 7]); }
@@ -417,7 +419,7 @@ function nagaCourt() {
 
 // 平台外缘：须弥四面各一宝（长阿含十八：北金、东银、西水精、南琉璃），一层层没进云里
 function skirt() {
-  const m = new Mould(), side = [0x3f78b8, C.silver, C.gold, 0xb5dfe8], N = 24, step = RIM * 2 / N;
+  const m = new Mould({ ground: null, refine: 0 }), side = [0x3f78b8, C.silver, C.gold, 0xb5dfe8], N = 24, step = RIM * 2 / N;
   const rows = [[RIM, 0], [RIM + .5, -.3], [RIM + .5, -1], [RIM - .2, -1.4], [RIM - .2, -3], [RIM + 2, -3.6], [RIM + 2, -4.2], [RIM + 1.4, -4.6], [RIM + 1.4, -7.5], [RIM + 5, -8.4], [RIM + 5, -16]];
   for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) {
     const u0 = i / N * 2 - 1, u1 = (i + 1) / N * 2 - 1; if (s === 1 && -u0 * RIM > LANE0 && -u1 * RIM < LANE1) continue; // 宝阶的缺口
@@ -438,14 +440,14 @@ function skirt() {
   return m.done();
 }
 function fence(plain) { // 平台边的栏楯，一段 4 米：金栏银桄
-  const m = new Mould(); if (plain) { for (const [y0, y1, hex] of [[0, .14, C.shell], [.95, 1.07, C.gold], [.62, .68, C.silver]]) m.quad([-2, y0, 0], [2, y0, 0], [2, y1, 0], [-2, y1, 0], hex); m.lathe(-2, 0, [[.16, 0, C.gold], [.14, 1.2, C.gold], [.001, 1.64, C.crystal]], 4); return m.done(); }
+  const m = new Mould({ refine: 0 }); if (plain) { for (const [y0, y1, hex] of [[0, .14, C.shell], [.95, 1.07, C.gold], [.62, .68, C.silver]]) m.quad([-2, y0, 0], [2, y0, 0], [2, y1, 0], [-2, y1, 0], hex); m.lathe(-2, 0, [[.16, 0, C.gold], [.14, 1.2, C.gold], [.001, 1.64, C.crystal]], 4); return m.done(); }
   m.box(-2, 0, -.14, 2, .14, .14, C.shell); m.box(-2, .95, -.07, 2, 1.07, .07, C.gold); m.box(-2, .62, -.04, 2, .68, .04, C.silver);
   m.box(-2.13, 0, -.13, -1.87, 1.2, .13, C.gold); m.lathe(-2, 0, [[.09, 1.2, C.gold], [.18, 1.34, C.crystal], [.001, 1.64, C.crystal]], 5); for (let x = -1.33; x < 2; x += .667) m.box(x - .03, .14, -.03, x + .03, .95, .03, C.silver); return m.done();
 }
 
 // ---------- 树：干和叶分两个 mesh，照经的配对上色 ----------
 function treeTrunk() {
-  const m = new Mould(); m.tube([V(0, 0, 0), V(.05, .8, .02), V(-.04, 1.9, .05), V(.05, 3, 0), V(0, 4.4, 0)], [.24, .17, .14, .1, .03], 0xffffff, 5);
+  const m = new Mould({ refine: 0 }); m.tube([V(0, 0, 0), V(.05, .8, .02), V(-.04, 1.9, .05), V(.05, 3, 0), V(0, 4.4, 0)], [.24, .17, .14, .1, .03], 0xffffff, 5);
   for (let i = 0; i < 5; i++) { const a = i * 2.4, y = 1.9 + i * .38; m.tube([V(0, y, 0), V(Math.cos(a) * 1.05, y + .75, Math.sin(a) * 1.05)], [.08, .02], 0xffffff, 3); } return m.done();
 }
 function tuft(m, c, r, flat, count, base, grow = 1) { // 一簇叶：朝外的菱形叶片，里深外亮
@@ -456,7 +458,7 @@ function tuft(m, c, r, flat, count, base, grow = 1) { // 一簇叶：朝外的�
     const out = p.clone().sub(c).normalize(); for (let j = from; j < m.n.length; j += 3) { m.n[j] = out.x; m.n[j + 1] = out.y; m.n[j + 2] = out.z; } // 法线从簇心朝外：一团一团地受光，不像碎片
   }
 }
-function treeCrown(leaves = 23, grow = 1) { seed = 11; const m = new Mould(); for (const [x, y, z, r] of [[0, 4.7, 0, .95], [.95, 3.7, .2, .9], [-.75, 3.95, .7, .85], [-.35, 3.4, -.95, .9], [.55, 4.1, -.75, .75], [-1.05, 3.15, -.1, .7], [.2, 3.2, 1.05, .75]]) tuft(m, V(x, y, z), r, .62, leaves, 1, grow); return m.done(); }
+function treeCrown(leaves = 23, grow = 1) { seed = 11; const m = new Mould(false); for (const [x, y, z, r] of [[0, 4.7, 0, .95], [.95, 3.7, .2, .9], [-.75, 3.95, .7, .85], [-.35, 3.4, -.95, .9], [.55, 4.1, -.75, .75], [-1.05, 3.15, -.1, .7], [.2, 3.2, 1.05, .75]]) tuft(m, V(x, y, z), r, .62, leaves, 1, grow); return m.done(); }
 
 // 昼度树：「圍七由旬，高百由旬，枝葉四布五十由旬」，高 : 向四面伸出 = 2 : 1；「花葉繁茂如大寶雲」，树冠做成一层层的云
 export const CROWN = { height: 36, reach: 18 };
@@ -473,9 +475,9 @@ function dayTree() {
   clouds.push([0, top - 3.5, 0, 3], [1.6, top - 5.2, 1, 2.4], [-1.7, top - 5, -.8, 2.4]);
   return { wood: m.done(), clouds };
 }
-function cloudTuft(leaves = 72, grow = 1) { seed = 31; const m = new Mould(); tuft(m, V(0, 0, 0), 1, .5, leaves, 1, grow); tuft(m, V(0, 0, 0), .72, .45, Math.round(leaves * .3), .6, grow); return m.done(); }
+function cloudTuft(leaves = 72, grow = 1) { seed = 31; const m = new Mould(false); tuft(m, V(0, 0, 0), 1, .5, leaves, 1, grow); tuft(m, V(0, 0, 0), .72, .45, Math.round(leaves * .3), .6, grow); return m.done(); }
 function blossom() { // 贴地的花：不过膝
-  const m = new Mould();
+  const m = new Mould(false);
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, P = (r, y, d) => [Math.cos(a + d) * r, y, Math.sin(a + d) * r]; m.quad(P(.02, .17, 0), P(.16, .215, .6), P(.26, .19, 0), P(.16, .215, -.6), [1, 1, 1]); }
   for (let i = 0; i < 3; i++) { const P = (k) => [Math.cos(k * 2.094) * .07, .2, Math.sin(k * 2.094) * .07]; m.tri(P(i + 1), P(i), [0, .27, 0], [1.1, .75, .25]); } // 花心
   return m.done();
@@ -518,21 +520,22 @@ function planting(low) {
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   const kit = new Map();
   await Promise.all(PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
+  const fine = createFinish({ renderer, lowPower }), rough = createFinish({ lowPower: true }); fin = fine;
+  const thin = (make, cell) => { fin = rough; const g = coarse(make(), cell); fin = fine; return fine.polish(g, { shade: 0 }); }; // 远处的粗版本：从没有倒角的来并点
+  for (const [k, g] of kit) kit.set(k, fine.polish(g, { refine: 0 }));
   signal?.throwIfAborted();
   const peek = { value: new T.Vector4() }, clock = { value: 0 }, swaps = createSwaps(), stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
   const { trees, flowers } = planting(lowPower), tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan: planTexture(lowPower ? 256 : 512, trees) };
   const mat = materials(tex, peek, clock), root = new T.Group(); root.name = 'trayastrimsa'; scene.add(root);
 
   // 天光：四面八方来的柔光，从下往上也有一点暖（日月在下面），没有太阳的影子
-  const sky = heavens(tex, clock), soft = new T.DirectionalLight(0xfff3dc, 1.35); soft.position.set(-.35, 1, .55);
-  root.add(sky.dome, sky.sea, new T.HemisphereLight(0xf3f8ff, 0xf0cfa0, 1.75), soft);
+  const sky = heavens(tex, clock), soft = new T.DirectionalLight(0xfff3dc, 2.1); soft.position.set(-.35, 1, .55);
+  root.add(sky.dome, sky.sea, new T.HemisphereLight(0xf3f8ff, 0xf0cfa0, 1.05), soft);
   const look = { background: scene.background, fog: scene.fog, environment: scene.environment, environmentIntensity: scene.environmentIntensity }; let env = null;
   scene.background = null; scene.fog = new T.FogExp2(0xd9e4ea, .0038);
   if (renderer) {
     renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1;
-    const box = new T.Scene(), shell = new T.Mesh(new T.SphereGeometry(50, 24, 16), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; ${SKY} void main(){ vec3 r=normalize(d), c=heaven(r)*1.15; c=mix(c,vec3(1.,.8,.52)*.75,1.-smoothstep(-.3,.02,r.y)); c+=vec3(1.,.96,.88)*2.2*smoothstep(.74,.95,r.y+.12*sin(r.x*7.)); c+=vec3(1.,.9,.7)*1.2*pow(max(0.,sin(atan(r.z,r.x)*3.)),8.)*smoothstep(.02,.18,r.y)*(1.-smoothstep(.3,.6,r.y)); gl_FragColor=vec4(c,1.); }` }));
-    box.add(shell); const gen = new T.PMREMGenerator(renderer); env = gen.fromScene(box, .02, .1, 100); gen.dispose(); shell.geometry.dispose(); shell.material.dispose(); scene.environment = env.texture; scene.environmentIntensity = .55;
+    env = fine.reflections({ zenith: 0x3f6fb4, sky: 0xb4d3e6, horizon: 0xf6e9d2, ground: 0xc79a55, light: [-.35, .75, .55] }); scene.environment = env.texture; scene.environmentIntensity = .8;
   }
 
   // ---- 放东西 ----
@@ -561,16 +564,16 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   // 善见城
   const c = CITY.half, turn = [0, 1, 2, 3].map((k) => k * side), towers = [];
-  const wall = cityside(); swap('city-wall', wall, coarse(wall, .4), mat.stone, turn.map((a) => [Math.sin(a) * c, 0, Math.cos(a) * c, a]), 62);
+  swap('city-wall', cityside(), thin(cityside, .4), mat.stone, turn.map((a) => [Math.sin(a) * c, 0, Math.cos(a) * c, a]), 62);
   for (const s of [-1, 1]) for (const f of [-1, 1]) towers.push([s * (c - .4), f * (c - .4), 1.12], [s * c, f * 22.4, .8], [f * 22.4, s * c, .8]);
-  many('wall-corbel', corbel(), mat.stone, towers.map(([x, z, k]) => [x, 0, z])); const kiosk = kit.get('mandapa'), kioskFar = coarse(kiosk, .34); swap('wall-tower', share(kiosk), kioskFar, mat.facet, towers.map(([x, z, k]) => [x, 7.25, z, 0, k]), 34);
+  many('wall-corbel', corbel(), mat.stone, towers.map(([x, z, k]) => [x, 0, z])); const kiosk = kit.get('mandapa'), kioskFar = thin(() => kiosk, .34); swap('wall-tower', share(kiosk), kioskFar, mat.stone, towers.map(([x, z, k]) => [x, 7.25, z, 0, k]), 34);
 
   // 善法堂：中柱、帝释座，左右各十六座（四门之间的走道空着）
-  add('hall', dharmaHall(), mat.stone, HALL.x, 0, HALL.z); add('hall-pillar', kit.get('gemPillar'), mat.facet, HALL.x, .05, HALL.z - .36, .95, .74); add('throne', throne(), mat.stone, HALL.x, .06, HALL.z);
+  swap('hall', dharmaHall(), thin(dharmaHall, .3), mat.stone, [[HALL.x, 0, HALL.z]], 58); add('hall-pillar', kit.get('gemPillar'), mat.stone, HALL.x, .05, HALL.z - .36, .95, .74); add('throne', throne(), mat.stone, HALL.x, .06, HALL.z);
   const seats = []; for (const s of [-1, 1]) for (const x of [4.6, 7]) for (const f of [-1, 1]) for (let i = 0; i < 4; i++) seats.push([HALL.x + s * x, .06, HALL.z + f * (2.7 + i * 1.95), 0]);
-  swap('seats', cushion(), coarse(cushion(), .3), mat.stone, seats, 30);
+  swap('seats', cushion(), thin(cushion, .3), mat.stone, seats, 30);
   // 帝释宫
-  add('palace', palaceBody(), mat.stone, PALACE.x, 0, PALACE.z); swap('palace-roof', kit.get('pavilion'), coarse(kit.get('pavilion'), .16), mat.facet, [[PALACE.x, 1, PALACE.z - .3, 0, 1.95, 1.5, 2.15]], 46); add('palace-crest', kit.get('royalCrest'), mat.facet, PALACE.x, 13.2, PALACE.z - .3, 1.25);
+  add('palace', palaceBody(), mat.stone, PALACE.x, 0, PALACE.z); swap('palace-roof', kit.get('pavilion'), thin(() => kit.get('pavilion'), .16), mat.stone, [[PALACE.x, 1, PALACE.z - .3, 0, 1.95, 1.5, 2.15]], 46); add('palace-crest', kit.get('royalCrest'), mat.stone, PALACE.x, 13.2, PALACE.z - .3, 1.25);
 
   // 罗网：堂的四面、城的四门；只在头顶以上
   const web = { position: [], normal: [], uv: [], index: [] };
@@ -590,22 +593,22 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   add('pool', nandaPool(), mat.stone, POOL.x, 0, POOL.z); flat('pool-water', POOL.half - 1.3, -.75, POOL); flat('naga-water', NAGA.half - 1, -.55, NAGA);
   seed = 41; const pads = [], hues = [0x6fa8ee, 0xf5cf57, 0xe75a5a, 0xffffff, 0xf0a3c8]; // 青黄赤白、红缥杂色
   for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 1.1 + Math.sqrt(i / 46) * 5.6, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.min(Math.abs(x), Math.abs(z)) < 1.4 && Math.max(Math.abs(x), Math.abs(z)) > 4.6) continue; pads.push([POOL.x + x, -.75, POOL.z + z, a, span(.75, 1.5)]); }
-  swap('lotus', kit.get('lily'), coarse(kit.get('lily'), .32), mat.facet, pads, 36, pads.map((_, i) => hues[i % 5]));
+  swap('lotus', kit.get('lily'), thin(() => kit.get('lily'), .32), mat.stone, pads, 36, pads.map((_, i) => hues[i % 5]));
   // 伊罗钵龙宫：水中的宫，四角有亭
-  add('naga', nagaCourt(), mat.stone, NAGA.x, 0, NAGA.z); add('naga-palace', kit.get('residence2'), mat.facet, NAGA.x, .5, NAGA.z, 1.6, 1.75, 1.7);
-  swap('naga-kiosk', share(kiosk), share(kioskFar), mat.facet, [-1, 1].flatMap((s) => [-1, 1].map((f) => [NAGA.x + s * 5.9, -.7, NAGA.z + f * 5.9, 0, .52, .72, .52])), 26);
+  add('naga', nagaCourt(), mat.stone, NAGA.x, 0, NAGA.z); add('naga-palace', kit.get('residence2'), mat.stone, NAGA.x, .5, NAGA.z, 1.6, 1.75, 1.7);
+  swap('naga-kiosk', share(kiosk), share(kioskFar), mat.stone, [-1, 1].flatMap((s) => [-1, 1].map((f) => [NAGA.x + s * 5.9, -.7, NAGA.z + f * 5.9, 0, .52, .72, .52])), 26);
 
   // 树、昼度树、花
   const at = trees.map((t) => [t.x, 0, t.z, t.r, t.s]), day = dayTree();
   many('tree-trunk', treeTrunk(), mat.stone, at, trees.map((t) => t.pair[0])); swap('tree-crown', treeCrown(), treeCrown(9, 1.55), mat.leaf, at, 40, trees.map((t) => t.pair[1]));
-  add('day-tree', day.wood, mat.stone, TREE.x, 0, TREE.z); const fine = cloudTuft(), plain = cloudTuft(30, 1.5); seed = 51;
-  swap('day-tree-crown', fine, plain, mat.leaf, day.clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]), 40, day.clouds.map(() => [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0][Math.floor(rnd() * 5)]));
+  add('day-tree', day.wood, mat.stone, TREE.x, 0, TREE.z); const leafy = cloudTuft(), plain = cloudTuft(30, 1.5); seed = 51;
+  swap('day-tree-crown', leafy, plain, mat.leaf, day.clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]), 40, day.clouds.map(() => [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0][Math.floor(rnd() * 5)]));
   swap('flowers', blossom(), null, mat.flower, flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), 58, flowers.map((f) => f[3]));
 
   root.add(stairs.group); // 三道宝阶
   // 远处云上的诸天宫（经：其餘忉利天宮殿、諸小天宮；放在哪里是设计）
   const far = [[-20, -168, 3.6], [52, -158, 2.6], [-104, -146, 3], [-162, -40, 3.4], [-140, 104, 3.2], [-40, 162, 2.6], [150, -96, 3.4], [140, 116, 2.9]];
-  ['residence1', 'residence5'].forEach((name, j) => many('far-' + name, coarse(kit.get(name), .16), mat.facet, far.filter((_, i) => i % 2 === j).map(([x, z, s]) => [x, CLOUD_Y - .8, z, Math.atan2(-x, -z), s])));
+  ['residence1', 'residence5'].forEach((name, j) => many('far-' + name, thin(() => kit.get(name), .16), mat.stone, far.filter((_, i) => i % 2 === j).map(([x, z, s]) => [x, CLOUD_Y - .8, z, Math.atan2(-x, -z), s])));
   seed = 63; const puffs = []; for (const [x, z] of far) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; puffs.push([x + Math.cos(a) * span(10, 15), CLOUD_Y + span(-.5, 1.6), z + Math.sin(a) * span(10, 15), span(8, 13)]); }
   for (let i = 0; i < (lowPower ? 36 : 72); i++) { const [x, , z] = face(i % 4, span(-112, 112), RIM + span(6, 26), 0), y = CLOUD_Y + span(-1, 2.2), s = span(7, 14); if (x > G && z > LANE0 - 12 && z < LANE1 + 12 && x < STAIRS.x1 + 12) continue; puffs.push([x, y, z, s]); }
   for (let i = 0; i < 16; i++) puffs.push([STAIRS.x1 + span(8, 26), CLOUD_Y + span(-.8, .8), span(LANE0 - 14, LANE1 + 14), span(5, 9)]);
