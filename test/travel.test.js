@@ -2,6 +2,7 @@
 // Room 这一半：入口、冷却、限流、不认得的地图（含继承来的名字）、"离开旧图"的规则、没有菜园的地图不带菜园、存档带地图。
 // 服务器这一半（start({ maps })）：不同地图的人互相看不到（join / move / state / 事件 / 远处人群都不跨图），人数照旧是全寺的、对的；
 // 来回传送；传送那一刻正好一批名单在 worker 上算、一批排着，也不会漏到旧图；重连、重启回到原来那张图。
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -403,6 +404,7 @@ test('性质：各图人数跟着 join / disconnect / remove / go / 重连加减
   }
 });
 
+// 约 11 秒：传送有 3 秒冷却，人数的节流窗口要比它长（3.5 秒）才来得及来回；要先等上一个窗口过去，再等冷却和这个窗口
 test('服务器：节流窗口里两次方向相反的传送，窗口中间拿到快照的人最后也会收到对的各图人数（#432 审计第 1 点）', async () => {
   const app = await boot({ AOI_WORKER: 'off', COUNT_MS: '3500' }); // 窗口要比传送的冷却（3 秒）长，才来得及来回
   const port = app.server.address().port;

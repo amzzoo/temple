@@ -1,5 +1,6 @@
 // 山门自动调慢（#270，后台 join.auto，默认关）：事件循环忙、山门外有人排队时，实际放人比 joinRate 少；闲了慢慢回到 joinRate。
 // joinRate 照旧是上限；/health 和负载面板的 gate 如实说现在照多少放、调慢了几次
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -219,6 +219,10 @@ Claude Code 的做法：
 ## 提交前
 
 - 常规或重大改动，提交前运行 `npm test` 并确保通过。低影响改动以 PR 的 CI 结果为准。
+- **测试要快**：GitHub 上只有两核、整个 job 上限 10 分钟，目标 5 分钟以内。
+  - 一项在 GitHub 上超过 10 秒，要在测试旁边写明为什么非这么久不可；说不出来就改快。检查的内容和数字不为了快而减。
+  - 先看时间花在哪：另开进程、大半在等的，放进 `describe(…, { concurrency: true }, …)` 一起跑（同一个进程里起好几个服务器会互相拖慢，不要这样并行）；等得到的就等条件，不固定睡；一次查几万个以上的，先判断、错了才组说明文字；同一份发布、几何只做一次，几项共用。
+  - 测试档要起 `server/main.js`，最前面加 `import './_static-cache.js'`，不然每起一个服务器多压 3 秒（`test/static-cache.test.js` 会报）。
 - **测试在 GitHub 主机上跑，部署和前端同步在自托管的 `ghrunner`**（#623，维护者 2026-12-16）。测试一两秒就失败、没有分配 runner，多半是这个月的免费分钟用完（#300）：确认 `cc-test-1` 在线后，把仓库变量 `CI_TEST_RUNNER` 设成 `self`，下个月再删掉。检查一直 `queued` 就看 `gh api repos/amzzoo/temple/actions/runners` 有没有对应标签的 runner 在线；2026-12-08 到 12-16 执行器全部离线，排满 24 小时被取消了两次，没有人告诉维护者
 - PR 开了 10 分钟还没有任何检查（`gh api "repos/amzzoo/temple/actions/runs?branch=<分支>" --jq .total_count` 是 0）：先看 https://www.githubstatus.com （Actions 出事故时运行根本不会建，关掉重开也没用），没有事故才关掉重开一次。事故期间不合并，恢复后照上面的办法补跑；main 的 push 漏跑了，用 `gh workflow run deploy.yml --ref main` 补（2026-12-02 17:42 UTC Actions 事故，#527 / #528）。
 - 改了消息格式就把 `PROTOCOL` 加 1。

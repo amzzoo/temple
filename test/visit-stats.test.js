@@ -1,4 +1,5 @@
 // 后台的来访统计（#645）：server/visit-stats.js、geo.js、ua.js，和 /api/visits
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

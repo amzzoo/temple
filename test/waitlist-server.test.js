@@ -1,6 +1,7 @@
 // 候补接上服务器（#326，方案 A 第二段）：真的 server/main.js、真的 WebSocket / HTTP。
 // 复现 #144 7286464517 的 3.2–3.5（改之前在 main 上失败，改之后通过），租约超时的原因、离开只当不在，以及 I1–I4 在服务器上成立。
 // 参考 Fable 的 waitlist-races.mjs（窗口 1 的 C:\temple\audit-2026-12-01\）。
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,5 +1,6 @@
 // 安全边界（#317，#144）：public/ 来自公开仓库，服务器进程（读得到存档里所有人的 token）不执行它。
 // server/ 和 shared/ 都不准 import / require / 开 Worker 指到 public/；照片贴图的路由照档名列，和画面用的表一致。
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,5 +1,6 @@
 // 方案 A 第三段（#326，PROTOCOL 23）：观礼和排队入寺分开。只有自己按「排队入寺」才发号；有空位又没人在等就直接入寺；
 // 轮到了没来就拿掉、如实说，不自动重排；I5：没有人要求时候补是空的，有空位时新来的访客一定进得来（7282230420 的锁门）
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
