@@ -55,6 +55,43 @@ export function clouds(lowPower) {
   return lowPower ? out.filter((_, i) => i % 5) : out;
 }
 
+// 成百上千的构件都交给 field（test/sumeru-scene.test.js 用同一份量每个镜头多少面）
+export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = false, keep = () => {} }) {
+  const R = lowPower ? 15 : 27, sets = new Map();
+  for (const o of layout()) { if (!sets.has(o.part)) sets.set(o.part, []); sets.get(o.part).push(o); }
+  const plate = (w, h, d, x = 0) => { const g = new T.BoxGeometry(w, h, d).translate(x, h / 2, d / 2); g.computeBoundingSphere(); keep(g); return g; }; // 投影子用的方块
+  const K = (k) => kit.get(k), put = (part, o) => field.add({ items: sets.get(part), material: jewel, ...o });
+  put('wall', { near: K('wall'), radius: R, limit: R + 8, fade: true, cast: plate(.6, 2.2, 6) });
+  put('rail', { near: K('rail'), radius: R, limit: R + 8, fade: true, cast: plate(.2, 1.36, 6) });
+  put('net', { near: K('net'), radius: R, limit: R + 8, fade: true, material: lace });
+  put('strip', { far: K('strip'), radius: R, fade: true, farMaterial: lace });
+  put('gate', { near: K('gate'), far: K('gateFar'), radius: lowPower ? R : R + 5, limit: 190, cast: K('gateFar') });
+  put('tala', { near: K('tala'), far: K('talaFar'), radius: R - 2, material: lace, cast: K('talaFar') });
+  put('palace', { near: city.get('royal'), far: city.get('royalFar'), radius: lowPower ? 24 : 44, cast: city.get('royalFar') });
+  put('podium', { near: K('podium'), limit: 150, cast: K('podium') });
+  put('banner', { near: K('banner'), far: K('bannerFar'), radius: lowPower ? 18 : 34, cast: K('bannerFar') });
+
+  const at = mountain.get('trees'), spot = at.getAttribute('position'), size = at.getAttribute('color');
+  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => !lowPower || o.i % 2), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
+  // 海面四种莲花：优钵罗青、钵头摩红、俱物头（黄）、分陀利白
+  const lotus = [], tones = [[LAPIS, GOLD], [RUBY, GOLD], [GOLD, GOLD], [SHELL, GOLD]];
+  for (let i = 0; i < (lowPower ? 90 : 220); i++) {
+    const bed = i % 14, side = bed % 2 ? 1 : -1, a = i * 2.399, r = 1.6 + 1.15 * Math.sqrt(i), cx = side * (43 + (bed * 13) % 48), cz = 10 + (bed * 17) % 62;
+    const x = cx + Math.cos(a) * r * .75, z = cz + Math.sin(a) * r * .55; if (Math.abs(z - 20) < 4.5 && x > 0 || shoreSand(x, z) > SEA - .15) continue;
+    lotus.push({ m: compose(x, SEA + .03, z, a, .75 + .55 * chance(i)), pair: tones[(bed + (i % 7 === 0 ? 1 : 0)) % 4] });
+  }
+  POOLS.forEach((p, k) => { for (let i = 0; i < (lowPower ? 14 : 26); i++) { // 「花量大小。皆如車輪」：四个莲池里
+    const a = i * 2.399 + k, r = Math.sqrt((i + .5) / 26); lotus.push({ m: compose(p.x + Math.cos(a) * r * (p.hx - 2), S.kings.y0 + .22, p.z + Math.sin(a) * r * (p.hz - 2), a, .8 + .4 * chance(i + k * 30)), pair: tones[(i + k) % 4] });
+  } });
+  field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110 });
+  const top = S.summit.y1, gate = S.summit.z1 - 9, walls = []; // 山顶宫城的城墙
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 2; i++) walls.push({ m: compose(side * (30.4 + i * 24), top, gate, side > 0 ? 0 : Math.PI, 1) });
+    for (let i = 0; i < 3; i++) walls.push({ m: compose(side * 66.4, top, gate - 12 - i * 24, side * Math.PI / 2, 1) });
+  }
+  field.add({ items: walls, near: city.get('wall'), material: jewel });
+}
+
 export async function buildScene({ scene, renderer, lowPower = false, signal }) {
   const parts = await models(signal);
   signal?.throwIfAborted();
@@ -81,44 +118,12 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
   add(new T.Mesh(groundGeometry(), jewel), false, true);
   const stone = rock(uniforms, env.texture);
-  for (const g of rockChunks(keep(mountain.get('rock')))) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
+  for (const g of rockChunks(keep(mountain.get(lowPower ? 'rockFar' : 'rock')))) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
 
-  // ---------- 成百上千的构件 ----------
-  const field = createField(root), R = lowPower ? 15 : 27, sets = new Map();
-  for (const o of layout()) { if (!sets.has(o.part)) sets.set(o.part, []); sets.get(o.part).push(o); }
-  const plate = (w, h, d, x = 0) => { const g = keep(new T.BoxGeometry(w, h, d).translate(x, h / 2, d / 2)); g.computeBoundingSphere(); return g; }; // 投影子用的方块
-  const K = (k) => kit.get(k), put = (part, o) => field.add({ items: sets.get(part), material: jewel, ...o });
-  put('wall', { near: K('wall'), radius: R, limit: R + 8, fade: true, cast: plate(.6, 2.2, 6) });
-  put('rail', { near: K('rail'), radius: R, limit: R + 8, fade: true, cast: plate(.2, 1.36, 6) });
-  put('net', { near: K('net'), radius: R, limit: R + 8, fade: true, material: lace });
-  put('strip', { far: K('strip'), radius: R, fade: true, farMaterial: lace });
-  put('gate', { near: K('gate'), far: K('gateFar'), radius: R + 8, cast: K('gateFar') });
-  put('tala', { near: K('tala'), far: K('talaFar'), radius: R - 2, material: lace, cast: K('talaFar') });
-  put('palace', { near: city.get('royal'), far: city.get('royalFar'), radius: lowPower ? 24 : 44, cast: city.get('royalFar') });
-  put('podium', { near: K('podium'), limit: 150, cast: K('podium') });
-  put('banner', { near: K('banner'), limit: 260, cast: K('banner') });
-
-  const at = mountain.get('trees'), spot = at.getAttribute('position'), size = at.getAttribute('color');
-  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
-  // 海面四种莲花：优钵罗青、钵头摩红、俱物头（黄）、分陀利白
-  const lotus = [], tones = [[LAPIS, GOLD], [RUBY, GOLD], [GOLD, GOLD], [SHELL, GOLD]];
-  for (let i = 0; i < (lowPower ? 90 : 220); i++) {
-    const bed = i % 14, side = bed % 2 ? 1 : -1, a = i * 2.399, r = 1.6 + 1.15 * Math.sqrt(i), cx = side * (43 + (bed * 13) % 48), cz = 10 + (bed * 17) % 62;
-    const x = cx + Math.cos(a) * r * .75, z = cz + Math.sin(a) * r * .55; if (Math.abs(z - 20) < 4.5 && x > 0 || shoreSand(x, z) > SEA - .15) continue;
-    lotus.push({ m: compose(x, SEA + .03, z, a, .75 + .55 * chance(i)), pair: tones[(bed + (i % 7 === 0 ? 1 : 0)) % 4] });
-  }
-  POOLS.forEach((p, k) => { for (let i = 0; i < (lowPower ? 14 : 26); i++) { // 「花量大小。皆如車輪」：四个莲池里
-    const a = i * 2.399 + k, r = Math.sqrt((i + .5) / 26); lotus.push({ m: compose(p.x + Math.cos(a) * r * (p.hx - 2), S.kings.y0 + .22, p.z + Math.sin(a) * r * (p.hz - 2), a, .8 + .4 * chance(i + k * 30)), pair: tones[(i + k) % 4] });
-  } });
-  field.add({ items: lotus, near: K('lotus'), material: jewel, limit: 170 });
+  const field = createField(root), top = S.summit.y1, gate = S.summit.z1 - 9;
+  plant(field, parts, { jewel, lace, lowPower, keep });
 
   // ---------- 山顶宫城 ----------
-  const top = S.summit.y1, gate = S.summit.z1 - 9, walls = [];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 2; i++) walls.push({ m: compose(side * (30.4 + i * 24), top, gate, side > 0 ? 0 : Math.PI, 1) });
-    for (let i = 0; i < 3; i++) walls.push({ m: compose(side * 66.4, top, gate - 12 - i * 24, side * Math.PI / 2, 1) });
-  }
-  field.add({ items: walls, near: city.get('wall'), material: jewel });
   for (const [name, z] of [['gatehouse', gate], ['palace', gate - 58]]) { const mesh = new T.Mesh(city.get(name), jewel); mesh.position.set(0, top, z); add(mesh, name === 'gatehouse', true); }
   const glow = glowMesh(uniforms, 12.6, 22); glow.position.set(0, top + 11, gate - 3); add(glow).renderOrder = 6;
 
@@ -132,7 +137,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });
   root.add(sun, sun.target, air); scene.add(root);
   scene.userData.ground = { elevation, flights: FLIGHTS }; // 访客的影子照这个贴地（ground-shadow.js）
-  const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture });
+  const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, onArrive: () => npcs.group.traverse((o) => { o.castShadow = false; }) }); // 「諸天之身有形無影」（起世经卷七）
   root.add(npcs.group);
   const shore = seaGate({ x0: S.shore.half, z: 20, envMap: env.texture, lowPower, sand: (x) => shoreSand(x, 20) }); // 东岸往龙宫的宝路
   shore.traverse((o) => { if (o.isMesh) { keep(o.geometry); keep(o.material); } }); root.add(shore);

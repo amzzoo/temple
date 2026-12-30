@@ -12,7 +12,7 @@ const AIR = `
   uniform sampler2D grainMap; uniform vec3 sunDir; uniform float clock;
   vec3 skyColor(vec3 d) {
     float h=max(d.y,0.), s=max(dot(d,sunDir),0.);
-    vec3 low=mix(vec3(.70,.78,.86),vec3(1.0,.87,.68),.25+.75*pow(.5+.5*dot(normalize(d.xz+1e-5),normalize(sunDir.xz)),2.5));
+    vec3 low=mix(vec3(.70,.78,.86),vec3(1.0,.87,.68),.25+.75*pow(clamp(.5+.5*dot(normalize(d.xz+1e-5),normalize(sunDir.xz)),0.,1.),2.5));
     vec3 c=mix(low,vec3(.30,.55,.84),smoothstep(0.,.27,h));
     c=mix(c,vec3(.035,.13,.46),smoothstep(.16,.95,h));
     return c+vec3(1.,.76,.48)*(.13*pow(s,6.)+.30*pow(s,70.));

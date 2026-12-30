@@ -13,7 +13,7 @@ import { MODEL_FILE } from '../server/static-routes.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const T = await import('../public/vendor/three.module.min.js');
 const { groundGeometry, layout, lift, ringsGeometry, unpackTight, SEAT, SPOTS, PAIRS, ROWS, INNER, ROW } = await import('../public/scene3d/sumeru-forms.js');
-const { rockChunks, clouds } = await import('../public/scene3d/sumeru-scene.js');
+const { rockChunks, clouds, plant } = await import('../public/scene3d/sumeru-scene.js');
 const { createField } = await import('../public/scene3d/sumeru-field.js');
 const FILES = ['mountain', 'kit', 'city'].map((k) => `sumeru-${k}.bin`);
 const read = (f) => fs.readFileSync(path.join(ROOT, 'public/models', f));
@@ -77,8 +77,26 @@ test('人物的位置：三级各两尊守护、四天王各一座，都不在�
 });
 
 test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后不超过原来的 1.5 倍，档名在路由里', () => {
-  const tris = (g) => g.index.count / 3, fixed = tris(groundGeometry()) + tris(ringsGeometry()) + tris(mountain.get('rock')) + tris(city.get('gatehouse')) + tris(city.get('palace')) + clouds().length * 2 + 5000;
-  assert.ok(fixed < 125000, `${fixed} 面是一直在的`);
+  const tris = (g) => g.index.count / 3, fixed = tris(groundGeometry()) + tris(ringsGeometry()) + tris(city.get('gatehouse')) + tris(city.get('palace')) + clouds().length * 2 + 5000;
+  assert.ok(fixed < 70000, `${fixed} 面是一直在的`);
+  // 站在哪里、往哪边看：和 scripts/shots/figures.mjs 的镜头一样
+  const cam = new T.PerspectiveCamera(55, 1.8, .15, 4200), frustum = new T.Frustum(), m = new T.Matrix4(), worst = [];
+  const low = rockChunks(mountain.get('rockFar'));
+  for (const lowPower of [false, true]) {
+    const group = new T.Group(), field = createField(group), one = new T.MeshBasicMaterial(); plant(field, { mountain, kit, city }, { jewel: one, lace: one, lowPower });
+    let most = 0, shade = 0;
+    for (let z = 32; z > -494; z -= 12) for (const yaw of [0, .6, Math.PI / 2, Math.PI, -Math.PI / 2]) for (const [pitch, dist] of [[.1, 6.6], [.35, 14]]) {
+      const eye = new T.Vector3(z < -206 && z > -306 ? 20 : 0, elevation(z < -206 && z > -306 ? 20 : 0, z) + 2.1, z);
+      cam.position.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * dist, eye.y + Math.sin(pitch) * dist, eye.z + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(eye); cam.updateMatrixWorld(); field.update(cam, eye, true);
+      frustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      let n = fixed + 8000 - (lowPower ? tris(ringsGeometry()) - tris(ringsGeometry(true)) : 0); for (const g of lowPower ? low : chunks) if (frustum.intersectsSphere(g.boundingSphere)) n += tris(g); // 8000：人物和访客
+      for (const o of group.children) n += o.count * tris(o.geometry);
+      most = Math.max(most, n); field.shade(eye); let k = 0; for (const o of group.children) if (o.castShadow) { o.onBeforeShadow(); k += o.count * tris(o.geometry); o.onAfterShadow(); } shade = Math.max(shade, n + k + 40000); // 40000：近处的山体
+    }
+    worst.push(most, shade); field.dispose();
+  }
+  console.log('最多几面：平常、重画影子那一格；手机同样两个', worst.map(Math.round));
+  assert.ok(worst[0] < 3.2e5 && worst[1] < 5e5 && worst[2] < 2e5, String(worst));
   assert.ok(FILES.reduce((a, f) => a + zlib.gzipSync(read(f)).length, 0) < 670 * 1024);
   for (const f of FILES) assert.match(f, MODEL_FILE);
 });

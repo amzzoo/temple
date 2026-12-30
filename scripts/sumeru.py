@@ -265,8 +265,25 @@ def rock(step, x1, z0, z1, target):
 def mountain():
     global big, small
     big, small = np.random.default_rng(11).random((60, 60, 3)), np.random.default_rng(12).random((170, 170, 3))
-    v, tri, (X, Y, Z) = rock(1.5, 216, -500, 14, 50000)
-    v2, tri2, _ = rock(4, 216, -696, -492, 5000)  # 背面只有飞的时候看得到一角
+    X, Y, Z = stone('rock', 1.5, 44000, 4500)
+    stone('rockFar', 3, 15000, 2500)  # 手机用的
+    # 香树的位置：平一点的石顶，离阶道远一点。unpackTight 读成没有三角面的点；颜色 R 是大小
+    rng = np.random.default_rng(674); spots = []
+    gx, gz = np.gradient(Y, 1.5)
+    ok = np.argwhere((np.hypot(gx, gz) < .5) & (Y > 3) & (Y < TOP + 2) & (np.abs(X) > gully(Z) + 2) & (np.abs(X) < 190) & (Z > -480))
+    rng.shuffle(ok)
+    for i, j in ok:
+        p = np.array([X[i, j], Y[i, j], Z[i, j]])
+        if noise(p[0], p[2], 26, 9) < .42: continue
+        if all((p[0] - o[0]) ** 2 + (p[2] - o[2]) ** 2 > 4.4 ** 2 for o in spots): spots.append(p)
+        if len(spots) >= 230: break
+    spots = np.array(sorted(spots, key=lambda p: p[2])); size = (rng.random(len(spots)) * 255).astype(int)
+    q = np.round(spots / .025).astype(int); z = np.zeros((len(q), 1), int)
+    files['mountain'].append(('trees', np.concatenate([q, z, z, np.repeat(size[:, None], 3, 1), z], 1), np.zeros(0, int), .025))
+
+def stone(name, step, front, behind):
+    v, tri, grid = rock(step, 216, -500, 14, front)
+    v2, tri2, _ = rock(4, 216, -696, -492, behind)  # 背面只有飞的时候看得到一角
     tri = np.concatenate([tri, tri2 + len(v)]); v = np.concatenate([v, v2])
     fn = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
     keep = np.linalg.norm(fn, axis=1) > 1e-6
@@ -288,20 +305,8 @@ def mountain():
     mid = v[tri].mean(1)
     zone = np.digitize(-mid[:, 2], [205, 325, 500]) * 2 + (mid[:, 0] > 0)
     order = np.lexsort((np.round(mid[:, 1] / 12), np.round(mid[:, 2] / 9), zone)); tri = tri[order]
-    save('mountain', 'rock', v, tri, np.tile(np.array([0., 1., 0.]), (len(tri), 3, 1)), rgb, zone_tag(v, tri, zone[order]), .025)
-    # 香树的位置：平一点的石顶，离阶道远一点。unpackTight 读成没有三角面的点；颜色 R 是大小
-    rng = np.random.default_rng(674); spots = []
-    gx, gz = np.gradient(Y, 1.5)
-    ok = np.argwhere((np.hypot(gx, gz) < .5) & (Y > 3) & (Y < TOP + 2) & (np.abs(X) > gully(Z) + 2) & (np.abs(X) < 190) & (Z > -480))
-    rng.shuffle(ok)
-    for i, j in ok:
-        p = np.array([X[i, j], Y[i, j], Z[i, j]])
-        if noise(p[0], p[2], 26, 9) < .42: continue
-        if all((p[0] - o[0]) ** 2 + (p[2] - o[2]) ** 2 > 4.4 ** 2 for o in spots): spots.append(p)
-        if len(spots) >= 230: break
-    spots = np.array(sorted(spots, key=lambda p: p[2])); size = (rng.random(len(spots)) * 255).astype(int)
-    q = np.round(spots / .025).astype(int); z = np.zeros((len(q), 1), int)
-    files['mountain'].append(('trees', np.concatenate([q, z, z, np.repeat(size[:, None], 3, 1), z], 1), np.zeros(0, int), .025))
+    save('mountain', name, v, tri, np.tile(np.array([0., 1., 0.]), (len(tri), 3, 1)), rgb, zone_tag(v, tri, zone[order]), .025)
+    return grid
 
 def zone_tag(v, tri, zone):  # 每个顶点记它在第几块；跨块的三角面照第一个顶点算，多画几个没关系
     tag = np.zeros(len(v), int); tag[tri[:, 0]] = zone; return tag
