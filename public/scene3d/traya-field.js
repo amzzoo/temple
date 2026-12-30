@@ -45,5 +45,5 @@ export function createField(root) {
     }
     return true;
   }
-  return { add, update, kinds };
+  return { add, update, kinds, sees: (b) => box.intersectsBox(b) }; // sees：这一块（Box3）在不在镜头里
 }

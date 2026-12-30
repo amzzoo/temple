@@ -10,7 +10,7 @@ export const VIEWS = { // 站在哪里 [x, z]，镜头在哪里、看哪里（�
 export default async function ({ app, ev, until, shot, sleep, args: [mode, only] }) {
   const room = app.room, me = await ev('__js.S.me'), p = room.people.get(me), nal = room.maps.nalanda.world;
   nal.objects.test = { x: p.dx, z: p.dz, reach: 5, to: 'trayastrimsa' }; p.last.go = 0; await ev(`__js.send({t:'go',map:'trayastrimsa'})`); await sleep(600); delete nal.objects.test;
-  await until(`__js.S.map==='trayastrimsa'&&__js.S.status==='live'`); await ev('__js.scene.ready.then(()=>1)');
+  await until(`__js.S.map==='trayastrimsa'&&__js.S.status==='live'`); await until('__js.scene.debug?.me?.().visible', 90);
   await ev(`(()=>{const r=__js.scene.renderer,raw=r.render.bind(r);r.render=(s,c)=>{if(c.isPerspectiveCamera){window.__scene=s;window.__focus?.();const v=window.__view;if(v){c.position.set(...v.cam);c.lookAt(...v.look);c.updateMatrixWorld();}}raw(s,c);};})()`); await until('window.__scene');
   if (mode === 'high' || mode === 'low') console.log('重建', await ev(`(async()=>{const T=await import('/vendor/three.module.min.js'),m=await import('/scene3d/trayastrimsa-scene.js'),s=__scene,old=s.getObjectByName('trayastrimsa');s.remove(old);const t=performance.now(),b=await m.buildScene({scene:s,renderer:__js.scene.renderer,lowPower:${mode === 'low'}});window.__focus=()=>{const q=__js.S.people.get(__js.S.me);b.update(performance.now(),new T.Vector3(q.x,.9,q.z));};return Math.round(performance.now()-t)+' ms'})()`));
   for (const [name, v] of Object.entries(VIEWS)) {

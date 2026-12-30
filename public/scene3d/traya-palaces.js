@@ -138,7 +138,7 @@ export function dharmaHall(lod) {
         m.pane(0, 2.2, 0, w - .4, W - 2.2, f ? C.crystal : C.shell, lod ? K.diaper : K.arcade);
         if (lod) { m.arch(0, 2.4, .02, w * .74, 13, FRAME, [f ? C.lapis : C.teal, K.lattice]); for (const x of [-1, 1]) m.arch(x * w * .19, 17.2, .02, w * .32, 6.4, FRAME.map(([p, q, k]) => [p * .5, q * .5, k]), [x > 0 ? C.ruby : C.lapis, K.lotus], 8); m.box(-w / 2 + .2, 15.8, 0, w / 2 - .2, 16.8, .32, C.gold, { side: [K.beads, .5, 0], r: .1 }); }
       });
-      for (const x of lod ? [x0 + .85, x1 - .85] : [c]) m.column(x, h - t / 2, 0, W, .82, C.lapis, [K.diaper, .8, 0]);
+      for (const x of lod ? [x0 + .85, x1 - .85] : [c]) m.column(x, h - t / 2, 0, W, .5, C.lapis, [K.diaper, .6, 0]);
     }
     // 门：头顶以上的金框，垂花
     const g = [[0, W - 3.5], [d * .5, W - 4.4], [d * .82, W - 7]]; for (const e of [-1, 1]) for (let j = 1; j < g.length; j++) { const [xa, ya] = g[j - 1], [xb, yb] = g[j]; for (const [z, f] of [[h - .3, 1], [h - t + .3, -1]]) m.as([K.diaper, .8, 0], () => { const q = [[e * xa, ya, z], [e * xb, yb, z], [e * xb, W, z], [e * xa, W, z]]; m.quad(...(e * f > 0 ? q : q.reverse()), C.gold); }); m.quad([e * xa, ya, h - .3], [e * xa, ya, h - t + .3], [e * xb, yb, h - t + .3], [e * xb, yb, h - .3], C.ruby); }

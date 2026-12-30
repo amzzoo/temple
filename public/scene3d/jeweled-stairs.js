@@ -104,7 +104,7 @@ function slabShape(width) {
 }
 // 边石：盖住踏步两端，上面立栏杆；外侧几道线脚。dir：+1 外侧朝 +z
 function curbShape(rich) {
-  const h = CURB / 2, side = [[h, .1, .9], [h + .035, .06, 1, .5], [h + .035, .0, 1, .3], [h - .03, -.05, .5], [h - .03, -.55, .6], [h + .03, -.6, 1, .4], [h + .03, -.7, 1, .3], [h - .05, -.78, .7], [h - .05, -.95, .7]];
+  const h = CURB / 2, side = !rich ? [[h, .1, .9], [h, .0, 1, .3], [h, -.7, 1, .3], [h - .05, -.95, .7]] : [[h, .1, .9], [h + .035, .06, 1, .5], [h + .035, .0, 1, .3], [h - .03, -.05, .5], [h - .03, -.55, .6], [h + .03, -.6, 1, .4], [h + .03, -.7, 1, .3], [h - .05, -.78, .7], [h - .05, -.95, .7]];
   const inner = side.map(([z, ...r]) => [z > h ? h : z, ...r]); // 里侧不凸出来，两面各看各的
   const pts = [[h - .04, .15, 1, .6], ...side, ...inner.reverse().map(([z, ...r]) => [-z, ...r]), [-h + .04, .15, 1, .6]].reverse();
   const s = new Shape().sweep(pts, 0, BAY, SLOPE);
@@ -123,7 +123,7 @@ function postShape(rich) { // 远处的：圆章只留一片圆的凸面
 // 一间里的三根横木（三根：待核）和中间的莲花；横木顺着坡。截面两头尖中间鼓（设计）
 function barShape(rich) {
   const s = new Shape(), y = [.34, .57, .8];
-  for (const c of y) s.sweep([[0, c + .08, .8, .6], [.045, c + .045, 1, .2], [.06, c, 1, .1], [.045, c - .045, .8, .1], [0, c - .08, .6, .2], [-.045, c - .045, .8, .1], [-.06, c, 1, .1], [-.045, c + .045, 1, .2]].reverse(), .06, BAY - .06, SLOPE);
+  for (const c of y) s.sweep(!rich ? [[0, c + .08, .8, .6], [-.06, c, 1, .1], [0, c - .08, .6, .2], [.06, c, 1, .1]] : [[0, c + .08, .8, .6], [.045, c + .045, 1, .2], [.06, c, 1, .1], [.045, c - .045, .8, .1], [0, c - .08, .6, .2], [-.045, c - .045, .8, .1], [-.06, c, 1, .1], [-.045, c + .045, 1, .2]].reverse(), .06, BAY - .06, SLOPE);
   const m = BAY / 2;
   if (!rich) for (const d of [1, -1]) s.disc(m, .57 - SLOPE * m, d * .075, .185, d);
   else for (const d of [1, -1]) {
@@ -250,7 +250,7 @@ export async function buildStairs({ lowPower = false, signal, sea = -drop - 2.5,
     }
   });
   // 近处细、远处粗；细的那一圈多大照看得出差别的距离定
-  const W = 2 * (half + EDGE), R = lowPower ? 1 : 7;
+  const W = 2 * (half + EDGE), R = lowPower ? 1 : 6;
   const pair = (name, list, fine, plain, r = R) => { swaps.near(add(name, fine, list), r); swaps.far(add(name + '-far', plain, list), r); };
   pair('step', steps, stepShape(W, lowPower ? 12 : 18), stepShape(W, 0));
   pair('curb', curbs, curbShape(true), curbShape(false)); pair('post', posts, postShape(true), postShape(false));

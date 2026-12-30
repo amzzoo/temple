@@ -33,8 +33,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan: planTexture(size, trees), near: touch.map };
   const mat = materials({ fin, tex, peek, clock, area: touch.area }), root = new T.Group(), field = createField(root); root.name = 'trayastrimsa'; scene.add(root);
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
-  // 一种东西：make(2 近 | 1 中 | 0 远)，r0、r1 是换的距离；手机没有最细的一种，圈也小
-  const put = (name, make, rows, r0, r1, tint, material = mat.stone) => field.add(name, material, (lowPower ? [[make(1), r0 * .8], [make(0), Infinity]] : [[make(2), r0], [make(1), r1], [make(0), Infinity]]), rows, tint);
+  // 一种东西：make(2 近 | 1 中 | 0 远)，r0、r1 是换的距离，没有 r1 就只有近、中两种；手机只有中、远两种，圈也小；end 以外看不到了，不画
+  const put = (name, make, rows, r0, r1, tint, material = mat.stone, end = Infinity) => field.add(name, material, (lowPower ? [[make(1), r0 * .8], [make(0), end]] : r1 ? [[make(2), r0], [make(1), r1], [make(0), end]] : [[make(2), r0], [make(1), end]]), rows, tint);
   const tinted = (rows, from = 0) => rows.map((_, i) => ROOFS[(from + i * 3) % ROOFS.length]);
 
   // 天光：四面八方来的柔光，从下往上也有一点暖（日月在下面，不高过须弥山半腰），没有太阳的影子
@@ -48,33 +48,33 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   }
 
   // ---- 地、池、外缘 ----
-  add('ground', ground(), mat.ground); add('skirt', skirt(), mat.stone); add('water', water(), mat.water); add('pool', nandaPool(lowPower ? 1 : 2), mat.stone, POOL.x, 0, POOL.z);
-  put('rim-rail', rimRail, rimRows(), 26, 90); put('pond', F.pond, PONDS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]), 40, 120);
+  add('ground', ground(), mat.ground); add('skirt', skirt(), mat.stone); add('water', water(), mat.water); put('pool', nandaPool, [[POOL.x, 0, POOL.z]], 40);
+  put('rim-rail', rimRail, rimRows(), 26, 90); put('pond', F.pond, PONDS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]), 40);
   await pause(); signal?.throwIfAborted();
 
   // ---- 善见城 ----
   const face = CITY.half - F.OUT, spin = (u, r, a) => [Math.sin(a) * r + Math.cos(a) * u, 0, Math.cos(a) * r - Math.sin(a) * u, a], bays = [], gates = [], corners = [];
   for (const a of TURN) { for (const u of CITY.gates) gates.push(spin(u, face, a)); for (let i = 0; i < 4; i++) for (const e of [-1, 1]) bays.push(spin(CITY.gates[i] + 24 + e * F.BAY / 2, face, a)); }
   for (const s of [-1, 1]) for (const e of [-1, 1]) { const q = CITY.half - CITY.corner; corners.push([s * q, 0, e * q]); }
-  put('wall', F.wallBay, bays, 40, 170); put('wall-foot', F.wallFoot, bays, 28, 90); put('gate', F.gate, gates, 46, 190, gates.map((_, i) => ROOFS[[4, 1, 0, 1, 4][i % 5]])); put('corner', F.corner, corners, 60, 230, corners.map(() => ROOFS[0]));
+  put('wall', F.wallBay, bays, 40, 170); put('wall-foot', F.wallFoot, bays, 28, 90, null, mat.stone, 260); put('gate', F.gate, gates, 40, 150, gates.map((_, i) => ROOFS[[4, 1, 0, 1, 4][i % 5]])); put('corner', F.corner, corners, 48, 200, corners.map(() => ROOFS[0]));
   await pause(); signal?.throwIfAborted();
   // 善法堂：中柱、帝释座，左右各十六座（四门之间的走道空着）
   const seats = []; for (const s of [-1, 1]) for (const x of SEATS.x) for (const f of [-1, 1]) for (let i = 0; i < 4; i++) seats.push([HALL.x + s * x, .06, HALL.z + f * (SEATS.z - 3.6 + i * 2.4), 0]);
-  put('hall', F.dharmaHall, [[HALL.x, 0, HALL.z]], 70, 260, [C.lapis]); put('throne', F.throne, [[HALL.x, .06, HALL.z]], 40, 90); put('seats', F.seat, seats, 26, 60);
-  await pause(); put('palace', F.sakraPalace, [[PALACE.x, 0, PALACE.z]], 75, 300, [0xd9a441]); // 帝释宫
+  put('hall', F.dharmaHall, [[HALL.x, 0, HALL.z]], 60, 210, [C.lapis]); put('throne', F.throne, [[HALL.x, .06, HALL.z]], 40, 0, null, mat.stone, 160); put('seats', F.seat, seats, 26, 0, null, mat.stone, 90);
+  await pause(); put('palace', F.sakraPalace, [[PALACE.x, 0, PALACE.z]], 70, 260, [0xd9a441]); // 帝释宫
   await pause(); signal?.throwIfAborted();
   // 别的天宫：百由旬的一座一院，小的四座一院；城外的小天宫各自一座
   const big = COMPOUNDS.filter((c) => c.big), small = [...COMPOUNDS.filter((c) => !c.big).flatMap((c) => [-1, 1].flatMap((s) => [-1, 1].map((e) => [c.x + s * 9.4, TERRACE, c.z + e * 9.4, s > 0 ? 0 : Math.PI / 2]))), ...LODGES.map((c) => [c.x, 0, c.z, 0, 1.1])];
   const isle = [[NAGA.x + 14, -.4, NAGA.z - 14, 0, 1.6], ...[[-26, 26], [32, 30], [-32, -30]].map(([x, z]) => [NAGA.x + x, -.4, NAGA.z + z, 0, 1.15])]; // 伊罗钵龙宫：水上的几座
   put('terrace', F.terrace, COMPOUNDS.map((c) => [c.x, 0, c.z, 0, c.hx / 19, 1, 1]), 40, 130);
   const bigs = [...big.map((c) => [c.x, TERRACE, c.z, 0]), isle[0]], tiled = [...small.filter((_, i) => i % 2 === 0), isle[1]], domed = [...small.filter((_, i) => i % 2), isle[2], isle[3]];
-  put('palace-big', F.palaceBig, bigs, 42, 170, tinted(bigs)); await pause(); put('palace-tiled', F.palaceTiled, tiled, 32, 120, tinted(tiled, 1)); put('palace-domed', F.palaceDomed, domed, 32, 120, tinted(domed, 2));
-  const posts = COMPOUNDS.flatMap((c) => [-1, 1].flatMap((s) => [-1, 1].map((e) => [c.x + s * (c.hx - 1.5), TERRACE, c.z + e * (c.hz - 1.5), 0, .8]))); field.add('gem-pillar', mat.stone, [[kit.get('gemPillar'), 110 * near]], posts); put('dhvaja', F.dhvaja, PILLARS.map((c) => [c.x, 0, c.z]), 45, 130);
+  put('palace-big', F.palaceBig, bigs, 36, 150, tinted(bigs)); await pause(); put('palace-tiled', F.palaceTiled, tiled, 32, 120, tinted(tiled, 1)); put('palace-domed', F.palaceDomed, domed, 32, 120, tinted(domed, 2));
+  const posts = COMPOUNDS.flatMap((c) => [-1, 1].flatMap((s) => [-1, 1].map((e) => [c.x + s * (c.hx - 1.5), TERRACE, c.z + e * (c.hz - 1.5), 0, .8]))); field.add('gem-pillar', mat.stone, [[kit.get('gemPillar'), 65 * near]], posts); put('dhvaja', F.dhvaja, PILLARS.map((c) => [c.x, 0, c.z]), 45);
   await pause(); signal?.throwIfAborted();
 
   // ---- 四园：石垛和悬着的宝盖 ----
-  const shades = []; for (const [k, g] of Object.entries(GARDENS)) { const at = [-1, 1].map((s) => [g.x || s * STONE_OFF, 0, g.z || s * STONE_OFF]); put('stones-' + k, (l) => F.stoneStack(k, l), at, 45, 150); shades.push(...at.map(([x, , z]) => [x, 17, z, 0, 1.2])); }
-  put('parasols', F.parasol, shades, 50, 150);
+  const shades = []; for (const [k, g] of Object.entries(GARDENS)) { const at = [-1, 1].map((s) => [g.x || s * STONE_OFF, 0, g.z || s * STONE_OFF, 0, .96, 1, .96]); put('stones-' + k, (l) => F.stoneStack(k, l), at, 45); shades.push(...at.map(([x, , z]) => [x, 17, z, 0, 1.2])); }
+  put('parasols', F.parasol, shades, 50);
   // 莲：难陀池五色「青黃赤白、紅縹雜色」；门里的池
   seedAt(41); const pads = [], hues = [0x6fa8ee, 0xf5cf57, 0xe75a5a, 0xffffff, 0xf0a3c8];
   for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 1.4 + Math.sqrt(i / 90) * 14.5, x = Math.cos(a) * r, z = Math.sin(a) * r, m = Math.max(Math.abs(x), Math.abs(z)); if (m > 11.6 || Math.min(Math.abs(x), Math.abs(z)) < 3 && m > 9) continue; pads.push([POOL.x + x, -.8, POOL.z + z, a, span(1.1, 2.3)]); }
@@ -83,7 +83,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // ---- 树、昼度树、花 ----
   for (const [x, , z, a] of bays) for (const [r, k] of [[.75, 0], [F.OUT + .75 - F.DEEP, 2]]) for (const u of [-3.6, 3.6]) trees.push({ x: x + Math.sin(a) * r + Math.cos(a) * u, z: z + Math.cos(a) * r - Math.sin(a) * u, y: .2, s: span(.62, .85), r: rnd() * 6, pair: PAIRS[(u > 0 ? 1 : 0) + k] }); // 墙脚栏楯里一排小树
   const at = trees.map((t) => [t.x, t.y ?? .5, t.z, t.r, t.s]), day = [0, 1, 2].map(dayTree);
-  put('planter', F.planter, planters, 30, 95); put('tree-trunk', treeWood, at, 32, 90, trees.map((t) => t.pair[0])); put('tree-crown', treeCrown, at, 34, 95, trees.map((t) => t.pair[1]), mat.leaf);
+  put('planter', F.planter, planters, 30, 95, null, mat.stone, 260); put('tree-trunk', treeWood, at, 32, 90, trees.map((t) => t.pair[0]), mat.stone, 260); put('tree-crown', treeCrown, at, 34, 95, trees.map((t) => t.pair[1]), mat.leaf);
   put('day-tree', (l) => day[l].wood, [[TREE.x, 0, TREE.z]], 60, 160); seedAt(51); const puffs = day[2].clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]);
   put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0][Math.floor(rnd() * 5)]), mat.leaf);
   field.add('flowers', mat.flower, [[blossom(), 62 * near]], flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), flowers.map((f) => f[3]));
@@ -102,7 +102,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const a of TURN) { const p = (u, y, r) => { const q = spin(u, r, a); return [q[0], y, q[2]]; }; for (const e of [-3, 0, 3]) falls.push([[p(e - 1.6, 22, CITY.inner - 1), p(e + 1.6, 22, CITY.inner - 1), p(e * 1.3 + 2.4, .1, CITY.inner - 13), p(e * 1.3 - 2.4, .1, CITY.inner - 13)], 1]); }
   root.add(veils(falls, tex, clock));
 
-  root.add(stairs.group); // 三道宝阶
+  root.add(stairs.group); const steps = new T.Box3(new T.Vector3(STAIRS.x0 - 2, CLOUD_Y - 2, STAIRS.lanes[0].z - 6), new T.Vector3(STAIRS.x1 + 16, 3, STAIRS.lanes[2].z + 6)); // 三道宝阶
   const clouds = scenery(field, mat.stone, ROOFS); seedAt(64); // 远景在活动范围外
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);
@@ -125,7 +125,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   scene.onBeforeRender = (r, s, camera) => {
     if (!camera.isPerspectiveCamera) return;
     if (camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); }
-    field.update(camera); stairs.group.visible = camera.position.x > 120 || camera.position.y > 24;
+    field.update(camera); stairs.group.visible = (camera.position.x > 120 || camera.position.y > 24) && field.sees(steps);
   };
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
 
