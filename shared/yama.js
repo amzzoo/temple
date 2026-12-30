@@ -63,6 +63,7 @@ export function buildYama() {
   POSTS.forEach(([x, z], i) => { blocks[`post${i}`] = ring(x, z, s.post, s.post, 6); });
   return {
     map: YAMA_ID,
+    fly: true, // 可以飞（#713）
     walk: [...east, ...west.slice(1, -1)],
     spawn: { x: 0, z: 56, r: 1.5 },
     // 走到最南边的云边就回忉利天（edge：没有牌子，走进这条带子就换）

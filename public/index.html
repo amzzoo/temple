@@ -148,6 +148,7 @@ body.off #bar button{opacity:.45;cursor:default}
 #bar .cd{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:conic-gradient(rgba(8,7,6,.6) calc(var(--p,0) * 1turn),transparent 0)}
 #bar .key{position:absolute;top:4px;right:7px;font-size:10px;font-weight:400;letter-spacing:0;color:var(--ink3);line-height:1}
 #bar button.wait{color:var(--ink3)}
+#bar button[aria-pressed="true"]{color:var(--ink);background:rgba(255,255,255,.1)}
 #hint{position:fixed;left:0;right:0;bottom:calc(84px + var(--safe-b));text-align:center;font-size:12px;color:var(--ink3);letter-spacing:.1em;pointer-events:none;transition:opacity 2s}
 #door{position:fixed;left:0;right:0;bottom:calc(108px + var(--safe-b));text-align:center;font-size:13px;color:var(--ink2);letter-spacing:.08em;pointer-events:none;opacity:0;transition:opacity .6s}
 #door.on{opacity:1}
@@ -422,6 +423,7 @@ body.vision #banner{top:calc(111px + var(--safe-t));bottom:auto}}
   <button data-act="worship"><svg viewBox="0 0 24 24"><path d="M12 3c-1.6 2.6-3 6-3 10v6"/><path d="M12 3c1.6 2.6 3 6 3 10v6"/><path d="M6.5 19.5h11"/></svg><span data-i18n="a_worship"></span><i class="cd"></i></button>
   <button data-act="lamp"><svg viewBox="0 0 24 24"><path d="M12 3.5c2.2 3 2.2 5.4 0 7.5c-2.2-2.1-2.2-4.5 0-7.5z"/><path d="M5.5 13.5h13l-2.2 4.5H7.7z"/><path d="M10 18v2.5h4V18"/></svg><span data-i18n="a_lamp"></span><i class="cd"></i></button>
   <button data-act="sit"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2.2"/><path d="M12 8.5v5"/><path d="M5.5 18c2-3.4 4.2-4.6 6.5-4.6s4.5 1.2 6.5 4.6"/><path d="M4.5 19.5h15"/></svg><span data-i18n="a_sit"></span><i class="cd"></i></button>
+  <button data-act="fly" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M3 14c4.5.4 7-1.2 9-5c2 3.8 4.5 5.4 9 5"/><path d="M12 9v6.5"/><path d="M6 19.5c2-1.3 4-1.3 6 0s4 1.3 6 0"/></svg><span data-i18n="a_fly"></span><i class="cd"></i></button>
 </nav>
 <div id="hint" data-i18n="hint"></div>
 <div id="door" role="status" aria-live="polite"></div>

@@ -5,7 +5,7 @@ import { dailyLife } from './daily.js';
 import { STOPS, elevation } from '../shared/land.js';
 import { daylight, populate, trailHit } from './landscape.js';
 import { FIGURE_PARTS, GROUND_PARTS, FIRST, forgetLand, loadParts, wanted } from './land-parts.js';
-import { pilgrims, offerings } from './pilgrims.js';
+import { TOP, eyeFloor, eyeLevel, npcFigures, offerings, pilgrims } from './pilgrims.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
@@ -16,7 +16,7 @@ export function createMountain(cv, opts) {
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
 
-  const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35, height: 2.12 };
+  const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35 };
   const renderer = opts.renderer, life=new AbortController();
   const on=(el,type,fn,opt)=>el.addEventListener(type,fn,{...opt,signal:life.signal});
   const oldShadow=renderer.shadowMap.autoUpdate;
@@ -26,12 +26,14 @@ export function createMountain(cv, opts) {
   const viewer = scripture(cv,renderer,on);
   const light = daylight(scene, camera, renderer, lowPower);
   const ritual = offerings(scene,S);
-  let world, people, daily, parts; // parts：人物的构件
+  let world, daily, parts; // parts：NPC 的构件
+  const heightAt = (x, z) => elevation(x, z) + (x < -14 && x > -34 || x < -54 && x > -70 ? .09 : 0); // 阶道的踏面比坡线高一点
+  const people = pilgrims(scene, S, { heightAt, selected: opts.selected, lowPower, seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
   const faces=faceDetail(lowPower?8:18);
   let seen=[];
   function lod(tms){
     if (!daily)return;
-    const list=[...people.figures.values(),...daily.cast.map(n=>n.f)].filter(f=>f.group.visible);
+    const list=daily.cast.map(n=>n.f).filter(f=>f.group.visible);
     if (list.length!==seen.length||seen.some((f,i)=>f!==list[i])){
       seen=list;faces.clear();
       for (const f of list) {
@@ -54,7 +56,7 @@ export function createMountain(cv, opts) {
     });
   }
   function dispose(){
-    life.abort(); viewer.dispose(release); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
+    life.abort(); viewer.dispose(release); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
     renderer.shadowMap.autoUpdate=oldShadow;
     renderer.renderLists.dispose();
   }
@@ -106,18 +108,17 @@ export function createMountain(cv, opts) {
   async function first() {
     await null; // 建画面时快照里的人还没放进 S.people（app.js）：等这一段跑完，第一批才照自己在的地方（重连时不一定在山门）
     const me = S.people.get(S.me);
-    if (me) { focus.set(me.dx, CAM.height + elevation(me.dx, me.dz), me.dz); placeCamera(); }
+    if (me) { focus.set(me.dx, eyeLevel(cam.dist) + elevation(me.dx, me.dz), me.dz); placeCamera(); }
     const names = lacking(...FIRST);
     const all = async (list) => new Map(await Promise.all(list.map(async (n) => { const part = await fetchPart(n); busy.delete(n); return [n, part]; })));
     base = Promise.all([all(GROUND_PARTS), all(FIGURE_PARTS)]).then(([ground, figures]) => {
       if (life.signal.aborted) return;
       parts = figures;
       world = populate(scene, ground, light);
-      people = pilgrims(scene, parts, S, opts.selected);
-      daily = dailyLife(people.create, world);
+      daily = dailyLife(npcFigures(scene, parts), world);
       renderer.shadowMap.needsUpdate = true;
     });
-    await Promise.all([base, ...names.map(place)]);
+    await Promise.all([base, people.ready, ...names.map(place)]);
     scene.updateMatrixWorld(true);
     opened = true;
   }
@@ -130,11 +131,11 @@ export function createMountain(cv, opts) {
 
   // ---------- 视角 ----------
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
-  const focus = new THREE.Vector3(WORLD.spawn.x, CAM.height, WORLD.spawn.z);
+  const focus = new THREE.Vector3(WORLD.spawn.x, eyeLevel(CAM.dist), WORLD.spawn.z);
   const previousEye=new THREE.Vector3(), previousTarget=new THREE.Vector3();
   function placeCamera() {
     const c = orbit(focus, cam.yaw, cam.pitch, cam.dist);
-    camera.position.set(c.x, Math.max(c.y,elevation(c.x,c.z)+1.4), c.z);
+    camera.position.set(c.x, Math.max(c.y,elevation(c.x,c.z)+eyeFloor(cam.dist)), c.z);
     camera.lookAt(focus);
     camera.updateMatrixWorld();
     if (world && (moved || previousEye.distanceToSquared(camera.position)>.00005 ||
@@ -182,7 +183,7 @@ export function createMountain(cv, opts) {
     ray.setFromCamera(ndc,camera);
   }
   function hit(x,y) {
-    if (viewer.active || !world || !people) return null;
+    if (viewer.active || !world) return null;
     aim(x,y);
     const object=ray.intersectObjects(world.objects.filter(o=>o.visible),false)[0];
     let distance=object?.distance ?? Infinity;
@@ -206,7 +207,7 @@ export function createMountain(cv, opts) {
     return result;
   }
   function tapAt(x,y) {
-    if (!people || (S.status!=='live' && S.status!=='demo')) return;
+    if (!world || (S.status!=='live' && S.status!=='demo')) return;
     const h=hit(x,y);
     opts.onPick(h);
     if (h) return;
@@ -224,7 +225,7 @@ export function createMountain(cv, opts) {
     const yaw=key==='summit' ? stop.yaw*Math.min(1,W/H) : stop.yaw;
     Object.assign(cam,{yaw,pitch:stop.dist ? .065 : CAM.pitch,dist:stop.dist || CAM.dist});
     faceYaw=cameraFacing(cam.yaw);
-    focus.set(stop.x,CAM.height+Math.max(0,cam.dist-CAM.dist)*.29+elevation(stop.x,stop.z),stop.z);
+    focus.set(stop.x,eyeLevel(cam.dist)+elevation(stop.x,stop.z),stop.z);
     markerT=-1000;
     placeCamera(); opened = true; pump(); // 直达：先载这一站
   }
@@ -242,14 +243,14 @@ export function createMountain(cv, opts) {
       const speed=Math.hypot(focus.x-c.x,focus.z-c.z)>9 ? 1 : .28;
       focus.x+=(c.x-focus.x)*speed;
       focus.z+=(c.z-focus.z)*speed;
-      focus.y+=(CAM.height+Math.max(0,cam.dist-CAM.dist)*.29+elevation(c.x,c.z)-(p.sitting?.6:0)-focus.y)*speed;
+      focus.y+=(eyeLevel(cam.dist)+elevation(c.x,c.z)-(p.sitting?TOP.stand-TOP.sit:0)-focus.y)*speed;
     }
-    people?.update(tms,faceYaw);
     daily?.update(tms,opts.hour(),focus,opts.showNPC());
     ritual.update(tms);
     marker.material.opacity=.83*Math.max(0,1-(tms-markerT)/900);
     placeCamera();
     light.tick(focus,opts.hour(),tms);
+    if (world) people.update(tms,faceYaw,camera,H);
     if (tms-planned>250) { planned=tms; pump(); }
   }
   let last = 0;
@@ -271,7 +272,7 @@ export function createMountain(cv, opts) {
   // 人物在画面上的位置（选人的小框用）；在镜头后面就放到画面外
   const v3 = new THREE.Vector3();
   function seat(p) {
-    const c = posAt(p, Date.now()); v3.set(c.x, elevation(c.x,c.z)+(p.sitting?1.25:1.84), c.z).project(camera);
+    const c = posAt(p, Date.now()); v3.set(c.x, elevation(c.x,c.z)+(p.sitting?TOP.sit:TOP.stand)+.2, c.z).project(camera);
     if (v3.z > 1) return { x: -999, y: -999, r: 16 };
     return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H, r: 16 };
   }
@@ -280,8 +281,8 @@ export function createMountain(cv, opts) {
     FX, viewer, three:true, ready, on, renderer, dispose, camYaw:()=>cam.yaw, monks:()=>[], monkBow(){}, visit, hit, seat, follow(value) { following=value; },
     invalidate() {}, ring: ritual.ring, flare() {}, arc() {},
     get width() { return W; },
-    debug: { cam, tapAt, loading: () => busy.size + (opened ? lacking().length : 1), me() {
-      const me=people?.figures.get(S.me)?.group;
+    debug: { cam, tapAt, visitors: people.debug, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }), loading: () => busy.size + (opened ? lacking().length : 1), me() {
+      const me=people.figures.get(S.me)?.group;
       return me ? {x:me.position.x,z:me.position.z,ry:me.rotation.y,visible:true} : {visible:false};
     } },
   };

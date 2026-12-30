@@ -16,7 +16,7 @@ import { createLecturePlayer } from './lecture.js';
 import { createScene3D, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { circuitPoints, lapRoute } from './scene3d/circuit.js';
-import { STEER_KEYS, steerDir, farthest } from './steer.js';
+import { STEER_KEYS, steerDir, farthest, flySpot, flyTarget } from './steer.js';
 import { createConn, medOnSnapshot, createEntryTiming } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { reloadedFor, markReload, clearReload } from './reload-mark.js';
@@ -29,7 +29,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt } from './shared/room.js';
+import { posAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -126,8 +126,17 @@ const sceneOpts = {
   },
   fps: () => (Med.on ? 10 : 30),
   // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
+  // 飞（#713）：p 是地面的点，或只有方向 p.dir（点到天空）；回真的要落脚的地方，画面的记号画在那里
+  flying: () => flying(),
   walkTo: (p) => {
     hidePop();
+    if (flying()) {
+      const me = S.people.get(S.me); if (!me) return null;
+      const at = p.dir ? flySpot(here(me), p.dir, 1e4) : flyTarget(here(me), p);
+      if (!at) { toast(t('blocked')); return null; }
+      walker.to(at, null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, { interruptWorship: isWorshiping(me) });
+      return at;
+    }
     // 礼拜中点地面 = 中断礼拜走过去（#246）：第一段带旗标，服务器接受了才结束；被拒绝就照样拜
     walker.to(pastEdge(p, WORLD), null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); },
       { interruptWorship: isWorshiping(S.people.get(S.me)) });
@@ -350,20 +359,28 @@ setInterval(() => {
     const a = b.dataset.act, left = cool(a);
     b.style.setProperty('--p', left ? (left / CD[a].dur).toFixed(3) : '0'); // 魔兽式的扇形遮罩：剩下的比例（ARCHITECTURE §4）
     b.classList.toggle('wait', !!left || (a === 'worship' && isWorshiping(S.people.get(S.me)))); // 还在三拜：冷却过了也不能重开（#246）
-    const near = ACTIONS[a]?.near; b.hidden = !!(near && !WORLD.objects[near]); // 这张地图没有那个物件（竹林精舍没有香炉、钟、灯台，#414）就不放那个按钮
+    const near = ACTIONS[a]?.near; b.hidden = !!(near && !WORLD.objects[near]) || (a === 'fly' && !WORLD.fly); // 这张地图没有那个物件（竹林精舍没有香炉、钟、灯台，#414）就不放那个按钮
   });
+  if (Fly.on && !WORLD.fly) setFly(false); // 到了不能飞的地方
 }, 200);
 const SLOW = { incense: 'slow_incense', bell: 'slow_bell', worship: 'slow_worship', lamp: 'slow_lamp' };
 const REASON = {
   cooldown: (a) => SLOW[a] || 'slow_wait', worship: () => 'slow_worship', room: () => 'slow_bell', target: () => 'gone', pair: () => 'pair_bow',
   mine: (a) => 'mine_' + a, full: (a) => 'full_' + a, far: () => 'far', taken: (a) => (a === 'worship' ? 'mat_taken' : 'cushion_taken'), // 礼拜垫（#359）、蒲团（#344）有人
+  fly: () => 'fly_land', // 还在飞（#713）：落地才能做动作
   monk: () => 'monk_busy', // 他在打坐、经行、走路，现在不回应（temple-front#146）
   changed: () => 'garden_changed', growing: () => 'garden_growing', dry: () => 'garden_dry', empty: (a) => (a === 'brick' ? 'brick_empty' : 'water_empty'), clean: () => 'sweep_clean', // 菜园（#366）、挑水（#369）、落叶（#368）
 };
 
 // ---------- 动作：发出请求，等服务器确认 ----------
 // 上香、敲钟、点灯：先走到物件旁边（服务器检查距离），到了再请求
-const walker = createWalker({ send: (m) => send(m), me: () => S.people.get(S.me) });
+// 飞（#713）：按钮、快捷键、斜杠命令切换。选了飞，点哪里、按方向键都是飞过去；在空中再按一次就落在前面不远处，之后用走的
+const Fly = { on: false };
+const inAir = (p = S.people.get(S.me)) => !!p && airborne(p, Date.now());
+const flyMode = () => Fly.on && WORLD.fly === true;
+const flying = () => flyMode() || inAir();
+function setFly(on) { Fly.on = on; $('#bar [data-act="fly"]').setAttribute('aria-pressed', String(on)); }
+const walker = createWalker({ send: (m) => send(m), me: () => S.people.get(S.me), flying: flyMode });
 function walkThen(key, a) {
   if (!canAct()) return toast(t('offline_act'));
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
@@ -371,6 +388,7 @@ function walkThen(key, a) {
 }
 function doAct(a, extra = {}) {
   if (!canAct()) return toast(t('offline_act'));
+  if (inAir()) return toast(t('fly_land'));
   if (a === 'worship' && isWorshiping(S.people.get(S.me))) return toast(t('slow_worship')); // 还在三拜（#246）
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
   if (ACTIONS[a]?.cooldown) setCool(a, cdOf(a));
@@ -434,7 +452,7 @@ function goTap(key) {
 }
 // 走到尽头自动换图（#673，public/edge.js）：没有牌子、不跳提示；换过去照样等服务器的快照
 const edge = createEdge({
-  find: () => { const p = canAct() && S.people.get(S.me), k = p ? edgeAt(posAt(p, Date.now())) : null; return k ? WORLD.objects[k].to : null; },
+  find: () => { const p = canAct() && S.people.get(S.me), k = p && !inAir(p) ? edgeAt(posAt(p, Date.now())) : null; return k ? WORLD.objects[k].to : null; },
   send: (map) => send({ t: 'go', map }),
 });
 setInterval(edge.tick, 150);
@@ -464,7 +482,13 @@ const Act = {
   bell: () => walkThen('bell', 'bell'),
   worship: () => doAct('worship'),
   lamp: () => { if (!canAct()) return toast(t('offline_act')); if (cool('lamp')) return toast(t('slow_lamp')); openOv('#ovLamp'); setTimeout(() => $('#wish').focus(), 50); },
-  sit: () => { if (!canAct()) return toast(t('offline_act')); if (!Med.on) openOv('#ovSit'); }, // 观礼、排队、断线时不开始新的静坐（#212）
+  sit: () => { if (!canAct()) return toast(t('offline_act')); if (inAir()) return toast(t('fly_land')); if (!Med.on) openOv('#ovSit'); }, // 观礼、排队、断线时不开始新的静坐（#212）
+  fly: () => {
+    if (!canAct()) return toast(t('offline_act'));
+    if (!WORLD.fly) return toast(t('fly_no'));
+    setFly(!Fly.on); toast(t(Fly.on ? 'fly_on' : 'fly_off'));
+    if (!Fly.on && inAir()) walker.stop();
+  },
   gassho: () => doAct('gassho'),
   muyu: () => doAct('muyu'),
   bow: () => (Sel.p ? bowTo(Sel.p.id) : toast(t('pick_first'))),
@@ -565,6 +589,7 @@ function bowTo(id, tries = 0) {
   const q = S.people.get(id) ?? monkAt(id);
   if (!q || q.leaving) return toast(t('gone'));
   if (q.monk && !q.free) return toast(t('monk_busy')); // 打坐、经行的僧人不回礼：先说，不叫人走过去（走到了会再问一次）
+  if (inAir(q)) return toast(t('far')); // 他还在天上（#713）
   if (cool('bow')) return toast(t('slow_wait'));
   if (distTo(q) <= cfgOf('bow.reach', ACTIONS.bow.reach)) return doAct('bow', { to: id });
   if (q.away) return toast(t('away_target')); // 暂离（可能已断线）：不追过去，免得走到了才被拒绝
@@ -627,7 +652,7 @@ function onMoveMode(click) {
 const steerTurn = () => { const d = cfgOf('steer.turnDeg', 10); return d >= 180 ? Infinity : 2 * Math.sin((Math.max(0, d) * Math.PI) / 360); }; // 两个单位向量的距离：转 d 度 = 2·sin(d/2)
 function sendStop(now) {
   const me = S.people.get(S.me);
-  if (!me || !moving(me)) { Steer.stopping = false; return; }
+  if (!me || !moving(me) || walker.tag() === 'land') { Steer.stopping = false; return; } // land：在空中放开了键，正在落下来（#713）
   if (now - Steer.last < steerMs() || now < Steer.retryAt) return;
   Steer.last = now; walker.stop();
 }
@@ -636,11 +661,13 @@ function steer(force) {
   if (!me || !canAct()) return;
   const dir = clickOnly() ? null : steerDir(Steer.held, scene.camYaw()), now = performance.now(); // 只能点地面走：当成放开
   if (!dir) { if (Steer.dir) { Steer.dir = null; Steer.stopping = true; } if (Steer.stopping) sendStop(now); return; } // 放开了：停在原地
+  if (!Fly.on && inAir(me)) return walker.stop(); // 选了用走的，人还在空中：先落地
   const from = here(me);
   const turned = !Steer.dir || Math.hypot(dir.x - Steer.dir.x, dir.z - Steer.dir.z) > steerTurn(); // 转了 steer.turnDeg（默认 10）度以上
-  const nearEnd = Math.hypot(me.dx - from.x, me.dz - from.z) < 1.5;                      // 快走到这一段的尽头
+  const nearEnd = Math.hypot(me.dx - from.x, me.dz - from.z) < (Fly.on ? 32 : 1.5); // 飞的时候在开始下降以前就接上下一段
   if (!force && !turned && !nearEnd && !Steer.stopping) return;
-  const to = farthest(from, dir);
+  const to = Fly.on ? flySpot(from, dir, 70, { edges: true }) : farthest(from, dir);
+  if (Fly.on && to && !turned && !Steer.stopping && Math.hypot(to.x - me.dx, to.z - me.dz) < 1) return; // 前面最远就是现在要去的地方
   if (!to || Math.hypot(to.x - from.x, to.z - from.z) < 0.3) { // 新的方向前面就是墙：停下，不要照原来的方向继续走（#70 评审）
     Steer.dir = dir; Steer.stopping = true; sendStop(now); return;
   }
@@ -1063,7 +1090,7 @@ function handle(m) {
       if (m.a === 'state') { // 坐不下：蒲团已经有人（#344），或是留给僧人的（temple-front#146）。重连对齐时才发现被占了，也照实结束本地的静坐
         Med.pending = 0; Med.cushion = null;
         if (Med.on) endMed(false, true);
-        toast(t({ taken: 'cushion_taken', monk: 'monk_cushion' }[m.reason] || 'slow_wait'));
+        toast(t({ taken: 'cushion_taken', monk: 'monk_cushion', fly: 'fly_land' }[m.reason] || 'slow_wait'));
         break;
       }
       if (m.a === 'go') { if (edge.onNo(m)) break; toast(t({ far: 'far', cooldown: 'go_wait', worship: 'go_worship', busy: 'go_busy' }[m.reason] || 'go_target', { s: Math.max(1, Math.ceil((m.wait || 0) / 1000)) })); break; } // 传送被拒（#414）
@@ -1103,13 +1130,14 @@ function ev(m) {
       if (m.by === me) toast(t('garden_' + m.step));
       break;
     }
-    case 'join': addPerson(m.l ? { ...m.p, l: m.l } : m.p, true); restoreAct(m.p); break; // l：名单外的哪一层（#137：1 远处、2 更远，只收到位置和状态，看不到他的动作）
+    // 已经在画面上的人又来一笔 join：能飞的图，名单外两层照它补上此刻的位置（#713）；选中的人跟着换成新的资料
+    case 'join': { const had = S.people.get(m.p.id); addPerson(m.l ? { ...m.p, l: m.l } : m.p, !had || had.leaving); restoreAct(m.p); if (Sel.p && Sel.p === had) Sel.p = S.people.get(m.p.id); break; } // l：名单外的哪一层（#137：1 远处、2 更远，只收到位置和状态，看不到他的动作）
     case 'tier': { const p = S.people.get(m.id); if (p) { p.l = m.l | 0; if (p.l > 0) p.anim = null; } break; } // 看得到的人换了层（#137）；到了远处两层就收不到他的动作和中断，进行中的动作先结束（#491）
     case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
       const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
-      p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now();
+      p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now(); p.fly = m.fly === true;
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了（三拜也是：服务器接受了中断才发这个 move，#246）
       p.riseAt = undefined;
       if (m.visit) {
