@@ -28,9 +28,9 @@ kit = {'__name__': 'kit', '__file__': str(root / 'scripts/temple.py')}
 exec(compile((root / 'scripts/temple.py').read_text(encoding='utf8'), 'temple.py', 'exec'), kit)
 at, sheet, box, lathe, pole, ball, rod = (kit[k] for k in ('at', 'sheet', 'box', 'lathe', 'pole', 'ball', 'rod'))
 gold = kit['gold']
-A, B, NET = 0xA0A0A0, 0xB0B0B0, 0xC0C0C0
+A, B, NET, CORE = 0xA0A0A0, 0xB0B0B0, 0xC0C0C0, 0xB0B0B1  # CORE：乙，叶心，深一点
 GOLD, SILVER, CRYSTAL, LAPIS, RUBY, AGATE, SHELL, MANY = (0xD00000 + i for i in range(8))
-TAGS = {gold: 5, A: 10, B: 11, NET: 40, **{0xD00000 + i: 20 + i for i in range(8)}}
+TAGS = {gold: 5, A: 10, B: 11, CORE: 11, NET: 40, **{0xD00000 + i: 20 + i for i in range(8)}}
 files = {}
 
 def occlusion(points, normals, tree, reach, rays=40, lift=.02):
@@ -73,8 +73,12 @@ def model(file, name, unit=.001, reach=1.2, floor=True):
     if floor:
         k = len(vs); vs += [(-99, -.01, -99), (99, -.01, -99), (99, -.01, 99), (-99, -.01, 99)]; ts += [(k, k + 2, k + 1), (k, k + 3, k + 2)]
     tree = BVHTree.FromPolygons(vs, ts)
-    ao = np.maximum(occlusion(v, n, tree, reach), occlusion(v, -n, tree, reach))  # 面片正反不一，取露在外面的一边
-    ao = .3 + .7 * ao
+    mid, cnt = np.zeros_like(v), np.zeros(len(v))
+    for k in range(3): np.add.at(mid, tri[:, k], v[tri].mean(1)); np.add.at(cnt, tri[:, k], 1)
+    p = v * .6 + mid / np.maximum(cnt, 1)[:, None] * .4  # 往面的中间挪一点也量：大片墙的角常埋在柱脚、檐口里，只量角上整片都发黑
+    ao = np.max([occlusion(q, s * n, tree, reach) for q in (v, p) for s in (1, -1)], 0)  # 面片正反不一，取露在外面的一边
+    ao = (.12 + .88 * ao) ** .55  # 档里存 sRGB，读的时候会变回线性
+    ao *= np.array([.62 if c == CORE else 1 for c in colors])
     rgb = [[int(255 * a)] * 3 if c in TAGS else [int(((c >> s) & 255) * a) for s in (16, 8, 0)] for c, a in zip(colors, ao)]
     save(file, name, v, tri, rgb, [TAGS.get(c, 0) for c in colors], unit)
 
@@ -105,6 +109,10 @@ def kiosk(x, y, z, r, h, c, d, n=8, posts=4, trim=gold):  # 楼阁台观：四�
     box(x, y + h * .49, z, r * 2.3, h * .06, r * 2.3, trim)
     dome(x, y + h * .52, z, r * .92, h * .33, d, n)
     lathe(x, y + h * .84, z, [(0, r * .16), (h * .05, r * .2), (h * .16, .005)], trim, 5)
+
+def jewel_z(x, y, z, w):  # 朝 +z 的众宝
+    p = [(x, y + w, z), (x + w, y, z), (x, y - w, z), (x - w, y, z)]
+    for i in range(4): sheet([p[i], p[(i + 1) % 4], (x, y, z + w * .5)], (RUBY, CRYSTAL, LAPIS, SHELL)[int(abs(x) * 7) % 4])
 
 def dome(x, y, z, r, h, c, n=12):
     lathe(x, y, z, [(h * t, r * k) for t, k in [(0, .93), (.18, 1.04), (.42, 1.0), (.66, .77), (.85, .44), (1, .1)]], c, n)
@@ -152,11 +160,13 @@ with model('kit', 'net', reach=.1, floor=False):
 def fan(c, reach, droop, w, n):
     for s in (-1, 1):
         rim = [(s * w * sin(pi * k / n * .5), droop * (k / n - 1) + reach * .12, reach * (.55 + .45 * cos(pi * .5 * k / n))) for k in range(n + 1)]
-        for k in range(n): sheet([(0, 0, .1), rim[k], rim[k + 1]][::s], c)
+        rim = [(x, y + (.045 if k % 2 else -.045), z) for k, (x, y, z) in enumerate(rim)]  # 扇叶的褶
+        i = kit['points']([(0, .02, .06)], CORE); kit['points'](rim, c)
+        for k in range(n): kit['face'](i, i + 1 + k, i + 2 + k)
 
 with model('kit', 'tala', reach=1.5):  # 多罗树（起世经卷一「七重多羅行樹」）：扇叶
     lathe(0, 0, 0, [(0, .2), (.25, .12), (1.3, .085), (2.45, .075)], A, 6)
-    for lay, (cnt, y, tilt, r) in enumerate([(7, 2.42, -.35, 1.0), (6, 2.55, .28, .95), (4, 2.66, .85, .8)]):
+    for lay, (cnt, y, tilt, r) in enumerate([(7, 2.40, -.35, 1.0), (6, 2.44, .22, .95), (4, 2.46, .8, .8)]):
         for j in range(cnt):
             with at(0, y, 0, 1, tau * (j + lay * .37) / cnt):
                 k = len(kit['verts'])
@@ -231,9 +241,14 @@ def tier(y, half, h, c, trim, n):  # 一层台：墙、拱窗、檐
                 sheet([(x - w, y + h * .1, z0), (x + w, y + h * .1, z0), (x + w, y + h * .55, z1), (x, y + h * .82, z1), (x - w, y + h * .55, z1)], LAPIS)
 
 def tower(x, y, z, r, h, c, d, n=10):
-    lathe(x, y, z, [(0, r * 1.12), (h * .05, r), (h * .55, r * .93), (h * .56, r * 1.15), (h * .6, r * 1.15)], c, n)
-    dome(x, y + h * .6, z, r, h * .22, d, n)
-    lathe(x, y + h * .81, z, [(0, r * .16), (h * .03, r * .26), (h * .19, .01)], GOLD, 6)
+    # 一层层收上去的塔身，每层一道檐；不做圆筒加尖顶
+    y0, k = 0, 1
+    for i, t in enumerate((.34, .2, .15, .11)):
+        lathe(x, y + h * y0, z, [(0, r * k * 1.04), (h * t * .86, r * k * .92)], c, n)
+        lathe(x, y + h * (y0 + t * .86), z, [(0, r * k * .95), (h * t * .06, r * k * 1.2), (h * t * .14, r * k * .85)], d, n)
+        y0 += t; k *= .77
+    dome(x, y + h * y0, z, r * k * 1.1, h * .09, GOLD, n)
+    lathe(x, y + h * (y0 + .085), z, [(0, r * .1), (h * .02, r * .17), (h * .13, .01)], GOLD, 5)
 
 TOP = S['summit']['y1']
 END = S['summit']['z1']
@@ -246,16 +261,25 @@ with model('city', 'gatehouse', unit=.005, reach=6):  # 城门，门洞和山顶
             for x in (-1.6, 1.6):
                 k = s * (w + 3.2) + x
                 sheet([(k - .9, y, 3.03), (k + .9, y, 3.03), (k + .9, y + 1.7, 2.98), (k, y + 2.8, 2.96), (k - .9, y + 1.7, 2.98)], LAPIS)
-        tower(s * (w + 3.2), 11, 0, 2.4, 10, SHELL, LAPIS, 12)
-        kiosk(s * 4.2, 11.9, 0, 1.2, 4.6, GOLD, RUBY, 8)
+        for x in (-3.2, 0, 3.2):  # 壁柱
+            lathe(s * (w + 3.2) + x, 1.2, 3.0, [(0, .5), (.5, .5), (.6, .3), (8.2, .26), (8.5, .5), (9.1, .55)], SHELL, 8)
+        for y in (2.1, 6.6):
+            for x in (-1.6, 1.6):  # 窗套
+                k = s * (w + 3.2) + x
+                pts = [(-1.02, -.15), (-1.02, 1.75), (0, 3.05), (1.02, 1.75), (1.02, -.15)]
+                for (a, b), (c, d) in zip(pts, pts[1:]): rod((k + a, y + b, 3.06), (k + c, y + d, 3.03), .11, AGATE, n=4)
+        for k in range(9): jewel_z(s * (w + 3.2) + (k - 4) * .7, 5.4, 3.3, .22)
+        tower(s * (w + 3.2), 11, 0, 2.6, 12, SHELL, GOLD, 12)
+        kiosk(s * 4.2, 11.9, 0, 1.2, 4.6, SHELL, GOLD, 8)
         pts = [(w, 0), (w, 5.2), (w * .82, 7.3), (w * .45, 8.8), (0, 10.4)]
         for k in range(1, 4):  # 火焰形的门洞
             (a, b), (c, d) = pts[k], pts[k + 1]
             for z in (2.2, -2.2): sheet([(s * a, b, z), (s * c, d, z), (s * c, 11.4, z), (s * a, 11.4, z)][::-s if z > 0 else s], GOLD)
             sheet([(s * a, b, 2.2), (s * a, b, -2.2), (s * c, d, -2.2), (s * c, d, 2.2)][::s], LAPIS)
-            for z in (2.26,): sheet([(s * a, b, z), (s * c, d, z), (s * c * .99, d + .5, z), (s * a, b + .5, z)][::-s], RUBY)
+            rod((s * a, b, 2.3), (s * c, d, 2.3), .26, SHELL, n=6); rod((s * a * 1.04, b + .62, 2.25), (s * c * 1.04, d + .62, 2.25), .16, RUBY, n=5)
+            for t in (.2, .5, .8): jewel_z(s * (a + (c - a) * t) * 1.1, b + (d - b) * t + 1.15, 2.2, .24)
     box(0, 11.65, 0, 2 * w + .6, .6, 5, SHELL)
-    tower(0, 11.9, 0, 2.6, 11, GOLD, LAPIS, 14)
+    tower(0, 11.9, 0, 2.9, 14, GOLD, AGATE, 14)
 with model('city', 'wall', unit=.005, reach=5):  # 十二米一段的城墙，画面里排成一圈
     box(0, 3.4, 0, 12, 6.8, 2.2, GOLD, .97)
     for y, c in ((.4, SHELL), (6.7, AGATE)): box(0, y, 0, 12, .6, 2.6, c)
@@ -263,7 +287,7 @@ with model('city', 'wall', unit=.005, reach=5):  # 十二米一段的城墙，�
         x = -4.5 + 3 * i
         for s in (-1, 1): sheet([(x - .8, 1.6, s * 1.09), (x + .8, 1.6, s * 1.09), (x + .8, 3.9, s * 1.07), (x, 5.2, s * 1.06), (x - .8, 3.9, s * 1.07)][::s], CRYSTAL)
         bud(x, 6.95, 0, .55, GOLD, 5)
-    tower(-6, 0, 0, 1.7, 13, SHELL, LAPIS, 8)
+    tower(-6, 0, 0, 1.9, 14, SHELL, GOLD, 8)
 with model('city', 'palace', unit=.005, reach=9):  # 殊胜殿：层台七重，越高越窄
     y, half = 0, 25
     cols = [SHELL, GOLD, CRYSTAL, GOLD, SHELL, GOLD, SHELL]
@@ -274,9 +298,9 @@ with model('city', 'palace', unit=.005, reach=9):  # 殊胜殿：层台七重，
             for a in range(4):
                 b = a * pi / 2 + pi / 4
                 r = (half - 1.4) * sqrt(2)
-                tower(r * cos(b), y + h, r * sin(b), 1.5 + .1 * (6 - i), 8 + (6 - i) * .8, SHELL if i % 2 else GOLD, LAPIS if i % 2 else RUBY, 8)
+                tower(r * cos(b), y + h, r * sin(b), 1.9 + .15 * (6 - i), 9 + (6 - i) * .9, SHELL if i % 2 else GOLD, AGATE if i % 2 else GOLD, 8)
             for q in range(4):
-                with at(angle=q * pi / 2): kiosk(0, y + h, half - 1.6, 1.3, 5, GOLD, LAPIS, 8)
+                with at(angle=q * pi / 2): kiosk(0, y + h, half - 1.6, 1.3, 5, SHELL, GOLD, 8)
         y += h
         half -= 3.35
     lathe(0, y, 0, [(0, 4.4), (.6, 3.9), (4, 3.8), (4.4, 4.5), (4.9, 4.5)], SHELL, 20)
@@ -390,7 +414,7 @@ mesh.from_pydata([(a, -c, b) for a, b, c in V.tolist()], [], quad.tolist())
 obj = bpy.data.objects.new('raw', mesh)
 bpy.context.scene.collection.objects.link(obj)
 dec = obj.modifiers.new('d', 'DECIMATE')
-dec.ratio = 36000 / (len(quad) * 2)
+dec.ratio = 27000 / (len(quad) * 2)
 done = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
 done.calc_loop_triangles()
 v = np.array([(p.co.x, p.co.z, -p.co.y) for p in done.vertices])
@@ -421,7 +445,7 @@ for i, j in ok:
     p = np.array([X[i, j], Y[i, j], Z[i, j]])
     if noise(p[0], p[2], 14, 9) < .45: continue
     if all((p[0] - o[0]) ** 2 + (p[2] - o[2]) ** 2 > 2.6 ** 2 for o in flat): flat.append(p)
-    if len(flat) >= 220: break
+    if len(flat) >= 160: break
 save('mountain', 'trees', flat, np.zeros((0, 3), int), (np.repeat(rng.random((len(flat), 1)), 3, 1) * 255).astype(int), np.zeros(len(flat), int), .01)
 
 for file, parts in files.items():

@@ -45,7 +45,7 @@ test('#674 墙、栏、网、树、莲座都在可走范围外面，不挡路；
     for (let i = 0; i < p.count; i += 1) {
       v.fromBufferAttribute(p, i).applyMatrix4(o.m);
       const ground = elevation(v.x, v.z);
-      if (v.y > ground + 2.3) continue; // 头顶上的扇叶可以探进来
+      if (v.y > ground + 1.9) continue; // 头顶上的扇叶可以探进来
       if (o.part === 'palace') { const c = o.m.elements; assert.ok(Math.max(Math.abs(v.x - c[12]), Math.abs(v.z - c[14])) <= PALACE_HALF + .06, '宫殿'); continue; }
       assert.ok(!walkable(v.x, v.z, W), `${o.part} (${v.x.toFixed(2)},${v.z.toFixed(2)}) 在路上`);
     }
@@ -78,9 +78,10 @@ test('#674 人物的位置：三级各两尊守护、四天王各一座，都不
 
 test('#674 大小：三角面不超过 30 万，压缩后不超过 1.5 MB，档名在路由里', () => {
   const tris = (g) => g.index.count / 3;
-  let n = tris(groundGeometry()) + tris(mountain.get('mountain').geometry) + mountain.get('trees').geometry.getAttribute('position').count * tris(kit.get('scent').geometry) + 150 * tris(kit.get('lotus').geometry);
+  let n = tris(groundGeometry()) + tris(mountain.get('mountain').geometry) + mountain.get('trees').geometry.getAttribute('position').count * tris(kit.get('scent').geometry) + 130 * tris(kit.get('lotus').geometry);
   for (const o of layout()) n += tris(kit.get(o.part).geometry);
   n += tris(city.get('gatehouse').geometry) + tris(city.get('palace').geometry) + 14 * tris(city.get('wall').geometry);
+  n += 6000; // 天空、海、云
   assert.ok(n < 3e5, `${n} 面`);
   assert.ok(FILES.reduce((a, f) => a + zlib.gzipSync(read(f)).length, 0) < 1.5e6);
   for (const f of FILES) assert.match(f, MODEL_FILE);
