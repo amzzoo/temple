@@ -4,6 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import * as hill from './gijjhakuta-scene.js';
 import { elevation } from '../shared/gijjhakuta.js';
 import { PEEK } from './near-far.js';
+import { pacer } from './warm.js';
 
 const SIZE = 154; // 山坡的格子铺多宽（gijjhakuta-scene.js 的第一批）
 // 山坡的高度：从画好的格子读，不另外抄公式
@@ -19,7 +20,7 @@ function slope(mesh, n) {
 
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   await new Promise((r) => setTimeout(r)); signal?.throwIfAborted(); // 先让过场画一格
-  const place = hill.buildScene({ scene, lowPower }), { root } = place, peek = { value: new T.Vector4() };
+  const place = await pacer(signal).run(hill.building({ scene, lowPower })), { root } = place, peek = { value: new T.Vector4() };
   for (const m of root.children) {
     const mat = m.material, base = mat.onBeforeCompile; if (mat.isShaderMaterial || m.name === 'ridge-and-valley') continue; // 天和山坡不打洞
     mat.onBeforeCompile = (s) => {

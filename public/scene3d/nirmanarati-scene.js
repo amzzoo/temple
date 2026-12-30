@@ -16,17 +16,17 @@ const LEAVES = [0xfbf4ea, 0xf3dcd4, 0xf7ecd2, 0xe6eef0, 0xf6e4dc]; // 白花为�
 const PETALS = [0xffffff, 0xf8e4de, 0xfaf1da, 0xe4edf0, 0xfffaf5];
 const HEIGHT = 1.6; // 树的大小：约 26 米，天人两倍高
 
-export async function buildScene({ scene, renderer, lowPower: low, signal }) {
+export async function buildScene({ scene, renderer, lowPower: low, signal, first }) {
   signal?.throwIfAborted(); seedAt(11);
-  const fin = createFinish({ renderer, lowPower: low, bevel: .09 }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, shower = { value: new T.Vector4(0, 0, 9, 0) }, root = new T.Group(); root.name = 'nirmanarati';
+  const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, shower = { value: new T.Vector4(0, 0, 9, 0) }, root = new T.Group(); root.name = 'nirmanarati';
   const steps = { value: Array.from({ length: STEPS }, () => new T.Vector4(0, 0, -99, 0)) };
-  const mat = materials({ peek, clock, steps, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog, before: scene.onBeforeRender };
-  scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [-.46, .55, .70], cast: .22, soft: .6 } }; scene.add(root); // ground：访客脚下的影子（#701）
+  await fin.rest(); const mat = materials({ peek, clock, steps, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog, before: scene.onBeforeRender };
+  await fin.rest(); scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [-.46, .55, .70], cast: .22, soft: .6 } }; scene.add(root); // ground：访客脚下的影子（#701）
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
   const soft = new T.DirectionalLight(0xffeed6, 1.7); soft.position.set(-.46, .55, .70); root.add(new T.HemisphereLight(0xf2f7ff, 0xe6cdbd, 2.0), soft); // 只照访客
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0, turn = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); m.rotation.y = turn; root.add(m); return m; };
-  const smooth = (g, ground = null, o = {}) => fin.polish(g, { ground, refine: 0, shade: .6, voxels: 2.5e5, ...o });
+  const smooth = (g, ground = null, o = {}) => fin.smooth(g, { ground, refine: 0, shade: .6, voxels: 2.5e5, ...o });
   const place = (m, i, x, y, z, turn = 0, size = 1, hex) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, tone.setHex(hex)); };
   const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length); m.name = name; list.forEach((v, i) => place(m, i, ...v)); m.computeBoundingSphere(); root.add(m); return m; };
   // 倒影：同样的位置、同样的排法，翻到地底下画（nirmanarati-light.js 的 FLIP）。先画地上的，再画倒影，再画天，最后盖上宝地
@@ -41,23 +41,23 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   // ---------- 天、宝地 ----------
   root.add(dome(mat.make));
   const feet = [...HALL_POSTS.map(([x, z]) => [x, z, 2, 1.8, .7]), ...VAULT_POSTS.map(([x, z]) => [x, z, 1.4, 1.4, .7]), ...TREES.map(([x, z]) => [x, z, 1, 2.2, .6]), [HALL.x, HALL.z, HALL.lotus, 1.6, .6]];
-  mat.ground.uniforms.foot.value = footMap(feet); const land = new T.CircleGeometry(1700, 64); land.rotateX(-Math.PI / 2); add('ground', land, mat.ground).renderOrder = 4;
+  mat.ground.uniforms.foot.value = footMap(feet); const land = new T.CircleGeometry(1700, 64); land.rotateX(-Math.PI / 2); add('ground', land, mat.ground).renderOrder = 4; first?.({ update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
 
   // ---------- 几座宫殿 ----------
   // 圆殿、拱堂立在地上；方塔、重阁浮在空中，底映在宝地里
   const big = async (name, make, x, y, z, turn, r) => {
-    const near = add(name, smooth(make(fin, low, false), y ? null : 0, { shade: .28 }), mat.gem, x, 0, z, turn), plain = low ? null : make(rough, true, false);
+    await fin.rest(); const body = make(fin, low, false); await fin.rest(); const near = add(name, await smooth(body, y ? null : 0, { shade: .28 }), mat.gem, x, 0, z, turn); await fin.rest(); const plain = low ? null : make(rough, true, false);
     if (!low) pair(near, add(name + '-far', plain, mat.plain, x, 0, z, turn), x, z, r);
     under(near, mat.under, low ? make(rough, true, true) : plain).name = name + '-under'; await breathe(); signal?.throwIfAborted();
   };
   await big('hall', F.hall, HALL.x, 0, HALL.z, 0, 92); await big('vault', F.vault, VAULT.x, 0, VAULT.z, -VAULT.turn, 80); await big('tower', F.tower, TOWER.x, 1, TOWER.z, Math.PI / 10, 88);
-  const cloud = add('cloud', smooth(F.cloudPalace(rough, true), null, { shade: .28 }), mat.gem, CLOUD.x, CLOUD.y, CLOUD.z), mist = F.cloudPalace(rough, false); under(cloud, mat.under, mist);
+  const cloud = add('cloud', await smooth(F.cloudPalace(rough, true), null, { shade: .28 }), mat.gem, CLOUD.x, CLOUD.y, CLOUD.z), mist = F.cloudPalace(rough, false); await fin.rest(); under(cloud, mat.under, mist);
   // 正中的大莲：人走近就开
   const lotus = many('great-lotus', F.greatLotus(low ? rough : fin, low), mat.lotus, [[HALL.x, 0, HALL.z]]); lotus.geometry.setAttribute('grow', new T.InstancedBufferAttribute(new Float32Array([1]), 1)); const lotusUnder = under(lotus, mat.lotusUnder);
 
   // ---------- 宝树 ----------
   const grove = TREES.map(([x, z], i) => { const s = HEIGHT * (.92 + .16 * rnd()); return [x, -.3, z, rnd() * TAU, [s, s * 1.02, s], LEAVES[(i * 3) % 5]]; }), crown = tree(low ? 48 : 112, low ? 5 : 7, 9), thin = tree(low ? 26 : 56, 4, 9);
-  const trees = many('trees', crown, mat.leaf, grove); trees.renderOrder = 1; under(trees, mat.leafUnder, thin);
+  const trees = many('trees', crown, mat.leaf, grove); trees.renderOrder = 1; await fin.rest(); under(trees, mat.leafUnder, thin);
 
   // ---------- 远处浮在空中的宫殿（走不到、飞不到）：一座一座慢慢现出来、又慢慢化去 ----------
   seedAt(97); const far = Array.from({ length: low ? 5 : 8 }, (_, i) => { const a = i * 2.39996 + 2.6, r = FAR_FROM + 60 + 380 * ((i * .618) % 1), s = span(1.1, 2.1); return [Math.cos(a) * r, span(70, 130) + r * .06, Math.sin(a) * r, rnd() * TAU, s]; });

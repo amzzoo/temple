@@ -791,7 +791,7 @@ export function buildTemple(scene,options=null,surfaces=null,progressive=false) 
     groveLeaves:()=>({puffs:grovePuffs.bamboo.length,trees:grovePuffs.trees.length,cards:groveCards.reduce((n,m)=>n+m.count,0),textured:groveCards.length>0,fallback:!!groveFallback}),
     dispose(){
       cushions?.dispose();
-      setFoliage(null);
+      if(leafCards){scene.remove(leafCards);leafCards.geometry.dispose();leafCards.material.dispose();leafCards.dispose();leafCards=null;} // 不叫 setFoliage(null)：那会先把整片纯色叶团建出来再丢掉，离开时停半秒多（#758）
       for(const m of groveCards){scene.remove(m);m.geometry.dispose();m.material.dispose();m.dispose();}
       if(groveFallback){scene.remove(groveFallback);groveFallback.geometry.dispose();groveFallback.material.dispose();}
       if(leafFallback){scene.remove(leafFallback);leafFallback.geometry.dispose();leafFallback.material.dispose();}

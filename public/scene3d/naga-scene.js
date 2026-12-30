@@ -23,12 +23,12 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const kit = new Map(), low = lowPower;
   const [trim, vista] = await Promise.all([loadTrim(low, signal), picture(`/textures/naga-vista${low ? '-half' : ''}.webp`, signal), ...PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); })]);
   signal?.throwIfAborted();
-  const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.polish(g, { ground: 0, refine: 0, glow: ['mat', 2], ...o }); P.useFinish(fin);
+  const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.smooth(g, { ground: 0, refine: 0, glow: ['mat', 2], ...o }); P.useFinish(fin);
   // 光：[x, z, 半径, r, g, b]。灯和窗画进一张图（naga-water.js 的 pools）；中间大殿的光另外算
   const pool = (list, r, c) => list.map((p) => [p.x, p.z, r, ...c]), lights = [
     ...pool(LAMPS, 9, [1.25, 1.05, .72]), ...pool(COLUMNS, 13, [.8, .68, .46]), ...pool(SIDES, 27, [1.5, .86, .36]), ...pool(PALACES, 17, [1.15, .62, .24]), ...pool(TOWERS, 15, [1, .56, .22]), ...pool([{ x: GATE.x, z: GATE.z }, { x: -GATE.x, z: GATE.z }], 19, [1.3, .74, .3]),
     [CORAL.x, CORAL.z, 34, .95, .30, .22], [CORAL.x, CORAL.z, 13, .8, .45, .3], [PEARLS.x, PEARLS.z, 36, .40, .46, .42], [PEARLS.x, PEARLS.z, 13, .55, .50, .36], [KIOSK.x, KIOSK.z, 24, 1.2, .72, .32], [0, PLAZA.z, 27, .55, .5, .38], [0, -240, 22, .5, .36, .2], ...GROVES.map((p) => [p.x, p.z, 12, .12, .42, .26])];
-  const tex = { ...textures(), trim, pool: pools(lights, buildNaga().blocks) }, mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .42 : .9; root.name = 'naga'; scene.add(root);
+  await fin.rest(); const made = await fin.rest.run(textures()); await fin.rest(); const tex = { ...made, trim, pool: pools(lights, buildNaga().blocks) }; await fin.rest(); const mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .42 : .9; root.name = 'naga'; scene.add(root);
   const look = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = new T.Fog(0x0b4a63, 6, 140);
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
   // 场景的灯只照访客：景自己在着色器里算
@@ -45,17 +45,17 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   await fin.rest();
   // ---- 地 ----
-  root.add(dome(U)); add('land', terrain(lowPower), mat.ground);
+  root.add(dome(U)); await fin.rest(); add('land', terrain(lowPower), mat.ground);
   const floor = new Relief().ink('shell'), flat = (x0, x1, z0, z1, y) => floor.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]); // 铺地：一张
   flat(-CITY.half - 1, CITY.half + 1, CITY.z1 - 1, CITY.z0 + .02, FLOOR); flat(-13.4, 13.4, STAIRS.z0, 66.2, 0); for (const d of DECKS) flat(d.x - d.hw, d.x + d.hw, d.z - d.hd, d.z + d.hd, FLOOR + d.high); add('floor', floor.done(), mat.ground);
 
   await fin.rest();
   // ---- 宝阶、栏楯 ----
-  one('stairs', fine(stairs(low), { ground: null, shade: .5 }));
+  await fin.rest(); one('stairs', await fine(stairs(low), { ground: null, shade: .5 }));
   const steep = [], level = [], PANEL = 3.2, run = (x0, z0, x1, z1, y) => { // 平的一道栏楯：从 0 端到 1 端，头尾各一根望柱
     const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / PANEL)), ry = Math.atan2(x0 - x1, z0 - z1); for (let i = 0; i < n; i++) level.push([x0 + (x1 - x0) * i / n, y, z0 + (z1 - z0) * i / n, ry, 1, 1, L / n / PANEL]); };
   for (const [a, b] of FLIGHTS) { const n = 20, w = (a - b) / n; for (let i = 0; i < n; i++) { const z = a - i * w, y = elevation(0, z) + .02; for (const s of [-1, 1]) { steep.push([s * 7.75, y, z, 0, 1, 1, w / PANEL]); if ((a !== STAIRS.z0 || i) && (b !== STAIRS.z1 || i < n - 1)) steep.push([s * 2.95, y, z, 0, 1, 1, w / PANEL]); } } }
-  many('stair-rail', fine(rail(PANEL, PANEL * -REST.y / (STAIRS.z0 - REST.z0), 'scroll', 'lapis', low), { ground: null, shade: .5 }), steep); // 两段的斜度差一点（22/64、26/64）：第二段照比例拉高
+  await fin.rest(); many('stair-rail', await fine(rail(PANEL, PANEL * -REST.y / (STAIRS.z0 - REST.z0), 'scroll', 'lapis', low), { ground: null, shade: .5 }), steep); // 两段的斜度差一点（22/64、26/64）：第二段照比例拉高
   for (const s of [-1, 1]) {
     const h = REST.half + .4; run(s * h, REST.z0, s * h, REST.z1, REST.y); for (const z of [REST.z0 + .3, REST.z1 - .3]) run(s * 7.9, z, s * h, z, REST.y);
     run(s * 13.4, 65, s * 13.4, 50.3, 0); run(s * 8.2, STAIRS.z0 + .2, s * 13.4, STAIRS.z0 + .2, 0); run(s * 7.75, CITY.z0 + .15, s * 11, CITY.z0 + .15, FLOOR);
@@ -64,44 +64,44 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     const st = d.steps.find((q) => q[0] === side), y = FLOOR + d.high, ew = side === 'e' || side === 'w', len = ew ? d.hd : d.hw, at = { s: (t) => [d.x + t, d.z + d.hd], n: (t) => [d.x + t, d.z - d.hd], e: (t) => [d.x + d.hw, d.z + t], w: (t) => [d.x - d.hw, d.z + t] }[side];
     if (!st) { run(...at(-len), ...at(len), y); continue; } for (const s of [-1, 1]) run(...at(s * (st[1] + .3)), ...at(s * len), y);
   }
-  many('rail', fine(rail(PANEL, 0, 'wave', 'lapis', low), { shade: .5 }), level); steep.concat(level).forEach((r, i) => { if (!(i % (low ? 2 : 1))) shine(r[0], r[1] + 1.31, r[2], 1, .26); });
-  const posts = [-7.75, -2.95, 2.95, 7.75].flatMap((x) => [[x, 0, STAIRS.z0 - .35]]).concat((low ? [] : [-1, 1]).flatMap((s) => [REST.z0 + .1, REST.z1 - .1].map((z) => [s * 7.75, REST.y, z]))); many('stair-post', fine(P.stairPost()), posts); for (const p of posts) shine(p[0], p[1] + 4.42, p[2], 2.6, .5);
+  await fin.rest(); many('rail', await fine(rail(PANEL, 0, 'wave', 'lapis', low), { shade: .5 }), level); steep.concat(level).forEach((r, i) => { if (!(i % (low ? 2 : 1))) shine(r[0], r[1] + 1.31, r[2], 1, .26); });
+  const posts = [-7.75, -2.95, 2.95, 7.75].flatMap((x) => [[x, 0, STAIRS.z0 - .35]]).concat((low ? [] : [-1, 1]).flatMap((s) => [REST.z0 + .1, REST.z1 - .1].map((z) => [s * 7.75, REST.y, z]))); await fin.rest(); many('stair-post', await fine(P.stairPost()), posts); for (const p of posts) shine(p[0], p[1] + 4.42, p[2], 2.6, .5);
 
   await fin.rest();
   // ---- 大殿 ----
-  const dais = new Relief(); deck(dais, DECKS[0], 0, 0); one('dais', fine(dais.done(), { shade: .55 }), 0, FLOOR, DECKS[0].z);
-  one('hall', fine(hall(low), { shade: .6, refine: low ? 0 : .3, shortest: 2.6, ground: HALL.low }), 0, FLOOR, HALL.z); await fin.rest();
+  const dais = new Relief(); deck(dais, DECKS[0], 0, 0); await fin.rest(); one('dais', await fine(dais.done(), { shade: .55 }), 0, FLOOR, DECKS[0].z);
+  await fin.rest(); one('hall', await fine(hall(low), { shade: .6, refine: low ? 0 : .3, shortest: 2.6, ground: HALL.low }), 0, FLOOR, HALL.z); await fin.rest();
   const coils = PILLARS.filter((p) => p.dragon), at = (p) => [p.x, HY, p.z];
-  many('pillar', fine(pillar({ low })), plainPillars(false).map(at)); many('pillar-tall', fine(pillar({ H: NAVE.y - HALL.high, r: .92, low })), plainPillars(true).map(at));
-  many('dragon-pillar', fine(pillar({ H: 9 / 1.7, r: .54, coil: true, low })), coils.map((p) => [p.x, HY, p.z, p.x > 0 ? PI / 2 : PI / 2, 1.7])); await fin.rest();
-  one('throne', fine(P.throne()), THRONE.x, HY, THRONE.z, 0, 1.7); // 师子座、天缯、宝盖：照原来的依据放大 1.7 倍
-  many('silks', kit.get('silkLayers'), [0, 1, 2].map((i) => [0, HY + (1.98 + i * .19) * 1.7, THRONE.z + .25, 0, (1.2 - i * .1) * 1.7, 1.7, (1.75 - i * .14) * 1.7]));
-  one('throne-canopy', P.dress(coarse(kit.get('silkCanopy'), low ? .12 : .075)), 0, HY + 9, THRONE.z + .3, 0, 1.5); await fin.rest();
-  for (const high of [false, true]) many(high ? 'seats-high' : 'seats-low', fine(P.seatRow(high, low)), ROWS.filter((r) => r.high === high).map((r) => [r.x, HY, r.z, r.x > 0 ? PI : 0]));
-  many('meal', P.dress(coarse(kit.get('meal'), low ? .16 : .1)), ROWS.flatMap((r) => [-2, -1, 0, 1, 2].map((i) => [r.x - Math.sign(r.x) * .98, HY + (r.high ? .62 : .26), r.z + i * 2.3, PI / 2, .95])));
-  const hung = [[-6.4, 8], [6.4, 8], [-6.4, -2], [6.4, -2]].map(([x, z]) => [x, FLOOR + NAVE.y, HALL.z + z]); many('chandelier', fine(chandelier(), { ground: null }), hung); for (const p of hung) shine(p[0], p[1] - 6.65, p[2], 8, .5, white);
+  await fin.rest(); many('pillar', await fine(pillar({ low })), plainPillars(false).map(at)); await fin.rest(); many('pillar-tall', await fine(pillar({ H: NAVE.y - HALL.high, r: .92, low })), plainPillars(true).map(at));
+  await fin.rest(); many('dragon-pillar', await fine(pillar({ H: 9 / 1.7, r: .54, coil: true, low })), coils.map((p) => [p.x, HY, p.z, p.x > 0 ? PI / 2 : PI / 2, 1.7])); await fin.rest();
+  await fin.rest(); one('throne', await fine(P.throne()), THRONE.x, HY, THRONE.z, 0, 1.7); // 师子座、天缯、宝盖：照原来的依据放大 1.7 倍
+  await fin.rest(); many('silks', kit.get('silkLayers'), [0, 1, 2].map((i) => [0, HY + (1.98 + i * .19) * 1.7, THRONE.z + .25, 0, (1.2 - i * .1) * 1.7, 1.7, (1.75 - i * .14) * 1.7]));
+  await fin.rest(); one('throne-canopy', P.dress(coarse(kit.get('silkCanopy'), low ? .12 : .075)), 0, HY + 9, THRONE.z + .3, 0, 1.5); await fin.rest();
+  for (const high of [false, true]) many(high ? 'seats-high' : 'seats-low', await fine(P.seatRow(high, low)), ROWS.filter((r) => r.high === high).map((r) => [r.x, HY, r.z, r.x > 0 ? PI : 0]));
+  await fin.rest(); many('meal', P.dress(coarse(kit.get('meal'), low ? .16 : .1)), ROWS.flatMap((r) => [-2, -1, 0, 1, 2].map((i) => [r.x - Math.sign(r.x) * .98, HY + (r.high ? .62 : .26), r.z + i * 2.3, PI / 2, .95])));
+  const hung = [[-6.4, 8], [6.4, 8], [-6.4, -2], [6.4, -2]].map(([x, z]) => [x, FLOOR + NAVE.y, HALL.z + z]); await fin.rest(); many('chandelier', await fine(chandelier(), { ground: null }), hung); for (const p of hung) shine(p[0], p[1] - 6.65, p[2], 8, .5, white);
   shine(0, FLOOR + 36.3, HALL.z, 13, .6); shine(0, FLOOR + 9, HALL.z - 14, 60, .5, amber); shine(0, FLOOR + 7, FRONT - 3, 62, .30, amber); shine(0, HY + 7, THRONE.z - 2.4, 13, .4);
 
   await fin.rest();
   // ---- 城 ----
   const segs = [], q = CITY.half + 1.1; for (const s of [-1, 1]) { for (let i = 0; i < 22; i++) segs.push([s * q, FLOOR, CITY.z0 - 5 - i * 10, -s * PI / 2]); for (let i = 0; i < 8; i++) segs.push([s * (26.4 + i * 9.98), FLOOR, CITY.z0 + 1.1, PI]); } for (let i = 0; i < 20; i++) segs.push([(i - 9.5) * 10.05, FLOOR, CITY.z1 - 1.1, 0, 1.005, 1, 1]);
-  many('city-wall', fine(C.wall(low), { shade: .5 }), segs); await fin.rest();
-  many('wall-tower', fine(C.wallTower(low), { shade: .5 }), TOWERS.map((p) => [p.x, FLOOR, p.z])); for (const p of TOWERS) { shine(p.x, FLOOR + 16.7, p.z, 5, .5); shine(p.x, FLOOR + 8.6, p.z, 13, .25, amber); }
-  many('gate-tower', fine(C.gateTower(low), { shade: .55 }), [-1, 1].map((s) => [s * GATE.x, FLOOR, GATE.z])); for (const s of [-1, 1]) { shine(s * GATE.x, FLOOR + 23.9, GATE.z, 8, .55); shine(s * GATE.x, FLOOR + 7, GATE.z, 24, .22, amber); shine(s * GATE.x, FLOOR + 13.6, GATE.z, 16, .22, amber); }
-  one('pearl-chain', C.pearlChain(), 0, FLOOR, GATE.z); await fin.rest();
-  many('palace', fine(C.palace(low), { shade: .55 }), PALACES.map((p) => [p.x, FLOOR, p.z, p.ry]), PALACES.map((_, i) => [0xffffff, 0xf4e4ff, 0xdffcf4, 0xfff0d8][(i >> 1) % 4])); for (const p of PALACES) { shine(p.x, FLOOR + 4, p.z, 24, .2, amber); shine(p.x, FLOOR + 15.8, p.z, 5, .4); }
-  await fin.rest(); many('side-hall', fine(C.sideHall(low), { shade: .55 }), SIDES.map((p) => [p.x, FLOOR, p.z, p.side > 0 ? 0 : PI])); many('treasure', fine(C.treasure(low)), SIDES.map((p) => [p.x, FLOOR + DECKS[2].high, p.z]), [0xffffff, 0x9fe4ea]); for (const p of SIDES) { shine(p.x, FLOOR + 4.9, p.z, 15, .5, p.side > 0 ? white : [.6, .95, 1]); shine(p.x, FLOOR + 4, p.z, 34, .2, amber); }
-  const COL = 15 / 1.75; many('dragon-column', fine(pillar({ H: COL, r: .56, coil: true, pearl: true, low })), COLUMNS.map((p) => [p.x, FLOOR, p.z, p.x > 0 ? PI : 0, 1.75])); for (const p of COLUMNS) shine(p.x, FLOOR + 13.9, p.z, 9, .6, white);
-  many('banner', kit.get('banner'), BANNERS.map((p) => [p.x, FLOOR, p.z, 0, 1.6])); many('pearl-lamp', fine(P.lamp(low ? 7 : 12)), LAMPS.map((p) => [p.x, FLOOR + (Math.abs(p.x) > 47 && Math.abs(p.x) < 53 ? 0 : 0), p.z, 0, 1.3])); for (const p of LAMPS) shine(p.x, FLOOR + 4, p.z, 6, .5, white);
-  one('kiosk', fine(C.kiosk(low), { shade: .55 }), KIOSK.x, FLOOR, KIOSK.z); shine(KIOSK.x, FLOOR + 16.5, KIOSK.z, 7, .5); shine(KIOSK.x, FLOOR + 4, KIOSK.z, 24, .25, amber); await fin.rest();
+  await fin.rest(); many('city-wall', await fine(C.wall(low), { shade: .5 }), segs); await fin.rest();
+  await fin.rest(); many('wall-tower', await fine(C.wallTower(low), { shade: .5 }), TOWERS.map((p) => [p.x, FLOOR, p.z])); for (const p of TOWERS) { shine(p.x, FLOOR + 16.7, p.z, 5, .5); shine(p.x, FLOOR + 8.6, p.z, 13, .25, amber); }
+  await fin.rest(); many('gate-tower', await fine(C.gateTower(low), { shade: .55 }), [-1, 1].map((s) => [s * GATE.x, FLOOR, GATE.z])); for (const s of [-1, 1]) { shine(s * GATE.x, FLOOR + 23.9, GATE.z, 8, .55); shine(s * GATE.x, FLOOR + 7, GATE.z, 24, .22, amber); shine(s * GATE.x, FLOOR + 13.6, GATE.z, 16, .22, amber); }
+  await fin.rest(); one('pearl-chain', C.pearlChain(), 0, FLOOR, GATE.z); await fin.rest();
+  await fin.rest(); many('palace', await fine(C.palace(low), { shade: .55 }), PALACES.map((p) => [p.x, FLOOR, p.z, p.ry]), PALACES.map((_, i) => [0xffffff, 0xf4e4ff, 0xdffcf4, 0xfff0d8][(i >> 1) % 4])); for (const p of PALACES) { shine(p.x, FLOOR + 4, p.z, 24, .2, amber); shine(p.x, FLOOR + 15.8, p.z, 5, .4); }
+  await fin.rest(); await fin.rest(); many('side-hall', await fine(C.sideHall(low), { shade: .55 }), SIDES.map((p) => [p.x, FLOOR, p.z, p.side > 0 ? 0 : PI])); await fin.rest(); many('treasure', await fine(C.treasure(low)), SIDES.map((p) => [p.x, FLOOR + DECKS[2].high, p.z]), [0xffffff, 0x9fe4ea]); for (const p of SIDES) { shine(p.x, FLOOR + 4.9, p.z, 15, .5, p.side > 0 ? white : [.6, .95, 1]); shine(p.x, FLOOR + 4, p.z, 34, .2, amber); }
+  const COL = 15 / 1.75; await fin.rest(); many('dragon-column', await fine(pillar({ H: COL, r: .56, coil: true, pearl: true, low })), COLUMNS.map((p) => [p.x, FLOOR, p.z, p.x > 0 ? PI : 0, 1.75])); for (const p of COLUMNS) shine(p.x, FLOOR + 13.9, p.z, 9, .6, white);
+  await fin.rest(); many('banner', kit.get('banner'), BANNERS.map((p) => [p.x, FLOOR, p.z, 0, 1.6])); await fin.rest(); many('pearl-lamp', await fine(P.lamp(low ? 7 : 12)), LAMPS.map((p) => [p.x, FLOOR + (Math.abs(p.x) > 47 && Math.abs(p.x) < 53 ? 0 : 0), p.z, 0, 1.3])); for (const p of LAMPS) shine(p.x, FLOOR + 4, p.z, 6, .5, white);
+  await fin.rest(); one('kiosk', await fine(C.kiosk(low), { shade: .55 }), KIOSK.x, FLOOR, KIOSK.z); shine(KIOSK.x, FLOOR + 16.5, KIOSK.z, 7, .5); shine(KIOSK.x, FLOOR + 4, KIOSK.z, 24, .25, amber); await fin.rest();
   // 明珠庭的柱廊
   const bay = 2 * PEARLS.out * Math.sin(PI / PEARLS.n), ringAt = (i) => (i + .5) / PEARLS.n * PI * 2, arc = []; for (let i = 0; i < PEARLS.n; i++) { const a = ringAt(i), b = ringAt(i + 1), x = PEARLS.x + Math.cos(a) * PEARLS.out, z = PEARLS.z + Math.sin(a) * PEARLS.out; arc.push([x, FLOOR, z, -Math.atan2(PEARLS.z + Math.sin(b) * PEARLS.out - z, PEARLS.x + Math.cos(b) * PEARLS.out - x), 1]); shine(x, FLOOR + 9.15, z, 4, .45, white); }
-  if (Math.abs(bay - 2 * PEARLS.out * Math.sin(PI / PEARLS.n)) > 1e-6) throw new Error('arcade'); many('arcade', fine(C.arcade(low), { shade: .55 }), arc); await fin.rest();
+  if (Math.abs(bay - 2 * PEARLS.out * Math.sin(PI / PEARLS.n)) > 1e-6) throw new Error('arcade'); await fin.rest(); many('arcade', await fine(C.arcade(low), { shade: .55 }), arc); await fin.rest();
 
   // ---- 珊瑚、宝珠、礁石、海草 ----
   reseed(29); const corals = [...P.corals(), P.coralGreat()], sets = corals.map(() => [[], []]), HUE = [0xd8322c, 0xe8564a, 0xf2a08c, 0xf4e6d8, 0xc23a5a, 0xe89a3c, 0x7a5cb8, 0x3f9fa8];
   const plant = (k, x, y, z, s, hue = HUE[Math.floor(rnd() * HUE.length)], tall = span(.9, 1.15)) => { sets[k][0].push([x, y, z, rnd() * 6.3, s, s * tall, s]); sets[k][1].push(hue); };
-  one('coral-bed', C.bed(CORAL.r, 'aqua'), CORAL.x, FLOOR, CORAL.z); one('pearl-bed', C.bed(PEARLS.r, 'coral'), PEARLS.x, FLOOR, PEARLS.z);
+  await fin.rest(); one('coral-bed', C.bed(CORAL.r, 'aqua'), CORAL.x, FLOOR, CORAL.z); one('pearl-bed', C.bed(PEARLS.r, 'coral'), PEARLS.x, FLOOR, PEARLS.z);
   const beds = [0, 1, 2, 3].map((i) => (i + .5) * PI / 2).map((a) => [CORAL.x + Math.cos(a) * CORAL.out, CORAL.z + Math.sin(a) * CORAL.out]); many('small-bed', C.bed(CORAL.small, 'coral'), [...beds.map(([x, z]) => [x, FLOOR, z]), ...GROVES.map((p) => [p.x, FLOOR, p.z, 0, p.r / CORAL.small, 1, p.r / CORAL.small])]);
   plant(4, CORAL.x, FLOOR + .5, CORAL.z, 6.2, 0xe03a2c); for (let i = 0; i < (low ? 8 : 13); i++) { const a = i / (low ? 8 : 13) * PI * 2 + .3, r = i % 2 ? 4.9 : 3.6; plant([0, 1, 2, 0, 3][i % 5], CORAL.x + Math.cos(a) * r, FLOOR + .5, CORAL.z + Math.sin(a) * r, span(1.7, 2.9), [0xf4e6d8, 0xe8564a, 0xe89a3c, 0xf2a08c, 0x3f9fa8, 0xc23a5a][i % 6]); }
   beds.forEach(([x, z], b) => { plant(b % 2 ? 1 : 3, x, FLOOR + .5, z, b % 2 ? 4.2 : 3.4, [0xe89a3c, 0xf4e6d8, 0x7a5cb8, 0xe8564a][b]); for (let i = 0; i < (low ? 3 : 6); i++) { const a = i / (low ? 3 : 6) * PI * 2 + b; plant(i % 3, x + Math.cos(a) * 2.1, FLOOR + .5, z + Math.sin(a) * 2.1, span(1, 1.8)); } });
@@ -119,23 +119,23 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const s of [-1, 1]) for (let i = 0; i < 34 * lots; i++) { weeds.push([s * span(104, 118), FLOOR - .3, span(-300, -92), rnd() * 6.3, 1.6, span(1.4, 2.8)]); green.push(0x2f7a6a); } // 城墙外
   for (let i = 0; i < (low ? 6 : 10); i++) { const s = i % 2 ? 1 : -1, z = [22, -34, -58, 4, -46][i >> 1], x = s * 12.4; shells.push([x, land(x, z) + .1, z, -s * 1.2, span(1, 1.7)]); }
   corals.forEach((g, k) => many(['coral-bush', 'coral-fan', 'coral-tube', 'coral-tall', 'coral-great'][k], k === 1 ? sways(g) : g, ...sets[k])); many('clam', P.clam(), shells); for (const s of shells) shine(s[0], s[1] + .42 * s[4], s[2], 2.6 * s[4], .45, white);
-  many('rock', P.rock(), rocks, rocks.map((_, i) => [0x2e4048, 0x3c3a44, 0x2a4a48, 0x46383c][i % 4])); many('kelp', sways(P.kelp()), weeds, green);
+  await fin.rest(); many('rock', P.rock(), rocks, rocks.map((_, i) => [0x2e4048, 0x3c3a44, 0x2a4a48, 0x46383c][i % 4])); many('kelp', sways(P.kelp()), weeds, green);
   // 沙地上一片片矮海草：阶的两边看得最近
   reseed(47); const lawn = [], hue = []; for (let i = 0; i < 3400 && lawn.length < (lowPower ? 70 : 190); i++) { const x = (i % 2 ? 1 : -1) * span(9.6, 22), z = span(-82, 40); if (!free(x, z) || fbm(x * .22 + 5, z * .22 + 9) < .52) continue; lawn.push([x, land(x, z) - .04, z, rnd() * 6.3, span(1.1, 1.9), span(1, 2)]); hue.push([0x6fae6a, 0x4f9a78, 0x8fae58, 0x5aa39a][i % 4]); }
-  many('sea-grass', sways(P.seagrass()), lawn, hue);
+  await fin.rest(); many('sea-grass', sways(P.seagrass()), lawn, hue);
 
   await fin.rest();
   // ---- 海边 ----
   reseed(3); const t = P.tree(); one('tree', t.wood, TREE.x, 0, TREE.z); const blooms = t.tips.filter((_, i) => i % (low ? 3 : 2) === 0);
-  many('blossom', P.tuft(), blooms.map((p) => [TREE.x + p.x, p.y + .1, TREE.z + p.z, rnd() * 6.3, span(.85, 1.35)]), blooms.map(() => [0xf7c6c4, 0xfbe6da, 0xf2a6ac, 0xffe2b8][Math.floor(rnd() * 4)]));
+  await fin.rest(); many('blossom', P.tuft(), blooms.map((p) => [TREE.x + p.x, p.y + .1, TREE.z + p.z, rnd() * 6.3, span(.85, 1.35)]), blooms.map(() => [0xf7c6c4, 0xfbe6da, 0xf2a6ac, 0xffe2b8][Math.floor(rnd() * 4)]));
   const strand = []; for (let i = 0; i < (low ? 14 : 24); i++) { const x = (i % 2 ? 1 : -1) * span(16, 46), z = span(52, 78), k = span(.4, 1.5); strand.push([x, land(x, z) - k * .2, z, rnd() * 6.3, k * 1.3, k * .8, k]); }
-  many('shore-rock', P.rock(), strand, strand.map((_, i) => [0x6a6258, 0x7a7064, 0x5a5a58][i % 3]));
+  await fin.rest(); many('shore-rock', P.rock(), strand, strand.map((_, i) => [0x6a6258, 0x7a7064, 0x5a5a58][i % 3]));
 
   await fin.rest();
   // ---- 城外的诸海宫 ----
-  const away = farPalaces(U, vista, renderer, low); root.add(away);
+  const away = await farPalaces(U, vista, renderer, low, signal); root.add(away);
   // ---- 水 ----
-  const sea = surface(U, land, lowPower), line = waterline(U); root.add(sea, line); reseed(71);
+  await fin.rest(); const sea = surface(U, land, lowPower), line = waterline(U); root.add(sea, line); reseed(71);
   let now = 0, last = null, side = 0, burst = -1e9; const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   sea.onBeforeRender = (_r, _s, camera) => { // 镜头过了水面：从那一刻起水花散掉；离水面远、水花散完就不画这一片
     const h = camera.matrixWorld.elements[13] - SEA, to = h > 0 ? 1 : -1; if (side && to !== side) { burst = now; U.wash.value.y = to < 0 ? -1 : 1; } side = to;

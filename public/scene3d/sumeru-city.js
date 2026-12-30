@@ -41,8 +41,9 @@ export async function cityGeometry(level, pause = () => {}) {
   const m = new Mould(0); // 城里的金地、中间一条白玉的路
   m.as([K.diaper, 6, 0], () => m.quad([-72, TOP - .08, -512], [72, TOP - .08, -512], [72, TOP - .08, -664], [-72, TOP - .08, -664], C.gold)); m.quad([-4.6, TOP - .04, -512], [4.6, TOP - .04, -512], [4.6, TOP - .04, -590], [-4.6, TOP - .04, -590], C.shell);
   list.push([m.done(0), 0, 0, 0, 0]);
-  const total = list.reduce((n, [g]) => n + g.attributes.position.count, 0), out = { position: new Float32Array(total * 3), normal: new Int8Array(total * 3), color: new Uint8Array(total * 3), pat: new Float32Array(total * 2), mark: new Float32Array(total * 3) }; let o = 0;
+  const total = list.reduce((n, [g]) => n + g.attributes.position.count, 0), out = { position: new Float32Array(total * 3), normal: new Int8Array(total * 3), color: new Uint8Array(total * 3), pat: new Float32Array(total * 2), mark: new Float32Array(total * 3) }; let o = 0, since = performance.now();
   for (const [g, x, y, z, ry, tint] of list) {
+    if (performance.now() - since > 12) { await pause(); since = performance.now(); }
     const { position: p, normal: n, color: c, pat, mark } = g.attributes, u = Math.cos(ry), w = Math.sin(ry), dye = rgb(tint ?? 0xffffff);
     for (let i = 0; i < p.count; i++, o++) {
       const px = p.getX(i), pz = p.getZ(i), nx = n.getX(i), nz = n.getZ(i), k = mark.getX(i), own = k > DYE - .5;

@@ -98,14 +98,14 @@ async function picture(url, signal) {
 // atlas、clouds、horizon 是网址（没有就不画那一样）；layout(b, low) 摆楼台；puffs 是云 [x, y, z, 宽, 0–3 哪一种, 冷暖 0–1]
 // 近处用同一种做法：形体是真的，颜色和灯光烘在图里（例如门洞）。走普通的深度，访客会被它挡住
 export async function createBaked({ name, geometry, atlas, breath = { value: 1 }, renderer, signal, load = picture }) {
-  const map = squeeze(renderer, await load(atlas, signal)), o = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms: { map: { value: map }, breath }, vertexColors: true, alphaToCoverage: true,
+  const map = await squeeze(renderer, await load(atlas, signal), signal), o = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms: { map: { value: map }, breath }, vertexColors: true, alphaToCoverage: true,
     vertexShader: 'varying vec2 u; varying vec3 k; void main(){ u=uv; k=color.rgb; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec2 u; varying vec3 k; uniform sampler2D map; uniform float breath; void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; float lit=smoothstep(.52,.66,t.g)*smoothstep(.88,.98,t.r)*(1.-smoothstep(.42,.6,t.b)); vec3 c=t.rgb*mix(k,vec3(1.),lit); c+=vec3(1.,.6,.25)*smoothstep(.75,1.,t.r)*smoothstep(.1,.4,t.r-t.b)*(breath-1.)*.8; gl_FragColor=vec4(c,a); ${END}}` })); o.name = name; o.userData.map = map; return o;
 }
 
 export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout, puffs = [], sky = DEFAULT_SKY, aura = [0, .2, -1], air = {}, low = false, renderer, signal, load = picture }) {
   const group = new T.Group(); group.name = 'backdrop'; const b = new Builder(kit, size); layout(b, low); const geometry = b.geometry(), tex = await Promise.all([atlas, puffs.length && clouds, horizon].map((u) => (u ? load(u, signal) : null)));
-  signal?.throwIfAborted(); tex[0] = squeeze(renderer, tex[0]); // 最大的一张在显卡里压；云和天边是柔的渐层，压了会有格子，照原样
+  signal?.throwIfAborted(); tex[0] = await squeeze(renderer, tex[0], signal); // 最大的一张在显卡里压；云和天边是柔的渐层，压了会有格子，照原样
   const clock = { value: 0 }, shared = { clock, breath: { value: 1 }, aura: { value: new T.Vector3(...aura).normalize() }, air: { value: new T.Vector4(1 / (air.reach ?? 2600), air.mist ?? .9, air.base ?? -10, air.height ?? 34) } };
   const add = (name, g, m, order) => { const o = new T.Mesh(g, m); o.name = name; o.renderOrder = order; o.frustumCulled = false; group.add(o); return o; };
   const soft = { transparent: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, depthWrite: false }; // 留在不透明的那一批里画，才能排在近处的东西前面

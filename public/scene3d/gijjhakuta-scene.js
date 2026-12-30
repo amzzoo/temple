@@ -17,7 +17,8 @@ export const views={
   valley:[-12.3,42.65,-44.4,-132,4,26,39],
 };
 
-export function buildScene({scene,lowPower=false}){
+// 一口气要几百毫秒：做成一段一段的，每 yield 一次由 gijjhakuta-place.js 决定要不要让出主线程（warm.js 的 pacer）
+export function* building({scene,lowPower=false}){
   let seed=730;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const range=(a,b)=>mix(a,b,rand());
@@ -85,6 +86,7 @@ export function buildScene({scene,lowPower=false}){
   // 山坡与远山。西南留山口。
   const n=lowPower?78:110, grid=[];
   for(let i=0;i<=n;i++){
+    if(i%8===0)yield;
     const row=[];
     for(let j=0;j<=n;j++){
       const x=154*(j/n-.5),z=154*(i/n-.5);
@@ -93,12 +95,14 @@ export function buildScene({scene,lowPower=false}){
     grid.push(row);
   }
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    if(i%8===0)yield;
     const a=grid[i][j],b=grid[i+1][j],c=grid[i+1][j+1],d=grid[i][j+1];
     quad(a,b,c,d,abs(b[1]-a[1])>1.8?0x80664d:0x98804d,.88+.12*sin(i*.49+j*.38));
   }
   quad([-330,-9,-330],[330,-9,-330],[330,-9,330],[-330,-9,330],0xab995e);
   quad([-205,-1,-21],[-82,-1,-21],[-82,-1,79],[-205,-1,79],0x8c8445);
   for(let i=0;i<4;i++){
+    if(i%8===0)yield;
     const point=(j,k)=>{
       const a=j*TAU/192,r=96+57*i+22*k+10*sin(6*a+i);
       const h=26+i*10+11*sin(5*a+3*i)+4*cos(13*a-i)+2*cos(41*a);
@@ -117,23 +121,26 @@ export function buildScene({scene,lowPower=false}){
     for(const [p,q]of [[a,b],[b,c],[c,e],[e,a]])tri(top(p),top(q),ridge,0xa86139,p===e?1.25:.83);
   }
   for(let i=0;i<210;i++){
+    if(i%8===0)yield;
     const x=range(-145,-70),z=range(84,131),w=range(1.2,3),d=range(1,3),h=range(2,6);
     if(abs(x+109)>5&&abs(z-107)>3.8)house(x,z,w,d,-9,h);
   }
   house(-109,107,4.3,5,-9,7);
   house(-109,107,2.6,3,-2,2);
   for(let j=0;j<17;j++)for(let k=0;k<14;k++){
+    if(j%8===0)yield;
     const x=-199+j*7,z=-20+k*7,y=-.93;
     quad([x,y,z],[x+6.8,y,z],[x+6.8,y,z+6.6],[x,y,z+6.6],[0xad9743,0x9a9737,0xae9a5a,0xb38a3f][(j*7+k*k+3*j*k)%4]);
   }
   for(let j=0;j<2;j++){house(-108,81+j*53,43,1,-9,5);house(-150+j*84,107,1,27,-9,5)}
   for(let j=0;j<=8;j++)house(-150+10.5*j,81,2,2,-9,8);
   for(let j=0;j<10;j++)house(-149+9*j,135,2,2,-9,7);
-  batch('ridge-and-valley');
+  yield;batch('ridge-and-valley');
 
   // 石阶与踏面外沿，边缘留倒角。每段沿路线横切成相同高度的条石。
   const stone=[0xb58356,0xcc9c65,0xc48f5a,0xb69070,0xc6986d];
   for(let i=0;i<steps.length;i++){
+    if(i%8===0)yield;
     const n=steps[i]||Math.ceil((path[i][0]-path[i+1][0])/1.6);
     for(let j=0;j<n;j++){
       const t=j/n,u=(j+1)/n,y=mix(path[i][2],path[i+1][2],(j+.5)/n);
@@ -176,12 +183,14 @@ export function buildScene({scene,lowPower=false}){
   const rocks=[0xa97853,0xa08369,0x895943,0xb38b63,0x956e56];
   const pick=()=>rocks[Math.floor(rand()*rocks.length)];
   for(let j=0;j<(lowPower?570:840);j++){
+    if(j%8===0)yield;
     const x=range(-65,65),z=range(-64,64),d=station(x,z).d;
     const r=min(range(.5,4.8),(d-3.8)*.61);
     if(r<.4||z<-35&&abs(x)<26||x<-15&&z<-17)continue;
     rock(x,ground(x,z),z,r,range(.5,1.7)*r,r*.83,pick(),d<10&&j%3===0);
   }
   for(let j=0;j<(lowPower?460:710);j++){
+    if(j%8===0)yield;
     const i=Math.floor(rand()*10),s=rand()>.5?1:-1,t=rand(),[x,z]=at(i,t,s*range(1.21,1.75));
     const r=min(.71,(station(x,z).d-2.35)*.63);
     if(r>.23&&rand()<.64)rock(x,mix(path[i][2],path[i+1][2],t)-range(.38,.72),z,r,range(.29,.81),r*.84,pick(),1,range(-.56,.56));
@@ -189,6 +198,7 @@ export function buildScene({scene,lowPower=false}){
   // 南崖石室。上方岩片跨过整幅步道，谷侧留采光缝。
   seed=73071;
   for(let j=-3;j<=3;j++){
+    if(j%8===0)yield;
     const x=1.85*j,z=-23.465-x*8/43,y=32.35+x*.14;
     rock(x,y+1,z-5,2.55,4.65,2.08,pick(),1,.25);
     rock(x,y+4.95,z,2.3,1.39,5.62,pick(),1,.16);
@@ -196,6 +206,7 @@ export function buildScene({scene,lowPower=false}){
   }
   // 山巅长石、天然岩台与形似鹫喙的挑石，留出向西南的视线。
   for(let j=0;j<17;j++){
+    if(j%8===0)yield;
     rock(j*2-16,38,-55.9,2.2,range(2.8,4.1),1.4,pick());
     rock(j*2-16,37.6,-42.4,2.1,range(2.4,3.2),1.58,pick());
   }
@@ -214,10 +225,11 @@ export function buildScene({scene,lowPower=false}){
   rock(-16.95,41.11,-49,1.56,.63,2.15,0xd0ac7e);
   rock(-18.35,41.83,-49.4,1.87,.92,2.1,0x9d7451);
   for(let j=0;j<130;j++){
+    if(j%8===0)yield;
     const x=range(-15,11),z=-49+(j%2?1:-1)*range(5.85,7.2);
     rock(x,40.54,z,.42,range(.41,.86),.51,pick(),0);
   }
-  batch('steps-and-rock',true);
+  yield;batch('steps-and-rock',true);
 
   function branch(p,q,r,t){
     for(let j=0;j<6;j++){
@@ -243,16 +255,19 @@ export function buildScene({scene,lowPower=false}){
   }
   tree(-8,-57.7,6.9);tree(2,-58.2,5.2);
   for(let j=0;j<370;j++){
+    if(j%8===0)yield;
     const x=range(-16,12),z=-49+(j%2?1:-1)*range(5.8,7.28);
     if(x<-11&&z>-49)continue;
     for(let k=0;k<6;k++)tri([x,40.35,z,.44],[x+.12,40.51,z,.85],[x+range(-.6,.6),range(41.08,42.13),z+range(-.46,.46),1.32],j%3?0xb7923e:0x898038);
   }
   for(let j=0;j<(lowPower?380:590);j++){
+    if(j%8===0)yield;
     const x=range(-65,65),z=range(-55,65),d=station(x,z).d;
     if(d<8.9||x<-10&&z<0||z<-32&&x<12||abs(x)<10&&abs(z+23)<10)continue;
     tree(x,z,range(3.6,8.1));
   }
   for(let j=0;j<(lowPower?1900:3700);j++){
+    if(j%8===0)yield;
     const x=range(-64,64),z=range(-57,64),y=ground(x,z),d=station(x,z).d;
     if(d<3.7||z<-39&&abs(x)<24)continue;
     const c=rand()<.42?0x939145:0xd0a050;
@@ -263,17 +278,20 @@ export function buildScene({scene,lowPower=false}){
   }
   // 谷底林带衬出城墙，近景冠缘混入小簇复叶。
   for(let i=0;i<245;i++){
+    if(i%8===0)yield;
     const a=i*2.4,r=i%4===0?.77:1.12;
     rock(-136+42*r*cos(a),0,28+26*r*sin(a),range(1,3),range(1,3),2,0x526532,0);
   }
   for(let i=0;i<290;i++){
+    if(i%8===0)yield;
     const x=range(-192,-78),z=range(-20,75);
     if(abs(x+136)>39||abs(z-28)>23)rock(x,-.91,z,range(1,3),range(1,4),2,0x526531,0);
   }
-  batch('grove');
+  yield;batch('grove');
   // 每张叶簇有透空的分枝和明暗不同的叶片，共用一个程序生成的裁切图。
   const pixels=new Uint8Array(128*128*4);
   for(let j=0;j<270;j++){
+    if(j%8===0)yield;
     const a=rand()*TAU,r=Math.sqrt(rand()),x=64+52*r*cos(a),y=64+52*r*sin(a);
     const l=range(4,11),v=range(135,255);
     for(let i=-11;i<=11;i++)for(let k=-11;k<=11;k++){
@@ -284,26 +302,28 @@ export function buildScene({scene,lowPower=false}){
   const tex=new T.DataTexture(pixels,128,128);tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;
   tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
   const uv=[];
-  for(const [x,y,z,a,w,c] of sprays){
+  let turn=0;for(const [x,y,z,a,w,c] of sprays){
+    if(!(turn++&255))yield;
     const pt=(u,v)=>[x+w*(u*cos(a)-.56*v*sin(a)),y+w*.63*v,z+w*(u*sin(a)+.56*v*cos(a)),v>0?1.65:.7];
     quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),c);uv.push(0,0,1,0,1,1,1,1,0,1,0,0);
   }
-  batch('leaves');
+  yield;batch('leaves');
   const leaves=root.children.at(-1);leaves.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   leaves.material.map=tex;leaves.material.alphaTest=.44;
-  bake(root,sun,lowPower);
+  yield* bake(root,sun,lowPower);
   return {root,update(){},dispose(){tex.dispose();root.removeFromParent();scene.fog=oldFog;root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}};
 }
 
 // 静态日照。沿太阳方向把三角形投到水平面，记录最高遮挡，写回顶点色。
 // 一次性运算，释放深度数组，手机不增加每帧 shadow pass。
-function bake(root,sun,low){
+function* bake(root,sun,low){
   const size=low?512:1024,scale=size/240,dx=sun.x/sun.y,dz=sun.z/sun.y;
   const depth=new Float32Array(size*size).fill(-200);
   const meshes=root.children.filter(m=>m.geometry.attributes.color);
   for(const m of meshes){
     const p=m.geometry.attributes.position.array;
-    for(let k=0;k<p.length;k+=9){
+    yield;for(let k=0;k<p.length;k+=9){
+      if(k%9216===0)yield;
       const y=p[k+1],u=p[k+4],v=p[k+7];
       const X=(i,h)=>(p[k+i]-dx*h+90)*scale,Z=(i,h)=>(p[k+i+2]-dz*h+120)*scale;
       const x=X(0,y),z=Z(0,y),b=X(3,u),d=Z(3,u),c=X(6,v),e=Z(6,v);
@@ -318,7 +338,8 @@ function bake(root,sun,low){
   }
   for(const m of meshes){
     const p=m.geometry.attributes.position.array,c=m.geometry.attributes.color.array;
-    for(let i=0;i<p.length;i+=3){
+    yield;for(let i=0;i<p.length;i+=3){
+      if(i%24576===0)yield;
       const y=p[i+1],x=Math.round((p[i]-dx*y+90)*scale),z=Math.round((p[i+2]-dz*y+120)*scale);
       if(x<1||z<1||x>=size-1||z>=size-1)continue;
       let n=0;

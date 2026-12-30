@@ -77,7 +77,7 @@ function litSides(geometry){
   return geometry
 }
 // region：讲堂（院落少的时候可能没有）；grove：东边的林下精舍，连山门一起画；另一边连大殿、林荫树、寺外的树一起画。
-function* court(scene,region,grove,effects,world){
+function* court(scene,region,grove,effects,world,lights){
   const {x,z,nx}=region?.door??{x:0,z:0,nx:1}
   const env=new T.Group();scene.add(env)
   const depth=region?Math.max(...region.poly.map(([a])=>(x-a)*nx)):8,extra=depth-8
@@ -566,10 +566,9 @@ function* court(scene,region,grove,effects,world){
     yield
   }
   // 灯直接挂在最外层、一直算在内（远了只把亮度调成 0）：挂在会藏起来的组里，走近时灯的盏数一变，所有材质都要重新编译、画面卡一下
-  const sunwash=region?new T.PointLight(0xffd395,0,17,1.1):null
-  if(sunwash){sunwash.position.set(x-nx*depth*.40,3.35,z);scene.add(sunwash)}
-  const inner=grove?null:new T.PointLight(0xffd192,0,29,1.06)
-  if(inner){inner.position.set(0,6.3,world.regions.hall.door.z-20);scene.add(inner)}
+  const {sunwash,inner}=lights
+  if(sunwash){sunwash.position.set(x-nx*depth*.40,3.35,z)}
+  if(inner){inner.position.set(0,6.3,world.regions.hall.door.z-20)}
   const windows=region?daylight(env,depth):null,shrine=grove?null:daylight(accent,28,true)
   // look：{on 新院落开着, distance 小东西（花草、落叶、接地的影子）画到几米}。关掉只剩林荫树：它们是障碍，一定要看得见
   return (p,sky,look)=>{
@@ -610,16 +609,19 @@ function* court(scene,region,grove,effects,world){
 export function createCourtyards(scene,world,effects){
   if(!world.regions.hall||!world.objects.burner||!world.objects.bell)return null
   let root,steps,parts,mountains,dust,relief
+  // 灯一开始就挂在场景里，不跟着整组出现：灯的盏数一变，所有受光的材质都要重新编译，停一两秒（#758）
+  const lamp=(color,far,decay)=>{const o=new T.PointLight(color,0,far,decay);scene.add(o);return o}
+  const lamps=Object.fromEntries([['lecture1',false],['lecture2',true]].map(([key,grove])=>[key,{sunwash:world.regions[key]?lamp(0xffd395,17,1.1):null,inner:grove?null:lamp(0xffd192,29,1.06)}]))
   function* build(){
     mountains=foothills(root,scene.fog.color,Math.max(...world.walk.map(p=>p[1]))-EDGE_SOUTH)
     dust=pollen(root)
     yield
-    for(const [key,grove] of [['lecture1',false],['lecture2',true]])parts.push(yield* court(root,world.regions[key],grove,effects,world))
+    for(const [key,grove] of [['lecture1',false],['lecture2',true]])parts.push(yield* court(root,world.regions[key],grove,effects,world,lamps[key]))
   }
   function clear(){
     root.traverse(o=>{
       o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()
-      if(o.isInstancedMesh||o.isLight)o.dispose()
+      if(o.isInstancedMesh)o.dispose()
     })
     scene.remove(root)
   }
@@ -642,6 +644,6 @@ export function createCourtyards(scene,world,effects){
       for(const part of parts)part(p,sky,look)
     },
     debug:()=>({ready:!steps,parts:parts.length}),
-    dispose:clear,
+    dispose(){clear();for(const o of Object.values(lamps).flatMap(Object.values))if(o){scene.remove(o);o.dispose()}},
   }
 }

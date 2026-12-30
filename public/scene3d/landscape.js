@@ -67,6 +67,7 @@ function grain() {
 function surfaces(night) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: false });
   const patina = { value: grain() };
+  mat.addEventListener('dispose', () => patina.value.dispose()); // 不挂在材质的属性上，离开时一起放掉（每来一次漏一张，#758）
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { patina, night });
     shader.vertexShader = 'attribute float surface; varying float tag; varying vec2 grainUV;\n'+shader.vertexShader.replace(

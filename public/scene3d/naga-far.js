@@ -35,8 +35,8 @@ export async function picture(url, signal) {
   const r = await fetch(url, { signal }); if (!r.ok) throw new Error('Vista HTTP ' + r.status);
   const t = new T.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-export function farPalaces(U, map, renderer, low) {
-  const b = new Builder(KIT, SIZE); layout(b, low); const atlas = squeeze(renderer, map);
+export async function farPalaces(U, map, renderer, low, signal) {
+  const b = new Builder(KIT, SIZE); layout(b, low); const atlas = await squeeze(renderer, map, signal);
   const m = new T.Mesh(b.geometry(), new T.ShaderMaterial({ side: T.DoubleSide, vertexColors: true, alphaToCoverage: true, uniforms: { map: { value: atlas }, caus: U.caus, clock: U.clock },
     vertexShader: 'varying vec2 u; varying vec3 k,p; void main(){ u=uv; k=color.rgb; p=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec2 u; varying vec3 k,p; uniform sampler2D map,caus; uniform float clock; ${WATER}

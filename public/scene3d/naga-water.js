@@ -3,6 +3,7 @@
 //   水色只看「往这个方向望出去有多深」（seaTone），天幕、雾、金的反光用同一个式子，所以远处的东西正好化进背景里；
 //   阳光往下走先丢红、再丢绿（sunk），越深越蓝；殿、灯、宝珠自己发光，雾只遮一半。
 import * as T from '../vendor/three.module.min.js';
+import { atOnce } from './warm.js';
 import { PEEK } from './near-far.js';
 import { FIN_GLSL, finishTexture } from './finish.js';
 import { SEA, FLOOR, HALL, REST, STAIRS, DECKS, CITY, AVENUE, PLAZA, CORAL, PEARLS, KIOSK } from '../shared/naga.js';
@@ -16,10 +17,12 @@ const texture = (px, n, repeat) => {
   if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t;
 };
 // 波纹：很多道方向、长短不同的波叠起来，四边接得上。RG 是坡度，B 是高低；一次取贴图就有坡度，远处照 mipmap 自己变平
-export function waveTexture(n = 128) {
+export function waveTexture(n = 128) { return atOnce(waves(n)); }
+function* waves(n) {
   const slope = new Float32Array(n * n * 2), high = new Float32Array(n * n), crest = [], lean = []; let seed = 17; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, e = Math.exp(1.3 * (Math.sin(a) - 1)); crest.push(e); lean.push(1.3 * Math.cos(a) * e); } // 波峰尖、波谷平
   for (let l = 0; l < 26; l++) {
+    if (l % 6 === 5) yield;
     const k = 2 + 20 * (l / 25) ** 1.5, a = (rnd() - .5) * 2.5 + (l % 5 ? 0 : 1.6), i = Math.round(Math.cos(a) * k), j = Math.round(Math.sin(a) * k), o = Math.floor(rnd() * n), amp = 1 / Math.hypot(i, j) ** 1.15;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = (((i * x + j * y + o) % n) + n) % n, c = x + y * n, d = lean[q] * amp; high[c] += crest[q] * amp; slope[c * 2] += d * i; slope[c * 2 + 1] += d * j; }
   }
@@ -27,10 +30,11 @@ export function waveTexture(n = 128) {
   const px = new Uint8Array(n * n * 4), byte = (v) => Math.max(0, Math.min(255, Math.round(v))); for (let i = 0; i < n * n; i++) px.set([byte(127.5 + slope[i * 2] * k * 127.5), byte(127.5 + slope[i * 2 + 1] * k * 127.5), byte((high[i] - lo) / (hi - lo) * 255), 255], i * 4);
   const t = new T.DataTexture(px, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
 }
-export function textures() {
+export function* textures() { // 每 yield 一次可以让出（warm.js 的 pacer）
   let seed = 91; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const n = 256, v = new Float32Array(n * n), px = new Uint8Array(n * n), s = (t) => t * t * (3 - 2 * t);
   for (let cell = 64, amp = .5; cell >= 2; cell /= 2, amp *= .56) {
+    yield;
     const m = n / cell, grid = Float32Array.from({ length: m * m }, rnd), q = (i, j) => grid[(i % m) + (j % m) * m];
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = Math.floor(x / cell), b = Math.floor(y / cell), u = s(x / cell - a), w = s(y / cell - b); v[x + y * n] += amp * ((q(a, b) * (1 - u) + q(a + 1, b) * u) * (1 - w) + (q(a, b + 1) * (1 - u) + q(a + 1, b + 1) * u) * w); }
   }
@@ -38,12 +42,13 @@ export function textures() {
   // 焦散：几层互相推着走的波，亮线是波聚在一起的地方；四边接得上
   const c = new Uint8Array(n * n), TAU = Math.PI * 2;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!x && y % 8 === 0) yield;
     const p = x / n * TAU - 250, q = y / n * TAU - 250; let i = p, j = q, k = 1;
     for (let l = 0; l < 5; l++) { const t = 11.5 * (1 - 3.5 / (l + 1)), a = p + Math.cos(t - i) + Math.sin(t + j), b = q + Math.sin(t - j) + Math.cos(t + i); i = a; j = b; k += 1 / Math.hypot(p / (Math.sin(i + t) / .005), q / (Math.cos(j + t) / .005)); }
     c[x + y * n] = 255 * Math.min(1, Math.abs(1.17 - (k / 5) ** 1.4) ** 8);
   }
   const d = new Uint8Array(64 * 64); for (let i = 0; i < d.length; i++) d[i] = 255 * Math.max(0, 1 - Math.hypot(i % 64 - 31.5, Math.floor(i / 64) - 31.5) / 32) ** 2.4;
-  return { noise: texture(px, n, true), caustic: texture(c, n, true), dot: texture(d, 64), wave: waveTexture() };
+  yield; return { noise: texture(px, n, true), caustic: texture(c, n, true), dot: texture(d, 64), wave: yield* waves(128) };
 }
 
 // ---------- 海面：别处的海也可以用（怎么接见 docs/sutra/places/naga.md「海面怎么共用」） ----------

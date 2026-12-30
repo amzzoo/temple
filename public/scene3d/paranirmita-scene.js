@@ -3,7 +3,7 @@
 // 近处全部在程序里拼，没有要下载的模型。天人还没有做，画面里也没有人形。人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, HALL, THRONE, SEATS, SEAT_R, SHRINES, KINDS, RANKS, POSTS, POST, LAKES, LAKE_R, LANE } from '../shared/paranirmita.js';
-import { createFinish, finishTexture } from './finish.js';
+import { createFinish, finishTexture, single } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rnd, seedAt, span } from './yama-forms.js';
 import { footMap } from './tushita-nature.js';
@@ -15,7 +15,7 @@ import * as F from './paranirmita-forms.js';
 const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3();
 const SEVEN = [0xf0c060, 0xe6edf4, 0x5a78c0, 0xb9dbe2, 0xf7e6d0, 0xd05a5a, 0x7fb59a]; // 蜂的翅：七宝（经没有列是哪七样，颜色是设计）
 
-export async function buildScene({ scene, renderer, lowPower: low, signal, far: vista = true }) {
+export async function buildScene({ scene, renderer, lowPower: low, signal, far: vista = true, first }) {
   signal?.throwIfAborted(); seedAt(23);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'paranirmita';
   const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog };
@@ -46,7 +46,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   // ---------- 天、地 ----------
   root.add(dome(mat.make));
   mat.ground.uniforms.foot.value = footMap([...POSTS.map(([x, z]) => [x, z, POST.r + .4, 2, .8]), ...SHRINES.flatMap(({ x, z, a, kind, size }) => (kind === 'hall' ? [-5, 5] : [0]).map((v) => [x + Math.sin(a) * v, z + Math.cos(a) * v, 9 * size, 3, .85])), ...SEATS.map(([x, z]) => [x, z, SEAT_R, 1, .7]), [HALL.x, HALL.z, THRONE.r, 1.6, .75], ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b]) => [[27, 27, 8], [30, 24, 5], [24, 30, 5], [14, 38, 6], [38, 14, 6]].map(([x, z, r]) => [HALL.x + a * x, HALL.z + b * z, r, 3.5, .9]))]);
-  add('ground', land(low), mat.ground).renderOrder = 2;
+  add('ground', land(low), mat.ground).renderOrder = 2; first?.({ far: 760, update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
   await rest();
 
   // ---------- 摩尼宝藏殿：四面一样，朝着访客的画细的 ----------
@@ -54,7 +54,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   both('hall', (f, fine) => F.hallFace(f, !fine), quarter, 0, (x, z, i, at) => { if (Math.hypot(at.x - HALL.x, at.z - HALL.z) < 26) return true; const a = Math.atan2(at.x - HALL.x, at.z - HALL.z) - i * Math.PI / 2; return Math.cos(a) > (Math.hypot(at.x - HALL.x, at.z - HALL.z) > 120 ? .75 : .5); }); await rest();
   const crown = [[HALL.x, HALL.y, HALL.z]]; both('crown', (f, fine) => F.hallCrown(f, !fine), crown, null, 260); await rest();
   both('room', (f, fine) => F.hallRoom(f, !fine), crown, null, 78, { shade: .22 }); await rest();
-  add('throne', smooth(F.throne(fin, low), 0), mat.gem, HALL.x, HALL.y, HALL.z);
+  { const m = single(smooth(F.throne(fin, low), 0), mat.gem, .94, .12, HALL.x, HALL.y, HALL.z); m.name = 'throne'; root.add(m); }
   both('seats', (f, fine) => F.seat(f, SEAT_R, 2.3, 12, !fine), SEATS.map(([x, z]) => [x, HALL.y, z]), 0, 60); await rest();
   const tops = root.children.filter((o) => /^crown/.test(o.name));
 
@@ -93,7 +93,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   const TRAIL = low ? 2 : 4, extra = PLACES.length * TRAIL, light = glows([[0, 13, 40, 13], [40, 13, 0, 13], [0, 13, -40, 13], [-40, 13, 0, 13], [0, 16.6, 0, 6], [0, 80.5, 0, 7]].map(([x, y, z, s]) => [HALL.x + x, HALL.y + y, HALL.z + z, s]).concat(POSTS.map(([x, z]) => [x, elevation(x, z) + POST.high + .3, z, 2.6])), extra, mat.make); root.add(light);
   const spark = light.geometry.attributes.at, base = light.userData.fixed, past = PLACES.map(() => []);
   const deliver = (dt, at, now) => {
-    const live = gifts.step(dt, at), n = { lamp: 0, parasol: 0, wreath: 0 };
+    const live = gifts.step(dt, at, globalThis.innerWidth < globalThis.innerHeight), n = { lamp: 0, parasol: 0, wreath: 0 };
     gifts.items.forEach((o, i) => {
       const bob = .06 * Math.sin(now * .9 + i * 1.7), P = past[i]; if (o.size > 0) { place(sent[o.kind], n[o.kind]++, o.x, o.y + bob, o.z, o.kind === 'wreath' ? -o.turn : now * .12 + i, o.size); if (o.on && o.t < 1) { P.unshift([o.x, o.y, o.z]); P.length = Math.min(P.length, TRAIL * 5); } else if (P.length) P.pop(); } else P.length = 0;
       for (let j = 0; j < TRAIL; j++) { const p = j ? P[j * 5 - 1] : o.size > 0 ? [o.x, o.y + (o.kind === 'lamp' ? .45 : 0), o.z] : null; spark.setXYZW(base + i * TRAIL + j, ...(p || [0, -50, 0]), p ? (j ? 1.5 - j * .25 : o.kind === 'lamp' ? .8 + 2.4 * (o.going || 0) : 2.6 * (o.going || 0)) : 0); }
@@ -103,7 +103,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   await rest();
 
   // ---------- 外面还有：一重一重往上的宝殿 ----------
-  let beyond = null; if (vista) { beyond = await (await import('./paranirmita-far.js')).createFar({ low, renderer, signal }); root.add(beyond.group); }
+  let beyond = null; if (vista) { beyond = await (await import('./paranirmita-far.js')).createFar({ low, renderer, signal }); beyond.group.traverse((o) => { if (o.name === 'backdrop') o.userData.together = true; }); root.add(beyond.group); }
 
   // 镜头不穿进殿里、柱里（世界座标的框）
   const wall = (x0, y0, z0, x1, y1, z1) => ({ x0: HALL.x + x0, x1: HALL.x + x1, y0: HALL.y + y0, y1: HALL.y + y1, z0: HALL.z + z0, z1: HALL.z + z1 }), post = (x, z, r, h) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: elevation(x, z), y1: elevation(x, z) + h });
