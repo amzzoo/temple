@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './_browser-paths.js';
 import { Room, edgeAt, walkable, clearPath, findPath } from '../shared/room.js';
-import { buildMountain, STOPS, SPIT, elevation } from '../shared/land.js';
+import { buildMountain, STOPS, SPIT, HILLWAY, elevation } from '../shared/land.js';
 import { buildSumeru, elevation as sumeruHeight } from '../shared/sumeru.js';
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
 import { buildBamboo } from '../shared/bamboo.js';
@@ -49,7 +49,7 @@ test('两边的落脚点站得住、不在带子里，和带子隔 2 米以上',
 });
 
 test('原来的岸和路上没有一点会触发；只有走到伸出去的那一段尽头才会', () => {
-  for (let x = -90; x <= 155; x += 0.5) for (let z = -29; z <= 21; z += 0.5) if (walkable(x, z, M)) assert.equal(edgeAt({ x, z }, M), null, `${x},${z}`);
+  for (let x = -90; x <= 155; x += 0.5) for (let z = -29; z <= 21; z += 0.5) if (walkable(x, z, M)) assert.equal(edgeAt({ x, z }, M), Math.abs(x - HILLWAY.x) <= HILLWAY.half && z <= HILLWAY.z1 + 1.2 ? 'toSongyue' : null, `${x},${z}`); // 菩提林北边新开的小路（#763）只在最后 1.2 米换图
   for (const a of STOPS) for (const b of STOPS) if (a !== b) {
     let from = a;
     for (const to of findPath(a, b, M)) { for (let k = 0; k <= 40; k++) assert.equal(edgeAt({ x: from.x + (to.x - from.x) * k / 40, z: from.z + (to.z - from.z) * k / 40 }, M), null); from = to; }
