@@ -89,7 +89,7 @@ function fader(renderer) {
 //   come.open()                 其余的可以出现了（场景全部建好以后叫；没叫以前只编译、不露出来）
 //   每格 come.frame(() => renderer.render(scene, camera))
 //   await come.all              全部到齐
-// 没编译好的用 layers 藏着（不动别人管的 visible）。group.userData.together = true：这一组要一起出现（例如远景，最后一件会清深度）。
+// 没编译好的用 layers 藏着（不动别人管的 visible）。group.userData.together = true：这一组要一起出现（例如远景，最后一件会清深度）；散着的几件写同一个 userData.together = '名字' 也一样（一座房子的砖、木、瓦分成几件）。
 // 已经在画、贴图到了要换着色器的材质（那烂陀寺的照片贴图）：先照旧的画，用一份替身把新的编译好，再换过去。
 // 没有 KHR_parallel_shader_compile：不藏、不等，照旧第一次画的时候编译。
 const EVERY = 160, MANY = 10; // 隔多久放一批（毫秒）、一批最多几件：一次放太多，传贴图、传顶点会停一下
@@ -106,7 +106,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
     const shade = casters(renderer, scene, list, had); shades.push(...shade); compileShade(renderer, scene, camera, shade); const extra = programs(renderer, shade); if (extra.length) for (const o of list) if (o.castShadow) got.get(o).push(...extra); return got;
   };
   const compile = async (list) => { const got = []; for (let i = 0; i < list.length; i += 6) { for (const p of send(list.slice(i, i + 6)).values()) got.push(...p); await rest(); } await settled(renderer, [...new Set(got)], signal); };
-  const unit = (o) => { for (let p = o.parent; p; p = p.parent) if (p.userData.together) return p; return o; };
+  const unit = (o) => { for (let p = o.parent; p; p = p.parent) if (p.userData.together) return p; return o.userData.together ?? o; };
 
   async function work() {
     if (running) return; running = true; const waiting = new Map(), stop = performance.now() + LIMIT;

@@ -69,7 +69,10 @@ export function createTempleLights(scene, world, limit) {
       if(p)light.position.set(p.lx??p.x,p.y,p.lz??p.z);
     }
     shadowLight.castShadow=shadowOn&&glow>SHADOW_GLOW;
-    if(!shadowLight.castShadow||!(shadowLight.intensity>0)){wasBusy=false;return;}
+    if(!shadowLight.castShadow||!(shadowLight.intensity>0)){
+      if(shadowLight.castShadow&&!shadowLight.shadow.map)shadowLight.shadow.needsUpdate=true; // 身边没有灯也要先有一张影子图：没有图，受光的东西整批画不出来，夜里进门一片黑
+      wasBusy=false;return;
+    }
     const pos=shadowLight.position,moving=!!busy?.(pos.x,pos.z,shadowLight.shadow.camera.far);
     if(!shadowPos.equals(pos)||moving||wasBusy||now-shadowAt>=SHADOW_MS){
       shadowLight.shadow.needsUpdate=true;shadowPos.copy(pos);shadowAt=now;shadowRedraws++;

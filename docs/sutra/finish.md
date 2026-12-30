@@ -57,7 +57,7 @@ const env = fin.reflections({ zenith, sky, horizon, ground }); scene.environment
 
 - **占得最久的是着色器编译，不是建几何。** 第一次画的时候要等显卡程序编译完，页面整个不动。真 Chrome、手机画质、网路限到往返 270 毫秒，改之前最长一段：须弥山 23.2 秒、忉利天 5.5 秒、其他处 0.4–4.4 秒。贴图上传、canvas、回读加起来每处不到 0.1 秒。
 - **做法在 `public/scene3d/warm.js` 的 `arrivals`：先看得到、走得动，其余由近到远淡入。** `await come.first(先要的几样)` 编译好就画，能走；`come.open()` 以后每 160 毫秒最多放十件，近的先，用上一格的画面化开（材质不改，不多编译）；`await come.all` 是全部到齐。没编译好的用 layers 藏着。
-- **场景只标先后：** `buildScene` 会拿到 `first`。天、地、主路、灯、影子、雾、环境反光都定好以后叫 `first?.({ update, far })`，以后不要再动灯和这些设定（`test/first-sight.test.js` 会查）。没叫的场景（祇园、桑耶寺、宋代径山寺（jingshansong）、莫高窟、龙宫、灵鹫山）建完才照名字挑天和地。要一起出现的一组写 `group.userData.together = true`。
+- **场景只标先后：** `buildScene` 会拿到 `first`。天、地、主路、灯、影子、雾、环境反光都定好以后叫 `first?.({ update, far })`，以后不要再动灯和这些设定（`test/first-sight.test.js` 会查）。没叫的场景（祇园、桑耶寺、宋代径山寺（jingshansong）、莫高窟、龙宫、灵鹫山）建完才照名字挑天和地。要一起出现的一组写 `group.userData.together = true`。没叫 `first` 的场景可以回传 `first: /名字/`（先出哪几件）和 `together: (名字) => 组名`（一座房子按材料分成几件，要一起出来）。改完用 `scripts/shots/warm-all.mjs` 每处拍两张看，`warm-all.mjs leak` 查来回换图有没有漏放贴图。
 - `rehearsed` 管要马上画进贴图的（反光的环境、压 BC3）；`pacer` 是分段让出。写大段循环就写成 `function*`，中间 `yield`，用 `await fin.rest.run(...)` 做。浏览器没有 `KHR_parallel_shader_compile` 就照旧在第一次画时编译，会停。
 - **问「好了没有」以前先看栅栏（`received`）：** 前面送的还没收下就问，要排在后面等，机器忙时等过一秒。
 - **少编译：** `node scripts/shader-count.mjs [地图] [low|high] [--diff]` 数着色器。不同的地方：是不是实例、有没有逐件颜色，都各算一个。只有一件的用 `finish.js` 的 `single` 写成实例，就和别的宝作共用，明暗不变。须弥山最贵的是七宝那一个：`gemColor` 每写一处就整段展开一次，现在照编号先挑好再取。
@@ -65,7 +65,7 @@ const env = fin.reflections({ zenith, sky, horizon, ground }); scene.environment
 - **心跳：** 服务器 15 秒问一次，下一次还没回就断。占住主线程 33 秒没有断线：浏览器回 pong 不经过页面的主线程。
 - **怎么量：** 建几何用 `node scripts/build-stall.mjs [地图] [low|high] [--why 毫秒] [--hash]`（`--hash` 是整个场景的指纹，改快慢时前后要一样）；真画面用 `scripts/shots/stall.mjs`，用法在档头。
 - 改 `temple.js` 以后（哪怕只改 dispose）要跑 `node scripts/prebuild-scene-geometry.mjs`。
-- **灯的盏数一变，所有受光的材质都要重新编译。** 所以院落的三盏灯（`courtyard-art.js`）从一开始就挂着；点灯的时候 `lighting.js` 那几盏一直在场，身边没有灯就亮度 0，走动不会变盏数。天黑、天亮那一刻还是会变一次。`arrivals` 遇到新的灯，会先编译好再让它亮。
+- **灯的盏数一变，所有受光的材质都要重新编译。** 所以院落的三盏灯（`courtyard-art.js`）从一开始就挂着；点灯的时候 `lighting.js` 那几盏一直在场，身边没有灯就亮度 0，走动不会变盏数。投影的那一盏亮度 0 也要先画一张影子图：没有图，受光的东西整批画不出来。天黑、天亮那一刻还是会变一次。`arrivals` 遇到新的灯，会先编译好再让它亮。
 
 量到的（2026-12-31，真 Chrome、电脑闲着、本机网路，毫秒，从点了要去算起；那烂陀寺从开网页算起）：
 

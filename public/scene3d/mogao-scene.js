@@ -70,6 +70,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   let eye = 0, last = null, painter = wallPainter(lowPower ? .5 : 1), walls = null; const inside = (p) => { let k = 0; for (const c of [C285, C45]) if (Math.abs(p.z - c.z) < c.half + 1.2 && p.y > c.y - .6 && p.y < c.y + 5.5) k = Math.max(k, smooth(-49.4, c.way - .4, p.x)); return k; };
   const adapt = (k) => { eye = k; const dim = 1 - .6 * k; sun.intensity = LIGHT.sun * dim; air.intensity = LIGHT.air * dim; U.day.value = dim; scene.fog.color.copy(shade).multiplyScalar(dim); if (renderer) renderer.toneMappingExposure = LIGHT.out + (LIGHT.in - LIGHT.out) * k; };
   return {
+    first: /^(rock|mouths|caves|land|sky|river|stones|planks)$/, together: (name) => (/^(wood|tile)$/.test(name) ? 'eaves' : undefined), // 崖和洞口一起先出，不然洞口是一片天；窟檐的木、瓦一起（realm.js）
     root, solids,
     update(tms, focus) {
       const dt = last === null ? 9 : Math.min(9, Math.max(0, (tms - last) * .001)); last = tms; U.clock.value = tms * .001 % 3600;

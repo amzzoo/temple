@@ -123,7 +123,8 @@ export function createRealm(cv, opts, { elevation, load }) {
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
     exits = createExitGlow(scene, { ...opts, hour: null, heightAt: stand }); // 天上不照人间的时辰
     if (early) { await early; if (life.signal.aborted) return b.dispose?.(); if (b.far) { camera.far = b.far; camera.updateProjectionMatrix(); } built = b; dress(performance.now()); }
-    else { const some = pick((o) => FIRST.test(o.name)); await show(b, some.length > 1 ? some : null); if (life.signal.aborted) return b.dispose?.(); }
+    else { const some = pick((o) => (b.first || FIRST).test(o.name)); if (b.together) for (const o of pick((o) => o.name)) o.userData.together ??= b.together(o.name); // first、together：场景说哪几件先出、哪几件是一座房子要一起出
+      await show(b, some.length > 1 ? some : null); if (life.signal.aborted) return b.dispose?.(); }
     renderer.shadowMap.needsUpdate = true; come.open(); come.all.then(() => stamp('all'));
   }
 

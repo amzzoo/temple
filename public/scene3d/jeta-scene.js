@@ -83,6 +83,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   scene.background = null; scene.fog = new T.Fog(L.AIR, 34, 235); scene.userData.ground = { elevation, light: { dir: L.SUN.toArray(), cast: .5, soft: .12 } }; scene.add(root); // 全部做好才放进去
   return {
+    together: (name) => (/^(brick|wood|earth|thatch|plain|gold)$/.test(name) ? 'houses' : /^(trees|leaves-|shafts)/.test(name) ? 'grove' : undefined), // 房舍照材料分成几件，要一起出来；树、叶、林间的光也是（realm.js）
     root,
     update(tms, focus) { U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); arrange(focus); } else U.peek.value.w = 0; },
     dispose() {
