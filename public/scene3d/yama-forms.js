@@ -105,10 +105,10 @@ const world = buildYama();
 export function outside(x, z) { // 离能走的边多远；里面是负的
   const w = world.walk; let d = 1e9, inside = false;
   for (let i = 0, j = w.length - 1; i < w.length; j = i++) {
-    const [ax, az] = w[j], [bx, bz] = w[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    const [ax, az] = w[j], [bx, bz] = w[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), ex = x - ax - dx * t, ez = z - az - dz * t, e = ex * ex + ez * ez; if (e < d) d = e; // 比平方，不用 hypot（慢十倍）
     if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
   }
-  return inside ? -d : d;
+  d = Math.sqrt(d); return inside ? -d : d;
 }
 // 地面：照 elevation 起伏，边上往下沉进云里；rim 是离边的距离，dark 是树下、墙脚、池边的暗处。無影林里不放暗处（「有名無影」）
 export function land(step = 2.5) {
@@ -117,7 +117,7 @@ export function land(step = 2.5) {
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + i * step, z = z0 + j * step, r = outside(x, z); if (r > over) continue;
     ids[i + j * (nx + 1)] = P.length / 3; P.push(x, elevation(x, z) - Math.max(0, r - 2.6) ** 1.7 * .13, z); R.push(r); let d = 0;
-    for (const [a, b, q, soft, k] of spots) { const e = Math.max(0, Math.hypot(x - a, z - b) - q) / soft; if (e < 3) d = Math.max(d, k * Math.exp(-(e ** 1.5))); } D.push(d);
+    for (const [a, b, q, soft, k] of spots) { const u = x - a, v = z - b, m = q + 3 * soft, s = u * u + v * v; if (s >= m * m) continue; const e = Math.max(0, Math.sqrt(s) - q) / soft; d = Math.max(d, k * Math.exp(-(e ** 1.5))); } D.push(d);
   }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = [ids[i + j * (nx + 1)], ids[i + 1 + j * (nx + 1)], ids[i + 1 + (j + 1) * (nx + 1)], ids[i + (j + 1) * (nx + 1)]]; if (Math.min(...q) >= 0) index.push(q[0], q[2], q[1], q[0], q[3], q[2]); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('rim', new T.Float32BufferAttribute(R, 1)); g.setAttribute('dark', new T.Float32BufferAttribute(D, 1)); g.setIndex(index); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
@@ -174,9 +174,9 @@ export function ranges(r, h, n, colors) {
 export const HILLS = [{ key: 'west', x: -98, z: -176, r: 46, h: 92, y: 8 }, { key: 'east', x: 144, z: -150, r: 48, h: 84, y: 8 }, { key: 'gana', x: -44, z: -298, r: 50, h: 108, y: 14 }];
 export function falls(tops) { // 山上的流水：从石阶上落进爱见池
   const P = [], U = [], I = [], N = [];
-  for (const { x, z, y, w, a } of tops) {
+  for (const { x, z, y, w, a, b } of tops) {
     const o = P.length / 3, n = 12, out = [Math.cos(a), Math.sin(a)];
-    for (let i = 0; i <= n; i++) { const t = i / n, push = .6 + 3.2 * t ** .55, wide = w * (.7 + .5 * t); for (const s of [-1, 1]) { P.push(x + out[0] * push - out[1] * s * wide / 2, y * (1 - t) - .5 * t, z + out[1] * push + out[0] * s * wide / 2); N.push(out[0], .2, out[1]); U.push(s > 0 ? 1 : 0, (1 - t) * y * .1 + .02); } if (i) I.push(o + i * 2 - 2, o + i * 2 - 1, o + i * 2, o + i * 2, o + i * 2 - 1, o + i * 2 + 1); }
+    for (let i = 0; i <= n; i++) { const t = i / n, k = Math.min(1, t / .4), push = b * (.42 + .6 * k * k * (3 - 2 * k)) + .5, wide = w * (.7 + .5 * t); for (const s of [-1, 1]) { P.push(x + out[0] * push - out[1] * s * wide / 2, y * (1 - t) - .5 * t, z + out[1] * push + out[0] * s * wide / 2); N.push(out[0], .2, out[1]); U.push(s > 0 ? 1 : 0, (1 - t) * y * .1 + .02); } if (i) I.push(o + i * 2 - 2, o + i * 2 - 1, o + i * 2, o + i * 2, o + i * 2 - 1, o + i * 2 + 1); }
   }
   return sheet(P, N, U, I);
 }
@@ -187,11 +187,11 @@ export function tree({ fine = 1, hubs = 9, weep = 0, bells = false, wide = 1 } =
   const crown = new Mould(), trunk = new Mould(), H = [];
   trunk.tube([V(0, -.6, 0), V(.1, .9, 0), V(.35, 4, .1), V(-.25, 7.6, .3), V(.1, 11.5, 0), V(.2, 15.5, 0)], [1.4, .95, .86, .76, .6, .22], 0xffffff, fine > 1 ? 9 : 6, .5);
   for (let i = 0; i < hubs; i++) {
-    const t = i / hubs, a = i * 2.39996, d = (6.8 - 4.6 * t) * wide * (i % 2 ? 1 : .82), top = V(Math.cos(a) * d, 10.6 + 8.6 * t, Math.sin(a) * d); H.push([top, (4.6 - 1.7 * t) * wide, 1.75 - .35 * t]);
+    const t = i / hubs, a = i * 2.39996, d = (6.2 - 4.4 * t) * wide * (i % 2 ? 1 : .74), top = V(Math.cos(a) * d, 11 + 7.6 * t + (i % 3 - 1) * .7, Math.sin(a) * d); H.push([top, (4.5 - 1.3 * t) * wide, 2.9 - .5 * t]);
     trunk.tube([V(.05, 6 + 6.5 * t, .1), V(top.x * .5, top.y - 2.2, top.z * .5), V(top.x * .86, top.y - .4, top.z * .86)], [.42, .27, .12], 0xffffff, fine > 1 ? 5 : 4, .5);
   }
-  H.push([V(.2, 19.6, 0), 3.1 * wide, 1.9]);
-  const ball = new T.IcosahedronGeometry(1, fine).attributes.position, bump = (x, y, z) => 1 + .16 * Math.sin(x * 4.1 + z * 2.3) * Math.cos(z * 3.7 - y * 2) + .08 * Math.sin(x * 9 + y * 7 + z * 8);
+  H.push([V(.2, 18.9, 0), 3.3 * wide, 2.7]);
+  const ball = new T.IcosahedronGeometry(1, fine).attributes.position, bump = (x, y, z) => 1 + .2 * Math.sin(x * 1.7 + z * 1.1) * Math.cos(z * 1.9 - y * 1.3) + .08 * Math.sin(x * 9 + y * 7 + z * 8);
   for (const [h, rx, ry] of H) for (let i = 0; i < ball.count; i++) {
     const x = ball.getX(i), y = ball.getY(i), z = ball.getZ(i), k = bump(x + h.x, y + h.y, z + h.z), py = h.y + y * k * ry * (y < 0 ? .55 : 1), px = h.x + x * k * rx, pz = h.z + z * k * rx, n = V(x * .7 + px * .045, y * 1.25 + .15, z * .7 + pz * .045).normalize(), c = Math.min(1.08, .3 + .42 * (y * .5 + .5) + .5 * (py - 9) / 13);
     crown.vert([px, py, pz], [n.x, n.y, n.z], [c, c, c], 0);

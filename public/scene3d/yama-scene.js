@@ -49,7 +49,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   { seedAt(5); const m = new Mould(), white = [0xffffff, 0xd8dde0, 0xffffff, 0xe8e0d0]; crag(m, { y: -.35, cols: ranges(1, 1.35, lowPower ? 7 : 9, white), sides: lowPower ? 8 : 11, rows: 11, foot: .4 }); many('peaks', m.done({ ...stone, ground: null }), mat.rock, PEAKS.map(([x, z, r, h, a]) => [x, elevation(x, z) - 4, z, a, r, h, r]), [TEAL, LAPIS, 0xc9a45c, LAPIS, TEAL, 0x9a5a52]); await fin.rest(); }
   { seedAt(90); const m = new Mould(); crag(m, { y: -.4, cols: ranges(1, 1.42, lowPower ? 9 : 13, [SHELL, SILVER, DIAMOND, SILVER]), sides: 11, rows: 11, foot: .2 }); many('great-mountains', m.done({ ...stone, ground: null }), mat.rock, [[-330, -30, -330, 0, 120, 170, 120], [300, -30, -390, 2, 130, 176, 130], [-400, -40, 60, 4, 125, 180, 125], [390, -40, 40, 1, 120, 172, 120]], [0x9fc0cc, 0x86a9c4, 0xb8c6c0, 0x93b4b8]); await fin.rest(); }
   add('horn', horn(), mat.gem, HORN.x, peak.y, HORN.z); await fin.rest();
-  add('falls', falls(watch.filter((t) => t.h > 9 && t.h < 34 && t.d > PEAK.r * .42).slice(0, 6).map((t) => { const e = t.body * .82; return { x: t.x - PEAK.x + Math.cos(t.a) * e, z: t.z - PEAK.z + Math.sin(t.a) * e, y: t.y - peak.y - .6, w: span(2.6, 4), a: t.a }; })), mat.fall, PEAK.x, peak.y, PEAK.z).renderOrder = 3;
+  add('falls', falls(watch.filter((t) => t.h > 9 && t.h < 34 && t.d > PEAK.r * .42).slice(0, 6).map((t) => { return { x: t.x - PEAK.x, z: t.z - PEAK.z, b: t.body, y: t.y - peak.y - .6, w: span(2.6, 4), a: t.a }; })), mat.fall, PEAK.x, peak.y, PEAK.z).renderOrder = 3;
   root.add(birds(lowPower ? 10 : 18, mat.make));
 
   // 池：云处游行地四处、常影林五处、爱见池
@@ -62,7 +62,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   many('lotus', lotus(), mat.gem, flowers, [0xf0a8a4, 0xfff0dc, 0xe8b850, 0x7f9fd8, 0xd87a80]); many('pads', pad(), mat.gem, pads); await fin.rest();
 
   // 树。路边、林里的照共享地图；其余在云边外。根枝一色、叶另一色（「金樹銀葉，銀樹毘琉璃葉，珊瑚樹白銀為葉，雜寶樹雜寶為葉」）
-  const kinds = { play: [[GOLD, 0xc9d6dc], [SILVER, 0x2a66a8], [0xb5503f, 0xd8dedc], [GOLD, 0x2b8a6c], [0x9a6a3a, 0xd79a3c]], shade: [[0x1a4688, 0x1f5a9c], [0x173c78, 0x1b6f8c]], clear: [[0xa9b6c2, 0xc3ccc8], [0x9fb0c0, 0xb4c8cc]], peak: [[SILVER, 0x2f8f7a], [GOLD, 0x7fb08c], [SHELL, 0x357f96]], blue: [[0x1f5ca8, 0xb9c4c0], [0x1b6f8c, 0xd9b04a], [0x1f5ca8, 0x2f7fb0]] };
+  const kinds = { play: [[GOLD, 0xc9d6dc], [SILVER, 0x2b5f94], [0x96483c, 0xc6cdc8], [GOLD, 0x2b8a6c], [0x8a6238, 0xc48f40]], shade: [[0x1a4688, 0x1f5a9c], [0x173c78, 0x1b6f8c]], clear: [[0xa9b6c2, 0xc3ccc8], [0x9fb0c0, 0xb4c8cc]], peak: [[SILVER, 0x2f8f7a], [GOLD, 0x7fb08c], [SHELL, 0x357f96]], blue: [[0x1f5ca8, 0xb9c4c0], [0x1b6f8c, 0xd9b04a], [0x1f5ca8, 0x2f7fb0]] };
   seedAt(58); const spots = []; for (const [k, list] of Object.entries(GROVES)) for (const [x, z] of list) spots.push([x, elevation(x, z), z, k, span(.9, 1.12)]);
   const around = (l, c, k, key, skip) => { for (let i = 0; i < c; i++) { const a = (i + span(.15, .85)) / c * TAU, x = l.x + Math.cos(a) * (l.rx + k), z = l.z + Math.sin(a) * (l.rz + k); if (outside(x, z) > 1.8 && !skip(x, z)) spots.push([x, elevation(x, z) - 1, z, key, span(.8, 1.15)]); } };
   around(roam, 26, 3, 'play', (x, z) => z > 168 || PEAKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 5)); around(peak, 20, 3, 'peak', (x, z) => x > -20 && z > 30); around(high, 15, 3, 'shade', (x, z) => x > 12 || z > -118); around(high, 15, 3, 'clear', (x, z) => x < 40 || z > -118);

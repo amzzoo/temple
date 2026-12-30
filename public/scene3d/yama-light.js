@@ -92,7 +92,7 @@ export function materials(uniforms, lowPower = false) {
     void main(){ vec2 p=wpos.xz; if(${hole}) discard;
       float n1=texture2D(grain,p*.017).r, n2=texture2D(grain,p*.075+.4).r, n3=texture2D(grain,p*.41).r, k=0., glow=0., mirror=0.;
       float vd2=vd, near=${shore}; vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm+vec3(n2-.5,0.,n3-.5)*.14);
-      vec3 white=mix(${glsl(0xb3c4cc)},${glsl(0xfff2dc)},smoothstep(.2,.8,n1*.45+n2*.4+n3*.15)), c=white;
+      vec3 white=mix(${glsl(0x93aebb)},${glsl(0xeadcc2)},smoothstep(.25,.75,n1*.45+n2*.4+n3*.15)), c=white;
       float ea=${E(roam)}, eb=${E(peak)}, ec=${E(stupa)}, ed=(n2-.5)*.16+(n3-.5)*.08;
       if(ea<1.25){ // 「地色猶如火洋真金，地處有如銀玻璃色」：金在流动，银、玻璃各在一处
         float t=clock*.004; vec2 q=p*.02+vec2(texture2D(grain,p*.012+t).r,texture2D(grain,p*.011-t+.5).r)*.55; float a=texture2D(grain,q+t*.6).r, b=texture2D(grain,q*2.7-t).r, vein=pow(1.-abs(a*2.-1.),4.)*.75+pow(1.-abs(b*2.-1.),7.)*.4;
