@@ -67,12 +67,13 @@ export const FAR_FROM = 420;
 function solids() {
   const gap = freeze({ a: PALACE.gate, hw: PALACE.half, low: 14 }), out = [];
   for (let i = 0; i < PALACE.rings; i++) out.push({ x: PALACE.x, z: PALACE.z, ...swap(wallRing(i)), high: 28, gap });
+  for (let i = 0; i < PALACE.rings; i++) { const { r0, r1 } = wallRing(i), [x, z] = around(PALACE, PALACE.gate, (r0 + r1) / 2); out.push({ x, z, r: 14, low: 14, high: 45 }); } // 门楼顶上的阁
   out.push({ x: PALACE.x, z: PALACE.z, r: PALACE.body, high: 90 });
-  out.push({ x: TOWER.x, z: TOWER.z, r: TOWER.r + 3, low: 14, high: 200 });
-  for (const [x, z] of FLOWER_AT) out.push({ x, z, r: 9, high: 33 });
+  out.push({ x: TOWER.x, z: TOWER.z, r: TOWER.r + 5, low: 14, high: 200 }, { x: TOWER.x, z: TOWER.z, r: 7, low: 8, high: 200 }); // 宫底下挂着的珠
+  for (const [x, z] of FLOWER_AT) out.push({ x, z, r: 10, high: 36 });
   for (const [x, z] of PILLAR_AT) out.push({ x, z, r: PILLAR_R + 1, high: 100 });
-  out.push({ x: THRONE.x, z: THRONE.z, r: 9, high: 15 }, { x: THRONE.x, z: THRONE.z, r: 18, low: 15, high: THRONE.tent + 3 });
-  out.push({ x: MANI.x, z: MANI.z, r: MANI.posts + 4, low: 15, high: 46 });
+  out.push({ x: THRONE.x, z: THRONE.z, r: 9, high: 15 }, { x: THRONE.x, z: THRONE.z, r: 18, low: 14, high: THRONE.tent + 8 });
+  out.push({ x: MANI.x, z: MANI.z, r: MANI.posts + 4, low: 12, high: 52 });
   return out;
 }
 const swap = ({ r0, r1 }) => ({ r0, r: r1 });

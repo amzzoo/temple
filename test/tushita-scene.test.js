@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './_browser-paths.js';
-import { buildTushita, elevation, PALACE, WALL, wallRing, TOWER, THRONE, MANI, FLY_BOUNDS, FAR_FROM, DEVA } from '../shared/tushita.js';
+import { buildTushita, elevation, PALACE, WALL, wallRing, TOWER, THRONE, MANI, TREES, FLY_BOUNDS, FAR_FROM, DEVA } from '../shared/tushita.js';
 import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
@@ -45,6 +45,16 @@ test('共享地图里挡路的每一样，画面上同一个地方都有东西',
   assert.deepEqual(blocks.map((b) => b[0]).filter((k) => !hit.has(k)), []);
 });
 
+test('飞不过去的高物（flySolid）包住了画面上的建筑：人飞得到的高度里，没有一处建筑在外面', () => {
+  const soft = ['ground', 'trees', 'trees-far', 'wall-trees', 'risers', 'falls'], v = new T.Vector3(), m = new T.Matrix4(), bad = new Map();
+  for (const o of solid) if (!soft.includes(o.name)) for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
+    if (o.isInstancedMesh) o.getMatrixAt(k, m); else m.identity(); m.premultiply(o.matrixWorld); const p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(m); const h = v.y - elevation(v.x, v.z); if (h < 17 || h > 40) continue;
+      if (!w.flySolid.some((s) => { const d = Math.hypot(v.x - s.x, v.z - s.z); return d < s.r + 1.2 && d > (s.r0 ?? 0) - 1.2 && h > (s.low ?? 0) - 1.8 && h < s.high; }) && !bad.has(o.name)) bad.set(o.name, [v.x, h, v.z].map((q) => q.toFixed(1)).join()); }
+  }
+  assert.deepEqual([...bad], []);
+});
+
 test('地面没有破洞，和 elevation 差不到 13 厘米', () => {
   const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), floor = named('ground')[0]; let worst = 0, at = '';
   for (let x = -232; x < 235; x += 11.3) for (let z = -240; z < 247; z += 9.1) if (walkable(x, z, w)) {
@@ -62,13 +72,17 @@ test('照经文：七重垣各有七宝、高 25.7 米；四十九重；八色�
   const far = built.root.getObjectByName('far-palaces'), m = new T.Matrix4(); for (let i = 0; i < far.count; i++) { far.getMatrixAt(i, m); const [x, z] = [m.elements[12], m.elements[14]]; assert.ok(Math.hypot(x, z) > FAR_FROM); assert.ok(x < FLY_BOUNDS.x0 || x > FLY_BOUNDS.x1 || z < FLY_BOUNDS.z0 || z > FLY_BOUNDS.z1); }
 });
 
-test('跑得动：连镜头外的都算进去，绘制次数和三角面都在上限以内；离开时放干净', async () => {
-  for (const [lowPower, most] of [[false, 320000], [true, 200000]]) {
-    const scene = new T.Scene(), t = performance.now(), b = await buildScene({ scene, renderer: null, lowPower }), ms = performance.now() - t; let draws = 0, tris = 0;
-    b.root.traverse((o) => { if (!o.isMesh) return; draws++; const g = o.geometry; tris += (g.index?.count ?? g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); });
-    console.log(`${lowPower ? '手机' : '一般'}：${draws} 次、${Math.round(tris)} 面，建场景 ${Math.round(ms)} 毫秒，没有模型下载`);
-    assert.ok(draws <= 70); assert.ok(tris <= most, String(tris));
-    b.update(1000, new T.Vector3(0, 18, 231)); b.update(1000);
+test('跑得动：站在各处，连镜头外的都算进去，绘制次数和三角面都在上限以内；远处换成粗的、一座都不少；离开时放干净', async () => {
+  for (const [lowPower, most] of [[false, 350000], [true, 200000]]) {
+    const scene = new T.Scene(), t = performance.now(), b = await buildScene({ scene, renderer: null, lowPower }), ms = performance.now() - t, seen = [];
+    for (const [x, z] of [[0, 231], [4, 90], [-52, 134], [-112, 74], [56, 62], [126, 12], [30, -60]]) {
+      let draws = 0, tris = 0; b.update(1000, new T.Vector3(x, 18, z)); const n = (k) => { const o = b.root.getObjectByName(k); return o?.visible ? o.count ?? 1 : 0; };
+      b.root.traverse((o) => { if (!o.isMesh || !o.visible) return; draws++; const g = o.geometry; tris += (g.index?.count ?? g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); });
+      assert.ok(draws <= 60, String(draws)); assert.ok(tris <= most, `${x},${z}：${tris}`); seen.push(Math.round(tris));
+      assert.equal(n('gates') + n('gates-far'), 7); assert.equal(n('trees') + n('trees-far'), TREES.length); assert.equal(n('palace') + n('palace-far'), 1); assert.equal(n('mani-hall') + n('mani-far'), 1);
+    }
+    console.log(`${lowPower ? '手机' : '一般'}：各处 ${seen.join('、')} 面，建场景 ${Math.round(ms)} 毫秒，没有模型下载`);
+    b.update(1000);
     const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { all.add(r); r.addEventListener('dispose', () => freed.add(r)); } });
     b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
   }

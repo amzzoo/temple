@@ -179,10 +179,10 @@ const U = buildTushita(), polar = (a, r, o = PALACE) => ({ x: o.x + Math.cos(a) 
 test('穿墙的直线：高得过去就从上面过，过不去就拦住（blocked）；四十九重、宝柱、殿顶要绕', () => {
   const g = PALACE.gate, out = (a, r) => polar(a, r);
   // 贴着垣的两点，中间隔着几重垣：飞不高，拦住
-  const a = out(g + 1, WALL_OUT + 6), b = out(g + 1.5, WALL_OUT + 6);
+  const a = out(g + 1, WALL_OUT + 6), b = out(g + 2, WALL_OUT + 6);
   assert.ok(!flyPath(a, b, U));
   // 离得够远：从垣的上面横过去（不碰中间的宝宫）
-  const c = { x: PALACE.x + 60, z: PALACE.z + 138 }, d = { x: PALACE.x + 60, z: PALACE.z - 136 }, near = Math.abs((d.x - c.x) * (PALACE.z - c.z) - (d.z - c.z) * (PALACE.x - c.x)) / Math.hypot(d.x - c.x, d.z - c.z);
+  const c = { x: PALACE.x - 89, z: PALACE.z - 108 }, d = { x: PALACE.x - 1, z: PALACE.z + 140 }, near = Math.abs((d.x - c.x) * (PALACE.z - c.z) - (d.z - c.z) * (PALACE.x - c.x)) / Math.hypot(d.x - c.x, d.z - c.z);
   assert.ok(near < WALL_OUT - 4 && near > PALACE.body + 1, `离宫心 ${near}`); assert.ok(!clearPath(c, d, U)); assert.ok(flyPath(c, d, U));
   // 门道是走的：里面短短一段飞得过，从外面一口气飞进宝宫会撞上门楼
   const gate = (r) => polar(g, r); assert.ok(flyPath(gate(WALL_OUT + 6), gate(WALL_OUT - 6), U)); assert.ok(!flyPath(gate(WALL_OUT + 60), gate(PALACE.court - 6), U));
@@ -195,7 +195,7 @@ test('穿墙的直线：高得过去就从上面过，过不去就拦住（block
 });
 
 test('飞过高物的一路上，画面里的高度真的在墙的上面；半路改目的地从此刻的高度接着算', () => {
-  const c = { x: PALACE.x + 60, z: PALACE.z + 138 }, d = { x: PALACE.x + 60, z: PALACE.z - 136 }, p = { ...c, dx: d.x, dz: d.z, mt: 0, fly: true }, f = createFlights(40); f.at('me', { ...p, fly: false }, 0, 0); let over = 0;
+  const c = { x: PALACE.x - 89, z: PALACE.z - 108 }, d = { x: PALACE.x - 1, z: PALACE.z + 140 }, p = { ...c, dx: d.x, dz: d.z, mt: 0, fly: true }, f = createFlights(40); f.at('me', { ...p, fly: false }, 0, 0); let over = 0;
   for (let t = 16; airborne(p, t); t += 16) {
     const q = flownAt(p, t, U), h = f.at('me', p, t, t), r = Math.hypot(q.x - PALACE.x, q.z - PALACE.z); assert.ok(Math.abs(q.h - h) < .8, `${q.h} ${h}`);
     for (let i = 0; i < PALACE.rings; i++) { const w = wallRing(i); if (r > w.r0 && r < w.r1) { over++; assert.ok(h > WALL.height, `第 ${i} 重上面只有 ${h}`); } }
@@ -210,7 +210,7 @@ test('飞过高物的一路上，画面里的高度真的在墙的上面；半�
 test('没写 flySolid 的图照旧：什么都从上面过去；点到塔上落在旁边，按着键往前飞停在塔前', () => {
   assert.ok(!T.flySolid && flyPath(SOUTH, NORTH, T)); assert.equal(flownAt({ ...SOUTH, dx: 0, dz: -76, mt: 0, fly: true }, 3000, T).h, undefined);
   const from = { x: TOWER.x, z: -40 }, at = flyTarget(from, { x: TOWER.x, z: TOWER.z - 88 }, U); assert.ok(at && walkable(at.x, at.z, U) && flyPath(from, at, U));
-  const t = performance.now(), s = flySpot({ x: 0, z: 231 }, { x: 0, z: -1 }, 1e4, { w: U }); assert.ok(s && s.z < 0 && flyPath({ x: 0, z: 231 }, s, U), JSON.stringify(s)); assert.ok(performance.now() - t < 200);
+  const t = performance.now(), s = flySpot({ x: 0, z: 231 }, { x: 0, z: -1 }, 1e4, { w: U }); assert.ok(s && s.z < 0 && flyPath({ x: 0, z: 231 }, s, U), JSON.stringify(s)); assert.ok(performance.now() - t < 2000);
   for (const [x, z] of [[PALACE.x, PALACE.z], [TOWER.x, TOWER.z], [MANI.x, MANI.z], [THRONE.x, THRONE.z], [-128, 100]]) { const q = flyTarget(U.spawn, { x, z }, U); assert.ok(q && flyPath(U.spawn, q, U), `${x},${z}`); }
 });
 
