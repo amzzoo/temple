@@ -21,6 +21,11 @@ export function tools(S) {
     rod: (a, b, r, t, c, n = 8) => { v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = v.length(); put(new T.CylinderGeometry(t, r, l, few(n), 1, true), c, new T.Matrix4().compose(new T.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), new T.Quaternion().setFromUnitVectors(up, v.normalize()), new T.Vector3(1, 1, 1))); },
     leaf: (x, y, z, w, h, d, c, t, a, n = 6) => put(new T.SphereGeometry(1, few(n), low ? 3 : 4).scale(w, h, d), c, place(x, y, z, a, t)) };
 }
+// 一片瓦面（三角形的列表）：正反照朝上定，底下带一片望板；ribs：垄是实的几何（贴图落在垄背上），否则瓦垄用贴图，顺着坡铺
+export function roofFace(S, p, { ribs = false, color = ribs ? tile : RIB, under = dark, drop = .05 } = {}) {
+  const out = [], uv = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(); for (let i = 0; i < p.length; i += 9) { a.fromArray(p, i); b.fromArray(p, i + 3).sub(a); c.fromArray(p, i + 6).sub(a); b.cross(c); const side = Math.abs(b.x) > Math.abs(b.z), slope_ = 1 / Math.max(.4, Math.abs(b.y) / (b.length() || 1)); for (const j of b.y >= 0 ? [0, 3, 6] : [0, 6, 3]) { const [x, y, z] = p.slice(i + j, i + j + 3); out.push(x, y, z); uv.push(ribs ? .4 : side ? z : x, -Math.abs(side ? x : z) * slope_); } }
+  for (const [k, q, h] of [['roof', out, color], ['wood', out.map((_, i) => out[i - i % 9 + [0, 1, 2, 6, 7, 8, 3, 4, 5][i % 9]] - (i % 3 === 1 ? drop : 0)), under]]) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); S[k].put(g, h, null, { keepUv: k === 'roof', wobble: 0 }); g.dispose(); }
+}
 // 一面四阿的坡：瓦面朝上，底下一片朝下的望板（做到 under 那么高；殿里露梁的做满）；far 时瓦垄用贴图，否则贴图坐标落在垄背上
 export function slope(S, point, { n, m = 5, side, run, far, top = 1, under = .35, color }) {
   const pts = [], uv = [], soffit = [], suv = [], tri = (list, dy, facing) => { const p = list.map(([u, t]) => point(u, t, dy)), a = new T.Vector3(...p[0]), y = new T.Vector3(...p[1]).sub(a).cross(new T.Vector3(...p[2]).sub(a)).y; for (const i of y * facing > 0 ? [0, 1, 2] : [0, 2, 1]) { (facing > 0 ? pts : soffit).push(...p[i]); (facing > 0 ? uv : suv).push(far ? (side ? p[i][2] : p[i][0]) : .4, list[i][1] * run * 1.1); } };

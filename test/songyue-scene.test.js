@@ -59,12 +59,12 @@ test('脚下的地面和 elevation 差不到 12 厘米（手机地面分得粗�
 });
 
 test('镜头：塔心室、殿里转一圈，臂伸到的地方中间没有墙', () => {
-  const { b } = scenes.false, walls = solidOf(b, false).filter((o) => /tower|south-brick|seven-wall|seven-wood|amita-wall/.test(o.name)).map((o) => { const m = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ side: T.DoubleSide })); return m; }), ray = new T.Raycaster(); let n = 0, cut = 0;
-  for (const [x, z] of [[0, 0], [1, -1], [0, 4.2], [34, 0], [31, -6], [0, -46], [-6, -47]]) { assert.ok(walkable(x, z, w), `${x},${z}`); for (let yaw = 0; yaw < 6.28; yaw += .2) { const f = new T.Vector3(x, elevation(x, z) + 1.45, z), arm = armLength(f, yaw, .155, 6.6, b.solids, .15); if (arm < .6) continue; ray.set(f, new T.Vector3(Math.sin(yaw) * Math.cos(.155), Math.sin(.155), Math.cos(yaw) * Math.cos(.155))); ray.far = arm; n++; const hit = ray.intersectObjects(walls)[0]; if (hit) { cut++; if (cut < 6) console.log(x, z, yaw.toFixed(1), arm.toFixed(2), hit.distance.toFixed(2), hit.point.toArray().map((v) => v.toFixed(1)).join()); } } }
+  const { b } = scenes.false, walls = solidOf(b, false).filter((o) => /tower|south-brick|seven-wall|seven-wood|amita-wall|dipa-wall/.test(o.name)).map((o) => { const m = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ side: T.DoubleSide })); return m; }), ray = new T.Raycaster(); let n = 0, cut = 0;
+  for (const [x, z] of [[0, 0], [1, -1], [0, 4.2], [34, 0], [31, -6], [0, -46], [-6, -47], [-31, 0]]) { assert.ok(walkable(x, z, w), `${x},${z}`); for (let yaw = 0; yaw < 6.28; yaw += .2) { const f = new T.Vector3(x, elevation(x, z) + 1.45, z), arm = armLength(f, yaw, .155, 6.6, b.solids, .15); if (arm < .6) continue; ray.set(f, new T.Vector3(Math.sin(yaw) * Math.cos(.155), Math.sin(.155), Math.cos(yaw) * Math.cos(.155))); ray.far = arm; n++; const hit = ray.intersectObjects(walls)[0]; if (hit) { cut++; if (cut < 6) console.log(x, z, yaw.toFixed(1), arm.toFixed(2), hit.distance.toFixed(2), hit.point.toArray().map((v) => v.toFixed(1)).join()); } } }
   assert.ok(n > 120); assert.ok(cut <= n * .06, `${cut}/${n}`);
 });
 
-test('三座殿只展开最近的一座；影子那一帧全用近看的；跑得动；不用下载模型；离开时放干净', async () => {
+test('四座房只展开最近的一座；影子那一帧全用近看的；跑得动；不用下载模型；离开时放干净', async () => {
   assert.equal(loaded.size, 0);
   const tally = (b) => { let draws = 0, tris = 0; b.root.traverse((o) => { if (!o.isMesh || !seen(o)) return; draws++; tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return [draws, tris]; };
   for (const [low, most] of [[false, 300000], [true, 185000]]) {

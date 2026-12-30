@@ -8,28 +8,29 @@ const PI = Math.PI, HALFPI = PI / 2, MAP = buildSongyue();
 // 走得到的地方照共享地图；外面接上山：北面高，两旁是低岭，南面往下开阔，远处一座辅山
 export function land(x, z) {
   let h = slope(x, z); const a = Math.abs(x), n = fbm(x * .03 + 40, z * .03 + 17), side = smooth(44, 120, a) * (1 - smooth(60, 150, z) * .75), up = smooth(-58, -190, z);
-  if (a > 40 || z < -56 || z > 78) h += side * (20 + 16 * n) + up * (34 + 40 * n) + (n - .5) * 9 * Math.max(smooth(44, 80, a), smooth(-60, -90, z), smooth(80, 120, z));
+  if (a > 40 || z < -56 || z > 78) h += side * (15 + 12 * n) + up * (17 + 22 * n) + (n - .5) * 9 * Math.max(smooth(44, 80, a), smooth(-60, -90, z), smooth(80, 120, z));
   if (z > 90) { const f = Math.exp(-((x - FUSHAN.x) ** 2 + (z - FUSHAN.z) ** 2) / 2700); h += (FUSHAN.y - h) * f + (n - .5) * 8 * (1 - f) * f; }
   const s = toStream(x, z); if (s < 3.6) h -= 1.15 * smooth(3.4, .8, s);
   const p = Math.hypot((x - TAN.x) / TAN.rx, (z - TAN.z) / TAN.rz); if (p < 1.12) h -= Math.max(0, h - TAN.water + .45) * smooth(1.10, .86, p);
   return h;
 }
 const under = (x, z) => HALLS.some((o) => { const [u, v] = toLocal(o, x, z); return Math.abs(u) < o.hw + o.out - .4 && Math.abs(v) < o.hd + o.out - .4; });
+const steps = (x, z) => FLIGHTS.some((f) => z > f.z0 + .9 && z < f.z1 - .5 && Math.abs(x - pathX(z)) < (f.z0 > 0 ? 1.2 : 1.9)); // 石阶底下的地低一点，每一级都露出来
 export async function terrain(low, pause = () => {}) {
   const line = (lo, hi, a, b, fine) => { const o = [a]; for (let v = a; v < b;) { v += v < lo ? Math.min(lo - v, 2 + (lo - v) * .16) : v < hi ? fine : 2 + (v - hi) * .16; o.push(Math.min(b, v)); } return o; };
   const xs = line(-48, 52, -260, 260, low ? 1.5 : 1.2), zs = line(-60, 78, -260, 260, low ? 1.5 : 1.2), nx = xs.length - 1, nz = zs.length - 1, high = [];
-  for (const [j, z] of zs.entries()) { for (const x of xs) high.push(land(x, z) - (under(x, z) ? .5 : .03)); if (j % 8 === 0) await pause(); }
+  for (const [j, z] of zs.entries()) { for (const x of xs) high.push(land(x, z) - (under(x, z) ? .5 : steps(x, z) ? .16 : .03)); if (j % 8 === 0) await pause(); }
   const g = sheet((u, v) => { const i = Math.round(u * nx), j = Math.round(v * nz); return [xs[i], high[j * (nx + 1) + i], zs[j]]; }, nx, nz), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, c = new Float32Array(p.count * 3), a = new T.Color(), b = new T.Color(); await pause();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i); uv.setXY(i, x, z); const way = z > 14 && z < 80 ? Math.abs(x - pathX(z)) : 99, near = Math.max(smooth(3.4, 1, way), smooth(17, 8, Math.hypot(x, z)) * .8, Math.abs(x) < 4 && z < -26 && z > -38 ? .6 : 0);
-    a.setHex(0x7b6a45).lerp(b.setHex(0x5d5a34), smooth(.36, .62, fbm(x * .06 + 30, z * .06 + 30))).lerp(b.setHex(0x9a835a), near * .75).lerp(b.setHex(0x7d7260), smooth(.80, .55, n.getY(i)) * .8).lerp(b.setHex(0x5a5a3a), smooth(60, 130, Math.hypot(x, z)) * .7); c.set([a.r, a.g, a.b], i * 3);
+    a.setHex(0x74694b).lerp(b.setHex(0x565a3a), smooth(.36, .62, fbm(x * .06 + 30, z * .06 + 30))).lerp(b.setHex(0x9a835a), near * .75).lerp(b.setHex(0x7d7260), smooth(.80, .55, n.getY(i)) * .8).lerp(b.setHex(0x4c5239), smooth(52, 100, Math.hypot(x, z)) * .7); c.set([a.r, a.g, a.b], i * 3);
   }
   g.setAttribute('color', new T.BufferAttribute(c, 3)); return g;
 }
 
 // ---------- 水：玉池、瀑布、溪、竹管口落下来的一线、泉。uv.x 在边上是 0、1（淡掉）；drop 是陡、水花多 ----------
 export function waters() {
-  const p = [], u = [], k = [], tri = (...v) => { for (const [x, y, z, s, t, d] of v) { p.push(x, y, z); u.push(s, t); k.push(d); } }, strip = (rows) => { for (let i = 1; i < rows.length; i++) { const [a, b] = rows[i - 1], [c, d] = rows[i]; tri(a, b, c); tri(b, d, c); } };
+  const p = [], u = [], k = [], tri = (...v) => { for (const [x, y, z, s, t, d] of v) { p.push(x, y, z); u.push(s, t); k.push(d); } }, strip = (rows) => { for (let i = 1; i < rows.length; i++) { const [a, b] = rows[i - 1], [c, d] = rows[i]; tri(a, c, b); tri(b, c, d); } };
   const pond = (o, rx, rz, y, n) => { const at = (j, r, s) => { const a = j / n * PI * 2; return [o.x + Math.cos(a) * rx * r, y, o.z + Math.sin(a) * rz * r, s, Math.sin(a) * r * 6 + Math.cos(a) * r * 3, 0]; }; for (let i = 0; i < n; i++) { const [a, b, c, d] = [at(i, .82, .5), at(i + 1, .82, .5), at(i, 1.06, .99), at(i + 1, 1.06, .99)]; tri([o.x, y, o.z, .5, 0, 0], b, a); tri(a, b, c); tri(b, d, c); } };
   pond(POOL, POOL.r * .95, POOL.r * .95, POOL.water, 28); pond(TAN, TAN.rx, TAN.rz, TAN.water, 24); pond(SPRING, SPRING.r * .84, SPRING.r * .84, SPRING.y + .2, 14);
   const X = XIAOYAO, fall = [], jet = []; for (const z of [3.9, 4.5]) fall.push([[POOL.x - .6, POOL.water - .005, X.z + z, .08, z, .1], [POOL.x + .6, POOL.water - .005, X.z + z, .92, z, .1]]);
@@ -43,16 +44,20 @@ export function waters() {
 // ---------- 石：瀑布的崖、池边、坡上的 ----------
 const balls = new Map();
 export function boulder(b, x, y, z, r, seed, [a, c, d] = [1.25, .8, 1], detail = 1, color = 0x8c8472) {
-  if (!balls.has(detail)) balls.set(detail, new T.IcosahedronGeometry(1, detail)); const g = balls.get(detail).clone(), p = g.attributes.position, m = new Map(), v = new T.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = .74 + .5 * noise(v.x * 1.7 + seed * 3.1 + 9, v.y * 1.7 + v.z * 1.3 + seed) + (detail > 1 ? .22 * noise(v.x * 4 + seed + 9, v.z * 4 + v.y * 3 + 9) : 0), h = v.y * k * c; p.setXYZ(i, v.x * k * a, Math.round(h * 7) / 7 * .35 + h * .65, v.z * k * d); } // 一层层横着的石理
-  g.computeVertexNormals(); const n = g.attributes.normal, key = (i) => `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; for (let i = 0; i < p.count; i++) { const o = m.get(key(i)) || [0, 0, 0]; o[0] += n.getX(i); o[1] += n.getY(i); o[2] += n.getZ(i); m.set(key(i), o); } for (let i = 0; i < p.count; i++) { const o = m.get(key(i)), l = Math.hypot(...o) || 1; n.setXYZ(i, o[0] / l, o[1] / l, o[2] / l); }
+  if (!balls.has(detail)) balls.set(detail, new T.IcosahedronGeometry(1, detail)); const g = balls.get(detail).clone(), p = g.attributes.position, m = new Map(), v = new T.Vector3(), planes = Array.from({ length: 9 }, (_, i) => { const y = ((i * .618 + seed * .37) % 1) * 1.7 - .7, t = i * 2.4 + seed * 1.9, r = Math.sqrt(Math.max(0, 1 - y * y)); return [r * Math.cos(t), y, r * Math.sin(t), .56 + .26 * ((i * .43 + seed * .71) % 1)]; }); let k_ = 1;
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = .74 + .5 * noise(v.x * 1.7 + seed * 3.1 + 9, v.y * 1.7 + v.z * 1.3 + seed) + (detail > 1 ? .22 * noise(v.x * 4 + seed + 9, v.z * 4 + v.y * 3 + 9) : 0), cut = Math.min(1.25, ...planes.map(([nx, ny, nz, dd]) => { const q = v.x * nx + v.y * ny + v.z * nz; return q > .05 ? dd / q : 9; }));  k_ = Math.min(k, cut); const h = v.y * k_ * c; p.setXYZ(i, v.x * k_ * a, Math.round(h * 7) / 7 * .35 + h * .65, v.z * k_ * d); } // 一层层横着的石理
+  g.computeVertexNormals(); const n = g.attributes.normal, own = n.array.slice(), key = (i) => `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; for (let i = 0; i < p.count; i++) { const o = m.get(key(i)) || [0, 0, 0]; o[0] += n.getX(i); o[1] += n.getY(i); o[2] += n.getZ(i); m.set(key(i), o); } for (let i = 0; i < p.count; i++) { const o = m.get(key(i)), l = Math.hypot(...o) || 1; n.setXYZ(i, o[0] / l * .35 + own[i * 3] * .65, o[1] / l * .35 + own[i * 3 + 1] * .65, o[2] / l * .35 + own[i * 3 + 2] * .65); }
   b.put(g, color, place(x, y, z, seed * 1.7, 0, 0, r), { wobble: .14, shade: (_, h) => .72 + .34 * smooth(-.6, .5, h) }); g.dispose();
 }
 export function rocks(low) {
   reseed(763); const b = new Batch(), D = low ? 1 : 2, X = XIAOYAO, at = (x, y, z, w, h, d, i, c = 0x857c69, k = 1) => boulder(b, X.x + x, X.y + y, X.z + z, 1, i, [w, h, d], k, c); // 石坎照 E7 的排法：上下两道，池口两旁留出水槽
-  for (let i = 0; i < 26; i++) { const x = -11.6 + i * .92, gap = Math.abs(x + 2.5); at(x, 3.5, -5.3, .98, 1.5, .9, i, 0x7d7660); if (gap < 1.37) continue; at(x, 1.2, 5.1, span(.85, 1.2), span(1.55, 1.8), span(.8, 1.2), i + 30, i % 3 ? 0x7c7564 : 0x8d8573, D); if (gap > 3.4) at(x, .1, 6, span(.7, 1.3), span(.3, .6), span(.5, .8), i + 60); }
-  for (let i = 0; i < 18; i++) { const e = i % 2; at(e ? span(9.4, 12.4) : span(-12.6, -11.2), e ? 2.9 : span(3.6, 4.6), e ? span(-4, 4) : span(-8, -4.8), span(.7, 1.6), span(.5, 1.2), span(.6, 1.3), i + 90, 0x8f8672); }
-  for (let i = 0; i < 13; i++) { const a = (i - 6) * .27; at(-2.5 + 3.15 * Math.sin(a), .2, 5.55 + 2.3 * Math.cos(a), .66, span(.3, .52), .5, i + 120, i % 2 ? 0x7f7867 : 0x978e7a); } for (const s of [-1, 1]) for (let j = 0; j < 4; j++) at(-2.5 + s * span(1.3, 1.6), .25 + j * .66, 5.15, .5, .52, .5, j + 7 * s + 150);
+  // 石坎：一层层横的石，竖着裂开，深浅不一；cz 是下沿，往上往里收
+  const block = (u, v) => { const j = Math.floor(v), i = Math.floor(u + 3.7 * noise(j * 3.3, 5)); return noise(i * 1.73 + 11, j * 2.41 + 3); }, cliff = (cz, y0, y1, seed) => {
+    const nx = low ? 44 : 76, ny = low ? 7 : 12, g = sheet((s, t) => { const x = -13.2 + s * 26.4, k = Math.min(1, t * 1.16), y = y0 + (y1 - y0) * k * (1 + .05 * noise(x * .9 + seed, 2)), end = smooth(11.4, 13.2, Math.abs(x)), gap = seed === 1 ? smooth(1.75, 1.1, Math.abs(x + 2.5)) : 0, out = (block(x * .62 + seed, y * 1.25) - .45) * 1.05 + (block(x * 1.7 + seed, y * 2.6) - .5) * .42 + (noise(x * 2.3, y * 3 + seed) - .5) * .22; return [X.x + x, X.y + y - end * (y1 - y0) * .5 - Math.max(0, t * 1.16 - 1) * 3, X.z + cz + (gap ? out * (1 - gap) - .72 * gap : out) * (1 - end * .6) - k * .45 - Math.max(0, t * 1.16 - 1) * 12 - end * 1.2]; }, nx, ny, [1, 1], [0, .4, 1]);
+    const f = g.toNonIndexed(); f.computeVertexNormals(); b.put(f, 0x877e6b, null, { wobble: 0, shade: (x, y, z) => .62 + .5 * smooth(-.6, .7, z - X.z - cz + .45) }); g.dispose(); f.dispose(); };
+  cliff(5.15, -.7, 2.78, 1); cliff(-4.75, 2.3, 5.02, 2); for (let i = 0; i < 15; i++) { const x = -12 + i * 1.72 + span(-.5, .5); if (Math.abs(x + 2.5) < 3.4) continue; at(x, .05, 5.9 + span(-.2, .5), span(.45, 1.05), span(.35, .7), span(.4, .75), i + 60, 0x857c69, D); }
+  for (let i = 0; i < 18; i++) { const e = i % 2; at(e ? span(9.4, 12.4) : span(-12.6, -11.2), e ? 2.7 : span(3, 4), e ? span(-4, 4) : span(-7.6, -5.4), span(.7, 1.6), span(.5, 1.2), span(.6, 1.3), i + 90, 0x8f8672); }
+  for (let i = 0; i < 13; i++) { const a = (i - 6) * .27; at(-2.5 + 3.15 * Math.sin(a), .2, 5.55 + 2.3 * Math.cos(a), .66, span(.3, .52), .5, i + 120, i % 2 ? 0x7f7867 : 0x978e7a); }
   for (const [i, s] of STONES.entries()) boulder(b, s.x, slope(s.x, s.z) + s.r * .28, s.z, s.r, i + 60, [1.15, .85, 1], D);
   for (let i = 0; i < (low ? 40 : 90); i++) { const x = span(-60, 62), z = span(-70, 84), r = span(.3, 1.3); if ([0, 1.6, -1.6].some((q) => walkable(x + q, z, MAP) || walkable(x, z + q, MAP)) || under(x, z) || Math.hypot(x - ZEN.x, z - ZEN.z) < 11) continue; boulder(b, x, land(x, z) + r * .15, z, r, i + 90); }
   return b.build();
@@ -83,20 +88,22 @@ export function elm(low) { // 榆：散开的树冠，叶子黄了、疏了
   return { trunk: b.build(), leaf: done(l) };
 }
 const crossed = (planes, w, h, cell, col, y = 0) => { const l = leaves(); for (let k = 0; k < planes; k++) card(l, place(0, h / 2 + y, 0, k / planes * PI + .3), w, h, cell, col, new T.Vector3(0, -h * .1, 0)); return done(l); };
-export const farTree = () => crossed(3, 7, 10.5, 1, [.125, .150, .075]), tuft = () => crossed(2, .95, .62, 3, [.42, .34, .155], -.03);
+export const farTree = () => crossed(3, 7, 10.5, 1, [.125, .150, .075]), tuft = () => crossed(2, .95, .62, 3, [.33, .285, .14], -.03);
 export const litter = () => { const l = leaves(); card(l, place(0, .03, 0, 0, -HALFPI), 1, 1, 2, [.50, .33, .085], new T.Vector3(0, -9, 0)); return done(l); };
 export const tone = (q, x, z) => { const v = .68 + .55 * q, y = smooth(.50, .66, fbm(x * .024 + 31, z * .024 + 8) * .8 + q * .22); return [v * (.86 + 2.1 * y), v * (.94 + .95 * y), v * (.95 - .1 * y)]; }; // 远坡：深绿的柏间着黄了的杂树
+const AROUND = [0, 5, 10, 15].flatMap((r) => Array.from({ length: r ? 12 : 1 }, (_, i) => [Math.cos(i * PI / 6) * r, Math.sin(i * PI / 6) * r]));
 export function plants(low) { // 每一样：[x, y, z, 大小, 胖瘦]
   reseed(520); const old = (l) => l.map((c) => [c.x, slope(c.x, c.z) - .05, c.z, c.s]), cy = old(CYPRESS), el = old(ELMS), far = [], tufts = [], fallen = [];
   const busy = (x, z) => under(x, z) || Math.hypot(x - ZEN.x, z - ZEN.z) < 8.6 || toStream(x, z) < 2 || x > 21.5 && x < 47 && z < -18.6 && z > -35.4;
   for (const [x, z, s] of [[17.6, 63, 1.1], [-3.4, 66, 1.15], [15.4, 71.6, .95], [-2, 76, 1.05], [31.4, 38, 1.1], [-34, 34, 1.15], [-39.5, 13, 1.1], [44.6, 15.4, 1.1], [52.6, -17, 1.05], [23.4, -40.6, 1.05], [30.6, -38.4, .95], [37.2, -40.4, 1.15], [44.4, -37.6, 1], [19.8, -57, 1.2], [-19.4, -60, 1.15], [-41.6, -17.6, 1.1], [-38.8, -46.6, 1.2], [50.6, -29, 1]]) if (!busy(x, z)) cy.push([x, land(x, z) - .1, z, s]);
-  for (let i = 0; i < 40000 && far.length < (low ? 430 : 980); i++) { // 四面坡上：成片；南边留出望辅山的一线
-    const a = rnd() * PI * 2, r = 46 + 190 * rnd() ** 1.35, x = Math.cos(a) * r, z = Math.sin(a) * r; if (busy(x, z) || [[0, 0], [4.6, 0], [-4.6, 0], [0, 4.6], [0, -4.6], [3.2, 3.2], [-3.2, 3.2], [3.2, -3.2], [-3.2, -3.2]].some(([p, q]) => walkable(x + p, z + q, MAP)) || z > 70 && Math.abs(x - 7 - (z - 70) * .28) < 9 + (z - 70) * .16 || Math.hypot(x - FUSHAN.x, z - FUSHAN.z) < 9 || fbm(x * .03 + 40, z * .03 + 40) < .34 + .13 * rnd()) continue;
+  for (let i = 0; i < 4000 && cy.length < (low ? 44 : 62); i++) { const a = rnd() * PI * 2, x = Math.cos(a) * span(26, 62), z = 8 + Math.sin(a) * span(50, 84); if (busy(x, z) || toStream(x, z) < 4 || Math.hypot(x - SPRING.x, z - SPRING.z) < 6 || z > 78 && Math.abs(x - 8) < 12 || AROUND.slice(0, 13).some(([p, q]) => walkable(x + p * .5, z + q * .5, MAP)) || cy.some((c) => Math.hypot(c[0] - x, c[2] - z) < 5.2)) continue; (rnd() < .2 ? el : cy).push([x, land(x, z) - .1, z, span(.85, 1.2)]); } // 走不到的坡上，近处也是真的树
+  for (let i = 0; i < 60000 && far.length < (low ? 800 : 2000); i++) { // 四面坡上：成片；南边留出望辅山的一线
+    const a = rnd() * PI * 2, r = 46 + 190 * rnd() ** 1.35, x = Math.cos(a) * r, z = Math.sin(a) * r; if (busy(x, z) || AROUND.some(([p, q]) => walkable(x + p, z + q, MAP)) || z > 70 && Math.abs(x - 7 - (z - 70) * .28) < 9 + (z - 70) * .16 || Math.hypot(x - FUSHAN.x, z - FUSHAN.z) < 9 || fbm(x * .03 + 40, z * .03 + 40) < .34 + .13 * rnd()) continue;
     far.push([x, land(x, z) - .35, z, span(.6, 1.25), span(.8, 1.25)]);
   }
-  for (let i = 0; i < 30000 && tufts.length < (low ? 420 : 1300); i++) { const x = span(-44, 46), z = span(-58, 80), in_ = walkable(x, z, MAP), w = z > 14 ? Math.abs(x - pathX(z)) : 99; if (busy(x, z) || w < 2 || Math.hypot(x, z) < 13 || Math.abs(x) < 4 && z < 14 || fbm(x * .16 + 9, z * .16 + 3) < (in_ ? .53 : .44) + .1 * rnd()) continue; tufts.push([x, land(x, z) - .03, z, span(.6, 1.5) * (in_ ? .8 : 1.25)]); }
+  for (let i = 0; i < 30000 && tufts.length < (low ? 700 : 2400); i++) { const x = span(-44, 46), z = span(-58, 80), in_ = walkable(x, z, MAP), w = z > 14 ? Math.abs(x - pathX(z)) : 99; if (busy(x, z) || w < 2 || Math.hypot(x, z) < 13 || Math.abs(x) < 4 && z < 14 || fbm(x * .16 + 9, z * .16 + 3) < (in_ ? .53 : .44) + .1 * rnd()) continue; tufts.push([x, land(x, z) - .03, z, span(.45, 1.15) * (in_ ? .7 : 1.2)]); }
   const lay = (cx, cz, r, n) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, d = r * Math.sqrt(rnd()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (under(x, z) || toStream(x, z) < 1.2 || Math.hypot(x, z) < 7.2 || Math.abs(x) < 3.8 && z < 12 && z > -34 || x > 27 && x < 47 && z < -20 && z > -35 || Math.hypot(x - SUI.x, z - SUI.z) < 3.8 || FLIGHTS.some((f) => z > f.z0 - .4 && z < f.z1 + .4 && Math.abs(x - pathX(z)) < 2.6)) continue; fallen.push([x, land(x, z), z, span(.5, 1.25)]); } };
   for (const e of ELMS) lay(e.x + 1.4, e.z - .6, 6.2, low ? 30 : 74); for (let i = 0; i < (low ? 26 : 60); i++) lay(span(-34, 34), span(-52, 60), 3.2, low ? 3 : 6); lay(7, 62, 7, low ? 20 : 50);
   return { cypress: cy, elm: el, far, tufts, fallen };
 }
-export const MISTS = [[-30, -3.5, 52, 60, 8], [40, -3, 60, 60, 9], [6, -6, 88, 80, 10], [-52, 3, 4, 50, 11], [58, 5, -8, 60, 13], [0, 11, -72, 120, 14], [-60, 12, -66, 100, 18], [64, 15, -74, 100, 20], [0, 26, -120, 170, 26], [-110, 22, 20, 90, 24], [112, 24, 30, 90, 24], [30, 2, 120, 150, 20]]; // x、y、z、宽、高
+export const MISTS = [[-30, -2.5, 50, 60, 9], [38, -2, 54, 60, 10], [6, -5, 90, 80, 11], [-54, 5, 2, 56, 13], [60, 6, -6, 60, 14], [-24, 4.4, -27, 40, 6], [0, 11, -76, 130, 15], [-60, 13, -66, 100, 19], [64, 16, -74, 100, 21], [0, 24, -120, 180, 26], [-110, 20, 20, 100, 24], [112, 22, 30, 100, 24], [30, 2, 120, 150, 22]]; // x、y、z、宽、高

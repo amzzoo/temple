@@ -10,13 +10,15 @@ const F = Object.freeze, clamp = (v) => Math.max(0, Math.min(1, v)), smooth = (a
 export const TOWER = F({ r: 5.29, plinth: 6.17, foot: 6.28, base: .85, h: 37.045, room: 2.6, door: .62, deep: 3.29 }); // room：塔心室半宽（内径约 5 米）；door：里面一道小券门的半宽
 export const YUETAI = F({ half: 1.915, z0: 6.17, z1: 9.27, y: .9, run: 1.6, n: 5, step: 1.6 });
 export const CAUSEWAY = F({ half: 1.5, y: 1.86, z0: -8.2, z1: -26, foot: -6.17, n: 6, cross: -17, crossHalf: 1.4, run: 2, steps: 7 }); // 甬道；cross：两旁各一道小阶，绕塔从这里翻过去（设计）
-// ---- 三座殿：local 坐标 u 顺着正面、v 朝外；face 是正面朝哪边。大小照 Codex 的 E5（七佛殿，柱网 18×11 米）、E6（无量寿殿，28×17 米） ----
-// base 台基高、out 台沿比柱网宽、run 踏道长、n 级、step 踏道半宽、foot 柱础的半径、dais 后墙到佛坛的前沿
-const hall = (o) => { const sum = (l) => l.reduce((a, b) => a + b) / 2; return F({ base: .668, out: 1.5, run: 1.36, n: 4, step: 3, foot: .47, dais: 4.75, inner: [], ...o, bays: F(o.bays), deep: F(o.deep), hw: sum(o.bays), hd: sum(o.deep) }); };
+// ---- 四座房：local 坐标 u 顺着正面、v 朝外；face 是正面朝哪边。大小照 Codex 的 E5（七佛殿，柱网 18×11 米）、E6（无量寿殿，28×17 米）、E8（定光佛堂，12×10 米） ----
+// base 台基高、out 台沿比柱网宽、run 踏道长、n 级、step 踏道半宽、foot 柱础的半径、dais 后墙到佛坛的前沿、gate 正中敞开几间
+const hall = (o) => { const sum = (l) => l.reduce((a, b) => a + b) / 2; return F({ base: .668, out: 1.5, run: 1.36, n: 4, step: 3, foot: .47, dais: 4.75, inner: [], gate: 3, ...o, bays: F(o.bays), deep: F(o.deep), hw: sum(o.bays), hd: sum(o.deep) }); };
 export const SEVEN = hall({ key: 'seven', x: 34, z: 0, y: 0, face: 'w', bays: [3.4, 3.6, 4, 3.6, 3.4], deep: [3.6, 3.8, 3.6], open: true, seats: 7 });
-export const DIPA = hall({ key: 'dipa', x: -33, z: 0, y: 0, face: 'e', bays: [3.6, 4.4, 3.6], deep: [4.1, 4.1], open: false });
+export const DIPA = hall({ key: 'dipa', x: -33, z: 0, y: 0, face: 'e', bays: [3.86, 4.28, 3.86], deep: [3.3, 3.4, 3.3], out: 1.06, step: 2.3, dais: 5.1, gate: 1, open: true, seats: 1 });
 export const AMITA = hall({ key: 'amita', x: 0, z: -49, y: 4.2, face: 's', bays: [3.8, 4, 4, 4.4, 4, 4, 3.8], deep: [4.25, 4.25, 4.25, 4.25], base: 1.2, out: 1.6, run: 2.38, n: 7, step: 4.35, foot: .59, dais: 7, inner: [[-10.2, 4.25], [10.2, 4.25]], open: true, seats: 3 });
-export const HALLS = F([SEVEN, DIPA, AMITA]);
+export const DINING = hall({ key: 'dining', x: -27, z: -30, y: 2.2, face: 's', bays: [3.6, 4.4, 3.6], deep: [4.1, 4.1], step: 2.2, open: false }); // 食堂：位置没写，放西北，是设计；门关着
+export const HALLS = F([SEVEN, DIPA, AMITA, DINING]);
+export const BELL = F({ x: -21.6, z: -20.4, y: 1.1, hw: 1.52, hd: .96 });         // 食堂前的铁钟（碑：「食堂前古鐵鍾者」）
 const TURN = { s: (u, v) => [u, v], w: (u, v) => [-v, u], e: (u, v) => [v, -u] }, BACK = { s: (x, z) => [x, z], w: (x, z) => [z, -x], e: (x, z) => [-z, x] };
 export const toWorld = (h, u, v) => { const [x, z] = TURN[h.face](u, v); return [+(h.x + x).toFixed(3), +(h.z + z).toFixed(3)]; };
 export const toLocal = (h, x, z) => BACK[h.face](x - h.x, z - h.z);
@@ -38,7 +40,7 @@ export const FLIGHTS = F([F({ z0: 50.5, z1: 56.5, n: 10 }), F({ z0: 20, z1: 26, 
 const AXIS = [[-120, 26], [-80, 10], [-64, 5.6], [-55, 4.3], [-36, 4.1], [-32.5, 3.85], [-27, 1.95], [-17, .7], [-12, 0], [14, 0], [20, -.5], [26, -2.5], [33, -3], [44, -3.9], [50.5, -4.5], [56.5, -6.1], [66, -7.1], [78, -8.3], [110, -13], [150, -15]];
 export const axis = (z) => { if (z <= AXIS[0][0]) return AXIS[0][1]; for (let i = 1; i < AXIS.length; i++) if (z <= AXIS[i][0]) { const [a, p] = AXIS[i - 1], [b, q] = AXIS[i]; return p + (q - p) * (z - a) / (b - a); } return AXIS.at(-1)[1]; };
 // 平的地方：中心、半宽、多高、边上几米内接回山坡
-const FLATS = [[34, 0, 9.4, 13, 0, 6], [-33, 0, 8.6, 9.6, 0, 6], [0, -49, 16.2, 10.8, 4.2, 5], [ZEN.x, ZEN.z, 8, 9, ZEN.y, 5], [SPRING.x, SPRING.z, 2.4, 2, SPRING.y, 4]];
+const FLATS = [[34, 0, 9.4, 13, 0, 6], [-33, 0, 8.6, 9.6, 0, 6], [0, -49, 16.2, 10.8, 4.2, 5], [ZEN.x, ZEN.z, 8, 9, ZEN.y, 5], [SPRING.x, SPRING.z, 2.4, 2, SPRING.y, 4], [DINING.x, DINING.z, 7.4, 6.4, DINING.y, 4.5], [BELL.x, BELL.z, 1.9, 1.5, BELL.y, 2.6]];
 const lineGap = (x, z, [a, b], [c, d]) => { const p = c - a, q = d - b, t = clamp(((x - a) * p + (z - b) * q) / (p * p + q * q)); return Math.hypot(x - a - p * t, z - b - q * t); };
 export const toStream = (x, z) => { let m = 1e9; for (let i = 1; i < STREAM.length; i++) m = Math.min(m, lineGap(x, z, STREAM[i - 1], STREAM[i])); return m; };
 // 山坡：向北升约一成；路、塔的四周平顺，别处有起伏，两旁慢慢高起来（浅谷）
@@ -48,7 +50,7 @@ export function land(x, z) {
   let h = axis(z) + m * (wave + .045 * Math.max(0, a - 9));
   for (const [cx, cz, rx, rz, y, soft] of FLATS) { const dx = Math.abs(x - cx) - rx, dz = Math.abs(z - cz) - rz; if (dx < soft && dz < soft) h += (y - h) * (1 - smooth(0, soft, Math.hypot(Math.max(0, dx), Math.max(0, dz)))); }
   if (x > 18.5 && x < 53 && z < -15 && z > -44) { // 石坎的两级台地；西边慢慢接回山坡，从那里走得上去
-    const X = XIAOYAO, w = smooth(19, 24, x) * (1 - smooth(46, 52, x)) * smooth(-15, -19.5, z) * (1 - smooth(-37, -43, z)); h += (X.terrace * smooth(X.cliff + .5, X.cliff - .3, z) + (X.upper - X.terrace) * smooth(-32.8, -33.8, z) - h) * w;
+    const X = XIAOYAO, w = smooth(19, 24, x) * (1 - smooth(46, 52, x)) * smooth(-15, -19.5, z) * (1 - smooth(-37, -43, z)); h += (X.terrace * smooth(X.cliff - .4, X.cliff - 1.2, z) + (X.upper - X.terrace) * smooth(-32.8, -33.8, z) - h) * w;
   }
   return h;
 }
@@ -64,9 +66,9 @@ export function elevation(x, z) {
 }
 
 // ---- 树：[x, z, 大小]。柏为主，少量榆（碑：「委鬱貞柏，掩映天榆」，说的是辅山） ----
-export const CYPRESS = F([[-12.5, 17.5, 1.05], [13.4, 18.4, 1.12], [-15.4, -11.4, 1.1], [15.6, -12.6, 1.02], [-10.6, 30.5, .86], [10.4, 33.6, .95], [-17.4, 35.4, 1.1], [16.8, 42, 1.05], [12.2, 52.2, .9], [-3.6, 50.6, .96], [-8.6, -29.6, .82], [9, -30.4, .86], [21.6, 24.4, 1.08], [-21.4, 20.6, 1], [-20.8, -27.4, 1.1], [17.4, -21.6, .92], [-19.6, -44.6, .95]].map(([x, z, s]) => F({ x, z, s, r: .42 * s + .3 })));
+export const CYPRESS = F([[-12.5, 17.5, 1.05], [13.4, 18.4, 1.12], [-15.4, -11.4, 1.1], [15.6, -12.6, 1.02], [-10.6, 30.5, .86], [10.4, 33.6, .95], [-17.4, 35.4, 1.1], [16.8, 42, 1.05], [12.2, 52.2, .9], [-3.6, 50.6, .96], [-8.6, -29.6, .82], [9, -30.4, .86], [21.6, 24.4, 1.08], [-21.4, 20.6, 1], [-15.8, -25.4, 1.1], [17.4, -21.6, .92], [-19.6, -44.6, .95]].map(([x, z, s]) => F({ x, z, s, r: .42 * s + .3 })));
 export const ELMS = F([[-19.6, 7.4, 1], [19.6, -34.6, .92], [-12.4, 43.6, 1.05], [-31.6, -40.4, 1.1]].map(([x, z, s]) => F({ x, z, s, r: .4 * s + .16 })));
-export const STONES = F([[8.8, 24.6, .8], [-7.6, 23.6, .62], [18.6, 31, 1.1], [-22.4, 31.6, 1.2], [-28.6, -24, .95], [20.4, -15.6, .7]].map(([x, z, r]) => F({ x, z, r })));
+export const STONES = F([[8.8, 24.6, .8], [-7.6, 23.6, .62], [18.6, 31, 1.1], [-22.4, 31.6, 1.2], [-35, -19.4, .8], [20.4, -15.6, .7]].map(([x, z, r]) => F({ x, z, r })));
 
 export function buildSongyue() {
   const blocks = {}, dot = (k, p, r, n = 8) => { blocks[k] = ring(p.x, p.z, r, r, n); }, Y = YUETAI, C = CAUSEWAY, T = TOWER, turned = (r, k) => { const a = (15 + 30 * k) * Math.PI / 180, R = r / Math.cos(Math.PI / 12); return [+(Math.sin(a) * R).toFixed(3), +(Math.cos(a) * R).toFixed(3)]; };
@@ -79,11 +81,12 @@ export function buildSongyue() {
   }
   blocks.sui = box(SUI.x, SUI.z + .35, SUI.half + SUI.out + .3, SUI.half + SUI.out + .65); blocks.cliff = box(34.4, -22.7, 12.2, 1.9); blocks.pool = ring(POOL.x, POOL.z, POOL.r + .6, POOL.r + .6, 14); blocks.tan = ring(TAN.x, TAN.z, TAN.rx + .9, TAN.rz + .9, 12); blocks.spring = ring(SPRING.x, SPRING.z - .55, 2.3, 1.85, 10);
   CYPRESS.forEach((p, i) => dot(`cypress${i}`, p, p.r)); ELMS.forEach((p, i) => dot(`elm${i}`, p, p.r)); STONES.forEach((p, i) => dot(`stone${i}`, p, p.r * 1.3 + .2));
+  blocks.dining = box(DINING.x, DINING.z, DINING.hw + DINING.out + .15, DINING.hd + DINING.out + .15); blocks.diningStep = box(DINING.x, DINING.z + DINING.hd + DINING.out + DINING.run / 2 + .1, DINING.step + .1, DINING.run / 2 + .05); blocks.bell = box(BELL.x, BELL.z, BELL.hw + .25, BELL.hd + .25);
   // 敞着的殿：前檐正中的两根柱、两梢间的窗墙
   for (const h of HALLS) if (h.open) {
     const E = edges(h.bays), n = h.bays.length, put = (k, u0, u1, v0, v1) => { const [a, b] = toWorld(h, u0, v0), [c, d] = toWorld(h, u1, v1); blocks[k] = box((a + c) / 2, (b + d) / 2, Math.abs(a - c) / 2, Math.abs(b - d) / 2); }, r = h.foot + .2;
-    for (const s of [-1, 1]) put(`${h.key}Window${s}`, s * (h.hw + .1), s * (E[(n + 3) / 2] - r), h.hd - r, h.hd + r);
-    [[E[(n - 1) / 2], h.hd], [E[(n + 1) / 2], h.hd], ...h.inner].forEach(([u, v], i) => { const [x, z] = toWorld(h, u, v); blocks[`${h.key}Post${i}`] = ring(x, z, r, r, 8); });
+    for (const s of [-1, 1]) put(`${h.key}Window${s}`, s * (h.hw + .1), s * (E[(n + h.gate) / 2] - r), h.hd - r, h.hd + r);
+    [...(h.gate > 1 ? [[E[(n - 1) / 2], h.hd], [E[(n + 1) / 2], h.hd]] : []), ...h.inner].forEach(([u, v], i) => { const [x, z] = toWorld(h, u, v); blocks[`${h.key}Post${i}`] = ring(x, z, r, r, 8); });
   }
   // 一座殿在外框上的一圈点：石阶、台沿、门里
   const around = (h) => { const top = h.hd + h.out, s = h.step - .15, e = h.hw + h.out - .35, half_ = [[s, top + h.run + .1], [s, top - .3], [e, top - .3], [e, h.hd + (h.open ? .35 : .5)]]; if (h.open) half_.push([h.hw - .5, h.hd + .34], [h.hw - .5, h.dais - h.hd + .4]); return [...half_, ...half_.map(([u, v]) => [-u, v]).reverse()].map(([u, v]) => toWorld(h, u, v)); };
@@ -92,7 +95,7 @@ export function buildSongyue() {
   return {
     map: SONGYUE_ID,
     walk: [
-      [11.4, 75.6], [11.4, 66], [10.9, 60], [13.6, 56], [18.6, 50], [24, 42], [26.6, 30], [26, 17], [24.8, 13.4], ...east, [24.8, -13.4], [36, -14.6], [40, -15.4], [40, -16.8], [36.4, -17.2], [34, -18.6], [29, -18.6], [25, -19.6], [19.4, -20.4], [19.4, -25.2], [27.6, -24.6], [27.6, -28.4], [24.6, -29.6], [20.2, -32],  [17.4, -36.4], [16.4, -36.2],
+      [11.4, 75.6], [11.4, 66], [10.9, 60], [13.6, 56], [18.6, 50], [24, 42], [26.6, 30], [26, 17], [24.8, 13.4], ...east, [24.8, -13.4], [36, -14.6], [40, -15.4], [40, -16.8], [36.4, -17.2], [34, -18.6], [29, -18.6], [25, -19.6], [19.4, -20.4], [19.4, -25.8], [27.6, -25.6], [27.6, -28.4], [24.6, -29.6], [20.2, -32],  [17.4, -36.4], [16.4, -36.2],
       ...north, [-16.4, -36.2], [-16.6, -53], [-20, -55], [-29, -54.6], [-35, -47], [-36.6, -38], [-37, -24], [-32, -16.6], [-24.4, -12], ...west, [-24.4, 12], [-29, 17], [-30.4, 28], [-26, 38.4], [-18, 47.4], [-7, 54], [2.4, 57.6], [3, 66], [3, 75.6],
     ],
     spawn: { x: 7.2, z: 65.2, r: 1 },

@@ -5,6 +5,7 @@ import { TOWER, YUETAI, CAUSEWAY as W, SUI, FUSHAN, FLIGHTS, PATH, pathX, axis, 
 import { bx, stack, round, slab, place, rnd, span, reseed } from './foguang-kit.js';
 import { hall } from './songyue-hall.js';
 import { amita } from './songyue-amita.js';
+import { dipa } from './songyue-dipa.js';
 import { land as hill, boulder } from './songyue-hill.js';
 
 const PI = Math.PI, Q = PI / 2, BRICK = 0x9c8867, STONE = 0x9f9680, BLUE = 0x868b86, RED = 0x883325, DARK = 0x51291e, FACE = { s: 0, w: -Q, e: Q };
@@ -77,7 +78,7 @@ export function pagodas(S) {
 
 // ---------- 殿、禅院、泉：木构都用 songyue-hall.js 的一套构件 ----------
 const at = function* (S, m, o) { const it = hall(S, o); for (let end = false; !end;) { S.at(m, () => { end = it.next().done; }); yield; } };
-export const halls = (i, far) => function* (S) { const h = HALLS[i], m = place(h.x, h.y, h.z, FACE[h.face]); if (h.key !== 'amita') return yield* at(S, m, { ...h, base: true, far, step: h.step }); const it = amita(S, far); for (let end = false; !end;) { S.at(m, () => { end = it.next().done; }); yield; } };
+export const halls = (i, far) => function* (S) { const h = HALLS[i], m = place(h.x, h.y, h.z, FACE[h.face]); if (h.key === 'seven' || h.key === 'dining') return yield* at(S, m, { ...h, base: true, far }); const it = (h.key === 'dipa' ? dipa : amita)(S, far); for (let end = false; !end;) { S.at(m, () => { end = it.next().done; }); yield; } };
 export function* zen(S) { // 西方禅院：一间屋、一段院墙，从东边只看得到一角
   yield* at(S, place(ZEN.x, ZEN.y, ZEN.z, Q - .06, 0, 0, .74), { bays: [3.6, 4, 3.6], deep: [3.6, 3.6], far: true, step: 2 });
   for (const [x0, z0, x1, z1] of [[-38.8, -22.2, -52, -22.2], [-38.8, -26, -38.8, -22.2], [-38.8, -42, -38.8, -36.6]]) { const l = Math.hypot(x1 - x0, z1 - z0), m = [(x0 + x1) / 2, (z0 + z1) / 2]; S.at(place(m[0], hill(...m), m[1], Math.atan2(-(z1 - z0), x1 - x0)), () => { S.box('brick', l, 1.4, .5, 0x83765f, 0, -.2, 0); S.box('wall', l, 1.35, .36, 0xd3c4a0, 0, 1.1, 0); for (const s of [-1, 1]) S.quad('roof', [[-s * l / 2, 1.76, s * .46], [s * l / 2, 1.76, s * .46], [s * l / 2, 2.08, 0], [-s * l / 2, 2.08, 0]], [[0, 0], [l, 0], [l, .6], [0, .6]], 0x6f6d64); }); }

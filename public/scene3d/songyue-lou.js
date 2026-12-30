@@ -1,16 +1,8 @@
 // 静山寺 · 嵩岳寺的逍遥楼、引水的竹管、玉池（#763）：Codex 作的 E7，提交 c53d74e005a8374da00dfde5918d534b7eeefaf6（experiments/733-e7/model.js）。碑：「逍遙樓者魏主之所構也」「引流揷竹上激登樓」「菱鏡漾於玉池金虬飛於布水」。
 // 搬进来时改了：面照颜色分到本场景的材质里（songyue-hall.js 的 tools）；瓦面用本场景的瓦垄贴图；台地、石坎、树、水面改由 songyue-hill.js 照同样的位置做，和全场的地、石、水是一套。楼、管、池的造型和尺寸没有改。
 // 两层、池形、相对位置都是设计；水从高处顺竹管下来直接入池，没有表现「上激登楼」的做法。原点在台地中心的下层地面，南面是 +Z。
-import * as T from '../vendor/three.module.min.js';
-import { tools, RIB } from './songyue-hall.js';
+import { tools, roofFace } from './songyue-hall.js';
 
-// 一圈的瓦面（下层是一道腰檐）：贴图顺着檐口铺，正反照朝上定
-function tiles(S,p,l){
- const g=new T.BufferGeometry(),out=[],uv=[],a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
- for(let i=0;i<p.length;i+=9){a.fromArray(p,i);b.fromArray(p,i+3).sub(a);c.fromArray(p,i+6).sub(a);const up=b.cross(c).y>=0,side=Math.abs(b.x)>Math.abs(b.z);
-  for(const j of up?[0,3,6]:[0,6,3]){const [x,y,z]=p.slice(i+j,i+j+3);out.push(x,y,z);uv.push(side?z:x,(side?-Math.abs(x-4.75):-Math.abs(z+1.45))*1.1+l)}}
- for(const [k,q,c_] of [['roof',out,RIB],['wood',out.map((_,i)=>out[i-i%9+[0,1,2,6,7,8,3,4,5][i%9]]-(i%3===1?.05:0)),0x583626]]){const h=new T.BufferGeometry();h.setAttribute('position',new T.Float32BufferAttribute(q,3));h.setAttribute('uv',new T.Float32BufferAttribute(uv,2));h.computeVertexNormals();S[k].put(h,c_,null,{keepUv:k==='roof',wobble:0});h.dispose()} g.dispose()
-}
 export function* lou(S){
  const {sin,cos}=Math,A=Math.PI*2,{box,lathe,rod}=tools(S),X=-2.5;
  const red=0x883325,wood=0xa45031,dark=0x51291e,tile=0x4d5153,stone=0xb4a592; // 颜色跟 E5、E6 的殿一致
@@ -58,7 +50,7 @@ export function* lou(S){
      }
      rod(rim(i,0),rim(i+1,0),.082,.082,dark,6)
    }
-   tiles(S,p,W+D);
+   roofFace(S,p);
    if(level)box(cx,y+3.36+H,cz,(W-D)*2+.35,.22,.26,tile)
  }
  for(let j=0;j<3;j++)box(cx,2.74+.07*(3-j),1.67+j*.31,2.6,.14*(3-j),.31,stone);
