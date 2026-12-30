@@ -100,7 +100,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
       const put = (i, m) => { s.setMatrixAt(n, m); anim.setXYZ(n, aAnim.getX(i), aAnim.getY(i), aAnim.getZ(i)); fade.setXYZ(n, aFade.getX(i), aFade.getY(i), aFade.getZ(i)); n++; };
       let own = -1, best = 1;
       for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, WHO); put(i, WHO); const d = Math.hypot(WHO.elements[12] - me.x, WHO.elements[14] - me.z); if (d < best) { best = d; own = i; } }
-      if (own >= 0 && me.y < 4) { o.getMatrixAt(own, WHO); for (let i = 0; i < ROUND; i++) put(own, TO.copy(around(i, WHO.elements[12], WHO.elements[14])).multiply(WHO)); // 不调淡：淡是靠像素抖动做的，近看是一片花点 }
+      if (own >= 0 && me.y < 4) { o.getMatrixAt(own, WHO); for (let i = 0; i < ROUND; i++) put(own, TO.copy(around(i, WHO.elements[12], WHO.elements[14])).multiply(WHO)); } // 不调淡：淡是靠像素抖动做的，近看是一片花点
       s.count = n; s.visible = true; for (const a of [s.instanceMatrix, anim, fade]) a.needsUpdate = true;
     }
   };
