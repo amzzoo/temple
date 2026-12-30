@@ -91,6 +91,7 @@ export function tileRow(b, pts, side, w = .155, color = 0x6d6f6b, segs = 4) {
   }
   const out = (v, i, j) => { b.p.push(v.p.x, v.p.y, v.p.z); b.n.push(v.n.x, v.n.y, v.n.z); b.u.push(id + j / segs * .8, len[i]); b.c.push(C.r * k, C.g * k, C.b * k); };
   const way = new T.Vector3().crossVectors(new T.Vector3().subVectors(ring[1][0].p, ring[0][0].p), sd).dot(ring[0][segs / 2].n) > 0; // 三角形的正反
+  for (let j = 1; j < segs; j++) for (const c of [0, j, j + 1]) { const v = ring[0][c].p, a = new T.Vector3(...pts[0]).sub(new T.Vector3(...pts[1])).normalize(); b.p.push(v.x, v.y, v.z); b.n.push(a.x, a.y, a.z); b.u.push(id, .2); b.c.push(C.r * k, C.g * k, C.b * k); } // 檐头的瓦当
   for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < segs; j++) { const q = [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]]; for (const t of [0, 3]) for (const o of way ? [0, 2, 1] : [0, 1, 2]) { const [a, c] = q[t + o]; out(ring[a][c], a, c); } }
 }
 

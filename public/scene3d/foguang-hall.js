@@ -13,7 +13,7 @@ const LEAN = 21 / 47, RISE = 11 * 21 * .0208;           // 昂的斜度；总举
 const Y = (n) => .25 + LAY * n;                        // 第 n 层的底，从柱头算（栌斗的平、欹 25 厘米）
 export const REACH = 3.69;                             // 檐柱中心到檐口
 const HX = HALL.hx, HZ = HALL.hz, XS = [-2, -1, 0, 1, 2].map((i) => i * END);
-const RED = 0x844c3b, REDD = 0x744334, PALE = 0xb39377, LIME = 0xcdbfa6, TILE = 0x6b6d69, STONE = 0x9c968a, BRICK = 0x8d887c;
+const RED = 0x7d4c3d, REDD = 0x6e4335, PALE = 0x9f7f6d, LIME = 0xcdbfa6, TILE = 0x6b6d69, STONE = 0x9c968a, BRICK = 0x8d887c;
 
 // ---- 生起、翘起：柱往角上慢慢高，檐角再抬一点。梁思成记「生起显著」，没有数字：角柱高 18 厘米、檐角再抬 30 厘米是设计 ----
 export function rise(x, z) { const c = Math.max(0, HZ - Math.abs(z), HX - Math.abs(x)); return .18 * Math.max(0, 1 - c / 10) ** 1.5; }
@@ -91,7 +91,7 @@ export function timber() { // 额、枋、梁、槫、角梁、门窗
   around((x, z, len, ry) => {
     rail(x, T0 - .21, z, len, ry, .19, .4, REDD);                                                    // 阑额
     for (let k = 1; k <= 4; k++) rail(x, T0 + Y(k) + CAI / 2, z, len, ry, W * .9, CAI); rail(x, T0 + Y(5) + .13, z, len, ry, .26, .28); // 柱头枋四层、压槽枋
-    rail(x, T0 + 1.2, z, len, ry, .1, 2.0, PALE);                                                    // 栱眼壁
+    rail(x, T0 + 1.22, z, len, ry, .1, 2.5, PALE);                                                    // 栱眼壁
   });
   for (const s of [-1, 1]) { // 罗汉枋、橑檐槫：绕一圈，角上相交
     const o = 2 * JUMP, e = 4 * JUMP, X = HX + o, Z = HZ + o; b.put(sweep(LINES.map((z) => [s * X, T0 + Y(4) + .15, z * Z / HZ]), rect(W, CAI)), RED); b.put(sweep(XS.map((x) => [x * X / HX, T0 + Y(4) + .15, s * Z]), rect(W, CAI)), RED);
@@ -147,7 +147,7 @@ export function boards() { // 望板：从檐下往上看见的底面；外露�
 
 // ---- 屋顶：四注，瓦垄中到中 52.5 厘米；正脊十九层、垂脊九层瓦叠起来 ----
 export function roof(lowPower) {
-  const b = new Batch(), gap = .525, seg = lowPower ? 2 : 4, step = lowPower ? 7 : 10, X = RUN, Z = HZ + REACH; reseed(31);
+  const b = new Batch(), gap = .525, seg = lowPower ? 2 : 4, step = lowPower ? 7 : 12, X = RUN, Z = HZ + REACH; reseed(31);
   for (const s of [-1, 1]) {
     b.put(sheet((u, v) => { const k = 1 - v; return roofAt(s * X * k, (u - .5) * 2 * (RL + k * ENDRUN), .03); }, 40, 14, [40, 14]), 0x4d4f4c, null, { keepUv: true, wobble: 0 }); b.put(sheet((u, v) => { const k = 1 - v; return roofAt((u - .5) * 2 * k * X, s * (RL + k * ENDRUN), .03); }, 26, 14, [26, 14]), 0x4d4f4c, null, { keepUv: true, wobble: 0 });
     const row = (to, f, side) => { const n = Math.max(1, Math.round(step * to)); tileRow(b, Array.from({ length: n + 1 }, (_, i) => f(to * i / n)), side, .16, TILE, seg); };
@@ -155,7 +155,7 @@ export function roof(lowPower) {
     for (let i = -nz; i <= nz; i++) { const z = i * gap; row(Math.min(1, 1 - (Math.abs(z) - RL) / ENDRUN) - .004, (t) => roofAt(s * X * (1 - t), z, .06), [0, 0, 1]); }
     for (let i = -nx; i <= nx; i++) { const x = i * gap; row(1 - Math.abs(x) / X - .004, (t) => roofAt(x, s * (RL + ENDRUN * (1 - t)), .06), [1, 0, 0]); }
     // 檐头：重唇板瓦垂下来的一道弯边，和压在椽头上的连檐
-    const lip = (n, f, way) => b.put(sheet((u, v) => { const q = u * n % 1; const p = f(u); return [p[0], p[1] + .05 - v * (.075 + .055 * Math.sin((u * n + .0) * PI) ** 2), p[2]]; }, n * (lowPower ? 2 : 4), 1, [n, .1], way), 0x7b7d77, null, { keepUv: true, wobble: 0 });
+    const lip = (n, f, way) => b.put(sheet((u, v) => { const q = u * n % 1; const p = f(u); return [p[0], p[1] + .03 - v * (.075 + .055 * Math.sin((u * n + .0) * PI) ** 2), p[2]]; }, n * (lowPower ? 2 : 4), 1, [n, .1], way), 0x7b7d77, null, { keepUv: true, wobble: 0 });
     lip(Math.round(2 * Z / gap), (u) => roofAt(s * (X + .02), (u - .5) * 2 * Z), [s, 0, 0]); lip(Math.round(2 * X / gap), (u) => roofAt((u - .5) * 2 * X, s * (Z + .02)), [0, 0, s]);
   }
   const stackOf = (w, h, n) => { const l = [], r = []; for (let i = 0; i < n; i++) { const y = i / n * h - .05, q = (i % 2 ? .82 : 1) * w / 2; l.push([-q, y], [-q, y + h / n]); r.push([q, y], [q, y + h / n]); } return [...l, [-w * .3, h + .03], [-w * .12, h + .09], [w * .12, h + .09], [w * .3, h + .03], ...r.reverse()]; };
@@ -174,8 +174,8 @@ export function chiwei() {
 // ---- 墙、台基、地、佛坛 ----
 export function masonry() {
   const b = new Batch(), plat = HALL.out, L = HX + plat, Zs = HZ + plat, wall = COLUMN - .42; reseed(12);
-  for (const s of [-1, 1]) { b.put(bx(2 * HX + 1, wall, 1, .04), 0x9c6450, place(0, wall / 2, s * HZ)); b.put(bx(2 * HX - .1, wall - .1, .04, 0), LIME, place(0, wall / 2, s * (HZ - .51))); } // 两山厚墙：外面土朱，里面白垩
-  b.put(bx(1, wall, 2 * HZ + .9, .04), 0x9c6450, place(HX, wall / 2, 0)); b.put(bx(.04, wall - .1, 2 * HZ - 1, 0), LIME, place(HX - .52, wall / 2, 0));
+  for (const s of [-1, 1]) { b.put(bx(2 * HX + 1, wall, 1, .04), 0x8c5e4d, place(0, wall / 2, s * HZ)); b.put(bx(2 * HX - .1, wall - .1, .04, 0), LIME, place(0, wall / 2, s * (HZ - .51))); } // 两山厚墙：外面土朱，里面白垩
+  b.put(bx(1, wall, 2 * HZ + .9, .04), 0x8c5e4d, place(HX, wall / 2, 0)); b.put(bx(.04, wall - .1, 2 * HZ - 1, 0), LIME, place(HX - .52, wall / 2, 0));
   for (const s of [-1, 1]) b.put(bx(.5, 1.32, END - .5, .03), BRICK, place(-HX, .66, s * (HZ + 2.5 * BAY) / 2));
   // 扇面墙：佛坛后面一道、两边折过来
   const x1 = END + .1, IZ = 2.5 * BAY; b.put(bx(.42, wall, 2 * IZ + .5, .03), LIME, place(x1 + .03, wall / 2, 0)); for (const s of [-1, 1]) b.put(bx(1.5 * END, wall * .62, .36, .03), LIME, place(END / 4, wall * .31, s * (IZ + .16)));

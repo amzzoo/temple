@@ -17,14 +17,14 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   if (renderer) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); }
 
   // ---- 光：斜阳、天光、地上映回来的暖光 ----
-  const hemi = new T.HemisphereLight(0xb9cbe0, 0xb08d64, 2.15), sun = new T.DirectionalLight(0xffe0b8, 3.7); sun.position.copy(SUN).multiplyScalar(120).add(new T.Vector3(4, 0, 0)); sun.target.position.set(4, 0, 0);
+  const hemi = new T.HemisphereLight(0xc8d0d4, 0xb08d64, 2.1), sun = new T.DirectionalLight(0xffe4c2, 3.8); sun.position.copy(SUN).multiplyScalar(120).add(new T.Vector3(4, 0, 0)); sun.target.position.set(4, 0, 0);
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 2048 : 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .045; Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 52, bottom: -34, near: 10, far: 250 }); root.add(hemi, sun, sun.target);
 
   const bump = (k) => (lowPower ? null : tex[k + 'N']);
   const mat = {
     wood: look(U, { kind: 'wood', map: tex.wood, normal: bump('wood'), scale: .8, bump: .7, rough: .82, detail: .9 }), roof: look(U, { kind: 'roof', map: tex.cloud, scale: .5, rough: .88, detail: .3, occ: false }),
-    wall: look(U, { kind: 'wood', map: tex.cloud, scale: .3, rough: .95, detail: .35 }), stone: look(U, { kind: 'stone', map: tex.cloud, normal: tex.cloudN, scale: .9, rough: .92, detail: .45 }), masonry: look(U, { kind: 'stone', map: tex.stone || tex.cloud, normal: bump('stone'), scale: .42, bump: 1.4, rough: .95, occ: false }),
-    brick: look(U, { kind: 'stone', map: tex.brick || tex.cloud, normal: bump('brick'), scale: .55, bump: 1.1, rough: .95 }), paving: look(U, { kind: 'stone', map: tex.tile, normal: bump('tile'), scale: 1 / 1.4, bump: .5, rough: .9, detail: .9 }), rock: look(U, { kind: 'stone', map: tex.paving || tex.cloud, normal: bump('paving'), scale: .16, bump: 1.6, rough: .97, occ: false }), coffer: look(U, { kind: 'wood', map: tex.coffer, normal: bump('coffer'), scale: 1 / 1.2, bump: .8, detail: 1 }),
+    wall: look(U, { kind: 'wall', map: tex.cloud, normal: tex.cloudN, scale: .5, bump: .5, rough: .95, detail: .2 }), stone: look(U, { kind: 'stone', map: tex.cloud, normal: tex.cloudN, scale: .9, rough: .92, detail: .45 }), masonry: look(U, { kind: 'stone', map: tex.stone || tex.cloud, normal: bump('stone'), scale: .42, bump: 1.4, rough: .95, occ: false }),
+    brick: look(U, { kind: 'stone', map: tex.brick || tex.cloud, normal: bump('brick'), scale: .62, bump: .5, rough: .95 }), paving: look(U, { kind: 'stone', map: tex.tile, normal: bump('tile'), scale: 1 / 1.4, bump: .5, rough: .9, detail: .9 }), rock: look(U, { kind: 'stone', map: tex.paving || tex.cloud, normal: bump('paving'), scale: .16, bump: 1.6, rough: .97, occ: false }), coffer: look(U, { kind: 'wood', map: tex.coffer, normal: bump('coffer'), scale: 1 / 1.2, bump: .8, detail: 1 }),
     earth: look(U, { kind: 'earth', map: tex.ground || tex.cloud, normal: bump('ground'), scale: .47, bump: .4, rough: .97, occ: false, detail: .45 }), leaf: look(U, { map: tex.leaf, alpha: .42, rough: .9, occ: false, side: T.DoubleSide }), iron: new T.MeshStandardMaterial({ color: 0x39332d, roughness: .6, metalness: .5 }),
   };
   const add = (name, g, m, { x = 0, y = 0, z = 0, cast = true, get = true } = {}) => { const o = new T.Mesh(g, m); o.name = name; o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = get; root.add(o); return o; };
@@ -38,8 +38,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   await pause(); const h = Y.houses(lowPower); add('house-wood', h.wood, mat.wood); add('house-roof', h.tiles, mat.roof); add('house-stone', h.stone, mat.stone); add('house-wall', h.wall, mat.wall);
   add('pillars', Y.pillars(), mat.stone); add('pagoda', Y.pagoda(), mat.stone);
   await pause();
-  const trees = Y.forest(lowPower ? 120 : 385), nearPine = Y.pine(lowPower ? 90 : 210, 3, 1), farPine = Y.pine(lowPower ? 14 : 20, 8, 1.05), stand = (l) => l.map(([x, y, z, s], i) => place(x, y, z, i * 2.4, 0, 0, s));
-  many('pine-trunk', nearPine.trunk, mat.wood, stand(trees.near)); many('pine-leaf', nearPine.leaf, mat.leaf, stand(trees.near), { tint: .2 }); many('forest-trunk', farPine.trunk, mat.wood, stand(trees.far), { cast: false }); many('forest-leaf', farPine.leaf, mat.leaf, stand(trees.far), { cast: false, tint: 1, hue: (q) => (q < .72 ? [.7 + q * .5, .75 + q * .4, .8] : q < .9 ? [2.1, 1.35, .7] : [2.6, 1.05, .5]) });
+  const trees = Y.forest(lowPower ? 420 : 900), nearPine = Y.pine(lowPower ? 200 : 430, 3, 1), stand = (l) => l.map(([x, y, z, s], i) => place(x, y, z, i * 2.4, 0, 0, s));
+  many('pine-trunk', nearPine.trunk, mat.wood, stand(trees.near)); many('pine-leaf', nearPine.leaf, mat.leaf, stand(trees.near), { tint: .2 }); many('weeds', Y.grass(), mat.leaf, stand(Y.weeds(lowPower ? 260 : 700)), { cast: false, tint: 1, hue: (q) => [1.5 + q * 1.3, 1.45 + q * .6, .9] }); many('forest', Y.spruce(), mat.leaf, stand(trees.far), { cast: false, tint: 1, hue: (q) => (q < .72 ? [.7 + q * .5, .75 + q * .4, .8] : q < .9 ? [2.1, 1.35, .7] : [2.6, 1.05, .5]) });
 
   await pause();
 

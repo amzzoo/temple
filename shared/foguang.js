@@ -70,7 +70,7 @@ export function buildFoguang() {
   return {
     map: FOGUANG_ID,
     walk: [...south, [TERRACE.x0 - .1, TERRACE.z1 - .5], [back, TERRACE.z1 - .5], [back, TERRACE.z0 + .5], [TERRACE.x0 - .1, TERRACE.z0 + .5], ...south.map(([x, z]) => [x, -z]).reverse()],
-    spawn: { x: -44, z: 0, r: 1.2 },
+    spawn: { x: -41, z: 0, r: 1.2 },
     // 从山门出去就离开（edge：没有牌子）。佛光寺在人间，接哪一张图由总图定
     objects: { toTemple: { x: GATE.x - 1.6, z: 0, hw: .8, hd: 1.5, to: 'temple', edge: true } },
     stops: [{ key: 'hall', x: 33, z: -1.2 }], // 直达高台：预览用
