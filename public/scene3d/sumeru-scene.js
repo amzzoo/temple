@@ -68,7 +68,7 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
   put('net', { near: K('net'), radius: R, limit: R + 8, fade: true, material: lace });
   put('strip', { far: K('strip'), radius: R, fade: true, farMaterial: lace });
   put('gate', { near: K('gate'), far: K('gateFar'), radius: lowPower ? R : R + 5, limit: 190, cast: K('gateFar') });
-  put('tala', { near: K('tala'), far: K('talaFar'), radius: R - 2, material: lace, cast: K('talaFar') });
+  put('tala', { near: K('tala'), far: K('talaFar'), radius: R - 3, material: lace, cast: K('talaFar') });
   put('palace', { near: city.get('royal'), far: city.get('royalFar'), radius: lowPower ? 24 : 44, cast: city.get('royalFar') });
   put('podium', { near: K('podium'), limit: 150, cast: K('podium') });
   put('banner', { near: K('banner'), far: K('bannerFar'), radius: lowPower ? 14 : 34, cast: K('bannerFar') });
