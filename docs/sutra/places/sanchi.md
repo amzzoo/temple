@@ -6,131 +6,134 @@
 
 等级：【史】原文有；【考】考古报告；【存】现存实物；【推】从上面推；【设计】我们定的；【待核】有二手说法、数字被扫描文字弄坏或各说不一；【没查到】。
 时期：孔雀（阿育王，前 3 世纪）；巽伽（约前 2 世纪中）；百乘（Satavahana，前 1 世纪末–后 1 世纪初）；笈多（4–5 世纪）；中世纪（7–12 世纪）。
-**「已核」**的定义（本篇比嵩岳寺篇严）：我自己逐字对过原文。**本篇没有一条算「已核」。** 原因：我打开的网页文字（archive.org 的 OCR 全文、网页）是经网页工具**摘要回传**的，不是我自己逐字读到的整页；而且 OCR 把部分数字弄坏了。所以下面凡写「摘出」的，是工具摘出的句子，英文引文可能有字形偏差；凡数字被标「OCR 疑」的，必须对着扫描页核。英制是原文单位，米是我换算的（1 ft = 0.3048 m），【推】。
+**「已核」**＝我自己把 archive.org 上的 OCR 全文存到本机（只放在会话的临时目录，**没进仓库**），用 grep 搜到原句、对过上下文，下面附英文短引和页码。对的是 **OCR 文本，不是扫描页**，所以数字里被 OCR 弄坏的字（如「g in.」「© in.」）仍标【OCR 疑】或【待核】。页码＝该页页眉的页码，我看着页眉数的。英制是原文单位，米是我换算的（1 ft = 0.3048 m），【推】。**没有用任何照片。**
 
 ## 一、出处（打开了哪些）
 
-- **M**　John Marshall, *The Monuments of Sanchi*（Marshall、Foucher、Majumdar，第 1 卷正文 Text，1930 版）。<https://archive.org/stream/india.history.resource.100469/100469_djvu.txt>（全文约 92 万字符；我读到第 0–30 万字符，即前言、第一二章、第三章「大塔和阿育王柱」、第三塔开头。**塔门的逐件描写和各门尺寸在 30 万字符以后，没读到**）。摘出，未逐字核。页码是工具按页眉推出的，可能差一页。
-- **G**　John Marshall, *A Guide to Sanchi*, 1918。<https://archive.org/stream/in.ernet.dli.2015.169375/2015.169375.A-Guide-To-Sanchi_djvu.txt>（OCR 全文约 27.9 万字符，我读到 0–30 万，即全书）。摘出，未逐字核。本书对塔门雕刻的分门描述用的就是它。
-- **W**　英文维基「Sanchi」<https://en.wikipedia.org/wiki/Sanchi>（二手；只用来对数字和年代，引它的脚注标号 [n] 不等于我读过那个脚注的原书）。「Sanchi Stupa No. 1」那页读不到（404），**没读**。
-- **Mv**　《大史》（Mahavamsa）第十三章，Geiger 英译，<https://www.budsas.org/ebud/mahavamsa/chap013.html>。摘出，未逐字核；页面不分节号，所以**没有偈号**。
-- **U**　UNESCO 世界遗产 524 号页（whc.unesco.org/en/list/524/）：**打不开（HTTP 403），没读到**。ASI 官网：**没打开**。
-- **没读到原书的**：《岛史》（Dipavamsa）原文；ASI 的现行勘测、维修报告；Cunningham《Bhilsa Topes》（1854）；Foucher、Dehejia、Huntington 等艺术史论著；Marshall《Monuments》第二、三卷（图版、铭文表）。其中有关的结论下面都标【待核】或【没查到】。
-- 家里文件里已有的桑奇网页（landscape.md 引的 Smarthistory、Commons 页）这次**没重开**，不当本篇的依据。
+全文都存的是 archive.org 的 `_djvu.txt`，2026-12-31 取：
+- **M**　Marshall, *The Monuments of Sanchi*, vol. 1 Text（1930；<https://archive.org/stream/india.history.resource.100469/100469_djvu.txt>，约 150 万字节）。下文页码为 vol. 1 的页码。**已核**（OCR）。第三章「大塔和阿育王柱」p.19–44、第 4 章第二、三塔 p.78 一带、色彩 p.162、铭文分析 p.268–9 都对过原句。
+- **G**　Marshall, *A Guide to Sanchi*, 1918（<https://archive.org/stream/in.ernet.dli.2015.169375/2015.169375.A-Guide-To-Sanchi_djvu.txt>）。**已核**（OCR），塔门逐门描写 p.46–79 读完。另一本（in.ernet.dli.2015.278482）下载了，没用上。
+- **C**　Cunningham, *The Bhilsa Topes*, 1854（<https://archive.org/download/in.ernet.dli.2015.47299/2015.47299.The-Bhilsa-Topes_djvu.txt>）。**已核**（OCR 很差，数字字符有坏的）。取的是第 10–22 段（p.184–190）和第三塔一段（p.275–6）。
+- **F**　Fergusson, *Tree and Serpent Worship*, 1868（<https://archive.org/download/dli.ministry.27330/ignca-904-rb_djvu.txt>）。**已核**（OCR）；只取 Sanchi 的尺寸段，雕刻解说没读。页码没对（OCR 无页眉，只给行），标「F」。
+- **W**　英文维基「Sanchi」（二手，只对年代，没算已核）。
+- **Mv**　《大史》第十三章，Geiger 英译，<https://www.budsas.org/ebud/mahavamsa/chap013.html>：只经网页工具摘出，**未逐字核**；页面不分节号。
+- **没读到**：UNESCO 524 号页（403）；ASI 官网；《岛史》；Marshall vol. 2–3（图版、铭文表、Foucher 的雕刻解说）；Cunningham 的铭文表。
 
 ## 二、分期（哪个时期有什么）
 
-| 时期 | 有什么 | 等级、出处 |
+| 时期 | 有什么 | 等级、出处（已核＝OCR 原句） |
 |---|---|---|
-| 孔雀（阿育王，前 3 世纪） | 一座砖塔，直径约为今塔的一半；塔北、南一带还有阿育王柱，砂岩，狮子柱头（G p.38、43 说是萨尔纳特狮柱的一个版本）；寺的前身（庙 40 的石台，G 写原构「可能在孔雀时期」）。 | M p.24「about 60 feet in diameter at the base including the raised terrace」（砖塔含台约 60 ft）；G p.32「a structure of brick of about half the diameter of the present stupa」；G：庙 40。摘出·【待核】 |
-| 巽伽（约前 2 世纪中） | 砖塔外包石，直径增到 120 ft、高 54 ft；加高台（medhi）、双阶梯、绕行道、**无雕饰的石栏**、顶上平头（harmika）栏和伞；二、三号塔和它们的栏。 | M p.29–35；G p.10–11 说二、三号塔连栏属巽伽期。W：栏约前 150 年（或 175–125）。摘出 |
-| 百乘（前 1 世纪末–后 1 世纪初） | **四座塔门**，都在这时立，各相隔不过数十年；门上有铭。三号塔的南门稍晚，M p.43 写「was added probably in the early part of the first century A.D.」。 | M；G p.31「the latter part of the first century before the Christian era」（四门）；G p.12 归入 Andhra 期。W：50 BCE–1 世纪，最早的归 Satakarni II（前 50–25）。**四门的先后各说不一**，见四 |
-| 笈多（4–5 世纪） | 在四个入口（阶梯处和三个塔门处）靠塔放坐佛像，「in the attitude of meditation」（G，摘出）；栏上有笈多铭（年 131，upasaka Harisvamini 之施，G p.35，摘出）。 | 摘出·【待核】；佛像的年代 G 写笈多，我没读到那一页 |
-| 7–12 世纪 | 庙 17、18、45、46 等殿，僧院 36–38、43–47（G：僧院 37 约 7 世纪，庙 46 约 10–11 世纪，僧院 45/47 不早于 12 世纪），庙 40 的石台加长；纳伽像（3–4 世纪，G）。 | G，摘出 |
+| 孔雀（阿育王，前 3 世纪） | 一座砖塔，约为今塔直径的一半；阿育王柱，立在这座塔南门前约 50 ft | 已核。M p.24（Marshall 自己的推断，「There can be little doubt… it was of about the same size as the Stūpa of Aśoka at Sarnath, i.e., about 60 feet in diameter at the base including the raised terrace」；原塔被毁，原设计「impossible now to determine」）；G p.32「of about half the diameter of the present stupa」；M p.25 「At a distance of about 50 feet from the South Gateway of his stūpa the Emperor Aśoka set up one of his magnificent pillars」 |
+| 巽伽（约前 2 世纪中） | 砖塔外包石：直径 120 ft、高 54 ft；高台、双阶梯、绕行道、**无雕饰的地面石栏**、平头栏和伞；二、三、四、六号塔和它们的栏 | 已核。M p.29「the diameter of the structure was increased to over 120 ft. and its height to about 54 ft.」；M p.36「in the second century before our era」；M p.78 二号塔属巽伽期；W：栏约前 150 年（二手） |
+| 百乘（Andhra，前 1 世纪末–后 1 世纪初） | **四座塔门**；三号塔的栏和它的南门 | 已核。M p.36「the four imposing gateways, which were to be added by the Andhras a century later」；M p.37「not more than two or three decades intervened between the building of the four gateways」；三号塔南门「added probably in the early part of the first century A.D.」(M p.43)。F：Maisey 以为有铭的南门最老，「the Gateways are not all of the same age」；F 把 Satakarni 一世算成 10–28 年。W 说最早的归 Satakarni II（前 50–25）——**这与 F 相反，各说不一** |
+| 笈多（4–5 世纪） | 四个入口靠塔加坐佛像；栏上有笈多铭，其中供「养一个乞食比丘、点灯」 | 已核。M p.38–9：四尊像在 Udayagiri 同时代；G p.35 「dated in the Gupta era 93 (A.D. 412-13)」「(A.D. 450-51)… maintaining lamps in the 'Jewel house' and in the place where the images of the four Buddhas are seated」 |
+| 7–12 世纪 | 庙 17、18、45、46、僧院等 | G（庙 46 约 10–11 世纪等，摘自 G，没逐条核） |
 
-**我们选：公元 1 世纪（约 30–70 年），四座塔门刚立好、石头还新**【设计，依据在 M p.43、G p.31、W】。那时【有】：
-- 巽伽的石包塔、台、梯、栏、平头、伞；四座塔门（南、西、北、东）；阿育王柱（近南门，完好，约 42 ft）；二号塔、三号塔（三号塔的南门刚立，**我们不画它的门**也可以，见九）；一座砖石平台上的老庙 40 的石台和石柱（柱「hardly later than first century B.C.」，G）。
-- 栏上和门上有**早期婆罗米文的捐造题名**。
-【没有】：塔前的坐佛像（笈多）；7–12 世纪的殿和僧院；现代的修复（1912–19 年 Marshall 主持扶正第一塔、重砌台和梯；这条是我知道、**没读到页**，【待核】）、铁栏、草坪、石步道、牌、售票口、博物馆；二号塔、三号塔后来的修缮。
-**不要画**：塔四个入口的坐佛；塔门上的游客；今天栏外的绿化带；梯子的铁扶手；庙 17、18 的平屋顶（笈多）。
+**我们选：公元 1 世纪（约 30–70 年），四座塔门刚立好、石头和涂饰都还新**【设计】。
+【有】：巽伽包石大塔（台、梯、栏、平头栏和伞）；四座塔门（南、北、东、西，次序见四）；阿育王柱（完好，约 42 ft，距南门约 50 ft）；三号塔、二号塔（及其栏）；栏和门上的早期婆罗米捐造题名；砖台上的庙 40 的石柱（G：不晚于前 1 世纪）。
+【没有】：四个入口的坐佛（笈多）；**笈多铭里「点灯」的供养（公元 412、450 年，不是 1 世纪）**；7–12 世纪的殿和僧院；1912–19 年 Marshall 的修复；今天的铁栏、草坪、牌、博物馆。
+**不要画**：塔四个入口的坐佛；游客；庙 17、18 的平屋顶（笈多）；任何今天的修复痕迹。
 
 ## 三、尺寸（每个数附出处；各说不一都列）
 
-英制来自 M 的 OCR 全文；**标「OCR 疑」的要对扫描页**。
+M、C、F 三家的原文单位是英尺，米是我换的【推】。**「已核」＝原句在 OCR 文本里找到；标【OCR 疑】的数字字符是坏的。**
 
-| 项 | 数字 | 米（推） | 出处、问题 |
+| 项 | M（Marshall 1930） | C（Cunningham 1854） | F（Fergusson 1868） |
 |---|---|---|---|
-| 大塔覆钵直径 | over 120 ft | 约 36.6 | M p.29（「exclusive of the crowning rail and umbrella」）；G p.32；W infobox 36.6 m。三处一致 |
-| 覆钵高 | about 54 ft（不含顶栏和伞） | 约 16.5 | M p.29；G p.32；W 16.46 m |
-| 台基（medhi） | 平均高 15 ft 6 in；脚下向外出 5 ft ？in（OCR「5 ft. g in.」，疑 9）；收分 1:5 | 4.72；约 1.75 | M p.29。OCR 疑 |
-| 台上平面 | 覆钵截顶，顶平台直径约 38 ft | 约 11.6 | M p.31 |
-| 双阶梯 | 向南一座，轴线偏南向西约 15 度；踏面宽约 17 in（中间），级高约 7 in；级数：原文「25½」疑是 25 级，注称图上是 36 | 0.43；0.18 | M p.30；级数**待核** |
-| 阶梯处 | 角柱 3 ft 10 in 高 × 8 in 宽；其余栏柱 2 ft 5 in 高 | 1.17；0.74 | M p.35。OCR 疑 |
-| 台上绕行道（pradakshina patha） | 宽约 9 ft ？in（OCR「9 ft. © in.」，疑 6）；近阶梯处约 12 ft 9 in；铺石厚约 3 in、宽约 3 ft 7 in | 约 2.9；3.9 | M p.35。OCR 疑；G p.31「keeping the stupa always on their right hand」 |
-| 地面石栏（vedika）离台脚 | 约 9 ft 6 in | 约 2.9 | M p.33 |
-| 地面石栏高 | 立柱 8 ft 4 in + 压顶 2 ft 3 in；脚注：立柱全长平均约 10 ft 4 in（含埋入 2 ft 6 in 的毛石脚，G p.33 脚注「embedded… to a depth of 2 ft. 6 in.」是**顶栏**的埋深，不要混）。**我推栏高约 10 ft 7 in ≈ 3.2 m，这是把两个数相加得的，原文那一句数字被弄坏，【待核】** | 约 3.2 | M p.33 |
-| 地面石栏立柱间隔 | **没读到**（M 说每个象限 30 根，同句「10 in all」互相矛盾，OCR 疑；G p.33 脚注写顶栏「eight pillars along each side」）。设计：先取 3.2 m 栏高的 1/3 附近，等对扫描再改 | — | 【待核】 |
-| 平头（harmika）栏 | 方形，边长 21 ft 6 in，对角 30 ft 1 in；柱高 9 ft 11 in（OCR「g ft.」疑 9），含约 2 ft 6 in 毛脚；每边 8 根立柱 | 6.55；9.17；3.02 | M p.31；G p.33–34 |
-| 平头中央石箱盖 | 直径 5 ft 7 in、高 1 ft 8 in（这是舍利石箱的盖，M 说曾被误当伞） | 1.70；0.51 | M p.32；G p.34 |
-| 伞（chhatra）三重 | G 说「a stone umbrella」，**重数、直径、高没读到**。三重是常见的形制【推】。残件现在栏旁，位置没读到 | — | 【没查到】 |
-| 四座塔门总高、柱高、两柱间距、横梁长 | **没读到**。M 第三章塔门段（p.36–38）和 G 只有结构：「two square pillars surmounted by capitals」，「a superstructure of three architraves with volute ends」，柱头上「four square blocks set in pairs」（G p.38，摘出）。我记得总高约 8.5 米，**这是记忆，不是读到的，不用** | — | 【没查到】，要读 M 第 3 卷图版表 |
-| 三号塔南门（对照） | 高 17 ft；栏柱间隔约 3 ft 2 in；立柱宽约 1 ft 6 in | 5.2；0.97 | M p.44（OCR 疑） |
-| 阿育王柱 | 完好时约 42 ft，圆形、微收的一整根砂岩；下 8 ft 粗凿圆脚；柱距南门约 50 ft。**柱径没读到** | 12.8；2.4；15.2 | M p.25–30。残柱今只下段在原位（W [14]，二手） |
-| 二、三号塔 | 三号塔直径约 40 ft（G，摘出，OCR 疑），栏近 8 ft 高（G，摘出）；二号塔石室距平台 7 ft。**位置（相对大塔）没读到页**；我记得三号塔在大塔东北、二号塔在西坡低一层，**待核** | 12.2；2.4 | 【待核】 |
-| 山丘 | 低矮的鲸背形，高不到 300 ft（相对高度）；山下是毗提写（Vidisa）城，约 5 英里外 | <91 | G p.3；M p.11；G p.10 脚注（Besnagar）。**海拔、坡度、山顶面积没查到**，没有用高程接口 |
-| 原砖塔核 | 砖 16×10×3 in | 0.41×0.25×0.08 | M p.19（引 Maisey） |
+| 覆钵直径 | 「over 120 ft.」（p.29）≈36.6 m | 106 ft（§10，p.184）| 121 ft（含台） |
+| 覆钵高 | 「about 54 ft.，exclusive of the crowning rail and umbrella」（p.29）≈16.5 m | 42 ft | dome 39 ft |
+| 台基（medhi）高 | 「average height of 15 ft. 6 in.」（p.29）≈4.7 m；脚下出「5 ft. g in.」【OCR 疑，9?】；收分 1:5 | 14 ft，出 5½ ft，收分 2½ ft | 14 ft |
+| 台上绕行道宽 | （在台上，无单独数）| — | 5 ft 6 in |
+| 顶平台 | 约 38 ft（p.31）| 34 ft | 34 ft |
+| 地面绕行道（栏内）宽 | 「approximately 9 ft. ©  in.」【OCR 疑，6?】，阶梯脚处约 12 ft 9 in（p.35）；石板约 3 in 厚、宽 3 ft 7 in | 平均 ？ft 7 in【OCR 坏】；东西 144½ ft × 南北 151½ ft（§14，椭圆，差 7 ft）| 栏离台脚 9 ft 6 in，南面缩到 6 ft 4 in |
+| 栏离台脚 | 「about 9 ft. 6 in.」（p.33）≈2.9 m；南面椭圆，阶梯脚处少约 2 ft 6 in | — | 9 ft 6 in（同）|
+| 地面石栏高 | 立柱 8 ft 4 in + 压顶 2 ft 3 in（p.33，「averages ？0 ft. 7 in.」数字坏，**8'4"+2'3"=10'7"≈3.2 m 是我加的**）；脚注：立柱全长约 10 ft 4 in，其中 2 ft 在地下，宽 2 ft 2 in | 立柱 9 ft 10½ in 高、宽 1 ft 10½ in；压顶 2 ft 3 in 高 × 2 ft 1 in 厚；入土 16–18 in（§15–17）| 11 ft |
+| 立柱数、间隔 | 「In each quadrant… 30 uprights」，「106 are original and 14 restored」→ 共 120（p.33）；间隔没写 | 柱间「2 feet ？ inch」【OCR 坏】；横档 3 道，每道长 2 ft 1½ in、间隔 ？4 in；压顶跨两个柱间 | 约 100 根 |
+| 横档数 | 3（p.33–36 说到两道变三道的交接）| 3 | — |
+| 阶梯 | 「25½ steps」每段，踏面约 17 in、级高约 7 in；脚注 「The plan on Pl. 4 erroneously shows 36 steps in each flight」（p.30）；轴「about 15 degrees west of south」；两段在小平台会合 | 双阶梯，平台 10 ft 见方 | 双阶梯 |
+| 阶梯栏 | 角柱 3 ft 10 in 高 × 8 in 宽；其余 2 ft 5 in（p.35）；有圆章雕刻 | — | — |
+| 平头栏 | 方形，边长 21 ft 6 in，对角 30 ft 1 in；柱高 「g ft. 11 in.」【OCR 疑，9】含约 2 ft 6 in 埋入（p.30–32）≈6.55 m；每边 8 根（G p.34 脚注）| 方形，柱高于地面栏 | 方 11 ft 6 in，16 根 ——**和 M 差一倍，M 说他有按压顶石逐块定尺寸** |
+| 石箱盖 | 「5 ft. 7 in. in diameter and 1 ft. 8 in. high」（p.32）；M 明说这是**石舍利箱的盖，被 Cunningham 和 Maisey 误当成伞**（「parts, not of an umbrella at all, but of the lid of a massive stone relic-coffer」，p.32）| 当伞：「cupola 5 ft 6 in diameter, 2 ft high」 | — |
+| 伞 | **M、G 都没给尺寸。** | 见上，已被 M 否定 | — |
+| 塔门 | **没给总高**；结构见四；柱位距台脚和三号塔南门 17 ft（p.44）| 柱 13 ft 8 in 高 × 2 ft 3 in 厚；柱头高 4 ft 6 in；「The total height of the gateway is 18 feet 2 inches」（13'8"+4'6"，**只到最下横梁下**，我推）；宽 「7 feet ？ inch」【OCR 坏】；最下横梁长 19 ft 9 in，拱起 4 in，两头各出 4 ft 5 in；第二梁高 2 ft 1 in，出 4 ft 2 in；第三梁高 1 ft 9½ in，出 3 ft 11 in；梁间 2 ft 2½ in；顶有直径 3 ft 以上的法轮 | — |
+| 阿育王柱 | 「about 42 feet in height」（p.25）≈12.8 m；下端粗凿圆脚约 8 ft（p.26–8）；距南门约 50 ft（p.25 和 p.30）≈15 m；**柱径没读到** | 底径？ | — |
+| 三号塔 | 直径 49 ft 6 in（含台，不含栏）；高 27 ft（含平头、伞 35 ft 4 in）；在主台地东北角，距大塔约 50 yards；南门高 17 ft；栏高「nearly 8 ft」（压顶 1 ft 8 in + 立柱 6 ft 3 in）；栏柱中心距约 3 ft 2 in（p.42–44；三号塔一节的开头页码未对）| 直径 39 ft，基座 3½ ft，台 ？ft 出 ？4 in，阶梯宽 5 ft 2 in，平台 7 ft 6 in 见方（p.275–6）| dome 40 ft 在 52 ft 台上 |
+| 二号塔 | 直径 47 ft（不含栏），高 29 ft（顶伞 37 ft）；栏立柱 88 根（3 根新修）；立柱高 5 ft 1 in–6 ft 4 in（p.78，**位置没读到页**）| — | — |
+| 山丘 | 「less than 300 feet in height」，鲸背形（G p.3）；M p.11 同；Vidisa 约 5 英里外（G p.10 脚注）| — | — |
+
+**各说不一**：覆钵直径 106（C）/ 120（M）/ 121（F）；覆钵高 42 / 54 / 39；平头栏 21'6"（M）/ 11'6"（F）；栏高 10'7"（M）/ 12'1½"（C，立柱 9'10½"+压顶 2'3"）/ 11'（F）；栏柱 120（M）/ 约 100（F）。**取 M 的**（近年的测量，且有上下文），其余留在表里。圆周：以 C 的椭圆 144.5×151.5 ft 与 M 的 120 根相容（节距约 4 ft 1 in，**我算的**）。
+**塔门总高：三本书都没有直接给**（M 的正文没有，在图版说明里；C 给到下梁 18 ft 2 in）。设计取 8.5 m 的话是依据我的印象，**必须标「设计」**，要读 Marshall vol. 2 图版表才能核。
 
 ## 四、塔门雕刻：哪一座刻什么
 
-**无佛像的时期用什么表示佛**（M p.40–46、G，摘出）：
-- **菩提树（pipal）**，常带一个**空座**（throne）——「represented quite simply by a throne beneath a pipal tree」（M p.42）。这是我们「空座」的诚实原则最直接的根据。
-- **法轮**：「the symbol of the first sermon became a wheel」（p.43）。
-- **足迹**（带轮纹）：「footprints (pada) of the Buddha with the wheel (chakra) beneath the sole」（p.46）；东门中梁上足迹上面撑**伞**。
-- **塔**：般涅槃以「his stupa or funeral tumulus」表示（p.43）。
-- 七佛：用五座塔、两棵树，每座前一个座（G，北门最上梁，摘出）。
+**次序和年代（各说不一）**：M p.36「The first of the four to be erected was the one at the south entrance… followed, in chronological order, by those at the northern, eastern and western entrances」（南→北→东→西）；G p.37–8 却写「between the building of the Southern and Western gateways」只相隔数十年（并没排序）。F：Maisey 以为有铭的南门最老。**统一用 M 的次序**；一号塔每座门前加的栏段：南、北两座和原栏一致，东、西两座柱子矮、刻面浅（M p.36–7）。
+**结构**（M p.37，G p.38）：两根方柱；柱头（狮、象或矮人）；三道带卷头的横梁；横梁间四块方「die」和三根短柱，间有圆雕的人、象、骑者；柱头顶上是树神女（yakshi）托住下梁的出头；顶上是法轮，两侧药叉持拂尘，再外是三宝标。每座门的内侧柱上刻一位药叉（G p.43：北 Kubera、南 Virudhaka、西 Virupaksha、东 Dhritarashtra）。M：南门的狮子是阿育王柱狮的「very inferior copies」（G p.38 脚注），西门柱头是矮人，其余是象。
+**无佛像时期用什么表示佛**（G p.40–43，已核）：
+- 菩提树＋空座：「represented quite simply by a throne beneath a pipal tree… or by the tree alone, with one or more umbrellas and streamers」（p.42）；G p.40 「never portraying the Buddha in bodily form, but of indicating his presence merely by some symbol, such as his foot-prints or the throne on which he sat, or the sacred tree」。
+- 法轮：「the symbol of the first sermon became a wheel, which is sometimes set on a throne, sometimes on a column」（p.43）；出生：莲花（摩耶坐在莲上，二象浇水）；涅槃：「his stupa or funeral tumulus」（p.43）；七佛：塔和树，各前有座。
+- 足迹：「footprints (pada) of the Buddha with the wheel (chakra) beneath the sole」，在北门左柱底（p.45）；大出离里「his sacred footprints surmounted by the umbrella」（东门中梁，p.61）；「the umbrella symbolical of his Master's presence」。
+- 空座＋伞：Uruvilva 一幕「the throne indicating the presence of the Buddha, surmounted by the umbrella」（东门左柱内面，p.66）；Bimbisara 来访「symbolised by his empty throne」（p.65）。
 
-**各门的内容**（摘自 G p.37–79；方位、哪一梁各说是否准确**待核**，要对 M 第 3 卷）。M 另说南门中梁的施主是 Balamitra（Aya-cuda 的弟子），他也施西门右柱（M，摘出）。
+**各门内容**（G，已核；G 页码后）。F/M 的「Foucher 说」没读，**不引**。
 
-| 门 | 摘出的题材 |
+| 门 | 内容（前 front / 后 back） |
 |---|---|
-| 南 | 上梁：诞生（摩耶坐莲花）；中梁：阿育王访罗摩村塔；下梁：分舍利之战；背面上梁：七佛，中：六牙象本生。内侧右柱：忉利天礼拜菩萨发。铭：Ananda，Vasithi 之子、「rajan Siri-Satakani」的工匠头所施（G p.48，拼写有 OCR 噪声） |
-| 西 | 上梁：七佛；中梁：初转法轮（鹿野苑）；下梁：六牙象本生；背面：拘尸那罗的舍利、分舍利；正面下梁：降魔。右柱：大猴本生；左柱：Syama 本生和菩提树成道 |
-| 北 | 上、中梁：七佛；下梁：Alambusa 本生、须大拏（Vessantara）本生。右柱：自忉利天下降、迦毗罗卫神变；左柱：舍卫城、祇园、王舍城。（我们 landscape.md 已引北门祇园浮雕） |
-| 东 | 上梁：七佛；中梁：大出离（Mahabhinishkramana）；下梁：阿育王礼菩提树。右柱：六欲天；左柱：迦叶在优楼频螺的转化（火神殿、蛇）。东门下梁另有：塔，大象供养；右柱内面：座表示佛，傍有榕树 |
+| 南（p.46–52） | 前：上梁＝摩耶立莲、二象浇水（诞生）；中梁＝阿育王访罗摩村塔（中央一塔，题 Balamitra 施）；下梁＝药叉捧花环（小人像）、孔雀。后：上梁＝三塔四树七佛（铭：Ananda，Vasithi 之子，「foreman of the artisans of rajan Siri-Satakani」，p.48）；中梁＝六牙象本生；下梁＝分舍利之战（拘尸那罗围城）。左柱：法轮立柱（三十二辐）、阿育王驾车、阿育王夫妇礼菩提树殿、忉利天礼拜菩萨发（象牙雕工铭）|
+| 北（p.52–60） | 前：上梁＝五塔二树七佛；中梁＝七树七佛；下梁＝Alambusa 本生、须大拏（Vessantara）本生（前后连续，几乎占满整梁）。后：中梁＝降魔（菩提树、金刚座、魔和魔女和魔军）；上梁＝六牙象本生。右柱：自忉利天下降（梯、树、座）、迦毗罗卫神变（banyan 树、座、空中经行）、猴献蜜、树座礼拜。左柱：舍卫城——芒果树和座；祇园（三座精舍前各一座，地上铺金币）；波斯匿王出城；王舍城——因陀罗石窟、竹林精舍（座和竹）；背面＝涅槃塔。|
+| 东（p.60–68） | 前：上梁＝七佛；中梁＝大出离（Kanthaka，诸天托马蹄，Chhandaka 持伞；足迹和伞）；下梁＝阿育王礼菩提树。后：上梁＝七佛；中梁＝成道（座、菩提树、众兽和龙）；下梁＝塔，象献花果。右柱：六欲天；内面＝净饭王礼拜（树座）、摩耶托梦（白象入胎）、迦毗罗卫行列、经行；背＝菩提树栏。左柱：菩提殿、行走水上（Nairanjana）、频婆娑罗来访（空座）；内面＝因陀罗梵天礼座、火神殿降蛇、木火祭祀神变；背＝涅槃塔 |
+| 西（p.68–79） | 前：上梁＝七佛；中梁＝鹿野苑初转法轮（轮在座上、群鹿，两端各树座）；下梁＝六牙象本生。后：上梁＝拘尸那罗的舍利；中梁＝分舍利之战（七伞）；下梁＝降魔（金刚座殿、魔军溃逃）。右柱：大猴本生；菩萨在兜率天说法（树座和诸天）；树座；柱底三狮。内面＝成道。（左柱没读）|
 
-**适合做浮雕贴图的 8 块**（全是设计，构图取摘出的一句；成品不照搬某张照片，另按文字构图）：
-1. 东门中梁·大出离：空马、伞盖（持伞者）撑在空处表示太子，随从低头。「空」本来就是这块的构图。
-2. 东门中梁（或下梁）·足迹和伞：一对带轮的足迹，上张伞。
-3. 北门下梁或北门左柱·祇园：舍卫城的园，树和屋，前面一个空座。
-4. 西门中梁·初转法轮：一个法轮，左右鹿和听众。
-5. 南门上梁·诞生（摩耶坐莲、两象灌水）：这是佛传里唯一画「人」的，**用于塔门正面，可画。**
-6. 北门上梁·七佛：五塔二树，座前各空座。适合做横长条。
-7. 大树和空座：东门右柱内面「座旁榕树」。
-8. 塔和大象供养（东门下梁）。
-不选：战争、分舍利（人多、暴力）；降魔（魔军）。
+**适合做浮雕贴图的 8 块**（已对原文；构图是我们的设计，不照任何照片）：
+1. 东门中梁・大出离（G p.60–1）：左城门，Kanthaka 出城、诸天托蹄，Chhandaka 持伞，右一串四次重复，最后「sacred footprints surmounted by the umbrella」。**全无人身的太子，只有伞和足迹。**
+2. 南门或北门・菩提树和空座（G p.42）：一棵菩提，座在前，伞、飘带，两侧礼拜。
+3. 西门中梁・初转法轮（G p.69）：轮在座上，群鹿，两边树座。
+4. 北门左柱二层・祇园（G p.58–9）：三座精舍各一座在前，前景铺金币，波斯匿王出城。（我们 landscape.md 已引过。）
+5. 北门上梁/中梁・七佛（G p.52）：五塔二树，座前各一，横长条，适合重复贴图。
+6. 北门右柱・自忉利天下降（G p.56）：梯、树座在顶和底，诸天随下。
+7. 东门下梁・塔和象献花果（G p.62）。
+8. 南门上梁・摩耶（G p.47）：立莲上，二象浇水。**摩耶是人形，可画；佛不画。**
+不选：分舍利之战、降魔军（兵、魔，不适合我们的场景）。
 
 ## 五、那时的修行（只写有依据的）
 
-- **右绕**：塔始终在右手边，G p.35「keeping the stupa always on their right hand as they processed」（摘出）。台上绕行道和地面栏外的道都是为此。
-- **题名捐造者**：栏柱上「whose names can still be seen incised in early Brahmi characters」（G p.34，摘出）；庙 40 的柱子、小柱上也有早期婆罗米捐造文（G，摘出）。南门铭写捐造者是国王的工匠头（见四）。**比丘、比丘尼、居士各占几成：我没读到铭文表**，【没查到】；M 第 3 卷铭文才有；不写比例。笈多期有居士女 Harisvamini 的题名（G p.35）。
-- **僧舍**：有僧院基址（G：僧院 36–38 等，时期多在后代）；**1 世纪僧院是什么样、住多少人：没查到**，不画僧舍。
-- **供灯、花、香**：塔上顶栏柱头、塔门有花、花环雕刻；**那时是否实际供灯、供花：没读到依据**，我们的供灯是游戏动作，标【设计】。
-- **与摩哂陀**：Mv 第十三章：摩哂陀去锡兰前到母亲提毗（Devi）的城毗提写山（Vedisagiri），「he visited his mother」，她「led the thera up to the lovely vihara Vedisagiri」（摘出）。这页**没写**是她造了寺；也没写 Vedisagiri 就是桑奇，W 说「thought to be」。所以写成：**【推·待核】传说里的毗提写山寺，被认作桑奇一带，不是确证**。《岛史》没读。
-- 阿育王娶毗提写商人之女提毗（Mv，同页摘出）；她是不是桑奇建寺的原因，是传说，不画。
+- **右绕**：G p.35「keeping the stupa always on their right hand as they processed」（已核）；塔门雕刻里 N 门右柱有「a representation of a Tope and of two worshippers walking round it, with garlands in their hands」（C §10，已核；这是 Cunningham 的一句，M 没找）。
+- **捐造题名**：M p.34 「Most of the pillars, cross-bars and coping stones of this balustrade bear votive inscriptions recording the names of the donors… mostly mendicant monks or nuns (bhikshu or bhikshuni) but many also laymen.」（已核，**这是 M 的定性，没有数字比例**）；M p.268–9：Nun Achala of Nandinagara 的两条（No.170 地面栏、No.465 台栏）；nun Dharmasena of Kurara（No.562、No.664）；upasika（居士）Isidata（Nos.142、500）。「donors from Vidisa」：M p.34「lay-worshippers and other townsfolk from Vidisa, monks and nuns from Sāñchī and the neighbouring monasteries of Ākara, pilgrims from further afield」。门上：南门中梁和西门右柱的施主同为 Balamitra（Aya-cuda 的弟子）；东门南柱和西门北柱同为 banker Nagapiya of Achavada（M p.37）；南门上梁铭＝国王工匠头 Ananda；忉利天一幕是 Vidisa 象牙工匠所施（G p.52）。**统计比例没读到（要读 vol. 2 铭文表）**。
+- **点灯、供养僧**：只有笈多铭：412–13、450–51 年（G p.35 和 M 同一铭的引文，已核；M 页码未对）。**1 世纪没有读到点灯记录——不要画灯。**
+- **花、花环**：门上浮雕里有人持花环礼拜（G 各门）；真实供花没有记录【推：设计】。
+- **僧舍**：有僧院基址，但 G 的年代多在 7 世纪以后；1 世纪僧院形制**没查到**。
+- **摩哂陀**：Mv ch.13（摘出，未逐字核）：「When he came in time to Vedisagiri the city of his mother Devi, he visited his mother」；「she led the thera up to the lovely vihara Vedisagiri」。此页没说是她造的；没说 Vedisagiri＝桑奇（W「thought to be」）。**【推·待核】不画。**
 
-## 六、颜色和材质
+## 六、颜色和材质（M 本人写了，已核）
 
-- 塔门、石栏：**砂岩**，本色（淡黄褐到暖灰，有铁锈红条纹）。塔门没有读到彩绘的记录。G 摘出：塔体的灰泥层「further relieved with colours and gilding」（p.33，指覆钵的灰泥；**什么颜色、涂在塔体还是门，我没读到**）。所以：塔体（覆钵）涂白灰是【推·设计】（常见说法，没有读到具体颜色）；塔门不画彩，只用石头本色，加一点灰泥残白。
-- 地面：绕行道铺大块方石板（G：宽 3–4 ft、长 6–8 ft，是「石铺地」，用于庙 40 一带，不是大塔；大塔绕行道石板厚约 3 in，宽约 3 ft 7 in，M p.35）。
-- 周围植物和季节：**没读到依据**。山坡上有零散乔木，设计取枯季之末的干草，疏林（榕、菩提）；不画热带雨林。
-- 光：设计，上午偏东、下午偏西的低光，让塔门浮雕有侧影；不用夜景。
-- 水、湖：没读到；landscape.md 的「湖畔」说法不是本篇依据。
+- **塔体灰泥**：M p.30「was doubtless finished off with a coating of finer plaster, which has since perished, and… was probably embellished by swags or garlands in relief」；G p.33「possibly embellished with swags or garlands in relief hanging from projecting horns, and further relieved with colours and gilding」；F：chunam 厚约 4 in，「whether ornamented with painting or moulded plaster… cannot be ascertained」。
+- **巽伽期的整体色**（M p.36，**M 的想象，不是出土证据**）：「the dome was probably glaringly white, with the swags around it perhaps picked out in colours, while the balustrades, and, later on, the gateways, were red. The umbrellas on the summit may have been red or possibly gilded」；「once covered from plinth to pinnacle in whitewash」。
+- **石面上色**（M p.162，有实物残迹）：「the surface of the stone was reddened with a translucent stain」；「At a later date, gateways and railings were covered with a coat of creamy white lime followed by a thin red wash」，「still most clearly visible on the Eastern Gateway and balustrade adjoining it on the south」；「patches of both [polish and colour] are visible… especially on the Eastern Gateway」。红色是 geruka（红赭石＋石灰浆）。**所以：1 世纪初的塔门是磨光的砂岩加半透明红色底；奶白石灰＋薄红洗是更后的涂层（时间没读到）。**
+- 石材：M（石材一节，页码未对）：当地砂岩灰紫褐、脆；栏用 Nagouri 石（「grey-white sandstone」，buff 到粉，p.33）；塔体用本地深紫灰砂岩。
+- 植物、季节、光：**没读到依据。**设计：疏林榕、菩提，枯季，侧光。
 
 ## 七、走法建议
 
-【设计，只有塔的方位、双阶梯朝南、门四向来自 M/G】
-1. **山路上来**：从山的西北或南面的坡路（山下毗提写城在远方）；路上空旷，远处先看见塔顶的伞。
-2. **过塔门**：从南门入（阶梯也朝南，阿育王柱在门外右前约 15 m，M 说柱在南门外约 50 ft）。先看柱，再在门下停。
-3. **下层绕行**：栏内、台脚外，宽约 2.9 m 的道，塔在右手；道中线直径约 36.6+2×(1.75+1.5)≈ 43 m（设计取，栏离台脚 2.9 m 取中），周长约 135 m，走约 1.5–2 分钟。
-4. **上台基**：从双阶梯上台（约 4.7 m，十来步）；台上绕行道宽约 2.9 m（近阶梯 3.9 m），再绕一圈，近看覆钵、平头、伞。
-**建议的地图大小**（设计）：约 160×160 米，原点在塔心；x 向东，北是 −z。塔门四向偏角：阶梯轴线偏南向西约 15°（M p.30）；其余门同理偏转，设计取同角度。山顶平台不做大；山丘相对高不到 91 m，场景只做塔周 6–10 m 的缓坡。
-- 二、三号塔：只在远景做土丘上的小塔，位置按【待核】标出；先不做近景。
-- 性能：塔体、栏柱、门柱用 InstancedMesh；塔门做四件各自的几何，浮雕用法线贴图。
+【设计，只有塔、门的方位和阶梯角度有依据】
+1. **山路上来**：从山下 Vidisa 方向上（山高不到 91 m，缓坡）。
+2. **阿育王柱**：先在南门前右手边看到柱（距门约 15 m）。
+3. **过南门**：阶梯正对南门略偏（轴南偏西约 15°，M p.30）。
+4. **下层绕行**：栏内路宽约 2.9 m，塔在右手，圈约 140 m（栏径约 150 ft≈46 m，由 C 的 151 ft 与 M 的 120 ft 加 2×(5.75+9.5) ft 互相印证【推】）。
+5. **上台基**：双阶梯 25½ 级，台上绕行道宽 5 ft 6 in（F）。
+地图约 160×160 m，原点塔心；x 东，北为 −z。三号塔在主台地东北角、大塔东北约 50 yards（M，第三塔一节开头，页码未对：「near its north-east corner, about 50 yards from the Great Stūpa」）；二号塔位置没读到页。
 
-## 八、分件单（先做成独立样件的 5 件）
+## 八、分件单（独立样件 5 件）
 
-| 件 | 尺寸、依据 |
+| 件 | 尺寸，依据 |
 |---|---|
-| A　覆钵 + 台基 + 双阶梯 | 径 36.6 m，覆钵高 16.5 m；台高 4.72 m、出 1.75 m（待核）、收分 1:5；阶梯踏面 0.43、级高 0.18，级数取 25（待核，M 说图上 36）；轴线南偏西 15° |
-| B　平头 + 三重伞 | 平头栏方 6.55 m、柱高约 3.0 m、每边 8 根；中央石箱盖 1.7 m 径；伞重数、径为设计，只用「不高过覆钵宽的 1/3」 |
-| C　地面石栏（一段象限 + 入口缺口） | 离台脚 2.9 m、高约 3.2 m；立柱间隔【待核】，设计取约 0.9 m 立柱净距；三横梁、压顶；**无雕饰，不做圆章**（巽伽期的栏是素的，M/W；与 jeweled-stairs.md 引的二号塔圆章不同） |
-| D　南门（塔门） | 两方柱、四块头柱、三横梁带卷头；**总高、柱距没查到**：设计取 8.5 m 高、两柱净距约 4 m（**这是设计，标出来，等 M 第 3 卷核**）；浮雕用四中的 8 块贴图 |
-| E　阿育王柱 | 高 12.8 m，下 2.4 m 粗凿圆脚；砂岩磨光，狮子柱头；径没查到，设计 0.8 m 起收分；位置塔南门外约 15 m |
-可选：F　庙 40 的石台和石柱（柱距约 7 ft ≈ 2.1 m，台 137×91 ft ≈ 41.8×27.7 m，G，摘出；是否在 1 世纪的状态没核）。
+| A 覆钵＋台＋双阶梯 | 直径 36.6、高 16.5、台高 4.7、出 1.75（OCR 疑）、收分 1:5、阶梯 25½ 级、踏面 0.43、级高 0.18（M p.29–30）|
+| B 平头栏＋伞 | 栏方 6.55 m，柱高 3.0 m，每边 8 根；石箱盖径 1.7、高 0.51；**伞尺寸没有，设计** |
+| C 地面石栏一象限＋入口 | 离台 2.9 m；高约 3.2 m（M p.33）；每象限 30 根；3 道横档；素面；柱宽 0.66 m（2 ft 2 in）|
+| D 一座塔门 | 柱方 0.69 m（2 ft 3 in）、柱高 4.17 m（13 ft 8 in）、柱头 1.37 m（C）、下梁长 6.0 m（19 ft 9 in）、梁高另 2'1"、1'9½"（C，**M 无**）。总高没有——设计 |
+| E 阿育王柱 | 高 12.8 m；下 2.4 m 粗凿；径没有（设计）；距南门 15 m |
+可选 F 三号塔：直径 15.1 m、高 8.2 m、南门高 5.2 m（M）。
 
 ## 九、待核、没查到、不要画
 
-**待核**：塔门总高、柱距；地面栏立柱间隔；阶梯级数（25 或 36）；台基出的 5 ft ？in、绕行道 9 ft ？in、栏高的 OCR；三重伞；二、三号塔相对位置；各门雕刻的梁位（上、中、下）；四座塔门的建造先后（M 说相隔不过二三十年，W 说 Satakarni II 前 50–25 年为最早，各说不一）；南门是不是最早；《岛史》；UNESCO、ASI 页；施主中比丘、比丘尼、居士各多少；塔体的色彩。
-**没查到**：海拔、坡度、山顶面积、周边树种、1 世纪僧院形制；1 世纪是否供灯。
-**不要画**：笈多坐佛（四个入口）；7 世纪以后的殿、僧院；修复后的铁栏、草坪、步道；任何彩绘塔门（没依据）；人群、游客。
-**这版文字有什么没做到**：没有逐字核的原文（见开头）；四座塔门的尺寸表是空的，要读 M 第 3 卷（第 1 卷 30 万字符以后和图版表）补上；这是下一步，不是这篇已有的。
+**待核**：台基出的 5'？"、绕行道 9'？"、栏高 10'7"（OCR 坏）；平头栏 21'6"(M) 对 11'6"(F)；塔门的先后（M 对 W/F）；各门雕刻里 Foucher 对 G 的差异（没读 vol. 3）；二号塔位置；W 说「Satakarni II」对 F 说「第一个 Satakarni」。
+**没查到**：塔门总高、柱距（三本都不给）；伞；阿育王柱径；山的海拔和坡度；植物；1 世纪的僧舍；施主比丘/比丘尼/居士的统计比例；UNESCO、ASI 页。
+**不要画**：四个入口坐佛（笈多）；灯（笈多）；7 世纪后建筑；今天的修复；彩画人物（M 只有红色和白灰的证据）。
