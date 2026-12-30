@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './_browser-paths.js';
-import { buildNirmanarati, HALL, VAULT, TOWER, CLOUD, GROVES, TREES, FAR_FROM } from '../shared/nirmanarati.js';
+import { buildNirmanarati, HALL, HALL_POSTS, VAULT, VAULT_POSTS, TOWER, CLOUD, GROVES, TREES, FAR_FROM } from '../shared/nirmanarati.js';
 import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
+const { armLength } = await import('../public/scene3d/geom.js');
 globalThis.fetch = async () => { throw new Error('化乐天没有要下载的模型'); };
 const { buildScene } = await import('../public/scene3d/nirmanarati-scene.js'), { createBloom, KINDS, HIGH } = await import('../public/scene3d/nirmanarati-bloom.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildNirmanarati();
@@ -43,14 +44,21 @@ test('宝地像镜子：地上有的，倒影里都有一份，位置一样；�
   const m = new T.Matrix4(); for (let i = 0; i < at('far-palaces').count; i++) { at('far-palaces').getMatrixAt(i, m); assert.ok(Math.hypot(m.elements[12], m.elements[14]) > FAR_FROM); }
 });
 
-test('人的倒影：每人一个，姿势一样；自己另外还有六个影（经「一天之身無量處現」），都翻在地底下；飞起来只剩一个；人不在了就收起来', () => {
+test('人的倒影：在场几个人就是几个，各在自己正下方，姿势一样；不多画一个影子；人走了、看不到大家时都没有', () => {
   // 照 monk-vat.js 的样子：一整批实例，直接放在 realm.js 的 crowd 里
   const g = new T.BoxGeometry(.4, 1.3, .4), crowd = new T.Group(), who = new T.InstancedMesh(g, new T.MeshLambertMaterial(), 64), at = (i, x, z) => { who.setMatrixAt(i, new T.Matrix4().makeTranslation(x, .65, z)); g.attributes.aAnim.setXYZ(i, 5, 30, i); };
   for (const k of ['aAnim', 'aFade']) g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(192).fill(1), 3)); who.count = 2; at(0, 20, 90); at(1, 0, 100); crowd.add(who); scene.add(crowd);
-  const see = (y) => { built.update(5000, new T.Vector3(0, y, 100)); scene.updateMatrixWorld(true); scene.onBeforeRender(); return built.root.children.filter((o) => o.name === 'shade' && o.visible); };
-  let [s, ...more] = see(1.3); assert.equal(more.length, 0, '一次画完'); assert.equal(s.count, 8); const m = new T.Matrix4(), spots = new Set();
-  for (let i = 0; i < s.count; i++) { s.getMatrixAt(i, m); m.premultiply(s.matrixWorld); assert.ok(m.elements[13] < 0 && m.elements[5] < 0); spots.add([m.elements[12], m.elements[14]].map((v) => v.toFixed(1)).join()); if (i > 1) { assert.ok(Math.hypot(m.elements[12], m.elements[14] - 100) < 5); assert.equal(s.geometry.attributes.aAnim.getZ(i), 1, '六个影都照自己的姿势'); } }
-  assert.equal(spots.size, 8); assert.equal(see(20)[0].count, 2); who.count = 60; [s] = see(1.3); assert.equal(s.count, 60 + 6); who.count = 0; assert.equal(see(1.3).length, 0); crowd.removeFromParent(); assert.equal(see(1.3).length, 0);
+  const see = (y = 1.3) => { built.update(5000, new T.Vector3(0, y, 100)); scene.updateMatrixWorld(true); scene.onBeforeRender(); return built.root.children.filter((o) => o.name === 'shade' && o.visible); };
+  const [s, ...more] = see(), m = new T.Matrix4(), n = new T.Matrix4(); assert.equal(more.length, 0, '一次画完'); assert.equal(s.count, 2);
+  for (let i = 0; i < 2; i++) { s.getMatrixAt(i, m); m.premultiply(s.matrixWorld); who.getMatrixAt(i, n); assert.ok(m.elements[13] < 0 && m.elements[5] < 0); assert.deepEqual([m.elements[12], m.elements[14]], [n.elements[12], n.elements[14]]); assert.equal(s.geometry.attributes.aAnim.getZ(i), i); }
+  assert.equal(see(20)[0].count, 2); who.count = 60; assert.equal(see()[0].count, 60); who.count = 1; assert.equal(see()[0].count, 1); who.count = 0; assert.equal(see().length, 0); who.count = 2; crowd.visible = false; assert.equal(see().length, 0); crowd.removeFromParent(); assert.equal(see().length, 0);
+});
+
+test('镜头停在树干、柱子前面，不钻进去、不让它挡住人；自己长出来的树也算，化去就不算', () => {
+  const eye = (x, z) => new T.Vector3(x, 2.1, z), n = built.solids.length;
+  for (const [x, z] of [...TREES, ...HALL_POSTS]) for (let k = 0; k < 8; k++) { const yaw = k * Math.PI / 4, f = eye(x - Math.sin(yaw) * 4, z - Math.cos(yaw) * 4); assert.ok(armLength(f, yaw, .1, 9, built.solids, .15) < 3.4); }
+  const t = built.bloom.lists.tree[0]; let now = 1e7; for (let i = 0; i < 120; i++) built.update(now += 100, new T.Vector3(t.x + 5, 1.3, t.z)); assert.ok(built.solids.length > n && built.solids.some((b) => Math.abs((b.x0 + b.x1) / 2 - t.x) < .01));
+  for (let i = 0; i < 200; i++) built.update(now += 100, new T.Vector3(0, 60, 0)); assert.equal(built.solids.length, TREES.length + HALL_POSTS.length + VAULT_POSTS.length + 4);
 });
 
 test('「自化」：走近长出来，走开化去，飞高了不长；长的地方不压在宫殿、树、落脚处上；同一个地方每次都一样', () => {
