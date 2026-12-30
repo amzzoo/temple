@@ -67,14 +67,14 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
   put('rail', { near: K('rail'), radius: R, limit: R + 8, fade: true, cast: plate(.2, 1.36, 6) });
   put('net', { near: K('net'), radius: R, limit: R + 8, fade: true, material: lace });
   put('strip', { far: K('strip'), radius: R, fade: true, farMaterial: lace });
-  put('gate', { near: K('gate'), far: K('gateFar'), radius: lowPower ? R : R + 5, limit: 190, cast: K('gateFar') });
-  put('tala', { near: K('tala'), far: K('talaFar'), radius: R - 3, material: lace, cast: K('talaFar') });
+  put('gate', { near: K('gate'), far: K('gateFar'), radius: lowPower ? R : R + 2, limit: 190, cast: K('gateFar') });
+  put('tala', { near: K('tala'), far: K('talaFar'), radius: lowPower ? R - 4 : R - 8, material: lace, cast: K('talaFar') });
   put('palace', { near: city.get('royal'), far: city.get('royalFar'), radius: lowPower ? 24 : 44, cast: city.get('royalFar') });
   put('podium', { near: K('podium'), limit: 150, cast: K('podium') });
   put('banner', { near: K('banner'), far: K('bannerFar'), radius: lowPower ? 14 : 34, cast: K('bannerFar') });
 
   const at = mountain.get('trees'), spot = at.getAttribute('position'), size = at.getAttribute('color');
-  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => !lowPower || o.i % 3 === 1), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
+  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => (lowPower ? o.i % 3 === 1 : o.i % 5 < 4)), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
   // 海面四种莲花：优钵罗青、钵头摩红、俱物头（黄）、分陀利白
   const lotus = [], tones = [[LAPIS, GOLD], [RUBY, GOLD], [GOLD, GOLD], [SHELL, GOLD]];
   for (let i = 0; i < (lowPower ? 70 : 220); i++) {
