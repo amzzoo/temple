@@ -33,7 +33,7 @@ function client(app, n, hello = {}) {
 const atSpawn = (p, w) => walkable(p.x, p.z, w) && Math.abs(p.x - w.spawn.x) <= w.spawn.r + .01 && Math.abs(p.z - w.spawn.z) <= w.spawn.r + .01;
 
 test('每张登记的地图都直接到，第一份快照就是那里；人数每图各一；浏览器也都认得', async () => {
-  const app = await boot(), ids = Object.keys(app.room.maps), cs = ids.map((go, i) => client(app, i, { go }));
+  const app = await boot({ MAX_PER_IP: '100' }), ids = Object.keys(app.room.maps), cs = ids.map((go, i) => client(app, i, { go }));
   try {
     assert.ok(ids.length >= 10);
     const snaps = await Promise.all(cs.map((c) => c.snap()));
