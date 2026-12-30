@@ -170,9 +170,9 @@ export function materials(tex, lowPower = false) {
   const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic }, wave: { value: tex.wave }, wash: { value: new T.Vector2() }, finTex: { value: finishTexture() }, trim: { value: tex.trim }, pool: { value: tex.pool } };
   // 殿、阶、城、栏楯、珊瑚、海草、礁石……全场一种（着色器只编译一次）：顶点颜色，mat = (金属, 亮面, 发光)，uv = 浮雕贴图上的位置
   //   mat.x < 0：会随水摇的叶子；mat.y 加 4：栏楯，挡在人前面就整段一起淡掉；加 8：宝阶，永远不淡；uv.y < 0：没有花纹；uv.y 从 2 到 3：金交露（金线结的网）
-  // 两种：solid 不挖洞（绝大多数）；cut 会挖洞——金线网，和挡在镜头和人之间的几件（naga-cull.js 挑）。有 discard 的显卡不能先比深度再上色，慢得多
-  const make = (cut) => new T.ShaderMaterial({
-    uniforms: U, side: T.DoubleSide, defines: cut ? { CUT: 1 } : {},
+  // 三种：solid 只画正面（绝大多数）；thin 两面都画；cut 会挖洞，两面都画——金线网，和挡在镜头和人之间的几件（naga-cull.js 挑）。有 discard 的显卡不能先比深度再上色，慢得多
+  const make = (cut, side) => new T.ShaderMaterial({
+    uniforms: U, side, defines: cut ? { CUT: 1 } : {},
     vertexShader: `#define AT_VERTEX
       attribute vec3 color,mat; ${SOLID_OUT}
 #ifdef CUT
@@ -226,14 +226,14 @@ uniform sampler2D trim,finTex; ${WATER}${LIGHT}
         float rim=1.-max(dot(N,V),0.); c+=mix(mix(tone,vec3(1.,.62,.24)*max(vc.r,max(vc.g,vc.b)),vK.x*.6),vc*vec3(1.05,.8,.82),vK.z)*(rim*rim*(.35+.65*rim)*.16*gloss*(1.-metal)*(1.-leaf));
         if(leaf>.5){ float k=max(-dot(V,SUN),0.); c+=vC*${v3(.55, 1., .62)}*(vW.z*(.30+.9*k*k*k)*vC.g*1.6); } // 叶子薄，透光
         gl_FragColor=vec4(mix(c,vFog.rgb,vFog.a*(1.-.45*min(1.,glow*.8))),1.);${END}}`,
-  }), solid = make(false), cut = make(true);
+  }), solid = make(false, T.FrontSide), thin = make(false, T.DoubleSide), cut = make(true, T.DoubleSide);
   // 先画一遍深度（不上色、不算光）：大件先占好位置，后面被挡住的像素就不用算颜色。略往后推一点，正式那一遍才不会自己挡自己
   const depth = new T.ShaderMaterial({
-    uniforms: U, side: T.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
+    uniforms: U, side: T.FrontSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
     vertexShader: `attribute vec3 mat; uniform float clock; void main(){ ${MOVE} gl_Position=projectionMatrix*viewMatrix*q; }`,
     fragmentShader: 'void main(){ gl_FragColor=vec4(0.); }',
   });
-  return { U, solid, cut, depth, ground: ground(U) };
+  return { U, solid, thin, cut, depth, ground: ground(U) };
 }
 
 // ---------- 地：海边的石台、斜坡、海底的沙、海城的铺地、台上和殿里的地 ----------

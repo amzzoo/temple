@@ -13,7 +13,7 @@ export function wall(low, len = 10) { // 一段城墙，朝 +z 是城里；高 8
   const m = new Relief(), L = len / 2, H = 7.2; m.ink('navy', 1.2).box(-L, -2.5, -.95, L, 0, .95, false);
   for (const s of ['s', 'n']) {
     m.ink('aqua', .8).course(-L, -.8, L, .8, 0, .9, 'petal', s, .12); m.ink('coral').course(-L, -.62, L, .62, .9, 1.3, 'gems', s, .1);
-    m.bays(-L, -.55, L, .55, 1.3, 4.6, (i) => [[LOTUS, 'lapis'], [BRANCH, 'agate'], [FISH, 'lapis']][i % 3], s); m.ink('lapis').course(-L, -.6, L, .6, 4.6, 5.9, 'wave', s); m.ink('shell').course(-L, -.62, L, .62, 5.9, 6.5, 'gems', s, .28); m.ink('gold').course(-L, -.9, L, .9, 6.5, H, 'petal', s, .12);
+    m.thin(() => { m.bays(-L, -.55, L, .55, 1.3, 4.6, (i) => [[LOTUS, 'lapis'], [BRANCH, 'agate'], [FISH, 'lapis']][i % 3], s); m.ink('lapis').course(-L, -.6, L, .6, 4.6, 5.9, 'wave', s); }); // 门楼边上那一头没有封 m.ink('shell').course(-L, -.62, L, .62, 5.9, 6.5, 'gems', s, .28); m.ink('gold').course(-L, -.9, L, .9, 6.5, H, 'petal', s, .12);
   }
   m.ink('shell', .8).quad([-L, H, 1.02], [L, H, 1.02], [L, H, -1.02], [-L, H, -1.02]); for (let i = 0; i < (low ? 2 : 4); i++) m.lathe(-L + (i + .5) * len / (low ? 2 : 4), 0, [[.34, H], [.62, H + .5, 'jade'], [.3, H + 1.1, 'jade'], [.02, H + 1.6, 'gold']], 5, .04); return m.done();
 }
@@ -31,7 +31,7 @@ export function gateTower(low) { // 城门两边的门楼：三重顶；门洞�
 }
 export function palace(low) { // 城里的宫：两重顶，16 × 12 米
   const m = new Relief(), S = low ? 1 : 2, A = FEW, n = low ? 4 : 6; m.ink('aqua', .8).course(-8, -6, 8, 6, 0, .7, 'petal', 'sewn', -.1); m.ink('coral').course(-8, -6, 8, 6, .7, 1.1, 'gems', 'sewn', .1); m.ink('shell', .85).quad([-8.1, 1.1, 6.1], [8.1, 1.1, 6.1], [8.1, 1.1, -6.1], [-8.1, 1.1, -6.1]);
-  m.bays(-6.4, -4.4, 6.4, 4.4, 1.1, 5.2, (i, k) => (k === 3 && i === 1 ? [WINDOW, AMBER, 1.1] : [WINDOW, AMBER, .7]), 'sewn'); m.ink('lapis').course(-6.4, -4.4, 6.4, 4.4, 5.2, 6, 'scroll', 'sewn', .1); m.ink('coral').course(-7.4, -5.4, 7.4, 5.4, 5.9, 6.4, 'gems', 'sewn', .2); m.ink('agate', .7).quad([-7.4, 5.9, -5.4], [7.4, 5.9, -5.4], [7.4, 5.9, 5.4], [-7.4, 5.9, 5.4]);
+  m.bays(-6.4, -4.4, 6.4, 4.4, 1.1, 5.2, (i, k) => (k === 3 && i === 1 ? [WINDOW, AMBER, 1.1] : [WINDOW, AMBER, .7]), 'sewn'); m.ink('lapis').course(-6.4, -4.4, 6.4, 4.4, 5.2, 6, 'scroll', 'sewn', .1); m.ink('coral').course(-7.4, -5.4, 7.4, 5.4, 5.9, 6.4, 'gems', 'sewn', .2); m.ink('agate', .7).thin(() => m.quad([-7.4, 5.9, -5.4], [7.4, 5.9, -5.4], [7.4, 5.9, 5.4], [-7.4, 5.9, 5.4]));
   for (const x of [-7, -4.2, -1.5, 1.5, 4.2, 7]) m.lathe(x, 5, [[.42, 1.1], [.42, 1.4, 'gold'], [.27, 1.6, 'gold'], [.24, 5.1, 'lapis'], [.46, 5.5, 'gold'], [.46, 5.9, 'gold']], n); for (const s of [-1, 1]) for (const z of [-5, -1.7, 1.7]) m.lathe(s * 7, z, [[.42, 1.1], [.27, 1.6, 'gold'], [.24, 5.1, 'lapis'], [.46, 5.9, 'gold']], n);
   m.tiled({ ex: 9.5, ez: 7.5, tx: 5.5, tz: 3.5, y0: 6.9, y1: 9, lift: 1.1, steps: S, tile: 'lapis', across: A, deep: .4 }); m.bays(-5, -3, 5, 3, 8.9, 11.2, lit, 'sewn'); m.ink('coral').course(-5, -3, 5, 3, 11.2, 11.7, 'gems', 'sewn', .4);
   m.tiled({ ex: 7.2, ez: 5.2, tx: 3.2, tz: .2, y0: 12.1, y1: 14.7, lift: 1, steps: S + 1, tile: 'lapis', across: A, deep: .38 }); m.ink('gold').box(-3.4, 14.6, -.25, 3.4, 15, .25, false); gem(m, 14.9, .42, true); return m.done();

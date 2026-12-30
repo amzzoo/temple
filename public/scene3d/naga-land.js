@@ -46,13 +46,14 @@ export function stairs(low) {
       }
     }
     const len = Math.hypot(a - b, y0 - y1), tilt = (x, y, z) => [x, y, z], cut = 4; // 两道之间、两边的边石：一整条斜面，贴浮雕
-    for (const s of [-1, 1]) for (let c = 0; c < cut; c++) {
+    m.thin(() => { for (const s of [-1, 1]) for (let c = 0; c < cut; c++) {
       const za = a + (b - a) * c / cut, zb = a + (b - a) * (c + 1) / cut, ya = y0 + (y1 - y0) * c / cut + .11, yb = y0 + (y1 - y0) * (c + 1) / cut + .11, L = len / cut, P = (x, h, q) => tilt(x, (q ? yb : ya) + h, q ? zb : za);
       m.ink('shell', .85).strip([P(s * 2.95 + .42, 0, 0), P(s * 2.95 + .42, 0, 1), P(s * 2.95 - .42, 0, 1), P(s * 2.95 - .42, 0, 0)], 'scroll', c * L / 8, (c + 1) * L / 8); for (const e of [-1, 1]) m.ink('shell', .6).quad(P(s * 2.95 + e * .42, -.4, 0), P(s * 2.95 + e * .42, -.4, 1), P(s * 2.95 + e * .42, 0, 1), P(s * 2.95 + e * .42, 0, 0));
       m.ink('shell', .85).quad(P(s * 7.32, .06, 0), P(s * 8.2, .06, 0), P(s * 8.2, .06, 1), P(s * 7.32, .06, 1)).quad(P(s * 7.32, -.4, 0), P(s * 7.32, -.4, 1), P(s * 7.32, .06, 1), P(s * 7.32, .06, 0));
       const cheek = (x, h0, h1, band, key, w) => { const q = [P(x, h0, 0), P(x, h0, 1), P(x, h1, 1), P(x, h1, 0)]; m.ink(key).strip(s > 0 ? q : [q[1], q[0], q[3], q[2]], band, 0, Math.round(L / w * 8) / 8); };
       cheek(s * 8.2, -.44, .06, 'gems', 'coral', 8); cheek(s * 8.16, -1.7, -.44, 'wave', 'lapis', 11); cheek(s * 8.24, -4.6, -1.7, 'scroll', 'aqua', 26);
-    }
+    } });
+
   }
   // 半路的平台：白玉地，中间一朵大莲花；到这里停下来，整座海城在脚下，抬头是海面
   const y = REST.y, h = REST.half + .7, zc = (REST.z0 + REST.z1) / 2; m.ink('jade', .82).box(-h, y - 5, REST.z1, h, y, REST.z0, false);
@@ -68,7 +69,7 @@ export function stairs(low) {
 export function rail(len, drop, band, key, low) {
   const m = new Relief(), y = (z) => drop * z / len, n = low ? 4 : 6; m.lathe(0, 0, [[.17, -.3], [.17, .16, 'gold'], [.12, .98, 'shell'], [.2, 1.04, 'gold'], [.12, 1.16, 'gold']], n); m.ink('pearl', 1, .8).ball(0, 1.29, 0, .155, low ? 5 : 8);
   const P = (x, h, z) => [x, h + y(z), z], a = -.14, b = -len + .14, w = Math.max(.25, Math.round(len / .66 * 96 / 1024 * 8) / 8);
-  for (const s of [-1, 1]) { const q = [P(s * .045, .12, a), P(s * .045, .12, b), P(s * .045, .78, b), P(s * .045, .78, a)]; m.ink(key).strip(s < 0 ? [q[1], q[0], q[3], q[2]] : q, band, 0, w); m.ink('gold').quad(...(s < 0 ? [P(s * .1, .8, b), P(s * .1, .8, a), P(s * .1, .94, a), P(s * .1, .94, b)] : [P(s * .1, .8, a), P(s * .1, .8, b), P(s * .1, .94, b), P(s * .1, .94, a)])); }
+  m.thin(() => { for (const s of [-1, 1]) { const q = [P(s * .045, .12, a), P(s * .045, .12, b), P(s * .045, .78, b), P(s * .045, .78, a)]; m.ink(key).strip(s < 0 ? [q[1], q[0], q[3], q[2]] : q, band, 0, w); m.ink('gold').quad(...(s < 0 ? [P(s * .1, .8, b), P(s * .1, .8, a), P(s * .1, .94, a), P(s * .1, .94, b)] : [P(s * .1, .8, a), P(s * .1, .8, b), P(s * .1, .94, b), P(s * .1, .94, a)])); } });
   m.ink('gold').quad(P(-.1, .94, a), P(.1, .94, a), P(.1, .94, b), P(-.1, .94, b)); if (!low) m.ink('gold', .5).quad(P(.1, .8, a), P(-.1, .8, a), P(-.1, .8, b), P(.1, .8, b)); return solidly(m.done());
 }
 // 镜头和人之间的东西会打成网点（naga-water.js 的 mat.y）：栏楯加 4，整段一起淡；宝阶加 8，永远不淡

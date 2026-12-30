@@ -99,18 +99,19 @@ export function stairPost() { // 阶首的宝柱，托着明珠
 }
 
 // ---------- 龙：盘在柱上 ----------
+// 盘在柱上的龙。m 要是 naga-forms.js 的 Relief（鳍、鬣是薄片，用 thin）
 export function dragon(m, r, y0, y1, turns, phase, low) {
   const n = low === 2 ? 34 : low ? 48 : 66, pts = [], rad = []; for (let i = 0; i <= n; i++) { const t = i / n, a = phase + t * turns * PI * 2, q = r + .1 + .07 * Math.sin(t * 21); pts.push(V(Math.cos(a) * q, y0 + (y1 - y0) * t + .16 * Math.sin(t * 17), Math.sin(a) * q)); rad.push(.045 + .15 * smooth(0, .3, t) - .05 * smooth(.86, 1, t)); }
   const end = pts.at(-1), out = V(end.x, 0, end.z).normalize(), off = (p) => V(p.x, 0, p.z).normalize(); for (const [o, h, w] of [[.26, .24, .15], [.52, .30, .145], [.74, .18, .15]]) { pts.push(end.clone().addScaledVector(out, o).add(V(0, h, 0))); rad.push(w); } // 颈往前伸
   m.ink('gold').tube(pts, rad, 7);
-  for (let i = 3; i < n; i += 2) { const d = off(pts[i]), e = pts[i].clone().addScaledVector(d, rad[i] * .8), f = pts[i + 1].clone().addScaledVector(d, rad[i] * .8), g = pts[i].clone().lerp(pts[i + 1], 1.1).addScaledVector(d, rad[i] + .13).add(V(0, .08, 0)); m.ink('deepGold').tri(e.toArray(), f.toArray(), g.toArray()); }
+  for (let i = 3; i < n; i += 2) { const d = off(pts[i]), e = pts[i].clone().addScaledVector(d, rad[i] * .8), f = pts[i + 1].clone().addScaledVector(d, rad[i] * .8), g = pts[i].clone().lerp(pts[i + 1], 1.1).addScaledVector(d, rad[i] + .13).add(V(0, .08, 0)); m.ink('deepGold').thin(() => m.tri(e.toArray(), f.toArray(), g.toArray())); }
   for (const t of [.3, .62]) for (const s of [-1, 1]) { const p = pts[Math.round(t * n)], d = off(p), w = V(-d.z, 0, d.x), knee = p.clone().addScaledVector(d, .3).addScaledVector(w, s * .22).add(V(0, .12, 0)), foot = knee.clone().addScaledVector(w, s * .22).add(V(0, -.26, 0)); m.ink('gold').tube([p, knee, foot], [.10, .07, .05], 5); for (const e of [-.5, 0, .5]) m.tube([foot, foot.clone().addScaledVector(w, s * .16).addScaledVector(d, e * .22).add(V(0, -.08, 0))], [.035, .004], 4); }
   const head = pts.at(-1); m.at(place(head.x, head.y, head.z, Math.atan2(out.x, out.z)), () => { // 头：额、吻、颔、角、鬣、须
     m.ink('gold').tube([V(0, .03, -.16), V(0, .09, .02), V(0, .08, .18), V(0, .05, .34), V(0, .07, .5), V(0, .04, .57)], [.14, .205, .185, .12, .135, .05], 8, .82).tube([V(0, -.06, -.02), V(0, -.13, .2), V(0, -.13, .44), V(0, -.1, .5)], [.11, .09, .07, .02], 6, .6); m.ink('coral').tube([V(0, -.05, .1), V(0, -.06, .4)], [.05, .035], 5, .5);
     for (const s of [-1, 1]) {
       m.ink('pearl', 1, 1.6).ball(s * .125, .17, .17, .042, 6); m.ink('gold').tube([V(s * .15, .22, .23), V(s * .16, .25, .12), V(s * .13, .22, 0)], [.02, .045, .02], 5).tube([V(s * .09, .08, .52), V(s * .26, 0, .62), V(s * .36, -.2, .52), V(s * .46, -.24, .36)], [.018, .015, .011, .003], 4);
-      m.ink('shell').tube([V(s * .08, .22, .02), V(s * .15, .42, -.14), V(s * .19, .52, -.36), V(s * .16, .66, -.46)], [.045, .035, .025, .005], 5).tube([V(s * .15, .42, -.14), V(s * .27, .53, -.12)], [.025, .004], 4); for (const z of [.36, .42, .48]) m.tri([s * .1, 0, z], [s * .09, 0, z + .03], [s * .095, -.08, z + .015]);
-      m.ink('aqua'); for (let i = 0; i < 6; i++) { const a = -.7 + i * .42; m.tri([s * .13, .1 + Math.sin(a) * .1, -.02], [s * .15, .02 + Math.sin(a) * .12, -.1], [s * (.26 + .1 * Math.cos(a)), .1 + Math.sin(a) * .36, -.42]); }
+      m.ink('shell').tube([V(s * .08, .22, .02), V(s * .15, .42, -.14), V(s * .19, .52, -.36), V(s * .16, .66, -.46)], [.045, .035, .025, .005], 5).tube([V(s * .15, .42, -.14), V(s * .27, .53, -.12)], [.025, .004], 4); for (const z of [.36, .42, .48]) m.thin(() => m.tri([s * .1, 0, z], [s * .09, 0, z + .03], [s * .095, -.08, z + .015]));
+      m.ink('aqua'); for (let i = 0; i < 6; i++) { const a = -.7 + i * .42; m.thin(() => m.tri([s * .13, .1 + Math.sin(a) * .1, -.02], [s * .15, .02 + Math.sin(a) * .12, -.1], [s * (.26 + .1 * Math.cos(a)), .1 + Math.sin(a) * .36, -.42])); }
     }
   });
 }
