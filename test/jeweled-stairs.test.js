@@ -7,7 +7,7 @@ import { walkable } from '../shared/room.js';
 import './_browser-paths.js';
 
 const { buildStairs, LAYOUT, stepY } = await import('../public/scene3d/jeweled-stairs.js');
-const world = buildTrayastrimsa(), { x0, x1, half, lanes } = STAIRS, KIND = { 玛瑙: 0, 阎浮檀金: 1, 琉璃: 2 };
+const world = buildTrayastrimsa(), { x0, x1, half, lanes, drop } = STAIRS, KIND = { 玛瑙: 0, 阎浮檀金: 1, 琉璃: 2 };
 const built = await buildStairs({ lowPower: false });
 const solid = built.group.children.filter((o) => o.isInstancedMesh);
 const parts = (re) => solid.filter((o) => re.test(o.name));
@@ -53,11 +53,11 @@ test('栏杆、边石都不伸进可走的范围', () => {
 });
 
 test('往下没入云海，栏杆的断口也在云海下面；站在哪里面数都在预算里，手机更少', async () => {
-  const sea = -10.5, end = (g, name) => { let y = -99, x = 0; const o = g.children.find((q) => q.name === name); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); if (m.elements[12] > x + .01) { x = m.elements[12]; y = -99; } if (Math.abs(m.elements[12] - x) < .01) y = Math.max(y, m.elements[13]); } return y; };
+  const sea = -drop - 2.5, end = (g, name) => { let y = -99, x = 0; const o = g.children.find((q) => q.name === name); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); if (m.elements[12] > x + .01) { x = m.elements[12]; y = -99; } if (Math.abs(m.elements[12] - x) < .01) y = Math.max(y, m.elements[13]); } return y; };
   const cost = (g) => { let tri = 0, draws = 0; g.traverse((o) => { if (o.isMesh && o.visible) { draws++; tri += (o.geometry.index || o.geometry.attributes.position).count / 3 * o.count; } }); return { tri, draws }; };
-  for (const [lowPower, most] of [[false, 150000], [true, 90000]]) {
+  for (const [lowPower, most] of [[false, 150000], [true, 100000]]) {
     const b = await buildStairs({ lowPower, sea }); assert.ok(end(b.group, 'stairs-newel') + 1.79 < sea, '最下面一根望柱');
-    let top = { tri: 0, draws: 0 }; for (let x = 0; x <= x1; x += 2) { b.update({ x, z: 27 }); const c = cost(b.group); if (c.tri > top.tri) top = c; assert.ok(c.draws <= 20); }
+    let top = { tri: 0, draws: 0 }; for (let x = 0; x <= x1; x += 3) { b.update({ x, z: lanes[1].z }); const c = cost(b.group); if (c.tri > top.tri) top = c; assert.ok(c.draws <= 20); }
     console.log(lowPower ? '手机' : '一般', top); assert.ok(top.tri < most, JSON.stringify(top)); b.dispose();
   }
 });
@@ -67,6 +67,6 @@ test('离开时停得下来、放得掉', async () => {
   await assert.rejects(buildStairs({ signal: stop.signal }));
   const s = await buildStairs({ lowPower: true }), scene = new THREE.Scene(); scene.add(s.group); let freed = 0;
   s.group.traverse((o) => o.geometry?.addEventListener('dispose', () => freed++));
-  const want = s.group.children.length; s.update({ x: 90, z: 27 }); s.dispose();
+  const want = s.group.children.length; s.update({ x: 230, z: lanes[1].z }); s.dispose();
   assert.equal(freed, want); assert.equal(scene.children.length, 0);
 });

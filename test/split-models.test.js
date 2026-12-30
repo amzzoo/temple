@@ -29,7 +29,7 @@ test('每一景要下载的构件都在；有远处版本的一起下载；没�
 });
 
 test('第一次打开网站：静态 import 和预先载入都碰不到山水、经景、天上各处', () => {
-  const seen = new Set(), late = /scene3d\/(mountain|sutra|sutra-path|landscape|daily|pilgrims|lens|realm|land-parts|sumeru-scene|trayastrimsa-scene|yama-[a-z]+|naga-[a-z]+|jeta-[a-z]+|tushita-[a-z]+|finish|gijjhakuta-[a-z]+|foguang-[a-z]+|samye-[a-z]+|sea-gate|jeweled-stairs|near-far)\.js$/;
+  const seen = new Set(), late = /scene3d\/(mountain|sutra|sutra-path|landscape|daily|pilgrims|lens|realm|land-parts|sumeru-scene|trayastrimsa-scene|yama-[a-z]+|naga-[a-z]+|jeta-[a-z]+|tushita-[a-z]+|finish|gijjhakuta-[a-z]+|foguang-[a-z]+|samye-[a-z]+|jingshansong-[a-z]+|sea-gate|jeweled-stairs|near-far)\.js$/;
   const visit = (f) => {
     if (seen.has(f)) return; seen.add(f);
     for (const m of read(f).toString().matchAll(/^\s*(?:import|export)\b[^;'"]*?(?:from\s*)?['"](\.[^'"]+)['"]/gm)) {

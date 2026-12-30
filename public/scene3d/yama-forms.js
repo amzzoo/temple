@@ -1,6 +1,7 @@
 // 静山寺 · 夜摩天的形体（yama-scene.js 用）：宝石的山、垂枝的宝树、角峰、佛塔、云团、地面。都在程序里拼，不下载。
 // 尺寸和位置只从 shared/yama.js 读；经文依据见 docs/sutra/places/yama.md。
 import * as T from '../vendor/three.module.min.js';
+import { createFinish } from './finish.js';
 import { buildYama, elevation, LANDS, PONDS, GROVE, PEAK, HORN, STUPA, POSTS } from '../shared/yama.js';
 
 export const TAU = Math.PI * 2;
@@ -17,6 +18,8 @@ export const rgb = (hex, k = 1) => { tone.setHex(hex); return [tone.r * k, tone.
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // ---------- 拼几何：颜色和 shine（1 金银、0.5 宝石、0 花叶）写在顶点上，同一种东西并进一个 mesh ----------
+let fin = createFinish({ lowPower: true }); // 倒角、圆滑、压暗（finish.js）；yama-scene.js 照这台机器换
+export const useFinish = (f) => { fin = f; };
 export class Mould {
   constructor() { this.p = []; this.n = []; this.c = []; this.s = []; }
   vert(p, n, c, s) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.c.push(c[0], c[1], c[2]); this.s.push(s); }
@@ -27,8 +30,7 @@ export class Mould {
   }
   quad(a, b, c, d, lo, hi = lo, s = .5) { this.tri(a, b, c, lo, lo, hi, s); this.tri(a, c, d, lo, hi, hi, s); }
   box(x0, y0, z0, x1, y1, z1, hex, s = 1) {
-    const c = rgb(hex), P = (i) => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0];
-    for (const [a, b, d, e] of [[4, 5, 7, 6], [1, 0, 2, 3], [5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2]]) this.quad(P(a), P(b), P(d), P(e), c, c, s);
+    const c = rgb(hex); for (const q of fin.box(x0, y0, z0, x1, y1, z1, .06)) this.quad(...q, c, c, s);
   }
   // 旋转体：rows = [[半径, 高, 颜色, 亮度]]；转一圈的方向是圆滑的
   lathe(x, y, z, rows, n = 20, s = 1) {
@@ -68,10 +70,10 @@ export class Mould {
     }
     return this;
   }
-  done() {
+  done(finish) { // finish：fin.polish 的设定；不给就照自己写的法线（叶、花瓣）
     const g = new T.BufferGeometry();
     for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['shine', this.s, 1]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(a), n));
-    g.computeBoundingSphere(); return g;
+    g.computeBoundingSphere(); return finish ? fin.polish(g, finish) : g;
   }
 }
 
@@ -167,7 +169,7 @@ export function tree(strands, leaves, bells) {
     }
     if (bells && i % 3 === 0) { const e = at(1); crown.lathe(e.x, e.y - .24, e.z, [[.105, 0], [.075, .1, GOLD, 1.02], [.04, .19, GOLD], [.001, .24, GOLD]], 5, 1); }
   }
-  return { trunk: trunk.done(), crown: crown.done() };
+  return { trunk: trunk.done({ ground: 0, refine: 0 }), crown: crown.done() };
 }
 export const lotus = () => new Mould().petals(0, 0, 0, .06, .52, .16, 8, 0xffffff, 0xffffff, .1).petals(0, .04, 0, .05, .4, .32, 8, 0xfff2f2, 0xffffff, .1, .5).petals(0, .08, 0, .04, .22, .4, 6, 0xffe6d8, 0xffffff, .1).lathe(0, .1, 0, [[.001, .12], [.1, .16, GOLD, 1.1], [.001, .2, GOLD]], 6, 1).done();
 export const pad = () => { const m = new Mould(), c = rgb(0x2f9c7c), d = rgb(0x69c79a), P = (a) => [Math.cos(a) * .55, .05, Math.sin(a) * .55]; for (let i = 0; i < 9; i++) m.tri([0, .02, 0], P((i + .3) / 9.6 * TAU), P((i + 1.3) / 9.6 * TAU), c, d, d, .1); return m.done(); };
@@ -179,7 +181,7 @@ export function curb(rx, rz, colors, n = 48) {
     const a = i / n * TAU, b = (i + 1) / n * TAU, P = (t, d, y) => [Math.cos(t) * (rx + d), y, Math.sin(t) * (rz + d)], c = rgb(colors[i % colors.length]), e = rgb(colors[i % colors.length], .7);
     for (const [d0, y0, d1, y1, lo, hi] of [[-.42, -1.4, -.42, .13, e, c], [-.42, .13, .12, .13, c, c], [.12, .13, .22, -.2, c, e]]) m.quad(P(a, d0, y0), P(b, d0, y0), P(b, d1, y1), P(a, d1, y1), lo, hi, 1);
   }
-  return m.done();
+  return m.done({ refine: 0 });
 }
 
 // ---------- 角峰（卷四十）：竖着的手臂一样，七宝一节一节，节像臂钏；头上七重枸栏，次序照经文 ----------
@@ -201,7 +203,7 @@ export function horn() {
   m.lathe(0, body, 0, [[wide(1), 0], [3.1, .5, GOLD], [3.1, .62, GOLD], [0, .64, SHELL]], 28, 1); m.petals(0, body + .05, 0, 1, 3.6, .75, 16, RUBY, 0xffc0c8, .3);
   SEVEN.forEach((hex, i) => { const q = 2.95 - i * .34, y = body + .62 + i * tier * .92; if (i) m.lathe(0, y - .1, 0, [[q - .5, -tier * .7], [q + .1, 0, hex], [q + .1, .1, hex], [0, .1, SHELL]], 24, .6); railing(m, y, q, tier * .62, hex, 12 - i); });
   m.lathe(0, H + .3, 0, [[.3, 0], [.55, .35, DIAMOND, 1.25], [.4, .85, DIAMOND, 1.35], [.001, 1.5, DIAMOND, 1.5]], 10, .5);
-  return m.done();
+  return m.done({ refine: 0 });
 }
 export function falls() { // 山上的流水，落进爱见池
   const P = [], U = [], I = [], N = [];
@@ -253,7 +255,7 @@ export function stupa() {
   m.box(-2.05, top + 1.5, -2.05, 2.05, top + 1.8, 2.05, GOLD); m.box(-1.55, top + 1.8, -1.55, 1.55, top + 2.05, 1.55, RUBY, .5);
   const c = s.height - 2.3, tall = c - (top + 2.05), h = tall / 13; for (let i = 0; i < 13; i++) { const r = 1.55 - i * .092; m.lathe(0, top + 2.05 + h * i, 0, [[r * .7, 0], [r, h * .25, GOLD], [r, h * .6, GOLD, 1.03], [r * .66, h, GOLD]], 18, 1); }
   m.lathe(0, c, 0, [[.3, 0], [1.7, -.15, GOLD], [1.75, .05, GOLD], [.7, .5, 0xffd470], [.3, .7, GOLD]], 24, 1); m.lathe(0, c + .7, 0, [[.3, 0], [.72, .45, DIAMOND, 1.35], [.5, 1, DIAMOND, 1.5], [.001, 1.6, DIAMOND, 1.6]], 12, .5);
-  return m.done();
+  return m.done({ ground: 0, refine: .28, shortest: 1.6, shade: .42 });
 }
 // 真珠网：覆钵上两组斜线交织，檐下、伞盖下垂着珠串。[x, y, z, 半径]，以塔的中心为准
 export function pearls(low) {

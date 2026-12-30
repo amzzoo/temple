@@ -60,13 +60,14 @@ float roofed(vec3 q,vec2 half_,float reach,float eave,vec2 front){
   float o=1.-edge*(.12+.34*high)-.14*smoothstep(.55,1.,edge)*(1.-smoothstep(.0,.7,q.y));
   float in_=smoothstep(.0,-.55,out_); if(in_>0.){ float deep=dot(q.xz,-front)+dot(half_,abs(front)); o=mix(o,mix(.92,.62,smoothstep(0.,13.,deep))*mix(1.,.82,smoothstep(3.5,8.5,q.y)),in_); }
   return o;
-}
+}`;
+const UNDER = `
 float under(vec3 p){
   return min(roofed(p-${V3([HALL.x, FLOOR, 0])},vec2(${HALL.hx.toFixed(3)},${HALL.hz.toFixed(3)}),3.7,6.9,vec2(-1.,0.)),
     roofed(p-${V3([WENSHU.x, WENSHU.base, WENSHU.z])},vec2(${(WENSHU.hw - WENSHU.out).toFixed(2)},${(WENSHU.hd - WENSHU.out).toFixed(2)}),2.8,5.6,vec2(0.,1.)));
 }`;
 // kind：'wood' 旧的土朱木作，'roof' 瓦，'stone' 石、砖、土，'plain' 其余
-export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, bump = 1, rough = .9, occ = true, detail = 1, side = T.FrontSide, alpha = 0, vertexColors = true } = {}) {
+export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, bump = 1, rough = .9, occ = true, detail = 1, side = T.FrontSide, alpha = 0, vertexColors = true, age = null, under = UNDER, haze = '', name = 'foguang' } = {}) { // age、under、haze：别的寺（径山寺）给自己的斑驳、檐下的暗、雾（GLSL）
   const m = new T.MeshStandardMaterial({ map, normalMap: normal, roughness: rough, metalness: 0, vertexColors, side, alphaTest: alpha }); m.normalScale.set(bump, bump); m.userData.shared = true;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
@@ -109,14 +110,14 @@ export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, 
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.235,.225,.095)*(.6+.8*c3),smoothstep(.50,.66,c2*.5+c1*.3+c3*.22)*.62*up); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.25,.07),smoothstep(.70,.76,cloudAt(vW,5.3))*.55*up);`,
       plain: 'diffuseColor.rgb*=.78+.42*cloudAt(vW,.3);',
     };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GLSL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GLSL + under)
       .replace('#include <map_fragment>', map ? (alpha ? '#include <map_fragment>' : `{ vec3 t=texture2D(map,vMapUv).rgb, mean=texture2D(map,vMapUv,14.).rgb; float d=dot(t,vec3(.333))/max(.05,dot(mean,vec3(.333))); diffuseColor.rgb*=mix(1.,d,${detail.toFixed(2)}); }`) : '')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n{' + AGE[kind] + '}')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{' + (age || AGE[kind]) + '}')
       .replace('#include <normal_fragment_begin>', alpha ? 'float faceDirection=1.; vec3 normal=normalize(vNormal), nonPerturbedNormal=normal;' : '#include <normal_fragment_begin>') // 叶片两面用同一个朝外的法线，背光面不会变黑
       .replace('#include <aomap_fragment>', `{ float o=${occ ? 'under(vW)' : '1.'}; reflectedLight.indirectDiffuse*=o*ambK; }`)
-      .replace('#include <fog_fragment>', `{ vec3 v=normalize(vW-cameraPosition); float warm=pow(max(0.,dot(v,sunWay)*.5+.5),5.), f=1.-exp(-vFogDepth*vFogDepth*fogDensity*fogDensity); gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(hazeCol,glowCol,warm*.8),f); }`);
+      .replace('#include <fog_fragment>', `{ vec3 v=normalize(vW-cameraPosition); float warm=pow(max(0.,dot(v,sunWay)*.5+.5),5.), f=1.-exp(-vFogDepth*vFogDepth*fogDensity*fogDensity); ${haze} gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(hazeCol,glowCol,warm*.8),f); }`);
   };
-  m.customProgramCacheKey = () => ['foguang', kind, !!map, !!normal, scale, detail, occ, alpha].join(); return m;
+  m.customProgramCacheKey = () => [name, kind, !!map, !!normal, scale, detail, occ, alpha].join(); return m;
 }
 
 export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) } }; }
