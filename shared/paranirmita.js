@@ -37,15 +37,15 @@ export const FLY_HIGH = 40, LANE = 216, FAR_FROM = 246; // LANE：地上走的�
 
 // 大殿的平面：四角四块，中间是十字的门道和圆厅
 function corner(sx, sz) {
-  const { body: b, front: f, door: d, room: r } = HALL, B = b + 1.6, F = f + 1.6, R = r - 1, k = Math.sqrt(R * R - d * d), a0 = Math.atan2(d, k), a1 = Math.PI / 2 - a0;
-  const pts = [[d, F], [21.6, F], [21.6, B], [B, B], [B, 21.6], [F, 21.6], [F, d], ...Array.from({ length: 7 }, (_, i) => { const a = a0 + (a1 - a0) * i / 6; return [Math.cos(a) * R, Math.sin(a) * R]; })];
+  const { body: b, front: f, door: d, room: r } = HALL, B = b + 2.4, F = f + 1.6, R = r - 1, k = Math.sqrt(R * R - d * d), a0 = Math.atan2(d, k), a1 = Math.PI / 2 - a0;
+  const pts = [[d, F], [22.8, F], [22.8, B], [B, B], [B, 22.8], [F, 22.8], [F, d], ...Array.from({ length: 7 }, (_, i) => { const a = a0 + (a1 - a0) * i / 6; return [Math.cos(a) * R, Math.sin(a) * R]; })];
   return pts.map(([x, z]) => [+(HALL.x + x * sx).toFixed(2), +(HALL.z + z * sz).toFixed(2)]);
 }
 const turned = ([x, z, a], w, d) => [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [+(x + Math.cos(a) * u + Math.sin(a) * v).toFixed(2), +(z - Math.sin(a) * u + Math.cos(a) * v).toFixed(2)]);
 function solids() {
   const H = HALL, out = [{ x: H.x, z: H.z, r: 40, high: H.top + 8 }];
-  for (const a of [0, 1, 2, 3]) { const c = Math.cos(a * Math.PI / 2), s = Math.sin(a * Math.PI / 2); out.push({ x: H.x + c * 34, z: H.z + s * 34, r: 21, high: 50 }, { x: H.x + (c - s) * 28, z: H.z + (s + c) * 28, r: 11, high: 46 }); }
-  for (const [x, z] of VAULTS) out.push({ x, z, r: 14.6, high: VAULT.top + 7 });
+  for (const a of [0, 1, 2, 3]) { const c = Math.cos(a * Math.PI / 2), s = Math.sin(a * Math.PI / 2); out.push({ x: H.x + c * 34, z: H.z + s * 34, r: 25, high: 50 }, { x: H.x + (c - s) * 28, z: H.z + (s + c) * 28, r: 11, high: 46 }); }
+  for (const [x, z] of VAULTS) out.push({ x, z, r: 17.5, high: VAULT.top + 7 });
   for (const [x, z] of ROUNDS) out.push({ x, z, r: ROUND.r + 2.4, high: ROUND.top + 6 });
   for (const [x, z] of POSTS) out.push({ x, z, r: 1.9, high: 27 });
   return out;
@@ -59,7 +59,7 @@ export function buildParanirmita() {
   VAULTS.forEach((v, i) => { blocks[`vault${i}`] = turned(v, VAULT.w + .5, VAULT.d + 1.6); });
   ROUNDS.forEach(([x, z], i) => { blocks[`round${i}`] = ring(x, z, ROUND.r + .7, ROUND.r + .7, 12); });
   POSTS.forEach(([x, z], i) => { blocks[`post${i}`] = ring(x, z, POST.r + .5, POST.r + .5, 8); });
-  LAKES.forEach(([x, z], i) => { blocks[`lake${i}`] = ring(x, z, LAKE_R + 1.2, LAKE_R + 1.2, 18); });
+  LAKES.forEach(([x, z], i) => { blocks[`lake${i}`] = ring(x, z, LAKE_R + 1.9, LAKE_R + 1.9, 18); });
   const zone = (x, z, r) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r });
   return {
     map: PARA_ID, fly: true, flyBounds: SHORE.map((p) => [...p]), flyHigh: FLY_HIGH, flySolid: solids(),

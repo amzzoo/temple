@@ -1,0 +1,66 @@
+// 他化自在天的画面：和共享地图对得上，地面的高低和 elevation 一样，送过来的宝物不挡人、不挡大殿、没有人形；一般 30 万面、手机 19 万面、绘制 60 次以内。
+// 整个场景真的建一遍（不用浏览器、不用显卡），直接量三角形。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import './_browser-paths.js';
+import { buildParanirmita, elevation, HALL, VAULTS, ROUNDS, LAKES, FAR_FROM, SHORE, FLY_HIGH } from '../shared/paranirmita.js';
+import { walkable } from '../shared/room.js';
+
+const T = await import('../public/vendor/three.module.min.js');
+globalThis.fetch = async (u) => ({ ok: true, blob: async () => readFileSync(new URL('../public' + u, import.meta.url)) }); globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+const { buildScene, land } = await import('../public/scene3d/paranirmita-scene.js'), { createGifts, PLACES, WAIT } = await import('../public/scene3d/paranirmita-gifts.js'), { RINGS, RIM, layout } = await import('../public/scene3d/paranirmita-far.js'), { KIT, SIZE } = await import('../public/scene3d/paranirmita-vista-data.js'), { Builder, nearest } = await import('../public/scene3d/backdrop.js');
+const w = buildParanirmita(), FREE = /^(sky|ground|glows|petals|flowers|bees|rides.*|gift-.*|backdrop.*)$/;
+const clear = (x, z) => [[.15, .15], [-.15, .15], [.15, -.15], [-.15, -.15]].every(([a, b]) => walkable(x + a, z + b, w));
+function triangles(o, each, top) {
+  const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
+  for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) { if (o.isInstancedMesh) o.getMatrixAt(k, m); else m.identity(); m.premultiply(o.matrixWorld); for (let i = 0; i < n; i += 3) { for (let j = 0; j < 3; j++) v[j].fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j).applyMatrix4(m); if (Math.min(v[0].y, v[1].y, v[2].y) < top) each(...v); } }
+}
+const count = (b) => { let draws = 0, tris = 0; b.root.traverseVisible((o) => { if (!o.isMesh) return; draws++; const g = o.geometry; tris += (g.index?.count ?? g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); }); return [draws, tris]; };
+
+test('能走的地方，膝盖到头顶之间没有东西挡着；挡路的地方画面上都有东西；高物（flySolid）包住了建筑', async () => {
+  for (const lowPower of [false, true]) {
+    const b = await buildScene({ scene: new T.Scene(), renderer: null, lowPower }); b.root.updateMatrixWorld(true); const bad = new Map(), high = new Map(), hit = new Set(), p = new T.Vector3(), blocks = Object.entries(w.blocks).map(([k, q]) => { const xs = q.map((v) => v[0]), zs = q.map((v) => v[1]); return [k, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
+    for (const at of lowPower ? [[0, 1.3, 178]] : [[0, 1.3, 178], [0, 8, -8], [120, 6, 30]]) {
+      b.update(1000, new T.Vector3(...at)); b.root.traverseVisible((o) => { if (!o.isMesh || FREE.test(o.name)) return; triangles(o, (a, c, d) => {
+        for (const v of [a, c, d]) { const h = v.y - elevation(v.x, v.z); if (h < 2) for (const [k, x0, x1, z0, z1] of blocks) if (!hit.has(k) && v.x > x0 && v.x < x1 && v.z > z0 && v.z < z1) hit.add(k); if (h > 6 && h < 40 && !/^swags/.test(o.name) && !w.flySolid.some((s) => Math.hypot(v.x - s.x, v.z - s.z) < s.r + 1 && h < s.high)) high.set(o.name, [v.x, h, v.z].map((q) => q.toFixed(1)).join()); }
+        if (Math.min(a.y - elevation(a.x, a.z), c.y - elevation(c.x, c.z), d.y - elevation(d.x, d.z)) > 2.2 && a.distanceTo(c) < 4) return; const big = Math.max(a.distanceTo(c), c.distanceTo(d), d.distanceTo(a)), n = Math.min(80, Math.ceil(big / .35));
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { p.set(0, 0, 0).addScaledVector(a, i / n).addScaledVector(c, j / n).addScaledVector(d, (n - i - j) / n); const h = p.y - elevation(p.x, p.z); if (h > .5 && h < 1.95 && !bad.has(o.name) && walkable(p.x, p.z, w) && clear(p.x, p.z)) bad.set(o.name, [p.x, h, p.z].map((v) => v.toFixed(2)).join()); }
+      }, 60); });
+    }
+    assert.deepEqual([...bad], [], '挡着人'); assert.deepEqual([...high], [], '飞会穿过'); assert.deepEqual(blocks.map((q) => q[0]).filter((k) => !hit.has(k)), []); b.dispose();
+  }
+});
+
+test('画出来的地面和 elevation 差不到 13 厘米；材质里长花的高低用同一条式子', () => {
+  for (const low of [false, true]) { const g = land(low), p = g.attributes.position, ix = g.index, v = [0, 1, 2].map(() => new T.Vector3()); let most = 0;
+    for (let i = 0; i < ix.count; i += 3) { v.forEach((q, j) => q.fromBufferAttribute(p, ix.getX(i + j))); const x = (v[0].x + v[1].x + v[2].x) / 3, z = (v[0].z + v[1].z + v[2].z) / 3; if (Math.hypot(x, z) < 200) most = Math.max(most, Math.abs((v[0].y + v[1].y + v[2].y) / 3 - elevation(x, z))); }
+    assert.ok(most < .13, String(most)); }
+});
+
+test('「他化」：站定了才送来，从宝殿的光里来，停在身边；走开、飞起来就收回去；没有人形、不写名字，不挡大殿也不挡镜头', () => {
+  const at = { x: 0, y: elevation(0, 100) + 1.3, z: 100 }, g = createGifts([[0, 32, -30], [38, 20, 115], [-60, 15, 90], [90, 20, 60]], elevation), run = (s, p) => { for (let i = 0; i < s * 20; i++) g.step(.05, p); };
+  run(WAIT - .3, at); assert.ok(g.items.every((o) => o.size === 0)); run(1.5, at); const o = g.items[0]; assert.ok(o.t > 0 && o.t < 1 && Math.hypot(o.x - at.x, o.z - at.z) > 1, '从远处过来');
+  run(9, at); assert.ok(g.items.every((v) => v.t === 1)); for (const v of g.items) { const d = Math.hypot(v.x - at.x, v.z - at.z), a = Math.atan2(v.x - at.x, at.z - v.z) * 180 / Math.PI; if (v.kind === 'parasol') assert.ok(v.y > elevation(v.x, v.z) + 5); else assert.ok(d > 3 && d < 6.5 && Math.abs(a) > 30 && Math.abs(a) < 135, `${v.kind} ${a}`); }
+  run(.5, { ...at, x: 9 }); assert.ok(g.items.some((v) => v.t > 0 && v.t < 1)); run(3, { ...at, x: 9 }); assert.ok(g.items.filter((v) => !v.on).length === 0 || g.home); g.step(.05, { ...at, x: 9, y: at.y + 20 }); assert.ok(g.items.every((v) => !v.on)); run(4, { ...at, x: 9, y: at.y + 20 }); assert.ok(g.items.every((v) => v.size === 0));
+  assert.deepEqual([...new Set(PLACES.map((v) => v.kind))].sort(), ['lamp', 'parasol', 'wreath']);
+  for (const f of readdirSync(new URL('../public/scene3d/', import.meta.url)).filter((f) => f.startsWith('paranirmita-'))) assert.doesNotMatch(readFileSync(new URL('../public/scene3d/' + f, import.meta.url), 'utf8'), /pilgrims|monk|avatar|aAnim|fillText/i, f); // 没有真人的影子、倒影、人形、文字
+});
+
+test('远景：都在飞得到的地方外面，一重比一重高，北边低、大殿露得出来；贴图够细；下载 1.3 MB、手机 0.6 MB 以内', () => {
+  assert.ok(RIM > FAR_FROM); assert.ok(RINGS.every((r, i) => !i || (r.r > RINGS[i - 1].r && r.y > RINGS[i - 1].y))); let most = 0;
+  for (const low of [false, true]) { const b = new Builder(KIT, SIZE); layout(b, low); assert.ok(b.p.every(Number.isFinite) && b.uv.every((v) => v >= 0 && v <= 1)); assert.ok(b.triangles < 28000, String(b.triangles)); for (let i = 0; i < b.p.length; i += 3) { const [x, y, z] = b.p.slice(i, i + 3); assert.ok(Math.hypot(x, z) > FAR_FROM, `${x},${z}`); if (Math.abs(x / (z - 178)) < .13 && z < 0) most = Math.max(most, (y - 22.5) / Math.hypot(x, z - 178)); } }
+  assert.ok(most < (HALL.y + 60 - 22.5) / 208, `正北太高：${most}`); // 大殿最上面一截衬着天
+  const near = RIM - Math.max(...SHORE.map(([x, z]) => Math.hypot(x, z))); assert.ok(near > nearest(KIT, 'arcade', 1, { rows: 1080, blur: 2 }) * .9, String(near));
+  for (const [end, down] of [['', 1.3e6], ['-half', .6e6]]) { const bytes = ['paranirmita-vista', 'traya-vista-clouds'].reduce((a, n) => a + statSync(new URL(`../public/textures/${n}${end}.webp`, import.meta.url)).size, 0); console.log(end || '一般', bytes, '字节'); assert.ok(bytes < down); }
+});
+
+test('跑得动：站在各处、飞起来，一般 30 万面、手机 19 万面、绘制 60 次以内；离开时放干净', async () => {
+  for (const [lowPower, most] of [[false, 285000], [true, 180000]]) {
+    const scene = new T.Scene(), t = performance.now(), b = await buildScene({ scene, renderer: null, lowPower }), ms = performance.now() - t, seen = []; let now = 0;
+    for (const [x, z, up = 0] of [[0, 178], [0, 100], [0, 62], [0, -18], [45, 62], [LAKES[1][0] + 20, LAKES[1][1]], [100, 60], [VAULTS[2][0] + 14, VAULTS[2][1] + 16], [ROUNDS[0][0] - 14, ROUNDS[0][1]], [0, -190], [0, 90, FLY_HIGH], [150, -60, FLY_HIGH]]) {
+      for (let i = 0; i < 120; i++) b.update(now += 100, new T.Vector3(x, elevation(x, z) + 1.3 + up, z)); const [draws, tris] = count(b); assert.ok(draws <= 60, String(draws)); assert.ok(tris <= most, `${x},${z}：${tris}`); seen.push(`${Math.round(tris)}（${draws} 次）`); }
+    console.log(`${lowPower ? '手机' : '一般'}：各处 ${seen.join('、')} 面，建场景 ${Math.round(ms)} 毫秒`);
+    const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { all.add(r); r.addEventListener('dispose', () => freed.add(r)); } }); b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
+  }
+});
