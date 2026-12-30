@@ -10,7 +10,7 @@ export const SUN = new T.Vector3(.60, .50, .62).normalize();
 const HAZE = 0xcfd6d1, GLOW = 0xf6e2bd;
 
 // ---- 贴图：瓦垄（一张两垄、三皮）；草木一张四格：左下杉枝、右下远处的杉、左上蕨、右上竹叶；《千字文》----
-function tiles() {
+export function tiles() {
   const n = 128, h = new Float32Array(n * n), c = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n * 2, d = Math.abs(u - Math.round(u)), v = y / n * 3 % 1, k = Math.floor(y / n * 3), r = d < .235, top = r ? Math.sqrt(1 - (d / .235) ** 2) : 0; h[y * n + x] = r ? .25 + .75 * top - .1 * v : .16 * Math.abs(d - .5) + .1 - .12 * v; const id = noise(Math.round(u) % 2 * 7.7 + (r ? 0 : 40), k * 5.1), joint = v < .07 ? .55 : 1, g = Math.min(255, (r ? 118 + 50 * top : 74 + 30 * v) * joint * (.82 + .36 * id) * (.9 + .2 * noise(x * .4, y * .4))); c.set([g, g, g, 255], (y * n + x) * 4); }
   const t = new T.DataTexture(c, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; const m = normalMap(h, n); m.anisotropy = 8; return [t, m];

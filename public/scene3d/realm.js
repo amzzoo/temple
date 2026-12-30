@@ -118,6 +118,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     }
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
     if (b.far) { camera.far = b.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
+    if (b.pitch !== undefined && cam.pitch === CAM.pitch) cam.pitch = b.pitch; // 有高塔的地方：还没转过镜头，就往上看一点
     exits = createExitGlow(scene, { ...opts, hour: null, heightAt: stand }); // 天上不照人间的时辰
     built = b; crowd.visible = marker.visible = true;
   }

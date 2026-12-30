@@ -13,6 +13,7 @@ import { elevation as foguangHeight } from './shared/foguang.js';
 import { elevation as samyeHeight } from './shared/samye.js';
 import { elevation as jingshansongHeight } from './shared/jingshansong.js';
 import { elevation as mogaoHeight } from './shared/mogao.js';
+import { elevation as songyueHeight } from './shared/songyue.js';
 import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
 import { elevation as paraHeight } from './shared/paranirmita.js';
 import { findPath as trailPath } from './shared/room.js';
@@ -242,6 +243,7 @@ const REALMS = {
   samye: { elevation: (x, z) => samyeHeight(x, z), load: () => import('./scene3d/samye-scene.js'), models: [] },
   jingshansong: { elevation: (x, z) => jingshansongHeight(x, z), load: () => import('./scene3d/jingshansong-scene.js'), models: [] },
   mogao: { elevation: (x, z) => mogaoHeight(x, z), load: () => import('./scene3d/mogao-scene.js'), models: [] },
+  songyue: { elevation: (x, z) => songyueHeight(x, z), load: () => import('./scene3d/songyue-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -252,6 +254,7 @@ const NEXT = {
     { map: 'foguang', near: (p) => p.x < -80 }, // 过了云顶塔，往西边山路走
     { map: 'samye', near: (p) => p.x > 134 }, // 到了藏寺前院
     { map: 'jingshansong', near: (p) => p.x > 80 && p.x < 104 && p.z < -22 },
+    { map: 'songyue', near: (p) => p.x > 34 && p.x < 54 && p.z < 3 }, // 菩提林北边
     { map: 'mogao', near: (p) => p.x < -30 && p.x > -54 && p.z > 9 }], // 绕到佛塔后面，往北边山路走
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
