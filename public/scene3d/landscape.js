@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { elevation } from '../shared/land.js';
-import { trailGeometry as samyeTrail } from './samye-trail.js';
+import { trailMesh as samyeTrail } from './samye-trail.js';
 
 // Read the Blender export. Vertices are packed without alignment padding.
 export function unpack(buffer) {
@@ -201,7 +201,7 @@ export function populate(scene, parts, light) {
   // 跟着构件一起出现的：池水、匾额
   const extras={
     pool:pondWater,
-    chortenE:()=>put(new T.Mesh(samyeTrail(),flat),'samye-trail'), // 藏寺前院东边通往桑耶寺的石板路
+    chortenE:()=>put(samyeTrail(flat),'samye-trail'), // 藏寺前院东边通往桑耶寺的石板路
     hall:()=>plaqueAt('靜 山 寺',0,5.25,-11.89,1),
     pineHall:()=>plaqueAt('松 風 院',-44,13.25,-7.89,1),
     peakHall:()=>plaqueAt('雲 頂 院',-80,18.78,-18.29,.72),

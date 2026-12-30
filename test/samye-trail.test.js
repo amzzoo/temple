@@ -8,8 +8,8 @@ import { SEAT, UTSE, buildSamye, elevation as temple } from '../shared/samye.js'
 import { Room, edgeAt, findPath, walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
-const { unpack } = await import('../public/scene3d/landscape.js');
-const { trailGeometry } = await import('../public/scene3d/samye-trail.js');
+const { unpack, drawn } = await import('../public/scene3d/landscape.js');
+const { trailGeometry, trailMesh } = await import('../public/scene3d/samye-trail.js');
 const { arrivalYaw, armLength } = await import('../public/scene3d/geom.js');
 const M = buildMountain(), W = buildSamye(), GO = M.objects.toSamye, BACK = W.objects.toMountain;
 
@@ -17,6 +17,7 @@ test('路的高低和现有模型一样；石板露在地面上；路上没有�
   const land = unpack(readFileSync(new URL('../art/jingshan.bin', import.meta.url)).buffer.slice(0)), mesh = (name) => { const { geometry, x, y, z } = land.get(name), m = new T.Mesh(geometry, new T.MeshBasicMaterial({ side: T.DoubleSide })); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
   const ground = mesh('terrain'), others = [...land.keys()].filter((n) => /^(scrub|forest|leaves|tree|wall|chorten|lha)/.test(n)).map(mesh), g = trailGeometry(), solid = new T.Mesh(g, new T.MeshBasicMaterial()), ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0);
   assert.ok(g.attributes.position.count / 3 < 3000, String(g.attributes.position.count / 3)); assert.equal(eastDrop(154.9, SPUR.z), 0);
+  const real = trailMesh(solid.material), box = new T.Box3().setFromObject(real); assert.ok(drawn('samye-trail', real.position.x, 147) && box.min.x > 154 && box.max.x < 165, '站在藏寺前院要看得到路');
   for (let x = SPUR.x0 + .2; x < SPUR.x1; x += .31) for (const s of [-1, .1, 1]) {
     const z = SPUR.z + s, y = elevation(x, z), top = new T.Vector3(x, y + 1.9, z); ray.set(top, down); ray.far = 4;
     const floor = ray.intersectObject(ground)[0], stone = ray.intersectObject(solid)[0]; assert.ok(Math.abs(floor.distance - 1.9) < .4, `模型 ${x.toFixed(1)},${z} ${floor.distance}`); assert.ok(stone, `缺石板 ${x},${z}`); if (stone.face.normal.y > .9) assert.ok(Math.abs(stone.distance - 1.9) < .22, `石板 ${x},${z} ${stone.distance - 1.9}`);

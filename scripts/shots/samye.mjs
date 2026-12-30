@@ -7,11 +7,15 @@ export default async function ({ app, ev, send, until, shot, sleep, args: [mode,
   const put = async (x, z, yaw, pitch = .155, dist = 6.6) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); await ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
   const come = async (map) => { await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 60); await ev('__js.scene.ready.then(()=>1)'); await sleep(1500); };
   if (mode === 'cost') {
+    for (let i = 0; i < 300 && !(p().map === 'mountain' && room.where(me).x > 153); i++) await sleep(150); await ev('Object.assign(__js.scene.debug.cam,{yaw:-1.35,pitch:.4,dist:8})'); await sleep(350); await shot('trail');
+    const go = async (map) => { const w = room.maps[p().map].world, q = p(); w.objects.test = { x: q.x, z: q.z, reach: 5, to: map }; q.last.go = 0; await ev(`__js.send({t:'go',map:'${map}'})`); await come(map); delete w.objects.test; };
     await come('samye'); const wrap = () => ev(`(()=>{const r=__js.scene.renderer,g=r.getContext(),draw=r.render.bind(r),px=new Uint8Array(4);window.__ms=[];r.render=(s,c)=>{const t=performance.now();draw(s,c);if(!r.getRenderTarget()){g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);__ms.push(performance.now()-t);}};})()`);
     for (const map of ['samye', 'jeta']) {
-      if (map === 'jeta') { const w = room.maps.samye.world, q = p(); w.objects.test = { x: q.x, z: q.z, reach: 5, to: 'jeta' }; q.last.go = 0; await ev(`__js.send({t:'go',map:'jeta'})`); await come('jeta'); delete w.objects.test; }
+      if (map === 'jeta') await go('jeta');
       await wrap(); for (const [x, z, yaw] of COST[map]) { await put(x, z, yaw); await sleep(1500); console.log(map, x + ',' + z, await ev(`(()=>{__ms.length=0;return new Promise(r=>setTimeout(()=>{const a=__ms.sort((p,q)=>p-q);r('中位 '+a[a.length>>1].toFixed(2)+' ms，九成 '+a[Math.floor(a.length*.9)].toFixed(2)+' ms，'+a.length+' 格')},3000));})()`), await stats()); }
     }
+    await go('samye'); await send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: 4 }); await send('Page.reload'); await sleep(2500); await come('samye'); // 四个核心以下的电脑、手机用低画质
+    for (const [name, ...at] of [['low', 86, 0, 1.57], ['low-front', 33, 4, 1.4, .08, 8], ['low-hall', 6, 0, 1.57]]) { await put(...at); await sleep(1500); await shot(name); console.log(name, await stats()); }
     return;
   }
   await until(`__js.S.map==='mountain'&&__js.S.status==='live'`, 40); for (let i = 0; i < 300 && !(p().map === 'mountain' && room.where(me).x > 153); i++) await sleep(150);

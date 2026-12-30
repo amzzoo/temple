@@ -23,3 +23,5 @@ export function trailGeometry() {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   g.setAttribute('surface', new T.BufferAttribute(new Uint8Array(pos.length / 3), 1)); g.computeVertexNormals(); g.computeBoundingBox(); rock.dispose(); return g;
 }
+// 放到路的中间：landscape.js 照 position.x 决定离多远就不画
+export function trailMesh(material) { const x = (SPUR.x0 + SPUR.x1) / 2, m = new T.Mesh(trailGeometry().translate(-x, 0, 0), material); m.position.x = x; m.geometry.computeBoundingBox(); return m; }
