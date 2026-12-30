@@ -2,7 +2,7 @@
   "protocol": 68,
   "why": "阿旃陀（#772）",
   "files": {
-    "shared/rules.js": "b7696a0421fd337a087e16820f658dc9ae5c97235f88cb6375b3b92c814530b5",
+    "shared/rules.js": "0c3a5537a6a718a4cd8c0edfa109de7a561dd499a4423a18889c2a38d2e3f1d9",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -19,7 +19,7 @@
     "shared/trayastrimsa.js": "bc71091f35022f119539a2c331b6098b8632b430f17c19c4493be5633ebb8912",
     "shared/yama.js": "fec89165875d9948b3dfd04d07e08a77ff1635382f2c9ee40ded9c23bbbbdf66",
     "shared/naga.js": "182a72845ccfd67dd2558fee427df9fdd8435d15f081bf766055b435f497a27d",
-    "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168",
+    "shared/jeta.js": "fd1b01c91240c0ac18f60497bd51aad9b38a25ef12c109d627b6d73fd3879e8f",
     "shared/tushita.js": "d59dae510fcc5141388a20a5b80f0eafcc274897b017e2ed9ddfac8fe324a5ac",
     "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",
     "shared/foguang.js": "fd959f35e6751ccae2d123915181495c66f5b92cf453c39d3425b6e4414fac4f",
@@ -29,6 +29,7 @@
     "shared/paranirmita.js": "05d8837bd55e0e368c1ef1140ba08637c3b7521f5be2a269e63fd8e760e594fb",
     "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
+    "shared/sanchi.js": "824f01d9be86c52770b85a0f255262c71e375c7008f6f90df8590834c9718cb9",
     "shared/ajanta.js": "86cef2a86a703c9a0b4a688ac6c0bd2744f03c21f6d750d41c60e727bbf42308"
   }
 }
