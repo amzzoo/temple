@@ -1,8 +1,8 @@
 {
-  "protocol": 57,
-  "why": "桑耶寺（#737）；PROTOCOL 57 是暂定，发布时由窗口1 定",
+  "protocol": 63,
+  "why": "他化自在天（#716，63 暂定）",
   "files": {
-    "shared/rules.js": "03d139e8e2e86ec7a75c703c7214eb55031eb7ccab42cc02741e919ce00789c2",
+    "shared/rules.js": "4da889251bd8d6171a1f9b86351b9fe69752ca2c9fb24b219a0be4e6b429afb9",
     "shared/room.js": "ec3958bd481997ec05af11fab6d0c87bad5a5f306eda789a40277930f7923ad6",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -20,7 +20,9 @@
     "shared/yama.js": "b63cda635877f7dc1b90eb2c7151f8f36f442baa189270508c5c8ccd089119a4",
     "shared/naga.js": "1bb96ab5a5d928aa245ec03b153430463beac1a4e8d64050cc28d48d0f09d87f",
     "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168",
-    "shared/tushita.js": "99c6f96cb0dc3be94cde65edcc5d004fcff528716504c9dea8dfa8f180de4ab1",
+    "shared/tushita.js": "d59dae510fcc5141388a20a5b80f0eafcc274897b017e2ed9ddfac8fe324a5ac",
+    "shared/nirmanarati.js": "b8c9a394e5d40bd056df91b785bdd0b48e4368eeed096d58990299e635217869",
+    "shared/paranirmita.js": "f4ce84be4d8e2e8482486b5f53b9cfbc5523cd91fa77da22d0129d60dacb1036",
     "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",
     "shared/foguang.js": "fd959f35e6751ccae2d123915181495c66f5b92cf453c39d3425b6e4414fac4f",
     "shared/samye.js": "6d7b5fd63dd2ae27bbb8b74cef15f9c51770aec1d5660c370bc4b3e503ae6dad"

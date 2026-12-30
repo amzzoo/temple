@@ -11,6 +11,8 @@ import { elevation as tushitaHeight } from './shared/tushita.js';
 import { elevation as peakHeight } from './shared/gijjhakuta.js';
 import { elevation as foguangHeight } from './shared/foguang.js';
 import { elevation as samyeHeight } from './shared/samye.js';
+import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
+import { elevation as paraHeight } from './shared/paranirmita.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -229,6 +231,8 @@ const REALMS = {
     models: ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'].map((n) => 'sutra-' + n) },
   yama: { elevation: (x, z) => yamaHeight(x, z), load: () => import('./scene3d/yama-scene.js'), models: [] },
   tushita: { elevation: (x, z) => tushitaHeight(x, z), load: () => import('./scene3d/tushita-scene.js'), models: [] },
+  nirmanarati: { elevation: () => nirmanaHeight(), load: () => import('./scene3d/nirmanarati-scene.js'), models: [] },
+  paranirmita: { elevation: (x, z) => paraHeight(x, z), load: () => import('./scene3d/paranirmita-scene.js'), models: [] },
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
   jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
   gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
@@ -248,6 +252,8 @@ const NEXT = {
   trayastrimsa: { map: 'yama', near: (p) => p.z < -40 }, // 出了善见城北门
   bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
   yama: { map: 'tushita', near: (p) => p.z < -40 }, // 到了最高的那片云
+  tushita: { map: 'nirmanarati', near: (p) => p.x < -40 && p.z < -110 }, // 往西北的岛边走
+  nirmanarati: { map: 'paranirmita', near: (p) => p.z < -120 }, // 过了圆殿，往最北边走
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
 let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
