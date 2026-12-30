@@ -62,7 +62,7 @@
     start(s, w, h, hour) {
       out.width = w; out.height = h; shot = s; u = 0; peeks = null; lastSun = null; rise = null; hook();
       frozen = true; perf = Math.max(1e6, perf + 1000); date = RealDate.UTC(2026, 11, 30, hour - 8);
-      for (let i = 0; i < (s.monk?.fly && !s.monk.high ? 120 : 24); i++) { place(s.monk); this.step(0); } // 先跑几格让画面、影子就位，人也转到要走的方向；飞的先升到飞稳的高度
+      for (let i = 0; i < (s.monk?.fly && !s.monk.high ? 120 : s.wait ? 90 : 24); i++) { place(s.monk); this.step(0); } // 先跑几格让画面、影子就位，人也转到要走的方向；飞的先升到飞稳的高度；等人物的多跑几格，让他淡入完
       place(s.monk); drawn = 0; return { people: __js.scene.debug.people?.().length, placeholder: __js.scene.debug.placeholder, size: [renderer().domElement.width, renderer().domElement.height] };
     },
     step(t) { u = t; perf += 1000 / 30; date += 1000 / 30; flush(perf); },

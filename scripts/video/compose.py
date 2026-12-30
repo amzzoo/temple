@@ -1,7 +1,7 @@
 """用 Blender 的影片剪辑器把帧和字幕合成 H.264（没有声音）：
-blender -b --factory-startup --python-exit-code 1 -P compose.py -- <film.json> <字幕文件夹> <输出.mp4>"""
+blender -b --factory-startup --python-exit-code 1 -P compose.py -- <film.json> <字幕文件夹> <输出.mp4> [平均码率 kb/s，不写是 9000]"""
 import bpy, json, sys, pathlib
-film_file, caps, out = sys.argv[sys.argv.index('--') + 1:]; film = json.load(open(film_file, encoding='utf8')); frames = pathlib.Path(film['frames'])
+film_file, caps, out, *rate = sys.argv[sys.argv.index('--') + 1:]; rate = int(rate[0]) if rate else 9000; film = json.load(open(film_file, encoding='utf8')); frames = pathlib.Path(film['frames'])
 sc = bpy.context.scene; r = sc.render; ed = sc.sequence_editor_create(); FPS = 30
 r.resolution_x, r.resolution_y = film['size']; r.resolution_percentage = 100; r.fps = FPS; r.fps_base = 1; r.use_sequencer = True
 sc.view_settings.view_transform = 'Standard'; sc.display_settings.display_device = 'sRGB'; sc.sequencer_colorspace_settings.name = 'sRGB' # 颜色照原样，不再调
@@ -22,6 +22,6 @@ for i, c in enumerate(film['captions']):
     for f, v in fade: strip.blend_alpha = v; strip.keyframe_insert('blend_alpha', frame=f)
 sc.frame_start, sc.frame_end = 1, at - 1
 r.image_settings.file_format = 'FFMPEG'; f = r.ffmpeg; f.format = 'MPEG4'; f.codec = 'H264'; f.audio_codec = 'NONE'
-f.constant_rate_factor = 'NONE'; f.ffmpeg_preset = 'GOOD'; f.video_bitrate, f.maxrate, f.minrate, f.buffersize = 9000, 14000, 0, 14000; f.gopsize = 30; f.use_max_b_frames = True; f.max_b_frames = 2
+f.constant_rate_factor = 'NONE'; f.ffmpeg_preset = 'GOOD' if rate >= 9000 else 'BEST'; f.video_bitrate, f.maxrate, f.minrate, f.buffersize = rate, 14000, 0, 14000; f.gopsize = 30; f.use_max_b_frames = True; f.max_b_frames = 2
 r.filepath = out; r.use_file_extension = False
 bpy.ops.render.render(animation=True); print('成片', out, (at - 1) / FPS, '秒')

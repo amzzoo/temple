@@ -35,7 +35,7 @@ export default {
       cam: [{ at: [1, 1.5, 5.4], look: [0, 6.4, -16], fov: 62 }, { at: [.3, 1.8, 5], look: [0, 7, -16], fov: 62 }] },
     { name: '14-rise', map: 'trayastrimsa', secs: 3.6, ease: 'linear', follow: true, monk: { from: [24, 150], to: [24, -600], fly: true }, // 起飞，越过城墙
       cam: [{ at: [1, 1, 4.6], look: [-1, 3, -10], fov: 58 }, { at: [1.6, 2, 6], look: [-3, -1, -14], fov: 60 }] },
-    { name: '15-over', near: .3, map: 'trayastrimsa', secs: 3, ease: 'linear', follow: true, monk: { from: [30, 112], to: [30, -600], fly: true, high: 66 }, // 飞过全城：镜头比人低一点，人衬在天上
+    { name: '15-over', near: .3, map: 'trayastrimsa', secs: 3, ease: 'linear', follow: true, monk: { from: [34, 44], to: [34, -600], fly: true, high: 66 }, // 飞过全城：镜头比人低一点，人衬在天上
       cam: [{ at: [-.7, -.3, 4.8], look: [-2.2, -2, -10], fov: 62 }, { at: [-.9, .1, 6.4], look: [-1.8, -1.8, -10], fov: 62 }] },
     { name: '16-cities', near: .3, map: 'trayastrimsa', secs: 2.8, ease: 'linear', follow: true, monk: { from: [-130, -95], to: [-130, -600], fly: true, high: 66 }, // 远处云中的三十二宫城：北面，有金光的一侧
       cam: [{ at: [-1, -.3, 5.2], look: [1.2, 1, -12], fov: 58 }, { at: [-1.5, -.3, 6.8], look: [1.4, 1, -12], fov: 58 }] },

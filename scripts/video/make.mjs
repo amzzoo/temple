@@ -13,8 +13,10 @@ if (draft) py('sheet.py', frames, path.join(work, 'draft.jpg'), '--film', json, 
 else {
   const mp4 = path.join(work, `temple-${film.id}.mp4`), still = path.join(work, 'check');
   run(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(here, 'compose.py'), '--', json, caps, mp4], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const small = path.join(work, `temple-${film.id}-small.mp4`), kbps = Math.min(9000, Math.floor(42e6 * 8 / 1000 / film.shots.reduce((a, s) => a + s.secs, 0))); // 给 GitHub 的：45 MB 以内
+  run(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(here, 'compose.py'), '--', json, caps, small, String(kbps)], { stdio: ['ignore', 'ignore', 'inherit'] });
   fs.rmSync(still, { recursive: true, force: true }); fs.mkdirSync(still);
   run(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(here, 'check.py'), '--', mp4, still], { stdio: ['ignore', 'pipe', 'inherit'] });
   py('sheet.py', path.join(still, 'all'), path.join(work, `sheet-${film.id}.jpg`)); py('sheet.py', path.join(still, 'hook'), path.join(work, `hook-${film.id}.jpg`));
-  console.log('成片', mp4, (fs.statSync(mp4).size / 1e6).toFixed(1), 'MB');
+  console.log('成片', mp4, (fs.statSync(mp4).size / 1e6).toFixed(1), 'MB；小的', (fs.statSync(small).size / 1e6).toFixed(1), 'MB');
 }

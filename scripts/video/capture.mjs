@@ -52,7 +52,7 @@ async function session(map, shots) {
       const left = frames(s); if (left.every((i) => fs.existsSync(file(s, i)))) continue; // 拍到一半断掉的整个重拍，水和光才接得上
       if (last && Date.now() - began + last * left.length > BUDGET) break;
       const start = () => ev(`__cap.start(${JSON.stringify(s)},${w},${h},${film.hour ?? 10})`);
-      if (s.wait) { await start(); await sleep(s.wait * 1000); } // 走近才下载的人物：先站过去等几秒
+      if (s.wait) { await start(); for (let i = 0; i < s.wait * 4; i++) { await ev('__cap.step(0)'); await sleep(250); } } // 走近才下载的人物：先站过去等几秒，中间照样走几格（一位载完才载下一位）
       const t0 = Date.now(), info = await start();
       if (info.people !== 1 || info.placeholder) throw new Error('画面不对：' + JSON.stringify(info)); // 只能有连线的这一个小和尚
       const n = count(s);
