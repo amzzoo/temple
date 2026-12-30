@@ -2,10 +2,11 @@
 // 尺寸、位置、高度只从 shared/sumeru.js 读；依据和「设计」的部分见 docs/sutra/places/sumeru.md。
 // 模型由 scripts/sumeru.py 做出。重复的墙、栏、网、树各一个模型，照每一件的「甲、乙」两宝上色。
 import * as T from '../vendor/three.module.min.js';
-import { STAGES, PALACES, elevation } from '../shared/sumeru.js';
+import { STAGES, PALACES, PALACE_HALF, elevation } from '../shared/sumeru.js';
 import { unpack } from './landscape.js';
 import { seaGate } from './sea-gate.js';
 import { createFigures } from './figures.js';
+import { CONTACT, contactMap } from './ground-shadow.js';
 
 const S = Object.fromEntries(STAGES.map((s) => [s.key, s]));
 export const ROWS = 7, ROW = 2, PANEL = 4; // 七重；每重两米宽；一段墙、栏四米长
@@ -28,6 +29,9 @@ export const SPOTS = [
   ...Object.entries(PALACES).map(([k, p]) => ({ role: 'king', key: k, figure: FIGURE[k], height: TALL.king, name: p.king, x: p.x, z: p.z, y: elevation(p.x, p.z) + 1.5, angle: 0 })),
 ];
 
+// 阶道的踏步：影子（ground-shadow.js）和下面的地面用同一份
+export const FLIGHTS = STAGES.filter((s) => s.stair).map((s) => ({ axis: 'z', from: s.z0, to: s.z1, y0: s.y0, y1: s.y1, n: Math.round((s.y1 - s.y0) / .15) }));
+
 // ---------- 地面：阶、平台、两旁七重花园的台、金沙岸 ----------
 export function groundGeometry() {
   const pos = [], col = [], tag = [], pair = [], idx = [];
@@ -40,7 +44,7 @@ export function groundGeometry() {
   for (const s of STAGES) {
     const crest = s.key === 'crest', rows = crest ? 3 : ROWS;
     if (s.stair) {
-      const n = Math.round((s.y1 - s.y0) / .15), d = (s.z0 - s.z1) / n, r = (s.y1 - s.y0) / n;
+      const { n } = FLIGHTS.find((f) => f.from === s.z0), d = (s.z0 - s.z1) / n, r = (s.y1 - s.y0) / n;
       for (let i = 0; i < n; i++) { // 踏面的中点正好在 elevation 的斜线上，人不悬空也不陷进去
         const z = s.z0 - d * i, y = s.y0 + r * (i + .5), low = i ? y - r : s.y0;
         quad([[-s.half, low, z], [s.half, low, z], [s.half, y, z], [-s.half, y, z]], 31, s.half, 1, [.62, .62, 1, 1]);
@@ -215,7 +219,7 @@ function jewelled(uniforms, envMap, extra = {}) {
       jw=instanceMatrix*jw;
       #endif
       vW=(modelMatrix*jw).xyz;`);
-    s.fragmentShader = `varying float vTag; varying vec2 vPair; varying vec3 vW, vO; uniform sampler2D grainMap; uniform float clock;
+    s.fragmentShader = `varying float vTag; varying vec2 vPair; varying vec3 vW, vO; uniform sampler2D grainMap, nearMap; uniform vec4 nearArea; uniform float clock; ${CONTACT}
       float jMetal, jRough, jGlow; vec3 jBump=vec3(0.); ${PALETTE}
       float edge(float d) { float w=fwidth(d); return smoothstep(-w,w,d); }
       // 莲花纹：n 瓣，半径 r；大于 0 在花里
@@ -281,7 +285,8 @@ function jewelled(uniforms, envMap, extra = {}) {
         c*=mix(1.,.55,wet); c=mix(c,vec3(.95,.97,.95),(1.-smoothstep(.0,.035,abs(vW.y-swash)))*.75*smoothstep(.35,.6,fine.r));
         diffuseColor.rgb*=c;
       }
-      else diffuseColor.rgb*=.78+.44*g.r;`)
+      else diffuseColor.rgb*=.78+.44*g.r;
+      if (tag>=31 && tag<=34 && bend.y>.6) diffuseColor.rgb*=grounded(nearMap,nearArea,vW.xz,1.);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=jRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=jMetal;')
       
@@ -419,6 +424,12 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   scene.fog = new T.FogExp2(HAZE.clone(), .0046);
 
   const add = (o, cast = false, receive = false) => { o.castShadow = cast; o.receiveShadow = receive; o.matrixAutoUpdate = false; o.updateMatrix(); root.add(o); keep(o.geometry); keep(o.material); return o; };
+  // 宫殿的台、莲座、阶道两边的栏脚压着地面的那一圈
+  const near = contactMap({ x0: -36, x1: 36, z0: -134, z1: 20 }, [
+    ...Object.values(PALACES).map((p) => ({ x: p.x, z: p.z, hx: PALACE_HALF, hz: PALACE_HALF })), ...SPOTS.filter((k) => k.role === 'guard').map((k) => ({ x: k.x, z: k.z, r: 1.15 })),
+    ...STAGES.filter((s) => s.key !== 'shore').flatMap((s) => [-1, 1].map((side) => ({ x: side * (s.half + (s.key === 'kings' || s.key === 'summit' ? .4 : .32)), z: (s.z0 + s.z1) / 2, hx: .1, hz: (s.z0 - s.z1) / 2 }))),
+  ], lowPower ? 128 : 256, lowPower ? 256 : 512);
+  keep(near.map); Object.assign(uniforms, { nearMap: { value: near.map }, nearArea: { value: near.area } });
   const jewel = jewelled(uniforms, env.texture), net = jewelled(uniforms, env.texture, { transparent: true, depthWrite: false });
   const sky = add(skyMesh(uniforms)); sky.frustumCulled = false; sky.renderOrder = -10;
   add(seaMesh(uniforms)).renderOrder = -5;
@@ -478,6 +489,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 5, far: 190 }); sun.shadow.camera.updateProjectionMatrix();
   Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });
   root.add(sun, sun.target, air); scene.add(root);
+  scene.userData.ground = { elevation, flights: FLIGHTS }; // 访客的影子照这个贴地（ground-shadow.js）
   const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, onArrive: () => { renderer.shadowMap.needsUpdate = true; } });
   root.add(npcs.group);
   const shore = seaGate({ x0: S.shore.half, z: 22, envMap: env.texture, lowPower, sand: (x) => -.0035 * Math.max(0, x - S.shore.half - 4) ** 2 + (x > S.shore.half + 4 ? .12 * Math.sin(x * .31 + 4.4) * Math.min(1, (x - 19) / 8) : 0) }); // 东岸往龙宫的宝路
@@ -494,7 +506,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
     }
   }
   function dispose() {
-    npcs.dispose(); scene.remove(root); scene.fog = old.fog; sun.shadow.dispose();
+    npcs.dispose(); scene.remove(root); scene.fog = old.fog; delete scene.userData.ground; sun.shadow.dispose();
     renderer.toneMapping = old.tone; renderer.toneMappingExposure = old.exposure;
     Object.assign(renderer.shadowMap, { enabled: old.shadow, type: old.type, autoUpdate: old.auto });
     for (const parts of [mountain, kit, city]) for (const { geometry } of parts.values()) geometry.dispose();

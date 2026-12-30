@@ -1,7 +1,7 @@
 // 静山寺 · 走过去：把路拆成直线段，一段一段发给服务器。服务器确认了这一段才开始算时间，走到了再发下一段。
 // 3D 画面点地面、上香等走过去都用它。人画在哪里，只看服务器确认过的目的地（app.js 收到 ev:move 后更新）。
-import { WALK_SPEED } from './shared/rules.js';
-import { findPath, approachPoint, nearObject, posAt } from './shared/room.js';
+import { findPath, approachPoint, nearObject, posAt, speedOf, airborne, flyPath } from './shared/room.js';
+import { flyTarget } from './steer.js';
 
 const same = (a, b) => Math.abs(a.x - b.x) < 0.011 && Math.abs(a.z - b.z) < 0.011;
 
@@ -14,14 +14,16 @@ export function afterReject(p, m, now) {
   p.x = m.x; p.z = m.z; p.mt = now;
 }
 
-export function createWalker({ send, me }) {
+// flying()：现在选的是飞（#713）。飞是直线一段、不用寻路；还在空中时，不管选的是什么，下一段都是飞
+export function createWalker({ send, me, flying = () => false }) {
   let job = null; // { legs, i, waiting, timer, then, fail }
   const here = () => { const p = me(); return p ? posAt(p, Date.now()) : null; };
+  const up = () => { const p = me(); return !!p && airborne(p, Date.now()); };
 
   function cancel() { if (job) clearTimeout(job.timer); job = null; }
   // 礼拜中要中断（#246、PROTOCOL 35）：只有第一段带 interruptWorship；服务器接受了礼拜就结束，后面几段不用带
   function sendLeg() {
-    const leg = job.legs[job.i], m = { t: 'move', x: leg.x, z: leg.z };
+    const leg = job.legs[job.i], m = { t: 'move', x: leg.x, z: leg.z, ...(leg.fly ? { fly: true } : {}) };
     if (!job.i && job.interruptWorship) m.interruptWorship = true;
     job.waiting = true;
     if (!send(m)) fail('offline');
@@ -33,7 +35,8 @@ export function createWalker({ send, me }) {
   function to(target, then, onFail, { tag, interruptWorship = false } = {}) {
     cancel();
     const from = here(); if (!from) return onFail?.('offline');
-    const legs = findPath(from, target); if (!legs) return onFail?.('blocked');
+    const legs = flying() || up() ? (flyPath(from, target) ? [{ x: target.x, z: target.z, fly: true }] : null) : findPath(from, target);
+    if (!legs) return onFail?.('blocked');
     job = { legs, i: 0, waiting: false, timer: 0, then, fail: onFail, tag, interruptWorship: interruptWorship === true };
     sendLeg();
   }
@@ -52,12 +55,19 @@ export function createWalker({ send, me }) {
   // 走到物件旁边（已经在旁边就直接做）
   function toObject(key, then, onFail) {
     const from = here(); if (!from) return onFail?.('offline');
-    if (nearObject(key, from)) { cancel(); return then(); }
+    if (nearObject(key, from) && !up()) { cancel(); return then(); }
     const ap = approachPoint(key, from); if (!ap) return onFail?.('blocked');
     to(ap, then, onFail);
   }
   // 停下：告诉服务器停在此刻的位置。interruptWorship：Esc 中断礼拜 = 走到原地，带旗标（本地不先停，等服务器的 ev:move）
+  // 在空中（#713）：停不在半空，改成落在前面不远的地方（记号 land）
   function stop(interruptWorship = false) {
+    if (up()) {
+      const p = me(), c = here(), d = Math.hypot(p.dx - c.x, p.dz - c.z), k = Math.min(1, 10 / d);
+      if (job?.tag === 'land') return;
+      const at = flyTarget(c, { x: c.x + (p.dx - c.x) * k, z: c.z + (p.dz - c.z) * k }) || { x: p.dx, z: p.dz };
+      return to(at, null, null, { tag: 'land' });
+    }
     cancel();
     const c = here(); if (!c) return;
     const m = { t: 'move', x: Math.round(c.x * 100) / 100, z: Math.round(c.z * 100) / 100 };
@@ -70,7 +80,7 @@ export function createWalker({ send, me }) {
     if (!job || !job.waiting) return;
     if (!same(m, job.legs[job.i])) return cancel(); // 别的窗口或别的操作发出的移动：这次走路作废
     job.waiting = false;
-    const p = me(), ms = (Math.hypot(p.dx - p.x, p.dz - p.z) / WALK_SPEED) * 1000;
+    const p = me(), ms = (Math.hypot(p.dx - p.x, p.dz - p.z) / speedOf(p)) * 1000;
     job.timer = setTimeout(() => {
       if (!job) return;
       job.i++;

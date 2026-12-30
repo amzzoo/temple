@@ -41,6 +41,7 @@ export function buildSumeru() {
   for (const [k, p] of Object.entries(PALACES)) blocks[`palace_${k}`] = box(p.x, p.z, PALACE_HALF, PALACE_HALF);
   return {
     map: SUMERU_ID,
+    fly: true, // 可以飞（#713）
     walk: [...east, ...east.map(([x, z]) => [-x, z]).reverse()],
     spawn: { x: 0, z: 24, r: 1.5 },
     // 走到山顶尽头就到忉利天（edge：没有牌子，走进这条带子就换；和山顶一样宽，贴边走也碰得到）；从忉利天回来落在山顶，不是海边
