@@ -92,7 +92,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   { const rows = []; for (const [x0, z0, x1, z1] of ROADS) { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / RAIL); for (let i = 0; i < n; i++) { const pair = [-1, 1].map((s) => { const o = s * (ROAD_HALF + .5), P = (t) => { const x = x0 + (x1 - x0) * t + o, z = z0 + (z1 - z0) * t; return [x, elevation(x, z), z]; }, a = P(i / n), b = P((i + 1) / n); return outside(a[0], a[2]) > .25 && outside(b[0], b[2]) > .25 && [a, b]; }); if (pair[0] && pair[1]) rows.push(...pair); } }
     const m = many('rails', rail(), mat.gem, rows.map(() => [0, 0, 0])), q = new T.Matrix4(); rows.forEach(([a, b], i) => { const l = b.map((v, k) => (v - a[k]) / RAIL), h = Math.hypot(l[0], l[2]); q.set(l[0], 0, -l[2] / h, (a[0] + b[0]) / 2, l[1], 1, 0, (a[1] + b[1]) / 2, l[2], 0, l[0] / h, (a[2] + b[2]) / 2, 0, 0, 0, 1); m.setMatrixAt(i, q); }); m.computeBoundingSphere(); } // 顺着坡斜上去，柱子仍是直的
   // 花丛：主线两边、池边，不过膝
-  seedAt(63); const beds = [], bed = (x, z, s = 1) => { if (outside(x, z) < -.8) beds.push([x, elevation(x, z), z, rnd() * TAU, s * span(.85, 1.1), span(.8, 1.05), s * span(.85, 1.1)]); };
+  seedAt(63); const beds = [], bed = (x, z, s = 1) => { if (outside(x, z) < -.8 && Math.abs(elevation(x, z - .5) - elevation(x, z + .5)) < .08) beds.push([x, elevation(x, z), z, rnd() * TAU, s * span(.85, 1.1), span(.8, 1.05), s * span(.85, 1.1)]); };
   for (let z = 176; z > -206; z -= lowPower ? 3.4 : 1.25) if (Math.hypot(pathX(z) - STUPA.x, z - STUPA.z) > 17 && Math.abs(z - PATH.cross.z) > 4) for (const s of [-1, 1]) if (Math.sin(z * .35) > -.2) bed(pathX(z) + s * (4.4 + span(0, .5)), z);
   for (const p of PONDS) { const c = Math.round(p.rx * (lowPower ? 1.2 : 2.4)); for (let i = 0; i < c; i++) if (i % 6 < 4) { const a = i / c * TAU; bed(p.x + Math.cos(a) * (p.rx + 1.1), p.z + Math.sin(a) * (p.rz + 1.1), .9); } }
   many('flowers', flowerBed(), mat.leaf, beds, [0x6fb98a, 0x82c48a, 0x5fae9c]);
@@ -102,7 +102,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, 0xf6ead8, 1.02], [.001, 1, 0xffffff, 1.05]], 4, .5).done();
   many('pearls', pearl, mat.gem, pearls(lowPower).map(([x, y, z, s]) => [STUPA.x + x, high.y + y, STUPA.z + z, 0, s]));
   add('mural', muralWall(), mat.mural(paintDestinies(T, lowPower)));
-  root.add(sprites('halo', [[STUPA.x, high.y + 11, STUPA.z, 25], [STUPA.x, high.y + STUPA.height - .6, STUPA.z, 4.5], [HORN.x, peak.y + HORN.height - 2, HORN.z, 13], ...homes.map((h) => [h[0], h[1] + 7, h[2], 17]), ...STANDS.map(([x, z]) => [x, elevation(x, z) + 3.1, z, 3.4]), ...GATES.map(([x, z]) => [x, elevation(x, z) + 15.2, z, 4.5]), ...kiosks.map((k) => [k[0], k[1] + 5 * k[4], k[2], 9 * k[4]])], mat.make, true));
+  root.add(sprites('halo', [[STUPA.x, high.y + 11, STUPA.z, 25], [STUPA.x, high.y + STUPA.height - .6, STUPA.z, 4.5], [HORN.x, peak.y + HORN.height - 2, HORN.z, 13], [PEAK.x, peak.y + 32, PEAK.z, 52], ...homes.map((h) => [h[0], h[1] + 7, h[2], 17]), ...STANDS.map(([x, z]) => [x, elevation(x, z) + 3.1, z, 3.4]), ...GATES.map(([x, z]) => [x, elevation(x, z) + 15.2, z, 4.5]), ...kiosks.map((k) => [k[0], k[1] + 5 * k[4], k[2], 9 * k[4]])], mat.make, true));
   root.add(petals(lowPower ? 90 : 220, mat.make));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
 

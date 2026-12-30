@@ -119,7 +119,7 @@ export function materials(uniforms, lowPower = false) {
     void main(){ vec2 p=wpos.xz; if(${hole}) discard; pw=length(fwidth(p))*.6+.004;
       float n1=texture2D(grain,p*.013).r, n2=texture2D(grain,p*.075+.4).r, n3=texture2D(grain,p*.43).r, sand=texture2D(grain,p*2.3).r, k=.1, glow=.06, mirror=0., vd2=vd, near=${shore};
       vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm+vec3(n3-.5,0.,sand-.5)*.05), cl=texture2D(clouds,p/7.).rgb, lo=texture2D(lotus,p/3.4).rgb; float cell=floor(p.x/1.7)+floor(p.y/1.7)*3., fade=1.-smoothstep(60.,150.,distance(wpos,cameraPosition));
-      vec3 white=mix(${glsl(0xcfdcdf)},${glsl(0xfff4dc)},smoothstep(.2,.8,n1*.5+n2*.35+n3*.15)); white=mix(white,${glsl(0xe3bd70)},smoothstep(.22,.6,cl.r)*.55*fade); vec3 c=white;
+      vec3 white=mix(${glsl(0xe3ebe8)},${glsl(0xfff6e2)},smoothstep(.2,.8,n1*.5+n2*.35+n3*.15)); white=mix(white,${glsl(0xe3bd70)},smoothstep(.22,.6,cl.r)*.55*fade); vec3 c=white;
       float ea=${E(roam)}, eb=${E(peak)}, ec=${E(stupa)}, land=0.; vec3 trim=${glsl(0x1f5fa8)};
       if(ea<1.02&&p.y>62.){ // 「地色猶如火洋真金，地處有如銀玻璃色」：明净的浅金，细金沙；银、玻璃色各在一处，镶边隔开
         land=(1.-ea)*50.; vec3 m=mix(${glsl(0xf3cf82)},${glsl(0xfdebba)},smoothstep(.15,.85,n1*.55+n2*.45)); m*=.93+.14*sand; m+=${glsl(0xffe9b0)}*smoothstep(.8,.93,sand)*.3*(1.-smoothstep(20.,50.,distance(wpos,cameraPosition)));
@@ -198,7 +198,7 @@ export function sprites(name, list, make, light) {
 export function petals(n, make) { // 只在云处游行地下：花跟着访客所在的一片天空，离开这片云就没有了
   seedAt(71); const { roam: l } = LANDS;
   return mesh('petals', card([0, -1, 0, .62, .1, .2, 0, 1, 0, -.62, .1, .2], Array.from({ length: n * 4 }, rnd)), make('petals', `attribute vec4 at; varying vec3 col,wpos; uniform float clock; uniform vec4 peek; void main(){ float h=fract(at.y-clock*(.012+.01*at.w)), a=at.w*40.+clock*(.8+at.x); vec2 mid=peek.w>.5?peek.xz:vec2(${f2(l.x)},${f2(l.z)});
-      vec3 q=position*.11*(1.+at.w)*(1.-smoothstep(1.,1.25,length((mid-vec2(${f2(l.x)},${f2(l.z)}))/vec2(${f2(l.rx)},${f2(l.rz)})))); q.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*q.xy; q.yz=mat2(cos(a*.7),sin(a*.7),-sin(a*.7),cos(a*.7))*q.yz;
+      vec3 q=position*.065*(1.+at.w)*(1.-smoothstep(1.,1.25,length((mid-vec2(${f2(l.x)},${f2(l.z)}))/vec2(${f2(l.rx)},${f2(l.rz)})))); q.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*q.xy; q.yz=mat2(cos(a*.7),sin(a*.7),-sin(a*.7),cos(a*.7))*q.yz;
       wpos=vec3(mid.x+(fract(at.x-mid.x/70.)-.5)*70.+sin(clock*.3+at.w*30.)*1.6,h*24.,mid.y+(fract(at.z-mid.y/70.)-.5)*70.)+q; col=mix(mix(${glsl(0xd98a86)},${glsl(0xfff0d8)},step(.35,at.w)),${glsl(0xe8bd62)},step(.75,at.w)); gl_Position=projectionMatrix*viewMatrix*vec4(wpos,1.); }`,
     `varying vec3 col,wpos; ${AIR} void main(){ gl_FragColor=vec4(veil(col*.96,wpos),1.);${OUT}}`));
 }
