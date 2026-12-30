@@ -67,7 +67,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   if (low) { many('bays', F.wallBay(fin, W, false), mat.gem, bays); many('gates', smooth(F.gatehouse(fin, true), 0, { shade: .4 }), mat.gem, gates); } else {
   pair(many('bays', smooth(F.wallBay(fin, W)), mat.gem, bays), many('bays-far', F.wallBay(rough, W, false), mat.plain, bays), 62);
   many('tops', F.wallTop(fin, W), mat.plain, tops); many('beds', F.planter(fin), mat.gem, beds);
-  pair(many('gates', smooth(F.gatehouse(fin, false), 0, { shade: .6 }), mat.gem, gates), many('gates-far', F.gatehouse(rough, true, true), mat.plain, gates), 36); }
+  pair(many('gates', smooth(F.gatehouse(fin, false), 0, { shade: .6 }), mat.gem, gates), many('gates-far', F.gatehouse(rough, true, true), mat.plain, gates), 26); }
   const palace = F.crownPalace(fin, low); add('palace', smooth(palace.geometry, 0, { shade: .55 }), mat.gem, P.x, P.y, P.z);
   if (!low) pair(root.getObjectByName('palace'), add('palace-far', F.crownPalace(rough, true).geometry, mat.plain, P.x, P.y, P.z), 80);
   // 垣上的行树（经「五百億龍王圍繞此垣，一一龍王雨五百億七寶行樹，莊嚴垣上」）和地上的行树
@@ -92,9 +92,11 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   const rows = F.tierRows(), storey = (r, i) => [TOWER.x, r.y, TOWER.z, i * .052, [r.r, r.h, r.r], tone.setHex(F.TIER_HUES[Math.min(6, Math.floor(i / 7))]).lerp(new T.Color(F.TIER_HUES[Math.min(6, Math.floor(i / 7) + 1)]), (i % 7) / 7).getHex()], cut = low ? 0 : 14;
   if (cut) pair(many('tiers', smooth(F.tier(fin, 16, true), null, { shade: .55 }), mat.mani, rows.slice(0, cut).map(storey)), many('tiers-far', F.tier(rough, 12, false), mat.maniFar, rows.slice(0, cut).map(storey)), 170);
   many('tiers-high', smooth(F.tier(fin, low ? 9 : 12, false), null, { shade: .55 }), low ? mat.mani : mat.maniFar, rows.slice(cut).map((r, i) => storey(r, i + cut)));
-  many('tower-lotus', smooth(F.crownPetals(fin, low), null, { shade: .3 }), mat.mani, rows.filter((_, i) => i && i % 7 === 0).map((r, i) => [TOWER.x, r.y, TOWER.z, i * .3, [r.r, Math.max(r.r, 15), r.r], [0xc6cae4, 0xccd4e8, 0xd4deeb, 0xdde7ee, 0xe8eef0, 0xf5f4ee][i]]));
+  // 远处的都换粗的（#716 收面数）：同一个轮廓，少圈数、少小件
+  const both = (name, near, far, material, plain, r, list) => (low ? many(name, near, material, list) : pair(many(name, near, material, list), many(name + '-far', far(), plain, list), r));
+  both('tower-lotus', smooth(F.crownPetals(fin, low), null, { shade: .3 }), () => F.crownPetals(rough, true), mat.mani, mat.maniFar, 120, rows.filter((_, i) => i && i % 7 === 0).map((r, i) => [TOWER.x, r.y, TOWER.z, i * .3, [r.r, Math.max(r.r, 15), r.r], [0xc6cae4, 0xccd4e8, 0xd4deeb, 0xdde7ee, 0xe8eef0, 0xf5f4ee][i]]));
   add('tower-ends', smooth(F.towerEnds(fin, low), null, { shade: .5 }), mat.mani, TOWER.x, 0, TOWER.z);
-  many('tower-gates', smooth(F.towerGate(fin, low), null, { shade: .6 }), mat.gem, [0, 1, 2, 3].map((k) => [TOWER.x, 0, TOWER.z, k * Math.PI / 2]));
+  both('tower-gates', smooth(F.towerGate(fin, low), null, { shade: .6 }), () => F.towerGate(rough, true), mat.gem, mat.plain, 110, [0, 1, 2, 3].map((k) => [TOWER.x, 0, TOWER.z, k * Math.PI / 2]));
   await breathe(); signal?.throwIfAborted();
 
   // ---------- 三、八色渠、往上涌的水、四门外的花 ----------
@@ -103,21 +105,21 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   add('basin', N.basinRim(fin, BASIN.r - .6, 0xb4cbd8), mat.gem, TOWER.x, 0, TOWER.z); many('fall-rims', N.basinRim(fin, FLOWER_POOL - .8, 0xb4cbd8), mat.gem, FLOWER_AT.map(([x, z]) => [x, 0, z]));
   add('water', N.canals(EIGHT), mat.water).renderOrder = 1; add('fall-ponds', N.ponds(FLOWER_AT, FLOWER_POOL - .7, [0x8fc0d2]), mat.water).renderOrder = 1;
   add('risers', N.risers(EIGHT, low), mat.rise).renderOrder = 3; add('falls', N.falls(FLOWER_AT, flowerY), mat.fall).renderOrder = 3;
-  many('gate-flowers', F.gateFlower(fin, low), mat.gem, FLOWER_AT.map(([x, z], i) => [x, flowerY, z, i, 1, [0xf2d3cc, 0xffffff, 0xf4e5bf, 0xd6dcee][i]]));
+  both('gate-flowers', F.gateFlower(fin, low), () => F.gateFlower(rough, true), mat.gem, mat.plain, 110, FLOWER_AT.map(([x, z], i) => [x, flowerY, z, i, 1, [0xf2d3cc, 0xffffff, 0xf4e5bf, 0xd6dcee][i]]));
   const lilies = []; seedAt(31);
   for (let k = 0; k < CANAL.n; k++) for (const r of low ? [33, 54, 68, 82] : [31, 52, 66, 80]) { const [x, z] = around(TOWER, canalAngle(k, r) + span(-1, 1) / r, r); lilies.push([x, N.WATER_Y + .02, z, rnd() * TAU, span(.6, .95), [0xffffff, 0xf4d6cf, 0xf5e7c4, 0xd9e3ec][(k + r) % 4]]); }
   for (let i = 0; i < 18; i++) { const [x, z] = around(TOWER, i * 2.4, 14 + (i % 4) * 2.2); lilies.push([x, N.WATER_Y, z, rnd() * TAU, span(1, 1.6), [0xffffff, 0xf4d6cf, 0xf5e7c4][i % 3]]); }
-  many('lilies', F.smallLotus(fin), mat.gem, lilies);
+  both('lilies', F.smallLotus(fin), () => F.lotusFar(rough), mat.gem, mat.plain, 60, lilies);
 
   // ---------- 四角宝柱 ----------
-  many('pillars', smooth(F.pillar(fin, low), 0, { shade: .5 }), mat.gem, PILLAR_AT.map(([x, z], i) => [x, 0, z, i * .7])); many('strings', F.strings(low), mat.plain, PILLAR_AT.map(([x, z], i) => [x, 0, z, i]));
+  many('pillars', smooth(F.pillar(fin, low), 0, { shade: .5 }), mat.gem, PILLAR_AT.map(([x, z], i) => [x, 0, z, i * .7])); both('strings', F.strings(low), () => F.strings(true), mat.plain, mat.plain, 110, PILLAR_AT.map(([x, z], i) => [x, 0, z, i]));
   const kiosks = []; PILLAR_AT.forEach(([x, z], k) => { for (let i = 0; i < 9; i += low ? 3 : 1) for (let j = 0; j < 3; j++) { const n = 3, a = j / n * TAU + i * .5 + k, r = 3.3 - i * .1, s = 1.75 - i * .075; kiosks.push([x + Math.cos(a) * r, 9.4 + i * 8.7, z + Math.sin(a) * r, -a, s, [0xf4eee2, 0xb9cddb, 0xeee7d6, 0xc6d8cf, 0xe8d3a0, 0xccd3e4, 0xf4eee2][(i + j) % 7]]); } });
-  many('kiosks', F.kiosk(rough), mat.plain, kiosks);
+  both('kiosks', F.kiosk(rough), () => F.kioskFar(rough), mat.plain, mat.plain, 80, kiosks);
 
   // ---------- 四、七宝大师子座、宝帐；六、摩尼殿、师子床座 ----------
   add('throne', smooth(F.throne(fin), 0, { shade: .6 }), mat.gem, THRONE.x, 0, THRONE.z); add('tent', smooth(F.tentFrame(fin), 0, { shade: .5 }), mat.gem, THRONE.x, 0, THRONE.z); add('tent-net', F.tentNet(), mat.net).renderOrder = 2;
-  many('bells', F.bell(), mat.gem, F.bells(low).map(([x, y, z, s]) => [x, y, z, 0, s]));
-  add('mani-hall', smooth(F.maniHall(fin, low), 0, { shade: .5 }), mat.gem, MANI.x, MANI.y, MANI.z); if (!low) pair(root.getObjectByName('mani-hall'), add('mani-far', F.maniHall(rough, true), mat.plain, MANI.x, MANI.y, MANI.z), 90); add('lion-seat', smooth(F.lionSeat(fin), 0, { shade: .55 }), mat.gem, MANI.x, MANI.y, MANI.z);
+  both('bells', F.bell(), F.bellFar, mat.gem, mat.plain, 60, F.bells(low).map(([x, y, z, s]) => [x, y, z, 0, s]));
+  add('mani-hall', smooth(F.maniHall(fin, low), 0, { shade: .5 }), mat.gem, MANI.x, MANI.y, MANI.z); if (!low) pair(root.getObjectByName('mani-hall'), add('mani-far', F.maniHall(rough, true, true), mat.plain, MANI.x, MANI.y, MANI.z), 90); add('lion-seat', smooth(F.lionSeat(fin), 0, { shade: .55 }), mat.gem, MANI.x, MANI.y, MANI.z);
 
   // ---------- 远处的宝宫：走不到、飞不到的地方（#718 的远景做好以后可以换） ----------
   seedAt(97); const far = Array.from({ length: low ? 6 : 12 }, (_, i) => { const a = i * 2.39996 + .4, r = FAR_FROM + 90 + 620 * ((i * .618) % 1), s = span(.75, 1.5); return [Math.cos(a) * r, span(-60, 30) + r * .05, Math.sin(a) * r, rnd() * TAU, s, [0xfaf0dd, 0xf3e6e0, 0xe2ebf1, 0xfaf3e2, 0xe6e6f1][i % 5]]; });
