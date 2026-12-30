@@ -167,7 +167,7 @@ GARDEN, INNER = 21, 9        # 阶道两旁七重、山顶阶道两旁三重占�
 TOP, END = S['summit']['y1'], S['summit']['z1']
 PEAK, SPAN = 62, 40          # 四峰高出山顶多少、底半径
 PEAKS = [(sx * 86, z, sx, sz) for sx in (-1, 1) for z, sz in ((-343, 1), (-612, -1))]
-NOTCH = (S['clouds']['z0'] + 5, S['clouds']['z1'] - 5)  # 云海平台左右各开一道口，看得出去
+NOTCH = (S['clouds']['z0'] + 15, S['clouds']['z1'] - 15)  # 云海平台左右各开一道口，看得出去
 floor_at = lambda z: np.interp(-z, *zip(*sorted({(-s[a], s[b]) for s in world['stages'] for a, b in (('z0', 'y0'), ('z1', 'y1'))})))
 
 def gully(z):  # 阶道和花园占的半宽

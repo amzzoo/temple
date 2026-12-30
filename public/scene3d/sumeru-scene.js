@@ -15,13 +15,14 @@ export { INNER, PAIRS, ROW, ROWS, SPOTS, groundGeometry, layout } from './sumeru
 export const FLIGHTS = STAGES.filter((s) => s.stair).map((s) => ({ axis: 'z', from: s.z0, to: s.z1, y0: s.y0, y1: s.y1, n: Math.round((s.y1 - s.y0) / RISER) }));
 
 async function models(signal) {
-  const names = ['mountain', 'kit', 'city'];
+  const names = ['mountain', 'kit', 'city'], picture = fetch('/textures/sumeru-rock.webp', { signal }).then(async (r) => { if (!r.ok) throw new Error('Scene HTTP ' + r.status); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); });
+  picture.catch(() => {}); // 下面等模型时先不报
   const files = await Promise.all(names.map(async (f) => {
     const r = await fetch(`/models/sumeru-${f}.bin`, { signal });
     if (!r.ok) throw new Error('Scene HTTP ' + r.status);
     return unpackTight(await r.arrayBuffer());
   }));
-  return Object.fromEntries(names.map((k, i) => [k, files[i]]));
+  return { ...Object.fromEntries(names.map((k, i) => [k, files[i]])), picture: await picture };
 }
 
 // 山体分成几块，看不到的那几块不画；顶点共用
@@ -93,15 +94,16 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
 }
 
 export async function buildScene({ scene, renderer, lowPower = false, signal }) {
-  const parts = await models(signal);
-  signal?.throwIfAborted();
+  const { picture, ...parts } = await models(signal);
+  if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
   const { mountain, kit, city } = parts, root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
   const near = contactMap({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
     ...solidsOf(buildSumeru().blocks),
     ...STAGES.filter((s) => s.key !== 'shore').flatMap((s) => [-1, 1].map((side) => ({ x: side * (s.half + (s.key === 'kings' || s.key === 'summit' || s.key === 'clouds' ? .5 : .4)), z: (s.z0 + s.z1) / 2, hx: .1, hz: (s.z0 - s.z1) / 2 }))),
   ], lowPower ? 128 : 256, lowPower ? 512 : 1024);
   keep(near.map);
-  const uniforms = { grainMap: { value: keep(grain()) }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: near.map }, nearArea: { value: near.area } };
+  const rockMap = keep(new T.Texture(picture)); Object.assign(rockMap, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, flipY: false, anisotropy: 4, needsUpdate: true }); rockMap.addEventListener('dispose', () => picture.close());
+  const uniforms = { rockMap: { value: rockMap }, grainMap: { value: keep(grain()) }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: near.map }, nearArea: { value: near.area } };
   const old = { fog: scene.fog, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadow: renderer.shadowMap.enabled, type: renderer.shadowMap.type, auto: renderer.shadowMap.autoUpdate, before: scene.onBeforeRender };
 
   // 反光用的环境：同一个天空
@@ -112,7 +114,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   scene.fog = null; // 远近的空气由各材质自己算（sumeru-look.js 的 AIR）
 
   const add = (o, cast = false, receive = false) => { o.castShadow = cast; o.receiveShadow = receive; o.matrixAutoUpdate = false; o.updateMatrix(); root.add(o); keep(o.geometry); keep(o.material); return o; };
-  const jewel = keep(jewelled(uniforms, env.texture)), lace = keep(jewelled(uniforms, env.texture, { solid: true }));
+  const jewel = keep(jewelled(uniforms, env.texture)), lace = lowPower ? jewel : keep(jewelled(uniforms, env.texture, { soft: true }));
   const sky = add(skyMesh(uniforms)); sky.frustumCulled = false; sky.renderOrder = 4; // 最后画：被山挡住的天不用算
   add(seaMesh(uniforms)).renderOrder = 3;
   add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
@@ -121,17 +123,17 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   for (const g of rockChunks(keep(mountain.get(lowPower ? 'rockFar' : 'rock')))) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
 
   const field = createField(root), top = S.summit.y1, gate = S.summit.z1 - 9;
-  plant(field, parts, { jewel, lace, lowPower, keep });
+  plant(field, parts, { jewel: lace, lace, lowPower, keep });
 
   // ---------- 山顶宫城 ----------
-  for (const [name, z] of [['gatehouse', gate], ['palace', gate - 58]]) { const mesh = new T.Mesh(city.get(name), jewel); mesh.position.set(0, top, z); add(mesh, name === 'gatehouse', true); }
+  for (const [name, z] of [['gatehouse', gate], ['palace', gate - 50]]) { const mesh = new T.Mesh(city.get(name), jewel); mesh.position.set(0, top, z); if (name === 'palace') mesh.scale.setScalar(.86); add(mesh, name === 'gatehouse', true); }
   const glow = glowMesh(uniforms, 12.6, 22); glow.position.set(0, top + 11, gate - 3); add(glow).renderOrder = 6;
 
   add(cloudMesh(uniforms, clouds(lowPower)));
   add(birdMesh(uniforms, lowPower ? 20 : 48)).renderOrder = 2;
 
   // ---------- 光：和太阳同一个方向；阴影只在走远了才重画 ----------
-  const sun = new T.DirectionalLight(0xffdcab, 3.4), air = new T.HemisphereLight(0xbcd6ff, 0xb99a78, .62), offset = SUN.clone().multiplyScalar(190), wide = lowPower ? 40 : 56;
+  const sun = new T.DirectionalLight(0xffd29a, 3.7), air = new T.HemisphereLight(0xa9c8ff, 0x8a6a4c, .55), offset = SUN.clone().multiplyScalar(190), wide = lowPower ? 40 : 56;
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .07;
   Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: 5, far: 400 }); sun.shadow.camera.updateProjectionMatrix();
   Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });

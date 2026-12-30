@@ -12,16 +12,16 @@ const AIR = `
   uniform sampler2D grainMap; uniform vec3 sunDir; uniform float clock;
   vec3 skyColor(vec3 d) {
     float h=max(d.y,0.), s=max(dot(d,sunDir),0.);
-    vec3 low=mix(vec3(.70,.78,.86),vec3(1.0,.87,.68),.25+.75*pow(clamp(.5+.5*dot(normalize(d.xz+1e-5),normalize(sunDir.xz)),0.,1.),2.5));
-    vec3 c=mix(low,vec3(.30,.55,.84),smoothstep(0.,.27,h));
+    vec3 low=mix(vec3(.56,.70,.84),vec3(.98,.80,.58),.25+.75*pow(clamp(.5+.5*dot(normalize(d.xz+1e-5),normalize(sunDir.xz)),0.,1.),2.5));
+    vec3 c=mix(low,vec3(.20,.45,.80),smoothstep(0.,.27,h));
     c=mix(c,vec3(.035,.13,.46),smoothstep(.16,.95,h));
     return c+vec3(1.,.76,.48)*(.13*pow(s,6.)+.30*pow(s,70.));
   }
   vec3 airy(vec3 c, vec3 w) {
     vec3 v=w-cameraPosition; float d=length(v); v/=d;
-    float y=.5*(w.y+cameraPosition.y), thick=mix(.00185,.00085,smoothstep(0.,120.,y));
+    float y=.5*(w.y+cameraPosition.y), thick=mix(.00135,.00062,smoothstep(0.,120.,y));
     float f=1.-exp(-max(0.,d-18.)*thick);
-    return mix(c,skyColor(normalize(vec3(v.x,abs(v.y)*.55+.035,v.z)))*.97,f*.94);
+    return mix(c,skyColor(normalize(vec3(v.x,abs(v.y)*.55+.05,v.z)))*.92,f*.80);
   }`;
 
 // 两个尺度的杂纹，四个通道互不相同，接缝处连续
@@ -83,23 +83,25 @@ export function skyMesh(uniforms, plain) {
 const PALETTE = `
   vec3 gemColor(int i, vec3 p, vec4 g, out float metal, out float rough, out float glow, out vec3 rim) {
     metal=0.; rough=.3; glow=0.; rim=vec3(.5);
-    if (i==0) { metal=.92; rough=.24+.2*g.r; glow=.05; rim=vec3(1.,.72,.3); return mix(vec3(.86,.44,.10),vec3(1.,.66,.25),g.g); }
-    if (i==1) { metal=.9; glow=.03; rough=.2+.2*g.g; rim=vec3(.8,.9,1.); return vec3(.80,.84,.90)*(.86+.24*g.r); }
-    if (i==2) { rough=.06; glow=.10; rim=mix(vec3(.7,.95,1.),vec3(1.,.8,.95),g.a); return mix(vec3(.42,.72,.84),vec3(.86,.95,.98),smoothstep(.3,.72,g.b)); }
+    if (i==0) { metal=.92; rough=.24+.2*g.r; glow=.05; rim=vec3(1.,.72,.3); return mix(vec3(.62,.29,.055),vec3(.98,.60,.19),smoothstep(.25,.75,g.g)); }
+    if (i==1) { metal=.9; glow=.03; rough=.2+.2*g.g; rim=vec3(.8,.9,1.); return vec3(.62,.67,.75)*(.72+.42*g.r); }
+    if (i==2) { rough=.06; glow=.10; rim=mix(vec3(.7,.95,1.),vec3(1.,.8,.95),g.a); return mix(vec3(.16,.44,.58),vec3(.60,.80,.87),smoothstep(.3,.72,g.b)); }
     if (i==3) { rough=.14; glow=.04; rim=vec3(.5,.62,1.); float v=smoothstep(.655,.72,g.a); metal=v*.8; return mix(mix(vec3(.012,.045,.27),vec3(.05,.21,.60),g.r),vec3(.95,.66,.25),v*.8); }
-    if (i==4) { rough=.11; glow=.05; rim=vec3(1.,.35,.2); return mix(vec3(.30,.008,.03),vec3(.70,.05,.055),g.g); }
-    if (i==5) { rough=.16; rim=vec3(1.,.7,.45); float b=.5+.5*sin((p.y*4.+g.r*9.+g.g*5.)*2.4); return mix(vec3(.40,.085,.035),vec3(.85,.50,.30),b*b*.75); }
-    if (i==6) { rough=.2; rim=vec3(1.,.85,.8); return mix(vec3(.70,.64,.55),vec3(.88,.84,.76),g.r)+.03*sin(vec3(0.,2.,4.)+g.g*14.); }
+    if (i==4) { rough=.11; glow=.05; rim=vec3(1.,.35,.2); return mix(vec3(.16,.004,.014),vec3(.50,.022,.03),g.g); }
+    if (i==5) { rough=.16; rim=vec3(1.,.7,.45); float b=.5+.5*sin((p.y*4.+g.r*9.+g.g*5.)*2.4); return mix(vec3(.25,.055,.022),vec3(.56,.25,.12),b*b*.38); }
+    if (i==6) { rough=.2; rim=vec3(1.,.85,.8); return mix(vec3(.46,.41,.35),vec3(.68,.64,.57),g.r)+.03*sin(vec3(0.,2.,4.)+g.g*14.); }
     rough=.14; glow=.05; rim=vec3(1.,.9,.6);
-    float h=floor(fract(dot(floor(p*2.2),vec3(.37,.61,.23)))*5.);
-    return h<1. ? vec3(.55,.025,.05) : h<2. ? vec3(.04,.15,.55) : h<3. ? vec3(.95,.60,.18) : h<4. ? vec3(.50,.80,.92) : vec3(.08,.42,.28);
+    // 众宝：深绿的底，嵌一颗一颗杂色的小宝石
+    vec3 base=mix(vec3(.012,.13,.09),vec3(.05,.34,.24),g.g), cell=p*3.1, id=floor(cell), f=fract(cell)-.5; float h=floor(fract(sin(dot(id,vec3(37.1,61.7,23.3)))*43.7)*5.), on=(1.-smoothstep(.24,.30,length(f)))*(1.-smoothstep(.15,.5,length(fwidth(cell))));
+    return mix(base,h<1. ? vec3(.55,.025,.05) : h<2. ? vec3(.04,.12,.50) : h<3. ? vec3(.95,.55,.15) : h<4. ? vec3(.50,.78,.88) : vec3(.62,.58,.52),on);
   }`;
 
 const TONED = '#include <tonemapping_fragment>\n gl_FragColor.rgb=airy(gl_FragColor.rgb,vW);';
 
-export function jewelled(uniforms, envMap, { solid = false, water = null, ...extra } = {}) {
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, envMap, envMapIntensity: 1, fog: false, ...extra });
-  if (solid) mat.defines.SOLID = 1; // 网、栏的空处直接不画（不用半透明）
+export function jewelled(uniforms, envMap, { soft = false, ...extra } = {}) {
+  // soft：边缘照覆盖率交给反锯齿（一般画质才有），颜色照写，alpha 永远是 1；没有反锯齿的打网点
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, ...(soft ? { alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor } : {}), envMap, envMapIntensity: .72, fog: false, ...extra });
+  if (soft) mat.defines.SOFT = 1;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = `attribute float surface; attribute vec4 pair; varying float vTag; varying vec2 vPair; varying vec3 vW, vO, vNW; varying vec2 vSwap; uniform vec4 peek;\n` + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
@@ -113,12 +115,20 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
       #endif
       vW=(modelMatrix*jw).xyz; vNW=normalize(mat3(modelMatrix)*jn);`);
     s.fragmentShader = `varying float vTag; varying vec2 vPair, vSwap; varying vec3 vW, vO, vNW; uniform vec4 peek, nearArea; uniform sampler2D nearMap; ${CONTACT}
-      float jMetal, jRough, jGlow; vec3 jBump=vec3(0.), jRim=vec3(0.); ${AIR} ${PALETTE}
+      float jMetal, jRough, jGlow, jLine=0., jCover=1.; vec3 jBump=vec3(0.), jRim=vec3(0.); ${AIR} ${PALETTE}
       float edge(float d) { float w=fwidth(d); return smoothstep(-w,w,d); }
       // 莲花纹：n 瓣，半径 r；大于 0 在花里
       float lotus(vec2 p, float n, float r) { float f=abs(fract(atan(p.y,p.x)/6.2831853*n)-.5)*2.; return r*(.66+.34*pow(1.-f,.62))-length(p); }
       ` + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (vSwap.y!=0.&&(vSwap.y<0.)==(${NOISE}<vSwap.x)) discard;
+      #ifndef SOFT
+      if (vSwap.y!=0.&&(vSwap.y<0.)==(${NOISE}<vSwap.x))
+      #else
+      if (vSwap.y!=0.&&(vSwap.y<0. ? vSwap.x>.98 : vSwap.x<.02))
+      #endif
+        discard;
+      #ifdef SOFT
+        if (vSwap.y!=0.) jCover=vSwap.y<0. ? 1.-clamp(vSwap.x,0.,1.) : clamp(vSwap.x,0.,1.);
+      #endif
       if (vTag<30.5&&peek.w>.5) { vec3 ab=peek.xyz-cameraPosition, ap=vW-cameraPosition; float t=dot(ap,ab)/dot(ab,ab); if (t>0.&&t<.88&&length(ap-ab*t)<.9+${NOISE}*1.1) discard; } // 挡在镜头和访客之间的，打成网点`).replace('#include <color_fragment>', `
       int tag=int(vTag+.5); vec3 leaf=vColor.rgb; bool isLeaf=tag>=50; diffuseColor.rgb*=isLeaf?vec3(vColor.r):vColor.rgb; if (isLeaf) tag-=30; jMetal=0.; jRough=.62; jGlow=0.;
       vec3 bend=abs(vNW)+1e-5;
@@ -128,14 +138,20 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
         diffuseColor.rgb*=gemColor(tag-20,vW,mix(g,fine,.4),jMetal,jRough,jGlow,jRim);
         if (isLeaf) { // 扇叶：褶、裂开的叶缘，尖上带金
           float r=leaf.b, a=(leaf.g-.5*(1.-r))/max(r,.05), t=fract(a*15.)-.5, w=fwidth(a*15.), far=smoothstep(.25,.7,w);
-          float cut=.5-.46*smoothstep(.62,1.,r)*(1.-far); if (abs(t)>cut) discard;
+          float cut=.5-.46*smoothstep(.62,1.,r)*(1.-far); 
+          #ifdef SOFT
+            jCover*=smoothstep(cut+w*.6,cut-w*.6,abs(t)); if (jCover<.03) discard;
+          #else
+            if (abs(t)>cut) discard;
+          #endif
+          
           float fold=(1.-abs(t)*4.)*(1.-far); diffuseColor.rgb*=(.62+.45*r)*(1.+.28*fold); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.74,.34),.45*smoothstep(.72,1.,r)); jGlow+=.10; jRough=max(jRough,.3); jMetal*=.7;
         } else {
           // 立面上刻的缠枝圆纹，和手工锤打的起伏；远了就淡掉，不闪
-          vec2 c0=guv/.46; float w=max(fwidth(c0.x),fwidth(c0.y)), near=1.-smoothstep(.05,.28,w);
+          vec2 c0=guv/.92; float w=max(fwidth(c0.x),fwidth(c0.y)), near=1.-smoothstep(.05,.28,w);
           vec2 p=fract(c0)-.5, q=fract(c0+.5)-.5;
           float cut=min(abs(length(p)-.5),abs(length(q)-.5)), line=(1.-smoothstep(.018,.03+w,cut))*step(bend.y,.6)*near;
-          diffuseColor.rgb*=1.-.16*line; jRough+=.2*line; diffuseColor.rgb*=.80+.4*texture2D(grainMap,guv*.031).a;
+          diffuseColor.rgb*=1.-.10*line; jRough+=.15*line; diffuseColor.rgb*=.62+.74*texture2D(grainMap,guv*.031).a; jLine=(1.-smoothstep(.0,.07+w,cut))*step(bend.y,.6)*near*.006;
           jBump=(vec3(fine.r,g.g,fine.b)-.5)*(.16+.16*jMetal)*near;
         }
       }
@@ -144,15 +160,20 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
         float line=1.-min(smoothstep(.05,.05+w.x,f.x),smoothstep(.05,.05+w.y,f.y)), knot=1.-smoothstep(.15,.15+w.x,length(f)), far=smoothstep(.25,.9,max(w.x,w.y));
         diffuseColor.rgb*=gemColor(int(vPair.x+.5),vW,g,jMetal,jRough,jGlow,jRim); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.95,.85),knot*(1.-far)*.6); jGlow+=.08;
         float a=mix(max(line,knot),.34,far);
-        #ifdef SOLID
-          if (a<${NOISE}*.9+.05) discard;
+        #ifdef SOFT
+          jCover*=a; if (a<.04) discard;
         #else
-          diffuseColor.a=a; if (a<.04) discard;
+          if (a<${NOISE}*.9+.05) discard;
         #endif
       }
       else if (tag==41) { // 远处的栏楯：柱、三道横桄、圆纹
         vec2 q=vec2(vO.z/1.5,vO.y); float w=fwidth(q.y), post=1.-smoothstep(.08,.08+fwidth(q.x),abs(fract(q.x+.5)-.5)), bar=1.-smoothstep(.10,.10+w,abs(fract((q.y-.17)/.34)-.5)*.34), top=step(1.18,q.y);
-        float a=max(max(post,bar),top); a=mix(a,.72,smoothstep(.1,.34,w)); if (a<${NOISE}*.9+.05) discard;
+        float a=max(max(post,bar),top); a=mix(a,.72,smoothstep(.1,.34,w));
+        #ifdef SOFT
+          jCover*=a; if (a<.04) discard;
+        #else
+          if (a<${NOISE}*.9+.05) discard;
+        #endif
         diffuseColor.rgb*=gemColor(int((post>.5||top>.5?vPair.x:vPair.y)+.5),vW,g,jMetal,jRough,jGlow,jRim)*(.55+.45*smoothstep(0.,1.2,q.y));
       }
       else if (tag==31) { // 七宝阶道：中间车磲，两边各七道宝线，踢面刻莲瓣
@@ -160,27 +181,27 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
         vec3 c=gemColor(6,vW,mix(g,fine,.4),jMetal,jRough,jGlow,rim_); jRim=rim_;
         float slab=abs(fract(vW.x/(wide*.2)+.5)-.5)*wide*.2; c*=.78+.22*smoothstep(0.,.05,slab); c*=.9+.2*fract(sin(floor(vW.x/(wide*.2)+.5)*7.3+floor(vW.y/.16+.01)*3.1)*43.7);
         float mid=smoothstep(wide*.16,wide*.16-.04,abs(vW.x)); // 正中一条莲花路
-        if (vPair.y>.5) { float n=wide*2./.42, f=abs(fract(vW.x/.42)-.5)*2., y=fract(vW.y/.16+.001); c=k<7. ? vec3(.80,.55,.25)*(.7+.3*y) : c*mix(.72,1.02,smoothstep(.0,.35,1.-f*f-y*.8+.12)); }
+        if (vPair.y>.5) { float n=vW.x/.42, f=abs(fract(n)-.5)*2., y=fract(vW.y/.16+.001); float cl=1.-smoothstep(.15,.6,fwidth(n)); c=k<7. ? vec3(.55,.33,.12)*(.7+.3*y) : c*mix(.80,mix(.66,.98,smoothstep(.0,.35,1.-f*f-y*.8+.12)),cl); }
         else if (k<7.) {
           float f=fract(k); int i=int(k); i=i==0?0:i==1?3:i==2?2:i==3?4:i==4?6:i==5?5:0;
           c=gemColor(i,vW,mix(g,fine,.45),jMetal,jRough,jGlow,jRim);
-          float r=smoothstep(.17,.17+fwidth(k),min(f,1.-f)); c=mix(vec3(.95,.60,.22),c,r); jMetal=mix(.75,jMetal,r);
+          float r=smoothstep(.17,.17+fwidth(k),min(f,1.-f)); c=mix(vec3(.80,.46,.14),c,r); jMetal=mix(.75,jMetal,r); c=mix(c,vec3(.50,.34,.22),smoothstep(.35,1.1,fwidth(k)));
         } else if (mid>0.) { vec2 p=vec2(vW.x,fract(vW.z/2.2)*2.2-1.1); float e=edge(lotus(p,12.,wide*.13)), i2=edge(lotus(p,12.,wide*.13-.07)); vec3 r2; float a,b,q; c=mix(c,vec3(.95,.62,.24),(e-i2)*mid); c=mix(c,gemColor(3,vW,g,a,b,q,r2)*.9+.05,i2*mid*.55); }
         diffuseColor.rgb*=c; jRough=max(jRough,.26);
       }
       else if (tag==32) { // 平台：莲花宝地；四天王天正中一朵大的
         float cell=vPair.x<.5?8.:4.; vec2 c0=vW.xz/cell, id=floor(c0), p=(fract(c0)-.5)*cell; vec3 r2;
-        vec3 gilt=vec3(.95,.62,.22), ground=gemColor(6,vW,mix(g,fine,.4),jMetal,jRough,jGlow,jRim)*vec3(.90,.89,.90);
+        vec3 gilt=vec3(.86,.50,.15), ground=gemColor(6,vW,mix(g,fine,.4),jMetal,jRough,jGlow,jRim)*vec3(.90,.89,.90);
         float checker=mod(id.x+id.y,2.), S=cell*.25;
-        ground=mix(ground,vec3(.30,.44,.58)*(.7+.6*g.r),checker*.62);
+        ground=mix(ground,vec3(.12,.24,.42)*(.7+.6*g.r),checker*.6);
         float l=length(p), sq=max(abs(p.x),abs(p.y)), h=cell*.5;
         float m1=edge(lotus(p,16.,1.45*S)), m2=edge(lotus(p,16.,1.38*S)), m4=edge(lotus(p,8.,.86*S)), m5=edge(lotus(p,8.,.79*S)), m3=edge(.24*S-l), br=max(1.-edge(h-.05-sq),edge(sq-h+.30)*edge(h-.24-sq));
         float a,b,q; vec3 petal=gemColor(checker>.5 ? 3 : 5,vW,g,a,b,q,r2);
-        vec3 pale=mix(ground,vec3(.80,.76,.70),.6), inner=mix(petal,vec3(.55,.60,.66),.15); float line=max(max(m1-m2,m4-m5),max(br*.9,m3));
+        vec3 pale=mix(ground,vec3(.60,.56,.50),.6), inner=mix(petal,vec3(.35,.40,.48),.12); float line=max(max(m1-m2,m4-m5),max(br*.9,m3));
         if (vPair.x<.5) { // 大莲花：三圈瓣，一圈宝石一圈金
           vec2 o=vW.xz-vec2(0.,-257.); float R=length(o); if (R<15.2) {
             float A=edge(lotus(o,24.,14.6)), A2=edge(lotus(o,24.,14.3)), B=edge(lotus(o.yx,16.,10.4)), B2=edge(lotus(o.yx,16.,10.1)), C=edge(lotus(o,12.,6.2)), C2=edge(lotus(o,12.,5.95)), D=edge(2.1-R), D2=edge(1.9-R), ring=edge(15.2-R)-edge(14.95-R);
-            vec3 blue=gemColor(3,vW,g,a,b,q,r2), red=gemColor(4,vW,g,a,b,q,r2), ice=gemColor(2,vW,g,a,b,q,r2), base=vec3(.78,.74,.68)*(.85+.25*g.r);
+            vec3 blue=gemColor(3,vW,g,a,b,q,r2), red=gemColor(4,vW,g,a,b,q,r2), ice=gemColor(2,vW,g,a,b,q,r2), base=vec3(.56,.52,.46)*(.8+.35*g.r);
             ground=mix(base,blue,A2); ground=mix(ground,ice*.9,B2); ground=mix(ground,red,C2); ground=mix(ground,vec3(.95,.62,.22),D2);
             m2=m5=0.; line=max(max(max(A-A2,B-B2),max(C-C2,D)),ring);
           } }
@@ -194,6 +215,13 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
         float A=edge(lotus(o,20.,4.9)), A2=edge(lotus(o,20.,4.78)), B=edge(lotus(o.yx,20.,3.6)), B2=edge(lotus(o.yx,20.,3.5)), sq=min(5.-min(abs(o.x),abs(o.y)),11.), fr=edge(sq-.18)-edge(sq-.30), tile=R>5.05?max(edge(.03-abs(fract(o.x/1.25)-.5)*1.25),edge(.03-abs(fract(o.y/1.25)-.5)*1.25)):0.;
         c=mix(c,mix(blue,vec3(.5),.12),A2); c=mix(c,second,B2); float line=max(max(A-A2,B-B2),max(fr,tile*.7)); c=mix(c,vec3(.95,.62,.22),line); jMetal=line*.8; jRough=.14+.14*fine.r; diffuseColor.rgb*=c; jGlow=.06;
       }
+      else if (tag==35) { // 台基：琉璃的面，两道金线，一排莲瓣，一格一颗宝石；vPair.y 是离顶多少米
+        vec3 r2; float a,b,q, y=vPair.y, u=bend.x>bend.z?vW.z:vW.x, w=fwidth(y), wu=fwidth(u), n=1.-smoothstep(.1,.4,wu);
+        vec3 c=gemColor(3,vW,mix(g,fine,.4),jMetal,jRough,jGlow,jRim)*1.25; float f=abs(fract(u/.5)-.5)*2., leafy=smoothstep(-.05,.05,(1.-f*f)*.32-(y-.34))*step(.30,y)*n;
+        c=mix(c,gemColor(6,vW,g,a,b,q,r2)*.9,max(leafy*.85,1.-smoothstep(.13,.13+w,y))); float gold=max(smoothstep(w,0.,abs(y-.22)-.07),smoothstep(w,0.,abs(y-.80)-.045));
+        vec2 p=vec2(fract(u/1.5)-.5,0.)*1.5; p.y=y-1.25; float d=abs(p.x)*1.1+abs(p.y); vec3 stone=gemColor(int(vPair.x+.5),vW,g,a,b,q,r2); c=mix(c,vec3(.86,.50,.15),smoothstep(w,0.,d-.42)*n); c=mix(c,stone,smoothstep(w,0.,d-.34)*n);
+        c=mix(c,vec3(.86,.50,.15),gold); jMetal=mix(jMetal,.85,gold); jRough=mix(jRough,.25,gold); diffuseColor.rgb*=c;
+      }
       else if (tag==33) { // 花园：短草和小花，一重一色
         vec4 dot_=texture2D(grainMap,vW.xz*1.7);
         vec3 c=mix(vec3(.020,.10,.055),vec3(.17,.34,.10),clamp(dot_.r*1.1+g.g*.7-.45,0.,1.)); vec3 r2;
@@ -202,7 +230,7 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
       }
       else if (tag==34) { // 金沙；靠水的一圈湿
         float ripple=.5+.5*sin(vW.z*5.+g.r*13.+g.g*7.+sin(vW.x*.5)*1.7); ripple*=1.-smoothstep(.3,1.4,fwidth(vW.z*5.)); vec4 wide=texture2D(grainMap,vW.xz*.021);
-        vec3 c=mix(vec3(.66,.42,.17),vec3(.95,.74,.42),clamp(g.g*.6+ripple*.26+wide.r*.7-.35,0.,1.));
+        vec3 c=mix(vec3(.46,.26,.085),vec3(.82,.56,.25),clamp(g.g*.6+ripple*.26+wide.r*.7-.35,0.,1.));
         float spark=smoothstep(.76,.88,texture2D(grainMap,vW.xz*3.1).a*.6+fine.b*.5)*(1.-smoothstep(12.,40.,distance(vW,cameraPosition)));
         float swash=${SEA.toFixed(2)}+.17+.09*sin(clock*.6+vW.x*.12)+.12*(g.r-.5), wet=1.-smoothstep(swash,swash+.22,vW.y);
         c=mix(c,vec3(1.3,1.05,.55),spark*.8); jMetal=spark*.7; jRough=mix(.8,.2,wet); jBump=vec3((ripple-.5)*.25,0.,(fine.r-.5)*.2);
@@ -217,51 +245,54 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
       if (tag>=31 && tag<=34 && bend.y>.6) diffuseColor.rgb*=grounded(nearMap,nearArea,vW.xz,1.);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=jRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=jMetal;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(jBump,0.)).xyz);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(jBump,0.)).xyz);\n{ vec3 x=dFdx(-vViewPosition), y=dFdy(-vViewPosition), a=cross(y,normal), b=cross(normal,x); float d=dot(x,a); normal=normalize(abs(d)*normal-sign(d)*(dFdx(jLine)*a+dFdy(jLine)*b)); }')
       // 薄边透光：边上亮一圈另一色；「四天王宮殿……光明」：宝自己也有一点光
       .replace('#include <emissivemap_fragment>', 'float jEdge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.); totalEmissiveRadiance+=diffuseColor.rgb*jGlow+jRim*jEdge*(1.-jMetal*.6)*.20*step(.01,jRim.r);')
-      .replace('#include <tonemapping_fragment>', TONED);
+      .replace('#include <tonemapping_fragment>', TONED + (soft ? '\n gl_FragColor.a=jCover;' : ''));
   };
-  mat.customProgramCacheKey = () => 'sumeru-jewel' + solid;
+  mat.customProgramCacheKey = () => 'sumeru-jewel' + soft;
   return mat;
 }
 
 export function rock(uniforms, envMap) {
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, envMap, envMapIntensity: .9, fog: false });
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, envMap, envMapIntensity: .7, fog: false });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = 'varying vec3 vW, vNW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz; vNW=objectNormal;');
-    s.fragmentShader = `varying vec3 vW, vNW; float jMetal, jRough, jRimK; vec3 jN; ${AIR}\n` + s.fragmentShader.replace('#include <color_fragment>', `
+    s.fragmentShader = `varying vec3 vW, vNW; uniform sampler2D rockMap; float jMetal, jRough, jRimK; vec3 jN; ${AIR}\n` + s.fragmentShader.replace('#include <color_fragment>', `
       vec3 data=vColor.rgb; float ao=data.r*data.r, ridge=clamp((data.b-.5)*2.6,-1.,1.);
       vec3 flat_=normalize(cross(dFdx(vW),dFdy(vW))), sm=normalize(vNW); if (dot(flat_,sm)<0.) flat_=-flat_; vec3 fn=normalize(flat_*.62+sm*.5), an=abs(fn);
-      vec2 side=an.x>an.z ? vW.zy : vW.xy; float dist=distance(vW,cameraPosition);
-      vec4 broad=texture2D(grainMap,side*vec2(.017,.006)+vW.xz*.002), streak=texture2D(grainMap,side*vec2(.21,.017)), fine=texture2D(grainMap,side*vec2(.55,.16)+vW.xz*.05), huge_=texture2D(grainMap,vW.xz*.0035+vW.y*.002);
+      vec2 side=an.x>an.z ? vW.zy : vW.xy; vec3 axis=an.x>an.z ? vec3(0.,0.,1.) : vec3(1.,0.,0.); float dist=distance(vW,cameraPosition);
+      vec4 broad=texture2D(grainMap,side*vec2(.017,.006)+vW.xz*.002), fine=texture2D(grainMap,side*vec2(.55,.16)+vW.xz*.05), huge_=texture2D(grainMap,vW.xz*.0035+vW.y*.002);
       float steep=1.-smoothstep(.5,.85,abs(sm.y));
-      // 直立的晶柱：竖的细棱，近处再细一层
-      vec3 along=normalize(vec3(fn.z,0.,-fn.x)+1e-5); float nearK=1.-smoothstep(60.,170.,dist);
-      jN=normalize(fn+steep*(along*((streak.r-.5)*1.5+(fine.g-.5)*.9*nearK)+vec3(0.,1.,0.)*(fine.r-.5)*.5*nearK));
+      // 晶柱的贴图（scripts/sumeru-rock.py）：近的一层、远的一层，远了只剩大的那层
+      vec2 bent=side+vec2((broad.r-.5)*14.,(broad.g-.5)*9.); float nearK=1.-smoothstep(45.,190.,dist);
+      vec3 r1=texture2D(rockMap,bent/13.).rgb, r2=texture2D(rockMap,bent/57.+.31).rgb;
+      vec2 tilt=(r2.rg-.5)*1.5+(r1.rg-.5)*1.7*nearK; float cav=mix(.5,r1.b,.35+.65*nearK), big=r2.b;
+      jN=normalize(fn+steep*(axis*tilt.x+vec3(0.,1.,0.)*tilt.y));
+      float open_=clamp(.18+1.5*big,0.,1.35)*clamp(.25+1.5*cav,0.,1.4);
       // 四面四宝：南琉璃、东银、西水精、北金，交界处互相渗进去
       float bx=vW.x+(broad.r-.5)*70., bz=vW.z+(broad.g-.5)*50.;
-      float tone=clamp(data.b*.35+streak.b*.75+huge_.r*.5-.42,0.,1.), up01=smoothstep(10.,170.,vW.y);
-      vec3 c=mix(mix(vec3(.010,.045,.21),vec3(.045,.24,.55),tone),mix(vec3(.05,.17,.46),vec3(.30,.58,.84),tone),up01*.8);
-      c=mix(c,mix(vec3(.02,.30,.36),vec3(.10,.55,.58),tone),smoothstep(.55,.72,huge_.g)*.55); // 青绿的一片一片
-      c=mix(c,vec3(.72,.78,.86)*(.6+.6*streak.g),smoothstep(105.,150.,bx));
-      c=mix(c,vec3(.55,.82,.90)*(.6+.6*streak.g),smoothstep(105.,150.,-bx));
-      c=mix(c,vec3(.88,.60,.22)*(.6+.6*streak.g),smoothstep(505.,560.,-bz));
+      float tone=clamp(big*.75+cav*.55+huge_.r*.5-.45,0.,1.), up01=smoothstep(10.,170.,vW.y);
+      vec3 c=mix(mix(vec3(.006,.030,.17),vec3(.030,.17,.50),tone),mix(vec3(.030,.10,.34),vec3(.20,.46,.78),tone),up01*.8);
+      c=mix(c,mix(vec3(.01,.12,.20),vec3(.05,.36,.46),tone),smoothstep(.56,.74,huge_.g)*.4);
+      c=mix(c,vec3(.56,.62,.72)*(.45+.7*tone),smoothstep(105.,150.,bx));
+      c=mix(c,vec3(.38,.68,.80)*(.45+.7*tone),smoothstep(105.,150.,-bx));
+      c=mix(c,vec3(.80,.48,.14)*(.45+.7*tone),smoothstep(505.,560.,-bz));
       // 四峰「雜色間廁，七寶所成」：一层一层的宝
-      float t=vW.y*.095+broad.b*3.+fine.r*.25, k=mod(floor(t),5.), seam=1.-smoothstep(.0,.07,abs(fract(t)-.5)*-1.+.5);
-      vec3 gem=k<1.?vec3(.92,.62,.22):k<2.?vec3(.58,.84,.93):k<3.?vec3(.55,.11,.11):k<4.?vec3(.90,.86,.80):vec3(.08,.27,.64);
-      c=mix(c,gem*(.6+.7*streak.g),data.g*.8);
-      c*=.62+.75*texture2D(grainMap,side*vec2(.9,.06)).b;
-      // 金脉：顺着岩层走的细线，和斜着的一两道
-      float bed=vW.y+9.*broad.r+4.*streak.a, v=abs(fract(bed/13.)-.5)*13., w=fwidth(bed), lay=(1.-smoothstep(.10,.18+w*1.2,v))*smoothstep(.45,.6,broad.a+.12*(fine.a-.5));
-      float x2=abs(texture2D(grainMap,side*vec2(.03,.017)+7.3).g-.5+(fine.b-.5)*.05), w2=fwidth(x2), vein=max(lay,(1.-smoothstep(.004,.008+w2*1.4,x2))*smoothstep(.45,.6,broad.b));
-      vein=max(vein*steep,data.g*seam*.8); c=mix(c,vec3(1.,.68,.26),vein*.9); jMetal=vein*.85; jRough=.24+.3*fine.g;
-      c*=1.+.55*max(ridge,0.); c=mix(c,vec3(.75,.88,1.)*max(c.b,.25),max(ridge,0.)*.28*(1.-data.g)); ao*=1.-.45*max(-ridge,0.);
+      float t=vW.y*.095+broad.b*3.+fine.r*.25, k=mod(floor(t),5.), seam=smoothstep(.43,.5,abs(fract(t)-.5));
+      vec3 gem=k<1.?vec3(.85,.52,.15):k<2.?vec3(.45,.75,.86):k<3.?vec3(.42,.05,.06):k<4.?vec3(.78,.72,.64):vec3(.05,.18,.55);
+      c=mix(c,gem*(.45+.75*tone),data.g*.85);
+      c*=open_;
+      // 金脉：顺着岩层走的细线，和裂缝里的金
+      float bed=vW.y+9.*broad.r+3.*fine.a+2.*big, v=abs(fract(bed/17.)-.5)*17., w=fwidth(bed), lay=(1.-smoothstep(.06,.12+w*1.1,v))*smoothstep(.47,.62,broad.a+.12*(fine.a-.5));
+      float vein=max(lay,smoothstep(.20,.10,cav)*nearK*smoothstep(.50,.66,broad.b+.2*(fine.g-.5))*.9);
+      vein=max(vein*steep,data.g*seam*.8); c=mix(c,vec3(1.,.62,.20),vein*.9); jMetal=vein*.9; jRough=.16+.30*fine.g+.25*(1.-cav);
+      c*=1.+.6*max(ridge,0.); ao*=1.-.45*max(-ridge,0.);
       // 石顶长草苔，山脚金沙
       float up=smoothstep(.66,.88,sm.y)*(1.-data.g);
-      c=mix(c,mix(vec3(.05,.22,.13),vec3(.30,.46,.16),clamp(fine.r*.8+broad.a*.7-.25,0.,1.)),up*.9); jRough=mix(jRough,.9,up); jMetal*=1.-up;
-      c=mix(c,vec3(.86,.60,.27)*(.7+.5*fine.g),(1.-smoothstep(.8,4.5+4.*(broad.a-.5),vW.y))*.9);
+      c=mix(c,mix(vec3(.012,.075,.035),vec3(.13,.25,.06),clamp(fine.r*.8+broad.a*.7-.25,0.,1.)),up*.92); jRough=mix(jRough,.9,up); jMetal*=1.-up;
+      c=mix(c,vec3(.70,.44,.16)*(.6+.6*fine.g),(1.-smoothstep(.8,4.5+4.*(broad.a-.5),vW.y))*.9);
       jRimK=(1.-up)*(1.-jMetal); diffuseColor.rgb=c*mix(ao,1.,.06);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=jRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=jMetal;')
@@ -279,11 +310,12 @@ export function ringMaterial(uniforms) {
   return new T.ShaderMaterial({ uniforms, vertexColors: true, side: T.DoubleSide,
     vertexShader: 'varying vec3 vW, vN, vC; void main(){ vC=color; vN=normal; vec4 p=modelMatrix*vec4(position,1.); vW=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
     fragmentShader: `varying vec3 vW, vN, vC; ${AIR}
+      uniform sampler2D rockMap;
       void main(){ vec3 n=normalize(vN); if (dot(n,cameraPosition-vW)<0.) n=-n;
-        vec2 a=vec2(atan(vW.x,vW.z+270.)*60.,vW.y); vec4 g=texture2D(grainMap,a*vec2(.16,.012)), f=texture2D(grainMap,a*vec2(.6,.05));
-        n=normalize(n+vec3(g.r-.5,(f.b-.5)*.4,g.g-.5)*1.2); float sun=max(dot(n,sunDir),0.), sky=.5+.5*n.y;
-        vec3 c=mix(vec3(.42,.21,.06),vec3(.95,.62,.22),clamp(g.b*.6+f.r*.5-.1,0.,1.)); c*=(sun*1.55+.42*sky)*mix(.45,1.,vC.r); c+=vec3(1.,.75,.4)*pow(max(dot(reflect(normalize(vW-cameraPosition),n),sunDir),0.),18.)*.5;
-        c=mix(c,vec3(.10,.24,.16)*(.5+sun),smoothstep(.45,.62,f.a*.6+g.a*.4)*(1.-smoothstep(.2,.7,vC.r-.55))*.5);
+        float turn=atan(vW.x,vW.z+270.); vec2 a=vec2(turn*820.,vW.y); vec4 g=texture2D(grainMap,a*vec2(.004,.012)); vec3 r1=texture2D(rockMap,a/vec2(62.,44.)).rgb, r2=texture2D(rockMap,a/vec2(270.,190.)+.4).rgb; vec2 t=(r1.rg-.5)*1.2+(r2.rg-.5)*1.7;
+        vec3 side=vec3(cos(turn),0.,-sin(turn)); n=normalize(n+side*t.x+vec3(0.,1.,0.)*t.y); float sun=max(dot(n,sunDir),0.), sky=.5+.5*n.y;
+        vec3 c=mix(vec3(.30,.12,.025),vec3(.95,.55,.15),clamp(r2.b*.9+r1.b*.5-.25,0.,1.))*clamp(.2+1.7*r2.b,0.,1.3); c*=sun*1.9*vec3(1.,.9,.72)+.36*sky*vec3(.75,.88,1.1); c*=mix(.5,1.,vC.r); c+=vec3(1.,.72,.36)*pow(max(dot(reflect(normalize(vW-cameraPosition),n),sunDir),0.),14.)*.6;
+        c=mix(c,vec3(.03,.10,.05)*(.4+sun),smoothstep(.42,.6,g.a)*(1.-smoothstep(.62,.8,vC.r))*.7);
         gl_FragColor=vec4(airy(c,vW),1.);
         #include <colorspace_fragment>
       }` });
@@ -302,11 +334,11 @@ export function seaMesh(uniforms) {
         float fres=.03+.97*pow(1.-max(dot(-v,n),0.),5.);
         vec2 out_=vec2(max(abs(vW.x)-34.,0.),max(vW.z-44.,0.)); float shore=smoothstep(46.,0.,length(out_))*step(-20.,vW.z);
         float base=smoothstep(60.,0.,length(vec2(max(abs(vW.x)-196.,0.),max(max(vW.z-4.,-680.-vW.z),0.)))); // 山脚的浅水
-        vec3 deep=mix(vec3(.008,.085,.21),vec3(.02,.22,.34),clamp(.5+l.x*1.6+a.x*.5,0.,1.)); deep=mix(deep,vec3(.06,.42,.46),clamp(max(shore*.95,base*.55)+a.x*.25,0.,1.));
+        vec3 deep=mix(vec3(.008,.085,.21),vec3(.012,.16,.30),clamp(.5+l.x*1.6+a.x*.5,0.,1.)); deep=mix(deep,vec3(.03,.34,.42),clamp(max(shore*.95,base*.55)+a.x*.25,0.,1.));
         vec3 sky=skyColor(r);
         // 山映在水里：反射出去的那条线碰到山的方块就压暗、带蓝
         float hit=smoothstep(.42,.10,r.y)*base*step(vW.z,60.); sky=mix(sky,vec3(.10,.22,.42),hit*.6*smoothstep(0.,-.5,r.z+.25));
-        vec3 c=mix(deep,sky,fres*.9);
+        vec3 c=mix(deep,sky*vec3(.80,.90,1.),fres*.72);
         float sp=max(dot(r,sunDir),0.); c+=vec3(1.,.84,.58)*(pow(sp,420.)*4.+pow(sp,30.)*.16);
         c+=vec3(.9,.95,1.)*smoothstep(.71,.80,texture2D(grainMap,vW.xz*vec2(.05,.09)+clock*vec2(.006,.002)).b+l.y*.25)*calm*.35; // 浪花
         gl_FragColor=vec4(airy(c,vW),1.);
@@ -364,7 +396,7 @@ export function glowMesh(uniforms, w, h) {
   return new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec2 q; uniform float clock; void main(){ float x=abs(q.x-.5)*2., a=(1.-smoothstep(.1,1.,x))*(1.-smoothstep(.1,1.,q.y));
-      gl_FragColor=vec4(vec3(1.,.80,.48)*a*(.42+.05*sin(clock*.8)),1.);
+      gl_FragColor=vec4(vec3(1.,.80,.48)*a*(.17+.02*sin(clock*.8)),1.);
       #include <colorspace_fragment>
     }` }));
 }

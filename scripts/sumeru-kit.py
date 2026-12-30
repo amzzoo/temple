@@ -30,18 +30,24 @@ def dome(x, y, z, r, h, c, n=12, k=0):
     prof = [(0, .93), (.1, 1.0), (.24, 1.05), (.42, 1.0), (.58, .87), (.72, .68), (.85, .44), (.94, .22), (1, .08)] if k == 0 else [(0, .93), (.2, 1.04), (.5, .95), (.8, .52), (1, .08)]
     lathe(x, y, z, [(h * t, r * q) for t, q in prof], c, n)
 
-def petals(x, y, z, r0, r1, h, n, c, up=1, w=1.0):  # 一圈仰莲（up=-1 覆莲）：每瓣四个面，尖端外翻
+def petals(x, y, z, r0, r1, h, n, c, up=1, w=1.0, fine=False):  # 一圈仰莲（up=-1 覆莲）：每瓣四个面，尖端外翻
     for j in range(n):
         with at(x, y, z, 1, tau * j / n):
             k = pi * (r0 + r1) / 2 / n * w; m, b = (r0 + r1) / 2, r1 - r0
-            for s in (-1, 1):
+            if not fine:
+              for s in (-1, 1):
                 sheet([(0, 0, r0), (s * k * .8, h * .1 * up, r0), (s * k, h * .55 * up, m + b * .1), (0, h * .55 * up, m + b * .28)][::s * up], c)
                 sheet([(0, h * .55 * up, m + b * .28), (s * k, h * .55 * up, m + b * .1), (0, h * up, r1)][::s * up], c)
+              continue
+            rows = [(0, .72), (.3, .98), (.62, .92), (.86, .52), (1, .02)]  # 弯的瓣：中间鼓、尖往外翻
+            pt = lambda t, wd, q: (q * k * wd, h * t * up, r0 + b * (t ** .6 * .55 + t ** 3 * .45) + b * .3 * (1 - q * q) * sin(pi * min(1, t * 1.1)))
+            for (t0, w0), (t1, w1) in zip(rows, rows[1:]):
+                for q0, q1 in ((-1, -.45), (-.45, .45), (.45, 1)): sheet([pt(t0, w0, q0), pt(t0, w0, q1), pt(t1, w1, q1), pt(t1, w1, q0)][::up], c)
 
 def lotus_base(x, y, z, r, h, c, d, n=16, m=24):  # 莲座：覆莲、束腰、仰莲
     lathe(x, y, z, [(0, r * 1.08), (h * .1, r * 1.08), (h * .12, r * .98), (h * .36, r * .74), (h * .46, r * .7), (h * .5, r * .76), (h * .54, r * .7), (h * .66, r * .74), (h * .92, r * .96), (h, r * .97)], c, m)
-    petals(x, y + h * .4, z, r * .74, r * 1.06, h * .27, n, d, -1)
-    petals(x, y + h * .6, z, r * .72, r * 1.12, h * .46, n, d, 1)
+    petals(x, y + h * .4, z, r * .74, r * 1.06, h * .27, n, d, -1, 1, True)
+    petals(x, y + h * .6, z, r * .72, r * 1.12, h * .46, n, d, 1, 1.15, True)
     petals(x, y + h * .56, z, r * .70, r * 1.0, h * .30, n, gold, 1, .7)
 
 def column(x, y, z, r, h, c, d, n=10, trim=gold):  # 宝柱：覆莲础、箍、仰莲头

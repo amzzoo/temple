@@ -44,15 +44,15 @@ export default async function ({ app, ev, until, shot, sleep, port, repo, args: 
       await jump(me, 'mountain', pageGo('mountain'));
       await until(`__js.S.map==='mountain'&&__js.S.status==='live'`); await ev('__js.scene.ready.then(()=>1)');
       await ev(`__js.send({t:'move',visit:'shore'})`); await sleep(1500); await walk(108, 21); await sleep(4500); await shot('up-spit');
-      await walk(108, 25); await arrive('sumeru', [0, 24], 15); await mutual('sumeru');
+      await walk(108, 25); await arrive('sumeru', [0, 30], 15); await mutual('sumeru');
       await walk(0, -50); await sleep(33000); await shot('up-stairs'); say(JSON.stringify(pos(me)));
-      await walk(0, -131); await arrive('trayastrimsa', [0, 76], 60);
+      await walk(0, -495); await arrive('trayastrimsa', [0, 76], 250);
     } else {
       await jump(other, 'trayastrimsa', otherGo('trayastrimsa'));
       await jump(me, 'trayastrimsa', pageGo('trayastrimsa'));
       await until(`__js.S.map==='trayastrimsa'&&__js.S.status==='live'`); 
       await walk(0, 82.5); // 刚到就掉头：可能撞上冷却，要自己等 wait 再送
-      await arrive('sumeru', [0, -125], 15);
+      await arrive('sumeru', [0, -485], 15);
       ws.send(JSON.stringify({ t: 'move', x: 0, z: 82.5 })); room.people.get(other).last.go = 0; const p = room.people.get(other); p.x = p.dx = 0; p.z = p.dz = 82.5; otherGo('sumeru')(); await mutual('sumeru');
       await walk(0, 29.2); await arrive('mountain', [108, 19], 85);
     }
