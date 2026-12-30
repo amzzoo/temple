@@ -5,7 +5,7 @@ import { STUPA, STAIR, RAIL, GATES, THIRD, PILLAR, SEAT, railAt } from '../share
 import { bx, place, round, noise } from './foguang-kit.js';
 
 const PI = Math.PI, TAU = PI * 2, C = new T.Color();
-export const TINT = { white: 0xe9dfcf, red: 0xb26242, warm: 0xc08258, buff: 0xcaa87e, stone: 0xffffff };
+export const TINT = { white: 0xe9dfcf, red: 0xb27a5c, warm: 0xc08258, buff: 0xcaa87e, stone: 0xffffff };
 // 直接往一批里放三角形：点 [x, y, z]、法线、贴图坐标（以米计）；正反照法线定
 export function tri(b, P, N, U, color, k = 1) {
   C.setHex(color); const [p, q, r] = P, ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2], n = N[0], turn = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0;

@@ -51,25 +51,25 @@ float under(vec3 p){
 // 两座塔的砌石：绕着各自的中心一皮一皮；at.x 沿着圆周的米数，at.y 高
 const COURSE = `vec2 mid=(vW.x>19.&&vW.z<-19.)?vec2(${f3(THIRD.x)},${f3(THIRD.z)}):vec2(0.), away=vW.xz-mid; float R=length(away), along=atan(away.x,away.y)*(mid.x>0.?7.4:20.); vec2 q=vec2(along/.86,vW.y/.37); float row=floor(q.y); q.x+=fract(sin(row*12.9)*437.5); vec2 fr=fract(q), d=min(fr,1.-fr)*vec2(.86,.37); float fine=1.-smoothstep(.02,.10,fwidth(vW.y)+length(fwidth(vW.xz))*.4), joint=(1.-smoothstep(.006,.022,min(d.x,d.y)))*fine, one=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5), up=normalize(vWN).y;`;
 const AGE = {
-  // 白灰：雨痕顺着往下，低处剥落，露出一皮皮紫灰的砂岩
+  // 白灰：雨痕顺着往下，新刷的，只有脚下溅水的地方磨掉一点，露出砂岩
   lime: `${COURSE} float c1=cloudAt(vW,.045), c2=cloudAt(vW,.21), c3=cloudAt(vW,1.15), run=texture2D(cloudMap,vec2(along*.16,vW.y*.028+.2)).r, run2=texture2D(cloudMap,vec2(along*.61,vW.y*.05)).r; bool drum=vW.y<(mid.x>0.?2.2:4.9);
-    vec3 stone=mix(vec3(.235,.185,.175),vec3(.40,.315,.235),one)*(.72+.55*c3)*(1.-.55*joint), white=diffuseColor.rgb*(.88+.20*c2)*(.94+.12*c3); white*=1.-.10*joint-.05*one*fine;
+    vec3 stone=mix(vec3(.40,.33,.29),vec3(.52,.43,.34),one)*(.80+.40*c3)*(1.-.45*joint), white=diffuseColor.rgb*(.88+.20*c2)*(.94+.12*c3); white*=1.-.10*joint-.05*one*fine;
     white=mix(white,white*vec3(.70,.63,.55),smoothstep(.50,.80,run*.62+run2*.38)*.72); white=mix(white,vec3(.36,.33,.28),smoothstep(.62,.78,c2*.5+run2*.5)*.34);
-    float hold=c2*.46+c1*.26+c3*.28+(drum?-.015-.055*smoothstep(1.8,.1,vW.y):.115), lime=smoothstep(.455,.485,hold), edge=smoothstep(.425,.455,hold)*(1.-lime); diffuseColor.rgb=mix(stone*(1.-.3*edge),white,lime);`,
+    float hold=c2*.46+c1*.26+c3*.28+(drum?.17-.17*smoothstep(.75,.05,vW.y):.17), lime=smoothstep(.455,.485,hold), edge=smoothstep(.425,.455,hold)*(1.-lime); diffuseColor.rgb=mix(stone*(1.-.3*edge),white,lime);`,
   // 石栏、塔门：砂岩，薄薄一层半透明的红，手摸得到、雨淋得到的地方褪回灰黄
   red: `float c1=cloudAt(vW,.13), c2=cloudAt(vW,.62), c3=cloudAt(vW,2.7), bed=texture2D(cloudMap,vec2((vW.x+vW.z)*.07,vW.y*1.7)).r, up=normalize(vWN).y; vec3 b=diffuseColor.rgb*(.80+.34*c1)*(.88+.24*c3)*(.90+.20*bed); float lum=dot(b,vec3(.34,.46,.20)), worn=smoothstep(.47,.66,c2*.52+c1*.30+c3*.18+.10*smoothstep(1.7,.6,vW.y)+.10*max(0.,up));
-    b=mix(b,lum*vec3(1.34,1.10,.80),worn*.72); b=mix(b,b*vec3(.60,.56,.54),smoothstep(.54,.80,texture2D(cloudMap,vec2((vW.x+vW.z)*.33,vW.y*.04)).r)*.40); b=mix(b,vec3(.17,.155,.115),smoothstep(.5,.95,up)*smoothstep(.45,.66,c2)*.42); diffuseColor.rgb=b;`,
+    b=mix(b,lum*vec3(1.42,1.10,.80),worn*.60); b=mix(b,b*vec3(.60,.56,.54),smoothstep(.54,.80,texture2D(cloudMap,vec2((vW.x+vW.z)*.33,vW.y*.04)).r)*.40); b=mix(b,vec3(.17,.155,.115),smoothstep(.5,.95,up)*smoothstep(.45,.66,c2)*.42); diffuseColor.rgb=b;`,
   // 铺路的大石板：一圈圈排，vMapUv 是（顺着路, 横着）以米计
   pave: `vec2 q=vec2(vMapUv.x,vMapUv.y/1.09); float row=floor(q.y); q.x=q.x/1.62+fract(sin(row*91.7)*437.5); vec2 fr=fract(q), d=min(fr,1.-fr)*vec2(1.62,1.09); float w=length(fwidth(vMapUv)), one=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5), c1=cloudAt(vW,.16), c2=cloudAt(vW,.9), c3=cloudAt(vW,4.1), gap=1.-smoothstep(.012,.04+w,min(d.x,d.y)+.03*(c3-.5)); gap*=1.-smoothstep(.10,.42,w);
     vec3 b=mix(vec3(.255,.200,.180),vec3(.46,.375,.27),clamp(one*1.2-.1,0.,1.))*(.70+.5*c1)*(.80+.40*c3); b=mix(b,vec3(.47,.36,.235)*(.8+.4*c3),smoothstep(.52,.72,c2*.6+c1*.4)*.55); diffuseColor.rgb=mix(b,vec3(.19,.125,.075),gap*.78);`,
   // 山顶：红褐的砂土，露出的砂岩面，成片的枯草
   earth: `float c1=cloudAt(vW,.034), c2=cloudAt(vW,.27), c3=cloudAt(vW,1.7), ny=normalize(vWN).y, flat_=smoothstep(.80,.96,ny); vec3 b=diffuseColor.rgb*(.66+.60*c1)*(.80+.40*c3); float bed=texture2D(cloudMap,vec2((vW.x+vW.z)*.05,vW.y*.9)).r;
     b=mix(b,vec3(.40,.31,.245)*(.55+.9*bed),(1.-flat_)*.75); b=mix(b,vec3(.43,.345,.29)*(.75+.45*c3),smoothstep(.60,.66,c2*.62+c1*.38)*.7*flat_); b=mix(b,vec3(.50,.385,.165)*(.62+.7*c3),smoothstep(.45,.60,c2*.45+cloudAt(vW+vec3(50.),.11)*.55)*smoothstep(.17,.27,vColor.g)*.95*flat_); diffuseColor.rgb=b;`,
-  rock: `float c1=cloudAt(vW,.2), c2=cloudAt(vW,.9), bed=texture2D(cloudMap,vec2((vW.x-vW.z)*.06,vW.y*1.35)).r; diffuseColor.rgb*=(.62+.5*c1)*(.55+.85*bed)*(.84+.3*c2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.145,.12),smoothstep(.56,.74,c2*.6+c1*.4)*.55);`,
+  rock: `float c1=cloudAt(vW,.2), c2=cloudAt(vW,.9), bed=texture2D(cloudMap,vec2((vW.x-vW.z)*.06,vW.y*1.35)).r; diffuseColor.rgb*=(.80+.5*c1)*(.70+.85*bed)*(.90+.3*c2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.22,.175),smoothstep(.56,.74,c2*.6+c1*.4)*.55);`,
   bark: 'float c1=cloudAt(vW,.4), st=texture2D(cloudMap,vec2((vW.x+vW.z)*1.3,vW.y*.16)).r; diffuseColor.rgb*=(.66+.5*c1)*(.62+.72*st);',
 };
 // 叶片不反光：法线照树冠的圆定的，迎着太阳看会擦着边亮成白；透过来的光另外加一点
-const matte = (m) => { const on = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { on.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=vec3(0.); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.0,.86,.42)*.55*pow(max(0.,dot(normalize(vW-cameraPosition),sunWay)),3.);'); }; m.customProgramCacheKey = () => key.call(m) + ',matte'; return m; };
+const matte = (m) => { const on = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { on.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=vec3(0.); reflectedLight.indirectDiffuse*=1.7; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.0,.86,.42)*.55*pow(max(0.,dot(normalize(vW-cameraPosition),sunWay)),3.);'); }; m.customProgramCacheKey = () => key.call(m) + ',matte'; return m; };
 export function materials(tex, U, low) {
   const bump = (k) => (low ? null : tex[k + 'N'] || null), look = (kind, o) => base(U, { kind: 'plain', age: AGE[kind] || null, under: UNDER, name: 'sanchi-' + kind, ...o });
   const gate = look('red', { map: tex.relief, normal: tex.reliefN, scale: 1, bump: 1.15, rough: .72, detail: 1, name: 'sanchi-gate' });
@@ -95,11 +95,11 @@ export function sky(U) {
           vec2 q=v.xz/(max(h,.03)+.20); float cl=nz(q*vec2(.13,.05)+.3)*.6+nz(q*vec2(.36,.15)+.1)*.4; c=mix(c,mix(vec3(.86,.78,.78),vec3(1.22,.90,.60),warm),smoothstep(.50,.76,cl)*.60*smoothstep(.03,.20,h)); c+=vec3(1.,.74,.40)*(pow(s,620.)*5.+pow(s,24.)*.34+pow(s,5.)*.10);
           float a=atan(v.x,-v.z)/6.28318; for(int i=0;i<2;i++){ float k=float(i), top=(.020-.008*k)*n1(a*(7.+5.*k)+k*.37,.31)+.010*n1(a*31.+k,.6)-.004+.004*k; c=mix(c,mix(vec3(.40,.38,.42),low,.42+.30*(1.-k)),smoothstep(.0016,-.0010,h-top)*.85); } }
         else c=low;
-        if(h<.0){ float t=(82.+cameraPosition.y)/max(-h,.0012); vec2 p=cameraPosition.xz+v.xz*t; float haze=1.-exp(-t*.00034), w=fwidth(p.x)+fwidth(p.y), fine=1.-smoothstep(60.,420.,w);
+        if(h<.0){ float t=(82.+cameraPosition.y)/max(-h,.0012); vec2 p=cameraPosition.xz+v.xz*t; float haze=1.-exp(-t*.00017), w=fwidth(p.x)+fwidth(p.y), fine=1.-smoothstep(120.,700.,w);
           vec2 g=p/vec2(170.,115.)+.35*nz(p*.0006); g.x+=.37*floor(g.y); float one=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5), hedge=smoothstep(.055,.0,min(min(fract(g.x),1.-fract(g.x)),min(fract(g.y),1.-fract(g.y))))*fine;
-          vec3 land=mix(vec3(.36,.285,.155),vec3(.21,.225,.105),smoothstep(.45,.9,one)); land=mix(land,vec3(.46,.37,.21),smoothstep(.12,.0,one)); land=mix(vec3(.31,.265,.15),land,fine); float wood=smoothstep(.50,.62,nz(p*.0011)*.6+nz(p*.0043)*.4+hedge*.10); land=mix(land,vec3(.095,.115,.068)*(.8+.6*nz(p*.02)),wood*.85); land*=.66+.55*nz(p*.00031);
-          float bend=1650.+420.*sin(p.y*.0011+.6)+190.*sin(p.y*.0031+2.), off=p.x-bend, wide=62.+34.*nz(vec2(p.y*.0009,.4)), river=smoothstep(wide+w,wide-w,abs(off)), bank=smoothstep(wide*2.7,wide*1.1,abs(off))*(1.-river); land=mix(land,vec3(.56,.47,.33),bank*.75);
-          vec3 water=mix(vec3(.42,.46,.50),glowCol*1.35,smoothstep(.55,1.,side))+vec3(1.,.70,.36)*pow(max(0.,side),60.)*.9; land=mix(land,water,river);
+          vec3 land=mix(vec3(.36,.285,.155),vec3(.21,.225,.105),smoothstep(.45,.9,one)); land=mix(land,vec3(.46,.37,.21),smoothstep(.12,.0,one)); land=mix(vec3(.31,.265,.15),land,fine); float wood=smoothstep(.50,.62,nz(p*.0011)*.6+nz(p*.0043)*.4+hedge*.10); land=mix(land,vec3(.095,.115,.068)*(.8+.6*nz(p*.02)),wood*.85); land*=.50+.55*nz(p*.00031);
+          float bend=1900.+760.*sin(p.y*.0010+.6)+240.*sin(p.y*.0031+2.), off=p.x-bend, wide=120.+70.*nz(vec2(p.y*.0009,.4)), river=smoothstep(wide+w,wide-w,abs(off)), bank=smoothstep(wide*2.1,wide*1.1,abs(off))*(1.-river); land=mix(land,vec3(.56,.47,.33),bank*.75);
+          vec3 water=mix(vec3(.42,.46,.50),glowCol*1.75,smoothstep(.55,1.,side))+vec3(1.,.70,.36)*pow(max(0.,side),60.)*.9; land=mix(land,water,river);
           land*=mix(vec3(.80,.86,1.02),vec3(1.32,1.06,.78),.35+.5*warm); c=mix(land,low*.98,haze); }
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>

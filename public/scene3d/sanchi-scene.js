@@ -64,9 +64,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   many('forest', N.farTree(), mat.leaf, stand(p.far, .05), { cast: false, hue: N.tone }); many('grass', N.tuft(), mat.leaf, stand(p.tufts), { cast: false, hue: warm }); many('litter', N.litter(), mat.leaf, stand(p.fallen, .06), { cast: false, hue: (q) => [.72 + .5 * q, .66 + .5 * q, .6 + .4 * q] }); await pause();
   const spot = (o, k) => [o.x, land(o.x, o.z) + .05, o.z, k, k]; // 树根、石、柱脚、门柱脚下的暗影
   root.add(still(contact([spot(BODHI, 4.2), ...SHADE.map((t) => spot(t, 3.6 * t.s)), ...STONES.map((s) => spot(s, 3.6 * s.r)), [PILLAR.x, STUPA.pave, PILLAR.z, 3.4, 3.4], [SEAT.x, land(SEAT.x, SEAT.z) + .05, SEAT.z, 2.6, 3.2], ...GATES.flatMap((g) => [-1, 1].map((s) => [g.x + s * 1.38 * Math.cos(g.a), STUPA.pave, g.z - s * 1.38 * Math.sin(g.a), 1.7, 1.7])), ...p.teak.concat(p.palash).slice(0, 40).map(([x, y, z, s]) => [x, y + .14, z, 1.5 * s, 1.5 * s])])));
-  // 早上的光从东边石栏的空当、东门里斜斜地漏进来，落在绕塔的路上；几束掠过塔的南北两边
+  // 早上的光从东边石栏的空当、东门里斜斜地漏进来，落在绕塔的路上
   const rays = [], n = lowPower ? 14 : 30; for (let i = 0; i < n; i++) { const a = .62 + 1.75 * i / n, r = railAt(a) - .3; for (const y of [.95, 1.7]) rays.push([[r * Math.sin(a), y, r * Math.cos(a)], [0, .42, 0], 7, .035 * (.5 + rnd()) * (30 / n)]); }
-  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const d = new T.Vector3(SUN.z, 0, -SUN.x).normalize(), r = 18.4 + i * .35; rays.push([[d.x * s * r, 5 + i * 1.6, d.z * s * r], [0, 1.6, 0], 34, .010 * (.5 + rnd())]); }
   root.add(still(shafts(U, rays)));
   return place3d;
   } catch (e) { root.removeFromParent(); free(); throw e; }
