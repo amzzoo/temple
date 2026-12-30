@@ -1,5 +1,5 @@
 // 静山寺 · 桑奇塔门的圆雕（#771）：柱头是象（北门、东门）、狮（南门、三号塔的门）、矮人（西门），四只背靠背；梁头下的树神女；阿育王柱顶的四狮和八只雁。
-// 形体是 Codex 作的样件，搬自 experiments/733-sculpture 的 elephant、lion、ashoka、bearer、yakshi、carving，提交 1b3135cb09da0328293203f581fc88d183dd6ed1。
+// 形体是 Codex 作的样件，搬自 experiments/733-sculpture 的 elephant、lion、ashoka、bearer、yakshi、carving，提交 1b3135cb09da0328293203f581fc88d183dd6ed1（树神女是修订版 09fc963fa48d5d55d83dd324e051afad8ffa175d）。
 // 静山寺改：断面、圆球加密磨圆；整件一种石色；眼、嘴加凹下去的暗影；鬃毛的波纹直接做在面上；塔门的四只转 45 度朝着四角，让出柱子两边给树神女；
 // 树神女的枝和承板往里收，正好托在梁头底下；凹处和承板压暗，远看的一份也压。
 import * as T from '../vendor/three.module.min.js';
@@ -103,15 +103,19 @@ export function ashoka(level, color) {
 // 梁头下的树神女：原点在柱子外侧的面上、柱顶那么高，+x 朝外，朝 +z 站；另一头左右镜像
 const reach = (x) => (x < .32 ? x : .32 + (x - .32) * .6); // 枝和承板往里收：梁头的卷轴占着外面
 export function yakshi(level) {
-  const { parts, rings, o, b: bar, fine } = carving(level), far = level === FAR, n = far ? 4 : 7, box = (x, y, z, w, h, d) => parts.push([new T.BoxGeometry(w, h, d).translate(x, y, z), null]), T1 = ([x, y, z]) => [reach(x), y * .925, z], limb = (p, q, r, t) => bar(T1(p), T1(q), r, t, n), her = -.085, H = (x, y, z) => [x + her, y, z];
+  const { parts, rings, o, b: bar, mesh, fine } = carving(level), far = level === FAR, n = far ? 4 : 7, box = (x, y, z, w, h, d) => parts.push([new T.BoxGeometry(w, h, d).translate(x, y, z), null]), T1 = ([x, y, z]) => [reach(x), y * .925, z], limb = (p, q, r, t) => bar(T1(p), T1(q), r, t, n), her = -.085, H = (x, y, z) => [x + her, y, z];
+  const sweep = (points, radii, steps, sides) => { // 顺着曲线搬移断面，关节没有折口
+    const c = new T.CatmullRomCurve3(points.map((q) => new T.Vector3(...q))), g = new T.TubeGeometry(c, steps, 1, sides, false), N = g.attributes.normal, p = [], ix = [];
+    for (let i = 0; i <= steps; i++) { const t = i / steps, at = c.getPointAt(t), u = c.getUtoTmapping(t) * (radii.length - 1), k = Math.min(Math.floor(u), radii.length - 2), r = T.MathUtils.lerp(radii[k], radii[k + 1], u - k); for (let j = 0; j < sides; j++) { const a = i * (sides + 1) + j; p.push(at.x + N.getX(a) * r, at.y + N.getY(a) * r, at.z + N.getZ(a) * r); } }
+    for (const v of g.index.array) ix.push(Math.floor(v / (sides + 1)) * sides + v % (sides + 1) % sides); mesh(p, ix); g.dispose(); };
   box(0, .041, 0, .26, .082, .34); box(reach(1.11), 1.235, 0, .42, .07, .34);
-  const trunk = [[0, .101, 0], [.205, .249, -.038], [.291, .56, -.09], [.317, .903, -.104], [.556, 1.177, -.071], [.994, 1.293, -.036]]; for (let i = 0; i < 5; i++) limb(trunk[i], trunk[i + 1], .112 - .012 * i, .101 - .012 * i); if (!far) for (let i = 1; i < 5; i++) { const s = .108 - .011 * i; o(...T1(trunk[i]), s, s, s, 7, 4); } limb([.23, .354, -.056], [.46, .318, .047], .10, .06);
+  const trunk = [[0, .101, 0], [.205, .249, -.038], [.291, .56, -.09], [.317, .903, -.104], [.556, 1.177, -.071], [.994, 1.293, -.036]]; if (far) for (let i = 0; i < 5; i++) limb(trunk[i], trunk[i + 1], .112 - .012 * i, .101 - .012 * i); else sweep(trunk.map(T1), [.114, .104, .093, .08, .068, .057], fine ? 26 : 13, fine ? 14 : 8), o(...trunk[0], .112, .112, .112, fine ? 10 : 6, 4); limb([.23, .354, -.056], [.46, .318, .047], .10, .06);
   limb([.347, .93, -.103], [.12, 1.203, -.03], .05, .026); limb([.51, 1.14, -.077], [.84, 1.092, -.08], .055, .027); limb([.769, 1.231, -.05], [1.139, 1.241, -.063], .042, .028); limb([.81, 1.253, -.04], [.978, 1.23, .054], .036, .029);
   const dress = [[.323, .02, .02, .054, .411], [.327, .138, .112, .054, .411], [.478, .088, .076, .062, .501], [.687, .118, .088, .05, .62], [.782, .076, .066, .04, .608], [.941, .137, .079, .048, .557], [.986, .05, .046, .052, .56]].map(([y, w, d, z, x]) => [y, w, d, z, x + her]); rings(dress, far ? 6 : 12);
-  const high = [H(.645, .912, .041), H(.79, 1.02, .063), [reach(.95), 1.17, .03]], low = [H(.449, .919, .04), H(.376, .769, .083), H(.535, .693, .15)]; for (const [p, q, c] of [high, low]) { bar(p, q, .046, .036, n); bar(q, c, .036, .024, n); }
+  const high = [H(.645, .912, .041), H(.79, 1.02, .063), [reach(.95), 1.17, .03]], low = [H(.449, .919, .04), H(.376, .769, .083), H(.535, .693, .15)]; for (const [p, q, c] of [high, low]) if (far) { bar(p, q, .046, .036, n); bar(q, c, .036, .024, n); } else sweep([p, q, c], [.051, .038, .024], fine ? 12 : 6, fine ? 10 : 7);
   o(...H(.566, 1.051, .081), .076, .093, .077, far ? 5 : 11, far ? 3 : 6); bar(H(.562, .96, .055), H(.566, 1.02, .07), .036, .034, n); if (far) { for (const [x, y] of [[.195, 1.10], [.5, 1.12], [.8, 1.07]]) o(reach(x), y, -.052, .17, .09, .109, 5); return parts; }
   for (const [p, q, c] of [high, low]) { o(...p, .054, .055, .056); o(...c, .034, .043, .034); for (const t of [.72, .81]) o(...q.map((v, i) => v + (c[i] - v) * t), .031, .031, .031, 5); } // 肩、手、镯
-  for (let j = -3; j <= 3; j++) { const path = dress.slice(1, 5).map(([y, w, d, z, x]) => [x + j * w * .236, y, z + (d + .002) * Math.sqrt(1 - (j * .236) ** 2)]); for (let i = 1; i < 4; i++) bar(path[i - 1], path[i], .009, .007, 5); } // 长衣的褶
+  for (let j = -2; j <= 2; j++) sweep(dress.slice(1, 5).map(([y, w, d, z, x]) => [x + j * w * .31, y, z + (d + .001) * Math.sqrt(1 - (j * .31) ** 2)]), [.009, .008, .007, .005], fine ? 14 : 6, fine ? 6 : 4); // 长衣的褶
   for (const y of [.345, .369, .765]) { const up = y > .7, x = (up ? .61 : .416 + (y - .345) * .7) + her; rings([[y, up ? .09 : .143, up ? .078 : .118, .052, x], [y + .008, up ? .094 : .147, up ? .082 : .122, .052, x], [y + .016, up ? .089 : .140, up ? .077 : .116, .052, x + .003]], 12); }
   for (let j = 0; j < 3; j++) bar(H(.444 + j * .015, .932, .111), H(.685, .772 + j * .015, .124), .014, .014, 6); // 披帛
   o(...H(.53, 1.101, .057), .086, .067, .084, 9, 4); o(...H(.477, 1.112, .028), .063, .057, .063, 7); o(...H(.574, 1.117, .085), .079, .025, .078, 8); o(...H(.567, 1.053, .156), .011, .019, .012, 5); const e = carving(level); // 发、额带、鼻
