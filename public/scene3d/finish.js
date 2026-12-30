@@ -31,40 +31,34 @@ export function chamferBox(x0, y0, z0, x1, y1, z1, r, bottom = y0 > .02) {
 }
 
 // ---------- 圆滑法线、凹处压暗 ----------
-function hasher() { // 整数座标 → 编号
-  let cap = 4096, slot = new Int32Array(cap).fill(-1), wide = 0; const keys = [];
-  const spot = (k, o) => { let h = 0; for (let i = 0; i < wide; i++) h = Math.imul(h ^ k[o + i], 0x9e3779b1) ^ (h >>> 13); return (h ^ (h >>> 16)) & (cap - 1); };
-  const grow = () => { cap *= 4; slot = new Int32Array(cap).fill(-1); for (let s = 0; s < me.count; s++) { let h = spot(keys, s * wide); while (slot[h] >= 0) h = (h + 1) & (cap - 1); slot[h] = s; } };
-  const me = { count: 0, id(k) {
-    wide = k.length; if (me.count * 2 > cap) grow();
-    for (let h = spot(k, 0); ; h = (h + 1) & (cap - 1)) { const s = slot[h]; if (s < 0) { slot[h] = me.count; keys.push(...k); return me.count++; } let i = 0; while (i < wide && keys[s * wide + i] === k[i]) i++; if (i === wide) return s; }
-  } };
-  return me;
-}
-const WAYS = 32, DIRS = Float32Array.from({ length: WAYS * 3 }, (_, i) => { const k = Math.floor(i / 3), y = 1 - (k + .5) / WAYS * 2, q = Math.sqrt(1 - y * y), a = k * 2.39996; return [Math.cos(a) * q, y, Math.sin(a) * q][i % 3]; });
-const STEPS = [1.6, 2.7, 4, 5.8, 8, 11.5, 16]; // 几格远；后面几步查粗的格子，薄墙也不会漏
+// 建场景时最贵的一段：里面不建小数组、不用 Math.hypot、Map，都是定长的数组和自己的散列表（量过，快三倍左右，见 docs/sutra/finish.md）
+const WAYS = 24, DIRS = Float32Array.from({ length: WAYS * 3 }, (_, i) => { const k = Math.floor(i / 3), y = 1 - (k + .5) / WAYS * 2, q = Math.sqrt(1 - y * y), a = k * 2.39996; return [Math.cos(a) * q, y, Math.sin(a) * q][i % 3]; });
+const STEPS = Float32Array.of(1.6, 2.7, 4, 5.8, 8, 11.5, 16), FADE = STEPS.map((s) => 1 - (s / 19) ** 1.4); // 几格远；后面几步查粗的格子，薄墙也不会漏
+const mix3 = (a, b, c) => { let h = Math.imul(a, 0x9e3779b1); h = Math.imul(h ^ (h >>> 15) ^ b, 0x85ebca6b); h = Math.imul(h ^ (h >>> 13) ^ c, 0xc2b2ae35); return h ^ (h >>> 16); };
+const roomy = (n) => { let c = 64; while (c < n) c *= 2; return c; };
 // 几何占了哪些格子，再从表面往外看几个方向挡了多少。shut(p, n) → 0 空旷 … 1 全挡住
 function occlusion(P, ground, most) {
-  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
-  const size = hi.map((v, i) => v - lo[i]), cell = Math.max(.02, Math.cbrt((size[0] + .1) * (size[1] + .1) * (size[2] + .1) / most)), dim = size.map((v) => Math.floor(v / cell) + 3), org = lo.map((v) => v - cell);
-  const fine = new Uint8Array(dim[0] * dim[1] * dim[2]), big = dim.map((v) => (v >> 2) + 1), rough = new Uint8Array(big[0] * big[1] * big[2]);
+  let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+  for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const cell = Math.max(.02, Math.cbrt((x1 - x0 + .1) * (y1 - y0 + .1) * (z1 - z0 + .1) / most)), per = 1 / cell; x0 -= cell; y0 -= cell; z0 -= cell;
+  const dx = Math.floor((x1 - x0) * per) + 2, dy = Math.floor((y1 - y0) * per) + 2, dz = Math.floor((z1 - z0) * per) + 2, bx = (dx >> 2) + 1, by = (dy >> 2) + 1, bz = (dz >> 2) + 1;
+  const fine = new Uint8Array(dx * dy * dz), rough = new Uint8Array(bx * by * bz);
   for (let t = 0; t < P.length; t += 9) {
-    const a = [P[t], P[t + 1], P[t + 2]], u = [P[t + 3] - a[0], P[t + 4] - a[1], P[t + 5] - a[2]], v = [P[t + 6] - a[0], P[t + 7] - a[1], P[t + 8] - a[2]];
-    const n = Math.max(1, Math.ceil(Math.hypot(...u) / cell * 1.1)), m = Math.max(1, Math.ceil(Math.hypot(...v) / cell * 1.1));
-    for (let i = 0; i <= n; i++) for (let j = 0, q = i / n; j <= m; j++) { const w = j / m; if (q + w > 1.0001) break;
-      const x = Math.floor((a[0] + u[0] * q + v[0] * w - org[0]) / cell), y = Math.floor((a[1] + u[1] * q + v[1] * w - org[1]) / cell), z = Math.floor((a[2] + u[2] * q + v[2] * w - org[2]) / cell);
-      const c = x + dim[0] * (y + dim[1] * z); if (!fine[c]) { fine[c] = 1; rough[(x >> 2) + big[0] * ((y >> 2) + big[1] * (z >> 2))]++; } }
+    const ax = (P[t] - x0) * per, ay = (P[t + 1] - y0) * per, az = (P[t + 2] - z0) * per, ux = (P[t + 3] - P[t]) * per, uy = (P[t + 4] - P[t + 1]) * per, uz = (P[t + 5] - P[t + 2]) * per, vx = (P[t + 6] - P[t]) * per, vy = (P[t + 7] - P[t + 1]) * per, vz = (P[t + 8] - P[t + 2]) * per;
+    const n = Math.max(1, Math.ceil(Math.sqrt(ux * ux + uy * uy + uz * uz) * 1.1)), m = Math.max(1, Math.ceil(Math.sqrt(vx * vx + vy * vy + vz * vz) * 1.1));
+    for (let i = 0; i <= n; i++) { const q = i / n, X = ax + ux * q, Y = ay + uy * q, Z = az + uz * q, end = Math.floor((1.0001 - q) * m);
+      for (let j = 0; j <= end; j++) { const w = j / m, x = (X + vx * w) | 0, y = (Y + vy * w) | 0, z = (Z + vz * w) | 0, c = x + dx * (y + dy * z); if (fine[c] === 0) { fine[c] = 1; rough[(x >> 2) + bx * ((y >> 2) + by * (z >> 2))]++; } } }
   }
-  const fade = STEPS.map((s) => 1 - (s / 19) ** 1.4), floor = ground === null ? -1e9 : ground - 1e-3;
+  const g = ground === null ? -1e9 : (ground - 1e-3 - y0) * per, open = ground === null;
   return (px, py, pz, nx, ny, nz) => {
-    let sum = 0, all = 0; const X = (px - org[0]) / cell + nx * .9, Y = (py - org[1]) / cell + ny * .9, Z = (pz - org[2]) / cell + nz * .9, g = (floor - org[1]) / cell;
+    let sum = 0, all = 0; const X = (px - x0) * per + nx * .9, Y = (py - y0) * per + ny * .9, Z = (pz - z0) * per + nz * .9;
     for (let o = 0; o < WAYS * 3; o += 3) {
-      const dx = DIRS[o], dy = DIRS[o + 1], dz = DIRS[o + 2], w = dx * nx + dy * ny + dz * nz; if (w < .22) continue; all += w;
-      for (let k = 0; k < STEPS.length; k++) {
-        const s = STEPS[k], y = Y + dy * s; if (y < g) { sum += w * fade[k] * .7; break; }
-        const x = X + dx * s, z = Z + dz * s; if (x < 0 || y < 0 || z < 0 || x >= dim[0] || y >= dim[1] || z >= dim[2]) { if (ground === null || dy >= 0) break; continue; }
-        const i = x | 0, j = y | 0, l = z | 0, hit = k < 4 ? fine[i + dim[0] * (j + dim[1] * l)] : Math.min(1, rough[(i >> 2) + big[0] * ((j >> 2) + big[1] * (l >> 2))] / 14);
-        if (hit) { sum += w * fade[k] * hit; if (hit >= 1) break; }
+      const ex = DIRS[o], ey = DIRS[o + 1], ez = DIRS[o + 2], w = ex * nx + ey * ny + ez * nz; if (w < .22) continue; all += w;
+      for (let k = 0; k < 7; k++) {
+        const s = STEPS[k], y = Y + ey * s; if (y < g) { sum += w * FADE[k] * .7; break; }
+        const x = X + ex * s, z = Z + ez * s; if (x < 0 || y < 0 || z < 0 || x >= dx || y >= dy || z >= dz) { if (open || ey >= 0) break; continue; }
+        if (k < 4) { if (fine[(x | 0) + dx * ((y | 0) + dy * (z | 0))] === 1) { sum += w * FADE[k]; break; } }
+        else { const hit = rough[(x >> 2) + bx * ((y >> 2) + by * (z >> 2))] / 14; if (hit >= 1) { sum += w * FADE[k]; break; } sum += w * FADE[k] * hit; }
       }
     }
     return sum / all;
@@ -72,59 +66,74 @@ function occlusion(P, ground, most) {
 }
 // crease：两面夹角小于它就圆滑地接（度）；大于它的留住棱。shade：最暗处压掉几成。ground：地面的高（压暗底部），没有就 null。
 // refine：压暗在一条边的中间差得比这多，就把那条边切开；0 不切。颜色超过 1 的自己发光，不压；发光写在别的属性里的，用 glow: ['mat', 2] 说明是哪一个
-export function polish(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 6e5, glow = null } = {}) {
-  const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, n = P.length / 9, lim = Math.cos(crease * Math.PI / 180);
+export function polish(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null } = {}) {
+  const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, n = P.length / 9, N3 = n * 3, lim = Math.cos(crease * Math.PI / 180);
   const rest = Object.entries(src.attributes).filter(([k, a]) => !['position', 'normal', 'surface'].includes(k) && !a.isInstancedBufferAttribute).map(([k, a]) => ({ k, size: a.itemSize, a: a.array }));
   // 每个角：同一点上、夹角不大的那些面，照面积平均。大面的法线几乎不动，倒角那一条就从一面匀到另一面
-  const F = new Float32Array(n * 3), ids = new Int32Array(n * 3), points = hasher(), next = new Int32Array(n * 3).fill(-1), first = [];
+  const F = new Float32Array(N3), len = new Float32Array(n), turn = new Float32Array(N3), ids = new Int32Array(N3), next = new Int32Array(N3), first = new Int32Array(N3).fill(-1);
+  const mask = roomy(N3 * 2) - 1, slot = new Int32Array(mask + 1).fill(-1), kx = new Int32Array(N3), ky = new Int32Array(N3), kz = new Int32Array(N3); let points = 0;
+  for (let c = 0; c < N3; c++) {
+    const x = Math.round(P[c * 3] * 2000), y = Math.round(P[c * 3 + 1] * 2000), z = Math.round(P[c * 3 + 2] * 2000); let h = mix3(x, y, z) & mask, q;
+    while ((q = slot[h]) >= 0 && (kx[q] !== x || ky[q] !== y || kz[q] !== z)) h = (h + 1) & mask;
+    if (q < 0) { q = slot[h] = points++; kx[q] = x; ky[q] = y; kz[q] = z; }
+    ids[c] = q; next[c] = first[q]; first[q] = c;
+  }
   for (let t = 0; t < n; t++) {
-    const o = t * 9, ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2];
-    F[t * 3] = uy * vz - uz * vy; F[t * 3 + 1] = uz * vx - ux * vz; F[t * 3 + 2] = ux * vy - uy * vx;
-    for (let j = 0; j < 3; j++) { const c = t * 3 + j, q = points.id([Math.round(P[o + j * 3] * 2000), Math.round(P[o + j * 3 + 1] * 2000), Math.round(P[o + j * 3 + 2] * 2000)]); ids[c] = q; next[c] = first[q] ?? -1; first[q] = c; }
+    const o = t * 9, ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2], wx = vx - ux, wy = vy - uy, wz = vz - uz;
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1e-12; F[t * 3] = x; F[t * 3 + 1] = y; F[t * 3 + 2] = z; len[t] = l;
+    const a = Math.atan2(l, ux * vx + uy * vy + uz * vz), b = Math.atan2(l, -(ux * wx + uy * wy + uz * wz)); turn[t * 3] = a; turn[t * 3 + 1] = b; turn[t * 3 + 2] = Math.max(0, Math.PI - a - b); // 每个角张多大：四角面切成两个三角形时，两边算得一样重
   }
-  const N = new Float32Array(n * 9), len = new Float32Array(n); for (let t = 0; t < n; t++) len[t] = Math.hypot(F[t * 3], F[t * 3 + 1], F[t * 3 + 2]) || 1e-12;
-  const turn = new Float32Array(n * 3); // 每个角张多大：四角面切成两个三角形时，两边算得一样重
-  for (let c = 0; c < n * 3; c++) { const o = (c / 3 | 0) * 9, a = o + c % 3 * 3, b = o + (c + 1) % 3 * 3, d = o + (c + 2) % 3 * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2]; turn[c] = Math.atan2(len[c / 3 | 0], ux * vx + uy * vy + uz * vz); }
-  for (let c = 0; c < n * 3; c++) {
-    const t = c / 3 | 0, a = F[t * 3], b = F[t * 3 + 1], d = F[t * 3 + 2]; let x = 0, y = 0, z = 0;
-    for (let e = first[ids[c]]; e >= 0; e = next[e]) { const s = e / 3 | 0; if (F[s * 3] * a + F[s * 3 + 1] * b + F[s * 3 + 2] * d >= lim * len[s] * len[t]) { const w = turn[e]; x += F[s * 3] * w; y += F[s * 3 + 1] * w; z += F[s * 3 + 2] * w; } }
-    const l = Math.hypot(x, y, z) || 1; N[c * 3] = x / l; N[c * 3 + 1] = y / l; N[c * 3 + 2] = z / l;
+  const N = new Float32Array(N3 * 3);
+  for (let c = 0; c < N3; c++) {
+    const t = (c / 3) | 0, a = F[t * 3], b = F[t * 3 + 1], d = F[t * 3 + 2], least = lim * len[t]; let x = 0, y = 0, z = 0;
+    for (let e = first[ids[c]]; e >= 0; e = next[e]) { const s = (e / 3) | 0, X = F[s * 3], Y = F[s * 3 + 1], Z = F[s * 3 + 2]; if (X * a + Y * b + Z * d >= least * len[s]) { const w = turn[e]; x += X * w; y += Y * w; z += Z * w; } }
+    const l = Math.sqrt(x * x + y * y + z * z) || 1; N[c * 3] = x / l; N[c * 3 + 1] = y / l; N[c * 3 + 2] = z / l;
   }
-  const shut = shade > 0 ? occlusion(P, ground, Math.min(voxels, 6e4 + n * 150)) : null;
+  const shut = shade > 0 ? occlusion(P, ground, Math.min(voxels, 4e4 + n * 120)) : null;
   // 位置、法线、颜色……都一样的角并成一个顶点；压暗每个顶点只算一次
-  const E = rest.reduce((k, r) => k + r.size, 0), at = (key, i = 0) => { let o = 0; for (const r of rest) { if (r.k === key) return o + i; o += r.size; } return -1; };
-  const vp = [], vn = [], ve = [], vs = [], mate = [], head = new Int32Array(points.count).fill(-1), index = [], tint = at('color'), lamp = glow ? at(...glow) : -1;
+  const E = rest.reduce((k, r) => k + r.size, 0), at = (key, i = 0) => { let o = 0; for (const r of rest) { if (r.k === key) return o + i; o += r.size; } return -1; }, X = new Float32Array(N3 * E); // 其余的属性排成一列
+  { let o = 0; for (const r of rest) { for (let c = 0; c < N3; c++) for (let i = 0; i < r.size; i++) X[c * E + o + i] = r.a[c * r.size + i]; o += r.size; } }
+  let cap = N3 + 256, vp = new Float32Array(cap * 3), vn = new Float32Array(cap * 3), ve = new Float32Array(cap * E), vs = new Float32Array(cap), mate = new Int32Array(cap), many = 0, index = new Uint32Array(N3 * 2), used = 0;
+  const longer = (a, l) => { const b = new a.constructor(l); b.set(a); return b; }, head = new Int32Array(points).fill(-1), tint = at('color'), lamp = glow ? at(...glow) : -1;
   const vert = (c) => {
     const x = N[c * 3], y = N[c * 3 + 1], z = N[c * 3 + 2], q = ids[c]; let s = -1;
     find: for (let v = head[q]; v >= 0; v = mate[v]) {
       if (Math.abs(vn[v * 3] - x) + Math.abs(vn[v * 3 + 1] - y) + Math.abs(vn[v * 3 + 2] - z) > .006) continue; s = vs[v];
-      let o = v * E; for (const r of rest) for (let i = 0; i < r.size; i++) if (Math.abs(ve[o++] - r.a[c * r.size + i]) > .002) continue find; return v;
+      for (let i = 0, o = v * E, p = c * E; i < E; i++) if (Math.abs(ve[o + i] - X[p + i]) > .002) continue find; return v;
     }
-    const v = vs.length; vp.push(P[c * 3], P[c * 3 + 1], P[c * 3 + 2]); vn.push(x, y, z); for (const r of rest) for (let i = 0; i < r.size; i++) ve.push(r.a[c * r.size + i]);
-    vs.push(s >= 0 || !shut ? Math.max(0, s) : shut(P[c * 3], P[c * 3 + 1], P[c * 3 + 2], x, y, z)); mate.push(head[q]); head[q] = v; return v;
+    const v = many++; vp[v * 3] = P[c * 3]; vp[v * 3 + 1] = P[c * 3 + 1]; vp[v * 3 + 2] = P[c * 3 + 2]; vn[v * 3] = x; vn[v * 3 + 1] = y; vn[v * 3 + 2] = z; for (let i = 0; i < E; i++) ve[v * E + i] = X[c * E + i];
+    vs[v] = s >= 0 || !shut ? Math.max(0, s) : shut(P[c * 3], P[c * 3 + 1], P[c * 3 + 2], x, y, z); mate[v] = head[q]; head[q] = v; return v;
   };
-  const known = new Map(), half = (a, b) => { // 一条边的中点：差得多才切
-    const dx = vp[a * 3] - vp[b * 3], dy = vp[a * 3 + 1] - vp[b * 3 + 1], dz = vp[a * 3 + 2] - vp[b * 3 + 2]; if (dx * dx + dy * dy + dz * dz < shortest * shortest) return -1;
-    const k = Math.min(a, b) * 67108864 + Math.max(a, b), old = known.get(k); if (old !== undefined) return old;
-    const p = [0, 1, 2].map((i) => (vp[a * 3 + i] + vp[b * 3 + i]) / 2), m = [0, 1, 2].map((i) => vn[a * 3 + i] + vn[b * 3 + i]), l = Math.hypot(...m) || 1, d = shut(...p, m[0] / l, m[1] / l, m[2] / l); let v = -1;
-    if (Math.abs(d - (vs[a] + vs[b]) / 2) > refine) { v = vs.length; vp.push(...p); vn.push(m[0] / l, m[1] / l, m[2] / l); for (let i = 0; i < E; i++) ve.push((ve[a * E + i] + ve[b * E + i]) / 2); vs.push(d); mate.push(-1); }
-    known.set(k, v); return v;
+  const deep = shut && refine ? 5 : 0, short = shortest * shortest;
+  let edges = 0, room = deep ? 4096 : 1, ea = new Int32Array(room).fill(-1), eb = new Int32Array(room), em = new Int32Array(room); // 切过、量过的边
+  const spot = (a, b) => { let h = mix3(a, b, 7) & (room - 1); while (ea[h] >= 0 && (ea[h] !== a || eb[h] !== b)) h = (h + 1) & (room - 1); return h; };
+  const half = (a, b) => { // 一条边的中点：差得多才切
+    const ax = vp[a * 3], ay = vp[a * 3 + 1], az = vp[a * 3 + 2], bx = vp[b * 3], by = vp[b * 3 + 1], bz = vp[b * 3 + 2]; if ((ax - bx) * (ax - bx) + (ay - by) * (ay - by) + (az - bz) * (az - bz) < short) return -1;
+    if (a > b) { const t = a; a = b; b = t; } let h = spot(a, b); if (ea[h] >= 0) return em[h];
+    const px = (ax + bx) / 2, py = (ay + by) / 2, pz = (az + bz) / 2; let x = vn[a * 3] + vn[b * 3], y = vn[a * 3 + 1] + vn[b * 3 + 1], z = vn[a * 3 + 2] + vn[b * 3 + 2]; const l = Math.sqrt(x * x + y * y + z * z) || 1; x /= l; y /= l; z /= l;
+    const d = shut(px, py, pz, x, y, z); let v = -1;
+    if (Math.abs(d - (vs[a] + vs[b]) / 2) > refine) {
+      if (many >= cap) { cap *= 2; vp = longer(vp, cap * 3); vn = longer(vn, cap * 3); ve = longer(ve, cap * E); vs = longer(vs, cap); mate = longer(mate, cap); }
+      v = many++; vp[v * 3] = px; vp[v * 3 + 1] = py; vp[v * 3 + 2] = pz; vn[v * 3] = x; vn[v * 3 + 1] = y; vn[v * 3 + 2] = z; for (let i = 0; i < E; i++) ve[v * E + i] = (ve[a * E + i] + ve[b * E + i]) / 2; vs[v] = d; mate[v] = -1;
+    }
+    if (++edges * 2 > room) { const oa = ea, ob = eb, om = em; room *= 4; ea = new Int32Array(room).fill(-1); eb = new Int32Array(room); em = new Int32Array(room); for (let i = 0; i < oa.length; i++) if (oa[i] >= 0) { const k = spot(oa[i], ob[i]); ea[k] = oa[i]; eb[k] = ob[i]; em[k] = om[i]; } h = spot(a, b); }
+    ea[h] = a; eb[h] = b; em[h] = v; return v;
   };
   const cut = (a, b, c, deep) => {
     const x = deep ? half(a, b) : -1, y = deep ? half(b, c) : -1, z = deep ? half(c, a) : -1, d = deep - 1, X = x >= 0, Y = y >= 0, Z = z >= 0;
     if (X && Y && Z) { cut(a, x, z, d); cut(x, b, y, d); cut(z, y, c, d); cut(x, y, z, d); }
     else if (X && Y) { cut(x, b, y, d); cut(a, x, y, d); cut(a, y, c, d); } else if (Y && Z) { cut(y, c, z, d); cut(b, y, z, d); cut(b, z, a, d); } else if (Z && X) { cut(z, a, x, d); cut(c, z, x, d); cut(c, x, b, d); }
     else if (X) { cut(a, x, c, d); cut(x, b, c, d); } else if (Y) { cut(b, y, a, d); cut(y, c, a, d); } else if (Z) { cut(c, z, b, d); cut(z, a, b, d); }
-    else index.push(a, b, c);
+    else { if (used + 3 > index.length) index = longer(index, index.length * 2); index[used++] = a; index[used++] = b; index[used++] = c; }
   };
-  const deep = shut && refine ? 5 : 0; for (let t = 0; t < n; t++) cut(vert(t * 3), vert(t * 3 + 1), vert(t * 3 + 2), deep);
-  if (shut && tint >= 0) for (let v = 0; v < vs.length; v++) {
+  for (let t = 0; t < n; t++) { const a = vert(t * 3), b = vert(t * 3 + 1), c = vert(t * 3 + 2); if (many + 3 > cap) { cap *= 2; vp = longer(vp, cap * 3); vn = longer(vn, cap * 3); ve = longer(ve, cap * E); vs = longer(vs, cap); mate = longer(mate, cap); } cut(a, b, c, deep); }
+  if (shut && tint >= 0) for (let v = 0; v < many; v++) {
     const o = v * E + tint; if (Math.max(ve[o], ve[o + 1], ve[o + 2]) > 1) continue;
     const k = 1 - shade * Math.min(1, vs[v] * 1.25) * (lamp < 0 ? 1 : Math.max(0, 1 - ve[v * E + lamp] * 2)); ve[o] *= k; ve[o + 1] *= k; ve[o + 2] *= k;
   }
-  const made = new T.BufferGeometry(), count = vs.length; made.setAttribute('position', new T.BufferAttribute(new Float32Array(vp), 3)); made.setAttribute('normal', new T.BufferAttribute(new Float32Array(vn), 3));
-  for (const r of rest) { const a = new Float32Array(count * r.size), o = at(r.k); for (let v = 0; v < count; v++) for (let i = 0; i < r.size; i++) a[v * r.size + i] = ve[v * E + o + i]; made.setAttribute(r.k, new T.BufferAttribute(a, r.size)); }
-  made.setIndex(new T.BufferAttribute(count < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1)); made.computeBoundingSphere(); made.computeBoundingBox();
+  const made = new T.BufferGeometry(); made.setAttribute('position', new T.BufferAttribute(vp.slice(0, many * 3), 3)); made.setAttribute('normal', new T.BufferAttribute(vn.slice(0, many * 3), 3));
+  for (const r of rest) { const a = new Float32Array(many * r.size), o = at(r.k); for (let v = 0; v < many; v++) for (let i = 0; i < r.size; i++) a[v * r.size + i] = ve[v * E + o + i]; made.setAttribute(r.k, new T.BufferAttribute(a, r.size)); }
+  made.setIndex(new T.BufferAttribute(many < 65536 ? Uint16Array.from(index.subarray(0, used)) : index.slice(0, used), 1)); made.computeBoundingSphere(); made.computeBoundingBox();
   if (src !== g) src.dispose(); g.dispose(); return made;
 }
 
@@ -145,7 +154,7 @@ export function finishTexture(n = 256) {
     const i = x + y * n, v = at(base, x + (bendX[i] - .5) * 90, y + (bendY[i] - .5) * 90), vein = Math.max(0, 1 - Math.abs(v - .5) * 14) ** 1.6 + .45 * Math.max(0, 1 - Math.abs(at(base, x + 90, y + 40) - .47) * 22);
     px.set([byte(cloud[i] * 255), byte(Math.min(1, vein) * 255), byte(127.5 + (at(fine, x + 1, y) - at(fine, x - 1, y)) * 420), byte(127.5 + (at(fine, x, y + 1) - at(fine, x, y - 1)) * 420)], i * 4);
   }
-  const t = new T.DataTexture(px, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  const t = new T.DataTexture(px, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return shared = t;
 }
 
@@ -167,8 +176,8 @@ vec3 finTone(vec3 c,vec3 p){
   float blue=step(.999,c.b/top)*(1.-smoothstep(.2,.45,c.r/top)), red=step(.999,c.r/top)*(1.-smoothstep(.3,.6,low))*(1.-metal), pale=smoothstep(.45,.75,low)*(1.-metal);
   gem=mix(gem,gem*1.9+top*.05,vein*.55*(1.-pale));                                                 // 宝石里面的纹脉
   gem=mix(gem,vec3(.8,.52,.13),blue*finDust*smoothstep(.3,.65,cloud)*.85);                               // 琉璃里的金星
-  gem*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+uv.y*1.7+b.r*3.)),red*.75);                   // 玛瑙、赤珠的层纹
-  gem=mix(gem,c*(.77+.33*cloud)*(1.-vein*vec3(.27,.18,.12))*(1.+.07*cos(vec3(0.,2.1,4.2)+cloud*15.+b.r*4.)),pale); // 砗磲、白玉：淡纹，一点虹光
+  if(red>0.) gem*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+uv.y*1.7+b.r*3.)),red*.75);                   // 玛瑙、赤珠的层纹
+  if(pale>0.) gem=mix(gem,c*(.77+.33*cloud)*(1.-vein*vec3(.27,.18,.12))*(1.+.07*cos(vec3(0.,2.1,4.2)+cloud*15.+b.r*4.)),pale); // 砗磲、白玉：淡纹，一点虹光
   finRough=mix(.16+.2*b.r+.1*vein,.2+.24*b.r*a.r+.1*b.r,metal); finClear=1.-metal; finRim=mix(mix(c,vec3(top)*vec3(1.,.62,.24),blue*.6),c*vec3(1.05,.8,.82),pale); // 薄边透出的是另一色：青琉璃边金，砗磲、颇梨边红
   return mix(gem,c*(.84+.3*cloud-.1*vein*finGold),metal);
 }
@@ -223,12 +232,19 @@ export function reflections(renderer, { zenith = 0x4a78bd, sky = 0xb4d3e6, horiz
   box.add(shell); const gen = new T.PMREMGenerator(renderer), made = gen.fromScene(box, .015, .1, 100); gen.dispose(); shell.geometry.dispose(); shell.material.dispose(); return made;
 }
 
-export function createFinish({ renderer = null, lowPower = false, bevel = .035 } = {}) {
+// 建场景中间让出主线程：await fin.rest()，离上次让出不到 every 毫秒就不等。离开了（signal）就停下
+export function pacer(signal, every = 12) {
+  let last = performance.now();
+  return async () => { if (performance.now() - last > every) { await new Promise((r) => setTimeout(r)); last = performance.now(); } signal?.throwIfAborted(); };
+}
+
+export function createFinish({ renderer = null, lowPower = false, bevel = .035, signal } = {}) {
   return {
+    rest: pacer(signal),
     low: lowPower, texture: finishTexture(),
     // 太小的（最短边不到 13 厘米）和手机：照旧的直角盒子，只有六面
     box: (x0, y0, z0, x1, y1, z1, r = bevel) => chamferBox(x0, y0, z0, x1, y1, z1, lowPower || Math.min(x1 - x0, y1 - y0, z1 - z0) < .13 ? 0 : r),
-    polish: (g, o = {}) => polish(g, { ...o, ...(lowPower ? { refine: 0, voxels: 3e5 } : {}) }),
+    polish: (g, o = {}) => polish(g, { ...o, ...(lowPower ? { refine: 0, voxels: 1.5e5 } : {}) }),
     dress: (m, o = {}) => dress(m, { low: lowPower, ...o }),
     reflections: (o) => (renderer ? reflections(renderer, o) : null),
   };
