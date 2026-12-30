@@ -9,7 +9,7 @@ export default async function ({ app, ev, send, until, shot, sleep, args: [mode,
   if (mode === 'cost') {
     for (let i = 0; i < 300 && !(p().map === 'mountain' && room.where(me).x > 153); i++) await sleep(150); await ev('Object.assign(__js.scene.debug.cam,{yaw:-1.35,pitch:.4,dist:8})'); await sleep(350); await shot('trail');
     const go = async (map) => { const w = room.maps[p().map].world, q = p(); w.objects.test = { x: q.x, z: q.z, reach: 5, to: map }; q.last.go = 0; await ev(`__js.send({t:'go',map:'${map}'})`); await come(map); delete w.objects.test; };
-    await come('samye'); const wrap = () => ev(`(()=>{const r=__js.scene.renderer,g=r.getContext(),draw=r.render.bind(r),px=new Uint8Array(4);window.__ms=[];r.render=(s,c)=>{const t=performance.now();draw(s,c);if(!r.getRenderTarget()){g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);__ms.push(performance.now()-t);}};})()`);
+    await come('samye'); const wrap = () => ev(`(()=>{const r=__js.scene.renderer;if(r.__timed)return;r.__timed=true;const g=r.getContext(),draw=r.render.bind(r),px=new Uint8Array(4);window.__ms=[];r.render=(s,c)=>{const t=performance.now();draw(s,c);if(!r.getRenderTarget()){g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);__ms.push(performance.now()-t);}};})()`);
     for (const map of ['samye', 'jeta']) {
       if (map === 'jeta') await go('jeta');
       await wrap(); for (const [x, z, yaw] of COST[map]) { await put(x, z, yaw); await sleep(1500); console.log(map, x + ',' + z, await ev(`(()=>{__ms.length=0;return new Promise(r=>setTimeout(()=>{const a=__ms.sort((p,q)=>p-q);r('中位 '+a[a.length>>1].toFixed(2)+' ms，九成 '+a[Math.floor(a.length*.9)].toFixed(2)+' ms，'+a.length+' 格')},3000));})()`), await stats()); }
