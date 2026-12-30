@@ -57,14 +57,15 @@ export function materials(uniforms, lowPower = false) {
       float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02), nv=max(dot(N,V),0.), fr=pow(1.-nv,4.), metal=step(.9,sh), g=texture2D(grain,wpos.xz*.19+wpos.y*vec2(.31,.23)).r, jewel=smoothstep(.2,.45,sh);
       vec3 c0=mix(col,finTone(col,wpos),jewel);
       ${kind === 'rock' ? `{ float a=texture2D(grain,wpos.xz*.013+wpos.y*vec2(.021,.017)).r, b=texture2D(grain,wpos.xz*.06+wpos.y*vec2(.012,.02)).r, up=N.y, y=wpos.y+(b-.5)*7.+a*6., far=1.-smoothstep(90.,260.,distance(wpos,cameraPosition));
-        c0*=.5+.85*a*b*2.; c0=mix(c0,mix(${glsl(0x2f8f78)},${glsl(0x8fc9a4)},b)*(.55+.6*a),smoothstep(.42,.8,up+(b-.5)*.5)*.72);        // 石阶上是石绿
+        vec2 fl=vec2(texture2D(grain,vec2(wpos.x*.085+wpos.z*.03,wpos.y*.009)).r,texture2D(grain,vec2(wpos.z*.085-wpos.x*.03,wpos.y*.009+.4)).r)-.5; float side=1.-smoothstep(.45,.85,up); // 石壁上直下来的皴
+        N=normalize(N+vec3(fl.x,(b-.5)*.5,fl.y)*1.5*side); c0*=(.55+.85*a*b*2.)*(1.-side*.55*smoothstep(.05,-.28,fl.x+fl.y)); c0=mix(c0,mix(${glsl(0x2f8f78)},${glsl(0x8fc9a4)},b)*(.55+.6*a),smoothstep(.42,.8,up+(b-.5)*.5)*.72);        // 石阶上是石绿
         float f=abs(fract(y*.085)-.5), w=fwidth(y*.085); c0=mix(c0,${glsl(0xe0a436)}*(.7+.6*b),(1.-smoothstep(.016+w*.5,.03+w*1.5,f))*.75*smoothstep(.35,.6,b+a*.4)*far*(1.-smoothstep(.5,.8,up)));  // 石里一层层的金线
         } ` : ''} N=finTurn(N,jewel*(.06+.1*metal)); nv=max(dot(N,V),0.); fr=pow(1.-nv,4.); // 宝石的纹脉、金银的细磨（finish.js）
       vec3 R=reflect(-V,N), sky=heaven(R); float key=max(dot(N,LAMP)*.62+.38,0.), hot=pow(max(dot(R,LAMP),0.),mix(18.,46.,sh));
       key*=key*(1.55-.55*key); vec3 c=c0*(around(N)+${glsl(0xfff0d0)}*key*1.02)*(.84+.3*g);
-      vec3 lit=mix(sky,vec3(1.08,1.,.86)*dot(sky,vec3(.35,.45,.2)),.75); // 金映出来的天只留明暗，不然发绿
+      vec3 lit=mix(sky,vec3(1.08,1.,.86)*dot(sky,vec3(.35,.45,.2)),.94); // 金映出来的天只留明暗，不然发绿
       c=mix(c,c0*(lit*1.35+.42)+c0*hot*(2.2-2.6*finRough)+c*.24,metal*.8);
-      float gem=(1.-metal)*smoothstep(.2,.45,sh); c+=gem*(sky*(.1+.55*fr)*(1.25-1.4*finRough)+hot*.55+c0*(.1+.2*fr)+finRim*pow(1.-nv,2.6)*.34);
+      float gem=(1.-metal)*smoothstep(.2,.45,sh); c+=gem*(sky*(.1+.55*fr)*(1.25-1.4*finRough)+hot*.34+c0*(.1+.2*fr)+finRim*pow(1.-nv,2.6)*.34);
       c+=(1.-metal)*(1.-gem)*col*.08+col*lamp*1.5;
       ${kind === 'leaf' ? 'if(sh<.2){ float s=texture2D(grain,wpos.xz*.61+wpos.y*vec2(.47,.53)).r; c*=.72+.62*s; c+=col*(.1+.3*lit0)*(.4+s)+col*pow(max(dot(-V,LAMP),0.),3.)*.35; }' : ''}
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true });
@@ -91,7 +92,7 @@ export function materials(uniforms, lowPower = false) {
     void main(){ vec2 p=wpos.xz; if(${hole}) discard;
       float n1=texture2D(grain,p*.017).r, n2=texture2D(grain,p*.075+.4).r, n3=texture2D(grain,p*.41).r, k=0., glow=0., mirror=0.;
       float vd2=vd, near=${shore}; vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm+vec3(n2-.5,0.,n3-.5)*.14);
-      vec3 white=mix(${glsl(0x9db4c4)},${glsl(0xfff4e0)},smoothstep(.2,.8,n2*.6+n3*.4)), c=white;
+      vec3 white=mix(${glsl(0xb3c4cc)},${glsl(0xfff2dc)},smoothstep(.2,.8,n1*.45+n2*.4+n3*.15)), c=white;
       float ea=${E(roam)}, eb=${E(peak)}, ec=${E(stupa)}, ed=(n2-.5)*.16+(n3-.5)*.08;
       if(ea<1.25){ // 「地色猶如火洋真金，地處有如銀玻璃色」：金在流动，银、玻璃各在一处
         float t=clock*.004; vec2 q=p*.02+vec2(texture2D(grain,p*.012+t).r,texture2D(grain,p*.011-t+.5).r)*.55; float a=texture2D(grain,q+t*.6).r, b=texture2D(grain,q*2.7-t).r, vein=pow(1.-abs(a*2.-1.),4.)*.75+pow(1.-abs(b*2.-1.),7.)*.4;
@@ -120,7 +121,7 @@ export function materials(uniforms, lowPower = false) {
   const water = make('water', `${HEAD} void main(){ vec3 p=position,n=vec3(0.,1.,0.); ${PLACE} }`, `${HEAD}${AIR}${BODY}
     void main(){ vec2 e=wpos.xz*.05; float t=clock*.011; vec2 d=vec2(texture2D(grain,e+t).r-texture2D(grain,e+vec2(.03,0.)+t).r,texture2D(grain,e*1.6-t).r-texture2D(grain,e*1.6+vec2(0.,.03)-t).r);
       vec3 V=normalize(cameraPosition-wpos), N=normalize(vec3(d.x*1.5,1.,d.y*1.5)), R=reflect(-V,N); float fr=.2+.75*pow(1.-max(dot(N,V),0.),3.), s=texture2D(grain,wpos.xz*.31+d*3.).r;
-      vec3 c=mix(${glsl(0x0d4a6c)},${glsl(0x2f9c9c)},smoothstep(.25,.8,s)); c=mix(c,heaven(R),fr)+pow(max(0.,1.-abs(s-.52)*16.),2.)*.16; if(peek.w>.5){ vec4 me=body(wpos+N*vec3(.8,0.,.8),peek.xyz); c=mix(c,me.rgb,me.a*.6); }
+      vec3 c=mix(${glsl(0x0d4a6c)},${glsl(0x2f9c9c)},smoothstep(.25,.8,s)); c=mix(c,heaven(R),fr*.85)+pow(max(0.,1.-abs(s-.52)*16.),2.)*.05; if(peek.w>.5){ vec4 me=body(wpos+N*vec3(.8,0.,.8),peek.xyz); c=mix(c,me.rgb,me.a*.6); }
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`);
   const fall = make('fall', `varying vec2 u; ${HEAD} void main(){ vec3 p=position,n=normal; u=uv; ${PLACE} }`, `varying vec2 u; ${HEAD}${AIR}
     void main(){ float s=texture2D(grain,vec2(u.x*.5+wpos.x*.01,u.y*.22+clock*.09)).r*.6+texture2D(grain,vec2(u.x*1.4,u.y*.5+clock*.16)).r*.4, a=smoothstep(.0,.3,u.x)*(1.-smoothstep(.7,1.,u.x))*smoothstep(.0,.1,u.y);

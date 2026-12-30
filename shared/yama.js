@@ -38,7 +38,7 @@ export const TRUNK = 1.3;
 // 爱见池围着山峰；角峰立在池中
 export const PEAK = freeze({ x: -34, z: -12, r: 25, height: 52 });
 export const POOL = freeze({ x: -34, z: -12, r: 40 });
-export const HORN = freeze({ x: -10, z: 10, r: 4.6, height: 52 }); // 经：山高五百由旬，角峰也是五百由旬
+export const HORN = freeze({ x: -2, z: -16, r: 4.6, height: 52 }); // 经：山高五百由旬，角峰也是五百由旬
 // 迦那迦牟尼佛塔：里面走得进去，门朝南；壁上是五道生死的画面
 export const STUPA = freeze({ x: 24, z: -164, room: 6.1, wall: 0.9, door: 2.2, posts: 9, post: 0.5, height: 19.6 });
 export const POSTS = freeze(Array.from({ length: 14 }, (_, i) => { const a = Math.PI / 2 + (i + .5) / 14 * Math.PI * 2; return freeze([STUPA.x + Math.cos(a) * STUPA.posts, STUPA.z + Math.sin(a) * STUPA.posts]); }));
