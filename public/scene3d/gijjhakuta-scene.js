@@ -13,7 +13,7 @@ function ground(x,z){
 export const views={
   ascent:[-30.55,1.92,50.65,-17,7,38,60],
   cave:[-12,32.5,-21.2,0,34,-24,63],
-  summit:[-4,42.65,-44.55,-15,44,-49,59],
+  summit:[-6,42.65,-49,-18,44,-48,59],
   valley:[-12.3,42.65,-44.4,-132,4,26,39],
 };
 
@@ -72,6 +72,9 @@ export function buildScene({scene,lowPower=false}){
           float cloud=noise2(.4*q+vec2(f,t)*.18)+.25*t;
           float leaf=mix(.57,1.13,smoothstep(.36,.69,cloud));
           diffuseColor.rgb*=mix(leaf,1.,smoothstep(29.,41.,rockPos.y));
+          float seam=abs(sin(dot(q,vec2(1.4,.91))+noise2(q*.85)*3.2+t*.33));
+          float moss=smoothstep(.54,.83,noise2(q*.42)+grain*.2)*smoothstep(.32,.86,abs(normalize(cross(dFdx(rockPos),dFdy(rockPos))).x));
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.47,.72,.38),moss)*(1.-.52*(1.-smoothstep(.0,.055,seam))*smoothstep(.28,.69,f));
           diffuseColor.rgb*=.71+.29*f+.19*t+.18*grain-.15*(1.-smoothstep(.0,.11,v));
           diffuseColor.rgb+=vec3(.045,.029,.018)*smoothstep(.76,1.,grain);
           `);
@@ -181,7 +184,7 @@ export function buildScene({scene,lowPower=false}){
   for(let j=0;j<(lowPower?460:710);j++){
     const i=Math.floor(rand()*10),s=rand()>.5?1:-1,t=rand(),[x,z]=at(i,t,s*range(1.21,1.75));
     const r=min(.71,(station(x,z).d-2.35)*.63);
-    if(r>.17)rock(x,mix(path[i][2],path[i+1][2],t)-.59,z,r,range(.54,1.22),r,pick(),0);
+    if(r>.23&&rand()<.64)rock(x,mix(path[i][2],path[i+1][2],t)-range(.38,.72),z,r,range(.29,.81),r*.84,pick(),1,range(-.56,.56));
   }
   // 南崖石室。上方岩片跨过整幅步道，谷侧留采光缝。
   seed=73071;
@@ -197,9 +200,15 @@ export function buildScene({scene,lowPower=false}){
     rock(j*2-16,37.6,-42.4,2.1,range(2.4,3.2),1.58,pick());
   }
   rock(-19,38,-50,3.2,5.4,4.1,0xae7f57);
-  rock(-20,44,-49,3.5,1.64,3.5,0xba8758);
-  rock(-17.1,46,-48,5.5,1.15,2.68,0xcc9569,1,-.32);
-  rock(-21,47,-50,2.98,1.83,3.1,0xc18e5b);
+  // 颈脊连续收窄，岩层向南伸出并在端部回钩。
+  const crest=[[-50,41,3.4,3.2],[-49.6,43,2.75,2.68],[-49.8,45,1.96,1.73],[-49,46.4,2.2,2.24],[-47.5,47.5,2.48,2.13],[-45.8,47.55,1.78,1.38],[-44,47.16,1.1,.8],[-43.1,46.6,.63,.64],[-43.04,45.78,.1,.16]];
+  const rim=(k,j)=>{
+    const [z,y,w,h]=crest[k],a=TAU*j/14,tilt=k<3?0:k<5?.74:k<7?1.5:2.48;
+    return [-19+w*cos(a),y+h*sin(a)*sin(tilt),z-h*sin(a)*cos(tilt),.86+.36*sin(a)-.22*cos(a)];
+  };
+  for(let k=0;k<crest.length-1;k++)for(let j=0;j<14;j++)
+    quad(rim(k,j),rim(k+1,j),rim(k+1,j+1),rim(k,j+1),k<5?0xad7654:0xca9668);
+  rock(-19.8,44,-51,2.16,2.84,1.39,0x976a50);
   rock(4,41,-55.8,4.5,.89,1.36,0xb69578);
   // 峰脊西端天然讲石，低枝与崖边草丛在行走面外。
   rock(-16.95,41.11,-49,1.56,.63,2.15,0xd0ac7e);
@@ -216,6 +225,7 @@ export function buildScene({scene,lowPower=false}){
       quad(pt(p,r,j),pt(p,r,j+1),pt(q,t,j+1),pt(q,t,j),0x533827,.9-.45*sin(j*TAU/6));
     }
   }
+  const sprays=[];
   function tree(x,z,h){
     const y=z<-54&&abs(x)<18?40.4:ground(x,z)-.27,base=[x,y,z],fork=[x+h*.065,y+h*.5,z];
     branch(base,fork,h*.062,h*.035);
@@ -225,10 +235,9 @@ export function buildScene({scene,lowPower=false}){
       const mid=[x+.68*dx,y+.66*h,z+.68*dz],tip=[x+dx,y+range(.78,1.07)*h,z+dz];
       branch(fork,mid,h*.034,.018*h);branch(mid,tip,.018*h,.006*h);
       const c=flower?0xe7a727:[0x657239,0x7e8f3b,0x84963e,0x647634,0x989847][j];
-      rock(...tip,.34*h,.15*h,.31*h,c,0);
-      for(let k=0;k<(lowPower?13:29);k++){
-        const a=rand()*TAU,r=range(.12,.35)*h,X=tip[0]+r*cos(a),Y=tip[1]+range(-.12,.11)*h,Z=tip[2]+r*sin(a),w=range(.032,.079)*h;
-        tri([X-w,Y,Z-w*.51],[X+w,Y-w*.36,Z+w*.51],[X+w*.22,Y+w,Z-w],c,range(.69,1.6));
+      for(let k=0;k<(lowPower?5:9);k++){
+        const b=k*2.4, r=h*range(.07,.24);
+        sprays.push([tip[0]+r*cos(b),tip[1]+h*range(-.1,.09),tip[2]+r*sin(b),b,h*range(.18,.29),c]);
       }
     }
   }
@@ -262,8 +271,28 @@ export function buildScene({scene,lowPower=false}){
     if(abs(x+136)>39||abs(z-28)>23)rock(x,-.91,z,range(1,3),range(1,4),2,0x526531,0);
   }
   batch('grove');
+  // 每张叶簇有透空的分枝和明暗不同的叶片，共用一个程序生成的裁切图。
+  const pixels=new Uint8Array(128*128*4);
+  for(let j=0;j<270;j++){
+    const a=rand()*TAU,r=Math.sqrt(rand()),x=64+52*r*cos(a),y=64+52*r*sin(a);
+    const l=range(4,11),v=range(135,255);
+    for(let i=-11;i<=11;i++)for(let k=-11;k<=11;k++){
+      if(((cos(a)*i+sin(a)*k)/l)**2+((cos(a)*k-sin(a)*i)/3.8)**2>1)continue;
+      const q=4*(Math.floor(x+i)+128*Math.floor(y+k));pixels.set([v,v,v,255],q);
+    }
+  }
+  const tex=new T.DataTexture(pixels,128,128);tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;
+  tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
+  const uv=[];
+  for(const [x,y,z,a,w,c] of sprays){
+    const pt=(u,v)=>[x+w*(u*cos(a)-.56*v*sin(a)),y+w*.63*v,z+w*(u*sin(a)+.56*v*cos(a)),v>0?1.65:.7];
+    quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),c);uv.push(0,0,1,0,1,1,1,1,0,1,0,0);
+  }
+  batch('leaves');
+  const leaves=root.children.at(-1);leaves.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  leaves.material.map=tex;leaves.material.alphaTest=.44;
   bake(root,sun,lowPower);
-  return {root,update(){},dispose(){root.removeFromParent();scene.fog=oldFog;root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}};
+  return {root,update(){},dispose(){tex.dispose();root.removeFromParent();scene.fog=oldFog;root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}};
 }
 
 // 静态日照。沿太阳方向把三角形投到水平面，记录最高遮挡，写回顶点色。
@@ -294,7 +323,7 @@ function bake(root,sun,low){
       if(x<1||z<1||x>=size-1||z>=size-1)continue;
       let n=0;
       for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++)if(depth[(z+j)*size+x+k]>y+.25+.8/scale)n++;
-      c[i]*=1-n*.059;c[i+1]*=1-n*.048;c[i+2]*=1-n*.028;
+      c[i]*=1-n*.085;c[i+1]*=1-n*.072;c[i+2]*=1-n*.044;
     }
   }
 }
