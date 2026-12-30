@@ -9,14 +9,14 @@ const SIDE = SPUR.half + .2; // 只有这么宽的地面照坡往下；路外面
 export function trailGeometry() {
   let seed = 737; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, span = (a, b) => a + (b - a) * rnd(), pos = [], col = [], c = new T.Color(), v = new T.Vector3();
   const tone = (hex) => c.setHex(hex).multiplyScalar(span(.86, 1.08)), tri = (...p) => { for (const q of p) { pos.push(...q); col.push(c.r, c.g, c.b); } };
-  const slab = (x0, x1, z0, z1, y) => { // 上面平、四边略收，厚 34 厘米
-    tone(STONES[Math.floor(rnd() * 4)]); const g = .018, p = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]], a = p.map(([x, z], i) => [x + (i < 2 ? g : -g), y, z + (i === 0 || i === 3 ? g : -g)]), b = p.map(([x, z]) => [x, y - .34, z]);
+  const slab = (x0, x1, z0, z1, lift) => { // 前后平、左右照坡略斜，四边略收，厚 34 厘米
+    tone(STONES[Math.floor(rnd() * 4)]); const g = .018, top = (z) => Math.max(elevation(x0 + .02, z), elevation(x0 + .3, z)) + lift, p = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]], a = p.map(([x, z], i) => [x + (i < 2 ? g : -g), top(z), z + (i === 0 || i === 3 ? g : -g)]), b = p.map(([x, z]) => [x, top(z) - .34, z]);
     tri(a[0], a[1], a[2], a[0], a[2], a[3]); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; tri(a[i], b[i], b[j], a[i], b[j], a[j]); }
   };
   const rock = new T.IcosahedronGeometry(1, 1), rp = rock.attributes.position;
   for (let x = SPUR.x0 - .06, k = 0; x < SPUR.x1 + .1; k++) {
-    const y = elevation(x + .3, SPUR.z), steep = (elevation(x, SPUR.z) - elevation(x + .5, SPUR.z)) / .5, deep = steep > .12 ? Math.min(.6, Math.max(.26, .16 / steep)) : .7, n = k % 2 ? 3 : 2; // 平的地方大块铺，陡了一级一级
-    for (let i = 0; i < n; i++) slab(x, x + deep, SPUR.z - SPUR.half + i / n * SPUR.half * 2, SPUR.z - SPUR.half + (i + 1) / n * SPUR.half * 2, (steep > .12 ? elevation(x + deep / 2, SPUR.z) : y) + .02 + span(-.008, .008));
+    const steep = (elevation(x, SPUR.z) - elevation(x + .5, SPUR.z)) / .5, deep = steep > .12 ? Math.min(.6, Math.max(.26, .16 / steep)) : .7, n = k % 2 ? 3 : 2; // 平的地方大块铺，陡了一级一级
+    for (let i = 0; i < n; i++) slab(x, x + deep, SPUR.z - SPUR.half + i / n * SPUR.half * 2, SPUR.z - SPUR.half + (i + 1) / n * SPUR.half * 2, .02 + span(-.008, .008));
     if (steep > .08) for (const s of [-1, 1]) if (rnd() < .6) { const r = span(.16, .38), px = x + span(0, deep), pz = SPUR.z + s * (SPUR.half + r * 1.3 + span(.05, .5)), a = rnd() * 6; tone(ROCK[Math.floor(rnd() * 3)]); for (let i = 0; i < rp.count; i++) { v.fromBufferAttribute(rp, i).multiply({ x: r * 1.3, y: r * .8, z: r }).applyAxisAngle(new T.Vector3(0, 1, 0), a); pos.push(v.x + px, v.y + elevation(px, SPUR.z + s * SIDE * .99) + r * .1, v.z + pz); col.push(c.r, c.g, c.b); } }
     x += deep;
   }
