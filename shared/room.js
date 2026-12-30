@@ -497,7 +497,7 @@ export class Room {
   // 礼拜中（三拜 18 秒，#246）：没带 interrupt 的移动照旧拒绝（no:worship，例如走到一半的路线还在送），礼拜继续；
   // 带了 interrupt（访客按方向键、点地面、Esc = 走到原地）就照一般的移动检查，通过了才结束礼拜（发 ev:move，看得到起拜的人都收到）；
   // 被拒绝（blocked、rate）就什么都不改，礼拜照样继续。
-  move(id, x, z, interrupt = false) {
+  move(id, x, z, interrupt = false, visit = undefined) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
     const t = this.now(), cur = posAt(p, t);
@@ -505,15 +505,21 @@ export class Room {
     if (interrupt !== true && this.worshipLeft(p, t) > 0) return no('worship');
     p.moves = p.moves.filter((m) => t - m < 1000);
     if (p.moves.length >= MOVE_PER_SEC) return no('rate', 1000 - (t - p.moves[0]));
+    // 直达只认当前地图预设的七个站点，客户端不提供坐标。沿用 move 的限流、起身和事件。
+    if (visit !== undefined) {
+      const stop = this.mapOf(p).world.stops?.find(s => s.key === visit);
+      if (!stop) return no('blocked');
+      x = stop.x; z = stop.z;
+    }
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
     const to = { x: r2(x), z: r2(z) };
-    if (!clearPath(cur, to, this.mapOf(p).world)) return no('blocked');
+    if (visit === undefined && !clearPath(cur, to, this.mapOf(p).world)) return no('blocked');
     p.moves.push(t);
-    p.x = cur.x; p.z = cur.z; p.dx = to.x; p.dz = to.z; p.mt = t;
+    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t;
     p.act = null; // 一走动，进行中的动作就结束了
     const events = [];
     if (p.sitting) { p.sitting = false; this.unsit(p); events.push(this.stateEv(p)); }
-    events.push(this.moveEv(p));
+    events.push(visit ? { ...this.moveEv(p), visit } : this.moveEv(p));
     return { events, reply: [] };
   }
 

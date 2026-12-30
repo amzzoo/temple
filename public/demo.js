@@ -2,6 +2,7 @@
 // 静山寺 · 演示模式：在浏览器里运行和服务器同一份 Room 规则，再加几位模拟访客。
 // 只在网址带 ?demo，或页面被嵌入预览（例如 Claude 里的预览）时使用。界面上会一直显示"演示"横幅。
 // 模拟访客也守同样的规则：要走到香炉、钟楼、灯台旁边才能做，走路也一段一段发 move。
+import { buildMountain } from './shared/land.js';
 import { Room, findPath, approachPoint, approachPerson, walkable } from './shared/room.js';
 import { WALK_SPEED, WORLD } from './shared/rules.js';
 
@@ -15,10 +16,12 @@ function randomSpot() {
 }
 
 export function startDemo(onMessage,{solo=false}={}) {
-  const room = new Room();
+  const room = new Room({maps:{nalanda:WORLD, mountain:buildMountain()}});
   let stopped=false;
   const emit = (m) => setTimeout(() => {if(!stopped)onMessage(m);}, 40);
-  const send = (list) => list.forEach(emit);
+  const send = (list) => list.forEach(m => {
+    if (room.people.get(me)?.map !== 'mountain' || m.by === me || m.id === me) emit(m);
+  });
   const bots = new Map(); // id -> token
   const walking = new Map(); // id -> timer
   let me = null;
@@ -66,6 +69,7 @@ export function startDemo(onMessage,{solo=false}={}) {
   room.roomLast = {};
 
   const timer=setInterval(() => {
+    if (room.people.get(me)?.map === 'mountain') return;
     const R = Math.random, now = Date.now();
     send(room.tick().events);
     if(solo)return;
@@ -99,8 +103,12 @@ export function startDemo(onMessage,{solo=false}={}) {
         if (r.error) return emit({ t: 'bye', reason: r.error });
         me = r.person.id;
         emit(room.snapshot(me)); send(r.events);
+      } else if (m.t === 'go' && me) {
+        const r = room.go(me,m.map);
+        r.reply.forEach(emit);
+        if (r.from) emit(room.snapshot(me));
       } else if (m.t === 'move' && me) {
-        const r = room.move(me, m.x, m.z, m.interruptWorship === true); // 礼拜中带旗标才中断（#246），和服务器一样
+        const r = room.move(me, m.x, m.z, m.interruptWorship === true, m.visit); // 礼拜中带旗标才中断（#246），和服务器一样
         r.reply.forEach(emit); send(r.events);
       } else if (m.t === 'do' && me) {
         const r = room.act(me, m.a, m);

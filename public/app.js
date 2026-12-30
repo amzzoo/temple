@@ -1,3 +1,7 @@
+import { createMountain } from './scene3d/mountain.js';
+import { bindScripture, titles } from './scene3d/sutra.js';
+import { STOPS } from './shared/land.js';
+import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
 //           ② 连不上时不画别人、不显示人数。③ 所有"成功"提示都等服务器确认后才出现。
@@ -191,7 +195,19 @@ function rebuildScene() {
   if (!scene3d) return null;
   const t0 = performance.now(), fx = { ...scene.FX }, renderer = scene3d.renderer;
   scene3d.dispose();
-  scene3d = createScene3D($('#scene'), { ...sceneOpts, renderer });
+  scene3d = (S.map==='mountain'?createMountain:createScene3D)($('#scene'), { ...sceneOpts, renderer, showNPC:()=>showNPC, onPick });
+  if(scene3d.viewer) {
+    openSutra=bindScripture(scene3d.viewer, isChinese, onSutra, ()=>$('#places').focus());
+    const mounted=scene3d;
+    sceneOpts.onLoad({done:0,total:1,paused:false,failed:0,pausable:false});
+    mounted.ready.then(()=>{
+      if(scene3d===mounted)sceneOpts.onLoad({done:1,total:1,paused:false,failed:0,pausable:false});
+    }).catch(e=>{console.error(e);toast(trailText('load_error'));});
+  }else{
+    openSutra=null;
+    $('#sutra').hidden=true;
+    document.body.classList.remove('vision');
+  }
   scene = scene3d; Object.assign(scene.FX, fx); $('#scene').style.cursor = 'default'; // 换了地图：滑鼠下一次动时再照新画面算手指
   effectsPanel?.dispose(); effectsPanel = scene.effects ? mountEffectsPanel($('#effectsPanel'), scene.effects, (key) => t(key)) : null;
   return Math.round(performance.now() - t0);
@@ -358,7 +374,7 @@ const holdingBrick = () => (S.people.get(S.me)?.b | 0) > 0;
 // 传送（amzzoo/temple#414）：点入口的石碑 → 走到旁边 → 送 go{map}。真的换过去要等服务器回新地图的快照（诚实原则 3）；拒绝照 no{a:'go'} 的原因说
 function goTap(key) {
   if (!canAct()) return toast(t('offline_act'));
-  const to = WORLD.objects[key].to, place = t('map_' + to);
+  const to = WORLD.objects[key].to, place = mapName(to);
   walker.toObject(key, () => { if (canAct()) { send({ t: 'go', map: to }); toast(t('go_going', { place })); } }, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
 }
 function brickTap(key) {
@@ -433,7 +449,7 @@ function endMed(full, fromServer) {
 $('#sitStop').addEventListener('click', () => endMed(false));
 
 addEventListener('keydown', (e) => {
-  if (e.code !== 'Escape') return;
+  if (scene.viewer?.active || e.code !== 'Escape') return;
   const overlays = document.querySelectorAll('.ov.on');
   // 没有打开的面板、名牌、语言选单：Esc 中断礼拜 = 走到原地（#246）。本地不先停，等服务器的 ev:move 才结束
   if (!overlays.length && !Sel.p && !$('#langMenu').classList.contains('on') && !e.repeat && canAct() && isWorshiping(S.people.get(S.me))) walker.stop(true);
@@ -518,7 +534,7 @@ $('#popBow').addEventListener('click', () => { const p = Sel.p; hidePop(); if (p
 addEventListener('keydown', (e) => {
   // 只有焦点在页面本身或画布上时才用 Tab 选人；焦点在按钮、输入框、菜单里时 Tab 照常移动焦点
   const onScene = e.target === document.body || e.target === document.documentElement || e.target.id === 'scene';
-  if (!scene.FX.entered || document.querySelector('.ov.on') || !onScene) return;
+  if (scene.viewer?.active || !scene.FX.entered || document.querySelector('.ov.on') || !onScene) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   // 长按、输入法组合中的按键不触发鞠躬、命令框和动作（Tab 长按照常一个个往下选）
   if (e.code !== 'Tab' && !singlePress(e)) { if (e.code === 'Enter' || actionForKey(Cmd.keys, e.key)) e.preventDefault(); return; }
@@ -532,7 +548,7 @@ addEventListener('keydown', (e) => {
 // 按着就往镜头的前后左右走；转镜头、快走到头时重新瞄准；放开就停。每次只是一个普通的 move（到这个方向上走得到的最远点），
 // 服务器照规则检查、确认了才动（诚实原则：画面只画服务器确认过的位置）。每秒最多约 3.5 次，服务器允许 4 次。
 const Steer = { held: new Set(), dir: null, last: 0, stopping: false, retryAt: 0 };
-const steerOn = (e) => (e.target === document.body || e.target === document.documentElement || e.target.id === 'scene') && scene.FX.entered && !document.querySelector('.ov.on') && !e.ctrlKey && !e.metaKey && !e.altKey;
+const steerOn = (e) => !scene.viewer?.active && (e.target === document.body || e.target === document.documentElement || e.target.id === 'scene') && scene.FX.entered && !document.querySelector('.ov.on') && !e.ctrlKey && !e.metaKey && !e.altKey;
 // 还在走吗：服务器确认过的目的地（dx, dz）离此刻的位置还有一段
 const moving = (me) => { const c = here(me); return Math.hypot(me.dx - c.x, me.dz - c.z) > 0.05; };
 // 停下：送 move 到原地。服务器确认前一直算"要停"（Steer.stopping），被限流拒绝就照 wait 再送（#70 评审）；
@@ -574,7 +590,7 @@ function steer(force) {
 }
 setInterval(() => { if (Steer.held.size || Steer.dir || Steer.stopping) steer(false); }, 150);
 addEventListener('keydown', (e) => {
-  if (!STEER_KEYS[e.code] || !steerOn(e)) return;
+  if (scene.viewer?.active || !STEER_KEYS[e.code] || !steerOn(e)) return;
   e.preventDefault();
   if (clickOnly()) { if (!e.repeat) tellClickOnly(); return; }
   if (!e.repeat && !Steer.held.has(e.code)) { Steer.held.add(e.code); steer(true); } // 自动重复的不算：开始礼拜时清掉了按着的键，要重新按下才中断（#246）
@@ -662,7 +678,169 @@ setInterval(() => {
   }
 }, 500);
 
+// 山水游线。等服务器确认换图后再进经景，漫游时保持在原地。
+const trailWords={
+  zh:{actors: '显示寺中人物（NPC）', daily: ['洒扫庭院', '研读经义', '坐禅', '灌溉菜畦', '说法', '听法', '晨间持钵', '右绕佛塔', '右手拨转经筒', '绕白塔', '经行'],tour: '游览', walk: '步行', visit: '直达', mountains: '山中', hills: '林间与丘陵', lakes: '湖泊与草原', home: '静山寺', pines: '松风禅院', summit: '云顶塔院', grove: '祇园讲席', stupa: '桑奇大塔', shore: '湖畔草甸', tibet: '湖山藏寺', loading: '正在载入山水…', load_error: '场景加载失败，请刷新重试',},
+  'zh-Hant':{actors: '顯示寺中人物（NPC）', daily: ['灑掃庭院', '研讀經義', '坐禪', '灌溉菜畦', '說法', '聽法', '晨間持缽', '右繞佛塔', '右手撥轉經筒', '繞白塔', '經行'],tour: '遊覽', walk: '步行', visit: '直達', mountains: '山中', hills: '林間與丘陵', lakes: '湖泊與草原', home: '靜山寺', pines: '松風禪院', summit: '雲頂塔院', grove: '祇園講席', stupa: '桑奇大塔', shore: '湖畔草甸', tibet: '湖山藏寺', loading: '正在載入山水…', load_error: '場景載入失敗，請重新整理',},
+  en:{actors: 'Show residents (NPCs)', daily: ['Sweeping', 'Studying a sutra', 'Meditating', 'Irrigating vegetables', 'Teaching', 'Listening', 'Morning alms round', 'Circling the stupa clockwise', 'Turning prayer wheels', 'Circling a chorten', 'Walking meditation'],tour: 'Explore', walk: 'Walk', visit: 'Go', mountains: 'Mountain trail', hills: 'Grove & hills', lakes: 'Lake & meadows', home: 'Jingshan', pines: 'Pine monastery', summit: 'Summit pagoda', grove: 'Jetavana grove', stupa: 'Sanchi stupa', shore: 'Lakeside meadow', tibet: 'Tibetan temple', loading: 'Loading the valley…', load_error: 'Could not load the landscape. Please reload.',},
+  th:{actors: 'แสดงตัวละคร (NPC)', daily: ['กวาดลาน', 'ศึกษาพระสูตร', 'นั่งสมาธิ', 'รดน้ำผัก', 'แสดงธรรม', 'ฟังธรรม', 'บิณฑบาต', 'เวียนขวารอบสถูป', 'หมุนกงล้อสวดมนต์', 'เวียนรอบเจดีย์', 'เดินจงกรม'],tour: 'เยี่ยมชม', walk: 'เดิน', visit: 'ไปทันที', mountains: 'เส้นทางภูเขา', hills: 'ป่าและเนินเขา', lakes: 'ทะเลสาบและทุ่งหญ้า', home: 'วัดจิ้งซาน', pines: 'วัดป่าสน', summit: 'เจดีย์ยอดเขา', grove: 'เชตวัน', stupa: 'สถูปสาญจี', shore: 'ทุ่งหญ้าริมทะเลสาบ', tibet: 'วัดทิเบต', loading: 'กำลังโหลด…', load_error: 'โหลดไม่สำเร็จ โปรดลองใหม่',},
+  vi:{actors: 'Hiện nhân vật (NPC)', daily: ['Quét sân', 'Đọc kinh', 'Tọa thiền', 'Tưới rau', 'Thuyết pháp', 'Nghe pháp', 'Khất thực', 'Nhiễu tháp theo chiều kim đồng hồ', 'Xoay kinh luân', 'Nhiễu tháp trắng', 'Kinh hành'],tour: 'Khám phá', walk: 'Đi bộ', visit: 'Đến ngay', mountains: 'Đường núi', hills: 'Rừng và đồi', lakes: 'Hồ và đồng cỏ', home: 'Chùa Tĩnh Sơn', pines: 'Thiền viện Tùng Phong', summit: 'Tháp trên đỉnh', grove: 'Vườn Kỳ Viên', stupa: 'Tháp Sanchi', shore: 'Đồng cỏ ven hồ', tibet: 'Chùa Tây Tạng', loading: 'Đang tải…', load_error: 'Không tải được cảnh. Hãy tải lại trang.',},
+  ja:{actors: '境内の人物を表示（NPC）', daily: ['庭掃除', '読経', '坐禅', '畑の水やり', '説法', '聴聞', '朝の托鉢', '右回りに塔を巡る', 'マニ車を回す', '白塔を巡る', '経行'],tour: '散策', walk: '歩く', visit: '直行', mountains: '山道', hills: '林と丘', lakes: '湖と草原', home: '静山寺', pines: '松風禅院', summit: '山頂の塔', grove: '祇園精舎', stupa: 'サーンチーの大塔', shore: '湖畔の草原', tibet: 'チベット寺院', loading: '風景を読み込み中…', load_error: '読み込めません。再読み込みしてください',},
+  ko:{actors: '사찰 인물 표시 (NPC)', daily: ['마당 쓸기', '경전 공부', '좌선', '밭에 물 주기', '설법', '법문 듣기', '아침 탁발', '오른쪽으로 탑돌이', '마니차 돌리기', '백탑 돌기', '경행'],tour: '둘러보기', walk: '걷기', visit: '바로 가기', mountains: '산길', hills: '숲과 언덕', lakes: '호수와 초원', home: '정산사', pines: '송풍선원', summit: '산정 탑원', grove: '기원정사', stupa: '산치 대탑', shore: '호숫가 초원', tibet: '티베트 사원', loading: '풍경을 불러오는 중…', load_error: '로딩에 실패했습니다. 새로고침해 주세요.',},
+};
+const trailText=k=>(trailWords[LANG]||trailWords.en)[k];
+const isChinese=()=>LANG.startsWith('zh');
+const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'):t('map_'+key);
+let showNPC=store.get('js_npc',true), openSutra=null;
+let directTrail=qp.has('land')||titles.includes(qp.get('realm'));
+let firstRealm=titles.indexOf(qp.get('realm'));
+const tour=$('#tour');
+function updateTrail(watch){
+  $('#route').hidden=!!watch || RENDER_TEST || S.map==='bamboo';
+  toggleTour(false);renderTour();
+  if (watch || RENDER_TEST) return;
+  if(S.map==='mountain'){
+    directTrail=false;
+    if(firstRealm>=0){openSutra?.(firstRealm);firstRealm=-1;}
+  }else if(directTrail&&S.map==='nalanda'){
+    directTrail=false;goTap('toMountain');
+  }
+}
+function onSutra(){
+  hidePop();toggleTour(false);
+  if(walker.busy())walker.stop();
+  scene.follow(false);
+}
+function onPick(h) {
+  if (!h) { cancelChase(); return hidePop(); }
+  if (h.kind === 'npc') {
+    hidePop();
+    const index=['sweep','study','sitZen','water','teach','listen','alms','circle','wheel','kora','pace'].indexOf(h.role);
+    return toast('NPC · '+trailText('daily')[index]);
+  }
+  if (h.kind === 'person') {
+    if (h.p.id === S.me) { hidePop(); return toast(t('my_cushion')); }
+    select(h.p, false);
+  } else { hidePop(); Act[h.kind](); }
+}
+function toggleTour(open) {
+  tour.hidden=!open;
+  $('#places').setAttribute('aria-expanded', String(open));
+}
+function updatePlace() {
+  if(S.map!=='mountain'){$('#where').textContent=mapName('mountain');return;}
+  const p=S.people.get(S.me), hereNow=p ? here(p) : STOPS[0];
+  const distance=s=>Math.hypot(hereNow.x-s.x,hereNow.z-s.z);
+  const stop=STOPS.reduce((a,b)=>distance(a)<distance(b)?a:b);
+  $('#where').textContent=trailText(stop.key);
+}
+// Notes are opened on demand, so the two travel actions remain available.
+const trailNotes={
+  home:['山门内有洒扫者，殿前备有坐具。清规所记是汉地寺职，院落与钟塔的位置按游线安排。','《敕修百丈清规》卷四','https://zh.wikisource.org/wiki/敕修百丈清规/第四卷'],
+  pines:['菜畦边可见僧人提桶灌溉。园主条记栽种和灌溉，水沟、菜种和轮值时辰为示意。','《敕修百丈清规》卷四 · 园主','https://zh.wikisource.org/wiki/敕修百丈清规/第四卷'],
+  summit:['七层塔东侧有僧人安坐。坐禅仪写在闲静处敷坐物、正身端坐。山形取意终南山。','《敕修百丈清规》卷五 · 坐禅仪','https://zh.wikisource.org/wiki/敕修百丈清规/第五卷'],
+  grove:['从讲席往北，房前有经行道，井屋在北面两舍之间。分房人条记井屋、经行处与树下，房舍位置和井架形制为示意。','《摩诃僧祇律》卷三十四','https://zh.wikisource.org/wiki/摩訶僧祇律/卷第_34'],
+  stupa:['石门的三道横梁参考桑奇大塔东门。看绕塔者行进时，塔始终在右侧。门朝向和浮雕按场地简化。','桑奇东门正面照片','https://commons.wikimedia.org/wiki/File:Sanchi,stupa_1,torana_east,_front.JPG'],
+  shore:['从草甸向湖山望去。桑顶寺位于羊卓雍措湖畔山坡，南面旧湖床成为草原。岸线距离、草石为游览设计。','山南市旅游发展局 · 桑顶寺','https://lyfzj.shannan.gov.cn/zjsn/jdjs/201112/t20111208_36611.html'],
+  tibet:['红白殿与湖坡取意桑丁寺。西侧廊下，人物右手拨转经筒，行进方向参考另一处寺院的实景。','西藏文旅 · 类乌齐寺经廊','https://wlt.xizang.gov.cn/xwzx_69/wlyw/dsdt/201912/t20191219_126595.html'],
+};
+function renderTour() {
+  tour.replaceChildren();
+  if(S.map!=='mountain')return updatePlace();
+  function action(label,fn) {
+    const button=document.createElement('button');
+    button.className='through';button.textContent=label;
+    button.onclick=()=>{toggleTour(false);fn();};
+    tour.append(button);
+  }
+  action(isChinese()?'返回那烂陀寺':'Return to Nalanda',()=>goTap('toNalanda'));
+  const toggle=document.createElement('label');
+  const check=document.createElement('input');
+  check.type='checkbox'; check.checked=showNPC;
+  check.onchange=()=>{showNPC=check.checked;store.set('js_npc',showNPC);};
+  toggle.append(check, trailText('actors'));
+  const portal=document.createElement('div');
+  portal.className='portal';
+  for (const [i,zh,en] of [[0,'欲界六天','Desire'],[6,'色界诸天','Form'],[30,'善法堂','Assembly hall'],[28,'三阶入海','Three stairs'],[23,'海底龙宫','Dragon palace'],[29,'阿修罗宫','Asura palace'],[24,'七宝池','Lotus pools'],[25,'见宝塔','Jeweled stupa']]) {
+    const btn=document.createElement('button');
+    btn.textContent=isChinese()?zh:en;
+    btn.onclick=()=>{ if (scene.viewer) openSutra(i); };
+    portal.append(btn);
+  }
+  const head=document.createElement('h3');
+  head.textContent=isChinese()?'经中境 · 步行与观览':'Sutra gallery · explore';
+  tour.append(head,portal,toggle);
+  action(isChinese()?'全程步行 · 从山巅到藏寺':'Walk the trail · summit to lake',()=>{
+    if(!canAct())return;
+    const route=[STOPS[2]];
+    for(const i of [1,0,3,4,5,6]){
+      const path=trailPath(route.at(-1),STOPS[i]);
+      if(!path)return toast(t('blocked'));
+      route.push(...path);
+    }
+    scene.follow(true);
+    walker.route(route,()=>scene.visit('tibet'),()=>{scene.follow(false);toast(t('blocked'));},'trail');
+  });
+  for (const [label, stops] of [['mountains',STOPS.slice(0,3)],['hills',STOPS.slice(3,5)],['lakes',STOPS.slice(5)]]) {
+    const title=document.createElement('h3');
+    title.textContent=trailText(label);
+    tour.append(title);
+    for (const stop of stops) {
+      const row=document.createElement('div');
+      row.className='stop';
+      const name=document.createElement('span');
+      name.textContent=trailText(stop.key);
+      row.append(name);
+      for (const mode of ['walk','visit']) {
+        const button=document.createElement('button');
+        button.textContent=trailText(mode);
+        button.setAttribute('aria-label',trailText(mode)+' · '+trailText(stop.key));
+        button.onclick=()=>{
+          toggleTour(false);
+          if (!canAct()) return toast(t('offline_act'));
+          hidePop(); walker.cancel();
+          if (mode==='visit') send({t:'move',visit:stop.key});
+          else {
+            scene.follow(true);
+            walker.to(stop,()=>scene.visit(stop.key),()=>{scene.follow(false); toast(t('blocked'));});
+          }
+        };
+        row.append(button);
+      }
+      tour.append(row);
+      if (isChinese()) {
+        const [summary,label,href]=trailNotes[stop.key];
+        const toggleNote=document.createElement('button');
+        toggleNote.textContent='考据';
+        toggleNote.setAttribute('aria-label',trailText(stop.key)+' · 考据');
+        const note=document.createElement('div'), link=document.createElement('a');
+        note.className='trailNote';
+        note.id='source-'+stop.key;
+        note.hidden=true;
+        link.href=href; link.target='_blank'; link.rel='noopener noreferrer';
+        link.textContent=label+' ↗';
+        note.append(summary,link);
+        toggleNote.setAttribute('aria-controls',note.id);
+        toggleNote.setAttribute('aria-expanded','false');
+        toggleNote.onclick=()=>{
+          note.hidden=!note.hidden;
+          toggleNote.setAttribute('aria-expanded',String(!note.hidden));
+          if(!note.hidden) note.scrollIntoView({block:'nearest'});
+        };
+        row.insertBefore(toggleNote,name.nextSibling);
+        tour.append(note);
+      }
+    }
+  }
+  updatePlace();
+}
+$('#places').onclick=()=>{if(S.map==='nalanda')return goTap('toMountain');toggleTour(tour.hidden);};
+document.addEventListener('pointerdown',e=>{ if (!e.target.closest('#route')) toggleTour(false); });
+document.addEventListener('keydown',e=>{ if (e.key==='Escape') toggleTour(false); });
+setInterval(updatePlace,450);
+
 function applyLang() {
+  renderTour();
   t = translator(LANG);
   renderLoading();
   if (NO3D) $('#introMsg').textContent = t('no_webgl');
@@ -736,7 +914,7 @@ setInterval(() => {
   const c = me && live ? posAt(me, Date.now()) : null, near = c ? doorNear(c.x, c.z, 4) : null;
   // 往别张地图的入口（带 to 的物件，#414）：4 米内显示那张图的真实人数（服务器的 mc）
   const portal = c && !near ? Object.values(WORLD.objects).find((o) => o.to && Math.hypot(o.x - c.x, o.z - c.z) < 4) : null;
-  if (portal) { const pn = S.mc?.[portal.to]; if (Number.isInteger(pn)) { el.textContent = t('portal_in', { place: t('map_' + portal.to), n: pn }); el.classList.add('on'); } else el.classList.remove('on'); return; }
+  if (portal) { const pn = S.mc?.[portal.to]; if (Number.isInteger(pn)) { el.textContent = t('portal_in', { place: mapName(portal.to), n: pn }); el.classList.add('on'); } else el.classList.remove('on'); return; }
   if (!near || regionAt(c.x, c.z) === near.id) { el.classList.remove('on'); return; }
   let n = S.rc?.[near.id];
   if (S.status === 'demo') { n = 0; for (const p of S.people.values()) { const q = posAt(p, Date.now()); if (regionAt(q.x, q.z) === near.id) n++; } }
@@ -791,6 +969,7 @@ function handle(m) {
       if (m.http) HW.got = true;
       scene.FX.meLabelUntil = performance.now() + 15000;
       { const you = m.watch ? null : m.you, r = medOnSnapshot(Med.on, Med.id, you, you && m.people.find((p) => p.id === you)?.sitting); if (r.end) endMed(false, true); if (r.send !== null) send({ t: 'state', sitting: r.send }); } // 同一个人物：本地和服务器的静坐不一样就照本地改（#212）；接续失败成了新人物、或只能观礼：本地静坐跟着结束（#330）
+      updateTrail(m.watch);
       if (!m.watch && document.hidden) send({ t: 'state', away: true });
       break;
     }
@@ -856,6 +1035,10 @@ function ev(m) {
       p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now();
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了（三拜也是：服务器接受了中断才发这个 move，#246）
       p.riseAt = undefined;
+      if (m.visit) {
+        p.x=m.x;p.z=m.z;
+        if(m.id===me){ walker.cancel();scene.visit?.(m.visit);updatePlace(); }
+      }
       if (m.id === me) {
         endWorshipSound();
         // 服务器接受了静坐中送出的那一步：服务器已经让我起身，本地静坐也结束（#44、#58）

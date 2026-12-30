@@ -1,12 +1,13 @@
 // 静山寺 · 唯一的规则表
 // 服务器、浏览器（演示模式）、测试都读这一个文件。改规则只改这里。
 
+import { buildMountain, MOUNTAIN_ID } from './land.js';
 import { buildWorld } from './world.js';
 import { buildBamboo, BAMBOO_ID } from './bamboo.js';
 
 // 发送队列（server/outbox.js）：别人的事件最多晚这么久才发出（每个连接每这么久最多写一次）；后台设定 flush.ms（#72）
 export const FLUSH_MS = 200; // 维护者 2026-12-01（#280、#331）：100 → 200，第三十四次 regions CPU 约 −17%、合掌 p99 0.26 → 0.31 秒
-export const PROTOCOL = 44;      // 协议版本：前后端不一致时，服务器会请旧页面刷新（44：寺里的僧人扫地、送东西，一轮改成 15 分钟，temple-front#146）
+export const PROTOCOL = 45; // 山水地图、山门石碑与固定站点直达
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -35,7 +36,7 @@ export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么�
 // 载入 WORLD 的人看到的永远是最新的（ES 模块的 live binding）；用它算出东西存起来的（room.js 的障碍外框……）要自己看 WORLD 有没有换。
 export let WORLD = buildWorld();
 // 换地图（#414）：浏览器到了竹林精舍就把 WORLD 换成竹林（room.js 的几何、画面的模组都读 WORLD）；服务器每张图有自己的 world，不靠这个
-export function setWorld(opts = {}) { WORLD = opts.map === BAMBOO_ID ? buildBamboo() : buildWorld(opts); return WORLD; }
+export function setWorld(opts = {}) { WORLD = opts.map === MOUNTAIN_ID ? buildMountain() : opts.map === BAMBOO_ID ? buildBamboo() : buildWorld(opts); return WORLD; }
 
 // ---------- 随机名字（#7：只用随机法名，不能自己取名） ----------
 // 服务器给每人一个编号 n（0 ≤ n < NAME_ADJ × NAME_NOUN，在寺中不重复）。
