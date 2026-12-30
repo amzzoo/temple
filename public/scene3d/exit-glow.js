@@ -12,7 +12,7 @@ const PAD = 3.4, CELL = .6, LIFT = .09; // 光从带子往外化开几米；地�
 // 三种颜色（显示出来的颜色，不经过各场景的色调映射，所以哪里都一样、不会过曝）。没写的地图是人间
 // 光的中心都带白，这里是外圈的颜色：天上地面很亮，外圈要够金才看得见
 const TONE = { heaven: [1, .82, .38], human: [1, .72, .32], water: [.45, .93, .92] };
-const KIND = { sumeru: 'heaven', trayastrimsa: 'heaven', yama: 'heaven', tushita: 'heaven', naga: 'water' };
+const KIND = { sumeru: 'heaven', trayastrimsa: 'heaven', yama: 'heaven', tushita: 'heaven', nirmanarati: 'heaven', paranirmita: 'heaven', naga: 'water' };
 export const toneOf = (map) => KIND[map] || 'human';
 
 // 一张地图的所有出口：中心、半宽 hw、半深 hd、往外的方向 out（有石碑的没有方向，是 0）

@@ -32,6 +32,7 @@ export const SHORE = freeze(Array.from({ length: 40 }, (_, i) => {
   const a = (i + .5) / 40 * TAU, c = Math.cos(a), s = Math.sin(a), q = (Math.abs(c) ** 3 + Math.abs(s) ** 3) ** (-1 / 3);
   return freeze([+(c * q * REACH).toFixed(1), +Math.min(EDGE_S, s * q * REACH).toFixed(1)]);
 }));
+export const UP = freeze({ x: 6, z: -194.5 }); // 上他化自在天的地方：最北边，离落脚处最远（设计）
 export const FLY_HIGH = 40, FAR_FROM = 340; // 远处的宫殿（画面）都在 FAR_FROM 米以外，飞不到
 
 function solids() {
@@ -53,9 +54,9 @@ export function buildNirmanarati() {
   return {
     map: NIRMANA_ID, fly: true, flyBounds: [[-R, -R], [R, -R], [R, EDGE_S], [-R, EDGE_S]], flyHigh: FLY_HIGH, flySolid: solids(),
     walk: SHORE.map((p) => [...p]),
-    spawn: { x: 0, z: 178, r: 1.5 }, arrive: { tushita: { x: 0, z: 178, r: 1.5 } },
-    // 走到最南边就回兜率天（edge：没有牌子，走进这条带子就换）
-    objects: { toTushita: { x: 0, z: 194.5, hw: 11, hd: 1.5, to: 'tushita', edge: true } },
+    spawn: { x: 0, z: 178, r: 1.5 }, arrive: { tushita: { x: 0, z: 178, r: 1.5 }, paranirmita: { x: UP.x, z: UP.z + 11, r: 1.5 } },
+    // 走到最南边就回兜率天，走到最北边就上他化自在天（edge：没有牌子，走进这条带子就换）
+    objects: { toTushita: { x: 0, z: 194.5, hw: 11, hd: 1.5, to: 'tushita', edge: true }, toParanirmita: { ...UP, hw: 9, hd: 1.5, to: 'paranirmita', edge: true } },
     blocks, regions: {}, courts: 0,
     zones: { hall: zone(HALL, HALL.r), vault: zone(VAULT, VAULT.half), tower: zone(TOWER, TOWER.half * 1.5), cloud: zone(CLOUD, CLOUD.r) },
   };
