@@ -56,9 +56,10 @@ test('能走的地方，膝盖到头顶之间没有东西挡着', () => {
 
 test('三道宝阶：每一级的踏面和 elevation 差不到半级，三道都从头走到底', () => {
   const stairs = solid.filter((o) => o.name === 'stairs');
-  for (const l of STAIRS.lanes) for (const dz of [-1.8, 0, 1.8]) for (let x = STAIRS.x0 + .1; x < STAIRS.x1; x += .23) {
-    const y = elevation(x); ray.set(new T.Vector3(x, y + 1.8, l.z + dz), new T.Vector3(0, -1, 0));
-    const hit = ray.intersectObjects(stairs, false)[0]; assert.ok(hit, `${l.key} ${x}`); assert.ok(Math.abs(hit.point.y - y) < .1, `${l.key} ${x.toFixed(2)} 差 ${(hit.point.y - y).toFixed(3)}`);
+  for (let z = STAIRS.lanes[0].z - 2.1; z < STAIRS.lanes[2].z + 2.2; z += .3) for (let x = STAIRS.x0 + .1; x < STAIRS.x1; x += .23) { // 包括最下面三道相通的地方
+    if (!walkable(x, z, w)) continue;
+    const y = elevation(x); ray.set(new T.Vector3(x, y + 1.8, z), new T.Vector3(0, -1, 0));
+    const hit = ray.intersectObjects(stairs, false)[0]; assert.ok(hit, `${x},${z}`); assert.ok(Math.abs(hit.point.y - y) < .1, `${x.toFixed(2)},${z.toFixed(2)} 差 ${(hit.point.y - y).toFixed(3)}`);
   }
 });
 
