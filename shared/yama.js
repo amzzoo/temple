@@ -43,7 +43,7 @@ export function pathX(z) { for (let i = 1; i < LINE.length; i++) { const [a, p] 
 // 主线两边成对的东西（设计）：圆拱的宝门、宝幢、莲花座上的宝珠。[z]，每一样离路中心 off 米，r 是挡路的半径
 const pairs = (off, zs) => freeze(zs.flatMap((z) => [-1, 1].map((s) => freeze([+(pathX(z) + s * off).toFixed(2), z]))));
 export const GATES = freeze([88, -44, -114, -204].map((z) => freeze([+pathX(z).toFixed(2), z]))), GATE = freeze({ half: 5.6, r: 1.1 });
-export const MASTS = pairs(6.3, [128, 70, 26, -72, -132, -186]), MAST_R = .9;
+export const MASTS = freeze([...pairs(10, [128]), ...pairs(6.3, [70, 26, -72, -132, -186])]), MAST_R = .9;
 export const STANDS = freeze([...pairs(5.6, [108, 49, 2, -95]), freeze([-22, -152 + 6]), freeze([74, -156])]), STAND_R = 1.2;
 // 爱见池围着山峰；角峰立在池中
 export const PEAK = freeze({ x: -34, z: -12, r: 25, height: 52 });

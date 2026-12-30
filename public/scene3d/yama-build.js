@@ -45,9 +45,9 @@ export function gemTree(key, lod) { // lod 2 近、1 手机近、0 远
     const count = lod > 1 ? 21 : 11; for (let i = 0; i < count; i++) { // 叶团：扁的伞，外圈往下垂，里面暗
       const t = (i + .5) / count, a = i * 2.39996 + c.x, q = Math.sqrt(t), out = V(Math.cos(a), 0, Math.sin(a)), o = c.clone().addScaledVector(out, r * q * .62); o.y += r * .36 * (1 - q * q) + span(-.12, .16) * r;
       const v = out.clone().multiplyScalar(.45 + .75 * q).add(V(0, .62 - .75 * q, 0)).normalize().multiplyScalar(k.leaf * span(.85, 1.15) * (lod > 1 ? 1 : 1.35)), u = V(-out.z, span(-.35, .35), out.x).normalize().multiplyScalar(k.leaf * .52 * (lod > 1 ? 1 : 1.35));
-      crown.add(k.cell, o, v, u, out.clone().multiplyScalar(.75 * q).add(V(0, .8 - .3 * q, 0)).add(V(c.x, 0, c.z).multiplyScalar(.04)).normalize(), { droop: k.leaf * .42 * q, shade: (.62 + .36 * q) * (.82 + .26 * c.y / k.h) });
+      crown.add(k.cell, o, v, u, out.clone().multiplyScalar(.75 * q).add(V(0, .8 - .3 * q, 0)).add(V(c.x, 0, c.z).multiplyScalar(.04)).normalize(), { droop: k.leaf * .42 * q, shade: (.78 + .24 * q) * (.88 + .18 * c.y / k.h) });
     }
-    for (let i = 0; i < (lod > 1 ? 5 : 0); i++) { const a = i * 1.257 + c.z, out = V(Math.cos(a), -.25, Math.sin(a)); crown.add(k.cell, c.clone().addScaledVector(out, r * .1).setY(c.y - r * .1), out.clone().multiplyScalar(r * .95), V(-out.z, .2, out.x).multiplyScalar(k.leaf * .5), V(out.x * .4, -.7, out.z * .4).normalize(), { shade: .5, droop: .2 * r }); } // 底下
+    for (let i = 0; i < (lod > 1 ? 5 : 0); i++) { const a = i * 1.257 + c.z, out = V(Math.cos(a), -.25, Math.sin(a)); crown.add(k.cell, c.clone().addScaledVector(out, r * .1).setY(c.y - r * .1), out.clone().multiplyScalar(r * .95), V(-out.z, .2, out.x).multiplyScalar(k.leaf * .5), V(out.x * .4, -.7, out.z * .4).normalize(), { shade: .74, droop: .2 * r }); } // 底下
   }
   if (k.strands) { const [len, cnt] = k.strands, m = [11, 16, cnt][lod]; for (let i = 0; i < m; i++) { const a = i / m * TAU * 2 + rnd() * .3, d = i % 2 ? 5.6 : 4, o = V(Math.cos(a) * d, 10.9 + (i % 2 ? -.3 : 1), Math.sin(a) * d), l = Math.min(o.y - 2.9, len * span(.85, 1.3)); crown.add('willow', o, V(Math.cos(a) * .9, -l, Math.sin(a) * .9), V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(1.5 * (lod ? 1 : 1.5)), V(Math.cos(a) * .8, .5, Math.sin(a) * .8).normalize(), { shade: .95, flip: true, rows: lod ? 2 : 1 }); } }
   if (lod) for (const [c, r, a] of H) { if (c.x === 0 && c.z === 0 || k.strands) continue; // 枝上垂下来的璎珞和宝铃（「樹種種枝，具足寶鈴」）
@@ -55,7 +55,7 @@ export function gemTree(key, lod) { // lod 2 近、1 手机近、0 远
   return { wood: wood.done(), crown: crown.done() };
 }
 export function flowerBed() { // 贴地的花丛，不过膝
-  const m = new Cards(); seedAt(3); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, o = V(Math.cos(a) * .22, -.03, Math.sin(a) * .22); m.add('bloom', o, V(Math.cos(a) * .22, .31, Math.sin(a) * .22), V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(.3), V(Math.cos(a) * .4, .9, Math.sin(a) * .4).normalize(), { rows: 1 }); } return m.done();
+  const m = new Cards(); seedAt(3); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, o = V(Math.cos(a) * .3, -.09, Math.sin(a) * .3); m.add('bloom', o, V(Math.cos(a) * .4, .27, Math.sin(a) * .4), V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(.42), V(Math.cos(a) * .4, .9, Math.sin(a) * .4).normalize(), { rows: 1 }); } return m.done();
 }
 
 // ---------- 主线上的东西 ----------
@@ -73,7 +73,7 @@ export function gate(low) { // 圆拱的宝门：两根七宝柱，拱上一圈�
 }
 export function gateNet() { const m = new Cards(), R = GATE.half - .7; for (let i = 0; i < 9; i++) { const x = (i - 4) / 4 * (R - .5), y = 6.6 + Math.sqrt(Math.max(.1, R * R - x * x)), l = 2 + .7 * Math.abs(i - 4) / 4 + (i % 2) * .4; m.add('jewels', V(x, y, 0), V(0, -Math.min(l, y - 4.6), 0), V(.62, 0, 0), V(0, .3, 1).normalize(), { flip: true, rows: 1 }); } return m.done(); }
 export function mast(low) { // 宝幢：莲花座，三重圆盖，顶上宝珠
-  const m = new Mould(), n = low ? 9 : 14; lotusFoot(m, 0, 0, .88); m.lathe(0, .5, 0, [[.24, 0], [.2, 3.4, LAPIS], [.2, 3.5, GOLD], [.17, 11.2, GOLD]], 8, 1);
+  const m = new Mould(), n = low ? 9 : 14; lotusFoot(m, 0, 0, .88); m.lathe(0, .5, 0, [[.3, 0], [.3, .3, GOLD], [.21, .4, LAPIS], [.21, 1.5, LAPIS], [.3, 1.6, GOLD], [.3, 1.75, GOLD], [.2, 1.85, SHELL], [.2, 2.9, SHELL], [.3, 3, GOLD], [.3, 3.12, GOLD], [.17, 3.2, GOLD], [.17, 11.2, GOLD]], 8, 1);
   for (const [y, r, a, b] of [[5.2, 1.6, TEAL, LAPIS], [7.6, 1.32, 0xa63f40, TEAL], [9.6, 1.02, LAPIS, SHELL]]) { m.lathe(0, y, 0, [[r * .96, -.5], [r, -.5, GOLD], [r, -.36, GOLD], [r * .97, -.34, a], [r * .97, .1, a], [r * 1.08, .16, GOLD], [r * 1.08, .3, GOLD], [r * .74, .56, b], [r * .34, .86, b], [.2, 1, GOLD]], n, 1); m.petals(0, y + .2, 0, r * .7, r * 1.25, .26, 14, GOLD, 0xf4d48a, .9); }
   jewelTop(m, 0, 11.5, 0, 1); return m.done({ refine: 0, shade: .45 });
 }

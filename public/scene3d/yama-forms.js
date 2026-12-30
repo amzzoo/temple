@@ -171,7 +171,7 @@ export function ranges(r, h, n, colors) {
   return Array.from({ length: n }, (_, i) => { if (!i) return [0, 0, r * .46, h, colors[0]]; const q = Math.sqrt(i / n), a = i * 2.39996 + span(-.25, .25); return [a, r * .7 * q, r * span(.2, .33) * (1.25 - .45 * q), h * (1 - q * .88) * span(.72, 1.1) + h * .05, colors[i % colors.length]]; });
 }
 // 走不到的山。二妙山：「有二妙山圍遶彼地」；伽那山也在山树具足地；y 是山脚
-export const HILLS = [{ key: 'west', x: -98, z: -176, r: 46, h: 92, y: 8 }, { key: 'east', x: 144, z: -150, r: 48, h: 84, y: 8 }, { key: 'gana', x: -44, z: -298, r: 50, h: 108, y: 14 }];
+export const HILLS = [{ key: 'west', x: -98, z: -176, r: 52, h: 138, y: 4 }, { key: 'east', x: 144, z: -150, r: 50, h: 116, y: 4 }, { key: 'gana', x: -44, z: -298, r: 60, h: 168, y: 10 }];
 export function falls(tops) { // 山上的流水：从石阶上落进爱见池
   const P = [], U = [], I = [], N = [];
   for (const { x, z, y, w, a, b } of tops) {
@@ -214,6 +214,7 @@ export function horn() { // 先照 18 米高来拼，再放大到 HORN.height
     for (let k = 1; k <= 5; k++) { const t = k / 5; rows.push([(a + (b - a) * t) * (.96 + .1 * Math.sin(t * Math.PI)), seg * t, hex, .7 + .28 * t]); }
     m.lathe(0, y, 0, rows, 22, hex === GOLD || hex === SILVER ? 1 : .5);
     const q = b * 1.06; m.lathe(0, y + seg, 0, [[q * .94, -.24], [q * 1.1, -.17, GOLD], [q * 1.14, 0, GOLD], [q * 1.1, .17, GOLD], [q * .94, .24, GOLD]], 22, 1); // 臂钏
+    m.petals(0, y + .2, 0, a * .9, a * 1.07, seg * .36, 16, SEVEN[(i + 5) % 7] === hex ? GOLD : SEVEN[(i + 5) % 7], GOLD, .7).petals(0, y + seg - .26, 0, b * .92, b * 1.1, -seg * .26, 16, GOLD, SHELL, .8); // 上下莲瓣
     for (let k = 0; k < 12; k++) { const t = k / 12 * TAU, c = SEVEN[(i + k) % 7]; m.lathe(Math.cos(t) * q * 1.14, y + seg - .09, Math.sin(t) * q * 1.14, [[.001, 0], [.09, .09, c, 1.1], [.001, .18, c, 1.2]], 5, .5); }
   }
   const tier = (H - body) / 7;
