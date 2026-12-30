@@ -100,7 +100,8 @@ export function flownAt(p, t, w = WORLD) {
   if (!w.flySolid || !airborne(p, t)) return c;
   const len = Math.hypot(p.dx - p.x, p.dz - p.z), gone = Math.min(len, FLY_SPEED * Math.max(0, t - p.mt) / 1000), n = Math.ceil(gone / .5), high = flyHigh(w); let h = p.fh || 0;
   if (w.flyOver) { // 一段路只算一次
-    let q = routes.get(p); if (!q || q.w !== w || q.mt !== p.mt || q.dx !== p.dx || q.dz !== p.dz || q.fh !== h) routes.set(p, q = { w, mt: p.mt, dx: p.dx, dz: p.dz, fh: h, hs: contour({ x: p.x, z: p.z, h }, { x: p.dx, z: p.dz }, w).hs });
+    let q = routes.get(p); if (!q || q.w !== w || q.mt !== p.mt || q.dx !== p.dx || q.dz !== p.dz || q.fh !== h) routes.set(p, q = { w, mt: p.mt, dx: p.dx, dz: p.dz, fh: h, ...contour({ x: p.x, z: p.z, h }, { x: p.dx, z: p.dz }, w) });
+    if (t < p.mt) { c.h = Math.max(h, q.hs[0] - (p.mt - t) / 1000 * UP); return c; } // 还在直着升
     const s = len ? gone / len * (q.hs.length - 1) : 0, k = Math.min(q.hs.length - 2, Math.floor(s)); c.h = q.hs[k] + (q.hs[k + 1] - q.hs[k]) * (s - k); return c;
   }
   for (let k = 1; k <= n; k++) h = flyStep(h, len - gone * k / n, gone / n / FLY_SPEED, high);
@@ -116,8 +117,8 @@ function inSolid(o, x, z, h) {
   const g = o.gap; if (g && dx * Math.cos(g.a) + dz * Math.sin(g.a) > 0 && Math.abs(dz * Math.cos(g.a) - dx * Math.sin(g.a)) < g.hw) return h > g.low - 1.8;
   return h > (o.low ?? 0) - 1.8;
 }
-// 地图写 flyOver: true（#710）：前面有高物就照它的外形早一点升上去、过了再降下来，不必绕；离得太近、升得比 CLIMB 还陡才算飞不过去
-const CLIMB = 2.6, OVER = 1.5, routes = new WeakMap(); // 每往前 1 米最多升降几米；离屋顶至少几米
+// 地图写 flyOver: true（#710）：前面有高物就照它的外形早一点升上去、过了再降下来，不必绕；离得太近、升得比 CLIMB 还陡，就先在原地直着升一段再往前（flyWait）；头顶有东西、落脚处离高物太近才算飞不过去
+const CLIMB = 2.6, OVER = 1.5, UP = 22, routes = new WeakMap(); // 每往前 1 米最多升降几米；离屋顶至少几米；直着升每秒几米
 function nearSolids(a, b, w) { // 这段路碰得到的高物，和它在路上的哪一截（0 到 1）
   const ex = b.x - a.x, ez = b.z - a.z, l2 = ex * ex + ez * ez || 1, out = [];
   for (const o of w.flySolid) { const m = ((o.x - a.x) * ex + (o.z - a.z) * ez) / l2, x = a.x + ex * m - o.x, z = a.z + ez * m - o.z, r = o.r + BODY, q = r * r - x * x - z * z; if (q <= 0) continue; const s = Math.sqrt(q / l2); if (m + s >= 0 && m - s <= 1) out.push({ o, from: Math.max(0, m - s), to: Math.min(1, m + s) }); }
@@ -131,9 +132,12 @@ function contour(a, b, w) { // 从 a 到 b 每隔不到 1 米的高度 hs；ok�
     for (const { o, from, to } of near) for (let k = Math.floor(from * n), k1 = Math.ceil(to * n); k <= k1; k++) if (inSolid(o, a.x + ex * k / n, a.z + ez * k / n, hs[k])) { hs[k] = o.high + OVER; again = true; }
     if (again) { for (let k = 1; k <= n; k++) hs[k] = Math.max(hs[k], hs[k - 1] - CLIMB * d); for (let k = n; k > 0; k--) hs[k - 1] = Math.max(hs[k - 1], hs[k] - CLIMB * d); }
   }
-  if (hs[0] > h0 + .6 || hs[n] > .6) ok = false; // 起飞、落地的地方离高物太近
-  hs[0] = h0; hs[n] = 0; return { hs, ok };
+  if (hs[n] > .6) ok = false; // 落地的地方离高物太近
+  const up = hs[0] > h0 + .6 ? hs[0] - h0 : 0; if (!up) hs[0] = h0; else for (const { o, from } of near) if (!from) for (let h = h0; ok && h < hs[0]; h++) if (inSolid(o, a.x, a.z, h)) ok = false;
+  hs[n] = 0; return { hs, ok, wait: up / UP * 1000 };
 }
+// 从 a 飞到 b，先在原地直着升几毫秒：服务器和画面都把这一段的开始时间（mt）往后推这么久
+export const flyWait = (a, b, w = WORLD) => (w.flyOver && w.flySolid ? contour(a, b, w).wait : 0);
 // (x, z) 上面的屋顶离地几米（镜头跟着飞时不钻进去）：有 flySolid 照它；没有的图不知道多高，挡路的一律当成比飞的高度低一点。没有是 0
 export function roofAt(x, z, w = WORLD) {
   let top = 0;
@@ -652,7 +656,7 @@ export class Room {
       if (!clearPath(cur, to, w)) return no('blocked');
     }
     p.moves.push(t);
-    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t; p.fly = fly; p.fh = cur.h || 0;
+    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t + (fly ? flyWait(cur, to, w) : 0); p.fly = fly; p.fh = cur.h || 0;
     p.act = null; // 一走动，进行中的动作就结束了
     const events = [];
     if (p.sitting) { p.sitting = false; this.unsit(p); events.push(this.stateEv(p)); }
