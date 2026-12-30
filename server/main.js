@@ -20,6 +20,7 @@ import { buildTushita, TUSHITA_ID } from '../shared/tushita.js';
 import { buildGijjhakuta, GIJJHAKUTA_ID } from '../shared/gijjhakuta.js';
 import { buildFoguang, FOGUANG_ID } from '../shared/foguang.js';
 import { buildSamye, SAMYE_ID } from '../shared/samye.js';
+import { buildJingshansong, JINGSHANSONG_ID } from '../shared/jingshansong.js';
 import { Waitlist } from '../shared/waitlist.js';
 import { setWorld } from '../shared/rules.js';
 import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
@@ -206,7 +207,7 @@ export function start(opts = {}) {
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS), onRoll: (w, a, b) => opstats?.window(w, a, b) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
   // 地图（#414 多地图 V1）：那烂陀寺（默认，跟着 WORLD 的院落数）和竹林精舍。opts.maps：测试换别的地图（{ id: world }，第一张是默认地图；world 是 null 就跟着 WORLD）
-  const room = new Room({ seats, actions, maps: opts.maps || { [DEFAULT_MAP]: null, [BAMBOO_ID]: buildBamboo(), [MOUNTAIN_ID]: buildMountain(), [SUMERU_ID]: buildSumeru(), [TRAYA_ID]: buildTrayastrimsa(), [YAMA_ID]: buildYama(), [NAGA_ID]: buildNaga(), [JETA_ID]: buildJeta(), [TUSHITA_ID]: buildTushita(), [GIJJHAKUTA_ID]: buildGijjhakuta(), [FOGUANG_ID]: buildFoguang(), [SAMYE_ID]: buildSamye() } });
+  const room = new Room({ seats, actions, maps: opts.maps || { [DEFAULT_MAP]: null, [BAMBOO_ID]: buildBamboo(), [MOUNTAIN_ID]: buildMountain(), [SUMERU_ID]: buildSumeru(), [TRAYA_ID]: buildTrayastrimsa(), [YAMA_ID]: buildYama(), [NAGA_ID]: buildNaga(), [JETA_ID]: buildJeta(), [TUSHITA_ID]: buildTushita(), [GIJJHAKUTA_ID]: buildGijjhakuta(), [FOGUANG_ID]: buildFoguang(), [SAMYE_ID]: buildSamye(), [JINGSHANSONG_ID]: buildJingshansong() } });
   // 入寺候补（#326，方案 A 第二段）：和 Room 存在同一个存档物件里（同一次 JSON.stringify，#315 7289532623 第 2 节第 1 点）；同一个 token 两边都有以 Room 为准（I4）
   const saved0 = store.load();
   room.restore(saved0);
