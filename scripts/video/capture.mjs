@@ -42,19 +42,18 @@ async function session(map, shots) {
     await send('Runtime.enable'); await send('Page.enable');
     await send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(here, 'shim.js'), 'utf8') });
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1.5, mobile: false }); // 画大 1.5 倍再缩小，边缘干净
-    await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh` });
+    await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh&go=${map}` });
     await until(`window.__js&&__js.S.status==='live'`, 60);
-    if (map !== 'nalanda') { // 直接从入寺处换图：在这台本机服务器放一个临时入口，照样是服务器的 go
-      const p = app.room.people.get(await ev('__js.S.me')), objects = app.room.maps.nalanda.world.objects;
-      objects.test = { x: p.dx, z: p.dz, reach: 5, to: map }; p.last.go = 0; await ev(`__js.send({t:'go',map:'${map}'})`); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 30); delete objects.test;
-    }
+    await until(`__js.S.map==='${map}'`, 30); // ?go= 直接落在那一处（#745）
     await ev('__js.scene.ready.then(()=>1)'); await sleep(map === 'mountain' ? 15_000 : 1500);
     console.log(map, '准备好', Date.now() - began, 'ms');
     let last = null;
     for (const s of shots) {
       const left = frames(s); if (left.every((i) => fs.existsSync(file(s, i)))) continue; // 拍到一半断掉的整个重拍，水和光才接得上
       if (last && Date.now() - began + last * left.length > BUDGET) break;
-      const t0 = Date.now(), info = await ev(`__cap.start(${JSON.stringify(s)},${w},${h},${film.hour ?? 10})`);
+      const start = () => ev(`__cap.start(${JSON.stringify(s)},${w},${h},${film.hour ?? 10})`);
+      if (s.wait) { await start(); await sleep(s.wait * 1000); } // 走近才下载的人物：先站过去等几秒
+      const t0 = Date.now(), info = await start();
       if (info.people !== 1 || info.placeholder) throw new Error('画面不对：' + JSON.stringify(info)); // 只能有连线的这一个小和尚
       const n = count(s);
       for (let i = 0; i < n; i++) {
