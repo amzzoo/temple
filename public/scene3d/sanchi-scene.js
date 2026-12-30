@@ -8,7 +8,8 @@ import { Batch, flat, place, rnd, reseed } from './foguang-kit.js';
 import { SUN, textures, uniforms, materials, sky, fog, mist, shafts } from './sanchi-look.js';
 import { pacer } from './warm.js';
 import * as S from './sanchi-stupa.js';
-import { torana, lion, elephant } from './sanchi-gate.js';
+import { torana, lion } from './sanchi-gate.js';
+import { relief } from './sanchi-relief.js';
 import * as N from './sanchi-hill.js';
 
 // 镜头不钻进塔里、石栏里：圆的东西拆成一条条框，横着、竖着各排一遍
@@ -53,8 +54,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // ---- 大塔和石栏、四座塔门、石柱、空座、三号塔 ----
   const sharp = async (it) => { flat.on = lowPower; try { for (;;) { flat.on = lowPower; const { done } = it.next(); flat.on = false; await pause(); if (done) return; } } finally { flat.on = false; } };
   reseed(3); { const b = bins('lime', 'pave', 'red'); await sharp(S.great(b, lowPower)); await sharp(S.railing(b, lowPower)); for (const k of Object.keys(b)) { add(`stupa-${k}`, b[k].build(), mat[k]).userData.together = 'stupa'; await pause(); } }
+  await pause.run(relief([tex.relief, tex.reliefN])); await pause();
   { const b = bins('gate'); for (const g of GATES) await sharp(torana(b.gate, place(g.x, STUPA.pave - .02, g.z, g.a), g.key, lowPower)); put('torana', b); await pause(); }
-  { const b = bins('red', 'lime', 'pave', 'gate'); S.pillar(b, lowPower, lion); S.seat(b, lowPower, land(SEAT.x, SEAT.z)); await pause(); await sharp(S.third(b, lowPower)); await sharp(torana(b.gate, place(THIRD.x, STUPA.pave - .02, THIRD.z + THIRD.gate, 0, 0, 0, [.62, .53, .62]), 's', lowPower, true)); put('third', b); await pause(); }
+  { const b = bins('red', 'lime', 'pave', 'gate'); S.pillar(b, lowPower, lion); S.seat(b, lowPower, land(SEAT.x, SEAT.z)); await pause(); await sharp(S.third(b, lowPower)); await sharp(torana(b.gate, place(THIRD.x, STUPA.pave - .02, THIRD.z + THIRD.gate), 's', lowPower, true)); put('third', b); await pause(); }
   more?.(); // 塔都齐了，先淡入，不等草木
   add('rocks', await pause.run(N.rocks(lowPower)), mat.rock); await pause();
 

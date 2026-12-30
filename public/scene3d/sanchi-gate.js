@@ -1,5 +1,5 @@
 // 静山寺 · 桑奇的塔门（#771）：两根方柱、柱头、三道带卷头的横梁，梁间有短柱，梁头下面是托着枝的树神女，顶上法轮和三宝标。
-// 柱、柱头、梁的长短照 Cunningham 量的（docs/sutra/places/sanchi.md 第三节）；两柱隔多远、门的总高没有查到，是设计。浮雕的内容照第四节，佛只用树、座、轮、足迹、塔表示。
+// 柱、柱头、梁的长短照 Cunningham，北门、东门的总高和北门的宽照 Fergusson（docs/sutra/places/sanchi.md 第三节）；西门、南门的总高是设计。浮雕的内容照第四节，佛只用树、座、轮、足迹、塔表示。
 import * as T from '../vendor/three.module.min.js';
 import { GATE } from '../shared/sanchi.js';
 import { place, stack } from './foguang-kit.js';
@@ -55,11 +55,22 @@ const CARVED = {
   e: { front: ['seven', 'leaving', 'lotus'], back: ['garland', 'wheel', 'offering'], post: ['bodhi', 'feet', 'jeta', 'stupa'], crown: 'elephant' },
   w: { front: ['seven', 'wheel', 'offering'], back: ['garland', 'seven', 'lotus'], post: ['bodhi', 'pillar', 'descent', 'feet'], crown: 'dwarf' },
 };
-export const BEAMS = [[5.56, .68], [6.91, .64], [8.22, .55]]; // 每道横梁的底、高（由下往上）
-export const TOP = 8.77;
+// 尺寸都照北门写，别的门整座按比例小一点。每道横梁：两头的底、高、连卷头的半宽（由下往上；中间拱起 0.1 米）
+export const BEAMS = [[5.46, .68, 3.05], [6.813, .635, 2.974], [8.121, .546, 2.898]];
+export const TOP = 8.667, HIGH = 10.67; // 最上一道梁的顶；法轮的顶（35 英尺）
+const SIZE = { n: 1, e: 33 / 35, s: 34 / 35, w: 33.5 / 35, third: [.62, 5.18 / HIGH, .62] }; // 北 35、东 33 英尺有出处；南 34、西 33.5 是设计；三号塔的门高 17 英尺
+// 换圆雕用的接口（#733）：原点都在底面。柱头在柱顶正中，0.69 米见方、高 1.37 米，四面一样，顶面就是下梁的底；
+// 托架的原点在柱子外侧的面上、柱顶那么高，+x 朝外，脚靠着柱，头顶着梁头。做好的件写进 CAPITALS、BRACKET 就换掉下面的朴素版：(b, key, low) => 往这一批里放
+export const CAPITAL = { y: 4.17, w: .69, h: 1.37 };
+export const CAPITALS = { lion: null, elephant: null, dwarf: null };
+export const BRACKET = { x: GATE.half + GATE.post / 2, y: CAPITAL.y, h: CAPITAL.h, make: null };
+function capital(b, kind, low) { // 朴素版：两层托板夹着一段心，四面各一只兽
+  const cap = (h0, h1, a0, a1) => put(b, lump(stack([[h0, a0], [h0 + (h1 - h0) * .6, a1], [h1, a1]])), null, PALE), { h } = CAPITAL; cap(0, .15, .345, .42); cap(h - .18, h, .39, .45); box(b, .34, 1.1, .34, 0, .68, 0, RED);
+  for (let i = 0; i < 4; i++) b.within(place(0, .14, 0, i * PI / 2, 0, 0, kind === 'elephant' ? [.98, .92, .72] : [1.35, 1.18, .95]), () => { const at = place(0, 0, 0); if (kind === 'lion') lion(b, at, RED, low ? 6 : 7); else if (kind === 'dwarf') dwarf(b, at); else elephant(b, place(0, 0, .16), RED, low); });
+}
 // 一座门：原点在两柱中间的地面，+z 朝外；key 决定刻什么；bare：三号塔的小门，少一些
 export function* torana(b, m, key, low, bare = false) {
-  const K = CARVED[key], X = GATE.half, w = GATE.post / 2, e = low ? 0 : .025, here = (f) => b.within(m, f);
+  const K = CARVED[key], X = GATE.half, w = GATE.post / 2, e = low ? 0 : .025, k0 = bare ? SIZE.third : SIZE[key], whole = m.clone().multiply(place(0, 0, 0, 0, 0, 0, k0)), here = (f) => b.within(whole, f);
   for (const s of [-1, 1]) {
     here(() => {
       const x = s * X, a = w - e; let y = 0;
@@ -67,13 +78,12 @@ export function* torana(b, m, key, low, bare = false) {
         const u = cell === 'fence' ? .5 : 1; for (const n of [-1, 1]) { face(b, [[x - n * a, y, n * w], [x + n * a, y, n * w], [x + n * a, y + h, n * w], [x - n * a, y + h, n * w]], [0, 0, n], cell, RED, 0, u); face(b, [[x + n * w, y, n * a], [x + n * w, y, -n * a], [x + n * w, y + h, -n * a], [x + n * w, y + h, n * a]], [n, 0, 0], cell, RED, 0, u); } y += h;
       }
       if (e) for (const [n, k] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) plain(b, [[x + n * w, 0, k * a], [x + n * a, 0, k * w], [x + n * a, 4.17, k * w], [x + n * w, 4.17, k * a]], [n * .707, 0, k * .707], PALE);
-      const cap = (h0, h1, a0, a1) => put(b, lump(stack([[h0, a0], [h0 + (h1 - h0) * .6, a1], [h1, a1]])), place(x, 0, 0), PALE); cap(4.17, 4.32, .36, .43); cap(5.38, 5.56, .40, .46); box(b, .34, 1.1, .34, x, 4.85, 0, RED); // 柱头：四只兽托着顶板
     }); yield;
-    for (let i = 0; i < 4; i++) { here(() => { const q = place(s * X, 4.31, 0, i * PI / 2, 0, 0, K.crown === 'elephant' ? [.98, .92, .72] : [1.35, 1.18, .95]); if (K.crown === 'lion') lion(b, q, RED, low ? 6 : 7); else if (K.crown === 'dwarf') dwarf(b, q); else b.within(q, () => elephant(b, place(0, 0, .16), RED, low)); }); yield; }
-    here(() => yakshi(b, place(s * (X + .38), 4.2, 0, s > 0 ? 0 : PI, 0, 0, [1.28, 1.06, 1.2]), PALE)); yield;
+    here(() => b.within(place(s * X, CAPITAL.y, 0), () => (CAPITALS[K.crown] || capital)(b, K.crown, low))); yield;
+    here(() => b.within(place(s * BRACKET.x, BRACKET.y, 0, s > 0 ? 0 : PI), () => (BRACKET.make ? BRACKET.make(b, key, low) : yakshi(b, place(.035, .03, 0, 0, 0, 0, [1.28, 1.06, 1.2]), PALE)))); yield;
   }
-  for (const [j, [y0, h]] of BEAMS.entries()) { // 三道横梁：中间微微拱起，两头卷起来
-    const L = 2.62, d = .27, n = low ? 8 : 16, up = (x) => .1 * (1 - (x / 3) ** 2), f = K.front[2 - j], r = K.back[2 - j];
+  for (const [j, [y0, h, wide]] of BEAMS.entries()) { // 三道横梁：中间微微拱起，两头卷起来
+    const L = wide - h * .58 * 1.62, d = .27, n = low ? 8 : 16, up = (x) => .1 * (1 - (x / 3) ** 2), f = K.front[2 - j], r = K.back[2 - j];
     here(() => {
       for (let i = 0; i < n; i++) { const a = -L + 2 * L * i / n, c = a + 2 * L / n, p = y0 + up(a), q = y0 + up(c); face(b, [[a, p, d], [c, q, d], [c, q + h, d], [a, p + h, d]], [0, 0, 1], f, RED, i / n, (i + 1) / n); face(b, [[c, q, -d], [a, p, -d], [a, p + h, -d], [c, q + h, -d]], [0, 0, -1], r, RED, 1 - (i + 1) / n, 1 - i / n); plain(b, [[a, p + h, d], [c, q + h, d], [c, q + h, -d], [a, p + h, -d]], [0, 1, 0], PALE, .9); plain(b, [[a, p, d], [c, q, d], [c, q, -d], [a, p, -d]], [0, -1, 0], RED, .8); }
       for (const s of [-1, 1]) {
@@ -83,12 +93,12 @@ export function* torana(b, m, key, low, bare = false) {
     }); yield;
     if (j === 2) continue; const g0 = y0 + h + .06, g1 = BEAMS[j + 1][0] + .06, g = g1 - g0 + .06; // 梁和梁中间：柱的正上方一块方石，三根短柱，短柱间立着小象
     here(() => {
-      for (const s of [-1, 1]) { const x = s * X, a = .33; for (const n of [-1, 1]) { face(b, [[x - n * a, g0 - .03, n * .26], [x + n * a, g0 - .03, n * .26], [x + n * a, g1 + .03, n * .26], [x - n * a, g1 + .03, n * .26]], [0, 0, n], j ? 'rosette' : 'stupa'); face(b, [[x + n * a, g0 - .03, n * .26], [x + n * a, g0 - .03, -n * .26], [x + n * a, g1 + .03, -n * .26], [x + n * a, g1 + .03, n * .26]], [n, 0, 0], 'rosette'); } if (!bare) elephant(b, place(s * 2.12, g0 - .03, 0, s * PI / 2, 0, 0, .5), RED, true); }
+      for (const s of [-1, 1]) { const x = s * X, a = .33; for (const n of [-1, 1]) { face(b, [[x - n * a, g0 - .03, n * .26], [x + n * a, g0 - .03, n * .26], [x + n * a, g1 + .03, n * .26], [x - n * a, g1 + .03, n * .26]], [0, 0, n], j ? 'rosette' : 'stupa'); face(b, [[x + n * a, g0 - .03, n * .26], [x + n * a, g0 - .03, -n * .26], [x + n * a, g1 + .03, -n * .26], [x + n * a, g1 + .03, n * .26]], [n, 0, 0], 'rosette'); } if (!bare) elephant(b, place(s * 2.05, g0 - .03, 0, s * PI / 2, 0, 0, .5), RED, true); }
       for (const x of [-.68, 0, .68]) box(b, .17, g, .22, x, (g0 + g1) / 2, 0, PALE); for (const x of [-.34, .34]) if (bare) box(b, .1, g, .16, x, (g0 + g1) / 2, 0, PALE); else elephant(b, place(x, g0 - .02, 0, 0, 0, 0, [.52, .5, .42]), RED, true);
     }); yield;
   }
   here(() => { // 顶上：法轮在中间，两个持拂尘的药叉，两柱的上方是三宝标
-    const y = TOP + .08; put(b, lump(stack([[0, .42], [.10, .46], [.16, .34], [.34, .30], [.40, .38], [.46, .38]])), place(0, y, 0, 0, 0, 0, [1, 1, .62]), PALE); wheel(b, 0, y + .98, .52, RED);
-    for (const s of [-1, 1]) { if (!bare) yaksha(b, place(s * .82, y - .02, 0, 0, 0, 0, [s, 1, 1])); box(b, .42, .14, .36, s * X, y + .04, 0, PALE); triratna(b, s * X, y + .1, 1.32, RED); if (!bare) lion(b, place(s * 2.35, y - .08, 0, s * PI / 2, 0, 0, .62), RED, 6); }
+    const y = TOP + .08; put(b, lump(stack([[0, .42], [.10, .46], [.16, .34], [.34, .30], [.40, .38], [.46, .38]])), place(0, y, 0, 0, 0, 0, [1, 1.3, .62]), PALE); wheel(b, 0, HIGH - .6 * 1.13, .6, RED);
+    for (const s of [-1, 1]) { if (!bare) yaksha(b, place(s * .82, y - .02, 0, 0, 0, 0, [s, 1, 1])); box(b, .42, .14, .36, s * X, y + .04, 0, PALE); triratna(b, s * X, y + .1, 1.32, RED); if (!bare) lion(b, place(s * 2.2, y - .08, 0, s * PI / 2, 0, 0, .62), RED, 6); }
   }); yield;
 }

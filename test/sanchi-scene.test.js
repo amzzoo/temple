@@ -68,3 +68,9 @@ test('跑得动；不用下载模型；只有叶子才挖洞；没有灯和佛�
     const things = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { things.add(r); r.addEventListener('dispose', () => freed.add(r)); } }); b.update(1000); b.dispose(); assert.equal(scene.children.length, 0); assert.equal(scene.userData.ground, undefined); assert.equal(freed.size, things.size);
   }
 });
+
+test('四座门的总高照 Fergusson：北 35 英尺、东 33 英尺，南、西在中间；北门下梁宽 20 英尺；柱头顶上就是下梁的底；换圆雕时占的地方不变', async () => {
+  const { torana, BEAMS, CAPITAL, CAPITALS } = await import('../public/scene3d/sanchi-gate.js'), { Batch, place } = await import('../public/scene3d/foguang-kit.js'), size = (key, bare) => { const b = new Batch(); for (const _ of torana(b, place(0, 0, 0), key, false, bare)); const g = b.build(); g.computeBoundingBox(); return g.boundingBox.getSize(new T.Vector3()); };
+  const [n, e, s, W] = ['n', 'e', 's', 'w'].map((k) => size(k)), ft = (m) => m / .3048; assert.ok(Math.abs(ft(n.y) - 35) < .1 && Math.abs(ft(e.y) - 33) < .1 && Math.abs(ft(n.x) - 20) < .1); for (const g of [s, W]) assert.ok(g.y < n.y && g.y > e.y); assert.ok(Math.abs(ft(size('s', true).y) - 17) < .1);
+  assert.ok(Math.abs(BEAMS[0][0] + .079 - CAPITAL.y - CAPITAL.h) < .01); let seen = 0; CAPITALS.elephant = (b, kind) => { seen++; assert.equal(kind, 'elephant'); }; size('n'); CAPITALS.elephant = null; assert.equal(seen, 2);
+});
