@@ -502,8 +502,8 @@ export function createScene3D(cv, opts) {
       if(!warmed){warmed=1;times.built=Math.round(performance.now());come.first(nearby(scene,camera,30)).catch(e=>{if(!disposed)console.warn('[3d] 着色器没有先编译：',e);}).finally(()=>{warmed=2;times.ground=Math.round(performance.now());come.open();come.all.then(()=>{times.all=Math.round(performance.now());});});}
       empty.background=scene.background;renderer.render(empty,camera);return;
     }
+    const submitStart=performance.now();
     come.frame(()=>{const restoreCasters=sunShadows.beforeRender(scene);renderer.render(scene, camera);restoreCasters?.();});
-    const submitStart=started;
     submissions.push(performance.now()-submitStart);if(submissions.length>60)submissions.shift();
     timings.push(performance.now()-started);if(timings.length>240)timings.shift();
     if(firstFrame){firstFrame=false;onFirstFrame?.();}

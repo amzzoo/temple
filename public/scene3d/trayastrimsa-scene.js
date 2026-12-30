@@ -5,7 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
 import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
-import { createFinish } from './finish.js';
+import { createFinish, single } from './finish.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
 import { createField } from './traya-field.js';
@@ -56,7 +56,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   }
 
   // ---- 地、池、外缘 ----
-  await fin.rest(); add('ground', ground(), mat.ground); await fin.rest(); { const m = new T.InstancedMesh(skirt(), mat.stone, 1); m.name = 'skirt'; m.setMatrixAt(0, new T.Matrix4()); m.setColorAt(0, new T.Color(1, 1, 1)); root.add(m); } // 只有一件也写成实例：和别的宝作用同一个着色器 await fin.rest(); add('water', water(), mat.water);
+  await fin.rest(); add('ground', ground(), mat.ground); await fin.rest(); { const m = single(skirt(), mat.stone, .86, .22); m.name = 'skirt'; m.setColorAt(0, new T.Color(1, 1, 1)); root.add(m); } await fin.rest(); add('water', water(), mat.water);
   scene.onBeforeRender = (r, s, camera) => { if (camera.isPerspectiveCamera && camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); } };
   first?.({ update(tms, focus) { clock.value = tms * .001; if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); } }); await put('pool', nandaPool, [[POOL.x, 0, POOL.z]], 40);
   await put('rim-rail', rimRail, rimRows(), 34, -1); await put('pond', F.pond, PONDS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]), 40);

@@ -1,5 +1,6 @@
 // 换图时主线程被什么占住、连线有没有断（#758）：一趟走完各处，每处报多久到、最长的几段（建几何等程序 / 着色器 / 贴图 / 顶点 / 绘制 / 回读 / canvas）
 //   node scripts/shot.mjs <repo> "debug" <out.png> "1" 5 scripts/shots/stall.mjs <high|low> [地图,地图…] [slow：照正式网站的网路，往返 270 毫秒、每秒 1.5 MB] [slow1：只有第一处照正式网站] [stay=秒：先在那烂陀寺站一会儿] [shots：每处留一张图] [profile=档名：连程序花在哪里一起存下来] [cap=90：走到第几秒就不再去下一处] [block=33：最后占住主线程 33 秒]
+// early：刚看得到地面时也拍一张（会占一点时间，量数字时不要开）
 // 只有电脑，没有真手机：low 是同一台电脑上开手机画质
 const ALL = 'mountain,sumeru,trayastrimsa,yama,tushita,nirmanarati,naga,bamboo,jeta,gijjhakuta,foguang,samye,jingshansong,mogao';
 const probe = (cores) => `(()=>{
@@ -49,7 +50,7 @@ export default async function ({ app, ev, send, until, shot, sleep, port, args: 
     try {
       const w = room.maps[p().map ?? 'nalanda'].world, q = room.where(me), had = Object.entries(w.objects).find(([, o]) => o.to === map); if (had) delete w.objects[had[0]]; w.objects.test = { x: q.x, z: q.z, reach: 5, to: map }; p().last.go = 0;
       const from = await ev(`(()=>{const t=performance.now();__js.send({t:'go',map:'${map}'});return t})()`); await until(`__js.S.map==='${map}'`, 60); await ev(WALK(from)); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 60); delete w.objects.test; if (had) w.objects[had[0]] = had[1];
-      const ready = await ev(`(async()=>{await __js.scene.ready;return Math.round(performance.now()-${from})})()`); let steady = null; for (let i = 0; i < 20 && steady === null && Date.now() < hard; i++) { await sleep(700); steady = await ev(STEADY(`(${from}+${ready})`)); }
+      const ready = await ev(`(async()=>{await __js.scene.ready;return Math.round(performance.now()-${from})})()`); if (more.includes('early')) await shot(map + '-early'); let steady = null; for (let i = 0; i < 20 && steady === null && Date.now() < hard; i++) { await sleep(700); steady = await ev(STEADY(`(${from}+${ready})`)); }
       let times = null; for (let i = 0; i < 80 && Date.now() < hard; i++) { times = await ev(TIMES); if (!times || times.all) break; await sleep(500); }
       const q2 = await ev(`(()=>{const p=__js.S.people.get(__js.S.me);return [p.x,p.z]})()`), rel = (k) => (times?.[k] ? Math.round(times[k] - from) : '没有');
       console.log(map.padEnd(13), '天地建好', rel('built'), '看得到地面', rel('ground'), '能走', await ev(WALKED), '全部到齐', rel('all'), '| 着色器', JSON.stringify((await ev(PROGS(from))).slice(0, 14)), '站在', q2.join());

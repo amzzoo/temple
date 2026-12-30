@@ -3,7 +3,7 @@
 // 近处全部在程序里拼，没有要下载的模型。天人还没有做，画面里也没有人形。人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, HALL, THRONE, SEATS, SEAT_R, SHRINES, KINDS, RANKS, POSTS, POST, LAKES, LAKE_R, LANE } from '../shared/paranirmita.js';
-import { createFinish, finishTexture } from './finish.js';
+import { createFinish, finishTexture, single } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rnd, seedAt, span } from './yama-forms.js';
 import { footMap } from './tushita-nature.js';
@@ -54,7 +54,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   both('hall', (f, fine) => F.hallFace(f, !fine), quarter, 0, (x, z, i, at) => { if (Math.hypot(at.x - HALL.x, at.z - HALL.z) < 26) return true; const a = Math.atan2(at.x - HALL.x, at.z - HALL.z) - i * Math.PI / 2; return Math.cos(a) > (Math.hypot(at.x - HALL.x, at.z - HALL.z) > 120 ? .75 : .5); }); await rest();
   const crown = [[HALL.x, HALL.y, HALL.z]]; both('crown', (f, fine) => F.hallCrown(f, !fine), crown, null, 260); await rest();
   both('room', (f, fine) => F.hallRoom(f, !fine), crown, null, 78, { shade: .22 }); await rest();
-  add('throne', smooth(F.throne(fin, low), 0), mat.gem, HALL.x, HALL.y, HALL.z);
+  { const m = single(smooth(F.throne(fin, low), 0), mat.gem, .94, .12, HALL.x, HALL.y, HALL.z); m.name = 'throne'; root.add(m); }
   both('seats', (f, fine) => F.seat(f, SEAT_R, 2.3, 12, !fine), SEATS.map(([x, z]) => [x, HALL.y, z]), 0, 60); await rest();
   const tops = root.children.filter((o) => /^crown/.test(o.name));
 

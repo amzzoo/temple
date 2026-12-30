@@ -192,6 +192,13 @@ vec4 finBody(vec3 p,vec3 at){ vec3 d=normalize(p-cameraPosition); d.y=abs(d.y); 
 vec3 finTurn(vec3 n,float k){ return normalize(n-(finBend-n*dot(finBend,n))*k); }
 `;
 
+// 只有一件的也写成实例，和别的宝作用同一个着色器，不必多编译一份（#758）。
+// 实例会照自己站的位置有明有暗：dark+range*fract(sin(dot(xz,(12.9,78.2)))*43.7)。这一件不要明暗，就让实例偏一毫米左右、刚好算出 1，整件再移回来
+export function single(geometry, material, dark, range, x = 0, y = 0, z = 0) {
+  const m = new T.InstancedMesh(geometry, material, 1), off = Math.asin((1 - dark) / range / 43.7) / 12.9;
+  m.setMatrixAt(0, new T.Matrix4().makeTranslation(off, 0, 0)); m.position.set(x - off, y, z); return m;
+}
+
 // 接到 three 自带的 MeshStandardMaterial 上；和别的 onBeforeCompile 可以叠着用（放在它们后面）
 export function dress(material, { low = false, bump = .11, glow = .16, tag = '' } = {}) {
   const before = material.onBeforeCompile, tex = finishTexture();

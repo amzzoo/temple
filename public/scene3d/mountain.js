@@ -25,7 +25,7 @@ export function createMountain(cv, opts) {
   const oldShadow=renderer.shadowMap.autoUpdate;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
   const scene = new THREE.Scene(), empty = new THREE.Scene(), waiting = empty.background = dawn(); // 第一批没好以前只画 empty（warm.js）
-  let shown = false, see; const sight = new Promise((r) => { see = r; }), times = { start: Math.round(performance.now()) }, stamp = (k) => { times[k] = Math.round(performance.now()); };
+  let shown = false, risen = false, see; const sight = new Promise((r) => { see = r; }), times = { start: Math.round(performance.now()) }, stamp = (k) => { times[k] = Math.round(performance.now()); };
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const viewer = scripture(cv,renderer,on);
   const light = daylight(scene, camera, renderer, lowPower);
@@ -269,7 +269,9 @@ export function createMountain(cv, opts) {
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
     if (viewer.active) { exits?.hide(); return viewer.frame(tms); }
-    update(tms);lod(tms); if (shown) come.frame(() => renderer.render(scene, camera)); else renderer.render(empty, camera);
+    update(tms);lod(tms); if (!shown || !risen) renderer.render(empty, camera);
+    if (!shown) return; if (!risen) { risen = true; come.crossfade?.snap(); } // 从那一片天色化开
+    come.frame(() => renderer.render(scene, camera));
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   on(window,'resize', resize);

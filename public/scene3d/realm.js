@@ -73,7 +73,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const waiting = scene.background = dawn(), empty = new THREE.Scene(); empty.background = waiting; // 地方还没好以前只画 empty：不画建到一半的，也不会为它停下来编译
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
-  let built = null, exits = null, shown = false; const times = {}, stamp = (k) => { times[k] = Math.round(performance.now()); }; stamp('start'); // exits：可以去下一处的地方的光（#734）
+  let built = null, exits = null, shown = false, risen = false; const times = {}, stamp = (k) => { times[k] = Math.round(performance.now()); }; stamp('start'); // exits：可以去下一处的地方的光（#734）
 
   function release(root) {
     const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose?.(); } };
@@ -97,7 +97,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   // 天、地、主路、自己的人先出来，能走；其余由近到远淡入（warm.js 的 arrivals）
   const come = arrivals(renderer, scene, camera, { signal: life.signal, onShow: () => { renderer.shadowMap.needsUpdate = true; } });
   let see; const seen = new Promise((r) => { see = r; });
-  const dress = (tms) => { built?.update?.(tms, focus); if (renderer.shadowMap.enabled || scene.onBeforeRender) scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); };
+  const dress = (tms) => { built?.update?.(tms, focus); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); };
   async function show(part, list) {
     if (part.far) { camera.far = part.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
     built = part; await people.ready; if (life.signal.aborted) return;
@@ -244,7 +244,9 @@ export function createRealm(cv, opts, { elevation, load }) {
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
     update(tms);
-    if (shown) come.frame(() => renderer.render(scene, camera)); else renderer.render(empty, camera);
+    if (!shown || !risen) renderer.render(empty, camera);
+    if (!shown) return; if (!risen) { risen = true; come.crossfade?.snap(); } // 从那一片天色化开
+    come.frame(() => renderer.render(scene, camera));
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   on(window, 'resize', resize);
