@@ -54,3 +54,10 @@ export function wanted(focus, frustum, near = NEAR, far = Infinity) {
   }
   return out.sort((a, b) => a[1] - b[1]).map(([name]) => name);
 }
+// 一起要的几十件分两批：正对着的那一座最大的房舍，加上小件（灯、墙），先下载；两旁的、树、草随后。一起要的话每件都只分到一点，全部挤到最后才到（#758）
+const PLANTS = /^(tree|forest|scrub|bodhi|leaves|shoreReeds|ridges|pool|garden)/, size = new T.Vector3(), middle = new T.Vector3();
+export function leading(names, focus, dir) { // dir：镜头看的方向
+  const list = names.map((n) => boxes.find((b) => b.name === n)), look = Math.hypot(dir.x, dir.z) || 1; let best = null, most = 0;
+  for (const b of list) if (!PLANTS.test(b.name)) { b.box.getSize(size); b.box.getCenter(middle); const x = middle.x - focus.x, z = middle.z - focus.z, d = Math.max(4, Math.hypot(x, z)), k = Math.max(0, (x * dir.x + z * dir.z) / d / look), s = Math.max(size.x, size.z) * size.y / d / d * k * k; if (s > most) { most = s; best = b.name; } }
+  const small = (b) => { b.box.getSize(size); return size.x * size.y * size.z < 8; }, front = best ? list.filter((b) => b.name === best || small(b)).map((b) => b.name) : names; return [front, names.filter((n) => !front.includes(n))];
+}

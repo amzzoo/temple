@@ -35,4 +35,5 @@ export function build() {
   for (let i = 0; i < b.p.length; i += 3) { b.p[i] *= S; b.p[i + 1] *= S; b.p[i + 2] = GATE.z0 + b.p[i + 2] * S; }
   return b;
 }
-export const southGate = ({ small, renderer, breath, signal }) => createBaked({ name: 'south-gate', geometry: build().geometry(), atlas: `/textures/traya-gate${small ? '-half' : ''}.webp`, breath, renderer, signal });
+export const picture = (small) => `/textures/traya-gate${small ? '-half' : ''}.webp`;
+export const southGate = ({ small, renderer, breath, signal, load }) => createBaked({ name: 'south-gate', geometry: build().geometry(), atlas: picture(small), breath, renderer, signal, load });

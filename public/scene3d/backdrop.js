@@ -90,9 +90,9 @@ vec3 airlight(vec3 v){ vec3 s=heaven(normalize(vec3(v.x,max(v.y,.0)*.6+.035,v.z)
 float haze(float d,float y){ return 1.-exp(-pow(d*air.x,1.4)-air.y*smoothstep(80.,500.,d)*exp(-max(y-air.z,0.)/air.w)); }`;
 
 const DEFAULT_SKY = 'vec3 heaven(vec3 d){ return mix(vec3(.72,.8,.84),vec3(.13,.32,.6),smoothstep(0.,.7,d.y)); }';
-async function picture(url, signal) {
-  const r = await fetch(url, { signal }); if (!r.ok) throw new Error('远景 HTTP ' + r.status + ' ' + url);
-  const t = new T.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+export async function picture(url, signal) {
+  let data; for (let i = 0; !data; i++) try { const r = await fetch(url, { signal }); if (!r.ok) throw new Error('远景 HTTP ' + r.status + ' ' + url); data = await r.blob(); } catch (e) { if (signal?.aborted || i > 1) throw e; await new Promise((r) => setTimeout(r, 1000 * 2 ** i)); } // 近处已经出来了，断一次不要整处换成方块
+  const t = new T.Texture(await createImageBitmap(data, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
 // atlas、clouds、horizon 是网址（没有就不画那一样）；layout(b, low) 摆楼台；puffs 是云 [x, y, z, 宽, 0–3 哪一种, 冷暖 0–1]
@@ -103,10 +103,10 @@ export async function createBaked({ name, geometry, atlas, breath = { value: 1 }
     fragmentShader: `varying vec2 u; varying vec3 k; uniform sampler2D map; uniform float breath; void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; float lit=smoothstep(.52,.66,t.g)*smoothstep(.88,.98,t.r)*(1.-smoothstep(.42,.6,t.b)); vec3 c=t.rgb*mix(k,vec3(1.),lit); c+=vec3(1.,.6,.25)*smoothstep(.75,1.,t.r)*smoothstep(.1,.4,t.r-t.b)*(breath-1.)*.8; gl_FragColor=vec4(c,a); ${END}}` })); o.name = name; o.userData.map = map; return o;
 }
 
-export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout, puffs = [], sky = DEFAULT_SKY, aura = [0, .2, -1], air = {}, low = false, renderer, signal, load = picture }) {
+export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout, puffs = [], sky = DEFAULT_SKY, aura = [0, .2, -1], air = {}, breath = { value: 1 }, low = false, renderer, signal, load = picture }) {
   const group = new T.Group(); group.name = 'backdrop'; const b = new Builder(kit, size); layout(b, low); const geometry = b.geometry(), tex = await Promise.all([atlas, puffs.length && clouds, horizon].map((u) => (u ? load(u, signal) : null)));
   signal?.throwIfAborted(); tex[0] = await squeeze(renderer, tex[0], signal); // 最大的一张在显卡里压；云和天边是柔的渐层，压了会有格子，照原样
-  const clock = { value: 0 }, shared = { clock, breath: { value: 1 }, aura: { value: new T.Vector3(...aura).normalize() }, air: { value: new T.Vector4(1 / (air.reach ?? 2600), air.mist ?? .9, air.base ?? -10, air.height ?? 34) } };
+  const clock = { value: 0 }, shared = { clock, breath, aura: { value: new T.Vector3(...aura).normalize() }, air: { value: new T.Vector4(1 / (air.reach ?? 2600), air.mist ?? .9, air.base ?? -10, air.height ?? 34) } };
   const add = (name, g, m, order) => { const o = new T.Mesh(g, m); o.name = name; o.renderOrder = order; o.frustumCulled = false; group.add(o); return o; };
   const soft = { transparent: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, depthWrite: false }; // 留在不透明的那一批里画，才能排在近处的东西前面
 

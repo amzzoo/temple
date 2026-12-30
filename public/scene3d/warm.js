@@ -99,8 +99,9 @@ function fader(renderer) {
 const EVERY = 160, MANY = 10; // 隔多久放一批（毫秒）、一批最多几件：一次放太多，传贴图、传顶点会停一下
 export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, rest = pacer(signal) } = {}) {
   let done; const all = new Promise((r) => { done = r; });
-  if (!parallel(renderer)) return { early() {}, first: async () => {}, open: (whole = true) => { if (whole) { wake(scene); done(); } }, frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
+  if (!parallel(renderer)) return { early() {}, first: async () => {}, change: (f) => f(), open: (whole = true) => { if (whole) { wake(scene); done(); } }, frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
   const known = new WeakMap(), lit = new WeakSet(), early = new WeakSet(), busy = new WeakSet(), held = new Map(), queue = new Set(), ready = new Set(), shades = [], had = new Set(), fade = fader(renderer), of = (m) => renderer.properties.get(m);
+  const changes = []; let drawing = false; // change：等下一格一起换
   let opened = false, ended = false, running = false, last = 0, swaps = 0, spare = false;
   const mats = (o) => [o.material].flat().filter(Boolean), sort = (o) => [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.geometry?.attributes.color, !!o.geometry?.attributes.uv, !!o.geometry?.attributes.normal].join(); // 同一个材质，这几样不同就是不同的着色器
   const met = (o) => mats(o).every((m) => known.get(m)?.has(sort(o))), meet = (o) => { for (const m of mats(o)) { if (!known.has(m)) known.set(m, new Set()); known.get(m).add(sort(o)); } };
@@ -141,7 +142,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
     scene.traverseVisible((o) => {
       if (o.isLight) { if (!lit.has(o)) { lit.add(o); lamps.push(o); } return; }
       if (!o.material || held.has(o) || !drawn(o)) return;
-      if (!met(o) || !ended && !early.has(o)) { held.set(o, o.layers.mask); o.layers.mask = 0; queue.add(o); return; }
+      if (!met(o) || !ended && !early.has(o)) { held.set(o, o.layers.mask); o.layers.mask = 0; (met(o) && !o.castShadow && mats(o).every((m) => of(m).__version === m.version) ? ready : queue).add(o); return; } // 着色器地面已经用过的，不用再排队等别人编译
       for (const m of mats(o)) if (!busy.has(m) && of(m).__version !== undefined && of(m).__version !== m.version) { if (!stale.has(m)) stale.set(m, []); stale.get(m).push(o); }
     });
     for (const [m, users] of stale) swap(m, users);
@@ -167,10 +168,11 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
       if (!list) { list = []; scene.traverseVisible((o) => { if (o.material && drawn(o)) list.push(o); }); }
       renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(renderer, programs(renderer, fade.stage.children), signal); for (const o of list) { meet(o); early.add(o); } // 场景没建完以前只有这些露出来：后来建的就算材质已经编译过也先藏着，等 open（或场景自己叫的 more，就是 open(false)）再淡入，一座房子不会先出来半座
     },
+    change(f) { if (drawing) changes.push(f); else f(); }, // 已经在画的东西换样子（素的换成有雕花的）：下一格换，盖着旧的画面化开，不会一跳
     open(whole = true) { opened = true; ended ||= whole; }, // open(false)：先到的可以出现了，场景还没建完
     frame(draw) {
-      look(); const out = release();
-      if (out.length) { draw(); fade.draw(); fade.snap(); last = performance.now(); for (const o of out) { o.layers.mask = held.get(o); held.delete(o); ready.delete(o); meet(o); early.add(o); } onShow(); }
+      drawing = true; look(); const out = release();
+      if (out.length || changes.length) { draw(); fade.draw(); fade.snap(); if (out.length) last = performance.now(); for (const f of changes.splice(0)) f(); for (const o of out) { o.layers.mask = held.get(o); held.delete(o); ready.delete(o); meet(o); early.add(o); } onShow(); }
       draw(); fade.draw();
       if (ended && !held.size && !queue.size && !running && !spare) { spare = true; done(); prepare().catch(() => {}); }
     },

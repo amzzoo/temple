@@ -56,3 +56,10 @@ test('已经在画的换着色器：一直看得见，用替身编译好才换',
 test('没有这个扩展：不藏、不等，照旧', async () => {
   let drew = 0; const come = arrivals({ extensions: { has: () => false } }, new T.Scene(), null); await come.first(); come.frame(() => drew++); come.open(); await come.all; assert.equal(drew, 1);
 });
+
+test('分批来的：着色器地面用过的，不排在还在编译的后面；已经在画的换样子，盖着旧的画面化开，还没画过就直接换', async () => {
+  const { r, scene, life, come } = setup(), stone = new T.MeshStandardMaterial(), road = mesh(scene, stone); let k = 0; come.change(() => k++); assert.equal(k, 1); await come.first([road]); come.open(false);
+  const slow = new T.MeshLambertMaterial(), send = r.compile; r.compile = (o, ...a) => { send(o, ...a); o.traverse((x) => { if (x.material === slow) for (const p of r.properties.get(slow).programs.values()) p.isReady = () => false; }); }; // 一直编译不好的一件，离得更近
+  const leaf = mesh(scene, slow, -2), hall = mesh(scene, stone, -90); come.frame(() => {}); assert.equal(hall.layers.mask, 1); assert.equal(leaf.layers.mask, 0);
+  await wait(500); assert.ok(!come.crossfade.on); let drew = 0; come.change(() => { assert.equal(drew, 1, '旧的先画一次'); k++; }); assert.equal(k, 1); come.frame(() => drew++); assert.equal(k, 2); assert.equal(drew, 2); assert.ok(come.crossfade.on); life.abort();
+});
