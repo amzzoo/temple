@@ -1,0 +1,53 @@
+// 静山寺 · 须弥山成百上千的构件怎么画（#710）：每一种一份几何，照镜头挑看得到的，近的画细的、远的画粗的，太远的不画；
+// 影子另外用粗的那一份，只在重画阴影的那一格画，和镜头看不看得到无关。
+//   const field = createField(group, { peek });
+//   field.add({ items: [{ m, pair }], near: 几何, far: 几何, material, farMaterial, radius, limit, cast: 几何, casts: (item) => 真假 });
+//   每格 field.update(camera, focus)；重画阴影前 field.shade(中心)。
+import * as T from '../vendor/three.module.min.js';
+import { BAND } from './sumeru-look.js';
+
+const REACH = 62; // 离阴影中心多远以内的东西才投影子
+
+export function createField(group) {
+  const kinds = [], frustum = new T.Frustum(), mat = new T.Matrix4(), seen = new T.Matrix4(), ball = new T.Sphere(), at = new T.Vector3(1e9, 0, 0);
+  const share = (g, n) => { const o = new T.BufferGeometry(); o.index = g.index; Object.assign(o.attributes, g.attributes); o.setAttribute('pair', new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage)); return o; };
+  const mesh = (g, material, n) => { const o = new T.InstancedMesh(share(g, n), material, n); o.count = 0; o.frustumCulled = false; o.matrixAutoUpdate = false; o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.receiveShadow = true; group.add(o); return o; };
+  const put = (o, item, radius, side) => { const i = o.count++; item.m.toArray(o.instanceMatrix.array, i * 16); const a = o.geometry.attributes.pair.array, k = i * 4; a[k] = item.pair[0]; a[k + 1] = item.pair[1]; a[k + 2] = radius; a[k + 3] = side; };
+  const send = (o) => { o.visible = o.count > 0; for (const a of [o.instanceMatrix, o.geometry.attributes.pair]) { a.clearUpdateRanges(); a.addUpdateRange(0, o.count * a.itemSize); a.needsUpdate = true; } };
+  return {
+    add({ items, near = null, far = null, material, farMaterial = material, radius = 0, limit = Infinity, cast = null, casts = () => true, order = 0 }) {
+      if (!items.length) return;
+      const g = near || far, c = g.boundingSphere, scale = new T.Vector3();
+      const list = items.map((o) => { scale.setFromMatrixScale(o.m); return { m: o.m, pair: o.pair || [0, 0], c: c.center.clone().applyMatrix4(o.m), r: c.radius * Math.max(scale.x, scale.y, scale.z), p: new T.Vector3().setFromMatrixPosition(o.m), shade: cast && casts(o) }; });
+      const k = { list, radius, limit, near: near && mesh(near, material, list.length), far: far && mesh(far, farMaterial, list.length), cast: null };
+      for (const o of [k.near, k.far]) if (o) o.renderOrder = order;
+      const shady = list.filter((o) => o.shade).length;
+      if (shady) { // 影子：平常那一格一件也不画，画阴影贴图时才有数
+        const o = k.cast = mesh(cast, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }), shady); o.castShadow = true; o.receiveShadow = false; o.renderOrder = -20;
+        let n = 0; o.userData.set = () => { n = o.count; o.count = 0; o.visible = n > 0; };
+        o.onBeforeShadow = () => { o.count = n; }; o.onAfterShadow = () => { o.count = 0; };
+      }
+      kinds.push(k);
+    },
+    // 镜头没动就不用重挑
+    update(camera, focus, force = false) {
+      mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      if (!force && at.distanceToSquared(focus) < .01 && mat.elements.every((v, i) => Math.abs(v - seen.elements[i]) < 1e-4)) return;
+      seen.copy(mat); at.copy(focus); frustum.setFromProjectionMatrix(mat);
+      for (const { list, radius, limit, near, far } of kinds) {
+        if (near) near.count = 0; if (far) far.count = 0;
+        for (const o of list) {
+          const d = o.p.distanceTo(focus); if (d > limit) continue;
+          ball.center.copy(o.c); ball.radius = o.r + .3; if (!frustum.intersectsSphere(ball)) continue;
+          if (near && (!far || d < radius + BAND)) put(near, o, radius, far ? -1 : 0);
+          if (far && (!near || d > radius)) put(far, o, radius, near ? 1 : 0);
+        }
+        if (near) send(near); if (far) send(far);
+      }
+    },
+    shade(centre) {
+      for (const { list, cast } of kinds) if (cast) { cast.count = 0; for (const o of list) if (o.shade && Math.hypot(o.c.x - centre.x, o.c.z - centre.z) < REACH + o.r) put(cast, o, 0, 0); send(cast); cast.userData.set(); }
+    },
+    dispose() { for (const { near, far, cast } of kinds) for (const o of [near, far, cast]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.dispose(); if (o === cast) o.material.dispose(); } },
+  };
+}
