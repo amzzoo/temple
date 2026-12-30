@@ -11,6 +11,7 @@ const world = buildTrayastrimsa(), { x0, x1, half, lanes } = STAIRS, KIND = { �
 const built = await buildStairs({ lowPower: false });
 const solid = built.group.children.filter((o) => o.isInstancedMesh);
 const parts = (re) => solid.filter((o) => re.test(o.name));
+for (const o of solid) if (o.name.endsWith('-far')) o.count = o.instanceMatrix.count; // 还没有访客时远处的粗版本不画；这里两种都要查
 const m = new THREE.Matrix4(), v = new THREE.Vector3();
 // 每个实例的每个三角形的重心和三个角（世界坐标）
 function* corners(mesh) {
@@ -32,7 +33,7 @@ test('踏步的面贴着共享地图的高度，最多差半级；三道和最�
 });
 
 test('材质照共享地图：左（北）玛瑙、中阎浮檀金、右（南）琉璃，踏步和栏杆都是', () => {
-  for (const mesh of parts(/step-|curb|post|bar|coping|newel|slab|root/)) {
+  for (const mesh of parts(/step|curb|post|bar|coping|newel|slab|root/)) {
     if (/link/.test(mesh.name)) continue;
     const stone = mesh.geometry.attributes.aStone;
     for (let i = 0; i < mesh.count; i++) {
@@ -51,13 +52,14 @@ test('栏杆、边石都不伸进可走的范围', () => {
   }
 });
 
-test('往下没入云光，不停在走得到的尽头；面数、绘制次数在预算里，手机更少', async () => {
-  let low = Infinity; for (const mesh of parts(/step-far/)) for (const p of corners(mesh)) low = Math.min(low, p.y);
-  assert.ok(low < elevation(x1) - 8);
-  const cost = (g) => { let tri = 0, draws = 0; g.traverse((o) => { if (o.geometry) { draws++; tri += (o.geometry.index || o.geometry.attributes.position).count / 3 * (o.count ?? o.geometry.instanceCount ?? 1); } }); return { tri, draws }; };
-  const a = cost(built.group), phone = await buildStairs({ lowPower: true }), b = cost(phone.group);
-  assert.ok(a.tri < 175000 && a.draws <= 20, JSON.stringify(a)); assert.ok(b.tri < 105000, JSON.stringify(b));
-  phone.dispose();
+test('往下没入云海，栏杆的断口也在云海下面；站在哪里面数都在预算里，手机更少', async () => {
+  const sea = -10.5, end = (g, name) => { let y = -99, x = 0; const o = g.children.find((q) => q.name === name); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); if (m.elements[12] > x + .01) { x = m.elements[12]; y = -99; } if (Math.abs(m.elements[12] - x) < .01) y = Math.max(y, m.elements[13]); } return y; };
+  const cost = (g) => { let tri = 0, draws = 0; g.traverse((o) => { if (o.isMesh && o.visible) { draws++; tri += (o.geometry.index || o.geometry.attributes.position).count / 3 * o.count; } }); return { tri, draws }; };
+  for (const [lowPower, most] of [[false, 150000], [true, 90000]]) {
+    const b = await buildStairs({ lowPower, sea }); assert.ok(end(b.group, 'stairs-newel') + 1.79 < sea, '最下面一根望柱');
+    let top = { tri: 0, draws: 0 }; for (let x = 0; x <= x1; x += 2) { b.update({ x, z: 27 }); const c = cost(b.group); if (c.tri > top.tri) top = c; assert.ok(c.draws <= 20); }
+    console.log(lowPower ? '手机' : '一般', top); assert.ok(top.tri < most, JSON.stringify(top)); b.dispose();
+  }
 });
 
 test('离开时停得下来、放得掉', async () => {
@@ -65,6 +67,6 @@ test('离开时停得下来、放得掉', async () => {
   await assert.rejects(buildStairs({ signal: stop.signal }));
   const s = await buildStairs({ lowPower: true }), scene = new THREE.Scene(); scene.add(s.group); let freed = 0;
   s.group.traverse((o) => o.geometry?.addEventListener('dispose', () => freed++));
-  const want = s.group.children.length; s.update(1000); s.dispose();
+  const want = s.group.children.length; s.update({ x: 90, z: 27 }); s.dispose();
   assert.equal(freed, want); assert.equal(scene.children.length, 0);
 });

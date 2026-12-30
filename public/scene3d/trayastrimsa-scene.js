@@ -3,12 +3,14 @@
 // 人物、镜头、点地面由 realm.js 做。这里只放景、天空、雾、灯光。
 import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
-import { GROUND_HALF as G, CITY, HALL, PALACE, GARDENS, GARDEN_HALF, STONE_OFF, STONE_R, POOL, TREE, NAGA, STAIRS, elevation } from '../shared/trayastrimsa.js';
+import { GROUND_HALF as G, CITY, HALL, PALACE, GARDENS, GARDEN_HALF, STONE_OFF, STONE_R, POOL, TREE, NAGA, STAIRS } from '../shared/trayastrimsa.js';
+import { buildStairs, EDGE_Z, MIST } from './jeweled-stairs.js';
+import { PEEK, SWAP_FRAG, SWAP_VERT, coarse, createSwaps, share } from './near-far.js';
 
 export const RIM = G + 11;           // 平台画到这里；G 以外不能走，放行树
 export const CLOUD_Y = -10.5;        // 云海：日月都在这层云下面
 const PARTS = ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'];
-const LANE0 = STAIRS.lanes[0].z - STAIRS.half - 1.2, LANE1 = STAIRS.lanes[2].z + STAIRS.half + 1.2; // 三道宝阶连两侧的栏杆
+const [LANE0, LANE1] = EDGE_Z;       // 平台给三道宝阶留的缺口
 const SOUTH = 8;                     // 南边入口的半宽，和 shared 的 toSumeru 一样
 
 // 七宝的颜色（配对照长阿含：金树银叶、银树金叶……）
@@ -40,13 +42,6 @@ class Mould {
     this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
     this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col); if (y0 > .02) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], col);
     return this;
-  }
-  // 斜着往下的长条（宝阶的栏杆）：lo、hi 是离坡面的高度
-  slab(x0, x1, z0, z1, lo, hi, hex, k) {
-    const a = elevation(x0), b = elevation(x1), col = rgb(hex, k), P = (x, e, h, z) => [x, e + h, z];
-    this.quad(P(x0, a, lo, z1), P(x1, b, lo, z1), P(x1, b, hi, z1), P(x0, a, hi, z1), col); this.quad(P(x1, b, lo, z0), P(x0, a, lo, z0), P(x0, a, hi, z0), P(x1, b, hi, z0), col);
-    this.quad(P(x0, a, hi, z1), P(x1, b, hi, z1), P(x1, b, hi, z0), P(x0, a, hi, z0), col); this.quad(P(x1, b, lo, z1), P(x1, b, lo, z0), P(x1, b, hi, z0), P(x1, b, hi, z1), col);
-    this.quad(P(x0, a, lo, z0), P(x0, a, lo, z1), P(x0, a, hi, z1), P(x0, a, hi, z0), col);
   }
   // 旋转体：rows = [[半径, 高, 颜色], ...]；wave 让边缘起莲瓣
   lathe(x, z, rows, n = 16, wave = 0) {
@@ -180,18 +175,14 @@ vec4 wp0=vec4(transformed,1.);
 wp0=instanceMatrix*wp0;
 #endif
 wpos=(modelMatrix*wp0).xyz;`;
-// 镜头和访客之间的东西打成网点，屋顶、树冠不会挡住人
-const PEEK = `if(peek.w>.5){ vec3 ab=peek.xyz-cameraPosition, ap=wpos-cameraPosition; float t=dot(ap,ab)/dot(ab,ab);
-  if(t>.0&&t<.9){ float d=length(ap-ab*t), g=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))); if(d<1.05+g*1.1) discard; } }`;
-
 function materials(tex, peek, clock) {
   const jewel = (flat, move) => {
     const m = new T.MeshStandardMaterial({ vertexColors: true, flatShading: flat, side: T.DoubleSide });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { peek, clock, grain: { value: tex.noise } });
-      s.vertexShader = 'varying vec3 wpos; uniform float clock;\n' + s.vertexShader.replace('#include <begin_vertex>', worldVary(move));
-      s.fragmentShader = 'varying vec3 wpos; uniform vec4 peek; uniform sampler2D grain;\n' + s.fragmentShader
-        .replace('#include <clipping_planes_fragment>', PEEK)
+      s.vertexShader = SWAP_VERT.head + 'varying vec3 wpos; uniform float clock;\n' + s.vertexShader.replace('#include <begin_vertex>', worldVary(move) + SWAP_VERT.body);
+      s.fragmentShader = SWAP_FRAG.head + 'varying vec3 wpos; uniform sampler2D grain;\n' + s.fragmentShader
+        .replace('#include <clipping_planes_fragment>', SWAP_FRAG.body + PEEK)
         .replace('#include <roughnessmap_fragment>', '')
         // 颜色看得出是金的就当金属；其余是宝石。宫殿自己发亮（经：天的宮殿、城墎有光明）
         .replace('#include <metalnessmap_fragment>', `float lamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); vec3 q=diffuseColor.rgb/max(max(diffuseColor.r,diffuseColor.g),max(diffuseColor.b,.001));
@@ -244,11 +235,15 @@ function materials(tex, peek, clock) {
         normal=normalize(normal+(viewMatrix*vec4(a,0.,b,0.)).xyz*.9);`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(.01,.09,.1);');
   };
+  const flower = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .7 });
+  flower.onBeforeCompile = (s) => {
+    s.uniforms.peek = peek; s.vertexShader = SWAP_VERT.head + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + SWAP_VERT.body);
+    s.fragmentShader = SWAP_FRAG.head + s.fragmentShader.replace('#include <clipping_planes_fragment>', SWAP_FRAG.body);
+  };
   return {
-    stone: jewel(false), facet: jewel(true), ground, water,
+    flower, stone: jewel(false), facet: jewel(true), ground, water,
     leaf: jewel(false, 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(1.,position.y);'),
     net: new T.MeshStandardMaterial({ map: tex.net, alphaTest: .35, side: T.DoubleSide, roughness: .35, metalness: .3, emissive: 0x6b4c18, emissiveIntensity: .5 }),
-    flower: new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .7 }),
   };
 }
 
@@ -277,6 +272,7 @@ function heavens(tex, clock) {
         float s=exp(-distance(p.xz,sun.xz*150.)/62.), m=exp(-distance(p.xz,-sun.xz*150.)/46.);
         c+=(${glsl(0xffb347)}*(.35+1.5*deep)*s)+(${glsl(0x9fb8ff)}*(.1+.8*deep)*m);
         vec3 v=normalize(p-cameraPosition); float far=1.-exp(-pow(length(p-cameraPosition)*.0046,2.)); c=mix(c,heaven(vec3(v.x,0.,v.z)),far);
+        vec2 g=(p.xz-vec2(${(STAIRS.x1 + 8).toFixed(1)},${STAIRS.lanes[1].z.toFixed(1)}))/vec2(9.,13.); c=mix(c,vec3(${MIST.join()}),exp(-dot(g,g)*dot(g,g))); // 宝阶没进去的地方：和阶道化成同一种光
         gl_FragColor=vec4(c,1.);${OUT}`,
   }));
   sea.name = 'cloud-sea'; sea.position.y = CLOUD_Y; sea.renderOrder = -9;
@@ -288,11 +284,11 @@ function billows(list, tex) {
   g.setAttribute('at', new T.InstancedBufferAttribute(new Float32Array(list.flat()), 4)); g.instanceCount = list.length;
   const m = new T.Mesh(g, new T.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { grain: { value: tex.noise } },
-    vertexShader: 'attribute vec4 at; varying vec2 u; varying vec3 w; varying float id; void main(){ u=position.xy; id=at.x*.13+at.z*.07; vec4 v=viewMatrix*vec4(at.xyz,1.); v.xy+=position.xy*at.w*vec2(1.,.46); w=at.xyz; gl_Position=projectionMatrix*v; }',
-    fragmentShader: `uniform sampler2D grain; varying vec2 u; varying vec3 w; varying float id; ${SKY}
+    vertexShader: 'attribute vec4 at; varying vec2 u; varying vec3 w; varying float id, up; void main(){ u=position.xy; id=at.x*.13+at.z*.07; vec4 v=viewMatrix*vec4(at.xyz,1.); v.xy+=position.xy*at.w*vec2(1.,.46); w=at.xyz; up=(cameraPosition+(vec4(v.xyz,0.)*viewMatrix).xyz).y; gl_Position=projectionMatrix*v; }',
+    fragmentShader: `uniform sampler2D grain; varying vec2 u; varying vec3 w; varying float id, up; ${SKY}
       void main(){ float n=texture2D(grain,u*.17+id).r*.7+texture2D(grain,u*.45-id).r*.3; float a=1.-smoothstep(.3,1.,length(u)+(.5-n)*.9); if(a<.01) discard;
         vec3 c=mix(${glsl(0xa9c2dc)},${glsl(0xfff8ec)},smoothstep(-.7,.5,u.y+n*.8-.4)), v=normalize(w-cameraPosition); float d=distance(w,cameraPosition); c=mix(c,heaven(vec3(v.x,.02,v.z)),1.-exp(-pow(d*.0044,2.)));
-        gl_FragColor=vec4(c,a*.88*smoothstep(4.,16.,d));${OUT}`,
+        gl_FragColor=vec4(c,a*.88*smoothstep(4.,16.,d)*smoothstep(${(CLOUD_Y + .1).toFixed(1)},${(CLOUD_Y + 2.6).toFixed(1)},up));${OUT}`,
   }));
   m.name = 'billows'; m.frustumCulled = false; m.renderOrder = 5; return m;
 }
@@ -418,32 +414,6 @@ function nagaCourt() {
   return m.done();
 }
 
-// 三道宝阶：能走的一段，每一级的中点正好在 elevation 上；x1 以下继续画进云里（不能走）
-function jewelStairs() {
-  const m = new Mould(), { x0, x1, drop, half, lanes } = STAIRS, slope = drop / (x1 - x0), run = .5, end = x1 + 16;
-  const hue = { left: [0xc96a42, 0xb04a34, 0xe0a27c], middle: [0xe9b142, 0xdca032, 0xf3cd78], right: [0x2a68bd, 0x2258a4, 0x6ea9e0] };
-  for (const l of lanes) for (let i = 0; i * run < end - x0; i++) {
-    const a = x0 + i * run, b = a + run, y = -(i + .5) * run * slope, up = y + run * slope, z0 = l.z - half, z1 = l.z + half, c = hue[l.key], tint = l.key === 'left' ? .86 + .3 * Math.abs(Math.sin(i * 1.7)) : 1; // 玛瑙有纹
-    m.quad([a, y, z1], [b, y, z1], [b, y, z0], [a, y, z0], rgb(c[i % 2], tint)); m.quad([a, y, z1], [a, up, z1], [a, up, z0], [a, y, z0], c[2]); m.quad([b - .07, y + .006, z1], [b, y + .006, z1], [b, y + .006, z0], [b - .07, y + .006, z0], C.gold);
-  }
-  for (let k = 0; k < 2; k++) for (let i = Math.round((x1 - 3 - x0) / run); i * run < x1 - x0; i++) { // 最下面三米三道相通，栏杆之间也要有踏面
-    const a = x0 + i * run, y = -(i + .5) * run * slope; m.box(a, y - .5, lanes[k].z + half, a + run, y, lanes[k + 1].z - half, C.shell, i % 2 ? 1 : .9);
-  }
-  const rail = (z0, z1, to) => {
-    m.slab(x0, to, z0, z1, -.5, .32, C.shell); m.slab(x0, to, z0, z1, .32, .4, C.gold);
-    for (const z of z1 - z0 > 1.3 ? [z0 + .14, z1 - .14] : [(z0 + z1) / 2]) {
-      m.slab(x0, to, z - .06, z + .06, 1.02, 1.14, C.gold); m.slab(x0, to, z - .035, z + .035, .74, .8, C.silver);
-      for (let x = x0 + .3; x < to; x += .75) { const y = elevation(x); m.box(x - .035, y + .3, z - .035, x + .035, y + 1.04, z + .035, C.silver); }
-      for (let x = x0 + .3; x < to + .1; x += 3) { const q = Math.min(x, to - .15), y = elevation(q); m.box(q - .13, y + .2, z - .13, q + .13, y + 1.25, z + .13, C.gold); m.bud(q, y + 1.25, z, .17); }
-    }
-    m.lathe(x0 + .8, (z0 + z1) / 2, [[.4, .1, C.gold], [.26, .7, C.lapis], [.22, 1.5, C.gold], [.4, 1.75, C.shell], [.32, 2.05, C.rose], [.001, 2.45, C.gold]], 10, .05); // 阶首的莲柱
-  };
-  rail(LANE0, lanes[0].z - half, x1); rail(lanes[2].z + half, LANE1, x1);
-  for (let i = 0; i < 2; i++) rail(lanes[i].z + half, lanes[i + 1].z - half, x1 - 3);
-  for (const z of [LANE0 + .04, LANE1 - .04]) m.quad([x0, -16, z], [end, -16, z], [end, -(end - x0) * slope - .3, z], [x0, -.3, z], C.shell, .8); // 侧墙
-  return m.done();
-}
-
 // 平台外缘：须弥四面各一宝（长阿含十八：北金、东银、西水精、南琉璃），一层层没进云里
 function skirt() {
   const m = new Mould(), side = [0x3f78b8, C.silver, C.gold, 0xb5dfe8], N = 24, step = RIM * 2 / N;
@@ -461,11 +431,14 @@ function skirt() {
     m.box(G, -16, z0, RIM + .5, -.02, z1, side[1]);
     for (const [y0, y1, hex] of [[-1, -.3, C.gold], [-2.8, -1.4, C.lapis], [-4.2, -3.6, C.gold], [-7, -4.8, C.lapis], [-8.4, -7.6, C.gold]]) { m.quad([G, y0, edge + d], [RIM + .5, y0, edge + d], [RIM + .5, y1, edge + d], [G, y1, edge + d], hex); m.box(RIM + .4, y0, z0, RIM + .6, y1, z1, hex); }
   }
+  m.quad([G, -16, LANE1], [G, -16, LANE0], [G, 0, LANE0], [G, 0, LANE1], side[1]); // 宝阶顶端底下的石座：封住地面收边的地方
+  for (const [y0, y1, hex] of [[-1.6, -1, C.gold], [-2.8, -1.9, C.lapis], [-4.2, -3.6, C.gold], [-7, -4.8, C.lapis], [-8.4, -7.6, C.gold]]) m.quad([G + .02, y0, LANE1], [G + .02, y0, LANE0], [G + .02, y1, LANE0], [G + .02, y1, LANE1], hex);
   for (let i = 0; i < 14; i++) m.box(-SOUTH, -16, RIM + i * .5, SOUTH, -(i + 1) * .17, RIM + (i + 1) * .5, i % 2 ? C.shell : 0xe6d3ad); // 南边来的阶道，下到须弥山
   return m.done();
 }
-function fence() { // 平台边的栏楯，一段 4 米：金栏银桄
-  const m = new Mould(); m.box(-2, 0, -.14, 2, .14, .14, C.shell); m.box(-2, .95, -.07, 2, 1.07, .07, C.gold); m.box(-2, .62, -.04, 2, .68, .04, C.silver);
+function fence(plain) { // 平台边的栏楯，一段 4 米：金栏银桄
+  const m = new Mould(); if (plain) { for (const [y0, y1, hex] of [[0, .14, C.shell], [.95, 1.07, C.gold], [.62, .68, C.silver]]) m.quad([-2, y0, 0], [2, y0, 0], [2, y1, 0], [-2, y1, 0], hex); m.lathe(-2, 0, [[.16, 0, C.gold], [.14, 1.2, C.gold], [.001, 1.64, C.crystal]], 4); return m.done(); }
+  m.box(-2, 0, -.14, 2, .14, .14, C.shell); m.box(-2, .95, -.07, 2, 1.07, .07, C.gold); m.box(-2, .62, -.04, 2, .68, .04, C.silver);
   m.box(-2.13, 0, -.13, -1.87, 1.2, .13, C.gold); m.lathe(-2, 0, [[.09, 1.2, C.gold], [.18, 1.34, C.crystal], [.001, 1.64, C.crystal]], 5); for (let x = -1.33; x < 2; x += .667) m.box(x - .03, .14, -.03, x + .03, .95, .03, C.silver); return m.done();
 }
 
@@ -474,15 +447,15 @@ function treeTrunk() {
   const m = new Mould(); m.tube([V(0, 0, 0), V(.05, .8, .02), V(-.04, 1.9, .05), V(.05, 3, 0), V(0, 4.4, 0)], [.24, .17, .14, .1, .03], 0xffffff, 5);
   for (let i = 0; i < 5; i++) { const a = i * 2.4, y = 1.9 + i * .38; m.tube([V(0, y, 0), V(Math.cos(a) * 1.05, y + .75, Math.sin(a) * 1.05)], [.08, .02], 0xffffff, 3); } return m.done();
 }
-function tuft(m, c, r, flat, count, base) { // 一簇叶：朝外的菱形叶片，里深外亮
+function tuft(m, c, r, flat, count, base, grow = 1) { // 一簇叶：朝外的菱形叶片，里深外亮
   for (let i = 0; i < count; i++) {
-    const y = 1 - (i + .5) / count * 2, q = Math.sqrt(1 - y * y), a = i * 2.39996 + rnd() * .5, d = V(Math.cos(a) * q, y * flat, Math.sin(a) * q), p = d.clone().multiplyScalar(r * span(.72, 1.05)).add(c), s = r * span(.36, .52);
+    const y = 1 - (i + .5) / count * 2, q = Math.sqrt(1 - y * y), a = i * 2.39996 + rnd() * .5, d = V(Math.cos(a) * q, y * flat, Math.sin(a) * q), p = d.clone().multiplyScalar(r * span(.72, 1.05)).add(c), s = r * span(.36, .52) * grow;
     const u = V(-Math.sin(a), span(-.3, .3), Math.cos(a)).normalize(), v = V(Math.cos(a) * .8, span(-.75, .1), Math.sin(a) * .8).normalize(), k = base * (.62 + .45 * (y * .5 + .5) + span(-.1, .12)), w = d.multiplyScalar(s * .22), t = (o) => [o.x, o.y, o.z];
     const from = m.n.length; m.quad(t(p.clone().addScaledVector(v, -s)), t(p.clone().addScaledVector(u, s * .55).add(w)), t(p.clone().addScaledVector(v, s)), t(p.clone().addScaledVector(u, -s * .55).add(w)), [k, k, k]);
     const out = p.clone().sub(c).normalize(); for (let j = from; j < m.n.length; j += 3) { m.n[j] = out.x; m.n[j + 1] = out.y; m.n[j + 2] = out.z; } // 法线从簇心朝外：一团一团地受光，不像碎片
   }
 }
-function treeCrown() { seed = 11; const m = new Mould(); for (const [x, y, z, r] of [[0, 4.7, 0, .95], [.95, 3.7, .2, .9], [-.75, 3.95, .7, .85], [-.35, 3.4, -.95, .9], [.55, 4.1, -.75, .75], [-1.05, 3.15, -.1, .7], [.2, 3.2, 1.05, .75]]) tuft(m, V(x, y, z), r, .62, 23, 1); return m.done(); }
+function treeCrown(leaves = 23, grow = 1) { seed = 11; const m = new Mould(); for (const [x, y, z, r] of [[0, 4.7, 0, .95], [.95, 3.7, .2, .9], [-.75, 3.95, .7, .85], [-.35, 3.4, -.95, .9], [.55, 4.1, -.75, .75], [-1.05, 3.15, -.1, .7], [.2, 3.2, 1.05, .75]]) tuft(m, V(x, y, z), r, .62, leaves, 1, grow); return m.done(); }
 
 // 昼度树：「圍七由旬，高百由旬，枝葉四布五十由旬」，高 : 向四面伸出 = 2 : 1；「花葉繁茂如大寶雲」，树冠做成一层层的云
 export const CROWN = { height: 36, reach: 18 };
@@ -499,7 +472,7 @@ function dayTree() {
   clouds.push([0, top - 3.5, 0, 3], [1.6, top - 5.2, 1, 2.4], [-1.7, top - 5, -.8, 2.4]);
   return { wood: m.done(), clouds };
 }
-function cloudTuft() { seed = 31; const m = new Mould(); tuft(m, V(0, 0, 0), 1, .5, 72, 1); tuft(m, V(0, 0, 0), .72, .45, 22, .6); return m.done(); }
+function cloudTuft(leaves = 72, grow = 1) { seed = 31; const m = new Mould(); tuft(m, V(0, 0, 0), 1, .5, leaves, 1, grow); tuft(m, V(0, 0, 0), .72, .45, Math.round(leaves * .3), .6, grow); return m.done(); }
 function blossom() { // 贴地的花：不过膝
   const m = new Mould();
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, P = (r, y, d) => [Math.cos(a + d) * r, y, Math.sin(a + d) * r]; m.quad(P(.02, .17, 0), P(.16, .215, .6), P(.26, .19, 0), P(.16, .215, -.6), [1, 1, 1]); }
@@ -545,7 +518,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const kit = new Map();
   await Promise.all(PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
   signal?.throwIfAborted();
-  const peek = { value: new T.Vector4() }, clock = { value: 0 };
+  const peek = { value: new T.Vector4() }, clock = { value: 0 }, swaps = createSwaps(), stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
   const { trees, flowers } = planting(lowPower), tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan: planTexture(lowPower ? 256 : 512, trees) };
   const mat = materials(tex, peek, clock), root = new T.Group(); root.name = 'trayastrimsa'; scene.add(root);
 
@@ -570,6 +543,11 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     m.computeBoundingSphere(); root.add(m); return m;
   };
 
+  // 近处画细的 fine，离访客 r 米以外换粗的 plain；没有 plain 的远了就不画。手机的圈小一点
+  const swap = (name, fine, plain, material, rows, r, tint) => {
+    const near = r * (lowPower ? .55 : 1); swaps.near(many(name, fine, material, rows, tint), near); if (plain) swaps.far(many(name + '-far', plain, material, rows, tint), near);
+  };
+
   // 地：池、龙宫是挖下去的，宝阶那一段空出来
   const V2 = ([x, y]) => new T.Vector2(x, y), land = new T.Shape([[-RIM, -RIM], [RIM, -RIM], [RIM, -LANE1], [G, -LANE1], [G, -LANE0], [RIM, -LANE0], [RIM, RIM], [-RIM, RIM]].map(V2));
   for (const p of [POOL, NAGA]) { const h = p.half - .5; land.holes.push(new T.Path([[-h, -h], [-h, h], [h, h], [h, -h]].map(([a, b]) => V2([p.x + a, -p.z + b])))); }
@@ -577,20 +555,21 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const rails = [], e = G + .45, side = Math.PI / 2; // 平台边的栏楯
   for (let u = -G + 2; u < G; u += 4) { if (Math.abs(u) > SOUTH + 1) rails.push([u, 0, e]); rails.push([u, 0, -e], [-e, 0, u, side]); if (u + 2 < LANE0 || u - 2 > LANE1) rails.push([e, 0, u, side]); }
   for (const s of [-1, 1]) for (const z of [G + 2.8, G + 6.8]) rails.push([s * (SOUTH + .4), 0, z, side]);
-  many('rim-rail', fence(), mat.stone, rails);
+  rails.push([e, 0, (LANE0 + 16) / 2, side, (LANE0 - 16) / 4.3, 1, 1]); // 接到宝阶的望柱
+  swap('rim-rail', fence(), fence(true), mat.stone, rails, 34);
 
   // 善见城
   const c = CITY.half, turn = [0, 1, 2, 3].map((k) => k * side), towers = [];
-  many('city-wall', cityside(), mat.stone, turn.map((a) => [Math.sin(a) * c, 0, Math.cos(a) * c, a]));
+  const wall = cityside(); swap('city-wall', wall, coarse(wall, .4), mat.stone, turn.map((a) => [Math.sin(a) * c, 0, Math.cos(a) * c, a]), 62);
   for (const s of [-1, 1]) for (const f of [-1, 1]) towers.push([s * (c - .4), f * (c - .4), 1.12], [s * c, f * 22.4, .8], [f * 22.4, s * c, .8]);
-  many('wall-corbel', corbel(), mat.stone, towers.map(([x, z, k]) => [x, 0, z])); many('wall-tower', kit.get('mandapa'), mat.facet, towers.map(([x, z, k]) => [x, 7.25, z, 0, k]));
+  many('wall-corbel', corbel(), mat.stone, towers.map(([x, z, k]) => [x, 0, z])); const kiosk = kit.get('mandapa'), kioskFar = coarse(kiosk, .34); swap('wall-tower', share(kiosk), kioskFar, mat.facet, towers.map(([x, z, k]) => [x, 7.25, z, 0, k]), 34);
 
   // 善法堂：中柱、帝释座，左右各十六座（四门之间的走道空着）
   add('hall', dharmaHall(), mat.stone, HALL.x, 0, HALL.z); add('hall-pillar', kit.get('gemPillar'), mat.facet, HALL.x, .05, HALL.z - .36, .95, .74); add('throne', throne(), mat.stone, HALL.x, .06, HALL.z);
   const seats = []; for (const s of [-1, 1]) for (const x of [4.6, 7]) for (const f of [-1, 1]) for (let i = 0; i < 4; i++) seats.push([HALL.x + s * x, .06, HALL.z + f * (2.7 + i * 1.95), 0]);
-  many('seats', cushion(), mat.stone, seats);
+  swap('seats', cushion(), coarse(cushion(), .3), mat.stone, seats, 30);
   // 帝释宫
-  add('palace', palaceBody(), mat.stone, PALACE.x, 0, PALACE.z); add('palace-roof', kit.get('pavilion'), mat.facet, PALACE.x, 1, PALACE.z - .3, 1.95, 1.5, 2.15); add('palace-crest', kit.get('royalCrest'), mat.facet, PALACE.x, 13.2, PALACE.z - .3, 1.25);
+  add('palace', palaceBody(), mat.stone, PALACE.x, 0, PALACE.z); swap('palace-roof', kit.get('pavilion'), coarse(kit.get('pavilion'), .16), mat.facet, [[PALACE.x, 1, PALACE.z - .3, 0, 1.95, 1.5, 2.15]], 46); add('palace-crest', kit.get('royalCrest'), mat.facet, PALACE.x, 13.2, PALACE.z - .3, 1.25);
 
   // 罗网：堂的四面、城的四门；只在头顶以上
   const web = { position: [], normal: [], uv: [], index: [] };
@@ -610,22 +589,22 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   add('pool', nandaPool(), mat.stone, POOL.x, 0, POOL.z); flat('pool-water', POOL.half - 1.3, -.75, POOL); flat('naga-water', NAGA.half - 1, -.55, NAGA);
   seed = 41; const pads = [], hues = [0x6fa8ee, 0xf5cf57, 0xe75a5a, 0xffffff, 0xf0a3c8]; // 青黄赤白、红缥杂色
   for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 1.1 + Math.sqrt(i / 46) * 5.6, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.min(Math.abs(x), Math.abs(z)) < 1.4 && Math.max(Math.abs(x), Math.abs(z)) > 4.6) continue; pads.push([POOL.x + x, -.75, POOL.z + z, a, span(.75, 1.5)]); }
-  many('lotus', kit.get('lily'), mat.facet, pads, pads.map((_, i) => hues[i % 5]));
+  swap('lotus', kit.get('lily'), coarse(kit.get('lily'), .32), mat.facet, pads, 36, pads.map((_, i) => hues[i % 5]));
   // 伊罗钵龙宫：水中的宫，四角有亭
   add('naga', nagaCourt(), mat.stone, NAGA.x, 0, NAGA.z); add('naga-palace', kit.get('residence2'), mat.facet, NAGA.x, .5, NAGA.z, 1.6, 1.75, 1.7);
-  many('naga-kiosk', kit.get('mandapa'), mat.facet, [-1, 1].flatMap((s) => [-1, 1].map((f) => [NAGA.x + s * 5.9, -.7, NAGA.z + f * 5.9, 0, .52, .72, .52])));
+  swap('naga-kiosk', share(kiosk), share(kioskFar), mat.facet, [-1, 1].flatMap((s) => [-1, 1].map((f) => [NAGA.x + s * 5.9, -.7, NAGA.z + f * 5.9, 0, .52, .72, .52])), 26);
 
   // 树、昼度树、花
   const at = trees.map((t) => [t.x, 0, t.z, t.r, t.s]), day = dayTree();
-  many('tree-trunk', treeTrunk(), mat.stone, at, trees.map((t) => t.pair[0])); many('tree-crown', treeCrown(), mat.leaf, at, trees.map((t) => t.pair[1]));
-  add('day-tree', day.wood, mat.stone, TREE.x, 0, TREE.z); const tuftShape = cloudTuft(); seed = 51;
-  many('day-tree-crown', tuftShape, mat.leaf, day.clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]), day.clouds.map(() => [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0][Math.floor(rnd() * 5)]));
-  many('flowers', blossom(), mat.flower, flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), flowers.map((f) => f[3]));
+  many('tree-trunk', treeTrunk(), mat.stone, at, trees.map((t) => t.pair[0])); swap('tree-crown', treeCrown(), treeCrown(9, 1.55), mat.leaf, at, 40, trees.map((t) => t.pair[1]));
+  add('day-tree', day.wood, mat.stone, TREE.x, 0, TREE.z); const fine = cloudTuft(), plain = cloudTuft(30, 1.5); seed = 51;
+  swap('day-tree-crown', fine, plain, mat.leaf, day.clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]), 40, day.clouds.map(() => [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0][Math.floor(rnd() * 5)]));
+  swap('flowers', blossom(), null, mat.flower, flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), 58, flowers.map((f) => f[3]));
 
-  add('stairs', jewelStairs(), mat.stone); // 三道宝阶
+  root.add(stairs.group); // 三道宝阶
   // 远处云上的诸天宫（经：其餘忉利天宮殿、諸小天宮；放在哪里是设计）
   const far = [[-20, -168, 3.6], [52, -158, 2.6], [-104, -146, 3], [-162, -40, 3.4], [-140, 104, 3.2], [-40, 162, 2.6], [150, -96, 3.4], [140, 116, 2.9]];
-  ['residence1', 'residence5'].forEach((name, j) => many('far-' + name, kit.get(name), mat.facet, far.filter((_, i) => i % 2 === j).map(([x, z, s]) => [x, CLOUD_Y - .8, z, Math.atan2(-x, -z), s])));
+  ['residence1', 'residence5'].forEach((name, j) => many('far-' + name, coarse(kit.get(name), .16), mat.facet, far.filter((_, i) => i % 2 === j).map(([x, z, s]) => [x, CLOUD_Y - .8, z, Math.atan2(-x, -z), s])));
   seed = 63; const puffs = []; for (const [x, z] of far) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; puffs.push([x + Math.cos(a) * span(10, 15), CLOUD_Y + span(-.5, 1.6), z + Math.sin(a) * span(10, 15), span(8, 13)]); }
   for (let i = 0; i < (lowPower ? 36 : 72); i++) { const [x, , z] = face(i % 4, span(-112, 112), RIM + span(6, 26), 0), y = CLOUD_Y + span(-1, 2.2), s = span(7, 14); if (x > G && z > LANE0 - 12 && z < LANE1 + 12 && x < STAIRS.x1 + 12) continue; puffs.push([x, y, z, s]); }
   for (let i = 0; i < 16; i++) puffs.push([STAIRS.x1 + span(8, 26), CLOUD_Y + span(-.8, .8), span(LANE0 - 14, LANE1 + 14), span(5, 9)]);
@@ -649,12 +628,12 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     root,
     update(tms, focus) {
       clock.value = tms * .001;
-      if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); else peek.value.w = 0;
+      if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); stairs.update(focus); } else peek.value.w = 0;
       const a = ((Date.now() / 3600000 + 8) % 24 - 6) / 24 * Math.PI * 2; sky.sun.value.set(Math.cos(a), 0, Math.sin(a)); // 日绕须弥一圈是一天：早上在东，中午在南
       drift(glow, .35 * Math.sin(tms * .0004)); drift(shade, .08 * Math.sin(tms * .0009));
     },
     dispose() {
-      root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose();
       env?.dispose(); Object.assign(scene, look);
     },
