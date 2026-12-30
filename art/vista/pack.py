@@ -19,13 +19,13 @@ GAIN = .92
 def bleed(c, a, n=24):  # 透明的地方填上最近的颜色，缩小以后边上才不会有黑线
     i = nd.distance_transform_edt(a < .5, return_distances=False, return_indices=True) if (a >= .5).any() else None
     return c if i is None else np.where(a[..., None] >= .5, c, c[i[0], i[1]])
-def pockets(a, ppm):  # 瓦垄和檐口之间的小空隙：斜着看会露出一条天空，补实。门洞、栏杆的大空隙不动
+def pockets(a, ppm):  # 有瓦顶的才做（树叶的空隙要留）。瓦垄和檐口之间的小空隙：斜着看会露出一条天空，补实。门洞、栏杆的大空隙不动
     solid = a > .5; lab, n = nd.label(nd.binary_fill_holes(solid) & ~solid)
     if not n: return a
     small = np.append(False, nd.sum(np.ones_like(a), lab, range(1, n + 1)) < .12 * ppm * ppm)[lab]; return np.where(nd.binary_dilation(small, iterations=2), 1, a)
 items = []
 for n in cells:
-    p = np.load(f'{src}/{n}.npy').astype(np.float32); c, a = grade(p); items.append((n, bleed(c, a), pockets(a, cells[n]['ppm'])))
+    p = np.load(f'{src}/{n}.npy').astype(np.float32); c, a = grade(p); items.append((n, bleed(c, a), pockets(a, cells[n]['ppm']) if any(p[0] == 'roof' for p in info['spec'].get(n, [])) else a))
 items.sort(key=lambda t: (-t[1].shape[0], t[0])); sheet = np.zeros((H, W, 4), np.float32); sheet[..., :3] = .6; rect = {}
 free = [(0, 0, W, H)]  # 剩下的空格子，每次放进最合身的一格
 for n, c, a in items:
