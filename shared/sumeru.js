@@ -44,8 +44,12 @@ export function buildSumeru() {
     walk: [...east, ...east.map(([x, z]) => [-x, z]).reverse()],
     spawn: { x: 0, z: 24, r: 1.5 },
     // 走到山顶尽头就到忉利天（edge：没有牌子，走进这条带子就换；和山顶一样宽，贴边走也碰得到）；从忉利天回来落在山顶，不是海边
-    objects: { toTrayastrimsa: { x: 0, z: -131, hw: 8, hd: 1, to: 'trayastrimsa', edge: true } },
-    arrive: { trayastrimsa: { x: 0, z: -125, r: 1 } },
+    // 设计：往海里走到尽头就回湖山的岸边（shared/land.js 的 SPIT；经文没有写人怎样走到山脚）
+    objects: {
+      toTrayastrimsa: { x: 0, z: -131, hw: 8, hd: 1, to: 'trayastrimsa', edge: true },
+      toMountain: { x: 0, z: 29.2, hw: 15, hd: 0.8, to: 'mountain', edge: true },
+    },
+    arrive: { trayastrimsa: { x: 0, z: -125, r: 1 }, mountain: { x: 0, z: 24, r: 1.5 } },
     blocks, regions: {}, courts: 0,
     zones: Object.fromEntries(STAGES.map((s) => [s.key, { x0: -s.half, x1: s.half, z0: s.z1, z1: s.z0 }])),
   };

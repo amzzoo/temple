@@ -20,7 +20,7 @@ test('#318 画面的档自动合并', () => {
 
 test('#318 联网入口、翻译、HTML、讲经、vendor 和白名单以外的都留给人看', () => {
   const human = [
-    'public/app.js', 'public/conn.js', 'public/watch.js', 'public/httpwatch.js', 'public/reload-mark.js', 'public/hold.js', 'public/i18n.js',
+    'public/app.js', 'public/conn.js', 'public/watch.js', 'public/httpwatch.js', 'public/reload-mark.js', 'public/hold.js', 'public/edge.js', 'public/i18n.js',
     'public/index.html', 'public/manifest.webmanifest', 'public/icon.svg', 'public/lectures.json',
     'public/lecture-media/lotus/lotus-text.json', 'public/vendor/three.module.min.js',
     'public/court/other.bin', 'public/court/sub/sweep.bin', 'public/court/x.js',

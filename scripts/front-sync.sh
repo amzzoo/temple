@@ -21,12 +21,12 @@ openpr(){ # 仓库 分支 标题 内容：已经开着就只更新内容
   else jq -n --arg t "$3" --arg b "$4" --arg h "$2" '{title:$t, body:$b, head:$h, base:"main"}' | api -X POST "https://api.github.com/repos/$1/pulls" -d @- | jq -r '"开了 \(.html_url)"'; fi
 }
 # 自动合并的白名单（#318，#144 e）：只有画面的档（scene3d 模块、模型、贴图、预生成的几何资料、其他画面小模块）不经人看就合并。
-# 联网和入寺的入口（app / conn / watch / httpwatch / reload-mark / hold）、翻译（会进 innerHTML）、index.html、manifest、图示、
+# 联网和入寺的入口（app / conn / watch / httpwatch / reload-mark / hold / edge）、翻译（会进 innerHTML）、index.html、manifest、图示、
 # 讲经节目单和媒体（服务器在用）、vendor/（第三方程序），以及白名单以外的任何档，都留给人看。
 # 用法：allow < 档名清单（一行一个）→ 印出不在白名单里的；不需要 GH_TOKEN、不碰 git
 allowed(){
   [[ "$1" =~ ^public/(scene3d/[a-z0-9-]+\.js|court/(actions\.json|(sweep|incense)\.bin)|models/[a-z0-9-]+\.(bin|jpg|png|webp)|textures/[a-z0-9-]+\.webp|scene-data/([0-9a-f]{64}\.bin|manifest\.json)|(models|textures)/README\.md|[a-z0-9-]+\.js)$ ]] &&
-    ! [[ "$1" =~ ^public/(app|conn|watch|httpwatch|reload-mark|hold|i18n)\.js$ ]]
+    ! [[ "$1" =~ ^public/(app|conn|watch|httpwatch|reload-mark|hold|edge|i18n)\.js$ ]]
 }
 # 只有服务器用的档（scripts/shared-private.txt，照私有仓库那个提交读）→ 全域 only（清单）、ex（git pathspec 的 exclude），比较 shared/ 时当作不存在（pull、push 共用，#579）
 privex(){
