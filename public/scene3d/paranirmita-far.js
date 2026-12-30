@@ -43,6 +43,6 @@ export function puffs(low) {
   seedAt(9); const out = [], add = (deg, r, y, w, k, warm = .8) => { const [x, z] = dir(deg); out.push([x * r, y, z * r, w, k, warm]); };
   for (let i = 0; i < (low ? 9 : 16); i++) add(-44 + i * 88 / (low ? 8 : 15) + span(-2, 2), span(620, 980), span(40, 78), span(260, 420), i % 4, .95); // 正北：托着远处宝殿的云
   for (const s of [-1, 1]) for (let i = 0; i < (low ? 4 : 8); i++) add(s * (36 + i * (low ? 30 : 15)), [600, 880, 1050][i % 3], [120, 170, 230][i % 3] + span(-14, 14), span(260, 420), (i + 1) % 4, .7);
-  for (let i = 0; i < 4; i++) add(-34 + (i - 1.5) * 5, 3100, 1500 + (i % 2) * 60, 620, i, .3); return out; // 魔天宫底下
+  for (let i = 0; i < 4; i++) add(-34 + (i - 1.5) * 5, 3100, 1350 + (i % 2) * 40, 620, i, .3); return out; // 魔天宫底下
 }
 export const createFar = ({ low, renderer, signal, load }) => createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/paranirmita-vista${low ? '-half' : ''}.webp`, clouds: `/textures/traya-vista-clouds${low ? '-half' : ''}.webp`, layout, puffs: puffs(low), sky: SKY, aura: [0, .12, -1], air: { reach: 1500, mist: .75, base: 44, height: 80 }, low, renderer, signal, ...(load && { load }) });

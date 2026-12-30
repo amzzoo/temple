@@ -61,6 +61,10 @@ test('跑得动：站在各处、飞起来，一般 30 万面、手机 19 万面
     for (const [x, z, up = 0] of [[0, 178], [0, 100], [0, 62], [0, -18], [45, 62], [LAKES[1][0] + 20, LAKES[1][1]], [100, 60], [VAULTS[2][0] + 14, VAULTS[2][1] + 16], [ROUNDS[0][0] - 14, ROUNDS[0][1]], [0, -190], [0, 90, FLY_HIGH], [150, -60, FLY_HIGH]]) {
       for (let i = 0; i < 120; i++) b.update(now += 100, new T.Vector3(x, elevation(x, z) + 1.3 + up, z)); const [draws, tris] = count(b); assert.ok(draws <= 60, String(draws)); assert.ok(tris <= most, `${x},${z}：${tris}`); seen.push(`${Math.round(tris)}（${draws} 次）`); }
     console.log(`${lowPower ? '手机' : '一般'}：各处 ${seen.join('、')} 面，建场景 ${Math.round(ms)} 毫秒`);
+    // 整个场景里走一遍：站着，宝物真的画出来；走开就没有了（只测 createGifts 会漏掉场景没有叫它）
+    const sent = () => { const n = {}; b.root.traverse((o) => { if (/^gift-/.test(o.name) && o.visible) n[o.name] = o.count; }); return n; }, stand = (s, x, z) => { for (let i = 0; i < s * 20; i++) b.update(now += 50, new T.Vector3(x, elevation(x, z) + 1.3, z)); };
+    stand(9, 0, 178); assert.deepEqual(sent(), { 'gift-lamp': 8, 'gift-parasol': 1, 'gift-wreath': 2 }); for (const o of b.gifts.items) assert.ok(o.t === 1 && Math.hypot(o.x, o.z - 178) < 7);
+    for (let i = 0; i < 60; i++) stand(.05, 0, 168 - i * .1); assert.deepEqual(sent(), {});
     const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { all.add(r); r.addEventListener('dispose', () => freed.add(r)); } }); b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
   }
 });

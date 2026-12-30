@@ -102,7 +102,7 @@ export function materials(uniforms, low) {
     void main(){ vec2 p=wpos.xz,q=p-${at(HALL)}; float dist=distance(cameraPosition,wpos),d=road(p),r=length(q); vec3 N=normalize(nrm),V=normalize(cameraPosition-wpos),c; float glossy=0.;
       float b=band(p),i=floor(b),f=b-i,n=texture2D(grain,p*.021).r,n2=texture2D(grain,p*.11).r; vec3 tint=mix(hue(i),hue(i+1.),smoothstep(.72,1.,f+(n2-.5)*.35)); tint=mix(tint,F0,.10+.12*smoothstep(.5,.75,n)); // 一圈化进下一圈
       if(d<0.){ c=r<${f2(HALL.front + 2)}?hallFloor(q):jade(p,d); glossy=1.; }
-      else { vec3 leaf=mix(${glsl(0x3a6a4c)},${glsl(0x6d9455)},n2); vec4 h=heads(p,.92,3.),h2=heads(p,.57,11.),h3=heads(p,2.3,23.); float far=smoothstep(.05,.30,fwidth(p.x)+fwidth(p.y));
+      else { vec3 leaf=mix(${glsl(0x3a6a4c)},${glsl(0x6d9455)},n2); vec4 h=heads(p,.92,3.),h2=heads(p,.57,11.),h3=heads(p,2.3,23.); float far=max(smoothstep(.05,.30,fwidth(p.x)+fwidth(p.y)),smoothstep(12.,30.,dist)*.9);
         c=leaf*.8; c=mix(c,h2.rgb,h2.a*.95); c=mix(c,h.rgb,h.a); c=mix(c,mix(leaf,tint,.76)*(.90+.18*n),far); c=mix(c,h3.rgb,h3.a*.42*smoothstep(.03,.10,fwidth(p.x)+fwidth(p.y))*(1.-smoothstep(.35,.9,fwidth(p.x)+fwidth(p.y))));
         c*=.8+.2*smoothstep(0.,.7,d); }
       vec4 H=core(wpos); float lane=min(abs(q.x),abs(q.y)); // 门里出来的光，铺在四条路上
