@@ -13,8 +13,8 @@ const grow = (from, to, g, k) => { const out = []; for (let v = from + g; v < to
 
 export function terrain(low) { // 近处一米一格，越远越疏；颜色：r 踩出来的路、g 河滩、b 墙脚树下的暗
   const d = low ? 1.7 : 1.1, k = low ? 1.5 : 1.3, xs = [-110, -84, ...steps(-64, 62, Math.round(126 / d)), ...grow(62, 330, d * 1.4, k)], out = grow(60, 260, d * 1.4, k), zs = [...out.map((v) => -v).reverse(), ...steps(-60, 60, Math.round(120 / d)), ...out], p = [], c = [], ix = [];
-  for (const z of zs) for (const x of xs) {
-    const s = abs(x - streamX(z)); let o = 1 - .4 * smooth(-41, -49, x) * smooth(64, 50, abs(z)); for (const t of TREES) o *= 1 - .3 * (1 - smooth(.3, 2.2, hypot(x - t.x, z - t.z)));
+  for (const z of zs) for (const x_ of xs) { // 河边的格子跟着河弯，水线才顺
+    const x = x_ + (streamX(z) + 3.5) * smooth(23, 9, abs(x_ + 3.5)), s = abs(x - streamX(z)); let o = 1 - .4 * smooth(-41, -49, x) * smooth(64, 50, abs(z)); for (const t of TREES) o *= 1 - .3 * (1 - smooth(.3, 2.2, hypot(x - t.x, z - t.z)));
     p.push(x, land(x, z), z); c.push(abs(z) < 60 && x < 62 ? trodden(x, z) : 0, 1 - smooth(5, 12.5, s + (fbm(x * .3, z * .3) - .5) * 4), o);
   }
   const n = xs.length; for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
@@ -43,7 +43,7 @@ b.put(sheet((u, v) => { const x = (u - .5) * 2, z = (v - .5) * 2, X = x * (FORD.
   for (let i = 0; i < (low ? 26 : 48); i++) { const x = sx - FORD.reach - 1 + rnd() * (FORD.reach * 2 + 2), s = rnd() < .5 ? -1 : 1, r = span(.16, .4); boulder(b, x, FORD.top - .32, FORD.z + s * (FORD.half + .75 + rnd() * .7), r * 1.3, r * .8, r, 0x81725f, i, 1); }
   for (const [i, r] of ROCKS.entries()) { boulder(b, r.x, land(r.x, r.z) + r.r * .3, r.z, r.r, r.r * .85, r.r * .95, 0xc2a57f, i + 11, low ? 2 : 3); for (let k = 0; k < 7; k++) { const a = k * 2.4 + i, d = r.r * span(1.05, 1.6), q = span(.07, .2); boulder(b, r.x + cos(a) * d, land(r.x, r.z) + q * .2, r.z + sin(a) * d, q * 1.2, q, q, 0xb89a74, k, 1); } }
   for (let i = 0; i < (low ? 40 : 90); i++) { const z = span(-58, 58), s = rnd() < .5 ? -1 : 1, x = streamX(z) + s * span(3.6, 6.5), r = span(.12, .42); if (abs(z - FORD.z) > 5) boulder(b, x, ground(x, z) + r * .15, z, r * 1.35, r * .7, r, [0x8b7d6b, 0x9a8a74, 0x786b5c][i % 3], i, r > .3 && !low ? 2 : 1); }
-  const jar = (x, z, s) => b.put(round([[0, 0], [.17, 0], [.2, .04], [.3, .3], [.34, .52], [.29, .72], [.19, .82], [.18, .88], [.225, .93], [.2, .94], [.15, .88], [.14, .7]], low ? 14 : 22), 0x7b5b43, place(x, -.02, z, 0, 0, 0, s), { shade: (u, v) => .62 + .38 * min(1, v * 1.6) }); jar(JARS.x + .35, JARS.z + .4, 1); jar(JARS.x + .5, JARS.z - .35, .82);
+  const jar = (x, z, s) => b.put(round([[0, 0], [.17, 0], [.2, .04], [.3, .3], [.34, .52], [.29, .72], [.19, .82], [.18, .88], [.225, .93], [.2, .94], [.15, .88], [.14, .7]], low ? 14 : 22), 0xa67d5e, place(x, -.02, z, 0, 0, 0, s), { shade: (u, v) => .62 + .38 * min(1, v * 1.6) }); jar(JARS.x + .35, JARS.z + .4, 1); jar(JARS.x + .5, JARS.z - .35, .82);
   for (let j = 0; j < 4; j++) for (let i = 0; i < (j > 2 ? 2 : 4); i++) b.put(bx(.32, .105, .17, .015), 0xb0916a, place(JARS.x - .45 + (j % 2) * .06, .05 + j * .11, JARS.z - .5 + i * .21 + (j % 2) * .06, (rnd() - .5) * .14));
 }
 export function pebble() { const g = new T.OctahedronGeometry(1, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = .8 + .4 * noise(p.getX(i) * 3 + 9, p.getZ(i) * 3 + p.getY(i) * 5); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * .6, p.getZ(i) * k); } g.computeVertexNormals(); g.setAttribute('color', new T.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); return g; }

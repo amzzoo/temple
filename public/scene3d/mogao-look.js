@@ -88,10 +88,10 @@ if(uv0.x<-3.5){ vec2 b=wpos.xz/.36; b.x+=.5*mod(floor(b.y),2.); vec2 e=min(fract
 else if(uv0.x<-2.5){ vec2 b=wpos.xz/.34; vec4 r=vec4(${brick}); vec3 t=textureGrad(walls,r.xy+fract(b)*r.zw,dFdx(b)*r.zw,dFdy(b)*r.zw).rgb; t=mix(vec3(.38,.31,.225),t,done); c=mix(t,vec3(.36,.285,.20),smoothstep(.35,.62,fb(wpos.xz*.8+3.))*.7)*(.72+.45*h21(floor(b)+3.))*(.84+.3*n3); c=mix(c,vec3(.52,.40,.26),smoothstep(.56,.72,n1)*.5); }
 else if(uv0.x<-1.5) c=vec3(.42,.31,.20)*(.7+.5*n2);
 else {
-  vec3 lime=vec3(.60,.505,.365)*(.80+.34*n2), clay=mix(vec3(.335,.235,.145),vec3(.44,.325,.21),n2)*(.84+.3*ns(q*vec2(54.,11.))); c=lime; float paint=0.;
+  vec3 lime=vec3(.60,.505,.365)*(.80+.34*n2), clay=mix(vec3(.335,.235,.145),vec3(.44,.325,.21),n2)*(.72+.3*ns(q*31.)+.22*ns(q*67.+4.))*(1.+.28*smoothstep(.8,.9,ns(vec2(q.x*24.+q.y*17.,q.y*70.-q.x*52.)))); c=lime; float paint=0.;
   if(uv0.x>=0.){ vec3 t=texture2D(walls,uv0).rgb; t=mix(t,vec3(dot(t,vec3(.3,.5,.2)))*vec3(1.08,1.,.84),.22+.2*n1); c=mix(t*(.84+.26*n2),lime,clamp(.14+.55*smoothstep(.42,.74,n1*.6+n2*.4),0.,.7))*(.93+.14*n3); c=mix(lime,c,done); paint=1.; }
   float loss=n1*.58+n2*.42+.10*foot-.05*paint, bare=smoothstep(.588,.602,loss); c=mix(c,vec3(.68,.60,.46),.5*smoothstep(.565,.588,loss)); c=mix(c,clay*(.7+.3*smoothstep(.602,.625,loss)),bare);
-  float cr=abs(fb(q*1.15+40.)-.47); c*=1.-.45*(1.-smoothstep(.0015,.006,cr))*step(.45,ns(q*.6+3.));
+  float cv=ns(q*.83+40.)+.16*ns(q*5.3)+.07*ns(q*17.), cr=abs(cv-.6)/max(fwidth(cv),.0016); c*=1.-.42*(1.-smoothstep(.5,1.5,cr))*smoothstep(.58,.68,ns(q*.7+3.))*(1.-smoothstep(4.,11.,distance(cameraPosition,wpos)));
   if(wpos.x<-50.05) c*=mix(vec3(1.),vec3(.40,.35,.30),.7*smoothstep(.35,.85,fb(vec2(q.x*.75,q.y*.3)+20.)*.72+.15*max(0.,up-1.4))); c=mix(c,vec3(.40,.30,.20),foot*.3);
 }
 diffuseColor.rgb=c;`, bump: 'normal=normalize(normal+(viewMatrix*vec4(vec3(ns(wpos.zy*6.+wpos.x*6.),ns(wpos.xz*6.+wpos.y*3.),ns(wpos.xy*6.+wpos.z*6.))-.5,0.)).xyz*.16);', after: 'reflectedLight.indirectDiffuse*=vColor.r; reflectedLight.directDiffuse*=.35+.65*smoothstep(0.,.35,vColor.r);' });
@@ -112,7 +112,7 @@ vec3 mk=vColor.rgb, fine=vec3(1.); float near_=1.-smoothstep(8.,40.,distance(cam
 #endif
 float m=fb(wpos.xz*.55), gob=smoothstep(.45,.62,fb(wpos.xz*.16+20.)+.1*(m-.5)); vec3 c=mix(vec3(.60,.445,.27),vec3(.70,.535,.335),fb(wpos.xz*.09+3.)); c=mix(c,vec3(.44,.345,.24)*(.8+.5*ns(wpos.xz*9.)),gob*.5);
 c=mix(c,vec3(.52,.39,.25),mk.r*.6); float bed=smoothstep(.2,.8,mk.g); c=mix(c,mix(vec3(.36,.30,.23),vec3(.54,.46,.35),smoothstep(.3,.75,ns(wpos.xz*5.5)*.6+ns(wpos.xz*13.)*.4)),bed*.85); c*=mix(vec3(1.),vec3(.50,.47,.45),smoothstep(${f2(WATER + .34)},${f2(WATER + .02)},wpos.y));
-float gr=ns(wpos.xz*31.)*.6+ns(wpos.xz*13.)*.4; c*=fine*(.84+.3*m)*(1.+(gr-.5)*.36*near_)*(1.-.34*near_*smoothstep(.77,.85,ns(wpos.xz*12.)*.7+.3*ns(wpos.xz*27.))); wavy_=(1.-bed)*(1.-mk.r*.8)*(1.-gob*.7); diffuseColor.rgb=c*mk.b;`,
+float gr=ns(wpos.xz*31.)*.6+ns(wpos.xz*13.)*.4; c*=fine*(.84+.3*m)*(1.+(gr-.5)*.36*near_)*(1.-.34*near_*smoothstep(.77,.85,ns(wpos.xz*12.)*.7+.3*ns(wpos.xz*27.))); wavy_=(1.-bed)*(1.-mk.r*.8)*(1.-gob*.7); diffuseColor.rgb=c*mk.b*vec3(1.2,1.13,1.04);`,
     bump: '{ float s=distance(cameraPosition,wpos); vec2 w=wpos.xz+vec2(fb(wpos.xz*.3),fb(wpos.zx*.27))*3.; float r=cos(w.x*7.2+w.y*2.6)*wavy_*smoothstep(.35,.62,fb(wpos.xz*.11))*.24*(1.-smoothstep(12.,70.,s)); vec2 g=(vec2(ns(wpos.xz*9.),ns(wpos.zx*9.+4.))-.5)*.34*(1.-smoothstep(6.,34.,s)); normal=normalize(normal+(viewMatrix*vec4(r+g.x,0.,r*.35+g.y,0.)).xyz); }' });
   photo(soil, 'ground', .85, .5);
   return { U, own, rock, mural, wood, tile: stone, stone, bark, leaf, shrub, tuft, soil, dispose() { for (const m of all) { m.userData.gone = true; m.dispose(); } for (const t of own) t.dispose(); } };

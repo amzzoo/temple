@@ -18,7 +18,7 @@ export default async function ({ app, ev, send, until, shot, sleep, args: [mode,
     return;
   }
   await come('mogao'); await shot('arrive'); console.log('到了', JSON.stringify(room.where(me)), await stats()); await sleep(4000);
-  for (const v of views.filter((s) => s.includes(':'))) { const [name, at] = v.split(':'), a = at.split(',').map(Number); await put(...a); await sleep(a[0] < -49 ? 4500 : 1700); await shot(name); console.log(name, await stats()); }
+  for (const v of views.filter((s) => s.includes(':'))) { const [name, at] = v.split(':'), a = at.split(',').map(Number); await put(...a); await sleep(name.startsWith('dark') ? 150 : a[0] < -49 ? 4500 : 1700); await shot(name); console.log(name, await stats()); }
   if (views.includes('phone')) { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await put(-36, 14, 1.4); await sleep(1500); await shot('phone'); await put(-54.6, -25, 1.57); await sleep(5000); await shot('phone-285'); await send('Emulation.clearDeviceMetricsOverride'); await sleep(400); }
   if (views.includes('back')) { await put(53, 30, 1.57); await sleep(400); await ev('__js.walker.to({x:56.4,z:30})'); await come('mountain'); await ev('Object.assign(__js.scene.debug.cam,{yaw:3.14,pitch:.3,dist:9})'); await sleep(1500); await shot('back'); console.log('回到山水寺院', JSON.stringify(room.where(me))); }
 }
