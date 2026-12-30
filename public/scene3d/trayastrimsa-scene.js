@@ -3,10 +3,11 @@
 // 人物、镜头、点地面由 realm.js 做。这里只放景、天空、雾、灯光。
 import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
-import { GROUND_HALF as G, CITY, HALL, PALACE, GARDENS, GARDEN_HALF, STONE_OFF, STONE_R, POOL, TREE, NAGA, STAIRS } from '../shared/trayastrimsa.js';
+import { GROUND_HALF as G, CITY, HALL, PALACE, GARDENS, GARDEN_HALF, STONE_OFF, STONE_R, POOL, TREE, NAGA, STAIRS, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish, FIN_GLSL } from './finish.js';
-import { buildStairs, EDGE_Z, MIST } from './jeweled-stairs.js';
+import { buildStairs, EDGE_Z, LAYOUT, MIST } from './jeweled-stairs.js';
+import { CONTACT, contactMap, solidsOf } from './ground-shadow.js';
 import { PEEK, SWAP_FRAG, SWAP_VERT, coarse, createSwaps, share } from './near-far.js';
 
 export const RIM = G + 11;           // 平台画到这里；G 以外不能走，放行树
@@ -173,6 +174,13 @@ function planTexture(n, trees) {
   return texture(px, n, n, T.RGBAFormat);
 }
 
+// 贴着地的东西：共享地图里挡路的（宝阶的栏杆不在平台上，不算）、行树、堂里的座、墙角的托座、池边的栏楯
+export const seatSpots = () => { const out = []; for (const s of [-1, 1]) for (const x of [4.6, 7]) for (const f of [-1, 1]) for (let i = 0; i < 4; i++) out.push([HALL.x + s * x, .06, HALL.z + f * (2.7 + i * 1.95), 0]); return out; };
+const standing = (trees) => [
+  ...solidsOf(Object.fromEntries(Object.entries(buildTrayastrimsa().blocks).filter(([k]) => !k.startsWith('rail')))),
+  ...trees.map((t) => ({ x: t.x, z: t.z, r: .24 * t.s })), ...seatSpots().map(([x, , z]) => ({ x, z, r: .62 })),
+];
+
 // ---------- 材质 ----------
 const glsl = (hex) => { const [r, g, b] = rgb(hex); return `vec3(${r.toFixed(4)},${g.toFixed(4)},${b.toFixed(4)})`; };
 const worldVary = (move = '') => `#include <begin_vertex>
@@ -182,14 +190,16 @@ vec4 wp0=vec4(transformed,1.);
 wp0=instanceMatrix*wp0;
 #endif
 wpos=(modelMatrix*wp0).xyz;`;
-function materials(tex, peek, clock) {
+function materials(tex, peek, clock, area) {
+  const touch = { near: { value: tex.near }, nearArea: { value: area } };
   const jewel = (move) => {
     const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide });
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { peek, clock });
+      Object.assign(s.uniforms, { peek, clock }, touch);
       s.vertexShader = SWAP_VERT.head + 'varying vec3 wpos; uniform float clock;\n' + s.vertexShader.replace('#include <begin_vertex>', worldVary(move) + SWAP_VERT.body);
-      s.fragmentShader = SWAP_FRAG.head + 'varying vec3 wpos;\n' + s.fragmentShader
-        .replace('#include <clipping_planes_fragment>', SWAP_FRAG.body + PEEK);
+      s.fragmentShader = SWAP_FRAG.head + 'varying vec3 wpos; uniform sampler2D near; uniform vec4 nearArea;\n' + CONTACT + s.fragmentShader
+        .replace('#include <clipping_planes_fragment>', SWAP_FRAG.body + PEEK)
+        .replace('#include <roughnessmap_fragment>', 'if(wpos.y<.7&&wpos.y>-.01&&(wpos.y<.07||abs(normalize(cross(dFdx(wpos),dFdy(wpos))).y)<.6)) diffuseColor.rgb*=grounded(near,nearArea,wpos.xz,1.-smoothstep(.06,.7,wpos.y));\n#include <roughnessmap_fragment>'); // 堂里的金地，和墙、柱、树干自己的脚
     };
     if (move) { const own = m.onBeforeCompile; m.onBeforeCompile = (s) => { own(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); }; }
     m.customProgramCacheKey = () => 'traya' + !!move;
@@ -197,9 +207,9 @@ function materials(tex, peek, clock) {
   };
   const ground = new T.MeshStandardMaterial();
   ground.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { peek, plan: { value: tex.plan }, grain: { value: tex.noise }, finTex: { value: fin.texture } });
+    Object.assign(s.uniforms, { peek, plan: { value: tex.plan }, grain: { value: tex.noise }, finTex: { value: fin.texture } }, touch);
     s.vertexShader = 'varying vec3 wpos;\n' + s.vertexShader.replace('#include <begin_vertex>', worldVary());
-    s.fragmentShader = FIN_GLSL + 'varying vec3 wpos; uniform vec4 peek; uniform sampler2D plan,grain; float gilt=0., soft=0., n3=0., cut=0., veins=0.;\nfloat line(float d,float w){float f=fwidth(d)+.001;return 1.-smoothstep(w-f,w+f,abs(d));}\n' + s.fragmentShader
+    s.fragmentShader = FIN_GLSL + CONTACT + 'varying vec3 wpos; uniform vec4 peek; uniform sampler2D plan,grain,near; uniform vec4 nearArea; float gilt=0., soft=0., n3=0., cut=0., veins=0.;\nfloat line(float d,float w){float f=fwidth(d)+.001;return 1.-smoothstep(w-f,w+f,abs(d));}\n' + s.fragmentShader
       .replace('#include <color_fragment>', `
         vec2 p=wpos.xz, a=abs(p); vec4 pl=texture2D(plan,p/${(2 * RIM).toFixed(1)}+.5); float road=(pl.r-.5)*16.;
         float n1=texture2D(grain,p*.021).r, n2=texture2D(grain,p*.13+.4).r; n3=texture2D(grain,p*.9).r;
@@ -223,7 +233,7 @@ function materials(tex, peek, clock) {
         vec3 r=mix(${glsl(0xf3e6c8)},${glsl(0xe0c79a)},n2*.6+fa.r*.5); r=mix(r,r*vec3(.8,.72,.6),veins*.45); r=mix(r,${glsl(0x8fc0c4)},line(pet,.018)*.8*step(road,-.9)); r=mix(r,${glsl(0x2f6aa8)},line(road+.62,.07));
         cut=mix(cut,.012*smoothstep(.0,.05,-pet)-.01*line(pet,.02),on); c=mix(c,r,on); float rim=line(road+.2,.2); c=mix(c,${glsl(C.gold)},rim); gilt=max(gilt*(1.-on),rim); soft*=1.-on; cut=mix(cut,.03*(1.-smoothstep(.12,.2,abs(road+.2))),smoothstep(-.5,-.4,road));
         vec4 me=peek.w>.5?finBody(wpos,peek.xyz):vec4(0.); c=mix(c,me.rgb,me.a*.5*(1.-soft)); // 光地上淡淡的倒影
-        diffuseColor.rgb=c*(1.-.62*pl.g)*.78;`)
+        diffuseColor.rgb=c*(1.-.5*pl.g)*grounded(near,nearArea,p,1.)*.78;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.2,.85,soft)+.12*n3+.1*veins,.26+.1*n3,gilt);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gilt*.75;')
       .replace('#include <normal_fragment_maps>', 'normal=finCarve(normalize(normal-(viewMatrix*vec4(finBend,0.)).xyz*mix(.05,.3,soft)),-vViewPosition,cut);')
@@ -525,8 +535,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const [k, g] of kit) kit.set(k, fine.polish(g, { refine: 0 }));
   signal?.throwIfAborted();
   const peek = { value: new T.Vector4() }, clock = { value: 0 }, swaps = createSwaps(), stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
-  const { trees, flowers } = planting(lowPower), tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan: planTexture(lowPower ? 256 : 512, trees) };
-  const mat = materials(tex, peek, clock), root = new T.Group(); root.name = 'trayastrimsa'; scene.add(root);
+  const { trees, flowers } = planting(lowPower), tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan: planTexture(lowPower ? 256 : 512, trees) }, near = contactMap({ x0: -RIM, x1: RIM, z0: -RIM, z1: RIM }, standing(trees), lowPower ? 384 : 768); tex.near = near.map;
+  const mat = materials(tex, peek, clock, near.area), root = new T.Group(); root.name = 'trayastrimsa'; scene.add(root);
 
   // 天光：四面八方来的柔光，从下往上也有一点暖（日月在下面），没有太阳的影子
   const sky = heavens(tex, clock), soft = new T.DirectionalLight(0xfff3dc, 2.1); soft.position.set(-.35, 1, .55);
@@ -570,7 +580,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   // 善法堂：中柱、帝释座，左右各十六座（四门之间的走道空着）
   swap('hall', dharmaHall(), thin(dharmaHall, .7), mat.stone, [[HALL.x, 0, HALL.z]], 58); add('hall-pillar', kit.get('gemPillar'), mat.stone, HALL.x, .05, HALL.z - .36, .95, .74); add('throne', throne(), mat.stone, HALL.x, .06, HALL.z);
-  const seats = []; for (const s of [-1, 1]) for (const x of [4.6, 7]) for (const f of [-1, 1]) for (let i = 0; i < 4; i++) seats.push([HALL.x + s * x, .06, HALL.z + f * (2.7 + i * 1.95), 0]);
+  const seats = seatSpots();
   swap('seats', cushion(), thin(cushion, .3), mat.stone, seats, 30);
   // 帝释宫
   add('palace', palaceBody(), mat.stone, PALACE.x, 0, PALACE.z); swap('palace-roof', kit.get('pavilion'), thin(() => kit.get('pavilion'), .16), mat.stone, [[PALACE.x, 1, PALACE.z - .3, 0, 1.95, 1.5, 2.15]], 46); add('palace-crest', kit.get('royalCrest'), mat.stone, PALACE.x, 13.2, PALACE.z - .3, 1.25);
@@ -606,6 +616,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   swap('flowers', blossom(), null, mat.flower, flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), 58, flowers.map((f) => f[3]));
 
   root.add(stairs.group); // 三道宝阶
+  // 访客的影子贴在哪里（ground-shadow.js）：宝阶的踏步；堂里的金地比外面高 6 厘米，外圈的青边 3 厘米
+  const floor = (r, y) => ({ x0: HALL.x - HALL.half - r, x1: HALL.x + HALL.half + r, z0: HALL.z - HALL.half - r, z1: HALL.z + HALL.half + r, y });
+  scene.userData.ground = { elevation, flights: [{ axis: 'x', from: STAIRS.x0, to: STAIRS.x1, y0: 0, y1: -STAIRS.drop, n: LAYOUT.STEPS }], pads: [floor(1.7, .06), floor(2.2, .03)] };
   // 远处云上的诸天宫（经：其餘忉利天宮殿、諸小天宮；放在哪里是设计）
   const far = [[-20, -168, 3.6], [52, -158, 2.6], [-104, -146, 3], [-162, -40, 3.4], [-140, 104, 3.2], [-40, 162, 2.6], [150, -96, 3.4], [140, 116, 2.9]];
   ['residence1', 'residence5'].forEach((name, j) => many('far-' + name, thin(() => kit.get(name), .16), mat.stone, far.filter((_, i) => i % 2 === j).map(([x, z, s]) => [x, CLOUD_Y - .8, z, Math.atan2(-x, -z), s])));
@@ -643,7 +656,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
       drift(glow, .35 * Math.sin(tms * .0004)); drift(shade, .08 * Math.sin(tms * .0009));
     },
     dispose() {
-      stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      stairs.dispose(); delete scene.userData.ground; root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose();
       env?.dispose(); Object.assign(scene, look);
     },

@@ -73,7 +73,7 @@ test('七站：看得到的、身边的都会载；没有构件永远载不到�
   assert.ok(NEAR / WALK_SPEED > 15, '走到之前至少有 15 秒可以下载');
 });
 
-test('同一个构件只下载一次；失败可以再试；要的人都走了才停；离开后只留人物', async (t) => {
+test('同一个构件只下载一次；失败可以再试；要的人都走了才停；离开后都放掉', async (t) => {
   const asked = []; let broken = true;
   t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
     const k = url.match(/land-(.*)\.bin/)[1]; asked.push(k);
@@ -91,5 +91,5 @@ test('同一个构件只下载一次；失败可以再试；要的人都走了�
   one.abort(); await assert.rejects(p); assert.ok((await q).get('pool'));
   const r = loadParts(['wheels'], { signal: AbortSignal.timeout(1) }); await assert.rejects(r);
   assert.ok((await loadParts(['wheels'])).get('wheels'));
-  asked.length = 0; forgetLand(); await loadParts(['robe', 'burner']); assert.deepEqual(asked, ['burner']);
+  asked.length = 0; forgetLand(); await loadParts(['robe', 'burner']); assert.deepEqual(asked, ['robe', 'burner']);
 });

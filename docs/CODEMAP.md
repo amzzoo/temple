@@ -38,7 +38,7 @@ server/admin.js      后台设定页（只监听 127.0.0.1:3001，Nginx 不转�
 server/admin/        后台页的 HTML 和浏览器程序（不在 public/，对外的端口拿不到）
 public/index.html    骨架和 CSS（没有内联脚本，CSP 是 script-src 'self'）
 public/app.js        连线、界面、动作（诚实原则写在文件开头）
-public/steer.js      WASD / 方向键走路（纯函数）：按着的键 + 镜头方向 → 走的方向、这个方向上走得到的最远点；W/A/S/D 是保留键（#27）
+public/steer.js      飞的落脚处（flyTarget、flySpot，#713）；WASD / 方向键走路（纯函数）：按着的键 + 镜头方向 → 走的方向、这个方向上走得到的最远点；W/A/S/D 是保留键（#27）
 public/conn.js       连线的生命周期（纯逻辑，WebSocket 和计时器由外面传进来）：每条连线自己的快照计时器，bye 之后的关闭不另外重连
 public/watch.js      观礼（#116）的连线语义（纯函数）：真的入寺快照来了才不再观礼；按"入寺"没抢到座位、排队中断线，重连都回到观礼
 public/httpwatch.js  普通观礼（#200 第 4 部分，纯函数）：实时观礼满了改拿共享画面 /watch.json：错峰、退避、太旧就如实说更新暂停
@@ -89,8 +89,10 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 经景走到才下载（#676）：`public/hold.js`（下载好以前把服务器的消息照顺序留着，断线作废）；`scripts/split-models.mjs`（`scripts/build-land.mjs` 做完 `art/jingshan.bin`、`art/sutra.bin` 会自己跑，拆成 `public/models/land-<构件>.bin`、`sutra-<构件>.bin`，一个构件一个档）；`scripts/shot.mjs`（开一个显卡版 Chrome 走页面、截图、列下载量和错误，已经有一个在跑就不开）。
 - 山水寺院走近才下载（#693）：`public/scene3d/land-parts.js`（`loadParts`、`FIGURE_PARTS` 人物、`GROUND_PARTS` 地面、`wanted` 站在哪里要什么）；`land-list.js` 是拆档脚本写的位置清单，不要手改；`mountain.js` 先载地面、人物和看得到的，其余离 40 米以内或看得到才载，失败一直再试。
 - `public/scene3d/realm.js`：天上各处共用的步行画面（#694），接口同 `createMountain`；每个地方一个 `*-scene.js`，输出 `buildScene()`，没有或载入失败就用共享地图的地面和方块顶替。`public/edge.js`：走到尽头自动送 `go`，冷却到期再送。`scripts/shots/heaven.mjs`：用 `scripts/shot.mjs` 走一遍湖山 → 须弥山 → 忉利天 → 回来。
+- `public/scene3d/pilgrims.js`：天上各处和山水寺院的访客（#709），和那烂陀寺同一个小和尚（`monk-*.js`）。`createVisitors` 只管画（一个 `spot` = 位置、朝向、动作），`pilgrims` 照 `S.people` 决定画谁，`opts.place(spot, p, tms)` 可以在画之前改高度、姿势（飞行）；光照场景里的灯算（`lightOn`）；`npcFigures` 是山水寺院 NPC 的程序人物。验收截图：`scripts/shots/monk.mjs`。
 - `docs/3d-research.md`：网上关于 Astra 6.3 和 Claude 做 3D 的比较、效果图链接、技巧（#683）。
 - `public/scene3d/jeweled-stairs.js`：三道宝阶（#675），由 `trayastrimsa-scene.js` 接上。`public/scene3d/near-far.js`：近处画细的、远处换粗的，两处共用。先下载下一处：`public/app.js` 的 `lookAhead`（快走到湖山尽头载须弥山，上了须弥山阶道载忉利天；低画质、省流量不做）。
+- `public/scene3d/ground-shadow.js`：人脚下的影子、建筑脚下的压暗（#701），山水寺院和天上各处共用；新场景怎么接写在档头。量一格多久：`scripts/shots/cost.mjs`。
 - `public/scene3d/figures.js`：经典场景的人物（#698，成年人样子的 NPC），主景之后才下载；模型在 `art/figures/<key>/`，`scripts/figures.mjs` 转成 `public/models/figure-<key>.bin`、`.webp`；位置在各场景的 `SPOTS`，说明见 `docs/sutra/places/sumeru.md`。
 - `scripts/video/`：竖屏成果短片（#701），换镜头表就能重做，说明在它的 README；成片在 `media` 分支，不进 main。
 - 夜摩天（#706）：地图 `shared/yama.js`；画面 `public/scene3d/yama-scene.js`，形体 `yama-forms.js`、材质和天光 `yama-light.js`、塔壁的画 `yama-mural.js`，都用程序画，没有模型档；考据 `docs/sutra/places/yama.md`。
