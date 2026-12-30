@@ -26,7 +26,7 @@ export function cityPlan(level) { // 2 细、1 手机近处（只有正面的墙
     rows.push(['corner', mid, s * corner, 0, face + OUT - CITY.corner, 0, C.lapis]);
     for (let i = 0; i < 5; i++) rows.push(['wallBay', 0, s * (corner + CITY.corner - OUT), 0, face + OUT - CITY.corner * 2 - BAY * (i + .5), s * SIDE]); // 两边
     for (let i = 0; i < 4; i++) rows.push(['wallBay', 0, s * (14.5 + BAY * (i + .5)), 0, inner, 0]); // 里面一重：善见城的南墙
-    rows.push(['palaceBig', 0, s * 39, 0, -543.5, 0, s < 0 ? C.teal : C.ruby], ['towerHouse', mid, s * 17, 0, -546, 0, s < 0 ? 0x5fa8d8 : 0xd9a441], ['dharmaHall', 0, s * 50, 14, -606, 0, C.lapis]);
+    rows.push(['corner', mid, s * 28, 0, -538, 0, C.teal], ['corner', 0, s * 50, 0, -548, 0, C.ruby], ['towerHouse', 0, s * 16.5, 0, -550, 0, s < 0 ? 0x5fa8d8 : 0xd9a441], ['dharmaHall', 0, s * 50, 14, -606, 0, C.lapis]); // 园里的高楼：从山下、阶道上越过城墙看得到
   }
   rows.push(['gate', mid, 0, 0, inner, 0, C.teal], ['sakraPalace', mid, 0, 0, -626, 0, 0xd9a441]);
   return rows;

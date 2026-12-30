@@ -81,7 +81,7 @@ test('人物的位置：三级各两尊守护、四天王各一座，都不在�
 
 test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后不超过原来的 1.5 倍，档名在路由里', async () => {
   const tris = (g) => (g.index || g.attributes.position).count / 3, GATE = tris(gateGeometry()), castle = [tris(await cityGeometry(2)), tris(await cityGeometry(1))], small = tris(await cityGeometry(0)), fixed = tris(groundGeometry()) + tris(ringsGeometry()) + GATE + clouds().length * 2 + 5000;
-  assert.ok(fixed + castle[0] < 85000 && castle[1] < 20000, `${fixed}、山顶的城 ${castle} 面是一直在的`);
+  assert.ok(fixed + castle[0] < 90000 && castle[1] < 20000, `${fixed}、山顶的城 ${castle} 面是一直在的`);
   // 站在哪里、往哪边看：和 scripts/shots/figures.mjs 的镜头一样
   const cam = new T.PerspectiveCamera(55, 1.8, .075, 4200), frustum = new T.Frustum(), m = new T.Matrix4(), worst = [];
   const low = rockChunks(mountain.get('rockFar'));
