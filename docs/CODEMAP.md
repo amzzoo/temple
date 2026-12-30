@@ -71,6 +71,7 @@ public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送
 public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事
 public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客（也一段一段走过去，守同样的规则）
+docs/SUTRA-WORLD.md  依经建世界（#668）：规则、世界设定清单、怎么上天、场景人物对应的经文；做经典场景之前读。考据和原文在 docs/sutra/
 test/*.test.js       node --test：规则、地图与寻路、服务器攻击场景、演示模式、翻译完整性与名字表
 deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（deploy 用户的唯一命令）
 ```
