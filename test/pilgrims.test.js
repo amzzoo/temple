@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import './_browser-paths.js';
 
 const T = await import('../public/vendor/three.module.min.js');
-const { STRIDE, TOP, eyeFloor, eyeLevel, lightOn, pilgrims } = await import('../public/scene3d/pilgrims.js');
+const { STRIDE, TOP, eyeFloor, eyeLevel, feetOn, lightOn, pilgrims } = await import('../public/scene3d/pilgrims.js');
 const { CLIPS, VAT } = await import('../public/scene3d/monk-vat.js');
 const { WALK_SPEED } = await import('../shared/rules.js');
 const models = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/models');
@@ -69,6 +69,10 @@ test('光照场景的灯：暗的地方人也暗，颜色跟着灯，最暗也�
   const at = (sky, k, sun = 0) => lightOn([new T.HemisphereLight(sky, sky, k), new T.DirectionalLight(0xffffff, sun)]);
   assert.ok(at(0xffffff, 2).brightness > at(0xffffff, 1).brightness); assert.ok(at(0, 0).brightness >= .42); assert.ok(at(0xffffff, 9, 9).brightness <= .9);
   const wet = at(0x40a0e0, 1.5); assert.ok(wet.tint[0] < wet.tint[2]);
+});
+
+test('阶道上脚不陷进踏步：平地照旧，斜线上抬高一点', () => {
+  assert.equal(feetOn(() => 3)(1, 1), 3); const up = feetOn((x) => x * .4)(0, 0); assert.ok(up > .07 && up < .1);
 });
 
 test('镜头：平常照旧，拉到最近时看着脸、也低到和脸差不多高', () => {

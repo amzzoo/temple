@@ -31,8 +31,10 @@ export default async function ({ app, ev, until, shot, sleep, repo, args: [map, 
     const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => k * Math.PI / 4), len = (a) => { let d = 0; while (d < 14 && walkable(x0 + Math.sin(a) * (d + .5), z0 + Math.cos(a) * (d + .5), world)) d += .5; return d; }, a = dirs.sort((p, q) => len(q) - len(p))[0], d = len(a);
     console.log('走', d, '米'); await ev(`__js.walker.to({x:${x0 + Math.sin(a) * d},z:${z0 + Math.cos(a) * d}},null,()=>{})`); await sleep(1200); await cam(1.3, .08, 3); await sleep(500); await shot('walk1'); await sleep(150); await shot('walk2'); await cam(Math.PI, .155, 6.6); await sleep(500); await shot('walk3'); await put(x0, z0);
   }
-  if (want('crowd')) {
-    await ev(`(()=>{const p=${ME};for(let i=0;i<40;i++){const a=i*2.4,r=1.2+i*.22;__js.S.people.set('t'+i,{...p,id:'t'+i,x:p.x+r*Math.sin(a),dx:p.x+r*Math.sin(a),z:p.z+r*Math.cos(a),dz:p.z+r*Math.cos(a),sitting:i%4===0,away:i%9===5,anim:i%5===1?{type:'bow',t0:performance.now()+i*20,dur:5000}:null});}})()`);
-    await cam(Math.PI + .3, .3, 9); await sleep(1500); await cost('41 人'); await shot('crowd');
+  // 一群人；mass：一百多人、两款外观（人多时远的用图集）
+  for (const [kind, n, dist] of [['crowd', 40, 9], ['mass', 130, 16]]) if (kind === 'crowd' ? want(kind) : only?.split(',').includes(kind)) {
+    if (kind === 'mass') await ev('__js.S.avatars=2');
+    await ev(`(()=>{const p=${ME};for(let i=0;i<${n};i++){const a=i*2.4,r=1.2+i*.22;__js.S.people.set('t'+i,{...p,id:'t'+i,x:p.x+r*Math.sin(a),dx:p.x+r*Math.sin(a),z:p.z+r*Math.cos(a),dz:p.z+r*Math.cos(a),sitting:i%4===0,away:i%9===5,anim:i%5===1?{type:'bow',t0:performance.now()+i*20,dur:5000}:null});}})()`);
+    await cam(Math.PI + .3, .3, dist); await sleep(kind === 'mass' ? 4000 : 1500); await cost(n + 1 + ' 人'); await shot(kind);
   }
 }
