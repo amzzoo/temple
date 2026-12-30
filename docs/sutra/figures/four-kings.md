@@ -2,7 +2,7 @@
 
 什么时候读：做四天王的模型、动作、说明文字之前。进度和验收在 #678；规则和依据等级见 `docs/SUTRA-WORLD.md`。
 
-现状：北方毗沙门已考据，先做一位给维护者看。其余三位只摘了经文的手持物，面貌和甲胄还没有找各自的造像。
+现状：四位都已考据；先做北方毗沙门给维护者看，其余三位的提示词在分支 `experiment/669-tripo-models` 的 `experiments/tripo-models/README.md`。
 
 ## 1. 四位的名字和手持物
 
@@ -47,7 +47,20 @@
 
 **随从**（以后做配角时用）：「毘沙門王常有五大鬼神侍衛左右：一名般闍樓，二名檀陀羅，三名醯摩跋陀，四名提偈羅，五名修逸路摩」（长阿含 20，经）。
 
-## 3. 参考图
+## 3. 其余三位的面貌和服饰
+
+手持物、左右手照第 1 节（经）。下面都是「史」，出自斯坦因《The Thousand Buddhas》对敦煌绢画的描述，**只读了文字，没有看到原图**。
+
+| 方位 | 采用 | 出处 |
+|---|---|---|
+| 东 | 褐色皮肤，黑色大胡子；冠，不是盔，耳后垂白飘带；身上锁子甲（白底黑圈），肩和裙是长方甲片；红、橙、蓝、绿的宝饰，蓝色宝饰领 | 图版 XXVIII（Ch. liv. 003）「The sweeping beard」「tawny brown」「manifestly intended for chain-armour」「bore a tiara, not a helmet」 |
+| 西 | 神情安静，眼睛斜长；鳞甲盔，宽边在耳边卷起，顶上莲花形尖和羽饰，护颈垂到肩；圆边甲片，胸前两个金属圆护 | 图版 XXVII（Ch. 0040）「quiet, without any distortion」「a helmet made of scale-armour」「A lotus-shaped spike」 |
+| 西，配色 | 甲黄、红两色，绿色三叶形护胯 | 图版 XLVII 中幅（Ch. lv. 0046）「painted yellow and red」「Trefoil-shaped flaps of green leather」 |
+| 南 | 书里只说他拿棒（mace、club），没有写面貌和服饰。暗红漆甲、无须、三叶冠是**设计**，为了和其余三位分得开 | 三叶冠借自毗沙门那幅画 |
+
+敦煌画里的手持物和经不同：东方拿弓箭，西方拿剑，南方拿棒。照规则依经，不照画。
+
+## 4. 参考图
 
 | 图 | 年代 | 许可 | 怎么用 |
 |---|---|---|---|
@@ -55,7 +68,7 @@
 
 文字描述：斯坦因《The Thousand Buddhas》（1921）图版 XLV，[古登堡计划全文](https://gutenberg.org/cache/epub/67358/pg67358-images.html)，原文读过。
 
-## 4. 原文在哪里
+## 5. 原文在哪里
 
 CBETA 的 XML 档（2026-12-30 读）：[T18n0901](https://github.com/cbeta-org/xml-p5/blob/master/T/T18/T18n0901.xml) 卷十一、[T01n0001](https://github.com/cbeta-org/xml-p5/blob/master/T/T01/T01n0001.xml) 卷二十、[T21n1247](https://github.com/cbeta-org/xml-p5/blob/master/T/T21/T21n1247.xml)。
 
