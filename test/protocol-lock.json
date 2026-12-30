@@ -1,8 +1,8 @@
 {
-  "protocol": 58,
-  "why": "PROTOCOL 58",
+  "protocol": 61,
+  "why": "PROTOCOL 61",
   "files": {
-    "shared/rules.js": "9d11afe9ee64d88859e55ca667153f0d6e9a8ab2c9ea7ab4fb8ff12a2421baa4",
+    "shared/rules.js": "b66c2c32156ecef14bd650fb0831a94c20439d26b85c02bf604aca1ad976a6f4",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -14,7 +14,7 @@
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
     "shared/bamboo.js": "944310b35c329ea4ceb455b307fe8c238baa4b4d97104b9cc3a46c5e25527e0d",
-    "shared/land.js": "31f16e74c188b3333f788b87c9563bb2011a5e702834fe2e8b72dd95a20ff64b",
+    "shared/land.js": "71fa851decfe610e2c0f615178e367a2993c93d40e83c4cfce45c562774c780d",
     "shared/sumeru.js": "9aad23b62981df3fbf95c2a2b6f419224a11578a71c0f336088e40b4093341e1",
     "shared/trayastrimsa.js": "bc71091f35022f119539a2c331b6098b8632b430f17c19c4493be5633ebb8912",
     "shared/yama.js": "fec89165875d9948b3dfd04d07e08a77ff1635382f2c9ee40ded9c23bbbbdf66",
@@ -22,6 +22,8 @@
     "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168",
     "shared/tushita.js": "99c6f96cb0dc3be94cde65edcc5d004fcff528716504c9dea8dfa8f180de4ab1",
     "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",
-    "shared/foguang.js": "fd959f35e6751ccae2d123915181495c66f5b92cf453c39d3425b6e4414fac4f"
+    "shared/foguang.js": "fd959f35e6751ccae2d123915181495c66f5b92cf453c39d3425b6e4414fac4f",
+    "shared/samye.js": "6d7b5fd63dd2ae27bbb8b74cef15f9c51770aec1d5660c370bc4b3e503ae6dad",
+    "shared/jingshansong.js": "f5f18aa5aa81d3406954ac7fabb50032b5ee45c99b9a5498d345937ec9f91a9e"
   }
 }
