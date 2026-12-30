@@ -2,6 +2,7 @@
 // 换个角度、飞近一点都对；只有天边的云是图。怎么烘、摆多远才看不出糙、别处怎么接：docs/sutra/vista.md。
 // 一处远景 = 一张图集 + 一份 KIT（art/vista/pack.py 写的）+ 一个 layout(b)。绘制：楼台 1 次、云 1 次、天边 1 次。
 import * as T from '../vendor/three.module.min.js';
+import { squeeze } from './bc3.js';
 
 export const NEAR = 40, FAR = 12000; // 远景自己的前后范围：realm.js 的镜头只画到 330 米
 const SIDES = [[0, 1], [1, .74], [3, .9]]; // 正面、东侧、西侧，和侧面的明暗；背面看不到，不画
@@ -9,11 +10,12 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 // 把构件一件件摆进同一个 mesh。y 向上，构件的正面朝 +z；ry 是绕 y 转
 export class Builder {
-  constructor(kit, size) { this.kit = kit; this.size = size; this.p = []; this.uv = []; this.c = []; this.ix = []; this.at = [0, 0, 0, 1, 1, 0, 1]; this.tint = [1, 1, 1]; this.origin = [0, 0, 0]; } // origin：接下来摆的整组一起挪
+  constructor(kit, size) { this.kit = kit; this.size = size; this.p = []; this.uv = []; this.c = []; this.ix = []; this.at = [0, 0, 0, 1, 1, 0, 1]; this.tint = [1, 1, 1]; this.origin = [0, 0, 0]; this.sun = null; } // origin：接下来摆的整组一起挪；sun：[x, z] 近处的主光从哪边来，背着它的面压暗一点，和近处接得上
   get triangles() { return this.ix.length / 3; }
   // 四个角 [x, y, z]，逆时针；uv 四个 [u, v]
   quad(q, t, shade = 1) {
     const [ax, ay, az, s, sy, sin, cos] = this.at, [gx, gy, gz] = this.origin, ox = ax + gx, oy = ay + gy, oz = az + gz, n = this.p.length / 3;
+    if (this.sun) { const [a, b, c] = q, e = [0, 1, 2].map((i) => b[i] - a[i]), f = [0, 1, 2].map((i) => c[i] - a[i]), nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2], nz = e[0] * f[1] - e[1] * f[0]; shade *= .87 + .13 * ((nx * cos + nz * sin) * this.sun[0] + (nz * cos - nx * sin) * this.sun[1]) / (Math.hypot(nx, ny, nz) * Math.hypot(...this.sun) || 1); }
     q.forEach(([x, y, z], i) => { this.p.push(ox + (x * cos + z * sin) * s, oy + y * sy, oz + (z * cos - x * sin) * s); this.uv.push(t[i][0], t[i][1]); for (let k = 0; k < 3; k++) this.c.push(Math.min(1, this.tint[k] * shade * (1 + (1 - shade) * (k - 1) * .22))); this.c.push(1); });
     this.ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
@@ -46,7 +48,8 @@ export class Builder {
         for (let j = 1; j < rows.length; j++) for (let i = 0; i < n; i++) { const c = [[i, rows[j - 1]], [i + 1, rows[j - 1]], [i + 1, rows[j]], [i, rows[j]]].map((w) => q(...w)); this.quad(c, c.map(([x, y, z]) => m(z >= 0 ? x : Math.sign(x) * Math.hypot(x, z), y)), 1 - .13 * (Math.sin(a(i + .5)) + 1)); }
       } else if (kind === 'wall') { const [L, h, d] = v, l = L / 2; this.quad([[-l, 0, 1], [l, 0, 1], [l, k.z1, 1], [-l, k.z1, 1]], [m(-l, 0), m(l, 0), m(l, k.z1), m(-l, k.z1)]); this.quad([[-l, h, 1], [l, h, 1], [l, h, -d], [-l, h, -d]], [plain, plain, plain, plain], .9); }
       else if (kind === 'gate') {
-        const [w, h, t, o] = v, i = w - t, top = h * 1.07; this.quad([[-i, 0, .6], [i, 0, .6], [i, h, .6], [-i, h, .6]], [m(-i, 0), m(i, 0), m(i, h), m(-i, h)]); this.quad([[-w, h, .6], [w, h, .6], [w, h, -9], [-w, h, -9]], [plain, plain, plain, plain], .9);
+        const [w, h, t, o, q = 0, sp = 0] = v, i = w - t, top = h * 1.07; for (const [x0, x1, y0, y1] of q ? [[-i, -q, 0, sp], [q, i, 0, sp], [-i, i, sp, h]] : [[-i, i, 0, h]]) this.quad([[x0, y0, .6], [x1, y0, .6], [x1, y1, .6], [x0, y1, .6]], [m(x0, y0), m(x1, y0), m(x1, y1), m(x0, y1)]); // q、sp：走得过去的门，门洞半宽和起拱的高度
+        this.quad([[-w, h, .6], [w, h, .6], [w, h, -9], [-w, h, -9]], [plain, plain, plain, plain], .9);
         for (const e of [-1, 1]) { const [a, b] = e < 0 ? [-w - .8, -i + .4] : [i - .4, w + .8], f = o + .6, u = (x0, x1) => [m(x0, 0), m(x1, 0), m(x1, top), m(x0, top)]; this.quad([[a, 0, f], [b, 0, f], [b, top, f], [a, top, f]], u(a, b)); this.quad([[b, 0, f], [b, 0, -4], [b, top, -4], [b, top, f]], u(b - 1.2, b), .74); this.quad([[a, 0, -4], [a, 0, f], [a, top, f], [a, top, -4]], u(a, a + 1.2), .84); }
       }
     }
@@ -61,8 +64,8 @@ export class Builder {
   // 拱起的飞桥
   bridge([x0, y0, z0], [x1, y1, z1], bow, w = 5, n = 12, tint = [1, 1, 1]) {
     const k = this.kit.span, len = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / len, nz = (x1 - x0) / len, at = (t) => [lerp(x0, x1, t), lerp(y0, y1, t) + bow * 4 * t * (1 - t), lerp(z0, z1, t)]; this.at = [0, 0, 0, 1, 1, 0, 1]; this.tint = tint; const plain = this.map(this.kit.lawn, 6, 26);
-    for (let i = 0; i < n; i++) { const a = at(i / n), b = at((i + 1) / n), e = (p, s, dy) => [p[0] + nx * w * s, p[1] + dy, p[2] + nz * w * s], h = Math.min(k.hw, len / n / 2), u = [this.map(k, -h, -4.2), this.map(k, h, -4.2), this.map(k, h, 5.6), this.map(k, -h, 5.6)];
-      this.quad([e(a, 1, -4.2), e(b, 1, -4.2), e(b, 1, 5.6), e(a, 1, 5.6)], u); this.quad([e(b, -1, -4.2), e(a, -1, -4.2), e(a, -1, 5.6), e(b, -1, 5.6)], u, .85); this.quad([e(a, 1, 0), e(b, 1, 0), e(b, -1, 0), e(a, -1, 0)], [plain, plain, plain, plain]); this.quad([e(a, -1, -1.2), e(b, -1, -1.2), e(b, 1, -1.2), e(a, 1, -1.2)], [plain, plain, plain, plain], .55); }
+    for (let i = 0; i < n; i++) { const a = at(i / n), b = at((i + 1) / n), e = (p, s, dy) => [p[0] + nx * w * s, p[1] + dy, p[2] + nz * w * s], h = Math.min(k.hw, len / n / 2), u = [this.map(k, -h, 0), this.map(k, h, 0), this.map(k, h, 5.6), this.map(k, -h, 5.6)];
+      this.quad([e(a, 1, 0), e(b, 1, 0), e(b, 1, 5.6), e(a, 1, 5.6)], u); this.quad([e(b, -1, 0), e(a, -1, 0), e(a, -1, 5.6), e(b, -1, 5.6)], u, .85); for (const [p, q, f] of [[a, b, 1], [b, a, -1]]) this.quad([e(p, f, -1.6), e(q, f, -1.6), e(q, f, 0), e(p, f, 0)], [plain, plain, plain, plain], .82); this.quad([e(a, 1, 0), e(b, 1, 0), e(b, -1, 0), e(a, -1, 0)], [plain, plain, plain, plain]); this.quad([e(a, -1, -1.6), e(b, -1, -1.6), e(b, 1, -1.6), e(a, 1, -1.6)], [plain, plain, plain, plain], .55); }
     return this;
   }
   geometry() {
@@ -91,15 +94,15 @@ async function picture(url, signal) {
 
 // atlas、clouds、horizon 是网址（没有就不画那一样）；layout(b, low) 摆楼台；puffs 是云 [x, y, z, 宽, 0–3 哪一种, 冷暖 0–1]
 // 近处用同一种做法：形体是真的，颜色和灯光烘在图里（例如门洞）。走普通的深度，访客会被它挡住
-export async function createBaked({ name, geometry, atlas, breath = { value: 1 }, signal, load = picture }) {
-  const map = await load(atlas, signal), o = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms: { map: { value: map }, breath }, vertexColors: true, alphaToCoverage: true,
+export async function createBaked({ name, geometry, atlas, breath = { value: 1 }, renderer, signal, load = picture }) {
+  const map = squeeze(renderer, await load(atlas, signal)), o = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms: { map: { value: map }, breath }, vertexColors: true, alphaToCoverage: true,
     vertexShader: 'varying vec2 u; varying vec3 k; void main(){ u=uv; k=color.rgb; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec2 u; varying vec3 k; uniform sampler2D map; uniform float breath; void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 c=t.rgb*k; c+=vec3(1.,.6,.25)*smoothstep(.75,1.,t.r)*smoothstep(.1,.4,t.r-t.b)*(breath-1.)*.8; gl_FragColor=vec4(c,a); ${END}}` })); o.name = name; o.userData.map = map; return o;
+    fragmentShader: `varying vec2 u; varying vec3 k; uniform sampler2D map; uniform float breath; void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; float lit=smoothstep(.52,.66,t.g)*smoothstep(.88,.98,t.r)*(1.-smoothstep(.42,.6,t.b)); vec3 c=t.rgb*mix(k,vec3(1.),lit); c+=vec3(1.,.6,.25)*smoothstep(.75,1.,t.r)*smoothstep(.1,.4,t.r-t.b)*(breath-1.)*.8; gl_FragColor=vec4(c,a); ${END}}` })); o.name = name; o.userData.map = map; return o;
 }
 
-export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout, puffs = [], sky = DEFAULT_SKY, aura = [0, .2, -1], air = {}, low = false, signal, load = picture }) {
+export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout, puffs = [], sky = DEFAULT_SKY, aura = [0, .2, -1], air = {}, low = false, renderer, signal, load = picture }) {
   const group = new T.Group(); group.name = 'backdrop'; const b = new Builder(kit, size); layout(b, low); const geometry = b.geometry(), tex = await Promise.all([atlas, puffs.length && clouds, horizon].map((u) => (u ? load(u, signal) : null)));
-  signal?.throwIfAborted();
+  signal?.throwIfAborted(); tex[0] = squeeze(renderer, tex[0]); // 最大的一张在显卡里压；云和天边是柔的渐层，压了会有格子，照原样
   const clock = { value: 0 }, shared = { clock, breath: { value: 1 }, aura: { value: new T.Vector3(...aura).normalize() }, air: { value: new T.Vector4(1 / (air.reach ?? 2600), air.mist ?? .9, air.base ?? -10, air.height ?? 34) } };
   const add = (name, g, m, order) => { const o = new T.Mesh(g, m); o.name = name; o.renderOrder = order; o.frustumCulled = false; group.add(o); return o; };
   const soft = { transparent: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, depthWrite: false }; // 留在不透明的那一批里画，才能排在近处的东西前面
@@ -119,7 +122,7 @@ export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout
     fragmentShader: `varying vec2 u; varying vec3 p; varying vec3 k; uniform sampler2D map; ${sky} ${AIR}
       void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard;
         vec3 v=p-cameraPosition; float d=length(v); v/=d; vec3 c=t.rgb*k; float lamp=smoothstep(.62,.95,t.r)*smoothstep(.12,.4,t.r-t.b); c+=vec3(1.,.62,.24)*lamp*.34*breath;
-        float h=haze(d,p.y); c=mix(c,airlight(v),h*(1.-.35*lamp)); gl_FragColor=vec4(c,a); ${END}}`,
+        float h=haze(d,p.y); c=mix(c,vec3(dot(c,vec3(.3,.55,.15)))*vec3(1.05,1.,.92),.55*smoothstep(.35,1.5,d*air.x)*(1.-lamp)); c=mix(c,airlight(v),h*(1.-.35*lamp)); gl_FragColor=vec4(c,a); ${END}}`,
   }), -9.7);
 
   let last = city;

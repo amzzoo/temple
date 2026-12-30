@@ -3,13 +3,15 @@
 // 分工：traya-mould 拼形、traya-look 材质和天空、traya-palaces 城和宫、traya-land 地和池、traya-plants 树和花、traya-far 远景、traya-field 远近粗细和镜头外不画。
 import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
-import { CITY, COMPOUNDS, GARDENS, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
+import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish } from './finish.js';
 import { contactMap, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
 import { createField } from './traya-field.js';
 import { backdrop, scenery } from './traya-far.js';
+import { southGate } from './traya-gate.js';
+import { canSqueeze } from './bc3.js';
 import { CLOUD_Y, RIM, ground, nandaPool, planTexture, rimRail, rimRows, skirt, water } from './traya-land.js';
 import { PLAN, billows, heavens, materials, netTexture, noiseTexture, softDot, veils } from './traya-look.js';
 import { C, rgb, rnd, seedAt, span } from './traya-mould.js';
@@ -121,7 +123,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   root.add(veils(falls, tex, clock));
 
   root.add(stairs.group); const steps = new T.Box3(new T.Vector3(STAIRS.x0 - 2, CLOUD_Y - 2, STAIRS.lanes[0].z - 6), new T.Vector3(STAIRS.x1 + 16, 3, STAIRS.lanes[2].z + 6)); // 三道宝阶
-  const far = await backdrop({ lowPower, signal }), clouds = scenery(field, mat.stone); root.add(far.group); seedAt(64); // 远景在活动范围外
+  const small = lowPower || !!renderer && !canSqueeze(renderer), far = await backdrop({ lowPower, small, renderer, signal }), arch = await southGate({ small, renderer, breath: far.breath, signal }), archBox = new T.Box3(new T.Vector3(-GATE.wide, 0, GATE.z0 - 5), new T.Vector3(GATE.wide, 60, GATE.z1 + 5)), lens = new T.Frustum(), eye = new T.Matrix4(); root.add(arch); // 南门；显卡不能压贴图的用小的一份
+  const clouds = scenery(field, mat.stone); root.add(far.group); seedAt(64); // 远景在活动范围外
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);
   root.add(billows(clouds, tex, CLOUD_Y));
@@ -143,7 +146,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   scene.onBeforeRender = (r, s, camera) => {
     if (!camera.isPerspectiveCamera) return;
     if (camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); }
-    field.update(camera); sky.dip.visible = stairs.group.visible = (camera.position.x > 120 || camera.position.y > 24) && field.sees(steps);
+    field.update(camera); sky.dip.visible = stairs.group.visible = (camera.position.x > 120 || camera.position.y > 24) && field.sees(steps); arch.visible = lens.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(archBox);
   };
   const more = () => { const job = later.shift(); if (!job || !root.parent) return; job(); setTimeout(more, 60); }; if (later.length) setTimeout(more, 400);
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
@@ -157,7 +160,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
       drift(motes, .5 * Math.sin(tms * .0004));
     },
     dispose() {
-      far.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      far.dispose(); arch.userData.map.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose();
       env?.dispose(); delete scene.userData.ground; Object.assign(scene, look);
     },

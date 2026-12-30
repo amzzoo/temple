@@ -18,6 +18,8 @@ const freeze = Object.freeze;
 export const GROUND_HALF = 212;
 // 善见城：half 是墙的外面，inner 是里面；gates 是五个门的中线，gate 是门洞能走的半宽
 export const CITY = freeze({ half: 127, inner: 108.9, height: 30.2, gates: freeze([-96, -48, 0, 48, 96]), gate: 5.9, corner: 10.05, gateHeight: 25.4, gateWidth: 12.7 });
+// 到达处的南门：三十三天大城的门（#718），照 100 : 60 : 60 : 30 高 30、厚 18、门 9×18；half 是门洞能走的半宽，wide 是整座的半宽，z0 到 z1 是墙，两边的墩子再往外 reach
+export const GATE = freeze({ z0: 196, z1: 214, high: 30, half: 4.5, wide: 15, pier: 7.6, reach: 4.2, low: 16.5 });
 // 善法堂：四角是墙，四面开门；中柱高百由旬，柱下是帝释座（一由旬见方）
 export const HALL = freeze({ x: 0, z: 0, half: 15.1, door: 5.4, wall: 1.7, height: 30.2, seat: 3.4, pillarZ: -2.3 });
 export const SEATS = freeze({ x: freeze([7, 10.5]), z: 8, half: 1.1, long: 4.8 }); // 左右各十六座：两排，每排前后各四座
@@ -86,12 +88,13 @@ function solids() {
     for (const u of gates) for (const [hu, hv, top, d, low] of TIERS.gate) { put(u, s * (face + d), hu, hv, top, low); put(s * (face + d), u, hv, hu, top, low); }
     for (const e of [-1, 1]) tower('corner', s * (C - CITY.corner), e * (C - CITY.corner));
   }
+  { const g = GATE, z = (g.z0 + g.z1) / 2, w = (g.wide - g.half) / 2; for (const s of [-1, 1]) put(s * (g.half + w), z, w, 13.2, 32); for (const [hx, hz, top, low] of [[g.half, 9, 32, g.low], [12.6, 12.3, 41.5, g.high], [11, 11, 54.5, g.high], [5.1, 6, 58.5, g.high]]) put(0, z, hx, hz, top, low); } // 南门：门洞里不能起飞穿顶，先走出去；从上面飞过
   tower('hall', HALL.x, HALL.z); tower('palace', PALACE.x, PALACE.z);
   for (const c of COMPOUNDS) { put(c.x, c.z, c.hx, c.hz, 4); if (c.big) tower('big', c.x, c.z, 2.4); else for (let i = 0; i < 9; i++) if (i === 4) tower('mid', c.x, c.z); else tower('home', c.x + (i % 3 - 1) * 12.2, c.z + (Math.floor(i / 3) - 1) * 12.2, 2.4); } // 一坊九座，正中一座最高
   for (const c of MARKETS) put(c.x, c.z, c.hx, c.hz, 11.6); for (const c of VILLAGES) for (let i = 0; i < c.n; i++) { const u = (i - (c.n - 1) / 2) * 14.4, long = c.hx > c.hz; tower('home', c.x + (long ? u : 0), c.z + (long ? 0 : u), 0, 1.26); }
   for (const p of PILLARS) put(p.x, p.z, 1.6, 1.6, 24);
   for (const g of Object.values(GARDENS)) for (const s of [-1, 1]) out.push(freeze({ x: g.x || s * STONE_OFF, z: g.z || s * STONE_OFF, r: 10.8, low: 12.4, high: 29.5 })); // 悬空的宝盖
-  out.push(freeze({ x: TREE.x, z: TREE.z, r: 18, low: 7, high: 37 }));
+  out.push(freeze({ x: TREE.x, z: TREE.z, r: 18, low: 5.5, high: 37 }), freeze({ x: TREE.x, z: TREE.z, r: 3, low: 0, high: 8 }));
   tower('big', NAGA.x + 14, NAGA.z - 14, 0, 1.6); put(NAGA.x - 26, NAGA.z + 26, 11.5, 11.5, 18); for (const e of [-1, 1]) put(NAGA.x + e * 32, NAGA.z + e * 30, 10, 10, 31);
   return freeze(out);
 }
@@ -111,6 +114,7 @@ export function buildTrayastrimsa() {
   blocks.throne = box(h.x, h.z, h.seat, h.seat);
   const p = PALACE, pz = p.z + p.half;
   blocks.palace = [[-p.half, p.z - p.half], [p.half, p.z - p.half], [p.half, pz], [p.steps, pz], [p.steps, pz + p.front], [-p.steps, pz + p.front], [-p.steps, pz], [-p.half, pz]];
+  for (const s of [-1, 1]) blocks[`gate${s < 0 ? 0 : 1}`] = [[GATE.half, GATE.z0 - 1], [GATE.pier, GATE.z0 - 1], [GATE.pier, GATE.z0 - GATE.reach], [GATE.wide, GATE.z0 - GATE.reach], [GATE.wide, GATE.z1 + .1], [GATE.half, GATE.z1 + .1]].map(([x, z]) => [s * x, z]); // 南门两边的墙
   COMPOUNDS.forEach((c, i) => { blocks[`compound${i}`] = box(c.x, c.z, c.hx, c.hz); });
   PONDS.forEach((c, i) => { blocks[`pond${i}`] = box(c.x, c.z, c.hx, c.hz); });
   for (const [k, list] of [['market', MARKETS], ['village', VILLAGES]]) list.forEach((c, i) => { blocks[`${k}${i}`] = box(c.x, c.z, c.hx, c.hz); });
