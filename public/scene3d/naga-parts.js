@@ -39,7 +39,7 @@ export function terrain(low) { // 近处密、远处疏；城里另有铺地，�
 // ---------- 拼几何：顶点颜色加 mat ----------
 const tone = new T.Color(), up3 = [0, 1, 0], UP = [up3, up3, up3, up3];
 const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-5;
-class Mould {
+export class Mould {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.M = null; this.N = new T.Matrix3(); }
   at(matrix, fn) { this.M = matrix; this.N.getNormalMatrix(matrix); fn(this); this.M = null; return this; }
   ink(key, k = 1, glow) { // key：C 里的名字或颜色
