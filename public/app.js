@@ -8,6 +8,7 @@ import { elevation as yamaHeight } from './shared/yama.js';
 import { elevation as nagaHeight } from './shared/naga.js';
 import { elevation as jetaHeight } from './shared/jeta.js';
 import { elevation as tushitaHeight } from './shared/tushita.js';
+import { elevation as peakHeight } from './shared/gijjhakuta.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -222,6 +223,7 @@ const REALMS = {
   tushita: { elevation: (x, z) => tushitaHeight(x, z), load: () => import('./scene3d/tushita-scene.js'), models: [] },
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
   jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
+  gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -232,7 +234,7 @@ const NEXT = {
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -40 }, // 出了善见城北门
-  bamboo: { map: 'jeta', near: (p) => Math.hypot(p.x - WORLD.objects.toJeta.x, p.z - WORLD.objects.toJeta.z) < 24 },
+  bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
   yama: { map: 'tushita', near: (p) => p.z < -40 }, // 到了最高的那片云
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
@@ -801,16 +803,16 @@ const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'
 const placeTitle=createPlaceTitle({lang:()=>LANG,name:mapName,busy:()=>Med.on}); // 到了一处，浮出地名（#717）
 let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
-// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=tushita、?go=naga、?go=jeta：给维护者直接看那里的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
+// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=tushita、?go=naga、?go=jeta、?go=gijjhakuta：给维护者直接看那里的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
 let trip=isRealm(qp.get('go'))?qp.get('go'):null;
-const onEarth=(map)=>map==='jeta'; // 从竹林精舍走过去的，不上须弥山
+const onEarth=(map)=>map==='jeta'||map==='gijjhakuta'; // 从竹林精舍走过去的，不上须弥山
 function tripStep(){
   if(!trip)return;
   if(S.map===trip){trip=null;return;}
   const map=S.map, hop=(visit,to)=>{ send({t:'move',visit}); setTimeout(()=>{ if(trip&&S.map===map&&canAct())walker.to(to); },800); };
   if(map==='nalanda')goTap(onEarth(trip)?'toBamboo':'toMountain');
-  else if(map==='bamboo'){ if(onEarth(trip))walker.to(WORLD.objects.toJeta); else goTap('toNalanda'); }
-  else if(map==='jeta')walker.to(WORLD.objects.toBamboo);
+  else if(map==='bamboo'){ if(onEarth(trip))walker.to(WORLD.objects[trip==='jeta'?'toJeta':'toGijjhakuta']); else goTap('toNalanda'); }
+  else if(onEarth(map))walker.to(WORLD.objects.toBamboo);
   else if(map==='mountain'){ if(onEarth(trip))goTap('toNalanda'); else hop('shore',WORLD.objects.toSumeru); }
   else if(map==='sumeru'){ if(onEarth(trip))walker.to(WORLD.objects.toMountain); else if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
   else if(map==='naga')walker.to(WORLD.objects.toSumeru);
