@@ -11,11 +11,12 @@
 // 服务器只用平面；elevation 只给画面用。
 import { box, ring } from './world.js';
 
+export const FLY = 262; // 飞行边界：平台外 50 米，把龙宫也包进来
 export const TRAYA_ID = 'trayastrimsa';
 const freeze = Object.freeze;
 export const GROUND_HALF = 212;
 // 善见城：half 是墙的外面，inner 是里面；gates 是五个门的中线，gate 是门洞能走的半宽
-export const CITY = freeze({ half: 127, inner: 108.9, height: 30.2, gates: freeze([-96, -48, 0, 48, 96]), gate: 5.9, gateHeight: 25.4, gateWidth: 12.7 });
+export const CITY = freeze({ half: 127, inner: 108.9, height: 30.2, gates: freeze([-96, -48, 0, 48, 96]), gate: 5.9, corner: 10.05, gateHeight: 25.4, gateWidth: 12.7 });
 // 善法堂：四角是墙，四面开门；中柱高百由旬，柱下是帝释座（一由旬见方）
 export const HALL = freeze({ x: 0, z: 0, half: 15.1, door: 5.4, wall: 1.7, height: 30.2, seat: 3.4, pillarZ: -2.3 });
 export const SEATS = freeze({ x: freeze([7, 10.5]), z: 8, half: 1.1, long: 4.8 }); // 左右各十六座：两排，每排前后各四座
@@ -36,6 +37,8 @@ export const COMPOUNDS = freeze([
   ...[-1, 1].flatMap((s) => [{ x: s * 28.5, z: 72, hx: 15.5, hz: 19, big: true }, { x: s * 72, z: 24, hx: 19, hz: 19, big: true }, { x: s * 72, z: -24, hx: 19, hz: 19, big: true }, { x: s * 72, z: 72, hx: 19, hz: 19 }, { x: s * 72, z: -72, hx: 19, hz: 19 }]),
 ].map(freeze));
 export const LODGES = freeze([[78, 169.5], [-78, 169.5], [-169.5, 78], [-169.5, -78], [-78, -169.5], [78, -169.5], [169.5, 108], [169.5, -86]].map(([x, z]) => freeze({ x, z, half: 8.5 }))); // 城外的诸小天宫
+// 进了门两旁的莲池：「又有諸池花林果樹」（起世六）；哪几座门有、多大是设计。北门里面是帝释宫，不放
+export const PONDS = freeze([-1, 1].flatMap((s) => [{ x: s * 28, z: 100, hx: 13, hz: 4.5 }, { x: 100, z: s * 28, hx: 4.5, hz: 13 }, { x: -100, z: s * 28, hx: 4.5, hz: 13 }]).map(freeze));
 // 宝幢：大路两旁、堂前
 export const PILLARS = freeze([...[-1, 1].flatMap((s) => [[s * 12, 133.4], [s * 12, -133.4], [133.4, s * 12], [-133.4, s * 12], [s * 25, 32], [s * 25, -24]])].map(([x, z]) => freeze({ x, z, r: 1.3 })));
 // 行树：一条是一排宝树和栏楯，[x, z, 半长 x, 半长 z]
@@ -71,8 +74,8 @@ export function buildTrayastrimsa() {
   for (const [k, s] of [-1, 1].entries()) {
     for (let i = 0; i < 4; i++) for (const side of [0, 1]) blocks[`wall${'XZ'[side]}${k}_${i}`] = strip(s * I, s * C, gates[i] + gate, gates[i + 1] - gate, side);
     for (const e of [-1, 1]) {
-      const q = gates[4] + gate; // 四角：L 形
-      blocks[`corner${k}${e < 0 ? 0 : 1}`] = [[q, C], [C, C], [C, q], [I, q], [I, I], [q, I]].map(([x, z]) => [s * x, e * z]);
+      const q = gates[4] + gate, k9 = C - CITY.corner * 2; // 四角：角楼比墙厚一点
+      blocks[`corner${k}${e < 0 ? 0 : 1}`] = [[q, C], [C, C], [C, q], [I, q], [I, k9], [k9, k9], [k9, I], [q, I]].map(([x, z]) => [s * x, e * z]);
       blocks[`hall${k}${e < 0 ? 0 : 1}`] = [[h.door, h.half], [h.half, h.half], [h.half, h.door], [h.half - h.wall, h.door], [h.half - h.wall, h.half - h.wall], [h.door, h.half - h.wall]].map(([x, z]) => [s * x, e * z]);
       SEATS.x.forEach((x, i) => { blocks[`seats${k}${e < 0 ? 0 : 1}${i}`] = box(s * x, e * SEATS.z, SEATS.half, SEATS.long); });
     }
@@ -81,13 +84,14 @@ export function buildTrayastrimsa() {
   const p = PALACE, pz = p.z + p.half;
   blocks.palace = [[-p.half, p.z - p.half], [p.half, p.z - p.half], [p.half, pz], [p.steps, pz], [p.steps, pz + p.front], [-p.steps, pz + p.front], [-p.steps, pz], [-p.half, pz]];
   COMPOUNDS.forEach((c, i) => { blocks[`compound${i}`] = box(c.x, c.z, c.hx, c.hz); });
+  PONDS.forEach((c, i) => { blocks[`pond${i}`] = box(c.x, c.z, c.hx, c.hz); });
   LODGES.forEach((c, i) => { blocks[`lodge${i}`] = box(c.x, c.z, c.half, c.half); });
   PILLARS.forEach((c, i) => { blocks[`pillar${i}`] = box(c.x, c.z, c.r, c.r); });
   ROWS.forEach((r, i) => { blocks[`row${i}`] = box(...r); });
   for (const [k, g] of Object.entries(GARDENS)) for (const s of [-1, 1]) {
     // 两座石垛分在路的两旁：东西两园南北分开，南北两园东西分开
     const [x, z] = g.x ? [g.x, s * STONE_OFF] : [s * STONE_OFF, g.z];
-    blocks[`stone_${k}${s < 0 ? 0 : 1}`] = ring(x, z, STONE_R, STONE_R, 14);
+    blocks[`stone_${k}${s < 0 ? 0 : 1}`] = ring(x, z, STONE_R, STONE_R, 12);
   }
   blocks.pool = box(POOL.x, POOL.z, POOL.half, POOL.half);
   blocks.tree = ring(TREE.x, TREE.z, TREE.r, TREE.r, 10);
@@ -99,6 +103,7 @@ export function buildTrayastrimsa() {
   }
   return {
     map: TRAYA_ID, fly: true, // 可以飞（#713）
+    flyBounds: { x0: -FLY, x1: x1 + 20, z0: -FLY, z1: FLY }, // 飞行的边界（#718）：远景都在这外面（traya-far.js）
     walk: [[-G, -G], [SHORE, -G], [SHORE, -SHORE], [G, -SHORE], [G, za], [x1, za], [x1, zb], [G, zb], [G, G], [-G, G]],
     spawn: { x: 0, z: G - 11, r: 1.5 },
     // 走到南边尽头就回须弥山顶；北边尽头有云路升上去，到夜摩天（edge：没有牌子，走进这条带子就换）
