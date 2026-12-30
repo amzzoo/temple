@@ -125,3 +125,10 @@ test('跑得动：每个机位和沿路八个方向真的画的（连先画的�
     b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
   }
 });
+
+test('飞过大殿时镜头跟着人留在水里；在海边、上一段阶，镜头照旧可以在水面上', async () => {
+  const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower: true }), cam = new T.PerspectiveCamera(50, 16 / 9, .1, 720);
+  const at = (z, y, up) => { cam.position.set(0, y + up, z + 10); cam.lookAt(0, y, z); cam.updateMatrixWorld(); b.update(1000, new T.Vector3(0, y, z)); scene.onBeforeRender(null, scene, cam); return cam.position.y; };
+  assert.equal(at(-190, -5, 7), SEA - .7); assert.ok(Math.abs(cam.getWorldDirection(new T.Vector3()).y - (-5 - SEA + .7) / Math.hypot(10, -5 - SEA + .7)) < 1e-6); // 还看着人
+  assert.equal(at(-120, -45, 7), -38); assert.equal(at(56, 1, 3), 4); assert.equal(at(36, -3, 4), 1); b.dispose();
+});

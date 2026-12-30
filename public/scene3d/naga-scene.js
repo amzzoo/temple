@@ -159,7 +159,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const view = new T.Vector2(); lit.onBeforeRender = dust.onBeforeRender = air.onBeforeRender = (r, _s, _c, _g, m) => { m.uniforms.tall.value = r.getDrawingBufferSize(view).y; m.uniformsNeedUpdate = true; };
 
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
-  await fin.rest(); const cull = createCull(U.peek.value), before = scene.onBeforeRender; for (const [m, o] of crowds) cull.add(m, o); scene.onBeforeRender = (_r, _s, camera) => { if (camera.isPerspectiveCamera) cull.run(camera); };
+  // 人在半路的平台以下，镜头就不出水面：飞过大殿时头顶在 −4.9，跟着的镜头会高过海面，画面忽然变成一片灰白的海（2026-12-31 真的飞一次才看到）
+  const eye = new T.Vector3(), below = (camera) => { const p = U.peek.value; if (p.w < .5 || p.z > REST.z1 || camera.position.y <= SEA - .7) return; camera.position.y = SEA - .7; camera.lookAt(eye.set(p.x, p.y, p.z)); camera.updateMatrixWorld(); };
+  await fin.rest(); const cull = createCull(U.peek.value), before = scene.onBeforeRender; for (const [m, o] of crowds) cull.add(m, o); scene.onBeforeRender = (_r, _s, camera) => { if (!camera.isPerspectiveCamera) return; below(camera); cull.run(camera); };
   const pal = Object.fromEntries(Object.entries({ air: 0xf3d9bd, top: 0x3aa3ad, low: 0x0a3c5e, day: 0xfff4e2, wet: 0x9fe0ee, lamp: 0xffd9a0, g0: 0x6f6a62, g1: 0x1f4a5e, g2: 0x7a5230 }).map(([k, v]) => [k, new T.Color(v)]));
   return {
     root, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330

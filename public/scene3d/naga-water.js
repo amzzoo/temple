@@ -136,7 +136,7 @@ vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 V,vec3 p,vec3 
   // 大殿的光从正面的圆拱里照出来，落在台、大道、门楼上；殿里从天井和师子座那边来；二重、三重的窗照亮下面的瓦
   vec3 warm=mix(${v3(2.5, 1.36, .54)},${v3(1.55, 1.08, .66)},inside)*(s.fire.w+max(dot(N,s.fire.xyz),0.))+pool_*((.62+.38*abs(N.y))*s.way.y);
   if(high>13.5&&high<30.){ vec2 w=abs(p.xz-vec2(0.,${f(HALL.z)})); warm+=${v3(1.3, .72, .28)}*((1.-inside)*.55*(p4(max(0.,1.-max(max(w.x-19.,w.y-13.5),0.)*.07))*smoothstep(13.5,15.,high)*(1.-smoothstep(19.,23.,high))+p4(max(0.,1.-max(max(w.x-12.5,w.y-8.),0.)*.08))*smoothstep(22.4,23.5,high)*(1.-smoothstep(27.,30.,high)))); }
-  if(p.z>${f(STAIRS.z1 - 1)}&&p.z<${f(STAIRS.z0)}){ float x=abs(p.x), rail=min(abs(x-2.95),abs(x-7.75)); warm+=${v3(.62, .58, .42)}*(p4(max(0.,1.-rail*.2))*wet); }
+  if(p.z>${f(STAIRS.z1 - 7)}&&p.z<${f(STAIRS.z0)}){ float x=abs(p.x), rail=min(abs(x-2.95),abs(x-7.75)); warm+=${v3(.62, .58, .42)}*(p4(max(0.,1.-rail*.2))*wet*smoothstep(${f(STAIRS.z1 - 7)},${f(STAIRS.z1 + 1)},p.z)); }
   L+=warm;
   float fres=(1.-nv); fres*=fres; fres*=fres; float g=texture2D(grain,R.xz*.9+p.xz*.12).r, sun=max(dot(R,SUN),0.), s2=sun*sun, s4=s2*s2, s8=s4*s4;
   vec3 env; if(wet<1.) env=mix(skyTone(R),depthTone(SEA-p.y-R.y*32.)*1.5+vec3(.05,.09,.10),wet); else env=(depthTone(SEA-p.y-R.y*32.)+${v3(.35, .75, .72)}*((s4*s2*sun*.22+s2*.04)*s.way.z))*1.5+vec3(.05,.09,.10);
