@@ -155,7 +155,7 @@ export function jewelled(uniforms, envMap, { soft = false, ...extra } = {}) {
           jBump=(vec3(fine.r,g.g,fine.b)-.5)*(.16+.16*jMetal)*near;
           // 大一号的团花格：站在广场对面也看得出墙是雕的
           vec2 c1=guv/2.6; float w1=max(fwidth(c1.x),fwidth(c1.y)), n1=(1.-smoothstep(.06,.2,w1))*step(bend.y,.6); vec2 o1=fract(c1)-.5, o2=fract(c1+.5)-.5; float rose=min(abs(lotus(o1,8.,.36)),abs(lotus(o2,8.,.36))), frame=abs(abs(o1.x)+abs(o1.y)-.5);
-          float body=smoothstep(-.02,.06,max(lotus(o1,8.,.36),lotus(o2,8.,.36))), l1=1.-smoothstep(.008,.016+w1,min(rose,frame)); diffuseColor.rgb*=mix(1.,(1.-.30*l1)*(.90+.18*body),n1); jRough+=.10*n1*(1.-body);
+          float body=smoothstep(-.02,.06,max(lotus(o1,8.,.36),lotus(o2,8.,.36))), l1=1.-smoothstep(.008,.016+w1,min(rose,frame)); diffuseColor.rgb*=mix(1.,(1.-.13*l1)*(.94+.10*body),n1); jRough+=.10*n1*(1.-body);
         }
       }
       else if (tag==40) { // 罗网：斜格加珠
