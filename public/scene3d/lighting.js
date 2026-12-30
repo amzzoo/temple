@@ -53,7 +53,7 @@ export function createTempleLights(scene, world, limit) {
   // busy(x, z, r)：(x, z) 半径 r 以内有没有人在走、在做动作
   function update(viewer, glow, litCount, {on, strength}, shadowOn=false, incense=0, now=performance.now(), busy=null, walls=false) {
     const lamps = on && strength > 0 ? pickLamps(sources, viewer, glow, litCount, incense, limit, walls) : [];
-    const active = lamps.length > 0;
+    const active = on && strength > 0 && (glow > .02 || litCount > 0 || incense > 0); // 只看现在点不点灯，不看身边有没有：灯的盏数一变，所有材质都要重编，不能走一步变一次（#758）
     if(active!==shown){
       for(const light of pool){
         if(active)scene.add(light);
@@ -68,8 +68,8 @@ export function createTempleLights(scene, world, limit) {
       light.intensity=p ? p.intensity*strength*p.fade : 0;
       if(p)light.position.set(p.lx??p.x,p.y,p.lz??p.z);
     }
-    shadowLight.castShadow=shadowOn&&glow>SHADOW_GLOW&&shadowLight.intensity>0;
-    if(!shadowLight.castShadow){wasBusy=false;return;}
+    shadowLight.castShadow=shadowOn&&glow>SHADOW_GLOW;
+    if(!shadowLight.castShadow||!(shadowLight.intensity>0)){wasBusy=false;return;}
     const pos=shadowLight.position,moving=!!busy?.(pos.x,pos.z,shadowLight.shadow.camera.far);
     if(!shadowPos.equals(pos)||moving||wasBusy||now-shadowAt>=SHADOW_MS){
       shadowLight.shadow.needsUpdate=true;shadowPos.copy(pos);shadowAt=now;shadowRedraws++;

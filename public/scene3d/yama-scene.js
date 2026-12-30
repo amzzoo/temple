@@ -17,7 +17,7 @@ export const PEAKS = [[-104, 100, 22, 40, 0], [-108, 158, 24, 46, 2.1], [-62, 74
 // 山大、看得远：realm.js 的镜头只画到 330 米，画之前在这里放宽
 export const VIEW = { near: .12, far: 1100, fov: 54 };
 
-export async function buildScene({ scene, renderer, lowPower, signal }) {
+export async function buildScene({ scene, renderer, lowPower, first, signal }) {
   signal?.throwIfAborted(); seedAt(11); const fin = createFinish({ renderer, lowPower, signal }); useFinish(fin);
   const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture }, leaves: { value: paintLeaves(T, lowPower) }, clouds: { value: paintFloor(T, 'clouds', lowPower) }, lotus: { value: paintFloor(T, 'lotus', lowPower) } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
   const look = { background: scene.background, fog: scene.fog, onBeforeRender: scene.onBeforeRender }; scene.background = null; scene.fog = null; scene.add(root); scene.userData.ground = { elevation };
@@ -34,7 +34,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   };
 
   // 天、云、地
-  await fin.rest(); root.add(dome(mat.make)); add('ground', await fin.rest.run(land(lowPower ? 3 : 2.7)), mat.ground); await fin.rest();
+  await fin.rest(); root.add(dome(mat.make)); add('ground', await fin.rest.run(land(lowPower ? 3 : 2.7)), mat.ground); await fin.rest(); first?.({ far: undefined, update(tms, at) { clock.value = tms / 1000 % 36000; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
   const { rim, under, far } = cloudRows(lowPower), puff = lowPower ? 2 : 3;
   for (const [name, rows, detail] of [['cloud-rim', rim, puff], ['cloud-under', under, 1], ['cloud-far', far, 2]]) { for (const k of [0, 1]) { seedAt(rows.length * 7 + k); await fin.rest(); many(`${name}-${k}`, cumulus(k ? 2 : detail), mat.cloud, rows.filter((_, i) => i % 2 === k)); } await fin.rest(); }
   seedAt(9); const mist = [];

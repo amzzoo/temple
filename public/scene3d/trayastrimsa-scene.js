@@ -27,7 +27,7 @@ const TURN = [0, 1, 2, 3].map((k) => k * Math.PI / 2), TERRACE = 2.4;
 // 远景要看到几百米外，楼有三十到八十米高：realm.js 的镜头只画到 330 米、照平地的寺取景，画之前在这里放宽，画面往上移一点（人在画面下方，城门、天空看得全）
 export const VIEW = { near: .12, far: 1500, fov: 64, view: { enabled: true, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: -.075, width: 1, height: 1 } };
 
-export async function buildScene({ scene, renderer, lowPower, signal }) {
+export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   const kit = new Map(), fin = createFinish({ renderer, lowPower, signal }), near = lowPower ? .55 : 1;
   await Promise.all(PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
   signal?.throwIfAborted();
@@ -56,7 +56,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   }
 
   // ---- 地、池、外缘 ----
-  await fin.rest(); add('ground', ground(), mat.ground); await fin.rest(); add('skirt', skirt(), mat.stone); await fin.rest(); add('water', water(), mat.water); await put('pool', nandaPool, [[POOL.x, 0, POOL.z]], 40);
+  await fin.rest(); add('ground', ground(), mat.ground); await fin.rest(); { const m = new T.InstancedMesh(skirt(), mat.stone, 1); m.name = 'skirt'; m.setMatrixAt(0, new T.Matrix4()); m.setColorAt(0, new T.Color(1, 1, 1)); root.add(m); } // 只有一件也写成实例：和别的宝作用同一个着色器 await fin.rest(); add('water', water(), mat.water);
+  scene.onBeforeRender = (r, s, camera) => { if (camera.isPerspectiveCamera && camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); } };
+  first?.({ update(tms, focus) { clock.value = tms * .001; if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); } }); await put('pool', nandaPool, [[POOL.x, 0, POOL.z]], 40);
   await put('rim-rail', rimRail, rimRows(), 34, -1); await put('pond', F.pond, PONDS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]), 40);
   await fin.rest(); 
 
@@ -124,7 +126,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   root.add(stairs.group); const steps = new T.Box3(new T.Vector3(STAIRS.x0 - 2, CLOUD_Y - 2, STAIRS.lanes[0].z - 6), new T.Vector3(STAIRS.x1 + 16, 3, STAIRS.lanes[2].z + 6)); // 三道宝阶
   const small = lowPower || !!renderer && !canSqueeze(renderer), far = await backdrop({ lowPower, small, renderer, signal }), arch = await southGate({ small, renderer, breath: far.breath, signal }), archBox = new T.Box3(new T.Vector3(-GATE.wide, 0, GATE.z0 - 5), new T.Vector3(GATE.wide, 60, GATE.z1 + 5)), lens = new T.Frustum(), eye = new T.Matrix4(); root.add(arch); // 南门；显卡不能压贴图的用小的一份
-  const clouds = scenery(field, mat.stone); root.add(far.group); seedAt(64); // 远景在活动范围外
+  const clouds = scenery(field, mat.stone); far.group.userData.together = true; root.add(far.group); seedAt(64); // 远景在活动范围外
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275 || z > G && Math.abs(x) < 34) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);
   clouds.push(...foot(CLOUD_Y)); root.add(billows(clouds, tex, CLOUD_Y));

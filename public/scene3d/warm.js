@@ -32,10 +32,10 @@ const drawn = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite;
 
 // 影子用的程序：照 WebGLShadowMap 挑材质的规矩做同样的一份，名字对得上就不用再编译
 const SIDE = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide };
-function casters(renderer, scene, list) {
+export function casters(renderer, scene, list, had = new Set()) {
   if (!renderer.shadowMap.enabled) return [];
   let lit = false; scene.traverseVisible((o) => { lit ||= o.isLight && o.castShadow; }); if (!lit) return [];
-  const out = [], had = new Set();
+  const out = [];
   for (const o of list) {
     if (!o.castShadow || !o.isMesh || o.customDepthMaterial) { if (o.castShadow && o.customDepthMaterial) out.push(o); continue; }
     for (const m of [o.material].flat()) {
@@ -47,48 +47,124 @@ function casters(renderer, scene, list) {
   return out;
 }
 
-// 把 scene 里的都送去编译，看得见的那些好了就回来；看不见的（远近两种里没用到的一种）在背后接着编译。回传 done()：离开时放掉影子那几份
-export async function warm(renderer, scene, camera, { signal, rest = pacer(signal), list = null } = {}) {
-  if (!parallel(renderer)) return () => {};
-  const seen = [], hidden = []; const walk = (o, on) => { on &&= o.visible; if (drawn(o) && o.material) (on && o.count !== 0 ? seen : hidden).push(o); for (const c of o.children) walk(c, on); }; if (list) seen.push(...list); else walk(scene, true);
-  const send = async (list) => { for (let i = 0; i < list.length; i += 8) { renderer.compile(batch(list.slice(i, i + 8)), camera, scene); await rest(); } };
-  await send(seen);
-  const shade = casters(renderer, scene, [...seen, ...hidden]);
-  if (shade.length) { // 画影子时不管雾、画到贴图里：条件要一样，编出来的才是同一个
-    const target = new T.WebGLRenderTarget(4, 4), kept = scene.fog, was = renderer.getRenderTarget(); scene.fog = null; renderer.setRenderTarget(target);
-    try { renderer.compile(batch(shade), camera, scene); } finally { renderer.setRenderTarget(was); scene.fog = kept; target.dispose(); }
-  }
-  await settled(programs(renderer, [...seen, ...shade]), signal);
-  send(hidden).then(() => settled(programs(renderer, hidden), signal)).catch(() => {}); // 离开了就不编
-  return () => { for (const o of shade) if (o.material.isMeshDepthMaterial) o.material.dispose(); };
+// 影子用的那几份送去编译：画影子时不管雾、画到贴图里，条件要一样，编出来的才是同一个
+function compileShade(renderer, scene, camera, shade) {
+  if (!shade.length) return; const target = new T.WebGLRenderTarget(4, 4), kept = scene.fog, was = renderer.getRenderTarget(); scene.fog = null; renderer.setRenderTarget(target);
+  try { renderer.compile(batch(shade), camera, scene); } finally { renderer.setRenderTarget(was); scene.fog = kept; target.dispose(); }
 }
 
-// 画面出来以后的两种新着色器，每格画之前叫一次：
-//   才到、才露出来的东西（人物、晚下载的构件）：没编译好就先藏着（layers，不动别人管的 visible），好了再放出来
-//   已经在画、贴图到了要换着色器的材质（那烂陀寺的照片贴图）：先照旧的画，用一份替身把新的编译好，再换过去
-export function lateGuard(renderer, scene, camera, signal) {
-  if (!parallel(renderer)) return () => {};
-  const known = new WeakSet(), busy = new WeakSet(), of = (m) => renderer.properties.get(m), ready = (m) => { const p = of(m).currentProgram; return !!p && asked.has(p); };
-  const swap = (m, users) => {
-    const next = m.version, data = m.userData; m.userData = {}; const copy = m.clone(); m.userData = data; copy.onBeforeCompile = m.onBeforeCompile; copy.customProgramCacheKey = m.customProgramCacheKey; m.version = of(m).__version; busy.add(m);
-    const list = users.map((o) => Object.create(o, { material: { value: copy } }));
-    const done = () => { m.version = Math.max(next, m.version + 1); busy.delete(m); setTimeout(() => copy.dispose(), 1000); }; // 晚一点放：等原来的材质接手同一个程序
-    warm(renderer, scene, camera, { signal, list }).then((drop) => { done(); drop(); }, done);
+// 离镜头多近：东西的边算起，天、地、海这种包着人的是 0
+const ball = new T.Sphere(), spot = new T.Matrix4(), eye = new T.Vector3();
+function away(o, camera) {
+  eye.setFromMatrixPosition(camera.matrixWorld); if (o.material.isShaderMaterial && !o.frustumCulled) return 0; const g = o.geometry; if (!g) return 0; if (!g.boundingSphere) { if (!g.attributes.position?.count) return 0; g.computeBoundingSphere(); }
+  if (!o.isInstancedMesh) return Math.max(0, ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld).distanceToPoint(eye));
+  let d = Infinity; const n = o.count, step = Math.max(1, Math.floor(n / 200)); for (let i = 0; i < n; i += step) { o.getMatrixAt(i, spot); d = Math.min(d, ball.copy(g.boundingSphere).applyMatrix4(spot).applyMatrix4(o.matrixWorld).distanceToPoint(eye)); } return Math.max(0, d);
+}
+
+// 现在看得见、离镜头 r 米以内的
+export function nearby(scene, camera, r) { const out = []; scene.updateMatrixWorld(); camera.updateMatrixWorld(); scene.traverseVisible((o) => { if (o.material && drawn(o) && away(o, camera) <= r) out.push(o); }); return out; }
+
+// 淡入：把上一格的画面盖在新的一格上，慢慢化开。东西自己的材质不用改，也就不用多编译
+const FADE = 420;
+function fader(renderer) {
+  const u = { was: { value: null }, k: { value: 0 } }, m = new T.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 at; void main(){ at=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 at; uniform sampler2D was; uniform float k; void main(){ gl_FragColor=vec4(texture2D(was,at).rgb,k); }' });
+  m.name = 'fade'; const quad = new T.Mesh(new T.PlaneGeometry(2, 2), m), stage = new T.Scene(), lens = new T.Camera(), size = new T.Vector2(); quad.frustumCulled = false; stage.add(quad); let from = -1e9;
+  return {
+    stage, lens, get on() { return performance.now() - from < FADE; },
+    snap() { renderer.getDrawingBufferSize(size); let t = u.was.value; if (!t || t.image.width !== size.x || t.image.height !== size.y) { t?.dispose(); t = u.was.value = new T.FramebufferTexture(size.x, size.y); } renderer.copyFramebufferToTexture(t); from = performance.now(); },
+    draw() { const k = 1 - (performance.now() - from) / FADE; if (k <= 0) return; u.k.value = k * k * (3 - 2 * k); const was = renderer.autoClear, info = renderer.info.autoReset; renderer.autoClear = renderer.info.autoReset = false; renderer.render(stage, lens); renderer.autoClear = was; renderer.info.autoReset = info; },
+    dispose() { u.was.value?.dispose(); quad.geometry.dispose(); m.dispose(); },
   };
-  return () => {
-    const list = [], stale = new Map();
-    scene.traverseVisible((o) => {
-      if (!o.material || !o.layers.mask || !drawn(o)) return; let wait = false;
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (busy.has(m)) continue;
-        if (!known.has(m)) { if (ready(m)) known.add(m); else wait = true; } else if (of(m).__version !== undefined && of(m).__version !== m.version) { if (!stale.has(m)) stale.set(m, []); stale.get(m).push(o); }
+}
+
+// 先看得到、走得动，其余由近到远一批批淡入（#758）。一处画面一个：
+//   const come = arrivals(renderer, scene, camera, { signal, onShow });
+//   await come.first(list)      先要的那几样（天、地、自己的人）编译好；list 不写就是现在看得见的全部
+//   come.open()                 其余的可以出现了（场景全部建好以后叫；没叫以前只编译、不露出来）
+//   每格 come.frame(() => renderer.render(scene, camera))
+//   await come.all              全部到齐
+// 没编译好的用 layers 藏着（不动别人管的 visible）。group.userData.together = true：这一组要一起出现（例如远景，最后一件会清深度）。
+// 已经在画、贴图到了要换着色器的材质（那烂陀寺的照片贴图）：先照旧的画，用一份替身把新的编译好，再换过去。
+// 没有 KHR_parallel_shader_compile：不藏、不等，照旧第一次画的时候编译。
+const EVERY = 160, MANY = 10; // 隔多久放一批（毫秒）、一批最多几件：一次放太多，传贴图、传顶点会停一下
+export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, rest = pacer(signal) } = {}) {
+  let done; const all = new Promise((r) => { done = r; });
+  if (!parallel(renderer)) return { first: async () => {}, open: () => done(), frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
+  const known = new WeakMap(), lit = new WeakSet(), busy = new WeakSet(), held = new Map(), queue = new Set(), ready = new Set(), shades = [], had = new Set(), fade = fader(renderer), of = (m) => renderer.properties.get(m);
+  let opened = false, running = false, last = 0, swaps = 0, spare = false;
+  const mats = (o) => [o.material].flat().filter(Boolean), sort = (o) => [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.geometry?.attributes.color, !!o.geometry?.attributes.uv, !!o.geometry?.attributes.normal].join(); // 同一个材质，这几样不同就是不同的着色器
+  const met = (o) => mats(o).every((m) => known.get(m)?.has(sort(o))), meet = (o) => { for (const m of mats(o)) { if (!known.has(m)) known.set(m, new Set()); known.get(m).add(sort(o)); } };
+  // 送去编译，回传这件要用的程序
+  const send = (list) => {
+    const got = new Map(); renderer.compile(batch(list), camera, scene); for (const o of list) got.set(o, programs(renderer, [o]));
+    const shade = casters(renderer, scene, list, had); shades.push(...shade); compileShade(renderer, scene, camera, shade); const extra = programs(renderer, shade); if (extra.length) for (const o of list) if (o.castShadow) got.get(o).push(...extra); return got;
+  };
+  const compile = async (list) => { const got = []; for (let i = 0; i < list.length; i += 6) { for (const p of send(list.slice(i, i + 6)).values()) got.push(...p); await rest(); } await settled([...new Set(got)], signal); };
+  const unit = (o) => { for (let p = o.parent; p; p = p.parent) if (p.userData.together) return p; return o; };
+
+  async function work() {
+    if (running) return; running = true; const waiting = new Map(), stop = performance.now() + LIMIT;
+    try {
+      while (queue.size || waiting.size) {
+        if (queue.size) { // 近的先送
+          const next = [...queue].map((o) => [away(o, camera), o]).sort((a, b) => a[0] - b[0]).slice(0, 4).map((r) => r[1]); for (const o of next) queue.delete(o); for (const r of send(next)) waiting.set(...r);
+        }
+        const good = [...waiting].filter(([, list]) => list.every((p) => p.isReady()) || performance.now() > stop);
+        for (const [o, list] of good) { await settled(list, signal); waiting.delete(o); ready.add(o); }
+        if (good.length || queue.size) await rest(); else await new Promise((r) => setTimeout(r, 30)); signal?.throwIfAborted();
       }
-      if (wait) list.push(o);
+    } catch (e) { if (!signal?.aborted) { console.warn('[3d] 着色器没有先编译：', e); for (const o of held.keys()) ready.add(o); queue.clear(); } } finally { running = false; }
+  }
+  const swap = (m, users) => {
+    const next = m.version, data = m.userData; m.userData = {}; const copy = m.clone(); m.userData = data; copy.onBeforeCompile = m.onBeforeCompile; copy.customProgramCacheKey = m.customProgramCacheKey; m.version = of(m).__version; busy.add(m); swaps++;
+    const over = () => { m.version = Math.max(next, m.version + 1); busy.delete(m); swaps--; setTimeout(() => copy.dispose(), 1000); }; // 晚一点放：等原来的材质接手同一个程序
+    compile(users.map((o) => Object.create(o, { material: { value: copy } }))).then(over, over);
+  };
+  // 多了一盏灯，受光的材质都要重编：先不亮，照多了它的样子编译好再亮
+  const kindle = async (lamps) => {
+    const masks = lamps.map((o) => o.layers.mask), set = (on) => lamps.forEach((o, i) => { o.layers.mask = on ? masks[i] : 0; }), list = [], got = []; set(false);
+    scene.traverseVisible((o) => { if (o.material && drawn(o) && mats(o).some((m) => m.lights || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) list.push(o); });
+    try { for (let i = 0; i < list.length; i += 6) { set(true); try { for (const p of send(list.slice(i, i + 6)).values()) got.push(...p); } finally { set(false); } await rest(); } await settled([...new Set(got)], signal); } finally { set(true); onShow(); }
+  };
+  function look() {
+    const stale = new Map(), lamps = [];
+    scene.traverseVisible((o) => {
+      if (o.isLight) { if (!lit.has(o)) { lit.add(o); lamps.push(o); } return; }
+      if (!o.material || held.has(o) || !drawn(o)) return;
+      if (!met(o)) { held.set(o, o.layers.mask); o.layers.mask = 0; queue.add(o); return; }
+      for (const m of mats(o)) if (!busy.has(m) && of(m).__version !== undefined && of(m).__version !== m.version) { if (!stale.has(m)) stale.set(m, []); stale.get(m).push(o); }
     });
     for (const [m, users] of stale) swap(m, users);
-    if (!list.length) return;
-    const masks = list.map((o) => o.layers.mask), back = () => list.forEach((o, i) => { o.layers.mask = masks[i]; for (const m of [o.material].flat()) known.add(m); }); for (const o of list) o.layers.mask = 0;
-    warm(renderer, scene, camera, { signal, list }).then((drop) => { back(); signal.addEventListener('abort', drop, { once: true }); }, back);
+    if (lamps.length) kindle(lamps).catch(() => {});
+    if (queue.size) work();
+  }
+  function release() { // 这一格可以放出来的：近的先，成组的要整组都好
+    if (!opened || !ready.size || performance.now() - last < EVERY) return [];
+    for (const o of ready) if (!held.has(o)) ready.delete(o);
+    const out = []; for (const [, o] of [...ready].map((o) => [away(o, camera), o]).sort((a, b) => a[0] - b[0])) {
+      if (out.length >= MANY || out.includes(o)) continue; const g = unit(o); if (g === o) { out.push(o); continue; }
+      const mine = [...held.keys()].filter((x) => unit(x) === g); if (mine.every((x) => ready.has(x))) out.push(...mine);
+    }
+    return out;
+  }
+  // 远近两种里现在没用到的一种：都到齐以后在背后编译，走近了换上去时不缺一块
+  async function prepare() { const list = []; scene.traverse((o) => { if (o.material && drawn(o) && !held.has(o) && !met(o)) list.push(o); }); await compile(list); list.forEach(meet); }
+  return {
+    all,
+    async first(list = null) {
+      scene.traverseVisible((o) => { if (o.isLight) lit.add(o); });
+      if (!list) { list = []; scene.traverseVisible((o) => { if (o.material && drawn(o)) list.push(o); }); }
+      renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(programs(renderer, fade.stage.children), signal); list.forEach(meet);
+    },
+    open() { opened = true; },
+    frame(draw) {
+      look(); const out = release();
+      if (out.length) { draw(); fade.draw(); fade.snap(); last = performance.now(); for (const o of out) { o.layers.mask = held.get(o); held.delete(o); ready.delete(o); meet(o); } onShow(); }
+      draw(); fade.draw();
+      if (opened && !held.size && !queue.size && !running && !spare) { spare = true; done(); prepare().catch(() => {}); }
+    },
+    crossfade: fade, state: () => ({ held: held.size, waiting: queue.size, swaps, opened }),
+    dispose() { fade.dispose(); for (const o of shades) if (o.material.isMeshDepthMaterial) o.material.dispose(); done(); },
   };
 }
 

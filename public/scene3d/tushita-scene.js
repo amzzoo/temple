@@ -16,7 +16,7 @@ const LEAVES = [0xdcae52, 0xd9ded9, 0x9cbcc8, 0xe4cc94, 0xb7cdc0, 0xcf9f48, 0xb6
 
 const NICHES = [0xf4eee2, 0xc3d6df, 0xf1e2c0, 0xc9d9d2]; // 垣面的龛：白玉、淡琉璃、金相间
 
-export async function buildScene({ scene, renderer, lowPower: low, signal }) {
+export async function buildScene({ scene, renderer, lowPower: low, signal, first }) {
   signal?.throwIfAborted(); seedAt(11);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'tushita';
   await fin.rest(); const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog };
@@ -49,7 +49,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   // ---------- 天、地 ----------
   root.add(dome(mat.make));
   const feet = [...TREES.map(([x, z]) => [x, z, 1, 2.6, .8]), ...PILLAR_AT.map(([x, z]) => [x, z, PILLAR_R, 3.5, .9]), ...TENT_POSTS.map(([x, z]) => [x, z, 1, 1.6, .8]), ...MANI_POSTS.map(([x, z]) => [x, z, 1.2, 1.8, .75]), ...FLOWER_AT.map(([x, z]) => [x, z, FLOWER_POOL, 1.6, .7]), [PALACE.x, PALACE.z, WALL_OUT, 5, .85], [THRONE.x, THRONE.z, 8.4, 3.6, .95], [MANI.x, MANI.z, MANI.seat, 3, .8], [TOWER.x, TOWER.z, BASIN.r, 1.6, .7]];
-  mat.ground.uniforms.foot.value = N.footMap(feet.filter((f) => f[0] !== PALACE.x)); await fin.rest(); add('ground', N.land(low), mat.ground).renderOrder = 2; // 先画建筑、再画树、地、最后画天：挡住的地方不用算
+  mat.ground.uniforms.foot.value = N.footMap(feet.filter((f) => f[0] !== PALACE.x)); await fin.rest(); add('ground', N.land(low), mat.ground).renderOrder = 2; first?.({ update(tms, at) { clock.value = (tms / 1000) % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } }); // 先画建筑、再画树、地、最后画天：挡住的地方不用算
 
   // ---------- 一、宝宫和七重垣 ----------
   const P = PALACE, facing = (a) => Math.PI / 2 - a; // 本来朝 +z 的，转到朝着 a 这个方向

@@ -5,17 +5,17 @@ import { readFileSync } from 'node:fs'; import { Session } from 'node:inspector/
 import '../test/_browser-paths.js'; import { setWorld } from '../shared/rules.js';
 const T = await import('../public/vendor/three.module.min.js');
 
-export const PLACES = { sumeru: 'sumeru-scene', trayastrimsa: 'trayastrimsa-scene', yama: 'yama-scene', tushita: 'tushita-scene', nirmanarati: 'nirmanarati-scene', naga: 'naga-scene', jeta: 'jeta-scene', gijjhakuta: 'gijjhakuta-place', foguang: 'foguang-scene', samye: 'samye-scene', jingshansong: 'jingshansong-scene', mogao: 'mogao-scene' };
+export const PLACES = { sumeru: 'sumeru-scene', trayastrimsa: 'trayastrimsa-scene', yama: 'yama-scene', tushita: 'tushita-scene', nirmanarati: 'nirmanarati-scene', naga: 'naga-scene', jeta: 'jeta-scene', gijjhakuta: 'gijjhakuta-place', foguang: 'foguang-scene', samye: 'samye-scene', jingshansong: 'jingshansong-scene', mogao: 'mogao-scene', paranirmita: 'paranirmita-scene' };
 const bytes = (url) => { const b = readFileSync(new URL('../public' + String(url).replace(/^.*\/public/, ''), import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 
-function stubs() {
+export function stubs() {
   globalThis.fetch = async (url) => ({ ok: true, blob: async () => ({}), arrayBuffer: async () => bytes(url) });
   globalThis.createImageBitmap ??= async () => ({ width: 4, height: 4, close() {} }); globalThis.matchMedia ??= () => ({ matches: false });
 }
 
 // 不画的 renderer：场景有它才照浏览器那样一段一段让出
 const empty = new Proxy(() => {}, { get: (_, k) => (k === 'then' || k === Symbol.toPrimitive ? undefined : empty) });
-const blank = () => new Proxy({ shadowMap: {}, toneMapping: 0, toneMappingExposure: 1, autoClear: true, extensions: { has: () => false }, xr: { enabled: false }, capabilities: { maxTextureSize: 4096, getMaxAnisotropy: () => 8 }, getRenderTarget: () => null, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0, getClearColor: (c) => c, getClearAlpha: () => 1, info: { render: {} }, compileAsync: async () => {} }, { get: (o, k) => (k in o ? o[k] : k === 'then' ? undefined : empty) });
+export const blank = () => new Proxy({ shadowMap: {}, toneMapping: 0, toneMappingExposure: 1, autoClear: true, extensions: { has: () => false }, xr: { enabled: false }, capabilities: { maxTextureSize: 4096, getMaxAnisotropy: () => 8 }, getRenderTarget: () => null, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0, getClearColor: (c) => c, getClearAlpha: () => 1, info: { render: {} }, compileAsync: async () => {} }, { get: (o, k) => (k in o ? o[k] : k === 'then' ? undefined : empty) });
 
 // 一直排 setImmediate：两次之间隔多久，主线程就被占了多久
 export async function longest(run) {

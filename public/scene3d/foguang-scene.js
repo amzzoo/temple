@@ -10,7 +10,7 @@ import { place, round, rnd, reseed } from './foguang-kit.js';
 import { pacer } from './warm.js';
 
 const PI = Math.PI;
-export async function buildScene({ scene, renderer, lowPower, signal }) {
+export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   signal?.throwIfAborted();
   const pause = pacer(signal), tex = await pause.run(textures()), U = uniforms(tex), root = new T.Group(); root.name = 'foguang'; scene.add(root);
   const old = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = fog();
@@ -33,7 +33,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
 
   // ---- 山、院落 ----
-  root.add(sky(U)); await pause(); add('land', Y.terrain(lowPower), mat.earth, { cast: false }); await pause(); add('cliff', Y.cliff(), mat.rock); await pause(); add('grounds', Y.grounds(), mat.earth, { cast: false }); await pause(); add('paths', Y.paths(), mat.stone, { cast: false });
+  root.add(sky(U)); await pause(); add('land', Y.terrain(lowPower), mat.earth, { cast: false }); await pause(); add('cliff', Y.cliff(), mat.rock); await pause(); add('grounds', Y.grounds(), mat.earth, { cast: false }); await pause(); add('paths', Y.paths(), mat.stone, { cast: false }); first?.();
   await pause(); add('steps', Y.steps(), mat.stone); await pause(); add('walls', Y.walls(), mat.masonry); await pause(); add('bricks', Y.bricks(), mat.brick); await pause(); add('kiln-doors', Y.kilnBacks(), mat.wood, { cast: false });
   await pause(); const h = await pause.run(Y.houses(lowPower)); await pause(); add('house-wood', h.wood, mat.wood); await pause(); add('house-roof', h.tiles, mat.roof); await pause(); add('house-stone', h.stone, mat.stone); await pause(); add('house-wall', h.wall, mat.wall);
   await pause(); add('pillars', await pause.run(Y.pillars()), mat.stone); await pause(); add('pagoda', Y.pagoda(), mat.stone);

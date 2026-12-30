@@ -16,7 +16,7 @@ const LEAVES = [0xfbf4ea, 0xf3dcd4, 0xf7ecd2, 0xe6eef0, 0xf6e4dc]; // 白花为�
 const PETALS = [0xffffff, 0xf8e4de, 0xfaf1da, 0xe4edf0, 0xfffaf5];
 const HEIGHT = 1.6; // 树的大小：约 26 米，天人两倍高
 
-export async function buildScene({ scene, renderer, lowPower: low, signal }) {
+export async function buildScene({ scene, renderer, lowPower: low, signal, first }) {
   signal?.throwIfAborted(); seedAt(11);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, shower = { value: new T.Vector4(0, 0, 9, 0) }, root = new T.Group(); root.name = 'nirmanarati';
   const steps = { value: Array.from({ length: STEPS }, () => new T.Vector4(0, 0, -99, 0)) };
@@ -41,7 +41,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   // ---------- 天、宝地 ----------
   root.add(dome(mat.make));
   const feet = [...HALL_POSTS.map(([x, z]) => [x, z, 2, 1.8, .7]), ...VAULT_POSTS.map(([x, z]) => [x, z, 1.4, 1.4, .7]), ...TREES.map(([x, z]) => [x, z, 1, 2.2, .6]), [HALL.x, HALL.z, HALL.lotus, 1.6, .6]];
-  mat.ground.uniforms.foot.value = footMap(feet); const land = new T.CircleGeometry(1700, 64); land.rotateX(-Math.PI / 2); add('ground', land, mat.ground).renderOrder = 4;
+  mat.ground.uniforms.foot.value = footMap(feet); const land = new T.CircleGeometry(1700, 64); land.rotateX(-Math.PI / 2); add('ground', land, mat.ground).renderOrder = 4; first?.({ update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
 
   // ---------- 几座宫殿 ----------
   // 圆殿、拱堂立在地上；方塔、重阁浮在空中，底映在宝地里

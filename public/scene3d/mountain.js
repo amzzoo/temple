@@ -1,6 +1,6 @@
 // 静山寺 · 山水游线。联机位置来自服务器，客户端只负责镜头、表现和拾取。
 import { createExitGlow } from './exit-glow.js';
-import { dawn, lateGuard, warm } from './warm.js';
+import { arrivals, dawn } from './warm.js';
 import { faceDetail } from './lens.js';
 import { scripture } from './sutra.js';
 import { dailyLife } from './daily.js';
@@ -25,7 +25,7 @@ export function createMountain(cv, opts) {
   const oldShadow=renderer.shadowMap.autoUpdate;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
   const scene = new THREE.Scene(), empty = new THREE.Scene(), waiting = empty.background = dawn(); // 第一批没好以前只画 empty（warm.js）
-  let shown = false, cool = null, late = null;
+  let shown = false, see; const sight = new Promise((r) => { see = r; }), times = { start: Math.round(performance.now()) }, stamp = (k) => { times[k] = Math.round(performance.now()); };
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const viewer = scripture(cv,renderer,on);
   const light = daylight(scene, camera, renderer, lowPower);
@@ -60,7 +60,7 @@ export function createMountain(cv, opts) {
     });
   }
   function dispose(){
-    life.abort(); cool?.(); waiting.dispose(); viewer.dispose(release); exits?.dispose(); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
+    life.abort(); come.dispose(); waiting.dispose(); viewer.dispose(release); exits?.dispose(); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
     renderer.shadowMap.autoUpdate=oldShadow;
     renderer.renderLists.dispose();
   }
@@ -108,6 +108,7 @@ export function createMountain(cv, opts) {
       place(name).catch((e) => { if (!life.signal.aborted) console.error(e); }).finally(() => { lanes--; pump(); });
     }
   }
+  const come = arrivals(renderer, scene, camera, { signal: life.signal, onShow: () => { renderer.shadowMap.needsUpdate = true; } });
   let base;
   async function first() {
     await null; // 建画面时快照里的人还没放进 S.people（app.js）：等这一段跑完，第一批才照自己在的地方（重连时不一定在山门）
@@ -123,11 +124,11 @@ export function createMountain(cv, opts) {
       daily = dailyLife(npcFigures(scene, parts, people), world);
       renderer.shadowMap.needsUpdate = true;
     });
-    await Promise.all([base, people.ready, ...names.map(place)]);
+    const near = Promise.all(names.map(place)); near.catch(() => {}); await Promise.all([base, people.ready]); // 地、水、远山、人先出来，能走；身边的房舍、树跟着淡入
     scene.updateMatrixWorld(true);
     if (life.signal.aborted) return;
-    try { update(performance.now()); lod(performance.now()); cool = await warm(renderer, scene, camera, { signal: life.signal }); late = lateGuard(renderer, scene, camera, life.signal); } catch (e) { if (life.signal.aborted) return; console.warn('[mountain] 着色器没有先编译：', e); }
-    shown = opened = true; renderer.shadowMap.needsUpdate = true;
+    try { update(performance.now()); lod(performance.now()); stamp('built'); await come.first(); } catch (e) { if (life.signal.aborted) return; console.warn('[mountain] 着色器没有先编译：', e); }
+    shown = true; renderer.shadowMap.needsUpdate = true; stamp('ground'); come.open(); see(); await near; opened = true; come.all.then(() => stamp('all'));
   }
   let faceYaw = Math.PI, following = false;
 
@@ -268,14 +269,14 @@ export function createMountain(cv, opts) {
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
     if (viewer.active) { exits?.hide(); return viewer.frame(tms); }
-    update(tms);lod(tms); if (shown) late?.(); renderer.render(shown ? scene : empty, camera);
+    update(tms);lod(tms); if (shown) come.frame(() => renderer.render(scene, camera)); else renderer.render(empty, camera);
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   on(window,'resize', resize);
   resize(); placeCamera();
   requestAnimationFrame(frame);
   // 画面好了；一直下载不到时先报一次失败（app.js 提示访客），背后照样再试
-  const ready = new Promise((resolve, reject) => { giveUp = reject; first().then(resolve, (e) => (life.signal.aborted ? resolve() : reject(e))); });
+  const ready = new Promise((resolve, reject) => { giveUp = reject; sight.then(resolve); first().then(resolve, (e) => (life.signal.aborted ? resolve() : reject(e))); });
 
   // 人物在画面上的位置（选人的小框用）；在镜头后面就放到画面外
   const v3 = new THREE.Vector3();
@@ -289,7 +290,7 @@ export function createMountain(cv, opts) {
     FX, viewer, three:true, ready, on, renderer, dispose, camYaw:()=>cam.yaw, monks:()=>[], monkBow(){}, visit, hit, seat, follow(value) { following=value; },
     invalidate() {}, ring: ritual.ring, flare() {}, arc() {},
     get width() { return W; },
-    debug: { cam, tapAt, visitors: people.debug, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }), loading: () => busy.size + (opened ? lacking().length : 1), me() {
+    debug: { times, arrivals: come.state, cam, tapAt, visitors: people.debug, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }), loading: () => busy.size + (opened ? lacking().length : 1), me() {
       const me=people.figures.get(S.me)?.group;
       return me ? {x:me.position.x,z:me.position.z,ry:me.rotation.y,visible:true} : {visible:false};
     } },
