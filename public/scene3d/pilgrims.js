@@ -19,7 +19,7 @@ export const STRIDE = 1.6; // 走一圈动画（两步）脚往后蹬多远（�
 export const TOP = { stand: 1.32, sit: .86 }; // 头顶多高
 
 // 镜头看着离地多高的地方：平常照旧（人在画面下方，看得到前面的路），拉近时降到脸
-export const eyeLevel = (dist) => (dist > 6.6 ? 2.12 + (dist - 6.6) * .29 : 1 + 1.12 * T.MathUtils.smoothstep(dist, 1.6, 6.6));
+export const eyeLevel = (dist) => (dist > 6.6 ? 2.12 + (dist - 6.6) * .29 : 1 + 1.12 * T.MathUtils.smoothstep(dist, 2.5, 6.6));
 // 镜头最低离地多高：拉近时可以和脸一样高
 export const eyeFloor = (dist) => T.MathUtils.clamp(dist * .22, .5, 1.4);
 
@@ -118,7 +118,7 @@ export function pilgrims(root, S, { heightAt, selected, seatYaw = () => undefine
       place?.(spot, p, tms);
       f.group.position.set(spot.x, spot.y, spot.z); f.group.rotation.y = spot.yaw;
       f.pick.visible = !p.leaving; f.pick.scale.y = spot.sitting ? TOP.sit : TOP.stand;
-      f.foot.position.y = spot.ground - spot.y + .019; f.mark.position.y = f.foot.position.y + .005; f.foot.scale.setScalar(spot.sitting ? 1.35 : 1);
+      f.foot.position.y = spot.ground - spot.y + .019; f.mark.position.y = f.foot.position.y + .005; f.foot.scale.setScalar(spot.sitting ? 1.1 : 1);
       f.mark.visible = own || selected()?.id === id; f.foot.visible = !p.leaving;
       visitors.draw(spot);
     }

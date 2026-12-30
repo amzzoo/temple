@@ -2,10 +2,10 @@
 //   node scripts/shot.mjs <repo> "enter&debug&go=yama" <out.png> "__js.S.status==='live'" 60 scripts/shots/monk.mjs yama
 // 走路是真的走（送服务器）；礼拜、静坐、一群人只改这一页的画面。
 import { pathToFileURL } from 'node:url';
-const HEIGHT = { mountain: ['land', 'elevation'], sumeru: ['sumeru', 'sumeruHeight'], trayastrimsa: ['trayastrimsa', 'trayastrimsaHeight'], yama: ['yama', 'yamaHeight'], naga: ['naga', 'nagaHeight'] };
+const FILE = { mountain: 'land' }; // 别的地图，档名就是地图的名字
 export default async function ({ app, ev, until, shot, sleep, repo, args: [map, at, only] }) {
   await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 100); await ev('__js.scene.ready.then(()=>1)'); await sleep(1500);
-  const load = (f) => import(pathToFileURL(`${repo}/shared/${f}.js`)), { walkable } = await load('room'), [file, name] = HEIGHT[map], elevation = (await load(file))[name];
+  const load = (f) => import(pathToFileURL(`${repo}/shared/${f}.js`)), { walkable } = await load('room'), { elevation } = await load(FILE[map] ?? map);
   const me = await ev('__js.S.me'), q = app.room.people.get(me), world = app.room.maps[map].world, ME = '__js.S.people.get(__js.S.me)', want = (s) => !only || only.split(',').includes(s);
   const put = async (x, z) => { q.x = q.dx = x; q.z = q.dz = z; await ev(`Object.assign(${ME},{x:${x},dx:${x},z:${z},dz:${z}})`); await sleep(1200); };
   const cam = (turn, pitch, dist) => ev(`(()=>{const d=__js.scene.debug;Object.assign(d.cam,{yaw:d.me().ry+${turn},pitch:${pitch},dist:${dist}});})()`);

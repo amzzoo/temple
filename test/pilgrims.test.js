@@ -37,7 +37,7 @@ test('脚在场景给的高度上；place 改高度、姿势，圆片和自己�
   const m = new T.Matrix4(); mesh().getMatrixAt(1, m); assert.equal(m.elements[13], 6);
   S.people.get('me').fly = true; draw(); const f = all.figures.get('me');
   assert.equal(f.group.position.y, 8); assert.ok(Math.abs(f.group.position.y + f.foot.position.y - 5) < .03); assert.ok(f.mark.visible); assert.ok(!all.figures.get('you').mark.visible);
-  mesh().getMatrixAt(0, m); assert.ok(Math.abs(m.elements[6]) > .4, '身体前倾');
+  mesh().getMatrixAt(0, m); assert.ok(Math.abs(m.elements[5] - Math.cos(.5)) < 1e-6, '身体前倾');
 });
 
 test('点得到人：碰到身体就算，正在离开的点不到', async () => {
