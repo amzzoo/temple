@@ -21,7 +21,7 @@ export function noiseTexture(n = 256) {
 // 没有日月，光从地上、树上、山上来（卷三十九「天無晝夜，以自光明」）。颜色是设计：顶上深青，天边是金地映上来的暖光，脚下是深青的虚空
 const AIR = `
 vec3 heaven(vec3 d){ float h=d.y;
-  vec3 c=mix(${glsl(0xffe9bd)},${glsl(0xe6e6cf)},smoothstep(.0,.12,h)); c=mix(c,${glsl(0xa6cfdc)},smoothstep(.07,.3,h)); c=mix(c,${glsl(0x4c93bd)},smoothstep(.22,.6,h)); c=mix(c,${glsl(0x2f6ca6)},smoothstep(.55,1.,h));
+  vec3 c=mix(${glsl(0xffe9bd)},${glsl(0xe6e6cf)},smoothstep(.0,.12,h)); c=mix(c,${glsl(0xa6cfdc)},smoothstep(.07,.3,h)); c=mix(c,${glsl(0x68add2)},smoothstep(.22,.6,h)); c=mix(c,${glsl(0x4388bf)},smoothstep(.55,1.,h));
   c=mix(c,${glsl(0xdfe2d2)},1.-smoothstep(-.1,.0,h)); return mix(c,${glsl(0x5f9cba)},1.-smoothstep(-.6,-.08,h)); }
 const vec3 LAMP=vec3(-.52,.62,.587);
 vec3 around(vec3 n){ return mix(${glsl(0xd8c39a)}*.52,${glsl(0xe6eef0)}*.68,n.y*.5+.5); } // 地上的宝光从下面照上来，暗处是暖的
@@ -133,13 +133,13 @@ export function materials(uniforms, lowPower = false) {
         c=m; k=.24; mirror=.3; trim=${glsl(0x14786e)}; }
       if(ec<1.02){ // 经文没有写这里的地色（设计）：西边琉璃、东边云母，中间衬出金塔
         land=(1.-ec)*52.; float d=p.x-41.-2.4*sin(p.y*.16), clear=within(-d), r=length(${from(STUPA)}), a=atan(p.y-(${f2(STUPA.z)}),p.x-(${f2(STUPA.x)}));
-        vec3 m=mix(${glsl(0x4a89bd)},${glsl(0x86c0d6)},smoothstep(.15,.85,n1*.5+n2*.5))*(.95+.1*sand); m=mix(m,${glsl(0xf2cf7c)},smoothstep(.8,.92,texture2D(grain,p*1.1).r)*.7); m=inlay(m,lo,${glsl(0xf0cb74)},${glsl(0xb9e2ea)},cell); trim=${glsl(0x1f5fa8)};
+        vec3 m=mix(${glsl(0x639fc8)},${glsl(0xa2d2de)},smoothstep(.15,.85,n1*.5+n2*.5))*(.95+.1*sand); m=mix(m,${glsl(0xf2cf7c)},smoothstep(.8,.92,texture2D(grain,p*1.1).r)*.7); m=inlay(m,lo,${glsl(0xf0cb74)},${glsl(0xb9e2ea)},cell); trim=${glsl(0x1f5fa8)};
         vec3 mica=mix(${glsl(0xcadadd)},${glsl(0xf3efe2)},smoothstep(.2,.8,n2*.6+n3*.4))*(1.+.06*cos(vec3(0.,2.1,4.2)+n1*22.+dot(V,vec3(6.,3.,5.)))); mica=inlay(mica,lo,${glsl(0xb8965a)},${glsl(0xffffff)},cell+2.); // 無影林：云母、银
         float shade=1.-smoothstep(4.,14.,p.x), t=clock*.02, dap=smoothstep(.5,.72,texture2D(grain,p*.09+vec2(t*.11,t*.07)).r*.55+texture2D(grain,p*.21-vec2(t*.09,0.)).r*.45); m=mix(m,m*vec3(.72,.8,.86)+${glsl(0xffe2a0)}*dap*.42,shade); // 常影林：影里有光斑
         m=mix(m,mica,clear); m=band(m,d,p.y,.55,${glsl(0x1f5fa8)});
         if(r<16.6){ float pet=r-14.6-1.2*abs(sin(a*8.)); vec3 q=mix(${glsl(0xf6ead0)},${glsl(0xeab9a6)},smoothstep(11.,15.,r)*.8); q=mix(q,${glsl(0xc99a3e)},max(stroke(pet,.07),stroke(sin(a*8.)*r*.12,.03)*step(11.2,r))); m=mix(m,q,within(pet)); } m=band(m,r-11.2,a*11.2,.36,${glsl(0x1f5fa8)});
         c=m; mirror=mix(.25,1.,clear); glow=.05+.1*clear+shade*.05; k=.22+.12*clear; vd2*=1.-clear; }
-      if(land>.0) c=band(c,land-1.5,(p.x+p.y)*1.,.5,trim); // 每片地自己的边
+      { vec2 o=ea<1.02&&p.y>62.?(p-vec2(${f2(roam.x)},${f2(roam.z)}))/vec2(${f2(roam.rx)},${f2(roam.rz)}):eb<1.02?(p-vec2(${f2(peak.x)},${f2(peak.z)}))/vec2(${f2(peak.rx)},${f2(peak.rz)}):(p-vec2(${f2(stupa.x)},${f2(stupa.z)}))/vec2(${f2(stupa.rx)},${f2(stupa.rz)}); float s=atan(o.y,o.x)*62.; if(land>.0&&vr<-3.) c=band(c,land-1.2,s,.36,trim); c=band(c,vr+1.2,land>0.?s:p.y,.36,trim); } // 每片地、每条路自己的边
       // 主线：象牙色的宝砖，两边宝石镶边，每九米一朵大莲花
       { float d=abs(p.x-pathX(p.y))-${f2(PATH.half)}, s=p.y, u=p.x-pathX(p.y); if(p.y<${f2(X.z + X.half)}+12.&&p.y>${f2(X.z)}-${f2(X.half)}&&length(${from(STUPA)})<16.) d=1.;
         float e=max(abs(p.y-(${f2(X.z)}))-${f2(X.half)},max(${f2(X.x0)}-p.x,p.x-${f2(X.x1)})); if(e<d&&length(${from(STUPA)})>14.){ d=e; s=p.x; u=p.y-(${f2(X.z)}); } if(length(${from(STUPA)})<14.) d=1.; d=max(d,vr+.8);

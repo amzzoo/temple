@@ -55,7 +55,7 @@ export function gemTree(key, lod) { // lod 2 近、1 手机近、0 远
   return { wood: wood.done(), crown: crown.done() };
 }
 export function flowerBed() { // 贴地的花丛，不过膝
-  const m = new Cards(); seedAt(3); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, o = V(Math.cos(a) * .3, -.09, Math.sin(a) * .3); m.add('bloom', o, V(Math.cos(a) * .4, .27, Math.sin(a) * .4), V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(.42), V(Math.cos(a) * .4, .9, Math.sin(a) * .4).normalize(), { rows: 1 }); } return m.done();
+  const m = new Cards(); seedAt(3); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, o = V(Math.cos(a) * .04, -.08, Math.sin(a) * .04); m.add('bloom', o, V(Math.cos(a) * .6, .27, Math.sin(a) * .6), V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(.36), V(Math.cos(a) * .4, .9, Math.sin(a) * .4).normalize(), { rows: 1 }); } return m.done();
 }
 
 // ---------- 主线上的东西 ----------
