@@ -125,10 +125,10 @@ export function* third(S, low) {
 }
 
 // ---------- 阿育王柱：磨光的一根整石，钟形莲座，四只背靠背的狮子 ----------
-export function pillar({ red }, low, lion) {
+export const CROWN = { y: 11.2, s: (PILLAR.h - 11.2) / 1.37, color: 0xcfae84 }; // 圆承盘和四狮从莲座顶上开始（sanchi-capital.js 的 ashoka）
+export function pillar({ red }, low) {
   const p = PILLAR, n = low ? 14 : 28, c = 0xcfae84, still = { wobble: 0 }; red.put(round([[0, -.2], [.95, -.2], [.95, .12], [.80, .2], [.80, .3], [p.r, .34], [p.r - .10, 10.1], [0, 10.1]], n), c, place(p.x, 0, p.z), still);
-  red.put(round([[0, 0], [.36, 0], [.42, .05], [.36, .1], [.56, .22], [.63, .42], [.60, .62], [.47, .86], [.38, 1.0], [.45, 1.06], [.38, 1.12], [0, 1.12]], n), c, place(p.x, 10.08, p.z), still); red.put(round([[0, 0], [.66, 0], [.68, .06], [.68, .30], [.66, .36], [0, .36]], n), c, place(p.x, 11.2, p.z), still);
-  for (let i = 0; i < 4; i++) lion(red, place(p.x, 11.54, p.z, i * PI / 2 + PI / 4, 0, 0, 1.22), c);
+  red.put(round([[0, 0], [.36, 0], [.42, .05], [.36, .1], [.56, .22], [.63, .42], [.60, .62], [.47, .86], [.38, 1.0], [.45, 1.06], [.38, 1.12], [0, 1.12]], n), c, place(p.x, 10.08, p.z), still);
 }
 // ---------- 菩提树前的空座（设计）：不放佛像 ----------
 export function seat({ red }, low, y) {
