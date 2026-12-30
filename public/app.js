@@ -33,7 +33,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, flownAt, flyDown, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
+import { posAt, flownAt, flyDown, flyWait, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -1165,7 +1165,7 @@ function ev(m) {
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
       const c = flownAt(p, Date.now()); // 从画面上此刻的位置（和高度）出发
-      p.x = c.x; p.z = c.z; p.fh = c.h || 0; p.dx = m.x; p.dz = m.z; p.mt = Date.now(); p.fly = m.fly === true;
+      p.x = c.x; p.z = c.z; p.fh = c.h || 0; p.dx = m.x; p.dz = m.z; p.fly = m.fly === true; p.mt = Date.now() + (p.fly ? flyWait(c, m) : 0);
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了（三拜也是：服务器接受了中断才发这个 move，#246）
       p.riseAt = undefined;
       if (m.visit) {

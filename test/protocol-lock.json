@@ -1,9 +1,9 @@
 {
   "protocol": 54,
-  "why": "PROTOCOL 54",
+  "why": "同一个还没发布的 PROTOCOL 54：直着升",
   "files": {
     "shared/rules.js": "52504c1a09f83019c4fee78ed9b7ba600dc13448d53f00f491bba6e50baec7be",
-    "shared/room.js": "f1cc18785dd2cdea306adcc48d81efc3fb8e90cea965f53ced96858d81b7809b",
+    "shared/room.js": "ab7ee9dbe3150e8c53a4f4dfad65baf2ccad92f66f1a780277d5f664cb199acc",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",

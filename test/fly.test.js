@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { Room, posAt, airborne, walkable, clearPath, edgeAt, flyPath, flyLand, flownAt, flyHeight, flyHigh, FLY_HIGH as HIGH } from '../shared/room.js';
+import { Room, posAt, airborne, walkable, clearPath, edgeAt, flyPath, flyLand, flownAt, flyWait, flyHeight, flyHigh, FLY_HIGH as HIGH } from '../shared/room.js';
 import { PROTOCOL, FLY_SPEED, WALK_SPEED, MOVE_PER_SEC, setWorld } from '../shared/rules.js';
 import { buildWorld } from '../shared/world.js';
 import { buildBamboo } from '../shared/bamboo.js';
@@ -173,6 +173,13 @@ test('飞多高由地图写（flyHigh）；高物照外形早一点升上去（f
     assert.ok(top > least && last < .6, `最高 ${top}，落地前 ${last}`);
   }
   assert.ok(!flyPath({ x: 0, z: 129.5 }, { x: 0, z: 60 }, T) || flownAt({ x: 0, z: 129.5, dx: 0, dz: 60, mt: 0, fly: true, fh: 0 }, 400, T).h < 23, '贴着城门起飞：要嘛从门洞出去，要嘛飞不成，不穿门楼');
+});
+
+test('贴着大殿起飞：先直着升到够高再往前，升的时候人不动、也算在空中；头顶有东西就飞不成', () => {
+  setWorld({ map: 'trayastrimsa' }); const { clock, room, join, fly } = setup(), a = { x: 0, z: 30 }, p = join(1, a), t0 = clock.t, wait = flyWait(a, NORTH, T);
+  assert.ok(wait > 200 && wait < 4000, `${wait}`); assert.equal(events(fly(p, NORTH.x, NORTH.z)).length, 1); assert.equal(p.mt, t0 + wait);
+  let last = 0; for (let ms = 0; ms <= wait + 1500; ms += 50) { const q = flownAt(p, t0 + ms, T); assert.ok(airborne(p, t0 + ms)); if (ms < wait) assert.deepEqual([q.x, q.z], [0, 30]); assert.ok(Math.abs(q.h - last) < 2.2, `${ms} ${last} → ${q.h}`); last = q.h; }
+  assert.ok(last > 20); assert.ok(!flyPath({ x: 0, z: 11 }, NORTH, T), '堂里面'); assert.equal(flyWait(SOUTH, NORTH, buildYama()), 0);
 });
 
 test('起飞的镜头：前面、中间有屋顶就先抬高到屋顶上面再跟；没有就不动', () => {
