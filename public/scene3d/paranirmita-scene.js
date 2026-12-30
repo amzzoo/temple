@@ -15,7 +15,7 @@ import * as F from './paranirmita-forms.js';
 const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3();
 const SEVEN = [0xf0c060, 0xe6edf4, 0x5a78c0, 0xb9dbe2, 0xf7e6d0, 0xd05a5a, 0x7fb59a]; // 蜂的翅：七宝（经没有列是哪七样，颜色是设计）
 
-export async function buildScene({ scene, renderer, lowPower: low, signal, far: vista = true, first }) {
+export async function buildScene({ scene, renderer, lowPower: low, signal, far: vista = true, first, more }) { // more()：殿、柱、坡上的都好了，先淡入，不等远景的图（#758）
   signal?.throwIfAborted(); seedAt(23);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'paranirmita';
   const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog };
@@ -46,7 +46,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   // ---------- 天、地 ----------
   root.add(dome(mat.make));
   mat.ground.uniforms.foot.value = footMap([...POSTS.map(([x, z]) => [x, z, POST.r + .4, 2, .8]), ...SHRINES.flatMap(({ x, z, a, kind, size }) => (kind === 'hall' ? [-5, 5] : [0]).map((v) => [x + Math.sin(a) * v, z + Math.cos(a) * v, 9 * size, 3, .85])), ...SEATS.map(([x, z]) => [x, z, SEAT_R, 1, .7]), [HALL.x, HALL.z, THRONE.r, 1.6, .75], ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b]) => [[27, 27, 8], [30, 24, 5], [24, 30, 5], [14, 38, 6], [38, 14, 6]].map(([x, z, r]) => [HALL.x + a * x, HALL.z + b * z, r, 3.5, .9]))]);
-  add('ground', land(low), mat.ground).renderOrder = 2; first?.({ far: 760, update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
+  add('ground', land(low), mat.ground).renderOrder = 2; let whole = null; first?.({ far: 760, update(tms, at) { if (whole) return whole(tms, at); clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
   await rest();
 
   // ---------- 摩尼宝藏殿：四面一样，朝着访客的画细的 ----------
@@ -102,8 +102,18 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   };
   await rest();
 
+  // 每一格：先出来的这些也要照人在哪里排远近，所以从这里起就用整份的
+  let beyond = null, last = null;
+  const update = (tms, at) => {
+    const now = tms / 1000, dt = last === null ? 0 : Math.min(.1, Math.max(0, now - last)); last = now; clock.value = now % 3600; beyond?.update(tms); ride(now, at);
+    flights.forEach((o, i) => { const [a, b] = o.s, k = .5 + .42 * Math.sin(now * .11 * o.v + o.a), t = now * o.v + o.a, x = a[0] + (b[0] - a[0]) * k + Math.cos(t) * o.r, z = a[1] + (b[1] - a[1]) * k + Math.sin(t) * o.r; place(bees, i, x, elevation(x, z) + POST.high - 6 + o.h + .7 * Math.sin(t * 1.7), z, -t, o.size); }); bees.instanceMatrix.needsUpdate = true;
+    if (!at) return; peek.value.set(at.x, at.y, at.z, 1); sort(at); const inside = Math.hypot(at.x - HALL.x, at.z - HALL.z) < HALL.room && at.y < HALL.y + 12; for (const n of tops) n.visible = !inside && n.count > 0; blossoms.visible = Math.hypot(at.x - HALL.x, at.z - HALL.z) > 48; // 在殿里看不到殿顶、看不到花
+    deliver(dt, at, now);
+  };
+  whole = update; more?.();
+
   // ---------- 外面还有：一重一重往上的宝殿 ----------
-  let beyond = null; if (vista) { beyond = await (await import('./paranirmita-far.js')).createFar({ low, renderer, signal }); beyond.group.traverse((o) => { if (o.name === 'backdrop') o.userData.together = true; }); root.add(beyond.group); }
+  if (vista) { beyond = await (await import('./paranirmita-far.js')).createFar({ low, renderer, signal }); beyond.group.traverse((o) => { if (o.name === 'backdrop') o.userData.together = true; }); root.add(beyond.group); }
 
   // 镜头不穿进殿里、柱里（世界座标的框）
   const wall = (x0, y0, z0, x1, y1, z1) => ({ x0: HALL.x + x0, x1: HALL.x + x1, y0: HALL.y + y0, y1: HALL.y + y1, z0: HALL.z + z0, z1: HALL.z + z1 }), post = (x, z, r, h) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: elevation(x, z), y1: elevation(x, z) + h });
@@ -117,15 +127,9 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   };
   const solids = [...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [[21, 21, 34, 34, 22], [8, 24, 21, 44, 20], [24, 8, 44, 21, 20]].map(([p, q, r, s, h]) => wall(Math.min(a * p, a * r), 0, Math.min(b * q, b * s), Math.max(a * p, a * r), h, Math.max(b * q, b * s))))), wall(-34, 22.6, -34, 34, 40, 34), wall(-3.4, 0, -3.4, 3.4, 3, 3.4), ...POSTS.map(([x, z]) => post(x, z, 1, POST.high)), ...SHRINES.filter((o) => o.ring < 3).flatMap(shrineBoxes)];
 
-  let last = null;
   return {
     root, far: 760, solids, gifts, beyond,
-    update(tms, at) {
-      const now = tms / 1000, dt = last === null ? 0 : Math.min(.1, Math.max(0, now - last)); last = now; clock.value = now % 3600; beyond?.update(tms); ride(now, at);
-      flights.forEach((o, i) => { const [a, b] = o.s, k = .5 + .42 * Math.sin(now * .11 * o.v + o.a), t = now * o.v + o.a, x = a[0] + (b[0] - a[0]) * k + Math.cos(t) * o.r, z = a[1] + (b[1] - a[1]) * k + Math.sin(t) * o.r; place(bees, i, x, elevation(x, z) + POST.high - 6 + o.h + .7 * Math.sin(t * 1.7), z, -t, o.size); }); bees.instanceMatrix.needsUpdate = true;
-      if (!at) return; peek.value.set(at.x, at.y, at.z, 1); sort(at); const inside = Math.hypot(at.x - HALL.x, at.z - HALL.z) < HALL.room && at.y < HALL.y + 12; for (const n of tops) n.visible = !inside && n.count > 0; blossoms.visible = Math.hypot(at.x - HALL.x, at.z - HALL.z) > 48; // 在殿里看不到殿顶、看不到花
-      deliver(dt, at, now);
-    },
+    update,
     dispose() {
       root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; delete scene.userData.ground; beyond?.dispose();
       const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };

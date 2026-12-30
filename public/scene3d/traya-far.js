@@ -55,7 +55,8 @@ export function puffs() { // 云 [x, y, z, 半宽, 哪一种, 冷暖]
   SIDES.forEach((a, k) => { for (let i = 0; i < 11; i++) { const [x, z] = turn((i - 5) * 176 + span(-40, 40), -WALL.r + 34, a); put(x, WALL.base - (k === 2 ? 34 : 0) + span(-14, 12), z, span(100, 150)); } }); // 城墙脚下
   return out;
 }
-export const backdrop = ({ lowPower, small, renderer, signal }) => createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/traya-vista${small ? '-half' : ''}.webp`, clouds: `/textures/traya-vista-clouds${small ? '-half' : ''}.webp`, horizon: `/textures/traya-vista-sky${small ? '-half' : ''}.webp`, layout, puffs: puffs(), sky: SKY, aura: [0, .24, -1], air: { reach: 1250, mist: .8, base: -12, height: 26 }, low: lowPower, renderer, signal });
+export const pictures = (small) => ['', '-clouds', '-sky'].map((n) => `/textures/traya-vista${n}${small ? '-half' : ''}.webp`);
+export const backdrop = ({ lowPower, small, renderer, breath, signal, load }) => createBackdrop({ kit: KIT, size: SIZE, ...Object.fromEntries(pictures(small).map((u, i) => [['atlas', 'clouds', 'horizon'][i], u])), layout, puffs: puffs(), sky: SKY, aura: [0, .24, -1], air: { reach: 1250, mist: .8, base: -12, height: 26 }, low: lowPower, renderer, breath, signal, load });
 
 function peak() { // 一层层收上去的宝山，顶上一颗宝珠
   const m = new Mould(1), n = 9, H = PEAK;

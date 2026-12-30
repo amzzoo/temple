@@ -6,7 +6,7 @@ import { scripture } from './sutra.js';
 import { dailyLife } from './daily.js';
 import { STOPS, elevation } from '../shared/land.js';
 import { daylight, populate, trailHit } from './landscape.js';
-import { FIGURE_PARTS, GROUND_PARTS, FIRST, forgetLand, loadParts, wanted } from './land-parts.js';
+import { FIGURE_PARTS, GROUND_PARTS, FIRST, forgetLand, leading, loadParts, wanted } from './land-parts.js';
 import { TOP, eyeFloor, eyeLevel, npcFigures, offerings, pilgrims } from './pilgrims.js';
 import { LANDSCAPE, footing } from './ground-shadow.js';
 import * as THREE from '../vendor/three.module.min.js';
@@ -33,8 +33,9 @@ export function createMountain(cv, opts) {
   const ritual = offerings(scene,S);
   let exits; // 可以去下一处的地方的光（#734），有了地面才画
   let world, daily, parts; // parts：NPC 的构件
-  const people = pilgrims(scene, S, { heightAt: (x, z) => footing(LANDSCAPE, x, z), selected: opts.selected, lowPower, after: sight, last: sight.then(() => come.all), seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
+  const people = pilgrims(scene, S, { heightAt: (x, z) => footing(LANDSCAPE, x, z), selected: opts.selected, lowPower, after: sight.then(() => lead), last: sight.then(() => around).then(() => come.all), seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
   const faces=faceDetail(lowPower?8:18);
+  let lead, around; // 正对着的殿、第一批全部：人物的动作和整份排在它们后面下载
   let seen=[];
   function lod(tms){
     if (!daily)return;
@@ -125,7 +126,9 @@ export function createMountain(cv, opts) {
       daily = dailyLife(npcFigures(scene, parts, people), world);
       renderer.shadowMap.needsUpdate = true;
     });
-    const near = base.then(() => Promise.all(names.map(place))); near.catch(() => {}); await Promise.all([base, people.ready]); // 地、水、远山、人先出来，能走；身边的房舍、树跟着淡入
+    let came; lead = new Promise((r) => { came = r; }); const near = base.then(async () => { // 正对着的殿先，两旁的廊、树随后；最多让它四秒
+      const [front, others] = leading(names, focus, camera.getWorldDirection(new THREE.Vector3())), one = Promise.all(front.map(place)); one.catch(() => {}); came(await Promise.race([one, new Promise((r) => setTimeout(r, 4000))])); await Promise.all([one, ...others.map(place)]);
+    }); around = near.catch(() => {}); await Promise.all([base, people.ready]); // 地、水、远山、人先出来，能走；身边的房舍、树跟着淡入
     scene.updateMatrixWorld(true);
     if (life.signal.aborted) return;
     try { update(performance.now()); lod(performance.now()); stamp('built'); await come.first(); } catch (e) { if (life.signal.aborted) return; console.warn('[mountain] 着色器没有先编译：', e); }

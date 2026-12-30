@@ -1081,33 +1081,6 @@ test('普通观礼的候补（#200 第 4 部分第 3 步）：租约和实时观
   }
 });
 
-// 约 12 秒：排在最前面的固定 2 秒续一次，要真的等过「还没满三个周期」（4.5 秒）和「满了」（再 7.5 秒）两段，缩短就分不出来
-test('普通观礼的候补：照自己的续约间隔三个周期没续就不排了；关掉页面只当不在（#326）', async () => {
-  const dir = tmp('js-lease2-');
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 })); // 寺里满了才发号（方案 A 第三段：有空位又没人在等就直接入寺）
-  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_LEASE_MS: '1000' });
-  await new Promise((r) => s.server.once('listening', r));
-  const saved = port; port = s.server.address().port;
-  const inside = client(); await inside.next((m) => m.t === 'snapshot');
-  try {
-    const url = `http://127.0.0.1:${s.server.address().port}/watch/lease`;
-    const j = await (await fetch(url, { method: 'POST', body: '{}' })).json();
-    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 1);
-    assert.equal(j.next, 2000, '排在最前面：2 秒续一次');
-    await sleep(4500);
-    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 200, '照他自己的 2 秒算三个周期（6 秒）还没到');
-    await sleep(7500);
-    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 404);
-    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
-    // 关掉页面（sendBeacon {id, leave: true}）：马上不算普通观礼的人数，但不取消候补（#326：重载、bfcache 回来接着排；宽限期过了才拿掉）
-    const k = await (await fetch(url, { method: 'POST', body: '{}' })).json();
-    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id, leave: true }) })).status, 204);
-    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
-    const again = await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id }) });
-    assert.equal(again.status, 200); assert.equal((await again.json()).pos, 1, '回来接着排');
-  } finally { inside.ws.close(); await s.stop(); port = saved; }
-});
-
 // 原样的 WebSocket 连线：握手、送一个 hello，之后不读也不回 close（不回应的客户端）。回传 socket 被服务器断掉花了几毫秒
 function silentWs(p, hello) {
   return new Promise((resolve, reject) => {

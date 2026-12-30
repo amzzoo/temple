@@ -26,7 +26,7 @@ export function createField(root) {
       const swap = new Float32Array(n * 2); for (let i = 0; i < n; i++) { swap[i * 2] = from; swap[i * 2 + 1] = Math.min(to, 1e6); } geometry.setAttribute('swap', new T.InstancedBufferAttribute(swap, 2));
       mesh.userData = { from, to, all: n }; from = to; if (j) mesh.visible = false; root.add(mesh); return mesh;
     });
-    kinds.push({ name, M, R, K, n, meshes }); return meshes[0];
+    kinds.push({ name, M, R, K, n, meshes }); eye.x = 1e9; return meshes[0]; // 后来才加的，镜头没动也要挑一次
   }
   // camera：现在的镜头。没有镜头时（测试）全部画最细的
   function update(camera, force) {

@@ -90,6 +90,9 @@ const env = fin.reflections({ zenith, sky, horizon, ground }); scene.environment
 - **人先用两小份**：`monk-first.bin`（压好约 56 KB，站、坐一格，走路每一格）先画；看得到地面以后马上要 `monk-acts.bin`（约 147 KB，礼拜、鞠躬、上香等，隔一格取一格）；这一处到齐了才要整份 1.4 MB。换的时候只换贴图内容。由 `node scripts/monk-first.mjs` 从 `monk-vat.bin` 做出。
 - **`buildScene` 拿到 `later`、`early`：** 地面用不到的大档等 `later`（自己的人到了）；地面的着色器在灯定好以后马上 `early?.([...])` 送去编译，几何在它编译时做。
 - **`more?.()`：** 场景分几批的（须弥山、嵩岳寺），身边的一批建好就叫，先淡入，不等后面的。没叫的场景建完一起淡入。`userData.late = 米数` 让树、远山排后面。
+- **眼前的先，图不能挡路。** 看到地面以后 2 秒内，身边的门廊、正面的殿要出来：先建它们，建好就叫 `more`；远城、远景的图放在最后等。忉利天原来等远城的图下载完才一起出来，限速 200 毫秒、170 KB/s 时空了 9.7 秒，改成 1.6 秒；他化自在天 3.9 → 1.1，龙宫的树 4.5 → 0.7，山水的大殿 7.4 → 1.7（`land-parts.js` 的 `leading`：正对着的那一座先下载）。
+- **`change?.(做什么)`：** 已经在画的东西换清楚的图（龙宫的雕花），盖着旧的画面化开，不会一跳。
+- **量法：** `scripts/first-visit.mjs … net=200,170 film` 把每一格存下来，再 `python scripts/arrive.py <前缀>` 算秒数、拼成一张看。
 - **快走到出口才先下载下一处**（`app.js` 的 `NEXT`）；节目单、下一处的程序等这一处到齐。
 - **新地图、改了 import 或换了人物动作档，提交前要跑：**
   1. `node scripts/go-list.mjs`：新地图，或场景、`app.js` 的 import 有增减。`app.js` 新加的 `shared/*.js` 还要在 `public/index.html` 补一行 modulepreload。
