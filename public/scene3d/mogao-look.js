@@ -32,7 +32,7 @@ bool cave(vec3 w,vec3 n,float cz,float cy,float hall,float way,float back,float 
 }
 vec3 lampAt(vec3 w,vec3 n){ vec3 e=vec3(0.); for(int i=0;i<2;i++){ vec3 d=lamps[i].xyz-w; float r=dot(d,d); if(r>40.) continue; e+=vec3(1.,.55,.21)*max(0.,.25+.75*dot(n,d)/sqrt(r))*(.9+.1*sin(clock*7.+float(i)*2.4)*sin(clock*3.1))/(.5+r)*.95; } return e; }
 `;
-const porch = (c) => `(abs(wpos.z-${f2(c.z)})<3.75&&wpos.y>${f2(c.y - .1)}&&wpos.y<${f2(c.y + 4.6)})`;
+const porch = (c) => `(abs(wpos.z-(${f2(c.z)}))<3.75&&wpos.y>${f2(c.y - .1)}&&wpos.y<${f2(c.y + 4.6)})`;
 const INDOOR = `{ vec3 wn=inverseTransformDirection(normal,viewMatrix), E; bool in_=cave(wpos,wn,${box(C285)},E); if(!in_) in_=cave(wpos,wn,${box(C45)},E);
  if(in_){ E+=lampAt(wpos,wn); reflectedLight.indirectDiffuse=E*diffuseColor.rgb*.3183; reflectedLight.indirectSpecular=vec3(0.); reflectedLight.directSpecular*=.4; }
  else if(${porch(C285)}||${porch(C45)}) reflectedLight.indirectDiffuse*=1.-.5*smoothstep(-46.6,-49.6,wpos.x); }\n`;
@@ -46,7 +46,7 @@ function leaves(n) { // 两格：白杨的一簇簇圆三角叶
     const put = (x, y, c) => { if (x > o + 1 && x < o + h - 2) set(x, y, c); };
     for (let k = 0; k < 7; k++) { const a = -1 + k * .33, l = n * span(.5, .86); for (let t = 0; t < 1; t += .006) { const x = o + h / 2 + Math.sin(a) * l * t * .48, y = 3 + Math.cos(a * .7) * l * t; put(x, y, [118, 98, 66]); put(x + 1, y, [98, 80, 54]); } }
     for (let k = 0; k < 118; k++) {
-      const a = rnd() * 6.283, r = Math.sqrt(rnd()), cx = o + h / 2 + Math.cos(a) * r * h * .4, cy = n * .52 + Math.sin(a) * r * n * .41, s = n * span(.034, .052), th = rnd() * 6.283, tone = span(.72, 1.25), col = rnd() < .42 ? [186, 152, 54] : rnd() < .5 ? [142, 142, 60] : [112, 124, 58];
+      const a = rnd() * 6.283, r = Math.sqrt(rnd()), cx = o + h / 2 + Math.cos(a) * r * h * .4, cy = n * .52 + Math.sin(a) * r * n * .41, s = n * span(.034, .052), th = rnd() * 6.283, tone = span(.72, 1.25), col = rnd() < .42 ? [176, 148, 66] : rnd() < .5 ? [142, 142, 60] : [112, 124, 58];
       for (let v = -1; v <= 1; v += .8 / s) for (let u = -1; u <= 1; u += .8 / s) { if (Math.abs(u) > (1 - v) * .62 * Math.sqrt(Math.max(0, 1 - Math.max(0, -v - .45) * 1.7))) continue; const e = Math.abs(u) < .1 ? 1.16 : u > 0 ? .9 : 1.04; put(cx + (Math.cos(th) * u - Math.sin(th) * v) * s, cy + (Math.sin(th) * u + Math.cos(th) * v) * s, col.map((q) => q * tone * e)); }
     }
   }
@@ -71,7 +71,7 @@ export function materials(low) {
   // 砂砾岩：一层砂、一层砾石；大大小小的坑；雨水道子；窟口边残着灰泥，上沿熏黑；缓的地方积着沙。颜色：r 沙、g 离窟口多近
   const rock = shade(solid({ roughness: 1 }), 'r', { peek: '', head: `
 float relief(vec2 p){ float w=p.y+(fb(vec2(p.x*.035,5.))-.5)*5.; return ns(vec2(w*2.6,p.x*.09))*.55+ns(p*vec2(1.3,2.1))*.4+ns(p*5.1)*.26+ns(p*13.)*.13-smoothstep(.72,.86,ns(p*1.9+31.))*.55; }\n`, body: `
-vec3 age=vColor; vec2 p=vec2(wpos.z+wpos.x*.6,wpos.y); float near_=1.-smoothstep(14.,60.,distance(cameraPosition,wpos)), w=p.y+(fb(vec2(p.x*.035,5.))-.5)*5., bed=ns(vec2(w*.9,p.x*.018)), lam=ns(vec2(w*4.6,p.x*.05));
+vec3 age=vColor.rgb; vec2 p=vec2(wpos.z+wpos.x*.6,wpos.y); float near_=1.-smoothstep(14.,60.,distance(cameraPosition,wpos)), w=p.y+(fb(vec2(p.x*.035,5.))-.5)*5., bed=ns(vec2(w*.9,p.x*.018)), lam=ns(vec2(w*4.6,p.x*.05));
 vec3 c=mix(vec3(.50,.355,.215),vec3(.63,.475,.305),smoothstep(.25,.75,bed*.6+lam*.4)); c=mix(c,vec3(.40,.285,.185),smoothstep(.62,.8,ns(vec2(w*2.1+60.,p.x*.03)))*.6); c*=.74+.5*fb(p*.42);
 float gr=ns(p*8.5), grit=ns(p*23.); c*=1.+(gr-.5)*.34*near_; c=mix(c,vec3(.66,.58,.46),smoothstep(.80,.88,gr)*.55*near_); c=mix(c,c*.55,smoothstep(.80,.88,ns(p*6.1+17.))*.5*near_); c*=1.+(grit-.5)*.3*near_;
 float pit=smoothstep(.72,.86,ns(p*1.9+31.))+.7*smoothstep(.74,.86,ns(p*4.7+3.)); c*=1.-.45*min(1.,pit); c*=mix(1.,.74,smoothstep(.55,.8,ns(vec2(p.x*1.25,p.y*.07))*.6+ns(vec2(p.x*3.7,p.y*.11+9.))*.4));
@@ -101,12 +101,12 @@ diffuseColor.rgb=c;`, bump: 'normal=normalize(normal+(viewMatrix*vec4(vec3(ns(wp
   const wood = shade(solid({ roughness: .86 }), 'w', { inside: true, body: `${worn} float red=smoothstep(.06,.2,diffuseColor.r-diffuseColor.b*1.7), grain=ns(vec2(uv0.x*38.,uv0.y*2.2))*.6+ns(vec2(uv0.x*90.,uv0.y*5.))*.4; diffuseColor.rgb*=.72+.52*grain; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.27,.19)*(.7+.6*grain),red*smoothstep(.46,.72,n2*.6+n1*.4)*.8); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.43,.28),smoothstep(.6,.95,abs(up.y))*smoothstep(.42,.7,fb(wpos.xz*1.3))*.6);` });
   const stone = shade(solid({ roughness: .96 }), 's', { body: `${worn} diffuseColor.rgb*=.84+.3*ns(wpos.xz*17.+wpos.y*13.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.46,.29),smoothstep(.55,.95,abs(up.y))*smoothstep(.34,.66,fb(wpos.xz*1.1+4.))*.62*step(-.5,wpos.y)); if(wpos.y<-.84&&wpos.x>-20.) diffuseColor.rgb*=.55;` });
   const bark = shade(solid({ roughness: 1 }), 'k', { body: `${worn} diffuseColor.rgb*=.66+.6*ns(vec2(uv0.x*14.,uv0.y*3.)); diffuseColor.rgb*=1.-.55*smoothstep(.76,.84,ns(vec2(uv0.x*5.,uv0.y*2.4)+9.));` });
-  const leafy = (key, sway) => shade(new T.MeshStandardMaterial({ map: leafMap, vertexColors: true, alphaTest: .42, side: T.DoubleSide, roughness: .8 }), key, { vert: `vec3 at_=(instanceMatrix*vec4(transformed,1.)).xyz; float sway=${sway}; transformed.x+=sin(clock*1.3+at_.x*.7+at_.z*.5+at_.y*.4)*sway; transformed.z+=cos(clock*1.05+at_.z*.8+at_.y*.3)*sway;`, body: 'diffuseColor.a*=1.+.45*max(0.,log2(max(1.,length(fwidth(vMapUv))*256.)));', bump: 'normal=normalize(vNormal);', glow: `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.2,.95,.4)*(.03+.8*pow(max(0.,dot(normalize(wpos-cameraPosition),${sunVec})),2.5));` });
+  const leafy = (key, sway) => shade(new T.MeshStandardMaterial({ map: leafMap, vertexColors: true, alphaTest: .42, side: T.DoubleSide, roughness: .8 }), key, { vert: `vec3 at_=(instanceMatrix*vec4(transformed,1.)).xyz; float sway=${sway}; transformed.x+=sin(clock*1.3+at_.x*.7+at_.z*.5+at_.y*.4)*sway; transformed.z+=cos(clock*1.05+at_.z*.8+at_.y*.3)*sway;`, body: 'diffuseColor.a*=1.+.45*max(0.,log2(max(1.,length(fwidth(vMapUv))*256.)));', bump: 'normal=normalize(vNormal);', glow: `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,.95,.5)*(.03+.5*pow(max(0.,dot(normalize(wpos-cameraPosition),${sunVec})),2.5));` });
   const leaf = leafy('f', 'max(0.,position.y-2.)*.007'), shrub = leafy('h', 'position.y*.05');
   const tuft = shade(solid({ side: T.DoubleSide }), 'g', { peek: '', vert: 'if(peek.w>.5) transformed*=1.-smoothstep(28.,40.,distance(instanceMatrix[3].xz,peek.xz));' });
   // 地：沙、戈壁的细石、河滩的卵石和潮边、踩出来的路；沙上的细浪。颜色：r 路、g 河滩、b 暗
   const soil = shade(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 'o', { peek: '', head: 'float wavy_=0.;\n', body: `
-vec3 mk=vColor, fine=vec3(1.); float near_=1.-smoothstep(8.,40.,distance(cameraPosition,wpos));
+vec3 mk=vColor.rgb, fine=vec3(1.); float near_=1.-smoothstep(8.,40.,distance(cameraPosition,wpos));
 #ifdef USE_MAP
  fine=texture2D(map,vMapUv).rgb*texture2D(map,vMapUv*.27+.31).rgb; float lum=dot(fine,vec3(.33)); fine=mix(vec3(1.),mix(vec3(lum),fine,.3)*6.2,.42);
 #endif
@@ -143,7 +143,7 @@ export function shafts(U) {
     for (let i = 0; i < 6; i++) { const z = -w + 2 * w * (i + .5) / 6; sheet([z, .7], [z, 2.45]); } for (let i = 0; i < 4; i++) { const y = .95 + i * .42; sheet([-w, y], [w, y]); }
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q, 2)); g.setIndex(ix);
-  const o = new T.Mesh(g, add('varying vec2 q; varying vec3 w; void main(){ q=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', 'varying vec2 q; varying vec3 w; uniform float clock;\n' + NOISE + 'void main(){ float e=smoothstep(0.,.35,q.x)*smoothstep(1.,.65,q.x), d=fb(w.xy*1.4+vec2(clock*.03,-clock*.02)+w.z), k=.030*e*(.45+1.1*d)*smoothstep(0.,.12,q.y)*(1.-.55*q.y)*smoothstep(.4,2.,distance(cameraPosition,w)); gl_FragColor=vec4(vec3(1.,.83,.56)*k,1.);\n#include <colorspace_fragment>\n}', { clock: U.clock, specks: U.specks }, { side: T.DoubleSide })); o.name = 'shafts'; o.frustumCulled = false; return o;
+  const o = new T.Mesh(g, add('varying vec2 q; varying vec3 w; void main(){ q=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', 'varying vec2 q; varying vec3 w; uniform float clock;\n' + NOISE + 'void main(){ float e=smoothstep(0.,.35,q.x)*smoothstep(1.,.65,q.x), d=fb(w.xy*1.4+vec2(clock*.03,-clock*.02)+w.z), k=.013*e*(.45+1.1*d)*smoothstep(0.,.12,q.y)*(1.-.55*q.y)*smoothstep(.4,2.,distance(cameraPosition,w)); gl_FragColor=vec4(vec3(1.,.83,.56)*k,1.);\n#include <colorspace_fragment>\n}', { clock: U.clock, specks: U.specks }, { side: T.DoubleSide })); o.name = 'shafts'; o.frustumCulled = false; return o;
 }
 export function motes(U, low) { // 光柱里浮着的尘
   const n = low ? 90 : 170, p = []; reseed(77); for (const c of [C285, C45]) for (let i = 0; i < n; i++) { const t = rnd() * (c.hall - c.back) / SUN.x; p.push(c.hall - SUN.x * t, c.y + span(.4, 2.5) - SUN.y * t, c.z + span(-.9, .9) * c.pass.half - SUN.z * t); }
