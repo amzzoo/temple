@@ -56,7 +56,7 @@ test('往下没入云光，不停在走得到的尽头；面数、绘制次数�
   assert.ok(low < elevation(x1) - 8);
   const cost = (g) => { let tri = 0, draws = 0; g.traverse((o) => { if (o.geometry) { draws++; tri += (o.geometry.index || o.geometry.attributes.position).count / 3 * (o.count ?? o.geometry.instanceCount ?? 1); } }); return { tri, draws }; };
   const a = cost(built.group), phone = await buildStairs({ lowPower: true }), b = cost(phone.group);
-  assert.ok(a.tri < 170000 && a.draws <= 20, JSON.stringify(a)); assert.ok(b.tri < 105000, JSON.stringify(b));
+  assert.ok(a.tri < 175000 && a.draws <= 20, JSON.stringify(a)); assert.ok(b.tri < 105000, JSON.stringify(b));
   phone.dispose();
 });
 

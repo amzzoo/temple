@@ -1,6 +1,6 @@
 // 静山寺 · 佛从忉利天下来的三道宝阶（#675）。依据和取舍：docs/sutra/places/jeweled-stairs.md
 //   经（摩诃摩耶经卷上）：中阎浮檀金、右琉璃、左玛瑙，栏楯雕镂。
-//   史（巴尔胡特、桑奇的石栏楯）：立柱、三根横木、压顶、莲花圆章。其余（尺寸、花瓣、莲蕾柱头、云光）都是设计。
+//   史（巴尔胡特、桑奇的石栏楯）：立柱、横木、压顶、莲花圆章；横木三根待核。其余（尺寸、花瓣、莲蕾柱头、云光）都是设计。
 // 坐标是忉利天地图的：x 向东，北是 -z，米；位置只从 shared/trayastrimsa.js 读。只做阶道，没有人物，不放灯光。
 // 构件都是实例；三种材质是同一个程序，照每个实例的 aStone 分（0 玛瑙、1 阎浮檀金、2 琉璃），所以一种构件只画一次。
 import * as THREE from '../vendor/three.module.min.js';
@@ -82,7 +82,7 @@ function stepShape(width, petals) {
   const pw = width / petals, lo = -RISE + .004, hi = -n * 2.1;
   for (let i = 0; i < petals; i++) {
     const z = -w + (i + .5) * pw, q = pw * .47, at = (dx, y, dz) => [face + dx, y, z + dz * q], C = at(.034, lo + (hi - lo) * .45, 0);
-    const rim = [at(0, lo, .72), at(0, lo + (hi - lo) * .5, 1), at(.004, lo + (hi - lo) * .82, .62), at(.012, hi, 0), at(.004, lo + (hi - lo) * .82, -.62), at(0, lo + (hi - lo) * .5, -1), at(0, lo, -.72)];
+    const rim = [at(0, lo, .72), at(0, lo + (hi - lo) * .36, 1), at(.004, lo + (hi - lo) * .74, .55), at(.014, hi, 0), at(.004, lo + (hi - lo) * .74, -.55), at(0, lo + (hi - lo) * .36, -1), at(0, lo, -.72)];
     for (let k = 0; k < 7; k++) s.tri(rim[k], C, rim[(k + 1) % 7], [.5, 1, .5], .6);
   }
   return s.geometry();
@@ -109,12 +109,16 @@ function postShape(rich) {
   if (rich) for (const d of [1, -1]) s.lotus(0, .57, d * b, .115, d, 0, 10).lotus(0, .235, d * b, .1, d, 1, 10).lotus(0, .905, d * b, .1, d, -1, 10);
   return s.geometry();
 }
-// 一间里的三根横木（史：三根）和中间的莲花；横木顺着坡。截面两头尖中间鼓（设计）
+// 一间里的三根横木（三根：待核）和中间的莲花；横木顺着坡。截面两头尖中间鼓（设计）
 function barShape(rich) {
   const s = new Shape(), y = [.34, .57, .8];
   for (const c of y) s.sweep([[0, c + .08, .8, .6], [.045, c + .045, 1, .2], [.06, c, 1, .1], [.045, c - .045, .8, .1], [0, c - .08, .6, .2], [-.045, c - .045, .8, .1], [-.06, c, 1, .1], [-.045, c + .045, 1, .2]].reverse(), .06, BAY - .06, SLOPE);
   const m = BAY / 2;
-  if (rich) for (const d of [1, -1]) s.lotus(m, .57 - SLOPE * m, d * .05, .165, d);
+  if (rich) for (const d of [1, -1]) {
+    const y0 = .57 - SLOPE * m, at = (k, z = .05) => [m + d * Math.cos(k * Math.PI / 5) * .185, y0 + Math.sin(k * Math.PI / 5) * .185, d * z];
+    for (let k = 0; k < 10; k++) s.tri([m, y0, d * .05], at(k), at(k + 1), .42).quad(at(k, 0), at(k + 1, 0), at(k + 1), at(k), .8, .3); // 圆章的底板，有厚度：横木之间的空档不透出另一面的背后
+    s.lotus(m, y0, d * .05, .165, d);
+  }
   return s.geometry();
 }
 // 压顶：圆背；两面一排小莲瓣（设计）
@@ -152,7 +156,7 @@ varying vec3 vAt; varying float vStone;
 float noise(vec3 p){ vec3 f = fract(p); return texture(uNoise, (floor(p) + f * f * (3. - 2. * f) + .5) / 32.).r; }
 // 假的四周：上面天青、天边亮、底下云光。不用环境贴图，也不用透射
 vec3 around(vec3 r){
-  vec3 c = mix(vec3(1.25,1.15,1.), vec3(.3,.45,.72), smoothstep(.05,.6,abs(r.y))); c = mix(c, vec3(.34,.26,.2), smoothstep(-.02,-.35,r.y));
+  vec3 c = mix(vec3(1.25,1.15,1.), vec3(.42,.52,.7), smoothstep(.05,.6,abs(r.y))); c = mix(c, vec3(.34,.26,.2), smoothstep(-.02,-.35,r.y));
   return c * (.75 + .5 * noise(r * 4. + 9.));
 }`;
 function stoneMaterial(uniforms, lowPower) {
@@ -176,12 +180,12 @@ function stoneMaterial(uniforms, lowPower) {
         float tone = mix(fract(sin(id * 12.99) * 43.7), fract(sin((id + 1.) * 12.99) * 43.7), smoothstep(.7, 1., f));
         vec3 c = mix(vec3(.2,.03,.012), vec3(.66,.17,.04), smoothstep(.0,.5,tone)); c = mix(c, vec3(.9,.62,.36), smoothstep(.62,.95,tone));
         c = mix(c, vec3(.98,.86,.7), smoothstep(.09, .02, abs(f - .82)) * .75 * step(.45, fract(id * .37)));
-        float blur = fwidth(b); c *= 1. - .2 * (.5 + .5 * cos(b * 31.4)) * (1. - smoothstep(.03, .12, blur)); // 层里还有细层；远了就化成一片，不闪
+        float blur = fwidth(b); c *= 1. - .1 * (.5 + .5 * cos(b * 18.85)) * (1. - smoothstep(.04, .14, blur)); // 层里还有细层；远了就化成一片，不闪
         c = mix(c, vec3(.55,.2,.085), smoothstep(.35, 1.3, blur));
         diffuseColor.rgb = c; gloss = vec3(.05 + .5 * fres); sheen = c * vec3(.5,.22,.1) * thin; shine = 1.;
       } else if (vStone < 1.5) { // 阎浮檀金：带红的暖金
         float h = noise(vAt * 9.); wn = normalize(wn + (vec3(h, noise(vAt * 9. + 11.), noise(vAt * 9. + 23.)) - .5) * .08);
-        diffuseColor.rgb = vec3(.4,.13,.022); gloss = mix(vec3(1.25,.49,.12), vec3(1.2,.76,.4), fres); shine = 7.;
+        diffuseColor.rgb = vec3(.42,.115,.018); gloss = mix(vec3(1.25,.49,.12), vec3(1.2,.76,.4), fres); shine = 7.;
       } else { // 琉璃：深青；往里看得到深浅，薄的边上透亮
         vec3 into = vAt - refract(-toEye, wn, .66) * -.35;
         float deep = noise(into * 2.4)${lowPower ? '' : ' * .65 + noise(into * 6. + 3.) * .35'};
@@ -210,15 +214,16 @@ function cloudMaterial(uniforms, flat) {
         vNear = -mvPosition.z; gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform mediump sampler3D uNoise; uniform vec3 uMist; uniform float uTime; varying vec2 vUv; varying vec3 vAt; varying vec4 vPuff; varying float vNear;
+    fragmentShader: `uniform mediump sampler3D uNoise; uniform vec3 uMist; uniform vec2 uMistY; uniform float uTime; varying vec2 vUv; varying vec3 vAt; varying vec4 vPuff; varying float vNear;
       #include <fog_pars_fragment>
       float n3(vec3 p){ vec3 f = fract(p); return texture(uNoise, (floor(p) + f * f * (3. - 2. * f) + .5) / 32.).r; }
       void main(){
         ${flat ? 'vec3 p = vec3(vAt.xz * .14, uTime * .05);' : 'vec3 p = vec3(vUv * vec2(2.6, 1.5) + vAt.xz * .7, uTime * .04 + vAt.x);'}
         float n = n3(p) * .5 + n3(p * 2.1 + 4.) * .3 + n3(p * 4.3 + 8.) * .2, r = length(vUv);
         float a = ${flat ? '(1. - smoothstep(.45, 1., r)) * smoothstep(.1, .5, n + .25)' : '(1. - smoothstep(.15, 1., r)) * smoothstep(.28, .7, n + .22 * (1. - r)) * .8'};
-        a *= smoothstep(1.5, 9., vNear); if (a < .004) discard;
-        float up = smoothstep(.25, .75, n${flat ? '' : ' + vUv.y * .35'}), core = ${flat ? '1. - smoothstep(.0, .42, r)' : '0.'}; // 阶道没入的地方最亮
+        a *= smoothstep(1.5, 9., vNear);
+        float up = smoothstep(.25, .75, n${flat ? '' : ' + vUv.y * .35'}), core = ${flat ? '1. - smoothstep(.0, .42, r)' : 'smoothstep(uMistY.x - 2., uMistY.y, vAt.y)'}; // 阶道没入的地方最亮
+        ${flat ? 'a = max(a, smoothstep(.0, .6, core)); ' : ''}if (a < .004) discard;
         vec3 c = mix(mix(vec3(.5,.57,.76), vec3(1.,.96,.9), up), uMist, core);
         gl_FragColor = vec4(c, a);
         #include <tonemapping_fragment>
