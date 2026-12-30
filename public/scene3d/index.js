@@ -433,7 +433,7 @@ export function createScene3D(cv, opts) {
     const sq = sp && live && !sp.leaving ? S.people.get(sp.id) ?? templeMonks.at(sp.id) : null;
     if (sq) { const c2 = S.people.has(sp.id) ? posAt(sq, Date.now()) : sq, b2 = gy(c2.x, c2.z); selRing.position.set(c2.x, b2, c2.z); fitSelRing(c2.x, c2.z, b2, effects.groundAt, effects.supportVersion); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
-    if(courtyards&&!firstFrame)courtyards.step();
+    if(courtyards)courtyards.step(); // 第一格以前就开始建：院落好了才送着色器去编译（下面 warmed）
     const look=effects.courtyard,styled=!!courtyards?.ready&&look.on;
     if(styled!==restyled){restyled=styled;lectureStage.hangPlaques(styled);lastSkyH=-1;sunShadows.invalidate();}
     if (hour) applySky(hour());
@@ -488,7 +488,7 @@ export function createScene3D(cv, opts) {
     if(effects.update(camera.position,shadowPositions,focus,wallView))sunShadows.invalidate(); // 关着室内遮光、走进殿里：屋顶不再投影，静态投影要重画
   }
   let last = 0, lastRAF=0,firstFrame=true;
-  let warmed=0,cool=null,late=null;const empty=new THREE.Scene(); // 着色器先编译好才画第一格（warm.js）：0 还没开始，1 在编译，2 好了
+  const since=performance.now();let warmed=0,cool=null,late=null;const empty=new THREE.Scene(); // 着色器先编译好才画第一格（warm.js）：0 还没开始，1 在编译，2 好了
   function frame(tms) {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
@@ -499,7 +499,7 @@ export function createScene3D(cv, opts) {
     const interval=tms-last;
     last = tms; const started = performance.now(); update(tms);
     if(warmed<2){
-      if(!warmed){warmed=1;warm(renderer,scene,camera,{signal:life.signal}).then(f=>{cool=f;if(disposed)f();else late=lateGuard(renderer,scene,camera,life.signal);},e=>{if(!disposed)console.warn('[3d] 着色器没有先编译：',e);}).finally(()=>{warmed=2;});}
+      if(!warmed&&(courtyards?.ready!==false||tms-since>3000)){/* 最多等 3 秒。院落分几步建，好了才整组出现，带着几盏灯；灯的盏数一变所有材质都要重编，所以等它 */warmed=1;const again=()=>warm(renderer,scene,camera,{signal:life.signal});/* 送两次：等的时候会多出新的 */again().then(async a=>{let b;try{b=await again();}finally{cool=()=>{a();b?.();};if(disposed)cool();}if(!disposed)late=lateGuard(renderer,scene,camera,life.signal);},e=>{if(!disposed)console.warn('[3d] 着色器没有先编译：',e);}).finally(()=>{warmed=2;});}
       empty.background=scene.background;renderer.render(empty,camera);return;
     }
     late?.();

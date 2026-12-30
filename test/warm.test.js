@@ -21,8 +21,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('晚到的东西先藏着，编译好了才出来；已经在画的换着色器时一直看得见，好了才换', async () => {
   const r = fakeRenderer(), scene = new T.Scene(), life = new AbortController(), box = (m) => { const o = new T.Mesh(new T.BoxGeometry(), m); scene.add(o); return o; };
-  const wall = box(new T.MeshStandardMaterial()); await warm(r, scene, null, { signal: life.signal }); const guard = lateGuard(r, scene, null, life.signal);
-  guard(); assert.equal(wall.layers.mask, 1, '编译过的不藏');
+  const wall = box(new T.MeshStandardMaterial()), doing = warm(r, scene, null, { signal: life.signal }); await wait(30); const during = box(new T.MeshLambertMaterial()); await doing; const guard = lateGuard(r, scene, null, life.signal);
+  guard(); assert.equal(wall.layers.mask, 1, '编译过的不藏'); assert.equal(during.layers.mask, 0, '等的时候才冒出来的，还没编译'); await wait(200); assert.equal(during.layers.mask, 1);
   const late = box(new T.MeshBasicMaterial()); guard(); assert.equal(late.layers.mask, 0); assert.ok(late.visible); await wait(200); assert.equal(late.layers.mask, 1);
   const was = wall.material.version; wall.material.needsUpdate = true; guard();
   assert.equal(wall.layers.mask, 1); assert.equal(wall.material.version, was, '还用旧的画'); assert.ok(r.sent.at(-1) !== wall.material, '送去编译的是替身');
