@@ -3,6 +3,7 @@ import { WORLD } from '../shared/rules.js';
 import { elevation } from '../shared/land.js';
 import { posAt } from '../shared/room.js';
 import { facing } from './geom.js';
+import { createShadows } from './ground-shadow.js';
 
 const robes = [0xaf4a24,0xbd782e,0x637475,0x782f35,0x87563a,0x50615d,0x836450,0xaf863f];
 export function pilgrims(scene, parts, S, selected) {
@@ -10,8 +11,16 @@ export function pilgrims(scene, parts, S, selected) {
   const mat = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:false});
   const circle = new T.RingGeometry(.469,.491,48);
   const ring = new T.MeshBasicMaterial({color:0xffdc8a,transparent:true,opacity:.81});
-  const shadow = new T.CircleGeometry(.33,24);
-  const shade = new T.MeshBasicMaterial({color:0x271a12,transparent:true,opacity:.34,depthWrite:false});
+  const shadows=createShadows(), extras=[]; // 脚下的影子（#701）：所有人合起来画一次
+  scene.add(shadows.mesh);
+  // 脚在哪里、离地多高，从腿摆出来的样子算
+  function cast(f,sit,at) {
+    const feet=f.legs.map(leg=>{
+      const a=leg.rotation.x, c=Math.cos(a), s=Math.sin(a), L=.83*leg.scale.y, end=a<0?-.117:.205; // 往前先着地的是脚跟，往后是脚尖
+      return [leg.position.x, .045+(end-.045)*Math.min(1,Math.abs(s))-L*s, leg.position.y-L*c-Math.abs(end*s)];
+    });
+    shadows.add(f.group.position.x,f.group.position.z,f.group.rotation.y,{feet,sit,...at});
+  }
   function create(p) {
     const group = new T.Group();
     const upper = new T.Group();
@@ -51,17 +60,21 @@ export function pilgrims(scene, parts, S, selected) {
       legs.push(mesh(group,'leg'+s,s*.103,.83,0));
     }
     const seated=mesh(group,'sit',0,.174,0);
-    const foot = new T.Mesh(shadow,shade);
     const mark = new T.Mesh(circle,ring);
-    foot.rotation.x = mark.rotation.x = -Math.PI/2;
-    foot.position.y = .024;
+    mark.rotation.x = -Math.PI/2;
     mark.position.y = .029;
-    group.add(mark,foot);
+    group.add(mark);
     scene.add(group);
     group.rotation.y=Math.PI;
     return {group,upper,head,arms,legs,seated,mark,yaw:Math.PI};
   }
   function update(t,faceYaw) {
+    shadows.begin(t);
+    pose(t,faceYaw);
+    for (const f of extras) if (f.group.visible) cast(f,+f.seated.visible,f.seated.visible ? {y:f.group.position.y-.01} : {}); // 寺里的人物（daily.js）
+    shadows.end();
+  }
+  function pose(t,faceYaw) {
     const live = S.status==='live' || S.status==='demo';
     const now = Date.now();
     for (const [id,f] of figures) {
@@ -84,6 +97,7 @@ export function pilgrims(scene, parts, S, selected) {
       else if (p.sitting && c.x>34 && c.x<53) f.yaw=facing(41-c.x,-2-c.z);
       const d=f.yaw-f.group.rotation.y;
       f.group.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*.31;
+      const level=f.group.position.y-.005; // 场景摆过的高度
       const climb=c.x < -14 && c.x > -34 || c.x < -54 && c.x > -70;
       f.group.position.set(c.x,elevation(c.x,c.z)+(climb?.09:.005),c.z);
       const stride=walking ? Math.sin(t*.011+p.seat) : 0;
@@ -106,9 +120,10 @@ export function pilgrims(scene, parts, S, selected) {
         arm.rotation.z=s*(.091-.409*hands-.24*sit);
         if (action==='muyu' && i===1) arm.rotation.x+=.23*Math.sin(u*32);
       }
+      cast(f,p.sitting?1:sit,{level});
     }
   }
-  return { update, figures, create };
+  return { update, figures, create(p) { const f=create(p); extras.push(f); return f; } };
 }
 
 export function offerings(scene,S) {

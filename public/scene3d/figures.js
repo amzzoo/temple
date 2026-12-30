@@ -1,7 +1,6 @@
 // 静山寺 · 经典场景里的人物（#698）：天王、守护神等成年人样子的 NPC。模型由 scripts/figures.mjs 从 art/figures/ 转出。
 // 主景先出来，人物随后一位一位下载，离得近的先；失败了安静地不画，过一阵再试。不挂名字、不算人数、点不到。
 import * as T from '../vendor/three.module.min.js';
-import { createShadows } from './ground-shadow.js';
 
 export function unpackFigure(buffer) {
   const size = new DataView(buffer).getUint32(0, true), { v, i, unit } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size)));
@@ -32,13 +31,6 @@ export async function loadFigure(key, { signal, small = false } = {}) {
 }
 
 const FADE = 8; // 到了看不见的距离以前，这么多米内一点一点淡掉
-// 两只脚各在哪里（模型自己的坐标）：贴着地的那些点，照左右分开取平均
-function soles(g) {
-  const p = g.getAttribute('position'), sum = [[0, 0, 0], [0, 0, 0]];
-  for (let i = 0; i < p.count; i++) if (p.getY(i) < .03) { const s = sum[p.getX(i) < 0 ? 0 : 1]; s[0] += p.getX(i); s[1] += p.getZ(i); s[2]++; }
-  return sum.map(([x, z, n]) => (n ? [x / n, z / n] : [0, 0]));
-}
-
 function skin(texture, shared, options) {
   // 「四天王……身色光明」：自己有一点光，在宫里的阴影中也看得清
   const mat = new T.MeshStandardMaterial({ map: texture, emissiveMap: texture, emissive: 0xffffff, emissiveIntensity: .24, roughness: .58, metalness: .08, side: T.DoubleSide, ...options });
@@ -62,7 +54,6 @@ export function createFigures(spots, { lowPower = false, envMap = null, onArrive
   const life = new AbortController(), stop = life.signal;
   const all = [...new Set(spots.map((s) => s.figure))].map((key) => ({ key, spots: spots.filter((s) => s.figure === key), meshes: null, retry: 0, fails: 0, appear: { value: 0 } }));
   let busy = false, last = 0;
-  const shadows = createShadows(); let drawn = ''; // 脚下贴着座面的影子：所有人物合起来画一次
   const distance = (s, at) => Math.hypot(s.x - at.x, s.z - at.z);
 
   async function fetchOne(f, now) {
@@ -74,7 +65,6 @@ export function createFigures(spots, { lowPower = false, envMap = null, onArrive
         const mesh = new T.Mesh(geometry, material); mesh.position.set(s.x, s.y, s.z); mesh.rotation.y = s.angle; mesh.scale.setScalar(s.height);
         mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
       });
-      f.feet = soles(geometry);
       onArrive?.(f.key);
     } catch (e) {
       if (!stop.aborted) { f.retry = now + Math.min(60, 5 * 2 ** f.fails++) * 1000; console.warn('[figures]', f.key, e.message); }
@@ -95,17 +85,9 @@ export function createFigures(spots, { lowPower = false, envMap = null, onArrive
         if (d < best && tms >= f.retry) { best = d; next = f; }
       }
       if (next && !busy) fetchOne(next, tms);
-      const seen = all.flatMap((f) => (f.meshes || []).filter((m) => m.visible).map((m) => [f, m])), key = seen.map(([f, m]) => m.id + ':' + f.appear.value.toFixed(2)).join();
-      if (key === drawn) return;
-      drawn = key; shadows.begin();
-      for (const [f, m] of seen) {
-        const { x, y, z } = m.position, k = m.scale.x, S = Math.sin(m.rotation.y) * k, C = Math.cos(m.rotation.y) * k;
-        shadows.add(null, x, z, m.rotation.y, f.feet.map(([a, b]) => [x + a * C + b * S, z - a * S + b * C, 0, y]), { size: k / 1.9, y, fade: f.appear.value });
-      }
-      shadows.end(); if (!shadows.mesh.parent) group.add(shadows.mesh);
     },
     dispose() {
-      life.abort(); group.removeFromParent(); shadows.dispose();
+      life.abort(); group.removeFromParent();
       for (const { meshes } of all) if (meshes) { const [{ geometry, material }] = meshes; geometry.dispose(); material.map.dispose(); material.dispose(); }
     },
   };
