@@ -21,7 +21,26 @@ export function light(T,scene,renderer){
 export function build(T){
   const {box:slab,put,lathe,batch,finish,sin,cos,A}=workshop(T);
   const pale=0xc6dce6,white=0xecf2f4,mid=0x85a8bf,deep=0x355273,road=0xabcad6;
-  const gold=0xecc576,blue=0x144875;
+  const gold=0xffbd54,blue=0x104895;
+  const lamps=[];
+  // 附殿远景门面。暗色券心、金色券框共面拼接，避免深度闪烁。
+  function portal(x,y,z,r,h,facing){
+    const p=[],q=[];
+    const tri=(a,b,c)=>q.push(...a,...b,...c);
+    const t=.15*r;
+    slab(x,y+h/2,z,2*r,h,.08,0x07182d);
+    for(const f of [-1,1])slab(x+f*(r+t/2),y+h/2,z,t,h,.08,gold);
+    for(let i=0;i<12;i++){
+      const point=(j,d)=>[cos(j*A/24)*d,sin(j*A/24)*d,.04*facing];
+      const a=point(i,r),b=point(i+1,r),c=point(i+1,r+t),d=point(i,r+t);
+      p.push(0,0,.04*facing,...a,...b);tri(a,d,c);tri(c,b,a)
+    }
+    for(const [points,color] of [[p,0x07182d],[q,gold]]){
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.computeVertexNormals();
+      put(g,color,x,y+h,z)
+    }
+  }
   function post(x,y,z,r,h,c){
     lathe(x,y,z,[[r*1.3,0],[r*1.3,.08*h],[r*.73,.14*h],[r*.72,.85*h],[r*1.45,h]],c,8)
   }
@@ -36,12 +55,12 @@ export function build(T){
       if(k){const a=(k-1)*16+j,b=(k-1)*16+(j+1)%16;faces.push(a,a+16,b,b,a+16,b+16)}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(faces);g.computeVertexNormals();
-    put(g,shade,x,y,z);slab(x,y-.31,z,1.98*w,.67,d*1.98,deep);
-    slab(x,y+h,z,w*1.06,.48,d*.155,white)
+    put(g,shade,x,y,z);slab(x,y-.31,z,1.98*w,.67,d*1.98,gold);
+    slab(x,y+h,z,w*1.06,.48,d*.155,gold)
   }
   function pavilion(x,z,w,h,d,tiers){
-    slab(x,h*.057,z,w,h*.117,d,deep,.46);
-    slab(x,h*.12,z,w*1.02,h*.036,d*1.02,pale);
+    slab(x,h*.057,z,w,h*.117,d,white,.46);
+    slab(x,h*.12,z,w*1.02,h*.036,d*1.02,gold);
     for(let k=0;k<tiers;k++){
       const step=(h*.86)/tiers,baseY=h*.138+k*step,s=1-.19*k,u=w*s,v=d*s;
       if(k){
@@ -52,12 +71,13 @@ export function build(T){
       for(const f of [-1,1]){
         for(let j=0;j<=(tiers===3?7:3);j++){
           const count=tiers===3?7:3;
-          post(x+u*.423*(2*j/count-1),baseY,z+f*v*.427,u*.0158,step*.67,pale)
+          post(x+u*.423*(2*j/count-1),baseY,z+f*v*.427,u*.0158,step*.67,blue)
         }
-        for(const a of [-.24,0,.24])post(x+f*u*.42,baseY,z+a*v,u*.014,step*.67,white);
-        slab(x,baseY+step*.29,z+f*v*.362,.21*u,.57*step,.36,deep);
+        for(const a of [-.24,0,.24])post(x+f*u*.42,baseY,z+a*v,u*.014,step*.67,blue);
+        const r=Math.min(.091*u,.25*step);
+        portal(x,baseY,z+f*(v*.36+.06),r,.57*step-r,f);
       }
-      roof(x,baseY+.68*step,z,.55*u,.55*v,.32*step,k===tiers-1?white:pale)
+      roof(x,baseY+.68*step,z,.55*u,.55*v,.32*step,blue)
     }
   }
   function turret(x,z,k,y=0){
@@ -80,8 +100,9 @@ export function build(T){
     slab(s*9,.01,-131,.28,.02,90,gold);
     for(let j=0;j<6;j++){
       const z=-104-11*j;
-      post(s*12,0,z,.67,5.2,pale);
-      put(new T.OctahedronGeometry(.98),gold,s*12,5.94,z)
+      post(s*12,0,z,.67,5.2,blue);
+      lathe(s*12,5.04,z,[[1,0],[.78,.28],[.47,.43]],gold,12);
+      lamps.push([s*12,6.03,z,.77])
     }
     for(const z of [-88,-304]){
       slab(s*54,5,z,92,10,4,mid);
@@ -109,16 +130,22 @@ export function build(T){
   batch('city',.06,.81);
 
   // 空心主殿。外缘 60 × 44，五开间，三进深。正面中轴留空。
-  slab(0,2,-200,60,4,44,blue,.36);
+  slab(0,2,-200,60,4,44,white,.36);
   slab(0,4,-200,60,.5,44,gold);
   for(let i=0;i<24;i++){
     const h=4.25*(i+1)/24;
     slab(0,h/2,-166.25-i*.5,21,h,.5,pale)
   }
   for(const s of [-1,1]){
-    for(let i=-5;i<=5;i+=2)post(i*5.5,4.25,-200+18*s,1.15,14,pale);
+    for(let i=-5;i<=5;i+=2)post(i*5.5,4.25,-200+18*s,1.15,14,blue);
+    for(let i=-5;i<=5;i+=2){
+      const x=i*5.5,z=-200+18*s;
+      lathe(x,4.24,z,[[1.6,0],[1.6,.29],[1.15,.62],[1,.87]],gold,12);
+      lathe(x,11.54,z,[[.93,0],[1.12,.28],[1.12,.68],[.94,.86]],gold,12);
+      lamps.push([x,13.47,z+s*1.04,.42])
+    }
     for(let i=-2;i<=2;i++)arch(i*11,12,-200+18*s,4.65,.92,1.55);
-    for(const dz of [-6,6])post(s*27.5,4.25,-200+dz,1.15,14,pale);
+    for(const dz of [-6,6])post(s*27.5,4.25,-200+dz,1.15,14,blue);
     for(const dz of [-12,0,12])arch(s*27.5,12,-200+dz,5.1,.93,1.55,Math.PI/2);
     slab(s*25,10.8,-201,.6,13.1,30,blue);
   }
@@ -147,7 +174,37 @@ export function build(T){
     pavilion(x,z,38*k,39*k,31*k,2);
     for(const s of [-1,1])turret(x+s*25*k,z,k)
   }
-  batch('horizon',0,.93);
-  const root=finish();root.position.y=-48;return root
+  batch('horizon',0,.75);
+  for(const z of [-88,-304])for(const x of [-12,12])
+    lamps.push([x,21.57,z,.8]);
+  for(const [x,y,z,r] of lamps)put(new T.SphereGeometry(r,12,8),white,x,y,z);
+  batch('pearls',0,.28);
+  const root=finish();root.position.y=-48;
+  const pearls=root.getObjectByName('pearls');
+  pearls.material.emissive.setHex(0xffdd8c);
+  pearls.material.emissiveIntensity=2.3;
+  pearls.castShadow=false;
+  // 同批相机朝向光晕，不需全屏泛光或逐灯阴影。
+  const P=[],offset=[];
+  for(const [x,y,z,r] of lamps){
+    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
+      P.push(x,y,z);offset.push(u,v,4.2*r)
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(P,3));
+  g.setAttribute('offset',new T.Float32BufferAttribute(offset,3));
+  const glow=new T.Mesh(g,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`attribute vec3 offset;varying vec2 uvGlow;varying float fade;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.);
+        uvGlow=offset.xy;p.xy+=uvGlow*offset.z;
+        fade=exp(-.00001849*p.z*p.z);gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying vec2 uvGlow;varying float fade;
+      void main(){float r=length(uvGlow);
+        gl_FragColor=vec4(1.,.78,.34,fade*.72*pow(max(0.,1.-r),3.));}`
+  }));
+  glow.name='glow';root.add(glow);
+  return root
 }
 
