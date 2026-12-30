@@ -26,9 +26,59 @@ def jewel_z(x, y, z, w, h=None, c=None):  # 朝 +z 的宝石；不指定就是�
     p = [(x, y + h, z), (x + w, y, z), (x, y - h, z), (x - w, y, z)]
     for i in range(4): sheet([p[i], p[(i + 1) % 4], (x, y, z + w * .5)][::-1], c or (RUBY, CRYSTAL, LAPIS, SHELL)[int(abs(x) * 7) % 4])
 
-def dome(x, y, z, r, h, c, n=12, k=0):
-    prof = [(0, .93), (.1, 1.0), (.24, 1.05), (.42, 1.0), (.58, .87), (.72, .68), (.85, .44), (.94, .22), (1, .08)] if k == 0 else [(0, .93), (.2, 1.04), (.5, .95), (.8, .52), (1, .08)]
+# ---------- 印度佛教建筑的几样零件（设计，和兜率天 tushita-forms.js 同一套）：马蹄形圆拱（支提窗）、斗托、覆钵、相轮宝珠 ----------
+def horseshoe(hw, hh, n=5, tuck=.55):  # 从左脚上去、过圆顶、到右脚；圆弧往脚下收回来一点
+    c = hh - hw; b = min(tuck, asin(min(1, max(0, c / hw * .9))))
+    if n < 5: ts = [-b + (pi / 2 + b) * i / (n - .5) for i in range(n)]  # 段数少的顶上留一段平的，不然看起来是尖拱
+    else: ts = [-b + (pi / 2 + b) * i / n for i in range(n)]
+    L = [(-hw * cos(b), 0)] + [(-hw * cos(t), c + hw * sin(t)) for t in ts]
+    return L + ([(0, hh)] if n > 4 else []) + [(-x, y) for x, y in L[::-1]]
+
+def swell(ps, d, top=None):  # 往外一圈；顶上多一点，出一个小尖
+    out = []
+    for i, (x, y) in enumerate(ps):
+        if i in (0, len(ps) - 1): out.append((x + (d if x > 0 else -d), y)); continue
+        (ax, ay), (bx, by) = ps[i - 1], ps[i + 1]; l = sqrt((bx - ax) ** 2 + (by - ay) ** 2) or 1
+        out.append((0, y + (top or d)) if x == 0 else (x - (by - ay) / l * d, y + (bx - ax) / l * d))
+    return out
+
+def bead(x, y, z, r, c, n=5): lathe(x, y, z, [(-r, r * .35), (0, r), (r * 1.1, r * .3)], c, n)
+
+def band(a, b, z, c, back=None):  # 两圈之间的一条，加上外圈的厚度
+    for i in range(len(a) - 1):
+        sheet([(*a[i], z), (*b[i], z), (*b[i + 1], z), (*a[i + 1], z)][::-1], c)
+        if back is not None: sheet([(*b[i], z), (*b[i], back), (*b[i + 1], back), (*b[i + 1], z)][::-1], c)
+
+def chaitya(x, y, z, hw, hh, c, trim=gold, rim=SHELL, n=5, proud=.12, fine=2):  # 支提窗：宝色的底、金边、素边、顶上宝珠
+    a = horseshoe(hw, hh, n)
+    with at(x, y, z):
+        fill([(u, v, .03) for u, v in a][::-1], c)
+        o = swell(a, hw * .16, hw * .18); band(a, o, proud, trim)
+        if fine:
+            band(o, swell(a, hw * .36, hw * .44), proud * .7, rim, 0 if fine > 1 else None)
+        if fine > 1:
+            sheet([(a[0][0], .0, .03), (a[-1][0], .0, .03), (a[-1][0], .0, proud), (a[0][0], .0, proud)], trim)
+            bead(0, hh + hw * .5, proud * .4, hw * .15, trim)
+
+def spray(x, y, z, l0, n=9):  # 半开的莲，扇开的浮雕，朝 +z
+    for j in range(n):
+        t = (j - n // 2) * 1.9 / (n - 1); l = l0 * (1 - .05 * abs(j - n // 2)); g = lambda u, v, e: (x + sin(t) * v + cos(t) * u, y + cos(t) * v - sin(t) * u, z + e)
+        for q in (-1, 1): sheet([g(0, l0 * .07, .02), g(q * l0 * .14, l * .6, .04), g(0, l, .10), g(0, l * .6, .2)][::-q], SHELL if j % 2 else gold)
+
+def corbel(x, y, z0, w, h, out, c, d, steps=3):  # 斗托：一级一级往外挑，托着檐
+    for i in range(steps):
+        k = (i + 1) / steps; box(x, y + h * (i + .5) / steps, z0 + out * k / 2, w * (.45 + .55 * k), h / steps, out * k, d if i % 2 else c)
+
+def dome(x, y, z, r, h, c, n=12, k=0):  # 覆钵：下面直、上面圆，不鼓肚、不收尖
+    prof = [(0, .97), (.18, 1.0), (.42, .97), (.64, .83), (.82, .6), (.94, .34), (1, .2)] if k == 0 else [(0, .97), (.35, .98), (.7, .74), (.92, .38), (1, .2)]
     lathe(x, y, z, [(h * t, r * q) for t, q in prof], c, n)
+
+def spire(x, y, z, r, h, c, n=8, rings=5, d=None):  # 平头（方台）、一层一层收小的相轮、宝珠
+    box(x, y + h * .06, z, r * 1.5, h * .12, r * 1.5, d or c); box(x, y + h * .145, z, r * 2, h * .05, r * 2, c)
+    rows, t = [(0, r * .3)], h * .6 / max(1, rings)
+    for i in range(rings): R = r * (1.0 - .72 * i / rings); rows += [(i * t + t * .15, R), (i * t + t * .5, R), (i * t + t * .72, R * .45)]
+    lathe(x, y + h * .17, z, rows if rings else [(0, r * .8), (h * .6, r * .2)], c, n)
+    lathe(x, y + h * .77, z, [(0, r * .12), (h * .07, r * .3), (h * .13, r * .26), (h * .23, .01)], CRYSTAL if rings > 3 else c, n)
 
 def petals(x, y, z, r0, r1, h, n, c, up=1, w=1.0, fine=False):  # 一圈仰莲（up=-1 覆莲）：每瓣四个面，尖端外翻
     for j in range(n):
@@ -56,15 +106,23 @@ def column(x, y, z, r, h, c, d, n=10, trim=gold):  # 宝柱：覆莲础、箍、
     lathe(x, y + h * .82, z, [(0, r * .86), (h * .03, r * 1.0), (h * .09, r * 1.55), (h * .12, r * 1.6), (h * .13, r * 1.8), (h * .18, r * 1.85)], d, n)
     petals(x, y + h * .83, z, r * .95, r * 1.7, h * .085, 8, trim, 1)
 
-def kiosk(x, y, z, r, h, c, d, n=8, posts=4, trim=gold):  # 楼阁台观：四柱圆顶小亭
-    cbox(x, y + h * .03, z, r * 2.1, h * .06, r * 2.1, c, .03)
-    for i in range(posts):
-        a = tau * (i + .5) / posts
-        pole(x + r * cos(a), y + h * .06, z + r * sin(a), r * .1, h * .4, c, 5)
-    box(x, y + h * .47, z, r * 2.2, h * .03, r * 2.2, c)
-    cbox(x, y + h * .5, z, r * 2.55, h * .045, r * 2.55, trim, .03)
-    dome(x, y + h * .52, z, r * .95, h * .33, d, n, 1)
-    lathe(x, y + h * .84, z, [(0, r * .16), (h * .05, r * .2), (h * .16, .005)], trim, 5)
+def kiosk(x, y, z, r, h, c, d, n=8, posts=4, trim=gold):  # 楼阁台观：方的小阁，四面支提窗，叠涩檐两重，覆钵、相轮
+    fine = n > 7
+    if n < 6:  # 远处的粗版
+        box(x, y + h * .2, z, r * 1.62, h * .4, r * 1.62, c); box(x, y + h * .44, z, r * 2.5, h * .09, r * 2.5, trim, .8); box(x, y + h * .52, z, r * 1.6, h * .08, r * 1.6, c)
+        for q in range(4):
+            with at(x, y, z, 1, q * pi / 2): fill([(u, h * .075 + v, r * .84) for u, v in horseshoe(r * .44, h * .27, 3)][::-1], d)
+        dome(x, y + h * .56, z, r * .72, h * .18, d, 6, 1); lathe(x, y + h * .72, z, [(0, r * .3), (h * .06, r * .3), (h * .064, r * .2), (h * .28, .01)], trim, 4); return
+    box(x, y + h * .03, z, r * 2.1, h * .06, r * 2.1, c); box(x, y + h * .22, z, r * 1.62, h * .32, r * 1.62, c)
+    for q in range(4):
+        with at(x, y, z, 1, q * pi / 2):
+            chaitya(0, h * .075, r * .81, r * .44, h * .27, d, trim, trim, 3, r * .07, 0)
+            if fine: pole(r * .9, h * .06, r * .9, r * .1, h * .31, trim, 5)
+    box(x, y + h * .395, z, r * 2.05, h * .035, r * 2.05, trim); box(x, y + h * .43, z, r * 2.5, h * .035, r * 2.5, c); box(x, y + h * .465, z, r * 2.5, h * .04, r * 2.5, trim, .72)
+    box(x, y + h * .52, z, r * 1.6, h * .09, r * 1.6, c)
+    if n > 9: box(x, y + h * .565, z, r * 1.8, h * .025, r * 1.8, trim)
+    dome(x, y + h * .57, z, r * .72, h * .17, d, n, 0 if n > 9 else 1)
+    spire(x, y + h * .735, z, r * .3, h * .28, trim, 6 if fine else 4, 4 if n > 9 else 2 if fine else 0)
 
 # ---------- 阶道两旁的构件：六米一段，沿 +z ----------
 LEN = 6
@@ -96,9 +154,9 @@ def gate(far=False):
             box(s * .06, 2.05, 3 + q * .52, .1, 4.1, 1.02, B)
             if not far:
                 for i in range(4): jewel(s * .11, .7 + i * .95, 3 + q * .52, .13, .2, s * .06, gold)
-    kiosk(0, 4.64, 3, .95, 3.7, A, B, 5 if far else 10)
+    kiosk(0, 4.64, 3, .95, 3.7, A, B, 5 if far else 8)
     if not far:
-        for z in (1.7, 4.3): kiosk(0, 4.64, z, .42, 1.9, A, B, 6)
+        for z in (1.7, 4.3): kiosk(0, 4.64, z, .42, 1.9, A, B, 5)
 
 def fan(r, hang, k):  # 一片扇叶：一瓣一瓣的褶，叶缘的裂口在画面里算
     rim = [-1 + 2 * j / k for j in range(k + 1)]
@@ -230,48 +288,72 @@ def palace(far):
             # 角上的楼：壁、壁柱、窗、门边的宝柱
             m, o = C + .05, D / 2 - .75   # 墙离座边七十五公分
             box(m, 5.6, m, 2 * o, 8.8, 2 * o, A)
-            for a in (0, -pi / 2):  # 朝外的两面
+            for a in (0, pi / 2):  # 朝外的两面
                 with at(m, 0, m, 1, a):
                     face = o
                     for x in (-o + .28, o - .28): (box if far else cbox)(x, 5.6, face + .06, .5, 8.8, .3, A)
                     for y, h, d_ in ((1.45, .5, .32), (5.5, .3, .26), (9.45, .3, .3)): box(0, y, face, 2 * o + .3, h, d_ * 2, gold if h < .4 else SHELL)
-                    for y, hh in ((2.2, 2.5), (6.1, 2.7)):  # 尖拱窗：深色的宝、金框、窗棂
-                        wd = 1.08
-                        arch = [(-wd, 0), (-wd, hh * .55), (-wd * .8, hh * .74), (-wd * .4, hh * .88), (0, hh), (wd * .4, hh * .88), (wd * .8, hh * .74), (wd, hh * .55), (wd, 0)]
-                        fill([(x, y + yy, face + .03) for x, yy in arch][::-1], B)
+                    for y, hh in ((2.0, 2.85), (5.95, 3.0)):  # 上下两层支提窗；窗脚一道石栏
+                        chaitya(0, y, face + .05, 1.12, hh, B, n=3 if far else 5, proud=.2, fine=0 if far else 2)
                         if not far:
-                            for (x0, y0), (x1, y1) in zip(arch, arch[1:]): rod((x0, y + y0, face + .06), (x1, y + y1, face + .06), .09, gold, n=4)
-                            box(0, y - .02, face + .1, 2.5, .16, .36, gold)
-                            for k in (-.5, 0, .5): rod((k * 1.05, y, face + .06), (k * 1.05, y + hh * (.95 if k == 0 else .85), face + .06), .04, gold, n=3)
-                            for yy in (.7, 1.4): rod((-wd, y + yy, face + .06), (wd, y + yy, face + .06), .04, gold, n=3)
+                            for k in (-.5, 0, .5): box(k * 1.05, y + .4, face + .13, .13, .8, .1, gold)
+                            for yy in (.3, .72): box(0, y + yy, face + .15, 1.95, .13, .1, SHELL)
+                            box(0, y - .06, face + .16, 2.7, .14, .36, gold)
                     if not far:
                         for k in range(8): jewel_z(-1.55 + k * .443, 5.5, face + .27, .12, .1)
+            for a in () if far else (pi, -pi / 2):  # 朝殿里的两面：一座高龛，龛里一枝莲
+                with at(m, 0, m, 1, a):
+                    chaitya(0, 2.3, o + .05, 1.25, 5.6, B, n=3 if far else 5, proud=.16, fine=0 if far else 1); box(0, 1.45, o, 2 * o, .5, .3, SHELL); box(0, 9.45, o, 2 * o, .3, .3, gold)
+                    if not far:
+                        spray(0, 3.75, o + .1, 1.75, 7); lathe(0, 2.35, o + .22, [(0, .2), (.2, .2), (.55, .42), (.95, .34), (1.2, .14), (1.45, .24)], gold, 7)
             for x, z in ((W + .05, H - 1.0), (H - 1.0, W + .05)): pole(x, FLOOR, z, .5, 8.9, SHELL, 5) if far else column(x, FLOOR, z, .42, 8.9, SHELL, B, n8)
             pole(W + .15, FLOOR, W + .15, .5, 8.9, A, 4) if far else column(W + .15, FLOOR, W + .15, .5, 8.9, A, B, n8)
-            # 门楣：火焰形的拱，挂铃
-            arch = [(W, 6.6), (W * .93, 7.5), (W * .74, 8.3), (W * .46, 8.85), (W * .18, 9.2), (0, 9.75)]
+            # 门楣：一道大圆拱，金边、素边，挂铃
+            m_ = 4 if far else 7; arch = [(W * cos(pi / 2 * i / m_), 6.5 + 3.2 * sin(pi / 2 * i / m_)) for i in range(m_ + 1)]; arch[-1] = (0, 9.7)
             for s in (-1, 1):
-                for (a, b), (c, d) in zip(arch, arch[1:]):
+                for i, ((a, b), (c, d)) in enumerate(zip(arch, arch[1:])):
                     for z, t in ((H - .72, 1), (H - 1.15, -1)): sheet([(s * a, b, z), (s * c, d, z), (s * c, 10.1, z), (s * a, 10.1, z)][::-s * t], B)
-                    sheet([(s * a, b, H - .72), (s * a, b, H - 1.15), (s * c, d, H - 1.15), (s * c, d, H - .72)][::s], gold)
-                    if not far: rod((s * a, b, H - .68), (s * c, d, H - .68), .13, gold, n=6)
+                    sheet([(s * a, b, H - .60), (s * a, b, H - 1.15), (s * c, d, H - 1.15), (s * c, d, H - .60)][::s], gold)
+                    o = lambda x, y, e: (s * x * (1 + e / W), y + e * (y - 6.5) / 3.2 * .62, H - .58)
+                    sheet([(s * a, b, H - .58), (s * c, d, H - .58), o(c, d, .34), o(a, b, .34)][::-s], gold)
+                    if not far: sheet([o(a, b, .34), o(c, d, .34), o(c, d, .62), o(a, b, .62)][::-s], SHELL)
                 if not far:
                     for k in range(5):
                         x = W * (.12 + .19 * k); y = float(np.interp(x, [p[0] for p in arch][::-1], [p[1] for p in arch][::-1]))
-                        jewel_z(s * x, y + .55, H - .7, .17); lathe(s * x, y - .42, H - .8, [(0, .13), (.07, .11), (.22, .06), (.42, .012)], gold, 6)
-            # 屋檐两重、女墙莲苞
-            box(0, 10.3, H - 1.1, 2 * H - 1.2, .5, 1.4, A)
-            box(0, 10.62, H - .75, 2 * H + .3, .16, 1.9, gold); box(0, 10.86, H - .85, 2 * H, .34, 1.7, A, .985)
-            box(0, 11.35, H - 1.2, 2 * H - 1.7, .7, .3, B)
+                        lathe(s * x, y - .42, H - .8, [(0, .13), (.07, .11), (.22, .06), (.42, .012)], gold, 6)
+            # 檐下一排斗托，叠涩檐三级，檐上一排圆莲瓣；正中一面大支提窗
             if not far:
-                for k in range(26): lathe(-10.4 + k * .832, 10.24, H + .06, [(0, .1), (.18, .06), (.32, .012)], gold, 4)
-                for k in range(15): bud(-9.1 + k * 1.3, 11.7, H - 1.2, .17, gold, 6)
-                for k in range(14): jewel_z(-8.45 + k * 1.3, 11.35, H - 1.05, .2, .2, A)
-                for k in range(25):  # 檐口一排覆莲瓣
-                    x = -9.6 + k * .8
-                    for s in (-1, 1): sheet([(x, 10.96, H + .02), (x + s * .38, 10.96, H), (x + s * .3, 10.72, H + .12), (x, 10.6, H + .2)][::s], SHELL)
-            kiosk(H - 2.6, 11.0, H - 2.6, 1.75, 6.6, A, B, 6 if far else 12, 4 if far else 6)
-            if not far: kiosk(0, 11.0, H - 2.3, 1.0, 4.2, A, B, 10)
+                for k in range(-6, 7):
+                    if abs(k) > 2: corbel(k * 1.56, 9.62, H - .75, .8, .62, .72, gold, SHELL, 2)
+            box(0, 10.3, H - 1.1, 2 * H - 1.2, .3, 1.4, SHELL); box(0, 10.53, H - .85, 2 * H - .5, .18, 1.6, gold)
+            box(0, 10.75, H - .8, 2 * H, .28, 1.7, A); box(0, 10.96, H - .75, 2 * H + .4, .16, 1.9, gold)
+            if not far:
+                for k in range(20): lathe(-10.3 + k * 1.084, 10.62, H + .12, [(0, .1), (.14, .06), (.26, .012)], gold, 4)
+                for k in range(15):  # 莲瓣
+                    x = -9.1 + k * 1.3
+                    if abs(x) > 2.9:
+                        for s in (-1, 1): sheet([(x, 11.0, H - .35), (x + s * .5, 11.0, H - .5), (x + s * .56, 11.38, H - .5), (x + s * .34, 11.72, H - .42), (x, 11.86, H - .3)][::s], SHELL)
+                        jewel_z(x, 11.3, H - .36, .13, .15, B)
+            chaitya(0, 11.0, H - .9, 2.1, 3.7, B, n=4 if far else 7, proud=.4, fine=0 if far else 2)
+            gable = swell(horseshoe(2.1, 3.7, 3 if far else 5), .55, .7)  # 山花后面的筒拱，接到里面那一层
+            for (u, v), (u1, v1) in zip(gable, gable[1:]): sheet([(u, 11 + v, H - .9), (u1, 11 + v1, H - .9), (u1, 11 + v1, 6.0), (u, 11 + v, 6.0)], A)
+            if not far:
+                spray(0, 11.75, H - .82, 1.5)
+                box(0, 11.45, H - .7, 1.5, .5, .3, gold)
+            kiosk(H - 2.2, 11.0, H - 2.2, 1.62, 6.4, A, B, 5 if far else 12)
+            # 顶上两重方台：支提窗、壁柱、叠涩檐
+            for y, hf, h, nn, w_ in ((11.1, 6.2, 2.5, 5, .72), (14.25, 4.9, 1.75, 4, .55)):
+                step = 2 * hf / nn
+                for i in range(nn):
+                    x = -hf + step * (i + .5)
+                    if y < 12 and i == 2 or far and y > 12: continue  # 大山花挡着
+                    chaitya(x, y + .25, hf, w_, h * .78, B, n=3 if far else 4, proud=.12, fine=0 if far else 1)
+                if not far:
+                    for i in range(nn + 1): box(-hf + step * i, y + h / 2, hf, .3, h, .3, gold)
+                    for i in range(nn + 1): corbel(-hf + step * i, y + h - .42, hf, .7, .42, .4, gold, SHELL, 1)
+    for y, hf, h in ((11.1, 6.2, 2.5), (14.25, 4.9, 1.75)):
+        box(0, y + h / 2, 0, 2 * hf, h, 2 * hf, A); box(0, y + .1, 0, 2 * hf + .5, .2, 2 * hf + .5, gold)
+        box(0, y + h + .1, 0, 2 * hf + 1.2, .22, 2 * hf + 1.2, gold); box(0, y + h + .32, 0, 2 * hf + 1.7, .24, 2 * hf + 1.7, SHELL); box(0, y + h + .54, 0, 2 * hf + 1.7, .22, 2 * hf + 1.7, gold, .86)
     # 殿里：地、藻井、莲座
     sheet([(-W, FLOOR, -W), (-W, FLOOR, W), (W, FLOOR, W), (W, FLOOR, -W)], HALL)
     lathe(0, FLOOR, 0, [(0, P['dais'] - .05), (.12, P['dais'] - .05), (.14, P['dais'] - .3)], gold, n24)
@@ -283,23 +365,17 @@ def palace(far):
         lathe(0, 9.0, 0, [(0, .02), (.3, .5), (.6, .62), (.9, .8), (1.05, .8)], gold, 16)
     sheet([(-W, 10.06, -W), (W, 10.06, -W), (W, 10.06, W), (-W, 10.06, W)], HALL)
     box(0, 11.0, 0, 2 * H - 3, .3, 2 * H - 3, SHELL)
-    # 鼓座和大圆顶
-    lathe(0, 11.1, 0, [(0, 6.9), (.4, 6.9), (.5, 6.4), (2.9, 6.3), (3.0, 6.75), (3.3, 6.8), (3.4, 6.5)], A, n24)
+    # 覆莲座、覆钵、平头、相轮、宝珠
+    lathe(0, 16.5, 0, [(0, 4.7), (.35, 4.7), (.45, 4.35), (1.25, 4.05), (1.35, 4.35), (1.6, 4.35), (1.7, 4.0)], SHELL, n24)
+    if not far: petals(0, 17.75, 0, 4.0, 4.75, .85, 24, SHELL, -1)
+    dome(0, 18.1, 0, 4.05, 3.9, B, n24)
+    for y, r in ((18.9, 4.12), (20.35, 3.55))[:1 if far else 2]: lathe(0, y, 0, [(0, r - .1), (.06, r), (.26, r - (.02 if y < 19 else .13)), (.32, r - .2)], gold, n24)
     if not far:
-        for j in range(16):
-            with at(0, 11.7, 0, 1, tau * j / 16):
-                fill([(-.72, 0, 6.42), (-.72, 1.1, 6.40), (-.4, 1.6, 6.39), (0, 1.95, 6.38), (.4, 1.6, 6.39), (.72, 1.1, 6.40), (.72, 0, 6.42)][::-1], B)
-                for s in (-1, 1): rod((s * .8, 0, 6.42), (s * .8, 1.15, 6.4), .1, gold, n=4); rod((s * .8, 1.15, 6.4), (0, 2.1, 6.38), .1, gold, n=4)
-        petals(0, 14.3, 0, 6.2, 6.95, .85, 24, gold, 1)
-    dome(0, 14.4, 0, 6.35, 7.6, B, n24)
-    prof = [(7.6 * t, 6.35 * k + .07) for t, k in [(0, .93), (.1, 1.0), (.24, 1.05), (.42, 1.0), (.58, .87), (.72, .68), (.85, .44), (.94, .22)]]
-    ribs = 8 if far else 16
-    for j in range(ribs):
-        with at(0, 14.4, 0, 1, tau * j / ribs):
-            for (y0, r0), (y1, r1) in zip(prof, prof[1:]):
-                a, b = (.14, .14) if far else (.12 * r0 / 6 + .04, .12 * r1 / 6 + .04); sheet([(-a, y0, r0), (a, y0, r0), (b, y1, r1), (-b, y1, r1)][::-1], gold)
-    lathe(0, 21.8, 0, [(0, .9), (.25, 1.5), (.55, .8), (.9, 1.15), (1.25, .55), (1.6, .8), (2.0, .3), (4.6, .02)], gold, 6 if far else 16)
-    if not far: petals(0, 21.7, 0, .7, 1.7, .5, 14, SHELL, 1)
+        for j in range(12):  # 覆钵上挂的花鬘
+            with at(0, 0, 0, 1, tau * j / 12):
+                lathe(0, 19.35, 4.0, [(0, .02), (.2, .22), (.42, .02)], gold, 5)
+                for q in (-1, 1): rod((0, 19.5, 4.08), (q * .55, 20.2, 3.72), .06, gold, n=3)
+    spire(0, 21.85, 0, 1.25, 4.55, gold, 6 if far else 14, 3 if far else 7, SHELL)
 
 # ---------- 山顶宫城（远景）：城门、城墙、七重层台、殊胜殿 ----------
 def tier(y, half, h, c, trim, n):  # 一层台：墙、拱窗、檐
@@ -308,8 +384,8 @@ def tier(y, half, h, c, trim, n):  # 一层台：墙、拱窗、檐
     for q in range(4):
         with at(angle=q * pi / 2):
             for i in range(n):
-                x = half * 1.86 * ((i + .5) / n - .5); w = half * .5 / n; z0, z1 = half * 1.004, half * .985
-                fill([(x + w, y + h * .14, z0), (x + w, y + h * .58, z1), (x, y + h * .85, z1), (x - w, y + h * .58, z1), (x - w, y + h * .14, z0)], LAPIS if i % 2 else CRYSTAL)
+                x = half * 1.86 * ((i + .5) / n - .5); w = half * .5 / n; z0, z1 = half * 1.008, half * .99
+                ps = horseshoe(min(w, h * .36), h * .7, 3 if y < 25 else 2); fill([(x + u, y + h * .14 + v, z0 + (z1 - z0) * v / h) for u, v in ps][::-1], LAPIS if i % 2 else CRYSTAL)
                 pole(x + half * .93 / n, y + h * .1, half * 1.01, half * .028, h * .85, trim, 3)
 
 def tower(x, y, z, r, h, c, d, n=10):  # 一层层收上去的塔身，每层一道檐
@@ -318,8 +394,9 @@ def tower(x, y, z, r, h, c, d, n=10):  # 一层层收上去的塔身，每层一
         lathe(x, y + h * y0, z, [(0, r * k * 1.04), (h * t * .86, r * k * .92)], c, n)
         lathe(x, y + h * (y0 + t * .86), z, [(0, r * k * .95), (h * t * .06, r * k * 1.25), (h * t * .14, r * k * .85)], d, n)
         y0 += t; k *= .77
-    dome(x, y + h * y0, z, r * k * 1.1, h * .09, GOLD, n, 1)
-    lathe(x, y + h * (y0 + .085), z, [(0, r * .1), (h * .02, r * .17), (h * .13, .01)], GOLD, 5)
+    dome(x, y + h * y0, z, r * k * 1.1, h * .07, GOLD, n, 1)
+    if n > 9: spire(x, y + h * (y0 + .068), z, r * k * .42, h * .14, GOLD, 6, 4)
+    else: lathe(x, y + h * (y0 + .066), z, [(0, r * k * .5), (h * .02, r * k * .5), (h * .024, r * k * .36), (h * .14, .02)], GOLD, 4)
 
 GW, GH, WH = 6.35, 25.4, 30.2  # 门高 : 门广 = 2 : 1；城墙高 : 门高 = 100 : 60，压缩后
 def city():
@@ -330,25 +407,25 @@ def city():
             for y, h, c in ((.8, 1.6, SHELL), (2.0, .5, AGATE), (10.2, .7, SHELL), (19.6, .7, SHELL), (WH - .6, 1.2, SHELL), (WH - 1.6, .5, AGATE)): box(x, y, 0, 12.7, h, 13.7, c)
             for y, hh in ((3.4, 6), (11.6, 7), (20.8, 7)):
                 for k in (-3, 0, 3):
-                    X = x + k; w = 1.05; z = 6.62 - y * .006
-                    arch = [(-w, 0), (-w, hh * .6), (-w * .62, hh * .8), (0, hh), (w * .62, hh * .8), (w, hh * .6), (w, 0)]
+                    X = x + k; w = 1.1; z = 6.72 - y * .006
+                    arch = horseshoe(w, hh, 4)
                     fill([(X + a, y + b, z) for a, b in arch][::-1], LAPIS if k else CRYSTAL)
-                    for (a, b), (c, d) in zip(arch, arch[1:]): rod((X + a, y + b, z + .05), (X + c, y + d, z + .05), .15, SHELL, n=5)
+                    with at(X, y, z): band(swell(arch, -.12), swell(arch, .2, .32), .14, SHELL, 0)
                     box(X, y - .1, z + .1, 2.7, .3, .7, SHELL)
             for k in (-4.6, -1.5, 1.5, 4.6): lathe(x + k, 2.2, 6.75, [(0, .75), (.7, .75), (.9, .42), (25.4, .34), (25.8, .7), (26.6, .75)], SHELL, 8)
             for k in range(11): jewel_z(x + (k - 5) * 1.05, 10.2, 6.9, .34); jewel_z(x + (k - 5) * 1.05, 19.6, 6.9, .34)
             tower(x, WH, 0, 5.2, 24, SHELL, GOLD, 16)
-            for a in (-1, 1): kiosk(x + a * 4.6, WH + .1, 4.6, 1.5, 6.5, SHELL, GOLD, 10)
-            pts = [(GW, 0), (GW, GH * .62), (GW * .86, GH * .76), (GW * .5, GH * .88), (0, GH)]  # 火焰形的门洞
+            for a in (-1, 1): kiosk(x + a * 4.6, WH + .1, 4.6, 1.5, 6.5, SHELL, GOLD, 8)
+            pts = [(GW, 0)] + [(GW * cos(pi / 2 * i / 7), GH - GW + GW * sin(pi / 2 * i / 7)) for i in range(7)] + [(0, GH)]  # 圆拱的门洞
             for (a, b), (c, d) in zip(pts, pts[1:]):
                 if b != 0:
                     for z in (6.2, -6.2): sheet([(s * a, b, z), (s * c, d, z), (s * c, WH, z), (s * a, WH, z)][::-s if z > 0 else s], GOLD)
                 sheet([(s * a, b, 6.2), (s * a, b, -6.2), (s * c, d, -6.2), (s * c, d, 6.2)][::s], LAPIS)
-                rod((s * a, b, 6.45), (s * c, d, 6.45), .62, SHELL, n=8); rod((s * (a + .9), b + (0 if b == 0 else .7), 6.35), (s * (c + .9), d + .9, 6.35), .34, RUBY, n=6)
-                for t in (.1, .3, .5, .7, .9): jewel_z(s * (a + (c - a) * t + (1.9 if b < GH * .7 else .5)), b + (d - b) * t + (0 if b < 1 else 1.7), 6.5, .42)
+                rod((s * a, b, 6.45), (s * c, d, 6.45), .62, SHELL, n=6); e = lambda u, v, k: (s * u * (1 + k / GW), v + k * max(0, v - GH + GW) / GW, 6.35); rod(e(a, b, .95), e(c, d, .95), .34, RUBY, n=5)
+                for t in ((.1, .3, .5, .7, .9) if b == 0 else (.5,)): u, v, _ = e(a + (c - a) * t, b + (d - b) * t, 1.9); jewel_z(u, v, 6.6, .42)
             cbox(s * GW * 1.02, 1.4, 6.6, 1.9, 2.8, 1.9, SHELL, .12)
         box(0, WH + .7, 0, 2 * GW + 1.4, 1.4, 11, SHELL); box(0, WH + 1.6, 0, 2 * GW + 3, .4, 12.4, AGATE)
-        for k in range(3): kiosk((k - 1) * 4.6, WH + 1.8, 3.2, 1.7, 7.5, SHELL, GOLD, 12)
+        for k in range(3): kiosk((k - 1) * 4.6, WH + 1.8, 3.2, 1.7, 7.5, SHELL, GOLD, 8)
         tower(0, WH + 1.8, -1.5, 5.4, 31, GOLD, AGATE, 18)
     with model('city', 'wall', unit=.005, reach=8):  # 二十四米一段的城墙
         box(0, WH / 2 - 2, 0, 24, WH - 4, 5, GOLD, .98)
@@ -358,9 +435,9 @@ def city():
             for s in (-1, 1):
                 with at(0, 0, 0, 1, 0 if s > 0 else pi):
                     for y, hh, c in ((3.6, 8, CRYSTAL), (14.8, 8.6, LAPIS)):
-                        w = 1.15; arch = [(-w, 0), (-w, hh * .62), (-w * .62, hh * .8), (0, hh), (w * .62, hh * .8), (w, hh * .62), (w, 0)]
-                        fill([(x + a, y + b, 2.53) for a, b in arch][::-1], c)
-                        for (a, b), (e, d) in zip(arch, arch[1:]): sheet([(x + a, y + b, 2.62), (x + e, y + d, 2.62), (x + e * 1.2, y + d + .3, 2.55), (x + a * 1.2, y + b + (.3 if b else 0), 2.55)][::-1], SHELL)
+                        w = 1.3; arch = horseshoe(w, hh, 3)
+                        fill([(x + a, y + b, 2.62) for a, b in arch][::-1], c)
+                        for (a, b), (e, d) in zip(arch, arch[1:]): sheet([(x + a, y + b, 2.78), (x + e, y + d, 2.78), (x + e * 1.22, y + d + (.3 if d else 0), 2.62), (x + a * 1.22, y + b + (.3 if b else 0), 2.62)][::-1], SHELL)
                     pole(x + 2, 2.2, 2.6, .34, WH - 7, SHELL, 6)
             for k in (0, 1): bud(x + k * 2, WH - 2.9, 1.6, .62, GOLD, 6)
         tower(-12, 0, 0, 3.7, WH + 14, SHELL, GOLD, 12)
@@ -376,8 +453,8 @@ def city():
                     tower(r * cos(b), y + h, r * sin(b), 2.5 + .22 * (6 - i), 15 + (6 - i) * 1.3, SHELL if i % 2 else GOLD, AGATE if i % 2 else GOLD, 6)
                 for q in range(4):
                     with at(angle=q * pi / 2):
-                        for k in ((0,) if i > 3 else (-.5, 0, .5)): dome(k * half, y + h * 1.1 + 2.6, half - 2.4, 1.9, 2.8, GOLD, 7, 1); box(k * half, y + h * 1.1 + 1.3, half - 2.4, 2.8, 2.6, 2.8, SHELL); lathe(k * half, y + h * 1.1 + 5.2, half - 2.4, [(0, .3), (1.6, .02)], GOLD, 4)
+                        for k in ((0,) if i > 3 else (-.5, 0, .5)): dome(k * half, y + h * 1.1 + 2.6, half - 2.4, 1.9, 1.7, GOLD, 7, 1); box(k * half, y + h * 1.1 + 1.3, half - 2.4, 2.8, 2.6, 2.8, SHELL); lathe(k * half, y + h * 1.1 + 4.2, half - 2.4, [(0, .75), (.35, .75), (.4, .5), (2.0, .03)], GOLD, 4)
             y += h; half -= 4.8
         lathe(0, y, 0, [(0, 6.6), (.9, 5.9), (5, 5.7), (5.6, 6.8), (6.2, 6.8)], SHELL, 24)
-        dome(0, y + 6.2, 0, 6.5, 9, GOLD, 24)
-        lathe(0, y + 15, 0, [(0, .9), (.6, 1.8), (1.3, .9), (2.1, 1.4), (3, .7), (3.9, 1), (5, .4), (11, .02)], GOLD, 12)
+        dome(0, y + 6.2, 0, 6.5, 6.6, GOLD, 24)
+        spire(0, y + 12.6, 0, 2.2, 13, GOLD, 12, 7, SHELL)

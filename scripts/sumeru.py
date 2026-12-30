@@ -10,7 +10,7 @@
 """
 import bpy, bmesh, gzip, json, struct, subprocess, sys, tempfile
 import numpy as np
-from math import sin, cos, pi, tau, sqrt
+from math import sin, cos, asin, pi, tau, sqrt
 from pathlib import Path
 from contextlib import contextmanager
 from mathutils import Vector

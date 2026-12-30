@@ -1,9 +1,9 @@
 {
-  "protocol": 50,
-  "why": "PROTOCOL 50",
+  "protocol": 53,
+  "why": "PROTOCOL 53",
   "files": {
-    "shared/rules.js": "495046ffbdfa8d259a710fead06c98f6bbf1bfbb58436e257cdd0041103d7c72",
-    "shared/room.js": "c1ef03afe8aec899b2335f5670a3d04b55ae245d5ee01a458a071805917eefab",
+    "shared/rules.js": "a0320a8df80f9f57b1f17dfd66fc8392a5ecc94475c98755f269e5a80d2ff2b6",
+    "shared/room.js": "d901866ad867b6f534528fcca992674c6b64b32172b99fef97105b850bef97bd",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
@@ -13,12 +13,14 @@
     "shared/garden.js": "7a611c658521f21eab6077b1985ff458d5ceb10137ac5ce82fb8ee0f22ea39ce",
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
-    "shared/bamboo.js": "9ccb7bbb0495bceb5fd155a7a5a8a755f9851d65f5788043ee92fcc31da03ded",
+    "shared/bamboo.js": "944310b35c329ea4ceb455b307fe8c238baa4b4d97104b9cc3a46c5e25527e0d",
     "shared/land.js": "10706bdd7b17da5c0f18207ddc3db0584d6da6c098a369d61788948374e8074d",
     "shared/sumeru.js": "3b518be9d71503ff5a4fa022c095e8a62fcb1b3866636275bbf82e473ee5a316",
     "shared/trayastrimsa.js": "2d804ddbb3abcd03acbff6e2f125193629670027d94b2a0ac2d607071b84ad55",
-    "shared/yama.js": "d75e020786ad68d6fd20059bb4c182c38959bd1d043237139cc6220a741cd238",
+    "shared/yama.js": "b63cda635877f7dc1b90eb2c7151f8f36f442baa189270508c5c8ccd089119a4",
     "shared/naga.js": "1bb96ab5a5d928aa245ec03b153430463beac1a4e8d64050cc28d48d0f09d87f",
-    "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168"
+    "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168",
+    "shared/tushita.js": "99c6f96cb0dc3be94cde65edcc5d004fcff528716504c9dea8dfa8f180de4ab1",
+    "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7"
   }
 }

@@ -74,7 +74,7 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
   put('banner', { near: K('banner'), far: K('bannerFar'), radius: lowPower ? 14 : 34, cast: K('bannerFar') });
 
   const at = mountain.get('trees'), spot = at.getAttribute('position'), size = at.getAttribute('color');
-  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => !lowPower || o.i % 2), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
+  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => !lowPower || o.i % 3 === 1), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
   // 海面四种莲花：优钵罗青、钵头摩红、俱物头（黄）、分陀利白
   const lotus = [], tones = [[LAPIS, GOLD], [RUBY, GOLD], [GOLD, GOLD], [SHELL, GOLD]];
   for (let i = 0; i < (lowPower ? 70 : 220); i++) {
@@ -148,7 +148,6 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
 
   const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0);
   scene.onBeforeRender = (r, s, camera) => {
-    if (camera.isPerspectiveCamera && camera.far < 3000) { camera.near = .15; camera.far = 4200; camera.updateProjectionMatrix(); } // 山和海比别处大十几倍；realm.js 原来看到 330 米
     field.update(camera, eye);
   };
   function update(tms, focus) {
@@ -169,5 +168,5 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
     for (const list of Object.values(parts)) for (const g of list.values()) g.dispose();
     for (const o of new Set(trash)) o.dispose();
   }
-  return { update, dispose, spots: SPOTS, npcs: npcs.group };
+  return { update, dispose, far: 4200, spots: SPOTS, npcs: npcs.group };
 }

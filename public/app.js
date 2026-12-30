@@ -7,6 +7,8 @@ import { elevation as trayaHeight } from './shared/trayastrimsa.js';
 import { elevation as yamaHeight } from './shared/yama.js';
 import { elevation as nagaHeight } from './shared/naga.js';
 import { elevation as jetaHeight } from './shared/jeta.js';
+import { elevation as tushitaHeight } from './shared/tushita.js';
+import { elevation as peakHeight } from './shared/gijjhakuta.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -31,7 +33,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
+import { posAt, flownAt, flyDown, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -218,8 +220,10 @@ const REALMS = {
   trayastrimsa: { elevation: (x) => trayaHeight(x), load: () => import('./scene3d/trayastrimsa-scene.js'),
     models: ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'].map((n) => 'sutra-' + n) },
   yama: { elevation: (x, z) => yamaHeight(x, z), load: () => import('./scene3d/yama-scene.js'), models: [] },
+  tushita: { elevation: (x, z) => tushitaHeight(x, z), load: () => import('./scene3d/tushita-scene.js'), models: [] },
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
   jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
+  gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -230,7 +234,8 @@ const NEXT = {
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -40 }, // 出了善见城北门
-  bamboo: { map: 'jeta', near: (p) => Math.hypot(p.x - WORLD.objects.toJeta.x, p.z - WORLD.objects.toJeta.z) < 24 },
+  bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
+  yama: { map: 'tushita', near: (p) => p.z < -40 }, // 到了最高的那片云
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
 let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
@@ -561,7 +566,7 @@ addEventListener('keydown', (e) => {
 // 点人物 = 选中（脚下光环、名字、「鞠躬」按钮）；点地面或 Esc 取消。键盘：Tab / Shift+Tab 按远近依次选人，Enter 鞠躬。
 // 寺里的僧人（temple-front#146）不是访客，不在 S.people 里：要选他、向他鞠躬时，照行程表和服务器时间现算他此刻在哪里、会不会回礼（free）。不是僧人的 id 是 null
 const monkAt = (id) => { const m = monksAt(WORLD, Date.now() + S.offset)[monkIndex(id)]; return m ? { id, monk: true, free: m.free, x: m.x, z: m.z, dx: m.x, dz: m.z, mt: 0 } : null; };
-const here = (p) => posAt((p.monk && monkAt(p.id)) || p, Date.now());
+const here = (p) => flownAt((p.monk && monkAt(p.id)) || p, Date.now());
 const distTo = (p) => { const me = S.people.get(S.me); if (!me) return Infinity; const a = here(me), b = here(p); return Math.hypot(a.x - b.x, a.z - b.z); };
 const nameOf = (p) => (p.monk ? t('monk_name') : personName(LANG, p.n)); // 僧人的名牌：「寺里的僧人 · 不是访客」，选中了才看得到（头上没有牌子）
 // 名牌（#579）：服务器给了 tg 才在名字旁加灰色小字「测试」「维护」；普通访客完全照旧
@@ -680,9 +685,9 @@ function steer(force) {
   if (!Fly.on && inAir(me)) return walker.stop(); // 选了用走的，人还在空中：先落地
   const from = here(me);
   const turned = !Steer.dir || Math.hypot(dir.x - Steer.dir.x, dir.z - Steer.dir.z) > steerTurn(); // 转了 steer.turnDeg（默认 10）度以上
-  const nearEnd = Math.hypot(me.dx - from.x, me.dz - from.z) < (Fly.on ? 32 : 1.5); // 飞的时候在开始下降以前就接上下一段
+  const nearEnd = Math.hypot(me.dx - from.x, me.dz - from.z) < (Fly.on ? flyDown() : 1.5); // 飞的时候在开始下降以前就接上下一段
   if (!force && !turned && !nearEnd && !Steer.stopping) return;
-  const to = Fly.on ? flySpot(from, dir, 70, { edges: true }) : farthest(from, dir);
+  const to = Fly.on ? flySpot(from, dir, 38 + flyDown(), { edges: true }) : farthest(from, dir);
   if (Fly.on && to && !turned && !Steer.stopping && Math.hypot(to.x - me.dx, to.z - me.dz) < 1) return; // 前面最远就是现在要去的地方
   if (!to || Math.hypot(to.x - from.x, to.z - from.z) < 0.3) { // 新的方向前面就是墙：停下，不要照原来的方向继续走（#70 评审）
     Steer.dir = dir; Steer.stopping = true; sendStop(now); return;
@@ -798,21 +803,22 @@ const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'
 const placeTitle=createPlaceTitle({lang:()=>LANG,name:mapName,busy:()=>Med.on}); // 到了一处，浮出地名（#717）
 let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
-// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=naga、?go=jeta：给维护者直接看那里的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
+// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=tushita、?go=naga、?go=jeta、?go=gijjhakuta：给维护者直接看那里的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
 let trip=isRealm(qp.get('go'))?qp.get('go'):null;
-const onEarth=(map)=>map==='jeta'; // 从竹林精舍走过去的，不上须弥山
+const onEarth=(map)=>map==='jeta'||map==='gijjhakuta'; // 从竹林精舍走过去的，不上须弥山
 function tripStep(){
   if(!trip)return;
   if(S.map===trip){trip=null;return;}
   const map=S.map, hop=(visit,to)=>{ send({t:'move',visit}); setTimeout(()=>{ if(trip&&S.map===map&&canAct())walker.to(to); },800); };
   if(map==='nalanda')goTap(onEarth(trip)?'toBamboo':'toMountain');
-  else if(map==='bamboo'){ if(onEarth(trip))walker.to(WORLD.objects.toJeta); else goTap('toNalanda'); }
-  else if(map==='jeta')walker.to(WORLD.objects.toBamboo);
+  else if(map==='bamboo'){ if(onEarth(trip))walker.to(WORLD.objects[trip==='jeta'?'toJeta':'toGijjhakuta']); else goTap('toNalanda'); }
+  else if(onEarth(map))walker.to(WORLD.objects.toBamboo);
   else if(map==='mountain'){ if(onEarth(trip))goTap('toNalanda'); else hop('shore',WORLD.objects.toSumeru); }
   else if(map==='sumeru'){ if(onEarth(trip))walker.to(WORLD.objects.toMountain); else if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
   else if(map==='naga')walker.to(WORLD.objects.toSumeru);
-  else if(map==='trayastrimsa'){ if(trip==='yama')hop('north',WORLD.objects.toYama); else walker.to(WORLD.objects.toSumeru); }
-  else if(map==='yama')walker.to(WORLD.objects.toTrayastrimsa);
+  else if(map==='trayastrimsa'){ if(trip==='yama'||trip==='tushita')hop('north',WORLD.objects.toYama); else walker.to(WORLD.objects.toSumeru); }
+  else if(map==='yama')walker.to(trip==='tushita'?WORLD.objects.toTushita:WORLD.objects.toTrayastrimsa);
+  else if(map==='tushita')walker.to(WORLD.objects.toYama);
 }
 let firstRealm=-1; // 载入经景的程序以后才查得到（loadMountain）
 const tour=$('#tour');
@@ -1158,8 +1164,8 @@ function ev(m) {
     case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
-      const c = posAt(p, Date.now()); // 从画面上此刻的位置出发
-      p.x = c.x; p.z = c.z; p.dx = m.x; p.dz = m.z; p.mt = Date.now(); p.fly = m.fly === true;
+      const c = flownAt(p, Date.now()); // 从画面上此刻的位置（和高度）出发
+      p.x = c.x; p.z = c.z; p.fh = c.h || 0; p.dx = m.x; p.dz = m.z; p.mt = Date.now(); p.fly = m.fly === true;
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了（三拜也是：服务器接受了中断才发这个 move，#246）
       p.riseAt = undefined;
       if (m.visit) {

@@ -80,7 +80,7 @@ test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后
   const tris = (g) => g.index.count / 3, fixed = tris(groundGeometry()) + tris(ringsGeometry()) + tris(city.get('gatehouse')) + tris(city.get('palace')) + clouds().length * 2 + 5000;
   assert.ok(fixed < 70000, `${fixed} 面是一直在的`);
   // 站在哪里、往哪边看：和 scripts/shots/figures.mjs 的镜头一样
-  const cam = new T.PerspectiveCamera(55, 1.8, .15, 4200), frustum = new T.Frustum(), m = new T.Matrix4(), worst = [];
+  const cam = new T.PerspectiveCamera(55, 1.8, .075, 4200), frustum = new T.Frustum(), m = new T.Matrix4(), worst = [];
   const low = rockChunks(mountain.get('rockFar'));
   for (const lowPower of [false, true]) {
     const group = new T.Group(), field = createField(group), one = new T.MeshBasicMaterial(); plant(field, { mountain, kit, city }, { jewel: one, lace: one, lowPower });
@@ -96,7 +96,7 @@ test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后
     worst.push(most, shade); field.dispose();
   }
   console.log('最多几面：平常、重画影子那一格；手机同样两个', worst.map(Math.round));
-  assert.ok(worst[0] < 3.2e5 && worst[1] < 5e5 && worst[2] < 2e5, String(worst));
+  assert.ok(worst[0] < 3.2e5 && worst[1] < 5e5 && worst[2] <= 197388, String(worst));
   assert.ok(FILES.reduce((a, f) => a + zlib.gzipSync(read(f)).length, 0) < 670 * 1024);
   for (const f of FILES) assert.match(f, MODEL_FILE);
 });
