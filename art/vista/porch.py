@@ -10,12 +10,7 @@ argv = sys.argv[sys.argv.index('--') + 1:]; out = argv[0]; spp = int(argv[1]) if
 os.makedirs(out, exist_ok=True); K.materials(); S.gpu(spp); S.sky(); scene = bpy.context.scene; bg = scene.world.node_tree.nodes['Background'].inputs[1]; col = scene.collection
 put = lambda m, n: K.place(col, m.done(n), 0, 0, 0)
 
-def lotus(m, x, z, r, y, a, b, n=8):  # 墙上浮雕的莲花
-    for k, (q, mm, d) in enumerate(((1, a, .05), (.68, b, .1))):
-        for i in range(n):
-            t = (i + k / 2) / n * 2 * math.pi; P = lambda e, f, h: (x + math.cos(t + f) * r * e * q, y - h, z + math.sin(t + f) * r * e * q); w = math.pi / n * 1.25; E = [(.16, 0), (.4, -.8), (.66, -.95), (.86, -.55), (1, 0), (.86, .55), (.66, .95), (.4, .8)]; v = [P(e, f * w, d) for e, f in E] + [P(.58, 0, d + r * .14)]; m.raw(v, [(j, (j + 1) % 8, 8, 8) for j in range(8)], mm, True)
-    m.lathe(x, y - .1, [(.001, z - r * .16), (r * .17, z), (.001, z + r * .16)], 'lamp', 10)
-
+lotus = K.lotus
 def side():  # 一间：宽 4、高 8.4。下面龛里供灯，上面楼阁形的窗，罗网垂铃
     m = K.Mesh(); m.box(-2, 0, 0, 2, .4, 8.6, 'lapis')
     for z0, z1, o, mm in ((0, .42, .34, 'ivory'), (.42, .54, .26, 'gold'), (.54, .86, .16, 'agate'), (.86, .96, .24, 'gold'), (5.0, 5.12, .2, 'gold'), (5.12, 5.42, .12, 'teal'), (5.42, 5.56, .28, 'gold'), (7.9, 8.05, .2, 'gold'), (8.05, 8.3, .3, 'ruby'), (8.3, 8.6, .4, 'gold')): m.box(-2, -o, z0, 2, 0, z1, mm, .02)

@@ -217,6 +217,12 @@ def panel(m, pts, y, mat):  # 拱形的平片
     c = (np.mean([p[0] for p in pts]), np.mean([p[1] for p in pts])); n = len(pts); v = [(c[0], y, c[1])] + [(x, y, z) for x, z in pts]
     m.raw(v, [(0, i, i % n + 1, i % n + 1) for i in range(1, n + 1)][:-1] + [(0, n, 1, 1)], mat)
 
+def lotus(m, x, z, r, y, a, b, n=8):  # 墙上浮雕的莲花
+    for k, (q, mm, d) in enumerate(((1, a, .05), (.68, b, .1))):
+        for i in range(n):
+            t = (i + k / 2) / n * 2 * math.pi; P = lambda e, f, h: (x + math.cos(t + f) * r * e * q, y - h, z + math.sin(t + f) * r * e * q); w = math.pi / n * 1.25; E = [(.16, 0), (.4, -.8), (.66, -.95), (.86, -.55), (1, 0), (.86, .55), (.66, .95), (.4, .8)]; v = [P(e, f * w, d) for e, f in E] + [P(.58, 0, d + r * .14)]; m.raw(v, [(j, (j + 1) % 8, 8, 8) for j in range(8)], mm, True)
+    m.lathe(x, y - .1, [(.001, z - r * .16), (r * .17, z), (.001, z + r * .16)], 'lamp', 10)
+
 def rampart(name, L, H, a='gold2', b='silver', trim='gold', jewel='crystal'):
     """一段城墙（朝 -y）：基座、拱龛、罗网、垛口上的宝珠。a 是城的宝，b 是配对的宝"""
     m = Mesh(); h = L / 2; m.box(-h, 0, 0, h, 3, H, a); SPEC[name] = [['wall', L, H, 2.4]]
@@ -245,7 +251,14 @@ def gate(name, H, a, b, trim='gold', tile='teal', hole=False):
         for z in (.16, .5): A = arch(s * (w2 - T / 2), z * H, T * .56, H * .28); panel(m, A, -2.3, 'window' if z > .3 else b); m.tube([(p[0], -2.4, p[1]) for p in A], .22, trim, 6)
         q = s * (g + (w2 - T - g) / 2); m.box(q - .35, -.6, .1 * H, q + .35, 0, .84 * H, b, .1)
     A = arch(0, 0, g * 2, dh, 20); m.box(-w2 + T, 0, dh * 1.0, w2 - T, 9, H, a)
-    if hole:  # 走得过去的门：不放门扇，拱肩补满
+    if hole:  # 走得过去的门：不放门扇，拱肩补满；离得近，浮雕多一些
+        for s in (-1, 1):
+            c = s * (w2 - T / 2); lotus(m, s * g * 1.42, dh * .985, H * .05, -.02, trim, 'crystal', 10); [m.box(s * (w2 - T) + s * o - .16, -2.42, H * .1, s * (w2 - T) + s * o + .16, -2.1, H * .86, trim, .05) for o in (.2, T - .2)]
+            for z in (.135, .465, .815): lotus(m, c, z * H, H * .026, -2.22, 'ivory', trim, 8)
+            for i in range(7): lotus(m, s * (g * 1.12 + .22), H * (.1 + i * .075), .17, -.05, b, trim, 6)
+        px = w2 - T - .7; m.box(-px, -.22, H * .7, px, 0, H * .82, trim, .06); m.box(-px + .25, -.3, H * .712, px - .25, 0, H * .808, 'lapis', .04)
+        for i in range(5): lotus(m, (i - 2) * px * .4, H * .76, H * (.044 if i == 2 else .032), -.3, trim, ('crystal', 'roseleaf')[i % 2], 10)
+        for i in range(24): x = (i / 23 - .5) * 2 * (w2 - T); m.lathe(x, -.95, [(.01, H * .9 - .1), (.1, H * .9 - .3), (.16, H * .9 - .55), (.01, H * .9 - .55)], 'crystal' if i % 2 else trim, 8)
         for i in range(1, len(A) - 2): (x0, z0), (x1, z1) = A[i], A[i + 1]; m.raw([(x1, 0, z1), (x0, 0, z0), (x0, 0, dh * 1.02), (x1, 0, dh * 1.02)], [(0, 1, 2, 3)], a)
     else: panel(m, arch(0, 0, g * 2.06, dh * 1.01, 20), 1.2, 'window')
     for s in () if hole else (-1, 1): m.box(s * g * .98, .3, 0, s * g * .52, .8, dh * .78, b, .1); [m.box(s * g * .94, .15, z * dh, s * g * .56, .4, (z + .03) * dh, trim) for z in (.05, .28, .5, .73)]  # 开着的门扇

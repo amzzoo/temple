@@ -61,8 +61,8 @@ export class Builder {
   // 拱起的飞桥
   bridge([x0, y0, z0], [x1, y1, z1], bow, w = 5, n = 12, tint = [1, 1, 1]) {
     const k = this.kit.span, len = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / len, nz = (x1 - x0) / len, at = (t) => [lerp(x0, x1, t), lerp(y0, y1, t) + bow * 4 * t * (1 - t), lerp(z0, z1, t)]; this.at = [0, 0, 0, 1, 1, 0, 1]; this.tint = tint; const plain = this.map(this.kit.lawn, 6, 26);
-    for (let i = 0; i < n; i++) { const a = at(i / n), b = at((i + 1) / n), e = (p, s, dy) => [p[0] + nx * w * s, p[1] + dy, p[2] + nz * w * s], h = Math.min(k.hw, len / n / 2), u = [this.map(k, -h, -4.2), this.map(k, h, -4.2), this.map(k, h, 5.6), this.map(k, -h, 5.6)];
-      this.quad([e(a, 1, -4.2), e(b, 1, -4.2), e(b, 1, 5.6), e(a, 1, 5.6)], u); this.quad([e(b, -1, -4.2), e(a, -1, -4.2), e(a, -1, 5.6), e(b, -1, 5.6)], u, .85); this.quad([e(a, 1, 0), e(b, 1, 0), e(b, -1, 0), e(a, -1, 0)], [plain, plain, plain, plain]); this.quad([e(a, -1, -1.2), e(b, -1, -1.2), e(b, 1, -1.2), e(a, 1, -1.2)], [plain, plain, plain, plain], .55); }
+    for (let i = 0; i < n; i++) { const a = at(i / n), b = at((i + 1) / n), e = (p, s, dy) => [p[0] + nx * w * s, p[1] + dy, p[2] + nz * w * s], h = Math.min(k.hw, len / n / 2), u = [this.map(k, -h, 0), this.map(k, h, 0), this.map(k, h, 5.6), this.map(k, -h, 5.6)];
+      this.quad([e(a, 1, 0), e(b, 1, 0), e(b, 1, 5.6), e(a, 1, 5.6)], u); this.quad([e(b, -1, 0), e(a, -1, 0), e(a, -1, 5.6), e(b, -1, 5.6)], u, .85); for (const [p, q, f] of [[a, b, 1], [b, a, -1]]) this.quad([e(p, f, -1.6), e(q, f, -1.6), e(q, f, 0), e(p, f, 0)], [plain, plain, plain, plain], .82); this.quad([e(a, 1, 0), e(b, 1, 0), e(b, -1, 0), e(a, -1, 0)], [plain, plain, plain, plain]); this.quad([e(a, -1, -1.6), e(b, -1, -1.6), e(b, 1, -1.6), e(a, 1, -1.6)], [plain, plain, plain, plain], .55); }
     return this;
   }
   geometry() {
@@ -94,7 +94,7 @@ async function picture(url, signal) {
 export async function createBaked({ name, geometry, atlas, breath = { value: 1 }, signal, load = picture }) {
   const map = await load(atlas, signal), o = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms: { map: { value: map }, breath }, vertexColors: true, alphaToCoverage: true,
     vertexShader: 'varying vec2 u; varying vec3 k; void main(){ u=uv; k=color.rgb; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec2 u; varying vec3 k; uniform sampler2D map; uniform float breath; void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 c=t.rgb*k; c+=vec3(1.,.6,.25)*smoothstep(.75,1.,t.r)*smoothstep(.1,.4,t.r-t.b)*(breath-1.)*.8; gl_FragColor=vec4(c,a); ${END}}` })); o.name = name; o.userData.map = map; return o;
+    fragmentShader: `varying vec2 u; varying vec3 k; uniform sampler2D map; uniform float breath; void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; float lit=smoothstep(.52,.66,t.g)*smoothstep(.88,.98,t.r)*(1.-smoothstep(.42,.6,t.b)); vec3 c=t.rgb*mix(k,vec3(1.),lit); c+=vec3(1.,.6,.25)*smoothstep(.75,1.,t.r)*smoothstep(.1,.4,t.r-t.b)*(breath-1.)*.8; gl_FragColor=vec4(c,a); ${END}}` })); o.name = name; o.userData.map = map; return o;
 }
 
 export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout, puffs = [], sky = DEFAULT_SKY, aura = [0, .2, -1], air = {}, low = false, signal, load = picture }) {
@@ -119,7 +119,7 @@ export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout
     fragmentShader: `varying vec2 u; varying vec3 p; varying vec3 k; uniform sampler2D map; ${sky} ${AIR}
       void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard;
         vec3 v=p-cameraPosition; float d=length(v); v/=d; vec3 c=t.rgb*k; float lamp=smoothstep(.62,.95,t.r)*smoothstep(.12,.4,t.r-t.b); c+=vec3(1.,.62,.24)*lamp*.34*breath;
-        float h=haze(d,p.y); c=mix(c,airlight(v),h*(1.-.35*lamp)); gl_FragColor=vec4(c,a); ${END}}`,
+        float h=haze(d,p.y); c=mix(c,vec3(dot(c,vec3(.3,.55,.15)))*vec3(1.05,1.,.92),.55*smoothstep(400.,1400.,d)*(1.-lamp)); c=mix(c,airlight(v),h*(1.-.35*lamp)); gl_FragColor=vec4(c,a); ${END}}`,
   }), -9.7);
 
   let last = city;

@@ -32,7 +32,7 @@ export function layout(b) {
   });
   // 最高处的大殿和左右的高楼（高低、位置是设计）
   b.put('great', 0, 195, -960, { s: 2.85 }); for (const s of [-1, 1]) { b.put('pagoda', s * 84, 195, -935, { s: 1.6 }); b.put('hall3', s * 46, 195, -905, { s: 1.15 }); }
-  for (const [k, x, y, z, s] of [['pagoda', 405, 65, -790, 3.7], ['pagoda2', 292, 97, -850, 2.8], ['great', 532, 37, -835, 2.5], ['rotunda2', 618, 37, -735, 3.1], ['pagoda2', -522, 37, -805, 3.8], ['great', -376, 65, -840, 2.3], ['pagoda', -262, 129, -875, 2.2], ['rotunda2', -632, 37, -695, 2.8], ['pagoda', 214, 129, -900, 1.9]]) b.put(k, x, y, z, { s, ry: Math.atan2(-x, -z) * .5, tint: warm() });
+  for (const [k, x, y, z, s] of [['pagoda', 405, 65, -790, 4.05], ['pagoda2', 292, 97, -850, 2.8], ['great', 540, 37, -835, 3.1], ['rotunda2', 618, 37, -735, 3.1], ['pagoda2', -516, 37, -805, 4.6], ['great', -366, 65, -850, 2.7], ['pagoda', -262, 129, -875, 2.2], ['rotunda2', -632, 37, -695, 2.8], ['pagoda', 214, 129, -900, 1.9]]) b.put(k, x, y, z, { s, ry: Math.atan2(-x, -z) * .5, tint: warm() });
   for (const [p, q, bow] of [[[112, 206, -925], [286, 166, -845], 28], [[-112, 206, -925], [-262, 184, -872], 24], [[318, 162, -840], [398, 158, -790], 12], [[-288, 166, -870], [-508, 118, -805], 30], [[438, 134, -790], [604, 84, -740], 26]]) b.bridge(p, q, bow); // 阶道相通；架在空中是设计
   // 东、西、南：大城的墙，三层；四角的高楼
   b.origin = [0, 0, 0];
@@ -62,7 +62,7 @@ export function porch(b) {
   const { z0, z1, half, wall, spring } = PORCH, k = GATE, n = 7, mid = (z0 + z1) / 2, reset = (t = 1) => { b.at = [0, 0, 0, 1, 1, 0, 1]; b.tint = [t, t, t]; };
   const arc = (r, h, t) => [Math.cos(t * Math.PI / 2) * r, spring + h * Math.sin(t * Math.PI / 2) ** .92]; reset();
   for (let i = 0; i < 3; i++) {
-    const a = z0 + i * 4, c = a + 4, light = [.88, .7, .76][i];
+    const a = z0 + i * 4, c = a + 4, light = [.74, .5, .56][i];
     for (const s of [-1, 1]) {
       const m = (z, y) => b.map(k.side, s * (z - a - 2), y), v = (z, l) => b.map(k.vault, s * (z - a - 2), l * 5.2), x = s * wall, near = s < 0 ? c : a, far = s < 0 ? a : c;
       b.quad([[x, 0, near], [x, 0, far], [x, spring, far], [x, spring, near]], [m(near, 0), m(far, 0), m(far, spring), m(near, spring)], light);
@@ -76,7 +76,7 @@ export function porch(b) {
     for (let j = 1; j < path.length; j++) {
       const [x0, y0] = path[j - 1], [x1, y1] = path[j], d = Math.hypot(x1 - x0, y1 - y0), l0 = l % 4, l1 = Math.min(4, l0 + d), out = ([x, y]) => (y <= spring + .01 ? [x + wall - half, y] : [x * wall / half, spring + (y - spring) * 4 / 3.6]), [u0, w0] = out(path[j - 1]), [u1, w1] = out(path[j]), g = (q, y) => b.map(k.rib, q, y), flip = (q) => (s > 0 ? q : [q[1], q[0], q[3], q[2]]); l += d;
       b.quad(flip([[s * x0, y0, z - .3], [s * x0, y0, z + .3], [s * x1, y1, z + .3], [s * x1, y1, z - .3]]), flip([g(-.3, l0), g(.3, l0), g(.3, l1), g(-.3, l1)]));
-      for (const e of [-1, 1]) { const q = [[s * x0, y0, z + e * .3], [s * u0, w0, z + e * .3], [s * u1, w1, z + e * .3], [s * x1, y1, z + e * .3]], t = [g(-.3, l0), g(.1, l0), g(.1, l1), g(-.3, l1)], ok = s * e > 0; b.quad(ok ? q : [q[1], q[0], q[3], q[2]], ok ? t : [t[1], t[0], t[3], t[2]], e > 0 ? .84 : .72); }
+      for (const e of [-1, 1]) { const q = [[s * x0, y0, z + e * .3], [s * u0, w0, z + e * .3], [s * u1, w1, z + e * .3], [s * x1, y1, z + e * .3]], t = [g(-.3, l0), g(.1, l0), g(.1, l1), g(-.3, l1)], ok = s * e > 0; b.quad(ok ? q : [q[1], q[0], q[3], q[2]], ok ? t : [t[1], t[0], t[3], t[2]], e > 0 ? .66 : .6); }
     }
   }
   for (const [z, ry, sh] of [[z0, Math.PI, .9], [z1, 0, 1]]) b.put('south', 0, 0, z, { ry, tint: [sh, sh, sh] }); // 里外两面，上面合成一座楼
@@ -85,7 +85,7 @@ export function porch(b) {
 }
 
 export async function attachVista({ root, sky, lowPower, signal, load }) {
-  const half = lowPower ? '-half' : '', back = await createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/traya-vista${half}.webp`, clouds: '/textures/traya-vista-clouds.webp', horizon: `/textures/traya-vista-sky${half}.webp`, layout, puffs: puffs(), sky, aura: [0, .27, -1], air: { reach: 2300, mist: 1.1, base: -10, height: 30 }, low: lowPower, signal, load });
+  const half = lowPower ? '-half' : '', back = await createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/traya-vista${half}.webp`, clouds: '/textures/traya-vista-clouds.webp', horizon: `/textures/traya-vista-sky${half}.webp`, layout, puffs: puffs(), sky, aura: [0, .27, -1], air: { reach: 2500, mist: 1.1, base: -10, height: 30 }, low: lowPower, signal, load });
   const b = new Builder(GATE_KIT, GATE_SIZE); porch(b); const gate = await createBaked({ name: 'south-gate', geometry: b.geometry(), atlas: `/textures/traya-gate${half}.webp`, breath: back.breath, signal, load }); back.group.add(gate);
   root.add(back.group); root.traverse((o) => { if (o.name.startsWith('far-')) o.visible = false; }); // 原来云上的八座小宫由远景代替
   return back;
