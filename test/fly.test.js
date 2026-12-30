@@ -16,10 +16,8 @@ import { buildYama } from '../shared/yama.js';
 import { buildNaga } from '../shared/naga.js';
 import { record, decode, REC } from '../shared/wire.js';
 import { start } from '../server/main.js';
+import './_browser-paths.js';
 
-const shared = new URL('../shared/', import.meta.url).href; // public/ 里的 './shared/…' 是网站的路径
-const { register } = await import('node:module');
-register('data:text/javascript,' + encodeURIComponent(`export function resolve(s, c, n) { const m = /^\\.\\.?\\/shared\\/(.+)$/.exec(s); return n(m && c.parentURL?.includes('/public/') ? ${JSON.stringify(shared)} + m[1] : s, c); }`));
 const { flySpot, flyTarget } = await import('../public/steer.js');
 const { createWalker } = await import('../public/walk.js');
 const { flyHeight, createFlights, HIGH } = await import('../public/scene3d/flight.js');

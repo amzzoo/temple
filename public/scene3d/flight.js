@@ -1,6 +1,7 @@
-// 静山寺 · 飞的画面（#713）：人离地多高、身体怎么倾。纯函数，不碰 three，测试直接用。
+// 静山寺 · 飞的画面（#713）：人离地多高、身体怎么倾。纯函数，测试直接用。
 // 高度不在协议里：服务器只管平面上的位置（shared/room.js 的 posAt，FLY_SPEED），这里照离落脚处还有多远算，大家看到的都一样。
 import { airborne, posAt } from '../shared/room.js';
+import { CLIPS, phaseOf } from './monk-vat.js';
 
 export const HIGH = 18;  // 飞稳了离地几米（从殿顶上面过去）；飞得近的到不了这么高
 const DOWN = 32;         // 离落脚处几米开始往下降
@@ -27,8 +28,12 @@ export function createFlights() {
   };
 }
 
-// 离地 h 米的样子：lean 身体前倾，sway 左右轻晃（衣摆），shade 脚下的影子还剩多深、size 放大几倍
-export function flyPose(h, tms, seed = 0) {
-  const k = Math.min(1, h / 5);
-  return { k, lean: 0.95 * k, sway: 0.05 * k * Math.sin(tms * 0.0031 + seed), flap: k * (0.16 * Math.sin(tms * 0.011 + seed) + 0.05 * Math.sin(tms * 0.023 + seed)), shade: 1 - 0.75 * k, size: 1 + 0.09 * h };
+// 把 pilgrims.js 要画的一个人改成离地 h 米的样子：身体前倾、左右轻晃，步子停住、只在两帧之间来回一点点（衣摆飘动）；
+// 脚下的影子留在地上，飞高了变大变淡
+export function flySpotOf(spot, h, tms) {
+  if (!h) return;
+  const k = Math.min(1, h / 5), seed = phaseOf(String(spot.id)) * 6.28;
+  spot.y += h; spot.pitch += 0.95 * k; spot.roll += 0.05 * k * Math.sin(tms * 0.0031 + seed);
+  const [from, n] = CLIPS.walk; spot.clip = [from, n, n * (0.5 + 0.06 * Math.sin(tms * 0.007 + seed))];
+  spot.shade = 1 - 0.75 * k; spot.shadeSize = 1 + 0.09 * h;
 }

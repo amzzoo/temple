@@ -1,22 +1,145 @@
+// 静山寺 · 天上各处和山水寺院的访客（#709）：和那烂陀寺同一个小和尚（monk-vat.js、monk-lod.js、monk-variants.js、monk-impostors.js），同样的大小、动作和进度。
+// 分两层：
+// - createVisitors：只管画。每格 begin(view) → draw(spot)… → end(tms)。
+//   spot = { id, own, x, y, z（脚底）, yaw, pitch, roll, clip: [起始帧, 帧数, 第几帧], opacity, tint }；clip 用 monk-vat.js 的 vatClip 或 CLIPS 取。
+// - pilgrims：照服务器确认过的 S.people 决定画谁、在哪里、做什么，再交给上面画。看不到大家时不画别人（诚实原则 2）。
+//   opts.place(spot, p, tms)：画之前最后改一次（例如飞在空中：改 y、pitch、clip）；spot.ground 是脚下地面的高度，圆片和自己的圈留在那里。
 import * as T from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
-import { elevation } from '../shared/land.js';
 import { posAt } from '../shared/room.js';
 import { facing } from './geom.js';
+import { poseAt } from './anim.js';
+import { monkStatusStyle } from './people.js';
+import { CLIPS, createMonkVat, phaseOf, vatClip, vatOwnsPose } from './monk-vat.js';
+import { MONK_FRAMES, createMonkLOD } from './monk-lod.js';
+import { MONK2, monkVariantOf, variantClip } from './monk-variants.js';
+import { createMonkImpostors } from './monk-impostors.js';
 
+export const STRIDE = 1.6; // 走一圈动画（两步）脚往后蹬多远（米，从 monk-vat.bin 量的）：照走过的路换帧，脚不滑
+export const TOP = { stand: 1.32, sit: .86 }; // 头顶多高
+
+// 镜头看着离地多高的地方：平常照旧（人在画面下方，看得到前面的路），拉近时降到脸
+export const eyeLevel = (dist) => (dist > 6.6 ? 2.12 + (dist - 6.6) * .29 : 1 + 1.12 * T.MathUtils.smoothstep(dist, 2.5, 6.6));
+// 镜头最低离地多高：拉近时可以和脸一样高
+export const eyeFloor = (dist) => T.MathUtils.clamp(dist * .22, .5, 1.4);
+
+// 人身上的光照场景里现在的灯算（白天夜里、海面水下都跟着变）；人物的着色是柔光，背光面只暗一点，不会黑
+export function lightOn(lights) {
+  let level = 0, sun = null; const tint = [0, 0, 0], add = (light, hex, k) => {
+    const c = [hex >> 16 & 255, hex >> 8 & 255, hex & 255].map((v) => v / 255), w = light.intensity * k;
+    level += w * (.3 * c[0] + .59 * c[1] + .11 * c[2]); c.forEach((v, i) => { tint[i] += w * v; });
+  };
+  for (const l of lights) {
+    if (l.isHemisphereLight) { add(l, l.color.getHex(), .65); add(l, l.groundColor.getHex(), .35); }
+    else { add(l, l.color.getHex(), .35); if (l.intensity > (sun?.intensity ?? 0)) sun = l; }
+  }
+  if (!level) return { brightness: .8, tint: [1, 1, 1], direction: [0, 1, 0], strength: 0 };
+  const most = Math.max(...tint), d = sun ? sun.position.clone().sub(sun.target.position).normalize() : new T.Vector3(0, 1, 0);
+  return { brightness: T.MathUtils.clamp(.82 * Math.sqrt(level / 2), .42, .9), tint: tint.map((v) => .7 + .3 * v / most), direction: d.toArray(), strength: sun ? Math.min(.3, .12 * sun.intensity) : 0 };
+}
+
+export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas } = {}) {
+  // 低模下载不到就一直再试（1 秒起，最久隔 15 秒）；没到之前不拿别的样子顶替
+  function model(variant) {
+    let vat = null, timer = 0, tries = 0, dead = false, settle; const settled = new Promise((r) => { settle = r; });
+    const start = () => {
+      vat = createMonkVat(root, { ...vatOptions, variant, castShadow: false, onState(s) {
+        if (s === 'ready' || s === 'failed') settle();
+        if (s === 'failed' && !dead) timer = setTimeout(() => { vat.dispose(); start(); }, Math.min(15000, 1000 * 2 ** tries++));
+      } }); vat.configure(true);
+    };
+    const far = createMonkImpostors(root, loadAtlas, undefined, variant, lowPower ? .5 : 1);
+    return { settled, far, need() { if (!vat) start(); }, get vat() { return vat; }, get ready() { return !!vat?.ready; }, dispose() { dead = true; clearTimeout(timer); vat?.dispose(); far.dispose(); } };
+  }
+  const first = model(), second = model(MONK2), both = [first, second]; first.need();
+  // 60 米以内、不超过 60（手机 30）个人都画低模；更远、更多的才用图集（那时才下载）
+  const lod = createMonkLOD({ nearLimit: lowPower ? 30 : 60, enterPx: 14, exitPx: 11 });
+  const frustum = new T.Frustum(), m = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 1.3), at = new T.Vector3(), turn = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), one = new T.Vector3(1, 1, 1);
+  let lights = [], actors = [], view = null, light = null;
+  function begin(next) {
+    view = next; actors = [];
+    if (!lights.length || lights.some((l) => !l.parent)) { let top = root; while (top.parent) top = top.parent; lights = []; top.traverse((o) => { if (o.isHemisphereLight || o.isDirectionalLight) lights.push(o); }); }
+    light = lightOn(lights);
+    frustum.setFromProjectionMatrix(m.multiplyMatrices(view.camera.projectionMatrix, view.camera.matrixWorldInverse));
+  }
+  function draw(spot) {
+    ball.center.set(spot.x, spot.y + .64, spot.z);
+    if (!frustum.intersectsSphere(ball)) return;
+    const depth = -at.copy(ball.center).applyMatrix4(view.camera.matrixWorldInverse).z;
+    const other = view.two && monkVariantOf(spot.id) === 1; if (other) second.need();
+    const variant = !!other && second.ready;
+    actors.push({ ...spot, id: String(spot.id), px: TOP.stand * view.height * .5 * view.camera.projectionMatrix.elements[5] / Math.max(.1, depth), variant, clip: variant ? variantClip(spot.clip, MONK_FRAMES.vat.clips) : spot.clip });
+  }
+  function end(tms) {
+    const { near, far } = lod.update(actors, tms);
+    for (const [i, k] of both.entries()) {
+      const mine = (x) => x.actor.variant === !!i, away = far.filter(mine); if (away.length) k.far.load();
+      k.far.draw(away, view.camera.position, light.brightness, light);
+      if (!k.vat) continue;
+      k.vat.begin(light.brightness, light);
+      const close = near.filter(mine), drawn = new Set(close.map((x) => x.actor));
+      for (const { actor: a, coverage } of k.far.ready ? close : [...close, ...away.filter((x) => !drawn.has(x.actor))]) // 图集还没到：远的也照低模画
+        k.vat.add(m.compose(at.set(a.x, a.y, a.z), turn.setFromEuler(e.set(a.pitch, a.yaw, a.roll)), one), a.clip, a.opacity, k.far.ready ? coverage : 1, a.tint);
+      k.vat.end();
+    }
+  }
+  return { begin, draw, end, settled: first.settled, dispose() { for (const k of both) k.dispose(); },
+    debug: () => ({ state: first.vat.state, near: both.map((k) => k.vat?.count ?? 0), far: both.map((k) => k.far.count), light }) };
+}
+
+// heightAt(x, z)：脚踩的高度；seatYaw(c)：坐在 c 的人面向哪里（没有特别的方向就不回传）
+export function pilgrims(root, S, { heightAt, selected, seatYaw = () => undefined, place, lowPower, vatOptions, loadAtlas }) {
+  const figures = new Map(), visitors = createVisitors(root, { lowPower, vatOptions, loadAtlas });
+  const circle = new T.RingGeometry(.469, .491, 48), disc = new T.CircleGeometry(.33, 24), body = new T.CylinderGeometry(.34, .34, 1, 8).translate(0, .5, 0);
+  const ring = new T.MeshBasicMaterial({ color: 0xffdc8a, transparent: true, opacity: .81 }), shade = new T.MeshBasicMaterial({ color: 0x271a12, transparent: true, opacity: .34, depthWrite: false }), hidden = new T.MeshBasicMaterial({ visible: false });
+  function create(id, c) {
+    const group = new T.Group(), pick = new T.Mesh(body, hidden), mark = new T.Mesh(circle, ring), foot = new T.Mesh(disc, shade); // pick：点人用，看不见
+    foot.rotation.x = mark.rotation.x = -Math.PI / 2; group.add(pick, mark, foot); group.rotation.y = Math.PI; root.add(group);
+    return { group, pick, mark, foot, yaw: Math.PI, walked: phaseOf(String(id)), x: c.x, z: c.z, spot: null };
+  }
+  function drop(id) { const own = figures.get(id).foot.material; if (own !== shade) own.dispose(); root.remove(figures.get(id).group); figures.delete(id); }
+  function update(tms, faceYaw, camera, height) {
+    const live = S.status === 'live' || S.status === 'demo', now = Date.now();
+    for (const id of figures.keys()) if (!live || !S.people.has(id)) drop(id);
+    visitors.begin({ camera, height, two: S.avatars === 2 });
+    if (live) for (const [id, p] of S.people) {
+      const c = posAt(p, now), own = id === S.me; if (!figures.has(id)) figures.set(id, create(id, c));
+      const f = figures.get(id), ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
+      const step = Math.hypot(c.x - f.x, c.z - f.z); if (step < 1.5) f.walked = (f.walked + step / STRIDE) % 1; f.x = c.x; f.z = c.z;
+      const a = p.anim, acting = a && tms >= a.t0 && tms < a.t0 + a.dur, to = acting && a.type === 'bow' ? S.people.get(a.to) : null, goal = to ? posAt(to, now) : acting && WORLD.objects[a.near];
+      if (moving) f.yaw = facing(ex, ez);
+      else if (goal) f.yaw = facing(goal.x - c.x, goal.z - c.z);
+      else if (own) f.yaw = faceYaw;
+      else if (p.sitting) f.yaw = seatYaw(c) ?? f.yaw;
+      const d = f.yaw - f.group.rotation.y, clip = vatClip(p, tms, moving, phaseOf(String(id)));
+      if (clip[0] === CLIPS.walk[0]) clip[2] = f.walked * clip[1];
+      const pose = vatOwnsPose(a) ? null : poseAt(a, tms), style = monkStatusStyle(p.away, false, p.leaving, tms), ground = heightAt(c.x, c.z);
+      const spot = f.spot = { id, own, x: c.x, y: ground - (pose?.drop ?? 0), z: c.z, ground, yaw: f.group.rotation.y + Math.atan2(Math.sin(d), Math.cos(d)) * .31, pitch: pose?.tilt ?? 0, roll: 0, clip, moving, sitting: !!p.sitting, ...style };
+      place?.(spot, p, tms);
+      f.group.position.set(spot.x, spot.y, spot.z); f.group.rotation.y = spot.yaw;
+      f.pick.visible = !p.leaving; f.pick.scale.y = spot.sitting ? TOP.sit : TOP.stand;
+      f.foot.position.y = spot.ground - spot.y + .019; f.mark.position.y = f.foot.position.y + .005; f.foot.scale.setScalar((spot.sitting ? 1.1 : 1) * (spot.shadeSize ?? 1));
+      if (spot.shade !== undefined || f.foot.material !== shade) { if (f.foot.material === shade) f.foot.material = shade.clone(); f.foot.material.opacity = shade.opacity * (spot.shade ?? 1); } // 飞在空中（#713）：影子留在地上，变淡变大
+      f.mark.visible = own || selected()?.id === id; f.foot.visible = !p.leaving;
+      visitors.draw(spot);
+    }
+    visitors.end(tms);
+  }
+  return { update, figures, ready: visitors.settled, debug: visitors.debug, dispose() { visitors.dispose(); for (const id of [...figures.keys()]) drop(id); for (const x of [circle, disc, body, ring, shade, hidden]) x.dispose(); } };
+}
+
+// 山水寺院里程序拼的人物（daily.js 的 NPC）：成年人的样子，不是访客
 const robes = [0xaf4a24,0xbd782e,0x637475,0x782f35,0x87563a,0x50615d,0x836450,0xaf863f];
-export function pilgrims(scene, parts, S, selected) {
-  const figures = new Map(), shapes = new Map();
+export function npcFigures(scene, parts) {
+  const shapes = new Map();
   const mat = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:false});
-  const circle = new T.RingGeometry(.469,.491,48);
-  const ring = new T.MeshBasicMaterial({color:0xffdc8a,transparent:true,opacity:.81});
   const shadow = new T.CircleGeometry(.33,24);
   const shade = new T.MeshBasicMaterial({color:0x271a12,transparent:true,opacity:.34,depthWrite:false});
-  function create(p) {
+  return function create(p) {
     const group = new T.Group();
     const upper = new T.Group();
     group.add(upper);
-    const index = p.id===S.me ? 0 : Math.abs(p.color)%robes.length;
+    const index = p.color%robes.length;
     function mesh(parent,name,x,y,z) {
       if (name==='head') {
         const m=new T.Mesh(parts.get(name).geometry,mat);
@@ -52,63 +175,12 @@ export function pilgrims(scene, parts, S, selected) {
     }
     const seated=mesh(group,'sit',0,.174,0);
     const foot = new T.Mesh(shadow,shade);
-    const mark = new T.Mesh(circle,ring);
-    foot.rotation.x = mark.rotation.x = -Math.PI/2;
+    foot.rotation.x = -Math.PI/2;
     foot.position.y = .024;
-    mark.position.y = .029;
-    group.add(mark,foot);
+    group.add(foot);
     scene.add(group);
-    group.rotation.y=Math.PI;
-    return {group,upper,head,arms,legs,seated,mark,foot,yaw:Math.PI};
-  }
-  function update(t,faceYaw) {
-    const live = S.status==='live' || S.status==='demo';
-    const now = Date.now();
-    for (const [id,f] of figures) {
-      const p=S.people.get(id);
-      if (!live || !p || p.away || p.leaving) { scene.remove(f.group); figures.delete(id); }
-    }
-    if (!live) return;
-    for (const [id,p] of S.people) {
-      if (p.away || p.leaving) continue;
-      if (!figures.has(id)) figures.set(id,create(p));
-      const f=figures.get(id), c=posAt(p,now);
-      const walking=Math.hypot(p.dx-c.x,p.dz-c.z)>.015;
-      const anim = p.anim, u=anim ? (t-anim.t0)/anim.dur : 1;
-      const action = u>=0 && u<1 ? anim.type : '';
-      const target = action==='bow' ? S.people.get(anim.to) : null;
-      const goal=target ? posAt(target,now) : WORLD.objects[anim?.near];
-      if (walking) f.yaw=facing(p.dx-c.x,p.dz-c.z);
-      else if (action && goal) f.yaw=facing(goal.x-c.x,goal.z-c.z);
-      else if (id===S.me) f.yaw=faceYaw;
-      else if (p.sitting && c.x>34 && c.x<53) f.yaw=facing(41-c.x,-2-c.z);
-      const d=f.yaw-f.group.rotation.y;
-      f.group.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*.31;
-      const climb=c.x < -14 && c.x > -34 || c.x < -54 && c.x > -70;
-      f.group.position.set(c.x,elevation(c.x,c.z)+(climb?.09:.005),c.z);
-      const stride=walking ? Math.sin(t*.011+p.seat) : 0;
-      const bow=action==='bow' ? Math.sin(u*Math.PI)**2 : 0;
-      const worship=action==='worship' ? Math.sin(u*Math.PI*3)**2 : 0;
-      const hands=action ? Math.min(1,u*6,(1-u)*6) : 0;
-      const sit=p.sitting ? 1 : worship;
-      f.upper.position.y=.83-.55*sit+.028*Math.abs(stride);
-      f.upper.rotation.x=.83*bow+1.21*worship;
-      f.head.rotation.x=.06+.18*hands+.023*Math.sin(t*.002+p.seat);
-      f.seated.visible=sit>.44;
-      f.mark.visible=id===S.me || selected()?.id===id;
-      for (const [i,s] of [-1,1].entries()) {
-        const leg=f.legs[i], arm=f.arms[i];
-        leg.rotation.x=s*stride*.46;
-        leg.scale.y=1-sit*.68;
-        leg.position.y=.83*leg.scale.y;
-        leg.visible=!f.seated.visible;
-        arm.rotation.x=-s*stride*.37-1.05*hands-.48*sit;
-        arm.rotation.z=s*(.091-.409*hands-.24*sit);
-        if (action==='muyu' && i===1) arm.rotation.x+=.23*Math.sin(u*32);
-      }
-    }
-  }
-  return { update, figures, create };
+    return {group,upper,head,arms,legs,seated,mark:{}}; // mark：NPC 没有圈，daily.js 会设它
+  };
 }
 
 export function offerings(scene,S) {
