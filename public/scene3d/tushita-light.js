@@ -1,7 +1,7 @@
 // 静山寺 · 兜率天的光、材质、天空、水（tushita-scene.js 用）。天、光、远近的淡只写一份（AIR），所有材质共用，反光也照它算；不用阴影、不用环境贴图。
 // 经：摩尼「表裏暎徹」、光「右旋婉轉」、渠「八色具足」、水「上湧游梁棟間」。没有写的（天色、光从哪边来）是设计。依据见 docs/sutra/places/tushita.md、docs/sutra/light.md。
 import * as T from '../vendor/three.module.min.js';
-import { HILL, PALACE, WALL_OUT, TOWER, GARDEN, BASIN, CANAL, FLOWERS, THRONE, MANI } from '../shared/tushita.js';
+import { UP, HILL, PALACE, WALL_OUT, TOWER, GARDEN, BASIN, CANAL, FLOWERS, THRONE, MANI } from '../shared/tushita.js';
 import { PEEK } from './near-far.js';
 import { FIN_GLSL } from './finish.js';
 import { rgb, rnd, seedAt, span, TAU } from './yama-forms.js';
@@ -112,7 +112,7 @@ export function materials(uniforms, low) {
 
   // ---------- 地 ----------
   // 路：一段一段的线，边上一道绀琉璃、两道金线。园子是绀琉璃地，莲花坡是花瓣，其余是淡琉璃的宝地，金线分格，交点嵌一朵莲（设计）
-  const PATHS = [[0, 150, 4, 60], [4, 60, 8, 0], [8, 0, 24, -56], [0, 142, -42, 134], [4, 50, 36, 46], [8, 6, 88, 2]];
+  const PATHS = [[0, 150, 4, 60], [4, 60, 8, 0], [8, 0, 24, -56], [0, 142, -42, 134], [4, 50, 36, 46], [8, 6, 88, 2], [-66, -148, UP.x, UP.z - 1]];
   const ground = make('ground', `${HEAD} void main(){ vec3 p=position,n=normal; ${PLACE} }`, `${HEAD}${LINE}${AIR} uniform sampler2D foot;
     vec2 seg(vec2 p,vec2 a,vec2 b){ vec2 q=p-a,d=b-a; float l=length(d),t=clamp(dot(q,d)/l,0.,l); return vec2(length(q-d/l*t),t); }
     vec2 nearer(vec2 a,vec2 b){ return a.x<b.x?a:b; } // (离多远, 顺着走了几米)
@@ -124,26 +124,28 @@ export function materials(uniforms, low) {
       vec3 V=normalize(cameraPosition-wpos); float D=distance(cameraPosition,wpos),near=1.-smoothstep(40.,150.,D);
       // 宝地：淡琉璃，里面有云一样的深浅；金线斜着分成 24 米的格，一格白玉一格淡琉璃相间；格里再分 3 米的砖
       vec3 c=mix(${glsl(0x7f9bae)},${glsl(0xd3dad8)},smoothstep(.05,.9,n1*.5+n2*.32+n3*.18));
-      { vec2 q=mat2(.7071,.7071,-.7071,.7071)*p/24.,f=fract(q)-.5,g=.5-abs(f); vec2 i=floor(q); float m=min(g.x,g.y)*24.,odd=fract((i.x+i.y)*.5)*2.; c=mix(c,mix(${glsl(0x90abbd)},${glsl(0xe9e0d0)},odd)*(.84+.26*n2),.34);
+      // 莲花坡、渠园、摩尼殿、宝宫里面，后面会整个盖过去：格子和路不用算（留一米多的边，看不出接缝）
+      bool open=length(p-${at(HILL)})>84.&&length(p-${at(TOWER)})>${f2(GARDEN - 1.5)}&&length(p-${at(MANI)})>54.5&&length(p-${at(PALACE)})>${f2(WALL_OUT + 1.5)};
+      if(open){ vec2 q=mat2(.7071,.7071,-.7071,.7071)*p/24.,f=fract(q)-.5,g=.5-abs(f); vec2 i=floor(q); float m=min(g.x,g.y)*24.,odd=fract((i.x+i.y)*.5)*2.; c=mix(c,mix(${glsl(0x90abbd)},${glsl(0xe9e0d0)},odd)*(.84+.26*n2),.34);
         c=mix(c,${glsl(0x5f7fae)},smoothstep(.9,.95,m)*(1.-smoothstep(1.35,1.4,m))*.55); c=mix(c,${glsl(0xdcae55)}*(.9+.25*n4),max(line(m-.12,.1),line(m-1.75,.05)));
         if(near>.0){ vec2 t=abs(fract(q*8.)-.5); c*=1.-.17*max(line(t.x-.5,.006),line(t.y-.5,.006))*near*step(1.8,m); c*=1.+(n4-.5)*.12*near; }
         vec2 o=(q-floor(q+.5))*24.; float R=length(o); if(R<5.){ float A=atan(o.y,o.x); c=mix(c,${glsl(0xb4cbd8)},1.-smoothstep(4.3,4.35,R)); vec2 s=petal(R,A,1.4,4.2,8.,0.); c=mix(c,mix(${glsl(0xfffaf2)},${glsl(0xecc9bd)},s.y*s.y),smoothstep(0.,.06,s.x)*step(0.,s.y)); s=petal(R,A,.8,2.7,8.,.5); c=mix(c,mix(${glsl(0xf0d9b0)},${glsl(0xfffaf2)},s.y),smoothstep(0.,.06,s.x)*step(0.,s.y)); c=mix(c,${glsl(0xdcae55)},max(line(R-4.32,.07),max(line(s.x-.05,.04)*step(0.,s.y),1.-smoothstep(.75,.8,R)))); } }
       float gloss=.0,k=.30; vec3 N=normalize(nrm+vec3(n4-.5,0.,n3-.5)*.10);
       vec3 pearl=mix(${glsl(0xc4ccd0)},${glsl(0xf4ecde)},smoothstep(.15,.8,n2*.4+n3*.6)); pearl*=mix(vec3(1.),.93+.07*cos(vec3(0.,2.1,4.2)+n2*16.+n3*5.),.8);
       // 白玉的路
-      vec2 du=vec2(1e3,0.); ${PATHS.map(([a, b, x, y]) => `du=nearer(du,seg(p,vec2(${f2(a)},${f2(b)}),vec2(${f2(x)},${f2(y)})));`).join(' ')} du.x-=7.; { vec2 q=p-${at(THRONE)}; du=nearer(du,vec2(length(q)-20.,atan(q.y,q.x)*18.6)); q=p-${at(TOWER)}; du=nearer(du,vec2(abs(length(q)-${f2(GARDEN + 5)})-4.,atan(q.y,q.x)*${f2(GARDEN + 5)})); } float d=du.x;
+      if(open){ vec2 du=vec2(1e3,0.); ${PATHS.map(([a, b, x, y]) => `du=nearer(du,seg(p,vec2(${f2(a)},${f2(b)}),vec2(${f2(x)},${f2(y)})));`).join(' ')} du.x-=7.; { vec2 q=p-${at(THRONE)}; du=nearer(du,vec2(length(q)-20.,atan(q.y,q.x)*18.6)); q=p-${at(TOWER)}; du=nearer(du,vec2(abs(length(q)-${f2(GARDEN + 5)})-4.,atan(q.y,q.x)*${f2(GARDEN + 5)})); } float d=du.x;
       { float on=1.-smoothstep(0.,.12+fwidth(d),d); vec2 q=p*.25; vec2 cell=abs(fract(q)-.5),dia=fract(q*.5+.25)-.5; float j=max(line(cell.x-.5,.012),line(cell.y-.5,.012)); vec3 m=pearl*(1.-.16*j*near); { float R=length(dia)*8.,A=atan(dia.y,dia.x); vec3 hue=mix(${glsl(0xa9c0d4)},${glsl(0xe4c4b8)},step(.5,fract((floor(q.x*.5+.25)+floor(q.y*.5+.25))*.5))); vec2 s=petal(R,A,.5,1.75,8.,0.),s2=petal(R,A,.3,1.15,8.,.5); // 路心一朵一朵嵌的八瓣莲
           m=mix(m,mix(${glsl(0xfffaf4)},hue,s.y),smoothstep(0.,.08,s.x)*step(0.,s.y)*near); m=mix(m,mix(hue,${glsl(0xfffaf4)},s2.y),smoothstep(0.,.08,s2.x)*near); m=mix(m,${glsl(0xdcae55)},max(max(line(s.x-.05,.03)*step(0.,s.y),line(s2.x-.05,.03)*step(0.,s2.y)),1.-smoothstep(.26,.3,R))*near); }
         m=mix(m,${glsl(0x34558f)}*(.8+.5*n3),smoothstep(-2.3,-2.2,d)*(1.-smoothstep(-.5,-.4,d))); m=mix(m,${glsl(0xdcae55)}*(.9+.5*n4),max(line(d+2.4,.11),line(d+.45,.13)));
         { float U=du.y/2.6,v=(d+1.4)/.9,wv=sin(U*3.14159),band=step(-2.2,d)*step(d,-.5)*near; vec2 b=vec2(fract(U)-.5,v+.52*(mod(floor(U),2.)*2.-1.)*-1.); float A=atan(b.y*.9,b.x*2.6),R=length(vec2(b.x*2.6,b.y*.9)); // 绀琉璃边上一条缠枝，弯里一朵小花
           m=mix(m,${glsl(0xe3bd74)},line(v+.62*wv,.05)*band); m=mix(m,mix(${glsl(0xffe08a)},${glsl(0xfff4ec)},smoothstep(.06,.12,R)),(1.-smoothstep(.0,.03,R-.27*(.72+.28*cos(A*5.))))*band); }
-        c=mix(c,m,on); k=mix(k,.42,on); }
-      { float r=length(p-${at(HILL)}); if(r<${f2(HILL.foot)}){ vec2 q=p-${at(HILL)}; float a=atan(q.y,q.x); vec3 m=${glsl(0xffe9ea)}; float edge=0.; // 莲花坡：一层压一层的花瓣
-          ${[[62, 92, 22, 0], [44, 74, 18, .5], [28, 55, 14, 0], [12, 36, 10, .5]].map(([r0, r1, n, t]) => `{ vec2 s=petal(r,a,${f2(r0)},${f2(r1)},${f2(n)},${f2(t)}); float in_=smoothstep(0.,.25,s.x)*step(-.6,s.y); vec3 q2=mix(${glsl(0xd99a92)},${glsl(0xfbf0e6)},smoothstep(-.1,.95,1.-s.y)); { float kv=pu/max(.10,sqrt(max(0.,1.-pow(clamp(s.y,0.,1.),2.38)))),vn=abs(fract(kv*5.+(n2-.5)*.7+.5)-.5),vf=1.-smoothstep(60.,190.,D); q2*=(.84+.18*sqrt(max(0.,1.-pu*pu)))*mix(.80,1.,smoothstep(-.15,.5,s.y))*(.95+.1*n3); q2=mix(q2,q2*vec3(.86,.70,.68),(1.-smoothstep(.0,.05+fwidth(kv)*4.,vn))*smoothstep(1.05,.45,s.y)*vf*.7); { float v2=abs(fract(kv*20.+n2*2.2+n3*.5)-.5); q2*=1.-.06*(1.-smoothstep(.0,.2+fwidth(kv)*10.,v2))*near*smoothstep(1.,.5,s.y); } q2*=.90+.2*smoothstep(.2,.8,n2); q2=mix(q2,${glsl(0xfffaf4)},line(pu,.03)*vf*.7); q2*=1.+.10*(n4-.5)*near; } m=mix(m,q2,in_); edge=mix(edge,line(s.x-.35,.12)*step(-.4,s.y),max(in_,line(s.x-.2,.4))); }`).join('\n')}
-          m=mix(m,${glsl(0xdcae55)},edge*.9); float hub=1.-smoothstep(12.8,13.,r); vec3 pod=mix(${glsl(0xffe9ec)},${glsl(0xfffaf2)},n3); float gl=0.; // 花心：三圈莲瓣往里收，正中一圈金的莲蓬
+        c=mix(c,m,on); k=mix(k,.42,on); } }
+      { float r=length(p-${at(HILL)}); if(r<${f2(HILL.foot)}){ vec2 q=p-${at(HILL)}; float a=atan(q.y,q.x); vec3 m=${glsl(0xffe9ea)}; float edge=0.,wide=1.+3.*fwidth(r); // 莲花坡：一层压一层的花瓣
+          ${[[62, 92, 22, 0], [44, 74, 18, .5], [28, 55, 14, 0], [12, 36, 10, .5]].map(([r0, r1, n, t]) => `if(r>${f2(r0 - .65 * (r1 - r0))}&&r<${f2(r1)}+wide){ vec2 s=petal(r,a,${f2(r0)},${f2(r1)},${f2(n)},${f2(t)}); float in_=smoothstep(0.,.25,s.x)*step(-.6,s.y); vec3 q2=mix(${glsl(0xd99a92)},${glsl(0xfbf0e6)},smoothstep(-.1,.95,1.-s.y)); { float kv=pu/max(.10,sqrt(max(0.,1.-pow(clamp(s.y,0.,1.),2.38)))),vn=abs(fract(kv*5.+(n2-.5)*.7+.5)-.5),vf=1.-smoothstep(60.,190.,D); q2*=(.84+.18*sqrt(max(0.,1.-pu*pu)))*mix(.80,1.,smoothstep(-.15,.5,s.y))*(.95+.1*n3); q2=mix(q2,q2*vec3(.86,.70,.68),(1.-smoothstep(.0,.05+fwidth(kv)*4.,vn))*smoothstep(1.05,.45,s.y)*vf*.7); { float v2=abs(fract(kv*20.+n2*2.2+n3*.5)-.5); q2*=1.-.06*(1.-smoothstep(.0,.2+fwidth(kv)*10.,v2))*near*smoothstep(1.,.5,s.y); } q2*=.90+.2*smoothstep(.2,.8,n2); q2=mix(q2,${glsl(0xfffaf4)},line(pu,.03)*vf*.7); q2*=1.+.10*(n4-.5)*near; } m=mix(m,q2,in_); edge=mix(edge,line(s.x-.35,.12)*step(-.4,s.y),max(in_,line(s.x-.2,.4))); }`).join('\n')}
+          m=mix(m,${glsl(0xdcae55)},edge*.9); if(r<13.2){ float hub=1.-smoothstep(12.8,13.,r); vec3 pod=mix(${glsl(0xffe9ec)},${glsl(0xfffaf2)},n3); float gl=0.; // 花心：三圈莲瓣往里收，正中一圈金的莲蓬
           ${[[7.2, 12.5, 24, 0, 0xbdd0de], [4.6, 9.4, 16, .5, 0xe9bfb6], [2.2, 6.2, 12, 0, 0xf0d59c]].map(([r0, r1, n, t, hex]) => `{ vec2 s=petal(r,a,${f2(r0)},${f2(r1)},${f2(n)},${f2(t)}); float on=smoothstep(0.,.06+fwidth(r),s.x)*step(-.3,s.y); vec3 q=mix(${glsl(0xfffdf8)},${glsl(hex)},smoothstep(.1,1.05,s.y)); q=mix(q,${glsl(0xfffdf6)},line(fract(a*${f2(n / TAU)}+${f2(t)})-.5,.012)*.6*step(s.y,.72)); pod=mix(pod,q*(.94+.1*n4),on); gl=mix(gl,line(s.x-.07,.045)*step(-.3,s.y),max(on,line(s.x-.05,.2))); }`).join('\n')}
           pod=mix(pod,${glsl(0xd9aa52)},gl); { float cr=1.-smoothstep(2.05,2.1,r); pod=mix(pod,${glsl(0xf5cc74)}*(.92+.16*n4),cr); for(int i=0;i<2;i++){ float f=float(i),rr=.75+f*.75,cn=6.+f*6.,t=fract(a*cn/6.28319+f*.5)-.5; float d=length(vec2(t*rr*6.28319/cn,r-rr)); pod=mix(pod,mix(${glsl(0xffffff)},${glsl(0x86ad98)},smoothstep(.0,.16,d)),(1.-smoothstep(.17,.18+fwidth(d),d))*cr); } pod=mix(pod,${glsl(0xdb9a30)},max(line(r-2.1,.06),line(r-12.75,.12))); }
-          m=mix(m,pod,hub); float on=1.-smoothstep(86.,90.,r+(n3-.5)*3.); c=mix(c,m*(.95+.1*n4),on); k=mix(k,.22,on); } }
+          m=mix(m,pod,hub); } float on=1.-smoothstep(86.,90.,r+(n3-.5)*3.); c=mix(c,m*(.95+.1*n4),on); k=mix(k,.22,on); } }
       { vec2 q=p-${at(TOWER)}; float r=length(q),a=atan(q.y,q.x); if(r<${f2(GARDEN + 1)}){ // 八色渠的园：绀琉璃地，金线照着渠的方向旋进去
           vec3 m=mix(${glsl(0x2c4a80)},${glsl(0x86a5cc)},smoothstep(.1,.9,n1*.3+n2*.35+n3*.35)); m=mix(m,${glsl(0xffdc94)},smoothstep(.70,.84,n4)*.55*near);
           float sw=a-${f4(CANAL.swirl / (CANAL.to - CANAL.from))}*(r-${f2(FLOWERS)}),x=fract(sw/${f4(TAU)}*8.)-.5,w=r*${f4(TAU / 8)}; // x = ±.5 是两条渠正中间，0 是渠
@@ -195,7 +197,7 @@ export function materials(uniforms, low) {
 }
 
 // 一丛叶：红 = 明暗，绿 = 金（脉、花心），蓝 = 金里偏白，alpha = 有没有
-function sprayTexture(n = 128) {
+export function sprayTexture(n = 128) {
   seedAt(5); const px = new Uint8Array(n * n * 4), leaves = Array.from({ length: 34 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + .5) / 34) * .37; return [.5 + Math.cos(a) * r, .5 + Math.sin(a) * r, a + span(-.5, .5), span(.085, .125), span(.35, 1)]; });
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const o = (x + y * n) * 4, u = (x + .5) / n, v = (y + .5) / n; let c = [0, 0, 0, 0];
