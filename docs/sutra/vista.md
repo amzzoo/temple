@@ -1,6 +1,9 @@
 # 远景：真 3D 低面模型加 Blender 烘好的贴图（#718）
 
 什么时候读：给任何一处天上场景加远景，或改 `backdrop.js`、`traya-vista.js`、`art/vista/` 之前。
+![从南门洞望进去](places/img/vista-gate.jpg)
+其他截图：[关和开 `?vista` 的对比](places/img/vista-compare.jpg)（左关右开）、[回头看南门、从高处看](places/img/vista-inside.jpg)、[走在里面](places/img/vista-walk.jpg)。
+
 样片在忉利天，网址加 `?vista` 才打开（`?go=trayastrimsa&vista`）；平常不下载、不显示。
 
 ## 经文怎么写城门、进城看见什么（和 [维基文库原文](https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷二十) 逐字比过；未和大正藏逐字校）
@@ -37,7 +40,7 @@
 | 显存（照下面的实测换算） | 约 93 MB | 约 25 MB | — |
 
 - **一张 2048×2048 贴图占多少显存：** 实测约 24.4 MB（RGBA、带缩小图；Chrome 显卡进程，放八张前后相减再除以八，Intel Iris Xe；算出来是 21.3）。webp 只省下载，不省显存；要省显存得换 KTX2 压缩贴图，这次没有做。
-- 整个场景（八个机位）：绘制 32–51 次，三角面 14.0–20.8 万；没有远景时两个机位各 49 次、17.2 万和 17.3 万。
+- 同一机位关、开 `?vista`：入口绘制 43 → 45 次、三角面 16.7 → 19.3 万；北边 26 → 27 次、11.3 → 13.8 万。开着时七个机位最多 46 次、21.6 万，每格 16.7 毫秒（944×505 的视窗，到了 60 格的上限）。
 - 手机没有在真机上看过。
 
 ## 活动范围
@@ -51,3 +54,7 @@
 1. 写自己的 `xxx-vista.js`：`layout(b, low)`、`puffs()`，构件不够就在 `kit.py`、`bake.py` 的 `JOBS` 加，另出一张图集（一张 4096×2048 装三十来件，还剩两成）。同一套构件可以直接用 `traya-vista-data.js`。
 2. 场景里一行：`await createBackdrop({ kit, size, atlas, clouds, horizon, layout, puffs, sky, aura, air, signal })`，把 `group` 放进场景，`update(tms)`、`dispose()` 照接。`sky` 是这一处的天色函数 `vec3 heaven(vec3 d)`，雾才接得上天；`aura` 是宝光的方向；`air` 是雾多厚。
 3. 照抄 `test/vista.test.js` 的预算和活动范围两项。近处的门、殿也想用烘好的图：`createBaked`。
+
+## 和参考视频比，还差什么
+
+参考视频的手法（暗门洞走到亮处、远近大小悬殊、雾分层、只有少数东西动）都用上了。还差：没有后期处理，光不会漫出来；近处的树和伞是低面模型，和烘好的远景粗细不一；天界要洁净，雾和明暗都比它轻，层次没有它深；入口的镜头近，看不到券顶；没有近处的大东西在动。
