@@ -18,7 +18,7 @@ export const SECURITY = {
 };
 
 // root = 发布目录（里面有 public/、shared/）。照片贴图照 public/textures/ 的档名列，所以要读目录
-export const MODEL_FILE = /^(?:jingshan\.bin|sutra\.json|sutra-[A-Za-z0-9]+\.bin|monk\d*-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas(?:-half)?\.(?:png|webp))|plaza-buddha\.glb|background-buddha\.glb)$/; // 双佛（#111）：两个确切的档名，不收别的 .glb； // -half：一半解析度的远景图集（#481，前台画质选项）
+export const MODEL_FILE = /^(?:jingshan\.bin|sutra\.json|sutra-[A-Za-z0-9]+\.bin|sumeru-[A-Za-z0-9]+\.bin|monk\d*-(?:vat\.bin|uv\.bin|index\.bin|color\.jpg|impostor-atlas(?:-half)?\.(?:png|webp))|plaza-buddha\.glb|background-buddha\.glb)$/; // 双佛（#111）：两个确切的档名，不收别的 .glb； // -half：一半解析度的远景图集（#481，前台画质选项）
 const modelRoutes = (root) => Object.fromEntries(fs.readdirSync(path.join(root, 'public/models')).filter((f) => MODEL_FILE.test(f)).sort().map((f) => [`/models/${f}`, `public/models/${f}`]));
 // 扫地、上香两个新动作的资料（temple-front#143）：只收这三个确切的档名；还没同步进来时没有这个文件夹，就没有路由
 export const COURT_FILE = /^(?:actions\.json|(?:sweep|incense)\.bin)$/;
