@@ -127,7 +127,7 @@ vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 p){
   vec3 env=mix(skyTone(R),seaTone(R,p.y)*1.5+vec3(.05,.09,.10),wet); env=mix(env,mix(${v3(.5, .27, .10)},${v3(.95, .60, .28)},smoothstep(-.2,.6,R.y)*(.5+.8*texture2D(grain,R.xz*.8+.1).r)),inside); env+=warm*(.35+.35*texture2D(grain,R.xz*.4+p.xz*.05).r);
   float s=max(dot(R,SUN),0.); env+=${v3(3.2, 2.9, 2.3)}*sunk*(pow(s,24.)*mix(1.,.12,wet)+mix(.35,.16,wet)*pow(s,5.))*(.4+1.1*texture2D(grain,R.xz*1.7+p.xz*.21).r)*(1.-inside);
   float shine=dot(env,vec3(.35,.45,.2)); vec3 stone=base*L*.62+env*gloss*(.035+.38*fres)*(1.-.6*inside), gold=base*(mix(env,vec3(shine),.72)*.72+mix(L,vec3(dot(L,vec3(.35,.45,.2))),.6)*.30);
-  float own=min(glow,1.), bead=mix(1.,.42+.62*max(dot(N,V),0.),step(.95,glow)); return mix(stone,gold,metal)*(1.-.75*own)+base*glow*1.25*bead; // 自己发光的：珠子中间亮、边上柔
+  float own=min(glow,1.), bead=mix(1.,.42+.62*max(dot(N,V),0.),step(.5,glow)); return mix(stone,gold,metal)*(1.-.75*own)+base*glow*1.25*bead; // 自己发光的：珠子中间亮、边上柔
 }`;
 export const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
@@ -151,7 +151,7 @@ export function materials(tex, lowPower = false) {
           if(v>.62+.36*abs(sin(vU.x*3.14159))||(min(.5-a.x,.5-a.y)>w&&bead>.17&&v>.05)) discard; if(bead<.17){ base=${v3(1, .93, .78)}; metal=0.; glow=.55; }
         } else if(vU.y>=0.){ // 浮雕：法线、凹处的暗、包金
           float s=ux.x*uy.y-uy.x*ux.y; vec3 A=normalize(dx*uy.y-dy*ux.y+1e-9), B=normalize(dy*ux.x-dx*uy.x+1e-9); if(s<0.){ A=-A; B=-B; } vec2 n=(t.xy*2.-1.)*1.25;
-          N=normalize(N*sqrt(max(.12,1.-dot(n,n)))+A*n.x-B*n.y); base=mix(base,${v3(.93, .60, .19)},t.a)*(.25+.75*t.b); metal=mix(metal,1.,t.a); gloss=mix(gloss,1.,t.a); glow*=(1.-t.a)*t.b;
+          N=normalize(N*sqrt(max(.12,1.-dot(n,n)))+A*n.x-B*n.y); base=mix(base,${v3(.93, .60, .19)},t.a)*(.25+.75*t.b); metal=mix(metal,1.,t.a); gloss=mix(gloss,1.,t.a); float pane=step(.5,glow); base*=1.-.45*pane*t.a; glow*=(1.-t.a)*t.b*(1.+.75*pane); // 透光的窗：玻璃亮，格子背着光
         }
         vec3 tone=finTone(base,wpos); N=finTurn(N,(.06+.1*metal)*(1.-leaf)); // 宝石的纹脉、金的细磨（finish.js）
         vec3 c=lit(tone,metal,gloss*(1.3-1.6*finRough),glow,N,wpos); c+=finRim*pow(1.-max(dot(N,normalize(cameraPosition-wpos)),0.),2.6)*.16*gloss*(1.-metal)*(1.-leaf);
@@ -255,7 +255,7 @@ export function surface(U, land, low) {
           vec2 s=seaSlope(p)+rings; float up=d.y+dot(s,normalize(d.xz+.001))*.40, hole=smoothstep(.28,.62,up), sun=max(dot(normalize(vec3(d.x+s.x*.7,d.y,d.z+s.y*.7)),SUN),0.);
           float high=texture2D(wave,p*.037-clock*.006).b, web=texture2D(caus,p*.062+s*.10+clock*vec2(.012,.009)).r*(.25+1.1*high);
           c=mix(mix(seaTone(d,cameraPosition.y),depthTone(3.+9.*(1.-d.y)),smoothstep(.0,.22,d.y))*(.80+.5*high),${v3(.27, .76, .76)}*(.82+dot(s,vec2(.5,.7))),hole*.86)+${v3(.46, .82, .77)}*web*(.12+.62*hole)*(1.-.5*smoothstep(.35,.85,d.y))+${v3(1.0, .96, .80)}*(pow(sun,60.)*2.4+pow(sun,9.)*.5);
-          c=mix(veil(c,wpos,.45*hole),seaTone(d,cameraPosition.y),(1.-exp(-(SEA-cameraPosition.y)*.045))*(1.-.35*hole)); al=1.; }
+          c=mix(veil(c,wpos,.45*hole),seaTone(d,cameraPosition.y),(1.-exp(-(SEA-cameraPosition.y)*.062))*(1.-.30*hole)); al=1.; }
         gl_FragColor=vec4(c,al);${END}}`,
   }));
   m.name = 'sea-surface'; m.position.y = SEA; m.renderOrder = 4; m.frustumCulled = false; return m;

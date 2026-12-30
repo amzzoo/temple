@@ -66,7 +66,7 @@ export function stairs(low) {
 }
 // 栏楯一间：望柱托宝珠，中间一块浮雕的板。z 由 0 到 -len，drop 是这一间降多少
 export function rail(len, drop, band, key, low) {
-  const m = new Relief(), y = (z) => drop * z / len, n = low ? 4 : 6; m.lathe(0, 0, [[.17, -.3], [.17, .16, 'gold'], [.12, .98, 'shell'], [.2, 1.04, 'gold'], [.12, 1.16, 'gold']], n); m.ink('pearl', 1, .8).ball(0, 1.31, 0, .18, low ? 5 : 8);
+  const m = new Relief(), y = (z) => drop * z / len, n = low ? 4 : 6; m.lathe(0, 0, [[.17, -.3], [.17, .16, 'gold'], [.12, .98, 'shell'], [.2, 1.04, 'gold'], [.12, 1.16, 'gold']], n); m.ink('pearl', 1, .8).ball(0, 1.29, 0, .155, low ? 5 : 8);
   const P = (x, h, z) => [x, h + y(z), z], a = -.14, b = -len + .14, w = Math.max(.25, Math.round(len / .66 * 96 / 1024 * 8) / 8);
   for (const s of [-1, 1]) { const q = [P(s * .045, .12, a), P(s * .045, .12, b), P(s * .045, .78, b), P(s * .045, .78, a)]; m.ink(key).strip(s < 0 ? [q[1], q[0], q[3], q[2]] : q, band, 0, w); m.ink('gold').quad(...(s < 0 ? [P(s * .1, .8, b), P(s * .1, .8, a), P(s * .1, .94, a), P(s * .1, .94, b)] : [P(s * .1, .8, a), P(s * .1, .8, b), P(s * .1, .94, b), P(s * .1, .94, a)])); }
   m.ink('gold').quad(P(-.1, .94, a), P(.1, .94, a), P(.1, .94, b), P(-.1, .94, b)); if (!low) m.ink('gold', .5).quad(P(.1, .8, a), P(-.1, .8, a), P(-.1, .8, b), P(.1, .8, b)); return m.done();

@@ -92,7 +92,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   many('palace', fine(C.palace(low), { shade: .55 }), PALACES.map((p) => [p.x, FLOOR, p.z, p.ry]), PALACES.map((_, i) => [0xffffff, 0xf4e4ff, 0xdffcf4, 0xfff0d8][(i >> 1) % 4])); for (const p of PALACES) { shine(p.x, FLOOR + 4, p.z, 24, .2, amber); shine(p.x, FLOOR + 15.8, p.z, 5, .4); }
   await fin.rest(); many('side-hall', fine(C.sideHall(low), { shade: .55 }), SIDES.map((p) => [p.x, FLOOR, p.z, p.side > 0 ? 0 : PI])); many('treasure', fine(C.treasure(low)), SIDES.map((p) => [p.x, FLOOR + DECKS[2].high, p.z]), [0xffffff, 0x9fe4ea]); for (const p of SIDES) { shine(p.x, FLOOR + 4.9, p.z, 15, .5, p.side > 0 ? white : [.6, .95, 1]); shine(p.x, FLOOR + 4, p.z, 34, .2, amber); }
   const COL = 15 / 1.75; many('dragon-column', fine(pillar({ H: COL, r: .56, coil: true, pearl: true, low })), COLUMNS.map((p) => [p.x, FLOOR, p.z, p.x > 0 ? PI : 0, 1.75])); for (const p of COLUMNS) shine(p.x, FLOOR + 13.9, p.z, 9, .6, white);
-  many('banner', kit.get('banner'), BANNERS.map((p) => [p.x, FLOOR, p.z, 0, 1.6])); many('pearl-lamp', fine(P.lamp(low ? 6 : 9)), LAMPS.map((p) => [p.x, FLOOR + (Math.abs(p.x) > 47 && Math.abs(p.x) < 53 ? 0 : 0), p.z, 0, 1.3])); for (const p of LAMPS) shine(p.x, FLOOR + 4, p.z, 6, .5, white);
+  many('banner', kit.get('banner'), BANNERS.map((p) => [p.x, FLOOR, p.z, 0, 1.6])); many('pearl-lamp', fine(P.lamp(low ? 7 : 12)), LAMPS.map((p) => [p.x, FLOOR + (Math.abs(p.x) > 47 && Math.abs(p.x) < 53 ? 0 : 0), p.z, 0, 1.3])); for (const p of LAMPS) shine(p.x, FLOOR + 4, p.z, 6, .5, white);
   one('kiosk', fine(C.kiosk(low), { shade: .55 }), KIOSK.x, FLOOR, KIOSK.z); shine(KIOSK.x, FLOOR + 16.5, KIOSK.z, 7, .5); shine(KIOSK.x, FLOOR + 4, KIOSK.z, 24, .25, amber); await fin.rest();
   // 明珠庭的柱廊
   const bay = 2 * PEARLS.out * Math.sin(PI / PEARLS.n), ringAt = (i) => (i + .5) / PEARLS.n * PI * 2, arc = []; for (let i = 0; i < PEARLS.n; i++) { const a = ringAt(i), b = ringAt(i + 1), x = PEARLS.x + Math.cos(a) * PEARLS.out, z = PEARLS.z + Math.sin(a) * PEARLS.out; arc.push([x, FLOOR, z, -Math.atan2(PEARLS.z + Math.sin(b) * PEARLS.out - z, PEARLS.x + Math.cos(b) * PEARLS.out - x), 1]); shine(x, FLOOR + 9.15, z, 4, .45, white); }
@@ -108,7 +108,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const shells = [[PEARLS.x, FLOOR + .7, PEARLS.z - .5, -PI / 2, 4.6]]; for (let i = 0; i < (low ? 4 : 6); i++) { const a = i / (low ? 4 : 6) * PI * 2 + .39; shells.push([PEARLS.x + Math.cos(a) * 5.4, FLOOR + .45, PEARLS.z + Math.sin(a) * 5.4, Math.atan2(Math.cos(a), Math.sin(a)), 1.05]); }
   const town = (x, z) => z < -83 && z > CITY.z1 - 5 && Math.abs(x) < q + 4, free = (x, z) => !town(x, z) && Math.abs(x) > (z < REST.z0 + 6 && z > REST.z1 - 6 ? 14.6 : 10) && land(x, z) < -3.2; // 礁坡和城外
   await fin.rest();
-  const rocks = [], weeds = [], green = [], count = () => sets.reduce((n, s) => n + s[0].length, 0), most = low ? 58 : 132;
+  const rocks = [], weeds = [], green = [], count = () => sets.reduce((n, s) => n + s[0].length, 0), most = low ? 56 : 112;
   for (let i = 0; i < 900 && rocks.length < 16 + 72 * lots; i++) { const x = span(-90, 90), z = span(-84, 46), s = span(.9, 4); if (free(x, z) && Math.abs(x) > 16) rocks.push([x, land(x, z) - s * .15, z, rnd() * 6.3, s * span(.8, 1.5), s * span(.6, 1.5), s]); }
   for (let i = 0; i < 100 + 1500 * lots; i++) { // 沿阶两旁一路都有：近处密，远处疏
     const near = i % 3, z = span(-82, 44), x = (rnd() < .5 ? -1 : 1) * (near ? span(10.4, 24) : span(18, 80)); if (!free(x, z)) continue;

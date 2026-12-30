@@ -47,7 +47,7 @@ export function sideHall(low) { // 侧殿：四面敞开，抬头是莲花的藻
 }
 export function treasure(low) { // 侧殿中间供的一颗大宝珠，坐在莲花上
   const m = new Relief(), n = low ? 14 : 24; m.ink('lapis').drum(0, 0, 2.7, 0, 2.5, .7, n, 'gems', 1); m.lathe(0, 0, [[2.5, .7], [2.2, .8, 'gold'], [1.5, 1, 'gold'], [1.3, 1.5, 'navy'], [1.6, 1.7, 'gold']], n); m.ink('shell').drum(0, 0, 1.5, 1.6, 2.4, 2.5, n, 'petal', 1); m.lathe(0, 0, [[2.4, 2.5], [1.3, 2.4, 'gold']], n);
-  m.ink('pearl', 1, 1.5).ball(0, 3.65, 0, 1.35, low ? 14 : 24); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2, P = (q, y, e = 0) => [Math.cos(a + e) * q, y, Math.sin(a + e) * q]; m.ink('gold', 1, .3).tri(P(1.5, 2.5, -.28), P(1.5, 2.5, .28), P(1.62, 4.1)); } return m.done();
+  m.ink('pearl', 1, 1.5).ball(0, 3.65, 0, 1.35, low ? 14 : 24); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2, P = (q, y, e = 0) => [Math.cos(a + e) * q, y, Math.sin(a + e) * q]; m.ink('gold', 1, .45).tri(P(1.5, 2.5, -.28), P(1.5, 2.5, .28), P(1.62, 4.1)); } return m.done();
 }
 export function bed(r, key) { const m = new Relief(), n = r > 5 ? 36 : 24; m.ink('lapis').drum(0, 0, r, 0, r, .62, n, 'gems', Math.round(r * .8)); m.lathe(0, 0, [[r, .62], [r - .5, .62, 'gold'], [r - .55, .4, key], [.01, .8, 0x9a8c6c]], n); return m.done(); }
 export function arcade(low) { // 明珠庭的一间：一根柱、一道圆拱。原点在柱脚，拱往 +x 伸到下一根
