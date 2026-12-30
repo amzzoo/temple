@@ -15,6 +15,7 @@ import { canSqueeze } from './bc3.js';
 import { CLOUD_Y, RIM, ground, nandaPool, planTexture, rimRail, rimRows, skirt, water } from './traya-land.js';
 import { PLAN, billows, heavens, materials, netTexture, noiseTexture, softDot, veils } from './traya-look.js';
 import { C, rgb, rnd, seedAt, span } from './traya-mould.js';
+import { foot } from './traya-summit.js';
 import * as F from './traya-palaces.js';
 import { CROWN, PAIRS, blossom, cloudTuft, dayTree, planting, treeCrown, treeWood } from './traya-plants.js';
 
@@ -125,9 +126,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   root.add(stairs.group); const steps = new T.Box3(new T.Vector3(STAIRS.x0 - 2, CLOUD_Y - 2, STAIRS.lanes[0].z - 6), new T.Vector3(STAIRS.x1 + 16, 3, STAIRS.lanes[2].z + 6)); // 三道宝阶
   const small = lowPower || !!renderer && !canSqueeze(renderer), far = await backdrop({ lowPower, small, renderer, signal }), arch = await southGate({ small, renderer, breath: far.breath, signal }), archBox = new T.Box3(new T.Vector3(-GATE.wide, 0, GATE.z0 - 5), new T.Vector3(GATE.wide, 60, GATE.z1 + 5)), lens = new T.Frustum(), eye = new T.Matrix4(); root.add(arch); // 南门；显卡不能压贴图的用小的一份
   const clouds = scenery(field, mat.stone); root.add(far.group); seedAt(64); // 远景在活动范围外
-  for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
+  for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275 || z > G && Math.abs(x) < 34) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);
-  root.add(billows(clouds, tex, CLOUD_Y));
+  clouds.push(...foot(CLOUD_Y)); root.add(billows(clouds, tex, CLOUD_Y));
   // 北边升上夜摩天的云路（设计）：一团团云接成宽阔的坡，越远越高、越窄
   seedAt(17); const road = [], roadTint = [];
   for (let i = 0; i < 34; i++) { const t = i / 33, w = 9 - 4.5 * t, x = -70 * t * t, y = -5.2 + 4 * t + 52 * t * t, z = -G - 9 - 190 * t; for (const s of [-1, 1]) { road.push([x + s * w * span(.8, 1.15), y + span(-.8, .5), z + span(-2, 2), rnd() * 6.3, span(10, 14) * (1 - .3 * t), span(6, 8) * (1 - .25 * t), span(9, 12) * (1 - .3 * t)]); roadTint.push([0xfff4e4, 0xf1f3fb, 0xffe9e2][(i + (s > 0 ? 1 : 0)) % 3]); } }

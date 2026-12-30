@@ -319,5 +319,4 @@ if 'kit' in want: kit_parts()
 if 'city' in want:
     with model('city', 'royal', unit=.002, reach=3.2): palace(False)
     with model('city', 'royalFar', unit=.002, reach=3.2): palace(True)
-    city()
 for f in files: write(f)

@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { CITY, GARDENS, GROUND_HALF as G, HALL, NAGA, PALACE, PONDS, POOL, SHORE, STAIRS, TREE } from '../shared/trayastrimsa.js';
 import { EDGE_Z } from './jeweled-stairs.js';
+import { summit } from './traya-summit.js';
 import { C, K, Mould, SEVEN } from './traya-mould.js';
 import { PLAN, texture } from './traya-look.js';
 
@@ -70,7 +71,7 @@ export function skirt() {
     for (const [z, e] of [[LANE0, 1], [LANE1, -1]]) { const q = [[G, y0, z + d * e], [RIM, y0, z + d * e], [RIM, y1, z + d * e], [G, y1, z + d * e]]; m.quad(...(e > 0 ? q : q.reverse()), hex); }
   }
   for (const z of [LANE0 - 1.7, LANE1 + 1.7]) { m.box(RIM - 1.6, CLOUD_Y, z - 1.7, RIM + 7, .5, z + 1.7, C.silver, { side: [K.petals, .9, 1.2] }); m.box(RIM - 1.9, .5, z - 1.9, RIM + 7.3, 1.1, z + 1.9, C.gold); m.finial(RIM + 3, 1.1, z, .95, C.crystal); } // 阶首两座石台，收住外缘的断口
-  for (let i = 0; i < 40; i++) m.box(-SOUTH, CLOUD_Y, RIM + i * .6, SOUTH, -(i + 1) * .3 - (i > 20 ? (i - 20) * .2 : 0), RIM + (i + 1) * .6, i % 2 ? C.shell : 0xe6d3ad, { r: 0 }); // 南边来的阶道，下到须弥山
+  summit(m, RIM, CLOUD_Y); // 南边：下到须弥山
   return m.done(0);
 }
 export function rimRail(lod) { const m = new Mould(lod); m.box(-2, 0, -.2, 2, .2, .2, C.shell, { r: .03 }); m.rail(-2, 0, 2, 0, .2, 1.1, 4); return m.done(); } // 平台边的栏楯，一段 4 米
