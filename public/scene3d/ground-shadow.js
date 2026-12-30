@@ -17,7 +17,7 @@ import { WORLD } from '../shared/rules.js';
 import { MOUNTAIN_ID, elevation } from '../shared/land.js';
 
 // 山水寺院的地面：两段登山的踏步照 scripts/temple.py，每级的面比坡线中点高半级
-const LANDSCAPE = { elevation, flights: [{ axis: 'x', from: -14, to: -34, y0: .08, y1: 8.08, n: 50 }, { axis: 'x', from: -54, to: -70, y0: 8.0875, y1: 15.0875, n: 40 }] };
+export const LANDSCAPE = { elevation, flights: [{ axis: 'x', from: -14, to: -34, y0: .08, y1: 8.08, n: 50 }, { axis: 'x', from: -54, to: -70, y0: 8.0875, y1: 15.0875, n: 40 }] };
 const STANCE = [[-.103, .045, 0], [.103, .045, 0]]; // 小和尚站着时两只脚在哪里（自己的左右、前后）、离地多高
 const ROWS = 14, FAR = 60; // 一个人的影子最多跨 14 级；60 米外不画
 
@@ -47,7 +47,7 @@ float sole(vec4 foot){ vec2 d=(vP.xz-foot.xy)/vBody.z; vec2 q=vec2(d.x*vBody.y-d
   float e=length(q/vec2(.09,.16)), up=foot.z*9.; return (1.-smoothstep(.45,1.5+up,e))/(1.+up*1.6)*exp(-9.*abs(vP.y-foot.w)); }
 void main(){
   float size=vBody.z, sit=vBody.w, r=length(vP.xz)/size, near=exp(-abs(vP.y)*3.);
-  float dark=max(sole(vA),sole(vB))*(1.-sit), ring=exp(-r*r*mix(5.,3.6,sit))*(1.-smoothstep(.4,.72,r))*near;
+  float dark=max(sole(vA),sole(vB))*max(0.,1.-sit), ring=exp(-r*r*mix(5.,3.6,sit))*(1.-smoothstep(.4,.72,r))*near;
   float a=1.-(1.-dark*.62)*(1.-ring*mix(.34,.6,sit));
   float h=0., thrown=0.; float k2=dot(light.xy,light.xy);
   if(light.z>0.&&k2>.0001){ // 地面上这一点，被身上多高的地方挡住
@@ -91,7 +91,7 @@ export function createShadows() {
       root = mesh; while (root.parent) root = root.parent;
       ground = root.userData.ground || (WORLD.map === MOUNTAIN_ID ? LANDSCAPE : null); look(tms);
     },
-    // yaw 朝向；feet：两只脚 [左右, 前后, 离地]，以人为准、单位米，不给就当站着；size 1 是访客；sit 0–1；
+    // yaw 朝向；feet：两只脚 [左右, 前后, 离地]，以人为准、单位米，不给就当站着；size 1 是 1.76 米高的人；sit 0 站着、1 坐着，拜下去更低可以大于 1；
     // y：站在这么高的一块平的东西上（座、台），不看场景的地面；level：场景没有说地面时用的高度
     add(x, z, yaw, { feet = STANCE, size = 1, sit = 0, fade = 1, y = null, level = 0 } = {}) {
       if (n === room) grow(n + 1);

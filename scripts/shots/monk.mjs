@@ -15,6 +15,7 @@ export default async function ({ app, ev, until, shot, sleep, repo, args: [map, 
   const cam = (turn, pitch, dist) => ev(`(()=>{const d=__js.scene.debug;Object.assign(d.cam,{yaw:d.me().ry+${turn},pitch:${pitch},dist:${dist}});})()`);
   const cost = async (label) => console.log(label, await ev(`new Promise(r=>{let n=0,a;const f=t=>{a??=t;if(++n>60)r(JSON.stringify({ms:Math.round((t-a)/6)/10,calls:__js.scene.renderer.info.render.calls,triangles:__js.scene.renderer.info.render.triangles,v:__js.scene.debug.visitors?.()}));else requestAnimationFrame(f)};requestAnimationFrame(f)})`));
   if (at) await put(...at.split(',').map(Number));
+  console.log('人物资料，每次下载几个字节', await ev(`JSON.stringify(performance.getEntriesByType('resource').filter(e=>/models\\/monk/.test(e.name)).map(e=>[e.name.split('/').pop(),e.transferSize]))`));
   const [x0, z0] = [q.x, q.z]; await cam(Math.PI, .155, 6.6); await sleep(900); await cost('背面'); if (want('back')) await shot('back');
   if (want('face')) { await cam(.35, .1, 1.7); await sleep(900); await shot('face'); }
   if (want('worship')) for (const [k, s] of [[1, 1600], [2, 3000]]) { await ev(`${ME}.anim={type:'worship',t0:performance.now()-${s}+1000,dur:18000}`); await cam(1.1, .2, 3); await sleep(1000); await shot('worship' + k); }

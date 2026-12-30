@@ -3,6 +3,7 @@
 // 对外的方法和 createMountain 一样。位置只画服务器确认过的；看不到大家时不画别人（pilgrims.js）。
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
+import { footing } from './ground-shadow.js';
 import { createFlights, flySpotOf, HIGH } from './flight.js';
 import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
@@ -119,7 +120,8 @@ export function createRealm(cv, opts, { elevation, load }) {
   }
 
   const crowd = new THREE.Group(); crowd.visible = false; // 访客都在这一组；地方载好、有了灯光和地面才画
-  const people = pilgrims(crowd, S, { heightAt: feetOn(elevation), selected: opts.selected, lowPower, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
+  const rough = feetOn(elevation), stand = (x, z) => (scene.userData.ground ? footing(scene.userData.ground, x, z) : rough(x, z)); // 场景说了踏步在哪里，就踩在那一级上
+  const people = pilgrims(crowd, S, { heightAt: stand, selected: opts.selected, lowPower, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xffd078, transparent: true, opacity: 0 }));
   marker.rotation.x = -Math.PI / 2; marker.visible = false;
   scene.add(crowd, marker);
