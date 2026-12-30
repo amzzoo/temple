@@ -93,7 +93,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   const TRAIL = low ? 2 : 4, extra = PLACES.length * TRAIL, light = glows([[0, 13, 40, 13], [40, 13, 0, 13], [0, 13, -40, 13], [-40, 13, 0, 13], [0, 16.6, 0, 6], [0, 80.5, 0, 7]].map(([x, y, z, s]) => [HALL.x + x, HALL.y + y, HALL.z + z, s]).concat(POSTS.map(([x, z]) => [x, elevation(x, z) + POST.high + .3, z, 2.6])), extra, mat.make); root.add(light);
   const spark = light.geometry.attributes.at, base = light.userData.fixed, past = PLACES.map(() => []);
   const deliver = (dt, at, now) => {
-    const live = gifts.step(dt, at), n = { lamp: 0, parasol: 0, wreath: 0 };
+    const live = gifts.step(dt, at, globalThis.innerWidth < globalThis.innerHeight), n = { lamp: 0, parasol: 0, wreath: 0 };
     gifts.items.forEach((o, i) => {
       const bob = .06 * Math.sin(now * .9 + i * 1.7), P = past[i]; if (o.size > 0) { place(sent[o.kind], n[o.kind]++, o.x, o.y + bob, o.z, o.kind === 'wreath' ? -o.turn : now * .12 + i, o.size); if (o.on && o.t < 1) { P.unshift([o.x, o.y, o.z]); P.length = Math.min(P.length, TRAIL * 5); } else if (P.length) P.pop(); } else P.length = 0;
       for (let j = 0; j < TRAIL; j++) { const p = j ? P[j * 5 - 1] : o.size > 0 ? [o.x, o.y + (o.kind === 'lamp' ? .45 : 0), o.z] : null; spark.setXYZW(base + i * TRAIL + j, ...(p || [0, -50, 0]), p ? (j ? 1.5 - j * .25 : o.kind === 'lamp' ? .8 + 2.4 * (o.going || 0) : 2.6 * (o.going || 0)) : 0); }

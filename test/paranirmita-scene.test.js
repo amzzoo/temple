@@ -9,7 +9,7 @@ import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 globalThis.fetch = async (u) => ({ ok: true, blob: async () => readFileSync(new URL('../public' + u, import.meta.url)) }); globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
-const { armLength } = await import('../public/scene3d/geom.js'), { buildScene, land } = await import('../public/scene3d/paranirmita-scene.js'), { createGifts, PLACES, WAIT } = await import('../public/scene3d/paranirmita-gifts.js'), { RINGS, RIM, layout } = await import('../public/scene3d/paranirmita-far.js'), { KIT, SIZE } = await import('../public/scene3d/paranirmita-vista-data.js'), { Builder, nearest } = await import('../public/scene3d/backdrop.js');
+const { armLength, orbit } = await import('../public/scene3d/geom.js'), { eyeLevel } = await import('../public/scene3d/pilgrims.js'), { buildScene, land } = await import('../public/scene3d/paranirmita-scene.js'), { createGifts, PLACES, WAIT } = await import('../public/scene3d/paranirmita-gifts.js'), { RINGS, RIM, layout } = await import('../public/scene3d/paranirmita-far.js'), { KIT, SIZE } = await import('../public/scene3d/paranirmita-vista-data.js'), { Builder, nearest } = await import('../public/scene3d/backdrop.js');
 const w = buildParanirmita(), FREE = /^(sky|ground|glows|petals|flowers|bees|rides.*|gift-.*|backdrop.*)$/;
 const clear = (x, z) => [[.15, .15], [-.15, .15], [.15, -.15], [-.15, -.15]].every(([a, b]) => walkable(x + a, z + b, w));
 function triangles(o, each, top) {
@@ -45,6 +45,20 @@ test('「他化」：站定了才送来，从宝殿的光里来，停在身边�
   run(.5, { ...at, x: 9 }); assert.ok(g.items.some((v) => v.t > 0 && v.t < 1)); run(3, { ...at, x: 9 }); assert.ok(g.items.filter((v) => !v.on).length === 0 || g.home); g.step(.05, { ...at, x: 9, y: at.y + 20 }); assert.ok(g.items.every((v) => !v.on)); run(4, { ...at, x: 9, y: at.y + 20 }); assert.ok(g.items.every((v) => v.size === 0));
   assert.deepEqual([...new Set(PLACES.map((v) => v.kind))].sort(), ['lamp', 'parasol', 'wreath']);
   for (const f of readdirSync(new URL('../public/scene3d/', import.meta.url)).filter((f) => f.startsWith('paranirmita-'))) assert.doesNotMatch(readFileSync(new URL('../public/scene3d/' + f, import.meta.url), 'utf8'), /pilgrims|monk|avatar|aAnim|fillText/i, f); // 没有真人的影子、倒影、人形、文字
+});
+
+test('竖屏手机到达时，送来的莲灯整盏在画面里（至少 4 盏），不挡人、不挡路、不挡大殿的门；横屏的停法不变；转屏会重新送', () => {
+  const x = 0, z = 178, y = elevation(x, z), at = { x, y: y + 1.3, z }, g = createGifts([[0, 32, -30], [38, 20, 115], [-60, 15, 90], [90, 20, 60]], elevation), run = (s, tall) => { for (let i = 0; i < s * 20; i++) g.step(.05, at, tall); };
+  const spots = () => g.items.map((o) => [o.x, o.y, o.z].map((v) => +v.toFixed(3)));
+  const view = (w, h) => { const c = new T.PerspectiveCamera(55, w / h, .075, 330), f = new T.Vector3(x, y + eyeLevel(6.6), z), p = orbit(f, 0, .155, 6.6); c.position.set(p.x, p.y, p.z); c.lookAt(f); c.updateMatrixWorld(); return (a, b, d) => new T.Vector3(a, b, d).project(c); }; // 和 realm.js 到达时的镜头一样
+  const lamps = (P) => g.items.filter((o) => o.kind === 'lamp').map((o) => [[-.5, 0], [.5, 0], [0, .5], [0, -.4]].map(([a, b]) => P(o.x + a, o.y + b, o.z))).filter((q) => q.every((v) => Math.abs(v.x) < 1 && v.y < .8 && v.y > -.72 && v.z < 1)); // 下面是动作钮，上面是角上的钮
+  run(9, false); const wide = spots(); for (const o of g.items) if (o.kind !== 'parasol') assert.ok(Math.abs(Math.atan2(o.x - x, z - o.z)) > .5); assert.equal(lamps(view(390, 844)).length, 0, '横屏的停法在竖屏上看不到，所以要另外排');
+  run(12, true); assert.notDeepEqual(spots(), wide); assert.ok(g.items.every((o) => o.t === 1));
+  for (const [w, h] of [[390, 844], [360, 800], [412, 915], [768, 1024]]) { const P = view(w, h), seen = lamps(P); console.log(`${w}×${h} 看得到 ${seen.length} 盏`); assert.ok(seen.length >= 4, `${w}×${h}：${seen.length}`);
+    const man = P(x + .55, y + 1, z).x, door = P(HALL.x + 9, HALL.y + 10, HALL.z + 34).x; for (const q of seen) { const near = Math.min(...q.map((v) => Math.abs(v.x))); assert.ok(near > man && near > door, `${near}`); } }
+  for (const o of g.items) if (o.kind !== 'parasol') { assert.ok(Math.abs(o.x) > 1.5 && Math.abs(o.x) < 4, '中间留着路'); assert.ok(z - o.z >= 3.9 && z - o.z < 10.5); }
+  { const P = view(390, 844), rows = g.items.filter((o) => o.kind === 'lamp' && o.x > 0).map((o) => ({ top: P(o.x, o.y + .45, o.z).y, foot: P(o.x, o.y - .36, o.z).y, x: P(o.x, o.y, o.z).x })).sort((a, b) => a.foot - b.foot); console.log(rows.map((r) => `${r.x.toFixed(2)}：${r.foot.toFixed(3)}～${r.top.toFixed(3)}`).join('，')); for (let i = 1; i < rows.length; i++) assert.ok(rows[i].foot > rows[i - 1].top - .012, '一盏叠着一盏'); }
+  run(12, false); assert.deepEqual(spots(), wide, '转回横屏，和原来一样');
 });
 
 test('远景：都在飞得到的地方外面，一重比一重高，北边低、大殿露得出来；贴图够细；下载 1.3 MB、手机 0.6 MB 以内', () => {
