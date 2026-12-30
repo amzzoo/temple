@@ -90,3 +90,4 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 山水寺院走近才下载（#693）：`public/scene3d/land-parts.js`（`loadParts`、`FIGURE_PARTS` 人物、`GROUND_PARTS` 地面、`wanted` 站在哪里要什么）；`land-list.js` 是拆档脚本写的位置清单，不要手改；`mountain.js` 先载地面、人物和看得到的，其余离 40 米以内或看得到才载，失败一直再试。
 - `public/scene3d/realm.js`：天上各处共用的步行画面（#694），接口同 `createMountain`；每个地方一个 `*-scene.js`，输出 `buildScene()`，没有或载入失败就用共享地图的地面和方块顶替。`public/edge.js`：走到尽头自动送 `go`，冷却到期再送。`scripts/shots/heaven.mjs`：用 `scripts/shot.mjs` 走一遍湖山 → 须弥山 → 忉利天 → 回来。
 - `docs/3d-research.md`：网上关于 Astra 6.3 和 Claude 做 3D 的比较、效果图链接、技巧（#683）。
+- `public/scene3d/jeweled-stairs.js`：三道宝阶（#675），由 `trayastrimsa-scene.js` 接上。`public/scene3d/near-far.js`：近处画细的、远处换粗的，两处共用。先下载下一处：`public/app.js` 的 `lookAhead`（快走到湖山尽头载须弥山，上了须弥山阶道载忉利天；低画质、省流量不做）。
