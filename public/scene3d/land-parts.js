@@ -1,0 +1,56 @@
+// 山水寺院的构件：一个构件一个档（#693），走到哪里载哪里。拆档见 scripts/split-models.mjs。
+import * as T from '../vendor/three.module.min.js';
+import { LAND } from './land-list.js';
+import { drawn, unpack } from './landscape.js';
+
+// 人物（pilgrims.js、daily.js、mountain.js 的远近脸）用到的；别的地图也用这一份
+export const FIGURE_PARTS = ['head', 'headFar', 'robe', 'wrap', 'arm-1', 'arm1', 'leg-1', 'leg1', 'sit'];
+// 地形、水面和走得到的地面：一定最先载，不让人走在空中
+export const GROUND_PARTS = ['terrain', 'path', 'lake', 'court', 'entry', 'mid', 'peak', 'platform', 'forecourt', 'ascent', 'pass'];
+
+const jobs = new Map(); // 构件 → 正在下载或已经下载好的
+async function get(name, signal) {
+  const r = await fetch(`/models/land-${name}.bin`, { signal });
+  if (!r.ok) throw new Error(`Land HTTP ${r.status} ${name}`);
+  return unpack(await r.arrayBuffer()).get(name);
+}
+function one(name, signal) {
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  let job = jobs.get(name);
+  if (!job) {
+    job = { users: 0, done: false, stop: new AbortController() };
+    const drop = () => { if (jobs.get(name) === job) jobs.delete(name); };
+    job.drop = drop;
+    job.part = get(name, job.stop.signal).then((p) => { job.done = true; return p; }, (e) => { drop(); throw e; });
+    jobs.set(name, job);
+  }
+  job.users++;
+  return new Promise((resolve, reject) => {
+    // 要的人都走了才真的停止下载
+    const quit = () => { if (!job.done && --job.users === 0) { job.drop(); job.stop.abort(); } reject(signal.reason); };
+    signal?.addEventListener('abort', quit, { once: true });
+    job.part.then(resolve, reject).finally(() => signal?.removeEventListener('abort', quit));
+  });
+}
+// 回传 Map：构件 → { geometry, x, y, z }。同一个构件只下载一次；有一个失败就整个失败，再叫一次只补没下载到的
+export async function loadParts(names, { signal } = {}) {
+  return new Map(await Promise.all([...new Set(names)].map(async (n) => [n, await one(n, signal)])));
+}
+// 离开山水时放掉建筑的内存；人物留着，别的地图还要用
+export function forgetLand() {
+  for (const [name, job] of jobs) if (job.done && !FIGURE_PARTS.includes(name)) jobs.delete(name);
+}
+
+export const NEAR = 40;       // 离构件这么近就先载：走路 2.4 米/秒，约 16 秒
+export const FIRST = [15, 30]; // 进门那一批：身边 15 米以内，加上看得到的 30 米以内；再远的紧接着载
+const boxes = Object.entries(LAND).filter(([n]) => !FIGURE_PARTS.includes(n) && !GROUND_PARTS.includes(n))
+  .map(([name, [x, ...b]]) => ({ name, x, box: new T.Box3(new T.Vector3(...b.slice(0, 3)), new T.Vector3(...b.slice(3))) }));
+// 站在 focus、镜头看到 frustum 时要有的构件，近的在前（地面和人物另算）
+export function wanted(focus, frustum, near = NEAR, far = Infinity) {
+  const out = [];
+  for (const { name, x, box } of boxes) {
+    const d = Math.hypot(Math.max(box.min.x - focus.x, 0, focus.x - box.max.x), Math.max(box.min.z - focus.z, 0, focus.z - box.max.z));
+    if (d < near || (d < far && drawn(name, x, focus.x) && frustum.intersectsBox(box))) out.push([name, d]);
+  }
+  return out.sort((a, b) => a[1] - b[1]).map(([name]) => name);
+}

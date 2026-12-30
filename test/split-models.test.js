@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { split } from '../scripts/split-sutra.mjs';
+import { split } from '../scripts/split-models.mjs';
 import './_browser-paths.js';
 import { staticRoutes } from '../server/static-routes.js';
 
@@ -14,7 +14,7 @@ const parts = split(read('art/sutra.bin')), layouts = JSON.parse(read('public/mo
 
 test('拆出来的档和来源一致，都有路由，没有多出来的旧档', () => {
   const files = fs.readdirSync(path.join(root, 'public/models')).filter((f) => /^sutra-.*\.bin$/.test(f));
-  assert.deepEqual(files.sort(), [...parts.keys()].map((k) => `sutra-${k}.bin`).sort(), '重跑 node scripts/split-sutra.mjs');
+  assert.deepEqual(files.sort(), [...parts.keys()].map((k) => `sutra-${k}.bin`).sort(), '重跑 node scripts/split-models.mjs');
   for (const [k, b] of parts) { assert.ok(b.equals(read(`public/models/sutra-${k}.bin`)), k); assert.equal(routes[`/models/sutra-${k}.bin`], `public/models/sutra-${k}.bin`); }
   assert.equal(routes['/models/sutra.bin'], undefined);
 });

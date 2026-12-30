@@ -79,7 +79,7 @@ test('Blender 导出完整，所有经景均包含人物，两个色界次序分
     assert.ok(group.some(([name])=>['seated','king','indra','celestial','brahma','naga','maitreya','attendant','lord','prince'].includes(name)),titles[j]);
     for(const [key] of group) assert.ok(parts.has(key),key);
   }
-  const land=unpack(asset('jingshan.bin').buffer);
+  const land=unpack(asset('../../art/jingshan.bin').buffer);
   for (const name of ['wheels','garden','bell','burner','lampstand','wrap','stupa','ascent','pass','lake','robe','head']) assert.ok(land.has(name),name);
   for (const {geometry} of [...parts.values(),...land.values()]){
     assert.ok(geometry.index.count>0);
@@ -232,7 +232,7 @@ test('四王造像、六天景物与高低精度面部都已导出',()=>{
   assert.ok(own.some(([n])=>n==='bloom1'));
   assert.ok(other.some(([n])=>n==='seated'));
   assert.ok(other.some(([n])=>n==='attendant'));
-  for(const [file,name] of [['jingshan','head'],['../../art/sutra','indra']]){
+  for(const [file,name] of [['../../art/jingshan','head'],['../../art/sutra','indra']]){
     const parts=unpack(asset(file+'.bin').buffer);
     const g=parts.get(name).geometry;
     assert.ok(g.attributes.position.count>5000);
@@ -263,7 +263,7 @@ test('那烂陀寺不能以山寺直达绕过服务器，换图后可步行原�
 });
 
 test('井屋檐下可通行，祇园经行者往返走完房前通道',()=>{
-  const land=unpack(asset('jingshan.bin').buffer);
+  const land=unpack(asset('../../art/jingshan.bin').buffer);
   const well=land.get('wellHouse'), lane=land.get('walkingLane');
   assert.ok(well && lane);
   const points=well.geometry.attributes.position;

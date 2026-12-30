@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { elevation, STOPS } from '../shared/land.js';
 import { buildMountain } from '../shared/land.js';
+import { writeModels } from './split-models.mjs';
 const WORLD = buildMountain();
 
 const tmp = mkdtempSync(join(tmpdir(), 'jingshan-'));
@@ -22,3 +23,4 @@ if (process.argv.includes('--sutra-only')) extra.push('--sutra-only');
 const result = spawnSync(blender, ['-b','--factory-startup','--python-exit-code','1','-P','scripts/temple.py','--',...extra,file], { stdio: 'inherit' });
 if (result.error) throw result.error;
 process.exitCode = result.status ?? 1;
+if (result.status === 0) writeModels(...(process.argv.includes('--land-only') ? ['land'] : process.argv.includes('--sutra-only') ? ['sutra'] : ['land', 'sutra']));

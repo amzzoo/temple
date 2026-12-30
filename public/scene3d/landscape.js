@@ -167,14 +167,17 @@ export function daylight(scene, camera, renderer, lowPower) {
   return { tick, mat, lake:liquid.mat, night };
 }
 
-const model = /^(head|headFar|robe|wrap|arm-?1|leg-?1|sit)$/;
+// 地形、水面、山和林子一直画；其余东西向 111 米以外不画
+const always = /^(terrain|lake|path|ridges|scrub|forest)/;
+export const drawn = (name, x, focusX) => always.test(name) || Math.abs(x-focusX)<111;
+
+// 构件可以分批到：parts 是一开始就有的（不含人物），后来的用 add 加
 export function populate(scene, parts, light) {
   const flat=light.mat.clone(); flat.flatShading=true; flat.onBeforeCompile=light.mat.onBeforeCompile;
   const buildings = [], objects = [], drums=[], distant=[];
   const occluders = /^(gate|bell|hall|.*[Tt]ower|pagoda|chorten.|hut.|wellHouse|stupa|tree\d+|cloister.|wall.|villa.|wheels|torana|pineHall|peakHall|lha.*)$/;
   const actions = {burner:'incense',bell:'bell',lampstand:'lamp'};
-  for (const [name, part] of parts) {
-    if (model.test(name)) continue;
+  function add(name, part) {
     const {geometry,x,y,z}=part;
     const mesh=new T.Mesh(geometry,name==='lake'?light.lake:/^(hall|pineHall|peakHall|terrain|lha|stupa|drum|chorten|bell|burner|lampstand|pagoda)/.test(name)?light.mat:flat);
     mesh.name=name;
@@ -183,7 +186,7 @@ export function populate(scene, parts, light) {
     mesh.receiveShadow=true;
     mesh.castShadow=!/^(terrain|lake|ridges|forest|scrub|leaves|court|mid|peak|platform|forecourt)/.test(name);
     scene.add(mesh);
-    if (!/^(terrain|lake|path|ridges|scrub|forest)/.test(name)) distant.push(mesh);
+    if (!always.test(name)) distant.push(mesh);
     if (occluders.test(name)) {
       const bounds=geometry.boundingBox.clone().translate(mesh.position);
       buildings.push({mesh,bounds});
@@ -192,13 +195,23 @@ export function populate(scene, parts, light) {
       mesh.userData.kind=actions[name];
       objects.push(mesh);
     }
+    extras[name]?.();
   }
+  // 跟着构件一起出现的：池水、匾额
+  const extras={
+    pool:pondWater,
+    hall:()=>plaqueAt('靜 山 寺',0,5.25,-11.89,1),
+    pineHall:()=>plaqueAt('松 風 院',-44,13.25,-7.89,1),
+    peakHall:()=>plaqueAt('雲 頂 院',-80,18.78,-18.29,.72),
+  };
   // The pool shares the lake shader, with its own water level.
+  function pondWater() {
   const pond=new T.Mesh(new T.CircleGeometry(1,32),light.lake);
   pond.scale.set(2.32,1.54,1);
   pond.rotation.x=-Math.PI/2;
   pond.position.set(-8,.055,11);
   scene.add(pond);
+  }
   function plaqueAt(label,x,y,z,scale) {
   const sign=document.createElement('canvas');
   sign.width=640; sign.height=180;
@@ -210,9 +223,7 @@ export function populate(scene, parts, light) {
   plaque.position.set(x,y,z); plaque.scale.setScalar(scale);
   scene.add(plaque);
   }
-  plaqueAt('靜 山 寺',0,5.25,-11.89,1);
-  plaqueAt('松 風 院',-44,13.25,-7.89,1);
-  plaqueAt('雲 頂 院',-80,18.78,-18.29,.72);
+  for (const [name, part] of parts) add(name, part);
   for (const [x,y,z] of [[0,3.1,-11.3],[-5,1.7,-4.8],[9,2.6,7],[-44,11,-7.6],[141,8,-10]]) {
     const lamp=new T.PointLight(0xffa146,15,8);
     lamp.position.set(x,y,z);
@@ -220,7 +231,7 @@ export function populate(scene, parts, light) {
   }
   const sight=new T.Raycaster(), dir=new T.Vector3();
   function clearView(camera,focus) {
-    for (const mesh of distant) mesh.visible=Math.abs(mesh.position.x-focus.x)<111;
+    for (const mesh of distant) mesh.visible=drawn(mesh.name,mesh.position.x,focus.x);
     dir.subVectors(focus,camera.position);
     sight.far=dir.length()-.1;
     sight.set(camera.position,dir.normalize());
@@ -238,7 +249,7 @@ export function populate(scene, parts, light) {
       drum.userData.last=ms;
     }
   }
-  return {objects,clearView,turnWheels};
+  return {add,objects,clearView,turnWheels};
 }
 
 // First crossing of the trail, including slopes where y=0 picking would miss.

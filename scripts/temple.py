@@ -924,7 +924,7 @@ def pilgrim():
 def finish():
     # Small index followed by interleaved positions/colour and triangle indices.
     header=json.dumps(sections,separators=(',',':')).encode()
-    file=root/'public/models/jingshan.bin'
+    file=root/'art/jingshan.bin'
     file.write_bytes(struct.pack('<I',len(header))+header+body)
     print(len(sections),'parts,',sum(a[-1] for a in sections)//3,'triangles,',file.stat().st_size,'bytes',flush=True)
     scene.world = bpy.data.worlds.new('Morning')
