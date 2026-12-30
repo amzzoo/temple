@@ -1,5 +1,5 @@
 // node shot.mjs <repo> <query> <out.png> <等到的条件 js> [秒] [步骤.mjs] [给步骤的参数…]
-// 步骤.mjs（例如 scripts/shots/heaven.mjs）：export default async ({ app, ev, until, shot, sleep, port, repo, args })，条件成立以后跑；app 是真的服务器（server/main.js 的 start），可以拿来摆位置
+// 步骤.mjs（例如 scripts/shots/heaven.mjs）：export default async ({ app, ev, send, until, shot, sleep, port, repo, args })，条件成立以后跑；app 是真的服务器（server/main.js 的 start），可以拿来摆位置
 import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url';
 const [repo,query,out,cond,secs='60',steps,...args]=process.argv.slice(2), { WebSocket }=createRequire(repo+'/package.json')('ws'), sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // 维护者 2026-12-30（#683）：同时只能开一个 Chrome，一个以上 CPU 会卡死
@@ -25,7 +25,7 @@ try{
   if(steps){
     const until=async(e,s=30)=>{const stop=Date.now()+s*1000;for(;;){const v=await ev(e);if(v)return v;if(Date.now()>stop)throw new Error('等不到：'+e);await sleep(200);}};
     const shot=async name=>fs.writeFileSync(out.replace(/\.png$/,`-${name}.png`),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
-    try{await (await import(pathToFileURL(path.resolve(steps)))).default({app,ev,until,shot,sleep,port:P,repo,args});}catch(e){console.log('步骤失败',e.message);process.exitCode=1;}
+    try{await (await import(pathToFileURL(path.resolve(steps)))).default({app,ev,send,until,shot,sleep,port:P,repo,args});}catch(e){console.log('步骤失败',e.message);process.exitCode=1;}
     console.log('错误（含步骤）',errs.slice(0,6));
   }
   fs.writeFileSync(out,Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64')); await send('Browser.close');
