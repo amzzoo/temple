@@ -167,9 +167,11 @@ function standNear(c, from, dists, w = WORLD) {
   return null;
 }
 
-// 走到尽头就换图的入口（物件带 edge，#673）：站在它的范围里就回它的名字，没有回 null。画面照它送 go{map}，服务器照 nearObject 再查一次
-export const edgeAt = (pos, w = WORLD) => Object.keys(w.objects).find((k) => { const o = w.objects[k]; return o.edge && Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach; }) || null;
-export const nearObject = (key, pos, w = WORLD) => { const o = w.objects[key]; return !!o && Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach + REACH_SLACK; };
+// 离入口那条带子（中心 x、z，半宽 hw、半深 hd）多远；在里面是 0
+const offBand = (pos, o) => Math.hypot(Math.max(0, Math.abs(pos.x - o.x) - o.hw), Math.max(0, Math.abs(pos.z - o.z) - o.hd));
+// 走到尽头就换图的入口（物件带 edge，#673）：站在它的带子里就回它的名字，没有回 null。画面照它送 go{map}，服务器照 nearObject 再查一次
+export const edgeAt = (pos, w = WORLD) => Object.keys(w.objects).find((k) => { const o = w.objects[k]; return o.edge && offBand(pos, o) === 0; }) || null;
+export const nearObject = (key, pos, w = WORLD) => { const o = w.objects[key]; return !!o && (o.edge ? offBand(pos, o) <= REACH_SLACK : Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach + REACH_SLACK); };
 
 // 某一时刻的位置：从 (x, z) 在 mt 时出发，按 WALK_SPEED 直线走向 (dx, dz)
 export function posAt(p, t) {

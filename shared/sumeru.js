@@ -43,8 +43,8 @@ export function buildSumeru() {
     map: SUMERU_ID,
     walk: [...east, ...east.map(([x, z]) => [-x, z]).reverse()],
     spawn: { x: 0, z: 24, r: 1.5 },
-    // 走到山顶尽头就到忉利天（edge：没有牌子，走进范围就换）；从忉利天回来落在山顶，不是海边
-    objects: { toTrayastrimsa: { x: 0, z: -134, reach: 4, to: 'trayastrimsa', edge: true } },
+    // 走到山顶尽头就到忉利天（edge：没有牌子，走进这条带子就换；和山顶一样宽，贴边走也碰得到）；从忉利天回来落在山顶，不是海边
+    objects: { toTrayastrimsa: { x: 0, z: -131, hw: 8, hd: 1, to: 'trayastrimsa', edge: true } },
     arrive: { trayastrimsa: { x: 0, z: -125, r: 1 } },
     blocks, regions: {}, courts: 0,
     zones: Object.fromEntries(STAGES.map((s) => [s.key, { x0: -s.half, x1: s.half, z0: s.z1, z1: s.z0 }])),

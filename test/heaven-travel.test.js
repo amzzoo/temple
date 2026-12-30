@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { edgeAt, nearObject, walkable, findPath } from '../shared/room.js';
+import { Room, edgeAt, nearObject, walkable, findPath } from '../shared/room.js';
 import { PROTOCOL } from '../shared/rules.js';
 import { buildSumeru } from '../shared/sumeru.js';
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
@@ -40,6 +40,21 @@ function client(port, n) {
     close: () => new Promise((r) => { ws.once('close', r); ws.close(); }),
   };
 }
+
+test('贴着路边直走也碰得到入口（#673 Codex）', () => {
+  for (const x of [-7.9, -3.8, 0, 3.8, 7.9]) assert.equal(edgeAt({ x, z: -131.5 }, S), 'toTrayastrimsa', `x=${x}`);
+  for (const x of [-7.9, 0, 7.9]) assert.equal(edgeAt({ x, z: 83.5 }, T), 'toSumeru', `x=${x}`);
+  assert.ok(!nearObject('toTrayastrimsa', { x: 0, z: -129 }, S));
+});
+
+test('刚到就掉头：冷却照旧挡，照服务器回的 wait 再送一次就过（#673 Codex）', () => {
+  const clock = { t: Date.UTC(2026, 11, 30) }, room = new Room({ now: () => clock.t, maps: { sumeru: S, trayastrimsa: T } });
+  const p = room.join('heavenabcdefghijklmnopqr').person, at = (pt) => { p.x = p.dx = pt.x; p.z = p.dz = pt.z; p.mt = clock.t; };
+  p.map = 'sumeru'; at(EDGE.sumeru); assert.equal(room.go(p.id, 'trayastrimsa').from, 'sumeru');
+  clock.t += 1500; at(EDGE.trayastrimsa);
+  const no = room.go(p.id, 'sumeru').reply[0]; assert.equal(no.reason, 'cooldown'); assert.ok(no.wait > 0 && no.wait <= 3000);
+  clock.t += no.wait; assert.equal(room.go(p.id, 'sumeru').from, 'trayastrimsa');
+});
 
 test('服务器：上去、回来都落在对的入口，同图互见；没有人的地图不开 worker，空了就停，再来照样算得对', async () => {
   const app = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', INTEREST_MS: '100', CROWD_MS: '0', AOI_IDLE_MS: '300', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-heaven-')) });
