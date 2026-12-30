@@ -172,7 +172,7 @@ function side(f, W, y, h, D, n, { out = 1.4, rise = 1.7, inset = 1.6, roof = ROO
   }
   if (fine) for (let i = 0; i <= n; i++) { const x = -W + s * i, r = min(.42, s * .09); f.block(x - r, y, x + r, y + H, D + .34, MAGA, GEM, D).block(x - r * 1.5, y + H * .84, x + r * 1.5, y + H * .92, D + .46, GOLD, METAL, D); }
   if (fine) { eave(f, W, y + H, D, e, out, { corbels: n + 1, fine: false }); for (let i = 0; i <= n; i++) { const c = (i - n / 2) * 2 * W / (n + 1), b = y + H + e * .36, A = (k, u) => arch(e * .3 * k, b, b + e * .2, b + e * u, 2, TUCK).map(([p, q]) => [p + c, q]); f.niche(A(1.3, .56), D + out + .06, GOLD, METAL).niche(A(.8, .44), D + out + .1, i % 2 ? INDIGO : GLOW, GEM, 1, 1.15); } } else f.step(-W - out, y + H + e * .25, W + out, y + h, D + out, MAGA, GEM, D - .3);
-  fringe(f, W + out, y + H + e * .3, D + out + .12, fine ? Math.round((W + out) / 1.35) : n * 2 - 1, e * .85, fine);
+  fringe(f, W + out, y + H + e * .3, D + out + .12, fine ? Math.round((W + out) / 1.35) : n * 2 - 1, e * (fine ? .85 : .32), fine); // 粗的垂得短：垂长了，三角压在窗上，窗头看着像尖拱
   if (up) { const c = rgb(roof), a = W + out * .8, b = W - inset, q = (u, r) => [u, y + h + (r ? rise : 0), r ? D - inset : D + out * .8]; f.quad(q(-a, 0), q(a, 0), q(b, 1), q(-b, 1), c, c, fine ? SKIRT : GEM); if (fine) for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, w = .13, o = .12, P = (v, r) => { const [x, Y, Z] = q(r ? t * b + v : t * a + v, r); return [x, Y + o, Z + o]; }, g = rgb(GOLD); f.quad(P(-w, 0), P(w, 0), P(w, 1), P(-w, 1), g, g, METAL); } }
   return f;
 }

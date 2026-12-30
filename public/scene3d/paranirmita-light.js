@@ -44,8 +44,9 @@ vec3 mate(float i){ return i<.5?F1:i>2.5&&i<4.5?F0:i<1.5?F0:F4; } // 一片花�
 vec2 mandala(vec2 p){ vec2 q=p-${at(HALL)}; float r=length(q),a=atan(q.x,q.y),k=r<116.?0.:r<152.?1.:floor((r-152.)/38.)+2.,m=mod(k,2.); // 从正南量，瓣尖对着四条大道之间
   float R=k<.5?65.:k<1.5?119.:155.+38.*(k-2.),h=k<.5?30.:k<1.5?25.:27.,n=k<.5?16.:k<1.5?24.:24.+8.*(k-1.); vec3 c=k<.5?vec3(1.,0.,3.):k<1.5?vec3(0.,2.,4.):m<.5?vec3(3.,0.,0.):vec3(5.,1.,4.);
   float x=fract(a*n/${f4(TAU)})*2.-1.,w=abs(x),s=1.-pow(w,2.4),e=R+h*s,g=h*2.4*pow(w,1.4)*n/${f4(TAU / 2)}/r,d=(r-e)/sqrt(1.+g*g); // d：离瓣边多远，瓣里是负的
-  float e2=R+h*.62*(1.-pow(min(1.,w*1.45),2.2)); float ring=k<1.5?1e3:abs(r-(152.+38.*(k-2.))); if(k>1.5) ring=min(ring,abs(r-(152.+38.*(k-1.)))); else if(k>.5) ring=152.-r;
-  return vec2((r<e2?c.y:d<0.?c.x:c.z)+.5,min(abs(d),ring)); }
+  float H=h*.62+7.,e2=R-7.+H*(1.-pow(w*1.3,2.2)),g2=H*2.86*pow(w*1.3,1.2)*n/${f4(TAU / 2)}/r,d2=(r-e2)/sqrt(1.+g2*g2); // 里面的小瓣：瓣脚收进环道底下，不横着切断；镶边细一些
+  float ring=k<1.5?1e3:abs(r-(152.+38.*(k-2.))); if(k>1.5) ring=min(ring,abs(r-(152.+38.*(k-1.)))); else if(k>.5) ring=152.-r;
+  return vec2((r<e2?c.y:d<0.?c.x:c.z)+.5,min(min(abs(d),ring),d<0.?abs(d2)+.35:1e3)); }
 float band(vec2 p){ return mandala(p).x; }
 // 离花地的边多远：大道、环路、殿前的台，再加莲瓣的镶边（半宽 .7）
 float edge(vec2 p,float w){ float r=length(p-${at(HALL)}); return min(road(p),mandala(p).y-w); }
