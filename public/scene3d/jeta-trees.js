@@ -50,6 +50,7 @@ export function leafMaterial(map, shade) {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]*;/, 'float faceDirection = 1.;'))
       .replace('#include <lights_lambert_pars_fragment>', T.ShaderChunk.lights_lambert_pars_fragment.replace(/vec3 irradiance = dotNL \* directLight.color;/, `float raw=dot(geometryNormal,directLight.direction); float back=pow(saturate(dot(-geometryViewDir,directLight.direction)),2.); dotNL=saturate(raw*.62+.38);
       vec3 irradiance=dotNL*directLight.color; reflectedLight.directDiffuse+=directLight.color*vec3(.85,1.,.28)*material.diffuseColor*(.08+.45*back)*.6;`));
+    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', T.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0[\s\S]*?\) \* 0\.2;/, 'shadow = texture( shadowMap, shadowCoord.xyz );')); // 叶子上的影子取一次就够，地面照旧五次
   }; return m;
 }
 
@@ -72,13 +73,24 @@ export function grow(bark, rows, { x, z, kind, s = 1, y = 0 }, density = 1, plai
   }
 }
 export function shrub(rows, x, y, z, s, kind = 1) { for (let i = 0; i < 5; i++) { const a = i * 2.4, n = V(Math.cos(a) * .6, .75, Math.sin(a) * .6).normalize(); rows[kind].push({ p: V(x + Math.cos(a) * s * .5, y + s * (.35 + .12 * (i % 3)), z + Math.sin(a) * s * .5), n, c: new T.Color([0x5d7d3c, 0x72904a, 0x4f7038][i % 3]).multiplyScalar(span(.75, 1)), s: s * span(1, 1.35) }); } }
-export function foliage(rows, material) { // 每一种叶一个 InstancedMesh
+export async function foliage(rows, material, breathe = () => {}) { // 每一种叶一个 InstancedMesh
   const o = new T.Object3D(), q = new T.Quaternion(), look = V(0, 0, 1);
-  return rows.map((list, k) => {
+  const out = []; for (const [k, all] of rows.entries()) {
+    await breathe(); const list = [...all].sort((a, b) => cell(a.p) - cell(b.p));
     const g = new T.PlaneGeometry(1, 1), uv = g.attributes.uv, N = new Float32Array(list.length * 3), m = new T.InstancedMesh(g, material, list.length); for (let i = 0; i < 4; i++) uv.setXY(i, (uv.getX(i) + k % 2) / 2, (uv.getY(i) + 1 - Math.floor(k / 2)) / 2);
     list.forEach(({ p, n, c, s }, i) => { o.position.copy(p); o.quaternion.setFromUnitVectors(look, n.clone().add(V(span(-.7, .7), span(-.6, .3), span(-.7, .7))).normalize()).multiply(q.setFromAxisAngle(look, span(-.8, .8))); o.scale.set(s, s * .92, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c); N.set([n.x, n.y, n.z], i * 3); });
-    g.setAttribute('round_', new T.InstancedBufferAttribute(N, 3)); m.computeBoundingSphere(); m.name = 'leaves-' + KINDS[k].name; m.castShadow = m.receiveShadow = true; return m;
-  });
+    g.setAttribute('round_', new T.InstancedBufferAttribute(N, 3)); m.computeBoundingSphere(); m.name = 'leaves-' + KINDS[k].name; m.castShadow = m.receiveShadow = true; m.userData.cells = list.reduce((a, r, i) => { const id = cell(r.p); if (a.at(-1)?.id !== id) a.push({ id, from: i, x: (Math.floor(r.p.x / CELL) + .5) * CELL, z: (Math.floor(r.p.z / CELL) + .5) * CELL }); a.at(-1).to = i + 1; return a; }, []); out.push(m);
+  }
+  return out;
+}
+const CELL = 8, cell = (p) => (Math.floor(p.x / CELL) + 50) * 200 + Math.floor(p.z / CELL) + 50;
+// 近的叶子先画：后面被挡住的显卡就不用算。照 8 米一格排，走了 5 米才重排
+export function nearFirst(meshes) {
+  const own = meshes.map((m) => [m.instanceMatrix, m.instanceColor, m.geometry.attributes.round_].map((a) => ({ a: a.setUsage(T.DynamicDrawUsage), all: a.array.slice(), s: a.itemSize }))); let at = null;
+  return (f) => {
+    if (at && Math.hypot(f.x - at.x, f.z - at.z) < 5) return; at = { x: f.x, z: f.z };
+    meshes.forEach((m, i) => { let n = 0; for (const c of [...m.userData.cells].sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))) { for (const { a, all, s } of own[i]) a.array.set(all.subarray(c.from * s, c.to * s), n * s); n += c.to - c.from; } for (const { a } of own[i]) a.needsUpdate = true; });
+  };
 }
 export const barkForm = () => new Form();
 export { reseed };

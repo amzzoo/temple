@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { createFlights, flySpotOf, HIGH } from './flight.js';
-import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
+import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt, walkable } from '../shared/room.js';
 
@@ -23,13 +23,7 @@ export function groundPick(o, d, elevation, far = 180) {
   return null;
 }
 
-// 刚从尽头的入口进来：背对那个入口，看向里面。附近没有入口（例如重新整理）就照旧看向北
-export function arrivalYaw(at, w) {
-  const far = (o) => (o.hd > o.hw ? (Math.abs(o.z - at.z) <= o.hd ? Math.abs(o.x - at.x) : 99) : Math.abs(o.x - at.x) <= o.hw ? Math.abs(o.z - at.z) : 99);
-  const near = Object.values(w.objects).filter((o) => o.edge && far(o) < 12).sort((a, b) => far(a) - far(b))[0];
-  if (near && near.hd > near.hw) return near.x > at.x ? Math.PI / 2 : -Math.PI / 2; // 入口开在东西两边
-  return near && near.z < at.z ? Math.PI : 0;
-}
+export { arrivalYaw };
 
 // 地方还没载好时的背景：从淡青到天边的米白，和天上各处的天空接近；不用灯光，不会是黑的
 function dawn() {

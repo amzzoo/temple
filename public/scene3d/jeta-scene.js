@@ -7,7 +7,7 @@ import { GATE, GANDHA, KOSAMBA, MANGO, HALL, HALL_POSTS, SEAT, DINING, DINING_PO
 import { reseed, rnd, span, fbm } from './naga-parts.js';
 import { BUCKETS, Yard } from './jeta-forms.js';
 import * as L from './jeta-light.js';
-import { atlas, barkForm, foliage, grow, leafMaterial, shrub } from './jeta-trees.js';
+import { atlas, barkForm, foliage, grow, leafMaterial, nearFirst, shrub } from './jeta-trees.js';
 
 const EAST = Math.PI / 2, PI = Math.PI;
 
@@ -56,7 +56,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { shrub(rows, 41.4 + rnd() * .6, 0, s * (4.4 + i * 1.5 + rnd()), span(.7, 1.25), i % 4 ? 1 : 2); if (i < 13) { const x = 48 + rnd() * 15, z = s * (17.4 + rnd() * 3); if (ground.userData.free(x, z) > .6) shrub(rows, x, L.land(x, z) - .12, z, span(.7, 1.2), i % 3 ? 1 : 2); } }
   for (let i = 0; i < 200; i++) { const ring = i % 3, a = i / 200 * PI * 2, c = Math.cos(a), n = Math.sin(a), k = [1, 1.13, 1.9][ring] * span(1, 1.08) / Math.max(Math.abs(c) / 61, Math.abs(n) / 63), x = -10 + c * k, z = n * k; if (!open(x, z)) shrub(rows, x, L.land(x, z) - .3, z, ring === 2 ? span(8, 13) : span(2.8, 4.8), i % 5 ? 1 : 0); } // 园外的矮林，把天边遮住
   const roofed = ({ p }) => [HALL, DINING].some((b) => Math.abs(p.x - b.x) < b.hw + 1.6 && Math.abs(p.z - b.z) < b.hd + 1.6 && p.y < 7); rows.forEach((list, k) => { rows[k] = list.filter((r) => !roofed(r)); }); // 枝叶不伸进堂里
-  const map = atlas(), leaf = leafMaterial(map, mat.shade); add('trees', bark.done(), mat.bark); add('trees-far', far.done(), mat.bark, false); for (const m of await foliage(rows, leaf, breathe)) root.add(m);
+  const map = atlas(), leaf = leafMaterial(map, mat.shade); add('trees', bark.done(), mat.bark); add('trees-far', far.done(), mat.bark, false); const crowns = await foliage(rows, leaf, breathe), arrange = nearFirst(crowns); root.add(...crowns);
 
   // ---- 地 ----
   await breathe(); add('land', L.terrain(), mat.soil, false); await breathe(); root.add(L.sky(U), L.water(U)); reseed(5);
@@ -68,9 +68,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (let i = 0; i < 12000 && litter.length < (lowPower ? 1300 : 3400); i++) { const [x, z] = spot(i); if (!wet(x, z) && !inside(x, z) && rnd() < .12 + free(x, z)) litter.push([x, z]); }
   for (const t of TREES) if (t.kind === 2) for (let i = 0; i < (lowPower ? 24 : 60); i++) { const a = rnd() * 6.3, q = 5 * Math.sqrt(rnd()), x = t.x + Math.cos(a) * q, z = t.z + Math.sin(a) * q; if (!wet(x, z) && !inside(x, z)) litter.push([x, z, 1]); } // 花树下落的花
   const many = (name, g, m, list, set) => { const o = new T.InstancedMesh(g, m, list.length); o.name = name; o.receiveShadow = true; list.forEach((r, i) => { set(r, i); pose.updateMatrix(); o.setMatrixAt(i, pose.matrix); o.setColorAt(i, tone); }); o.computeBoundingSphere(); root.add(o); };
-  await breathe(); many('grass', blade.done(), mat.plain, tufts, ([x, h, z, s]) => { pose.position.set(x, h, z); pose.rotation.set(0, rnd() * 6.3, 0); pose.scale.setScalar(s); tone.setHex([0x7d9a48, 0x96a853, 0x67873f, 0xa9a85c][Math.floor(rnd() * 4)]); });
+  await breathe(); many('grass', blade.done(), mat.tuft, tufts, ([x, h, z, s]) => { pose.position.set(x, h, z); pose.rotation.set(0, rnd() * 6.3, 0); pose.scale.setScalar(s); tone.setHex([0x7d9a48, 0x96a853, 0x67873f, 0xa9a85c][Math.floor(rnd() * 4)]); });
   const flake = new Yard().plain; flake.ink(0xffffff); { const U3 = [[0, 1, .2], [0, 1, .2], [0, 1, .2]]; flake.tri([-.09, 0, 0], [0, .012, .035], [.09, .006, 0], U3).tri([-.09, 0, 0], [.09, .006, 0], [0, .004, -.035], U3); }
-  await breathe(); many('litter', flake.done(), mat.plain, litter, ([x, z, petal]) => { pose.position.set(x, .018 + rnd() * .02, z); pose.rotation.set(span(-.25, .25), rnd() * 6.3, span(-.25, .25)); pose.scale.setScalar(petal ? span(.35, .6) : span(.6, 1.25)); tone.setHex(petal ? [0xfff6e6, 0xffe9d0, 0xfff0f0][Math.floor(rnd() * 3)] : [0xa9783a, 0x8a5c30, 0xc79a48, 0x74572f, 0x8f8a42][Math.floor(rnd() * 5)]); });
+  await breathe(); many('litter', flake.done(), mat.tuft, litter, ([x, z, petal]) => { pose.position.set(x, .018 + rnd() * .02, z); pose.rotation.set(span(-.25, .25), rnd() * 6.3, span(-.25, .25)); pose.scale.setScalar(petal ? span(.35, .6) : span(.6, 1.25)); tone.setHex(petal ? [0xfff6e6, 0xffe9d0, 0xfff0f0][Math.floor(rnd() * 3)] : [0xa9783a, 0x8a5c30, 0xc79a48, 0x74572f, 0x8f8a42][Math.floor(rnd() * 5)]); });
 
   await breathe();
   // ---- 光 ----
@@ -79,12 +79,12 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const kept = renderer && { on: renderer.shadowMap.enabled, type: renderer.shadowMap.type, auto: renderer.shadowMap.autoUpdate, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
   if (renderer) { Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1; }
   root.add(L.shafts(U, [[26, 3.4, .8, 15, .13], [17, -3.6, 1, 16, .11], [8, 3.6, .8, 15, .13], [-2, -4.2, 1.1, 16, .1], [22, -9, 1, 15, .1], [-36, 8, 1, 15, .1], [-34, -8, .9, 14, .1], [1, 12, 1, 14, .1], [-43, 26, 1, 15, .1], [-7, 30, 1, 14, .1]]), L.drift(U, lowPower ? 40 : 90));
-  root.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'sky' ? 3 : o.name === 'land' ? 2 : /^(leaves|grass|litter)/.test(o.name) ? 1 : 0; }); // 先画房舍和树干，再叶子、地、天：被挡住的不用算
+  root.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'sky' ? 4 : o.name === 'water' ? 3 : o.name === 'land' ? 2 : /^(leaves|grass|litter)/.test(o.name) ? 1 : 0; }); // 先画房舍和树干，再叶子、地、天：被挡住的不用算
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   scene.background = null; scene.fog = new T.Fog(L.AIR, 34, 235); scene.userData.ground = { elevation, light: { dir: L.SUN.toArray(), cast: .5, soft: .12 } }; scene.add(root); // 全部做好才放进去
   return {
     root,
-    update(tms, focus) { U.clock.value = tms * .001 % 3600; if (focus) U.peek.value.set(focus.x, focus.y, focus.z, 1); else U.peek.value.w = 0; },
+    update(tms, focus) { U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); arrange(focus); } else U.peek.value.w = 0; },
     dispose() {
       root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); map?.dispose(); Object.assign(scene, look); delete scene.userData.ground;
       if (renderer) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }

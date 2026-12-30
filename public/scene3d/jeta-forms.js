@@ -2,21 +2,25 @@
 // 摆在哪里见 jeta-scene.js；依据和哪些是设计见 docs/sutra/places/jeta.md。
 // 一处处拼进五个桶（砖、木、泥、草、杂），每个桶最后只是一个 Mesh：房舍再多也只画五次。
 import * as T from '../vendor/three.module.min.js';
-import { Mould, fbm } from './naga-parts.js';
+import { Mould } from './naga-parts.js';
+import { cloud } from './jeta-light.js';
 import { GATE, GANDHA, GANDHA_POSTS, HALL, SEAT, POND, BATH, WELL, WALKWAY, PARK, WALL, MOAT } from '../shared/jeta.js';
 
-const PI = Math.PI, clamp = (v) => Math.min(1, Math.max(0, v)), wob = (x, z) => fbm(x * .7 + 31, z * .7 + 17) - .5;
-const V = (x, y, z) => new T.Vector3(x, y, z), cross = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], sub = (a, b) => a.map((v, i) => v - b[i]);
+const PI = Math.PI, clamp = (v) => Math.min(1, Math.max(0, v)), wob = (x, z) => cloud(x * .7 + 31, z * .7 + 17) - .5;
+const V = (x, y, z) => new T.Vector3(x, y, z), cross = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const C = { brick: 0xb27a5a, oldBrick: 0x9d715a, wood: 0x94683f, darkWood: 0x744f33, pale: 0xb7966c, lime: 0xe9dfc8, mud: 0xc7a57c, ochre: 0xa9603a, straw: 0xc3a468, oldStraw: 0x96835f, moss: 0x74784a, dark: 0x1d1611, clay: 0xa8704e, mat: 0xc9b27a, cloth: 0xc8792c, white: 0xf3ead6 };
 
 export class Form extends Mould {
-  constructor() { super(); this.t = []; this.uvs = null; }
+  constructor() { super(); this.uvs = null; this.size = 0; this.room = 4096; this.buf = [3, 3, 3, 2].map((n) => new Float32Array(this.room * n)); } // 位置、法线、颜色、贴图座标：不够就加倍
   ink(key, k = 1) { return super.ink(typeof key === 'string' ? C[key] : key, k); }
-  v(a, n) { // 和 Mould 的一样，只是不建中间的向量：这里有二十几万个点
-    let [x, y, z] = a, [p, q, r] = n; if (this.M) { const m = this.M.elements, k = this.N.elements; [x, y, z] = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; [p, q, r] = [k[0] * p + k[3] * q + k[6] * r, k[1] * p + k[4] * q + k[7] * r, k[2] * p + k[5] * q + k[8] * r]; }
-    const l = Math.sqrt(p * p + q * q + r * r) || 1, c = this.col; this.p.push(x, y, z); this.n.push(p / l, q / l, r / l); this.c.push(c[0], c[1], c[2]); if (this.uvs) this.t.push(...this.uvs.shift()); else this.t.push(this.ax ? a[0] : a[2], this.ax === 1 ? a[2] : a[1]);
+  v(a, n) { // 和 Mould 的一样，只是直接写进数字阵列：这里有二十几万个点
+    if (this.size === this.room) { this.room *= 2; this.buf = this.buf.map((o) => { const b = new Float32Array(o.length * 2); b.set(o); return b; }); }
+    const [P, N, K, S] = this.buf, i = this.size * 3, j = this.size++ * 2, c = this.col; let x = a[0], y = a[1], z = a[2], p = n[0], q = n[1], r = n[2];
+    if (this.M) { const m = this.M.elements, k = this.N.elements, X = x, Y = y, O = p, Q = q; x = m[0] * X + m[4] * Y + m[8] * z + m[12]; y = m[1] * X + m[5] * Y + m[9] * z + m[13]; z = m[2] * X + m[6] * Y + m[10] * z + m[14]; p = k[0] * O + k[3] * Q + k[6] * r; q = k[1] * O + k[4] * Q + k[7] * r; r = k[2] * O + k[5] * Q + k[8] * r; }
+    const l = Math.sqrt(p * p + q * q + r * r) || 1; P[i] = x; P[i + 1] = y; P[i + 2] = z; N[i] = p / l; N[i + 1] = q / l; N[i + 2] = r / l; K[i] = c[0]; K[i + 1] = c[1]; K[i + 2] = c[2];
+    if (this.uvs) { const w = this.uvs[this.uvAt++]; S[j] = w[0]; S[j + 1] = w[1]; } else { S[j] = this.ax ? a[0] : a[2]; S[j + 1] = this.ax === 1 ? a[2] : a[1]; }
   }
-  tri(a, b, c, n) { const k = cross(sub(b, a), sub(c, a)).map(Math.abs); this.ax = k[1] >= Math.max(k[0], k[2]) ? 1 : k[0] > k[2] ? 0 : 2; return super.tri(a, b, c, n); }
+  tri(a, b, c, n) { const w = cross(sub(b, a), sub(c, a)), k = w.map(Math.abs); if (this.front && w[2] < 0 && k[2] > k[0] && k[2] > k[1]) return this; this.ax = k[1] >= Math.max(k[0], k[2]) ? 1 : k[0] > k[2] ? 0 : 2; return super.tri(a, b, c, n); }
   // 一片面，自己认朝外的方向
   face(p, n) {
     const k = cross(sub(p[1], p[0]), sub(p[2], p[0]));
@@ -45,17 +49,18 @@ export class Form extends Mould {
   skin(nu, nv, f, { uv, tint, flip = false, wrap = false } = {}) {
     const P = [], N = [], at = (i, j) => P[j * (nu + 1) + i], id = (i) => (wrap ? (i + nu) % nu : Math.min(nu, Math.max(0, i)));
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(f(i / nu, j / nv));
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const n = cross(sub(at(id(i + 1), j), at(id(i - 1), j)), sub(at(i, Math.min(nv, j + 1)), at(i, Math.max(0, j - 1)))); N.push(flip ? n.map((v) => -v) : n); }
-    const w = nu + 1, nil = (n) => Math.hypot(...n) < 1e-9; for (let i = 0; i < N.length; i++) if (nil(N[i])) N[i] = N[i + w] && !nil(N[i + w]) ? N[i + w] : N[i - w] || [0, 1, 0]; // 收成一点的地方没有方向，借隔壁一圈的
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) for (const t of [[0, 1, 2], [0, 2, 3]]) {
-      const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], k = (flip ? [...t].reverse() : t).map((n) => q[n]), g = k.map(([a, b]) => at(a, b)); if (new Set(g.map(String)).size < 3) continue;
-      if (uv) this.uvs = k.map(([a, b]) => uv(a / nu, b / nv));
-      if (!tint) this.tri(...g, k.map(([a, b]) => N[b * (nu + 1) + a])); else { this.ax = 1; for (const [a, b] of k) { this.ink(...tint(a / nu, b / nv)); this.v(at(a, b), N[b * (nu + 1) + a]); } }
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const n = cross(sub(at(id(i + 1), j), at(id(i - 1), j)), sub(at(i, Math.min(nv, j + 1)), at(i, Math.max(0, j - 1)))); N.push(flip ? [-n[0], -n[1], -n[2]] : n); }
+    const w = nu + 1, nil = (n) => Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]) < 1e-9, same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2]; for (let i = 0; i < N.length; i++) if (nil(N[i])) N[i] = N[i + w] && !nil(N[i + w]) ? N[i + w] : N[i - w] || [0, 1, 0]; // 收成一点的地方没有方向，借隔壁一圈的
+    const ink = tint && P.map((_, i) => this.ink(...tint(i % w / nu, Math.floor(i / w) / nv)).col), spot = uv && P.map((_, i) => uv(i % w / nu, Math.floor(i / w) / nv)), order = flip ? [2, 1, 0, 3, 2, 0] : [0, 1, 2, 0, 2, 3];
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) for (let t = 0; t < 6; t += 3) {
+      const o = j * w + i, q = [o, o + 1, o + 1 + w, o + w], a = q[order[t]], b = q[order[t + 1]], c = q[order[t + 2]]; if (same(P[a], P[b]) || same(P[b], P[c]) || same(P[a], P[c])) continue;
+      if (uv) { this.uvs = [spot[a], spot[b], spot[c]]; this.uvAt = 0; }
+      if (!tint) this.tri(P[a], P[b], P[c], [N[a], N[b], N[c]]); else { this.ax = 1; for (const k of [a, b, c]) { this.col = ink[k]; this.v(P[k], N[k]); } }
       this.uvs = null;
     }
     return this;
   }
-  done() { const g = new T.BufferGeometry(); for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['uv', this.t, 2]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(a), n)); g.computeBoundingSphere(); return g; }
+  done() { const g = new T.BufferGeometry(); ['position', 'normal', 'color', 'uv'].forEach((k, i) => { const n = i < 3 ? 3 : 2; g.setAttribute(k, new T.BufferAttribute(this.buf[i].slice(0, this.size * n), n)); }); g.computeBoundingSphere(); this.buf = null; return g; }
 }
 
 export const BUCKETS = ['brick', 'wood', 'earth', 'thatch', 'plain'];
@@ -137,14 +142,16 @@ export class Yard { // 五个桶；at 里面的坐标都是那一处自己的
     if (door) this.door(c, y0, z1 + .06, door, open); if (windows) for (const s of [-1, 1]) this.window(c + s * (w + door * .5) * .56, m + .22, z1 + .02, .8, .8);
     if (side) for (const s of [-1, 1]) this.at(s > 0 ? x1 : x0, 0, (z0 + z1) / 2, s * PI / 2, (q) => q.window(0, m + .25, .02, .8, .75));
   }
-  door(x, y, z, w, open) {
-    const h = 2.02, f = this.wood; this.plain.ink('dark').slab(x - w / 2, y, z - .05, x + w / 2, y + h, z, .005); f.ink('darkWood', 1.25).slab(x - w / 2 - .22, y + h, z - .06, x + w / 2 + .22, y + h + .17, z + .1, .03, true);
+  door(x, y, z, w, open) { // 门窗贴着墙，背面不做：镜头退进墙里时不会留一块黑板
+    this.wood.front = this.plain.front = true; const h = 2.02, f = this.wood; this.plain.ink('dark').slab(x - w / 2, y, z - .05, x + w / 2, y + h, z, .005); f.ink('darkWood', 1.25).slab(x - w / 2 - .22, y + h, z - .06, x + w / 2 + .22, y + h + .17, z + .1, .03, true);
     for (const s of [-1, 1]) f.slab(x + s * w / 2 - .07, y, z - .06, x + s * w / 2 + .07, y + h + .1, z + .07, .025);
     if (!open) { f.ink('wood', .9); const a = x - w / 2 + .07, d = (w - .14) / 5; for (let i = 0; i < 5; i++) f.slab(a + i * d, y + .05, z - .02, a + (i + 1) * d - .015, y + h, z + .02, .012); }
+    this.wood.front = this.plain.front = false;
   }
   window(x, y, z, w, h) {
-    const f = this.wood; this.plain.ink('dark').slab(x - w / 2, y, z - .04, x + w / 2, y + h, z, .005); f.ink('darkWood', 1.3); for (const e of [y - .08, y + h]) f.slab(x - w / 2 - .08, e, z - .03, x + w / 2 + .08, e + .08, z + .07, .02, true);
+    this.wood.front = this.plain.front = true; const f = this.wood; this.plain.ink('dark').slab(x - w / 2, y, z - .04, x + w / 2, y + h, z, .005); f.ink('darkWood', 1.3); for (const e of [y - .08, y + h]) f.slab(x - w / 2 - .08, e, z - .03, x + w / 2 + .08, e + .08, z + .07, .02, true);
     f.ink('wood'); for (let i = 0; i <= 5; i++) f.box(x - w / 2 + i * w / 5 - .025, y, z - .01, x - w / 2 + i * w / 5 + .025, y + h, z + .04, false);
+    this.wood.front = this.plain.front = false;
   }
   mat(x, y, z, w, d, k = 1) { this.thatch.ink('mat', k).slab(x - w / 2, y - .01, z - d / 2, x + w / 2, y + .025, z + d / 2, .01); }
   flowers(x, y, z) { // 一盘供花
@@ -159,6 +166,7 @@ export class Yard { // 五个桶；at 里面的坐标都是那一处自己的
       const a = Math.min(s * h, s * o), b = Math.max(s * h, s * o); this.brick.ink('brick', .82).slab(-d - .14, -.2, a, d + .14, .5, b, .06).ink('brick').slab(-d, .4, a, d, 3.5, b, .06).ink('brick', .9).slab(-d - .1, 3.3, a, d + .1, 3.62, b, .05, true);
       for (const e of [-1, 1]) { this.at(e * d, 0, (a + b) / 2, e * PI / 2, (q) => { q.earth.ink('lime', .96).slab(-.85, .75, -.03, .85, 2.95, .06, .05); q.window(0, 1.35, .09, .8, 1); }); W.ink('darkWood', 1.2).slab(e * d - .14, 0, s * (h + .12) - .1, e * d + .14, 3.3, s * (h + .12) + .1, .04); }
     }
+    for (const s of [-1, 1]) this.earth.ink('lime', 1.12).slab(-d + .3, .5, Math.min(s * h, s * (h - .03)), d - .3, 3.2, Math.max(s * h, s * (h - .03)), .01, true); // 门洞两边抹白灰，洞里亮一点
     W.ink('darkWood', 1.1); for (let i = 0; i < 5; i++) { const x = -d + .2 + i * (2 * d - .4) / 4; W.slab(x - .13, 3.28, -h - .3, x + .13, 3.6, h + .3, .04, true); } W.ink('wood').slab(-d - .55, 3.6, -o - .4, d + .55, 3.76, o + .4, .04, true);
     this.at(0, 0, 0, PI / 2, (q) => { // 上层：四面有廊；这里 +z 是东
       q.room(-o + .9, -d + .5, o - .9, d - .5, 3.74, 5.9); q.at(0, 0, 0, PI, (r) => { r.door(0, 3.74, d - .44, 1); for (const s of [-1, 1]) r.window(s * 2.2, 4.5, d - .48, .8, .8); });
