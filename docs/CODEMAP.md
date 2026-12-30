@@ -92,6 +92,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - `public/scene3d/pilgrims.js`：天上各处和山水寺院的访客（#709），和那烂陀寺同一个小和尚（`monk-*.js`）。`createVisitors` 只管画（一个 `spot` = 位置、朝向、动作），`pilgrims` 照 `S.people` 决定画谁，`opts.place(spot, p, tms)` 可以在画之前改高度、姿势（飞行）；光照场景里的灯算（`lightOn`）；`npcFigures` 是山水寺院 NPC 的程序人物。验收截图：`scripts/shots/monk.mjs`。
 - `docs/3d-research.md`：网上关于 Astra 6.3 和 Claude 做 3D 的比较、效果图链接、技巧（#683）。
 - `public/scene3d/jeweled-stairs.js`：三道宝阶（#675），由 `trayastrimsa-scene.js` 接上。`public/scene3d/near-far.js`：近处画细的、远处换粗的，两处共用。先下载下一处：`public/app.js` 的 `lookAhead`（快走到湖山尽头载须弥山，上了须弥山阶道载忉利天；低画质、省流量不做）。
+- 须弥山（#674、#710）：地图 `shared/sumeru.js`；画面 `public/scene3d/sumeru-scene.js`，形体和位置 `sumeru-forms.js`、天空空气材质 `sumeru-look.js`、成百上千的构件照镜头挑着画 `sumeru-field.js`；模型 `scripts/sumeru.py`（山）、`sumeru-kit.py`（构件、宫殿、宫城）出 `sumeru-{mountain,kit,city}.bin`，石壁贴图 `scripts/sumeru-rock.py`；东岸宝路 `sea-gate.js`；说明 `docs/sutra/places/sumeru.md`。
 - `public/scene3d/ground-shadow.js`：人脚下的影子、建筑脚下的压暗（#701），山水寺院和天上各处共用；新场景怎么接写在档头。量一格多久：`scripts/shots/cost.mjs`。
 - `public/scene3d/figures.js`：经典场景的人物（#698，成年人样子的 NPC），主景之后才下载；模型在 `art/figures/<key>/`，`scripts/figures.mjs` 转成 `public/models/figure-<key>.bin`、`.webp`；位置在各场景的 `SPOTS`，说明见 `docs/sutra/places/sumeru.md`。
 - `scripts/video/`：竖屏成果短片（#701），换镜头表就能重做，说明在它的 README；成片在 `media` 分支，不进 main。

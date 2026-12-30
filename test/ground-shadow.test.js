@@ -7,12 +7,13 @@ import { setWorld } from '../shared/rules.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 const { footing, createShadows, contactMap, solidsOf } = await import('../public/scene3d/ground-shadow.js');
-const { groundGeometry, FLIGHTS } = await import('../public/scene3d/sumeru-scene.js');
-const STEPS = { elevation, flights: FLIGHTS };
+const { groundGeometry, FLIGHTS, LANDINGS } = await import('../public/scene3d/sumeru-scene.js');
+const STEPS = { elevation, flights: FLIGHTS, pads: LANDINGS };
 
 test('#701 须弥山：影子踩的高度就是画出来的那一级，不是坡线', () => {
   const floor = new T.Mesh(groundGeometry(), new T.MeshBasicMaterial({ side: T.DoubleSide })), ray = new T.Raycaster(); floor.updateMatrixWorld(); let worst = 0;
-  for (let z = 29.87; z > -131; z -= .17317) { ray.set(new T.Vector3(1.03, 60, z), new T.Vector3(0, -1, 0)); worst = Math.max(worst, Math.abs(ray.intersectObject(floor)[0].point.y - footing(STEPS, 1.03, z))); }
+  for (let z = 29.87; z > -495; z -= .17317) { if (z < -206 && z > -306) continue; // 广场上有宫殿，另外量
+    ray.set(new T.Vector3(1.03, 160, z), new T.Vector3(0, -1, 0)); const y = ray.intersectObject(floor)[0].point.y; worst = Math.max(worst, Math.min(...[0, .02].map((d) => Math.abs(y - footing(STEPS, 1.03, z - d))))); }
   assert.ok(worst < .001, String(worst)); assert.equal(FLIGHTS.length, STAGES.filter((s) => s.stair).length);
 });
 
@@ -25,11 +26,11 @@ test('#701 影子：全部的人只有一次绘制，跟着人数走；没有人
   setWorld({ map: 'sumeru' });
   const scene = new T.Scene(), s = createShadows(), at = (k, i) => { const a = s.mesh.geometry.getAttribute(k); return [a.getX(i), a.getY(i), a.getZ(i), a.getW(i)]; };
   const sun = new T.DirectionalLight(0xffffff, 2); sun.position.set(1, 1, 0); scene.add(sun, s.mesh); scene.updateMatrixWorld(true); scene.userData.ground = STEPS;
-  s.begin(0); for (let i = 0; i < 300; i++) s.add(i % 10, 12 - i * .05, 0); s.end();
+  s.begin(0); for (let i = 0; i < 300; i++) s.add(i % 10, -2 - i * .05, 0); s.end();
   let draws = 0; scene.traverse((o) => { if (o.isMesh) draws++; }); assert.equal(draws, 1); assert.equal(s.mesh.geometry.instanceCount, 300); assert.ok(s.mesh.visible);
   assert.ok(s.mesh.geometry.index.count / 3 * 300 < 20000);
-  assert.ok(Math.abs(at('at', 3)[0] - 3) < 1e-6, '加大以后前面的还在'); // 11.85
-  const [depth, , n, rise] = at('stair', 3); assert.ok(Math.abs(depth - .6) < 1e-5 && n === 40 && Math.abs(rise - .15) < 1e-6);
+  assert.ok(Math.abs(at('at', 3)[0] - 3) < 1e-6, '加大以后前面的还在'); // z = -2.15
+  const [depth, , n, rise] = at('stair', 3); assert.ok(Math.abs(depth - .58) < 1e-5 && n === 100 && Math.abs(rise - .16) < 1e-6);
   assert.ok(at('box', 3)[0] < -1.7, '斜影往背光的一边伸'); // 光从 +x 45 度来
   s.begin(1); s.add(0, 24, 0); s.end(); assert.equal(at('stair', 0)[0], 0); // 平地
   scene.userData.ground = undefined; s.begin(2); s.add(3, 4, 0, { level: 7 }); s.end(); assert.equal(at('at', 0)[1], 7); // 场景没有说地面
