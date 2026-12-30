@@ -10,7 +10,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, ACTIONS } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { cushionAt, matAt } from '../shared/cushions.js';
-import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList, armLength, circuitYaw } from './geom.js';
+import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList, armLength, arrivalYaw, circuitYaw } from './geom.js';
 import { createPeople, HEAD_Y, applyPose } from './people.js';
 import {monkSceneLight} from './monk-vat.js';
 import { createCrowd } from './crowd.js';
@@ -203,7 +203,7 @@ export function createScene3D(cv, opts) {
   let markerT = 0;
 
   // ---------- 视角 ----------
-  const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
+  const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist }; let arrived = false;
   const motion = createMotion(scene, WORLD, gy); // 扫地、上香的新动作（#143）
   const focus = new THREE.Vector3(WORLD.spawn.x, CAM.height, WORLD.spawn.z);
   let testAnchor=null;
@@ -385,6 +385,7 @@ export function createScene3D(cv, opts) {
     if(meBody.geometry!==g)meBody.geometry=g;
     if (p) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
+      if(!arrived){arrived=true;const y=arrivalYaw(c,WORLD);if(y){cam.yaw=y;faceYaw=cameraFacing(y);}} // 从没有牌子的入口走进来（竹林精舍西边）：背对它，看向里面
       if(Math.hypot(ex,ez)>0.02){
         lastMove=tms;faceYaw=facing(ex,ez); // 走路不算操作：渐进载入照常做，不然一进寺就走，大殿、树木反而更晚出来（amzzoo/temple#638）
         if(testAnchor){testAnchor=null;renderTest.manualView();}

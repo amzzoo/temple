@@ -2,9 +2,10 @@
 // 地方本身（山、殿、天空、灯光）由各自的场景模块做：buildScene({ scene, renderer, lowPower, signal }) → { update(tms, focus), dispose(), npcs? }。
 // 对外的方法和 createMountain 一样。位置只画服务器确认过的；看不到大家时不画别人（pilgrims.js）。
 import * as THREE from '../vendor/three.module.min.js';
-import { TOP, eyeFloor, eyeLevel, pilgrims } from './pilgrims.js';
+import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
+import { footing } from './ground-shadow.js';
 import { createFlights, flySpotOf, HIGH } from './flight.js';
-import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
+import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt, walkable } from '../shared/room.js';
 
@@ -23,13 +24,7 @@ export function groundPick(o, d, elevation, far = 180) {
   return null;
 }
 
-// 刚从尽头的入口进来：背对那个入口，看向里面。附近没有入口（例如重新整理）就照旧看向北
-export function arrivalYaw(at, w) {
-  const far = (o) => (o.hd > o.hw ? (Math.abs(o.z - at.z) <= o.hd ? Math.abs(o.x - at.x) : 99) : Math.abs(o.x - at.x) <= o.hw ? Math.abs(o.z - at.z) : 99);
-  const near = Object.values(w.objects).filter((o) => o.edge && far(o) < 12).sort((a, b) => far(a) - far(b))[0];
-  if (near && near.hd > near.hw) return near.x > at.x ? Math.PI / 2 : -Math.PI / 2; // 入口开在东西两边
-  return near && near.z < at.z ? Math.PI : 0;
-}
+export { arrivalYaw };
 
 // 地方还没载好时的背景：从淡青到天边的米白，和天上各处的天空接近；不用灯光，不会是黑的
 function dawn() {
@@ -125,7 +120,8 @@ export function createRealm(cv, opts, { elevation, load }) {
   }
 
   const crowd = new THREE.Group(); crowd.visible = false; // 访客都在这一组；地方载好、有了灯光和地面才画
-  const people = pilgrims(crowd, S, { heightAt: elevation, selected: opts.selected, lowPower, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
+  const rough = feetOn(elevation), stand = (x, z) => (scene.userData.ground ? footing(scene.userData.ground, x, z) : rough(x, z)); // 场景说了踏步在哪里，就踩在那一级上
+  const people = pilgrims(crowd, S, { heightAt: stand, selected: opts.selected, lowPower, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xffd078, transparent: true, opacity: 0 }));
   marker.rotation.x = -Math.PI / 2; marker.visible = false;
   scene.add(crowd, marker);
@@ -251,7 +247,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     get width() { return W; },
     debug: {
       cam, tapAt, visitors: people.debug, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-      people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z })),
+      people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z, h: air.get(id) })),
       me() { const g = people.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: crowd.visible } : { visible: false }; },
     },
   };

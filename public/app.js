@@ -2,9 +2,11 @@ import { createHold } from './hold.js';
 import { createEdge, pastEdge } from './edge.js';
 import { STOPS } from './shared/land.js';
 import { elevation as sumeruHeight, STAGES as SUMERU_STAGES } from './shared/sumeru.js';
+import { createPlaceTitle } from './scene3d/place-title.js';
 import { elevation as trayaHeight } from './shared/trayastrimsa.js';
 import { elevation as yamaHeight } from './shared/yama.js';
 import { elevation as nagaHeight } from './shared/naga.js';
+import { elevation as jetaHeight } from './shared/jeta.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -217,6 +219,7 @@ const REALMS = {
     models: ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'].map((n) => 'sutra-' + n) },
   yama: { elevation: (x, z) => yamaHeight(x, z), load: () => import('./scene3d/yama-scene.js'), models: [] },
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
+  jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -227,6 +230,7 @@ const NEXT = {
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -40 }, // 出了善见城北门
+  bamboo: { map: 'jeta', near: (p) => Math.hypot(p.x - WORLD.objects.toJeta.x, p.z - WORLD.objects.toJeta.z) < 24 },
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
 let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
@@ -251,13 +255,25 @@ const hold = createHold({
   onWait: () => { if (S.status !== 'demo') { setStatus('connecting'); banner('connecting'); } }, // 演示模式的横幅要一直在，不换掉。 // 看不到大家：不画别人、按钮变暗（诚实原则 2）
   onFail: (e) => { console.error(e); toast(trailText('load_error')); },
 });
+// ?compare：忉利天两个版本换着看（#717，scene3d/compare.js）。只换这个浏览器的画面，人的位置照旧由服务器确认
+let compareKit = null, compareBar = null, versionA = false;
+const showCompare = () => compareBar?.(S.map === 'trayastrimsa' && S.status !== 'watch', versionA);
+async function pickVersion(a) {
+  if (a === versionA || S.map !== 'trayastrimsa') return;
+  try { if (a) await loadKit('mountain'); } catch (e) { console.error(e); return toast(trailText('load_error')); }
+  if (a === versionA || S.map !== 'trayastrimsa') return; // 下载时换了地方
+  versionA = a; rebuildScene(); showCompare();
+  if (a) openSutra(compareKit.SCENE_A);
+}
+if (qp.has('compare') && scene3d) import('./scene3d/compare.js').then((k) => { compareKit = k; compareBar = k.mountCompare({ chinese: isChinese, pick: pickVersion }); showCompare(); }).catch((e) => console.error(e));
 function rebuildScene() {
   if (!scene3d) return null;
+  if (S.map !== 'trayastrimsa') versionA = false;
   const t0 = performance.now(), fx = { ...scene.FX }, renderer = scene3d.renderer;
   scene3d.dispose();
   const next={ ...sceneOpts, renderer, showNPC:()=>showNPC, onPick };
-  scene3d = isRealm(S.map) ? realmKit.createRealm($('#scene'),next,placeOf(S.map)) : (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'),next);
-  placeReady=false;
+  scene3d = versionA ? compareKit.createStudy($('#scene'),next) : isRealm(S.map) ? realmKit.createRealm($('#scene'),next,placeOf(S.map)) : (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'),next);
+  placeReady=!scene3d.ready;
   if(scene3d.ready) { // 山水和天上：模型走到才下载
     const mounted=scene3d;
     sceneOpts.onLoad({done:0,total:1,paused:false,failed:0,pausable:false});
@@ -266,7 +282,7 @@ function rebuildScene() {
       if(scene3d===mounted)sceneOpts.onLoad({done:1,total:1,paused:false,failed:0,pausable:false});
     }).catch(e=>{console.error(e);toast(trailText('load_error'));});
   }
-  if(scene3d.viewer)openSutra=mountainKit.bindScripture(scene3d.viewer, isChinese, onSutra, ()=>$('#places').focus());
+  if(scene3d.viewer)openSutra=mountainKit.bindScripture(scene3d.viewer, isChinese, onSutra, ()=>versionA?pickVersion(false):$('#places').focus());
   else{
     openSutra=null;
     $('#sutra').hidden=true;
@@ -779,17 +795,21 @@ const trailWords={
 const trailText=k=>(trailWords[LANG]||trailWords.en)[k];
 const isChinese=()=>LANG.startsWith('zh');
 const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'):t('map_'+key);
+const placeTitle=createPlaceTitle({lang:()=>LANG,name:mapName,busy:()=>Med.on}); // 到了一处，浮出地名（#717）
 let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
-// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=naga：给维护者直接看天上的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
+// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=naga、?go=jeta：给维护者直接看那里的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
 let trip=isRealm(qp.get('go'))?qp.get('go'):null;
+const onEarth=(map)=>map==='jeta'; // 从竹林精舍走过去的，不上须弥山
 function tripStep(){
   if(!trip)return;
   if(S.map===trip){trip=null;return;}
   const map=S.map, hop=(visit,to)=>{ send({t:'move',visit}); setTimeout(()=>{ if(trip&&S.map===map&&canAct())walker.to(to); },800); };
-  if(map==='nalanda')goTap('toMountain');
-  else if(map==='mountain')hop('shore',WORLD.objects.toSumeru);
-  else if(map==='sumeru'){ if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
+  if(map==='nalanda')goTap(onEarth(trip)?'toBamboo':'toMountain');
+  else if(map==='bamboo'){ if(onEarth(trip))walker.to(WORLD.objects.toJeta); else goTap('toNalanda'); }
+  else if(map==='jeta')walker.to(WORLD.objects.toBamboo);
+  else if(map==='mountain'){ if(onEarth(trip))goTap('toNalanda'); else hop('shore',WORLD.objects.toSumeru); }
+  else if(map==='sumeru'){ if(onEarth(trip))walker.to(WORLD.objects.toMountain); else if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
   else if(map==='naga')walker.to(WORLD.objects.toSumeru);
   else if(map==='trayastrimsa'){ if(trip==='yama')hop('north',WORLD.objects.toYama); else walker.to(WORLD.objects.toSumeru); }
   else if(map==='yama')walker.to(WORLD.objects.toTrayastrimsa);
@@ -801,7 +821,9 @@ function updateTrail(watch){
   $('#btnTime').hidden=isRealm(S.map); // 天上不照人间的时辰、天气，预览在那里没有作用
   if(isRealm(S.map))showTimePanel(false);
   toggleTour(false);renderTour();
+  showCompare();
   if (watch || RENDER_TEST) return;
+  placeTitle.arrive(S.map,scene.ready);
   tripStep();
   if(S.map==='mountain'){
     directTrail=false;

@@ -6,6 +6,8 @@ import { Room, edgeAt, walkable, clearPath, findPath } from '../shared/room.js';
 import { buildMountain, STOPS, SPIT, elevation } from '../shared/land.js';
 import { buildSumeru, elevation as sumeruHeight } from '../shared/sumeru.js';
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
+import { buildBamboo } from '../shared/bamboo.js';
+import { buildJeta } from '../shared/jeta.js';
 const { createEdge, pastEdge } = await import('../public/edge.js');
 const { groundPick, arrivalYaw } = await import('../public/scene3d/realm.js');
 
@@ -78,6 +80,7 @@ test('点到入口外面的湖、海：改成走进带子；旁边的、能走�
 
 test('刚到时背对入口；点地面照阶道的高度', () => {
   assert.equal(arrivalYaw(S.arrive.mountain, S), 0); assert.equal(arrivalYaw(S.arrive.trayastrimsa, S), Math.PI);
+  const B = buildBamboo(), J = buildJeta(); assert.equal(arrivalYaw(J.arrive.bamboo, J), Math.PI / 2, '进祇园：朝西看园门'); assert.equal(arrivalYaw(B.arrive.jeta, B), -Math.PI / 2, '回竹林：朝东看进去'); assert.equal(arrivalYaw(B.spawn, B), 0);
   assert.equal(arrivalYaw(T.spawn, T), 0); assert.equal(arrivalYaw({ x: 0, z: -60 }, S), 0);
   const g = groundPick({ x: 0, y: 8, z: 14 }, { x: 0, y: -0.25, z: -1 }, sumeruHeight);
   assert.ok(Math.abs(8 - 0.25 * (14 - g.z) - sumeruHeight(0, g.z)) < 0.02 && g.z < 14 && g.z > -10);
