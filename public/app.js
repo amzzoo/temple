@@ -244,7 +244,7 @@ const NEXT = {
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -127 }, // 出了善见城北门
   bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
-  yama: { map: 'tushita', near: (p) => p.z < -40 }, // 到了最高的那片云
+  yama: { map: 'tushita', near: (p) => p.z < -110 }, // 到了最高的那片云
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
 let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
