@@ -31,6 +31,17 @@ export function arrivalYaw(at, w) {
   return near && near.z < at.z ? Math.PI : 0;
 }
 
+// 地方还没载好时的背景：从淡青到天边的米白，和天上各处的天空接近；不用灯光，不会是黑的
+function dawn() {
+  const n = 64, px = new Uint8Array(n * 4), stops = [[0, [226, 231, 230]], [.42, [240, 235, 222]], [.6, [205, 222, 231]], [1, [134, 176, 214]]]; // 由下往上
+  for (let i = 0; i < n; i++) {
+    const v = i / (n - 1), k = Math.max(1, stops.findIndex((s) => s[0] >= v)), [a, p] = stops[k - 1], [b, q] = stops[k], t = (v - a) / (b - a);
+    px.set([...p.map((c, j) => c + (q[j] - c) * t), 255], i * 4);
+  }
+  const tex = new THREE.DataTexture(px, 1, n); tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  return tex;
+}
+
 // 场景模块还没有、或下载不到时顶替的样子：照共享地图铺平地、放方块，路线照样走得通
 function plainScene(scene, elevation) {
   scene.background = new THREE.Color(0xcfdce6);
@@ -72,7 +83,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const kept = { auto: renderer.shadowMap.autoUpdate, on: renderer.shadowMap.enabled, type: renderer.shadowMap.type, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xcfdce6);
+  const waiting = scene.background = dawn();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
   let built = null, people = null, parts = null;
@@ -103,7 +114,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     for (const v of [root.background, root.environment]) if (v?.isTexture) free(v);
   }
   function dispose() {
-    life.abort(); built?.dispose?.(); release(scene);
+    life.abort(); built?.dispose?.(); release(scene); waiting.dispose();
     parts?.forEach(({ geometry }) => geometry.dispose()); // 只放掉显卡那一份；下一处要画时会再送上去
     Object.assign(renderer.shadowMap, { autoUpdate: kept.auto, enabled: kept.on, type: kept.type });
     renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure;
@@ -123,7 +134,7 @@ export function createRealm(cv, opts, { elevation, load }) {
       b = plainScene(scene, elevation);
     }
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
-    built = b;
+    built = b; crowd.visible = marker.visible = true;
   }
   async function buildPeople() {
     const p = await loadParts(FIGURE_PARTS, { signal: life.signal });
@@ -131,9 +142,9 @@ export function createRealm(cv, opts, { elevation, load }) {
     parts = p; people = pilgrims(crowd, parts, S, opts.selected);
   }
 
-  const crowd = new THREE.Group(); // 访客都在这一组
+  const crowd = new THREE.Group(); crowd.visible = false; // 访客都在这一组；地方载好、有了灯光和地面才画
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xffd078, transparent: true, opacity: 0 }));
-  marker.rotation.x = -Math.PI / 2;
+  marker.rotation.x = -Math.PI / 2; marker.visible = false;
   scene.add(crowd, marker);
   let markerT = -1000;
   const ready = Promise.all([buildPlace(), buildPeople()]).then(() => { if (!life.signal.aborted) renderer.shadowMap.needsUpdate = true; });
@@ -185,7 +196,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     ndc.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2);
     ray.setFromCamera(ndc, camera);
     let best = null, distance = Infinity;
-    for (const [id, f] of people?.figures || []) {
+    for (const [id, f] of (crowd.visible && people?.figures) || []) { // 还没画出来的点不到
       if (id === S.me || !S.people.has(id)) continue;
       const near = ray.intersectObject(f.group, true).find((h) => h.object.visible);
       if (near && near.distance < distance) { distance = near.distance; best = { kind: 'person', p: S.people.get(id) }; }
@@ -255,7 +266,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     debug: {
       cam, tapAt, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
       people: () => [...(people?.figures || [])].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z })),
-      me() { const g = people?.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: true } : { visible: false }; },
+      me() { const g = people?.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: crowd.visible } : { visible: false }; },
     },
   };
 }

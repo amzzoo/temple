@@ -1,7 +1,7 @@
 import { createHold } from './hold.js';
 import { createEdge, pastEdge } from './edge.js';
 import { STOPS } from './shared/land.js';
-import { elevation as sumeruHeight } from './shared/sumeru.js';
+import { elevation as sumeruHeight, STAGES as SUMERU_STAGES } from './shared/sumeru.js';
 import { elevation as trayaHeight } from './shared/trayastrimsa.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
@@ -201,10 +201,29 @@ const loadMountain = () => Promise.all([import('./scene3d/mountain.js'), import(
 // 天上各处（#694）：走路的画面共用 realm.js，地方本身各一个模块；模块还没有或下载不到，realm.js 用简单的地面顶替
 const loadRealm = () => import('./scene3d/realm.js').then((k) => { realmKit = k; });
 const REALMS = {
-  sumeru: { elevation: (x, z) => sumeruHeight(x, z), load: () => import('./scene3d/sumeru-scene.js') },
-  trayastrimsa: { elevation: (x) => trayaHeight(x), load: () => import('./scene3d/trayastrimsa-scene.js') },
+  sumeru: { elevation: (x, z) => sumeruHeight(x, z), load: () => import('./scene3d/sumeru-scene.js'), models: ['sumeru-mountain', 'sumeru-kit', 'sumeru-city'] },
+  trayastrimsa: { elevation: (x) => trayaHeight(x), load: () => import('./scene3d/trayastrimsa-scene.js'),
+    models: ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'].map((n) => 'sutra-' + n) },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
+// 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
+// 失败了不管：真的走进去时照平常下载
+const ahead = {};
+const NEXT = {
+  mountain: { map: 'sumeru', near: (p) => Math.hypot(p.x - WORLD.objects.toSumeru.x, p.z - WORLD.objects.toSumeru.z) < 40 }, // 走路约 17 秒
+  sumeru: { map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
+};
+const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
+let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
+function lookAhead() {
+  const next = NEXT[S.map], p = S.people.get(S.me);
+  if (!next || ahead[next.map] || !placeReady || lowPower || navigator.connection?.saveData || document.hidden || !canAct() || !p || !next.near(posAt(p, Date.now()))) return;
+  const { load, models } = REALMS[next.map];
+  ahead[next.map] = new Promise((r) => whenIdle(r)).then(() => Promise.all([loadKit(next.map), load(), ...models.map((n) => fetch(`/models/${n}.bin`, { priority: 'low' }).then((r) => r.arrayBuffer()))])).catch(() => {});
+}
+setInterval(lookAhead, 1000);
+// 走进去时先等还没下载完的那一批，不会同一个档下载两次；去过的地方也不再先载
+const placeOf = (map) => ({ ...REALMS[map], load: async () => { await (ahead[map] ||= Promise.resolve()); return REALMS[map].load(); } });
 const jobs = {};
 const loadKit = (map) => {
   const [name, have, get] = map === 'mountain' ? ['mountain', mountainKit, loadMountain] : isRealm(map) ? ['realm', realmKit, loadRealm] : [null, true];
@@ -220,11 +239,13 @@ function rebuildScene() {
   const t0 = performance.now(), fx = { ...scene.FX }, renderer = scene3d.renderer;
   scene3d.dispose();
   const next={ ...sceneOpts, renderer, showNPC:()=>showNPC, onPick };
-  scene3d = isRealm(S.map) ? realmKit.createRealm($('#scene'),next,REALMS[S.map]) : (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'),next);
+  scene3d = isRealm(S.map) ? realmKit.createRealm($('#scene'),next,placeOf(S.map)) : (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'),next);
+  placeReady=false;
   if(scene3d.ready) { // 山水和天上：模型走到才下载
     const mounted=scene3d;
     sceneOpts.onLoad({done:0,total:1,paused:false,failed:0,pausable:false});
     mounted.ready.then(()=>{
+      if(scene3d===mounted)placeReady=true;
       if(scene3d===mounted)sceneOpts.onLoad({done:1,total:1,paused:false,failed:0,pausable:false});
     }).catch(e=>{console.error(e);toast(trailText('load_error'));});
   }
