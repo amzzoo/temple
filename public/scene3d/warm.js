@@ -24,9 +24,10 @@ async function received(renderer, signal) {
   const gl = renderer.getContext?.(); if (!gl?.fenceSync) return; const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), stop = performance.now() + LIMIT; if (!mark) return; gl.flush();
   try { while (!gl.isContextLost() && performance.now() < stop && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) { await new Promise((r) => setTimeout(r, 8)); signal?.throwIfAborted(); } } finally { gl.deleteSync(mark); }
 }
+const good = (p) => !p.program || p.isReady(); // 放掉了的（建到一半失败）不用再等
 async function settled(renderer, list, signal) { // 送去编译的都好了
   await received(renderer, signal); const stop = performance.now() + LIMIT;
-  while (performance.now() < stop && list.some((p) => !p.isReady())) { await new Promise((r) => setTimeout(r, 16)); signal?.throwIfAborted(); }
+  while (performance.now() < stop && list.some((p) => !good(p))) { await new Promise((r) => setTimeout(r, 16)); signal?.throwIfAborted(); }
   // 第一次用还要问一遍变数的名字和位置，每问一次都要等显卡那边回话：一个一个问，中间让出
   const rest = pacer(signal); for (const p of list) if (!asked.has(p) && p.program && p.isReady()) { asked.add(p); p.getUniforms(); p.getAttributes(); await rest(); }
 }
@@ -114,9 +115,9 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
         if (queue.size) { // 近的先送
           const next = [...queue].map((o) => [away(o, camera), o]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((r) => r[1]); for (const o of next) queue.delete(o); for (const r of send(next)) waiting.set(...r); await received(renderer, signal);
         }
-        const good = [...waiting].filter(([, list]) => list.every((p) => p.isReady()) || performance.now() > stop);
-        for (const [o, list] of good) { await settled(renderer, list, signal); waiting.delete(o); ready.add(o); }
-        if (good.length || queue.size) await rest(); else await new Promise((r) => setTimeout(r, 30)); signal?.throwIfAborted();
+        const done = [...waiting].filter(([, list]) => list.every(good) || performance.now() > stop);
+        for (const [o, list] of done) { await settled(renderer, list, signal); waiting.delete(o); ready.add(o); }
+        if (done.length || queue.size) await rest(); else await new Promise((r) => setTimeout(r, 30)); signal?.throwIfAborted();
       }
     } catch (e) { if (!signal?.aborted) { console.warn('[3d] 着色器没有先编译：', e); for (const o of held.keys()) ready.add(o); queue.clear(); } } finally { running = false; }
   }
@@ -177,7 +178,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
 export async function rehearsed(renderer, work, signal) {
   if (parallel(renderer)) {
     const fake = new Proxy(renderer, { get: (r, k) => (k === 'render' ? (o, c) => { r.compile(o, c); } : k === 'clear' || k === 'readRenderTargetPixels' ? () => {} : typeof r[k] === 'function' ? r[k].bind(r) : r[k]), set: (r, k, v) => { r[k] = v; return true; } });
-    const had = new Set(renderer.info.programs), drop = work(fake, true); await settled(renderer.info.programs.filter((p) => !had.has(p)), signal); const made = work(renderer, false); drop?.(); return made;
+    const had = new Set(renderer.info.programs), drop = work(fake, true); await settled(renderer, renderer.info.programs.filter((p) => !had.has(p)), signal); const made = work(renderer, false); drop?.(); return made;
   }
   return work(renderer, false);
 }

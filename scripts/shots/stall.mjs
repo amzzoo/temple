@@ -34,15 +34,17 @@ const WALKED = `Math.round(__walk.at?__walk.at-__walk.from:-1)`;
 const STEADY = (from) => `(()=>{const a=__stall.frames.filter(t=>t>=${from});let s=0;for(let i=1;i<a.length;i++){if(a[i]-a[i-1]>120)s=i;if(a[i]-a[s]>2000)return Math.round(a[s]-${from})}return null})()`;
 const line = (name, ready, r, steady = '-') => console.log(name.padEnd(13), '好了', String(ready).padStart(6), '稳定出帧', steady, '最长', r.top[0]?.[1] ?? 0, '超过200的', r.over, '段 |', r.top.map((t) => `${t[0]}起 ${t[1]}（${t[2]}）`).join('；'), '| 合计', JSON.stringify(r.sum), '|', r.status.map((s) => s.join(' ')).join(' → '), r.close.length ? '断线 ' + JSON.stringify(r.close) : '');
 
-export default async function ({ app, ev, send, until, shot, sleep, port, args: [tier = 'low', ...more] }) {
-  const block = +(more.find((a) => a.startsWith('block='))?.slice(6) || 0), slow1 = more.includes('slow1'), slow = slow1 || more.includes('slow'), shots = more.includes('shots'), stay = +(more.find((a) => a.startsWith('stay='))?.slice(5) || 0), save = more.find((a) => a.startsWith('profile='))?.slice(8), maps = (more.find((a) => !['slow', 'slow1', 'shots'].includes(a) && !a.includes('=')) || ALL).split(',').filter((m) => m !== '-');
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: probe(tier === 'low' ? 4 : 8) });
+// then=low:sumeru：同一个浏览器里接着用另一种画质重新进来，再走这几处
+export default async function (kit) { const then = kit.args.find((a) => a.startsWith('then=')), args = kit.args.filter((a) => a !== then); await walk({ ...kit, args }); if (then) { const [tier, maps] = then.slice(5).split(':'); console.log('—— 换成', tier); await walk({ ...kit, args: [tier, maps, 'again', ...args.filter((a) => a === 'shots' || a.startsWith('cap='))] }); } }
+async function walk({ app, ev, send, until, shot, sleep, port, args: [tier = 'low', ...more] }) {
+  const block = +(more.find((a) => a.startsWith('block='))?.slice(6) || 0), slow1 = more.includes('slow1'), slow = slow1 || more.includes('slow'), shots = more.includes('shots'), stay = +(more.find((a) => a.startsWith('stay='))?.slice(5) || 0), save = more.find((a) => a.startsWith('profile='))?.slice(8), maps = (more.find((a) => !['slow', 'slow1', 'shots', 'early', 'again'].includes(a) && !a.includes('=')) || ALL).split(',').filter((m) => m !== '-');
+  if (walk.probe) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: walk.probe }); walk.probe = (await send('Page.addScriptToEvaluateOnNewDocument', { source: probe(tier === 'low' ? 4 : 8) }))?.identifier; const mark = tier === 'low' ? '-low' : '';
   if (slow) { await send('Network.setCacheDisabled', { cacheDisabled: true }); await send('Network.emulateNetworkConditions', { offline: false, latency: 270, downloadThroughput: 1.5e6, uploadThroughput: 1e6 }); }
   if (save) { await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 1000 }); await send('Profiler.start'); }
-  const hard = Date.now() + 100000; await send('Page.navigate', { url: `http://127.0.0.1:${port}/?enter&debug` }); await sleep(500); await until(`__js.S.status==='live'`, 60); await ev(WALK(0)); for (let i = 0; i < 30; i++) { const t = await ev(TIMES); if (!t || t.all && await ev('__walk.at')) break; await sleep(400); } { const t = await ev(TIMES); console.log('nalanda 进门 看得到地面', t?.ground, '能走', await ev(WALKED), '全部到齐', t?.all, '| 着色器', JSON.stringify((await ev(PROGS(0))).slice(0, 12))); }
+  const hard = Date.now() + (more.includes('again') ? 45000 : 65000); await send('Page.navigate', { url: `http://127.0.0.1:${port}/?enter&debug` }); await sleep(500); await until(`__js.S.status==='live'`, 60); await ev(WALK(0)); for (let i = 0; i < 30; i++) { const t = await ev(TIMES); if (!t || t.all && await ev('__walk.at')) break; await sleep(400); } { const t = await ev(TIMES); console.log('nalanda 进门 看得到地面', t?.ground, '能走', await ev(WALKED), '全部到齐', t?.all, '| 着色器', JSON.stringify((await ev(PROGS(0))).slice(0, 12))); }
   line('nalanda', await ev('Math.round(performance.now())'), JSON.parse(await ev(REPORT(0))));
   if (stay) { await sleep(stay * 1000); line('那烂陀寺停留', stay, JSON.parse(await ev(REPORT(0)))); }
-  if (shots) await shot('nalanda');
+  if (shots) await shot('nalanda' + mark);
   const room = app.room, me = await ev('__js.S.me'), p = () => room.people.get(me);
   const stop = Date.now() + 1000 * +(more.find((a) => a.startsWith('cap='))?.slice(4) || 90); // 一次开浏览器不超过两分钟
   for (const map of maps) {
@@ -54,7 +56,7 @@ export default async function ({ app, ev, send, until, shot, sleep, port, args: 
       let times = null; for (let i = 0; i < 80 && Date.now() < hard; i++) { times = await ev(TIMES); if (!times || times.all) break; await sleep(500); }
       const q2 = await ev(`(()=>{const p=__js.S.people.get(__js.S.me);return [p.x,p.z]})()`), rel = (k) => (times?.[k] ? Math.round(times[k] - from) : '没有');
       console.log(map.padEnd(13), '天地建好', rel('built'), '看得到地面', rel('ground'), '能走', await ev(WALKED), '全部到齐', rel('all'), '| 着色器', JSON.stringify((await ev(PROGS(from))).slice(0, 14)), '站在', q2.join());
-      line(map, ready, JSON.parse(await ev(REPORT(from))), steady === null ? '14 秒内没有' : `+${steady}`); if (shots) await shot(map);
+      line(map, ready, JSON.parse(await ev(REPORT(from))), steady === null ? '14 秒内没有' : `+${steady}`); if (shots) await shot(map + mark); if (await ev('__js.scene.debug?.placeholder===true')) console.log('！', map, '没有建起来，画的是顶替的方块，数字不算');
       if (slow1 && map === maps[0]) await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     } catch (e) { console.log(map, '失败', e.message, await ev('JSON.stringify([__stall.status.slice(-4),__stall.sock])')); }
   }
