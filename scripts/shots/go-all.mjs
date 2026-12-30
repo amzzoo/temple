@@ -1,6 +1,6 @@
 // 每一处都用 ?go= 直接打开，拍「刚看到地面」「全部到齐」；再看小份人物换成整份的前后，和限速时须弥山怎么一批一批出来（#758）。一趟约 6 分钟
-//   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12" <out.png> "__js.S.status==='live'" 40 scripts/shots/go-all.mjs [地图,地图… | swap | slow]
-const ALL = 'nalanda mountain bamboo jeta gijjhakuta foguang samye jingshansong mogao sumeru naga trayastrimsa yama tushita nirmanarati paranirmita nalanda@22 mountain@22 bamboo@22'.split(' ');
+//   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12" <out.png> "__js.S.status==='live'" 40 scripts/shots/go-all.mjs [地图,地图… | swap | slow]（地图@22 是夜里，地图~low 是手机画质）
+const ALL = 'nalanda mountain bamboo jeta gijjhakuta foguang samye jingshansong mogao songyue songyue~low sumeru naga trayastrimsa yama tushita nirmanarati paranirmita nalanda@22 mountain@22 bamboo@22'.split(' ');
 export default async function ({ app, ev, send, until, shot, sleep, port, args: [only] }) {
   const T0 = Date.now(), hard = T0 + 440000, held = new Map(), was = app.server.listeners('request'); // 扣住几个档，放行才送
   app.server.removeAllListeners('request'); app.server.on('request', (q, s) => { const pass = () => was.forEach((f) => f.call(app.server, q, s)), k = [...held.keys()].find((n) => q.url.includes(n)); k ? held.get(k).push(pass) : pass(); });
@@ -9,8 +9,10 @@ export default async function ({ app, ev, send, until, shot, sleep, port, args: 
   const open = async (map, hour = 12) => { await ev('window.__old=1'); await send('Page.navigate', { url: `http://127.0.0.1:${port}/?enter&debug&lang=zh&hour=${hour}&go=${map}` }); await until(`!window.__old&&window.__js?.S.status==='live'&&__js.S.map==='${map}'&&__js.scene.debug?.times?.ground>0`, 40); };
   const warn = async () => { const w = (await ev('__w')).filter((x) => !/X4122|X4000/.test(x)); return w.length ? ' 警告 ' + JSON.stringify(w.slice(0, 3)) : ''; };
   async function place(name) {
-    const [map, hour] = name.split('@'), tag = map + (hour ? '-night' : ''); if (Date.now() > hard) return console.log(tag, '时间到了，没有拍');
+    const [where, hour] = name.split('@'), [map, low] = where.split('~'), tag = map + (hour ? '-night' : low ? '-phone' : ''); if (Date.now() > hard) return console.log(tag, '时间到了，没有拍');
+    if (low) { await send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: 4 }); await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 780, deviceScaleFactor: 1, mobile: true }); }
     try { await open(map, hour); await sleep(250); await shot(tag + '-a'); await until('__js.scene.debug.times.all>0', 40); await sleep(800); await shot(tag + '-b'); console.log(tag.padEnd(16), await ev(`(()=>{const t=__js.scene.debug.times;return '看得到地面 '+t.ground+' 全部到齐 '+t.all+(__js.scene.debug.placeholder?' ！方块':'')})()`), await warn()); } catch (e) { console.log(tag, '失败', e.message); }
+    if (low) { await send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: 8 }); await send('Emulation.clearDeviceMetricsOverride'); }
   }
   const part = () => ev('__js.scene.debug.visitors().part'), near = () => ev('__js.scene.debug.visitors().near.join()');
   async function swap(pose, start) {

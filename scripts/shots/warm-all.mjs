@@ -2,7 +2,7 @@
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12" <out.png> "__js.S.status==='live'" 40 scripts/shots/warm-all.mjs [地图,地图…]
 import { execFileSync } from 'node:child_process';
 const gpu = () => +execFileSync('powershell', ['-NoProfile', '-Command', "$ids=(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | ? { $_.CommandLine -match 'gpu-process' }).ProcessId; ((Get-Counter '\\GPU Process Memory(*)\\Total Committed').CounterSamples | ? { $n=$_.InstanceName; $ids | ? { $n -match \"pid_$($_)_\" } } | Measure-Object CookedValue -Sum).Sum/1MB"]).toString().trim();
-const ROUND = 'mountain nalanda mountain nalanda mountain'.split(' '), REST = 'jeta bamboo gijjhakuta foguang samye jingshansong mogao sumeru naga trayastrimsa yama tushita nirmanarati paranirmita'.split(' ');
+const ROUND = 'mountain nalanda mountain nalanda mountain'.split(' '), REST = 'jeta bamboo gijjhakuta foguang samye jingshansong mogao songyue sumeru naga trayastrimsa yama tushita nirmanarati paranirmita'.split(' ');
 export default async function ({ app, ev, until, shot, sleep, args: [only] }) {
   const me = await ev('__js.S.me'), room = app.room, p = () => room.people.get(me), T0 = Date.now(), hard = T0 + 420000;
   await ev(`(()=>{window.__w=[];const c=console.warn;console.warn=(...a)=>{__w.push(__js.S.map+' '+a.map(x=>x?.message||String(x)).join(' ').slice(0,200));c(...a)};window.__long=[];new PerformanceObserver(l=>{for(const e of l.getEntries())__long.push([e.startTime,e.duration])}).observe({entryTypes:['longtask']})})()`);

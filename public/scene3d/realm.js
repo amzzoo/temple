@@ -99,6 +99,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const dress = (tms) => { built?.update?.(tms, focus); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); };
   async function show(part, list) {
     if (part.far) { camera.far = part.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
+    if (part.pitch !== undefined && cam.pitch === CAM.pitch) cam.pitch = part.pitch; // 有高塔的地方：还没转过镜头，就往上看一点
     built = part; await people.ready; if (life.signal.aborted) return;
     crowd.visible = marker.visible = true; dress(performance.now()); stamp('built'); crowd.traverse((o) => { if (list && o.material) list.push(o); });
     try { await come.first(list && [...new Set(list)]); } catch (e) { if (life.signal.aborted) return; console.warn('[realm] 着色器没有先编译：', e); }
