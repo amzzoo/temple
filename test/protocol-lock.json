@@ -1,8 +1,8 @@
 {
-  "protocol": 66,
-  "why": "PROTOCOL 66 还没发布：龙宫扩大重做（#762）；65 是嵩岳寺（#763）",
+  "protocol": 68,
+  "why": "阿旃陀（#772）",
   "files": {
-    "shared/rules.js": "e5568217a7b9bb02c16703ab63e7242486e3a60aa84e91fbe76bd4d30c63de06",
+    "shared/rules.js": "b7696a0421fd337a087e16820f658dc9ae5c97235f88cb6375b3b92c814530b5",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -27,7 +27,8 @@
     "shared/jingshansong.js": "f5f18aa5aa81d3406954ac7fabb50032b5ee45c99b9a5498d345937ec9f91a9e",
     "shared/nirmanarati.js": "b8c9a394e5d40bd056df91b785bdd0b48e4368eeed096d58990299e635217869",
     "shared/paranirmita.js": "05d8837bd55e0e368c1ef1140ba08637c3b7521f5be2a269e63fd8e760e594fb",
-    "shared/mogao.js": "f4995fdcd8995618d0f2c346b645cdc8abe2a84eb2d580ad9654fcb0f9ded439",
-    "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde"
+    "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
+    "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
+    "shared/ajanta.js": "86cef2a86a703c9a0b4a688ac6c0bd2744f03c21f6d750d41c60e727bbf42308"
   }
 }
