@@ -1,6 +1,6 @@
-// 静山寺 · 莫高窟走得进去的两座：第 285 窟（西魏：两边各四间小禅室、覆斗顶、中心方坛）和第 45 窟（盛唐：西壁敞口大龛、覆斗顶团花藻井，龛里空着）。
+// 静山寺 · 莫高窟走得进去的两座：第 285 窟（西魏：两边各四间小禅室、覆斗顶）和第 45 窟（盛唐：西壁敞口大龛、覆斗顶团花藻井，龛里空着）。
 // 尺寸只从 shared/mogao.js 读；哪些有依据、哪些是设计见 docs/sutra/places/mogao.md。
-import { C285, C45, CELLS, CELL, ALTAR } from '../shared/mogao.js';
+import { C285, C45, CELLS, CELL } from '../shared/mogao.js';
 import { fbm, smooth } from './foguang-kit.js';
 import { Skin, pierced, tunnel, steps, PLAIN } from './mogao-cliff.js';
 import { uvOf, SPOTS } from './mogao-paint.js';
@@ -39,10 +39,5 @@ export function cave(skin, c, door, low) {
   // 地面：踩得中间略低
   pierced(skin, { us: steps(-1, 1, m * 2), vs: steps(-1, 1, m * 2), at: (a, b) => [mid + a * tw, c.y - .015 * (1 - max(a * a, b * b)) + .004, c.z + b * c.half], uv: () => (t285 ? EARTH : FLOOR), tint: (a, b) => grey(1 - .3 * smooth(.86, 1, max(abs(a), abs(b)))), toward: [0, 1, 0] });
 }
-// 中心的方坛：不高，土坯抹灰，边磨圆了（设计；上面什么也不放，只有一盏小灯）
-export function altar(skin) {
-  const { x, z, half: r, h } = ALTAR, y = C285.y, R = [[r + .06, 0], [r + .06, .07], [r + .03, .09], [r, .1], [r - .015, h - .05], [r - .04, h - .01], [r - .1, h]], N = 48, P = (q, i) => { const a = i / N * 4, s = Math.floor(a) % 4, t = (a - Math.floor(a)) * 2 - 1, f = q / (1 + abs(t) ** 14) ** (1 / 14), u = t * f, k = f; return [[k, u], [-u, k], [-k, -u], [u, -k]][s]; };
-  const rows = R.map(([q, v], j) => Array.from({ length: N }, (_, i) => { const [a, b] = P(q, i); return skin.add([x + a + wob(a * 3, b * 3 + v) * .4, y + v, z + b], [-1, 1], [.62 + .38 * min(1, j / 4), .9, .9]); })), list = []; for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < N; i++) { const a = rows[j][i], b = rows[j][(i + 1) % N], c = rows[j + 1][(i + 1) % N], d = rows[j + 1][i]; list.push(a, b, c, a, c, d); } skin.faces(list, (p) => [p[0] - x, .1, p[2] - z]);
-  const mid = skin.add([x, y + h + .008, z], [-1, 1], [1, 1, 1]), rim = rows[R.length - 1]; skin.faces(rim.flatMap((k, i) => [mid, k, rim[(i + 1) % N]]), () => [0, 1, 0]);
-}
-export const LAMPS = [{ x: ALTAR.x - .5, y: C285.y + ALTAR.h + .1, z: ALTAR.z }, { x: C45.back - .45, y: C45.y + .62 + .1, z: C45.z }];
+// 两盏小灯：第 285 窟放在西南角的地上（中间空着：中心的坛是后代加的，不放），第 45 窟在龛沿
+export const LAMPS = [{ x: C285.back + .22, y: C285.y + .1, z: C285.z + C285.half - .22 }, { x: C45.back - .45, y: C45.y + .62 + .1, z: C45.z }];

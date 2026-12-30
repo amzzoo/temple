@@ -17,6 +17,13 @@ export default async function ({ app, ev, send, until, shot, sleep, args: [mode,
     for (const [name, ...at] of [['low', 49, 32, 1.57], ['low-foot', -30, 6, 1.9, .05, 8], ['low-285', -54.4, -25, 1.57, .1, 4]]) { await put(...at); await sleep(4500); await shot(name); console.log(name, await stats()); }
     return;
   }
+  if (mode === 'walk') { // 开在 ?go=mountain：从松风院走上小路，换图，再一路真的走进第 45 窟、第 285 窟（约 110 秒）
+    const cam = (yaw, pitch = .1, dist = 5) => ev(`Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})`), to = (x, z) => ev(`__js.walker.to({x:${x},z:${z}})`), at = () => room.where(me), when = async (ok, s = 60) => { const stop = Date.now() + s * 1000; while (!ok(at())) { if (Date.now() > stop) throw new Error('走不到，停在 ' + JSON.stringify(at())); await sleep(80); } };
+    const T0 = Date.now(), snap = async (name) => { await shot(name); console.log(((Date.now() - T0) / 1000).toFixed(1) + ' 秒', name, JSON.stringify(at()), await stats()); };
+    await put(-40, 14.6, 3.14, .3, 8); await sleep(900); await snap('entrance'); await to(-40, 23.2); await when(() => p().map === 'mogao', 12); await until("__js.S.map==='mogao'&&__js.S.status==='live'", 20); await ev('__js.scene.ready.then(()=>1)'); await cam(1.57, .12, 7);
+    await to(-57, 18.8); await when((q) => q.x < -30); await snap('foot'); await when((q) => q.x < -51.5); await cam(1.57, .08, 3.4); await snap('dark45'); await when((q) => q.x < -56.6); await sleep(1500); await snap('in45');
+    await to(-56.4, -25.6); await when((q) => q.z < -12 && q.x > -51); await cam(.5, .12, 6); await snap('plank'); await when((q) => q.x < -52.5 && q.z < -20); await cam(1.57, .08, 3.4); await snap('dark285'); await when((q) => q.x < -56 && q.z < -24); await sleep(1500); await snap('in285'); await cam(2.35, .06, 3); await sleep(400); await snap('lamp'); await cam(.5, .04, 3); await sleep(400); await snap('cells'); await cam(-1.35, .05, 3); await sleep(400); await snap('door'); return;
+  }
   await come('mogao'); await shot('arrive'); console.log('到了', JSON.stringify(room.where(me)), await stats()); await sleep(4000);
   for (const v of views.filter((s) => s.includes(':'))) { const [name, at] = v.split(':'), a = at.split(',').map(Number); await put(...a); await sleep(name.startsWith('dark') ? 150 : a[0] < -49 ? 4500 : 1700); await shot(name); console.log(name, await stats()); }
   if (views.includes('phone')) { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await put(-36, 14, 1.4); await sleep(1500); await shot('phone'); await put(-54.6, -25, 1.57); await sleep(5000); await shot('phone-285'); await send('Emulation.clearDeviceMetricsOverride'); await sleep(400); }

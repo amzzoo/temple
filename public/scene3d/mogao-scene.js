@@ -1,11 +1,11 @@
 // 静山寺 · 敦煌莫高窟（唐代的一段崖面）的画面。位置和尺寸只从 shared/mogao.js 读；依据、哪些是设计见 docs/sutra/places/mogao.md。
 // 崖在 mogao-cliff.js，两座窟 mogao-caves.js，壁画 mogao-paint.js，窟檐和栈道 mogao-wood.js，地、河、树 mogao-land.js，光和材质 mogao-look.js；这里只管摆在哪里、进窟时眼睛怎么适应。
-// 镜头、访客、点地面由 realm.js 做；不放像、不放人物：龛和坛都空着。能走的地方膝盖到头顶之间不放东西。
+// 镜头、访客、点地面由 realm.js 做；不放像、不放人物：龛和窟中间都空着。能走的地方膝盖到头顶之间不放东西。
 import * as T from '../vendor/three.module.min.js';
-import { C285, C45, CELLS, CELL, ALTAR, FLIGHTS, DECK, TREES, WATER, streamX, elevation } from '../shared/mogao.js';
+import { C285, C45, CELLS, CELL, FLIGHTS, DECK, TREES, WATER, streamX, elevation } from '../shared/mogao.js';
 import { Batch, bx, smooth, reseed, rnd, span, noise, fbm } from './foguang-kit.js';
 import { Skin, cliff, rockX } from './mogao-cliff.js';
-import { cave, altar, LAMPS } from './mogao-caves.js';
+import { cave, LAMPS } from './mogao-caves.js';
 import { eave, platforms, walkway, remains } from './mogao-wood.js';
 import { land, terrain, stream, stones, pebble, poplar, bush, trodden } from './mogao-land.js';
 import { wallPainter } from './mogao-paint.js';
@@ -26,7 +26,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   // ---- 崖、窟 ----
   const { rock, wall, doors } = await cliff(lowPower, breathe); put('rock', rock.done(), mat.rock); await breathe();
-  const rooms = new Skin(); for (const [i, c] of [C285, C45].entries()) { cave(rooms, c, doors[i], lowPower); await breathe(); } altar(rooms);
+  const rooms = new Skin(); for (const [i, c] of [C285, C45].entries()) { cave(rooms, c, doors[i], lowPower); await breathe(); }
   // ---- 木作、石作 ----
   const wood = new Batch(), tile = new Batch(), rubble = new Batch(), planks = []; for (const c of [C285, C45]) { eave(wood, tile, rooms, c, lowPower); await breathe(); } platforms(wood, rubble); walkway(wood, planks, lowPower); await breathe(); remains(wood, tile, planks, rockX, lowPower); await breathe(); stones(rubble, lowPower); await breathe();
   for (const p of LAMPS) rubble.put(bx(.16, .05, .16, .02), 0x6b4a36, new T.Matrix4().makeTranslation(p.x, p.y - .075, p.z)); // 灯盏
@@ -41,7 +41,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     many(`${name}-bark${k}`, bark, mat.bark, own, set, true); many(`${name}-leaf${k}`, leaf, mat.leaf, own, (t) => { set(t); tone.setHex([0xffffff, 0xfff0c8, 0xe6efcf][Math.floor(noise(t.x, t.z * 2) * 2.99)]); }, true);
   }
   const clear = (x, z) => x > -44 && !(x < -39 && Math.abs(z - C45.z) < 6) && trodden(x, z) < .25, spots = (n, most, ok) => { const out = []; for (let i = 0; i < n && out.length < most; i++) { const x = span(-46, 74), z = span(-62, 62); if (clear(x, z) && Math.abs(x - streamX(z)) > 5 && ok(x, z)) out.push([x, land(x, z), z]); } return out; };
-  await breathe(); many('bush-leaf', bush(lowPower), mat.shrub, spots(9000, lowPower ? 90 : 170, (x, z) => fbm(x * .07 + 9, z * .07) > .56 && (Math.abs(x - 24) > 33 || Math.abs(z - 30) > 24 || noise(x, z) > .8) && x > -36), ([x, h, z]) => { pose.position.set(x, h, z); pose.rotation.y = rnd() * 6.3; pose.scale.setScalar(span(.7, 1.5) * (x > 60 || Math.abs(z) > 56 ? 1.5 : .48)); tone.setHex([0xc9a27a, 0xb9b07a, 0xd8b98a, 0xa8a878][Math.floor(rnd() * 4)]); }, true);
+  await breathe(); many('bush-leaf', bush(lowPower), mat.shrub, spots(9000, lowPower ? 90 : 170, (x, z) => fbm(x * .07 + 9, z * .07) > .56 && (Math.abs(x - 24) > 33 || Math.abs(z - 30) > 24 || noise(x, z) > .8) && x > -36), ([x, h, z]) => { pose.position.set(x, h, z); pose.rotation.y = rnd() * 6.3; pose.scale.setScalar(span(.7, 1.5) * (x > 60 || Math.abs(z) > 56 ? 1.5 : .48)); tone.setHex([0xfff0d0, 0xf0e8c0, 0xffe6bc, 0xe4e4c8][Math.floor(rnd() * 4)]); tone.r *= 1.3; tone.g *= 1.25; tone.b *= 2.4; }, true); // 晒干了的灰黄
   await breathe(); many('pebbles', pebble(), mat.tuft, spots(20000, lowPower ? 420 : 900, (x, z) => fbm(x * .16 + 20, z * .16) > .42 + rnd() * .3 || Math.abs(x - streamX(z)) < 11), ([x, h, z]) => { const s = .02 + .09 * rnd() ** 3; pose.position.set(x, h + s * .15, z); pose.rotation.set(rnd(), rnd() * 6.3, rnd()); pose.scale.set(s * span(.8, 1.5), s, s); tone.setHex([0x9d8c74, 0x7d7060, 0xb9a88c, 0x8a6f58][Math.floor(rnd() * 4)]); });
   await breathe(); put('land', terrain(lowPower), mat.soil, false); await breathe(); const water = L.river(U, stream()), heaven = L.sky(U); root.add(heaven, water);
 
@@ -83,4 +83,4 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     },
   };
 }
-export { ALTAR, WATER, rockX };
+export { WATER, rockX };

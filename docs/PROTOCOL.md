@@ -117,10 +117,11 @@
 - 忉利天放大（#710，PROTOCOL 59）：`flyHigh` 66 米；`flySolid` 里方的高物多写 `hx`、`hz`（半宽）；`flyOver: true` 是前面有高物就提早升到它上面去；离得太近就先在原地直着升（`flyWait()`，两边都把这一段的开始时间往后推），落脚处贴着高物、头顶有东西才回 `blocked`。消息格式没变。
 - 桑耶寺 `samye`（#737，PROTOCOL 57）：山水寺院藏寺前院东边石板路尽头的 `toSamye` 带子过去，东门外沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.samye`。消息格式没变。
 - 南宋径山寺 `jingshansong`（#736，PROTOCOL 58）：山水寺院佛塔后面多了一条往北的山路（`shared/land.js` 的 `NTRAIL`，设计），尽头的 `toJingshansong` 带子过去；径山寺山脚南边的 `toMountain` 回来，落在山水寺院 `arrive.jingshansong`。不能飞（人间的寺）。消息格式没变。
-- 莫高窟 `mogao`（#738，PROTOCOL 62 暂定，发布时由窗口1 定）：山水寺院松风院南边多了一条小路（`shared/land.js` 的 `SANDWAY`，设计），尽头的 `toMogao` 带子过去；莫高窟东岸沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.mogao`。消息格式没变。
-- 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
+- 化乐天 `nirmanarati`（#716，PROTOCOL 62）：兜率天西北的岛边 `toNirmanarati` 带子上去，化乐天最南边的 `toTushita` 回来，落在兜率天 `arrive.nirmanarati`。走近才长出来的花、树、亭只是本机画面，不进协议。消息格式没变。
+- 莫高窟 `mogao`（#738，PROTOCOL 63）：山水寺院松风院南边多了一条小路（`shared/land.js` 的 `SANDWAY`，设计），尽头的 `toMogao` 带子过去；莫高窟东岸沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.mogao`。消息格式没变。
+- 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天、化乐天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
   活动范围（#718）：地图可以写 `flyBounds`（多边形），没写就用 `walk` 的外框；范围外是远景，飞不进去。目的地在范围外，服务器拉回范围里离它最近、直线飞得到的落脚处（`flyLand()`，广播的是真正的落点）；目的地在范围里但直线会飞出范围（凹形的边界），回 `blocked`（`flyPath()`）。
-  飞多高、飞不过去的高物（#716，PROTOCOL 52）：地图可以写 `flyHigh`（最高离地几米，没写是 `FLY_HIGH` 18；兜率天 40）和 `flySolid: [{ x, z, r, r0?, low?, high, gap? }]`（圆柱或环，离地 `low` 到 `high` 米之间飞不过去；`gap: { a, hw, low }` 是环上朝 `a` 的门道，低于 `low` 可以过）。写了的图，`flyPath()` 照 `flyStep()` 一步一步算这条直线上每一处的高度，会撞上就回 `blocked`；高得过去就从上面过。没写的图照旧，中间的障碍一律不查。高度照样不进协议：服务器和浏览器用同一份算法（`flownAt()`），半路改目的地从此刻的高度接着算。
+  飞多高、飞不过去的高物（#716，PROTOCOL 52）：地图可以写 `flyHigh`（最高离地几米，没写是 `FLY_HIGH` 18；兜率天、化乐天 40）和 `flySolid: [{ x, z, r, r0?, low?, high, gap? }]`（圆柱或环，离地 `low` 到 `high` 米之间飞不过去；`gap: { a, hw, low }` 是环上朝 `a` 的门道，低于 `low` 可以过）。写了的图，`flyPath()` 照 `flyStep()` 一步一步算这条直线上每一处的高度，会撞上就回 `blocked`；高得过去就从上面过。没写的图照旧，中间的障碍一律不查。高度照样不进协议：服务器和浏览器用同一份算法（`flownAt()`），半路改目的地从此刻的高度接着算。
   速度是 `FLY_SPEED`（14 米/秒），`posAt()` 照这一段是飞还是走算，AOI、动作距离、远处人群都用它；限流、起身、中断三拜和走路同一套。
   还在空中（`airborne()`）：可以再送 `fly: true` 改目的地；送走路的 `move`、动作、坐下、`go` 都回 `no{reason: 'fly'}`（飞过入口上面不算走进去）；向空中的人鞠躬回 `far`。
   广播是 `ev{a:'move', id, x, z, fly: true}`，二进制用新的记录 7，栏位和 1 一样；快照、`ev:join` 里还在飞的人带 `fly: true`（紧凑的 join 旗标 64）。走路的 `move`、`join` 一个字节都没变。

@@ -14,7 +14,6 @@ export const C45 = F({ key: '45', z: 18, y: .5, porch: -48, edge: -46, side: 4, 
 // 第 285 窟南北壁各四间小禅室：x 是正中；一间只容一人坐（尺寸是设计）
 export const CELL = F({ half: .45, depth: .95, h: 1.5 });
 export const CELLS = F([-1, 1].flatMap((s) => [0, 1, 2, 3].map((i) => F({ x: +(C285.way - 1.1 - i * 1.4).toFixed(2), z: C285.z + s * C285.half, s }))));
-export const ALTAR = F({ x: -56.6, z: C285.z, half: .95, h: .32 });              // 中心的方坛
 // 栈道：靠着崖一段段上去；half 只有这么宽
 export const DECK = F({ x0: -49.7, x1: -47.1 });
 export const FLIGHTS = F([[10, 4, 0, 2.7], [1, -5, 2.7, 5.4], [-8, -14, 5.4, 8]].map(([from, to, y0, y1]) => F({ from, to, y0, y1, n: 15 })));
@@ -49,7 +48,7 @@ function inside(c, cells = []) {
 export function buildMogao() {
   const a = C45, b = C285, w = DECK.x0 + .6, e = DECK.x1 - .4, blocks = {}, ax = a.edge - .35, foot = a.edge + .35, bx = b.edge - .4;
   TREES.forEach((t, i) => { blocks[`tree${i}`] = ring(t.x, t.z, .45 * t.s, .45 * t.s, 8); }); ROCKS.forEach((r, i) => { blocks[`rock${i}`] = ring(r.x, r.z, r.r + .3, r.r + .3, 8); });
-  blocks.altar = box(ALTAR.x, ALTAR.z, ALTAR.half + .3, ALTAR.half + .3); blocks.jars = box(JARS.x, JARS.z, JARS.r + .2, JARS.r + .2);
+  blocks.jars = box(JARS.x, JARS.z, JARS.r + .2, JARS.r + .2);
   return {
     map: MOGAO_ID,
     walk: [

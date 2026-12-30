@@ -66,6 +66,6 @@ export function poplar(low, kind) {
   return { bark: b.build(), leaf: sewn(q) };
 }
 export function bush(low) { // 红柳、骆驼刺：贴地的一丛
-  const q = cards(); reseed(5); for (let i = 0; i < (low ? 6 : 11); i++) { const a = i * 2.4, r = .12 + .22 * rnd(), z = span(.26, .44), x = cos(a) * r, w = sin(a) * r, th = a + 1.2, b = q.p.length / 3; for (const [s, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { q.p.push(x + cos(th) * z * s + x * t * .7, z * 1.5 * t - .05, w + sin(th) * z * s + w * t * .7); q.n.push(x * 1.2, .8, w * 1.2); q.u.push((i % 2) * .5 + (s + 1) / 4, t); q.c.push(...Array(3).fill(.5 + .5 * t)); } q.i.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const q = cards(); reseed(5); for (let i = 0; i < (low ? 6 : 11); i++) { const a = i * 2.4, r = .12 + .22 * rnd(), z = span(.26, .44), x = cos(a) * r, w = sin(a) * r, th = a + 1.2, b = q.p.length / 3; for (const [s, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { q.p.push(x + cos(th) * z * s + x * t * .7, z * 1.5 * t - .05, w + sin(th) * z * s + w * t * .7); q.n.push(x * 1.2, .8, w * 1.2); q.u.push((i % 2) * .5 + (s + 1) / 4, t); q.c.push(...Array(3).fill(.68 + .32 * t)); } q.i.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   return sewn(q);
 }

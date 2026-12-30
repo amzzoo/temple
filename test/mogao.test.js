@@ -1,7 +1,7 @@
 // 莫高窟的地图：过河、进第 45 窟、上栈道、进第 285 窟和禅室、到观景台，都走得到、走得回来
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMogao, elevation, C285, C45, CELLS, ALTAR, TREES, ROCKS, JARS, VIEW, FORD, FLIGHTS, DECK, streamX, WATER } from '../shared/mogao.js';
+import { buildMogao, elevation, C285, C45, CELLS, TREES, ROCKS, JARS, VIEW, FORD, FLIGHTS, DECK, streamX, WATER } from '../shared/mogao.js';
 import { walkable, clearPath, findPath, edgeAt } from '../shared/room.js';
 import './_browser-paths.js';
 const { arrivalYaw } = await import('../public/scene3d/geom.js');
@@ -21,8 +21,9 @@ test('从河边进两座窟、到观景台，再走回来：两到四分钟', ()
   const s = sum / 2.4; console.log(`走一遍 ${Math.round(sum)} 米，${Math.round(s)} 秒`); assert.ok(s > 120 && s < 240, String(s));
 });
 
-test('崖、河、坛、树、石头不能穿过去；过河只有踏脚石', () => {
-  for (const [x, z] of [[-52, 5], [-52, -15], [-56, 10], [ALTAR.x, ALTAR.z], [C45.back - .5, C45.z], [streamX(20), 20], [streamX(45), 45], [-48, 19.7 + 1], [JARS.x, JARS.z], ...[...TREES, ...ROCKS].map((p) => [p.x, p.z])]) assert.ok(!walkable(x, z, w), `${x},${z}`);
+test('崖、河、树、石头不能穿过去；过河只有踏脚石', () => {
+  for (const [x, z] of [[-52, 5], [-52, -15], [-56, 10], [C45.back - .5, C45.z], [streamX(20), 20], [streamX(45), 45], [-48, 19.7 + 1], [JARS.x, JARS.z], ...[...TREES, ...ROCKS].map((p) => [p.x, p.z])]) assert.ok(!walkable(x, z, w), `${x},${z}`);
+  for (const x of [C285.way - .5, -56.6, C285.back + .5]) assert.ok(walkable(x, C285.z, w), '第 285 窟中间空着，没有坛'); assert.ok(!('altar' in w.blocks));
   assert.ok(FORD.top > WATER && elevation(streamX(20), 20) < WATER - .2);
 });
 

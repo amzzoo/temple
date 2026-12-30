@@ -27,7 +27,7 @@ bool cave(vec3 w,vec3 n,float cz,float cy,float hall,float way,float back,float 
   vec3 p=vec3(way-2.1-w.x,.05-q.y,-.55-q.z); r=dot(p,p); l=p/sqrt(r); E+=vec3(1.,.70,.40)*2.6*3.*max(0.,dot(n,l)*.8+.2)*max(0.,-l.y)/(3.14*r+3.);
   E+=vec3(.19,.155,.115);
   vec3 b=max(vec3(min(w.x-back,way-w.x),min(q.y,top+.4-q.y),hz-abs(q.z)),0.), k=1.-.42*exp(-b*3.4)*(1.-abs(n)); E*=k.x*k.y*k.z;
-  E*=mix(1.,.42,smoothstep(0.,.9,max(max(back-w.x,abs(q.z)-hz),0.)));
+  E*=mix(1.,.6,smoothstep(0.,.9,max(max(back-w.x,abs(q.z)-hz),0.)));
   return true;
 }
 vec3 lampAt(vec3 w,vec3 n){ vec3 e=vec3(0.); for(int i=0;i<2;i++){ vec3 d=lamps[i].xyz-w; float r=dot(d,d); if(r>40.) continue; e+=vec3(1.,.55,.21)*max(0.,.25+.75*dot(n,d)/sqrt(r))*(.9+.1*sin(clock*7.+float(i)*2.4)*sin(clock*3.1))/(.5+r)*.95; } return e; }
@@ -137,13 +137,13 @@ vec3 s=skyTone(r); if(r.x<0.){ float up=(wpos.x+50.)*r.y/max(.05,-r.x); s=mix(ve
 
 // ---------- 从窟门射进来的光柱、光里的尘、小灯的火 ----------
 const add = (vertexShader, fragmentShader, uniforms, o = {}) => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms, vertexShader, fragmentShader, ...o });
-export function shafts(U) {
+export function shafts(U) { // 一片片叠起来的；靠近自己的人就淡掉，不在身上切出一条边
   const p = [], q = [], ix = []; for (const c of [C285, C45]) {
     const x0 = c.hall, len = (x0 - c.back + .3) / SUN.x, w = c.pass.half - .08, sheet = (a, b) => { const k = p.length / 3; for (const [e, t, s] of [[a, 0, 0], [b, 0, 1], [b, 1, 1], [a, 1, 0]]) { p.push(x0 - SUN.x * len * t, c.y + e[1] - SUN.y * len * t, c.z + e[0] - SUN.z * len * t); q.push(s, t); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
-    for (let i = 0; i < 6; i++) { const z = -w + 2 * w * (i + .5) / 6; sheet([z, .7], [z, 2.45]); } for (let i = 0; i < 4; i++) { const y = .95 + i * .42; sheet([-w, y], [w, y]); }
+    for (let i = 0; i < 9; i++) { const z = -w + 2 * w * (i + .5) / 9; sheet([z, .7], [z, 2.45]); } for (let i = 0; i < 4; i++) { const y = .95 + i * .42; sheet([-w, y], [w, y]); }
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q, 2)); g.setIndex(ix);
-  const o = new T.Mesh(g, add('varying vec2 q; varying vec3 w; void main(){ q=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', 'varying vec2 q; varying vec3 w; uniform float clock;\n' + NOISE + 'void main(){ float e=smoothstep(0.,.35,q.x)*smoothstep(1.,.65,q.x), d=fb(w.xy*1.4+vec2(clock*.03,-clock*.02)+w.z), k=.013*e*(.45+1.1*d)*smoothstep(0.,.12,q.y)*(1.-.55*q.y)*smoothstep(.4,2.,distance(cameraPosition,w)); gl_FragColor=vec4(vec3(1.,.83,.56)*k,1.);\n#include <colorspace_fragment>\n}', { clock: U.clock, specks: U.specks }, { side: T.DoubleSide })); o.name = 'shafts'; o.frustumCulled = false; return o;
+  const o = new T.Mesh(g, add('varying vec2 q; varying vec3 w; void main(){ q=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', 'varying vec2 q; varying vec3 w; uniform float clock; uniform vec4 peek;\n' + NOISE + 'void main(){ float e=smoothstep(0.,.35,q.x)*smoothstep(1.,.65,q.x), d=fb(w.xy*1.4+vec2(clock*.03,-clock*.02)+w.z), k=.0095*e*(.45+1.1*d)*smoothstep(0.,.12,q.y)*(1.-.55*q.y)*smoothstep(.4,2.,distance(cameraPosition,w))*mix(1.,smoothstep(.3,1.2,distance(peek.xz,w.xz)),peek.w); gl_FragColor=vec4(vec3(1.,.83,.56)*k,1.);\n#include <colorspace_fragment>\n}', { clock: U.clock, specks: U.specks, peek: U.peek }, { side: T.DoubleSide })); o.name = 'shafts'; o.frustumCulled = false; return o;
 }
 export function motes(U, low) { // 光柱里浮着的尘
   const n = low ? 90 : 170, p = []; reseed(77); for (const c of [C285, C45]) for (let i = 0; i < n; i++) { const t = rnd() * (c.hall - c.back) / SUN.x; p.push(c.hall - SUN.x * t, c.y + span(.4, 2.5) - SUN.y * t, c.z + span(-.9, .9) * c.pass.half - SUN.z * t); }
