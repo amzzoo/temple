@@ -15,7 +15,7 @@ import * as L from './ajanta-look.js';
 import * as A from './ajanta-air.js';
 import { pacer } from './warm.js';
 
-const LIGHT = { sun: 4.7, air: 1.7, out: .98, in: 2.9 }; // 太阳、天光；窟外、窟里适应以后的曝光
+const LIGHT = { sun: 4.7, air: 1.7, out: .98, in: 3.0 }; // 太阳、天光；窟外、窟里适应以后的曝光
 
 export async function buildScene({ scene, renderer, lowPower, signal, first, more }) {
   signal?.throwIfAborted(); const pause = pacer(signal), root = new T.Group(); root.name = 'ajanta'; let mat = null;
@@ -47,7 +47,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     inn(c, -w, w, -.1, i, c.ph - .1); inn(c, -w, w, i, e, c.h - .1); for (const s of [-1, 1]) { inn(c, s * (w - t), s * out, .1, P + t); let d = i; for (const m of [...cellAt(c), e + q.half]) { inn(c, s * (w - t), s * (w + q.wall + t), d, m - q.half + t); inn(c, s * (w + q.wall), s * out, Math.max(i, d - q.half + q.room - .02), m - q.room + .02); if (m < e) inn(c, s * (w - t), s * (w + q.wall + t), m - q.half, m + q.half, q.h - .05); d = m + q.half - t; } inn(c, s * (w + q.wall + q.deep - t), s * out, i, e); inn(c, s * (w + q.wall), s * out, i, e, q.top - .05); }
     const g = c.ante ? c.ante.half : 1.25; for (const s of [-1, 1]) inn(c, s * (g - t), s * out, e - t, e + 9); inn(c, -g, g, e - t, e + 9, c.ante ? 3.25 : 3); inn(c, -g, g, e + (c.ante ? c.ante.deep - t : -t), e + 9);
   }
-  { const c = C19, w = c.half - .06, H = c.court.half - .1; for (const s of [-1, 1]) { inn(c, s * H, s * 9, -c.court.deep, 0); inn(c, s * (c.door.half - .05), s * 9, -.1, c.wall + .06); inn(c, s * w, s * 9, 0, 16); inn(c, s * 1.86, s * 9, .5, 16, 3.25); inn(c, s * 1.6, s * 2, .5, 16, 5.9); inn(c, s * 1, s * 2, .5, 16, 6.8); for (const a of [.35, .7, 1.05]) inn(c, s * Math.cos(a) * w, s * 9, c.apse + Math.sin(a) * w, 16); } inn(c, -9, 9, -.1, c.wall + .06, c.door.h - .06); inn(c, -9, 9, c.apse + w, 17); inn(c, -3, 3, .5, 16, 7.25); inn(c, -.8, .8, STUPA.d - .8, STUPA.d + .8, 0, 4); inn(c, -H, H, -c.court.deep, 0, 12.4, 30); }
+  { const c = C19, w = c.half - .06, H = c.court.half - .1; for (const s of [-1, 1]) { inn(c, s * H, s * 9, -c.court.deep, 0); inn(c, s * (c.door.half - .05), s * 9, -.1, c.wall + .06); inn(c, s * w, s * 9, 0, 16); inn(c, s * 1.86, s * 9, .5, 16, 3.25); inn(c, s * 1.6, s * 2, .5, 16, 5.9); inn(c, s * 1, s * 2, .5, 16, 6.8); for (let i = 0; i < 11; i++) { const a = i * .14, b = a + .14; inn(c, s * Math.cos(a + .09) * w, s * 9, c.apse + Math.sin(a) * w, i < 10 ? c.apse + Math.sin(b) * w : 16); } } inn(c, -9, 9, -.1, c.wall + .06, c.door.h - .06); inn(c, -9, 9, c.apse + w, 17); inn(c, -3, 3, .5, 16, 7.25); inn(c, -.8, .8, STUPA.d - .8, STUPA.d + .8, 0, 4); inn(c, -H, H, -c.court.deep, 0, 12.4, 30); }
   const z0 = -30.1, gap = (a, b, y0 = -2, y1 = 45) => box(a, b, z0 - 30, z0, y0, y1); { const r = C17.cell.wall + C17.cell.deep; gap(-36, C17.x - C17.half - r); gap(C17.x + C17.half + r, C16.x - C16.half - r); gap(C16.x + C16.half + r, 27); } box(-36, 27, z0 - 2, z0, TERRACE + 3.7, 45); for (let i = 0; i < 6; i++) { const x = 27 + i * 8; box(x, x + 8, -75, -31.6 - i * 2.05, 7, 45); }
   for (let i = 0; i <= 6; i++) { const t = i / 6; box(-90, -36.6 - 14.4 * t, -90, -30.1 + 15.4 * t, -2, 45); } box(-90, -51.1, -16, C19.z - C19.court.half - .1, -2, 45); box(-90, -51.1, C19.z + C19.court.half + .1, 31, -2, 45); box(-90, -52.4, 31, 42, -2, 45); box(-59, -51.1, 0, 12, TERRACE + 13.6, 45);
 
