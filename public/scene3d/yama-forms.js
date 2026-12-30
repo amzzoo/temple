@@ -2,7 +2,7 @@
 // 尺寸和位置只从 shared/yama.js 读；经文依据见 docs/sutra/places/yama.md。
 import * as T from '../vendor/three.module.min.js';
 import { createFinish } from './finish.js';
-import { buildYama, elevation, LANDS, ROADS, NORTH, PONDS, GROVES, POOL, HORN, STUPA, POSTS } from '../shared/yama.js';
+import { buildYama, elevation, LANDS, ROADS, NORTH, PONDS, GROVES, POOL, HORN, STUPA, POSTS, GATES, GATE, MASTS, STANDS } from '../shared/yama.js';
 
 export const TAU = Math.PI * 2;
 // 七宝照经文的次序（卷四十，角峰的七重枸栏）：金、银、毗琉璃、青宝、车𤦲、赤莲花宝、金刚
@@ -113,7 +113,7 @@ export function outside(x, z) { // 离能走的边多远；里面是负的
 // 地面：照 elevation 起伏，边上往下沉进云里；rim 是离边的距离，dark 是树下、墙脚、池边的暗处。無影林里不放暗处（「有名無影」）
 export function land(step = 2.5) {
   const over = 9, xs = world.walk.map((p) => p[0]), zs = world.walk.map((p) => p[1]), x0 = Math.min(...xs) - over, x1 = Math.max(...xs) + over, z0 = Math.min(...zs) - over, z1 = Math.max(...zs) + over, nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), P = [], R = [], D = [], ids = new Int32Array((nx + 1) * (nz + 1)).fill(-1), index = [];
-  const spots = [...GROVES.play.map(([x, z]) => [x, z, 1, 7, .6]), ...GROVES.shade.map(([x, z]) => [x, z, 2, 9, 1]), [STUPA.x, STUPA.z, 9, 5, 1], ...PONDS.map((p) => [p.x, p.z, p.rx, 2.4, .5]), [POOL.x, POOL.z, POOL.r, 3, .5]];
+  const spots = [...Object.entries(GROVES).filter(([k]) => k !== 'clear').flatMap(([, v]) => v.map(([x, z, r]) => [x, z, r, 6.5 * r, .7])), ...GATES.flatMap(([x, z]) => [-1, 1].map((s) => [x + s * GATE.half, z, 1, 1.4, .8])), ...MASTS.map(([x, z]) => [x, z, .8, 1.3, .8]), ...STANDS.map(([x, z]) => [x, z, 1, 1.4, .8]), [STUPA.x, STUPA.z, 9, 4, .9], ...PONDS.map((p) => [p.x, p.z, p.rx, 1.8, .4]), [POOL.x, POOL.z, POOL.r, 2.2, .4]];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + i * step, z = z0 + j * step, r = outside(x, z); if (r > over) continue;
     ids[i + j * (nx + 1)] = P.length / 3; P.push(x, elevation(x, z) - Math.max(0, r - 2.6) ** 1.7 * .13, z); R.push(r); let d = 0;
@@ -182,27 +182,6 @@ export function falls(tops) { // 山上的流水：从石阶上落进爱见池
 }
 function sheet(P, N, U, I) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeBoundingSphere(); return g; }
 
-// ---------- 树：二十二米高（天人 8.2 米，树要遮得住他们）。树冠是一层层摊开的叶云，边上散成叶（着色器里化开）；weep 是垂下来的枝 ----------
-export function tree({ fine = 1, hubs = 9, weep = 0, bells = false, wide = 1 } = {}) {
-  const crown = new Mould(), trunk = new Mould(), H = [];
-  trunk.tube([V(0, -.6, 0), V(.1, .9, 0), V(.35, 4, .1), V(-.25, 7.6, .3), V(.1, 11.5, 0), V(.2, 15.5, 0)], [1.4, .95, .86, .76, .6, .22], 0xffffff, fine > 1 ? 9 : 6, .5);
-  for (let i = 0; i < hubs; i++) {
-    const t = i / hubs, a = i * 2.39996, d = (6.2 - 4.4 * t) * wide * (i % 2 ? 1 : .74), top = V(Math.cos(a) * d, 11 + 7.6 * t + (i % 3 - 1) * .7, Math.sin(a) * d); H.push([top, (4.5 - 1.3 * t) * wide, 2.9 - .5 * t]);
-    trunk.tube([V(.05, 6 + 6.5 * t, .1), V(top.x * .5, top.y - 2.2, top.z * .5), V(top.x * .86, top.y - .4, top.z * .86)], [.42, .27, .12], 0xffffff, fine > 1 ? 5 : 4, .5);
-  }
-  H.push([V(.2, 18.9, 0), 3.3 * wide, 2.7]);
-  const ball = new T.IcosahedronGeometry(1, fine).attributes.position, bump = (x, y, z) => 1 + .2 * Math.sin(x * 1.7 + z * 1.1) * Math.cos(z * 1.9 - y * 1.3) + .08 * Math.sin(x * 9 + y * 7 + z * 8);
-  for (const [h, rx, ry] of H) for (let i = 0; i < ball.count; i++) {
-    const x = ball.getX(i), y = ball.getY(i), z = ball.getZ(i), k = bump(x + h.x, y + h.y, z + h.z), py = h.y + y * k * ry * (y < 0 ? .55 : 1), px = h.x + x * k * rx, pz = h.z + z * k * rx, n = V(x * .7 + px * .045, y * 1.25 + .15, z * .7 + pz * .045).normalize(), c = Math.min(1.08, .3 + .42 * (y * .5 + .5) + .5 * (py - 9) / 13);
-    crown.vert([px, py, pz], [n.x, n.y, n.z], [c, c, c], 0);
-  }
-  for (let i = 0; i < weep; i++) { // 「樹種種枝」「林樹柔軟」：垂到天人头顶
-    const [h, rx] = H[i % hubs], a = i * 2.39996 + 1, x = h.x + Math.cos(a) * rx * .86, z = h.z + Math.sin(a) * rx * .86, end = Math.max(6.2, h.y - span(2.2, 4.2)), n = 6;
-    for (let j = 0; j < n; j++) { const t = (j + .3) / n, y = h.y + .3 - (h.y - end) * t, b = a + (j % 2 ? 1.2 : -1.2), l = .92 - .25 * t, ox = x + Math.cos(a) * 1.1 * Math.sqrt(t), oz = z + Math.sin(a) * 1.1 * Math.sqrt(t), k = .5 + .3 * t, c = [k, k, k], dx = Math.cos(b), dz = Math.sin(b), nn = [Math.cos(a) * .8, .6, Math.sin(a) * .8]; for (const [q, w] of [[[0, 0], c], [[.45, .24], c], [[.8, 0], [k * 1.3, k * 1.3, k * 1.3]], [[0, 0], c], [[.8, 0], c], [[.45, -.24], c]]) crown.vert([ox + dx * q[0] * l - dz * q[1] * l, y - q[0] * l * 1.1, oz + dz * q[0] * l + dx * q[1] * l], nn, w, 0); }
-    if (bells && i % 3 === 0) crown.lathe(x + Math.cos(a) * 1.1, end - .75, z + Math.sin(a) * 1.1, [[.36, 0], [.26, .34, GOLD, 1.02], [.14, .64, GOLD], [.001, .8, GOLD]], 6, 1);
-  }
-  return { trunk: trunk.done(), crown: crown.done() };
-}
 export const lotus = () => new Mould().petals(0, 0, 0, .06, .52, .16, 8, 0xffffff, 0xffffff, .1).petals(0, .04, 0, .05, .4, .32, 8, 0xe8e0e0, 0xffffff, .1, .5).petals(0, .08, 0, .04, .22, .4, 6, 0xdcc8b8, 0xffffff, .1).lathe(0, .1, 0, [[.001, .12], [.1, .16, GOLD, 1.1], [.001, .2, GOLD]], 6, 1).done();
 export const pad = () => { const m = new Mould(), c = rgb(0x1c6b58), d = rgb(0x4a9c78), P = (a) => [Math.cos(a) * .55, .05, Math.sin(a) * .55]; for (let i = 0; i < 9; i++) m.tri([0, .02, 0], P((i + .3) / 9.6 * TAU), P((i + 1.3) / 9.6 * TAU), c, d, d, .1); return m.done(); };
 export const flower = () => { const m = new Mould(), c = rgb(0x2f7a60); m.tri([-.02, -.1, 0], [.02, -.1, 0], [0, .2, 0], c, c, c, 0); return m.petals(0, .18, 0, .02, .17, .08, 6, 0xffffff, 0xffffff, 0).petals(0, .19, 0, .01, .07, .05, 4, GOLD, 0xfff0b0, 0, .5).done(); };

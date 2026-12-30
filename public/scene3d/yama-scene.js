@@ -2,26 +2,28 @@
 // 位置和尺寸只从 shared/yama.js 读；经文依据、哪些是设计见 docs/sutra/places/yama.md。人物、镜头、点地面由 realm.js 做。
 // 分工：yama-forms 拼形、yama-light 天光和材质、yama-mural 塔里的壁画、near-far 远近粗细。
 import * as T from '../vendor/three.module.min.js';
-import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA } from '../shared/yama.js';
+import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, ROADS, ROAD_HALF, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
 import { createFinish } from './finish.js';
 import { createSwaps } from './near-far.js';
 import { paintDestinies } from './yama-mural.js';
-import { Mould, useFinish, SEVEN, HILLS, TAU, seedAt, rnd, span, crag, ranges, tree, lotus, pad, flower, curbs, shrine, horn, stupa, pearls, falls, cumulus, outside, land, cloudRows, muralWall } from './yama-forms.js';
+import { Mould, useFinish, SEVEN, HILLS, TAU, seedAt, rnd, span, crag, ranges, lotus, pad, curbs, shrine, horn, stupa, pearls, falls, cumulus, outside, land, cloudRows, muralWall } from './yama-forms.js';
+import { paintLeaves, paintFloor } from './yama-paint.js';
+import { gemTree, KINDS, flowerBed, gate, gateNet, mast, mastCloth, stand, rail, RAIL, kiosk, gallery } from './yama-build.js';
 import { materials, noiseTexture, dome, sprites, petals, birds } from './yama-light.js';
 
 const [GOLD, SILVER, LAPIS, TEAL, SHELL, RUBY, DIAMOND] = SEVEN, tone = new T.Color();
 // 云处游行地两边的七宝峰（卷三十七「多有百千種種山峰，其峰高峻，種種七寶」），中间是山谷。[x, z, 半径, 高, 转角]
 export const PEAKS = [[-104, 100, 22, 40, 0], [-108, 158, 24, 46, 2.1], [-62, 74, 15, 30, 4], [104, 104, 23, 44, 1.2], [112, 158, 25, 48, 3.3], [58, 70, 14, 27, 5]];
 // 山大、看得远：realm.js 的镜头只画到 330 米，画之前在这里放宽
-export const VIEW = { near: .12, far: 1100, fov: 60 };
+export const VIEW = { near: .12, far: 1100, fov: 54 };
 
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   signal?.throwIfAborted(); seedAt(11); const fin = createFinish({ renderer, lowPower, signal }); useFinish(fin);
-  const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
+  const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture }, leaves: { value: paintLeaves(T, lowPower) }, clouds: { value: paintFloor(T, 'clouds', lowPower) }, lotus: { value: paintFloor(T, 'lotus', lowPower) } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
   const look = { background: scene.background, fog: scene.fog, onBeforeRender: scene.onBeforeRender }; scene.background = null; scene.fog = null; scene.add(root); scene.userData.ground = { elevation };
   scene.onBeforeRender = (_r, _s, camera) => { if (camera.isPerspectiveCamera && camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); } };
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
-  const soft = new T.DirectionalLight(0xfff0d2, 2); soft.position.set(-.52, .62, .587); root.add(new T.HemisphereLight(0xe6eef2, 0xc09a5c, 1.5), soft); // 只照访客
+  const soft = new T.DirectionalLight(0xfff0d2, 2); soft.position.set(-.52, .62, .587); root.add(new T.HemisphereLight(0xf2f4ee, 0xe0bd80, 1.9), soft); // 只照访客
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
   const pose = new T.Object3D();
@@ -34,20 +36,27 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // 天、云、地
   root.add(dome(mat.make)); add('ground', land(lowPower ? 3 : 2.7), mat.ground); await fin.rest();
   const { rim, under, far } = cloudRows(lowPower), puff = lowPower ? 2 : 3;
-  for (const [name, rows, detail] of [['cloud-rim', rim, puff], ['cloud-under', under, 2], ['cloud-far', far, 2]]) { for (const k of [0, 1]) { seedAt(rows.length * 7 + k); many(`${name}-${k}`, cumulus(detail), mat.cloud, rows.filter((_, i) => i % 2 === k)); } await fin.rest(); }
+  for (const [name, rows, detail] of [['cloud-rim', rim, puff], ['cloud-under', under, 1], ['cloud-far', far, 2]]) { for (const k of [0, 1]) { seedAt(rows.length * 7 + k); many(`${name}-${k}`, cumulus(k ? 2 : detail), mat.cloud, rows.filter((_, i) => i % 2 === k)); } await fin.rest(); }
   seedAt(9); const mist = [];
   for (const [x, y, z, , s] of [...rim.filter((_, i) => i % 4 === 0), ...far.filter((_, i) => i % 3 === 0)]) { const q = s * span(1.3, 1.9); if (outside(x, z) > q * .5) mist.push([x, y - s * .1, z, q]); }
+  for (const [y, q, n, w] of [[15, 31, 7, 15], [31, 25, 6, 13]]) for (let i = 0; i < n; i++) { const a = i / n * TAU + y; mist.push([PEAK.x + Math.cos(a) * q, LANDS.peak.y + y + span(-1.5, 1.5), PEAK.z + Math.sin(a) * q, w * span(.8, 1.2)]); } // 山腰的云带
+  for (const h of HILLS) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; mist.push([h.x + Math.cos(a) * h.r * .9, h.y + h.h * .38 + span(-4, 4), h.z + Math.sin(a) * h.r * .9, h.r * span(.5, .75)]); }
+  for (const [x, y, z, w] of [[-150, 14, -60, 60], [-150, 4, 30, 50], [140, 12, -40, 56], [150, 4, 50, 46], [-40, 26, -250, 60], [70, 30, -330, 70], [-120, 34, -230, 60]]) mist.push([x, y, z, w]);
   root.add(sprites('mist', mist, mat.make)); await fin.rest();
 
   // 山。远近高低都是石柱并起来的（crag）；柱顶接树、接流水
-  const { roam, peak, stupa: high } = LANDS, stone = { refine: 0, shade: .72, crease: 34, voxels: 2.5e5 }, woods = [];
+  const { roam, peak, stupa: high } = LANDS, stone = { refine: 0, shade: .72, crease: 34, voxels: 2.5e5 }, woods = [], kiosks = [];
   const massif = (name, seed, spec, x, y, z) => { seedAt(seed); const m = new Mould(), tops = crag(m, spec); add(name, m.done({ ...stone, ground: 0 }), mat.rock, x, y, z); return tops.map((t) => ({ ...t, x: t.x + x, y: t.y + y, z: t.z + z })); };
   seedAt(3); const n = lowPower ? 11 : 17, watch = massif('peak', 17, { y: -2, cols: ranges(PEAK.r * .98, PEAK.height / 1.03 + 1.9, n, [LAPIS, TEAL, LAPIS, SHELL, TEAL, LAPIS, GOLD, TEAL, SILVER, LAPIS, RUBY, TEAL, DIAMOND]), sides: lowPower ? 11 : 15, rows: lowPower ? 10 : 15 }, PEAK.x, peak.y, PEAK.z);
   await fin.rest();
   for (const [i, h] of HILLS.entries()) { seedAt(40 + i); const tops = massif('hill-' + h.key, 50 + i, { y: -30, cols: ranges(h.r, h.h + 30, lowPower ? 9 : 14, [LAPIS, TEAL, LAPIS, SILVER, TEAL, LAPIS, GOLD, TEAL]), sides: lowPower ? 9 : 12, rows: lowPower ? 9 : 12, foot: .5 }, h.x, h.y, h.z); woods.push(...tops.map((t) => ({ ...t, hill: h.key }))); await fin.rest(); }
   // 七宝峰一份几何，每座自己的颜色；四大山（卷三十六：清净、无垢、大清净、内像，高万由旬）在最远处，压成一百四十米
-  { seedAt(5); const m = new Mould(), white = [0xffffff, 0xd8dde0, 0xffffff, 0xe8e0d0]; crag(m, { y: -.35, cols: ranges(1, 1.35, lowPower ? 7 : 9, white), sides: lowPower ? 8 : 11, rows: 11, foot: .4 }); many('peaks', m.done({ ...stone, ground: null }), mat.rock, PEAKS.map(([x, z, r, h, a]) => [x, elevation(x, z) - 4, z, a, r, h, r]), [TEAL, LAPIS, 0xc9a45c, LAPIS, TEAL, 0x9a5a52]); await fin.rest(); }
-  { seedAt(90); const m = new Mould(); crag(m, { y: -.4, cols: ranges(1, 1.42, lowPower ? 9 : 13, [SHELL, SILVER, DIAMOND, SILVER]), sides: 11, rows: 11, foot: .2 }); many('great-mountains', m.done({ ...stone, ground: null }), mat.rock, [[-330, -30, -330, 0, 120, 170, 120], [300, -30, -390, 2, 130, 176, 130], [-400, -40, 60, 4, 125, 180, 125], [390, -40, 40, 1, 120, 172, 120]], [0x9fc0cc, 0x86a9c4, 0xb8c6c0, 0x93b4b8]); await fin.rest(); }
+  { seedAt(5); const m = new Mould(), white = [0xffffff, 0xd8dde0, 0xffffff, 0xe8e0d0]; crag(m, { y: -.35, cols: ranges(1, 1.35, lowPower ? 7 : 8, white), sides: lowPower ? 8 : 11, rows: 11, foot: .4 }); many('peaks', m.done({ ...stone, ground: null }), mat.rock, PEAKS.map(([x, z, r, h, a]) => [x, elevation(x, z) - 4, z, a, r, h, r]), [TEAL, LAPIS, 0xc9a45c, LAPIS, TEAL, 0x9a5a52]); await fin.rest(); }
+  { seedAt(90); const m = new Mould(); crag(m, { y: -.4, cols: ranges(1, 1.42, lowPower ? 6 : 9, [SHELL, SILVER, DIAMOND, SILVER]), sides: lowPower ? 8 : 10, rows: 9, foot: .2 }); many('great-mountains', m.done({ ...stone, ground: null }), mat.rock, [[-330, -30, -330, 0, 120, 170, 120], [300, -30, -390, 2, 130, 176, 130], [-400, -40, 60, 4, 125, 180, 125], [390, -40, 40, 1, 120, 172, 120], ...(lowPower ? [] : [[-166, -26, -78, 1.2, 50, 86, 50], [-172, -30, 26, 3, 42, 66, 42], [150, -26, -40, 5, 46, 80, 46], [158, -30, 52, .6, 36, 58, 36]]), [60, -30, -400, 2.6, 74, 120, 74]], [0x9fc0cc, 0x86a9c4, 0xb8c6c0, 0x93b4b8, 0x4f93ad, 0x5aa394, 0x4a86b0, 0x62a89a, 0x93b4b8]); await fin.rest(); }
+  // 主峰两边、后面的群峰（卷三十六「多有千異山」）：和四大山同一份几何，近的浓、远的淡，走不到
+  // 山腰的栏道和楼阁（设计）
+  { const m = root.getObjectByName('peak'), g = gallery(m, lowPower); add('gallery', g.geometry, mat.gem, PEAK.x, peak.y, PEAK.z); await fin.rest();
+    kiosks.push(...g.homes.map(([x, y, z, a, k]) => [PEAK.x + x, peak.y + y, PEAK.z + z, a, k])); }
   add('horn', horn(), mat.gem, HORN.x, peak.y, HORN.z); await fin.rest();
   add('falls', falls(watch.filter((t) => t.h > 9 && t.h < 34 && t.d > PEAK.r * .42).slice(0, 6).map((t) => { return { x: t.x - PEAK.x, z: t.z - PEAK.z, b: t.body, y: t.y - peak.y - .6, w: span(2.6, 4), a: t.a }; })), mat.fall, PEAK.x, peak.y, PEAK.z).renderOrder = 3;
   root.add(birds(lowPower ? 10 : 18, mat.make));
@@ -61,31 +70,39 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (let i = 0; i < (lowPower ? 22 : 34); i++) { const a = i / (lowPower ? 22 : 34) * TAU + span(-.06, .06), q = span(29, 38), x = POOL.x + Math.cos(a) * q, z = POOL.z + Math.sin(a) * q; if (Math.hypot(x - HORN.x, z - HORN.z) > HORN.r + 2.6) put(x, peak.y, z, span(1.6, 3.2)); }
   many('lotus', lotus(), mat.gem, flowers, [0xf0a8a4, 0xfff0dc, 0xe8b850, 0x7f9fd8, 0xd87a80]); many('pads', pad(), mat.gem, pads); await fin.rest();
 
-  // 树。路边、林里的照共享地图；其余在云边外。根枝一色、叶另一色（「金樹銀葉，銀樹毘琉璃葉，珊瑚樹白銀為葉，雜寶樹雜寶為葉」）
-  const kinds = { play: [[GOLD, 0xc9d6dc], [SILVER, 0x2b5f94], [0x96483c, 0xc6cdc8], [GOLD, 0x2b8a6c], [0x8a6238, 0xc48f40]], shade: [[0x1a4688, 0x1f5a9c], [0x173c78, 0x1b6f8c]], clear: [[0xa9b6c2, 0xc3ccc8], [0x9fb0c0, 0xb4c8cc]], peak: [[SILVER, 0x2f8f7a], [GOLD, 0x7fb08c], [SHELL, 0x357f96]], blue: [[0x1f5ca8, 0xb9c4c0], [0x1b6f8c, 0xd9b04a], [0x1f5ca8, 0x2f7fb0]] };
-  seedAt(58); const spots = []; for (const [k, list] of Object.entries(GROVES)) for (const [x, z] of list) spots.push([x, elevation(x, z), z, k, span(.9, 1.12)]);
-  const around = (l, c, k, key, skip) => { for (let i = 0; i < c; i++) { const a = (i + span(.15, .85)) / c * TAU, x = l.x + Math.cos(a) * (l.rx + k), z = l.z + Math.sin(a) * (l.rz + k); if (outside(x, z) > 1.8 && !skip(x, z)) spots.push([x, elevation(x, z) - 1, z, key, span(.8, 1.15)]); } };
-  around(roam, 26, 3, 'play', (x, z) => z > 168 || PEAKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 5)); around(peak, 20, 3, 'peak', (x, z) => x > -20 && z > 30); around(high, 15, 3, 'shade', (x, z) => x > 12 || z > -118); around(high, 15, 3, 'clear', (x, z) => x < 40 || z > -118);
-  const row = ([x, y, z, , s]) => [x, y, z, rnd() * TAU, s], bark = spots.map(([, , , k], i) => kinds[k][i % kinds[k].length][0]), leaf = spots.map(([, , , k], i) => kinds[k][i % kinds[k].length][1]), rows = spots.map(row);
-  seedAt(21); const near = tree({ fine: lowPower ? 1 : 2, hubs: lowPower ? 8 : 10, weep: lowPower ? 14 : 30 }), rough = tree({ fine: 1, hubs: 4, wide: 1.3 }), tuft = tree({ fine: 1, hubs: 2, wide: 1.5 }), reach = lowPower ? 26 : 46;
-  many('tree-trunk', near.trunk, mat.gem, rows, bark); swaps.near(many('tree-crown', near.crown, mat.leaf, rows, leaf), reach); swaps.far(many('tree-crown-far', rough.crown, mat.leaf, rows, leaf), reach);
-  // 云处游行地的树上有宝铃（「樹種種枝，具足寶鈴」）：只挂在这一处
-  const bells = [], ring = new Mould().lathe(0, 0, 0, [[.36, 0], [.26, .34, GOLD, 1.02], [.14, .64, GOLD], [.001, .8, GOLD]], 6, 1).done(); seedAt(33);
-  spots.forEach(([x, y, z, k, s]) => { if (k === 'play') for (let i = 0; i < (lowPower ? 5 : 8); i++) { const a = i / 8 * TAU + rnd(), d = span(5, 9.4) * s; bells.push([x + Math.cos(a) * d, y + span(6.6, 9) * s, z + Math.sin(a) * d, 0, span(.8, 1.2)]); } }); many('bells', ring, mat.gem, bells);
-  // 二妙山上的四树林（「於彼山中有四樹林」），膩青影林里的殿舍放青光（「色如青雲」）
+  // 四种宝树，大小差三倍多。根枝一色、叶另一色（「金樹銀葉，銀樹毘琉璃葉，珊瑚樹白銀為葉，雜寶樹雜寶為葉」）
+  const kinds = { play: [[0xd9a441, 0xc3d2d6], [0xb9c4cc, 0x3f7fb4], [0xa85a48, 0xd3dcd2], [0xd9a441, 0x4a9f7c], [0xa9713d, 0xd9a83e]], pool: [[0xb9c4cc, 0x46a08a], [0xd9a441, 0x86b98a], [0xd8cdb8, 0x3f93a4]], shade: [[0x4a7fb8, 0x3a7cba], [0x3f74ad, 0x2f8f9e], [0x5a86b8, 0x5292c4]], clear: [[0xd6dde0, 0xdfe5e0], [0xcfd6da, 0xc9dcdc], [0xe0dccf, 0xe8e2d0]], blue: [[0x1f5ca8, 0xb9c4c0], [0x1b6f8c, 0xd9b04a], [0x1f5ca8, 0x3f86b0]] };
+  const size = (r) => (r > 1.5 ? 'great' : r > 1.2 ? 'tier' : r > .8 ? 'weep' : 'bloom'), forest = Object.fromEntries(Object.keys(KINDS).map((k) => [k, []]));
+  seedAt(58); for (const [k, list] of Object.entries(GROVES)) list.forEach(([x, z, r], i) => forest[size(r)].push([x, elevation(x, z), z, kinds[k][i % kinds[k].length], span(.92, 1)]));
+  const around = (l, c, k, key, skip) => { for (let i = 0; i < c; i++) { const a = (i + span(.15, .85)) / c * TAU, x = l.x + Math.cos(a) * (l.rx + k), z = l.z + Math.sin(a) * (l.rz + k); if (outside(x, z) > 1.8 && !skip(x, z)) forest[['tier', 'great', 'weep', 'tier', 'bloom'][i % 5]].push([x, elevation(x, z) - 1, z, kinds[key][i % kinds[key].length], span(.85, 1.1)]); } }; // 云边外的
+  around(roam, 26, 4, 'play', (x, z) => z > 166 || Math.abs(x - pathX(z)) < 24 || PEAKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 5)); around(peak, 20, 4, 'pool', (x, z) => x > -24 && z > 20 || Math.abs(x - pathX(z)) < 20 && z < 0); around(high, 15, 4, 'shade', (x, z) => x > 8 || z > -118); around(high, 15, 4, 'clear', (x, z) => x < 40 || z > -118);
+  const lod = lowPower ? 1 : 2, reach = lowPower ? 22 : 40;
+  for (const [k, list] of Object.entries(forest)) { const near = gemTree(k, lod), rough = gemTree(k, 0), rows = list.map(([x, y, z, , s]) => [x, y, z, rnd() * TAU, s]), bark = list.map((t) => t[3][0]), leaf = list.map((t) => t[3][1]);
+    swaps.near(many('tree-trunk-' + k, near.wood, mat.gem, rows, bark), reach); swaps.far(many('tree-trunk-far-' + k, rough.wood, mat.gem, rows, bark), reach); swaps.near(many('tree-crown-' + k, near.crown, mat.leaf, rows, leaf), reach); swaps.far(many('tree-crown-far-' + k, rough.crown, mat.leaf, rows, leaf), reach); await fin.rest(); }
+  // 二妙山上的四树林（「於彼山中有四樹林」），膩青影林里的殿舍放青光（「色如青雲」）；别的山头上几座楼阁
   seedAt(77); const wood = [], woodTint = [], homes = [];
-  for (const t of woods) { const blue = t.hill === 'west'; if (t.hill !== 'gana' && t.h < 95 && homes.filter((h) => h[5] === t.hill).length < 3 && blue && t.r > 3) { homes.push([t.x, t.y - 1, t.z, Math.atan2(STUPA.x - t.x, STUPA.z - t.z), Math.min(1.1, t.r / 6.4), t.hill]); continue; } for (let i = 0; i < (lowPower ? 1 : 2); i++) { const a = rnd() * TAU, d = i * t.r * .8, set = blue ? kinds.blue : kinds.play; wood.push([t.x + Math.cos(a) * d, t.y - 1.4 - i * 1.5, t.z + Math.sin(a) * d, rnd() * TAU, span(.4, .62)]); woodTint.push(set[wood.length % set.length][1]); } }
-  many('wood', tuft.crown, mat.leaf, wood, woodTint); many('shrines', shrine(), mat.gem, homes.map((h) => h.slice(0, 5))); await fin.rest();
-  seedAt(63); const blossom = []; // 路边的小花，不过膝
-  for (const l of Object.values(LANDS)) for (let i = 0; i < (lowPower ? 30 : 50); i++) { const a = rnd() * TAU, q = 1 - .16 * rnd(), x = l.x + Math.cos(a) * l.rx * q, z = l.z + Math.sin(a) * l.rz * q; if (outside(x, z) < -.3) blossom.push([x, elevation(x, z), z, rnd() * TAU, span(.9, 1.6)]); }
-  many('flowers', flower(), mat.gem, blossom, [0xfff4e0, 0xe59a90, 0xe8b850, 0x8a9fd8, 0xd0685c]);
+  for (const t of woods) { const blue = t.hill === 'west'; if (blue && t.h < 95 && homes.length < 3 && t.r > 3) { homes.push([t.x, t.y - 1, t.z, Math.atan2(STUPA.x - t.x, STUPA.z - t.z), Math.min(1.1, t.r / 6.4)]); continue; } if (!blue && kiosks.length < (lowPower ? 6 : 9) && t.h < 85 && t.r > 3) { kiosks.push([t.x, t.y - .6, t.z, 0, 1.5]); continue; }
+    for (let i = 0; i < (lowPower ? 1 : 2); i++) { const a = rnd() * TAU, d = i * t.r * .8, set = blue ? kinds.blue : kinds.play; wood.push([t.x + Math.cos(a) * d, t.y - 1.4 - i * 1.5, t.z + Math.sin(a) * d, rnd() * TAU, span(.55, .85)]); woodTint.push(set[wood.length % set.length][1]); } }
+  { const w = gemTree('tier', 0); w.wood.dispose(); many('wood', w.crown, mat.leaf, wood, woodTint); } many('shrines', shrine(), mat.gem, homes); many('kiosks', kiosk(), mat.gem, kiosks); await fin.rest();
+
+  // 主线上每二三十米一处：宝门、宝幢、莲花座上的宝珠；云路两边的七宝栏楯
+  const on = (list, turn = 0) => list.map(([x, z]) => [x, elevation(x, z), z, turn]);
+  many('gates', gate(lowPower), mat.gem, on(GATES)); many('gate-nets', gateNet(), mat.leaf, on(GATES)); await fin.rest();
+  many('masts', mast(lowPower), mat.gem, on(MASTS)); many('mast-cloth', mastCloth(), mat.leaf, on(MASTS), [0xb5483f, 0xb5483f, 0x2f68a8, 0x2f68a8, 0x1f8073, 0x1f8073]); many('stands', stand(), mat.gem, on(STANDS)); await fin.rest();
+  { const rows = []; for (const [x0, z0, x1, z1] of ROADS) for (const s of [-1, 1]) { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / RAIL), o = s * (ROAD_HALF + .5); for (let i = 0; i < n; i++) { const P = (t) => { const x = x0 + (x1 - x0) * t + o, z = z0 + (z1 - z0) * t; return [x, elevation(x, z), z]; }, a = P(i / n), b = P((i + 1) / n); if (outside(a[0], a[2]) > .3 && outside(b[0], b[2]) > .3) rows.push([a, b]); } }
+    const m = many('rails', rail(), mat.gem, rows.map(() => [0, 0, 0])), q = new T.Matrix4(); rows.forEach(([a, b], i) => { const l = b.map((v, k) => (v - a[k]) / RAIL), h = Math.hypot(l[0], l[2]); q.set(l[0], 0, -l[2] / h, (a[0] + b[0]) / 2, l[1], 1, 0, (a[1] + b[1]) / 2, l[2], 0, l[0] / h, (a[2] + b[2]) / 2, 0, 0, 0, 1); m.setMatrixAt(i, q); }); m.computeBoundingSphere(); } // 顺着坡斜上去，柱子仍是直的
+  // 花丛：主线两边、池边，不过膝
+  seedAt(63); const beds = [], bed = (x, z, s = 1) => { if (outside(x, z) < -.8) beds.push([x, elevation(x, z), z, rnd() * TAU, s * span(.85, 1.1), span(.8, 1.05), s * span(.85, 1.1)]); };
+  for (let z = 176; z > -206; z -= lowPower ? 3.4 : 1.7) if (Math.hypot(pathX(z) - STUPA.x, z - STUPA.z) > 17 && Math.abs(z - PATH.cross.z) > 4) for (const s of [-1, 1]) if (Math.sin(z * .35) > -.2) bed(pathX(z) + s * (4.4 + span(0, .5)), z);
+  for (const p of PONDS) { const c = Math.round(p.rx * (lowPower ? 1.2 : 2.4)); for (let i = 0; i < c; i++) if (i % 6 < 4) { const a = i / c * TAU; bed(p.x + Math.cos(a) * (p.rx + 1.1), p.z + Math.sin(a) * (p.rz + 1.1), .9); } }
+  many('flowers', flowerBed(), mat.leaf, beds, [0x4f9f74, 0x63a878, 0x3f8f86]);
 
   // 迦那迦牟尼佛塔、真珠网、五道的画面
   add('stupa', stupa(), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
-  const pearl = new Mould().lathe(0, 0, 0, lowPower ? [[.001, -1], [1, 0, 0xf6ead8, 1.02], [.001, 1, 0xffffff, 1.05]] : [[.001, -1], [.86, -.5, 0xd8ccc0], [.86, .5, 0xf6ead8, 1.03], [.001, 1, 0xffffff, 1.06]], 4, .5).done();
+  const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, 0xf6ead8, 1.02], [.001, 1, 0xffffff, 1.05]], 4, .5).done();
   many('pearls', pearl, mat.gem, pearls(lowPower).map(([x, y, z, s]) => [STUPA.x + x, high.y + y, STUPA.z + z, 0, s]));
   add('mural', muralWall(), mat.mural(paintDestinies(T, lowPower)));
-  root.add(sprites('halo', [[STUPA.x, high.y + 11, STUPA.z, 25], [STUPA.x, high.y + STUPA.height - .6, STUPA.z, 4.5], [HORN.x, peak.y + HORN.height - 2, HORN.z, 13], ...homes.map((h) => [h[0], h[1] + 7, h[2], 17])], mat.make, true));
+  root.add(sprites('halo', [[STUPA.x, high.y + 11, STUPA.z, 25], [STUPA.x, high.y + STUPA.height - .6, STUPA.z, 4.5], [HORN.x, peak.y + HORN.height - 2, HORN.z, 13], ...homes.map((h) => [h[0], h[1] + 7, h[2], 17]), ...STANDS.map(([x, z]) => [x, elevation(x, z) + 3.1, z, 3.4]), ...GATES.map(([x, z]) => [x, elevation(x, z) + 15.2, z, 4.5]), ...kiosks.map((k) => [k[0], k[1] + 5 * k[4], k[2], 9 * k[4]])], mat.make, true));
   root.add(petals(lowPower ? 90 : 220, mat.make));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
 
@@ -95,7 +112,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     dispose() {
       const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { free(o.material); for (const u of Object.values(o.material.uniforms || {})) if (u.value?.isTexture) free(u.value); } });
-      rough.trunk.dispose(); tuft.trunk.dispose(); scene.remove(root); delete scene.userData.ground; Object.assign(scene, look);
+      scene.remove(root); delete scene.userData.ground; Object.assign(scene, look);
     },
   };
 }

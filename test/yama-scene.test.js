@@ -26,9 +26,9 @@ function triangles(o, each) {
 test('共享地图里挡路的每一样，画面上同一个地方都有东西', () => {
   for (const [key, poly] of Object.entries(w.blocks)) {
     const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), water = /^po(nd|ol)/.test(key);
-    const list = named(water ? 'waters' : key.startsWith('tree') ? 'tree-trunk' : 'stupa'); assert.equal(list.length, 1, key);
+    const list = water ? named('waters') : key.startsWith('tree') ? solid.filter((o) => /^tree-trunk-(?!far)/.test(o.name)) : key.startsWith('gate') ? named('gates') : key.startsWith('mast') ? named('masts') : key.startsWith('stand') ? named('stands') : named('stupa'); assert.ok(list.length, key);
     const box = new T.Box2(), q = new T.Vector2();
-    triangles(list[0], (...vs) => { for (const v of vs) if (v.x > x0 - .3 && v.x < x1 + .3 && v.z > z0 - .3 && v.z < z1 + .3) { const h = v.y - elevation(v.x, v.z); if (water ? h < -.4 : h > .4 && h < 2) box.expandByPoint(q.set(v.x, v.z)); } });
+    for (const o of list) triangles(o, (...vs) => { for (const v of vs) if (v.x > x0 - .3 && v.x < x1 + .3 && v.z > z0 - .3 && v.z < z1 + .3) { const h = v.y - elevation(v.x, v.z); if (water ? h < -.4 : h > .4 && h < 2) box.expandByPoint(q.set(v.x, v.z)); } });
     assert.ok(!box.isEmpty(), key); const s = box.getSize(q); assert.ok(s.x >= .6 * (x1 - x0) && s.y >= .6 * (z1 - z0), `${key} 画得太小 ${s.x.toFixed(1)}×${s.y.toFixed(1)}`);
   }
 });
@@ -56,12 +56,12 @@ test('地面没有破洞，和 elevation 差不到 8 厘米', () => {
   }
 });
 
-test('照经文：角峰和山峰一样高、都立在爱见池里；七重枸栏七宝；七宝峰、宝铃只在云处游行地', () => {
+test('照经文：角峰和山峰一样高、都立在爱见池里；七重枸栏七宝；七宝峰只在云处游行地；主峰的山腰有栏道、楼阁', () => {
   const top = (n) => new T.Box3().setFromObject(named(n)[0], true).max.y - LANDS.peak.y;
   assert.ok(Math.abs(top('peak') - PEAK.height) < .5); assert.ok(Math.abs(top('horn') - HORN.height) < 1.5);
   assert.equal(new Set(SEVEN).size, 7);
   for (const [x, z, r] of PEAKS) { assert.ok(outside(x, z) > r * .5, `${x},${z} ${outside(x, z)}`); assert.ok(z > POOL.z + POOL.r); }
-  const m = new T.Matrix4(), bells = named('bells')[0]; assert.ok(bells.count > 100); for (let i = 0; i < bells.count; i++) { bells.getMatrixAt(i, m); assert.ok(m.elements[14] > LANDS.peak.z + LANDS.peak.rz + 5); }
+  const g = new T.Box3().setFromObject(named('gallery')[0], true); assert.ok(g.min.y > LANDS.peak.y && g.max.y < LANDS.peak.y + PEAK.height && g.max.x < HORN.x - HORN.r + 1, `${g.max.x}`); // 栏道不碰角峰
   for (const h of HILLS) assert.ok(new T.Box3().setFromObject(named('hill-' + h.key)[0], true).max.y - LANDS.stupa.y > STUPA.height * 2.5); // 山比塔高得多
   assert.ok(new T.Box3().setFromObject(named('stupa')[0], true).max.y - LANDS.stupa.y > STUPA.height - .6);
 });
