@@ -8,6 +8,7 @@
 // 给 app.js 的接口：FX、hit、seat、ring、flare、arc、invalidate、width。这个文件夹只依赖 shared/ 和 vendor/。
 import * as THREE from '../vendor/three.module.min.js';
 import { arrivals, nearby } from './warm.js';
+import { newRenderer } from './stage.js';
 import { WORLD, ACTIONS } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { cushionAt, matAt } from '../shared/cushions.js';
@@ -42,29 +43,10 @@ import { createTempleMonks } from './temple-monks.js';
 import { roomCamera } from './room-camera.js';
 trackShadowDepth(THREE.Object3D); // 换地图时共用的影子深度材质别再上传旧贴图（#74，见 shadow-depth.js）
 
-// 浏览器能不能用 WebGL 2（three.js 0.185 只用 WebGL 2；不能就请访客换浏览器）
-export function webglOK() {
-  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
-}
-
-// 不支持 WebGL 时用：同样的接口，什么都不画（app.js 会请访客换浏览器，不进寺）
-export function createInert() {
-  return { FX: { entered: false, veil: 0, meLabelUntil: 0 }, hit: () => null, palette: () => null, seat: () => ({ x: -999, y: -999, r: 16 }), monks: () => [], monkBow() {}, invalidate() {}, ring() {}, flare() {}, arc() {}, width: 0, camYaw: () => 0 };
-}
-
 const COL = {
   sky: 0xa9b8c6, outside: 0x4a5640, court: 0x8b8374, stone: 0x6f665b, object: 0x9a7a4c, water: 0x46606c,
   meRing: 0xf3e3b5, marker: 0xf3e3b5, arc: 0xf6e7b8, target: 0xf2c14e,
 };
-
-const newRenderer = (cv, lowPower) => new THREE.WebGLRenderer({ canvas: cv, antialias: !lowPower, powerPreference: 'low-power' });
-
-// 还没有地方的空画面：只有 renderer。网址 ?go= 直接去别处时先用它，不建那烂陀寺（#745），app.js 接着在同一个 renderer 上建那一处
-export function createStage(cv, lowPower) {
-  const renderer = newRenderer(cv, lowPower);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  return { ...createInert(), renderer, dispose() {} };
-}
 
 export function createScene3D(cv, opts) {
   const initAt = performance.now();

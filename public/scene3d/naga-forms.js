@@ -80,9 +80,11 @@ export const repeats = (band, long, high) => Math.max(.125, Math.round(long / (h
 export function plain(g) { if (!g.attributes.uv) { const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) a[i * 2 + 1] = -1; g.setAttribute('uv', new T.BufferAttribute(a, 2)); } return g; }
 export function sways(g) { const m = g.attributes.mat; for (let i = 0; i < m.count; i++) m.setX(i, -1); return plain(g); } // 会随水摇的：海草、扇珊瑚
 
+// 花纹还没下载好时的替身：平的、亮的、没有包金
+export const blankTrim = () => { const t = new T.DataTexture(Uint8Array.of(128, 128, 230, 0), 1, 1, T.RGBAFormat); t.needsUpdate = true; return t; };
 // 四层灰阶图合成一张 RGBA：法线 x、法线 y、明暗、包金
 export async function loadTrim(low, signal) {
-  const r = await fetch(`/textures/naga-trim${low ? '-half' : ''}.webp`, { signal }); if (!r.ok) throw new Error('Trim HTTP ' + r.status);
+  const r = await fetch(new URL(`../textures/naga-trim${low ? '-half' : ''}.webp`, import.meta.url).href, { signal }); if (!r.ok) throw new Error('Trim HTTP ' + r.status);
   const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), n = im.width; let px = Uint8Array.of(128, 128, 230, 0), size = 1;
   if (im.height === n * 4 && globalThis.document) { const c = document.createElement('canvas'); c.width = n; c.height = n * 4; const k = c.getContext('2d', { willReadFrequently: true }); k.drawImage(im, 0, 0); const d = k.getImageData(0, 0, n, n * 4).data, m = n * n; size = n; px = new Uint8Array(m * 4); for (let i = 0; i < m; i++) for (let j = 0; j < 4; j++) px[i * 4 + j] = d[(i + j * m) * 4]; }
   im.close?.(); const t = new T.DataTexture(px, size, size, T.RGBAFormat); t.wrapS = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = low ? 2 : 6; t.needsUpdate = true; return t;

@@ -10,7 +10,7 @@ import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 const loaded = new Set();
-globalThis.fetch = async (url) => { const b = readFileSync(new URL('../public' + url, import.meta.url)); loaded.add(url); return { ok: true, blob: async () => ({}), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
+globalThis.fetch = async (full) => { const url = String(full).replace(/^.*\/public(?=\/)/, ''), b = readFileSync(new URL('../public' + url, import.meta.url)); loaded.add(url); return { ok: true, blob: async () => ({}), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
 globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
 const { buildScene } = await import('../public/scene3d/naga-scene.js'), { createExitGlow } = await import('../public/scene3d/exit-glow.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildNaga();

@@ -14,7 +14,7 @@ import { MODEL_FILE } from '../server/static-routes.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const T = await import('../public/vendor/three.module.min.js');
 const { groundGeometry, layout, lift, ringsGeometry, unpackTight, SEAT, SPOTS, PAIRS, ROWS, INNER, ROW } = await import('../public/scene3d/sumeru-forms.js');
-const { rockChunks, clouds, plant } = await import('../public/scene3d/sumeru-scene.js');
+const { rockChunks, clouds, plant, plantTrees } = await import('../public/scene3d/sumeru-scene.js');
 const { OFFSET, cityGeometry, cityPlan, dressCity, gateGeometry, isClose } = await import('../public/scene3d/sumeru-city.js');
 const { drop: down2 } = await import('../public/scene3d/traya-summit.js');
 const { createField } = await import('../public/scene3d/sumeru-field.js');
@@ -86,7 +86,7 @@ test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后
   const cam = new T.PerspectiveCamera(55, 1.8, .075, 4200), frustum = new T.Frustum(), m = new T.Matrix4(), worst = [];
   const low = rockChunks(mountain.get('rockFar'));
   for (const lowPower of [false, true]) {
-    const group = new T.Group(), field = createField(group), one = new T.MeshBasicMaterial(); plant(field, { mountain, kit, city }, { jewel: one, lace: one, lowPower });
+    const group = new T.Group(), field = createField(group), one = new T.MeshBasicMaterial(); plant(field, { kit, city }, { jewel: one, lace: one, lowPower }); plantTrees(field, { mountain, kit }, { jewel: one, lace: one, lowPower });
     let most = 0, shade = 0;
     for (let z = 32; z > -494; z -= 12) for (const yaw of [0, .6, Math.PI / 2, Math.PI, -Math.PI / 2]) for (const [pitch, dist] of [[.1, 6.6], [.35, 14]]) {
       const eye = new T.Vector3(z < -206 && z > -306 ? 20 : 0, elevation(z < -206 && z > -306 ? 20 : 0, z) + 2.1, z);

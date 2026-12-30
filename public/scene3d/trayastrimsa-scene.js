@@ -29,7 +29,7 @@ export const VIEW = { near: .12, far: 1500, fov: 64, view: { enabled: true, full
 
 export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   const kit = new Map(), fin = createFinish({ renderer, lowPower, signal }), near = lowPower ? .55 : 1;
-  await Promise.all(PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
+  await Promise.all(PARTS.map(async (n) => { const r = await fetch(new URL(`../models/sutra-${n}.bin`, import.meta.url).href, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
   signal?.throwIfAborted();
   const world = buildTrayastrimsa(), peek = { value: new T.Vector4() }, clock = { value: 0 }, stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
   await fin.rest(); const { trees, planters, flowers } = planting(lowPower), size = lowPower ? 512 : 1024;

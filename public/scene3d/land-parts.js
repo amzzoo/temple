@@ -10,7 +10,7 @@ export const GROUND_PARTS = ['terrain', 'path', 'lake', 'court', 'entry', 'mid',
 
 const jobs = new Map(); // 构件 → 正在下载或已经下载好的
 async function get(name, signal) {
-  const r = await fetch(`/models/land-${name}.bin`, { signal });
+  const r = await fetch(new URL(`../models/land-${name}.bin`, import.meta.url).href, { signal });
   if (!r.ok) throw new Error(`Land HTTP ${r.status} ${name}`);
   return unpack(await r.arrayBuffer()).get(name);
 }

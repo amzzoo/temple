@@ -11,7 +11,7 @@ import * as P from './naga-parts.js';
 import * as C from './naga-city.js';
 import { FLIGHTS, land, rail, railFar, stairs, terrain } from './naga-land.js';
 import { chandelier, deck, hall, NAVE, pillar, plainPillars } from './naga-hall.js';
-import { Relief, cleave, faces, loadTrim, plain, sways } from './naga-forms.js';
+import { Relief, blankTrim, cleave, faces, loadTrim, plain, sways } from './naga-forms.js';
 import { farPalaces, picture } from './naga-far.js';
 import { createFinish } from './finish.js';
 import { createCull } from './naga-cull.js';
@@ -20,30 +20,31 @@ const PARTS = ['banner', 'silkCanopy', 'silkLayers', 'meal'];
 const HY = FLOOR + HALL.high, DY = FLOOR + DECKS[0].high, FRONT = HALL.z + HALL.hd, PI = Math.PI;
 const { fbm, reseed, rnd, span, smooth } = P, tone = new T.Color();
 
-export async function buildScene({ scene, renderer, lowPower, signal }) {
-  const kit = new Map(), low = lowPower;
-  const [trim, vista] = await Promise.all([loadTrim(low, signal), picture(`/textures/naga-vista${low ? '-half' : ''}.webp`, signal), ...PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); })]);
+export async function buildScene({ scene, renderer, lowPower, signal, first, more }) {
+  const kit = new Map(), low = lowPower, get = (f) => new URL('../' + f, import.meta.url).href; // 先叫下载，要用时才等：地、海、宝阶都用不到
+  const trimmed = loadTrim(low, signal), seen = picture(get(`textures/naga-vista${low ? '-half' : ''}.webp`), signal), kits = Promise.all(PARTS.map(async (n) => { const r = await fetch(get(`models/sutra-${n}.bin`), { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); }));
+  for (const p of [trimmed, seen, kits]) p.catch(() => {}); // 失败在等的地方报
   signal?.throwIfAborted();
   const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.smooth(g, { ground: 0, refine: 0, glow: ['mat', 2], ...o }); P.useFinish(fin);
   // 光：[x, z, 半径, r, g, b]。灯和窗画进一张图（naga-water.js 的 pools）；中间大殿的光另外算
   const pool = (list, r, c) => list.map((p) => [p.x, p.z, r, ...c]), lights = [
     ...pool(LAMPS, 9, [1.25, 1.05, .72]), ...pool(COLUMNS, 13, [.8, .68, .46]), ...pool(SIDES, 27, [1.5, .86, .36]), ...pool(PALACES, 17, [1.15, .62, .24]), ...pool(TOWERS, 15, [1, .56, .22]), ...pool([{ x: GATE.x, z: GATE.z }, { x: -GATE.x, z: GATE.z }], 19, [1.3, .74, .3]),
     [CORAL.x, CORAL.z, 34, .95, .30, .22], [CORAL.x, CORAL.z, 13, .8, .45, .3], [PEARLS.x, PEARLS.z, 36, .40, .46, .42], [PEARLS.x, PEARLS.z, 13, .55, .50, .36], [KIOSK.x, KIOSK.z, 24, 1.2, .72, .32], [0, PLAZA.z, 27, .55, .5, .38], [0, -240, 22, .5, .36, .2], ...GROVES.map((p) => [p.x, p.z, 12, .12, .42, .26])];
-  await fin.rest(); const made = await fin.rest.run(textures()); await fin.rest(); const tex = { ...made, trim, pool: pools(lights, buildNaga().blocks) }; await fin.rest(); const mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .42 : .9; root.name = 'naga'; scene.add(root);
+  await fin.rest(); const made = await fin.rest.run(textures()); await fin.rest(); const tex = { ...made, trim: null, pool: pools(lights, buildNaga().blocks) }; await fin.rest(); tex.trim = blankTrim(); const mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .42 : .9; root.name = 'naga'; scene.add(root);
   const look = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = new T.Fog(0x0b4a63, 6, 140);
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
   // 场景的灯只照访客：景自己在着色器里算
   const hemi = new T.HemisphereLight(0xffffff, 0x556677, 2), sun = new T.DirectionalLight(0xffffff, 1.5); sun.position.set(.3, .84, .3); root.add(hemi, sun);
 
   const pose = new T.Object3D(), add = (name, geometry, material) => { const m = new T.Mesh(geometry, material); m.name = name; root.add(m); return m; };
-  const crowds = []; // 每一样：镜头外的、被水面盖住的不送去画，近的先画（naga-cull.js）
+  const cull = createCull(U.peek.value), before = scene.onBeforeRender; // 每一样：镜头外的、被水面盖住的不送去画，近的先画（naga-cull.js）
   // rows: [x, y, z, 转角, sx, sy, sz]；far：远的那一种形体，beyond 米以外用；first：先画一遍深度（只给量过省得到的：大殿、近处的栏楯）；whole：永远不挖洞；open：一直用会挖洞的材质（金线网）；thin：整件都是薄片（海草、贝、幡、坐垫……），两面都画
   const many = (name, geometry, rows, tint, { far = null, beyond = 60, first = false, whole = false, open = false, thin = false } = {}) => {
     const g = faces(plain(geometry)), n = rows.length, m = new T.InstancedMesh(g, open ? mat.cut : thin ? mat.thin : mat.solid, n); m.name = name;
     rows.forEach(([x, y, z, ry = 0, sx = 1, sy = sx, sz = sx], i) => { pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); m.setMatrixAt(i, pose.matrix); m.setColorAt(i, tone.setHex(tint ? tint[i] : 0xffffff)); });
     m.computeBoundingSphere(); root.add(m);
     const twin = (tail, shape, material) => { const t = new T.InstancedMesh(shape, material, n); t.name = name + tail; t.boundingSphere = m.boundingSphere; root.add(t); if (material === mat.depth) t.instanceMatrix = m.instanceMatrix; else { t.instanceMatrix.copy(m.instanceMatrix); t.instanceColor = m.instanceColor.clone(); } return t; };
-    const o = { beyond, first: first ? twin('-depth', g, mat.depth) : null, far: far ? twin('-far', faces(plain(far)), mat.solid) : null, cut: whole || open ? null : twin('-cut', g, mat.cut) }; if (first) o.first.renderOrder = -5; crowds.push([m, o]); return m;
+    const o = { beyond, first: first ? twin('-depth', g, mat.depth) : null, far: far ? twin('-far', faces(plain(far)), mat.solid) : null, cut: whole || open ? null : twin('-cut', g, mat.cut) }; if (first) { o.first.renderOrder = -5; m.userData.together = o.first.userData.together = name; } cull.add(m, o); return m; // 深度和颜色要一起出来
   };
   const one = (name, geometry, x = 0, y = 0, z = 0, ry = 0, s = 1, more) => many(name, geometry, [[x, y, z, ry, s]], null, more);
   const glow = [], shine = (x, y, z, size, k = 1, c = [1, .86, .6]) => glow.push([x, y, z, size, c[0] * k, c[1] * k, c[2] * k]), amber = [1, .62, .28], white = [1, .93, .78];
@@ -52,7 +53,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // ---- 地 ----
   root.add(dome(U)); await fin.rest(); add('land', terrain(lowPower), mat.ground);
   const floor = new Relief().ink('shell'), flat = (x0, x1, z0, z1, y) => floor.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]); // 铺地：一张
-  flat(-CITY.half - 1, CITY.half + 1, CITY.z1 - 1, CITY.z0 + .02, FLOOR); flat(-13.4, 13.4, STAIRS.z0, 66.2, 0); for (const d of DECKS) flat(d.x - d.hw, d.x + d.hw, d.z - d.hd, d.z + d.hd, FLOOR + d.high); const paved = add('floor', floor.done(), mat.ground); { const t = new T.InstancedMesh(paved.geometry, mat.depth, 1); t.setMatrixAt(0, new T.Matrix4()); t.name = 'floor-depth'; t.renderOrder = -5; root.add(t); } // 铺地盖住下面的沙
+  flat(-CITY.half - 1, CITY.half + 1, CITY.z1 - 1, CITY.z0 + .02, FLOOR); flat(-13.4, 13.4, STAIRS.z0, 66.2, 0); for (const d of DECKS) flat(d.x - d.hw, d.x + d.hw, d.z - d.hd, d.z + d.hd, FLOOR + d.high); const paved = add('floor', floor.done(), mat.ground); { const t = new T.InstancedMesh(paved.geometry, mat.depth, 1); t.setMatrixAt(0, new T.Matrix4()); t.name = 'floor-depth'; t.renderOrder = -5; root.add(t); paved.userData.together = t.userData.together = 'floor'; } // 铺地盖住下面的沙
 
   await fin.rest();
   // ---- 宝阶、栏楯 ----
@@ -72,6 +73,29 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   await fin.rest(); many('rail', await fine(rail(PANEL, 0, 'wave', 'lapis', low), { shade: .5 }), level, null, { far: railFar(PANEL, 0, 'wave', 'lapis') }); steep.concat(level).forEach((r, i) => { if (!(i % (low ? 2 : 1))) shine(r[0], r[1] + 1.31, r[2], 1, .26); });
   const posts = [-7.75, -2.95, 2.95, 7.75].flatMap((x) => [[x, 0, STAIRS.z0 - .35]]).concat((low ? [] : [-1, 1]).flatMap((s) => [REST.z0 + .1, REST.z1 - .1].map((z) => [s * 7.75, REST.y, z]))); await fin.rest(); many('stair-post', await fine(P.stairPost()), posts, null, { thin: true }); for (const p of posts) shine(p[0], p[1] + 4.42, p[2], 2.6, .5);
 
+  // ---- 水面、镜头、光：到这里天、海、平台、宝阶都有了，先画出来能走（realm.js、warm.js）；大殿、城、珊瑚随后由近到远淡入，城外的海宫最后 ----
+  await fin.rest(); const sea = surface(U, land, lowPower), line = waterline(U); root.add(sea, line);
+  let now = 0, last = null, side = 0, burst = -1e9; const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  sea.onBeforeRender = (_r, _s, camera) => { // 镜头过了水面：从那一刻起水花散掉；离水面远、水花散完就不画这一片
+    const h = camera.matrixWorld.elements[13] - SEA, to = h > 0 ? 1 : -1; if (side && to !== side) { burst = now; U.wash.value.y = to < 0 ? -1 : 1; } side = to;
+    U.wash.value.x = reduced?.matches ? 0 : Math.max(0, 1 - (now - burst) / 1300); line.visible = Math.abs(h) < .45 || U.wash.value.x > 0;
+  };
+  // 人在半路的平台以下，镜头就不出水面：飞过大殿时头顶在 −4.9，跟着的镜头会高过海面，画面忽然变成一片灰白的海（2026-12-31 真的飞一次才看到）
+  const eye = new T.Vector3(), below = (camera) => { const p = U.peek.value; if (p.w < .5 || p.z > REST.z1 || camera.position.y <= SEA - .7) return; camera.position.y = SEA - .7; camera.lookAt(eye.set(p.x, p.y, p.z)); camera.updateMatrixWorld(); };
+  scene.onBeforeRender = (_r, _s, camera) => { if (!camera.isPerspectiveCamera) return; below(camera); cull.run(camera); };
+  const pal = Object.fromEntries(Object.entries({ air: 0xf3d9bd, top: 0x3aa3ad, low: 0x0a3c5e, day: 0xfff4e2, wet: 0x9fe0ee, lamp: 0xffd9a0, g0: 0x6f6a62, g1: 0x1f4a5e, g2: 0x7a5230 }).map(([k, v]) => [k, new T.Color(v)]));
+  const update = (tms, focus) => {
+    const step = last === null ? 0 : Math.min(.25, Math.max(0, tms - last) * .001); now = last = tms; U.clock.value = (U.clock.value + step * (reduced?.matches ? .15 : 1)) % 3600; // 减少动态：放慢到几乎不动
+    if (!focus) { U.peek.value.w = 0; return; } U.peek.value.set(focus.x, focus.y, focus.z, 1);
+    // 访客身上的光跟着走到哪里变：海面上是早晨的日光，水里越深越蓝，殿里是暖的
+    const d = SEA - focus.y, wet = smooth(-.3, 1.2, d), deep = smooth(3, 38, d), home = (1 - smooth(18, 26, Math.abs(focus.z - HALL.z))) * (1 - smooth(26, 34, Math.abs(focus.x))) * (1 - smooth(FLOOR + 18, FLOOR + 24, focus.y));
+    scene.fog.color.copy(pal.air).lerp(tone.copy(pal.top).lerp(pal.low, deep), wet); scene.fog.near = 30 - 24 * wet; scene.fog.far = 330 - 60 * wet;
+    hemi.color.copy(pal.day).lerp(pal.wet, wet).lerp(pal.lamp, home); hemi.intensity = 2.3 - .7 * wet * deep + .5 * home; hemi.groundColor.copy(pal.g0).lerp(pal.g1, wet).lerp(pal.g2, home);
+    sun.color.copy(pal.day).lerp(pal.wet, wet * .8); sun.intensity = (2.1 - 1.3 * wet * (.4 + .6 * deep)) * (1 - home * .7);
+  };
+  first?.({ far: 720, update });
+
+  U.trim.value = await trimmed; tex.trim.dispose(); tex.trim = U.trim.value; // 雕花的浮雕到了才换上：先出来的宝阶、栏楯在这以前是素的
   await fin.rest();
   // ---- 大殿 ----
   const dais = new Relief(); deck(dais, DECKS[0], 0, 0); await fin.rest(); one('dais', await fine(dais.done(), { shade: .55 }), 0, FLOOR, DECKS[0].z);
@@ -79,7 +103,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const coils = PILLARS.filter((p) => p.dragon), at = (p) => [p.x, HY, p.z];
   await fin.rest(); many('pillar', await fine(pillar({ low })), plainPillars(false).map(at)); await fin.rest(); many('pillar-tall', await fine(pillar({ H: NAVE.y - HALL.high, r: .92, low })), plainPillars(true).map(at));
   await fin.rest(); many('dragon-pillar', await fine(pillar({ H: 9 / 1.7, r: .54, coil: true, low })), coils.map((p) => [p.x, HY, p.z, p.x > 0 ? PI / 2 : PI / 2, 1.7])); await fin.rest();
-  await fin.rest(); one('throne', await fine(P.throne()), THRONE.x, HY, THRONE.z, 0, 1.7, { thin: true }); // 师子座、天缯、宝盖：照原来的依据放大 1.7 倍
+  await kits; signal?.throwIfAborted(); await fin.rest(); one('throne', await fine(P.throne()), THRONE.x, HY, THRONE.z, 0, 1.7, { thin: true }); // 师子座、天缯、宝盖：照原来的依据放大 1.7 倍
   await fin.rest(); many('silks', kit.get('silkLayers'), [0, 1, 2].map((i) => [0, HY + (1.98 + i * .19) * 1.7, THRONE.z + .25, 0, (1.2 - i * .1) * 1.7, 1.7, (1.75 - i * .14) * 1.7]), null, { thin: true });
   await fin.rest(); one('throne-canopy', P.dress(coarse(kit.get('silkCanopy'), low ? .12 : .075)), 0, HY + 9, THRONE.z + .3, 0, 1.5, { thin: true }); await fin.rest();
   for (const high of [false, true]) many(high ? 'seats-high' : 'seats-low', await fine(P.seatRow(high, low)), ROWS.filter((r) => r.high === high).map((r) => [r.x, HY, r.z, r.x > 0 ? PI : 0]), null, { thin: true });
@@ -103,6 +127,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const bay = 2 * PEARLS.out * Math.sin(PI / PEARLS.n), ringAt = (i) => (i + .5) / PEARLS.n * PI * 2, arc = []; for (let i = 0; i < PEARLS.n; i++) { const a = ringAt(i), b = ringAt(i + 1), x = PEARLS.x + Math.cos(a) * PEARLS.out, z = PEARLS.z + Math.sin(a) * PEARLS.out; arc.push([x, FLOOR, z, -Math.atan2(PEARLS.z + Math.sin(b) * PEARLS.out - z, PEARLS.x + Math.cos(b) * PEARLS.out - x), 1]); shine(x, FLOOR + 9.15, z, 4, .45, white); }
   if (Math.abs(bay - 2 * PEARLS.out * Math.sin(PI / PEARLS.n)) > 1e-6) throw new Error('arcade'); await fin.rest(); many('arcade', await fine(C.arcade(low), { shade: .55 }), arc); await fin.rest();
 
+  for (const o of root.children) if (/^(dais|hall|pillar|dragon-pillar|throne|silks|seats|meal|chandelier)/.test(o.name)) o.userData.together = 'hall'; // 一座大殿一起出来
+  more?.(); // 殿和城都好了，先淡入，不等珊瑚
   // ---- 珊瑚、宝珠、礁石、海草 ----
   reseed(29); const corals = [...P.corals(), P.coralGreat()], sets = corals.map(() => [[], []]), HUE = [0xd8322c, 0xe8564a, 0xf2a08c, 0xf4e6d8, 0xc23a5a, 0xe89a3c, 0x7a5cb8, 0x3f9fa8];
   const plant = (k, x, y, z, s, hue = HUE[Math.floor(rnd() * HUE.length)], tall = span(.9, 1.15)) => { sets[k][0].push([x, y, z, rnd() * 6.3, s, s * tall, s]); sets[k][1].push(hue); };
@@ -138,15 +164,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   await fin.rest();
   // ---- 城外的诸海宫 ----
-  const away = await farPalaces(U, vista, renderer, low, signal); root.add(away);
+  const vista = await seen, away = await farPalaces(U, vista, renderer, low, signal); away.userData.late = 1000; root.add(away);
   // ---- 水 ----
-  await fin.rest(); const sea = surface(U, land, lowPower), line = waterline(U); root.add(sea, line); reseed(71);
-  let now = 0, last = null, side = 0, burst = -1e9; const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  sea.onBeforeRender = (_r, _s, camera) => { // 镜头过了水面：从那一刻起水花散掉；离水面远、水花散完就不画这一片
-    const h = camera.matrixWorld.elements[13] - SEA, to = h > 0 ? 1 : -1; if (side && to !== side) { burst = now; U.wash.value.y = to < 0 ? -1 : 1; } side = to;
-    U.wash.value.x = reduced?.matches ? 0 : Math.max(0, 1 - (now - burst) / 1300); line.visible = Math.abs(h) < .45 || U.wash.value.x > 0;
-  };
-  const beams = []; for (let i = 0; i < (lowPower ? 16 : 34); i++) { const down = i % 3 === 0; beams.push([(i % 2 ? 1 : -1) * span(3, down ? 34 : 78) + 9, down ? span(-60, 40) : span(-250, -70), down ? span(1.6, 4.6) : span(3, 9), down ? span(18, 30) : span(38, 58)]); } root.add(rays(U, beams));
+  reseed(71); const beams = []; for (let i = 0; i < (lowPower ? 16 : 34); i++) { const down = i % 3 === 0; beams.push([(i % 2 ? 1 : -1) * span(3, down ? 34 : 78) + 9, down ? span(-60, 40) : span(-250, -70), down ? span(1.6, 4.6) : span(3, 9), down ? span(18, 30) : span(38, 58)]); } root.add(rays(U, beams));
   // 鱼群：阶旁、平台前、大道上空、殿顶四周；小的一群群远远地绕
   const shoal = []; [[-22, -9, -2, 13, 1], [24, -8, 6, 11, -1], [0, -27, -52, 26, 1], [-26, -36, -76, 12, -1], [0, -34, -126, 21, 1], [30, -31, -150, 15, -1], [14, -5.5, 24, 8, 1], [-34, -30, -170, 16, 1], [60, -36, -126, 13, 1],
     [-40, -12, 8, 16, 1], [52, -20, -44, 18, -1], [0, -17, -200, 40, -1], [-70, -28, -230, 26, 1]].forEach(([x, y, z, r, way], k) => { const far = k > 8; for (let i = 0; i < (lowPower ? (far ? 12 : 8) : far ? 32 : 22); i++) shoal.push([x, y + span(-1.4, 1.4) * (far ? 1.8 : 1), z, r + span(-2, 2), k + rnd() * .9 + rnd() * .5, way * span(.8, 1.1), far ? span(.5, .9) : span(.7, 1.3), k % 3 === 2 ? 1 : 0]); }); root.add(fish(U, shoal));
@@ -159,21 +179,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const view = new T.Vector2(); lit.onBeforeRender = dust.onBeforeRender = air.onBeforeRender = (r, _s, _c, _g, m) => { m.uniforms.tall.value = r.getDrawingBufferSize(view).y; m.uniformsNeedUpdate = true; };
 
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
-  // 人在半路的平台以下，镜头就不出水面：飞过大殿时头顶在 −4.9，跟着的镜头会高过海面，画面忽然变成一片灰白的海（2026-12-31 真的飞一次才看到）
-  const eye = new T.Vector3(), below = (camera) => { const p = U.peek.value; if (p.w < .5 || p.z > REST.z1 || camera.position.y <= SEA - .7) return; camera.position.y = SEA - .7; camera.lookAt(eye.set(p.x, p.y, p.z)); camera.updateMatrixWorld(); };
-  await fin.rest(); const cull = createCull(U.peek.value), before = scene.onBeforeRender; for (const [m, o] of crowds) cull.add(m, o); scene.onBeforeRender = (_r, _s, camera) => { if (!camera.isPerspectiveCamera) return; below(camera); cull.run(camera); };
-  const pal = Object.fromEntries(Object.entries({ air: 0xf3d9bd, top: 0x3aa3ad, low: 0x0a3c5e, day: 0xfff4e2, wet: 0x9fe0ee, lamp: 0xffd9a0, g0: 0x6f6a62, g1: 0x1f4a5e, g2: 0x7a5230 }).map(([k, v]) => [k, new T.Color(v)]));
   return {
     root, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
-    update(tms, focus) {
-      const step = last === null ? 0 : Math.min(.25, Math.max(0, tms - last) * .001); now = last = tms; U.clock.value = (U.clock.value + step * (reduced?.matches ? .15 : 1)) % 3600; // 减少动态：放慢到几乎不动
-      if (!focus) { U.peek.value.w = 0; return; } U.peek.value.set(focus.x, focus.y, focus.z, 1);
-      // 访客身上的光跟着走到哪里变：海面上是早晨的日光，水里越深越蓝，殿里是暖的
-      const d = SEA - focus.y, wet = smooth(-.3, 1.2, d), deep = smooth(3, 38, d), home = (1 - smooth(18, 26, Math.abs(focus.z - HALL.z))) * (1 - smooth(26, 34, Math.abs(focus.x))) * (1 - smooth(FLOOR + 18, FLOOR + 24, focus.y));
-      scene.fog.color.copy(pal.air).lerp(tone.copy(pal.top).lerp(pal.low, deep), wet); scene.fog.near = 30 - 24 * wet; scene.fog.far = 330 - 60 * wet;
-      hemi.color.copy(pal.day).lerp(pal.wet, wet).lerp(pal.lamp, home); hemi.intensity = 2.3 - .7 * wet * deep + .5 * home; hemi.groundColor.copy(pal.g0).lerp(pal.g1, wet).lerp(pal.g2, home);
-      sun.color.copy(pal.day).lerp(pal.wet, wet * .8); sun.intensity = (2.1 - 1.3 * wet * (.4 + .6 * deep)) * (1 - home * .7);
-    },
+    update,
     dispose() {
       root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), vista, away.userData.map, mat.solid, mat.thin, mat.ground, mat.cut, mat.depth]) x.dispose(); vista.image?.close?.(); scene.onBeforeRender = before; Object.assign(scene, look);

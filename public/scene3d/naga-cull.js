@@ -36,7 +36,7 @@ export function createCull(peek) { // peek：访客的位置，w = 有没有
     const ball = new Float32Array(n * 6), m = new T.Matrix4(), s = new T.Sphere(), b = new T.Box3(); // 每件的圆心、半径、最低、最高
     for (let i = 0; i < n; i++) { m.fromArray(all, i * 16); s.copy(g.boundingSphere).applyMatrix4(m); b.copy(g.boundingBox).applyMatrix4(m); ball.set([s.center.x, s.center.y, s.center.z, s.radius + .6, b.min.y, b.max.y], i * 6); }
     const kinds = [mesh, far, cut].map((o, j) => { if (!o) return null; if (n > 1) { o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.instanceColor.setUsage(T.DynamicDrawUsage); } if (j) { o.count = 0; o.visible = false; } return { o, was: Array.from({ length: n }, (_, i) => (j ? -1 : i)), count: j ? 0 : n }; });
-    list.push({ mesh, n, all, dye, ball, kinds, beyond, first, inv: [], cells: null, away: new Float32Array(n), pick: [[], [], []] });
+    seen = false; list.push({ mesh, n, all, dye, ball, kinds, beyond, first, inv: [], cells: null, away: new Float32Array(n), pick: [[], [], []] });
   };
   const run = (camera) => {
     const a = camera.projectionMatrix.elements, w = camera.matrixWorld.elements; let same = seen;

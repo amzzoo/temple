@@ -10,7 +10,7 @@ import { FLY_SPEED } from '../shared/rules.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 const loaded = new Set();
-globalThis.fetch = async (url) => { const b = readFileSync(new URL('../public' + url, import.meta.url)); loaded.add(url); return { ok: true, blob: async () => ({}), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
+globalThis.fetch = async (full) => { const url = String(full).replace(/^.*\/public(?=\/)/, ''), b = readFileSync(new URL('../public' + url, import.meta.url)); loaded.add(url); return { ok: true, blob: async () => ({}), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
 globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
 const { LAYOUT } = await import('../public/scene3d/jeweled-stairs.js');
 const { buildScene, CROWN, CLOUD_Y, VIEW } = await import('../public/scene3d/trayastrimsa-scene.js');

@@ -3,6 +3,7 @@ import { elevation } from '../shared/land.js';
 import { PINES, northTrail, trailGeometry } from './foguang-trail.js';
 import { trailMesh as samyeTrail } from './samye-trail.js';
 import { trailMesh as mogaoTrail } from './mogao-trail.js';
+import { trailMesh as songyueTrail } from './songyue-trail.js';
 
 // Read the Blender export. Vertices are packed without alignment padding.
 export function unpack(buffer) {
@@ -206,6 +207,7 @@ export function populate(scene, parts, light) {
     pool:pondWater,
     // 塔院西边通往佛光寺的石板路，和路尽头的松（用塔院原有那棵的形体）
     chortenE:()=>put(samyeTrail(flat),'samye-trail'), // 藏寺前院东边通往桑耶寺的石板路
+    hutW:()=>put(songyueTrail(flat),'songyue-trail'), // 菩提林北边通往嵩岳寺的小路
     garden:()=>put(mogaoTrail(flat),'mogao-trail'), // 松风院南边通往莫高窟的小路
     peak:()=>put(new T.Mesh(trailGeometry(),flat),'foguang-trail'),
     stupa:()=>put(new T.Mesh(northTrail(),flat),'jingshan-trail'), // 佛塔后面往径山寺的山路
