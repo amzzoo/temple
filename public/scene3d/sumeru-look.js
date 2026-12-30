@@ -8,7 +8,7 @@ export const SUN = new T.Vector3(.40, .60, .69).normalize(); // 南偏东、半�
 export const BAND = 7;                                        // 近的、远的两版在这么多米里互相淡过去
 const NOISE = 'fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))';
 
-const AIR = `
+export const AIR = `
   uniform sampler2D grainMap; uniform vec3 sunDir; uniform float clock;
   vec3 skyColor(vec3 d) {
     float h=max(d.y,0.), s=max(dot(d,sunDir),0.);
