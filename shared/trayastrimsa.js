@@ -61,6 +61,7 @@ export function buildTrayastrimsa() {
   }
   return {
     map: TRAYA_ID,
+    fly: true, // 可以飞（#713）
     walk: [[-G, -G], [G, -G], [G, za], [x1, za], [x1, zb], [G, zb], [G, G], [-G, G]],
     spawn: { x: 0, z: 76, r: 1.5 },
     // 走到南边尽头就回须弥山顶；北边尽头有云路升上去，到夜摩天（edge：没有牌子，走进这条带子就换）

@@ -4,6 +4,7 @@
 
 export const I18N = {
   zh: {
+    a_fly: "飞", sl_fly: "飞", fly_on: "点哪里就飞到哪里，再按一次用走的", fly_off: "用走的", fly_land: "先落地，再做这个动作", fly_no: "这里不能飞，天上才可以", // 飞（#713）
     portal_in: "前往{place}，那里有 {n} 人", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     map_nalanda: "那烂陀寺", map_bamboo: "竹林精舍", map_sumeru: "须弥山", map_trayastrimsa: "忉利天", map_yama: "夜摩天", map_naga: "龙宫", go_to: "前往{place}", go_going: "正在前往{place}…", go_target: "这里去不了", go_wait: "刚传送过，请稍候再走", go_worship: "礼拜中，拜完再走", go_busy: "山门人多，{s} 秒后再试", // 多地图传送（amzzoo/temple#414）
     lecture_title: "讲堂", lecture_start: "开始听", lecture_stop: "停止听", lecture_retry: "重试", lecture_offline: "连接中，请稍候再听", lecture_error: "媒体暂时无法播放，请重试",
@@ -35,6 +36,7 @@ export const I18N = {
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午后', '黄昏', '夜', '深夜'], sc: '{z}时 · {d}',
   },
   'zh-Hant': {
+    a_fly: "飛", sl_fly: "飛", fly_on: "點哪裡就飛到哪裡，再按一次用走的", fly_off: "用走的", fly_land: "先落地，再做這個動作", fly_no: "這裡不能飛，天上才可以", // 飞（#713）
     portal_in: "前往{place}，那裡有 {n} 人", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     map_nalanda: "那爛陀寺", map_bamboo: "竹林精舍", map_sumeru: "須彌山", map_trayastrimsa: "忉利天", map_yama: "夜摩天", map_naga: "龍宮", go_to: "前往{place}", go_going: "正在前往{place}…", go_target: "這裡去不了", go_wait: "剛傳送過，請稍候再走", go_worship: "禮拜中，拜完再走", go_busy: "山門人多，{s} 秒後再試", // 多地图传送（amzzoo/temple#414）
     lecture_title: "講堂", lecture_start: "開始聽", lecture_stop: "停止聽", lecture_retry: "重試", lecture_offline: "連線中，請稍候再聽", lecture_error: "媒體暫時無法播放，請重試",
@@ -66,6 +68,7 @@ export const I18N = {
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午後', '黃昏', '夜', '深夜'], sc: '{z}時 · {d}',
   },
   en: {
+    a_fly: "Fly", sl_fly: "fly", fly_on: "Tap anywhere to fly there. Press again to walk.", fly_off: "Walking", fly_land: "Land first, then try again", fly_no: "You can only fly in the heavens", // 飞（#713）
     portal_in: "{place}: {n} here now", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     map_nalanda: "Nalanda", map_bamboo: "Bamboo Grove", map_sumeru: "Mount Sumeru", map_trayastrimsa: "Trayastrimsa Heaven", map_yama: "Yama Heaven", map_naga: "Naga Palace", go_to: "Go to {place}", go_going: "Going to {place}…", go_target: "You can't go there from here", go_wait: "You just travelled. Please wait a moment", go_worship: "Finish your bows first", go_busy: "The gate is busy. Try again in {s} s", // 多地图传送（amzzoo/temple#414）
     lecture_title: "Lecture hall", lecture_start: "Start listening", lecture_stop: "Stop listening", lecture_retry: "Retry", lecture_offline: "Connecting. Please wait.", lecture_error: "Unable to play this recording. Please retry.",
@@ -97,6 +100,7 @@ export const I18N = {
     parts: ['Late night', 'Before dawn', 'Early morning', 'Morning', 'Midday', 'Afternoon', 'Dusk', 'Night', 'Late night'], sc: '{d}',
   },
   th: {
+    a_fly: "เหาะ", sl_fly: "เหาะ|บิน", fly_on: "แตะที่ไหนก็เหาะไปที่นั่น กดอีกครั้งเพื่อเดิน", fly_off: "เดิน", fly_land: "ลงพื้นก่อน แล้วค่อยลองใหม่", fly_no: "เหาะได้เฉพาะบนสวรรค์", // 飞（#713）
     portal_in: "ไป{place} ตอนนี้มี {n} คน", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     map_nalanda: "นาลันทา", map_bamboo: "เวฬุวัน", map_sumeru: "เขาพระสุเมรุ", map_trayastrimsa: "สวรรค์ชั้นดาวดึงส์", map_yama: "สวรรค์ชั้นยามา", map_naga: "วังพญานาค", go_to: "ไปยัง{place}", go_going: "กำลังไป{place}…", go_target: "ไปที่นั่นจากที่นี่ไม่ได้", go_wait: "เพิ่งเดินทางมา โปรดรอสักครู่", go_worship: "กราบให้เสร็จก่อน", go_busy: "ประตูคนแน่น ลองใหม่ใน {s} วินาที", // 多地图传送（amzzoo/temple#414）
     lecture_title: "หอบรรยายธรรม", lecture_start: "เริ่มฟัง", lecture_stop: "หยุดฟัง", lecture_retry: "ลองอีกครั้ง", lecture_offline: "กำลังเชื่อมต่อ โปรดรอสักครู่", lecture_error: "ยังเล่นสื่อนี้ไม่ได้ โปรดลองอีกครั้ง",
@@ -128,6 +132,7 @@ export const I18N = {
     parts: ['ดึก', 'ก่อนรุ่งสาง', 'เช้าตรู่', 'ช่วงเช้า', 'เที่ยง', 'บ่าย', 'พลบค่ำ', 'กลางคืน', 'ดึก'], sc: '{d}',
   },
   vi: {
+    a_fly: "Bay", sl_fly: "bay", fly_on: "Chạm vào đâu thì bay đến đó. Nhấn lần nữa để đi bộ.", fly_off: "Đi bộ", fly_land: "Hãy đáp xuống trước rồi thử lại", fly_no: "Chỉ có thể bay ở cõi trời", // 飞（#713）
     portal_in: "Đến {place}: hiện có {n} người", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     map_nalanda: "Nalanda", map_bamboo: "Trúc Lâm Tinh Xá", map_sumeru: "Núi Tu Di", map_trayastrimsa: "Cõi trời Đao Lợi", map_yama: "Cõi trời Dạ Ma", map_naga: "Long Cung", go_to: "Đến {place}", go_going: "Đang đến {place}…", go_target: "Không thể đi đến đó từ đây", go_wait: "Bạn vừa di chuyển, xin đợi một chút", go_worship: "Lạy xong rồi hãy đi", go_busy: "Cổng đang đông, thử lại sau {s} giây", // 多地图传送（amzzoo/temple#414）
     lecture_title: "Giảng đường", lecture_start: "Bắt đầu nghe", lecture_stop: "Dừng nghe", lecture_retry: "Thử lại", lecture_offline: "Đang kết nối. Xin chờ.", lecture_error: "Chưa phát được bản ghi. Vui lòng thử lại.",
@@ -159,6 +164,7 @@ export const I18N = {
     parts: ['Khuya', 'Trước bình minh', 'Sáng sớm', 'Buổi sáng', 'Giữa trưa', 'Buổi chiều', 'Hoàng hôn', 'Buổi tối', 'Khuya'], sc: '{d}',
   },
   ja: {
+    a_fly: "飛ぶ", sl_fly: "飛ぶ|飛行", fly_on: "押した所へ飛んで行きます。もう一度押すと歩きます", fly_off: "歩きます", fly_land: "降りてからどうぞ", fly_no: "ここでは飛べません。天界でだけ飛べます", // 飞（#713）
     portal_in: "{place}へ（いま {n} 人）", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     map_nalanda: "ナーランダー", map_bamboo: "竹林精舎", map_sumeru: "須弥山", map_trayastrimsa: "忉利天", map_yama: "夜摩天", map_naga: "龍宮", go_to: "{place}へ", go_going: "{place}へ向かっています…", go_target: "ここからは行けません", go_wait: "移動したばかりです。少しお待ちください", go_worship: "礼拝が終わってから行きましょう", go_busy: "山門が混んでいます。{s} 秒後にもう一度", // 多地图传送（amzzoo/temple#414）
     lecture_title: "講堂", lecture_start: "聴き始める", lecture_stop: "聴くのをやめる", lecture_retry: "再試行", lecture_offline: "接続中です。お待ちください。", lecture_error: "再生できません。もう一度お試しください。",
@@ -190,6 +196,7 @@ export const I18N = {
     parts: ['深夜', '夜明け前', '早朝', '午前', '正午', '午後', '夕暮れ', '夜', '深夜'], sc: '{z}の刻 · {d}',
   },
   ko: {
+    a_fly: "날기", sl_fly: "날기|비행", fly_on: "누른 곳으로 날아갑니다. 다시 누르면 걷습니다", fly_off: "걷기", fly_land: "먼저 내려온 뒤에 해 보세요", fly_no: "천상에서만 날 수 있어요", // 飞（#713）
     portal_in: "{place}(으)로 · 지금 {n}명", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     map_nalanda: "날란다", map_bamboo: "죽림정사", map_sumeru: "수미산", map_trayastrimsa: "도리천", map_yama: "야마천", map_naga: "용궁", go_to: "{place}(으)로", go_going: "{place}(으)로 가는 중…", go_target: "여기서는 갈 수 없어요", go_wait: "방금 이동했어요. 잠시 후에 가세요", go_worship: "절을 마치고 가세요", go_busy: "산문이 붐벼요. {s}초 후에 다시", // 多地图传送（amzzoo/temple#414）
     lecture_title: "강당", lecture_start: "듣기 시작", lecture_stop: "듣기 중지", lecture_retry: "다시 시도", lecture_offline: "연결 중입니다. 잠시 기다려 주세요.", lecture_error: "재생할 수 없습니다. 다시 시도해 주세요.",
@@ -221,6 +228,7 @@ export const I18N = {
     parts: ['깊은 밤', '새벽 전', '이른 아침', '오전', '정오', '오후', '해 질 녘', '밤', '깊은 밤'], sc: '{d}',
   },
   my: {
+    a_fly: "ပျံ", sl_fly: "ပျံ", fly_on: "နှိပ်သည့်နေရာသို့ ပျံသွားမည်။ လမ်းလျှောက်ရန် ထပ်နှိပ်ပါ။", fly_off: "လမ်းလျှောက်မည်", fly_land: "အရင်ဆင်းပြီးမှ ထပ်ကြိုးစားပါ။", fly_no: "နတ်ပြည်တွင်သာ ပျံနိုင်သည်။", // 飞（#713）
     portal_in: "{place}၊ ယခု {n} ဦး ရှိသည်",
     map_nalanda: "နာလန္ဒာ", map_bamboo: "ဝေဠုဝန်", map_sumeru: "မြင်းမိုရ်တောင်", map_trayastrimsa: "တာဝတိံသာ", map_yama: "ယာမာ", map_naga: "နဂါးနန်းတော်", go_to: "{place} သို့ သွားမည်", go_going: "{place} သို့ သွားနေသည်…", go_target: "ဤနေရာမှ ထိုနေရာသို့ မသွားနိုင်ပါ", go_wait: "ယခုလေးတင် ခရီးသွားခဲ့သည်။ ခဏစောင့်ပါ", go_worship: "ရှိခိုးခြင်းကို အရင်ပြီးဆုံးပါ", go_busy: "မုခ်ဦးတွင် လူများနေသည်။ {s} စက္ကန့်အကြာတွင် ထပ်ကြိုးစားပါ",
     lecture_title: "တရားဟောဆောင်", lecture_start: "နာကြားမည်", lecture_stop: "နာကြားခြင်း ရပ်မည်", lecture_retry: "ထပ်ကြိုးစားမည်", lecture_offline: "ချိတ်ဆက်နေသည်။ ခဏစောင့်ပါ။", lecture_error: "ဤအသံသွင်းကို ဖွင့်၍မရပါ။ ထပ်ကြိုးစားပါ။",
@@ -252,6 +260,7 @@ export const I18N = {
     parts: ["ညနက်", "အရုဏ်မတက်မီ", "နံနက်စောစော", "နံနက်", "မွန်းတည့်", "နေ့လယ်", "ညနေစောင်း", "ည", "ညနက်"], sc: "{d}",
   },
   km: {
+    a_fly: "ហោះ", sl_fly: "ហោះ", fly_on: "ចុចកន្លែងណា ហោះទៅកន្លែងនោះ។ ចុចម្តងទៀតដើម្បីដើរ។", fly_off: "ដើរ", fly_land: "សូមចុះដល់ដីសិន រួចព្យាយាមម្តងទៀត។", fly_no: "អាចហោះបានតែនៅឋានសួគ៌។", // 飞（#713）
     portal_in: "{place}៖ ឥឡូវមាន {n} នាក់",
     map_nalanda: "នាលន្ទា", map_bamboo: "វេឡុវ័ន", map_sumeru: "ភ្នំព្រះសុមេរុ", map_trayastrimsa: "ឋានត្រៃត្រិង្ស", map_yama: "ឋានយាមា", map_naga: "វិមាននាគ", go_to: "ទៅ{place}", go_going: "កំពុងទៅ{place}…", go_target: "មិនអាចទៅទីនោះពីទីនេះបានទេ", go_wait: "អ្នកទើបតែធ្វើដំណើរ។ សូមរង់ចាំបន្តិច", go_worship: "សូមក្រាបឱ្យចប់សិន", go_busy: "ខ្លោងទ្វារមានមនុស្សច្រើន។ សូមព្យាយាមម្តងទៀតក្នុងរយៈពេល {s} វិនាទី",
     lecture_title: "សាលាធម៌", lecture_start: "ចាប់ផ្តើមស្តាប់", lecture_stop: "ឈប់ស្តាប់", lecture_retry: "ព្យាយាមម្តងទៀត", lecture_offline: "កំពុងភ្ជាប់។ សូមរង់ចាំ។", lecture_error: "មិនអាចចាក់ការថតនេះបានទេ។ សូមព្យាយាមម្តងទៀត។",
@@ -283,6 +292,7 @@ export const I18N = {
     parts: ["យប់ជ្រៅ", "មុនព្រលឹម", "ព្រឹកព្រលឹម", "ពេលព្រឹក", "ថ្ងៃត្រង់", "ពេលរសៀល", "ពេលព្រលប់", "ពេលយប់", "យប់ជ្រៅ"], sc: "{d}",
   },
   si: {
+    a_fly: "පියාසර", sl_fly: "පියාසර", fly_on: "ඔබන තැනට පියාසර කරයි. ඇවිදීමට නැවත ඔබන්න.", fly_off: "ඇවිදීම", fly_land: "පළමුව බිමට බැස නැවත උත්සාහ කරන්න.", fly_no: "පියාසර කළ හැක්කේ දෙව්ලොව පමණි.", // 飞（#713）
     portal_in: "{place}: දැන් මෙහි {n} දෙනෙක්",
     map_nalanda: "නාලන්දා", map_bamboo: "වේළුවනය", map_sumeru: "මහමේරු පර්වතය", map_trayastrimsa: "තව්තිසා දෙව්ලොව", map_yama: "යාම දෙව්ලොව", map_naga: "නාග මන්දිරය", go_to: "{place} වෙත යන්න", go_going: "{place} වෙත යමින්…", go_target: "මෙතැන සිට එහි යා නොහැක", go_wait: "ඔබ දැන් ම පැමිණියා. මොහොතක් රැඳී සිටින්න", go_worship: "පළමුව වන්දනාව අවසන් කරන්න", go_busy: "දොරටුවේ සෙනඟ වැඩියි. තත්පර {s} කින් නැවත උත්සාහ කරන්න",
     lecture_title: "ධර්ම ශාලාව", lecture_start: "ඇසීම අරඹන්න", lecture_stop: "ඇසීම නවත්වන්න", lecture_retry: "නැවත උත්සාහ කරන්න", lecture_offline: "සම්බන්ධ වෙමින්. කරුණාකර රැඳී සිටින්න.", lecture_error: "මෙම පටිගත කිරීම වාදනය කළ නොහැක. නැවත උත්සාහ කරන්න.",
@@ -314,6 +324,7 @@ export const I18N = {
     parts: ["රෑ බෝවූ වේලාව", "හිරු උදාවට පෙර", "අලුයම", "උදෑසන", "මධ්‍යාහ්නය", "දහවල්", "සැන්දෑව", "රාත්‍රිය", "රෑ බෝවූ වේලාව"], sc: "{d}",
   },
   hi: {
+    a_fly: "उड़ें", sl_fly: "उड़ें|उड़ान", fly_on: "जहाँ छुएँ, वहाँ उड़कर जाएँ। चलने के लिए फिर दबाएँ।", fly_off: "पैदल चलें", fly_land: "पहले नीचे उतरें, फिर कोशिश करें।", fly_no: "केवल स्वर्ग में उड़ सकते हैं।", // 飞（#713）
     portal_in: "{place}: अभी यहाँ {n} लोग",
     map_nalanda: "नालंदा", map_bamboo: "वेणुवन", map_sumeru: "सुमेरु पर्वत", map_trayastrimsa: "त्रायस्त्रिंश स्वर्ग", map_yama: "याम स्वर्ग", map_naga: "नाग महल", go_to: "{place} जाएँ", go_going: "{place} जा रहे हैं…", go_target: "यहाँ से वहाँ नहीं जा सकते", go_wait: "आप अभी-अभी आए हैं। कृपया थोड़ा रुकें", go_worship: "पहले अपना दंडवत पूरा करें", go_busy: "द्वार पर भीड़ है। {s} सेकंड बाद फिर कोशिश करें",
     lecture_title: "प्रवचन-कक्ष", lecture_start: "सुनना शुरू करें", lecture_stop: "सुनना बंद करें", lecture_retry: "फिर कोशिश करें", lecture_offline: "जुड़ रहे हैं। कृपया प्रतीक्षा करें।", lecture_error: "यह रिकॉर्डिंग चल नहीं पा रही। कृपया फिर कोशिश करें।",
