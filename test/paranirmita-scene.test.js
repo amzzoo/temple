@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import './_browser-paths.js';
-import { buildParanirmita, elevation, HALL, LAKES, FAR_FROM, SHORE, FLY_HIGH } from '../shared/paranirmita.js';
+import { buildParanirmita, elevation, HALL, LAKES, FAR_FROM, SHORE, FLY_HIGH, SHRINES, KINDS } from '../shared/paranirmita.js';
 import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 globalThis.fetch = async (u) => ({ ok: true, blob: async () => readFileSync(new URL('../public' + u, import.meta.url)) }); globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
-const { buildScene, land } = await import('../public/scene3d/paranirmita-scene.js'), { createGifts, PLACES, WAIT } = await import('../public/scene3d/paranirmita-gifts.js'), { RINGS, RIM, layout } = await import('../public/scene3d/paranirmita-far.js'), { KIT, SIZE } = await import('../public/scene3d/paranirmita-vista-data.js'), { Builder, nearest } = await import('../public/scene3d/backdrop.js');
+const { armLength } = await import('../public/scene3d/geom.js'), { buildScene, land } = await import('../public/scene3d/paranirmita-scene.js'), { createGifts, PLACES, WAIT } = await import('../public/scene3d/paranirmita-gifts.js'), { RINGS, RIM, layout } = await import('../public/scene3d/paranirmita-far.js'), { KIT, SIZE } = await import('../public/scene3d/paranirmita-vista-data.js'), { Builder, nearest } = await import('../public/scene3d/backdrop.js');
 const w = buildParanirmita(), FREE = /^(sky|ground|glows|petals|flowers|bees|rides.*|gift-.*|backdrop.*)$/;
 const clear = (x, z) => [[.15, .15], [-.15, .15], [.15, -.15], [-.15, -.15]].every(([a, b]) => walkable(x + a, z + b, w));
 function triangles(o, each, top) {
@@ -67,4 +67,13 @@ test('跑得动：站在各处、飞起来，一般 30 万面、手机 19 万面
     for (let i = 0; i < 60; i++) stand(.05, 0, 168 - i * .1); assert.deepEqual(sent(), {});
     const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { all.add(r); r.addEventListener('dispose', () => freed.add(r)); } }); b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
   }
+});
+
+test('站在坡上的宝殿旁边，镜头不钻进殿里，也不钻进坡下的台脚', async () => {
+  const b = await buildScene({ scene: new T.Scene(), renderer: null, lowPower: true }); let tried = 0; const bad = [];
+  for (const o of SHRINES) { if (o.ring > 2) continue; const { w: W, d: D } = KINDS[o.kind], c = Math.cos(o.a), s = Math.sin(o.a), local = (x, z) => [c * (x - o.x) - s * (z - o.z), s * (x - o.x) + c * (z - o.z)], base = elevation(o.x, o.z) - .5;
+    const inside = (x, y, z) => { const [u, v] = local(x, z), h = (y - base) / o.size; return h > -4.6 && h < 12 && (o.kind === 'round' ? Math.hypot(u, v) < W * o.size : Math.abs(u) < W * o.size && Math.abs(v) < D * o.size); };
+    for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2, r = (Math.hypot(W, D) + 4) * o.size, x = o.x + Math.cos(t) * r, z = o.z + Math.sin(t) * r; if (!walkable(x, z, w)) continue; const eye = { x, y: elevation(x, z) + 1.3, z };
+      for (let k = 0; k < 16; k++) for (const pitch of [-.05, .15, .4]) { const yaw = k / 16 * Math.PI * 2, arm = Math.min(8, Math.max(1.2, armLength(eye, yaw, pitch, 8, b.solids, .15))); tried++; if (inside(x + Math.sin(yaw) * Math.cos(pitch) * arm, eye.y + Math.sin(pitch) * arm, z + Math.cos(yaw) * Math.cos(pitch) * arm)) bad.push([o.kind, x, z, yaw, pitch].join()); } } }
+  assert.ok(tried > 5000, String(tried)); assert.deepEqual(bad.slice(0, 4), [], String(bad.length)); b.dispose();
 });
