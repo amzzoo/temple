@@ -95,21 +95,22 @@ export function vault(fin, low, far = false) {
 
 // ---------- 方塔：浮在空中。底下一级一级倒收，挂一颗珠；上面七层，越往上越收，四角小塔；顶上宝瓶、相轮 ----------
 export function tower(fin, low, far = false) {
+  const WALL = 0xebe8e6, NICHE = 0xe9d9d2; // 墙和龛用偏冷的白、淡粉：受了暖光还是白的，金只留檐口、龛边
   const m = new Form(fin), W = TOWER.half, tiers = [[16, 13], [13.6, 10.5], [11.6, 9], [9.7, 8], [7.9, 7], [6.2, 6], [4.7, 5]], sq = (r, y0, y1, hex, s = GEM, k = 1) => m.box(-r, y0, -r, r, y1, r, hex, s, k); let y = TOWER.y;
-  [[W + 1.6, 1.1, GOLD, METAL], [W + .8, 1, PEARL], [W - 1, 1.1, ICE], [W - 1.6, .5, GOLD, METAL], [W - 4, 1.4, BLUSH], [W - 7, 1.5, PEARL], [W - 7.6, .5, GOLD, METAL], [W - 10.4, 1.6, ICE]].reduce((t, [r, h, hex, s = GEM]) => { m.box(-r, t - h, -r, r, t, r, hex, s, .9); return t - h; }, y);
+  [[W + 1.6, 1.1, GOLD, METAL], [W + .8, 1, PEARL], [W - 1, 1.1, ICE], [W - 1.6, .5, WALL], [W - 4, 1.4, BLUSH], [W - 7, 1.5, PEARL], [W - 7.6, .5, WALL], [W - 10.4, 1.6, ICE]].reduce((t, [r, h, hex, s = GEM]) => { m.box(-r, t - h, -r, r, t, r, hex, s, .9); return t - h; }, y);
   if (!far) { const u = { s: GEM, cup: -.15, nv: 3 }; // 从底下看得见（宝地里也照得见）的一面：一朵朝下的莲，两圈往外翻的瓣，角上、边上挂着铃
     m.bloom(16, { ...u, y: y - 8.4, r0: 1.6, r1: 6.6, y0: -.6, y1: .5, w: 1.35, out: -.4, lo: BLUSH, hi: 0xfffaf4 }).bloom(12, { ...u, y: y - 8.9, r0: 1, r1: 4.2, y0: -.5, y1: .2, w: 1.1, out: -.3, lo: 0xe3b9b0, hi: 0xfffaf4 }, .5);
     for (let s = 0; s < 4; s++) { const f = new Form(fin); for (let i = 0; i < 12; i++) f.petal(PI / 2, { x: (i - 5.5) * 2.5, z: W - 1.7, y: y - 3.4, r0: 0, r1: 1.7, y0: -.1, y1: .9, w: 1.3, cup: 0, out: -.3, tip: .2, lo: PEARL, hi: 0xfffaf4, s: GEM, nv: 3 }); for (let i = 0; i < 8; i++) f.petal(PI / 2, { x: (i - 3.5) * 2.3, z: W - 7.8, y: y - 6.6, r0: 0, r1: 1.6, y0: -.1, y1: .8, w: 1.2, cup: 0, out: -.3, tip: .2, lo: ICE, hi: WHITE, s: GEM, nv: 3 }); for (let i = 0; i < 9; i++) f.lathe((i - 4) * 4.3, y - 2.7, W + 1.4, [[.02, 1.7, GOLD], [.1, 1, GOLD], [.34, .8, GOLD], [.5, 0, GOLD]], 5, METAL); m.join(f, { turn: s * PI / 2 }); } }
   m.lathe(0, TOWER.low, 0, [[.001, 0], [.9, .5, GLOW, 1.2], [1.1, 1.3, GLOW, 1.25], [.6, 2.2, GLOW, 1.2], [1.8, 2.6, GOLD]], far ? 6 : 12, GEM);
   tiers.forEach(([r, h], i) => {
     const q = h * .74, k = [5, 5, 3, 3, 3, 1, 1][i], step = 2 * r / k;
-    sq(r + .5, y, y + 1, PEARL); sq(r + .7, y + 1, y + 1.4, GOLD, METAL); sq(r, y + 1.4, y + q, PEARL, GEM, .96);
+    sq(r + .5, y, y + 1, WALL); sq(r + .7, y + 1, y + 1.4, GOLD, METAL); sq(r, y + 1.4, y + q, WALL, GEM, .96);
     sq(r + .5, y + q, y + q + .5, GOLD, METAL); sq(r + 1.2, y + q + .5, y + q + 1, PEARL); sq(r + 1.9, y + q + 1, y + q + 1.5, GOLD, METAL); sq(r + 1.2, y + q + 1.5, y + q + 2.0, i % 2 ? ICE : BLUSH); sq(r + .4, y + q + 2, y + h, PEARL);
     if (!far) for (let s = 0; s < 4; s++) {
       const f = new Form(fin);
-      for (let j = 0; j < k; j++) { const x = (j - (k - 1) / 2) * step, mid = j === (k - 1) / 2, w = Math.min(step * .34, h * .26) * (mid ? 1.12 : 1); f.join(chaitya(fin, w, 1.8, q * .46, q * (mid ? .98 : .9), mid || j % 2 ? GLOW : 0xc6d9e0, { n: low ? 3 : 5, deep: -.05, proud: .55, s: GEM, k: .95, k2: 1.12, bead: !low && i < 4 }), { x }); if (!low && i < 4) f.join(relief(new Form(fin), 0, q * .3, .06, w * 1.1, 5), { x }); }
-      for (let j = 0; j <= k; j++) { const x = (j - k / 2) * step; f.block(x - .42, 1.4, x + .42, q, .42, j % k ? PEARL : GOLD, j % k ? GEM : METAL); if (!low) corbel(f, x, q - 1.2, .1, 1, 1.4, 1.3, 2); }
-      f.join(chaitya(fin, h * .13, 0, h * .06, h * .24, GLOW, { n: 3, deep: -.4, proud: .5, s: GEM, k: 1, k2: 1.1, bead: false }), { y: q + 2, z: .9 });
+      for (let j = 0; j < k; j++) { const x = (j - (k - 1) / 2) * step, mid = j === (k - 1) / 2, w = Math.min(step * .34, h * .26) * (mid ? 1.12 : 1); f.join(chaitya(fin, w, 1.8, q * .46, q * (mid ? .98 : .9), mid || j % 2 ? NICHE : 0xc6d9e0, { n: low ? 3 : 5, deep: -.05, proud: .55, s: GEM, k: .95, k2: 1.12, bead: !low && i < 4 }), { x }); if (!low && i < 4) f.join(relief(new Form(fin), 0, q * .3, .06, w * 1.1, 5), { x }); }
+      for (let j = 0; j <= k; j++) { const x = (j - k / 2) * step; f.block(x - .42, 1.4, x + .42, q, .42, WALL, GEM); if (!low) corbel(f, x, q - 1.2, .1, 1, 1.4, 1.3, 2); }
+      f.join(chaitya(fin, h * .13, 0, h * .06, h * .24, NICHE, { n: 3, deep: -.4, proud: .5, s: GEM, k: 1, k2: 1.1, bead: false }), { y: q + 2, z: .9 });
       m.join(f, { x: sin(s * PI / 2) * r, y, z: cos(s * PI / 2) * r, turn: s * PI / 2 });
     }
     if (i < 5) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = tiers[i + 1][0] + (r + 1.2 - tiers[i + 1][0]) * .5, t = (r - tiers[i + 1][0]) * .52; far ? m.lathe(a * p, y + h, b * p, [[t, 0, PEARL], [t, 1.4, PEARL], [.05, 4.4, GOLD]], 5, GEM) : stupa(m, a * p, y + h - .2, b * p, t, low ? 6 : 8); }

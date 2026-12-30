@@ -80,48 +80,48 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   // ---------- 光、落花 ----------
   root.add(glows([[HALL.x, 82.5, HALL.z, 9], [HALL.x, 5, HALL.z, 6], [TOWER.x, TOWER.low + 1.2, TOWER.z, 7], [TOWER.x, 96, TOWER.z, 6], [CLOUD.x, CLOUD.low + 1.4, CLOUD.z, 6], [CLOUD.x, 82, CLOUD.z, 5]], mat.make), rain(low ? 160 : 420, mat.make, { shower }));
 
-  // ---------- 人的倒影：自己和别人都照得见；自己另外还有几个影，散在旁边的宝地里（经「一天之身無量處現，見種種影」） ----------
-  // 访客是一整批实例（monk-vat.js：姿势存在贴图里，每人一格 aAnim、aFade）：照着抄一份翻到地底下，姿势、淡入淡出都一样。每一种人物一次绘制
-  const shades = new Map(), A = new T.Matrix4(), B = new T.Matrix4(), ROUND = low ? 0 : 6; let me = null;
-  const around = (i, x, z) => { const a = i / 6 * TAU + .5, r = 2.7 + (i % 2) * 2.1; return A.makeTranslation(x + Math.cos(a) * r, 0, z + Math.sin(a) * r).multiply(B.makeRotationY(-a * 2)).multiply(B.makeTranslation(-x, 0, -z)); };
-  const drop = (s) => { s.removeFromParent(); s.dispose(); s.geometry.dispose(); };
+  // ---------- 人的倒影：每位在场的访客正下方一个，不多画。上面没有人的影子会被当成别的访客（CLAUDE.md 诚实原则 1），所以经文「一天之身無量處現」没有照字面做 ----------
+  // 访客是一整批实例（monk-vat.js：姿势存在贴图里，每人一格 aAnim、aFade），名单由 pilgrims.js 照服务器给的画；这里只照着抄一份翻到地底下，姿势、淡入淡出都一样。每一种人物一次绘制
+  const shades = new Map(), WHO = new T.Matrix4(), drop = (s) => { s.removeFromParent(); s.dispose(); s.geometry.dispose(); };
   function shadeOf(o) {
-    let s = shades.get(o.geometry); const need = o.count + ROUND; if (s && s.instanceMatrix.count >= need) return s;
-    if (s) drop(s); const g = new T.BufferGeometry(), cap = Math.max(16, need * 2); g.setIndex(o.geometry.index); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, o.geometry.attributes[k]);
+    let s = shades.get(o.geometry); if (s && s.instanceMatrix.count >= o.count) return s;
+    if (s) drop(s); const g = new T.BufferGeometry(), cap = Math.max(16, o.count * 2); g.setIndex(o.geometry.index); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, o.geometry.attributes[k]);
     for (const k of ['aAnim', 'aFade']) g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(T.DynamicDrawUsage));
     s = Object.assign(new T.InstancedMesh(g, o.material, cap), { frustumCulled: false, renderOrder: 2, name: 'shade' }); s.scale.y = -1; root.add(s); s.updateMatrixWorld(true); shades.set(o.geometry, s); return s;
   }
-  const WHO = new T.Matrix4(), TO = new T.Matrix4();
   const reflect = () => {
     for (const s of shades.values()) s.visible = false;
-    if (me) for (const g of scene.children) if (g !== root && g.visible) for (const o of g.children) {
+    for (const g of scene.children) if (g !== root && g.visible) for (const o of g.children) {
       const { aAnim, aFade } = o.geometry?.attributes ?? {}; if (!o.isInstancedMesh || !o.visible || !o.count || !aAnim || !aFade) continue;
-      const s = shadeOf(o), { aAnim: anim, aFade: fade } = s.geometry.attributes; let n = 0;
-      const put = (i, m, k = 1) => { s.setMatrixAt(n, m); anim.setXYZ(n, aAnim.getX(i), aAnim.getY(i), aAnim.getZ(i)); fade.setXYZ(n, aFade.getX(i) * k, aFade.getY(i), aFade.getZ(i)); n++; };
-      let own = -1, best = 1;
-      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, WHO); put(i, WHO); const d = Math.hypot(WHO.elements[12] - me.x, WHO.elements[14] - me.z); if (d < best) { best = d; own = i; } }
-      if (own >= 0 && me.y < 4) { o.getMatrixAt(own, WHO); for (let i = 0; i < ROUND; i++) put(own, TO.copy(around(i, WHO.elements[12], WHO.elements[14])).multiply(WHO), .62); }
-      s.count = n; s.visible = true; for (const a of [s.instanceMatrix, anim, fade]) a.needsUpdate = true;
+      const s = shadeOf(o), { aAnim: anim, aFade: fade } = s.geometry.attributes;
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, WHO); s.setMatrixAt(i, WHO); anim.setXYZ(i, aAnim.getX(i), aAnim.getY(i), aAnim.getZ(i)); fade.setXYZ(i, aFade.getX(i), aFade.getY(i), aFade.getZ(i)); }
+      s.count = o.count; s.visible = true; for (const a of [s.instanceMatrix, anim, fade]) a.needsUpdate = true;
     }
   };
   scene.onBeforeRender = reflect;
+
+  // ---------- 实心的（世界座标的框）：realm.js 把镜头停在它前面，树干、柱子、宫殿不挡住人。自己长出来的树也算 ----------
+  const solid = (x, z, r, y0, y1) => ({ x0: x - r, x1: x + r, y0, y1, z0: z - r, z1: z + r });
+  const solids = [...TREES.map(([x, z]) => solid(x, z, 1.4, 0, 14)), ...HALL_POSTS.map(([x, z]) => solid(x, z, HALL.post, 0, 18)), ...VAULT_POSTS.map(([x, z]) => solid(x, z, VAULT.post, 0, VAULT.eave)), solid(HALL.x, HALL.z, 5, 0, 1.6),
+    solid(HALL.x, HALL.z, 18, 30, 62), solid(TOWER.x, TOWER.z, 12, TOWER.y, TOWER.y + 50), solid(CLOUD.x, CLOUD.z, CLOUD.r * .66, CLOUD.y, CLOUD.y + 30)], still = solids.length;
+  const block = () => { solids.length = still; for (const t of bloom.lists.tree) if (t.g > .3) solids.push(solid(t.x, t.z, .9, 0, 7)); };
 
   // ---------- 每格 ----------
   let last = null, foot = null, next = 0, high = false, open = 0; const wet = { x: 0, z: 0, k: 0 };
   const press = (x, z, k) => { steps.value[next].set(x, z, clock.value, k); next = (next + 1) % STEPS; };
   const stand = [...TREES.map(([x, z]) => ({ x, z, r: 8 })), ...GROVES.map((g) => ({ x: g.x, z: g.z, r: g.r + 5 }))];
   return {
-    root, bloom,
+    root, bloom, solids,
     update(tms, at) {
       const now = tms / 1000, dt = last === null ? 0 : Math.min(.1, Math.max(0, now - last)); last = now; clock.value = now % 3600;
       for (let i = 0; i < far.length; i++) dim.array[i] = Math.min(1, Math.max(0, .5 + 1.5 * Math.sin(now * .021 + i * 2.4))); dim.needsUpdate = true;
       if (!at) return;
-      me = at; peek.value.set(at.x, at.y, at.z, 1); const up = at.y > 3.2;
+      peek.value.set(at.x, at.y, at.z, 1); const up = at.y > 3.2;
       for (const o of pairs) { o.near.visible = Math.hypot(o.x - at.x, o.z - at.z) < o.r; o.far.visible = !o.near.visible; }
       if (!up && (!foot || Math.hypot(at.x - foot.x, at.z - foot.z) > .85)) { const s = next % 2 ? .13 : -.13, dx = foot ? at.x - foot.x : 1, dz = foot ? at.z - foot.z : 0, l = Math.hypot(dx, dz) || 1; press(at.x - dz / l * s, at.z + dx / l * s, high ? 1.8 : 1); foot = { x: at.x, z: at.z }; } // 每走一步一圈；飞下来那一下大一点
       high = up;
       open += ((Math.hypot(at.x - HALL.x, at.z - HALL.z) < 34 ? 1 : .12) - open) * Math.min(1, dt * .5); lotus.geometry.attributes.grow.array[0] = open; lotus.geometry.attributes.grow.needsUpdate = true;
-      if (bloom.step(dt, at)) show(at);
+      if (bloom.step(dt, at)) { show(at); block(); }
       let near = null, best = 1; for (const t of [...stand, ...bloom.lists.tree.filter((t) => t.g > .7).map((t) => ({ x: t.x, z: t.z, r: 7 }))]) { const d = Math.hypot(t.x - at.x, t.z - at.z) / (t.r + 7); if (d < best && at.y < 12) { best = d; near = t; } } // 走到哪棵树下，哪棵就落花
       if (near && (near.x !== wet.x || near.z !== wet.z) && wet.k > .02) near = null; if (near) { wet.x = near.x; wet.z = near.z; wet.r = near.r; } wet.k += ((near ? 1 : 0) - wet.k) * Math.min(1, dt * .8); shower.value.set(wet.x, wet.z, wet.r || 8, wet.k);
     },
