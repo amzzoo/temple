@@ -82,7 +82,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // 二妙山上的四树林（「於彼山中有四樹林」），膩青影林里的殿舍放青光（「色如青雲」）；别的山头上几座楼阁
   seedAt(77); const wood = [], woodTint = [], homes = [];
   for (const t of woods) { const blue = t.hill === 'west'; if (blue && t.h < 95 && homes.length < 3 && t.r > 3) { homes.push([t.x, t.y - 1, t.z, Math.atan2(STUPA.x - t.x, STUPA.z - t.z), Math.min(1.1, t.r / 6.4)]); continue; } if (!blue && kiosks.length < (lowPower ? 6 : 9) && t.h < 85 && t.r > 3) { kiosks.push([t.x, t.y - .6, t.z, 0, 1.5]); continue; }
-    for (let i = 0; i < (lowPower ? 1 : 2); i++) { const a = rnd() * TAU, d = i * t.r * .8, set = blue ? kinds.blue : kinds.play; wood.push([t.x + Math.cos(a) * d, t.y - 1.4 - i * 1.5, t.z + Math.sin(a) * d, rnd() * TAU, span(.55, .85)]); woodTint.push(set[wood.length % set.length][1]); } }
+    for (let i = 0; i < (lowPower ? +(woods.indexOf(t) % 9 > 0) : 2); i++) { const a = rnd() * TAU, d = i * t.r * .8, set = blue ? kinds.blue : kinds.play; wood.push([t.x + Math.cos(a) * d, t.y - 1.4 - i * 1.5, t.z + Math.sin(a) * d, rnd() * TAU, span(.55, .85)]); woodTint.push(set[wood.length % set.length][1]); } }
   { const w = gemTree('tier', 0); w.wood.dispose(); many('wood', w.crown, mat.leaf, wood, woodTint); } many('shrines', shrine(), mat.gem, homes); many('kiosks', kiosk(), mat.gem, kiosks); await fin.rest();
 
   // 主线上每二三十米一处：宝门、宝幢、莲花座上的宝珠；云路两边的七宝栏楯
