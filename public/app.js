@@ -2,7 +2,7 @@ import { createHold } from './hold.js';
 import { createEdge, pastEdge } from './edge.js';
 import { STOPS } from './shared/land.js';
 import { elevation as sumeruHeight, STAGES as SUMERU_STAGES } from './shared/sumeru.js';
-import { createPlaceTitle } from './scene3d/place-title.js';
+import { NAMES, createPlaceTitle } from './scene3d/place-title.js';
 import { elevation as trayaHeight } from './shared/trayastrimsa.js';
 import { elevation as yamaHeight } from './shared/yama.js';
 import { elevation as nagaHeight } from './shared/naga.js';
@@ -116,6 +116,7 @@ const Med = { on: false, id: null, end: 0, mins: 0, timer: 0, lock: null, bows: 
 const sceneOpts = {
   S, hour: hourNow, birdsNear: (near, dn, bells = 0) => { Sound.near = near; Sound.bells = bells; Sound.sitting = !!Med.on; if (dn) { Sound.day = dn.day; Sound.night = dn.night; } }, // #382：画面告诉声音鸟多近、白天还是夜里
   weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
+  exitName: (to) => (Med.on ? '' : (to === 'mountain' && NAMES[LANG]) || mapName(to)), // 走近出口浮出要去的地名（#734）；静坐中不显示
   circling: () => walker.tag() === 'circuit', // 正在绕塔：镜头跟着绕（#360）
   onLoad(load){detailLoad=load;renderLoading();},
   onLoadError(){toast(trailText('load_error'));}, // 山水的构件一直下载不到（#693）；画面自己还会再试

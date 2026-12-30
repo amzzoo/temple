@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
+import { createExitGlow } from './exit-glow.js';
 import { createFlights, flySpotOf, HIGH } from './flight.js';
 import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
@@ -82,7 +83,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const waiting = scene.background = dawn();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
-  let built = null;
+  let built = null, exits = null; // exits：可以去下一处的地方的光（#734）
 
   function release(root) {
     const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose?.(); } };
@@ -97,7 +98,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     for (const v of [root.background, root.environment]) if (v?.isTexture) free(v);
   }
   function dispose() {
-    life.abort(); built?.dispose?.(); people.dispose(); release(scene); waiting.dispose();
+    life.abort(); built?.dispose?.(); exits?.dispose(); people.dispose(); release(scene); waiting.dispose();
     Object.assign(renderer.shadowMap, { autoUpdate: kept.auto, enabled: kept.on, type: kept.type });
     renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure;
     renderer.renderLists.dispose();
@@ -116,6 +117,7 @@ export function createRealm(cv, opts, { elevation, load }) {
       b = plainScene(scene, elevation);
     }
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
+    exits = createExitGlow(scene, { ...opts, hour: null, heightAt: stand }); // 天上不照人间的时辰
     built = b; crowd.visible = marker.visible = true;
   }
 
@@ -217,7 +219,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     if (built?.npcs) built.npcs.visible = live() && opts.showNPC?.() !== false; // 看不到大家时，寺里、天上的人物也不画
     marker.material.opacity = .83 * Math.max(0, 1 - (tms - markerT) / 900);
     placeCamera();
-    built?.update?.(tms, focus);
+    built?.update?.(tms, focus); exits?.update(tms, camera, H);
     air.keep(S.people);
     if (crowd.visible) people.update(tms, faceYaw, camera, H); // 地方载好才画：光照场景里的灯
   }
