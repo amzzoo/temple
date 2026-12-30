@@ -1,4 +1,4 @@
-// 验 ?go=：从山门自己走到天上，到了拍一张（#698）
+// 验 ?go=：直接落在那一处（#745），载好了拍一张
 //   node scripts/shot.mjs <repo> "enter&debug&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/go.mjs trayastrimsa
 export default async function ({ app, ev, until, shot, sleep, args: [map = 'trayastrimsa'] }) {
   const t0 = Date.now(); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 100);
