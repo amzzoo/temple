@@ -530,14 +530,15 @@ function planting(low) {
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   const kit = new Map();
   await Promise.all(PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
-  const fine = createFinish({ renderer, lowPower }), rough = createFinish({ lowPower: true }); fin = fine;
+  const fine = createFinish({ renderer, lowPower, signal }), rough = createFinish({ lowPower: true }); fin = fine;
   const thin = (make, cell) => { fin = rough; const g = coarse(make(), cell); fin = fine; return fine.polish(g, { shade: 0 }); }; // 远处的粗版本：从没有倒角的来并点
-  for (const [k, g] of kit) kit.set(k, fine.polish(g, { refine: 0 }));
+  for (const [k, g] of kit) { kit.set(k, fine.polish(g, { refine: 0 })); await fine.rest(); }
   signal?.throwIfAborted();
   const peek = { value: new T.Vector4() }, clock = { value: 0 }, swaps = createSwaps(), stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
   const { trees, flowers } = planting(lowPower), tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan: planTexture(lowPower ? 256 : 512, trees) }, near = contactMap({ x0: -RIM, x1: RIM, z0: -RIM, z1: RIM }, standing(trees), lowPower ? 384 : 768); tex.near = near.map;
   const mat = materials(tex, peek, clock, near.area), root = new T.Group(); root.name = 'trayastrimsa'; scene.add(root);
 
+  await fin.rest();
   // 天光：四面八方来的柔光，从下往上也有一点暖（日月在下面），没有太阳的影子
   const sky = heavens(tex, clock), soft = new T.DirectionalLight(0xfff3dc, 2.1); soft.position.set(-.35, 1, .55);
   root.add(sky.dome, sky.sea, new T.HemisphereLight(0xf3f8ff, 0xf0cfa0, 1.05), soft);
@@ -572,19 +573,24 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   rails.push([e, 0, (LANE0 + 16) / 2, side, (LANE0 - 16) / 4.3, 1, 1]); // 接到宝阶的望柱
   swap('rim-rail', fence(), fence(true), mat.stone, rails, 34);
 
+  await fin.rest();
   // 善见城
   const c = CITY.half, turn = [0, 1, 2, 3].map((k) => k * side), towers = [];
   swap('city-wall', cityside(), thin(cityside, .4), mat.stone, turn.map((a) => [Math.sin(a) * c, 0, Math.cos(a) * c, a]), 62);
   for (const s of [-1, 1]) for (const f of [-1, 1]) towers.push([s * (c - .4), f * (c - .4), 1.12], [s * c, f * 22.4, .8], [f * 22.4, s * c, .8]);
   many('wall-corbel', corbel(), mat.stone, towers.map(([x, z, k]) => [x, 0, z])); const kiosk = kit.get('mandapa'), kioskFar = thin(() => kiosk, .34); swap('wall-tower', share(kiosk), kioskFar, mat.stone, towers.map(([x, z, k]) => [x, 7.25, z, 0, k]), 34);
 
+  await fin.rest();
   // 善法堂：中柱、帝释座，左右各十六座（四门之间的走道空着）
   swap('hall', dharmaHall(), thin(dharmaHall, .7), mat.stone, [[HALL.x, 0, HALL.z]], 58); add('hall-pillar', kit.get('gemPillar'), mat.stone, HALL.x, .05, HALL.z - .36, .95, .74); add('throne', throne(), mat.stone, HALL.x, .06, HALL.z);
+  await fin.rest();
   const seats = seatSpots();
   swap('seats', cushion(), thin(cushion, .3), mat.stone, seats, 30);
+  await fin.rest();
   // 帝释宫
   add('palace', palaceBody(), mat.stone, PALACE.x, 0, PALACE.z); swap('palace-roof', kit.get('pavilion'), thin(() => kit.get('pavilion'), .16), mat.stone, [[PALACE.x, 1, PALACE.z - .3, 0, 1.95, 1.5, 2.15]], 46); add('palace-crest', kit.get('royalCrest'), mat.stone, PALACE.x, 13.2, PALACE.z - .3, 1.25);
 
+  await fin.rest();
   // 罗网：堂的四面、城的四门；只在头顶以上
   const web = { position: [], normal: [], uv: [], index: [] };
   const sheet = (len, h, x, y, z, ry) => {
@@ -595,22 +601,27 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const a of turn) { const S = Math.sin(a), K = Math.cos(a); for (const s of [-1, 1]) { const u = s * 6.9; sheet(7.2, 1.3, S * HALL.half + K * u, 4.95, K * HALL.half - S * u, a); } sheet(8, .9, S * c, 4.75, K * c, a); }
   const nets = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) nets.setAttribute(k, new T.BufferAttribute(new Float32Array(web[k]), k === 'uv' ? 2 : 3)); nets.setIndex(web.index); add('nets', nets, mat.net);
 
+  await fin.rest();
   // 四园：石垛和悬着的宝盖
   const shades = []; for (const [k, g] of Object.entries(GARDENS)) { const at = [-1, 1].map((s) => (g.x ? [g.x, 0, s * STONE_OFF] : [s * STONE_OFF, 0, g.z])); many('stones-' + k, stoneStack(k), mat.stone, at); for (const p of at) shades.push([p[0], 4.3, p[2], 0, 1.1]); }
   const shade = many('parasols', parasol(), mat.stone, shades); swaps.near(shade, 60); swaps.far(many('parasols-far', thin(parasol, .3), mat.stone, shades), 60);
+  await fin.rest();
   // 难陀池：五色的花
   const flat = (name, h, y, p) => add(name, new T.PlaneGeometry(h * 2, h * 2).rotateX(-side), mat.water, p.x, y, p.z);
   add('pool', nandaPool(), mat.stone, POOL.x, 0, POOL.z); flat('pool-water', POOL.half - 1.3, -.75, POOL); flat('naga-water', NAGA.half - 1, -.55, NAGA);
   seed = 41; const pads = [], hues = [0x6fa8ee, 0xf5cf57, 0xe75a5a, 0xffffff, 0xf0a3c8]; // 青黄赤白、红缥杂色
   for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 1.1 + Math.sqrt(i / 46) * 5.6, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.min(Math.abs(x), Math.abs(z)) < 1.4 && Math.max(Math.abs(x), Math.abs(z)) > 4.6) continue; pads.push([POOL.x + x, -.75, POOL.z + z, a, span(.75, 1.5)]); }
   swap('lotus', kit.get('lily'), thin(() => kit.get('lily'), .32), mat.stone, pads, 36, pads.map((_, i) => hues[i % 5]));
+  await fin.rest();
   // 伊罗钵龙宫：水中的宫，四角有亭
   add('naga', nagaCourt(), mat.stone, NAGA.x, 0, NAGA.z); add('naga-palace', kit.get('residence2'), mat.stone, NAGA.x, .5, NAGA.z, 1.6, 1.75, 1.7);
   swap('naga-kiosk', share(kiosk), share(kioskFar), mat.stone, [-1, 1].flatMap((s) => [-1, 1].map((f) => [NAGA.x + s * 5.9, -.7, NAGA.z + f * 5.9, 0, .52, .72, .52])), 26);
 
+  await fin.rest();
   // 树、昼度树、花
   const at = trees.map((t) => [t.x, 0, t.z, t.r, t.s]), day = dayTree();
   many('tree-trunk', treeTrunk(), mat.stone, at, trees.map((t) => t.pair[0])); swap('tree-crown', treeCrown(), treeCrown(9, 1.55), mat.leaf, at, 40, trees.map((t) => t.pair[1]));
+  await fin.rest();
   add('day-tree', day.wood, mat.stone, TREE.x, 0, TREE.z); const leafy = cloudTuft(), plain = cloudTuft(30, 1.5); seed = 51;
   swap('day-tree-crown', leafy, plain, mat.leaf, day.clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]), 40, day.clouds.map(() => [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0][Math.floor(rnd() * 5)]));
   swap('flowers', blossom(), null, mat.flower, flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), 58, flowers.map((f) => f[3]));
@@ -619,6 +630,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // 访客的影子贴在哪里（ground-shadow.js）：宝阶的踏步；堂里的金地比外面高 6 厘米，外圈的青边 3 厘米
   const floor = (r, y) => ({ x0: HALL.x - HALL.half - r, x1: HALL.x + HALL.half + r, z0: HALL.z - HALL.half - r, z1: HALL.z + HALL.half + r, y });
   scene.userData.ground = { elevation, flights: [{ axis: 'x', from: STAIRS.x0, to: STAIRS.x1, y0: 0, y1: -STAIRS.drop, n: LAYOUT.STEPS }], pads: [floor(1.7, .06), floor(2.2, .03)] };
+  await fin.rest();
   // 远处云上的诸天宫（经：其餘忉利天宮殿、諸小天宮；放在哪里是设计）
   const far = [[-20, -168, 3.6], [52, -158, 2.6], [-104, -146, 3], [-162, -40, 3.4], [-140, 104, 3.2], [-40, 162, 2.6], [150, -96, 3.4], [140, 116, 2.9]];
   ['residence1', 'residence5'].forEach((name, j) => many('far-' + name, thin(() => kit.get(name), .16), mat.stone, far.filter((_, i) => i % 2 === j).map(([x, z, s]) => [x, CLOUD_Y - .8, z, Math.atan2(-x, -z), s])));
@@ -633,6 +645,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   many('north-road', cumulus(2), new T.MeshLambertMaterial({ color: 0xc4cad6, emissive: 0x5d6b8c, emissiveIntensity: .3 }), road, roadTint);
   root.add(billows(puffs, tex));
 
+  await fin.rest();
   // 空中的宝珠和微光：头顶以上，慢慢浮动
   const dots = [], tints = [], bead = (x, y, z, hex) => { dots.push(x, y, z); tints.push(...rgb(hex)); }; seed = 88;
   for (const s of [-1, 1]) for (const v of [16, 24, 32]) { bead(s * 4.6, 4.2, v, 0xffe2a0); bead(v, 4.2, s * 4.6, 0xffe2a0); bead(-v, 4.2, s * 4.6, 0xffe2a0); }
