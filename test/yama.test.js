@@ -1,7 +1,7 @@
 // 夜摩天的地图：三处各成一片，云路相连，从最低的云走到最高的塔，走得到、也走得回来
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildYama, elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, POSTS, NORTH, FLY_BOUNDS, DEVA } from '../shared/yama.js';
+import { buildYama, elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, POSTS, GATES, GATE, MASTS, STANDS, PATH, pathX, NORTH, FLY_BOUNDS, DEVA } from '../shared/yama.js';
 import { walkable, clearPath, findPath, edgeAt, flyPath } from '../shared/room.js';
 
 const w = buildYama();
@@ -29,9 +29,21 @@ test('池边、林里、绕山一圈、塔里都走得到，也走得回来；�
 });
 
 test('水池、山峰、角峰、树干、塔壁、七宝柱、云边以外不能走；塔只有南边一个门', () => {
-  for (const [x, z] of [...PONDS, PEAK, HORN, { x: POOL.x + 38, z: POOL.z }, { x: 60, z: 20 }, { x: 0, z: 184 }].map((p) => [p.x, p.z]).concat(...Object.values(GROVES), POSTS)) assert.ok(!walkable(x, z, w), `${x},${z}`);
+  for (const [x, z] of [...PONDS, PEAK, HORN, { x: POOL.x + 38, z: POOL.z }, { x: 60, z: 20 }, { x: 0, z: 184 }].map((p) => [p.x, p.z]).concat(...Object.values(GROVES), POSTS, MASTS, STANDS, GATES.map(([x, z]) => [x + GATE.half, z]))) assert.ok(!walkable(x, z, w), `${x},${z}`);
   assert.ok(clearPath({ x: STUPA.x, z: -146 }, { x: STUPA.x, z: STUPA.z }, w));
   for (const [x, z] of [[STUPA.x + 9, STUPA.z], [STUPA.x - 9, STUPA.z], [STUPA.x, STUPA.z - 9]]) assert.ok(!clearPath({ x, z }, { x: STUPA.x, z: STUPA.z }, w));
+});
+
+test('主线从落脚处通到最北边，路中间没有东西；每 20–30 米一处可看的', () => {
+  for (let z = 180; z > -211; z -= .5) if (Math.hypot(pathX(z) - STUPA.x, z - STUPA.z) > 11) for (const s of [-PATH.half, 0, PATH.half]) assert.ok(walkable(pathX(z) + s, z, w), `${pathX(z) + s},${z}`);
+  for (let x = PATH.cross.x0; x < PATH.cross.x1; x += .5) assert.ok(walkable(x, PATH.cross.z, w), `${x}`);
+  const see = [167, 146, ...[...GATES, ...MASTS, ...STANDS].map((p) => p[1]), PATH.cross.z, HORN.z, STUPA.z, NORTH.z].sort((a, b) => b - a); see.forEach((z, i) => assert.ok(!i || see[i - 1] - z <= 30, `${z}`));
+});
+
+test('树的大小差三倍以上', () => { const r = Object.values(GROVES).flat().map((t) => t[2]); assert.ok(Math.max(...r) / Math.min(...r) > 2.5); });
+
+test('最北边上兜率天：从落脚处走得到；回来落的地方不在带子里', () => {
+  assert.ok(findPath(w.spawn, w.objects.toTushita, w)); assert.equal(edgeAt(w.objects.toTushita, w), 'toTushita'); assert.equal(edgeAt(w.arrive.tushita, w), null); assert.ok(walkable(w.arrive.tushita.x, w.arrive.tushita.z, w));
 });
 
 test('角峰立在爱见池里、在山峰外面；和山峰一样高（经：都是五百由旬）', () => {
@@ -53,5 +65,5 @@ test('大小照 scale.md：山峰、角峰、塔、树和天人的比例；塔�
 test('飞的范围（#718）：能走的地方都在里面；从落脚处飞得到每一片云、最北边', () => {
   assert.deepEqual(w.flyBounds, FLY_BOUNDS.map((p) => [...p])); const inside = (x, z) => { let c = false; const p = w.flyBounds; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   for (const [x, z] of w.walk) assert.ok(inside(x, z), `${x},${z}`);
-  for (const [x, z] of [[14, 8], [-88, -12], [24, -140], [NORTH.land.x, NORTH.land.z], [60, 134]]) assert.ok(flyPath(w.spawn, { x, z }, w), `${x},${z}`);
+  for (const [x, z] of [[14, 8], [-88, -14], [24, -140], [NORTH.land.x, NORTH.land.z], [60, 134]]) assert.ok(flyPath(w.spawn, { x, z }, w), `${x},${z}`);
 });

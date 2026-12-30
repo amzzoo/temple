@@ -85,16 +85,55 @@ function sky(w) {
   }
   return g.sky;
 }
-// 从 a 直线飞到 b 行不行：b 能落脚、在范围里，途中也不飞出范围（中间的障碍不管）。
-// a 自己在范围外（走路走得到、飞不到的地方）：只看 b，不会困在那里
+// 飞多高（#713、#716）：地图写 flyHigh（米），没写是 FLY_HIGH。高度不进协议，服务器和画面都照这里算，所以查得出会不会穿墙
+export const FLY_HIGH = 18;   // 从一般的殿顶上面过去；飞得近的到不了这么高
+const FLY_DOWN = 32, FLY_RISE = 1.5; // 18 米高的图：离落脚处几米开始往下降；往上、往下追得多快（每秒）。飞得更高的图照比例早一点降、起飞不更急
+export const flyHigh = (w = WORLD) => w.flyHigh || FLY_HIGH;
+export const flyDown = (w = WORLD) => FLY_DOWN * flyHigh(w) / FLY_HIGH;
+// 离落脚处还有 left 米时该在多高
+export function flyHeight(left, high = FLY_HIGH) { const u = Math.min(1, Math.max(0, left) * FLY_HIGH / (FLY_DOWN * high)); return high * u * u * (3 - 2 * u); }
+// 从 h 往 flyHeight 追 dt 秒以后在多高：起飞、半路改目的地都不会跳
+export function flyStep(h, left, dt, high = FLY_HIGH) { const goal = flyHeight(left, high); return h + (goal - h) * (1 - Math.exp(-dt * FLY_RISE * (FLY_HIGH / high) * (goal < h ? 2.4 : 1))); }
+// 此刻的位置和离地的高度 h（p.fh：这一段起飞时的高度）。没有高物（flySolid）的图用不到高度，不算
+export function flownAt(p, t, w = WORLD) {
+  const c = posAt(p, t);
+  if (!w.flySolid || !airborne(p, t)) return c;
+  const len = Math.hypot(p.dx - p.x, p.dz - p.z), gone = Math.min(len, FLY_SPEED * Math.max(0, t - p.mt) / 1000), n = Math.ceil(gone / .5), high = flyHigh(w); let h = p.fh || 0;
+  for (let k = 1; k <= n; k++) h = flyStep(h, len - gone * k / n, gone / n / FLY_SPEED, high);
+  c.h = h; return c;
+}
+// 高物（#716）：地图写 flySolid: [{ x, z, r, r0?, low?, high, gap? }]，离地 low 到 high 米之间飞不过去；r0 是环的里面；gap: { a, hw, low } 是环上朝 a 的门道，门楼底下可以过。
+// 没写的图照旧：中间的障碍一律从上面过去，不查
+const BODY = .8; // 人离墙至少几米
+function inSolid(o, x, z, h) {
+  const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);
+  if (d > o.r + BODY || d < (o.r0 ?? 0) - BODY || h > o.high) return false;
+  const g = o.gap; if (g && dx * Math.cos(g.a) + dz * Math.sin(g.a) > 0 && Math.abs(dz * Math.cos(g.a) - dx * Math.sin(g.a)) < g.hw) return h > g.low - 1.8;
+  return h > (o.low ?? 0) - 1.8;
+}
+function clearSky(a, b, w) {
+  if (!w.flySolid) return true;
+  const ex = b.x - a.x, ez = b.z - a.z, len = Math.hypot(ex, ez); if (!len) return true;
+  const near = w.flySolid.filter((o) => { const k = Math.max(0, Math.min(1, ((o.x - a.x) * ex + (o.z - a.z) * ez) / (len * len))); return Math.hypot(a.x + ex * k - o.x, a.z + ez * k - o.z) < o.r + BODY; });
+  if (!near.length) return true;
+  const n = Math.ceil(len / .5), high = flyHigh(w); let h = a.h || 0;
+  for (let k = 1; k <= n; k++) {
+    h = flyStep(h, len * (1 - k / n), len / n / FLY_SPEED, high);
+    const x = a.x + ex * k / n, z = a.z + ez * k / n;
+    for (let i = 0; i < near.length; i++) if (inSolid(near[i], x, z, h)) return false;
+  }
+  return true;
+}
+// 从 a 直线飞到 b 行不行：b 能落脚、在范围里，途中不飞出范围；写了 flySolid 的图，途中的高物要从上面（或门楼底下）过得去，别的障碍不管。
+// a.h 是此刻的高度（flownAt），没有就是从地上起飞。a 自己在范围外（走路走得到、飞不到的地方）：只看 b，不会困在那里
 export function flyPath(a, b, w = WORLD) {
   const { poly, edges } = sky(w);
   if (!walkable(b.x, b.z, w) || !inPoly(b.x, b.z, poly)) return false;
-  if (!w.flyBounds || !inPoly(a.x, a.z, poly)) return true; // 外框是凸的：两头在里面，中间就在里面
+  if (!w.flyBounds || !inPoly(a.x, a.z, poly)) return clearSky(a, b, w); // 外框是凸的：两头在里面，中间就在里面
   if (crosses(edges, a, b)) return false;
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
   for (let k = 1; k < n; k++) if (!inPoly(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n, poly)) return false;
-  return true;
+  return clearSky(a, b, w);
 }
 // 飞去 b 真正会落在哪里：b 在范围外，就拉回范围里离它最近、直线飞得到的落脚处；范围里面的照原样（能不能落由 flyPath 判断）。找不到是 null
 export function flyLand(a, b, w = WORLD) {
@@ -552,11 +591,11 @@ export class Room {
   // 礼拜中（三拜 18 秒，#246）：没带 interrupt 的移动照旧拒绝（no:worship，例如走到一半的路线还在送），礼拜继续；
   // 带了 interrupt（访客按方向键、点地面、Esc = 走到原地）就照一般的移动检查，通过了才结束礼拜（发 ev:move，看得到起拜的人都收到）；
   // 被拒绝（blocked、rate）就什么都不改，礼拜照样继续。
-  // fly（#713）：飞过去。这张图要能飞、落脚的地方要能站，中间的障碍从上面过去，不检查，但不能飞出活动范围（flyBounds）；还在空中时可以改目的地，但不能改成走（no:fly）。
+  // fly（#713）：飞过去。这张图要能飞、落脚的地方要能站，中间的障碍从上面过去，不检查，但不能飞出活动范围（flyBounds）、不能穿过太高的墙和塔（flySolid）；还在空中时可以改目的地，但不能改成走（no:fly）。
   move(id, x, z, interrupt = false, visit = undefined, fly = false) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
-    const t = this.now(), cur = posAt(p, t);
+    const t = this.now(), cur = flownAt(p, t, this.mapOf(p).world);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a: 'move', reason, x: r2(cur.x), z: r2(cur.z), ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     if (interrupt !== true && this.worshipLeft(p, t) > 0) return no('worship');
     p.moves = p.moves.filter((m) => t - m < 1000);
@@ -579,7 +618,7 @@ export class Room {
       if (!clearPath(cur, to, w)) return no('blocked');
     }
     p.moves.push(t);
-    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t; p.fly = fly;
+    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t; p.fly = fly; p.fh = cur.h || 0;
     p.act = null; // 一走动，进行中的动作就结束了
     const events = [];
     if (p.sitting) { p.sitting = false; this.unsit(p); events.push(this.stateEv(p)); }

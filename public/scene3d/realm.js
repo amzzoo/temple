@@ -4,10 +4,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
-import { createFlights, flySpotOf, HIGH } from './flight.js';
-import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
+import { createFlights, flySpotOf } from './flight.js';
+import { createExitGlow } from './exit-glow.js';
+import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
-import { posAt, walkable } from '../shared/room.js';
+import { posAt, walkable, flyHigh } from '../shared/room.js';
 
 const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35 };
 
@@ -24,13 +25,7 @@ export function groundPick(o, d, elevation, far = 180) {
   return null;
 }
 
-// 刚从尽头的入口进来：背对那个入口，看向里面。附近没有入口（例如重新整理）就照旧看向北
-export function arrivalYaw(at, w) {
-  const far = (o) => (o.hd > o.hw ? (Math.abs(o.z - at.z) <= o.hd ? Math.abs(o.x - at.x) : 99) : Math.abs(o.x - at.x) <= o.hw ? Math.abs(o.z - at.z) : 99);
-  const near = Object.values(w.objects).filter((o) => o.edge && far(o) < 12).sort((a, b) => far(a) - far(b))[0];
-  if (near && near.hd > near.hw) return near.x > at.x ? Math.PI / 2 : -Math.PI / 2; // 入口开在东西两边
-  return near && near.z < at.z ? Math.PI : 0;
-}
+export { arrivalYaw };
 
 // 地方还没载好时的背景：从淡青到天边的米白，和天上各处的天空接近；不用灯光，不会是黑的
 function dawn() {
@@ -76,7 +71,7 @@ function plainScene(scene, elevation) {
 
 export function createRealm(cv, opts, { elevation, load }) {
   const { S, fps, lowPower, walkTo, renderer } = opts;
-  const air = createFlights(); // 飞（#713）：每个人离地多高，只是画面
+  const high = flyHigh(WORLD), air = createFlights(high); // 飞（#713）：每个人离地多高，只是画面
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
   const life = new AbortController();
@@ -88,7 +83,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const waiting = scene.background = dawn();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
-  let built = null;
+  let built = null, exits = null; // exits：可以去下一处的地方的光（#734）
 
   function release(root) {
     const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose?.(); } };
@@ -103,7 +98,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     for (const v of [root.background, root.environment]) if (v?.isTexture) free(v);
   }
   function dispose() {
-    life.abort(); built?.dispose?.(); people.dispose(); release(scene); waiting.dispose();
+    life.abort(); built?.dispose?.(); exits?.dispose(); people.dispose(); release(scene); waiting.dispose();
     Object.assign(renderer.shadowMap, { autoUpdate: kept.auto, enabled: kept.on, type: kept.type });
     renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure;
     renderer.renderLists.dispose();
@@ -122,6 +117,8 @@ export function createRealm(cv, opts, { elevation, load }) {
       b = plainScene(scene, elevation);
     }
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
+    if (b.far) { camera.far = b.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
+    exits = createExitGlow(scene, { ...opts, hour: null, heightAt: stand }); // 天上不照人间的时辰
     built = b; crowd.visible = marker.visible = true;
   }
 
@@ -142,7 +139,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const focus = new THREE.Vector3(WORLD.spawn.x, lift() + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
   function placeCamera() {
     const c = orbit(focus, cam.yaw, Math.min(CAM.pitchMax, cam.pitch + .16 * soar), cam.dist * (1 + .55 * soar) + 2 * soar);
-    camera.position.set(c.x, Math.max(c.y, elevation(c.x, c.z) + eyeFloor(cam.dist)), c.z);
+    camera.position.set(c.x, Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(cam.dist)), c.z);
     camera.lookAt(focus);
     camera.updateMatrixWorld();
   }
@@ -210,7 +207,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   function update(tms) {
     const p = S.people.get(S.me);
     if (p) {
-      const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / HIGH);
+      const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / high);
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
       if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, elevation(c.x, c.z) + lift() + up, c.z); }
       if (moving) faceYaw = facing(ex, ez);
@@ -223,7 +220,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     if (built?.npcs) built.npcs.visible = live() && opts.showNPC?.() !== false; // 看不到大家时，寺里、天上的人物也不画
     marker.material.opacity = .83 * Math.max(0, 1 - (tms - markerT) / 900);
     placeCamera();
-    built?.update?.(tms, focus);
+    built?.update?.(tms, focus); exits?.update(tms, camera, H);
     air.keep(S.people);
     if (crowd.visible) people.update(tms, faceYaw, camera, H); // 地方载好才画：光照场景里的灯
   }

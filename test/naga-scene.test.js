@@ -11,9 +11,9 @@ import { walkable } from '../shared/room.js';
 const T = await import('../public/vendor/three.module.min.js');
 const loaded = new Set();
 globalThis.fetch = async (url) => { const b = readFileSync(new URL('../public' + url, import.meta.url)); loaded.add(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
-const { buildScene } = await import('../public/scene3d/naga-scene.js');
+const { buildScene } = await import('../public/scene3d/naga-scene.js'), { createExitGlow } = await import('../public/scene3d/exit-glow.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildNaga();
-const WATER = ['sky', 'sea-surface', 'rays', 'fish', 'petals']; // 水、鱼、落花不是实物
+const WATER = ['sky', 'sea-surface', 'rays', 'fish', 'petals', 'waterline']; // 水、鱼、落花不是实物
 const solid = []; built.root.traverse((o) => { if (o.isMesh && !WATER.includes(o.name)) solid.push(o); });
 
 function triangles(o, each) { // 每个三角形的世界坐标
@@ -58,11 +58,27 @@ test('大殿、海城全在海面以下；宝阶从海面上走进水里；海�
   assert.ok(box('hall').max.y < SEA - 1); assert.ok(box('tower').max.y < SEA - 5); const s = box('stairs'); assert.ok(s.max.y > SEA && s.min.y < HALL.rise + elevation(0, STAIRS.z1));
 });
 
-test('跑得动：全部都算进去（连镜头外的），绘制次数、三角面、下载都在上限以内；离开时放干净', async () => {
+test('泡泡从水底冒到水面，不穿过大殿和楼；海草不长在能走的地方', () => {
+  const g = built.root.getObjectByName('bubbles').geometry, p = g.attributes.position, high = g.attributes.high; assert.ok(p.count > 400);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), top = p.getY(i) + high.getX(i); assert.ok(high.getX(i) > 1 && Math.abs(top - (SEA - .12)) < 1e-3, `${x},${z}`); assert.ok(Math.abs(x) > HALL.hw + 2 || Math.abs(z - HALL.z) > HALL.hd, `殿里冒泡 ${x},${z}`); }
+  for (const n of ['fish', 'petals', 'rays']) assert.ok(built.root.getObjectByName(n), n);
+  const lawn = built.root.getObjectByName('sea-grass'), m = new T.Matrix4(); assert.ok(lawn.count > 100);
+  for (let i = 0; i < lawn.count; i++) { lawn.getMatrixAt(i, m); assert.ok(!walkable(m.elements[12], m.elements[14], w)); }
+});
+
+test('减少动态：水、泡泡、草都放慢；过水面没有水花', async () => {
+  const run = async (reduce) => { globalThis.matchMedia = () => ({ matches: reduce }); const b = await buildScene({ scene: new T.Scene(), renderer: null, lowPower: true }), sea = b.root.getObjectByName('sea-surface'), cam = new T.PerspectiveCamera();
+    const at = (y, t) => { b.update(t, new T.Vector3(0, y, 40)); cam.position.y = y; cam.updateMatrixWorld(); sea.onBeforeRender(null, null, cam); }; at(SEA + 2, 0); for (let t = 100; t <= 1000; t += 100) at(SEA + 2, t); const line = b.root.getObjectByName('waterline'), off = line.visible; at(SEA - 1, 1016); const u = sea.material.uniforms, r = { clock: u.clock.value, wash: u.wash.value.x, off, on: line.visible }; b.dispose(); return r; };
+  const usual = await run(false), calm = await run(true); delete globalThis.matchMedia;
+  assert.ok(Math.abs(usual.clock - 1.016) < 1e-6); assert.ok(calm.clock < .2); assert.equal(usual.wash, 1); assert.equal(calm.wash, 0); assert.deepEqual([usual.off, usual.on, calm.on], [false, true, false]);
+});
+
+test('跑得动：全部都算进去（连镜头外的、出口的光），绘制次数、三角面、下载都在上限以内；离开时放干净', async () => {
   let raw = 0, zip = 0; for (const f of loaded) { const u = new URL('../public' + f, import.meta.url); raw += statSync(u).size; zip += gzipSync(readFileSync(u)).length; } assert.ok(zip < 1e6);
   for (const [lowPower, most] of [[false, 320000], [true, 200000]]) {
     const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower }); let draws = 0, tris = 0;
     b.root.traverse((o) => { if (!o.isMesh && !o.isPoints) return; draws++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); });
+    const glow = createExitGlow(new T.Scene(), { S: { map: 'naga', people: new Map() }, heightAt: elevation, lowPower, still: null, doc: {}, world: w }), [pool, motes] = glow.root.children; draws += 2; tris += pool.geometry.index.count / 3 + motes.geometry.instanceCount * 2; glow.dispose(); // realm.js 另外加上去的
     console.log(`${lowPower ? '手机' : '一般'}：${draws} 次、${tris} 面；模型 ${loaded.size} 个 ${(raw / 1024).toFixed(0)} KB，压缩后 ${(zip / 1024).toFixed(0)} KB`);
     assert.ok(draws <= 60); assert.ok(tris <= most, String(tris));
     for (const [x, z] of [[0, 56], [0, 17], [0, -30], [0, -46]]) b.update(1000, new T.Vector3(x, 2 + elevation(x, z), z));

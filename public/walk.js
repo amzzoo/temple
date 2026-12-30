@@ -1,6 +1,6 @@
 // 静山寺 · 走过去：把路拆成直线段，一段一段发给服务器。服务器确认了这一段才开始算时间，走到了再发下一段。
 // 3D 画面点地面、上香等走过去都用它。人画在哪里，只看服务器确认过的目的地（app.js 收到 ev:move 后更新）。
-import { findPath, approachPoint, nearObject, posAt, speedOf, airborne, flyPath } from './shared/room.js';
+import { findPath, approachPoint, nearObject, flownAt, speedOf, airborne, flyPath } from './shared/room.js';
 import { flyTarget } from './steer.js';
 
 const same = (a, b) => Math.abs(a.x - b.x) < 0.011 && Math.abs(a.z - b.z) < 0.011;
@@ -17,7 +17,7 @@ export function afterReject(p, m, now) {
 // flying()：现在选的是飞（#713）。飞是直线一段、不用寻路；还在空中时，不管选的是什么，下一段都是飞
 export function createWalker({ send, me, flying = () => false }) {
   let job = null; // { legs, i, waiting, timer, then, fail }
-  const here = () => { const p = me(); return p ? posAt(p, Date.now()) : null; };
+  const here = () => { const p = me(); return p ? flownAt(p, Date.now()) : null; };
   const up = () => { const p = me(); return !!p && airborne(p, Date.now()); };
 
   function cancel() { if (job) clearTimeout(job.timer); job = null; }

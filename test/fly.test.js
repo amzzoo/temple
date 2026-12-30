@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { Room, posAt, airborne, walkable, clearPath, edgeAt, flyPath, flyLand } from '../shared/room.js';
+import { Room, posAt, flownAt, airborne, walkable, clearPath, edgeAt, flyPath, flyLand, flyHeight, FLY_HIGH as HIGH } from '../shared/room.js';
 import { PROTOCOL, FLY_SPEED, WALK_SPEED, MOVE_PER_SEC, setWorld } from '../shared/rules.js';
 import { buildWorld } from '../shared/world.js';
 import { buildBamboo } from '../shared/bamboo.js';
@@ -13,6 +13,7 @@ import { buildMountain } from '../shared/land.js';
 import { buildSumeru } from '../shared/sumeru.js';
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
 import { buildYama } from '../shared/yama.js';
+import { buildTushita, PALACE, WALL, WALL_OUT, wallRing, TOWER, THRONE, MANI, PILLAR_AT } from '../shared/tushita.js';
 import { buildNaga } from '../shared/naga.js';
 import { record, decode, REC } from '../shared/wire.js';
 import { start } from '../server/main.js';
@@ -20,7 +21,7 @@ import './_browser-paths.js';
 
 const { flySpot, flyTarget } = await import('../public/steer.js');
 const { createWalker } = await import('../public/walk.js');
-const { flyHeight, createFlights, HIGH } = await import('../public/scene3d/flight.js');
+const { createFlights } = await import('../public/scene3d/flight.js');
 
 const T = buildTrayastrimsa();
 afterEach(() => setWorld());
@@ -35,8 +36,8 @@ function setup(map = 'trayastrimsa') {
 }
 const SOUTH = { x: 0, z: 76 }, NORTH = { x: 0, z: -76 };
 
-test('哪些地图能飞：天上三处；寺院、竹林、山水、龙宫不行，回 nofly，人不动', () => {
-  for (const w of [buildSumeru(), T, buildYama()]) assert.equal(w.fly, true);
+test('哪些地图能飞：天上四处；寺院、竹林、山水、龙宫不行，回 nofly，人不动', () => {
+  for (const w of [buildSumeru(), T, buildYama(), buildTushita()]) assert.equal(w.fly, true);
   for (const w of [buildWorld(), buildBamboo(), buildMountain(), buildNaga()]) assert.ok(!w.fly);
   for (const map of ['nalanda', 'naga']) {
     const { room, fly } = setup(map), p = room.join('flyerabcdefghijklmnopqrstu').person, x = p.x, z = p.z;
@@ -161,6 +162,56 @@ test('高度：两头是 0、越远越高；第一次看到就在飞的人直接
   assert.equal(f.at('me', { ...p, fly: false }, 0, 0), 0);
   let h = 0, top = 0; for (let t = 33; t < 14000; t += 33) { const n = f.at('me', p, t, t); assert.ok(Math.abs(n - h) < 1.5); h = n; top = Math.max(top, n); }
   assert.ok(top > HIGH * .95); assert.equal(h, 0);
+});
+
+// ---------- 飞多高、飞不过去的高物写在地图里（#716） ----------
+test('飞多高由地图写：没写是 18 米，兜率天 40 米；两边都不跳，落地时到 0', () => {
+  assert.equal(HIGH, 18);
+  for (const [w, high] of [[T, 18], [U, 40]]) {
+    assert.equal(w.flyHigh || HIGH, high); assert.equal(flyHeight(1000, high), high);
+    const f = createFlights(high), p = { x: 0, z: 200, dx: 0, dz: -200, mt: 0, fly: true }; let h = f.at('me', { ...p, fly: false }, 0, 0), top = 0, jump = 0;
+    for (let t = 33; t < 36000; t += 33) { const n = f.at('me', p, t, t); jump = Math.max(jump, Math.abs(n - h)); h = n; top = Math.max(top, n); }
+    assert.ok(top > high * .97 && top <= high, `${top}`); assert.ok(jump < 1.5, `${jump}`); assert.equal(h, 0);
+  }
+});
+
+const U = buildTushita(), polar = (a, r, o = PALACE) => ({ x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r });
+test('穿墙的直线：高得过去就从上面过，过不去就拦住（blocked）；四十九重、宝柱、殿顶要绕', () => {
+  const g = PALACE.gate, out = (a, r) => polar(a, r);
+  // 贴着垣的两点，中间隔着几重垣：飞不高，拦住
+  const a = out(g + 1, WALL_OUT + 6), b = out(g + 2, WALL_OUT + 6);
+  assert.ok(!flyPath(a, b, U));
+  // 离得够远：从垣的上面横过去（不碰中间的宝宫）
+  const c = { x: PALACE.x - 89, z: PALACE.z - 108 }, d = { x: PALACE.x - 1, z: PALACE.z + 140 }, near = Math.abs((d.x - c.x) * (PALACE.z - c.z) - (d.z - c.z) * (PALACE.x - c.x)) / Math.hypot(d.x - c.x, d.z - c.z);
+  assert.ok(near < WALL_OUT - 4 && near > PALACE.body + 1, `离宫心 ${near}`); assert.ok(!clearPath(c, d, U)); assert.ok(flyPath(c, d, U));
+  // 门道是走的：里面短短一段飞得过，从外面一口气飞进宝宫会撞上门楼
+  const gate = (r) => polar(g, r); assert.ok(flyPath(gate(WALL_OUT + 6), gate(WALL_OUT - 6), U)); assert.ok(!flyPath(gate(WALL_OUT + 60), gate(PALACE.court - 6), U));
+  assert.ok(flyPath(gate(PALACE.court - 3), { x: gate(PALACE.court - 3).x + 3, z: gate(PALACE.court - 3).z - 3 }, U), '宝宫前的平地上飞得起来');
+  // 四十九重底下走得到、低低地飞得到；高高地穿过去不行
+  assert.ok(!flyPath({ x: TOWER.x + 10, z: TOWER.z + 180 }, { x: TOWER.x + 10, z: TOWER.z - 88 }, U));
+  assert.ok(!flyPath({ x: PILLAR_AT[0][0] - 60, z: PILLAR_AT[0][1] }, { x: PILLAR_AT[0][0] + 40, z: PILLAR_AT[0][1] }, U));
+  assert.ok(!flyPath({ x: THRONE.x - 60, z: THRONE.z }, { x: THRONE.x + 40, z: THRONE.z }, U)); assert.ok(!flyPath({ x: MANI.x - 70, z: MANI.z }, { x: MANI.x + 70, z: MANI.z }, U));
+  assert.ok(flyPath(U.spawn, { x: 0, z: 20 }, U), '从莲花坡沿大道飞下来');
+});
+
+test('飞过高物的一路上，画面里的高度真的在墙的上面；半路改目的地从此刻的高度接着算', () => {
+  const c = { x: PALACE.x - 89, z: PALACE.z - 108 }, d = { x: PALACE.x - 1, z: PALACE.z + 140 }, p = { ...c, dx: d.x, dz: d.z, mt: 0, fly: true }, f = createFlights(40); f.at('me', { ...p, fly: false }, 0, 0); let over = 0;
+  for (let t = 16; airborne(p, t); t += 16) {
+    const q = flownAt(p, t, U), h = f.at('me', p, t, t), r = Math.hypot(q.x - PALACE.x, q.z - PALACE.z); assert.ok(Math.abs(q.h - h) < .8, `${q.h} ${h}`);
+    for (let i = 0; i < PALACE.rings; i++) { const w = wallRing(i); if (r > w.r0 && r < w.r1) { over++; assert.ok(h > WALL.height, `第 ${i} 重上面只有 ${h}`); } }
+  }
+  assert.ok(over > 20);
+  const now = { t: 0 }, room = new Room({ now: () => now.t, maps: { tushita: U } }), me = room.join('flyerabcdefghijklmnopqrstu').person; Object.assign(me, { x: 0, dx: 0, z: 225, dz: 225 });
+  assert.equal(room.move(me.id, 0, 20, false, undefined, true).events.length, 1); assert.equal(me.fh, 0); now.t = 6000;
+  assert.equal(room.move(me.id, -20, 30, false, undefined, true).events.length, 1); assert.ok(me.fh > 30, `${me.fh}`);
+  const no = room.move(me.id, TOWER.x, TOWER.z - 88, false, undefined, true); assert.equal(no.reply[0].reason, 'blocked'); assert.deepEqual([me.dx, me.dz], [-20, 30], '拦住了，原来那一段照样飞');
+});
+
+test('没写 flySolid 的图照旧：什么都从上面过去；点到塔上落在旁边，按着键往前飞停在塔前', () => {
+  assert.ok(!T.flySolid && flyPath(SOUTH, NORTH, T)); assert.equal(flownAt({ ...SOUTH, dx: 0, dz: -76, mt: 0, fly: true }, 3000, T).h, undefined);
+  const from = { x: TOWER.x, z: -40 }, at = flyTarget(from, { x: TOWER.x, z: TOWER.z - 88 }, U); assert.ok(at && walkable(at.x, at.z, U) && flyPath(from, at, U));
+  const t = performance.now(), s = flySpot({ x: 0, z: 231 }, { x: 0, z: -1 }, 1e4, { w: U }); assert.ok(s && s.z < 0 && flyPath({ x: 0, z: 231 }, s, U), JSON.stringify(s)); assert.ok(performance.now() - t < 2000);
+  for (const [x, z] of [[PALACE.x, PALACE.z], [TOWER.x, TOWER.z], [MANI.x, MANI.z], [THRONE.x, THRONE.z], [-128, 100]]) { const q = flyTarget(U.spawn, { x, z }, U); assert.ok(q && flyPath(U.spawn, q, U), `${x},${z}`); }
 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
