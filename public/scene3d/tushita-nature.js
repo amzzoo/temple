@@ -17,7 +17,7 @@ export function tree(cards, sides, seed = 3) {
     const rad = q ? [.3, .2, .07] : [.95, .55, .48, .22];
     for (let i = 1; i < v.length; i++) for (let k = 0; k < sides; k++) {
       const R = (j, t) => { const a = t / sides * TAU; return [[v[j][0] + cos(a) * rad[j], v[j][1] + (q ? sin(a) * rad[j] * .5 : 0), v[j][2] + sin(a) * rad[j]], [cos(a), .1, sin(a)], j || q ? (t % 2 ? bark : pale) : root]; }, [A, B, D, E] = [R(i - 1, k), R(i - 1, k + 1), R(i, k + 1), R(i, k)];
-      for (const w of [A, B, D, A, D, E]) put(...w, [.5, .5], 1);
+      for (const w of [A, B, D, A, D, E]) put(...w.slice(0, 3), [(w === A || w === E ? k : k + 1) / sides, w[0][1]], 1);
     }
   });
   const n = new T.Vector3(), t = new T.Vector3(), b = new T.Vector3(), o = new T.Vector3();
@@ -90,7 +90,7 @@ export function curbs(fin, EIGHT, low) {
 export const basinRim = (fin, r, hex) => new Form(fin).lathe(0, 0, 0, [[r + .5, 0, hex, .8], [r + .5, .5, hex], [r + .6, .5, GOLD], [r + .6, .75, GOLD], [r - .1, .75, GOLD], [r - .1, 0, hex, .7]], 40, GEM).bloom(Math.round(r * 3.2), { r0: r + .2, r1: r + .7, y0: .1, y1: 1.15, w: .62, cup: 0, out: .1, lo: ROSE, hi: 0xfff2ea, nv: 3 }).done();
 // 八条水往上涌：池里出发，绕着额珠升到梁栋间，再绕着宫往右旋上去（经「其水上湧游梁棟間」）
 export function risers(EIGHT, low) {
-  const s = sheet(), tiers = tierRows(), n = low ? 70 : 120, wide = (y) => (tiers.find((t) => y < t.y + t.h) || tiers.at(-1)).r + 3.4, d = new T.Vector3(), nn = new T.Vector3(), w = new T.Vector3();
+  const s = sheet(), tiers = tierRows(), n = low ? 70 : 170, wide = (y) => (tiers.find((t) => y < t.y + t.h) || tiers.at(-1)).r + 3.4, d = new T.Vector3(), nn = new T.Vector3(), w = new T.Vector3();
   for (let k = 0; k < 8; k++) {
     const c = rgb(EIGHT[k]), at = (t) => { const up = t < .3, u = up ? t / .3 : (t - .3) / .7, y = up ? 26 * u ** 1.15 : 26 + u * 86, r = up ? 12.5 - 3 * sin(PI * u) + 34 * u ** 5 : wide(y) + Math.max(0, .36 - t) / .06 * (46.5 - wide(y)), a = k / 8 * TAU + (up ? 1.3 * u : 1.3 + u * 5.4); return [cos(a) * r, y + .2, sin(a) * r, a]; };
     const rows = []; let far = 0, last = at(0);
@@ -110,8 +110,8 @@ export function falls(list, y0) { // 花里流出来的水，外面一圈、里�
 }
 
 // ---------- 地面：平的地方格子大，有坡的几处格子小；颜色在着色器里画 ----------
-export function land() {
-  const P = [], idx = [], fine = [[-96, 96, 132, 264, 4], [-240, -24, -48, 168, 6], [84, 204, -60, 60, 3]], over = (x, z, n) => fine.slice(0, n).some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
+export function land(low) {
+  const P = [], idx = [], fine = [[-96, 96, 132, 264, 4], [-240, -24, -48, 168, low ? 6 : 4.8], [84, 204, -60, 60, 3]], over = (x, z, n) => fine.slice(0, n).some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
   const grid = (x0, x1, z0, z1, d, done) => {
     const nx = Math.round((x1 - x0) / d), nz = Math.round((z1 - z0) / d), base = P.length / 3;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * d, z = z0 + j * d; P.push(x, elevation(x, z), z); }
