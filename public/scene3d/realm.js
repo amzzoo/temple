@@ -2,14 +2,12 @@
 // 地方本身（山、殿、天空、灯光）由各自的场景模块做：buildScene({ scene, renderer, lowPower, signal }) → { update(tms, focus), dispose(), npcs? }。
 // 对外的方法和 createMountain 一样。位置只画服务器确认过的；看不到大家时不画别人（pilgrims.js）。
 import * as THREE from '../vendor/three.module.min.js';
-import { faceDetail } from './lens.js';
-import { FIGURE_PARTS, loadParts } from './land-parts.js';
-import { pilgrims } from './pilgrims.js';
+import { TOP, eyeFloor, eyeLevel, pilgrims } from './pilgrims.js';
 import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt, walkable } from '../shared/room.js';
 
-const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35, height: 2.12 };
+const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35 };
 
 // 视线第一次碰到地面的地方；高度照共享地图的 elevation
 export function groundPick(o, d, elevation, far = 180) {
@@ -87,20 +85,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const waiting = scene.background = dawn();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
-  let built = null, people = null, parts = null;
-
-  // 近的人用细的脸，远的用粗的（和山水寺院同一套，lens.js）
-  const faces = faceDetail(lowPower ? 8 : 18);
-  let watched = [];
-  function lod(tms) {
-    if (!people) return;
-    const list = [...people.figures.values()];
-    if (list.length !== watched.length || watched.some((f, i) => f !== list[i])) {
-      watched = list; faces.clear();
-      for (const f of list) { f.head.geometry = parts.get('head').geometry; faces.watch(f.head, parts.get('headFar').geometry, .306, .183); }
-    }
-    faces.update(camera, H, tms);
-  }
+  let built = null;
 
   function release(root) {
     const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose?.(); } };
@@ -115,8 +100,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     for (const v of [root.background, root.environment]) if (v?.isTexture) free(v);
   }
   function dispose() {
-    life.abort(); built?.dispose?.(); release(scene); waiting.dispose();
-    parts?.forEach(({ geometry }) => geometry.dispose()); // 只放掉显卡那一份；下一处要画时会再送上去
+    life.abort(); built?.dispose?.(); people.dispose(); release(scene); waiting.dispose();
     Object.assign(renderer.shadowMap, { autoUpdate: kept.auto, enabled: kept.on, type: kept.type });
     renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure;
     renderer.renderLists.dispose();
@@ -137,27 +121,23 @@ export function createRealm(cv, opts, { elevation, load }) {
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
     built = b; crowd.visible = marker.visible = true;
   }
-  async function buildPeople() {
-    const p = await loadParts(FIGURE_PARTS, { signal: life.signal });
-    if (life.signal.aborted) return;
-    parts = p; people = pilgrims(crowd, parts, S, opts.selected);
-  }
 
   const crowd = new THREE.Group(); crowd.visible = false; // 访客都在这一组；地方载好、有了灯光和地面才画
+  const people = pilgrims(crowd, S, { heightAt: elevation, selected: opts.selected, lowPower });
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xffd078, transparent: true, opacity: 0 }));
   marker.rotation.x = -Math.PI / 2; marker.visible = false;
   scene.add(crowd, marker);
   let markerT = -1000;
-  const ready = Promise.all([buildPlace(), buildPeople()]).then(() => { if (!life.signal.aborted) renderer.shadowMap.needsUpdate = true; });
+  const ready = Promise.all([buildPlace(), people.ready]).then(() => { if (!life.signal.aborted) renderer.shadowMap.needsUpdate = true; });
 
   // ---------- 视角 ----------
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
   let faceYaw = cameraFacing(cam.yaw), following = false, placed = false;
-  const lift = () => CAM.height + Math.max(0, cam.dist - CAM.dist) * .29;
-  const focus = new THREE.Vector3(WORLD.spawn.x, CAM.height + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
+  const lift = () => eyeLevel(cam.dist);
+  const focus = new THREE.Vector3(WORLD.spawn.x, lift() + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
   function placeCamera() {
     const c = orbit(focus, cam.yaw, cam.pitch, cam.dist);
-    camera.position.set(c.x, Math.max(c.y, elevation(c.x, c.z) + 1.4), c.z);
+    camera.position.set(c.x, Math.max(c.y, elevation(c.x, c.z) + eyeFloor(cam.dist)), c.z);
     camera.lookAt(focus);
     camera.updateMatrixWorld();
   }
@@ -197,7 +177,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     ndc.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2);
     ray.setFromCamera(ndc, camera);
     let best = null, distance = Infinity;
-    for (const [id, f] of (crowd.visible && people?.figures) || []) { // 还没画出来的点不到
+    for (const [id, f] of crowd.visible ? people.figures : []) { // 还没画出来的点不到
       if (id === S.me || !S.people.has(id)) continue;
       const near = ray.intersectObject(f.group, true).find((h) => h.object.visible);
       if (near && near.distance < distance) { distance = near.distance; best = { kind: 'person', p: S.people.get(id) }; }
@@ -226,19 +206,13 @@ export function createRealm(cv, opts, { elevation, load }) {
       const speed = Math.hypot(focus.x - c.x, focus.z - c.z) > 9 ? 1 : .28;
       focus.x += (c.x - focus.x) * speed;
       focus.z += (c.z - focus.z) * speed;
-      focus.y += (lift() + elevation(c.x, c.z) - (p.sitting ? .6 : 0) - focus.y) * speed;
-    }
-    if (people) {
-      // pilgrims.js 照湖山的高度和祇园讲席的方向摆：高度换成这里的，坐着的人不转向那里没有的讲席
-      const still = [...people.figures].filter(([id]) => id !== S.me && S.people.get(id)?.sitting && !S.people.get(id).anim).map(([, f]) => [f, f.group.rotation.y]);
-      people.update(tms, faceYaw);
-      for (const [f, ry] of still) f.group.rotation.y = ry;
-      for (const f of people.figures.values()) { const g = f.group.position; g.y = elevation(g.x, g.z) + .005; }
+      focus.y += (lift() + elevation(c.x, c.z) - (p.sitting ? TOP.stand - TOP.sit : 0) - focus.y) * speed;
     }
     if (built?.npcs) built.npcs.visible = live() && opts.showNPC?.() !== false; // 看不到大家时，寺里、天上的人物也不画
     marker.material.opacity = .83 * Math.max(0, 1 - (tms - markerT) / 900);
     placeCamera();
     built?.update?.(tms, focus);
+    if (crowd.visible) people.update(tms, faceYaw, camera, H); // 地方载好才画：光照场景里的灯
   }
   let last = 0;
   function frame(tms) {
@@ -246,7 +220,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     requestAnimationFrame(frame);
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
-    update(tms); lod(tms); renderer.render(scene, camera);
+    update(tms); renderer.render(scene, camera);
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   on(window, 'resize', resize);
@@ -255,7 +229,7 @@ export function createRealm(cv, opts, { elevation, load }) {
 
   const v3 = new THREE.Vector3();
   function seat(p) {
-    const c = posAt(p, Date.now()); v3.set(c.x, elevation(c.x, c.z) + (p.sitting ? 1.25 : 1.84), c.z).project(camera);
+    const c = posAt(p, Date.now()); v3.set(c.x, elevation(c.x, c.z) + (p.sitting ? TOP.sit : TOP.stand) + .2, c.z).project(camera);
     if (v3.z > 1) return { x: -999, y: -999, r: 16 };
     return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H, r: 16 };
   }
@@ -265,9 +239,9 @@ export function createRealm(cv, opts, { elevation, load }) {
     invalidate() {}, ring() {}, flare() {}, arc() {},
     get width() { return W; },
     debug: {
-      cam, tapAt, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-      people: () => [...(people?.figures || [])].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z })),
-      me() { const g = people?.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: crowd.visible } : { visible: false }; },
+      cam, tapAt, visitors: people.debug, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+      people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z })),
+      me() { const g = people.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: crowd.visible } : { visible: false }; },
     },
   };
 }
