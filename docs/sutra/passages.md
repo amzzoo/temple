@@ -12,6 +12,8 @@
 
 ## 读过的原文
 
+祇树给孤独园的（四分律 50、十诵律 34、僧祇律 23/34/35、贤愚经 10、杂事 17/26、佛国记、西域记 6、本生 479）摘在 [places/jeta.md](places/jeta.md)，不重抄。
+
 链接：[长阿含 18](https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷十八)、[长阿含 20](https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷二十)、[起世经 1](https://zh.wikisource.org/wiki/起世經/01)、[俱舍论 11](https://zh.wikisource.org/wiki/阿毘達磨俱舍論/卷011)、[增壹阿含 28](https://zh.wikisource.org/wiki/增壹阿含經/卷第_28)、[摩诃摩耶经](https://zh.wikisource.org/wiki/摩訶摩耶經)、[地藏经上](https://zh.wikisource.org/wiki/地藏菩薩本願經/卷上)、[西域记 4](https://zh.wikisource.org/wiki/大唐西域記/04)、[佛国记](https://zh.wikisource.org/wiki/佛國記)。读的是和 `docs/SUTRA-WORLD.md` 各项有关的段落，不是每卷从头读完；地藏经中、下两卷只搜过「階」「梯」。
 
 - **阶道两旁的材质**（长阿含 18）：「金牆銀門，銀牆金門，水精牆琉璃門，琉璃牆水精門，赤珠牆馬瑙門，馬瑙牆赤珠門，車璩牆眾寶門。其欄楯者，金欄銀桄，銀欄金桄……其金羅網下懸銀鈴，其銀羅網下懸金鈴……其金樹者金根金枝銀葉華實，其銀樹者銀根銀枝金葉華實」
