@@ -7,7 +7,7 @@ import { GATE, GANDHA, GANDHA_POSTS, HALL, SEAT, POND, BATH, WELL, WALKWAY, PARK
 
 const PI = Math.PI, clamp = (v) => Math.min(1, Math.max(0, v)), wob = (x, z) => fbm(x * .7 + 31, z * .7 + 17) - .5;
 const V = (x, y, z) => new T.Vector3(x, y, z), cross = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], sub = (a, b) => a.map((v, i) => v - b[i]);
-export const C = { brick: 0xb4694a, oldBrick: 0x9c6148, wood: 0x94683f, darkWood: 0x744f33, pale: 0xb7966c, lime: 0xe9dfc8, mud: 0xc7a57c, ochre: 0xa9603a, straw: 0xc3a468, oldStraw: 0x96835f, moss: 0x74784a, dark: 0x1d1611, clay: 0xb0623c, mat: 0xc9b27a, cloth: 0xc8792c, white: 0xf3ead6 };
+export const C = { brick: 0xb27a5a, oldBrick: 0x9d715a, wood: 0x94683f, darkWood: 0x744f33, pale: 0xb7966c, lime: 0xe9dfc8, mud: 0xc7a57c, ochre: 0xa9603a, straw: 0xc3a468, oldStraw: 0x96835f, moss: 0x74784a, dark: 0x1d1611, clay: 0xa8704e, mat: 0xc9b27a, cloth: 0xc8792c, white: 0xf3ead6 };
 
 export class Form extends Mould {
   constructor() { super(); this.t = []; this.uvs = null; }
@@ -102,7 +102,8 @@ export class Yard { // 五个桶；at 里面的坐标都是那一处自己的
   }
   // 圆或方的草顶：半宽 hx、hz。to < 1：只到半路（下面一重的裙檐，或屋顶开的孔）
   cap(hx, hz, H, y, { round = false, to = 1, thick = .24, courses = 2, finial = .24 } = {}) {
-    const f = this.thatch, o = wob(hx * 3, H) * 30, e = round ? 1 : .42, se = (v) => Math.sign(v) * Math.abs(v) ** e, n = round ? 24 : 32;
+    const f = this.thatch, o = wob(hx * 3, H) * 30, e = round ? 1 : .42, se = (v) => Math.sign(v) * Math.abs(v) ** e, n = 48; // 草纹朝顶上收拢，格子太宽会折成锯齿
+   
     const at = (u, v, d) => { const a = u * PI * 2 + PI / n, q = v * to, r = 1 - q, k = (r * courses) % 1, lip = d ? -d * (r > .1 ? 1 : .5) : .07 * k + wob(Math.cos(a) * hx + o, Math.sin(a) * hz + q * 3) * .09; return [se(Math.cos(a)) * (hx + lip * .7) * r, y + H * (1 - r ** 1.75) + lip, se(Math.sin(a)) * (hz + lip * .7) * r]; };
     f.skin(n, courses * 4, (u, v) => at(u, v), { wrap: true, flip: true, uv: (u, v) => [u * (hx + hz) * 4, v * Math.hypot(hx, H)], tint: (u, v) => this.straw(((1 - v * to) * courses) % 1 < .2 ? .35 : 1, 1 - v, u * 9 + o, v * 4) });
     f.ink('darkWood', .95).skin(n, 3, (u, v) => at(u, v, thick), { wrap: true }).ink('oldStraw', .72).skin(n, 1, (u, v) => at(u, 0, v ? 0 : thick), { wrap: true, flip: true });
