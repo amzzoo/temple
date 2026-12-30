@@ -4,7 +4,7 @@
 //   每格：shadows.begin(tms); 每个人 shadows.add(x, z, yaw, { feet, sit }); shadows.end();
 //   场景说明地面的样子（写在 buildScene 里一行；离开时 delete）：scene.userData.ground = { elevation, flights, pads, light };
 //     elevation(x, z)：共享地图那一个；下面几个没有就不写。
-//     flights：看得见一级一级的阶道 [{ axis: 'x' | 'z', from, to, y0, y1, n }]，n 级，每级的面在坡线的中点；
+//     flights：看得见一级一级的阶道 [{ axis: 'x' | 'z', from, to, y0, y1, n, half }]，n 级，每级的面在坡线的中点；half：只有中线两边这么宽是阶道（不写就不管宽窄）；
 //     pads：比 elevation 高一点的平地 [{ x0, x1, z0, z1, y }]；
 //     light：{ dir: [x, y, z] 朝着光, cast: 斜影多深 0–1, soft: 边多软（米） }；不写就照场景里最亮的一盏平行光。
 //   没有说明地面的场景，照人站的高度当成平的；坡上影子会有一边埋进地里，所以坡地、阶道一定要写。
@@ -21,7 +21,7 @@ export const LANDSCAPE = { elevation, flights: [{ axis: 'x', from: -14, to: -34,
 const STANCE = [[-.103, .045, 0], [.103, .045, 0]]; // 小和尚站着时两只脚在哪里（自己的左右、前后）、离地多高
 const ROWS = 14, FAR = 60; // 一个人的影子最多跨 14 级；60 米外不画
 
-const flightAt = (g, x, z, margin = 0) => g.flights?.find((f) => { const v = f.axis === 'x' ? x : z; return v >= Math.min(f.from, f.to) - margin && v <= Math.max(f.from, f.to) + margin; });
+const flightAt = (g, x, z, margin = 0) => g.flights?.find((f) => { const v = f.axis === 'x' ? x : z; return v >= Math.min(f.from, f.to) - margin && v <= Math.max(f.from, f.to) + margin && !(Math.abs(f.axis === 'x' ? z : x) > f.half); });
 const padAt = (g, x, z) => g.pads?.find((p) => x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1);
 // 看得见的地面有多高：阶道上是那一级的面，不是坡线
 export function footing(g, x, z) {
