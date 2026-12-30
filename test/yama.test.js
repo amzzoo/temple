@@ -7,17 +7,18 @@ import { walkable, clearPath, findPath, edgeAt } from '../shared/room.js';
 const w = buildYama();
 const length = (a, path) => path.reduce((s, q) => { const d = Math.hypot(q.x - a.x, q.z - a.z); a = q; return s + d; }, 0);
 
-test('走路范围在 130 米左右以内；三片云互不重叠，越往北越高', () => {
+test('走路范围：三片云在 135 米以内，再往北是上兜率天的云路；三片云互不重叠，越往北越高', () => {
   const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]);
-  assert.ok(Math.max(...xs) - Math.min(...xs) < 130 && Math.max(...zs) - Math.min(...zs) < 136);
+  assert.ok(Math.max(...xs) - Math.min(...xs) < 130 && Math.max(...zs) - Math.min(...zs) < 156 && Math.min(...w.walk.filter((p) => Math.abs(p[0] - 8) > 4).map((p) => p[1])) > -73.1);
   const { roam, peak, stupa } = LANDS;
   assert.ok(roam.z - roam.rz > peak.z + peak.rz && peak.z - peak.rz > stupa.z + stupa.rz);
   assert.ok(elevation(0, 45) < elevation(0, -4) && elevation(0, -4) < elevation(0, -54));
   for (let z = 62; z > -73; z -= .5) assert.ok(elevation(0, z - .5) - elevation(0, z) <= .25 && elevation(0, z - .5) >= elevation(0, z)); // 坡不陡、不往下
+  for (let z = -73; z > -92; z -= .5) assert.ok(elevation(8, z - .5) - elevation(8, z) <= .25 && elevation(8, z - .5) >= elevation(8, z));
 });
 
 test('池边、林里、绕山一圈、塔里都走得到，也走得回来；全程在 4 分钟以内', () => {
-  const goals = [[0, 40], [17.5, 47.5], [-11, 38], [3.5, 20], [3, 3], [-12, 11], [-29, -4], [-12, -20], [6, -30], [8, -38], [8, -49], [8, -56], [8, -61], [24, -56], [-8, -56], [8, -70]];
+  const goals = [[0, 40], [17.5, 47.5], [-11, 38], [3.5, 20], [3, 3], [-12, 11], [-29, -4], [-12, -20], [6, -30], [8, -38], [8, -49], [8, -56], [8, -61], [24, -56], [-8, -56], [8, -70], [8, -91]];
   for (const [x, z] of goals) {
     const g = { x, z }; assert.ok(walkable(x, z, w), `${x},${z}`);
     for (const [a, b] of [[w.spawn, g], [g, w.spawn]]) {

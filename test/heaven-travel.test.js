@@ -10,6 +10,7 @@ import { PROTOCOL } from '../shared/rules.js';
 import { buildSumeru } from '../shared/sumeru.js';
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
 import { buildYama } from '../shared/yama.js';
+import { buildTushita } from '../shared/tushita.js';
 import { buildNaga } from '../shared/naga.js';
 import { buildJeta } from '../shared/jeta.js';
 import { buildBamboo } from '../shared/bamboo.js';
@@ -102,6 +103,17 @@ test('忉利天和夜摩天：从城南走得到北边的云边，两边的带�
   assert.equal(edgeAt(T.arrive.yama, T), null); assert.equal(edgeAt(Y.spawn, Y), null);
   const p = room.join('yamaabcdefghijklmnopqrs').person; p.map = 'trayastrimsa'; p.x = p.dx = 0; p.z = p.dz = -83;
   assert.equal(room.go(p.id, 'yama').from, 'trayastrimsa'); assert.ok(Math.hypot(p.x, p.z - Y.spawn.z) < 3);
+});
+
+test('夜摩天和兜率天：从最低的云走得到最北、最高的云边，两边的带子互通，回来落在北边（#716）', () => {
+  const Y = buildYama(), U = buildTushita(), room = new Room({ now: () => 1e9, maps: { yama: Y, tushita: U } });
+  assert.ok(findPath(Y.spawn, { x: 8, z: -91 }, Y)); assert.ok(findPath(U.spawn, { x: 0, z: 245.5 }, U)); assert.ok(findPath(Y.arrive.tushita, { x: 0, z: 61 }, Y));
+  assert.equal(edgeAt({ x: 8, z: -91 }, Y), 'toTushita'); assert.equal(edgeAt({ x: 0, z: 245.5 }, U), 'toYama');
+  assert.equal(edgeAt(Y.arrive.tushita, Y), null); assert.equal(edgeAt(U.arrive.yama, U), null);
+  const p = room.join('tushitabcdefghijklmnopq').person; p.map = 'yama'; p.x = p.dx = 8; p.z = p.dz = -91;
+  assert.equal(room.go(p.id, 'tushita').from, 'yama'); assert.ok(Math.hypot(p.x - U.arrive.yama.x, p.z - U.arrive.yama.z) < 3);
+  Object.assign(p, { x: 0, dx: 0, z: 245.5, dz: 245.5, goAt: undefined }); const back = new Room({ now: () => 2e9, maps: { tushita: U, yama: Y } }), q = back.join('tushitabcdefghijklmnopq').person; Object.assign(q, { x: 0, dx: 0, z: 245.5, dz: 245.5 });
+  assert.equal(back.go(q.id, 'yama').from, 'tushita'); assert.ok(Math.hypot(q.x - 8, q.z + 81) < 3);
 });
 
 test('须弥山东岸和龙宫：走得到、带子互通、回来落在东岸（#705）', () => {
