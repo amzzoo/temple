@@ -28,7 +28,7 @@ function geo(w) {
   let g = GEO.get(w);
   if (g) { lastW = w; lastG = g; return g; }
   const blocks = Object.values(w.blocks);
-  g = { world: w, blocks, box: blocks.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]), walkEdges: edgesOf(w.walk), blockEdges: blocks.map(edgesOf), nav: null };
+  g = { world: w, blocks, box: blocks.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]), walkEdges: edgesOf(w.walk), blockEdges: blocks.map(edgesOf), nav: null, sky: null };
   GEO.set(w, g); lastW = w; lastG = g;
   return g;
 }
@@ -72,6 +72,50 @@ export function clearPath(a, b, w = WORLD) {
     for (let j = 0; j < nn; j++) { const i = near[j], bx = BOX[i]; if (x >= bx[0] && x <= bx[1] && z >= bx[2] && z <= bx[3] && inPoly(x, z, BLOCKS[i])) return false; }
   }
   return true;
+}
+
+// ---------- 飞的活动范围（#713、#718） ----------
+// 地图可以写 flyBounds（多边形）；没写就用 walk 的外框。范围外面是远景，飞不进去
+function sky(w) {
+  const g = geo(w);
+  if (!g.sky) {
+    const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const poly = w.flyBounds || [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    g.sky = { poly, edges: edgesOf(poly) };
+  }
+  return g.sky;
+}
+// 从 a 直线飞到 b 行不行：b 能落脚、在范围里，途中也不飞出范围（中间的障碍不管）。
+// a 自己在范围外（走路走得到、飞不到的地方）：只看 b，不会困在那里
+export function flyPath(a, b, w = WORLD) {
+  const { poly, edges } = sky(w);
+  if (!walkable(b.x, b.z, w) || !inPoly(b.x, b.z, poly)) return false;
+  if (!w.flyBounds || !inPoly(a.x, a.z, poly)) return true; // 外框是凸的：两头在里面，中间就在里面
+  if (crosses(edges, a, b)) return false;
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+  for (let k = 1; k < n; k++) if (!inPoly(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n, poly)) return false;
+  return true;
+}
+// 飞去 b 真正会落在哪里：b 在范围外，就拉回范围里离它最近、直线飞得到的落脚处；范围里面的照原样（能不能落由 flyPath 判断）。找不到是 null
+export function flyLand(a, b, w = WORLD) {
+  const { poly, edges } = sky(w);
+  if (!Number.isFinite(b.x) || !Number.isFinite(b.z)) return null;
+  if (inPoly(b.x, b.z, poly)) return { x: r2(b.x), z: r2(b.z) };
+  let c = null, best = Infinity; // 范围的边上离 b 最近的点
+  for (const [p, q] of edges) {
+    const ex = q[0] - p[0], ez = q[1] - p[1], k = Math.max(0, Math.min(1, ((b.x - p[0]) * ex + (b.z - p[1]) * ez) / (ex * ex + ez * ez || 1)));
+    const x = p[0] + ex * k, z = p[1] + ez * k, d = Math.hypot(b.x - x, b.z - z);
+    if (d < best) { best = d; c = { x, z }; }
+  }
+  for (let r = 0; r <= 60; r += r < 8 ? 0.5 : 2) { // 从那一点一圈一圈往外找；同一圈里取离 b 最近的
+    let hit = null, hd = Infinity;
+    for (let i = 0; i < (r ? 24 : 1); i++) {
+      const t = (i / 24) * Math.PI * 2, p = { x: r2(c.x + Math.cos(t) * r), z: r2(c.z + Math.sin(t) * r) }, d = Math.hypot(p.x - b.x, p.z - b.z);
+      if (d < hd && flyPath(a, p, w)) { hit = p; hd = d; }
+    }
+    if (hit) return hit;
+  }
+  return null;
 }
 
 // 区域（#75）：x, z 在哪个殿、讲堂里（WORLD.regions），不在就是 null
@@ -508,7 +552,7 @@ export class Room {
   // 礼拜中（三拜 18 秒，#246）：没带 interrupt 的移动照旧拒绝（no:worship，例如走到一半的路线还在送），礼拜继续；
   // 带了 interrupt（访客按方向键、点地面、Esc = 走到原地）就照一般的移动检查，通过了才结束礼拜（发 ev:move，看得到起拜的人都收到）；
   // 被拒绝（blocked、rate）就什么都不改，礼拜照样继续。
-  // fly（#713）：飞过去。这张图要能飞、落脚的地方要能站，中间的障碍从上面过去，不检查；还在空中时可以改目的地，但不能改成走（no:fly）。
+  // fly（#713）：飞过去。这张图要能飞、落脚的地方要能站，中间的障碍从上面过去，不检查，但不能飞出活动范围（flyBounds）；还在空中时可以改目的地，但不能改成走（no:fly）。
   move(id, x, z, interrupt = false, visit = undefined, fly = false) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
@@ -524,11 +568,12 @@ export class Room {
       x = stop.x; z = stop.z;
     }
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
-    const to = { x: r2(x), z: r2(z) };
+    let to = { x: r2(x), z: r2(z) };
     const w = this.mapOf(p).world; fly = fly === true && visit === undefined;
     if (fly) {
       if (!w.fly) return no('nofly');
-      if (!walkable(to.x, to.z, w)) return no('blocked');
+      to = flyLand(cur, to, w); // 飞出活动范围的：拉回范围里最近的落脚处（#718）
+      if (!to || !flyPath(cur, to, w)) return no('blocked');
     } else if (visit === undefined) {
       if (airborne(p, t)) return no('fly');
       if (!clearPath(cur, to, w)) return no('blocked');
