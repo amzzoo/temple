@@ -54,7 +54,8 @@ export function materials(uniforms, lowPower = false) {
       vec3 c0=mix(col,finTone(col,wpos),jewel); N=finTurn(N,jewel*(.06+.1*metal)); nv=max(dot(N,V),0.); fr=pow(1.-nv,4.); // 宝石的纹脉、金银的细磨（finish.js）
       vec3 R=reflect(-V,N), sky=heaven(R); float key=max(dot(N,LAMP)*.62+.38,0.), hot=pow(max(dot(R,LAMP),0.),mix(18.,46.,sh));
       vec3 c=c0*(around(N)+${glsl(0xfff1da)}*key*.62)*(.88+.24*g);
-      c=mix(c,c0*(sky*1.05+.16)+c0*hot*(2.2-2.6*finRough)+c*.24,metal*.8);
+      vec3 lit=mix(sky,vec3(1.08,1.,.86)*dot(sky,vec3(.35,.45,.2)),.75); // 金映出来的天只留明暗，不然发绿
+      c=mix(c,c0*(lit*1.25+.3)+c0*hot*(2.2-2.6*finRough)+c*.24,metal*.8);
       float gem=(1.-metal)*smoothstep(.2,.45,sh); c+=gem*(sky*(.1+.55*fr)*(1.25-1.4*finRough)+hot*.55+c0*(.1+.2*fr)+finRim*pow(1.-nv,2.6)*.34);
       c+=(1.-metal)*(1.-gem)*col*.12+col*lamp*1.6;
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true });

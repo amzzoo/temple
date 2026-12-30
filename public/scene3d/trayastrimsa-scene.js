@@ -587,7 +587,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   // 四园：石垛和悬着的宝盖
   const shades = []; for (const [k, g] of Object.entries(GARDENS)) { const at = [-1, 1].map((s) => (g.x ? [g.x, 0, s * STONE_OFF] : [s * STONE_OFF, 0, g.z])); many('stones-' + k, stoneStack(k), mat.stone, at); for (const p of at) shades.push([p[0], 4.3, p[2], 0, 1.1]); }
-  const shade = many('parasols', parasol(), mat.stone, shades);
+  const shade = many('parasols', parasol(), mat.stone, shades); swaps.near(shade, 60); swaps.far(many('parasols-far', thin(parasol, .3), mat.stone, shades), 60);
   // 难陀池：五色的花
   const flat = (name, h, y, p) => add(name, new T.PlaneGeometry(h * 2, h * 2).rotateX(-side), mat.water, p.x, y, p.z);
   add('pool', nandaPool(), mat.stone, POOL.x, 0, POOL.z); flat('pool-water', POOL.half - 1.3, -.75, POOL); flat('naga-water', NAGA.half - 1, -.55, NAGA);
@@ -617,7 +617,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     const t = i / 25, w = 5 - 2.6 * t, x = -34 * t * t, y = -3 + 2 * t + 15 * t * t, z = -90 - 88 * t;
     for (const s of [-1, 1]) { road.push([x + s * w * span(.8, 1.15), y + span(-.5, .4), z + span(-1.2, 1.2), rnd() * 6.3, span(5, 7.6) * (1 - .3 * t), span(3.6, 5) * (1 - .25 * t), span(4.6, 6.4) * (1 - .3 * t)]); roadTint.push([0xfff4e4, 0xf1f3fb, 0xffe9e2][(i + (s > 0 ? 1 : 0)) % 3]); }
   }
-  many('north-road', cumulus(lowPower ? 2 : 3), new T.MeshLambertMaterial({ color: 0xc4cad6, emissive: 0x5d6b8c, emissiveIntensity: .3 }), road, roadTint);
+  many('north-road', cumulus(2), new T.MeshLambertMaterial({ color: 0xc4cad6, emissive: 0x5d6b8c, emissiveIntensity: .3 }), road, roadTint);
   root.add(billows(puffs, tex));
 
   // 空中的宝珠和微光：头顶以上，慢慢浮动
