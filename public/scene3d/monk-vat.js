@@ -119,8 +119,8 @@ export function patchFragment(src, softLight=false) {
       'vec3 worldN = inverseTransformDirection(normal,viewMatrix);\n float softLight = .90 + .10 * max(worldN.y,0.) + monkLightStrength * (max(dot(worldN,monkLightDirection),0.)-.35);\n vec3 outgoingLight = monkTone(diffuseColor.rgb) * (softLight * vMonkTint * monkBrightness);');
 }
 
-// quick：先用那一小份画出来，整份等 after 好了（地面看得到了）才下载，不和地面抢
-export function createMonkVat(scene, { quick = false, after = null, fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant, castShadow = true } = {}) { // castShadow：阴影贴图不是每格重画的场景关掉，不然影子会停在原地
+// quick：先用那一小份画出来，动作的等 after 好了（地面看得到了）、整份等 last 好了（这一处到齐了）才下载，不和场景抢
+export function createMonkVat(scene, { quick = false, after = null, last = null, fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant, castShadow = true } = {}) { // castShadow：阴影贴图不是每格重画的场景关掉，不然影子会停在原地
   const format=variant?.vat??VAT, layout=variant?.vat.clips??clips;
   const files=variant?Object.fromEntries(Object.entries({vat:"vat.bin",uv:"uv.bin",index:"index.bin",color:"color.jpg"}).map(([k,v])=>[k,modelURL(variant.prefix+"-"+v)])):FILES;
   const bytes={vat:format.width*format.rows*8,uv:format.verts*8,index:format.tris*6};
@@ -149,7 +149,7 @@ export function createMonkVat(scene, { quick = false, after = null, fetchBytes =
     await after; let acts = false;
     for (let tries = 0; state !== 'disposed'; tries++) try {
       if (!acts) { const b = await fetchBytes(FIRST_FILES.acts), next = state !== 'disposed' && await unpackActs(b, vatTex.image.data); acts = true; if (state !== 'disposed') { part = 'acts'; vatTex.image.data = next; vatTex.needsUpdate = true; } else return; }
-      const [vat, color] = await full(); if (state === 'disposed') return color.dispose();
+      await last; if (state === 'disposed') return; const [vat, color] = await full(); if (state === 'disposed') return color.dispose();
       vatTex.image.data = vat; vatTex.needsUpdate = true; color.flipY = false; color.colorSpace = THREE.SRGBColorSpace; color.needsUpdate = true; colorTex.dispose(); mat.map = colorTex = color; part = 'whole'; return;
     } catch { await new Promise((r) => setTimeout(r, Math.min(15000, 1000 * 2 ** tries))); }
   }
