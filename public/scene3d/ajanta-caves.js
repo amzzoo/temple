@@ -4,7 +4,7 @@ import { C16, C17, C19, TERRACE, at, inner, cellAt } from '../shared/ajanta.js';
 import { pierced, tunnel, steps, PLAIN } from './cave-kit.js';
 import { fbm, smooth } from './foguang-kit.js';
 import { uvOf, tile, SPOTS } from './ajanta-paint.js';
-import { RAW, FLOOR } from './ajanta-cliff.js';
+import { RAW, FLOOR, DARK } from './ajanta-cliff.js';
 
 const { max, min, abs, sin, cos, PI, hypot } = Math, grey = (k) => [k, k, k], wob = (a, b) => (fbm(a * .8 + 30, b * .8 + 11) - .5) * .045; // 凿平再抹灰的墙，不是一块玻璃
 export const world = (c) => (u, v, d) => { const [x, z] = at(c, u, d); return [x, TERRACE + v, z]; };
@@ -20,6 +20,12 @@ const slabTo = (skin, W, u0, u1, d0, d1, v, uv, { k = 1, up = false, edge = .24,
 const plank = (skin, W, u0, u1, d0, d1, v0, v1, kind) => { const S = SPOTS[kind][5], b = (s, t) => tile(kind, s, t), long = u1 - u0 > d1 - d0, L = long ? u1 - u0 : d1 - d0, H = v1 - v0, q = (pts, n, face) => skin.quad(pts, [b(0, .02), b(L, .02), b(L, S * n), b(0, S * n)], [.92, .92, .92], face); // 梁：两面和底
   if (long) { q([W(u0, v0, d0), W(u1, v0, d0), W(u1, v1, d0), W(u0, v1, d0)], 1, way(W, 0, -1)); q([W(u0, v0, d1), W(u1, v0, d1), W(u1, v1, d1), W(u0, v1, d1)], 1, way(W, 0, 1)); q([W(u0, v0, d0), W(u1, v0, d0), W(u1, v0, d1), W(u0, v0, d1)], min(1, (d1 - d0) / H), [0, -1, 0]); }
   else { q([W(u0, v0, d0), W(u0, v0, d1), W(u0, v1, d1), W(u0, v1, d0)], 1, way(W, -1, 0)); q([W(u1, v0, d0), W(u1, v0, d1), W(u1, v1, d1), W(u1, v1, d0)], 1, way(W, 1, 0)); q([W(u0, v0, d0), W(u0, v0, d1), W(u1, v0, d1), W(u1, v0, d0)], min(1, (u1 - u0) / H), [0, -1, 0]); } };
+// 窟外面再包一层黑的：窄的地方镜头退到墙后面，看出去是黑的石头，不是外面的天
+function shell(skin, W, half, r, d0, d1, top) {
+  const q = (pts, n) => skin.quad(pts.map(([u, v, d]) => W(u, v, d)), [DARK], [0, 0, 0], way(W, n[0], n[2]).map((v, i) => (i === 1 ? n[1] : v)));
+  for (const s of [-1, 1]) { q([[s * r, -.4, d0], [s * r, -.4, d1], [s * r, top, d1], [s * r, top, d0]], [-s, 0, 0]); q([[s * half, -.4, d0], [s * r, -.4, d0], [s * r, top, d0], [s * half, top, d0]], [0, 0, 1]); }
+  q([[-r, -.4, d1], [r, -.4, d1], [r, top, d1], [-r, top, d1]], [0, 0, -1]); q([[-r, top, d0], [r, top, d0], [r, top, d1], [-r, top, d1]], [0, -1, 0]); q([[-r, -.4, d0], [r, -.4, d0], [r, -.4, d1], [-r, -.4, d1]], [0, 1, 0]);
+}
 export const BEAM = .46; // 柱头上面的梁多高
 
 // ---------- 僧房 ----------
@@ -50,6 +56,7 @@ export function* vihara(skin, c, loop, lowPower) {
   } else { tunnel(skin, open, { place: open.pos, back: false, crisp: true, rings: [{ d: .6, k: .85 }], uv: (u, v, d, floor) => (floor ? FLOOR : PLAIN) }); off = .6; }
   const s = d0 + off, f = s + S.deep; slabTo(skin, W, -S.half, S.half, s, f, 0, () => FLOOR, { up: true, k: .9 }); slabTo(skin, W, -S.half, S.half, s, f, S.h, (u, d) => tile('panel', u + w, d), { k: .8 }); for (const [side, p] of [['left', -S.half], ['right', S.half]]) wall(skin, W, side, p, s, f, S.h, { uv: faded(S.h), k: .85 });
   const g = min(S.half, S.h / 2); wall(skin, W, 'back', f, -S.half, S.half, S.h, { uv: (u, v) => uvOf('shrine', max(.02, min(3.58, 1.8 + (u - S.half) / g * 1.78)), max(.02, min(3.58, 1.8 + (v - S.h * .55) / g * 1.6))), k: .95 }); yield;
+  shell(skin, W, c.half, c.half + 3.3, 2.6, inner(c) + c.deep + 8.6, c.h + 1.6);
 }
 
 // ---------- 支提堂 ----------
@@ -75,4 +82,5 @@ export function* chaitya(skin, loop, lowPower) {
   const bar = (line, across) => { const e = .16, t = .055, rows = (r, s) => line(r, s); for (const [a, b, toward] of [[[R - e, -t], [R - e, t], mid], [[R + .01, -t], [R - e, -t], () => across], [[R - e, t], [R + .01, t], () => across.map((v) => -v)]]) { const A = rows(a[0], a[1]), B = rows(b[0], b[1]); ribs(A.map((p, i) => [p, B[i]]), () => PLAIN, toward, () => grey(1)); } };
   const count = 17; for (let i = 0; i < count; i++) { const d = c.wall + .22 + i * (c.apse - c.wall - .3) / (count - 1); bar((r, s) => steps(0, PI, lowPower ? 12 : 20).map(vault(r, rise - (R - r), { d: d + s, s: 1 })), way(W, 0, -1)); if (i % 6 === 5) yield; }
   for (let i = 1; i < 11; i++) { const a = i / 11 * PI, tx = way(W, sin(a), cos(a)); bar((r, s) => steps(0, 1.42, lowPower ? 7 : 11).map((f) => { const h = cos(f) * r, y = y1 + sin(f) * (rise - (R - r)), u = -cos(a) * h + sin(a) * s * (.25 + .75 * cos(f)), d = c.apse + sin(a) * h + cos(a) * s * (.25 + .75 * cos(f)); return W(u, y, d); }), tx.map((v) => -v)); } yield;
+  shell(skin, W, c.half, 5.6, .05, c.wall + c.deep + 2.4, c.h + 1.4);
 }

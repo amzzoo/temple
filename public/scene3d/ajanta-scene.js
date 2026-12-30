@@ -72,7 +72,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // ---- 柱、塔、立面、别的窟口 ----
   for (const [name, g, list] of columns(lowPower)) { many(name, g, mat.carve, list, { cast: true }); await pause(); }
   put('front19', (await batch('front', [(b) => dress(b, lowPower)])).build(), mat.carve); await pause(); put('stupa', (await batch('stupa', [(b) => stupa(b, lowPower), (b) => { const s = new Skin(); furniture(b, s, lowPower); plaques(b); }])).build(), mat.carve); await pause(); put('fronts', (await batch('fronts', [(b) => others(b, lowPower)])).build(), mat.carve); await pause();
-  for (const o of [A.shafts(U), A.motes(U, lowPower), A.flames(U)]) glow.push(still(o)); still(A.falls(U)); more?.();
+  for (const o of [A.shafts(U, lowPower), A.motes(U, lowPower), A.flames(U)]) glow.push(still(o)); still(A.falls(U)); more?.();
 
   // ---- 草木、水汽、贴地的暗影 ----
   const plan = N.planting(lowPower); await pause(); reseed(4); const warm = (q) => [.86 + .34 * q, .9 + .22 * q, .8 + .2 * q], ground = (t) => place(t.x, N.land(t.x, t.z) - .06, t.z, noise(t.x * 3, t.z * 3) * 14, 0, 0, [t.s, t.s * (.95 + .1 * noise(t.z, t.x)), t.s]);

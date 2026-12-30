@@ -29,17 +29,17 @@ vec3 vihara(vec3 q,vec3 n,float hz,float deep,float top,float ph){
   vec3 b=max(vec3(side>.02?9.:hz-abs(q.x),min(q.y,top+.35-q.y),min(q.z-I,abs(I+deep-q.z))),0.), c=1.-.40*exp(-b*2.8)*(1.-abs(n)); return e*c.x*c.y*c.z;
 }
 vec3 chaitya(vec3 q,vec3 n){
-  const float A=${f2(C19.apse)}; vec3 day=vec3(.95,.96,.88); if(q.z<${f2(C19.wall + .02)}) return day*.62;
+  const float A=${f2(C19.apse)}; vec3 day=vec3(.95,.96,.88); if(q.z<${f2(C19.wall - .03)}) return day*.62;
   float r=q.z>A?length(vec2(q.x,q.z-A)):abs(q.x), aisle=smoothstep(1.75,2.35,r)*(1.-smoothstep(3.3,3.45,q.y));
   vec3 e=day*4.2*area(q,n,vec3(0.,5.55,.75),6.4)*mix(1.,.34,aisle)+day*2.*area(q,n,vec3(0.,1.35,.7),3.8)*mix(1.,.6,aisle);
   vec3 d=vec3(.55,2.9,A-1.7)-q; float s=dot(d,d); vec3 l=d/sqrt(s); e+=vec3(1.,.74,.44)*1.15*max(0.,dot(n,l)*.8+.2)*smoothstep(-.2,.5,l.z+.15)*2.6/(3.14*s+3.)*mix(1.,.5,aisle);
   e+=vec3(.17,.145,.105)*mix(1.,.62,aisle)*(1.-.25*smoothstep(4.9,7.4,q.y)); vec2 b=max(vec2(3.66-r,min(q.y,q.y<3.4&&r>1.8?3.4-q.y:9.)),0.); return e*(1.-.4*exp(-b.x*3.)*(1.-abs(n.y)))*(1.-.38*exp(-b.y*2.6)*(1.-abs(n.y)));
 }
-vec3 lampAt(vec3 w,vec3 n){ vec3 e=vec3(0.); for(int i=0;i<${LAMPS.length};i++){ vec3 d=lamps[i].xyz-w; float r=dot(d,d); if(r>30.) continue; e+=vec3(1.,.56,.22)*max(0.,.22+.78*dot(n,d)/sqrt(r))*(.9+.1*sin(clock*7.+float(i)*2.4)*sin(clock*3.1))/(.45+r)*(1.-r/30.); } return e*.95; }
+vec3 lampAt(vec3 w,vec3 n,int a,int b){ vec3 e=vec3(0.); for(int i=a;i<b;i++){ vec3 d=lamps[i].xyz-w; float r=dot(d,d); if(r>30.) continue; e+=vec3(1.,.56,.22)*max(0.,.22+.78*dot(n,d)/sqrt(r))*(.9+.1*sin(clock*7.+float(i)*2.4)*sin(clock*3.1))/(.45+r)*(1.-r/30.); } return e*.95; }
 bool cave(vec3 w,vec3 n,out vec3 E){
   E=vec3(0.); vec3 q=w-vec3(0.,${f2(TERRACE)},0.); if(q.y<-.2||q.y>8.) return false; float z=${f2(C17.z)}-w.z;
-  if(z>0.&&z<34.&&w.x>-36.&&w.x<21.){ vec3 m=vec3(n.x,n.y,-n.z); if(w.x<${f2((C16.x - C16.half + C17.x + C17.half) / 2)}) E=vihara(vec3(w.x-(${f2(C17.x)}),q.y,z),m,${f2(C17.half)},${f2(C17.deep)},${f2(C17.h)},${f2(C17.ph)}); else E=vihara(vec3(w.x-(${f2(C16.x)}),q.y,z),m,${f2(C16.half)},${f2(C16.deep)},${f2(C16.h)},${f2(C16.ph)}); E+=lampAt(w,n); return true; }
-  float d=${f2(C19.x)}-w.x; if(d>.02&&d<15.4&&abs(w.z-(${f2(C19.z)}))<4.){ E=chaitya(vec3(${f2(C19.z)}-w.z,q.y,d),vec3(-n.z,n.y,-n.x))+lampAt(w,n); return true; }
+  if(z>0.&&z<34.&&w.x>-36.&&w.x<21.){ vec3 m=vec3(n.x,n.y,-n.z); if(w.x<${f2((C16.x - C16.half + C17.x + C17.half) / 2)}){ E=vihara(vec3(w.x-(${f2(C17.x)}),q.y,z),m,${f2(C17.half)},${f2(C17.deep)},${f2(C17.h)},${f2(C17.ph)})+lampAt(w,n,0,${LAMPS.findIndex((p) => p.key === '16')}); return true; } E=vihara(vec3(w.x-(${f2(C16.x)}),q.y,z),m,${f2(C16.half)},${f2(C16.deep)},${f2(C16.h)},${f2(C16.ph)}); E+=lampAt(w,n,${LAMPS.findIndex((p) => p.key === '16')},${LAMPS.findIndex((p) => p.key === '19')}); return true; }
+  float d=${f2(C19.x)}-w.x; if(d>.02&&d<15.4&&abs(w.z-(${f2(C19.z)}))<4.){ E=chaitya(vec3(${f2(C19.z)}-w.z,q.y,d),vec3(-n.z,n.y,-n.x))+lampAt(w,n,${LAMPS.findIndex((p) => p.key === '19')},${LAMPS.length}); return true; }
   return false; }
 `;
 const INDOOR = `{ vec3 wn=inverseTransformDirection(normal,viewMatrix), E; if(cave(wpos,wn,E)){ reflectedLight.indirectDiffuse=E*diffuseColor.rgb*.3183; reflectedLight.indirectSpecular=vec3(0.); reflectedLight.directSpecular*=.3; reflectedLight.directDiffuse*=.5; }
@@ -112,7 +112,7 @@ vec2 q=vec2(wpos.x+wpos.z,wpos.y); float n1=fb(q*1.7+3.), n2=fb(vec2(q.x*5.,q.y*
 vec3 stone=vec3(.27,.245,.21)*(.75+.5*n1); c=mix(c,stone,(out_?.55:.22)+.45*smoothstep(.55,.72,n1*.5+n2*.5)); c*=.74+.34*n2+.2*n3; if(out_){ c*=1.-.5*smoothstep(.55,.72,ns(vec2(q.x*1.6,q.y*.1))*.6+ns(vec2(q.x*4.3,q.y*.16+9.))*.4); c=mix(c,vec3(.13,.16,.07),.55*smoothstep(.4,.95,up.y)*smoothstep(.4,.62,n1)); }
 diffuseColor.rgb=c; dint_=ns(vec2(uv0.x*11.+uv0.y*8.,uv0.y*17.-uv0.x*9.))*.010*near_;`, bump: 'normal=dent(normal,dint_);' });
   const stone = shade(solid({ roughness: .88 }), 's', { peek: '', body: `float n1=fb(wpos.xz*.9+wpos.y*.6), sp=ns((wpos.xz+wpos.y*.7)*23.); vec3 up=normalize(cross(dFdx(wpos),dFdy(wpos))); diffuseColor.rgb*=.72+.5*n1+.3*(sp-.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.135,.045)*(.7+.6*sp),smoothstep(.45,.9,up.y)*smoothstep(.44,.66,fb(wpos.xz*1.4+4.))*.7); diffuseColor.rgb*=mix(.42,1.,smoothstep(${f2(WATER + .05)},${f2(WATER + .4)},wpos.y));` });
-  const bark = shade(solid({ roughness: 1 }), 'k', { body: 'diffuseColor.rgb*=(.55+.7*ns(vec2(uv0.x*14.,uv0.y*3.)))*(.7+.5*fb(wpos.xz*2.+wpos.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.15,.07),.5*smoothstep(.5,.7,fb(vec2(uv0.x*3.,uv0.y)+8.)));' });
+  const bark = shade(solid({ roughness: 1 }), 'k', { body: 'float fu=ns(vec2(uv0.x*34.,wpos.y*1.3))*.65+ns(vec2(uv0.x*71.,wpos.y*2.9))*.35; diffuseColor.rgb*=(.22+.85*smoothstep(.2,.8,fu))*(.6+.5*fb(wpos.xz*2.+wpos.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.15,.07),.5*smoothstep(.5,.7,fb(vec2(uv0.x*3.,uv0.y)+8.)));' });
   const leafy = (key, sway, peek) => shade(new T.MeshStandardMaterial({ map: leafMap, vertexColors: true, alphaTest: .42, side: T.DoubleSide, roughness: .72 }), key, { peek, vert: `vec3 at_=(instanceMatrix*vec4(transformed,1.)).xyz; float sway=${sway}; transformed.x+=sin(clock*1.2+at_.x*.7+at_.z*.5+at_.y*.4)*sway; transformed.z+=cos(clock*.95+at_.z*.8+at_.y*.3)*sway;`, body: 'diffuseColor.a*=1.+.45*max(0.,log2(max(1.,length(fwidth(vMapUv)*vec2(4.,1.))*256.)));', bump: 'normal=normalize(vNormal);', glow: `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.,.4)*(.01+.42*pow(max(0.,dot(normalize(wpos-cameraPosition),${sunVec})),2.5));` });
   const leaf = leafy('f', 'max(0.,position.y-1.5)*.009', PEEK), wild = leafy('h', 'max(0.,position.y)*.05', ''); // wild：矮草、藤、远树，不会挡镜头，不为镜头挖洞
   // 地：草、湿泥、落叶，河滩的卵石和潮边，踩出来的路。颜色：r 路、g 河滩、b 暗

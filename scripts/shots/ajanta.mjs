@@ -10,7 +10,7 @@ export default async function ({ app, ev, send, until, shot, sleep, args: [mode,
     const to = (x, z) => ev(`__js.walker.to({x:${x},z:${z}})`), at = () => room.where(me), when = async (ok, s = 60) => { const stop = Date.now() + s * 1000; while (!ok(at())) { if (Date.now() > stop) throw new Error('走不到，停在 ' + JSON.stringify(at())); await sleep(80); } };
     const T0 = Date.now(), snap = async (name) => { await shot(name); console.log(((Date.now() - T0) / 1000).toFixed(1) + ' 秒', name, JSON.stringify(at()), await stats()); };
     await come('mogao'); await put(-33, -20, 0, .16, 8); await sleep(1200); await snap('entrance'); await to(-27.9, -37.3); await when(() => p().map === 'ajanta', 15); await come('ajanta'); await snap('arrive');
-    await put(52, -16, 1.45, .1, 7); await to(-22, -36); await when((q) => q.x < 38); await snap('stairs'); await cam(.25, .06, 4); await when((q) => q.z < -30.4); await snap('dark17'); await when((q) => q.z < -35.6); await sleep(1800); await snap('in17');
+    await put(52, -16, 1.45, .1, 7); await to(38, -19); await when((q) => q.x < 41); await snap('stairs'); await put(-17, -27.4, 1.2, .08, 5); await snap('porch17'); await to(-22, -36); await cam(.25, .06, 4); await when((q) => q.z < -30.4); await snap('dark17'); await when((q) => q.z < -35.6); await sleep(1800); await snap('in17');
     await put(-48.6, 6, 1.57, .02, 5); await to(-62.6, 6.4); await when((q) => q.x < -62); await sleep(1800); await snap('in19'); await to(-74, 6); await when((q) => q.x < -73.4); await cam(-1.57, .1, 3); await sleep(500); await snap('round19'); return;
   }
   await come('ajanta'); await shot('arrive'); console.log('到了', JSON.stringify(room.where(me)), await stats()); await sleep(3500);
