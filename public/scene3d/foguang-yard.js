@@ -96,21 +96,21 @@ function gabled(wood, tiles, wall, { w, d, col, bays, reach, over, pitch, sets =
 function worldRow(b, pts, lowPower) { // tileRow 用的是世界坐标：照当前的坐标系换过去
   const m = b.stack[b.stack.length - 1], v = new T.Vector3(), q = new T.Vector3(1, 0, 0).transformDirection(m); tileRow(b, pts.map((p) => v.set(...p).applyMatrix4(m).toArray()), q.toArray(), .125, TILE, lowPower ? 2 : 4);
 }
-export function houses(lowPower) {
+export function* houses(lowPower) {
   const wood = new Batch(), tiles = new Batch(), stone = new Batch(), wall = new Batch(), at = (m, f) => wood.within(m, () => tiles.within(m, () => stone.within(m, () => wall.within(m, f)))); reseed(1137);
   const W = WENSHU; at(place(W.x, W.base, W.z), () => { // 文殊殿：七间、悬山
     gabled(wood, tiles, wall, { w: 2 * (W.hw - W.out), d: 2 * (W.hd - W.out), col: 4.3, bays: 7, reach: 2.4, over: 1.5, pitch: .26, sets: 1, lowPower });
     stone.put(bx(2 * W.hw, W.base, 2 * W.hd, .03), DARK, place(0, -W.base / 2 - .01, 0)); stone.put(bx(2 * W.hw + .1, .14, .5, .02), STONE, place(0, -.06, W.hd - .2)); for (let i = 0; i < 5; i++) stone.put(bx(5, W.base / 5, .5, .02), STONE, place(0, -W.base / 5 * (i + .5) - .01, W.hd + .16 + i * .33));
   });
-  at(place(GATE.x, .12, 0, PI / 2), () => { gabled(wood, tiles, wall, { w: 2 * GATE.hd, d: 2 * GATE.hw - 1, col: 3.5, bays: 5, reach: 1, over: .15, pitch: .3, open: true, lowPower, plain: true }); }); // 山门：朝外的一面在 -x；这里做朝里的一面
-  for (const s of [-1, 1]) at(place(2, MID.y + .3, s * 19.5, s > 0 ? PI : 0), () => { gabled(wood, tiles, wall, { w: 13, d: 7, col: 3.4, bays: 3, reach: 1.1, over: .2, pitch: .3, lowPower, plain: true }); stone.put(bx(14, .5, 8.6, .03), DARK, place(0, -.26, 0)); });
-  return { wood: wood.build(), tiles: tiles.build(), stone: stone.build(), wall: wall.build() };
+  yield; at(place(GATE.x, .12, 0, PI / 2), () => { gabled(wood, tiles, wall, { w: 2 * GATE.hd, d: 2 * GATE.hw - 1, col: 3.5, bays: 5, reach: 1, over: .15, pitch: .3, open: true, lowPower, plain: true }); }); // 山门：朝外的一面在 -x；这里做朝里的一面
+  for (const s of [-1, 1]) yield at(place(2, MID.y + .3, s * 19.5, s > 0 ? PI : 0), () => { gabled(wood, tiles, wall, { w: 13, d: 7, col: 3.4, bays: 3, reach: 1.1, over: .2, pitch: .3, lowPower, plain: true }); stone.put(bx(14, .5, 8.6, .03), DARK, place(0, -.26, 0)); });
+  yield; const out = {}; for (const [k, b] of Object.entries({ wood, tiles, stone, wall })) { out[k] = b.build(); yield; } return out;
 }
 
 // ---- 石经幢、祖师塔、旧柱础 ----
 const petals = (r0, y0, r1, y1, n, bulge, seg = 6) => sheet((u, v) => { const a = u * PI * 2, k = Math.abs(Math.sin(a * n / 2)) ** .6, r = r0 + (r1 - r0) * v + bulge * k * Math.sin(v * PI * .9 + .2); return [Math.cos(a) * r, y0 + (y1 - y0) * v - .05 * (1 - k) * (y1 > y0 ? v : 1 - v), Math.sin(a) * r]; }, n * seg, 5, [r0 * 6, 1], [0, 0, 0]);
 function ring(b, r0, y0, r1, y1, n, bulge, c) { const g = petals(r0, y0, r1, y1, n, bulge); const p = g.attributes.position, m = g.attributes.normal; let k = 0; for (let i = 0; i < p.count; i++) k += p.getX(i) * m.getX(i) + p.getZ(i) * m.getZ(i); if (k < 0) { for (let i = 0; i < g.index.count; i += 3) { const q = g.index.getX(i); g.index.setX(i, g.index.getX(i + 1)); g.index.setX(i + 1, q); } for (let i = 0; i < m.array.length; i++) m.array[i] *= -1; } b.put(g, c); }
-export function pillars() {
+export function* pillars() {
   const all = new Batch(), S = 0xa39d91; let b = new Batch(); reseed(877);
   b.within(place(PILLAR857.x, TOP, 0), () => { // 大中十一年幢，高 3.24 米：方土衬石、八角座、狮子、仰覆莲、幢身、宝盖、矮柱、莲瓣和宝珠
     b.put(bx(1.42, .1, 1.42, .02), S, place(0, -.03, 0)); b.put(stack([[.02, .62], [.14, .62], [.2, .52], [.44, .47], [.5, .58], [.6, .58]], 8), S);
@@ -119,7 +119,7 @@ export function pillars() {
     b.put(stack([[1.34, .29], [2.46, .28]], 8), 0xb0a899); b.put(stack([[2.44, .3], [2.5, .47], [2.68, .45], [2.72, .36]], 8), S); for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * PI * 2; b.put(round([[.001, -.07], [.05, 0], [.001, .07]], 8), S, place(Math.cos(a) * .48, 2.56, Math.sin(a) * .48)); }
     b.put(stack([[2.72, .22], [2.94, .21]], 8), S); ring(b, .2, 2.93, .3, 3.04, 8, .03, S); b.put(round([[.12, 3.02], [.13, 3.08], [.1, 3.17], [.001, 3.24]], 12), S);
   });
-  all.join(shadeIn(b.build(), .05, .6)); b = new Batch();
+  yield; all.join(shadeIn(b.build(), .05, .6)); yield; b = new Batch();
   b.within(place(PILLAR877.x, 0, PILLAR877.z), () => { // 乾符四年幢，高 4.90 米：八角须弥座、伎乐八龛、幢身、宝盖、攒尖屋盖、山花蕉叶、覆钵宝珠
     b.put(bx(1.9, .12, 1.9, .02), S, place(0, -.02, 0)); b.put(stack([[.04, .82], [.2, .82], [.24, .76]], 8), S); ring(b, .76, .24, .56, .42, 16, .06, S); b.put(stack([[.4, .52], [.86, .52]], 8), S); for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * PI * 2; b.put(slab([[-.15, 0], [.15, 0], [.15, .22], [0, .32], [-.15, .22]], .03, .006), 0x6f695e, place(Math.cos(a) * .53, .47, Math.sin(a) * .53, PI / 2 - a)); b.put(round([[.001, 0], [.07, .06], [.045, .16], [.04, .23], [.001, .26]], 8), S, place(Math.cos(a) * .54, .48, Math.sin(a) * .54)); }
     b.put(stack([[.86, .56], [.92, .66], [1.0, .66]], 8), S); for (let k = 0; k < 2; k++) ring(b, .52 + k * .06, 1.0 + k * .12, .7 + k * .05, 1.2 + k * .13, 12, .05, S); b.put(round([[.74, 1.33], [.74, 1.4], [.001, 1.41]], 24), S); b.put(stack([[1.4, .41], [2.98, .39]], 8), 0xb0a899);
@@ -127,7 +127,7 @@ export function pillars() {
     b.put(stack([[3.34, .3], [3.66, .29]], 8), S); b.put(stack([[3.62, .34], [3.7, .7], [3.78, .68], [3.9, .42], [4.06, .22]], 8), S); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; b.put(slab([[-.1, 0], [.1, 0], [.12, .16], [0, .3], [-.12, .16]], .05, .01), S, place(Math.cos(a) * .24, 4.06, Math.sin(a) * .24, PI / 2 - a, -.25)); }
     b.put(round([[.2, 4.06], [.21, 4.22], [.12, 4.36], [.001, 4.4]], 16), S); ring(b, .1, 4.36, .24, 4.5, 8, .03, S); b.put(round([[.1, 4.46], [.16, 4.6], [.13, 4.74], [.001, 4.9]], 14), S);
   });
-  all.join(shadeIn(b.build(), .06, .6)); b = new Batch(); BASES.forEach((p, i) => b.within(place(p.x, MID.y, p.z, i), () => { b.put(bx(1.16, .36, 1.16, .04), DARK, place(0, .12, 0)); b.put(round([[.54, .28], [.5, .38], [.4, .44], [.001, .45]], 24), S); }));
+  yield; all.join(shadeIn(b.build(), .06, .6)); yield; b = new Batch(); BASES.forEach((p, i) => b.within(place(p.x, MID.y, p.z, i), () => { b.put(bx(1.16, .36, 1.16, .04), DARK, place(0, .12, 0)); b.put(round([[.54, .28], [.5, .38], [.4, .44], [.001, .45]], 24), S); }));
   return all.join(b.build()).build();
 }
 export function pagoda() { // 祖师塔：砖砌，六角两层，刷白

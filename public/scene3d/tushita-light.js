@@ -198,14 +198,14 @@ export function materials(uniforms, low) {
 
 // 一丛叶：红 = 明暗，绿 = 金（脉、花心），蓝 = 金里偏白，alpha = 有没有
 export function sprayTexture(n = 128) {
-  seedAt(5); const px = new Uint8Array(n * n * 4), leaves = Array.from({ length: 34 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + .5) / 34) * .37; return [.5 + Math.cos(a) * r, .5 + Math.sin(a) * r, a + span(-.5, .5), span(.085, .125), span(.35, 1)]; });
+  seedAt(5); const px = new Uint8Array(n * n * 4), leaves = Array.from({ length: 34 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + .5) / 34) * .37; return [.5 + Math.cos(a) * r, .5 + Math.sin(a) * r, a + span(-.5, .5), span(.085, .125), span(.35, 1)]; }), lean = leaves.map((l) => [...l, Math.cos(l[2]), Math.sin(l[2])]), hearts = leaves.filter((l) => l[4] > .9);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const o = (x + y * n) * 4, u = (x + .5) / n, v = (y + .5) / n; let c = [0, 0, 0, 0];
-    for (const [cx, cy, a, l, t] of leaves) {
-      const dx = u - cx, dy = v - cy, s = dx * Math.cos(a) + dy * Math.sin(a), w = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)), k = s / l; if (k < -1 || k > 1) continue; const half = l * .52 * (1 - k * k) ** .8 * (1 - .25 * k);
+    for (let q = 0; q < lean.length; q++) { const m = lean[q], cx = m[0], cy = m[1], l = m[3], t = m[4], C = m[5], S = m[6];
+      const dx = u - cx, dy = v - cy, s = dx * C + dy * S, w = Math.abs(-dx * S + dy * C), k = s / l; if (k < -1 || k > 1) continue; const half = l * .52 * (1 - k * k) ** .8 * (1 - .25 * k);
       if (w < half) c = [80 + 150 * t * (.65 + .35 * w / half), w < .0045 ? 90 : 0, 0, 255]; else if (w < half + .007 && c[3] < 200) c = [c[0], c[1], c[2], Math.max(c[3], 90)];
     }
-    for (const [cx, cy, , , t] of leaves) if (t > .9) { const r = Math.hypot(u - cx, v - cy); if (r < .028) c = [230, 255, r < .014 ? 230 : 60, 255]; }
+    for (const [cx, cy] of hearts) { const r = Math.hypot(u - cx, v - cy); if (r < .028) c = [230, 255, r < .014 ? 230 : 60, 255]; }
     px.set(c, o);
   }
   const t = new T.DataTexture(px, n, n, T.RGBAFormat); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;

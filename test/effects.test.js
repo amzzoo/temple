@@ -95,6 +95,12 @@ test('图片模式复用本地贴图，缺图回落，关掉后释放已载入�
  assert.deepEqual(progress.at(-1),{done:0,failed:0});
  surfaces.dispose();
 });
+test('夜里身边没有灯：灯还挂着，盏数不变，影子图也要先画一张（没有图，受光的东西整批画不出来，#758）',()=>{
+ const scene=new THREE.Scene(),world={blocks:{lanternA:[[0,0],[2,2]]},objects:{lampstand:{x:8,z:0}}},lights=createTempleLights(scene,world,2);
+ lights.update({x:60,z:60},1,0,{on:true,strength:1},true);
+ const [light]=scene.children;assert.equal(scene.children.length,2);assert.equal(light.intensity,0);assert.equal(light.castShadow,true);assert.equal(light.shadow.needsUpdate,true);
+ lights.update({x:1,z:1},1,0,{on:true,strength:1},true);assert.equal(scene.children.length,2);assert.ok(light.intensity>0);
+});
 test('暖灯受附近位置与实际供灯状态限制，日光投影只跟随启用时的近景',()=>{
  const scene=new THREE.Scene(),sun=new THREE.DirectionalLight();
  const world={blocks:{lanternA:[[0,0],[2,2]],lanternB:[[20,20],[22,22]]},objects:{lampstand:{x:8,z:0}}};

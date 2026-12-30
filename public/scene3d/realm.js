@@ -6,6 +6,7 @@ import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
 import { createFlights, flySpotOf, cameraRise } from './flight.js';
 import { createExitGlow } from './exit-glow.js';
+import { arrivals, dawn } from './warm.js';
 import { armLength, arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt, walkable, flyHigh, roofAt } from '../shared/room.js';
@@ -26,17 +27,6 @@ export function groundPick(o, d, elevation, far = 180) {
 }
 
 export { arrivalYaw };
-
-// 地方还没载好时的背景：从淡青到天边的米白，和天上各处的天空接近；不用灯光，不会是黑的
-function dawn() {
-  const n = 64, px = new Uint8Array(n * 4), stops = [[0, [226, 231, 230]], [.42, [240, 235, 222]], [.6, [205, 222, 231]], [1, [134, 176, 214]]]; // 由下往上
-  for (let i = 0; i < n; i++) {
-    const v = i / (n - 1), k = Math.max(1, stops.findIndex((s) => s[0] >= v)), [a, p] = stops[k - 1], [b, q] = stops[k], t = (v - a) / (b - a);
-    px.set([...p.map((c, j) => c + (q[j] - c) * t), 255], i * 4);
-  }
-  const tex = new THREE.DataTexture(px, 1, n); tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
-  return tex;
-}
 
 // 场景模块还没有、或下载不到时顶替的样子：照共享地图铺平地、放方块，路线照样走得通
 function plainScene(scene, elevation) {
@@ -80,10 +70,10 @@ export function createRealm(cv, opts, { elevation, load }) {
   const kept = { auto: renderer.shadowMap.autoUpdate, on: renderer.shadowMap.enabled, type: renderer.shadowMap.type, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
   const scene = new THREE.Scene();
-  const waiting = scene.background = dawn();
+  const waiting = scene.background = dawn(), empty = new THREE.Scene(); empty.background = waiting; // 地方还没好以前只画 empty：不画建到一半的，也不会为它停下来编译
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
-  let built = null, exits = null; // exits：可以去下一处的地方的光（#734）
+  let built = null, exits = null, shown = false, risen = false; const times = {}, stamp = (k) => { times[k] = Math.round(performance.now()); }; stamp('start'); // exits：可以去下一处的地方的光（#734）
 
   function release(root) {
     const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose?.(); } };
@@ -98,17 +88,32 @@ export function createRealm(cv, opts, { elevation, load }) {
     for (const v of [root.background, root.environment]) if (v?.isTexture) free(v);
   }
   function dispose() {
-    life.abort(); built?.dispose?.(); exits?.dispose(); people.dispose(); release(scene); waiting.dispose();
+    life.abort(); come.dispose(); built?.dispose?.(); exits?.dispose(); people.dispose(); release(scene); waiting.dispose();
     Object.assign(renderer.shadowMap, { autoUpdate: kept.auto, enabled: kept.on, type: kept.type });
     renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure;
     renderer.renderLists.dispose();
   }
 
+  // 天、地、主路、自己的人先出来，能走；其余由近到远淡入（warm.js 的 arrivals）
+  const come = arrivals(renderer, scene, camera, { signal: life.signal, onShow: () => { renderer.shadowMap.needsUpdate = true; } });
+  let see; const seen = new Promise((r) => { see = r; });
+  const dress = (tms) => { built?.update?.(tms, focus); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); };
+  async function show(part, list) {
+    if (part.far) { camera.far = part.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
+    if (part.pitch !== undefined && cam.pitch === CAM.pitch) cam.pitch = part.pitch; // 有高塔的地方：还没转过镜头，就往上看一点
+    built = part; await people.ready; if (life.signal.aborted) return;
+    crowd.visible = marker.visible = true; dress(performance.now()); stamp('built'); crowd.traverse((o) => { if (list && o.material) list.push(o); });
+    try { await come.first(list && [...new Set(list)]); } catch (e) { if (life.signal.aborted) return; console.warn('[realm] 着色器没有先编译：', e); }
+    shown = true; renderer.shadowMap.needsUpdate = true; stamp('ground'); see();
+  }
+  const FIRST = /sky|dome|heaven|ground|grounds|land|sea|water|river|floor|rock|cliff|valley|path|road|terrace/i; // 场景没有自己说先后：照名字挑天、地、水
+  const pick = (test) => { const out = []; scene.traverseVisible((o) => { if (o.material && test(o)) out.push(o); }); return out; };
+
   async function buildPlace() {
     // 做到一半失败时，把它已经放进来的拿掉，不会和顶替的混在一起
     const before = new Set(scene.children), look = { background: scene.background, fog: scene.fog, environment: scene.environment };
-    let b;
-    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal }) || {}; }
+    let b, early = null; const first = (part = {}) => { early ??= show(part, pick(() => true)); }; // 场景建好天、地、路、灯就叫 first({ update, far })，不用等它
+    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first }) || {}; }
     catch (e) {
       if (life.signal.aborted) return;
       console.warn('[realm] 场景用简单的地面顶替：', e);
@@ -117,10 +122,11 @@ export function createRealm(cv, opts, { elevation, load }) {
       b = plainScene(scene, elevation);
     }
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
-    if (b.far) { camera.far = b.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
-    if (b.pitch !== undefined && cam.pitch === CAM.pitch) cam.pitch = b.pitch; // 有高塔的地方：还没转过镜头，就往上看一点
     exits = createExitGlow(scene, { ...opts, hour: null, heightAt: stand }); // 天上不照人间的时辰
-    built = b; crowd.visible = marker.visible = true;
+    if (early) { await early; if (life.signal.aborted) return b.dispose?.(); if (b.far) { camera.far = b.far; camera.updateProjectionMatrix(); } built = b; dress(performance.now()); }
+    else { const some = pick((o) => (b.first || FIRST).test(o.name)); if (b.together) for (const o of pick((o) => o.name)) o.userData.together ??= b.together(o.name); // first、together：场景说哪几件先出、哪几件是一座房子要一起出
+      await show(b, some.length > 1 ? some : null); if (life.signal.aborted) return b.dispose?.(); }
+    renderer.shadowMap.needsUpdate = true; come.open(); come.all.then(() => stamp('all'));
   }
 
   const crowd = new THREE.Group(); crowd.visible = false; // 访客都在这一组；地方载好、有了灯光和地面才画
@@ -130,7 +136,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   marker.rotation.x = -Math.PI / 2; marker.visible = false;
   scene.add(crowd, marker);
   let markerT = -1000;
-  const ready = Promise.all([buildPlace(), people.ready]).then(() => { if (!life.signal.aborted) renderer.shadowMap.needsUpdate = true; });
+  const whole = buildPlace(), ready = Promise.race([seen, whole]); // 看得到地面、能走就算好了（地名这时浮出来）；全部到齐是 complete
 
   // ---------- 视角 ----------
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
@@ -187,7 +193,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     ndc.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2);
     ray.setFromCamera(ndc, camera);
     let best = null, distance = Infinity;
-    for (const [id, f] of crowd.visible ? people.figures : []) { // 还没画出来的点不到
+    for (const [id, f] of built ? people.figures : []) { // 还没画出来的点不到
       if (id === S.me || !S.people.has(id)) continue;
       const near = ray.intersectObject(f.group, true).find((h) => h.object.visible);
       if (near && near.distance < distance) { distance = near.distance; best = { kind: 'person', p: S.people.get(id) }; }
@@ -231,7 +237,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     placeCamera();
     built?.update?.(tms, focus); exits?.update(tms, camera, H);
     air.keep(S.people);
-    if (crowd.visible) people.update(tms, faceYaw, camera, H); // 地方载好才画：光照场景里的灯
+    if (shown) people.update(tms, faceYaw, camera, H); // 地方载好才画：光照场景里的灯
   }
   let last = 0;
   function frame(tms) {
@@ -239,7 +245,10 @@ export function createRealm(cv, opts, { elevation, load }) {
     requestAnimationFrame(frame);
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
-    update(tms); renderer.render(scene, camera);
+    update(tms);
+    if (!shown || !risen) renderer.render(empty, camera);
+    if (!shown) return; if (!risen) { risen = true; come.crossfade?.snap(); } // 从那一片天色化开
+    come.frame(() => renderer.render(scene, camera));
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   on(window, 'resize', resize);
@@ -254,13 +263,14 @@ export function createRealm(cv, opts, { elevation, load }) {
   }
 
   return {
-    FX, three: true, ready, on, renderer, dispose, camYaw: () => cam.yaw, monks: () => [], monkBow() {}, visit() {}, hit, seat, follow(value) { following = value; },
+    FX, three: true, ready, complete: Promise.all([whole, come.all]), on, renderer, dispose, camYaw: () => cam.yaw, monks: () => [], monkBow() {}, visit() {}, hit, seat, follow(value) { following = value; },
     invalidate() {}, ring() {}, flare() {}, arc() {},
     get width() { return W; },
     debug: {
+      times, arrivals: come.state,
       cam, tapAt, visitors: people.debug, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
       people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z, h: air.get(id) })),
-      me() { const g = people.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: crowd.visible } : { visible: false }; },
+      me() { const g = people.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: shown } : { visible: false }; },
     },
   };
 }

@@ -266,7 +266,16 @@ const NEXT = {
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
 let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
+// 从这一处走出去要用的走路程序（几十 KB）：入寺以后一有空就先下载，手机画质也做。不先下载的话，换图时快照要等它到才处理，
+// 这段时间状态是「正在入寺」，看起来像断线（#758）
+const KIT = { nalanda: 'mountain', bamboo: 'jeta', mountain: 'sumeru' }, kitAsked = new Set();
+function kitAhead() {
+  const next = KIT[S.map] || 'mountain';
+  if (!scene3d || kitAsked.has(next) || navigator.connection?.saveData || !canAct()) return;
+  kitAsked.add(next); whenIdle(() => loadKit(next)?.catch(() => {})); // 失败了不管：真的走过去时再下载
+}
 function lookAhead() {
+  kitAhead();
   const p = S.people.get(S.me);
   if (!NEXT[S.map] || !placeReady || lowPower || navigator.connection?.saveData || document.hidden || !canAct() || !p) return;
   const at = posAt(p, Date.now()), next = [NEXT[S.map]].flat().find((next) => !ahead[next.map] && next.near(at));

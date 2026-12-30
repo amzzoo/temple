@@ -1,8 +1,8 @@
 {
-  "protocol": 66,
+  "protocol": 65,
   "why": "没发布过，还在同一个 PR 里",
   "files": {
-    "shared/rules.js": "feb4564e0a3c3e0388fd57ccbe1038e6b0c9d4dc0482543230f06b10261f48c9",
+    "shared/rules.js": "0a7200ad0ba015de902e2929b5629d62fab3cf91519e7ecf09f0c8dfbb65caab",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",

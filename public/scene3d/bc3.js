@@ -1,6 +1,7 @@
 // 静山寺 · 贴图在显卡里压成 BC3（S3TC）：下载仍是 webp，显存只要四分之一（一张 2048×2048 连缩小图 5.3 MB，不压 21.3）。
 // KTX2 要先在本机转档、还要带一份解码的 wasm，档案也比 webp 大；这里载入时让显卡自己压一次，几毫秒，不多下载。做法和量到的数字：docs/sutra/vista.md。
 import * as T from '../vendor/three.module.min.js';
+import { rehearsed } from './warm.js';
 
 export const canSqueeze = (renderer) => !!renderer?.extensions?.has('WEBGL_compressed_texture_s3tc') && renderer.extensions.has('WEBGL_compressed_texture_s3tc_srgb');
 
@@ -22,18 +23,21 @@ void main(){
   block=uvec4(e0|e1<<8|(low&65535u)<<16, high, c0|c1<<16, bits);
 }`;
 
-// 回传压好的贴图，原来的放掉；显卡不支援就原样还回去
-export function squeeze(renderer, texture) {
+// 回传压好的贴图，原来的放掉；显卡不支援就原样还回去。压的那段程序先在旁边编译好（warm.js），不占住主线程
+export async function squeeze(renderer, texture, signal) {
   if (!canSqueeze(renderer) || !texture.image?.width || texture.image.width % 4 || texture.image.height % 4) return texture;
+  const made = await rehearsed(renderer, (r, dry) => press(r, texture, dry), signal);
+  texture.dispose(); texture.image.close?.(); return made;
+}
+function press(renderer, texture, dry) {
   const { width, height } = texture.image, scene = new T.Scene(), camera = new T.Camera(), level = { value: 0 }, mips = [], old = { target: renderer.getRenderTarget(), clear: renderer.autoClear };
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: { map: { value: texture }, level }, vertexShader: 'void main(){ gl_Position=vec4(position,1.); }', fragmentShader: ENCODE, depthTest: false, depthWrite: false, blending: T.NoBlending }), o = new T.Mesh(g, m); o.frustumCulled = false; scene.add(o); renderer.autoClear = false;
   for (let w = width, h = height, l = 0; ; w = Math.max(1, w >> 1), h = Math.max(1, h >> 1), l++) {
     const bw = Math.ceil(w / 4), bh = Math.ceil(h / 4), target = new T.WebGLRenderTarget(bw, bh, { format: T.RGBAIntegerFormat, type: T.UnsignedIntType, internalFormat: 'RGBA32UI', minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }), data = new Uint32Array(bw * bh * 4);
     level.value = l; renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.readRenderTargetPixels(target, 0, 0, bw, bh, data); target.dispose(); mips.push({ data: new Uint8Array(data.buffer), width: w, height: h });
-    if (w === 1 && h === 1) break;
+    if (dry || w === 1 && h === 1) break;
   }
-  renderer.setRenderTarget(old.target); renderer.autoClear = old.clear; g.dispose(); m.dispose();
-  const t = new T.CompressedTexture(mips, width, height, T.RGBA_S3TC_DXT5_Format, T.UnsignedByteType, T.UVMapping, texture.wrapS, texture.wrapT, T.LinearFilter, T.LinearMipmapLinearFilter, texture.anisotropy, T.SRGBColorSpace); t.needsUpdate = true;
-  texture.dispose(); texture.image.close?.(); return t;
+  renderer.setRenderTarget(old.target); renderer.autoClear = old.clear; if (dry) return () => { g.dispose(); m.dispose(); }; g.dispose(); m.dispose();
+  const t = new T.CompressedTexture(mips, width, height, T.RGBA_S3TC_DXT5_Format, T.UnsignedByteType, T.UVMapping, texture.wrapS, texture.wrapT, T.LinearFilter, T.LinearMipmapLinearFilter, texture.anisotropy, T.SRGBColorSpace); t.needsUpdate = true; return t;
 }

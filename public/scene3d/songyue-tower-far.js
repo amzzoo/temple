@@ -108,14 +108,15 @@ export function pair(T,near,far=build(T)){
     };
     m.needsUpdate=true
   }
-  root.userData.setDistance=meters=>{
-    const t=Math.min(1,Math.max(0,(meters-76)/8));
-    fade.value=t*t*(3-2*t);
-    near.visible=t<1;far.visible=t>0;
-    // 过渡区只保留近塔投影，避免两个模型互相投影。
-    far.children[0].castShadow=!near.visible
+  // 静山寺改：过了 80 米（退回时 76 米）就在 0.3 秒里换完，不停在一半；meters 是 null：只画近塔（画影子的那一格）
+  let want=0,t=null;
+  const put=k=>{fade.value=k*k*(3-2*k);near.visible=k<1;far.visible=k>0;far.children[0].castShadow=!near.visible};
+  root.userData.setDistance=(meters,dt=9)=>{
+    if(meters===null)return put(0);
+    want=meters>80?1:meters<76?0:want;
+    const step=Math.max(0,dt)/.3;t=t===null?want:t+Math.max(-step,Math.min(step,want-t));put(t)
   };
-  root.userData.setDistance(0);
+  put(0);
   root.userData.dispose=()=>{root.removeFromParent();near.userData.dispose();far.userData.dispose()};
   return root
 }

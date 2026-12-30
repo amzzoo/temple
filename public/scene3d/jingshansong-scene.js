@@ -17,6 +17,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   signal?.throwIfAborted(); let since = performance.now(), tex = null, mat = null; const root = new T.Group(); root.name = 'jingshansong';
   const free = () => { root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.name === 'contact') o.material.map.dispose(); o.material?.dispose(); }); for (const x of [...Object.values(tex || {}), ...Object.values(mat || {})]) x.dispose(); };
   const pause = async () => { if (performance.now() - since < SLICE) return; await new Promise((r) => setTimeout(r)); since = performance.now(); if (signal?.aborted) { free(); signal.throwIfAborted(); } };
+  pause.run = async (steps) => { for (;;) { const { done, value } = steps.next(); if (done) return value; await pause(); } };
   tex = await textures(pause); await pause(); const U = uniforms(tex); mat = materials(tex, U, lowPower); const old = { background: scene.background, fog: scene.fog };
   const add = (name, g, m, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
   const many = (name, g, m, list, { cast = true, hue = null } = {}) => { if (!list.length) return g.dispose(); const o = new T.InstancedMesh(g, m, list.length), c = new T.Color(); o.name = name; list.forEach((q, i) => { o.setMatrixAt(i, q); if (hue) o.setColorAt(i, c.setRGB(...hue(rnd(), q.elements[12], q.elements[14]))); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); };
@@ -57,6 +58,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     ...[-1, 1].flatMap((s) => [box(s * (GATE.half + .3), s * 18.3, GATE.z - 5.1, GATE.z + 5.1, 1, 6), box(s * 20.2, s * 27, 29.6, 46.1, -3, 4.2), box(E[0], OUTER.x1, SENG.z + s * (H - .1), SENG.z + s * (H + .3), y, y + 5), box(E[3] - .1, E[3] + .1, SENG.z + s * 3.2, SENG.z + s * H, y, y + 5), box(OUTER.x1 - .1, OUTER.x1 + .15, SENG.z + s * 2.3, SENG.z + s * H, y, y + 4.2)])];
   const amb = hemi.intensity;
   return {
+    first: /^(land|water|sky|mist|rocks|(south|middle|north)-stone)$/, together: (name) => /^(south|middle|north|sengtang)-/.exec(name)?.[1], // 石阶、铺地是主路，先出；一处房舍要一起出来（realm.js）
     root, sun, solids,
     update(tms, focus) { // 进了僧堂：照访客的天光暗下来，房子自己的明暗在材质里算
       U.tick.value = tms * .001 % 3600; const k = 1 - (focus && Math.abs(focus.z - SENG.z) < H ? .30 * Math.max(0, Math.min(1, (OUTER.x1 + .6 - focus.x) / 2.5)) : 0); hemi.intensity = amb * k; U.ambK.value = 1 / k;

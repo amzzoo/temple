@@ -120,7 +120,7 @@
 - 化乐天 `nirmanarati`（#716，PROTOCOL 62）：兜率天西北的岛边 `toNirmanarati` 带子上去，化乐天最南边的 `toTushita` 回来，落在兜率天 `arrive.nirmanarati`。走近才长出来的花、树、亭只是本机画面，不进协议。消息格式没变。
 - 他化自在天 `paranirmita`（#716，PROTOCOL 64）：化乐天最北边 `toParanirmita` 带子上去，他化自在天最南边的 `toNirmanarati` 回来，落在化乐天 `arrive.paranirmita`。欲界最高一层，没有再往上的出口。送到身边的宝物只是本机画面，不进协议。消息格式没变。
 - 莫高窟 `mogao`（#738，PROTOCOL 63）：山水寺院松风院南边多了一条小路（`shared/land.js` 的 `SANDWAY`，设计），尽头的 `toMogao` 带子过去；莫高窟东岸沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.mogao`。消息格式没变。
-- 嵩岳寺 `songyue`（#763，PROTOCOL 66；65 留给龙宫扩大）：山水寺院菩提林北边多了一条小路（`shared/land.js` 的 `HILLWAY`，设计），尽头的 `toSongyue` 带子过去；嵩岳寺山路最南边的 `toMountain` 回来，落在山水寺院 `arrive.songyue`。消息格式没变。
+- 嵩岳寺 `songyue`（#763，PROTOCOL 65）：山水寺院菩提林北边多了一条小路（`shared/land.js` 的 `HILLWAY`，设计），尽头的 `toSongyue` 带子过去；嵩岳寺山路最南边的 `toMountain` 回来，落在山水寺院 `arrive.songyue`。消息格式没变。
 - 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天、化乐天、他化自在天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
   活动范围（#718）：地图可以写 `flyBounds`（多边形），没写就用 `walk` 的外框；范围外是远景，飞不进去。目的地在范围外，服务器拉回范围里离它最近、直线飞得到的落脚处（`flyLand()`，广播的是真正的落点）；目的地在范围里但直线会飞出范围（凹形的边界），回 `blocked`（`flyPath()`）。
   飞多高、飞不过去的高物（#716，PROTOCOL 52）：地图可以写 `flyHigh`（最高离地几米，没写是 `FLY_HIGH` 18；兜率天、化乐天、他化自在天 40）和 `flySolid: [{ x, z, r, r0?, low?, high, gap? }]`（圆柱或环，离地 `low` 到 `high` 米之间飞不过去；`gap: { a, hw, low }` 是环上朝 `a` 的门道，低于 `low` 可以过）。写了的图，`flyPath()` 照 `flyStep()` 一步一步算这条直线上每一处的高度，会撞上就回 `blocked`；高得过去就从上面过。没写的图照旧，中间的障碍一律不查。高度照样不进协议：服务器和浏览器用同一份算法（`flownAt()`），半路改目的地从此刻的高度接着算。

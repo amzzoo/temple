@@ -5,6 +5,7 @@ import { normalMap } from './normal-map.js';
 import { look as base, textures as common } from './foguang-look.js';
 import { tiles } from './jingshansong-look.js';
 import { noise } from './foguang-kit.js';
+import { atOnce } from './warm.js';
 import { TOWER, SEVEN, DIPA, DINING, AMITA, LOU, TAN } from '../shared/songyue.js';
 
 export { mist } from './jingshansong-look.js';
@@ -12,23 +13,23 @@ export const SUN = new T.Vector3(-.864, .438, .248).normalize();
 const HAZE = 0xcac5b6, GLOW = 0xf7cf8e;
 
 // ---------- 草木的一张图，四格：左下柏的鳞叶、右下远处的一棵柏、左上榆的叶（也做落叶）、右上枯草 ----------
-function greens() {
+function* greens() {
   const N = 512, H = N / 2, px = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) px.set([118, 118, 118, 0], i * 4);
   const dot = (cell, x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 2 || y < 2 || x > H - 3 || y > H - 3) return; c = Math.min(255, c); px.set([c, c, c, 255], (((cell >> 1) * H + y) * N + (cell & 1) * H + x) * 4); };
   const line = (cell, x, y, a, l, w, c0, c1, bend = 0) => { for (let t = 0; t < l; t += .6) { const k = t / l, q = a + bend * k, r = w * Math.sin(Math.PI * Math.min(1, .15 + k * .85)) ** .7; x += Math.cos(q) * .6; y += Math.sin(q) * .6; for (let d = -r; d <= r; d += .7) dot(cell, x - Math.sin(q) * d, y + Math.cos(q) * d, (c0 + (c1 - c0) * k) * (d > 0 ? 1.08 : .88)); } };
   for (let k = 0; k < 62; k++) { // 柏：一把把往上举的小扇，扇上分出短短的鳞枝
     const a0 = k * 2.39996, r = 88 * Math.sqrt((k + .5) / 62) * (.75 + .4 * noise(k, 3)), x0 = H / 2 + Math.cos(a0) * r, y0 = H / 2 - 12 + Math.sin(a0) * r * .92, up = Math.PI / 2 + Math.cos(a0) * -.75 + (noise(k, 9) - .5) * .9, l = 26 + 20 * noise(k * 1.3, 5), tone = 92 + 105 * noise(k * 1.7, 7);
-    for (let i = 0; i < l; i += 3) { const x = x0 + Math.cos(up) * i, y = y0 + Math.sin(up) * i, s = i / l; for (const e of [-1, 1]) line(0, x, y, up + e * (.75 - .3 * s), (14 - 8 * s) * (.7 + .6 * noise(k * 3.1, i)), 1.7, tone * .72, tone * 1.2, -e * .3); } line(0, x0, y0, up, l + 5, 1.7, tone * .7, tone * 1.2);
+    for (let i = 0; i < l; i += 3) { const x = x0 + Math.cos(up) * i, y = y0 + Math.sin(up) * i, s = i / l; for (const e of [-1, 1]) line(0, x, y, up + e * (.75 - .3 * s), (14 - 8 * s) * (.7 + .6 * noise(k * 3.1, i)), 1.7, tone * .72, tone * 1.2, -e * .3); } line(0, x0, y0, up, l + 5, 1.7, tone * .7, tone * 1.2); yield;
   }
   for (let y = 2; y < 120; y++) for (let x = -7; x <= 7; x++) if (Math.abs(x) < 7.5 - y * .04) dot(1, H / 2 + x, y, 58 + 14 * noise(x, y * .2));
   for (let k = 0; k < 420; k++) { // 远处一棵柏：上尖下宽、不很整齐，枝往上收
-    const t = Math.min(1, k / 420 * .95 + .06 * noise(k * .71, 2.2)), y = 24 + t * 186, w = 74 * Math.sin(Math.PI * Math.min(1, .16 + (1 - t) * .72)) * (1 - t * .8) * (.80 + .5 * noise(t * 9, 4)), u = noise(k * 1.37, 6) * 2 - 1, tone = 70 + 95 * noise(k * 2.3, 1) + 25 * u; line(1, H / 2 + u * w, y, Math.PI / 2 - u * .55, 20 + 12 * noise(k, 8), 3.6, tone * .7, tone * 1.15);
+    const t = Math.min(1, k / 420 * .95 + .06 * noise(k * .71, 2.2)), y = 24 + t * 186, w = 74 * Math.sin(Math.PI * Math.min(1, .16 + (1 - t) * .72)) * (1 - t * .8) * (.80 + .5 * noise(t * 9, 4)), u = noise(k * 1.37, 6) * 2 - 1, tone = 70 + 95 * noise(k * 2.3, 1) + 25 * u; line(1, H / 2 + u * w, y, Math.PI / 2 - u * .55, 20 + 12 * noise(k, 8), 3.6, tone * .7, tone * 1.15); if (k % 20 === 0) yield;
   }
   for (let k = 0; k < 46; k++) { const a = k * 2.39996, r = 104 * Math.sqrt((k + .5) / 46), x = H / 2 + Math.cos(a) * r, y = H / 2 + Math.sin(a) * r, q = a + 2 * noise(k, 3), tone = 130 + 105 * noise(k * 1.9, 4); if (k % 3 === 0) line(2, H / 2 + Math.cos(a) * r * .3, H / 2 + Math.sin(a) * r * .3, a, r * .7, .8, 80, 90); line(2, x, y, q, 19 + 9 * noise(k, 7), 6.2, tone * .8, tone * 1.1, .3); if (k % 2) line(2, x, y, q + 2.2, 15 + 8 * noise(k, 11), 5.2, tone * .75, tone, -.3); }
   for (let k = 0; k < 60; k++) { const x0 = 70 + 116 * noise(k * 1.9, 2), lean = (x0 - 128) * 1.1 + (noise(k * 2.3, 7) - .5) * 70, l = (70 + 175 * noise(k * 1.1, 13)) * (1 - .55 * Math.abs(x0 - 128) / 58); for (let t = 0; t < 1; t += .004) { const c = 90 + 130 * t; for (let d = 0; d < 3.2 * (1 - t) + .6; d++) dot(3, x0 + lean * t * t + d, 2 + l * t, c); } }
   const t = new T.DataTexture(px, N, N); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-export async function textures(pause = () => {}) { const t = common(); t.leaf.dispose(); t.coffer.dispose(); t.cofferN.dispose(); delete t.coffer; delete t.cofferN; await pause(); [t.roof, t.roofN] = tiles(); await pause(); t.leaf = greens(); await pause(); return t; }
+export async function textures(pause = async () => {}) { const run = pause.run || (async (it) => atOnce(it)), t = await run(common()); t.leaf.dispose(); t.coffer.dispose(); t.cofferN.dispose(); delete t.coffer; delete t.cofferN; await pause(); [t.roof, t.roofN] = tiles(); await pause(); t.leaf = await run(greens()); await pause(); return t; }
 
 // ---------- 檐下、殿里、塔里的明暗 ----------
 const f3 = (v) => v.toFixed(3), hut = (h, y, eave, way) => { const side = h.face === 's' ? [h.hw, h.hd] : [h.hd, h.hw]; return `roofed(p-vec3(${f3(h.x)},${f3(y)},${f3(h.z)}),vec2(${f3(side[0])},${f3(side[1])}),2.6,${f3(eave)},vec2(${way}))`; };

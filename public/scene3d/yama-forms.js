@@ -111,10 +111,11 @@ export function outside(x, z) { // 离能走的边多远；里面是负的
   d = Math.sqrt(d); return inside ? -d : d;
 }
 // 地面：照 elevation 起伏，边上往下沉进云里；rim 是离边的距离，dark 是树下、墙脚、池边的暗处。無影林里不放暗处（「有名無影」）
-export function land(step = 2.5) {
+export function* land(step = 2.5) {
   const over = 9, xs = world.walk.map((p) => p[0]), zs = world.walk.map((p) => p[1]), x0 = Math.min(...xs) - over, x1 = Math.max(...xs) + over, z0 = Math.min(...zs) - over, z1 = Math.max(...zs) + over, nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), P = [], R = [], D = [], ids = new Int32Array((nx + 1) * (nz + 1)).fill(-1), index = [];
   const spots = [...Object.entries(GROVES).filter(([k]) => k !== 'clear').flatMap(([, v]) => v.map(([x, z, r]) => [x, z, r, 6.5 * r, .7])), ...GATES.flatMap(([x, z]) => [-1, 1].map((s) => [x + s * GATE.half, z, 1, 1.4, .8])), ...MASTS.map(([x, z]) => [x, z, .8, 1.3, .8]), ...STANDS.map(([x, z]) => [x, z, 1, 1.4, .8]), [STUPA.x, STUPA.z, 9, 4, .9], ...PONDS.map((p) => [p.x, p.z, p.rx, 1.8, .4]), [POOL.x, POOL.z, POOL.r, 2.2, .4]];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    if (!i) yield;
     const x = x0 + i * step, z = z0 + j * step, r = outside(x, z); if (r > over) continue;
     ids[i + j * (nx + 1)] = P.length / 3; P.push(x, elevation(x, z) - Math.max(0, r - 2.6) ** 1.7 * .13, z); R.push(r); let d = 0;
     for (const [a, b, q, soft, k] of spots) { const u = x - a, v = z - b, m = q + 3 * soft, s = u * u + v * v; if (s >= m * m) continue; const e = Math.max(0, Math.sqrt(s) - q) / soft; d = Math.max(d, k * Math.exp(-(e ** 1.5))); } D.push(d);
