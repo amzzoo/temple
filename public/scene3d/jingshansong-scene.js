@@ -11,26 +11,27 @@ import { sengtang } from './jingshansong-hall.js';
 import * as Y from './jingshansong-yard.js';
 import * as N from './jingshansong-hill.js';
 
+const steps = function* (f, S) { const r = f(S); if (r?.next) yield* r; }; // 大的房舍自己分成几步，小的一步做完
 const SLICE = 10; // 建场景分成一小段一小段，中间让出主线程：过场的画面不会停住
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   signal?.throwIfAborted(); let since = performance.now(), tex = null, mat = null; const root = new T.Group(); root.name = 'jingshansong';
   const free = () => { root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.name === 'contact') o.material.map.dispose(); o.material?.dispose(); }); for (const x of [...Object.values(tex || {}), ...Object.values(mat || {})]) x.dispose(); };
   const pause = async () => { if (performance.now() - since < SLICE) return; await new Promise((r) => setTimeout(r)); since = performance.now(); if (signal?.aborted) { free(); signal.throwIfAborted(); } };
-  tex = textures(); await pause(); const U = uniforms(tex); mat = materials(tex, U, lowPower); const old = { background: scene.background, fog: scene.fog };
+  tex = await textures(pause); await pause(); const U = uniforms(tex); mat = materials(tex, U, lowPower); const old = { background: scene.background, fog: scene.fog };
   const add = (name, g, m, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
   const many = (name, g, m, list, { cast = true, hue = null } = {}) => { if (!list.length) return g.dispose(); const o = new T.InstancedMesh(g, m, list.length), c = new T.Color(); o.name = name; list.forEach((q, i) => { o.setMatrixAt(i, q); if (hue) o.setColorAt(i, c.setRGB(...hue(rnd(), q.elements[12], q.elements[14]))); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); };
 
   // ---- 房舍：南、中、北、僧堂四片，每片每种材质画一次；镜头外的一片不画 ----
-  const forms = [bracket(!lowPower), bracket(false), rafterForm(), eaveTile(lowPower)], grey = (q) => { const k = .84 + .30 * q; return [k, k, k]; }, rock = new Batch(), bare = ['floor', 'lattice', 'glow', 'mats', 'signs'];
+  const forms = [bracket(true, lowPower), bracket(false, lowPower), rafterForm(), eaveTile(lowPower)], grey = (q) => { const k = .84 + .30 * q; return [k, k, k]; }, rock = new Batch(), bare = ['floor', 'lattice', 'glow', 'mats', 'signs'];
   for (const [key, parts] of Object.entries({ south: [Y.gate, Y.ground, (S) => Y.things(S, rock)], middle: [Y.corridors, Y.hall], north: [Y.dharma, Y.bell, Y.kitchen], sengtang: [sengtang] })) {
-    const S = new Site(lowPower); for (const f of parts) { flat.on = lowPower; try { f(S); } finally { flat.on = false; } await pause(); }
+    const S = new Site(lowPower); for (const f of parts) for (const it = steps(f, S); ;) { flat.on = lowPower; let end; try { end = it.next().done; } finally { flat.on = false; } await pause(); if (end) break; }
     for (const k of Object.keys(mat)) if (S[k]?.tris) { add(`${key}-${k}`, S[k].build(), mat[k], !bare.includes(k)); await pause(); }
     reseed(3); for (const [i, k] of ['full', 'lite', 'rafters', 'tiles'].entries()) { many(`${key}-${k}`, forms[i].clone(), k === 'tiles' ? mat.roof : mat.wood, S[k], { hue: grey, cast: k !== 'rafters' }); await pause(); }
   }
   forms.forEach((g) => g.dispose()); add('rocks', rock.build(), mat.rock); await pause();
 
   // ---- 山、水、草木 ----
-  add('land', N.terrain(lowPower), mat.earth, false); await pause(); root.add(water(U, N.stream()), sky(U), mist(U, N.MISTS)); await pause();
+  add('land', await N.terrain(lowPower, pause), mat.earth, false); await pause(); root.add(water(U, N.stream()), sky(U), mist(U, N.MISTS)); await pause();
   const p = N.plants(lowPower), c = N.cedar(lowPower), b = N.bamboo(lowPower), warm = (q) => { const k = .78 + .44 * q; return [k * (1 + .12 * q), k, k * .92]; }; await pause(); reseed(77);
   const stand = (l) => l.map(([x, y, z, s, w = 1], i) => place(x, y, z, i * 2.4, Math.sin(i * 3.7) * .02, Math.cos(i * 5.1) * .02, [s * w, s, s * w]));
   many('cedar-trunk', c.trunk, mat.wood, stand(p.near), { hue: grey }); many('cedar-leaf', c.leaf, mat.leaf, stand(p.near), { hue: warm }); many('bamboo-trunk', b.trunk, mat.wood, stand(p.clumps), { hue: grey }); many('bamboo-leaf', b.leaf, mat.leaf, stand(p.clumps), { hue: warm }); await pause();

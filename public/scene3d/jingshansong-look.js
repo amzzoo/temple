@@ -36,7 +36,7 @@ function names() { // 单上的字：墨书的圆圈里一个字（图 5 就是�
   const all = [...NAMES]; for (let i = 0; i < all.length; i++) { const x = (i % SHEET + .5) * n, y = (Math.floor(i / SHEET) + .5) * n; c.fillStyle = 'rgba(214,200,168,.93)'; c.beginPath(); c.arc(x, y, n * .42, 0, 7); c.fill(); c.strokeStyle = 'rgba(38,28,22,.85)'; c.lineWidth = 2.4; c.stroke(); c.fillStyle = 'rgba(28,21,17,.94)'; c.fillText(all[i], x, y + 2); }
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-export function textures() { const t = common(); t.leaf.dispose(); [t.roof, t.roofN] = tiles(); t.leaf = greens(); t.names = names(); if (!t.names) delete t.names; return t; }
+export async function textures(pause = () => {}) { const t = common(); t.leaf.dispose(); await pause(); [t.roof, t.roofN] = tiles(); await pause(); t.leaf = greens(); await pause(); const n = names(); if (n) t.names = n; return t; }
 
 // ---- 檐下、堂里的明暗 ----
 const f3 = (v) => v.toFixed(2), sum = (l) => l.reduce((a, b) => a + b) / 2, hs = (o) => `vec2(${f3(sum(o.bays))},${f3(sum(o.deep))})`;
@@ -95,7 +95,7 @@ export const fog = () => new T.FogExp2(HAZE, .0044);
 
 // 天：早晨的薄云，天边化进雾里；远处一层层淡下去的山
 export function sky(U) {
-  const m = new T.Mesh(new T.SphereGeometry(320, 40, 28), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { cloudMap: U.cloudMap, sunWay: U.sunWay, hazeCol: U.hazeCol, glowCol: U.glowCol },
+  const m = new T.Mesh(new T.SphereGeometry(320, 24, 14), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { cloudMap: U.cloudMap, sunWay: U.sunWay, hazeCol: U.hazeCol, glowCol: U.glowCol },
     vertexShader: 'varying vec3 r; void main(){ r=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
     fragmentShader: `varying vec3 r; uniform sampler2D cloudMap; uniform vec3 sunWay,hazeCol,glowCol; float n1(float x){ return textureLod(cloudMap,vec2(x,.37),0.).r; }
       void main(){ vec3 v=normalize(r); float h=v.y, s=max(0.,dot(v,sunWay)), warm=pow(s*.5+.5,5.); vec3 low=mix(hazeCol*1.1,glowCol*1.1,warm), c=mix(low,vec3(.50,.64,.72),smoothstep(.02,.5,h)); c=mix(c,vec3(.24,.41,.58),smoothstep(.35,1.,h));

@@ -31,7 +31,7 @@ export const KITCHEN = F({ x: 37, z: -27.6, hw: 8, hd: 3.9 });                  
 export const WELL = F({ x: 33.4, z: -41.6, r: .95 }), ROCK = F({ x: 42.4, z: -44, r: 3.4 });
 export const LAMPS = F([[-5, 13.4], [5, 13.4], [-11.6, 42.6], [11.6, 42.6]].map(([x, z]) => F({ x, z, r: .42 })));
 export const BURNER = F({ x: 0, z: 13.4, r: .75 });
-export const CEDARS = F([[-13.6, 15.6, 1], [13.2, 17.4, 1.08], [-14.8, 5.4, .86], [14.9, 6.2, .92], [44, 5, .9], [-23.6, -33.2, .95], [24.6, -30.6, .85], [7.2, 63.6, 1.1], [-7.4, 62.4, .95]].map(([x, z, s]) => F({ x, z, s, r: .62 * s })));
+export const CEDARS = F([[-13.6, 15.6, 1], [13.2, 17.4, 1.08], [-14.8, 5.4, .86], [14.9, 6.2, .92], [44, 5, .9], [-23.6, -33.2, .95], [24.6, -30.6, .85], [7.2, 63.6, 1.1], [-7.4, 62.4, .95]].map(([x, z, s]) => F({ x, z, s, r: .8 * s })));
 
 // ---- 僧堂（海会堂）：朝东。y 是堂里的地面，z 是中轴 ----
 const Y = 1.3, Z = -12, BAY = 20.6 * CHI, DEEP = 24.6 * CHI, EAST = -39.2, HALF = 2.5 * BAY;
@@ -56,7 +56,7 @@ export function elevation(x, z) {
   const a = Math.abs(x), c = CORRIDOR;
   if (z > PLAZA.z1 - .01) return FOOT.y * ramp((z - PATHS.z0) / (PATHS.z1 - PATHS.z0));
   if (z > COURT.z1) return a < GATE.half + .4 ? GATE.y * ramp((PLAZA.z0 - z) / GATE.step) : z > PLAZA.z0 - GATE.step ? 0 : GATE.y;
-  if (x < -c.wall && z > -29 && z < 5) return x > -29.1 ? c.y + (Y - c.y) * ramp((-c.wall - x) / 3) : Y;
+  if (x < -c.wall && z < 5 && z > (x > -29.1 ? -21 : -29)) return x > -29.1 ? c.y + (Y - c.y) * ramp((-c.wall - x) / 3) : Y;
   if (a > COURT.x + .1 && a <= c.wall && z > c.z0) return c.y;
   if (a > c.wall && z > -21) return COURT.y;
   if (a <= HALL.px && z <= HALL.z1 && z >= HALL.z0) return HALL.y;
@@ -82,23 +82,23 @@ export function buildJingshansong() {
   const hw = HALL.bays.reduce((a, b) => a + b) / 2, hd = HALL.deep.reduce((a, b) => a + b) / 2, y = YUETAI; span('hall', -hw, hw, HALL.z - hd, HALL.z + hd, .35);
   for (const s of [-1, 1]) {
     const q = (k, a, b, z0, z1) => span(k + s, Math.min(s * a, s * b), Math.max(s * a, s * b), z0, z1);
-    q('hallSide', HALL.px - .3, HALL.px + .3, SIDE.z0, HALL.z1); q('hallFront', y.x, HALL.px, HALL.z1 - .3, HALL.z1 + .3); q('yueSide', y.x - .3, y.x + .3, HALL.z1, y.z1); q('yueFront', y.half + .1, y.x + .3, y.z1 - .3, y.z1 + .3); q('yueStep', y.half + .1, y.half + .6, y.z1, y.z1 + y.run + .1);
+    q('hallSide', HALL.px - .3, HALL.px + .3, SIDE.z0, HALL.z1); q('hallFront', y.x - .3, HALL.px, HALL.z1 - .3, HALL.z1 + .3); q('yueSide', y.x - .3, y.x + .3, HALL.z1, y.z1); q('yueFront', y.half + .1, y.x + .3, y.z1 - .3, y.z1 + .3); q('yueStep', y.half + .1, y.half + .6, y.z1, y.z1 + y.run + .1);
     q('dharmaFront', DHARMA.half + .1, DHARMA.px, DHARMA.z1 - .25, DHARMA.z1 + .35); q('dharmaStep', DHARMA.half + .1, DHARMA.half + .6, DHARMA.z1, DHARMA.z1 + DHARMA.run + .1);
   }
-  for (const [k, l] of Object.entries({ lamp: LAMPS, cedar: CEDARS })) l.forEach((p, i) => dot(k + i, p, p.r + .1)); dot('burner', BURNER, BURNER.r + .15); dot('well', WELL, WELL.r + .3); dot('rock', ROCK, ROCK.r);
-  span('bell', BELL.x - BELL.half, BELL.x + BELL.half, BELL.z - BELL.half, BELL.z + BELL.half, .9); span('kitchen', KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, .9);
+  for (const [k, l] of Object.entries({ lamp: LAMPS, cedar: CEDARS })) l.forEach((p, i) => dot(k + i, p, p.r + .1)); dot('burner', BURNER, BURNER.r + .15); dot('well', WELL, WELL.r + .5); blocks.rock = ring(ROCK.x, ROCK.z, ROCK.r + .9, ROCK.r + .2, 8);
+  span('bell', BELL.x - BELL.half, BELL.x + BELL.half, BELL.z - BELL.half, BELL.z + BELL.half, .9); span('bellStep', BELL.x - 1.9, BELL.x + 1.9, BELL.z + BELL.half, BELL.z + BELL.half + 1.75); span('kitchen', KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, .9);
   // 僧堂：单、圣僧、围炉、中间两排柱、外单
   DANS.forEach((d, i) => span(`dan${i}`, d.x0, d.x1, d.z0, d.z1, .12)); span('saint', SAINT.x - SAINT.half, SAINT.x + SAINT.half, Z - SAINT.half, Z + SAINT.half, .22); dot('hearth', HEARTH, HEARTH.r + .25);
   for (const i of [1, 2]) for (const s of [-1, 1]) dot(`post${i}${s}`, { x: SENG.rows[i], z: Z + s * BAY / 2 }, SENG.col + .14);
-  const o = OUTER, od = o.x1 - .2 - o.dan - .12, L = LINK.half - .3, D = DOOR_W.half - .1, dz = o.bay / 2 + .1, e = SENG.rows[3] - .28, wst = SENG.rows[0] + .3, N = HALF - .3, R = REAR, K = c.wall - .35, out = (s) => Array.from({ length: 13 }, (_, i) => { const z = PATHS.z1 - .1 - i * (PATHS.z1 - PATHS.z0 - .2) / 12; return [+(pathX(z, s) + s * PATHS.half).toFixed(2), +z.toFixed(2)]; });
+  const o = OUTER, od = o.x1 - .2 - o.dan - .12, L = LINK.half - .3, D = DOOR_W.half - .1, dz = o.bay / 2 + .1, e = SENG.rows[3] - .28, wst = SENG.rows[0] + .3, N = HALF - .3, R = REAR, K = c.wall - .5, out = (s) => Array.from({ length: 13 }, (_, i) => { const z = PATHS.z1 - .1 - i * (PATHS.z1 - PATHS.z0 - .2) / 12; return [+(pathX(z, s) + s * PATHS.half).toFixed(2), +z.toFixed(2)]; });
   return {
     map: JINGSHANSONG_ID,
     walk: [
       [-FOOT.x, FOOT.z1], [-FOOT.x, FOOT.z0], ...out(-1), [-PLAZA.x, PLAZA.z1], [-PLAZA.x, PLAZA.z0 + .1], [-GATE.half, PLAZA.z0 + .1], [-GATE.half, COURT.z1], [-K, COURT.z1], [-K, Z + D],
       // 僧堂：过廊 → 外堂 → 明楼 → 内堂，再出来
       [-29, Z + D], [-29.7, Z + D], [-29.7, Z + dz], [od, Z + dz], [od, Z + N], [o.x0 + .3, Z + N], [o.x0 + .3, Z + L], [e, Z + L], [e, Z + N], [wst, Z + N], [wst, Z - N], [e, Z - N], [e, Z - L], [o.x0 + .3, Z - L], [o.x0 + .3, Z - N], [od, Z - N], [od, Z - dz], [-29.7, Z - dz], [-29.7, Z - D], [-29, Z - D],
-      [-K, Z - D], [-K, c.z0 + .3], [-SIDE.x1 + .2, c.z0 + .3], [-SIDE.x1 + .2, R.z1], [-R.x, R.z1], [-R.x, R.z0], [-DHARMA.half - .1, R.z0], [-DHARMA.half - .1, DHARMA.z1], [-DHARMA.px + .5, DHARMA.z1], [-DHARMA.px + .5, DHARMA.z1 - 1.5], [DHARMA.px - .5, DHARMA.z1 - 1.5], [DHARMA.px - .5, DHARMA.z1], [DHARMA.half + .1, DHARMA.z1], [DHARMA.half + .1, R.z0],
-      [NE.x0 + 1, R.z0], [NE.x0 + 1, NE.z0], [NE.x1, NE.z0], [NE.x1, NE.z1], [R.x, NE.z1], [R.x, R.z1], [SIDE.x1 - .2, R.z1], [SIDE.x1 - .2, c.z0 + .3], [K, c.z0 + .3],
+      [-K, Z - D], [-K, c.z0 + .5], [-SIDE.x1 + .2, c.z0 + .5], [-SIDE.x1 + .2, R.z1], [-R.x, R.z1], [-R.x, R.z0], [-DHARMA.half - .1, R.z0], [-DHARMA.half - .1, DHARMA.z1], [-DHARMA.px + .5, DHARMA.z1], [-DHARMA.px + .5, DHARMA.z1 - 1.5], [DHARMA.px - .5, DHARMA.z1 - 1.5], [DHARMA.px - .5, DHARMA.z1], [DHARMA.half + .1, DHARMA.z1], [DHARMA.half + .1, R.z0],
+      [NE.x0 + 1, R.z0], [NE.x0 + 1, NE.z0], [NE.x1, NE.z0], [NE.x1, NE.z1], [R.x, NE.z1], [R.x, R.z1], [SIDE.x1 - .2, R.z1], [SIDE.x1 - .2, c.z0 + .5], [K, c.z0 + .5],
       [K, DOOR_E.z - DOOR_E.half + .1], [BELL.x0, DOOR_E.z - DOOR_E.half + .1], [BELL.x0, BELL.z0], [BELL.x1, BELL.z0], [BELL.x1, BELL.z1], [BELL.x0, BELL.z1], [BELL.x0, DOOR_E.z + DOOR_E.half - .1], [K, DOOR_E.z + DOOR_E.half - .1],
       [K, COURT.z1], [GATE.half, COURT.z1], [GATE.half, PLAZA.z0 + .1], [PLAZA.x, PLAZA.z0 + .1], [PLAZA.x, PLAZA.z1], ...out(1).reverse(), [FOOT.x, FOOT.z0], [FOOT.x, FOOT.z1],
     ],
