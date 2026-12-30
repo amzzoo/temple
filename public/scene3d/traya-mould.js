@@ -9,7 +9,7 @@ export const TAU = Math.PI * 2;
 export const C = { gold: 0xe8ba5c, silver: 0xd3dfea, crystal: 0xb9e2ea, lapis: 0x1f56a8, deep: 0x123a78, ruby: 0xc8453f, agate: 0xb9683f, shell: 0xf4ebe0, teal: 0x2f9f9b, rose: 0xe79aae, bronze: 0xb87a34 };
 export const SEVEN = [C.gold, C.silver, C.crystal, C.lapis, C.ruby, C.agate, C.shell]; // 照长阿含的次序：金银水精琉璃赤珠马瑙车𤦲
 // 花样的种类：瓦、菱格、尖拱龛、尖拱窗、莲瓣带、藻井、镂空的栏楯、拱里的莲、窗棂、一排拱窗、行进的宝珠带、门扇
-export const K = { tile: 1, diaper: 2, niche: 3, window: 4, petals: 5, coffer: 6, rail: 8, lotus: 11, lattice: 12, arcade: 13, beads: 14, door: 15 };
+export const K = { tile: 1, diaper: 2, niche: 3, window: 4, petals: 5, coffer: 6, rail: 8, lotus: 11, lattice: 12, arcade: 13, beads: 14, door: 15, leaf: 16 };
 const CENTERED = new Set([K.niche, K.window, K.lotus, K.lattice, K.rail, K.arcade, K.door, K.petals, K.beads]);
 export const DYE = 50; // 种类加 50：这一片照每一座自己的颜色染（instanceColor）
 
@@ -20,6 +20,14 @@ export const span = (a, b) => a + (b - a) * rnd();
 export const tone = new T.Color();
 export const rgb = (hex, k = 1) => { tone.setHex(hex); return [tone.r * k, tone.g * k, tone.b * k]; };
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+
+// 印度佛教的圆拱（支提窗）：直边上接大半个圆，圆比门洞宽一点点；tip 让正顶起一个小小的莲瓣尖。半宽 a、起点 base、顶高 top、往里缩 e
+export const ROUND = 1.05, TURN_IN = Math.acos(1 / ROUND), RISE = ROUND * (1 + Math.sin(TURN_IN)); // 圆比半宽大多少；圆顶比起拱处高几个半宽
+export function archLine(x, base, top, a, e, n, z, tip = 0) {
+  const cy = top - ROUND * a, r = a - e, R = ROUND * a - e, f = Math.acos(Math.min(1, r / R)), q = [[x - r, base, z], [x - r, cy - R * Math.sin(f), z]];
+  for (let i = 1; i < n; i++) { const t = Math.PI + f - (Math.PI + 2 * f) * i / n; q.push([x + Math.cos(t) * R, cy + Math.sin(t) * R + (2 * i === n ? tip : 0), z]); }
+  q.push([x + r, cy - R * Math.sin(f), z], [x + r, base, z]); return q;
+}
 
 export class Mould {
   constructor(lod = 2) { this.lod = lod; this.p = []; this.n = []; this.c = []; this.a = []; this.m = []; this.mark = null; this.dye = false; this.f = [0, 0, 0, 1, 0, 1]; }
@@ -82,10 +90,10 @@ export class Mould {
     for (let i = 1; i < rings.length; i++) for (let k = 0; k < n; k++) this.quad(rings[i - 1][k], rings[i - 1][k + 1], rings[i][k + 1], rings[i][k], hex);
     return this;
   }
-  // 尖拱：朝 +z，底边中点在 (x, y, z)，宽 w、高 h。line：一道道线脚 [往里缩多少, 凸出多少, 颜色]；fill：[颜色, 花样] 里面那一片，null 是空的
+  // 圆拱：朝 +z，底边中点在 (x, y, z)，宽 w、高 h。line：一道道线脚 [往里缩多少, 凸出多少, 颜色]；fill：[颜色, 花样] 里面那一片，null 是空的
   arch(x, y, z, w, h, line, fill, n = this.lod > 1 ? 12 : 6) {
-    const rim = (e, d) => { const a = w / 2 - e, s = y + h - w * .62, q = [[x - a, y, z + d], [x - a, s, z + d]]; for (let i = 1; i < n; i++) { const t = Math.PI * (1 - i / n), v = Math.sin(t); q.push([x + Math.cos(t) * a, s + v * a * (1 + .24 * v ** 6), z + d]); } q.push([x + a, s, z + d], [x + a, y, z + d]); return q; };
-    for (let i = 1; i < line.length; i++) { const a = rim(line[i - 1][0], line[i - 1][1]), b = rim(line[i][0], line[i][1]); for (let j = 1; j < a.length; j++) this.quad(a[j - 1], b[j - 1], b[j], a[j], line[i][2], line[i][3] || 1); }
+    const rim = (e, d, tip = 0) => archLine(x, y, y + h - w * .05, w / 2, e, n, z + d, tip * w);
+    for (let i = 1; i < line.length; i++) { const up = (k) => (k < 2 ? .05 : 0), a = rim(line[i - 1][0], line[i - 1][1], up(i - 1)), b = rim(line[i][0], line[i][1], up(i)); for (let j = 1; j < a.length; j++) this.quad(a[j - 1], b[j - 1], b[j], a[j], line[i][2], line[i][3] || 1); }
     if (fill) { const [e, d] = line.at(-1), q = rim(e, d), mid = [x, y + h * .45, z + d], col = rgb(fill[0]), uv = (p) => [p[0] - x, p[1] - y - h * .5]; this.as(fill[1] && [fill[1], w / 2 - e, h / 2 - e], () => { for (let j = 1; j < q.length; j++) this.tri(q[j - 1], mid, q[j], col, uv(q[j - 1]), uv(mid), uv(q[j])); this.tri(q.at(-1), mid, q[0], col, uv(q.at(-1)), uv(mid), uv(q[0])); }); }
     return this;
   }

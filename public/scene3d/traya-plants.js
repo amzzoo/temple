@@ -1,31 +1,40 @@
 // 静山寺 · 忉利天的树、花（#710）。叶子不照光的方向一片片算：法线从一簇的中心朝外，一团一团地受光。
 import { CITY, GARDENS, GARDEN_HALF, GROUND_HALF as G, NAGA, POOL, ROWS, STONE_OFF, STONE_R, TREE } from '../shared/trayastrimsa.js';
 import { roadGap } from './traya-land.js';
-import { C, Mould, TAU, V, rnd, seedAt, span } from './traya-mould.js';
+import { C, K, Mould, TAU, V, rnd, seedAt, span } from './traya-mould.js';
 
 // 金树银叶、银树金叶、水精树琉璃叶……配对照长阿含
 export const PAIRS = [[C.gold, C.silver], [C.silver, C.gold], [C.crystal, 0x3f8fd0], [0x3f7fc4, C.crystal], [C.ruby, 0xe0945c], [C.agate, C.ruby], [C.shell, C.rose]];
 const list = (o) => [o.x, o.y, o.z];
 
+const CLUMPS = [[0, 4.7, 0, .95], [.95, 3.7, .2, .9], [-.75, 3.95, .7, .85], [-.35, 3.4, -.95, .9], [.55, 4.1, -.75, .75], [-1.05, 3.15, -.1, .7], [.2, 3.2, 1.05, .75]]; // 一团团叶 [x, y, z, 半径]
 export function treeWood(lod) { // 干高 4.8 米，放大到两倍左右用
-  const m = new Mould(lod), k = [3, 4, 6][lod]; m.dyed(() => {
-    m.tube([V(0, 0, 0), V(.05, .7, .02), V(-.04, 1.9, .05), V(.05, 3, 0), V(0, 4.4, 0)].filter((_, i) => lod || i !== 1), lod ? [.26, .17, .14, .1, .03] : [.2, .14, .1, .03], 0xffffff, k);
-    for (let i = 0; i < (lod ? 5 : 0); i++) { const a = i * 2.4, y = 1.9 + i * .38; m.tube([V(0, y, 0), V(Math.cos(a) * 1.05, y + .75, Math.sin(a) * 1.05)], [.08, .02], 0xffffff, 3); }
+  const m = new Mould(lod), k = [3, 5, 9][lod]; m.dyed(() => {
+    m.tube([V(0, 0, 0), V(.05, .7, .02), V(-.04, 1.9, .05), V(.05, 3, 0), V(0, 4.4, 0)].filter((_, i) => lod || i !== 1), lod ? [.27, .17, .14, .1, .03] : [.2, .14, .1, .03], 0xffffff, k);
+    if (lod > 1) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .3; m.tube([V(Math.cos(a) * .1, .6, Math.sin(a) * .1), V(Math.cos(a) * .25, .16, Math.sin(a) * .25), V(Math.cos(a + .2) * .5, .02, Math.sin(a + .2) * .5)], [.06, .07, .02], 0xffffff, 4); } // 树脚的根
+    if (lod) CLUMPS.slice(1).forEach(([x, y, z], i) => { // 枝从主干斜着起、到半路往上弯，正好托着一团叶；近看再分两小枝
+      const y0 = y - 1.7 + i * .06, mid = V(x * .62, y - .75, z * .62), end = V(x, y - .1, z); m.tube([V(0, y0, 0), mid, end], [.09, .06, .02], 0xffffff, lod > 1 ? 5 : 3);
+      if (lod > 1) for (const s of [-1, 1]) m.tube([mid, V(x * .95 - z * .42 * s, y + .12, z * .95 + x * .42 * s)], [.045, .012], 0xffffff, 3);
+    });
   }); return m.done(0);
 }
-function tuft(m, c, r, flat, count, base, grow) { // 朝外的菱形叶片，里深外亮
+function tuft(m, c, r, flat, count, base, grow) { // 朝外的叶片，里深外亮；近看的一片分两段往下弯，叶形、叶脉由材质画（traya-look.js 的 leaf）
   for (let i = 0; i < count; i++) {
     const y = 1 - (i + .5) / count * 2, q = Math.sqrt(1 - y * y), a = i * 2.39996 + rnd() * .5, d = V(Math.cos(a) * q, y * flat, Math.sin(a) * q), p = d.clone().multiplyScalar(r * span(.72, 1.05)).add(c), s = r * span(.36, .52) * grow;
     const u = V(-Math.sin(a), span(-.3, .3), Math.cos(a)).normalize(), v = V(Math.cos(a) * .8, span(-.75, .1), Math.sin(a) * .8).normalize(), k = base * (.55 + .5 * (y * .5 + .5) + span(-.12, .14)), w = d.multiplyScalar(s * .22), n = list(p.clone().sub(c).normalize());
+    if (m.lod > 1) { // 叶柄在里、叶尖在外，尖往下垂
+      const at = (e, t) => list(p.clone().addScaledVector(v, t * s).addScaledVector(u, e * s * .56).addScaledVector(d, s * (t < 0 ? .02 : t ? -.3 : .2)).setY(p.y + v.y * t * s + u.y * e * s * .56 + d.y * s * .2 - (t > 0 ? s * .34 : 0))), nn = [n, n, n, n];
+      m.as([K.leaf, 1, 1], () => { for (const [t0, t1] of [[-1, 0], [0, 1]]) m.quad(at(-1, t0), at(1, t0), at(1, t1), at(-1, t1), [k, k, k], 1, [[-1, t0], [1, t0], [1, t1], [-1, t1]], nn); }); continue;
+    }
     m.quad(list(p.clone().addScaledVector(v, -s)), list(p.clone().addScaledVector(u, s * .55).add(w)), list(p.clone().addScaledVector(v, s)), list(p.clone().addScaledVector(u, -s * .55).add(w)), [k, k, k], 1, null, [n, n, n, n]);
   }
 }
 export function treeCrown(lod) {
-  seedAt(11); const m = new Mould(lod), n = [4, 30, 80][lod], grow = [2.1, .88, .6][lod];
-  m.dyed(() => { for (const [x, y, z, r] of [[0, 4.7, 0, .95], [.95, 3.7, .2, .9], [-.75, 3.95, .7, .85], [-.35, 3.4, -.95, .9], [.55, 4.1, -.75, .75], [-1.05, 3.15, -.1, .7], [.2, 3.2, 1.05, .75]]) tuft(m, V(x, y, z), r, .66, n, 1, grow); }); return m.done(0);
+  seedAt(11); const m = new Mould(lod), n = [4, 30, 62][lod], grow = [2.1, .88, .66][lod];
+  m.dyed(() => { for (const [x, y, z, r] of CLUMPS) tuft(m, V(x, y, z), r, .66, n, 1, grow); }); return m.done(0);
 }
 export function cloudTuft(lod) {
-  seedAt(31); const m = new Mould(lod), n = [16, 46, 130][lod], grow = [1.9, 1.15, .72][lod];
+  seedAt(31); const m = new Mould(lod), n = [16, 46, 96][lod], grow = [1.9, 1.15, .82][lod];
   m.dyed(() => { tuft(m, V(), 1, .55, n, 1, grow); tuft(m, V(), .7, .5, Math.round(n * .3), .6, grow); }); return m.done(0);
 }
 export function blossom() { // 贴地的花：不过膝（「眾花積聚，花至于膝」）

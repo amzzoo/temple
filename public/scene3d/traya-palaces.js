@@ -2,7 +2,7 @@
 // 尺寸只从 shared/trayastrimsa.js 读；经文依据、哪些是设计见 docs/sutra/places/trayastrimsa.md。
 // 原点在各自的地面正中；城墙、城门朝 +z 是城外，z = 0 是墙面，能走的地方从 z = OUT 开始。
 import { CITY, HALL, PALACE } from '../shared/trayastrimsa.js';
-import { C, K, Mould, SEVEN, TAU } from './traya-mould.js';
+import { C, K, Mould, SEVEN, TAU, RISE, archLine, rgb } from './traya-mould.js';
 
 export const OUT = 1.5;                              // 墙面比门墩、栏楯往里退多少；这一条种花、立栏楯
 export const DEEP = CITY.half - CITY.inner;           // 墙厚
@@ -79,7 +79,7 @@ export function wallFoot(lod) { // 墙脚：栏楯，里面种花树的台
 // ---------- 城门：金城银门，高是广的两倍；门两边有楼橹（起世六「其門兩邊，並有樓櫓却敵臺閣」），上面是门楼 ----------
 export function gate(lod) {
   const m = new Mould(lod), w = CITY.gateWidth, gh = CITY.gateHeight, a = w / 2, mid = (OUT + IN - OUT) / 2, half = DEEP / 2;
-  const n = lod > 1 ? 14 : lod ? 8 : 4, s = gh - w * .62, rim = (e, z) => { const r = a - e, q = [[-r, 0, z], [-r, s, z]]; for (let i = 1; i < n; i++) { const t = Math.PI * (1 - i / n), v = Math.sin(t); q.push([Math.cos(t) * r, s + v * r * (1 + .24 * v ** 6), z]); } q.push([r, s, z], [r, 0, z]); return q; };
+  const n = lod > 1 ? 16 : lod ? 8 : 4, s = gh - RISE * a, rim = (e, z, tip = 0) => archLine(0, 0, gh, a, e, n, z, tip); // 圆拱，正顶起一瓣莲尖
   for (const f of [0, 1]) m.at(0, 0, mid, f * Math.PI, () => { // 外面、里面各一座门面
     const main = f ? C.gold : C.silver, inlay = f ? C.ruby : C.lapis;
     // 门墩：正面留出门洞
@@ -95,9 +95,9 @@ export function gate(lod) {
     }
     // 拱：一道道线脚往外凸，走道上头顶以上才伸出来
     const line = lod ? [[-1.7, -.34, C.gold], [-1.62, .2, C.gold], [-1.3, .3, C.shell], [-1.2, .06, C.gold], [-.75, .1, inlay], [-.62, .5, C.gold], [-.25, .55, C.gold], [-.1, .1, C.shell], [0, .02, C.gold]] : [[-1.6, 0, C.gold], [0, .02, C.shell]];
-    for (let i = 1; i < line.length; i++) { const z = (d) => half + Math.min(d, 0), A = rim(line[i - 1][0], half + line[i - 1][1]), B = rim(line[i][0], half + line[i][1]); for (let j = 1; j < A.length; j++) { const low = (q) => (q[1] < 2.3 ? [q[0], q[1], z(q[2] - half)] : q), [p, q, r, t] = [A[j - 1], B[j - 1], B[j], A[j]].map(low); m.as(i === 4 && lod ? [K.beads, .24, 0] : null, () => m.quad(p, q, r, t, line[i][2])); } }
+    for (let i = 1; i < line.length; i++) { const z = (d) => half + Math.min(d, 0), up = (k) => (lod && k < 3 ? .8 : 0), A = rim(line[i - 1][0], half + line[i - 1][1], up(i - 1)), B = rim(line[i][0], half + line[i][1], up(i)); for (let j = 1; j < A.length; j++) { const low = (q) => (q[1] < 2.3 ? [q[0], q[1], z(q[2] - half)] : q), [p, q, r, t] = [A[j - 1], B[j - 1], B[j], A[j]].map(low); m.as(i === 4 && lod ? [K.beads, .24, 0] : null, () => m.quad(p, q, r, t, line[i][2])); } }
     // 拱肩：从拱到檐
-    const A = rim(-1.7, half - .34); for (let j = 1; j < A.length; j++) { const p = A[j - 1], q = A[j]; if (q[1] <= s && p[1] <= s) continue; m.as([K.diaper, 1.4, 0], () => m.quad([p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0], H, q[2]], [p[0], H, p[2]], main, .95, [p, q, [q[0], H], [p[0], H]].map((v) => [v[0], v[1]]))); }
+    const A = rim(-1.7, half - .34, lod ? .8 : 0); for (let j = 1; j < A.length; j++) { const p = A[j - 1], q = A[j]; if (q[1] <= s && p[1] <= s) continue; m.as([K.diaper, 1.4, 0], () => m.quad([p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0], H, q[2]], [p[0], H, p[2]], main, .95, [p, q, [q[0], H], [p[0], H]].map((v) => [v[0], v[1]]))); }
     if (lod) for (const e of [-1, 1]) m.arch(e * 5.2, 23.4, half - .33, 2.6, 4.2, [[0, 0, C.gold], [.05, .25, C.shell], [.2, .05, C.gold]], [inlay, K.lotus], 8);
     m.box(-PIER, 28.2, half - 1, PIER, 29, half + .2, C.agate, { side: [K.petals, .45, .4] }); m.box(-PIER, 29, half - 1, PIER, H, half + 1.2, main, { side: [K.beads, .55, 0], r: .2 });
     if (lod) { m.box(-PIER, H, half + .5, PIER, H + .3, half + .9, C.shell); m.pane(0, H + .3, half + .7, PIER * 2, 1.5, C.crystal, K.rail); m.box(-PIER, H + 1.75, half + .58, PIER, H + 2, half + .82, C.gold); }
@@ -272,6 +272,6 @@ export function stoneStack(key, lod) { // 照每一座的颜色染：plain 的�
 export function parasol(lod) { // 悬在石垛上空的宝盖
   const silk = 0xf7e6cc, m = new Mould(lod), n = [8, 16, 32][lod];
   m.lathe(0, 0, [[8.2, 0], [8.5, .5, C.gold, [K.beads, .28, 0]], [8.2, 1.1, C.lapis, [K.petals, .5, .35]], [6.4, 2.4, silk, [K.diaper, 1.4, 0]], [3.8, 3.3, silk, [K.diaper, 1.4, 0]], [3.7, 3.6, C.gold], [4, 4.4, C.ruby, [K.petals, .4, .4]], [3.2, 5.1, silk], [1.1, 6, silk], [.9, 6.4, C.gold], [1.2, 7.1, C.crystal], [.3, 7.9, C.gold], [.001, 9.8, C.gold]], n);
-  m.lathe(0, 0, [[6.4, 2.3], [.01, 2.9, C.deep, [K.lotus, 6, 6]]], n); // 盖里面
-  for (let i = 0; i < n && lod; i++) { const a = i / n * TAU, x = Math.cos(a) * 8.2, z = Math.sin(a) * 8.2, l = i % 4 ? 1.5 : 3; m.box(x - .05, -l, z - .05, x + .05, 0, z + .05, C.gold, { r: 0 }); m.lathe(x, z, [[.001, -l - .5], [.22, -l - .1, i % 4 ? C.shell : C.ruby], [.001, -l + .4, C.gold]], 5); } return m.done();
+  const rim = (i) => [Math.cos(i / n * TAU) * 8.15, .35, Math.sin(i / n * TAU) * 8.15]; m.as([K.lotus, 8.4, 8.4], () => { for (let i = 0; i < n; i++) { const a = rim(i), b = rim(i + 1); m.tri([0, 1.1, 0], a, b, rgb(C.deep), [0, 0], [a[0], a[2]], [b[0], b[2]]); } }); // 盖里面：一整朵宝相花，低到檐口，流苏挡不住
+  for (let i = 0; i < n && lod; i++) { const a = i / n * TAU, x = Math.cos(a) * 8.2, z = Math.sin(a) * 8.2, l = i % 4 ? .8 : 1.7; m.box(x - .05, -l, z - .05, x + .05, 0, z + .05, C.gold, { r: 0 }); m.lathe(x, z, [[.001, -l - .5], [.22, -l - .1, i % 4 ? C.shell : C.ruby], [.001, -l + .4, C.gold]], 5); } return m.done();
 }

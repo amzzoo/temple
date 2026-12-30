@@ -24,7 +24,7 @@ flat varying vec3 vMark; varying vec2 vPat; float ornH=0.;
 const vec3 GOLD=${glsl(C.gold)}, SHELL=${glsl(C.shell)}, LAPIS=${glsl(C.deep, 1.3)}, RUBY=${glsl(C.ruby)}, TEAL=${glsl(C.teal)};
 float bar(float d,float w,float px){ return 1.-smoothstep(w-px*.7,w+px*.7,abs(d)); }
 float rose(vec2 q,float n){ float a=atan(q.y,q.x); return length(q)/(.6+.4*abs(cos(a*n*.5))); }
-float ogee(vec2 p,float a,float top){ float y=p.y-(top-a*1.22); return y>0.?length(vec2(p.x,y*.82))-a:abs(p.x)-a; }
+float ogee(vec2 p,float a,float top){ float y=p.y-(top-a*1.16), x=abs(p.x), d=length(vec2(x,y))-a; return y>0.?min(d,x*.77+(y-a*1.16)*.64):min(d,x-a*.94); } // 圆拱，正顶一瓣莲尖（支提窗）
 vec3 lotus(vec3 c,vec2 q,float r,float px,bool gold){ // 一朵宝相花
   float o=rose(q,12.)/r, i=rose(q*mat2(.924,.383,-.383,.924),8.)/(r*.62), w=px/r; vec3 a=gold?SHELL:GOLD, b=gold?RUBY:SHELL;
   float O=1.-smoothstep(1.-w,1.+w,o), I=1.-smoothstep(1.-w,1.+w,i), Z=1.-smoothstep(.2,.24+w,length(q)/r); ornH+=.05*r*(O*(1.-o*.6)+I*(1.-i)); 
@@ -36,8 +36,8 @@ vec3 ornament(vec3 c){
   float k=mod(vMark.x+.25,${DYE}.)-.25; if(k<.5) return c; vec2 p=vPat, b=vMark.yz; float px=max(length(dFdx(p)),length(dFdy(p)))+1e-4; bool gold=c.r>c.g*1.35&&c.g>c.b*2.2&&c.g>c.r*.45;
   if(k<1.5){ float x=fract(p.x/.96)-.5, r=cos(x*3.1416), vis=1.-smoothstep(.16,.55,px), row=fract(p.y/1.3); c*=mix(.83,.42+.72*r,vis)*(1.-.3*vis*smoothstep(.84,1.,row)); ornH=.17*r*vis+.03*row*vis;
     float e=length(vec2(x*.96,p.y-.42)); c=mix(c,GOLD*(.7+.6*step(.17,e)),(1.-smoothstep(.34,.36+px,e))*step(p.y,.95)); c=mix(c,GOLD*.95,smoothstep(b.x*.9,b.x*.93,p.y)); }
-  else if(k<2.5){ float s=b.x; vec2 q=fract(p/s)-.5; float vis=1.-smoothstep(.05*s,.24*s,px), l=bar((abs(q.x)+abs(q.y)-.5)*s,.045*s,px*1.3)*vis, f=(1.-smoothstep(.95,1.05+px/s*4.,rose(q,8.)/.27))*vis, z=(1.-smoothstep(.07,.09,length(q)))*vis;
-    vec2 q2=fract(p/s+.5)-.5; float n=(1.-smoothstep(.09,.11,length(q2)))*vis; ornH=.035*s*(l+f*.9+n);
+  else if(k<2.5){ float s=b.x; vec2 q=fract(p/s)-.5; float vis=1.-smoothstep(.04*s,.15*s,px), l=bar((abs(q.x)+abs(q.y)-.5)*s,max(.055*s,px*.8),px*1.5)*vis, f=(1.-smoothstep(.95,1.05+px/s*4.,rose(q,8.)/.27))*vis, z=(1.-smoothstep(.07,.09,length(q)))*vis;
+    vec2 q2=fract(p/s+.5)-.5; float n=(1.-smoothstep(.09,.11,length(q2)))*vis; ornH=.035*s*(l+f*.9+n)*(1.-smoothstep(.015*s,.05*s,px));
     if(gold){ vec3 o=c; c*=mix(1.,.6,vis); c=mix(c,o*1.12,max(l,f*.85)); c=mix(c,RUBY,z); c=mix(c,LAPIS,n); } else { c=mix(c,GOLD,max(l*.9,f*.75)); c=mix(c,RUBY,z); c=mix(c,SHELL,n); } }
   else if(k<4.5){ float a=b.x*.93, d=max(ogee(p,a,b.y*.97),-p.y-b.y*.97), vis=1.-smoothstep(.06*a,.3*a,px); vec3 w=c, i=k<3.5?lotus(c*(.5+.6*smoothstep(b.y,-b.y,p.y)),p-vec2(0.,b.y*.05),a*.6,px,gold):glowing(p,a,px);
     if(k<3.5){ i=mix(i,GOLD,bar(d+.27*a,.018*a,px)*vis); float st=abs(p.x)-.05*a*(1.+.6*sin(p.y*6./a)); i=mix(i,GOLD*.9,(1.-smoothstep(0.,px*1.5,st))*step(p.y,-b.y*.22-a*.1)*vis); }
@@ -54,6 +54,8 @@ vec3 ornament(vec3 c){
   else if(k<12.5) c=glowing(p,min(b.x,b.y),px);
   else if(k<13.5){ float n=max(1.,floor(b.x/(b.y*.62)+.5)), w=b.x*2./n, x=mod(p.x+b.x,w)-w*.5, a=w*.33, d=ogee(vec2(x,p.y),a,b.y*.72); vec2 q=vec2(x,p.y); vec3 g=glowing(vec2(x,p.y),a,px);
     vec3 f=c; float pil=smoothstep(w*.42-px,w*.42+px,abs(x)); f=mix(f,GOLD,pil); f=mix(f,GOLD*.8,step(b.y*.8,p.y)); f=mix(f,SHELL,bar(p.y-b.y*.84,b.y*.03,px)); c=d>.0?(d<a*.2?GOLD*1.05:f):g*mix(.5,1.,smoothstep(0.,-.25*a,d)); if(p.y<-b.y*.84) c=GOLD*.7; ornH=.06*a*(step(0.,d)*step(d,a*.2)+pil); }
+  else if(k>15.5){ float x=p.x, y=p.y, w=.98*pow(max(0.,1.-y*y),.62)*(1.-.3*y)*.86, v=1.-smoothstep(.05,.22,px); if(abs(x)>w) discard; // 叶：下圆上尖，中脉、侧脉，两半一明一暗
+    float rib=bar(x,.045*(1.-.6*y),px)*v, side=bar(fract((y*.9-abs(x)*.55)*3.2)-.5,.07,px*3.2)*v; c*=mix(1.,.8+.32*step(0.,x)+.18*abs(x),v); c=mix(c,c*1.55+.04,max(rib,side*.5)); c*=mix(1.,.72,smoothstep(w-.12,w,abs(x))*v); }
   else if(k<14.5){ float s=max(b.x*2.6,.02), x=(fract(p.x/s)-.5)*s, vis=1.-smoothstep(.2*s,.6*s,px); if(b.y>.5){ c=mix(c*.55,c*1.25,smoothstep(-.1,.1,cos(x/s*6.2832))*vis+(1.-vis)*.5); c=mix(c,GOLD,(1.-smoothstep(.1*s,.14*s,abs(length(vec2(x,p.y))-.0)))*vis); }
     else { float r=length(vec2(x,p.y))/b.x, id=mod(floor(p.x/s),4.), big=step(mod(id,2.),.5), R=mix(.2,.46,big), e=px/b.x; vec3 gem=(big<.5?SHELL:id<.5?RUBY*.85:LAPIS)*(.7+.6*smoothstep(R,0.,length(vec2(x,p.y-.16*b.x))/b.x)); // 大的红宝、青宝，中间夹小珍珠，嵌在金座里
       c=mix(c,GOLD*.55,(1.-smoothstep(R+.13,R+.15+e*1.5,r))*vis); c=mix(c,GOLD*1.1,(1.-smoothstep(R+.07,R+.09+e*1.5,r))*vis); c=mix(c,gem,(1.-smoothstep(R,R+e*1.5,r))*vis); ornH=.3*max(0.,R-r)*b.x*vis; } }
