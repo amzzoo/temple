@@ -114,7 +114,7 @@
 - 兜率天 `tushita`（#716，PROTOCOL 52）：夜摩天最北边、最高的云边 `toTushita` 带子上去，兜率天最南边的 `toYama` 回来，落在夜摩天 `arrive.tushita`。消息格式没变。
 - 灵鹫山 `gijjhakuta`（#730，PROTOCOL 53）：竹林精舍东边横路尽头的 `toGijjhakuta` 带子过去，山脚的 `toBamboo` 回来，落在竹林精舍 `arrive.gijjhakuta`。入口物件可以写 `yaw`（只给画面用：刚到时朝哪边看）。消息格式没变。
 - 五台山佛光寺 `foguang`（#714，PROTOCOL 54）：山水寺院云顶塔院西边多了一条山路（`shared/land.js` 的 `TRAIL`，设计），尽头的 `toFoguang` 带子过去；佛光寺山门外的 `toMountain` 回来，落在山水寺院 `arrive.foguang`。不能飞（人间的寺）。消息格式没变。带子上的 `seen` 只给画面用：落脚点离带子直线这么多米以内，刚到时背对它看。
-- 忉利天放大（#710，PROTOCOL 58）：`flyHigh` 66 米；`flySolid` 里方的高物多写 `hx`、`hz`（半宽）；`flyOver: true` 是前面有高物就提早升到它上面去；离得太近就先在原地直着升（`flyWait()`，两边都把这一段的开始时间往后推），落脚处贴着高物、头顶有东西才回 `blocked`。消息格式没变。
+- 忉利天放大（#710，PROTOCOL 59）：`flyHigh` 66 米；`flySolid` 里方的高物多写 `hx`、`hz`（半宽）；`flyOver: true` 是前面有高物就提早升到它上面去；离得太近就先在原地直着升（`flyWait()`，两边都把这一段的开始时间往后推），落脚处贴着高物、头顶有东西才回 `blocked`。消息格式没变。
 - 桑耶寺 `samye`（#737，PROTOCOL 57）：山水寺院藏寺前院东边石板路尽头的 `toSamye` 带子过去，东门外沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.samye`。消息格式没变。
 - 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
   活动范围（#718）：地图可以写 `flyBounds`（多边形），没写就用 `walk` 的外框；范围外是远景，飞不进去。目的地在范围外，服务器拉回范围里离它最近、直线飞得到的落脚处（`flyLand()`，广播的是真正的落点）；目的地在范围里但直线会飞出范围（凹形的边界），回 `blocked`（`flyPath()`）。

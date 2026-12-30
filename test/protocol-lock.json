@@ -1,8 +1,8 @@
 {
-  "protocol": 58,
-  "why": "PROTOCOL 58",
+  "protocol": 59,
+  "why": "PROTOCOL 59",
   "files": {
-    "shared/rules.js": "c350793dff9cafc40a4615660447db7f96cc093f86041ceec189fe39ede19ff0",
+    "shared/rules.js": "b7b45eeda3f165380e2f86e01bb9472c20fd7a009b2ff47f044a84e0a8ca8420",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
