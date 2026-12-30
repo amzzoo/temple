@@ -404,6 +404,7 @@ test('性质：各图人数跟着 join / disconnect / remove / go / 重连加减
   }
 });
 
+// 约 11 秒：传送有 3 秒冷却，人数的节流窗口要比它长（3.5 秒）才来得及来回；要先等上一个窗口过去，再等冷却和这个窗口
 test('服务器：节流窗口里两次方向相反的传送，窗口中间拿到快照的人最后也会收到对的各图人数（#432 审计第 1 点）', async () => {
   const app = await boot({ AOI_WORKER: 'off', COUNT_MS: '3500' }); // 窗口要比传送的冷却（3 秒）长，才来得及来回
   const port = app.server.address().port;
