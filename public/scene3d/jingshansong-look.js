@@ -59,7 +59,7 @@ float under(vec3 p){
   return roofed(p-vec3(0.,${f3(HALL.y)},${f3(HALL.z)}),${hs(HALL)},2.4,6.2,vec2(0.,1.));
 }`;
 // 雾：山坳低处浓、越高越薄，远了才看得出；一团一团的
-const MIST = `{ float low=smoothstep(34.,-10.,vW.y+14.*(cloudAt(vW,.0042)-.5)), far=1.-exp(-vFogDepth*vFogDepth*.00042); f=max(f,low*far*(.52+.5*cloudAt(vW+vec3(40.),.0065))); }`;
+const MIST = `{ float low=smoothstep(34.,-10.,vW.y+14.*(cloudAt(vW,.0042)-.5)), far=1.-exp(-vFogDepth*vFogDepth*.0006); f=max(f,low*far*(.52+.5*cloudAt(vW+vec3(40.),.0065))); }`;
 const AGE = {
   roof: `float c1=cloudAt(vW,.06), c2=cloudAt(vW,.55), c3=cloudAt(vW,2.3); vec3 b=diffuseColor.rgb*(.66+.62*c1)*(.84+.32*c2); b=mix(b,vec3(.155,.175,.09)*(.7+.7*c3),smoothstep(.52,.72,c2*.55+c1*.42)*.55); b=mix(b,vec3(.42,.42,.38),smoothstep(.62,.8,c3)*.16); diffuseColor.rgb=b;`,
   // 素木：向阳的一面晒成灰，低处潮而深，雨痕顺着往下；堂里的木头深、润
@@ -69,11 +69,11 @@ const AGE = {
   wall: `float c1=cloudAt(vW,.10), c2=cloudAt(vW,.46), c3=cloudAt(vW,2.2); vec3 b=diffuseColor.rgb*(.80+.30*c1)*(.90+.18*c2); float drip=texture2D(cloudMap,vec2((vW.x+vW.z)*.36,vW.y*.04)).r;
     b=mix(b,b*vec3(.64,.66,.60),smoothstep(.50,.80,drip)*.62); b=mix(b,vec3(.40,.34,.25),smoothstep(.68,.73,c2*.55+c3*.24+c1*.21)*.6); diffuseColor.rgb=b;`,
   // 方砖、石板：缝里有苔，走得多的中间光，边上潮
-  floor: `float c1=cloudAt(vW,.07), c2=cloudAt(vW,.45), c3=cloudAt(vW,1.7); vec3 b=diffuseColor.rgb*(.70+.52*c1)*(.84+.32*c2); bool out_=vW.x>${f3(OUTER.x1)}||vW.y<${f3(SENG.y - .2)}; if(!out_) b*=vec3(1.16,1.06,.94); if(out_) b=mix(b,vec3(.16,.19,.085)*(.7+.7*c3),smoothstep(.50,.70,c2*.5+c1*.32+c3*.2)*(vW.y<${f3(SENG.y - .2)}&&vW.x<${f3(OUTER.x0)}?.9:.42)); diffuseColor.rgb=b;`,
+  floor: `float c1=cloudAt(vW,.07), c2=cloudAt(vW,.45), c3=cloudAt(vW,1.7); vec3 b=diffuseColor.rgb*(.70+.52*c1)*(.84+.32*c2); bool out_=vW.x>${f3(OUTER.x1)}||vW.y<${f3(SENG.y - .2)}; if(!out_) b*=vec3(1.16,1.06,.94); if(out_) b=mix(b,vec3(.16,.19,.085)*(.7+.7*c3),smoothstep(.50,.70,c2*.5+c1*.32+c3*.2)*(vW.y<${f3(SENG.y - .2)}&&vW.x<${f3(OUTER.x0)}?.9:.32)); diffuseColor.rgb=b;`,
   // 席：一根根草茎，隔一段一道经线
   mats: `float a=vMapUv.x*110., w=fwidth(a), s=mix(.5+.5*sin(a*6.283),.5,clamp(w*1.4,0.,1.)), y=vMapUv.y/.09, k=1.-smoothstep(.05,.12,abs(fract(y)-.5)); k*=1.-clamp(fwidth(y)*2.,0.,1.); diffuseColor.rgb*=(.74+.30*s)*(1.-.28*k)*(.72+.5*cloudAt(vW,.7))*(.9+.2*cloudAt(vW,3.));`,
   // 山地：松针、落叶、苔、裸土
-  earth: `float c1=cloudAt(vW,.045), c2=cloudAt(vW,.33), c3=cloudAt(vW,1.9), up=smoothstep(.62,.95,normalize(vWN).y); diffuseColor.rgb*=(.62+.66*c1)*(.80+.40*c2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.125,.165,.06)*(.6+.9*c3),smoothstep(.44,.62,c2*.5+c1*.3+c3*.22)*.75*up); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.17,.07),smoothstep(.66,.74,cloudAt(vW,4.1))*.5*up);`,
+  earth: `float c1=cloudAt(vW,.045), c2=cloudAt(vW,.33), c3=cloudAt(vW,1.9), ny=normalize(vWN).y, up=smoothstep(.62,.95,ny), g=vW.y*1.1; vec2 s1=vec2(vW.x+vW.z*.4,g+vW.z*.6), s2=vec2(vW.z-vW.x*.4,g+vW.x*.6); vec3 face=abs(normalize(vWN)); float rough_=mix(texture2D(cloudMap,s1*1.3).r*.6+texture2D(cloudMap,s1*4.7).r*.4,texture2D(cloudMap,s2*1.3).r*.6+texture2D(cloudMap,s2*4.7).r*.4,step(face.z,face.x)); diffuseColor.rgb=mix(vColor.rgb*(.30+1.35*rough_),diffuseColor.rgb,smoothstep(.72,.93,ny)); /* 陡坡：贴图照水平铺会拉长，换成照高低算的 */ diffuseColor.rgb*=(.62+.66*c1)*(.80+.40*c2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.125,.165,.06)*(.6+.9*c3),smoothstep(.44,.62,c2*.5+c1*.3+c3*.22)*.75*up); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.17,.07),smoothstep(.66,.74,cloudAt(vW,4.1))*.5*up);`,
 };
 // 格子：棂条压在窗纸上；远了化成一片均匀的深浅。uv 一格一单位
 const NET = `vec2 g=vMapUv, w=max(fwidth(g),vec2(1e-4)), f=abs(fract(g+.5)-.5), s=smoothstep(vec2(.115)+w,vec2(.115)-w,f), h=smoothstep(vec2(.16)+w,vec2(.10)-w,abs(fract(g+vec2(.56,.42))-.5)); s=mix(s,vec2(.23,g.y==.5?0.:.23),clamp(w*1.6-.35,0.,1.)); float bar=1.-(1.-s.x)*(1.-s.y), sh=max(h.x,h.y)*(1.-clamp(max(w.x,w.y)*2.,0.,1.)); float c1=cloudAt(vW,.9), c2=cloudAt(vW,.21); vec3 tint=diffuseColor.rgb;`;
@@ -86,7 +86,7 @@ export function materials(tex, U, low) {
     wood: look('wood', { map: tex.wood, normal: bump('wood'), scale: .8, bump: .55, rough: .8, detail: .85 }), roof: look('roof', { map: tex.roof, normal: tex.roofN, scale: 1.25, bump: 1, rough: .86, detail: .9, occ: false }),
     wall: look('wall', { map: tex.cloud, normal: bump('cloud'), scale: .5, bump: .35, rough: .95, detail: .15 }), stone: look('stone', { map: tex.cloud, normal: bump('cloud'), scale: .9, rough: .92, detail: .45 }), brick: look('brick', { map: tex.brick || tex.cloud, normal: bump('brick'), scale: .62, bump: .35, detail: .5, rough: .95 }),
     lattice: look('lattice', { map: tex.cloud, rough: .8, detail: 0 }), glow: look('glow', { map: tex.cloud, rough: .9, detail: 0 }), floor: look('floor', { map: tex.tile, normal: bump('tile'), scale: 1 / 1.4, bump: .45, rough: .88, detail: .85 }), mats: look('mats', { map: tex.cloud, rough: .92, detail: 0 }),
-    earth: look('earth', { map: tex.ground || tex.cloud, normal: bump('ground'), scale: .47, bump: .5, rough: .97, occ: false, detail: .45 }), rock: look('stone', { map: tex.paving || tex.cloud, normal: bump('paving'), scale: .3, bump: 1.4, rough: .97, occ: false }),
+    earth: look('earth', { map: tex.ground || tex.cloud, normal: bump('ground'), scale: .47, bump: .2, rough: .97, occ: false, detail: .45 }), rock: look('stone', { map: tex.paving || tex.cloud, normal: bump('paving'), scale: .3, bump: 1.4, rough: .97, occ: false }),
     leaf: look('leaf', { kind: 'plain', map: tex.leaf, alpha: .42, rough: .9, occ: false, side: T.DoubleSide }), signs: new T.MeshStandardMaterial({ map: tex.names || null, transparent: true, opacity: tex.names ? 1 : 0, roughness: .8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }),
   };
 }

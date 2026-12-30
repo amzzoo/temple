@@ -44,7 +44,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const hemi = new T.HemisphereLight(0xd6dcd6, 0x948f72, 2.75), sun = new T.DirectionalLight(0xffdfb4, 4.5); sun.target.position.set(-6, 0, 4); sun.position.copy(SUN).multiplyScalar(130).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 2048 : 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .05;
   Object.assign(sun.shadow.camera, { left: -74, right: 74, top: 66, bottom: -62, near: 10, far: 270 }); root.add(hemi, sun, sun.target);
   const kept = renderer && { on: renderer.shadowMap.enabled, auto: renderer.shadowMap.autoUpdate, type: renderer.shadowMap.type, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
-  if (renderer) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); }
+  if (renderer) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.24; Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); }
   root.traverse((o) => { if (o.isMesh && !o.renderOrder) o.renderOrder = o.name === 'land' ? 2 : /leaf|forest|ferns/.test(o.name) ? 1 : o.name.endsWith('signs') ? 4 : 0; o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true); // 先画房舍，再草木、地、天：挡住的不用算
   scene.background = null; scene.fog = fog(); scene.add(root);
   const foot = GATE.z + 5 + GATE.out; scene.userData.ground = { elevation, light: { dir: SUN.toArray(), cast: .5, soft: .12 }, flights: [ // 看得见的石阶：访客踩在那一级上
@@ -52,8 +52,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     { axis: 'z', from: YUETAI.z1, to: YUETAI.z1 + YUETAI.run, y0: HALL.y, y1: COURT.y, n: 12, half: YUETAI.half }, { axis: 'z', from: DHARMA.z1, to: DHARMA.z1 + DHARMA.run, y0: DHARMA.y, y1: REAR.y, n: 7, half: DHARMA.half }] };
   // 镜头不钻进墙里：僧堂四面的墙、外堂、长廊后墙、门道两边、普光明殿
   const E = SENG.rows, H = SENG.half, y = SENG.y, box = (x0, x1, z0, z1, y0, y1) => ({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, y1 }), wall = -CORRIDOR.wall, solids = [
-    box(E[0] - .4, E[0] + .1, SENG.z - H, SENG.z + H, y, y + 9), box(2.7 - HALL.px, HALL.px - 2.7, HALL.z - 8.4, HALL.z + 8.4, 3, 12), box(wall + .15, wall + .4, CORRIDOR.z0, SENG.z - 1.8, 1, 5), box(wall + .15, wall + .4, SENG.z + 1.8, CORRIDOR.z1, 1, 5),
-    box(-wall - .4, -wall - .15, CORRIDOR.z0, 10.2, 1, 5), box(-wall - .4, -wall - .15, 13.8, CORRIDOR.z1, 1, 5), box(BELL.x - 4.5, BELL.x + 4.5, BELL.z - 4.5, BELL.z + 4.5, 1, 7), box(KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, 3, 7), box(-13.6, 13.6, DHARMA.z - 5.9, DHARMA.z + 5.9, 4, 10),
+    box(E[0] - .4, E[0] + .1, SENG.z - H, SENG.z + H, y, y + 9), box(2.7 - HALL.px, HALL.px - 2.7, HALL.z - 8.4, HALL.z + 8.4, 3, 12), box(wall - .4, wall + .35, CORRIDOR.z0, SENG.z - 1.8, 1, 5), box(wall - .4, wall + .35, SENG.z + 1.8, CORRIDOR.z1, 1, 5),
+    box(-wall - .35, -wall + .4, CORRIDOR.z0, 10.2, 1, 5), box(-wall - .35, -wall + .4, 13.8, CORRIDOR.z1, 1, 5), box(BELL.x - 4.5, BELL.x + 4.5, BELL.z - 4.5, BELL.z + 4.5, 1, 7), box(KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, 3, 7), box(-13.6, 13.6, DHARMA.z - 5.9, DHARMA.z + 5.9, 4, 10),
     ...[-1, 1].flatMap((s) => [box(s * (GATE.half + .3), s * 18.3, GATE.z - 5.1, GATE.z + 5.1, 1, 6), box(s * 20.2, s * 27, 29.6, 46.1, -3, 4.2), box(E[0], OUTER.x1, SENG.z + s * (H - .1), SENG.z + s * (H + .3), y, y + 5), box(E[3] - .1, E[3] + .1, SENG.z + s * 3.2, SENG.z + s * H, y, y + 5), box(OUTER.x1 - .1, OUTER.x1 + .15, SENG.z + s * 2.3, SENG.z + s * H, y, y + 4.2)])];
   const amb = hemi.intensity;
   return {

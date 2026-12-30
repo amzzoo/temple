@@ -34,7 +34,7 @@ export function bracket(full, low = false) { // full：看得近的正面；否�
   const b = new Batch(), W = .14, H = .21, c = C.wood, top = (x, y) => y > .9, back = (x, y) => y > .9 || !full && x < -.9;
   const dou = (x, y, z, w = .22, h = .14, fine = false, hide = top) => b.put(strip(stack(fine ? [[0, w * .36], [h * .42, w / 2], [h, w / 2]] : [[0, w * .37], [h, w / 2]]), hide), c, place(x, y, z));
   const arm = (x, y, l) => b.put(full ? slab([[-l + .16, 0], [l - .16, 0], [l - .05, .05], [l, .13], [l, H], [-l, H], [-l, .13], [-l + .05, .05]], W, 0).rotateY(HALFPI) : strip(new T.BoxGeometry(W, H, 2 * l - .1).translate(0, H / 2, 0), x ? top : back), c, place(x, y, 0));
-  b.put(strip(stack(full ? [[0, .14], [.08, .19], [.22, .19]] : [[0, .14], [.22, .19]]), (x, y) => Math.abs(y) > .9 || !full && x < -.7), c); // 栌斗
+  b.put(strip(stack(full ? [[0, .14], [.08, .19], [.22, .19]] : [[0, .14], [.22, .19]]), (x, y) => Math.abs(y) > .9), c); // 栌斗
   if (!low) arm(0, Y0, .5); arm(0, Y0 + LAY, .76); if (!low) for (const z of full ? [-.66, 0, .66] : [-.66, .66]) dou(0, Y0 + LAY + H, z, .22, .14, false, back);
   if (full) b.put(slab([[-.1, 0], [SET.jump - .06, 0], [SET.jump + .06, .06], [SET.jump + .1, .14], [SET.jump + .1, H], [-.1, H]], W, 0), c, place(0, Y0, 0)); else b.put(strip(new T.BoxGeometry(SET.jump + .1, H, W), (x, y) => y > .9 || x < -.9), c, place((SET.jump + .1) / 2, Y0 + H / 2, 0)); if (full) dou(SET.jump, Y0 + H, 0);
   // 昂：上皮弯下去，嘴尖薄
@@ -80,7 +80,7 @@ export function roof(S, R, { wall = 1.2, inside = false, ridge = 1, side = true,
   }
   // 檐头瓦、椽
   const dir = new T.Vector3(), sd = new T.Vector3(), upv = new T.Vector3(), pose = (a, c, s) => { const l = dir.copy(c).sub(a).length(); dir.normalize(); sd.crossVectors(dir, upv.set(0, 1, 0)).normalize(); return new T.Matrix4().makeBasis(dir.clone().multiplyScalar(s || l), new T.Vector3().crossVectors(sd, dir), sd.clone()).setPosition(a); };
-  const P = (x, z, d) => new T.Vector3(x, R.at(x, z) + d, z), step = low ? .8 : .48, e = 1 / Math.max(.7, fall);
+  const P = (x, z, d) => new T.Vector3(x, R.at(x, z) + d, z), step = low ? .84 : .51, e = 1 / Math.max(.7, fall);
   for (const s of [-1, 1]) {
     for (let i = -Math.floor((L - .1) / GAP); i <= (L - .1) / GAP; i++) { const x = i * GAP; S.mark('tiles', pose(P(x, s * B, .01), new T.Vector3(x, R.front(x, s * (B - 1)) + .01, s * (B - 1)), 1)); }
     if (hipped) for (let i = -Math.floor((B - .1) / GAP); i <= (B - .1) / GAP; i++) { const z = i * GAP; S.mark('tiles', pose(P(s * L, z, .01), new T.Vector3(s * (L - 1), R.side(s * (L - 1), z) + .01, z), 1)); }
@@ -97,6 +97,7 @@ export function roof(S, R, { wall = 1.2, inside = false, ridge = 1, side = true,
   for (const s of [-1, 1]) {
     const x = s * (G - .22), z1 = hip ? B - hip : B - .15; for (const q of [-1, 1]) line(seg(.1, z1, low ? 2 : 4).map((z) => [x, R.front(x, q * z) + .02, q * z]), .24 * ridge ** .5, .32 * ridge ** .5);
     if (ends) S.roof.put(slab([[-.5, 0], [.44, 0], [.5, .34], [.36, .5], [.52, .74], [.3, 1.02], [.24, 1.3], [.42, 1.62], [.16, 1.78], [-.16, 1.62], [-.4, 1.2], [-.5, .6]], .3, .03), C.ridge, place(s * (G - .34), top - .1, 0, s > 0 ? PI : 0, 0, 0, .82 * ridge ** .8)); // 鸱尾
+    if (side && !hip) S.wall.put(slab([[-R.hd, R.sill], [R.hd, R.sill], ...seg(R.hd, -R.hd, 6).map((z) => [z, R.front(0, z) - .15])], .12, 0), C.lime, place(s * R.hw, 0, 0, HALFPI)); // 悬山：柱头以上的山墙
     if (!side) continue; // 山面：博风板、悬鱼、山花板
     const gx = s * (G + .02), ins = s * (G - .68), zs = seg(-z1, z1, 6), edge = zs.map((z) => [z, R.front(gx, z) - .06]); S.wood.put(slab([...edge.map(([z, y]) => [-s * z, y - .36]), ...edge.reverse().map(([z, y]) => [-s * z, y + .02])], .07, 0), C.dark, place(gx, 0, 0, s * HALFPI));
     S.wood.put(slab([[-.2, 0], [.2, 0], [.26, -.3], [.1, -.62], [.2, -.86], [0, -1.06], [-.2, -.86], [-.1, -.62], [-.26, -.3]], .06, 0), C.dark, place(gx, top - .55, 0, HALFPI, 0, 0, .7 * ridge ** .6));
@@ -142,7 +143,7 @@ export function storey(S, { bays, deep, h, r = .2, s = 1, fill, between = (f, w)
 }
 // 照一层殿身算屋面：檐口从橑檐枋再伸出 reach
 export function roofOn(b, { reach = 1.2, pitch = .62, ...o }) {
-  const L = b.hw + b.out + reach, B = b.hd + b.out + reach, run = o.run || B, rise = o.rise || run * pitch, probe = roofShape({ L, B, y: 0, rise, run, ...o }); return roofShape({ L, B, y: b.y + .13 - probe.p(reach), rise, run, ...o });
+  const L = b.hw + b.out + reach, B = b.hd + b.out + reach, run = o.run || B, rise = o.rise || run * pitch, probe = roofShape({ L, B, y: 0, rise, run, ...o }); return Object.assign(roofShape({ L, B, y: b.y + .13 - probe.p(reach), rise, run, ...o }), { hw: b.hw, hd: b.hd, sill: b.y - .3 });
 }
 
 // ---------- 台基、踏道、石栏 ----------
