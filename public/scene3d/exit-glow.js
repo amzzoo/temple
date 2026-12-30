@@ -8,16 +8,17 @@ import { airborne, posAt, walkable } from '../shared/room.js';
 
 export const NEAR = 8, LEAVE = 10;   // 走近几米浮出地名；离开几米才收起（留两米，站在边上不会一闪一闪）
 export const MOTES = 14, MIST = 5;   // 每个出口的光点、贴地的光雾；低画质减半
-const PAD = 2.6, CELL = .5, LIFT = .09; // 光从带子往外化开几米；地面格子；离地多高
+const PAD = 3.4, CELL = .6, LIFT = .09; // 光从带子往外化开几米；地面格子；离地多高
 // 三种颜色（显示出来的颜色，不经过各场景的色调映射，所以哪里都一样、不会过曝）。没写的地图是人间
-const TONE = { heaven: [1, .9, .6], human: [1, .79, .44], water: [.7, .97, .95] };
+// 光的中心都带白，这里是外圈的颜色：天上地面很亮，外圈要够金才看得见
+const TONE = { heaven: [1, .82, .38], human: [1, .72, .32], water: [.45, .93, .92] };
 const KIND = { sumeru: 'heaven', trayastrimsa: 'heaven', yama: 'heaven', naga: 'water' };
 export const toneOf = (map) => KIND[map] || 'human';
 
 // 一张地图的所有出口：中心、半宽 hw、半深 hd、往外的方向 out（有石碑的没有方向，是 0）
 export function exitsOf(world) {
   return Object.entries(world.objects || {}).filter(([, o]) => o.to).map(([key, o]) => {
-    if (!o.edge) return { key, to: o.to, x: o.x, z: o.z, hw: 0, hd: 0, pad: o.reach || PAD, out: [0, 0] };
+    if (!o.edge) return { key, to: o.to, x: o.x, z: o.z, hw: 0, hd: 0, pad: (o.reach || 2.4) + 1, out: [0, 0] };
     const side = o.hd > o.hw; // 开在东西两边的
     return { key, to: o.to, x: o.x, z: o.z, hw: o.hw, hd: o.hd, pad: PAD, out: side ? [Math.sign(o.x - world.spawn.x), 0] : [0, Math.sign(o.z - world.spawn.z)] };
   });
@@ -82,7 +83,7 @@ export function createExitGlow(parent, { S, heightAt, lowPower = false, exitName
     const w = e.hw + e.pad, d = e.hd + e.pad, a = Math.ceil(2 * w / CELL), b = Math.ceil(2 * d / CELL), base = pos.length / 3;
     for (let r = 0; r <= b; r++) for (let c = 0; c <= a; c++) {
       const dx = -w + 2 * w * c / a, dz = -d + 2 * d * r / b, x = e.x + dx, z = e.z + dz;
-      const inside = [[.7, 0], [-.7, 0], [0, .7], [0, -.7], [0, 0]].filter(([p, q]) => walkable(x + p, z + q, open)).length / 5; // 能走的地方以外淡掉，不浮在台子外面
+      const inside = [[1, 0], [-1, 0], [0, 1], [0, -1], [.6, .6], [-.6, .6], [.6, -.6], [-.6, -.6]].filter(([p, q]) => walkable(x + p, z + q, open)).length / 8; // 能走的地方以外淡掉，不浮在台子外面
       pos.push(x, 0, z); rel.push(dx, dz, i, inside); span.push(e.hw * .55, e.hd * .55, e.hw * .45 + e.pad, e.hd * .45 + e.pad);
       if (r < b && c < a) { const q = base + r * (a + 1) + c; idx.push(q, q + a + 1, q + 1, q + 1, q + a + 1, q + a + 2); }
     }
@@ -100,8 +101,8 @@ void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vRel=vec3(rel.xy,rel.w*l
 void main(){
   float d=length(max(abs(vRel.xy)-vSpan.xy,0.)/vSpan.zw), a=max(0.,1.-d); a=a*a*(3.-2.*a);
   a*=.9+.1*sin(vRel.x*1.7+sin(vRel.y*1.3)*1.5);
-  a=min(.82,a*vRel.z*.52*uPower);
-  gl_FragColor=vec4(mix(uColor,vec3(1.),a*.25)*a,a*.8);
+  float c=min(.88,a*vRel.z*.72*uPower);
+  gl_FragColor=vec4(mix(uColor,vec3(1.),a*a*.55)*c,c*.92);
 }`,
   }));
 
@@ -114,7 +115,7 @@ void main(){
       const dx = (e.hd > e.hw ? v : along) * 2 - 1, dz = (e.hd > e.hw ? along : v) * 2 - 1;
       seat.push(e.x + dx * reach(e.hw), 0, e.z + dz * reach(e.hd), frac(k * .569841 + i * .17));
       const out = e.out[0] || e.out[1] ? e.out : [dx * .5, dz * .5];
-      way.push(out[0], out[1], i, mist ? -(1.7 + wide * .16) : .1 + .06 * v);
+      way.push(out[0], out[1], i, mist ? -(2 + wide * .18) : .14 + .08 * v);
     };
     for (let k = 0; k < Math.round((MOTES + Math.min(4, wide / 4)) * half); k++) put(k, 0, false);
     for (let k = 0, m = Math.ceil(MIST * half); k < m; k++) put(k, m, true);
@@ -130,11 +131,11 @@ void main(){
 void main(){
   vQ=position.xy; vMist=step(way.w,0.); vec3 p=seat.xyz; vec4 mv; float s=abs(way.w), seed=seat.w;
   if(vMist>.5){ // 贴着地的一层，朝着镜头立起来，上下都化开
-    p.y+=.5; mv=modelViewMatrix*vec4(p,1.); mv.xyz+=vec3(vQ.x*s,0.,0.)+(viewMatrix*vec4(0.,vQ.y*.5,0.,0.)).xyz; vA=smoothstep(1.,4.,-mv.z)*.3;
+    p.y+=.65; mv=modelViewMatrix*vec4(p,1.); mv.xyz+=vec3(vQ.x*s,0.,0.)+(viewMatrix*vec4(0.,vQ.y*.65,0.,0.)).xyz; vA=smoothstep(1.,4.,-mv.z)*.55;
   } else { // 慢慢升起，往外飘，到顶淡掉
     float t=fract(uTime*(.085+.04*fract(seed*7.13))+seed*3.7);
     p.y+=.1+t*2.5; p.xz+=way.xy*t*t*1.8+.16*vec2(sin(t*7.+seed*40.),cos(t*6.+seed*23.));
-    mv=modelViewMatrix*vec4(p,1.); float d=max(.1,-mv.z); s=max(s,1.9*d/uFocal);
+    mv=modelViewMatrix*vec4(p,1.); float d=max(.1,-mv.z); s=max(s,3.2*d/uFocal);
     mv.xy+=vQ*s; vA=smoothstep(0.,.16,t)*(1.-smoothstep(.6,1.,t))*smoothstep(.5,1.6,d);
   }
   vA*=lit(way.z)*far(-mv.z); gl_Position=projectionMatrix*mv;
@@ -142,9 +143,9 @@ void main(){
     fragmentShader: OUT + `varying vec2 vQ; varying float vA, vMist;
 void main(){
   float y=vQ.y*.5+.5, x=max(0.,1.-vQ.x*vQ.x), r=max(0.,1.-length(vQ));
-  float a=vMist>.5 ? x*x*smoothstep(0.,.3,y)*(1.-y)*(1.-y) : r*r*(.45+1.6*r);
-  a=min(1.,a*vA*mix(1.,uPower,.6));
-  gl_FragColor=vec4(mix(uColor,vec3(1.),vMist>.5?0.:r*.7)*a,a*.8);
+  float a=vMist>.5 ? x*x*smoothstep(0.,.3,y)*(1.-y)*(1.-y) : r*r*(.7+1.6*r);
+  a=min(1.,a*vA*(vMist>.5?uPower:1.));
+  gl_FragColor=vec4(mix(uColor,vec3(1.),vMist>.5?0.:smoothstep(.35,.8,r))*a,a*.92);
 }`,
   }));
   motes.renderOrder = 4; ground.renderOrder = 3;
@@ -171,7 +172,7 @@ void main(){
       uniforms.uBreath.value = still?.matches ? 0 : 1; // 减少动态：光点停在半空，不呼吸
       uniforms.uTime.value = still?.matches ? 0 : tms / 1000;
       const h = hour?.(), night = h == null ? 0 : Math.min(1, Math.max(0, 1 - 2.2 * Math.sin((h - 5.5) / 13 * Math.PI))); // 夜里收一点，不刺眼
-      uniforms.uPower.value = 1 - .4 * night;
+      uniforms.uPower.value = 1 - .5 * night;
       uniforms.uFocal.value = screenH / (2 * Math.tan(camera.fov * Math.PI / 360));
     },
     hide() { label.say(''); },
