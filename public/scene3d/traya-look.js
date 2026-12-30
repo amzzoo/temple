@@ -55,10 +55,11 @@ vec3 ornament(vec3 c){
   else if(k<13.5){ float n=max(1.,floor(b.x/(b.y*.62)+.5)), w=b.x*2./n, x=mod(p.x+b.x,w)-w*.5, a=w*.33, d=ogee(vec2(x,p.y),a,b.y*.72); vec2 q=vec2(x,p.y); vec3 g=glowing(vec2(x,p.y),a,px);
     vec3 f=c; float pil=smoothstep(w*.42-px,w*.42+px,abs(x)); f=mix(f,GOLD,pil); f=mix(f,GOLD*.8,step(b.y*.8,p.y)); f=mix(f,SHELL,bar(p.y-b.y*.84,b.y*.03,px)); c=d>.0?(d<a*.2?GOLD*1.05:f):g*mix(.5,1.,smoothstep(0.,-.25*a,d)); if(p.y<-b.y*.84) c=GOLD*.7; ornH=.06*a*(step(0.,d)*step(d,a*.2)+pil); }
   else if(k<14.5){ float s=max(b.x*2.6,.02), x=(fract(p.x/s)-.5)*s, vis=1.-smoothstep(.2*s,.6*s,px); if(b.y>.5){ c=mix(c*.55,c*1.25,smoothstep(-.1,.1,cos(x/s*6.2832))*vis+(1.-vis)*.5); c=mix(c,GOLD,(1.-smoothstep(.1*s,.14*s,abs(length(vec2(x,p.y))-.0)))*vis); }
-    else { float r=length(vec2(x,p.y)); c=mix(c,mod(floor(p.x/s),2.)<.5?SHELL:RUBY,(1.-smoothstep(.62*b.x,.62*b.x+px*1.5,r))*vis); ornH=.3*max(0.,.6*b.x-r)*vis; } }
+    else { float r=length(vec2(x,p.y))/b.x, id=mod(floor(p.x/s),4.), big=step(mod(id,2.),.5), R=mix(.2,.46,big), e=px/b.x; vec3 gem=(big<.5?SHELL:id<.5?RUBY*.85:LAPIS)*(.7+.6*smoothstep(R,0.,length(vec2(x,p.y-.16*b.x))/b.x)); // 大的红宝、青宝，中间夹小珍珠，嵌在金座里
+      c=mix(c,GOLD*.55,(1.-smoothstep(R+.13,R+.15+e*1.5,r))*vis); c=mix(c,GOLD*1.1,(1.-smoothstep(R+.07,R+.09+e*1.5,r))*vis); c=mix(c,gem,(1.-smoothstep(R,R+e*1.5,r))*vis); ornH=.3*max(0.,R-r)*b.x*vis; } }
   else { float a=min(b.x,b.y), vis=1.-smoothstep(.04*a,.3*a,px); vec2 e=b-abs(p); float m=min(e.x,e.y); vec2 q=fract((p+b)/(a*.5))-.5; vec3 i=mix(c*.62,GOLD,(1.-smoothstep(.2,.26,length(q)))*vis); ornH=.05*a*(1.-smoothstep(.0,.3,length(q)))*vis; // 门扇：钉一排排金的门钉
     i=lotus(i,vec2(p.x,p.y-b.y*.1),a*.62,px,false); c=m<.1*a?GOLD:m<.16*a?LAPIS:i; }
-  return c;
+  ornH*=1.-smoothstep(.006,.04,px); return c; // 远了就不雕：一格里装不下的凹凸只会闪
 }
 `;
 const PLACE = `#include <begin_vertex>
@@ -209,8 +210,11 @@ export function heavens(tex, clock, cloudY) {
         vec2 g=(p.xz-vec2(${(STAIRS.x1 + 9).toFixed(1)},${STAIRS.lanes[1].z.toFixed(1)}))/vec2(12.,19.); c=mix(c,vec3(${MIST.join()}),exp(-dot(g,g)*dot(g,g))); // 宝阶没进去的地方：和阶道化成同一种光
         gl_FragColor=vec4(c,1.);${OUT}`,
   }));
-  sea.name = 'cloud-sea'; sea.position.y = cloudY; sea.renderOrder = -9;
-  return { dome, sea, sun };
+  sea.name = 'cloud-sea'; sea.position.y = cloudY; sea.renderOrder = -9.8; Object.assign(sea.material, { depthTest: false, depthWrite: false }); // 在天边以后、远景以前：远景的城站在云上，不会被它盖住
+  const W = 74, H = 40, cx = STAIRS.x1 + 6, cz = STAIRS.lanes[1].z, dip = new T.Mesh(new T.PlaneGeometry(2 * W, 2 * H).rotateX(-Math.PI / 2).translate(cx, 0, cz), sea.material.clone()); // 宝阶没进云里的那一片
+  dip.material.uniforms = sea.material.uniforms; dip.material.fragmentShader = sea.material.fragmentShader.replace('gl_FragColor=vec4(c,1.);', `vec2 rim=abs(p.xz-vec2(${cx.toFixed(1)},${cz.toFixed(1)}))/vec2(${W}.,${H}.); gl_FragColor=vec4(c,1.-smoothstep(.72,1.,max(rim.x,rim.y)));`);
+  Object.assign(dip.material, { transparent: true, depthTest: true, depthWrite: false }); dip.name = 'cloud-dip'; dip.position.y = cloudY; dip.renderOrder = 3;
+  return { dome, sea, dip, sun };
 }
 // 云团：永远面向镜头的软片。[x, y, z, 多大]
 export function billows(list, tex, cloudY) {

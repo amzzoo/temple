@@ -4,7 +4,7 @@
 export const VIEWS = { // 站在哪里 [x, z]，镜头在哪里、看哪里（不写就照平常的镜头），竖屏
   arrive: { at: [0, 201] }, gate: { at: [0, 134], cam: [2.2, 1.3, 140.5], look: [-1.2, 15, 118] }, enter: { at: [0, 104], cam: [0, 2.3, 110], look: [0, 9.5, 0] }, city: { at: [47, 47], cam: [51, 3, 53], look: [0, 17, -20] },
   hall: { at: [0, 13], cam: [1.4, 2.6, 19.5], look: [0, 9, -4] }, tree: { at: [-150, -150], cam: [-143, 2.5, -139], look: [-169, 13, -169] }, stairs: { at: [216, 48], cam: [205, 4.5, 41], look: [250, -9, 55] }, garden: { at: [8, 197], cam: [13, 2.8, 204], look: [-6, 7, 165] },
-  east: { at: [150, 0], cam: [143, 2.4, 5], look: [173, 8, -8] }, palace: { at: [8, -24], cam: [15, 2.6, -14], look: [-4, 24, -70] }, pool: { at: [147, 169], cam: [141, 3.2, 163], look: [175, 1, 176] }, pond: { at: [15, 106], cam: [10, 2.2, 108], look: [34, 4, 92] }, naga: { at: [138, -160], cam: [131, 4, -152], look: [205, 8, -205] },
+  east: { at: [150, 0], cam: [143, 2.4, 5], look: [173, 8, -8] }, palace: { at: [8, -24], cam: [12, 2.4, -20.5], look: [-3, 22, -62] }, pool: { at: [147, 169], cam: [141, 3.2, 163], look: [175, 1, 176] }, pond: { at: [15, 106], cam: [10, 2.2, 108], look: [34, 4, 92] }, naga: { at: [138, -160], cam: [131, 4, -152], look: [205, 8, -205] },
   air: { at: [0, 160], cam: [44, 66, 240], look: [-8, 0, 10] }, over: { at: [-120, 120], cam: [-205, 105, 215], look: [6, 0, -14] }, far: { at: [0, 0], cam: [-20, 62, 40], look: [150, 30, -300] }, market: { at: [70, 93], cam: [82, 2.6, 92.5], look: [66, 3.4, 98] }, lane: { at: [47, 80], cam: [48.6, 2.4, 92], look: [47, 9, 30] }, wall: { at: [60, 131], cam: [63, 1.6, 133], look: [50, 10, 125] }, phone: { at: [0, 201], tall: true }, phone2: { at: [0, 100], cam: [0, 2.3, 106], look: [0, 14, 0], tall: true },
 };
 export default async function ({ app, ev, until, shot, sleep, args: [mode, only] }) {
@@ -16,7 +16,7 @@ export default async function ({ app, ev, until, shot, sleep, args: [mode, only]
   for (const [name, v] of Object.entries(VIEWS)) {
     if (only ? !only.split(',').includes(name) : ['east', 'palace', 'pool', 'pond', 'naga', 'over', 'wall', 'phone2'].includes(name)) continue;
     const [x, z] = v.at; Object.assign(p, { x, dx: x, z, dz: z }); await ev(`Object.assign(__js.S.people.get(__js.S.me),{x:${x},dx:${x},z:${z},dz:${z}})`);
-    await ev(`(()=>{const c=document.querySelector('#scene');${v.tall ? `Object.defineProperty(window,'innerWidth',{value:${v.tall ? 280 : 0},configurable:true,writable:true});c.style.cssText='width:280px;height:'+innerHeight+'px;right:auto'` : `delete window.innerWidth;c.style.cssText=''`};window.dispatchEvent(new Event('resize'));window.__view=${v.cam ? JSON.stringify({ cam: v.cam, look: v.look }) : 'null'};})()`);
+    await ev(`(()=>{const c=document.querySelector('#scene');${v.tall ? `Object.defineProperty(window,'innerWidth',{value:${v.tall ? 280 : 0},configurable:true,writable:true});c.style.cssText='width:280px;height:'+innerHeight+'px;right:auto'` : `if(window.__iw)Object.defineProperty(window,"innerWidth",{value:window.__iw,configurable:true,writable:true});window.__iw??=innerWidth;c.style.cssText=''`};window.dispatchEvent(new Event('resize'));window.__view=${v.cam ? JSON.stringify({ cam: v.cam, look: v.look }) : 'null'};})()`);
     await sleep(1600); console.log(name, await ev(`new Promise(r=>{let n=0,a;const f=t=>{a??=t;if(++n>30)r(JSON.stringify({ms:Math.round((t-a)/3)/10,...__js.scene.debug.stats()}));else requestAnimationFrame(f)};requestAnimationFrame(f)})`)); await shot(name);
   }
 }

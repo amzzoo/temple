@@ -60,7 +60,7 @@ export class Mould {
     this.mark = keep; return this;
   }
   // 朝 +z 的一片
-  pane(x, y, z, w, h, hex, mark, k = 1) { return this.as(mark && [mark, w / 2, h / 2], () => this.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], hex, k)); }
+  pane(x, y, z, w, h, hex, mark, k = 1) { return this.as(mark && [mark, mark === K.diaper ? w / Math.max(2, 2 * Math.round(w / 3)) : w / 2, h / 2], () => this.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], hex, k)); }
   // 旋转体：rows = [[半径, 高, 颜色, 花样], ...]；wave 让边缘起莲瓣
   lathe(x, z, rows, n = 16, wave = 0) {
     const keep = this.mark, at = (r, y, i) => { const a = i / n * TAU, q = r * (1 + (i % 2 ? wave : -wave)); return [x + Math.cos(a) * q, y, z + Math.sin(a) * q]; };

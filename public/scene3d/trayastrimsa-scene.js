@@ -38,14 +38,14 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // 一种东西：make(2 近 | 1 中 | 0 远)，r0、r1 是换的距离，没有 r1 就只有近、中两种；手机多半只有中、远两种，圈也小；end 以外看不到了，不画
   // 有画面时：大件最细的一种先用中的顶着，场景先出来，细的一件件后补（later）
   const later = [], put = (name, make, rows, r0, r1, tint, material = mat.stone, end = Infinity) => {
-    const slow = renderer && !lowPower && r1, mid = make(1), mesh = field.add(name, material, (r1 < 0 ? [[lowPower ? mid : make(2), r0], [make(0), end]] : lowPower ? (r1 && FINE.has(name) ? [[make(2), r0 * .45], [mid, r1 * .7], [make(0), end]] : [[mid, r0 * .8], [make(0), end]]) : r1 ? [[slow ? mid : make(2), r0], [mid, r1], [make(0), end]] : [[make(2), r0], [mid, end]]), rows, tint);
+    const slow = renderer && !lowPower && r1, mid = make(1), mesh = field.add(name, material, (r1 < 0 ? [[lowPower ? mid : make(2), r0], [make(0), end]] : lowPower ? (r1 && FINE.has(name) ? [[make(2), r0 * .45], [mid, r1 * .7], [make(0), end]] : [[mid, Math.max(r0 * .8, r1 * .6)], [make(0), end]]) : r1 ? [[slow ? mid : make(2), r0], [mid, r1], [make(0), end]] : [[make(2), r0], [mid, end]]), rows, tint);
     if (slow) later.push(() => field.refine(mesh, make(2))); return mesh;
   };
   const tinted = (rows, from = 0) => rows.map((_, i) => ROOFS[(from + i * 3) % ROOFS.length]);
 
   // 天光：一个主方向的柔光（西南高处）分出明暗两面，加上四面八方的天色和从下往上的一点暖（日月在下面，不高过须弥山半腰）；没有太阳的影子
   const sky = heavens(tex, clock, CLOUD_Y), soft = new T.DirectionalLight(0xffeccb, 3.1); soft.position.set(-.62, .62, .5);
-  root.add(sky.dome, sky.sea, new T.HemisphereLight(0xe6f0ff, 0xdcb482, .62), soft);
+  root.add(sky.dome, sky.sea, sky.dip, new T.HemisphereLight(0xe6f0ff, 0xdcb482, .62), soft);
   const look = { background: scene.background, fog: scene.fog, environment: scene.environment, environmentIntensity: scene.environmentIntensity, onBeforeRender: scene.onBeforeRender }; let env = null;
   scene.background = null; scene.fog = null; // 雾在各材质里照天色算（traya-look.js）
   if (renderer) {
@@ -78,7 +78,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   });
   VILLAGES.forEach((c, n) => { const long = c.hx > c.hz; for (let i = 0; i < c.n; i++) { const u = (i - (c.n - 1) / 2) * 14.4; home(c.x + (long ? u : 0), 0, c.z + (long ? 0 : u), .93, i * 2 + n); } });
   homes.big.push([NAGA.x + 14, -.4, NAGA.z - 14, 0, 1.6]); homes.court.push([NAGA.x - 26, -.4, NAGA.z + 26, 0, 1.4]); homes.domed.push([NAGA.x + 32, -.4, NAGA.z + 30, 0, 1.3], [NAGA.x - 32, -.4, NAGA.z - 30, 0, 1.3]); // 伊罗钵龙宫：水上的几座
-  put('terrace', F.terrace, COMPOUNDS.map((c) => [c.x, 0, c.z, 0, c.hx / 19, 1, 1]), 40, 130);
+  put('terrace', F.terrace, COMPOUNDS.map((c) => [c.x, 0, c.z, 0, c.hx / 19, 1, 1]), 46, -1);
   put('palace-big', F.palaceBig, homes.big, 32, 95, tinted(homes.big)); await pause();
   [['tiled', F.palaceTiled], ['court', F.courtHouse], ['tall', F.towerHouse], ['domed', F.palaceDomed]].forEach(([k, make], i) => put('home-' + k, make, homes[k], 20, 56, tinted(homes[k], i + 1)));
   const silk = [0xe7bd55, 0x3f7fc4, 0xf3ead8, 0x7fb98a, 0xe79aae, 0xc8453f, 0x9a7cc8, 0x2f9f9b], at4 = MARKETS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]); put('market', F.market, at4, 32, -1, silk); // 七市和市官
@@ -96,6 +96,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   seedAt(41); const pads = [], hues = [0x6fa8ee, 0xf5cf57, 0xe75a5a, 0xffffff, 0xf0a3c8];
   for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 1.4 + Math.sqrt(i / 90) * 14.5, x = Math.cos(a) * r, z = Math.sin(a) * r, m = Math.max(Math.abs(x), Math.abs(z)); if (m > 11.6 || Math.min(Math.abs(x), Math.abs(z)) < 3 && m > 9) continue; pads.push([POOL.x + x, -.8, POOL.z + z, a, span(1.1, 2.3)]); }
   for (const c of PONDS) for (let i = 0; i < 16; i++) pads.push([c.x + span(-1, 1) * (c.hx - 1.8), .34, c.z + span(-1, 1) * (c.hz - 1.8), rnd() * 6, span(.8, 1.4)]);
+  const lily = kit.get('lily'), dyed = new Float32Array(lily.attributes.position.count * 3); for (let i = 0; i < dyed.length; i += 3) dyed[i] = 50; lily.setAttribute('mark', new T.BufferAttribute(dyed, 3)); // 50：照每一朵的颜色染
   field.add('lotus', mat.stone, [[kit.get('lily'), 75 * near]], pads, pads.map((_, i) => hues[i % 5]));
   // ---- 树、昼度树、花 ----
   for (const [x, , z, a] of bays) for (const [r, k] of [[.75, 0], [F.OUT + .75 - F.DEEP, 2]]) for (const u of [-3.6, 3.6]) trees.push({ x: x + Math.sin(a) * r + Math.cos(a) * u, z: z + Math.cos(a) * r - Math.sin(a) * u, y: .2, s: span(.62, .85), r: rnd() * 6, pair: PAIRS[(u > 0 ? 1 : 0) + k] }); // 墙脚栏楯里一排小树
@@ -142,7 +143,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   scene.onBeforeRender = (r, s, camera) => {
     if (!camera.isPerspectiveCamera) return;
     if (camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); }
-    field.update(camera); stairs.group.visible = (camera.position.x > 120 || camera.position.y > 24) && field.sees(steps);
+    field.update(camera); sky.dip.visible = stairs.group.visible = (camera.position.x > 120 || camera.position.y > 24) && field.sees(steps);
   };
   const more = () => { const job = later.shift(); if (!job || !root.parent) return; job(); setTimeout(more, 60); }; if (later.length) setTimeout(more, 400);
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };

@@ -21,7 +21,7 @@ function tuft(m, c, r, flat, count, base, grow) { // 朝外的菱形叶片，里
   }
 }
 export function treeCrown(lod) {
-  seedAt(11); const m = new Mould(lod), n = [4, 22, 80][lod], grow = [2.1, 1.05, .6][lod];
+  seedAt(11); const m = new Mould(lod), n = [4, 30, 80][lod], grow = [2.1, .88, .6][lod];
   m.dyed(() => { for (const [x, y, z, r] of [[0, 4.7, 0, .95], [.95, 3.7, .2, .9], [-.75, 3.95, .7, .85], [-.35, 3.4, -.95, .9], [.55, 4.1, -.75, .75], [-1.05, 3.15, -.1, .7], [.2, 3.2, 1.05, .75]]) tuft(m, V(x, y, z), r, .66, n, 1, grow); }); return m.done(0);
 }
 export function cloudTuft(lod) {

@@ -37,10 +37,10 @@ export function layout(b) {
 export function puffs() { // 云 [x, y, z, 半宽, 哪一种, 冷暖]
   seedAt(19); const out = [], put = (x, y, z, w) => out.push([x, y, z, w, Math.floor(rnd() * 4), Math.min(1, Math.max(0, .55 + x / 900))]);
   for (const [cx, cz, a, , far] of CITIES) for (const [x, z] of [[-34, 62], [30, 60], [-66, 6]]) { const [px, pz] = turn(x, z, a); put(cx + px, (far ? 2 : -14) + span(-9, -2), cz + pz, span(34, 52)); }
-  for (const [x, y, z, k, s] of HIGH) for (const e of [-1, 0, 1]) { const w = KIT[k].hw * s, n = Math.hypot(x, z); put(x - x / n * w + e * w * -z / n, y - 9 + span(-3, 3), z - z / n * w + e * w * x / n, w * span(1.1, 1.5)); }
+  for (const [x, y, z, k, s] of HIGH) for (const e of [-1, 0, 1]) { const w = KIT[k].hw * s, n = Math.hypot(x, z); put(x - x / n * w + e * w * -z / n, y - 5 + span(-2, 3), z - z / n * w + e * w * x / n, w * span(1.5, 1.9)); }
   return out;
 }
-export const backdrop = ({ lowPower, signal }) => { const half = lowPower ? '-half' : ''; return createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/traya-vista${half}.webp`, clouds: '/textures/traya-vista-clouds.webp', horizon: `/textures/traya-vista-sky${half}.webp`, layout, puffs: puffs(), sky: SKY, aura: [0, .24, -1], air: { reach: 1000, mist: .6, base: -12, height: 30 }, low: lowPower, signal }); };
+export const backdrop = ({ lowPower, signal }) => { const half = lowPower ? '-half' : ''; return createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/traya-vista${half}.webp`, clouds: '/textures/traya-vista-clouds.webp', horizon: `/textures/traya-vista-sky${half}.webp`, layout, puffs: puffs(), sky: SKY, aura: [0, .24, -1], air: { reach: 950, mist: .95, base: -12, height: 30 }, low: lowPower, signal }); };
 
 function peak() { // 一层层收上去的宝山，顶上一颗宝珠
   const m = new Mould(1), n = 12, H = PEAK;

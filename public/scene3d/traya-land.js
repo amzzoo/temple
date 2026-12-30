@@ -53,7 +53,7 @@ export function nandaPool(lod) { // 「其池四面有四梯陛」，七宝砌�
 // 平台外缘：须弥四面各一宝（长阿含十八：北金、东银、西水精、南琉璃），一层层没进云里
 export function skirt() {
   const m = new Mould(1), side = { n: C.gold, e: C.silver, w: 0xb5dfe8, s: 0x3f78b8 }, gem = { n: C.ruby, e: C.lapis, w: C.teal, s: C.shell };
-  const rows = [[0, 0], [.7, -.5], [.7, -1.5, K.petals], [-.3, -2.1], [-.3, -6, K.niche], [2.6, -7], [2.6, -8.2, K.petals], [1.8, -8.8], [1.8, -14.5, K.niche], [6, -16], [6, -17.4, K.petals], [5.2, -18], [5.2, CLOUD_Y - 5]];
+  const rows = [[0, 0], [.7, -.5], [.7, -1.5, K.petals], [-.3, -2.1], [-.3, -6, K.niche], [2.6, -7], [2.6, -8.2, K.petals], [1.8, -8.8], [1.8, -14.5, K.niche], [6, -16], [6, -17.4, K.petals], [5.2, -18], [5.2, CLOUD_Y]];
   const run = (x0, z0, x1, z1, key) => { // 从 (x0, z0) 到 (x1, z1)，外面在 +z 那一边
     const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 13)), w = l / n;
     m.at(x0, 0, z0, Math.atan2(-(z1 - z0), x1 - x0), () => { for (let i = 0; i < n; i++) for (let j = 1; j < rows.length; j++) {
@@ -65,11 +65,12 @@ export function skirt() {
   run(-RIM, RIM, RIM, RIM, 's'); run(RIM, RIM, RIM, LANE1, 'e'); run(RIM, LANE0, RIM, -SHORE, 'e'); run(SHORE, -RIM, -RIM, -RIM, 'n'); run(-RIM, -RIM, -RIM, RIM, 'w');
   const X = NAGA.x + NAGA.half, Z = NAGA.z - NAGA.half; run(X, -SHORE, X, Z, 'e'); run(X, Z, SHORE, Z, 'n'); run(SHORE, Z, SHORE, -RIM, 'w'); run(RIM, -SHORE, X, -SHORE, 's');
   // 宝阶顶端底下的石座、缺口两侧：封住地面收边的地方
-  for (const [y0, y1, hex, d] of [[CLOUD_Y - 4, 0, C.silver, 0], [-2.1, -1, C.gold, .02], [-6, -2.8, C.lapis, .02], [-8.2, -7, C.gold, .02], [-14, -9.2, C.lapis, .02], [-17.4, -16, C.gold, .02]]) {
+  for (const [y0, y1, hex, d] of [[CLOUD_Y, 0, C.silver, 0], [-2.1, -1, C.gold, .02], [-6, -2.8, C.lapis, .02], [-8.2, -7, C.gold, .02], [-14, -9.2, C.lapis, .02], [-17.4, -16, C.gold, .02]]) {
     m.quad([G + d, y0, LANE1], [G + d, y0, LANE0], [G + d, y1, LANE0], [G + d, y1, LANE1], hex);
-    for (const [z, e] of [[LANE0, 1], [LANE1, -1]]) { const q = [[G, y0, z + d * e], [RIM + 6, y0, z + d * e], [RIM + (y1 ? 2 : .5), y1, z + d * e], [G, y1, z + d * e]]; m.quad(...(e > 0 ? q : q.reverse()), hex); }
+    for (const [z, e] of [[LANE0, 1], [LANE1, -1]]) { const q = [[G, y0, z + d * e], [RIM, y0, z + d * e], [RIM, y1, z + d * e], [G, y1, z + d * e]]; m.quad(...(e > 0 ? q : q.reverse()), hex); }
   }
-  for (let i = 0; i < 40; i++) m.box(-SOUTH, CLOUD_Y - 3, RIM + i * .6, SOUTH, -(i + 1) * .3 - (i > 20 ? (i - 20) * .2 : 0), RIM + (i + 1) * .6, i % 2 ? C.shell : 0xe6d3ad, { r: 0 }); // 南边来的阶道，下到须弥山
+  for (const z of [LANE0 - 1.7, LANE1 + 1.7]) { m.box(RIM - 1.6, CLOUD_Y, z - 1.7, RIM + 7, .5, z + 1.7, C.silver, { side: [K.petals, .9, 1.2] }); m.box(RIM - 1.9, .5, z - 1.9, RIM + 7.3, 1.1, z + 1.9, C.gold); m.finial(RIM + 4, 1.1, z, 1.5, C.rose); } // 阶首两座石台，收住外缘的断口
+  for (let i = 0; i < 40; i++) m.box(-SOUTH, CLOUD_Y, RIM + i * .6, SOUTH, -(i + 1) * .3 - (i > 20 ? (i - 20) * .2 : 0), RIM + (i + 1) * .6, i % 2 ? C.shell : 0xe6d3ad, { r: 0 }); // 南边来的阶道，下到须弥山
   return m.done(0);
 }
 export function rimRail(lod) { const m = new Mould(lod); m.box(-2, 0, -.2, 2, .2, .2, C.shell, { r: .03 }); m.rail(-2, 0, 2, 0, .2, 1.1, 4); return m.done(); } // 平台边的栏楯，一段 4 米
