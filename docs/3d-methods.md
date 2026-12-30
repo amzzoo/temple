@@ -17,7 +17,7 @@ Astra 6.3 和 Claude 的比较见 [`3d-research.md`](3d-research.md)，这里不
 
 ## 1. 视频是什么（#725 附件）
 
-量到的：mp4，**48.4 秒，922×576，25 帧/秒**，1210 帧，约 9.5 MB。大图：`C:\Users\User\AppData\Local\Temp\claude\s\177499039972\scratchpad\v725\out\sheet.jpg`（32 格），单格在同目录 `out\f\f00.jpg`…`f31.jpg`。
+量到的：mp4，**48.4 秒，922×576，25 帧/秒**，1210 帧，约 9.5 MB。抽了 32 格看。
 
 画面里有（看得见的）：
 - 片头字幕「GPT-6.3 Astra × 《进击的巨人》」「希干希纳区·托洛斯特区·米特拉斯王都」。
