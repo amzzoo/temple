@@ -83,7 +83,7 @@ def p_ribbon(c):
     e = np.minimum(np.minimum(c.S, 1 - c.S) * c.w, c.h - c.D); return mix(col, GOLD, line(e - .45, .38))
 
 
-def p_streamer(c): k = .5 + .5 * np.sin(c.S * 8 + c.T * 9); return mix(flat(rgb(196, 190, 184), k), rgb(250, 247, 238), ss(0, .7, k))
+def p_streamer(c): k = .5 + .5 * np.sin(c.S * 8 + c.T * 9); return mix(flat(rgb(218, 212, 204), k), rgb(255, 253, 246), ss(0, .7, k))
 
 
 # ===== paint: skin, hair, face
@@ -112,7 +112,7 @@ def p_face(c):
     col = mix(col, rgb(246, 206, 168), .6 * G(0, 9.8, .55, 2.6) + .4 * G(0, 16.5, 3, 1.6) + .35 * G(4.2, 10.6, 1.6, .7))  # nose ridge, brow, cheekbone
     col = mix(col, dark, .55 * G(1.7, 13.1, .8, 1.1) + .28 * G(4.0, 13.6, 2.2, .5)); col = mix(col, dark, .38 * G(1.6, 9.7, .5, 1.8))       # eye socket, side of the nose
     col = mix(col, dark, .30 * line(a - (2.5 + (7.6 - z) * .5), .05, .55) * ss(4.4, 5.8, z) * ss(8.6, 7.2, z))   # fold beside the mouth
-    col = mix(col, dark, .8 * G(.8, 7.05, .5, .22) + .25 * G(2.05, 7.9, .25, .7))
+    col = mix(col, dark, .85 * G(.85, 7.28, .48, .24) + .25 * G(2.05, 7.9, .25, .7))
     col = mix(col, dark, .30 * G(0, 3.0, 1.6, .45))
     col = mix(col, rgb(140, 104, 88), .38 * ss(6.5, 3.0, z) * ss(1.2, 3.2, np.hypot(x * .7, z - 5)))             # shaven jaw
     # eye: almond between two curves, outer corner higher
@@ -136,7 +136,7 @@ def p_face(c):
     lip = (a < 2.5) & (z < ut) & (z > lb); col[lip] = L[lip]
     col = mix(col, rgb(78, 28, 26), line(z - ml, .07, .11) * (a < 2.85)); col = mix(col, dark, .5 * G(2.85, 4.85, .3, .3))
     # short moustache, two strokes following the lip
-    q = np.clip((a - .2) / 3.0, 0, 1); mz = 6.40 - .35 * q - 1.05 * q ** 2; mw = .50 * (1 - q) ** .5 * ss(0, .12, q) + .03
+    q = np.clip((a - .2) / 3.0, 0, 1); mz = 6.40 - .35 * q - 1.05 * q ** 2; mw = .43 * (1 - q) ** .5 * ss(0, .12, q) + .03
     col = mix(col, rgb(34, 22, 20), line(z - mz, mw, .14) * (a > .18) * (a < 3.2) * (.88 + .12 * np.sin(a * 14 + z * 9)))
     # hairline and sideburns
     return mix(col, HAIR, np.maximum(ss(18.6, 19.2, z - .12 * a), ss(-.3, .25, a - 6.5 - .9 * ss(13.5, 9.5, z)) * ss(8.8, 10.2, z)))
@@ -181,8 +181,8 @@ def p_shaft(c):
 
 def p_mask(c):                # hawk / eagle face on the belly
     x, z = np.abs(c.X) / 1.2, (c.Z - 108.0) / 1.2; r = np.hypot(x * .95, z); a = np.arctan2(z, x)
-    h = .45 + .45 * np.abs(((r - .25 * np.cos(a * 9)) / 1.9) % 1 - .5) * 2 * (1 - .3 * (np.cos(a * 18) > .7)); col = metal(h, c.light(h, .18))
-    col = mix(col, GOLD_H, line(z - 1.5 - (x - 1.2) * .55, .55, .2) * (x > .9) * (x < 5.2))
+    h = scales(r * 0 + a * 5.2, 9 - r, 1.36, 1.0); col = metal(.25 + .7 * h, c.light(h * .4, .22))       # rings of small feathers
+    col = mix(col, GOLD_H, line(z - 1.55 - (x - 1.2) * .55, .62 * np.clip((5.6 - x) / 3, .1, 1), .15) * (x > .9) * (x < 5.2))
     col = shade(col, 1 - .6 * line(z - .85 - (x - 1.2) * .5, .25, .25) * (x > .9) * (x < 5))
     e = np.hypot((x - 2.7) / 1.25, (z - .75 - (x - 2.7) * .3) / .72); col = mix(col, rgb(250, 240, 210), 1 - ss(.85, 1.05, e))
     p = np.hypot(x - 2.6, z - .85); col = mix(col, rgb(150, 26, 18), 1 - ss(.55, .68, p)); col = mix(col, rgb(16, 8, 8), 1 - ss(.26, .36, p))
@@ -249,7 +249,7 @@ sx, sy = 38.5, -21.0          # the spear shaft
 for side, o, S, E, W in (('L', 1, V(21.5, .5, 145), V(36.5, 4, 120), V(39.6, -13.2, 130.6)), ('R', -1, V(-21.5, .5, 145), V(-34, 4, 118.5), V(-36, -17.6, 125.4))):
     u = lambda f: S + (E - S) * f
     g = lambda f: E + (W - E) * f
-    Part('guard' + side, tube([u(-.10) + V(0, 0, -2), u(.20) + V(o * .2, 0, -.6), u(.80)], [4.5, (6.7, 7.8), (8.4, 9.0)], 8, (0, 1, 0)), p_guard, 1, 60)
+    Part('guard' + side, tube([u(-.10) + V(0, 0, -2), u(.20) + V(o * .2, 0, -.6), u(.80)], [3.6, (5.7, 6.0), (8.4, 9.0)], 8, (0, 1, 0)), p_guard, 1, 60)
     Part('sleeve' + side, tube([u(.66), E + V(o * .4, .8, -.8), g(.42)], [6.4, (6.8, 7.2), (7.0, 7.6)], 8, (0, .6, 1)), p_sleeve, .9, 60)
     Part('vambrace' + side, tube([g(.26), g(1.0)], [4.9, (3.1, 3.5)], 8, (0, .6, 1)), p_vambrace, 1.1, 60)
 
@@ -265,7 +265,7 @@ Part('palmL', tube([(39.4, -11.8, 130.0), (40.6, -16.2, 131.4), (41.3, -20.0, 13
 for i in range(4):
     z = hz + 2.3 - 2.05 * i; r = (1.12, 1.16, 1.12, 1.0)[i]; q = (0, .25, .1, -.35)[i]
     finger('fL%d' % i, [(sx + 2.6, sy + 1.2, z), (sx + 2.2, sy - 2.2 - q, z - .1), (sx - 1.3, sy - 2.5 - q, z - .25), (sx - 2.4, sy + .3, z - .35)], r)
-finger('tL', [(sx + 1.9, sy + 4.6, hz + 1.6), (sx - 1.6, sy + 3.2, hz + 3.2), (sx - 2.9, sy - .6, hz + 3.9)], 1.35, .75)
+finger('tL', [(sx + 1.9, sy + 4.6, hz + 1.6), (sx - 1.6, sy + 3.2, hz + 3.2), (sx - 2.7, sy - 1.0, hz + 3.7)], 1.25, .7)
 
 # right hand open, palm up under the stupa, finger tips curling up
 Part('palmR', tube([(-36.1, -16.2, 125.2), (-36.6, -20.5, 125.8), (-37.3, -26.0, 126.5), (-37.5, -28.6, 126.9)], [(2.7, 2.1), (4.0, 1.9), (4.4, 1.5), (4.1, 1.1)], 6, (0, .1, 1), p=2.5), p_skin, 1.5, 70)
@@ -294,7 +294,7 @@ def shawl(k, n=14):
     row = []
     for i in range(n + 1):
         t = rad(90 + 360 * (i % n) / n); cx, cy = math.cos(t), math.sin(t); fr, bk = max(0, -cy) ** 3, max(0, cy)
-        w, d, z = ((7.6, 7.2, 155.4 - 3.4 * fr), (21.5, 11.8, 153.0 - 4.6 * fr - bk), (33.0, 15.6 - 1.8 * fr, 140.5 + 4.8 * fr - 5 * bk))[k]
+        w, d, z = ((7.6, 7.2, 155.4 - 3.4 * fr), (20.5, 11.8, 151.4 - 3.0 * fr - .4 * bk), (33.0, 15.6 - 1.8 * fr, 140.5 + 4.8 * fr - 5 * bk))[k]
         row.append((cx * w, cy * d + .8, z))
     return row
 
@@ -340,7 +340,7 @@ CY = HY + .4
 Part('band', [hoop(z, w, d, 12, CY) for z, w, d in ((174.3, 9.7, 11.2), (179.6, 10.4, 11.9), (180.0, 8.8, 10.2))], p_band, 1.5, 40)
 Part('cap', [hoop(z, w, d, 8, CY) for z, w, d in ((193, .8, .9), (190, 5.0, 5.6), (179, 8.8, 10.1))], p_cap, .9, 60)
 Part('finial', [hoop(z, r, r, 6, CY) for z, r in ((198.2, 0), (194.8, 1.7), (192, .8))], p_gold, 1, 60)
-for i, (yaw, h, base) in enumerate(((0, 21.2, 10.9), (72, 18.5, 9.7), (-72, 18.5, 9.7))):
+for i, (yaw, h, base) in enumerate(((0, 21.2, 10.9), (72, 18.5, 9.2), (-72, 18.5, 9.2))):
     fw, sd = V(math.sin(rad(yaw)), -math.cos(rad(yaw)), 0), V(math.cos(rad(yaw)), math.sin(rad(yaw)), 0); F, B = [], []
     for t, w, lean in (LEAF := ((1, 0, 2.2), (.86, 1.9, 1.7), (.66, 5.2, 1.1), (.45, 6.6, .7), (.20, 4.9, .3), (0, 5.4, 0))):
         c = V(0, CY, 178.8 + h * t) + fw * (base + lean * 1.3); l, r = c - sd * w - fw * .28 * w, c + sd * w - fw * .28 * w

@@ -290,7 +290,7 @@ def build():
 SHOTS = {   # name: yaw, pitch, centre, ortho width of the longer side, pixels
     'front': (0, 4, (0, 0, .5), 1.06, 520, 800), 'side': (90, 4, (0, 0, .5), 1.06, 520, 800), 'back': (180, 4, (0, 0, .5), 1.06, 520, 800),
     'left34': (38, 6, (0, 0, .5), 1.06, 520, 800), 'right34': (-35, 6, (0, 0, .5), 1.06, 520, 800), 'back34': (215, 8, (0, 0, .5), 1.06, 520, 800),
-    'face': (0, 0, (0, 0, .885), .25, 520, 520), 'face34': (35, 2, (0, 0, .885), .25, 520, 520), 'facep': (90, 0, (0, 0, .885), .25, 520, 520),
+    'face': (12, 1, (0, 0, .885), .27, 640, 800), 'face34': (35, 2, (0, 0, .885), .25, 520, 520), 'facep': (90, 0, (0, 0, .885), .25, 520, 520),
     'handL': (20, 5, (.18, -.1, .66), .2, 400, 400), 'handL2': (-60, 5, (.18, -.1, .66), .2, 400, 400), 'handR': (-25, 12, (-.18, -.13, .66), .2, 400, 400),
     'waist': (0, 0, (0, 0, .62), .36, 600, 600), 'feet': (25, 10, (0, 0, .13), .36, 520, 520)}
 
@@ -302,7 +302,7 @@ def views(folder):
     ob = next(o for o in bpy.data.objects if o.type == 'MESH'); me = ob.data; me.calc_loop_triangles()
     co = np.array([ob.matrix_world @ v.co for v in me.vertices]) * [1, -1, 1]
     print('CHECK tris', len(me.loop_triangles), 'verts', len(co), 'glTF x z y min', co.min(0).round(4), 'max', co.max(0).round(4))
-    sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE_NEXT'; sc.eevee.taa_render_samples = 16; sc.view_settings.view_transform = 'Standard'
+    sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE_NEXT'; sc.eevee.taa_render_samples = 16; sc.view_settings.view_transform = 'Standard'; sc.render.dither_intensity = 0
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background'].inputs
     bg[0].default_value = (.80, .84, .90, 1); bg[1].default_value = .75
     for e, col, rot in ((2.6, (1, .95, .86), (50, 0, 32)), (.9, (.8, .88, 1), (60, 0, -60)), (1.2, (1, .95, .9), (60, 0, 190))):
