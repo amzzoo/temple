@@ -29,15 +29,15 @@ export function layout(b, low) {
     const skin = i * 3 % 7, tint = warm(), put = (name, x, y, z, o = {}) => { const [px, pz] = turn(x, z, a); b.put(name, cx + px, base + y, cz + pz, { lod: 1, tint, ...o, ry: a + (o.ry || 0) }); };
     const w = (HALF - 13) / 2, wall = (x, z, ry, l) => put('wall' + skin, x, 0, z, { s: l / 15, sy: 1, ry });
     for (const s of [-1, 1]) { wall(s * (13 + w), HALF, 0, w); wall(s * HALF, HALF / 2, s * Math.PI / 2, HALF / 2); wall(s * HALF, -HALF / 2, s * Math.PI / 2, HALF / 2); }
-    wall(0, -HALF, 0, HALF); put('gate' + skin, 0, 0, HALF, { s: .9 }); const [q, r] = turn(0, 0, a); b.lawn(cx + q - HALF, cz + r - HALF, cx + q + HALF, cz + r + HALF, base + .5, 96, tint);
+    put('gate' + skin, 0, 0, HALF, { s: .9 }); const [q, r] = turn(0, 0, a); b.lawn(cx + q - HALF, cz + r - HALF, cx + q + HALF, cz + r + HALF, base + .5, 96, tint);
     for (const x of [-1, 1]) put(i % 2 ? 'rotunda2' : 'rotunda', x * HALF, 0, HALF - 2, { s: i % 2 ? 1.3 : 1.6, tint: warm() });
     const kinds = [['hall', 'hall2', 'hall'], ['hall3', 'rotunda', 'hall'], ['hall2', 'hall', 'dome']][i % 3];
     for (const z of far ? [2] : [18, -16]) for (const x of [-1, 0, 1]) if (x || z > 10) { const k = kinds[(x + z + 40) % 3], small = k === 'dome' || k === 'rotunda'; put(k, x * 29, z > 10 ? 1 : 5, z, { s: (small ? 1.35 : .68) * span(.9, 1.1), tint: warm() }); }
     put(i % 3 || far ? 'great' : 'pagoda', 0, 6, -14, { s: (i % 3 ? .9 : 1) * (far ? 1.16 : 1), tint: warm() });
-    for (let j = 0; j < (low ? 3 : 9); j++) put('tree' + (i + j % 2 * 2) % 5, (j / (low ? 2 : 8) * 2 - 1) * (HALF - 10), .5, j % 3 ? HALF - 8 - rnd() * 4 : -30, { s: span(1.5, 2.3), tint: warm() }); // 行树
+    if (!far) for (let j = 0; j < (low ? 3 : 6); j++) put('tree' + (i + j % 2 * 2) % 5, (j / (low ? 2 : 5) * 2 - 1) * (HALF - 10), .5, HALF - 8 - rnd() * 4, { s: span(1.5, 2.3), tint: warm() }); // 行树；后排脚下是云，不种
   });
   for (const [x, y, z, k, s] of HIGH) b.put(k, x, y, z, { s, ry: Math.atan2(-x, -z), tint: warm(), lod: 1 });
-  if (!low) for (const k of [0, 1, 3]) for (let j = 0; j < 3; j++) { const p = CITIES[k * 8 + 1 + j], q = CITIES[k * 8 + 4 + j]; b.bridge([p[0], p[5] + 28, p[1]], [q[0], q[5] + 8, q[1]], 20, 4, 6); } // 前后两排之间「阶道相通」；架在空中是设计
+  if (!low) for (const k of [0, 1, 3]) for (let j = 0; j < 3; j++) { const p = CITIES[k * 8 + 1 + j], q = CITIES[k * 8 + 4 + j]; b.bridge([p[0], p[5] + 28, p[1]], [q[0], q[5] + 8, q[1]], 20, 4, 4); } // 前后两排之间「阶道相通」；架在空中是设计
   // 大城城墙：一圈，墙上隔一段一座楼，四面正中一座门
   const { r, base, high } = WALL, n = low ? 11 : 15, l = r * 2 / n; SIDES.forEach((a, k) => {
     const y = base - (k === 2 ? 34 : 0), at = (u, d = 0) => turn(u, -r + d, a); for (let i = 0; i < n; i++) if (i !== (n - 1) / 2) { const [x, z] = at((i + .5) * l - r); b.put('wall0', x, y, z, { s: l / 30, sy: high / 29.2, ry: a, tint: warm() }); if (i % 2 === 0) { const [p, q] = at((i + .5) * l - r, -8); b.put(i % 4 ? 'kiosk' : 'rotunda2', p, y + high - 6, q, { s: i % 4 ? 2.6 : 2.4, ry: a, lod: 1, tint: warm() }); } }
@@ -58,7 +58,7 @@ export function puffs() { // 云 [x, y, z, 半宽, 哪一种, 冷暖]
 export const backdrop = ({ lowPower, small, renderer, signal }) => createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/traya-vista${small ? '-half' : ''}.webp`, clouds: `/textures/traya-vista-clouds${small ? '-half' : ''}.webp`, horizon: `/textures/traya-vista-sky${small ? '-half' : ''}.webp`, layout, puffs: puffs(), sky: SKY, aura: [0, .24, -1], air: { reach: 1250, mist: .8, base: -12, height: 26 }, low: lowPower, renderer, signal });
 
 function peak() { // 一层层收上去的宝山，顶上一颗宝珠
-  const m = new Mould(1), n = 12, H = PEAK;
+  const m = new Mould(1), n = 9, H = PEAK;
   for (let j = 0; j < 7; j++) { const y = j / 7 * H, r = H * .56 * (1 - j / 8.4), q = (j + 1) / 7 * H, k = [C.crystal, 0x5f94c8, 0xc9d6e6][j % 3]; m.at(0, 0, 0, j * .23, () => m.lathe(0, 0, [[r * 1.02, y], [r * .9, q - 1.2, k, [K.niche, r * .27, (q - y) / 2]], [r * .96, q - .8, C.gold], [r * .94, q, C.gold], [r * .7, q, 0x7fae9a]], n, .05)); }
   return m.at(0, H, 0, 0, () => m.finial(0, 0, 0, 3)).done(0);
 }
