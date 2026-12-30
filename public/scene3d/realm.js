@@ -251,7 +251,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     get width() { return W; },
     debug: {
       cam, tapAt, visitors: people.debug, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-      people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z })),
+      people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z, h: air.get(id) })),
       me() { const g = people.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: crowd.visible } : { visible: false }; },
     },
   };
