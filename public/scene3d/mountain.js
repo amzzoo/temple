@@ -114,7 +114,7 @@ export function createMountain(cv, opts) {
       if (life.signal.aborted) return;
       parts = figures;
       world = populate(scene, ground, light);
-      daily = dailyLife(npcFigures(scene, parts), world);
+      daily = dailyLife(npcFigures(scene, parts, people), world);
       renderer.shadowMap.needsUpdate = true;
     });
     await Promise.all([base, people.ready, ...names.map(place)]);

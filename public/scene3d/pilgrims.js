@@ -3,7 +3,7 @@
 // - createVisitors：只管画。每格 begin(view) → draw(spot)… → end(tms)。
 //   spot = { id, own, x, y, z（脚底）, yaw, pitch, roll, clip: [起始帧, 帧数, 第几帧], opacity, tint }；clip 用 monk-vat.js 的 vatClip 或 CLIPS 取。
 // - pilgrims：照服务器确认过的 S.people 决定画谁、在哪里、做什么，再交给上面画。看不到大家时不画别人（诚实原则 2）。
-//   opts.place(spot, p, tms)：画之前最后改一次（例如飞在空中：改 y、pitch、clip）；spot.ground 是脚下地面的高度，圆片和自己的圈留在那里。
+//   opts.place(spot, p, tms)：画之前最后改一次（例如飞在空中：改 y、pitch、clip）；spot.ground 是脚下地面的高度，影子和自己的圈留在那里；spot.shade、shadeSize 是影子剩多深、放大几倍。
 import * as T from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
@@ -14,9 +14,16 @@ import { CLIPS, createMonkVat, phaseOf, vatClip, vatOwnsPose } from './monk-vat.
 import { MONK_FRAMES, createMonkLOD } from './monk-lod.js';
 import { MONK2, monkVariantOf, variantClip } from './monk-variants.js';
 import { createMonkImpostors } from './monk-impostors.js';
+import { createShadows } from './ground-shadow.js';
 
 export const STRIDE = 1.6; // 走一圈动画（两步）脚往后蹬多远（米，从 monk-vat.bin 量的）：照走过的路换帧，脚不滑
 export const TOP = { stand: 1.32, sit: .86 }; // 头顶多高
+
+// 两只脚此刻在哪里 [左右, 前后, 离地]（米，从 monk-vat.bin 量的）：走路那一段 24 格走两圈，左脚第 3.7 格伸得最前
+export function feetOf(clip, high = 0) {
+  const walk = clip[0] === CLIPS.walk[0], a = walk ? (clip[2] / clip[1] * 24 - 3.7) / 12 * Math.PI * 2 : 0;
+  return [-1, 1].map((s) => (walk ? [s * .08, .035 - s * .17 * Math.cos(a), high + .02 * Math.max(0, s * Math.sin(a))] : [s * .1, .06, high]));
+}
 
 // 镜头看着离地多高的地方：平常照旧（人在画面下方，看得到前面的路），拉近时降到脸
 export const eyeLevel = (dist) => (dist > 6.6 ? 2.12 + (dist - 6.6) * .29 : 1 + 1.12 * T.MathUtils.smoothstep(dist, 2.5, 6.6));
@@ -94,18 +101,19 @@ export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas }
 // heightAt(x, z)：脚踩的高度；seatYaw(c)：坐在 c 的人面向哪里（没有特别的方向就不回传）
 export function pilgrims(root, S, { heightAt, selected, seatYaw = () => undefined, place, lowPower, vatOptions, loadAtlas }) {
   const figures = new Map(), visitors = createVisitors(root, { lowPower, vatOptions, loadAtlas });
-  const circle = new T.RingGeometry(.469, .491, 48), disc = new T.CircleGeometry(.33, 24), body = new T.CylinderGeometry(.34, .34, 1, 8).translate(0, .5, 0);
-  const ring = new T.MeshBasicMaterial({ color: 0xffdc8a, transparent: true, opacity: .81 }), shade = new T.MeshBasicMaterial({ color: 0x271a12, transparent: true, opacity: .34, depthWrite: false }), hidden = new T.MeshBasicMaterial({ visible: false });
+  const circle = new T.RingGeometry(.469, .491, 48), body = new T.CylinderGeometry(.34, .34, 1, 8).translate(0, .5, 0);
+  const ring = new T.MeshBasicMaterial({ color: 0xffdc8a, transparent: true, opacity: .81 }), hidden = new T.MeshBasicMaterial({ visible: false });
+  const shadows = createShadows(), others = []; root.add(shadows.mesh); // 脚下的影子（#701）：所有人合起来画一次；others：场景里别的人物（npcFigures）
   function create(id, c) {
-    const group = new T.Group(), pick = new T.Mesh(body, hidden), mark = new T.Mesh(circle, ring), foot = new T.Mesh(disc, shade); // pick：点人用，看不见
-    foot.rotation.x = mark.rotation.x = -Math.PI / 2; group.add(pick, mark, foot); group.rotation.y = Math.PI; root.add(group);
-    return { group, pick, mark, foot, yaw: Math.PI, walked: phaseOf(String(id)), x: c.x, z: c.z, spot: null };
+    const group = new T.Group(), pick = new T.Mesh(body, hidden), mark = new T.Mesh(circle, ring); // pick：点人用，看不见
+    mark.rotation.x = -Math.PI / 2; group.add(pick, mark); group.rotation.y = Math.PI; root.add(group);
+    return { group, pick, mark, yaw: Math.PI, walked: phaseOf(String(id)), x: c.x, z: c.z, spot: null };
   }
-  function drop(id) { const own = figures.get(id).foot.material; if (own !== shade) own.dispose(); root.remove(figures.get(id).group); figures.delete(id); }
+  function drop(id) { root.remove(figures.get(id).group); figures.delete(id); }
   function update(tms, faceYaw, camera, height) {
     const live = S.status === 'live' || S.status === 'demo', now = Date.now();
     for (const id of figures.keys()) if (!live || !S.people.has(id)) drop(id);
-    visitors.begin({ camera, height, two: S.avatars === 2 });
+    visitors.begin({ camera, height, two: S.avatars === 2 }); shadows.begin(tms);
     if (live) for (const [id, p] of S.people) {
       const c = posAt(p, now), own = id === S.me; if (!figures.has(id)) figures.set(id, create(id, c));
       const f = figures.get(id), ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
@@ -122,23 +130,32 @@ export function pilgrims(root, S, { heightAt, selected, seatYaw = () => undefine
       place?.(spot, p, tms);
       f.group.position.set(spot.x, spot.y, spot.z); f.group.rotation.y = spot.yaw;
       f.pick.visible = !p.leaving; f.pick.scale.y = spot.sitting ? TOP.sit : TOP.stand;
-      f.foot.position.y = spot.ground - spot.y + .019; f.mark.position.y = f.foot.position.y + .005; f.foot.scale.setScalar((spot.sitting ? 1.1 : 1) * (spot.shadeSize ?? 1));
-      if (spot.shade !== undefined || f.foot.material !== shade) { if (f.foot.material === shade) f.foot.material = shade.clone(); f.foot.material.opacity = shade.opacity * (spot.shade ?? 1); } // 飞在空中（#713）：影子留在地上，变淡变大
-      f.mark.visible = own || selected()?.id === id; f.foot.visible = !p.leaving;
+      f.mark.position.y = spot.ground - spot.y + .024;
+      f.mark.visible = own || selected()?.id === id;
+      const high = Math.max(0, spot.y - spot.ground); // 飞在空中（#713）：影子留在地上，飞得越高越淡、越大
+      shadows.add(spot.x, spot.z, spot.yaw, { feet: feetOf(spot.clip, high), sit: +spot.sitting, fade: (spot.opacity ?? 1) * (spot.shade ?? 1), size: spot.shadeSize ?? 1, level: spot.ground });
       visitors.draw(spot);
     }
-    visitors.end(tms);
+    for (const add of others) add(shadows);
+    shadows.end(); visitors.end(tms);
   }
-  return { update, figures, ready: visitors.settled, debug: visitors.debug, dispose() { visitors.dispose(); for (const id of [...figures.keys()]) drop(id); for (const x of [circle, disc, body, ring, shade, hidden]) x.dispose(); } };
+  return { update, shade: (add) => others.push(add), figures, ready: visitors.settled, debug: visitors.debug, dispose() { visitors.dispose(); shadows.dispose(); others.length = 0; for (const id of [...figures.keys()]) drop(id); for (const x of [circle, body, ring, hidden]) x.dispose(); } };
 }
 
 // 山水寺院里程序拼的人物（daily.js 的 NPC）：成年人的样子，不是访客
 const robes = [0xaf4a24,0xbd782e,0x637475,0x782f35,0x87563a,0x50615d,0x836450,0xaf863f];
-export function npcFigures(scene, parts) {
+export function npcFigures(scene, parts, people) {
   const shapes = new Map();
   const mat = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:false});
-  const shadow = new T.CircleGeometry(.33,24);
-  const shade = new T.MeshBasicMaterial({color:0x271a12,transparent:true,opacity:.34,depthWrite:false});
+  // 脚在哪里、离地多高，从腿摆出来的样子算；影子和访客的合在一起画（#701）
+  function cast(shadows, f) {
+    if (!f.group.visible) return;
+    const sit=+f.seated.visible, feet=f.legs.map(leg=>{
+      const a=leg.rotation.x, c=Math.cos(a), s=Math.sin(a), L=.83*leg.scale.y, end=a<0?-.117:.205; // 往前先着地的是脚跟，往后是脚尖
+      return [leg.position.x, .045+(end-.045)*Math.min(1,Math.abs(s))-L*s, leg.position.y-L*c-Math.abs(end*s)];
+    });
+    shadows.add(f.group.position.x,f.group.position.z,f.group.rotation.y,{feet,sit,...(sit ? {y:f.group.position.y-.01} : {})});
+  }
   return function create(p) {
     const group = new T.Group();
     const upper = new T.Group();
@@ -178,12 +195,10 @@ export function npcFigures(scene, parts) {
       legs.push(mesh(group,'leg'+s,s*.103,.83,0));
     }
     const seated=mesh(group,'sit',0,.174,0);
-    const foot = new T.Mesh(shadow,shade);
-    foot.rotation.x = -Math.PI/2;
-    foot.position.y = .024;
-    group.add(foot);
     scene.add(group);
-    return {group,upper,head,arms,legs,seated,mark:{}}; // mark：NPC 没有圈，daily.js 会设它
+    const f={group,upper,head,arms,legs,seated,mark:{}}; // mark：NPC 没有圈，daily.js 会设它
+    people?.shade((shadows)=>cast(shadows,f));
+    return f;
   };
 }
 

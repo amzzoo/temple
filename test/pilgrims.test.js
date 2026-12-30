@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import './_browser-paths.js';
 
 const T = await import('../public/vendor/three.module.min.js');
-const { STRIDE, TOP, eyeFloor, eyeLevel, feetOn, lightOn, pilgrims } = await import('../public/scene3d/pilgrims.js');
+const { STRIDE, TOP, eyeFloor, eyeLevel, feetOf, feetOn, lightOn, pilgrims } = await import('../public/scene3d/pilgrims.js');
 const { CLIPS, VAT } = await import('../public/scene3d/monk-vat.js');
 const { WALK_SPEED } = await import('../shared/rules.js');
 const models = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/models');
@@ -32,11 +32,12 @@ test('画的是服务器确认过的人；看不到大家时一个都不画；�
   S.status = 'live'; draw(); all.dispose();
 });
 
-test('脚在场景给的高度上；place 改高度、姿势，圆片和自己的圈留在地面', async () => {
-  const { S, all, draw, mesh } = await stage({ place: (spot, p) => { if (p.fly) { spot.y += 3; spot.pitch = .5; } } }); draw();
+test('脚在场景给的高度上；place 改高度、姿势，影子和自己的圈留在地面', async () => {
+  const { S, all, draw, mesh, scene } = await stage({ place: (spot, p) => { if (p.fly) { spot.y += 3; spot.pitch = .5; } } }); draw();
   const m = new T.Matrix4(); mesh().getMatrixAt(1, m); assert.equal(m.elements[13], 6);
   S.people.get('me').fly = true; draw(); const f = all.figures.get('me');
-  assert.equal(f.group.position.y, 8); assert.ok(Math.abs(f.group.position.y + f.foot.position.y - 5) < .03); assert.ok(f.mark.visible); assert.ok(!all.figures.get('you').mark.visible);
+  assert.equal(f.group.position.y, 8); assert.ok(Math.abs(f.group.position.y + f.mark.position.y - 5) < .03);
+  const s = scene.getObjectByName('ground-shadow').geometry; assert.equal(s.instanceCount, 2); assert.equal(s.getAttribute('at').getY(0), 5, '影子在地上，不跟着飞起来'); assert.ok(f.mark.visible); assert.ok(!all.figures.get('you').mark.visible);
   mesh().getMatrixAt(0, m); assert.ok(Math.abs(m.elements[5] - Math.cos(.5)) < 1e-6, '身体前倾');
 });
 
@@ -63,6 +64,9 @@ test('步子照走过的路换帧，脚不滑：着地的脚往后蹬的速度�
   const data = new Uint16Array(bytes('monk-vat.bin')), [start, frames] = CLIPS.walk, pt = (f, v) => { const o = ((start + f) * 3 * VAT.width + v * 2) * 4; return [1, 2].map((k) => T.DataUtils.fromHalfFloat(data[o + k]) * VAT.scale); };
   let sum = 0; for (let f = 0; f < frames; f++) { const back = []; for (let v = 0; v < VAT.verts; v++) { const p = pt(f, v), q = pt((f + 1) % frames, v); if (p[0] < .02 && q[0] < .02) back.push(p[1] - q[1]); } sum += back.sort((x, y) => x - y)[back.length >> 1]; }
   assert.ok(Math.abs(sum - STRIDE) < .1, `一圈往后蹬 ${sum}`);
+  // 影子里的脚跟着画出来的脚
+  const whole = (f, v) => { const o = ((start + f) * 3 * VAT.width + v * 2) * 4; return [0, 1, 2].map((k) => T.DataUtils.fromHalfFloat(data[o + k]) * VAT.scale); };
+  for (let f = 0; f < frames; f++) { const feet = feetOf([start, frames, f]); for (const [i, side] of [-1, 1].entries()) { const P = []; for (let v = 0; v < VAT.verts; v++) { const p = whole(f, v); if (p[0] * side > 0 && p[1] < .05) P.push(p[2]); } const z = P.reduce((a, b) => a + b, 0) / P.length; assert.ok(Math.abs(z - feet[i][1]) < .1, `第 ${f} 格 ${side} ${z} ${feet[i][1]}`); } }
 });
 
 test('光照场景的灯：暗的地方人也暗，颜色跟着灯，最暗也看得清', () => {
