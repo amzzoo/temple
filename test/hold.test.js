@@ -32,3 +32,16 @@ test('断线：留着的作废，不会事后变回在线；重连的新快照�
   hold.receive(snap(1)); hold.receive(ev(2)); hold.reset(); jobs.at(-1).ok(); await tickAll(); assert.deepEqual(got, []);
   hold.receive(snap(3)); assert.deepEqual(got, [3]);
 });
+
+test('旧的下载还挂着就断线重连：新的快照马上处理，旧的下载好了也不再动（#690 Codex）', async () => {
+  const { got, jobs, hold } = setup();
+  hold.receive(snap(1)); hold.receive(ev(2)); hold.reset(); assert.ok(!hold.waiting);
+  hold.receive(snap(3, 'nalanda')); hold.receive(ev(4)); assert.deepEqual(got, [3, 4]);
+  jobs[0].ok(); await tickAll(); assert.deepEqual(got, [3, 4]);
+});
+
+test('等的时候来了不用下载的快照（没断线）：也马上处理，不等旧的', async () => {
+  const { got, jobs, hold } = setup();
+  hold.receive(snap(1)); hold.receive(snap(2, 'nalanda')); hold.receive(ev(3)); assert.deepEqual(got, [2, 3]);
+  jobs[0].bad(); await tickAll(); assert.deepEqual(got, [2, 3]);
+});
