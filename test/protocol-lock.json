@@ -1,9 +1,9 @@
 {
-  "protocol": 54,
-  "why": "PROTOCOL 54",
+  "protocol": 55,
+  "why": "合并佛光寺（54）和直接到（55），同一次升到 55",
   "files": {
-    "shared/rules.js": "0da0f2befbfa14e24ed02e08d550763cef845fc31344611b1d4cd68522ff01e1",
-    "shared/room.js": "d901866ad867b6f534528fcca992674c6b64b32172b99fef97105b850bef97bd",
+    "shared/rules.js": "a31df3f4b44953bb84b0b5b79ae18c680476a6eb2008ea2de99e09cf2d8053e4",
+    "shared/room.js": "ec3958bd481997ec05af11fab6d0c87bad5a5f306eda789a40277930f7923ad6",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",

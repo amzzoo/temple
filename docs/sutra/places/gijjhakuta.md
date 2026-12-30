@@ -14,7 +14,7 @@
 ## 游线和接入
 
 - [地图草稿](../../../shared/gijjhakuta.js) 导出 buildGijjhakuta、GIJJHAKUTA_ID 和 elevation(x,z)。北向为 -Z。主山坡约 130 米见方，外圈是不可走的遮边、山谷和城。出生点在南坡。沿 path 逐段向上，穿过南崖岩棚，最后沿峰脊西行，从西南边缘望城。12 段中心线水平长 278.70 米，按 2.4 米/秒约 116 秒，259 级、高差 41 米。步数和高度按压缩场景设计。
-- [画面](../../../public/scene3d/gijjhakuta-scene.js) 按现有静态路由从 ../shared/ 取地图。调用 buildScene({scene,lowPower})，返回 root、update、dispose。场景雾随 dispose 恢复。远景需相机远裁面 800 米或更远。views 内每个机位依次为眼点 XYZ、目标 XYZ、垂直视角。从竹林精舍东边的横路走过来（两处同在王舍城，走哪一边是设计），山脚尽头走回去，不放牌子；`?enter&go=gijjhakuta` 自动走到。接站点的部分在 `public/scene3d/gijjhakuta-place.js`。无人物。
+- [画面](../../../public/scene3d/gijjhakuta-scene.js) 按现有静态路由从 ../shared/ 取地图。调用 buildScene({scene,lowPower})，返回 root、update、dispose。场景雾随 dispose 恢复。远景需相机远裁面 800 米或更远。views 内每个机位依次为眼点 XYZ、目标 XYZ、垂直视角。从竹林精舍东边的横路走过来（两处同在王舍城，走哪一边是设计），山脚尽头走回去，不放牌子；`?enter&go=gijjhakuta` 直接到。接站点的部分在 `public/scene3d/gijjhakuta-place.js`。无人物。
 - 日照按山谷斜射光方向烘进顶点色。岩石按环面和坡向过渡明暗，底缘压暗。踏面前沿留 2.8 厘米斜角。透空叶簇与连续鹫喙岩脊为设计。岩层、苔色、裂隙与石材颗粒由着色器生成，无下载贴图。场景为静态，照明和植物不随时辰变化。两档使用不同植被密度，非一一对应。
 
 ## 验收
