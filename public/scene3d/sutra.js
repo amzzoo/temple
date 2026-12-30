@@ -188,7 +188,7 @@ export function scripture(cv,renderer,on) {
   // 一个构件一个档（#676）：只下载这一景用到、还没有的；下载失败的下次再试
   const kit=new Map(), pending=new Map();
   async function get(file){
-    const r=await fetch('/models/'+file);
+    const r=await fetch(new URL('../models/'+file,import.meta.url).href);
     if(!r.ok) throw new Error('Sutra HTTP '+r.status);
     return r;
   }

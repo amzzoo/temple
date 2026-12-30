@@ -18,14 +18,14 @@ export { INNER, LANDINGS, PAIRS, ROW, ROWS, SPOTS, groundGeometry, layout } from
 // 阶道的踏步：访客脚下的影子（ground-shadow.js）和地面用同一份
 export const FLIGHTS = STAGES.filter((s) => s.stair).map((s) => ({ axis: 'z', from: s.z0, to: s.z1, y0: s.y0, y1: s.y1, n: Math.round((s.y1 - s.y0) / RISER) }));
 
-const stonePicture = (signal) => fetch('/textures/sumeru-rock.webp', { signal }).then(async (r) => { if (!r.ok) throw new Error('Scene HTTP ' + r.status); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); });
+// 地面先出来了，后到的断一次不要整处换成方块：再试两次。网址相对这个模块，用得上不会过期的那一份快取
+async function get(file, as, signal) {
+  for (let i = 0; ; i++) try { const r = await fetch(new URL('../' + file, import.meta.url).href, { signal, priority: 'low' }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); return await r[as](); } catch (e) { if (signal?.aborted || i > 1) throw e; await new Promise((r) => setTimeout(r, 1000 * 2 ** i)); }
+}
+const stonePicture = (signal) => get('textures/sumeru-rock.webp', 'blob', signal).then((b) => createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: 'none' }));
 async function models(signal) {
   const names = ['mountain', 'kit', 'city'];
-  const raw = await Promise.all(names.map(async (f) => {
-    const r = await fetch(`/models/sumeru-${f}.bin`, { signal });
-    if (!r.ok) throw new Error('Scene HTTP ' + r.status);
-    return r.arrayBuffer();
-  }));
+  const raw = await Promise.all(names.map((f) => get(`models/sumeru-${f}.bin`, 'arrayBuffer', signal)));
   const files = []; for (const b of raw) { files.push(unpackTight(b)); await new Promise((r) => setTimeout(r)); } // 一个一个拆
   return { ...Object.fromEntries(names.map((k, i) => [k, files[i]])) };
 }
@@ -93,16 +93,15 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
   field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110 });
 }
 
-export async function buildScene({ scene, renderer, lowPower = false, signal, first }) {
-  const rest = pacer(signal), small = lowPower || !!renderer && !canSqueeze(renderer), wait = models(signal); wait.catch(() => {}); // 等的时候先不报
-  const picture = await stonePicture(signal); if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
+export async function buildScene({ scene, renderer, lowPower = false, signal, first, later }) { // later：自己的人到了；地面用不到的大档等它，不抢（#758）
+  const rest = pacer(signal), small = lowPower || !!renderer && !canSqueeze(renderer), soon = Promise.resolve(later), wait = soon.then(() => models(signal)), stone1 = soon.then(() => stonePicture(signal)); wait.catch(() => {}); stone1.catch(() => {}); // 等的时候先不报
   const root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
   await rest(); const near = await rest.run(contacting({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
     ...solidsOf(buildSumeru().blocks),
     ...STAGES.filter((s) => s.key !== 'shore').flatMap((s) => [-1, 1].map((side) => ({ x: side * (s.half + (s.key === 'kings' || s.key === 'summit' || s.key === 'clouds' ? .5 : .4)), z: (s.z0 + s.z1) / 2, hx: .1, hz: (s.z0 - s.z1) / 2 }))),
   ], lowPower ? 128 : 256, lowPower ? 512 : 1024));
   keep(near.map); await rest(); const grains = keep(grain()); await rest();
-  const rockMap = keep(new T.Texture(picture)); Object.assign(rockMap, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, flipY: false, anisotropy: 4, needsUpdate: true }); rockMap.addEventListener('dispose', () => picture.close());
+  const rockMap = keep(new T.Texture()); Object.assign(rockMap, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, flipY: false, anisotropy: 4 }); // 山石的图，地面用不到，到了才放
   const uniforms = { rockMap: { value: rockMap }, grainMap: { value: grains }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: near.map }, nearArea: { value: near.area } };
   const old = { fog: scene.fog, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadow: renderer.shadowMap.enabled, type: renderer.shadowMap.type, auto: renderer.shadowMap.autoUpdate, before: scene.onBeforeRender };
 
@@ -117,7 +116,6 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   const lace = keep(jewelled(uniforms, env.texture, { soft: !lowPower })); // 地面、栏、宫殿同一个材质，也就只编译一份（#758）
   const sky = add(skyMesh(uniforms)); sky.frustumCulled = false; sky.renderOrder = 4; // 最后画：被山挡住的天不用算
   add(seaMesh(uniforms)).renderOrder = 3;
-  await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
   await rest(); { // 只有一件也写成实例：和栏、宫殿同一个着色器。第三、四个数（换远近用）是 0
     const g = groundGeometry(), two = g.getAttribute('pair'), four = new Float32Array(two.count * 4); for (let i = 0; i < two.count; i++) { four[i * 4] = two.getX(i); four[i * 4 + 1] = two.getY(i); } g.setAttribute('pair', new T.BufferAttribute(four, 4));
     const m = new T.InstancedMesh(g, lace, 1); m.setMatrixAt(0, new T.Matrix4()); add(m, false, true).name = 'ground';
@@ -138,8 +136,11 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
       field?.shade(want); renderer.shadowMap.needsUpdate = true;
     }
   };
-  // 海、沙滩、宝阶、铁围山先出来能走；山、宫殿、城随后淡入
+  // 海、沙滩、宝阶先出来能走，不用等任何下载；铁围山、山、宫殿、城随后淡入
   first?.({ far: 4200, update(tms, focus) { uniforms.clock.value = (tms * .001) % 4000; if (focus) follow(focus); } });
+  const picture = await stone1; if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
+  rockMap.image = picture; rockMap.needsUpdate = true; rockMap.addEventListener('dispose', () => picture.close());
+  await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
   const parts = await wait, { mountain, kit, city } = parts, summit = await loadCity({ renderer, lowPower, small, signal });
   const stone = rock(uniforms, env.texture);
   const whole = keep(mountain.get(lowPower ? 'rockFar' : 'rock')); await rest(); whole.computeVertexNormals(); await rest(); for (const g of rockChunks(whole)) add(new T.Mesh(g, stone), true, true).renderOrder = 1;

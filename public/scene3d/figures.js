@@ -19,7 +19,7 @@ export function unpackFigure(buffer) {
 
 // 回传 { geometry, texture }；small：贴图缩一半，手机少用显存
 export async function loadFigure(key, { signal, small = false } = {}) {
-  const get = async (ext) => { const r = await fetch(`/models/figure-${key}.${ext}`, { signal }); if (!r.ok) throw new Error('Figure HTTP ' + r.status); return r; };
+  const get = async (ext) => { const r = await fetch(new URL(`../models/figure-${key}.${ext}`, import.meta.url).href, { signal }); if (!r.ok) throw new Error('Figure HTTP ' + r.status); return r; };
   const [mesh, picture] = await Promise.all([get('bin').then((r) => r.arrayBuffer()), get('webp').then((r) => r.blob())]);
   const geometry = unpackFigure(mesh);
   const image = await createImageBitmap(picture, small ? { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'high' } : undefined);

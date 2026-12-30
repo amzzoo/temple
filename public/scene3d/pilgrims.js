@@ -61,13 +61,13 @@ export function lightOn(lights) {
   return { brightness: T.MathUtils.clamp(.82 * Math.sqrt(level / 2), .42, .9), tint: tint.map((v) => .7 + .3 * v / most), direction: d.toArray(), strength: sun ? Math.min(.3, .12 * sun.intensity) : 0 };
 }
 
-export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas } = {}) {
+export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas, after } = {}) {
   const small = lowPower || !!globalThis.matchMedia?.('(pointer: coarse)').matches; // 图集用哪一张：和那烂陀寺的默认一样，不会多下载一种
   // 低模下载不到就一直再试（1 秒起，最久隔 15 秒）；没到之前不拿别的样子顶替
   function model(variant) {
     let vat = null, timer = 0, tries = 0, dead = false, settle; const settled = new Promise((r) => { settle = r; });
     const start = () => {
-      vat = createMonkVat(root, { ...vatOptions, variant, castShadow: false, onState(s) {
+      vat = createMonkVat(root, { quick: !vatOptions?.fetchBytes, after, ...vatOptions, variant, castShadow: false, onState(s) {
         if (s === 'ready' || s === 'failed') settle();
         if (s === 'failed' && !dead) timer = setTimeout(() => { vat.dispose(); start(); }, Math.min(15000, 1000 * 2 ** tries++));
       } }); vat.configure(true);
@@ -112,8 +112,8 @@ export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas }
 }
 
 // heightAt(x, z)：脚踩的高度；seatYaw(c)：坐在 c 的人面向哪里（没有特别的方向就不回传）
-export function pilgrims(root, S, { heightAt, selected, seatYaw = () => undefined, place, lowPower, vatOptions, loadAtlas }) {
-  const figures = new Map(), visitors = createVisitors(root, { lowPower, vatOptions, loadAtlas });
+export function pilgrims(root, S, { heightAt, selected, seatYaw = () => undefined, place, lowPower, vatOptions, loadAtlas, after }) { // after：整份人物资料等它好了才下载
+  const figures = new Map(), visitors = createVisitors(root, { lowPower, vatOptions, loadAtlas, after });
   const circle = new T.RingGeometry(.469, .491, 48), body = new T.CylinderGeometry(.34, .34, 1, 8).translate(0, .5, 0);
   const ring = new T.MeshBasicMaterial({ color: 0xffdc8a, transparent: true, opacity: .81 }), hidden = new T.MeshBasicMaterial({ visible: false });
   const shadows = createShadows(), others = []; root.add(shadows.mesh); // 脚下的影子（#701）：所有人合起来画一次；others：场景里别的人物（npcFigures）

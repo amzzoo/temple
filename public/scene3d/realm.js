@@ -64,7 +64,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const high = flyHigh(WORLD), air = createFlights(high); // 飞（#713）：每个人离地多高，只是画面
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
-  const life = new AbortController();
+  const life = new AbortController(); let see; const seen = new Promise((r) => { see = r; });
   const on = (el, type, fn, opt) => el.addEventListener(type, fn, { ...opt, signal: life.signal });
   // 场景模块可以改 renderer 的设定；离开时放回原样，下一张图照旧
   const kept = { auto: renderer.shadowMap.autoUpdate, on: renderer.shadowMap.enabled, type: renderer.shadowMap.type, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
@@ -96,7 +96,6 @@ export function createRealm(cv, opts, { elevation, load }) {
 
   // 天、地、主路、自己的人先出来，能走；其余由近到远淡入（warm.js 的 arrivals）
   const come = arrivals(renderer, scene, camera, { signal: life.signal, onShow: () => { renderer.shadowMap.needsUpdate = true; } });
-  let see; const seen = new Promise((r) => { see = r; });
   const dress = (tms) => { built?.update?.(tms, focus); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); };
   async function show(part, list) {
     if (part.far) { camera.far = part.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
@@ -112,7 +111,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     // 做到一半失败时，把它已经放进来的拿掉，不会和顶替的混在一起
     const before = new Set(scene.children), look = { background: scene.background, fog: scene.fog, environment: scene.environment };
     let b, early = null; const first = (part = {}) => { early ??= show(part, pick(() => true)); }; // 场景建好天、地、路、灯就叫 first({ update, far })，不用等它
-    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first }) || {}; }
+    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first, later: people.ready }) || {}; }
     catch (e) {
       if (life.signal.aborted) return;
       console.warn('[realm] 场景用简单的地面顶替：', e);
@@ -130,7 +129,7 @@ export function createRealm(cv, opts, { elevation, load }) {
 
   const crowd = new THREE.Group(); crowd.visible = false; // 访客都在这一组；地方载好、有了灯光和地面才画
   const rough = feetOn(elevation), stand = (x, z) => (scene.userData.ground ? footing(scene.userData.ground, x, z) : rough(x, z)); // 场景说了踏步在哪里，就踩在那一级上
-  const people = pilgrims(crowd, S, { heightAt: stand, selected: opts.selected, lowPower, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
+  const people = pilgrims(crowd, S, { heightAt: stand, selected: opts.selected, lowPower, after: seen, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xffd078, transparent: true, opacity: 0 }));
   marker.rotation.x = -Math.PI / 2; marker.visible = false;
   scene.add(crowd, marker);

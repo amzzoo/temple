@@ -262,13 +262,14 @@ const NEXT = {
   nirmanarati: { map: 'paranirmita', near: (p) => p.z < -120 }, // 过了圆殿，往最北边走
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
+let placeAll = true; // 现在这一处全部到齐了：没到齐以前，下一处的程序、讲堂的节目单都先等
 let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
 // 从这一处走出去要用的走路程序（几十 KB）：入寺以后一有空就先下载，手机画质也做。不先下载的话，换图时快照要等它到才处理，
 // 这段时间状态是「正在入寺」，看起来像断线（#758）
 const KIT = { nalanda: 'mountain', bamboo: 'jeta', mountain: 'sumeru' }, kitAsked = new Set();
 function kitAhead() {
   const next = KIT[S.map] || 'mountain';
-  if (!scene3d || kitAsked.has(next) || navigator.connection?.saveData || !canAct()) return;
+  if (!scene3d || !placeAll || kitAsked.has(next) || navigator.connection?.saveData || !canAct()) return;
   kitAsked.add(next); whenIdle(() => loadKit(next)?.catch(() => {})); // 失败了不管：真的走过去时再下载
 }
 function lookAhead() {
@@ -278,7 +279,7 @@ function lookAhead() {
   const at = posAt(p, Date.now()), next = [NEXT[S.map]].flat().find((next) => !ahead[next.map] && next.near(at));
   if (!next) return;
   const { load, models } = REALMS[next.map];
-  ahead[next.map] = new Promise((r) => whenIdle(r)).then(() => Promise.all([loadKit(next.map), load(), ...models.map((n) => fetch(`/models/${n}.bin`, { priority: 'low' }).then((r) => r.arrayBuffer()))])).catch(() => {});
+  ahead[next.map] = new Promise((r) => whenIdle(r)).then(() => Promise.all([loadKit(next.map), load(), ...models.map((n) => fetch(new URL(`models/${n}.bin`, import.meta.url), { priority: 'low' }).then((r) => r.arrayBuffer()))])).catch(() => {});
 }
 setInterval(lookAhead, 1000);
 // 走进去时先等还没下载完的那一批，不会同一个档下载两次；去过的地方也不再先载
@@ -312,6 +313,7 @@ function rebuildScene() {
   const next={ ...sceneOpts, renderer, showNPC:()=>showNPC, onPick };
   scene3d = versionA ? compareKit.createStudy($('#scene'),next) : isRealm(S.map) ? realmKit.createRealm($('#scene'),next,placeOf(S.map)) : (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'),next);
   placeReady=!scene3d.ready;
+  if(scene3d.complete){const mine=scene3d;placeAll=false;const done=()=>{if(scene3d===mine){placeAll=true;settledPlace();}};mine.complete.then(done,done);}else{placeAll=true;settledPlace();}
   if(scene3d.ready) { // 山水和天上：模型走到才下载
     const mounted=scene3d;
     sceneOpts.onLoad({done:0,total:1,paused:false,failed:0,pausable:false});
@@ -350,7 +352,10 @@ function cfgScene(c) {
 }
 let CFG = BOOT_CFG && typeof BOOT_CFG === 'object' ? BOOT_CFG : {}; // 先用 /cfg.json 的（收到快照前的横幅，例如"寺中已满（N 人）"，也照后台的座位数），快照的 cfg 再覆盖
 S.avatars = CFG.avatars; cfgScene(CFG); // 人物外观用几款（#168）：画面照 S.avatars 选，后台改了经 cfg 跟着换（setCfg）
+let settledPlace = () => {}; const placeSettled = goFirst && scene3d ? new Promise((r) => { settledPlace = r; setTimeout(r, 30000); }) : null; // ?go= 直达：节目单（150 KB）等那一处到齐才拿，不和地面抢（#758）
+let programJob = null;
 const lecture = createLecturePlayer({
+  fetchProgram: () => (programJob ||= Promise.resolve(placeSettled).then(() => fetch(new URL('lectures.json', import.meta.url), { cache: 'no-store' })).finally(() => { programJob = null; })).then((r) => r.clone()), // 还没回来就再问，用同一份，不下载两次
   root: $('#lecturePanel'), media: $('#lectureMedia'), listenButton: $('#btnListen'), /* 顶部的耳机图标（#76） */ t: (key, values) => t(key, values),
   now: () => Date.now() + S.offset, config: () => CFG, connected: () => canAct() || S.status === 'watch', entered: () => scene.FX.entered,
   muted: () => !Sound.on,

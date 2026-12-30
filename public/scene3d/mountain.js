@@ -32,7 +32,7 @@ export function createMountain(cv, opts) {
   const ritual = offerings(scene,S);
   let exits; // 可以去下一处的地方的光（#734），有了地面才画
   let world, daily, parts; // parts：NPC 的构件
-  const people = pilgrims(scene, S, { heightAt: (x, z) => footing(LANDSCAPE, x, z), selected: opts.selected, lowPower, seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
+  const people = pilgrims(scene, S, { heightAt: (x, z) => footing(LANDSCAPE, x, z), selected: opts.selected, lowPower, after: sight, seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
   const faces=faceDetail(lowPower?8:18);
   let seen=[];
   function lod(tms){

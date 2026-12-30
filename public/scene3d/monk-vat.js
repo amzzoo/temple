@@ -25,6 +25,17 @@ const bodyActions=new Set(clips.filter(c=>c.oneShot&&c.name!=='rise').map(c=>c.n
 // 相对这个模块（#301）：网站根目录和 GitHub Pages 的子路径都对
 const modelURL = (name) => new URL('../models/' + name, import.meta.url).href;
 export const FILES = Object.freeze({ vat: modelURL('monk-vat.bin'), uv: modelURL('monk-uv.bin'), index: modelURL('monk-index.bin'), color: modelURL('monk-color.jpg') });
+// 先用的那一小份（#758，scripts/monk-first.mjs）：站、坐各一格，走路隔一格一格；其余动作先照站着的样子，整份到了换上去
+export const FIRST_FRAMES = Object.freeze([CLIPS.idle[0], CLIPS.sit[0], ...Array.from({ length: CLIPS.walk[1] / 2 }, (_, i) => CLIPS.walk[0] + i * 2)]);
+export const FIRST_FILES = Object.freeze({ vat: modelURL('monk-first.bin'), color: modelURL('monk-first.webp') });
+export function unpackFirst(buffer) {
+  const b = new Uint8Array(buffer), n = FIRST_FRAMES.length, half = n * VAT.verts * 6, row = VAT.width * 12, out = new Uint16Array(VAT.width * VAT.rows * 4); if (b.length !== half * 2) throw new Error('先用的人物资料大小不对');
+  let k = 0; for (let c = 0; c < 6; c++) for (let v = 0; v < VAT.verts; v++) { let sum = 0; const at = v * 8 + (c < 3 ? c : c + 1); for (let f = 0; f < n; f++, k++) out[FIRST_FRAMES[f] * row + at] = sum = sum + (b[k] | b[half + k] << 8) & 65535; }
+  const [w, frames] = CLIPS.walk, from = THREE.DataUtils.fromHalfFloat, to = THREE.DataUtils.toHalfFloat;
+  for (let i = 1; i < frames; i += 2) { const a = (w + i - 1) * row, z = (w + (i + 1) % frames) * row, o = (w + i) * row; for (let j = 0; j < VAT.verts * 8; j++) out[o + j] = to((from(out[a + j]) + from(out[z + j])) / 2); }
+  for (let f = 0; f < VAT.rows / 3; f++) { if (FIRST_FRAMES.includes(f) || f >= w && f < w + frames) continue; const s = (f >= CLIPS.sit[0] && f < CLIPS.sit[0] + CLIPS.sit[1] ? CLIPS.sit[0] : CLIPS.idle[0]) * row; out.copyWithin(f * row, s, s + row); }
+  return out;
+}
 export const BYTES = Object.freeze({ vat: VAT.width * VAT.rows * 8, uv: VAT.verts * 8, index: VAT.tris * 6 });
 
 // 每个人这一刻用哪一段、在第几帧（纯函数，测试直接用）。回传 [起始帧, 帧数, 帧的位置 0..帧数)
@@ -95,7 +106,8 @@ export function patchFragment(src, softLight=false) {
       'vec3 worldN = inverseTransformDirection(normal,viewMatrix);\n float softLight = .90 + .10 * max(worldN.y,0.) + monkLightStrength * (max(dot(worldN,monkLightDirection),0.)-.35);\n vec3 outgoingLight = monkTone(diffuseColor.rgb) * (softLight * vMonkTint * monkBrightness);');
 }
 
-export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant, castShadow = true } = {}) { // castShadow：阴影贴图不是每格重画的场景关掉，不然影子会停在原地
+// quick：先用那一小份画出来，整份等 after 好了（地面看得到了）才下载，不和地面抢
+export function createMonkVat(scene, { quick = false, after = null, fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant, castShadow = true } = {}) { // castShadow：阴影贴图不是每格重画的场景关掉，不然影子会停在原地
   const format=variant?.vat??VAT, layout=variant?.vat.clips??clips;
   const files=variant?Object.fromEntries(Object.entries({vat:"vat.bin",uv:"uv.bin",index:"index.bin",color:"color.jpg"}).map(([k,v])=>[k,modelURL(variant.prefix+"-"+v)])):FILES;
   const bytes={vat:format.width*format.rows*8,uv:format.verts*8,index:format.tris*6};
@@ -118,13 +130,22 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
     if(onDraw)mesh.onAfterRender=()=>onDraw(mesh.count);
     scene.add(mesh);
   }
+  // 整份到了换上去；下载不到就隔一会儿再试，人照先用的样子画着
+  async function finish(full) {
+    await after; for (let tries = 0; state !== 'disposed'; tries++) try {
+      const [vat, color] = await full(); if (state === 'disposed') return color.dispose();
+      vatTex.image.data = vat; vatTex.needsUpdate = true; color.flipY = false; color.colorSpace = THREE.SRGBColorSpace; color.needsUpdate = true; colorTex.dispose(); mat.map = colorTex = color; return;
+    } catch { await new Promise((r) => setTimeout(r, Math.min(15000, 1000 * 2 ** tries))); }
+  }
   async function load() {
     if (state !== 'idle') return; state = 'loading'; onState(state);
     try {
-      const [vat, uv, index, color] = await Promise.all([fetchBytes(files.vat), fetchBytes(files.uv), fetchBytes(files.index), loadImage(files.color)]);
+      const full = () => Promise.all([fetchBytes(files.vat).then((v) => { if (v.byteLength !== bytes.vat) throw new Error('人物低模的资料大小不对'); return new Uint16Array(v); }), loadImage(files.color)]);
+      const small = quick && !variant && await Promise.all([fetchBytes(FIRST_FILES.vat).then(unpackFirst), loadImage(FIRST_FILES.color)]).catch(() => null); // 不行就等整份
+      const [[vat, color], uv, index] = await Promise.all([small || full(), fetchBytes(files.uv), fetchBytes(files.index)]);
       if (state === 'disposed') return; // 载入中被拆掉了（#414 换地图）：不建贴图、不挂进旧的场景
-      if (vat.byteLength !== bytes.vat || uv.byteLength !== bytes.uv || index.byteLength !== bytes.index) throw new Error('人物低模的资料大小不对');
-      vatTex = new THREE.DataTexture(new Uint16Array(vat), format.width, format.rows, THREE.RGBAFormat, THREE.HalfFloatType);
+      if (uv.byteLength !== bytes.uv || index.byteLength !== bytes.index) throw new Error('人物低模的资料大小不对');
+      vatTex = new THREE.DataTexture(vat, format.width, format.rows, THREE.RGBAFormat, THREE.HalfFloatType);
       vatTex.minFilter = vatTex.magFilter = THREE.NearestFilter; vatTex.generateMipmaps = false; vatTex.flipY = false; vatTex.needsUpdate = true;
       uniforms.vatTex.value = vatTex;
       colorTex = color; colorTex.flipY = false; colorTex.colorSpace = THREE.SRGBColorSpace; colorTex.needsUpdate = true;
@@ -136,7 +157,7 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.65, 0), 1);
       mat = patch(new THREE.MeshLambertMaterial({ map: colorTex, side:THREE.DoubleSide, toneMapped:false }));
       depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
-      grow(1); state = 'ready';
+      grow(1); state = 'ready'; if (small) finish(full);
     } catch (e) { state = 'failed'; console.warn('人物低模载入失败，照旧用原来的模型：', e); }
     onState(state);
   }
