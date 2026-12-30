@@ -15,6 +15,7 @@ import { createPeople, HEAD_Y, applyPose } from './people.js';
 import {monkSceneLight} from './monk-vat.js';
 import { createCrowd } from './crowd.js';
 import { MODELS, createBricks, stupaBoxes } from './temple.js';
+import { createExitGlow } from './exit-glow.js';
 import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
 import { DISTANT_MIST, MIST_OFF, MIST_AMOUNT, environmentAt, mistAt } from './environment.js';
@@ -168,6 +169,7 @@ export function createScene3D(cv, opts) {
   // ---------- 人 ----------
   const gy = effects.heightAt; // 地势起伏（#73）：脚下地面的高度（关掉是 0）
   // 这几个都要用 gy（地面高度）：一定要建在 gy 之后（#360 的绕塔石板建立时就量高度，放在前面会在 gy 定义前读到它、整个 3D 画面建不起来）
+  const exits = renderTest ? null : createExitGlow(scene, { ...opts, heightAt: gy }); let exitsFit = effects.supportVersion; // 可以去下一处的地方的光（#734）
   const garden = createGarden(scene, WORLD, (x, z) => gy(x, z));
   const carry = createCarry(scene, S, (x, z) => gy(x, z));
   const bricks = createBricks(scene, S, WORLD, (x, z) => gy(x, z)); // 搬砖（#367）：工地上叠的砖、抱着的砖
@@ -445,6 +447,7 @@ export function createScene3D(cv, opts) {
     placeCamera();
     clouds.update(effects.clouds,palette,camera.position,lastWeather);
     camera.updateMatrixWorld();
+    if (exits) { if (exitsFit !== effects.supportVersion) { exitsFit = effects.supportVersion; exits.fit(); } exits.update(tms, camera, H); }
     wallView.screenH=H*renderer.getPixelRatio();
     lampGlow.update(palette?.glow??0,lampHalo,wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms);
     offerings.update(live ? S.offerings : null,palette?.glow??0,tms,Date.now()+(S.offset||0),lampHalo,wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)));
@@ -593,7 +596,7 @@ export function createScene3D(cv, opts) {
         if (o.isLight) o.dispose?.(); // 灯的阴影贴图（shadow.map）不在任何材质上，要灯自己放
       });
       for (const t of [scene.background, scene.environment]) if (t && t.isTexture) t.dispose();
-      for (const m of [effects, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
+      for (const m of [effects, exits, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
       scene.clear();
       renderer.renderLists.dispose(); if (ownRenderer) renderer.dispose(); // 借来的 renderer 留给下一个画面
       else resetShadowDepth(renderer); // 它的影子深度材质还指着刚放掉的贴图：标成要重选程式，下一个画面不会把旧贴图传回 GPU（#74）

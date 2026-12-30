@@ -4,7 +4,8 @@
 //   阳光往下走先丢红、再丢绿（sunk），越深越蓝；殿、灯、宝珠自己发光，雾只遮一半。
 import * as T from '../vendor/three.module.min.js';
 import { PEEK } from './near-far.js';
-import { SEA, FLOOR, HALL, LAMPS, STAIRS } from '../shared/naga.js';
+import { FIN_GLSL, finishTexture } from './finish.js';
+import { SEA, FLOOR, HALL, LAMPS, REST, STAIRS } from '../shared/naga.js';
 
 export const SUN = new T.Vector3(.3, .84, -.45).normalize(); // 太阳在前面高处：往下走时迎着光
 const f = (v) => (v < 0 ? `(${v.toFixed(3)})` : v.toFixed(3)), v3 = (...a) => `vec3(${a.map(f).join()})`;
@@ -14,6 +15,18 @@ const texture = (px, n, repeat) => {
   const t = new T.DataTexture(px, n, n, T.RedFormat); t.magFilter = T.LinearFilter; t.minFilter = repeat ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = !!repeat;
   if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t;
 };
+// 波纹：很多道方向、长短不同的波叠起来，四边接得上。RG 是坡度，B 是高低；一次取贴图就有坡度，远处照 mipmap 自己变平
+export function waveTexture(n = 128) {
+  const slope = new Float32Array(n * n * 2), high = new Float32Array(n * n), crest = [], lean = []; let seed = 17; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, e = Math.exp(1.3 * (Math.sin(a) - 1)); crest.push(e); lean.push(1.3 * Math.cos(a) * e); } // 波峰尖、波谷平
+  for (let l = 0; l < 26; l++) {
+    const k = 2 + 20 * (l / 25) ** 1.5, a = (rnd() - .5) * 2.5 + (l % 5 ? 0 : 1.6), i = Math.round(Math.cos(a) * k), j = Math.round(Math.sin(a) * k), o = Math.floor(rnd() * n), amp = 1 / Math.hypot(i, j) ** 1.15;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = (((i * x + j * y + o) % n) + n) % n, c = x + y * n, d = lean[q] * amp; high[c] += crest[q] * amp; slope[c * 2] += d * i; slope[c * 2 + 1] += d * j; }
+  }
+  let lo = 1e9, hi = -1e9, sq = 0; for (const v of high) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (const v of slope) sq += v * v; const k = .3 / Math.sqrt(sq / slope.length);
+  const px = new Uint8Array(n * n * 4), byte = (v) => Math.max(0, Math.min(255, Math.round(v))); for (let i = 0; i < n * n; i++) px.set([byte(127.5 + slope[i * 2] * k * 127.5), byte(127.5 + slope[i * 2 + 1] * k * 127.5), byte((high[i] - lo) / (hi - lo) * 255), 255], i * 4);
+  const t = new T.DataTexture(px, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+}
 export function textures() {
   let seed = 91; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const n = 256, v = new Float32Array(n * n), px = new Uint8Array(n * n), s = (t) => t * t * (3 - 2 * t);
@@ -30,8 +43,36 @@ export function textures() {
     c[x + y * n] = 255 * Math.min(1, Math.abs(1.17 - (k / 5) ** 1.4) ** 8);
   }
   const d = new Uint8Array(64 * 64); for (let i = 0; i < d.length; i++) d[i] = 255 * Math.max(0, 1 - Math.hypot(i % 64 - 31.5, Math.floor(i / 64) - 31.5) / 32) ** 2.4;
-  return { noise: texture(px, n, true), caustic: texture(c, n, true), dot: texture(d, 64) };
+  return { noise: texture(px, n, true), caustic: texture(c, n, true), dot: texture(d, 64), wave: waveTexture() };
 }
+
+// ---------- 海面：别处的海也可以用（怎么接见 docs/sutra/places/naga.md「海面怎么共用」） ----------
+// 着色器里要先有：uniform sampler2D wave, grain; uniform float clock; 和 vec3 skyTone(vec3 方向)（那里的天色）。
+//   seaSlope(地点)            两个方向的坡度，会动
+//   seaTop(地点, 水深, 另加的坡度) 从水面上看：颜色和不透明的程度。浅处看得见底，深处是一整片水
+//   farSea(方向)              很远的海，接到天边；天幕在水平线以下也用它，海和天才有一条线
+export const SEA_SKIN = `
+const vec3 GLINT=${v3(...new T.Vector3(.16, .40, -.9).normalize().toArray())};
+vec2 seaSlope(vec2 p){
+  vec2 s=(texture2D(wave,p*.094+clock*vec2(.017,.026)).rg-.5)*1.15+(texture2D(wave,vec2(p.y,-p.x)*.037-clock*vec2(.011,.006)).gr-.5)*vec2(-1.,1.)*1.1;
+  #ifndef SEA_LOW
+  s+=(texture2D(wave,p*.31+clock*vec2(-.055,.07)).rg-.5)*.75;
+  #endif
+  return s; }
+vec3 seaDepths(float d){ vec3 c=mix(${v3(.15, .52, .49)},${v3(.030, .235, .30)},smoothstep(0.,3.2,d)); return mix(c,${v3(.008, .085, .165)},smoothstep(2.5,14.,d)); }
+vec3 farSea(vec3 d){ return mix(${v3(.075, .225, .29)},skyTone(normalize(vec3(d.x,.10,d.z))),.16+.30*exp(min(d.y,0.)*26.)); }
+vec4 seaTop(vec3 p,float deep,vec2 more){
+  vec3 e=p-cameraPosition; float L=length(e); vec3 d=e/L; vec2 s=seaSlope(p.xz)+more; vec3 N=normalize(vec3(-s.x,1.6,-s.y)), R=reflect(d,N);
+  float rim=1.-max(dot(-d,N),0.), fr=.02+.56*rim*rim*rim*rim, up=abs(R.y)*.85+.13; // 远处的浪也有坡，映的是高一点的天，不全是天边的颜色
+  float swell=texture2D(wave,p.xz*.037+.2-clock*.006).b;
+  vec3 c=seaDepths(deep)*(.72+.56*swell)+${v3(.04, .20, .17)}*smoothstep(.45,.95,swell)*(1.-rim*.5);
+  c=mix(c,skyTone(normalize(vec3(R.x,up,R.z))),fr);
+  float g=max(dot(normalize(vec3(R.x,abs(R.y),R.z)),GLINT),0.), spark=pow(g,70.)*1.05+pow(g,9.)*.12; c+=vec3(1.,.84,.60)*spark;
+  float al=mix(.30,.985,1.-exp(-max(deep,0.)*1.9)); al=max(al,clamp(fr*1.25+spark,0.,1.));
+  // 岸边：一道道推上来的白沫
+  float n=texture2D(grain,p.xz*.11+clock*vec2(.011,.007)).r, n2=texture2D(grain,p.xz*.53-clock*.016).r, edge=deep+(n-.5)*.7+.10*sin(clock*.7+n*5.);
+  float foam=(1.-smoothstep(.02,.34,edge))*smoothstep(.30,.52,n2)+(1.-smoothstep(.0,.13,abs(edge-.62)))*smoothstep(.46,.62,n2)*.55; c=mix(c,vec3(.90,.95,.92),min(foam,1.)*.85); al=max(al,min(foam,1.)*.8);
+  float away=1.-exp(-pow(L*.0068,2.)); return vec4(mix(c,farSea(d),away),mix(al,1.,away)); }`;
 
 // ---------- 共用的水和光 ----------
 const WATER = `
@@ -52,13 +93,13 @@ float ripple(vec2 q){ return min(texture2D(caus,q*.085+clock*vec2(.011,.007)).r,
 // metal：金银照出周围的水光；gloss：琉璃、玉的亮面；glow：自己发光
 vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 p){
   vec3 V=normalize(cameraPosition-p), R=reflect(-V,N); float d=max(0.,SEA-p.y), wet=smoothstep(0.,.3,d), up=N.y*.5+.5;
-  vec3 sunk=exp(-d*vec3(.080,.026,.017));
+  vec3 sunk=exp(-d*vec3(.080,.026,.017)); float damp=wet>0.?0.:1.-smoothstep(.05,.42,p.y-SEA); base*=1.-.35*damp; gloss+=damp*.5; // 水线上面一截是湿的
   // 殿里：太阳照不到，是殿自己的暖光
   vec3 h=abs(p-vec3(0.,${f(FLOOR + 5)},${f(HALL.z)}))-vec3(16.2,4.6,11.2); float inside=1.-smoothstep(-.6,.5,max(h.x,max(h.y,h.z)));
   float sun=max(dot(N,SUN),0.)*(1.-inside); vec2 q=p.xz-SUN.xz/SUN.y*(p.y-SEA);
-  float net=wet>0.?ripple(q)*smoothstep(-.1,.7,N.y)*exp(-d*.035)*(1.-inside):0.;
+  float net=wet>0.?ripple(q)*mix(.42*smoothstep(-.6,-.1,N.y),1.,smoothstep(-.1,.7,N.y))*exp(-d*.026)*(1.-inside):0.;
   vec3 L=mix(mix(${v3(.34, .30, .28)},${v3(.44, .54, .64)},up),mix(${v3(.06, .15, .22)},${v3(.34, .68, .74)},up)*(.12+.80*exp(-d*.085))*exp(-d*vec3(.02,.012,0.)),wet);
-  L+=${v3(1.75, 1.5, 1.15)}*sunk*sun*mix(1.,.55,wet)+${v3(1.5, 2.3, 2.1)}*sunk*net*2.3;
+  L+=${v3(1.75, 1.5, 1.15)}*sunk*sun*mix(1.,.55,wet)+${v3(1.5, 2.3, 2.1)}*sunk*net*3.;
   // 大殿的光照到外面的地、阶、墙；四盏明珠灯；阶上望柱的宝珠
   vec3 e=vec3(0.,${f(FLOOR + 6)},${f(HALL.z + 6)})-p; e.x-=clamp(e.x,-9.,9.); float r2=dot(e,e); vec3 warm=vec3(0.);
   warm+=${v3(1.7, .98, .42)}*(.35+.65*max(dot(N,e/sqrt(r2+.01)),0.))/(1.+r2*.011)*(1.-inside)*wet;
@@ -79,8 +120,8 @@ const PLACE = `vec4 q=vec4(transformed,1.);
 #endif
 `;
 
-export function materials(tex) {
-  const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic } };
+export function materials(tex, lowPower = false) {
+  const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic }, wave: { value: tex.wave }, wash: { value: new T.Vector2() }, finTex: { value: finishTexture() } };
   // 殿、阶、栏楯、珊瑚……：顶点颜色加 mat = (金属, 亮面, 发光)
   const solid = (defines = {}) => new T.ShaderMaterial({
     uniforms: U, defines, side: T.DoubleSide,
@@ -89,23 +130,33 @@ export function materials(tex) {
         #ifdef USE_INSTANCING_COLOR
           vC*=instanceColor;
         #endif
+        #ifdef USE_INSTANCING
+          vC*=.88+.2*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7); // 一件和一件不同
+        #endif
         ${PLACE}
         #ifdef SWAY
-          float w=max(position.y,0.); w*=w*.035; q.xz+=w*vec2(sin(clock*.55+q.x*.35+position.y*.5),cos(clock*.43+q.z*.3+position.y*.4));
+          float w=max(position.y,0.); w=w*w*.035+min(w,1.)*.055; q.xz+=w*vec2(sin(clock*.55+q.x*.35+position.y*.5),cos(clock*.43+q.z*.3+position.y*.4))+w*.3*sin(clock*1.25-position.y*1.1+q.z*.6); q.y=min(q.y,${f(SEA - .35)}-.15*fract(q.x*3.7)); // 长到水面就顺着水面漂
         #endif
         vec3 n=normal;
         #ifdef USE_INSTANCING
           n=mat3(instanceMatrix)*n;
         #endif
         vec4 w4=modelMatrix*q; wpos=w4.xyz; vN=mat3(modelMatrix)*n; gl_Position=projectionMatrix*viewMatrix*w4; }`,
-    fragmentShader: `varying vec3 wpos,vN,vC,vM; uniform vec4 peek; ${WATER}${LIGHT}
+    fragmentShader: `${lowPower ? '#define FIN_LOW\n' : ''}varying vec3 wpos,vN,vC,vM; uniform vec4 peek; ${WATER}${LIGHT}${FIN_GLSL}
       void main(){
         #ifndef FAR
         ${PEEK}
         #endif
         vec3 N=normalize(vN); if(dot(N,cameraPosition-wpos)<0.) N=-N;
-        float wear=texture2D(grain,wpos.xz*.23+wpos.y*vec2(.31,.27)).r;
-        vec3 c=lit(vC*(.80+wear*.38),vM.x,vM.y,vM.z,N,wpos);
+        #ifdef FAR
+        vec3 c=lit(vC*(.80+.38*texture2D(grain,wpos.xz*.23+wpos.y*vec2(.31,.27)).r),vM.x,vM.y,vM.z,N,wpos);
+        #else
+        vec3 tone=finTone(vC,wpos); N=finTurn(N,.06+.1*vM.x); // 宝石的纹脉、金的细磨（finish.js）
+        vec3 c=lit(tone,vM.x,vM.y*(1.3-1.6*finRough),vM.z,N,wpos); c+=finRim*pow(1.-max(dot(N,normalize(cameraPosition-wpos)),0.),2.6)*.16*vM.y*(1.-vM.x);
+        #endif
+        #ifdef SWAY
+        c+=vC*${v3(.55, 1., .62)}*exp(-max(0.,SEA-wpos.y)*.055)*(.30+.9*pow(max(dot(normalize(wpos-cameraPosition),SUN),0.),3.))*vC.g*1.6; // 叶子薄，透光
+        #endif
         gl_FragColor=vec4(veil(c,wpos,min(1.,vM.z*.6)),1.);${END}}`,
   });
   return { U, solid: solid(), far: solid({ FAR: 1 }), sway: solid({ SWAY: 1, FAR: 1 }), ground: ground(U) };
@@ -158,44 +209,77 @@ function ground(U) {
 }
 
 // ---------- 天幕：镜头在水上是早晨的天，在水下是水色 ----------
-export function dome() {
+export function dome(U) {
   const m = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, depthTest: false, uniforms: {},
+    side: T.BackSide, depthWrite: false, depthTest: false, uniforms: U,
     vertexShader: 'varying vec3 ray; void main(){ ray=position; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); }',
     // 天边那座山是安明山（须弥山）：经里龙王住在那里请佛；画在哪一边是设计
-    fragmentShader: `varying vec3 ray; ${WATER} void main(){ vec3 d=normalize(ray), c; if(cameraPosition.y<SEA) c=seaTone(d,cameraPosition.y); else { c=skyTone(d);
-        float a=(atan(d.x,-d.z)-.60)/.16, h=d.y/.15, k=h*5., w=.92-.15*(floor(k)+smoothstep(.55,1.,fract(k))); float in_=.8*(1.-smoothstep(w-.02,w+.02,abs(a)))*(1.-smoothstep(.97,1.,h)); c=mix(c,mix(c,${v3(.36, .50, .64)},.62)*(1.+.16*clamp(a*2.,-1.,1.)),in_*smoothstep(.02,.5,h)); }
+    fragmentShader: `varying vec3 ray; uniform sampler2D wave,grain; uniform float clock; ${WATER}${SEA_SKIN} void main(){ vec3 d=normalize(ray), c; if(cameraPosition.y<SEA) c=seaTone(d,cameraPosition.y); else { c=skyTone(d);
+        float a=(atan(d.x,-d.z)-.60)/.16, h=d.y/.15, k=h*5., w=.92-.15*(floor(k)+smoothstep(.55,1.,fract(k))); float in_=.8*(1.-smoothstep(w-.02,w+.02,abs(a)))*(1.-smoothstep(.97,1.,h)); c=mix(c,mix(c,${v3(.36, .50, .64)},.62)*(1.+.16*clamp(a*2.,-1.,1.)),in_*smoothstep(.02,.5,h)); c=mix(c,farSea(d),1.-smoothstep(-.0025,.0015,d.y)); }
       gl_FragColor=vec4(c,1.);${END}}`,
   }));
   m.name = 'sky'; m.renderOrder = -10; m.frustumCulled = false; return m;
 }
 
 // ---------- 海面：一张面，两边看不一样 ----------
-// 从上看：映着天；阶前一路的水是清的，看得见底下的殿（经：「化大海水令不復現」，这里取它的意思，水还在）
+// 从上看：映着天的水，近岸浅、越远越深，看不穿；人往下走，水只在人的身边让开一点（经：「化大海水令不復現」，这里取它的意思，水还在）
 // 从下看：头顶一圈亮的天窗（真的水面是 48.6 度以内看得见天；这里放宽到约 65 度，镜头抬到头就看得到，是设计），圈外映出海里的暗蓝
-export function surface(tex, U, land) {
-  const g = new T.PlaneGeometry(420, 420, 56, 56).rotateX(-Math.PI / 2), p = g.attributes.position, h = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) h[i] = SEA - land(p.getX(i), p.getZ(i)); g.setAttribute('under', new T.BufferAttribute(h, 1));
+const LANE = (STAIRS.z0 - REST.z0) / -REST.y; // 阶每降 1 米走多远
+export function surface(U, land, low) {
+  const n = low ? 40 : 60, g = new T.PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2), p = g.attributes.position, h = new Float32Array(p.count), wide = (u, far) => Math.sign(u) * (Math.abs(u) * 45 + u ** 4 * (far - 45)); // 宝阶入水的地方密，远处疏
+  for (let i = 0; i < p.count; i++) { const x = wide(p.getX(i), 215), z = 44 + wide(p.getZ(i), 260); p.setXYZ(i, x, 0, z); h[i] = SEA - land(x, z); } g.setAttribute('under', new T.BufferAttribute(h, 1));
   const m = new T.Mesh(g, new T.ShaderMaterial({
-    side: T.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, uniforms: U,
-    vertexShader: 'attribute float under; varying vec3 wpos; varying float deep; void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; deep=under; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `varying vec3 wpos; varying float deep; uniform sampler2D grain,caus; uniform float clock; ${WATER}
-      void main(){ if(deep<-1.) discard; vec2 p=wpos.xz; vec3 e=wpos-cameraPosition; float L=length(e); vec3 d=e/L; float t=clock*.02;
-        vec2 a=p*.045+t*vec2(1.,.6), b=p*.021-t*vec2(.5,.8), k=vec2(.012,0.); float near=1./(1.+L*.02);
-        vec2 s=vec2(texture2D(grain,a+k).r-texture2D(grain,a-k).r,texture2D(grain,a+k.yx).r-texture2D(grain,a-k.yx).r)+1.3*vec2(texture2D(grain,b+k).r-texture2D(grain,b-k).r,texture2D(grain,b+k.yx).r-texture2D(grain,b-k.yx).r);
-        vec3 c; float al=1.;
-        if(cameraPosition.y>SEA){ vec3 N=normalize(vec3(s.x*1.1*near,1.,s.y*1.1*near)), R=reflect(d,N); R.y=abs(R.y); float fr=.03+.97*pow(1.-max(dot(-d,N),0.),5.);
-          float lane=(1.-smoothstep(8.,17.+6.*texture2D(grain,p*.02).r,abs(p.x)))*smoothstep(-75.,-45.,p.y);
-          vec3 body=depthTone(clamp(deep,0.,14.)*.9); float g=pow(max(dot(R,SUN),0.),180.)*3.; fr*=1.-lane*.82;
-          c=mix(body,skyTone(R),clamp(fr,0.,1.))+vec3(1.,.86,.62)*g; al=mix(smoothstep(-.2,5.,deep)*.75+.12,.10,lane); al=max(al,clamp(fr+g,0.,1.));
-          float foam=(1.-smoothstep(.0,.9,deep+(texture2D(grain,p*.12+t).r-.5)*1.3))*smoothstep(.35,.6,texture2D(grain,p*.4-t).r); c=mix(c,vec3(.95,.97,.94),foam); al=max(al,foam*.85);
-          float away=1.-exp(-pow(L*.0052,2.)); c=mix(c,skyTone(vec3(d.x,.0,d.z)),away); al=max(al,away);
-        } else { float up=d.y+dot(s,normalize(d.xz+.001))*.62+(s.x+s.y)*.3, hole=smoothstep(.36,.66,up), sun=max(dot(normalize(vec3(d.x+s.x*.8,d.y,d.z+s.y*.8)),SUN),0.), web=texture2D(caus,p*.05+t*.3).r*texture2D(caus,p.yx*.043-t*.2).r;
-          c=mix(depthTone(4.+8.*(1.-d.y)),${v3(.26, .70, .72)},hole*.8)+${v3(.60, .85, .78)}*web*(.3+3.*hole)+${v3(1.0, .96, .80)}*(pow(sun,60.)*2.6+pow(sun,9.)*.5);
-          c=veil(c,wpos,.25+.45*hole); }
+    side: T.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, uniforms: U, defines: low ? { SEA_LOW: 1 } : {},
+    vertexShader: 'attribute float under; varying vec3 wpos; varying float deep; uniform float clock; void main(){ vec4 w=modelMatrix*vec4(position,1.); deep=under; float k=exp(-distance(w.xz,vec2(0.,40.))*.02); w.y+=k*(.040*sin(w.x*.42+w.z*.65+clock*1.1)+.030*sin(w.x*-.7+w.z*.38+clock*1.5)); wpos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader: `varying vec3 wpos; varying float deep; uniform sampler2D grain,caus,wave; uniform float clock; uniform vec4 peek; ${WATER}${SEA_SKIN}
+      void main(){ if(deep<-1.) discard; vec2 p=wpos.xz; vec3 e=wpos-cameraPosition; float L=length(e); vec3 d=e/L;
+        // 人走过水面：身边一圈圈的水纹
+        vec2 away=p-peek.xz; float r=length(away), here=peek.w*(1.-smoothstep(.5,1.5,abs(peek.y-1.5-SEA)))*exp(-r*.75); vec2 rings=away/(r+.05)*sin(r*8.-clock*5.)*here*.7;
+        vec3 c; float al;
+        if(cameraPosition.y>SEA){
+          float d1=abs(p.x)<7.9?(${f(STAIRS.z0)}-p.y)/${f(LANE)}+SEA:deep; vec4 top=seaTop(wpos,d1,rings); c=top.rgb; al=top.a;
+          vec2 q=(p-vec2(0.,${f(HALL.z + 12)}))/vec2(30.,24.)+seaSlope(p)*.35; c+=${v3(1, .70, .34)}*exp(-dot(q,q))*.30; // 底下的宫殿透上来的一片金光
+          c=mix(c,vec3(.92,.96,.93),smoothstep(.55,1.,sin(r*8.-clock*5.+.6))*here*.8);
+          vec3 ab=peek.xyz-vec3(0.,1.45,0.)-cameraPosition; float k=dot(d,ab); al*=1.-.55*peek.w*(1.-smoothstep(1.5,2.3,peek.y-SEA))*(1.-smoothstep(.5,1.5,length(ab-d*k)))*step(L,k); // 照视线离人多远算，不照水面上的点，不然贴着水面看时全都清了
+        } else {
+          vec2 s=seaSlope(p)+rings; float up=d.y+dot(s,normalize(d.xz+.001))*.40, hole=smoothstep(.28,.62,up), sun=max(dot(normalize(vec3(d.x+s.x*.7,d.y,d.z+s.y*.7)),SUN),0.);
+          float high=texture2D(wave,p*.037-clock*.006).b, web=texture2D(caus,p*.062+s*.10+clock*vec2(.012,.009)).r*(.25+1.1*high);
+          c=mix(mix(seaTone(d,cameraPosition.y),depthTone(3.+9.*(1.-d.y)),smoothstep(.0,.22,d.y))*(.80+.5*high),${v3(.27, .76, .76)}*(.82+dot(s,vec2(.5,.7))),hole*.86)+${v3(.46, .82, .77)}*web*(.12+.62*hole)*(1.-.5*smoothstep(.35,.85,d.y))+${v3(1.0, .96, .80)}*(pow(sun,60.)*2.4+pow(sun,9.)*.5);
+          c=veil(c,wpos,.2+.45*hole); al=1.; }
         gl_FragColor=vec4(c,al);${END}}`,
   }));
   m.name = 'sea-surface'; m.position.y = SEA; m.renderOrder = 4; m.frustumCulled = false; return m;
+}
+
+// ---------- 穿过水面：镜头前的水线，和一瞬的水花 ----------
+// 镜头前面半米的一片：水线以下先染上水色，线上一道亮边；镜头真的过了水面，水花和光在一秒多里散掉。平常不画
+export function waterline(U) {
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: U,
+    vertexShader: 'varying vec3 at; varying vec2 uv2; void main(){ vec3 v=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*.5; at=cameraPosition+v*mat3(viewMatrix); uv2=vec2(position.x*projectionMatrix[1][1]/projectionMatrix[0][0],position.y); gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: `varying vec3 at; varying vec2 uv2; uniform sampler2D grain; uniform float clock; uniform vec2 wash; ${WATER}
+      float beads(vec2 u,float s){ vec2 g=u*s, id=floor(g), q=fract(g)-.5; vec3 h=fract(sin(dot(id,vec2(127.1,311.7))+vec3(0.,1.7,3.9))*43758.5); q-=(h.xy-.5)*.5; float r=.06+.20*h.z*h.z, l=length(q)/r; return step(fract(h.x+h.y),wash.x*.85)*(smoothstep(.55,.92,l)*(1.-smoothstep(.95,1.08,l))+.16*(1.-smoothstep(.9,1.,l))+1.-smoothstep(.10,.26,length(q/r+vec2(.35,-.38)))); }
+      void main(){
+      vec3 d=normalize(at-cameraPosition); float h=at.y-SEA-.022*sin(at.x*9.+clock*2.1)-.018*sin(at.z*7.-at.x*4.+clock*2.7), near=1.-smoothstep(.22,.42,abs(cameraPosition.y-SEA)); bool above=cameraPosition.y>SEA;
+      float in_=1.-smoothstep(-.006,.006,h); vec3 c=above?depthTone(1.2-h*3.):mix(skyTone(vec3(d.x,abs(d.y)*.6+.12,d.z)),depthTone(1.),.35); float a=(above?in_*.55:(1.-in_)*.6)*near;
+      float line=exp(-h*h*9000.)*near; c=mix(c,vec3(.85,.97,.94),line); a=max(a,line*.85);
+      float t=1.-wash.x, n=texture2D(grain,uv2*vec2(.42,.16)+vec2(0.,wash.y*t*.42)).r*.6+texture2D(grain,uv2*vec2(1.5,.7)+vec2(.3,wash.y*t*1.5)).r*.4;
+      float foam=0., flash=wash.x*wash.x*.30; if(wash.x>0.) foam=smoothstep(.60-.16*wash.x,.95,n)*wash.x*.45+(beads(uv2+vec2(.04*sin(uv2.y*5.+t*6.),wash.y*t*.9),5.)+.8*beads(uv2.yx*vec2(1.,-1.)+vec2(wash.y*t*.6,.3),9.))*smoothstep(0.,.25,wash.x); // 一阵小泡（往下时往上冒），夹一点白沫 c=mix(c,vec3(.80,.96,.94),clamp((foam+flash)/(a+foam+flash+.001),0.,1.)); a=min(1.,a+foam*.8+flash);
+      gl_FragColor=vec4(c,a);${END}}` }));
+  m.name = 'waterline'; m.frustumCulled = false; m.visible = false; m.renderOrder = 20; return m;
+}
+
+// ---------- 泡泡：一串串从沙地、贝、柱脚冒上来，越往上越大，晃着到水面 ----------
+export function bubbles(U, sources, each) { // sources: [x, y, z, 大小]
+  const at = [], way = []; let s = 53; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  for (const [x, y, z, big = 1] of sources) { const high = SEA - .12 - y, speed = .5 + rnd() * .25, start = rnd(); let gap = 0; for (let i = 0; i < each; i++) { gap += (.22 + rnd() * .75) * (i % 5 ? 1 : 3.2); at.push(x + (rnd() - .5) * .22, y, z + (rnd() - .5) * .22, high); way.push(start + gap / high, speed / high, big * (.055 + .17 * rnd() ** 2.6), rnd() * 6.28); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(at.flatMap((v, i) => (i % 4 < 3 ? [v] : []))), 3)); g.setAttribute('high', new T.BufferAttribute(new Float32Array(at.filter((_, i) => i % 4 === 3)), 1)); g.setAttribute('way', new T.BufferAttribute(new Float32Array(way), 4));
+  const m = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, tall: { value: 760 } },
+    vertexShader: `attribute float high; attribute vec4 way; uniform float clock,tall; varying float a,far; varying vec3 lit; ${WATER} void main(){ float k=fract(way.x+clock*way.y), up=k*high, w=min(up*.10,.30); vec3 q=position+vec3(sin(up*1.9+way.w)*w+sin(clock*.3+position.z)*up*.02,up,cos(up*1.6+way.w*1.7)*w);
+      vec4 v=viewMatrix*vec4(q,1.); float L=length(v.xyz), size=way.z*(.65+.75*k)*smoothstep(0.,.012,k); float px=size*tall*.96/-v.z; a=smoothstep(.25,.9,L)*exp(-L*.030)*min(1.,px/2.2)*step(cameraPosition.y,SEA)*(1.-smoothstep(.985,1.,k)); lit=mix(${v3(.55, .88, .88)},${v3(.90, 1, .96)},k); gl_PointSize=clamp(px,2.2,72.); far=1.-smoothstep(4.,9.,px); gl_Position=projectionMatrix*v; }`,
+    fragmentShader: `varying float a,far; varying vec3 lit; void main(){ vec2 u=(gl_PointCoord-.5)*2.; float r=length(u); if(r>1.) discard;
+      float rim=smoothstep(.55,.92,r)*(1.-smoothstep(.93,1.,r)), spot=1.-smoothstep(.06,.30,length(u-vec2(-.34,-.40))), low=smoothstep(.5,.9,r)*smoothstep(.1,.9,u.y)*.5; float k=mix(rim*.80+spot+low*.5+.10,(1.-smoothstep(.35,1.,r))*.85,far); gl_FragColor=vec4(lit*(1.05+.6*spot),k*a);${END}}` }));
+  m.name = 'bubbles'; m.frustumCulled = false; m.renderOrder = 8; return m;
 }
 
 // ---------- 光柱：从海面斜着照下来的几片光，永远侧对镜头 ----------
@@ -205,7 +289,7 @@ export function rays(U, list) { // [x, z, 宽, 长]
   const m = new T.Mesh(g, new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: U,
     vertexShader: `attribute vec4 at; varying vec2 u; varying float id,dist; const vec3 S=${v3(...SUN.toArray())}; void main(){ vec3 top=vec3(at.x,${f(SEA)},at.y), c=top-S*at.w*position.y; vec3 side=normalize(cross(S,cameraPosition-(top-S*at.w*.5))); u=position.xy; id=at.x*.37+at.y*.21; vec3 w=c+side*position.x*at.z*(1.+position.y*.7); dist=distance(w,cameraPosition); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-    fragmentShader: `uniform sampler2D grain; uniform float clock; varying vec2 u; varying float id,dist; void main(){ if(cameraPosition.y>${f(SEA)}) discard; float n=texture2D(grain,vec2(u.x*.16+id,clock*.006+id)).r*.6+texture2D(grain,vec2(u.x*.42-id,clock*.011)).r*.4; float e=1.-u.x*u.x; float a=smoothstep(.42,.72,n)*e*e*smoothstep(0.,.05,u.y)*pow(1.-u.y,1.3)*smoothstep(2.,11.,dist)*exp(-dist*.012); gl_FragColor=vec4(${v3(.42, .85, .86)}*a*.6,1.); }`,
+    fragmentShader: `uniform sampler2D grain; uniform float clock; varying vec2 u; varying float id,dist; void main(){ if(cameraPosition.y>${f(SEA)}) discard; float n=texture2D(grain,vec2(u.x*.16+id,clock*.006+id)).r*.6+texture2D(grain,vec2(u.x*.42-id,clock*.011)).r*.4; float e=1.-u.x*u.x; float a=smoothstep(.42,.72,n)*e*e*smoothstep(0.,.05,u.y)*pow(1.-u.y,1.3)*smoothstep(2.,11.,dist)*exp(-dist*.012); gl_FragColor=vec4(${v3(.42, .85, .86)}*a*.74,1.); }`,
   }));
   m.name = 'rays'; m.frustumCulled = false; m.renderOrder = 6; return m;
 }
@@ -231,15 +315,16 @@ export function fish(U, list) { // [圈心 x, y, z, 半径, 相位, 快慢, 大�
 export function halos(U, tex, list) { // [x, y, z, 大小, r, g, b]
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(list.flatMap((r) => r.slice(0, 3))), 3)); g.setAttribute('size', new T.BufferAttribute(new Float32Array(list.map((r) => r[3])), 1)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(list.flatMap((r) => r.slice(4, 7))), 3));
   const m = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { dot: { value: tex.dot }, tall: { value: 760 } },
-    vertexShader: 'attribute float size; attribute vec3 color; varying vec3 c; uniform float tall; void main(){ vec4 v=viewMatrix*vec4(position,1.); float d=length(v.xyz); c=color*exp(-d*.0085)*smoothstep(max(1.5,size*.25),max(5.,size*.8),d); gl_PointSize=min(size*tall/-v.z,tall*.9); gl_Position=projectionMatrix*v; }',
+    vertexShader: `attribute float size; attribute vec3 color; varying vec3 c; uniform float tall; void main(){ vec4 v=viewMatrix*vec4(position,1.); float d=length(v.xyz); c=color*exp(-d*.0085)*(cameraPosition.y>${f(SEA)}?exp(min(0.,position.y-${f(SEA)})*.8):1.)*smoothstep(max(1.5,size*.25),max(5.,size*.8),d); gl_PointSize=min(size*tall/-v.z,tall*.9); gl_Position=projectionMatrix*v; }`,
     fragmentShader: 'uniform sampler2D dot; varying vec3 c; void main(){ gl_FragColor=vec4(c*texture2D(dot,gl_PointCoord).r,1.); }' }));
   m.name = 'halos'; m.frustumCulled = false; m.renderOrder = 7; return m;
 }
 export function motes(U, tex, count) { // 跟着镜头走的一小箱浮光，走出一边从另一边回来
   const g = new T.BufferGeometry(), p = new Float32Array(count * 3); let s = 7; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; for (let i = 0; i < p.length; i++) p[i] = rnd() * 26; g.setAttribute('position', new T.BufferAttribute(p, 3));
   const m = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { clock: U.clock, dot: { value: tex.dot }, tall: { value: 760 } },
-    vertexShader: `uniform float clock,tall; varying float a; void main(){ vec3 q=position+vec3(sin(clock*.13+position.y),clock*-.09,cos(clock*.11+position.x)); q=mod(q-cameraPosition,26.)-13.+cameraPosition; vec4 v=viewMatrix*vec4(q,1.); float d=length(v.xyz); a=smoothstep(1.,3.,d)*(1.-smoothstep(8.,13.,d))*smoothstep(${f(SEA)},${f(SEA - 1)},q.y)*step(cameraPosition.y,${f(SEA)}); gl_PointSize=max(1.,.055*tall/-v.z); gl_Position=projectionMatrix*v; }`,
-    fragmentShader: `uniform sampler2D dot; varying float a; void main(){ gl_FragColor=vec4(${v3(.55, .8, .78)}*a*.5*texture2D(dot,gl_PointCoord).r,1.); }` }));
+    vertexShader: `uniform float clock,tall; varying float a; varying vec3 c; void main(){ vec3 q=position+vec3(sin(clock*.13+position.y),clock*-.09,cos(clock*.11+position.x)); q=mod(q-cameraPosition,26.)-13.+cameraPosition; vec4 v=viewMatrix*vec4(q,1.); float d=length(v.xyz); a=smoothstep(1.,3.,d)*(1.-smoothstep(8.,13.,d))*smoothstep(${f(SEA)},${f(SEA - 1)},q.y)*step(cameraPosition.y,${f(SEA)}); vec3 h=abs(q-vec3(0.,${f(FLOOR + 5)},${f(HALL.z)}))-vec3(16.2,4.6,11.2); c=mix(${v3(.55, .8, .78)},${v3(1.05, .74, .36)},step(max(h.x,max(h.y,h.z)),0.)); // 殿里是金色的微尘
+      float grain=.6+.9*fract(position.x*7.3); gl_PointSize=max(1.,.055*grain*tall/-v.z); gl_Position=projectionMatrix*v; }`,
+    fragmentShader: `uniform sampler2D dot; varying float a; varying vec3 c; void main(){ gl_FragColor=vec4(c*a*.55*texture2D(dot,gl_PointCoord).r,1.); }` }));
   m.name = 'motes'; m.frustumCulled = false; m.renderOrder = 8; return m;
 }
 export function petals(U, list) { // [x, 顶, z, 落多高, 相位, 大小, 颜色号, 快慢]：「散眾色華，紛紛如雪」
