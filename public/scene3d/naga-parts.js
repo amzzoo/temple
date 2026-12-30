@@ -2,6 +2,7 @@
 // 摆在哪里见 naga-scene.js；依据和哪些是设计见 docs/sutra/places/naga.md。
 import * as T from '../vendor/three.module.min.js';
 import { coarse } from './near-far.js';
+import { createFinish } from './finish.js';
 import { FLOOR, REST, STAIRS, HALL, THRONE, ROWS, SIDES, CORAL, elevation } from '../shared/naga.js';
 
 const C = { gold: 0xe8a03c, deepGold: 0xb87420, silver: 0xd5e0e8, lapis: 0x16459c, navy: 0x0b2358, night: 0x071538, aqua: 0x3fa6b0, jade: 0xb9d8c8, shell: 0xf3ead8, pearl: 0xfff2dc, coral: 0xd23a34, rose: 0xf0a0a0, crystal: 0xbfe6ee, agate: 0x8e2f3a };
@@ -39,8 +40,10 @@ export function terrain(low) { // 近处密、远处疏；城里另有铺地，�
 // ---------- 拼几何：顶点颜色加 mat ----------
 const tone = new T.Color(), up3 = [0, 1, 0], UP = [up3, up3, up3, up3];
 const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-5;
-export class Mould {
-  constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.M = null; this.N = new T.Matrix3(); }
+let fin = createFinish({ lowPower: true }); // 倒角、圆滑、压暗（finish.js）；naga-scene.js 照这台机器换
+export const useFinish = (f) => { fin = f; };
+export class Mould { // soft：盒子倒角（大件才要）
+  constructor(soft = false) { this.soft = soft; this.p = []; this.n = []; this.c = []; this.m = []; this.M = null; this.N = new T.Matrix3(); }
   at(matrix, fn) { this.M = matrix; this.N.getNormalMatrix(matrix); fn(this); this.M = null; return this; }
   ink(key, k = 1, glow) { // key：C 里的名字或颜色
     if (typeof key === 'string') { tone.setHex(C[key]); this.mat = MAT[key]; } else { tone.setHex(key); this.mat = [0, .2, 0]; }
@@ -51,6 +54,7 @@ export class Mould {
   tri(a, b, c, n) { if (!n) { const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), k = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; n = [k, k, k]; } this.v(a, n[0]); this.v(b, n[1]); this.v(c, n[2]); return this; }
   quad(a, b, c, d, n) { if (!same(a, b)) this.tri(a, b, c, n && [n[0], n[1], n[2]]); if (!same(c, d)) this.tri(a, c, d, n && [n[0], n[2], n[3]]); return this; }
   box(x0, y0, z0, x1, y1, z1, under = true) {
+    if (this.soft) { for (const q of fin.box(x0, y0, z0, x1, y1, z1, .045)) this.quad(...q); return this; }
     this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]); this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]); this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
     this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]); if (under) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); return this;
   }
@@ -165,7 +169,7 @@ function dragon(m, r, y0, y1, turns, phase, low) {
 
 // ---------- 大殿 ----------
 export function hall() { // 原点在殿的中心、海底的高度
-  const m = new Mould(), { hw, hd, rise: R, steps } = HALL, front = HALL.z + hd;
+  const m = new Mould(true), { hw, hd, rise: R, steps } = HALL, front = HALL.z + hd;
   // 台基：绀琉璃的身、金的边、一圈莲瓣
   m.ink('navy', 1.2).box(-hw - .55, 0, -hd - .55, hw + .55, .3, hd + .55, false); m.ink('gold').box(-hw - .42, .3, -hd - .42, hw + .42, .38, hd + .42, false); m.ink('lapis').box(-hw - .22, .38, -hd - .22, hw + .22, R - .2, hd + .22, false); m.ink('gold').box(-hw - .45, R - .2, -hd - .45, hw + .45, R - .04, hd + .45, false);
   for (const [n, side, len] of [[34, 0, hw], [24, 1, hd]]) for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const u = (i + .5) / n * 2 * len - len, w = len / n * .8, o = (side ? hw : hd) + .25; if (!side && s > 0 && Math.abs(u) < steps + .4) continue; const P = (d, y, e) => (side ? [s * (o + e), y, u + d] : [u + d, y, s * (o + e)]); m.ink(i % 2 ? 'aqua' : 'crystal', .9, .1).quad(P(-w, .42, 0), P(0, .38, .06), P(w, .42, 0), P(0, R - .22, .14)); }
@@ -206,7 +210,7 @@ export function net(low) { // 金交露：金线结的网，挂满珠；一段�
 }
 // 师子座：众宝合成，四角有师子；上面叠天缯（silkLayers），后面一轮嵌宝珠的背光
 export function throne() {
-  const m = new Mould(), { hw, hd } = THRONE, tier = (w, d, y0, y1, k, t) => m.ink(k, t).box(-w, y0, -d, w, y1, d, false);
+  const m = new Mould(true), { hw, hd } = THRONE, tier = (w, d, y0, y1, k, t) => m.ink(k, t).box(-w, y0, -d, w, y1, d, false);
   tier(hw, hd, 0, .22, 'navy', 1.4); tier(hw - .06, hd - .06, .22, .32, 'gold'); tier(hw - .35, hd - .35, .32, .62, 'lapis'); tier(hw - .2, hd - .2, .62, .74, 'gold'); tier(hw - .75, hd - .7, .74, 1.6, 'navy', 1.5); tier(hw - .5, hd - .45, 1.6, 1.72, 'gold'); tier(hw - .35, hd - .3, 1.72, 1.86, 'coral'); tier(hw - .3, hd - .25, 1.86, 1.96, 'gold');
   for (const s of [-1, 1]) {
     for (const [n, L, side] of [[9, hw - .5, 0], [8, hd - .45, 1]]) for (let i = 0; i < n; i++) { const u = ((i + .5) / n * 2 - 1) * L, o = (side ? hw : hd) - .4, P = (d, y, e) => (side ? [s * (o + e), y, u + d] : [u + d, y, s * (o + e)]); m.ink(['crystal', 'coral', 'gold', 'aqua'][i % 4], 1, .2).quad(P(-.2, .78, -.3), P(0, .74, -.24), P(.2, .78, -.3), P(0, 1.14, -.12)); m.ink(['aqua', 'gold', 'crystal'][i % 3], 1, .2).quad(P(-.2, 1.56, -.3), P(0, 1.6, -.24), P(.2, 1.56, -.3), P(0, 1.22, -.14)); }
@@ -274,7 +278,10 @@ export function clam() { // 开口的大贝，里面托着宝珠
   const m = new Mould(), n = 22, P = (up, i, t) => { const a = PI * (.04 + .92 * i / n), r = t * (1 + (i % 2 ? .05 : -.05) * t), x = Math.cos(a) * r, z = Math.sin(a) * r, h = .42 * Math.sin(t * PI * .5) * (1 - .35 * t) * (i % 2 ? 1 : .86); return up ? [x, .16 + z * .86 + h * .1, -.35 + h * -.75 + z * .34] : [x, .06 + t * t * .3 + (i % 2 ? .03 : 0), -.35 + z]; };
   for (const up of [0, 1]) for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) m.ink(up ? 'shell' : 'jade', .72 + .075 * j - (i % 2) * .1).quad(P(up, i, j / 4), P(up, i + 1, j / 4), P(up, i + 1, (j + 1) / 4), P(up, i, (j + 1) / 4)); m.ink('pearl', 1, 1.5).ball(0, .42, .1, .27, 12); return m.done();
 }
-export function kelp() { const m = new Mould(), n = 7; for (let b = 0; b < 3; b++) { const a = b * 2.1, H = [5.6, 4.3, 3.3][b], at = (i, s) => { const t = i / n, w = (.11 * Math.sin(PI * Math.min(1, t * .9 + .1)) + .015) * s, y = t * H, o = .1 + t * .3 + .22 * Math.sin(t * 5 + b); return [Math.cos(a) * o + Math.sin(a + y * .8) * w, y, Math.sin(a) * o + Math.cos(a + y * .8) * w]; }; for (let i = 0; i < n; i++) m.ink(0xffffff, .5 + .7 * i / n).feel(0, .1, .16).quad(at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)); } return m.done(); }
+export function kelp() { const m = new Mould(), n = 7; for (let b = 0; b < 3; b++) { const a = b * 2.1, H = [5.6, 4.3, 3.3][b], at = (i, s) => { const t = i / n, w = (.155 * Math.sin(PI * Math.min(1, t * .9 + .1)) + .015) * s, y = t * H, o = .1 + t * .3 + .22 * Math.sin(t * 5 + b); return [Math.cos(a) * o + Math.sin(a + y * .8) * w, y, Math.sin(a) * o + Math.cos(a + y * .8) * w]; }; for (let i = 0; i < n; i++) m.ink(0xffffff, .62 + .75 * i / n).feel(0, .1, .16).quad(at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)); } return m.done(); }
+export function seagrass() { // 一丛矮的海草：一根一根向外弯，叶尖浅
+  const m = new Mould(); for (let b = 0; b < 6; b++) { const a = b * 2.4, r = .05 + .035 * b, H = .62 + .38 * ((b * 5) % 6) / 5, x = Math.cos(a), z = Math.sin(a), at = (t, s) => { const o = r + t * t * .30, w = .030 * (1 - t * .75) * s; return [x * o - z * w, t * H, z * o + x * w]; }; for (let i = 0; i < 2; i++) { m.ink(0xffffff, .55 + .45 * i).feel(0, .1, .1).quad(at(i * .4, -1), at(i * .4, 1), at(i * .4 + .4, 1), at(i * .4 + .4, -1)); } m.ink(0xffffff, 1.35).tri(at(.8, -1), at(.8, 1), at(1, 0)); } return m.done();
+}
 export function rock() { const p = new T.IcosahedronGeometry(1, 1).attributes.position, m = new Mould(), q = []; m.ink(0xffffff).feel(0, .06, 0); for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); q.push(v.multiplyScalar(.68 + .6 * fbm(v.x * 1.5 + 9 + v.y, v.z * 1.5 + 4 - v.y)).toArray()); } for (let i = 0; i < q.length; i += 3) m.tri(q[i], q[i + 1], q[i + 2]); return m.done(); }
 export function bed(key) { const r = CORAL.r, m = new Mould(); m.lathe(0, 0, [[r, 0], [r, .5, 'jade'], [r - .05, .62, 'gold'], [r - .4, .62, 'gold'], [r - .45, .4, key], [.01, .75, 0x9a8c6c]], 32); return m.done(); }
 export function tree() { // 思夷华树「意乐」：树形、花色是设计
