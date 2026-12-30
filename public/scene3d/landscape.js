@@ -1,5 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { elevation } from '../shared/land.js';
+import { PINES, northTrail, trailGeometry } from './foguang-trail.js';
+import { trailMesh as samyeTrail } from './samye-trail.js';
 
 // Read the Blender export. Vertices are packed without alignment padding.
 export function unpack(buffer) {
@@ -195,15 +197,21 @@ export function populate(scene, parts, light) {
       mesh.userData.kind=actions[name];
       objects.push(mesh);
     }
-    extras[name]?.();
+    extras[name]?.(part);
   }
   // 跟着构件一起出现的：池水、匾额
   const extras={
     pool:pondWater,
+    // 塔院西边通往佛光寺的石板路，和路尽头的松（用塔院原有那棵的形体）
+    chortenE:()=>put(samyeTrail(flat),'samye-trail'), // 藏寺前院东边通往桑耶寺的石板路
+    peak:()=>put(new T.Mesh(trailGeometry(),flat),'foguang-trail'),
+    stupa:()=>put(new T.Mesh(northTrail(),flat),'jingshan-trail'), // 佛塔后面往径山寺的山路
+    tree10:({geometry})=>{ for(const [x,z,ry,s] of PINES){ const mesh=new T.Mesh(geometry,flat); mesh.position.set(x,elevation(x,z)-.25,z); mesh.rotation.y=ry; mesh.scale.setScalar(s); put(mesh,'foguang-pine'); mesh.updateMatrixWorld(); buildings.push({mesh,bounds:geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)}); } },
     hall:()=>plaqueAt('靜 山 寺',0,5.25,-11.89,1),
     pineHall:()=>plaqueAt('松 風 院',-44,13.25,-7.89,1),
     peakHall:()=>plaqueAt('雲 頂 院',-80,18.78,-18.29,.72),
   };
+  function put(mesh,name){ mesh.name=name; mesh.castShadow=mesh.receiveShadow=true; scene.add(mesh); distant.push(mesh); }
   // The pool shares the lake shader, with its own water level.
   function pondWater() {
   const pond=new T.Mesh(new T.CircleGeometry(1,32),light.lake);

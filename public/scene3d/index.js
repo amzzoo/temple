@@ -10,11 +10,12 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, ACTIONS } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { cushionAt, matAt } from '../shared/cushions.js';
-import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList, armLength, circuitYaw } from './geom.js';
+import { CAM, clamp, orbit, facing, cameraFacing, groundHit, isTap, blockList, armLength, arrivalYaw, circuitYaw } from './geom.js';
 import { createPeople, HEAD_Y, applyPose } from './people.js';
 import {monkSceneLight} from './monk-vat.js';
 import { createCrowd } from './crowd.js';
 import { MODELS, createBricks, stupaBoxes } from './temple.js';
+import { createExitGlow } from './exit-glow.js';
 import { createEffects } from './effects.js';
 import { sunDir, mix } from './sky.js';
 import { DISTANT_MIST, MIST_OFF, MIST_AMOUNT, environmentAt, mistAt } from './environment.js';
@@ -55,6 +56,15 @@ const COL = {
   meRing: 0xf3e3b5, marker: 0xf3e3b5, arc: 0xf6e7b8, target: 0xf2c14e,
 };
 
+const newRenderer = (cv, lowPower) => new THREE.WebGLRenderer({ canvas: cv, antialias: !lowPower, powerPreference: 'low-power' });
+
+// 还没有地方的空画面：只有 renderer。网址 ?go= 直接去别处时先用它，不建那烂陀寺（#745），app.js 接着在同一个 renderer 上建那一处
+export function createStage(cv, lowPower) {
+  const renderer = newRenderer(cv, lowPower);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  return { ...createInert(), renderer, dispose() {} };
+}
+
 export function createScene3D(cv, opts) {
   const initAt = performance.now();
   // 拆掉（dispose，#414 换地图）：所有事件都挂在 life 上，abort 一次全部拿掉；disposed 以后画面回圈不再排下一帧
@@ -73,7 +83,7 @@ export function createScene3D(cv, opts) {
 
   // opts.renderer：沿用上一个画面的（#414 换地图）。renderer 自己的占位、查表贴图要 WebGL context 消失才会放，所以不要每次新建
   const ownRenderer = !opts.renderer;
-  const renderer = opts.renderer || new THREE.WebGLRenderer({ canvas: cv, antialias: !lowPower, powerPreference: 'low-power' });
+  const renderer = opts.renderer || newRenderer(cv, lowPower);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));
@@ -168,6 +178,7 @@ export function createScene3D(cv, opts) {
   // ---------- 人 ----------
   const gy = effects.heightAt; // 地势起伏（#73）：脚下地面的高度（关掉是 0）
   // 这几个都要用 gy（地面高度）：一定要建在 gy 之后（#360 的绕塔石板建立时就量高度，放在前面会在 gy 定义前读到它、整个 3D 画面建不起来）
+  const exits = renderTest ? null : createExitGlow(scene, { ...opts, heightAt: gy }); let exitsFit = effects.supportVersion; // 可以去下一处的地方的光（#734）
   const garden = createGarden(scene, WORLD, (x, z) => gy(x, z));
   const carry = createCarry(scene, S, (x, z) => gy(x, z));
   const bricks = createBricks(scene, S, WORLD, (x, z) => gy(x, z)); // 搬砖（#367）：工地上叠的砖、抱着的砖
@@ -203,7 +214,7 @@ export function createScene3D(cv, opts) {
   let markerT = 0;
 
   // ---------- 视角 ----------
-  const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
+  const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist }; let arrived = false;
   const motion = createMotion(scene, WORLD, gy); // 扫地、上香的新动作（#143）
   const focus = new THREE.Vector3(WORLD.spawn.x, CAM.height, WORLD.spawn.z);
   let testAnchor=null;
@@ -385,6 +396,7 @@ export function createScene3D(cv, opts) {
     if(meBody.geometry!==g)meBody.geometry=g;
     if (p) {
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z;
+      if(!arrived){arrived=true;const y=arrivalYaw(c,WORLD);if(y){cam.yaw=y;faceYaw=cameraFacing(y);}} // 从没有牌子的入口走进来（竹林精舍西边）：背对它，看向里面
       if(Math.hypot(ex,ez)>0.02){
         lastMove=tms;faceYaw=facing(ex,ez); // 走路不算操作：渐进载入照常做，不然一进寺就走，大殿、树木反而更晚出来（amzzoo/temple#638）
         if(testAnchor){testAnchor=null;renderTest.manualView();}
@@ -444,6 +456,7 @@ export function createScene3D(cv, opts) {
     placeCamera();
     clouds.update(effects.clouds,palette,camera.position,lastWeather);
     camera.updateMatrixWorld();
+    if (exits) { if (exitsFit !== effects.supportVersion) { exitsFit = effects.supportVersion; exits.fit(); } exits.update(tms, camera, H); }
     wallView.screenH=H*renderer.getPixelRatio();
     lampGlow.update(palette?.glow??0,lampHalo,wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms);
     offerings.update(live ? S.offerings : null,palette?.glow??0,tms,Date.now()+(S.offset||0),lampHalo,wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)));
@@ -592,7 +605,7 @@ export function createScene3D(cv, opts) {
         if (o.isLight) o.dispose?.(); // 灯的阴影贴图（shadow.map）不在任何材质上，要灯自己放
       });
       for (const t of [scene.background, scene.environment]) if (t && t.isTexture) t.dispose();
-      for (const m of [effects, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
+      for (const m of [effects, exits, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
       scene.clear();
       renderer.renderLists.dispose(); if (ownRenderer) renderer.dispose(); // 借来的 renderer 留给下一个画面
       else resetShadowDepth(renderer); // 它的影子深度材质还指着刚放掉的贴图：标成要重选程式，下一个画面不会把旧贴图传回 GPU（#74）

@@ -116,7 +116,7 @@
 npm install          # 第一次（只有一个依赖：ws）
 npm test             # 全部测试，必须通过才能提交
 npm run -s test:q    # 同一套测试，安静版（AI 会话用这个省额度，#446）
-npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示，?hour=6 预览时辰、?weather=rain 预览雨天，?lang=th 指定语言，?go=sumeru / ?go=trayastrimsa 自己走到天上看画面，?debug 暴露 window.__js
+npm start            # 本地运行 http://localhost:3000 ；加 ?demo 看演示，?hour=6 预览时辰、?weather=rain 预览雨天，?lang=th 指定语言，?go=<地图>（例如 ?go=tushita）直接到那一处，?debug 暴露 window.__js
 LOADTEST=1 LOADTEST_SEATS=250 PORT=3100 npm start   # 压测模式的服务器：座位数放宽、存档写进临时文件夹；设了 ALLOWED_ORIGINS 就拒绝启动
 node scripts/loadtest.js --url ws://127.0.0.1:3100/ws --n 200 --minutes 3
 # 两台（窗口 2 执行）：网站机 LOADTEST=1 HOST=<网站机内网 IP> PORT=3910 node server/main.js；压测机 node scripts/loadtest.js --url ws://<网站机内网 IP>:3910/ws --n 1000

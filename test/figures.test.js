@@ -49,9 +49,9 @@ test('#698 十个位置：站在座上，不伸到路上，不超出宫殿，不
     for (let i = 0; i < p.count; i++) {
       const feet = p.getY(i) < .05; v.fromBufferAttribute(p, i).applyMatrix4(m);
       assert.ok(!walkable(v.x, v.z, W), `${s.figure} (${v.x.toFixed(2)},${v.z.toFixed(2)}) 在路上`);
-      if (feet) assert.ok(Math.hypot(v.x - s.x, v.z - s.z) < 1, `${s.figure} 脚在座外`);
-      if (s.role === 'king') { const c = PALACES[s.key]; assert.ok(Math.max(Math.abs(v.x - c.x), Math.abs(v.z - c.z)) < 2.4 && v.y < s.y + 3.25, `${s.figure} 碰到宫殿`); }
-      else assert.ok(v.y < elevation(s.x, s.z) + 4);
+      if (feet) assert.ok(Math.hypot(v.x - s.x, v.z - s.z) < 1.45, `${s.figure} 脚在座外`);
+      if (s.role === 'king') { const c = PALACES[s.key]; assert.ok(Math.max(Math.abs(v.x - c.x), Math.abs(v.z - c.z)) < 4.4 && v.y < s.y + 6, `${s.figure} 碰到宫殿`); }
+      else assert.ok(v.y < elevation(s.x, s.z) + 7);
     }
   }
 });

@@ -5,7 +5,7 @@
 // 回传一组 { geometry, c }：c 是那一块的中心，temple.js 照 20 米一格分开合并，镜头看不到的格子整块不画。
 import * as THREE from '../vendor/three.module.min.js';
 import { part, merge } from './build.js';
-import { GATE_Z, PAVILIONS, POST, GROUND } from '../shared/bamboo.js';
+import { GATE_Z, PAVILIONS, POST, GROUND, CROSS_ROAD } from '../shared/bamboo.js';
 
 export const GROVE_SEED = 302;           // 原型的 seeded(302)
 export const CULMS = 5;                  // 每一丛几根竹竿
@@ -43,7 +43,8 @@ export function grovePlan(density = 1) {
   if (!(density > 0)) return [];
   const rand = seeded(GROVE_SEED), all = [];
   for (const side of [-1, 1]) for (let z = -49; z <= 49; z += 3.8) for (let x = 24; x <= 49; x += 4.0) {
-    all.push({ x: side * (x + (rand() - 0.5) * 2), z: z + (rand() - 0.5) * 2, s: 0.72 + rand() * 0.49 });
+    const p = { x: side * (x + (rand() - 0.5) * 2), z: z + (rand() - 0.5) * 2, s: 0.72 + rand() * 0.49 };
+    if (Math.abs(p.z - CROSS_ROAD.z) > CROSS_ROAD.half + 1.1) all.push(p); // 两边各留一条路（西去祇树给孤独园 #715，东去灵鹫山 #730）
   }
   for (let x = -45; x <= 45; x += 4.1) for (const z of [-55, 53]) if (Math.abs(x) > 6) all.push({ x, z, s: 0.8 + rand() * 0.4 });
   if (density >= 1) return all;
@@ -103,6 +104,10 @@ export function grove(world, { density = 1 } = {}) {
   out.push({ geometry: flat(5.5, 72, C.path, 0.025), c: { x: 0, z: 10 } });
   out.push({ geometry: flat(44, 35, C.field[0], MEDITATION_FIELD_Y), c: { x: 0, z: -28 } });
   out.push({ geometry: flat(22, 5, C.path, 0.03), c: { x: 0, z: -7 } });
+  for (const side of [-1, 1]) for (let x = 11; x < GROUND.hw; x += 5) { // 往东、往西穿过竹林的路：平地一段一段接过去，远处跟着抬起的林地
+    const w = Math.min(5, GROUND.hw - x), cx = side * (x + w / 2), y = edgeHeight(cx, CROSS_ROAD.z), tilt = side * Math.atan2(edgeHeight(x + w, CROSS_ROAD.z) - edgeHeight(x, CROSS_ROAD.z), w);
+    out.push({ geometry: part(new THREE.BoxGeometry(w + 0.02, 0.02, CROSS_ROAD.half * 2), C.path, { y: y + 0.012, rz: tilt }), c: { x: cx, z: CROSS_ROAD.z } });
+  }
   // 池边的踏石：x=±4.5，z 3–24 每 3.6 米一块
   for (const side of [-1, 1]) {
     const ps = [];

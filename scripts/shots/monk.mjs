@@ -4,7 +4,7 @@
 import { pathToFileURL } from 'node:url';
 const FILE = { mountain: 'land' }; // 别的地图，档名就是地图的名字
 export default async function ({ app, ev, until, shot, sleep, repo, args: [map, at, only] }) {
-  if (map === 'mountain') { // ?go= 只到天上；山水寺院直接站到入口旁边送 go
+  if (map === 'mountain') { // 山水寺院直接站到入口旁边送 go
     const q = app.room.people.get(await ev('__js.S.me')), gate = app.room.maps.nalanda.world.objects.toMountain; q.x = q.dx = gate.x; q.z = q.dz = gate.z + 1; q.last.go = 0; await ev("__js.send({t:'go',map:'mountain'})");
   }
   await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 100); await ev('__js.scene.ready.then(()=>1)'); await sleep(1500);

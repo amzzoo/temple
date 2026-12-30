@@ -1,4 +1,5 @@
 // 静山寺 · 山水游线。联机位置来自服务器，客户端只负责镜头、表现和拾取。
+import { createExitGlow } from './exit-glow.js';
 import { faceDetail } from './lens.js';
 import { scripture } from './sutra.js';
 import { dailyLife } from './daily.js';
@@ -10,7 +11,7 @@ import { LANDSCAPE, footing } from './ground-shadow.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
-import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
+import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 
 export function createMountain(cv, opts) {
   const { S, fps, lowPower, walkTo } = opts;
@@ -27,6 +28,7 @@ export function createMountain(cv, opts) {
   const viewer = scripture(cv,renderer,on);
   const light = daylight(scene, camera, renderer, lowPower);
   const ritual = offerings(scene,S);
+  let exits; // 可以去下一处的地方的光（#734），有了地面才画
   let world, daily, parts; // parts：NPC 的构件
   const people = pilgrims(scene, S, { heightAt: (x, z) => footing(LANDSCAPE, x, z), selected: opts.selected, lowPower, seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
   const faces=faceDetail(lowPower?8:18);
@@ -56,7 +58,7 @@ export function createMountain(cv, opts) {
     });
   }
   function dispose(){
-    life.abort(); viewer.dispose(release); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
+    life.abort(); viewer.dispose(release); exits?.dispose(); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
     renderer.shadowMap.autoUpdate=oldShadow;
     renderer.renderLists.dispose();
   }
@@ -108,13 +110,14 @@ export function createMountain(cv, opts) {
   async function first() {
     await null; // 建画面时快照里的人还没放进 S.people（app.js）：等这一段跑完，第一批才照自己在的地方（重连时不一定在山门）
     const me = S.people.get(S.me);
-    if (me) { focus.set(me.dx, eyeLevel(cam.dist) + elevation(me.dx, me.dz), me.dz); placeCamera(); }
+    if (me) { cam.yaw = arrivalYaw({ x: me.dx, z: me.dz }, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(me.dx, eyeLevel(cam.dist) + elevation(me.dx, me.dz), me.dz); placeCamera(); }
     const names = lacking(...FIRST);
     const all = async (list) => new Map(await Promise.all(list.map(async (n) => { const part = await fetchPart(n); busy.delete(n); return [n, part]; })));
     base = Promise.all([all(GROUND_PARTS), all(FIGURE_PARTS)]).then(([ground, figures]) => {
       if (life.signal.aborted) return;
       parts = figures;
       world = populate(scene, ground, light);
+      exits = createExitGlow(scene, { ...opts, heightAt: (x, z) => footing(LANDSCAPE, x, z) });
       daily = dailyLife(npcFigures(scene, parts, people), world);
       renderer.shadowMap.needsUpdate = true;
     });
@@ -251,6 +254,7 @@ export function createMountain(cv, opts) {
     placeCamera();
     light.tick(focus,opts.hour(),tms);
     if (world) people.update(tms,faceYaw,camera,H);
+    exits?.update(tms,camera,H);
     if (tms-planned>250) { planned=tms; pump(); }
   }
   let last = 0;
@@ -259,7 +263,7 @@ export function createMountain(cv, opts) {
     requestAnimationFrame(frame);
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
-    if (viewer.active) return viewer.frame(tms);
+    if (viewer.active) { exits?.hide(); return viewer.frame(tms); }
     update(tms);lod(tms); renderer.render(scene, camera);
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }

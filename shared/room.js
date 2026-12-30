@@ -85,16 +85,91 @@ function sky(w) {
   }
   return g.sky;
 }
-// 从 a 直线飞到 b 行不行：b 能落脚、在范围里，途中也不飞出范围（中间的障碍不管）。
-// a 自己在范围外（走路走得到、飞不到的地方）：只看 b，不会困在那里
+// 飞多高（#713、#716）：地图写 flyHigh（米），没写是 FLY_HIGH。高度不进协议，服务器和画面都照这里算，所以查得出会不会穿墙
+export const FLY_HIGH = 18;   // 从一般的殿顶上面过去；飞得近的到不了这么高
+const FLY_DOWN = 32, FLY_RISE = 1.5; // 18 米高的图：离落脚处几米开始往下降；往上、往下追得多快（每秒）。飞得更高的图照比例早一点降、起飞不更急
+export const flyHigh = (w = WORLD) => w.flyHigh || FLY_HIGH;
+export const flyDown = (w = WORLD) => FLY_DOWN * flyHigh(w) / FLY_HIGH;
+// 离落脚处还有 left 米时该在多高
+export function flyHeight(left, high = FLY_HIGH) { const u = Math.min(1, Math.max(0, left) * FLY_HIGH / (FLY_DOWN * high)); return high * u * u * (3 - 2 * u); }
+// 从 h 往 flyHeight 追 dt 秒以后在多高：起飞、半路改目的地都不会跳
+export function flyStep(h, left, dt, high = FLY_HIGH) { const goal = flyHeight(left, high); return h + (goal - h) * (1 - Math.exp(-dt * FLY_RISE * (FLY_HIGH / high) * (goal < h ? 2.4 : 1))); }
+// 此刻的位置和离地的高度 h（p.fh：这一段起飞时的高度）。没有高物（flySolid）的图用不到高度，不算
+export function flownAt(p, t, w = WORLD) {
+  const c = posAt(p, t);
+  if (!w.flySolid || !airborne(p, t)) return c;
+  const len = Math.hypot(p.dx - p.x, p.dz - p.z), gone = Math.min(len, FLY_SPEED * Math.max(0, t - p.mt) / 1000), n = Math.ceil(gone / .5), high = flyHigh(w); let h = p.fh || 0;
+  if (w.flyOver) { // 一段路只算一次
+    let q = routes.get(p); if (!q || q.w !== w || q.mt !== p.mt || q.dx !== p.dx || q.dz !== p.dz || q.fh !== h) routes.set(p, q = { w, mt: p.mt, dx: p.dx, dz: p.dz, fh: h, ...contour({ x: p.x, z: p.z, h }, { x: p.dx, z: p.dz }, w) });
+    if (t < p.mt) { c.h = Math.max(h, q.hs[0] - (p.mt - t) / 1000 * UP); return c; } // 还在直着升
+    const s = len ? gone / len * (q.hs.length - 1) : 0, k = Math.min(q.hs.length - 2, Math.floor(s)); c.h = q.hs[k] + (q.hs[k + 1] - q.hs[k]) * (s - k); return c;
+  }
+  for (let k = 1; k <= n; k++) h = flyStep(h, len - gone * k / n, gone / n / FLY_SPEED, high);
+  c.h = h; return c;
+}
+// 高物（#716）：地图写 flySolid: [{ x, z, r, r0?, low?, high, gap? }]；方的写 hx、hz（半宽，r 是外接圆，#710）。离地 low 到 high 米之间飞不过去；r0 是环的里面；gap: { a, hw, low } 是环上朝 a 的门道，门楼底下可以过。
+// 没写的图照旧：中间的障碍一律从上面过去，不查
+const BODY = .8; // 人离墙至少几米
+function inSolid(o, x, z, h) {
+  const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);
+  if (o.hx && (Math.abs(dx) > o.hx + BODY || Math.abs(dz) > o.hz + BODY)) return false;
+  if (d > o.r + BODY || d < (o.r0 ?? 0) - BODY || h > o.high) return false;
+  const g = o.gap; if (g && dx * Math.cos(g.a) + dz * Math.sin(g.a) > 0 && Math.abs(dz * Math.cos(g.a) - dx * Math.sin(g.a)) < g.hw) return h > g.low - 1.8;
+  return h > (o.low ?? 0) - 1.8;
+}
+// 地图写 flyOver: true（#710）：前面有高物就照它的外形早一点升上去、过了再降下来，不必绕；离得太近、升得比 CLIMB 还陡，就先在原地直着升一段再往前（flyWait）；头顶有东西、落脚处离高物太近才算飞不过去
+const CLIMB = 2.6, OVER = 1.5, UP = 22, routes = new WeakMap(); // 每往前 1 米最多升降几米；离屋顶至少几米；直着升每秒几米
+function nearSolids(a, b, w) { // 这段路碰得到的高物，和它在路上的哪一截（0 到 1）
+  const ex = b.x - a.x, ez = b.z - a.z, l2 = ex * ex + ez * ez || 1, out = [];
+  for (const o of w.flySolid) { const m = ((o.x - a.x) * ex + (o.z - a.z) * ez) / l2, x = a.x + ex * m - o.x, z = a.z + ez * m - o.z, r = o.r + BODY, q = r * r - x * x - z * z; if (q <= 0) continue; const s = Math.sqrt(q / l2); if (m + s >= 0 && m - s <= 1) out.push({ o, from: Math.max(0, m - s), to: Math.min(1, m + s) }); }
+  return out;
+}
+function contour(a, b, w) { // 从 a 到 b 每隔不到 1 米的高度 hs；ok：飞得过去
+  const ex = b.x - a.x, ez = b.z - a.z, len = Math.hypot(ex, ez), n = Math.max(1, Math.ceil(len)), d = len / n, high = flyHigh(w), hs = new Float64Array(n + 1), h0 = hs[0] = a.h || 0, near = nearSolids(a, b, w); let ok = true;
+  for (let k = 1; k <= n; k++) { const left = len - d * k; hs[k] = Math.min(flyStep(hs[k - 1], left, d / FLY_SPEED, high), left < 10 ? .06 * left * left : 1.2 * left - 6); } // 最后十米轻轻落下，刚好到 0
+  for (let turn = 0, again = near.length > 0; again && turn < 4; turn++) {
+    again = false;
+    for (const { o, from, to } of near) for (let k = Math.floor(from * n), k1 = Math.ceil(to * n); k <= k1; k++) if (inSolid(o, a.x + ex * k / n, a.z + ez * k / n, hs[k])) { hs[k] = o.high + OVER; again = true; }
+    if (again) { for (let k = 1; k <= n; k++) hs[k] = Math.max(hs[k], hs[k - 1] - CLIMB * d); for (let k = n; k > 0; k--) hs[k - 1] = Math.max(hs[k - 1], hs[k] - CLIMB * d); }
+  }
+  if (hs[n] > .6) ok = false; // 落地的地方离高物太近
+  const up = hs[0] > h0 + .6 ? hs[0] - h0 : 0; if (!up) hs[0] = h0; else for (const { o, from } of near) if (!from) for (let h = h0; ok && h < hs[0]; h++) if (inSolid(o, a.x, a.z, h)) ok = false;
+  hs[n] = 0; return { hs, ok, wait: up / UP * 1000 };
+}
+// 从 a 飞到 b，先在原地直着升几毫秒：服务器和画面都把这一段的开始时间（mt）往后推这么久
+export const flyWait = (a, b, w = WORLD) => (w.flyOver && w.flySolid ? contour(a, b, w).wait : 0);
+// (x, z) 上面的屋顶离地几米（镜头跟着飞时不钻进去）：有 flySolid 照它；没有的图不知道多高，挡路的一律当成比飞的高度低一点。没有是 0
+export function roofAt(x, z, w = WORLD) {
+  let top = 0;
+  if (w.flySolid) { for (const o of w.flySolid) if (o.high > top && inSolid(o, x, z, o.high)) top = o.high; return top; }
+  const { blocks, box } = geo(w);
+  for (let i = 0; i < blocks.length; i++) { const b = box[i]; if (x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && inPoly(x, z, blocks[i])) return FLY_HIGH - 1; }
+  return top;
+}
+function clearSky(a, b, w) {
+  if (!w.flySolid) return true;
+  if (w.flyOver) return contour(a, b, w).ok;
+  const ex = b.x - a.x, ez = b.z - a.z, len = Math.hypot(ex, ez); if (!len) return true;
+  const near = nearSolids(a, b, w);
+  if (!near.length) return true;
+  const n = Math.ceil(len / .5), high = flyHigh(w); let h = a.h || 0;
+  for (let k = 1; k <= n; k++) {
+    h = flyStep(h, len * (1 - k / n), len / n / FLY_SPEED, high);
+    const x = a.x + ex * k / n, z = a.z + ez * k / n;
+    for (let i = 0; i < near.length; i++) if (inSolid(near[i].o, x, z, h)) return false;
+  }
+  return true;
+}
+// 从 a 直线飞到 b 行不行：b 能落脚、在范围里，途中不飞出范围；写了 flySolid 的图，途中的高物要从上面（或门楼底下）过得去，别的障碍不管。
+// a.h 是此刻的高度（flownAt），没有就是从地上起飞。a 自己在范围外（走路走得到、飞不到的地方）：只看 b，不会困在那里
 export function flyPath(a, b, w = WORLD) {
   const { poly, edges } = sky(w);
   if (!walkable(b.x, b.z, w) || !inPoly(b.x, b.z, poly)) return false;
-  if (!w.flyBounds || !inPoly(a.x, a.z, poly)) return true; // 外框是凸的：两头在里面，中间就在里面
+  if (!w.flyBounds || !inPoly(a.x, a.z, poly)) return clearSky(a, b, w); // 外框是凸的：两头在里面，中间就在里面
   if (crosses(edges, a, b)) return false;
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
   for (let k = 1; k < n; k++) if (!inPoly(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n, poly)) return false;
-  return true;
+  return clearSky(a, b, w);
 }
 // 飞去 b 真正会落在哪里：b 在范围外，就拉回范围里离它最近、直线飞得到的落脚处；范围里面的照原样（能不能落由 flyPath 判断）。找不到是 null
 export function flyLand(a, b, w = WORLD) {
@@ -115,6 +190,8 @@ export function flyLand(a, b, w = WORLD) {
     }
     if (hit) return hit;
   }
+  const n = Math.ceil(Math.hypot(c.x - a.x, c.z - a.z)); // 那一角的附近都不能站（范围比平台大很多的图）：顺着直线往回找
+  for (let k = 0; k < n; k++) { const p = { x: r2(c.x + (a.x - c.x) * k / n), z: r2(c.z + (a.z - c.z) * k / n) }; if (flyPath(a, p, w)) return p; }
   return null;
 }
 
@@ -450,7 +527,9 @@ export class Room {
   // 同一个 token 在宽限期内回来，接管原来的座位和静坐状态。
   // tag（#579）：服务器兑换了 hello 带的票才给（1 测试、2 维护）；只有这次新建人物才用，回来的人照原来的。
   // 没有票、但这个 token 记在 tagged 里（宽限期过了又回来，#579 a）：新建人物照表给。p.tg 写进存档，重启后照旧
-  join(token, tag = 0) {
+  // to：直接去哪一张图（hello 的 go，#745），落在那里的到达点；不认得的地图当没有写。
+  // 回来的人也送过去，静坐、礼拜中和刚换过图（GO_MS）的留在原来的地方；送了就带 from（原来那张图，和 go() 一样）
+  join(token, tag = 0, to = null) {
     if (!validToken(token)) return { error: 'hello' };
     const known = this.byToken.get(token);
     if (known) {
@@ -458,15 +537,18 @@ export class Room {
       if (!p.online) this._tally(p, 1); // 已经在线的同一个 token 再 hello：人数不变
       p.online = true; p.away = false; p.leftAt = 0;
       this._remember(token, p.tg);
-      return { person: p, resumed: true, events: [this.stateEv(p)] };
+      const t = this.now(), M = this.mapOf(p);
+      const moved = this.hasMap(to) && this.maps[to] !== M && !p.sitting && !(this.worshipLeft(p, t) > 0) && !(this.goWait(p, t) > 0);
+      if (moved) this.relocate(p, this.maps[to], t);
+      return { person: p, resumed: true, events: [this.stateEv(p)], ...(moved ? { from: M.id } : {}) };
     }
     const seat = this.freeSeat();
     if (seat < 0) return { error: 'full' };
     const t = this.now();
     let id; do { id = randomId(this.rand); } while (this.people.has(id));
-    const at = this.spawnPoint();
+    const M = this.hasMap(to) ? this.maps[to] : this.map0, at = this.spawnPoint(M);
     const p = {
-      id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(), map: this.defaultMap, // 新来的人在默认地图的山门
+      id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(), map: M.id, // 没有写要去哪里的，在默认地图的山门
       x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, fly: false, moves: [],
       sitting: false, away: false, online: true, leftAt: 0,
       last: {},
@@ -552,11 +634,11 @@ export class Room {
   // 礼拜中（三拜 18 秒，#246）：没带 interrupt 的移动照旧拒绝（no:worship，例如走到一半的路线还在送），礼拜继续；
   // 带了 interrupt（访客按方向键、点地面、Esc = 走到原地）就照一般的移动检查，通过了才结束礼拜（发 ev:move，看得到起拜的人都收到）；
   // 被拒绝（blocked、rate）就什么都不改，礼拜照样继续。
-  // fly（#713）：飞过去。这张图要能飞、落脚的地方要能站，中间的障碍从上面过去，不检查，但不能飞出活动范围（flyBounds）；还在空中时可以改目的地，但不能改成走（no:fly）。
+  // fly（#713）：飞过去。这张图要能飞、落脚的地方要能站，中间的障碍从上面过去，不检查，但不能飞出活动范围（flyBounds）、不能穿过太高的墙和塔（flySolid）；还在空中时可以改目的地，但不能改成走（no:fly）。
   move(id, x, z, interrupt = false, visit = undefined, fly = false) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
-    const t = this.now(), cur = posAt(p, t);
+    const t = this.now(), cur = flownAt(p, t, this.mapOf(p).world);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a: 'move', reason, x: r2(cur.x), z: r2(cur.z), ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     if (interrupt !== true && this.worshipLeft(p, t) > 0) return no('worship');
     p.moves = p.moves.filter((m) => t - m < 1000);
@@ -579,7 +661,7 @@ export class Room {
       if (!clearPath(cur, to, w)) return no('blocked');
     }
     p.moves.push(t);
-    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t; p.fly = fly;
+    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t + (fly ? flyWait(cur, to, w) : 0); p.fly = fly; p.fh = cur.h || 0;
     p.act = null; // 一走动，进行中的动作就结束了
     const events = [];
     if (p.sitting) { p.sitting = false; this.unsit(p); events.push(this.stateEv(p)); }
@@ -767,13 +849,24 @@ export class Room {
   // 照"离开旧图"的规则：起身、放掉蒲团（礼拜垫跟着动作结束自然放掉），挑着的水、抱着的砖照断线的规则放回，进行中的动作结束；
   // 然后放到新图的到达点（spawn）。全寺人数、座位、名字都不变。
   // 回传 { reply, from }：from 是原来那张图的 id（服务器照它在旧图的兴趣范围拿掉他、给看得到他的人发 leave）；成功时 reply 是空的，他自己收到新的快照
+  goWait(p, t) { return GO_MS - TOLERANCE_MS - (t - (p.last.go || 0)); } // 离上一次换图还要等多久
+  // 换到 M 那张图：go() 和 join() 的 to 共用。from 是来的那张图的 id（落在它的入口），不给就落在到达点
+  relocate(p, M, t, from = null) {
+    this.unsit(p); p.sitting = false; // 起身，放掉蒲团（unsit 照旧图）
+    p.carry = 0; p.brick = 0;         // 水回到井里、砖回到砖堆（和断线一样）
+    p.act = null; p.moves = []; p.last.go = t;
+    const at = this.spawnPoint(M, from);
+    if (p.online) this._tally(p, -1); // 各图人数跟着换（分类、公开的各图人数也一起）：旧图减、新图加
+    p.map = M.id; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = t; p.fly = false;
+    if (p.online) this._tally(p, 1);
+  }
   go(id, to, admit = () => true) {
     const p = this.people.get(id);
     if (!p || !p.online) return { reply: [] };
     const t = this.now(), a = 'go', M = this.mapOf(p);
     const no = (reason, wait) => ({ reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     if (!this.hasMap(to) || this.maps[to] === M) return no('target'); // 不认得的地图（含 constructor、__proto__ 这类继承来的名字）、已经在那张图
-    const wait = GO_MS - TOLERANCE_MS - (t - (p.last[a] || 0));
+    const wait = this.goWait(p, t);
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
     const objs = M.world.objects, gate = Object.keys(objs).find((k) => objs[k].to === to);
     if (!gate) return no('target'); // 这张图没有往那里的入口
@@ -782,13 +875,7 @@ export class Room {
     if (airborne(p, t)) return no('fly'); // 从入口上面飞过去不算走进去（#713）
     const ok = admit();
     if (ok !== true) return no('busy', ok);
-    this.unsit(p); p.sitting = false; // 起身，放掉蒲团（unsit 照旧图）
-    p.carry = 0; p.brick = 0;         // 水回到井里、砖回到砖堆（和断线一样）
-    p.act = null; p.moves = []; p.last[a] = t;
-    const at = this.spawnPoint(this.maps[to], M.id);
-    if (p.online) this._tally(p, -1); // 各图人数跟着换（分类、公开的各图人数也一起）：旧图减、新图加
-    p.map = to; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = t; p.fly = false;
-    if (p.online) this._tally(p, 1);
+    this.relocate(p, this.maps[to], t, M.id);
     return { reply: [], from: M.id };
   }
 
