@@ -45,7 +45,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) wild.push({ x: 39.7 + (i % 2) * .5, z: s * (12 + i * 8.2), kind: [1, 0, 2, 1, 0][i], s: span(.95, 1.15), y: 0 }); // 墙和堑中间
   wild.push({ x: 50.5, z: 17, kind: 2, s: 1.05, y: 0 }, { x: 66.5, z: -17, kind: 0, s: 1.1, y: 0 }, { x: 67.5, z: 16, kind: 1, s: 1.1, y: 0 }); for (const t of wild) grow(far, rows, t, lowPower ? .18 : .3, true);
   for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { shrub(rows, 41.4 + rnd() * .6, 0, s * (4.4 + i * 1.5 + rnd()), span(.7, 1.25), i % 4 ? 1 : 2); if (i < 13) shrub(rows, 48 + rnd() * 15, 0, s * (16.6 + rnd() * 3), span(.8, 1.5), i % 3 ? 1 : 2); }
-  for (let i = 0; i < 74; i++) { const a = i / 74 * PI * 2, c = Math.cos(a), n = Math.sin(a), k = 1 / Math.max(Math.abs(c) / 60, Math.abs(n) / 62), x = -10 + c * k * span(1, 1.1), z = n * k * span(1, 1.1); if (!open(x, z)) shrub(rows, x, L.land(x, z), z, span(2.2, 3.6), i % 3 ? 1 : 0); } // 园外的矮林，把天边遮住
+  for (let i = 0; i < 200; i++) { const ring = i % 3, a = i / 200 * PI * 2, c = Math.cos(a), n = Math.sin(a), k = [1, 1.13, 1.9][ring] * span(1, 1.08) / Math.max(Math.abs(c) / 61, Math.abs(n) / 63), x = -10 + c * k, z = n * k; if (!open(x, z)) shrub(rows, x, L.land(x, z) - .3, z, ring === 2 ? span(8, 13) : span(2.8, 4.8), i % 5 ? 1 : 0); } // 园外的矮林，把天边遮住
   const map = atlas(), leaf = leafMaterial(map, mat.shade); add('trees', bark.done(), mat.bark); add('trees-far', far.done(), mat.bark, false); for (const m of foliage(rows, leaf)) root.add(m);
 
   // ---- 地 ----

@@ -46,6 +46,7 @@ export class Form extends Mould {
     const P = [], N = [], at = (i, j) => P[j * (nu + 1) + i], id = (i) => (wrap ? (i + nu) % nu : Math.min(nu, Math.max(0, i)));
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(f(i / nu, j / nv));
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const n = cross(sub(at(id(i + 1), j), at(id(i - 1), j)), sub(at(i, Math.min(nv, j + 1)), at(i, Math.max(0, j - 1)))); N.push(flip ? n.map((v) => -v) : n); }
+    const w = nu + 1, nil = (n) => Math.hypot(...n) < 1e-9; for (let i = 0; i < N.length; i++) if (nil(N[i])) N[i] = N[i + w] && !nil(N[i + w]) ? N[i + w] : N[i - w] || [0, 1, 0]; // 收成一点的地方没有方向，借隔壁一圈的
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) for (const t of [[0, 1, 2], [0, 2, 3]]) {
       const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], k = (flip ? [...t].reverse() : t).map((n) => q[n]), g = k.map(([a, b]) => at(a, b)); if (new Set(g.map(String)).size < 3) continue;
       if (uv) this.uvs = k.map(([a, b]) => uv(a / nu, b / nv));
@@ -88,7 +89,7 @@ export class Yard { // 五个桶；at 里面的坐标都是那一处自己的
     f.ink('straw', .8).tube(line(0, .02), Array(13).fill(.17), 8); for (const s of [-1, 1]) this.wood.ink('pale', .75).tube(line(s, .05), Array(13).fill(.035), 5);
     for (let i = 0; i < finials; i++) { const p = top(finials === 1 ? .5 : .08 + .84 * i / (finials - 1), .5); this.pot(p[0], p[1] + .1, p[2], .2); }
     if (gables) for (const s of [-1, 1]) {
-      const x = s * (L / 2 - .62); this.earth.ink(wall, .92).skin(16, 1, (u, k) => { const [z, h] = prof(u * 2 - 1, thick); return [x, k ? h + .1 : y - .06, z * .97]; }, { flip: s > 0 }); this.arch(x, y + H * .1, s, W * .34, H * .56);
+      const x = s * (L / 2 - .62); this.earth.ink(wall, .92).skin(16, 1, (u, k) => { const [z, h] = prof(u * 2 - 1, thick); return [x, k ? h + .1 : y - .06, z * .97]; }, { flip: s > 0 }); this.wood.ink('darkWood', 1.2).slab(Math.min(x, x + s * .12), y - .02, -W * .93, Math.max(x, x + s * .12), y + .13, W * .93, .03, true); this.arch(x, y + H * .1, s, W * .34, H * .56);
     }
     return this;
   }
