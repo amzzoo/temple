@@ -35,10 +35,10 @@ export default {
       cam: [{ at: [1, 1.5, 5.4], look: [0, 6.4, -16], fov: 62 }, { at: [.3, 1.8, 5], look: [0, 7, -16], fov: 62 }] },
     { name: '14-rise', map: 'trayastrimsa', secs: 3.6, ease: 'linear', follow: true, monk: { from: [24, 150], to: [24, -600], fly: true }, // 起飞，越过城墙
       cam: [{ at: [1, 1, 4.6], look: [-1, 3, -10], fov: 58 }, { at: [1.6, 2, 6], look: [-3, -1, -14], fov: 60 }] },
-    { name: '15-over', map: 'trayastrimsa', secs: 3, ease: 'linear', follow: true, monk: { from: [44, 112], to: [44, -600], fly: true, high: 66 }, // 飞过全城
-      cam: [{ at: [1.6, 2.6, 5.4], look: [-4.4, -4, -12], fov: 60 }, { at: [2.6, 4, 8], look: [-6, -4, -14], fov: 62 }] },
-    { name: '16-cities', near: .5, map: 'trayastrimsa', secs: 2.8, ease: 'linear', follow: true, monk: { from: [110, -110], to: [110, -600], fly: true, high: 66 }, // 远处云中的三十二宫城
-      cam: [{ at: [.8, 1.7, 5.8], look: [-.6, .8, -20], fov: 56 }, { at: [1.6, 2.6, 8], look: [-1, 1.2, -20], fov: 56 }] },
+    { name: '15-over', near: .3, map: 'trayastrimsa', secs: 3, ease: 'linear', follow: true, monk: { from: [30, 112], to: [30, -600], fly: true, high: 66 }, // 飞过全城：镜头比人低一点，人衬在天上
+      cam: [{ at: [-.7, -.3, 4.8], look: [-2.2, -2, -10], fov: 62 }, { at: [-.9, .1, 6.4], look: [-1.8, -1.8, -10], fov: 62 }] },
+    { name: '16-cities', near: .3, map: 'trayastrimsa', secs: 2.8, ease: 'linear', follow: true, monk: { from: [-130, -95], to: [-130, -600], fly: true, high: 66 }, // 远处云中的三十二宫城：北面，有金光的一侧
+      cam: [{ at: [-1, -.3, 5.2], look: [1.2, 1, -12], fov: 58 }, { at: [-1.5, -.3, 6.8], look: [1.4, 1, -12], fov: 58 }] },
     { name: '17-pool', map: 'trayastrimsa', secs: 3.2, monk: { from: [169.5, 150] }, // 难陀池
       cam: [{ at: [169.5, 3.6, 189], look: [169.5, -1.2, 170], fov: 54 }, { at: [169.5, 27, 173], look: [169.5, -1, 168.5], fov: 54 }] },
     { name: '18-tree', map: 'trayastrimsa', secs: 2, monk: { from: [-157.8, -152.7], to: [-163, -159] }, // 昼度树
@@ -59,7 +59,7 @@ export default {
     { from: '12-street', text: ['「行列分明', '皆如棋道」'], src: '《立世阿毗昙论》卷二' },
     { from: '13-hall', text: ['善法堂'] },
     { from: '14-rise', to: '15-over', text: ['「来去无碍」'], src: '《起世经》卷七，说的是诸天' }, // 访客能飞是设计，不能写成经文说人能飞
-    { from: '16-cities', text: ['云中三十二城'], src: '数目照《法华经文句纂要》卷一', veil: true }, // 注疏，不是经文
+    { from: '16-cities', text: ['云中三十二城'], src: '数目照《法华经文句纂要》卷一' }, // 注疏，不是经文
     { from: '17-pool', text: ['「又其池中', '生四种花，', '青、黄、赤、白、', '红缥杂色间厕」'], src: '难陀池 ·《长阿含经》卷二十', veil: true },
     { from: '18-tree', text: ['昼度树'] },
     { from: '19-stairs', text: ['「作三道宝阶」'], src: '《摩诃摩耶经》卷上' },
