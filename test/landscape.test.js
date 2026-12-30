@@ -74,7 +74,7 @@ test('Blender 导出完整，所有经景均包含人物，两个色界次序分
   assert.deepEqual(orders[0].slice(-3),[20,21,22]);
   assert.deepEqual(orders[1].slice(-3),[21,20,22]);
   assert.equal(new Set([...orders.flat()]).size,19);
-  const parts=unpack(asset('sutra.bin').buffer);
+  const parts=unpack(asset('../../art/sutra.bin').buffer);
   for (const [j,group] of layouts.entries()) {
     assert.ok(group.some(([name])=>['seated','king','indra','celestial','brahma','naga','maitreya','attendant','lord','prince'].includes(name)),titles[j]);
     for(const [key] of group) assert.ok(parts.has(key),key);
@@ -167,7 +167,7 @@ test('龙宫入海与行供分景、两佛并坐、宝柱左右各十六席',()=
 test('经景近景的中心视线前段不被屋檐、门楼或树木挡住', async()=>{
   const T=await import('../public/vendor/three.module.min.js');
   const groups=JSON.parse(asset('sutra.json'));
-  const kit=unpack(asset('sutra.bin').buffer);
+  const kit=unpack(asset('../../art/sutra.bin').buffer);
   const mat=new T.MeshBasicMaterial({side:T.DoubleSide});
   for(const [index,layout] of groups.entries()){
     const objects=layout.map(([key,x,y,z,k,yaw])=>{
@@ -232,7 +232,7 @@ test('四王造像、六天景物与高低精度面部都已导出',()=>{
   assert.ok(own.some(([n])=>n==='bloom1'));
   assert.ok(other.some(([n])=>n==='seated'));
   assert.ok(other.some(([n])=>n==='attendant'));
-  for(const [file,name] of [['jingshan','head'],['sutra','indra']]){
+  for(const [file,name] of [['jingshan','head'],['../../art/sutra','indra']]){
     const parts=unpack(asset(file+'.bin').buffer);
     const g=parts.get(name).geometry;
     assert.ok(g.attributes.position.count>5000);

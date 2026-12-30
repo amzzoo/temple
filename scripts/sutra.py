@@ -1235,7 +1235,8 @@ for screen in bpy.data.screens:
             v.shading.color_type='MATERIAL'
             v.region_3d.view_perspective='CAMERA'
 header=json.dumps(sections,separators=(',',':')).encode()
-(root/'public/models/sutra.bin').write_bytes(struct.pack('<I',len(header))+header+body)
+(root/'art/sutra.bin').write_bytes(struct.pack('<I',len(header))+header+body)
 (root/'public/models/sutra.json').write_text(json.dumps(layouts,separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'art/Sutra.blend'),compress=True)
+print('next: node scripts/split-sutra.mjs')
 print('Sutra',len(sections),'meshes,',len(layouts),'tableaux')

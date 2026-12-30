@@ -80,6 +80,14 @@ function haloTexture() {
   return new T.CanvasTexture(c);
 }
 
+// 落花的景；远处用简化模型的构件（人脸近了才换细的，见 lens.js）
+const PETALS=[3,23,24,25,28];
+const FAR=new Set(['attendant','celestial','indra','naga','brahma','singer0','singer1','singer2']);
+export function partsOf(layout,i){
+  const need=new Set(PETALS.includes(i)?['petal']:[]);
+  for(const [name] of layout){need.add(name);if(FAR.has(name))need.add(name+'Far');}
+  return [...need];
+}
 export function scripture(cv,renderer,on) {
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(49,1,.055,490);
   const ambient=new T.HemisphereLight(0xfff9ec,0xadc8de,1.96);
@@ -170,27 +178,35 @@ export function scripture(cv,renderer,on) {
       }`,
   }));
   scene.add(sky);
-  let active=false,index=0,kit,layouts,request,move=[],drag,generation=0;
+  let active=false,index=0,layouts,request,move=[],drag,generation=0;
   // Fit the model in the remaining space between the controls and the reading pane.
   let atlasView=null;
   const observe=new ResizeObserver(()=>{atlasView=null;});
   for(const el of [cv,document.querySelector('#navigation'),document.querySelector('#scriptNote')])observe.observe(el);
   const center=new T.Vector3();
   const view={yaw:0,pitch:.32,dist:21};
-  function load() {
-    const get=async ext=>{
-      const r=await fetch('/models/sutra.'+ext);
-      if(!r.ok) throw new Error('Sutra HTTP '+r.status);
-      return ext==='bin'?unpack(await r.arrayBuffer()):r.json();
-    };
-    return Promise.all([get('bin'),get('json')]).then(([parts,arr])=>{kit=parts;layouts=arr;});
+  // 一个构件一个档（#676）：只下载这一景用到、还没有的；下载失败的下次再试
+  const kit=new Map(), pending=new Map();
+  async function get(file){
+    const r=await fetch('/models/'+file);
+    if(!r.ok) throw new Error('Sutra HTTP '+r.status);
+    return r;
+  }
+  function part(name){
+    if(!pending.has(name)) pending.set(name,get('sutra-'+name+'.bin').then(r=>r.arrayBuffer()).then(b=>{
+      if(gone) return;
+      for(const [k,v] of unpack(b)) kit.set(k,v);
+    }).catch(e=>{pending.delete(name);throw e;}));
+    return pending.get(name);
+  }
+  let gone=false;
+  async function load(i) {
+    layouts ||= await (request ||= get('sutra.json').then(r=>r.json()).catch(e=>{request=null;throw e;}));
+    await Promise.all(partsOf(layouts[i],i).map(part));
   }
   async function open(i) {
     const run=++generation;
-    if (!kit) {
-      try { await (request ||= load()); }
-      catch(error) { request=null; throw error; }
-    }
+    await load(i);
     if (run!==generation) return;
     index=i;
     color.value.setHex(hues[i]);
@@ -212,7 +228,7 @@ export function scripture(cv,renderer,on) {
     for (const o of display.children)if(o.isInstancedMesh)o.dispose();
     display.clear(); move=[];
     renderer.shadowMap.needsUpdate=true;
-    if([3,23,24,25,28].includes(i)){
+    if(PETALS.includes(i)){
       rain=new T.InstancedMesh(kit.get('petal').geometry,fabric,142);
       rain.frustumCulled=false;
       display.add(rain);
@@ -395,7 +411,7 @@ export function scripture(cv,renderer,on) {
   return {open,zoom,frame,choose,travel,held,on, cities:()=>districts(layouts[1]),
     dispose(release){
       observe.disconnect();this.close();release(scene);
-      kit?.forEach(({geometry})=>geometry.dispose());
+      gone=true;kit.forEach(({geometry})=>geometry.dispose());
       lightMaterials.forEach(m=>m.dispose());
       glow.dispose();fabric.dispose();skin.dispose();
     },press:walk.press,get position(){return walk.position;},
