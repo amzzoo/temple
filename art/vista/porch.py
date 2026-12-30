@@ -13,7 +13,7 @@ put = lambda m, n: K.place(col, m.done(n), 0, 0, 0)
 def lotus(m, x, z, r, y, a, b, n=8):  # 墙上浮雕的莲花
     for k, (q, mm, d) in enumerate(((1, a, .05), (.68, b, .1))):
         for i in range(n):
-            t = (i + k / 2) / n * 2 * math.pi; P = lambda e, f, h: (x + math.cos(t + f) * r * e * q, y - h, z + math.sin(t + f) * r * e * q); m.raw([P(.2, 0, d), P(.62, -.36, d), P(1, 0, d * .3), P(.62, .36, d), P(.6, 0, d + r * .16)], [(0, 1, 4, 4), (1, 2, 4, 4), (2, 3, 4, 4), (3, 0, 4, 4)], mm)
+            t = (i + k / 2) / n * 2 * math.pi; P = lambda e, f, h: (x + math.cos(t + f) * r * e * q, y - h, z + math.sin(t + f) * r * e * q); w = math.pi / n * 1.25; E = [(.16, 0), (.4, -.8), (.66, -.95), (.86, -.55), (1, 0), (.86, .55), (.66, .95), (.4, .8)]; v = [P(e, f * w, d) for e, f in E] + [P(.58, 0, d + r * .14)]; m.raw(v, [(j, (j + 1) % 8, 8, 8) for j in range(8)], mm, True)
     m.lathe(x, y - .1, [(.001, z - r * .16), (r * .17, z), (.001, z + r * .16)], 'lamp', 10)
 
 def side():  # 一间：宽 4、高 8.4。下面龛里供灯，上面楼阁形的窗，罗网垂铃
@@ -22,14 +22,14 @@ def side():  # 一间：宽 4、高 8.4。下面龛里供灯，上面楼阁形�
     for i in range(12): lotus(m, -2 + (i + .5) / 3, .7, .13, -.17, 'gold', 'ivory', 6)
     A = K.arch(0, 1.1, 2.1, 3.6, 24)  # 灯龛
     for k, r, y, mm in ((1.12, .09, -.16, 'gold'), (1.0, .05, -.2, 'silver'), (1.26, .05, -.08, 'gold2')): m.tube([(p[0] * k, y, 1.1 + (p[1] - 1.1) * (1 + (k - 1) * .6)) for p in A], r, mm, 8)
-    K.panel(m, A, -.02, 'ruby'); [m.lathe(1.18 * math.cos(t), -.16, [(.01, 3.45 + 1.36 * math.sin(t) - .07), (.07, 3.45 + 1.36 * math.sin(t)), (.01, 3.45 + 1.36 * math.sin(t) + .07)], 'crystal' if i % 2 else 'lamp', 8) for i, t in enumerate(np.linspace(.1, 3.04, 15))]
+    K.panel(m, A, -.02, 'gold2'); [m.lathe(1.18 * math.cos(t), -.16, [(.01, 3.45 + 1.36 * math.sin(t) - .07), (.07, 3.45 + 1.36 * math.sin(t)), (.01, 3.45 + 1.36 * math.sin(t) + .07)], 'crystal' if i % 2 else 'lamp', 8) for i, t in enumerate(np.linspace(.1, 3.04, 15))]
     for i in range(24): t = i / 24 * 2 * math.pi; m.tube([(.5 * math.cos(t), -.06, 3.2 + .5 * math.sin(t)), (.95 * math.cos(t), -.05, 3.2 + .95 * math.sin(t) * 1.1)], [.03, .008], 'gold', 5)  # 灯后的光芒
-    m.lathe(0, -.3, [(.34, 1.1), (.36, 1.2), (.16, 1.34), (.1, 1.8), (.2, 1.9), (.36, 2.06), (.52, 2.2), (.58, 2.36), (.5, 2.4), (.01, 2.38)], 'gold', 24); lotus_bud = K.lotus_bud(m, 0, -.3, 2.3, .34, 'lamp')
+    m.lathe(0, -.3, [(.34, 1.1), (.36, 1.2), (.16, 1.34), (.1, 1.8), (.2, 1.9), (.36, 2.06), (.52, 2.2), (.58, 2.36), (.5, 2.4), (.01, 2.38)], 'gold', 24); m.lathe(0, -.3, [(.36 * math.sin(math.pi * t ** .8) ** .9 * (1 - .35 * t) + .002, 2.36 + 1.15 * t) for t in np.linspace(0, 1, 24)], 'lamp', 24)
     for x in (-1.62, 1.62): lotus(m, x, 4.62, .26, -.02, 'gold', 'silver'); lotus(m, x, 1.4, .26, -.02, 'gold', 'silver'); m.box(x - .05, -.05, 1.8, x + .05, 0, 4.2, 'gold', .01); [m.box(x - .15, -.06, 2 + i * .42, x + .15, 0, 2.22 + i * .42, ('teal', 'crystal')[i % 2], .03) for i in range(6)]
     for x in (-1.3, 0, 1.3):  # 上层三扇槛窗
         B = K.arch(x, 5.75, .95, 1.9, 14); K.panel(m, B, -.03, 'window'); m.tube([(p[0], -.08, p[1]) for p in B], .06, 'gold', 6)
-        for q in (-.24, 0, .24): m.box(x + q - .018, -.08, 5.75, x + q + .018, -.03, 7.4, 'gold')
-        for q in np.arange(5.95, 7.4, .24): m.box(x - .46, -.07, q - .015, x + .46, -.03, q + .015, 'gold')
+        for q in (-.24, 0, .24): m.box(x + q - .018, -.08, 5.75, x + q + .018, -.03, 7.56 - abs(q), 'gold')
+        for q in np.arange(5.95, 7.1, .24): m.box(x - .46, -.07, q - .015, x + .46, -.03, q + .015, 'gold')
     for c in (-1.33, 0, 1.33):  # 罗网、铃
         for d in (0, .2): m.tube([(c + (t - .5) * 1.33, -.34, 5.42 - d - (.36 + d * .4) * (1 - (2 * t - 1) ** 2)) for t in np.linspace(0, 1, 11)], .02, 'gold', 5)
         m.lathe(c, -.34, [(.01, 4.88), (.04, 4.84), (.09, 4.66), (.11, 4.6), (.01, 4.6)], 'silver', 10)
@@ -65,7 +65,7 @@ def outside(): return [K.place(col, me, 0, y, z) for me, y, z in K.gate('south',
 K.material('gloss', 0x17325e, rough=.16, coat=1, vary=.25)
 dim = lambda: [S.light('AREA', (0, -3, 7), 34, (1, .86, .68), 3, (0, 0, 2)), S.light('POINT', (0, -.75, 2.9), 46, (1, .68, .34), .2), S.light('POINT', (-2, -1.4, .4), 5, (1, .7, .4), .3), S.light('POINT', (2, -1.4, .4), 5, (1, .7, .4), .3)]
 JOBS = dict(side=[side, 2, 0, 8.4, 150, .10, dim], vault=[vault, 2, 0, 5.2, 110, .16, lambda: [S.light('AREA', (0, -4, .2), 60, (1, .74, .46), 3, (0, 0, 2))]], rib=[rib, .3, 0, 4, 180, .22, lambda: [S.light('AREA', (0, -3, 1), 60, (1, .8, .55), 2, (0, 0, 2))]],
-            floor=[floor, 3.4, 0, 4, 110, .3, lambda: [S.light('AREA', (s * 3.6, -1.6, 2), 40, (1, .7, .36), .8, (s * 2, 0, 2)) for s in (-1, 1)]], lamp=[lamp, .8, 0, 3.4, 130, .4, lambda: []], south=[outside, 11, 0, 36, 40, .62, lambda: [S.light('AREA', (-30, -60, 60), 3.4e4, (1, .93, .8), 25, (0, 0, 12))]])
+            floor=[floor, 3.4, 0, 4, 110, .3, lambda: [S.light('AREA', (s * 3.6, -1.6, 2), 40, (1, .7, .36), 5, (s * 2, 0, 2)) for s in (-1, 1)]], lamp=[lamp, .8, 0, 3.4, 130, .4, lambda: []], south=[outside, 11, 0, 41, 40, .62, lambda: [S.light('AREA', (-30, -60, 60), 3.4e4, (1, .93, .8), 25, (0, 0, 12))]])
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); cam.data.type = 'ORTHO'; col.objects.link(cam); scene.camera = cam; cam.rotation_euler = (math.pi / 2, 0, 0); info = {}; f = scene.render.image_settings; f.file_format = 'OPEN_EXR'; f.color_mode = 'RGBA'; f.color_depth = '16'
 import OpenImageIO as oiio
 for name, (make, hw, z0, z1, ppm, sky, lamps) in JOBS.items():

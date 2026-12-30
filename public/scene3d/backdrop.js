@@ -9,11 +9,11 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 // 把构件一件件摆进同一个 mesh。y 向上，构件的正面朝 +z；ry 是绕 y 转
 export class Builder {
-  constructor(kit, size) { this.kit = kit; this.size = size; this.p = []; this.uv = []; this.c = []; this.ix = []; this.at = [0, 0, 0, 1, 1, 0, 1]; this.tint = [1, 1, 1]; }
+  constructor(kit, size) { this.kit = kit; this.size = size; this.p = []; this.uv = []; this.c = []; this.ix = []; this.at = [0, 0, 0, 1, 1, 0, 1]; this.tint = [1, 1, 1]; this.origin = [0, 0, 0]; } // origin：接下来摆的整组一起挪
   get triangles() { return this.ix.length / 3; }
   // 四个角 [x, y, z]，逆时针；uv 四个 [u, v]
   quad(q, t, shade = 1) {
-    const [ox, oy, oz, s, sy, sin, cos] = this.at, n = this.p.length / 3;
+    const [ax, ay, az, s, sy, sin, cos] = this.at, [gx, gy, gz] = this.origin, ox = ax + gx, oy = ay + gy, oz = az + gz, n = this.p.length / 3;
     q.forEach(([x, y, z], i) => { this.p.push(ox + (x * cos + z * sin) * s, oy + y * sy, oz + (z * cos - x * sin) * s); this.uv.push(t[i][0], t[i][1]); for (let k = 0; k < 3; k++) this.c.push(Math.min(1, this.tint[k] * shade * (1 + (1 - shade) * (k - 1) * .22))); this.c.push(1); });
     this.ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
@@ -90,6 +90,13 @@ async function picture(url, signal) {
 }
 
 // atlas、clouds、horizon 是网址（没有就不画那一样）；layout(b, low) 摆楼台；puffs 是云 [x, y, z, 宽, 0–3 哪一种, 冷暖 0–1]
+// 近处用同一种做法：形体是真的，颜色和灯光烘在图里（例如门洞）。走普通的深度，访客会被它挡住
+export async function createBaked({ name, geometry, atlas, breath = { value: 1 }, signal, load = picture }) {
+  const map = await load(atlas, signal), o = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms: { map: { value: map }, breath }, vertexColors: true, alphaToCoverage: true,
+    vertexShader: 'varying vec2 u; varying vec3 k; void main(){ u=uv; k=color.rgb; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 u; varying vec3 k; uniform sampler2D map; uniform float breath; void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 c=t.rgb*k; c+=vec3(1.,.6,.25)*smoothstep(.75,1.,t.r)*smoothstep(.1,.4,t.r-t.b)*(breath-1.)*.8; gl_FragColor=vec4(c,a); ${END}}` })); o.name = name; o.userData.map = map; return o;
+}
+
 export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout, puffs = [], sky = DEFAULT_SKY, aura = [0, .2, -1], air = {}, low = false, signal, load = picture }) {
   const group = new T.Group(); group.name = 'backdrop'; const b = new Builder(kit, size); layout(b, low); const geometry = b.geometry(), tex = await Promise.all([atlas, puffs.length && clouds, horizon].map((u) => (u ? load(u, signal) : null)));
   signal?.throwIfAborted();
@@ -129,8 +136,8 @@ export async function createBackdrop({ kit, size, atlas, clouds, horizon, layout
   }
   last.onAfterRender = (r) => { r.state.buffers.depth.setMask(true); r.clearDepth(); }; // 远景用自己的深度；清掉以后近处的照常画，一定盖在远景前面
   return {
-    group, triangles: b.triangles + puffs.length * 2 + (tex[2] ? 96 : 0),
+    group, breath: shared.breath, triangles: b.triangles + puffs.length * 2 + (tex[2] ? 96 : 0),
     update(tms) { clock.value = tms * .001; shared.breath.value = 1 + .14 * Math.sin(tms * .0011) + .05 * Math.sin(tms * .0027); },
-    dispose() { group.removeFromParent(); group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); for (const t of tex) if (t) { t.dispose(); t.image?.close?.(); } },
+    dispose() { group.removeFromParent(); group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); o.userData.map?.dispose(); }); for (const t of tex) if (t) { t.dispose(); t.image?.close?.(); } },
   };
 }

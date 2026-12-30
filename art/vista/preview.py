@@ -3,10 +3,11 @@
 import bpy, sys, math, numpy as np
 from mathutils import Matrix, Vector
 f, root, out, *views = sys.argv[sys.argv.index('--') + 1:]; bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
-raw = np.fromfile(f, np.float32); n = raw[:5].astype(int); o = np.cumsum([5, *n]); P, UV, C, I, Q = [raw[a:b] for a, b in zip(o[:-1], o[1:])]; web = lambda v: np.stack([v[..., 0], -v[..., 2], v[..., 1]], -1)
+def read(f): raw = np.fromfile(f, np.float32); o = np.cumsum([5, *raw[:5].astype(int)]); return [raw[a:b] for a, b in zip(o[:-1], o[1:])]
+P, UV, C, I, Q = read(f); web = lambda v: np.stack([v[..., 0], -v[..., 2], v[..., 1]], -1)
 def mesh(name, V, F, uv, col, mat):
     m = bpy.data.meshes.new(name); m.from_pydata(V.tolist(), [], F.tolist()); u = m.uv_layers.new(); u.data.foreach_set('uv', np.stack([uv[F.ravel(), 0], 1 - uv[F.ravel(), 1]], -1).ravel()); c = m.color_attributes.new('tint', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', col.ravel()); m.materials.append(mat); s.collection.objects.link(bpy.data.objects.new(name, m))
-def paint(name, img, mist):
+def paint(name, img, mist, reach=2300.):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N, L = nt.nodes.new, nt.links.new
     t, a, mul, cam, geo, sep = N('ShaderNodeTexImage'), N('ShaderNodeVertexColor'), N('ShaderNodeMix'), N('ShaderNodeCameraData'), N('ShaderNodeNewGeometry'), N('ShaderNodeSeparateXYZ'); t.image = bpy.data.images.load(f'{root}/public/textures/{img}'); t.image.alpha_mode = 'CHANNEL_PACKED'; a.layer_name = 'tint'; mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1; L(t.outputs[0], mul.inputs[6]); L(a.outputs[0], mul.inputs[7]); L(geo.outputs['Position'], sep.inputs[0])
     def op(k, x, y=None):
@@ -16,9 +17,10 @@ def paint(name, img, mist):
             if isinstance(v, (int, float)): q.inputs[i].default_value = v
             else: L(v, q.inputs[i])
         return q.outputs[0]
-    d = cam.outputs['View Distance']; far = op('POWER', op('DIVIDE', d, 2300.), 1.4); low = op('MULTIPLY', op('EXPONENT', op('DIVIDE', op('MAXIMUM', op('ADD', sep.outputs[2], 10.), 0.), -30.)), mist); h = op('SUBTRACT', 1., op('EXPONENT', op('MULTIPLY', op('ADD', far, low), -1.)))
-    mix, e, tr, sh, out_ = N('ShaderNodeMix'), N('ShaderNodeEmission'), N('ShaderNodeBsdfTransparent'), N('ShaderNodeMixShader'), N('ShaderNodeOutputMaterial'); mix.data_type = 'RGBA'; L(h, mix.inputs[0]); L(mul.outputs[2], mix.inputs[6]); mix.inputs[7].default_value = (.87, .82, .72, 1); L(mix.outputs[2], e.inputs[0]); L(t.outputs[1], sh.inputs[0]); L(tr.outputs[0], sh.inputs[1]); L(e.outputs[0], sh.inputs[2]); L(sh.outputs[0], out_.inputs[0]); return m
+    d = cam.outputs['View Distance']; far = op('POWER', op('DIVIDE', d, reach), 1.4); low = op('MULTIPLY', op('EXPONENT', op('DIVIDE', op('MAXIMUM', op('ADD', sep.outputs[2], 10.), 0.), -30.)), mist); h = op('SUBTRACT', 1., op('EXPONENT', op('MULTIPLY', op('ADD', far, low), -1.)))
+    mix, e, tr, sh, out_ = N('ShaderNodeMix'), N('ShaderNodeEmission'), N('ShaderNodeBsdfTransparent'), N('ShaderNodeMixShader'), N('ShaderNodeOutputMaterial'); mix.data_type = 'RGBA'; L(h, mix.inputs[0]); L(mul.outputs[2], mix.inputs[6]); mix.inputs[7].default_value = (.87, .82, .72, 1); L(mix.outputs[2], e.inputs[0]); bf = N('ShaderNodeNewGeometry'); L(op('MULTIPLY', t.outputs[1], op('SUBTRACT', 1., bf.outputs['Backfacing']) if name != 'clouds' else 1.), sh.inputs[0]); L(tr.outputs[0], sh.inputs[1]); L(e.outputs[0], sh.inputs[2]); L(sh.outputs[0], out_.inputs[0]); return m
 mesh('city', web(P.reshape(-1, 3)), I.astype(int).reshape(-1, 3), UV.reshape(-1, 2), C.reshape(-1, 4), paint('city', 'traya-vista.webp', 1.1))
+p2, u2, c2, i2, _ = read(f + '.gate'); mesh('gate', web(p2.reshape(-1, 3)), i2.astype(int).reshape(-1, 3), u2.reshape(-1, 2), c2.reshape(-1, 4), paint('gate', 'traya-gate.webp', 0, 1e9))
 V, F, U, T = [], [], [], []
 for i, (x, y, z, w, k, warm) in enumerate(Q.reshape(-1, 6)):
     a = math.atan2(z, x); sx, sz = -math.sin(a), math.cos(a); e = 1 if x * .137 % 1 > .5 else -1; F.append([i * 4 + j for j in range(4)])

@@ -74,7 +74,8 @@ class Mesh:
         return s.grid([[(x + r * math.cos(t) * k, y + r * math.sin(t) * k, z) for t, k in zip(a, w)] for r, z in rows], mat)
     def tube(s, pts, r, mat, n=6):
         P = np.asarray(pts, float); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
-        r = np.broadcast_to(np.asarray(r, float), (len(P),)); up = np.array([0, 0, 1.]); out = []
+        r = np.broadcast_to(np.asarray(r, float), (len(P),)); up = np.array([0, 1., 0]) if np.ptp(P[:, 1]) < 1e-6 else np.array([0, 0, 1.]); out = []  # 立面上的弧用同一个参考方向，管子才不会拧
+       
         for p, t, q in zip(P, d, r):
             u = np.cross(t, up); u = np.array([1., 0, 0]) if np.linalg.norm(u) < 1e-3 else u / np.linalg.norm(u); w = np.cross(u, t)
             out.append([p + q * (u * math.cos(a) + w * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n + 1)])

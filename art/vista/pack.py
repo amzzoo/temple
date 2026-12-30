@@ -8,8 +8,11 @@ from scipy import ndimage as nd
 src, root, name = sys.argv[1:4]; W, H = map(int, sys.argv[4].split('x')) if len(sys.argv) > 4 else (4096, 2048); PAD = 8
 info = json.load(open(f'{src}/bake.json')); cells = info['cells']
 def srgb(c): return np.where(c < .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055)
+def gilt(c):  # 金映着蓝天会发绿：黄绿的地方拉回暖金，提亮一点
+    r, g, b = c[..., 0], c[..., 1], c[..., 2]; m = np.clip((np.minimum(r, g) - b * 1.25) / np.maximum(r, 1e-4) * 3, 0, 1) * np.clip((g / np.maximum(r, 1e-4) - .55) * 5, 0, 1) * (r > g * .92)
+    return np.stack([r * (1 + .12 * m), g + (np.minimum(g, r * .66) - g) * m, b * (1 - .1 * m)], -1)
 def grade(p):
-    a = np.clip(p[..., 3:], 0, 1); c = p[..., :3] / np.maximum(a, 1e-3) * GAIN; lum = c @ np.array([.21, .72, .07]); lum = lum[..., None]
+    a = np.clip(p[..., 3:], 0, 1); c = p[..., :3] / np.maximum(a, 1e-3) * GAIN; c = gilt(c); lum = c @ np.array([.21, .72, .07]); lum = lum[..., None]
     c = np.maximum(lum + (c - lum) * 1.06, 0); k = c.max(-1, keepdims=True); c *= np.where(k > .62, (.62 + .38 * (1 - np.exp(-(k - .62) / .9))) / np.maximum(k, 1e-4), 1)  # 亮处慢慢收，不发白
     s = srgb(np.clip(c, 0, 1)); return np.clip(s + .1 * (s - .5) * (1 - np.abs(2 * s - 1)), 0, 1), a[..., 0]  # 一点反差
 GAIN = .92
