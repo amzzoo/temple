@@ -1,0 +1,59 @@
+// 静山寺 · 到了一处新地方，画面上方浮出地名和它在哪里，几秒后淡去（#717）。
+// 是界面上的字，不放进场景（维护者：不要指示牌）。只在服务器确认换了地图以后显示；重连、同一处不再显示。
+// 档放在 scene3d/ 是因为那里照档名自动有路由，不用改 server/。
+
+// 小字：这一处在哪里。山水寺院的地名原来只有中、英文，其余语言的在 NAMES
+export const PLACES = {
+  zh: { nalanda: '古印度 · 摩揭陀国', bamboo: '古印度 · 王舍城', mountain: '山中 · 林间 · 湖畔', sumeru: '大海中央 · 世界的中心', trayastrimsa: '须弥山顶 · 第二层天', yama: '忉利天之上 · 第三层天', naga: '须弥山岸边 · 大海之下', jeta: '古印度 · 舍卫城南' },
+  'zh-Hant': { nalanda: '古印度 · 摩揭陀國', bamboo: '古印度 · 王舍城', mountain: '山中 · 林間 · 湖畔', sumeru: '大海中央 · 世界的中心', trayastrimsa: '須彌山頂 · 第二層天', yama: '忉利天之上 · 第三層天', naga: '須彌山岸邊 · 大海之下', jeta: '古印度 · 舍衛城南' },
+  en: { nalanda: 'Ancient India · Magadha', bamboo: 'Ancient India · Rajagriha', mountain: 'Hills · Forest · Lakeside', sumeru: 'Amid the great ocean · Centre of the world', trayastrimsa: 'Summit of Mount Sumeru · The second heaven', yama: 'Above Trayastrimsa · The third heaven', naga: 'Off the shore of Mount Sumeru · Beneath the ocean', jeta: 'Ancient India · South of Shravasti' },
+  th: { nalanda: 'อินเดียโบราณ · แคว้นมคธ', bamboo: 'อินเดียโบราณ · กรุงราชคฤห์', mountain: 'ภูเขา · ป่า · ริมทะเลสาบ', sumeru: 'กลางมหาสมุทร · ศูนย์กลางของโลก', trayastrimsa: 'ยอดเขาพระสุเมรุ · สวรรค์ชั้นที่ 2', yama: 'เหนือดาวดึงส์ · สวรรค์ชั้นที่ 3', naga: 'ริมฝั่งเขาพระสุเมรุ · ใต้มหาสมุทร', jeta: 'อินเดียโบราณ · ทางใต้ของกรุงสาวัตถี' },
+  vi: { nalanda: 'Ấn Độ cổ · Nước Ma Kiệt Đà', bamboo: 'Ấn Độ cổ · Thành Vương Xá', mountain: 'Núi · Rừng · Bờ hồ', sumeru: 'Giữa biển lớn · Trung tâm thế giới', trayastrimsa: 'Đỉnh núi Tu Di · Tầng trời thứ hai', yama: 'Trên cõi Đao Lợi · Tầng trời thứ ba', naga: 'Bên bờ núi Tu Di · Dưới biển lớn', jeta: 'Ấn Độ cổ · Phía nam thành Xá Vệ' },
+  ja: { nalanda: '古代インド · マガダ国', bamboo: '古代インド · 王舎城', mountain: '山 · 林 · 湖のほとり', sumeru: '大海の中央 · 世界の中心', trayastrimsa: '須弥山の頂 · 第二の天', yama: '忉利天の上 · 第三の天', naga: '須弥山の岸辺 · 大海の底', jeta: '古代インド · 舎衛城の南' },
+  ko: { nalanda: '고대 인도 · 마가다국', bamboo: '고대 인도 · 왕사성', mountain: '산 · 숲 · 호숫가', sumeru: '큰 바다 한가운데 · 세계의 중심', trayastrimsa: '수미산 꼭대기 · 둘째 하늘', yama: '도리천 위 · 셋째 하늘', naga: '수미산 기슭 · 큰 바다 아래', jeta: '고대 인도 · 사위성 남쪽' },
+  my: { nalanda: 'ရှေးဟောင်း အိန္ဒိယ · မဂဓတိုင်း', bamboo: 'ရှေးဟောင်း အိန္ဒိယ · ရာဇဂြိုဟ်မြို့', mountain: 'တောင် · တော · ရေကန်စပ်', sumeru: 'မဟာသမုဒ္ဒရာအလယ် · ကမ္ဘာ၏ဗဟို', trayastrimsa: 'မြင်းမိုရ်တောင်ထိပ် · ဒုတိယ နတ်ပြည်', yama: 'တာဝတိံသာအထက် · တတိယ နတ်ပြည်', naga: 'မြင်းမိုရ်တောင်ကမ်းစပ် · မဟာသမုဒ္ဒရာအောက်', jeta: 'ရှေးဟောင်း အိန္ဒိယ · သာဝတ္ထိမြို့တောင်ဘက်' },
+  km: { nalanda: 'ឥណ្ឌាបុរាណ · ដែនមគធៈ', bamboo: 'ឥណ្ឌាបុរាណ · ក្រុងរាជគ្រឹះ', mountain: 'ភ្នំ · ព្រៃ · មាត់បឹង', sumeru: 'កណ្តាលមហាសមុទ្រ · ចំណុចកណ្តាលនៃលោក', trayastrimsa: 'កំពូលភ្នំព្រះសុមេរុ · ឋានសួគ៌ទី ២', yama: 'ខាងលើត្រៃត្រិង្ស · ឋានសួគ៌ទី ៣', naga: 'មាត់ច្រាំងភ្នំព្រះសុមេរុ · ក្រោមមហាសមុទ្រ', jeta: 'ឥណ្ឌាបុរាណ · ខាងត្បូងក្រុងសាវត្ថី' },
+  si: { nalanda: 'පුරාණ ඉන්දියාව · මගධය', bamboo: 'පුරාණ ඉන්දියාව · රජගහ නුවර', mountain: 'කඳු · වනය · වැව් තෙර', sumeru: 'මහා සාගරය මැද · ලෝකයේ මධ්‍යය', trayastrimsa: 'මහමේරු මුදුන · දෙවන දෙව්ලොව', yama: 'තව්තිසාවට ඉහළින් · තෙවන දෙව්ලොව', naga: 'මහමේරු වෙරළ · මහා සාගරය යට', jeta: 'පුරාණ ඉන්දියාව · සැවැත් නුවරට දකුණින්' },
+  hi: { nalanda: 'प्राचीन भारत · मगध', bamboo: 'प्राचीन भारत · राजगृह', mountain: 'पहाड़ · वन · झील का किनारा', sumeru: 'महासागर के बीच · संसार का केंद्र', trayastrimsa: 'सुमेरु पर्वत का शिखर · दूसरा स्वर्ग', yama: 'त्रायस्त्रिंश के ऊपर · तीसरा स्वर्ग', naga: 'सुमेरु पर्वत का तट · महासागर के नीचे', jeta: 'प्राचीन भारत · श्रावस्ती के दक्षिण में' },
+};
+export const NAMES = { th: 'วัดแห่งขุนเขา', vi: 'Chùa giữa núi non', ja: '山水の寺', ko: '산수 사원', my: 'တောင်တန်းကျောင်း', km: 'វត្តលើភ្នំ', si: 'කඳුකර විහාරය', hi: 'पर्वतीय विहार' };
+
+const CSS = `#placeTitle{position:fixed;left:0;right:0;margin:0 auto;width:min(620px,100vw - 32px);top:max(26vh,calc(112px + var(--safe-t)));text-align:center;pointer-events:none;z-index:2;opacity:0;transition:opacity 1.1s;padding:26px 0;color:#fff6e0;text-shadow:0 0 2px rgba(12,16,20,.9),0 0 6px rgba(12,16,20,.8),0 1px 16px rgba(12,16,20,.8);background:radial-gradient(closest-side,rgba(12,16,20,.5),rgba(12,16,20,.3) 55%,transparent)} /* 天上的画面很亮：字后面垫一层淡淡的暗，没有边框 */
+#placeTitle.on{opacity:1}
+#placeTitle b{display:block;font-weight:500;font-size:clamp(28px,5vw,42px);letter-spacing:.2em;margin-right:-.2em;line-height:1.5}
+#placeTitle span{display:block;font-size:16px;letter-spacing:.08em;line-height:1.7}
+html.ls #placeTitle b{letter-spacing:.03em;margin-right:0}html.ls #placeTitle span{letter-spacing:.01em}
+.vision #placeTitle{display:none}
+@media (prefers-reduced-motion:reduce){#placeTitle{transition:none}}`;
+
+export const FIRST_MS = 3200, SHOW_MS = 5000; // 第一次入寺：等入寺画面淡完（2.6 秒）才出来
+
+// lang()：现在的语言；name(map)：地名；busy()：正在静坐之类，不显示
+export function createPlaceTitle({ lang, name, busy = () => false, doc = document, later = setTimeout, cancel = clearTimeout }) {
+  let at = null, box = null, timer = 0;
+  function show(map) {
+    const where = (PLACES[lang()] || PLACES.en)[map];
+    if (!where || busy()) return;
+    if (!box) {
+      const style = doc.createElement('style'); style.textContent = CSS; doc.head.append(style);
+      box = doc.createElement('div'); box.id = 'placeTitle'; box.setAttribute('aria-hidden', 'true'); // 读屏由 #sr 念地名，不重复
+      box.append(doc.createElement('b'), doc.createElement('span')); doc.body.append(box);
+      box.offsetWidth; // 先画一次透明的，才会淡入
+    }
+    box.children[0].textContent = (map === 'mountain' && NAMES[lang()]) || name(map);
+    box.children[1].textContent = where;
+    box.classList.add('on');
+    timer = later(() => box.classList.remove('on'), SHOW_MS);
+  }
+  return {
+    // 服务器的快照说人在 map。ready：这一处的画面载好（没有就当已经好了；载入失败也照样说到了哪里）
+    async arrive(map, ready) {
+      if (map === at) return;
+      const first = at === null;
+      at = map; cancel(timer); box?.classList.remove('on');
+      try { await ready; } catch { /* 画面载不到，人还是到了 */ }
+      if (at !== map) return; // 等的时候又去了别处
+      if (first) timer = later(() => show(map), FIRST_MS); else show(map);
+    },
+  };
+}

@@ -6,12 +6,13 @@ import { buildSumeru, SUMERU_ID } from './sumeru.js';
 import { buildTrayastrimsa, TRAYA_ID } from './trayastrimsa.js';
 import { buildYama, YAMA_ID } from './yama.js';
 import { buildNaga, NAGA_ID } from './naga.js';
+import { buildJeta, JETA_ID } from './jeta.js';
 import { buildWorld } from './world.js';
 import { buildBamboo, BAMBOO_ID } from './bamboo.js';
 
 // 发送队列（server/outbox.js）：别人的事件最多晚这么久才发出（每个连接每这么久最多写一次）；后台设定 flush.ms（#72）
 export const FLUSH_MS = 200; // 维护者 2026-12-01（#280、#331）：100 → 200，第三十四次 regions CPU 约 −17%、合掌 p99 0.26 → 0.31 秒
-export const PROTOCOL = 48; // 龙宫，从须弥山海边的东岸走下去（#705）
+export const PROTOCOL = 50; // 祇树给孤独园，竹林精舍西边走过去（#715）
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -32,6 +33,9 @@ export function worshipBow(ms) {
 // 可走范围 = walk 多边形之内，且不在任何 blocks 多边形里。服务器用它检查每一次移动。
 // 走路过程不同步：服务器和各个画面都按 WALK_SPEED 沿直线补出来。
 export const WALK_SPEED = 2.4;      // 米/秒
+// 飞（#713）：只有写了 fly: true 的地图可以。从此刻的位置直线飞到目的地，障碍从上面过去，落脚的地方要能站；落地才能做动作。
+// 高度不在协议里，画面照离落脚处还有多远算（public/scene3d/flight.js）。访客能飞、多快是设计
+export const FLY_SPEED = 14;        // 米/秒：横过忉利天（约 160 米）12 秒
 export const MOVE_PER_SEC = 4;      // 每人每秒最多几次移动消息（任意 1 秒内）
 export const REACH_SLACK = 0.5;     // 距离检查的容差（米），吸收网络延迟
 export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么久最多一次；另外照山门的入寺令牌桶（joinRate）限流
@@ -40,7 +44,7 @@ export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么�
 // 载入 WORLD 的人看到的永远是最新的（ES 模块的 live binding）；用它算出东西存起来的（room.js 的障碍外框……）要自己看 WORLD 有没有换。
 export let WORLD = buildWorld();
 // 换地图（#414）：浏览器到了竹林精舍就把 WORLD 换成竹林（room.js 的几何、画面的模组都读 WORLD）；服务器每张图有自己的 world，不靠这个
-const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga]]);
+const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta]]);
 export function setWorld(opts = {}) { WORLD = (BUILD.get(opts.map) || (() => buildWorld(opts)))(); return WORLD; }
 
 // ---------- 随机名字（#7：只用随机法名，不能自己取名） ----------
@@ -73,9 +77,10 @@ export const ACTIONS = {
   bow:     { kind: 'gesture',  cooldown: 4_000, target: true, pairCooldown: 60_000, reach: 4, dur: 1_900, ui: { icon: 'bow', key: '6', slash: ['bow'] } }, // reach：离对方几米内才能鞠躬
   lamp:    { kind: 'offering', cooldown: 60_000, ttl: 60 * 60_000, slots: 60, perPerson: 1, near: 'lampstand', dur: 2_500, ui: { icon: 'lamp', key: '8', slash: ['lamp', 'light'] } },
 };
-// 静坐是"状态"（state.sitting），不是动作，但也要有快捷键和斜杠命令
+// 静坐是"状态"（state.sitting）、飞是 move 的一种方式，都不是动作，但也要有快捷键和斜杠命令
 export const UI_ONLY = {
   sit: { ui: { icon: 'sit', key: '9', slash: ['sit', 'meditate'] } },
+  fly: { ui: { icon: 'fly', key: '7', slash: ['fly', 'walk'] } }, // 飞和走的切换（#713）：只在写了 fly 的地图有这个按钮
 };
 
 // 兴趣范围：每人只收到离自己最近 k 人的移动、状态和个人动作（钟声、供奉物、人数照常发给所有人）
