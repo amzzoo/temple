@@ -4,7 +4,7 @@
 // 只在自己这台机器上画，不经过服务器、不进共享状态，别人看不到；没有人形、没有名字、不写是谁给的，不会让人以为有别的访客在做（#716）。
 export const WAIT = 1.1, STAY = 7; // 站定几秒开始来；离开原地几米就收
 // 每一样停在哪里：[种类, 角度（0 是正前方，正北）, 离人多远, 高, 晚几秒来]。正前方、正后方空着，不挡大殿、不挡镜头
-export const PLACES = [['parasol', 0, 0, 5.4, 0], ...[34, -34, 66, -66, 98, -98, 128, -128].map((d, i) => ['lamp', d, [5.6, 4.6, 4.1, 4.4][i >> 1], [.55, .95, 1.25, .8][i >> 1], .5 + i * .3]), ...[78, -78].map((d, i) => ['wreath', d, 5.8, 3.1, 1.7 + i * .4])].map(([kind, d, r, lift, late]) => Object.freeze({ kind, a: d * Math.PI / 180, r, lift, late }));
+export const PLACES = [['parasol', 0, 0, 6.5, 0], ...[34, -34, 66, -66, 98, -98, 128, -128].map((d, i) => ['lamp', d, [5.6, 4.6, 4.1, 4.4][i >> 1], [.55, .95, 1.25, .8][i >> 1], .5 + i * .3]), ...[78, -78].map((d, i) => ['wreath', d, 5.8, 3.1, 1.7 + i * .4])].map(([kind, d, r, lift, late]) => Object.freeze({ kind, a: d * Math.PI / 180, r, lift, late }));
 const FLIGHT = 3.4, ease = (t) => t * t * (3 - 2 * t);
 
 // sources：宝殿亮着的地方 [x, y, z]…。landY(x, z) 地面高低。step(dt, at) 每一格走一步，items 是每一样此刻的位置、大小、走到哪里

@@ -7,7 +7,7 @@ import { Form, arch, chaitya, corbel, spire, turned, lotus, GOLD, PEARL, WHITE, 
 const { PI, sin, cos, hypot, min } = Math;
 // 暖白玉、金做骨，紫磨金和绀青做里子，莲红只点几处（设计）
 export const INDIGO = 0x2c3b78, MAGA = 0xb97a5e, ROOF = 0xd6ab92, GLOW = 0xffdca6, CRIMSON = 0xa23a4c, IVORY = 0xf6ecd9, SAFFRON = 0xe3a14a, MIST = 0xa9b2cc;
-const TUCK = .42, FOOT = cos(TUCK);
+const TILE = .56, JALI = .53, TUCK = .42, FOOT = cos(TUCK);
 
 // 一片浮雕的瓣：从 (x, y) 往 a 的方向伸出去 L，半宽 w，中间鼓起 lift
 function kite(f, x, y, z, a, L, w, lift, lo, hi, s = GEM) {
@@ -22,7 +22,7 @@ function along(a, b, n) {
 const outward = (p, cy) => Math.atan2(p[1] - cy, p[0]);
 
 // ---------- 层层往里收的大圆拱：rings = [[半宽, 拱顶高, 正面的 z]…]，从外到里。每一圈换一种宝，圈上一瓣一瓣的莲、一颗一颗的珠；光从最里面出来，越里面越亮 ----------
-const SKIN = [[IVORY, GEM, 'petal'], [INDIGO, GEM, 'bead'], [GOLD, METAL, null], [MAGA, GEM, 'petal'], [IVORY, GEM, 'bead'], [GOLD, METAL, null], [INDIGO, GEM, 'bead'], [IVORY, GEM, 'petal']];
+const SKIN = [[IVORY, GEM, 'petal'], [INDIGO, GEM, 'bead'], [GOLD, METAL, 'petal'], [MAGA, GEM, 'petal'], [IVORY, GEM, 'bead'], [GOLD, METAL, null], [INDIGO, GEM, 'bead'], [IVORY, GEM, 'petal']];
 export function portal(fin, rings, y1, { n = 8, fine = true, skin = 0 } = {}) {
   const f = new Form(fin), A = rings.map(([h, top]) => arch(h, 0, y1, top, n, TUCK)), last = rings.length - 1;
   for (let i = 0; i < last; i++) {
@@ -32,7 +32,7 @@ export function portal(fin, rings, y1, { n = 8, fine = true, skin = 0 } = {}) {
     const g = a.map(([x, y], j) => [x + (o[j][0] - x) * .11, y + (o[j][1] - y) * .11]), G = rgb(GOLD, k); // 圈边一线金
     for (let j = 0; j + 1 < o.length; j++) { f.quad([...a[j], z + .16], [...a[j + 1], z + .16], [...g[j + 1], z + .16], [...g[j], z + .16], G, G, METAL); f.quad([...a[j], z], [...a[j + 1], z], [...a[j + 1], z + .16], [...a[j], z + .16], G, G, METAL); }
     const L = PI * (rings[i][0] + rings[i + 1][0]) / 2 * 1.25, cy = Math.max(y1, rings[i][1] - rings[i][0] * 1.04);
-    if (how === 'petal') for (const p of along(a, o, Math.round(L / (w * 1.02)))) { const u = outward(p, cy); kite(f, p[0] - cos(u) * w * .36, p[1] - sin(u) * w * .36, z + .02, u, w * .84, w * .42, w * .13, hex === IVORY ? 0xe2b8a4 : SAFFRON, hex === IVORY ? WHITE : GLOW); }
+    if (how === 'petal') for (const p of along(a, o, Math.round(L / (w * 1.02)))) { const u = outward(p, cy); kite(f, p[0] - cos(u) * w * .36, p[1] - sin(u) * w * .36, z + .02, u, w * .84, w * .42, w * .13, hex === IVORY ? 0xe2b8a4 : hex === GOLD ? 0xa86a34 : SAFFRON, hex === IVORY ? WHITE : hex === GOLD ? 0xf3c469 : GLOW, hex === GOLD ? METAL : GEM); }
     else if (how) along(a, o, Math.round(L / (w * 1.15))).forEach((p, j) => { const r = w * (j % 2 ? .2 : .27); f.gem(p[0], p[1], z + .1, r, r * 1.12, j % 2 ? GOLD : [CRIMSON, IVORY, MIST][(j >> 1) % 3], j % 2 ? METAL : GEM); });
   }
   f.arches = A; return f;
@@ -49,7 +49,7 @@ function barrel(f, pts, z0, z1, hex, ribs, { inside = false, k = 1, s = GEM } = 
 export function shrine(m, x, y, z, h, fine = true) {
   const sq = (r, a, b, hex, s = GEM, k = 1) => m.box(x - h * r, y + h * a, z - h * r, x + h * r, y + h * b, z + h * r, hex, s, k);
   sq(1.08, 0, .22, INDIGO); sq(1.14, .22, .32, GOLD, METAL); sq(.86, .32, 1.5, IVORY, GEM, .95); sq(1.02, 1.5, 1.6, GOLD, METAL); sq(1.14, 1.6, 1.76, IVORY); sq(1.2, 1.76, 1.84, GOLD, METAL); sq(.68, 1.84, 2.36, MAGA); sq(.8, 2.36, 2.46, GOLD, METAL);
-  for (let k = 0; k < 4; k++) m.join(chaitya(m.fin, h * .5, 0, h * .55, h * 1.36, GLOW, { n: fine ? 4 : 3, deep: -.03, proud: h * .24, s: GEM, k: .98, k2: 1.12, bead: fine }), { x: x + sin(k * PI / 2) * h * .87, y: y + h * .34, z: z + cos(k * PI / 2) * h * .87, turn: k * PI / 2 });
+  for (let k = 0; k < 4; k++) m.join(chaitya(m.fin, h * .5, 0, h * .55, h * 1.36, GLOW, { n: fine ? 5 : 3, deep: -.03, proud: h * .24, s: JALI, k: .98, k2: 1.12, bead: fine }), { x: x + sin(k * PI / 2) * h * .87, y: y + h * .34, z: z + cos(k * PI / 2) * h * .87, turn: k * PI / 2 });
   m.lathe(x, y + h * 2.44, z, [[h * .6, 0, PEARL, .84], [h * .74, h * .3, PEARL, .94], [h * .7, h * .62, IVORY], [h * .48, h * .94, IVORY], [h * .2, h * 1.08, IVORY]], fine ? 12 : 7, GEM); return spire(m, x, y + h * 3.46, z, h * .25, fine ? 4 : 0, fine ? 7 : 5);
 }
 // 檐：一级一级挑出来，中间一道鼓的，开一排小支提窗。只做朝 +z 的一边；z 墙面、w 半宽、h 总高
@@ -82,15 +82,16 @@ export function hallFace(fin, low) { // 朝 +z 的一面：大圆拱、两边的
   // 拱里两边一级一级的宝台，台上供着莲：这一段走不进去
   RINGS.slice(1).forEach(([h, , z], i) => { for (const s of [-1, 1]) { const x = s * (h + RINGS[i][0]) * FOOT / 2, w = (RINGS[i][0] - h) * FOOT / 2 + .5, e = (4 - i) * .02; f.box(x - w, 0, z - .6, x + w, 1.5, 45.2 - e, INDIGO, CARVED).box(x - w, 1.5, z - .6, x + w, 1.8, 45.35 - e, GOLD); if (i % 2 === 0 || i === 3) vase(f, x, 1.8, 44, i ? 1.05 : 1.3, low ? 5 : 7); } });
   barrel(f, A.at(-1), 21.2, 37.4, 0xf7dcb4, low ? 3 : 6, { inside: true }); // 门道：里面一道一道的金筋
-  barrel(f, arch(18.9, 15, 17.4, 36.2, n, .1), 20, 44, ROOF, low ? 2 : 5, { s: CARVED }); // 外面的筒拱顶
+  barrel(f, arch(18.9, 15, 17.4, 36.2, n, .1), 20, 44, ROOF, low ? 2 : 5, { s: TILE }); // 外面的筒拱顶
   for (const s of [-1, 1]) { // 拱两边的墩：两根壁柱、两座小宝殿
     const x0 = min(s * 16.5, s * 20.8), x1 = Math.max(s * 16.5, s * 20.8), slab = (e, y0, y1, z, hex, m = METAL) => f.box(min(s * 17.4, s * e), y0, 33.8, Math.max(s * 17.4, s * e), y1, z, hex, m);
     f.box(x0, 0, 34, x1, 15.2, 42.7, IVORY, CARVED); slab(21.4, 15.2, 15.8, 43.8, GOLD); slab(21.9, 15.8, 17, 44.2, IVORY, GEM); slab(22.1, 17, 17.5, 44.4, GOLD); shrine(f, s * 20.4, 17.5, 41, 1.9, !low); if (!low) shrine(f, s * 20.4, 17.5, 36.6, 1.5, false);
+    f.join(chaitya(fin, 2.7, 0, 4.6, 10.6, GLOW, { n: low ? 4 : 7, deep: -.03, proud: .5, s: JALI, k: .9, k2: 1.16, bead: !low }), { x: s * 20.8, y: 2, z: 39.4, turn: s * PI / 2 }); f.box(min(s * 20.5, s * 21.2), 0, 34, Math.max(s * 20.5, s * 21.2), 1.7, 43.2, INDIGO, GEM);
     pilaster(f, s * 20.1, 44, 15.2, .95, low ? 7 : 10); if (!low) pilaster(f, s * 21, 35.4, 15.2, .8, 8);
   }
   for (const s of [-1, 1]) { // 殿身：绀青的台脚、刻莲的白玉墙、一座大龛
     const a = s < 0 ? -34 : 20, b = s < 0 ? -20 : 34, x = s * 27.6; f.block(a, 0, b, 1.8, 35.2, INDIGO, CARVED, 33.6).block(a, 1.8, b, 2.2, 35.4, GOLD, METAL, 33.6).block(a, 2.2, b, 19, 34, IVORY, CARVED, 33);
-    f.join(portal(fin, [[4.9, 15.6, 1.2], [4.2, 14.4, 1.0], [3.5, 13.2, .7], [2.8, 12, .3]], 6, { n: low ? 4 : 6, fine: !low, skin: 1 }), { x, y: 2.4, z: 34 }); f.niche(arch(2.9, 2.4, 8.4, 14.5, low ? 4 : 6, TUCK).map(([u, y]) => [u + x, y]), 34.14, GLOW, GEM, 1, 1.12); vase(f, x, 2.4, 34.9, 1.7, low ? 5 : 8);
+    f.join(portal(fin, [[4.9, 15.6, 1.2], [4.2, 14.4, 1.0], [3.5, 13.2, .7], [2.8, 12, .3]], 6, { n: low ? 4 : 6, fine: !low, skin: 1 }), { x, y: 2.4, z: 34 }); f.niche(arch(2.9, 2.4, 8.4, 14.5, low ? 4 : 6, TUCK).map(([u, y]) => [u + x, y]), 34.14, GLOW, JALI, .84, 1.2); vase(f, x, 2.4, 34.9, 1.7, low ? 5 : 8);
     pilaster(f, s * 33.2, 34.5, 19, .95, low ? 7 : 10); if (!low) turnedRow(f, s * 27.4, 2.2, 34.9, 12, 7);
   }
   eave(f, 34, 19, 34, 4.4, 2.2, { small: low ? 0 : 17, corbels: low ? 8 : 16, fine: !low });
@@ -100,7 +101,7 @@ export function hallFace(fin, low) { // 朝 +z 的一面：大圆拱、两边的
     const d = z - half, m = low ? 5 : 9, R = [0, 1, 2, 3, 4].map((i) => [gate * (1 - i * .16), (top - y) * (1 - i * .135), z - i * d * .2]); f.join(portal(fin, R, h * .3, { n: m, fine: !low, skin: 3 }), { y }); f.niche(arch(gate * .36, y, y + h * .3, y + (top - y) * .46, m, TUCK), z - d * .8 - .1, 0xffe6bc, GEM, 1.04, 1.2);
     const rim = arch(gate * 1.06, y, y + h * .3, top + gate * .07, m, TUCK); f.frame(arch(gate, y, y + h * .3, top, m, TUCK), rim, z - 1, z + .4, GOLD); barrel(f, rim, half - 3, z, MAGA, 0); for (const p of along(rim, rim, low ? 11 : 19)) kite(f, p[0], p[1], z + .1, outward(p, top - gate), gate * .17, gate * .09, .3, MAGA, 0xffe9c0);
     spire(f, 0, top + gate * .14, z - .6, gate * .085, low ? 0 : 3, 6);
-    for (const s of [-1, 1]) for (let i = 0; i < bays; i++) { const w = (half - gate) / bays; f.join(chaitya(fin, min(w * .3, h * .2), h * .14, h * .34, h * .66, GLOW, { n: 3, deep: -.03, proud: .4, s: GEM, k: 1, k2: 1.12, bead: !low }), { x: s * (gate + (i + .5) * w), y, z: half }); }
+    for (const s of [-1, 1]) for (let i = 0; i < bays; i++) { const w = (half - gate) / bays; f.join(chaitya(fin, min(w * .3, h * .2), h * .14, h * .34, h * .66, GLOW, { n: low ? 4 : 6, deep: -.03, proud: .4, s: JALI, k: 1, k2: 1.12, bead: !low }), { x: s * (gate + (i + .5) * w), y, z: half }); }
   }
   return f;
 }
@@ -109,7 +110,7 @@ export function hallCrown(fin, low) { // 顶上：覆钵、相轮、宝珠；四
   m.box(-34.4, 22.6, -34.4, 34.4, 23.4, 34.4, IVORY, GEM).box(-25.4, 36.8, -25.4, 25.4, 37.4, 25.4, IVORY, GEM).box(-18, 47.8, -18, 18, 48.4, 18, IVORY, GEM);
   for (const [r, y, s] of [[29.4, 23.4, 4.5], [21.4, 37.4, 3.3], [14.6, 48.4, 2.3]]) for (const a of [-1, 1]) for (const b of [-1, 1]) shrine(m, a * r, y, b * r, s, !low);
   m.lathe(0, T0, 0, [[13.6, 0, INDIGO], [13.6, 1.2, INDIGO], [13.9, 1.2, GOLD], [13.9, 1.7, GOLD], [12.4, 1.7, IVORY, .9], [12.4, 5.4, IVORY], [13.2, 5.5, GOLD], [13.2, 6, GOLD], [13.8, 6.1, MAGA], [13.8, 7, MAGA], [13.2, 7.1, GOLD], [12.2, 7.6, IVORY]], seg, GEM);
-  for (let k = 0; k < k1; k++) { const t = (k + .5) / k1 * TAU; m.join(chaitya(fin, low ? 1.5 : 1.15, 1.9, 3, 5.2, GLOW, { n: 3, deep: -.03, proud: .4, s: GEM, k: 1, k2: 1.14, bead: false }), { x: cos(t) * 12.35, y: T0, z: sin(t) * 12.35, turn: PI / 2 - t }); }
+  for (let k = 0; k < k1; k++) { const t = (k + .5) / k1 * TAU; m.join(chaitya(fin, low ? 1.5 : 1.15, 1.9, 3, 5.2, GLOW, { n: 5, deep: -.03, proud: .4, s: GEM, k: 1, k2: 1.14, bead: false }), { x: cos(t) * 12.35, y: T0, z: sin(t) * 12.35, turn: PI / 2 - t }); }
   m.bloom(low ? 20 : 32, { y: T0 + 7.2, r0: 11.4, r1: 14.4, y0: 0, y1: 2.6, w: low ? 2 : 1.35, cup: .1, out: .6, tip: .2, lo: 0xd9a08c, hi: 0xfffaf0, s: GEM, nv: 3 });
   m.lathe(0, T0, 0, [[12, 7.4], [12.9, 9.6, PEARL, .92], [13, 11.8, PEARL, .96], [12.3, 14.4, IVORY], [10.6, 17, IVORY], [8, 19.2, IVORY], [4.6, 20.8, IVORY], [3.6, 21.1, IVORY]], seg, GEM).lathe(0, T0, 0, [[13, 11.2, GOLD], [13.3, 11.4, GOLD], [13.3, 12.2, GOLD], [12.9, 12.5, GOLD]], seg, METAL);
   m.bloom(low ? 10 : 16, { y: T0 + 20.6, r0: 2.4, r1: 6.8, y0: 1.3, y1: -1.1, w: 1.3, cup: -.1, out: .4, lo: 0xd9a08c, hi: 0xfffaf0, s: GEM, nv: 3 });
@@ -124,7 +125,7 @@ export function hallRoom(fin, low) {
     const f = new Form(fin), a = arch(d, 0, 9, 17, low ? 7 : 13, TUCK), W = 8.7, z = -21.35, c = rgb(WALL), N = a.length - 1, L = (j) => [j === 0 ? -W : j === N ? W : a[j][0] / d * W, j === 0 || j === N ? 0 : y1];
     for (let i = 0; i < N; i++) f.quad([...a[i], z], [...L(i), z], [...L(i + 1), z], [...a[i + 1], z], c, c, GEM);
     f.frame(a.map(([x, y]) => [-x, y]), a.map(([x, y], i) => [-x * 1.09, y + (i && i < N ? .7 : 0)]), z - .2, z + .35, GOLD); m.join(f, { turn: q * PI / 2 });
-    for (const t of low ? [0] : [-.32, 0, .32]) { const b = q * PI / 2 + PI / 4 + t, g = portal(fin, [[2.9, 11, .7], [2.3, 9.8, .5], [1.8, 8.8, .1]], 4, { n: 5, fine: !low, skin: 3 }); g.niche(arch(1.85, 0, 4, 8.9, 5, TUCK), .06, 0xffe4b4, GEM, 1.05, 1.2); vase(g, 0, 0, .9, .95, 6); m.join(g, { x: sin(b) * (R - .15), y: 2.6, z: cos(b) * (R - .15), turn: b + PI }); }
+    for (const t of low ? [0] : [-.32, 0, .32]) { const b = q * PI / 2 + PI / 4 + t, g = portal(fin, [[2.9, 11, .7], [2.3, 9.8, .5], [1.8, 8.8, .1]], 4, { n: 5, fine: !low, skin: 3 }); g.niche(arch(1.85, 0, 4, 8.9, 5, TUCK), .06, 0xffe0a8, JALI, .8, 1.2); vase(g, 0, 0, .9, .95, 6); m.join(g, { x: sin(b) * (R - .15), y: 2.6, z: cos(b) * (R - .15), turn: b + PI }); }
   }
   const seg = low ? 24 : 48, p = { cup: -.1, s: GEM, nu: 2, nv: 3, out: -.4 };
   m.lathe(0, 0, 0, [[.001, 22.3, 0xffe9c4, 1.12], [4.4, 22.2, 0xffe9c4, 1.1], [4.6, 21.8, GOLD], [5.3, 21.7, GOLD], [5.5, 22, INDIGO], [11.4, 21.3, INDIGO], [11.6, 20.9, GOLD], [12.4, 20.7, GOLD], [12.6, 21, MAGA], [17.4, 19.6, MAGA], [17.6, 19.2, GOLD], [18.4, 19, GOLD], [18.6, 19.2, WALL, .9], [R - 1.3, 17.7, WALL, .95]], seg, GEM);
@@ -146,21 +147,21 @@ export const throne = (fin, low) => { const r = THRONE.r, m = seat(fin, r, 5.4, 
 // ---------- 坡上里圈：拱堂。朝 +z 是正面，正对大殿 ----------
 export function vaultHall(fin, fine) {
   const m = new Form(fin), w = VAULT.w, d = VAULT.d, n = fine ? 8 : 4, R = [[w * .94, 21.4, d], [w * .8, 18.9, d - .8], [w * .66, 16.4, d - 1.6], [w * .52, 13.8, d - 2.4], [w * .38, 11, d - 3.2]], p = portal(fin, R, 6, { n, fine });
-  m.box(-w, 0, -d - .8, w, 1.6, d + 1.4, INDIGO, fine ? CARVED : GEM).box(-w - .2, 1.6, -d - 1, w + .2, 2, d + 1.6, GOLD);
-  const o = arch(w * .99, 0, 6, 22.2, n, TUCK), up = o.map(([x, y]) => [x, y + 2]); m.join(p.frame(p.arches[0], o, d - 1, d + .5, GOLD).niche(p.arches.at(-1), d - 4, 0xffe2b0, GEM, 1.02, 1.2), { y: 2 }); for (const [x, y] of along(up, up, fine ? 17 : 9)) kite(m, x, y, d + .1, Math.atan2(y - 14, x), 1.7, fine ? .66 : 1.1, .25, MAGA, 0xffe9c0);
-  barrel(m, up, -d, d - .6, ROOF, fine ? 5 : 0, { s: fine ? CARVED : GEM });
-  const b = portal(fin, R.slice(0, 4).map(([h, t], i) => [h, t, d - i * .5]), 6, { n, fine: false }); m.join(b.frame(b.arches[0], o, d - 1, d + .5, GOLD).niche(b.arches.at(-1), d - 1.6, 0xffe2b0, GEM, 1.02, 1.2), { y: 2, turn: PI }); // 背后也是一座拱：从坡上下来先看到的是这一面
-  if (fine) for (const s of [-1, 1]) { vase(m, s * w * .72, 2, d + .6, .8, 6); pilaster(m, s * w * .95, d + .7, 12, .6, 7); for (let i = 0; i < 3; i++) m.join(chaitya(fin, 1.7, 0, 2.6, 6.2, GLOW, { n: 3, deep: -.02, proud: .5, s: GEM, k: 1, k2: 1.12, bead: false }), { x: s * w * .915, y: 3, z: (i - 1) * 6, turn: s * PI / 2 }); }
+  m.box(-w - .5, -4.6, -d - 1.2, w + .5, -.3, d + 1.8, IVORY, fine ? CARVED : GEM).box(-w - .7, -.3, -d - 1.4, w + .7, 0, d + 2, GOLD).box(-w, 0, -d - .8, w, 1.6, d + 1.4, INDIGO, GEM).box(-w - .2, 1.6, -d - 1, w + .2, 2, d + 1.6, GOLD);
+  const o = arch(w * .99, 0, 6, 22.2, n, TUCK), up = o.map(([x, y]) => [x, y + 2]); m.join(p.frame(p.arches[0], o, d - 1, d + .5, GOLD).niche(p.arches.at(-1), d - 4, 0xffe2b0, GEM, .72, 1.24), { y: 2 }); for (const [x, y] of along(up, up, fine ? 17 : 9)) kite(m, x, y, d + .1, Math.atan2(y - 14, x), 1.7, fine ? .66 : 1.1, .25, MAGA, 0xffe9c0);
+  barrel(m, up, -d, d - .6, ROOF, fine ? 5 : 0, { s: TILE });
+  const b = portal(fin, R.slice(0, 4).map(([h, t], i) => [h, t, d - i * .5]), 6, { n, fine: false }); m.join(b.frame(b.arches[0], o, d - 1, d + .5, GOLD).niche(b.arches.at(-1), d - 1.6, 0xffe2b0, GEM, .72, 1.24), { y: 2, turn: PI }); // 背后也是一座拱：从坡上下来先看到的是这一面
+  if (fine) for (const s of [-1, 1]) { vase(m, s * w * .72, 2, d + .6, .8, 6); pilaster(m, s * w * .95, d + .7, 12, .6, 7); for (let i = 0; i < 3; i++) m.join(chaitya(fin, 1.7, 0, 2.6, 6.2, GLOW, { n: 6, deep: -.02, proud: .5, s: JALI, k: 1, k2: 1.12, bead: false }), { x: s * w * .915, y: 3, z: (i - 1) * 6, turn: s * PI / 2 }); }
   for (let i = 0; i < (fine ? 3 : 1); i++) spire(m, 0, 24, d - .4 - i * d * .85, i ? .85 : 1.05, fine ? 3 : 0, 6);
   return m;
 }
 // ---------- 坡上外圈：圆阁。一圈柱，里面亮着；两重檐、覆钵 ----------
 export function roundHall(fin, fine) {
   const m = new Form(fin), r = ROUND.r, n = 12, sg = fine ? 28 : 10;
-  m.lathe(0, 0, 0, [[r, 0, INDIGO], [r, 1.5, INDIGO], [r + .25, 1.5, GOLD], [r + .25, 2, GOLD], [r * .56, 2, IVORY], [r * .56, 12, 0xffe0ae, 1.1]], sg, GEM);
+  m.lathe(0, 0, 0, [[r + .4, -4.6, IVORY, .9], [r + .4, -.3, IVORY], [r + .6, -.3, GOLD], [r + .6, 0, GOLD], [r, 0, INDIGO], [r, 1.5, INDIGO], [r + .25, 1.5, GOLD], [r + .25, 2, GOLD], [r * .56, 2, IVORY], [r * .56, 12, 0xffe0ae, 1.1]], sg, GEM);
   if (fine) for (let i = 0; i < n; i++) { const t = (i + .5) / n * TAU, f = new Form(fin), h = r * .84 * sin(PI / n), a = arch(h * .8, 9.6, 9.8, 12, 3, .2); m.lathe(cos(t) * r * .84, 2, sin(t) * r * .84, [[.62, 0, IVORY], [.42, .8, IVORY], [.36, 7.4, IVORY], [.8, 9.4, GOLD], [.8, 9.8, GOLD]], 6, GEM); f.frame(a, [[-h, 9.6], ...a.slice(1, -1).map(([x]) => [x / .8, 12.6]), [h, 9.6]], -.3, .3, IVORY, GEM); m.join(f, { x: cos(t + PI / n) * r * .82, z: sin(t + PI / n) * r * .82, turn: PI / 2 - t - PI / n }); }
   m.lathe(0, 0, 0, [[r * .8, 12.4, GOLD], [r * 1.02, 12.6, GOLD], [r * 1.02, 13.1, GOLD], [r * 1.16, 13.1, MAGA, .9], [r * 1.18, 13.9, MAGA], [r * 1.2, 14, GOLD], [r * 1.18, 14.5, GOLD], [r * .8, 15.6, IVORY], [r * .74, 15.8, IVORY, .9], [r * .74, 18.6, IVORY], [r * .9, 18.8, GOLD], [r * .9, 19.4, GOLD], [r * .7, 20, MAGA], [r * .78, 21.2, PEARL, .92], [r * .8, 23, PEARL], [r * .7, 25.2, IVORY], [r * .48, 27, IVORY], [r * .2, 27.9, IVORY]], sg, GEM);
-  if (fine) { for (let k = 0; k < 10; k++) { const t = k / 10 * TAU; m.join(chaitya(fin, .95, 0, 1, 2.5, GLOW, { n: 3, deep: -.02, proud: .4, s: GEM, k: 1, k2: 1.14, bead: false }), { x: cos(t) * r * .735, y: 15.9, z: sin(t) * r * .735, turn: PI / 2 - t }); } m.bloom(20, { y: 19.4, r0: r * .66, r1: r * .92, y0: 0, y1: 1.5, w: .95, cup: .1, out: .3, tip: .2, lo: 0xd9a08c, hi: 0xfffaf0, s: GEM, nv: 2 }); }
+  if (fine) { for (let k = 0; k < 10; k++) { const t = k / 10 * TAU; m.join(chaitya(fin, .95, 0, 1, 2.5, GLOW, { n: 5, deep: -.02, proud: .4, s: GEM, k: 1, k2: 1.14, bead: false }), { x: cos(t) * r * .735, y: 15.9, z: sin(t) * r * .735, turn: PI / 2 - t }); } m.bloom(20, { y: 19.4, r0: r * .66, r1: r * .92, y0: 0, y1: 1.5, w: .95, cup: .1, out: .3, tip: .2, lo: 0xd9a08c, hi: 0xfffaf0, s: GEM, nv: 2 }); }
   return spire(m, 0, 27.6, 0, 1.15, fine ? 3 : 0, fine ? 8 : 5);
 }
 // ---------- 宝妙光明殿：一座自己会走的宝殿（经：空中、地上、水里三处都能走，不摇不动）。原点在莲台底 ----------
@@ -170,7 +171,7 @@ export function gliding(fin, fine) {
   m.lathe(0, 0, 0, [[.05, -.2, GOLD], [1.2, .4, GOLD], [2.6, 1.6, GOLD], [5.6, 3.2, GOLD], [6, 4, IVORY], [6.2, 4, GOLD], [6.2, 4.5, GOLD], [3.4, 4.5, IVORY], [3.4, 10.4, 0xffe2b0, 1.14]], sg, GEM);
   if (fine) for (let i = 0; i < 8; i++) { const t = (i + .5) / 8 * TAU; m.lathe(cos(t) * 5.1, 4.5, sin(t) * 5.1, [[.45, 0, GOLD], [.28, .6, IVORY], [.26, 4.6, IVORY], [.7, 5.9, GOLD]], 6, GEM); }
   m.lathe(0, 0, 0, [[4.6, 10.3, GOLD], [6.3, 10.6, GOLD], [6.3, 11, GOLD], [7.4, 10.9, MAGA, .9], [7.5, 11.5, MAGA], [7.6, 11.6, GOLD], [7.4, 12, GOLD], [4.8, 13.2, IVORY], [4.4, 13.4, IVORY, .9], [4.4, 15.4, 0xffe6bc, 1.08], [5.5, 15.6, GOLD], [5.5, 16.1, GOLD], [4.3, 16.6, MAGA], [4.8, 17.7, PEARL, .94], [4.7, 19, PEARL], [3.8, 20.6, IVORY], [2.2, 21.7, IVORY], [1, 22, IVORY]], sg, GEM);
-  for (let k = 0; k < 4; k++) m.join(chaitya(fin, 1.7, 0, 1.6, 4.4, GLOW, { n: fine ? 4 : 3, deep: -.02, proud: .7, s: GEM, k: 1, k2: 1.16, bead: fine }), { x: sin(k * PI / 2) * 6.6, y: 11.6, z: cos(k * PI / 2) * 6.6, turn: k * PI / 2 });
+  for (let k = 0; k < 4; k++) m.join(chaitya(fin, 1.7, 0, 1.6, 4.4, GLOW, { n: fine ? 6 : 4, deep: -.02, proud: .7, s: GEM, k: 1, k2: 1.16, bead: fine }), { x: sin(k * PI / 2) * 6.6, y: 11.6, z: cos(k * PI / 2) * 6.6, turn: k * PI / 2 });
   return spire(m, 0, 21.9, 0, .8, fine ? 4 : 0, fine ? 8 : 5);
 }
 // ---------- 鬘柱和垂鬘（经：种种妙鬘，鬘光胜过宝光） ----------
@@ -210,6 +211,6 @@ export function wreath(fin, low) { // 一圈花鬘
 // 地上的一朵天花：两圈瓣、一点心、两片叶。瓣照每一朵自己的颜色染
 export function carpetFlower(fin, low) {
   const m = new Form(fin), S = SOFT + 2, ring = (n, r, y0, y1, w, k, turn) => { for (let i = 0; i < n; i++) { const a = (i + turn) / n * TAU, c = cos(a), s = sin(a), P = (u, v, y) => [c * u - s * v, y, s * u + c * v], lo = rgb(WHITE, k * .7), hi = rgb(WHITE, k); m.tri(P(.03, 0, y0), P(r * .62, w, y1 * .8 + y0 * .2), P(r, 0, y1), lo, hi, hi, S); m.tri(P(.03, 0, y0), P(r, 0, y1), P(r * .62, -w, y1 * .8 + y0 * .2), lo, hi, hi, S); } };
-  ring(low ? 5 : 6, .27, .16, .24, .11, .95, 0); if (!low) ring(5, .17, .17, .34, .085, 1, .5); m.bead(0, .2, 0, .05, 0xffcf6a, SOFT, 1, 4); const g = rgb(0x2f5a3c), h = rgb(0x5d8a4e);
+  ring(low ? 5 : 6, .27, .16, .23, .11, .92, 0); if (!low) ring(4, .16, .17, .31, .085, 1, .5); m.bead(0, .2, 0, .05, 0xffcf6a, SOFT, 1, 4); const g = rgb(0x2f5a3c), h = rgb(0x5d8a4e);
   for (const a of low ? [1] : [1, 3.4]) m.tri([cos(a + .5) * .06, .02, sin(a + .5) * .06], [cos(a) * .34, .16, sin(a) * .34], [cos(a - .5) * .1, .02, sin(a - .5) * .1], g, h, g, SOFT); return m;
 }

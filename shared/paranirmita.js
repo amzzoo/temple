@@ -16,7 +16,7 @@ const polar = (deg, r) => { const a = deg * Math.PI / 180; return [+(HALL.x + Ma
 export const THRONE = freeze({ r: 6.6 }), SEATS = freeze([32, 58, 122, 148, 212, 238, 302, 328].map((d) => freeze(polar(d, 17.2)))), SEAT_R = 3;
 // 坡上的宝殿：里圈是圆拱顶的长堂，外圈是圆阁；都朝着殿心。[x, z, 从正南量的角度（弧度）]
 const around = (list, r) => freeze(list.map((d) => freeze([...polar(d, r), d * Math.PI / 180])));
-export const VAULTS = around(Array.from({ length: 24 }, (_, i) => i * 15).filter((d) => d % 90), 150), VAULT = freeze({ w: 9.6, d: 11.5, top: 27 });
+export const VAULTS = around(Array.from({ length: 24 }, (_, i) => i * 15).filter((d) => d % 90 && d !== 15 && d !== 345), 150), VAULT = freeze({ w: 9.6, d: 11.5, top: 27 });
 export const ROUNDS = around([37.5, 52.5, 67.5, 82.5, 97.5, 112.5].flatMap((d) => [d, -d]), 183), ROUND = freeze({ r: 8.4, top: 33 });
 // 鬘柱：四条大道两边，柱和柱之间垂着花鬘。每一条是一排：[[x, z]…]
 export const POST = freeze({ r: 1.15, high: 21 });
@@ -56,8 +56,8 @@ export function buildParanirmita() {
   [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([a, b], i) => { blocks[`hall${i}`] = corner(a, b); });
   blocks.throne = ring(HALL.x, HALL.z, THRONE.r + .4, THRONE.r + .4, 16);
   SEATS.forEach(([x, z], i) => { blocks[`seat${i}`] = ring(x, z, SEAT_R + .2, SEAT_R + .2, 10); });
-  VAULTS.forEach((v, i) => { blocks[`vault${i}`] = turned(v, VAULT.w + .5, VAULT.d + 1.6); });
-  ROUNDS.forEach(([x, z], i) => { blocks[`round${i}`] = ring(x, z, ROUND.r + .7, ROUND.r + .7, 12); });
+  VAULTS.forEach((v, i) => { blocks[`vault${i}`] = turned(v, VAULT.w + 1.2, VAULT.d + 2.5); });
+  ROUNDS.forEach(([x, z], i) => { blocks[`round${i}`] = ring(x, z, ROUND.r + 1.3, ROUND.r + 1.3, 12); });
   POSTS.forEach(([x, z], i) => { blocks[`post${i}`] = ring(x, z, POST.r + .5, POST.r + .5, 8); });
   LAKES.forEach(([x, z], i) => { blocks[`lake${i}`] = ring(x, z, LAKE_R + 1.9, LAKE_R + 1.9, 18); });
   const zone = (x, z, r) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r });
