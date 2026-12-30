@@ -4,6 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { STAGES, PALACES, elevation } from '../shared/sumeru.js';
 import { unpack } from './landscape.js';
+import { createFigures } from './figures.js';
 
 const S = Object.fromEntries(STAGES.map((s) => [s.key, s]));
 export const ROWS = 7, ROW = 2, PANEL = 4; // 七重；每重两米宽；一段墙、栏四米长
@@ -18,9 +19,12 @@ const STAIRS = ['lower', 'middle', 'upper'];
 
 // 留给人物的位置：每级阶道下端两旁的莲座（守护神）、四座宫殿正中的莲座（天王）。y 是座面高度
 const guardZ = (s) => s.z0 - 1.9;
+// 谁站在哪里（art/figures/ 的名字）和连冠多高（设计）：守护神比访客高，天王再高一点，不碰门楣
+const FIGURE = { lower: 'garudapada', middle: 'maladhara', upper: 'sadamatta', east: 'dhrtarastra', south: 'virudhaka', west: 'virupaksha', north: 'vaisravana' };
+const TALL = { guard: 2.3, king: 2.85 };
 export const SPOTS = [
-  ...STAIRS.flatMap((k) => [-1, 1].map((side) => ({ role: 'guard', key: k, name: S[k].guard, x: side * (S[k].half + ROW), z: guardZ(S[k]), y: elevation(0, guardZ(S[k])) + .75, angle: -side * .5 }))),
-  ...Object.entries(PALACES).map(([k, p]) => ({ role: 'king', key: k, name: p.king, x: p.x, z: p.z, y: elevation(p.x, p.z) + 1.5, angle: 0 })),
+  ...STAIRS.flatMap((k) => [-1, 1].map((side) => ({ role: 'guard', key: k, figure: FIGURE[k], height: TALL.guard, name: S[k].guard, x: side * (S[k].half + ROW), z: guardZ(S[k]), y: elevation(0, guardZ(S[k])) + .75, angle: -side * .5 }))),
+  ...Object.entries(PALACES).map(([k, p]) => ({ role: 'king', key: k, figure: FIGURE[k], height: TALL.king, name: p.king, x: p.x, z: p.z, y: elevation(p.x, p.z) + 1.5, angle: 0 })),
 ];
 
 // ---------- 地面：阶、平台、两旁七重花园的台、金沙岸 ----------
@@ -473,9 +477,12 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 5, far: 190 }); sun.shadow.camera.updateProjectionMatrix();
   Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });
   root.add(sun, sun.target, air); scene.add(root);
+  const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, onArrive: () => { renderer.shadowMap.needsUpdate = true; } });
+  root.add(npcs.group);
   const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3();
   function update(tms, focus) {
     uniforms.clock.value = (tms * .001) % 4000;
+    npcs.update(tms, focus);
     const x = focus?.x ?? 0, z = (focus?.z ?? S.shore.z0) - 9;
     want.set(x, elevation(x, z), z);
     if (want.distanceTo(centre) > 7) {
@@ -484,12 +491,12 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
     }
   }
   function dispose() {
-    scene.remove(root); scene.fog = old.fog; sun.shadow.dispose();
+    npcs.dispose(); scene.remove(root); scene.fog = old.fog; sun.shadow.dispose();
     renderer.toneMapping = old.tone; renderer.toneMappingExposure = old.exposure;
     Object.assign(renderer.shadowMap, { enabled: old.shadow, type: old.type, autoUpdate: old.auto });
     for (const parts of [mountain, kit, city]) for (const { geometry } of parts.values()) geometry.dispose();
     for (const o of new Set(trash)) o.dispose();
   }
   update(0, null);
-  return { update, dispose, spots: SPOTS };
+  return { update, dispose, spots: SPOTS, npcs: npcs.group };
 }

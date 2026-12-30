@@ -41,9 +41,20 @@
 
 **缩减**：由旬不换算；七金山只画看得见的三重；树一段隔一段；罗网是一张片，花纹在画面里算。
 
-## 给人物留的位置
+## 人物（#698）
 
-`sumeru-scene.js` 输出 `SPOTS`（`buildScene` 回传的 `spots` 也是）：三级阶道下端两旁各一座莲座，`role: 'guard'`；四座宫殿正中各一座莲座，`role: 'king'`。`y` 是座面高度，都在可走范围外面。宫殿正中座面到门楣约 3.3 米，天王像从远处看要不被挡住，高度别超过 3 米。
+`sumeru-scene.js` 输出 `SPOTS`（`buildScene` 回传的 `spots` 也是），十个位置都在可走范围外面，`y` 是座面高度：
+
+| 位置 | 谁（`art/figures/<key>/`） | 连冠高 |
+|---|---|---|
+| 三级阶道下端两旁的莲座，`role: 'guard'` | 下级伽楼罗足 `garudapada`、中级持鬘 `maladhara`、上级喜乐 `sadamatta` | 2.3 米（设计） |
+| 四座宫殿正中的莲座，`role: 'king'` | 东 `dhrtarastra`、南 `virudhaka`、西 `virupaksha`、北 `vaisravana` | 2.85 米（设计；座面到门楣约 3.3 米） |
+
+- 考据：[figures/four-kings.md](../figures/four-kings.md)。身上有一点自己的光，照「四天王……身色光明」（长阿含 20）。
+- 不挂名字，不算人数，点不到；看不到大家时一起不画。两旁的守护神用同一个模型。
+- 画面在 `public/scene3d/figures.js`：主景出来以后一位一位下载，离得近的先，还差 30 米看得见就开始；70 米外不画（手机 45 米），最后 8 米一点一点淡掉；失败了不画，过几秒再试。呼吸只在着色器里动胸口和头，没有骨骼。
+- 换模型：改 `art/figures/<key>/model.glb`，跑 `node scripts/figures.mjs`（贴图转 webp 要 Python 和 Pillow），再跑 `node --test test/figures.test.js`。
+- 截图：`scripts/shots/figures.mjs`。
 
 ## 数字（2026-12-30，Intel Iris Xe，1280×800）
 
