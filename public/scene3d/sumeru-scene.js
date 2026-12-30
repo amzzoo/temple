@@ -6,7 +6,7 @@ import { POOLS, STAGES, buildSumeru, elevation } from '../shared/sumeru.js';
 import { seaGate } from './sea-gate.js';
 import { createFigures } from './figures.js';
 import { contacting, solidsOf } from './ground-shadow.js';
-import { environment } from './finish.js';
+import { environment, environmentStand } from './finish.js';
 import { pacer } from './warm.js';
 import { GOLD, LANDINGS, LAPIS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
@@ -93,39 +93,45 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
   field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110 });
 }
 
-export async function buildScene({ scene, renderer, lowPower = false, signal, first, later }) { // later：自己的人到了；地面用不到的大档等它，不抢（#758）
+export async function buildScene({ scene, renderer, lowPower = false, signal, first, later, early }) { // early(list)：先送去编译，不等；later：自己的人到了；地面用不到的大档等它，不抢（#758）
   const rest = pacer(signal), small = lowPower || !!renderer && !canSqueeze(renderer), soon = Promise.resolve(later), wait = soon.then(() => models(signal)), stone1 = soon.then(() => stonePicture(signal)); wait.catch(() => {}); stone1.catch(() => {}); // 等的时候先不报
   const root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
-  await rest(); const near = await rest.run(contacting({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
-    ...solidsOf(buildSumeru().blocks),
-    ...STAGES.filter((s) => s.key !== 'shore').flatMap((s) => [-1, 1].map((side) => ({ x: side * (s.half + (s.key === 'kings' || s.key === 'summit' || s.key === 'clouds' ? .5 : .4)), z: (s.z0 + s.z1) / 2, hx: .1, hz: (s.z0 - s.z1) / 2 }))),
-  ], lowPower ? 128 : 256, lowPower ? 512 : 1024));
-  keep(near.map); await rest(); const grains = keep(grain()); await rest();
+  await rest(); const grains = keep(grain());
   const rockMap = keep(new T.Texture()); Object.assign(rockMap, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, flipY: false, anisotropy: 4 }); // 山石的图，地面用不到，到了才放
-  const uniforms = { rockMap: { value: rockMap }, grainMap: { value: grains }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: near.map }, nearArea: { value: near.area } };
+  const uniforms = { rockMap: { value: rockMap }, grainMap: { value: grains }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: null }, nearArea: { value: null } };
   const old = { fog: scene.fog, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadow: renderer.shadowMap.enabled, type: renderer.shadowMap.type, auto: renderer.shadowMap.autoUpdate, before: scene.onBeforeRender };
 
-  // 反光用的环境：同一个天空
-  const stage = new T.Scene(), dome = skyMesh(uniforms, true);
-  stage.add(dome);
-  const env = keep(await environment(renderer, stage, signal)); dome.geometry.dispose(); dome.material.dispose();
   renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; // 压住金、银的高光；不亮的颜色不变
   scene.fog = null; // 远近的空气由各材质自己算（sumeru-look.js 的 AIR）
 
   const add = (o, cast = false, receive = false) => { o.castShadow = cast; o.receiveShadow = receive; o.matrixAutoUpdate = false; o.updateMatrix(); root.add(o); keep(o.geometry); keep(o.material); return o; };
-  const lace = keep(jewelled(uniforms, env.texture, { soft: !lowPower })); // 地面、栏、宫殿同一个材质，也就只编译一份（#758）
+  const stand = keep(environmentStand()), [paved, lace] = ['GROUND', 'WORKS'].map((part) => keep(jewelled(uniforms, stand, { soft: !lowPower, part }))); // 栏、宫殿同一个材质；地面的先好，所以分开（#758）
   const sky = add(skyMesh(uniforms)); sky.frustumCulled = false; sky.renderOrder = 4; // 最后画：被山挡住的天不用算
-  add(seaMesh(uniforms)).renderOrder = 3;
-  await rest(); { // 只有一件也写成实例：和栏、宫殿同一个着色器。第三、四个数（换远近用）是 0
-    const g = groundGeometry(), two = g.getAttribute('pair'), four = new Float32Array(two.count * 4); for (let i = 0; i < two.count; i++) { four[i * 4] = two.getX(i); four[i * 4 + 1] = two.getY(i); } g.setAttribute('pair', new T.BufferAttribute(four, 4));
-    const m = new T.InstancedMesh(g, lace, 1); m.setMatrixAt(0, new T.Matrix4()); add(m, false, true).name = 'ground';
-  }
+  const sea = add(seaMesh(uniforms)); sea.renderOrder = 3;
   // ---------- 光：和太阳同一个方向；阴影只在走远了才重画 ----------
   const sun = new T.DirectionalLight(0xffd29a, 3.7), air = new T.HemisphereLight(0xa9c8ff, 0x8a6a4c, .55), offset = SUN.clone().multiplyScalar(190), wide = lowPower ? 40 : 56;
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .07;
   Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: 5, far: 400 }); sun.shadow.camera.updateProjectionMatrix();
   Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });
   root.add(sun, sun.target, air); scene.add(root);
+  { // 灯和画面的设定齐了，地面的着色器马上送去编译；影子图、反光、几何在它编译的时候做
+    const bit = new T.InstancedMesh(new T.PlaneGeometry(), paved, 1); for (const [k, n] of [['color', 3], ['surface', 1], ['pair', 4]]) bit.geometry.setAttribute(k, new T.BufferAttribute(new Float32Array(4 * n), n));
+    bit.receiveShadow = true; early?.([bit, sky, sea]); bit.geometry.dispose(); bit.dispose();
+  }
+  await rest(); const near = await rest.run(contacting({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
+    ...solidsOf(buildSumeru().blocks),
+    ...STAGES.filter((s) => s.key !== 'shore').flatMap((s) => [-1, 1].map((side) => ({ x: side * (s.half + (s.key === 'kings' || s.key === 'summit' || s.key === 'clouds' ? .5 : .4)), z: (s.z0 + s.z1) / 2, hx: .1, hz: (s.z0 - s.z1) / 2 }))),
+  ], lowPower ? 128 : 256, lowPower ? 512 : 1024));
+  keep(near.map); uniforms.nearMap.value = near.map; uniforms.nearArea.value = near.area; await rest();
+  // 反光用的环境：同一个天空
+  const stage = new T.Scene(), dome = skyMesh(uniforms, true);
+  stage.add(dome);
+  const env = keep(await environment(renderer, stage, signal)); dome.geometry.dispose(); dome.material.dispose();
+  paved.envMap = lace.envMap = env.texture;
+  await rest(); { // 只有一件也写成实例：先送去编译的就是这一种。第三、四个数（换远近用）是 0
+    const g = groundGeometry(), two = g.getAttribute('pair'), four = new Float32Array(two.count * 4); for (let i = 0; i < two.count; i++) { four[i * 4] = two.getX(i); four[i * 4 + 1] = two.getY(i); } g.setAttribute('pair', new T.BufferAttribute(four, 4));
+    const m = new T.InstancedMesh(g, paved, 1); m.setMatrixAt(0, new T.Matrix4()); add(m, false, true).name = 'ground';
+  }
   scene.userData.ground = { elevation, flights: FLIGHTS, pads: LANDINGS }; // 访客的影子照这个贴地（ground-shadow.js）
   const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0); let field = null;
   const follow = (focus) => {

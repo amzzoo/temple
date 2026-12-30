@@ -45,3 +45,17 @@ test('先用的那一小份人物：和整份比，站、坐、走一样，内�
   const still = CLIPS.idle[0] * row, bow = (CLIPS.bow[0] + 9) * row; assert.deepEqual(out.slice(bow, bow + 64), out.slice(still, still + 64));
   assert.throws(() => unpackFirst(new ArrayBuffer(8)));
 });
+
+test('须弥山：几何还没做好就送去编译的那一份，正好是地面真的用的着色器；地面和宝作各编各的，没有画错的编号', async () => {
+  const { stubs } = await import('../scripts/build-stall.mjs'), { fakeRenderer } = await import('../scripts/shader-count.mjs'), { setWorld } = await import('../shared/rules.js'), { arrivals } = await import('../public/scene3d/warm.js'), T = await import('../public/vendor/three.module.min.js');
+  stubs(); setWorld({ map: 'sumeru' }); const { buildScene } = await import('../public/scene3d/sumeru-scene.js');
+  for (const lowPower of [false, true]) {
+    const scene = new T.Scene(), renderer = fakeRenderer(), life = new AbortController(), camera = new T.PerspectiveCamera(), come = arrivals(renderer, scene, camera, { signal: life.signal }), of = (o) => renderer.properties.get(o.material).currentProgram; let sent = null, same = null;
+    const b = await buildScene({ scene, renderer, lowPower, signal: life.signal, early(list) { come.early(list); sent = list.map(of); }, first() { const g = scene.getObjectByName('ground'); renderer.compile(g, camera, scene); same = of(g); } });
+    assert.ok(sent[0] && sent.length === 3); assert.equal(same, sent[0]);
+    b.update(1000, new T.Vector3(0, 2, 0)); const used = { GROUND: new Set(), WORKS: new Set() };
+    scene.traverse((o) => { const t = o.geometry?.attributes.surface; if (t && o.material.name === 'sumeru-jewel') for (const v of new Set(t.array)) used[o.material.defines.GROUND ? 'GROUND' : 'WORKS'].add(v); });
+    assert.ok([...used.GROUND].every((v) => v >= 20 && v <= 36), '地面多了没编进去的一种'); assert.ok([...used.WORKS].every((v) => v < 31 || v > 36), '宝作用了只有地面才有的一种');
+    b.dispose(); come.dispose(); life.abort(); scene.traverse((o) => o.geometry?.dispose());
+  }
+});

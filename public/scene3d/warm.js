@@ -95,7 +95,7 @@ function fader(renderer) {
 const EVERY = 160, MANY = 10; // 隔多久放一批（毫秒）、一批最多几件：一次放太多，传贴图、传顶点会停一下
 export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, rest = pacer(signal) } = {}) {
   let done; const all = new Promise((r) => { done = r; });
-  if (!parallel(renderer)) return { first: async () => {}, open: () => done(), frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
+  if (!parallel(renderer)) return { early() {}, first: async () => {}, open: () => done(), frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
   const known = new WeakMap(), lit = new WeakSet(), busy = new WeakSet(), held = new Map(), queue = new Set(), ready = new Set(), shades = [], had = new Set(), fade = fader(renderer), of = (m) => renderer.properties.get(m);
   let opened = false, running = false, last = 0, swaps = 0, spare = false;
   const mats = (o) => [o.material].flat().filter(Boolean), sort = (o) => [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.geometry?.attributes.color, !!o.geometry?.attributes.uv, !!o.geometry?.attributes.normal].join(); // 同一个材质，这几样不同就是不同的着色器
@@ -157,6 +157,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
   async function prepare() { const list = []; scene.traverse((o) => { if (o.material && drawn(o) && !held.has(o) && !met(o)) list.push(o); }); await compile(list); list.forEach(meet); }
   return {
     all,
+    early(list) { try { for (const o of list) o.updateMatrixWorld(); send(list); renderer.getContext().flush?.(); } catch (e) { console.warn('[3d] 着色器没有先编译：', e); } }, // 几何还没做好就先送去编译，不等
     async first(list = null) {
       scene.traverseVisible((o) => { if (o.isLight) lit.add(o); });
       if (!list) { list = []; scene.traverseVisible((o) => { if (o.material && drawn(o)) list.push(o); }); }

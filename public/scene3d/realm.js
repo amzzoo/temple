@@ -111,7 +111,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     // 做到一半失败时，把它已经放进来的拿掉，不会和顶替的混在一起
     const before = new Set(scene.children), look = { background: scene.background, fog: scene.fog, environment: scene.environment };
     let b, early = null; const first = (part = {}) => { early ??= show(part, pick(() => true)); }; // 场景建好天、地、路、灯就叫 first({ update, far })，不用等它
-    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first, later: people.ready }) || {}; }
+    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first, later: people.ready, early: come.early }) || {}; }
     catch (e) {
       if (life.signal.aborted) return;
       console.warn('[realm] 场景用简单的地面顶替：', e);

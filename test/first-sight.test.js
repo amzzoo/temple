@@ -15,4 +15,4 @@ for (const map of ['sumeru', 'trayastrimsa', 'paranirmita', 'yama', 'tushita', '
 
 // 真的 three、假的显卡，有 KHR_parallel_shader_compile：先编译再画的那一路整条走一遍（上面的 blank 走的是没有扩展的一路）
 import { count } from '../scripts/shader-count.mjs';
-for (const map of ['sumeru', 'trayastrimsa', 'paranirmita']) test(map + '：先送去编译的那一路建得起来，着色器不多', async () => { const n = { sumeru: 19, trayastrimsa: 18, paranirmita: 13 }[map]; assert.ok((await count(map, false)).users.size <= n, '着色器多了：先看能不能和已有的共用'); });
+for (const map of ['sumeru', 'trayastrimsa', 'paranirmita']) test(map + '：先送去编译的那一路建得起来，着色器不多', async () => { const n = { sumeru: 20, trayastrimsa: 18, paranirmita: 13 }[map]; assert.ok((await count(map, false)).users.size <= n, '着色器多了：先看能不能和已有的共用'); });
