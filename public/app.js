@@ -1,5 +1,8 @@
 import { createHold } from './hold.js';
+import { createEdge, pastEdge } from './edge.js';
 import { STOPS } from './shared/land.js';
+import { elevation as sumeruHeight } from './shared/sumeru.js';
+import { elevation as trayaHeight } from './shared/trayastrimsa.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -24,7 +27,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, approachPerson, regionAt, doorNear, walkable, findPath } from './shared/room.js';
+import { posAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -123,7 +126,7 @@ const sceneOpts = {
   walkTo: (p) => {
     hidePop();
     // 礼拜中点地面 = 中断礼拜走过去（#246）：第一段带旗标，服务器接受了才结束；被拒绝就照样拜
-    walker.to(p, null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); },
+    walker.to(pastEdge(p, WORLD), null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); },
       { interruptWorship: isWorshiping(S.people.get(S.me)) });
   },
   // 点到一个人（拖动镜头不算）：打开他的名牌（可以鞠躬）；点到自己就说明这是自己
@@ -191,11 +194,23 @@ let effectsPanel = scene.effects ? mountEffectsPanel($('#effectsPanel'),scene.ef
 // 同一条连线上把 3D 画面拆掉、在同一个 renderer 上建新的（#414 换地图）：入寺的状态（FX）照抄过去，画面参数面板重新接上。
 // 回传花了几毫秒。现在只有 ?debug 的测试用；换地图（#414 第 4b 步）收到别的地图的快照时会先 setWorld 再叫它
 // 山水和经景的程序走到才下载（#676）；下载好以前快照先留着（public/hold.js）
-let mountainKit = null, mountainJob = null;
-const loadMountain = () => mountainKit ? null : (mountainJob ||= Promise.all([import('./scene3d/mountain.js'), import('./scene3d/sutra.js')])
-  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.titles.indexOf(qp.get('realm')); }).catch((e) => { mountainJob = null; throw e; }));
+let mountainKit = null, realmKit = null;
+const loadMountain = () => Promise.all([import('./scene3d/mountain.js'), import('./scene3d/sutra.js')])
+  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.titles.indexOf(qp.get('realm')); });
+// 天上各处（#694）：走路的画面共用 realm.js，地方本身各一个模块；模块还没有或下载不到，realm.js 用简单的地面顶替
+const loadRealm = () => import('./scene3d/realm.js').then((k) => { realmKit = k; });
+const REALMS = {
+  sumeru: { elevation: (x, z) => sumeruHeight(x, z), load: () => import('./scene3d/sumeru-scene.js') },
+  trayastrimsa: { elevation: (x) => trayaHeight(x), load: () => import('./scene3d/trayastrimsa-scene.js') },
+};
+const isRealm = (map) => Object.hasOwn(REALMS, map);
+const jobs = {};
+const loadKit = (map) => {
+  const [name, have, get] = map === 'mountain' ? ['mountain', mountainKit, loadMountain] : isRealm(map) ? ['realm', realmKit, loadRealm] : [null, true];
+  return have ? null : (jobs[name] ||= get().finally(() => { delete jobs[name]; })); // 失败了下一次重新下载
+};
 const hold = createHold({
-  load: (m) => (m.t === 'snapshot' && m.map === 'mountain' && scene3d ? loadMountain() : null), handle: (m) => handle(m),
+  load: (m) => (m.t === 'snapshot' && scene3d ? loadKit(m.map) : null), handle: (m) => handle(m),
   onWait: () => { if (S.status !== 'demo') { setStatus('connecting'); banner('connecting'); } }, // 演示模式的横幅要一直在，不换掉。 // 看不到大家：不画别人、按钮变暗（诚实原则 2）
   onFail: (e) => { console.error(e); toast(trailText('load_error')); },
 });
@@ -203,15 +218,17 @@ function rebuildScene() {
   if (!scene3d) return null;
   const t0 = performance.now(), fx = { ...scene.FX }, renderer = scene3d.renderer;
   scene3d.dispose();
-  scene3d = (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'), { ...sceneOpts, renderer, showNPC:()=>showNPC, onPick });
-  if(scene3d.viewer) {
-    openSutra=mountainKit.bindScripture(scene3d.viewer, isChinese, onSutra, ()=>$('#places').focus());
+  const next={ ...sceneOpts, renderer, showNPC:()=>showNPC, onPick };
+  scene3d = isRealm(S.map) ? realmKit.createRealm($('#scene'),next,REALMS[S.map]) : (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'),next);
+  if(scene3d.ready) { // 山水和天上：模型走到才下载
     const mounted=scene3d;
     sceneOpts.onLoad({done:0,total:1,paused:false,failed:0,pausable:false});
     mounted.ready.then(()=>{
       if(scene3d===mounted)sceneOpts.onLoad({done:1,total:1,paused:false,failed:0,pausable:false});
     }).catch(e=>{console.error(e);toast(trailText('load_error'));});
-  }else{
+  }
+  if(scene3d.viewer)openSutra=mountainKit.bindScripture(scene3d.viewer, isChinese, onSutra, ()=>$('#places').focus());
+  else{
     openSutra=null;
     $('#sutra').hidden=true;
     document.body.classList.remove('vision');
@@ -290,7 +307,7 @@ $('#online').addEventListener('click', () => dayOpen(!$('.brand').classList.cont
 document.addEventListener('pointerdown', (e) => { if (!$('.brand').contains(e.target)) dayOpen(false); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') dayOpen(false); });
 $('.brand').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('.brand').contains(e.relatedTarget)) dayOpen(false); }); // 键盘 Tab 走开就收起
-function setStatus(s) { S.status = s; if (s === 'offline' || s === 'stopped') hold.reset(); /* 还在等下载的快照作废（#676） */ updOnline(); updDay(); if (s !== 'live' && s !== 'demo') { $('#scene').style.cursor = 'default'; hidePop(); Med.pending = 0; Med.cushion = null; endWorshipSound(); } lecture.update(); } // 断线：等确认的坐下作废（重连后照常再选）；余下的磬声不敲（重连后照快照的进度再排）
+function setStatus(s) { S.status = s; if (s !== 'live' && s !== 'demo') edge.reset(); /* 等着再送的换图作废（#673） */ if (s === 'offline' || s === 'stopped') hold.reset(); /* 还在等下载的快照作废（#676） */ updOnline(); updDay(); if (s !== 'live' && s !== 'demo') { $('#scene').style.cursor = 'default'; hidePop(); Med.pending = 0; Med.cushion = null; endWorshipSound(); } lecture.update(); } // 断线：等确认的坐下作废（重连后照常再选）；余下的磬声不敲（重连后照快照的进度再排）
 
 // ---------- 冷却显示（以服务器为准，本地只是提示） ----------
 const CD = {};
@@ -385,6 +402,12 @@ function goTap(key) {
   const to = WORLD.objects[key].to, place = mapName(to);
   walker.toObject(key, () => { if (canAct()) { send({ t: 'go', map: to }); toast(t('go_going', { place })); } }, (r) => { if (r !== 'rate') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); });
 }
+// 走到尽头自动换图（#673，public/edge.js）：没有牌子、不跳提示；换过去照样等服务器的快照
+const edge = createEdge({
+  find: () => { const p = canAct() && S.people.get(S.me), k = p ? edgeAt(posAt(p, Date.now())) : null; return k ? WORLD.objects[k].to : null; },
+  send: (map) => send({ t: 'go', map }),
+});
+setInterval(edge.tick, 150);
 function brickTap(key) {
   if (!canAct()) return toast(t('offline_act'));
   if (!S.bricks) return;
@@ -704,7 +727,9 @@ let directTrail=qp.has('land')||qp.has('realm');
 let firstRealm=-1; // 载入经景的程序以后才查得到（loadMountain）
 const tour=$('#tour');
 function updateTrail(watch){
-  $('#route').hidden=!!watch || RENDER_TEST || S.map==='bamboo';
+  $('#route').hidden=!!watch || RENDER_TEST || !['nalanda','mountain'].includes(S.map); // 游览只有这两处用得到
+  $('#btnTime').hidden=isRealm(S.map); // 天上不照人间的时辰、天气，预览在那里没有作用
+  if(isRealm(S.map))showTimePanel(false);
   toggleTour(false);renderTour();
   if (watch || RENDER_TEST) return;
   if(S.map==='mountain'){
@@ -921,7 +946,7 @@ setInterval(() => {
   const me = S.people.get(S.me), live = S.status === 'live' || S.status === 'demo';
   const c = me && live ? posAt(me, Date.now()) : null, near = c ? doorNear(c.x, c.z, 4) : null;
   // 往别张地图的入口（带 to 的物件，#414）：4 米内显示那张图的真实人数（服务器的 mc）
-  const portal = c && !near ? Object.values(WORLD.objects).find((o) => o.to && Math.hypot(o.x - c.x, o.z - c.z) < 4) : null;
+  const portal = c && !near ? Object.values(WORLD.objects).find((o) => o.to && !o.edge && Math.hypot(o.x - c.x, o.z - c.z) < 4) : null;
   if (portal) { const pn = S.mc?.[portal.to]; if (Number.isInteger(pn)) { el.textContent = t('portal_in', { place: mapName(portal.to), n: pn }); el.classList.add('on'); } else el.classList.remove('on'); return; }
   if (!near || regionAt(c.x, c.z) === near.id) { el.classList.remove('on'); return; }
   let n = S.rc?.[near.id];
@@ -945,7 +970,7 @@ function handle(m) {
       // 换地图（#414）：快照的 map 和画面现在的不一样（传送过去了、或重新整理时人在别张图）。先换 WORLD，再在同一条连线上重建画面；
       // 快照里的人（下面照常放进 S.people）就是新地图的人，旧地图的人不会留在画面上（诚实原则 1、2）
       const map = typeof m.map === 'string' ? m.map : 'nalanda';
-      if (map !== S.map) { setWorld({ map, courts: CFG.courts }); S.map = map; S.switchMs = rebuildScene(); }
+      if (map !== S.map) { edge.reset(); Steer.held.clear(); Steer.dir = null; Steer.stopping = false; /* 按着的键要重新按：镜头换了方向，不然会一直来回走 */ hidePop(); setWorld({ map, courts: CFG.courts }); S.map = map; S.switchMs = rebuildScene(); $('#sr').textContent = mapName(map); }
       if (map === 'nalanda' && Number.isInteger(CFG.courts) && CFG.courts !== WORLD.courts) { // 院落数只有那烂陀寺有
         // 记下"这个值已经重载过"（public/reload-mark.js）：同一个值只自动重载一次，不会一直重载（#97）
         if (!reloadedFor(store, location, CFG.courts)) { markReload(store, location, CFG.courts); location.reload(); return; }
@@ -997,7 +1022,7 @@ function handle(m) {
         toast(t({ taken: 'cushion_taken', monk: 'monk_cushion' }[m.reason] || 'slow_wait'));
         break;
       }
-      if (m.a === 'go') { toast(t({ far: 'far', cooldown: 'go_wait', worship: 'go_worship', busy: 'go_busy' }[m.reason] || 'go_target', { s: Math.max(1, Math.ceil((m.wait || 0) / 1000)) })); break; } // 传送被拒（#414）
+      if (m.a === 'go') { if (edge.onNo(m)) break; toast(t({ far: 'far', cooldown: 'go_wait', worship: 'go_worship', busy: 'go_busy' }[m.reason] || 'go_target', { s: Math.max(1, Math.ceil((m.wait || 0) / 1000)) })); break; } // 传送被拒（#414）
       if (m.a === 'hello') { if (S.status === 'watch') { S.turn = 0; watchBanner(); toast(t('watch_full')); } break; } // 观礼中想入寺，还是满的、或还没轮到（#116）
       if (m.a === 'move') { // 服务器不接受这一步：改回服务器认为的位置
         afterReject(S.people.get(S.me), m, Date.now()); // 只改此刻的位置，服务器那边原来的目的地还在走（#70 评审）
