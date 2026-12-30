@@ -56,6 +56,15 @@ const COL = {
   meRing: 0xf3e3b5, marker: 0xf3e3b5, arc: 0xf6e7b8, target: 0xf2c14e,
 };
 
+const newRenderer = (cv, lowPower) => new THREE.WebGLRenderer({ canvas: cv, antialias: !lowPower, powerPreference: 'low-power' });
+
+// 还没有地方的空画面：只有 renderer。网址 ?go= 直接去别处时先用它，不建那烂陀寺（#745），app.js 接着在同一个 renderer 上建那一处
+export function createStage(cv, lowPower) {
+  const renderer = newRenderer(cv, lowPower);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  return { ...createInert(), renderer, dispose() {} };
+}
+
 export function createScene3D(cv, opts) {
   const initAt = performance.now();
   // 拆掉（dispose，#414 换地图）：所有事件都挂在 life 上，abort 一次全部拿掉；disposed 以后画面回圈不再排下一帧
@@ -74,7 +83,7 @@ export function createScene3D(cv, opts) {
 
   // opts.renderer：沿用上一个画面的（#414 换地图）。renderer 自己的占位、查表贴图要 WebGL context 消失才会放，所以不要每次新建
   const ownRenderer = !opts.renderer;
-  const renderer = opts.renderer || new THREE.WebGLRenderer({ canvas: cv, antialias: !lowPower, powerPreference: 'low-power' });
+  const renderer = opts.renderer || newRenderer(cv, lowPower);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPower ? 1 : 1.5));

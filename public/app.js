@@ -9,16 +9,17 @@ import { elevation as nagaHeight } from './shared/naga.js';
 import { elevation as jetaHeight } from './shared/jeta.js';
 import { elevation as tushitaHeight } from './shared/tushita.js';
 import { elevation as peakHeight } from './shared/gijjhakuta.js';
+import { elevation as foguangHeight } from './shared/foguang.js';
 import { elevation as samyeHeight } from './shared/samye.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
 //           ② 连不上时不画别人、不显示人数。③ 所有"成功"提示都等服务器确认后才出现。
-import { PROTOCOL, ACTIONS, SEATS, WORLD, setWorld, WORSHIP_BOW_MS, WORSHIP_BOWS } from './shared/rules.js';
+import { PROTOCOL, ACTIONS, SEATS, WORLD, setWorld, isMap, WORSHIP_BOW_MS, WORSHIP_BOWS } from './shared/rules.js';
 import { I18N, LANGS, CJK, detectLang, translator, personName, dayRows, glueNumbers } from './i18n.js';
 import { Sound } from './audio.js';
 import { createLecturePlayer } from './lecture.js';
-import { createScene3D, createInert, webglOK } from './scene3d/index.js';
+import { createScene3D, createStage, createInert, webglOK } from './scene3d/index.js';
 import { createWalker, afterReject } from './walk.js';
 import { circuitPoints, lapRoute } from './scene3d/circuit.js';
 import { STEER_KEYS, steerDir, farthest, flySpot, flyTarget } from './steer.js';
@@ -102,6 +103,11 @@ let framed = false; try { framed = window.top !== window.self; } catch { framed 
 const RENDER_TEST=qp.has('render-test');
 const DEMO = RENDER_TEST || qp.has('demo') || framed;
 const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
+// ?go=<地图>（#745）：直接落在那一处的到达点。入寺的 hello 带上，由服务器放人；入寺快照来了就清掉，断线重连不再送。
+// goFirst：一开始就画那一处，不先建那烂陀寺；服务器放在别处的话，快照来了照平常换图
+let goTo = !DEMO && isMap(qp.get('go')) ? qp.get('go') : null;
+const goFirst = goTo === 'nalanda' ? null : goTo;
+if (goFirst) S.map = null; // 还没有画任何一处
 const environment = createEnvironment({ initialHour: qp.get('hour'), initialWeather: qp.get('weather'), nightMinutes: () => S.nightMinutes });
 const hourNow = () => environment.hour();
 const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
@@ -201,7 +207,7 @@ renderLoading();
 // Let the loading status paint before the synchronous base scene is built.
 if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 let scene3d = null;
-try { if (webglOK()) scene3d = createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
+try { if (webglOK()) scene3d = goFirst ? createStage($('#scene'), lowPower) : createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
 const NO3D = !scene3d;
 loadStage=NO3D?-1:2;
 entryTiming.mark('stage2');
@@ -226,6 +232,7 @@ const REALMS = {
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
   jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
   gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
+  foguang: { elevation: (x, z) => foguangHeight(x, z), load: () => import('./scene3d/foguang-scene.js'), models: [] },
   samye: { elevation: (x, z) => samyeHeight(x, z), load: () => import('./scene3d/samye-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
@@ -234,6 +241,7 @@ const isRealm = (map) => Object.hasOwn(REALMS, map);
 const ahead = {};
 const NEXT = {
   mountain: [{ map: 'sumeru', near: (p) => Math.hypot(p.x - WORLD.objects.toSumeru.x, p.z - WORLD.objects.toSumeru.z) < 40 }, // 走路约 17 秒
+    { map: 'foguang', near: (p) => p.x < -80 }, // 过了云顶塔，往西边山路走
     { map: 'samye', near: (p) => p.x > 134 }], // 到了藏寺前院
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
@@ -807,24 +815,6 @@ const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'
 const placeTitle=createPlaceTitle({lang:()=>LANG,name:mapName,busy:()=>Med.on}); // 到了一处，浮出地名（#717）
 let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
-// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=tushita、?go=naga、?go=jeta、?go=gijjhakuta、?go=samye：给维护者直接看那里的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
-let trip=isRealm(qp.get('go'))?qp.get('go'):null;
-const onEarth=(map)=>map==='jeta'||map==='gijjhakuta'; // 从竹林精舍走过去的，不上须弥山
-function tripStep(){
-  if(!trip)return;
-  if(S.map===trip){trip=null;return;}
-  const map=S.map, hop=(visit,to)=>{ send({t:'move',visit}); setTimeout(()=>{ if(trip&&S.map===map&&canAct())walker.to(to); },800); };
-  if(map==='nalanda')goTap(onEarth(trip)?'toBamboo':'toMountain');
-  else if(map==='bamboo'){ if(onEarth(trip))walker.to(WORLD.objects[trip==='jeta'?'toJeta':'toGijjhakuta']); else goTap('toNalanda'); }
-  else if(onEarth(map))walker.to(WORLD.objects.toBamboo);
-  else if(map==='mountain'){ if(onEarth(trip))goTap('toNalanda'); else if(trip==='samye')hop('tibet',WORLD.objects.toSamye); else hop('shore',WORLD.objects.toSumeru); }
-  else if(map==='samye')walker.to(WORLD.objects.toMountain);
-  else if(map==='sumeru'){ if(onEarth(trip)||trip==='samye')walker.to(WORLD.objects.toMountain); else if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
-  else if(map==='naga')walker.to(WORLD.objects.toSumeru);
-  else if(map==='trayastrimsa'){ if(trip==='yama'||trip==='tushita')hop('north',WORLD.objects.toYama); else walker.to(WORLD.objects.toSumeru); }
-  else if(map==='yama')walker.to(trip==='tushita'?WORLD.objects.toTushita:WORLD.objects.toTrayastrimsa);
-  else if(map==='tushita')walker.to(WORLD.objects.toYama);
-}
 let firstRealm=-1; // 载入经景的程序以后才查得到（loadMountain）
 const tour=$('#tour');
 function updateTrail(watch){
@@ -835,7 +825,6 @@ function updateTrail(watch){
   showCompare();
   if (watch || RENDER_TEST) return;
   placeTitle.arrive(S.map,scene.ready);
-  tripStep();
   if(S.map==='mountain'){
     directTrail=false;
     if(firstRealm>=0){openSutra?.(firstRealm);firstRealm=-1;}
@@ -1099,7 +1088,7 @@ function handle(m) {
       S.visits = { day: m.day, week: m.week, month: m.month }; S.dayAt = m.now; // 来访统计：快照那一刻的，之后不更新
       if (!m.http) { HW.entering = false; HW.lease = null; S.http = false; } // 连上了（入寺或实时观礼）：租约交给这条连线了
       if (m.watch) { S.free = m.free | 0; if (!m.http) setTurn(m); setStatus('watch'); watchBanner(); } // 普通观礼的候补位置看租约（renewLease）
-      else { watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); if (!DEMO) { versionWatch.check(); showNewVersion(); } } // 重连成功也查一次有没有只改前端的新版本（#330）
+      else { goTo = null; watchOn(W, 'snapshot', m); setStatus(DEMO ? 'demo' : 'live'); banner(DEMO ? demoBanner : null); if (!DEMO) { versionWatch.check(); showNewVersion(); } } // 重连成功也查一次有没有只改前端的新版本（#330）
       if (!DEMO && !m.http) conn.live();
       if (!m.http) entryTiming.mark('snap'); // 入寺的计时到这里结束（#588）
       if (!m.http || !HW.got) lecture.refresh(); // 普通观礼每几秒一份快照：节目单只在第一次拿
@@ -1260,7 +1249,7 @@ const conn = createConn({
   onOpen: (sock) => { // 选了观礼（#116）：还没真的入寺，断线重连也照样观礼（public/watch.js）
     const h = HW.entering ? enterOf(PROTOCOL, token) : helloOf(W, PROTOCOL, token);
     if (HW.lease) h.lease = HW.lease; // 看共享画面的人入寺、改看实时：照原来的候补位置（#200）
-    const [hm, ticket] = helloToSend(h, SS); // 测试 / 维护标识（#579）：入寺的 hello 带上票，送出去就删掉
+    const [hm, ticket] = helloToSend(h, SS, goTo); // 测试 / 维护标识（#579）：入寺的 hello 带上票，送出去就删掉
     sock.send(JSON.stringify(hm));
     if (ticket) dropBadge(SS);
   },
@@ -1276,7 +1265,7 @@ const conn = createConn({
 function send(m) {
   let ok;
   let ticket = null;
-  if (!demo) [m, ticket] = helloToSend(m, SS); // 观礼中轮到入寺的 hello（#579）
+  if (!demo) [m, ticket] = helloToSend(m, SS, goTo); // 观礼中轮到入寺的 hello（#579）
   if (demo) { demo.send(m); ok = true; } else ok = conn.send(JSON.stringify(m));
   if (ticket && ok) dropBadge(SS);
   // 静坐中送出移动 = 要起身（服务器的规则，见 docs/PROTOCOL.md）。先记下这一步，等服务器接受了（自己的 ev:move，目的地对得上）
@@ -1497,4 +1486,9 @@ setInterval(()=>{
   $('#scenePerformance').textContent=[frame,render,resources].join(' · ');
 },750);
 applyLang();
+if (goFirst && scene3d) { // ?go=：建那一处（#745）。程序下载不到就先空着，入寺快照来了照平常再试
+  REALMS[goFirst]?.load().catch(() => {}); // 和走路的程序同时下载
+  try { await loadKit(goFirst); setWorld({ map: goFirst }); S.map = goFirst; rebuildScene(); } catch (e) { console.error(e); }
+  requestAnimationFrame(() => requestAnimationFrame(() => sceneOpts.onFirstFrame()));
+}
 if (qp.has('debug')) window.__js = { S, get scene() { return scene; }, rebuild: rebuildScene, Med, send, walker, handle, lecture }; // 只给测试用（scene 是 getter：rebuild 以后拿到的是新的）
