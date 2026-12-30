@@ -15,6 +15,13 @@ export function orbit(target, yaw, pitch, dist) {
   const h = Math.cos(pitch) * dist;
   return { x: target.x + Math.sin(yaw) * h, y: target.y + Math.sin(pitch) * dist, z: target.z + Math.cos(yaw) * h };
 }
+// 刚从尽头的入口进来：背对那个入口，看向里面。附近没有入口（例如重新整理）就照旧看向北。物件写了 seen：直线这么多米以内都算附近（带子比较远、或路会转弯）
+export function arrivalYaw(at, w) {
+  const far = (o) => (o.seen ? Math.hypot(o.x - at.x, o.z - at.z) : o.hd > o.hw ? (Math.abs(o.z - at.z) <= o.hd ? Math.abs(o.x - at.x) : 99) : Math.abs(o.x - at.x) <= o.hw ? Math.abs(o.z - at.z) : 99);
+  const near = Object.values(w.objects).filter((o) => o.edge && far(o) < (o.seen || 12)).sort((a, b) => far(a) - far(b))[0];
+  if (near && near.hd > near.hw) return near.x > at.x ? Math.PI / 2 : -Math.PI / 2; // 入口开在东西两边
+  return near && near.z < at.z ? Math.PI : 0;
+}
 // 镜头往外拉多远不会钻进框里（#360：绕塔时镜头不钻进塔）：从 target 沿 (yaw, pitch) 往外，碰到第一个框（往外放 pad 米）就停在那里。
 // boxes：{x0,x1,y0,y1,z0,z1}（世界座标）。target 已经在放大的框里（贴着塔站）：那个框照原来的大小算，不让镜头停在头上
 export function armLength(target, yaw, pitch, dist, boxes, pad = 0.4) {

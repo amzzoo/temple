@@ -29,3 +29,16 @@ test('高低：中轴上一路往上，没有断开的台阶；殿朝西，正�
   let last = 0; for (let x = GATE.x; x <= ROWS[4]; x += .05) { const y = elevation(x, 0); assert.ok(y >= last - 1e-9 && y - last < .12, `${x.toFixed(2)}`); last = y; } assert.equal(last, FLOOR);
   assert.equal(elevation(KILN.x0 + 1, 0), KILN.y); assert.ok(ROWS[0] < ROWS[4] && ALTAR.x0 > ROWS[1]);
 });
+
+test('接进网站：云顶塔院西边的山路走得到尽头，两边的带子互通，回来落在山路口（#714）', async () => {
+  const { buildMountain, STOPS, TRAIL, trailZ, elevation: hill } = await import('../shared/land.js'), { Room, edgeAt } = await import('../shared/room.js');
+  const M = buildMountain(), up = M.objects.toFoguang, out = w.objects.toMountain, room = new Room({ now: () => 1e9, maps: { mountain: M, foguang: w } });
+  for (const s of STOPS) assert.ok(findPath(s, { x: up.x, z: up.z }, M), s.key);
+  assert.ok(findPath(M.arrive.foguang, STOPS[0], M)); assert.ok(findPath(w.spawn, { x: out.x, z: out.z }, w));
+  assert.equal(edgeAt(M.arrive.foguang, M), null); assert.equal(edgeAt(w.spawn, w), null);
+  let last = 15; for (let x = TRAIL.x0; x >= TRAIL.x1; x -= .1) { const y = hill(x, trailZ(x)); assert.ok(y >= last - 1e-6 && y - last < .12, String(x)); last = y; }
+  const p = room.join('foguangabcdefghijklmnop').person; p.map = 'mountain'; p.x = p.dx = up.x; p.z = p.dz = up.z; assert.equal(edgeAt(p, M), 'toFoguang');
+  assert.equal(room.go(p.id, 'foguang').from, 'mountain'); assert.ok(Math.hypot(p.x - w.spawn.x, p.z) < 3); assert.equal(w.fly, undefined);
+  p.x = p.dx = out.x; p.z = p.dz = out.z; p.last.go = 0; assert.equal(edgeAt(p, w), 'toMountain');
+  assert.equal(room.go(p.id, 'mountain').from, 'foguang'); assert.ok(Math.hypot(p.x - M.arrive.foguang.x, p.z - M.arrive.foguang.z) < 2);
+});

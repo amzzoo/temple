@@ -97,3 +97,4 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - `scripts/video/`：竖屏成果短片（#701），换镜头表就能重做，说明在它的 README；成片在 `media` 分支，不进 main。
 - 夜摩天（#706）：地图 `shared/yama.js`；画面 `public/scene3d/yama-scene.js`，形体 `yama-forms.js`、材质和天光 `yama-light.js`、塔壁的画 `yama-mural.js`，都用程序画，没有模型档；考据 `docs/sutra/places/yama.md`。
 - 龙宫（#705）：地图 `shared/naga.js`；画面 `public/scene3d/naga-scene.js`，形体 `naga-parts.js`、水和光 `naga-water.js`；须弥山东岸的入口 `sea-gate.js`；考据 `docs/sutra/places/naga.md`。
+- 五台山佛光寺（#714）：地图 `shared/foguang.js`；画面 `public/scene3d/foguang-scene.js`，东大殿 `foguang-hall.js`、院落山林 `foguang-yard.js`、光和材质 `foguang-look.js`、拼构件 `foguang-kit.js`；山水寺院那边的山路 `foguang-trail.js`；考据 `docs/sutra/places/foguang.md`。

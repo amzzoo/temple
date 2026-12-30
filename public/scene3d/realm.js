@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
 import { createFlights, flySpotOf, HIGH } from './flight.js';
-import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
+import { armLength, arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt, walkable } from '../shared/room.js';
 
@@ -24,13 +24,7 @@ export function groundPick(o, d, elevation, far = 180) {
   return null;
 }
 
-// 刚从尽头的入口进来：背对那个入口，看向里面。附近没有入口（例如重新整理）就照旧看向北
-export function arrivalYaw(at, w) {
-  const far = (o) => (o.hd > o.hw ? (Math.abs(o.z - at.z) <= o.hd ? Math.abs(o.x - at.x) : 99) : Math.abs(o.x - at.x) <= o.hw ? Math.abs(o.z - at.z) : 99);
-  const near = Object.values(w.objects).filter((o) => o.edge && far(o) < 12).sort((a, b) => far(a) - far(b))[0];
-  if (near && near.hd > near.hw) return near.x > at.x ? Math.PI / 2 : -Math.PI / 2; // 入口开在东西两边
-  return near && near.z < at.z ? Math.PI : 0;
-}
+export { arrivalYaw };
 
 // 地方还没载好时的背景：从淡青到天边的米白，和天上各处的天空接近；不用灯光，不会是黑的
 function dawn() {
@@ -140,10 +134,14 @@ export function createRealm(cv, opts, { elevation, load }) {
   const lift = () => eyeLevel(cam.dist);
   let soar = 0; // 自己飞得多高（0 到 1）：镜头跟着拉远、抬高，落地回到原来的；cam 是访客自己转的，不改它
   const focus = new THREE.Vector3(WORLD.spawn.x, lift() + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
+  let arm = Infinity; // 场景说了哪里是实心的（built.solids，世界座标的框），镜头就停在它前面：马上收，慢慢放
   function placeCamera() {
-    const c = orbit(focus, cam.yaw, Math.min(CAM.pitchMax, cam.pitch + .16 * soar), cam.dist * (1 + .55 * soar) + 2 * soar);
+    const pitch = Math.min(CAM.pitchMax, cam.pitch + .16 * soar), want = cam.dist * (1 + .55 * soar) + 2 * soar;
+    if (built?.solids) { const free = Math.min(want, Math.max(CAM.min, armLength(focus, cam.yaw, pitch, want, built.solids, .15))); arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); }
+    const c = orbit(focus, cam.yaw, pitch, Math.min(want, arm));
     camera.position.set(c.x, Math.max(c.y, elevation(c.x, c.z) + eyeFloor(cam.dist)), c.z);
-    camera.lookAt(focus);
+    // 镜头被挡得很近时往下看一点，人还在画面里
+    const near = arm < cam.dist ? lift() - eyeLevel(arm) : 0; focus.y -= near; camera.lookAt(focus); focus.y += near;
     camera.updateMatrixWorld();
   }
 

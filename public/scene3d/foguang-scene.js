@@ -2,7 +2,7 @@
 // 位置和尺寸只从 shared/foguang.js 读；哪些有来源、哪些是设计见 docs/sutra/places/foguang.md。
 // 光和材质在 foguang-look.js；东大殿的构件在 foguang-hall.js；其余在 foguang-yard.js。镜头、访客、点地面由 realm.js 做；人物还没有做，佛坛上只留座。
 import * as T from '../vendor/three.module.min.js';
-import { HALL, FLOOR, TOP, COLUMN, LINES, ROWS, PILLAR857, PILLAR877, PINES, PAGODA, BASES } from '../shared/foguang.js';
+import { buildFoguang, elevation, KILN, MID, STAIR, STEP1, HALL, FLOOR, TOP, COLUMN, LINES, ROWS, PILLAR857, PILLAR877, PINES, PAGODA, BASES } from '../shared/foguang.js';
 import { SUN, textures, uniforms, look, sky, fog, contact } from './foguang-look.js';
 import * as H from './foguang-hall.js';
 import * as Y from './foguang-yard.js';
@@ -63,16 +63,28 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   root.add(contact(pads));
 
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true); if (renderer) renderer.shadowMap.needsUpdate = true;
+  // 看得见的踏步：访客踩在那一级上，影子照着折（ground-shadow.js）
+  const front = HALL.x - HALL.hx - HALL.out;
+  scene.userData.ground = { elevation, flights: [
+    { axis: 'x', from: STEP1.x0, to: STEP1.x1, y0: 0, y1: MID.y, n: STEP1.n, half: STEP1.half },
+    { axis: 'x', from: KILN.stepX, to: KILN.x0, y0: MID.y, y1: KILN.y, n: KILN.steps, half: STAIR.half },
+    { axis: 'x', from: STAIR.x0, to: STAIR.x0 + STAIR.n * STAIR.tread, y0: KILN.y, y1: TOP, n: STAIR.n, half: STAIR.half },
+    { axis: 'x', from: front - HALL.steps * .35, to: front, y0: TOP, y1: FLOOR, n: HALL.steps, half: HALL.stepHalf },
+  ] };
+  // 镜头不钻进窑室的砖里（门洞的券顶、两边的砖墙），也不隔着东大殿的门扇、窗、山墙、后墙看人
+  const walls = Object.entries(buildFoguang().blocks).filter(([k]) => /^(door|window|gable)/.test(k)).map(([, p]) => { const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return { x0: Math.min(...xs) + .3, x1: Math.max(...xs) - .3, z0: Math.min(...zs) + .3, z1: Math.max(...zs) - .3, y0: FLOOR, y1: FLOOR + 4.4 }; });
+  walls.push({ x0: ROWS[4] - .3, x1: ROWS[4] + .3, z0: -hz, z1: hz, y0: FLOOR, y1: FLOOR + 5 });
+  const kiln = { x0: KILN.x0, x1: KILN.x1, y1: KILN.y + 4.1 }, solids = [{ ...kiln, y0: KILN.y + 3.55, z0: -KILN.half, z1: KILN.half }, ...[-1, 1].map((s) => ({ ...kiln, y0: KILN.y, z0: s < 0 ? -KILN.half : 1.6, z1: s < 0 ? -1.6 : KILN.half })), ...walls];
   const base = hemi.intensity;
   return {
-    root, sun,
+    root, sun, solids,
     update(_tms, focus) {
       if (!focus) { U.ambK.value = 1; hemi.intensity = base; return; }
       // 访客走进殿里：照访客的天光暗下来；殿本身的明暗在材质里算，乘回去，不跟着变
       const d = Math.min(1, Math.max(0, (focus.x - ROWS[0] + .6) / 3)) * (Math.abs(focus.z) < hz ? 1 : 0), k = 1 - .35 * d; hemi.intensity = base * k; U.ambK.value = 1 / k;
     },
     dispose() {
-      root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.name === 'contact') o.material.map.dispose(); o.material.dispose(); } }); sun.shadow.dispose();
+      delete scene.userData.ground; root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.name === 'contact') o.material.map.dispose(); o.material.dispose(); } }); sun.shadow.dispose();
       for (const x of [...Object.values(tex), ...Object.values(mat)]) x.dispose(); Object.assign(scene, old); if (kept) Object.assign(renderer.shadowMap, { enabled: kept.on, autoUpdate: kept.auto, type: kept.type });
     },
   };
