@@ -1,8 +1,8 @@
 {
-  "protocol": 65,
-  "why": "PROTOCOL 65 还没发布：龙宫扩大重做（#762）",
+  "protocol": 66,
+  "why": "PROTOCOL 66 还没发布：龙宫扩大重做（#762）；65 给嵩岳寺（#763）",
   "files": {
-    "shared/rules.js": "3226f0873e19bbd1001af9ca532b791c5595584cb27f60cbc554007d2dfad42b",
+    "shared/rules.js": "173f1d76c168a7a008aedb1bc7772ace710df3286a87b35c591d1aaded67d614",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
