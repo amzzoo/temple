@@ -1,0 +1,65 @@
+// 静山寺 · 龙宫的建筑零件（#762）：近处的细节不靠面数，靠一张在 Blender 里做的浮雕贴图（naga-trim.webp：莲瓣、嵌宝、水纹、龙、卷草、瓦、四块龛板）。
+// 一片平的四角面贴上一条，就有起伏、有凹处的暗、有包金；底色照顶点颜色，所以同一条可以是绀琉璃、砗磲、珊瑚。怎么做的：art/vista/naga_trim.py。
+import * as T from '../vendor/three.module.min.js';
+import { Mould } from './naga-parts.js';
+
+export const BANDS = { petal: [8, 96], gems: [112, 64], wave: [184, 112], dragon: [304, 160], scroll: [472, 96], tile: [576, 160], panels: [744, 256] }; // 从上往下 [起点, 高]，像素；和 naga_trim.py 一样
+const PX = 1024, NET = 2; // uv.y 从 2 到 3 是金交露（着色器里画的网），-1 是没有花纹
+export const LOTUS = 0, BRANCH = 1, FISH = 2, WINDOW = 3; // 四块龛板
+
+export class Relief extends Mould {
+  constructor(soft) { super(soft); this.t = []; this.next = []; }
+  v(a, n) { super.v(a, n); const q = this.next.shift(); this.t.push(q ? q[0] : 0, q ? q[1] : -1); }
+  uv4([a, b, c, d], [A, B, D, E]) { // 四角面和四个贴图座标：左下、右下、右上、左上
+    const flat = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-5;
+    if (!flat(a, b)) { this.next = [A, B, D]; this.tri(a, b, c); } if (!flat(c, d)) { this.next = [A, D, E]; this.tri(a, c, d); } this.next = []; return this;
+  }
+  strip(q, band, u0, u1, v0 = 0, v1 = 1) { const [y, h] = BANDS[band], at = (u, v) => [u, (y + h * (1 - v)) / PX]; return this.uv4(q, [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]); }
+  panel(q, k) { const e = .004; return this.strip(q, 'panels', k / 4 + e, (k + 1) / 4 - e, .015, .985); }
+  net(q, cells) { return this.uv4(q, [[0, NET + 1], [cells, NET + 1], [cells, NET + .001], [0, NET + .001]]); }
+  // 一条带子平着绕一圈盒子：band 的花样照高度等比，整朵整朵地接
+  course(x0, z0, x1, z1, y0, y1, band, sides = 'sens', out = 0) {
+    for (const s of sides) {
+      const [a, b] = { s: [[x0, z1], [x1, z1]], n: [[x1, z0], [x0, z0]], e: [[x1, z1], [x1, z0]], w: [[x0, z0], [x0, z1]] }[s], [ox, oz] = { s: [0, out], n: [0, -out], e: [out, 0], w: [-out, 0] }[s];
+      this.strip([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0] + ox, y1, b[1] + oz], [a[0] + ox, y1, a[1] + oz]], band, 0, repeats(band, Math.hypot(b[0] - a[0], b[1] - a[1]), y1 - y0));
+    }
+    return this;
+  }
+  // 圆筒上的一条
+  drum(x, z, r0, y0, r1, y1, n, band, times = 0) {
+    const w = times || Math.max(1, Math.round(repeats(band, (r0 + r1) * Math.PI, y1 - y0) * 4) / 4), P = (i, r, y) => { const a = i / n * Math.PI * 2; return [x + Math.sin(a) * r, y, z + Math.cos(a) * r]; };
+    for (let i = 0; i < n; i++) this.strip([P(i, r0, y0), P(i + 1, r0, y0), P(i + 1, r1, y1), P(i, r1, y1)], band, i / n * w, (i + 1) / n * w); return this;
+  }
+  // 屋顶：檐口外伸、坡面内凹、檐角翘起；瓦是贴图，筒瓦顺着坡直直下来，被四条脊截断
+  tiled({ x = 0, z = 0, ex, ez, tx, tz, y0, y1, lift = 1.4, steps = 4, tile = 'navy', soffit = 'agate', gem = 'coral', deep = .5, across = [-1, -.93, -.8, -.5, 0, .5, .8, .93, 1], ridge = .24 }) {
+    const at = (s, u, v, up = 0) => { const hx = ex + (tx - ex) * v, hz = ez + (tz - ez) * v, k = Math.abs(u) ** 6 * (1 - v) ** 2, y = y0 + (y1 - y0) * v ** 1.5 + lift * k + up, o = 1 + .035 * k, [a, b] = [[u * hx * o, hz * o], [hx * o, -u * hz * o], [-u * hx * o, -hz * o], [-hx * o, u * hz * o]][s]; return [x + a, y, z + b]; };
+    const [ty, th] = BANDS.tile, pitch = 7.6;
+    for (let s = 0; s < 4; s++) for (let i = 1; i < across.length; i++) {
+      const a = across[i - 1], b = across[i], L = s % 2 ? ez : ex, l = s % 2 ? tz : tx, U = (u, v) => u * (L + (l - L) * v) / pitch, V = (e) => (ty + th * (e ? .02 : .98)) / PX;
+      for (let j = 0; j < steps; j++) { const v0 = j / steps, v1 = (j + 1) / steps; this.ink(tile, 1.05 + .35 * v0).uv4([at(s, a, v0), at(s, b, v0), at(s, b, v1), at(s, a, v1)], [[U(a, v0), V(0)], [U(b, v0), V(0)], [U(b, v1), V(1)], [U(a, v1), V(1)]]); }
+      const w = 7.2; this.ink(gem).strip([at(s, a, 0, -deep), at(s, b, 0, -deep), at(s, b, 0, .05), at(s, a, 0, .05)], 'gems', a * L / w, b * L / w); // 檐口：嵌宝的金边
+      const under = (u) => { const p = at(s, u, .34, 0); p[1] = y0 - deep - .25; return p; }; this.ink(soffit, .9).strip([under(b), under(a), at(s, a, 0, -deep), at(s, b, 0, -deep)], 'scroll', b * L / 9, a * L / 9); // 檐底：卷草
+    }
+    for (let s = 0; s < 4; s++) { const p = Array.from({ length: 5 }, (_, i) => new T.Vector3(...at(s, 1, (i / 4) ** 1.3, ridge * .5))), tip = p[0].clone().sub(p[1]).setY(0).normalize(); p.unshift(p[0].clone().addScaledVector(tip, ridge * 1.6).add(new T.Vector3(0, ridge * 2.6, 0))); this.ink('gold').tube(p, [ridge * .15, ridge * .75, ridge, ridge * .9, ridge * .85, ridge * .8], 5); }
+    const top = [0, 1, 2, 3].map((s) => at(s, 1, 1, .1)); this.ink('gold').quad(...top); return this;
+  }
+  // 一段圆拱：两片拱脸、拱底；cx 中心，w 半宽，脚 y0、起拱 y1，厚 z0…z1，外框是方的到 top
+  arch(cx, w, y0, y1, half, top, z0, z1, n = 8, face = 'lapis') {
+    const P = (i) => { const a = i / n * Math.PI; return [cx + Math.cos(a) * w, y1 + Math.sin(a) * w]; }, O = (i) => { const a = i / n * Math.PI, c = Math.cos(a), s = Math.sin(a), k = Math.min(half / Math.max(Math.abs(c), 1e-6), (top - y1) / Math.max(s, 1e-6)); return [cx + c * k, y1 + s * k]; };
+    for (let i = 0; i < n; i++) { const [a, b, c, d] = [P(i), P(i + 1), O(i), O(i + 1)]; this.ink(face).quad([...a, z1], [...c, z1], [...d, z1], [...b, z1]).quad([...b, z0], [...d, z0], [...c, z0], [...a, z0]); this.ink('gold').quad([...b, z0], [...a, z0], [...a, z1], [...b, z1]);
+      const g = (p, q = 1.13) => [cx + (p[0] - cx) * q, y1 + (p[1] - y1) * q]; for (const [z, f] of [[z1 + .03, 1], [z0 - .03, -1]]) { const e = [[...a, z], [...g(a), z], [...g(b), z], [...b, z]]; this.quad(...(f > 0 ? e : e.reverse())); } } return this;
+  }
+  done() { const g = super.done(); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(this.t), 2)); return g; }
+}
+export const repeats = (band, long, high) => Math.max(.125, Math.round(long / (high * PX / BANDS[band][1]) * 8) / 8);
+// 没有花纹的几何也补上 uv，全场才能用同一种材质
+export function plain(g) { if (!g.attributes.uv) { const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) a[i * 2 + 1] = -1; g.setAttribute('uv', new T.BufferAttribute(a, 2)); } return g; }
+export function sways(g) { const m = g.attributes.mat; for (let i = 0; i < m.count; i++) m.setX(i, -1); return plain(g); } // 会随水摇的：海草、扇珊瑚
+
+// 四层灰阶图合成一张 RGBA：法线 x、法线 y、明暗、包金
+export async function loadTrim(low, signal) {
+  const r = await fetch(`/textures/naga-trim${low ? '-half' : ''}.webp`, { signal }); if (!r.ok) throw new Error('Trim HTTP ' + r.status);
+  const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), n = im.width; let px = Uint8Array.of(128, 128, 230, 0), size = 1;
+  if (im.height === n * 4 && globalThis.document) { const c = document.createElement('canvas'); c.width = n; c.height = n * 4; const k = c.getContext('2d', { willReadFrequently: true }); k.drawImage(im, 0, 0); const d = k.getImageData(0, 0, n, n * 4).data, m = n * n; size = n; px = new Uint8Array(m * 4); for (let i = 0; i < m; i++) for (let j = 0; j < 4; j++) px[i * 4 + j] = d[(i + j * m) * 4]; }
+  im.close?.(); const t = new T.DataTexture(px, size, size, T.RGBAFormat); t.wrapS = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = low ? 2 : 6; t.needsUpdate = true; return t;
+}
