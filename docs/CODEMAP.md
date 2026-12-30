@@ -87,3 +87,4 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 #73 画面参数只存在本机 `js_effects_v1`，不发业务消息。低功耗设备或触屏初次默认关闭草、落叶、接触阴影、法线，保留手动选择；没有自动画质。立体砖每帧最多构建一段，另设 2ms 启动预算，可见最多 24 段、不可见缓存 8 段；关闭即释放实例。殿内剖开屋顶显示内部，装饰柱落在既有墙占地，不改 WORLD。地面混合纹理和法线均为程序生成，法线不是扫描资产；接触阴影为柔边贴地平面。
 - `shared/sumeru.js`、`shared/trayastrimsa.js`：须弥山、忉利天的地图（#668、#672、#673），走到尽头换图。没有人的地图不开兴趣范围的 worker（`server/main.js` 的 `wakeAoi` / `restAoi`，空了 `AOI_IDLE_MS` 60 秒就停；`/health` 的 `maps` 写 `idle`）。
 - 经景走到才下载（#676）：`public/hold.js`（下载好以前把服务器的消息照顺序留着，断线作废）；`scripts/split-sutra.mjs`（`scripts/sutra.py` 做出 `art/sutra.bin` 以后跑，拆成 `public/models/sutra-<构件>.bin`，一个构件一个档）；`scripts/shot.mjs`（开一个显卡版 Chrome 走页面、截图、列下载量和错误，已经有一个在跑就不开）。
+- `public/scene3d/realm.js`：天上各处共用的步行画面（#694），接口同 `createMountain`；每个地方一个 `*-scene.js`，输出 `buildScene()`，没有或载入失败就用共享地图的地面和方块顶替。`public/edge.js`：走到尽头自动送 `go`，冷却到期再送。`scripts/shots/heaven.mjs`：用 `scripts/shot.mjs` 走一遍湖山 → 须弥山 → 忉利天 → 回来。
