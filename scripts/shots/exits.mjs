@@ -23,6 +23,7 @@ export default async function ({ app, ev, send, until, shot, sleep, args }) {
       const moved = p().map !== map; await enter(map); const o = room.maps[map].world.objects[key], [x, z] = at(o);
       await ev(`(()=>{const r=document.querySelector('#tSlider');r.value=${hour ?? 10};r.dispatchEvent(new Event('input',{bubbles:true}));r.dispatchEvent(new Event('change',{bubbles:true}))})()`);
       if (phone) { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(800); }
+      if (phone) { await ev(`Object.assign(__js.S.people.get(__js.S.me),{x:0,z:0,dx:0,dz:0,mt:Date.now()})`); await sleep(500); } // 刚从那一头过来：先离开过出口，地名才会出来
       Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() });
       await ev(`(()=>{const q=__js.S.people.get(__js.S.me);Object.assign(q,{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()});Object.assign(__js.scene.debug.cam,{yaw:${Math.atan2(x - o.x, z - o.z)},pitch:${pitch},dist:${dist}})})()`);
       await sleep(moved ? 3500 : 2500); await shot(name);
