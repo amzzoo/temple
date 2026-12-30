@@ -62,8 +62,10 @@ export function buildTrayastrimsa() {
   return {
     map: TRAYA_ID,
     walk: [[-G, -G], [G, -G], [G, za], [x1, za], [x1, zb], [G, zb], [G, G], [-G, G]],
-    spawn: { x: 0, z: 80, r: 1.5 },
-    objects: {}, blocks, regions: {}, courts: 0,
+    spawn: { x: 0, z: 76, r: 1.5 },
+    // 走到南边尽头就回须弥山顶（edge：没有牌子，走进范围就换）
+    objects: { toSumeru: { x: 0, z: 86, reach: 4, to: 'sumeru', edge: true } },
+    blocks, regions: {}, courts: 0,
     zones: {
       city: { x0: -C, x1: C, z0: -C, z1: C },
       hall: { x0: -HALL.half, x1: HALL.half, z0: -HALL.half, z1: HALL.half },

@@ -1,0 +1,77 @@
+// 须弥山 ⇄ 忉利天（#673）：走到尽头换图、落在来的那个入口、同图互见、没有人的地图不开 worker
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { WebSocket } from 'ws';
+import { edgeAt, nearObject, walkable, findPath } from '../shared/room.js';
+import { PROTOCOL } from '../shared/rules.js';
+import { buildSumeru } from '../shared/sumeru.js';
+import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
+import { decode } from '../shared/wire.js';
+import { start } from '../server/main.js';
+
+const S = buildSumeru(), T = buildTrayastrimsa();
+const EDGE = { sumeru: { x: 0, z: -131 }, trayastrimsa: { x: 0, z: 83 } };
+
+test('尽头走得到、走进去才触发；两边的落脚点都不在触发范围里（不会来回弹）', () => {
+  for (const [w, from, key] of [[S, EDGE.sumeru, 'toTrayastrimsa'], [T, EDGE.trayastrimsa, 'toSumeru']]) {
+    assert.ok(walkable(from.x, from.z, w)); assert.ok(findPath(w.spawn, from, w));
+    assert.equal(edgeAt(from, w), key); assert.ok(nearObject(key, from, w));
+  }
+  for (const [w, s] of [[S, S.spawn], [S, S.arrive.trayastrimsa], [T, T.spawn]])
+    for (let a = 0; a < 6.28; a += 0.2) {
+      const p = { x: s.x + s.r * 1.42 * Math.cos(a), z: s.z + s.r * 1.42 * Math.sin(a) };
+      assert.ok(walkable(p.x, p.z, w)); assert.equal(edgeAt(p, w), null);
+    }
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function client(port, n) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': `10.8.0.${n}` } });
+  const msgs = [], waiters = [];
+  ws.on('message', (d, bin) => { for (const m of decode(d, bin)) { msgs.push(m); for (const w of [...waiters]) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.res(m); } } });
+  ws.on('error', () => {});
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: `heaven${n}abcdefghijklmnopqrstuvwxyz`.slice(0, 24) })));
+  return {
+    msgs, send: (o) => ws.send(JSON.stringify(o)),
+    next(pred, from = 0) { const hit = msgs.slice(from).find(pred); return hit ? Promise.resolve(hit) : new Promise((res, rej) => { waiters.push({ pred, res }); setTimeout(() => rej(new Error('等不到')), 8000).unref(); }); },
+    close: () => new Promise((r) => { ws.once('close', r); ws.close(); }),
+  };
+}
+
+test('服务器：上去、回来都落在对的入口，同图互见；没有人的地图不开 worker，空了就停，再来照样算得对', async () => {
+  const app = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', INTEREST_MS: '100', CROWD_MS: '0', AOI_IDLE_MS: '300', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-heaven-')) });
+  await new Promise((r) => app.server.once('listening', r));
+  const port = app.server.address().port, aoi = (id) => app.maps.get(id), objs = app.room.maps.nalanda.world.objects;
+  // 人间到须弥山脚的路还没定（#679）：测试自己放一个入口
+  objs.testUp = { ...app.room.maps.nalanda.world.spawn, reach: 5, to: 'sumeru' };
+  const a = client(port, 1), b = client(port, 2);
+  const put = (id, pt) => { const p = app.room.people.get(id); p.x = p.dx = pt.x; p.z = p.dz = pt.z; p.mt = app.room.now(); p.moves = []; p.last.go = 0; };
+  const go = async (c, id, map, at) => { if (at) put(id, at); else app.room.people.get(id).last.go = 0; const n = c.msgs.length; c.send({ t: 'go', map }); await c.next((m) => m.t === 'snapshot' && m.map === map, n); return app.room.where(id); };
+  const sees = async (c, id, from) => c.msgs.slice(from).some((m) => (m.t === 'snapshot' && m.people.some((p) => p.id === id)) || (m.t === 'ev' && m.a === 'join' && m.p.id === id));
+  try {
+    const ia = (await a.next((m) => m.t === 'snapshot')).you, ib = (await b.next((m) => m.t === 'snapshot')).you;
+    for (const id of ['bamboo', 'mountain', 'sumeru', 'trayastrimsa']) assert.ok(aoi(id).idle && !aoi(id).aoi.usingWorker, id);
+    assert.ok(aoi('nalanda').aoi.usingWorker);
+    for (let round = 0; round < 2; round++) {
+      const nb = b.msgs.length;
+      await go(a, ia, 'sumeru', objs.testUp); await go(b, ib, 'sumeru', objs.testUp);
+      assert.ok(aoi('sumeru').aoi.usingWorker);
+      let at = await go(a, ia, 'trayastrimsa', EDGE.sumeru); assert.ok(Math.hypot(at.x, at.z - T.spawn.z) < 3);
+      const nt = a.msgs.length;
+      await go(b, ib, 'trayastrimsa', EDGE.sumeru);
+      for (let k = 0; k < 40 && !(await sees(a, ib, nt)); k++) await sleep(50);
+      assert.ok(await sees(a, ib, nt) && await sees(b, ia, nb), `第 ${round + 1} 次：天上互见`);
+      at = await go(a, ia, 'sumeru', EDGE.trayastrimsa);
+      assert.ok(Math.hypot(at.x, at.z - S.arrive.trayastrimsa.z) < 2, '回来落在山顶，不是海边');
+      await go(b, ib, 'sumeru', EDGE.trayastrimsa);
+      // 回人间：直接改回去测 worker 停掉（入口未定）
+      const w = app.room.maps.sumeru.world; w.objects.testDown = { ...w.arrive.trayastrimsa, reach: 5, to: 'nalanda' };
+      await go(a, ia, 'nalanda'); await go(b, ib, 'nalanda'); delete w.objects.testDown;
+      for (let k = 0; k < 60 && !(aoi('sumeru').idle && aoi('trayastrimsa').idle); k++) await sleep(50);
+      for (const id of ['sumeru', 'trayastrimsa']) assert.ok(aoi(id).idle && !aoi(id).aoi.usingWorker, `${id} 空了要停`);
+    }
+  } finally { delete objs.testUp; await Promise.all([a.close(), b.close()]); await app.stop(); }
+});

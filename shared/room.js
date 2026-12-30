@@ -167,6 +167,8 @@ function standNear(c, from, dists, w = WORLD) {
   return null;
 }
 
+// 走到尽头就换图的入口（物件带 edge，#673）：站在它的范围里就回它的名字，没有回 null。画面照它送 go{map}，服务器照 nearObject 再查一次
+export const edgeAt = (pos, w = WORLD) => Object.keys(w.objects).find((k) => { const o = w.objects[k]; return o.edge && Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach; }) || null;
 export const nearObject = (key, pos, w = WORLD) => { const o = w.objects[key]; return !!o && Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach + REACH_SLACK; };
 
 // 某一时刻的位置：从 (x, z) 在 mt 时出发，按 WALK_SPEED 直线走向 (dx, dz)
@@ -354,8 +356,9 @@ export class Room {
     if (!free.length) return (this.rand() * NAME_ADJ * NAME_NOUN) | 0; // 名字用完了（超过 NAME_ADJ × NAME_NOUN = 1,024 人才会，例如压测）：允许重复
     return free[(this.rand() * free.length) | 0];
   }
-  spawnPoint(M = this.map0) {
-    const w = M.world, s = w.spawn;
+  // from：从哪张图过来。地图写了 arrive[from] 就落在那个入口，没写照到达点（#673）
+  spawnPoint(M = this.map0, from = null) {
+    const w = M.world, s = (from && w.arrive?.[from]) || w.spawn;
     for (let k = 0; k < 20; k++) {
       const x = r2(s.x + (this.rand() * 2 - 1) * s.r), z = r2(s.z + (this.rand() * 2 - 1) * s.r);
       if (walkable(x, z, w)) return { x, z };
@@ -718,7 +721,7 @@ export class Room {
     this.unsit(p); p.sitting = false; // 起身，放掉蒲团（unsit 照旧图）
     p.carry = 0; p.brick = 0;         // 水回到井里、砖回到砖堆（和断线一样）
     p.act = null; p.moves = []; p.last[a] = t;
-    const at = this.spawnPoint(this.maps[to]);
+    const at = this.spawnPoint(this.maps[to], M.id);
     if (p.online) this._tally(p, -1); // 各图人数跟着换（分类、公开的各图人数也一起）：旧图减、新图加
     p.map = to; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = t;
     if (p.online) this._tally(p, 1);
