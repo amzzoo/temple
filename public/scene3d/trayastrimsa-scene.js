@@ -3,9 +3,9 @@
 // 人物、镜头、点地面由 realm.js 做。这里只放景、天空、雾、灯光。
 import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
-import { GROUND_HALF as G, CITY, HALL, PALACE, GARDENS, GARDEN_HALF, STONE_OFF, STONE_R, POOL, TREE, NAGA, STAIRS } from '../shared/trayastrimsa.js';
+import { GROUND_HALF as G, CITY, HALL, PALACE, GARDENS, GARDEN_HALF, STONE_OFF, STONE_R, POOL, TREE, NAGA, STAIRS, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
-import { buildStairs, EDGE_Z, MIST } from './jeweled-stairs.js';
+import { buildStairs, EDGE_Z, LAYOUT, MIST } from './jeweled-stairs.js';
 import { PEEK, SWAP_FRAG, SWAP_VERT, coarse, createSwaps, share } from './near-far.js';
 
 export const RIM = G + 11;           // 平台画到这里；G 以外不能走，放行树
@@ -603,6 +603,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   swap('flowers', blossom(), null, mat.flower, flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), 58, flowers.map((f) => f[3]));
 
   root.add(stairs.group); // 三道宝阶
+  // 访客的脚和影子踩在哪里（ground-shadow.js）：宝阶的踏步；堂里的金地比外面高 6 厘米，外圈的青边 3 厘米
+  const floor = (r, y) => ({ x0: HALL.x - HALL.half - r, x1: HALL.x + HALL.half + r, z0: HALL.z - HALL.half - r, z1: HALL.z + HALL.half + r, y });
+  scene.userData.ground = { elevation, flights: [{ axis: 'x', from: STAIRS.x0, to: STAIRS.x1, y0: 0, y1: -STAIRS.drop, n: LAYOUT.STEPS }], pads: [floor(1.7, .06), floor(2.2, .03)] };
   // 远处云上的诸天宫（经：其餘忉利天宮殿、諸小天宮；放在哪里是设计）
   const far = [[-20, -168, 3.6], [52, -158, 2.6], [-104, -146, 3], [-162, -40, 3.4], [-140, 104, 3.2], [-40, 162, 2.6], [150, -96, 3.4], [140, 116, 2.9]];
   ['residence1', 'residence5'].forEach((name, j) => many('far-' + name, coarse(kit.get(name), .16), mat.facet, far.filter((_, i) => i % 2 === j).map(([x, z, s]) => [x, CLOUD_Y - .8, z, Math.atan2(-x, -z), s])));
@@ -640,7 +643,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
       drift(glow, .35 * Math.sin(tms * .0004)); drift(shade, .08 * Math.sin(tms * .0009));
     },
     dispose() {
-      stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      stairs.dispose(); delete scene.userData.ground; root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose();
       env?.dispose(); Object.assign(scene, look);
     },

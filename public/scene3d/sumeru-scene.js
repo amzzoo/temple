@@ -27,6 +27,9 @@ export const SPOTS = [
   ...Object.entries(PALACES).map(([k, p]) => ({ role: 'king', key: k, figure: FIGURE[k], height: TALL.king, name: p.king, x: p.x, z: p.z, y: elevation(p.x, p.z) + 1.5, angle: 0 })),
 ];
 
+// 阶道的踏步：访客的脚、影子（ground-shadow.js）和下面的地面用同一份
+export const FLIGHTS = STAGES.filter((s) => s.stair).map((s) => ({ axis: 'z', from: s.z0, to: s.z1, y0: s.y0, y1: s.y1, n: Math.round((s.y1 - s.y0) / .15) }));
+
 // ---------- 地面：阶、平台、两旁七重花园的台、金沙岸 ----------
 export function groundGeometry() {
   const pos = [], col = [], tag = [], pair = [], idx = [];
@@ -39,7 +42,7 @@ export function groundGeometry() {
   for (const s of STAGES) {
     const crest = s.key === 'crest', rows = crest ? 3 : ROWS;
     if (s.stair) {
-      const n = Math.round((s.y1 - s.y0) / .15), d = (s.z0 - s.z1) / n, r = (s.y1 - s.y0) / n;
+      const { n } = FLIGHTS.find((f) => f.from === s.z0), d = (s.z0 - s.z1) / n, r = (s.y1 - s.y0) / n;
       for (let i = 0; i < n; i++) { // 踏面的中点正好在 elevation 的斜线上，人不悬空也不陷进去
         const z = s.z0 - d * i, y = s.y0 + r * (i + .5), low = i ? y - r : s.y0;
         quad([[-s.half, low, z], [s.half, low, z], [s.half, y, z], [-s.half, y, z]], 31, s.half, 1, [.62, .62, 1, 1]);
@@ -477,6 +480,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 5, far: 190 }); sun.shadow.camera.updateProjectionMatrix();
   Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });
   root.add(sun, sun.target, air); scene.add(root);
+  scene.userData.ground = { elevation, flights: FLIGHTS }; // 访客的脚和影子照这个踩（ground-shadow.js）
   const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, onArrive: () => { renderer.shadowMap.needsUpdate = true; } });
   root.add(npcs.group);
   const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3();
@@ -491,7 +495,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
     }
   }
   function dispose() {
-    npcs.dispose(); scene.remove(root); scene.fog = old.fog; sun.shadow.dispose();
+    npcs.dispose(); scene.remove(root); scene.fog = old.fog; delete scene.userData.ground; sun.shadow.dispose();
     renderer.toneMapping = old.tone; renderer.toneMappingExposure = old.exposure;
     Object.assign(renderer.shadowMap, { enabled: old.shadow, type: old.type, autoUpdate: old.auto });
     for (const parts of [mountain, kit, city]) for (const { geometry } of parts.values()) geometry.dispose();
