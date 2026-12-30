@@ -12,8 +12,8 @@ export default async function ({ app, ev, send, until, shot, sleep, port, repo, 
   // 把服务器上的人摆到入口（只有这个测试的服务器这样做）
   const enter = async (map) => {
     if (p().map === map) return;
-    const w = room.maps[p().map ?? 'nalanda'].world, q = room.where(me); w.objects.test = { x: q.x, z: q.z, reach: 5, to: map }; p().last.go = 0;
-    await ev(`__js.send({t:'go',map:'${map}'})`); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 40); delete w.objects.test; await ev('__js.scene.ready.then(()=>1)'); await sleep(1500);
+    const w = room.maps[p().map ?? 'nalanda'].world, q = room.where(me), old = w.objects; w.objects = { test: { x: q.x, z: q.z, reach: 5, to: map } }; p().last.go = 0;
+    await ev(`__js.send({t:'go',map:'${map}'})`); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 40); w.objects = old; await ev('__js.scene.ready.then(()=>1)'); await sleep(1500);
   };
   const button = () => ev(`document.querySelector('#bar [data-act="fly"]').click()`), key = (type, code, k) => send('Input.dispatchKeyEvent', { type, code, key: k, windowsVirtualKeyCode: { KeyW: 87, Digit7: 55 }[code] });
   const landed = async () => { for (let i = 0; i < 60; i++) { const w = room.where(me); if (Math.hypot(w.x - p().dx, w.z - p().dz) < .02) break; await sleep(500); } await sleep(1500); };
@@ -48,7 +48,7 @@ export default async function ({ app, ev, send, until, shot, sleep, port, repo, 
       await press('A'); await until('__js.scene.viewer?.active', 40); say('切到 A 时还在飞', JSON.stringify(room.where(me)), p().dx, p().dz); await sleep(300);
       await press('B'); await until('!__js.scene.viewer'); await ev('__js.scene.ready.then(()=>1)'); await sleep(400); say('切回 B 高', await high(), JSON.stringify(room.where(me)), await stats()); await shot('compare-back');
       await landed(); await press('A'); await until('__js.scene.viewer?.active', 40); await sleep(2500); await shot('compare-A'); await press('B'); await until('!__js.scene.viewer'); await ev('__js.scene.ready.then(()=>1)'); await sleep(1500);
-      await ev(`__js.walker.to({x:0,z:-20})`); await sleep(2000); ok(p().fly && await high() > 1, '切回来以后还能飞');
+      await ev(`__js.walker.to({x:0,z:-20})`); await sleep(900); ok(p().fly && await high() > 1, '切回来以后还能飞');
     }
     await landed(); ok(await high() < .1, '落地 ' + JSON.stringify(room.where(me)) + ' 高 ' + await high()); await shot(what + '-landed'); say(await stats());
     await button();
