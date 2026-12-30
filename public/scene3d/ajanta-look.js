@@ -32,7 +32,7 @@ vec3 chaitya(vec3 q,vec3 n){
   const float A=${f2(C19.apse)}; vec3 day=vec3(.95,.96,.88); if(q.z<${f2(C19.wall + .02)}) return day*.62;
   float r=q.z>A?length(vec2(q.x,q.z-A)):abs(q.x), aisle=smoothstep(1.75,2.35,r)*(1.-smoothstep(3.3,3.45,q.y));
   vec3 e=day*4.2*area(q,n,vec3(0.,5.55,.75),6.4)*mix(1.,.34,aisle)+day*2.*area(q,n,vec3(0.,1.35,.7),3.8)*mix(1.,.6,aisle);
-  vec3 d=vec3(.55,2.9,A-1.7)-q; float s=dot(d,d); vec3 l=d/sqrt(s); e+=vec3(1.,.74,.44)*2.1*max(0.,dot(n,l)*.8+.2)*smoothstep(-.2,.5,l.z+.15)*2.6/(3.14*s+3.)*mix(1.,.5,aisle);
+  vec3 d=vec3(.55,2.9,A-1.7)-q; float s=dot(d,d); vec3 l=d/sqrt(s); e+=vec3(1.,.74,.44)*1.15*max(0.,dot(n,l)*.8+.2)*smoothstep(-.2,.5,l.z+.15)*2.6/(3.14*s+3.)*mix(1.,.5,aisle);
   e+=vec3(.17,.145,.105)*mix(1.,.62,aisle)*(1.-.25*smoothstep(4.9,7.4,q.y)); vec2 b=max(vec2(3.66-r,min(q.y,q.y<3.4&&r>1.8?3.4-q.y:9.)),0.); return e*(1.-.4*exp(-b.x*3.)*(1.-abs(n.y)))*(1.-.38*exp(-b.y*2.6)*(1.-abs(n.y)));
 }
 vec3 lampAt(vec3 w,vec3 n){ vec3 e=vec3(0.); for(int i=0;i<${LAMPS.length};i++){ vec3 d=lamps[i].xyz-w; float r=dot(d,d); if(r>30.) continue; e+=vec3(1.,.56,.22)*max(0.,.22+.78*dot(n,d)/sqrt(r))*(.9+.1*sin(clock*7.+float(i)*2.4)*sin(clock*3.1))/(.45+r)*(1.-r/30.); } return e*.95; }
@@ -42,7 +42,7 @@ bool cave(vec3 w,vec3 n,out vec3 E){
   float d=${f2(C19.x)}-w.x; if(d>.02&&d<15.4&&abs(w.z-(${f2(C19.z)}))<4.){ E=chaitya(vec3(${f2(C19.z)}-w.z,q.y,d),vec3(-n.z,n.y,-n.x))+lampAt(w,n); return true; }
   return false; }
 `;
-const INDOOR = `{ vec3 wn=inverseTransformDirection(normal,viewMatrix), E; if(cave(wpos,wn,E)){ reflectedLight.indirectDiffuse=E*diffuseColor.rgb*.3183; reflectedLight.indirectSpecular=vec3(0.); reflectedLight.directSpecular*=.3; reflectedLight.directDiffuse*=.58; }
+const INDOOR = `{ vec3 wn=inverseTransformDirection(normal,viewMatrix), E; if(cave(wpos,wn,E)){ reflectedLight.indirectDiffuse=E*diffuseColor.rgb*.3183; reflectedLight.indirectSpecular=vec3(0.); reflectedLight.directSpecular*=.3; reflectedLight.directDiffuse*=.5; }
  else if(wpos.x<-51.&&wpos.x>-60.2&&abs(wpos.z-6.)<5.1&&wpos.y<24.) reflectedLight.indirectDiffuse*=vec3(1.22,1.06,.88)*mix(1.12,.80,smoothstep(-51.,-58.,wpos.x)); }\n`;
 const BUMP = 'vec3 dent(vec3 n,float h){ vec3 p=-vViewPosition, sx=dFdx(p), sy=dFdy(p), a=cross(sy,n), b=cross(n,sx); float k=dot(sx,a); return normalize(abs(k)*n-sign(k)*(dFdx(h)*a+dFdy(h)*b)); }\n';
 
@@ -54,7 +54,7 @@ function leaves(n) { // 四格横排：芒果（长叶一簇簇垂着）、榕�
   const tone = (c, a = .7, b = 1.3) => { const k = span(a, b); return c.map((v) => v * k); };
   for (let k = 0; k < 34; k++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n * .34, x = n / 2 + Math.cos(a) * r, y = n * .56 + Math.sin(a) * r; for (let i = 0; i < 6; i++) blade(0, x, y, -1.57 + (i - 2.5) * .48 + span(-.15, .15), n * span(.13, .2), n * .021, tone(rnd() < .04 ? [112, 92, 46] : [62, 88, 40])); }
   for (let k = 0; k < 120; k++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * n * .41; blade(1, n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r, rnd() * 6.283, n * span(.1, .15), n * span(.032, .042), tone([72, 100, 46]), .8); }
-  for (let k = 0; k < 46; k++) { const x = n * span(.12, .88), y = n * span(.2, .95); for (let i = 0; i < 4; i++) blade(2, x, y, -1.57 + (i - 1.5) * .5 + span(-.2, .2), n * span(.14, .24), n * .011, tone([88, 104, 46])); }
+  for (let k = 0; k < 46; k++) { const x = n * span(.12, .88), y = n * span(.2, .95); for (let i = 0; i < 4; i++) blade(2, x, y, -1.57 + (i - 1.5) * .5 + span(-.2, .2), n * span(.14, .24), n * .011, tone([76, 100, 46])); }
   for (let k = 0; k < 40; k++) { const x = n * span(.06, .94), l = n * span(.45, .97), b = span(-.35, .35); for (let i = 0; i < 5; i++) blade(3, x + b * l * (i / 5) ** 1.8 * .9, l * i / 5, 1.57 - b * i * .28, l * .27, n * .013 * (1.25 - i * .2), tone([80, 98, 42], .65, 1.35), .3); }
   return Object.assign(new T.DataTexture(px, W, n), { colorSpace: T.SRGBColorSpace, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 2, needsUpdate: true });
 }
@@ -95,11 +95,11 @@ vec3 atlas(vec2 u,out float carved){ vec2 S=vec2(${f2(ATLAS.w)},${f2(ATLAS.h)});
 vec3 gn=abs(normalize(cross(dFdx(wpos),dFdy(wpos)))); vec2 q=gn.y>.72?wpos.xz:vec2(wpos.x+wpos.z,wpos.y); float n1=fb(q*.9+11.), n2=fb(q*4.1+5.), n3=ns(q*21.), up=wpos.y-${f2(TERRACE)}, foot=smoothstep(.5,0.,up), near_=1.-smoothstep(4.,16.,distance(cameraPosition,wpos)); vec3 c;
 float chisel=ns(vec2(q.x*9.+q.y*7.,q.y*19.-q.x*12.)); vec3 stone=mix(vec3(.225,.200,.170),vec3(.315,.280,.235),n1)*(.80+.26*n2+.18*n3), lime=vec3(.50,.415,.300)*(.80+.34*n2); dint_=chisel*.012*near_;
 if(uv0.x<-1.5&&uv0.x>-2.5) c=vec3(.012);
-else if(uv0.x<-2.5&&uv0.x>-3.5){ c=stone*(.86+.2*n1); c=mix(c,vec3(.40,.35,.28),.28*smoothstep(.4,.7,fb(wpos.xz*.7))); c*=1.-.3*smoothstep(.74,.84,ns(wpos.xz*6.)); dint_*=.5; }
+else if(uv0.x<-2.5&&uv0.x>-3.5){ c=stone*(.86+.2*n1); c=mix(c,vec3(.40,.35,.28),.28*smoothstep(.4,.7,fb(wpos.xz*.7))); c*=1.-.12*smoothstep(.60,.92,ns(wpos.xz*4.3)); dint_*=.5; }
 else if(uv0.x<-3.5&&uv0.x>-99.){ c=stone*(.80+.3*chisel*near_)*(.72+.6*fb(vec2(q.x*.35,q.y*1.3))); c*=1.-.35*smoothstep(.55,.72,ns(vec2(q.x*1.7,q.y*.12)))*step(-60.05,wpos.x); }
 else if(uv0.x<-.5&&uv0.x>-1.5) c=mix(lime,stone,smoothstep(.55,.70,n1*.55+n2*.45)*.8);
 else { float carved; vec3 t=atlas(uv0,carved);
-  if(carved>.5){ float h=dot(t,vec3(.3333)); h=mix(.25,h,done); c=stone*1.25*(.42+.95*h); dint_=h*.03*near_; c=mix(c,vec3(.50,.39,.25)*(.5+.8*h),.38); }
+  if(carved>.5){ float h=dot(t,vec3(.3333)); h=mix(.25,h,done); c=stone*1.25*(.42+.95*h); dint_=0.; c=mix(c,vec3(.50,.39,.25)*(.5+.8*h),.38); }
   else { t=mix(t,vec3(dot(t,vec3(.32,.5,.18)))*vec3(1.12,1.,.80),.14+.16*n1); c=t*(.80+.26*n2+.14*n3); c=mix(c,lime*.95,.10+.16*smoothstep(.45,.75,n1*.5+n2*.5)); c=mix(lime*.8,c,done);
    float loss=n1*.55+n2*.45+.06*foot, bare=smoothstep(.640,.652,loss); c=mix(c,lime*1.1,.5*smoothstep(.62,.64,loss)); c=mix(c,stone*.95,bare); dint_-=bare*.004;
    float cv=ns(q*.83+40.)+.16*ns(q*5.3)+.07*ns(q*17.), cr=abs(cv-.6)/max(fwidth(cv),.0016); c*=1.-.35*(1.-smoothstep(.5,1.5,cr))*smoothstep(.58,.68,ns(q*.7+3.))*near_; }
