@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import './_browser-paths.js';
-import { buildParanirmita, elevation, HALL, VAULTS, ROUNDS, LAKES, FAR_FROM, SHORE, FLY_HIGH } from '../shared/paranirmita.js';
+import { buildParanirmita, elevation, HALL, LAKES, FAR_FROM, SHORE, FLY_HIGH } from '../shared/paranirmita.js';
 import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
@@ -23,7 +23,7 @@ test('能走的地方，膝盖到头顶之间没有东西挡着；挡路的地�
     const b = await buildScene({ scene: new T.Scene(), renderer: null, lowPower }); b.root.updateMatrixWorld(true); const bad = new Map(), high = new Map(), hit = new Set(), p = new T.Vector3(), blocks = Object.entries(w.blocks).map(([k, q]) => { const xs = q.map((v) => v[0]), zs = q.map((v) => v[1]); return [k, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
     for (const at of lowPower ? [[0, 1.3, 178]] : [[0, 1.3, 178], [0, 8, -8], [120, 6, 30]]) {
       b.update(1000, new T.Vector3(...at)); b.root.traverseVisible((o) => { if (!o.isMesh || FREE.test(o.name)) return; triangles(o, (a, c, d) => {
-        for (const v of [a, c, d]) { const h = v.y - elevation(v.x, v.z); if (h < 2) for (const [k, x0, x1, z0, z1] of blocks) if (!hit.has(k) && v.x > x0 && v.x < x1 && v.z > z0 && v.z < z1) hit.add(k); if (h > 6 && h < 40 && !/^swags/.test(o.name) && !w.flySolid.some((s) => Math.hypot(v.x - s.x, v.z - s.z) < s.r + 1 && h < s.high)) high.set(o.name, [v.x, h, v.z].map((q) => q.toFixed(1)).join()); }
+        for (const v of [a, c, d]) { const h = v.y - elevation(v.x, v.z); if (h < 2) for (const [k, x0, x1, z0, z1] of blocks) if (!hit.has(k) && v.x > x0 && v.x < x1 && v.z > z0 && v.z < z1) hit.add(k); if (h > 6 && h < 40 && Math.hypot(v.x, v.z) < 206 && !/^swags/.test(o.name) && !w.flySolid.some((s) => Math.hypot(v.x - s.x, v.z - s.z) < s.r + 1 && h < s.high)) high.set(o.name, [v.x, h, v.z].map((q) => q.toFixed(1)).join()); }
         if (Math.min(a.y - elevation(a.x, a.z), c.y - elevation(c.x, c.z), d.y - elevation(d.x, d.z)) > 2.2 && a.distanceTo(c) < 4) return; const big = Math.max(a.distanceTo(c), c.distanceTo(d), d.distanceTo(a)), n = Math.min(80, Math.ceil(big / .35));
         for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { p.set(0, 0, 0).addScaledVector(a, i / n).addScaledVector(c, j / n).addScaledVector(d, (n - i - j) / n); const h = p.y - elevation(p.x, p.z); if (h > .5 && h < 1.95 && !bad.has(o.name) && walkable(p.x, p.z, w) && clear(p.x, p.z)) bad.set(o.name, [p.x, h, p.z].map((v) => v.toFixed(2)).join()); }
       }, 60); });
@@ -56,9 +56,9 @@ test('远景：都在飞得到的地方外面，一重比一重高，北边低�
 });
 
 test('跑得动：站在各处、飞起来，一般 30 万面、手机 19 万面、绘制 60 次以内；离开时放干净', async () => {
-  for (const [lowPower, most] of [[false, 285000], [true, 180000]]) {
+  for (const [lowPower, most] of [[false, 295000], [true, 186000]]) {
     const scene = new T.Scene(), t = performance.now(), b = await buildScene({ scene, renderer: null, lowPower }), ms = performance.now() - t, seen = []; let now = 0;
-    for (const [x, z, up = 0] of [[0, 178], [0, 100], [0, 62], [0, -18], [45, 62], [LAKES[1][0] + 20, LAKES[1][1]], [100, 60], [VAULTS[2][0] + 14, VAULTS[2][1] + 16], [ROUNDS[0][0] - 14, ROUNDS[0][1]], [0, -190], [0, 90, FLY_HIGH], [150, -60, FLY_HIGH]]) {
+    for (const [x, z, up = 0] of [[0, 178], [0, 100], [0, 62], [0, -18], [45, 62], [LAKES[1][0] + 20, LAKES[1][1]], [100, 60], [88, 100], [47, 116], [-170, -10], [0, -190], [0, 90, FLY_HIGH], [150, -60, FLY_HIGH]]) {
       for (let i = 0; i < 120; i++) b.update(now += 100, new T.Vector3(x, elevation(x, z) + 1.3 + up, z)); const [draws, tris] = count(b); assert.ok(draws <= 60, String(draws)); assert.ok(tris <= most, `${x},${z}：${tris}`); seen.push(`${Math.round(tris)}（${draws} 次）`); }
     console.log(`${lowPower ? '手机' : '一般'}：各处 ${seen.join('、')} 面，建场景 ${Math.round(ms)} 毫秒`);
     // 整个场景里走一遍：站着，宝物真的画出来；走开就没有了（只测 createGifts 会漏掉场景没有叫它）

@@ -11,7 +11,7 @@ export const RIM = 262; // 第一重的墙脚；近处的地面铺到这里。�
 if (RIM < FAR_FROM) throw new Error('远景太近');
 // 每一重：墙的半径、墙脚的高、放大几倍、墙上建筑的半径、从正北量起 from 到 to 度才有（东西对称）
 export const RINGS = [{ r: RIM, y: 19.6, s: 1, at: 300, from: 0, to: 180 }, { r: 350, y: 42.4, s: 1.5, at: 396, from: 0, to: 180 }, { r: 470, y: 76, s: 2.4, at: 545, from: 34, to: 152 }, { r: 690, y: 131, s: 3.4, at: 800, from: 50, to: 138 }];
-const TINTS = [[1, 1, 1], [.95, .93, .97], [1, .97, .93], [.92, .95, 1]], COOL = [[.92, .97, 1], [.84, .93, 1], [.78, .90, 1], [.74, .88, 1]], tone = (i, j) => TINTS[i % 4].map((v, k) => v * COOL[j][k]), dir = (deg) => [Math.sin(deg * Math.PI / 180), -Math.cos(deg * Math.PI / 180)], face = (deg) => -deg * Math.PI / 180; // 从正北、向东为正；正面朝里
+const TINTS = [[1, 1, 1], [.95, .93, .97], [1, .97, .93], [.92, .95, 1]], COOL = [[.88, .95, 1], [.70, .85, 1], [.60, .78, 1], [.54, .73, 1]], tone = (i, j) => TINTS[i % 4].map((v, k) => v * COOL[j][k]), dir = (deg) => [Math.sin(deg * Math.PI / 180), -Math.cos(deg * Math.PI / 180)], face = (deg) => -deg * Math.PI / 180; // 从正北、向东为正；正面朝里
 
 // put 加上马蹄形的拱：正面照拱的轮廓剪出来，后面一道筒拱
 function put(b, name, x, y, z, o) {
@@ -26,17 +26,17 @@ export function layout(b, low) {
     const whole = to - from === 180, w = 30 * s, arc = (whole ? 360 : to - from) * Math.PI / 180, n = Math.round(arc * r / w), top = y + 23.2 * s, next = RINGS[j + 1]?.r ?? r + 260, step = arc / n * 180 / Math.PI, k = 2 * r * Math.tan(step * Math.PI / 360) / w;
     for (const side of whole ? [1] : [1, -1]) for (let i = 0; i < n; i++) {
       const deg = side * (whole ? i * step : from + (i + .5) * step), [cx, cz] = dir(deg); b.put('arcade', cx * r, y, cz * r, { s: s * k, sy: s, ry: face(deg), tint: tone(j ? i * 3 + j : 0, j), lod: 0 });
-      const [ax, az] = dir(deg - step / 2), [bx, bz] = dir(deg + step / 2), a = r + 9 * s, c = (whole || j < 2 ? next : next) + 4, e = top - .3; b.at = [0, 0, 0, 1, 1, 0, 1]; b.tint = [.92, .9, .9]; b.quad([[ax * a, e, az * a], [bx * a, e, bz * a], [bx * c, e, bz * c], [ax * c, e, az * c]], uv); // 台上的花地
+      const [ax, az] = dir(deg - step / 2), [bx, bz] = dir(deg + step / 2), a = r + 9 * s, c = (whole || j < 2 ? next : next) + 4, e = top - .3; b.at = [0, 0, 0, 1, 1, 0, 1]; b.tint = [.8, .88, .92]; b.quad([[ax * a, e, az * a], [bx * a, e, bz * a], [bx * c, e, bz * c], [ax * c, e, az * c]], uv); // 台上的花地
     }
     // 台上的宝殿：正北矮、东西高；正南（到达处背后）中等
     const m = [22, 20, 7, 4][j]; for (const side of whole ? [1] : [1, -1]) for (let i = 0; i < m; i++) {
       const deg = side * (whole ? (i + .5) * 360 / m : from + (i + .5) * (to - from) / m), az = Math.abs(((deg + 540) % 360) - 180), high = Math.min(1, Math.max(0, (az - 14) / 46)), [cx, cz] = dir(deg), kinds = [['chapel', 'palace', 'stupa', 'palace', 'chapel', 'tower'], ['palace', 'tower', 'palace', 'stupa', 'palace', 'tower'], ['palace', 'tower', 'palace', 'tower'], ['tower', 'palace', 'tower', 'palace']][j], north = az < 24 && j === 1, name = high < .4 ? ['chapel', 'stupa'][i % 2] : kinds[i % kinds.length];
       if (north) continue; const size = s * (j || az > 30 ? 1 : .74) * ({ chapel: 1.35, stupa: 1.05, palace: .92, tower: .9 }[name]) * (.8 + .3 * high) * (.94 + .12 * rnd()), R = at + span(-6, 6) * s; put(b, name, cx * R, top - .4, cz * R, { s: size, ry: face(deg), tint: tone(i + j, j), lod: j > 1 || low ? 1 : 0 });
-      if (j < 2) for (const e of low ? [-1] : [-1, 1]) { const [tx, tz] = dir(deg + e * 360 / m * .47), t = s * span(1.7, 2.5), q = r + span(18, 30) * s; b.put(i % 2 ? 'tree0' : 'tree1', tx * q, top - .4, tz * q, { s: t, ry: face(deg), tint: [1, .97, .9] }); }
+      if (j < 2) for (const e of low ? [-1] : [-1, 1]) { const [tx, tz] = dir(deg + e * 360 / m * .47), t = s * span(1.7, 2.5), q = r + span(18, 30) * s; b.put(i % 2 ? 'tree0' : 'tree1', tx * q, top - .4, tz * q, { s: t, ry: face(deg), tint: [.88, .95, .96] }); }
     }
   });
   // 正北很远的地方，浮在光和云里的几座
-  for (const [deg, r, y, s, name] of [[-24, 1150, 60, 2.6, 'palace'], [-13, 1400, 95, 3, 'stupa'], [12, 1300, 80, 2.8, 'palace'], [23, 1080, 55, 2.4, 'stupa'], [30, 1500, 150, 3.4, 'tower'], [-31, 1550, 170, 3.6, 'tower']]) { const [cx, cz] = dir(deg); put(b, name, cx * r, y, cz * r, { s, ry: face(deg), lod: 1, tint: [.8, .9, 1] }); }
+  for (const [deg, r, y, s, name] of [[-24, 1150, 60, 2.6, 'palace'], [-13, 1400, 95, 3, 'stupa'], [12, 1300, 80, 2.8, 'palace'], [23, 1080, 55, 2.4, 'stupa'], [30, 1500, 150, 3.4, 'tower'], [-31, 1550, 170, 3.6, 'tower']]) { const [cx, cz] = dir(deg); put(b, name, cx * r, y, cz * r, { s, ry: face(deg), lod: 1, tint: [.62, .8, 1] }); }
   { const [cx, cz] = dir(-34), r = 3400; b.put('mara', cx * r, 1560, cz * r, { s: 9.5, ry: face(-34) }); } // 魔天宫：抬头才看得见
 }
 export function puffs(low) {
@@ -45,4 +45,4 @@ export function puffs(low) {
   for (const s of [-1, 1]) for (let i = 0; i < (low ? 4 : 8); i++) add(s * (36 + i * (low ? 30 : 15)), [600, 880, 1050][i % 3], [120, 170, 230][i % 3] + span(-14, 14), span(260, 420), (i + 1) % 4, .7);
   for (let i = 0; i < 4; i++) add(-34 + (i - 1.5) * 5, 3100, 1350 + (i % 2) * 40, 620, i, .3); return out; // 魔天宫底下
 }
-export const createFar = ({ low, renderer, signal, load }) => createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/paranirmita-vista${low ? '-half' : ''}.webp`, clouds: `/textures/traya-vista-clouds${low ? '-half' : ''}.webp`, layout, puffs: puffs(low), sky: SKY, aura: [0, .12, -1], air: { reach: 1500, mist: .75, base: 44, height: 80 }, low, renderer, signal, ...(load && { load }) });
+export const createFar = ({ low, renderer, signal, load }) => createBackdrop({ kit: KIT, size: SIZE, atlas: `/textures/paranirmita-vista${low ? '-half' : ''}.webp`, clouds: `/textures/traya-vista-clouds${low ? '-half' : ''}.webp`, layout, puffs: puffs(low), sky: SKY, aura: [0, .12, -1], air: { reach: 1250, mist: .8, base: 44, height: 90 }, low, renderer, signal, ...(load && { load }) });

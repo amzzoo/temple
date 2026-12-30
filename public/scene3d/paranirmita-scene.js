@@ -2,7 +2,7 @@
 // 一只被宝殿围满的大碗：正中是摩尼宝藏殿，坡上一圈一圈的宝殿，外面还有一重一重往上（paranirmita-far.js）；处处天花覆地；宝妙光明殿在空中、地上、水里自己走；站定了，别处的宝物送到身边（paranirmita-gifts.js）。
 // 近处全部在程序里拼，没有要下载的模型。天人还没有做，画面里也没有人形。人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
-import { elevation, HALL, THRONE, SEATS, SEAT_R, VAULTS, VAULT, ROUNDS, ROUND, RANKS, POSTS, POST, LAKES, LAKE_R, LANE } from '../shared/paranirmita.js';
+import { elevation, HALL, THRONE, SEATS, SEAT_R, SHRINES, KINDS, RANKS, POSTS, POST, LAKES, LAKE_R, LANE } from '../shared/paranirmita.js';
 import { createFinish, finishTexture } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rnd, seedAt, span } from './yama-forms.js';
@@ -45,13 +45,13 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
 
   // ---------- 天、地 ----------
   root.add(dome(mat.make));
-  mat.ground.uniforms.foot.value = footMap([...POSTS.map(([x, z]) => [x, z, POST.r + .4, 2, .8]), ...ROUNDS.map(([x, z]) => [x, z, ROUND.r, 3, .85]), ...VAULTS.flatMap(([x, z, a]) => [-5, 5].map((v) => [x + Math.sin(a) * v, z + Math.cos(a) * v, 9, 3, .85])), ...SEATS.map(([x, z]) => [x, z, SEAT_R, 1, .7]), [HALL.x, HALL.z, THRONE.r, 1.6, .75], ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b]) => [[27, 27, 8], [30, 24, 5], [24, 30, 5], [14, 38, 6], [38, 14, 6]].map(([x, z, r]) => [HALL.x + a * x, HALL.z + b * z, r, 3.5, .9]))]);
+  mat.ground.uniforms.foot.value = footMap([...POSTS.map(([x, z]) => [x, z, POST.r + .4, 2, .8]), ...SHRINES.flatMap(({ x, z, a, kind, size }) => (kind === 'hall' ? [-5, 5] : [0]).map((v) => [x + Math.sin(a) * v, z + Math.cos(a) * v, 9 * size, 3, .85])), ...SEATS.map(([x, z]) => [x, z, SEAT_R, 1, .7]), [HALL.x, HALL.z, THRONE.r, 1.6, .75], ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b]) => [[27, 27, 8], [30, 24, 5], [24, 30, 5], [14, 38, 6], [38, 14, 6]].map(([x, z, r]) => [HALL.x + a * x, HALL.z + b * z, r, 3.5, .9]))]);
   add('ground', land(low), mat.ground).renderOrder = 2;
   await rest();
 
   // ---------- 摩尼宝藏殿：四面一样，朝着访客的画细的 ----------
   const quarter = [0, 1, 2, 3].map((k) => [HALL.x, HALL.y, HALL.z, k * Math.PI / 2]);
-  both('hall', (f, fine) => F.hallFace(f, !fine), quarter, 0, (x, z, i, at) => { if (Math.hypot(at.x - HALL.x, at.z - HALL.z) < 26) return true; const a = Math.atan2(at.x - HALL.x, at.z - HALL.z) - i * Math.PI / 2; return Math.cos(a) > .5; }); await rest();
+  both('hall', (f, fine) => F.hallFace(f, !fine), quarter, 0, (x, z, i, at) => { if (Math.hypot(at.x - HALL.x, at.z - HALL.z) < 26) return true; const a = Math.atan2(at.x - HALL.x, at.z - HALL.z) - i * Math.PI / 2; return Math.cos(a) > (Math.hypot(at.x - HALL.x, at.z - HALL.z) > 120 ? .75 : .5); }); await rest();
   const crown = [[HALL.x, HALL.y, HALL.z]]; both('crown', (f, fine) => F.hallCrown(f, !fine), crown, null, 260); await rest();
   both('room', (f, fine) => F.hallRoom(f, !fine), crown, null, 78, { shade: .22 }); await rest();
   add('throne', smooth(F.throne(fin, low), 0), mat.gem, HALL.x, HALL.y, HALL.z);
@@ -59,8 +59,9 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   const tops = root.children.filter((o) => /^crown/.test(o.name));
 
   // ---------- 坡上的宝殿 ----------
-  both('vaults', F.vaultHall, VAULTS.map(([x, z, a]) => [x, elevation(x, z) - .5, z, a + Math.PI]), null, 64); await rest(); // 站在坡上，台脚往坡里埋一点
-  both('rounds', F.roundHall, ROUNDS.map(([x, z, a]) => [x, elevation(x, z) - .5, z, a]), null, 78); await rest();
+  // 四种，走近才换细的；最外面一重走不到，一直是粗的
+  for (const kind of Object.keys(KINDS)) { const make = F.SHRINE_FORMS[kind], rows = (list) => list.filter((o) => o.kind === kind).map(({ x, z, a, size }) => [x, elevation(x, z) - .5, z, a + Math.PI, size]), rim = rows(SHRINES.filter((o, i) => o.ring === 3 && (!low || i % 2))); both('shrine-' + kind, make, rows(SHRINES.filter((o) => o.ring < 3)), null, 44); await rest();
+    if (rim.length) { many('shrine-' + kind + '-rim', low ? smooth(make(fin, false, true), null) : make(rough, false, true).done(), low ? mat.gem : mat.plain, rim); await rest(); } }
 
   // ---------- 鬘柱、垂鬘、七宝翅蜂 ----------
   both('posts', (f, fine) => F.post(f, !fine), POSTS.map(([x, z]) => [x, elevation(x, z) - .15, z]), 0, 56);
@@ -82,12 +83,12 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   const ride = (now, at) => { let a = 0, b = 0; for (const o of rides) { const t = o.a + now * o.v, x = o.x + Math.cos(t) * o.r, z = o.z + Math.sin(t) * o.r, y = o.y + (o.air ? 1.2 * Math.sin(now * .1 + o.a * 3) : 0), fine = near && at && Math.hypot(x - at.x, z - at.z, y - at.y) < 64; place(fine ? near : plain, fine ? a++ : b++, x, y, z, -t); } if (near) { near.count = a; near.visible = a > 0; near.instanceMatrix.needsUpdate = true; } plain.count = b; plain.visible = b > 0; plain.instanceMatrix.needsUpdate = true; };
 
   // ---------- 天花：身边的一朵一朵、慢慢落的 ----------
-  const N = low ? 28 : 34, bed = F.carpetFlower(rough, low).done(), g = new T.InstancedBufferGeometry(); g.index = bed.index; for (const [k, a] of Object.entries(bed.attributes)) g.setAttribute(k, a);
-  g.setAttribute('cell', new T.InstancedBufferAttribute(Float32Array.from({ length: N * N * 2 }, (_, i) => (i % 2 ? (i >> 1) / N | 0 : (i >> 1) % N)), 2)); g.instanceCount = N * N; const blossoms = add('flowers', g, mat.carpet(N, low ? .74 : .69)); blossoms.frustumCulled = false; blossoms.renderOrder = 1;
+  const N = low ? 28 : 31, bed = F.carpetFlower(rough, low).done(), g = new T.InstancedBufferGeometry(); g.index = bed.index; for (const [k, a] of Object.entries(bed.attributes)) g.setAttribute(k, a);
+  g.setAttribute('cell', new T.InstancedBufferAttribute(Float32Array.from({ length: N * N * 2 }, (_, i) => (i % 2 ? (i >> 1) / N | 0 : (i >> 1) % N)), 2)); g.instanceCount = N * N; const blossoms = add('flowers', g, mat.carpet(N, low ? .74 : .75)); blossoms.frustumCulled = false; blossoms.renderOrder = 1;
   root.add(petals(low ? 120 : 300, mat.make));
 
   // ---------- 他化：成品从宝殿的光里送过来 ----------
-  const sources = [CORE, ...VAULTS.map(([x, z, a]) => [x - Math.sin(a) * 13, elevation(x, z) + 9, z - Math.cos(a) * 13]), ...ROUNDS.map(([x, z]) => [x, elevation(x, z) + 9, z])], gifts = createGifts(sources, elevation), sent = {};
+  const sources = [CORE, ...SHRINES.filter((o) => o.ring < 3).map(({ x, z, a, kind, size }) => { const d = KINDS[kind].d * size + 1.5; return [x - Math.sin(a) * d, elevation(x, z) + 9, z - Math.cos(a) * d]; })], gifts = createGifts(sources, elevation), sent = {};
   for (const [kind, form] of [['lamp', F.lampLotus], ['parasol', F.parasol], ['wreath', F.wreath]]) { const n = PLACES.filter((p) => p.kind === kind).length, m = many('gift-' + kind, form(low ? rough : fin, low).done(), mat.gift, Array.from({ length: n }, () => [0, -50, 0])); m.frustumCulled = false; m.visible = false; sent[kind] = m; }
   const TRAIL = low ? 2 : 4, extra = PLACES.length * TRAIL, light = glows([[0, 13, 40, 13], [40, 13, 0, 13], [0, 13, -40, 13], [-40, 13, 0, 13], [0, 16.6, 0, 6], [0, 80.5, 0, 7]].map(([x, y, z, s]) => [HALL.x + x, HALL.y + y, HALL.z + z, s]).concat(POSTS.map(([x, z]) => [x, elevation(x, z) + POST.high + .3, z, 2.6])), extra, mat.make); root.add(light);
   const spark = light.geometry.attributes.at, base = light.userData.fixed, past = PLACES.map(() => []);
@@ -106,7 +107,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
 
   // 镜头不穿进殿里、柱里（世界座标的框）
   const wall = (x0, y0, z0, x1, y1, z1) => ({ x0: HALL.x + x0, x1: HALL.x + x1, y0: HALL.y + y0, y1: HALL.y + y1, z0: HALL.z + z0, z1: HALL.z + z1 }), post = (x, z, r, h) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: elevation(x, z), y1: elevation(x, z) + h });
-  const solids = [...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [[21, 21, 34, 34, 22], [8, 24, 21, 44, 20], [24, 8, 44, 21, 20]].map(([p, q, r, s, h]) => wall(Math.min(a * p, a * r), 0, Math.min(b * q, b * s), Math.max(a * p, a * r), h, Math.max(b * q, b * s))))), wall(-34, 22.6, -34, 34, 40, 34), wall(-3.4, 0, -3.4, 3.4, 3, 3.4), ...POSTS.map(([x, z]) => post(x, z, 1, POST.high)), ...VAULTS.map(([x, z]) => post(x, z, 8, VAULT.top - 5)), ...ROUNDS.map(([x, z]) => post(x, z, ROUND.r * .7, 24))];
+  const solids = [...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [[21, 21, 34, 34, 22], [8, 24, 21, 44, 20], [24, 8, 44, 21, 20]].map(([p, q, r, s, h]) => wall(Math.min(a * p, a * r), 0, Math.min(b * q, b * s), Math.max(a * p, a * r), h, Math.max(b * q, b * s))))), wall(-34, 22.6, -34, 34, 40, 34), wall(-3.4, 0, -3.4, 3.4, 3, 3.4), ...POSTS.map(([x, z]) => post(x, z, 1, POST.high)), ...SHRINES.filter((o) => o.ring < 3).map(({ x, z, kind, size }) => post(x, z, (kind === 'round' ? 6 : 7.6) * size, (KINDS[kind].top - 6) * size))];
 
   let last = null;
   return {
@@ -114,7 +115,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
     update(tms, at) {
       const now = tms / 1000, dt = last === null ? 0 : Math.min(.1, Math.max(0, now - last)); last = now; clock.value = now % 3600; beyond?.update(tms); ride(now, at);
       flights.forEach((o, i) => { const [a, b] = o.s, k = .5 + .42 * Math.sin(now * .11 * o.v + o.a), t = now * o.v + o.a, x = a[0] + (b[0] - a[0]) * k + Math.cos(t) * o.r, z = a[1] + (b[1] - a[1]) * k + Math.sin(t) * o.r; place(bees, i, x, elevation(x, z) + POST.high - 6 + o.h + .7 * Math.sin(t * 1.7), z, -t, o.size); }); bees.instanceMatrix.needsUpdate = true;
-      if (!at) return; peek.value.set(at.x, at.y, at.z, 1); sort(at); const inside = Math.hypot(at.x - HALL.x, at.z - HALL.z) < HALL.room && at.y < HALL.y + 12; for (const n of tops) n.visible = !inside && n.count > 0; // 在殿里看不到殿顶
+      if (!at) return; peek.value.set(at.x, at.y, at.z, 1); sort(at); const inside = Math.hypot(at.x - HALL.x, at.z - HALL.z) < HALL.room && at.y < HALL.y + 12; for (const n of tops) n.visible = !inside && n.count > 0; blossoms.visible = Math.hypot(at.x - HALL.x, at.z - HALL.z) > 48; // 在殿里看不到殿顶、看不到花
       deliver(dt, at, now);
     },
     dispose() {

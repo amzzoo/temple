@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { buildParanirmita, elevation, heightAt, HALL, THRONE, SEATS, VAULTS, ROUNDS, POSTS, LAKES, LAKE_R, SHORE, DEVA, FAR_FROM, LANE } from '../shared/paranirmita.js';
+import { buildParanirmita, elevation, heightAt, HALL, THRONE, SEATS, SHRINES, KINDS, RIM_R, POSTS, LAKES, LAKE_R, SHORE, DEVA, FAR_FROM, LANE } from '../shared/paranirmita.js';
 import { buildNirmanarati } from '../shared/nirmanarati.js';
 import { walkable, clearPath, findPath, edgeAt, flyPath, Room } from '../shared/room.js';
 
@@ -20,8 +20,15 @@ test('每一处都走得到、走得回来；大殿四面都能进、能穿过�
   for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) assert.ok(clearPath(at(HALL.x + x * 60, HALL.z + z * 60), at(HALL.x + x * 12, HALL.z + z * 12), w), '门道从正面走得进去');
 });
 
+test('坡上的宝殿：四种样式都有，往上一圈比一圈密，互相不碰；最外面一重在范围外、远景里面', () => {
+  const rings = [1, 2, 3].map((n) => SHRINES.filter((o) => o.ring === n)); assert.deepEqual(rings.map((r) => r.length), [14, 16, 37]); for (const r of rings) assert.ok(new Set(r.map((o) => o.kind)).size >= 3); assert.equal(new Set(SHRINES.map((o) => o.kind)).size, 4);
+  const gap = (r) => Math.min(...r.map((o) => Math.min(...r.filter((q) => q !== o).map((q) => Math.hypot(o.x - q.x, o.z - q.z))))); const g = rings.map(gap); assert.ok(g[0] > g[1] && g[1] > g[2], g.join());
+  const R = (o) => Math.hypot(KINDS[o.kind].w, KINDS[o.kind].d) * o.size; for (const [i, a] of SHRINES.entries()) for (const b of SHRINES.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > R(a) + R(b) - 4, `${a.x},${a.z} ${b.x},${b.z}`);
+  for (const o of SHRINES) { const d = Math.hypot(o.x, o.z); if (o.ring < 3) assert.ok(d + R(o) < LANE - 8 || o.kind === 'round', `${d}`); else assert.ok(d - R(o) > LANE + 7 && d + KINDS[o.kind].d * o.size < FAR_FROM + 1, `${o.kind} ${d}`); } assert.equal(RIM_R > LANE, true);
+});
+
 test('座、殿、柱、湖挡路；一座在正中、八座在八方，都空着；落脚处不在带子里，走到最南边就碰到', () => {
-  assert.equal(SEATS.length, 8); for (const [x, z] of [...SEATS, ...VAULTS, ...ROUNDS, ...POSTS, ...LAKES, [HALL.x, HALL.z]]) assert.ok(!walkable(x, z, w), `${x},${z}`); assert.ok(THRONE.r < HALL.room / 2);
+  assert.equal(SEATS.length, 8); for (const [x, z] of [...SEATS, ...SHRINES.map((o) => [o.x, o.z]), ...POSTS, ...LAKES, [HALL.x, HALL.z]]) assert.ok(!walkable(x, z, w), `${x},${z}`); assert.ok(THRONE.r < HALL.room / 2);
   assert.equal(edgeAt(w.spawn, w), null); assert.equal(edgeAt(at(3, 190.5), w), 'toNirmanarati'); assert.ok(walkable(3, 190.5, w)); assert.deepEqual(Object.keys(w.objects), ['toNirmanarati'], '欲界最上一层，没有再往上的出口');
 });
 
