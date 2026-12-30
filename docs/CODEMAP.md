@@ -94,3 +94,4 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - `public/scene3d/figures.js`：经典场景的人物（#698，成年人样子的 NPC），主景之后才下载；模型在 `art/figures/<key>/`，`scripts/figures.mjs` 转成 `public/models/figure-<key>.bin`、`.webp`；位置在各场景的 `SPOTS`，说明见 `docs/sutra/places/sumeru.md`。
 - `scripts/video/`：竖屏成果短片（#701），换镜头表就能重做，说明在它的 README；成片在 `media` 分支，不进 main。
 - 夜摩天（#706）：地图 `shared/yama.js`；画面 `public/scene3d/yama-scene.js`，形体 `yama-forms.js`、材质和天光 `yama-light.js`、塔壁的画 `yama-mural.js`，都用程序画，没有模型档；考据 `docs/sutra/places/yama.md`。
+- 龙宫（#705）：地图 `shared/naga.js`；画面 `public/scene3d/naga-scene.js`，形体 `naga-parts.js`、水和光 `naga-water.js`；须弥山东岸的入口 `sea-gate.js`；考据 `docs/sutra/places/naga.md`。
