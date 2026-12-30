@@ -4,7 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import { coarse } from './near-far.js';
 import { FLOOR, REST, STAIRS, HALL, THRONE, ROWS, SIDES, CORAL, elevation } from '../shared/naga.js';
 
-const C = { gold: 0xf0b04a, deepGold: 0xb87420, silver: 0xd5e0e8, lapis: 0x16459c, navy: 0x0b2358, night: 0x071538, aqua: 0x3fa6b0, jade: 0xb9d8c8, shell: 0xf3ead8, pearl: 0xfff2dc, coral: 0xd23a34, rose: 0xf0a0a0, crystal: 0xbfe6ee, agate: 0x8e2f3a };
+const C = { gold: 0xe8a03c, deepGold: 0xb87420, silver: 0xd5e0e8, lapis: 0x16459c, navy: 0x0b2358, night: 0x071538, aqua: 0x3fa6b0, jade: 0xb9d8c8, shell: 0xf3ead8, pearl: 0xfff2dc, coral: 0xd23a34, rose: 0xf0a0a0, crystal: 0xbfe6ee, agate: 0x8e2f3a };
 // 金属、亮面、发光
 const MAT = { gold: [1, 1, 0], deepGold: [1, 1, 0], silver: [.85, 1, 0], lapis: [0, 1, .06], navy: [0, 1, .04], night: [0, 1, .03], aqua: [0, .8, .08], jade: [0, .5, .02], shell: [0, .5, .02], pearl: [0, .8, .55], coral: [0, .5, .04], rose: [0, .4, .04], crystal: [0, 1, .3], agate: [0, .8, .03] };
 const PI = Math.PI;
@@ -23,14 +23,14 @@ export function land(x, z) {
   const ax = Math.abs(x), n = fbm(x * .06 + 11, z * .06), m = fbm(x * .16, z * .16 + 5);
   const far = Math.hypot(Math.max(0, ax - 44), Math.max(0, -72 - z)), bed = FLOOR - .35 + smooth(3, 60, far) * 9 * n * (.55 + m);
   if (z < -13) return bed;
-  if (z > 50) return -.45 + smooth(52, 84, z + ax * .1) * 3.4 + smooth(14, 34, ax) * smooth(50, 64, z) * (n * 3.4 - .4) - (1 - smooth(48, 54, z + (n - .5) * 9 * smooth(14, 26, ax))) * 2.2 * smooth(13.4, 20, ax);
+  if (z > 50) return -.45 + smooth(52, 84, z + ax * .1) * 3.4 * Math.max(smooth(13.6, 19, ax), smooth(66, 72, z)) + smooth(14, 34, ax) * smooth(50, 64, z) * (n * 3.4 - .4) - (1 - smooth(48, 54, z + (n - .5) * 9 * smooth(14, 26, ax))) * 2.2 * smooth(13.4, 20, ax);
   const wander = z + (n - .5) * 22 * smooth(11, 26, ax) * smooth(50, 42, z), run = Math.min(1, Math.max(0, (50 - wander) / 64)), slope = -1.4 - 21 * (smooth(0, 1, run) * .55 + .45 * run);
   const reef = slope + smooth(12, 40, ax) * 7 * (m * 1.7 - .25) * smooth(50, 34, z), under = elevation(0, Math.max(STAIRS.z1, z)) - 1.75; // 阶下
   const y = under + (Math.min(reef, -1.9) - under) * smooth(8.4 + (z < REST.z0 + 4 && z > REST.z1 - 4 ? 3.4 : 0), 17, ax);
   return bed + (y - bed) * smooth(-13, 0, z);
 }
 export function terrain(low) { // 近处密、远处疏；城里另有铺地，不画
-  const nx = low ? 84 : 116, nz = low ? 96 : 130, X = Array.from({ length: nx + 1 }, (_, i) => { const u = i / nx * 2 - 1; return Math.sign(u) * (Math.abs(u) * 62 + Math.abs(u) ** 4 * 130); }), Z = Array.from({ length: nz + 1 }, (_, j) => { const u = j / nz * 2 - 1; return -4 + Math.sign(u) * (Math.abs(u) * 80 + Math.abs(u) ** 4 * 100); });
+  const nx = low ? 76 : 100, nz = low ? 86 : 114, X = Array.from({ length: nx + 1 }, (_, i) => { const u = i / nx * 2 - 1; return Math.sign(u) * (Math.abs(u) * 62 + Math.abs(u) ** 4 * 130); }), Z = Array.from({ length: nz + 1 }, (_, j) => { const u = j / nz * 2 - 1; return -4 + Math.sign(u) * (Math.abs(u) * 80 + Math.abs(u) ** 4 * 100); });
   const p = [], ix = []; for (const z of Z) for (const x of X) p.push(x, land(x, z), z);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1, x = Math.max(Math.abs(X[i]), Math.abs(X[i + 1])); if (x < 38 && Z[j + 1] < -18 && Z[j] > -66) continue; ix.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
@@ -114,7 +114,7 @@ export function stairs() {
       for (const [k, x0, x1] of [[0, -7.35, -3.35], [1, -2.55, 2.55], [2, 3.35, 7.35]]) {
         const [key, tint] = ramp[STAIRS.lanes[k].stone];
         m.ink(key, tint * (i % 2 ? .93 : 1)).quad([x0, y, z], [x1, y, z], [x1, y, z - t], [x0, y, z - t], UP); m.ink(key, tint * .62).quad([x1, y - r, z - t], [x0, y - r, z - t], [x0, y, z - t], [x1, y, z - t]);
-        m.ink(k === 1 ? 'shell' : 'gold').quad([x0, y + .012, z - t + .07], [x1, y + .012, z - t + .07], [x1, y + .012, z - t], [x0, y + .012, z - t], UP);
+        m.ink('gold', k === 1 ? .6 : .9).quad([x0, y + .012, z - t + .05], [x1, y + .012, z - t + .05], [x1, y + .012, z - t], [x0, y + .012, z - t], UP);
       }
       for (const s of [-1, 1]) m.ink('shell', .8).quad([s * 2.55, y + .02, z], [s * 3.35, y + .02, z], [s * 3.35, y + .02, z - t], [s * 2.55, y + .02, z - t], UP).quad([s * 2.55, y + .02 - r, z - t], [s * 3.35, y + .02 - r, z - t], [s * 3.35, y + .02, z - t], [s * 2.55, y + .02, z - t]);
     }
@@ -133,12 +133,12 @@ export function stairs() {
   return m.done();
 }
 // 栏楯一间：望柱（顶上一颗宝珠）、横木、两排花。z 由 0 到 len，drop 是这一间降多少
-export function rail(len, drop, H = 1) {
+export function rail(len, drop, low, H = 1) {
   const m = new Mould(), y = (z) => -drop * z / len;
-  m.lathe(0, 0, [[.13, -.3], [.13, .12, 'gold'], [.1, .14, 'gold'], [.1, H, 'shell'], [.17, H + .05, 'gold'], [.17, H + .1, 'gold'], [.08, H + .14, 'gold']], 8); m.ink('pearl').ball(0, H + .27, 0, .15, 9);
+  m.lathe(0, 0, [[.13, -.3], [.13, .12, 'gold'], [.1, .14, 'gold'], [.1, H, 'shell'], [.17, H + .05, 'gold'], [.17, H + .1, 'gold'], [.08, H + .14, 'gold']], low ? 4 : 6); m.ink('pearl').ball(0, H + .27, 0, .15, low ? 6 : 8);
   const bar = (a, b, w) => { const q = (x, h, z) => [x, h + y(z), z], z0 = .1, z1 = len - .1; m.ink('gold').quad(q(-w, b, z0), q(-w, b, z1), q(w, b, z1), q(w, b, z0)); for (const s of [-1, 1]) m.quad(q(s * w, a, z0), q(s * w, a, z1), q(s * w, b, z1), q(s * w, b, z0)); };
   bar(H - .14, H, .075); bar(H * .52, H * .58, .04); bar(.1, .2, .07);
-  for (const [c, r, key] of [[H * .36, H * .15, 'coral'], [H * .70, H * .10, 'aqua']]) for (const e of [.27, .5, .73]) { const z = len * e; m.ink(key); for (let i = 0; i < 4; i++) { const a = i * PI / 2, P = (q, d) => [0, c + y(z) + Math.sin(a + d) * q, z + Math.cos(a + d) * q * 1.2]; m.quad(P(.01, 0), P(r * .7, .55), P(r, 0), P(r * .7, -.55)); } }
+  for (const [c, r, key] of [[H * .36, H * .15, 'coral'], [H * .70, H * .10, 'aqua']].slice(0, low ? 1 : 2)) for (const e of [.27, .5, .73]) { const z = len * e; m.ink(key); for (let i = 0; i < 4; i++) { const a = i * PI / 2, P = (q, d) => [0, c + y(z) + Math.sin(a + d) * q, z + Math.cos(a + d) * q * 1.2]; m.quad(P(.01, 0), P(r * .7, .55), P(r, 0), P(r * .7, -.55)); } }
   return m.done();
 }
 export function stairPost() { // 阶首的宝柱，托着明珠
@@ -147,8 +147,8 @@ export function stairPost() { // 阶首的宝柱，托着明珠
 }
 
 // ---------- 龙：盘在柱上 ----------
-function dragon(m, r, y0, y1, turns, phase) {
-  const n = 84, pts = [], rad = []; for (let i = 0; i <= n; i++) { const t = i / n, a = phase + t * turns * PI * 2, q = r + .1 + .07 * Math.sin(t * 21); pts.push(V(Math.cos(a) * q, y0 + (y1 - y0) * t + .16 * Math.sin(t * 17), Math.sin(a) * q)); rad.push(.045 + .15 * smooth(0, .3, t) - .05 * smooth(.86, 1, t)); }
+function dragon(m, r, y0, y1, turns, phase, low) {
+  const n = low ? 48 : 66, pts = [], rad = []; for (let i = 0; i <= n; i++) { const t = i / n, a = phase + t * turns * PI * 2, q = r + .1 + .07 * Math.sin(t * 21); pts.push(V(Math.cos(a) * q, y0 + (y1 - y0) * t + .16 * Math.sin(t * 17), Math.sin(a) * q)); rad.push(.045 + .15 * smooth(0, .3, t) - .05 * smooth(.86, 1, t)); }
   const end = pts.at(-1), out = V(end.x, 0, end.z).normalize(), off = (p) => V(p.x, 0, p.z).normalize(); for (const [o, h, w] of [[.26, .24, .15], [.52, .30, .145], [.74, .18, .15]]) { pts.push(end.clone().addScaledVector(out, o).add(V(0, h, 0))); rad.push(w); } // 颈往前伸
   m.ink('gold').tube(pts, rad, 7);
   for (let i = 3; i < n; i += 2) { const d = off(pts[i]), e = pts[i].clone().addScaledVector(d, rad[i] * .8), f = pts[i + 1].clone().addScaledVector(d, rad[i] * .8), g = pts[i].clone().lerp(pts[i + 1], 1.1).addScaledVector(d, rad[i] + .13).add(V(0, .08, 0)); m.ink('deepGold').tri(e.toArray(), f.toArray(), g.toArray()); }
@@ -190,17 +190,17 @@ export function hall() { // 原点在殿的中心、海底的高度
   for (let row = 0; row < 7; row++) for (let i = -11; i <= 11; i++) { const x = (i + (row % 2) * .5) * 1.3, y = R + .2 + row * .62; if (Math.abs(x) > 14.2) continue; for (const [r, k] of [[.62, 'gold'], [.4, 'aqua']]) for (let j = 0; j < 8; j++) { const P = (t, q) => [x + Math.cos(t / 8 * PI) * q, y + Math.sin(t / 8 * PI) * q * .9, zs + .02 + (7 - row) * .006]; m.ink(k).quad(P(j + 1, r - .035), P(j, r - .035), P(j, r), P(j + 1, r)); } }
   return m.done();
 }
-export function pillar(coil) { // 柱：莲花座、绀琉璃的身、金箍、莲花头；coil：盘一条龙，头朝殿前
-  const m = new Mould(); m.lathe(0, 0, [[.74, 0], [.74, .16, 'gold'], [.62, .3, 'shell'], [.7, .5, 'shell'], [.5, .62, 'gold'], [.47, .72, 'gold'], [.46, 2, 'lapis'], [.5, 2.02, 'gold'], [.5, 2.16, 'gold'], [.455, 2.18, 'gold'], [.44, 4.3, 'lapis'], [.49, 4.32, 'gold'], [.49, 4.44, 'gold'], [.435, 4.46, 'gold'], [.43, 5.3, 'lapis'], [.55, 5.4, 'gold'], [.5, 5.5, 'gold'], [.8, 5.95, 'aqua'], [.6, 6, 'gold'], [.72, 6.12, 'gold'], [.72, 6.3, 'gold']], 14);
-  if (coil) dragon(m, .47, .75, 4.7, 2.75, PI); return m.done();
+export function pillar(coil, low) { // 柱：莲花座、绀琉璃的身、金箍、莲花头；coil：盘一条龙，头朝殿前
+  const m = new Mould(); m.lathe(0, 0, [[.74, 0], [.74, .16, 'gold'], [.62, .3, 'shell'], [.7, .5, 'shell'], [.5, .62, 'gold'], [.47, .72, 'gold'], [.46, 2, 'lapis'], [.5, 2.02, 'gold'], [.5, 2.16, 'gold'], [.455, 2.18, 'gold'], [.44, 4.3, 'lapis'], [.49, 4.32, 'gold'], [.49, 4.44, 'gold'], [.435, 4.46, 'gold'], [.43, 5.3, 'lapis'], [.55, 5.4, 'gold'], [.5, 5.5, 'gold'], [.8, 5.95, 'aqua'], [.6, 6, 'gold'], [.72, 6.12, 'gold'], [.72, 6.3, 'gold']], low ? 10 : 14);
+  if (coil) dragon(m, .47, .75, 4.7, 2.75, PI, low); return m.done();
 }
-export function net() { // 金交露：金线结的网，挂满珠；一段宽 2.5 米
-  const m = new Mould(), W = 1.25, rows = 4; m.ink('gold').box(-W, -.06, -.04, W, .04, .04);
+export function net(low) { // 金交露：金线结的网，挂满珠；一段宽 2.5 米
+  const m = new Mould(), W = 1.25, rows = low ? 2 : 4; m.ink('gold').box(-W, -.06, -.04, W, .04, .04);
   const P = (i, j) => { const u = i / 4 + (j % 2) * .125; return V((u - .5) * 2 * W * .97, -.2 - j * .21 - .12 * Math.sin(u * PI), 0); }, line = (a, b) => { const w = .014, l = Math.hypot(b.x - a.x, b.y - a.y), u = (b.y - a.y) / l * w, v = -(b.x - a.x) / l * w; m.ink('gold').quad([a.x - u, a.y - v, 0], [a.x + u, a.y + v, 0], [b.x + u, b.y + v, 0], [b.x - u, b.y - v, 0]); };
   for (let j = 0; j < rows; j++) for (let i = 0; i <= 4 - (j % 2); i++) {
     const p = P(i, j); m.ink(j % 2 ? 'crystal' : 'pearl', 1, .7).ball(p.x, p.y, 0, .045, 4); if (!j) line(V(p.x, 0, 0), p);
     if (j + 1 < rows) for (const k of j % 2 ? [i, i + 1] : [i - 1, i]) if (k >= 0 && k <= 4 - ((j + 1) % 2)) line(p, P(k, j + 1));
-    if (j >= rows - 2) { line(p, V(p.x, p.y - .26, 0)); m.ink(i % 2 ? 'coral' : 'aqua', 1, .25).lathe(p.x, 0, [[.001, p.y - .46], [.05, p.y - .4], [.035, p.y - .26]], 5); }
+    if (j >= rows - 2) { line(p, V(p.x, p.y - .26, 0)); m.ink(i % 2 ? 'coral' : 'aqua', 1, .25).lathe(p.x, 0, [[.001, p.y - .46], [.05, p.y - .4], [.035, p.y - .26]], low ? 3 : 5); }
   }
   return m.done();
 }
@@ -236,13 +236,13 @@ export function seatRow(high) {
 }
 
 // ---------- 城 ----------
-export function wall(len = 8) { // 一段城墙，朝 +z 是城里
+export function wall(low, len = 8) { // 一段城墙，朝 +z 是城里
   const m = new Mould(), L = len / 2; m.ink('navy', 1.3).box(-L, -1.2, -.5, L, .5, .5, false); m.ink('gold').box(-L, .5, -.54, L, .62, .54, false); m.ink('lapis', .9).box(-L, .62, -.4, L, 3.1, .4, false); m.ink('gold').box(-L, 3.1, -.52, L, 3.26, .52, false); m.ink('aqua', .8).box(-L, 3.26, -.62, L, 3.44, .62);
   for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
     const x = -L + (i + .5) * len / 2, z = s * .42; for (const [r, d, key] of [[1.05, 0, 'gold'], [.93, .02, 'navy']]) { const q = [[x + r, 1.05 - r * .2]]; for (let k = 0; k <= 8; k++) { const a = k / 8 * PI; q.push([x + Math.cos(a) * r, 1.5 + Math.sin(a) * r * 1.35]); } q.push([x - r, 1.05 - r * .2]); m.ink(key, 1.2); for (let k = 1; k + 1 < q.length; k++) m.tri([...q[0], z + s * d], [...q[k], z + s * d], [...q[k + 1], z + s * d]); }
     for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2, P = (r, e) => [x + Math.cos(a + e) * r, 1.72 + Math.sin(a + e) * r, z + s * .04]; m.ink(i ? 'crystal' : 'pearl', 1, .55).quad(P(.1, 0), P(.38, -.3), P(.68, 0), P(.38, .3)); }
   }
-  for (let x = -L + .8; x < L; x += 1.6) m.lathe(x, 0, [[.4, 3.44], [.5, 3.6, 'gold'], [.55, 3.9, 'jade'], [.3, 4.25, 'jade'], [.02, 4.6, 'gold']], 6, .05); return m.done();
+  for (let x = -L + .8; x < L; x += 1.6) m.lathe(x, 0, [[.4, 3.44], [.5, 3.6, 'gold'], [.55, 3.9, 'jade'], [.3, 4.25, 'jade'], [.02, 4.6, 'gold']].slice(low ? 1 : 0), low ? 4 : 6, .05); return m.done();
 }
 export function tower() { // 楼：两层的圆顶，窗里有光
   const m = new Mould(); m.lathe(0, 0, [[1.68, -1.2], [1.68, .4, 'navy'], [1.55, .5, 'gold'], [1.35, .6, 'gold'], [1.3, 4.2, 'lapis'], [1.75, 4.6, 'gold'], [1.8, 4.78, 'gold'], [1.05, 4.8, 'jade'], [1.05, 6.3, 0xffb458, 1.1], [1.5, 6.4, 'gold'], [2.35, 6.3, 'agate'], [2.4, 6.45, 'gold'], [1.6, 6.95, 'navy'], [.95, 7.6, 'navy'], [.8, 7.7, 'gold'], [.8, 8.4, 0xffb458, 1.1], [1.5, 8.5, 'gold'], [1.5, 8.6, 'gold'], [.8, 9.2, 'navy'], [.25, 9.9, 'navy'], [.3, 10, 'gold'], [.05, 10.3, 'gold']], 12); m.ink('pearl', 1, 1.6).ball(0, 10.55, 0, .3, 8);
@@ -268,13 +268,13 @@ function coralTree(fan, deep = 2) {
   };
   for (let i = 0; i < (fan ? 2 : 3); i++) { const a = i * 2.1 + rnd(); grow(V(Math.cos(a) * .07, -.1, Math.sin(a) * .07), V(Math.cos(a) * .42, 1, Math.sin(a) * (fan ? .06 : .42)).normalize(), deep > 2 ? .42 : .52, .085, deep); } return m.done();
 }
-function tubeCoral() { const m = new Mould(); m.ink(0xffffff).feel(0, .2, .04); for (let i = 0; i < 7; i++) { const a = i * 2.4, r = .15 * Math.sqrt(i), h = span(.4, 1); m.lathe(Math.cos(a) * r, Math.sin(a) * r, [[.06, -.1], [.075, h * .6], [.12, h], [.06, h - .03]], 6); } return m.done(); }
+function tubeCoral() { const m = new Mould(); m.ink(0xffffff).feel(0, .2, .04); for (let i = 0; i < 6; i++) { const a = i * 2.4, r = .15 * Math.sqrt(i), h = span(.4, 1); m.lathe(Math.cos(a) * r, Math.sin(a) * r, [[.06, -.1], [.075, h * .6], [.12, h], [.06, h - .03]], 5); } return m.done(); }
 export const corals = () => [coralTree(false), coralTree(true, 3), tubeCoral(), coralTree(false, 3)];
 export function clam() { // 开口的大贝，里面托着宝珠
   const m = new Mould(), n = 22, P = (up, i, t) => { const a = PI * (.04 + .92 * i / n), r = t * (1 + (i % 2 ? .05 : -.05) * t), x = Math.cos(a) * r, z = Math.sin(a) * r, h = .42 * Math.sin(t * PI * .5) * (1 - .35 * t) * (i % 2 ? 1 : .86); return up ? [x, .16 + z * .86 + h * .1, -.35 + h * -.75 + z * .34] : [x, .06 + t * t * .3 + (i % 2 ? .03 : 0), -.35 + z]; };
   for (const up of [0, 1]) for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) m.ink(up ? 'shell' : 'jade', .72 + .075 * j - (i % 2) * .1).quad(P(up, i, j / 4), P(up, i + 1, j / 4), P(up, i + 1, (j + 1) / 4), P(up, i, (j + 1) / 4)); m.ink('pearl', 1, 1.5).ball(0, .42, .1, .27, 12); return m.done();
 }
-export function kelp() { const m = new Mould(), n = 9; for (let b = 0; b < 3; b++) { const a = b * 2.1, H = [5.6, 4.3, 3.3][b], at = (i, s) => { const t = i / n, w = (.11 * Math.sin(PI * Math.min(1, t * .9 + .1)) + .015) * s, y = t * H, o = .1 + t * .3 + .22 * Math.sin(t * 5 + b); return [Math.cos(a) * o + Math.sin(a + y * .8) * w, y, Math.sin(a) * o + Math.cos(a + y * .8) * w]; }; for (let i = 0; i < n; i++) m.ink(0xffffff, .45 + .6 * i / n).feel(0, .1, .02).quad(at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)); } return m.done(); }
+export function kelp() { const m = new Mould(), n = 7; for (let b = 0; b < 3; b++) { const a = b * 2.1, H = [5.6, 4.3, 3.3][b], at = (i, s) => { const t = i / n, w = (.11 * Math.sin(PI * Math.min(1, t * .9 + .1)) + .015) * s, y = t * H, o = .1 + t * .3 + .22 * Math.sin(t * 5 + b); return [Math.cos(a) * o + Math.sin(a + y * .8) * w, y, Math.sin(a) * o + Math.cos(a + y * .8) * w]; }; for (let i = 0; i < n; i++) m.ink(0xffffff, .5 + .7 * i / n).feel(0, .1, .16).quad(at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)); } return m.done(); }
 export function rock() { const p = new T.IcosahedronGeometry(1, 1).attributes.position, m = new Mould(), q = []; m.ink(0xffffff).feel(0, .06, 0); for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); q.push(v.multiplyScalar(.68 + .6 * fbm(v.x * 1.5 + 9 + v.y, v.z * 1.5 + 4 - v.y)).toArray()); } for (let i = 0; i < q.length; i += 3) m.tri(q[i], q[i + 1], q[i + 2]); return m.done(); }
 export function bed(key) { const r = CORAL.r, m = new Mould(); m.lathe(0, 0, [[r, 0], [r, .5, 'jade'], [r - .05, .62, 'gold'], [r - .4, .62, 'gold'], [r - .45, .4, key], [.01, .75, 0x9a8c6c]], 32); return m.done(); }
 export function tree() { // 思夷华树「意乐」：树形、花色是设计
