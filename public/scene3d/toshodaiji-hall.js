@@ -34,9 +34,9 @@ export function* hall(S, lecture) {
     if (!window) { box(0, y + H / 2, 0, u, H - .02, d, C.lime); box(0, y + H * .52, 0, u, .19, .26, red); return; } box(0, y + .72, 0, u, 1.18, d, C.lime); box(0, base - .476, 0, u, .952, d, C.lime); for (const h of [1.29, H - .95]) box(0, y + h, 0, u, .16, .29, red);
     const n = near(u / (low ? .27 : .19)); for (let j = 1; j < n; j++) S.wood.put(new T.BoxGeometry(low ? .1 : .078, H - 2.3, low ? .1 : .078), wood, place(-u / 2 + j * u / n, y + (H + .34) / 2, 0, PI / 4));
   });
-  for (const f of [-1, 1]) for (let i = 1; i < Z.length; i++) if (Z[i] <= door + .01) panel(x * f, (Z[i - 1] + Z[i]) / 2, Z[i] - Z[i - 1], f * HALF); yield;
+  for (const f of [-1, 1]) for (let i = 1; i < Z.length; i++) if (Z[i] <= door + .01) panel(x * f, (Z[i - 1] + Z[i]) / 2, Z[i] - Z[i - 1], f * HALF, !lecture); yield; // 金堂：门以外的柱间都是连子窗（docs 第三节「门窗」）
   for (const b of [door, -z]) for (let i = 1; i < X.length; i++) {
-    const a = (X[i - 1] + X[i]) / 2, w = X[i] - X[i - 1], front = b === door; if (front ? abs(a) > (lecture ? 9 : 10) : abs(a) > .01) { panel(a, b, w, front ? 0 : PI, front); continue; }
+    const a = (X[i - 1] + X[i]) / 2, w = X[i] - X[i - 1], front = b === door; if (front ? abs(a) > (lecture ? 9 : 10) : abs(a) > .01) { panel(a, b, w, front ? 0 : PI, front || !lecture); continue; }
     box(a, base - .445, b, w, .86, .2, C.lime); for (const f of [-1, 1]) box(a + f * (w / 2 - .421), y + 1.91, b, .296, 3.82, .295, red); box(a, base - .88, b, w - .56, .2, .36, red); box(a, y + .055, b, w - .8, .11, .32, red); S.at(place(a, y + .1, b, front ? 0 : PI), () => leaves(S, w - .72, H - 1.14, front ? 1.62 : 1.5, wood)); if (i % 3 === 0) yield;
   } yield;
   // ---- 头贯、桁、铺作之间 ----

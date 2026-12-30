@@ -55,7 +55,7 @@ export function* plants(low) {
   for (const [x, z, s] of [[-26, 104, 1.1], [31, 106, 1.2], [-52, 110, 1], [60, 109, 1.15], [18, 120, .95], [-16, 123, 1.05]]) out.pine.push([x, land(x, z), z, s]); // 南大门外
   for (const h of HAGI) { const n = low ? 6 : 13; for (let i = 0; i < n; i++) { const a = i * 2.4, q = Math.sqrt((i + .5) / n) * .84; out.hagi.push([h.x + cos(a) * q * max(.05, h.hx - 1.35), 0, h.z + sin(a) * q * max(.05, h.hz - 1.35), .85 + .4 * rnd()]); } } yield;
   for (const [x, z, s] of [[-86, 44, 1.3], [-88, 12, 1.1], [-87, -30, 1.3], [105, 44, 1.2], [106, -10, 1.35], [105, -44, 1.15], [-30, -76, 1.25], [14, -77, 1.4], [52, -76, 1.2], [80, -77, 1.1], [-62, -77, 1.15], [-48, 100, 1.1], [74, 101, 1.2]]) out.broad.push([x, land(x, z), z, s]); // 墙外
-  for (let i = 0; i < (low ? 380 : 1500); i++) { const x = span(-80, 99), z = span(-68, 92), w = min(x - YARD.x0, YARD.x1 - x, z - YARD.z0 + 1); if (under(x, z) || court(x, z) || abs(x) < 6 && z > 50 || noise(x * .16, z * .16) < (w < 5 ? .3 : .52)) continue; out.tuft.push([x, 0, z, .8 + 1.0 * rnd()]); } yield;
+  for (let i = 0; i < (low ? 380 : 1300); i++) { const x = span(-80, 99), z = span(-68, 92), w = min(x - YARD.x0, YARD.x1 - x, z - YARD.z0 + 1); if (under(x, z) || court(x, z) || abs(x) < 6 && z > 50 || noise(x * .16, z * .16) < (w < 5 ? .3 : .52)) continue; out.tuft.push([x, 0, z, .8 + 1.0 * rnd()]); } yield;
   for (let i = 0; i < (low ? 260 : 620); i++) { const a = i * 2.39996, q = 128 + 150 * Math.sqrt(rnd()), x = 9 + cos(a) * q * 1.05, z = 12 + sin(a) * q; if (inside(x, z) || abs(x) < 16 && z > 90 || noise(x * .02 + 7, z * .02) < .42 - .0018 * abs(x)) continue; out.far.push([x, land(x, z) - .2, z, .75 + .55 * rnd()]); } return out;
 }
 
