@@ -1,5 +1,5 @@
 """须弥山的模型（#674、#710）：山体在这里，构件和宫殿在 sumeru-kit.py。
-  blender -b --factory-startup --python-exit-code 1 -P scripts/sumeru.py -- [mountain,kit,palace,city]
+  blender -b --factory-startup --python-exit-code 1 -P scripts/sumeru.py -- [mountain,kit,city]
 尺寸只从 shared/sumeru.js 读（用 node 印成 JSON）；依据见 docs/sutra/places/sumeru.md。
 输出 public/models/sumeru-*.bin，格式见 sumeru-forms.js 的 unpackTight：
 每个顶点 int16 坐标、法线（八面体两个字节）、颜色（这里存遮蔽 AO 或固定色）、一个材质号 surface。
@@ -17,7 +17,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 root = Path(__file__).resolve().parents[1]
-want = (sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else 'mountain,kit,palace,city').split(',')
+want = (sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else 'mountain,kit,city').split(',')
 world = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
     "import * as s from './shared/sumeru.js'; console.log(JSON.stringify({stages:s.STAGES,palaces:s.PALACES,palace:s.PALACE}))"], cwd=root))
 S = {s['key']: s for s in world['stages']}
@@ -175,7 +175,7 @@ def gully(z):  # 阶道和花园占的半宽
     for k in ('lower', 'rest1', 'middle', 'rest2', 'upper'):
         s = S[k]; g = np.where((z <= s['z0']) & (z > s['z1']), s['half'] + GARDEN + .5, g)
     g = np.where(z > 0, 200, g)
-    g = np.where(z <= S['crest']['z0'], S['crest']['half'] + INNER + .5, g)
+    g = np.where(z <= S['crest']['z0'] - 6, S['crest']['half'] + INNER + .5, g)  # 广场北边留六米，墙和树站在山壁前面
     g = np.where((z <= S['clouds']['z0']) & (z > S['clouds']['z1']), S['clouds']['half'] + 2.6, g)
     return np.where(z <= S['summit']['z0'], S['summit']['half'] + 5, g)
 
@@ -196,11 +196,11 @@ def height(x, z):
     amp = np.interp(-mz, [-4, 4, 26, 60, 110, 160, 196, 215, 300, 306], [6, 20, 30, 34, 38, 40, 30, 22, 24, 0])
     near = ss(-1, 5, d) * (1 - ss(20, 66, d))
     crag = np.maximum(lev, base) + amp * near * (.2 + 1.1 * r)
-    lev = np.where((lev > -1) & (mz > -306), np.maximum(lev, crag * near + lev * (1 - near)), lev)
-    side = (lev > 50) & (mz > -306) & (ax > 71)
+    lev = np.where((lev > -1) & (mz > -312), np.maximum(lev, crag * near + lev * (1 - near)), lev)
+    side = (lev > 50) & (mz > -312) & (ax > 71)
     lev = np.where(side, lev + 26 * r * ss(74, 96, ax) * ss(196, 226, -mz), lev)
     # 上半截：直立的山壁，正中一道裂口走阶道
-    wall = (mz < S['crest']['z0'] - 1) & (ax < 106) & (mz > back + 92)
+    wall = (mz < S['crest']['z0'] - 7) & (ax < 106) & (mz > back + 92)
     v = np.clip(base + 9 + 20 * r + 70 * ss(24, 66, ax), 0, TOP + 3 * r)
     lev = np.where(wall, np.where(mz > END + 2, v, TOP - 2 + 4 * r), lev)
     lev = np.where(lev > -1, lev + (q - .5) * 3.2, lev)
@@ -308,8 +308,8 @@ def zone_tag(v, tri, zone):  # 每个顶点记它在第几块；跨块的三角�
 
 if 'mountain' in want: mountain()
 if 'kit' in want: kit_parts()
-if 'palace' in want:
-    with model('palace', 'palace', unit=.002, reach=3.2): palace(False)
-    with model('palace', 'palaceFar', unit=.002, reach=3.2): palace(True)
-if 'city' in want: city()
+if 'city' in want:
+    with model('city', 'royal', unit=.002, reach=3.2): palace(False)
+    with model('city', 'royalFar', unit=.002, reach=3.2): palace(True)
+    city()
 for f in files: write(f)

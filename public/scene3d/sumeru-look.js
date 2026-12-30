@@ -2,6 +2,7 @@
 // 所有材质共用一份 AIR：越远越接近那个方向的天色，低处、云层里浓，高处清；山分得出前后，靠的是它，不是一层灰。
 import * as T from '../vendor/three.module.min.js';
 import { SEA } from './sumeru-forms.js';
+import { CONTACT } from './ground-shadow.js';
 
 export const SUN = new T.Vector3(.40, .60, .69).normalize(); // 南偏东、半高：顺着山谷照上来，阶道、崖面一边亮一边暗
 export const BAND = 7;                                        // 近的、远的两版在这么多米里互相淡过去
@@ -111,13 +112,14 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
       if (pair.w!=0.&&peek.w>.5) vSwap=vec2((distance(instanceMatrix[3].xyz,peek.xyz)-pair.z)/${BAND.toFixed(1)},pair.w);
       #endif
       vW=(modelMatrix*jw).xyz; vNW=normalize(mat3(modelMatrix)*jn);`);
-    s.fragmentShader = `varying float vTag; varying vec2 vPair, vSwap; varying vec3 vW, vO, vNW; uniform vec4 peek;
+    s.fragmentShader = `varying float vTag; varying vec2 vPair, vSwap; varying vec3 vW, vO, vNW; uniform vec4 peek, nearArea; uniform sampler2D nearMap; ${CONTACT}
       float jMetal, jRough, jGlow; vec3 jBump=vec3(0.), jRim=vec3(0.); ${AIR} ${PALETTE}
       float edge(float d) { float w=fwidth(d); return smoothstep(-w,w,d); }
       // 莲花纹：n 瓣，半径 r；大于 0 在花里
       float lotus(vec2 p, float n, float r) { float f=abs(fract(atan(p.y,p.x)/6.2831853*n)-.5)*2.; return r*(.66+.34*pow(1.-f,.62))-length(p); }
       ` + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (vSwap.y!=0.&&(vSwap.y<0.)==(${NOISE}<vSwap.x)) discard;`).replace('#include <color_fragment>', `
+      if (vSwap.y!=0.&&(vSwap.y<0.)==(${NOISE}<vSwap.x)) discard;
+      if (vTag<30.5&&peek.w>.5) { vec3 ab=peek.xyz-cameraPosition, ap=vW-cameraPosition; float t=dot(ap,ab)/dot(ab,ab); if (t>0.&&t<.88&&length(ap-ab*t)<.9+${NOISE}*1.1) discard; } // 挡在镜头和访客之间的，打成网点`).replace('#include <color_fragment>', `
       int tag=int(vTag+.5); vec3 leaf=vColor.rgb; bool isLeaf=tag>=50; diffuseColor.rgb*=isLeaf?vec3(vColor.r):vColor.rgb; if (isLeaf) tag-=30; jMetal=0.; jRough=.62; jGlow=0.;
       vec3 bend=abs(vNW)+1e-5;
       vec2 guv=bend.y>.7 ? vW.xz : bend.x>bend.z ? vW.zy : vW.xy;
@@ -211,7 +213,8 @@ export function jewelled(uniforms, envMap, { solid = false, water = null, ...ext
         vec2 r=texture2D(grainMap,vW.xz*.11+clock*vec2(.006,.004)).rg-.5, r1=texture2D(grainMap,vW.zx*.37-clock*vec2(.011,.008)).ba-.5; jBump=vec3(r.x+r1.x*.6,0.,r.y+r1.y*.6)*.22;
         float web=1.-abs(texture2D(grainMap,vW.xz*.16+r*.2+clock*.004).g-.5)*9.; diffuseColor.rgb*=mix(vec3(.02,.20,.27),vec3(.10,.50,.52),g.r)+vec3(.5,.6,.45)*max(web,0.)*.22; jRough=.03; jGlow=.05;
       }
-      else diffuseColor.rgb*=.78+.44*g.r;`)
+      else diffuseColor.rgb*=.78+.44*g.r;
+      if (tag>=31 && tag<=34 && bend.y>.6) diffuseColor.rgb*=grounded(nearMap,nearArea,vW.xz,1.);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=jRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=jMetal;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(jBump,0.)).xyz);')

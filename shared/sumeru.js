@@ -52,23 +52,25 @@ export function elevation(x, z) {
       const dx = x - p.x, dz = z - p.z;
       if (inAisle(dx, dz)) y += PALACE.floor * Math.min(1, (PALACE.half - Math.max(Math.abs(dx), Math.abs(dz))) / PALACE.ramp);
     }
-  } else if (s.key !== 'shore' && s.key !== 'summit') y += Math.min(30, Math.max(0, Math.abs(x) - s.half - .6) * .5);
+  } else if (s.key !== 'shore' && s.key !== 'summit') y += Math.min(36, Math.max(0, Math.abs(x) - s.half - .6) * .7);
   return y;
 }
 
 export function buildSumeru() {
   const east = STAGES.flatMap((s) => [[s.half, s.z0], [s.half, s.z1]]);
-  const blocks = {}, { half, aisle, dais } = PALACE, c = (half + aisle) / 2 + .1, h = (half - aisle) / 2 + .1;
+  const blocks = {}, { half, aisle, dais } = PALACE, inner = aisle - .8, c = (half + .2 + inner) / 2, h = (half + .2 - inner) / 2; // 门口的宝柱往通道里凸出八十公分
   for (const [k, p] of Object.entries(PALACES)) {
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => { blocks[`palace_${k}_${i}`] = box(p.x + a * c, p.z + b * c, h, h); });
     blocks[`dais_${k}`] = ring(p.x, p.z, dais, dais, 8);
   }
   POOLS.forEach((p, i) => { blocks[`pool_${i}`] = box(p.x, p.z, p.hx, p.hz); });
-  BANNERS.forEach(([x, z], i) => { blocks[`banner_${i}`] = box(x, z, 1, 1); });
+  BANNERS.forEach(([x, z], i) => { blocks[`banner_${i}`] = box(x, z, 1.3, 1.3); });
   for (const [k, g] of Object.entries(GUARDS)) for (const side of [-1, 1]) blocks[`guard_${k}_${side}`] = box(side * g.x, g.z, 2, 2);
   return {
     map: SUMERU_ID,
     fly: true, // 可以飞（#713）
+    // 飞的活动范围（#718）：凸的一圈，走得到的地方都在里面，任何两处直线都飞得过去；外面的石壁、四峰、山顶宫城、大海是远景
+    flyBounds: [[34, 41], [62, -150], [62, -308], [14, -497], [-14, -497], [-62, -308], [-62, -150], [-34, 41]],
     walk: [...east, ...east.map(([x, z]) => [-x, z]).reverse()],
     spawn: { x: 0, z: 30, r: 1.5 },
     // 走到山顶尽头就到忉利天（edge：没有牌子，走进这条带子就换；和山顶一样宽，贴边走也碰得到）；从忉利天回来落在山顶，不是海边

@@ -166,6 +166,9 @@ def kit_parts():
             i = len(kit['verts']); lathe(x, y - r * .62, z, [(0, r * .35), (r * .28, r * .92), (r * .72, r), (r * 1.1, r * .72), (r * 1.35, r * .12)], kit['tint'](0x4c9a70, .8 + .13 * j), 8)
             for q in range(i, len(kit['verts'])):
                 p = np.array(kit['verts'][q]) - (x, y, z); kit['verts'][q] = tuple(np.array((x, y, z)) + p * (1 + rng.uniform(-.2, .2)))
+    with model('kit', 'scentFar', reach=3, crease=80, unit=.002):
+        lathe(0, -1, 0, [(0, .4), (4.6, .13)], 0x6d4a35, 3)
+        for j, (x, y, z, r) in enumerate([(0, 4.9, 0, 1.9), (1.2, 3.9, .3, 1.35), (-1.1, 4.2, -.5, 1.5), (-.3, 6.3, .3, 1.15)]): lathe(x, y - r * .62, z, [(0, r * .3), (r * .5, r), (r * 1.35, .03)], kit['tint'](0x4c9a70, .8 + .13 * j), 5)
     with model('kit', 'lotus', reach=.6, floor=False, crease=50):  # 车轮大的莲花
         for n, r, y, w in [(10, 1.0, .3, 1.1), (8, .82, .58, 1.1), (7, .55, .74, 1.1)]: petals(0, .02, 0, r * .2, r, y, n, A, 1, w)
         lathe(0, .05, 0, [(0, .1), (.22, .2), (.3, .17)], gold, 8)

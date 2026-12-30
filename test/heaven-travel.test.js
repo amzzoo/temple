@@ -15,7 +15,7 @@ import { decode } from '../shared/wire.js';
 import { start } from '../server/main.js';
 
 const S = buildSumeru(), T = buildTrayastrimsa();
-const EDGE = { sumeru: { x: 0, z: -131 }, trayastrimsa: { x: 0, z: 83 } };
+const EDGE = { sumeru: { x: 0, z: -495 }, trayastrimsa: { x: 0, z: 83 } };
 
 test('尽头走得到、走进去才触发；两边的落脚点都不在触发范围里（不会来回弹）', () => {
   for (const [w, from, key] of [[S, EDGE.sumeru, 'toTrayastrimsa'], [T, EDGE.trayastrimsa, 'toSumeru']]) {
@@ -44,7 +44,7 @@ function client(port, n) {
 }
 
 test('贴着路边直走也碰得到入口（#673 Codex）', () => {
-  for (const x of [-7.9, -3.8, 0, 3.8, 7.9]) assert.equal(edgeAt({ x, z: -131.5 }, S), 'toTrayastrimsa', `x=${x}`);
+  for (const x of [-9.9, -3.8, 0, 3.8, 9.9]) assert.equal(edgeAt({ x, z: -495.5 }, S), 'toTrayastrimsa', `x=${x}`);
   for (const x of [-7.9, 0, 7.9]) assert.equal(edgeAt({ x, z: 83.5 }, T), 'toSumeru', `x=${x}`);
   assert.ok(!nearObject('toTrayastrimsa', { x: 0, z: -129 }, S));
 });
@@ -104,9 +104,9 @@ test('忉利天和夜摩天：从城南走得到北边的云边，两边的带�
 
 test('须弥山东岸和龙宫：走得到、带子互通、回来落在东岸（#705）', () => {
   const N = buildNaga(), room = new Room({ now: () => 1e9, maps: { sumeru: S, naga: N } });
-  assert.ok(findPath(S.spawn, { x: 14.4, z: 22 }, S)); assert.ok(findPath(N.spawn, { x: 0, z: 64.2 }, N));
-  assert.equal(edgeAt({ x: 14.4, z: 22 }, S), 'toNaga'); assert.equal(edgeAt({ x: 0, z: 64.2 }, N), 'toSumeru');
+  assert.ok(findPath(S.spawn, { x: 23.4, z: 20 }, S)); assert.ok(findPath(N.spawn, { x: 0, z: 64.2 }, N));
+  assert.equal(edgeAt({ x: 23.4, z: 20 }, S), 'toNaga'); assert.equal(edgeAt({ x: 0, z: 64.2 }, N), 'toSumeru');
   assert.equal(edgeAt(S.arrive.naga, S), null); assert.equal(edgeAt(N.spawn, N), null);
   const p = room.join('nagaabcdefghijklmnopqrs').person; p.map = 'naga'; p.x = p.dx = 0; p.z = p.dz = 64.2;
-  assert.equal(room.go(p.id, 'sumeru').from, 'naga'); assert.ok(Math.hypot(p.x - 11, p.z - 22) < 3);
+  assert.equal(room.go(p.id, 'sumeru').from, 'naga'); assert.ok(Math.hypot(p.x - 18.5, p.z - 20) < 3);
 });

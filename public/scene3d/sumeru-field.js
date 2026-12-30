@@ -15,11 +15,11 @@ export function createField(group) {
   const put = (o, item, radius, side) => { const i = o.count++; item.m.toArray(o.instanceMatrix.array, i * 16); const a = o.geometry.attributes.pair.array, k = i * 4; a[k] = item.pair[0]; a[k + 1] = item.pair[1]; a[k + 2] = radius; a[k + 3] = side; };
   const send = (o) => { o.visible = o.count > 0; for (const a of [o.instanceMatrix, o.geometry.attributes.pair]) { a.clearUpdateRanges(); a.addUpdateRange(0, o.count * a.itemSize); a.needsUpdate = true; } };
   return {
-    add({ items, near = null, far = null, material, farMaterial = material, radius = 0, limit = Infinity, cast = null, casts = () => true, order = 0 }) {
+    add({ items, near = null, far = null, material, farMaterial = material, radius = 0, limit = Infinity, cast = null, casts = () => true, order = 0, fade = false }) { // fade：只有一版的，也在 radius 那里淡出（near）、淡入（far）
       if (!items.length) return;
       const g = near || far, c = g.boundingSphere, scale = new T.Vector3();
       const list = items.map((o) => { scale.setFromMatrixScale(o.m); return { m: o.m, pair: o.pair || [0, 0], c: c.center.clone().applyMatrix4(o.m), r: c.radius * Math.max(scale.x, scale.y, scale.z), p: new T.Vector3().setFromMatrixPosition(o.m), shade: cast && casts(o) }; });
-      const k = { list, radius, limit, near: near && mesh(near, material, list.length), far: far && mesh(far, farMaterial, list.length), cast: null };
+      const k = { list, radius, limit, fade, near: near && mesh(near, material, list.length), far: far && mesh(far, farMaterial, list.length), cast: null };
       for (const o of [k.near, k.far]) if (o) o.renderOrder = order;
       const shady = list.filter((o) => o.shade).length;
       if (shady) { // 影子：平常那一格一件也不画，画阴影贴图时才有数
@@ -34,13 +34,13 @@ export function createField(group) {
       mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       if (!force && at.distanceToSquared(focus) < .01 && mat.elements.every((v, i) => Math.abs(v - seen.elements[i]) < 1e-4)) return;
       seen.copy(mat); at.copy(focus); frustum.setFromProjectionMatrix(mat);
-      for (const { list, radius, limit, near, far } of kinds) {
+      for (const { list, radius, limit, near, far, fade } of kinds) {
         if (near) near.count = 0; if (far) far.count = 0;
         for (const o of list) {
           const d = o.p.distanceTo(focus); if (d > limit) continue;
           ball.center.copy(o.c); ball.radius = o.r + .3; if (!frustum.intersectsSphere(ball)) continue;
-          if (near && (!far || d < radius + BAND)) put(near, o, radius, far ? -1 : 0);
-          if (far && (!near || d > radius)) put(far, o, radius, near ? 1 : 0);
+          if (near && (!far && !fade || d < radius + BAND)) put(near, o, radius, far || fade ? -1 : 0);
+          if (far && (!near && !fade || d > radius)) put(far, o, radius, near || fade ? 1 : 0);
         }
         if (near) send(near); if (far) send(far);
       }

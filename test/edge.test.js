@@ -61,9 +61,9 @@ test('入寺的人走路：湖畔 → 须弥山海边 → 山顶 → 忉利天 �
   let now = 1e6; const room = new Room({ now: () => now, maps: { mountain: M, sumeru: S, trayastrimsa: T } }), id = room.join('edgewalkerabcdefghijklm').person.id;
   const walk = (goal, w) => { for (const q of findPath(room.where(id), goal, w)) { const from = room.where(id); assert.ok(clearPath(from, q, w)); assert.ok(room.move(id, q.x, q.z).events.length); now += Math.hypot(q.x - from.x, q.z - from.z) / 2 * 1000 + 500; } };
   const cross = (w, key, next) => { const o = w.objects[key]; walk({ x: o.x, z: o.z }, w); assert.equal(edgeAt(room.where(id), w), key); now += 3000; assert.ok(room.go(id, o.to).from); const at = room.where(id); assert.equal(edgeAt(at, next), null); return at; };
-  let at = cross(M, 'toSumeru', S); assert.ok(at.z > 20 && at.z < 26);
+  let at = cross(M, 'toSumeru', S); assert.ok(at.z > 26 && at.z < 34);
   at = cross(S, 'toTrayastrimsa', T); assert.ok(at.z > 73);
-  at = cross(T, 'toSumeru', S); assert.ok(at.z < -122);
+  at = cross(T, 'toSumeru', S); assert.ok(at.z < -480);
   at = cross(S, 'toMountain', M); assert.ok(Math.hypot(at.x - SPIT.x, at.z - 19) < 2);
   walk(STOPS[0], M);
 });
@@ -71,9 +71,9 @@ test('入寺的人走路：湖畔 → 须弥山海边 → 山顶 → 忉利天 �
 test('点到入口外面的湖、海：改成走进带子；旁边的、能走的地方不变', () => {
   assert.deepEqual(pastEdge({ x: 107, z: 40 }, M), { x: 107, z: 25 });
   assert.deepEqual(pastEdge({ x: 90, z: 40 }, M), { x: 90, z: 40 });
-  assert.deepEqual(pastEdge({ x: 3, z: -150 }, S), { x: 3, z: -131 });
-  assert.deepEqual(pastEdge({ x: 5, z: 60 }, S), { x: 5, z: 29.2 });
-  for (const p of [{ x: 0, z: 10 }, { x: 20, z: 27 }, { x: 0, z: -73 }]) assert.deepEqual(pastEdge(p, S), p);
+  assert.deepEqual(pastEdge({ x: 3, z: -515 }, S), { x: 3, z: -495 });
+  assert.deepEqual(pastEdge({ x: 5, z: 70 }, S), { x: 5, z: 39.2 });
+  for (const p of [{ x: 0, z: 10 }, { x: 32, z: 34 }, { x: 0, z: -190 }]) assert.deepEqual(pastEdge(p, S), p);
 });
 
 test('刚到时背对入口；点地面照阶道的高度', () => {

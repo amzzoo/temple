@@ -94,7 +94,10 @@ export function groundGeometry() {
         quad([[-s.half, y, z + .015], [s.half, y, z + .015], [s.half, y, z - d], [-s.half, y, z - d]], 31, s.half, 0, [1, 1, .72, .72]);
       }
       quad([[-s.half, s.y1 - r / 2, s.z1], [s.half, s.y1 - r / 2, s.z1], [s.half, s.y1, s.z1], [-s.half, s.y1, s.z1]], 31, s.half, 1);
-    } else if (s.key === 'kings') flat(-66, 66, s.z0, s.z1, s.y0, s.y1, 32, 0, 0);
+    } else if (s.key === 'kings') {
+      flat(-66, 66, s.z0, s.z1, s.y0, s.y1, 32, 0, 0);
+      const e = S.crest.half + INNER * ROW; for (const k of [-1, 1]) flat(k < 0 ? -66 : e, k < 0 ? -e : 66, s.z1, s.z1 - 7, s.y0, s.y0, 33, 3, 0); // 北边山壁前面
+    }
     else if (s.key === 'summit') flat(-s.half - 5, s.half + 5, s.z0, s.z1 - 16, s.y0, s.y1, 32, 1, 0);
     else if (s.key === 'clouds') flat(-s.half - 2.4, s.half + 2.4, s.z0, s.z1, s.y0, s.y1, 32, 1, 0);
     else if (s.key !== 'shore') flat(-s.half, s.half, s.z0, s.z1, s.y0, s.y1, 32, 2, 0);
@@ -164,7 +167,7 @@ export function layout() {
   // 四天王天的四边：一重栏、网、树、墙；南边敞着，只有栏楯，看得到海
   const K = S.kings, y = K.y0, line = (x, z, dx, dz, n, long, pair, full) => {
     for (let i = 0; i < n; i++) {
-      const px = x + dx * i * long, pz = z + dz * i * long, ox = -dz, oz = dx, o = { long, row: 0 }; // 往外的方向
+      const px = x + dx * i * long, pz = z + dz * i * long, ox = dz, oz = -dx, o = { long, row: 0 }; // 往外的方向
       add('rail', px, y, pz, dx, dz, 0, pair, o); add('net', px, y, pz, dx, dz, 0, pair, o);
       if (!full) { add('strip', px, y - 0, pz, dx, dz, 0, pair, { ...o, open: true }); continue; }
       add('strip', px, y, pz, dx, dz, 0, pair, { ...o, wide: dx * 0 + 1 });
@@ -174,9 +177,9 @@ export function layout() {
   };
   line(K.half + .5, K.z1 + 1, 0, 1, 16, 6.1, FACE.east, true); line(-K.half - .5, K.z0 - .8, 0, -1, 16, 6.1, FACE.west, true);
   const edge = S.upper.half + ROWS * ROW + .6, span = (K.half + .5 - edge) / 6;
-  line(edge, K.z0 - .2, 1, 0, 6, span, FACE.south, false); line(-K.half - .5, K.z0 - .2, 1, 0, 6, span, FACE.south, false);
+  line(edge, K.z0 + .4, 1, 0, 6, span, FACE.south, false); line(-K.half - .5, K.z0 + .4, 1, 0, 6, span, FACE.south, false);
   // 北边：山壁前面一排
-  line(-K.half - .5, K.z1 + .4, 1, 0, 7, 6.6, FACE.north, false); line(14.5, K.z1 + .4, 1, 0, 7, 6.6, FACE.north, false);
+  line(-K.half - .5, K.z1 - .4, 1, 0, 7, 6.6, FACE.north, false); line(14.5, K.z1 - .4, 1, 0, 7, 6.6, FACE.north, false);
   // 云海平台、山顶的边
   for (const side of [-1, 1]) {
     const c = S.clouds, t = S.summit; let l = (c.z0 - c.z1) / 3;

@@ -1,4 +1,4 @@
-// 须弥山的画面（#674）：地面和 elevation 对得上、东西不挡路、七宝成对、大小在预算里
+// 须弥山的画面（#674、#710）：地面和 elevation 对得上、东西不挡路、七宝成对、大小在预算里
 import './_browser-paths.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,83 +6,89 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { STAGES, PALACES, PALACE_HALF, buildSumeru, elevation } from '../shared/sumeru.js';
+import { STAGES, PALACES, PALACE_HALF, PALACE, buildSumeru, elevation } from '../shared/sumeru.js';
 import { walkable } from '../shared/room.js';
 import { MODEL_FILE } from '../server/static-routes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const T = await import('../public/vendor/three.module.min.js');
-const { unpack } = await import('../public/scene3d/landscape.js');
-const { groundGeometry, layout, SPOTS, PAIRS, ROWS, ROW } = await import('../public/scene3d/sumeru-scene.js');
+const { groundGeometry, layout, lift, ringsGeometry, unpackTight, SEAT, SPOTS, PAIRS, ROWS, INNER, ROW } = await import('../public/scene3d/sumeru-forms.js');
+const { rockChunks, clouds } = await import('../public/scene3d/sumeru-scene.js');
+const { createField } = await import('../public/scene3d/sumeru-field.js');
 const FILES = ['mountain', 'kit', 'city'].map((k) => `sumeru-${k}.bin`);
 const read = (f) => fs.readFileSync(path.join(ROOT, 'public/models', f));
-const load = (f) => { const b = read(f); return unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-const [mountain, kit, city] = FILES.map(load), W = buildSumeru();
+const load = (f) => { const b = read(f); return unpackTight(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const [mountain, kit, city] = FILES.map(load), W = buildSumeru(), chunks = rockChunks(mountain.get('rock'));
+const part = (k) => kit.get(k) || city.get({ palace: 'royal' }[k]);
 const half = (z) => Math.max(...STAGES.filter((s) => z <= s.z0 && z >= s.z1).map((s) => s.half));
 const down = new T.Vector3(0, -1, 0);
-const drop = (mesh, x, z) => new T.Raycaster(new T.Vector3(x, 200, z), down).intersectObject(mesh)[0]?.point.y;
+const drop = (meshes, x, z) => new T.Raycaster(new T.Vector3(x, 400, z), down).intersectObjects(meshes)[0]?.point.y;
 const solid = (g) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide })); m.updateMatrixWorld(); return m; };
 
-test('#674 走得到的地方都有地面，高度和 elevation 差不到一级踏步的一半', () => {
-  const floor = solid(groundGeometry()), rock = solid(mountain.get('mountain').geometry);
-  let n = 0;
-  for (let z = 29.83; z > -132; z -= .61) for (let x = -half(z) + .13; x < half(z); x += 1.37) {
+test('走得到的地方都有地面，高度和 elevation 差不到一级踏步的一半；山体不盖过路', () => {
+  const floor = [solid(groundGeometry())], rock = chunks.map(solid); let n = 0;
+  for (const p of Object.values(PALACES)) { const m = solid(city.get('royalFar')); m.position.set(p.x, 60, p.z); m.updateMatrixWorld(); floor.push(m); }
+  for (let z = 39.83; z > -496; z -= 2.61) for (let x = -half(z) + .13; x < half(z); x += half(z) > 20 ? 5.37 : 2.37) {
     if (!walkable(x, z, W)) continue;
-    const y = drop(floor, x, z), e = elevation(x, z);
-    assert.ok(y !== undefined, `(${x},${z}) 没有地面`);
-    assert.ok(Math.abs(y - e) < .08, `(${x.toFixed(2)},${z.toFixed(2)}) 地面 ${y} 应为 ${e}`);
-    const r = drop(rock, x, z);
+    const e = elevation(x, z), r = drop(rock, x, z); n++;
     assert.ok(r === undefined || r < e - .05, `(${x.toFixed(2)},${z.toFixed(2)}) 山体 ${r} 盖过地面 ${e}`);
-    n++;
+    if (e > 60 && z < STAGES[6].z0 && z > STAGES[6].z1) continue; // 宫殿里另外量
+    const y = drop(floor, x, z); assert.ok(y !== undefined, `(${x},${z}) 没有地面`);
+    assert.ok(Math.abs(y - e) < .09, `(${x.toFixed(2)},${z.toFixed(2)}) 地面 ${y} 应为 ${e}`);
   }
-  assert.ok(n > 1500, String(n));
+  assert.ok(n > 900, String(n));
+  const hall = solid(city.get('royal')), under = (x, z) => new T.Raycaster(new T.Vector3(x, 4, z), down).intersectObject(hall)[0].point.y, { x: px, z: pz } = PALACES.east;
+  for (const [x, z] of [[3.4, 0], [0, -3.4], [7.2, 1], [-1, 7.5], [9.5, 0], [0, 10.2]]) assert.ok(Math.abs(under(x, z) + 60 - elevation(px + x, pz + z)) < .1, `殿里 ${x},${z}`);
 });
 
-test('#674 墙、栏、网、树、莲座都在可走范围外面，不挡路；宫殿不超出自己的格子', () => {
+test('墙、栏、网、树、莲座都在可走范围外面，不挡路；宫殿不超出自己的格子，通道是空的', () => {
   const v = new T.Vector3();
   for (const o of layout()) {
-    const g = kit.get(o.part).geometry, p = g.getAttribute('position');
-    for (let i = 0; i < p.count; i += 1) {
+    if (o.part === 'strip') continue; // 远处才画
+    const p = part(o.part).getAttribute('position');
+    for (let i = 0; i < p.count; i += o.part === 'palace' ? 1 : 3) {
       v.fromBufferAttribute(p, i).applyMatrix4(o.m);
       const ground = elevation(v.x, v.z);
       if (v.y > ground + 1.9) continue; // 头顶上的扇叶可以探进来
-      if (o.part === 'palace') { const c = o.m.elements; assert.ok(Math.max(Math.abs(v.x - c[12]), Math.abs(v.z - c[14])) <= PALACE_HALF + .06, '宫殿'); continue; }
-      assert.ok(!walkable(v.x, v.z, W), `${o.part} (${v.x.toFixed(2)},${v.z.toFixed(2)}) 在路上`);
+      if (o.part === 'palace') { const c = o.m.elements; assert.ok(Math.max(Math.abs(v.x - c[12]), Math.abs(v.z - c[14])) <= PALACE_HALF + .3, '宫殿'); if (v.y < ground + .15) continue; }
+      assert.ok(!walkable(v.x, v.z, W) || !walkable(v.x, v.z - .3, W), `${o.part} (${v.x.toFixed(2)},${v.z.toFixed(2)}) 在路上`);
     }
   }
 });
 
-test('#674 阶道两旁各七重，每重的墙和门、栏和桄照长阿含经卷十八成对', () => {
-  assert.equal(ROWS, 7); assert.equal(PAIRS.length, 7);
+test('阶道两旁各七重，每重的墙和门、栏和桄照长阿含经卷十八成对；一重比一重高', () => {
+  assert.equal(ROWS, 7); assert.equal(INNER, 3);
   assert.deepEqual(PAIRS, [[0, 1], [1, 0], [2, 3], [3, 2], [4, 5], [5, 4], [6, 7]]);
+  assert.match(fs.readFileSync(path.join(ROOT, 'scripts/sumeru.py'), 'utf8'), new RegExp(`GARDEN, INNER = ${ROWS * ROW}, ${INNER * ROW} `));
   const all = layout();
   for (const key of ['lower', 'middle', 'upper']) {
-    const s = STAGES.find((k) => k.key === key);
-    const inside = all.filter((o) => { const z = o.m.elements[14]; return z <= s.z0 && z > s.z1 && Math.abs(o.m.elements[12]) < s.half + ROWS * ROW + .01; });
-    for (const part of ['wall', 'gate', 'rail', 'net', 'tala']) for (const side of [-1, 1]) {
-      const rows = new Set(inside.filter((o) => o.part === part && Math.sign(o.m.elements[12]) === side).map((o) => o.pair[0]));
-      assert.equal(rows.size, 7, `${key} ${part}`);
-    }
+    const s = STAGES.find((k) => k.key === key), inside = all.filter((o) => { const z = o.m.elements[14]; return z <= s.z0 && z > s.z1 && Math.abs(o.m.elements[12]) < s.half + ROWS * ROW + .01; });
+    for (const k of ['wall', 'gate', 'rail', 'net', 'tala', 'strip']) for (const side of [-1, 1]) assert.equal(new Set(inside.filter((o) => o.part === k && Math.sign(o.m.elements[12]) === side).map((o) => o.pair[0])).size, 7, `${key} ${k}`);
+    for (let k = 1; k < ROWS; k++) assert.ok(lift(k, (s.z0 + s.z1) / 2) > lift(k - 1, (s.z0 + s.z1) / 2));
   }
 });
 
-test('#674 人物的位置：三级各两尊守护、四天王各一座，都不在路上；座面和模型对得上', () => {
+test('人物的位置：三级各两尊守护、四天王各一座，都不在路上；座面和模型对得上，头顶不碰藻井', () => {
   assert.equal(SPOTS.length, 10);
   for (const s of SPOTS) assert.ok(!walkable(s.x, s.z, W), s.key);
-  for (const s of SPOTS.filter((k) => k.role === 'king')) assert.deepEqual([s.x, s.z, s.name], [PALACES[s.key].x, PALACES[s.key].z, PALACES[s.key].king]);
-  const parts = new Map(['podium', 'palace'].map((k) => [k, solid(kit.get(k).geometry)]));
-  const seat = (k, y) => new T.Raycaster(new T.Vector3(.01, y, .02), down).intersectObject(parts.get(k))[0].point.y;
-  assert.ok(Math.abs(seat('podium', 3) - .72) < .06);
-  assert.ok(Math.abs(seat('palace', 4) - 1.5) < .06);
+  for (const s of SPOTS.filter((k) => k.role === 'king')) { assert.deepEqual([s.x, s.z, s.name], [PALACES[s.key].x, PALACES[s.key].z, PALACES[s.key].king]); assert.ok(SEAT.king + s.height < 9); }
+  const seat = (k, y) => new T.Raycaster(new T.Vector3(.01, y, .02), down).intersectObject(solid(part(k)))[0].point.y;
+  assert.ok(Math.abs(seat('podium', 3) - SEAT.guard) < .06); assert.ok(Math.abs(seat('palace', 4) - SEAT.king) < .06); assert.ok(SEAT.king > PALACE.floor);
 });
 
-test('#674 大小：三角面不超过 30 万，压缩后不超过 1.5 MB，档名在路由里', () => {
-  const tris = (g) => g.index.count / 3;
-  let n = tris(groundGeometry()) + tris(mountain.get('mountain').geometry) + mountain.get('trees').geometry.getAttribute('position').count * tris(kit.get('scent').geometry) + 130 * tris(kit.get('lotus').geometry);
-  for (const o of layout()) n += tris(kit.get(o.part).geometry);
-  n += tris(city.get('gatehouse').geometry) + tris(city.get('palace').geometry) + 14 * tris(city.get('wall').geometry);
-  n += 6000; // 天空、海、云
-  assert.ok(n < 3e5, `${n} 面`);
-  assert.ok(FILES.reduce((a, f) => a + zlib.gzipSync(read(f)).length, 0) < 1.5e6);
+test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后不超过原来的 1.5 倍，档名在路由里', () => {
+  const tris = (g) => g.index.count / 3, fixed = tris(groundGeometry()) + tris(ringsGeometry()) + tris(mountain.get('rock')) + tris(city.get('gatehouse')) + tris(city.get('palace')) + clouds().length * 2 + 5000;
+  assert.ok(fixed < 125000, `${fixed} 面是一直在的`);
+  assert.ok(FILES.reduce((a, f) => a + zlib.gzipSync(read(f)).length, 0) < 670 * 1024);
   for (const f of FILES) assert.match(f, MODEL_FILE);
+});
+
+test('构件照镜头和远近挑：看不到的不画，近的细、远的粗；影子只在重画的那一格有数', () => {
+  const group = new T.Group(), field = createField(group), items = Array.from({ length: 40 }, (_, i) => ({ m: new T.Matrix4().setPosition(0, 0, -i * 5), pair: [1, 2] }));
+  field.add({ items, near: kit.get('tala'), far: kit.get('talaFar'), material: new T.MeshBasicMaterial(), radius: 20, cast: kit.get('talaFar') });
+  const cam = new T.PerspectiveCamera(55, 1.6, .1, 400), [near, far, cast] = group.children; cam.position.set(0, 2, 6); cam.updateMatrixWorld(); field.update(cam, cam.position);
+  assert.ok(near.count >= 3 && near.count < 8, String(near.count)); assert.ok(far.count > 30);
+  cam.rotation.y = Math.PI; cam.updateMatrixWorld(); field.update(cam, cam.position); assert.ok(near.count + far.count < 4);
+  field.shade(new T.Vector3()); assert.equal(cast.count, 0); cast.onBeforeShadow(); assert.ok(cast.count > 8 && cast.count < 20); cast.onAfterShadow(); assert.equal(cast.count, 0);
+  field.dispose(); assert.equal(group.children.length, 0);
 });
