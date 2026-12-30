@@ -36,10 +36,10 @@ function setup(map = 'trayastrimsa') {
 }
 const SOUTH = { x: 0, z: 201 }, NORTH = { x: 0, z: -201 };
 
-test('哪些地图能飞：天上四处；寺院、竹林、山水、龙宫不行，回 nofly，人不动', () => {
-  for (const w of [buildSumeru(), T, buildYama(), buildTushita()]) assert.equal(w.fly, true);
-  for (const w of [buildWorld(), buildBamboo(), buildMountain(), buildNaga()]) assert.ok(!w.fly);
-  for (const map of ['nalanda', 'naga']) {
+test('哪些地图能飞：天上四处、龙宫的海里（#762）；寺院、竹林、山水不行，回 nofly，人不动', () => {
+  for (const w of [buildSumeru(), T, buildYama(), buildTushita(), buildNaga()]) assert.equal(w.fly, true);
+  for (const w of [buildWorld(), buildBamboo(), buildMountain()]) assert.ok(!w.fly);
+  for (const map of ['nalanda']) {
     const { room, fly } = setup(map), p = room.join('flyerabcdefghijklmnopqrstu').person, x = p.x, z = p.z;
     const r = fly(p, x, z - 1);
     assert.equal(reason(r), 'nofly'); assert.equal(r.events.length, 0); assert.deepEqual([p.dx, p.dz], [x, z]);

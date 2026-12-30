@@ -38,6 +38,7 @@ export const LAMPS = all(both([...[-95, -107, -145].map((z) => ({ x: 9.8, z })),
 export const BANNERS = all(both([-101, -141, -149].map((z) => ({ x: 9.8, z }))));
 export const CORAL = Object.freeze({ x: -60, z: -126, r: 7, out: 15.5, small: 3.6, ring: 24 }); // 珊瑚园：中间一座大的，四边四座小的；外圈的路
 export const PEARLS = Object.freeze({ x: 60, z: -126, r: 7, out: 17, n: 16, ring: 24 });         // 明珠庭：中间的大贝和宝珠，一圈圆拱的柱廊
+const ARCADE = Array.from({ length: PEARLS.n }, (_, i) => { const a = (i + .5) / PEARLS.n * Math.PI * 2; return [PEARLS.x + Math.cos(a) * PEARLS.out, PEARLS.z + Math.sin(a) * PEARLS.out]; }); // 柱廊的柱
 export const SIDES = all(both([{ x: 73, z: -194, hw: 10, hd: 14 }]).map((p) => ({ ...p, key: p.side > 0 ? 'sideE' : 'sideW' }))); // 两座侧殿：四面敞开，中间各供一样宝
 export const SIDE_AT = all([[-7.6, -11.4], [7.6, -11.4], [-7.6, 11.4], [7.6, 11.4], [-7.6, -4], [-7.6, 4], [7.6, -4], [7.6, 4], [0, -11.4], [0, 11.4]].map(([x, z]) => ({ x, z }))); // 侧殿的柱，从殿的中心量
 export const PALACES = all(both([ // 城里的宫（走不进去）；ry：正面朝哪边转
@@ -46,7 +47,7 @@ export const PALACES = all(both([ // 城里的宫（走不进去）；ry：正�
 ]).map((p) => ({ ...p, ry: p.ry ? p.side * p.ry : 0 })));
 export const KIOSK = Object.freeze({ x: 0, z: -272, r: 6.6 }); // 殿后海草园里的圆亭
 export const GROVES = all(both([{ x: 17, z: -262, r: 4 }, { x: 14, z: -284, r: 3.4 }, { x: 36, z: -262, r: 3.4 }])); // 海草的石台
-export const TOWERS = all([-1, 1].flatMap((s) => [[101.4, -84.6], [101.4, -160], [101.4, -233], [101.4, -307.4], [60, -84.6]].map(([x, z]) => ({ x: s * x, z })))); // 城墙上的楼（在走得到的地方外面）
+export const TOWERS = all([-1, 1].flatMap((s) => [[102.5, -83.5], [103.4, -160], [103.4, -233], [102.5, -308.5], [60, -82.5]].map(([x, z]) => ({ x: s * x, z })))); // 城墙上的楼（在走得到的地方外面）
 export const TREE = Object.freeze({ x: -8.6, z: 52, r: 0.6 });         // 思夷华树「意乐」
 
 const reach = ([side, half, run], d) => { // 一面的阶占的范围，和往台上走的方向
@@ -76,21 +77,20 @@ function deckBlocks(d, blocks) {
 }
 
 // ---------- 飞 ----------
-export const FLY_HIGH = 30; // 飞稳了离海底几米：比城里的宫、城墙高，比大殿的顶低，离海面还有 16 米
+export const FLY_HIGH = 18; // 飞稳了离海底几米：在半路的平台上面，头顶也还在海面以下；遇到宫、门楼、大殿照外形升上去再降下来（flyOver），最高在大殿顶上，离海面还有 5 米
 // 大殿一层层的外形 [半宽 x, 半宽 z, 从多高起, 到多高]，从海底量起。照 public/scene3d/naga-hall.js，test/naga-scene.test.js 拿画面核对
-export const TIERS = all([[36.6, 28.6, 12.2, 19.6], [26, 19.6, 17, 28.4], [16.6, 12.4, 25, 38]]);
+export const TIERS = all([[36.9, 28.6, 12.2, 19.6], [26, 19.6, 17, 28.4], [16.6, 12.4, 25, 38]]);
 function solids() {
   const out = [], slab = (x, z, hx, hz, low, high) => out.push({ x, z, hx, hz, r: Math.hypot(hx, hz), low, high });
-  // 不能飞出海面：海边、上一段阶整段不能起飞；往下一条条照海面的高度压住（人的头顶离海面 1.2 米）
-  slab(0, 26.8, 70, 40, 0, 1e3);
-  for (let z = REST.z0; z > STAIRS.z1; z -= 4) slab(0, z - 2, 120, 2, SEA - 1.2 - elevation(0, Math.min(z + .8, REST.z0)), 1e3);
+  slab(0, 26.8, 70, 40, 0, 1e3); // 海边、上一段阶整段不能飞：头会伸出海面
   for (const [hx, hz, low, high] of TIERS) slab(HALL.x, HALL.z, hx, hz, low - HALL.high, high - DAIS.high);
   slab(0, -221, 29, 1.6, 0, 19);
-  for (const s of [-1, 1]) { slab(s * GATE.x, GATE.z, GATE.hw + 2.3, GATE.hd + 2.3, 0, GATE.high + 2); slab(s * 61, -84.9, 40, 1.4, 0, 9.4); }
+  for (const s of [-1, 1]) { slab(s * GATE.x, GATE.z, GATE.hw + .2, GATE.hd + .2, 0, GATE.high + 2); slab(s * GATE.x, GATE.z, GATE.hw + 2.3, GATE.hd + 2.3, 9, GATE.high + 2); slab(s * 61, -84.9, 40, 1.4, 0, 9.4); }
   for (const p of COLUMNS) out.push({ x: p.x, z: p.z, r: 1.7, high: 15.5 });
-  for (const p of PALACES) { const turn = Math.abs(Math.sin(p.ry)) > .5; slab(p.x, p.z, turn ? 8.6 : 10.6, turn ? 10.6 : 8.6, 0, 17); }
-  for (const p of SIDES) slab(p.x, p.z, 12.6, 16.6, 6.2, 17.6);
-  out.push({ x: KIOSK.x, z: KIOSK.z, r: KIOSK.r + 2.4, high: 17.5 }, { x: PEARLS.x, z: PEARLS.z, r: PEARLS.out + 1.6, r0: PEARLS.out - 1.6, high: 9.4 }, { x: PEARLS.x, z: PEARLS.z, r: 7.2, high: 8 });
+  for (const p of PALACES) { const turn = Math.abs(Math.sin(p.ry)) > .5; slab(p.x, p.z, turn ? 6.2 : 8.2, turn ? 8.2 : 6.2, 0, 18.2); slab(p.x, p.z, turn ? 8.6 : 10.6, turn ? 10.6 : 8.6, 6, 18.2); }
+  for (const p of SIDES) slab(p.x, p.z, 12.6, 16.6, 5.7, 18.2);
+  out.push({ x: KIOSK.x, z: KIOSK.z, r: KIOSK.r + 2.4, high: 18.2 }, { x: PEARLS.x, z: PEARLS.z, r: PEARLS.out + 1.6, r0: PEARLS.out - 1.6, low: 5, high: 10 }, { x: PEARLS.x, z: PEARLS.z, r: 7.2, high: 8 });
+  for (const [x, z] of ARCADE) out.push({ x, z, r: .6, high: 10 });
   return out;
 }
 
@@ -98,17 +98,17 @@ export function buildNaga() {
   const blocks = {}, spot = (key, list, r, n = 8) => list.forEach((p, i) => { blocks[key + i] = ring(p.x, p.z, r, r, n); });
   // 相邻两道之间的栏楯：上下两段，两头留出可以换道的地方
   for (const s of [-1, 1]) for (const [k, a, b] of [['upper', STAIRS.z0 + .1, REST.z0], ['lower', REST.z1 + .25, STAIRS.z1 + 2]]) blocks[`rail_${k}${s}`] = box(s * 2.95, (a + b) / 2, STAIRS.rail, (a - b) / 2);
-  for (const s of [-1, 1]) { blocks[`shoreEdge${s}`] = box(s * 10.25, STAIRS.z0 + .2, 2.95, .4); blocks[`gate${s}`] = box(s * GATE.x, GATE.z, GATE.hw, GATE.hd); } // 海边石台临海的栏楯；门楼
+  for (const s of [-1, 1]) { blocks[`shoreEdge${s}`] = box(s * 10.25, STAIRS.z0 + .2, 2.95, .4); blocks[`gate${s}`] = box(s * GATE.x, GATE.z, GATE.hw + .3, GATE.hd + .3); } // 海边石台临海的栏楯；门楼
   for (const d of DECKS) deckBlocks(d, blocks);
   blocks.screen = box(0, -220.6, 27.2, .7); blocks.throne = box(THRONE.x, THRONE.z, THRONE.hw, THRONE.hd);
-  PILLARS.forEach((p, i) => { const r = p.dragon ? 1.35 : .95; blocks[`pillar${i}`] = ring(p.x, p.z, r, r, 8); });
+  PILLARS.forEach((p, i) => { const r = 1.45; blocks[`pillar${i}`] = ring(p.x, p.z, r, r, 8); });
   ROWS.forEach((r, i) => { blocks[`seats${i}`] = box(r.x, r.z, r.hw, r.hd); });
-  spot('column', COLUMNS, 1.75, 10); spot('lamp', LAMPS, .5); spot('banner', BANNERS, .4); GROVES.forEach((p, i) => { blocks[`grove${i}`] = ring(p.x, p.z, p.r, p.r, 12); });
-  PALACES.forEach((p, i) => { const turn = Math.abs(Math.sin(p.ry)) > .5; blocks[`palace${i}`] = box(p.x, p.z, turn ? p.hd : p.hw, turn ? p.hw : p.hd); });
+  spot('column', COLUMNS, 1.75, 10); spot('lamp', LAMPS, .5); spot('banner', BANNERS, .4); GROVES.forEach((p, i) => { blocks[`grove${i}`] = ring(p.x, p.z, p.r + .2, p.r + .2, 14); });
+  PALACES.forEach((p, i) => { const turn = Math.abs(Math.sin(p.ry)) > .5; blocks[`palace${i}`] = box(p.x, p.z, (turn ? p.hd : p.hw) + .3, (turn ? p.hw : p.hd) + .3); });
   SIDES.forEach((p, i) => { SIDE_AT.forEach((q, j) => { blocks[`side${i}_${j}`] = ring(p.x + q.x, p.z + q.z, .62, .62, 8); }); blocks[`treasure${i}`] = ring(p.x, p.z, 2.7, 2.7, 12); });
-  blocks.coral = ring(CORAL.x, CORAL.z, CORAL.r, CORAL.r, 16); for (let i = 0; i < 4; i++) { const a = (i + .5) * Math.PI / 2; blocks[`coral${i}`] = ring(CORAL.x + Math.cos(a) * CORAL.out, CORAL.z + Math.sin(a) * CORAL.out, CORAL.small, CORAL.small, 12); }
-  blocks.pearls = ring(PEARLS.x, PEARLS.z, PEARLS.r, PEARLS.r, 16); for (let i = 0; i < PEARLS.n; i++) { const a = (i + .5) / PEARLS.n * Math.PI * 2; blocks[`arcade${i}`] = ring(PEARLS.x + Math.cos(a) * PEARLS.out, PEARLS.z + Math.sin(a) * PEARLS.out, .6, .6, 8); }
-  blocks.kiosk = ring(KIOSK.x, KIOSK.z, KIOSK.r, KIOSK.r, 14); blocks.tree = ring(TREE.x, TREE.z, TREE.r, TREE.r, 8);
+  blocks.coral = ring(CORAL.x, CORAL.z, CORAL.r + .25, CORAL.r + .25, 20); for (let i = 0; i < 4; i++) { const a = (i + .5) * Math.PI / 2; blocks[`coral${i}`] = ring(CORAL.x + Math.cos(a) * CORAL.out, CORAL.z + Math.sin(a) * CORAL.out, CORAL.small + .2, CORAL.small + .2, 14); }
+  blocks.pearls = ring(PEARLS.x, PEARLS.z, PEARLS.r + .25, PEARLS.r + .25, 20); ARCADE.forEach(([x, z], i) => { blocks[`arcade${i}`] = ring(x, z, .6, .6, 8); });
+  blocks.kiosk = ring(KIOSK.x, KIOSK.z, KIOSK.r + .25, KIOSK.r + .25, 18); blocks.tree = ring(TREE.x, TREE.z, TREE.r, TREE.r, 8);
   const east = [[SHORE.half, SHORE.z0], [SHORE.half, SHORE.z1], [STAIRS.half, STAIRS.z0], [STAIRS.half, REST.z0 - .3], [REST.half, REST.z0 - .3], [REST.half, REST.z1 + .3], [STAIRS.half, REST.z1 + .3], [STAIRS.half, STAIRS.z1], [CITY.half, CITY.z0], [CITY.half, CITY.z1]];
   const { hw, hd } = HALL;
   return {
@@ -116,7 +116,7 @@ export function buildNaga() {
     walk: [...east, ...east.map(([x, z]) => [-x, z]).reverse()],
     spawn: { x: 0, z: 56, r: 1.2 },
     // 飞（#713、#762）：从半路的平台往下都可以；范围是平台到城的两角、城墙里面
-    fly: true, flyHigh: FLY_HIGH, flySolid: solids(), flyBounds: [[-CITY.half, CITY.z1], [CITY.half, CITY.z1], [CITY.half, CITY.z0], [24, REST.z0], [-24, REST.z0], [-CITY.half, CITY.z0]],
+    fly: true, flyHigh: FLY_HIGH, flyOver: true, flySolid: solids(), flyBounds: [[-CITY.half, CITY.z1], [CITY.half, CITY.z1], [CITY.half, CITY.z0], [24, REST.z0], [-24, REST.z0], [-CITY.half, CITY.z0]],
     // 走回海边尽头就离开（edge：没有牌子）。龙王住处和须弥山同在大海，所以接须弥山的海边；接哪里由总图定
     objects: { toSumeru: { x: 0, z: 64.2, hw: SHORE.half, hd: 0.8, to: 'sumeru', edge: true } },
     blocks, regions: {}, courts: 0,

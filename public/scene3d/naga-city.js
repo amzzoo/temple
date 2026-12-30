@@ -39,15 +39,15 @@ export function palace(low) { // 城里的宫：两重顶，16 × 12 米
 export function sideHall(low) { // 侧殿：四面敞开，抬头是莲花的藻井
   const m = new Relief(), d = DECKS[3], S = low ? 2 : 4, n = low ? 8 : 12, H = d.high, cx = 7.6, cz = 11.4; deck(m, { ...d, steps: [['w', ...DECKS[2].steps[0].slice(1)]] }); // 照东边那座做（阶朝西），西边那座转半圈
   for (const p of SIDE_AT) { m.lathe(p.x, p.z, [[.62, H], [.62, H + .25, 'gold'], [.55, H + .6, 'shell'], [.42, H + .75, 'gold'], [.38, 5.6, p.z % 2 ? 'agate' : 'lapis'], [.62, 6.1, 'aqua'], [.5, 6.2, 'gold'], [.6, 6.5, 'gold']], n); }
-  for (const s of [-1, 1]) { for (let i = -1; i <= 1; i++) m.at(turn(s * PI / 2), () => m.arch(i * 7.6, 3.2, 3.4, 3.8, 6.9, cx - .2, cx + .2, low ? 6 : 10)); for (const x of [-3.8, 3.8]) m.arch(x, 3.2, 3.4, 3.8, 6.9, s * cz - .2, s * cz + .2, low ? 6 : 10); }
+  for (const s of [-1, 1]) { for (let i = -1; i <= 1; i++) m.at(turn(s * PI / 2), () => m.arch(i * 7.6, 3.2, 3.62, 3.8, 6.9, cx - .2, cx + .2, low ? 6 : 10)); for (const x of [-3.8, 3.8]) m.arch(x, 3.2, 3.62, 3.8, 6.9, s * cz - .2, s * cz + .2, low ? 6 : 10); }
   m.ink('lapis').course(-cx - .4, -cz - .4, cx + .4, cz + .4, 6.9, 7.7, 'dragon'); m.ink('coral').course(-cx - .4, -cz - .4, cx + .4, cz + .4, 7.7, 8.1, 'gems', 'sewn', .5);
   for (let i = -2; i < 2; i++) for (let j = -3; j < 3; j++) m.ink('navy', 2.1, .1).panel([[i * 4, 6.95, j * 3.93], [i * 4 + 4, 6.95, j * 3.93], [i * 4 + 4, 6.95, j * 3.93 + 3.93], [i * 4, 6.95, j * 3.93 + 3.93]], LOTUS);
-  m.tiled({ ex: 11.8, ez: 15.4, tx: 6.2, tz: 9.2, y0: 8.5, y1: 10.8, lift: 1.3, steps: S, tile: 'aqua', across: low ? FEW : FINE, deep: .45 }); m.bays(-5.8, -8.8, 5.8, 8.8, 10.7, 12.7, lit, 'sewn'); m.ink('coral').course(-5.8, -8.8, 5.8, 8.8, 12.7, 13.1, 'gems', 'sewn', .4);
+  m.tiled({ ex: 11.8, ez: 15.4, tx: 6.2, tz: 9.2, y0: 8.5, y1: 10.8, lift: 1.3, steps: S, tile: 'aqua', across: low ? FEW : FINE, deep: .45, eaves: .62 }); m.bays(-5.8, -8.8, 5.8, 8.8, 10.7, 12.7, lit, 'sewn'); m.ink('coral').course(-5.8, -8.8, 5.8, 8.8, 12.7, 13.1, 'gems', 'sewn', .4);
   m.tiled({ ex: 8, ez: 11, tx: .3, tz: 6.4, y0: 13.4, y1: 16.1, lift: 1.1, steps: S, tile: 'aqua', across: low ? FEW : FINE, deep: .4 }); m.ink('gold').box(-.3, 16, -6.6, .3, 16.4, 6.6, false); return m.done();
 }
 export function treasure(low) { // 侧殿中间供的一颗大宝珠，坐在莲花上
   const m = new Relief(), n = low ? 14 : 24; m.ink('lapis').drum(0, 0, 2.7, 0, 2.5, .7, n, 'gems', 1); m.lathe(0, 0, [[2.5, .7], [2.2, .8, 'gold'], [1.5, 1, 'gold'], [1.3, 1.5, 'navy'], [1.6, 1.7, 'gold']], n); m.ink('shell').drum(0, 0, 1.5, 1.6, 2.4, 2.5, n, 'petal', 1); m.lathe(0, 0, [[2.4, 2.5], [1.3, 2.4, 'gold']], n);
-  m.ink('pearl', 1, 1.5).ball(0, 3.65, 0, 1.35, low ? 14 : 24); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2, P = (q, y, e = 0) => [Math.cos(a + e) * q, y, Math.sin(a + e) * q]; m.ink('gold').tri(P(1.5, 2.5, -.28), P(1.5, 2.5, .28), P(1.62, 4.1)); } return m.done();
+  m.ink('pearl', 1, 1.5).ball(0, 3.65, 0, 1.35, low ? 14 : 24); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2, P = (q, y, e = 0) => [Math.cos(a + e) * q, y, Math.sin(a + e) * q]; m.ink('gold', 1, .3).tri(P(1.5, 2.5, -.28), P(1.5, 2.5, .28), P(1.62, 4.1)); } return m.done();
 }
 export function bed(r, key) { const m = new Relief(), n = r > 5 ? 36 : 24; m.ink('lapis').drum(0, 0, r, 0, r, .62, n, 'gems', Math.round(r * .8)); m.lathe(0, 0, [[r, .62], [r - .5, .62, 'gold'], [r - .55, .4, key], [.01, .8, 0x9a8c6c]], n); return m.done(); }
 export function arcade(low) { // 明珠庭的一间：一根柱、一道圆拱。原点在柱脚，拱往 +x 伸到下一根

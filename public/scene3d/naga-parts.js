@@ -149,16 +149,17 @@ export function lamp(n = 10) { const m = new Mould(); m.lathe(0, 0, [[.44, 0], [
 export function pearlChain() { const m = new Mould(); for (const [sag, r, n] of [[1.4, .13, 34], [2.5, .09, 40]]) for (let i = 1; i < n; i++) { const t = i / n * 2 - 1; m.ink(i % 4 ? 'pearl' : 'gold', 1, i % 4 ? 1.2 : 0).ball(t * 9.9, 8.3 - sag * (1 - t * t), 0, i % 4 ? r : r * 1.3, 6); } return m.done(); }
 
 // ---------- 珊瑚、宝珠、海草、礁石、树 ----------
-function coralTree(fan, deep = 2) {
-  const m = new Mould(); m.ink(0xffffff, .95).feel(0, .35, .05);
+function coralTree(fan, deep = 2, r0 = .085, len0 = deep > 2 ? .42 : .52) {
+  const m = new Mould();
   const grow = (p, d, len, r, k) => {
-    const mid = p.clone().addScaledVector(d, len * .5).add(V(span(-.1, .1) * len, 0, span(-.1, .1) * len)), end = p.clone().addScaledVector(d, len).add(V(span(-.12, .12) * len, len * .06, span(-.12, .12) * len)); if (k > 1) m.tube([p, mid, end], [r, r * .82, r * .66], 6); else m.tube([p, end], [r, r * .62], k ? 4 : 3);
+    const mid = p.clone().addScaledVector(d, len * .5).add(V(span(-.1, .1) * len, 0, span(-.1, .1) * len)), end = p.clone().addScaledVector(d, len).add(V(span(-.12, .12) * len, len * .06, span(-.12, .12) * len)); m.ink(0xffffff, 1.28 - .62 * k / deep).feel(0, .35, k ? .05 : .12); if (k > 1) m.tube([p, mid, end], [r, r * .82, r * .66], 6); else m.tube([p, end], [r, r * (k ? .62 : .3)], k ? 4 : 3); // 越往枝梢越浅
     if (!k) return; const turn = rnd() * 6, c = !fan && k > 1 ? 3 : 2; for (let i = 0; i < c; i++) { const a = turn + i / c * PI * 2, e = V(Math.cos(a) * .72, .75, Math.sin(a) * (fan ? .1 : .72)).add(d.clone().multiplyScalar(.5)).normalize(); grow(i ? mid.clone().lerp(end, rnd()) : end, e, len * span(.62, .84), r * .66, k - 1); }
   };
-  for (let i = 0; i < (fan ? 2 : 3); i++) { const a = i * 2.1 + rnd(); grow(V(Math.cos(a) * .07, -.1, Math.sin(a) * .07), V(Math.cos(a) * .42, 1, Math.sin(a) * (fan ? .06 : .42)).normalize(), deep > 2 ? .42 : .52, .085, deep); } return m.done();
+  for (let i = 0; i < (fan ? 2 : 3); i++) { const a = i * 2.1 + rnd(); grow(V(Math.cos(a) * .07, -.1, Math.sin(a) * .07), V(Math.cos(a) * .42, 1, Math.sin(a) * (fan ? .06 : .42)).normalize(), len0, r0, deep); } return m.done();
 }
 function tubeCoral() { const m = new Mould(); m.ink(0xffffff).feel(0, .2, .04); for (let i = 0; i < 6; i++) { const a = i * 2.4, r = .15 * Math.sqrt(i), h = span(.4, 1); m.lathe(Math.cos(a) * r, Math.sin(a) * r, [[.06, -.1], [.075, h * .6], [.12, h], [.06, h - .03]], 5); } return m.done(); }
 export const corals = () => [coralTree(false), coralTree(true, 3), tubeCoral(), coralTree(false, 3)];
+export const coralGreat = () => coralTree(false, 4, .074, .36); // 珊瑚园中间的一座
 export function clam() { // 开口的大贝，里面托着宝珠
   const m = new Mould(), n = 22, P = (up, i, t) => { const a = PI * (.04 + .92 * i / n), r = t * (1 + (i % 2 ? .05 : -.05) * t), x = Math.cos(a) * r, z = Math.sin(a) * r, h = .42 * Math.sin(t * PI * .5) * (1 - .35 * t) * (i % 2 ? 1 : .86); return up ? [x, .16 + z * .86 + h * .1, -.35 + h * -.75 + z * .34] : [x, .06 + t * t * .3 + (i % 2 ? .03 : 0), -.35 + z]; };
   for (const up of [0, 1]) for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) m.ink(up ? 'shell' : 'jade', .72 + .075 * j - (i % 2) * .1).quad(P(up, i, j / 4), P(up, i + 1, j / 4), P(up, i + 1, (j + 1) / 4), P(up, i, (j + 1) / 4)); m.ink('pearl', 1, 1.5).ball(0, .42, .1, .27, 12); return m.done();

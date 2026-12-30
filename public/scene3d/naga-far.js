@@ -22,7 +22,7 @@ export function layout(b, low) {
   RINGS.forEach((ring, n) => ring.forEach(([r, deg, name, s], i) => { for (const e of [-1, 1]) {
     if (low && n === 2 && i % 2 && e > 0) continue; const a = deg * Math.PI / 180 * e + (e > 0 ? .035 : 0), x = Math.sin(a) * r, z = HALL.z - Math.cos(a) * r; if (Math.abs(x) < 112 && z > -318) continue;
     const ry = Math.atan2(-x, HALL.z + 70 - z), k = s * (e > 0 ? .94 : 1), y = put(name, x, z, k, ry, low || n === 2 ? 1 : 0, n === 1 ? [.94, .98, 1] : [1, 1, 1]);
-    if (n < 2) for (const f of [-1, 1]) { const w = KIT[name].hw * k + 13, X = x + Math.cos(ry) * f * w, Z = z - Math.sin(ry) * f * w; if (Math.abs(X) > 116 || Z < -322) b.put('wall', X, Math.max(y, land(X, Z) - .8), Z, { ry, s: 1 }); } // 宫两边的矮墙
+    if (n === 0 && i % 2 === 0) for (const f of [-1, 1]) { const w = KIT[name].hw * k + 13, X = x + Math.cos(ry) * f * w, Z = z - Math.sin(ry) * f * w; if (Math.abs(X) > 116 || Z < -322) b.put('wall', X, Math.max(y, land(X, Z) - .8), Z, { ry, s: 1 }); } // 宫两边的矮墙
   } }));
   for (const [x, z, name, s] of NEAR) for (const e of [-1, 1]) put(name, x * e + (e > 0 ? 3 : 0), z, s, Math.atan2(-x * e, 14), low ? 1 : 0, [1, 1, 1]);
   const o = KIT.reef; let q = 5; const rnd = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }; // 城外沙地上的珊瑚丛：两片交叉
@@ -42,7 +42,7 @@ export function farPalaces(U, map, renderer, low) {
     fragmentShader: `varying vec2 u; varying vec3 k,p; uniform sampler2D map,caus; uniform float clock; ${WATER}
       void main(){ vec4 t=texture2D(map,u); float a=clamp((t.a-.5)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard;
         float lamp=smoothstep(.45,.80,t.r)*smoothstep(.18,.45,t.r-t.b), d=max(0.,SEA-p.y), net=texture2D(caus,p.xz*.05+p.y*.03+clock*vec2(.010,.006)).r;
-        vec3 c=t.rgb*k*mix(${v3s(.46, .74, .86)}*(.55+.75*exp(-d*.03))+${v3s(.3, .5, .48)}*net*exp(-d*.02),vec3(1.15,.92,.62),lamp); gl_FragColor=vec4(veil(c,p,lamp*.7),a);${END}}` }));
+        vec3 c=t.rgb*k*mix(${v3s(.46, .74, .86)}*(.42+.75*exp(-d*.03))+${v3s(.3, .5, .48)}*net*exp(-d*.02),vec3(1.15,.92,.62),lamp); gl_FragColor=vec4(veil(c,p,lamp*.7),a);${END}}` }));
   m.name = 'far-palaces'; m.userData.map = atlas; return m;
 }
 function v3s(...a) { return `vec3(${a.map((v) => v.toFixed(3)).join()})`; }

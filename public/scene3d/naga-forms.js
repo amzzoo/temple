@@ -19,7 +19,7 @@ export class Relief extends Mould {
   panel(q, k) { const e = .004; return this.strip(q, 'panels', k / 4 + e, (k + 1) / 4 - e, .015, .985); }
   net(q, cells) { return this.uv4(q, [[0, NET + 1], [cells, NET + 1], [cells, NET + .001], [0, NET + .001]]); }
   // 一条带子平着绕一圈盒子：band 的花样照高度等比，整朵整朵地接
-  course(x0, z0, x1, z1, y0, y1, band, sides = 'sens', out = 0) {
+  course(x0, z0, x1, z1, y0, y1, band, sides = 'sewn', out = 0) {
     for (const s of sides) {
       const [a, b] = { s: [[x0, z1], [x1, z1]], n: [[x1, z0], [x0, z0]], e: [[x1, z1], [x1, z0]], w: [[x0, z0], [x0, z1]] }[s], [ox, oz] = { s: [0, out], n: [0, -out], e: [out, 0], w: [-out, 0] }[s];
       this.strip([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0] + ox, y1, b[1] + oz], [a[0] + ox, y1, a[1] + oz]], band, 0, repeats(band, Math.hypot(b[0] - a[0], b[1] - a[1]), y1 - y0));
@@ -32,14 +32,14 @@ export class Relief extends Mould {
     for (let i = 0; i < n; i++) this.strip([P(i, r0, y0), P(i + 1, r0, y0), P(i + 1, r1, y1), P(i, r1, y1)], band, i / n * w, (i + 1) / n * w); return this;
   }
   // 屋顶：檐口外伸、坡面内凹、檐角翘起；瓦是贴图，筒瓦顺着坡直直下来，被四条脊截断
-  tiled({ x = 0, z = 0, ex, ez, tx, tz, y0, y1, lift = 1.4, steps = 4, tile = 'navy', soffit = 'agate', gem = 'coral', deep = .5, across = [-1, -.93, -.8, -.5, 0, .5, .8, .93, 1], ridge = .24 }) {
+  tiled({ x = 0, z = 0, ex, ez, tx, tz, y0, y1, lift = 1.4, steps = 4, tile = 'navy', soffit = 'agate', gem = 'coral', deep = .5, across = [-1, -.93, -.8, -.5, 0, .5, .8, .93, 1], ridge = .24, eaves = .48 }) {
     const at = (s, u, v, up = 0) => { const hx = ex + (tx - ex) * v, hz = ez + (tz - ez) * v, k = Math.abs(u) ** 6 * (1 - v) ** 2, y = y0 + (y1 - y0) * v ** 1.5 + lift * k + up, o = 1 + .035 * k, [a, b] = [[u * hx * o, hz * o], [hx * o, -u * hz * o], [-u * hx * o, -hz * o], [-hx * o, u * hz * o]][s]; return [x + a, y, z + b]; };
     const [ty, th] = BANDS.tile, pitch = 7.6;
     for (let s = 0; s < 4; s++) for (let i = 1; i < across.length; i++) {
       const a = across[i - 1], b = across[i], L = s % 2 ? ez : ex, l = s % 2 ? tz : tx, U = (u, v) => u * (L + (l - L) * v) / pitch, V = (e) => (ty + th * (e ? .02 : .98)) / PX;
       for (let j = 0; j < steps; j++) { const v0 = j / steps, v1 = (j + 1) / steps; this.ink(tile, 1.05 + .35 * v0).uv4([at(s, a, v0), at(s, b, v0), at(s, b, v1), at(s, a, v1)], [[U(a, v0), V(0)], [U(b, v0), V(0)], [U(b, v1), V(1)], [U(a, v1), V(1)]]); }
       const w = 7.2; this.ink(gem).strip([at(s, a, 0, -deep), at(s, b, 0, -deep), at(s, b, 0, .05), at(s, a, 0, .05)], 'gems', a * L / w, b * L / w); // 檐口：嵌宝的金边
-      const under = (u) => { const p = at(s, u, .34, 0); p[1] = y0 - deep - .25; return p; }; this.ink(soffit, .9).strip([under(b), under(a), at(s, a, 0, -deep), at(s, b, 0, -deep)], 'scroll', b * L / 9, a * L / 9); // 檐底：卷草
+      const under = (u) => { const p = at(s, u, eaves, 0); p[1] = y0 - deep - .25; return p; }; this.ink(soffit, .9).strip([under(b), under(a), at(s, a, 0, -deep), at(s, b, 0, -deep)], 'scroll', b * L / 9, a * L / 9); // 檐底：卷草
     }
     for (let s = 0; s < 4; s++) { const p = Array.from({ length: 5 }, (_, i) => new T.Vector3(...at(s, 1, (i / 4) ** 1.3, ridge * .5))), tip = p[0].clone().sub(p[1]).setY(0).normalize(); p.unshift(p[0].clone().addScaledVector(tip, ridge * 1.6).add(new T.Vector3(0, ridge * 2.6, 0))); this.ink('gold').tube(p, [ridge * .15, ridge * .75, ridge, ridge * .9, ridge * .85, ridge * .8], 5); }
     const top = [0, 1, 2, 3].map((s) => at(s, 1, 1, .1)); this.ink('gold').quad(...top); return this;
@@ -52,6 +52,7 @@ export class Relief extends Mould {
       const [a, b, c, e, g, h] = [P(A[i]), P(A[i + 1]), O(A[i]), O(A[i + 1]), P(A[i], 1.1), P(A[i + 1], 1.1)]; this.ink(face).quad([...a, z1], [...c, z1], [...e, z1], [...b, z1]).quad([...b, z0], [...e, z0], [...c, z0], [...a, z0]);
       this.ink('gold').quad([...b, z0 - d], [...a, z0 - d], [...a, z1 + d], [...b, z1 + d]).quad([...a, z1 + d], [...g, z1 + d], [...h, z1 + d], [...b, z1 + d]).quad([...b, z0 - d], [...h, z0 - d], [...g, z0 - d], [...a, z0 - d]);
     }
+    for (const s of [-1, 1]) { const a = cx + s * w * .96, b = cx + s * half; this.ink('gold').box(Math.min(a, b), y1 - .34, z0 - .12, Math.max(a, b), y1 + .02, z1 + .12); } // 拱脚的托石
     return this;
   }
   // 一排龛板或透光的窗，绕着一个盒子：每块接近正方；pick(第几块, 共几块, 哪一面) → [哪一块, 颜色, 发光?]

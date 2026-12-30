@@ -77,8 +77,8 @@ vec4 seaTop(vec3 p,float deep,vec2 more){
 // ---------- 共用的水和光 ----------
 export const WATER = `
 const float SEA=${f(SEA)}; const vec3 SUN=${v3(...SUN.toArray())};
-vec3 depthTone(float d){ d=max(d,0.); vec3 c=mix(${v3(.13, .47, .48)},${v3(.022, .185, .275)},smoothstep(0.,17.,d)); c=mix(c,${v3(.005, .062, .170)},smoothstep(9.,40.,d)); return mix(c,${v3(.003, .026, .085)},smoothstep(38.,84.,d)); }
-vec3 seaTone(vec3 d,float y){ float deep=SEA-y; vec3 c=depthTone(deep-d.y*(d.y>0.?46.:30.)); float s=max(dot(d,SUN),0.); return c+${v3(.35, .75, .72)}*(pow(s,7.)*.22+pow(s,2.)*.04)*exp(-deep*.028); }
+vec3 depthTone(float d){ d=max(d,0.); vec3 c=mix(${v3(.13, .47, .48)},${v3(.022, .185, .275)},smoothstep(0.,11.,d)); c=mix(c,${v3(.004, .058, .165)},smoothstep(6.,34.,d)); return mix(c,${v3(.002, .022, .078)},smoothstep(36.,84.,d)); }
+vec3 seaTone(vec3 d,float y){ float deep=SEA-y; vec3 c=depthTone(deep-d.y*(d.y>0.?30.:34.)); float s=max(dot(d,SUN),0.); return c+${v3(.35, .75, .72)}*(pow(s,7.)*.22+pow(s,2.)*.04)*exp(-deep*.028); }
 vec3 skyTone(vec3 d){ float h=max(d.y,0.); vec3 c=mix(${v3(1.0, .66, .40)},${v3(.56, .66, .66)},smoothstep(0.,.20,h)); c=mix(c,${v3(.10, .30, .48)},smoothstep(.10,.62,h)); float s=max(dot(d,SUN),0.); return c+${v3(1, .82, .55)}*(pow(s,9.)*.35+pow(s,300.)*3.); }
 // 从镜头看过去要穿过多少水，就化进多少水色；自己发光的（lamp）只化一半
 vec3 veil(vec3 c,vec3 p,float lamp){
@@ -114,20 +114,20 @@ vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 p){
   float sun=max(dot(N,SUN),0.)*(1.-inside); vec2 q=p.xz-SUN.xz/SUN.y*(p.y-SEA);
   float net=wet>0.?ripple(q)*mix(.42*smoothstep(-.6,-.1,N.y),1.,smoothstep(-.1,.7,N.y))*exp(-d*.014)*(1.-inside):0.;
   vec3 L=mix(mix(${v3(.34, .30, .28)},${v3(.44, .54, .64)},up),mix(${v3(.06, .15, .22)},${v3(.34, .68, .74)},up)*(.12+.80*exp(-d*.040))*exp(-d*vec3(.010,.006,0.)),wet);
-  L+=${v3(1.75, 1.5, 1.15)}*sunk*sun*mix(1.,.55,wet)+${v3(1.5, 2.3, 2.1)}*sunk*net*2.6;
+  L+=${v3(1.75, 1.5, 1.15)}*sunk*sun*mix(1.,.55,wet)+${v3(1.5, 2.3, 2.1)}*sunk*net*1.7;
   // 大殿的光从正面的圆拱里照出来，落在台、大道、门楼上；殿里从天井和师子座那边来；二重、三重的窗照亮下面的瓦
   vec3 warm=vec3(0.), e=vec3(0.,${f(FLOOR + 8)},${f(HALL.z + 21)})-p; e.x-=clamp(e.x,-16.,16.); float r2=dot(e,e);
-  warm+=${v3(1.9, 1.08, .46)}*(.30+.70*max(dot(N,e/sqrt(r2+.01)),0.))/(1.+r2*.0042)*(1.-inside)*wet;
-  e=vec3(0.,${f(FLOOR + 12)},${f(HALL.z - 7)})-p; r2=dot(e,e); warm+=${v3(1.20, .86, .55)}*inside*(.42+.58*max(dot(N,e/sqrt(r2+.01)),0.))*(.32+1.1/(1.+r2*.0045));
+  warm+=${v3(2.5, 1.36, .54)}*(.30+.70*max(dot(N,e/sqrt(r2+.01)),0.))/(1.+r2*.0042)*(1.-inside)*wet;
+  e=vec3(0.,${f(FLOOR + 12)},${f(HALL.z - 7)})-p; r2=dot(e,e); warm+=${v3(1.55, 1.08, .66)}*inside*(.42+.58*max(dot(N,e/sqrt(r2+.01)),0.))*(.32+1.1/(1.+r2*.0045));
   vec2 w=abs(p.xz-vec2(0.,${f(HALL.z)})); warm+=${v3(1.3, .72, .28)}*(1.-inside)*.55*(exp(-max(max(w.x-19.,w.y-13.5),0.)*.30)*smoothstep(13.5,15.,high)*(1.-smoothstep(19.,23.,high))+exp(-max(max(w.x-12.5,w.y-8.),0.)*.34)*smoothstep(22.4,23.5,high)*(1.-smoothstep(27.,30.,high)));
   warm+=pooled(p.xz).rgb*(.62+.38*abs(N.y))*exp(-max(high-5.,0.)*.11)*(1.-.75*inside)*step(high,40.);
   float rail=min(abs(abs(p.x)-2.95),abs(abs(p.x)-7.75)); warm+=${v3(.62, .58, .42)}*exp(-rail*.9)*step(${f(STAIRS.z1 - 1)},p.z)*step(p.z,${f(STAIRS.z0)})*wet;
   L+=warm;
   float fres=pow(1.-max(dot(N,V),0.),4.);
-  vec3 env=mix(skyTone(R),seaTone(R,p.y)*1.5+vec3(.02,.05,.06),wet); env=mix(env,mix(${v3(.5, .27, .10)},${v3(.95, .60, .28)},smoothstep(-.2,.6,R.y)*(.5+.8*texture2D(grain,R.xz*.8+.1).r)),inside); env+=warm*(.35+.35*texture2D(grain,R.xz*.4+p.xz*.05).r);
+  vec3 env=mix(skyTone(R),seaTone(R,p.y)*1.5+vec3(.05,.09,.10),wet); env=mix(env,mix(${v3(.5, .27, .10)},${v3(.95, .60, .28)},smoothstep(-.2,.6,R.y)*(.5+.8*texture2D(grain,R.xz*.8+.1).r)),inside); env+=warm*(.35+.35*texture2D(grain,R.xz*.4+p.xz*.05).r);
   float s=max(dot(R,SUN),0.); env+=${v3(3.2, 2.9, 2.3)}*sunk*(pow(s,24.)*mix(1.,.12,wet)+mix(.35,.16,wet)*pow(s,5.))*(.4+1.1*texture2D(grain,R.xz*1.7+p.xz*.21).r)*(1.-inside);
   float shine=dot(env,vec3(.35,.45,.2)); vec3 stone=base*L*.62+env*gloss*(.035+.38*fres)*(1.-.6*inside), gold=base*(mix(env,vec3(shine),.72)*.72+mix(L,vec3(dot(L,vec3(.35,.45,.2))),.6)*.30);
-  return mix(stone,gold,metal)+base*glow;
+  float own=min(glow,1.), bead=mix(1.,.42+.62*max(dot(N,V),0.),step(.95,glow)); return mix(stone,gold,metal)*(1.-.75*own)+base*glow*1.25*bead; // 自己发光的：珠子中间亮、边上柔
 }`;
 export const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
@@ -255,7 +255,7 @@ export function surface(U, land, low) {
           vec2 s=seaSlope(p)+rings; float up=d.y+dot(s,normalize(d.xz+.001))*.40, hole=smoothstep(.28,.62,up), sun=max(dot(normalize(vec3(d.x+s.x*.7,d.y,d.z+s.y*.7)),SUN),0.);
           float high=texture2D(wave,p*.037-clock*.006).b, web=texture2D(caus,p*.062+s*.10+clock*vec2(.012,.009)).r*(.25+1.1*high);
           c=mix(mix(seaTone(d,cameraPosition.y),depthTone(3.+9.*(1.-d.y)),smoothstep(.0,.22,d.y))*(.80+.5*high),${v3(.27, .76, .76)}*(.82+dot(s,vec2(.5,.7))),hole*.86)+${v3(.46, .82, .77)}*web*(.12+.62*hole)*(1.-.5*smoothstep(.35,.85,d.y))+${v3(1.0, .96, .80)}*(pow(sun,60.)*2.4+pow(sun,9.)*.5);
-          c=veil(c,wpos,.2+.45*hole); al=1.; }
+          c=mix(veil(c,wpos,.45*hole),seaTone(d,cameraPosition.y),(1.-exp(-(SEA-cameraPosition.y)*.045))*(1.-.35*hole)); al=1.; }
         gl_FragColor=vec4(c,al);${END}}`,
   }));
   m.name = 'sea-surface'; m.position.y = SEA; m.renderOrder = 4; m.frustumCulled = false; return m;
