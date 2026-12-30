@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { LAND } from './land-list.js';
 import { drawn, unpack } from './landscape.js';
 
-// 人物（pilgrims.js、daily.js、mountain.js 的远近脸）用到的；别的地图也用这一份
+// 山水寺院的 NPC（pilgrims.js 的 npcFigures、daily.js、mountain.js 的远近脸）用到的；访客是低模，不用这些（#709）
 export const FIGURE_PARTS = ['head', 'headFar', 'robe', 'wrap', 'arm-1', 'arm1', 'leg-1', 'leg1', 'sit'];
 // 地形、水面和走得到的地面：一定最先载，不让人走在空中
 export const GROUND_PARTS = ['terrain', 'path', 'lake', 'court', 'entry', 'mid', 'peak', 'platform', 'forecourt', 'ascent', 'pass'];
@@ -36,9 +36,9 @@ function one(name, signal) {
 export async function loadParts(names, { signal } = {}) {
   return new Map(await Promise.all([...new Set(names)].map(async (n) => [n, await one(n, signal)])));
 }
-// 离开山水时放掉建筑的内存；人物留着，别的地图还要用
+// 离开山水时放掉内存
 export function forgetLand() {
-  for (const [name, job] of jobs) if (job.done && !FIGURE_PARTS.includes(name)) jobs.delete(name);
+  for (const [name, job] of jobs) if (job.done) jobs.delete(name);
 }
 
 export const NEAR = 40;       // 离构件这么近就先载：走路 2.4 米/秒，约 16 秒

@@ -7,7 +7,7 @@
 ## 协议（版本号在 rules.js 的 PROTOCOL）
 
 - 测试 / 维护标识（#579，PROTOCOL 40，窗口1 Fable 7409940674）：`hello` 可以带 `badge`（后台 `POST /api/badge` 签的一次性票，10 分钟内用、只能用一次）。只有这次 hello **新建人物**才兑换：票有效就消掉，人物带 `tg`（1 测试、2 维护）；票无效、过期、用过，同一个 token 已经有人物（回来的人），观礼，一律照普通访客，不回错误、不提示票对不对。`tg` 只由服务器设，跟着人物（断线重连、宽限期里回来、换分页都在），写进存档（重启后照旧）；服务器另记一张 token → 标识的小表（最后一次上线或断线后 24 小时，最多 200 个，也进存档），宽限期过了、同一个 token 再回来，新建人物照表给，别的 token 不给（7414595932 a）。`Room.pub()` 只在有 `tg` 时写；二进制 join 放在旗标 16 / 32（普通访客的字节不变），move、动作不带。座位、同 IP 上限、山门令牌桶、候补、兴趣范围都照真实连线算，不放宽。**公开的数字只数普通访客**（7414595932 b，取代原来「公开人数照真实连线算」）：`count.n`、`count.m`、快照的 `count` / `mc`、区域人数 `rc`、观礼的 http 快照，都不算带 `tg` 的人；格式不变，所以 PROTOCOL 不加。后台、`/health` 的 `kinds` 并列 `visitors` / `test` / `maint` / `npc`（NPC 是 `tg` 3，预留，现在没有），加起来是实际在线 `present`
-- 客户端 → 服务器：`hello{v, token, watch?, badge?}`、`move{x, z, interruptWorship?}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`go{map}`、`ping`
+- 客户端 → 服务器：`hello{v, token, watch?, badge?}`、`move{x, z, interruptWorship?, fly?}`、`do{a, to?, n?}`、`state{sitting?, away?}`、`go{map}`、`ping`
 - 服务器 → 客户端：`snapshot`、`ev{a, ...}`、`no{a, reason, wait?}`、`count{n}`、`rc{n}`、`queue{pos}`、`watch{free}`、`wq{pos, hold?}`、`cfg{cfg}`、`crowd{s, c}`、`bye{reason}`
 - 入场限流（#116，PROTOCOL 14）：每秒最多放后台设定 `joinRate`（默认 `JOIN_RATE` 100）个 `hello` 入寺（令牌桶，最多攒十分之一秒的量），其余在山门外按到的顺序排队，
   收到 `queue{pos}`（第几位，1 = 下一个）：位置变了才发、每秒最多一次，没变也每 5 秒发一次（浏览器收到就重新计 15 秒的快照计时，不重连）。断线重连的人一样排队。
@@ -107,3 +107,11 @@
 - 须弥山 `sumeru`、忉利天 `trayastrimsa`（#673，PROTOCOL 46）：入口物件带 `edge: true` 的没有牌子，画面看到自己走进它的带子（中心 `x`、`z`，半宽 `hw`、半深 `hd`；`edgeAt()`）就送 `go{map}`；被回 `no{a:'go', wait}` 而人还在带子里，等 `wait` 到了再送一次，走开就不送，服务器照旧查距离、冷却和入寺令牌。目的地的地图写了 `arrive[来的地图]` 就落在那里，没写照 `spawn`。消息格式没变。
 - 夜摩天 `yama`（#706，PROTOCOL 47）：忉利天北边的 `toYama` 带子上去，夜摩天最南边的 `toTrayastrimsa` 回来，落在忉利天 `arrive.yama`。消息格式没变。
 - 龙宫 `naga`（#705，PROTOCOL 48）：须弥山海边东岸的 `toNaga` 带子下去（开在东边，`hd` 大于 `hw`），龙宫海边的 `toSumeru` 回来，落在须弥山 `arrive.naga`。消息格式没变。
+- 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
+  活动范围（#718）：地图可以写 `flyBounds`（多边形），没写就用 `walk` 的外框；范围外是远景，飞不进去。目的地在范围外，服务器拉回范围里离它最近、直线飞得到的落脚处（`flyLand()`，广播的是真正的落点）；目的地在范围里但直线会飞出范围（凹形的边界），回 `blocked`（`flyPath()`）。画面的高度最多离地 `HIGH`（18）米。
+  速度是 `FLY_SPEED`（14 米/秒），`posAt()` 照这一段是飞还是走算，AOI、动作距离、远处人群都用它；限流、起身、中断三拜和走路同一套。
+  还在空中（`airborne()`）：可以再送 `fly: true` 改目的地；送走路的 `move`、动作、坐下、`go` 都回 `no{reason: 'fly'}`（飞过入口上面不算走进去）；向空中的人鞠躬回 `far`。
+  广播是 `ev{a:'move', id, x, z, fly: true}`，二进制用新的记录 7，栏位和 1 一样；快照、`ev:join` 里还在飞的人带 `fly: true`（紧凑的 join 旗标 64）。走路的 `move`、`join` 一个字节都没变。
+  能飞的地图，名单外两层定时补的位置、换层时补的位置是 `ev:join`（此刻在哪里、要去哪里），不是只有目的地的 `move`：几秒没更新可以差出一百多米。
+  高度不在协议里：画面照离落脚处还有多远算（`public/scene3d/flight.js`）。存档时还在飞的人存落脚的地方。
+  龙宫不能飞也不能「游」（设计）：走得到、不大，殿里有顶和柱子，拉高镜头反而看不清；游水要另做姿势和画面。
