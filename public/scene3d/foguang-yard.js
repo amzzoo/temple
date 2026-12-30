@@ -154,7 +154,7 @@ const sprite = (planes, w, h, cell) => { // 几片交叉的直立面，贴上图
   const g = new T.BufferGeometry(), f = (a, k) => new T.Float32BufferAttribute(a, k); g.setAttribute('position', f(p, 3)); g.setAttribute('normal', f(n, 3)); g.setAttribute('uv', f(u, 2)); g.setAttribute('color', f(c, 3)); return g;
 };
 export const spruce = () => sprite(3, 5.2, 10.5, 1);
-export const grass = () => sprite(2, .62, .39, 2);
+export const grass = () => sprite(2, .6, .35, 2);
 export function weeds(count) { // 墙脚、阶边、荒了的院角的草；不长在路上
   reseed(66); const out = [], put = (x, y, z, s = 1) => out.push([x, y - .02, z, span(.6, 1.25) * s]);
   for (let i = 0; i < count; i++) { const k = i % 8, s = i % 16 < 8 ? 1 : -1, t = rnd();

@@ -96,6 +96,10 @@ export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, 
       stone: `float c1=cloudAt(vW,.055), c2=cloudAt(vW,.42), up=smoothstep(.5,.9,normalize(vWN).y); diffuseColor.rgb*=(.66+.62*c1)*(.8+.4*c2);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.18,.095),smoothstep(.5,.72,c2*.55+cloudAt(vW,1.3)*.45)*.38*(1.-.6*up));
         float side_=1.-smoothstep(.2,.5,abs(normalize(vWN).y)), drip=texture2D(cloudMap,vec2((vW.x+vW.z)*.23+c1*.5,vW.y*.045+.3)).r; diffuseColor.rgb*=1.-side_*.26*smoothstep(.42,.80,drip);`,
+      // 青砖：一皮 7 厘米、上下错缝，每块深浅不同；远了缝自己淡掉
+      brick: `float c1=cloudAt(vW,.07), c2=cloudAt(vW,.52), flat_=smoothstep(.6,.9,abs(normalize(vWN).y)); float row=vW.y/.07, r=floor(row), across=abs(normalize(vWN).x)>.7?vW.z:vW.x, col=across/.34+mod(r,2.)*.5;
+        float far=clamp(max(fwidth(row),fwidth(col)*2.)*1.3,0.,1.), one=fract(sin(dot(vec2(floor(col),r),vec2(12.9,78.2)))*43758.5), gap=max(1.-smoothstep(.06,.15,min(fract(row),1.-fract(row))),1.-smoothstep(.014,.035,min(fract(col),1.-fract(col))));
+        diffuseColor.rgb*=(.70+.52*c1)*(.86+.28*c2)*mix(mix(.80+.36*one,1.,far),1.,flat_)*(1.-.42*gap*(1.-far)*(1.-flat_)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.34,.30),smoothstep(.62,.76,c2*.6+cloudAt(vW,1.9)*.4)*.4);`,
       // 旧墙：土朱一层层刷过，褪成深浅的云片，低处剥落露出灰泥，檐水顺着流下
       wall: `float c1=cloudAt(vW,.09), c2=cloudAt(vW,.47), c3=cloudAt(vW,2.1); vec3 base=diffuseColor.rgb*(.66+.6*c1)*(.88+.24*c2)*(.95+.1*c3);
         float drip=texture2D(cloudMap,vec2((vW.x+vW.z)*.33,vW.y*.035)).r; base=mix(base,base*vec3(.66,.62,.60),smoothstep(.52,.78,drip)*.5);
