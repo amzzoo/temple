@@ -4,12 +4,16 @@
 import { pathToFileURL } from 'node:url';
 const FILE = { mountain: 'land' }; // 别的地图，档名就是地图的名字
 export default async function ({ app, ev, until, shot, sleep, repo, args: [map, at, only] }) {
+  if (map === 'mountain') { // ?go= 只到天上；山水寺院直接站到入口旁边送 go
+    const q = app.room.people.get(await ev('__js.S.me')), gate = app.room.maps.nalanda.world.objects.toMountain; q.x = q.dx = gate.x; q.z = q.dz = gate.z + 1; q.last.go = 0; await ev("__js.send({t:'go',map:'mountain'})");
+  }
   await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 100); await ev('__js.scene.ready.then(()=>1)'); await sleep(1500);
   const load = (f) => import(pathToFileURL(`${repo}/shared/${f}.js`)), { walkable } = await load('room'), { elevation } = await load(FILE[map] ?? map);
+  await ev(`document.head.append(Object.assign(document.createElement('style'),{textContent:'body>*:not(#scene):not(:has(#scene)){opacity:0!important}'}))`); // 按钮挡着脚，先藏起来
   const me = await ev('__js.S.me'), q = app.room.people.get(me), world = app.room.maps[map].world, ME = '__js.S.people.get(__js.S.me)', want = (s) => !only || only.split(',').includes(s);
   const put = async (x, z) => { q.x = q.dx = x; q.z = q.dz = z; await ev(`Object.assign(${ME},{x:${x},dx:${x},z:${z},dz:${z}})`); await sleep(1200); };
   const cam = (turn, pitch, dist) => ev(`(()=>{const d=__js.scene.debug;Object.assign(d.cam,{yaw:d.me().ry+${turn},pitch:${pitch},dist:${dist}});})()`);
-  const cost = async (label) => console.log(label, await ev(`new Promise(r=>{let n=0,a;const f=t=>{a??=t;if(++n>60)r(JSON.stringify({ms:Math.round((t-a)/6)/10,...__js.scene.debug.stats(),v:__js.scene.debug.visitors?.()}));else requestAnimationFrame(f)};requestAnimationFrame(f)})`));
+  const cost = async (label) => console.log(label, await ev(`new Promise(r=>{let n=0,a;const f=t=>{a??=t;if(++n>60)r(JSON.stringify({ms:Math.round((t-a)/6)/10,calls:__js.scene.renderer.info.render.calls,triangles:__js.scene.renderer.info.render.triangles,v:__js.scene.debug.visitors?.()}));else requestAnimationFrame(f)};requestAnimationFrame(f)})`));
   if (at) await put(...at.split(',').map(Number));
   const [x0, z0] = [q.x, q.z]; await cam(Math.PI, .155, 6.6); await sleep(900); await cost('背面'); if (want('back')) await shot('back');
   if (want('face')) { await cam(.35, .1, 1.7); await sleep(900); await shot('face'); }
