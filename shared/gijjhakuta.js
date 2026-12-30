@@ -1,4 +1,4 @@
-// #730 灵鹫山草图，北为 -Z。米数、折返点与平台位置均属设计。未登记网站。
+// #730 灵鹫山草图，北为 -Z。米数、折返点与平台位置均属设计。
 export const GIJJHAKUTA_ID='gijjhakuta';
 // [x,z,高度,半宽]，第 7 至 8 点之间穿过石室。末段放宽为脊顶。
 export const path=[
@@ -48,6 +48,7 @@ export function elevation(x,z){
 }
 export function buildGijjhakuta(){
   const side=s=>edges.map(([x,z,,w,u,v])=>[x+s*(w-.18)*u,z+s*(w-.18)*v]);
-  return {map:GIJJHAKUTA_ID,walk:[...side(1),...side(-1).reverse()],spawn:{x:-30.55,z:50.65,r:.65},
-    objects:{},blocks:{},regions:{},courts:0,zones:{}};
+  return {map:GIJJHAKUTA_ID,walk:[...side(1),...side(-1).reverse()],spawn:{x:-27.6,z:47.9,r:.65},
+    // 山脚尽头回竹林精舍，没有牌子；yaw：刚到时朝着上山的路看
+    objects:{toBamboo:{x:-31.8,z:51.8,hw:1.6,hd:1.6,to:'bamboo',edge:true,yaw:-.83}},arrive:{bamboo:{x:-27.6,z:47.9,r:.65}},blocks:{},regions:{},courts:0,zones:{}};
 }
