@@ -36,7 +36,7 @@ export function textures() {
   }
   for (let y = 2; y < 16; y++) for (let x = -2; x <= 2; x++) dot(1, 64 + x, y, 70);
   for (let k = 0; k < 34; k++) for (const s of [-1, 1]) { // 一层层往下垂的枝
-    const h = 10 + k / 34 * 112, w = (124 - h) * .46 * (.72 + .5 * noise(k * 1.3, s * 3 + 9)) + 2; for (let t = 0; t < w; t += .6) { const y = h + 5 - t * .26 - t * t * .004, th = 4.2 * (1 - t / w * .7) + 2 * noise(t * .5, k); for (let d = 0; d < th; d++) dot(1, 64 + s * t, y - d, (95 + 105 * (1 - d / th) * (.5 + .5 * t / w)) * (.8 + .4 * noise(k * 2.2, t * .2))); }
+    const h = 10 + k / 34 * 112, w = (124 - h) * .46 * (.42 + .85 * noise(k * .83, s * 3 + 9)) * (noise(k * 2.7, s * 5 + 2) < .16 ? .45 : 1) + 2; for (let t = 0; t < w; t += .6) { const y = h + 5 - t * .26 - t * t * .004, th = 4.2 * (1 - t / w * .7) + 2 * noise(t * .5, k); for (let d = 0; d < th; d++) dot(1, 64 + s * t, y - d, (95 + 105 * (1 - d / th) * (.5 + .5 * t / w)) * (.8 + .4 * noise(k * 2.2, t * .2))); }
   }
   for (let k = 0; k < 34; k++) { const x0 = 40 + 48 * noise(k * 1.9, 2), lean = (noise(k * 2.3, 7) - .5) * 70, l = 50 + 70 * noise(k * 1.1, 13); for (let t = 0; t < 1; t += .012) { const x = x0 + lean * t * t, c = 100 + 130 * t; for (let d = 0; d < 2.6 * (1 - t); d++) dot(2, x + d, 2 + l * t, c); } }
   const leaf = new T.DataTexture(green, N, N); leaf.magFilter = T.LinearFilter; leaf.minFilter = T.LinearMipmapLinearFilter; leaf.generateMipmaps = true; leaf.anisotropy = 4; leaf.needsUpdate = true;
@@ -58,7 +58,7 @@ float roofed(vec3 q,vec2 half_,float reach,float eave,vec2 front){
   if(out_>reach||q.y<-.35||q.y>eave+3.2) return 1.;
   float edge=1.-clamp(out_/reach,0.,1.), high=smoothstep(eave*.22,eave*.93,q.y);
   float o=1.-edge*(.12+.34*high)-.14*smoothstep(.55,1.,edge)*(1.-smoothstep(.0,.7,q.y));
-  float in_=smoothstep(.0,-.55,out_); if(in_>0.){ float deep=dot(q.xz,-front)+dot(half_,abs(front)); o=mix(o,mix(.62,.30,smoothstep(0.,12.,deep))*mix(1.,.72,smoothstep(3.5,8.5,q.y)),in_); }
+  float in_=smoothstep(.0,-.55,out_); if(in_>0.){ float deep=dot(q.xz,-front)+dot(half_,abs(front)); o=mix(o,mix(.92,.62,smoothstep(0.,13.,deep))*mix(1.,.82,smoothstep(3.5,8.5,q.y)),in_); }
   return o;
 }
 float under(vec3 p){

@@ -28,7 +28,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     earth: look(U, { kind: 'earth', map: tex.ground || tex.cloud, normal: bump('ground'), scale: .47, bump: .4, rough: .97, occ: false, detail: .45 }), leaf: look(U, { map: tex.leaf, alpha: .42, rough: .9, occ: false, side: T.DoubleSide }), iron: new T.MeshStandardMaterial({ color: 0x39332d, roughness: .6, metalness: .5 }),
   };
   const add = (name, g, m, { x = 0, y = 0, z = 0, cast = true, get = true } = {}) => { const o = new T.Mesh(g, m); o.name = name; o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = get; root.add(o); return o; };
-  const many = (name, g, m, list, { cast = true, tint = 0, hue = null } = {}) => { const o = new T.InstancedMesh(g, m, list.length), c = new T.Color(); o.name = name; list.forEach((q, i) => { o.setMatrixAt(i, q); if (tint) o.setColorAt(i, hue ? c.setHSL(0, 0, 1).setRGB(...hue(rnd())) : c.setScalar(1 - tint / 2 + rnd() * tint)); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); return o; };
+  const many = (name, g, m, list, { cast = true, tint = 0, hue = null } = {}) => { const o = new T.InstancedMesh(g, m, list.length), c = new T.Color(); o.name = name; list.forEach((q, i) => { o.setMatrixAt(i, q); if (tint) o.setColorAt(i, hue ? c.setRGB(...hue(rnd(), q.elements[12], q.elements[14])) : c.setScalar(1 - tint / 2 + rnd() * tint)); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); return o; };
 
   const pause = async () => { if (renderer) await new Promise((r) => setTimeout(r)); signal?.throwIfAborted(); }; // 做一段让一让，画面不卡住
 
@@ -39,7 +39,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   add('pillars', Y.pillars(), mat.stone); add('pagoda', Y.pagoda(), mat.stone);
   await pause();
   const trees = Y.forest(lowPower ? 420 : 900), nearPine = Y.pine(lowPower ? 200 : 430, 3, 1), stand = (l) => l.map(([x, y, z, s], i) => place(x, y, z, i * 2.4, 0, 0, s));
-  many('pine-trunk', nearPine.trunk, mat.wood, stand(trees.near)); many('pine-leaf', nearPine.leaf, mat.leaf, stand(trees.near), { tint: .2 }); many('weeds', Y.grass(), mat.leaf, stand(Y.weeds(lowPower ? 260 : 700)), { cast: false, tint: 1, hue: (q) => [1.5 + q * 1.3, 1.45 + q * .6, .9] }); many('forest', Y.spruce(), mat.leaf, stand(trees.far), { cast: false, tint: 1, hue: (q) => (q < .72 ? [.7 + q * .5, .75 + q * .4, .8] : q < .9 ? [2.1, 1.35, .7] : [2.6, 1.05, .5]) });
+  many('pine-trunk', nearPine.trunk, mat.wood, stand(trees.near)); many('pine-leaf', nearPine.leaf, mat.leaf, stand(trees.near), { tint: .2 }); many('weeds', Y.grass(), mat.leaf, stand(Y.weeds(lowPower ? 260 : 700)), { cast: false, tint: 1, hue: (q) => [1.5 + q * 1.3, 1.45 + q * .6, .9] }); many('forest', Y.spruce(), mat.leaf, trees.far.map(Y.treeShape), { cast: false, tint: 1, hue: (q, x, z) => Y.treeTone(x, z, q) });
 
   await pause();
 
@@ -69,7 +69,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     update(_tms, focus) {
       if (!focus) { U.ambK.value = 1; hemi.intensity = base; return; }
       // 访客走进殿里：照访客的天光暗下来；殿本身的明暗在材质里算，乘回去，不跟着变
-      const d = Math.min(1, Math.max(0, (focus.x - ROWS[0] + .6) / 3)) * (Math.abs(focus.z) < hz ? 1 : 0), k = 1 - .62 * d; hemi.intensity = base * k; U.ambK.value = 1 / k;
+      const d = Math.min(1, Math.max(0, (focus.x - ROWS[0] + .6) / 3)) * (Math.abs(focus.z) < hz ? 1 : 0), k = 1 - .35 * d; hemi.intensity = base * k; U.ambK.value = 1 / k;
     },
     dispose() {
       root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.name === 'contact') o.material.map.dispose(); o.material.dispose(); } }); sun.shadow.dispose();

@@ -153,6 +153,9 @@ const sprite = (planes, w, h, cell) => { // 几片交叉的直立面，贴上图
   for (let k = 0; k < planes; k++) { const a = k / planes * PI + .3, x = Math.cos(a) * w / 2, z = Math.sin(a) * w / 2; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const s = i * 2 - 1, m = new T.Vector3(x * s, h * .22 + h * .3 * j, z * s).normalize(); p.push(x * s, h * j, z * s); n.push(m.x, m.y, m.z); u.push(U0 + (.01 + i * .98) / 2, V0 + (.012 + j * .976) / 2); const q = .55 + .5 * j; c.push(.15 * q, .185 * q, .075 * q); } }
   const g = new T.BufferGeometry(), f = (a, k) => new T.Float32BufferAttribute(a, k); g.setAttribute('position', f(p, 3)); g.setAttribute('normal', f(n, 3)); g.setAttribute('uv', f(u, 2)); g.setAttribute('color', f(c, 3)); return g;
 };
+// 林子：成片成丛，丛里的树有高有低、胖瘦不一、稍微歪；同一片的颜色相近（云杉深绿，落叶松转黄，间着灌木）
+export const treeTone = (x, z, q) => { const patch = fbm(x * .022 + 31, z * .022 + 8), gold = smooth(.50, .66, patch * .8 + q * .24), v = .72 + .5 * q; return [v * (.80 + 1.05 * gold), v * (.86 + .42 * gold), v * (.92 - .28 * gold)]; };
+export const treeShape = ([x, y, z, s, w = 1], i) => place(x, y, z, i * 2.4, Math.sin(i * 3.7) * .055, Math.cos(i * 5.1) * .055, [s * w, s, s * w]);
 export const spruce = () => sprite(3, 5.2, 10.5, 1);
 export const grass = () => sprite(2, .6, .35, 2);
 export function weeds(count) { // 墙脚、阶边、荒了的院角的草；不长在路上
@@ -164,6 +167,6 @@ export function weeds(count) { // 墙脚、阶边、荒了的院角的草；不�
 }
 export function forest(count) { // 三面山上的松；庭院里几棵老的
   reseed(2024); const near = [[PINES[0].x, TOP, PINES[0].z, .82], [PINES[1].x, TOP, PINES[1].z, .9], [-41, 0, 17, 1.05], [-24, 0, 19, 1.15], [-33, 0, 25, .95], [11.4, MID.y, 15.4, .9], [33, 8.2, 34, 1.1], [58, 12, 35, 1.2], [36, 8.8, -31, 1.1]], far = [];
-  for (let i = 0; i < count * 20 && far.length < count; i++) { const a = rnd() * 6.283, r = 40 + 135 * rnd() ** 1.25, x = 8 + Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(z) < 38 && x < 66 && x > -72 || x < -60 && Math.abs(z) < 60 && rnd() < .8 || fbm(x * .03 + 4, z * .03) < .34 + .12 * rnd()) continue; far.push([x, land(x, z) - .3, z, span(.7, 1.5)]); }
+  for (let i = 0; i < count * 20 && far.length < count; i++) { const a = rnd() * 6.283, r = 40 + 135 * rnd() ** 1.25, x = 8 + Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(z) < 38 && x < 66 && x > -72 || x < -60 && Math.abs(z) < 60 && rnd() < .8 || fbm(x * .03 + 4, z * .03) < .37 + .10 * rnd()) continue; const big = span(.65, 1.3) * (.75 + .6 * fbm(x * .05 + 2, z * .05 + 6)), k = 2 + Math.floor(rnd() * 4); for (let j = 0; j < k && far.length < count; j++) { const q = j ? span(1.5, 5.5) : 0, t = rnd() * 6.283, X = x + Math.cos(t) * q, Z = z + Math.sin(t) * q; if (Math.abs(Z) < 38 && X < 67 && X > -73) continue; const low = j && rnd() < .3; far.push([X, land(X, Z) - .3, Z, low ? span(.16, .34) : big * (j ? span(.4, .95) : 1), low ? span(1.6, 2.6) : span(.8, 1.25)]); } }
   for (let i = 0; i < 44; i++) { const s = i % 2 ? 1 : -1, x = span(16, 62), z = s * span(33, 41); far.push([x, land(x, z) - .4, z, span(.6, 1.05)]); } return { near, far };
 }
