@@ -14,7 +14,7 @@ import * as N from './sanchi-hill.js';
 // 镜头不钻进塔里、石栏里：圆的东西拆成一条条框，横着、竖着各排一遍
 function solids() {
   const out = [], box = (x0, x1, z0, z1, y0, y1) => out.push({ x0, x1, z0, z1, y0, y1 }), disc = (o, r, y0, y1, n) => { const s = 2 * r / n; for (let i = 0; i < n; i++) { const a = -r + s * i, w = Math.sqrt(Math.max(0, r * r - Math.max(Math.abs(a), Math.abs(a + s)) ** 2)); if (w > .2) { box(o.x + a, o.x + a + s, o.z - w, o.z + w, y0, y1); box(o.x - w, o.x + w, o.z + a, o.z + a + s, y0, y1); } } }, O = { x: 0, z: 0 };
-  disc(O, 20.2, -1, 4.5, 28); disc(O, 17.9, 4.5, 10, 26); disc(O, 14, 10, 14, 16); disc(O, 7, 14, 16.6, 8); disc(THIRD, 7.4, -1, 2.2, 14); disc(THIRD, 6.1, 2.2, 5, 12); disc(THIRD, 4.2, 5, 8.3, 8);
+  disc(O, 20.85, -1, 2.4, 44); disc(O, 20.5, 2.4, 4.5, 40); disc(O, 18.15, 4.5, 10, 40); disc(O, 14, 10, 14, 16); disc(O, 7, 14, 16.6, 8); disc(THIRD, 7.6, -1, 2.2, 20); disc(THIRD, 6.35, 2.2, 5, 18); disc(THIRD, 4.2, 5, 8.3, 8);
   const posts = (r, n, h, skip, o = O) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; if (skip(a)) continue; const R = typeof r === 'function' ? r(a) : r, x = o.x + R * Math.sin(a), z = o.z + R * Math.cos(a); box(x - .42, x + .42, z - .42, z + .42, -.5, h); } }; posts(railAt, 170, 3.1, (a) => GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < .08)); posts(THIRD.rail, 78, 2.3, (a) => a < .14 || a > 6.14, THIRD); return out;
 }
 

@@ -11,6 +11,7 @@ export const WALL = 1.1;                                                     // 
 export const GATE = F({ x: 38.6, z: 0, half: 2.1, x0: PARK.x1, x1: 41.2 });    // 祇陀王子的门屋：门洞半宽、前后
 export const MOAT = F({ x0: 42.4, x1: 46.8 });                               // 堑
 export const FORE = F({ x0: 47.7, x1: 64, half: 14 });                       // 门外的空地
+export const SOUTH = F({ x: 57, half: 2.8, z: 23.4 });                          // 门外大路往南（地上本来就画着这条路）：尽头去桑奇大塔（设计）
 export const BODHI = at(52.5, -9.5, { r: 2 });                               // 阿难菩提树（栏在 r 上）
 export const GANDHA = at(-20, 0, { hw: 7, hd: 6.5, rise: .9, steps: 2.1, run: 1.8, room: F({ x0: -26.1, x1: -16.15, hd: 4.6 }) }); // 香室：台基、东面的阶、内室
 export const KOSAMBA = at(-27, -16, { hw: 3, hd: 2.7 });                       // 拘睒弥室
@@ -89,11 +90,11 @@ export function buildJeta() {
   const c = GATE.half, r = PARK, f = FORE;
   return {
     map: JETA_ID,
-    walk: [[r.x0, r.z0], [r.x1, r.z0], [r.x1, -c], [f.x0, -c], [f.x0, -f.half], [f.x1, -f.half], [f.x1, f.half], [f.x0, f.half], [f.x0, c], [r.x1, c], [r.x1, r.z1], [r.x0, r.z1]],
+    walk: [[r.x0, r.z0], [r.x1, r.z0], [r.x1, -c], [f.x0, -c], [f.x0, -f.half], [f.x1, -f.half], [f.x1, f.half], [SOUTH.x + SOUTH.half, f.half], [SOUTH.x + SOUTH.half, SOUTH.z], [SOUTH.x - SOUTH.half, SOUTH.z], [SOUTH.x - SOUTH.half, f.half], [f.x0, f.half], [f.x0, c], [r.x1, c], [r.x1, r.z1], [r.x0, r.z1]],
     spawn: { x: 57, z: 0, r: 1.3 },
     // 走回门外的路边就离开（edge：没有牌子）；接哪里由总图定
-    objects: { toBamboo: { x: f.x1 - .8, z: 0, hw: .8, hd: f.half, to: 'bamboo', edge: true } }, // 东边尽头：回竹林精舍（两处实际相距很远，连在一起是设计）
-    arrive: { bamboo: { x: 57, z: 0, r: 1.3 } },
+    objects: { toBamboo: { x: f.x1 - .8, z: 0, hw: .8, hd: f.half, to: 'bamboo', edge: true }, toSanchi: { x: SOUTH.x, z: SOUTH.z - .6, hw: SOUTH.half, hd: .6, to: 'sanchi', edge: true } }, // 南边：大路的尽头，去桑奇大塔；东边尽头：回竹林精舍（两处实际相距很远，连在一起是设计）
+    arrive: { bamboo: { x: 57, z: 0, r: 1.3 }, sanchi: { x: 57, z: 14.6, r: .8 } },
     blocks, regions: {}, courts: 0,
     zones: {
       fore: { x0: f.x0, x1: f.x1, z0: -f.half, z1: f.half }, avenue: { x0: -9, x1: r.x1, z0: -4.6, z1: 4.6 },

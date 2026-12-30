@@ -54,11 +54,11 @@ export function buildSanchi() {
   const blocks = {}, S = STAIR, T = THIRD, end = S.land + S.sweep, dot = (k, p, r, n = 8) => { blocks[k] = ring(p.x, p.z, r, r, n); };
   blocks.dome = arc(18.42, 0, 2 * PI, 36).slice(0, -1);
   blocks.medhi = band(19.6, 21.02, S.a + S.gap, S.a - S.gap + 2 * PI, 44);   // 台沿：只在小平台那里开口
-  blocks.stairWall = band(22.62, 23.32, S.a - end, S.a + end, 12);
+  blocks.stairWall = band(22.62, 23.32, S.a - end - .02, S.a + end + .02, 12);
   for (let i = 0; i < 4; i++) { const g = GATES[i], a = g.a + RAIL.gap, b = GATES[(i + 3) % 4].a - RAIL.gap, to = b < a ? b + 2 * PI : b; blocks[`rail${g.key}`] = band((t) => railAt(t) - .45, (t) => railAt(t) + .45, a, to, 11); }
   for (const g of GATES) for (const s of [-1, 1]) { const c = Math.round(Math.cos(g.a)), n = Math.round(Math.sin(g.a)), at = (u, v, hu, hv) => box(+(v * n + u * c).toFixed(3), +(v * c - u * n).toFixed(3), c ? hu : hv, c ? hv : hu); blocks[`gate${g.key}${s}`] = at(s * (GATE.half + .14), (railAt(g.a) + g.r) / 2 + .1, .62, (g.r - railAt(g.a)) / 2 + .55); }
   // 三号塔：塔和阶梯是一整块；石栏留南面的入口
-  blocks.third = arc(T.foot + .28, 0, 2 * PI, 22, T).slice(0, -1); blocks.thirdStair = band(T.foot, T.stair + .25, -T.sweep, T.sweep, 6, T); blocks.thirdRail = band(T.rail - .38, T.rail + .38, T.gap, 2 * PI - T.gap, 26, T);
+  blocks.third = arc(T.foot + .28, 0, 2 * PI, 22, T).slice(0, -1); blocks.thirdStair = band(T.foot, T.stair + .25, -T.sweep - .045, T.sweep + .045, 6, T); blocks.thirdRail = band(T.rail - .38, T.rail + .38, T.gap, 2 * PI - T.gap, 26, T);
   for (const s of [-1, 1]) blocks[`thirdGate${s}`] = box(T.x + s * (T.half + .16), T.z + (T.rail + T.gate) / 2 + .1, .5, (T.gate - T.rail) / 2 + .5);
   dot('pillar', PILLAR, 1.25, 10); blocks.seat = box(SEAT.x, SEAT.z, SEAT.hx + .25, SEAT.hz + .25); dot('bodhi', BODHI, BODHI.r + .35, 10); SHADE.forEach((p, i) => dot(`shade${i}`, p, p.r + .25)); STONES.forEach((p, i) => dot(`stone${i}`, p, p.r * 1.25 + .2));
   return {

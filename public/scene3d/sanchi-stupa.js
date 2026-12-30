@@ -69,7 +69,7 @@ export function* paving(b, low) {
 // ---------- 阶梯：两段沿着台基的弧上去，在小平台会合；外边一道实墙，墙上有小石栏 ----------
 function stairs({ lime, pave, red }, low, { o, a, land, sweep, n, r0, r1, wall, y0, y1, rail }) {
   const end = land + sweep, P = (r, t, y) => [o.x + r * Math.sin(t), y, o.z + r * Math.cos(t)], top = (b) => (b <= land ? y1 : y0 + (y1 - y0) * (end - b) / sweep), Y = (k) => y0 + (y1 - y0) * k / n, W = 0xffffff, white = TINT.white, wide = r1 - r0;
-  turned(pave, [[r1 + .02, y1], [r0 - 1, y1]], a - land, a + land, 4, W, { o, uv: (t, r) => [t * r1, r] });
+  turned(pave, [[r1 + .02, y1], [r0 - 1, y1]], a - land - sweep / n, a + land + sweep / n, 6, W, { o, uv: (t, r) => [t * r1, r] });
   for (const s of [-1, 1]) for (let k = 1; k <= n; k++) { // 第 k 级：立面、踏面
     const p = a + s * (end - sweep * (k - 1) / n), q = a + s * (end - sweep * k / n), face = [Math.cos(p) * s, 0, -Math.sin(p) * s], v = k * 1.09 + .54, y = Y(k), h = Y(k - 1);
     quad(pave, [P(r0 - .5, p, h - .03), P(r1 + .02, p, h - .03), P(r1 + .02, p, y), P(r0 - .5, p, y)], Array(4).fill(face), [[0, v], [wide, v], [wide, v + .15], [0, v + .15]], W); if (k < n) quad(pave, [P(r0 - .5, p, y), P(r1 + .02, p, y), P(r1 + .02, q, y), P(r0 - .5, q, y)], FLAT, [[0, v], [wide, v], [wide, v + .4], [0, v + .4]], W);

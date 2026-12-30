@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'; import { Session } from 'node:inspector/
 import '../test/_browser-paths.js'; import { setWorld } from '../shared/rules.js';
 const T = await import('../public/vendor/three.module.min.js');
 
-export const PLACES = { sumeru: 'sumeru-scene', trayastrimsa: 'trayastrimsa-scene', yama: 'yama-scene', tushita: 'tushita-scene', nirmanarati: 'nirmanarati-scene', naga: 'naga-scene', jeta: 'jeta-scene', gijjhakuta: 'gijjhakuta-place', foguang: 'foguang-scene', samye: 'samye-scene', jingshansong: 'jingshansong-scene', mogao: 'mogao-scene', songyue: 'songyue-scene', paranirmita: 'paranirmita-scene' };
+export const PLACES = { sumeru: 'sumeru-scene', trayastrimsa: 'trayastrimsa-scene', yama: 'yama-scene', tushita: 'tushita-scene', nirmanarati: 'nirmanarati-scene', naga: 'naga-scene', jeta: 'jeta-scene', gijjhakuta: 'gijjhakuta-place', foguang: 'foguang-scene', samye: 'samye-scene', jingshansong: 'jingshansong-scene', mogao: 'mogao-scene', songyue: 'songyue-scene', sanchi: 'sanchi-scene', paranirmita: 'paranirmita-scene' };
 const bytes = (url) => { const b = readFileSync(new URL('../public' + String(url).replace(/^.*\/public/, ''), import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 
 export function stubs() {
