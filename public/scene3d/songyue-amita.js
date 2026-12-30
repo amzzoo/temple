@@ -108,7 +108,7 @@ export function* amita(S,far=false){
      const w=11.19*(1-t),d=w+5.5,h=rise(t,u)+dy;
      return side?[d*f,h,u*w]:[u*d,h,w*f]
    };
-   slope(S,point,{n,side,run:11.19,far,top:side?0:1,under:far?.35:1,color:far?RIB:tile});yield;
+   slope(S,point,{n,side,run:11.19,far,top:side?0:1,under:1,color:far?RIB:tile});yield;
    for(let i=0;i<n;i++){
      const a=2*i/n-1,b=2*(i+1)/n-1;
      if(far)continue;

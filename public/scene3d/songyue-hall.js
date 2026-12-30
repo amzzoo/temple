@@ -75,7 +75,7 @@ export function* hall(S, o) {
   const E = D + EAVE, top = LIP + PITCH * E, R = W - D, rise = (t, q) => LIP + PITCH * E * (.62 * t + .38 * t * t) + .39 * (1 - t) * q ** 6;
   for (const side of [false, true]) for (const f of [-1, 1]) {
     const full = Math.round((side ? E : E + R) * 6.24), n = far ? 10 : full, m = far ? 4 : 5, point = (u, t, dy = 0) => { const w = E * (1 - t), h = rise(t, u) + dy; return side ? [(w + R) * f, h, u * w] : [u * (w + R), h, w * f]; };
-    slope(S, point, { n, m, side, run: E, far, top: side || R < .02 ? 0 : 1, color: far ? RIB : tile });
+    slope(S, point, { n, m, side, run: E, far, top: side || R < .02 ? 0 : 1, under: far ? 1 : .62, color: far ? RIB : tile });
     for (let i = 0; i < n; i++) {
       const a = 2 * i / n - 1, b = 2 * (i + 1) / n - 1, q = (a + b) / 2;
       if (far) continue; if (!low || i % 2) rod(point(q, 0, -.15), point(q, .32, -.15), low ? .1 : .077, low ? .1 : .077, wood, 6); rod(point(a, 0, -.08), point(b, 0, -.08), .097, .097, dark, 6);

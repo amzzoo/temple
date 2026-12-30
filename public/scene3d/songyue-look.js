@@ -67,6 +67,8 @@ const AGE = {
   lattice: 'vec2 g=vMapUv, w=max(fwidth(g),vec2(1e-4)); float f=abs(fract(g.x)-.5), s=mix(smoothstep(.17-w.x,.17+w.x,f),.62,clamp(w.x*1.7-.4,0.,1.)), c1=cloudAt(vW,.9); diffuseColor.rgb=mix(vec3(.055,.042,.030),vec3(.24,.185,.13)*(.7+.6*c1),s);', // 直棂窗
   tower: PEEL(JOINT), far: PEEL(''),
 };
+// 叶片不要反光：法线是照树冠的圆定的，迎着太阳看会擦着边亮成一片白
+const matte = (m) => { const on = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { on.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=vec3(0.);'); }; m.customProgramCacheKey = () => key.call(m) + ',matte'; return m; };
 export function materials(tex, U, low, atlas) {
   const bump = (k) => (low ? null : tex[k + 'N']), look = (kind, o) => base(U, { kind: 'plain', age: AGE[kind] || null, under: UNDER, haze: MIST, name: 'songyue-' + kind, ...o });
   return {
@@ -74,7 +76,7 @@ export function materials(tex, U, low, atlas) {
     wood: look('wood', { map: tex.wood, normal: bump('wood'), scale: .8, bump: .6, rough: .82, detail: .85 }), roof: look('roof', { map: tex.roof, normal: tex.roofN, scale: 1.25, bump: 1, rough: .88, detail: .9, occ: false }), wall: look('wall', { map: tex.cloud, normal: bump('cloud'), scale: .5, bump: .35, rough: .95, detail: .15 }),
     stone: look('stone', { kind: 'stone', map: tex.cloud, normal: bump('cloud'), scale: .9, rough: .93, detail: .45 }), brick: look('brick', { kind: 'brick', map: tex.brick || tex.cloud, normal: bump('brick'), scale: .62, bump: .35, detail: .5, rough: .95 }), floor: look('floor', { map: tex.tile, normal: bump('tile'), scale: 1 / 1.4, bump: .5, rough: .9, detail: .85 }),
     lattice: look('lattice', { map: tex.cloud, rough: .85, detail: 0, side: T.DoubleSide }), earth: look('earth', { map: tex.ground || tex.cloud, normal: bump('ground'), scale: .47, bump: .3, rough: .97, occ: false, detail: .5 }), rock: look('rock', { kind: 'stone', map: tex.paving || tex.cloud, normal: bump('paving'), scale: .3, bump: 1.4, rough: .97, occ: false }),
-    iron: look('iron', { map: tex.cloud, normal: bump('cloud'), scale: 1.6, bump: .4, rough: .78, detail: .3 }), leaf: look('leaf', { map: tex.leaf, alpha: .4, rough: .9, occ: false, side: T.DoubleSide }),
+    iron: look('iron', { map: tex.cloud, normal: bump('cloud'), scale: 1.6, bump: .4, rough: .78, detail: .3 }), leaf: matte(look('leaf', { map: tex.leaf, alpha: .4, rough: .9, occ: false, side: T.DoubleSide })),
   };
 }
 export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) }, tick: { value: 0 } }; }
