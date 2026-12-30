@@ -2,7 +2,7 @@
 // 服务器用它做唯一的判断；浏览器的演示模式和测试也用同一份。
 // 所有方法都返回要发出去的消息：{ events: [...广播], reply: [...只回给本人] }
 
-import { SEATS, GRACE_MS, TOLERANCE_MS, BOW_BACK_MS, ACTIONS, WORLD, WALK_SPEED, MOVE_PER_SEC, REACH_SLACK, NAME_ADJ, NAME_NOUN, GO_MS } from './rules.js';
+import { SEATS, GRACE_MS, TOLERANCE_MS, BOW_BACK_MS, ACTIONS, WORLD, WALK_SPEED, FLY_SPEED, MOVE_PER_SEC, REACH_SLACK, NAME_ADJ, NAME_NOUN, GO_MS } from './rules.js';
 import { cushionAt, matAt } from './cushions.js';
 import { isMonkCushion, monkIndex, monksAt } from './monks.js';
 import { Garden, GARDEN } from './garden.js';
@@ -28,7 +28,7 @@ function geo(w) {
   let g = GEO.get(w);
   if (g) { lastW = w; lastG = g; return g; }
   const blocks = Object.values(w.blocks);
-  g = { world: w, blocks, box: blocks.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]), walkEdges: edgesOf(w.walk), blockEdges: blocks.map(edgesOf), nav: null };
+  g = { world: w, blocks, box: blocks.map((b) => [Math.min(...b.map((p) => p[0])), Math.max(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[1]))]), walkEdges: edgesOf(w.walk), blockEdges: blocks.map(edgesOf), nav: null, sky: null };
   GEO.set(w, g); lastW = w; lastG = g;
   return g;
 }
@@ -72,6 +72,50 @@ export function clearPath(a, b, w = WORLD) {
     for (let j = 0; j < nn; j++) { const i = near[j], bx = BOX[i]; if (x >= bx[0] && x <= bx[1] && z >= bx[2] && z <= bx[3] && inPoly(x, z, BLOCKS[i])) return false; }
   }
   return true;
+}
+
+// ---------- 飞的活动范围（#713、#718） ----------
+// 地图可以写 flyBounds（多边形）；没写就用 walk 的外框。范围外面是远景，飞不进去
+function sky(w) {
+  const g = geo(w);
+  if (!g.sky) {
+    const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const poly = w.flyBounds || [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    g.sky = { poly, edges: edgesOf(poly) };
+  }
+  return g.sky;
+}
+// 从 a 直线飞到 b 行不行：b 能落脚、在范围里，途中也不飞出范围（中间的障碍不管）。
+// a 自己在范围外（走路走得到、飞不到的地方）：只看 b，不会困在那里
+export function flyPath(a, b, w = WORLD) {
+  const { poly, edges } = sky(w);
+  if (!walkable(b.x, b.z, w) || !inPoly(b.x, b.z, poly)) return false;
+  if (!w.flyBounds || !inPoly(a.x, a.z, poly)) return true; // 外框是凸的：两头在里面，中间就在里面
+  if (crosses(edges, a, b)) return false;
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+  for (let k = 1; k < n; k++) if (!inPoly(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n, poly)) return false;
+  return true;
+}
+// 飞去 b 真正会落在哪里：b 在范围外，就拉回范围里离它最近、直线飞得到的落脚处；范围里面的照原样（能不能落由 flyPath 判断）。找不到是 null
+export function flyLand(a, b, w = WORLD) {
+  const { poly, edges } = sky(w);
+  if (!Number.isFinite(b.x) || !Number.isFinite(b.z)) return null;
+  if (inPoly(b.x, b.z, poly)) return { x: r2(b.x), z: r2(b.z) };
+  let c = null, best = Infinity; // 范围的边上离 b 最近的点
+  for (const [p, q] of edges) {
+    const ex = q[0] - p[0], ez = q[1] - p[1], k = Math.max(0, Math.min(1, ((b.x - p[0]) * ex + (b.z - p[1]) * ez) / (ex * ex + ez * ez || 1)));
+    const x = p[0] + ex * k, z = p[1] + ez * k, d = Math.hypot(b.x - x, b.z - z);
+    if (d < best) { best = d; c = { x, z }; }
+  }
+  for (let r = 0; r <= 60; r += r < 8 ? 0.5 : 2) { // 从那一点一圈一圈往外找；同一圈里取离 b 最近的
+    let hit = null, hd = Infinity;
+    for (let i = 0; i < (r ? 24 : 1); i++) {
+      const t = (i / 24) * Math.PI * 2, p = { x: r2(c.x + Math.cos(t) * r), z: r2(c.z + Math.sin(t) * r) }, d = Math.hypot(p.x - b.x, p.z - b.z);
+      if (d < hd && flyPath(a, p, w)) { hit = p; hd = d; }
+    }
+    if (hit) return hit;
+  }
+  return null;
 }
 
 // 区域（#75）：x, z 在哪个殿、讲堂里（WORLD.regions），不在就是 null
@@ -173,13 +217,16 @@ const offBand = (pos, o) => Math.hypot(Math.max(0, Math.abs(pos.x - o.x) - o.hw)
 export const edgeAt = (pos, w = WORLD) => Object.keys(w.objects).find((k) => { const o = w.objects[k]; return o.edge && offBand(pos, o) === 0; }) || null;
 export const nearObject = (key, pos, w = WORLD) => { const o = w.objects[key]; return !!o && (o.edge ? offBand(pos, o) <= REACH_SLACK : Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach + REACH_SLACK); };
 
-// 某一时刻的位置：从 (x, z) 在 mt 时出发，按 WALK_SPEED 直线走向 (dx, dz)
+// 某一时刻的位置：从 (x, z) 在 mt 时出发，按 WALK_SPEED（p.fly 是飞的那一段：FLY_SPEED）直线走向 (dx, dz)
+export const speedOf = (p) => (p.fly === true ? FLY_SPEED : WALK_SPEED);
 export function posAt(p, t) {
   const ex = p.dx - p.x, ez = p.dz - p.z, len = Math.hypot(ex, ez);
-  const s = (WALK_SPEED * Math.max(0, t - p.mt)) / 1000;
+  const s = (speedOf(p) * Math.max(0, t - p.mt)) / 1000;
   if (!len || s >= len) return { x: p.dx, z: p.dz };
   return { x: p.x + (ex * s) / len, z: p.z + (ez * s) / len };
 }
+// 还在空中吗（#713）：这一段是飞的，而且还没到落脚的地方
+export const airborne = (p, t) => p.fly === true && Math.hypot(p.dx - p.x, p.dz - p.z) > (FLY_SPEED * Math.max(0, t - p.mt)) / 1000;
 
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -317,6 +364,7 @@ export class Room {
     if (act) o.act = act;
     if (p.carry) o.w = p.carry; // 挑着水（#369）：没挑的人不写，紧凑的 join 记录照旧
     if (p.brick) o.b = 1;       // 抱着一块砖（#367）：没抱的人不写
+    if (airborne(p, this.now())) o.fly = true; // 还在飞（#713）：没在飞的人不写
     if (p.tg) o.tg = p.tg;      // 线上开发、测试的标识（#579）：1 测试、2 维护；普通访客不写（b 已经是砖）
     return o;
   }
@@ -371,7 +419,7 @@ export class Room {
   halt(p, t) {
     const c = posAt(p, t), x = r2(c.x), z = r2(c.z);
     const changed = p.dx !== x || p.dz !== z;
-    p.x = p.dx = x; p.z = p.dz = z; p.mt = t;
+    p.x = p.dx = x; p.z = p.dz = z; p.mt = t; p.fly = false;
     return changed;
   }
 
@@ -419,7 +467,7 @@ export class Room {
     const at = this.spawnPoint();
     const p = {
       id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(), map: this.defaultMap, // 新来的人在默认地图的山门
-      x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
+      x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, fly: false, moves: [],
       sitting: false, away: false, online: true, leftAt: 0,
       last: {},
     };
@@ -476,7 +524,8 @@ export class Room {
     let changed = false;
     const events = [], reply = [];
     if (typeof s.sitting === 'boolean' && s.sitting !== p.sitting) {
-      if (s.sitting) {
+      if (s.sitting && airborne(p, this.now())) reply.push({ t: 'no', a: 'state', reason: 'fly' }); // 落地才能坐（#713）
+      else if (s.sitting) {
         const halted = this.halt(p, this.now()); // 坐下就停在原地；还在走的话，告诉大家停在哪里
         if (halted) events.push(this.moveEv(p));
         const M = this.mapOf(p), c = cushionAt(M.world, p.dx, p.dz), holder = c && M.cushions.get(c.key);
@@ -495,14 +544,16 @@ export class Room {
   }
 
   // ---------- 移动：只同步目的地 ----------
-  moveEv(p) { return { t: 'ev', a: 'move', id: p.id, x: p.dx, z: p.dz }; }
+  // fly：这一段是飞的（#713）；落地以后、下一次走动以前照样带着，晚收到的人（名单外两层）也照飞的速度补上
+  moveEv(p) { const e = { t: 'ev', a: 'move', id: p.id, x: p.dx, z: p.dz }; if (p.fly) e.fly = true; return e; }
 
   // 从此刻的位置直线走向 (x, z)。目的地要能站、直线不能穿过建筑和水池；绕路由客户端拆成几段。
   // 被拒绝时回传服务器认为的位置，让画面改正。静坐中移动 = 起身。
   // 礼拜中（三拜 18 秒，#246）：没带 interrupt 的移动照旧拒绝（no:worship，例如走到一半的路线还在送），礼拜继续；
   // 带了 interrupt（访客按方向键、点地面、Esc = 走到原地）就照一般的移动检查，通过了才结束礼拜（发 ev:move，看得到起拜的人都收到）；
   // 被拒绝（blocked、rate）就什么都不改，礼拜照样继续。
-  move(id, x, z, interrupt = false, visit = undefined) {
+  // fly（#713）：飞过去。这张图要能飞、落脚的地方要能站，中间的障碍从上面过去，不检查，但不能飞出活动范围（flyBounds）；还在空中时可以改目的地，但不能改成走（no:fly）。
+  move(id, x, z, interrupt = false, visit = undefined, fly = false) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
     const t = this.now(), cur = posAt(p, t);
@@ -517,10 +568,18 @@ export class Room {
       x = stop.x; z = stop.z;
     }
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
-    const to = { x: r2(x), z: r2(z) };
-    if (visit === undefined && !clearPath(cur, to, this.mapOf(p).world)) return no('blocked');
+    let to = { x: r2(x), z: r2(z) };
+    const w = this.mapOf(p).world; fly = fly === true && visit === undefined;
+    if (fly) {
+      if (!w.fly) return no('nofly');
+      to = flyLand(cur, to, w); // 飞出活动范围的：拉回范围里最近的落脚处（#718）
+      if (!to || !flyPath(cur, to, w)) return no('blocked');
+    } else if (visit === undefined) {
+      if (airborne(p, t)) return no('fly');
+      if (!clearPath(cur, to, w)) return no('blocked');
+    }
     p.moves.push(t);
-    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t;
+    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t; p.fly = fly;
     p.act = null; // 一走动，进行中的动作就结束了
     const events = [];
     if (p.sitting) { p.sitting = false; this.unsit(p); events.push(this.stateEv(p)); }
@@ -543,6 +602,7 @@ export class Room {
     const t = this.now(), M = this.mapOf(p);
     const no = (reason, wait) => ({ events: [], reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
 
+    if (airborne(p, t)) return no('fly'); // 落地才能做动作（#713）
     // 还在三拜（#246）：冷却（10 秒，从起拜算）过了也不重新开始，回 no:worship 和还剩几毫秒；中断了（走动）才照冷却算
     if (a === 'worship') { const left = this.worshipLeft(p, t); if (left > 0) return no('worship', left); }
     if (r.cooldown) {
@@ -561,6 +621,7 @@ export class Room {
       const q = this.people.get(to), monk = a === 'bow' && !q ? monksAt(M.world, t)[monkIndex(to)] : null; // 寺里的僧人（temple-front#146）：照行程表算他在哪里
       if (monk) { if (!monk.free) return no('monk'); } // 打坐、经行的时候不回应，如实说；先说这个，不叫人走过去
       else if (!q || !q.online || to === id || this.mapOf(q) !== M) return no('target'); // 别的地图上的人：看不到，也不能向他鞠躬（#414）
+      else if (airborne(q, t)) return no('far'); // 他还在天上（#713）
       if (r.reach) {
         const a = posAt(p, t), b = monk || posAt(q, t);
         if (Math.hypot(a.x - b.x, a.z - b.z) > r.reach + REACH_SLACK) return no('far');
@@ -718,6 +779,7 @@ export class Room {
     if (!gate) return no('target'); // 这张图没有往那里的入口
     if (!nearObject(gate, posAt(p, t), M.world)) return no('far');
     if (this.worshipLeft(p, t) > 0) return no('worship');
+    if (airborne(p, t)) return no('fly'); // 从入口上面飞过去不算走进去（#713）
     const ok = admit();
     if (ok !== true) return no('busy', ok);
     this.unsit(p); p.sitting = false; // 起身，放掉蒲团（unsit 照旧图）
@@ -725,7 +787,7 @@ export class Room {
     p.act = null; p.moves = []; p.last[a] = t;
     const at = this.spawnPoint(this.maps[to], M.id);
     if (p.online) this._tally(p, -1); // 各图人数跟着换（分类、公开的各图人数也一起）：旧图减、新图加
-    p.map = to; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = t;
+    p.map = to; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = t; p.fly = false;
     if (p.online) this._tally(p, 1);
     return { reply: [], from: M.id };
   }
@@ -761,7 +823,7 @@ export class Room {
     return {
       v: 2, savedAt: this.now(),
       people: [...this.people.values()].map((p) => {
-        const c = posAt(p, this.now());
+        const c = airborne(p, this.now()) ? { x: p.dx, z: p.dz } : posAt(p, this.now()); // 还在飞的（#713）：存落脚的地方，重启后不会停在墙里
         const o = { id: p.id, token: p.token, seat: p.seat, color: p.color, n: p.n, sitting: p.sitting, x: r2(c.x), z: r2(c.z) };
         if (!p.online) o.leftAt = p.leftAt; // 已经断线的人：照原来离开的时间算宽限期，重启不让他多留（#327）
         if (this.mapOf(p) !== M0) o.map = p.map;
@@ -791,7 +853,7 @@ export class Room {
       const nameOk = Number.isInteger(q.n) && q.n >= 0 && q.n < NAME_ADJ * NAME_NOUN && ![...this.people.values()].some((p) => p.n === q.n);
       this.people.set(q.id, {
         id: q.id, token: q.token, seat: q.seat, color: (q.color | 0) % 8, n: nameOk ? q.n : this.freeName(), map: M.id, sitting: known && !!q.sitting,
-        x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, moves: [],
+        x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, fly: false, moves: [],
         away: false, online: false, leftAt: Number.isFinite(q.leftAt) && q.leftAt > 0 && q.leftAt <= t ? q.leftAt : t, last: {},
         ...(TAGS.has(q.tg) ? { tg: q.tg } : {}), // 读回的人都不在线，计数不用动；不认得的值照普通访客
       });
