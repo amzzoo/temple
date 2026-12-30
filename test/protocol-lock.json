@@ -1,8 +1,8 @@
 {
-  "protocol": 63,
-  "why": "莫高窟（#738）",
+  "protocol": 64,
+  "why": "他化自在天，化乐天最北边走上去（#716）",
   "files": {
-    "shared/rules.js": "5341d50f5447f0265e37afa588a187ce5b14c48a93b914776c604f7326fad9c9",
+    "shared/rules.js": "d28004c44ef8ea12867f864aef8255c715ce40c27ee209d2d2e2c9c270d4d432",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -25,7 +25,8 @@
     "shared/foguang.js": "fd959f35e6751ccae2d123915181495c66f5b92cf453c39d3425b6e4414fac4f",
     "shared/samye.js": "6d7b5fd63dd2ae27bbb8b74cef15f9c51770aec1d5660c370bc4b3e503ae6dad",
     "shared/jingshansong.js": "f5f18aa5aa81d3406954ac7fabb50032b5ee45c99b9a5498d345937ec9f91a9e",
-    "shared/nirmanarati.js": "f60565356da671f9c64a570f440daecca7e749a240102fc169e77f175612b522",
+    "shared/nirmanarati.js": "b8c9a394e5d40bd056df91b785bdd0b48e4368eeed096d58990299e635217869",
+    "shared/paranirmita.js": "05d8837bd55e0e368c1ef1140ba08637c3b7521f5be2a269e63fd8e760e594fb",
     "shared/mogao.js": "f4995fdcd8995618d0f2c346b645cdc8abe2a84eb2d580ad9654fcb0f9ded439"
   }
 }

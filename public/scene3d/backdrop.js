@@ -31,17 +31,20 @@ export class Builder {
       const w = k.hw, h = k.z1; for (const e of [-1, 1]) { const a = [e < 0 ? -w : 0, e < 0 ? -w * .35 : w * .35], b = [e < 0 ? 0 : w, e < 0 ? w * .35 : -w * .35]; this.quad([[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]]], [m(a[0], 0), m(b[0], 0), m(b[0], h), m(a[0], h)], e < 0 ? 1 : .86); }
       return this;
     }
-    for (const [kind, ...v] of k.parts) {
+    const steps = lod ? [-1, -.7, .7, 1] : [-1.03, -.72, .72, 1.03], eave = ([ex, ey, , , y0, , lift], sd, t) => { const c = Math.abs(t) ** 4, g = 1 + .07 * c; return P(sd, Math.max(-1.03, Math.min(1.03, t)), ex * g, ey * g, y0 + lift * c - .58); }; // 檐口：中间平，两头起翘
+    for (const [n, [kind, ...v]] of k.parts.entries()) {
       if (kind === 'at') dz = -v[1];
       else if (kind === 'box') { if (!lod || v[2] < 1) band(...v); }
       else if (kind === 'body') band(v[0], v[1], lod ? v[2] - .75 : v[2], v[3], lod ? v[2] - .75 : v[2], v[3] - .6);
       else if (kind === 'top') { const [hx, hy, y] = v; this.quad([[-hx, y, hy + dz], [hx, y, hy + dz], [hx, y, -hy + dz], [-hx, y, -hy + dz]], [plain, plain, plain, plain], .95); }
       else if (kind === 'roof') {
-        const [ex, ey, tx, ty, y0, rise, lift] = v, ts = lod ? [-1, -.7, .7, 1] : [-1.03, -.72, .72, 1.03], rows = lod ? [0, 1] : [0, .42, 1];
+        const [ex, ey, tx, ty, y0, rise, lift] = v, ts = steps, rows = lod ? [0, 1] : [0, .42, 1];
         const at = (sd, t, j) => { const w = rows[j], c = Math.abs(t) ** 4 * (1 - w) ** 2, g = 1 + .07 * c, a = Math.max(-1.03, Math.min(1.03, t)); return P(sd, a, lerp(ex, tx, w) * g, lerp(ey, ty, w) * g, y0 + rise * w ** 1.55 + lift * c + (j ? 0 : -.58)); };
         for (const [sd, sh] of SIDES) for (let i = 1; i < ts.length; i++) for (let j = 1; j < rows.length; j++) { const pick = [[i - 1, j - 1], [i, j - 1], [i, j], [i - 1, j]], uv = (q) => { const f = at(0, ts[q[0]], q[1]); return m(f[0], f[1]); }; this.quad(pick.map((q) => at(sd, ts[q[0]], q[1])), pick.map(uv), sh); }
       } else if (kind === 'soffit') {
-        const [ex, ey, ix, iy, y] = v, e = this.kit.soffit; for (const [sd, sh] of SIDES) this.quad([P(sd, 1, ex, ey, y - .55), P(sd, -1, ex, ey, y - .55), P(sd, -1, ix, iy, y - .25), P(sd, 1, ix, iy, y - .25)], [[1, 0], [-1, 0], [-1, 1], [1, 1]].map(([a, b]) => this.map(e, a * Math.min(e.hw, ex), b * e.z1)), sh * .9);
+        const [ex, ey, ix, iy, y] = v, e = this.kit.soffit, next = k.parts[n + 1]; for (const [sd, sh] of SIDES) if (!lod && next?.[0] === 'roof') { // 近看：檐底跟着檐口起翘，和上面的瓦顶同一条边，中间不露天
+          for (let i = 1; i < steps.length; i++) { const [a, b] = [steps[i], steps[i - 1]], u = (t) => Math.max(-1, Math.min(1, t)), at = (t, w) => this.map(e, u(t) * Math.min(e.hw, ex), w * e.z1); this.quad([eave(next.slice(1), sd, a), eave(next.slice(1), sd, b), P(sd, u(b), ix, iy, y - .25), P(sd, u(a), ix, iy, y - .25)], [at(a, 0), at(b, 0), at(b, 1), at(a, 1)], sh * .9); }
+        } else this.quad([P(sd, 1, ex, ey, y - .55), P(sd, -1, ex, ey, y - .55), P(sd, -1, ix, iy, y - .25), P(sd, 1, ix, iy, y - .25)], [[1, 0], [-1, 0], [-1, 1], [1, 1]].map(([a, b]) => this.map(e, a * Math.min(e.hw, ex), b * e.z1)), sh * .9);
       } else if (kind === 'spire') { const [r, y0, y1] = v, u = [m(-r, y0), m(r, y0), m(r, y1), m(-r, y1)]; for (const q of [[[-r, y0, dz], [r, y0, dz], [r, y1, dz], [-r, y1, dz]], [[0, y0, dz + r], [0, y0, dz - r], [0, y1, dz - r], [0, y1, dz + r]], [[0, y0, dz - r], [0, y0, dz + r], [0, y1, dz + r], [0, y1, dz - r]]].slice(0, lod ? 1 : 3)) this.quad(q, u, 1); }
       else if (kind === 'turn') {
         const n = lod ? 4 : 7, rows = lod ? v[0].filter((_, i) => i % 2 === 0 || i === v[0].length - 1) : v[0], a = (i) => (i / n * 2 - 1) * 1.75, q = (i, [r, y]) => [Math.sin(a(i)) * r, y, Math.cos(a(i)) * r];
