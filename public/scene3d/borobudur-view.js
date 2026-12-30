@@ -25,10 +25,12 @@ function hold(p) {
   if (ax >= az) { p.x = Math.sign(p.x || 1) * best; if (az > ax - .01) p.z = Math.sign(p.z || 1) * best; } else p.z = Math.sign(p.z || 1) * best; return p;
 }
 
-// 两点之间隔着墙角：先往那个角走。回传角上的那一点，看得过去就回传 null
+// 两点之间隔着墙：先往转弯的那一点走（同一道廊是墙角，阶梯进廊是正中的路口）。看得过去就回传 null
 export function around(a, b) {
   let clear = true; for (let i = 1; i < 9 && clear; i++) clear = free(a.x + (b.x - a.x) * i / 9, a.z + (b.z - a.z) * i / 9, .1); if (clear) return null;
-  const g = ring(Math.max(Math.abs(b.x), Math.abs(b.z))) || ring(Math.max(Math.abs(a.x), Math.abs(a.z))); if (!g) return null; const m = (g.out + g.in) / 2, onX = Math.abs(a.x) > Math.abs(a.z), p = onX ? a : b, q = onX ? b : a; return { x: Math.sign(p.x) * m, z: Math.sign(q.z) * m };
+  const far = (p) => Math.max(Math.abs(p.x), Math.abs(p.z)), near = (p) => Math.min(Math.abs(p.x), Math.abs(p.z)), A = ring(far(a)), B = ring(far(b)), g = B || A; if (!g) return null; const m = (g.out + g.in) / 2;
+  if (A !== B) { const s = B ? a : b; if (near(s) > WAY.half) return null; return Math.abs(s.x) > Math.abs(s.z) ? { x: Math.sign(s.x) * m, z: 0 } : { x: 0, z: Math.sign(s.z) * m }; }
+  const onX = Math.abs(a.x) > Math.abs(a.z), p = onX ? a : b, q = onX ? b : a; return { x: Math.sign(p.x) * m, z: Math.sign(q.z) * m };
 }
 
 // 理想的位置：feet 是人站的地方（脚下的高 y），yaw、pitch、dist 照访客自己转的

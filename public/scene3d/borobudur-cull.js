@@ -5,7 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 import { blocks } from './ajanta-fade.js';
 import { share } from './near-far.js';
 
-const DEEP = .86, TIME = .22;
+const DEEP = .94, TIME = .22;
 export function createCull(peek) {
   const list = [], VP = new T.Matrix4(), frustum = new T.Frustum(), eye = new T.Vector3(), s = new T.Sphere(), last = new Float32Array(36); let then = null, still = false, mode = null;
   const mesh = (name, g, material, n) => { const o = new T.InstancedMesh(g, material, n); o.name = name; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.instanceMatrix.setUsage(T.DynamicDrawUsage); return o; };

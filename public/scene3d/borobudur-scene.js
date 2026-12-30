@@ -44,7 +44,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     const solid = (name, g, m, cast = true, late = 0) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; return still(o, late); };
 
     // ---- 光：定好以后只改强弱和颜色 ----
-    const sun = new T.DirectionalLight(0xffc98c, 0), air = new T.HemisphereLight(0xffffff, 0xffffff, 2); sun.target.position.set(0, 14, 0); sun.position.copy(L.SUN).multiplyScalar(140).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.set(lowPower ? 2048 : 4096, lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 1.4;
+    const sun = new T.DirectionalLight(0xffdcb2, 0), air = new T.HemisphereLight(0xffffff, 0xffffff, 2); sun.target.position.set(0, 14, 0); sun.position.copy(L.SUN).multiplyScalar(140).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.set(lowPower ? 2048 : 4096, lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 1.4;
     Object.assign(sun.shadow.camera, { left: -78, right: 78, top: 34, bottom: -26, near: 20, far: 300 }); sun.shadow.camera.updateProjectionMatrix(); root.add(sun, sun.target, air);
     if (renderer) { Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); renderer.toneMapping = T.ACESFilmicToneMapping; }
     scene.background = null; scene.fog = new T.FogExp2(0x808898, L.DENSE); scene.userData.ground = { elevation, pads: [], flights: [], light: { dir: L.SUN.toArray(), cast: 0, soft: .16 } }; const cast = scene.userData.ground.light; scene.add(root);
@@ -58,13 +58,15 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     for (const [r, y0, y1] of [[ROUNDS[1].out - .1, 0, ROUNDS[1].y - .02], [ROUNDS[2].out - .1, 0, ROUNDS[2].y - .02], [7.7, ROUNDS[2].y, ROUNDS[2].y + 1.5], [5.2, ROUNDS[2].y, ROUNDS[2].y + 7.4], [3, ROUNDS[2].y, ROUNDS[2].y + 9.6]]) for (let i = 0; i < 6; i++) { const a = (i + .5) / 6 * PI / 2; box(-r * Math.cos(a), r * Math.cos(a), -r * Math.sin(a), r * Math.sin(a), y0, y1); }
 
     // ---- 天亮、眼睛适应 ----
-    const cull = createCull(U.peek.value), view = createView(), hue = (k, c) => L.TINT[k](U.dawn.value, c); let day = 0, eye = 0, last = null, high = 0, ring = -1; const show = {}; for (let k = -1; k < 4; k++) show[k] = Object.assign((tag) => k < 0 || tag === k || tag === k + 1, { key: k });
-    const paint = () => { const d = day; U.dawn.value = d; hue('haze', U.haze.value); scene.fog.color.copy(U.haze.value); hue('sky', air.color); hue('ground', air.groundColor); hue('east', U.east.value); const up = smooth(.45, 1, d); sun.intensity = 4.1 * up; air.intensity = 1.55 + .75 * d; U.lamp.value = 1.25 - .55 * d; cast.cast = .5 * up; if (renderer) renderer.toneMappingExposure = (1.55 - .60 * d) * (1 + .22 * eye * d); };
+    const cull = createCull(U.peek.value), view = createView(), hue = (k, c) => L.TINT[k](U.dawn.value, c); let day = 0, eye = 0, last = null, high = 0, ring = -1, stand = 99; const show = {}; for (let k = -1; k < 4; k++) show[k] = Object.assign((tag) => k < 0 || tag === k || tag === k + 1, { key: k });
+    const paint = () => { const d = day; U.dawn.value = d; hue('haze', U.haze.value); scene.fog.color.copy(U.haze.value); hue('sky', air.color); hue('ground', air.groundColor); hue('east', U.east.value); const up = smooth(.45, 1, d); sun.intensity = 3.6 * up; air.intensity = 1.55 + .75 * d; U.lamp.value = 1.25 - .75 * d; cast.cast = .5 * up; if (renderer) renderer.toneMappingExposure = (1.50 - .52 * d) * (1 + (.12 + .26 * d) * eye); };
     const place3d = {
       root, sun, solids, pitch: .03, far: 420, view,
+      floor: (x, z) => { const y = elevation(x, z); return y + (Math.hypot(x, z) < ROUNDS[1].out && y > stand + .3 ? .7 : 0); }, // 人在低一层的圆台上往外看，镜头在后面高一层：抬高一点，不让台边挡住人
+
       update(tms, focus) {
         const dt = last === null ? 9 : Math.min(.25, Math.max(0, (tms - last) * .001)); last = tms; U.tick.value = tms * .001 % 3600; if (relief && U.done.value < 1) U.done.value = Math.min(1, U.done.value + dt * 1.6);
-        if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const y = elevation(focus.x, focus.z), in_ = inside(focus.x, y + 1, focus.z); if (focus.y < y + 3.5) high = Math.max(high, morning(y)); eye += ((in_ < 0 ? 0 : 1) - eye) * (1 - Math.exp(-dt / .9)); day += (high - day) * (1 - Math.exp(-dt / 3.2)); if (dt > 8 || high - day < .002) day = high; } else U.peek.value.w = 0; paint();
+        if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const y = stand = elevation(focus.x, focus.z), in_ = inside(focus.x, y + 1, focus.z); if (focus.y < y + 3.5) high = Math.max(high, morning(y)); eye += ((in_ < 0 ? 0 : 1) - eye) * (1 - Math.exp(-dt / .9)); day += (high - day) * (1 - Math.exp(-dt / 3.2)); if (dt > 8 || high - day < .002) day = high; } else U.peek.value.w = 0; paint();
       },
       get carved() { return U.done.value === 1; }, get dawn() { return day; }, set dawn(v) { day = high = v; paint(); }, cull,
       dispose() { gone = true; free(); },

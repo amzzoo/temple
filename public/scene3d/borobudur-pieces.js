@@ -10,9 +10,9 @@ const PI = Math.PI;
 export function lathe(s, prof, seg, { x = 0, z = 0, flag = 0, sharp = .75, k = 1, uv = null, from = 0, to = 2 * PI } = {}) {
   const N = []; for (let i = 1; i < prof.length; i++) { const dr = prof[i][0] - prof[i - 1][0], dy = prof[i][1] - prof[i - 1][1], l = Math.hypot(dr, dy) || 1; N.push([dy / l, -dr / l]); }
   const mix = (i, j) => { if (!N[j]) return N[i]; const d = N[i][0] * N[j][0] + N[i][1] * N[j][1]; if (d < sharp) return N[i]; const a = N[i][0] + N[j][0], b = N[i][1] + N[j][1], l = Math.hypot(a, b); return [a / l, b / l]; };
-  const run = [prof[0][1]]; for (let i = 1; i < prof.length; i++) run.push(run[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1])); // 石缝照侧面走过的长度排，肩上才不会挤在一起
+  const wide = Math.max(...prof.map((p) => p[0])), run = [prof[0][1]]; for (let i = 1; i < prof.length; i++) run.push(run[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1])); // 石缝照侧面走过的长度排，肩上才不会挤在一起
   for (let i = 0; i < N.length; i++) { const a = prof[i], b = prof[i + 1], na = mix(i, i - 1), nb = mix(i, i + 1); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5) continue;
-    for (let j = 0; j < seg; j++) { const t = (q) => from + (to - from) * q / seg, V = ([r, y], q) => [x + r * Math.cos(t(q)), y, z + r * Math.sin(t(q))], M = (n, q) => [n[0] * Math.cos(t(q)), n[1], n[0] * Math.sin(t(q))], u = uv || ((p, q, m) => [-t(q) * Math.max(a[0], b[0]), run[m]]); s.soft([V(a, j), V(a, j + 1), V(b, j + 1), V(b, j)], [M(na, j), M(na, j + 1), M(nb, j + 1), M(nb, j)], [u(a, j, i), u(a, j + 1, i), u(b, j + 1, i + 1), u(b, j, i + 1)], [(a[2] ?? 1) * k, (a[2] ?? 1) * k, (b[2] ?? 1) * k, (b[2] ?? 1) * k], flag); } }
+    for (let j = 0; j < seg; j++) { const t = (q) => from + (to - from) * q / seg, V = ([r, y], q) => [x + r * Math.cos(t(q)), y, z + r * Math.sin(t(q))], M = (n, q) => [n[0] * Math.cos(t(q)), n[1], n[0] * Math.sin(t(q))], u = uv || ((p, q, m) => [-t(q) * wide, run[m]]); s.soft([V(a, j), V(a, j + 1), V(b, j + 1), V(b, j)], [M(na, j), M(na, j + 1), M(nb, j + 1), M(nb, j)], [u(a, j, i), u(a, j + 1, i), u(b, j + 1, i + 1), u(b, j, i + 1)], [(a[2] ?? 1) * k, (a[2] ?? 1) * k, (b[2] ?? 1) * k, (b[2] ?? 1) * k], flag); } }
 }
 // 方的一块：中心 x、z，底 y0、顶 y1，半宽 hx、hz；棱倒一点角
 export function block(s, x, z, hx, hz, y0, y1, { ao = [.85, 1], q = .018, faces = 'nsewtb', flag = 0, under = false } = {}) {
@@ -52,7 +52,7 @@ export function niche(far) {
   smallStupa(s, -.42, 0, y, .30, 1.08, far ? 6 : 12); if (!far) for (const g of [-1, 1]) smallStupa(s, -.42, g * w * .80, top + .27, .13, .52, 6);
   return s.build();
 }
-export function finial(far) { const s = new Stone(); block(s, 0, 0, .34, .34, 0, .14, { ao: [.85, 1.02], q: far ? 0 : .018 }); smallStupa(s, 0, 0, .14, .24, .96, far ? 5 : 10); return s.build(); }
+export function finial(far) { const s = new Stone(); block(s, 0, 0, .34, .34, 0, .14, { ao: [.85, 1.02], q: far ? 0 : .018 }); smallStupa(s, 0, 0, .14, .24, .96, far ? 4 : 10); return s.build(); }
 
 // ---- 漏孔塔：莲座、钟身四排孔（下面三排菱形，最上一排方的）、方座、八角的刹。里面只有光 ----
 const HOLES = { n: 16, rows: [[1.18, .42], [1.55, .42], [1.92, .40], [2.27, .34]] }; // 每排几个；每排的中线高、孔高
