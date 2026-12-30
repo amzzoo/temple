@@ -6,10 +6,10 @@ import { POOLS, STAGES, buildSumeru, elevation } from '../shared/sumeru.js';
 import { seaGate } from './sea-gate.js';
 import { createFigures } from './figures.js';
 import { contactMap, solidsOf } from './ground-shadow.js';
-import { GOLD, LANDING, LAPIS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
+import { GOLD, LANDINGS, LAPIS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
 import { createField } from './sumeru-field.js';
-export { INNER, LANDING, PAIRS, ROW, ROWS, SPOTS, groundGeometry, layout } from './sumeru-forms.js';
+export { INNER, LANDINGS, PAIRS, ROW, ROWS, SPOTS, groundGeometry, layout } from './sumeru-forms.js';
 
 // 阶道的踏步：访客脚下的影子（ground-shadow.js）和地面用同一份
 export const FLIGHTS = STAGES.filter((s) => s.stair).map((s) => ({ axis: 'z', from: s.z0, to: s.z1, y0: s.y0, y1: s.y1, n: Math.round((s.y1 - s.y0) / RISER) }));
@@ -52,7 +52,7 @@ export function clouds(lowPower) {
   }
   for (const side of [-1, 1]) for (let i = 0; i < 9; i++) out.push([side * (24 + i * 11 + 6 * chance(i)), 80 + 5 * chance(i + 3) - i * .4, -389 + 9 * (chance(i + 60) - .5), 26 + 5 * i, .9]); // 云海平台的两边
   for (const [x, y, z, w] of [[-104, 66, -268, 74], [108, 70, -262, 78], [-92, 104, -318, 60], [90, 108, -322, 62], [-62, 128, -470, 60], [66, 131, -478, 64], [-130, 46, -150, 80], [136, 50, -160, 86], [-190, 24, -40, 110], [200, 26, -56, 120]]) out.push([x, y, z, w, .8]);
-  for (const side of [-1, 1]) for (const [x, y, z, w] of [[36, 131, -432, 46], [58, 126, -462, 62], [30, 127, -466, 36], [74, 140, -560, 90], [44, 134, -640, 120], [70, 100, -300, 56], [96, 92, -230, 60]]) out.push([side * (x + 4 * chance(x + side)), y, z, w, .85]); // 宫城脚下、山顶后面，城像浮在云上
+  for (const side of [-1, 1]) for (const [x, y, z, w] of [[36, 131, -432, 46], [58, 126, -462, 62], [30, 127, -466, 36], [74, 140, -560, 90], [44, 134, -640, 120], [70, 100, -300, 56], [96, 92, -230, 60]]) out.push([side * (x + 4 * chance(x + side)), y, z, w, .5]); // 宫城脚下、山顶后面，城像浮在云上
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + .2; out.push([Math.sin(a) * (560 + 130 * chance(i + 7)), 70 + 60 * chance(i + 80), -270 + Math.cos(a) * (560 + 130 * chance(i + 7)), 250 + 160 * chance(i + 5), .62]); } // 海天之间
   return lowPower ? out.filter((_, i) => i % 5) : out;
 }
@@ -140,7 +140,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: 5, far: 400 }); sun.shadow.camera.updateProjectionMatrix();
   Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });
   root.add(sun, sun.target, air); scene.add(root);
-  scene.userData.ground = { elevation, flights: FLIGHTS, pads: [LANDING] }; // 访客的影子照这个贴地（ground-shadow.js）
+  scene.userData.ground = { elevation, flights: FLIGHTS, pads: LANDINGS }; // 访客的影子照这个贴地（ground-shadow.js）
   const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, onArrive: () => npcs.group.traverse((o) => { o.castShadow = false; }) }); // 「諸天之身有形無影」（起世经卷七）
   root.add(npcs.group);
   const shore = seaGate({ x0: S.shore.half, z: 20, envMap: env.texture, lowPower, sand: (x) => shoreSand(x, 20) }); // 东岸往龙宫的宝路

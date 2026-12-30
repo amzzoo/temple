@@ -69,7 +69,7 @@ export const shoreSand = (x, z) => {
   return Math.max(-6, -.0032 * out ** 2 + (out ? .12 * Math.sin(x * .31 + z * .2) * Math.min(1, out / 8) : 0));
 };
 
-export const LANDING = { x0: -13, x1: 13, z0: 0, z1: 9, y: .02 }; // 海边的阶道口：沙上铺一片莲花宝地
+export const LANDINGS = [{ x0: -12, x1: 12, z0: 0, z1: 8, y: .03 }, { x0: -4, x1: 4, z0: 8, z1: 28, y: .03 }]; // 海边的阶道口：沙上铺一片莲花宝地，一条宝道迎出来（设计）
 export function groundGeometry() {
   const pos = [], nor = [], col = [], tag = [], pair = [], idx = [];
   const quad = (pts, surface, a = 0, b = 0, shade = [1, 1, 1, 1]) => {
@@ -103,9 +103,9 @@ export function groundGeometry() {
     else if (s.key === 'summit') flat(-s.half - 5, s.half + 5, s.z0, s.z1 - 16, s.y0, s.y1, 32, 1, 0);
     else if (s.key === 'clouds') flat(-s.half - 2.4, s.half + 2.4, s.z0, s.z1, s.y0, s.y1, 32, 1, 0);
     else if (s.key !== 'shore') flat(-s.half, s.half, s.z0, s.z1, s.y0, s.y1, 32, 2, 0);
-    else {
-      const { x0, x1, z1, y } = LANDING, side = (a, b) => quad([[a[0], -.3, a[1]], [b[0], -.3, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]], 20 + GOLD);
-      flat(x0, x1, z1, 0, y, y, 32, 2, 0); side([x0, z1], [x1, z1]); side([x0, 0], [x0, z1]); side([x1, z1], [x1, 0]);
+    else for (const { x0, x1, z0, z1, y } of LANDINGS) {
+      const side = (a, b) => quad([[a[0], -.3, a[1]], [b[0], -.3, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]], 20 + GOLD);
+      flat(x0, x1, z1, z0, y, y, 32, 2, 0); side([x0, z1], [x1, z1]); side([x0, z0], [x0, z1]); side([x1, z1], [x1, z0]);
     }
     const zs = cells(s);
     for (const side of [-1, 1]) for (let k = 0; k < rows; k++) {

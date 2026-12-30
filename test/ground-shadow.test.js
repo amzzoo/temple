@@ -7,8 +7,8 @@ import { setWorld } from '../shared/rules.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 const { footing, createShadows, contactMap, solidsOf } = await import('../public/scene3d/ground-shadow.js');
-const { groundGeometry, FLIGHTS, LANDING } = await import('../public/scene3d/sumeru-scene.js');
-const STEPS = { elevation, flights: FLIGHTS, pads: [LANDING] };
+const { groundGeometry, FLIGHTS, LANDINGS } = await import('../public/scene3d/sumeru-scene.js');
+const STEPS = { elevation, flights: FLIGHTS, pads: LANDINGS };
 
 test('#701 须弥山：影子踩的高度就是画出来的那一级，不是坡线', () => {
   const floor = new T.Mesh(groundGeometry(), new T.MeshBasicMaterial({ side: T.DoubleSide })), ray = new T.Raycaster(); floor.updateMatrixWorld(); let worst = 0;

@@ -153,6 +153,9 @@ export function jewelled(uniforms, envMap, { soft = false, ...extra } = {}) {
           float cut=min(abs(length(p)-.5),abs(length(q)-.5)), line=(1.-smoothstep(.018,.03+w,cut))*step(bend.y,.6)*near;
           diffuseColor.rgb*=1.-.10*line; jRough+=.15*line; diffuseColor.rgb*=.62+.74*texture2D(grainMap,guv*.031).a; jLine=(1.-smoothstep(.0,.05+w,cut))*step(bend.y,.6)*near*.0022;
           jBump=(vec3(fine.r,g.g,fine.b)-.5)*(.16+.16*jMetal)*near;
+          // 大一号的团花格：站在广场对面也看得出墙是雕的
+          vec2 c1=guv/2.6; float w1=max(fwidth(c1.x),fwidth(c1.y)), n1=(1.-smoothstep(.06,.2,w1))*step(bend.y,.6); vec2 o1=fract(c1)-.5, o2=fract(c1+.5)-.5; float rose=min(abs(lotus(o1,8.,.36)),abs(lotus(o2,8.,.36))), frame=abs(abs(o1.x)+abs(o1.y)-.5);
+          float body=smoothstep(-.02,.06,max(lotus(o1,8.,.36),lotus(o2,8.,.36))), l1=1.-smoothstep(.008,.016+w1,min(rose,frame)); diffuseColor.rgb*=mix(1.,(1.-.30*l1)*(.90+.18*body),n1); jRough+=.10*n1*(1.-body);
         }
       }
       else if (tag==40) { // 罗网：斜格加珠
@@ -203,6 +206,7 @@ export function jewelled(uniforms, envMap, { soft = false, ...extra } = {}) {
             float A=edge(lotus(o,24.,14.6)), A2=edge(lotus(o,24.,14.3)), B=edge(lotus(o.yx,16.,10.4)), B2=edge(lotus(o.yx,16.,10.1)), C=edge(lotus(o,12.,6.2)), C2=edge(lotus(o,12.,5.95)), D=edge(2.1-R), D2=edge(1.9-R), ring=edge(15.2-R)-edge(14.95-R);
             vec3 blue=gemColor(3,vW,g,a,b,q,r2), red=gemColor(4,vW,g,a,b,q,r2), ice=gemColor(2,vW,g,a,b,q,r2), base=vec3(.40,.39,.38)*(.75+.45*g.r);
             ground=mix(base,blue,A2); ground=mix(ground,ice*.9,B2); ground=mix(ground,red,C2); ground=mix(ground,vec3(.95,.62,.22),D2);
+            vec2 t=fract(vW.xz/1.3)-.5; float tw=1.-smoothstep(.04,.16,fwidth(vW.x/1.3)+fwidth(vW.z/1.3)), fl=lotus(t,8.,.40); ground*=1.-.20*tw*(1.-smoothstep(.0,.03,abs(fl))); ground=mix(ground,vec3(.86,.50,.15),tw*.75*(1.-smoothstep(.035,.055,length(t)))); // 瓣里细细一层小莲花
             m2=m5=0.; line=max(max(max(A-A2,B-B2),max(C-C2,D)),ring);
           } }
         ground=mix(ground,pale,m2); ground=mix(ground,inner,m5); ground=mix(ground,gilt,line);
@@ -236,8 +240,8 @@ export function jewelled(uniforms, envMap, { soft = false, ...extra } = {}) {
         c=mix(c,vec3(1.3,1.05,.55),spark*.8); jMetal=spark*.7; jRough=mix(.8,.2,wet); jBump=vec3((ripple-.5)*.25,0.,(fine.r-.5)*.2);
         c*=mix(1.,.52,wet); c=mix(c,vec3(.95,.97,.95),(1.-smoothstep(.0,.035,abs(vW.y-swash)))*.75*smoothstep(.35,.6,fine.r));
         // 沙里散着各色小宝石（设计）
-        vec2 sc=vW.xz*1.15, si=floor(sc), sf=fract(sc)-.5; vec4 sh=fract(sin(vec4(dot(si,vec2(12.9,78.2)),dot(si,vec2(39.3,11.1)),dot(si,vec2(73.1,52.2)),dot(si,vec2(9.7,31.9))))*43758.5); float sd=length(sf-(sh.xy-.5)*.7), sr=.035+.045*sh.z, sw=length(fwidth(sc));
-        float peb=(1.-smoothstep(sr-sw*.5,sr+sw*.5,sd))*step(.62,sh.w)*(1.-smoothstep(.05,.18,sw)); vec3 pr; float pa,pb,pc; c=mix(c,gemColor(int(mod(sh.z*97.,6.)),vW,g,pa,pb,pc,pr)*(1.5-sd/sr*.7),peb); jRough=mix(jRough,.1,peb); c*=1.-.35*(1.-smoothstep(sr,sr*2.,sd))*(1.-peb)*step(.62,sh.w)*(1.-smoothstep(.05,.18,sw));
+        vec2 sc=vW.xz*1.15, si=floor(sc), sf=fract(sc)-.5; vec4 sh=fract(sin(vec4(dot(si,vec2(12.9,78.2)),dot(si,vec2(39.3,11.1)),dot(si,vec2(73.1,52.2)),dot(si,vec2(9.7,31.9))))*43758.5); float sd=length(sf-(sh.xy-.5)*.7), sr=.022+.036*sh.z, sw=length(fwidth(sc));
+        float peb=(1.-smoothstep(sr-sw*.5,sr+sw*.5,sd))*step(.5,sh.w)*(1.-smoothstep(.05,.18,sw)); vec3 pr; float pa,pb,pc; c=mix(c,gemColor(int(mod(sh.z*97.,6.)),vW,g,pa,pb,pc,pr)*(1.5-sd/sr*.7),peb); jRough=mix(jRough,.1,peb); c*=1.-.35*(1.-smoothstep(sr,sr*2.,sd))*(1.-peb)*step(.5,sh.w)*(1.-smoothstep(.05,.18,sw));
         diffuseColor.rgb*=c;
       }
       else if (tag==36) { // 莲池的水：清的，看得到池底的宝沙，水面映天
@@ -319,7 +323,7 @@ export function ringMaterial(uniforms) {
         vec3 side=vec3(cos(turn),0.,-sin(turn)); n=normalize(n+side*t.x+vec3(0.,1.,0.)*t.y); float sun=max(dot(n,sunDir),0.), sky=.5+.5*n.y;
         vec3 c=mix(vec3(.34,.12,.018),vec3(1.05,.56,.12),clamp(r2.b*.9+r1.b*.5-.25,0.,1.))*clamp(.2+1.7*r2.b,0.,1.3); c*=sun*1.9*vec3(1.,.9,.72)+.36*sky*vec3(.75,.88,1.1); c*=mix(.5,1.,vC.r); c+=vec3(1.,.72,.36)*pow(max(dot(reflect(normalize(vW-cameraPosition),n),sunDir),0.),14.)*.6;
         c=mix(c,vec3(.03,.10,.05)*(.4+sun),smoothstep(.42,.6,g.a)*(1.-smoothstep(.62,.8,vC.r))*.7);
-        gl_FragColor=vec4(airy(c,vW),1.);
+        gl_FragColor=vec4(mix(airy(c,vW),c*vec3(1.05,.92,.72),.38),1.); // 比空气透视该有的多留一点金色
         #include <colorspace_fragment>
       }` });
 }
@@ -394,13 +398,13 @@ export function birdMesh(uniforms, n) {
   return mesh;
 }
 
-// 宫城后面的宝光：一圈柔的光，几道很淡的光芒慢慢转（「宮殿光明」；样子是设计）
+// 宫城后面的宝光：一圈柔的光，几道很淡的光芒慢慢转（宫殿城郭自己有光：长阿含 20，见 light.md 3.1；样子是设计）
 export function haloMesh(uniforms, size) {
   return new T.Mesh(new T.PlaneGeometry(size, size), new T.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: 'varying vec2 q; void main(){ q=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec2 q; uniform float clock; uniform sampler2D grainMap; void main(){ float r=length(q), a=atan(q.y,q.x)/6.2831853, t=clock*.0012;
       float ray=texture2D(grainMap,vec2(a*2.+t,.31)).r*.6+texture2D(grainMap,vec2(a*5.-t,.77)).g*.4; ray=smoothstep(.42,.68,ray);
-      float g=pow(max(0.,1.-r),2.2), ring=smoothstep(.05,0.,abs(r-.56))*.05; vec3 c=vec3(1.,.80,.50)*(g*.42+ray*g*.5)+(.5+.5*cos(6.28*(vec3(0.,.33,.67)+(r-.51)*7.)))*ring*step(-.1,q.y);
+      float g=pow(max(0.,1.-r),2.2), ring=smoothstep(.05,0.,abs(r-.56))*.05; vec3 c=vec3(1.,.66,.28)*(g*.13+ray*g*.20)+(.5+.5*cos(6.28*(vec3(0.,.33,.67)+(r-.51)*7.)))*ring*.6*step(-.1,q.y);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }` }));
