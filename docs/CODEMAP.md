@@ -89,3 +89,4 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 经景走到才下载（#676）：`public/hold.js`（下载好以前把服务器的消息照顺序留着，断线作废）；`scripts/split-models.mjs`（`scripts/build-land.mjs` 做完 `art/jingshan.bin`、`art/sutra.bin` 会自己跑，拆成 `public/models/land-<构件>.bin`、`sutra-<构件>.bin`，一个构件一个档）；`scripts/shot.mjs`（开一个显卡版 Chrome 走页面、截图、列下载量和错误，已经有一个在跑就不开）。
 - 山水寺院走近才下载（#693）：`public/scene3d/land-parts.js`（`loadParts`、`FIGURE_PARTS` 人物、`GROUND_PARTS` 地面、`wanted` 站在哪里要什么）；`land-list.js` 是拆档脚本写的位置清单，不要手改；`mountain.js` 先载地面、人物和看得到的，其余离 40 米以内或看得到才载，失败一直再试。
 - `public/scene3d/realm.js`：天上各处共用的步行画面（#694），接口同 `createMountain`；每个地方一个 `*-scene.js`，输出 `buildScene()`，没有或载入失败就用共享地图的地面和方块顶替。`public/edge.js`：走到尽头自动送 `go`，冷却到期再送。`scripts/shots/heaven.mjs`：用 `scripts/shot.mjs` 走一遍湖山 → 须弥山 → 忉利天 → 回来。
+- `docs/3d-research.md`：网上关于 Astra 6.3 和 Claude 做 3D 的比较、效果图链接、技巧（#683）。
