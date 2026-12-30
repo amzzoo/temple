@@ -1,6 +1,6 @@
 {
   "protocol": 69,
-  "why": "加唐招提寺（#777）",
+  "why": "唐招提寺石台放大、能上去坐，边上一棵松",
   "files": {
     "shared/rules.js": "fa03d88dbd81b2b78e5af8e4eb0edb2e009adf8ad8f76ff3c3e031729a8bc246",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
@@ -31,6 +31,6 @@
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
     "shared/sanchi.js": "824f01d9be86c52770b85a0f255262c71e375c7008f6f90df8590834c9718cb9",
     "shared/ajanta.js": "86cef2a86a703c9a0b4a688ac6c0bd2744f03c21f6d750d41c60e727bbf42308",
-    "shared/toshodaiji.js": "94181ca2e65ff67aa9fb223051af358980c84b7172d48f82e528531b0a0ec547"
+    "shared/toshodaiji.js": "dff732514cb8e71eae23b4213fd103e6e6981c39cd0e63137cb7126d35a569c6"
   }
 }

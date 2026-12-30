@@ -29,7 +29,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   signal?.throwIfAborted(); let tex = null, mat = null; const pause = pacer(signal), root = new T.Group(); root.name = 'toshodaiji';
   const old = { background: scene.background, fog: scene.fog }, free = () => { root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.name === 'contact') o.material.map.dispose(); o.material?.dispose(); }); for (const x of [...Object.values(tex || {}), ...Object.values(mat || {})]) x?.dispose(); };
   try {
-  tex = await textures(pause); const U = uniforms(tex); mat = materials(tex, U, lowPower); await pause();
+  tex = await textures(pause); tex.groundMap = N.groundMap(lowPower); await pause(); const U = uniforms(tex); mat = materials(tex, U, lowPower); await pause();
   const still = (o) => { if (!o.renderOrder) o.renderOrder = o.name === 'land' ? 2 : /leaf|forest|tuft|hagi/.test(o.name) ? 1 : 0; o.updateMatrix(); o.matrixAutoUpdate = false; return o; }; // 先画房子，再草木、地、天：挡住的不用算
   const add = (name, g, m, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return still(o); };
   const many = (name, g, m, list, { cast = true, hue = null, late = 0, together = null } = {}) => { if (!list.length) return g.dispose(); const o = new T.InstancedMesh(g, m, list.length), c = new T.Color(); o.name = name; list.forEach((q, i) => { o.setMatrixAt(i, q); if (hue) o.setColorAt(i, c.setRGB(...hue(rnd(), q.elements[12], q.elements[14]))); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); if (late) o.userData.late = late; if (together) o.userData.together = together; root.add(o); still(o); };
@@ -63,11 +63,11 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   reseed(14); await build('kodo', function* (S) { const it = hall(S, true), m = place(0, 0, KODO.z); for (let done = false; !done;) { S.at(m, () => { done = it.next().done; }); if (!done) yield; } }); reseed(15); await build('east', pagoda, stores);
 
   // ---- 草木、贴地的暗影 ----
-  const p = await pause.run(N.plants(lowPower)); reseed(77); const stand = (l, lean = .03) => l.map(([x, y, z, s], i) => place(x, y, z, i * 2.4 + 1, Math.sin(i * 3.7) * lean, Math.cos(i * 5.1) * lean, s)), late = 400, soft = (q) => { const k = .82 + .36 * q; return [k * 1.03, k, k * .95]; };
+  const p = await pause.run(N.plants(lowPower, tex.cloud, tex.groundMap)); reseed(77); const stand = (l, lean = .03) => l.map(([x, y, z, s], i) => place(x, y, z, i * 2.4 + 1, Math.sin(i * 3.7) * lean, Math.cos(i * 5.1) * lean, s)), late = 400, soft = (q) => { const k = .82 + .36 * q; return [k * 1.03, k, k * .95]; };
   { const t = N.pine(lowPower); await pause(); many('pine-trunk', t.trunk, mat.wood, stand(p.pine), { hue: soft, late }); many('pine-leaf', t.leaf, mat.leaf, stand(p.pine), { hue: soft, late }); await pause(); }
   { const t = N.broad(lowPower); await pause(); many('broad-trunk', t.trunk, mat.wood, stand(p.broad), { late }); many('broad-leaf', t.leaf, mat.leaf, stand(p.broad), { late, hue: (q) => (q < .3 ? [.78, .42, .13] : q < .72 ? [.74, .54, .16] : [.62, .23, .10]) }); await pause(); }
   many('hagi', N.hagi(lowPower), mat.leaf, stand(p.hagi), { hue: soft, late }); many('tuft', N.tuft(), mat.leaf, stand(p.tuft, .1), { cast: false, hue: soft, late }); many('forest', N.farTree(), mat.leaf, stand(p.far, .02), { cast: false, late: 900, hue: (q, x) => { const k = .74 + .4 * q, e = q > .8 ? 1 : 0; return [k * (.62 + .5 * e), k * (.66 + .02 * e), k * (.40 - .1 * e)] ; } }); await pause();
-  const dots = [...PINES.map((q) => [q.x, .02, q.z, 3.2 * q.s, 3.2 * q.s]), [SEAT.x, .02, SEAT.z, 1.6, 2.9], ...XS.map((x) => [x, K.y + .012, ZS[4], 1.7, 1.7]), ...KURA.map((k) => [k.x, .02, k.z, 2 * k.hx + 2.6, 2 * k.hz + 2.6]), [PAGODA.x, .02, PAGODA.z, 11.5, 11.5], [KAIDAN.x, .02, KAIDAN.z, 11, 11]]; root.add(still(contact(dots)));
+  const dots = [...PINES.map((q) => [q.x, .02, q.z, 3.2 * q.s, 3.2 * q.s]), [SEAT.x, .02, SEAT.z, 2 * SEAT.hx + 1.1, 2 * SEAT.hz + 1.2], ...XS.map((x) => [x, K.y + .012, ZS[4], 1.7, 1.7]), ...KURA.map((k) => [k.x, .02, k.z, 2 * k.hx + 2.6, 2 * k.hz + 2.6]), [PAGODA.x, .02, PAGODA.z, 11.5, 11.5], [KAIDAN.x, .02, KAIDAN.z, 11, 11]]; root.add(still(contact(dots)));
   return place3d;
   } catch (e) { root.removeFromParent(); free(); throw e; }
 }

@@ -6,6 +6,7 @@ import { tiles } from './jingshansong-look.js';
 import { noise } from './foguang-kit.js';
 import { atOnce } from './warm.js';
 import { KONDO, KODO, CHUMON, NANDAIMON, CORRIDOR, PAGODA, KURA, SIX, ROAD } from '../shared/toshodaiji.js';
+import { PLOT } from './toshodaiji-yard.js';
 
 export const SUN = new T.Vector3(-.60, .45, .66).normalize();
 const HAZE = 0xcfc7b3, GLOW = 0xf6d19a;
@@ -31,7 +32,7 @@ export async function textures(pause = async () => {}) { const run = pause.run |
 // ---------- 檐下、堂里、廊里的明暗 ----------
 const f3 = (v) => v.toFixed(3), hut = (x, y, z, hw, hd, reach, eave) => `roofed(p-vec3(${f3(x)},${f3(y)},${f3(z)}),vec2(${f3(hw)},${f3(hd)}),${f3(reach)},${f3(eave)},vec2(0.,1.))`, gate = (g) => hut(0, g.y, g.z, g.hw, g.hd, 2.1, g.column + 1), kura = (k) => hut(k.x, 0, k.z, k.hx - .3, k.hz - .3, 1.8, k.floor + 3.4);
 const front = 11 * .2965, deep = (KONDO.hd * 2 - front) / 2, C = CORRIDOR; // 金堂的暗从第二排柱算起：前廊是敞着的
-const UNDER = `
+const UNDER = `uniform sampler2D groundMap;
 float under(vec3 p){
   float a=abs(p.x);
   if(p.z<-34.&&a<21.5) return ${hut(0, KODO.y, KODO.z, KODO.hw, KODO.hd, 2.3, KODO.column + 1.1)};
@@ -45,16 +46,31 @@ float under(vec3 p){
 // 新旧：讲堂最旧，校仓的素木也旧，金堂和两座门半新，东塔刚立
 const OLD = 'float old=vW.z<-34.?1.:vW.x>44.?(vW.x<62.?0.:.9):.42;';
 const AGE = {
-  wood: `${OLD} float c1=cloudAt(vW,.16), c2=cloudAt(vW,.83), st=texture2D(cloudMap,vec2((vW.x+vW.z)*1.9,vW.y*.09)).r; vec3 b=diffuseColor.rgb; b=mix(b,vec3(dot(b,vec3(.40,.50,.26)))*vec3(1.30,1.02,.80),(.20+.24*old)+(.20+.42*old)*smoothstep(.38,.74,c2*.4+c1*.34+st*.4)); b*=(.80+.40*c1)*(.88+.24*st); b=mix(b,vec3(.30,.27,.22),smoothstep(.45,.95,normalize(vWN).y)*(.08+.40*old*c2)); diffuseColor.rgb=b;`,
+  wood: `${OLD} float c1=cloudAt(vW,.16), c2=cloudAt(vW,.83), st=texture2D(cloudMap,vec2((vW.x+vW.z)*1.9,vW.y*.09)).r; vec3 b=diffuseColor.rgb; b=mix(b,vec3(dot(b,vec3(.40,.50,.26)))*vec3(1.30,1.02,.80),(.20+.24*old)+(.20+.42*old)*smoothstep(.38,.74,c2*.4+c1*.34+st*.4)); float red_=smoothstep(.10,.26,b.r-b.b), grain=texture2D(cloudMap,vec2((vW.x+vW.z)*5.3,vW.y*.21)).r, pale=red_*smoothstep(.44,.70,st*.5+c1*.3+grain*.2); b=mix(b,vec3(dot(b,vec3(.34,.50,.16)))*vec3(1.30,1.01,.84),red_*.42); b=mix(b,vec3(.30,.185,.135)*(.8+.5*grain),pale*.42); b*=1.-red_*(.14+.30*(1.-grain)); b*=(.80+.40*c1)*(.88+.24*st); b=mix(b,vec3(.30,.27,.22),smoothstep(.45,.95,normalize(vWN).y)*(.08+.40*old*c2)); diffuseColor.rgb=b;`,
   roof: `${OLD} float c1=cloudAt(vW,.06), c2=cloudAt(vW,.55), c3=cloudAt(vW,2.3); vec3 b=diffuseColor.rgb*vec3(.84,.93,1.02)*(.74+.46*c1)*(.88+.24*c2); b=mix(b,vec3(.33,.32,.27)*(.7+.6*c3),old*.55*smoothstep(.52,.74,c2*.55+c1*.42)); diffuseColor.rgb=b;`,
   wall: `${OLD} float c1=cloudAt(vW,.10), c2=cloudAt(vW,.46), c3=cloudAt(vW,2.2); vec3 b=diffuseColor.rgb*(.86+.22*c1)*(.93+.14*c2); float drip=texture2D(cloudMap,vec2((vW.x+vW.z)*.36,vW.y*.04)).r; b=mix(b,b*vec3(.76,.72,.64),smoothstep(.50,.80,drip)*(.25+.45*old)); b=mix(b,vec3(.50,.42,.29),smoothstep(.645,.70,c2*.55+c3*.24+c1*.21)*.6*old); diffuseColor.rgb=b;`,
   floor: 'float c1=cloudAt(vW,.07), c2=cloudAt(vW,.45), c3=cloudAt(vW,1.7); vec3 b=diffuseColor.rgb*(.80+.34*c1)*(.86+.28*c2); b=mix(b,vec3(.52,.44,.30),smoothstep(.54,.74,c2*.6+c3*.4)*.28); diffuseColor.rgb=b;', // 石上薄薄一层沙
-  stone: 'float c1=cloudAt(vW,.09), c2=cloudAt(vW,.6), c3=cloudAt(vW,3.1), side_=1.-smoothstep(.2,.6,abs(normalize(vWN).y)); vec3 b=diffuseColor.rgb*vec3(1.06,1.02,.92)*(.76+.42*c1)*(.84+.32*c2)*(.92+.16*c3); b*=1.-.22*side_*smoothstep(.42,.8,texture2D(cloudMap,vec2((vW.x+vW.z)*.23,vW.y*.045+.3)).r); diffuseColor.rgb=b;', // 凝灰岩：软，发黄灰
-  // 地：回廊里是扫净的砂；外面夯土，墙根有草；南大门进来的路先是土，慢慢有石
-  earth: `float c1=cloudAt(vW,.045), c2=cloudAt(vW,.33), c3=cloudAt(vW,1.9), a=abs(vW.x), near_=1.-smoothstep(60.,150.,length(vW.xz-vec2(8.,12.))); vec3 b=diffuseColor.rgb;
-    float yard=smoothstep(30.6,29.6,a)*smoothstep(-1.,.5,vW.z)*smoothstep(47.6,46.6,vW.z), path=smoothstep(3.4+1.6*c2,2.2,a)*smoothstep(${f3(SIX[5].z - 3)},${f3(SIX[5].z)},vW.z)*smoothstep(${f3(ROAD.z1 + 60)},${f3(ROAD.z1)},vW.z), hard=path*smoothstep(80.,68.,vW.z);
-    vec3 sand=vec3(.60,.53,.41)*(.86+.22*c1)*(.88+.24*c3); float sweep_=sin(vW.z*21.+2.4*c2+1.2*sin(vW.x*.35)); sand*=1.+.035*sweep_*(1.-smoothstep(.10,.35,fwidth(vW.z*21.)/3.14)); // 扫帚的纹
-    b*=(.66+.58*c1)*(.82+.36*c2); float grass=smoothstep(.40,.56,c2*.5+c1*.3+c3*.22)*(1.-path); b=mix(b,mix(vec3(.225,.215,.105),vec3(.31,.27,.145),c3)*(.75+.5*c2),grass*.80); b=mix(b,vec3(.47,.385,.265)*(.8+.4*c3),path*.85); b=mix(b,vec3(.50,.45,.36)*(.62+.76*c3),hard*.7); diffuseColor.rgb=mix(b,sand,yard);`,
+  stone: 'float c1=cloudAt(vW,.09), c2=cloudAt(vW,.6), c3=cloudAt(vW,3.1), side_=1.-smoothstep(.2,.6,abs(normalize(vWN).y)); vec3 b=diffuseColor.rgb*vec3(1.06,1.02,.92)*(.76+.42*c1)*(.84+.32*c2)*(.92+.16*c3); b*=1.-.24*side_*smoothstep(.34,.02,vW.y+(c2-.5)*.3); b*=1.-.22*side_*smoothstep(.42,.8,texture2D(cloudMap,vec2((vW.x+vW.z)*.23,vW.y*.045+.3)).r); diffuseColor.rgb=b;', // 凝灰岩：软，发黄灰
+  // 地：回廊里是扫过的砂（扇形的扫痕、中轴走出来的浅道、檐下滴水的小石、台脚一点潮）；外面草有疏密，露着土，踩出来的路、松针、落叶、墙脚的草照 groundMap（toshodaiji-yard.js）
+  earth: `float c1=cloudAt(vW,.045), c2=cloudAt(vW,.33), c3=cloudAt(vW,1.9), a=abs(vW.x), z=vW.z; vec3 b=diffuseColor.rgb; vec2 q=vW.xz;
+    float edge=min(28.94-a,min((a<8.2?45.24:45.94)-z,z-(a>17.8?8.06:11.5))), yard=smoothstep(-.8,-.3,edge), away=max(a-37.06,max(z-54.06,-.06-z)), line=yard>.5?edge:away;
+    if(yard>.5){
+      vec3 sand=vec3(.60,.53,.41)*(.80+.34*c1)*(.88+.24*c3)*(.93+.14*texture2D(cloudMap,vec2(vW.x*.021+.3,z*.13)).r);
+      float ax=smoothstep(2.7,1.1,a+(c2-.5)*2.2+.35*sin(z*.21)), row=z/2.3, k=floor(row); vec2 f=vec2((fract(vW.x/3.1+.5*mod(k,2.)+.23*k)-.5)*3.1,(fract(row)+.4)*2.3); float r=length(f*vec2(.8,1.))*27.+c2*2.4;
+      sand*=1.+.13*sin(r)*smoothstep(1.5,.7,abs(f.x))*(1.-smoothstep(.10,.42,fwidth(r)/3.14))*(1.-.85*ax);
+      sand=mix(sand,vec3(.47,.40,.30)*(.72+.56*c3),ax*.62); sand*=1.-.20*smoothstep(1.5,.25,edge+(c2-.5)*2.4); b=sand;
+    } else {
+      vec4 m=texture2D(groundMap,(q-vec2(${f3(PLOT[0])},${f3(PLOT[1])}))/vec2(${f3(PLOT[2])},${f3(PLOT[3])})); float blade=texture2D(cloudMap,vec2(vW.x*3.3,z*1.25)).r, tone=clamp(dot(b,vec3(.333))/.2157,.55,1.5), site=1.-smoothstep(4.,40.,max(abs(vW.x-10.)-90.,abs(z-22.)-92.));
+      float thick=smoothstep(.37,.56,c1*.55+c2*.45), lush=smoothstep(.40,.64,cloudAt(vW+vec3(37.,0.,11.),.021)); vec3 soil=vec3(.37,.298,.195)*(.74+.5*c2)*(.84+.32*c3), grass=mix(vec3(.315,.275,.125),vec3(.155,.185,.072),lush*.8+.2*c2)*(.56+.86*blade);
+      vec3 g=mix(soil,grass,thick*.92)*tone; g=mix(g,vec3(.165,.185,.075)*(.55+.9*blade),smoothstep(.36,.80,m.a+(c2-.5)*1.1+(c3-.5)*.4)*.8);
+      g=mix(g,vec3(.50,.415,.29)*(.74+.52*c3)*(.9+.2*c1),smoothstep(.24,.74,m.r+(c2-.5)*.75+(c3-.5)*.55)*.86);
+      g=mix(g,vec3(.30,.175,.092)*(.5+1.*blade),smoothstep(.14,.66,m.g+(c2-.5)*.6+(c3-.5)*.6)*.68);
+      if(m.b>.02){ vec2 u=q*8.+c2*3., j=floor(u); float h=fract(sin(dot(j,vec2(12.9,78.2)))*43758.5), h2=fract(h*57.3); vec2 w=fract(u)-.5; w=mat2(cos(h*6.),-sin(h*6.),sin(h*6.),cos(h*6.))*w; float far=smoothstep(.25,.9,max(fwidth(u.x),fwidth(u.y))), leaf=mix(step(h2,m.b*.9)*smoothstep(.44,.36,length(w*vec2(1.,1.7))),m.b*.34,far); g=mix(g,mix(vec3(.56,.33,.06),vec3(.43,.11,.035),fract(h*13.7))*(.7+.5*h2),leaf*.9); }
+      float path=smoothstep(3.4+1.6*c2,2.2,a)*smoothstep(${f3(SIX[5].z - 3)},${f3(SIX[5].z)},z)*smoothstep(${f3(ROAD.z1 + 60)},${f3(ROAD.z1)},z), hard=path*smoothstep(80.,68.,z); g=mix(g,vec3(.47,.385,.265)*(.8+.4*c3),path*.85); g=mix(g,vec3(.50,.45,.36)*(.62+.76*c3),hard*.7);
+      b=mix(b*(.66+.58*c1)*(.82+.36*c2),g,site); b*=1.-.16*smoothstep(1.2,.1,away+(c2-.5)*1.4)*step(0.,away)*step(17.5,a);
+    }
+    float drop=smoothstep(.27,.17,abs(line-.34))*step(a<18.4&&z<16.?1.:0.,.5); if(drop>0.){ vec2 u=q*8.5+vec2(c3,c2)*1.3, j=floor(u), w=fract(u)-.5; float h=fract(sin(dot(j,vec2(41.3,17.7)))*43758.5), far=smoothstep(.3,1.,fwidth(u.x)+fwidth(u.y)); vec3 s=mix(vec3(.27,.235,.175),mix(vec3(.37,.335,.27),vec3(.57,.51,.41),h),mix(smoothstep(.56,.36,length(w+(h-.5)*.22)),.72,far)); b=mix(b,s,drop*(.82+.18*c3)); }
+    diffuseColor.rgb=b;`,
   iron: 'float c1=cloudAt(vW,1.1), c3=cloudAt(vW,9.); diffuseColor.rgb*=(.84+.3*c1)*(.9+.2*c3);',
 };
 const matte = (m) => { const on = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { on.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=vec3(0.);'); }; m.customProgramCacheKey = () => key.call(m) + ',matte'; return m; }; // 叶片不要反光
@@ -66,7 +82,7 @@ export function materials(tex, U, low) {
     earth: look('earth', { map: tex.ground || tex.cloud, normal: bump('ground'), scale: .47, bump: .28, rough: .97, occ: false, detail: .4 }), iron: look('iron', { map: tex.cloud, scale: 1.6, rough: .46, detail: .3, occ: false }), leaf: matte(look('leaf', { map: tex.leaf, alpha: .4, rough: .9, occ: false, side: T.DoubleSide })),
   };
 }
-export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) } }; }
+export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, groundMap: { value: tex.groundMap || null }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) } }; }
 export const fog = () => new T.FogExp2(HAZE, .0034);
 
 // 天：高、淡，几缕秋天的卷云；西边生驹一带的山低而逆光，东边春日、高圆一带的山近，照着斜阳。山的轮廓是设计
