@@ -117,10 +117,10 @@ export function willow(low, seed) {
   for (let i = 0; i < limbs; i++) {
     const a = i / limbs * PI * 2 + seed + P(i) * .8, out = 1.5 + P(i + 9) * 1.2, h = 1.9 + P(i + 20) * 1.7, pt = (t) => [tip[0] + Math.cos(a + t * .5) * out * t ** .8, tip[1] - .12 + h * t, tip[2] + Math.sin(a + t * .5) * out * t ** .8];
     bark.ink(0x857560, .95).tube(Array.from({ length: k }, (_, j) => pt(j / (k - 1))), Array.from({ length: k }, (_, j) => .2 * (1 - j / (k - 1) * .82)), low ? 5 : 8);
-    for (let j = 0; j < 3; j++) { const s = pt(.5 + j * .24), b = a + (j - 1) * 1.1 + P(i * 3 + j), e = [s[0] + Math.cos(b) * 1.05, s[1] + .75 + P(j + i) * .6, s[2] + Math.sin(b) * 1.05]; if (!low) bark.tube([s, e], [.055, .02], 4); rows.push(e, [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2 + .2, (s[2] + e[2]) / 2]); } rows.push(pt(1));
+    for (let j = 0; j < 3; j++) { const s = pt(.5 + j * .24), b = a + (j - 1) * 1.1 + P(i * 3 + j), e = [s[0] + Math.cos(b) * 1.05, s[1] + .75 + P(j + i) * .6, s[2] + Math.sin(b) * 1.05]; if (!low) bark.tube([s, e], [.055, .02], 4); rows.push(e, [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2 + .2, (s[2] + e[2]) / 2]); } { const e = pt(1), t = a + .5; rows.push(e); for (const [o, d] of [[.45, .3], [.25, .62]]) rows.push([e[0] + Math.cos(t) * o, e[1] - d, e[2] + Math.sin(t) * o]); } // 梢头垂下来的枝
   }
   const leaf = new Form(), mid = [tip[0], tip[1] + 1.7, tip[2]], nor = (p) => [p[0] - mid[0], (p[1] - mid[1]) * 1.1 + .7, p[2] - mid[2]]; let q = 0;
-  for (const c of rows) for (let i = 0; i < (low ? 3 : 8); i++) {
+  for (const c of rows) for (let i = 0; i < (low ? 3 : 7); i++) {
     q++; const a = cloud(q * 1.7 + seed, 3) * 12, b = (cloud(q * 2.3, seed) - .5) * 1.7, w = (low ? 1.05 : .74) * (.75 + cloud(q, 9) * .5), o = [c[0] + P(q) * 1.5, c[1] + P(q + 50) * 1.1, c[2] + P(q + 99) * 1.5], X = [Math.cos(a), Math.sin(b) * .5, Math.sin(a)], Y = [Math.sin(b) * -Math.sin(a) * .7, Math.cos(b), Math.sin(b) * Math.cos(a) * .7];
     const R = (u, v) => [0, 1, 2].map((m) => o[m] + X[m] * u * w + Y[m] * v * w), pts = [R(-1, -1), R(1, -1), R(1, 1), R(-1, 1)]; leaf.ink(0xffffff, Math.min(1, .55 + Math.hypot(...nor(o)) / 4.4) * (.85 + .3 * cloud(q * 3.1, 5))).face(pts, [0, 0, 1], { n: pts.map(nor), uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }); // 里层暗，外层亮
   }

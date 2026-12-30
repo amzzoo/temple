@@ -14,9 +14,9 @@ export default async function ({ app, ev, send, until, shot, sleep, args: [mode,
     }
     return;
   }
-  await until(`__js.S.map==='mountain'&&__js.S.status==='live'`, 40); for (let i = 0; i < 300 && !(p().map === 'mountain' && room.where(me).x > 155.5); i++) await sleep(150);
+  await until(`__js.S.map==='mountain'&&__js.S.status==='live'`, 40); for (let i = 0; i < 300 && !(p().map === 'mountain' && room.where(me).x > 153); i++) await sleep(150);
   await ev('Object.assign(__js.scene.debug.cam,{yaw:-1.25,pitch:.3,dist:8})'); await sleep(500); await shot('trail'); await come('samye'); await shot('arrive'); console.log('到了', JSON.stringify(room.where(me)), await stats());
   for (const v of views.filter((s) => s.includes(':'))) { const [name, at] = v.split(':'); await put(...at.split(',').map(Number)); await sleep(1700); await shot(name); console.log(name, await stats()); }
   if (views.includes('phone')) { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await put(31, 0, 1.57); await sleep(1500); await shot('phone'); await put(13.8, 6, 0); await sleep(1200); await shot('phone-gallery'); await send('Emulation.clearDeviceMetricsOverride'); await sleep(400); }
-  if (views.includes('back')) { await put(88, 0, 1.57); await sleep(400); await ev('__js.walker.to({x:91.2,z:0})'); await come('mountain'); await shot('back'); console.log('回到山水寺院', JSON.stringify(room.where(me))); }
+  if (views.includes('back')) { await put(88, 0, 1.57); await sleep(400); await ev('__js.walker.to({x:91.2,z:0})'); await come('mountain'); await ev('Object.assign(__js.scene.debug.cam,{yaw:-1.75,pitch:.42,dist:9})'); await sleep(500); await shot('back'); console.log('回到山水寺院', JSON.stringify(room.where(me))); }
 }
