@@ -63,6 +63,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   solid(-u.hw, u.hw, -u.hw, u.hw, REACH.CEIL - .35, top); solid(i, u.hw + .4, -g, g, lintel, top); solid(d, c, -g, g, lintel, top); solid(u.hw, u.porch.x1, -u.porch.half, u.porch.half, 6, 7.4); solid(GATE.x - GATE.hd, GATE.x + GATE.hd, -GATE.half, GATE.half, 4.1, GATE.h);
   const s = UTSE.steps; scene.background = null; scene.fog = new T.Fog(L.AIR, 70, 480); scene.userData.ground = { elevation, flights: [{ axis: 'x', from: s.x1, to: UTSE.porch.x1, y0: 0, y1: UTSE.floor, n: s.n, half: s.half }], light: { dir: L.SUN.toArray(), cast: .55, soft: .07 } }; scene.add(root); // 全部做好才放进去
   return {
+    together: (name) => (/^(lime|stone|wood|paint|bema|earth|metal)$/.test(name) ? 'temple' : undefined), // 殿、墙照材料分成几件，要一起出来（realm.js）
     root, solids,
     update(tms, focus) { U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const near = Math.hypot(focus.x, focus.z) < 40; flames.visible = beams.visible = near; } else U.peek.value.w = 0; },
     dispose() {

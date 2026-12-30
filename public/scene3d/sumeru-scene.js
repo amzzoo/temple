@@ -5,7 +5,9 @@ import * as T from '../vendor/three.module.min.js';
 import { POOLS, STAGES, buildSumeru, elevation } from '../shared/sumeru.js';
 import { seaGate } from './sea-gate.js';
 import { createFigures } from './figures.js';
-import { contactMap, solidsOf } from './ground-shadow.js';
+import { contacting, solidsOf } from './ground-shadow.js';
+import { environment } from './finish.js';
+import { pacer } from './warm.js';
 import { GOLD, LANDINGS, LAPIS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
 import { createField } from './sumeru-field.js';
@@ -16,20 +18,21 @@ export { INNER, LANDINGS, PAIRS, ROW, ROWS, SPOTS, groundGeometry, layout } from
 // 阶道的踏步：访客脚下的影子（ground-shadow.js）和地面用同一份
 export const FLIGHTS = STAGES.filter((s) => s.stair).map((s) => ({ axis: 'z', from: s.z0, to: s.z1, y0: s.y0, y1: s.y1, n: Math.round((s.y1 - s.y0) / RISER) }));
 
+const stonePicture = (signal) => fetch('/textures/sumeru-rock.webp', { signal }).then(async (r) => { if (!r.ok) throw new Error('Scene HTTP ' + r.status); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); });
 async function models(signal) {
-  const names = ['mountain', 'kit', 'city'], picture = fetch('/textures/sumeru-rock.webp', { signal }).then(async (r) => { if (!r.ok) throw new Error('Scene HTTP ' + r.status); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); });
-  picture.catch(() => {}); // 下面等模型时先不报
-  const files = await Promise.all(names.map(async (f) => {
+  const names = ['mountain', 'kit', 'city'];
+  const raw = await Promise.all(names.map(async (f) => {
     const r = await fetch(`/models/sumeru-${f}.bin`, { signal });
     if (!r.ok) throw new Error('Scene HTTP ' + r.status);
-    return unpackTight(await r.arrayBuffer());
+    return r.arrayBuffer();
   }));
-  return { ...Object.fromEntries(names.map((k, i) => [k, files[i]])), picture: await picture };
+  const files = []; for (const b of raw) { files.push(unpackTight(b)); await new Promise((r) => setTimeout(r)); } // 一个一个拆
+  return { ...Object.fromEntries(names.map((k, i) => [k, files[i]])) };
 }
 
 // 山体分成几块，看不到的那几块不画；顶点共用
 export function rockChunks(whole) {
-  whole.computeVertexNormals();
+  if (!whole.getAttribute('normal')) whole.computeVertexNormals();
   const p = whole.getAttribute('position'), ix = whole.index.array, cuts = [-120, -205, -325, -500], lists = Array.from({ length: 10 }, () => []);
   for (let i = 0; i < ix.length; i += 3) {
     const x = p.getX(ix[i]) + p.getX(ix[i + 1]) + p.getX(ix[i + 2]), z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3;
@@ -90,48 +93,35 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
   field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110 });
 }
 
-export async function buildScene({ scene, renderer, lowPower = false, signal }) {
-  const small = lowPower || !!renderer && !canSqueeze(renderer), wait = models(signal); wait.catch(() => {});
-  const summit = await loadCity({ renderer, lowPower, small, signal }), { picture, ...parts } = await wait;
-  if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
-  const { mountain, kit, city } = parts, root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
-  const near = contactMap({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
+export async function buildScene({ scene, renderer, lowPower = false, signal, first }) {
+  const rest = pacer(signal), small = lowPower || !!renderer && !canSqueeze(renderer), wait = models(signal); wait.catch(() => {}); // 等的时候先不报
+  const picture = await stonePicture(signal); if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
+  const root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
+  await rest(); const near = await rest.run(contacting({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
     ...solidsOf(buildSumeru().blocks),
     ...STAGES.filter((s) => s.key !== 'shore').flatMap((s) => [-1, 1].map((side) => ({ x: side * (s.half + (s.key === 'kings' || s.key === 'summit' || s.key === 'clouds' ? .5 : .4)), z: (s.z0 + s.z1) / 2, hx: .1, hz: (s.z0 - s.z1) / 2 }))),
-  ], lowPower ? 128 : 256, lowPower ? 512 : 1024);
-  keep(near.map);
+  ], lowPower ? 128 : 256, lowPower ? 512 : 1024));
+  keep(near.map); await rest(); const grains = keep(grain()); await rest();
   const rockMap = keep(new T.Texture(picture)); Object.assign(rockMap, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, flipY: false, anisotropy: 4, needsUpdate: true }); rockMap.addEventListener('dispose', () => picture.close());
-  const uniforms = { rockMap: { value: rockMap }, grainMap: { value: keep(grain()) }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: near.map }, nearArea: { value: near.area } };
+  const uniforms = { rockMap: { value: rockMap }, grainMap: { value: grains }, sunDir: { value: SUN }, clock: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) }, nearMap: { value: near.map }, nearArea: { value: near.area } };
   const old = { fog: scene.fog, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadow: renderer.shadowMap.enabled, type: renderer.shadowMap.type, auto: renderer.shadowMap.autoUpdate, before: scene.onBeforeRender };
 
   // 反光用的环境：同一个天空
-  const pm = new T.PMREMGenerator(renderer), stage = new T.Scene(), dome = skyMesh(uniforms, true);
+  const stage = new T.Scene(), dome = skyMesh(uniforms, true);
   stage.add(dome);
-  const env = keep(pm.fromScene(stage, .015, .1, 100)); pm.dispose(); dome.geometry.dispose(); dome.material.dispose();
+  const env = keep(await environment(renderer, stage, signal)); dome.geometry.dispose(); dome.material.dispose();
   renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; // 压住金、银的高光；不亮的颜色不变
   scene.fog = null; // 远近的空气由各材质自己算（sumeru-look.js 的 AIR）
 
   const add = (o, cast = false, receive = false) => { o.castShadow = cast; o.receiveShadow = receive; o.matrixAutoUpdate = false; o.updateMatrix(); root.add(o); keep(o.geometry); keep(o.material); return o; };
-  const jewel = keep(jewelled(uniforms, env.texture)), lace = lowPower ? jewel : keep(jewelled(uniforms, env.texture, { soft: true }));
+  const lace = keep(jewelled(uniforms, env.texture, { soft: !lowPower })); // 地面、栏、宫殿同一个材质，也就只编译一份（#758）
   const sky = add(skyMesh(uniforms)); sky.frustumCulled = false; sky.renderOrder = 4; // 最后画：被山挡住的天不用算
   add(seaMesh(uniforms)).renderOrder = 3;
-  add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
-  add(new T.Mesh(groundGeometry(), jewel), false, true);
-  const stone = rock(uniforms, env.texture);
-  for (const g of rockChunks(keep(mountain.get(lowPower ? 'rockFar' : 'rock')))) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
-
-  const field = createField(root), top = S.summit.y1;
-  plant(field, parts, { jewel: lace, lace, lowPower, keep });
-
-  // ---------- 山顶宫城：忉利天的城 ----------
-  const castle = dressCity(summit, { uniforms, envMap: env.texture, renderer, lowPower });
-  add(castle.city, false, true); add(castle.far); add(castle.gate, true); trash.push(castle);
-  const glow = glowMesh(uniforms, 8.8, 17); glow.position.set(0, top + 8.6, 205 + OFFSET); add(glow).renderOrder = 6;
-  const halo = haloMesh(uniforms, 330); halo.position.set(0, top + 62, -690); add(halo).renderOrder = 4.5;
-
-  add(cloudMesh(uniforms, clouds(lowPower)));
-  add(birdMesh(uniforms, lowPower ? 20 : 48)).renderOrder = 2;
-
+  await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
+  await rest(); { // 只有一件也写成实例：和栏、宫殿同一个着色器。第三、四个数（换远近用）是 0
+    const g = groundGeometry(), two = g.getAttribute('pair'), four = new Float32Array(two.count * 4); for (let i = 0; i < two.count; i++) { four[i * 4] = two.getX(i); four[i * 4 + 1] = two.getY(i); } g.setAttribute('pair', new T.BufferAttribute(four, 4));
+    const m = new T.InstancedMesh(g, lace, 1); m.setMatrixAt(0, new T.Matrix4()); add(m, false, true).name = 'ground';
+  }
   // ---------- 光：和太阳同一个方向；阴影只在走远了才重画 ----------
   const sun = new T.DirectionalLight(0xffd29a, 3.7), air = new T.HemisphereLight(0xa9c8ff, 0x8a6a4c, .55), offset = SUN.clone().multiplyScalar(190), wide = lowPower ? 40 : 56;
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .07;
@@ -139,12 +129,38 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });
   root.add(sun, sun.target, air); scene.add(root);
   scene.userData.ground = { elevation, flights: FLIGHTS, pads: LANDINGS }; // 访客的影子照这个贴地（ground-shadow.js）
+  const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0); let field = null;
+  const follow = (focus) => {
+    eye.copy(focus); uniforms.peek.value.set(focus.x, focus.y, focus.z, 1);
+    want.set(focus.x, elevation(focus.x, focus.z - 14), focus.z - 14);
+    if (want.distanceTo(centre) > 9) {
+      centre.copy(want); sun.target.position.copy(want); sun.position.copy(want).add(offset);
+      field?.shade(want); renderer.shadowMap.needsUpdate = true;
+    }
+  };
+  // 海、沙滩、宝阶、铁围山先出来能走；山、宫殿、城随后淡入
+  first?.({ far: 4200, update(tms, focus) { uniforms.clock.value = (tms * .001) % 4000; if (focus) follow(focus); } });
+  const parts = await wait, { mountain, kit, city } = parts, summit = await loadCity({ renderer, lowPower, small, signal });
+  const stone = rock(uniforms, env.texture);
+  const whole = keep(mountain.get(lowPower ? 'rockFar' : 'rock')); await rest(); whole.computeVertexNormals(); await rest(); for (const g of rockChunks(whole)) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
+
+  field = createField(root); const top = S.summit.y1;
+  await rest(); plant(field, parts, { jewel: lace, lace, lowPower, keep }); centre.set(1e9, 0, 0); // 影子照现在站的地方重排
+
+  // ---------- 山顶宫城：忉利天的城 ----------
+  await rest(); const castle = dressCity(summit, { uniforms, envMap: env.texture, renderer, lowPower });
+  add(castle.city, false, true); add(castle.far); add(castle.gate, true); trash.push(castle);
+  const glow = glowMesh(uniforms, 8.8, 17); glow.position.set(0, top + 8.6, 205 + OFFSET); add(glow).renderOrder = 6;
+  const halo = haloMesh(uniforms, 330); halo.position.set(0, top + 62, -690); add(halo).renderOrder = 4.5;
+
+  await rest(); add(cloudMesh(uniforms, clouds(lowPower)));
+  add(birdMesh(uniforms, lowPower ? 20 : 48)).renderOrder = 2;
+
   const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, onArrive: () => npcs.group.traverse((o) => { o.castShadow = false; }) }); // 「諸天之身有形無影」（起世经卷七）
   root.add(npcs.group);
   const shore = seaGate({ x0: S.shore.half, z: 20, envMap: env.texture, lowPower, sand: (x) => shoreSand(x, 20) }); // 东岸往龙宫的宝路
   shore.traverse((o) => { if (o.isMesh) { keep(o.geometry); keep(o.material); } }); root.add(shore);
 
-  const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0);
   scene.onBeforeRender = (r, s, camera) => {
     field.update(camera, eye); castle.update(camera.position);
   };
@@ -152,12 +168,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
     uniforms.clock.value = (tms * .001) % 4000;
     npcs.update(tms, focus);
     if (!focus) return;
-    eye.copy(focus); uniforms.peek.value.set(focus.x, focus.y, focus.z, 1);
-    want.set(focus.x, elevation(focus.x, focus.z - 14), focus.z - 14);
-    if (want.distanceTo(centre) > 9) {
-      centre.copy(want); sun.target.position.copy(want); sun.position.copy(want).add(offset);
-      field.shade(want); renderer.shadowMap.needsUpdate = true;
-    }
+    follow(focus);
   }
   function dispose() {
     npcs.dispose(); field.dispose(); scene.remove(root); scene.fog = old.fog; scene.onBeforeRender = old.before; delete scene.userData.ground; sun.shadow.dispose();

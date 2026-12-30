@@ -13,15 +13,16 @@ export function createField(root) {
   let shape = '';
   // levels：[[几何, 画到多远], ...] 由近到远，最后一个写 Infinity 就一直画；rows：[x, y, z, 转角, sx, sy, sz]；tint：每一个的颜色
   function add(name, material, levels, rows, tint = null) {
-    const n = rows.length, M = new Float32Array(n * 16), R = new Float32Array(n * 4), K = tint && new Float32Array(n * 3), first = levels[0][0], ball = first.boundingSphere || (first.computeBoundingSphere(), first.boundingSphere);
+    const n = rows.length, M = new Float32Array(n * 16), R = new Float32Array(n * 4), K = new Float32Array(n * 3).fill(1), first = levels[0][0], ball = first.boundingSphere || (first.computeBoundingSphere(), first.boundingSphere);
     rows.forEach(([x, y, z, ry = 0, sx = 1, sy = sx, sz = sx], i) => {
       pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); pose.matrix.toArray(M, i * 16);
       at.copy(ball.center).applyMatrix4(pose.matrix); R.set([at.x, at.y, at.z, ball.radius * Math.max(sx, sy, sz)], i * 4); if (tint) tone.setHex(tint[i]).toArray(K, i * 3);
     });
+    // 没有颜色的也给白的：有没有这一项是两个不同的着色器（#758），乘白等于没乘
     let from = 0; const meshes = levels.map(([shape, to], j) => {
       const geometry = own(shape);
       const mesh = new T.InstancedMesh(geometry, material, n); mesh.name = j ? `${name}-${j === levels.length - 1 ? 'far' : 'mid'}` : name; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.instanceMatrix.array.set(M);
-      if (tint) { mesh.instanceColor = new T.InstancedBufferAttribute(K.slice(), 3); mesh.instanceColor.setUsage(T.DynamicDrawUsage); }
+      { mesh.instanceColor = new T.InstancedBufferAttribute(K.slice(), 3); mesh.instanceColor.setUsage(T.DynamicDrawUsage); }
       const swap = new Float32Array(n * 2); for (let i = 0; i < n; i++) { swap[i * 2] = from; swap[i * 2 + 1] = Math.min(to, 1e6); } geometry.setAttribute('swap', new T.InstancedBufferAttribute(swap, 2));
       mesh.userData = { from, to, all: n }; from = to; if (j) mesh.visible = false; root.add(mesh); return mesh;
     });
