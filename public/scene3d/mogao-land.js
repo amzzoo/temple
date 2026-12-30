@@ -6,7 +6,7 @@ import { steps } from './mogao-cliff.js';
 
 const { abs, min, max, hypot, cos, sin, PI } = Math;
 export const land = (x, z) => ground(x, z) + smooth(62, 150, x) * (1 + 13 * fbm(x * .018 + 4, z * .018) ** 1.6) + smooth(64, 120, abs(z)) * 3.4 * fbm(x * .03, z * .02 + 8);
-const PATHS = [[[60, 31], [36, 31.5], [9, 33.4]], [[-13, 33.4], [-27, 26], [-44, 18]], [[-27, 26], [-40, 13], [-46.5, 10.5]], [[-40, 13], [-43, -4], [-37, -22]]];
+const PATHS = [[[60, 31], [36, 31.5], [9, 33.4]], [[-13, 33.4], [-27, 26], [-44, 18]], [[-27, 26], [-40, 13], [-46.5, 10.5]], [[-40, 13], [-43, -4], [-37, -22], [-29, -29], [-27.6, -44], [-30, -62]]];
 const far = ([ax, az], [cx, cz], x, z) => { const dx = cx - ax, dz = cz - az, t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return hypot(x - ax - dx * t, z - az - dz * t); };
 export const trodden = (x, z) => { let d = 99; for (const p of PATHS) for (let i = 1; i < p.length; i++) d = min(d, far(p[i - 1], p[i], x, z)); return 1 - smooth(.7, 2.3, d + (noise(x * .7, z * .7) - .5) * 1.4); };
 const grow = (from, to, g, k) => { const out = []; for (let v = from + g; v < to; v += g *= k) out.push(v); return [...out, to]; };

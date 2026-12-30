@@ -10,7 +10,7 @@ import { I18N } from '../public/i18n.js';
 const T = await import('../public/vendor/three.module.min.js');
 const { createExitGlow, createNotice, exitDistance, exitsOf, toneOf, NEAR, LEAVE, MOTES, MIST } = await import('../public/scene3d/exit-glow.js');
 const MAPS = ['nalanda', 'mountain', ...Object.keys(I18N.zh).filter((k) => k.startsWith('map_')).map((k) => k.slice(4)).filter((m) => m !== 'nalanda')];
-const HEIGHT = Object.fromEntries(await Promise.all(['sumeru', 'trayastrimsa', 'yama', 'tushita', 'naga', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'nirmanarati', 'paranirmita', 'land'].map(async (m) => [m === 'land' ? 'mountain' : m, (await import(`../shared/${m}.js`)).elevation])));
+const HEIGHT = Object.fromEntries(await Promise.all(['sumeru', 'trayastrimsa', 'yama', 'tushita', 'naga', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'ajanta', 'nirmanarati', 'paranirmita', 'land'].map(async (m) => [m === 'land' ? 'mountain' : m, (await import(`../shared/${m}.js`)).elevation])));
 const world = (map) => setWorld({ map });
 const camera = new T.PerspectiveCamera(55, 1, .1, 300);
 const page = () => { // 只够放一行字的页面
@@ -79,12 +79,12 @@ test('屏幕上的字：只有要去的地名；看不到大家、静坐中、�
 
 test('三种颜色；三处共用的画面都接上了，新地图不用另外写', () => {
   assert.deepEqual(MAPS.map(toneOf).filter((v, i, a) => a.indexOf(v) === i).sort(), ['heaven', 'human', 'water']);
-  assert.deepEqual(['nalanda', 'bamboo', 'mountain', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi'].map(toneOf), Array(11).fill('human')); assert.equal(toneOf('naga'), 'water'); for (const m of ['yama', 'tushita', 'nirmanarati', 'paranirmita']) assert.equal(toneOf(m), 'heaven');
+  assert.deepEqual(['nalanda', 'bamboo', 'mountain', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'ajanta'].map(toneOf), Array(12).fill('human')); assert.equal(toneOf('naga'), 'water'); for (const m of ['yama', 'tushita', 'nirmanarati', 'paranirmita']) assert.equal(toneOf(m), 'heaven');
   for (const f of ['realm', 'mountain', 'index']) assert.match(readFileSync(new URL(`../public/scene3d/${f}.js`, import.meta.url), 'utf8'), /createExitGlow\(scene/);
 });
 
 test('兜率天、灵鹫山两头的出口都有光；每个出口的地名 11 种语言都有', () => {
   const pairs = MAPS.flatMap((map) => exitsOf(world(map)).map((e) => `${map}>${e.to}`));
-  for (const p of ['yama>tushita', 'tushita>yama', 'tushita>nirmanarati', 'nirmanarati>paranirmita', 'paranirmita>nirmanarati', 'bamboo>gijjhakuta', 'gijjhakuta>bamboo', 'mountain>foguang', 'foguang>mountain', 'mountain>samye', 'samye>mountain', 'mountain>jingshansong', 'jingshansong>mountain', 'mountain>mogao', 'mogao>mountain', 'mountain>songyue', 'songyue>mountain', 'jeta>sanchi', 'sanchi>jeta']) assert.ok(pairs.includes(p), p);
+  for (const p of ['yama>tushita', 'tushita>yama', 'tushita>nirmanarati', 'nirmanarati>paranirmita', 'paranirmita>nirmanarati', 'bamboo>gijjhakuta', 'gijjhakuta>bamboo', 'mountain>foguang', 'foguang>mountain', 'mountain>samye', 'samye>mountain', 'mountain>jingshansong', 'jingshansong>mountain', 'mountain>mogao', 'mogao>mountain', 'mountain>songyue', 'songyue>mountain', 'jeta>sanchi', 'sanchi>jeta', 'mogao>ajanta', 'ajanta>mogao']) assert.ok(pairs.includes(p), p);
   for (const [lang, words] of Object.entries(I18N)) for (const to of new Set(pairs.map((p) => p.split('>')[1]))) if (to !== 'mountain') assert.ok(words['map_' + to], `${lang} ${to}`); // 山水寺院的名字在 place-title.js
 });

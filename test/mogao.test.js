@@ -33,3 +33,8 @@ test('栈道一级一级不陡，两头接得上；出口在东岸，刚到时�
   assert.equal(edgeAt({ x: 56.4, z: 40 }, w), 'toMountain'); assert.equal(edgeAt(w.arrive.mountain, w), null); assert.equal(arrivalYaw(w.spawn, w), Math.PI / 2);
   const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]); assert.ok(Math.max(...xs) - Math.min(...xs) <= 130 && Math.max(...zs) - Math.min(...zs) <= 130);
 });
+
+test('去阿旃陀的路（#772）：从东岸、从阿旃陀回来的地方都走得到崖下北边的尽头；踩上去就是出口，刚回来不会又被送走', () => {
+  for (const a of [w.spawn, w.arrive.ajanta]) { let p = a; const path = findPath(a, { x: -27.9, z: -36.8 }, w); assert.ok(path); for (const q of path) { assert.ok(clearPath(p, q, w)); p = q; } assert.equal(edgeAt(p, w), 'toAjanta'); }
+  assert.ok(walkable(w.arrive.ajanta.x, w.arrive.ajanta.z, w)); assert.equal(edgeAt(w.arrive.ajanta, w), null); assert.equal(w.objects.toAjanta.to, 'ajanta'); assert.equal(edgeAt({ x: -34, z: -28 }, w), null);
+});

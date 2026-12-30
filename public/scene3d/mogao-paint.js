@@ -1,6 +1,7 @@
 // 静山寺 · 莫高窟两座窟的壁面：纹样全部在这里用算式画（忍冬、联珠、团花、莲花、套斗、垂幔、云气、山峦、飘带），一张大图，不用、不描任何照片。
 // 佛、菩萨、禅僧、故事、经变的位置只留背光、宝座和素色块，不画脸、不画身；飞天只有远看的飘带剪影。剥落、褪色、烟熏在 mogao-look.js 的着色器里。
 // 哪些有依据、哪些是设计见 docs/sutra/places/mogao.md。
+import { Brush } from './cave-kit.js';
 export const INK = {
   lime: [226, 214, 188], cream: [236, 226, 202], clay: [181, 150, 112], green: [84, 142, 118], pale: [146, 182, 156], deep: [44, 92, 80], blue: [66, 96, 134], lapis: [42, 64, 112], sky: [136, 160, 176],
   red: [152, 66, 44], rust: [116, 48, 36], rose: [198, 128, 98], ochre: [196, 152, 88], brown: [84, 58, 46], dark: [50, 36, 33], white: [242, 236, 218], grey: [150, 140, 124],
@@ -17,32 +18,6 @@ export const SPOTS = {
 };
 export const uvOf = (name, x, y) => { const [a, b, w, h, W, H] = SPOTS[name], p = 1.5; return [(a + p + (w - 2 * p) * x / W) / ATLAS.w, (b + p + (h - 2 * p) * y / H) / ATLAS.h]; };
 
-class Brush { // 一块地方，座标是米，y 朝上；形状都用「离边多远」画，边是柔的。每一笔先排进 q，由 wallPainter 一点一点画
-  constructor(px, W, spot, k, q) { this.q = q; const [a, b, w, h, mw, mh] = spot; Object.assign(this, { px, W, x0: Math.round(a * k), y0: Math.round(b * k), w: Math.round(w * k), h: Math.round(h * k), mw, mh }); this.kx = this.w / mw; this.ky = this.h / mh; }
-  fill(c, y0 = 0, y1 = this.mh) { const { px, W } = this, j0 = max(0, Math.round(y0 * this.ky)), j1 = min(this.h, Math.round(y1 * this.ky)); this.q.push(() => { for (let j = j0; j < j1; j++) for (let i = 0, o = ((this.y0 + j) * W + this.x0) * 4; i < this.w; i++, o += 4) { px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; } }); return this; }
-  draw(...a) { this.q.push(() => this.stroke(...a)); return this; }
-  stroke(x0, y0, x1, y1, far, c, a = 1) { // far(x, y)：里面是负的
-    const { px, W, kx, ky } = this, i0 = max(0, floor(x0 * kx) - 1), i1 = min(this.w - 1, Math.ceil(x1 * kx) + 1), j0 = max(0, floor(y0 * ky) - 1), j1 = min(this.h - 1, Math.ceil(y1 * ky) + 1);
-    for (let j = j0; j <= j1; j++) { const y = (j + .5) / ky; for (let i = i0; i <= i1; i++) { const q = .5 - far((i + .5) / kx, y) * kx; if (q <= 0) continue; const t = (q < 1 ? q : 1) * a, o = ((this.y0 + j) * W + this.x0 + i) * 4; px[o] += (c[0] - px[o]) * t; px[o + 1] += (c[1] - px[o + 1]) * t; px[o + 2] += (c[2] - px[o + 2]) * t; } }
-  }
-  disc(x, y, r, c, a) { return this.draw(x - r, y - r, x + r, y + r, (u, v) => hypot(u - x, v - y) - r, c, a); }
-  oval(x, y, rx, ry, c, a) { const m = min(rx, ry); return this.draw(x - rx, y - ry, x + rx, y + ry, (u, v) => (hypot((u - x) / rx, (v - y) / ry) - 1) * m, c, a); }
-  ring(x, y, r, t, c, a) { const q = r + t; return this.draw(x - q, y - q, x + q, y + q, (u, v) => abs(hypot(u - x, v - y) - r) - t, c, a); }
-  box(x, y, hw, hh, c, a) { return this.draw(x - hw, y - hh, x + hw, y + hh, (u, v) => max(abs(u - x) - hw, abs(v - y) - hh), c, a); }
-  poly(p, c, a) { // 凸多边形
-    let s = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; s += q[0] * r[1] - r[0] * q[1]; }); const e = p.map((q, i) => { const r = p[(i + 1) % p.length], l = hypot(r[0] - q[0], r[1] - q[1]) || 1, g = s < 0 ? -1 : 1; return [(r[1] - q[1]) / l * g, -(r[0] - q[0]) / l * g, q]; }), X = p.map((q) => q[0]), Y = p.map((q) => q[1]);
-    return this.draw(min(...X), min(...Y), max(...X), max(...Y), (u, v) => { let d = -9; for (const [nx, ny, q] of e) d = max(d, (u - q[0]) * nx + (v - q[1]) * ny); return d; }, c, a);
-  }
-  // 一笔：点连成线，w 是半宽（数字或随 t 变）
-  line(p, w, c, a) {
-    const f = typeof w === 'number' ? () => w : w, n = p.length - 1;
-    for (let i = 0; i < n; i++) { const [ax, ay] = p[i], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, l = dx * dx + dy * dy || 1e-9, r0 = f(i / n), r1 = f((i + 1) / n), r = max(r0, r1); this.draw(min(ax, ax + dx) - r, min(ay, ay + dy) - r, max(ax, ax + dx) + r, max(ay, ay + dy) + r, (u, v) => { const t = max(0, min(1, ((u - ax) * dx + (v - ay) * dy) / l)); return hypot(u - ax - dx * t, v - ay - dy * t) - r0 - (r1 - r0) * t; }, c, a); }
-    return this;
-  }
-  curve(f, n, w, c, a) { return this.line(Array.from({ length: n + 1 }, (_, i) => f(i / n)), w, c, a); }
-  // 一瓣：从 (x, y) 朝 ang 长 l、最宽 w
-  petal(x, y, ang, l, w, c, a, tip = .6) { const s = sin(ang), q = cos(ang), ex = x + q * l, ey = y + s * l; return this.draw(min(x, ex) - w, min(y, ey) - w, max(x, ex) + w, max(y, ey) + w, (u, v) => { const t = ((u - x) * q + (v - y) * s) / l, o = abs((v - y) * q - (u - x) * s); return t < 0 || t > 1 ? .02 : o - w * sin(PI * t ** tip) ** .8; }, c, a); }
-}
 let seed = 1; const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; }, span = (a, b) => a + (b - a) * rnd(), pick = (l) => l[floor(rnd() * l.length)];
 
 // ---------- 纹样 ----------

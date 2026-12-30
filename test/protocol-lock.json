@@ -1,8 +1,8 @@
 {
-  "protocol": 67,
-  "why": "桑奇还没发布，同一版里改",
+  "protocol": 68,
+  "why": "阿旃陀（#772）",
   "files": {
-    "shared/rules.js": "c4391706421094458a0542fc5954889a2e80aca66a761f77b97a345ff6ba3056",
+    "shared/rules.js": "0c3a5537a6a718a4cd8c0edfa109de7a561dd499a4423a18889c2a38d2e3f1d9",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -27,8 +27,9 @@
     "shared/jingshansong.js": "f5f18aa5aa81d3406954ac7fabb50032b5ee45c99b9a5498d345937ec9f91a9e",
     "shared/nirmanarati.js": "b8c9a394e5d40bd056df91b785bdd0b48e4368eeed096d58990299e635217869",
     "shared/paranirmita.js": "05d8837bd55e0e368c1ef1140ba08637c3b7521f5be2a269e63fd8e760e594fb",
-    "shared/mogao.js": "f4995fdcd8995618d0f2c346b645cdc8abe2a84eb2d580ad9654fcb0f9ded439",
+    "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
-    "shared/sanchi.js": "824f01d9be86c52770b85a0f255262c71e375c7008f6f90df8590834c9718cb9"
+    "shared/sanchi.js": "824f01d9be86c52770b85a0f255262c71e375c7008f6f90df8590834c9718cb9",
+    "shared/ajanta.js": "86cef2a86a703c9a0b4a688ac6c0bd2744f03c21f6d750d41c60e727bbf42308"
   }
 }

@@ -54,15 +54,16 @@ export function buildMogao() {
     walk: [
       [-14, 48], [-40, 48], [foot, 44], [foot, a.z + 1.3], [ax, a.z + 1.3], [ax, a.z + a.side - .4], [a.porch + .45, a.z + a.side - .4], ...inside(a), [a.porch + .45, a.z - a.side + .4], [ax, a.z - a.side + .4], [ax, a.z - 1.3], [foot, a.z - 1.3], [foot, 13], // 崖下、第 45 窟
       [w, 13], [w, b.z + 3.5], [b.porch + .45, b.z + 3.5], ...inside(b, CELLS), [b.porch + .45, b.z - 3.5], [w, b.z - 3.5], [w, VIEW.z0 + .4], [VIEW.x1 - .4, VIEW.z0 + .4], [VIEW.x1 - .4, VIEW.z1 - .4], [e, VIEW.z1 - .4], [e, b.z - b.side + .4], [bx, b.z - b.side + .4], [bx, b.z + b.side - .4], [e, b.z + b.side - .4], // 栈道、第 285 窟、观景台
-      [e, REST.z0 + .3], [REST.x1 - .4, REST.z0 + .3], [REST.x1 - .4, REST.z1 - .3], [e, REST.z1 - .3], [e, 10.4], [-45.2, 10.4], [-45.2, -16], [-39, -29], [-15, -29], [-13, 29.4], // 下来，崖下的北半边
+      [e, REST.z0 + .3], [REST.x1 - .4, REST.z0 + .3], [REST.x1 - .4, REST.z1 - .3], [e, REST.z1 - .3], [e, 10.4], [-45.2, 10.4], [-45.2, -16], [-39, -29], [-30.6, -29], [-30.2, -38], [-25.6, -38], [-25.4, -29], [-15, -29], [-13, 29.4], // 下来，崖下的北半边
       [streamX(FORD.z) - FORD.reach, FORD.z - FORD.half], [streamX(FORD.z) + FORD.reach, FORD.z - FORD.half], [6, 29.4], [9, 6], [57, 6], [57, 54], [9, 54], [6, 37.4], [streamX(FORD.z) + FORD.reach, FORD.z + FORD.half], [streamX(FORD.z) - FORD.reach, FORD.z + FORD.half], [-13, 37.4], // 踏脚石、东岸
     ].map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]),
     spawn: { x: 49, z: 32, r: 1.4 },
-    objects: { toMountain: { x: 56.2, z: 30, hw: .8, hd: 24, to: 'mountain', edge: true } }, // 东岸沙地的尽头：回山水寺院（设计）
-    arrive: { mountain: { x: 49, z: 32, r: 1.4 } },
+    objects: { toMountain: { x: 56.2, z: 30, hw: .8, hd: 24, to: 'mountain', edge: true }, // 东岸沙地的尽头：回山水寺院（设计）
+      toAjanta: { x: -27.9, z: -37.2, hw: 2.2, hd: .8, to: 'ajanta', edge: true } }, // 崖下往北、顺着河走到尽头：去阿旃陀（设计）
+    arrive: { mountain: { x: 49, z: 32, r: 1.4 }, ajanta: { x: -28, z: -27.5, r: 1.2 } },
     blocks, regions: {}, courts: 0,
     zones: {
-      east: { x0: 9, x1: 57, z0: 6, z1: 54 }, foot: { x0: -45, x1: -14, z0: -29, z1: 48 }, plank: { x0: DECK.x0, x1: DECK.x1, z0: VIEW.z0, z1: 10 },
+      east: { x0: 9, x1: 57, z0: 6, z1: 54 }, foot: { x0: -45, x1: -14, z0: -38, z1: 48 }, plank: { x0: DECK.x0, x1: DECK.x1, z0: VIEW.z0, z1: 10 },
       cave45: { x0: a.back, x1: a.way, z0: a.z - a.half, z1: a.z + a.half }, cave285: { x0: b.back, x1: b.way, z0: b.z - b.half, z1: b.z + b.half },
     },
   };
