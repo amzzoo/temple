@@ -13,7 +13,7 @@ const loaded = new Set();
 globalThis.fetch = async (url) => { const b = readFileSync(new URL('../public' + url, import.meta.url)); loaded.add(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
 const { buildScene } = await import('../public/scene3d/naga-scene.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildNaga();
-const WATER = ['sky', 'sea-surface', 'rays', 'fish', 'petals']; // 水、鱼、落花不是实物
+const WATER = ['sky', 'sea-surface', 'rays', 'fish', 'petals', 'waterline']; // 水、鱼、落花不是实物
 const solid = []; built.root.traverse((o) => { if (o.isMesh && !WATER.includes(o.name)) solid.push(o); });
 
 function triangles(o, each) { // 每个三角形的世界坐标
@@ -56,6 +56,21 @@ test('脚下的地面和 elevation 差不到 12 厘米，没有破洞', () => {
 test('大殿、海城全在海面以下；宝阶从海面上走进水里；海边在海面以上', () => {
   const box = (n) => new T.Box3().setFromObject(solid.find((o) => o.name === n), true);
   assert.ok(box('hall').max.y < SEA - 1); assert.ok(box('tower').max.y < SEA - 5); const s = box('stairs'); assert.ok(s.max.y > SEA && s.min.y < HALL.rise + elevation(0, STAIRS.z1));
+});
+
+test('泡泡从水底冒到水面，不穿过大殿和楼；海草不长在能走的地方', () => {
+  const g = built.root.getObjectByName('bubbles').geometry, p = g.attributes.position, high = g.attributes.high; assert.ok(p.count > 400);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), top = p.getY(i) + high.getX(i); assert.ok(high.getX(i) > 1 && Math.abs(top - (SEA - .12)) < 1e-3, `${x},${z}`); assert.ok(Math.abs(x) > HALL.hw + 2 || Math.abs(z - HALL.z) > HALL.hd, `殿里冒泡 ${x},${z}`); }
+  for (const n of ['fish', 'petals', 'rays']) assert.ok(built.root.getObjectByName(n), n);
+  const lawn = built.root.getObjectByName('sea-grass'), m = new T.Matrix4(); assert.ok(lawn.count > 100);
+  for (let i = 0; i < lawn.count; i++) { lawn.getMatrixAt(i, m); assert.ok(!walkable(m.elements[12], m.elements[14], w)); }
+});
+
+test('减少动态：水、泡泡、草都放慢；过水面没有水花', async () => {
+  const run = async (reduce) => { globalThis.matchMedia = () => ({ matches: reduce }); const b = await buildScene({ scene: new T.Scene(), renderer: null, lowPower: true }), sea = b.root.getObjectByName('sea-surface'), cam = new T.PerspectiveCamera();
+    const at = (y, t) => { b.update(t, new T.Vector3(0, y, 40)); cam.position.y = y; cam.updateMatrixWorld(); sea.onBeforeRender(null, null, cam); }; at(SEA + 2, 0); for (let t = 100; t <= 1000; t += 100) at(SEA + 2, t); const line = b.root.getObjectByName('waterline'), off = line.visible; at(SEA - 1, 1016); const u = sea.material.uniforms, r = { clock: u.clock.value, wash: u.wash.value.x, off, on: line.visible }; b.dispose(); return r; };
+  const usual = await run(false), calm = await run(true); delete globalThis.matchMedia;
+  assert.ok(Math.abs(usual.clock - 1.016) < 1e-6); assert.ok(calm.clock < .2); assert.equal(usual.wash, 1); assert.equal(calm.wash, 0); assert.deepEqual([usual.off, usual.on, calm.on], [false, true, false]);
 });
 
 test('跑得动：全部都算进去（连镜头外的），绘制次数、三角面、下载都在上限以内；离开时放干净', async () => {

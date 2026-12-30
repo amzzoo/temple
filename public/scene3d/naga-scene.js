@@ -6,7 +6,7 @@ import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
 import { SEA, FLOOR, REST, STAIRS, CITY, HALL, PILLARS, THRONE, ROWS, BANNERS, LAMPS, TOWERS, CORAL, PEARLS, SIDES, TREE, elevation } from '../shared/naga.js';
 import { coarse } from './near-far.js';
-import { dome, fish, halos, materials, motes, petals, rays, surface, textures } from './naga-water.js';
+import { bubbles, dome, fish, halos, materials, motes, petals, rays, surface, textures, waterline } from './naga-water.js';
 import * as P from './naga-parts.js';
 import { createFinish } from './finish.js';
 
@@ -36,7 +36,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const amber = [1, .62, .28];
 
   // ---- 地 ----
-  root.add(dome()); add('land', P.terrain(lowPower), mat.ground);
+  root.add(dome(U)); add('land', P.terrain(lowPower), mat.ground);
   const flat = (name, x0, x1, z0, z1, y) => add(name, new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2), mat.ground);
   flat('court', -41, 41, -69, STAIRS.z1 + .02, FLOOR); flat('shore', -13.4, 13.4, STAIRS.z0, 66.2, 0); flat('hall-floor', -HALL.hw - .4, HALL.hw + .4, HALL.z - HALL.hd - .4, FRONT, HY);
 
@@ -98,7 +98,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (let i = 0; i < 900 && rocks.length < 20 + 70 * lots; i++) { const x = span(-70, 70), z = span(-110, 46), s = span(.7, 3.2); if (free(x, z) && Math.abs(x) > 15) rocks.push([x, land(x, z) - s * .15, z, rnd() * 6.3, s * span(.8, 1.5), s * span(.6, 1.5), s]); }
   for (let i = 0; i < 100 + 1500 * lots; i++) {
     const near = i % 2, z = near ? span(-10, 42) : span(-100, 44), x = near ? (rnd() < .5 ? -1 : 1) * span(10.5, 24) : span(-74, 74); if (!free(x, z)) continue;
-    const y = land(x, z); if (fbm(x * .11 + 3, z * .11) < .53) { if (count() < (lowPower ? 80 : 180)) plant(Math.floor(rnd() * 3), x, y - .05, z, span(.8, 2.4)); }
+    const y = land(x, z); if (fbm(x * .11 + 3, z * .11) < .53) { if (count() < (lowPower ? 80 : 180)) { const s = span(.8, 2.4); plant(Math.floor(rnd() * 3), x, y - .05, z, Math.min(s, (SEA - y) / 1.9)); } }
     else if (y < -7) { weeds.push([x, y - .1, z, rnd() * 6.3, span(.7, 1.3), span(.6, 1.5)]); green.push([0x3f8a5a, 0x2f7a6a, 0x6a8a3a, 0x7a5a3a][Math.floor(rnd() * 4)]); }
   }
   for (const s of [-1, 1]) for (let i = 0; i < 22 * lots; i++) { weeds.push([s * span(43, 47), FLOOR - .3, span(-70, -16), rnd() * 6.3, 1, span(.7, 1.6)]); green.push(0x2f7a6a); }
@@ -107,8 +107,11 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     const x = (rnd() < .5 ? -1 : 1) * span(21, 39), z = span(-66, -18), a = Math.abs(x); if (Math.hypot(a - 26, z + 31) < 8.6 || Math.abs(a - 32) < 6.4 && z < -47 && z > -59 || Math.abs(z + 31) < 2.6 || Math.abs(a - 28) < 4.6 && z < -31 && z > -50) continue;
     if (i % 5) plant(i % 3, x, FLOOR - .02, z, .26, HUE[i % HUE.length], i % 3 === 2 ? 1.1 : .65); else shells.push([x, FLOOR - .02, z, rnd() * 6.3, .34]);
   }
-  corals.forEach((g, k) => many(['coral-bush', 'coral-fan', 'coral-tube', 'coral-great'][k], g, mat.solid, ...sets[k])); many('clam', P.clam(), mat.solid, shells); for (const s of shells) shine(s[0], s[1] + .42 * s[4], s[2], 2.6 * s[4], .45, [1, .93, .8]);
+  corals.forEach((g, k) => many(['coral-bush', 'coral-fan', 'coral-tube', 'coral-great'][k], g, k === 1 ? mat.sway : mat.solid, ...sets[k])); many('clam', P.clam(), mat.solid, shells); for (const s of shells) shine(s[0], s[1] + .42 * s[4], s[2], 2.6 * s[4], .45, [1, .93, .8]);
   many('rock', P.rock(), mat.far, rocks, rocks.map((_, i) => [0x2e4048, 0x3c3a44, 0x2a4a48, 0x46383c][i % 4])); many('kelp', P.kelp(), mat.sway, weeds, green);
+  // 沙地上一片片矮海草：阶的两边、平台下面看得最近
+  reseed(47); const lawn = [], hue = []; for (let i = 0; i < 2600 && lawn.length < (lowPower ? 70 : 180); i++) { const x = (i % 2 ? 1 : -1) * span(9.6, 27), z = span(-10, 40); if (!free(x, z) || Math.abs(x) < (z < 23 && z > 11 ? 14 : 10.4) || fbm(x * .22 + 5, z * .22 + 9) < .52) continue; lawn.push([x, land(x, z) - .04, z, rnd() * 6.3, span(.7, 1.25), span(.6, 1.3)]); hue.push([0x6fae6a, 0x4f9a78, 0x8fae58, 0x5aa39a][i % 4]); }
+  many('sea-grass', P.seagrass(), mat.sway, lawn, hue);
 
   // ---- 海边 ----
   reseed(3); const t = P.tree(); add('tree', t.wood, mat.solid, TREE.x, 0, TREE.z); const blooms = t.tips.filter((_, i) => !lowPower || i % 2);
@@ -117,19 +120,29 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   many('shore-rock', P.rock(), mat.far, strand, strand.map((_, i) => [0x6a6258, 0x7a7064, 0x5a5a58][i % 3]));
 
   // ---- 水 ----
-  root.add(surface(tex, U, land)); reseed(71);
+  const sea = surface(U, land, lowPower), line = waterline(U); root.add(sea, line); reseed(71);
+  let now = 0, last = null, side = 0, burst = -1e9; const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  sea.onBeforeRender = (_r, _s, camera) => { // 镜头过了水面：从那一刻起水花散掉；离水面远、水花散完就不画这一片
+    const h = camera.matrixWorld.elements[13] - SEA, to = h > 0 ? 1 : -1; if (side && to !== side) { burst = now; U.wash.value.y = to < 0 ? -1 : 1; } side = to;
+    U.wash.value.x = reduced?.matches ? 0 : Math.max(0, 1 - (now - burst) / 1300); line.visible = Math.abs(h) < .45 || U.wash.value.x > 0;
+  };
   const beams = []; for (let i = 0; i < (lowPower ? 14 : 30); i++) beams.push([(i % 2 ? 1 : -1) * span(1, 34) + 7, span(-52, 40), span(1.6, 4.6), span(16, 27)]); root.add(rays(U, beams));
-  const shoal = []; [[-22, -9, -2, 13, 1], [24, -8, 6, 11, -1], [0, -8.5, -30, 24, 1], [-30, -14, -44, 9, -1], [31, -13, -42, 9, 1], [14, -5.5, 24, 8, 1]].forEach(([x, y, z, r, way], k) => { for (let i = 0; i < (lowPower ? 14 : 30); i++) shoal.push([x, y + span(-1.1, 1.1), z, r + span(-1.6, 1.6), k + rnd() * .9 + rnd() * .5, way * span(.75, .95), span(.55, 1), k % 3 === 2 ? 1 : 0]); }); root.add(fish(U, shoal));
+  const shoal = []; /* 后面三群是远远的小鱼 */ [[-22, -9, -2, 13, 1], [24, -8, 6, 11, -1], [0, -8.5, -30, 24, 1], [-30, -14, -44, 9, -1], [31, -13, -42, 9, 1], [14, -5.5, 24, 8, 1],
+    [-30, -10, 18, 12, 1], [44, -9, -34, 14, -1], [-12, -5, -66, 17, -1]].forEach(([x, y, z, r, way], k) => { const far = k > 5; for (let i = 0; i < (lowPower ? (far ? 12 : 10) : far ? 34 : 26); i++) shoal.push([x, y + span(-1.1, 1.1) * (far ? 1.6 : 1), z, r + span(-1.6, 1.6), k + rnd() * .9 + rnd() * .5, way * span(.75, .95) * (far ? .8 : 1), far ? span(.26, .46) : span(.55, 1), k % 3 === 2 ? 1 : 0]); }); root.add(fish(U, shoal));
   const fall = []; for (let i = 0; i < (lowPower ? 90 : 220); i++) { const inside = i % 3 === 0, x = inside ? span(-13, 13) : span(-15, 15), z = inside ? span(-60, -42) : span(-38, -17), h = inside ? 5.6 : span(8, 11); fall.push([x, (inside ? HY : FLOOR) + h, z, h, rnd(), span(.13, .22), Math.floor(rnd() * 5), span(.012, .022) * 8 / h]); } root.add(petals(U, fall));
-  const lit = halos(U, tex, glow), dust = motes(U, tex, lowPower ? 160 : 380); root.add(lit, dust);
-  const view = new T.Vector2(); lit.onBeforeRender = dust.onBeforeRender = (r, _s, _c, _g, m) => { m.uniforms.tall.value = r.getDrawingBufferSize(view).y; m.uniformsNeedUpdate = true; };
+  const lit = halos(U, tex, glow), dust = motes(U, tex, lowPower ? 180 : 520);
+  const vents = []; for (const c of shells) if (Math.abs(c[0]) < 20 || c[4] > 2) vents.push([c[0], c[1] + .4 * c[4], c[2], c[4] > .5 ? 1.15 : .8]); // 贝
+  for (const x of [-1, 1]) { for (const [z, a] of [[39, 10.6], [31, 11.4], [24, 13.2], [17, 14.6], [10, 12], [2, 10.4], [-7, 11.6]]) vents.push([x * a, land(x * a, z), z + x, 1]); vents.push([x * 15.6, FLOOR, -19.5, 1], [x * 20.4, FLOOR, FRONT + 1.5, 1.1], [x * 20.4, FLOOR, HALL.z - 9, 1], [x * 27, FLOOR, -40, .9]); } // 沙地、楼脚、殿脚
+  for (const p of LAMPS) vents.push([p.x + Math.sign(p.x) * .62, FLOOR, p.z, .8]); vents.push([CORAL.x + 1.5, FLOOR + .7, CORAL.z + 3.6, 1.1], [CORAL.x - 2, FLOOR + .7, CORAL.z + 3, 1]); // 灯柱脚、珊瑚
+  const air = bubbles(U, vents.filter((_, i) => !lowPower || i % 2 === 0), lowPower ? 14 : 26); root.add(lit, dust, air);
+  const view = new T.Vector2(); lit.onBeforeRender = dust.onBeforeRender = air.onBeforeRender = (r, _s, _c, _g, m) => { m.uniforms.tall.value = r.getDrawingBufferSize(view).y; m.uniformsNeedUpdate = true; };
 
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   const pal = Object.fromEntries(Object.entries({ air: 0xf3d9bd, top: 0x3aa3ad, low: 0x0a3c5e, day: 0xfff4e2, wet: 0x9fe0ee, lamp: 0xffd9a0, g0: 0x6f6a62, g1: 0x1f4a5e, g2: 0x7a5230 }).map(([k, v]) => [k, new T.Color(v)]));
   return {
     root,
     update(tms, focus) {
-      U.clock.value = tms * .001 % 3600;
+      const step = last === null ? 0 : Math.min(.25, Math.max(0, tms - last) * .001); now = last = tms; U.clock.value = (U.clock.value + step * (reduced?.matches ? .15 : 1)) % 3600; // 减少动态：放慢到几乎不动
       if (!focus) { U.peek.value.w = 0; return; } U.peek.value.set(focus.x, focus.y, focus.z, 1);
       // 访客身上的光跟着走到哪里变：海面上是早晨的日光，水里越深越蓝，殿里是暖的
       const d = SEA - focus.y, wet = smooth(-.3, 1.2, d), deep = smooth(2, 20, d), home = (1 - smooth(9.5, 13, Math.abs(focus.z - HALL.z))) * (1 - smooth(15, 18, Math.abs(focus.x)));
