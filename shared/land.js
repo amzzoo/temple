@@ -1,0 +1,66 @@
+import { box, ring } from './world.js';
+
+// 同一片山水。坐标以米计，北方为 -z。入口用于快速游览与步行导航。
+export const STOPS = [
+  { key: 'home',   x: 0,   z: 14, yaw: 0 },
+  { key: 'pines',  x: -44, z: 13, yaw: -0.1 },
+  { key: 'summit', x: -80, z: 3,  yaw: 0.58, dist: 20 },
+  { key: 'grove',  x: 44,  z: 12, yaw: -0.12 },
+  { key: 'stupa',  x: 88,  z: -4, yaw: 0.06, dist: 11 },
+  { key: 'shore',  x: 109, z: 16, yaw: -1.49, dist: 8 },
+  { key: 'tibet',  x: 147, z: 11, yaw: 0.32, dist: 12 },
+];
+const ramp = x => Math.max(0, Math.min(1, x));
+const smooth = x => { const v = ramp(x); return v * v * (3 - 2 * v); };
+export function elevation(x, z) {
+  if (x < -14) return 8 * ramp((-x - 14) / 20) + 7 * ramp((-x - 54) / 16);
+  const hill = smooth((x - 60) / 14) * smooth((116 - x) / 14) * smooth((10 - z) / 14);
+  return 4 * hill + 5 * smooth((x - 115) / 14);
+}
+
+export const outline = [
+  [-90,-16],[-70,-16],[-70,-3],[-54,8],[-54,-5],[-34,-5],[-34,11],
+  [-14,11],[-14,-9],[14,-9],[14,10],[30,10],[30,-9],[58,-9],[58,8],
+  [74,8],[74,-29],[102,-29],[102,8],[128,8],[128,-9],[155,-9],[155,16],
+  [128,16],[115,21],[62,21],[58,17],[30,17],[30,15],[14,15],[14,16],
+  [3,16],[3,22],[-3,22],[-3,16],[-14,16],[-14,15],[-34,15],[-34,17],
+  [-54,17],[-54,12],[-70,1],[-70,5],[-90,5],
+];
+
+export const MOUNTAIN_ID = 'mountain';
+export function buildMountain() {
+  return {
+    walk: outline, regions: {}, courts: 0, zones: {}, stops: STOPS,
+    spawn: { x: 0, z: 14, r: 1.5 },   // 入寺的位置：山门内侧
+    // 物件：上香、敲钟、点灯要站在 reach 米以内（从中心算）
+    objects: {
+      toNalanda: {x: 0, z: 14, reach: 2.7, to: 'nalanda'},
+      burner:    { x: 0,  z: 3,  reach: 2.6 },   // 香炉
+      bell:      { x: 9,  z: 7,  reach: 3.6 },   // 钟楼
+      lampstand: { x: -5, z: -5, reach: 2.8 },   // 灯台
+    },
+    // 走不进去的地方（已经含人物半径的余量）
+    blocks: {
+      garden: box(-36, 2, 1.28, 3.27),
+      pineTower: ring(-50, 3, 2, 2, 8),
+      summitTower: ring(-80, -7, 3.4, 3.4, 10),
+      bodhi: ring(41, -2, 2.5, 2.5, 10),
+      hutW: box(34, 3, 2.7, 2.7), hutE: box(54, 0, 2.7, 2.7),
+      stupa: ring(88, -19, 7.4, 7.4, 16),
+      toranaL: box(86.1, -10.7, .64, .64), toranaR: box(89.9, -10.7, .64, .64),
+      chortenW: box(134, 0, 1.9, 1.9), chortenE: box(148, 0, 1.9, 1.9),
+      wheels: box(130, 2, .9, 5.4),
+      burner:    box(0, 3, 0.9, 0.9),
+      bell:      box(9, 7, 2.2, 2.2),
+      lampstand: box(-5, -5, 1.7, 0.7),
+      pagoda:    ring(-9, 3, 1.8, 1.8, 8),       // 石塔
+      pool:      ring(-8, 11, 2.6, 1.8, 10),     // 水池
+      gateL:     box(-2.5, 16.4, 0.4, 0.4),      // 山门柱
+      gateR:     box(2.5, 16.4, 0.4, 0.4),
+      lanternL1: box(-2.4, 12.5, 0.35, 0.35),    // 石板路两旁的石灯笼
+      lanternR1: box(2.4, 12.5, 0.35, 0.35),
+      lanternL2: box(-2.4, 8.5, 0.35, 0.35),
+      lanternR2: box(2.4, 8.5, 0.35, 0.35),
+    },
+  };
+}

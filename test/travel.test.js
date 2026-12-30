@@ -420,13 +420,13 @@ test('服务器：节流窗口里两次方向相反的传送，窗口中间拿�
     await a.next((m) => m.t === 'snapshot' && m.map === 'bamboo');
     c2 = client(port, tokC); // 同一个 token 再开一个分页：人数不变，拿到一份 mc = {3, 1} 的快照
     const s2 = await c2.next((m) => m.t === 'snapshot');
-    assert.deepEqual(s2.mc, { nalanda: 3, bamboo: 1 });
+    assert.deepEqual(s2.mc, { nalanda: 3, bamboo: 1, mountain: 0 });
     await sleep(GO_MS + 150);
     put(app, sa.you, atGate(BAMBOO));
     a.send({ t: 'go', map: 'nalanda' });
     await a.next((m) => m.t === 'snapshot' && m.map === 'nalanda'); // 各图人数又回到广播过的 {4, 0}
     const fix = await c2.next((m) => m.t === 'count' && m.m && m.m.bamboo === 0, 5000);
-    assert.deepEqual(fix.m, { nalanda: 4, bamboo: 0 }, '窗口中间拿到快照的人也收到对的数');
+    assert.deepEqual(fix.m, { nalanda: 4, bamboo: 0, mountain: 0 }, '窗口中间拿到快照的人也收到对的数');
     d.close();
   } finally { await Promise.all([a, b, c, c2].filter(Boolean).map((x) => x.close())); await app.stop(); }
 });
@@ -533,8 +533,31 @@ test('性质测试：两张图、随机走动和传送十几轮（名单在 work
   } finally { await Promise.all(cs.map((x) => x.close())); await app.stop(); }
 });
 
+test('山水寺院的直达事件保留站名，同图双方都按服务器坐标落脚', async () => {
+  const app = await boot({ INTEREST_MS: '100', AOI_WORKER: 'off' });
+  const port = app.server.address().port;
+  const a = client(port), b = client(port);
+  try {
+    const gate = approachPoint('toMountain', WORLD.spawn, WORLD);
+    for (const visitor of [a, b]) {
+      const initial = await visitor.next(m => m.t === 'snapshot');
+      put(app, initial.you, gate);
+      visitor.send({ t: 'go', map: 'mountain' });
+      await visitor.next(m => m.t === 'snapshot' && m.map === 'mountain');
+    }
+    const id = a.msgs.find(m => m.t === 'snapshot').you;
+    a.send({ t: 'move', visit: 'grove', x: 999, z: 999 });
+    const moves = await Promise.all([a, b].map(visitor =>
+      visitor.next(m => m.t === 'ev' && m.a === 'move' && m.id === id)));
+    for (const m of moves) assert.deepEqual([m.visit, m.x, m.z], ['grove', 44, 12]);
+    assert.deepEqual(app.room.where(id), { x: 44, z: 12 });
+    isolated(app);
+  } finally { await Promise.all([a.close(), b.close()]); await app.stop(); }
+});
+
 test('一张图只有 3 个人、另一张图 30 个人：那 3 个人的名单只有彼此，重算几次只算几十次距离（不会扫到另一张图去）', async () => {
-  const app = await boot({ INTEREST_MS: '100', CROWD_MS: '0', AOI_WORKER: 'off' });
+  // 33 次入寺和随后的 3 次换图共享山门额度。给这项名单测试留足 40 次，限流另有测试。
+  const app = await boot({ INTEREST_MS: '100', CROWD_MS: '0', AOI_WORKER: 'off', JOIN_RATE: '400', JOIN_BURST_MS: '100' });
   const port = app.server.address().port;
   const cs = Array.from({ length: 33 }, () => client(port));
   try {
