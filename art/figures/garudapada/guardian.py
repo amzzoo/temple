@@ -8,6 +8,7 @@ How a figure is made, all by script, no generative tools:
 Working units: the figure is about 1 high, Z up, facing -Y, his left hand at +X. build() scales the head-dress top to exactly 1.
 """
 import bpy, sys, os, math, time
+sys.dont_write_bytecode = True
 import numpy as np
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -107,7 +108,7 @@ def hand(W, f, n, pose, side, shaft=.013, size=1.0, spread=1.0):
 def body(J, bulk=1.0, belly=0.0, feet=True):
     b = bulk; hip, chest, neck = V(*J['hip']), V(*J['chest']), V(*J['neck']); o = []
     waist = (hip + chest) / 2 + V(0, .004, -.012); up = unit(chest - hip); right = unit(V(*J['shL']) - V(*J['shR'])); back = np.cross(up, right); back = unit(back); R = np.stack([right, back, up]); f = -back
-    o += [Ell(hip, (.098 * b, .074 * b, .064), .03), Ell(waist, (.086 * b, .066 * b, .080), .04), Ell(chest, (.112 * b, .078 * b, .092), .045, R)]
+    o += [Ell(hip, (.098 * b, .074 * b, .064), .03), Ell(waist, (.080 * b, .064 * b, .080), .04), Ell(chest + up * .006, (.116 * b, .080 * b, .092), .045, R)]
     if belly: o.append(Ell(waist + f * (.022 + .02 * belly) - V(0, 0, .010), (.074 * b, .056 + .02 * belly, .070), .04))
     for s in (-1, 1):
         o.append(Ell(chest + right * s * .050 * b + f * .056 * b + up * .024, (.056 * b, .027, .040), .022, R))                 # chest muscle
@@ -167,7 +168,6 @@ def face(Q, E):
          Cap([(1.75, -7.75, 12.35), (2.7, -8.3, 13.25), (3.9, -8.35, 13.4), (5.5, -6.8, 12.6)], [.32, .42, .45, .32], .5),                              # upper lid
          Cap([(1.9, -7.7, 11.9), (3.6, -8.15, 11.15), (5.3, -6.8, 12.0)], [.25, .34, .25], .6),
          Cap([(0, -8.7, 14.0), (0, -10.4 - hook, 11.3), (0, -11.3 - hook * .5, 9.0)], [.95, 1.0, 1.25], 1.0), Ell((1.45, -9.3, 8.5), (1.0, 1.35, .95), .7),
-         Cut(Ell((.75, -10.3, 7.35), (.45, .7, .5)), .3),
          Cap([(0, -9.95, 5.55), (.9, -9.95, 5.75), (2.75 + sm * .5, -8.3, 5.0 + sm * .75)], [.55, .6, .3], .5), Cap([(0, -9.7, 4.05), (1.0, -9.6, 4.1), (2.6 + sm * .4, -8.2, 4.7 + sm * .7)], [.75, .7, .3], .5),
          Cut(Cap([(0, -10.6, 4.9), (1.2, -10.3, 4.9), (2.9 + sm * .5, -8.6, 4.85 + sm * .75)], [.24, .24, .18]), .25),
          Ell((7.7, .9, 10.6), (.85, 2.0, 2.9), .6), Cap([(7.7, .5, 8.6), (7.9, .3, 5.2)], [.8, .75], .6)]                                             # ear, long lobe
@@ -208,12 +208,13 @@ def paint_face(Q, E, skin, hair):
     col = mix(col, warm, .45 * G(4.9, 8.8 + sm * .5, 2.0, 1.9)); col = mix(col, hi, .5 * G(0, 9.8, .6, 2.6) + .35 * G(0, 16.6, 3, 1.5) + .4 * G(4.4, 10.5, 1.5, .7))
     col = mix(col, dark, .42 * G(3.4, 13.9, 2.3, .55) + .45 * G(1.7, 12.9, .7, 1.0) + .3 * G(1.9, 9.6, .5, 1.5) + .3 * G(0, 3.0, 1.7, .45))
     col = mix(col, dark, .40 * line(a - (2.6 + (8.0 - z) * (.42 + sm * .1)), .05, .5) * ss(4.6, 5.8, z) * ss(8.8, 7.4, z) * front)
+    col = mix(col, dark * .6, .85 * np.exp(-((a - .85) / .5) ** 2 - ((z - 7.55) / .28) ** 2) * (y < -8))
     t = np.clip((a - 1.9) / 3.5, 0, 1); inn = (a > 1.9) & (a < 5.4) & (y < 0); mid = 12.05 + .55 * t; sq = 1 - .28 * sm
     up = mid + 1.10 * sq * np.sin(np.pi * t ** .9).clip(0) ** .7; lo = mid - .72 * np.sin(np.pi * t).clip(0) ** .9 * (1 - .5 * sm)
     W = mix(flat(rgb(246, 240, 228), n), rgb(150, 116, 104), .7 * ss(.55, 0, up - z)); ir = np.hypot(a - 3.6, z - 12.4); I = mix(flat(rgb(40, 22, 14), n), rgb(122, 72, 34), ss(.35, .75, ir)); I = mix(I, rgb(18, 10, 8), ss(.80, .98, ir))
     I = mix(I, rgb(8, 5, 5), 1 - ss(.32, .42, ir)); W = mix(W, I, 1 - ss(.96, 1.06, ir)); W = mix(W, V(1, 1, 1), 1 - ss(.15, .26, np.hypot(a - 3.6 + .32 * np.sign(x), z - 12.85))); m = inn & (z < up) & (z > lo); col[m] = W[m]
     lid = np.where(a > 5.4, 12.6 + (a - 5.4) * .4, up); col = mix(col, rgb(24, 14, 12), line(z - lid, .17 + .16 * t, .11) * (a > 1.8) * ss(6.2, 5.6, a) * (y < 0)); col = mix(col, dark, .8 * line(z - lo, .06, .12) * inn)
-    q = np.clip((a - 1.1) / 5.4, 0, 1); bz = 14.35 - b * (1 - q) * .9 + 1.75 * np.sin(q * 1.9) - .2 * q; bw = E.get('browW', .75) * (1 - q) ** .45 * ss(-.03, .15, q) + .03
+    q = np.clip((a - 1.1) / 5.4, 0, 1); bz = 14.35 - b * (1 - q) * .9 + (1.75 + .9 * min(b, 0)) * np.sin(q * (1.9 - .5 * min(b, 0))) - .2 * q; bw = E.get('browW', .75) * (1 - q) ** .45 * ss(-.03, .15, q) + .03
     col = mix(col, hair, line(z - bz, bw, .18) * (a > 1.05) * (a < 6.5) * (y < 0) * (.86 + .14 * np.sin((a * 2.2 - z * 2.4) * 4)))
     q = np.clip(a / (2.7 + sm * .5), 0, 1); ml = 4.9 + sm * .8 * q ** 2 - .15 * q ** 2; ut = ml + .85 * (1 - q ** 2.2) - .2 * np.exp(-(a / .42) ** 2); lb = ml - 1.15 * (1 - q ** 2.3)
     lip = (a < 2.7 + sm * .5) & (z < ut) & (z > lb) & (y < 0); L = shade(flat(skin * V(.80, .50, .46), n), np.where(z > ml, .86, 1.08)); col[lip] = L[lip]; col = mix(col, rgb(70, 24, 22), line(z - ml, .10, .14) * (a < 2.95 + sm * .5) * front)
@@ -221,7 +222,7 @@ def paint_face(Q, E, skin, hair):
         s = E['tache']; c = E.get('curl', 0); R = 2.6 + s * 1.6; q = np.clip((a - .15) / R, 0, 1); mz = 6.65 - .3 * q - 1.2 * q ** 1.6 * (1 - .4 * c) + c * 3.9 * np.clip(q - .5, 0, 1) ** 1.3
         mw = (.42 + .22 * s) * (1 - q) ** .55 * ss(0, .1, q) + .04; col = mix(col, hair, line(z - mz, mw, .17) * (a > .12) * (a < R + .15) * (y < -3) * (.88 + .12 * np.sin(a * 9 + z * 6)))
     if E.get('beard'):                     # short beard along the jaw
-        k = ss(3.9, 2.9, z - .55 * np.clip(a - 2.4, 0, 9) ** 1.05) * ss(7, 4.5, y); col = mix(col, hair, np.clip(k * E['beard'] * (.88 + .12 * np.sin(x * 7 + z * 2)), 0, 1))
+        k = ss(3.9, 2.9, z - .55 * np.clip(a - 2.4, 0, 9) ** 1.05) * ss(3.5, 1.0, y) * ss(-1.6, -.3, z + y * .22 + 1.4); col = mix(col, hair, np.clip(k * E['beard'] * (.88 + .12 * np.sin(x * 7 + z * 2)), 0, 1))
     col = mix(col, hair, np.maximum(ss(17.3, 18.1, z), ss(6.3, 6.9, a) * ss(9.0, 10.2, z) * (y < 1.0) * (y > -6)) * (a < 7.6)); return mix(col, hair, ss(1.6, 2.6, y) * ss(3, 5, z) * (a < 7.8))
 
 
@@ -274,7 +275,15 @@ def build(name, here, fields, paint, sheets, keep, dens, top, box=((-.40, -.30, 
     print('MESH', n0, '->', len(ob.data.polygons), '+ sheets', extra, round(time.time() - t0), 's'); co = coords(ob).copy()
     for _ in range(2):                     # pull the corners back on to the fine shape
         g = gradient(solidf, co, .002); g /= norm(g)[:, None] + 1e-9; co -= g * np.clip(solidf(co), -.004, .004)[:, None]
-    co[:, 2] = np.maximum(co[:, 2], 0); ob.data.vertices.foreach_set('co', co.ravel()); only(ob)
+    T = np.array([tuple(p.vertices) for p in ob.data.polygons]); ed = np.array([tuple(e.vertices) for e in ob.data.edges])
+    for turn in range(40):                 # small folds left in the face by the reduction: relax the corners until every triangle looks outwards
+        q = co[T]; m = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); g = gradient(solidf, q.mean(1), .003); bad = ((m * g).sum(1) < .12 * norm(m) * norm(g)) & (dens(q.mean(1)) > 2)
+        if turn == 0: first = int(bad.sum())
+        if not bad.any(): break
+        i = np.unique(T[bad]); s = np.zeros_like(co); c = np.zeros(len(co), F)
+        for a, b in ((0, 1), (1, 0)): np.add.at(s, ed[:, a], co[ed[:, b]]); np.add.at(c, ed[:, a], 1)
+        co[i] = co[i] * .5 + s[i] / np.maximum(c[i], 1)[:, None] * .5
+    print('FOLDS', first, '->', int(bad.sum())); co[:, 2] = np.maximum(co[:, 2], 0); ob.data.vertices.foreach_set('co', co.ravel()); only(ob)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=rad(72), island_margin=.002, area_weight=.4); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
     me = ob.data; verts = [tuple(q) for q in co]; tri = [tuple(p.vertices) for p in me.polygons]; uv = np.empty(len(me.loops) * 2, F); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2).copy()
     one = {}; [one.setdefault(tuple(sorted(t)), i) for i, t in enumerate(tri)]; one = sorted(one.values()); tri = [tri[i] for i in one]; uv = uv[one]          # reducing can leave two faces on the same corners
@@ -412,24 +421,26 @@ def rope(path, sides=5, n=20, bump=0.0):   # path rows: x, y, z, radius
 
 
 # ---------------------------------------------------------------- dress shared by the three (each gives its own sizes and colours)
-def dhoti(P, J, b, hem, grow=.012, fold=.0022, pitch=.021, low=1.0):
-    """Cloth round both legs, folds hanging in arcs from the hips. hem: height, or a function of P."""
+def dhoti(P, J, b, hem, grow=.012, fold=.0022, rays=20, low=1.0, fill=.045):
+    """Cloth round both legs, folds sweeping down from the knot in front (and behind). hem: height, or a function of P. Returns distance and fold wave."""
     hip = V(*J['hip']); o = [Ell(hip, (.100 * b + grow, .076 * b + grow, .074), .05)]
     for s in 'LR':
         H, K, A = (V(*J[k + s]) for k in ('hp', 'kn', 'an')); M = K + (A - K) * .75
         o.append(Cap([H, (H + K) / 2, K, M], [.068 * b + grow, .066 * b + grow, .055 * b + grow, (.054 * b + grow) * low], .05))
-    d = solid(P, o); q = P - hip; side = np.where(q[:, 0] > 0, 1, -1); hx = np.where(side > 0, J['hpL'][0], J['hpR'][0]) - hip[0]; u = q[:, 0] - hx * 1.5
-    w = np.sin(2 * np.pi * (q[:, 2] - 5.5 * u * u * np.sign(-q[:, 1]) + .45 * np.abs(u)) / pitch); d = d - fold * (w * .6 + .4 * np.abs(w)) * ss(.0, -.05, q[:, 2])
-    return np.maximum(d, (hem(P) if callable(hem) else hem) - P[:, 2]), w
+    K = (V(*J['knL']) + V(*J['knR'])) / 2
+    if fill: o.append(Cap([hip - V(0, 0, .03), K, K - V(0, 0, .12)], [fill, fill, fill * 1.1], .05))
+    d = solid(P, o); q = P - hip - V(0, 0, .035); u = np.abs(q[:, 0]); r = np.hypot(u, q[:, 2]); a = np.arctan2(u, -q[:, 2] + .012)
+    w = np.sin(a * rays + r * 16 + 1.1 * np.sin(a * 7 + r * 9 + np.where(q[:, 0] > 0, 1.7, 0))); d = d - fold * w * ss(.02, .09, r)
+    return np.maximum(d, (hem(P) if callable(hem) else hem) - P[:, 2]), w * ss(.02, .09, r)
 
 
-def fan(P, pts, radii, n=7, thin=.30, amp=.0030):
-    """Pleated cloth hanging in front: pts from the belt down, radii half widths. Returns distance and pleat wave."""
-    d = Cap(pts, radii, flat=((0, 1, 0), thin)); lo, hi = d.lo - .05, d.hi + .05; D = np.full(len(P), .25, F); W = np.zeros(len(P), F); m = ((P > lo) & (P < hi)).all(1)
-    if m.any():
-        q = P[m]; z = [p[2] for p in pts][::-1]; cx = np.interp(q[:, 2], z, [p[0] for p in pts][::-1]); r = np.interp(q[:, 2], z, list(radii)[::-1]); W[m] = np.cos((q[:, 0] - cx) / r * np.pi * n / 2)
-        D[m] = np.maximum(d.f(q) - amp * W[m], pts[-1][2] - q[:, 2] - .006 * W[m])
-    return D, W
+def panel(x, pts, cols=5):                 # pleated cloth hanging in front of the belt. pts: x offset, y, z, width
+    G = band([(x + a, b, c, w) for a, b, c, w in pts], [(1, 0, 0)], cols, 0, len(pts)); G[:, 1::2, 1] += .006; G[-1, 1::2, 2] += .010; G[:, [0, -1], 1] += .004; return G
+
+
+def pleats(base, dark, high, trim, gold, n=7, hem=.12):            # colour of such a panel
+    def col(s, t, P): w = np.cos((s - .5) * np.pi * 2 * n / 2 * 1.0); c = cloth(w, base, dark, high); c = mix(c, trim, (t > 1 - hem) * .95); return mix(c, gold(.6 + .3 * w), np.maximum(line(t - 1 + hem, .010, .004), line(t - .975, .012, .004)))
+    return col
 
 
 def slab(base, t, *lim): return np.max([base - t, *lim], 0)      # a layer of thickness t on another shape, within the limits (inside is negative)

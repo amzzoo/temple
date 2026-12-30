@@ -7,13 +7,13 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from guardian import *
 
 B = 1.10
-J = dict(hip=(-.020, .004, .505), chest=(-.004, -.008, .690), neck=(.002, .008, .782), head0=(.004, .000, .842), chin=(.006, -.010, .812), R=frame(10, 9, -4),
-         shR=(-.150, .006, .738), elR=(-.236, .020, .612), wrR=(-.216, -.092, .655), shL=(.152, .008, .757), elL=(.268, .040, .628), wrL=(.158, -.040, .560),
-         hpR=(-.074, .004, .505), knR=(-.106, -.016, .278), anR=(-.112, .014, .062), toeR=(-.38, -1, 0), hpL=(.050, .004, .492), knL=(.138, -.050, .282), anL=(.178, .004, .062), toeL=(.72, -1, 0))
+J = dict(hip=(-.028, .004, .508), chest=(-.004, -.008, .690), neck=(.002, .008, .782), head0=(.004, .000, .842), chin=(.006, -.010, .812), R=frame(10, 9, -4),
+         shR=(-.150, .006, .738), elR=(-.236, .020, .612), wrR=(-.216, -.092, .655), shL=(.152, .008, .757), elL=(.276, .046, .628), wrL=(.176, -.022, .556),
+         hpR=(-.082, .004, .509), knR=(-.106, -.016, .278), anR=(-.112, .014, .062), toeR=(-.38, -1, 0), hpL=(.042, .004, .490), knL=(.138, -.050, .282), anL=(.178, .004, .062), toeL=(.72, -1, 0))
 E = dict(brow=1.5, hook=.9, browW=1.0, tache=1.0, curl=.25, beard=1, jaw=1, cheek=.3)
 BODY = body(J, B, feet=False)
 hR, GR = hand(J['wrR'], (-.05, -1, .12), (1, -.05, 0), 'grip', 1, .0135, 1.12)
-hL, _ = hand(J['wrL'], (-.42, -.80, -.38), (-.78, .40, .1), 'rest', -1, size=1.12)
+hL, _ = hand(J['wrL'], (-.52, -.66, -.54), (-.74, .48, .1), 'rest', -1, size=1.12)
 LEGS = legs(J, B, feet=False)
 UP = unit((-.10, -.02, 1)); mace = lambda h: GR + UP * h
 SHAFT = [Cap([mace(-.30), mace(.20)], .0135)]
@@ -38,12 +38,12 @@ BALL = lambda x, y, z: head_point(J, x, y, z)
 def fields(P):
     x, y, z = P.T; D = {}; raw = solid(P, BODY); H, Q = head(P, J, E); D['skin'] = np.min([raw, H, solid(P, hR), solid(P, hL)], 0); lg = solid(P, LEGS); D['_h'] = None; del D['_h']
     c = V(*J['chest']); neck = norm((P - V(*J['neck'])) * V(1, 1, 1.15))
-    arm = np.abs(x - c[0]) - .118 - .35 * np.clip(.70 - z, 0, .1) - .02 * ss(.72, .78, z); D['cuirass'] = slab(raw, .008, .560 - z, z - .80, .066 - neck, arm)
-    D['collar'] = slab(raw, .015, .058 - neck, neck - .098, .70 - z)
-    hem = lambda p: .318 + .030 * np.cos((p[:, 0] - J['hip'][0]) * 22) * (p[:, 1] < 0) + .010 * np.abs(np.sin(np.arctan2(p[:, 1], p[:, 0]) * 9)); D['kilt'], fields.w = dhoti(P, J, B, hem, .017, .0024, .024, 1.2)
-    hip = V(*J['hip']); wa = Ell(hip + V(0, 0, .030), (.121, .098, .10)).f(P); tilt = z - .546 - .05 * (x - hip[0]); D['belt'] = smax(wa - .006, np.abs(tilt) - .0225, .005)
-    f = hip[0] + .004; D['sash'], fields.s = fan(P, [(f, -.106, .535), (f - .002, -.124, .44), (f + .004, -.126, .34), (f + .010, -.118, .235)], [.024, .031, .038, .044], 7, .30)
-    D['boss'] = solid(P, [Ell((f, -.112, .546), (.032, .016, .032), .005), Cap([(f, -.124, .552), (f, -.136, .546), (f, -.132, .528)], [.010, .009, .003], .004)])
+    arm = np.abs(x - c[0]) - .122 - .5 * np.clip(.72 - z, 0, .1) - .02 * ss(.72, .78, z); D['cuirass'] = slab(raw, .008, .560 - z, z - .80, .066 - neck, arm)
+    D['collar'] = slab(raw, .015, z - .800 - .30 * (y - .01), neck - .128, .68 - z)
+    hem = lambda p: .318 + .030 * np.cos((p[:, 0] - J['hip'][0]) * 22) * (p[:, 1] < 0) + .010 * np.abs(np.sin(np.arctan2(p[:, 1], p[:, 0]) * 9)); D['kilt'], fields.w = dhoti(P, J, B, hem, .016, .0030, 18, 1.0)
+    hip = V(*J['hip']); tilt = z - .546 - .05 * (x - hip[0]); D['belt'] = smax(np.minimum(D['cuirass'], D['kilt']) - .009, np.abs(tilt) - .024, .005)
+    f = hip[0] + .004
+    D['boss'] = solid(P, [Ell((f, -.118, .546), (.034, .016, .034), .005), Cap([(f, -.130, .554), (f, -.143, .547), (f, -.139, .526)], [.011, .010, .003], .004)])
     g = [ring(P, J['sh' + s], J['el' + s], .50, .0445, .015, .0055) for s in 'LR'] + [ring(P, J['el' + s], J['wr' + s], .74, .034, .026, .0045) for s in 'LR']; D['bands'] = np.min(g, 0)
     kn = np.min([norm(P - (V(*J['kn' + s]) + V(0, -.012, .012))) for s in 'LR'], 0); D['greave'] = np.minimum(slab(lg, .0095, .075 - z, z - .262), smax(kn - .056, .055 - np.abs(z - .29) - .02, .01)); D['foot'] = solid(P, FOOT); D['horn'] = solid(P, HORN)
     t = solid(Q, [Ell((0, 1.4, 17.6), (8.7, 10.1, 7.2), 1), Ell((0, 1.8, 15.9), (9.0, 10.3, 2.6), 1.2)], 30, 8); s = np.sin(Q[:, 2] * 2.3 + np.abs(Q[:, 0]) * .9 - Q[:, 1] * .35); t = t - .18 * s; fields.t = s
@@ -70,10 +70,9 @@ def paint(n, P, N, D):
     if n == 'skin':
         Q = head_units(P, J); c = flat(SKIN, len(P)); m = (D['skin'] > -1) & (Q[:, 2] > -1.2) & (np.abs(Q[:, 0]) < 9.5) & (np.abs(Q[:, 1]) < 14); c[m] = paint_face(Q[m], E, SKIN, HAIR)[:, :]; return c
     if n == 'cuirass': u = np.arctan2(x - J['chest'][0], -(y - .01)) * .115; return plume(u, .80 - z + .06 * np.abs(x), .026, .021)
-    if n == 'collar': q = norm((P - V(*J['neck'])) * V(1, 1, 1.15)); a = np.arctan2(x, -y + .008); h = .55 + .4 * np.cos(a * 26) * (q > .074) * (q < .092) - .5 * line(q - .073, .001, .001); c = met(h); j = np.hypot(((a * 8 / np.pi) % 1 - .5) * .030, q - .066); return mix(c, RED, 1 - ss(.0035, .0045, j))
-    if n == 'kilt': d, w = dhoti(P, J, B, .3, .017, .0024, .024, 1.2); c = mix(mix(flat(RED_D, len(P)), RED, ss(-.9, .2, w)), RED_H, ss(.5, 1, w) * .45); e = z - (.318 + .030 * np.cos((x - J['hip'][0]) * 22) * (y < 0)); return mix(mix(c, TEAL_D, (e < .030) * .9), BRZ_H, np.maximum(line(e - .030, .0022, .001), line(e - .012, .003, .001)))
+    if n == 'collar': q = norm((P - V(*J['neck'])) * V(1, 1, 1.15)); a = np.arctan2(x, -y + .008); h = .55 + .4 * np.cos(a * 40) * (q > .100) * (q < .124) - .5 * line(q - .098, .001, .001) - .5 * line(q - .072, .001, .001); c = met(h); j = np.hypot(((a * 7 / np.pi) % 1 - .5) * .040, q - .085); return mix(c, RED, 1 - ss(.0065, .0080, j))
+    if n == 'kilt': d, w = dhoti(P, J, B, .3, .016, .0030, 18, 1.0); c = mix(mix(flat(RED_D, len(P)), RED, ss(-.9, .2, w)), RED_H, ss(.5, 1, w) * .45); e = z - (.318 + .030 * np.cos((x - J['hip'][0]) * 22) * (y < 0)); return mix(mix(c, TEAL_D, (e < .030) * .9), BRZ_H, np.maximum(line(e - .030, .0022, .001), line(e - .012, .003, .001)))
     if n == 'belt': a = np.arctan2(x - J['hip'][0], -y); v = z - .546 - .05 * (x - J['hip'][0]); q, h = flower(((a * 9 / np.pi) % 1 - .5) * .040, v, .015); c = met(np.maximum(.42 + .5 * h, .95 * line(np.abs(v) - .018, .003, .001))); return mix(c, TEAL, 1 - ss(.22, .3, q))
-    if n == 'sash': _, w = fan(P, [(J['hip'][0] + .004, -.106, .535), (J['hip'][0] + .002, -.124, .44), (J['hip'][0] + .008, -.126, .34), (J['hip'][0] + .014, -.118, .235)], [.024, .031, .038, .044], 7); c = mix(flat(CREAM * .62, len(P)), CREAM, ss(-.8, .5, w)); return mix(mix(c, RED, line(z - .272, .010, .001) + line(z - .30, .003, .001)), TEAL, (z < .254) * 1.0)
     if n in ('bands', 'boss', 'mace'):
         if n == 'mace': k = angle(P, mace(0), mace(1)); return met(.35 + .6 * np.abs(np.cos(k * 4)))
         return met(.55 + .4 * np.sin(z * 900) * (n == 'bands') + .3 * N[:, 2])
@@ -88,11 +87,11 @@ def paint(n, P, N, D):
 
 
 def wing(m):                               # feather mantle hanging from the shoulders like folded wings
-    rows = [[(.012, .092, .800), (.075, .098, .822), (.140, .090, .842), (.196, .070, .830), (.226, .040, .782)],
-            [(.010, .112, .720), (.080, .128, .728), (.160, .124, .735), (.226, .100, .715), (.262, .062, .672)],
-            [(.008, .122, .600), (.080, .148, .590), (.166, .150, .585), (.240, .128, .560), (.284, .088, .530)],
-            [(.006, .124, .460), (.076, .160, .440), (.160, .168, .425), (.236, .148, .410), (.286, .108, .400)],
-            [(.006, .128, .330), (.070, .172, .290), (.146, .184, .262), (.222, .166, .262), (.278, .126, .285)]]
+    top = [(-.012, .100, .800), (.050, .104, .812), (.105, .102, .838), (.155, .090, .856), (.200, .072, .846), (.234, .046, .806), (.248, .020, .744)]
+    mid = [(-.012, .128, .660), (.045, .146, .662), (.100, .154, .664), (.160, .148, .656), (.215, .126, .640), (.256, .092, .612), (.276, .054, .570)]
+    low = [(-.014, .132, .450), (.045, .160, .440), (.100, .172, .430), (.160, .170, .425), (.218, .152, .425), (.266, .120, .430), (.292, .078, .440)]
+    tip = [(-.014, .134, .335), (.045, .166, .262), (.098, .184, .268), (.155, .186, .232), (.216, .172, .262), (.262, .138, .262), (.300, .096, .335)]
+    rows = [top, mid, low, tip]
     return np.array(rows) * [m, 1, 1]
 
 
@@ -100,10 +99,10 @@ def wing_paint(s, t, P):
     v = t * .56; big = ss(.42, .50, t); a = plume(s * .30, v, .034, .034); b = plume(s * .30, np.maximum(v - .235, 0) * .5, .043, .075, rgb(30, 74, 110), rgb(10, 26, 52), rgb(120, 180, 190), RED_H); c = mix(a, b, big); return mix(c, met(np.full(len(s), .8)), ss(.035, .025, t))
 
 
-SHEETS = [(wing(1), wing_paint, .8), (wing(-1), wing_paint, .8)]
+SHEETS = [(panel(J['hip'][0] + .004, [(0, -.112, .530, .048), (0, -.127, .44, .060), (.004, -.126, .34, .074), (.010, -.112, .225, .086)]), pleats(CREAM, CREAM * .58, rgb(255, 244, 214), RED, met, 9, .16), 1), (wing(1), wing_paint, .8), (wing(-1), wing_paint, .8)]
 
 
-def keep(P): Q = head_units(P, J); h = (np.abs(Q - V(0, -5, 9)) < V(8.5, 9, 10)).all(1); a = np.minimum(norm(P - GR), norm(P - V(*J['wrL']) - V(-.02, -.04, -.02))) < .062; return .15 + .85 * h * (Q[:, 1] < 0) + .45 * a
+def keep(P): Q = head_units(P, J); h = (np.abs(Q - V(0, -2, 14)) < V(11, 13, 16)).all(1); a = np.minimum(norm(P - GR), norm(P - V(*J['wrL']) - V(-.02, -.04, -.02))) < .062; return .12 + .30 * h + .60 * h * (Q[:, 1] < 0) + .45 * a + .2 * ((P - GR) @ UP > .17) * (norm(P[:, :2] - mace(.27)[:2]) < .07)
 def dens(P): Q = head_units(P, J); return 1 + 1.5 * ((np.abs(Q - V(0, -6, 9)) < V(8.5, 7.5, 11)).all(1)) + .2 * (norm(P - GR) < .06)
 
 
