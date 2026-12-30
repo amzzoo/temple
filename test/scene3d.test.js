@@ -12,7 +12,7 @@ const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 
 test('3D 取代 2D：没有人再用 2D 的 scene.js；3D 只依赖 shared/ 和 vendor/；共用的规则和走路不依赖画面', () => {
   assert.ok(!fs.existsSync(new URL('../public/scene.js', import.meta.url)), '2D 画面的代码已经删掉');
-  assert.match(read('public/app.js'), /^import \{[^}]*createScene3D[^}]*\} from '\.\/scene3d\/index\.js';$/m);
+  assert.match(read('public/app.js'), /import\('\.\/scene3d\/index\.js'\)/);
   for (const f of ['public/app.js', 'public/index.html', 'server/main.js', 'server/static-routes.js']) assert.doesNotMatch(read(f), /['"\/]scene\.js/, `${f} 还在用 scene.js`);
   for (const f of ['public/walk.js', 'public/demo.js', 'public/audio.js', 'public/i18n.js', 'public/commands.js', 'shared/room.js', 'shared/rules.js']) {
     assert.doesNotMatch(read(f), /(from|import\()\s*['"][^'"]*(scene3d|vendor\/)/, `${f} 不能依赖画面`);

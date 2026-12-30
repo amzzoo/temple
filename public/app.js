@@ -23,7 +23,7 @@ import { PROTOCOL, ACTIONS, SEATS, WORLD, setWorld, isMap, WORSHIP_BOW_MS, WORSH
 import { I18N, LANGS, CJK, detectLang, translator, personName, dayRows, glueNumbers } from './i18n.js';
 import { Sound } from './audio.js';
 import { createLecturePlayer } from './lecture.js';
-import { createScene3D, createStage, createInert, webglOK } from './scene3d/index.js';
+import { createStage, createInert, webglOK } from './scene3d/stage.js';
 import { createWalker, afterReject } from './walk.js';
 import { circuitPoints, lapRoute } from './scene3d/circuit.js';
 import { STEER_KEYS, steerDir, farthest, flySpot, flyTarget } from './steer.js';
@@ -210,8 +210,10 @@ entryTiming.mark('stage1');
 renderLoading();
 // Let the loading status paint before the synchronous base scene is built.
 if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+let nalandaKit = null; const loadNalanda = () => import('./scene3d/index.js').then((k) => { nalandaKit = k; }); // 直达别处的不用先下载（#758）；其他人由 go.js 一开头就叫
+if (!goFirst) await loadNalanda();
 let scene3d = null;
-try { if (webglOK()) scene3d = goFirst ? createStage($('#scene'), lowPower) : createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
+try { if (webglOK()) scene3d = goFirst ? createStage($('#scene'), lowPower) : nalandaKit.createScene3D($('#scene'), sceneOpts); } catch (e) { console.error('[3d]', e); }
 const NO3D = !scene3d;
 loadStage=NO3D?-1:2;
 entryTiming.mark('stage2');
@@ -248,6 +250,7 @@ const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 失败了不管：真的走进去时照平常下载
 const ahead = {};
 const NEXT = {
+  nalanda: { map: 'mountain', near: (p) => Object.values(WORLD.objects).some((o) => o.to === 'mountain' && Math.hypot(p.x - o.x, p.z - o.z) < 45) },
   mountain: [{ map: 'sumeru', near: (p) => Math.hypot(p.x - WORLD.objects.toSumeru.x, p.z - WORLD.objects.toSumeru.z) < 40 }, // 走路约 17 秒
     { map: 'foguang', near: (p) => p.x < -80 }, // 过了云顶塔，往西边山路走
     { map: 'samye', near: (p) => p.x > 134 }, // 到了藏寺前院
@@ -263,7 +266,7 @@ const NEXT = {
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
 let placeAll = true; // 现在这一处全部到齐了：没到齐以前，下一处的程序、讲堂的节目单都先等
-let placeReady = false; // 现在这一处载好了没有：没载好以前不抢它的下载
+let placeReady = !goFirst; // 现在这一处载好了没有：没载好以前不抢它的下载
 // 从这一处走出去要用的走路程序（几十 KB）：入寺以后一有空就先下载，手机画质也做。不先下载的话，换图时快照要等它到才处理，
 // 这段时间状态是「正在入寺」，看起来像断线（#758）
 const KIT = { nalanda: 'mountain', bamboo: 'jeta', mountain: 'sumeru' }, kitAsked = new Set();
@@ -278,15 +281,16 @@ function lookAhead() {
   if (!NEXT[S.map] || !placeReady || lowPower || navigator.connection?.saveData || document.hidden || !canAct() || !p) return;
   const at = posAt(p, Date.now()), next = [NEXT[S.map]].flat().find((next) => !ahead[next.map] && next.near(at));
   if (!next) return;
-  const { load, models } = REALMS[next.map];
-  ahead[next.map] = new Promise((r) => whenIdle(r)).then(() => Promise.all([loadKit(next.map), load(), ...models.map((n) => fetch(new URL(`models/${n}.bin`, import.meta.url), { priority: 'low' }).then((r) => r.arrayBuffer()))])).catch(() => {});
+  const { load, models } = REALMS[next.map] ?? { load: () => loadKit('mountain'), models: () => mountainKit.FIRST_LAND }; // 山水：地面和人的构件
+  ahead[next.map] = new Promise((r) => whenIdle(r)).then(() => Promise.all([loadKit(next.map), load()]))
+    .then(() => Promise.all((typeof models === 'function' ? models() : models).map((n) => fetch(new URL(`models/${n}.bin`, import.meta.url), { priority: 'low' }).then((r) => r.arrayBuffer())))).catch(() => {});
 }
 setInterval(lookAhead, 1000);
 // 走进去时先等还没下载完的那一批，不会同一个档下载两次；去过的地方也不再先载
 const placeOf = (map) => ({ ...REALMS[map], load: async () => { await (ahead[map] ||= Promise.resolve()); return REALMS[map].load(); } });
 const jobs = {};
 const loadKit = (map) => {
-  const [name, have, get] = map === 'mountain' ? ['mountain', mountainKit, loadMountain] : isRealm(map) ? ['realm', realmKit, loadRealm] : [null, true];
+  const [name, have, get] = map === 'mountain' ? ['mountain', mountainKit, loadMountain] : isRealm(map) ? ['realm', realmKit, loadRealm] : ['nalanda', nalandaKit, loadNalanda];
   return have ? null : (jobs[name] ||= get().finally(() => { delete jobs[name]; })); // 失败了下一次重新下载
 };
 const hold = createHold({
@@ -311,7 +315,7 @@ function rebuildScene() {
   const t0 = performance.now(), fx = { ...scene.FX }, renderer = scene3d.renderer;
   scene3d.dispose();
   const next={ ...sceneOpts, renderer, showNPC:()=>showNPC, onPick };
-  scene3d = versionA ? compareKit.createStudy($('#scene'),next) : isRealm(S.map) ? realmKit.createRealm($('#scene'),next,placeOf(S.map)) : (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'),next);
+  scene3d = versionA ? compareKit.createStudy($('#scene'),next) : isRealm(S.map) ? realmKit.createRealm($('#scene'),next,placeOf(S.map)) : (S.map==='mountain'?mountainKit.createMountain:nalandaKit.createScene3D)($('#scene'),next);
   placeReady=!scene3d.ready;
   if(scene3d.complete){const mine=scene3d;placeAll=false;const done=()=>{if(scene3d===mine){placeAll=true;settledPlace();}};mine.complete.then(done,done);}else{placeAll=true;settledPlace();}
   if(scene3d.ready) { // 山水和天上：模型走到才下载

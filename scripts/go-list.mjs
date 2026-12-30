@@ -10,7 +10,7 @@ export function graph(web, seen = new Set()) {
 }
 export const ready = () => new Set([...read('public/index.html').matchAll(/modulepreload" href="([^"]+)"/g)].map((m) => m[1]));
 export function lists() {
-  const app = read('public/app.js'), have = new Set([...ready(), ...graph('app.js')]), out = { mountain: ['scene3d/mountain.js', 'scene3d/sutra.js'] };
+  const app = read('public/app.js'), have = new Set([...ready(), ...graph('app.js')]), out = { nalanda: ['scene3d/index.js'], mountain: ['scene3d/mountain.js', 'scene3d/sutra.js'] };
   for (const m of app.matchAll(/^ {2}(\w+): \{ elevation:[\s\S]*?import\('\.\/(scene3d\/[\w-]+\.js)'\)/gm)) out[m[1]] = ['scene3d/realm.js', m[2]];
   for (const k in out) { const s = new Set(); for (const f of out[k]) graph(f, s); out[k] = [...s].filter((f) => !have.has(f)).sort(); }
   return out;

@@ -14,6 +14,7 @@ import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
 import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 
+export const FIRST_LAND = [...GROUND_PARTS, ...FIGURE_PARTS].map((n) => 'land-' + n); // 快走到时先下载的（app.js）：有这几件就看得到地面
 export function createMountain(cv, opts) {
   const { S, fps, lowPower, walkTo } = opts;
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
@@ -124,7 +125,7 @@ export function createMountain(cv, opts) {
       daily = dailyLife(npcFigures(scene, parts, people), world);
       renderer.shadowMap.needsUpdate = true;
     });
-    const near = Promise.all(names.map(place)); near.catch(() => {}); await Promise.all([base, people.ready]); // 地、水、远山、人先出来，能走；身边的房舍、树跟着淡入
+    const near = base.then(() => Promise.all(names.map(place))); near.catch(() => {}); await Promise.all([base, people.ready]); // 地、水、远山、人先出来，能走；身边的房舍、树跟着淡入
     scene.updateMatrixWorld(true);
     if (life.signal.aborted) return;
     try { update(performance.now()); lod(performance.now()); stamp('built'); await come.first(); } catch (e) { if (life.signal.aborted) return; console.warn('[mountain] 着色器没有先编译：', e); }
