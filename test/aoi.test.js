@@ -50,7 +50,8 @@ function sim(seed, run) {
 }
 // 副本没有反向索引（reverse: false）：照它的名单反过来算，谁看得到 id
 const revOf = (it, id) => [...it.sets].filter(([, x]) => x.has(id)).map(([v]) => v);
-const honest = (it, pos) => { for (const [v, set] of it.sets) for (const id of set) { assert.ok(pos.has(id), `${v} 的名单里有已经离开的 ${id}`); assert.ok(it.audience(id).has(v), '反向索引一致'); } };
+// 每一轮每个人看得到的每一个都查，一项测试上百万次：先判断，错了才组说明文字（事先组好占了大半时间）
+const honest = (it, pos) => { for (const [v, set] of it.sets) for (const id of set) { if (!pos.has(id)) assert.fail(`${v} 的名单里有已经离开的 ${id}`); if (!it.audience(id).has(v)) assert.fail('反向索引一致'); } };
 
 test('worker 马上回：每一轮的名单和只在主线程算完全一样', () => {
   const main = new Interest(OPTS), ref = new Interest(OPTS); let w;
@@ -276,7 +277,12 @@ test('真的 worker（server/aoi-worker.js）：每一轮的名单和只在主�
 // ---------- 名单外两层（#137）也在 worker 上算 ----------
 const OPTS3 = { ...OPTS, far: 120, farMs: 300, dist: [[30, 0.5], [60, 0.2]], distRest: 0.05, distMs: 700, distMax: 60 };
 const layersOf = (it, v) => [0, 1, 2].map((l) => sorted(it.layers[l].get(v) || []));
-const honest3 = (it, pos) => { for (const l of [0, 1, 2]) for (const [v, set] of it.layers[l]) for (const id of set) { assert.ok(pos.has(id), `${v} 第 ${l} 层有已经离开的 ${id}`); assert.ok(it.audienceOf(l, id).has(v), '反向索引一致'); } };
+const honest3 = (it, pos) => {
+  for (const l of [0, 1, 2]) {
+    const seen = new Map(), who = (id) => { let s = seen.get(id); if (!s) seen.set(id, s = it.audienceOf(l, id)); return s; }; // 查的时候名单不变：同一个人的 audienceOf 问一次就够（远处两层每问一次扫过所有观看者）
+    for (const [v, set] of it.layers[l]) for (const id of set) { if (!pos.has(id)) assert.fail(`${v} 第 ${l} 层有已经离开的 ${id}`); if (!who(id).has(v)) assert.fail('反向索引一致'); }
+  }
+};
 
 test('名单外两层：worker 马上回时，三层每一轮都和只在主线程算完全一样（#137）', () => {
   const main = new Interest(OPTS3), ref = new Interest(OPTS3); let w;

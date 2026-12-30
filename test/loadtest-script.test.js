@@ -1,4 +1,5 @@
-import { test } from 'node:test';
+import './_static-cache.js'; // 起服务器的共用压好的静态档
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -7,6 +8,8 @@ import { WebSocketServer } from 'ws';
 import { PROTOCOL } from '../shared/rules.js';
 import { record, concat } from '../shared/wire.js';
 
+// 四项都是另开进程照真实时间跑十几、二十几秒，几乎都在等：各有各的服务器和端口，一起跑，时间只算最久的那一项
+describe('压测程序', { concurrency: true }, () => {
 // scripts/loadtest.js 自己的统计（#176 ChatGPT）：观礼的连线被服务器直接断开（没有 bye），要算意外断线、数据不完整。
 // 假的服务器：一般的 hello 回 bye:full（寺里满了）；观礼的 hello 回观礼快照，过一下就直接断开
 test('压测程序：观礼的连线意外断开算意外断线，数据不完整', async () => {
@@ -123,4 +126,5 @@ test('压测程序：wasd 场景照浏览器的节奏送 move，服务器都确�
   for (const m of moves) { const rest = m[2].replace(/blocked (\d+)/, (_, n) => { blocked += +n; return '0'; }); assert.equal(rest, '0', `没有因为 rate 等别的原因被拒绝：${m[0]}`); assert.equal(m[3], '0', m[0]); }
   assert.ok(blocked <= Math.max(2, moves.reduce((n, m) => n + +m[1], 0) * 0.03), `blocked 太多（${blocked}）：\n${out}`);
   assert.equal(code, 0, out);
+});
 });

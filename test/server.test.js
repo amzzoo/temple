@@ -1,3 +1,4 @@
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
@@ -1080,6 +1081,7 @@ test('普通观礼的候补（#200 第 4 部分第 3 步）：租约和实时观
   }
 });
 
+// 约 12 秒：排在最前面的固定 2 秒续一次，要真的等过「还没满三个周期」（4.5 秒）和「满了」（再 7.5 秒）两段，缩短就分不出来
 test('普通观礼的候补：照自己的续约间隔三个周期没续就不排了；关掉页面只当不在（#326）', async () => {
   const dir = tmp('js-lease2-');
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 })); // 寺里满了才发号（方案 A 第三段：有空位又没人在等就直接入寺）

@@ -1,4 +1,5 @@
 // #579 线上开发、测试访客的身份标识：后台签一次性短期票，hello 新建人物时兑换，人物带 tg（1 测试、2 维护）
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,3 +1,4 @@
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 // 部署先分类（#328，#144 D1 / D5）：服务器用得到的档和在跑的那一版一样就不重启；/health 报自己跑的是哪一版
 import { test } from 'node:test';

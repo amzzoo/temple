@@ -58,16 +58,18 @@ const gzOf = (body) => { const gz = body.length > 1024 ? zlib.gzipSync(body, { l
 // brotli（#354）：Nginx brotli_static 给能收 br 的浏览器。人物的 VAT 用 gzip 压不太动（V4.1 的 10.8 MB → gzip 5.3 MB、brotli 1.5 MB）。
 // 部署时压一次；超过 4 MB 的用 quality 10（大小差 8%、时间少一半），其他 11。比 gzip 小才放
 // 同一个进程里同样的内容只压一次（测试一次做好几份发布；部署只做一次，没差）
+// quality：部署一律用 brQuality。测试整份做的时候可以给低一点的（全部压到 11 在 GitHub 上要一分多钟），压好的用法、放哪里都一样
+export const brQuality = (n) => (n > 4e6 ? 10 : 11);
 const brCache = new Map();
-export const brOf = (body, gz = null) => {
+export const brOf = (body, gz = null, quality = brQuality) => {
   if (body.length <= 1024) return null;
-  const key = sha(body);
+  const q = quality(body.length), key = q + sha(body);
   let br = brCache.get(key);
-  if (!br) { br = zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: body.length > 4e6 ? 10 : 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length } }); brCache.set(key, br); }
+  if (!br) { br = zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: q, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length } }); brCache.set(key, br); }
   return br.length < (gz ? gz.length : body.length) ? br : null;
 };
 
-export function buildStatic(root, out = path.join(root, 'static')) {
+export function buildStatic(root, out = path.join(root, 'static'), { quality = brQuality } = {}) {
   const files = staticFiles(root);
   const prefix = prefixOf(files);
   fs.rmSync(out, { recursive: true, force: true });
@@ -77,7 +79,7 @@ export function buildStatic(root, out = path.join(root, 'static')) {
     if (url === '/') continue; // 目录；首页是 /index.html
     const file = put(r, url, f.body);
     const gzFile = f.gz ? put(r, url + '.gz', f.gz) : null;
-    const br = f.gz ? brOf(f.body, f.gz) : null, brFile = br ? put(r, url + '.br', br) : null; // 只压 gzip 压得动的（图片、预算好的几何不压）
+    const br = f.gz ? brOf(f.body, f.gz, quality) : null, brFile = br ? put(r, url + '.br', br) : null; // 只压 gzip 压得动的（图片、预算好的几何不压）
     if (url === '/index.html') continue;
     link(file, live, url);
     if (gzFile) link(gzFile, live, url + '.gz');
@@ -86,7 +88,7 @@ export function buildStatic(root, out = path.join(root, 'static')) {
   const index = Buffer.from(rewriteIndex(files.get('/index.html').body.toString('utf8'), prefix, (p) => p !== '/' && files.has(p)));
   put(live, '/index.html', index);
   const gz = gzOf(index); if (gz) put(live, '/index.html.gz', gz);
-  const br = brOf(index, gz); if (br) put(live, '/index.html.br', br);
+  const br = brOf(index, gz, quality); if (br) put(live, '/index.html.br', br);
   fs.writeFileSync(path.join(out, 'PREFIX'), prefix + '\n', { mode: 0o644 });
   return { prefix, count: files.size - 1 };
 }

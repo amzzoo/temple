@@ -1,4 +1,5 @@
 // 飞（#713）：只有写了 fly 的地图可以；从障碍上面过去、落脚的地方要能站；落地才能做动作；别人看得到你在飞
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

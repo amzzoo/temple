@@ -1,4 +1,5 @@
 // 网址 ?go=<地图>（#745）：hello 带 go，直接落在那一处的到达点
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

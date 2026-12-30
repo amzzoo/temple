@@ -1,9 +1,10 @@
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import './_posix-shell.js'; // Windows 的 PowerShell 里也找得到 bash（Git for Windows 自带的）
 // 纯前端免重启（#329，#144 D2，#315 更正 1–2）：Nginx 直接给的静态发布
 // - 照路由表做（一份清单）、照内容的前缀、首页指到前缀、几何清单和 Node 给的一样、表外的档不发布
 // - Nginx 设定：每个静态 location 带和 Node 一样的安全标头（HTTPS 时还有 HSTS），动态路径照旧给 Node
 // - 部署脚本：只改 public/ 不重启（讲经除外）、切换前做好静态发布、旧前缀有界
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,7 +13,7 @@ import zlib from 'node:zlib';
 import net from 'node:net';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildStatic, prefixOf, rewriteIndex } from '../scripts/build-static.mjs';
+import { buildStatic, brOf, brQuality, prefixOf, rewriteIndex } from '../scripts/build-static.mjs';
 import { staticRoutes, staticFiles, SECURITY, TYPES, MODEL_FILE } from '../server/static-routes.js';
 import { loadGeometryArchive } from '../server/geometry-archive.js';
 import { start } from '../server/main.js';
@@ -28,68 +29,80 @@ function release(dir) {
   return dir;
 }
 
+// 这个仓库的静态发布整份只做一次，下面几项都读它、不改它。brotli 用质量 5：整份压到部署用的 11 在 GitHub 上要一分多钟。
+// 「解开一样、比 .gz 小、VAT 小一半以上」对 5 都成立，更高的只会更小；部署用的质量和它压出来的，另有一项测（见「部署用的 brotli 质量」）
+const FAST = { quality: () => 5 };
+let whole = null;
+const built = () => { if (!whole) { const out = tmp('js-static-'); whole = { out }; whole.prefix = buildStatic(ROOT, out, FAST).prefix; } return whole; };
+after(() => { if (whole) fs.rmSync(whole.out, { recursive: true, force: true }); });
+
 test('#329 静态发布：路由表里的每个档都在（前缀和不带前缀两份），表外的不发布，.gz 解开一样', () => {
-  const out = tmp('js-static-');
-  try {
-    const { prefix } = buildStatic(ROOT, out);
-    assert.match(prefix, /^[0-9a-f]{16}$/);
-    assert.equal(fs.readFileSync(path.join(out, 'PREFIX'), 'utf8').trim(), prefix);
-    const files = staticFiles(ROOT), urls = [...files.keys()].filter((u) => u !== '/').sort();
-    const r = path.join(out, 'r', prefix), live = path.join(out, 'live');
-    for (const dir of [r, live]) {
-      const got = walk(dir);
-      assert.deepEqual(got.filter((f) => !/\.(gz|br)$/.test(f)), urls, '只有路由表里的档');
-      for (const f of got.filter((f) => f.endsWith('.br'))) { // brotli（#354）：解开一样，而且比 .gz 小
-        const body = f === '/index.html.br' && dir === live ? fs.readFileSync(path.join(live, 'index.html')) : files.get(f.slice(0, -3)).body;
-        assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(dir, f))), body, f);
-        const gz = path.join(dir, f.slice(0, -3) + '.gz');
-        assert.ok(fs.existsSync(gz) && fs.statSync(path.join(dir, f)).size < fs.statSync(gz).size, f + ' 比 .gz 小');
-      }
-      for (const f of got.filter((f) => f.endsWith('.gz'))) {
-        assert.ok(files.has(f.slice(0, -3)), f);
-        const body = f === '/index.html.gz' && dir === live ? fs.readFileSync(path.join(live, 'index.html')) : files.get(f.slice(0, -3)).body;
-        assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(dir, f))), body, f);
-      }
-      for (const bad of ['/README.md', '/textures/README.md', '/lectures.json', '/models/README.md', '/scene3d/geometry-worker.js.map']) assert.ok(!got.includes(bad), bad);
-      assert.ok(!got.some((f) => f.startsWith('/lecture-media/') || f.startsWith('/server/') || f.startsWith('/data/')), '讲经素材、服务器、存档不发布');
+  const { out, prefix } = built();
+  assert.match(prefix, /^[0-9a-f]{16}$/);
+  assert.equal(fs.readFileSync(path.join(out, 'PREFIX'), 'utf8').trim(), prefix);
+  const files = staticFiles(ROOT), urls = [...files.keys()].filter((u) => u !== '/').sort();
+  const r = path.join(out, 'r', prefix), live = path.join(out, 'live');
+  for (const dir of [r, live]) {
+    const got = walk(dir);
+    assert.deepEqual(got.filter((f) => !/\.(gz|br)$/.test(f)), urls, '只有路由表里的档');
+    for (const f of got.filter((f) => f.endsWith('.br'))) { // brotli（#354）：解开一样，而且比 .gz 小
+      const body = f === '/index.html.br' && dir === live ? fs.readFileSync(path.join(live, 'index.html')) : files.get(f.slice(0, -3)).body;
+      assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(dir, f))), body, f);
+      const gz = path.join(dir, f.slice(0, -3) + '.gz');
+      assert.ok(fs.existsSync(gz) && fs.statSync(path.join(dir, f)).size < fs.statSync(gz).size, f + ' 比 .gz 小');
     }
-    for (const u of urls) {
-      assert.deepEqual(fs.readFileSync(path.join(r, u)), files.get(u).body, u);
-      if (u !== '/index.html') assert.deepEqual(fs.readFileSync(path.join(live, u)), files.get(u).body, u);
+    for (const f of got.filter((f) => f.endsWith('.gz'))) {
+      assert.ok(files.has(f.slice(0, -3)), f);
+      const body = f === '/index.html.gz' && dir === live ? fs.readFileSync(path.join(live, 'index.html')) : files.get(f.slice(0, -3)).body;
+      assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(dir, f))), body, f);
     }
-    assert.ok(fs.existsSync(path.join(r, 'app.js.gz')) && fs.existsSync(path.join(r, 'vendor/three.module.min.js.gz')), 'JS 预压给 gzip_static');
-    assert.ok(!fs.existsSync(path.join(r, 'models/monk-color.jpg.gz')), '图片不压');
-    assert.ok(!fs.existsSync(path.join(r, 'models/monk-color.jpg.br')), '图片不压（brotli 也是）');
-    const vat = path.join(r, 'models/monk2-vat.bin');
-    assert.ok(fs.statSync(vat + '.br').size < fs.statSync(vat + '.gz').size / 2, 'V4.1 的 VAT：brotli 比 gzip 小一半以上（#354：5.3 MB → 约 1.6 MB）');
-  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+    for (const bad of ['/README.md', '/textures/README.md', '/lectures.json', '/models/README.md', '/scene3d/geometry-worker.js.map']) assert.ok(!got.includes(bad), bad);
+    assert.ok(!got.some((f) => f.startsWith('/lecture-media/') || f.startsWith('/server/') || f.startsWith('/data/')), '讲经素材、服务器、存档不发布');
+  }
+  for (const u of urls) {
+    assert.deepEqual(fs.readFileSync(path.join(r, u)), files.get(u).body, u);
+    if (u !== '/index.html') assert.deepEqual(fs.readFileSync(path.join(live, u)), files.get(u).body, u);
+  }
+  assert.ok(fs.existsSync(path.join(r, 'app.js.gz')) && fs.existsSync(path.join(r, 'vendor/three.module.min.js.gz')), 'JS 预压给 gzip_static');
+  assert.ok(!fs.existsSync(path.join(r, 'models/monk-color.jpg.gz')), '图片不压');
+  assert.ok(!fs.existsSync(path.join(r, 'models/monk-color.jpg.br')), '图片不压（brotli 也是）');
+  const vat = path.join(r, 'models/monk2-vat.bin');
+  assert.ok(fs.statSync(vat + '.br').size < fs.statSync(vat + '.gz').size / 2, 'V4.1 的 VAT：brotli 比 gzip 小一半以上（#354：5.3 MB → 约 1.6 MB）');
+});
+
+test('部署用的 brotli 质量：超过 4 MB 用 10、其他 11；压出来的解开一样、比 .gz 小；测试共用的 .gz 和线上现压的一字不差', () => {
+  assert.equal(brQuality(4e6), 11); assert.equal(brQuality(4e6 + 1), 10);
+  const files = staticFiles(ROOT), level = (body, q) => zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: q, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length } });
+  for (const u of ['/index.html', '/app.js', '/go.js', '/shared/room.js', '/models/monk-first.bin']) {
+    const { body, gz } = files.get(u), br = brOf(body, gz); // 不给质量，就是部署的做法
+    assert.ok(br, u); assert.deepEqual(br, level(body, 11), u + ' 用的是 11');
+    assert.deepEqual(zlib.brotliDecompressSync(br), body, u);
+    assert.ok(br.length < gz.length && br.length <= level(body, 5).length, u + ' 比 .gz 小，也不比测试用的 5 大');
+  }
+  for (const [u, f] of files) if (f.gz && f.body.length < 4e5) assert.deepEqual(f.gz, zlib.gzipSync(f.body, { level: 9 }), u); // test/_static-cache.js 存的就是线上那种
 });
 
 test('#329 首页的相对网址都改成 /r/<P>/…，指到的档都在；表里没有的相对网址让部署失败', () => {
-  const out = tmp('js-static-');
-  try {
-    const { prefix } = buildStatic(ROOT, out);
-    const src = read('public/index.html'), html = fs.readFileSync(path.join(out, 'live/index.html'), 'utf8');
-    // 只看相对网址：带协议的外部链接（例如论坛 https://jingshan.discourse.group/，#313）、锚点照原样，不改写、不在静态档里
-    const refs = (h) => [...h.matchAll(/\s(?:href|src)=["']([^"']*)["']/g)].map((m) => m[1]).filter((u) => !/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(u) && !(u.startsWith('/') && !u.startsWith('/r/')));
-    assert.ok(refs(src).length >= 17, '现在 index.html 有 17 处以上的相对网址');
-    assert.equal(refs(html).length, refs(src).length);
-    for (const u of refs(html)) {
-      assert.ok(u.startsWith(`/r/${prefix}/`), u);
-      assert.ok(fs.existsSync(path.join(out, 'r', prefix, u.slice(`/r/${prefix}/`.length))), u);
-    }
-    assert.equal(html.replace(new RegExp(`/r/${prefix}/`, 'g'), ''), src, '只改网址，其他一个字不动');
-    assert.throws(() => rewriteIndex('<script src="nope.js"></script>', 'p', () => false), /nope\.js/);
-    assert.equal(rewriteIndex('<a href="https://x/a.js"></a><a href="/abs.js"></a><a href="#x"></a>', 'p', () => true), '<a href="https://x/a.js"></a><a href="/abs.js"></a><a href="#x"></a>');
-  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+  const { out, prefix } = built();
+  const src = read('public/index.html'), html = fs.readFileSync(path.join(out, 'live/index.html'), 'utf8');
+  // 只看相对网址：带协议的外部链接（例如论坛 https://jingshan.discourse.group/，#313）、锚点照原样，不改写、不在静态档里
+  const refs = (h) => [...h.matchAll(/\s(?:href|src)=["']([^"']*)["']/g)].map((m) => m[1]).filter((u) => !/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(u) && !(u.startsWith('/') && !u.startsWith('/r/')));
+  assert.ok(refs(src).length >= 17, '现在 index.html 有 17 处以上的相对网址');
+  assert.equal(refs(html).length, refs(src).length);
+  for (const u of refs(html)) {
+    assert.ok(u.startsWith(`/r/${prefix}/`), u);
+    assert.ok(fs.existsSync(path.join(out, 'r', prefix, u.slice(`/r/${prefix}/`.length))), u);
+  }
+  assert.equal(html.replace(new RegExp(`/r/${prefix}/`, 'g'), ''), src, '只改网址，其他一个字不动');
+  assert.throws(() => rewriteIndex('<script src="nope.js"></script>', 'p', () => false), /nope\.js/);
+  assert.equal(rewriteIndex('<a href="https://x/a.js"></a><a href="/abs.js"></a><a href="#x"></a>', 'p', () => true), '<a href="https://x/a.js"></a><a href="/abs.js"></a><a href="#x"></a>');
 });
 
 test('#329 几何清单进静态发布：和 Node 给的、照配方档算的一样；每个档的内容和 Node 给的一样', async () => {
-  const out = tmp('js-static-'), data = tmp('js-data-');
+  const { out, prefix } = built(), data = tmp('js-data-');
   const app = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: data });
   await new Promise((r) => app.server.once('listening', r));
   try {
-    const { prefix } = buildStatic(ROOT, out);
     const { version, worlds } = loadGeometryArchive(ROOT);
     const manifest = JSON.parse(fs.readFileSync(path.join(out, 'r', prefix, 'scene-data/manifest.json'), 'utf8'));
     assert.deepEqual(manifest, { version, worlds });
@@ -101,7 +114,7 @@ test('#329 几何清单进静态发布：和 Node 给的、照配方档算的一
       const want = TYPES[path.extname(u)];
       assert.equal(res.headers.get('content-type'), want, `${u} 的类型和 Nginx 设定的一样`);
     }
-  } finally { await app.stop(); fs.rmSync(out, { recursive: true, force: true }); fs.rmSync(data, { recursive: true, force: true }); }
+  } finally { await app.stop(); fs.rmSync(data, { recursive: true, force: true }); }
 });
 
 test('#329 前缀照内容：同样的内容同一个前缀；只改服务器、讲经素材、README 不变；改了画面的档就变', () => {
@@ -110,16 +123,18 @@ test('#329 前缀照内容：同样的内容同一个前缀；只改服务器、
     const a = release(path.join(root, 'a'));
     const p0 = prefixOf(staticFiles(a));
     assert.equal(prefixOf(staticFiles(a)), p0, '算两次一样');
-    assert.equal(buildStatic(a).prefix, p0);
+    assert.equal(buildStatic(a, undefined, FAST).prefix, p0);
     fs.writeFileSync(path.join(a, 'server/main.js'), '// b');
     fs.appendFileSync(path.join(a, 'public/textures/README.md'), '\nx');
     fs.mkdirSync(path.join(a, 'public/lecture-media'), { recursive: true }); fs.writeFileSync(path.join(a, 'public/lecture-media/x.mp3'), 'x');
     assert.equal(prefixOf(staticFiles(a)), p0, '对外给的档没变，前缀就不变');
-    for (const f of ['public/app.js', 'shared/rules.js', 'public/scene3d/temple.js', 'public/index.html']) {
-      const b = release(path.join(root, 'b' + f.replace(/\W/g, '_')));
-      fs.appendFileSync(path.join(b, f), '\n// 改一行注释');
-      assert.notEqual(prefixOf(staticFiles(b)), p0, f);
+    for (const f of ['public/app.js', 'shared/rules.js', 'public/scene3d/temple.js', 'public/index.html']) { // 一次只改一个档，验完改回去：不用每一项都把整个 public/ 再抄一份
+      const file = path.join(a, f), was = fs.readFileSync(file);
+      fs.appendFileSync(file, '\n// 改一行注释');
+      assert.notEqual(prefixOf(staticFiles(a)), p0, f);
+      fs.writeFileSync(file, was);
     }
+    assert.equal(prefixOf(staticFiles(a)), p0, '都改回去，前缀也回来：上面每一次只差那一个档');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -281,10 +296,10 @@ test('#329 真的 Nginx：照安装脚本的 location 给静态档，标头和 N
     const free = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
     // 两个版本：a 是现在的档，b 的 app.js 多一行注释（纯前端的更新）
     const relA = path.join(base, 'releases/a'), relB = release(path.join(base, 'releases/b'));
-    fs.mkdirSync(relA, { recursive: true });
-    const { prefix: pA } = buildStatic(ROOT, path.join(relA, 'static'));
+    const pA = built().prefix;
+    fs.cpSync(built().out, path.join(relA, 'static'), { recursive: true });
     fs.appendFileSync(path.join(relB, 'public/app.js'), '\n// 纯前端的更新\n');
-    const { prefix: pB } = buildStatic(relB);
+    const { prefix: pB } = buildStatic(relB, undefined, FAST);
     assert.notEqual(pA, pB);
     for (const [rel, p] of [[relA, pA], [relB, pB]]) fs.cpSync(path.join(rel, 'static/r', p), path.join(base, 'static/r', p), { recursive: true });
     fs.symlinkSync(relA, path.join(base, 'current'));
