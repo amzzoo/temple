@@ -16,7 +16,7 @@ const { land, fbm, reseed, rnd, span, smooth } = P, tone = new T.Color();
 
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   const kit = new Map();
-  await Promise.all(PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); }));
+  await Promise.all(PARTS.map(async (n) => { const r = await fetch(new URL(`../models/sutra-${n}.bin`, import.meta.url).href, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); }));
   signal?.throwIfAborted();
   const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.smooth(g, { ground: 0, refine: 0, glow: ['mat', 2], ...o }); P.useFinish(fin);
   await fin.rest(); const tex = await fin.rest.run(textures()); await fin.rest(); const mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .5 : 1; root.name = 'naga'; scene.add(root);

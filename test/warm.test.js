@@ -33,6 +33,13 @@ test('先要的先出来；其余编译好了、场景说可以了才出现，�
   let all = false; come.all.then(() => { all = true; }); await until(come, r, () => all); assert.ok(far.every((o) => o.layers.mask === 1)); life.abort();
 });
 
+test('场景没说可以以前：后来建的就算材质编译过也先藏着，一组不会先出来半座；late 的最后', async () => {
+  const { r, scene, life, come } = setup(), stone = new T.MeshStandardMaterial(), road = mesh(scene, stone); await come.first([road]);
+  const inner = mesh(scene, stone), body = mesh(scene, new T.MeshLambertMaterial()), tree = mesh(scene, new T.MeshBasicMaterial()); inner.userData.together = body.userData.together = 'tower'; tree.userData.late = 400;
+  const rest = Array.from({ length: 12 }, () => mesh(scene, stone, -90)); come.frame(() => {}); assert.equal(road.layers.mask, 1); assert.equal(inner.layers.mask, 0); await wait(300); come.frame(() => {}); assert.equal(inner.layers.mask, 0);
+  come.open(); let split = false; await until(come, r, () => { split ||= inner.layers.mask !== body.layers.mask; return body.layers.mask === 1; }); assert.ok(!split); assert.equal(tree.layers.mask, 0); await until(come, r, () => tree.layers.mask === 1); assert.ok(rest.every((o) => o.layers.mask === 1)); life.abort();
+});
+
 test('一组的要一起出现；新的灯编译好才亮', async () => {
   const { r, scene, life, come } = setup(); await come.first([mesh(scene, new T.MeshStandardMaterial())]); come.open();
   const g = new T.Group(); g.userData.together = true; scene.add(g); const a = mesh(g, new T.MeshBasicMaterial()), b = mesh(g, new T.MeshNormalMaterial()), lamp = new T.PointLight(); scene.add(lamp);

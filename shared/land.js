@@ -39,6 +39,8 @@ export const SPUR = Object.freeze({ x0: 155, x1: 162.8, z: 12.6, half: 1.2 });
 export const eastDrop = (x, z) => (x > SPUR.x0 && Math.abs(z - SPUR.z) <= SPUR.half + .2 ? 7.94 * smooth((x - 155 - Math.abs(5 * Math.sin(z * .15))) / 9) * smooth((z + 39) / 19) : 0);
 // 设计：松风院南边一条小路，走出院子，石板慢慢埋进沙里，走到尽头是敦煌宕泉河的东岸（#738；真的莫高窟在河西走廊西头，这里只是接过去）。地面本来就是平的
 export const SANDWAY = Object.freeze({ x: -40, half: 1.2, z0: 17, z1: 23.4 });
+// 设计：菩提林北边一条小路，从两座茅屋中间往北，石板渐渐变成山石，走到尽头是嵩岳寺的山路（#763；真的嵩岳寺在河南嵩山太室山南麓，这里只是接过去）。地面本来就是平的
+export const HILLWAY = Object.freeze({ x: 42.5, half: 1.2, z0: -9, z1: -17.4 });
 export function elevation(x, z) {
   if (z > 23 && Math.abs(x - SPIT.x) <= SPIT.half) return -3 * smooth((Math.min(z, SPIT.z1) - 23) / 8);
   if (x < -14) return 8 * ramp((-x - 14) / 20) + 7 * ramp((-x - 54) / 16) + westRise(x, z);
@@ -51,7 +53,9 @@ const bend = [TRAIL.x0, -96, -98, -100, -102, -104, TRAIL.x1], side = (s) => ben
 const climb = [-29, -32, -34, -35.5, -37, -38.5, -40, NTRAIL.z1], edge = (s) => climb.map((z) => [trailX(z) + s * NTRAIL.half, z]);
 export const outline = [
   [-90,-16],[-70,-16],[-70,-3],[-54,8],[-54,-5],[-34,-5],[-34,11],
-  [-14,11],[-14,-9],[14,-9],[14,10],[30,10],[30,-9],[58,-9],[58,8],
+  [-14,11],[-14,-9],[14,-9],[14,10],[30,10],[30,-9],
+  [HILLWAY.x - HILLWAY.half, HILLWAY.z0],[HILLWAY.x - HILLWAY.half, HILLWAY.z1],[HILLWAY.x + HILLWAY.half, HILLWAY.z1],[HILLWAY.x + HILLWAY.half, HILLWAY.z0],
+  [58,-9],[58,8],
   [74,8],[74,-29],...edge(-1),...edge(1).reverse(),[102,-29],[102,8],[128,8],[128,-9],[155,-9],
   [SPUR.x0, SPUR.z - SPUR.half],[SPUR.x1, SPUR.z - SPUR.half],[SPUR.x1, SPUR.z + SPUR.half],[SPUR.x0, SPUR.z + SPUR.half],[155,16],
   [128,16],[115,21],
@@ -77,12 +81,13 @@ export function buildMountain() {
       toSumeru:  { x: SPIT.x, z: 25, hw: SPIT.half, hd: .6, to: 'sumeru', edge: true }, // 设计：没有牌子，走到岸的尽头就换
       toFoguang: { x: TRAIL.x1 + .6, z: trailZ(TRAIL.x1), hw: .6, hd: TRAIL.half, to: 'foguang', edge: true, seen: 13 }, // 设计：山路的尽头，没有牌子
       toMogao:   { x: SANDWAY.x, z: 22.8, hw: SANDWAY.half, hd: .6, to: 'mogao', edge: true }, // 设计：松风院南边小路的尽头，没有牌子
+      toSongyue: { x: HILLWAY.x, z: HILLWAY.z1 + .6, hw: HILLWAY.half, hd: .6, to: 'songyue', edge: true }, // 设计：菩提林北边小路的尽头，没有牌子
       toJingshansong: { x: trailX(NTRAIL.z1), z: NTRAIL.z1 + .6, hw: NTRAIL.half, hd: .6, to: 'jingshansong', edge: true, seen: 13 }, // 设计：佛塔后面山路的尽头，没有牌子
       toSamye:   { x: 162.2, z: SPUR.z, hw: .6, hd: SPUR.half, to: 'samye', edge: true }, // 设计：石板路的尽头，没有牌子
     },
     // 从须弥山海边回来，落在岸上、面向陆地，离入口的带子 4 米多（设计）
     // 从佛光寺回来：落在山路口，面向塔院
-    arrive: { mogao: { x: SANDWAY.x, z: 14.6, r: .8 }, samye: { x: 152.4, z: SPUR.z, r: 1 }, sumeru: { x: SPIT.x, z: 19, r: 1 }, foguang: { x: -95.5, z: 2, r: .8 }, jingshansong: { x: 93.6, z: -32, r: .6 } },
+    arrive: { songyue: { x: HILLWAY.x, z: -6, r: .6 }, mogao: { x: SANDWAY.x, z: 14.6, r: .8 }, samye: { x: 152.4, z: SPUR.z, r: 1 }, sumeru: { x: SPIT.x, z: 19, r: 1 }, foguang: { x: -95.5, z: 2, r: .8 }, jingshansong: { x: 93.6, z: -32, r: .6 } },
     // 走不进去的地方（已经含人物半径的余量）
     blocks: {
       garden: box(-36, 2, 1.28, 3.27),

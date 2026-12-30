@@ -243,6 +243,8 @@ export async function reflections(renderer, { zenith = 0x4a78bd, sky = 0xb4d3e6,
 }
 
 // 把 box 里的天做成反光用的环境；着色器先编译好再画（warm.js）
+// 反光的环境还没做好时的替身：大小一样，着色器就是同一个，可以先送去编译（#758）
+export const environmentStand = () => Object.assign(new T.Texture({ width: 768, height: 1024 }), { mapping: T.CubeUVReflectionMapping });
 export const environment = (renderer, box, signal) => rehearsed(renderer, (r, dry) => { const gen = new T.PMREMGenerator(r), made = gen.fromScene(box, .015, .1, 100); if (dry) return () => { made.dispose(); gen.dispose(); }; gen.dispose(); return made; }, signal);
 
 export function createFinish({ renderer = null, lowPower = false, bevel = .035, signal } = {}) {

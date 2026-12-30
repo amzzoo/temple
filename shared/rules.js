@@ -13,6 +13,7 @@ import { buildFoguang, FOGUANG_ID } from './foguang.js';
 import { buildSamye, SAMYE_ID } from './samye.js';
 import { buildJingshansong, JINGSHANSONG_ID } from './jingshansong.js';
 import { buildMogao, MOGAO_ID } from './mogao.js';
+import { buildSongyue, SONGYUE_ID } from './songyue.js';
 import { buildNirmanarati, NIRMANA_ID } from './nirmanarati.js';
 import { buildParanirmita, PARA_ID } from './paranirmita.js';
 import { buildWorld } from './world.js';
@@ -20,7 +21,7 @@ import { buildBamboo, BAMBOO_ID } from './bamboo.js';
 
 // 发送队列（server/outbox.js）：别人的事件最多晚这么久才发出（每个连接每这么久最多写一次）；后台设定 flush.ms（#72）
 export const FLUSH_MS = 200; // 维护者 2026-12-01（#280、#331）：100 → 200，第三十四次 regions CPU 约 −17%、合掌 p99 0.26 → 0.31 秒
-export const PROTOCOL = 64; // 他化自在天，化乐天最北边走上去（#716）
+export const PROTOCOL = 65; // 嵩岳寺，山水寺院菩提林北边的小路走过去（#763）
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -52,7 +53,7 @@ export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么�
 // 载入 WORLD 的人看到的永远是最新的（ES 模块的 live binding）；用它算出东西存起来的（room.js 的障碍外框……）要自己看 WORLD 有没有换。
 export let WORLD = buildWorld();
 // 换地图（#414）：浏览器到了竹林精舍就把 WORLD 换成竹林（room.js 的几何、画面的模组都读 WORLD）；服务器每张图有自己的 world，不靠这个
-const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta], [TUSHITA_ID, buildTushita], [GIJJHAKUTA_ID, buildGijjhakuta], [FOGUANG_ID, buildFoguang], [SAMYE_ID, buildSamye], [JINGSHANSONG_ID, buildJingshansong], [NIRMANA_ID, buildNirmanarati], [PARA_ID, buildParanirmita], [MOGAO_ID, buildMogao]]);
+const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta], [TUSHITA_ID, buildTushita], [GIJJHAKUTA_ID, buildGijjhakuta], [FOGUANG_ID, buildFoguang], [SAMYE_ID, buildSamye], [JINGSHANSONG_ID, buildJingshansong], [NIRMANA_ID, buildNirmanarati], [PARA_ID, buildParanirmita], [MOGAO_ID, buildMogao], [SONGYUE_ID, buildSongyue]]);
 export const isMap = (id) => id === 'nalanda' || BUILD.has(id); // 登记过的地图
 export function setWorld(opts = {}) { WORLD = (BUILD.get(opts.map) || (() => buildWorld(opts)))(); return WORLD; }
 

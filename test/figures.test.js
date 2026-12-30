@@ -59,7 +59,7 @@ test('#698 十个位置：站在座上，不伸到路上，不超出宫殿，不
 test('#698 一次下载一位、近的先；失败了照旧能走、过一阵再试；离开就停', async () => {
   const old = { fetch: globalThis.fetch, bitmap: globalThis.createImageBitmap, warn: console.warn }, asked = []; let down = true, arrived = 0;
   const bin = fs.readFileSync(path.join(ROOT, 'public/models/figure-vaisravana.bin')), tick = () => new Promise((r) => setTimeout(r, 5));
-  globalThis.fetch = async (u, { signal }) => { signal.throwIfAborted(); asked.push(u); return down ? { ok: false, status: 503 } : { ok: true, arrayBuffer: async () => bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength), blob: async () => ({}) }; };
+  globalThis.fetch = async (u, { signal }) => { signal.throwIfAborted(); asked.push(u.replace(/^.*(?=\/models\/)/, '')); return down ? { ok: false, status: 503 } : { ok: true, arrayBuffer: async () => bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength), blob: async () => ({}) }; };
   globalThis.createImageBitmap = async () => ({ width: 4, height: 4, close() {} }); console.warn = () => {};
   try {
     const f = createFigures([{ figure: 'b', x: 0, y: 0, z: -50, angle: 0, height: 2 }, { figure: 'a', x: 0, y: 0, z: 0, angle: 0, height: 2 }, { figure: 'c', x: 0, y: 0, z: -500, angle: 0, height: 2 }], { onArrive: () => arrived++ });

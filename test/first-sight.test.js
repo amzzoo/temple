@@ -5,7 +5,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { PLACES, stubs, blank } from '../scripts/build-stall.mjs'; import { setWorld } from '../shared/rules.js';
 const T = await import('../public/vendor/three.module.min.js');
 
-for (const map of ['sumeru', 'trayastrimsa', 'paranirmita', 'yama', 'tushita', 'nirmanarati', 'foguang']) test(map + '：先出来的有天有地，灯和画面的设定以后不变', async () => {
+for (const map of ['sumeru', 'trayastrimsa', 'paranirmita', 'yama', 'tushita', 'nirmanarati', 'foguang', 'songyue']) test(map + '：先出来的有天有地，灯和画面的设定以后不变', async () => {
   stubs(); setWorld({ map }); const { buildScene } = await import(`../public/scene3d/${PLACES[map]}.js`), scene = new T.Scene(), renderer = blank(), life = new AbortController();
   const state = () => { let lights = ''; const seen = []; scene.traverseVisible((o) => { if (o.isLight) lights += o.type + o.castShadow + ' '; else if (o.material) seen.push(o); }); return { seen, set: { lights, fog: scene.fog?.type, env: !!scene.environment, tone: renderer.toneMapping, shadow: !!renderer.shadowMap.enabled, type: renderer.shadowMap.type } }; };
   let at = null; const b = await buildScene({ scene, renderer, lowPower: true, signal: life.signal, first(part) { assert.equal(at, null, '只叫一次'); at = state(); part?.update?.(1000, new T.Vector3(0, 2, 0)); } });
@@ -15,4 +15,4 @@ for (const map of ['sumeru', 'trayastrimsa', 'paranirmita', 'yama', 'tushita', '
 
 // 真的 three、假的显卡，有 KHR_parallel_shader_compile：先编译再画的那一路整条走一遍（上面的 blank 走的是没有扩展的一路）
 import { count } from '../scripts/shader-count.mjs';
-for (const map of ['sumeru', 'trayastrimsa', 'paranirmita']) test(map + '：先送去编译的那一路建得起来，着色器不多', async () => { const n = { sumeru: 19, trayastrimsa: 18, paranirmita: 13 }[map]; assert.ok((await count(map, false)).users.size <= n, '着色器多了：先看能不能和已有的共用'); });
+for (const map of ['sumeru', 'trayastrimsa', 'paranirmita']) test(map + '：先送去编译的那一路建得起来，着色器不多', async () => { const n = { sumeru: 20, trayastrimsa: 18, paranirmita: 13 }[map]; assert.ok((await count(map, false)).users.size <= n, '着色器多了：先看能不能和已有的共用'); });

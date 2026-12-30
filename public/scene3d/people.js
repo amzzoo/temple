@@ -95,7 +95,7 @@ export function createPeople(scene, S, appearance={on:false,detail:1}, vatOption
     drawn[kind]+=count;drawn.calls++;drawn.triangles+=count*faces;drawn.geometries++;drawn.textures+=textures;
   }
   const onDraw=renderTest?count=>record('vat',count,VAT.tris,2):undefined;
-  const vat=createMonkVat(scene,{...vatOptions,onDraw});
+  const vat=createMonkVat(scene,{quick:!vatOptions?.fetchBytes,...vatOptions,onDraw});
   const impostors=createMonkImpostors(scene,vatOptions?.loadAtlas,renderTest?count=>record('atlas',count,2,1):undefined);
   // Existing tests/benchmarks can opt into both models explicitly. Live visitors create both, but use the second only when the admin setting says 2 (#168).
   const variants=vatOptions?.variants??(!vatOptions&&!renderTest);

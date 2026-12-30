@@ -25,6 +25,30 @@ const bodyActions=new Set(clips.filter(c=>c.oneShot&&c.name!=='rise').map(c=>c.n
 // 相对这个模块（#301）：网站根目录和 GitHub Pages 的子路径都对
 const modelURL = (name) => new URL('../models/' + name, import.meta.url).href;
 export const FILES = Object.freeze({ vat: modelURL('monk-vat.bin'), uv: modelURL('monk-uv.bin'), index: modelURL('monk-index.bin'), color: modelURL('monk-color.jpg') });
+// 先用的两小份（#758，scripts/monk-first.mjs 做）：第一份只有站、坐各一格和走路；看得到地面以后马上要第二份：礼拜、鞠躬、上香这些动作。走路每一格都有，其他隔一格取一格，中间内插；最后整份到了换上去
+const once = new Map(clips.map((c) => [c.name, c.oneShot]));
+const every2 = (name) => { const [s, n] = CLIPS[name], out = []; for (let i = 0; i < n; i += name === 'walk' ? 1 : 2) out.push(s + i); if (once.get(name) && out.at(-1) !== s + n - 1) out.push(s + n - 1); return out; }; // 只播一遍的要有最后一格
+const ACTS = Object.freeze(clips.map((c) => c.name).filter((n) => !['idle', 'idleV6', 'walk'].includes(n)));
+export const FIRST_FRAMES = Object.freeze([CLIPS.idle[0], CLIPS.sit[0], ...every2('walk')]), ACT_FRAMES = Object.freeze(ACTS.flatMap(every2));
+export const FIRST_FILES = Object.freeze({ vat: modelURL('monk-first.bin'), acts: modelURL('monk-acts.bin'), color: modelURL('monk-first.webp') });
+export const FINE = [512, 512, 512, 32, 32, 32], ROW = VAT.width * 12; // 位置记到 1/512、法线 1/32：每个数和前一格相减，高低位元组分开放，压得小
+export const channel = (c) => (c < 3 ? c : c + 1); // 一个顶点八个数：位置、空、法线、空
+function unpack(buffer, frames, out) {
+  const b = new Uint8Array(buffer), n = frames.length, half = n * VAT.verts * 6, to = THREE.DataUtils.toHalfFloat; if (b.length !== half * 2) throw new Error('先用的人物资料大小不对');
+  let k = 0; for (let c = 0; c < 6; c++) for (let v = 0; v < VAT.verts; v++) { let sum = 0; const at = v * 8 + channel(c); for (let f = 0; f < n; f++, k++) { const d = b[k] | b[half + k] << 8; sum += d >> 1 ^ -(d & 1); out[frames[f] * ROW + at] = to(sum / FINE[c]); } }
+}
+function between(name, out) { // 没有的那几格照前后两格内插；一直循环的最后一格接回第一格
+  const [s, n] = CLIPS[name], have = new Set(every2(name)), from = THREE.DataUtils.fromHalfFloat, to = THREE.DataUtils.toHalfFloat;
+  for (let i = 1; i < n; i += 2) if (!have.has(s + i)) { const a = (s + i - 1) * ROW, z = (s + (i + 1) % n) * ROW, o = (s + i) * ROW; for (let j = 0; j < VAT.verts * 8; j++) out[o + j] = to((from(out[a + j]) + from(out[z + j])) / 2); }
+}
+export function unpackFirst(buffer) {
+  const out = new Uint16Array(VAT.width * VAT.rows * 4); unpack(buffer, FIRST_FRAMES, out);
+  for (const c of clips) if (c.name !== 'walk') for (let i = 0; i < c.frames; i++) { const f = c.start + i, s = CLIPS[c.name === 'sit' ? 'sit' : 'idle'][0]; if (f !== s) out.copyWithin(f * ROW, s * ROW, (s + 1) * ROW); }
+  return out;
+}
+export async function unpackActs(buffer, out, rest = () => new Promise((r) => setTimeout(r))) { // 一个动作一个动作来，中间让出
+  const next = out.slice(); unpack(buffer, ACT_FRAMES, next); for (const name of ACTS) { await rest(); between(name, next); } return next;
+}
 export const BYTES = Object.freeze({ vat: VAT.width * VAT.rows * 8, uv: VAT.verts * 8, index: VAT.tris * 6 });
 
 // 每个人这一刻用哪一段、在第几帧（纯函数，测试直接用）。回传 [起始帧, 帧数, 帧的位置 0..帧数)
@@ -95,7 +119,8 @@ export function patchFragment(src, softLight=false) {
       'vec3 worldN = inverseTransformDirection(normal,viewMatrix);\n float softLight = .90 + .10 * max(worldN.y,0.) + monkLightStrength * (max(dot(worldN,monkLightDirection),0.)-.35);\n vec3 outgoingLight = monkTone(diffuseColor.rgb) * (softLight * vMonkTint * monkBrightness);');
 }
 
-export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant, castShadow = true } = {}) { // castShadow：阴影贴图不是每格重画的场景关掉，不然影子会停在原地
+// quick：先用那一小份画出来，动作的等 after 好了（地面看得到了）、整份等 last 好了（这一处到齐了）才下载，不和场景抢
+export function createMonkVat(scene, { quick = false, after = null, last = null, fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant, castShadow = true } = {}) { // castShadow：阴影贴图不是每格重画的场景关掉，不然影子会停在原地
   const format=variant?.vat??VAT, layout=variant?.vat.clips??clips;
   const files=variant?Object.fromEntries(Object.entries({vat:"vat.bin",uv:"uv.bin",index:"index.bin",color:"color.jpg"}).map(([k,v])=>[k,modelURL(variant.prefix+"-"+v)])):FILES;
   const bytes={vat:format.width*format.rows*8,uv:format.verts*8,index:format.tris*6};
@@ -118,13 +143,25 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
     if(onDraw)mesh.onAfterRender=()=>onDraw(mesh.count);
     scene.add(mesh);
   }
+  // 看得到地面以后：先要动作的那一小份，再要整份，到了换上去；下载不到就隔一会儿再试，人照先用的样子画着
+  let part = null;
+  async function finish(full) {
+    await after; let acts = false;
+    for (let tries = 0; state !== 'disposed'; tries++) try {
+      if (!acts) { const b = await fetchBytes(FIRST_FILES.acts), next = state !== 'disposed' && await unpackActs(b, vatTex.image.data); acts = true; if (state !== 'disposed') { part = 'acts'; vatTex.image.data = next; vatTex.needsUpdate = true; } else return; }
+      await last; if (state === 'disposed') return; const [vat, color] = await full(); if (state === 'disposed') return color.dispose();
+      vatTex.image.data = vat; vatTex.needsUpdate = true; color.flipY = false; color.colorSpace = THREE.SRGBColorSpace; color.needsUpdate = true; colorTex.dispose(); mat.map = colorTex = color; part = 'whole'; return;
+    } catch { await new Promise((r) => setTimeout(r, Math.min(15000, 1000 * 2 ** tries))); }
+  }
   async function load() {
     if (state !== 'idle') return; state = 'loading'; onState(state);
     try {
-      const [vat, uv, index, color] = await Promise.all([fetchBytes(files.vat), fetchBytes(files.uv), fetchBytes(files.index), loadImage(files.color)]);
+      const full = () => Promise.all([fetchBytes(files.vat).then((v) => { if (v.byteLength !== bytes.vat) throw new Error('人物低模的资料大小不对'); return new Uint16Array(v); }), loadImage(files.color)]);
+      const small = quick && !variant && await Promise.all([fetchBytes(FIRST_FILES.vat).then(unpackFirst), loadImage(FIRST_FILES.color)]).catch(() => null); // 不行就等整份
+      const [[vat, color], uv, index] = await Promise.all([small || full(), fetchBytes(files.uv), fetchBytes(files.index)]);
       if (state === 'disposed') return; // 载入中被拆掉了（#414 换地图）：不建贴图、不挂进旧的场景
-      if (vat.byteLength !== bytes.vat || uv.byteLength !== bytes.uv || index.byteLength !== bytes.index) throw new Error('人物低模的资料大小不对');
-      vatTex = new THREE.DataTexture(new Uint16Array(vat), format.width, format.rows, THREE.RGBAFormat, THREE.HalfFloatType);
+      if (uv.byteLength !== bytes.uv || index.byteLength !== bytes.index) throw new Error('人物低模的资料大小不对');
+      vatTex = new THREE.DataTexture(vat, format.width, format.rows, THREE.RGBAFormat, THREE.HalfFloatType);
       vatTex.minFilter = vatTex.magFilter = THREE.NearestFilter; vatTex.generateMipmaps = false; vatTex.flipY = false; vatTex.needsUpdate = true;
       uniforms.vatTex.value = vatTex;
       colorTex = color; colorTex.flipY = false; colorTex.colorSpace = THREE.SRGBColorSpace; colorTex.needsUpdate = true;
@@ -136,13 +173,13 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.65, 0), 1);
       mat = patch(new THREE.MeshLambertMaterial({ map: colorTex, side:THREE.DoubleSide, toneMapped:false }));
       depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
-      grow(1); state = 'ready';
+      grow(1); state = 'ready'; part = small ? 'first' : 'whole'; if (small) finish(full);
     } catch (e) { state = 'failed'; console.warn('人物低模载入失败，照旧用原来的模型：', e); }
     onState(state);
   }
   return {
     get ready() { return state === 'ready' && enabled; },
-    get state() { return state; },
+    get state() { return state; }, get part() { return part; }, // part：first → acts → whole，画的是哪一份
     get count() { return n; },
     // on：前台设定（monkModel）。第一次打开才下载
     configure(on) { enabled = on; if (on) load(); if (mesh) mesh.visible = this.ready; },
