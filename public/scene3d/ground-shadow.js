@@ -132,12 +132,11 @@ export function* contacting({ x0, x1, z0, z1 }, solids, w, h = w) { // 大的地
   let n = 0;
   const d = new Float32Array(w * h).fill(WIDE), sx = (x1 - x0) / w, sz = (z1 - z0) / h;
   for (const { x, z, r = 0, hx = r, hz = r } of solids) {
-    if (++n % 8 === 0) yield;
     const cut = (v, n) => Math.min(n - 1, Math.max(0, v)), i1 = cut(Math.ceil((x + hx + WIDE - x0) / sx), w), j1 = cut(Math.ceil((z + hz + WIDE - z0) / sz), h);
-    for (let j = cut(Math.floor((z - hz - WIDE - z0) / sz), h); j <= j1; j++) for (let i = cut(Math.floor((x - hx - WIDE - x0) / sx), w); i <= i1; i++) {
+    for (let j = cut(Math.floor((z - hz - WIDE - z0) / sz), h); j <= j1; j++) { if (++n % 48 === 0) yield; for (let i = cut(Math.floor((x - hx - WIDE - x0) / sx), w); i <= i1; i++) {
       const px = Math.abs(x0 + (i + .5) * sx - x), pz = Math.abs(z0 + (j + .5) * sz - z), qx = px - hx, qz = pz - hz;
       const ox = Math.max(qx, 0), oz = Math.max(qz, 0), v = r ? Math.sqrt(px * px + pz * pz) - r : Math.sqrt(ox * ox + oz * oz) + Math.min(Math.max(qx, qz), 0); if (v < d[i + j * w]) d[i + j * w] = v;
-    }
+    } }
   }
   yield; const px = Uint8Array.from(d, (v) => Math.round((Math.max(NEAR, v) - NEAR) / (WIDE - NEAR) * 255)), map = new T.DataTexture(px, w, h, T.RedFormat);
   map.magFilter = map.minFilter = T.LinearFilter; map.unpackAlignment = 1; map.needsUpdate = true;

@@ -1,5 +1,5 @@
 // 换图时主线程被什么占住、连线有没有断（#758）：一趟走完各处，每处报多久到、最长的几段（建几何等程序 / 着色器 / 贴图 / 顶点 / 绘制 / 回读 / canvas）
-//   node scripts/shot.mjs <repo> "debug" <out.png> "1" 5 scripts/shots/stall.mjs <high|low> [地图,地图…] [slow：照正式网站的网路，往返 270 毫秒、每秒 1.5 MB] [profile=档名：连程序花在哪里一起存下来] [cap=90：走到第几秒就不再去下一处] [block=33：最后占住主线程 33 秒]
+//   node scripts/shot.mjs <repo> "debug" <out.png> "1" 5 scripts/shots/stall.mjs <high|low> [地图,地图…] [slow：照正式网站的网路，往返 270 毫秒、每秒 1.5 MB] [slow1：只有第一处照正式网站] [stay=秒：先在那烂陀寺站一会儿] [shots：每处留一张图] [profile=档名：连程序花在哪里一起存下来] [cap=90：走到第几秒就不再去下一处] [block=33：最后占住主线程 33 秒]
 // 只有电脑，没有真手机：low 是同一台电脑上开手机画质
 const ALL = 'mountain,sumeru,trayastrimsa,yama,tushita,nirmanarati,naga,bamboo,jeta,gijjhakuta,foguang,samye,jingshansong,mogao';
 const probe = (cores) => `(()=>{
@@ -24,12 +24,14 @@ const REPORT = (from) => `(()=>{const L=__stall,f=${from};const rows=L.long.filt
 const STEADY = (from) => `(()=>{const a=__stall.frames.filter(t=>t>=${from});let s=0;for(let i=1;i<a.length;i++){if(a[i]-a[i-1]>120)s=i;if(a[i]-a[s]>2000)return Math.round(a[s]-${from})}return null})()`;
 const line = (name, ready, r, steady = '-') => console.log(name.padEnd(13), '好了', String(ready).padStart(6), '稳定出帧', steady, '最长', r.top[0]?.[1] ?? 0, '超过200的', r.over, '段 |', r.top.map((t) => `${t[0]}起 ${t[1]}（${t[2]}）`).join('；'), '| 合计', JSON.stringify(r.sum), '|', r.status.map((s) => s.join(' ')).join(' → '), r.close.length ? '断线 ' + JSON.stringify(r.close) : '');
 
-export default async function ({ app, ev, send, until, sleep, port, args: [tier = 'low', ...more] }) {
-  const block = +(more.find((a) => a.startsWith('block='))?.slice(6) || 0), slow = more.includes('slow'), save = more.find((a) => a.startsWith('profile='))?.slice(8), maps = (more.find((a) => a !== 'slow' && !a.includes('=')) || ALL).split(',').filter((m) => m !== '-');
+export default async function ({ app, ev, send, until, shot, sleep, port, args: [tier = 'low', ...more] }) {
+  const block = +(more.find((a) => a.startsWith('block='))?.slice(6) || 0), slow1 = more.includes('slow1'), slow = slow1 || more.includes('slow'), shots = more.includes('shots'), stay = +(more.find((a) => a.startsWith('stay='))?.slice(5) || 0), save = more.find((a) => a.startsWith('profile='))?.slice(8), maps = (more.find((a) => !['slow', 'slow1', 'shots'].includes(a) && !a.includes('=')) || ALL).split(',').filter((m) => m !== '-');
   await send('Page.addScriptToEvaluateOnNewDocument', { source: probe(tier === 'low' ? 4 : 8) });
   if (slow) { await send('Network.setCacheDisabled', { cacheDisabled: true }); await send('Network.emulateNetworkConditions', { offline: false, latency: 270, downloadThroughput: 1.5e6, uploadThroughput: 1e6 }); }
   if (save) { await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 1000 }); await send('Profiler.start'); }
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/?enter&debug` }); await sleep(500); await until(`__js.S.status==='live'`, 60); line('nalanda', await ev('Math.round(performance.now())'), JSON.parse(await ev(REPORT(0))));
+  if (stay) { await sleep(stay * 1000); line('那烂陀寺停留', stay, JSON.parse(await ev(REPORT(0)))); }
+  if (shots) await shot('nalanda');
   const room = app.room, me = await ev('__js.S.me'), p = () => room.people.get(me);
   const stop = Date.now() + 1000 * +(more.find((a) => a.startsWith('cap='))?.slice(4) || 90); // 一次开浏览器不超过两分钟
   for (const map of maps) {
@@ -38,7 +40,8 @@ export default async function ({ app, ev, send, until, sleep, port, args: [tier 
       const w = room.maps[p().map ?? 'nalanda'].world, q = room.where(me), had = Object.entries(w.objects).find(([, o]) => o.to === map); if (had) delete w.objects[had[0]]; w.objects.test = { x: q.x, z: q.z, reach: 5, to: map }; p().last.go = 0;
       const from = await ev(`(()=>{const t=performance.now();__js.send({t:'go',map:'${map}'});return t})()`); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 60); delete w.objects.test; if (had) w.objects[had[0]] = had[1];
       const ready = await ev(`(async()=>{await __js.scene.ready;return Math.round(performance.now()-${from})})()`); let steady = null; for (let i = 0; i < 20 && steady === null; i++) { await sleep(700); steady = await ev(STEADY(`(${from}+${ready})`)); }
-      line(map, ready, JSON.parse(await ev(REPORT(from))), steady === null ? '14 秒内没有' : `+${steady}`);
+      line(map, ready, JSON.parse(await ev(REPORT(from))), steady === null ? '14 秒内没有' : `+${steady}`); if (shots) await shot(map);
+      if (slow1 && map === maps[0]) await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     } catch (e) { console.log(map, '失败', e.message, await ev('JSON.stringify([__stall.status.slice(-4),__stall.sock])')); }
   }
   if (save) { const { profile } = await send('Profiler.stop'); (await import('node:fs')).writeFileSync(save, JSON.stringify({ profile, long: await ev('JSON.stringify(__stall.long)'), origin: await ev('performance.timeOrigin') })); }
