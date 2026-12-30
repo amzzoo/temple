@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { LANDS, PONDS, PEAK, POOL, STUPA } from '../shared/yama.js';
 import { PEEK } from './near-far.js';
+import { FIN_GLSL } from './finish.js';
 import { Mould, TAU, rgb, rnd, seedAt, span } from './yama-forms.js';
 
 const glsl = (hex) => `vec3(${rgb(hex).map((v) => v.toFixed(4)).join()})`;
@@ -34,7 +35,7 @@ const PLACE = `vec4 w=vec4(p,1.);
   w=modelMatrix*w; wpos=w.xyz; nrm=normalize(n); gl_Position=projectionMatrix*viewMatrix*w;`;
 const HEAD = 'varying vec3 wpos,nrm; uniform float clock; uniform vec4 peek; uniform sampler2D grain;\n';
 
-export function materials(uniforms) {
+export function materials(uniforms, lowPower = false) {
   const make = (name, vert, frag, { extra = {}, ...rest } = {}) => { const m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...uniforms, ...extra }, vertexShader: vert, fragmentShader: frag, ...rest }); m.name = name; return m; };
   // 宝石和金属：shine 1 是金银，0 是花叶，中间是宝石；颜色超过 1 的自己发光
   const jewel = (sway) => make('jewel', `attribute float shine; varying vec3 col; varying float sh; ${HEAD}
@@ -43,14 +44,18 @@ export function materials(uniforms) {
       #ifdef USE_INSTANCING_COLOR
       if(sh<.9) col*=instanceColor;
       #endif
-      ${PLACE} }`, `varying vec3 col; varying float sh; ${HEAD}${AIR}
+      #ifdef USE_INSTANCING
+        col*=.88+.2*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7); // 一件和一件不同
+      #endif
+      ${PLACE} }`, `${lowPower ? '#define FIN_LOW\n' : ''}varying vec3 col; varying float sh; ${HEAD}${AIR}${FIN_GLSL}
     void main(){ if(wpos.y>peek.y-1.9){ ${PEEK} } // 脚下的地不打网点
       vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm); if(dot(N,V)<0.) N=-N;
-      float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02), nv=max(dot(N,V),0.), fr=pow(1.-nv,4.), metal=step(.9,sh), g=texture2D(grain,wpos.xz*.19+wpos.y*vec2(.31,.23)).r;
+      float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02), nv=max(dot(N,V),0.), fr=pow(1.-nv,4.), metal=step(.9,sh), g=texture2D(grain,wpos.xz*.19+wpos.y*vec2(.31,.23)).r, jewel=smoothstep(.2,.45,sh);
+      vec3 c0=mix(col,finTone(col,wpos),jewel); N=finTurn(N,jewel*(.06+.1*metal)); nv=max(dot(N,V),0.); fr=pow(1.-nv,4.); // 宝石的纹脉、金银的细磨（finish.js）
       vec3 R=reflect(-V,N), sky=heaven(R); float key=max(dot(N,LAMP)*.62+.38,0.), hot=pow(max(dot(R,LAMP),0.),mix(18.,46.,sh));
-      vec3 c=col*(around(N)+${glsl(0xfff1da)}*key*.62)*(.88+.24*g);
-      c=mix(c,col*(sky*1.05+.16)+col*hot*1.5+c*.24,metal*.8);
-      float gem=(1.-metal)*smoothstep(.2,.45,sh); c+=gem*(sky*(.1+.55*fr)+hot*.55+col*(.1+.35*fr*fr));
+      vec3 c=c0*(around(N)+${glsl(0xfff1da)}*key*.62)*(.88+.24*g);
+      c=mix(c,c0*(sky*1.05+.16)+c0*hot*(2.2-2.6*finRough)+c*.24,metal*.8);
+      float gem=(1.-metal)*smoothstep(.2,.45,sh); c+=gem*(sky*(.1+.55*fr)*(1.25-1.4*finRough)+hot*.55+c0*(.1+.2*fr)+finRim*pow(1.-nv,2.6)*.34);
       c+=(1.-metal)*(1.-gem)*col*.12+col*lamp*1.6;
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true });
 

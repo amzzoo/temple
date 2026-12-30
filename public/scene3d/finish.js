@@ -50,12 +50,11 @@ function occlusion(P, ground, most) {
   const fine = new Uint8Array(dim[0] * dim[1] * dim[2]), big = dim.map((v) => (v >> 2) + 1), rough = new Uint8Array(big[0] * big[1] * big[2]);
   for (let t = 0; t < P.length; t += 9) {
     const a = [P[t], P[t + 1], P[t + 2]], u = [P[t + 3] - a[0], P[t + 4] - a[1], P[t + 5] - a[2]], v = [P[t + 6] - a[0], P[t + 7] - a[1], P[t + 8] - a[2]];
-    const n = Math.max(1, Math.ceil(Math.hypot(...u) / cell * 1.3)), m = Math.max(1, Math.ceil(Math.hypot(...v) / cell * 1.3));
+    const n = Math.max(1, Math.ceil(Math.hypot(...u) / cell * 1.1)), m = Math.max(1, Math.ceil(Math.hypot(...v) / cell * 1.1));
     for (let i = 0; i <= n; i++) for (let j = 0, q = i / n; j <= m; j++) { const w = j / m; if (q + w > 1.0001) break;
       const x = Math.floor((a[0] + u[0] * q + v[0] * w - org[0]) / cell), y = Math.floor((a[1] + u[1] * q + v[1] * w - org[1]) / cell), z = Math.floor((a[2] + u[2] * q + v[2] * w - org[2]) / cell);
-      fine[x + dim[0] * (y + dim[1] * z)] = 1; }
+      const c = x + dim[0] * (y + dim[1] * z); if (!fine[c]) { fine[c] = 1; rough[(x >> 2) + big[0] * ((y >> 2) + big[1] * (z >> 2))]++; } }
   }
-  for (let z = 0, i = 0; z < dim[2]; z++) for (let y = 0; y < dim[1]; y++) for (let x = 0; x < dim[0]; x++, i++) if (fine[i]) rough[(x >> 2) + big[0] * ((y >> 2) + big[1] * (z >> 2))]++;
   const fade = STEPS.map((s) => 1 - (s / 19) ** 1.4), floor = ground === null ? -1e9 : ground - 1e-3;
   return (px, py, pz, nx, ny, nz) => {
     let sum = 0, all = 0; const X = (px - org[0]) / cell + nx * .9, Y = (py - org[1]) / cell + ny * .9, Z = (pz - org[2]) / cell + nz * .9, g = (floor - org[1]) / cell;
@@ -72,8 +71,8 @@ function occlusion(P, ground, most) {
   };
 }
 // crease：两面夹角小于它就圆滑地接（度）；大于它的留住棱。shade：最暗处压掉几成。ground：地面的高（压暗底部），没有就 null。
-// refine：压暗在一条边的中间差得比这多，就把那条边切开；0 不切。glowing：颜色超过 1 的自己发光，不压
-export function polish(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 1e6 } = {}) {
+// refine：压暗在一条边的中间差得比这多，就把那条边切开；0 不切。颜色超过 1 的自己发光，不压；发光写在别的属性里的，用 glow: ['mat', 2] 说明是哪一个
+export function polish(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 6e5, glow = null } = {}) {
   const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, n = P.length / 9, lim = Math.cos(crease * Math.PI / 180);
   const rest = Object.entries(src.attributes).filter(([k, a]) => !['position', 'normal', 'surface'].includes(k) && !a.isInstancedBufferAttribute).map(([k, a]) => ({ k, size: a.itemSize, a: a.array }));
   // 每个角：同一点上、夹角不大的那些面，照面积平均。大面的法线几乎不动，倒角那一条就从一面匀到另一面
@@ -91,29 +90,41 @@ export function polish(g, { crease = 57, shade = .78, ground = null, refine = .1
     for (let e = first[ids[c]]; e >= 0; e = next[e]) { const s = e / 3 | 0; if (F[s * 3] * a + F[s * 3 + 1] * b + F[s * 3 + 2] * d >= lim * len[s] * len[t]) { const w = turn[e]; x += F[s * 3] * w; y += F[s * 3 + 1] * w; z += F[s * 3 + 2] * w; } }
     const l = Math.hypot(x, y, z) || 1; N[c * 3] = x / l; N[c * 3 + 1] = y / l; N[c * 3 + 2] = z / l;
   }
-  const shut = shade > 0 ? occlusion(P, ground, voxels) : null;
-  const corner = (c) => ({ p: P.subarray(c * 3, c * 3 + 3), n: N.subarray(c * 3, c * 3 + 3), r: rest.map(({ a, size }) => a.subarray(c * size, c * size + size)), s: null });
-  const dark = (v) => (v.s ??= shut ? shut(v.p[0], v.p[1], v.p[2], v.n[0], v.n[1], v.n[2]) : 0), mean = (a, b) => Array.from(a, (v, i) => (v + b[i]) / 2);
-  const half = (a, b) => { const m = { p: mean(a.p, b.p), n: mean(a.n, b.n), r: a.r.map((v, i) => mean(v, b.r[i])), s: null }, l = Math.hypot(...m.n) || 1; m.n = m.n.map((v) => v / l); return m; };
-  const out = [], tint = rest.findIndex((r) => r.k === 'color'), weld = hasher(), index = [];
-  const key = new Array(6 + rest.reduce((k, r) => k + r.size, 0));
-  const emit = (v) => {
-    const k = shut ? 1 - shade * Math.min(1, dark(v) * 1.25) : 1, extra = v.r.map((a, i) => (i === tint && Math.max(a[0], a[1], a[2]) <= 1 ? [a[0] * k, a[1] * k, a[2] * k] : a)); let o = 0;
-    for (let i = 0; i < 3; i++) key[o++] = Math.round(v.p[i] * 1000); for (let i = 0; i < 3; i++) key[o++] = Math.round(v.n[i] * 300); for (const a of extra) for (let i = 0; i < a.length; i++) key[o++] = Math.round(a[i] * 500);
-    const id = weld.id(key); if (id === out.length) out.push([v.p, v.n, ...extra]); index.push(id);
+  const shut = shade > 0 ? occlusion(P, ground, Math.min(voxels, 6e4 + n * 150)) : null;
+  // 位置、法线、颜色……都一样的角并成一个顶点；压暗每个顶点只算一次
+  const E = rest.reduce((k, r) => k + r.size, 0), at = (key, i = 0) => { let o = 0; for (const r of rest) { if (r.k === key) return o + i; o += r.size; } return -1; };
+  const vp = [], vn = [], ve = [], vs = [], mate = [], head = new Int32Array(points.count).fill(-1), index = [], tint = at('color'), lamp = glow ? at(...glow) : -1;
+  const vert = (c) => {
+    const x = N[c * 3], y = N[c * 3 + 1], z = N[c * 3 + 2], q = ids[c]; let s = -1;
+    find: for (let v = head[q]; v >= 0; v = mate[v]) {
+      if (Math.abs(vn[v * 3] - x) + Math.abs(vn[v * 3 + 1] - y) + Math.abs(vn[v * 3 + 2] - z) > .006) continue; s = vs[v];
+      let o = v * E; for (const r of rest) for (let i = 0; i < r.size; i++) if (Math.abs(ve[o++] - r.a[c * r.size + i]) > .002) continue find; return v;
+    }
+    const v = vs.length; vp.push(P[c * 3], P[c * 3 + 1], P[c * 3 + 2]); vn.push(x, y, z); for (const r of rest) for (let i = 0; i < r.size; i++) ve.push(r.a[c * r.size + i]);
+    vs.push(s >= 0 || !shut ? Math.max(0, s) : shut(P[c * 3], P[c * 3 + 1], P[c * 3 + 2], x, y, z)); mate.push(head[q]); head[q] = v; return v;
   };
-  const split = (a, b) => { if (!shut || !refine || Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) < shortest) return null; const m = half(a, b); return Math.abs(dark(m) - (dark(a) + dark(b)) / 2) > refine ? m : null; };
+  const known = new Map(), half = (a, b) => { // 一条边的中点：差得多才切
+    const dx = vp[a * 3] - vp[b * 3], dy = vp[a * 3 + 1] - vp[b * 3 + 1], dz = vp[a * 3 + 2] - vp[b * 3 + 2]; if (dx * dx + dy * dy + dz * dz < shortest * shortest) return -1;
+    const k = Math.min(a, b) * 67108864 + Math.max(a, b), old = known.get(k); if (old !== undefined) return old;
+    const p = [0, 1, 2].map((i) => (vp[a * 3 + i] + vp[b * 3 + i]) / 2), m = [0, 1, 2].map((i) => vn[a * 3 + i] + vn[b * 3 + i]), l = Math.hypot(...m) || 1, d = shut(...p, m[0] / l, m[1] / l, m[2] / l); let v = -1;
+    if (Math.abs(d - (vs[a] + vs[b]) / 2) > refine) { v = vs.length; vp.push(...p); vn.push(m[0] / l, m[1] / l, m[2] / l); for (let i = 0; i < E; i++) ve.push((ve[a * E + i] + ve[b * E + i]) / 2); vs.push(d); mate.push(-1); }
+    known.set(k, v); return v;
+  };
   const cut = (a, b, c, deep) => {
-    const x = deep && split(a, b), y = deep && split(b, c), z = deep && split(c, a), d = deep - 1;
-    if (x && y && z) { cut(a, x, z, d); cut(x, b, y, d); cut(z, y, c, d); cut(x, y, z, d); }
-    else if (x && y) { cut(x, b, y, d); cut(a, x, y, d); cut(a, y, c, d); } else if (y && z) { cut(y, c, z, d); cut(b, y, z, d); cut(b, z, a, d); } else if (z && x) { cut(z, a, x, d); cut(c, z, x, d); cut(c, x, b, d); }
-    else if (x) { cut(a, x, c, d); cut(x, b, c, d); } else if (y) { cut(b, y, a, d); cut(y, c, a, d); } else if (z) { cut(c, z, b, d); cut(z, a, b, d); }
-    else { emit(a); emit(b); emit(c); }
+    const x = deep ? half(a, b) : -1, y = deep ? half(b, c) : -1, z = deep ? half(c, a) : -1, d = deep - 1, X = x >= 0, Y = y >= 0, Z = z >= 0;
+    if (X && Y && Z) { cut(a, x, z, d); cut(x, b, y, d); cut(z, y, c, d); cut(x, y, z, d); }
+    else if (X && Y) { cut(x, b, y, d); cut(a, x, y, d); cut(a, y, c, d); } else if (Y && Z) { cut(y, c, z, d); cut(b, y, z, d); cut(b, z, a, d); } else if (Z && X) { cut(z, a, x, d); cut(c, z, x, d); cut(c, x, b, d); }
+    else if (X) { cut(a, x, c, d); cut(x, b, c, d); } else if (Y) { cut(b, y, a, d); cut(y, c, a, d); } else if (Z) { cut(c, z, b, d); cut(z, a, b, d); }
+    else index.push(a, b, c);
   };
-  for (let t = 0; t < n; t++) cut(corner(t * 3), corner(t * 3 + 1), corner(t * 3 + 2), 5);
-  const made = new T.BufferGeometry(), set = (k, i, size) => { const a = new Float32Array(out.length * size); out.forEach((v, j) => a.set(v[i], j * size)); made.setAttribute(k, new T.BufferAttribute(a, size)); };
-  set('position', 0, 3); set('normal', 1, 3); rest.forEach((r, i) => set(r.k, i + 2, r.size));
-  made.setIndex(new T.BufferAttribute(out.length < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1)); made.computeBoundingSphere(); made.computeBoundingBox();
+  const deep = shut && refine ? 5 : 0; for (let t = 0; t < n; t++) cut(vert(t * 3), vert(t * 3 + 1), vert(t * 3 + 2), deep);
+  if (shut && tint >= 0) for (let v = 0; v < vs.length; v++) {
+    const o = v * E + tint; if (Math.max(ve[o], ve[o + 1], ve[o + 2]) > 1) continue;
+    const k = 1 - shade * Math.min(1, vs[v] * 1.25) * (lamp < 0 ? 1 : Math.max(0, 1 - ve[v * E + lamp] * 2)); ve[o] *= k; ve[o + 1] *= k; ve[o + 2] *= k;
+  }
+  const made = new T.BufferGeometry(), count = vs.length; made.setAttribute('position', new T.BufferAttribute(new Float32Array(vp), 3)); made.setAttribute('normal', new T.BufferAttribute(new Float32Array(vn), 3));
+  for (const r of rest) { const a = new Float32Array(count * r.size), o = at(r.k); for (let v = 0; v < count; v++) for (let i = 0; i < r.size; i++) a[v * r.size + i] = ve[v * E + o + i]; made.setAttribute(r.k, new T.BufferAttribute(a, r.size)); }
+  made.setIndex(new T.BufferAttribute(count < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1)); made.computeBoundingSphere(); made.computeBoundingBox();
   if (src !== g) src.dispose(); g.dispose(); return made;
 }
 
@@ -149,13 +160,13 @@ void finSort(vec3 c){ vec3 q=c/max(max(c.r,c.g),max(c.b,.001));
 vec3 finTone(vec3 c,vec3 p){
   finSort(c); vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
   #ifndef FIN_LOW
-    b=texture2D(finTex,uv*.71+.37); vec2 g=(b.ba-.5)*2.; finBend=vec3(g.x,.6*g.x+.8*g.y,g.y); finDust=smoothstep(.42,.6,length(g));
+    b=texture2D(finTex,uv*.71+.37); vec2 g=(b.ba-.5)*2.; finBend=vec3(g.x,.6*g.x+.8*g.y,g.y); finDust=smoothstep(.33,.45,length(g));
   #endif
   float top=max(max(c.r,c.g),max(c.b,.001)), low=min(c.r,min(c.g,c.b))/top, metal=max(finGold,finSilver), cloud=a.r, vein=clamp(a.g*.75+b.g*.55,0.,1.);
   vec3 gem=c*(.62+.72*cloud);
   float blue=step(.999,c.b/top)*(1.-smoothstep(.2,.45,c.r/top)), red=step(.999,c.r/top)*(1.-smoothstep(.3,.6,low))*(1.-metal), pale=smoothstep(.45,.75,low)*(1.-metal);
   gem=mix(gem,gem*1.9+top*.05,vein*.55*(1.-pale));                                                 // 宝石里面的纹脉
-  gem=mix(gem,vec3(.8,.52,.13),blue*finDust*smoothstep(.45,.75,cloud)*.8);                               // 琉璃里的金星
+  gem=mix(gem,vec3(.8,.52,.13),blue*finDust*smoothstep(.3,.65,cloud)*.85);                               // 琉璃里的金星
   gem*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+uv.y*1.7+b.r*3.)),red*.75);                   // 玛瑙、赤珠的层纹
   gem=mix(gem,c*(.86+.2*cloud)*(1.-vein*vec3(.2,.13,.09))*(1.+.07*cos(vec3(0.,2.1,4.2)+cloud*15.+b.r*4.)),pale); // 砗磲、白玉：淡纹，一点虹光
   finRough=mix(.16+.2*b.r+.1*vein,.2+.24*b.r*a.r+.1*b.r,metal); finClear=1.-metal; finRim=mix(mix(c,vec3(top)*vec3(1.,.62,.24),blue*.6),c*vec3(1.05,.8,.82),pale); // 薄边透出的是另一色：青琉璃边金，砗磲、颇梨边红
@@ -214,10 +225,10 @@ export function reflections(renderer, { zenith = 0x4a78bd, sky = 0xb4d3e6, horiz
 
 export function createFinish({ renderer = null, lowPower = false, bevel = .035 } = {}) {
   return {
-    texture: finishTexture(),
+    low: lowPower, texture: finishTexture(),
     // 太小的（最短边不到 13 厘米）和手机：照旧的直角盒子，只有六面
     box: (x0, y0, z0, x1, y1, z1, r = bevel) => chamferBox(x0, y0, z0, x1, y1, z1, lowPower || Math.min(x1 - x0, y1 - y0, z1 - z0) < .13 ? 0 : r),
-    polish: (g, o = {}) => polish(g, { ...o, ...(lowPower ? { refine: 0, voxels: 5e5 } : {}) }),
+    polish: (g, o = {}) => polish(g, { ...o, ...(lowPower ? { refine: 0, voxels: 3e5 } : {}) }),
     dress: (m, o = {}) => dress(m, { low: lowPower, ...o }),
     reflections: (o) => (renderer ? reflections(renderer, o) : null),
   };

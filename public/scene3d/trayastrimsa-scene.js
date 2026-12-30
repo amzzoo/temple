@@ -85,16 +85,16 @@ class Mould {
   }
   // 墙上的拱龛：金边、宝石底、一朵莲；d 是朝外的方向
   niche(x, y, z, d, w, h, hex, flower) {
-    const rim = (k, dz) => { const a = w / 2 * k, b = y + (h - w / 2) , q = [[x - a, y + (1 - k), z + dz * d], [x + a, y + (1 - k), z + dz * d]]; for (let i = 0; i <= 10; i++) { const t = i / 10 * Math.PI; q.push([x + Math.cos(t) * a, b + Math.sin(t) * a * (1 + .22 * Math.sin(t) ** 6), z + dz * d]); } return q; };
+    const rim = (k, dz) => { const a = w / 2 * k, b = y + (h - w / 2) , q = [[x - a, y + (1 - k), z + dz * d], [x + a, y + (1 - k), z + dz * d]]; for (let i = 0; i <= 8; i++) { const t = i / 8 * Math.PI; q.push([x + Math.cos(t) * a, b + Math.sin(t) * a * (1 + .22 * Math.sin(t) ** 6), z + dz * d]); } return q; };
     const lay = (a, b, c) => { for (let i = 0; i < a.length; i++) { const j = (i + 1) % a.length; d > 0 ? this.quad(a[i], a[j], b[j], b[i], c) : this.quad(a[j], a[i], b[i], b[j], c); } };
-    const line = [[1.02, .02], [1, .1, C.shell], [.93, .13, C.shell], [.9, .1, C.shell], [.88, .15, C.gold], [.82, .17, C.gold], [.78, .12, C.gold], [.76, .035, C.gold]]; // 一道道线脚：外白内金，里面退进去
+    const line = fin.low ? [[1.02, .02], [1, .1, C.shell], [.88, .13, C.gold], [.76, .035, C.gold]] : [[1.02, .02], [1, .1, C.shell], [.91, .11, C.shell], [.88, .16, C.gold], [.8, .16, C.gold], [.76, .035, C.gold]]; // 一道道线脚：外白内金，里面退进去
     for (let i = 1; i < line.length; i++) lay(rim(...line[i - 1]), rim(...line[i]), line[i][2]);
     const q = rim(.76, .035); for (let i = 1; i < q.length - 1; i++) d > 0 ? this.tri(q[0], q[i], q[i + 1], rgb(hex)) : this.tri(q[0], q[i + 1], q[i], rgb(hex));
     const petal = (t, a, b, e, up, c) => { // 一瓣：中间鼓起
       const P = (r, o, f) => [x + Math.cos(t + o) * r, y + h * .56 + Math.sin(t + o) * r, z + f * d], m = P((a + b) / 2, 0, up), e4 = [P(a, 0, .04), P((a + b) * .55, -e, .05), P(b, 0, .05), P((a + b) * .55, e, .05)];
       for (let i = 0; i < 4; i++) { const u = e4[i], v = e4[(i + 1) % 4]; d > 0 ? this.tri(u, v, m, rgb(c)) : this.tri(v, u, m, rgb(c)); }
     };
-    for (let i = 0; i < 8; i++) { petal(i / 8 * Math.PI * 2, .12, .64, .3, .13, flower); petal((i + .5) / 8 * Math.PI * 2, .08, .36, .32, .17, C.gold); }
+    for (let i = 0; i < 8; i++) { petal(i / 8 * Math.PI * 2, .12, .64, .3, .13, flower); if (!fin.low) petal((i + .5) / 8 * Math.PI * 2, .08, .36, .32, .17, C.gold); }
     this.box(x - .5, y + .42, z + Math.min(0, .16 * d), x + .5, y + .56, z + Math.max(0, .16 * d), C.gold);
   }
   bud(x, y, z, r, hex = C.crystal) { return this.lathe(x, z, [[r * .5, y, C.gold], [r, y + r * .7, hex], [r * .7, y + r * 1.6, hex], [.001, y + r * 2.5, hex]], 6); }
@@ -222,7 +222,7 @@ function materials(tex, peek, clock) {
         float on=1.-smoothstep(-.04,.04,road); vec2 cell=fract(p/2.)-.5; float an=atan(cell.y,cell.x), pet=length(cell)*(1.-.22*abs(cos(an*4.)))-.21;
         vec3 r=mix(${glsl(0xf3e6c8)},${glsl(0xe0c79a)},n2*.6+fa.r*.5); r=mix(r,r*vec3(.8,.72,.6),veins*.45); r=mix(r,${glsl(0x8fc0c4)},line(pet,.018)*.8*step(road,-.9)); r=mix(r,${glsl(0x2f6aa8)},line(road+.62,.07));
         cut=mix(cut,.012*smoothstep(.0,.05,-pet)-.01*line(pet,.02),on); c=mix(c,r,on); float rim=line(road+.2,.2); c=mix(c,${glsl(C.gold)},rim); gilt=max(gilt*(1.-on),rim); soft*=1.-on; cut=mix(cut,.03*(1.-smoothstep(.12,.2,abs(road+.2))),smoothstep(-.5,-.4,road));
-        vec4 me=peek.w>.5?finBody(wpos,peek.xyz):vec4(0.); c=mix(c,me.rgb,me.a*.3*(1.-soft)); // 光地上淡淡的倒影
+        vec4 me=peek.w>.5?finBody(wpos,peek.xyz):vec4(0.); c=mix(c,me.rgb,me.a*.5*(1.-soft)); // 光地上淡淡的倒影
         diffuseColor.rgb=c*(1.-.62*pl.g)*.78;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.2,.85,soft)+.12*n3+.1*veins,.26+.1*n3,gilt);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gilt*.75;')
@@ -301,7 +301,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // 城的一面（朝 +z 是城外）：金城银门。墙、行树、栏杆都在墙的厚度 CITY.wall 以内
 function cityside() {
-  const m = new Mould(), { half: c, gate: g, wall: w } = CITY, top = 5.4;
+  const m = new Mould({ refine: .2, shortest: 1.2 }), { half: c, gate: g, wall: w } = CITY, top = 5.4;
   for (const s of [-1, 1]) {
     const bar = (a, b, y0, z0, y1, z1, hex, k) => m.box(s > 0 ? a : -b, y0, z0, s > 0 ? b : -a, y1, z1, hex, k);
     bar(g, c, 0, -w, .55, .2, C.deep); bar(g, c, .55, -w + .08, .75, .14, C.gold); bar(g + .1, c, .75, -.62, top, .02, 0xd9a24a, .92);
@@ -312,7 +312,7 @@ function cityside() {
     }
     for (let x = g + 3.5; x < c - 1; x += 1.6) m.bud(s * x, top + .66, -.3, .26, C.gold); // 墙头的宝珠
     bar(g + 2.6, c, .78, .7, .86, .78, C.gold); bar(g + 2.6, c, .3, .71, .36, .77, C.silver); for (let x = g + 2.6; x < c; x += 1.6) bar(x, x + .1, 0, .69, 1, .79, C.gold); // 栏楯
-    bar(g, g + 2.4, 0, -w, .8, w, C.deep); bar(g + .08, g + 2.3, .8, -.72, 6.2, .72, C.silver); for (const y of [.8, 3.3, 5.6]) bar(g + .02, g + 2.36, y, -.78, y + .22, .78, C.gold); // 门墩：银
+    bar(g, g + 2.4, 0, -w, .8, w, C.deep); bar(g + .08, g + 2.3, .8, -.72, 6.2, .72, C.silver); for (const y of [.8, 5.6]) bar(g + .02, g + 2.36, y, -.78, y + .22, .78, C.gold); // 门墩：银
     for (const [z, d] of [[.64, 1], [-.64, -1]]) m.niche(s * (g + 1.2), 1.15, z, d, 1.7, 4.2, C.lapis, C.crystal);
   }
   m.box(-g - 2.6, 6.2, -.95, g + 2.6, 6.75, .95, C.lapis); m.box(-g - 2.8, 6.75, -1.15, g + 2.8, 6.95, 1.15, C.gold); m.box(-g, 5.2, -.3, g, 5.5, .3, C.gold); m.box(-g, 5.5, -.18, g, 6.2, .18, C.silver);
@@ -327,7 +327,7 @@ const corbel = () => new Mould().lathe(0, 0, [[.52, 0, C.deep], [.52, .5, C.deep
 
 // 善法堂：真金堂基、琉璃屋顶、四门；立在地上的只有四角的柱子和中柱
 function dharmaHall() {
-  const m = new Mould(), h = HALL.half, e = 6.1;
+  const m = new Mould({ refine: .2, shortest: 1.2 }), h = HALL.half, e = 6.1;
   m.box(-h - 2.2, 0, -h - 2.2, h + 2.2, .03, h + 2.2, C.lapis); m.box(-h - 1.7, 0, -h - 1.7, h + 1.7, .06, h + 1.7, C.gold);
   for (let i = -5; i <= 5; i++) { m.box(i * 2.1 - .03, .06, -h, i * 2.1 + .03, .066, h, 0x9a5a1c); m.box(-h, .06, i * 2.1 - .03, h, .066, i * 2.1 + .03, 0x9a5a1c); }
   for (let k = 0; k < 2; k++) for (let i = 0; i < 16; i++) { // 地上的莲花
@@ -569,7 +569,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   many('wall-corbel', corbel(), mat.stone, towers.map(([x, z, k]) => [x, 0, z])); const kiosk = kit.get('mandapa'), kioskFar = thin(() => kiosk, .34); swap('wall-tower', share(kiosk), kioskFar, mat.stone, towers.map(([x, z, k]) => [x, 7.25, z, 0, k]), 34);
 
   // 善法堂：中柱、帝释座，左右各十六座（四门之间的走道空着）
-  swap('hall', dharmaHall(), thin(dharmaHall, .3), mat.stone, [[HALL.x, 0, HALL.z]], 58); add('hall-pillar', kit.get('gemPillar'), mat.stone, HALL.x, .05, HALL.z - .36, .95, .74); add('throne', throne(), mat.stone, HALL.x, .06, HALL.z);
+  swap('hall', dharmaHall(), thin(dharmaHall, .7), mat.stone, [[HALL.x, 0, HALL.z]], 58); add('hall-pillar', kit.get('gemPillar'), mat.stone, HALL.x, .05, HALL.z - .36, .95, .74); add('throne', throne(), mat.stone, HALL.x, .06, HALL.z);
   const seats = []; for (const s of [-1, 1]) for (const x of [4.6, 7]) for (const f of [-1, 1]) for (let i = 0; i < 4; i++) seats.push([HALL.x + s * x, .06, HALL.z + f * (2.7 + i * 1.95), 0]);
   swap('seats', cushion(), thin(cushion, .3), mat.stone, seats, 30);
   // 帝释宫

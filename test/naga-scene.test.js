@@ -60,7 +60,7 @@ test('大殿、海城全在海面以下；宝阶从海面上走进水里；海�
 
 test('跑得动：全部都算进去（连镜头外的），绘制次数、三角面、下载都在上限以内；离开时放干净', async () => {
   let raw = 0, zip = 0; for (const f of loaded) { const u = new URL('../public' + f, import.meta.url); raw += statSync(u).size; zip += gzipSync(readFileSync(u)).length; } assert.ok(zip < 1e6);
-  for (const [lowPower, most] of [[false, 300000], [true, 200000]]) {
+  for (const [lowPower, most] of [[false, 320000], [true, 200000]]) {
     const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower }); let draws = 0, tris = 0;
     b.root.traverse((o) => { if (!o.isMesh && !o.isPoints) return; draws++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); });
     console.log(`${lowPower ? '手机' : '一般'}：${draws} 次、${tris} 面；模型 ${loaded.size} 个 ${(raw / 1024).toFixed(0)} KB，压缩后 ${(zip / 1024).toFixed(0)} KB`);

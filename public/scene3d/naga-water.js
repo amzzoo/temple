@@ -4,6 +4,7 @@
 //   阳光往下走先丢红、再丢绿（sunk），越深越蓝；殿、灯、宝珠自己发光，雾只遮一半。
 import * as T from '../vendor/three.module.min.js';
 import { PEEK } from './near-far.js';
+import { FIN_GLSL, finishTexture } from './finish.js';
 import { SEA, FLOOR, HALL, LAMPS, STAIRS } from '../shared/naga.js';
 
 export const SUN = new T.Vector3(.3, .84, -.45).normalize(); // 太阳在前面高处：往下走时迎着光
@@ -79,8 +80,8 @@ const PLACE = `vec4 q=vec4(transformed,1.);
 #endif
 `;
 
-export function materials(tex) {
-  const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic } };
+export function materials(tex, lowPower = false) {
+  const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic }, finTex: { value: finishTexture() } };
   // 殿、阶、栏楯、珊瑚……：顶点颜色加 mat = (金属, 亮面, 发光)
   const solid = (defines = {}) => new T.ShaderMaterial({
     uniforms: U, defines, side: T.DoubleSide,
@@ -88,6 +89,9 @@ export function materials(tex) {
       void main(){ vec3 transformed=position; vC=color; vM=mat;
         #ifdef USE_INSTANCING_COLOR
           vC*=instanceColor;
+        #endif
+        #ifdef USE_INSTANCING
+          vC*=.88+.2*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7); // 一件和一件不同
         #endif
         ${PLACE}
         #ifdef SWAY
@@ -98,14 +102,18 @@ export function materials(tex) {
           n=mat3(instanceMatrix)*n;
         #endif
         vec4 w4=modelMatrix*q; wpos=w4.xyz; vN=mat3(modelMatrix)*n; gl_Position=projectionMatrix*viewMatrix*w4; }`,
-    fragmentShader: `varying vec3 wpos,vN,vC,vM; uniform vec4 peek; ${WATER}${LIGHT}
+    fragmentShader: `${lowPower ? '#define FIN_LOW\n' : ''}varying vec3 wpos,vN,vC,vM; uniform vec4 peek; ${WATER}${LIGHT}${FIN_GLSL}
       void main(){
         #ifndef FAR
         ${PEEK}
         #endif
         vec3 N=normalize(vN); if(dot(N,cameraPosition-wpos)<0.) N=-N;
-        float wear=texture2D(grain,wpos.xz*.23+wpos.y*vec2(.31,.27)).r;
-        vec3 c=lit(vC*(.80+wear*.38),vM.x,vM.y,vM.z,N,wpos);
+        #ifdef FAR
+        vec3 c=lit(vC*(.80+.38*texture2D(grain,wpos.xz*.23+wpos.y*vec2(.31,.27)).r),vM.x,vM.y,vM.z,N,wpos);
+        #else
+        vec3 tone=finTone(vC,wpos); N=finTurn(N,.06+.1*vM.x); // 宝石的纹脉、金的细磨（finish.js）
+        vec3 c=lit(tone,vM.x,vM.y*(1.3-1.6*finRough),vM.z,N,wpos); c+=finRim*pow(1.-max(dot(N,normalize(cameraPosition-wpos)),0.),2.6)*.16*vM.y*(1.-vM.x);
+        #endif
         gl_FragColor=vec4(veil(c,wpos,min(1.,vM.z*.6)),1.);${END}}`,
   });
   return { U, solid: solid(), far: solid({ FAR: 1 }), sway: solid({ SWAY: 1, FAR: 1 }), ground: ground(U) };
