@@ -14,7 +14,7 @@ export const STEPS = 6; // 同时看得见几圈涟漪
 export const AIR = `
 const vec3 LAMP=vec3(-.46,.55,.70);
 vec3 heaven(vec3 d){ float h=abs(d.y); // 地底下的天就是翻过来的天
-  vec3 c=mix(${glsl(0xffe9cd)},${glsl(0xf6d9d0)},smoothstep(.0,.10,h)); c=mix(c,${glsl(0xc3d9e6)},smoothstep(.05,.27,h)); c=mix(c,${glsl(0x7fb2cf)},smoothstep(.2,.58,h)); c=mix(c,${glsl(0x4f86b4)},smoothstep(.5,1.,h));
+  vec3 c=mix(${glsl(0xffe9cd)},${glsl(0xf0dcd2)},smoothstep(.0,.10,h)); c=mix(c,${glsl(0xc3d9e6)},smoothstep(.05,.27,h)); c=mix(c,${glsl(0x74a9ca)},smoothstep(.2,.58,h)); c=mix(c,${glsl(0x427aac)},smoothstep(.5,1.,h));
   return c+${glsl(0xffd2a0)}*.20*pow(max(0.,dot(normalize(vec3(d.x,h*.6,d.z)),normalize(vec3(-.55,.05,-.83)))),7.); }
 vec3 around(vec3 n){ return mix(${glsl(0xe9cdb4)}*.68,${glsl(0xe6eef2)}*.68,n.y*.5+.5); }
 vec3 veil(vec3 c,vec3 p){ vec3 v=p-EYE; float d=length(v); v/=d; return mix(c,heaven(vec3(v.x,clamp(abs(v.y),.015,.14),v.z)),(1.-exp(-pow(d*.00125,1.6)))*.95); }
@@ -23,7 +23,7 @@ vec3 mirror(vec3 r){ float h=abs(r.y),t=atan(r.z,r.x),row=.5+.5*sin(t*7.+2.*sin(
   return c+${glsl(0xfff0d8)}*(3.2*smoothstep(.93,.985,k)+.5*smoothstep(.6,.95,k)); }
 `;
 // 翻过来画的时候，看的人在地底下
-const EYES = '#ifdef FLIP\n#define EYE vec3(cameraPosition.x,-cameraPosition.y,cameraPosition.z)\n#else\n#define EYE cameraPosition\n#endif\n';
+const EYES = '\n#ifdef FLIP\n#define EYE vec3(cameraPosition.x,-cameraPosition.y,cameraPosition.z)\n#else\n#define EYE cameraPosition\n#endif\n';
 export const HEAD = `${EYES}varying vec3 wpos,nrm; uniform float clock; uniform vec4 peek; uniform sampler2D grain;\n`;
 const PLACE = `vec4 w=vec4(p,1.);
 #ifdef USE_INSTANCING
@@ -139,14 +139,14 @@ export function materials(uniforms, low) {
       vec3 q3=abs(vec3(p,0.)); float e=pow(pow(q3.x/${f2(REACH)},3.)+pow(q3.y/${f2(REACH)},3.),1./3.); if(p.y>0.) e=max(e,p.y/${f2(EDGE_S)}*step(q3.x,130.)); float d=(e-1.)*${f2(REACH)}; // d：离走得到的边多远，外面是正的
       float gold=0.,far=1.-smoothstep(90.,300.,D);
       if(d<0.&&far>0.){ vec2 q=abs(fract(p/18.+.5)-.5); float a=length(q-.5)-.7071,b=min(abs(length(q-vec2(-.5,.5))-.7071),abs(length(q-vec2(.5,-.5))-.7071)),m=min(abs(a),b)*18.; // 七宝纹：四个圆相扣
-        gold=max(line(m,.07),line(m-.32,.022)); float eye=length(q)*18.; gold=max(gold,max(line(eye-1.5,.04),1.-smoothstep(.34,.4,eye))); vec2 s=petal(eye,atan(p.y-floor(p.y/18.+.5)*18.,p.x-floor(p.x/18.+.5)*18.),.4,1.42,8.,0.); if(eye<1.5){ c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe4b9b0)},s.y),smoothstep(0.,.05,s.x)*step(0.,s.y)); k*=.8; }
+        gold=max(line(m,.042),.6*line(m-.26,.014)); float eye=length(q)*18.; gold=max(gold,max(line(eye-1.5,.04),1.-smoothstep(.34,.4,eye))); vec2 s=petal(eye,atan(p.y-floor(p.y/18.+.5)*18.,p.x-floor(p.x/18.+.5)*18.),.4,1.42,8.,0.); if(eye<1.5){ c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe4b9b0)},s.y),smoothstep(0.,.05,s.x)*step(0.,s.y)); k*=.8; }
         c=mix(c,${glsl(0xdcebf0)},smoothstep(0.,1.5,m-.4)*.22); }
       { float rim=max(line(d+1.6,.12),line(d+4.4,.07)),u=fract(atan(p.y,p.x)/${f4(TAU)}*180.)*2.-1.; gold=max(gold,max(rim,line((d+4.1)/2.2-pow(max(0.,1.-u*u),.5),.03)*step(-4.4,d))); } // 边上一圈莲瓣
       { vec2 q=p-${at(HALL)}; float r=length(q); if(r<34.){ float a=atan(q.y,q.x); vec2 s=petal(r,a,15.,25.,32.,0.),t=petal(r,a,8.,17.5,16.,.5); c=mix(c,${glsl(0xeee3d8)},.75); c=mix(c,mix(${glsl(0xfaf2e8)},${glsl(0xa9c9d2)},s.y),smoothstep(0.,.1,s.x)*step(0.,s.y)); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe2b8ae)},t.y),smoothstep(0.,.1,t.x)*step(0.,t.y));
           gold=max(line(r-33.4,.14),max(line(r-30.6,.06),max(line(s.x-.08,.05)*step(0.,s.y)*step(t.x,0.),line(t.x-.08,.05)*step(0.,t.y)))); k*=.72; } } // 圆殿里的地：两圈大莲瓣
       ${GROVES.map((g) => `{ float r=length(p-${at(g)}); gold=max(gold*step(9.3,r),max(line(r-8.6,.10),line(r-9.2,.04))); }`).join('\n')}
       { float r=length(p-vec2(0.,178.)); if(r<10.){ vec2 q=p-vec2(0.,178.); float a=atan(q.y,q.x); vec2 s=petal(r,a,4.,9.4,16.,0.),t=petal(r,a,1.6,6.,12.,.5); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xa9c9d2)},s.y),smoothstep(0.,.1,s.x)*step(0.,s.y)); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe2b8ae)},t.y),smoothstep(0.,.1,t.x)*step(0.,t.y)); gold=max(line(r-9.7,.07),max(line(s.x-.05,.04)*step(0.,s.y)*step(t.x,0.),max(line(t.x-.05,.04)*step(0.,t.y),line(r-1.6,.06)))); k*=.75; } } // 落脚处一朵嵌的莲
-      c=mix(c,${glsl(0xd0a054)},gold); k*=1.-.55*gold;
+      gold*=.86; c=mix(c,${glsl(0xc79a52)},gold); k*=1.-.5*gold;
       vec3 o=c*(.68+${glsl(0xffeed4)}*.42);
       float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),${glsl(0xa08a94)},shut); k*=1.-.35*shut;
       // 踩下去是软的：脚边陷下去一点，一圈涟漪慢慢散开（经「足踏則下，舉則還起」）
@@ -162,7 +162,8 @@ export function materials(uniforms, low) {
 
 // 天：上下一样，地平线底下是翻过来的。大朵的云慢慢变样子
 export function dome(make) {
-  const m = new T.Mesh(new T.SphereGeometry(300, 24, 16), make('sky', [], 'varying vec3 ray; void main(){ ray=position; gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww; }', `#define EYE cameraPosition
+  const m = new T.Mesh(new T.SphereGeometry(300, 24, 16), make('sky', [], 'varying vec3 ray; void main(){ ray=position; gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww; }', `
+#define EYE cameraPosition
     varying vec3 ray; uniform sampler2D grain; uniform float clock; ${AIR}
     void main(){ vec3 d=normalize(ray); float h=abs(d.y); vec3 c=heaven(d); float t=clock*.0007;
       vec2 q=d.xz/(h+.32); float a=texture2D(grain,q*.135+t).r*.6+texture2D(grain,q*.41-t*1.6).r*.4,b=texture2D(grain,q*.135+t+vec2(-.012,.018)).r*.6+texture2D(grain,q*.41-t*1.6+vec2(-.012,.018)).r*.4;
@@ -179,7 +180,8 @@ export function rain(n, make, uniforms) {
     void main(){ u=position.xy; float t=fract(clock/(13.+5.*at.y)+at.z),f=min(1.,t/.42),lie=smoothstep(.93,1.,f),a=at.w*40.+min(t,.42)*(9.+at.x*6.),s=(.11+.09*at.y)*step(at.w,shower.w)*(1.-smoothstep(.93,1.,t)); vec3 q=vec3(position.x*.68,position.y,0.)*s;
       q.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*q.xy; float k=mix(a*.8,1.5708,lie); q.yz=mat2(cos(k),sin(k),-sin(k),cos(k))*q.yz; float r=sqrt(at.x)*shower.z,g=at.y*6.2832*7.;
       wpos=vec3(shower.x+cos(g)*r+sin(t*30.+a)*.7*(1.-f),.035+at.w*.02+(1.-f)*(9.+4.*at.y),shower.y+sin(g)*r+cos(t*23.+a)*.6*(1.-f))+q; col=mix(mix(${glsl(0xeec6be)},${glsl(0xfffdf8)},step(.3,at.w)),${glsl(0xf6dca0)},step(.86,at.y)); gl_Position=projectionMatrix*viewMatrix*vec4(wpos,1.); }`,
-    `#define EYE cameraPosition
+    `
+#define EYE cameraPosition
     varying vec3 col,wpos; varying vec2 u; ${AIR} void main(){ if(length(u*vec2(1.+.4*u.y,1.))>.95) discard; gl_FragColor=vec4(veil(col*(.84+.2*u.y),wpos),1.);${OUT}}`, { extra: uniforms }), 6);
 }
 // 珠子的光晕。rows = [x, y, z, 大小]；倒影里也有

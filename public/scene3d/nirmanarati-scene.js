@@ -81,16 +81,29 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   root.add(glows([[HALL.x, 82.5, HALL.z, 9], [HALL.x, 5, HALL.z, 6], [TOWER.x, TOWER.low + 1.2, TOWER.z, 7], [TOWER.x, 96, TOWER.z, 6], [CLOUD.x, CLOUD.low + 1.4, CLOUD.z, 6], [CLOUD.x, 82, CLOUD.z, 5]], mat.make), rain(low ? 160 : 420, mat.make, { shower }));
 
   // ---------- 人的倒影：自己和别人都照得见；自己另外还有几个影，散在旁边的宝地里（经「一天之身無量處現，見種種影」） ----------
-  const shades = [], FLIP = new T.Matrix4().makeScale(1, -1, 1), A = new T.Matrix4(), ROUND = low ? 0 : 6; let me = null;
+  // 访客是一整批实例（monk-vat.js：姿势存在贴图里，每人一格 aAnim、aFade）：照着抄一份翻到地底下，姿势、淡入淡出都一样。每一种人物一次绘制
+  const shades = new Map(), A = new T.Matrix4(), B = new T.Matrix4(), ROUND = low ? 0 : 6; let me = null;
+  const around = (i, x, z) => { const a = i / 6 * TAU + .5, r = 2.7 + (i % 2) * 2.1; return A.makeTranslation(x + Math.cos(a) * r, 0, z + Math.sin(a) * r).multiply(B.makeRotationY(-a * 2)).multiply(B.makeTranslation(-x, 0, -z)); };
+  const drop = (s) => { s.removeFromParent(); s.dispose(); s.geometry.dispose(); };
+  function shadeOf(o) {
+    let s = shades.get(o.geometry); const need = o.count + ROUND; if (s && s.instanceMatrix.count >= need) return s;
+    if (s) drop(s); const g = new T.BufferGeometry(), cap = Math.max(16, need * 2); g.setIndex(o.geometry.index); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, o.geometry.attributes[k]);
+    for (const k of ['aAnim', 'aFade']) g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(T.DynamicDrawUsage));
+    s = Object.assign(new T.InstancedMesh(g, o.material, cap), { frustumCulled: false, renderOrder: 2, name: 'shade' }); s.scale.y = -1; root.add(s); s.updateMatrixWorld(true); shades.set(o.geometry, s); return s;
+  }
+  const WHO = new T.Matrix4(), TO = new T.Matrix4();
   const reflect = () => {
-    let n = 0; const put = (o, a) => { const s = shades[n] ||= Object.assign(new T.Mesh(), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false, frustumCulled: false, renderOrder: 2, name: 'shade' }); if (!s.parent) root.add(s); n++; s.visible = true; s.geometry = o.geometry; s.material = o.material; s.matrixWorld.multiplyMatrices(FLIP, a ? A.copy(a).multiply(o.matrixWorld) : o.matrixWorld); };
-    if (me) for (const g of scene.children) if (g !== root && g.isGroup && g.visible) for (const who of g.children) {
-      if (!who.visible) continue; const x = who.matrixWorld.elements[12], z = who.matrixWorld.elements[14], own = Math.hypot(x - me.x, z - me.z) < 1 && me.y < 4;
-      who.traverseVisible((o) => { if (!o.isMesh || !o.material?.visible || o.material.transparent || !o.material.isMeshStandardMaterial) return; put(o); if (own) for (let i = 0; i < ROUND; i++) put(o, around(i, x, z)); });
+    for (const s of shades.values()) s.visible = false;
+    if (me) for (const g of scene.children) if (g !== root && g.visible) for (const o of g.children) {
+      const { aAnim, aFade } = o.geometry?.attributes ?? {}; if (!o.isInstancedMesh || !o.visible || !o.count || !aAnim || !aFade) continue;
+      const s = shadeOf(o), { aAnim: anim, aFade: fade } = s.geometry.attributes; let n = 0;
+      const put = (i, m) => { s.setMatrixAt(n, m); anim.setXYZ(n, aAnim.getX(i), aAnim.getY(i), aAnim.getZ(i)); fade.setXYZ(n, aFade.getX(i), aFade.getY(i), aFade.getZ(i)); n++; };
+      let own = -1, best = 1;
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, WHO); put(i, WHO); const d = Math.hypot(WHO.elements[12] - me.x, WHO.elements[14] - me.z); if (d < best) { best = d; own = i; } }
+      if (own >= 0 && me.y < 4) { o.getMatrixAt(own, WHO); for (let i = 0; i < ROUND; i++) put(own, TO.copy(around(i, WHO.elements[12], WHO.elements[14])).multiply(WHO)); }
+      s.count = n; s.visible = true; for (const a of [s.instanceMatrix, anim, fade]) a.needsUpdate = true;
     }
-    for (; n < shades.length; n++) shades[n].visible = false;
   };
-  const S1 = new T.Matrix4(), S2 = new T.Matrix4(), around = (i, x, z) => { const a = i / ROUND * TAU + .5, r = 2.7 + (i % 2) * 2.1; return S1.makeTranslation(x + Math.cos(a) * r, 0, z + Math.sin(a) * r).multiply(S2.makeRotationY(-a * 2)).multiply(S2.makeTranslation(-x, 0, -z)); };
   scene.onBeforeRender = reflect;
 
   // ---------- 每格 ----------
@@ -113,7 +126,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
       if (near && (near.x !== wet.x || near.z !== wet.z) && wet.k > .02) near = null; if (near) { wet.x = near.x; wet.z = near.z; wet.r = near.r; } wet.k += ((near ? 1 : 0) - wet.k) * Math.min(1, dt * .8); shower.value.set(wet.x, wet.z, wet.r || 8, wet.k);
     },
     dispose() {
-      root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; scene.onBeforeRender = look.before; delete scene.userData.ground; for (const s of shades) { s.removeFromParent(); s.geometry = s.material = null; }
+      root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; scene.onBeforeRender = look.before; delete scene.userData.ground; for (const s of shades.values()) drop(s); shades.clear();
       const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) free(o.material); }); for (const m of Object.values(mat)) if (m.isMaterial) { for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(m); }
     },

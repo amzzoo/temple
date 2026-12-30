@@ -43,10 +43,14 @@ test('宝地像镜子：地上有的，倒影里都有一份，位置一样；�
   const m = new T.Matrix4(); for (let i = 0; i < at('far-palaces').count; i++) { at('far-palaces').getMatrixAt(i, m); assert.ok(Math.hypot(m.elements[12], m.elements[14]) > FAR_FROM); }
 });
 
-test('人的倒影：别人一个；自己另外还有六个影（经「一天之身無量處現」），都在地底下；人不在了就收起来', () => {
-  const crowd = new T.Group(), body = (x, z) => { const g = new T.Group(); g.position.set(x, 0, z); const m = new T.Mesh(new T.BoxGeometry(.4, 1.3, .4), new T.MeshStandardMaterial()); m.position.y = .65; g.add(m); crowd.add(g); return g; }; body(0, 100); const other = body(20, 90); scene.add(crowd);
-  const shades = () => built.root.children.filter((o) => o.name === 'shade' && o.visible); built.update(5000, far(100)); scene.updateMatrixWorld(true); scene.onBeforeRender(); assert.equal(shades().length, 8); assert.ok(shades().every((o) => o.matrixWorld.elements[13] < 0));
-  other.visible = false; scene.onBeforeRender(); assert.equal(shades().length, 7); crowd.removeFromParent(); scene.onBeforeRender(); assert.equal(shades().length, 0);
+test('人的倒影：每人一个，姿势一样；自己另外还有六个影（经「一天之身無量處現」），都翻在地底下；飞起来只剩一个；人不在了就收起来', () => {
+  // 照 monk-vat.js 的样子：一整批实例，直接放在 realm.js 的 crowd 里
+  const g = new T.BoxGeometry(.4, 1.3, .4), crowd = new T.Group(), who = new T.InstancedMesh(g, new T.MeshLambertMaterial(), 64), at = (i, x, z) => { who.setMatrixAt(i, new T.Matrix4().makeTranslation(x, .65, z)); g.attributes.aAnim.setXYZ(i, 5, 30, i); };
+  for (const k of ['aAnim', 'aFade']) g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(192).fill(1), 3)); who.count = 2; at(0, 20, 90); at(1, 0, 100); crowd.add(who); scene.add(crowd);
+  const see = (y) => { built.update(5000, new T.Vector3(0, y, 100)); scene.updateMatrixWorld(true); scene.onBeforeRender(); return built.root.children.filter((o) => o.name === 'shade' && o.visible); };
+  let [s, ...more] = see(1.3); assert.equal(more.length, 0, '一次画完'); assert.equal(s.count, 8); const m = new T.Matrix4(), spots = new Set();
+  for (let i = 0; i < s.count; i++) { s.getMatrixAt(i, m); m.premultiply(s.matrixWorld); assert.ok(m.elements[13] < 0 && m.elements[5] < 0); spots.add([m.elements[12], m.elements[14]].map((v) => v.toFixed(1)).join()); if (i > 1) { assert.ok(Math.hypot(m.elements[12], m.elements[14] - 100) < 5); assert.equal(s.geometry.attributes.aAnim.getZ(i), 1, '六个影都照自己的姿势'); } }
+  assert.equal(spots.size, 8); assert.equal(see(20)[0].count, 2); who.count = 60; [s] = see(1.3); assert.equal(s.count, 60 + 6); who.count = 0; assert.equal(see(1.3).length, 0); crowd.removeFromParent(); assert.equal(see(1.3).length, 0);
 });
 
 test('「自化」：走近长出来，走开化去，飞高了不长；长的地方不压在宫殿、树、落脚处上；同一个地方每次都一样', () => {
