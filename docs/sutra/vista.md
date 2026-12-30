@@ -1,7 +1,7 @@
 # 远景：真 3D 低面模型加 Blender 烘好的贴图（#718）
 
 什么时候读：给任何一处天上场景加远景，或改 `backdrop.js`、`bc3.js`、`traya-far.js`、`traya-gate.js`、`art/vista/` 之前。
-现在用在忉利天（`?go=trayastrimsa`），默认就有。
+现在用在忉利天（`?go=trayastrimsa`），默认就有；龙宫城外的海宫也用这一套烘焙（[naga.md](places/naga.md)）。
 
 ![从南门洞望进去](places/img/vista-gate.jpg)
 其他截图：[飞起来看远处](places/img/vista-high.jpg)、[北边、东边的平台上看出去](places/img/vista-side.jpg)、[回头看南门](places/img/vista-south.jpg)。

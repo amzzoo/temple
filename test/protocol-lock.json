@@ -1,8 +1,8 @@
 {
-  "protocol": 65,
-  "why": "没发布过，还在同一个 PR 里",
+  "protocol": 66,
+  "why": "PROTOCOL 66 还没发布：龙宫扩大重做（#762）；65 是嵩岳寺（#763）",
   "files": {
-    "shared/rules.js": "0a7200ad0ba015de902e2929b5629d62fab3cf91519e7ecf09f0c8dfbb65caab",
+    "shared/rules.js": "e5568217a7b9bb02c16703ab63e7242486e3a60aa84e91fbe76bd4d30c63de06",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -18,7 +18,7 @@
     "shared/sumeru.js": "9aad23b62981df3fbf95c2a2b6f419224a11578a71c0f336088e40b4093341e1",
     "shared/trayastrimsa.js": "bc71091f35022f119539a2c331b6098b8632b430f17c19c4493be5633ebb8912",
     "shared/yama.js": "fec89165875d9948b3dfd04d07e08a77ff1635382f2c9ee40ded9c23bbbbdf66",
-    "shared/naga.js": "1bb96ab5a5d928aa245ec03b153430463beac1a4e8d64050cc28d48d0f09d87f",
+    "shared/naga.js": "182a72845ccfd67dd2558fee427df9fdd8435d15f081bf766055b435f497a27d",
     "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168",
     "shared/tushita.js": "d59dae510fcc5141388a20a5b80f0eafcc274897b017e2ed9ddfac8fe324a5ac",
     "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",

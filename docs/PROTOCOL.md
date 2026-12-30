@@ -119,6 +119,7 @@
 - 南宋径山寺 `jingshansong`（#736，PROTOCOL 58）：山水寺院佛塔后面多了一条往北的山路（`shared/land.js` 的 `NTRAIL`，设计），尽头的 `toJingshansong` 带子过去；径山寺山脚南边的 `toMountain` 回来，落在山水寺院 `arrive.jingshansong`。不能飞（人间的寺）。消息格式没变。
 - 化乐天 `nirmanarati`（#716，PROTOCOL 62）：兜率天西北的岛边 `toNirmanarati` 带子上去，化乐天最南边的 `toTushita` 回来，落在兜率天 `arrive.nirmanarati`。走近才长出来的花、树、亭只是本机画面，不进协议。消息格式没变。
 - 他化自在天 `paranirmita`（#716，PROTOCOL 64）：化乐天最北边 `toParanirmita` 带子上去，他化自在天最南边的 `toNirmanarati` 回来，落在化乐天 `arrive.paranirmita`。欲界最高一层，没有再往上的出口。送到身边的宝物只是本机画面，不进协议。消息格式没变。
+- 龙宫扩大重做（#762，PROTOCOL 66）：`shared/naga.js` 的尺寸、挡路全换了；龙宫可以飞（`flyHigh` 18 米、`flyOver`，海边和上一段阶不能飞，头不出海面）。消息格式、出口、`?go=naga` 没变。
 - 莫高窟 `mogao`（#738，PROTOCOL 63）：山水寺院松风院南边多了一条小路（`shared/land.js` 的 `SANDWAY`，设计），尽头的 `toMogao` 带子过去；莫高窟东岸沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.mogao`。消息格式没变。
 - 嵩岳寺 `songyue`（#763，PROTOCOL 65）：山水寺院菩提林北边多了一条小路（`shared/land.js` 的 `HILLWAY`，设计），尽头的 `toSongyue` 带子过去；嵩岳寺山路最南边的 `toMountain` 回来，落在山水寺院 `arrive.songyue`。消息格式没变。
 - 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天、化乐天、他化自在天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。

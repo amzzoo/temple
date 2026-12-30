@@ -57,7 +57,7 @@ const env = fin.reflections({ zenith, sky, horizon, ground }); scene.environment
 
 - **占得最久的是着色器编译，不是建几何。** 第一次画的时候要等显卡程序编译完，页面整个不动。真 Chrome、手机画质、网路限到往返 270 毫秒，改之前最长一段：须弥山 23.2 秒、忉利天 5.5 秒、其他处 0.4–4.4 秒。贴图上传、canvas、回读加起来每处不到 0.1 秒。
 - **做法在 `public/scene3d/warm.js` 的 `arrivals`：先看得到、走得动，其余由近到远淡入。** `await come.first(先要的几样)` 编译好就画，能走；`come.open()` 以后每 160 毫秒最多放十件，近的先，用上一格的画面化开（材质不改，不多编译）；`await come.all` 是全部到齐。没编译好的用 layers 藏着。
-- **场景只标先后：** `buildScene` 会拿到 `first`。天、地、主路、灯、影子、雾、环境反光都定好以后叫 `first?.({ update, far })`，以后不要再动灯和这些设定（`test/first-sight.test.js` 会查）。没叫的场景（祇园、桑耶寺、宋代径山寺（jingshansong）、莫高窟、龙宫、灵鹫山）建完才照名字挑天和地。要一起出现的一组写 `group.userData.together = true`。没叫 `first` 的场景可以回传 `first: /名字/`（先出哪几件）和 `together: (名字) => 组名`（一座房子按材料分成几件，要一起出来）。改完用 `scripts/shots/warm-all.mjs` 每处拍两张看，`warm-all.mjs leak` 查来回换图有没有漏放贴图。
+- **场景只标先后：** `buildScene` 会拿到 `first`。天、地、主路、灯、影子、雾、环境反光都定好以后叫 `first?.({ update, far })`，以后不要再动灯和这些设定（`test/first-sight.test.js` 会查）。没叫的场景（祇园、桑耶寺、宋代径山寺（jingshansong）、莫高窟、灵鹫山）建完才照名字挑天和地。要一起出现的一组写 `group.userData.together = true`。没叫 `first` 的场景可以回传 `first: /名字/`（先出哪几件）和 `together: (名字) => 组名`（一座房子按材料分成几件，要一起出来）。改完用 `scripts/shots/warm-all.mjs` 每处拍两张看，`warm-all.mjs leak` 查来回换图有没有漏放贴图。
 - `rehearsed` 管要马上画进贴图的（反光的环境、压 BC3）；`pacer` 是分段让出。写大段循环就写成 `function*`，中间 `yield`，用 `await fin.rest.run(...)` 做。浏览器没有 `KHR_parallel_shader_compile` 就照旧在第一次画时编译，会停。
 - **问「好了没有」以前先看栅栏（`received`）：** 前面送的还没收下就问，要排在后面等，机器忙时等过一秒。
 - **少编译：** `node scripts/shader-count.mjs [地图] [low|high] [--diff]` 数着色器。不同的地方：是不是实例、有没有逐件颜色，都各算一个。只有一件的用 `finish.js` 的 `single` 写成实例，就和别的宝作共用，明暗不变。须弥山最贵的是七宝那一个：`gemColor` 每写一处就整段展开一次，现在照编号先挑好再取。
