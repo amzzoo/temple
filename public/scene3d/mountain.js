@@ -1,4 +1,5 @@
 // 静山寺 · 山水游线。联机位置来自服务器，客户端只负责镜头、表现和拾取。
+import { createExitGlow } from './exit-glow.js';
 import { faceDetail } from './lens.js';
 import { scripture } from './sutra.js';
 import { dailyLife } from './daily.js';
@@ -27,6 +28,7 @@ export function createMountain(cv, opts) {
   const viewer = scripture(cv,renderer,on);
   const light = daylight(scene, camera, renderer, lowPower);
   const ritual = offerings(scene,S);
+  let exits; // 可以去下一处的地方的光（#734），有了地面才画
   let world, daily, parts; // parts：NPC 的构件
   const people = pilgrims(scene, S, { heightAt: (x, z) => footing(LANDSCAPE, x, z), selected: opts.selected, lowPower, seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
   const faces=faceDetail(lowPower?8:18);
@@ -56,7 +58,7 @@ export function createMountain(cv, opts) {
     });
   }
   function dispose(){
-    life.abort(); viewer.dispose(release); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
+    life.abort(); viewer.dispose(release); exits?.dispose(); people.dispose(); release(scene);parts?.forEach(({geometry})=>geometry.dispose());forgetLand();
     renderer.shadowMap.autoUpdate=oldShadow;
     renderer.renderLists.dispose();
   }
@@ -115,6 +117,7 @@ export function createMountain(cv, opts) {
       if (life.signal.aborted) return;
       parts = figures;
       world = populate(scene, ground, light);
+      exits = createExitGlow(scene, { ...opts, heightAt: (x, z) => footing(LANDSCAPE, x, z) });
       daily = dailyLife(npcFigures(scene, parts, people), world);
       renderer.shadowMap.needsUpdate = true;
     });
@@ -251,6 +254,7 @@ export function createMountain(cv, opts) {
     placeCamera();
     light.tick(focus,opts.hour(),tms);
     if (world) people.update(tms,faceYaw,camera,H);
+    exits?.update(tms,camera,H);
     if (tms-planned>250) { planned=tms; pump(); }
   }
   let last = 0;
@@ -259,7 +263,7 @@ export function createMountain(cv, opts) {
     requestAnimationFrame(frame);
     if (tms - last < 1000 / fps() - 2) return;
     last = tms;
-    if (viewer.active) return viewer.frame(tms);
+    if (viewer.active) { exits?.hide(); return viewer.frame(tms); }
     update(tms);lod(tms); renderer.render(scene, camera);
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
