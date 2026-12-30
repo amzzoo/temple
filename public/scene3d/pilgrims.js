@@ -23,6 +23,9 @@ export const eyeLevel = (dist) => (dist > 6.6 ? 2.12 + (dist - 6.6) * .29 : 1 + 
 // 镜头最低离地多高：拉近时可以和脸一样高
 export const eyeFloor = (dist) => T.MathUtils.clamp(dist * .22, .5, 1.4);
 
+// 脚踩的高度：地图的 elevation 在阶道上是一条斜线，画出来的踏步高出半级；取脚边最高的地方，脚不会陷进踏步里
+export const feetOn = (elevation) => (x, z) => Math.max(elevation(x, z), elevation(x - .22, z), elevation(x + .22, z), elevation(x, z - .22), elevation(x, z + .22));
+
 // 人身上的光照场景里现在的灯算（白天夜里、海面水下都跟着变）；人物的着色是柔光，背光面只暗一点，不会黑
 export function lightOn(lights) {
   let level = 0, sun = null; const tint = [0, 0, 0], add = (light, hex, k) => {
@@ -39,6 +42,7 @@ export function lightOn(lights) {
 }
 
 export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas } = {}) {
+  const small = lowPower || !!globalThis.matchMedia?.('(pointer: coarse)').matches; // 图集用哪一张：和那烂陀寺的默认一样，不会多下载一种
   // 低模下载不到就一直再试（1 秒起，最久隔 15 秒）；没到之前不拿别的样子顶替
   function model(variant) {
     let vat = null, timer = 0, tries = 0, dead = false, settle; const settled = new Promise((r) => { settle = r; });
@@ -48,7 +52,7 @@ export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas }
         if (s === 'failed' && !dead) timer = setTimeout(() => { vat.dispose(); start(); }, Math.min(15000, 1000 * 2 ** tries++));
       } }); vat.configure(true);
     };
-    const far = createMonkImpostors(root, loadAtlas, undefined, variant, lowPower ? .5 : 1);
+    const far = createMonkImpostors(root, loadAtlas, undefined, variant, small ? .5 : 1);
     return { settled, far, need() { if (!vat) start(); }, get vat() { return vat; }, get ready() { return !!vat?.ready; }, dispose() { dead = true; clearTimeout(timer); vat?.dispose(); far.dispose(); } };
   }
   const first = model(), second = model(MONK2), both = [first, second]; first.need();
