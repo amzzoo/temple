@@ -95,7 +95,7 @@ export function patchFragment(src, softLight=false) {
       'vec3 worldN = inverseTransformDirection(normal,viewMatrix);\n float softLight = .90 + .10 * max(worldN.y,0.) + monkLightStrength * (max(dot(worldN,monkLightDirection),0.)-.35);\n vec3 outgoingLight = monkTone(diffuseColor.rgb) * (softLight * vMonkTint * monkBrightness);');
 }
 
-export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant } = {}) {
+export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant, castShadow = true } = {}) { // castShadow：阴影贴图不是每格重画的场景关掉，不然影子会停在原地
   const format=variant?.vat??VAT, layout=variant?.vat.clips??clips;
   const files=variant?Object.fromEntries(Object.entries({vat:"vat.bin",uv:"uv.bin",index:"index.bin",color:"color.jpg"}).map(([k,v])=>[k,modelURL(variant.prefix+"-"+v)])):FILES;
   const bytes={vat:format.width*format.rows*8,uv:format.verts*8,index:format.tris*6};
@@ -114,7 +114,7 @@ export function createMonkVat(scene, { fetchBytes = (u) => fetch(u).then((r) => 
     if (format.look) { look = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); look.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aLook', look); if (oldLook) look.array.set(oldLook.array); }
     mesh = new THREE.InstancedMesh(geo, mat, cap); mesh.customDepthMaterial = depth; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); anim.array.set(oldAnim.array); fade.array.set(oldFade.array); }
-    mesh.frustumCulled = false; mesh.castShadow = true; mesh.userData.dynamicCaster = true; mesh.count = 0; mesh.name = variant?variant.prefix+'-vat':'monk-vat';
+    mesh.frustumCulled = false; mesh.castShadow = castShadow; mesh.userData.dynamicCaster = true; mesh.count = 0; mesh.name = variant?variant.prefix+'-vat':'monk-vat';
     if(onDraw)mesh.onAfterRender=()=>onDraw(mesh.count);
     scene.add(mesh);
   }

@@ -108,7 +108,7 @@ export function startDemo(onMessage,{solo=false}={}) {
         r.reply.forEach(emit);
         if (r.from) emit(room.snapshot(me));
       } else if (m.t === 'move' && me) {
-        const r = room.move(me, m.x, m.z, m.interruptWorship === true, m.visit); // 礼拜中带旗标才中断（#246），和服务器一样
+        const r = room.move(me, m.x, m.z, m.interruptWorship === true, m.visit, m.fly === true); // 礼拜中带旗标才中断（#246），和服务器一样
         r.reply.forEach(emit); send(r.events);
       } else if (m.t === 'do' && me) {
         const r = room.act(me, m.a, m);
