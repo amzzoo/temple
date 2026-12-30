@@ -21,6 +21,7 @@
 <link rel="modulepreload" href="commands.js">
 <link rel="modulepreload" href="conn.js">
 <link rel="modulepreload" href="cooldown.js">
+<link rel="modulepreload" href="edge.js">
 <link rel="modulepreload" href="httpwatch.js">
 <link rel="modulepreload" href="i18n.js">
 <link rel="modulepreload" href="lecture.js">
@@ -96,6 +97,7 @@
 <link rel="modulepreload" href="scene3d/weather.js">
 <link rel="modulepreload" href="scene3d/weathering.js">
 <link rel="modulepreload" href="shared/bamboo.js">
+<link rel="modulepreload" href="shared/land.js">
 <link rel="modulepreload" href="shared/bricks.js">
 <link rel="modulepreload" href="shared/crowd.js">
 <link rel="modulepreload" href="shared/cushions.js">
@@ -183,7 +185,7 @@ textarea:focus{border-color:rgba(232,184,106,.45)}
 body.med #top,body.med #bar,body.med #hint{opacity:.08}
 body.med #bar{pointer-events:none}
 #lecturePanel{position:fixed;right:16px;top:calc(56px + var(--safe-t));max-height:calc(100dvh - 160px);overflow-y:auto;z-index:3;width:min(350px,calc(100vw - 32px));padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(12,16,20,.88);font-size:13px;line-height:1.65}
-#lecturePanel[hidden]{display:none}#btnListen[hidden]{display:none}
+#lecturePanel[hidden]{display:none}#btnListen[hidden],#btnTime[hidden]{display:none}
 #btnListen.pulse{animation:jsListenPulse 1s ease-in-out 3}#btnListen.on{color:var(--gold);border-color:var(--gold)}#btnListen.blocked{color:var(--gold);border:1px dashed var(--gold)}
 @keyframes jsListenPulse{0%,100%{box-shadow:0 0 0 0 rgba(232,184,106,0)}50%{box-shadow:0 0 0 5px rgba(232,184,106,.32);color:var(--gold)}}
 @media (prefers-reduced-motion:reduce){#btnListen.pulse{animation:none}}
@@ -251,6 +253,81 @@ html:lang(my) *,html:lang(km) *,html:lang(si) *,html:lang(hi) *{letter-spacing:0
 #renderTestPanel button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 #renderTestPanel output{display:block;margin-top:7px;color:var(--ink2)}
 #renderTestPanel output:empty{display:none}
+#route{position:fixed;top:calc(16px + var(--safe-t));left:50%;transform:translateX(-50%);z-index:3}
+#places{display:flex;align-items:center;gap:10px;margin:auto;padding:9px 15px;border-radius:24px;color:#fff1da;font-size:14px;letter-spacing:.1em}
+#places svg{width:20px;height:20px;stroke:var(--gold);fill:none;stroke-width:1.5}
+#places::after{content:"";width:5px;height:5px;transform:rotate(45deg);border:solid var(--gold);border-width:0 1px 1px 0;margin:-3px 2px 0 2px}
+#places,#tour{background:rgba(20,28,29,.84);backdrop-filter:blur(14px);border:1px solid rgba(244,224,177,.32);box-shadow:0 4px 18px #09141726}
+#tour{position:absolute;left:50%;transform:translateX(-50%);margin-top:9px;width:min(365px,94vw);border-radius:17px;padding:12px 15px;overflow:auto;max-height:calc(100dvh - 106px - var(--safe-t))}
+#tour h3{margin:7px 0 3px;color:var(--gold);font-weight:400;font-size:12px;letter-spacing:.15em}
+#tour .stop{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #ffeacd15}
+.stop button{font-size:13px;color:#ffdfaf;padding:7px 9px;border-radius:9px;white-space:nowrap;background:#ffe4b413}
+.stop button:hover{background:#ffe4b433}
+.stop span{font-size:15px;flex:1;line-height:1.45}
+body.med #route,body.off #route{display:none}
+@media(max-width:680px){
+  #route{left:16px;transform:none;top:calc(68px + var(--safe-t))}
+  #tour{left:0;transform:none;width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 134px - var(--safe-t))}
+  #places{font-size:13px;gap:6px;padding:6px 12px}
+}
+#tour label{display:flex;align-items:center;gap:5px;font-size:13px;margin:8px 0 10px;color:var(--ink2)}
+#tour input{accent-color:var(--gold)}
+.portal{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 13px}
+.portal button{font-size:14px;color:#ffdfa6;letter-spacing:.07em;padding:6px 11px;border:1px solid #ffd18f44;border-radius:12px}
+.portal button:hover{background:#ffdc9922}
+.vision #top,.vision #route,.vision #bar,.vision #hint,.vision #timePanel,.vision #langMenu{display:none}
+#sutra{position:fixed;inset:0;pointer-events:none;color:#fff4d8}
+#sutra>div{pointer-events:auto;position:absolute;display:flex;background:#111b25df;backdrop-filter:blur(14px);border:1px solid #efdbaf55;box-shadow:0 6px 24px #00111f33;border-radius:18px;padding:9px;gap:10px;align-items:center}
+#sutra button,#sutra select{color:inherit;background:#edd39d12;border-radius:9px;min-height:37px;padding:3px 12px;cursor:pointer;border:1px solid #fff2cd33;font:inherit}
+#sutra select option,#sutra optgroup{color:#20252a}
+#navigation{top:calc(14px + var(--safe-t));left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px}
+#scriptNote{bottom:calc(13px + var(--safe-b));left:50%;transform:translateX(-50%);width:min(780px,96vw);font-size:14px;line-height:1.63}
+#scriptNote article{flex:1}
+#sutra #realm{color:#ffcc7e;font-size:17px}
+#scope,#counter{font-size:12px;color:var(--ink2);margin-right:6px}
+#citations a{display:inline-block;color:#f5c579;text-decoration:none;font-size:12px;margin-right:10px}
+#citations a:hover{text-decoration:underline}
+#sutra #zoom{top:40%;right:12px;flex-direction:column;font-size:19px;padding:5px}
+#sutra #walkSutra{background:#dbc08d;color:#172728;font-weight:600}
+#sutra #walkSutra[aria-pressed=true]{color:#ffe4ae;background:#155453}
+#sutra #footpad{display:grid;grid-template-columns:repeat(3,39px);gap:3px;left:14px;top:54%;padding:5px;touch-action:none;user-select:none}
+#sutra #footpad[hidden],#sutra #zoom[hidden]{display:none}
+#sutra #footpad button{padding:0;font-size:19px;touch-action:none}
+#footpad button:first-child{grid-column:2}
+#footpad button:nth-child(2){grid-column:1}
+#footpad button:active{background:#d0ab6a55}
+#focusViews{display:flex;gap:5px;overflow-x:auto;padding:4px 0 5px;scrollbar-width:thin}
+#sutra #focusViews button{white-space:nowrap;min-height:29px;font-size:13px;border-radius:14px;padding:1px 11px}
+#focusViews button[aria-pressed=true]{color:#ffda8b;background:#a585443f;border-color:#daba74ad}
+#scriptNote article{min-width:0}
+#sutra #scriptNote{max-height:38dvh;overflow-y:auto}
+#sutra #navigation{max-width:98vw}
+#sutra #counter{font-variant-numeric:tabular-nums}
+#sutra #footHelp{font-size:12px;color:#ffe0a0}
+@media(max-width:740px){#sutra #navigation{width:96vw;justify-content:center;flex-wrap:wrap;gap:5px;font-size:12px}
+ #sutra #footpad{left:6px;top:47%;grid-template-columns:repeat(3,35px)}
+ #sutra #scriptNote{bottom:calc(6px + var(--safe-b));line-height:1.45}
+ #sutra #focusViews button{padding:2px 8px;font-size:12px}
+ #sutra #counter,#scope{font-size:11px}
+ #sutra #prev,#sutra #next{padding:0 3px}}
+@media(max-height:500px){#sutra #navigation{top:3px;padding:2px}#sutra #scriptNote{bottom:2px;font-size:12px;padding:3px}#sutra #footpad{top:32%}}
+body.vision #banner{top:calc(81px + var(--safe-t))}
+@media(max-width:670px){#sutra #navigation{flex-wrap:wrap;width:96vw;justify-content:center;gap:5px;padding:6px;font-size:12px}
+#sutra button,#sutra select{padding:2px 6px;min-height:32px}
+#sutra #scriptNote{font-size:13px;padding:9px;gap:6px}
+#sutra #zoom{right:5px}
+#sutra #realm{font-size:14px}
+body.vision #banner{top:calc(111px + var(--safe-t));bottom:auto}}
+#sutra{z-index:8}
+#tour a{color:#ffd48a}
+#tour .stop button[aria-expanded=true]{background:#876b39;color:#fff4d7}
+#tour .trailNote{padding:8px 4px 12px;color:#eee5cc;font-size:14px;line-height:1.7}
+#tour .trailNote a{display:block;margin-top:4px;font-size:13px}
+@media(max-width:370px){#tour .stop{gap:3px}#tour .stop button{padding:7px 5px}}
+#route[hidden],#sutra[hidden],.vision #portal,.vision #banner,.vision #day,.vision #movePad{display:none!important}
+#tour .through{width:100%;text-align:center;margin:4px auto;background:#ffe9c021;color:#fff2d3;padding:8px;border-radius:11px}
+@media(max-width:1060px){#route{top:calc(72px + var(--safe-t))}}
+
 </style>
 </head>
 <body>
@@ -268,6 +345,16 @@ html:lang(my) *,html:lang(km) *,html:lang(si) *,html:lang(hi) *{letter-spacing:0
     <button class="ic" id="btnSound" aria-pressed="true"></button>
   </div>
 </header>
+<div id="route" hidden>
+  <button id="places" aria-controls="tour" aria-expanded="false" title="游览"><svg viewBox="0 0 24 24"><path d="M2 19 10 5l8 14H2Zm12-7 3-5 6 12h-5M7 11l3 2 3-2"/></svg><span id="where"></span></button>
+  <nav id="tour" hidden aria-label="游览"></nav>
+</div>
+<section id="sutra" hidden>
+<div id="navigation"><button id="return">← 返回山寺</button><select id="realm" aria-label="经中境"></select><select id="city" aria-label="三十三天城门" hidden></select><select id="edition" aria-label="色界次序"><option>俱舍论 · 色界十七处</option><option>楞严经 · 色界十八天</option></select><button id="walkSutra" aria-pressed="false" disabled>入境步行</button></div>
+<div id="footpad" hidden><button data-key="w" aria-label="前进">↑</button><button data-key="a" aria-label="左移">←</button><button data-key="s" aria-label="后退">↓</button><button data-key="d" aria-label="右移">→</button></div>
+<div id="zoom"><button id="near" aria-label="放大">＋</button><button id="far" aria-label="缩小">−</button></div>
+<div id="scriptNote"><button id="prev" aria-label="上一景">〈</button><article aria-live="polite"><span id="counter"></span><span id="scope"></span><span id="footHelp" hidden></span><nav id="focusViews" aria-label="细看本景"></nav><div id="verse"></div><div id="citations"></div></article><button id="next" aria-label="下一景">〉</button></div>
+</section>
 <div id="banner"><span><span id="bannerTxt"></span><button id="bannerBtn" hidden></button><button id="bannerBtn2" hidden></button></span></div>
 <details id="renderTestPanel" hidden open>
   <summary data-i18n="test_title"></summary>

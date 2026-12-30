@@ -130,6 +130,9 @@ export function buildWorld({ courts = COURTS } = {}) {
   blocks.gateR = box(4.8, zS - 0.6, 0.45, 0.45);
   // 往竹林精舍的入口（#414 多地图）：山门内东边的一块石碑，站在旁边送 go{map: 'bamboo'}。to：传送到哪一张地图（服务器照它判断）
   objects.toBamboo = { x: 9, z: zS - 3, reach: 2.4, to: 'bamboo' };
+  // 西侧山寺石碑与东侧竹林石碑分开，均须走近换图。
+  objects.toMountain = { x: -9, z: zS - 3, reach: 2.4, to: 'mountain' };
+  blocks.toMountain = box(-9, zS - 3, .5, .3);
   blocks.toBamboo = box(9, zS - 3, 0.5, 0.3);
   // 大道两旁的石灯笼（每 16 米一对）
   for (let z = H.z1 + 14, k = 1; z < zRail - 2; z += 16, k++) { blocks[`lanternL${k}`] = box(-AVENUE + 0.6, z, 0.35, 0.35); blocks[`lanternR${k}`] = box(AVENUE - 0.6, z, 0.35, 0.35); }

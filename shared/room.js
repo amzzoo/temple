@@ -167,7 +167,11 @@ function standNear(c, from, dists, w = WORLD) {
   return null;
 }
 
-export const nearObject = (key, pos, w = WORLD) => { const o = w.objects[key]; return !!o && Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach + REACH_SLACK; };
+// 离入口那条带子（中心 x、z，半宽 hw、半深 hd）多远；在里面是 0
+const offBand = (pos, o) => Math.hypot(Math.max(0, Math.abs(pos.x - o.x) - o.hw), Math.max(0, Math.abs(pos.z - o.z) - o.hd));
+// 走到尽头就换图的入口（物件带 edge，#673）：站在它的带子里就回它的名字，没有回 null。画面照它送 go{map}，服务器照 nearObject 再查一次
+export const edgeAt = (pos, w = WORLD) => Object.keys(w.objects).find((k) => { const o = w.objects[k]; return o.edge && offBand(pos, o) === 0; }) || null;
+export const nearObject = (key, pos, w = WORLD) => { const o = w.objects[key]; return !!o && (o.edge ? offBand(pos, o) <= REACH_SLACK : Math.hypot(pos.x - o.x, pos.z - o.z) <= o.reach + REACH_SLACK); };
 
 // 某一时刻的位置：从 (x, z) 在 mt 时出发，按 WALK_SPEED 直线走向 (dx, dz)
 export function posAt(p, t) {
@@ -354,8 +358,9 @@ export class Room {
     if (!free.length) return (this.rand() * NAME_ADJ * NAME_NOUN) | 0; // 名字用完了（超过 NAME_ADJ × NAME_NOUN = 1,024 人才会，例如压测）：允许重复
     return free[(this.rand() * free.length) | 0];
   }
-  spawnPoint(M = this.map0) {
-    const w = M.world, s = w.spawn;
+  // from：从哪张图过来。地图写了 arrive[from] 就落在那个入口，没写照到达点（#673）
+  spawnPoint(M = this.map0, from = null) {
+    const w = M.world, s = (from && w.arrive?.[from]) || w.spawn;
     for (let k = 0; k < 20; k++) {
       const x = r2(s.x + (this.rand() * 2 - 1) * s.r), z = r2(s.z + (this.rand() * 2 - 1) * s.r);
       if (walkable(x, z, w)) return { x, z };
@@ -497,7 +502,7 @@ export class Room {
   // 礼拜中（三拜 18 秒，#246）：没带 interrupt 的移动照旧拒绝（no:worship，例如走到一半的路线还在送），礼拜继续；
   // 带了 interrupt（访客按方向键、点地面、Esc = 走到原地）就照一般的移动检查，通过了才结束礼拜（发 ev:move，看得到起拜的人都收到）；
   // 被拒绝（blocked、rate）就什么都不改，礼拜照样继续。
-  move(id, x, z, interrupt = false) {
+  move(id, x, z, interrupt = false, visit = undefined) {
     const p = this.people.get(id);
     if (!p || !p.online) return { events: [], reply: [] };
     const t = this.now(), cur = posAt(p, t);
@@ -505,15 +510,21 @@ export class Room {
     if (interrupt !== true && this.worshipLeft(p, t) > 0) return no('worship');
     p.moves = p.moves.filter((m) => t - m < 1000);
     if (p.moves.length >= MOVE_PER_SEC) return no('rate', 1000 - (t - p.moves[0]));
+    // 直达只认当前地图预设的七个站点，客户端不提供坐标。沿用 move 的限流、起身和事件。
+    if (visit !== undefined) {
+      const stop = this.mapOf(p).world.stops?.find(s => s.key === visit);
+      if (!stop) return no('blocked');
+      x = stop.x; z = stop.z;
+    }
     if (typeof x !== 'number' || typeof z !== 'number') return no('blocked');
     const to = { x: r2(x), z: r2(z) };
-    if (!clearPath(cur, to, this.mapOf(p).world)) return no('blocked');
+    if (visit === undefined && !clearPath(cur, to, this.mapOf(p).world)) return no('blocked');
     p.moves.push(t);
-    p.x = cur.x; p.z = cur.z; p.dx = to.x; p.dz = to.z; p.mt = t;
+    p.x = visit ? to.x : cur.x; p.z = visit ? to.z : cur.z; p.dx = to.x; p.dz = to.z; p.mt = t;
     p.act = null; // 一走动，进行中的动作就结束了
     const events = [];
     if (p.sitting) { p.sitting = false; this.unsit(p); events.push(this.stateEv(p)); }
-    events.push(this.moveEv(p));
+    events.push(visit ? { ...this.moveEv(p), visit } : this.moveEv(p));
     return { events, reply: [] };
   }
 
@@ -712,7 +723,7 @@ export class Room {
     this.unsit(p); p.sitting = false; // 起身，放掉蒲团（unsit 照旧图）
     p.carry = 0; p.brick = 0;         // 水回到井里、砖回到砖堆（和断线一样）
     p.act = null; p.moves = []; p.last[a] = t;
-    const at = this.spawnPoint(this.maps[to]);
+    const at = this.spawnPoint(this.maps[to], M.id);
     if (p.online) this._tally(p, -1); // 各图人数跟着换（分类、公开的各图人数也一起）：旧图减、新图加
     p.map = to; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = t;
     if (p.online) this._tally(p, 1);

@@ -9,7 +9,10 @@ import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Room, validToken, posAt as posOf, EV_MAP, DEFAULT_MAP } from '../shared/room.js';
+import { buildMountain, MOUNTAIN_ID } from '../shared/land.js';
 import { buildBamboo, BAMBOO_ID } from '../shared/bamboo.js';
+import { buildSumeru, SUMERU_ID } from '../shared/sumeru.js';
+import { buildTrayastrimsa, TRAYA_ID } from '../shared/trayastrimsa.js';
 import { Waitlist } from '../shared/waitlist.js';
 import { setWorld } from '../shared/rules.js';
 import { PROTOCOL, MSG_RATE, MSG_BURST, ACTIONS, NEAR, SEATS } from '../shared/rules.js';
@@ -196,7 +199,7 @@ export function start(opts = {}) {
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS), onRoll: (w, a, b) => opstats?.window(w, a, b) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
   // 地图（#414 多地图 V1）：那烂陀寺（默认，跟着 WORLD 的院落数）和竹林精舍。opts.maps：测试换别的地图（{ id: world }，第一张是默认地图；world 是 null 就跟着 WORLD）
-  const room = new Room({ seats, actions, maps: opts.maps || { [DEFAULT_MAP]: null, [BAMBOO_ID]: buildBamboo() } });
+  const room = new Room({ seats, actions, maps: opts.maps || { [DEFAULT_MAP]: null, [BAMBOO_ID]: buildBamboo(), [MOUNTAIN_ID]: buildMountain(), [SUMERU_ID]: buildSumeru(), [TRAYA_ID]: buildTrayastrimsa() } });
   // 入寺候补（#326，方案 A 第二段）：和 Room 存在同一个存档物件里（同一次 JSON.stringify，#315 7289532623 第 2 节第 1 点）；同一个 token 两边都有以 Room 为准（I4）
   const saved0 = store.load();
   room.restore(saved0);
@@ -344,16 +347,30 @@ export function start(opts = {}) {
       onRestart: () => { m.interest.resyncOps(); console.error('[兴趣范围] 新的 worker 开了，位置和名单整份送过去'); }, // 和后台改兴趣范围时同一条路（applyNear）
       maxBatch: () => 2 * Math.ceil(conns.size / NEAR_SLICES), // worker 慢的时候，一次最多送两批的人（#72 第十六次）
     });
-    m.aoi.start();
+    m.idle = m !== M0; m.emptyAt = 0;
+    if (!m.idle) m.aoi.start();
+  }
+  // 没有人的地图不开 worker（#673：每个 worker 占一份内存，地图会越来越多）：第一个人进来才开，空了 AOI_IDLE_MS 就停。默认地图一直开着。
+  // 重开走后台改兴趣范围的同一条路（resume + resyncOps：位置和名单整份送过去）
+  const AOI_IDLE_MS = Number(env.AOI_IDLE_MS) || 60_000;
+  function wakeAoi(m) { m.emptyAt = 0; if (!m.idle) return; m.idle = false; m.aoi.resume(); m.interest.resyncOps(); }
+  function restAoi() {
+    const busy = new Set(); for (const c of conns.values()) if (c.person) busy.add(mapOfP(c.person));
+    for (const m of maps.values()) {
+      if (m === M0 || m.idle) continue;
+      if (busy.has(m)) m.emptyAt = 0;
+      else if (!m.emptyAt) m.emptyAt = Date.now();
+      else if (Date.now() - m.emptyAt >= AOI_IDLE_MS) { m.idle = true; m.aoi.stop(); m.interest.invalidate(); }
+    }
   }
   // /health、负载面板、运营统计报全部地图（#414 审计第 7 点）：每张图都在 worker 上算才算 'worker'，次数加起来；每张图各自的在 maps 里
-  const aoiOn = () => ([...maps.values()].every((m) => m.aoi.usingWorker) ? 'worker' : 'main');
+  const aoiOn = () => ([...maps.values()].every((m) => m.idle || m.aoi.usingWorker) ? 'worker' : 'main');
   const aoiStats = () => { const o = { on: aoiOn(), dropped: 0, fallback: null, fallbacks: 0, restarts: 0 }; for (const m of maps.values()) { const s = m.aoi.stats; o.dropped += s.dropped; o.fallbacks += s.fallbacks; o.restarts += s.restarts; o.fallback ||= s.fallback && (maps.size > 1 ? `${m.id}：${s.fallback}` : s.fallback); } return o; };
   const IKEYS = ['sets', 'watchers', 'pins', 'pos', 'prev', 'stamp', 'reach', 'rg', 'atDoor'];
   const isizes = (it) => Object.fromEntries(IKEYS.map((k) => [k, it[k]?.size ?? null]));
   // 每张图：在场人数（在线的）、区域人数、兴趣范围的表、名单在哪里算
   const perMap = () => { const n = new Map([...maps.keys()].map((k) => [k, 0])); for (const p of room.people.values()) if (p.online) { const k = mapOfP(p).id; n.set(k, n.get(k) + 1); }
-    return Object.fromEntries([...maps.values()].map((m) => [m.id, { present: n.get(m.id), regions: m.interest.counts, aoi: m.aoi.usingWorker ? 'worker' : 'main', interest: isizes(m.interest) }])); };
+    return Object.fromEntries([...maps.values()].map((m) => [m.id, { present: n.get(m.id), regions: m.interest.counts, aoi: m.idle ? 'idle' : m.aoi.usingWorker ? 'worker' : 'main', interest: isizes(m.interest) }])); };
   // 区域人数合起来：默认地图的照旧（hall、lecture1…），别的图加上地图的名字（bamboo.xxx）
   const allRegions = () => { const o = { ...M0.interest.counts }; for (const m of maps.values()) if (m !== M0) for (const [k, v] of Object.entries(m.interest.counts)) o[`${m.id}.${k}`] = v; return o; };
   function refresh(m, viewers) {
@@ -795,7 +812,7 @@ export function start(opts = {}) {
   // 放进他所在那张图的兴趣范围、送快照（入寺、传送都走这里，#414）：名单直接放进快照，附近的人在下一次定时重算看到他
   function enterMap(c) {
     const p = c.person, me = p.id, m = mapOfP(p), I = m.interest;
-    freshen(m);
+    freshen(m); wakeAoi(m);
     I.place(me, room.where(me, room.now()), p.online && !p.tg); I.update([me], Date.now()); // 只放他一个进索引，不重建全部（千人同时重连时是 O(N²)，#72 第十二次）
     const seen = I.everyone(me), snap = room.snapshot(me, seen); // snap.map：这是哪一张图
     for (const q of snap.people) { const l = seen.get(q.id); if (l) { q.l = l; delete q.act; } } // 名单外两层的人带层、不带进行中的动作（#137：和 join 一样）
@@ -944,7 +961,7 @@ export function start(opts = {}) {
       return;
     }
     if (m.t === 'move') { // 只同步目的地；能不能走由 room.move 判断
-      const r = room.move(id, m.x, m.z, m.interruptWorship === true); // 礼拜中要带 interruptWorship 才中断（#246）
+      const r = room.move(id, m.x, m.z, m.interruptWorship === true, m.visit); // 礼拜中要带 interruptWorship 才中断（#246）
       metrics.count(countKey('move', r.reply));
       for (const x of r.reply) send(c, x);
       broadcast(r.events);
@@ -966,6 +983,7 @@ export function start(opts = {}) {
     const r = room.tick();
     if (r.events.length) { broadcast(r.events); save(); }
     visits.sweep((token) => room.byToken.has(token));
+    restAoi();
     metrics.time('tick', performance.now() - t0);
   }, 1000);
   // 名单重算分批（#72）：每 INTEREST_MS / NEAR_SLICES 毫秒重算一批（入寺时分到的 c.slot），每个人还是每 INTEREST_MS 重算一次，
@@ -1052,7 +1070,7 @@ export function start(opts = {}) {
         for (const [id, l] of a) { const was = b.get(id); if (was === undefined) { const p = room.people.get(id); if (p) sendTo(v, joinRec(p, l), l ? 'join' + l : 'join'); } else if (was !== l) sendTier(v, id, l); }
         for (const id of b.keys()) if (!a.has(id)) sendTo(v, record({ t: 'ev', a: 'leave', id }), 'leave');
       }
-      m.aoi.resume(); m.interest.resyncOps();
+      if (!m.idle) { m.aoi.resume(); m.interest.resyncOps(); }
     }
     startNear(); startOuter();
   }
