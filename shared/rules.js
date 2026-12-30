@@ -14,7 +14,7 @@ import { buildBamboo, BAMBOO_ID } from './bamboo.js';
 
 // 发送队列（server/outbox.js）：别人的事件最多晚这么久才发出（每个连接每这么久最多写一次）；后台设定 flush.ms（#72）
 export const FLUSH_MS = 200; // 维护者 2026-12-01（#280、#331）：100 → 200，第三十四次 regions CPU 约 −17%、合掌 p99 0.26 → 0.31 秒
-export const PROTOCOL = 53; // 灵鹫山，竹林精舍东边走过去（#730）
+export const PROTOCOL = 55; // hello 带 go：直接落在那一处的到达点（#745）
 export const SEATS = 1000;          // 蒲团数 = 同时在寺最多人数（#73：大殿默认 1,000 个蒲团；名字表 32 × 32 装得下；上线前维护者在后台照机器调）
 export const GRACE_MS = 60_000;     // 断线后保留座位和静坐状态的时间（显示为"暂离"）
 export const TOLERANCE_MS = 1_000;  // 冷却判断的容差，吸收网络抖动
@@ -47,6 +47,7 @@ export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么�
 export let WORLD = buildWorld();
 // 换地图（#414）：浏览器到了竹林精舍就把 WORLD 换成竹林（room.js 的几何、画面的模组都读 WORLD）；服务器每张图有自己的 world，不靠这个
 const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta], [TUSHITA_ID, buildTushita], [GIJJHAKUTA_ID, buildGijjhakuta]]);
+export const isMap = (id) => id === 'nalanda' || BUILD.has(id); // 登记过的地图
 export function setWorld(opts = {}) { WORLD = (BUILD.get(opts.map) || (() => buildWorld(opts)))(); return WORLD; }
 
 // ---------- 随机名字（#7：只用随机法名，不能自己取名） ----------

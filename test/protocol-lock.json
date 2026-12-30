@@ -1,9 +1,9 @@
 {
-  "protocol": 53,
-  "why": "PROTOCOL 53",
+  "protocol": 55,
+  "why": "PROTOCOL 55",
   "files": {
-    "shared/rules.js": "a0320a8df80f9f57b1f17dfd66fc8392a5ecc94475c98755f269e5a80d2ff2b6",
-    "shared/room.js": "d901866ad867b6f534528fcca992674c6b64b32172b99fef97105b850bef97bd",
+    "shared/rules.js": "6fc1d2f669d5a28e0815bd5549b973807560ad3772cf3728147c26eb7025e4e9",
+    "shared/room.js": "ec3958bd481997ec05af11fab6d0c87bad5a5f306eda789a40277930f7923ad6",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",

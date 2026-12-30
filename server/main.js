@@ -839,7 +839,13 @@ export function start(opts = {}) {
     metrics.count(countKey('go', r.reply));
     for (const x of r.reply) send(c, x);
     if (!r.from) return;
-    const from = maps.get(r.from), I = from.interest;
+    changeMap(c, r.from);
+    sendCount(); // 各图人数变了（全寺人数不变）
+    save();
+  }
+  // Room 已经把他换到新图：从旧图拿掉、送新图的快照（传送和 hello 带 go 的回来的人共用，#745）
+  function changeMap(c, was) {
+    const id = c.person.id, from = maps.get(was), I = from.interest;
     I.stopViewing(id);
     const had = I.forget(id); I.unplace(id);
     const lv = record({ t: 'ev', a: 'leave', id });
@@ -848,8 +854,6 @@ export function start(opts = {}) {
     if (watchList.delete(id)) toWatchers(lv, 'leave');
     enterMap(c);
     sendRegionCounts(from); sendRegionCounts(mapOfP(c.person));
-    sendCount(); // 各图人数变了（全寺人数不变）
-    save();
   }
   // 这个 IP 已经占满了人（含暂离），又不是回来的人：busy。排队时查一次，轮到他时再查一次（排队期间可能有人先进来了）
   const ipFull = (ip, token) => !room.byToken.has(token) && (ipPeople.get(ip)?.size || 0) >= MAX_PER_IP;
@@ -860,7 +864,7 @@ export function start(opts = {}) {
     if (!c.fromWatch && !room.byToken.has(token) && freeSeats() <= wl.offered) return bye(c, 'full');
     // 标识（#579）：只有这次新建人物才兑换 hello 带的票；回来的人、票无效、过期、用过的一律照普通访客，不回错误
     const tag = room.byToken.has(token) ? 0 : badges.peek(c.badge);
-    const r = room.join(token, tag);
+    const r = room.join(token, tag, c.go); // go（#745）：直接落在那张图的到达点；不认得的名字照常进寺
     // 观礼的人按了"入寺"、排队时最后的空位没了（例如座位改小）：回到观礼、候补原来的位置，如实说满了，不断线（#156；docs/PROTOCOL.md 观礼：还是满的留在观礼）
     if (r.error === 'full' && c.fromWatch) { wl.back(c.wkey, Date.now(), false); c.fromWatch = false; save(); startWatching(c); metrics.count('no.hello.full'); return send(c, { t: 'no', a: 'hello', reason: 'full' }); }
     if (r.error) return bye(c, r.error); // 计数在 bye 里（bye.full、bye.hello）
@@ -881,7 +885,7 @@ export function start(opts = {}) {
     metrics.count(r.resumed ? 'join.resumed' : 'join.new');
     if (!personIp.has(r.person.id)) { const mine = ipPeople.get(c.ip) || new Set(); personIp.set(r.person.id, c.ip); mine.add(r.person.id); ipPeople.set(c.ip, mine); }
     if (old && old !== c) bye(old, 'replaced'); // 同一个人开了新连接（例如手机换网），踢掉旧的
-    enterMap(c);
+    if (r.from) changeMap(c, r.from); else enterMap(c);
     broadcast(r.events);
     // 附近的人在下一次定时重算（INTEREST_MS 以内）收到他的 join。不在这里重算所有人的名单：
     // 千人同时进来时，每进一个人就重算一千份名单（#72，开发机 1,000 人入寺用了 199 秒、46 人超时）
@@ -944,6 +948,7 @@ export function start(opts = {}) {
       }
       if (ipFull(c.ip, m.token)) return bye(c, 'busy');
       c.badge = typeof m.badge === 'string' && m.badge.length <= 64 ? m.badge : null; // 测试 / 维护标识的票（#579）：入寺时（admit）才看，不记日志
+      c.go = m.go; // 直接去哪一处（#745）：入寺时（room.join）才查表
       clearTimeout(c.helloTimer); // 送了 hello 就不算"不说话的连接"：排队多久都不会因为 hello 超时被断开
       const fresh = !c.fromWatch && !room.byToken.has(m.token);
       // 空位都已经是排在前面的新访客、轮到的人、现在在等的候补的了（I2、wl.open）：现在就如实说满了，不用排到前面才知道（第二十八次：座位满时 3,000 人
