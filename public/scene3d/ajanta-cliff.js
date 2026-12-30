@@ -48,7 +48,7 @@ export function plateau(s, d) { // 崖顶往里 d 米的地方
 export const ledges = [20.3, 28.4, 34]; // 长草木的岩台，大约这么高
 
 export function* cliff(low) {
-  const rock = new Skin(), wall = new Skin(), du = low ? 1.05 : .76, dy = low ? .95 : .7, a = sAt(64, -39), b = sAt(-60, 56), us = steps(a, b, Math.round((b - a) / du)); for (let s = a, g = du * 1.3; s > 2; g = min(low ? 5 : 3.2, g * 1.07)) { s -= g; us.unshift(max(0, s)); } for (let s = b, g = du * 1.3; s < LENGTH - 2; g = min(low ? 6 : 3.6, g * 1.1)) { s += g; us.push(min(LENGTH, s)); }
+  const rock = new Skin(), wall = new Skin(), du = low ? 1.05 : .84, dy = low ? .95 : .78, a = sAt(64, -39), b = sAt(-60, 56), us = steps(a, b, Math.round((b - a) / du)); for (let s = a, g = du * 1.3; s > 2; g = min(low ? 5 : 3.2, g * 1.07)) { s -= g; us.unshift(max(0, s)); } for (let s = b, g = du * 1.3; s < LENGTH - 2; g = min(low ? 6 : 3.6, g * 1.1)) { s += g; us.push(min(LENGTH, s)); }
   const back = [1.4, 3.4, 7, 13, 22, 36, 58, 90, 130], rows = [-2.4, 1, 4, 6.4, 8, 8.7, ...steps(9, TOP, Math.round((TOP - 9) / dy))], vs = [...rows, ...back.map((d) => TOP + d)];
   const at = (s, v) => { if (v > TOP) return plateau(s, v - TOP); const [x, z] = face(s, v); return [x, height(s, v), z]; };
   const flatness = (s, y) => smooth(.5, 1.6, (off(s, y + .4) - off(s, y - .4)) / .8), holes = [];
@@ -71,12 +71,14 @@ function mouthRoom(skin, l, m, put) {
 }
 
 // ---------- 平台：贴着崖弯过去的一条地，外沿是一圈断开的岩石 ----------
-export function terrace(low, rim) { // rim：外沿的石头拼进崖的那一张
+const away = (list, x, z) => { let best = 1e9; for (let i = 1; i < list.length; i++) { const [ax, az] = list[i - 1], dx = list[i][0] - ax, dz = list[i][1] - az, t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); best = min(best, hypot(x - ax - dx * t, z - az - dz * t)); } return best; };
+export const fromFoot = (x, z) => { const s = sAt(x, z), [lx, lz] = line(s), [nx, nz] = inward(s); return (lx - x) * nx + (lz - z) * nz; }; // 离崖脚几米，往外是正的
+export function terrace(low, rim) { // rim：外沿的石头拼进崖的那一张。地面的颜色：r 离崖脚、g 离外沿（见 ajanta-look.js 的 ledge）、b 明暗
   const floorSkin = new Skin(), n = low ? 5 : 8, rows = []; const cave = (c, x) => abs(x - c.x) < c.half + .05;
   EDGE.forEach(([x, z], i) => { if (!i) return; const [ax, az] = EDGE[i - 1], [ix, iz] = INNER[i], [jx, jz] = INNER[i - 1], m = max(1, Math.round(hypot(x - ax, z - az) / (low ? 1.6 : .95))); for (let k = i === 1 ? 0 : 1; k <= m; k++) { const t = k / m, o = [ax + (x - ax) * t, az + (z - az) * t], q = [jx + (ix - jx) * t, jz + (iz - jz) * t]; if (q[1] < -31) q[1] = cave(C16, q[0]) || cave(C17, q[0]) ? -30.3 : -31.4; else if (q[0] < -52 && q[1] > -13) q[0] = abs(q[1] - C19.z) < C19.court.half ? -51.3 : -52.6; rows.push([o, q]); } });
   const grid = (skin, cols, tint, toward) => { const base = rows.map((r, i) => cols(r, i).map(([p, u, c]) => skin.add(p, u, c || tint(p)))), list = []; for (let i = 1; i < base.length; i++) for (let j = 1; j < base[i].length; j++) list.push(base[i - 1][j - 1], base[i][j - 1], base[i][j], base[i - 1][j - 1], base[i][j], base[i - 1][j]); skin.faces(list, () => toward); };
-  const worn = (p) => [.55 + .4 * fbm(p[0] * .5, p[2] * .5), 0, 1];
-  grid(floorSkin, ([o, q], i) => steps(0, 1, n).map((t) => { const x = o[0] + (q[0] - o[0]) * t, z = o[1] + (q[1] - o[1]) * t, e = 1 - smooth(0, .16, t); return [[x, TERRACE - .014 - .05 * e * noise(i * .7, 3), z], [x, z]]; }), worn, [0, 1, 0]);
-  grid(rim, ([o, q], i) => { const l = hypot(q[0] - o[0], q[1] - o[1]), d = [(o[0] - q[0]) / l, (o[1] - q[1]) / l], j = (k, a) => (noise(i * .55 + k * 7, k * 3) - .3) * a; return [[0, 0], [.16, -.1 + j(1, .12)], [.3 + j(2, .5), -.55], [.42 + j(3, .8), -1.15], [1 + j(4, 1), -1.9], [1.7, -3.4]].map(([e, y], k) => [[o[0] + d[0] * e, TERRACE - .015 + y, o[1] + d[1] * e], [i * .9 + 400, 9 + y], [k < 2 ? .7 : k > 4 ? .8 : .12, 0, 0]]); }, null, [0, 1, 0]);
+  const lie = (p) => [(max(-1, min(9, fromFoot(p[0], p[2]))) + 1) / 10, min(1, away(EDGE, p[0], p[2]) / 10), 1];
+  grid(floorSkin, ([o, q], i) => steps(0, 1, n).map((t) => { const x = o[0] + (q[0] - o[0]) * t, z = o[1] + (q[1] - o[1]) * t, e = 1 - smooth(0, .16, t); return [[x, TERRACE - .014 - .05 * e * noise(i * .7, 3), z], [x, z]]; }), lie, [0, 1, 0]);
+  grid(rim, ([o, q], i) => { const l = hypot(q[0] - o[0], q[1] - o[1]), d = [(o[0] - q[0]) / l, (o[1] - q[1]) / l], j = (k, a) => (noise(i * .55 + k * 7, k * 3) - .3) * a; return [[0, 0], [.16, -.1 + j(1, .12)], [.3 + j(2, .5), -.55], [.42 + j(3, .8), -1.15], [1 + j(4, 1), -1.9], [1.7, -3.4]].map(([e, y], k) => [[o[0] + d[0] * e, TERRACE - .015 + y, o[1] + d[1] * e], [i * .9 + 400, 9 + y], [k < 2 ? .5 : k > 4 ? .8 : .12, 0, 0]]); }, null, [0, 1, 0]);
   return floorSkin;
 }

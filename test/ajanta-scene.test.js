@@ -81,3 +81,16 @@ test('镜头挡得住：窟里站着往四面八方退 6 米，碰不到墙的�
     for (let a = 0; a < 6.28; a += .2) for (const t of [0, .35, .7]) { let r = 0; for (; r < 30; r += .05) if (inBox(x + Math.cos(a) * Math.cos(t) * r, y + Math.sin(t) * r, z + Math.sin(a) * Math.cos(t) * r)) break; const ex = x + Math.cos(a) * Math.cos(t) * r, ez = z + Math.sin(a) * Math.cos(t) * r; if (r >= 30 && !(c.turn ? ex > C19.x : ez > c.z)) out.push(`${c.key} ${u},${d} ${a.toFixed(1)} ${t}`); } }
   assert.deepEqual(out, []);
 });
+
+test('只有真的挡在镜头和人之间的柱才淡，整根一起淡；平常的材质里没有 discard', async () => {
+  const s = new T.Scene(), b = await buildScene({ scene: s, renderer: null, lowPower: false }), get = (n) => b.root.getObjectByName(n), cam = new T.PerspectiveCamera(), base = Object.fromEntries(['nave', 'hall', 'porch', 'gate'].map((k) => [k, get('pillar-' + k).count]));
+  let ms = 1000; const look = (c, [ex, ez], [px, pz], h = 1.7) => { const [x, z] = at(c, ex, ez), [u, v] = at(c, px, pz); cam.position.set(x, TERRACE + h, z); cam.updateMatrixWorld(); b.update(ms, new T.Vector3(u, TERRACE + 1.2, v)); for (let i = 0; i < 30; i++) { ms += 40; b.update(ms, new T.Vector3(u, TERRACE + 1.2, v)); s.onBeforeRender(null, s, cam); } };
+  const real = performance.now, tick = { t: 0 }; performance.now = () => (tick.t += 40);
+  try {
+    look(C19, [0, 3], [0, 8]); for (const k in base) assert.equal(get(`pillar-${k}-cut`).count, 0, k); // 走在殿身正中：两边的柱都不淡
+    look(C19, [0, 5], [3, 8.4]); { const n = get('pillar-nave-cut').count; assert.ok(n >= 1 && n <= 2, String(n)); assert.equal(get('pillar-nave').count, base.nave - n); const f = get('pillar-nave-cut').geometry.attributes.fade.array; assert.ok(f[0] > .7 && f[0] < 1); } // 从殿身斜看侧廊里的人
+    look(C19, [0, 3], [0, 8]); assert.equal(get('pillar-nave').count, base.nave); assert.equal(get('pillar-nave-cut').visible, false); // 走开了又回来
+  } finally { performance.now = real; }
+  const cut = []; b.root.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; const sh = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: '#include <common>\nvoid main() {\n#include <map_fragment>\n}' }; o.material.onBeforeCompile(sh); if (sh.fragmentShader.includes('discard')) cut.push(o.name); });
+  assert.ok(cut.length); assert.deepEqual(cut.filter((n) => !/-cut$|leaf/.test(n)), []); b.dispose(); assert.equal(s.onBeforeRender, T.Object3D.prototype.onBeforeRender);
+});

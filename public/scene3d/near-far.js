@@ -5,7 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 
 export const BAND = 6;
 const STEP = 1.5; // 访客走了这么远才重排一次
-const DOTS = 'fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))';
+export const DOTS = 'fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))';
 export const SWAP_VERT = { head: 'attribute vec2 swap; varying vec2 vSwap; uniform vec4 peek;\n', body: `
 vSwap=vec2(0.);
 #ifdef USE_INSTANCING
