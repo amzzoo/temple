@@ -21,3 +21,19 @@
 提示词：
 
 > A traditional Chinese Buddhist temple stone lantern, a single freestanding object. Lotus-petal carved round base, plain octagonal pillar, octagonal lamp chamber with four open windows, octagonal roof with gently upturned eaves, lotus-bud finial on top. Weathered light grey granite with subtle moss near the base. Simple clean stylized low-poly shapes, symmetrical, calm and solemn. No ground, no plants, no text.
+
+## vaisravana-001（北方毗沙门，2026-12-30，#678）
+
+| 文件 | 内容 |
+|---|---|
+| `vaisravana-001.glb` | Tripo 导出，贴图 1K，457,788 字节 |
+| `views.png` | 正面、侧面、背面、另一侧，由 `render_views.py` 从 OBJ 导出档画的 |
+| `preview.webp` | Tripo 给的预览图 |
+
+- 2,080 个三角面、1,658 个顶点、单网格单材质、一张 1024 JPEG（433,091 字节）。没有骨骼。
+- 需要 `EXT_meshopt_compression`、`KHR_mesh_quantization`。
+- Tripo 任务 `01a2c5b8-e400-79fa-b5fc-1707a0624d62`，模型 `01a2c5ba-5583-707f-b995-49da3f4fd8e3`。考据：`docs/sutra/figures/four-kings.md`（PR #682）。
+
+生成参数同石灯，只有 `face_limit=1900` 不同。提示词：
+
+> Vaisravana, Buddhist Guardian King of the North, in the style of a 9th-10th century Dunhuang silk painting. One single full-body adult man with realistic adult proportions, about seven and a half heads tall, broad-shouldered, upright and dignified. Standing calmly, facing forward, weight on both feet, feet slightly apart, arms clearly separated from the body. His LEFT hand grips a tall trident-headed lance held vertically, its butt resting on the ground beside his left foot. His RIGHT arm is bent at the elbow, open palm up at chest height, carrying a small golden multi-tiered Buddhist stupa. Stern, noble, non-grotesque face with large eyes, heavy eyebrows, a thin moustache, natural skin colour. Tall red and gold panelled crown with a jewel in front and short white ribbons. Gilded scale armour reaching almost to the knees, breastplate with red and blue borders, golden forearm guards, broad belt with an animal-mask buckle, green scarf over the shoulders, red and blue skirt hem below the armour, white trousers gathered below the knee, golden greaves and golden boots. Clean stylized low-poly game character, complete hands. No other figures, no demon, no base, no clouds, no flames, no text.
