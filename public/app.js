@@ -1,5 +1,4 @@
-import { createMountain } from './scene3d/mountain.js';
-import { bindScripture, titles } from './scene3d/sutra.js';
+import { createHold } from './hold.js';
 import { STOPS } from './shared/land.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
@@ -191,13 +190,22 @@ const demoBanner=RENDER_TEST?(scene.renderTest?'test_banner':'test_unavailable')
 let effectsPanel = scene.effects ? mountEffectsPanel($('#effectsPanel'),scene.effects,(key)=>t(key)) : null;
 // 同一条连线上把 3D 画面拆掉、在同一个 renderer 上建新的（#414 换地图）：入寺的状态（FX）照抄过去，画面参数面板重新接上。
 // 回传花了几毫秒。现在只有 ?debug 的测试用；换地图（#414 第 4b 步）收到别的地图的快照时会先 setWorld 再叫它
+// 山水和经景的程序走到才下载（#676）；下载好以前快照先留着（public/hold.js）
+let mountainKit = null, mountainJob = null;
+const loadMountain = () => mountainKit ? null : (mountainJob ||= Promise.all([import('./scene3d/mountain.js'), import('./scene3d/sutra.js')])
+  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.titles.indexOf(qp.get('realm')); }).catch((e) => { mountainJob = null; throw e; }));
+const hold = createHold({
+  load: (m) => (m.t === 'snapshot' && m.map === 'mountain' && scene3d ? loadMountain() : null), handle: (m) => handle(m),
+  onWait: () => { if (S.status !== 'demo') { setStatus('connecting'); banner('connecting'); } }, // 演示模式的横幅要一直在，不换掉。 // 看不到大家：不画别人、按钮变暗（诚实原则 2）
+  onFail: (e) => { console.error(e); toast(trailText('load_error')); },
+});
 function rebuildScene() {
   if (!scene3d) return null;
   const t0 = performance.now(), fx = { ...scene.FX }, renderer = scene3d.renderer;
   scene3d.dispose();
-  scene3d = (S.map==='mountain'?createMountain:createScene3D)($('#scene'), { ...sceneOpts, renderer, showNPC:()=>showNPC, onPick });
+  scene3d = (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'), { ...sceneOpts, renderer, showNPC:()=>showNPC, onPick });
   if(scene3d.viewer) {
-    openSutra=bindScripture(scene3d.viewer, isChinese, onSutra, ()=>$('#places').focus());
+    openSutra=mountainKit.bindScripture(scene3d.viewer, isChinese, onSutra, ()=>$('#places').focus());
     const mounted=scene3d;
     sceneOpts.onLoad({done:0,total:1,paused:false,failed:0,pausable:false});
     mounted.ready.then(()=>{
@@ -282,7 +290,7 @@ $('#online').addEventListener('click', () => dayOpen(!$('.brand').classList.cont
 document.addEventListener('pointerdown', (e) => { if (!$('.brand').contains(e.target)) dayOpen(false); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') dayOpen(false); });
 $('.brand').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('.brand').contains(e.relatedTarget)) dayOpen(false); }); // 键盘 Tab 走开就收起
-function setStatus(s) { S.status = s; updOnline(); updDay(); if (s !== 'live' && s !== 'demo') { $('#scene').style.cursor = 'default'; hidePop(); Med.pending = 0; Med.cushion = null; endWorshipSound(); } lecture.update(); } // 断线：等确认的坐下作废（重连后照常再选）；余下的磬声不敲（重连后照快照的进度再排）
+function setStatus(s) { S.status = s; if (s === 'offline' || s === 'stopped') hold.reset(); /* 还在等下载的快照作废（#676） */ updOnline(); updDay(); if (s !== 'live' && s !== 'demo') { $('#scene').style.cursor = 'default'; hidePop(); Med.pending = 0; Med.cushion = null; endWorshipSound(); } lecture.update(); } // 断线：等确认的坐下作废（重连后照常再选）；余下的磬声不敲（重连后照快照的进度再排）
 
 // ---------- 冷却显示（以服务器为准，本地只是提示） ----------
 const CD = {};
@@ -692,8 +700,8 @@ const trailText=k=>(trailWords[LANG]||trailWords.en)[k];
 const isChinese=()=>LANG.startsWith('zh');
 const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'):t('map_'+key);
 let showNPC=store.get('js_npc',true), openSutra=null;
-let directTrail=qp.has('land')||titles.includes(qp.get('realm'));
-let firstRealm=titles.indexOf(qp.get('realm'));
+let directTrail=qp.has('land')||qp.has('realm');
+let firstRealm=-1; // 载入经景的程序以后才查得到（loadMountain）
 const tour=$('#tour');
 function updateTrail(watch){
   $('#route').hidden=!!watch || RENDER_TEST || S.map==='bamboo';
@@ -1126,7 +1134,7 @@ const conn = createConn({
     sock.send(JSON.stringify(hm));
     if (ticket) dropBadge(SS);
   },
-  onMessage: (m) => { try { handle(m); } catch (err) { console.error(err); } },
+  onMessage: (m) => { try { hold.receive(m); } catch (err) { console.error(err); } },
   onBye: (reason) => onBye(reason),
   ui: {
     connecting: (again) => { if (S.status !== 'live') setStatus(again ? 'offline' : 'connecting'); banner(again ? 'offline' : 'connecting'); },
@@ -1150,7 +1158,7 @@ function send(m) {
 function connect() {
   if (DEMO) {
     if (!demo) import('./demo.js').then(({ startDemo }) => {
-      demo=startDemo(handle,{solo:RENDER_TEST});setStatus('demo');
+      demo=startDemo((m)=>hold.receive(m),{solo:RENDER_TEST});setStatus('demo');
       banner(demoBanner);
       send({t:'hello',v:PROTOCOL,token});
     });
