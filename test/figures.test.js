@@ -31,10 +31,10 @@ test('#698 每一位：档和 art/figures 同一版、有路由、2,100 面以�
   for (const f of ['figure-a.glb', 'figure-a.bin.bak', 'figure-../x.bin', 'figure-.bin']) assert.ok(!MODEL_FILE.test(f), f);
 });
 
-test('#698 连冠约 1 高，脚底在 0，脚在正中', () => {
+test('#698 连冠约 1 高（矛可以高一点），脚底在 0，脚在正中', () => {
   for (const k of keys) {
     const g = load(k), p = g.getAttribute('position'); g.computeBoundingBox();
-    const { min, max } = g.boundingBox; assert.ok(Math.abs(min.y) < .01 && max.y > .97 && max.y < 1.12, `${k} ${min.y} ${max.y}`);
+    const { min, max } = g.boundingBox; assert.ok(Math.abs(min.y) < .01 && max.y > .97 && max.y < 1.15, `${k} ${min.y} ${max.y}`);
     let x = 0, z = 0, n = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < .06) { x += p.getX(i); z += p.getZ(i); n++; }
     assert.ok(Math.hypot(x / n, z / n) < .08, `${k} 脚 ${x / n} ${z / n}`);
   }

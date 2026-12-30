@@ -33,7 +33,7 @@ export async function loadFigure(key, { signal, small = false } = {}) {
 const FADE = 8; // 到了看不见的距离以前，这么多米内一点一点淡掉
 function skin(texture, shared, options) {
   // 「四天王……身色光明」：自己有一点光，在宫里的阴影中也看得清
-  const mat = new T.MeshStandardMaterial({ map: texture, emissiveMap: texture, emissive: 0xffffff, emissiveIntensity: .16, roughness: .58, metalness: .08, side: T.DoubleSide, ...options });
+  const mat = new T.MeshStandardMaterial({ map: texture, emissiveMap: texture, emissive: 0xffffff, emissiveIntensity: .24, roughness: .58, metalness: .08, side: T.DoubleSide, ...options });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     // 呼吸：胸口微微起伏，头跟着抬一点，整个人很慢地晃；脚不动。看得见的程度在每一位的位置上算
