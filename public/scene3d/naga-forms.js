@@ -79,3 +79,8 @@ export async function loadTrim(low, signal) {
   if (im.height === n * 4 && globalThis.document) { const c = document.createElement('canvas'); c.width = n; c.height = n * 4; const k = c.getContext('2d', { willReadFrequently: true }); k.drawImage(im, 0, 0); const d = k.getImageData(0, 0, n, n * 4).data, m = n * n; size = n; px = new Uint8Array(m * 4); for (let i = 0; i < m; i++) for (let j = 0; j < 4; j++) px[i * 4 + j] = d[(i + j * m) * 4]; }
   im.close?.(); const t = new T.DataTexture(px, size, size, T.RGBAFormat); t.wrapS = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = low ? 2 : 6; t.needsUpdate = true; return t;
 }
+// 金线网（uv.y 从 2 到 3）和别的分成两件：[别的, 网]。网要挖洞，别的不挖，显卡才能先比深度再上色
+export function cleave(g) {
+  const uv = g.attributes.uv, ix = g.index, n = ix ? ix.count : uv.count, sides = [[], []]; for (let i = 0; i < n; i += 3) { const v = [0, 1, 2].map((j) => (ix ? ix.getX(i + j) : i + j)); sides[uv.getY(v[0]) > 1.5 ? 1 : 0].push(...v); }
+  return sides.map((list) => { const to = new Map(), out = new T.BufferGeometry(); for (const v of list) if (!to.has(v)) to.set(v, to.size); for (const [k, a] of Object.entries(g.attributes)) { const b = new a.array.constructor(to.size * a.itemSize); for (const [v, t] of to) for (let c = 0; c < a.itemSize; c++) b[t * a.itemSize + c] = a.array[v * a.itemSize + c]; out.setAttribute(k, new T.BufferAttribute(b, a.itemSize, a.normalized)); } out.setIndex(list.map((v) => to.get(v))); return out; });
+}

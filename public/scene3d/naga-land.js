@@ -62,12 +62,21 @@ export function stairs(low) {
   for (const [n, r0, r1, key, e, turn] of [[16, .5, 2.8, 'aqua', .03, 0], [16, .4, 2, 'shell', .04, .5], [8, .1, 1.1, 'gold', .05, 0]]) for (let i = 0; i < n; i++) { const a = (i + turn) / n * PI * 2, w = PI / n * .82, P = (q, f) => [Math.cos(a + f) * q, y + e, zc + Math.sin(a + f) * q]; m.ink(key).quad(P(r0, 0), P((r0 + r1) / 2, w), P(r1, 0), P((r0 + r1) / 2, -w), UP); }
   // 海边石台底下的石座
   m.ink('shell', .8).box(-13.7, -3, STAIRS.z0, 13.7, -.02, 66.4, false); m.ink('coral').course(-13.7, STAIRS.z0, 13.7, 66.4, -.5, -.04, 'gems', 'sew', .06);
-  return m.done();
+  return solidly(m.done(), 8);
 }
 // 栏楯一间：望柱托宝珠，中间一块浮雕的板。z 由 0 到 -len，drop 是这一间降多少
 export function rail(len, drop, band, key, low) {
   const m = new Relief(), y = (z) => drop * z / len, n = low ? 4 : 6; m.lathe(0, 0, [[.17, -.3], [.17, .16, 'gold'], [.12, .98, 'shell'], [.2, 1.04, 'gold'], [.12, 1.16, 'gold']], n); m.ink('pearl', 1, .8).ball(0, 1.29, 0, .155, low ? 5 : 8);
   const P = (x, h, z) => [x, h + y(z), z], a = -.14, b = -len + .14, w = Math.max(.25, Math.round(len / .66 * 96 / 1024 * 8) / 8);
   for (const s of [-1, 1]) { const q = [P(s * .045, .12, a), P(s * .045, .12, b), P(s * .045, .78, b), P(s * .045, .78, a)]; m.ink(key).strip(s < 0 ? [q[1], q[0], q[3], q[2]] : q, band, 0, w); m.ink('gold').quad(...(s < 0 ? [P(s * .1, .8, b), P(s * .1, .8, a), P(s * .1, .94, a), P(s * .1, .94, b)] : [P(s * .1, .8, a), P(s * .1, .8, b), P(s * .1, .94, b), P(s * .1, .94, a)])); }
-  m.ink('gold').quad(P(-.1, .94, a), P(.1, .94, a), P(.1, .94, b), P(-.1, .94, b)); if (!low) m.ink('gold', .5).quad(P(.1, .8, a), P(-.1, .8, a), P(-.1, .8, b), P(.1, .8, b)); return m.done();
+  m.ink('gold').quad(P(-.1, .94, a), P(.1, .94, a), P(.1, .94, b), P(-.1, .94, b)); if (!low) m.ink('gold', .5).quad(P(.1, .8, a), P(-.1, .8, a), P(-.1, .8, b), P(.1, .8, b)); return solidly(m.done());
+}
+// 镜头和人之间的东西会打成网点（naga-water.js 的 mat.y）：栏楯加 4，整段一起淡；宝阶加 8，永远不淡
+const solidly = (g, k = 4) => { const a = g.attributes.mat; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) + k); return g; };
+// 远的栏楯：一根方柱、一颗珠、一块板；60 米外和近的那种在屏幕上差不到两个像素
+export function railFar(len, drop, band, key) {
+  const m = new Relief(), a = -.1, b = .1 - len, P = (x, h, z) => [x, h + drop * z / len, z], w = Math.max(.25, Math.round(len / .66 * 96 / 1024 * 8) / 8);
+  m.lathe(0, 0, [[.15, -.2], [.13, 1, 'shell'], [.16, 1.16, 'gold']], 4); m.ink('pearl', 1, .8).ball(0, 1.29, 0, .155, 4);
+  for (const s of [-1, 1]) { const q = [P(s * .045, .12, a), P(s * .045, .12, b), P(s * .045, .78, b), P(s * .045, .78, a)], g = [P(s * .1, .8, a), P(s * .1, .8, b), P(s * .1, .94, b), P(s * .1, .94, a)]; m.ink(key).strip(s < 0 ? [q[1], q[0], q[3], q[2]] : q, band, 0, w); m.ink('gold').quad(...(s < 0 ? [g[1], g[0], g[3], g[2]] : g)); }
+  m.quad(P(-.1, .94, a), P(.1, .94, a), P(.1, .94, b), P(-.1, .94, b)); return solidly(m.done());
 }

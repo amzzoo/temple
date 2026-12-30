@@ -9,11 +9,12 @@ import { coarse } from './near-far.js';
 import { bubbles, dome, fish, halos, materials, motes, petals, pools, rays, surface, textures, waterline } from './naga-water.js';
 import * as P from './naga-parts.js';
 import * as C from './naga-city.js';
-import { FLIGHTS, land, rail, stairs, terrain } from './naga-land.js';
+import { FLIGHTS, land, rail, railFar, stairs, terrain } from './naga-land.js';
 import { chandelier, deck, hall, NAVE, pillar, plainPillars } from './naga-hall.js';
-import { Relief, loadTrim, plain, sways } from './naga-forms.js';
+import { Relief, cleave, loadTrim, plain, sways } from './naga-forms.js';
 import { farPalaces, picture } from './naga-far.js';
 import { createFinish } from './finish.js';
+import { createCull } from './naga-cull.js';
 
 const PARTS = ['banner', 'silkCanopy', 'silkLayers', 'meal'];
 const HY = FLOOR + HALL.high, DY = FLOOR + DECKS[0].high, FRONT = HALL.z + HALL.hd, PI = Math.PI;
@@ -35,27 +36,31 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const hemi = new T.HemisphereLight(0xffffff, 0x556677, 2), sun = new T.DirectionalLight(0xffffff, 1.5); sun.position.set(.3, .84, .3); root.add(hemi, sun);
 
   const pose = new T.Object3D(), add = (name, geometry, material) => { const m = new T.Mesh(geometry, material); m.name = name; root.add(m); return m; };
-  const many = (name, geometry, rows, tint) => { // rows: [x, y, z, 转角, sx, sy, sz]
-    const m = new T.InstancedMesh(plain(geometry), mat.solid, rows.length); m.name = name;
+  const crowds = []; // 每一样：镜头外的、被水面盖住的不送去画，近的先画（naga-cull.js）
+  // rows: [x, y, z, 转角, sx, sy, sz]；far：远的那一种形体，beyond 米以外用；first：先画一遍深度（只给量过省得到的：大殿、近处的栏楯）；whole：永远不挖洞；open：一直用会挖洞的材质（金线网）
+  const many = (name, geometry, rows, tint, { far = null, beyond = 60, first = false, whole = false, open = false } = {}) => {
+    const g = plain(geometry), n = rows.length, m = new T.InstancedMesh(g, open ? mat.cut : mat.solid, n); m.name = name;
     rows.forEach(([x, y, z, ry = 0, sx = 1, sy = sx, sz = sx], i) => { pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); m.setMatrixAt(i, pose.matrix); m.setColorAt(i, tone.setHex(tint ? tint[i] : 0xffffff)); });
-    m.computeBoundingSphere(); root.add(m); return m;
+    m.computeBoundingSphere(); root.add(m);
+    const twin = (tail, shape, material) => { const t = new T.InstancedMesh(shape, material, n); t.name = name + tail; t.boundingSphere = m.boundingSphere; root.add(t); if (material === mat.depth) t.instanceMatrix = m.instanceMatrix; else { t.instanceMatrix.copy(m.instanceMatrix); t.instanceColor = m.instanceColor.clone(); } return t; };
+    const o = { beyond, first: first ? twin('-depth', g, mat.depth) : null, far: far ? twin('-far', plain(far), mat.solid) : null, cut: whole || open ? null : twin('-cut', g, mat.cut) }; if (first) o.first.renderOrder = -5; crowds.push([m, o]); return m;
   };
-  const one = (name, geometry, x = 0, y = 0, z = 0, ry = 0, s = 1) => many(name, geometry, [[x, y, z, ry, s]]);
+  const one = (name, geometry, x = 0, y = 0, z = 0, ry = 0, s = 1, more) => many(name, geometry, [[x, y, z, ry, s]], null, more);
   const glow = [], shine = (x, y, z, size, k = 1, c = [1, .86, .6]) => glow.push([x, y, z, size, c[0] * k, c[1] * k, c[2] * k]), amber = [1, .62, .28], white = [1, .93, .78];
 
   await fin.rest();
   // ---- 地 ----
   root.add(dome(U)); await fin.rest(); add('land', terrain(lowPower), mat.ground);
   const floor = new Relief().ink('shell'), flat = (x0, x1, z0, z1, y) => floor.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]); // 铺地：一张
-  flat(-CITY.half - 1, CITY.half + 1, CITY.z1 - 1, CITY.z0 + .02, FLOOR); flat(-13.4, 13.4, STAIRS.z0, 66.2, 0); for (const d of DECKS) flat(d.x - d.hw, d.x + d.hw, d.z - d.hd, d.z + d.hd, FLOOR + d.high); add('floor', floor.done(), mat.ground);
+  flat(-CITY.half - 1, CITY.half + 1, CITY.z1 - 1, CITY.z0 + .02, FLOOR); flat(-13.4, 13.4, STAIRS.z0, 66.2, 0); for (const d of DECKS) flat(d.x - d.hw, d.x + d.hw, d.z - d.hd, d.z + d.hd, FLOOR + d.high); const paved = add('floor', floor.done(), mat.ground); { const t = new T.InstancedMesh(paved.geometry, mat.depth, 1); t.setMatrixAt(0, new T.Matrix4()); t.name = 'floor-depth'; t.renderOrder = -5; root.add(t); } // 铺地盖住下面的沙
 
   await fin.rest();
   // ---- 宝阶、栏楯 ----
-  await fin.rest(); one('stairs', await fine(stairs(low), { ground: null, shade: .5 }));
+  await fin.rest(); one('stairs', await fine(stairs(low), { ground: null, shade: .5 }), 0, 0, 0, 0, 1, { whole: true });
   const steep = [], level = [], PANEL = 3.2, run = (x0, z0, x1, z1, y) => { // 平的一道栏楯：从 0 端到 1 端，头尾各一根望柱
     const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / PANEL)), ry = Math.atan2(x0 - x1, z0 - z1); for (let i = 0; i < n; i++) level.push([x0 + (x1 - x0) * i / n, y, z0 + (z1 - z0) * i / n, ry, 1, 1, L / n / PANEL]); };
   for (const [a, b] of FLIGHTS) { const n = 20, w = (a - b) / n; for (let i = 0; i < n; i++) { const z = a - i * w, y = elevation(0, z) + .02; for (const s of [-1, 1]) { steep.push([s * 7.75, y, z, 0, 1, 1, w / PANEL]); if ((a !== STAIRS.z0 || i) && (b !== STAIRS.z1 || i < n - 1)) steep.push([s * 2.95, y, z, 0, 1, 1, w / PANEL]); } } }
-  await fin.rest(); many('stair-rail', await fine(rail(PANEL, PANEL * -REST.y / (STAIRS.z0 - REST.z0), 'scroll', 'lapis', low), { ground: null, shade: .5 }), steep); // 两段的斜度差一点（22/64、26/64）：第二段照比例拉高
+  await fin.rest(); many('stair-rail', await fine(rail(PANEL, PANEL * -REST.y / (STAIRS.z0 - REST.z0), 'scroll', 'lapis', low), { ground: null, shade: .5 }), steep, null, { first: !low, far: railFar(PANEL, PANEL * -REST.y / (STAIRS.z0 - REST.z0), 'scroll', 'lapis') }); // 两段的斜度差一点（22/64、26/64）：第二段照比例拉高
   for (const s of [-1, 1]) {
     const h = REST.half + .4; run(s * h, REST.z0, s * h, REST.z1, REST.y); for (const z of [REST.z0 + .3, REST.z1 - .3]) run(s * 7.9, z, s * h, z, REST.y);
     run(s * 13.4, 65, s * 13.4, 50.3, 0); run(s * 8.2, STAIRS.z0 + .2, s * 13.4, STAIRS.z0 + .2, 0); run(s * 7.75, CITY.z0 + .15, s * 11, CITY.z0 + .15, FLOOR);
@@ -64,13 +69,13 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     const st = d.steps.find((q) => q[0] === side), y = FLOOR + d.high, ew = side === 'e' || side === 'w', len = ew ? d.hd : d.hw, at = { s: (t) => [d.x + t, d.z + d.hd], n: (t) => [d.x + t, d.z - d.hd], e: (t) => [d.x + d.hw, d.z + t], w: (t) => [d.x - d.hw, d.z + t] }[side];
     if (!st) { run(...at(-len), ...at(len), y); continue; } for (const s of [-1, 1]) run(...at(s * (st[1] + .3)), ...at(s * len), y);
   }
-  await fin.rest(); many('rail', await fine(rail(PANEL, 0, 'wave', 'lapis', low), { shade: .5 }), level); steep.concat(level).forEach((r, i) => { if (!(i % (low ? 2 : 1))) shine(r[0], r[1] + 1.31, r[2], 1, .26); });
+  await fin.rest(); many('rail', await fine(rail(PANEL, 0, 'wave', 'lapis', low), { shade: .5 }), level, null, { far: railFar(PANEL, 0, 'wave', 'lapis') }); steep.concat(level).forEach((r, i) => { if (!(i % (low ? 2 : 1))) shine(r[0], r[1] + 1.31, r[2], 1, .26); });
   const posts = [-7.75, -2.95, 2.95, 7.75].flatMap((x) => [[x, 0, STAIRS.z0 - .35]]).concat((low ? [] : [-1, 1]).flatMap((s) => [REST.z0 + .1, REST.z1 - .1].map((z) => [s * 7.75, REST.y, z]))); await fin.rest(); many('stair-post', await fine(P.stairPost()), posts); for (const p of posts) shine(p[0], p[1] + 4.42, p[2], 2.6, .5);
 
   await fin.rest();
   // ---- 大殿 ----
   const dais = new Relief(); deck(dais, DECKS[0], 0, 0); await fin.rest(); one('dais', await fine(dais.done(), { shade: .55 }), 0, FLOOR, DECKS[0].z);
-  await fin.rest(); one('hall', await fine(hall(low), { shade: .6, refine: low ? 0 : .3, shortest: 2.6, ground: HALL.low }), 0, FLOOR, HALL.z); await fin.rest();
+  await fin.rest(); const [walls, nets] = cleave(await fine(hall(low), { shade: .6, refine: low ? 0 : .3, shortest: 2.6, ground: HALL.low })); one('hall', walls, 0, FLOOR, HALL.z, 0, 1, { first: true }); one('hall-net', nets, 0, FLOOR, HALL.z, 0, 1, { open: true }); await fin.rest();
   const coils = PILLARS.filter((p) => p.dragon), at = (p) => [p.x, HY, p.z];
   await fin.rest(); many('pillar', await fine(pillar({ low })), plainPillars(false).map(at)); await fin.rest(); many('pillar-tall', await fine(pillar({ H: NAVE.y - HALL.high, r: .92, low })), plainPillars(true).map(at));
   await fin.rest(); many('dragon-pillar', await fine(pillar({ H: 9 / 1.7, r: .54, coil: true, low })), coils.map((p) => [p.x, HY, p.z, p.x > 0 ? PI / 2 : PI / 2, 1.7])); await fin.rest();
@@ -154,6 +159,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const view = new T.Vector2(); lit.onBeforeRender = dust.onBeforeRender = air.onBeforeRender = (r, _s, _c, _g, m) => { m.uniforms.tall.value = r.getDrawingBufferSize(view).y; m.uniformsNeedUpdate = true; };
 
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
+  await fin.rest(); const cull = createCull(U.peek.value), before = scene.onBeforeRender; for (const [m, o] of crowds) cull.add(m, o); scene.onBeforeRender = (_r, _s, camera) => { if (camera.isPerspectiveCamera) cull.run(camera); };
   const pal = Object.fromEntries(Object.entries({ air: 0xf3d9bd, top: 0x3aa3ad, low: 0x0a3c5e, day: 0xfff4e2, wet: 0x9fe0ee, lamp: 0xffd9a0, g0: 0x6f6a62, g1: 0x1f4a5e, g2: 0x7a5230 }).map(([k, v]) => [k, new T.Color(v)]));
   return {
     root, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
@@ -168,7 +174,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     },
     dispose() {
       root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
-      for (const x of [...kit.values(), ...Object.values(tex), vista, away.userData.map, mat.solid, mat.ground]) x.dispose(); vista.image?.close?.(); Object.assign(scene, look);
+      for (const x of [...kit.values(), ...Object.values(tex), vista, away.userData.map, mat.solid, mat.ground, mat.cut, mat.depth]) x.dispose(); vista.image?.close?.(); scene.onBeforeRender = before; Object.assign(scene, look);
     },
   };
 }

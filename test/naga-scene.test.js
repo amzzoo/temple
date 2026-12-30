@@ -15,7 +15,7 @@ globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} })
 const { buildScene } = await import('../public/scene3d/naga-scene.js'), { createExitGlow } = await import('../public/scene3d/exit-glow.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildNaga();
 const WATER = ['sky', 'sea-surface', 'rays', 'fish', 'petals', 'waterline']; // 水、鱼、落花不是实物
-const solid = []; built.root.traverse((o) => { if (o.isMesh && !WATER.includes(o.name)) solid.push(o); }); // 照 200 × 220 米的海城，场景真的有多大就量多大
+const solid = []; built.root.traverse((o) => { if (o.isMesh && !WATER.includes(o.name) && !/-(depth|far|cut)$/.test(o.name)) solid.push(o); }); // 照 200 × 220 米的海城，场景真的有多大就量多大
 
 function triangles(o, each) { // 每个三角形的世界坐标
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
@@ -85,16 +85,42 @@ test('减少动态：水、泡泡、草都放慢；过水面没有水花', async
   assert.ok(Math.abs(usual.clock - 1.016) < 1e-6); assert.ok(calm.clock < .2); assert.equal(usual.wash, 1); assert.equal(calm.wash, 0); assert.deepEqual([usual.off, usual.on, calm.on], [false, true, false]);
 });
 
-test('跑得动：全部都算进去（连镜头外的、出口的光），绘制次数、三角面、下载都在上限以内；离开时放干净', async () => {
+// 真的送去画的：照 WebGLRenderer 的次序，先 scene.onBeforeRender（naga-cull.js 挑），再每个物件照外接球看在不在镜头里
+const lens = (cam, look, tall) => { const c = new T.PerspectiveCamera(50, tall ? .5 : 16 / 9, .1, 720); c.position.set(...cam); c.lookAt(...look); c.updateMatrixWorld(); return c; };
+const each = (o) => (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1);
+function drawn(scene, b, cam, at) {
+  b.update(1000, new T.Vector3(...at)); b.root.updateMatrixWorld(); scene.onBeforeRender(null, scene, cam); const f = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let draws = 0, tris = 0;
+  b.root.traverseVisible((o) => { if (!o.isMesh && !o.isPoints || o.isInstancedMesh && !o.count || o.frustumCulled && !f.intersectsObject(o)) return; draws++; if (o.isMesh) tris += each(o); }); return { draws, tris };
+}
+const { VIEWS } = await import('../scripts/shots/naga.mjs');
+const looks = Object.values(VIEWS).map((v) => [lens(v.cam, v.look, v.tall), [v.at[0], elevation(...v.at) + .9, v.at[1]]]); // 固定机位，再加沿路每一处、飞着的，八个方向
+for (const [x, z] of [[0, 56], [0, 40], [0, 20], [0, 4], [0, -17], [0, -40], [0, -58], [0, -80], [0, -100], [0, -126], [0, -150], [0, -172], [0, -196], [46, -121], [-44, -120], [58, -193], [2, -242]]) for (const up of [0, 18]) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, y = elevation(x, z) + .9 + up; looks.push([lens([x + Math.sin(a) * 6.5, y + 2.4, z + Math.cos(a) * 6.5], [x, y + .4, z]), [x, y, z]]); }
+
+test('不送去画的，镜头里真的看不到：每一件的每个顶点都在镜头外，或被不透明的海面盖住（#762 变快）', async () => {
+  const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower: false }), whole = [], m = new T.Matrix4(), v = new T.Vector3(), key = (e) => [e[12], e[13], e[14], e[0], e[2]].map((q) => q.toFixed(3)).join();
+  b.root.traverse((o) => { if (o.isInstancedMesh && !/-(depth|far|cut)$/.test(o.name)) whole.push([o, o.instanceMatrix.array.slice(0, o.count * 16)]); }); let gone = 0;
+  for (const [cam, at] of looks.filter((_, i) => i < 16 || i % 5 === 0)) {
+    drawn(scene, b, cam, at); const pv = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    for (const [o, all] of whole) {
+      const left = new Set(); for (const t of [o, b.root.getObjectByName(o.name + '-far'), b.root.getObjectByName(o.name + '-cut')]) if (t?.visible) for (let i = 0; i < t.count; i++) left.add(key(t.instanceMatrix.array.subarray(i * 16)));
+      const p = o.geometry.attributes.position; for (let i = 0; i < all.length; i += 16) { if (left.has(key(all.subarray(i)))) continue; gone++; m.fromArray(all, i); for (let k = 0; k < p.count; k += 3) { v.fromBufferAttribute(p, k).applyMatrix4(m); if (cam.position.y > SEA ? v.y < SEA : v.y > SEA) continue; v.applyMatrix4(pv); assert.ok(!(Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && Math.abs(v.z) < 1), `${o.name} 看得到却没有画，镜头 ${cam.position.toArray().map((q) => q.toFixed(1))}`); } }
+    }
+  }
+  assert.ok(gone > 1000, String(gone)); b.dispose();
+});
+
+test('跑得动：形体全部加起来（连镜头外的、出口的光）、每个机位和沿路八个方向真的画的（连先画的深度）、下载，都在上限以内；离开时放干净', async () => {
   let raw = 0, zip = 0; for (const f of loaded) { const u = new URL('../public' + f, import.meta.url); raw += statSync(u).size; zip += gzipSync(readFileSync(u)).length; } assert.ok(zip < 1.2e6);
   for (const [lowPower, most] of [[false, 312500], [true, 192500]]) {
     const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower }); let draws = 0, tris = 0;
-    b.root.traverse((o) => { if (!o.isMesh && !o.isPoints) return; draws++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); });
+    b.root.traverse((o) => { if (!o.isMesh && !o.isPoints) return; if (/-(depth|far|cut)$/.test(o.name)) return; draws++; if (o.isMesh) tris += each(o); });
     const glow = createExitGlow(new T.Scene(), { S: { map: 'naga', people: new Map() }, heightAt: elevation, lowPower, still: null, doc: {}, world: w }), [pool, motes] = glow.root.children; draws += 2; tris += pool.geometry.index.count / 3 + motes.geometry.instanceCount * 2; glow.dispose(); // realm.js 另外加上去的
+    const worst = { draws: 0, tris: 0, at: '' }; for (const [cam, at] of looks) { const n = drawn(scene, b, cam, at); worst.draws = Math.max(worst.draws, n.draws + 2); if (n.tris > worst.tris) { worst.tris = n.tris; worst.at = cam.position.toArray().map((q) => q.toFixed(0)).join(); } }
     console.log(`${lowPower ? '手机' : '一般'}：${draws} 次、${tris} 面；模型 ${loaded.size} 个 ${(raw / 1024).toFixed(0)} KB，压缩后 ${(zip / 1024).toFixed(0)} KB`);
-    assert.ok(draws <= 68); assert.ok(tris <= most, String(tris));
+    console.log(`  ${looks.length} 个镜头里最多：${worst.draws} 次、${worst.tris} 面（镜头 ${worst.at}）`);
+    assert.ok(draws <= 68); assert.ok(tris <= most, String(tris)); assert.ok(worst.draws <= 70, `${worst.draws} 次`); assert.ok(worst.tris <= most, `${worst.tris} 面，镜头 ${worst.at}`);
     for (const [x, z] of [[0, 56], [0, 17], [0, -126], [0, -196]]) b.update(1000, new T.Vector3(x, 2 + elevation(x, z), z));
-    const kinds = new Set(), sorts = new Set(); b.root.traverse((o) => { if (!o.material) return; kinds.add(o.material); sorts.add([o.material.vertexShader, o.material.fragmentShader, JSON.stringify(o.material.defines), !!o.isInstancedMesh, !!o.instanceColor].join()); }); assert.ok(sorts.size <= 12, `着色器 ${sorts.size} 种`); // 进场卡顿几乎全是编译（#758）
+    const kinds = new Set(), sorts = new Set(); b.root.traverse((o) => { if (!o.material) return; kinds.add(o.material); sorts.add([o.material.vertexShader, o.material.fragmentShader, JSON.stringify(o.material.defines), !!o.isInstancedMesh, !!o.instanceColor].join()); }); assert.ok(sorts.size <= 14, `着色器 ${sorts.size} 种`); // 进场卡顿几乎全是编译（#758）
     const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { all.add(r); r.addEventListener('dispose', () => freed.add(r)); } });
     b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
   }

@@ -4,8 +4,7 @@
 //   阳光往下走先丢红、再丢绿（sunk），越深越蓝；殿、灯、宝珠自己发光，雾只遮一半。
 import * as T from '../vendor/three.module.min.js';
 import { atOnce } from './warm.js';
-import { PEEK } from './near-far.js';
-import { FIN_GLSL, finishTexture } from './finish.js';
+import { finishTexture } from './finish.js';
 import { SEA, FLOOR, HALL, REST, STAIRS, DECKS, CITY, AVENUE, PLAZA, CORAL, PEARLS, KIOSK } from '../shared/naga.js';
 
 export const SUN = new T.Vector3(.3, .84, -.45).normalize(); // 太阳在前面高处：往下走时迎着光
@@ -105,65 +104,136 @@ export function pools(lights, blocks) { // lights: [x, z, 半径, r, g, b]；blo
   for (let i = 0; i < n * n; i++) { for (let q = 0; q < 3; q++) px[i * 4 + q] = Math.min(255, Math.sqrt(rgb[i * 3 + q] / 4) * 255 + .5); px[i * 4 + 3] = Math.max(60, dark[i] * 255); }
   const t = new T.DataTexture(px, n, n); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }
+// 光分两步，照样子不变、少算（#762，量法见 docs/sutra/places/naga.md「变快」）：
+//   place(p)：只看站在哪里的——水有多深、殿里殿外、大殿照出来多少。立体的东西在顶点上算，三角形中间内插；地是一大张，在像素上算
+//   lit(…)：要看法线、花纹、镜头的，在像素上算。指数、幂用乘法代替（^24、^7 是连乘，远近的衰减是平方的平方）
 const LIGHT = `
-uniform sampler2D grain,caus,pool; uniform float clock;
-float ripple(vec2 q){ return min(texture2D(caus,q*.085+clock*vec2(.011,.007)).r,texture2D(caus,vec2(q.y,-q.x)*.103-clock*vec2(.008,.012)+.37).r); }
-vec4 pooled(vec2 p){ vec4 t=texture2D(pool,(p-${`vec2(${f(POOL.x)},${f(POOL.z)})`})/${`vec2(${f(POOL.w)},${f(POOL.d)})`}); return vec4(t.rgb*t.rgb*4.,t.a); }
+uniform float clock;
+#ifndef AT_VERTEX
+uniform sampler2D grain,caus,pool;
+#endif
+struct Place { vec4 fire; vec4 way; }; // fire：大殿照过来的（殿外是正面圆拱里的，殿里是天井和师子座那边的），方向乘强弱、强弱；way：湿、灯光往上多淡、反光里的太阳、殿里
+float p4(float x){ x*=x; return x*x; }
+vec3 fade(vec3 a){ return 1.-a*(1.-a*(.5-a*.15)); } // exp(-a)，a 不到 .7
 float inBox(vec3 p,vec3 c,vec3 h){ vec3 q=abs(p-c)-h; return 1.-smoothstep(-.7,.5,max(q.x,max(q.y,q.z))); }
 float indoors(vec3 p){ return max(inBox(p,vec3(0.,${f(FLOOR + 7.4)},${f(HALL.z)}),vec3(28.,5.2,19.6)),inBox(p,vec3(0.,${f(FLOOR + 14)},${f(HALL.z)}),vec3(12.9,7.,13.9))); }
-// metal：金银照出周围的水光；gloss：琉璃、玉的亮面；glow：自己发光
-vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 p){
-  vec3 V=normalize(cameraPosition-p), R=reflect(-V,N); float d=max(0.,SEA-p.y), wet=smoothstep(0.,.3,d), up=N.y*.5+.5, high=p.y-${f(FLOOR)};
-  vec3 sunk=exp(-d*vec3(.040,.0125,.0085)); float damp=wet>0.?0.:1.-smoothstep(.05,.42,p.y-SEA); base*=1.-.35*damp; gloss+=damp*.5; // 水线上面一截是湿的
-  float inside=indoors(p); // 殿里：太阳照不到，是殿自己的暖光
-  float sun=max(dot(N,SUN),0.)*(1.-inside); vec2 q=p.xz-SUN.xz/SUN.y*(p.y-SEA);
-  float net=wet>0.?ripple(q)*mix(.42*smoothstep(-.6,-.1,N.y),1.,smoothstep(-.1,.7,N.y))*exp(-d*.014)*(1.-inside):0.;
-  vec3 L=mix(mix(${v3(.34, .30, .28)},${v3(.44, .54, .64)},up),mix(${v3(.06, .15, .22)},${v3(.34, .68, .74)},up)*(.12+.80*exp(-d*.040))*exp(-d*vec3(.010,.006,0.)),wet);
-  L+=${v3(1.75, 1.5, 1.15)}*sunk*sun*mix(1.,.55,wet)+${v3(1.5, 2.3, 2.1)}*sunk*net*1.7;
+Place place(vec3 p){
+  Place s; float d=max(0.,SEA-p.y), wet=smoothstep(0.,.3,d), in_=indoors(p);
+  s.way=vec4((1.-wet)*(1.-smoothstep(.05,.42,p.y-SEA)),exp(-max(p.y-${f(FLOOR + 5)},0.)*.11)*(1.-.75*in_)*step(p.y,${f(FLOOR + 40)}),exp(-d*.028),in_);
+  vec3 e=vec3(0.,${f(FLOOR + 8)},${f(HALL.z + 21)})-p; e.x-=clamp(e.x,-16.,16.); float r2=dot(e,e), k=wet/(1.+r2*.0042); vec4 door=vec4(e*(k*.70/sqrt(r2+.01)),k*.30);
+  e=vec3(0.,${f(FLOOR + 12)},${f(HALL.z - 7)})-p; r2=dot(e,e); k=.32+1.1/(1.+r2*.0045); s.fire=mix(door,vec4(e*(k*.58/sqrt(r2+.01)),k*.42),in_); return s;
+}
+#ifndef AT_VERTEX
+float ripple(vec2 q){ return min(texture2D(caus,q*.085+clock*vec2(.011,.007)).r,texture2D(caus,vec2(q.y,-q.x)*.103-clock*vec2(.008,.012)+.37).r); }
+vec4 pooled(vec2 p){ vec4 t=texture2D(pool,(p-${`vec2(${f(POOL.x)},${f(POOL.z)})`})/${`vec2(${f(POOL.w)},${f(POOL.d)})`}); return vec4(t.rgb*t.rgb*4.,t.a); }
+// metal：金银照出周围的水光；gloss：琉璃、玉的亮面；glow：自己发光；V：往镜头的方向
+vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 V,vec3 p,vec3 pool_,Place s){
+  float nv=max(dot(N,V),0.), up=N.y*.5+.5, d=max(0.,SEA-p.y), wet=smoothstep(0.,.3,d), inside=s.way.w, high=p.y-${f(FLOOR)}; vec3 sunk=fade(d*vec3(.010,.0125,.0085)); sunk.x=p4(sunk.x); vec3 deep=(.12+.80*sunk.x)*fade(d*vec3(.010,.006,0.)); vec3 R=2.*dot(N,V)*N-V;
+  base*=1.-.35*s.way.x; gloss+=s.way.x*.5; // 水线上面一截是湿的
+  float net=ripple(p.xz-${`vec2(${f(SUN.x / SUN.y)},${f(SUN.z / SUN.y)})`}*(p.y-SEA))*mix(.42*smoothstep(-.6,-.1,N.y),1.,smoothstep(-.1,.7,N.y))*wet*sunk.y*(1.-inside);
+  vec3 L=mix(mix(${v3(.34, .30, .28)},${v3(.44, .54, .64)},up),mix(${v3(.06, .15, .22)},${v3(.34, .68, .74)},up)*deep,wet);
+  L+=sunk*(${v3(1.75, 1.5, 1.15)}*(max(dot(N,SUN),0.)*(1.-inside)*(1.-.45*wet))+${v3(2.55, 3.91, 3.57)}*net);
   // 大殿的光从正面的圆拱里照出来，落在台、大道、门楼上；殿里从天井和师子座那边来；二重、三重的窗照亮下面的瓦
-  vec3 warm=vec3(0.), e=vec3(0.,${f(FLOOR + 8)},${f(HALL.z + 21)})-p; e.x-=clamp(e.x,-16.,16.); float r2=dot(e,e);
-  warm+=${v3(2.5, 1.36, .54)}*(.30+.70*max(dot(N,e/sqrt(r2+.01)),0.))/(1.+r2*.0042)*(1.-inside)*wet;
-  e=vec3(0.,${f(FLOOR + 12)},${f(HALL.z - 7)})-p; r2=dot(e,e); warm+=${v3(1.55, 1.08, .66)}*inside*(.42+.58*max(dot(N,e/sqrt(r2+.01)),0.))*(.32+1.1/(1.+r2*.0045));
-  vec2 w=abs(p.xz-vec2(0.,${f(HALL.z)})); warm+=${v3(1.3, .72, .28)}*(1.-inside)*.55*(exp(-max(max(w.x-19.,w.y-13.5),0.)*.30)*smoothstep(13.5,15.,high)*(1.-smoothstep(19.,23.,high))+exp(-max(max(w.x-12.5,w.y-8.),0.)*.34)*smoothstep(22.4,23.5,high)*(1.-smoothstep(27.,30.,high)));
-  warm+=pooled(p.xz).rgb*(.62+.38*abs(N.y))*exp(-max(high-5.,0.)*.11)*(1.-.75*inside)*step(high,40.);
-  float rail=min(abs(abs(p.x)-2.95),abs(abs(p.x)-7.75)); warm+=${v3(.62, .58, .42)}*exp(-rail*.9)*step(${f(STAIRS.z1 - 1)},p.z)*step(p.z,${f(STAIRS.z0)})*wet;
+  vec3 warm=mix(${v3(2.5, 1.36, .54)},${v3(1.55, 1.08, .66)},inside)*(s.fire.w+max(dot(N,s.fire.xyz),0.))+pool_*((.62+.38*abs(N.y))*s.way.y);
+  if(high>13.5&&high<30.){ vec2 w=abs(p.xz-vec2(0.,${f(HALL.z)})); warm+=${v3(1.3, .72, .28)}*((1.-inside)*.55*(p4(max(0.,1.-max(max(w.x-19.,w.y-13.5),0.)*.07))*smoothstep(13.5,15.,high)*(1.-smoothstep(19.,23.,high))+p4(max(0.,1.-max(max(w.x-12.5,w.y-8.),0.)*.08))*smoothstep(22.4,23.5,high)*(1.-smoothstep(27.,30.,high)))); }
+  if(p.z>${f(STAIRS.z1 - 1)}&&p.z<${f(STAIRS.z0)}){ float x=abs(p.x), rail=min(abs(x-2.95),abs(x-7.75)); warm+=${v3(.62, .58, .42)}*(p4(max(0.,1.-rail*.2))*wet); }
   L+=warm;
-  float fres=pow(1.-max(dot(N,V),0.),4.);
-  vec3 env=mix(skyTone(R),seaTone(R,p.y)*1.5+vec3(.05,.09,.10),wet); env=mix(env,mix(${v3(.5, .27, .10)},${v3(.95, .60, .28)},smoothstep(-.2,.6,R.y)*(.5+.8*texture2D(grain,R.xz*.8+.1).r)),inside); env+=warm*(.35+.35*texture2D(grain,R.xz*.4+p.xz*.05).r);
-  float s=max(dot(R,SUN),0.); env+=${v3(3.2, 2.9, 2.3)}*sunk*(pow(s,24.)*mix(1.,.12,wet)+mix(.35,.16,wet)*pow(s,5.))*(.4+1.1*texture2D(grain,R.xz*1.7+p.xz*.21).r)*(1.-inside);
-  float shine=dot(env,vec3(.35,.45,.2)); vec3 stone=base*L*.62+env*gloss*(.035+.38*fres)*(1.-.6*inside), gold=base*(mix(env,vec3(shine),.72)*.72+mix(L,vec3(dot(L,vec3(.35,.45,.2))),.6)*.30);
-  float own=min(glow,1.), bead=mix(1.,.42+.62*max(dot(N,V),0.),step(.5,glow)); return mix(stone,gold,metal)*(1.-.75*own)+base*glow*1.25*bead; // 自己发光的：珠子中间亮、边上柔
-}`;
+  float fres=(1.-nv); fres*=fres; fres*=fres; float g=texture2D(grain,R.xz*.9+p.xz*.12).r, sun=max(dot(R,SUN),0.), s2=sun*sun, s4=s2*s2, s8=s4*s4;
+  vec3 env; if(wet<1.) env=mix(skyTone(R),depthTone(SEA-p.y-R.y*32.)*1.5+vec3(.05,.09,.10),wet); else env=(depthTone(SEA-p.y-R.y*32.)+${v3(.35, .75, .72)}*((s4*s2*sun*.22+s2*.04)*s.way.z))*1.5+vec3(.05,.09,.10);
+  env=mix(env,mix(${v3(.5, .27, .10)},${v3(.95, .60, .28)},smoothstep(-.2,.6,R.y)*(.5+.8*g)),inside)+warm*(.35+.35*g);
+  env+=${v3(3.2, 2.9, 2.3)}*sunk*((s8*s8*s8*mix(1.,.12,wet)+mix(.35,.16,wet)*s4*sun)*(.4+1.1*g)*(1.-inside));
+  vec3 stone=base*L*.62+env*(gloss*(.035+.38*fres)*(1.-.6*inside)), gold=base*(mix(env,vec3(dot(env,vec3(.35,.45,.2))),.72)*.72+mix(L,vec3(dot(L,vec3(.35,.45,.2))),.6)*.30);
+  float own=min(glow,1.), bead=glow>=.5?.42+.62*nv:1.; return mix(stone,gold,metal)*(1.-.75*own)+base*(glow*1.25*bead); // 自己发光的：珠子中间亮、边上柔
+}
+#endif`;
 export const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
+// 立体的东西从顶点传到像素的：place() 的结果、是哪一种宝、水色、离「镜头到人」那条线多远
+const SOLID_OUT = 'varying vec3 wpos,vN,vC,vM; varying vec2 vU; varying vec4 vD,vW,vK,vFog; ';
+// 会摇的叶子，长到水面就顺着水面漂。先画深度的那一遍（shade）也用这一段，两遍要一模一样
+const MOVE = `vec4 q=instanceMatrix*vec4(position,1.);
+        if(mat.x<0.){ float w=max(position.y,0.); w=w*w*.035+min(w,1.)*.055; q.xz+=w*vec2(sin(clock*.55+q.x*.35+position.y*.5),cos(clock*.43+q.z*.3+position.y*.4))+w*.3*sin(clock*1.25-position.y*1.1+q.z*.6); q.y=min(q.y,${f(SEA - .35)}-.15*fract(q.x*3.7)); }`;
+// 镜头和访客之间的东西打成网点（照 near-far.js 的 PEEK）：离那条线的偏移是位置的一次式，在顶点上算好内插就是准的
+const HOLE_VERT = 'vec3 ab=peek.xyz-cameraPosition, ap=wpos-cameraPosition; float along=dot(ap,ab)/dot(ab,ab); vHole=vec4(ap-ab*along,peek.w>.5?along:-1.); if(keep>1.5) vHole.w=-1.; else if(keep>.5&&peek.w>.5){ ap=(instanceMatrix*vec4(0.,.7,-1.6,1.)).xyz-cameraPosition; float k=clamp(dot(ap,ab)/dot(ab,ab),0.,.8); vHole=vec4(mix(.9,2.2,smoothstep(0.,.4,length(ap-ab*k)-2.4+1.4*k)),0.,0.,.5); }';
+const HOLE = `if(vHole.w>0.&&vHole.w<.9){ float o=dot(vHole.xyz,vHole.xyz); if(o<4.63){ float g=1.05+1.1*fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))); if(o<g*g) discard; } }`;
+// 认颜色是哪一种宝：和 finish.js 的 finSort、finTone 一样的条件
+const KIND = `vec4 finKind(vec3 c){ float top=max(max(c.r,c.g),max(c.b,.001)), low=min(c.r,min(c.g,c.b))/top; vec3 q=c/top;
+        float gold=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)), silver=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.3,.45,q.b-q.r)), metal=max(gold,silver);
+        return vec4(step(.999,q.b)*(1.-smoothstep(.2,.45,q.r)),step(.999,q.r)*(1.-smoothstep(.3,.6,low))*(1.-metal),smoothstep(.45,.75,low)*(1.-metal),metal); }
+      vec4 fog(vec3 p){ // veil() 的颜色和浓淡，发光的在像素上再减
+        vec3 e=p-cameraPosition; float L=length(e), y=cameraPosition.y, over=y-SEA, under=SEA-p.y; vec3 d=e/L;
+        if(over<=0.) return vec4(seaTone(d,y),1.-exp(-pow(L*.0050,1.5)));
+        if(under>0.) return vec4(depthTone(under*.8),1.-exp(-pow(L*under/(over+under)*.0070,1.4)));
+        return vec4(skyTone(d),1.-exp(-pow(L*.0052,2.))); }
+      `;
 export function materials(tex, lowPower = false) {
   const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic }, wave: { value: tex.wave }, wash: { value: new T.Vector2() }, finTex: { value: finishTexture() }, trim: { value: tex.trim }, pool: { value: tex.pool } };
   // 殿、阶、城、栏楯、珊瑚、海草、礁石……全场一种（着色器只编译一次）：顶点颜色，mat = (金属, 亮面, 发光)，uv = 浮雕贴图上的位置
-  //   mat.x < 0：会随水摇的叶子；uv.y < 0：没有花纹；uv.y 从 2 到 3：金交露（金线结的网）
-  const solid = new T.ShaderMaterial({
-    uniforms: U, side: T.DoubleSide,
-    vertexShader: `attribute vec3 color,mat; varying vec3 wpos,vN,vC,vM; varying vec2 vU; uniform float clock;
-      void main(){ vC=color*instanceColor*(.88+.2*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7)); vM=mat; vU=uv; vec4 q=instanceMatrix*vec4(position,1.); // 一件和一件不同
-        if(mat.x<0.){ float w=max(position.y,0.); w=w*w*.035+min(w,1.)*.055; q.xz+=w*vec2(sin(clock*.55+q.x*.35+position.y*.5),cos(clock*.43+q.z*.3+position.y*.4))+w*.3*sin(clock*1.25-position.y*1.1+q.z*.6); q.y=min(q.y,${f(SEA - .35)}-.15*fract(q.x*3.7)); } // 长到水面就顺着水面漂
-        wpos=q.xyz; vN=mat3(instanceMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*q; }`,
-    fragmentShader: `${lowPower ? '#define FIN_LOW\n' : ''}varying vec3 wpos,vN,vC,vM; varying vec2 vU; uniform vec4 peek; uniform sampler2D trim; ${WATER}${LIGHT}${FIN_GLSL}
+  //   mat.x < 0：会随水摇的叶子；mat.y 加 4：栏楯，挡在人前面就整段一起淡掉；加 8：宝阶，永远不淡；uv.y < 0：没有花纹；uv.y 从 2 到 3：金交露（金线结的网）
+  // 两种：solid 不挖洞（绝大多数）；cut 会挖洞——金线网，和挡在镜头和人之间的几件（naga-cull.js 挑）。有 discard 的显卡不能先比深度再上色，慢得多
+  const make = (cut) => new T.ShaderMaterial({
+    uniforms: U, side: T.DoubleSide, defines: cut ? { CUT: 1 } : {},
+    vertexShader: `#define AT_VERTEX
+      attribute vec3 color,mat; ${SOLID_OUT}
+#ifdef CUT
+varying vec4 vHole;
+#endif
+uniform vec4 peek; ${WATER}${LIGHT}
+      void main(){ vC=color*instanceColor*(.88+.2*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7)); float keep=floor(mat.y*.25); vM=vec3(mat.x,mat.y-4.*keep,mat.z); vU=uv; ${MOVE} // 一件和一件不同
+        wpos=q.xyz; vN=mat3(instanceMatrix)*normal; Place s=place(wpos); vD=s.fire; vW=s.way;
+        vK=finKind(vC); vFog=fog(wpos);
+        #ifdef CUT
+          ${HOLE_VERT}
+        #endif
+        gl_Position=projectionMatrix*viewMatrix*q; }`.replace('void main', `${KIND}void main`),
+    fragmentShader: `${lowPower ? '#define FIN_LOW\n' : ''}${SOLID_OUT}
+#ifdef CUT
+varying vec4 vHole;
+#endif
+uniform sampler2D trim,finTex; ${WATER}${LIGHT}
       void main(){
-        ${PEEK}
-        vec3 N=normalize(vN), dx=dFdx(wpos), dy=dFdy(wpos), base=vC; if(dot(N,cameraPosition-wpos)<0.) N=-N;
-        vec2 ux=dFdx(vU), uy=dFdy(vU); vec4 t=texture2D(trim,vU); float leaf=step(vM.x,-.5), metal=max(vM.x,0.), gloss=vM.y, glow=vM.z;
+        #ifdef CUT
+          ${HOLE}
+        #endif
+        vec3 E=cameraPosition-wpos, V=E*inversesqrt(dot(E,E)), N=normalize(vN), dx=dFdx(wpos), dy=dFdy(wpos); if(dot(N,V)<0.) N=-N;
+        vec2 ux=dFdx(vU), uy=dFdy(vU), fuv=vec2(wpos.x+.6*wpos.y,wpos.z+.8*wpos.y); vec4 t=texture2D(trim,vU), a=texture2D(finTex,fuv*.137), b=a; float leaf=step(vM.x,-.5), metal=max(vM.x,0.), gloss=vM.y, glow=vM.z, gild=0., shade=1.; vec3 vc=vC;
+        #ifndef FIN_LOW
+          b=texture2D(finTex,fuv*.71+.37);
+        #endif
+        #ifdef CUT
         if(vU.y>1.5){ // 金交露：斜的金线、线头上的珠，下边一弯一弯
-          vec2 g=vec2(vU.x*3.+(vU.y-2.)*1.5,vU.x*3.-(vU.y-2.)*1.5), a=abs(fract(g)-.5); float w=min(.055+length(ux)*2.,.2), v=vU.y-2., bead=length(fract(g+.5)-.5);
-          if(v>.62+.36*abs(sin(vU.x*3.14159))||(min(.5-a.x,.5-a.y)>w&&bead>.17&&v>.05)) discard; if(bead<.17){ base=${v3(1, .93, .78)}; metal=0.; glow=.55; }
-        } else if(vU.y>=0.){ // 浮雕：法线、凹处的暗、包金
-          float s=ux.x*uy.y-uy.x*ux.y; vec3 A=normalize(dx*uy.y-dy*ux.y+1e-9), B=normalize(dy*ux.x-dx*uy.x+1e-9); if(s<0.){ A=-A; B=-B; } vec2 n=(t.xy*2.-1.)*1.25;
-          N=normalize(N*sqrt(max(.12,1.-dot(n,n)))+A*n.x-B*n.y); base=mix(base,${v3(.93, .60, .19)},t.a)*(.25+.75*t.b); metal=mix(metal,1.,t.a); gloss=mix(gloss,1.,t.a); float pane=step(.5,glow); base*=1.-.45*pane*t.a; glow*=(1.-t.a)*t.b*(1.+.75*pane); // 透光的窗：玻璃亮，格子背着光
+          vec2 g=vec2(vU.x*3.+(vU.y-2.)*1.5,vU.x*3.-(vU.y-2.)*1.5), h=abs(fract(g)-.5), o=fract(g+.5)-.5; float w=min(.055+length(ux)*2.,.2), v=vU.y-2., bead=dot(o,o);
+          if(v>.62+.36*abs(sin(vU.x*3.14159))||(min(.5-h.x,.5-h.y)>w&&bead>.0289&&v>.05)) discard; if(bead<.0289){ vc=${v3(1, .93, .78)}; metal=0.; glow=.55; }
+        } else
+        #endif
+        if(vU.y>=0.){ // 浮雕：法线、凹处的暗、包金
+          float s=ux.x*uy.y-uy.x*ux.y; vec3 A=dx*uy.y-dy*ux.y, B=dy*ux.x-dx*uy.x; vec2 n=(t.xy*2.-1.)*(s<0.?-1.25:1.25);
+          N=N*sqrt(max(.12,1.-dot(n,n)))+(A*n.x-B*n.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-12); shade=.25+.75*t.b; gild=t.a; float pane=step(.5,glow); shade*=1.-.45*pane*gild; glow*=(1.-gild)*t.b*(1.+.75*pane); // 透光的窗：玻璃亮，格子背着光
+          metal=mix(metal,1.,gild); gloss=mix(gloss,1.,gild);
         }
-        vec3 tone=finTone(base,wpos); N=finTurn(N,(.06+.1*metal)*(1.-leaf)); // 宝石的纹脉、金的细磨（finish.js）
-        vec3 c=lit(tone,metal,gloss*(1.3-1.6*finRough),glow,N,wpos); c+=finRim*pow(1.-max(dot(N,normalize(cameraPosition-wpos)),0.),2.6)*.16*gloss*(1.-metal)*(1.-leaf);
-        c+=leaf*vC*${v3(.55, 1., .62)}*exp(-max(0.,SEA-wpos.y)*.028)*(.30+.9*pow(max(dot(normalize(wpos-cameraPosition),SUN),0.),3.))*vC.g*1.6; // 叶子薄，透光
-        gl_FragColor=vec4(veil(c,wpos,min(1.,glow*.8)),1.);${END}}`,
+        // 宝石的纹脉、金的细磨：和 finish.js 的 finTone 同一套，颜色是哪一种宝在顶点上先认好（vK：蓝、红、白、金银）
+        float cloud=a.r, kind=max(vK.w,gild), vein=min(a.g*.75+b.g*.55,1.); vec3 tone=vc*(.62+.72*cloud), bend=vec3(0.); float dust=0.;
+        #ifndef FIN_LOW
+          bend=vec3(b.b,.6*b.b+.8*b.a,b.a)*2.-vec3(1.,1.4,1.); dust=smoothstep(.152,.25,dot(b.ba*2.-1.,b.ba*2.-1.));
+        #endif
+        tone+=(tone*.9+max(vc.r,max(vc.g,vc.b))*.05)*(vein*.55*(1.-vK.z)); tone=mix(tone,vec3(.8,.52,.13),vK.x*dust*smoothstep(.3,.65,cloud)*.85); // 琉璃里的金星
+        if(vK.y>0.) tone*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+fuv.y*1.2+b.r*3.)),vK.y*.75);                                    // 玛瑙、赤珠的层纹
+        if(vK.z>0.) tone=mix(tone,vc*(.77+.33*cloud)*(1.-vein*vec3(.27,.18,.12))*(.93+.28*abs(fract(vec3(0.,.33,.67)+cloud*2.4+b.r*.64)-.5)),vK.z); // 砗磲、白玉：淡纹，一点虹光
+        tone=mix(tone,mix(vc,${v3(.93, .60, .19)},gild)*(.84+.3*cloud-.1*vein),kind)*shade; float rough=mix(.16+.2*b.r+.1*vein,.2+.24*b.r*a.r+.1*b.r,kind);
+        N=normalize(N-bend*((.06+.1*metal)*(1.-leaf)));
+        Place s; s.fire=vD; s.way=vW;
+        vec3 c=lit(tone,metal,gloss*(1.3-1.6*rough),glow,N,V,wpos,pooled(wpos.xz).rgb,s);
+        float rim=1.-max(dot(N,V),0.); c+=mix(mix(tone,vec3(1.,.62,.24)*max(vc.r,max(vc.g,vc.b)),vK.x*.6),vc*vec3(1.05,.8,.82),vK.z)*(rim*rim*(.35+.65*rim)*.16*gloss*(1.-metal)*(1.-leaf));
+        if(leaf>.5){ float k=max(-dot(V,SUN),0.); c+=vC*${v3(.55, 1., .62)}*(vW.z*(.30+.9*k*k*k)*vC.g*1.6); } // 叶子薄，透光
+        gl_FragColor=vec4(mix(c,vFog.rgb,vFog.a*(1.-.45*min(1.,glow*.8))),1.);${END}}`,
+  }), solid = make(false), cut = make(true);
+  // 先画一遍深度（不上色、不算光）：大件先占好位置，后面被挡住的像素就不用算颜色。略往后推一点，正式那一遍才不会自己挡自己
+  const depth = new T.ShaderMaterial({
+    uniforms: U, side: T.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
+    vertexShader: `attribute vec3 mat; uniform float clock; void main(){ ${MOVE} gl_Position=projectionMatrix*viewMatrix*q; }`,
+    fragmentShader: 'void main(){ gl_FragColor=vec4(0.); }',
   });
-  return { U, solid, ground: ground(U) };
+  return { U, solid, cut, depth, ground: ground(U) };
 }
 
 // ---------- 地：海边的石台、斜坡、海底的沙、海城的铺地、台上和殿里的地 ----------
@@ -218,8 +288,8 @@ function ground(U) {
           vec3 rock=mix(${v3(.13, .17, .19)},${v3(.30, .27, .29)},n2)*(.6+.8*n3); rock=mix(rock,${v3(.42, .15, .20)},smoothstep(.54,.68,texture2D(grain,p*.05+wpos.y*.04).r)*.75); rock=mix(rock,${v3(.10, .30, .22)},smoothstep(.55,.72,texture2D(grain,p*.037-wpos.y*.05).r)*.7);
           c=mix(c,rock,wpos.y>-.6?steep*.6:steep); N=normalize(N+(1.-steep)*vec3(.03,0.,.12)*cos(dune)+(n3-.5)*.5*steep); c*=1.-.35*smoothstep(-.2,-1.3,wpos.y)*(1.-smoothstep(-1.5,-3.,wpos.y)); // 湿沙
         }
-        if(town) c*=pooled(p).a; // 一座座脚下的暗
-        gl_FragColor=vec4(veil(lit(c,metal,gloss,glow,N,wpos),wpos,metal*.2),1.);${END}}`,
+        vec4 light=pooled(p); if(town) c*=light.a; // 一座座脚下的暗
+        vec3 V=normalize(cameraPosition-wpos); gl_FragColor=vec4(veil(lit(c,metal,gloss,glow,N,V,wpos,light.rgb,place(wpos)),wpos,metal*.2),1.);${END}}`,
   });
 }
 
