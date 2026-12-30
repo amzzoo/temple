@@ -13,7 +13,7 @@
   function tick() { if (!frozen && queue.size) flush(realNow()); }
 
   const out = document.createElement('canvas'), ctx = out.getContext('2d');
-  let shot = null, drawn = 0, u = 0, peeks = null, lastSun = null;
+  let shot = null, drawn = 0, u = 0, peeks = null, lastSun = null, rise = null;
   const mix = (a, b, k) => a + (b - a) * k;
   const EASE = { linear: (t) => t, inout: (t) => t * t * (3 - 2 * t), out: (t) => 1 - (1 - t) ** 2, in: (t) => t * t, soft: (t) => mix(t, t * t * (3 - 2 * t), .6) };
   // 镜头的路：几个点之间用 Catmull-Rom 连起来，转弯不会顿
@@ -23,9 +23,11 @@
     const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
     return b.map((_, j) => .5 * (2 * b[j] + (c[j] - a[j]) * k + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * k * k + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * k ** 3));
   }
+  // 跟人的镜头：上下台阶时人一级一级升降，镜头平滑地跟，不跟着一顿一顿；飞的时候照人
+  const level = (y) => (rise = rise === null || shot.monk?.fly ? y : rise + (y - rise) * .16);
   function aim(scene, camera) {
     const S = __js.S, me = __js.scene.debug.people?.().find((p) => p.id === S.me) || { x: 0, y: 0, z: 0 };
-    const k = EASE[shot.ease || 'soft'](u), base = shot.follow ? [me.x, me.y, me.z] : [0, 0, 0], add = (v) => v.map((q, i) => q + base[i]);
+    const k = EASE[shot.ease || 'soft'](u), base = shot.follow ? [me.x, level(me.y), me.z] : [0, 0, 0], add = (v) => v.map((q, i) => q + base[i]);
     const pos = add(along(shot.cam, k, (c) => c.at)), look = add(along(shot.cam, k, (c) => c.look));
     const [fov, roll] = along(shot.cam, k, (c) => [c.fov ?? 50, c.roll ?? 0]);
     camera.fov = fov; camera.near = shot.near ?? .1; camera.far = { sumeru: 4200, trayastrimsa: 1500 }[shot.map] ?? 900; camera.view = null; camera.aspect = out.width / out.height; camera.updateProjectionMatrix();
@@ -58,7 +60,7 @@
   function place(m) { const p = __js.S.people.get(__js.S.me); if (p && m) Object.assign(p, { x: m.from[0], z: m.from[1], dx: (m.to || m.from)[0], dz: (m.to || m.from)[1], mt: date, fly: !!m.fly, fh: m.high || 0, sitting: false, anim: null }); }
   window.__cap = {
     start(s, w, h, hour) {
-      out.width = w; out.height = h; shot = s; u = 0; peeks = null; lastSun = null; hook();
+      out.width = w; out.height = h; shot = s; u = 0; peeks = null; lastSun = null; rise = null; hook();
       frozen = true; perf = Math.max(1e6, perf + 1000); date = RealDate.UTC(2026, 11, 30, hour - 8);
       for (let i = 0; i < (s.monk?.fly && !s.monk.high ? 120 : 24); i++) { place(s.monk); this.step(0); } // 先跑几格让画面、影子就位，人也转到要走的方向；飞的先升到飞稳的高度
       place(s.monk); drawn = 0; return { people: __js.scene.debug.people?.().length, placeholder: __js.scene.debug.placeholder, size: [renderer().domElement.width, renderer().domElement.height] };

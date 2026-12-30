@@ -1,13 +1,13 @@
 // 第一支：须弥山和忉利天。换一支就复制这一份，改镜头和字幕。
 // 镜头：at 镜头在哪、look 看哪、fov 视角（上下的角度）；follow 时两个都从小和尚脚下算起。单位米，北是 -z，y 向上。
-// monk：小和尚从哪走到哪（[x, z]，2.4 米/秒）；fly：飞过去（14 米/秒；快到落脚处会往下降，镜头要在那以前结束）；shadow：须弥山的影子以哪里为中心；high：开拍时已经飞在几米高（不写就从地上起飞；忉利天飞稳 66 米，规则在 shared/room.js 的 flyHigh）；wait：先站过去等几秒，让走近才下载的人物出来；near：远景设大一点，远处才分得出前后；noBirds：这个镜头不要鸟。
+// monk：小和尚从哪走到哪（[x, z]，2.4 米/秒）；fly：飞过去（14 米/秒；快到落脚处会往下降，镜头要在那以前结束）；shadow：须弥山的影子以哪里为中心；high：开拍时已经飞在几米高（不写就从地上起飞；忉利天飞稳 66 米，规则在 shared/room.js 的 flyHigh）；wait：先站过去等几秒，让走近才下载的人物、晚一点才换上的细模型出来；near：远景设大一点，远处才分得出前后；noBirds：这个镜头不要鸟。
 // 字幕：跟着 from 到 to 的镜头；text 一行一条，src 是下面的小字；veil 画面太花时上半边压暗一点。加「」的是经文原句（繁体转成简体，字没有改），出处见 docs/video/001/README.md。
 export default {
   id: '001', size: [1080, 1920], hour: 10,
   shots: [
     // ---- 须弥山（shared/sumeru.js） ----
     { name: '01-palace', near: 1, map: 'sumeru', secs: 1.6, ease: 'out', monk: { from: [0, -385] },
-      cam: [{ at: [0, 104, -372], look: [0, 152, -520], fov: 62 }, { at: [0, 112, -404], look: [0, 160, -520], fov: 64 }] },
+      cam: [{ at: [0, 104, -372], look: [0, 152, -520], fov: 62 }, { at: [0, 112, -408], look: [0, 156, -520], fov: 60 }] },
     { name: '02-sea', near: 2, map: 'sumeru', secs: 2, ease: 'out', monk: { from: [0, 30] },
       cam: [{ at: [50, 7, 150], look: [8, 46, -120], fov: 58 }, { at: [30, 15, 122], look: [3, 56, -120], fov: 58 }] },
     { name: '03-lapis', near: 1, map: 'sumeru', secs: 2.8, monk: { from: [20, 30] },
@@ -41,7 +41,7 @@ export default {
       cam: [{ at: [-1, -.3, 5.2], look: [1.2, 1, -12], fov: 58 }, { at: [-1.5, -.3, 6.8], look: [1.4, 1, -12], fov: 58 }] },
     { name: '17-pool', map: 'trayastrimsa', secs: 3.2, monk: { from: [169.5, 150] }, // 难陀池
       cam: [{ at: [169.5, 3.6, 189], look: [169.5, -1.2, 170], fov: 54 }, { at: [169.5, 27, 173], look: [169.5, -1, 168.5], fov: 54 }] },
-    { name: '18-tree', map: 'trayastrimsa', secs: 2, monk: { from: [-157.8, -152.7], to: [-163, -159] }, // 昼度树
+    { name: '18-tree', map: 'trayastrimsa', secs: 2, wait: 8, monk: { from: [-157.8, -152.7], to: [-163, -159] }, // 昼度树
       cam: [{ at: [-152, 1.4, -147], look: [-168, 14, -168], fov: 64 }, { at: [-150, 3.4, -144.5], look: [-166.5, 14, -168], fov: 64 }] },
     { name: '19-stairs', map: 'trayastrimsa', secs: 2.6, follow: true, monk: { from: [226, 56.4], to: [240, 56.4] }, // 三道宝阶：走右边琉璃那一道
       cam: [{ at: [4.8, 1.7, 1.1], look: [-10, 3.2, -4.6], fov: 62 }, { at: [6, 2.2, 1.1], look: [-10, 3.2, -5.4], fov: 62 }] },
@@ -65,5 +65,5 @@ export default {
     { from: '19-stairs', text: ['「作三道宝阶」'], src: '《摩诃摩耶经》卷上' },
     { from: '20-end', text: ['jingshan.org'], src: '静山寺 · 用浏览器打开就能进去', big: true },
   ],
-  cover: { shot: '01-palace', frame: 20, text: ['这座须弥山', '能走上去'], src: '照《长阿含经》《俱舍论》等做', big: true },
+  cover: { shot: '01-palace', frame: 8, text: ['这座须弥山', '能走上去'], src: '照《长阿含经》《俱舍论》等做', big: true },
 };
