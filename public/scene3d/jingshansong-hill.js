@@ -78,7 +78,7 @@ export function bamboo(low) { // 一丛毛竹：竿青，梢头弯下来
   return { trunk: b.build(), leaf: done(l) };
 }
 const crossed = (planes, w, h, cell, col) => { const l = leaves(); for (let k = 0; k < planes; k++) card(l, place(0, h / 2, 0, k / planes * PI + .3), w, h, cell, col, new T.Vector3(0, -h * .1, 0)); return done(l); };
-export const farTree = () => crossed(3, 7.4, 15, 1, [.135, .185, .085]), fern = () => crossed(2, .95, .62, 2, [.17, .24, .075]);
+export const farTree = () => crossed(3, 7.4, 15, 1, [.135, .185, .085]), fern = () => { const l = leaves(); for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2 + .3; card(l, place(Math.cos(a) * .16, .24, -Math.sin(a) * .16, a + Q, .62), .84, .62, 2, [.12, .175, .055], new T.Vector3(0, -.3, 0)); } return done(l); };
 export const tone = (q, x, z) => { const v = .66 + .5 * q, y = smooth(.48, .66, fbm(x * .02 + 31, z * .02 + 8)); return [v * (.80 + .65 * y), v * (.90 + .35 * y), v * (.85 - .1 * y)]; }; // 远山：成片的深绿、黄绿
 const GROVE = [[-1.5, 52.4, 1.15], [3.6, 55.2, .95], [-4.8, 54.6, .85], [1.8, 49.6, .8], [-17.2, 49.6, 1.1], [-18.2, 57.4, 1.2], [23.4, 55, 1.15], [23.4, 62.5, 1.05], [-13.4, 63.6, 1.2], [-32.5, 41, 1.1], [33, 43, 1.15], [-34, 22, 1.2], [-31, 11, 1.05], [51.6, 28, 1.2], [52, 14, 1.1], [51.5, -4, 1.15], [31, -13, .95], [41, -12, 1.1], [-35, -34, 1.15], [-46, -33.4, 1.2], [-58, -34, 1.1], [-67.4, -20, 1.2], [-67, -4, 1.1], [-56, 9.6, 1.2], [-41, 9.4, 1.05], [-16, -61, 1.25], [9, -62, 1.2], [36, -52, 1.1], [51.6, -34, 1.15], [-34, -50, 1.1]];
 export function plants(low) { // 每一样：[x, y, z, 大小, 胖瘦]
@@ -87,8 +87,8 @@ export function plants(low) { // 每一样：[x, y, z, 大小, 胖瘦]
   for (let i = 0; i < 5000 && clumps.length < (low ? 46 : 86); i++) { // 竹：小丘上、路两旁、院墙外、钟楼院子北边
     const k = i % 5, [x, z] = k < 2 ? [span(-19, 23), span(46, 72)] : k === 2 ? [span(28, 47), span(-20, 0)] : [span(-74, 60), span(-66, 44)]; if (!clear(x, z, 1.5) || k > 2 && (inside(x, z, 1.2) || out(x, z) > 17) || k < 2 && rnd() < .35 || !apart(near, x, z, 2.2) || !apart(clumps, x, z, 2.1)) continue; clumps.push([x, land(x, z) - .1, z, span(.75, 1.15)]);
   }
-  for (let i = 0; i < 30000 && far.length < (low ? 420 : 860); i++) { const a = rnd() * PI * 2, r = 190 * rnd() ** 1.1, x = Math.cos(a) * (60 + r), z = Math.sin(a) * (56 + r) - 6, d = out(x, z); if (d < 9 || toStream(x, z) < 4 || z > 60 && Math.abs(x) < 26 + (z - 60) * .5 || fbm(x * .03 + 40, z * .03 + 40) < .32 + .12 * rnd()) continue; far.push([x, land(x, z) - .5, z, span(.62, 1.25) * (.8 + .4 * smooth(9, 40, d)), span(.85, 1.35)]); }
-  for (let i = 0; i < 20000 && ferns.length < (low ? 260 : 760); i++) { const k = i % 3, x = k ? span(-20, 24) : span(-30, 50), z = k ? span(46.8, 71) : span(-60, 45); if (!clear(x, z, .85) || !k && inside(x, z, -.5)) continue; ferns.push([x, land(x, z) - .08, z, span(.6, 1.6)]); }
+  for (let i = 0; i < 30000 && far.length < (low ? 420 : 940); i++) { const a = rnd() * PI * 2, r = 190 * rnd() ** 1.5, x = Math.cos(a) * (60 + r), z = Math.sin(a) * (56 + r) - 6, d = out(x, z); if (d < 6 || toStream(x, z) < 4 || z > 60 && Math.abs(x) < 26 + (z - 60) * .5 || fbm(x * .03 + 40, z * .03 + 40) < .32 + .12 * rnd()) continue; far.push([x, land(x, z) - .5, z, span(.62, 1.25) * (.8 + .4 * smooth(9, 40, d)), span(.85, 1.35)]); }
+  for (let i = 0; i < 20000 && ferns.length < (low ? 180 : 520); i++) { const k = i % 3, x = k ? span(-20, 24) : span(-30, 50), z = k ? span(47.6, 71) : span(-60, 45); if (!clear(x, z, .85) || !k && inside(x, z, -.5)) continue; ferns.push([x, land(x, z) - .06, z, span(.6, 1.6)]); }
   const mid = (SENG.rows[3] + OUTER.x0 - .2) / 2; for (const s of [-1, 1]) for (let i = 0; i < (low ? 16 : 40); i++) { const x = mid + (rnd() < .5 ? -1 : 1) * span(.7, 1.7); ferns.push([x, SENG.y - .32, SENG.z + s * span(3.2, 15.6), span(.35, .75)]); } // 天井里的蕨
   return { near, clumps, far, ferns };
 }

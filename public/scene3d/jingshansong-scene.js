@@ -2,7 +2,7 @@
 // 僧堂在 jingshansong-hall.js，其余房舍在 jingshansong-yard.js，山、溪、草木在 jingshansong-hill.js，木作的构件在 jingshansong-wood.js，光、雾、材质在 jingshansong-look.js。
 // 镜头、访客、点地面由 realm.js 做。人物没有做：圣僧的座、匾额都空着。
 import * as T from '../vendor/three.module.min.js';
-import { elevation, FOOT, PATHS, GATE, COURT, HALL, YUETAI, REAR, DHARMA, SENG, OUTER, CORRIDOR, LAMPS, BURNER, WELL, ROCK, SAINT, HEARTH, DANS } from '../shared/jingshansong.js';
+import { elevation, FOOT, PATHS, GATE, COURT, HALL, YUETAI, REAR, DHARMA, BELL, KITCHEN, SENG, OUTER, CORRIDOR, LAMPS, BURNER, WELL, ROCK, SAINT, HEARTH, DANS } from '../shared/jingshansong.js';
 import { contact } from './foguang-look.js';
 import { Batch, flat, place, rnd, reseed } from './foguang-kit.js';
 import { Site, bracket, rafterForm, eaveTile } from './jingshansong-wood.js';
@@ -41,7 +41,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     ...[-1, 1].map((s) => [s * (GATE.half + 6), 1, GATE.z, 14, 14]), ...DANS.map((d) => [(d.x0 + d.x1) / 2, SENG.y, (d.z0 + d.z1) / 2, d.x1 - d.x0 + 1.5, d.z1 - d.z0 + 1.5])]));
 
   // ---- 光：东南的早晨 ----
-  const hemi = new T.HemisphereLight(0xcfdce0, 0x8d8a6c, 2.5), sun = new T.DirectionalLight(0xffe2ba, 4); sun.target.position.set(-6, 0, 4); sun.position.copy(SUN).multiplyScalar(130).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 2048 : 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .05;
+  const hemi = new T.HemisphereLight(0xd6dcd6, 0x948f72, 2.75), sun = new T.DirectionalLight(0xffdfb4, 4.5); sun.target.position.set(-6, 0, 4); sun.position.copy(SUN).multiplyScalar(130).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 2048 : 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .05;
   Object.assign(sun.shadow.camera, { left: -74, right: 74, top: 66, bottom: -62, near: 10, far: 270 }); root.add(hemi, sun, sun.target);
   const kept = renderer && { on: renderer.shadowMap.enabled, auto: renderer.shadowMap.autoUpdate, type: renderer.shadowMap.type, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
   if (renderer) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); }
@@ -53,7 +53,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // 镜头不钻进墙里：僧堂四面的墙、外堂、长廊后墙、门道两边、普光明殿
   const E = SENG.rows, H = SENG.half, y = SENG.y, box = (x0, x1, z0, z1, y0, y1) => ({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, y1 }), wall = -CORRIDOR.wall, solids = [
     box(E[0] - .4, E[0] + .1, SENG.z - H, SENG.z + H, y, y + 9), box(2.7 - HALL.px, HALL.px - 2.7, HALL.z - 8.4, HALL.z + 8.4, 3, 12), box(wall + .15, wall + .4, CORRIDOR.z0, SENG.z - 1.8, 1, 5), box(wall + .15, wall + .4, SENG.z + 1.8, CORRIDOR.z1, 1, 5),
-    ...[-1, 1].flatMap((s) => [box(E[0], OUTER.x1, SENG.z + s * (H - .1), SENG.z + s * (H + .3), y, y + 5), box(E[3] - .1, E[3] + .1, SENG.z + s * 3.2, SENG.z + s * H, y, y + 5), box(OUTER.x1 - .1, OUTER.x1 + .15, SENG.z + s * 2.3, SENG.z + s * H, y, y + 4.2), box(s * (GATE.half + .2), s * (GATE.half + .5), GATE.z - 5, GATE.z + 5, 1, 6)])];
+    box(-wall - .4, -wall - .15, CORRIDOR.z0, 10.2, 1, 5), box(-wall - .4, -wall - .15, 13.8, CORRIDOR.z1, 1, 5), box(BELL.x - 4.5, BELL.x + 4.5, BELL.z - 4.5, BELL.z + 4.5, 1, 7), box(KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, 3, 7), box(-13.6, 13.6, DHARMA.z - 5.9, DHARMA.z + 5.9, 4, 10),
+    ...[-1, 1].flatMap((s) => [box(s * (GATE.half + .3), s * 18.3, GATE.z - 5.1, GATE.z + 5.1, 1, 6), box(s * 20.2, s * 27, 29.6, 46.1, -3, 4.2), box(E[0], OUTER.x1, SENG.z + s * (H - .1), SENG.z + s * (H + .3), y, y + 5), box(E[3] - .1, E[3] + .1, SENG.z + s * 3.2, SENG.z + s * H, y, y + 5), box(OUTER.x1 - .1, OUTER.x1 + .15, SENG.z + s * 2.3, SENG.z + s * H, y, y + 4.2)])];
   const amb = hemi.intensity;
   return {
     root, sun, solids,

@@ -7,7 +7,7 @@ import { GATE, HALL, DHARMA, BELL, CORRIDOR, SENG, OUTER, LINK } from '../shared
 import { NAMES, SHEET } from './jingshansong-hall.js';
 
 export const SUN = new T.Vector3(.60, .50, .62).normalize();
-const HAZE = 0xc3cbc6, GLOW = 0xf6e2bd;
+const HAZE = 0xcfd6d1, GLOW = 0xf6e2bd;
 
 // ---- 贴图：瓦垄（一张两垄、三皮）；草木一张四格：左下杉枝、右下远处的杉、左上蕨、右上竹叶；《千字文》----
 function tiles() {
@@ -59,7 +59,7 @@ float under(vec3 p){
   return roofed(p-vec3(0.,${f3(HALL.y)},${f3(HALL.z)}),${hs(HALL)},2.4,6.2,vec2(0.,1.));
 }`;
 // 雾：山坳低处浓、越高越薄，远了才看得出；一团一团的
-const MIST = `{ float low=smoothstep(34.,-10.,vW.y+14.*(cloudAt(vW,.0042)-.5)), far=1.-exp(-vFogDepth*vFogDepth*.00011); f=max(f,low*far*(.60+.45*cloudAt(vW+vec3(40.),.0065))); }`;
+const MIST = `{ float low=smoothstep(34.,-10.,vW.y+14.*(cloudAt(vW,.0042)-.5)), far=1.-exp(-vFogDepth*vFogDepth*.00042); f=max(f,low*far*(.52+.5*cloudAt(vW+vec3(40.),.0065))); }`;
 const AGE = {
   roof: `float c1=cloudAt(vW,.06), c2=cloudAt(vW,.55), c3=cloudAt(vW,2.3); vec3 b=diffuseColor.rgb*(.66+.62*c1)*(.84+.32*c2); b=mix(b,vec3(.155,.175,.09)*(.7+.7*c3),smoothstep(.52,.72,c2*.55+c1*.42)*.55); b=mix(b,vec3(.42,.42,.38),smoothstep(.62,.8,c3)*.16); diffuseColor.rgb=b;`,
   // 素木：向阳的一面晒成灰，低处潮而深，雨痕顺着往下；堂里的木头深、润
@@ -69,7 +69,7 @@ const AGE = {
   wall: `float c1=cloudAt(vW,.10), c2=cloudAt(vW,.46), c3=cloudAt(vW,2.2); vec3 b=diffuseColor.rgb*(.80+.30*c1)*(.90+.18*c2); float drip=texture2D(cloudMap,vec2((vW.x+vW.z)*.36,vW.y*.04)).r;
     b=mix(b,b*vec3(.64,.66,.60),smoothstep(.50,.80,drip)*.62); b=mix(b,vec3(.40,.34,.25),smoothstep(.68,.73,c2*.55+c3*.24+c1*.21)*.6); diffuseColor.rgb=b;`,
   // 方砖、石板：缝里有苔，走得多的中间光，边上潮
-  floor: `float c1=cloudAt(vW,.07), c2=cloudAt(vW,.45), c3=cloudAt(vW,1.7); vec3 b=diffuseColor.rgb*(.70+.52*c1)*(.84+.32*c2); bool out_=vW.x>${f3(OUTER.x1)}||vW.y<${f3(SENG.y - .2)}; if(out_) b=mix(b,vec3(.16,.19,.085)*(.7+.7*c3),smoothstep(.50,.70,c2*.5+c1*.32+c3*.2)*(vW.y<${f3(SENG.y - .2)}&&vW.x<${f3(OUTER.x0)}?.9:.42)); diffuseColor.rgb=b;`,
+  floor: `float c1=cloudAt(vW,.07), c2=cloudAt(vW,.45), c3=cloudAt(vW,1.7); vec3 b=diffuseColor.rgb*(.70+.52*c1)*(.84+.32*c2); bool out_=vW.x>${f3(OUTER.x1)}||vW.y<${f3(SENG.y - .2)}; if(!out_) b*=vec3(1.16,1.06,.94); if(out_) b=mix(b,vec3(.16,.19,.085)*(.7+.7*c3),smoothstep(.50,.70,c2*.5+c1*.32+c3*.2)*(vW.y<${f3(SENG.y - .2)}&&vW.x<${f3(OUTER.x0)}?.9:.42)); diffuseColor.rgb=b;`,
   // 席：一根根草茎，隔一段一道经线
   mats: `float a=vMapUv.x*110., w=fwidth(a), s=mix(.5+.5*sin(a*6.283),.5,clamp(w*1.4,0.,1.)), y=vMapUv.y/.09, k=1.-smoothstep(.05,.12,abs(fract(y)-.5)); k*=1.-clamp(fwidth(y)*2.,0.,1.); diffuseColor.rgb*=(.74+.30*s)*(1.-.28*k)*(.72+.5*cloudAt(vW,.7))*(.9+.2*cloudAt(vW,3.));`,
   // 山地：松针、落叶、苔、裸土
@@ -78,7 +78,7 @@ const AGE = {
 // 格子：棂条压在窗纸上；远了化成一片均匀的深浅。uv 一格一单位
 const NET = `vec2 g=vMapUv, w=max(fwidth(g),vec2(1e-4)), f=abs(fract(g+.5)-.5), s=smoothstep(vec2(.115)+w,vec2(.115)-w,f), h=smoothstep(vec2(.16)+w,vec2(.10)-w,abs(fract(g+vec2(.56,.42))-.5)); s=mix(s,vec2(.23,g.y==.5?0.:.23),clamp(w*1.6-.35,0.,1.)); float bar=1.-(1.-s.x)*(1.-s.y), sh=max(h.x,h.y)*(1.-clamp(max(w.x,w.y)*2.,0.,1.)); float c1=cloudAt(vW,.9), c2=cloudAt(vW,.21); vec3 tint=diffuseColor.rgb;`;
 AGE.lattice = NET + 'vec3 paper=vec3(.50,.475,.40)*(.72+.42*c1)*(.8+.4*c2)*(1.-.45*sh); diffuseColor.rgb=mix(paper,vec3(.150,.098,.062)*(.7+.6*c1),bar);';
-AGE.glow = NET + 'bool lit=tint.g>.6; vec3 paper=lit?vec3(1.,.93,.76)*(.60+.40*c1)*(.75+.5*c2):tint; diffuseColor.rgb=mix(paper*.35,vec3(.075,.048,.03),bar); totalEmissiveRadiance+=paper*(lit?.62:2.2*(.6+.6*c1))*(1.-bar);';
+AGE.glow = NET + 'bool lit=tint.g>.6; vec3 paper=lit?vec3(1.,.87,.63)*(.60+.40*c1)*(.75+.5*c2):tint; diffuseColor.rgb=mix(paper*.35,vec3(.075,.048,.03),bar); totalEmissiveRadiance+=paper*(lit?.56:2.2*(.6+.6*c1))*(1.-bar);';
 
 export function materials(tex, U, low) {
   const bump = (k) => (low ? null : tex[k + 'N']), look = (kind, o) => base(U, { kind: AGE[kind] ? 'plain' : kind, age: AGE[kind] || null, under: UNDER, haze: MIST, name: 'jingshansong-' + kind, ...o });
@@ -91,7 +91,7 @@ export function materials(tex, U, low) {
   };
 }
 export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) }, tick: { value: 0 } }; }
-export const fog = () => new T.FogExp2(HAZE, .0044);
+export const fog = () => new T.FogExp2(HAZE, .0058);
 
 // 天：早晨的薄云，天边化进雾里；远处一层层淡下去的山
 export function sky(U) {
@@ -110,7 +110,7 @@ export function sky(U) {
 export function mist(U, list) {
   const g = new T.PlaneGeometry(1, 1), m = new T.InstancedMesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { cloudMap: U.cloudMap, tick: U.tick, hazeCol: U.hazeCol, glowCol: U.glowCol, sunWay: U.sunWay },
     vertexShader: `varying vec2 u; varying vec3 w; varying float id; void main(){ u=uv; vec4 c=instanceMatrix*vec4(0.,0.,0.,1.); vec2 s=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz)); id=c.x*.013+c.z*.007; vec3 f=normalize(cameraPosition-c.xyz), r=normalize(vec3(f.z,0.,-f.x)); w=c.xyz+r*position.x*s.x+vec3(0.,1.,0.)*position.y*s.y; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-    fragmentShader: `varying vec2 u; varying vec3 w; varying float id; uniform sampler2D cloudMap; uniform float tick; uniform vec3 hazeCol,glowCol,sunWay; void main(){ vec2 e=abs(u*2.-1.); float a=(1.-smoothstep(.25,1.,e.x))*(1.-smoothstep(.1,1.,e.y)); float n=texture2D(cloudMap,vec2(u.x*.7+id+tick*.004,u.y*.32+id*1.7)).r*.65+texture2D(cloudMap,vec2(u.x*1.9-tick*.006,u.y*.8+id)).r*.35; a*=smoothstep(.30,.72,n); vec3 v=normalize(w-cameraPosition); float far=smoothstep(9.,34.,distance(w,cameraPosition)), warm=pow(max(0.,dot(v,sunWay)*.5+.5),4.); gl_FragColor=vec4(mix(hazeCol,glowCol,warm*.7)*1.04,a*far*.62);
+    fragmentShader: `varying vec2 u; varying vec3 w; varying float id; uniform sampler2D cloudMap; uniform float tick; uniform vec3 hazeCol,glowCol,sunWay; void main(){ vec2 e=abs(u*2.-1.); float a=(1.-smoothstep(.25,1.,e.x))*(1.-smoothstep(.1,1.,e.y)); float n=texture2D(cloudMap,vec2(u.x*.7+id+tick*.004,u.y*.32+id*1.7)).r*.65+texture2D(cloudMap,vec2(u.x*1.9-tick*.006,u.y*.8+id)).r*.35; a*=smoothstep(.30,.72,n); vec3 v=normalize(w-cameraPosition); float far=smoothstep(9.,34.,distance(w,cameraPosition)), warm=pow(max(0.,dot(v,sunWay)*.5+.5),4.); gl_FragColor=vec4(mix(hazeCol,glowCol,warm*.7)*1.04,a*far*.88);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` }), list.length), o = new T.Object3D(); list.forEach(([x, y, z, a, b], i) => { o.position.set(x, y, z); o.scale.set(a, b, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.name = 'mist'; m.frustumCulled = false; m.renderOrder = 5; return m;

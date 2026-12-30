@@ -5,7 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 import { Batch, bx, stack, round, slab, sheet, sweep, rect, place, shadeIn } from './foguang-kit.js';
 
 const PI = Math.PI, HALFPI = PI / 2;
-export const C = { wood: 0x7a5f45, dark: 0x5b4635, pale: 0x9a7f60, red: 0x7b4a36, lime: 0xd9d2c2, tile: 0x6b6f6f, ridge: 0x5d6162, stone: 0x9a9789, brick: 0x85847c };
+export const C = { wood: 0x7a5f45, dark: 0x5b4635, pale: 0x9a7f60, red: 0x7b4a36, lime: 0xd9d2c2, tile: 0x706f69, ridge: 0x605f5b, stone: 0x9a9789, brick: 0x85847c };
 export const GAP = .4;                                    // 瓦垄中到中
 const BATCHES = ['wood', 'roof', 'wall', 'stone', 'lattice', 'glow', 'floor', 'mats', 'signs', 'brick', 'earth'];
 
@@ -132,7 +132,7 @@ export function storey(S, { bays, deep, h, r = .2, s = 1, fill, between = (f, w)
   for (const [m, l, f] of faces(bays, deep)) S.at(m, () => {
     const E = edges(l), a = E.at(-1), box = (...v) => S.box('wood', ...v), list = full && (f === 'f' || full === 'all') ? 'full' : 'lite';
     box(2 * a, .3 * s + .06, .16, C.wood, 0, top - .18 * s, 0); box(2 * a + .5, .12, .34 * s, C.dark, 0, top + .06, 0); // 阑额、普拍枋
-    S.box('wall', 2 * a, Q - .16, .08, C.lime, 0, top + .12 + Q / 2, -.01); for (const k of [2, 3]) box(2 * a, .17 * s, .12, C.wood, 0, top + .12 + (Y0 + LAY * k + .08) * s, 0); // 拱眼壁、柱头枋
+    S.box('wall', 2 * a, Q - .16, .14, C.lime, 0, top + .12 + Q / 2, -.035); for (const k of [2, 3]) box(2 * a, .17 * s, .12, C.wood, 0, top + .12 + (Y0 + LAY * k + .08) * s, 0); // 拱眼壁、柱头枋
     box(2 * (a + SET.out * s) + .5, .24 * s, .15, C.wood, 0, top + .12 + Q + .02, SET.out * s); // 橑檐枋
     l.forEach((w, i) => { const x = (E[i] + E[i + 1]) / 2; S.at(place(x, y, 0), () => panel(S, fill?.(f, i, l.length), w - 1.7 * r, h - .32 * s, { inner })); const n = between(f, w); for (let k = 1; k <= n; k++) S.mark(list, place(E[i] + w * k / (n + 1), top + .12, 0, -HALFPI, 0, 0, s)); });
     E.slice(1, -1).forEach((x) => S.mark(list, place(x, top + .12, 0, -HALFPI, 0, 0, s))); S.mark(list, place(a, top + .12, 0, -HALFPI, 0, 0, s)); S.mark(list, place(-a, top + .12, 0, -HALFPI, 0, 0, s));
@@ -147,7 +147,7 @@ export function roofOn(b, { reach = 1.2, pitch = .62, ...o }) {
 
 // ---------- 台基、踏道、石栏 ----------
 export function plinth(S, x0, x1, z0, z1, h, { y = 0, cut = null, floor = 0x8b887c, c = C.stone } = {}) { // 顶面是 y；cut：正面中间留给踏道的半宽
-  const side = (a, b, z, ry, gap) => { const l = b - a, n = Math.max(1, Math.round(l / 1.9)), w = l / n; for (let i = 0; i < n; i++) { const p = a + w * (i + .5); if (gap && Math.abs(p) < gap - .3) continue; S.at(ry ? place(z, 0, p, ry) : place(p, 0, z), () => { S.bar('stone', w - .02, .17, .46, c, 0, y - .085, -.2, 0, true); S.quad('stone', [[-w / 2 + .015, y - h, -.04], [w / 2 - .015, y - h, -.04], [w / 2 - .015, y - .17, -.04], [-w / 2 + .015, y - .17, -.04]], [[0, 0], [w, 0], [w, h], [0, h]], 0x8a877b); }); } };
+  const side = (a, b, z, ry, gap) => { const l = b - a, n = Math.max(1, Math.round(l / 1.9)), w = l / n; for (let i = 0; i < n; i++) { const p = a + w * (i + .5); if (gap && Math.abs(p) < gap - .3) continue; S.at(ry ? place(z, 0, p, ry) : place(p, 0, z), () => { S.bar('stone', w - .02, .17, .46, c, 0, y - .085, -.2, 0, true); S.quad('stone', [[-w / 2, y - h, -.04], [w / 2, y - h, -.04], [w / 2, y - .165, -.04], [-w / 2, y - .165, -.04]], [[0, 0], [w, 0], [w, h], [0, h]], 0x8a877b); }); } };
   side(x0, x1, z1, 0, cut); S.at(place(0, 0, 0, PI), () => side(-x1, -x0, -z0, 0)); side(z0, z1, x1, HALFPI); S.at(place(0, 0, 0, PI), () => side(-z1, -z0, -x0, HALFPI)); 
   if (cut) S.quad('floor', [[-cut - .5, y - .001, z1], [cut + .5, y - .001, z1], [cut + .5, y - .001, z1 - .31], [-cut - .5, y - .001, z1 - .31]], [[-cut, -z1], [cut, -z1], [cut, .31 - z1], [-cut, .31 - z1]], floor);
   S.quad('floor', [[x0 + .3, y, z1 - .3], [x1 - .3, y, z1 - .3], [x1 - .3, y, z0 + .3], [x0 + .3, y, z0 + .3]], [[x0, -z1], [x1, -z1], [x1, -z0], [x0, -z0]], floor);
