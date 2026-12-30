@@ -182,5 +182,5 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
     for (const list of Object.values(parts)) for (const g of list.values()) g.dispose();
     for (const o of new Set(trash)) o.dispose();
   }
-  return { update, dispose, far: 4200, spots: SPOTS, npcs: npcs.group };
+  return { update, dispose, far: 4200, prepass: {}, /* 先画深度（prepass.js） */ spots: SPOTS, npcs: npcs.group };
 }

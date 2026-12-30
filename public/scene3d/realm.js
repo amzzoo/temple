@@ -7,6 +7,7 @@ import { footing } from './ground-shadow.js';
 import { createFlights, flySpotOf, cameraRise } from './flight.js';
 import { createExitGlow } from './exit-glow.js';
 import { arrivals, dawn } from './warm.js';
+import { prepass } from './prepass.js';
 import { armLength, arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt, walkable, flyHigh, roofAt } from '../shared/room.js';
@@ -73,7 +74,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const waiting = scene.background = dawn(), empty = new THREE.Scene(); empty.background = waiting; // 地方还没好以前只画 empty：不画建到一半的，也不会为它停下来编译
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
-  let built = null, exits = null, shown = false, risen = false; const times = {}, stamp = (k) => { times[k] = Math.round(performance.now()); }; stamp('start'); // exits：可以去下一处的地方的光（#734）
+  let built = null, exits = null, depths = null, shown = false, risen = false; const times = {}, stamp = (k) => { times[k] = Math.round(performance.now()); }; stamp('start'); // exits：可以去下一处的地方的光（#734）
 
   function release(root) {
     const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose?.(); } };
@@ -88,7 +89,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     for (const v of [root.background, root.environment]) if (v?.isTexture) free(v);
   }
   function dispose() {
-    life.abort(); come.dispose(); built?.dispose?.(); exits?.dispose(); people.dispose(); release(scene); waiting.dispose();
+    life.abort(); come.dispose(); depths?.dispose(); built?.dispose?.(); exits?.dispose(); people.dispose(); release(scene); waiting.dispose();
     Object.assign(renderer.shadowMap, { autoUpdate: kept.auto, enabled: kept.on, type: kept.type });
     renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure;
     renderer.renderLists.dispose();
@@ -121,6 +122,7 @@ export function createRealm(cv, opts, { elevation, load }) {
       b = plainScene(scene, elevation);
     }
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
+    if (b.prepass) depths = prepass(scene.children.filter((o) => o !== crowd && o !== marker), b.prepass); // 盖得多、着色器又挖洞的地方：先画深度
     exits = createExitGlow(scene, { ...opts, hour: null, heightAt: stand }); // 天上不照人间的时辰
     if (early) { await early; if (life.signal.aborted) return b.dispose?.(); if (b.far) { camera.far = b.far; camera.updateProjectionMatrix(); } built = b; dress(performance.now()); }
     else { const some = pick((o) => (b.first || FIRST).test(o.name)); if (b.together) for (const o of pick((o) => o.name)) o.userData.together ??= b.together(o.name); // first、together：场景说哪几件先出、哪几件是一座房子要一起出

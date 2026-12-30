@@ -3,6 +3,7 @@
 // WebGL 有 KHR_parallel_shader_compile：送去编译以后隔一会儿问一声「好了没有」，不用停下来等。这里把一处要用的都送去，天、地、自己的人好了就画，其余由近到远淡入。
 // 显卡没有这个扩展就不等，照旧第一次画的时候编译。做法和量到的数字：docs/sutra/finish.md「建场景要快」。
 import * as T from '../vendor/three.module.min.js';
+import { wake } from './prepass.js';
 
 const LIMIT = 60000; // 最多等这么久：再不好就照旧画（会停一下），不会一直空着
 
@@ -98,7 +99,7 @@ function fader(renderer) {
 const EVERY = 160, MANY = 10; // 隔多久放一批（毫秒）、一批最多几件：一次放太多，传贴图、传顶点会停一下
 export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, rest = pacer(signal) } = {}) {
   let done; const all = new Promise((r) => { done = r; });
-  if (!parallel(renderer)) return { early() {}, first: async () => {}, open: (whole = true) => { if (whole) done(); }, frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
+  if (!parallel(renderer)) return { early() {}, first: async () => {}, open: (whole = true) => { if (whole) { wake(scene); done(); } }, frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
   const known = new WeakMap(), lit = new WeakSet(), early = new WeakSet(), busy = new WeakSet(), held = new Map(), queue = new Set(), ready = new Set(), shades = [], had = new Set(), fade = fader(renderer), of = (m) => renderer.properties.get(m);
   let opened = false, ended = false, running = false, last = 0, swaps = 0, spare = false;
   const mats = (o) => [o.material].flat().filter(Boolean), sort = (o) => [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.geometry?.attributes.color, !!o.geometry?.attributes.uv, !!o.geometry?.attributes.normal].join(); // 同一个材质，这几样不同就是不同的着色器
@@ -157,7 +158,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
     return out;
   }
   // 远近两种里现在没用到的一种：都到齐以后在背后编译，走近了换上去时不缺一块
-  async function prepare() { const list = []; scene.traverse((o) => { if (o.material && drawn(o) && !held.has(o) && !met(o)) list.push(o); }); await compile(list); list.forEach(meet); }
+  async function prepare() { const list = []; scene.traverse((o) => { if (o.material && drawn(o) && !held.has(o) && !met(o)) list.push(o); }); await compile(list); list.forEach(meet); wake(scene); } // 先画深度的替身（prepass.js）也在这里编译好，一起用上
   return {
     all,
     early(list) { try { for (const o of list) o.updateMatrixWorld(); send(list); renderer.getContext().flush?.(); } catch (e) { console.warn('[3d] 着色器没有先编译：', e); } }, // 几何还没做好就先送去编译，不等
