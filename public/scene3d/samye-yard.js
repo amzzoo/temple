@@ -32,7 +32,7 @@ Yard.prototype.temple = function (corners, { h = 4.3, key = 'lime', door = 1.7, 
   const ring = outline(corners, .2), S = this.stone; S.ink('stone'); this.skirt(S, outline(corners.map(([x, z]) => { const l = Math.hypot(x, z) || 1; return [x * (1 + .3 / l), z * (1 + .3 / l)]; }), .2), [[0, 0, .6], [.04, .34, 1], [.4, .38, 1]]); this.wall(ring, .3, h, taper, key); this.eave(ring, taper, h, band);
   const z = front ?? Math.max(...corners.map((p) => p[1])); this.at(0, 0, z - .05, 0, () => { this.doorway(door, 2.5, { y: .3, closed: true, rich: false, out: .2 }); S.ink('paleStone').box(-door / 2 - .5, 0, 0, door / 2 + .5, .28, .75, .03).box(-door / 2 - .7, 0, 0, door / 2 + .7, .14, 1.15, .03); });
   for (const [x, at, ry, w = .8] of windows) this.at(x, 0, at, ry, () => this.window(0, 1.75, -taper * .37, w, 1.15, { lean: taper / h, style: 1 }));
-  if (lantern) { const top = outline(rect(lantern, lantern), .15); this.wall(top, h - .3, h + 1.9, .1, 'red'); this.eave(top, .1, h + 1.9, .7); for (let s = 0; s < 4; s++) this.at(0, 0, 0, s * PI / 2, () => this.window(0, h + .75, lantern - .05, Math.min(1.3, lantern * .7), .8, { style: 1, lean: .04, hood: false })); }
+  if (lantern) { const top = outline(rect(lantern, lantern), .15); this.wall(top, h + .2, h + 2.5, .1, 'red'); this.eave(top, .1, h + 2.5, .7); for (let s = 0; s < 4; s++) this.at(0, 0, 0, s * PI / 2, () => this.window(0, h + 1.35, lantern - .05, Math.min(1.3, lantern * .7), .8, { style: 1, lean: .04, hood: false })); }
   return this;
 };
 const TINT = { east: 'lime', south: 'blue', west: 'red', north: 'ochre' };
@@ -121,7 +121,7 @@ export function willow(low, seed) {
   }
   const leaf = new Form(), mid = [tip[0], tip[1] + 1.7, tip[2]], nor = (p) => [p[0] - mid[0], (p[1] - mid[1]) * 1.1 + .7, p[2] - mid[2]]; let q = 0;
   for (const c of rows) for (let i = 0; i < (low ? 3 : 8); i++) {
-    q++; const a = cloud(q * 1.7 + seed, 3) * 12, b = (cloud(q * 2.3, seed) - .5) * 1.7, w = (low ? .95 : .62) * (.75 + cloud(q, 9) * .5), o = [c[0] + P(q) * 1.5, c[1] + P(q + 50) * 1.1, c[2] + P(q + 99) * 1.5], X = [Math.cos(a), Math.sin(b) * .5, Math.sin(a)], Y = [Math.sin(b) * -Math.sin(a) * .7, Math.cos(b), Math.sin(b) * Math.cos(a) * .7];
+    q++; const a = cloud(q * 1.7 + seed, 3) * 12, b = (cloud(q * 2.3, seed) - .5) * 1.7, w = (low ? 1.05 : .74) * (.75 + cloud(q, 9) * .5), o = [c[0] + P(q) * 1.5, c[1] + P(q + 50) * 1.1, c[2] + P(q + 99) * 1.5], X = [Math.cos(a), Math.sin(b) * .5, Math.sin(a)], Y = [Math.sin(b) * -Math.sin(a) * .7, Math.cos(b), Math.sin(b) * Math.cos(a) * .7];
     const R = (u, v) => [0, 1, 2].map((m) => o[m] + X[m] * u * w + Y[m] * v * w), pts = [R(-1, -1), R(1, -1), R(1, 1), R(-1, 1)]; leaf.ink(0xffffff, Math.min(1, .55 + Math.hypot(...nor(o)) / 4.4) * (.85 + .3 * cloud(q * 3.1, 5))).face(pts, [0, 0, 1], { n: pts.map(nor), uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }); // 里层暗，外层亮
   }
   return { bark: bark.done(), leaf: leaf.done() };

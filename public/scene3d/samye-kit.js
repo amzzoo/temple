@@ -87,7 +87,7 @@ export class Yard { // 七个桶，每个桶最后只画一次；at 里面的座
     return this;
   }
   // 边玛檐：一排椽头、一段赭红的柽柳枝、再一排椽头、石板压顶；h 是整段的高
-  eave(ring, d, y, h, { roof = 'mud', roofAt = -.55, part = {}, lid = true } = {}) {
+  eave(ring, d, y, h, { roof = 'mud', roofAt = h * .62 + .1, part = {}, lid = true } = {}) {
     const b = h * .62, c = y + .3 + b; this.wood.ink('deepRed', .8); this.skirt(this.wood, ring, [[d, y - .02], [d - .08, y, 1], [d - .08, y + .1, 1], [d - .02, y + .1]], part); this.ends(ring, d - .02, y + .12, .13, .34, this.wood, 'white', part);
     this.bema.ink('bema'); this.skirt(this.bema, ring, [[d + .02, y + .26, .6], [d - .02, y + .32, .95], [d - .02, c - .1, 1], [d, c, .7]], part); this.wood.ink('deepRed', .75); this.skirt(this.wood, ring, [[d - .02, c], [d - .12, c + .02], [d - .12, c + .1], [d, c + .1]], part); this.ends(ring, d - .06, c + .12, .13, .34, this.wood, 'white', part);
     const top = c + .28; this.stone.ink('slate'); this.skirt(this.stone, ring, [[d + .1, top - .02, .5], [d - .34, top, .7], [d - .36, top + .07, 1], [d - .1, top + .13, 1.05]], part); this.earth.ink('mud', .95); this.skirt(this.earth, ring, [[d - .1, top + .12], [d + .12, top + .3], [d + .42, top + .3], [d + .6, top + .1], [d + .62, y + roofAt - .02, .6]], part); // 里面是女儿墙
