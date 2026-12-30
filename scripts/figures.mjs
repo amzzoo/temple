@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const TURN = { vaisravana: -90 }; // 绕 Y 转几度，正面才朝 +Z
+export const TURN = {}; // 绕 Y 转几度，正面才朝 +Z（Tripo 的毗沙门要 vaisravana: -90，见 art/figures/vaisravana/README.md）
 const SIZE = 1024, QUALITY = 80, UNIT = 1 / 20000;
 const KIND = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
