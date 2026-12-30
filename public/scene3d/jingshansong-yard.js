@@ -80,7 +80,7 @@ export function* hall(S) { // 普光明殿：七间重檐歇山；台、月台�
   });
 }
 export function dharma(S) { // 法堂七间，上层是方丈
-  const d = DHARMA; S.at(place(0, d.y, 0), () => { plinth(S, -d.px, d.px, d.z - 8.6, d.z1, 1.3, { cut: d.half + .3 }); stairs(S, d.half, d.z1, d.run, 0, -1.2, { cheeks: .33 }); for (const s of [-1, 1]) rail(S, [s * (d.half + .45), d.z1 - .15], [s * d.px, d.z1 - .15], 0); });
+  const d = DHARMA; S.at(place(0, d.y, 0), () => { plinth(S, -d.px, d.px, d.z - 8.6, d.z1, 1.3, { cut: d.half + .3 }); stairs(S, d.half, d.z1, d.run, 0, -1.2, { cheeks: .29 }); for (const s of [-1, 1]) rail(S, [s * (d.half + .45), d.z1 - .15], [s * d.px, d.z1 - .15], 0); });
   S.at(place(0, d.y, d.z), () => tower(S, { bays: d.bays, deep: d.deep, h1: 4.1, h2: 3.1, r: .24, s: .94, fill1: (f, i) => (f === 'f' ? 'door' : f === 'b' ? 'wall' : i === 1 ? 'win' : 'wall'), fill2: (f) => (f === 'f' ? 'door' : 'win'), hip: 2.8, lift: 1, ridge: 1.05 }));
 }
 export function bell(S) { // 钟楼：「前耸百尺之楼，以安洪钟」。下层实，上层开着，看得见钟

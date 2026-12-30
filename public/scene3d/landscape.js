@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { elevation } from '../shared/land.js';
-import { PINES, trailGeometry } from './foguang-trail.js';
+import { PINES, northTrail, trailGeometry } from './foguang-trail.js';
 
 // Read the Blender export. Vertices are packed without alignment padding.
 export function unpack(buffer) {
@@ -203,6 +203,7 @@ export function populate(scene, parts, light) {
     pool:pondWater,
     // 塔院西边通往佛光寺的石板路，和路尽头的松（用塔院原有那棵的形体）
     peak:()=>put(new T.Mesh(trailGeometry(),flat),'foguang-trail'),
+    stupa:()=>put(new T.Mesh(northTrail(),flat),'jingshan-trail'), // 佛塔后面往径山寺的山路
     tree10:({geometry})=>{ for(const [x,z,ry,s] of PINES){ const mesh=new T.Mesh(geometry,flat); mesh.position.set(x,elevation(x,z)-.25,z); mesh.rotation.y=ry; mesh.scale.setScalar(s); put(mesh,'foguang-pine'); mesh.updateMatrixWorld(); buildings.push({mesh,bounds:geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)}); } },
     hall:()=>plaqueAt('靜 山 寺',0,5.25,-11.89,1),
     pineHall:()=>plaqueAt('松 風 院',-44,13.25,-7.89,1),
