@@ -800,15 +800,16 @@ let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
 // ?go=sumeru、?go=trayastrimsa、?go=yama、?go=naga、?go=jeta：给维护者直接看那里的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
 let trip=isRealm(qp.get('go'))?qp.get('go'):null;
+const onEarth=(map)=>map==='jeta'; // 从竹林精舍走过去的，不上须弥山
 function tripStep(){
   if(!trip)return;
   if(S.map===trip){trip=null;return;}
   const map=S.map, hop=(visit,to)=>{ send({t:'move',visit}); setTimeout(()=>{ if(trip&&S.map===map&&canAct())walker.to(to); },800); };
-  if(map==='nalanda')goTap(trip==='jeta'?'toBamboo':'toMountain');
-  else if(map==='bamboo'){ if(trip==='jeta')walker.to(WORLD.objects.toJeta); else goTap('toNalanda'); }
+  if(map==='nalanda')goTap(onEarth(trip)?'toBamboo':'toMountain');
+  else if(map==='bamboo'){ if(onEarth(trip))walker.to(WORLD.objects.toJeta); else goTap('toNalanda'); }
   else if(map==='jeta')walker.to(WORLD.objects.toBamboo);
-  else if(map==='mountain')hop('shore',WORLD.objects.toSumeru);
-  else if(map==='sumeru'){ if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
+  else if(map==='mountain'){ if(onEarth(trip))goTap('toNalanda'); else hop('shore',WORLD.objects.toSumeru); }
+  else if(map==='sumeru'){ if(onEarth(trip))walker.to(WORLD.objects.toMountain); else if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
   else if(map==='naga')walker.to(WORLD.objects.toSumeru);
   else if(map==='trayastrimsa'){ if(trip==='yama')hop('north',WORLD.objects.toYama); else walker.to(WORLD.objects.toSumeru); }
   else if(map==='yama')walker.to(WORLD.objects.toTrayastrimsa);

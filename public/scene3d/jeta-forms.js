@@ -143,15 +143,15 @@ export class Yard { // 五个桶；at 里面的坐标都是那一处自己的
     if (side) for (const s of [-1, 1]) this.at(s > 0 ? x1 : x0, 0, (z0 + z1) / 2, s * PI / 2, (q) => q.window(0, m + .25, .02, .8, .75));
   }
   door(x, y, z, w, open) { // 门窗贴着墙，背面不做：镜头退进墙里时不会留一块黑板
-    this.wood.front = this.plain.front = true; const h = 2.02, f = this.wood; this.plain.ink('dark').slab(x - w / 2, y, z - .05, x + w / 2, y + h, z, .005); f.ink('darkWood', 1.25).slab(x - w / 2 - .22, y + h, z - .06, x + w / 2 + .22, y + h + .17, z + .1, .03, true);
+    this.wood.front = true; const h = 2.02, f = this.wood; this.wood.ink('dark').slab(x - w / 2, y, z - .05, x + w / 2, y + h, z, .005); f.ink('darkWood', 1.25).slab(x - w / 2 - .22, y + h, z - .06, x + w / 2 + .22, y + h + .17, z + .1, .03, true);
     for (const s of [-1, 1]) f.slab(x + s * w / 2 - .07, y, z - .06, x + s * w / 2 + .07, y + h + .1, z + .07, .025);
     if (!open) { f.ink('wood', .9); const a = x - w / 2 + .07, d = (w - .14) / 5; for (let i = 0; i < 5; i++) f.slab(a + i * d, y + .05, z - .02, a + (i + 1) * d - .015, y + h, z + .02, .012); }
-    this.wood.front = this.plain.front = false;
+    this.wood.front = false;
   }
   window(x, y, z, w, h) {
-    this.wood.front = this.plain.front = true; const f = this.wood; this.plain.ink('dark').slab(x - w / 2, y, z - .04, x + w / 2, y + h, z, .005); f.ink('darkWood', 1.3); for (const e of [y - .08, y + h]) f.slab(x - w / 2 - .08, e, z - .03, x + w / 2 + .08, e + .08, z + .07, .02, true);
+    this.wood.front = true; const f = this.wood; this.wood.ink('dark').slab(x - w / 2, y, z - .04, x + w / 2, y + h, z, .005); f.ink('darkWood', 1.3); for (const e of [y - .08, y + h]) f.slab(x - w / 2 - .08, e, z - .03, x + w / 2 + .08, e + .08, z + .07, .02, true);
     f.ink('wood'); for (let i = 0; i <= 5; i++) f.box(x - w / 2 + i * w / 5 - .025, y, z - .01, x - w / 2 + i * w / 5 + .025, y + h, z + .04, false);
-    this.wood.front = this.plain.front = false;
+    this.wood.front = false;
   }
   mat(x, y, z, w, d, k = 1) { this.thatch.ink('mat', k).slab(x - w / 2, y - .01, z - d / 2, x + w / 2, y + .025, z + d / 2, .01); }
   flowers(x, y, z) { // 一盘供花

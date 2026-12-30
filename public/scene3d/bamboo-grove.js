@@ -106,7 +106,7 @@ export function grove(world, { density = 1 } = {}) {
   out.push({ geometry: flat(22, 5, C.path, 0.03), c: { x: 0, z: -7 } });
   for (let x = -11; x > -GROUND.hw; x -= 5) { // 往西穿过竹林的路：平地一段一段接过去，远处跟着抬起的林地
     const w = Math.min(5, x + GROUND.hw), cx = x - w / 2, y = edgeHeight(cx, WEST_ROAD.z), tilt = Math.atan2(edgeHeight(x, WEST_ROAD.z) - edgeHeight(x - w, WEST_ROAD.z), w);
-    out.push({ geometry: part(new THREE.BoxGeometry(w + 0.02, 0.02, WEST_ROAD.half * 2), C.path, { y: y + 0.03, rz: tilt }), c: { x: cx, z: WEST_ROAD.z } });
+    out.push({ geometry: part(new THREE.BoxGeometry(w + 0.02, 0.02, WEST_ROAD.half * 2), C.path, { y: y + 0.012, rz: tilt }), c: { x: cx, z: WEST_ROAD.z } });
   }
   // 池边的踏石：x=±4.5，z 3–24 每 3.6 米一块
   for (const side of [-1, 1]) {
