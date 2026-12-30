@@ -1,8 +1,8 @@
 {
   "protocol": 55,
-  "why": "PROTOCOL 55",
+  "why": "合并佛光寺（54）和直接到（55），同一次升到 55",
   "files": {
-    "shared/rules.js": "6fc1d2f669d5a28e0815bd5549b973807560ad3772cf3728147c26eb7025e4e9",
+    "shared/rules.js": "a31df3f4b44953bb84b0b5b79ae18c680476a6eb2008ea2de99e09cf2d8053e4",
     "shared/room.js": "ec3958bd481997ec05af11fab6d0c87bad5a5f306eda789a40277930f7923ad6",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -14,13 +14,14 @@
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
     "shared/bamboo.js": "944310b35c329ea4ceb455b307fe8c238baa4b4d97104b9cc3a46c5e25527e0d",
-    "shared/land.js": "10706bdd7b17da5c0f18207ddc3db0584d6da6c098a369d61788948374e8074d",
+    "shared/land.js": "31f16e74c188b3333f788b87c9563bb2011a5e702834fe2e8b72dd95a20ff64b",
     "shared/sumeru.js": "3b518be9d71503ff5a4fa022c095e8a62fcb1b3866636275bbf82e473ee5a316",
     "shared/trayastrimsa.js": "2d804ddbb3abcd03acbff6e2f125193629670027d94b2a0ac2d607071b84ad55",
     "shared/yama.js": "b63cda635877f7dc1b90eb2c7151f8f36f442baa189270508c5c8ccd089119a4",
     "shared/naga.js": "1bb96ab5a5d928aa245ec03b153430463beac1a4e8d64050cc28d48d0f09d87f",
     "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168",
     "shared/tushita.js": "99c6f96cb0dc3be94cde65edcc5d004fcff528716504c9dea8dfa8f180de4ab1",
-    "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7"
+    "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",
+    "shared/foguang.js": "fd959f35e6751ccae2d123915181495c66f5b92cf453c39d3425b6e4414fac4f"
   }
 }

@@ -11,7 +11,7 @@ import { LANDSCAPE, footing } from './ground-shadow.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
-import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
+import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 
 export function createMountain(cv, opts) {
   const { S, fps, lowPower, walkTo } = opts;
@@ -110,7 +110,7 @@ export function createMountain(cv, opts) {
   async function first() {
     await null; // 建画面时快照里的人还没放进 S.people（app.js）：等这一段跑完，第一批才照自己在的地方（重连时不一定在山门）
     const me = S.people.get(S.me);
-    if (me) { focus.set(me.dx, eyeLevel(cam.dist) + elevation(me.dx, me.dz), me.dz); placeCamera(); }
+    if (me) { cam.yaw = arrivalYaw({ x: me.dx, z: me.dz }, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(me.dx, eyeLevel(cam.dist) + elevation(me.dx, me.dz), me.dz); placeCamera(); }
     const names = lacking(...FIRST);
     const all = async (list) => new Map(await Promise.all(list.map(async (n) => { const part = await fetchPart(n); busy.delete(n); return [n, part]; })));
     base = Promise.all([all(GROUND_PARTS), all(FIGURE_PARTS)]).then(([ground, figures]) => {
