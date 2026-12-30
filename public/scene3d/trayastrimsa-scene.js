@@ -627,6 +627,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const crowns = [HALL.x, 21.8, HALL.z, PALACE.x, 21, PALACE.z, NAGA.x, 12, NAGA.z, ...towers.flatMap(([x, z, k]) => [x, 7.6 + 5 * k, z])], halo = new T.BufferGeometry(); halo.setAttribute('position', new T.BufferAttribute(new Float32Array(crowns), 3)); // 宝顶的光
   const shine = new T.Points(halo, new T.PointsMaterial({ map: tex.dot, color: 0xffd890, size: 9, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .32 })); shine.name = 'halos'; root.add(shine);
 
+  const vista = /[?&]vista\b/.test(globalThis.location?.search || '') ? await (await import('./traya-vista.js')).attachVista({ root, sky: SKY, lowPower, signal }) : null; // 远景样片（#718）：?vista
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   root.updateMatrixWorld(true);
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
@@ -634,13 +635,13 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   return {
     root,
     update(tms, focus) {
-      clock.value = tms * .001;
+      clock.value = tms * .001; vista?.update(tms);
       if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); stairs.update(focus); } else peek.value.w = 0;
       const a = ((Date.now() / 3600000 + 8) % 24 - 6) / 24 * Math.PI * 2; sky.sun.value.set(Math.cos(a), 0, Math.sin(a)); // 日绕须弥一圈是一天：早上在东，中午在南
       drift(glow, .35 * Math.sin(tms * .0004)); drift(shade, .08 * Math.sin(tms * .0009));
     },
     dispose() {
-      stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      vista?.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose();
       env?.dispose(); Object.assign(scene, look);
     },
