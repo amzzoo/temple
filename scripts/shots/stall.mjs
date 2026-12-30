@@ -13,7 +13,7 @@ const probe = (cores) => `(()=>{
   wrap(G,'传贴图',/^(tex(Sub)?Image|texStorage|compressedTex|generateMipmap)/);wrap(G,'传顶点',/^buffer(Sub)?Data/);wrap(G,'绘制',/^(draw|clear)/);wrap(G,'回读',/^(readPixels|getBufferSubData|finish|clientWaitSync)/);
   wrap(CanvasRenderingContext2D.prototype,'canvas',/^(fill|stroke|drawImage|getImageData|putImageData|createImageData)/);
   const src=new WeakMap(),sh=G.shaderSource,at=G.attachShader;G.shaderSource=function(s,t){src.set(s,(/#define SHADER_NAME (\\S+)/.exec(t)||[])[1]);return sh.call(this,s,t)};G.attachShader=function(p,s){if(src.get(s))src.set(p,src.get(s));return at.call(this,p,s)};
-  for(const n of ['getProgramParameter','getProgramInfoLog']){const g=G[n];G[n]=function(p,k){const t=performance.now(),v=g.call(this,p,k),u=performance.now()-t;if(u>40)L.calls.push([t,.01,'@'+src.get(p)+' '+Math.round(u)]);return v}}
+  for(const n of ['getProgramParameter','getProgramInfoLog']){const g=G[n];G[n]=function(p,k){const t=performance.now(),v=g.call(this,p,k),u=performance.now()-t;if(u>40)L.calls.push([t,.01,'@'+n.slice(10)+(k?k.toString(16):'')+' '+Math.round(u)]);return v}}
   // 每个着色器从送去编译到好要多久（并排编译，时间会重叠）
   L.progs=new Map();const lk=G.linkProgram;G.linkProgram=function(p){L.progs.set(p,{at:performance.now(),ok:0});return lk.call(this,p)};const pp=G.getProgramParameter;G.getProgramParameter=function(p,k){const v=pp.call(this,p,k);if(k===0x91B1&&v){const o=L.progs.get(p);if(o&&!o.ok)o.ok=performance.now()}return v};
   const tick=t=>{L.frames.push(performance.now());requestAnimationFrame(tick)};requestAnimationFrame(tick);

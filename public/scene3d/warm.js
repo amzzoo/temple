@@ -19,8 +19,13 @@ export const atOnce = (steps) => { for (;;) { const { done, value } = steps.next
 
 const parallel = (renderer) => !!renderer?.extensions?.has?.('KHR_parallel_shader_compile');
 const asked = new WeakSet();
-async function settled(list, signal) { // 送去编译的都好了
-  const stop = performance.now() + LIMIT;
+// 等显卡那边把前面送去的都收下：没收完就问「好了没有」，这一问要排在后面等，机器忙的时候等过一秒。看栅栏不用等
+async function received(renderer, signal) {
+  const gl = renderer.getContext?.(); if (!gl?.fenceSync) return; const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), stop = performance.now() + LIMIT; if (!mark) return; gl.flush();
+  try { while (!gl.isContextLost() && performance.now() < stop && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) { await new Promise((r) => setTimeout(r, 8)); signal?.throwIfAborted(); } } finally { gl.deleteSync(mark); }
+}
+async function settled(renderer, list, signal) { // 送去编译的都好了
+  await received(renderer, signal); const stop = performance.now() + LIMIT;
   while (performance.now() < stop && list.some((p) => !p.isReady())) { await new Promise((r) => setTimeout(r, 16)); signal?.throwIfAborted(); }
   // 第一次用还要问一遍变数的名字和位置，每问一次都要等显卡那边回话：一个一个问，中间让出
   const rest = pacer(signal); for (const p of list) if (!asked.has(p) && p.program && p.isReady()) { asked.add(p); p.getUniforms(); p.getAttributes(); await rest(); }
@@ -99,7 +104,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
     const got = new Map(); renderer.compile(batch(list), camera, scene); for (const o of list) got.set(o, programs(renderer, [o]));
     const shade = casters(renderer, scene, list, had); shades.push(...shade); compileShade(renderer, scene, camera, shade); const extra = programs(renderer, shade); if (extra.length) for (const o of list) if (o.castShadow) got.get(o).push(...extra); return got;
   };
-  const compile = async (list) => { const got = []; for (let i = 0; i < list.length; i += 6) { for (const p of send(list.slice(i, i + 6)).values()) got.push(...p); await rest(); } await settled([...new Set(got)], signal); };
+  const compile = async (list) => { const got = []; for (let i = 0; i < list.length; i += 6) { for (const p of send(list.slice(i, i + 6)).values()) got.push(...p); await rest(); } await settled(renderer, [...new Set(got)], signal); };
   const unit = (o) => { for (let p = o.parent; p; p = p.parent) if (p.userData.together) return p; return o; };
 
   async function work() {
@@ -107,10 +112,10 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
     try {
       while (queue.size || waiting.size) {
         if (queue.size) { // 近的先送
-          const next = [...queue].map((o) => [away(o, camera), o]).sort((a, b) => a[0] - b[0]).slice(0, 4).map((r) => r[1]); for (const o of next) queue.delete(o); for (const r of send(next)) waiting.set(...r);
+          const next = [...queue].map((o) => [away(o, camera), o]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((r) => r[1]); for (const o of next) queue.delete(o); for (const r of send(next)) waiting.set(...r); await received(renderer, signal);
         }
         const good = [...waiting].filter(([, list]) => list.every((p) => p.isReady()) || performance.now() > stop);
-        for (const [o, list] of good) { await settled(list, signal); waiting.delete(o); ready.add(o); }
+        for (const [o, list] of good) { await settled(renderer, list, signal); waiting.delete(o); ready.add(o); }
         if (good.length || queue.size) await rest(); else await new Promise((r) => setTimeout(r, 30)); signal?.throwIfAborted();
       }
     } catch (e) { if (!signal?.aborted) { console.warn('[3d] 着色器没有先编译：', e); for (const o of held.keys()) ready.add(o); queue.clear(); } } finally { running = false; }
@@ -124,7 +129,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
   const kindle = async (lamps) => {
     const masks = lamps.map((o) => o.layers.mask), set = (on) => lamps.forEach((o, i) => { o.layers.mask = on ? masks[i] : 0; }), list = [], got = []; set(false);
     scene.traverseVisible((o) => { if (o.material && drawn(o) && mats(o).some((m) => m.lights || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) list.push(o); });
-    try { for (let i = 0; i < list.length; i += 6) { set(true); try { for (const p of send(list.slice(i, i + 6)).values()) got.push(...p); } finally { set(false); } await rest(); } await settled([...new Set(got)], signal); } finally { set(true); onShow(); }
+    try { for (let i = 0; i < list.length; i += 6) { set(true); try { for (const p of send(list.slice(i, i + 6)).values()) got.push(...p); } finally { set(false); } await rest(); } await settled(renderer, [...new Set(got)], signal); } finally { set(true); onShow(); }
   };
   function look() {
     const stale = new Map(), lamps = [];
@@ -154,7 +159,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
     async first(list = null) {
       scene.traverseVisible((o) => { if (o.isLight) lit.add(o); });
       if (!list) { list = []; scene.traverseVisible((o) => { if (o.material && drawn(o)) list.push(o); }); }
-      renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(programs(renderer, fade.stage.children), signal); list.forEach(meet);
+      renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(renderer, programs(renderer, fade.stage.children), signal); list.forEach(meet);
     },
     open() { opened = true; },
     frame(draw) {
