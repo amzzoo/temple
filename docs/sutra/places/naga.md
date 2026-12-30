@@ -122,7 +122,7 @@ fragmentShader = `uniform sampler2D wave, grain; uniform float clock; varying ve
 | 新贴图 | 429 KB | 197 KB | |
 | 比重做前多下载（贴图加程序，程序照 gzip 算） | 约 445 KB | 约 213 KB | 1.2 MB / 500 KB |
 | 在 Chrome 里建场景（一次，机器同时有别的工作） | 0.8 秒 | 1.3 秒 | |
-| 建场景时主线程一口气最久（Node，`scripts/build-stall.mjs naga`，#758） | 31 毫秒 | 27 毫秒 | |
+| 建场景时主线程一口气最久（Node，`scripts/build-stall.mjs naga`，#758） | 36 毫秒 | 27–37 毫秒 | |
 
 一格的时间（1280×720，devbox 的 Iris Xe，毫秒）。**改前 → 改后**是离线重画（只算显卡的时间，同一轮里新旧轮流画，中位数）；**Chrome** 是改后的版本在网页里连画 8 格再等显卡、除以 8（`scripts/shots/naga-cost.mjs`，每处量两次取平均）：
 
