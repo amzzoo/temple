@@ -81,7 +81,7 @@ export function materials(uniforms, low) {
       #ifdef FLIP
         if(wpos.y<-.02) discard;
       #else
-        if(wpos.y>peek.y-1.7){ ${PEEK} }
+        if(wpos.y<-.02) discard; if(wpos.y>peek.y-1.7){ ${PEEK} }
       #endif
       ${GROW.frag}
       vec3 V=normalize(EYE-wpos),N=normalize(nrm); if(dot(N,V)<0.) N=-N; float dist=distance(EYE,wpos);
@@ -118,13 +118,13 @@ export function materials(uniforms, low) {
         float ph=instanceMatrix[3].x*.7+instanceMatrix[3].z; wpos+=vec3(sin(clock*.8+ph+p.y*.4+p.x),.35*sin(clock*1.5+ph+p.x*2.),cos(clock*.6+ph+p.z*.6))*.012*max(0.,p.y-2.)*im[1].y;
       #endif
       ${CAST}}`, `uniform sampler2D spray; varying float bark,vG; varying vec3 col; varying vec2 u; ${HEAD}${LINE}${AIR}
-    void main(){
+    void main(){ if(wpos.y<0.) discard; // 树根在地底下的一截不画，那里是倒影
       #ifndef FLIP
         ${PEEK}
       #endif
       vec4 s=texture2D(spray,u); if(bark>.5) s=vec4(.62,0.,0.,1.); if(s.a<.42) discard; ${GROW.frag}
       vec3 N=normalize(nrm),V=normalize(EYE-wpos); float key=max(dot(N,LAMP)*.7+.3,0.),back=pow(max(dot(-V,LAMP),0.),3.);
-      vec3 c=mix(col*(.52+.72*s.r),mix(${glsl(0xf3d79a)},vec3(1.,.97,.92),s.b),s.g*.9);
+      vec3 c=mix(mix(col,vec3(.94,.88,.82),bark*.72)*mix(vec3(.72,.65,.62),vec3(1.24),s.r),mix(${glsl(0xf3d79a)},vec3(1.,.97,.92),s.b),s.g*.9);
       if(bark>.5){ float g=texture2D(grain,vec2(u.x*.9,u.y*.05)).r,far=1.-smoothstep(40.,110.,distance(wpos,EYE)); c*=.74+.55*g; float w=fract(u.x+u.y*.16)-.5; c=mix(c,${glsl(0xe9c27a)}*1.1,line(w,.03)*far); } // 白的干，一条金藤绞着上去
       c=c*(around(N)*.98+${glsl(0xffeed4)}*key*.80)+c*(.05+.42*back); c=mix(c,${glsl(0xffe2a0)}*1.25,fresh*.85);
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true, extra: { spray } });
@@ -151,7 +151,7 @@ export function materials(uniforms, low) {
       float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),${glsl(0xa08a94)},shut); k*=1.-.35*shut;
       // 踩下去是软的：脚边陷下去一点，一圈涟漪慢慢散开（经「足踏則下，舉則還起」）
       float near=distance(p,peek.xz)*step(.5,peek.w); if(peek.w>.5&&near<15.){ float h=0.,dip=0.; for(int i=0;i<${low ? 3 : STEPS};i++){ vec4 s=steps[i]; float t=clock-s.z; if(s.w<=0.||t<0.||t>4.5) continue; float r=length(p-s.xy),x=r-.25-t*1.5; h+=cos(x*7.)*exp(-x*x*3.5)*exp(-t*1.05)*s.w; dip+=exp(-r*r*5.)*exp(-t*2.2)*s.w; }
-        o+=h*vec3(.30,.27,.24); k=clamp(k*(1.-h*.45)-dip*.18,0.,1.); o*=1.-.30*dip; }
+        o+=h*vec3(.21,.19,.17); k=clamp(k*(1.-h*.45)-dip*.18,0.,1.); o*=1.-.30*dip; }
       float mist=1.-exp(-pow(D*.00125,1.6)); k=mix(k,1.,mist*.95); // 远处全是天，看不出地在哪里完
       gl_FragColor=vec4(o,1.);${OUT} gl_FragColor.a=1.-k; }`, { extra: { foot: { value: null } }, depthWrite: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, blendEquation: T.AddEquation });
 

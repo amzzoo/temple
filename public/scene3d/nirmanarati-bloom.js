@@ -6,7 +6,7 @@ import { rnd, seedAt, span, TAU } from './yama-forms.js';
 
 // 每一种：隔多远一处、走到几米以内长出来、几秒长好、几秒化去、最多同时几件
 export const KINDS = {
-  flower: { every: 11.5, reach: 25, grow: 2.6, fade: 5, most: 130, each: 5 },
+  flower: { every: 14.5, reach: 27, grow: 2.6, fade: 5, most: 72, each: 4 },
   tree: { every: 34, reach: 40, grow: 4, fade: 7, most: 8, each: 1 },
   house: { every: 58, reach: 40, grow: 5, fade: 8, most: 3, each: 1 },
 };

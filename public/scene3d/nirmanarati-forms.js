@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { HALL, HALL_POSTS, VAULT, VAULT_POSTS, TOWER, CLOUD } from '../shared/nirmanarati.js';
 import { TAU, rgb } from './yama-forms.js';
-import { Form, arch, chaitya, corbel, relief, spire, turned, GOLD, PEARL, WHITE, METAL, GEM, SOFT, TINT, CARVED } from './tushita-forms.js';
+import { Form, arch, chaitya, corbel, relief, spire, turned, GOLD, PEARL, WHITE, METAL, GEM, SOFT, TINT } from './tushita-forms.js';
 
 const { PI, sin, cos } = Math;
 // 颇梨、白玉为主，淡淡的粉和水色；金只做线和顶（设计）
@@ -17,11 +17,12 @@ function spandrel(f, half, y0, y1, y2, top, z, hex, n = 5, tuck = .35) {
   const o = a.map(([x, y], i) => { const k = 1.075; return [x * k, y + (i && i < a.length - 1 ? .28 : 0)]; });
   f.frame(a, o, z, z + .22, GOLD); return f;
 }
-// 一根柱：覆莲的础、刻莲的一节、收分的身、仰莲的头
+// 一根柱：覆莲的础、收分的身、仰莲的头
 function column(m, x, z, r, h, n, low) {
   m.lathe(x, 0, z, [[r + .55, 0, AQUA], [r + .55, .5, AQUA], [r + .6, .5, GOLD], [r + .6, .8, GOLD], [r + .1, .85, PEARL, .8]], n, GEM);
-  if (!low) turned(m, x, .8, z, r + .02, r + .5, .95, n);
-  m.lathe(x, 0, z, [[r, 1.6, GOLD], [r, 2.1, GOLD], [r * .95, 2.1, PEARL, .86]], n, METAL).lathe(x, 0, z, [[r * .95, 2.1, PEARL, .9], [r * .93, 6.5, PEARL, .98]], n, low ? GEM : CARVED);
+  if (!low) turned(m, x, .8, z, r + .02, r + .5, .95, n); else m.lathe(x, 0, z, [[r + .5, .85, PEARL, .86], [r + .3, 1.3, PEARL], [r, 1.65, PEARL]], n, GEM); // 粗的也要接到地：倒影照的是粗的
+ 
+  m.lathe(x, 0, z, [[r, 1.6, GOLD], [r, 2.1, GOLD], [r * .95, 2.1, PEARL, .86]], n, METAL).lathe(x, 0, z, [[r * .95, 2.1, PEARL, .9], [r * .93, 6.5, PEARL, .98]], n, GEM); // 圆柱上不用 CARVED：那是照平面算的图样
   m.lathe(x, 0, z, [[r * .98, 6.5, GOLD], [r * .98, 7, GOLD], [r * .9, 7, WHITE, .95], [r * .8, h - 3.4, WHITE], [r * .98, h - 3.3, GOLD], [r * .98, h - 2.8, GOLD], [r * .8, h - 2.7, PEARL, .9], [r * 1.25, h - .8, PEARL], [r * 1.5, h - .7, GOLD], [r * 1.5, h, GOLD]], n, GEM);
   return m.bloom(low ? 6 : 10, { x, y: h - 2.8, z, r0: r * .75, r1: r * 1.75, y0: 0, y1: 1.9, w: r * .55, cup: .15, out: r * .16, lo: BLUSH, hi: 0xfffaf4, s: GEM, nv: 3 });
 }
@@ -150,8 +151,8 @@ export const greatLotus = (fin, low) => opening((k) => {
 });
 // 地上长出来的莲：半径 1 左右，底下两三片圆叶
 export const flower = (fin, low) => opening((k) => {
-  const m = new Form(fin), o = { s: SOFT + TINT, nv: 3, lo: 0xe2b7b2, hi: WHITE }, c = rgb(0x7fae9e), d = rgb(0xb4d2c2);
-  for (let i = 0; i < (low ? 0 : 3); i++) { const a = i * 2.2 + .4, r = between(.1, 1.05, k), s = between(.05, .5, k), P = (t) => [cos(a) * r + cos(t) * s, .05, sin(a) * r + sin(t) * s]; for (let j = 0; j < 7; j++) m.tri([cos(a) * r, .035, sin(a) * r], P((j + 1.2) / 7.6 * TAU), P((j + .2) / 7.6 * TAU), c, d, d, SOFT); }
+  const m = new Form(fin), o = { s: SOFT + TINT, nu: low ? 2 : 4, nv: low ? 3 : 5, lo: 0xe8c6c0, hi: WHITE }, c = rgb(0x86a89c), d = rgb(0xc3d6c9), N = 15;
+  for (let i = 0; i < (low ? 0 : 3); i++) { const a = i * 2.2 + .4, r = between(.1, 1.05, k), s = between(.05, .5, k), P = (t) => [cos(a) * r + cos(t) * s, .05, sin(a) * r + sin(t) * s]; for (let j = 0; j < N; j++) m.tri([cos(a) * r, .035, sin(a) * r], P((j + 1.3) / (N + .6) * TAU), P((j + .3) / (N + .6) * TAU), c, d, d, SOFT); }
   m.bloom(7, { ...o, r0: .1, r1: between(.26, 1, k), y0: 0, y1: between(.95, .32, k), w: between(.24, .36, k), cup: .5, out: between(.3, .1, k) }).bloom(6, { ...o, r0: .08, r1: between(.16, .62, k), y0: .04, y1: between(1.05, .68, k), w: between(.2, .3, k), cup: .5, out: between(.28, .12, k) }, .5);
   return m.lathe(0, .1, 0, [[.001, 0], [.16, .1, GOLD, 1.05], [.001, .28, 0xffe9a8, 1.25]], 5, METAL).done();
 });
