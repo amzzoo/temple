@@ -11,7 +11,7 @@ test('约 500×500 米、可以飞、飞不到远景那里；几处互不重叠�
   const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]), b = FLY_BOUNDS;
   for (const v of [xs, zs]) { const s = Math.max(...v) - Math.min(...v); assert.ok(s > 460 && s < 520, String(s)); }
   assert.ok(Math.min(...xs) >= b.x0 && Math.max(...xs) <= b.x1 && Math.min(...zs) >= b.z0 && Math.max(...zs) <= b.z1); assert.ok(Math.hypot(b.x1, b.z0) < FAR_FROM);
-  assert.equal(w.fly, true); assert.deepEqual(w.flyBounds, b);
+  assert.equal(w.fly, true); assert.deepEqual([Math.min(...w.flyBounds.map((p) => p[0])), Math.max(...w.flyBounds.map((p) => p[0])), Math.min(...w.flyBounds.map((p) => p[1])), Math.max(...w.flyBounds.map((p) => p[1]))], [b.x0, b.x1, b.z0, b.z1]);
   const spots = [[HILL, 40], [PALACE, WALL_OUT], [TOWER, GARDEN], [THRONE, 16], [MANI, MANI.flat]];
   for (const [i, [a, ra]] of spots.entries()) for (const [c, rc] of spots.slice(i + 1)) assert.ok(Math.hypot(a.x - c.x, a.z - c.z) > ra + rc);
 });

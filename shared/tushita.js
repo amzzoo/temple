@@ -60,10 +60,25 @@ export const SHORE = freeze(Array.from({ length: 44 }, (_, i) => {
 }));
 // 飞也不出这个方框；远处的宝宫（画面，FAR_FROM 米以外）都在它外面，飞不到（#718）
 export const FLY_BOUNDS = freeze({ x0: -245, x1: 245, z0: -255, z1: EDGE_S });
+export const FLY_HIGH = 40; // 最高飞到离地几米：七重垣（25.7 米）和门楼上面过得去，四十九重和宝柱要绕
 export const FAR_FROM = 420;
 
+// 飞不过去的高物（shared/room.js 的 flySolid）：离地几米到几米。树冠是软的，不算
+function solids() {
+  const gap = freeze({ a: PALACE.gate, hw: PALACE.half, low: 14 }), out = [];
+  for (let i = 0; i < PALACE.rings; i++) out.push({ x: PALACE.x, z: PALACE.z, ...swap(wallRing(i)), high: 28, gap });
+  out.push({ x: PALACE.x, z: PALACE.z, r: PALACE.body, high: 90 });
+  out.push({ x: TOWER.x, z: TOWER.z, r: TOWER.r + 3, low: 14, high: 200 });
+  for (const [x, z] of FLOWER_AT) out.push({ x, z, r: 9, high: 33 });
+  for (const [x, z] of PILLAR_AT) out.push({ x, z, r: PILLAR_R + 1, high: 100 });
+  out.push({ x: THRONE.x, z: THRONE.z, r: 9, high: 15 }, { x: THRONE.x, z: THRONE.z, r: 18, low: 15, high: THRONE.tent + 3 });
+  out.push({ x: MANI.x, z: MANI.z, r: MANI.posts + 4, low: 15, high: 46 });
+  return out;
+}
+const swap = ({ r0, r1 }) => ({ r0, r: r1 });
+
 export function buildTushita() {
-  const blocks = {}, P = PALACE, h = P.half, n = 30;
+  const blocks = {}, P = PALACE, B = FLY_BOUNDS, h = P.half, n = 30;
   // 七重垣和中间的夹道合起来是一个缺口朝门的环；门道两边是平行的墙
   const at = (r, i) => { const g = Math.asin(h / r); return around(P, P.gate + g + (Math.PI * 2 - 2 * g) * i / n, r); };
   blocks.walls = [...Array.from({ length: n + 1 }, (_, i) => at(WALL_OUT + 3.6, i)), ...Array.from({ length: n + 1 }, (_, i) => at(P.court - .7, n - i))];
@@ -82,9 +97,9 @@ export function buildTushita() {
   TREES.forEach(([x, z], i) => { blocks[`tree${i}`] = box(x, z, TRUNK, TRUNK); });
   const zone = (o, r) => ({ x0: o.x - r, x1: o.x + r, z0: o.z - r, z1: o.z + r });
   return {
-    map: TUSHITA_ID, fly: true, flyBounds: { ...FLY_BOUNDS }, // 可以飞（#713）
+    map: TUSHITA_ID, fly: true, flyBounds: [[B.x0, B.z0], [B.x1, B.z0], [B.x1, B.z1], [B.x0, B.z1]], flyHigh: FLY_HIGH, flySolid: solids(), // 可以飞（#713）
     walk: SHORE.map((p) => [...p]),
-    spawn: { x: 0, z: 231, r: 1.5 },
+    spawn: { x: 0, z: 231, r: 1.5 }, arrive: { yama: { x: 0, z: 231, r: 1.5 } },
     // 走到最南边就回夜摩天（edge：没有牌子，走进这条带子就换）
     objects: { toYama: { x: 0, z: 245.5, hw: 10, hd: 1.5, to: 'yama', edge: true } },
     blocks, regions: {}, courts: 0,
