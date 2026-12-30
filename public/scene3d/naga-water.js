@@ -25,7 +25,7 @@ export function waveTexture(n = 128) {
   }
   let lo = 1e9, hi = -1e9, sq = 0; for (const v of high) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (const v of slope) sq += v * v; const k = .3 / Math.sqrt(sq / slope.length);
   const px = new Uint8Array(n * n * 4), byte = (v) => Math.max(0, Math.min(255, Math.round(v))); for (let i = 0; i < n * n; i++) px.set([byte(127.5 + slope[i * 2] * k * 127.5), byte(127.5 + slope[i * 2 + 1] * k * 127.5), byte((high[i] - lo) / (hi - lo) * 255), 255], i * 4);
-  const t = new T.DataTexture(px, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new T.DataTexture(px, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
 }
 export function textures() {
   let seed = 91; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -59,7 +59,7 @@ vec2 seaSlope(vec2 p){
   s+=(texture2D(wave,p*.31+clock*vec2(-.055,.07)).rg-.5)*.75;
   #endif
   return s; }
-vec3 seaDepths(float d){ vec3 c=mix(${v3(.21, .60, .55)},${v3(.030, .235, .30)},smoothstep(0.,3.2,d)); return mix(c,${v3(.008, .085, .165)},smoothstep(2.5,14.,d)); }
+vec3 seaDepths(float d){ vec3 c=mix(${v3(.15, .52, .49)},${v3(.030, .235, .30)},smoothstep(0.,3.2,d)); return mix(c,${v3(.008, .085, .165)},smoothstep(2.5,14.,d)); }
 vec3 farSea(vec3 d){ return mix(${v3(.075, .225, .29)},skyTone(normalize(vec3(d.x,.10,d.z))),.16+.30*exp(min(d.y,0.)*26.)); }
 vec4 seaTop(vec3 p,float deep,vec2 more){
   vec3 e=p-cameraPosition; float L=length(e); vec3 d=e/L; vec2 s=seaSlope(p.xz)+more; vec3 N=normalize(vec3(-s.x,1.6,-s.y)), R=reflect(d,N);
@@ -67,8 +67,8 @@ vec4 seaTop(vec3 p,float deep,vec2 more){
   float swell=texture2D(wave,p.xz*.037+.2-clock*.006).b;
   vec3 c=seaDepths(deep)*(.72+.56*swell)+${v3(.04, .20, .17)}*smoothstep(.45,.95,swell)*(1.-rim*.5);
   c=mix(c,skyTone(normalize(vec3(R.x,up,R.z))),fr);
-  float g=max(dot(normalize(vec3(R.x,abs(R.y),R.z)),GLINT),0.), spark=pow(g,70.)*1.5+pow(g,9.)*.12; c+=vec3(1.,.84,.60)*spark;
-  float al=mix(.30,.975,1.-exp(-max(deep,0.)*1.05)); al=max(al,clamp(fr*1.25+spark,0.,1.));
+  float g=max(dot(normalize(vec3(R.x,abs(R.y),R.z)),GLINT),0.), spark=pow(g,70.)*1.05+pow(g,9.)*.12; c+=vec3(1.,.84,.60)*spark;
+  float al=mix(.30,.985,1.-exp(-max(deep,0.)*1.9)); al=max(al,clamp(fr*1.25+spark,0.,1.));
   // 岸边：一道道推上来的白沫
   float n=texture2D(grain,p.xz*.11+clock*vec2(.011,.007)).r, n2=texture2D(grain,p.xz*.53-clock*.016).r, edge=deep+(n-.5)*.7+.10*sin(clock*.7+n*5.);
   float foam=(1.-smoothstep(.02,.34,edge))*smoothstep(.30,.52,n2)+(1.-smoothstep(.0,.13,abs(edge-.62)))*smoothstep(.46,.62,n2)*.55; c=mix(c,vec3(.90,.95,.92),min(foam,1.)*.85); al=max(al,min(foam,1.)*.8);
@@ -240,11 +240,11 @@ export function surface(U, land, low) {
           float d1=abs(p.x)<7.9?(${f(STAIRS.z0)}-p.y)/${f(LANE)}+SEA:deep; vec4 top=seaTop(wpos,d1,rings); c=top.rgb; al=top.a;
           vec2 q=(p-vec2(0.,${f(HALL.z + 12)}))/vec2(30.,24.)+seaSlope(p)*.35; c+=${v3(1, .70, .34)}*exp(-dot(q,q))*.30; // 底下的宫殿透上来的一片金光
           c=mix(c,vec3(.92,.96,.93),smoothstep(.55,1.,sin(r*8.-clock*5.+.6))*here*.8);
-          vec3 ab=peek.xyz-vec3(0.,1.45,0.)-cameraPosition; float k=clamp(dot(e,ab)/dot(ab,ab),0.,1.); al*=1.-.62*peek.w*(1.-smoothstep(1.5,2.3,peek.y-SEA))*(1.-smoothstep(.7,2.4,length(e-ab*k)))*step(k,.999);
+          vec3 ab=peek.xyz-vec3(0.,1.45,0.)-cameraPosition; float k=dot(d,ab); al*=1.-.55*peek.w*(1.-smoothstep(1.5,2.3,peek.y-SEA))*(1.-smoothstep(.5,1.5,length(ab-d*k)))*step(L,k); // 照视线离人多远算，不照水面上的点，不然贴着水面看时全都清了
         } else {
-          vec2 s=seaSlope(p)+rings; float up=d.y+dot(s,normalize(d.xz+.001))*.52, hole=smoothstep(.30,.60,up), sun=max(dot(normalize(vec3(d.x+s.x*.7,d.y,d.z+s.y*.7)),SUN),0.);
-          float web=texture2D(caus,p*.062+s*.10+clock*vec2(.012,.009)).r; web*=.35+texture2D(caus,p.yx*.047-s*.08-clock*vec2(.007,.011)).r*1.6;
-          c=mix(depthTone(3.+9.*(1.-d.y))*(.8+.5*texture2D(wave,p*.037-clock*.006).b),${v3(.27, .76, .76)}*(.82+dot(s,vec2(.5,.7))),hole*.86)+${v3(.62, .90, .82)}*web*(.16+1.25*hole)+${v3(1.0, .96, .80)}*(pow(sun,60.)*2.4+pow(sun,9.)*.5);
+          vec2 s=seaSlope(p)+rings; float up=d.y+dot(s,normalize(d.xz+.001))*.40, hole=smoothstep(.28,.62,up), sun=max(dot(normalize(vec3(d.x+s.x*.7,d.y,d.z+s.y*.7)),SUN),0.);
+          float high=texture2D(wave,p*.037-clock*.006).b, web=texture2D(caus,p*.062+s*.10+clock*vec2(.012,.009)).r*(.25+1.1*high);
+          c=mix(mix(seaTone(d,cameraPosition.y),depthTone(3.+9.*(1.-d.y)),smoothstep(.0,.22,d.y))*(.80+.5*high),${v3(.27, .76, .76)}*(.82+dot(s,vec2(.5,.7))),hole*.86)+${v3(.46, .82, .77)}*web*(.12+.62*hole)*(1.-.5*smoothstep(.35,.85,d.y))+${v3(1.0, .96, .80)}*(pow(sun,60.)*2.4+pow(sun,9.)*.5);
           c=veil(c,wpos,.2+.45*hole); al=1.; }
         gl_FragColor=vec4(c,al);${END}}`,
   }));
@@ -257,12 +257,14 @@ export function waterline(U) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: U,
     vertexShader: 'varying vec3 at; varying vec2 uv2; void main(){ vec3 v=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*.5; at=cameraPosition+v*mat3(viewMatrix); uv2=vec2(position.x*projectionMatrix[1][1]/projectionMatrix[0][0],position.y); gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: `varying vec3 at; varying vec2 uv2; uniform sampler2D grain; uniform float clock; uniform vec2 wash; ${WATER} void main(){
+    fragmentShader: `varying vec3 at; varying vec2 uv2; uniform sampler2D grain; uniform float clock; uniform vec2 wash; ${WATER}
+      float beads(vec2 u,float s){ vec2 g=u*s, id=floor(g), q=fract(g)-.5; vec3 h=fract(sin(dot(id,vec2(127.1,311.7))+vec3(0.,1.7,3.9))*43758.5); q-=(h.xy-.5)*.5; float r=.06+.20*h.z*h.z, l=length(q)/r; return step(fract(h.x+h.y),wash.x*.85)*(smoothstep(.55,.92,l)*(1.-smoothstep(.95,1.08,l))+.16*(1.-smoothstep(.9,1.,l))+1.-smoothstep(.10,.26,length(q/r+vec2(.35,-.38)))); }
+      void main(){
       vec3 d=normalize(at-cameraPosition); float h=at.y-SEA-.022*sin(at.x*9.+clock*2.1)-.018*sin(at.z*7.-at.x*4.+clock*2.7), near=1.-smoothstep(.22,.42,abs(cameraPosition.y-SEA)); bool above=cameraPosition.y>SEA;
-      float in_=1.-smoothstep(-.006,.006,h); vec3 c=above?depthTone(1.2-h*3.):mix(skyTone(vec3(d.x,abs(d.y)*.6+.12,d.z)),depthTone(1.),.35); float a=(above?in_*.82:(1.-in_)*.72)*near;
+      float in_=1.-smoothstep(-.006,.006,h); vec3 c=above?depthTone(1.2-h*3.):mix(skyTone(vec3(d.x,abs(d.y)*.6+.12,d.z)),depthTone(1.),.35); float a=(above?in_*.55:(1.-in_)*.6)*near;
       float line=exp(-h*h*9000.)*near; c=mix(c,vec3(.85,.97,.94),line); a=max(a,line*.85);
       float t=1.-wash.x, n=texture2D(grain,uv2*vec2(.42,.16)+vec2(0.,wash.y*t*.42)).r*.6+texture2D(grain,uv2*vec2(1.5,.7)+vec2(.3,wash.y*t*1.5)).r*.4;
-      float foam=smoothstep(.70-.32*wash.x*wash.x,.86-.2*wash.x,n)*wash.x, flash=wash.x*wash.x*.30; c=mix(c,vec3(.80,.96,.94),clamp((foam+flash)/(a+foam+flash+.001),0.,1.)); a=min(1.,a+foam*.8+flash);
+      float foam=0., flash=wash.x*wash.x*.30; if(wash.x>0.) foam=smoothstep(.60-.16*wash.x,.95,n)*wash.x*.45+(beads(uv2+vec2(.04*sin(uv2.y*5.+t*6.),wash.y*t*.9),5.)+.8*beads(uv2.yx*vec2(1.,-1.)+vec2(wash.y*t*.6,.3),9.))*smoothstep(0.,.25,wash.x); // 一阵小泡（往下时往上冒），夹一点白沫 c=mix(c,vec3(.80,.96,.94),clamp((foam+flash)/(a+foam+flash+.001),0.,1.)); a=min(1.,a+foam*.8+flash);
       gl_FragColor=vec4(c,a);${END}}` }));
   m.name = 'waterline'; m.frustumCulled = false; m.visible = false; m.renderOrder = 20; return m;
 }
@@ -270,13 +272,13 @@ export function waterline(U) {
 // ---------- 泡泡：一串串从沙地、贝、柱脚冒上来，越往上越大，晃着到水面 ----------
 export function bubbles(U, sources, each) { // sources: [x, y, z, 大小]
   const at = [], way = []; let s = 53; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-  for (const [x, y, z, big = 1] of sources) { const high = SEA - .12 - y, speed = .5 + rnd() * .25, start = rnd(); let gap = 0; for (let i = 0; i < each; i++) { gap += (.22 + rnd() * .75) * (i % 5 ? 1 : 3.2); at.push(x + (rnd() - .5) * .22, y, z + (rnd() - .5) * .22, high); way.push(start + gap / high, speed / high, big * (.030 + .085 * rnd() ** 2.4), rnd() * 6.28); } }
+  for (const [x, y, z, big = 1] of sources) { const high = SEA - .12 - y, speed = .5 + rnd() * .25, start = rnd(); let gap = 0; for (let i = 0; i < each; i++) { gap += (.22 + rnd() * .75) * (i % 5 ? 1 : 3.2); at.push(x + (rnd() - .5) * .22, y, z + (rnd() - .5) * .22, high); way.push(start + gap / high, speed / high, big * (.055 + .17 * rnd() ** 2.6), rnd() * 6.28); } }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(at.flatMap((v, i) => (i % 4 < 3 ? [v] : []))), 3)); g.setAttribute('high', new T.BufferAttribute(new Float32Array(at.filter((_, i) => i % 4 === 3)), 1)); g.setAttribute('way', new T.BufferAttribute(new Float32Array(way), 4));
   const m = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, tall: { value: 760 } },
     vertexShader: `attribute float high; attribute vec4 way; uniform float clock,tall; varying float a,far; varying vec3 lit; ${WATER} void main(){ float k=fract(way.x+clock*way.y), up=k*high, w=min(up*.10,.30); vec3 q=position+vec3(sin(up*1.9+way.w)*w+sin(clock*.3+position.z)*up*.02,up,cos(up*1.6+way.w*1.7)*w);
-      vec4 v=viewMatrix*vec4(q,1.); float L=length(v.xyz), size=way.z*(.65+.75*k)*smoothstep(0.,.012,k); float px=size*tall*.96/-v.z; a=smoothstep(.25,.9,L)*exp(-L*.030)*min(1.,px/1.6)*step(cameraPosition.y,SEA)*(1.-smoothstep(.985,1.,k)); lit=mix(${v3(.55, .88, .88)},${v3(.90, 1, .96)},k); gl_PointSize=clamp(px,1.6,64.); far=1.-smoothstep(4.,9.,px); gl_Position=projectionMatrix*v; }`,
+      vec4 v=viewMatrix*vec4(q,1.); float L=length(v.xyz), size=way.z*(.65+.75*k)*smoothstep(0.,.012,k); float px=size*tall*.96/-v.z; a=smoothstep(.25,.9,L)*exp(-L*.030)*min(1.,px/2.2)*step(cameraPosition.y,SEA)*(1.-smoothstep(.985,1.,k)); lit=mix(${v3(.55, .88, .88)},${v3(.90, 1, .96)},k); gl_PointSize=clamp(px,2.2,72.); far=1.-smoothstep(4.,9.,px); gl_Position=projectionMatrix*v; }`,
     fragmentShader: `varying float a,far; varying vec3 lit; void main(){ vec2 u=(gl_PointCoord-.5)*2.; float r=length(u); if(r>1.) discard;
-      float rim=smoothstep(.55,.92,r)*(1.-smoothstep(.93,1.,r)), spot=1.-smoothstep(.06,.30,length(u-vec2(-.34,-.40))), low=smoothstep(.5,.9,r)*smoothstep(.1,.9,u.y)*.5; float k=mix(rim*.62+spot*.95+low*.4+.07,(1.-smoothstep(.2,1.,r))*.55,far); gl_FragColor=vec4(lit*(.8+.5*spot),k*a);${END}}` }));
+      float rim=smoothstep(.55,.92,r)*(1.-smoothstep(.93,1.,r)), spot=1.-smoothstep(.06,.30,length(u-vec2(-.34,-.40))), low=smoothstep(.5,.9,r)*smoothstep(.1,.9,u.y)*.5; float k=mix(rim*.80+spot+low*.5+.10,(1.-smoothstep(.35,1.,r))*.85,far); gl_FragColor=vec4(lit*(1.05+.6*spot),k*a);${END}}` }));
   m.name = 'bubbles'; m.frustumCulled = false; m.renderOrder = 8; return m;
 }
 

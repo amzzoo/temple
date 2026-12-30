@@ -110,7 +110,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   corals.forEach((g, k) => many(['coral-bush', 'coral-fan', 'coral-tube', 'coral-great'][k], g, k === 1 ? mat.sway : mat.solid, ...sets[k])); many('clam', P.clam(), mat.solid, shells); for (const s of shells) shine(s[0], s[1] + .42 * s[4], s[2], 2.6 * s[4], .45, [1, .93, .8]);
   many('rock', P.rock(), mat.far, rocks, rocks.map((_, i) => [0x2e4048, 0x3c3a44, 0x2a4a48, 0x46383c][i % 4])); many('kelp', P.kelp(), mat.sway, weeds, green);
   // 沙地上一片片矮海草：阶的两边、平台下面看得最近
-  reseed(47); const lawn = [], hue = []; for (let i = 0; i < 2600 && lawn.length < (lowPower ? 70 : 180); i++) { const x = (i % 2 ? 1 : -1) * span(9.6, 27), z = span(-10, 40); if (!free(x, z) || Math.abs(x) < (z < 23 && z > 11 ? 14 : 10.4) || fbm(x * .22 + 5, z * .22 + 9) < .52) continue; lawn.push([x, land(x, z) - .04, z, rnd() * 6.3, span(.7, 1.25), span(.6, 1.3)]); hue.push([0x6fae6a, 0x4f9a78, 0x8fae58, 0x5aa39a][i % 4]); }
+  reseed(47); const lawn = [], hue = []; for (let i = 0; i < 2600 && lawn.length < (lowPower ? 70 : 180); i++) { const x = (i % 2 ? 1 : -1) * span(9.6, 27), z = span(-10, 40); if (!free(x, z) || Math.abs(x) < (z < 23 && z > 11 ? 14 : 10.4) || fbm(x * .22 + 5, z * .22 + 9) < .52) continue; lawn.push([x, land(x, z) - .04, z, rnd() * 6.3, span(.95, 1.6), span(.85, 1.7)]); hue.push([0x6fae6a, 0x4f9a78, 0x8fae58, 0x5aa39a][i % 4]); }
   many('sea-grass', P.seagrass(), mat.sway, lawn, hue);
 
   // ---- 海边 ----
@@ -132,7 +132,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const fall = []; for (let i = 0; i < (lowPower ? 90 : 220); i++) { const inside = i % 3 === 0, x = inside ? span(-13, 13) : span(-15, 15), z = inside ? span(-60, -42) : span(-38, -17), h = inside ? 5.6 : span(8, 11); fall.push([x, (inside ? HY : FLOOR) + h, z, h, rnd(), span(.13, .22), Math.floor(rnd() * 5), span(.012, .022) * 8 / h]); } root.add(petals(U, fall));
   const lit = halos(U, tex, glow), dust = motes(U, tex, lowPower ? 180 : 520);
   const vents = []; for (const c of shells) if (Math.abs(c[0]) < 20 || c[4] > 2) vents.push([c[0], c[1] + .4 * c[4], c[2], c[4] > .5 ? 1.15 : .8]); // 贝
-  for (const x of [-1, 1]) { for (const [z, a] of [[39, 10.6], [31, 11.4], [24, 13.2], [17, 14.6], [10, 12], [2, 10.4], [-7, 11.6]]) vents.push([x * a, land(x * a, z), z + x, 1]); vents.push([x * 15.6, FLOOR, -19.5, 1], [x * 20.4, FLOOR, FRONT + 1.5, 1.1], [x * 20.4, FLOOR, HALL.z - 9, 1], [x * 27, FLOOR, -40, .9]); } // 沙地、楼脚、殿脚
+  for (const x of [-1, 1]) { for (const [z, a] of [[39, 10.6], [31, 11.4], [24, 13.2], [17, 14.6], [10, 12], [2, 10.4], [-7, 11.6], [35, 9.4], [19, 12.4], [15, 12.2], [6, 9.6]]) vents.push([x * a, land(x * a, z), z + x, 1]); vents.push([x * 15.6, FLOOR, -19.5, 1], [x * 20.4, FLOOR, FRONT + 1.5, 1.1], [x * 20.4, FLOOR, HALL.z - 9, 1], [x * 27, FLOOR, -40, .9]); } // 沙地、楼脚、殿脚
   for (const p of LAMPS) vents.push([p.x + Math.sign(p.x) * .62, FLOOR, p.z, .8]); vents.push([CORAL.x + 1.5, FLOOR + .7, CORAL.z + 3.6, 1.1], [CORAL.x - 2, FLOOR + .7, CORAL.z + 3, 1]); // 灯柱脚、珊瑚
   const air = bubbles(U, vents.filter((_, i) => !lowPower || i % 2 === 0), lowPower ? 14 : 26); root.add(lit, dust, air);
   const view = new T.Vector2(); lit.onBeforeRender = dust.onBeforeRender = air.onBeforeRender = (r, _s, _c, _g, m) => { m.uniforms.tall.value = r.getDrawingBufferSize(view).y; m.uniformsNeedUpdate = true; };
