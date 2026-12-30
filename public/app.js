@@ -725,6 +725,17 @@ const isChinese=()=>LANG.startsWith('zh');
 const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'):t('map_'+key);
 let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
+// ?go=sumeru、?go=trayastrimsa：给维护者直接看天上的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
+let trip=isRealm(qp.get('go'))?qp.get('go'):null;
+function tripStep(){
+  if(!trip)return;
+  if(S.map===trip){trip=null;return;}
+  const map=S.map, hop=(visit,to)=>{ send({t:'move',visit}); setTimeout(()=>{ if(trip&&S.map===map&&canAct())walker.to(to); },800); };
+  if(map==='nalanda')goTap('toMountain');
+  else if(map==='mountain')hop('shore',WORLD.objects.toSumeru);
+  else if(map==='sumeru')hop('summit',WORLD.objects.toTrayastrimsa);
+  else if(map==='trayastrimsa')walker.to(WORLD.objects.toSumeru);
+}
 let firstRealm=-1; // 载入经景的程序以后才查得到（loadMountain）
 const tour=$('#tour');
 function updateTrail(watch){
@@ -733,6 +744,7 @@ function updateTrail(watch){
   if(isRealm(S.map))showTimePanel(false);
   toggleTour(false);renderTour();
   if (watch || RENDER_TEST) return;
+  tripStep();
   if(S.map==='mountain'){
     directTrail=false;
     if(firstRealm>=0){openSutra?.(firstRealm);firstRealm=-1;}

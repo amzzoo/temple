@@ -1,6 +1,6 @@
 {
   "protocol": 46,
-  "why": "PROTOCOL 46 还没上线，同一次改动里加湖山岸边和须弥山海边的入口",
+  "why": "须弥山加直达山顶一站（预览用）；PROTOCOL 46 还没有部署过",
   "files": {
     "shared/rules.js": "fe51b976f4c5719ef92d39cf1e53cfc327efdf381912cdc3d44434d26aad49d0",
     "shared/room.js": "d47f2ec67980028355e4e293ed24949b1fb319b2b0052e7e2582e88df30b4069",
@@ -15,7 +15,7 @@
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
     "shared/bamboo.js": "cb48b1fab05545d0de5c26534c748d65efb250e315914b2442090be6c72970ab",
     "shared/land.js": "10706bdd7b17da5c0f18207ddc3db0584d6da6c098a369d61788948374e8074d",
-    "shared/sumeru.js": "a9dd8d4b0c36fede751e6f16d0115d918ddd33fe8c7f74adecfee42920b779e9",
+    "shared/sumeru.js": "d99cdb2f0cb9d65a6bd3eb9d383a4b397ca6e153a52fc71f0766f2dc728ac939",
     "shared/trayastrimsa.js": "b6e0b64eb2ff9fad2b78cb4bf73291dd42f0c5aa816a797d87bc6316fc70ab99"
   }
 }
