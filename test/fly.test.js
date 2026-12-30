@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { Room, posAt, airborne, walkable, clearPath, edgeAt } from '../shared/room.js';
+import { Room, posAt, airborne, walkable, clearPath, edgeAt, flyPath, flyLand } from '../shared/room.js';
 import { PROTOCOL, FLY_SPEED, WALK_SPEED, MOVE_PER_SEC, setWorld } from '../shared/rules.js';
 import { buildWorld } from '../shared/world.js';
 import { buildBamboo } from '../shared/bamboo.js';
@@ -57,12 +57,29 @@ test('从墙和殿上面飞过去：走不过去的直线飞得过；照 FLY_SPE
   clock.t += 500; assert.ok(Math.abs(room.where(p.id).z - (-76 + WALK_SPEED / 2)) < 1e-9);
 });
 
-test('终点在障碍里、在地图外、不是数字：回 blocked，原来那一段照样飞', () => {
+test('终点在障碍里、不是数字：回 blocked，原来那一段照样飞', () => {
   const { clock, room, join, fly } = setup(), p = join(1, SOUTH), stone = Object.values(T.blocks)[0];
   fly(p, 0, 20); clock.t += 1100;
   const mid = [stone.reduce((s, q) => s + q[0], 0) / stone.length, stone.reduce((s, q) => s + q[1], 0) / stone.length];
-  for (const [x, z] of [mid, [0, -500], [NaN, 0], ['1', 2]]) assert.equal(reason(fly(p, x, z)), 'blocked');
+  for (const [x, z] of [mid, [NaN, 0], ['1', 2]]) assert.equal(reason(fly(p, x, z)), 'blocked');
   assert.deepEqual([p.dx, p.dz, p.fly], [0, 20, true]);
+});
+
+test('活动范围（#718）：没写 flyBounds 用 walk 的外框；飞出去的拉回最近的落脚处；途中也不能飞出范围', () => {
+  const { clock, room, join, fly } = setup(), p = join(1, SOUTH);
+  const e = events(fly(p, 30, -500))[0]; assert.ok(walkable(e.x, e.z, T)); assert.ok(Math.abs(e.x - 30) < 1 && e.z < -82, JSON.stringify(e));
+  assert.deepEqual([p.dx, p.dz], [e.x, e.z], '广播的就是真正的落点');
+  const Y = buildYama(), xs = Y.walk.map((q) => q[0]), at = flyLand(Y.spawn, { x: 900, z: -20 }, Y); // 三片云：外框里大半不能站
+  assert.ok(flyPath(Y.spawn, at, Y) && at.x <= Math.max(...xs));
+  for (const far of [[1e9, 1e9], [-1e6, 0], [0, 1e6]]) { const q = flyLand(SOUTH, { x: far[0], z: far[1] }, T); assert.ok(q && walkable(q.x, q.z, T)); }
+  // 凹形的范围：两条手臂之间是远景，不能抄近路穿过去
+  const box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], U = { ...T, walk: box(-50, -50, 50, 50), blocks: {}, objects: {}, flyBounds: [[-40, -40], [-20, -40], [-20, 20], [20, 20], [20, -40], [40, -40], [40, 40], [-40, 40]] };
+  const L = { x: -30, z: -30 }, R = { x: 30, z: -30 };
+  assert.ok(!flyPath(L, R, U)); assert.ok(flyPath(L, { x: -30, z: 30 }, U)); assert.ok(!flyPath(L, { x: 0, z: 0 }, U), '范围外就算能站也不落'); assert.ok(flyPath({ x: 45, z: 45 }, { x: 30, z: 30 }, U), '走到范围外的人飞得回来');
+  const c = flyLand(L, { x: 0, z: -30 }, U); assert.ok(c.x < -19.9 && Math.abs(c.z + 30) < 1.1 && flyPath(L, c, U), JSON.stringify(c));
+  const far = flySpot(L, { x: 1, z: 0 }, 1e4, { w: U }); assert.ok(far.x <= -20, '点天空也不会越过去');
+  const r2 = new Room({ now: () => clock.t, maps: { u: U } }), q = r2.join('flyerabcdefghijklmnopqrstu').person; Object.assign(q, { x: -30, dx: -30, z: -30, dz: -30 });
+  assert.equal(reason(r2.move(q.id, 30, -30, false, undefined, true)), 'blocked'); assert.equal(r2.move(q.id, 0, -30, false, undefined, true).events.length, 1); assert.ok(q.dx <= -20);
 });
 
 test('飞的时候可以改目的地，不能改成走；限流和走路同一条', () => {

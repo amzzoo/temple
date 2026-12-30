@@ -1,9 +1,9 @@
 {
   "protocol": 49,
-  "why": "PROTOCOL 49",
+  "why": "49 还没发布：加飞的活动范围",
   "files": {
     "shared/rules.js": "7299a4505a285e7a8b6de185245ab3db7564e29024e0c34c910681df538dca9c",
-    "shared/room.js": "d8e6536a74e3c6cbfdc7dc16c4af70015a78a0696a17cedee38b3017f5e745cb",
+    "shared/room.js": "c1ef03afe8aec899b2335f5670a3d04b55ae245d5ee01a458a071805917eefab",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
