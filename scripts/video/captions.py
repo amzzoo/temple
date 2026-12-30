@@ -11,7 +11,7 @@ font = lambda n: ImageFont.truetype(FONT, n)
 
 def draw(cap):
     big, y, rows = cap.get('big'), cap.get('y', TOP), []
-    for t in cap['text']: rows.append((t, 124 if big else 92, 5 if big else 3.4, 1.28))
+    for t in cap['text']: rows.append((t, 124 if big else 92, 3 if big else 2.4, 1.28))
     if cap.get('src'): rows.append((cap['src'], 46, 1.2, 1.9))
     ink, mask = Image.new('L', (W, H)), Image.new('L', (W, H)); a, b = ImageDraw.Draw(ink), ImageDraw.Draw(mask)
     for t, size, bold, lead in rows:
