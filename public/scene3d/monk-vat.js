@@ -25,16 +25,29 @@ const bodyActions=new Set(clips.filter(c=>c.oneShot&&c.name!=='rise').map(c=>c.n
 // 相对这个模块（#301）：网站根目录和 GitHub Pages 的子路径都对
 const modelURL = (name) => new URL('../models/' + name, import.meta.url).href;
 export const FILES = Object.freeze({ vat: modelURL('monk-vat.bin'), uv: modelURL('monk-uv.bin'), index: modelURL('monk-index.bin'), color: modelURL('monk-color.jpg') });
-// 先用的那一小份（#758，scripts/monk-first.mjs）：站、坐各一格，走路隔一格一格；其余动作先照站着的样子，整份到了换上去
-export const FIRST_FRAMES = Object.freeze([CLIPS.idle[0], CLIPS.sit[0], ...Array.from({ length: CLIPS.walk[1] / 2 }, (_, i) => CLIPS.walk[0] + i * 2)]);
-export const FIRST_FILES = Object.freeze({ vat: modelURL('monk-first.bin'), color: modelURL('monk-first.webp') });
+// 先用的两小份（#758，scripts/monk-first.mjs 做）：第一份只有站、坐各一格和走路；看得到地面以后马上要第二份：礼拜、鞠躬、上香这些动作。走路每一格都有，其他隔一格取一格，中间内插；最后整份到了换上去
+const once = new Map(clips.map((c) => [c.name, c.oneShot]));
+const every2 = (name) => { const [s, n] = CLIPS[name], out = []; for (let i = 0; i < n; i += name === 'walk' ? 1 : 2) out.push(s + i); if (once.get(name) && out.at(-1) !== s + n - 1) out.push(s + n - 1); return out; }; // 只播一遍的要有最后一格
+const ACTS = Object.freeze(clips.map((c) => c.name).filter((n) => !['idle', 'idleV6', 'walk'].includes(n)));
+export const FIRST_FRAMES = Object.freeze([CLIPS.idle[0], CLIPS.sit[0], ...every2('walk')]), ACT_FRAMES = Object.freeze(ACTS.flatMap(every2));
+export const FIRST_FILES = Object.freeze({ vat: modelURL('monk-first.bin'), acts: modelURL('monk-acts.bin'), color: modelURL('monk-first.webp') });
+export const FINE = [512, 512, 512, 32, 32, 32], ROW = VAT.width * 12; // 位置记到 1/512、法线 1/32：每个数和前一格相减，高低位元组分开放，压得小
+export const channel = (c) => (c < 3 ? c : c + 1); // 一个顶点八个数：位置、空、法线、空
+function unpack(buffer, frames, out) {
+  const b = new Uint8Array(buffer), n = frames.length, half = n * VAT.verts * 6, to = THREE.DataUtils.toHalfFloat; if (b.length !== half * 2) throw new Error('先用的人物资料大小不对');
+  let k = 0; for (let c = 0; c < 6; c++) for (let v = 0; v < VAT.verts; v++) { let sum = 0; const at = v * 8 + channel(c); for (let f = 0; f < n; f++, k++) { const d = b[k] | b[half + k] << 8; sum += d >> 1 ^ -(d & 1); out[frames[f] * ROW + at] = to(sum / FINE[c]); } }
+}
+function between(name, out) { // 没有的那几格照前后两格内插；一直循环的最后一格接回第一格
+  const [s, n] = CLIPS[name], have = new Set(every2(name)), from = THREE.DataUtils.fromHalfFloat, to = THREE.DataUtils.toHalfFloat;
+  for (let i = 1; i < n; i += 2) if (!have.has(s + i)) { const a = (s + i - 1) * ROW, z = (s + (i + 1) % n) * ROW, o = (s + i) * ROW; for (let j = 0; j < VAT.verts * 8; j++) out[o + j] = to((from(out[a + j]) + from(out[z + j])) / 2); }
+}
 export function unpackFirst(buffer) {
-  const b = new Uint8Array(buffer), n = FIRST_FRAMES.length, half = n * VAT.verts * 6, row = VAT.width * 12, out = new Uint16Array(VAT.width * VAT.rows * 4); if (b.length !== half * 2) throw new Error('先用的人物资料大小不对');
-  let k = 0; for (let c = 0; c < 6; c++) for (let v = 0; v < VAT.verts; v++) { let sum = 0; const at = v * 8 + (c < 3 ? c : c + 1); for (let f = 0; f < n; f++, k++) out[FIRST_FRAMES[f] * row + at] = sum = sum + (b[k] | b[half + k] << 8) & 65535; }
-  const [w, frames] = CLIPS.walk, from = THREE.DataUtils.fromHalfFloat, to = THREE.DataUtils.toHalfFloat;
-  for (let i = 1; i < frames; i += 2) { const a = (w + i - 1) * row, z = (w + (i + 1) % frames) * row, o = (w + i) * row; for (let j = 0; j < VAT.verts * 8; j++) out[o + j] = to((from(out[a + j]) + from(out[z + j])) / 2); }
-  for (let f = 0; f < VAT.rows / 3; f++) { if (FIRST_FRAMES.includes(f) || f >= w && f < w + frames) continue; const s = (f >= CLIPS.sit[0] && f < CLIPS.sit[0] + CLIPS.sit[1] ? CLIPS.sit[0] : CLIPS.idle[0]) * row; out.copyWithin(f * row, s, s + row); }
+  const out = new Uint16Array(VAT.width * VAT.rows * 4); unpack(buffer, FIRST_FRAMES, out);
+  for (const c of clips) if (c.name !== 'walk') for (let i = 0; i < c.frames; i++) { const f = c.start + i, s = CLIPS[c.name === 'sit' ? 'sit' : 'idle'][0]; if (f !== s) out.copyWithin(f * ROW, s * ROW, (s + 1) * ROW); }
   return out;
+}
+export async function unpackActs(buffer, out, rest = () => new Promise((r) => setTimeout(r))) { // 一个动作一个动作来，中间让出
+  const next = out.slice(); unpack(buffer, ACT_FRAMES, next); for (const name of ACTS) { await rest(); between(name, next); } return next;
 }
 export const BYTES = Object.freeze({ vat: VAT.width * VAT.rows * 8, uv: VAT.verts * 8, index: VAT.tris * 6 });
 
@@ -130,11 +143,14 @@ export function createMonkVat(scene, { quick = false, after = null, fetchBytes =
     if(onDraw)mesh.onAfterRender=()=>onDraw(mesh.count);
     scene.add(mesh);
   }
-  // 整份到了换上去；下载不到就隔一会儿再试，人照先用的样子画着
+  // 看得到地面以后：先要动作的那一小份，再要整份，到了换上去；下载不到就隔一会儿再试，人照先用的样子画着
+  let part = null;
   async function finish(full) {
-    await after; for (let tries = 0; state !== 'disposed'; tries++) try {
+    await after; let acts = false;
+    for (let tries = 0; state !== 'disposed'; tries++) try {
+      if (!acts) { const b = await fetchBytes(FIRST_FILES.acts), next = state !== 'disposed' && await unpackActs(b, vatTex.image.data); acts = true; if (state !== 'disposed') { part = 'acts'; vatTex.image.data = next; vatTex.needsUpdate = true; } else return; }
       const [vat, color] = await full(); if (state === 'disposed') return color.dispose();
-      vatTex.image.data = vat; vatTex.needsUpdate = true; color.flipY = false; color.colorSpace = THREE.SRGBColorSpace; color.needsUpdate = true; colorTex.dispose(); mat.map = colorTex = color; return;
+      vatTex.image.data = vat; vatTex.needsUpdate = true; color.flipY = false; color.colorSpace = THREE.SRGBColorSpace; color.needsUpdate = true; colorTex.dispose(); mat.map = colorTex = color; part = 'whole'; return;
     } catch { await new Promise((r) => setTimeout(r, Math.min(15000, 1000 * 2 ** tries))); }
   }
   async function load() {
@@ -157,13 +173,13 @@ export function createMonkVat(scene, { quick = false, after = null, fetchBytes =
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.65, 0), 1);
       mat = patch(new THREE.MeshLambertMaterial({ map: colorTex, side:THREE.DoubleSide, toneMapped:false }));
       depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
-      grow(1); state = 'ready'; if (small) finish(full);
+      grow(1); state = 'ready'; part = small ? 'first' : 'whole'; if (small) finish(full);
     } catch (e) { state = 'failed'; console.warn('人物低模载入失败，照旧用原来的模型：', e); }
     onState(state);
   }
   return {
     get ready() { return state === 'ready' && enabled; },
-    get state() { return state; },
+    get state() { return state; }, get part() { return part; }, // part：first → acts → whole，画的是哪一份
     get count() { return n; },
     // on：前台设定（monkModel）。第一次打开才下载
     configure(on) { enabled = on; if (on) load(); if (mesh) mesh.visible = this.ready; },

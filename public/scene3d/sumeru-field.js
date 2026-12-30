@@ -27,7 +27,7 @@ export function createField(group) {
         let n = 0; o.userData.set = () => { n = o.count; o.count = 0; o.visible = n > 0; };
         o.onBeforeShadow = () => { o.count = n; }; o.onAfterShadow = () => { o.count = 0; };
       }
-      kinds.push(k);
+      kinds.push(k); at.set(1e9, 0, 0); // 后来才加的，镜头没动也要挑一次
     },
     // 镜头没动就不用重挑
     update(camera, focus, force = false) {

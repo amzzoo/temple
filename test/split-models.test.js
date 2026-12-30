@@ -45,7 +45,7 @@ test('第一次打开网站：静态 import 和预先载入都碰不到山水、
 test('快走到时先下载的模型，正好是那一处场景要的那几个；低画质、省流量不做', () => {
   const app = read('public/app.js').toString(), names = (text) => [...text.matchAll(/'([\w-]+)'/g)].map((m) => m[1]);
   const listed = [...app.matchAll(/models: \[([^\]]+)\]/g)].map((m) => names(m[1])), used = (f, re) => names(read(f).toString().match(re)[1]);
-  assert.deepEqual(listed[0], used('public/scene3d/sumeru-scene.js', /const names = \[([^\]]+)\]/).map((n) => 'sumeru-' + n));
+  assert.deepEqual([...listed[0]].sort(), [...read('public/scene3d/sumeru-scene.js').toString().matchAll(/model\('(\w+)', signal\)/g)].map((m) => 'sumeru-' + m[1]).sort());
   assert.deepEqual(listed[1], used('public/scene3d/trayastrimsa-scene.js', /const PARTS = \[([^\]]+)\]/));
   for (const n of [...listed[0], ...listed[1].map((n) => 'sutra-' + n)]) assert.ok(routes[`/models/${n}.bin`], n);
   const guard = app.match(/function lookAhead\(\) \{[^}]+\}/)[0]; for (const k of ['ahead[next.map]', 'lowPower', 'saveData', '!placeReady', 'next.near(']) assert.ok(guard.includes(k), k);

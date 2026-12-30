@@ -23,12 +23,7 @@ async function get(file, as, signal) {
   for (let i = 0; ; i++) try { const r = await fetch(new URL('../' + file, import.meta.url).href, { signal, priority: 'low' }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); return await r[as](); } catch (e) { if (signal?.aborted || i > 1) throw e; await new Promise((r) => setTimeout(r, 1000 * 2 ** i)); }
 }
 const stonePicture = (signal) => get('textures/sumeru-rock.webp', 'blob', signal).then((b) => createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: 'none' }));
-async function models(signal) {
-  const names = ['mountain', 'kit', 'city'];
-  const raw = await Promise.all(names.map((f) => get(`models/sumeru-${f}.bin`, 'arrayBuffer', signal)));
-  const files = []; for (const b of raw) { files.push(unpackTight(b)); await new Promise((r) => setTimeout(r)); } // 一个一个拆
-  return { ...Object.fromEntries(names.map((k, i) => [k, files[i]])) };
-}
+const model = (name, signal) => get(`models/sumeru-${name}.bin`, 'arrayBuffer', signal).then(unpackTight);
 
 // 山体分成几块，看不到的那几块不画；顶点共用
 export function rockChunks(whole) {
@@ -63,7 +58,7 @@ export function clouds(lowPower) {
 }
 
 // 成百上千的构件都交给 field（test/sumeru-scene.test.js 用同一份量每个镜头多少面）
-export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = false, keep = () => {} }) {
+export function plant(field, { kit, city }, { jewel, lace, lowPower = false, keep = () => {} }) {
   const R = lowPower ? 13 : 27, sets = new Map();
   for (const o of layout()) { if (!sets.has(o.part)) sets.set(o.part, []); sets.get(o.part).push(o); }
   const plate = (w, h, d, x = 0) => { const g = new T.BoxGeometry(w, h, d).translate(x, h / 2, d / 2); g.computeBoundingSphere(); keep(g); return g; }; // 投影子用的方块
@@ -78,8 +73,6 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
   put('podium', { near: K('podium'), limit: 150, cast: K('podium') });
   put('banner', { near: K('banner'), far: K('bannerFar'), radius: lowPower ? 14 : 34, cast: K('bannerFar') });
 
-  const at = mountain.get('trees'), spot = at.getAttribute('position'), size = at.getAttribute('color');
-  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => (lowPower ? o.i % 3 === 1 : o.i % 5 < 4)), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
   // 海面四种莲花：优钵罗青、钵头摩红、俱物头（黄）、分陀利白
   const lotus = [], tones = [[LAPIS, GOLD], [RUBY, GOLD], [GOLD, GOLD], [SHELL, GOLD]];
   for (let i = 0; i < (lowPower ? 70 : 220); i++) {
@@ -93,8 +86,15 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
   field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110 });
 }
 
-export async function buildScene({ scene, renderer, lowPower = false, signal, first, later, early }) { // early(list)：先送去编译，不等；later：自己的人到了；地面用不到的大档等它，不抢（#758）
-  const rest = pacer(signal), small = lowPower || !!renderer && !canSqueeze(renderer), soon = Promise.resolve(later), wait = soon.then(() => models(signal)), stone1 = soon.then(() => stonePicture(signal)); wait.catch(() => {}); stone1.catch(() => {}); // 等的时候先不报
+// 山上的宝树：位置在山的模型里
+export function plantTrees(field, { mountain, kit }, { jewel, lace, lowPower = false } = {}) {
+  const K = (k) => kit.get(k), R = lowPower ? 13 : 27;
+  const at = mountain.get('trees'), spot = at.getAttribute('position'), size = at.getAttribute('color');
+  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => (lowPower ? o.i % 3 === 1 : o.i % 5 < 4)), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
+}
+
+export async function buildScene({ scene, renderer, lowPower = false, signal, first, later, early, more }) { // more()：身边的好了，可以先淡入，不等山顶的城；early(list)：先送去编译，不等；later：自己的人到了；地面用不到的大档等它，不抢（#758）
+  const rest = pacer(signal), small = lowPower || !!renderer && !canSqueeze(renderer), soon = Promise.resolve(later), near1 = soon.then(() => Promise.all([model('kit', signal), model('city', signal)])), far1 = near1.then(() => Promise.all([model('mountain', signal), stonePicture(signal)])); near1.catch(() => {}); far1.catch(() => {}); // 等的时候先不报
   const root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
   await rest(); const grains = keep(grain());
   const rockMap = keep(new T.Texture()); Object.assign(rockMap, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, flipY: false, anisotropy: 4 }); // 山石的图，地面用不到，到了才放
@@ -144,18 +144,19 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   };
   // 海、沙滩、宝阶先出来能走，不用等任何下载；铁围山、山、宫殿、城随后淡入
   first?.({ far: 4200, update(tms, focus) { uniforms.clock.value = (tms * .001) % 4000; if (focus) follow(focus); } });
-  const picture = await stone1; if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
-  rockMap.image = picture; rockMap.needsUpdate = true; rockMap.addEventListener('dispose', () => picture.close());
+  // 由近到远，一批到了就先出一批：身边的栏、树、宫殿 → 山和树 → 山顶的城
+  const parts = {}; [parts.kit, parts.city] = await near1; const top = S.summit.y1; let castle = null; signal?.throwIfAborted();
   await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
-  const parts = await wait, { mountain, kit, city } = parts, summit = await loadCity({ renderer, lowPower, small, signal });
-  const stone = rock(uniforms, env.texture);
+  await rest(); field = createField(root); plant(field, parts, { jewel: lace, lace, lowPower, keep }); centre.set(1e9, 0, 0); // 影子照现在站的地方重排
+  scene.onBeforeRender = (r, s, camera) => { field.update(camera, eye); castle?.update(camera.position); }; more?.();
+  const [mountain, picture] = await far1; parts.mountain = mountain; rockMap.addEventListener('dispose', () => picture.close()); signal?.throwIfAborted();
+  rockMap.image = picture; rockMap.needsUpdate = true; const stone = rock(uniforms, env.texture);
   const whole = keep(mountain.get(lowPower ? 'rockFar' : 'rock')); await rest(); whole.computeVertexNormals(); await rest(); for (const g of rockChunks(whole)) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
-
-  field = createField(root); const top = S.summit.y1;
-  await rest(); plant(field, parts, { jewel: lace, lace, lowPower, keep }); centre.set(1e9, 0, 0); // 影子照现在站的地方重排
+  await rest(); plantTrees(field, parts, { jewel: lace, lace, lowPower }); centre.set(1e9, 0, 0);
 
   // ---------- 山顶宫城：忉利天的城 ----------
-  await rest(); const castle = dressCity(summit, { uniforms, envMap: env.texture, renderer, lowPower });
+  const summit = await loadCity({ renderer, lowPower, small, signal });
+  await rest(); castle = dressCity(summit, { uniforms, envMap: env.texture, renderer, lowPower });
   add(castle.city, false, true); add(castle.far); add(castle.gate, true); trash.push(castle);
   const glow = glowMesh(uniforms, 8.8, 17); glow.position.set(0, top + 8.6, 205 + OFFSET); add(glow).renderOrder = 6;
   const halo = haloMesh(uniforms, 330); halo.position.set(0, top + 62, -690); add(halo).renderOrder = 4.5;
@@ -168,9 +169,6 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   const shore = seaGate({ x0: S.shore.half, z: 20, envMap: env.texture, lowPower, sand: (x) => shoreSand(x, 20) }); // 东岸往龙宫的宝路
   shore.traverse((o) => { if (o.isMesh) { keep(o.geometry); keep(o.material); } }); root.add(shore);
 
-  scene.onBeforeRender = (r, s, camera) => {
-    field.update(camera, eye); castle.update(camera.position);
-  };
   function update(tms, focus) {
     uniforms.clock.value = (tms * .001) % 4000;
     npcs.update(tms, focus);

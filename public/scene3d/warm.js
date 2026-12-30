@@ -95,9 +95,9 @@ function fader(renderer) {
 const EVERY = 160, MANY = 10; // 隔多久放一批（毫秒）、一批最多几件：一次放太多，传贴图、传顶点会停一下
 export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, rest = pacer(signal) } = {}) {
   let done; const all = new Promise((r) => { done = r; });
-  if (!parallel(renderer)) return { early() {}, first: async () => {}, open: () => done(), frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
+  if (!parallel(renderer)) return { early() {}, first: async () => {}, open: (whole = true) => { if (whole) done(); }, frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
   const known = new WeakMap(), lit = new WeakSet(), busy = new WeakSet(), held = new Map(), queue = new Set(), ready = new Set(), shades = [], had = new Set(), fade = fader(renderer), of = (m) => renderer.properties.get(m);
-  let opened = false, running = false, last = 0, swaps = 0, spare = false;
+  let opened = false, ended = false, running = false, last = 0, swaps = 0, spare = false;
   const mats = (o) => [o.material].flat().filter(Boolean), sort = (o) => [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTexture, !!o.geometry?.attributes.color, !!o.geometry?.attributes.uv, !!o.geometry?.attributes.normal].join(); // 同一个材质，这几样不同就是不同的着色器
   const met = (o) => mats(o).every((m) => known.get(m)?.has(sort(o))), meet = (o) => { for (const m of mats(o)) { if (!known.has(m)) known.set(m, new Set()); known.get(m).add(sort(o)); } };
   // 送去编译，回传这件要用的程序
@@ -163,12 +163,12 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
       if (!list) { list = []; scene.traverseVisible((o) => { if (o.material && drawn(o)) list.push(o); }); }
       renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(renderer, programs(renderer, fade.stage.children), signal); list.forEach(meet);
     },
-    open() { opened = true; },
+    open(whole = true) { opened = true; ended ||= whole; }, // open(false)：先到的可以出现了，场景还没建完
     frame(draw) {
       look(); const out = release();
       if (out.length) { draw(); fade.draw(); fade.snap(); last = performance.now(); for (const o of out) { o.layers.mask = held.get(o); held.delete(o); ready.delete(o); meet(o); } onShow(); }
       draw(); fade.draw();
-      if (opened && !held.size && !queue.size && !running && !spare) { spare = true; done(); prepare().catch(() => {}); }
+      if (ended && !held.size && !queue.size && !running && !spare) { spare = true; done(); prepare().catch(() => {}); }
     },
     crossfade: fade, state: () => ({ held: held.size, waiting: queue.size, swaps, opened }),
     dispose() { fade.dispose(); for (const o of shades) if (o.material.isMeshDepthMaterial) o.material.dispose(); done(); },

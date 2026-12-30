@@ -108,7 +108,7 @@ export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas, 
     }
   }
   return { begin, draw, end, settled: first.settled, dispose() { for (const k of both) k.dispose(); },
-    debug: () => ({ state: first.vat.state, near: both.map((k) => k.vat?.count ?? 0), far: both.map((k) => k.far.count), light }) };
+    debug: () => ({ state: first.vat.state, part: first.vat.part, near: both.map((k) => k.vat?.count ?? 0), far: both.map((k) => k.far.count), light }) };
 }
 
 // heightAt(x, z)：脚踩的高度；seatYaw(c)：坐在 c 的人面向哪里（没有特别的方向就不回传）
