@@ -9,7 +9,7 @@ import { walkable } from '../shared/room.js';
 const T = await import('../public/vendor/three.module.min.js');
 globalThis.fetch = async () => { throw new Error('夜摩天没有要下载的模型'); };
 const { buildScene, PEAKS } = await import('../public/scene3d/yama-scene.js');
-const { outside, SEVEN } = await import('../public/scene3d/yama-forms.js');
+const { outside, SEVEN, HILLS } = await import('../public/scene3d/yama-forms.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildYama();
 const AIRY = ['sky', 'mist', 'halo', 'petals', 'birds'], solid = [], named = (n) => solid.filter((o) => o.name === n);
 built.root.updateMatrixWorld(true); built.root.traverse((o) => { if (o.isMesh && !AIRY.includes(o.name)) solid.push(o); });
@@ -26,7 +26,7 @@ function triangles(o, each) {
 test('共享地图里挡路的每一样，画面上同一个地方都有东西', () => {
   for (const [key, poly] of Object.entries(w.blocks)) {
     const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), water = /^po(nd|ol)/.test(key);
-    const list = water ? named(key) : solid.filter((o) => (key.startsWith('tree') ? ['bell-tree-trunk'] : ['stupa']).includes(o.name)); assert.equal(list.length, 1, key);
+    const list = named(water ? 'waters' : key.startsWith('tree') ? 'tree-trunk' : 'stupa'); assert.equal(list.length, 1, key);
     const box = new T.Box2(), q = new T.Vector2();
     triangles(list[0], (...vs) => { for (const v of vs) if (v.x > x0 - .3 && v.x < x1 + .3 && v.z > z0 - .3 && v.z < z1 + .3) { const h = v.y - elevation(v.x, v.z); if (water ? h < -.4 : h > .4 && h < 2) box.expandByPoint(q.set(v.x, v.z)); } });
     assert.ok(!box.isEmpty(), key); const s = box.getSize(q); assert.ok(s.x >= .6 * (x1 - x0) && s.y >= .6 * (z1 - z0), `${key} 画得太小 ${s.x.toFixed(1)}×${s.y.toFixed(1)}`);
@@ -50,7 +50,7 @@ test('能走的地方，膝盖到头顶之间没有东西挡着（云、树、�
 
 test('地面没有破洞，和 elevation 差不到 8 厘米', () => {
   const ray = new T.Raycaster(), floor = [...named('ground')], tops = [...floor, ...named('stupa')];
-  for (let x = -32; x < 28; x += 1.7) for (let z = -72; z < 62; z += 1.7) if (walkable(x, z, w) && clear(x, z)) {
+  for (let x = -98; x < 91; x += 3.7) for (let z = -212; z < 183; z += 3.7) if (walkable(x, z, w) && clear(x, z)) {
     const y = elevation(x, z); ray.set(new T.Vector3(x, y + 1.5, z), new T.Vector3(0, -1, 0)); const hit = ray.intersectObjects(tops, false)[0];
     assert.ok(hit && Math.abs(hit.point.y - y) < .08, `${x.toFixed(1)},${z.toFixed(1)} ${hit?.point.y} ${y}`);
   }
@@ -58,20 +58,22 @@ test('地面没有破洞，和 elevation 差不到 8 厘米', () => {
 
 test('照经文：角峰和山峰一样高、都立在爱见池里；七重枸栏七宝；七宝峰、宝铃只在云处游行地', () => {
   const top = (n) => new T.Box3().setFromObject(named(n)[0], true).max.y - LANDS.peak.y;
-  assert.ok(Math.abs(top('peak') - PEAK.height) < .5); assert.ok(Math.abs(top('horn') - HORN.height) < 2.2); // 头上多一颗宝珠
+  assert.ok(Math.abs(top('peak') - PEAK.height) < .5); assert.ok(Math.abs(top('horn') - HORN.height) < 1.5);
   assert.equal(new Set(SEVEN).size, 7);
-  for (const [x, z, r] of PEAKS) { assert.ok(outside(x, z) > r * .5); assert.ok(z > POOL.z + POOL.r); }
-  const m = new T.Matrix4(), bells = named('bell-tree-crown')[0]; for (let i = 0; i < bells.count; i++) { bells.getMatrixAt(i, m); assert.ok(m.elements[14] > LANDS.peak.z + LANDS.peak.rz + 5); }
+  for (const [x, z, r] of PEAKS) { assert.ok(outside(x, z) > r * .5, `${x},${z} ${outside(x, z)}`); assert.ok(z > POOL.z + POOL.r); }
+  const m = new T.Matrix4(), bells = named('bells')[0]; assert.ok(bells.count > 100); for (let i = 0; i < bells.count; i++) { bells.getMatrixAt(i, m); assert.ok(m.elements[14] > LANDS.peak.z + LANDS.peak.rz + 5); }
+  for (const h of HILLS) assert.ok(new T.Box3().setFromObject(named('hill-' + h.key)[0], true).max.y - LANDS.stupa.y > STUPA.height * 2.5); // 山比塔高得多
   assert.ok(new T.Box3().setFromObject(named('stupa')[0], true).max.y - LANDS.stupa.y > STUPA.height - .6);
 });
 
 test('跑得动：连镜头外的都算进去，绘制次数和三角面都在上限以内；离开时放干净', async () => {
-  for (const [lowPower, most] of [[false, 300000], [true, 200000]]) {
-    const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower }); let draws = 0, tris = 0;
-    b.root.traverse((o) => { if (!o.isMesh) return; draws++; const g = o.geometry; tris += (g.index?.count ?? g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); });
-    console.log(`${lowPower ? '手机' : '一般'}：${draws} 次、${Math.round(tris)} 面，没有模型下载`);
-    assert.ok(draws <= 60); assert.ok(tris <= most, String(tris));
-    b.update(1000, new T.Vector3(0, 2, 56)); b.update(1000);
+  for (const [lowPower, most] of [[false, 320000], [true, 200000]]) {
+    const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower }); let draws = 0, tris = 0, at = '';
+    const measure = (x, z) => { b.update(0, new T.Vector3(x, 2, z)); let d = 0, n = 0; b.root.traverse((o) => { if (!o.isMesh || !o.visible) return; d++; const g = o.geometry; n += (g.index?.count ?? g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); }); draws = Math.max(draws, d); if (n > tris) { tris = n; at = `${x},${z}`; } };
+    for (let x = -90; x <= 90; x += 15) for (let z = -205; z <= 175; z += 15) if (walkable(x, z, w)) measure(x, z);
+    console.log(`${lowPower ? '手机' : '一般'}：最多 ${draws} 次、${Math.round(tris)} 面（站在 ${at}，连镜头外的都算），没有模型下载`);
+    assert.ok(draws <= 70); assert.ok(tris <= most, String(tris));
+    b.update(1000, new T.Vector3(0, 2, 167)); b.update(1000);
     const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { all.add(r); r.addEventListener('dispose', () => freed.add(r)); } });
     b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
   }

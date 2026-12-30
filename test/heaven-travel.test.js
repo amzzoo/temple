@@ -95,8 +95,8 @@ test('服务器：上去、回来都落在对的入口，同图互见；没有�
 
 test('忉利天和夜摩天：从城南走得到北边的云边，两边的带子互通，回来落在北边（#706）', () => {
   const Y = buildYama(), room = new Room({ now: () => 1e9, maps: { trayastrimsa: T, yama: Y } });
-  assert.ok(findPath(T.spawn, { x: 0, z: -83 }, T)); assert.ok(findPath(Y.spawn, { x: 0, z: 61 }, Y));
-  assert.equal(edgeAt({ x: 0, z: -83 }, T), 'toYama'); assert.equal(edgeAt({ x: 0, z: 61 }, Y), 'toTrayastrimsa');
+  assert.ok(findPath(T.spawn, { x: 0, z: -83 }, T)); assert.ok(findPath(Y.spawn, Y.objects.toTrayastrimsa, Y));
+  assert.equal(edgeAt({ x: 0, z: -83 }, T), 'toYama'); assert.equal(edgeAt(Y.objects.toTrayastrimsa, Y), 'toTrayastrimsa');
   assert.equal(edgeAt(T.arrive.yama, T), null); assert.equal(edgeAt(Y.spawn, Y), null);
   const p = room.join('yamaabcdefghijklmnopqrs').person; p.map = 'trayastrimsa'; p.x = p.dx = 0; p.z = p.dz = -83;
   assert.equal(room.go(p.id, 'yama').from, 'trayastrimsa'); assert.ok(Math.hypot(p.x, p.z - Y.spawn.z) < 3);
