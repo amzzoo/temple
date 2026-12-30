@@ -6,6 +6,7 @@ import { UTSE, GATE, WALL, LANDS, ISLES, SUNMOON, STUPAS, PILLAR, HEAPS, TREES, 
 import { reseed, rnd, span } from './naga-parts.js';
 import { BUCKETS, Form, Yard, cloud } from './samye-kit.js';
 import { facing, miniStupa, willow } from './samye-yard.js';
+import { REACH } from './samye-hall.js';
 import * as L from './samye-look.js';
 
 const PI = Math.PI, SLICE = 10; // 建场景分成一小段一小段，每段这么多毫秒，中间让出主线程
@@ -56,9 +57,13 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   if (renderer) { Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = .95; }
   const flames = L.flames(U), beams = L.beams(U); root.add(flames, beams);
   root.traverse((m) => { if (m.isMesh) { m.renderOrder = m.name === 'sky' ? 4 : m.name === 'river' ? 3 : m.name === 'land' ? 2 : /leaf|grass|pebbles/.test(m.name) ? 1 : m === flames || m === beams ? 5 : 0; m.updateMatrix(); m.matrixAutoUpdate = false; } }); root.updateMatrixWorld(true); // 先画房子和树干，再叶子、地、天：被挡住的不用算
+  // 镜头不钻进去的实心处：大殿的墙、天花、四座门楼；院子里的洲和塔照样用网点透开（near-far.js）
+  const u = UTSE, solids = [], solid = (x0, x1, z0, z1, y0, y1) => solids.push({ x0, x1, y0, y1, z0, z1 }), i = u.hw - u.t, c = u.core, d = u.core - u.wall, g = u.door + .1, top = 7.6, lintel = 4;
+  solid(-u.hw - .6, -i, -u.hw, u.hw, 0, top); solid(-c, -d, -c, c, 0, top); for (const k of [-1, 1]) { const band = (x0, x1, a, b, y0 = 0, y1 = top) => solid(x0, x1, Math.min(k * a, k * b), Math.max(k * a, k * b), y0, y1); band(-u.hw, u.hw, i, u.hw + .6); band(-c, c, d, c); band(i, u.hw + .4, g, u.hw); band(d, c, g, c); band(u.split - .5, u.split + .5, u.bay, c); band(GATE.x - GATE.hd, GATE.x + GATE.hd, GATE.half, GATE.hw, 0, GATE.h); }
+  solid(-u.hw, u.hw, -u.hw, u.hw, REACH.CEIL - .35, top); solid(i, u.hw + .4, -g, g, lintel, top); solid(d, c, -g, g, lintel, top); solid(u.hw, u.porch.x1, -u.porch.half, u.porch.half, 6, 7.4); solid(GATE.x - GATE.hd, GATE.x + GATE.hd, -GATE.half, GATE.half, 4.1, GATE.h);
   const s = UTSE.steps; scene.background = null; scene.fog = new T.Fog(L.AIR, 90, 620); scene.userData.ground = { elevation, flights: [{ axis: 'x', from: s.x1, to: UTSE.porch.x1, y0: 0, y1: UTSE.floor, n: s.n, half: s.half }], light: { dir: L.SUN.toArray(), cast: .55, soft: .07 } }; scene.add(root); // 全部做好才放进去
   return {
-    root,
+    root, solids,
     update(tms, focus) { U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const near = Math.hypot(focus.x, focus.z) < 40; flames.visible = beams.visible = near; } else U.peek.value.w = 0; },
     dispose() {
       root.removeFromParent(); root.traverse((m) => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); m.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); Object.assign(scene, look); delete scene.userData.ground;

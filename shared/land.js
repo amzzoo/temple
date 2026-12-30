@@ -15,17 +15,22 @@ const smooth = x => { const v = ramp(x); return v * v * (3 - 2 * v); };
 // 设计：湖岸往水里伸一小段，走到尽头就到须弥山的海边（#673；经文没有写人怎样走到须弥山下）。
 // 只加在原来的岸线外面；高度照现有模型那里的湖底斜坡（scripts/temple.py 的 coast），走到水边为止
 export const SPIT = Object.freeze({ x: 108, half: 3, z0: 21, z1: 25.6 });
+// 设计：藏寺前院东边一条石板路，沿坡下到湖边，走到尽头是桑耶寺的东门外（#737；真的桑耶寺在雅鲁藏布江北岸，这里只是接过去）
+export const SPUR = Object.freeze({ x0: 155, x1: 162.8, z: 12.6, half: 1.2 });
+// 前院东边的坡：和 scripts/temple.py 的 terrain() 里 bay 同一个算式，现有的模型就是这样低；重建模型时要加回去（scripts/build-land.mjs）
+export const eastDrop = (x, z) => (x > SPUR.x0 && Math.abs(z - SPUR.z) <= SPUR.half + .2 ? 7.94 * smooth((x - 155 - Math.abs(5 * Math.sin(z * .15))) / 9) * smooth((z + 39) / 19) : 0);
 export function elevation(x, z) {
   if (z > 23 && Math.abs(x - SPIT.x) <= SPIT.half) return -3 * smooth((Math.min(z, SPIT.z1) - 23) / 8);
   if (x < -14) return 8 * ramp((-x - 14) / 20) + 7 * ramp((-x - 54) / 16);
   const hill = smooth((x - 60) / 14) * smooth((116 - x) / 14) * smooth((10 - z) / 14);
-  return 4 * hill + 5 * smooth((x - 115) / 14);
+  return 4 * hill + 5 * smooth((x - 115) / 14) - eastDrop(x, z);
 }
 
 export const outline = [
   [-90,-16],[-70,-16],[-70,-3],[-54,8],[-54,-5],[-34,-5],[-34,11],
   [-14,11],[-14,-9],[14,-9],[14,10],[30,10],[30,-9],[58,-9],[58,8],
-  [74,8],[74,-29],[102,-29],[102,8],[128,8],[128,-9],[155,-9],[155,16],
+  [74,8],[74,-29],[102,-29],[102,8],[128,8],[128,-9],[155,-9],
+  [SPUR.x0, SPUR.z - SPUR.half],[SPUR.x1, SPUR.z - SPUR.half],[SPUR.x1, SPUR.z + SPUR.half],[SPUR.x0, SPUR.z + SPUR.half],[155,16],
   [128,16],[115,21],
   [SPIT.x + SPIT.half, SPIT.z0],[SPIT.x + SPIT.half, SPIT.z1],[SPIT.x - SPIT.half, SPIT.z1],[SPIT.x - SPIT.half, SPIT.z0],
   [62,21],[58,17],[30,17],[30,15],[14,15],[14,16],
@@ -45,9 +50,10 @@ export function buildMountain() {
       bell:      { x: 9,  z: 7,  reach: 3.6 },   // 钟楼
       lampstand: { x: -5, z: -5, reach: 2.8 },   // 灯台
       toSumeru:  { x: SPIT.x, z: 25, hw: SPIT.half, hd: .6, to: 'sumeru', edge: true }, // 设计：没有牌子，走到岸的尽头就换
+      toSamye:   { x: 162.2, z: SPUR.z, hw: .6, hd: SPUR.half, to: 'samye', edge: true }, // 设计：路的尽头
     },
     // 从须弥山海边回来，落在岸上、面向陆地，离入口的带子 4 米多（设计）
-    arrive: { sumeru: { x: SPIT.x, z: 19, r: 1 } },
+    arrive: { sumeru: { x: SPIT.x, z: 19, r: 1 }, samye: { x: 152.4, z: SPUR.z, r: 1 } },
     // 走不进去的地方（已经含人物半径的余量）
     blocks: {
       garden: box(-36, 2, 1.28, 3.27),
