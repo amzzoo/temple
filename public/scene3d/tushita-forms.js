@@ -55,7 +55,7 @@ export class Form extends Mould {
     return this;
   }
   bloom(n, o, turn = 0) { for (let i = 0; i < n; i++) this.petal((i + turn) / n * TAU, o); return this; }
-  bead(x, y, z, r, hex, s = GEM, k = 1, n = 6) { return this.lathe(x, y - r, z, [[.001, 0], [r * .8, r * .42, hex, k], [r * .8, r * 1.58, hex, k], [.001, r * 2, hex, k]], n, s); }
+  bead(x, y, z, r, hex, s = GEM, k = 1, n = 6) { if (n > 7) return this.lathe(x, y - r, z, [0, 1, 2, 3, 4, 5, 6].map((i) => [Math.max(.001, sin(i / 6 * PI)) * r, (1 - cos(i / 6 * PI)) * r, hex, k]), n, s); return this.lathe(x, y - r, z, [[.001, 0], [r * .8, r * .42, hex, k], [r * .8, r * 1.58, hex, k], [.001, r * 2, hex, k]], n, s); }
   // 转、挪以后并进来；turn 把 +z 转向 +x
   join(o, { x = 0, y = 0, z = 0, turn = 0 } = {}) {
     const c = cos(turn), s = sin(turn);
@@ -83,6 +83,15 @@ export function chaitya(fin, half, y0, y1, y2, hex, { n = 5, deep = .3, proud = 
   f.niche(a, -deep, hex, s, k, k2).frame(a, o, -deep, proud, GOLD).frame(o, p, -.06, proud * .55, rim, GEM);
   if (bead) { f.bead(0, p[e / 2][1] - t * .2, proud * .4, t * 1.25, GOLD, METAL, 1.05, 6); for (const q of [p[0], p[e]]) f.bead(q[0] * 1.02, q[1] + t * .3, proud * .4, t * 1.35, GOLD, METAL, 1, 5); }
   return f;
+}
+// 半开的莲，浮雕：几瓣扇开，中间高两边低，瓣尖一点金。L 中间那瓣多长；朝 +z
+function relief(m, x, y, z, L, n = 7, lo = 0xe8d6c6) {
+  const d = rgb(lo, .9), e = rgb(0xfffaf2), g = rgb(GOLD), h = (n - 1) / 2;
+  for (let k = 0; k < n; k++) {
+    const u = k - h, t = u * 1.08 / h, l = L * (1 - Math.abs(u) / h * .28), w = L * .17, o = Math.abs(u) / h * L * .06, P = (a, v, q) => [x + sin(t) * v + cos(t) * a, y + cos(t) * v - sin(t) * a, z + q * L - o], b = P(0, .02 * L, 0), r = P(w, l * .55, .02), f = P(-w, l * .55, .02), c = P(0, l * .6, .1), p = P(0, l, .04);
+    m.tri(b, r, c, d, e, e, GEM); m.tri(b, c, f, d, e, e, GEM); m.tri(r, p, c, e, g, e, GEM); m.tri(c, p, f, e, g, e, GEM);
+  }
+  return m;
 }
 // 斗托：三级往外挑，托着檐。朝 +z，z0 是墙面；y 是最下面，h 总高，out 挑出多少
 function corbel(m, x, y, z0, w, h, out, steps = 3, hex = GOLD, s = METAL) {
@@ -124,20 +133,17 @@ function crest(m, w, sides = [1, -1], n = 7) {
 export const wallTop = (fin, w) => crest(new Form(fin), w, [1], 4).done(); // 里面几重只露出顶上一截
 // 垣面的一间：绀琉璃的台脚、一排覆莲、柱和斗托、支提窗，窗里宝瓶生出一枝莲。z = 0 是垣面，朝 +z
 export function wallBay(fin, w, fine = true) {
-  const m = new Form(fin), h = w / 2, e = rgb(WHITE), d = rgb(WHITE, .82), g = rgb(GOLD);
+  const m = new Form(fin), h = w / 2;
   m.block(-h, 0, h, 1.1, .9, LAPIS, CARVED).block(-h, 1.1, h, 1.45, 1.02, GOLD).block(-h - .5, 2.9, -h + .5, 17.4, .5, PEARL, CARVED);
-  if (!fine) { m.block(-h, 1.45, h, 2.9, .6, PEARL, GEM).block(-h - .9, 17.4, -h + .9, 19.6, .9, GOLD); const a = arch(h - 1.05, 3.3, 11, 16.6, 3), o = swell(a, .55); return m.niche(a, .03, WHITE, GEM + TINT, .7, 1).frame(a, o, 0, .25, GOLD).lathe(0, 8.6, 0, [[.4, -2.6, GOLD], [1.5, 1, WHITE], [.3, 3, WHITE]], 5, GEM + TINT).done(); }
+  if (!fine) { m.block(-h, 1.45, h, 2.9, .6, PEARL, GEM).block(-h - .9, 17.4, -h + .9, 19.6, .9, GOLD); const a = arch(h - 1.05, 3.3, 11, 16.6, 3), o = swell(a, .55); return relief(m.niche(a, .03, WHITE, GEM + TINT, .7, 1).frame(a, o, 0, .25, GOLD).block(-.5, 3.7, .5, 5.9, .3, GOLD), 0, 7.2, .1, 3, 5).done(); }
   for (let i = 0; i < 5; i++) m.petal(PI / 2, { x: (i - 2) * w / 5, y: 1.45, z: .42, r0: .05, r1: .56, y0: 1.2, y1: .02, w: w / 10 * 1.1, cup: 0, out: .24, tip: .2, lo: PEARL, hi: PEARL, k1: .84, s: GEM, nv: 3 });
   m.block(-h, 2.6, h, 2.95, .52, GOLD); corbel(m, -h, 17.4, .3, 1.9, 2.2, .85); corbel(m, 0, 18.2, 0, 1.3, 1.4, .8, 2);
   for (const y of [5.2, 15.4]) m.block(-h - .58, y, -h + .58, y + .3, .6, GOLD); m.gem(-h, 10.3, .54, .26, .42, CORAL);
   m.join(chaitya(fin, h - 1.05, 3.3, 11, 16.6, WHITE, { n: 6, deep: .42 }));
   m.lathe(0, 3.7, -.12, [[.34, 0, GOLD], [.42, .14, GOLD], [.2, .34, GOLD], [.78, 1.1, GOLD], [.72, 1.6, GOLD], [.3, 2.0, GOLD], [.46, 2.25, GOLD]], 7, METAL); // 宝瓶
   for (const s of [-1, 1]) m.petal(PI / 2 - s * 1.35, { x: s * .2, y: 5.8, z: -.1, r0: .1, r1: 1.15, y0: 0, y1: .5, w: .34, cup: .2, out: .15, lo: 0x9fbfb0, hi: 0xc9dccf, s: GEM });
-  for (let k = 0; k < 7; k++) { // 一朵半开的莲，浮雕
-    const t = (k - 3) * .36, L = 2.9 - Math.abs(k - 3) * .26, z = .08 - Math.abs(k - 3) * .07, P = (u, v, q) => [sin(t) * v + cos(t) * u, 7.3 + cos(t) * v - sin(t) * u, q], b = P(0, .1, z - .3), r = P(.5, L * .55, z - .28), l = P(-.5, L * .55, z - .28), c = P(0, L * .6, z), o = P(0, L, z - .2);
-    m.tri(b, r, c, d, e, e, GEM + TINT); m.tri(b, c, l, d, e, e, GEM + TINT); m.tri(r, o, c, e, g, e, GEM + TINT); m.tri(c, o, l, e, g, e, GEM + TINT);
-  }
-  return crest(m.block(-.14, 5.8, .14, 7.4, -.1, GOLD, METAL, -.4).bead(0, 12.6, -.1, .5, 0xfff0cc, GEM, 1.2, 6), w).done();
+  relief(m, 0, 7.2, -.3, 3);
+  return crest(m.block(-.14, 5.8, .14, 7.4, -.1, GOLD, METAL, -.4), w).done();
 }
 
 // 一座小阁：台、柱、出檐、圆顶、相轮。阁里亮着。r 台的半径，h 大约是到檐的高
@@ -158,11 +164,11 @@ export function gatehouse(fin, low, far = false) { // far：只剩轮廓、拱�
     const f = new Form(fin), peak = o2[n / 2][1];
     for (let i = 0; i < n; i++) { const p = o2[i], q = o2[i + 1], x = i < n / 2 ? -W : W; f.quad([x, p[1], 0], [...p, 0], [...q, 0], [x, q[1], 0], i === 0 || i === n - 1 ? lo : hi, hi, GEM); }
     f.plate([[-W, peak], [W, peak], [W, H - 3.4], [-W, H - 3.4]], 0, PEARL, CARVED, 1).frame(a, o1, -.3, .55, GOLD).frame(o1, o2, -.3, .32, PEARL, GEM).frame(o2, o3, -.3, .6, GOLD).bead(0, o3[n / 2][1] + .1, .4, .55, GOLD, METAL, 1.05, 8);
-    if (!low) { for (let i = 1; i < n; i++) { const x = (o1[i][0] + o2[i][0]) / 2, y = (o1[i][1] + o2[i][1]) / 2; f.bead(x, y, .36, .2, SEVEN[i % 7], i % 7 < 2 ? METAL : GEM, 1.05, 5); } for (const q of [o3[0], o3[n]]) f.bead(q[0], .5, .5, .5, GOLD, METAL, 1, 6); }
+    if (!low) { for (let i = 1; i < n; i++) { const x = (o1[i][0] + o2[i][0]) / 2, y = (o1[i][1] + o2[i][1]) / 2; f.bead(x, y, .36, .2, SEVEN[i % 7], i % 7 < 2 ? METAL : GEM, 1.05, 5); } for (const q of [o3[0], o3[n]]) f.bead(q[0], .5, .5, .5, GOLD, METAL, 1, 10); }
     for (const e of [-1, 1]) {
       const x = e * 8.8;
       f.block(x - 1.2, 0, x + 1.2, 1.1, .5, LAPIS, CARVED).block(x - 1.2, 1.1, x + 1.2, 1.4, .58, GOLD);
-      for (const y of far ? [] : low ? [3] : [3, 11.2]) { const g = chaitya(fin, .82, y, y + 3.4, y + 6.2, y > 5 ? WHITE : 0xf3e6cc, { n: low ? 3 : 4, deep: -.04, proud: .26 }); if (!low) g.bloom(5, { y: y + 1.5, z: .06, r0: .08, r1: .62, y0: 0, y1: 1.5, w: .3, cup: .2, out: .06, lo: 0xe9cfa0, hi: 0xffffff, s: GEM, nv: 3 }).lathe(0, y + .15, .02, [[.2, 0, GOLD], [.36, .5, GOLD], [.16, .95, GOLD], [.26, 1.2, GOLD]], 6, METAL); f.join(g, { x }); }
+      for (const y of far ? [] : low ? [3] : [3, 11.2]) { const g = chaitya(fin, .82, y, y + 3.4, y + 6.2, y > 5 ? WHITE : 0xf3e6cc, { n: low ? 3 : 4, deep: -.04, proud: .26 }); if (!low) relief(g, 0, y + 1.25, .06, 1.45).lathe(0, y + .15, .02, [[.2, 0, GOLD], [.36, .5, GOLD], [.16, .95, GOLD], [.26, 1.2, GOLD]], 6, METAL); f.join(g, { x }); }
       f.box(e * W - .95, 0, -.5, e * W + .95, 1.1, 1.15, LAPIS, GEM).box(e * W - 1, 1.1, -.5, e * W + 1, 1.45, 1.2, GOLD); if (!low) turned(f, e * W, 1.45, .2, .62, 1.0, .9, 8);
       f.lathe(e * W, 1.45, .2, [[.72, 0], [.62, .9, GOLD], [.62, 1.2, GOLD], [.56, 1.35, PEARL, .92], [.52, 9.2, PEARL], [.68, 9.4, GOLD], [.68, 9.9, GOLD], [.5, 10.1, PEARL], [.48, 18, PEARL], [.62, 18.2, GOLD], [.5, 18.6, GOLD], [1.0, 19.6, GOLD], [.72, 20.4, GOLD], [1.05, 21.2, GOLD], [1.05, 21.8, GOLD]], far ? 5 : low ? 8 : 12, GEM);
     }
@@ -176,7 +182,7 @@ export function gatehouse(fin, low, far = false) { // far：只剩轮廓、拱�
   // 门道两边：墙脚一道绀琉璃，上面一道金；一格一格的宝龛，龛里一枝莲
   if (!far) for (const e of [-1, 1]) for (const z of [-1, 1]) {
     const g = new Form(fin).block(-1.05, 0, 1.05, 1.0, .06, LAPIS, CARVED, -.1).block(-1.05, 1.0, 1.05, 1.25, .1, GOLD, METAL, -.1).join(chaitya(fin, .74, 1.8, 5, 7.4, 0xf3e6cc, { n: low ? 3 : 5, deep: -.03, proud: .1, bead: false })).block(-1.05, 9.2, 1.05, 9.5, .1, GOLD, METAL, -.1);
-    if (!low) g.lathe(0, 2.1, .02, [[.12, 0, GOLD], [.26, .45, GOLD], [.1, .8, GOLD], [.18, 1, GOLD]], 6, METAL).bloom(7, { y: 3.1, z: .05, r0: .05, r1: .6, y0: 0, y1: 1.5, w: .26, cup: .1, out: .04, lo: 0xe6c0b4, hi: 0xfff6f0, s: GEM, nv: 3 });
+    if (!low) g.lathe(0, 2.1, .02, [[.12, 0, GOLD], [.26, .45, GOLD], [.1, .8, GOLD], [.18, 1, GOLD]], 6, METAL), relief(g, 0, 3.0, .03, 1.3);
     m.join(g, { x: e * FOOT, z: z * (D + 1.1) / 2, turn: -e * PI / 2 });
   }
   // 叠涩檐：一级一级挑出去
@@ -211,7 +217,7 @@ export function crownPalace(fin, low) {
     if (!low) turned(m, 0, y + 1.25, 0, r + .05, r + .62, 1.1, n * 2, PEARL, 2);
     for (let k = 0; k < n; k++) {
       const t = (k + .5) / n * TAU, lit = k % 2, f = chaitya(fin, half * .56, 3, q * .5, q * .9, lit ? 0xf5d8a4 : 0xc3d6df, { n: low ? 3 : 5, deep: -.05, proud: .3, s: GEM, k: lit ? .98 : .8, k2: lit ? 1.12 : 1, bead: !low });
-      f.box(-half - .3, 2.7, -.3, -half + .3, q - .9, .4, i ? PEARL : GOLD, i ? GEM : METAL); corbel(f, -half, q - 1, .1, .95, 1.5, .95, low ? 2 : 3); if (!low && !lit) f.bloom(5, { y: q * .34, z: .05, r0: .1, r1: half * .42, y0: 0, y1: q * .3, w: half * .2, cup: .2, out: .1, lo: 0xe3cfa6, hi: 0xffffff, s: GEM });
+      f.box(-half - .3, 2.7, -.3, -half + .3, q - .9, .4, i ? PEARL : GOLD, i ? GEM : METAL); corbel(f, -half, q - 1, .1, .95, 1.5, .95, low ? 2 : 3); if (!low && !lit) relief(f, 0, q * .36, .02, half * .85);
       m.join(f, { x: sin(t) * ap, y, z: cos(t) * ap, turn: t });
     }
     // 叠涩檐：三级挑出去，上面淡琉璃的坡，坡上一圈莲瓣和几座小支提窗
@@ -304,7 +310,7 @@ export function throne(fin) {
   sq(7, 0, .7, LAPIS); sq(6.7, .7, 1.0, GOLD, METAL); sq(5.6, 1, 2.0, PEARL); sq(5.3, 2, 2.2, GOLD, METAL); sq(4.4, 2.2, 6.6, PEARL, CARVED); sq(5, 6.6, 6.9, GOLD, METAL); sq(5.5, 6.9, 7.4, PEARL); sq(6, 7.4, 8.3, GLASS); sq(6.3, 8.3, 8.9, GOLD, METAL); // 台座：下面覆莲，中间束腰，上面一级一级挑出来
   four(m, (k) => {
     const g = new Form(fin);
-    for (let i = 0; i < 3; i++) g.join(chaitya(fin, 1.0, 2.6, 4.4, 5.9, [0xf3e0ba, 0xc3d6df, 0xf3e0ba][i], { deep: -.04, proud: .28, s: GEM, k: .85, k2: 1.05 }).bloom(7, { y: 3.4, z: .06, r0: .08, r1: .7, y0: 0, y1: 1.2, w: .3, cup: .2, out: .08, lo: 0xe6c8a8, hi: WHITE, s: GEM, nv: 3 }), { x: (i - 1) * 2.75, z: 4.4 });
+    for (let i = 0; i < 3; i++) g.join(relief(new Form(fin), 0, 3.4, .02, 1.25), { x: (i - 1) * 2.75, z: 4.4 }).join(chaitya(fin, 1.0, 2.6, 4.4, 5.9, [0xf3e0ba, 0xc3d6df, 0xf3e0ba][i], { deep: -.04, proud: .28, s: GEM, k: .85, k2: 1.05 }), { x: (i - 1) * 2.75, z: 4.4 });
     for (let i = 0; i < 12; i++) g.petal(PI / 2, { x: (i - 5.5) * 1.02, y: 1, z: 5.55, r0: 0, r1: .95, y0: 1, y1: .03, w: .56, cup: 0, out: .3, tip: .2, lo: PEARL, hi: PEARL, k1: .84, s: GEM, nv: 3 });
     for (let i = 0; i < 7; i++) g.bead((i - 3) * 1.55, 7.85, 6.03, .22, SEVEN[6 - i], i > 4 ? METAL : GEM);
     return g.lathe(4.5, 2.4, 4.5, [[.75, 0, GOLD], [.5, .5, GOLD], [.42, 3.0, GOLD], [.8, 4.0, GOLD]], 8, METAL);
@@ -367,7 +373,7 @@ export function maniHall(fin, low) {
   roof(H + 13, 9.6, 5.0, 4.4, 0xdfe6e4, 2); m.lathe(0, H + 17.4, 0, [[5.2, 0, GOLD], [5.4, .6, GOLD], [4.6, 1, GOLD]], 24, METAL).bloom(16, { y: H + 17.8, r0: 3.4, r1: 7.2, y0: 0, y1: 2.8, w: 1.4, cup: .3, out: .5, lo: 0xc4d6e2, hi: WHITE }).bloom(16, { y: H + 18, r0: 3.2, r1: 5.8, y0: 0, y1: 4, w: 1.2, cup: .3, out: .5, lo: 0xecd0c6, hi: WHITE }, .5);
   m.lathe(0, H + 18.4, 0, [[2, 0, 0xdbe6ee, 1.04], [4.2, 1.6, 0xdbe6ee, 1.07], [5.0, 4, 0xe4ecf1, 1.1], [4.5, 6.6, 0xecf1f3, 1.14], [2.8, 9, 0xf5f6f4, 1.2], [1, 10.8, WHITE, 1.26], [.001, 13, WHITE, 1.32]], 28, GEM);
   // 顶棚里面：一朵倒垂的莲
-  return m.bloom(16, { y: H + 1, r0: 2, r1: 9, y0: -1.4, y1: -.9, w: 1.9, cup: 0, out: .3, lo: 0xf3e0ba, hi: 0xf0d2c8, s: SOFT }).bloom(24, { y: H + .8, r0: 8, r1: 16, y0: -.6, y1: -.2, w: 2.1, cup: 0, out: .3, lo: WHITE, hi: 0xc6d8e3, s: SOFT }, .5).bead(0, H - 1.4, 0, 1, 0xfff4dc, GEM, 1.5, 10).done();
+  return m.bloom(16, { y: H + 1, r0: 2, r1: 9, y0: -1.4, y1: -.9, w: 1.9, cup: 0, out: .3, lo: 0xf3e0ba, hi: 0xf0d2c8, s: SOFT }).bloom(24, { y: H + .8, r0: 8, r1: 16, y0: -.6, y1: -.2, w: 2.1, cup: 0, out: .3, lo: WHITE, hi: 0xc6d8e3, s: SOFT }, .5).bead(0, H - 1.4, 0, 1, 0xfff4dc, GEM, 1.3, 14).done();
 }
 // 师子床座：七宝台上一朵大莲，坐得下十六由旬身（16.4 米）的弥勒；座空着。后面是背光
 export function lionSeat(fin) {
@@ -377,6 +383,7 @@ export function lionSeat(fin) {
   for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * TAU; m.bead(cos(a) * 5.3, 2.5, sin(a) * 5.4, .46, SEVEN[i % 7], i % 7 < 2 ? METAL : GEM, 1.1, 8); }
   m.bloom(18, { y: 3.7, r0: 3.6, r1: 7.0, y0: 0, y1: 1.4, w: 1.3, out: .6, lo: 0xe9c0b8, hi: 0xfff3ec }).bloom(18, { y: 3.8, r0: 3.4, r1: 6.1, y0: 0, y1: 2.1, w: 1.2, out: .5, lo: 0xf0d6cc, hi: WHITE }, .5).lathe(0, 3.8, 0, [[5.0, 0, GOLD], [5.1, 1.5, 0xffe9bc], [4.8, 1.8, 0xfff4dc], [.001, 1.9, 0xfff8ea]], 28, GEM);
   b.frame(ring(.05), ring(3.0), -.15, .0, 0xf3e4c6, GEM).frame(ring(5.4), ring(5.8), -.2, .3, GOLD).frame(ring(3.4), ring(5.4), -.1, .05, 0xc6d8e3, GEM).frame(ring(3.0), ring(3.4), -.2, .3, GOLD); // 背光：一圈圈，边上是火焰一样的瓣
+  { const q = ring(3.0), c = rgb(0xf3e4c6); b.tri([0, 9.6, 0], [...q[0], 0], [...q.at(-1), 0], c, c, c, GEM); }
   for (let i = 0; i <= 18; i++) { const a = (i / 9 - 1) * PI * .70, R = 5.8 + point(a) * 5, x = sin(a) * R * .92, y = 9.6 + cos(a) * R, w = .5, c = rgb(GOLD), e = rgb(0xfff0d8, 1.01); b.tri([x - cos(a) * w, y + sin(a) * w, .1], [x + cos(a) * w, y - sin(a) * w, .1], [x + sin(a) * 1.5, y + cos(a) * 1.7, 0], c, c, e, SOFT); }
   return m.join(b, { x: -cos(f) * 4.9, z: -sin(f) * 4.9, turn: PI / 2 - f }).done();
 }

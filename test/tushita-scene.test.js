@@ -73,7 +73,7 @@ test('照经文：七重垣各有七宝、高 25.7 米；四十九重；八色�
 });
 
 test('跑得动：站在各处，连镜头外的都算进去，绘制次数和三角面都在上限以内；远处换成粗的、一座都不少；离开时放干净', async () => {
-  for (const [lowPower, most] of [[false, 350000], [true, 200000]]) {
+  for (const [lowPower, most] of [[false, 330000], [true, 200000]]) {
     const scene = new T.Scene(), t = performance.now(), b = await buildScene({ scene, renderer: null, lowPower }), ms = performance.now() - t, seen = [];
     for (const [x, z] of [[0, 231], [4, 90], [-52, 134], [-112, 74], [56, 62], [126, 12], [30, -60]]) {
       let draws = 0, tris = 0; b.update(1000, new T.Vector3(x, 18, z)); const n = (k) => { const o = b.root.getObjectByName(k); return o?.visible ? o.count ?? 1 : 0; };
