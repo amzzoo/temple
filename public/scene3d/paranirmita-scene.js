@@ -107,9 +107,14 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
 
   // 镜头不穿进殿里、柱里（世界座标的框）
   const wall = (x0, y0, z0, x1, y1, z1) => ({ x0: HALL.x + x0, x1: HALL.x + x1, y0: HALL.y + y0, y1: HALL.y + y1, z0: HALL.z + z0, z1: HALL.z + z1 }), post = (x, z, r, h) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: elevation(x, z), y1: elevation(x, z) + h });
-  // 坡上的宝殿是斜放的：切成一格一格的框，连坡下埋着的台脚也算，镜头才不会钻进去
-  const shrineBoxes = ({ x, z, a, kind, size }) => { const { w, d, top } = KINDS[kind], W = (kind === 'round' ? w + .6 : w + .7) * size, D = (kind === 'round' ? w + .6 : d + 1.4) * size, n = Math.ceil(W / 2.3), m = Math.ceil(D / 2.3), c = Math.cos(a), s = Math.sin(a), hu = W / n, hv = D / m, h = Math.abs(c) * hu + Math.abs(s) * hv, k = Math.abs(s) * hu + Math.abs(c) * hv, y = elevation(x, z) - .5, out = [];
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const u = -W + (2 * i + 1) * hu, v = -D + (2 * j + 1) * hv; if (kind === 'round' && Math.hypot(Math.max(0, Math.abs(u) - hu), Math.max(0, Math.abs(v) - hv)) > W) continue; const X = x + c * u + s * v, Z = z - s * u + c * v; out.push({ x0: X - h, x1: X + h, z0: Z - k, z1: Z + k, y0: y - 5 * size, y1: y + (Math.hypot(u, v) < W * .62 ? top - 4 : 13) * size }); } return out; };
+  // 坡上的宝殿是斜放的：沿台脚里侧排一圈小框（连坡下埋着的一段），框不伸出台脚，人贴着站也不会站进框里；高的地方在中间另放一叠
+  const shrineBoxes = ({ x, z, a, kind, size }) => {
+    const { w, d, top } = KINDS[kind], round = kind === 'round', q = 1, c = Math.cos(a), s = Math.sin(a), y = elevation(x, z) - .5, out = [], W = (round ? w + .6 : w + .7) * size, D = (round ? w + .6 : d + 1.4) * size;
+    const put = (u, v, h, high) => { const X = x + c * u + s * v, Z = z - s * u + c * v; out.push({ x0: X - h, x1: X + h, z0: Z - h, z1: Z + h, y0: y - 5 * size, y1: y + high * size }); }, k = q * (Math.abs(c) + Math.abs(s)), P = W - k, Q = D - k;
+    if (round) { const R = W - q * 1.3, n = Math.ceil(R * Math.PI / q / .8); for (let i = 0; i < n; i++) put(R * Math.sin(i / n * Math.PI * 2), R * Math.cos(i / n * Math.PI * 2), q, 13); }
+    else { const n = Math.ceil(P / q / .8), m = Math.ceil(Q / q / .8); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) put(-P + 2 * P * i / n, e * Q, q, 13); for (let i = 1; i < m; i++) for (const e of [-1, 1]) put(e * P, -Q + 2 * Q * i / m, q, 13); }
+    for (const u of [-.3, .3]) for (const v of [-.3, .3]) put(u * W, v * W, W * .3, top - 4); return out;
+  };
   const solids = [...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [[21, 21, 34, 34, 22], [8, 24, 21, 44, 20], [24, 8, 44, 21, 20]].map(([p, q, r, s, h]) => wall(Math.min(a * p, a * r), 0, Math.min(b * q, b * s), Math.max(a * p, a * r), h, Math.max(b * q, b * s))))), wall(-34, 22.6, -34, 34, 40, 34), wall(-3.4, 0, -3.4, 3.4, 3, 3.4), ...POSTS.map(([x, z]) => post(x, z, 1, POST.high)), ...SHRINES.filter((o) => o.ring < 3).flatMap(shrineBoxes)];
 
   let last = null;

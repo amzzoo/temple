@@ -69,11 +69,12 @@ test('跑得动：站在各处、飞起来，一般 30 万面、手机 19 万面
   }
 });
 
-test('站在坡上的宝殿旁边，镜头不钻进殿里，也不钻进坡下的台脚', async () => {
+test('站在坡上的宝殿旁边，镜头不钻进殿里和台脚，镜头和人中间也不隔着殿', async () => {
   const b = await buildScene({ scene: new T.Scene(), renderer: null, lowPower: true }); let tried = 0; const bad = [];
-  for (const o of SHRINES) { if (o.ring > 2) continue; const { w: W, d: D } = KINDS[o.kind], c = Math.cos(o.a), s = Math.sin(o.a), local = (x, z) => [c * (x - o.x) - s * (z - o.z), s * (x - o.x) + c * (z - o.z)], base = elevation(o.x, o.z) - .5;
-    const inside = (x, y, z) => { const [u, v] = local(x, z), h = (y - base) / o.size; return h > -4.6 && h < 12 && (o.kind === 'round' ? Math.hypot(u, v) < W * o.size : Math.abs(u) < W * o.size && Math.abs(v) < D * o.size); };
-    for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2, r = (Math.hypot(W, D) + 4) * o.size, x = o.x + Math.cos(t) * r, z = o.z + Math.sin(t) * r; if (!walkable(x, z, w)) continue; const eye = { x, y: elevation(x, z) + 1.3, z };
-      for (let k = 0; k < 16; k++) for (const pitch of [-.05, .15, .4]) { const yaw = k / 16 * Math.PI * 2, arm = Math.min(8, Math.max(1.2, armLength(eye, yaw, pitch, 8, b.solids, .15))); tried++; if (inside(x + Math.sin(yaw) * Math.cos(pitch) * arm, eye.y + Math.sin(pitch) * arm, z + Math.cos(yaw) * Math.cos(pitch) * arm)) bad.push([o.kind, x, z, yaw, pitch].join()); } } }
-  assert.ok(tried > 5000, String(tried)); assert.deepEqual(bad.slice(0, 4), [], String(bad.length)); b.dispose();
+  for (const o of SHRINES) { if (o.ring > 2) continue; const { w: W, d: D } = KINDS[o.kind], c = Math.cos(o.a), s = Math.sin(o.a), base = elevation(o.x, o.z) - .5;
+    const inside = (x, y, z) => { const u = c * (x - o.x) - s * (z - o.z), v = s * (x - o.x) + c * (z - o.z), h = (y - base) / o.size, q = .3 * o.size - .35; return h > -4.6 && h < 12 && (o.kind === 'round' ? Math.hypot(u, v) < W * o.size + q : Math.abs(u) < W * o.size + q && Math.abs(v) < D * o.size + q); };
+    for (let i = 0; i < 30; i++) for (const far of [10, 11, 12, 13, 15]) { const t = i / 15 * Math.PI, x = o.x + Math.cos(t) * far * o.size, z = o.z + Math.sin(t) * far * o.size; if (!walkable(x, z, w)) continue; const eye = { x, y: elevation(x, z) + 1.3, z };
+      for (let k = 0; k < 16; k++) for (const pitch of [-.05, .15, .4]) { const yaw = k / 8 * Math.PI, arm = Math.min(8, Math.max(1.2, armLength(eye, yaw, pitch, 8, b.solids, .15))); tried++; // 从人到镜头，一段一段都不在殿里
+        for (let j = 0; j <= 20; j++) { const a = arm * j / 20; if (inside(x + Math.sin(yaw) * Math.cos(pitch) * a, eye.y + Math.sin(pitch) * a, z + Math.cos(yaw) * Math.cos(pitch) * a)) { bad.push([o.kind, x, z, yaw, pitch].join()); break; } } } } }
+  assert.ok(tried > 50000, String(tried)); assert.deepEqual(bad.slice(0, 4), [], String(bad.length)); b.dispose();
 });
