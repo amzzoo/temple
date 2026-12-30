@@ -82,6 +82,18 @@ const env = fin.reflections({ zenith, sky, horizon, ground }); scene.environment
 
 着色器个数，一般画质，前 → 后：须弥山 20 → 19、忉利天 20 → 18、他化自在天 14 → 13。
 
+### 第一次打开、没有缓存（#758，2026-12-31 量）
+
+正式网站每秒只下得来一百五十到三百 KB，来回两百毫秒：慢在下载，不在建几何。做法：
+
+- **要去哪一处，一开头就叫那一处的程序。** `public/go.js` 照 `?go=` 用 modulepreload 叫齐。清单由 `node scripts/go-list.mjs` 写，改了场景的 import 要重跑（`test/first-visit.test.js` 会比对）。那烂陀寺的程序（`scene3d/index.js`）只有去那里的人下载。
+- **人先用一小份**：`monk-first.bin`（压好约 100 KB，只有站、坐、走），整份 1.4 MB 等看得到地面才下载。由 `node scripts/monk-first.mjs` 从 `monk-vat.bin` 做出。
+- **`buildScene` 拿到 `later`、`early`：** 地面用不到的大档等 `later`（自己的人到了）；地面的着色器在灯定好以后马上 `early?.([...])` 送去编译，几何在它编译时做。
+- **快走到出口才先下载下一处**（`app.js` 的 `NEXT`）；节目单、下一处的程序等这一处到齐。
+- **怎么量：** `node scripts/first-visit.mjs`，用法在档头。
+
+本机模拟（HTTP/2、来回 200 毫秒、每秒 170 KB、着色器不留缓存），看得到地面能走，秒，前 → 后：直达须弥山 23.4 → 6.8；那烂陀寺走到山水 29.1 → 2.9；山水走到须弥山 2.2 → 0.2（走路的两项先给了 17 秒，照走到出口的时间）。
+
 Node 里建一处最长的一段，毫秒，前 → 后；24 个场景的指纹前后都一样：
 
 | 地方 | 一般 | 手机 |
