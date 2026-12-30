@@ -7,6 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { STAGES, PALACES, PALACE_HALF, PALACE, buildSumeru, elevation } from '../shared/sumeru.js';
+import { GATE } from '../shared/trayastrimsa.js';
 import { walkable } from '../shared/room.js';
 import { MODEL_FILE } from '../server/static-routes.js';
 
@@ -14,6 +15,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const T = await import('../public/vendor/three.module.min.js');
 const { groundGeometry, layout, lift, ringsGeometry, unpackTight, SEAT, SPOTS, PAIRS, ROWS, INNER, ROW } = await import('../public/scene3d/sumeru-forms.js');
 const { rockChunks, clouds, plant } = await import('../public/scene3d/sumeru-scene.js');
+const { OFFSET, cityGeometry, cityPlan, dressCity, gateGeometry, isClose } = await import('../public/scene3d/sumeru-city.js');
+const { drop: down2 } = await import('../public/scene3d/traya-summit.js');
 const { createField } = await import('../public/scene3d/sumeru-field.js');
 const FILES = ['mountain', 'kit', 'city'].map((k) => `sumeru-${k}.bin`);
 const read = (f) => fs.readFileSync(path.join(ROOT, 'public/models', f));
@@ -76,9 +79,9 @@ test('人物的位置：三级各两尊守护、四天王各一座，都不在�
   assert.ok(Math.abs(seat('podium', 3) - SEAT.guard) < .06); assert.ok(Math.abs(seat('palace', 4) - SEAT.king) < .06); assert.ok(SEAT.king > PALACE.floor);
 });
 
-test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后不超过原来的 1.5 倍，档名在路由里', () => {
-  const tris = (g) => g.index.count / 3, fixed = tris(groundGeometry()) + tris(ringsGeometry()) + tris(city.get('gatehouse')) + tris(city.get('palace')) + clouds().length * 2 + 5000;
-  assert.ok(fixed < 70000, `${fixed} 面是一直在的`);
+test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后不超过原来的 1.5 倍，档名在路由里', async () => {
+  const tris = (g) => (g.index || g.attributes.position).count / 3, GATE = tris(gateGeometry()), castle = [tris(await cityGeometry(2)), tris(await cityGeometry(1))], small = tris(await cityGeometry(0)), fixed = tris(groundGeometry()) + tris(ringsGeometry()) + GATE + clouds().length * 2 + 5000;
+  assert.ok(fixed + castle[0] < 90000 && castle[1] < 20000, `${fixed}、山顶的城 ${castle} 面是一直在的`);
   // 站在哪里、往哪边看：和 scripts/shots/figures.mjs 的镜头一样
   const cam = new T.PerspectiveCamera(55, 1.8, .075, 4200), frustum = new T.Frustum(), m = new T.Matrix4(), worst = [];
   const low = rockChunks(mountain.get('rockFar'));
@@ -89,7 +92,7 @@ test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后
       const eye = new T.Vector3(z < -206 && z > -306 ? 20 : 0, elevation(z < -206 && z > -306 ? 20 : 0, z) + 2.1, z);
       cam.position.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * dist, eye.y + Math.sin(pitch) * dist, eye.z + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(eye); cam.updateMatrixWorld(); field.update(cam, eye, true);
       frustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-      let n = fixed + 8000 - (lowPower ? tris(ringsGeometry()) - tris(ringsGeometry(true)) : 0); for (const g of lowPower ? low : chunks) if (frustum.intersectsSphere(g.boundingSphere)) n += tris(g); // 8000：人物和访客
+      let n = fixed + (isClose(cam.position) ? castle[+lowPower] : small) + 8000 - (lowPower ? tris(ringsGeometry()) - tris(ringsGeometry(true)) : 0); for (const g of lowPower ? low : chunks) if (frustum.intersectsSphere(g.boundingSphere)) n += tris(g); // 8000：人物和访客
       for (const o of group.children) n += o.count * tris(o.geometry);
       most = Math.max(most, n); field.shade(eye); let k = 0; for (const o of group.children) if (o.castShadow) { o.onBeforeShadow(); k += o.count * tris(o.geometry); o.onAfterShadow(); } shade = Math.max(shade, n + k + 40000); // 40000：近处的山体
     }
@@ -109,4 +112,20 @@ test('构件照镜头和远近挑：看不到的不画，近的细、远的粗�
   cam.rotation.y = Math.PI; cam.updateMatrixWorld(); field.update(cam, cam.position); assert.ok(near.count + far.count < 4);
   field.shade(new T.Vector3()); assert.equal(cast.count, 0); cast.onBeforeShadow(); assert.ok(cast.count > 8 && cast.count < 20); cast.onAfterShadow(); assert.equal(cast.count, 0);
   field.dispose(); assert.equal(group.children.length, 0);
+});
+
+test('山顶的城就是忉利天的城：南门正对平台、门洞容得下阶道，城墙和楼不伸进能走的地方；空气接得上；两边的阶道对得上', async () => {
+  const gate = gateGeometry(); gate.computeBoundingBox(); const box = gate.boundingBox, S = Object.fromEntries(STAGES.map((s) => [s.key, s]));
+  assert.ok(box.max.z < S.summit.z1 - 1 && box.max.z > S.summit.z1 - 6 && Math.abs(box.min.y - 120) < .2, JSON.stringify(box)); assert.equal(OFFSET + GATE.z1, S.summit.z1 - 6.5);
+  const door = new T.Raycaster(new T.Vector3(0, 124, S.summit.z1), new T.Vector3(0, 0, -1), 0, 24); for (const x of [-4, 0, 4]) { door.ray.origin.x = x; assert.equal(door.intersectObject(solid(gate)).length, 0, `门洞 ${x}`); }
+  for (const level of [2, 1, 0]) { const g = await cityGeometry(level), p = g.attributes.position; for (let i = 0; i < p.count; i++) assert.ok(p.getZ(i) < S.summit.z1 - 2, `${level}：${p.getZ(i)}`); }
+  assert.ok(cityPlan(2).every(([, , x, , z]) => Math.abs(x) > 15 || z < -540)); // 南门后面到善见城门之间是空的
+  // 材质换成须弥山的空气：真的走一遍换字的那一步（没有显卡，不编译）
+  const u = () => ({ value: null }), uniforms = { grainMap: u(), sunDir: u(), clock: u(), peek: u() }, one = new T.BufferGeometry(), mat = new T.ShaderMaterial({ vertexShader: 'void main(){ u=uv; }', fragmentShader: 'void main(){\n#include <tonemapping_fragment>\n}' });
+  const castle = dressCity({ gate: Object.assign(new T.Mesh(one, mat), { userData: { map: new T.Texture() } }), geometry: one, coarse: one }, { uniforms, envMap: null, renderer: null, lowPower: false });
+  const s = { uniforms: {}, vertexShader: T.ShaderLib.standard.vertexShader, fragmentShader: T.ShaderLib.standard.fragmentShader }; castle.city.material.onBeforeCompile(s);
+  for (const f of [s.fragmentShader, castle.gate.material.fragmentShader]) { assert.equal(f.split('airy(').length, 3); assert.equal((f.match(/uniform float clock;/g) || []).length, f === s.fragmentShader ? 1 : 0); } assert.ok(!s.fragmentShader.includes('mix(gl_FragColor.rgb,heaven('));
+  castle.update({ x: 0, y: 122, z: -480 }); assert.ok(castle.city.visible && !castle.far.visible); castle.update({ x: 0, y: 4, z: 30 }); assert.ok(!castle.city.visible && castle.far.visible); castle.dispose();
+  // 忉利天那边往下看到的一段：起点、坡度和这边一样
+  assert.equal(down2(S.summit.z0 - OFFSET), -0); for (const d of [10, 30, 50]) assert.ok(Math.abs(elevation(0, S.summit.z0 + d) - 120 - down2(S.summit.z0 + d - OFFSET)) < 1e-9);
 });

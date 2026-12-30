@@ -9,6 +9,8 @@ import { contactMap, solidsOf } from './ground-shadow.js';
 import { GOLD, LANDINGS, LAPIS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
 import { createField } from './sumeru-field.js';
+import { OFFSET, dressCity, loadCity } from './sumeru-city.js';
+import { canSqueeze } from './bc3.js';
 export { INNER, LANDINGS, PAIRS, ROW, ROWS, SPOTS, groundGeometry, layout } from './sumeru-forms.js';
 
 // 阶道的踏步：访客脚下的影子（ground-shadow.js）和地面用同一份
@@ -86,16 +88,11 @@ export function plant(field, { mountain, kit, city }, { jewel, lace, lowPower = 
     const a = i * 2.399 + k, r = Math.sqrt((i + .5) / 26); lotus.push({ m: compose(p.x + Math.cos(a) * r * (p.hx - 2), S.kings.y0 + .22, p.z + Math.sin(a) * r * (p.hz - 2), a, .8 + .4 * chance(i + k * 30)), pair: tones[(i + k) % 4] });
   } });
   field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110 });
-  const top = S.summit.y1, gate = S.summit.z1 - 9, walls = []; // 山顶宫城的城墙
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 2; i++) walls.push({ m: compose(side * (30.4 + i * 24), top, gate, side > 0 ? 0 : Math.PI, 1) });
-    for (let i = 0; i < 3; i++) walls.push({ m: compose(side * 66.4, top, gate - 12 - i * 24, side * Math.PI / 2, 1) });
-  }
-  field.add({ items: walls, near: city.get('wall'), material: jewel });
 }
 
 export async function buildScene({ scene, renderer, lowPower = false, signal }) {
-  const { picture, ...parts } = await models(signal);
+  const small = lowPower || !!renderer && !canSqueeze(renderer), wait = models(signal); wait.catch(() => {});
+  const summit = await loadCity({ renderer, lowPower, small, signal }), { picture, ...parts } = await wait;
   if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
   const { mountain, kit, city } = parts, root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
   const near = contactMap({ x0: -62, x1: 62, z0: -500, z1: 24 }, [ // 宫殿、莲座、池边、栏脚压着地面的那一圈
@@ -123,13 +120,14 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
   const stone = rock(uniforms, env.texture);
   for (const g of rockChunks(keep(mountain.get(lowPower ? 'rockFar' : 'rock')))) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
 
-  const field = createField(root), top = S.summit.y1, gate = S.summit.z1 - 9;
+  const field = createField(root), top = S.summit.y1;
   plant(field, parts, { jewel: lace, lace, lowPower, keep });
 
-  // ---------- 山顶宫城 ----------
-  for (const [name, z] of [['gatehouse', gate], ['palace', gate - 50]]) { const mesh = new T.Mesh(city.get(name), jewel); mesh.position.set(0, top, z); if (name === 'palace') mesh.scale.setScalar(.86); add(mesh, name === 'gatehouse', true); }
-  const glow = glowMesh(uniforms, 12.6, 22); glow.position.set(0, top + 11, gate - 3); add(glow).renderOrder = 6;
-  const halo = haloMesh(uniforms, 330); halo.position.set(0, top + 52, gate - 130); add(halo).renderOrder = 4.5;
+  // ---------- 山顶宫城：忉利天的城 ----------
+  const castle = dressCity(summit, { uniforms, envMap: env.texture, renderer, lowPower });
+  add(castle.city, false, true); add(castle.far); add(castle.gate, true); trash.push(castle);
+  const glow = glowMesh(uniforms, 8.8, 17); glow.position.set(0, top + 8.6, 205 + OFFSET); add(glow).renderOrder = 6;
+  const halo = haloMesh(uniforms, 330); halo.position.set(0, top + 62, -690); add(halo).renderOrder = 4.5;
 
   add(cloudMesh(uniforms, clouds(lowPower)));
   add(birdMesh(uniforms, lowPower ? 20 : 48)).renderOrder = 2;
@@ -148,7 +146,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal }) 
 
   const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0);
   scene.onBeforeRender = (r, s, camera) => {
-    field.update(camera, eye);
+    field.update(camera, eye); castle.update(camera.position);
   };
   function update(tms, focus) {
     uniforms.clock.value = (tms * .001) % 4000;
