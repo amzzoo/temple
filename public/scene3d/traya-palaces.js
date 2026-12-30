@@ -232,8 +232,8 @@ export function goods(kind) {
     (i) => { if (i % 3) { m.box(-.4, 0, -.12, .4, .1, .12, C.agate); m.box(-.36, .1, -.1, .36, .16, .1, C.shell); } else { m.column(0, 0, 0, .9, .04, C.gold, null); m.box(-.5, .84, -.03, .5, .9, .03, C.gold); for (const e of [-1, 1]) m.lathe(e * .46, 0, [[.02, .8], [.18, .42, C.gold], [.001, .36, C.gold]], 6); } }][kind];
   for (const z of [-1, 1]) for (let i = 0; i < 22; i++) if (i % 4 !== 3) m.at(-16.2 + i * 1.55, top, z * 3.4, i * 1.7, () => put(i)); return m.done(0);
 }
-export function banner(lod) { // 「復於處處竪立幡幢」（立世二，论）
-  const m = new Mould(lod), n = lod ? 7 : 3; m.lathe(0, 0, [[.4, 0], [.4, .3, C.shell], [.14, .45, C.gold], [.1, 10.6, C.gold]], lod ? 8 : 4); m.finial(0, 10.6, 0, .34, C.rose); m.box(-.06, 10, -1.1, .06, 10.14, 1.1, C.gold, { r: 0 });
+export function banner() { // 「復於處處竪立幡幢」（立世二，论）
+  const m = new Mould(0), n = 6; m.lathe(0, 0, [[.4, 0], [.4, .3, C.shell], [.14, .45, C.gold], [.1, 10.6, C.gold]], 6); m.finial(0, 10.6, 0, .34, C.rose); m.box(-.06, 10, -1.1, .06, 10.14, 1.1, C.gold, { r: 0 });
   m.dyed(() => { for (let i = 0; i < n; i++) for (const f of [1, -1]) { const w = .8 - i / n * .15, x = (k) => Math.sin(k / n * 5) * .28 * k / n, a = 10 - i * 6.4 / n, b = a - 6.4 / n, q = [[x(i + 1), b, -w], [x(i + 1), b, w], [x(i), a, w], [x(i), a, -w]]; m.as([K.diaper, .55, 0], () => m.quad(...(f > 0 ? q : [q[1], q[0], q[3], q[2]]), 0xffffff, i % 2 ? .9 : 1)); } }); return m.done(0);
 }
 export function palaceDomed(lod) { // 「臺館雲聳」：高台上圆的馆，两圈柱廊、穹顶

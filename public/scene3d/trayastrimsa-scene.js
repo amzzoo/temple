@@ -55,7 +55,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   // ---- 地、池、外缘 ----
   add('ground', ground(), mat.ground); add('skirt', skirt(), mat.stone); add('water', water(), mat.water); put('pool', nandaPool, [[POOL.x, 0, POOL.z]], 40);
-  put('rim-rail', rimRail, rimRows(), 26, 90); put('pond', F.pond, PONDS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]), 40);
+  put('rim-rail', rimRail, rimRows(), 34, -1); put('pond', F.pond, PONDS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]), 40);
   await pause(); signal?.throwIfAborted();
 
   // ---- 善见城 ----
@@ -84,7 +84,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const silk = [0xe7bd55, 0x3f7fc4, 0xf3ead8, 0x7fb98a, 0xe79aae, 0xc8453f, 0x9a7cc8, 0x2f9f9b], at4 = MARKETS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]); put('market', F.market, at4, 32, -1, silk); // 七市和市官
   at4.forEach((q, i) => field.add('goods-' + i, mat.stone, [[F.goods(MARKETS[i].kind), 34 * near]], [q]));
   for (const [x, , z, a] of at4) for (const e of [-1, 1]) flags.push([x + (a ? 4.6 : e * 17.6), 0, z + (a ? e * 17.6 : 4.6), a]);
-  field.add('banner', mat.stone, [[F.banner(1), 60 * near], [F.banner(0), 240]], flags, flags.map((_, i) => silk[(i * 3) % 8])); put('dhvaja', F.dhvaja, PILLARS.map((c) => [c.x, 0, c.z]), 45);
+  field.add('banner', mat.stone, [[F.banner(), 240]], flags, flags.map((_, i) => silk[(i * 3) % 8])); put('dhvaja', F.dhvaja, PILLARS.map((c) => [c.x, 0, c.z]), 45);
   await pause(); signal?.throwIfAborted();
 
   // ---- 四园：石垛和悬着的宝盖 ----
