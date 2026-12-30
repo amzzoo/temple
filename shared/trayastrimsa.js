@@ -32,11 +32,14 @@ export const POOL = freeze({ x: 169.5, z: 169.5, half: 15.1 });         // 难�
 export const TREE = freeze({ x: -169.5, z: -169.5, r: 2.2 });           // 昼度树：树干连露出地面的根
 export const NAGA = freeze({ x: 200, z: -200, half: 59 });              // 伊罗钵龙宫：连水面，走到西岸、南岸为止
 export const SHORE = NAGA.x - NAGA.half;                                 // 岸线：x = SHORE、z = -SHORE
-// 别的天宫：big 是百由旬的（30 米），小的 15 米，四座一组
+// 城里的里坊：「四陌相通，行列分明皆如棊道，四門通達、東西相見」（立世二，论）。big 一坊一座百由旬的天宫（30 米），别的一坊九座小的
 export const COMPOUNDS = freeze([
-  ...[-1, 1].flatMap((s) => [{ x: s * 28.5, z: 72, hx: 15.5, hz: 19, big: true }, { x: s * 72, z: 24, hx: 19, hz: 19, big: true }, { x: s * 72, z: -24, hx: 19, hz: 19, big: true }, { x: s * 72, z: 72, hx: 19, hz: 19 }, { x: s * 72, z: -72, hx: 19, hz: 19 }]),
+  ...[-1, 1].flatMap((s) => [{ x: s * 28.5, z: 72, hx: 15.5, hz: 19, big: true }, { x: s * 72, z: 24, hx: 19, hz: 19, big: true }, { x: s * 72, z: -24, hx: 19, hz: 19 }, { x: s * 72, z: 72, hx: 19, hz: 19 }, { x: s * 72, z: -72, hx: 19, hz: 19 }]),
 ].map(freeze));
-export const LODGES = freeze([[78, 169.5], [-78, 169.5], [-169.5, 78], [-169.5, -78], [-78, -169.5], [78, -169.5], [169.5, 108], [169.5, -86]].map(([x, z]) => freeze({ x, z, half: 8.5 }))); // 城外的诸小天宫
+// 七市：「第一穀米市、二衣服市、三眾香市、四飲食市、五花鬘市、六工巧市、七婬女市——處處並有市官」（立世二，论）；第八间是市官。哪一市在哪里、多大是设计
+export const MARKETS = freeze([[72, 100], [-72, 100], [100, 72], [-100, 72], [100, -72], [-100, -72], [72, -100], [-72, -100]].map(([x, z], i) => freeze({ x, z, hx: Math.abs(z) > 90 ? 18 : 5, hz: Math.abs(z) > 90 ? 5 : 18, kind: i })));
+// 城外的天村：「是其城外，多有諸天遍滿國土」「復有天州、天郡、天縣、天村，周匝遍布須彌山上」（立世二，论）。一条是一排小天宫，n 是几座
+export const VILLAGES = freeze([0, 1, 2, 3].flatMap((k) => [-1, 1].flatMap((s) => [[74.5, 148, 14.5, 2], [117.5, 148, 14.5, 2], [96, 193.5, 36, 5]].map(([u, v, h, n]) => { const [x, z] = [[s * u, v], [v, -s * u], [-s * u, -v], [-v, s * u]][k]; return freeze({ x, z, hx: k % 2 ? 7.5 : h, hz: k % 2 ? h : 7.5, n }); }))));
 // 进了门两旁的莲池：「又有諸池花林果樹」（起世六）；哪几座门有、多大是设计。北门里面是帝释宫，不放
 export const PONDS = freeze([-1, 1].flatMap((s) => [{ x: s * 28, z: 100, hx: 13, hz: 4.5 }, { x: 100, z: s * 28, hx: 4.5, hz: 13 }, { x: -100, z: s * 28, hx: 4.5, hz: 13 }]).map(freeze));
 // 宝幢：大路两旁、堂前
@@ -48,10 +51,9 @@ export const ROWS = freeze((() => {
     out.push([s * 9.6, 72, w, 19]);                                                 // 城里大路两旁
     for (const e of [-1, 1]) {
       for (const k of [-1, 1]) out.push([s * 30.6, k * (g + e * 17), w, 13], [k * (g + e * 17), s * 30.6, 13, w]); // 四园两边
-      for (const [a, b] of [[37, 64], [92, 126]]) for (const k of [-1, 1]) {        // 四园到四角的路两旁
-        const m = (a + b) / 2, h = (b - a) / 2;
-        out.push([s * m, k * g + e * 8, h, w]);
-        if (!(s > 0 && (k > 0 ? a < 90 : true))) out.push([s * g + e * 8, k * m, w, h]);
+      for (const [a, b] of e < 0 ? [[60, 90], [102, 126]] : [[37, 126]]) for (const k of [-1, 1]) { // 四园到四角的路两旁
+        const row = (from) => [(from + b) / 2, (b - from) / 2], [m, h] = row(a), [n, l] = row(s > 0 && k > 0 ? Math.max(a, 60) : a); // 东边往宝阶的路口空出来
+        out.push([s * m, k * g + e * 8, h, w], [s * g + e * 8, k * n, w, l]);
       }
     }
   }
@@ -85,7 +87,7 @@ export function buildTrayastrimsa() {
   blocks.palace = [[-p.half, p.z - p.half], [p.half, p.z - p.half], [p.half, pz], [p.steps, pz], [p.steps, pz + p.front], [-p.steps, pz + p.front], [-p.steps, pz], [-p.half, pz]];
   COMPOUNDS.forEach((c, i) => { blocks[`compound${i}`] = box(c.x, c.z, c.hx, c.hz); });
   PONDS.forEach((c, i) => { blocks[`pond${i}`] = box(c.x, c.z, c.hx, c.hz); });
-  LODGES.forEach((c, i) => { blocks[`lodge${i}`] = box(c.x, c.z, c.half, c.half); });
+  for (const [k, list] of [['market', MARKETS], ['village', VILLAGES]]) list.forEach((c, i) => { blocks[`${k}${i}`] = box(c.x, c.z, c.hx, c.hz); });
   PILLARS.forEach((c, i) => { blocks[`pillar${i}`] = box(c.x, c.z, c.r, c.r); });
   ROWS.forEach((r, i) => { blocks[`row${i}`] = box(...r); });
   for (const [k, g] of Object.entries(GARDENS)) for (const s of [-1, 1]) {

@@ -5,6 +5,9 @@ import { BAND } from './traya-look.js';
 
 const TURN = Math.cos(2.5 * Math.PI / 180), MOVE = 1.2; // 镜头转过几度、走了几米才重排；取舍时留这么多余量
 
+// 同一份几何给两个 mesh 用，各有各的 swap
+function own(g) { if (!g.attributes.swap) return g; const o = new T.BufferGeometry(); o.index = g.index; for (const [k, a] of Object.entries(g.attributes)) if (k !== 'swap') o.setAttribute(k, a); o.boundingSphere = g.boundingSphere; return o; }
+
 export function createField(root) {
   const kinds = [], pose = new T.Object3D(), tone = new T.Color(), eye = new T.Vector3(1e9, 0, 0), look = new T.Vector3(), way = new T.Vector3(), at = new T.Vector3(), box = new T.Frustum(), wide = new T.PerspectiveCamera(), m4 = new T.Matrix4();
   let shape = '';
@@ -15,7 +18,8 @@ export function createField(root) {
       pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); pose.matrix.toArray(M, i * 16);
       at.copy(ball.center).applyMatrix4(pose.matrix); R.set([at.x, at.y, at.z, ball.radius * Math.max(sx, sy, sz)], i * 4); if (tint) tone.setHex(tint[i]).toArray(K, i * 3);
     });
-    let from = 0; const meshes = levels.map(([geometry, to], j) => {
+    let from = 0; const meshes = levels.map(([shape, to], j) => {
+      const geometry = own(shape);
       const mesh = new T.InstancedMesh(geometry, material, n); mesh.name = j ? `${name}-${j === levels.length - 1 ? 'far' : 'mid'}` : name; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.instanceMatrix.array.set(M);
       if (tint) { mesh.instanceColor = new T.InstancedBufferAttribute(K.slice(), 3); mesh.instanceColor.setUsage(T.DynamicDrawUsage); }
       const swap = new Float32Array(n * 2); for (let i = 0; i < n; i++) { swap[i * 2] = from; swap[i * 2 + 1] = Math.min(to, 1e6); } geometry.setAttribute('swap', new T.InstancedBufferAttribute(swap, 2));
@@ -26,9 +30,9 @@ export function createField(root) {
   // camera：现在的镜头。没有镜头时（测试）全部画最细的
   function update(camera, force) {
     camera.getWorldDirection(way); at.setFromMatrixPosition(camera.matrixWorld);
-    const now = `${camera.fov},${camera.aspect}`; if (!force && now === shape && at.distanceTo(eye) < MOVE && way.dot(look) > TURN) return false;
+    const now = `${camera.fov},${camera.aspect},${camera.view?.offsetY}`; if (!force && now === shape && at.distanceTo(eye) < MOVE && way.dot(look) > TURN) return false;
     shape = now; eye.copy(at); look.copy(way);
-    wide.fov = Math.min(170, camera.fov + 7); wide.aspect = camera.aspect * 1.08; wide.near = .1; wide.far = camera.far; wide.updateProjectionMatrix(); box.setFromProjectionMatrix(m4.multiplyMatrices(wide.projectionMatrix, camera.matrixWorldInverse));
+    wide.fov = Math.min(170, camera.fov + 7); wide.aspect = camera.aspect * 1.08; wide.near = .1; wide.view = camera.view; wide.far = camera.far; wide.updateProjectionMatrix(); box.setFromProjectionMatrix(m4.multiplyMatrices(wide.projectionMatrix, camera.matrixWorldInverse));
     const P = box.planes;
     for (const { M, R, K, n, meshes } of kinds) {
       const take = meshes.map(() => 0);
@@ -45,5 +49,7 @@ export function createField(root) {
     }
     return true;
   }
-  return { add, update, kinds, sees: (b) => box.intersectsBox(b) }; // sees：这一块（Box3）在不在镜头里
+  // 先用粗的顶着，细的建好了再换上
+  const refine = (mesh, geometry) => { const old = mesh.geometry; geometry.setAttribute('swap', old.attributes.swap); mesh.geometry = geometry; old.dispose(); };
+  return { add, update, refine, kinds, sees: (b) => box.intersectsBox(b) }; // sees：这一块（Box3）在不在镜头里
 }

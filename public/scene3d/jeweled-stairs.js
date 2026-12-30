@@ -250,7 +250,7 @@ export async function buildStairs({ lowPower = false, signal, sea = -drop - 2.5,
     }
   });
   // 近处细、远处粗；细的那一圈多大照看得出差别的距离定
-  const W = 2 * (half + EDGE), R = lowPower ? 1 : 6;
+  const W = 2 * (half + EDGE), R = lowPower ? 1 : 2;
   const pair = (name, list, fine, plain, r = R) => { swaps.near(add(name, fine, list), r); swaps.far(add(name + '-far', plain, list), r); };
   pair('step', steps, stepShape(W, lowPower ? 12 : 18), stepShape(W, 0));
   pair('curb', curbs, curbShape(true), curbShape(false)); pair('post', posts, postShape(true), postShape(false));

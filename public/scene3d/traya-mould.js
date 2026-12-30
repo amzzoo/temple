@@ -116,7 +116,7 @@ export class Mould {
   }
   // 柱：覆莲柱础、束腰的柱身、莲花柱头
   column(x, z, y, h, r, hex, mark = [K.diaper, r * .9, 0]) {
-    const n = [4, 5, 10][this.lod]; if (this.lod < 2) return this.lathe(x, z, [[r * 1.1, y], [r * .95, y + h - r * 2, hex, mark], [r * 1.5, y + h, C.gold]], n);
+    const n = this.lod > 1 && r < .22 ? 8 : [4, 5, 10][this.lod]; if (this.lod < 2 || r < .22) return this.lathe(x, z, [[r * 1.1, y], [r * .95, y + h - r * 2, hex, mark], [r * 1.5, y + h, C.gold]], n);
     return this.lathe(x, z, [[r * 1.7, y], [r * 1.7, y + r * .3, C.deep], [r * 1.5, y + r * .7, C.shell, [K.petals, r * .3, r * .2]], [r * 1.12, y + r * 1.1, C.gold], [r, y + r * 1.45, C.gold], [r * .96, y + h * .3, hex, mark], [r * 1.08, y + h * .3 + r * .2, C.gold], [r * .95, y + h * .3 + r * .6, C.gold], [r * .86, y + h - r * 2.4, hex, mark], [r * 1.35, y + h - r * 1.2, C.shell, [K.petals, r * .3, r * .5]], [r * 1.6, y + h - r * .5, C.gold], [r * 1.6, y + h, C.gold]], n);
   }
   bud(x, y, z, r, hex = C.crystal) { return this.lathe(x, z, [[r * .5, y], [r, y + r * .7, hex], [r * .7, y + r * 1.6, hex], [.001, y + r * 2.5, hex]], this.lod > 1 ? 7 : 4); }

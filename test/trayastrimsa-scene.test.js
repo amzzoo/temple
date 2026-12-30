@@ -9,15 +9,16 @@ import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 const loaded = new Set();
-globalThis.fetch = async (url) => { const b = readFileSync(new URL('../public' + url, import.meta.url)); loaded.add(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
+globalThis.fetch = async (url) => { const b = readFileSync(new URL('../public' + url, import.meta.url)); loaded.add(url); return { ok: true, blob: async () => ({}), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
+globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
 const { LAYOUT } = await import('../public/scene3d/jeweled-stairs.js');
 const { buildScene, CROWN, CLOUD_Y, VIEW } = await import('../public/scene3d/trayastrimsa-scene.js');
-const { clearance } = await import('../public/scene3d/traya-far.js');
+const { CITIES, clearance } = await import('../public/scene3d/traya-far.js');
 const { ROADS } = await import('../public/scene3d/traya-land.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildTrayastrimsa();
 // 还没有镜头时，全部是近处的细版本；中、远的版本（-mid、-far）后面的测试才用到
 const solid = []; built.root.traverse((o) => { if (o.isMesh && o.visible && !['sky', 'cloud-sea', 'billows', 'veils'].includes(o.name)) solid.push(o); });
-const STAIR = solid.filter((o) => o.name.startsWith('stairs-')), REST = solid.filter((o) => !o.name.startsWith('stairs-') && !o.name.startsWith('far-'));
+const STAIR = solid.filter((o) => o.name.startsWith('stairs-')), REST = solid.filter((o) => !o.name.startsWith('stairs-') && !o.name.startsWith('far-') && !o.name.startsWith('backdrop'));
 
 function triangles(o, each, near = null) { // 每个三角形的世界坐标；near：[x0, z0, x1, z1] 以外的那几个不看
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = (ix ? ix.count : p.count), m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3()), ball = new T.Sphere(); if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
@@ -38,7 +39,7 @@ test('共享地图里挡路的每一样，画面上同一个地方都有东西�
 
 test('能走的地方，膝盖到头顶之间没有东西挡着', () => {
   const bad = new Map(), p = new T.Vector3();
-  for (const o of solid) if (!o.name.startsWith('far-')) triangles(o, (a, b, c) => {
+  for (const o of solid) if (!o.name.startsWith('far-') && !o.name.startsWith('backdrop')) triangles(o, (a, b, c) => {
     const lo = Math.min(a.y, b.y, c.y), hi = Math.max(a.y, b.y, c.y), top = elevation(Math.min(a.x, b.x, c.x)); if (lo > top + 1.75 || hi < elevation(Math.max(a.x, b.x, c.x)) + .5) return;
     const n = Math.min(80, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / .3));
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
@@ -69,12 +70,13 @@ test('平地没有破洞；高低照经文：昼度树高是伸出的两倍，�
   const box = (name) => { const b = new T.Box3(); triangles(solid.find((o) => o.name === name), (...v) => { for (const p of v) b.expandByPoint(p); }); return b; };
   const crown = box('day-tree-crown'), reach = (crown.max.x - crown.min.x) / 2; assert.equal(CROWN.height, 2 * CROWN.reach); assert.ok(Math.abs(crown.max.y / reach - 2) < .35, `${crown.max.y.toFixed(1)} / ${reach.toFixed(1)}`); assert.ok(crown.min.y > 3); assert.ok(Math.abs((crown.max.x + crown.min.x) / 2 - TREE.x) < 3);
   const top = box('palace').max.y; for (const n of ['hall', 'gate', 'corner', 'wall', 'palace-big']) assert.ok(box(n).max.y < top - 5, `${n} ${box(n).max.y.toFixed(1)} / ${top.toFixed(1)}`); console.log('帝释宫高', top.toFixed(1), '善法堂', box('hall').max.y.toFixed(1), '角楼', box('corner').max.y.toFixed(1), '门楼', box('gate').max.y.toFixed(1));
-  assert.ok(CITY.gateHeight / 1.3 > 15); const b = box('palace'); assert.ok(b.max.x <= PALACE.half + .2 && b.min.z >= PALACE.z - PALACE.half - .2); for (const k of Object.keys(GARDENS)) assert.equal(solid.find((o) => o.name === 'stones-' + k).count, 2);
+  assert.ok(CITY.gateHeight / 1.3 > 15); const b = box('palace'); assert.ok(b.max.x <= PALACE.half + .2 && b.min.z >= PALACE.z - PALACE.half - .2); for (const [k, n] of ['plain', 'jewel'].map((q) => [q, 4])) assert.equal(solid.find((o) => o.name === 'stones-' + k).count, n); // 东园、北园一种，南园、西园夹七宝的压线
   assert.ok(box('hall').max.y > HALL.height + 10); assert.ok(NAGA.half > POOL.half * 3);
 });
 
 test('远景都在飞行边界外 30 米以上；路不压在挡路的东西上', () => {
-  assert.ok(clearance() > 30, String(clearance()));
+  assert.ok(clearance() > 30, String(clearance())); assert.equal(CITIES.length, 32); // 「四面各八城」
+  const b = built.root.getObjectByName('backdrop-city').geometry, p = b.attributes.position, f = w.flyBounds; assert.ok(b.index.count / 3 < 29000, String(b.index.count / 3)); for (let i = 0; i < p.count; i++) assert.ok(Math.max(f.x0 - p.getX(i), p.getX(i) - f.x1, f.z0 - p.getZ(i), p.getZ(i) - f.z1) > 30);
   for (const [x0, z0, x1, z1] of ROADS) for (let i = 0; i <= 20; i++) { const x = x0 + (x1 - x0) * i / 20, z = z0 + (z1 - z0) * i / 20; if (Math.max(Math.abs(x), Math.abs(z)) < 211) assert.ok(Object.values(w.blocks).filter((p) => p.length < 14).every((p) => { const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return !(x > Math.min(...xs) + 1 && x < Math.max(...xs) - 1 && z > Math.min(...zs) + 1 && z < Math.max(...zs) - 1); }) || Math.max(Math.abs(x), Math.abs(z)) > 105 || Math.max(Math.abs(x), Math.abs(z)) < 16, `${x},${z}`); }
 });
 

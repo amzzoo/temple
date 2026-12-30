@@ -13,7 +13,7 @@ export const glsl = (hex, k = 1) => { const [r, g, b] = rgb(hex, k); return `vec
 // 天色：下面是暖的光（日月在云下），上面是琉璃的蓝
 export const SKY = `vec3 heaven(vec3 d){ float h=d.y; vec3 c=mix(${glsl(0xe3e2dc)},${glsl(0xfbe6c0)},smoothstep(-.04,.06,h)); c=mix(c,${glsl(0xc3d6e2)},smoothstep(.05,.2,h)); c=mix(c,${glsl(0x6ba0d2)},smoothstep(.13,.5,h)); c=mix(c,${glsl(0x3563ab)},smoothstep(.42,.95,h));
   float s=dot(normalize(d.xz+vec2(1e-4)),vec2(-.53,.85)); return c*(1.+.1*s*(1.-smoothstep(.0,.5,h)))+vec3(.10,.065,.02)*smoothstep(.2,1.,s)*(1.-smoothstep(.0,.35,abs(h))); }`;
-const HAZE = `{ vec3 to=wpos-cameraPosition; float fd=length(to); to/=fd; float fa=(1.-exp(-pow(fd*.0021,1.65)))*mix(1.,.62,smoothstep(0.,110.,wpos.y)); gl_FragColor.rgb=mix(gl_FragColor.rgb,heaven(vec3(to.x,clamp(to.y*.6+.015,.0,.3),to.z)),fa); }`;
+const HAZE = `{ vec3 to=wpos-cameraPosition; float fd=length(to); to/=fd; float fa=(1.-exp(-pow(fd*.0028*mix(1.,.6,smoothstep(12.,80.,cameraPosition.y)),1.55)))*mix(1.,.6,smoothstep(0.,90.,wpos.y))*.94; gl_FragColor.rgb=mix(gl_FragColor.rgb,heaven(vec3(to.x,clamp(to.y*.6+.015,.0,.3),to.z)),fa); }`;
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 // 镜头和访客之间的东西打成网点
 const PEEK = `if(peek.w>.5){ vec3 ab=peek.xyz-cameraPosition, ap=wpos-cameraPosition; float t=dot(ap,ab)/dot(ab,ab); if(t>.0&&t<.9){ float d=length(ap-ab*t); if(d<.9+${DOTS}) discard; } }\n`;
@@ -38,7 +38,7 @@ vec3 ornament(vec3 c){
     float e=length(vec2(x*.96,p.y-.42)); c=mix(c,GOLD*(.7+.6*step(.17,e)),(1.-smoothstep(.34,.36+px,e))*step(p.y,.95)); c=mix(c,GOLD*.95,smoothstep(b.x*.9,b.x*.93,p.y)); }
   else if(k<2.5){ float s=b.x; vec2 q=fract(p/s)-.5; float vis=1.-smoothstep(.12*s,.45*s,px), l=bar((abs(q.x)+abs(q.y)-.5)*s,.045*s,px)*vis, f=(1.-smoothstep(.95,1.05+px/s*4.,rose(q,8.)/.27))*vis, z=(1.-smoothstep(.07,.09,length(q)))*vis;
     vec2 q2=fract(p/s+.5)-.5; float n=(1.-smoothstep(.09,.11,length(q2)))*vis; ornH=.035*s*(l+f*.9+n);
-    if(gold){ c*=mix(1.,.78,vis); c=mix(c,c*1.55,l); c=mix(c,SHELL*.85,f); c=mix(c,LAPIS,max(z,n)); } else { c=mix(c,GOLD,max(l*.9,f*.75)); c=mix(c,RUBY,z); c=mix(c,SHELL,n); } }
+    if(gold){ vec3 o=c; c*=mix(1.,.6,vis); c=mix(c,o*1.12,max(l,f*.85)); c=mix(c,RUBY,z); c=mix(c,LAPIS,n); } else { c=mix(c,GOLD,max(l*.9,f*.75)); c=mix(c,RUBY,z); c=mix(c,SHELL,n); } }
   else if(k<4.5){ float a=b.x*.93, d=max(ogee(p,a,b.y*.97),-p.y-b.y*.97), vis=1.-smoothstep(.06*a,.3*a,px); vec3 w=c, i=k<3.5?lotus(c*(.5+.6*smoothstep(b.y,-b.y,p.y)),p-vec2(0.,b.y*.05),a*.6,px,gold):glowing(p,a,px);
     if(k<3.5){ i=mix(i,GOLD,bar(d+.27*a,.018*a,px)*vis); float st=abs(p.x)-.05*a*(1.+.6*sin(p.y*6./a)); i=mix(i,GOLD*.9,(1.-smoothstep(0.,px*1.5,st))*step(p.y,-b.y*.22-a*.1)*vis); }
     vec3 sp=GOLD*.62; vec2 q=fract(p/(a*.36))-.5; sp=mix(sp,GOLD*1.15,(1.-smoothstep(.3,.36,rose(q,4.)))*vis); c=d>0.?sp:d>-.05*a?SHELL:d>-.19*a?GOLD*(.8+.35*sin((d/a+.19)*22.)):i*mix(.55,1.,smoothstep(-.19*a,-.34*a,d)); ornH+=d>-.19*a&&d<0.?.05*a:0.; }
@@ -120,7 +120,7 @@ export function materials({ fin, tex, peek, clock, area, lowPower }) {
         float plot=max(abs(hi-${GARDENS.east.x.toFixed(1)}),lo)-${GARDEN_HALF.toFixed(1)};
         if(plot<1.){ vec3 k; float swirl=n1*9.+n2*2.+dot(p,vec2(.03,.05)); // 四园各有自己的地色
           if(a.x>a.y) k=p.x>0.?mix(${glsl(0xc98a5c)},${glsl(0xecd199)},smoothstep(.25,.7,n1)):mix(${glsl(0x6d97c6)},${glsl(0xa9d6cf)},smoothstep(.3,.62,n1));
-          else k=p.y>0.?.52+.2*cos(vec3(0.,2.1,4.2)+swirl):mix(${glsl(0xecb2bd)},${glsl(0xf7ede4)},smoothstep(.3,.65,n1));
+          else k=p.y>0.?mix(${glsl(0xd9e6d2)},.5+.3*cos(vec3(0.,2.1,4.2)+floor(swirl*1.4)*1.7),.3+.25*smoothstep(.3,.7,n2)):mix(${glsl(0xecb2bd)},${glsl(0xf7ede4)},smoothstep(.3,.65,n1));
           vec2 q=fract(p/7.)-.5; float r=rose(q*7.,8.)/2.3, m=1.-smoothstep(1.,1.+px,r); k*=.7+.42*fa.r+.1*n3; k=mix(k,k*1.35+.05,m*near8*.8); k=mix(k,${glsl(C.gold)},line(r-1.,.03)*near8*.8); k=mix(k,petal,fk);
           float on=1.-smoothstep(-.8,.0,plot); c=mix(c,k,on*.92); soft=mix(soft,.6,on); float e=max(line(plot+.3,.3),line(plot+1.8,.09)); c=mix(c,mix(${glsl(C.gold)},${glsl(C.lapis)},line(plot+.3,.13)),e); gilt=max(gilt*(1.-on),e*.8); }
         // 昼度树的花光照在周围的地上：「花色遍照」（立世三）

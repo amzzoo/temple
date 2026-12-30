@@ -27,7 +27,7 @@ function storey(m, { hw, hd = hw, y, h, body = C.shell, post = C.ruby, bays = 5,
       if (lod) for (let j = 0; j <= bays; j++) { if (j === bays) continue; m.column(-W * .95 + j / bays * W * 1.9, D * .95, base, ch, hw * .035 + h * .012, post); }
       m.box(-W, base + ch, D - h * .06, W, base + ch + h * .13, D + h * .03, C.lapis, { side: [K.beads, h * .06, 0], r: .05 });
       if (rail && lod) m.rail(-W, D, W, D, base, h * .17);
-      if (lod > 1) for (let j = 0, n = bays * 2; j < n; j++) { const x = -W + (j + .5) / n * W * 2; m.box(x - h * .03, y + h, D - h * .05, x + h * .03, y + h * 1.05, D + h * .16, C.gold, { r: .02 }); m.box(x - h * .055, y + h * 1.04, D + h * .02, x + h * .055, y + h * 1.09, D + h * .24, j % 2 ? C.teal : C.ruby, { r: .02 }); } // 斗栱
+      if (lod > 1 && h > 5) for (let j = 0, n = bays * 2; j < n; j++) { const x = -W + (j + .5) / n * W * 2; m.box(x - h * .03, y + h, D - h * .05, x + h * .03, y + h * 1.05, D + h * .16, C.gold, { r: .02 }); m.box(x - h * .055, y + h * 1.04, D + h * .02, x + h * .055, y + h * 1.09, D + h * .24, j % 2 ? C.teal : C.ruby, { r: .02 }); } // 斗栱
     });
   }
   return y + h;
@@ -55,10 +55,10 @@ function wallFace(m, w, gold) { // 朝 +z 的一面，墙面在 z = 0
   for (const x of [-w / 4, w / 4]) m.arch(x, 1.7, 0, 5, 10.2, FRAME, [x < 0 ? (gold ? C.lapis : C.ruby) : (gold ? C.teal : C.deep), K.lotus]);
   for (const x of [-h, 0]) { m.box(x - .55, 1.6, -.1, x + .55, 12.7, .62, main, { side: [K.diaper, 1.1, 0], r: .1 }); if (lod > 1) { m.box(x - .72, 1.6, -.1, x + .72, 2.5, .8, C.shell, { side: [K.petals, .24, .45] }); m.box(x - .72, 11.7, -.1, x + .72, 12.6, .85, C.gold, { side: [K.beads, .3, 0] }); } }
   band(12.6, 13.9, .75, gold ? C.ruby : C.lapis, [K.petals, .5, .65]); band(13.9, 14.4, 1.15, C.gold, [K.beads, .25, 0]);
-  m.as([K.diaper, 1.1, 0], () => m.quad([-h, 14.4, 0], [h, 14.4, 0], [h, 22.6, 0], [-h, 22.6, 0], gold ? C.silver : C.shell, .86));  // 第二层：一排透光的拱窗
+  m.as([K.diaper, 1.1, 0], () => m.quad([-h, 14.4, 0], [h, 14.4, 0], [h, 22.6, 0], [-h, 22.6, 0], gold ? C.lapis : C.teal, .72));  // 第二层：一排透光的拱窗
   for (let i = 0; i < 4; i++) { const x = -h + (i + .5) * w / 4; if (lod > 1) m.arch(x, 14.8, 0, 2.5, 6.9, [[0, .05, C.gold], [.04, .3, C.gold], [.22, .3, C.shell], [.26, .05, C.gold]], [C.shell, K.lattice], 8); else m.pane(x, 14.6, .06, 2.7, 7.2, C.gold, K.window); m.column(x - w / 8, .35, 14.4, 7.8, .26, i % 2 ? C.lapis : C.ruby, [K.diaper, .4, 0]); }
   band(22.4, 23.3, .8, C.crystal, [K.petals, .36, .45]); band(23.3, 23.7, 1, C.gold);
-  for (let i = 0; i < 6; i++) { const x = -h + (i + .5) * w / 6; m.pane(x, 23.7, .05, w / 6, 4.6, SEVEN[(i * 2 + (gold ? 3 : 2)) % 7], K.niche); }
+  for (let i = 0; i < 6; i++) { const x = -h + (i + .5) * w / 6; m.pane(x, 23.7, .05, w / 6, 4.6, (gold ? [C.lapis, C.teal] : [C.ruby, C.lapis])[i % 2], K.niche); }
   if (lod > 1) for (let i = 0; i < 6; i++) { const x = -h + i * w / 6; m.box(x - .2, 23.7, 0, x + .2, 28.2, .35, C.gold); m.box(x - .3, 27, 0, x + .3, 28.3, 1.1, C.gold, { r: .12 }); }
   band(28.2, 29, 1.15, C.agate, [K.petals, .4, .4]); band(29, H, 1.75, main, [K.beads, .55, 0], .2);                // 出檐
 }
@@ -147,6 +147,7 @@ export function dharmaHall(lod) {
     m.box(-h, W, h - t, h, W + 1.4, h + .15, C.lapis, { side: [K.beads, .7, 0], r: .1 }); m.box(-h - .2, W + 1.4, h - t, h + .2, W + 2, h + .5, C.gold, { side: [K.petals, .3, .3], r: .1 });
     if (lod > 1) for (let j = 0; j < 15; j++) { const x = -h + (j + .5) / 15 * h * 2; m.box(x - .22, W + 2, h - .6, x + .22, W + 2.5, h + 1.3, C.gold); m.box(x - .4, W + 2.4, h - .2, x + .4, W + 2.9, h + 2.2, j % 2 ? C.teal : C.ruby); m.box(x - .55, W + 2.8, h + .4, x + .55, W + 3.2, h + 3, C.gold); }
   });
+  for (const [z, f] of [[-h + .5, 0], [-h + .3, Math.PI]]) m.at(0, 0, z, f, () => { for (let i = 0; i < 9; i++) { const w = d * 2 / 9, x = -d + (i + .5) * w; m.as([K.diaper, .9, 0], () => m.quad([x - w / 2, 2.6 + .5 * Math.abs(i - 4) / 4, i % 2 ? .12 : 0], [x + w / 2, 2.6 + .5 * Math.abs(i - 4) / 4, i % 2 ? 0 : .12], [x + w / 2, W - 3, i % 2 ? 0 : .12], [x - w / 2, W - 3, i % 2 ? .12 : 0], 0x173a6e, i % 2 ? .62 : .5)); } }); // 后殿门头顶以上垂一幅深青的帷：座的背后要暗
   // 天花、藻井：中柱顶到这里
   m.box(-h, top, -h, h, top + .3, h, C.lapis); m.as([K.coffer, 3.02, 0], () => m.quad([-h, top, -h], [h, top, -h], [h, top, h], [-h, top, h], C.lapis)); for (let i = 0; i < 4; i++) m.at(0, 0, 0, i * Math.PI / 2, () => m.pane(0, W + 1.4, -h + t, h * 2 - t * 2, top - W - 1.4, C.ruby, K.petals));
   if (lod > 1) m.lathe(0, HALL.pillarZ, [[5, top - .05], [4.8, top - .9, C.gold], [4.1, top - 1, C.gold], [3.9, top - .7, C.deep, [K.petals, .5, .3]], [2.6, top - .7, C.deep], [2.4, top - 1.6, C.gold], [.6, top - 1.7, C.gold]].map(([r, y, ...q]) => [r, y, ...q]), 24);
@@ -163,10 +164,12 @@ export function throne(lod) { // 帝释座：一由旬见方，高到人的头�
   for (const e of [-1, 1]) { m.box(e * 2.75 - .28, 1.95, -1.6, e * 2.75 + .28, 3.9, 1.6, C.gold, { side: [K.diaper, .5, 0] }); m.finial(e * 2.75, 3.85, 1.35, .3); }
   m.at(0, 0, -1.62, 0, () => m.arch(0, 1.95, 0, 5, 7.6, [[-.5, -.2, C.gold], [-.45, .15, C.gold], [-.1, .25, C.shell], [.1, .05, C.gold], [.3, .2, C.ruby], [.55, .02, C.gold]], [C.lapis, K.lotus])); m.at(0, 0, -1.8, Math.PI, () => m.arch(0, 1.95, 0, 5.8, 7.9, [[0, 0, C.gold]], [C.teal, K.lotus]));
   for (let i = 0; i < (lod ? 13 : 0); i++) { const a = (i / 12) * Math.PI, x = Math.cos(a) * 3.1, y = 6.4 + Math.sin(a) * 3.3; m.at(0, 0, -1.7, 0, () => m.lathe(x, 0, [[.001, y - .3], [.3, y, i % 2 ? C.ruby : C.crystal], [.001, y + .4, C.gold]], 6)); } // 背屏一圈宝珠
-  m.column(0, HALL.pillarZ, 0, HALL.height, .62, C.crystal, [K.diaper, .7, 0]); return m.done(); // 中柱
+  m.lathe(0, HALL.pillarZ, [[1.05, 0], [1.05, .5, 0x6c4a1c], [.66, .8, 0x6c4a1c], [.6, 11.5, 0x2b5560, [K.diaper, .7, 0]], [.72, 11.7, C.gold], [.72, 12.2, C.gold], [.6, 12.4, C.gold], [.55, HALL.height - 1.7, C.crystal, [K.diaper, .7, 0]], [1.1, HALL.height, C.gold]], lod > 1 ? 14 : 8); // 中柱：座后面一段压暗，座才看得出来；上半截照旧是水精
+  for (const [a, b, y] of [[s - .18, s - .06, 1.96], [2.86, 2.94, 2.62]]) { const lit = [2.1, 1.55, .72], q = (u, w) => [[-u, y, w], [u, y, w], [u, y, -w], [-u, y, -w]]; if (y < 2) { const A = q(a, a), B = q(b, b); for (let i = 0; i < 4; i++) m.quad(B[i], B[(i + 1) % 4], A[(i + 1) % 4], A[i], lit); } else m.lathe(0, .3, [[a, y - .05], [b, y, lit], [a, y + .05, lit]], n); } // 座缘一圈窄的亮边
+  return m.done();
 }
 export function seat(lod) { // 小天王的座
-  const m = new Mould(lod), n = lod > 1 ? 16 : 6; m.lathe(0, 0, [[1.02, 0], [1.05, .16, C.gold], [.8, .3, C.deep], [.8, .52, C.deep, [K.beads, .11, 0]], [1.04, .72, C.gold], [.98, .82, C.gold], [1.06, .98, C.ruby, [K.diaper, .3, 0]], [.98, 1.16, C.ruby], [.5, 1.22, C.rose], [.01, 1.24, C.rose]], n); return m.done();
+  const m = new Mould(lod), n = lod > 1 ? 16 : 6; m.lathe(0, 0, lod > 1 ? [[1.02, 0], [1.05, .05, C.gold], [1.05, .13, C.gold], [.95, .19, C.gold, [K.petals, .1, .06]], [.8, .3, C.deep], [.8, .5, C.deep, [K.beads, .1, 0]], [.98, .62, C.gold, [K.petals, .1, .08]], [1.03, .7, C.gold], [1.0, .75, C.gold], [.94, .77, 0x8f2f2e], [1.02, .82, 0xb23a37, [K.diaper, .13, 0]], [1.065, .91, C.ruby, [K.diaper, .13, 0]], [1.06, 1.0, C.ruby, [K.diaper, .13, 0]], [1.0, 1.09, C.ruby, [K.diaper, .13, 0]], [.9, 1.15, C.ruby], [.87, 1.165, C.gold], [.84, 1.16, C.gold], [.7, 1.2, 0xe08a86, [K.diaper, .11, 0]], [.35, 1.235, 0xe08a86, [K.diaper, .11, 0]], [.01, 1.24, 0xe08a86]] : [[1.02, 0], [1.05, .16, C.gold], [.8, .3, C.deep], [1.04, .72, C.gold], [1.06, .98, C.ruby], [.9, 1.16, C.ruby], [.01, 1.24, C.rose]], lod > 1 ? 28 : n); return m.done(); // 近看：圆润收边、一道细压线、淡的织纹
 }
 
 // ---------- 帝释宫：「蔽餘天宮」（俱舍十一说殊胜殿），所以全城最高；高多少经文没有写 ----------
@@ -199,7 +202,41 @@ export function palaceTiled(lod) {
   if (lod) m.four(r - .3, () => { m.rail(-r + .3, 0, -1.6, 0, .9, .95, 1.8); m.rail(1.6, 0, r - .3, 0, .9, .95, 1.8); });
   m.at(0, .9, 0, 0, () => tower(m, 0, [[5, 5.8, 2.2], [3.5, 4.6, 2], [2.2, 3.4, 2.8]], { body: C.shell, post: C.lapis, bays: 5, top: 1.4, gem: C.crystal, door: true })); return m.done();
 }
-export function palaceDomed(lod) { // 圆的：两圈柱廊、穹顶、小亭
+export function towerHouse(lod) { // 「多層高樓」：五重，细高
+  const m = new Mould(lod); m.box(-5, 0, -5, 5, .8, 5, C.lapis, { side: [K.petals, .4, .4] }); m.at(0, .8, 0, 0, () => tower(m, 0, [[3.7, 4.8, 1.3], [3.2, 4, 1.2], [2.7, 3.6, 1.1], [2.2, 3.2, 1], [1.6, 2.7, 2.6]], { body: C.shell, post: C.ruby, bays: 3, top: 1.5, gem: C.rose, door: true })); return m.done();
+}
+export function courtHouse(lod) { // 「四相應舍」：四面四座相对，中间一口池、一颗宝珠
+  const m = new Mould(lod); m.box(-7.4, 0, -7.4, 7.4, .7, 7.4, C.shell, { side: [K.petals, .35, .35], top: [K.diaper, 1.6, 0] });
+  for (let i = 0; i < 4; i++) m.at(0, .7, 0, i * Math.PI / 2, () => m.at(0, 0, 4.9, 0, () => tower(m, 0, [[2.9, 4.2, 1.9, 2], ...(i % 2 || !lod ? [] : [[1.5, 2.6, 2, 1.2]])], { body: i % 2 ? C.crystal : C.shell, post: i % 2 ? C.lapis : C.ruby, bays: 3, top: 1.2, gem: C.crystal, door: true })));
+  m.lathe(0, 0, [[2, .7], [2, 1.2, C.lapis, [K.petals, .3, .25]], [1.7, 1.3, C.gold], [1.6, 1.1, C.teal], [.4, 1.1, C.teal], [.5, 1.9, C.gold], [.9, 2.3, C.rose], [.001, 3.3, C.crystal]], [6, 8, 16][lod]); return m.done();
+}
+export const MARKET = 4.2; // 市廊的柱高
+export function market(lod) { // 市：36 × 10 米的长廊，六间，两面摆货；帷幔照每一市自己的颜色染
+  const m = new Mould(lod), a = 18, b = 5, h = MARKET; m.box(-a, 0, -b, a, .35, b, C.gold, { side: [K.beads, .17, 0], top: [K.diaper, 1.2, 0] });
+  for (const z of [-1, 1]) for (let i = 0; i <= 6; i++) m.column(-a + .45 + i * (a * 2 - .9) / 6, z * (b - .5), .35, h, lod ? .2 : .26, i % 2 ? C.lapis : C.ruby);
+  for (const z of [-1, 1]) m.box(-a, h + .35, z * (b - .5) - .25, a, h + .85, z * (b - .5) + .25, C.lapis, { side: [K.beads, .25, 0] });
+  for (let i = 0; i < 6; i++) { const x = -a + (i + .5) * 6, hi = i % 2; m.at(x, h + .85, 0, 0, () => { if (hi) { storey(m, { hw: 2.4, hd: 3, y: .2, h: 2.4, body: C.shell, post: C.ruby, bays: 3, rail: false }); m.roof({ ex: 3.3, ez: 4.6, tx: .3, tz: 2, y0: 2.6, y1: 4.6, lift: .6 }); if (lod) m.finial(0, 4.5, 0, .5); } else m.roof({ ex: 3, ez: 5.6, tx: .4, tz: 3.6, y0: 0, y1: 1.8, lift: .5 }); });
+    for (const z of [-1, 1]) m.at(x, 0, z * (b - .1), z > 0 ? 0 : Math.PI, () => m.dyed(() => { m.as([K.diaper, .8, 0], () => m.quad([-2.7, h - .55, 0], [2.7, h - .55, 0], [2.7, h + .35, -.4], [-2.7, h + .35, -.4], 0xffffff)); if (lod) for (const e of [-1, 1]) m.pane(e * 2.35, .4, -.62, .8, h - .6, 0xffffff, K.diaper, .86); })); } // 檐下的帷
+  for (const z of lod ? [-1, 1] : []) m.box(-a + 1, .35, z * 3.4 - .5, a - 1, 1.1, z * 3.4 + .5, C.shell, { side: [K.lotus, .37, .37] }); return m.done(); // 摆货的长台
+}
+// 货：0 谷米、1 衣服、2 众香、3 饮食、4 花鬘、5 工巧、6 帷幔坐垫、7 市官的案和秤；只有走近了才画
+export function goods(kind) {
+  const m = new Mould(1), top = 1.1, hue = [C.gold, C.shell, C.ruby, C.teal, C.rose, C.lapis, C.crystal, 0xf0c36a, 0xc9a3e0], pick = (i) => hue[(i * 5 + kind * 2) % hue.length];
+  const put = [(i) => m.lathe(0, 0, [[.34, 0], [.46, .34, C.bronze, [K.diaper, .16, 0]], [.4, .36, C.gold], [.24, .56, [0xf3dfae, 0xf7f1e2, 0xd99a4e, 0xe7c46c][i % 4]], [.001, .72, [0xf3dfae, 0xf7f1e2, 0xd99a4e, 0xe7c46c][i % 4]]], 10),
+    (i) => { for (let j = 0; j < 4; j++) m.box(-.36, j * .13, -.3, .36, j * .13 + .12, .3, pick(i + j), { side: [K.diaper, .16, 0] }); },
+    (i) => { m.lathe(0, 0, [[.2, 0], [.12, .1, C.gold], [.32, .3, C.gold, [K.petals, .09, .1]], [.3, .42, C.gold], [.34, .46, pick(i)], [.16, .66, C.gold, [K.beads, .05, 0]], [.001, .86, C.ruby]], 10); },
+    (i) => { m.lathe(0, 0, [[.14, 0], [.44, .2, C.silver], [.4, .22, C.gold]], 10); for (let j = 0; j < 7; j++) { const a = j / 6 * TAU, r = j ? .2 : 0; m.bud(Math.cos(a) * r, j ? .2 : .32, Math.sin(a) * r, .12, [0xe8743b, 0xe9c13d, 0xc93f4b, 0xf2a7a0][(i + j % 2) % 4]); } },
+    (i) => { for (let j = 0; j < 2; j++) for (let q = 0; q < 7; q++) { const a = q / 7 * TAU; m.bud(Math.cos(a) * (.36 - j * .09), j * .13, Math.sin(a) * (.36 - j * .09), .09, [C.rose, 0xfff3d8, 0xf0b03c, 0xd9506a][(q + j + i) % 4]); } },
+    (i) => { m.finial(0, 0, 0, .28, pick(i)); if (i % 2) m.lathe(0, 0, [[.42, 0], [.42, .06, C.gold], [.3, .08, C.ruby]], 10); },
+    (i) => m.lathe(0, 0, [[.36, 0], [.46, .1, pick(i), [K.diaper, .18, 0]], [.4, .22, pick(i), [K.diaper, .18, 0]], [.001, .26, C.gold]], 10),
+    (i) => { if (i % 3) { m.box(-.4, 0, -.12, .4, .1, .12, C.agate); m.box(-.36, .1, -.1, .36, .16, .1, C.shell); } else { m.column(0, 0, 0, .9, .04, C.gold, null); m.box(-.5, .84, -.03, .5, .9, .03, C.gold); for (const e of [-1, 1]) m.lathe(e * .46, 0, [[.02, .8], [.18, .42, C.gold], [.001, .36, C.gold]], 6); } }][kind];
+  for (const z of [-1, 1]) for (let i = 0; i < 22; i++) if (i % 4 !== 3) m.at(-16.2 + i * 1.55, top, z * 3.4, i * 1.7, () => put(i)); return m.done(0);
+}
+export function banner(lod) { // 「復於處處竪立幡幢」（立世二，论）
+  const m = new Mould(lod), n = lod ? 7 : 3; m.lathe(0, 0, [[.4, 0], [.4, .3, C.shell], [.14, .45, C.gold], [.1, 10.6, C.gold]], lod ? 8 : 4); m.finial(0, 10.6, 0, .34, C.rose); m.box(-.06, 10, -1.1, .06, 10.14, 1.1, C.gold, { r: 0 });
+  m.dyed(() => { for (let i = 0; i < n; i++) for (const f of [1, -1]) { const w = .8 - i / n * .15, x = (k) => Math.sin(k / n * 5) * .28 * k / n, a = 10 - i * 6.4 / n, b = a - 6.4 / n, q = [[x(i + 1), b, -w], [x(i + 1), b, w], [x(i), a, w], [x(i), a, -w]]; m.as([K.diaper, .55, 0], () => m.quad(...(f > 0 ? q : [q[1], q[0], q[3], q[2]]), 0xffffff, i % 2 ? .9 : 1)); } }); return m.done(0);
+}
+export function palaceDomed(lod) { // 「臺館雲聳」：高台上圆的馆，两圈柱廊、穹顶
   const m = new Mould(lod), r = 7.4, n = [6, 10, 24][lod], ring = (R, y, h, k, hex, w) => { for (let i = 0; i < k && lod; i++) { const a = i / k * TAU; m.column(Math.cos(a) * R, Math.sin(a) * R, y, h, w, hex, [K.diaper, w * .8, 0]); } };
   const wall = (R, y, h, hex) => { const k = lod > 1 ? 12 : 8; for (let i = 0; i < k; i++) { const a = i / k * TAU; m.at(Math.sin(a) * R * Math.cos(Math.PI / k), y, Math.cos(a) * R * Math.cos(Math.PI / k), a, () => m.pane(0, 0, 0, 2 * R * Math.sin(Math.PI / k), h, hex, K.window)); } };
   m.lathe(0, 0, [[r, 0], [r, .5, C.lapis, [K.petals, .35, .25]], [r - .2, .9, C.gold], [r - .9, 1.1, C.shell], [.01, 1.12, C.shell]], n); wall(4.3, 1.1, 6, C.shell); ring(5.7, 1.1, 6, 12, C.ruby, .24);
@@ -225,10 +262,12 @@ export function dhvaja(lod) { // 宝幢：一层层的宝盖和垂幔
 export function planter(lod) { // 行树的台，一格 5.5 × 3 米，树种在中间：「七重欄楯」
   const m = new Mould(lod); m.box(-2.75, 0, -1.4, 2.75, .5, 1.4, C.shell, { side: [K.petals, .25, .25], r: .05 }); if (lod) { m.box(-2.75, .5, -1.25, 2.75, .56, 1.25, 0x5a9a78); for (const e of [-1, 1]) m.at(0, .5, e * 1.3, e < 0 ? Math.PI : 0, () => m.rail(-2.75, 0, 2.75, 0, 0, .85, 2.75)); } return m.done();
 }
-export function stoneStack(key, lod) { // 石垛：「其垛柔軟，軟若天衣」，做成一层层织锦的软垫；大小照五十由旬
-  const hue = { east: [C.gold, 0xf0d9a0, C.agate, 0xe8c070], south: [C.ruby, C.gold, C.teal, C.lapis, C.shell, C.agate, C.crystal], west: [C.gold, C.lapis, 0xf0d9a0, C.ruby, C.gold, C.crystal], north: [C.shell, 0xf4c6cf, C.shell, 0xd9ccec] }[key], n = key === 'south' ? 7 : 5, H1 = 6.4 / n, m = new Mould(lod), k = [10, 18, 40][lod], rows = [[11.6, 0], [11.9, .3, C.gold], [11.5, .5, C.gold]];
-  for (let i = 0; i < n; i++) { const y = .5 + i * H1, r = 11.2 - i * (5.6 / n), hex = hue[i % hue.length], mark = lod ? [K.diaper, 1.6 - i * .12, 0] : null; rows.push([r + .3, y + H1 * .18, hex], [r + .62, y + H1 * .5, hex, mark], [r + .3, y + H1 * .82, hex, mark], [r - .1, y + H1 * .95, C.gold, lod ? [K.beads, H1 * .1, 0] : null], [r - 5.6 / n + .1, y + H1, hex]); }
-  const y = .5 + 6.4; rows.push([3, y + .15, hue[1], lod ? [K.diaper, 1.2, 0] : null], [.01, y + .3, hue[1], lod ? [K.diaper, 1.2, 0] : null]); return m.lathe(0, 0, rows, k).done();
+export function stoneStack(key, lod) { // 照每一座的颜色染：plain 的东园天金、北园车𤦲；jewel 夹七宝的压线，南园七宝、西园天金七宝。 石垛：「其垛柔軟，軟若天衣」，做成一层层织锦的软垫；大小照五十由旬
+  const band = { plain: [0xffffff], jewel: [C.ruby, C.gold, C.teal, C.lapis, C.gold, C.agate, C.crystal] }[key], silk = [0xe9e4da, 0xffffff, 0xf3e6dc];
+  const n = lod ? 9 : 4, H = 7, m = new Mould(lod), k = [12, 20, 48][lod], rows = [[11.7, 0], [11.9, .12, C.gold], [11.9, .42, C.gold, [K.beads, .16, 0]], [11.6, .55, C.gold]], R = (y) => 11.4 * Math.sqrt(Math.max(0, 1 - ((y - .5) / H) ** 2.1)); // 整个是一座圆圆的软丘
+  for (let i = 0; i < n; i++) { const y0 = .5 + H * (i / n) ** .92, y1 = .5 + H * ((i + 1) / n) ** .92, h = y1 - y0, hex = silk[i % silk.length], mark = lod ? [K.diaper, 1.5 - i * .08, 0] : null, r = (t) => R(y0 + h * t);
+    rows.push([r(0) - .02, y0 + h * .05, hex], [r(.3) + .13, y0 + h * .32, hex, mark], [r(.62) + .12, y0 + h * .64, hex, mark], [r(.88), y0 + h * .88, hex, mark]); if (lod && i < n - 1) rows.push([r(.94) + .06, y0 + h * .95, key === 'plain' ? 0xffffff : band[i % band.length], [K.beads, .12, 0]]); }
+  rows.push([.01, .5 + H, band[0]]); return m.as(null, () => m.lathe(0, 0, rows, k), true).done();
 }
 export function parasol(lod) { // 悬在石垛上空的宝盖
   const silk = 0xf7e6cc, m = new Mould(lod), n = [8, 16, 32][lod];

@@ -9,7 +9,7 @@ export const RIM = G + 8, CLOUD_Y = -23.5, SOUTH = 8; // 平台画到 RIM；G �
 const [LANE0, LANE1] = EDGE_Z, g = GARDENS.east.x, W = CITY.half, h = HALL.half, front = PALACE.z + PALACE.half + PALACE.front;
 // 阶道 [x0, z0, x1, z1, 半宽]。堂北到帝释宫、堂东到麤涩园各有「二階道」（长阿含二十）
 export const ROADS = (() => {
-  const out = [[0, h, 0, RIM, 6], [-g, 0, -h, 0, 5], [0, -RIM, 0, -104, 6], [-46, -28, 46, -28, 2.4], [-46, -105, 46, -105, 3.2], [-g, 48, g, 48, 3.4]], span = (a, b) => [Math.min(a, b), Math.max(a, b)];
+  const out = [[0, h, 0, RIM, 6], [-g, 0, -h, 0, 5], [0, -RIM, 0, -104, 6], [-46, -28, 46, -28, 2.4], [-46, -105, 46, -105, 3.2], [-g, 48, g, 48, 3.4], [-107, 93, 107, 93, 1.7], [-107, -93, -48, -93, 1.7], [48, -93, 107, -93, 1.7], [93, -107, 93, 107, 1.7], [-93, -107, -93, 107, 1.7]], span = (a, b) => [Math.min(a, b), Math.max(a, b)];
   for (const s of [-1, 1]) {
     out.push([h, s * 3.4, g, s * 3.4, 2.6], [s * 3.4, front - .5, s * 3.4, -h, 2.4], [-22, s * 22, 22, s * 22, 2.4], [s * 22, -22, s * 22, 22, 2.4], [s * 46, -105, s * 46, -28, 3], [s * 48, -28, s * 48, 126, 3.4]);
     const [a, b] = span(s * 33, s * g); out.push([a, -48, b, -48, 3.4]);
@@ -55,7 +55,7 @@ export function skirt() {
   const m = new Mould(1), side = { n: C.gold, e: C.silver, w: 0xb5dfe8, s: 0x3f78b8 }, gem = { n: C.ruby, e: C.lapis, w: C.teal, s: C.shell };
   const rows = [[0, 0], [.7, -.5], [.7, -1.5, K.petals], [-.3, -2.1], [-.3, -6, K.niche], [2.6, -7], [2.6, -8.2, K.petals], [1.8, -8.8], [1.8, -14.5, K.niche], [6, -16], [6, -17.4, K.petals], [5.2, -18], [5.2, CLOUD_Y - 5]];
   const run = (x0, z0, x1, z1, key) => { // 从 (x0, z0) 到 (x1, z1)，外面在 +z 那一边
-    const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 9.2)), w = l / n;
+    const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 13)), w = l / n;
     m.at(x0, 0, z0, Math.atan2(-(z1 - z0), x1 - x0), () => { for (let i = 0; i < n; i++) for (let j = 1; j < rows.length; j++) {
       const [a, y] = rows[j - 1], [b, q, mark] = rows[j], hex = mark === K.petals || !mark && j % 4 === 1 ? C.gold : mark === K.niche && i % 3 === 0 ? gem[key] : side[key];
       m.as(mark ? [mark, w / 2 - (mark === K.niche ? .4 : 0), (y - q) / 2] : null, () => m.quad([i * w, q, b], [i * w + w, q, b], [i * w + w, y, a], [i * w, y, a], hex, i % 2 ? 1 : .92));

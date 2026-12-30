@@ -21,7 +21,7 @@ function tuft(m, c, r, flat, count, base, grow) { // 朝外的菱形叶片，里
   }
 }
 export function treeCrown(lod) {
-  seedAt(11); const m = new Mould(lod), n = [5, 14, 46][lod], grow = [2.1, 1.35, .82][lod];
+  seedAt(11); const m = new Mould(lod), n = [4, 22, 80][lod], grow = [2.1, 1.05, .6][lod];
   m.dyed(() => { for (const [x, y, z, r] of [[0, 4.7, 0, .95], [.95, 3.7, .2, .9], [-.75, 3.95, .7, .85], [-.35, 3.4, -.95, .9], [.55, 4.1, -.75, .75], [-1.05, 3.15, -.1, .7], [.2, 3.2, 1.05, .75]]) tuft(m, V(x, y, z), r, .66, n, 1, grow); }); return m.done(0);
 }
 export function cloudTuft(lod) {
@@ -57,21 +57,21 @@ export function planting(low) {
   const grove = { east: [0, 4, 0, 5], south: [0, 1, 2, 3, 4, 5, 6], west: [2, 3, 6, 1], north: [6, 6, 1, 6] }, at = (x, z) => (Math.abs(x) > Math.abs(z) ? (x > 0 ? 'east' : 'west') : z > 0 ? 'south' : 'north');
   ROWS.forEach(([x, z, hx, hz], j) => { // 行树：树种在台里，一棵金一棵银地间着
     const long = hx > hz, half = long ? hx : hz, n = Math.max(1, Math.round(half * 2 / 5.5)), step = half * 2 / n, city = Math.max(Math.abs(x), Math.abs(z)) < CITY.half, set = grove[at(x, z)];
-    for (let i = 0; i < n; i++) { const u = -half + (i + .5) * step, X = x + (long ? u : 0), Z = z + (long ? 0 : u); planters.push([X, 0, Z, long ? 0 : Math.PI / 2, step / 5.5, 1, 1]); add(X, Z, span(1.75, 2.15) * (city ? 1.08 : 1), PAIRS[city ? (i + j) % 2 : set[(i + j) % set.length]]); }
+    for (let i = 0; i < n; i++) { const u = -half + (i + .5) * step, X = x + (long ? u : 0), Z = z + (long ? 0 : u); planters.push([X, 0, Z, long ? 0 : Math.PI / 2, step / 5.5 * .97, 1, 1]); add(X, Z, span(1.75, 2.15) * (city ? 1.08 : 1), PAIRS[city ? (i + j) % 2 : set[(i + j) % set.length]]); }
   });
   const plant = (x, z, hex, s) => { if (roadGap(x, z) > .35) flowers.push([x, z, s, hex]); };
-  const beds = { east: [0xf2b45c, 0xe8794a, 0xfff0d0], south: [0xe85d75, 0xf6c34a, 0x6fb7e8, 0xffffff, 0xa98be0, 0x66c7a4], west: [0x7ea8f0, 0xbfe4f5, 0xf3d27a], north: [0xffd2dc, 0xffffff, 0xf59bb4] };
+  const beds = { east: [0xf2b45c, 0xe8794a, 0xfff0d0], south: [0xe85d75, 0xf6c34a, 0x8fc4ea, 0xffffff, 0xb9a3e6, 0xf6a9b8], west: [0x7ea8f0, 0xbfe4f5, 0xf3d27a], north: [0xffd2dc, 0xffffff, 0xf59bb4] };
   for (const [key, g] of Object.entries(GARDENS)) {
     const bed = beds[key];
     for (const s of [-1, 1]) for (let ring = 0; ring < 5; ring++) for (let i = 0, n = 170 * k; i < n; i++) { // 每座石垛外面几圈花
       const a = (i + rnd() * .6) / n * TAU, R = STONE_R + .8 + ring * .6; if (Math.sin(a * 5 + ring * .5) < -.5) continue;
-      plant((g.x || s * STONE_OFF) + Math.cos(a) * R, (g.z || s * STONE_OFF) + Math.sin(a) * R, bed[(ring + (i % 7 === 0 ? 1 : 0)) % bed.length], span(1, 1.6));
+      plant((g.x || s * STONE_OFF) + Math.cos(a) * R, (g.z || s * STONE_OFF) + Math.sin(a) * R, bed[(ring + (i % 5 === 0 ? 1 : 0)) % bed.length], span(.7, 1.2));
     }
-    for (let i = 0; i < 420 * k; i++) { const c = i % 12, a = c * 2.4 + g.x, R = GARDEN_HALF * (.45 + .5 * ((c * .618) % 1)); plant(g.x + Math.cos(a) * R + span(-2, 2), g.z + Math.sin(a) * R + span(-1.6, 1.6), bed[c % bed.length], span(1, 1.6)); }
+    for (let i = 0; i < 420 * k; i++) { const c = i % 12, a = c * 2.4 + g.x, R = GARDEN_HALF * (.45 + .5 * ((c * .618) % 1)); plant(g.x + Math.cos(a) * R + span(-2, 2), g.z + Math.sin(a) * R + span(-1.6, 1.6), bed[(i % 5 ? c : i) % bed.length], span(.65, 1.15)); }
   }
   const reach = (x, z) => Math.max(Math.abs(x), Math.abs(z)), shore = NAGA.x - NAGA.half, clear = (x, z) => reach(x, z) > CITY.half + 1 && reach(x, z) < G - 1 && !(x > shore - 1 && z < 1 - shore) && reach(x - POOL.x, z - POOL.z) > POOL.half + .5 && Object.values(GARDENS).every((g) => reach(x - g.x, z - g.z) > GARDEN_HALF);
   for (let i = 0; i < 900 * k; i++) { const u = i / (900 * k) * 4, r = POOL.half + 1.6 + span(-.8, .8), q = (u % 1 * 2 - 1) * r, [x, z] = [[q, r], [r, -q], [-q, -r], [-r, q]][Math.floor(u) % 4]; if (Math.sin(u * 28) > -.35) plant(POOL.x + x, POOL.z + z, beds.south[Math.floor(u * 5) % 6], span(1, 1.6)); } // 池边一圈：「其池四面復有園林」
-  for (let i = 0; i < 300 * k; i++) { const x0 = span(-G, G), z0 = span(-G, G), hex = [0xffffff, 0xf7d98a, 0xf3b6c4, 0x9cc7f2][i % 4]; for (let j = 0; j < 18; j++) { const x = x0 + span(-2, 2), z = z0 + span(-1.3, 1.3); if (clear(x, z)) plant(x, z, hex, span(1, 1.6)); } } // 城外软地上的花丛：成片，不均匀铺
+  for (let i = 0; i < 300 * k; i++) { const x0 = span(-G, G), z0 = span(-G, G), hex = [0xffffff, 0xf7d98a, 0xf3b6c4, 0x9cc7f2][i % 4]; for (let j = 0; j < 18; j++) { const x = x0 + span(-2, 2), z = z0 + span(-1.3, 1.3); if (clear(x, z)) plant(x, z, j % 4 ? hex : 0xfff6e6, span(.6, 1.1)); } } // 城外软地上的花丛：成片，不均匀铺
   for (let i = 0; i < 700 * k; i++) { const a = rnd() * TAU, R = 6 + rnd() * 24; plant(TREE.x + Math.cos(a) * R, TREE.z + Math.sin(a) * R, [0xf08a7a, 0xf7c9a0, 0xe2607a][i % 3], span(1, 1.6)); } // 昼度树下的落花
   return { trees, planters, flowers };
 }
