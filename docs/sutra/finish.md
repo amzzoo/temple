@@ -37,3 +37,9 @@ const env = fin.reflections({ zenith, sky, horizon, ground }); scene.environment
 - 远处的粗版本从没有倒角的几何并点：`polish(coarse(…), { shade: 0 })`。先倒角再并点，面数会多几倍。
 - 压暗乘在顶点颜色上，颜色超过 1 的（自己发光）不压。金、银照颜色认，所以金银要用偏黄、偏蓝白的那几个色。
 - 细的栏杆、铃、珠：给 `{ refine: 0 }`。很大的平地（几百米）不要过 `polish`，在地面着色器里做；`finCarve` 刻线，`finBody` 画访客淡淡的倒影。
+
+## 前后对比（2026-12-30）
+
+每两行一处，上前下后；左近景、中中景、右全景。依次是忉利天、夜摩天、龙宫。
+
+![收工前后对比](finish.jpg)

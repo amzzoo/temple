@@ -145,7 +145,7 @@ export function finishTexture(n = 256) {
     const i = x + y * n, v = at(base, x + (bendX[i] - .5) * 90, y + (bendY[i] - .5) * 90), vein = Math.max(0, 1 - Math.abs(v - .5) * 14) ** 1.6 + .45 * Math.max(0, 1 - Math.abs(at(base, x + 90, y + 40) - .47) * 22);
     px.set([byte(cloud[i] * 255), byte(Math.min(1, vein) * 255), byte(127.5 + (at(fine, x + 1, y) - at(fine, x - 1, y)) * 420), byte(127.5 + (at(fine, x, y + 1) - at(fine, x, y - 1)) * 420)], i * 4);
   }
-  const t = new T.DataTexture(px, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  const t = new T.DataTexture(px, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return shared = t;
 }
 

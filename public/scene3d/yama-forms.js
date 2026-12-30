@@ -255,7 +255,7 @@ export function stupa() {
   m.box(-2.05, top + 1.5, -2.05, 2.05, top + 1.8, 2.05, GOLD); m.box(-1.55, top + 1.8, -1.55, 1.55, top + 2.05, 1.55, RUBY, .5);
   const c = s.height - 2.3, tall = c - (top + 2.05), h = tall / 13; for (let i = 0; i < 13; i++) { const r = 1.55 - i * .092; m.lathe(0, top + 2.05 + h * i, 0, [[r * .7, 0], [r, h * .25, GOLD], [r, h * .6, GOLD, 1.03], [r * .66, h, GOLD]], 18, 1); }
   m.lathe(0, c, 0, [[.3, 0], [1.7, -.15, GOLD], [1.75, .05, GOLD], [.7, .5, 0xffd470], [.3, .7, GOLD]], 24, 1); m.lathe(0, c + .7, 0, [[.3, 0], [.72, .45, DIAMOND, 1.35], [.5, 1, DIAMOND, 1.5], [.001, 1.6, DIAMOND, 1.6]], 12, .5);
-  return m.done({ ground: 0, refine: .2, shortest: 1 });
+  return m.done({ ground: 0, refine: .2, shortest: 1, shade: .42 });
 }
 // 真珠网：覆钵上两组斜线交织，檐下、伞盖下垂着珠串。[x, y, z, 半径]，以塔的中心为准
 export function pearls(low) {
