@@ -15,13 +15,24 @@ const smooth = x => { const v = ramp(x); return v * v * (3 - 2 * v); };
 // 设计：湖岸往水里伸一小段，走到尽头就到须弥山的海边（#673；经文没有写人怎样走到须弥山下）。
 // 只加在原来的岸线外面；高度照现有模型那里的湖底斜坡（scripts/temple.py 的 coast），走到水边为止
 export const SPIT = Object.freeze({ x: 108, half: 3, z0: 21, z1: 25.6 });
+// 设计：云顶塔院西边一条石板山路，弯进松林，走到尽头是佛光寺的山门（#714；真的佛光寺在五台山，这里只是接过去）
+export const TRAIL = Object.freeze({ x0: -90, x1: -105.4, half: 1.6 });
+export const trailZ = (x) => 2 + 6 * smooth((-96 - x) / 8);
+// 塔院西边的山坡（x < -97）：和 scripts/temple.py 的 terrain() 同一个算式，现有的模型就是这样高；重建模型时要减掉（scripts/build-land.mjs）
+export function westRise(x, z) {
+  const d = -x - 97; if (d <= 0) return 0;
+  const wave = Math.sin(.104 * x + .023 * z) + Math.sin(.24 * z + .16 * x) * .44 + .32 * Math.sin(x * .45 + z * .36);
+  return smooth(d / 22) * Math.min(1, d / 44) * (26 + wave * 9 + (25 - x) * .095);
+}
 export function elevation(x, z) {
   if (z > 23 && Math.abs(x - SPIT.x) <= SPIT.half) return -3 * smooth((Math.min(z, SPIT.z1) - 23) / 8);
-  if (x < -14) return 8 * ramp((-x - 14) / 20) + 7 * ramp((-x - 54) / 16);
+  if (x < -14) return 8 * ramp((-x - 14) / 20) + 7 * ramp((-x - 54) / 16) + westRise(x, z);
   const hill = smooth((x - 60) / 14) * smooth((116 - x) / 14) * smooth((10 - z) / 14);
   return 4 * hill + 5 * smooth((x - 115) / 14);
 }
 
+// 山路的两边：出塔院、转弯、到尽头
+const bend = [TRAIL.x0, -96, -98, -100, -102, -104, TRAIL.x1], side = (s) => bend.map((x) => [x, trailZ(x) + s * TRAIL.half]);
 export const outline = [
   [-90,-16],[-70,-16],[-70,-3],[-54,8],[-54,-5],[-34,-5],[-34,11],
   [-14,11],[-14,-9],[14,-9],[14,10],[30,10],[30,-9],[58,-9],[58,8],
@@ -31,6 +42,7 @@ export const outline = [
   [62,21],[58,17],[30,17],[30,15],[14,15],[14,16],
   [3,16],[3,22],[-3,22],[-3,16],[-14,16],[-14,15],[-34,15],[-34,17],
   [-54,17],[-54,12],[-70,1],[-70,5],[-90,5],
+  ...side(1), ...side(-1).reverse(),
 ];
 
 export const MOUNTAIN_ID = 'mountain';
@@ -45,9 +57,11 @@ export function buildMountain() {
       bell:      { x: 9,  z: 7,  reach: 3.6 },   // 钟楼
       lampstand: { x: -5, z: -5, reach: 2.8 },   // 灯台
       toSumeru:  { x: SPIT.x, z: 25, hw: SPIT.half, hd: .6, to: 'sumeru', edge: true }, // 设计：没有牌子，走到岸的尽头就换
+      toFoguang: { x: TRAIL.x1 + .6, z: trailZ(TRAIL.x1), hw: .6, hd: TRAIL.half, to: 'foguang', edge: true, seen: 13 }, // 设计：山路的尽头，没有牌子
     },
     // 从须弥山海边回来，落在岸上、面向陆地，离入口的带子 4 米多（设计）
-    arrive: { sumeru: { x: SPIT.x, z: 19, r: 1 } },
+    // 从佛光寺回来：落在山路口，面向塔院
+    arrive: { sumeru: { x: SPIT.x, z: 19, r: 1 }, foguang: { x: -95.5, z: 2, r: .8 } },
     // 走不进去的地方（已经含人物半径的余量）
     blocks: {
       garden: box(-36, 2, 1.28, 3.27),

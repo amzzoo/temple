@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { elevation, STOPS } from '../shared/land.js';
+import { elevation, STOPS, westRise } from '../shared/land.js';
 import { buildMountain } from '../shared/land.js';
 import { writeModels } from './split-models.mjs';
 const WORLD = buildMountain();
@@ -12,7 +12,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'jingshan-'));
 const grid = [];
 for (let z = -80; z <= 72; ++z) {
   const row = [];
-  for (let x = -128; x <= 208; ++x) row.push(+elevation(x, z).toFixed(4));
+  for (let x = -128; x <= 208; ++x) row.push(+(elevation(x, z) - (x < -14 ? westRise(x, z) : 0)).toFixed(4)) /* temple.py 自己加山坡 */;
   grid.push(row);
 }
 const file = join(tmp, 'land.json');

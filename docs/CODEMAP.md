@@ -100,3 +100,4 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 祇树给孤独园（#715）：地图 `shared/jeta.js`；画面 `public/scene3d/jeta-scene.js`，房舍 `jeta-forms.js`、树 `jeta-trees.js`、地面材质和光 `jeta-light.js`，都用程序画，没有模型档；竹林精舍西边的路在 `bamboo-grove.js`；考据 `docs/sutra/places/jeta.md`。
 - 兜率天（#716）：地图 `shared/tushita.js`（也写 `flyHigh`、`flySolid`：飞多高、哪些高物飞不过去，规则在 `shared/room.js` 的 `flyPath`）；画面 `public/scene3d/tushita-scene.js`（摆放、远近两种的换法），形体 `tushita-forms.js`、树和水和地 `tushita-nature.js`、天光和材质 `tushita-light.js`，没有模型档；考据 `docs/sutra/places/tushita.md`。
 - 龙宫（#705）：地图 `shared/naga.js`；画面 `public/scene3d/naga-scene.js`，形体 `naga-parts.js`、水和光 `naga-water.js`；须弥山东岸的入口 `sea-gate.js`；考据 `docs/sutra/places/naga.md`。
+- 五台山佛光寺（#714）：地图 `shared/foguang.js`；画面 `public/scene3d/foguang-scene.js`，东大殿 `foguang-hall.js`、院落山林 `foguang-yard.js`、光和材质 `foguang-look.js`、拼构件 `foguang-kit.js`；山水寺院那边的山路 `foguang-trail.js`；考据 `docs/sutra/places/foguang.md`。
