@@ -1,6 +1,6 @@
 // 飞（#713）、影子（#701）、两个版本切换（#717）合起来验：一次打开可以连着拍几项；要起飞的两项中间隔一处别的地方
 //   node scripts/shot.mjs <repo> "enter&debug&compare" <out.png> "__js.S.status==='live'" 60 scripts/shots/fly-places.mjs <sumeru|yama|keys|phone|compare|two|worship>…
-const DEST = { sumeru: [0, -60], yama: [0, -20], trayastrimsa: [0, -201], tushita: [0, 120] };
+const DEST = { sumeru: [0, -60], yama: [0, -20], trayastrimsa: [0, -201], tushita: [0, 120], nirmanarati: [-60, 20] };
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 

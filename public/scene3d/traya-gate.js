@@ -10,7 +10,7 @@ const PARTS = { ...KIT, south: { ...stone, parts: stone.parts.map((p) => (p[0] =
 
 export function build() {
   const b = new Builder(PARTS, SIZE), k = KIT, n = 7, z0 = 0, z1 = Z1, reset = (t = 1) => { b.at = [0, 0, 0, 1, 1, 0, 1]; b.tint = [t, t, t]; };
-  const arc = (r, h, t) => { const q = Math.sin(t * Math.PI / 2); return [Math.cos(t * Math.PI / 2) * r, spring + h * q * (.8 + .2 * q ** 6)]; }; reset(); // 圆拱，正中收成一个莲尖：和烘在立面图里的门洞（art/vista/kit.py 的 arch）同一个弯法
+  const arc = (r, h, t) => { const R = (h * h + r * r) / (2 * h), t0 = -Math.acos(r / R), a = t0 + (Math.PI / 2 - t0) * t; return [Math.cos(a) * R, spring + h - R + Math.sin(a) * R]; }; reset(); // 佛教的圆拱（支提窗）：大半个圆，正顶是圆的；和烘在立面图里的门洞（art/vista/kit.py 的 chaitya）同一个弯法。r 起拱处的半宽，h 拱高
   for (let i = 0; i < 3; i++) {
     const a = z0 + i * 4, c = a + 4, light = [.74, .5, .56][i];
     for (const s of [-1, 1]) {

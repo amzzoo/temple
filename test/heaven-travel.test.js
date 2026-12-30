@@ -11,6 +11,7 @@ import { buildSumeru } from '../shared/sumeru.js';
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
 import { buildYama } from '../shared/yama.js';
 import { buildTushita } from '../shared/tushita.js';
+import { buildNirmanarati } from '../shared/nirmanarati.js';
 import { buildNaga } from '../shared/naga.js';
 import { buildJeta } from '../shared/jeta.js';
 import { buildBamboo } from '../shared/bamboo.js';
@@ -99,22 +100,32 @@ test('服务器：上去、回来都落在对的入口，同图互见；没有�
 
 test('忉利天和夜摩天：从城南走得到北边的云边，两边的带子互通，回来落在北边（#706）', () => {
   const Y = buildYama(), room = new Room({ now: () => 1e9, maps: { trayastrimsa: T, yama: Y } });
-  assert.ok(findPath(T.spawn, { x: 0, z: -211 }, T)); assert.ok(findPath(Y.spawn, { x: 0, z: 61 }, Y));
-  assert.equal(edgeAt({ x: 0, z: -211 }, T), 'toYama'); assert.equal(edgeAt({ x: 0, z: 61 }, Y), 'toTrayastrimsa');
+  assert.ok(findPath(T.spawn, { x: 0, z: -211 }, T)); assert.ok(findPath(Y.spawn, Y.objects.toTrayastrimsa, Y));
+  assert.equal(edgeAt({ x: 0, z: -211 }, T), 'toYama'); assert.equal(edgeAt(Y.objects.toTrayastrimsa, Y), 'toTrayastrimsa');
   assert.equal(edgeAt(T.arrive.yama, T), null); assert.equal(edgeAt(Y.spawn, Y), null);
   const p = room.join('yamaabcdefghijklmnopqrs').person; p.map = 'trayastrimsa'; p.x = p.dx = 0; p.z = p.dz = -211;
   assert.equal(room.go(p.id, 'yama').from, 'trayastrimsa'); assert.ok(Math.hypot(p.x, p.z - Y.spawn.z) < 3);
 });
 
 test('夜摩天和兜率天：从最低的云走得到最北、最高的云边，两边的带子互通，回来落在北边（#716）', () => {
-  const Y = buildYama(), U = buildTushita(), room = new Room({ now: () => 1e9, maps: { yama: Y, tushita: U } });
-  assert.ok(findPath(Y.spawn, { x: 8, z: -91 }, Y)); assert.ok(findPath(U.spawn, { x: 0, z: 245.5 }, U)); assert.ok(findPath(Y.arrive.tushita, { x: 0, z: 61 }, Y));
-  assert.equal(edgeAt({ x: 8, z: -91 }, Y), 'toTushita'); assert.equal(edgeAt({ x: 0, z: 245.5 }, U), 'toYama');
+  const Y = buildYama(), U = buildTushita(), room = new Room({ now: () => 1e9, maps: { yama: Y, tushita: U } }), up = Y.objects.toTushita;
+  assert.ok(findPath(Y.spawn, up, Y)); assert.ok(findPath(U.spawn, { x: 0, z: 245.5 }, U)); assert.ok(findPath(Y.arrive.tushita, Y.objects.toTrayastrimsa, Y));
+  assert.equal(edgeAt(up, Y), 'toTushita'); assert.equal(edgeAt({ x: 0, z: 245.5 }, U), 'toYama');
   assert.equal(edgeAt(Y.arrive.tushita, Y), null); assert.equal(edgeAt(U.arrive.yama, U), null);
-  const p = room.join('tushitabcdefghijklmnopq').person; p.map = 'yama'; p.x = p.dx = 8; p.z = p.dz = -91;
+  const p = room.join('tushitabcdefghijklmnopq').person; p.map = 'yama'; p.x = p.dx = up.x; p.z = p.dz = up.z;
   assert.equal(room.go(p.id, 'tushita').from, 'yama'); assert.ok(Math.hypot(p.x - U.arrive.yama.x, p.z - U.arrive.yama.z) < 3);
   Object.assign(p, { x: 0, dx: 0, z: 245.5, dz: 245.5, goAt: undefined }); const back = new Room({ now: () => 2e9, maps: { tushita: U, yama: Y } }), q = back.join('tushitabcdefghijklmnopq').person; Object.assign(q, { x: 0, dx: 0, z: 245.5, dz: 245.5 });
-  assert.equal(back.go(q.id, 'yama').from, 'tushita'); assert.ok(Math.hypot(q.x - 8, q.z + 81) < 3);
+  assert.equal(back.go(q.id, 'yama').from, 'tushita'); assert.ok(Math.hypot(q.x - Y.arrive.tushita.x, q.z - Y.arrive.tushita.z) < 3);
+});
+
+test('兜率天和化乐天：从莲花坡走得到西北的岛边，两边的带子互通，回来落在西北（#716）', () => {
+  const U = buildTushita(), N = buildNirmanarati(), room = new Room({ now: () => 1e9, maps: { tushita: U, nirmanarati: N } }), { x, z } = U.objects.toNirmanarati;
+  assert.ok(findPath(U.spawn, { x, z }, U)); assert.ok(findPath(N.spawn, { x: 0, z: 194.5 }, N)); assert.ok(findPath(U.arrive.nirmanarati, { x: 0, z: 245.5 }, U));
+  assert.equal(edgeAt({ x, z }, U), 'toNirmanarati'); assert.equal(edgeAt({ x: 0, z: 194.5 }, N), 'toTushita'); assert.equal(edgeAt(U.arrive.nirmanarati, U), null); assert.equal(edgeAt(N.spawn, N), null);
+  const p = room.join('nirmanabcdefghijklmnopq').person; Object.assign(p, { map: 'tushita', x, dx: x, z, dz: z });
+  assert.equal(room.go(p.id, 'nirmanarati').from, 'tushita'); assert.ok(Math.hypot(p.x - N.arrive.tushita.x, p.z - N.arrive.tushita.z) < 3);
+  const back = new Room({ now: () => 2e9, maps: { tushita: U, nirmanarati: N } }), q = back.join('nirmanabcdefghijklmnopq').person; Object.assign(q, { map: 'nirmanarati', x: 0, dx: 0, z: 194.5, dz: 194.5 });
+  assert.equal(back.go(q.id, 'tushita').from, 'nirmanarati'); assert.ok(Math.hypot(q.x - U.arrive.nirmanarati.x, q.z - U.arrive.nirmanarati.z) < 3);
 });
 
 test('须弥山东岸和龙宫：走得到、带子互通、回来落在东岸（#705）', () => {

@@ -165,7 +165,7 @@ test('高度：两头是 0、越远越高；第一次看到就在飞的人直接
 });
 
 test('飞多高由地图写（flyHigh）；高物照外形早一点升上去（flyOver），服务器和画面是同一条线，最后刚好落到地上', () => {
-  assert.equal(flyHigh(buildYama()), HIGH); assert.ok(flyHigh(T) >= 60 && flyHigh(T) <= 70);
+  assert.equal(flyHigh(buildSumeru()), HIGH); assert.equal(flyHigh(buildYama()), 32); assert.ok(flyHigh(T) >= 60 && flyHigh(T) <= 70);
   setWorld({ map: 'trayastrimsa' });
   for (const [a, b, least] of [[SOUTH, NORTH, 85], [SOUTH, { x: 0, z: 40 }, 59]]) { // 从帝释宫（85.2 米）上面过；飞到堂前要先过南城门楼（59.4 米）
     assert.ok(flyPath(a, b, T)); const p = { x: a.x, z: a.z, dx: b.x, dz: b.z, mt: 0, fly: true, fh: 0 }, f = createFlights(), ms = Math.hypot(b.x - a.x, b.z - a.z) / FLY_SPEED * 1000; let top = 0, last = 0;
@@ -189,7 +189,7 @@ test('起飞的镜头：前面、中间有屋顶就先抬高到屋顶上面再�
 });
 
 // ---------- 飞多高、飞不过去的高物写在地图里（#716） ----------
-const Y18 = buildYama();
+const Y18 = buildSumeru();
 test('飞多高由地图写：没写是 18 米，兜率天 40 米；两边都不跳，落地时到 0', () => {
   assert.equal(HIGH, 18);
   for (const [w, high] of [[Y18, 18], [U, 40]]) {
