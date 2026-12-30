@@ -116,6 +116,7 @@ export function createRealm(cv, opts, { elevation, load }) {
       b = plainScene(scene, elevation);
     }
     if (life.signal.aborted) { b.dispose?.(); release(scene); return; }
+    if (b.far) { camera.far = b.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
     built = b; crowd.visible = marker.visible = true;
   }
 
@@ -137,7 +138,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const focus = new THREE.Vector3(WORLD.spawn.x, lift() + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
   function placeCamera() {
     const c = orbit(focus, cam.yaw, Math.min(CAM.pitchMax, cam.pitch + .16 * soar), cam.dist * (1 + .55 * soar) + 2 * soar);
-    c.y = Math.max(c.y, elevation(c.x, c.z) + eyeFloor(cam.dist));
+    c.y = Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(cam.dist));
     const need = heading ? cameraRise(c, focus, heading, (x, z) => { const top = roofAt(x, z, WORLD); return top && top + elevation(x, z); }) : 0; rise += (need - rise) * (need > rise ? .22 : .05);
     camera.position.set(c.x, c.y + rise, c.z);
     camera.lookAt(focus);

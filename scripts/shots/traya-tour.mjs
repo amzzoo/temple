@@ -10,7 +10,7 @@ export default async function ({ app, ev, send, until, shot, sleep, args: [way =
   await ev('__js.scene.ready?.then(()=>1)'); await sleep(1500);
   if (way === 'walk') {
     await shot('arrive'); await info('到了');
-    await put(0, 44); await to(0, 11.5); await sleep(3500); await shot('hall-front'); await sleep(7000); await shot('hall'); await info('善法堂'); ok(Math.hypot(room.where(me).x, room.where(me).z - 11.5) < 1, '走进了善法堂');
+    await put(0, 44); await to(0, 11.5); await sleep(3500); await shot('hall-front'); await sleep(9500); await shot('hall'); await info('善法堂'); ok(Math.hypot(room.where(me).x, room.where(me).z - 11.5) < 1, '走进了善法堂');
     await put(47, 80); say('街上', await cost()); await info('街上');
     await put(0, 201); say('南边', await cost()); await fly(); await to(0, -195); await sleep(1200); await shot('fly-1'); await info('起飞'); await sleep(2800); await shot('fly-2'); await info('四秒'); await sleep(4500); await shot('fly-3'); await info('城上'); await sleep(6500); await shot('fly-4'); await info('过善法堂');
     await put(266, 48, Math.PI / 2); await fly(); await to(214, 48); await sleep(4500); await shot('stairs'); await info('宝阶');
@@ -23,5 +23,7 @@ export default async function ({ app, ev, send, until, shot, sleep, args: [way =
     await put(0, 30, Math.PI); await fly(); await to(0, 195); for (const k of [1, 2, 3]) { await sleep(700); await shot('phone-fly-' + k); await info('手机起飞 ' + k); } await sleep(3500); await shot('phone-fly-4'); await info('手机城上');
     await put(0, 30); await to(0, -195); for (const k of [1, 2]) { await sleep(700); await shot('phone-over-' + k); await info('越过善法堂 ' + k); }
     await put(-150, -146); await shot('phone-tree');
+    await send('Emulation.clearDeviceMetricsOverride'); await sleep(600); await put(0, 30); await to(0, 11.5); await sleep(8500); await shot('hall'); await info('善法堂'); ok(Math.hypot(room.where(me).x, room.where(me).z - 11.5) < 1, '走进了善法堂');
+    await put(0, 201); await ev(`(()=>{const r=__js.scene.renderer,draw=r.render;r.render=(s,c)=>{window.__ground=s.getObjectByName('ground')||window.__ground;draw.call(r,s,c)}})()`); await sleep(300); for (const k of [0, 1, 0, 1]) { await ev(`window.__ground.renderOrder=${k}`); say('南边，地', k ? '最后画' : '先画', await cost()); }
   }
 }

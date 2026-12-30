@@ -137,6 +137,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const [x, y, z, , s = 1] of homes.big) crowns.push(x, y + 36 * s, z); for (const [x, , z] of gates) crowns.push(x, 57, z); for (const [x, , z] of corners) crowns.push(x, 64, z);
   points('halos', crowns, Array.from({ length: crowns.length / 3 }, () => warm).flat(), 22, .34);
 
+  root.getObjectByName('ground').renderOrder = 1; // 不透明的里面最后画：被楼挡住的地就不用算了
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   scene.userData.ground = { elevation: (x) => elevation(x), flights: [{ axis: 'x', from: STAIRS.x0, to: STAIRS.x1, y0: 0, y1: -STAIRS.drop, n: LAYOUT.STEPS }], pads: [[0, .07], [2.8, .05], [3.4, .03]].map(([r, y]) => ({ x0: HALL.x - HALL.half - r, x1: HALL.x + HALL.half + r, z0: HALL.z - HALL.half - r, z1: HALL.z + HALL.half + r, y })), light: { dir: [-.62, .62, .5], cast: .24, soft: .35 } }; // ground-shadow.js 读
   // 画之前：镜头看得远一点，照现在的镜头排远近、去掉镜头外的
