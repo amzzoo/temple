@@ -357,7 +357,7 @@ export function bells(low) {
 }
 
 // ---------- 摩尼殿：四面敞开，两重檐，顶是一颗大摩尼珠；殿里是师子床座，空着 ----------
-export function maniHall(fin, low, far = false) { // far：柱头的瓣、斗托、顶棚的莲不要，九十米外看不出
+export function maniHall(fin, low, far = false) { // far：柱头的瓣、斗托、顶棚的莲不要，一百七十米外看不出（九十米处换，看图时看得出跳变）
   const m = new Form(fin), n = MANI.n, r = MANI.posts, H = 19, f0 = MANI.face, corner = (i) => f0 + (i + .5) / n * TAU;
   for (let i = 0; i < n; i++) { const x = cos(corner(i)) * r, z = sin(corner(i)) * r; m.lathe(x, 0, z, [[1.35, 0, LAPIS], [1.35, .4, LAPIS], [1.3, .4, GOLD], [1.3, .6, GOLD], [.72, .6, PEARL, .8], [.72, 1.6, GOLD], [.72, 2, GOLD], [.64, 2.2, PEARL, .92], [.56, H - 3.2, PEARL], [.74, H - 3, GOLD], [.6, H - 2.4, GOLD], [1.25, H - .6, GOLD], [1.3, H, GOLD]], far ? 6 : low ? 8 : 12, GEM); if (!far) m.bloom(8, { x, y: H - 2.6, z, r0: .5, r1: 1.7, y0: 0, y1: 1.9, w: .6, cup: .2, out: .3, lo: 0xcadbe4, hi: WHITE, nv: 3 }), turned(m, x, .6, z, .74, 1.28, .95, low ? 6 : 10); }
   for (let i = 0; i < n; i++) { // 柱子之间的圆拱，拱上一排斗托

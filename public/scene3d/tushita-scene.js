@@ -119,7 +119,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   // ---------- 四、七宝大师子座、宝帐；六、摩尼殿、师子床座 ----------
   add('throne', smooth(F.throne(fin), 0, { shade: .6 }), mat.gem, THRONE.x, 0, THRONE.z); add('tent', smooth(F.tentFrame(fin), 0, { shade: .5 }), mat.gem, THRONE.x, 0, THRONE.z); add('tent-net', F.tentNet(), mat.net).renderOrder = 2;
   both('bells', F.bell(), F.bellFar, mat.gem, mat.plain, 60, F.bells(low).map(([x, y, z, s]) => [x, y, z, 0, s]));
-  add('mani-hall', smooth(F.maniHall(fin, low), 0, { shade: .5 }), mat.gem, MANI.x, MANI.y, MANI.z); if (!low) pair(root.getObjectByName('mani-hall'), add('mani-far', F.maniHall(rough, true, true), mat.plain, MANI.x, MANI.y, MANI.z), 90); add('lion-seat', smooth(F.lionSeat(fin), 0, { shade: .55 }), mat.gem, MANI.x, MANI.y, MANI.z);
+  add('mani-hall', smooth(F.maniHall(fin, low), 0, { shade: .5 }), mat.gem, MANI.x, MANI.y, MANI.z); if (!low) pair(root.getObjectByName('mani-hall'), add('mani-far', smooth(F.maniHall(rough, true, true), 0, { shade: .5 }), mat.plain, MANI.x, MANI.y, MANI.z), 170); add('lion-seat', smooth(F.lionSeat(fin), 0, { shade: .55 }), mat.gem, MANI.x, MANI.y, MANI.z);
 
   // ---------- 远处的宝宫：走不到、飞不到的地方（#718 的远景做好以后可以换） ----------
   seedAt(97); const far = Array.from({ length: low ? 6 : 12 }, (_, i) => { const a = i * 2.39996 + .4, r = FAR_FROM + 90 + 620 * ((i * .618) % 1), s = span(.75, 1.5); return [Math.cos(a) * r, span(-60, 30) + r * .05, Math.sin(a) * r, rnd() * TAU, s, [0xfaf0dd, 0xf3e6e0, 0xe2ebf1, 0xfaf3e2, 0xe6e6f1][i % 5]]; });
