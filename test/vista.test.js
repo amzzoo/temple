@@ -35,6 +35,13 @@ test('南门照长阿含二十：城高一百、上广六十、门高六十、�
   assert.ok(w.spawn.z - w.spawn.r > GATE.z0 && w.spawn.z + w.spawn.r < GATE.z1); // 一进来就在门洞里
 });
 
+test('近看的楼：檐底和瓦顶共用一条檐口，从下面看不露天；南门的拱是圆的', () => {
+  const b = new Builder(KIT, SIZE).put('great', 0, 0, 0), roofs = KIT.great.parts.filter((p) => p[0] === 'roof'), count = (x, y, z) => { let n = 0; for (let i = 0; i < b.p.length; i += 3) if (Math.hypot(b.p[i] - x, b.p[i + 1] - y, b.p[i + 2] - z) < 1e-6) n++; return n; };
+  for (const [, ex, ey, , , y0, , lift] of roofs) for (const t of [-.72, .72]) { const c = t ** 4, g = 1 + .07 * c; assert.ok(count(t * ex * g, y0 + lift * c - .58, ey * g) >= 4, `${y0}`); } // 瓦顶两片、檐底两片
+  const q = build(), top = new Map(); for (let i = 0; i < q.p.length; i += 3) { const [x, y, z] = q.p.slice(i, i + 3); if (z > GATE.z0 + .5 && z < GATE.z0 + 1 && y > 12.6 && y <= 18.001 && Math.abs(x) <= 4.6) top.set(x.toFixed(2), Math.hypot(x, y - 13.425)); } // 圆心 13.425、半径 4.575
+  const r = [...top.values()].filter((v) => v < 4.7); assert.ok(r.length > 8); assert.ok(r.every((v) => Math.abs(v - 4.575) < .02), r.join());
+});
+
 test('从门洞起飞：往北先平着出门洞再升高，不穿过券顶；升不出去的方向飞不了；飞过南门从楼顶上过', () => {
   let flown = 0, no = 0;
   for (const x of [-1.5, 0, 1.5]) for (const z of [199.6, 201, 202.4]) for (const [tx, tz] of [[0, 150], [0, 140], [40, 150], [-60, 60], [150, 100], [0, 209], [60, 205], [-150, 200]]) {

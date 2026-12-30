@@ -213,6 +213,12 @@ def arch(cx, z, w, h, n=12):  # 尖拱的轮廓（x, z）
     for i in range(n + 1): t = i / n * math.pi; pts.append((cx + r * math.cos(t), b + r * math.sin(t) * (1 + .25 * math.sin(t) ** 6)))
     return pts + [(cx - r, z)]
 
+def chaitya(cx, z, w, h, n=16, d=0.):
+    """佛教的圆拱（支提窗）：直边上接大半个圆，圆比门洞宽一点点，正顶是圆的。d：整圈往外放多少"""
+    a = w / 2; e = 1.2 * a; R = (e * e + a * a) / (2 * e); cy = z + h - R; t0 = -math.acos(a / R); x = [(cx + a + d, z)]
+    x += [(cx + (R + d) * math.cos(t), cy + (R + d) * math.sin(t)) for t in np.linspace(t0, math.pi - t0, n + 1)]
+    return x + [(cx - a - d, z)]
+
 def panel(m, pts, y, mat):  # 拱形的平片
     c = (np.mean([p[0] for p in pts]), np.mean([p[1] for p in pts])); n = len(pts); v = [(c[0], y, c[1])] + [(x, y, z) for x, z in pts]
     m.raw(v, [(0, i, i % n + 1, i % n + 1) for i in range(1, n + 1)][:-1] + [(0, n, 1, 1)], mat)
@@ -248,9 +254,9 @@ def gate(name, H, a, b, trim='gold', tile='teal', hole=False):
     for s in (-1, 1):
         m.box(s * g, 0, 0, s * w2, 9, H, a); m.box(s * (w2 - T), -2.2, 0, s * w2, 9, H * 1.06, a, .3)
         for z0, z1, o, mm in ((0, .07, .7, 'ivory'), (.07, .1, .4, trim), (.86, .9, .4, trim), (.98, 1.03, .7, b), (1.03, 1.07, 1.1, trim)): m.box(s * (w2 - T) - s * o, -2.2 - o, z0 * H, s * w2 + s * o, 9, z1 * H, mm, .1)
-        for z in (.16, .5): A = arch(s * (w2 - T / 2), z * H, T * .56, H * .28); panel(m, A, -2.3, 'window' if z > .3 else b); m.tube([(p[0], -2.4, p[1]) for p in A], .22, trim, 6)
+        for z in (.16, .5): A = (chaitya if hole else arch)(s * (w2 - T / 2), z * H, T * .56, H * .28); panel(m, A, -2.3, 'window' if z > .3 else b); m.tube([(p[0], -2.4, p[1]) for p in A], .22, trim, 6)
         q = s * (g + (w2 - T - g) / 2); m.box(q - .35, -.6, .1 * H, q + .35, 0, .84 * H, b, .1)
-    A = arch(0, 0, g * 2, dh, 20); m.box(-w2 + T, 0, dh * 1.0, w2 - T, 9, H, a)
+    A = (chaitya if hole else arch)(0, 0, g * 2, dh, 28 if hole else 20); m.box(-w2 + T, 0, dh * 1.0, w2 - T, 9, H, a)
     if hole:  # 走得过去的门：不放门扇，拱肩补满；离得近，浮雕多一些
         for s in (-1, 1):
             c = s * (w2 - T / 2); lotus(m, s * g * 1.42, dh * .985, H * .05, -.02, trim, 'crystal', 10); [m.box(s * (w2 - T) + s * o - .16, -2.42, H * .1, s * (w2 - T) + s * o + .16, -2.1, H * .86, trim, .05) for o in (.2, T - .2)]
@@ -262,8 +268,10 @@ def gate(name, H, a, b, trim='gold', tile='teal', hole=False):
         for i in range(1, len(A) - 2): (x0, z0), (x1, z1) = A[i], A[i + 1]; m.raw([(x1, 0, z1), (x0, 0, z0), (x0, 0, dh * 1.02), (x1, 0, dh * 1.02)], [(0, 1, 2, 3)], a)
     else: panel(m, arch(0, 0, g * 2.06, dh * 1.01, 20), 1.2, 'window')
     for s in () if hole else (-1, 1): m.box(s * g * .98, .3, 0, s * g * .52, .8, dh * .78, b, .1); [m.box(s * g * .94, .15, z * dh, s * g * .56, .4, (z + .03) * dh, trim) for z in (.05, .28, .5, .73)]  # 开着的门扇
-    for r, y, k, mm in ((.7, -.4, 1.06, trim), (.45, -.9, 1.16, b), (.3, -.5, 1.26, trim)): m.tube([(p[0] * k, y, p[1] * (1 + (k - 1) * .6)) for p in A], r, mm, 8)
-    for i in range(15): t = i / 14 * math.pi; m.lathe(g * 1.36 * math.cos(t), -.5, [(.1, dh - g * 1.25 + g * 1.5 * math.sin(t) - .4), (.42, dh - g * 1.25 + g * 1.5 * math.sin(t)), (.1, dh - g * 1.25 + g * 1.5 * math.sin(t) + .4)], 'lamp' if i % 2 else 'crystal', 8)
+    for r, y, k, mm in ((.7, -.4, 1.06, trim), (.45, -.9, 1.16, b), (.3, -.5, 1.26, trim)): m.tube([(x, y, z) for x, z in chaitya(0, 0, g * 2, dh, 40, g * (k - 1))] if hole else [(p[0] * k, y, p[1] * (1 + (k - 1) * .6)) for p in A], r, mm, 8)
+    if hole:  # 外框正顶一瓣小小的莲尖，门洞本身是圆的
+        t = dh + g * .26; m.lathe(0, -.75, [(.02, t - .34), (.62, t - .16), (.7, t + .1), (.44, t + .42), (.16, t + .72), (.01, t + 1.02)], trim, 20); m.lathe(0, -1.3, [(.01, t - .06), (.2, t + .14), (.01, t + .46)], 'crystal', 10)
+    for i in range(15): t = i / 14 * math.pi; c = dh - g * 1.0167 + g * 1.4 * math.sin(t) if hole else dh - g * 1.25 + g * 1.5 * math.sin(t); m.lathe(g * (1.4 if hole else 1.36) * math.cos(t), -.5, [(.1, c - .4), (.42, c), (.1, c + .4)] if not hole or i != 7 else [(.01, c), (.02, c + .01)], 'lamp' if i % 2 else 'crystal', 8)
     for z0, z1, o, mm in ((.86, .9, .5, trim), (.9, .96, .8, b), (.96, 1., 1.2, trim)): m.box(-w2 + T, -o, z0 * H, w2 - T, 9 + o, z1 * H, mm)
     up = tower(name + 'top', 2, W * .3, 3.4, 4.4, .84, tile=tile, base=.8, eave=2.6); sp = SPEC.pop(name + 'top'); dz = H; lift = lambda p: [p[0]] + [v + dz if i in {'box': (2, 3), 'top': (2,), 'body': (2, 3), 'soffit': (4,), 'roof': (4,), 'spire': (1, 2)}[p[0]] else v for i, v in enumerate(p[1:])]
     SPEC[name] = [['gate', w2, H, T, 2.2]] + [['at', 0, 4.5] ] + [lift(p) for p in sp]; return [(m.done(name), 0, 0), (up, 4.5, dz)]
