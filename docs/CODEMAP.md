@@ -71,6 +71,7 @@ public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送
 public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事
 public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客（也一段一段走过去，守同样的规则）
+docs/SUTRA-WORLD.md  依经建世界（#668）：规则、世界设定清单、怎么上天、场景人物对应的经文；做经典场景之前读。考据和原文在 docs/sutra/
 test/*.test.js       node --test：规则、地图与寻路、服务器攻击场景、演示模式、翻译完整性与名字表
 deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（deploy 用户的唯一命令）
 ```
@@ -84,3 +85,4 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 <!-- 原样搬自 CLAUDE.md「结尾 #73 画面参数一段」（2026-12-02，#457，基线 3726b05）；文字没改 -->
 
 #73 画面参数只存在本机 `js_effects_v1`，不发业务消息。低功耗设备或触屏初次默认关闭草、落叶、接触阴影、法线，保留手动选择；没有自动画质。立体砖每帧最多构建一段，另设 2ms 启动预算，可见最多 24 段、不可见缓存 8 段；关闭即释放实例。殿内剖开屋顶显示内部，装饰柱落在既有墙占地，不改 WORLD。地面混合纹理和法线均为程序生成，法线不是扫描资产；接触阴影为柔边贴地平面。
+- `shared/sumeru.js`、`shared/trayastrimsa.js`：须弥山、忉利天的地图（#668、#672、#673），走到尽头换图。没有人的地图不开兴趣范围的 worker（`server/main.js` 的 `wakeAoi` / `restAoi`，空了 `AOI_IDLE_MS` 60 秒就停；`/health` 的 `maps` 写 `idle`）。
