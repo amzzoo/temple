@@ -8,4 +8,5 @@ export default async function (a) {
   console.log('贴图', await ev(`JSON.stringify(${maps}.map(([n,t])=>[n,t.isCompressedTexture?'BC3 '+t.mipmaps.length+' 层':'不压',t.isCompressedTexture?t.mipmaps[0].width+'x'+t.mipmaps[0].height:t.image.width+'x'+t.image.height]))`));
   const before = memory(); await ev(`(()=>{__scene.traverse(o=>{if(/^(backdrop-|south-gate)/.test(o.name))o.visible=false});window.__view=null;const m=${maps};__scene.onBeforeRender=()=>{};m.forEach(([n,t])=>t.dispose());__js.scene.renderer.getContext().finish();return 1})()`); await sleep(2500);
   console.log(`显存（Chrome 显卡进程）：四张贴图放掉以前 ${before.toFixed(0)}、以后 ${memory().toFixed(0)} MB`);
+  await look({ ...a, shot: (n) => a.shot('low-' + n), args: ['low', 'arrive,high'] }); // 手机画质、小贴图
 }
