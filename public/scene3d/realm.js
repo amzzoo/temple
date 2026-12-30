@@ -2,11 +2,12 @@
 // 地方本身（山、殿、天空、灯光）由各自的场景模块做：buildScene({ scene, renderer, lowPower, signal }) → { update(tms, focus), dispose(), npcs? }。
 // 对外的方法和 createMountain 一样。位置只画服务器确认过的；看不到大家时不画别人（pilgrims.js）。
 import * as THREE from '../vendor/three.module.min.js';
-import { TOP, eyeFloor, eyeLevel, pilgrims } from './pilgrims.js';
-import { createFlights, flySpotOf, HIGH } from './flight.js';
-import { clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
+import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
+import { footing } from './ground-shadow.js';
+import { createFlights, flySpotOf, cameraRise } from './flight.js';
+import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
-import { posAt, walkable } from '../shared/room.js';
+import { posAt, walkable, flyHigh, roofAt } from '../shared/room.js';
 
 const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35 };
 
@@ -23,13 +24,7 @@ export function groundPick(o, d, elevation, far = 180) {
   return null;
 }
 
-// 刚从尽头的入口进来：背对那个入口，看向里面。附近没有入口（例如重新整理）就照旧看向北
-export function arrivalYaw(at, w) {
-  const far = (o) => (o.hd > o.hw ? (Math.abs(o.z - at.z) <= o.hd ? Math.abs(o.x - at.x) : 99) : Math.abs(o.x - at.x) <= o.hw ? Math.abs(o.z - at.z) : 99);
-  const near = Object.values(w.objects).filter((o) => o.edge && far(o) < 12).sort((a, b) => far(a) - far(b))[0];
-  if (near && near.hd > near.hw) return near.x > at.x ? Math.PI / 2 : -Math.PI / 2; // 入口开在东西两边
-  return near && near.z < at.z ? Math.PI : 0;
-}
+export { arrivalYaw };
 
 // 地方还没载好时的背景：从淡青到天边的米白，和天上各处的天空接近；不用灯光，不会是黑的
 function dawn() {
@@ -75,7 +70,7 @@ function plainScene(scene, elevation) {
 
 export function createRealm(cv, opts, { elevation, load }) {
   const { S, fps, lowPower, walkTo, renderer } = opts;
-  const air = createFlights(); // 飞（#713）：每个人离地多高，只是画面
+  const high = flyHigh(WORLD), air = createFlights(high); // 飞（#713）：每个人离地多高，只是画面
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
   const life = new AbortController();
@@ -125,7 +120,8 @@ export function createRealm(cv, opts, { elevation, load }) {
   }
 
   const crowd = new THREE.Group(); crowd.visible = false; // 访客都在这一组；地方载好、有了灯光和地面才画
-  const people = pilgrims(crowd, S, { heightAt: elevation, selected: opts.selected, lowPower, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
+  const rough = feetOn(elevation), stand = (x, z) => (scene.userData.ground ? footing(scene.userData.ground, x, z) : rough(x, z)); // 场景说了踏步在哪里，就踩在那一级上
+  const people = pilgrims(crowd, S, { heightAt: stand, selected: opts.selected, lowPower, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xffd078, transparent: true, opacity: 0 }));
   marker.rotation.x = -Math.PI / 2; marker.visible = false;
   scene.add(crowd, marker);
@@ -136,11 +132,14 @@ export function createRealm(cv, opts, { elevation, load }) {
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
   let faceYaw = cameraFacing(cam.yaw), following = false, placed = false;
   const lift = () => eyeLevel(cam.dist);
+  let rise = 0, heading = null; // 飞的时候镜头另外抬高几米：先越过屋顶再跟，不从殿里穿过去；heading：往哪里飞
   let soar = 0; // 自己飞得多高（0 到 1）：镜头跟着拉远、抬高，落地回到原来的；cam 是访客自己转的，不改它
   const focus = new THREE.Vector3(WORLD.spawn.x, lift() + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
   function placeCamera() {
     const c = orbit(focus, cam.yaw, Math.min(CAM.pitchMax, cam.pitch + .16 * soar), cam.dist * (1 + .55 * soar) + 2 * soar);
-    camera.position.set(c.x, Math.max(c.y, elevation(c.x, c.z) + eyeFloor(cam.dist)), c.z);
+    c.y = Math.max(c.y, elevation(c.x, c.z) + eyeFloor(cam.dist));
+    const need = heading ? cameraRise(c, focus, heading, (x, z) => { const top = roofAt(x, z, WORLD); return top && top + elevation(x, z); }) : 0; rise += (need - rise) * (need > rise ? .22 : .05);
+    camera.position.set(c.x, c.y + rise, c.z);
     camera.lookAt(focus);
     camera.updateMatrixWorld();
   }
@@ -208,9 +207,10 @@ export function createRealm(cv, opts, { elevation, load }) {
   function update(tms) {
     const p = S.people.get(S.me);
     if (p) {
-      const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / HIGH);
+      const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / high);
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
       if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, elevation(c.x, c.z) + lift() + up, c.z); }
+      heading = up > .3 && moving ? { x: ex / Math.hypot(ex, ez), z: ez / Math.hypot(ex, ez) } : null;
       if (moving) faceYaw = facing(ex, ez);
       if (following && moving) { const d = faceYaw - Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * .14; }
       const speed = Math.hypot(focus.x - c.x, focus.z - c.z) > 9 ? 1 : .28;
@@ -251,7 +251,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     get width() { return W; },
     debug: {
       cam, tapAt, visitors: people.debug, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-      people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z })),
+      people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z, h: air.get(id) })),
       me() { const g = people.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: crowd.visible } : { visible: false }; },
     },
   };

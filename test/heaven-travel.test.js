@@ -11,11 +11,13 @@ import { buildSumeru } from '../shared/sumeru.js';
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
 import { buildYama } from '../shared/yama.js';
 import { buildNaga } from '../shared/naga.js';
+import { buildJeta } from '../shared/jeta.js';
+import { buildBamboo } from '../shared/bamboo.js';
 import { decode } from '../shared/wire.js';
 import { start } from '../server/main.js';
 
 const S = buildSumeru(), T = buildTrayastrimsa();
-const EDGE = { sumeru: { x: 0, z: -131 }, trayastrimsa: { x: 0, z: 83 } };
+const EDGE = { sumeru: { x: 0, z: -131 }, trayastrimsa: { x: 0, z: 211 } };
 
 test('尽头走得到、走进去才触发；两边的落脚点都不在触发范围里（不会来回弹）', () => {
   for (const [w, from, key] of [[S, EDGE.sumeru, 'toTrayastrimsa'], [T, EDGE.trayastrimsa, 'toSumeru']]) {
@@ -45,7 +47,7 @@ function client(port, n) {
 
 test('贴着路边直走也碰得到入口（#673 Codex）', () => {
   for (const x of [-7.9, -3.8, 0, 3.8, 7.9]) assert.equal(edgeAt({ x, z: -131.5 }, S), 'toTrayastrimsa', `x=${x}`);
-  for (const x of [-7.9, 0, 7.9]) assert.equal(edgeAt({ x, z: 83.5 }, T), 'toSumeru', `x=${x}`);
+  for (const x of [-7.9, 0, 7.9]) assert.equal(edgeAt({ x, z: 211.5 }, T), 'toSumeru', `x=${x}`);
   assert.ok(!nearObject('toTrayastrimsa', { x: 0, z: -129 }, S));
 });
 
@@ -95,10 +97,10 @@ test('服务器：上去、回来都落在对的入口，同图互见；没有�
 
 test('忉利天和夜摩天：从城南走得到北边的云边，两边的带子互通，回来落在北边（#706）', () => {
   const Y = buildYama(), room = new Room({ now: () => 1e9, maps: { trayastrimsa: T, yama: Y } });
-  assert.ok(findPath(T.spawn, { x: 0, z: -83 }, T)); assert.ok(findPath(Y.spawn, { x: 0, z: 61 }, Y));
-  assert.equal(edgeAt({ x: 0, z: -83 }, T), 'toYama'); assert.equal(edgeAt({ x: 0, z: 61 }, Y), 'toTrayastrimsa');
+  assert.ok(findPath(T.spawn, { x: 0, z: -211 }, T)); assert.ok(findPath(Y.spawn, { x: 0, z: 61 }, Y));
+  assert.equal(edgeAt({ x: 0, z: -211 }, T), 'toYama'); assert.equal(edgeAt({ x: 0, z: 61 }, Y), 'toTrayastrimsa');
   assert.equal(edgeAt(T.arrive.yama, T), null); assert.equal(edgeAt(Y.spawn, Y), null);
-  const p = room.join('yamaabcdefghijklmnopqrs').person; p.map = 'trayastrimsa'; p.x = p.dx = 0; p.z = p.dz = -83;
+  const p = room.join('yamaabcdefghijklmnopqrs').person; p.map = 'trayastrimsa'; p.x = p.dx = 0; p.z = p.dz = -211;
   assert.equal(room.go(p.id, 'yama').from, 'trayastrimsa'); assert.ok(Math.hypot(p.x, p.z - Y.spawn.z) < 3);
 });
 
@@ -109,4 +111,14 @@ test('须弥山东岸和龙宫：走得到、带子互通、回来落在东岸�
   assert.equal(edgeAt(S.arrive.naga, S), null); assert.equal(edgeAt(N.spawn, N), null);
   const p = room.join('nagaabcdefghijklmnopqrs').person; p.map = 'naga'; p.x = p.dx = 0; p.z = p.dz = 64.2;
   assert.equal(room.go(p.id, 'sumeru').from, 'naga'); assert.ok(Math.hypot(p.x - 11, p.z - 22) < 3);
+});
+
+test('竹林精舍西边和祇树给孤独园：走得到、带子互通、回来落在西边的路上，不挡中轴和回那烂陀寺的路（#715）', () => {
+  const B = buildBamboo(), J = buildJeta(), room = new Room({ now: () => 1e9, maps: { bamboo: B, jeta: J } }), west = { x: -21.3, z: -7 }, east = { x: 63.2, z: 0 };
+  assert.ok(findPath(B.spawn, west, B)); assert.ok(findPath(J.spawn, east, J));
+  assert.equal(edgeAt(west, B), 'toJeta'); assert.equal(edgeAt(east, J), 'toBamboo');
+  for (const at of [B.spawn, B.arrive.jeta, { x: 0, z: -7 }, B.objects.toNalanda]) assert.equal(edgeAt(at, B), null);
+  assert.equal(edgeAt(J.spawn, J), null); assert.equal(edgeAt(J.arrive.bamboo, J), null);
+  const p = room.join('jetaabcdefghijklmnopqrs').person; Object.assign(p, { map: 'bamboo', x: -21.3, dx: -21.3, z: -7, dz: -7 });
+  assert.equal(room.go(p.id, 'jeta').from, 'bamboo'); assert.ok(Math.hypot(p.x - 57, p.z) < 3);
 });

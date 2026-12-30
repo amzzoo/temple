@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import './_browser-paths.js';
 import { buildTrayastrimsa, elevation, CITY, GARDENS, HALL, NAGA, PALACE, POOL, STAIRS, TREE } from '../shared/trayastrimsa.js';
-import { walkable } from '../shared/room.js';
+import { walkable, flyPath, flownAt } from '../shared/room.js';
+import { FLY_SPEED } from '../shared/rules.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 const loaded = new Set();
@@ -74,9 +75,23 @@ test('平地没有破洞；高低照经文：昼度树高是伸出的两倍，�
   assert.ok(box('hall').max.y > HALL.height + 10); assert.ok(NAGA.half > POOL.half * 3);
 });
 
+test('飞的路上不穿过画出来的东西：服务器放行的每一段，照那条线的高度走一遍，人身上没有墙、屋顶（枝叶、丛石、旗可以擦过）', () => {
+  const X0 = -265, W = 565, L = 7, grid = new Int32Array(W * W * L), q = new T.Vector3(), who = new Map(), at = (x, y, z) => { const i = Math.floor(x - X0), j = Math.floor(z - X0), k = Math.floor(y * 2); return i < 0 || j < 0 || i >= W || j >= W || k < 0 || k >= L * 32 ? -1 : ((i * W + j) * L + (k >> 5)) * 32 + (k & 31); };
+  for (const o of solid) if (!/^(far-|backdrop|tree-|stones-|planter|banner)/.test(o.name)) triangles(o, (a, b, c) => {
+    if (Math.max(a.y, b.y, c.y) < 1) return; const n = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / .6));
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { q.set(0, 0, 0).addScaledVector(a, i / n).addScaledVector(b, j / n).addScaledVector(c, (n - i - j) / n); const k = at(q.x, q.y, q.z); if (k >= 0) { grid[k >> 5] |= 1 << (k & 31); who.set(k, o.name); } }
+  });
+  let s = 5, flown = 0; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, spot = () => { for (;;) { const p = { x: (rnd() * 2 - 1) * 211, z: (rnd() * 2 - 1) * 211 }; if (walkable(p.x, p.z, w)) return p; } }, bad = new Map();
+  for (let i = 0; i < 500; i++) {
+    const a = spot(), b = spot(); if (!flyPath(a, b, w)) continue; flown++; const len = Math.hypot(b.x - a.x, b.z - a.z), p = { x: a.x, z: a.z, dx: b.x, dz: b.z, mt: 0, fly: true, fh: 0 };
+    for (let d = 0; d < len; d += .5) { const c = flownAt(p, d / FLY_SPEED * 1000, w); if (c.h > 1.5) for (const y of [.3, 1]) { const k = at(c.x, c.h + y, c.z); if (k >= 0 && grid[k >> 5] >>> (k & 31) & 1) { const n = who.get(k); bad.set(n, [(bad.get(n)?.[0] || 0) + 1, [c.x, c.h + y, c.z].map((v) => v.toFixed(1)).join(',')]); } } }
+  }
+  assert.ok(flown > 150, `只有 ${flown} 段飞得成`); assert.deepEqual([...bad], []);
+});
+
 test('远景都在飞行边界外 30 米以上；路不压在挡路的东西上', () => {
   assert.ok(clearance() > 30, String(clearance())); assert.equal(CITIES.length, 32); // 「四面各八城」
-  const b = built.root.getObjectByName('backdrop-city').geometry, p = b.attributes.position, f = w.flyBounds; assert.ok(b.index.count / 3 < 29000, String(b.index.count / 3)); for (let i = 0; i < p.count; i++) assert.ok(Math.max(f.x0 - p.getX(i), p.getX(i) - f.x1, f.z0 - p.getZ(i), p.getZ(i) - f.z1) > 30);
+  const b = built.root.getObjectByName('backdrop-city').geometry, p = b.attributes.position, fb = w.flyBounds, f = { x0: fb[0][0], x1: fb[1][0], z0: fb[0][1], z1: fb[2][1] }; assert.ok(b.index.count / 3 < 29000, String(b.index.count / 3)); for (let i = 0; i < p.count; i++) assert.ok(Math.max(f.x0 - p.getX(i), p.getX(i) - f.x1, f.z0 - p.getZ(i), p.getZ(i) - f.z1) > 30);
   for (const [x0, z0, x1, z1] of ROADS) for (let i = 0; i <= 20; i++) { const x = x0 + (x1 - x0) * i / 20, z = z0 + (z1 - z0) * i / 20; if (Math.max(Math.abs(x), Math.abs(z)) < 211) assert.ok(Object.values(w.blocks).filter((p) => p.length < 14).every((p) => { const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return !(x > Math.min(...xs) + 1 && x < Math.max(...xs) - 1 && z > Math.min(...zs) + 1 && z < Math.max(...zs) - 1); }) || Math.max(Math.abs(x), Math.abs(z)) > 105 || Math.max(Math.abs(x), Math.abs(z)) < 16, `${x},${z}`); }
 });
 

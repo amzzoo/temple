@@ -6,6 +6,7 @@ import { STOPS, elevation } from '../shared/land.js';
 import { daylight, populate, trailHit } from './landscape.js';
 import { FIGURE_PARTS, GROUND_PARTS, FIRST, forgetLand, loadParts, wanted } from './land-parts.js';
 import { TOP, eyeFloor, eyeLevel, npcFigures, offerings, pilgrims } from './pilgrims.js';
+import { LANDSCAPE, footing } from './ground-shadow.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from '../shared/rules.js';
 import { posAt } from '../shared/room.js';
@@ -27,8 +28,7 @@ export function createMountain(cv, opts) {
   const light = daylight(scene, camera, renderer, lowPower);
   const ritual = offerings(scene,S);
   let world, daily, parts; // parts：NPC 的构件
-  const heightAt = (x, z) => elevation(x, z) + (x < -14 && x > -34 || x < -54 && x > -70 ? .09 : 0); // 阶道的踏面比坡线高一点
-  const people = pilgrims(scene, S, { heightAt, selected: opts.selected, lowPower, seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
+  const people = pilgrims(scene, S, { heightAt: (x, z) => footing(LANDSCAPE, x, z), selected: opts.selected, lowPower, seatYaw: (c) => (c.x > 34 && c.x < 53 ? facing(41 - c.x, -2 - c.z) : undefined) });
   const faces=faceDetail(lowPower?8:18);
   let seen=[];
   function lod(tms){
@@ -115,7 +115,7 @@ export function createMountain(cv, opts) {
       if (life.signal.aborted) return;
       parts = figures;
       world = populate(scene, ground, light);
-      daily = dailyLife(npcFigures(scene, parts), world);
+      daily = dailyLife(npcFigures(scene, parts, people), world);
       renderer.shadowMap.needsUpdate = true;
     });
     await Promise.all([base, people.ready, ...names.map(place)]);

@@ -43,7 +43,7 @@ test('城墙只能从门进出；中柱、池水、树干、天宫、宝阶之�
 });
 
 test('能飞；飞行的边界包得住整张地图', () => {
-  assert.equal(w.fly, true); const b = w.flyBounds; for (const [x, z] of w.walk) assert.ok(x > b.x0 + 10 && x < b.x1 - 10 && z > b.z0 + 10 && z < b.z1 - 10); assert.ok(FLY > GROUND_HALF && FLY >= NAGA.x + NAGA.half);
+  assert.equal(w.fly, true); const fb = w.flyBounds, b = { x0: fb[0][0], x1: fb[1][0], z0: fb[0][1], z1: fb[2][1] }; for (const [x, z] of w.walk) assert.ok(x > b.x0 + 10 && x < b.x1 - 10 && z > b.z0 + 10 && z < b.z1 - 10); assert.ok(FLY > GROUND_HALF && FLY >= NAGA.x + NAGA.half);
 });
 
 test('宝阶往东一路往下，别处是平的；往下走时琉璃在右（南）、玛瑙在左（北）', () => {

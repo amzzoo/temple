@@ -12,6 +12,7 @@
 import { box, ring } from './world.js';
 
 export const FLY = 262; // 飞行边界：平台外 50 米，把龙宫也包进来
+export const FLY_HIGH = 66; // 飞稳了离地几米：低头看得到整座方城；帝释宫 85 米，飞到它跟前再升上去（flyOver）
 export const TRAYA_ID = 'trayastrimsa';
 const freeze = Object.freeze;
 export const GROUND_HALF = 212;
@@ -70,6 +71,31 @@ export function elevation(x) {
   return x <= x0 ? 0 : -drop * Math.min(1, (x - x0) / (x1 - x0));
 }
 
+// 飞不过去的高物（room.js 的 flySolid）：一座楼从下往上几层，越高越窄 [半宽 x, 半宽 z, 到多高, 往外偏多少, 从多高起]。照 traya-palaces.js 做出来的外形，test/trayastrimsa-scene.test.js 拿画面逐处核对
+const TIERS = freeze({
+  gate: [[15.4, 10.4, 45, -7.3, 23], [11.5, 7.8, 48.5, -7.3, 23], [5.2, 5.2, 57, -7.6, 23], [1.6, 1.6, 60, -7.6, 23]], corner: [[10.6, 10.6, 40.5], [8.4, 8.4, 48.5], [6.4, 6.4, 56.5], [4.4, 4.4, 64], [1.6, 1.6, 68]],
+  hall: [[16.5, 16.5, 24], [21.2, 21.2, 33], [16.4, 16.4, 44.5], [10.4, 10.4, 52.5], [4, 4, 56.5], [1.4, 1.4, 60.5]], big: [[16.4, 16.4, 13.5], [13.6, 13.6, 20.5], [10.4, 10.4, 24.5], [7.2, 7.2, 32.5], [2.2, 2.2, 39]],
+  home: [[6.3, 6.3, 11.6], [4.2, 4.2, 15], [3.2, 3.2, 19.8], [2.4, 2.4, 24], [1.6, 1.6, 27.5]], mid: [[5.2, 5.2, 19], [4, 4, 29.5], [3, 3, 35], [2.1, 2.1, 41]],
+  palace: [[33, 37.5, 13], [30.4, 30.4, 40.5], [16.4, 18, 57.5], [11.4, 13.2, 69], [7.4, 9.2, 76.5], [5, 7, 80.5], [1.4, 3, 86]],
+});
+function solids() {
+  const out = [], put = (x, z, hx, hz, high, low = 0) => out.push(freeze({ x, z, hx, hz, r: Math.hypot(hx, hz), low, high })), tower = (kind, x, z, y = 0, k = 1) => TIERS[kind].forEach(([hx, hz, top, dz = 0, low = 0]) => put(x, z + dz * k, hx * k, hz * k, y + top * k, low));
+  const { half: C, gates, gate } = CITY, mid = C - 8.5, face = C - 1.5;
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) { const u = gates[i] + 24, w = 24 - gate; put(u, s * mid, w, 10.6, 33.6); put(s * mid, u, 10.6, w, 33.6); }
+    for (const u of gates) for (const [hu, hv, top, d, low] of TIERS.gate) { put(u, s * (face + d), hu, hv, top, low); put(s * (face + d), u, hv, hu, top, low); }
+    for (const e of [-1, 1]) tower('corner', s * (C - CITY.corner), e * (C - CITY.corner));
+  }
+  tower('hall', HALL.x, HALL.z); tower('palace', PALACE.x, PALACE.z);
+  for (const c of COMPOUNDS) { put(c.x, c.z, c.hx, c.hz, 4); if (c.big) tower('big', c.x, c.z, 2.4); else for (let i = 0; i < 9; i++) if (i === 4) tower('mid', c.x, c.z); else tower('home', c.x + (i % 3 - 1) * 12.2, c.z + (Math.floor(i / 3) - 1) * 12.2, 2.4); } // 一坊九座，正中一座最高
+  for (const c of MARKETS) put(c.x, c.z, c.hx, c.hz, 11.6); for (const c of VILLAGES) for (let i = 0; i < c.n; i++) { const u = (i - (c.n - 1) / 2) * 14.4, long = c.hx > c.hz; tower('home', c.x + (long ? u : 0), c.z + (long ? 0 : u), 0, 1.26); }
+  for (const p of PILLARS) put(p.x, p.z, 1.6, 1.6, 24);
+  for (const g of Object.values(GARDENS)) for (const s of [-1, 1]) out.push(freeze({ x: g.x || s * STONE_OFF, z: g.z || s * STONE_OFF, r: 10.8, low: 12.4, high: 29.5 })); // 悬空的宝盖
+  out.push(freeze({ x: TREE.x, z: TREE.z, r: 18, low: 7, high: 37 }));
+  tower('big', NAGA.x + 14, NAGA.z - 14, 0, 1.6); put(NAGA.x - 26, NAGA.z + 26, 11.5, 11.5, 18); for (const e of [-1, 1]) put(NAGA.x + e * 32, NAGA.z + e * 30, 10, 10, 31);
+  return freeze(out);
+}
+
 export function buildTrayastrimsa() {
   const blocks = {}, G = GROUND_HALF, { half: C, inner: I, gate, gates } = CITY, h = HALL;
   const strip = (r0, r1, u0, u1, s) => { const a = (r0 + r1) / 2, b = (u0 + u1) / 2, p = Math.abs(r1 - r0) / 2, q = (u1 - u0) / 2; return s ? box(a, b, p, q) : box(b, a, q, p); };
@@ -105,7 +131,7 @@ export function buildTrayastrimsa() {
   }
   return {
     map: TRAYA_ID, fly: true, // 可以飞（#713）
-    flyBounds: { x0: -FLY, x1: x1 + 20, z0: -FLY, z1: FLY }, // 飞行的边界（#718）：远景都在这外面（traya-far.js）
+    flyBounds: [[-FLY, -FLY], [x1 + 20, -FLY], [x1 + 20, FLY], [-FLY, FLY]], flyHigh: FLY_HIGH, flyOver: true, flySolid: solids(), // 飞行的边界（#718）：远景都在这外面（traya-far.js）
     walk: [[-G, -G], [SHORE, -G], [SHORE, -SHORE], [G, -SHORE], [G, za], [x1, za], [x1, zb], [G, zb], [G, G], [-G, G]],
     spawn: { x: 0, z: G - 11, r: 1.5 },
     // 走到南边尽头就回须弥山顶；北边尽头有云路升上去，到夜摩天（edge：没有牌子，走进这条带子就换）

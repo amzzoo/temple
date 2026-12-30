@@ -20,13 +20,13 @@ export default async function ({ app, ev, until, shot, sleep, port, repo }) {
     await ev(`(()=>{window.__hs=[];setInterval(()=>{const p=__js.scene.debug.people();__hs.push([p.find(q=>q.id===__js.S.me)?.y,p.find(q=>q.id==='${other}')?.y])},100)})()`);
     await ev(`document.querySelector('#bar [data-act="fly"]').click()`); ok(await ev(`document.querySelector('#bar [data-act="fly"]').getAttribute('aria-pressed')==='true'`), '按钮按下');
     await ev(`(()=>{const r=document.querySelector('#scene').getBoundingClientRect();__js.scene.debug.tapAt(r.left+r.width*.5,r.top+r.height*.12)})()`); // 点天空
-    ws.send(JSON.stringify({ t: 'move', x: 4, z: -70, fly: true })); await sleep(900); await shot('1-takeoff');
-    ok(room.people.get(me).fly && room.people.get(me).dz < -60, '点天空：飞向最北 ' + JSON.stringify(room.people.get(me).dz));
+    ws.send(JSON.stringify({ t: 'move', x: 4, z: -195, fly: true })); await sleep(900); await shot('1-takeoff');
+    ok(room.people.get(me).fly && room.people.get(me).dz < -190, '点天空：飞向最北 ' + JSON.stringify(room.people.get(me).dz));
     ok(msgs.some((m) => m.a === 'move' && m.id === me && m.fly), '别人看得到我在飞'); ok(await ev(`__js.S.people.get('${other}').fly===true`), '我看得到别人在飞');
-    await sleep(3600); await shot('2-middle'); say('半路', JSON.stringify(room.where(me)), await ev('JSON.stringify(__js.scene.debug.people())'), await ev('JSON.stringify(__js.scene.debug.stats())'));
-    await ev(`__js.walker.to({x:-6,z:-72})`); await sleep(9500); await shot('3-landed');
-    const w = room.where(me); ok(Math.hypot(w.x + 6, w.z + 72) < .1, '半路改了目的地，落在 ' + JSON.stringify(w));
+    await sleep(9000); await shot('2-middle'); say('半路', JSON.stringify(room.where(me)), await ev('JSON.stringify(__js.scene.debug.people())'), await ev('JSON.stringify(__js.scene.debug.stats())'));
+    await ev(`__js.walker.to({x:-6,z:-198})`); await sleep(21000); await shot('3-landed');
+    const w = room.where(me); ok(Math.hypot(w.x + 6, w.z + 198) < .1, '半路改了目的地，落在 ' + JSON.stringify(w));
     const hs = JSON.parse(await ev('JSON.stringify(__hs)')), top = (i) => Math.max(...hs.map((h) => h[i] || 0)); say('最高', top(0).toFixed(1), top(1).toFixed(1), '落地', hs.at(-1));
-    await ev(`document.querySelector('#bar [data-act="fly"]').click()`); await ev(`__js.walker.to({x:-6,z:-70})`); await sleep(500); ok(room.people.get(me).fly === false, '再按一次：用走的');
+    await ev(`document.querySelector('#bar [data-act="fly"]').click()`); await ev(`__js.walker.to({x:-6,z:-196})`); await sleep(500); ok(room.people.get(me).fly === false, '再按一次：用走的');
   } finally { ws.close(); }
 }

@@ -17,7 +17,7 @@ export const CITIES = SIDES.flatMap((a, k) => [0, 1].flatMap((far) => [-1.5, -.5
 export const HIGH = [[-250, 62, -640, 'great', 1.9], [236, 88, -700, 'pagoda2', 2.4], [90, 120, -900, 'great', 2.6], [-120, 104, -860, 'rotunda2', 2.8], [640, 70, -250, 'great', 1.8], [700, 96, 190, 'pagoda', 2.2], [-640, 74, 230, 'great', 1.9], [-690, 100, -210, 'pagoda2', 2.4], [-280, 66, 650, 'pagoda', 1.9], [300, 84, 690, 'great', 2]];
 export const CORNERS = [[-420, 420], [450, 420], [-420, -420], [470, -430]];
 export function clearance() { // 最近的一座离飞行边界多远
-  const b = buildTrayastrimsa().flyBounds; return Math.min(...[...HIGH.map(([x, , z, k, s]) => [x, z, KIT[k].hw * s]), ...CORNERS.map(([x, z]) => [x, z, PEAK / 2]), ...CITIES.map(([x, z]) => [x, z, HALF + 10])].map(([x, z, r]) => Math.max(b.x0 - x, x - b.x1, b.z0 - z, z - b.z1) - r));
+  const f = buildTrayastrimsa().flyBounds, b = { x0: f[0][0], x1: f[1][0], z0: f[0][1], z1: f[2][1] }; return Math.min(...[...HIGH.map(([x, , z, k, s]) => [x, z, KIT[k].hw * s]), ...CORNERS.map(([x, z]) => [x, z, PEAK / 2]), ...CITIES.map(([x, z]) => [x, z, HALF + 10])].map(([x, z, r]) => Math.max(b.x0 - x, x - b.x1, b.z0 - z, z - b.z1) - r));
 }
 
 export function layout(b) {

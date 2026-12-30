@@ -17,7 +17,7 @@ import * as F from './traya-palaces.js';
 import { CROWN, PAIRS, blossom, cloudTuft, dayTree, planting, treeCrown, treeWood } from './traya-plants.js';
 
 export { CLOUD_Y, CROWN, RIM };
-const PARTS = ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'], USED = ['lily']; // app.js 的预载名单和 test/split-models.test.js 还照旧清单；这里真的只用到莲花
+const PARTS = ['lily']; // 用到的经景模型，和 app.js 的预载名单一致（test/split-models.test.js）
 export const ROOFS = [C.lapis, C.teal, 0xd9a441, C.ruby, 0x5fa8d8, 0x8f5fb0, 0x3f8f6a]; // 瓦的颜色：紧邻的两座不一样
 const FINE = new Set(['tree-crown', 'tree-trunk', 'wall-foot', 'planter', 'day-tree-crown']); // 人走得到跟前、建得快的：手机近处也用最细的
 const TURN = [0, 1, 2, 3].map((k) => k * Math.PI / 2), TERRACE = 2.4;
@@ -27,7 +27,7 @@ const pause = () => new Promise((r) => setTimeout(r)); // 建得久，隔一会�
 
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   const kit = new Map(), fin = createFinish({ renderer, lowPower }), near = lowPower ? .55 : 1;
-  await Promise.all(USED.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
+  await Promise.all(PARTS.map(async (n) => { const r = await fetch(`/models/sutra-${n}.bin`, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
   signal?.throwIfAborted();
   const world = buildTrayastrimsa(), peek = { value: new T.Vector4() }, clock = { value: 0 }, stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
   const { trees, planters, flowers } = planting(lowPower), size = lowPower ? 512 : 1024;
@@ -138,7 +138,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   points('halos', crowns, Array.from({ length: crowns.length / 3 }, () => warm).flat(), 22, .34);
 
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
-  scene.userData.ground = { elevation: (x) => elevation(x), flights: [{ axis: 'x', from: STAIRS.x0, to: STAIRS.x1, y0: 0, y1: -STAIRS.drop, n: LAYOUT.STEPS }], light: { dir: [-.62, .62, .5], cast: .24, soft: .35 } }; // ground-shadow.js 读
+  scene.userData.ground = { elevation: (x) => elevation(x), flights: [{ axis: 'x', from: STAIRS.x0, to: STAIRS.x1, y0: 0, y1: -STAIRS.drop, n: LAYOUT.STEPS }], pads: [[0, .07], [2.8, .05], [3.4, .03]].map(([r, y]) => ({ x0: HALL.x - HALL.half - r, x1: HALL.x + HALL.half + r, z0: HALL.z - HALL.half - r, z1: HALL.z + HALL.half + r, y })), light: { dir: [-.62, .62, .5], cast: .24, soft: .35 } }; // ground-shadow.js 读
   // 画之前：镜头看得远一点，照现在的镜头排远近、去掉镜头外的
   scene.onBeforeRender = (r, s, camera) => {
     if (!camera.isPerspectiveCamera) return;
