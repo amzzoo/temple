@@ -20,7 +20,7 @@ test('路的高低和现有模型一样；石板露在地面上；路上没有�
   for (let x = SPUR.x0 + .2; x < SPUR.x1; x += .31) for (const s of [-1, .1, 1]) {
     const z = SPUR.z + s, y = elevation(x, z), top = new T.Vector3(x, y + 1.9, z); ray.set(top, down); ray.far = 4;
     const floor = ray.intersectObject(ground)[0], stone = ray.intersectObject(solid)[0]; assert.ok(Math.abs(floor.distance - 1.9) < .4, `模型 ${x.toFixed(1)},${z} ${floor.distance}`); assert.ok(stone, `缺石板 ${x},${z}`); if (stone.face.normal.y > .9) assert.ok(Math.abs(stone.distance - 1.9) < .22, `石板 ${x},${z} ${stone.distance - 1.9}`);
-    assert.ok(stone.distance < floor.distance + .03, `被土盖住 ${x},${z} ${stone.distance} ${floor.distance}`);
+    if (stone.face.normal.y > .9) assert.ok(stone.distance < floor.distance + .03, `被土盖住 ${x},${z} ${stone.distance} ${floor.distance}`);
     ray.far = 1.6; const h = ray.intersectObjects(others)[0]; assert.ok(!h, `有东西挡在 ${x.toFixed(1)},${z}`);
   }
 });

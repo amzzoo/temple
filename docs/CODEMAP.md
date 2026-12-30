@@ -97,6 +97,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - `scripts/video/`：竖屏成果短片（#701），换镜头表就能重做，说明在它的 README；成片在 `media` 分支，不进 main。
 - 夜摩天（#706）：地图 `shared/yama.js`；画面 `public/scene3d/yama-scene.js`，形体 `yama-forms.js`、材质和天光 `yama-light.js`、塔壁的画 `yama-mural.js`，都用程序画，没有模型档；考据 `docs/sutra/places/yama.md`。
 - 灵鹫山（#730）：地图 `shared/gijjhakuta.js`；画面 `public/scene3d/gijjhakuta-scene.js`（Codex），`gijjhakuta-place.js` 把它接到步行画面（访客的灯、镜头不钻进山、挡住人的打成网点、远裁面 900 米）；考据 `docs/sutra/places/gijjhakuta.md`。
+- 桑耶寺（#737）：地图 `shared/samye.js`；画面 `public/scene3d/samye-scene.js`（摆放），大殿 `samye-hall.js`、院子 `samye-yard.js`、拼构件的工具 `samye-kit.js`、地河山天和材质 `samye-look.js`，没有模型档；山水寺院东头的石板路 `samye-trail.js`（`landscape.js` 挂上）；场景可以交出 `solids`（实心的框），`realm.js` 的镜头不钻进去；考据 `docs/sutra/places/samye.md`。
 - 祇树给孤独园（#715）：地图 `shared/jeta.js`；画面 `public/scene3d/jeta-scene.js`，房舍 `jeta-forms.js`、树 `jeta-trees.js`、地面材质和光 `jeta-light.js`，都用程序画，没有模型档；竹林精舍西边的路在 `bamboo-grove.js`；考据 `docs/sutra/places/jeta.md`。
 - 兜率天（#716）：地图 `shared/tushita.js`（也写 `flyHigh`、`flySolid`：飞多高、哪些高物飞不过去，规则在 `shared/room.js` 的 `flyPath`）；画面 `public/scene3d/tushita-scene.js`（摆放、远近两种的换法），形体 `tushita-forms.js`、树和水和地 `tushita-nature.js`、天光和材质 `tushita-light.js`，没有模型档；考据 `docs/sutra/places/tushita.md`。
 - `public/scene3d/exit-glow.js`：可以去下一处的地方的光和走近浮出的地名（#734）；照地图 `objects` 里有 `to` 的自动画，`realm.js`、`mountain.js`、`index.js` 都接好了，新的天上、水下地图只要在它的 `KIND` 加颜色。验收截图：`scripts/shots/exits.mjs`。
