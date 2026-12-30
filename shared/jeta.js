@@ -92,7 +92,8 @@ export function buildJeta() {
     walk: [[r.x0, r.z0], [r.x1, r.z0], [r.x1, -c], [f.x0, -c], [f.x0, -f.half], [f.x1, -f.half], [f.x1, f.half], [f.x0, f.half], [f.x0, c], [r.x1, c], [r.x1, r.z1], [r.x0, r.z1]],
     spawn: { x: 57, z: 0, r: 1.3 },
     // 走回门外的路边就离开（edge：没有牌子）；接哪里由总图定
-    objects: { toNalanda: { x: f.x1 - .8, z: 0, hw: .8, hd: f.half, to: 'nalanda', edge: true } },
+    objects: { toBamboo: { x: f.x1 - .8, z: 0, hw: .8, hd: f.half, to: 'bamboo', edge: true } }, // 东边尽头：回竹林精舍（两处实际相距很远，连在一起是设计）
+    arrive: { bamboo: { x: 57, z: 0, r: 1.3 } },
     blocks, regions: {}, courts: 0,
     zones: {
       fore: { x0: f.x0, x1: f.x1, z0: -f.half, z1: f.half }, avenue: { x0: -9, x1: r.x1, z0: -4.6, z1: 4.6 },

@@ -1,8 +1,8 @@
 {
-  "protocol": 49,
-  "why": "49 还没发布：加飞的活动范围",
+  "protocol": 50,
+  "why": "PROTOCOL 50",
   "files": {
-    "shared/rules.js": "7299a4505a285e7a8b6de185245ab3db7564e29024e0c34c910681df538dca9c",
+    "shared/rules.js": "495046ffbdfa8d259a710fead06c98f6bbf1bfbb58436e257cdd0041103d7c72",
     "shared/room.js": "c1ef03afe8aec899b2335f5670a3d04b55ae245d5ee01a458a071805917eefab",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -13,11 +13,12 @@
     "shared/garden.js": "7a611c658521f21eab6077b1985ff458d5ceb10137ac5ce82fb8ee0f22ea39ce",
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
-    "shared/bamboo.js": "cb48b1fab05545d0de5c26534c748d65efb250e315914b2442090be6c72970ab",
+    "shared/bamboo.js": "9ccb7bbb0495bceb5fd155a7a5a8a755f9851d65f5788043ee92fcc31da03ded",
     "shared/land.js": "10706bdd7b17da5c0f18207ddc3db0584d6da6c098a369d61788948374e8074d",
     "shared/sumeru.js": "3b518be9d71503ff5a4fa022c095e8a62fcb1b3866636275bbf82e473ee5a316",
     "shared/trayastrimsa.js": "2d804ddbb3abcd03acbff6e2f125193629670027d94b2a0ac2d607071b84ad55",
     "shared/yama.js": "d75e020786ad68d6fd20059bb4c182c38959bd1d043237139cc6220a741cd238",
-    "shared/naga.js": "1bb96ab5a5d928aa245ec03b153430463beac1a4e8d64050cc28d48d0f09d87f"
+    "shared/naga.js": "1bb96ab5a5d928aa245ec03b153430463beac1a4e8d64050cc28d48d0f09d87f",
+    "shared/jeta.js": "6b9aaa477951fc19d041ce7d91a7c90f27f59c7243f962eb80e2aae300c85168"
   }
 }
