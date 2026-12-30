@@ -2,7 +2,7 @@
 
 什么时候读：改 `public/scene3d/trayastrimsa-scene.js` 之前。尺寸和位置只在 `shared/trayastrimsa.js`，这里不抄。规则、依据等级见 [SUTRA-WORLD.md](../../SUTRA-WORLD.md)。
 
-布局整份照《长阿含经》卷二十〈忉利天品〉（下面写「长20」，[维基文库](https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷二十)），**不用《俱舍论》卷十一的方位**。
+布局整份照《长阿含经》卷二十〈忉利天品〉（下面写「长20」，[维基文库](https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷二十)），**不用《俱舍论》卷十一的方位**。 经先于论（#701）：Codex 的「三十三天」（`docs/desire-earth.md`）依《俱舍论》和汉地注疏，善法堂在城外西南、四面各八城，所以两版差很多；四面各八城的格局只放进远景，标「注疏」。
 
 ![全景](img/traya-all.jpg)
 ![善法堂](img/traya-near.jpg)
