@@ -33,8 +33,8 @@ export const THRONE = Object.freeze({ x: 0, z: -213, hw: 5.2, hd: 4.4 });   // �
 export const ROWS = all([-190.2, -203.4].flatMap((z) => [-18.6, -8.3, 8.3, 18.6].map((x) => ({ x, z, hw: 1.4, hd: 5.8, high: Math.abs(x) > 12 })))); // 菩萨、比丘的座：两边的一排高一级
 export const PLAZA = Object.freeze({ x: 0, z: -126, r: 19 }); // 大道中间的莲花场，东西各通一处景
 export const AVENUE = Object.freeze({ half: 8, z0: STAIRS.z1, z1: -153.5 });
-export const COLUMNS = all(both([-101, -147].map((z) => ({ x: 13.6, z })))); // 大道两边的龙柱
-export const LAMPS = all(both([...[-95, -107, -145].map((z) => ({ x: 9.8, z })), { x: 12, z: -114 }, { x: 12, z: -138 }, { x: 27, z: -121.6 }, { x: 27, z: -130.4 }, { x: 50, z: -188.5 }, { x: 50, z: -199.5 }, { x: 8, z: -240 }, { x: 8, z: -254 }, { x: 20, z: -164 }])); // 明珠灯
+export const COLUMNS = all(both([[13.6, -99.5], [14.6, -111.4], [14.6, -140.6], [13.6, -151]].map(([x, z]) => ({ x, z })))); // 大道两边的龙柱
+export const LAMPS = all(both([...[-95, -107, -145].map((z) => ({ x: 9.8, z })), { x: 18.8, z: -118 }, { x: 18.8, z: -134 }, { x: 27, z: -121.6 }, { x: 27, z: -130.4 }, { x: 50, z: -188.5 }, { x: 50, z: -199.5 }, { x: 8, z: -240 }, { x: 8, z: -254 }, { x: 20, z: -164 }])); // 明珠灯
 export const BANNERS = all(both([-101, -141, -149].map((z) => ({ x: 9.8, z }))));
 export const CORAL = Object.freeze({ x: -60, z: -126, r: 7, out: 15.5, small: 3.6, ring: 24 }); // 珊瑚园：中间一座大的，四边四座小的；外圈的路
 export const PEARLS = Object.freeze({ x: 60, z: -126, r: 7, out: 17, n: 16, ring: 24 });         // 明珠庭：中间的大贝和宝珠，一圈圆拱的柱廊
@@ -46,7 +46,7 @@ export const PALACES = all(both([ // 城里的宫（走不进去）；ry：正�
 ]).map((p) => ({ ...p, ry: p.ry ? p.side * p.ry : 0 })));
 export const KIOSK = Object.freeze({ x: 0, z: -272, r: 6.6 }); // 殿后海草园里的圆亭
 export const GROVES = all(both([{ x: 17, z: -262, r: 4 }, { x: 14, z: -284, r: 3.4 }, { x: 36, z: -262, r: 3.4 }])); // 海草的石台
-export const TOWERS = all([-1, 1].flatMap((s) => [[101.4, -87.2], [101.4, -160], [101.4, -233], [101.4, -307.4], [58, -87.2]].map(([x, z]) => ({ x: s * x, z })))); // 城墙上的楼（在走得到的地方外面）
+export const TOWERS = all([-1, 1].flatMap((s) => [[101.4, -84.6], [101.4, -160], [101.4, -233], [101.4, -307.4], [60, -84.6]].map(([x, z]) => ({ x: s * x, z })))); // 城墙上的楼（在走得到的地方外面）
 export const TREE = Object.freeze({ x: -8.6, z: 52, r: 0.6 });         // 思夷华树「意乐」
 
 const reach = ([side, half, run], d) => { // 一面的阶占的范围，和往台上走的方向
@@ -86,7 +86,7 @@ function solids() {
   for (let z = REST.z0; z > STAIRS.z1; z -= 4) slab(0, z - 2, 120, 2, SEA - 1.2 - elevation(0, Math.min(z + .8, REST.z0)), 1e3);
   for (const [hx, hz, low, high] of TIERS) slab(HALL.x, HALL.z, hx, hz, low - HALL.high, high - DAIS.high);
   slab(0, -221, 29, 1.6, 0, 19);
-  for (const s of [-1, 1]) { slab(s * GATE.x, GATE.z, GATE.hw + .8, GATE.hd + .8, 0, GATE.high + 2); slab(s * 60, -87.1, 39, 1.2, 0, 10); }
+  for (const s of [-1, 1]) { slab(s * GATE.x, GATE.z, GATE.hw + 2.3, GATE.hd + 2.3, 0, GATE.high + 2); slab(s * 61, -84.9, 40, 1.4, 0, 9.4); }
   for (const p of COLUMNS) out.push({ x: p.x, z: p.z, r: 1.7, high: 15.5 });
   for (const p of PALACES) { const turn = Math.abs(Math.sin(p.ry)) > .5; slab(p.x, p.z, turn ? 8.6 : 10.6, turn ? 10.6 : 8.6, 0, 17); }
   for (const p of SIDES) slab(p.x, p.z, 12.6, 16.6, 6.2, 17.6);

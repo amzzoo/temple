@@ -5,6 +5,7 @@ import { Mould } from './naga-parts.js';
 
 export const BANDS = { petal: [8, 96], gems: [112, 64], wave: [184, 112], dragon: [304, 160], scroll: [472, 96], tile: [576, 160], panels: [744, 256] }; // 从上往下 [起点, 高]，像素；和 naga_trim.py 一样
 const PX = 1024, NET = 2; // uv.y 从 2 到 3 是金交露（着色器里画的网），-1 是没有花纹
+export const AMBER = 0xd98836; // 窗里的灯色
 export const LOTUS = 0, BRANCH = 1, FISH = 2, WINDOW = 3; // 四块龛板
 
 export class Relief extends Mould {
@@ -43,11 +44,23 @@ export class Relief extends Mould {
     for (let s = 0; s < 4; s++) { const p = Array.from({ length: 5 }, (_, i) => new T.Vector3(...at(s, 1, (i / 4) ** 1.3, ridge * .5))), tip = p[0].clone().sub(p[1]).setY(0).normalize(); p.unshift(p[0].clone().addScaledVector(tip, ridge * 1.6).add(new T.Vector3(0, ridge * 2.6, 0))); this.ink('gold').tube(p, [ridge * .15, ridge * .75, ridge, ridge * .9, ridge * .85, ridge * .8], 5); }
     const top = [0, 1, 2, 3].map((s) => at(s, 1, 1, .1)); this.ink('gold').quad(...top); return this;
   }
-  // 一段圆拱：两片拱脸、拱底；cx 中心，w 半宽，脚 y0、起拱 y1，厚 z0…z1，外框是方的到 top
-  arch(cx, w, y0, y1, half, top, z0, z1, n = 8, face = 'lapis') {
-    const P = (i) => { const a = i / n * Math.PI; return [cx + Math.cos(a) * w, y1 + Math.sin(a) * w]; }, O = (i) => { const a = i / n * Math.PI, c = Math.cos(a), s = Math.sin(a), k = Math.min(half / Math.max(Math.abs(c), 1e-6), (top - y1) / Math.max(s, 1e-6)); return [cx + c * k, y1 + s * k]; };
-    for (let i = 0; i < n; i++) { const [a, b, c, d] = [P(i), P(i + 1), O(i), O(i + 1)]; this.ink(face).quad([...a, z1], [...c, z1], [...d, z1], [...b, z1]).quad([...b, z0], [...d, z0], [...c, z0], [...a, z0]); this.ink('gold').quad([...b, z0], [...a, z0], [...a, z1], [...b, z1]);
-      const g = (p, q = 1.13) => [cx + (p[0] - cx) * q, y1 + (p[1] - y1) * q]; for (const [z, f] of [[z1 + .03, 1], [z0 - .03, -1]]) { const e = [[...a, z], [...g(a), z], [...g(b), z], [...b, z]]; this.quad(...(f > 0 ? e : e.reverse())); } } return this;
+  // 一段圆拱：两片拱脸、拱底、金边。cx 中心，w 半宽，y1 起拱的高，外框是方的：半宽 half、顶 top；厚 z0…z1
+  arch(cx, w, y1, half, top, z0, z1, n = 12, face = 'lapis') {
+    const c0 = Math.atan2(top - y1, half), k = Math.max(1, Math.round(n * c0 / Math.PI)), A = [...Array.from({ length: k }, (_, i) => c0 * i / k), ...Array.from({ length: n - 2 * k }, (_, i) => c0 + (Math.PI - 2 * c0) * i / (n - 2 * k)), ...Array.from({ length: k + 1 }, (_, i) => Math.PI - c0 + c0 * i / k)]; // 角上一定有一点，框才是满的
+    const P = (a, q = 1) => [cx + Math.cos(a) * w * q, y1 + Math.sin(a) * w * q], O = (a) => { const c = Math.cos(a), s = Math.sin(a), e = Math.min(half / Math.max(Math.abs(c), 1e-6), (top - y1) / Math.max(s, 1e-6)); return [cx + c * e, y1 + s * e]; }, d = .05;
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, e, g, h] = [P(A[i]), P(A[i + 1]), O(A[i]), O(A[i + 1]), P(A[i], 1.1), P(A[i + 1], 1.1)]; this.ink(face).quad([...a, z1], [...c, z1], [...e, z1], [...b, z1]).quad([...b, z0], [...e, z0], [...c, z0], [...a, z0]);
+      this.ink('gold').quad([...b, z0 - d], [...a, z0 - d], [...a, z1 + d], [...b, z1 + d]).quad([...a, z1 + d], [...g, z1 + d], [...h, z1 + d], [...b, z1 + d]).quad([...b, z0 - d], [...h, z0 - d], [...g, z0 - d], [...a, z0 - d]);
+    }
+    return this;
+  }
+  // 一排龛板或透光的窗，绕着一个盒子：每块接近正方；pick(第几块, 共几块, 哪一面) → [哪一块, 颜色, 发光?]
+  bays(x0, z0, x1, z1, y0, y1, pick, sides = 'sen', out = .02) {
+    for (const s of sides) {
+      const ew = s === 'e' || s === 'w', L = ew ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(L / (y1 - y0)));
+      for (let i = 0; i < n; i++) { const a = i / n * L, b = (i + 1) / n * L, P = (t, y) => ({ s: [x0 + t, y, z1 + out], n: [x1 - t, y, z0 - out], e: [x1 + out, y, z1 - t], w: [x0 - out, y, z0 + t] })[s], [k, key, glow] = pick(i, n, s); this.ink(key, 1, glow).panel([P(a, y0), P(b, y0), P(b, y1), P(a, y1)], k); }
+    }
+    return this;
   }
   done() { const g = super.done(); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(this.t), 2)); return g; }
 }
