@@ -6,6 +6,7 @@ import { createPlaceTitle } from './scene3d/place-title.js';
 import { elevation as trayaHeight } from './shared/trayastrimsa.js';
 import { elevation as yamaHeight } from './shared/yama.js';
 import { elevation as nagaHeight } from './shared/naga.js';
+import { elevation as jetaHeight } from './shared/jeta.js';
 import { elevation as tushitaHeight } from './shared/tushita.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
@@ -220,6 +221,7 @@ const REALMS = {
   yama: { elevation: (x, z) => yamaHeight(x, z), load: () => import('./scene3d/yama-scene.js'), models: [] },
   tushita: { elevation: (x, z) => tushitaHeight(x, z), load: () => import('./scene3d/tushita-scene.js'), models: [] },
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
+  jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -230,6 +232,7 @@ const NEXT = {
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -40 }, // 出了善见城北门
+  bamboo: { map: 'jeta', near: (p) => Math.hypot(p.x - WORLD.objects.toJeta.x, p.z - WORLD.objects.toJeta.z) < 24 },
   yama: { map: 'tushita', near: (p) => p.z < -40 }, // 到了最高的那片云
 };
 const whenIdle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1000);
@@ -273,7 +276,7 @@ function rebuildScene() {
   scene3d.dispose();
   const next={ ...sceneOpts, renderer, showNPC:()=>showNPC, onPick };
   scene3d = versionA ? compareKit.createStudy($('#scene'),next) : isRealm(S.map) ? realmKit.createRealm($('#scene'),next,placeOf(S.map)) : (S.map==='mountain'?mountainKit.createMountain:createScene3D)($('#scene'),next);
-  placeReady=false;
+  placeReady=!scene3d.ready;
   if(scene3d.ready) { // 山水和天上：模型走到才下载
     const mounted=scene3d;
     sceneOpts.onLoad({done:0,total:1,paused:false,failed:0,pausable:false});
@@ -798,15 +801,18 @@ const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'
 const placeTitle=createPlaceTitle({lang:()=>LANG,name:mapName,busy:()=>Med.on}); // 到了一处，浮出地名（#717）
 let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
-// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=tushita、?go=naga：给维护者直接看天上的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
+// ?go=sumeru、?go=trayastrimsa、?go=yama、?go=tushita、?go=naga、?go=jeta：给维护者直接看那里的画面（#675 8214107978）。自己照真的路走过去：每一步都是平常的走路、直达、换图，照样由服务器确认
 let trip=isRealm(qp.get('go'))?qp.get('go'):null;
+const onEarth=(map)=>map==='jeta'; // 从竹林精舍走过去的，不上须弥山
 function tripStep(){
   if(!trip)return;
   if(S.map===trip){trip=null;return;}
   const map=S.map, hop=(visit,to)=>{ send({t:'move',visit}); setTimeout(()=>{ if(trip&&S.map===map&&canAct())walker.to(to); },800); };
-  if(map==='nalanda')goTap('toMountain');
-  else if(map==='mountain')hop('shore',WORLD.objects.toSumeru);
-  else if(map==='sumeru'){ if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
+  if(map==='nalanda')goTap(onEarth(trip)?'toBamboo':'toMountain');
+  else if(map==='bamboo'){ if(onEarth(trip))walker.to(WORLD.objects.toJeta); else goTap('toNalanda'); }
+  else if(map==='jeta')walker.to(WORLD.objects.toBamboo);
+  else if(map==='mountain'){ if(onEarth(trip))goTap('toNalanda'); else hop('shore',WORLD.objects.toSumeru); }
+  else if(map==='sumeru'){ if(onEarth(trip))walker.to(WORLD.objects.toMountain); else if(trip==='naga')walker.to(WORLD.objects.toNaga); else hop('summit',WORLD.objects.toTrayastrimsa); }
   else if(map==='naga')walker.to(WORLD.objects.toSumeru);
   else if(map==='trayastrimsa'){ if(trip==='yama'||trip==='tushita')hop('north',WORLD.objects.toYama); else walker.to(WORLD.objects.toSumeru); }
   else if(map==='yama')walker.to(trip==='tushita'?WORLD.objects.toTushita:WORLD.objects.toTrayastrimsa);

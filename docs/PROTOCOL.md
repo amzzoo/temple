@@ -107,6 +107,7 @@
 - 须弥山 `sumeru`、忉利天 `trayastrimsa`（#673，PROTOCOL 46）：入口物件带 `edge: true` 的没有牌子，画面看到自己走进它的带子（中心 `x`、`z`，半宽 `hw`、半深 `hd`；`edgeAt()`）就送 `go{map}`；被回 `no{a:'go', wait}` 而人还在带子里，等 `wait` 到了再送一次，走开就不送，服务器照旧查距离、冷却和入寺令牌。目的地的地图写了 `arrive[来的地图]` 就落在那里，没写照 `spawn`。消息格式没变。
 - 夜摩天 `yama`（#706，PROTOCOL 47）：忉利天北边的 `toYama` 带子上去，夜摩天最南边的 `toTrayastrimsa` 回来，落在忉利天 `arrive.yama`。消息格式没变。
 - 龙宫 `naga`（#705，PROTOCOL 48）：须弥山海边东岸的 `toNaga` 带子下去（开在东边，`hd` 大于 `hw`），龙宫海边的 `toSumeru` 回来，落在须弥山 `arrive.naga`。消息格式没变。
+- 祇树给孤独园 `jeta`（#715，PROTOCOL 50）：竹林精舍西边横路尽头的 `toJeta` 带子过去，园子东边尽头的 `toBamboo` 回来，落在竹林精舍 `arrive.jeta`。两处实际相距很远，连在一起是设计。消息格式没变。
 - 兜率天 `tushita`（#716，PROTOCOL 52）：夜摩天最北边、最高的云边 `toTushita` 带子上去，兜率天最南边的 `toYama` 回来，落在夜摩天 `arrive.tushita`。消息格式没变。
 - 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
   活动范围（#718）：地图可以写 `flyBounds`（多边形），没写就用 `walk` 的外框；范围外是远景，飞不进去。目的地在范围外，服务器拉回范围里离它最近、直线飞得到的落脚处（`flyLand()`，广播的是真正的落点）；目的地在范围里但直线会飞出范围（凹形的边界），回 `blocked`（`flyPath()`）。
