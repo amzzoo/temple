@@ -69,6 +69,7 @@ export const shoreSand = (x, z) => {
   return Math.max(-6, -.0032 * out ** 2 + (out ? .12 * Math.sin(x * .31 + z * .2) * Math.min(1, out / 8) : 0));
 };
 
+export const LANDING = { x0: -13, x1: 13, z0: 0, z1: 9, y: .02 }; // 海边的阶道口：沙上铺一片莲花宝地
 export function groundGeometry() {
   const pos = [], nor = [], col = [], tag = [], pair = [], idx = [];
   const quad = (pts, surface, a = 0, b = 0, shade = [1, 1, 1, 1]) => {
@@ -102,9 +103,9 @@ export function groundGeometry() {
     else if (s.key === 'summit') flat(-s.half - 5, s.half + 5, s.z0, s.z1 - 16, s.y0, s.y1, 32, 1, 0);
     else if (s.key === 'clouds') flat(-s.half - 2.4, s.half + 2.4, s.z0, s.z1, s.y0, s.y1, 32, 1, 0);
     else if (s.key !== 'shore') flat(-s.half, s.half, s.z0, s.z1, s.y0, s.y1, 32, 2, 0);
-    else { // 海边的阶道口：沙上铺一片莲花宝地
-      const y = .02, side = (a, b) => quad([[a[0], -.3, a[1]], [b[0], -.3, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]], 20 + GOLD);
-      flat(-13, 13, 9, 0, y, y, 32, 2, 0); side([-13, 9], [13, 9]); side([-13, 0], [-13, 9]); side([13, 9], [13, 0]);
+    else {
+      const { x0, x1, z1, y } = LANDING, side = (a, b) => quad([[a[0], -.3, a[1]], [b[0], -.3, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]], 20 + GOLD);
+      flat(x0, x1, z1, 0, y, y, 32, 2, 0); side([x0, z1], [x1, z1]); side([x0, 0], [x0, z1]); side([x1, z1], [x1, 0]);
     }
     const zs = cells(s);
     for (const side of [-1, 1]) for (let k = 0; k < rows; k++) {
@@ -201,13 +202,13 @@ export function layout() {
 // ---------- 海外的七金山：「持雙等七唯金所成」「餘八出水半半漸卑。謂初持雙出水四萬」（俱舍论卷十一） ----------
 // 第一重和四天王天一样高（山高的一半），往外一重低一半；距离、宽窄是设计。只做前四重，再外面低得看不见
 export function ringsGeometry(lowPower = false) {
-  const pos = [], col = [], idx = [], cz = -270, n0 = lowPower ? 200 : 440;
+  const pos = [], col = [], idx = [], cz = -270, n0 = lowPower ? 150 : 400;
   const spike = (t) => 1 - 2 * Math.abs(t - Math.floor(t) - .5) * 2; // 尖的峰
   const wave = (a, k) => { const t = a / (Math.PI * 2); return .42 * spike(t * 17 + k * .37) + .34 * spike(t * 41 + k * .71 + .3 * Math.sin(a * 5)) + .22 * spike(t * 97 + k * 1.3) + .15 * Math.sin(a * 23 + k); };
   [[820, 60, 120], [1120, 30, 80], [1330, 15, 60], [1490, 7.5, 50]].forEach(([r, h, wide], k) => {
     const n = Math.round(n0 * (1 - k * .15)), prof = [[-1, 0], [-.62, .3], [-.34, .62], [-.12, .9], [.05, 1], [.3, .55], [1, 0]], base = pos.length / 3;
     for (let i = 0; i <= n; i++) for (let j = 0; j < prof.length; j++) {
-      const a = i / n * Math.PI * 2, [u, v] = prof[j], w = wave(i === n ? 0 : a, k + j * .13), peak = v * h * (.80 + .30 * w) + (v > .2 && v < 1 ? h * .07 * Math.sin(a * 200 + j * 2) : 0), rr = r + wide * (u * (1 + .25 * w) + .3 * wave(a * .5, k + 7));
+      const a = i / n * Math.PI * 2, [u, v] = prof[j], w = wave(i === n ? 0 : a, k + j * .13), peak = v * h * (.70 + .42 * w) + (v > .2 && v < 1 ? h * .07 * Math.sin(a * 200 + j * 2) : 0), rr = r + wide * (u * (1 + .25 * w) + .3 * wave(a * .5, k + 7));
       pos.push(Math.sin(a) * rr, v ? peak : -4, cz + Math.cos(a) * rr); col.push(.55 + .45 * v, 0, k / 4);
       if (i < n && j < prof.length - 1) { const p = base + i * prof.length + j; idx.push(p, p + prof.length, p + 1, p + 1, p + prof.length, p + prof.length + 1); }
     }

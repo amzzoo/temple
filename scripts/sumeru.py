@@ -223,6 +223,9 @@ def rock(step, x1, z0, z1, target):
     xs, zs = np.arange(-x1, x1 + .01, step), np.arange(z0, z1, step)
     X, Z = np.meshgrid(xs, zs, indexing='ij')
     Y = height(X, Z)
+    for f in (np.minimum, np.maximum):  # 磨掉只有一两格宽的尖针
+        P = np.pad(Y, 1, mode='edge'); Y = f.reduce([P[1 + a:P.shape[0] - 1 + a, 1 + b:P.shape[1] - 1 + b] for a in (-1, 0, 1) for b in (-1, 0, 1)])
+    Y = np.where((np.abs(X) < gully(Z)) & (Z < 24) & (Z > END - 4), np.minimum(Y, height(X, Z)), Y)
     nx, nz = X.shape
     idx = np.arange(nx * nz).reshape(nx, nz)
     quad = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], -1).reshape(-1, 4)

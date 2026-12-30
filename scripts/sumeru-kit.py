@@ -169,16 +169,16 @@ def kit_parts():
         rng = np.random.default_rng(5)
         lathe(0, -1, 0, [(0, .42), (2.4, .24), (4.2, .13)], 0x6d4a35, 5)
         for j, (x, y, z, r) in enumerate([(0, 5.0, 0, 1.7), (1.35, 3.9, .5, 1.25), (-1.15, 4.1, -.6, 1.3), (-.35, 6.4, .3, 1.05), (.3, 3.7, -1.3, 1.0)]):
-            i = len(kit['verts']); lathe(x, y - r * .62, z, [(0, r * .35), (r * .28, r * .92), (r * .72, r), (r * 1.1, r * .72), (r * 1.35, r * .12)], kit['tint'](0x4c9a70, .8 + .13 * j), 8)
+            i = len(kit['verts']); lathe(x, y - r * .62, z, [(0, r * .35), (r * .28, r * .92), (r * .72, r), (r * 1.1, r * .72), (r * 1.35, r * .12)], kit['tint'](0x2f6e4a, .8 + .13 * j), 8)
             for q in range(i, len(kit['verts'])):
                 p = np.array(kit['verts'][q]) - (x, y, z); kit['verts'][q] = tuple(np.array((x, y, z)) + p * (1 + rng.uniform(-.2, .2)))
     with model('kit', 'scentFar', reach=3, crease=80, unit=.002):
         lathe(0, -1, 0, [(0, .4), (4.6, .13)], 0x6d4a35, 3)
-        for j, (x, y, z, r) in enumerate([(0, 4.9, 0, 1.9), (1.2, 3.9, .3, 1.35), (-1.1, 4.2, -.5, 1.5), (-.3, 6.3, .3, 1.15)]): lathe(x, y - r * .62, z, [(0, r * .3), (r * .5, r), (r * 1.35, .03)], kit['tint'](0x4c9a70, .8 + .13 * j), 5)
+        for j, (x, y, z, r) in enumerate([(0, 4.9, 0, 1.9), (1.2, 3.9, .3, 1.35), (-1.1, 4.2, -.5, 1.5), (-.3, 6.3, .3, 1.15)]): lathe(x, y - r * .62, z, [(0, r * .4), (r * .35, r * .95), (r * .85, r * .9), (r * 1.3, .1)], kit['tint'](0x2f6e4a, .8 + .13 * j), 6)
     with model('kit', 'lotus', reach=.6, floor=False, crease=50):  # 车轮大的莲花
         for n, r, y, w in [(10, 1.0, .3, 1.1), (8, .82, .58, 1.1), (7, .55, .74, 1.1)]: petals(0, .02, 0, r * .2, r, y, n, A, 1, w)
         lathe(0, .05, 0, [(0, .1), (.22, .2), (.3, .17)], gold, 8)
-        for x, z, r in [(1.15, .8, .62), (-1.2, .5, .7), (.15, -1.35, .55)]: fill([(x + r * cos(tau * k / 10), -.02 + .035 * (k % 2), z + r * sin(tau * k / 10)) for k in range(10)][::-1], 0x2f7d63)
+        for x, z, r in [(1.15, .8, .62), (-1.2, .5, .7), (.15, -1.35, .55)]: fill([(x + r * cos(tau * k / 10), .012 + .01 * (k % 2), z + r * sin(tau * k / 10)) for k in range(10)][::-1], 0x2f7d63)
     with model('kit', 'podium', reach=1.6):  # 守护神的座
         cbox(0, .14, 0, 3.7, .28, 3.7, SHELL, .05); cbox(0, .36, 0, 3.3, .18, 3.3, gold, .04)
         lotus_base(0, .45, 0, 1.45, 1.05, A, B, 16, 24)
