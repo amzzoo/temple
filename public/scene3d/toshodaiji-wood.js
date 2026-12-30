@@ -1,14 +1,14 @@
 // 静山寺 · 唐招提寺的房子（#777）。位置、开间、台基只从 shared/toshodaiji.js 读。
-// 南大门、中门、回廊、筑地塀、戒坛在这里；金堂、讲堂、经藏、宝藏在 toshodaiji-hall.js（Codex 的 T1–T3）；东塔先用现成的构件按同尺寸放着（占位），T4 到了整座换掉。
+// 南大门、中门、回廊、筑地塀、戒坛在这里；金堂、讲堂、经藏、宝藏、东塔在 toshodaiji-hall.js（Codex 的 T1–T4）。
 // 唐式：柱粗，斗拱疏朗，屋面缓；门扇是整板的，窗是直棂（连子窗）。朱是土朱，褪了一半（设计）。
 import * as T from '../vendor/three.module.min.js';
 import { Batch, bx, stack, round, slab, sheet, sweep, place, shadeIn } from './foguang-kit.js';
-import { Site, roof, roofOn, roofShape, plinth, step, edges, C as K } from './jingshansong-wood.js';
-import { KONDO, CHUMON, NANDAIMON, CORRIDOR, SPANS, PAGODA, KAIDAN, YARD } from '../shared/toshodaiji.js';
+import { Site, roof, roofOn, plinth, step, edges, C as K } from './jingshansong-wood.js';
+import { KONDO, CHUMON, NANDAIMON, CORRIDOR, SPANS, KAIDAN, YARD } from '../shared/toshodaiji.js';
 
 const { PI, abs, min, max, round: near } = Math, HALF = PI / 2;
-export const C = { red: 0x9a4a30, dark: 0x6b3322, wood: 0xa65c3a, pale: 0xb98a5e, lime: 0xe4dccb, stone: 0xb0a68f, slab: 0xaba28d, tile: 0x6c6d69, clay: 0xb89b70, raw: 0x8a7358, fresh: 0xa8452a, plain: 0x9d7b55, bronze: 0x4c5a4c };
-export function site(low) { const S = new Site(low); S.tri = []; S.reach = []; return S; }
+export const C = { red: 0x9a4a30, dark: 0x6b3322, wood: 0xa65c3a, pale: 0xb98a5e, lime: 0xe4dccb, stone: 0xb0a68f, slab: 0xaba28d, tile: 0x6c6d69, clay: 0xb5a07c, raw: 0x8a7358, plain: 0x9d7b55 };
+export function site(low) { const S = new Site(low); S.tri = []; S.reach = []; S.pair = []; return S; }
 
 // ---------- 斗拱：大斗、一根肘木、三个斗，不出跳（金堂以外都用它）。x 顺墙，y 从柱头算 ----------
 export const TRI = .72;
@@ -35,7 +35,7 @@ function windowIn(S, w, h) { // 连子窗：直立的方木条，斜着放
 // 两扇板门，挂在宽 w 的门洞里，高 H，一扇 l 宽：几块竖板，背后几道穿带。往里开着（贴着柱子），shut 就关着
 export function leaves(S, w, H, l, c = C.wood, shut = false) {
   for (const s of [-1, 1]) S.at(shut ? place(s * (w / 2 - .16), .13, 0, s > 0 ? PI : 0) : place(s * (w / 2 - .14), .02, -.14, HALF), () => {
-    const n = 4, h = H - .13; for (let i = 0; i < n; i++) bar(S, 'wood', l * i / n + .004, l * (i + 1) / n - .004, 0, h, -.045, .045, c, .006); if (!S.low) for (const y of [.1, .36, .64, .88]) for (const q of [-1, 1]) bar(S, 'wood', .04, l - .04, h * y, h * y + .13, q > 0 ? .045 : -.085, q > 0 ? .085 : -.045, C.dark, 0);
+    const n = 4, h = H - .13; for (let i = 0; i < n; i++) bar(S, 'wood', l * i / n, l * (i + 1) / n + .002, 0, h, i % 2 ? -.045 : -.040, i % 2 ? .045 : .040, c, .006); if (!S.low) for (const y of [.1, .36, .64, .88]) for (const q of [-1, 1]) bar(S, 'wood', .04, l - .04, h * y, h * y + .13, q > 0 ? .045 : -.085, q > 0 ? .085 : -.045, C.dark, 0);
   });
 }
 // 板门：框、地栿，两扇往里开着（贴着柱子）；shut 就关着
@@ -115,15 +115,6 @@ export function* precinct(S) {
     const x = s < 0 ? Y.x0 - w : Y.x1 + w, pts = [[s * g, z], [x, z], [x, Y.z0 - w], [s < 0 ? 0 : -.01, Y.z0 - w]]; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); S.at(place((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, Math.atan2(-(b[1] - a[1]), b[0] - a[0])), () => { S.stone.put(new T.BoxGeometry(l + 1.5, .5, 1.5), C.stone, place(0, 0, 0)); S.wall.put(stack([[.2, l / 2 + .6, .6], [H, l / 2 + .5, .5]]), C.clay, null, { shade: (_x, v) => .86 + .1 * (v > 1) }); if (!S.low && i < 2) for (const v of [.85, 1.5, 2.15]) S.wall.put(new T.BoxGeometry(l + 1, .03, 1.18 - v * .04), 0x9d8259, place(0, v, 0)); }); }
     longRoof(S, pts, .98, H + .04, .5, { fine: false, wood: false, ridge: .26, thick: .1 }); yield;
   }
-}
-
-// ---------- 东塔（占位）：五层，方三间，新立的木头；相轮。层数是设计 ----------
-export function* pagoda(S) {
-  const p = PAGODA, m = place(p.x, 0, p.z), top = 3.55; S.at(m, () => { base(S, -p.half, p.half, -p.half, p.half, p.y); for (let i = 0; i < 4; i++) S.at(place(0, 0, 0, i * HALF), () => flight(S, 1.5, p.half, 4, .34, p.y)); }); yield;
-  for (let i = 0; i < 5; i++) { const w = 2.05 - .17 * i, y = p.y + i * top, last = i === 4, hw = w * 1.5; let b; S.at(m, () => { b = body(S, { bays: [w, w, w], deep: [w, w, w], h: i ? 1.95 : 2.95, r: .2, y: i ? y + .45 : y, c: C.fresh, base: !i, between: 0, fill: (_f, k) => (k === 1 ? 'shut' : i ? 'wall' : 'window') }); }); yield;
-    S.at(m, () => { const reach = 2.0 - .06 * i, B = hw + reach; roof(S, last ? roofOn({ ...b, hd: b.hd, hw: b.hw + .02 }, { reach, pitch: .5, hip: B - .01, lift: .34, corner: 3 }) : roofOn(b, { reach, run: B, rise: B * .42, depth: reach + .30, lift: .34, corner: 3 }), { wall: reach, side: false, ends: false, ridge: .7 });
-      if (i) { const q = hw + .5, v = y + .45; for (let f = 0; f < 4; f++) S.at(place(0, 0, 0, f * HALF), () => { bar(S, 'wood', -q, q, v - .12, v, q - .3, q, C.fresh, 0); for (const u of [.32, .62]) bar(S, 'wood', -q - .1, q + .1, v + u, v + u + .08, q - .14, q - .06, C.fresh, 0); for (let k = -3; k <= 3; k++) bar(S, 'wood', k * q / 3 - .04, k * q / 3 + .04, v, v + .62, q - .14, q - .06, C.fresh, 0); }); } }); yield; }
-  S.iron.within(m, () => { const y = 20.95, d = (l, n = 14) => S.iron.put(round(l, S.low ? 8 : n), C.bronze, place(0, y, 0)); S.iron.put(stack([[0, .62], [.42, .62], [.46, .68], [.54, .68]]), C.bronze, place(0, y - .5, 0)); d([[.55, 0], [.5, .24], [.3, .42], [.16, .46]]); d([[.05, .4], [.05, 4.55]], 6); for (let i = 0; i < 9; i++) { const r = .52 - .026 * i, v = .75 + .33 * i; d([[r - .1, v], [r, v], [r, v + .09], [r - .1, v + .09], [r - .1, v]]); for (let k = 0; !S.low && k < 2; k++) S.iron.put(new T.BoxGeometry(2 * r - .1, .04, .05), C.bronze, place(0, y + v + .04, 0, k * HALF)); } for (let k = 0; k < 4; k++) S.iron.put(slab([[.05, 3.75], [.34, 3.85], [.26, 4.02], [.36, 4.2], [.14, 4.36], [.05, 4.5]], .03, 0), C.bronze, place(0, y, 0, k * HALF)); S.iron.put(new T.SphereGeometry(.13, 10, 8), C.bronze, place(0, y + 4.62, 0)); });
 }
 
 // ---------- 戒坛：三层方的石台，低，四面有短的踏步；上面什么也没有 ----------

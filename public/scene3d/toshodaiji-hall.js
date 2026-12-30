@@ -1,11 +1,11 @@
-// 静山寺 · 唐招提寺的金堂、讲堂、经藏、宝藏（#777）：Codex 作的 T1、T2、T3，提交 77297453b200ab7a4ee420b8e47d4ca573fdc747（experiments/733-t1/hall.js、kit.js，733-t2，733-t3/model.js）。
+// 静山寺 · 唐招提寺的金堂、讲堂、经藏、宝藏、东塔（#777）：Codex 作的 T1–T4，提交 3841740fab13b50e82876302daaebd1164530aa5（experiments/733-t1/hall.js、kit.js，733-t2，733-t3、733-t4/model.js）。
 // 尺寸、柱网、铺作的层数、坛、座、天井、校木的叠法都照原件。搬进来时改了：① 面分到本场景的材质里，不带自己的光；② 柱多分几瓣，拱两头卷杀、斗下收，支轮做成一根根弯的、连成一圈；
-// ③ 屋面、檐头瓦、椽用和回廊同一套（jingshansong-wood.js），金堂加一层飞檐椽；④ 门上添了往里开的板门；⑤ 台基、踏道照地图做；⑥ 座的颜色改成褪了的旧木、旧金。
+// ③ 屋面、檐头瓦、椽用和回廊同一套（jingshansong-wood.js），金堂加一层飞檐椽；④ 门上添了往里开的板门；⑤ 台基、踏道照地图做；⑥ 座的颜色改成褪了的旧木、旧金；⑦ 东塔二层以上添了低的平座栏杆。
 // 殿自己的坐标：正面朝 +z，原点在台基底面中心，单位米。
 import * as T from '../vendor/three.module.min.js';
 import { Batch, bx, stack, round, slab, sheet, place, shadeIn } from './foguang-kit.js';
 import { roof, roofShape, edges, C as K } from './jingshansong-wood.js';
-import { CHI as foot, KONDO, KODO, KURA } from '../shared/toshodaiji.js';
+import { CHI as foot, KONDO, KODO, KURA, PAGODA } from '../shared/toshodaiji.js';
 import { pillar, leaves, flight, base as plinth, C } from './toshodaiji-wood.js';
 
 const { PI, abs, sin, cos, sign, round: near } = Math, HALF = PI / 2, up = new T.Vector3(0, 0, 1);
@@ -17,7 +17,7 @@ export function reach3(low, red = 0xa34731, wood = 0x793d28, n = 3) {
 }
 
 export function* hall(S, lecture) {
-  const low = S.low, k = lecture ? KODO : KONDO, X = edges(k.bays), Z = edges(k.deep), x = X.at(-1), z = Z.at(-1), y = k.y, H = k.column, base = y + H, red = lecture ? 0x804330 : 0xa34731, wood = lecture ? 0x69402d : 0x793d28, pale = 0x835439, door = lecture ? z : Z[3];
+  const low = S.low, k = lecture ? KODO : KONDO, X = edges(k.bays), Z = edges(k.deep), x = X.at(-1), z = Z.at(-1), y = k.y, H = k.column, base = y + H, red = lecture ? 0x804330 : 0xa34731, wood = lecture ? 0x69402d : 0x793d28, pale = lecture ? 0x5a4030 : 0x684a35, door = lecture ? z : Z[3];
   const box = (a, h, b, w, l, d, c, q = null, key = c === C.lime ? 'wall' : c === C.stone ? 'stone' : 'wood', r = .014) => { const m = q ? new T.Matrix4().compose(new T.Vector3(a, h, b), q, new T.Vector3(1, 1, 1)) : place(a, h, b); S[key].put(bx(w, l, d, low || Math.min(w, l, d) < .1 ? 0 : r), c, m); };
   const line = (p, q, w, h, c) => { const v = new T.Vector3(...q).sub(new T.Vector3(...p)), l = v.length(); box(...p.map((a, i) => (a + q[i]) / 2), w, h, l, c, new T.Quaternion().setFromUnitVectors(up, v.normalize()), 'wood', 0); };
   // ---- 台基、踏道 ----
@@ -43,8 +43,8 @@ export function* hall(S, lecture) {
   const over = lecture ? .55 : 1.65, B = base + (lecture ? .69 : 1.42); for (const f of [-1, 1]) {
     box(0, base - .144, f * z, 2 * x + .55, .32, .3, red); box(x * f, base - .144, 0, .3, .32, 2 * z + .5, red); box(0, B, f * (z + over), 2 * x + 3.5, .29, .31, wood); box(f * (x + over), B, 0, .31, .29, 2 * z + 3.5, wood);
     if (!lecture) for (const d of [0, .53]) { box(0, base + .23 + d, f * z, 2 * x, .15, .34, wood); box(f * x, base + .23 + d, 0, .34, .15, 2 * z, wood); }
-    const offset = lecture ? 1.92 : 2.43; box(0, B + .22, f * (z + offset), 2 * (x + offset), .22, .26, red); box(f * (x + offset), B + .22, 0, .26, .22, 2 * (z + offset), red); box(f * x, base + .405, 0, .16, .89, 2 * z, C.lime);
-  } box(0, base + .405, -z, 2 * x, .89, .16, C.lime); box(0, base + .405, door, 2 * x, .89, .16, C.lime); box(0, base - .18, door, 2 * x, .37, .4, red); if (lecture) for (const f of [-1, 1]) { box(0, base + 1.42, f * (z - .1), 2 * x, 1.2, .1, C.lime); box(f * (x - .1), base + 1.42, 0, .1, 1.2, 2 * z, C.lime); } // 桁以上到屋面的小壁
+    const offset = lecture ? 1.92 : 2.43; box(0, B + .22, f * (z + offset), 2 * (x + offset), .22, .26, red); box(f * (x + offset), B + .22, 0, .26, .22, 2 * (z + offset), red); box(f * x, base + .44, 0, .16, .96, 2 * z, C.lime);
+  } box(0, base + .44, -z, 2 * x, .96, .16, C.lime); box(0, base + .44, door, 2 * x, .96, .16, C.lime); box(0, base - .18, door, 2 * x, .37, .4, red); if (lecture) for (const f of [-1, 1]) { box(0, base + 1.42, f * (z - .1), 2 * x, 1.2, .1, C.lime); box(f * (x - .1), base + 1.42, 0, .1, 1.2, 2 * z, C.lime); } // 桁以上到屋面的小壁
   for (const a of X) box(a, base + .11, 0, .296, .426, 2 * z + .5, wood); for (const [m, l] of [[place(0, 0, z), k.bays], [place(0, 0, -z, PI), k.bays], [place(x, 0, 0, HALF), k.deep], [place(-x, 0, 0, -HALF), k.deep]]) S.at(m, () => { const E = edges(l); l.forEach((w, i) => { const a = (E[i] + E[i + 1]) / 2; box(a, base + .30, .02, .2, .56, .2, red); S.wood.put(stack([[0, .11], [.2, .17]]), wood, place(a, base + .56, .02)); }); }); yield;
   // 支轮：从铺作里圈弯着往外上，一根根连成一圈，后面是白板
   if (!lecture) for (const [m, l] of [[place(0, 0, z), x], [place(0, 0, -z, PI), x], [place(x, 0, 0, HALF), z], [place(-x, 0, 0, -HALF), z]]) { S.at(m, () => {
@@ -57,7 +57,7 @@ export function* hall(S, lecture) {
   for (let j = -nz; j <= nz; j++) { const b = j * (z - 1.2) / nz; box(0, ceiling, b, 2 * x - 2.4, .09, .07, wood); if (!lecture) for (const f of [-1, 1]) line([f * (x - 1.2), ceiling, b], [f * x, ceiling - drop, b], .08, .081, wood); } yield;
   // ---- 屋面 ----
   const out = lecture ? 2.53 : 3.18, L = x + out, D = z + out, eave = B + .22, R = roofShape({ L, B: D, y: eave + .1, rise: (lecture ? 11.94 : 12.59) - eave, hip: lecture ? D * .32 : D - .01, lift: .44, corner: 5.5 });
-  roof(S, R, { wall: out, side: lecture, ends: false, ridge: 1.15 }); if (!lecture && !low) { // 地椽：在飞椽下面一层，短一截
+  roof(S, R, { wall: out, inside: true, side: lecture, ends: false, ridge: 1.15 }); if (!lecture && !low) { // 地椽：在飞椽下面一层，短一截
     const e = .95, pose = (a, b) => { const d = b.clone().sub(a), l = d.length(); d.normalize(); const s = d.clone().cross(new T.Vector3(0, 1, 0)).normalize(); return new T.Matrix4().makeBasis(d.multiplyScalar(l), s.clone().cross(d).normalize(), s).setPosition(a); }, P = (a, b, v) => new T.Vector3(a, R.at(a, b) + v, b), w = out - .1;
     for (const f of [-1, 1]) { for (let i = -Math.floor((L - w) / .34); i <= (L - w) / .34; i++) S.mark('rafters', pose(P(i * .34, f * (D - w), -.27), P(i * .34, f * (D - e), -.25))); for (let i = -Math.floor((D - w) / .34); i <= (D - w) / .34; i++) S.mark('rafters', pose(P(f * (L - w), i * .34, -.27), P(f * (L - e), i * .34, -.25))); box(0, R.front(0, D - e) - .19, f * (D - e), 2 * (L - e), .1, .16, red); box(f * (L - e), R.side(L - e, 0) - .19, 0, .16, .1, 2 * (D - e), red); }
   } yield;
@@ -85,4 +85,26 @@ export function* stores(S) {
     for (const f of [-1, 1]) { box(0, y + h + .204, z * f, 2 * x + .42, .43, .22, wood); box(x * f, y + h + .204, 0, .22, .43, 2 * z + .42, wood); } for (const f of [-1, 1]) { box(0, y + h + .84, f * z, 2 * x, .62, .1, c); box(f * x, y + h + .84, 0, .1, .62, 2 * z, c); } box(0, y + h + .443, 0, 2 * x + 1.27, .23, 2 * z + 1.25, wood);
     const L = x + 1.29, D = z + 1.24; roof(S, roofShape({ L, B: D, y: y + h + .72, rise: 2.24 * k, hip: D - .01, lift: .28, corner: 3 }), { wall: 1.3, side: false, ends: false, ridge: .85 });
   }); yield; }
+}
+
+// 东塔：五层方塔，逐层收分，刚立好，木色最新；相轮九圈，总高 25.54 米。不能进去
+export function* pagoda(S) {
+  const low = S.low, red = 0xb15031, wood = 0x82432a, bronze = 0x7a6740, E = [5.01, 8.42, 11.64, 14.7, 17.54], F = [.796, 5.41, 8.82, 12.04, 15.1], m = place(PAGODA.x, 0, PAGODA.z), box = (a, h, b, w, l, d, c, r = .014) => S[c === C.lime ? 'wall' : 'wood'].put(bx(w, l, d, low || Math.min(w, l, d) < .1 ? 0 : r), c, place(a, h, b));
+  S.at(m, () => { plinth(S, -PAGODA.half, PAGODA.half, -PAGODA.half, PAGODA.half, PAGODA.y); flight(S, PAGODA.stairs, PAGODA.half, PAGODA.n, PAGODA.tread, PAGODA.y); }); yield;
+  for (let i = 0; i < 5; i++) {
+    const w = 3.15 - .328 * i, over = 1.93 - .119 * i, p = w + over, e = E[i], bottom = F[i], top = e - .99, H = top - bottom - .22, r = .167 - .013 * i, list = i < 2 ? 'pair' : 'lite';
+    S.at(m, () => {
+      box(0, (bottom + e) / 2, 0, 2 * w, e - bottom, 2 * w, C.lime); box(0, top, 0, 2 * w + .59, .31, 2 * w + .59, wood); box(0, e - .268, 0, 2 * w + 1.03, .26, 2 * w + 1.03, wood);
+      for (let k = 0; k < 4; k++) S.at(place(0, 0, 0, k * HALF), () => {
+        for (const j of [-1, -1 / 3, 1 / 3, 1]) { if (j !== 1) pillar(S, w * j, w, bottom, H + .3, r, red, { base: !i, seg: 12 }); S.mark(list, place(w * j, top + .13, w, 0, 0, 0, [.92 - .03 * i, 1, over / 1.65])); }
+        S.mark(list, place(w, top + .13, w, PI / 4, 0, 0, [.8, 1, 1.2 * over / 1.65])); box(0, e - .13, w + over * .69, 2 * w + over * 1.38, .194, .19, wood); box(0, bottom + .19, w + .02, 2 * w, .27, .18, red);
+        const d = 2 * w / 3 - 2 * r, a = w * .667, u = 2 * w / 3 - 2.2 * r, v = bottom + .46 * H + .33, t = .43 * H; box(0, bottom + .17 + H / 2, w + .03, d, H, .12, wood); for (const f of [-1, 1]) { box(f * d * .25, bottom + .2 + H / 2, w + .10, d * .48, H - .12, .05, 0x9b5233); if (!low) for (const q of [.2, .5, .8]) box(f * d * .25, bottom + .17 + H * q, w + .14, d * .46, .09, .05, wood); } // 关着的板门
+        for (const f of [-1, 1]) { box(f * a, v, w + .03, u, t, .10, 0x4a2a20); for (const q of [-1, 1]) box(f * a, v + q * t / 2, w + .07, u + .1, .12, .16, red); const n = low ? 5 : 8; for (let j = 0; j < n; j++) S.wood.put(new T.BoxGeometry(.055, t, .055), red, place(f * a - u / 2 + u * (j + .5) / n, v, w + .11, PI / 4)); }
+        if (i) { const q = w + .46, b = bottom + .42; box(0, b, w + .25, 2 * q, .10, .5, wood); for (const h of [.26, .54]) box(0, b + h, q - .06, 2 * q + .24, .07, .07, red, 0); for (let j = -3; j < 3; j++) box(j * q / 3, b + .30, q - .06, .08, .56, .08, red, 0); } // 平座的栏杆
+      });
+      roof(S, roofShape({ L: p, B: p, y: e + .06, rise: i === 4 ? 2.54 : 2.18 - .081 * i, lift: .34, corner: 3, ...(i === 4 ? { hip: p - .01 } : { depth: p - (w - .328) + .05 }) }), { wall: over, side: false, ends: false, ridge: .7 });
+    }); yield;
+  }
+  const at = [[.63, 19.86], [.63, 20.19], [.34, 20.39], [.28, 20.84], [.14, 21]]; for (let j = 0; j < 9; j++) { const r = .527 - .028 * j, y = 21.09 + j * .33; at.push([.119, y], [r, y + .055], [r, y + .127], [.119, y + .171]); } at.push([.092, 24.0], [.092, 24.86], [.211, 25.12], [.19, 25.31], [0, 25.54]);
+  S.iron.within(m, () => { S.iron.put(stack([[19.5, .72], [19.95, .72]]), bronze); S.iron.put(round(at, low ? 8 : 20), bronze); for (let k = 0; k < 4; k++) S.iron.put(slab([[.05, 24.06], [.30, 24.12], [.24, 24.3], [.36, 24.48], [.20, 24.66], [.05, 24.84]], .03, 0), bronze, place(0, 0, 0, k * HALF)); });
 }

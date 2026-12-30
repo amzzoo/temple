@@ -13,7 +13,7 @@ export function land(x, z) { // 寺里平；外面稍有起伏，往东慢慢抬
 export async function terrain(low, pause = () => {}) {
   const line = (lo, hi, a, b, fine) => { const o = [a]; for (let v = a; v < b;) { v += v < lo ? min(lo - v, 3 + (lo - v) * .2) : v < hi ? fine : 3 + (v - hi) * .2; o.push(min(b, v)); } return o; }, xs = line(-84, 104, -300, 300, low ? 6 : 4), zs = line(-72, 118, -300, 300, low ? 6 : 4), nx = xs.length - 1, nz = zs.length - 1;
   const g = sheet((u, v) => { const x = xs[Math.round(u * nx)], z = zs[Math.round(v * nz)]; return [x, land(x, z), z]; }, nx, nz), p = g.attributes.position, uv = g.attributes.uv, c = new Float32Array(p.count * 3), a = new T.Color(), b = new T.Color(); await pause();
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), far = hypot(max(0, abs(x - 9) - 92), max(0, abs(z - 14) - 84)); uv.setXY(i, x, z); a.setHex(0x9b8258).lerp(b.setHex(0x8f8a52), .75 * smooth(4, 40, far) * smooth(.35, .6, noise(x * .035 + 9, z * .035))).lerp(b.setHex(0x6d7046), .7 * smooth(60, 160, far)); c.set([a.r, a.g, a.b], i * 3); }
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), far = hypot(max(0, abs(x - 9) - 92), max(0, abs(z - 14) - 84)); uv.setXY(i, x, z); a.setHex(0x948461).lerp(b.setHex(0x8f8a52), .75 * smooth(4, 40, far) * smooth(.35, .6, noise(x * .035 + 9, z * .035))).lerp(b.setHex(0x6d7046), .7 * smooth(60, 160, far)); c.set([a.r, a.g, a.b], i * 3); }
   g.setAttribute('color', new T.BufferAttribute(c, 3)); return g;
 }
 
@@ -45,8 +45,8 @@ export function broad(low) { // 秋天的阔叶树：半黄半红
   for (let i = 0; i < 7; i++) { const t = .42 + i * .075, a = i * 2.4, q = 2.1 - i * .12, [x, y, z] = at(t), e = [x + cos(a) * q, y + 1.3, z + sin(a) * q]; tube(b, [0, .5, 1].map((s) => [x + (e[0] - x) * s, y + (e[1] - y) * s ** .8, z + (e[2] - z) * s]), (v) => .08 * (1 - .7 * v), 4, 0x6a5a49); lobes.push([...e, 1.45]); } lobes.push([...at(1.05), 1.5]);
   for (const [x, y, z, r] of lobes) { const mid = new T.Vector3(x, y - .3, z), n = low ? 9 : 17; for (let i = 0; i < n; i++) { const a = i * 2.4, v = 1 - 2 * (i + .5) / n, q = r * Math.sqrt(1 - v * v) * .8, k = .8 + .4 * rnd(), s = 1.0 + .5 * rnd(); card(l, place(x + cos(a) * q, y + v * r * .72, z + sin(a) * q, span(0, 6.3), span(-.8, .5), span(-1, 1)), s, s, 2, [k, k, k], mid); } } return { trunk: b.build(), leaf: done(l) };
 }
-export function hagi(low) { reseed(63); const l = leaves(), n = low ? 5 : 9, mid = new T.Vector3(0, .2, 0); for (let i = 0; i < n; i++) { const a = i / n * PI + .2, t = .85 + .3 * rnd(); card(l, place(cos(a * 2.3) * .16, .60, sin(a * 2.3) * .16, a, span(-.12, .12), 0), 1.9, 1.35, 3, [.62 * t, .70 * t, .42 * t], mid, .6); } return done(l); }
-export function tuft() { const l = leaves(), mid = new T.Vector3(0, -.6, 0); for (let i = 0; i < 3; i++) card(l, place(0, .13, 0, i * PI / 3), .55, .42, 3, [.50, .47, .26], mid, .75); return done(l); }
+export function hagi(low) { reseed(63); const l = leaves(), n = low ? 5 : 9, mid = new T.Vector3(0, .2, 0); for (let i = 0; i < n; i++) { const a = i / n * PI + .2, t = .85 + .3 * rnd(); card(l, place(cos(a * 2.3) * .16, .60, sin(a * 2.3) * .16, a, span(-.12, .12), 0), 1.9, 1.35, 3, [.90 * t, .84 * t, .40 * t], mid, .6); } return done(l); }
+export function tuft() { const l = leaves(), mid = new T.Vector3(0, -.6, 0); for (let i = 0; i < 3; i++) card(l, place(0, .10, 0, i * PI / 3), .42, .34, 3, [.60, .54, .27], mid, .75); return done(l); }
 export function farTree() { const l = leaves(), mid = new T.Vector3(0, 1.5, 0); for (let i = 0; i < 2; i++) card(l, place(0, 4.6, 0, i * PI / 2), 8.4, 9.6, 1, [1, 1, 1], mid, .8); return done(l); }
 
 const under = (x, z) => houses.some(([a, b, w, d]) => abs(x - a) < w + .6 && abs(z - b) < d + .6), court = (x, z) => abs(x) < CORRIDOR.x + 5 && z > -13 && z < CORRIDOR.z1 + 5;
@@ -55,7 +55,7 @@ export function* plants(low) {
   for (const [x, z, s] of [[-26, 104, 1.1], [31, 106, 1.2], [-52, 110, 1], [60, 109, 1.15], [18, 120, .95], [-16, 123, 1.05]]) out.pine.push([x, land(x, z), z, s]); // 南大门外
   for (const h of HAGI) { const n = low ? 6 : 13; for (let i = 0; i < n; i++) { const a = i * 2.4, q = Math.sqrt((i + .5) / n) * .84; out.hagi.push([h.x + cos(a) * q * max(.05, h.hx - 1.35), 0, h.z + sin(a) * q * max(.05, h.hz - 1.35), .85 + .4 * rnd()]); } } yield;
   for (const [x, z, s] of [[-86, 44, 1.3], [-88, 12, 1.1], [-87, -30, 1.3], [105, 44, 1.2], [106, -10, 1.35], [105, -44, 1.15], [-30, -76, 1.25], [14, -77, 1.4], [52, -76, 1.2], [80, -77, 1.1], [-62, -77, 1.15], [-48, 100, 1.1], [74, 101, 1.2]]) out.broad.push([x, land(x, z), z, s]); // 墙外
-  for (let i = 0; i < (low ? 160 : 520); i++) { const x = span(-80, 99), z = span(-68, 92), w = min(x - YARD.x0, YARD.x1 - x, z - YARD.z0 + 1); if (under(x, z) || court(x, z) || abs(x) < 6 && z > 50 || noise(x * .16, z * .16) < (w < 5 ? .3 : .58)) continue; out.tuft.push([x, 0, z, .7 + .8 * rnd()]); } yield;
+  for (let i = 0; i < (low ? 380 : 1500); i++) { const x = span(-80, 99), z = span(-68, 92), w = min(x - YARD.x0, YARD.x1 - x, z - YARD.z0 + 1); if (under(x, z) || court(x, z) || abs(x) < 6 && z > 50 || noise(x * .16, z * .16) < (w < 5 ? .3 : .52)) continue; out.tuft.push([x, 0, z, .8 + 1.0 * rnd()]); } yield;
   for (let i = 0; i < (low ? 260 : 620); i++) { const a = i * 2.39996, q = 128 + 150 * Math.sqrt(rnd()), x = 9 + cos(a) * q * 1.05, z = 12 + sin(a) * q; if (inside(x, z) || abs(x) < 16 && z > 90 || noise(x * .02 + 7, z * .02) < .42 - .0018 * abs(x)) continue; out.far.push([x, land(x, z) - .2, z, .75 + .55 * rnd()]); } return out;
 }
 

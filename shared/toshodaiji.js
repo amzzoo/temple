@@ -26,7 +26,7 @@ export const SPANS = F({ arm: F(share(CORRIDOR.from + 1.9, inX, 3)), side: F(sha
 export const KODO = house({ key: 'kodo', z: -46, bays: F(Array(9).fill(13 * CHI)), deep: F(Array(4).fill(11.4 * CHI)), y: .86, column: 16 * CHI, r: CHI, out: 3.24, side: 3.16, n: 4, tread: .4, step: 32.5 * CHI, backStep: 2 }); // 台基 41 × 20 米
 export const DAIS = F({ hx: 7.8, z0: -4.3, z1: .3 });                          // 讲堂里的坛，从堂心算
 // ---- 东边：东塔、经藏（南）、宝藏（北）；西边：戒坛 ----
-export const PAGODA = F({ x: 55, z: 10, half: 4.5, y: .9 });
+export const PAGODA = F({ x: 55, z: 24, half: 4.97, y: .8, stairs: 1.85, n: 5, tread: .33 }); // 从金堂前廊望出去，廊顶上面看得见塔的上半
 export const KURA = F([F({ key: 'kyozo', x: 85, z: -8, hx: 3.04, hz: 3.52, floor: 1.86 }), F({ key: 'hozo', x: 85, z: -22, hx: 3.44, hz: 3.98, floor: 2.1 })]); // 朝西
 export const KAIDAN = F({ x: -60, z: 5, half: 4.5, rise: .5, inset: 1 });
 // ---- 两样不说明的东西：中门前六块踏石，五块磨损不平，第六块平整；讲堂西边一块石台，朝西 ----
@@ -37,7 +37,7 @@ export const YARD = F({ x0: -78, x1: 97, z0: -66, z1: 88.6, wall: 3.4 });
 export const ROAD = F({ half: 9, z0: 100.4, z1: 114 });
 // ---- 松：[x, z, 大小]；萩一丛一丛（位置都是设计） ----
 export const PINES = F([[-23, 73, 1.05], [27, 80, 1.15], [-52, 60, 1.1], [58, 52, 1], [-44, -22, 1.1], [44, -30, .95], [-66, -46, 1.2], [70, 30, 1.05], [-70, 30, .95], [66, -52, 1.15]].map(([x, z, s]) => F({ x, z, s, r: .42 * s })));
-export const HAGI = F([[-10.5, 79, 1.9, 3.4], [11, 73.5, 1.8, 3], [-45, 38, 1.7, 5], [44.5, 30, 1.6, 4.4], [-28, -30, 3.4, 1.4], [28.5, -31, 3, 1.4], [70, -15, 1.6, 4.6]].map(([x, z, hx, hz]) => F({ x, z, hx, hz })));
+export const HAGI = F([[-10.5, 79, 1.9, 3.4], [11, 73.5, 1.8, 3], [-45, 38, 1.7, 5], [44.5, 8, 1.6, 4.4], [-28, -30, 3.4, 1.4], [28.5, -31, 3, 1.4], [70, -15, 1.6, 4.6]].map(([x, z, hx, hz]) => F({ x, z, hx, hz })));
 
 const steps = (h, dz, half_) => ({ from: h.pz ?? h.hd + h.out, run: h.n * h.tread, half: half_ ?? h.step, dz });
 export function elevation(x, z) {
@@ -76,8 +76,8 @@ export function buildToshodaiji() {
   at('Edge', L.step, rim + .2, q - .12, q + .2); at('EdgeSide', rim - .12, rim + .2, -q, q); at('EdgeN', L.backStep, rim, -q - .2, -q + .12); for (let i = 2; i < 8; i++) span(`kodoDoor${i}`, X[i] - .62, X[i] + .62, L.z + L.hd - 2, L.z + L.hd + .5); for (const s of [-1, 1]) for (const r of [-1, 1]) dot(`kodoIn${s}${r}`, s * X[7], L.z + r * bay, L.r + .25);
   span('dais', -DAIS.hx - .25, DAIS.hx + .25, L.z + DAIS.z0 - .25, L.z + DAIS.z1 + .25);
   // 塔、校仓、戒坛、石台、松、萩
-  const square = (k, p, h) => { blocks[k] = box(p.x, p.z, h, h); }; square('pagoda', PAGODA, PAGODA.half + .3); blocks.pagodaX = box(PAGODA.x, PAGODA.z, PAGODA.half + 1.55, 2); blocks.pagodaZ = box(PAGODA.x, PAGODA.z, 2, PAGODA.half + 1.55); square('kaidan', KAIDAN, KAIDAN.half + .25); blocks.kaidanX = box(KAIDAN.x, KAIDAN.z, KAIDAN.half + .85, 1.15); blocks.kaidanZ = box(KAIDAN.x, KAIDAN.z, 1.15, KAIDAN.half + .85); for (const k of KURA) { span(k.key, k.x - k.hx - .7, k.x + k.hx + 1.1, k.z - k.hz - 1.1, k.z + k.hz + 1.1); span(k.key + 'Steps', k.x - k.hx - 2.95, k.x - k.hx - .7, k.z - 1.05, k.z + 1.05); }
-  blocks.seat = box(SEAT.x, SEAT.z, SEAT.hx + .22, SEAT.hz + .22); PINES.forEach((p, i) => dot(`pine${i}`, p.x, p.z, p.r + .3)); HAGI.forEach((h, i) => { blocks[`hagi${i}`] = ring(h.x, h.z, h.hx, h.hz, 10); });
+  const square = (k, p, h) => { blocks[k] = box(p.x, p.z, h, h); }; square('pagoda', PAGODA, PAGODA.half + .3); span('pagodaSteps', PAGODA.x - 2.3, PAGODA.x + 2.3, PAGODA.z + PAGODA.half, PAGODA.z + PAGODA.half + 2); square('kaidan', KAIDAN, KAIDAN.half + .25); blocks.kaidanX = box(KAIDAN.x, KAIDAN.z, KAIDAN.half + .85, 1.15); blocks.kaidanZ = box(KAIDAN.x, KAIDAN.z, 1.15, KAIDAN.half + .85); for (const k of KURA) { span(k.key, k.x - k.hx - .7, k.x + k.hx + 1.1, k.z - k.hz - 1.1, k.z + k.hz + 1.1); span(k.key + 'Steps', k.x - k.hx - 2.95, k.x - k.hx - .7, k.z - 1.05, k.z + 1.05); }
+  blocks.seat = box(SEAT.x, SEAT.z, SEAT.hx + .22, SEAT.hz + .22); PINES.forEach((p, i) => dot(`pine${i}`, p.x, p.z, p.r + .3)); HAGI.forEach((h, i) => { blocks[`hagi${i}`] = ring(h.x, h.z, h.hx + .2, h.hz + .2, 10); });
   const Y = YARD, n = NANDAIMON.step - .15, R = ROAD;
   return {
     map: TOSHODAIJI_ID,

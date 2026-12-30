@@ -1,5 +1,5 @@
 // 静山寺 · 唐招提寺（#777）的画面：约弘仁元年（810），秋天下午。位置和尺寸只从 shared/toshodaiji.js 读；哪些有依据、哪些是设计见 docs/sutra/places/toshodaiji.md。
-// 房子 toshodaiji-wood.js（东塔现在是占位），金堂、讲堂、经藏、宝藏 toshodaiji-hall.js（Codex 的 T1–T3），地、草木、石 toshodaiji-yard.js，光、天、材质 toshodaiji-look.js。
+// 房子 toshodaiji-wood.js，金堂、讲堂、经藏、宝藏、东塔 toshodaiji-hall.js（Codex 的 T1–T4），地、草木、石 toshodaiji-yard.js，光、天、材质 toshodaiji-look.js。
 // 镜头、访客、点地面由 realm.js 做。不放佛像、不放鉴真的像、不点灯。没有真人就没有人影。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, KONDO, XS, ZS, KODO, CHUMON, NANDAIMON, CORRIDOR, PAGODA, KURA, KAIDAN, YARD, PINES, SEAT, edges } from '../shared/toshodaiji.js';
@@ -9,7 +9,7 @@ import { rafterForm, eaveTile } from './jingshansong-wood.js';
 import { SUN, textures, uniforms, materials, sky, fog } from './toshodaiji-look.js';
 import { pacer } from './warm.js';
 import * as W from './toshodaiji-wood.js';
-import { hall, stores, reach3 } from './toshodaiji-hall.js';
+import { hall, stores, pagoda, reach3 } from './toshodaiji-hall.js';
 import * as N from './toshodaiji-yard.js';
 
 // 镜头不钻进墙里、屋顶里
@@ -20,7 +20,7 @@ function solids() {
   const lt = L.y + L.column, X = edges(L.bays); for (let i = 0; i < 5; i++) box(-L.hw - 2.45 + min(i, 2) * 1.5, L.hw + 2.45 - min(i, 2) * 1.5, L.z - L.hd - 2.45 + i * 1.8, L.z + L.hd + 2.45 - i * 1.8, lt + .75 + i, lt + 1.9 + i); both(L.hw - .3, L.hw + .3, L.z - L.hd, L.z + L.hd, 0, lt + 1); both(X[5], L.hw, L.z - L.hd - .3, L.z - L.hd + .3, 0, lt + 1); both(X[7], L.hw, L.z + L.hd - .3, L.z + L.hd + .3, 0, lt + 1); box(-L.hw, L.hw, L.z + L.hd - .2, L.z + L.hd + .2, L.y + 3.8, lt + 1);
   for (const g of [CHUMON, NANDAIMON]) { const t = g.y + g.column; for (let i = 0; i < 4; i++) box(-g.hw - 1.7, g.hw + 1.7, g.z - g.hd - 1.5 + i * 1.3, g.z + g.hd + 1.5 - i * 1.3, t + .8 + i * .65, t + 1.6 + i * .65); both(g.step, g.hw + .3, g.z - .3, g.z + .3, 0, t + 1); both(g.hw - .2, g.hw + .3, g.z - g.hd, g.z + g.hd, 0, t + 1); }
   const h = C.y + C.h, e = C.aisle + 1; for (let i = 0; i < 3; i++) { const q = e - i * 1.4, a = h + .15 + i * .62, b = h + 1.0 + i * .62; both(C.from - .4, C.x, C.z0 - q, C.z0 + q, a, b); both(C.x - q, C.x + q, C.z0 - q, C.z1 + q, a, b); both(C.to, C.x, C.z1 - q, C.z1 + q, a, b); } both(C.from, C.x, C.z0 - .15, C.z0 + .15, 0, h + .6); both(C.x - .15, C.x + .15, C.z0, C.z1, 0, h + .6); both(C.to, C.x, C.z1 - .15, C.z1 + .15, 0, h + .6);
-  for (let i = 0; i < 5; i++) { const y = PAGODA.y + i * 3.55, w = 3.2 - .25 * i; box(PAGODA.x - w, PAGODA.x + w, PAGODA.z - w, PAGODA.z + w, y, y + 3.6); } for (const k of KURA) box(k.x - k.hx - .6, k.x + k.hx + .6, k.z - k.hz - .6, k.z + k.hz + .6, 0, k.floor + 5.2);
+  for (let i = 0; i < 5; i++) { const y = [0, 5.4, 8.8, 12, 15.1][i], w = 3.3 - .33 * i; box(PAGODA.x - w, PAGODA.x + w, PAGODA.z - w, PAGODA.z + w, y, y + 3.7); box(PAGODA.x - w - 1.8, PAGODA.x + w + 1.8, PAGODA.z - w - 1.8, PAGODA.z + w + 1.8, [5, 8.4, 11.6, 14.7, 17.5][i], [5.6, 9, 12.2, 15.3, 18.6][i]); } for (const k of KURA) box(k.x - k.hx - .6, k.x + k.hx + .6, k.z - k.hz - .6, k.z + k.hz + .6, 0, k.floor + 5.2);
   const Y = YARD, w = Y.wall, g = NANDAIMON.hw, t = .6, z = NANDAIMON.z; box(Y.x0 - w - t, Y.x0 - w + t, Y.z0 - w, z, 0, 3); box(Y.x1 + w - t, Y.x1 + w + t, Y.z0 - w, z, 0, 3); box(Y.x0 - w, Y.x1 + w, Y.z0 - w - t, Y.z0 - w + t, 0, 3); box(Y.x0 - w, -g, z - t, z + t, 0, 3); box(g, Y.x1 + w, z - t, z + t, 0, 3); return out;
 }
 
@@ -57,10 +57,10 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
 
   // ---- 房子：从近到远；一座一组，材质各画一次 ----
   const sharp = async (it) => { try { for (;;) { flat.on = lowPower; const { done } = it.next(); flat.on = false; await pause(); if (done) return; } } finally { flat.on = false; } };
-  const KEYS = ['wood', 'roof', 'wall', 'stone', 'floor', 'iron'], build = async (name, ...parts) => { const S = W.site(lowPower); S.iron = new Batch(); for (const f of parts) await sharp(f(S)); for (const k of KEYS) if (S[k].tris) { add(`${name}-${k}`, S[k].build(), mat[k]).userData.together = name; await pause(); } for (const [k, g, m, cast] of [['tri', W.triad(lowPower), mat.wood, true], ['reach', reach3(lowPower), mat.wood, true], ['rafters', rafterForm(), mat.wood, false], ['tiles', eaveTile(lowPower), mat.roof, false]]) many(`${name}-${k}`, g, m, S[k], { cast, together: name }); await pause(); };
+  const KEYS = ['wood', 'roof', 'wall', 'stone', 'floor', 'iron'], build = async (name, ...parts) => { const S = W.site(lowPower); S.iron = new Batch(); for (const f of parts) await sharp(f(S)); for (const k of KEYS) if (S[k].tris) { add(`${name}-${k}`, S[k].build(), mat[k]).userData.together = name; await pause(); } for (const [k, g, m, cast] of [['tri', W.triad(lowPower), mat.wood, true], ['reach', reach3(lowPower), mat.wood, true], ['pair', reach3(lowPower, 0xb15031, 0x82432a, 2), mat.wood, true], ['lite', reach3(true, 0xb15031, 0x82432a, 2), mat.wood, true], ['rafters', rafterForm(), mat.wood, false], ['tiles', eaveTile(lowPower), mat.roof, false]]) many(`${name}-${k}`, g, m, S[k], { cast, together: name }); await pause(); };
   reseed(11); await build('court', (S) => W.gate(S, NANDAIMON), W.precinct, (S) => W.gate(S, CHUMON), W.corridor, function* (S) { N.stones(S, lowPower); W.platform(S); yield; }); reseed(13); await build('kondo', (S) => hall(S, false));
   more?.(); // 门、回廊、金堂都齐了，先淡入，不等后面的
-  reseed(14); await build('kodo', function* (S) { const it = hall(S, true), m = place(0, 0, KODO.z); for (let done = false; !done;) { S.at(m, () => { done = it.next().done; }); if (!done) yield; } }); reseed(15); await build('east', W.pagoda, stores);
+  reseed(14); await build('kodo', function* (S) { const it = hall(S, true), m = place(0, 0, KODO.z); for (let done = false; !done;) { S.at(m, () => { done = it.next().done; }); if (!done) yield; } }); reseed(15); await build('east', pagoda, stores);
 
   // ---- 草木、贴地的暗影 ----
   const p = await pause.run(N.plants(lowPower)); reseed(77); const stand = (l, lean = .03) => l.map(([x, y, z, s], i) => place(x, y, z, i * 2.4 + 1, Math.sin(i * 3.7) * lean, Math.cos(i * 5.1) * lean, s)), late = 400, soft = (q) => { const k = .82 + .36 * q; return [k * 1.03, k, k * .95]; };

@@ -7,7 +7,7 @@ import { Room, walkable, clearPath, findPath, edgeAt } from '../shared/room.js';
 import './_browser-paths.js';
 const { arrivalYaw } = await import('../public/scene3d/geom.js');
 
-const w = buildToshodaiji(), M = buildMountain(), P = (x, z) => ({ x, z }), via = { outside: P(0, 90), gate: P(0, 50), court: P(0, 30), porch: P(-9, 5.7), hall: P(0, 2.4), behind: P(9.6, -3), back: P(0, -8.6), lecture: P(0, -42.4), stores: P(76, -15), pagoda: P(55, 18), platform: P(-52, 5), seat: P(-27, -44) };
+const w = buildToshodaiji(), M = buildMountain(), P = (x, z) => ({ x, z }), via = { outside: P(0, 90), gate: P(0, 50), court: P(0, 30), porch: P(-9, 5.7), hall: P(0, 2.4), behind: P(9.6, -3), back: P(0, -8.6), lecture: P(0, -42.4), stores: P(76, -15), pagoda: P(55, 34), platform: P(-52, 5), seat: P(-27, -44) };
 const walk = (points) => { let sum = 0; for (let i = 1; i < points.length; i++) { const path = findPath(points[i - 1], points[i], w); assert.ok(path, JSON.stringify(points[i])); let p = points[i - 1]; for (const q of path) { assert.ok(clearPath(p, q, w)); sum += Math.hypot(q.x - p.x, q.z - p.z); p = q; } } return sum; };
 
 test('南大门、中门、前院、金堂里、讲堂里、藏、塔、戒坛都走得到，也走得回来；走一遍三到六分钟', () => {

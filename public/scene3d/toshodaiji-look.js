@@ -36,7 +36,7 @@ float under(vec3 p){
   float a=abs(p.x);
   if(p.z<-34.&&a<21.5) return ${hut(0, KODO.y, KODO.z, KODO.hw, KODO.hd, 2.3, KODO.column + 1.1)};
   if(a<17.1&&p.z<14.) return ${hut(0, KONDO.y, KONDO.hd - front - deep, KONDO.hw, deep, 5.8, 7)};
-  if(p.x>44.){ vec3 q=p-vec3(${f3(PAGODA.x)},${f3(PAGODA.y)},${f3(PAGODA.z)}); if(max(abs(q.x),abs(q.z))<5.2&&q.y>0.&&q.y<18.5) return 1.-.42*smoothstep(.40,.95,fract(q.y/3.55)); return p.x>78.?min(${kura(KURA[0])},${kura(KURA[1])}):1.; }
+  if(p.x>44.){ vec3 q=p-vec3(${f3(PAGODA.x)},${f3(PAGODA.y)},${f3(PAGODA.z)}); if(max(abs(q.x),abs(q.z))<5.2&&q.y>0.&&q.y<17.) return 1.-.42*smoothstep(.45,.95,fract((p.y-2.1)/3.2)); return p.x>78.?min(${kura(KURA[0])},${kura(KURA[1])}):1.; }
   if(p.z>90.&&a<13.) return ${gate(NANDAIMON)};
   if(a<${f3(C.to - .1)}&&p.z>45.&&p.z<55.) return ${gate(CHUMON)};
   if(p.z>-.6&&p.z<54.6&&a<37.6){ float d=a>28.8&&p.z>8.2&&p.z<45.8?abs(a-${f3(C.x)}):min(a>28.8?abs(a-${f3(C.x)}):9.,min(a<33.?abs(p.z-${f3(C.z0)}):9.,a<33.?abs(p.z-${f3(C.z1)}):9.)); return 1.-(.50-.24*smoothstep(0.,3.3,d))*smoothstep(4.7,3.3,d); }
@@ -45,8 +45,8 @@ float under(vec3 p){
 // 新旧：讲堂最旧，校仓的素木也旧，金堂和两座门半新，东塔刚立
 const OLD = 'float old=vW.z<-34.?1.:vW.x>44.?(vW.x<62.?0.:.9):.42;';
 const AGE = {
-  wood: `${OLD} float c1=cloudAt(vW,.16), c2=cloudAt(vW,.83), st=texture2D(cloudMap,vec2((vW.x+vW.z)*1.9,vW.y*.09)).r; vec3 b=diffuseColor.rgb; b=mix(b,vec3(dot(b,vec3(.40,.50,.26)))*vec3(1.30,1.02,.80),(.10+.30*old)+(.20+.42*old)*smoothstep(.38,.74,c2*.4+c1*.34+st*.4)); b*=(.80+.40*c1)*(.88+.24*st); b=mix(b,vec3(.30,.27,.22),smoothstep(.45,.95,normalize(vWN).y)*(.08+.40*old*c2)); diffuseColor.rgb=b;`,
-  roof: `${OLD} float c1=cloudAt(vW,.06), c2=cloudAt(vW,.55), c3=cloudAt(vW,2.3); vec3 b=diffuseColor.rgb*vec3(1.02,1.,.96)*(.74+.46*c1)*(.88+.24*c2); b=mix(b,vec3(.33,.32,.27)*(.7+.6*c3),old*.55*smoothstep(.52,.74,c2*.55+c1*.42)); diffuseColor.rgb=b;`,
+  wood: `${OLD} float c1=cloudAt(vW,.16), c2=cloudAt(vW,.83), st=texture2D(cloudMap,vec2((vW.x+vW.z)*1.9,vW.y*.09)).r; vec3 b=diffuseColor.rgb; b=mix(b,vec3(dot(b,vec3(.40,.50,.26)))*vec3(1.30,1.02,.80),(.20+.24*old)+(.20+.42*old)*smoothstep(.38,.74,c2*.4+c1*.34+st*.4)); b*=(.80+.40*c1)*(.88+.24*st); b=mix(b,vec3(.30,.27,.22),smoothstep(.45,.95,normalize(vWN).y)*(.08+.40*old*c2)); diffuseColor.rgb=b;`,
+  roof: `${OLD} float c1=cloudAt(vW,.06), c2=cloudAt(vW,.55), c3=cloudAt(vW,2.3); vec3 b=diffuseColor.rgb*vec3(.84,.93,1.02)*(.74+.46*c1)*(.88+.24*c2); b=mix(b,vec3(.33,.32,.27)*(.7+.6*c3),old*.55*smoothstep(.52,.74,c2*.55+c1*.42)); diffuseColor.rgb=b;`,
   wall: `${OLD} float c1=cloudAt(vW,.10), c2=cloudAt(vW,.46), c3=cloudAt(vW,2.2); vec3 b=diffuseColor.rgb*(.86+.22*c1)*(.93+.14*c2); float drip=texture2D(cloudMap,vec2((vW.x+vW.z)*.36,vW.y*.04)).r; b=mix(b,b*vec3(.76,.72,.64),smoothstep(.50,.80,drip)*(.25+.45*old)); b=mix(b,vec3(.50,.42,.29),smoothstep(.645,.70,c2*.55+c3*.24+c1*.21)*.6*old); diffuseColor.rgb=b;`,
   floor: 'float c1=cloudAt(vW,.07), c2=cloudAt(vW,.45), c3=cloudAt(vW,1.7); vec3 b=diffuseColor.rgb*(.80+.34*c1)*(.86+.28*c2); b=mix(b,vec3(.52,.44,.30),smoothstep(.54,.74,c2*.6+c3*.4)*.28); diffuseColor.rgb=b;', // 石上薄薄一层沙
   stone: 'float c1=cloudAt(vW,.09), c2=cloudAt(vW,.6), c3=cloudAt(vW,3.1), side_=1.-smoothstep(.2,.6,abs(normalize(vWN).y)); vec3 b=diffuseColor.rgb*vec3(1.06,1.02,.92)*(.76+.42*c1)*(.84+.32*c2)*(.92+.16*c3); b*=1.-.22*side_*smoothstep(.42,.8,texture2D(cloudMap,vec2((vW.x+vW.z)*.23,vW.y*.045+.3)).r); diffuseColor.rgb=b;', // 凝灰岩：软，发黄灰
@@ -54,7 +54,7 @@ const AGE = {
   earth: `float c1=cloudAt(vW,.045), c2=cloudAt(vW,.33), c3=cloudAt(vW,1.9), a=abs(vW.x), near_=1.-smoothstep(60.,150.,length(vW.xz-vec2(8.,12.))); vec3 b=diffuseColor.rgb;
     float yard=smoothstep(30.6,29.6,a)*smoothstep(-1.,.5,vW.z)*smoothstep(47.6,46.6,vW.z), path=smoothstep(3.4+1.6*c2,2.2,a)*smoothstep(${f3(SIX[5].z - 3)},${f3(SIX[5].z)},vW.z)*smoothstep(${f3(ROAD.z1 + 60)},${f3(ROAD.z1)},vW.z), hard=path*smoothstep(80.,68.,vW.z);
     vec3 sand=vec3(.60,.53,.41)*(.86+.22*c1)*(.88+.24*c3); float sweep_=sin(vW.z*21.+2.4*c2+1.2*sin(vW.x*.35)); sand*=1.+.035*sweep_*(1.-smoothstep(.10,.35,fwidth(vW.z*21.)/3.14)); // 扫帚的纹
-    b*=(.66+.58*c1)*(.82+.36*c2); float grass=smoothstep(.48,.62,c2*.5+c1*.3+c3*.22)*(1.-path); b=mix(b,mix(vec3(.225,.215,.105),vec3(.31,.27,.145),c3)*(.75+.5*c2),grass*.72); b=mix(b,vec3(.47,.385,.265)*(.8+.4*c3),path*.85); b=mix(b,vec3(.50,.45,.36)*(.62+.76*c3),hard*.7); diffuseColor.rgb=mix(b,sand,yard);`,
+    b*=(.66+.58*c1)*(.82+.36*c2); float grass=smoothstep(.40,.56,c2*.5+c1*.3+c3*.22)*(1.-path); b=mix(b,mix(vec3(.225,.215,.105),vec3(.31,.27,.145),c3)*(.75+.5*c2),grass*.80); b=mix(b,vec3(.47,.385,.265)*(.8+.4*c3),path*.85); b=mix(b,vec3(.50,.45,.36)*(.62+.76*c3),hard*.7); diffuseColor.rgb=mix(b,sand,yard);`,
   iron: 'float c1=cloudAt(vW,1.1), c3=cloudAt(vW,9.); diffuseColor.rgb*=(.84+.3*c1)*(.9+.2*c3);',
 };
 const matte = (m) => { const on = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { on.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=vec3(0.);'); }; m.customProgramCacheKey = () => key.call(m) + ',matte'; return m; }; // 叶片不要反光
@@ -74,7 +74,7 @@ export function sky(U) {
   const m = new T.Mesh(new T.SphereGeometry(320, 32, 18), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { cloudMap: U.cloudMap, sunWay: U.sunWay, hazeCol: U.hazeCol, glowCol: U.glowCol },
     vertexShader: 'varying vec3 r; void main(){ r=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
     fragmentShader: `varying vec3 r; uniform sampler2D cloudMap; uniform vec3 sunWay,hazeCol,glowCol; float n1(float x,float y){ return textureLod(cloudMap,vec2(x,y),0.).r; }
-      void main(){ vec3 v=normalize(r); float h=v.y, s=max(0.,dot(v,sunWay)), warm=pow(s*.5+.5,4.); vec3 low=mix(hazeCol*1.12,glowCol*1.14,warm), c=mix(low,vec3(.50,.63,.70),smoothstep(.02,.40,h)); c=mix(c,vec3(.20,.37,.56),smoothstep(.28,1.,h));
+      void main(){ vec3 v=normalize(r); float h=v.y, s=max(0.,dot(v,sunWay)), warm=pow(s*.5+.5,4.); vec3 low=mix(hazeCol*1.12,glowCol*1.14,warm), c=mix(low,vec3(.50,.63,.70),smoothstep(.0,.30,h)); c=mix(c,vec3(.20,.37,.56),smoothstep(.28,1.,h));
         vec2 q=v.xz/(max(h,.03)+.26), w=vec2(dot(q,vec2(.86,.5)),dot(q,vec2(-.5,.86))); float cl=texture2D(cloudMap,w*vec2(.045,.19)+.3).r*.55+texture2D(cloudMap,w*vec2(.12,.61)+.1*texture2D(cloudMap,w*.05).r).r*.45; c=mix(c,mix(vec3(.90,.89,.87),vec3(1.12,.95,.70),warm),smoothstep(.49,.76,cl)*.55*smoothstep(.04,.26,h));
         c+=vec3(1.,.77,.44)*(pow(s,420.)*3.+pow(s,16.)*.24); float a=atan(v.x,-v.z)/6.28318, west=pow(max(0.,-v.x),1.5), east=pow(max(0.,v.x),1.2);
         for(int i=0;i<3;i++){ float k=float(i), roll=n1(a*(3.+2.*k)+k*.37+.1,.31)*.70+n1(a*(11.+4.*k)+k*.7,.57)*.24+n1(a*53.+k,.83)*.06, top=(i==0?.022+.058*west+.030*east:i==1?.012+.016*west+.110*east:.004+.040*east)*(.45+1.05*roll); float in_=smoothstep(.0020,-.0010,h-top); if(in_<=0.) continue;
