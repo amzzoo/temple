@@ -2,8 +2,8 @@
   "protocol": 56,
   "why": "PROTOCOL 56",
   "files": {
-    "shared/rules.js": "4da3a4bd419586057800616083b0a4c99bacecbc49916807217ce51c660fbe4f",
-    "shared/room.js": "ab7ee9dbe3150e8c53a4f4dfad65baf2ccad92f66f1a780277d5f664cb199acc",
+    "shared/rules.js": "92d53380e46e0e7424986bfc1caedb4258400d486cdd6e211f1aff7abae92492",
+    "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",

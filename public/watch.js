@@ -64,7 +64,12 @@ export function dropBadge(store) {
 // 要送的 hello 带上票：只有入寺的 hello（不是观礼）；其他消息原样
 export const helloWithBadge = (m, ticket) => (ticket && m && m.t === 'hello' && !m.watch ? { ...m, badge: ticket } : m);
 // 真要送的消息：[消息, 带了的票]。送出去以后照带了的票 dropBadge。两个地方送 hello：连上时（conn 的 onOpen，大多数）、观礼中轮到入寺（send）
-export function helloToSend(m, store) { const tk = m && m.t === 'hello' && !m.watch ? peekBadge(store) : null; return [helloWithBadge(m, tk), tk]; }
+// go：网址 ?go= 要直接去的那一处（#745），也只有入寺的 hello 带
+export function helloToSend(m, store, go = null) {
+  if (!m || m.t !== 'hello' || m.watch) return [m, null];
+  const tk = peekBadge(store);
+  return [helloWithBadge(go ? { ...m, go } : m, tk), tk];
+}
 
 // 名牌旁的小字：服务器给的 tg → 翻译的键；普通访客 null
 export const badgeKey = (p) => (p && p.tg === 1 ? 'badge_test' : p && p.tg === 2 ? 'badge_maint' : null);

@@ -48,6 +48,7 @@ export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么�
 export let WORLD = buildWorld();
 // 换地图（#414）：浏览器到了竹林精舍就把 WORLD 换成竹林（room.js 的几何、画面的模组都读 WORLD）；服务器每张图有自己的 world，不靠这个
 const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta], [TUSHITA_ID, buildTushita], [GIJJHAKUTA_ID, buildGijjhakuta], [FOGUANG_ID, buildFoguang]]);
+export const isMap = (id) => id === 'nalanda' || BUILD.has(id); // 登记过的地图
 export function setWorld(opts = {}) { WORLD = (BUILD.get(opts.map) || (() => buildWorld(opts)))(); return WORLD; }
 
 // ---------- 随机名字（#7：只用随机法名，不能自己取名） ----------

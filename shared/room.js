@@ -527,7 +527,9 @@ export class Room {
   // 同一个 token 在宽限期内回来，接管原来的座位和静坐状态。
   // tag（#579）：服务器兑换了 hello 带的票才给（1 测试、2 维护）；只有这次新建人物才用，回来的人照原来的。
   // 没有票、但这个 token 记在 tagged 里（宽限期过了又回来，#579 a）：新建人物照表给。p.tg 写进存档，重启后照旧
-  join(token, tag = 0) {
+  // to：直接去哪一张图（hello 的 go，#745），落在那里的到达点；不认得的地图当没有写。
+  // 回来的人也送过去，静坐、礼拜中和刚换过图（GO_MS）的留在原来的地方；送了就带 from（原来那张图，和 go() 一样）
+  join(token, tag = 0, to = null) {
     if (!validToken(token)) return { error: 'hello' };
     const known = this.byToken.get(token);
     if (known) {
@@ -535,15 +537,18 @@ export class Room {
       if (!p.online) this._tally(p, 1); // 已经在线的同一个 token 再 hello：人数不变
       p.online = true; p.away = false; p.leftAt = 0;
       this._remember(token, p.tg);
-      return { person: p, resumed: true, events: [this.stateEv(p)] };
+      const t = this.now(), M = this.mapOf(p);
+      const moved = this.hasMap(to) && this.maps[to] !== M && !p.sitting && !(this.worshipLeft(p, t) > 0) && !(this.goWait(p, t) > 0);
+      if (moved) this.relocate(p, this.maps[to], t);
+      return { person: p, resumed: true, events: [this.stateEv(p)], ...(moved ? { from: M.id } : {}) };
     }
     const seat = this.freeSeat();
     if (seat < 0) return { error: 'full' };
     const t = this.now();
     let id; do { id = randomId(this.rand); } while (this.people.has(id));
-    const at = this.spawnPoint();
+    const M = this.hasMap(to) ? this.maps[to] : this.map0, at = this.spawnPoint(M);
     const p = {
-      id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(), map: this.defaultMap, // 新来的人在默认地图的山门
+      id, token, seat, color: (this.rand() * 8) | 0, n: this.freeName(), map: M.id, // 没有写要去哪里的，在默认地图的山门
       x: at.x, z: at.z, dx: at.x, dz: at.z, mt: t, fly: false, moves: [],
       sitting: false, away: false, online: true, leftAt: 0,
       last: {},
@@ -844,13 +849,24 @@ export class Room {
   // 照"离开旧图"的规则：起身、放掉蒲团（礼拜垫跟着动作结束自然放掉），挑着的水、抱着的砖照断线的规则放回，进行中的动作结束；
   // 然后放到新图的到达点（spawn）。全寺人数、座位、名字都不变。
   // 回传 { reply, from }：from 是原来那张图的 id（服务器照它在旧图的兴趣范围拿掉他、给看得到他的人发 leave）；成功时 reply 是空的，他自己收到新的快照
+  goWait(p, t) { return GO_MS - TOLERANCE_MS - (t - (p.last.go || 0)); } // 离上一次换图还要等多久
+  // 换到 M 那张图：go() 和 join() 的 to 共用。from 是来的那张图的 id（落在它的入口），不给就落在到达点
+  relocate(p, M, t, from = null) {
+    this.unsit(p); p.sitting = false; // 起身，放掉蒲团（unsit 照旧图）
+    p.carry = 0; p.brick = 0;         // 水回到井里、砖回到砖堆（和断线一样）
+    p.act = null; p.moves = []; p.last.go = t;
+    const at = this.spawnPoint(M, from);
+    if (p.online) this._tally(p, -1); // 各图人数跟着换（分类、公开的各图人数也一起）：旧图减、新图加
+    p.map = M.id; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = t; p.fly = false;
+    if (p.online) this._tally(p, 1);
+  }
   go(id, to, admit = () => true) {
     const p = this.people.get(id);
     if (!p || !p.online) return { reply: [] };
     const t = this.now(), a = 'go', M = this.mapOf(p);
     const no = (reason, wait) => ({ reply: [{ t: 'no', a, reason, ...(wait ? { wait: Math.ceil(wait) } : {}) }] });
     if (!this.hasMap(to) || this.maps[to] === M) return no('target'); // 不认得的地图（含 constructor、__proto__ 这类继承来的名字）、已经在那张图
-    const wait = GO_MS - TOLERANCE_MS - (t - (p.last[a] || 0));
+    const wait = this.goWait(p, t);
     if (wait > 0) return no('cooldown', wait + TOLERANCE_MS);
     const objs = M.world.objects, gate = Object.keys(objs).find((k) => objs[k].to === to);
     if (!gate) return no('target'); // 这张图没有往那里的入口
@@ -859,13 +875,7 @@ export class Room {
     if (airborne(p, t)) return no('fly'); // 从入口上面飞过去不算走进去（#713）
     const ok = admit();
     if (ok !== true) return no('busy', ok);
-    this.unsit(p); p.sitting = false; // 起身，放掉蒲团（unsit 照旧图）
-    p.carry = 0; p.brick = 0;         // 水回到井里、砖回到砖堆（和断线一样）
-    p.act = null; p.moves = []; p.last[a] = t;
-    const at = this.spawnPoint(this.maps[to], M.id);
-    if (p.online) this._tally(p, -1); // 各图人数跟着换（分类、公开的各图人数也一起）：旧图减、新图加
-    p.map = to; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = t; p.fly = false;
-    if (p.online) this._tally(p, 1);
+    this.relocate(p, this.maps[to], t, M.id);
     return { reply: [], from: M.id };
   }
 
