@@ -31,14 +31,15 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   }
   const light = new T.Group(), sun = new T.DirectionalLight(0xffe2b8, 2.6), air = new T.HemisphereLight(0xdfe6ee, 0xb08a5c, 1.7);
   sun.position.set(-79, 56, 25); light.add(sun, sun.target, air); scene.add(light);
-  scene.userData.ground = { elevation };
+  // 斜影只在山顶的平地上有：斜着折的石阶会把它切成一条条，阶上只留脚下那一圈
+  const cast = { dir: [-.79, .56, .25], cast: 0, soft: .12 }; scene.userData.ground = { elevation, light: cast };
   const old = renderer && { on: renderer.shadowMap.enabled, tone: renderer.toneMapping };
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NoToneMapping; } // 颜色是照没有色调映射定的
   const height = slope(root.getObjectByName('ridge-and-valley'), lowPower ? 78 : 110);
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   return {
     root, far: 900, floor: (x, z) => Math.max(elevation(x, z), height(x, z)),
-    update(tms, focus) { if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); else peek.value.w = 0; },
+    update(tms, focus) { cast.cast = focus && focus.z < -44 && focus.y > 40.5 ? .45 : 0; if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); else peek.value.w = 0; },
     dispose() { light.removeFromParent(); delete scene.userData.ground; place.dispose(); if (renderer) { renderer.shadowMap.enabled = old.on; renderer.toneMapping = old.tone; } },
   };
 }
