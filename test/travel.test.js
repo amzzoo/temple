@@ -2,6 +2,7 @@
 // Room 这一半：入口、冷却、限流、不认得的地图（含继承来的名字）、"离开旧图"的规则、没有菜园的地图不带菜园、存档带地图。
 // 服务器这一半（start({ maps })）：不同地图的人互相看不到（join / move / state / 事件 / 远处人群都不跨图），人数照旧是全寺的、对的；
 // 来回传送；传送那一刻正好一批名单在 worker 上算、一批排着，也不会漏到旧图；重连、重启回到原来那张图。
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

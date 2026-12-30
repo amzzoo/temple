@@ -56,7 +56,7 @@ test('Stop 拦截：有能做的待办就 block；只有在等的就放行；同
 test('idle-rewake：新挂上的一个接手，旧的自己退出；没有待办不叫', async () => {
   const { d, f } = tmpTodo('');
   const run = () => {
-    const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs'), f], { env: { ...process.env, IDLE_MS: '1000' } });
+    const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs'), f], { env: { ...process.env, IDLE_MS: '1000', TICK_MS: '100' } });
     p.stdin.end(JSON.stringify({ hook_event_name: 'Stop' }));
     return new Promise((res) => p.on('exit', (code) => res(code)));
   };

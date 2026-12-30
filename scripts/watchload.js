@@ -95,7 +95,9 @@ async function leaser(i) {
   }
   const id = leases.get(i); if (id) await request('/watch/lease', { method: 'POST', headers: { 'x-forwarded-for': ipOf(i) }, body: JSON.stringify({ id, leave: true }) }); // 结束：让出位置
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 模拟观礼者的等待：时间到了（stop）马上醒，离开、让出租约；原来要等每个人睡到下一次续约（约 30 秒），结束总是拖满下面的 20 秒
+const napping = new Set();
+const sleep = (ms) => new Promise((r) => { const wake = () => { clearTimeout(t); napping.delete(wake); r(); }, t = setTimeout(wake, ms); napping.add(wake); });
 
 if (START > Date.now()) await sleep(START - Date.now());
 const mine = []; for (let i = SHARD; i < N; i += SHARDS) mine.push(i);
@@ -113,7 +115,7 @@ const timer = setInterval(() => {
     `租约 ${(lreq / s).toFixed(0)}/s（${fmt(w.lease)}）p99 ${pct(w.leaseMs, 0.99)?.toFixed(0) ?? 'N/A'} ms；有效租约 ${leases.size}`);
 }, REPORT);
 await sleep(MIN * 60_000);
-stopping = true; clearInterval(timer);
+stopping = true; clearInterval(timer); for (const wake of [...napping]) wake();
 await Promise.race([Promise.all(tasks), sleep(20_000)]);
 fold(win); // 最后一个不满一个窗口的也算进 RESULT 的百分位（Codex 在 #242 指出）
 const n = (o) => Object.values(o).reduce((a, b) => a + b, 0);

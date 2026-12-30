@@ -1,5 +1,6 @@
 // 移动方式（MOVE_MODE，#10 / #450）：后台 move.mode 0 自动、1 一直可以键盘走、2 只能点地面走。
 // 服务器照负载算出 cfg 的 move.click（1 = 现在只能点地面走）发给浏览器：自动时连续 autoWin 个窗口忙才切过去，连续 autoBackWin 个窗口闲才切回来
+import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

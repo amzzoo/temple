@@ -5,6 +5,7 @@
 // 这个档只读档名、不执行 public/ 的程序（#317，test/boundary.test.js）。
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { loadGeometryArchive } from './geometry-archive.js';
 
@@ -79,11 +80,23 @@ export function staticRoutes(root) {
 // 对外给的每个档：网址 → {body, type, gz?, cache?}。Node 的 loadFiles 和部署时的 build-static 都用这一份，两边给的内容一定一样。
 // 几何清单（/scene-data/manifest.json）照配方档算（#315 更正 2）：和程序是同一版，配方改了、预算好的几何对不上就不带
 export const compressible = (rel) => !/\.(webp|jpg|png)$/.test(rel);
+// 压一份约要 3 秒（gzip 9）。线上每次启动只压一次，照旧。测试一趟要起一百多个服务器，都是同样的内容：测试设 STATIC_GZ_CACHE（test/_static-cache.js），
+// 压好的照内容的 sha256 存在那个文件夹，下一个服务器直接拿。内容差一个字就是另一个名字，不会拿到旧的；没设就完全不走这里
+const gzip9 = (body) => zlib.gzipSync(body, { level: 9 });
+function press(body) {
+  const dir = process.env.STATIC_GZ_CACHE;
+  if (!dir) return gzip9(body);
+  const file = path.join(dir, crypto.createHash('sha256').update(body).digest('hex') + '.gz');
+  try { return fs.readFileSync(file); } catch { /* 还没有 */ }
+  const gz = gzip9(body), part = `${file}.${process.pid}`;
+  try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(part, gz); fs.renameSync(part, file); } catch { /* 存不了就算了，照样有压好的 */ } // 写完才改名：别的进程不会读到一半的
+  return gz;
+}
 export function staticFiles(root) {
   const out = new Map();
   for (const [url, rel] of Object.entries(staticRoutes(root))) {
     const body = fs.readFileSync(path.join(root, rel));
-    const gz = body.length > 1024 && compressible(rel) ? zlib.gzipSync(body, { level: 9 }) : null;
+    const gz = body.length > 1024 && compressible(rel) ? press(body) : null;
     out.set(url, { body, type: TYPES[path.extname(rel)], gz: gz && gz.length < body.length ? gz : null });
   }
   const { version, worlds, assets } = loadGeometryArchive(root);
