@@ -420,13 +420,13 @@ test('服务器：节流窗口里两次方向相反的传送，窗口中间拿�
     await a.next((m) => m.t === 'snapshot' && m.map === 'bamboo');
     c2 = client(port, tokC); // 同一个 token 再开一个分页：人数不变，拿到一份 mc = {3, 1} 的快照
     const s2 = await c2.next((m) => m.t === 'snapshot');
-    assert.deepEqual(s2.mc, { nalanda: 3, bamboo: 1, mountain: 0, sumeru: 0, trayastrimsa: 0, yama: 0, naga: 0, jeta: 0, tushita: 0 });
+    assert.deepEqual(s2.mc, { nalanda: 3, bamboo: 1, mountain: 0, sumeru: 0, trayastrimsa: 0, yama: 0, naga: 0, jeta: 0, tushita: 0, nirmanarati: 0 });
     await sleep(GO_MS + 150);
     put(app, sa.you, atGate(BAMBOO));
     a.send({ t: 'go', map: 'nalanda' });
     await a.next((m) => m.t === 'snapshot' && m.map === 'nalanda'); // 各图人数又回到广播过的 {4, 0}
     const fix = await c2.next((m) => m.t === 'count' && m.m && m.m.bamboo === 0, 5000);
-    assert.deepEqual(fix.m, { nalanda: 4, bamboo: 0, mountain: 0, sumeru: 0, trayastrimsa: 0, yama: 0, naga: 0, jeta: 0, tushita: 0 }, '窗口中间拿到快照的人也收到对的数');
+    assert.deepEqual(fix.m, { nalanda: 4, bamboo: 0, mountain: 0, sumeru: 0, trayastrimsa: 0, yama: 0, naga: 0, jeta: 0, tushita: 0, nirmanarati: 0 }, '窗口中间拿到快照的人也收到对的数');
     d.close();
   } finally { await Promise.all([a, b, c, c2].filter(Boolean).map((x) => x.close())); await app.stop(); }
 });

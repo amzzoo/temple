@@ -62,6 +62,7 @@ export const SHORE = freeze(Array.from({ length: 44 }, (_, i) => {
 export const FLY_BOUNDS = freeze({ x0: -245, x1: 245, z0: -255, z1: EDGE_S });
 export const FLY_HIGH = 40; // 最高飞到离地几米：七重垣（25.7 米）和门楼上面过得去，四十九重和宝柱要绕
 export const FAR_FROM = 420;
+export const UP = freeze({ x: -116, z: -225.5 }); // 上化乐天的地方：西北的岛边，离落脚处最远（设计）
 
 // 飞不过去的高物（shared/room.js 的 flySolid）：离地几米到几米。树冠是软的，不算
 function solids() {
@@ -100,9 +101,9 @@ export function buildTushita() {
   return {
     map: TUSHITA_ID, fly: true, flyBounds: [[B.x0, B.z0], [B.x1, B.z0], [B.x1, B.z1], [B.x0, B.z1]], flyHigh: FLY_HIGH, flySolid: solids(), // 可以飞（#713）
     walk: SHORE.map((p) => [...p]),
-    spawn: { x: 0, z: 231, r: 1.5 }, arrive: { yama: { x: 0, z: 231, r: 1.5 } },
-    // 走到最南边就回夜摩天（edge：没有牌子，走进这条带子就换）
-    objects: { toYama: { x: 0, z: 245.5, hw: 10, hd: 1.5, to: 'yama', edge: true } },
+    spawn: { x: 0, z: 231, r: 1.5 }, arrive: { yama: { x: 0, z: 231, r: 1.5 }, nirmanarati: { x: UP.x + 4, z: UP.z + 11, r: 1.5 } },
+    // 走到最南边就回夜摩天，走到西北的岛边就上化乐天（edge：没有牌子，走进这条带子就换）
+    objects: { toYama: { x: 0, z: 245.5, hw: 10, hd: 1.5, to: 'yama', edge: true }, toNirmanarati: { ...UP, hw: 8, hd: 1.5, to: 'nirmanarati', edge: true } },
     blocks, regions: {}, courts: 0,
     zones: { hill: zone(HILL, 30), palace: zone(P, WALL_OUT), garden: zone(TOWER, GARDEN), throne: zone(THRONE, 16), mani: zone(MANI, MANI.flat) },
   };
