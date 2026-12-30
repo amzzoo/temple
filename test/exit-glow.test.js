@@ -71,10 +71,10 @@ test('每一处换过来落脚的地方都不会一到就提示；真的走过�
 
 test('屏幕上的字：只有要去的地名；看不到大家、静坐中、换图就收起', () => {
   const { S, doc, g } = make('trayastrimsa'); let t = 0; const step = () => { g.update(t += 1000, camera, 600); return doc.text; };
-  assert.equal(step(), null); stand(S, 0, 0); assert.equal(step(), null); stand(S, 0, -76); assert.equal(step(), '往yama');
+  assert.equal(step(), null); stand(S, 0, 0); assert.equal(step(), null); stand(S, 0, -204); assert.equal(step(), '往yama');
   S.status = 'offline'; assert.equal(step(), null); S.status = 'live'; assert.equal(step(), '往yama');
-  stand(S, 0, -76, { fly: true, dx: 0, dz: 300, mt: Date.now() }); assert.equal(step(), null); stand(S, 0, 76); assert.equal(step(), '往sumeru'); g.dispose(); assert.equal(doc.text, null);
-  const quiet = make('trayastrimsa', { exitName: () => '' }); stand(quiet.S, 0, 0); quiet.g.update(0, camera, 600); stand(quiet.S, 0, -76); quiet.g.update(50, camera, 600); assert.equal(quiet.doc.text, null);
+  stand(S, 0, -204, { fly: true, dx: 0, dz: 300, mt: Date.now() }); assert.equal(step(), null); stand(S, 0, 204); assert.equal(step(), '往sumeru'); g.dispose(); assert.equal(doc.text, null);
+  const quiet = make('trayastrimsa', { exitName: () => '' }); stand(quiet.S, 0, 0); quiet.g.update(0, camera, 600); stand(quiet.S, 0, -204); quiet.g.update(50, camera, 600); assert.equal(quiet.doc.text, null);
 });
 
 test('三种颜色；三处共用的画面都接上了，新地图不用另外写', () => {

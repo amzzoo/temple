@@ -34,7 +34,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, flownAt, flyDown, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
+import { posAt, flownAt, flyDown, flyWait, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -220,7 +220,7 @@ const loadRealm = () => import('./scene3d/realm.js').then((k) => { realmKit = k;
 const REALMS = {
   sumeru: { elevation: (x, z) => sumeruHeight(x, z), load: () => import('./scene3d/sumeru-scene.js'), models: ['sumeru-mountain', 'sumeru-kit', 'sumeru-city'] },
   trayastrimsa: { elevation: (x) => trayaHeight(x), load: () => import('./scene3d/trayastrimsa-scene.js'),
-    models: ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'].map((n) => 'sutra-' + n) },
+    models: ['lily'].map((n) => 'sutra-' + n) },
   yama: { elevation: (x, z) => yamaHeight(x, z), load: () => import('./scene3d/yama-scene.js'), models: [] },
   tushita: { elevation: (x, z) => tushitaHeight(x, z), load: () => import('./scene3d/tushita-scene.js'), models: [] },
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
@@ -237,7 +237,7 @@ const NEXT = {
     { map: 'foguang', near: (p) => p.x < -80 }], // 过了云顶塔，往西边山路走
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
-  trayastrimsa: { map: 'yama', near: (p) => p.z < -40 }, // 出了善见城北门
+  trayastrimsa: { map: 'yama', near: (p) => p.z < -127 }, // 出了善见城北门
   bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
   yama: { map: 'tushita', near: (p) => p.z < -40 }, // 到了最高的那片云
 };
@@ -1170,7 +1170,7 @@ function ev(m) {
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
       const c = flownAt(p, Date.now()); // 从画面上此刻的位置（和高度）出发
-      p.x = c.x; p.z = c.z; p.fh = c.h || 0; p.dx = m.x; p.dz = m.z; p.mt = Date.now(); p.fly = m.fly === true;
+      p.x = c.x; p.z = c.z; p.fh = c.h || 0; p.dx = m.x; p.dz = m.z; p.fly = m.fly === true; p.mt = Date.now() + (p.fly ? flyWait(c, m) : 0);
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了（三拜也是：服务器接受了中断才发这个 move，#246）
       p.riseAt = undefined;
       if (m.visit) {

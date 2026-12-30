@@ -64,7 +64,7 @@ test('入寺的人走路：湖畔 → 须弥山海边 → 山顶 → 忉利天 �
   const walk = (goal, w) => { for (const q of findPath(room.where(id), goal, w)) { const from = room.where(id); assert.ok(clearPath(from, q, w)); assert.ok(room.move(id, q.x, q.z).events.length); now += Math.hypot(q.x - from.x, q.z - from.z) / 2 * 1000 + 500; } };
   const cross = (w, key, next) => { const o = w.objects[key]; walk({ x: o.x, z: o.z }, w); assert.equal(edgeAt(room.where(id), w), key); now += 3000; assert.ok(room.go(id, o.to).from); const at = room.where(id); assert.equal(edgeAt(at, next), null); return at; };
   let at = cross(M, 'toSumeru', S); assert.ok(at.z > 20 && at.z < 26);
-  at = cross(S, 'toTrayastrimsa', T); assert.ok(at.z > 73);
+  at = cross(S, 'toTrayastrimsa', T); assert.ok(at.z > 198);
   at = cross(T, 'toSumeru', S); assert.ok(at.z < -122);
   at = cross(S, 'toMountain', M); assert.ok(Math.hypot(at.x - SPIT.x, at.z - 19) < 2);
   walk(STOPS[0], M);
