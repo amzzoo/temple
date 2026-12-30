@@ -154,7 +154,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
 
   return {
-    root, field,
+    root, field, prepass: {}, // 先画深度（prepass.js）
     update(tms, focus) {
       clock.value = tms * .001; far.update(tms);
       if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus); } else peek.value.w = 0;
