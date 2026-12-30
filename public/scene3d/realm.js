@@ -4,11 +4,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
-import { createFlights, flySpotOf } from './flight.js';
+import { createFlights, flySpotOf, cameraRise } from './flight.js';
 import { createExitGlow } from './exit-glow.js';
 import { armLength, arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
-import { posAt, walkable, flyHigh } from '../shared/room.js';
+import { posAt, walkable, flyHigh, roofAt } from '../shared/room.js';
 
 const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35 };
 
@@ -135,6 +135,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
   let faceYaw = cameraFacing(cam.yaw), following = false, placed = false;
   const lift = () => eyeLevel(cam.dist);
+  let rise = 0, heading = null; // 飞的时候镜头另外抬高几米：先越过屋顶再跟，不从殿里穿过去；heading：往哪里飞
   let soar = 0; // 自己飞得多高（0 到 1）：镜头跟着拉远、抬高，落地回到原来的；cam 是访客自己转的，不改它
   const focus = new THREE.Vector3(WORLD.spawn.x, lift() + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
   let arm = Infinity; // 场景说了哪里是实心的（built.solids，世界座标的框），镜头就停在它前面：马上收，慢慢放
@@ -142,7 +143,9 @@ export function createRealm(cv, opts, { elevation, load }) {
     const pitch = Math.min(CAM.pitchMax, cam.pitch + .16 * soar), want = cam.dist * (1 + .55 * soar) + 2 * soar;
     if (built?.solids) { const free = Math.min(want, Math.max(CAM.min, armLength(focus, cam.yaw, pitch, want, built.solids, .15))); arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); }
     const c = orbit(focus, cam.yaw, pitch, Math.min(want, arm));
-    camera.position.set(c.x, Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(cam.dist)), c.z);
+    c.y = Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(cam.dist));
+    const need = heading ? cameraRise(c, focus, heading, (x, z) => { const top = roofAt(x, z, WORLD); return top && top + elevation(x, z); }) : 0; rise += (need - rise) * (need > rise ? .22 : .05);
+    camera.position.set(c.x, c.y + rise, c.z);
     // 镜头被挡得很近时往下看一点，人还在画面里
     const near = arm < cam.dist ? lift() - eyeLevel(arm) : 0; focus.y -= near; camera.lookAt(focus); focus.y += near;
     camera.updateMatrixWorld();
@@ -214,6 +217,7 @@ export function createRealm(cv, opts, { elevation, load }) {
       const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / high);
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
       if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, elevation(c.x, c.z) + lift() + up, c.z); }
+      heading = up > .3 && moving ? { x: ex / Math.hypot(ex, ez), z: ez / Math.hypot(ex, ez) } : null;
       if (moving) faceYaw = facing(ex, ez);
       if (following && moving) { const d = faceYaw - Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * .14; }
       const speed = Math.hypot(focus.x - c.x, focus.z - c.z) > 9 ? 1 : .28;

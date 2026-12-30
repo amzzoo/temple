@@ -11,6 +11,7 @@ import { elevation as tushitaHeight } from './shared/tushita.js';
 import { elevation as peakHeight } from './shared/gijjhakuta.js';
 import { elevation as foguangHeight } from './shared/foguang.js';
 import { elevation as samyeHeight } from './shared/samye.js';
+import { elevation as jingshansongHeight } from './shared/jingshansong.js';
 import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
 import { elevation as paraHeight } from './shared/paranirmita.js';
 import { findPath as trailPath } from './shared/room.js';
@@ -37,7 +38,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, flownAt, flyDown, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
+import { posAt, flownAt, flyDown, flyWait, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -228,7 +229,7 @@ const loadRealm = () => import('./scene3d/realm.js').then((k) => { realmKit = k;
 const REALMS = {
   sumeru: { elevation: (x, z) => sumeruHeight(x, z), load: () => import('./scene3d/sumeru-scene.js'), models: ['sumeru-mountain', 'sumeru-kit', 'sumeru-city'] },
   trayastrimsa: { elevation: (x) => trayaHeight(x), load: () => import('./scene3d/trayastrimsa-scene.js'),
-    models: ['pavilion', 'royalCrest', 'mandapa', 'residence1', 'residence2', 'residence5', 'gemPillar', 'lily'].map((n) => 'sutra-' + n) },
+    models: ['lily'].map((n) => 'sutra-' + n) },
   yama: { elevation: (x, z) => yamaHeight(x, z), load: () => import('./scene3d/yama-scene.js'), models: [] },
   tushita: { elevation: (x, z) => tushitaHeight(x, z), load: () => import('./scene3d/tushita-scene.js'), models: [] },
   nirmanarati: { elevation: () => nirmanaHeight(), load: () => import('./scene3d/nirmanarati-scene.js'), models: [] },
@@ -238,6 +239,7 @@ const REALMS = {
   gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
   foguang: { elevation: (x, z) => foguangHeight(x, z), load: () => import('./scene3d/foguang-scene.js'), models: [] },
   samye: { elevation: (x, z) => samyeHeight(x, z), load: () => import('./scene3d/samye-scene.js'), models: [] },
+  jingshansong: { elevation: (x, z) => jingshansongHeight(x, z), load: () => import('./scene3d/jingshansong-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -246,12 +248,13 @@ const ahead = {};
 const NEXT = {
   mountain: [{ map: 'sumeru', near: (p) => Math.hypot(p.x - WORLD.objects.toSumeru.x, p.z - WORLD.objects.toSumeru.z) < 40 }, // 走路约 17 秒
     { map: 'foguang', near: (p) => p.x < -80 }, // 过了云顶塔，往西边山路走
-    { map: 'samye', near: (p) => p.x > 134 }], // 到了藏寺前院
+    { map: 'samye', near: (p) => p.x > 134 }, // 到了藏寺前院
+    { map: 'jingshansong', near: (p) => p.x > 80 && p.x < 104 && p.z < -22 }], // 绕到佛塔后面，往北边山路走
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
-  trayastrimsa: { map: 'yama', near: (p) => p.z < -40 }, // 出了善见城北门
+  trayastrimsa: { map: 'yama', near: (p) => p.z < -127 }, // 出了善见城北门
   bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
-  yama: { map: 'tushita', near: (p) => p.z < -40 }, // 到了最高的那片云
+  yama: { map: 'tushita', near: (p) => p.z < -110 }, // 到了最高的那片云
   tushita: { map: 'nirmanarati', near: (p) => p.x < -40 && p.z < -110 }, // 往西北的岛边走
   nirmanarati: { map: 'paranirmita', near: (p) => p.z < -120 }, // 过了圆殿，往最北边走
 };
@@ -1165,7 +1168,7 @@ function ev(m) {
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
       const c = flownAt(p, Date.now()); // 从画面上此刻的位置（和高度）出发
-      p.x = c.x; p.z = c.z; p.fh = c.h || 0; p.dx = m.x; p.dz = m.z; p.mt = Date.now(); p.fly = m.fly === true;
+      p.x = c.x; p.z = c.z; p.fh = c.h || 0; p.dx = m.x; p.dz = m.z; p.fly = m.fly === true; p.mt = Date.now() + (p.fly ? flyWait(c, m) : 0);
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了（三拜也是：服务器接受了中断才发这个 move，#246）
       p.riseAt = undefined;
       if (m.visit) {
