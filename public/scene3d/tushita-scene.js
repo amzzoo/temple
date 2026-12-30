@@ -67,7 +67,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal }) {
   if (low) { many('bays', F.wallBay(fin, W, false), mat.gem, bays); many('gates', smooth(F.gatehouse(fin, true), 0, { shade: .4 }), mat.gem, gates); } else {
   pair(many('bays', smooth(F.wallBay(fin, W)), mat.gem, bays), many('bays-far', F.wallBay(rough, W, false), mat.plain, bays), 62);
   many('tops', F.wallTop(fin, W), mat.plain, tops); many('beds', F.planter(fin), mat.gem, beds);
-  pair(many('gates', smooth(F.gatehouse(fin, false), 0, { shade: .6 }), mat.gem, gates), many('gates-far', F.gatehouse(rough, true, true), mat.plain, gates), 26); }
+  pair(many('gates', smooth(F.gatehouse(fin, false), 0, { shade: .6 }), mat.gem, gates), many('gates-far', smooth(F.gatehouse(rough, true), 0, { shade: .6 }), mat.plain, gates), 26); } // 粗的也留着宝龛、一样压暗：26 米外看得见
   const palace = F.crownPalace(fin, low); add('palace', smooth(palace.geometry, 0, { shade: .55 }), mat.gem, P.x, P.y, P.z);
   if (!low) pair(root.getObjectByName('palace'), add('palace-far', F.crownPalace(rough, true).geometry, mat.plain, P.x, P.y, P.z), 80);
   // 垣上的行树（经「五百億龍王圍繞此垣，一一龍王雨五百億七寶行樹，莊嚴垣上」）和地上的行树
