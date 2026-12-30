@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { split, landList } from '../scripts/split-models.mjs';
 import './_browser-paths.js';
 import { staticRoutes } from '../server/static-routes.js';
-import { STOPS, elevation, outline } from '../shared/land.js';
+import { SPIT, STOPS, buildMountain, elevation, outline } from '../shared/land.js';
+import { walkable } from '../shared/room.js';
 import { WALK_SPEED } from '../shared/rules.js';
 
 const T = await import('../public/vendor/three.module.min.js');
@@ -48,7 +49,7 @@ test('地面第一批就到：走得到的地方脚下都有地面', () => {
     const b = parts.get(k), { geometry, x, y, z } = unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).get(k), m = new T.Mesh(geometry, mat);
     m.position.set(x, y, z); m.updateMatrixWorld(); return m;
   });
-  for (const [x, z] of [...STOPS.map((s) => [s.x, s.z]), ...outline.map(([x, z]) => [x * .98, z * .98])]) {
+  for (const [x, z] of [...STOPS.map((s) => [s.x, s.z]), ...outline.map(([x, z]) => [x * .98, z * .98]), ...[21.5, 23, 24, 25, 25.5].flatMap((z) => [-2.8, 0, 2.8].map((k) => [SPIT.x + k, z]))].filter(([x, z]) => walkable(x, z, buildMountain()))) { // 乘 .98 以后落在外面的不算；最后一组是往湖里伸的那段岸
     const y = elevation(x, z), hit = new T.Raycaster(new T.Vector3(x, y + 1, z), new T.Vector3(0, -1, 0)).intersectObjects(ground)[0];
     assert.ok(hit && hit.distance < 1.35, `(${x}, ${z}) 离地 ${hit ? hit.distance - 1 : '没有地面'}`);
   }
