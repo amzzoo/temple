@@ -4,10 +4,10 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
-import { createFlights, flySpotOf, HIGH } from './flight.js';
+import { createFlights, flySpotOf } from './flight.js';
 import { arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
-import { posAt, walkable } from '../shared/room.js';
+import { posAt, walkable, flyHigh } from '../shared/room.js';
 
 const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35 };
 
@@ -70,7 +70,7 @@ function plainScene(scene, elevation) {
 
 export function createRealm(cv, opts, { elevation, load }) {
   const { S, fps, lowPower, walkTo, renderer } = opts;
-  const air = createFlights(); // 飞（#713）：每个人离地多高，只是画面
+  const high = flyHigh(WORLD), air = createFlights(high); // 飞（#713）：每个人离地多高，只是画面
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
   const life = new AbortController();
@@ -204,7 +204,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   function update(tms) {
     const p = S.people.get(S.me);
     if (p) {
-      const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / HIGH);
+      const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / high);
       const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
       if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, elevation(c.x, c.z) + lift() + up, c.z); }
       if (moving) faceYaw = facing(ex, ez);

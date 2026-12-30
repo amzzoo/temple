@@ -13,10 +13,10 @@ export const LANDS = freeze({
   peak:  freeze({ x: -12, z: -4,  rx: 20, rz: 20,   y: 5,  name: '一切观察山峰' }),
   stupa: freeze({ x: 8,   z: -54, rx: 19, rz: 19,   y: 10, name: '山树具足地' }),
 });
-// 云路（设计）：[南端 x, 南端 z, 北端 x, 北端 z]，half 半宽
-export const ROADS = freeze([freeze([3.5, 32, 3.5, 6]), freeze([3.5, -14, 8, -38])]);
+// 云路（设计；最后一条往北、往上，通到兜率天）：[南端 x, 南端 z, 北端 x, 北端 z]，half 半宽
+export const ROADS = freeze([freeze([3.5, 32, 3.5, 6]), freeze([3.5, -14, 8, -38]), freeze([8, -72, 8, -92])]);
 export const ROAD_HALF = 3.5;
-const RAMPS = [[33, 14, 0, 5], [-22, -37, 5, 10]]; // 从 z0 升到 z1
+const RAMPS = [[33, 14, 0, 5], [-22, -37, 5, 10], [-74, -90, 10, 14]]; // 从 z0 升到 z1
 
 // 云处游行地：莲花池两处、戏乐林的树（树干挡路）、七宝峰
 export const PONDS = freeze([
@@ -48,9 +48,9 @@ const deg = Math.PI / 180, { roam, peak, stupa } = LANDS;
 const meet = (l, v, side) => side * Math.acos((v - l.x) / l.rx) / deg;
 
 export function buildYama() {
-  const [, , r1x] = ROADS[0], [ax, , bx] = ROADS[1], h = ROAD_HALF, blocks = {};
-  const east = [...arc(roam, 90, meet(roam, r1x + h, -1), 12), ...arc(peak, meet(peak, r1x + h, 1), meet(peak, ax + h, -1), 4), ...arc(stupa, meet(stupa, bx + h, 1), -90, 12)];
-  const west = [...arc(stupa, -90, -360 + meet(stupa, bx - h, 1), 12), ...arc(peak, meet(peak, ax - h, -1), -360 + meet(peak, r1x - h, 1), 20), ...arc(roam, meet(roam, r1x - h, -1), -270, 12)];
+  const [, , r1x] = ROADS[0], [ax, , bx] = ROADS[1], [nx, , , nz] = ROADS[2], h = ROAD_HALF, blocks = {};
+  const east = [...arc(roam, 90, meet(roam, r1x + h, -1), 12), ...arc(peak, meet(peak, r1x + h, 1), meet(peak, ax + h, -1), 4), ...arc(stupa, meet(stupa, bx + h, 1), meet(stupa, nx + h, -1), 12), [nx + h, nz]];
+  const west = [[nx - h, nz], ...arc(stupa, meet(stupa, nx - h, -1), -360 + meet(stupa, bx - h, 1), 12), ...arc(peak, meet(peak, ax - h, -1), -360 + meet(peak, r1x - h, 1), 20), ...arc(roam, meet(roam, r1x - h, -1), -270, 12)];
   for (const p of PONDS) blocks[p.key] = ring(p.x, p.z, p.rx, p.rz, 14);
   GROVE.forEach(([x, z], i) => { blocks[`tree${i}`] = ring(x, z, TRUNK, TRUNK, 6); });
   blocks.pool = ring(POOL.x, POOL.z, POOL.r, POOL.r, 24); // 山峰和角峰都在池里面
@@ -64,10 +64,11 @@ export function buildYama() {
   return {
     map: YAMA_ID,
     fly: true, // 可以飞（#713）
-    walk: [...east, ...west.slice(1, -1)],
+    walk: [...east, ...west.slice(0, -1)],
     spawn: { x: 0, z: 56, r: 1.5 },
-    // 走到最南边的云边就回忉利天（edge：没有牌子，走进这条带子就换）
-    objects: { toTrayastrimsa: { x: 0, z: 61, hw: 8, hd: 0.9, to: 'trayastrimsa', edge: true } },
+    // 走到最南边的云边就回忉利天，走到最北边、最高的云边就上兜率天（edge：没有牌子，走进这条带子就换）
+    arrive: { tushita: { x: 8, z: -81, r: 1 } },
+    objects: { toTushita: { x: nx, z: nz + .9, hw: h, hd: .9, to: 'tushita', edge: true }, toTrayastrimsa: { x: 0, z: 61, hw: 8, hd: 0.9, to: 'trayastrimsa', edge: true } },
     blocks, regions: {}, courts: 0,
     zones: Object.fromEntries(Object.entries(LANDS).map(([k, l]) => [k, { x0: l.x - l.rx, x1: l.x + l.rx, z0: l.z - l.rz, z1: l.z + l.rz }])),
   };

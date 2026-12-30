@@ -109,7 +109,7 @@ export function outside(x, z) { // 离能走的边多远；里面是负的
 }
 // 地面：照 elevation 起伏，边上往下沉进云里；rim 是离边的距离，dark 是树下、墙脚的暗处
 export function land() {
-  const step = 1.25, over = 3.6, x0 = -37, x1 = 33, z0 = -79, z1 = 67, nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), P = [], R = [], D = [], ids = new Int32Array((nx + 1) * (nz + 1)).fill(-1), index = [];
+  const step = 1.25, over = 3.6, x0 = -37, x1 = 33, z0 = -97, z1 = 67, nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), P = [], R = [], D = [], ids = new Int32Array((nx + 1) * (nz + 1)).fill(-1), index = [];
   const spots = [...GROVE.map(([x, z]) => [x, z, .3, 2.4, .7]), [STUPA.x, STUPA.z, 8, 3.5, 1], ...POSTS.map(([x, z]) => [x, z, .4, .9, .6]), ...PONDS.map((p) => [p.x, p.z, p.rx, 1.4, .5])];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + i * step, z = z0 + j * step, r = outside(x, z); if (r > over) continue;
@@ -133,7 +133,7 @@ export function cloudRows(low) {
     left -= l;
   }
   for (const l of Object.values(LANDS)) for (const [k, y, s, n] of [[.98, -7.8, 8, 11], [.62, -10.5, 9.5, 8], [.24, -16, 9.5, 4]]) for (let i = 0; i < n; i++) { const a = (i + rnd() * .5) / n * TAU, q = s * span(.8, 1.2); under.push([l.x + Math.cos(a) * l.rx * k, l.y + y + span(-1, 1), l.z + Math.sin(a) * l.rz * k, rnd() * TAU, q, q * .9, q]); }
-  for (const [x0, z0, x1, z1] of [[3.5, 26, 3.5, 14], [4, -24, 8, -36]]) for (let i = 0; i < 3; i++) { const t = i / 2, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; under.push([x, elevation(x, z) - 5.6, z, rnd() * TAU, 6.5, 5, 6.5]); }
+  for (const [x0, z0, x1, z1] of [[3.5, 26, 3.5, 14], [4, -24, 8, -36], [8, -78, 8, -90]]) for (let i = 0; i < 3; i++) { const t = i / 2, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; under.push([x, elevation(x, z) - 5.6, z, rnd() * TAU, 6.5, 5, 6.5]); }
   for (const [x, y, z, s] of FAR) for (let i = 0; i < (low ? 3 : 4); i++) far.push([x + (i ? span(-1, 1) * s * 1.5 : 0), y + (i ? span(-.35, .05) * s : 0), z + (i ? span(-.7, .7) * s : 0), rnd() * TAU, s * (i ? span(.5, .8) : 1), s * span(.45, .62) * (i ? .8 : 1), s * .8]);
   return { rim, under, far };
 }
