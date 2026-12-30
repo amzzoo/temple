@@ -38,7 +38,7 @@ function skin(texture, shared, options) {
     Object.assign(s.uniforms, shared);
     // 呼吸：胸口微微起伏，头跟着抬一点，整个人很慢地晃；脚不动。看得见的程度在每一位的位置上算
     s.vertexShader = 'uniform float clock, appear; uniform vec4 near; varying float vSeen;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vec3 spot=instanceMatrix[3].xyz; float t=clock*1.5+spot.x*.9+spot.z*.37, y=position.y, b=sin(t)*.5+.5;
+      vec3 spot=modelMatrix[3].xyz; float t=clock*1.5+spot.x*.9+spot.z*.37, y=position.y, b=sin(t)*.5+.5;
       float chest=smoothstep(.48,.70,y)*(1.-smoothstep(.76,.88,y));
       transformed.xz*=1.+.012*b*chest; transformed.y+=.0028*b*smoothstep(.5,.8,y); transformed.x+=.0035*sin(t*.31)*y*y;
       vSeen=appear*(1.-smoothstep(near.w-${FADE.toFixed(1)},near.w,distance(spot.xz,near.xz)));`);
@@ -48,22 +48,24 @@ function skin(texture, shared, options) {
   return mat;
 }
 
-// spots：[{ figure, x, y, z, angle, height }]，同一位（figure 相同）一次画完。far 米以外不画。离开场景要 dispose()，会停掉还没下载完的
+// spots：[{ figure, x, y, z, angle, height }]，figure 相同的共用一份模型。far 米以外不画。离开场景要 dispose()，会停掉还没下载完的
 export function createFigures(spots, { lowPower = false, envMap = null, onArrive } = {}) {
-  const group = new T.Group(), far = lowPower ? 45 : 70, up = new T.Vector3(0, 1, 0), clock = { value: 0 }, near = { value: new T.Vector4(0, 0, 0, far) };
+  const group = new T.Group(), far = lowPower ? 45 : 70, clock = { value: 0 }, near = { value: new T.Vector4(0, 0, 0, far) };
   const life = new AbortController(), stop = life.signal;
-  const all = [...new Set(spots.map((s) => s.figure))].map((key) => ({ key, spots: spots.filter((s) => s.figure === key), mesh: null, retry: 0, fails: 0, appear: { value: 0 } }));
+  const all = [...new Set(spots.map((s) => s.figure))].map((key) => ({ key, spots: spots.filter((s) => s.figure === key), meshes: null, retry: 0, fails: 0, appear: { value: 0 } }));
   let busy = false, last = 0;
-  const distance = (f, at) => Math.min(...f.spots.map((s) => Math.hypot(s.x - at.x, s.z - at.z)));
+  const distance = (s, at) => Math.hypot(s.x - at.x, s.z - at.z);
 
   async function fetchOne(f, now) {
     busy = true;
     try {
       const { geometry, texture } = await loadFigure(f.key, { signal: stop, small: lowPower });
-      const mesh = new T.InstancedMesh(geometry, skin(texture, { clock, near, appear: f.appear }, { envMap, envMapIntensity: .8 }), f.spots.length), q = new T.Quaternion(), p = new T.Vector3(), k = new T.Vector3();
-      f.spots.forEach((s, i) => mesh.setMatrixAt(i, new T.Matrix4().compose(p.set(s.x, s.y, s.z), q.setFromAxisAngle(up, s.angle), k.setScalar(s.height))));
-      mesh.computeBoundingSphere(); mesh.castShadow = mesh.receiveShadow = true;
-      f.mesh = mesh; group.add(mesh); onArrive?.(f.key);
+      const material = skin(texture, { clock, near, appear: f.appear }, { envMap, envMapIntensity: .8 });
+      f.meshes = f.spots.map((s) => { // 一处一个，看不见的那边不画
+        const mesh = new T.Mesh(geometry, material); mesh.position.set(s.x, s.y, s.z); mesh.rotation.y = s.angle; mesh.scale.setScalar(s.height);
+        mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
+      });
+      onArrive?.(f.key);
     } catch (e) {
       if (!stop.aborted) { f.retry = now + Math.min(60, 5 * 2 ** f.fails++) * 1000; console.warn('[figures]', f.key, e.message); }
     } finally { busy = false; }
@@ -78,15 +80,15 @@ export function createFigures(spots, { lowPower = false, envMap = null, onArrive
       near.value.set(at.x, 0, at.z, far);
       let next = null, best = far + 30; // 离看得见还有三十米就开始下载
       for (const f of all) {
-        const d = distance(f, at);
-        if (f.mesh) { f.mesh.visible = d < far; f.appear.value = Math.min(1, f.appear.value + dt / 700); }
-        else if (d < best && tms >= f.retry) { best = d; next = f; }
+        if (f.meshes) { f.appear.value = Math.min(1, f.appear.value + dt / 700); for (const m of f.meshes) m.visible = distance(m.position, at) < far; continue; }
+        const d = Math.min(...f.spots.map((s) => distance(s, at)));
+        if (d < best && tms >= f.retry) { best = d; next = f; }
       }
       if (next && !busy) fetchOne(next, tms);
     },
     dispose() {
       life.abort(); group.removeFromParent();
-      for (const { mesh } of all) if (mesh) { mesh.geometry.dispose(); mesh.material.map.dispose(); mesh.material.dispose(); mesh.dispose(); }
+      for (const { meshes } of all) if (meshes) { const [{ geometry, material }] = meshes; geometry.dispose(); material.map.dispose(); material.dispose(); }
     },
   };
 }

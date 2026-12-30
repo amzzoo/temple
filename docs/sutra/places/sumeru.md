@@ -55,6 +55,15 @@
 - 画面在 `public/scene3d/figures.js`：主景出来以后一位一位下载，离得近的先，还差 30 米看得见就开始；70 米外不画（手机 45 米），最后 8 米一点一点淡掉；失败了不画，过几秒再试。呼吸只在着色器里动胸口和头，没有骨骼。
 - 换模型：改 `art/figures/<key>/model.glb`，跑 `node scripts/figures.mjs`（贴图转 webp 要 Python 和 Pillow），再跑 `node --test test/figures.test.js`。
 - 截图：`scripts/shots/figures.mjs`。
+- 三位天王的模型说明：[figures/kings-models.md](../figures/kings-models.md)。
+
+| 下级两旁 | 下级近看 | 上级两旁 |
+|---|---|---|
+| ![下级两旁的守护神](img/figures-guards.jpg) | ![伽楼罗足](img/figures-garudapada.jpg) | ![喜乐](img/figures-sadamatta.jpg) |
+| **南方天王** | **北方毗沙门** | **四天王天全景** |
+| ![南方](img/figures-south.jpg) | ![北方](img/figures-north.jpg) | ![全景](img/figures-all.jpg) |
+
+真实页面里量到（960×600，一位访客，2026-12-30）：平常的镜头下，海边、阶道下端 316,375 面，级间平台 314,218 面，南方天王宫前 204,815 面；镜头拉到访客身后 3.6 米时访客换成细的头（多约 1.4 万面），最多 324,354 面。人物每位约 2,090 面、一次绘制，最多同时画 7 位；人物加访客一共多 14 次绘制，重画阴影的那一格另算。七位的档合计 1.2 MB，走近才下载。手机没有量过。
 
 ## 数字（2026-12-30，Intel Iris Xe，1280×800）
 

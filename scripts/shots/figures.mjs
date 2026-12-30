@@ -1,7 +1,7 @@
 // 须弥山的人物（#698）：直接站到几个位置拍照，报离得近的时候的面数、绘制次数，和没有人物时比
 //   node scripts/shot.mjs <repo> "enter&debug" <out.png> "__js.S.status==='live'" 60 scripts/shots/figures.mjs [名字,名字…]
 const VIEWS = { // x, z, 镜头的 yaw、pitch、dist；look 不同时只转镜头
-  guards: [0, 17, 0, .06, 6.6], guard: [-8.6, 14.6, .75, -.05, 3.6], middle: [0, -14, 0, .06, 6.6], upper: [0, -42.5, 0, .02, 5],
+  guards: [0, 21.5, 0, .1, 6.6], guard: [-8.6, 14.6, .75, -.05, 3.6], middle: [0, -14, 0, .06, 6.6], upper: [0, -42.5, 0, .02, 5],
   south: [0, -64.5, 0, -.02, 4.2], north: [0, -86, 0, -.05, 3.2], face: [0, -90.3, .25, -.25, 1.3], all: [0, -58, 0, .34, 22], east: [16, -74, -.62, .0, 4], west: [-16, -74, .62, .0, 4], away: [0, 24, 0, .155, 6.6],
 };
 export default async function ({ app, ev, until, shot, sleep, args: [only] }) {

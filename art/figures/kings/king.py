@@ -495,4 +495,5 @@ else:                                         # scale helmet: dome, brim curling
     Part('plume', strip(smooth([(0, 2, 199), (0, 6.5, 205), (0, 13, 203), (0, 17.5, 195)], 4), [2, 5.2, 5.4, 4, 1.4], (1, 0, 0), 1.0), p_plume, .8, 180, out=(0, 0, 1), move=head)
     guard = lambda z, w, d, a0: [(math.sin(rad(a0 + (360 - 2 * a0) * i / 8)) * w, CY - math.cos(rad(a0 + (360 - 2 * a0) * i / 8)) * d, z) for i in range(9)]
     Part('neckguard', [guard(176, 10.4, 12, 74), guard(165, 11.4, 12.6, 72), guard(152, 17.5, 16.5, 62)], p_neckguard, 1.0, 70, move=head)
+for p in PARTS: p.M = p.M + V(5.75 * W_, 4, 0)      # the middle of the two feet on the origin
 build(K['key'], HERE)
