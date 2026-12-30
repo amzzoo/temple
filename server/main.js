@@ -1034,9 +1034,10 @@ export function start(opts = {}) {
     try { visitStore.saveNow(visits.toJSON()); vstatStore.saveNow(vstats.toJSON()); } catch (e) { console.error('[store]', e.message); }
     for (const c of all) bye(c, 'restart');
     try { metrics.roll(); opstats?.stopSync(); } catch (e) { console.error('[opstats]', e.message); } // 不满一分钟的也写（partial），含刚才的 bye.restart
-    server.close();
-    admin?.close();
-    return new Promise((r) => setTimeout(r, 300));
+    // 给「重启」的通知和还没送完的回应最多 300 毫秒；连线都断干净了就不用等满
+    const shut = (s) => new Promise((r) => (s?.listening ? s.close(r) : r()));
+    let t; const most = new Promise((r) => { t = setTimeout(r, 300); });
+    return Promise.race([Promise.all([shut(server), shut(admin)]), most]).then(() => clearTimeout(t));
   }
 
   // ---------- 后台：马上生效的设定、改动记录、负载历史（#139） ----------

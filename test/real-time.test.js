@@ -1,15 +1,21 @@
 import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url'; // 不用 .pathname：Windows 上是 /C:/…，spawn 找不到目录（ENOENT），测试失败又没关掉服务器，整个 npm test 卡住
-import { WebSocketServer } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
+import { start } from '../server/main.js';
 import { PROTOCOL } from '../shared/rules.js';
-import { record, concat } from '../shared/wire.js';
+import { record, concat, decode } from '../shared/wire.js';
 
-// 四项都是另开进程照真实时间跑十几、二十几秒，几乎都在等：各有各的服务器和端口，一起跑，时间只算最久的那一项
-describe('压测程序', { concurrency: true }, () => {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 要等真实时间的都放在这里：两个压测程序（scripts/loadtest.js、watchload.js）另开进程照真实时间跑，最长的 maps 要二十几秒，人才来得及走到入口、传送、
+// 过两个报告窗口。几乎都在等，各有各的服务器和端口，所以一起跑，时间只算最久的那一项
+describe('要等真实时间的', { concurrency: true }, () => {
 // scripts/loadtest.js 自己的统计（#176 ChatGPT）：观礼的连线被服务器直接断开（没有 bye），要算意外断线、数据不完整。
 // 假的服务器：一般的 hello 回 bye:full（寺里满了）；观礼的 hello 回观礼快照，过一下就直接断开
 test('压测程序：观礼的连线意外断开算意外断线，数据不完整', async () => {
@@ -81,8 +87,6 @@ test('压测程序：观礼后入寺的人断线重连，送一般的 hello、�
 
 // --scenario maps（#414 第 6 步）：对真的服务器（压测模式）跑：有人真的传送到竹林精舍，服务器 count 的各图人数（m）和脚本自己数的一样
 test('压测程序：maps 场景真的传送，各图人数和服务器的一样', async () => {
-  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
-  const { start } = await import('../server/main.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-ltmaps-'));
   const app = start({ LOADTEST: '1', LOADTEST_SEATS: '50', ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir });
   let out = '', code;
@@ -106,8 +110,6 @@ test('压测程序：maps 场景真的传送，各图人数和服务器的一样
 
 // --scenario wasd（MOVE_MODE / #10）：照浏览器的 WASD 走，真的服务器都确认、不撞到移动的限流（每人两次至少隔 280 毫秒）
 test('压测程序：wasd 场景照浏览器的节奏送 move，服务器都确认', async () => {
-  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
-  const { start } = await import('../server/main.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-ltwasd-'));
   const app = start({ LOADTEST: '1', LOADTEST_SEATS: '50', ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir });
   let out = '', code;
@@ -126,5 +128,81 @@ test('压测程序：wasd 场景照浏览器的节奏送 move，服务器都确�
   for (const m of moves) { const rest = m[2].replace(/blocked (\d+)/, (_, n) => { blocked += +n; return '0'; }); assert.equal(rest, '0', `没有因为 rate 等别的原因被拒绝：${m[0]}`); assert.equal(m[3], '0', m[0]); }
   assert.ok(blocked <= Math.max(2, moves.reduce((n, m) => n + +m[1], 0) * 0.03), `blocked 太多（${blocked}）：\n${out}`);
   assert.equal(code, 0, out);
+});
+
+// ---------- 普通观礼的压测程序 ----------
+const run = (argv) => new Promise((res) => {
+  const p = spawn(process.execPath, ['scripts/watchload.js', ...argv], { cwd: fileURLToPath(new URL('..', import.meta.url)) });
+  let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
+  p.on('exit', (code) => res({ code, out }));
+});
+const boot = async (env) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-wl-'));
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_HTTP_MS: '300', ...env });
+  await new Promise((r) => s.server.once('listening', r));
+  return { s, url: `http://127.0.0.1:${s.server.address().port}`, done: async () => { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); } };
+};
+
+test('普通观礼的压测程序（#200）：对压测模式的服务器跑，印每个窗口和 RESULT；拿画面、拿租约、续约都有', async () => {
+  const b = await boot({ LOADTEST: '1', LOADTEST_SEATS: '10' });
+  try {
+    const { code, out } = await run(['--url', b.url, '--n', '20', '--minutes', '0.06', '--report', '1', '--lease', '1', '--sockets', '10', '--age-sample', '1']);
+    assert.equal(code, 0, out);
+    assert.match(out, /画面 \d+\/s/);
+    const r = JSON.parse(out.split('\n').find((l) => l.startsWith('RESULT ')).slice(7));
+    assert.ok(r.watch['200'] > 0, out); assert.equal(r.errors, 0);
+    assert.ok(r.lease['200'] >= 20, '每个人都拿到租约');
+    assert.ok(r.ageP50 !== null && r.ageP50 < 2000, '快照年龄有量到');
+  } finally { await b.done(); }
+});
+
+test('普通观礼的压测程序：跑的时间不到一个窗口，RESULT 的百分位照样有（最后一个窗口也算进去）', async () => {
+  const b = await boot({ LOADTEST: '1', LOADTEST_SEATS: '10' });
+  try {
+    const { code, out } = await run(['--url', b.url, '--n', '5', '--minutes', '0.02', '--report', '10', '--lease', '0', '--age-sample', '1']);
+    assert.equal(code, 0, out);
+    const r = JSON.parse(out.split('\n').find((l) => l.startsWith('RESULT ')).slice(7));
+    assert.ok(r.watch['200'] > 0, out);
+    assert.ok(r.msP50 !== null && r.ageP50 !== null, out);
+  } finally { await b.done(); }
+});
+
+test('普通观礼的压测程序：不是压测模式的服务器、公网地址都不跑', async () => {
+  const b = await boot({});
+  try {
+    const { code, out } = await run(['--url', b.url, '--n', '2', '--minutes', '0.02']);
+    assert.equal(code, 2); assert.match(out, /不是压测模式/);
+  } finally { await b.done(); }
+  const pub = await run(['--url', 'http://8.8.8.8', '--n', '1', '--minutes', '0.01']);
+  assert.equal(pub.code, 2); assert.match(pub.out, /不连公网/);
+});
+
+// ---------- 候补的续约周期 ----------
+// 约 12 秒：排在最前面的固定 2 秒续一次，要真的等过「还没满三个周期」（4.5 秒）和「满了」（再 7.5 秒）两段，缩短就分不出来
+test('普通观礼的候补：照自己的续约间隔三个周期没续就不排了；关掉页面只当不在（#326）', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js-lease2-'));
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ seats: 1 })); // 寺里满了才发号（方案 A 第三段：有空位又没人在等就直接入寺）
+  const s = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', DATA_DIR: dir, WATCH_LEASE_MS: '1000' });
+  await new Promise((r) => s.server.once('listening', r));
+  const inside = new WebSocket(`ws://127.0.0.1:${s.server.address().port}/ws`); // 一个人占住唯一的座位
+  inside.on('open', () => inside.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: 'lease-inside-aaaaaaaaaaaa' })));
+  await new Promise((r, no) => { inside.on('error', no); inside.on('message', (d, bin) => decode(d, bin).some((m) => m.t === 'snapshot') && r()); });
+  try {
+    const url = `http://127.0.0.1:${s.server.address().port}/watch/lease`;
+    const j = await (await fetch(url, { method: 'POST', body: '{}' })).json();
+    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 1);
+    assert.equal(j.next, 2000, '排在最前面：2 秒续一次');
+    await sleep(4500);
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 200, '照他自己的 2 秒算三个周期（6 秒）还没到');
+    await sleep(7500);
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: j.id }) })).status, 404);
+    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
+    // 关掉页面（sendBeacon {id, leave: true}）：马上不算普通观礼的人数，但不取消候补（#326：重载、bfcache 回来接着排；宽限期过了才拿掉）
+    const k = await (await fetch(url, { method: 'POST', body: '{}' })).json();
+    assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id, leave: true }) })).status, 204);
+    assert.equal((await (await fetch(`http://127.0.0.1:${s.server.address().port}/health`)).json()).leases, 0);
+    const again = await fetch(url, { method: 'POST', body: JSON.stringify({ id: k.id }) });
+    assert.equal(again.status, 200); assert.equal((await again.json()).pos, 1, '回来接着排');
+  } finally { inside.close(); await s.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
 });
