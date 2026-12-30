@@ -14,7 +14,7 @@
 | 原文摘录、查经过程 | `docs/sutra/passages.md` |
 | 维护者的决定 | `docs/DECISIONS.md` |
 | 尺寸、位置、可走范围 | `shared/` 的地图档；文档不抄第二份 |
-| 建模源文件、脚本 | `art/`、`scripts/` |
+| 建模源文件、脚本 | `art/`、`scripts/`；用 Blender 4.5.18 LTS（各台同一版），devbox 在 `C:\temple\tools\blender-4.5.18-windows-x64` |
 | 进度、讨论、验收 | 各自的 Issue，一件事一个；总目录 #668 |
 
 ## 1. 规则
