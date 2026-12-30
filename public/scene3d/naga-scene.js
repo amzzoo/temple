@@ -20,9 +20,9 @@ const PARTS = ['banner', 'silkCanopy', 'silkLayers', 'meal'];
 const HY = FLOOR + HALL.high, DY = FLOOR + DECKS[0].high, FRONT = HALL.z + HALL.hd, PI = Math.PI;
 const { fbm, reseed, rnd, span, smooth } = P, tone = new T.Color();
 
-export async function buildScene({ scene, renderer, lowPower, signal, first, more }) {
+export async function buildScene({ scene, renderer, lowPower, signal, first, more, change = (f) => f() }) { // change(做什么)：已经在画的换样子，换的那一刻化开
   const kit = new Map(), low = lowPower, get = (f) => new URL('../' + f, import.meta.url).href; // 先叫下载，要用时才等：地、海、宝阶都用不到
-  const trimmed = loadTrim(low, signal), seen = picture(get(`textures/naga-vista${low ? '-half' : ''}.webp`), signal), kits = Promise.all(PARTS.map(async (n) => { const r = await fetch(get(`models/sutra-${n}.bin`), { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); }));
+  const trimmed = loadTrim(low, signal), seen = trimmed.then(() => picture(get(`textures/naga-vista${low ? '-half' : ''}.webp`), signal)), kits = Promise.all(PARTS.map(async (n) => { const r = await fetch(get(`models/sutra-${n}.bin`), { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); }));
   for (const p of [trimmed, seen, kits]) p.catch(() => {}); // 失败在等的地方报
   signal?.throwIfAborted();
   const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.smooth(g, { ground: 0, refine: 0, glow: ['mat', 2], ...o }); P.useFinish(fin);
@@ -95,7 +95,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   };
   first?.({ far: 720, update });
 
-  U.trim.value = await trimmed; tex.trim.dispose(); tex.trim = U.trim.value; // 雕花的浮雕到了才换上：先出来的宝阶、栏楯在这以前是素的
+  trimmed.then((t) => change(() => { if (signal?.aborted) return t.dispose(); tex.trim.dispose(); tex.trim = U.trim.value = t; })).catch(() => {}); // 雕花的浮雕到了才换上（化开）：宝阶、大殿、城在这以前是素的，不等它；失败在最后等 seen 的地方报
   await fin.rest();
   // ---- 大殿 ----
   const dais = new Relief(); deck(dais, DECKS[0], 0, 0); await fin.rest(); one('dais', await fine(dais.done(), { shade: .55 }), 0, FLOOR, DECKS[0].z);

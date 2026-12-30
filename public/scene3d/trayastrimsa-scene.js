@@ -9,8 +9,9 @@ import { createFinish, single } from './finish.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
 import { createField } from './traya-field.js';
-import { backdrop, scenery } from './traya-far.js';
-import { southGate } from './traya-gate.js';
+import { picture } from './backdrop.js';
+import { backdrop, pictures as farPictures, scenery } from './traya-far.js';
+import { picture as doorPicture, southGate } from './traya-gate.js';
 import { canSqueeze } from './bc3.js';
 import { CLOUD_Y, RIM, ground, nandaPool, planTexture, rimRail, rimRows, skirt, water } from './traya-land.js';
 import { PLAN, billows, heavens, materials, netTexture, noiseTexture, softDot, veils } from './traya-look.js';
@@ -27,11 +28,13 @@ const TURN = [0, 1, 2, 3].map((k) => k * Math.PI / 2), TERRACE = 2.4;
 // 远景要看到几百米外，楼有三十到八十米高：realm.js 的镜头只画到 330 米、照平地的寺取景，画之前在这里放宽，画面往上移一点（人在画面下方，城门、天空看得全）
 export const VIEW = { near: .12, far: 1500, fov: 64, view: { enabled: true, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: -.075, width: 1, height: 1 } };
 
-export async function buildScene({ scene, renderer, lowPower, signal, first }) {
+export async function buildScene({ scene, renderer, lowPower, signal, first, later: soon, ground: stood, more }) { // later：自己的人到了；ground：看得到地面了；more()：身边的门廊、正面的殿好了，先淡入，不等两侧和远城（#758）
   const kit = new Map(), fin = createFinish({ renderer, lowPower, signal }), near = lowPower ? .55 : 1;
   await Promise.all(PARTS.map(async (n) => { const r = await fetch(new URL(`../models/sutra-${n}.bin`, import.meta.url).href, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
   signal?.throwIfAborted();
   const world = buildTrayastrimsa(), peek = { value: new T.Vector4() }, clock = { value: 0 }, stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
+  // 贴图先叫下载，不抢地面和自己的人：南门的先，远城的接着
+  const small = lowPower || !!renderer && !canSqueeze(renderer), breath = { value: 1 }, door = Promise.resolve(soon).then(() => picture(doorPicture(small), signal)), views = new Map(farPictures(small).map((u) => [u, door.then(() => picture(u, signal))])); for (const p of [door, ...views.values()]) p.catch(() => {}); // 失败在等的地方报
   await fin.rest(); const { trees, planters, flowers } = planting(lowPower), size = lowPower ? 512 : 1024;
   await fin.rest(); const touch = await fin.rest.run(contacting({ x0: -PLAN, x1: PLAN, z0: -PLAN, z1: PLAN }, solidsOf(Object.fromEntries(Object.entries(world.blocks).filter(([k]) => !/^(corner|hall|rail|pool)/.test(k)))), size));
   await fin.rest(); const plan = await fin.rest.run(planTexture(size, trees)); await fin.rest(); const tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan, near: touch.map }; await fin.rest();
@@ -58,21 +61,30 @@ export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   // ---- 地、池、外缘 ----
   await fin.rest(); add('ground', ground(), mat.ground); await fin.rest(); { const m = single(skirt(), mat.stone, .86, .22); m.name = 'skirt'; m.setColorAt(0, new T.Color(1, 1, 1)); root.add(m); } await fin.rest(); add('water', water(), mat.water);
   scene.onBeforeRender = (r, s, camera) => { if (camera.isPerspectiveCamera && camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); } };
-  first?.({ update(tms, focus) { clock.value = tms * .001; if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); } }); await put('pool', nandaPool, [[POOL.x, 0, POOL.z]], 40);
-  await put('rim-rail', rimRail, rimRows(), 34, -1); await put('pond', F.pond, PONDS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]), 40);
-  await fin.rest(); 
-
+  first?.({ update(tms, focus) { clock.value = tms * .001; if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); } });
+  // ---- 走进来眼前的：身边的南门、正面的城和殿 ----
+  let arch = null; const archBox = new T.Box3(new T.Vector3(-GATE.wide, 0, GATE.z0 - 5), new T.Vector3(GATE.wide, 60, GATE.z1 + 5)), lens = new T.Frustum(), eye = new T.Matrix4(), steps = new T.Box3(new T.Vector3(STAIRS.x0 - 2, CLOUD_Y - 2, STAIRS.lanes[0].z - 6), new T.Vector3(STAIRS.x1 + 16, 3, STAIRS.lanes[2].z + 6));
+  const porch = southGate({ small, renderer, breath, signal, load: async () => { const [map] = await Promise.all([door, stood]); return map; } }).then((o) => { if (signal?.aborted) return o.geometry.dispose(); arch = o; root.add(arch); }); porch.catch(() => {}); // 图到了就放，不等别的；压贴图的那一下排在地面后面，不和地面抢着编译；显卡不能压贴图的用小的一份
+  // 画之前：镜头看得远一点，照现在的镜头排远近、去掉镜头外的
+  scene.onBeforeRender = (r, s, camera) => {
+    if (!camera.isPerspectiveCamera) return;
+    if (camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); }
+    field.update(camera); sky.dip.visible = stairs.group.visible = (camera.position.x > 120 || camera.position.y > 24) && field.sees(steps); if (arch) arch.visible = lens.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(archBox);
+  };
   // ---- 善见城 ----
   const face = CITY.half - F.OUT, spin = (u, r, a) => [Math.sin(a) * r + Math.cos(a) * u, 0, Math.cos(a) * r - Math.sin(a) * u, a], bays = [], gates = [], corners = [];
   for (const a of TURN) { for (const u of CITY.gates) gates.push(spin(u, face, a)); for (let i = 0; i < 4; i++) for (const e of [-1, 1]) bays.push(spin(CITY.gates[i] + 24 + e * F.BAY / 2, face, a)); }
   for (const s of [-1, 1]) for (const e of [-1, 1]) { const q = CITY.half - CITY.corner; corners.push([s * q, 0, e * q]); }
   await put('wall', F.wallBay, bays, 34, 130); await put('wall-foot', F.wallFoot, bays, 38, -1, null, mat.stone, 260); await put('gate', F.gate, gates, 28, 95, gates.map((_, i) => ROOFS[[4, 1, 0, 1, 4][i % 5]])); await put('corner', F.corner, corners, 34, 150, corners.map(() => ROOFS[0]));
-  await fin.rest(); 
+  await fin.rest(); await put('palace', F.sakraPalace, [[PALACE.x, 0, PALACE.z]], 70, 260, [0xd9a441]); // 帝释宫
   // 善法堂：中柱、帝释座，左右各十六座（四门之间的走道空着）
   const seats = []; for (const s of [-1, 1]) for (const x of SEATS.x) for (const f of [-1, 1]) for (let i = 0; i < 4; i++) seats.push([HALL.x + s * x, .06, HALL.z + f * (SEATS.z - 3.6 + i * 2.4), 0]);
   await put('hall', F.dharmaHall, [[HALL.x, 0, HALL.z]], 60, 210, [C.lapis]); await put('throne', F.throne, [[HALL.x, .06, HALL.z]], 40, 0, null, mat.stone, 160); await put('seats', F.seat, seats, 26, 0, null, mat.stone, 90);
-  await fin.rest(); await put('palace', F.sakraPalace, [[PALACE.x, 0, PALACE.z]], 70, 260, [0xd9a441]); // 帝释宫
-  await fin.rest(); 
+  more?.();
+  await fin.rest();
+  await put('pool', nandaPool, [[POOL.x, 0, POOL.z]], 40);
+  await put('rim-rail', rimRail, rimRows(), 34, -1); await put('pond', F.pond, PONDS.map((c) => [c.x, 0, c.z, c.hx > c.hz ? 0 : Math.PI / 2]), 40);
+  await fin.rest();
   // 城里的里坊、市，城外的天村。房舍的样子照立世二：「或有住處四相應舍、或有住處重層尖屋、或有住處多層高樓、或有住處臺館雲聳、或有住處四周却敵」
   const homes = { court: [], tiled: [], tall: [], domed: [], big: [] }, kinds = ['tiled', 'court', 'tall', 'domed', 'tiled', 'tall', 'court'], flags = []; seedAt(29);
   const home = (x, y, z, s, i) => { const k = kinds[i % kinds.length]; homes[k].push([x, y, z, Math.floor(rnd() * 4) * Math.PI / 2, s * span(.94, 1.04), s * span(.88, k === 'tall' ? 1.3 : 1.12), s * span(.94, 1.04)]); };
@@ -124,9 +136,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   for (const a of TURN) { const p = (u, y, r) => { const q = spin(u, r, a); return [q[0], y, q[2]]; }; for (const e of [-3, 0, 3]) falls.push([[p(e - 1.6, 22, CITY.inner - 1), p(e + 1.6, 22, CITY.inner - 1), p(e * 1.3 + 2.4, .1, CITY.inner - 13), p(e * 1.3 - 2.4, .1, CITY.inner - 13)], 1]); }
   root.add(veils(falls, tex, clock));
 
-  root.add(stairs.group); const steps = new T.Box3(new T.Vector3(STAIRS.x0 - 2, CLOUD_Y - 2, STAIRS.lanes[0].z - 6), new T.Vector3(STAIRS.x1 + 16, 3, STAIRS.lanes[2].z + 6)); // 三道宝阶
-  const small = lowPower || !!renderer && !canSqueeze(renderer), far = await backdrop({ lowPower, small, renderer, signal }), arch = await southGate({ small, renderer, breath: far.breath, signal }), archBox = new T.Box3(new T.Vector3(-GATE.wide, 0, GATE.z0 - 5), new T.Vector3(GATE.wide, 60, GATE.z1 + 5)), lens = new T.Frustum(), eye = new T.Matrix4(); root.add(arch); // 南门；显卡不能压贴图的用小的一份
-  const clouds = scenery(field, mat.stone); far.group.userData.together = true; root.add(far.group); seedAt(64); // 远景在活动范围外
+  root.add(stairs.group); // 三道宝阶
+  const clouds = scenery(field, mat.stone); seedAt(64);
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275 || z > G && Math.abs(x) < 34) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);
   clouds.push(...foot(CLOUD_Y)); root.add(billows(clouds, tex, CLOUD_Y));
@@ -142,15 +153,11 @@ export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   for (const [x, y, z, , s = 1] of homes.big) crowns.push(x, y + 36 * s, z); for (const [x, , z] of gates) crowns.push(x, 57, z); for (const [x, , z] of corners) crowns.push(x, 64, z);
   points('halos', crowns, Array.from({ length: crowns.length / 3 }, () => warm).flat(), 22, .34);
 
+  await porch; const far = await backdrop({ lowPower, small, renderer, breath, signal, load: (u) => views.get(u) }); far.group.userData.together = true; root.add(far.group); // 远城：最后，在活动范围外
+
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   scene.userData.ground = { elevation: (x) => elevation(x), flights: [{ axis: 'x', from: STAIRS.x0, to: STAIRS.x1, y0: 0, y1: -STAIRS.drop, n: LAYOUT.STEPS }], pads: [[0, .07], [2.8, .05], [3.4, .03]].map(([r, y]) => ({ x0: HALL.x - HALL.half - r, x1: HALL.x + HALL.half + r, z0: HALL.z - HALL.half - r, z1: HALL.z + HALL.half + r, y })), light: { dir: [-.62, .62, .5], cast: .24, soft: .35 } }; // ground-shadow.js 读
-  // 画之前：镜头看得远一点，照现在的镜头排远近、去掉镜头外的
-  scene.onBeforeRender = (r, s, camera) => {
-    if (!camera.isPerspectiveCamera) return;
-    if (camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); }
-    field.update(camera); sky.dip.visible = stairs.group.visible = (camera.position.x > 120 || camera.position.y > 24) && field.sees(steps); arch.visible = lens.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(archBox);
-  };
-  const more = () => { const job = later.shift(); if (!job || !root.parent) return; job(); setTimeout(more, 60); }; if (later.length) setTimeout(more, 400);
+  const finer = () => { const job = later.shift(); if (!job || !root.parent) return; job(); setTimeout(finer, 60); }; if (later.length) setTimeout(finer, 400);
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
 
   return {

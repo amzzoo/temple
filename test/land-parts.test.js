@@ -15,7 +15,7 @@ import { WALK_SPEED } from '../shared/rules.js';
 const T = await import('../public/vendor/three.module.min.js');
 const { orbit } = await import('../public/scene3d/geom.js');
 const { unpack, drawn } = await import('../public/scene3d/landscape.js');
-const { FIGURE_PARTS, GROUND_PARTS, NEAR, FIRST, forgetLand, loadParts, wanted } = await import('../public/scene3d/land-parts.js');
+const { FIGURE_PARTS, GROUND_PARTS, NEAR, FIRST, forgetLand, leading, loadParts, wanted } = await import('../public/scene3d/land-parts.js');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (f) => fs.readFileSync(path.join(root, f));
 const parts = split(read('art/jingshan.bin')), routes = staticRoutes(root), size = (names) => names.reduce((n, k) => n + zlib.gzipSync(parts.get(k), { level: 9 }).length, 0);
 const rest = [...parts.keys()].filter((k) => !FIGURE_PARTS.includes(k) && !GROUND_PARTS.includes(k));
@@ -69,6 +69,8 @@ test('七站：看得到的、身边的都会载；没有构件永远载不到�
   assert.deepEqual([...ever].sort(), [...rest].sort());
   const { focus, frustum } = look(STOPS[0]), first = [...GROUND_PARTS, ...FIGURE_PARTS, ...wanted(focus, frustum, ...FIRST)];
   for (const k of ['hall', 'gate', 'bell', 'burner', 'lampstand', 'pool']) assert.ok(first.includes(k), k);
+  const list = wanted(focus, frustum, ...FIRST), [front, others] = leading(list, focus, { x: 0, z: -1 }); // 山门里往北看：大殿和灯先下载，两廊、树、背后的山门随后，一件不少
+  assert.ok(front.includes('hall') && front.includes('lampstand')); for (const k of ['gate', 'cloister1', 'cloister-1', 'tree0']) assert.ok(others.includes(k), k); assert.deepEqual([...front, ...others].sort(), [...list].sort()); assert.ok(size(front) < size(list) / 3);
   assert.ok(size(first) < size([...parts.keys()]) / 2, String(size(first)));
   assert.ok(NEAR / WALK_SPEED > 15, '走到之前至少有 15 秒可以下载');
 });

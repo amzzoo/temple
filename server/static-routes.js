@@ -82,13 +82,16 @@ export function staticRoutes(root) {
 export const compressible = (rel) => !/\.(webp|jpg|png)$/.test(rel);
 // 压一份约要 3 秒（gzip 9）。线上每次启动只压一次，照旧。测试一趟要起一百多个服务器，都是同样的内容：测试设 STATIC_GZ_CACHE（test/_static-cache.js），
 // 压好的照内容的 sha256 存在那个文件夹，下一个服务器直接拿。内容差一个字就是另一个名字，不会拿到旧的；没设就完全不走这里
+const pressed = new Map(); // 只在设了 STATIC_GZ_CACHE 时用：同一个进程起好几个服务器，连读档都省了
 const gzip9 = (body) => zlib.gzipSync(body, { level: 9 });
 function press(body) {
   const dir = process.env.STATIC_GZ_CACHE;
   if (!dir) return gzip9(body);
   const file = path.join(dir, crypto.createHash('sha256').update(body).digest('hex') + '.gz');
-  try { return fs.readFileSync(file); } catch { /* 还没有 */ }
-  const gz = gzip9(body), part = `${file}.${process.pid}`;
+  let gz = pressed.get(file); if (gz) return gz;
+  try { gz = fs.readFileSync(file); } catch { /* 还没有 */ }
+  if (gz) { pressed.set(file, gz); return gz; }
+  gz = gzip9(body); pressed.set(file, gz); const part = `${file}.${process.pid}`;
   try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(part, gz); fs.renameSync(part, file); } catch { /* 存不了就算了，照样有压好的 */ } // 写完才改名：别的进程不会读到一半的
   return gz;
 }

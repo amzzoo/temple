@@ -74,7 +74,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const waiting = scene.background = dawn(), empty = new THREE.Scene(); empty.background = waiting; // 地方还没好以前只画 empty：不画建到一半的，也不会为它停下来编译
   const camera = new THREE.PerspectiveCamera(55, 1, 0.075, 330);
   const live = () => S.status === 'live' || S.status === 'demo';
-  let built = null, exits = null, depths = null, shown = false, risen = false; const times = {}, stamp = (k) => { times[k] = Math.round(performance.now()); }; stamp('start'); // exits：可以去下一处的地方的光（#734）
+  let built = null, exits = null, depths = null, shown = false, risen = false, staged = false; const times = {}, stamp = (k) => { times[k] = Math.round(performance.now()); }; stamp('start'); // exits：可以去下一处的地方的光（#734）
 
   function release(root) {
     const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose?.(); } };
@@ -113,7 +113,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     // 做到一半失败时，把它已经放进来的拿掉，不会和顶替的混在一起
     const before = new Set(scene.children), look = { background: scene.background, fog: scene.fog, environment: scene.environment, onBeforeRender: scene.onBeforeRender };
     let b, early = null; const first = (part = {}) => { early ??= show(part, pick(() => true)); }; // 场景建好天、地、路、灯就叫 first({ update, far })，不用等它
-    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first, later: people.ready, early: come.early, more: () => come.open(false) }) || {}; }
+    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first, later: people.ready, ground: seen, early: come.early, more: () => { staged = true; come.open(false); }, change: come.change }) || {}; }
     catch (e) {
       if (life.signal.aborted) return;
       console.warn('[realm] 场景用简单的地面顶替：', e);
@@ -249,6 +249,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     update(tms);
     if (!shown || !risen) renderer.render(empty, camera);
     if (!shown) return; if (!risen) { risen = true; come.crossfade?.snap(); } // 从那一片天色化开
+    if (staged && !times.all) scene.onBeforeRender(renderer, scene, camera); // 还在一批批来的时候：先挑好这一格要画哪几件，没编译好的才藏得住，不会先闪一格
     come.frame(() => renderer.render(scene, camera));
   }
   function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
