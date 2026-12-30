@@ -13,7 +13,7 @@ export const glsl = (hex, k = 1) => { const [r, g, b] = rgb(hex, k); return `vec
 // 天色：下面是暖的光（日月在云下），上面是琉璃的蓝
 export const SKY = `vec3 heaven(vec3 d){ float h=d.y; vec3 c=mix(${glsl(0xe3e2dc)},${glsl(0xfbe6c0)},smoothstep(-.04,.06,h)); c=mix(c,${glsl(0xc3d6e2)},smoothstep(.05,.2,h)); c=mix(c,${glsl(0x6ba0d2)},smoothstep(.13,.5,h)); c=mix(c,${glsl(0x3563ab)},smoothstep(.42,.95,h));
   float s=dot(normalize(d.xz+vec2(1e-4)),vec2(-.53,.85)); return c*(1.+.1*s*(1.-smoothstep(.0,.5,h)))+vec3(.10,.065,.02)*smoothstep(.2,1.,s)*(1.-smoothstep(.0,.35,abs(h))); }`;
-const HAZE = `{ vec3 to=wpos-cameraPosition; float fd=length(to); to/=fd; float fa=(1.-exp(-pow(fd*.0028*mix(1.,.6,smoothstep(12.,80.,cameraPosition.y)),1.55)))*mix(1.,.6,smoothstep(0.,90.,wpos.y))*.94; gl_FragColor.rgb=mix(gl_FragColor.rgb,heaven(vec3(to.x,clamp(to.y*.6+.015,.0,.3),to.z)),fa); }`;
+const HAZE = `{ vec3 to=wpos-cameraPosition; float fd=length(to); to/=fd; float fa=(1.-exp(-pow(fd*.0028*mix(1.,.52,smoothstep(12.,80.,cameraPosition.y)),1.55)))*mix(1.,.6,smoothstep(0.,90.,wpos.y))*.94; gl_FragColor.rgb=mix(gl_FragColor.rgb,heaven(vec3(to.x,clamp(to.y*.6+.015,.0,.3),to.z)),fa); }`;
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 // 镜头和访客之间的东西打成网点
 const PEEK = `if(peek.w>.5){ vec3 ab=peek.xyz-cameraPosition, ap=wpos-cameraPosition; float t=dot(ap,ab)/dot(ab,ab); if(t>.0&&t<.9){ float d=length(ap-ab*t); if(d<.9+${DOTS}) discard; } }\n`;
@@ -36,7 +36,7 @@ vec3 ornament(vec3 c){
   float k=mod(vMark.x+.25,${DYE}.)-.25; if(k<.5) return c; vec2 p=vPat, b=vMark.yz; float px=max(length(dFdx(p)),length(dFdy(p)))+1e-4; bool gold=c.r>c.g*1.35&&c.g>c.b*2.2&&c.g>c.r*.45;
   if(k<1.5){ float x=fract(p.x/.96)-.5, r=cos(x*3.1416), vis=1.-smoothstep(.16,.55,px), row=fract(p.y/1.3); c*=mix(.83,.42+.72*r,vis)*(1.-.3*vis*smoothstep(.84,1.,row)); ornH=.17*r*vis+.03*row*vis;
     float e=length(vec2(x*.96,p.y-.42)); c=mix(c,GOLD*(.7+.6*step(.17,e)),(1.-smoothstep(.34,.36+px,e))*step(p.y,.95)); c=mix(c,GOLD*.95,smoothstep(b.x*.9,b.x*.93,p.y)); }
-  else if(k<2.5){ float s=b.x; vec2 q=fract(p/s)-.5; float vis=1.-smoothstep(.12*s,.45*s,px), l=bar((abs(q.x)+abs(q.y)-.5)*s,.045*s,px)*vis, f=(1.-smoothstep(.95,1.05+px/s*4.,rose(q,8.)/.27))*vis, z=(1.-smoothstep(.07,.09,length(q)))*vis;
+  else if(k<2.5){ float s=b.x; vec2 q=fract(p/s)-.5; float vis=1.-smoothstep(.05*s,.24*s,px), l=bar((abs(q.x)+abs(q.y)-.5)*s,.045*s,px*1.3)*vis, f=(1.-smoothstep(.95,1.05+px/s*4.,rose(q,8.)/.27))*vis, z=(1.-smoothstep(.07,.09,length(q)))*vis;
     vec2 q2=fract(p/s+.5)-.5; float n=(1.-smoothstep(.09,.11,length(q2)))*vis; ornH=.035*s*(l+f*.9+n);
     if(gold){ vec3 o=c; c*=mix(1.,.6,vis); c=mix(c,o*1.12,max(l,f*.85)); c=mix(c,RUBY,z); c=mix(c,LAPIS,n); } else { c=mix(c,GOLD,max(l*.9,f*.75)); c=mix(c,RUBY,z); c=mix(c,SHELL,n); } }
   else if(k<4.5){ float a=b.x*.93, d=max(ogee(p,a,b.y*.97),-p.y-b.y*.97), vis=1.-smoothstep(.06*a,.3*a,px); vec3 w=c, i=k<3.5?lotus(c*(.5+.6*smoothstep(b.y,-b.y,p.y)),p-vec2(0.,b.y*.05),a*.6,px,gold):glowing(p,a,px);
@@ -81,7 +81,7 @@ export function materials({ fin, tex, peek, clock, area, lowPower }) {
       Object.assign(s.uniforms, { peek, clock }, near);
       s.vertexShader = 'attribute vec2 swap; varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek;\n' + vary[0] + s.vertexShader.replace('#include <begin_vertex>', (vary[1] ? '#include <begin_vertex>\n' + vary[1] + PLACE.replace('#include <begin_vertex>', '') : PLACE) + (m.userData.plain ? '\nvSwap=vec2(-999.);' : SWAP_VERTEX));
       s.fragmentShader = SKY + 'varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek, nearArea; uniform sampler2D grain, near;\n' + s.fragmentShader
-        .replace('#include <clipping_planes_fragment>', SWAP + PEEK).replace('#include <fog_fragment>', '').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + HAZE);
+        .replace('#include <clipping_planes_fragment>', SWAP + (key === 'ground' ? '' : PEEK)).replace('#include <fog_fragment>', '').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + HAZE);
       change?.(s);
     };
     m.customProgramCacheKey = () => 'traya-' + key; return m;
