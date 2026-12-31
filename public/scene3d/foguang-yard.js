@@ -64,7 +64,7 @@ export function bricks() { // 砖：窑室七券、花墙、台沿矮墙、院�
   for (const s of [-1, 1]) { b.put(bx(1.62, 1.42, half - STAIR.half, .02), BRICK, place((KILN.stepX + x0) / 2, y - .73, s * (half + STAIR.half) / 2)); b.put(bx(1.7, .1, half - STAIR.half + .04, .02), STONE, place((KILN.stepX + x0) / 2 - .03, y - .03, s * (half + STAIR.half) / 2)); }
   const low = (x, z, len, ry, yy, h, w = .4) => { b.put(bx(w, h, len, .02), BRICK, place(x, yy + h / 2, z, ry)); b.put(bx(w + .14, .1, len + .06, .025), 0x7b766c, place(x, yy + h + .04, z, ry)); };
   const { half: g } = STEP1; for (const s of [-1, 1]) { low(STEP1.x0 + 1.2, s * (g + .4 + 35.4) / 2, 35 - g, 0, -.05, 2.15); for (let i = 0; i < 16; i++) b.put(bx(.44, .3, .3, .02), 0x6d685e, place(STEP1.x0 + 1.2, 1.85, s * (g + 1.3 + i * .78), 0, PI / 4)); } // 两院之间的花墙
-  const c = STAIR.half + .1; low(TERRACE.x0 + .3, (TERRACE.z1 + c) / 2, TERRACE.z1 - c, 0, TOP, .82, .5); low(TERRACE.x0 + .3, (TERRACE.z0 - c) / 2, -TERRACE.z0 - c, 0, TOP, .82, .5); for (const z of [TERRACE.z0 + .25, TERRACE.z1 - .25]) low(46, z + Math.sign(z) * .1, 32, PI / 2, TOP, .82, .5);
+  const c = STAIR.half + .1; low(TERRACE.x0 + .3, (TERRACE.z1 + c) / 2, TERRACE.z1 - c, 0, TOP, .82, .5); low(TERRACE.x0 + .3, (TERRACE.z0 - c) / 2, -TERRACE.z0 - c, 0, TOP, .82, .5); for (const z of [TERRACE.z0 + .25, TERRACE.z1 - .25]) low(46, z + Math.sign(z) * .1, 32, PI / 2, TOP - .008 /* 墙角的压顶不叠面 */, .82, .5);
   for (const s of [-1, 1]) low(-22, s * 35.4, 72, PI / 2, -.3, 3.1, .5); for (const s of [-1, 1]) low(-55.4, s * (35.4 + GATE.hd) / 2, 35.4 - GATE.hd, 0, -.3, 3.1, .5);
   return b.build();
 }
@@ -91,7 +91,7 @@ function gabled(wood, tiles, wall, { w, d, col, bays, reach, over, pitch, sets =
     const n = lowPower ? 4 : 6; tiles.put(sheet((u, v) => { const z = s * run * (1 - v); return [(u - .5) * 2 * L, Y(z), z]; }, 6, 6, [2 * L, run]), 0x4b4d4a, null, { keepUv: true, wobble: 0 }); wood.put(sheet((u, v) => { const z = s * run * (1 - v); return [(u - .5) * 2 * L, Y(z) - .1, z]; }, 6, 6, [2 * L, run], [0, -1, 0]), 0x8b6d55, null, { wobble: 0 });
     for (let i = 0; i <= Math.floor(2 * L / gap); i++) worldRow(tiles, Array.from({ length: n + 1 }, (_, k) => { const z = s * run * (1 - k / n); return [-L + .1 + i * gap, Y(z) + .03, z]; }), lowPower);
     tiles.put(bx(2 * L, .14, .05, 0), 0x74766f, place(0, Y(run) - .02, s * (run + .01))); if (s > 0 || !plain) for (let i = 0; i <= Math.floor(2 * L / .34); i++) wood.put(bx(.1, .1, reach + .3, 0), c, place(-L + .1 + i * .34, eave - .18 + (sets ? .1 : 0), s * (d / 2 + reach / 2), 0, s * .32)); }
-  tiles.put(bx(2 * L, .5, .3, .06), 0x5f625d, place(0, ridge + .1, 0)); for (const s of [-1, 1]) tiles.put(slab([[-.5, 0], [.5, 0], [.55, .35], [.3, .55], [.25, .95], [.5, 1.2], [.1, 1.35], [-.35, 1.1], [-.5, .6]], .3, .04), 0x5a5d57, place(s * (L - .4), ridge - .05, 0, s > 0 ? PI : 0));
+  tiles.put(bx(2 * L, .5, .3, .06), 0x5f625d, place(0, ridge + .1, 0)); for (const s of [-1, 1]) tiles.put(slab([[-.5, 0], [.5, 0], [.55, .35], [.3, .55], [.25, .95], [.5, 1.2], [.1, 1.35], [-.35, 1.1], [-.5, .6]], .33, .04), 0x5a5d57, place(s * (L - .4), ridge - .05, 0, s > 0 ? PI : 0));
 }
 function worldRow(b, pts, lowPower) { // tileRow 用的是世界坐标：照当前的坐标系换过去
   const m = b.stack[b.stack.length - 1], v = new T.Vector3(), q = new T.Vector3(1, 0, 0).transformDirection(m); tileRow(b, pts.map((p) => v.set(...p).applyMatrix4(m).toArray()), q.toArray(), .125, TILE, lowPower ? 2 : 4);

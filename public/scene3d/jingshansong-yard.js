@@ -16,12 +16,12 @@ export function* ground(S) {
   reseed(736); const flag = (w, h, d, x, y, z, ry = 0) => S.stone.put(bx(w, h, d, 0), C.stone, place(x, y, z, ry, 0, span(-.008, .008)), { wobble: .13 });
   const n = PATHS.n, t = (PATHS.z1 - PATHS.z0) / n, r = -FOOT.y / n;
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const z = PATHS.z0 + t * (i + .5), x = pathX(z, s), w = 2 * PATHS.half + .1, c = .38 + .24 * rnd(); for (const [a, b] of [[0, c], [c, 1]]) step(S, w * (b - a) - .02, .26, t + .07, place(x - w / 2 + w * (a + b) / 2, -r * (i + .5) - .13 + span(-.008, .008), z)); }
-  for (let i = 0; i < 64; i++) { const z = span(60, 68.4), x = span(-5.4, 5.4); flag(span(.7, 1.3), .14, span(.6, 1), x, land(x, z) - .03, z, span(-.3, .3)); } // 山脚：铺得不整齐的石板
+  for (let i = 0; i < 64; i++) { const z = span(60, 68.4), x = span(-5.4, 5.4); flag(span(.7, 1.3), .14, span(.6, 1), x, land(x, z) - .042 + (i % 4) * .008 /* 相叠的几块错开高低 */, z, span(-.3, .3)); } // 山脚：铺得不整齐的石板
   yield; const quad = (x0, x1, z0, z1, y, c) => S.quad('floor', [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], [[x0, -z1], [x1, -z1], [x1, -z0], [x0, -z0]], c);
   const way = (x0, x1, z0, z1, y) => { quad(x0, x1, z0, z1, y + .012, 0xa8a496); for (const x of [x0, x1]) S.box('stone', .26, .12, z1 - z0, C.stone, x, y - .035, (z0 + z1) / 2); };
-  quad(-20.6, 20.6, 37.4, 46.35, 0, 0x857f71); way(-3, 3, 39.3, 46.3, 0); quad(-22.35, 22.35, -20.2, 25.3, 1, 0x807a6c); way(-3, 3, 10.4, 25.2, 1); quad(25.7, 47.4, 1.3, 22.7, 1, 0x807b6e);
+  quad(-20.6, 20.6, 37.4, 46.35, 0, 0x857f71); way(-3, 3, 39.3, 46.3, 0); quad(-22.35, 22.35, -20.2, 25.3, .988 /* 比踏道和台基边石低一点，不叠面 */, 0x807a6c); way(-3, 3, 10.4, 25.2, 1); quad(25.7, 47.4, 1.3, 22.7, 1, 0x807b6e);
   for (const s of [-1, 1]) { quad(s < 0 ? -26 : 22.3, s < 0 ? -22.3 : 26, -22.2, 26.2, CORRIDOR.y, 0x8b887c); S.box('stone', .3, .2, 48, C.stone, s * 22.3, CORRIDOR.y - .09, 2); S.at(place(s * (SIDE.x0 + SIDE.x1) / 2, 0, SIDE.z0), () => stairs(S, (SIDE.x1 - SIDE.x0) / 2, 0, SIDE.z1 - SIDE.z0, REAR.y, COURT.y, { cheeks: false })); }
-  quad(-29.2, 29.2, -56, -24.9, 3, 0x7e796c); quad(-17.5, 17.5, -25, -20.4, 3, 0x7e796c); quad(29.2, 47.4, -47.4, -21.7, 3, 0x7a7567); way(-3, 3, -36, -20.5, 3);
+  quad(-29.2, 29.2, -56, -24.9, 2.979, 0x7e796c); quad(-17.5, 17.5, -25, -20.4, 2.979, 0x7e796c); quad(29.2, 47.4, -47.4, -21.7, 3, 0x7a7567); way(-3, 3, -36, -20.5, 3);
   for (const [x0, x1, z, y0, y1] of [[-29.4, -22.2, -24.6, -1, 3], [22.2, 47.6, -22, -1, 3], [-19, 19, 46.6, -1.2, -.06]]) { S.box('brick', x1 - x0, y1 - y0, .6, 0x79776c, (x0 + x1) / 2, (y0 + y1) / 2, z); S.box('stone', x1 - x0, .14, .76, C.stone, (x0 + x1) / 2, y1 + .02, z); }
   for (const s of [-1, 1]) rail(S, [s * 6.5, 46.3], [s * 18.9, 46.3], 0);
   yield; // 院墙：白壁、瓦顶；墙外是竹
