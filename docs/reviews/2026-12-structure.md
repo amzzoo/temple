@@ -111,12 +111,12 @@ A 档合计约 5 MB。C1 若打包，工作树再少约 67 MB。B 档合计约 4
 |---|---|
 | A1 | 删 27 张，约 2.4 MB。留 13 张：#73、#74、#76、#116 有连到分支的旧连结。删的都看过，是早期界面和地面的测试截图，git 历史里还在 |
 | A2、A5、C9 | 照表做 |
-| B9 | 8 个拍图脚本改用 `scripts/shots/_kit.mjs`，两个 `*-soft.mjs` 共用 `_png.mjs`。`naga-visit`、`traya-tour`、`warm-all`、`cost`、`figures`、`monk` 的写法各不相同，没有硬并 |
+| B9 | 8 个拍图脚本改用 `scripts/shots/_kit.mjs`。两个 `*-soft.mjs` 没动：`feat/soft-shots` 正在把它们换成一支。`naga-visit`、`traya-tour`、`warm-all`、`cost`、`figures`、`monk` 的写法各不相同，没有硬并 |
 | B10 | 四支压测脚本共用 `scripts/private-host.mjs`，加 `test/private-host.test.js` |
 | C3 | 十份底稿在 `docs/sutra/drafts/` |
 | 第 3 节第 4、5、6 条 | `README.md`、`CODEMAP.md`、`SUTRA-WORLD.md` 改好；`CLAUDE.md` 没动 |
 | 第 3 节第 7 条 | 四个脚本补回 |
-| `finish.md` | 测量数据移到文末「测量记录」 |
+| `finish.md` | 三段测量数据移到文末「测量记录」；「先画深度」的表留在原处，hero 各支正在那里加内容，合完再移 |
 | 对比版 | `compare.mjs` 只给文件夹名就行；机位照实物大小自动取；`experiments/_example/` 是帝释宫的例子 |
 | 新增 `docs/sutra/scene-rules.md` | 做场景要守的一页 |
 
