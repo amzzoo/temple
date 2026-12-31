@@ -6,6 +6,7 @@
 //   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot
 //   near, far, preload?, free?,     几米换上、换回、开始下载、放掉（near < far < preload < free）；后两个不写就照走路的快慢算
 //   tiers: { hero: { slots, faces }, mid: { slots, faces } },   同时画几段、一共多少面；手机从 mid 开始
+//   alone?: true：这一件很重，它在的时候别的都换回去、放掉,
 //   saves?: () => 换上以后省下原来的多少面,
 //   load: async ({ tier, slots, uniforms, signal, away }) => ({ meshes, textures?, also?, place([现在要画的 spot，近的在前]), dispose() }) }   place 把没用到的收掉（count、visible），不白算顶点；also：一起在背后编译的
 import * as T from '../vendor/three.module.min.js';
@@ -56,17 +57,18 @@ function hiding(was) { const masks = new Map(); return (on) => { for (const o of
 export function trade(group, at, was, uniforms) {
   const kept = new Map(was.map((o) => [o, o.material])), thin = new Map(), also = [];
   for (const [o, m] of kept) {
+    if (!thin.has(m) && m.userData.fades) thin.set(m, m); // 场景自己的材质已经会淡出（traya-look.js）
     if (!thin.has(m)) { const u = m.uniforms; if (u) m.uniforms = {}; const c = m.clone(); if (u) { m.uniforms = u; c.uniforms = { ...u, ...uniforms }; } c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; thin.set(m, heroic(c, uniforms, false)); } // 时钟、贴图和原来的共用
     const q = o.isInstancedMesh ? new T.InstancedMesh(o.geometry, thin.get(m), 1) : new T.Mesh(o.geometry, thin.get(m)); if (o.instanceColor) q.setColorAt(0, new T.Color()); also.push(q);
   }
   const meshes = [...group.children]; for (const o of meshes) { o.removeFromParent(); o.position.copy(at); o.visible = false; }
   const wear = (on) => { for (const [o, m] of kept) o.material = on ? thin.get(m) : m; }, full = hiding(was);
-  return { meshes, also, wear, full, textures: group.userData.textures ?? [], place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; wear(on); }, dispose() { full(false); wear(false); for (const q of also) if (q.isInstancedMesh) q.dispose(); for (const m of thin.values()) m.dispose(); for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } };
+  return { meshes, also, wear, full, textures: group.userData.textures ?? [], place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; wear(on); }, dispose() { full(false); wear(false); for (const q of also) if (q.isInstancedMesh) q.dispose(); for (const [m, c] of thin) if (c !== m) c.dispose(); for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } };
 }
-// 这种一件的登记：file 是 *-hero.js（SPOT、WORK、buildHero，见佛塔 stupa-hero.js）；was()：换掉的那几个网格。形体在 worker 里算
-export const whole = ({ key, file, at, reach, was, ...rest }) => ({
+// 这种一件的登记：file 是 *-hero.js（SPOT、WORK、buildHero，见佛塔 stupa-hero.js）；was()：换掉的那几个网格；own：场景共用的 peek（不写就用原来那件材质的）。形体在 worker 里算
+export const whole = ({ key, file, at, reach, was, own, ...rest }) => ({
   key, saves: () => was().reduce((n, o) => n + (o.visible ? faces(o) : 0), 0), spots: [{ ...at, boxes: [[at.x, at.y + reach[1] / 2, at.z, reach[0], reach[1], reach[2]]] }], ...rest,
-  load: async ({ tier, uniforms, away }) => { const m = await import('./' + file), rough = tier !== 'hero', made = await away(...m.WORK, rough), olds = was(); return trade(m.buildHero(T, rough, { uniforms: olds[0].material.uniforms, fade: fading(uniforms), made }), m.SPOT, olds, uniforms); },
+  load: async ({ tier, uniforms, away }) => { const m = await import('./' + file), rough = tier !== 'hero', made = await away(...m.WORK, rough), olds = was(); return trade(m.buildHero(T, rough, { uniforms: own ?? olds[0].material.uniforms, fade: fading(uniforms), made }), m.SPOT, olds, uniforms); },
 });
 // 种下去的（行树、昼度树）：file 有 load、WORK，几棵共用一份形体。spots 没有写 boxes 的只圈树脚那一点；own：场景共用的 peek、clock；was()：只有一棵的，换完了把原来那几件收起来
 export const planted = ({ key, file, form, spots, own, was, ...rest }) => ({
@@ -137,11 +139,12 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     lens = camera; if (camera) { eye.setFromMatrixPosition(camera.matrixWorld); view.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     for (const p of list) p.d = p.piece.spots.reduce((d, s) => Math.min(d, away3(s)), Infinity);
     if (list.some((p) => p.d < p.piece.free)) scene = count();
-    const near = [...list].sort((a, b) => a.d - b.d).filter((p, i) => i < MOST);
+    const lone = list.find((p) => p.piece.alone && p.d < p.piece.preload && p.tries < 3), near = lone ? [lone] : [...list].sort((a, b) => a.d - b.d).filter((p, i) => i < MOST);
     for (const p of list) {
       const { piece } = p;
       if (p.d > piece.free) { if (p.state === 'loading' || p.kit) { free(p); write(); } p.state = 'idle'; p.down = false; p.over = 0; p.floor = lowPower ? 1 : 0; continue; }
       if (p.state === 'idle') { if (p.d < piece.preload && p.tries < 3 && near.includes(p) && list.filter((q) => q.state === 'loading' || q.kit).length < MOST && fit(p)) load(p); continue; }
+      if (lone && p !== lone) { if (p.state === 'loading' || p.kit && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; continue; } p.on = false; if (p.state === 'ready') deal(p); continue; }
       if (p.state !== 'ready') continue;
       if (!p.on && p.d < piece.near && !p.down) { p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
       // 守不住就降：面数超了，或换上以后每一格明显变慢（而且真的慢）

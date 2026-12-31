@@ -89,7 +89,7 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = n
       if (swapped) { Object.assign(s.uniforms, heroes); s.vertexShader = HERO_VERT.head + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + HERO_VERT.body); s.fragmentShader = HERO_FRAG.head + s.fragmentShader.replace(SWAP, SWAP + HERO_FRAG.body); }
       change?.(s);
     };
-    m.customProgramCacheKey = () => 'traya-' + key + (swapped ? '-hero' : ''); return m;
+    m.customProgramCacheKey = () => 'traya-' + key + (swapped ? '-hero' : ''); m.userData.fades = !!swapped; return m;
   };
   const jewel = (key, sway) => {
     const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide });
