@@ -1,6 +1,6 @@
 // 静山寺 · 阿旃陀走得进去的三座窟的墙、顶、地：第 17、16 窟（僧房：廊、一圈柱的大厅、两边各六间小室、后面的佛堂）和第 19 窟（支提堂：前庭、马蹄形大窗、肋拱、绕塔的侧廊）。
 // 尺寸只从 shared/ajanta.js 读；柱、塔、檐口、门窗的雕饰在 ajanta-stone.js；哪些有依据、哪些是设计见 docs/sutra/places/ajanta.md。
-import { C16, C17, C19, TERRACE, at, inner, cellAt } from '../shared/ajanta.js';
+import { C16, C17, C19, TERRACE, at, inner, cellAt, ringOf } from '../shared/ajanta.js';
 import { pierced, tunnel, steps, PLAIN } from './cave-kit.js';
 import { fbm, smooth } from './foguang-kit.js';
 import { uvOf, tile, SPOTS } from './ajanta-paint.js';
@@ -32,17 +32,18 @@ export const BEAM = .46; // 柱头上面的梁多高
 export function* vihara(skin, c, loop, lowPower) {
   low.on = lowPower; const W = world(c), h = c.h, i = inner(c), e = i + c.deep, w = c.half, L = 2 * w, is17 = c.key === '17', faded = (H) => (q, v) => tile('faded', q, v * 3.98 / H), slot = (name, W0, H) => (q, v) => uvOf(name, max(.01, min(.999, q / W0)) * SPOTS[name][4], max(.002, min(.998, v / H)) * SPOTS[name][5]), s0 = loop.u0 + w;
   tunnel(skin, loop, { place: (u, v, d) => W(s0 - u, v - TERRACE, d), back: false, rings: [{ d: .4, k: 1 }], uv: (u, v, d, floor) => (floor ? FLOOR : RAW) });
+  const q = c.cell, nook = (m) => (c.end ? [{ u0: m - q.half, u1: m + q.half, v0: 0, v1: q.h }] : []), room = (l) => tunnel(skin, l, { place: l.pos, crisp: true, rings: [{ d: q.wall, k: .8 }, { d: q.wall, s: q.room / q.half, t: q.top / q.h, k: .62 }, { d: q.wall + q.deep, s: q.room / q.half, t: q.top / q.h, k: .5 }], uv: (u, v, d, floor) => (floor ? FLOOR : PLAIN), first: .95 }); // 一间小室
   // 廊：两头的墙、顶、地；后壁的门和窗
-  const P = c.porch, ph = c.ph; slabTo(skin, W, -w, w, .4, P, 0, () => FLOOR, { up: true }); slabTo(skin, W, -w, w, .4, P, ph, (u, d) => tile('panel', u + w, d), { k: .95 }); wall(skin, W, 'left', -w, .4, P, ph, { uv: is17 ? (q, v) => uvOf('wheel', .4 + q, v) : faded(ph) }); wall(skin, W, 'right', w, .4, P, ph, { uv: is17 ? (q, v) => uvOf('tusker', q, v) : faded(ph) }); yield;
+  const P = c.porch, ph = c.ph; slabTo(skin, W, -w, w, .4, P, 0, () => FLOOR, { up: true }); slabTo(skin, W, -w, w, .4, P, ph, (u, d) => tile('panel', u + w, d), { k: .95 }); wall(skin, W, 'left', -w, .4, P, ph, { uv: faded(ph), holes: nook((c.end || 0) - .4) }).forEach(room); wall(skin, W, 'right', w, .4, P, ph, { uv: faded(ph), holes: nook(P - (c.end || 0)) }).forEach(room); yield;
   const doors = [...c.doors.map(([u, half, t]) => ({ u, half, v0: 0, v1: t })), ...c.windows.map(([u, half]) => ({ u, half, v0: c.sill, v1: c.lintel }))], cut = (sign) => doors.map((o) => ({ u0: w + sign * o.u - o.half, u1: w + sign * o.u + o.half, v0: o.v0, v1: o.v1 }));
   for (const l of wall(skin, W, 'back', P, -w, w, ph, { holes: cut(1), uv: is17 ? (q, v) => uvOf('porch17', q / L * 19.4, v) : faded(ph) })) tunnel(skin, l, { place: l.pos, back: false, crisp: true, rings: [{ d: c.wall / 2, k: .97 }, { d: c.wall, k: .92 }], uv: (u, v, d, floor) => (floor ? FLOOR : RAW) });
   yield; wall(skin, W, 'front', i, -w, w, h, { holes: cut(-1), uv: faded(h) });
   // 大厅：两边的墙各六扇小室的门
-  const q = c.cell, cells = cellAt(c).map((d) => d - i), holes = cells.map((d) => ({ u0: d - q.half, u1: d + q.half, v0: 0, v1: q.h })), H4 = c.key === '16' ? 'left16' : 'left17';
-  for (const [side, p, uv] of [['left', -w, slot(H4, c.deep, h)], ['right', w, is17 ? slot('right17', c.deep, h) : faded(h)]]) { for (const l of wall(skin, W, side, p, i, e, h, { holes, uv, cell: lowPower ? .62 : .36 })) tunnel(skin, l, { place: l.pos, crisp: true, rings: [{ d: q.wall, k: .8 }, { d: q.wall, s: q.room / q.half, t: q.top / q.h, k: .62 }, { d: q.wall + q.deep, s: q.room / q.half, t: q.top / q.h, k: .5 }], uv: (u, v, d, floor) => (floor ? FLOOR : PLAIN), first: .95 }); yield; }
+  const cells = cellAt(c).map((d) => d - i), holes = cells.map((d) => ({ u0: d - q.half, u1: d + q.half, v0: 0, v1: q.h })), H4 = c.key === '16' ? 'left16' : 'left17';
+  for (const [side, p, uv] of [['left', -w, slot(H4, c.deep, h)], ['right', w, is17 ? slot('right17', c.deep, h) : faded(h)]]) { for (const l of wall(skin, W, side, p, i, e, h, { holes: side === 'left' ? holes : holes.map((o) => ({ ...o, u0: c.deep - o.u1, u1: c.deep - o.u0 })), uv, cell: lowPower ? .62 : is17 ? .5 : .36 })) room(l); yield; }
   const gate = c.ante ? { u0: w - c.ante.half, u1: w + c.ante.half, v0: 0, v1: 3.35 } : { u0: w - 1.25, u1: w + 1.25, v0: 0, v1: 3.1 }, half = w - (c.ante ? 3 : 1.25);
-  const [open] = wall(skin, W, 'back', e, -w, w, h, { holes: [gate], uv: is17 ? (u, v) => (u <= w ? uvOf('back17L', min(.999, u / half) * 6.7, min(.998, v / h) * 3.96) : uvOf('back17R', max(.001, (u - w - 3) / half) * 6.7, min(.998, v / h) * 3.96)) : faded(h) }); yield;
-  slabTo(skin, W, -w, w, i, e, 0, () => FLOOR, { up: true, edge: .3 }); const r = w - c.ring, a = i + c.ring, z = e - c.ring, m = .3, mid = (i + e) / 2, span = min(r, (z - a) / 2) - m; // 顶：柱圈里面一整幅花环，外面一圈格板
+  const [open, ...rooms] = wall(skin, W, 'back', e, -w, w, h, { holes: [gate, ...(c.backU || []).map((u) => ({ u0: w + u - q.half, u1: w + u + q.half, v0: 0, v1: q.h }))], cell: c.backU ? .55 : seg(), uv: is17 ? (u, v) => (u <= w ? uvOf('back17L', min(.999, u / half) * 6.7, min(.998, v / h) * 3.96) : uvOf('back17R', max(.001, (u - w - 3) / half) * 6.7, min(.998, v / h) * 3.96)) : faded(h) }); rooms.forEach(room); yield;
+  slabTo(skin, W, -w, w, i, e, 0, () => FLOOR, { up: true, edge: .3 }); const { r, a, b: z } = ringOf(c), m = .3, mid = (i + e) / 2, span = min(r, (z - a) / 2) - m; // 顶：柱圈里面一整幅花环，外面一圈格板
   slabTo(skin, W, -r - m, r + m, a - m, z + m, h, (u, d) => (max(abs(u) / (r + m), abs(d - mid) / ((z - a) / 2 + m)) <= 1.001 ? uvOf('medal', 5 + 4.97 * u / (r + m), 5 + 4.97 * (d - mid) / ((z - a) / 2 + m)) : RAW), { k: .95, edge: .1 });
   for (const [u0, u1, d0, d1] of [[-w, w, i, a - m], [-w, w, z + m, e], [-w, -r - m, a - m, z + m], [r + m, w, a - m, z + m]]) slabTo(skin, W, u0, u1, d0, d1, h - .02, (u, d) => tile('panel', u + w, d), { k: .92, edge: .16 });
   const t = .29, v0 = h - BEAM; for (const d of [a, z]) plank(skin, W, -r - t, r + t, d - t, d + t, v0, h + .02, 'band'); for (const u of [-r, r]) plank(skin, W, u - t, u + t, a + t, z - t, v0, h + .02, 'band2'); plank(skin, W, -w, w, .2, .72, ph - .3, ph + .02, 'band2');
@@ -56,7 +57,7 @@ export function* vihara(skin, c, loop, lowPower) {
   } else { tunnel(skin, open, { place: open.pos, back: false, crisp: true, rings: [{ d: .6, k: .85 }], uv: (u, v, d, floor) => (floor ? FLOOR : RAW) }); off = .6; }
   const s = d0 + off, f = s + S.deep; slabTo(skin, W, -S.half, S.half, s, f, 0, () => FLOOR, { up: true, k: .9 }); slabTo(skin, W, -S.half, S.half, s, f, S.h, (u, d) => tile('panel', u + w, d), { k: .8 }); for (const [side, p] of [['left', -S.half], ['right', S.half]]) wall(skin, W, side, p, s, f, S.h, { uv: faded(S.h), k: .85 });
   const g = min(S.half, S.h / 2); wall(skin, W, 'back', f, -S.half, S.half, S.h, { uv: (u, v) => uvOf('shrine', max(.02, min(3.58, 1.8 + (u - S.half) / g * 1.78)), max(.02, min(3.58, 1.8 + (v - S.h * .55) / g * 1.6))), k: .95 }); yield;
-  shell(skin, W, c.half, c.half + 3.3, 2.6, inner(c) + c.deep + 8.6, c.h + 1.6);
+  shell(skin, W, c.half, c.half + 3.3, c.end ? 1.3 : 2.6, inner(c) + c.deep + (c.ante ? c.ante.deep + c.shrine.deep + .8 : 8.6), c.h + 1.6);
 }
 
 // ---------- 支提堂 ----------

@@ -10,15 +10,18 @@ export const at = (c, u, d) => (c.turn ? [c.x - d, c.z - u] : [c.x + u, c.z - d]
 export const local = (c, x, z) => (c.turn ? [c.z - z, c.x - x] : [x - c.x, c.z - z]);
 // 僧房：porch 廊深，front 前壁的里面，half 大厅一半宽，deep 大厅多深，h 多高；ring 柱圈离墙多远；doors、windows 在前壁的位置
 const vihara = (o) => F({ turn: 0, porch: 3, wall: .9, cells: 6, cell: F({ half: .475, h: 1.8, wall: .5, deep: 2.2, room: 1.1, top: 2.05 }), doors: F([[0, .95, 2.65], [-6.6, .62, 2.3], [6.6, .62, 2.3]]), windows: F([[-3.7, .6], [3.7, .6]]), sill: 1, lintel: 2.15, ...o });
-export const C17 = vihara({ key: '17', x: -22, z: -30, half: 9.7, deep: 18.9, h: 3.96, ph: 3.5, ring: 3.05, ante: F({ half: 3, deep: 2.3 }), shrine: F({ half: 2.7, deep: 6.1, h: 3.7 }) });
+// 第 17 窟照 Griffiths 1896 图版 53（平面和各面墙的立面，带比例尺）量：us、ds 是一圈柱的 u 和离前壁多深，cellD 两边小室、backU 后壁小室、end 廊两端小室的门，posts 廊柱，pier 廊两头的石壁从哪里起
+export const C17 = vihara({ key: '17', x: -22, z: -30, half: 9.7, deep: 18.9, h: 3.96, porch: 4.05, ph: 4.2, us: F([-5.8, -3.5, -1.34, 1.34, 3.5, 5.8]), ds: F([3.85, 6.1, 8.37, 10.69, 13.07, 15.36]), cellD: F([1.64, 5.02, 7.84, 11.45, 14.39, 17.6]), backU: F([-8, -5.05, 5.05, 8]), end: 2.85, posts: F([-6.6, -3.97, -1.28, 1.28, 3.97, 6.6]), pier: 8.66,
+  doors: F([[0, .8, 3], [-7.95, .6, 2.85], [7.8, .6, 2.85]]), windows: F([[-5.65, .73], [5.5, .73]]), sill: 1.25, lintel: 3.25, ante: F({ half: 3, deep: 3.5, post: 1.57 }), shrine: F({ half: 2.7, deep: 6.1, h: 3.7 }), well: F([8.95, 1.86, .36]) });
 export const C16 = vihara({ key: '16', x: 7, z: -30, half: 10.1, deep: 19.9, h: 4.65, ph: 3.7, ring: 3.2, ante: null, shrine: F({ half: 3.2, deep: 5, h: 4.4 }) });
 // 支提堂：court 前庭（在 d < 0 那一边），nave 中间殿身的一半宽，row 柱的中线，entab 檐部多高，apse 半圆的圆心多深
 export const C19 = F({ key: '19', turn: 1, x: -60.1, z: 6, wall: .9, half: 3.66, deep: 14.02, row: 2.1, shaft: 3.35, entab: 1.52, h: 7.42, apse: 11.26, court: F({ half: 5.03, deep: 9.14 }), porch: F({ out: 2.3, half: 1.9, h: 3.55, post: 1.3 }), door: F({ half: .75, h: 2.7 }), window: F({ half: 1.35, sill: 4.1, h: 2.95 }) });
 export const inner = (c) => c.porch + c.wall; // 僧房大厅从这么深开始
 // 大厅一圈二十根柱、廊前六根：[u, d]
-export const pillars = (c) => { const r = c.half - c.ring, a = inner(c) + c.ring, b = inner(c) + c.deep - c.ring, out = []; for (let i = 0; i < 6; i++) { const u = -r + 2 * r * i / 5; out.push([u, a], [u, b]); if (i && i < 5) { const d = a + (b - a) * i / 5; out.push([-r, d], [r, d]); } } return out; };
-export const porchPosts = (c) => Array.from({ length: 6 }, (_, i) => [(-1 + 2 * (i + .5) / 6) * (c.half - .3), .45]);
-export const cellAt = (c) => Array.from({ length: c.cells }, (_, i) => inner(c) + c.deep * (i + .5) / c.cells); // 左右两边各六间，门的正中多深
+export const ringOf = (c) => (c.us ? { r: c.us[5], a: inner(c) + c.ds[0], b: inner(c) + c.ds[5] } : { r: c.half - c.ring, a: inner(c) + c.ring, b: inner(c) + c.deep - c.ring }); // 一圈柱的中线
+export const pillars = (c) => { const { r, a, b } = ringOf(c), out = []; if (c.us) { c.us.forEach((u, i) => { out.push([u, a], [u, b]); if (i && i < 5) out.push([-r, inner(c) + c.ds[i]], [r, inner(c) + c.ds[i]]); }); return out; } for (let i = 0; i < 6; i++) { const u = -r + 2 * r * i / 5; out.push([u, a], [u, b]); if (i && i < 5) { const d = a + (b - a) * i / 5; out.push([-r, d], [r, d]); } } return out; };
+export const porchPosts = (c) => (c.posts ? c.posts.map((u) => [u, .52]) : Array.from({ length: 6 }, (_, i) => [(-1 + 2 * (i + .5) / 6) * (c.half - .3), .45]));
+export const cellAt = (c) => (c.cellD ? c.cellD.map((d) => inner(c) + d) : Array.from({ length: c.cells }, (_, i) => inner(c) + c.deep * (i + .5) / c.cells)); // 左右两边各六间，门的正中多深
 // 支提堂的柱：两边直下去，绕过塔后面，共十七根 [u, d, 往塔心的角度]
 export const NAVE = (() => { const n = 17, d0 = 2.55, len = C19.apse - d0, r = C19.row, all = len * 2 + PI * r; return F(Array.from({ length: n }, (_, i) => { const s = all * i / (n - 1); if (s <= len) return [-r, d0 + s, PI / 2]; if (s >= len + PI * r) return [r, d0 + all - s, -PI / 2]; const a = (s - len) / r; return [-cos(a) * r, C19.apse + sin(a) * r, PI / 2 + a]; }).map((q) => F(q.map((v) => +v.toFixed(3))))); })();
 export const STUPA = F({ d: C19.apse, r: 1.3 });
@@ -57,13 +60,17 @@ export const ROCKS = F([[52, 14, .9], [15, 14.5, 1.2], [-4, 17, .8], [71, 14.5, 
 function hall(c) { // 从廊的左端进去、绕一圈、右端出来
   const k = .34, f = c.porch - k, i = inner(c) + k, w = c.half - k, e = inner(c) + c.deep - k, [, [ld, lh], [rd, rh]] = c.doors, { cell: q } = c;
   const nook = (s, list) => list.flatMap((d) => { const t = s < 0 ? 1 : -1, g = q.half - .31, r = q.room - .3; return [[w, -g], [c.half + q.wall + .3, -g], [c.half + q.wall + .3, -r], [c.half + q.wall + q.deep - .3, -r], [c.half + q.wall + q.deep - .3, r], [c.half + q.wall + .3, r], [c.half + q.wall + .3, g], [w, g]].map(([u, v]) => [s * u, d + v * t]); });
-  const l = cellAt(c), back = c.ante ? [[-c.ante.half + k, e], [-c.ante.half + k, e + c.ante.deep], [c.ante.half - k, e + c.ante.deep], [c.ante.half - k, e]] : [];
-  return [[-w, .2], [-w, f], [ld - lh + .3, f], [ld - lh + .3, i], [-w, i], ...nook(-1, l), [-w, e], ...back, [w, e], ...nook(1, [...l].reverse()), [w, i], [rd + rh - .3, i], [rd + rh - .3, f], [w, f], [w, .2]].map(([u, d]) => at(c, u, d));
+  const l = cellAt(c), A = c.ante, g = q.half - .31, r = q.room - .3, o = e + k + q.wall + .3, far = e + k + q.wall + q.deep - .3, end = (s) => (c.end ? nook(s, [c.end]) : []);
+  const behind = (list) => list.flatMap((u) => [[u - g, e], [u - g, o], [u - r, o], [u - r, far], [u + r, far], [u + r, o], [u + g, o], [u + g, e]]), B = c.backU || [], n = A && A.post - .4 - .3; // 前室只从中间两根方柱之间进去
+  const back = [...behind(B.filter((u) => u < 0)), ...(A ? [[-n, e], [-n, e + 1.7], [-A.half + k, e + 1.7], [-A.half + k, e + A.deep], [A.half - k, e + A.deep], [A.half - k, e + 1.7], [n, e + 1.7], [n, e]] : []), ...behind(B.filter((u) => u > 0))];
+  return [[-w, .2], ...end(-1), [-w, f], [ld - lh + .3, f], [ld - lh + .3, i], [-w, i], ...nook(-1, l), [-w, e], ...back, [w, e], ...nook(1, [...l].reverse()), [w, i], [rd + rh - .3, i], [rd + rh - .3, f], [w, f], ...end(1), [w, .2]].map(([u, d]) => at(c, u, d));
 }
 function hallBlocks(c, out) {
   const put = (key, u0, u1, d0, d1) => { const [x0, z0] = at(c, u0, d0), [x1, z1] = at(c, u1, d1); out[c.key + key] = box((x0 + x1) / 2, (z0 + z1) / 2, abs(x1 - x0) / 2, abs(z1 - z0) / 2); }, [[, ch], [ld, lh], [rd, rh]] = c.doors, k = .3;
   put('wallL', ld + lh - k, -ch + k, c.porch - k, inner(c) + k); put('wallR', ch - k, rd - rh + k, c.porch - k, inner(c) + k);
   pillars(c).forEach(([u, d], i) => put('pillar' + i, u - .62, u + .62, d - .62, d + .62)); porchPosts(c).forEach(([u, d], i) => put('post' + i, u - .56, u + .56, d - .56, d + .56));
+  if (c.pier) for (const s of [-1, 1]) put('pier' + (s < 0 ? 'L' : 'R'), s * (c.pier - .3), s * (c.half + .2), -.3, 1.35);
+  if (c.well) { const [u, d, r] = c.well; put('well', u - r - .15, u + r + .15, d - r - .15, d + r + .15); }
 }
 function chapel() { // 支提堂：门进去，绕侧廊一圈
   const c = C19, k = .3, w = c.half - k, g = c.door.half - k, f = c.wall + k, arc = Array.from({ length: 11 }, (_, i) => { const a = i / 10 * PI; return [-cos(a) * w, c.apse + sin(a) * w]; });
@@ -89,6 +96,6 @@ export function buildAjanta() {
     objects: { toMogao: { x: 91.8, z: 7, hw: .8, hd: 17, to: 'mogao', edge: true } }, // 谷口：回莫高窟（设计）
     arrive: { mogao: { x: 85, z: 9, r: 1.4 } },
     blocks, regions: {}, courts: 0,
-    zones: { bank: { x0: -30, x1: 92, z0: -20, z1: 33 }, terrace: { x0: -50, x1: 27, z0: -30, z1: -20 }, look: { x0: -50, x1: -40, z0: 30, z1: 41 }, cave16: { x0: C16.x - C16.half, x1: C16.x + C16.half, z0: -54, z1: -30 }, cave17: { x0: C17.x - C17.half, x1: C17.x + C17.half, z0: -55, z1: -30 }, cave19: { x0: -75, x1: -60, z0: 2, z1: 10 } },
+    zones: { bank: { x0: -30, x1: 92, z0: -20, z1: 33 }, terrace: { x0: -50, x1: 27, z0: -30, z1: -20 }, look: { x0: -50, x1: -40, z0: 30, z1: 41 }, cave16: { x0: C16.x - C16.half, x1: C16.x + C16.half, z0: -54, z1: -30 }, cave17: { x0: C17.x - C17.half, x1: C17.x + C17.half, z0: -57.5, z1: -30 }, cave19: { x0: -75, x1: -60, z0: 2, z1: 10 } },
   };
 }

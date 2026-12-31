@@ -20,11 +20,11 @@ export const NOISE = 'uniform sampler2D specks; float h21(vec2 p){p=fract(p*vec2
 const CAVE = `
 uniform vec4 lamps[${LAMPS.length}];
 float area(vec3 q,vec3 n,vec3 s,float a){ vec3 d=s-q; float r=dot(d,d); vec3 l=d/sqrt(r); return a*max(0.,dot(n,l)*.85+.15)*max(0.,-l.z)/(3.14*r+a); }
-vec3 vihara(vec3 q,vec3 n,float hz,float deep,float top,float ph){
-  const float P=${f2(C17.porch)}, I=${f2(inner(C17))}; vec3 day=vec3(.80,.92,.86), e;
+vec3 vihara(vec3 q,vec3 n,float hz,float deep,float top,float ph,float P,float wx){
+  float I=P+${f2(C17.wall)}; vec3 day=vec3(.80,.92,.86), e;
   if(q.z<P+.03){ float g=ph/(ph+q.z*1.1); e=day*1.25*g*(.34+.66*max(0.,-n.z))+vec3(.5,.62,.4)*.45*g*max(0.,-n.y)+vec3(.9,.95,1.)*.5*g*max(0.,n.y); return e*(1.-.35*smoothstep(ph-1.,ph,q.y)*(1.-abs(n.y))); }
   if(q.z<I-.03){ float f=clamp((q.z-P)/(I-P),0.,1.); return mix(vec3(1.04,.90,.68),vec3(.30,.265,.205),pow(f,.62))*(1.+.18*n.x+.22*n.y); }
-  e=day*2.3*(area(q,n,vec3(0.,1.35,I-.3),5.)+area(q,n,vec3(-5.6,1.4,I-.3),3.9)+area(q,n,vec3(5.6,1.4,I-.3),3.9));
+  e=day*2.3*(area(q,n,vec3(0.,1.35,I-.3),5.)+area(q,n,vec3(-wx,1.4,I-.3),3.9)+area(q,n,vec3(wx,1.4,I-.3),3.9));
   float k=clamp((q.z-I)/deep,0.,1.4); e+=vec3(.92,.86,.66)*.30*area(q,n,vec3(0.,-.4,I+1.6),7.)+vec3(.33,.30,.235)*(1.-.40*min(1.,k));
   float side=smoothstep(0.,1.2,abs(q.x)-hz)*step(q.z,I+deep+.05); e*=mix(1.,.42,side); if(q.z>I+deep) e*=mix(.9,.5,smoothstep(0.,3.,q.z-I-deep));
   vec3 b=max(vec3(side>.02?9.:hz-abs(q.x),min(q.y,top+.35-q.y),min(q.z-I,abs(I+deep-q.z))),0.), c=1.-.40*exp(-b*2.8)*(1.-abs(n)); return e*c.x*c.y*c.z;
@@ -39,7 +39,7 @@ vec3 chaitya(vec3 q,vec3 n){
 vec3 lampAt(vec3 w,vec3 n,int a,int b){ vec3 e=vec3(0.); for(int i=a;i<b;i++){ vec3 d=lamps[i].xyz-w; float r=dot(d,d); if(r>30.) continue; e+=vec3(1.,.56,.22)*max(0.,.22+.78*dot(n,d)/sqrt(r))*(.9+.1*sin(clock*7.+float(i)*2.4)*sin(clock*3.1))/(.45+r)*(1.-r/30.); } return e*.95; }
 bool cave(vec3 w,vec3 n,out vec3 E){
   E=vec3(0.); vec3 q=w-vec3(0.,${f2(TERRACE)},0.); if(q.y<-.2||q.y>8.) return false; float z=${f2(C17.z)}-w.z;
-  if(z>0.&&z<34.&&w.x>-36.&&w.x<21.){ vec3 m=vec3(n.x,n.y,-n.z); if(w.x<${f2((C16.x - C16.half + C17.x + C17.half) / 2)}){ E=vihara(vec3(w.x-(${f2(C17.x)}),q.y,z),m,${f2(C17.half)},${f2(C17.deep)},${f2(C17.h)},${f2(C17.ph)})+lampAt(w,n,0,${LAMPS.findIndex((p) => p.key === '16')}); return true; } E=vihara(vec3(w.x-(${f2(C16.x)}),q.y,z),m,${f2(C16.half)},${f2(C16.deep)},${f2(C16.h)},${f2(C16.ph)}); E+=lampAt(w,n,${LAMPS.findIndex((p) => p.key === '16')},${LAMPS.findIndex((p) => p.key === '19')}); return true; }
+  if(z>0.&&z<36.&&w.x>-36.&&w.x<21.){ vec3 m=vec3(n.x,n.y,-n.z); if(w.x<${f2((C16.x - C16.half + C17.x + C17.half) / 2)}){ E=vihara(vec3(w.x-(${f2(C17.x)}),q.y,z),m,${f2(C17.half)},${f2(C17.deep)},${f2(C17.h)},${f2(C17.ph)},${f2(C17.porch)},6.7)+lampAt(w,n,0,${LAMPS.findIndex((p) => p.key === '16')}); return true; } E=vihara(vec3(w.x-(${f2(C16.x)}),q.y,z),m,${f2(C16.half)},${f2(C16.deep)},${f2(C16.h)},${f2(C16.ph)},${f2(C16.porch)},5.6); E+=lampAt(w,n,${LAMPS.findIndex((p) => p.key === '16')},${LAMPS.findIndex((p) => p.key === '19')}); return true; }
   float d=${f2(C19.x)}-w.x; if(d>.02&&d<15.4&&abs(w.z-(${f2(C19.z)}))<4.){ E=chaitya(vec3(${f2(C19.z)}-w.z,q.y,d),vec3(-n.z,n.y,-n.x))+lampAt(w,n,${LAMPS.findIndex((p) => p.key === '19')},${LAMPS.length}); return true; }
   return false; }
 `;

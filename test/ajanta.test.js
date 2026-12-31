@@ -11,7 +11,8 @@ const left16 = P(at(C16, -8.4, 12)), hall17 = P(at(C17, 0, 12)), ante17 = P(at(C
 
 test('三座窟、小室、塔后面、看瀑布的地方都走得到，也走得回来', () => {
   const cells = [C16, C17].flatMap((c) => cellAt(c).flatMap((d) => [-1, 1].map((s) => P(at(c, s * (c.half + 1.6), d)))));
-  for (const g of [left16, hall17, ante17, front19, nave, behind, view, { x: 37, z: STAIR.z }, { x: -15, z: 22 }, P(at(C17, -9, 1.5)), P(at(C17, 9, 1.5)), ...cells]) {
+  const more = [...C17.backU.map((u) => P(at(C17, u, inner(C17) + C17.deep + 1.6))), ...[-1, 1].map((s) => P(at(C17, s * (C17.half + 1.6), C17.end)))]; assert.equal(cellAt(C17).length * 2 + C17.backU.length, 16); // 第 17 窟：大厅四周十六间、廊两端两间（F&B p. 309）
+  for (const g of [left16, hall17, ante17, front19, nave, behind, view, { x: 37, z: STAIR.z }, { x: -15, z: 22 }, P(at(C17, -9, 2)), P(at(C17, 7.6, 2)), ...cells, ...more]) {
     assert.ok(walkable(g.x, g.z, w), JSON.stringify(g));
     for (const [a, b] of [[w.spawn, g], [g, w.spawn]]) { const path = findPath(a, b, w); assert.ok(path, JSON.stringify(g)); let p = a; for (const q of path) { assert.ok(clearPath(p, q, w)); p = q; } }
   }
@@ -27,7 +28,7 @@ test('从谷口进来，看三座窟、绕塔、看瀑布：两到四分钟，�
 });
 
 test('崖、河、柱、塔、树、石头、佛堂里面不能走', () => {
-  for (const [x, z] of [[-4, -40], [-40, -30], [-56, 20], [0, riverZ(0)], [60, riverZ(60)], [30, -28], at(C17, 0, inner(C17) + C17.deep + 5), at(C16, 0, inner(C16) + C16.deep + 2), at(C19, 0, STUPA.d), at(C17, -3.7, 3.4), ...[C16, C17].flatMap((c) => [...pillars(c), ...porchPosts(c)].map(([u, d]) => at(c, u, d))), ...NAVE.map(([u, d]) => at(C19, u, d)), ...[...TREES, ...ROCKS].map((p) => [p.x, p.z])]) assert.ok(!walkable(x, z, w), `${x},${z}`);
+  for (const [x, z] of [[-4, -40], [-40, -30], [-56, 20], [0, riverZ(0)], [60, riverZ(60)], [30, -28], at(C17, 0, inner(C17) + C17.deep + 5), at(C16, 0, inner(C16) + C16.deep + 2), at(C19, 0, STUPA.d), at(C17, -3.7, 4.5), at(C17, C17.well[0], C17.well[1]), ...[C16, C17].flatMap((c) => [...pillars(c), ...porchPosts(c)].map(([u, d]) => at(c, u, d))), ...NAVE.map(([u, d]) => at(C19, u, d)), ...[...TREES, ...ROCKS].map((p) => [p.x, p.z])]) assert.ok(!walkable(x, z, w), `${x},${z}`);
   assert.ok(ground(20, riverZ(20)) < WATER - .3);
 });
 

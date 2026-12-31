@@ -1,7 +1,7 @@
 // 静山寺 · 阿旃陀的雕饰：三种柱（第 19 窟殿身、僧房大厅、廊）、石塔、第 19 窟的立面和小廊、佛堂的空座、灯座、装饰窟口的柱和拱、工地的竹架。
 // 尺寸从 shared/ajanta.js 读，依据和设计见 docs/sutra/places/ajanta.md。立面、塔前的龛都空着，只有圆光；夜叉只有石坯一样的身子，没有脸。
 import * as T from '../vendor/three.module.min.js';
-import { C16, C17, C19, NAVE, STUPA, TERRACE, at, inner, pillars, porchPosts } from '../shared/ajanta.js';
+import { C16, C17, C19, NAVE, STUPA, TERRACE, at, inner, pillars, porchPosts, ringOf } from '../shared/ajanta.js';
 import { Batch, bx, stack, round, slab, place, rnd, reseed, span } from './foguang-kit.js';
 import { MOUTHS, frame } from './ajanta-cliff.js';
 import { BEAM, FRONT, world } from './ajanta-caves.js';
@@ -32,15 +32,22 @@ function hallPillar(low) {
   if (!low) for (const y of [1.45, 1.95]) for (let i = 0; i < 8; i++) { const a = i * PI / 4; b.put(ball(0), [GREEN, RED][i % 2], new T.Matrix4().makeRotationY(PI / 2 - a).multiply(place(0, y, .345, 0, 0, 0, [.1, .1, .03]))); }
   b.put(round([[.33, 2.7], [.4, 2.76], [.45, 2.86], [.42, 2.96], [.34, 3]], low ? 10 : 20), GREEN).put(bx(.9, .1, .9), CREAM, place(0, 3.04, 0)).put(slab(bracket(.92, .42, .34), .56, .012), CREAM, place(0, 3.08, 0)); return b.build();
 }
+// 第 17 窟前后排居中的两根：方座，柱身半截八角、半截十六角，花饰多（F&B p. 309）；前室前面两根方柱（图版 53）
+function midPillar(low) {
+  const b = new Batch(); b.put(stack([[0, .47], [.14, .47], [.18, .44], [1, .44], [1.06, .4]]), CREAM); for (const s of [[0, .445], [PI / 2, .445], [PI, .445], [-PI / 2, .445]]) b.put(round([[0, .03], [.2, .025], [.26, 0]], low ? 8 : 12), RED, new T.Matrix4().makeRotationY(s[0]).multiply(place(0, .58, s[1], 0, PI / 2)));
+  b.put(stack([[1.06, .385], [1.72, .375]], 8), PALE).put(stack([[1.72, .41], [1.8, .425], [1.89, .41]], 8), RED).put(stack([[1.89, .37], [2.42, .36]], 16), PALE).put(stack([[2.42, .4], [2.5, .415], [2.58, .4]], 16), GREEN).put(stack([[2.58, .35], [2.74, .35]], 16), CREAM);
+  b.put(round([[.35, 2.7], [.42, 2.76], [.47, 2.86], [.44, 2.96], [.36, 3]], low ? 10 : 16), GREEN).put(bx(.96, .1, .96, 0), CREAM, place(0, 3.04, 0)).put(slab(bracket(.98, .42, .36), .62, 0), CREAM, place(0, 3.08, 0)); return b.build();
+}
+function antePillar(low) { const b = new Batch(); b.put(stack([[0, .42], [.14, .42], [.2, .38], [1.05, .38], [1.1, .35]]), CREAM).put(stack([[1.1, .35], [1.55, .35]], 8), PALE).put(stack([[1.55, .38], [1.63, .4], [1.72, .38]], 8), RED).put(stack([[1.72, .35], [2.2, .345]], 16), PALE).put(round([[.34, 2.18], [.42, 2.26], [.46, 2.37], [.42, 2.48], [.34, 2.52]], low ? 10 : 16), GREEN).put(bx(.86, .1, .86, 0), CREAM, place(0, 2.57, 0)).put(slab(bracket(.8, .34, .34), .56, 0), CREAM, place(0, 2.62, 0)).put(bx(1.2, .42, .56, 0), PALE, place(0, 3.16, 0)); return b.build(); }
 function porchPillar(low) { const b = new Batch(); b.put(stack([[0, .4], [.3, .4], [.38, .34]]), 0x8a6a4a).put(stack([[.38, .33], [2.35, .3]], 8), PALE); for (const y of [.75, 1.6]) b.put(stack([[y, .345], [y + .1, .355], [y + .2, .345]], 8), y > 1 ? RED : GREEN); b.put(round([[.3, 2.33], [.37, 2.4], [.41, 2.5], [.38, 2.58], [.3, 2.62]], low ? 10 : 18), RED).put(bx(.8, .09, .8), CREAM, place(0, 2.66, 0)).put(slab(bracket(.86, .5, .32), .52, .012), CREAM, place(0, 2.7, 0)); return b.build(); }
 
 function gatePillar(low) { const b = new Batch(); b.put(stack([[0, .4], [.12, .4], [.16, .36], [.5, .36], [.58, .3]]), PALE).put(fluted(twist(.58, 1.15, .27, .1, 0, 2), 12, low ? 1 : 2), PALE).put(fluted(twist(1.42, 2.15, .265, .13, .9, low ? 3 : 7), 12, low ? 1 : 2), PALE); for (const y of [1.15, 2.15]) { b.put(round([[.27, y], [.32, y + .04], [.3, y + .13], [.325, y + .22], [.27, y + .27]], 18), CREAM); for (let i = 0; i < 10; i++) b.put(ball(0), CREAM, place(cos(i * .628) * .31, y + .13 - .06 * (i % 2), sin(i * .628) * .31, 0, 0, 0, [.05, .07, .05])); } b.put(round([[.26, 2.4], [.34, 2.47], [.4, 2.58], [.36, 2.68], [.28, 2.72]], 18), PALE).put(bx(.78, .09, .78), PALE, place(0, 2.76, 0)).put(slab(bracket(.62, .3, .28), .5, 0), PALE, place(0, 2.8, 0)); return b.build(); }
 // 每一种柱摆在哪里：[名字, 几何, [矩阵…], 柱身多粗（镜头、人之间挡不挡得到，照这个算）]
 export function columns(low) {
-  const nave = NAVE.map(([u, d], i) => { const a = NAVE[max(0, i - 1)], b = NAVE[min(NAVE.length - 1, i + 1)], [x, z] = at(C19, u, d), p = at(C19, a[0], a[1]), q = at(C19, b[0], b[1]); return place(x, TERRACE, z, -atan2(q[1] - p[1], q[0] - p[0])); }), halls = [], porch = [];
-  for (const c of [C17, C16]) { const k = (c.h - BEAM) / 3.5, r = c.half - c.ring, i = inner(c); for (const [u, d] of pillars(c)) { const [x, z] = at(c, u, d), side = abs(abs(u) - r) < .1 && d > i + c.ring + .1 && d < i + c.deep - c.ring - .1; halls.push(place(x, TERRACE, z, side ? PI / 2 : 0, 0, 0, [1, k, 1])); } for (const [u, d] of porchPosts(c)) { const [x, z] = at(c, u, d); porch.push(place(x, TERRACE, z, 0, 0, 0, [1, (c.ph - .3) / 3.2, 1])); } }
+  const nave = NAVE.map(([u, d], i) => { const a = NAVE[max(0, i - 1)], b = NAVE[min(NAVE.length - 1, i + 1)], [x, z] = at(C19, u, d), p = at(C19, a[0], a[1]), q = at(C19, b[0], b[1]); return place(x, TERRACE, z, -atan2(q[1] - p[1], q[0] - p[0])); }), halls = [], porch = [], mid = [], ante = [];
+  for (const c of [C17, C16]) { const k = (c.h - BEAM) / 3.5, { r, a: d0, b: d1 } = ringOf(c); for (const [u, d] of pillars(c)) { const [x, z] = at(c, u, d), side = abs(abs(u) - r) < .1 && d > d0 + .1 && d < d1 - .1; (c.us && abs(u) < 2 ? mid : halls).push(place(x, TERRACE, z, side ? PI / 2 : 0, 0, 0, [1, k, 1])); } for (const [u, d] of porchPosts(c)) { const [x, z] = at(c, u, d); { const s = c.posts ? 1.34 : 1; porch.push(place(x, TERRACE, z, 0, 0, 0, [s, (c.ph - .3) / 3.2, s])); } } if (c.ante) for (const s of [-1, 1]) { const [x, z] = at(c, s * c.ante.post, inner(c) + c.deep + .52); ante.push(place(x, TERRACE, z)); } }
   const gate = [-1, 1].map((s) => local(C19).multiply(place(s * C19.porch.post, 0, C19.porch.out - .3)));
-  return [['pillar-nave', navePillar(low), nave, .38], ['pillar-hall', hallPillar(low), halls, .42], ['pillar-porch', porchPillar(low), porch, .38], ['pillar-gate', gatePillar(low), gate, .36]];
+  return [['pillar-nave', navePillar(low), nave, .38], ['pillar-mid', midPillar(low), mid, .46], ['pillar-ante', antePillar(low), ante, .5], ['pillar-hall', hallPillar(low), halls, .42], ['pillar-porch', porchPillar(low), porch, .38], ['pillar-gate', gatePillar(low), gate, .36]];
 }
 
 // ---------- 拱、龛、小窗 ----------
@@ -96,9 +103,23 @@ export function stupa(b, low) { // 圆座、两段柱身、半圆的顶、方盒
 
 // ---------- 佛堂的空座、灯 ----------
 const L17 = inner(C17), L16 = inner(C16);
-export const LAMPS = [[C17, -9.4, L17 + 6.3], [C17, -9.4, L17 + 12.6], [C17, 9.4, L17 + 6.3], [C17, 9.4, L17 + 12.6], [C17, -2.7, L17 + 20.7], [C17, 1.75, L17 + 18.9 + 2.3 + .55 + 3.4], [C16, -9.8, L16 + 8.4], [C16, -9.8, L16 + 11.7], [C16, 2, L16 + 19.9 + 2.6], [C19, -1.45, 9.35], [C19, 1.45, 9.35]].map(([c, u, d]) => { const [x, z] = at(c, u, d); return { x, y: TERRACE + .5, z, key: c.key }; });
+export const LAMPS = [[C17, -9.4, L17 + 6.3], [C17, -9.4, L17 + 12.6], [C17, 9.4, L17 + 6.3], [C17, 9.4, L17 + 12.6], [C17, -2.7, L17 + 20.7], [C17, 1.75, L17 + 18.9 + C17.ante.deep + .55 + 3.4], [C16, -9.8, L16 + 8.4], [C16, -9.8, L16 + 11.7], [C16, 2, L16 + 19.9 + 2.6], [C19, -1.45, 9.35], [C19, 1.45, 9.35]].map(([c, u, d]) => { const [x, z] = at(c, u, d); return { x, y: TERRACE + .5, z, key: c.key }; });
+// 第 17 窟别的石作，位置照图版 53：廊两头的石壁、半圆的踏石、中门一层层退进去的门框、水窖口、前室两边的半柱、顶上一圈圈的边
+const FRAME = [[1.5, .1], [1.24, .16], [1.02, .1]]; // 门框三层：外沿离门中多远、凸出多少
+function fit17(b, low) {
+  const c = C17, P = c.porch, i = inner(c), e = i + c.deep, w = c.half, L = (u, y, d, ...r) => place(u, y, -d, ...r), half = (r) => { const p = []; for (let k = 0; k <= (low ? 8 : 12); k++) { const a = k / (low ? 8 : 12) * PI; p.push([cos(a) * r, sin(a) * r]); } return p; };
+  b.within(local(c), () => {
+    for (const s of [-1, 1]) b.put(bx(w - c.pier + .02, c.ph, 1.03, 0), PALE, L(s * (w + c.pier) / 2, c.ph / 2, .53));
+    for (const [r, d] of [[.83, P], [.95, e]]) for (const [k, h] of [[1, .05], [.8, .1]]) b.put(slab(half(r * k), h, 0), PALE, L(0, h / 2, d, 0, PI / 2)); // 踏石：平的一面靠着门
+    let x0 = c.doors[0][1]; for (const [x1, out] of [...FRAME].reverse()) { for (const s of [-1, 1]) b.put(bx(x1 - x0, 3 + (x1 - .8), out, 0), PALE, L(s * (x0 + x1) / 2, (3 + (x1 - .8)) / 2, P - out / 2)); b.put(bx(x1 * 2, x1 - x0, out, 0), PALE, L(0, 3 + (x0 + x1) / 2 - .8, P - out / 2)); x0 = x1; }
+    { const [u, d, r] = c.well, t = .13; for (const s of [-1, 1]) b.put(bx(r * 2 + t * 2, .36, t, 0), CUT, L(u, .18, d + s * (r + t / 2))).put(bx(t, .36, r * 2, 0), CUT, L(u + s * (r + t / 2), .18, d)); b.put(bx(r * 2, .02, r * 2, 0), 0x0d1212, L(u, .02, d)); } // 水窖口：记载只说地上有个小孔；围一圈石沿是设计
+    for (const s of [-1, 1]) b.put(bx(.4, 3.35, .92, 0), CREAM, L(s * (c.ante.half - .19), 1.675, e + .5));
+    const { a, b: z } = ringOf(c), m = (a + z) / 2; for (const k of [5.42, 4.05, 2.95, 2.12]) for (const s of [-1, 1]) b.put(bx(k * 2, .035, .06, 0), CREAM, L(0, c.h - .02, m + s * k)).put(bx(.06, .035, k * 2, 0), CREAM, L(s * k, c.h - .02, m)); for (const r of [1.83, 1.1]) b.put(new T.TorusGeometry(r, .03, 4, low ? 20 : 24), CREAM, L(0, c.h - .02, m, 0, PI / 2));
+  });
+}
 export function furniture(b, skin, low) {
   for (const p of LAMPS) b.put(stack([[0, .13], [.06, .13], [.1, .07], [.34, .06], [.4, .1], [.42, .1]], 8), 0x7b7266, place(p.x, TERRACE, p.z)).put(round([[0, .02], [.07, .03], [.12, .07], [.135, .07], [.1, .01], [.05, 0]], 14), 0x70503c, place(p.x, TERRACE + .41, p.z));
+  fit17(b, low);
   for (const [c, d0] of [[C17, L17 + C17.deep + C17.ante.deep + .55 + C17.shrine.deep], [C16, L16 + C16.deep + .6 + C16.shrine.deep]]) b.within(local(c).multiply(place(0, 0, -d0)), () => {
     const z = .85, w = 1.15; b.put(stack([[0, w + .14, .8], [.14, w + .14, .8], [.2, w, .68], [.95, w, .68], [1, w + .1, .76], [1.14, w + .1, .76]]), PALE, place(0, 0, z)); b.put(round([[0, .26], [.72, .24], [.86, .14], [.7, .02]], low ? 16 : 28), CREAM, place(0, 1.13, z, 0, 0, 0, [1, 1, .72])); for (let i = 0; i < 18; i++) { const a = i * PI / 9; b.put(ball(low ? 0 : 1), i % 2 ? RED : CREAM, place(cos(a) * .8, 1.22, z + sin(a) * .57, 0, 0, 0, [.12, .13, .1])); }
     // 座前：法轮、两只鹿

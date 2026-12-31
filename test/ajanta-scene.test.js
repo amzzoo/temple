@@ -31,7 +31,7 @@ test('共享地图里挡路的每一样，画面上同一个地方都有东西',
 });
 
 test('能走的地方，膝盖到头顶之间没有东西挡着', () => {
-  const low = (x, z) => [C16, C17].some((c) => Math.abs(x - c.x) > c.half - .1 && Math.abs(x - c.x) < c.half + 3.5 && z < c.z - inner(c)), bad = new Map(), p = new T.Vector3(), near = [[.06, .06], [-.06, .06], [.06, -.06], [-.06, -.06]];
+  const low = (x, z) => [C16, C17].some((c) => Math.abs(x - c.x) > c.half - .1 && Math.abs(x - c.x) < c.half + 3.5 && z < c.z - (c.end ? 1 : inner(c)) || z < c.z - inner(c) - c.deep && Math.abs(x - c.x) > 3.5), bad = new Map(), p = new T.Vector3(), near = [[.06, .06], [-.06, .06], [.06, -.06], [-.06, -.06]];
   for (const o of solid) triangles(o, (a, b, c) => { if (Math.min(a.y, b.y, c.y) > TERRACE + 2 || Math.min(a.x, b.x, c.x) > 93 || Math.max(a.x, b.x, c.x) < -75 || /grass|fern|hill|vines/.test(o.name)) return;
     const n = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / .25));
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
