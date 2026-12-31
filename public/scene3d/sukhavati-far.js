@@ -73,13 +73,14 @@ export const roads = cross;
 // ---------- 排法：都是 { x, y, z, turn, s … } ----------
 const spot = (u, v, y, o) => { const [x, z] = at(u, v); return { x, y, z, turn: 0, s: 1, ...o }; };
 // 七重行树：一行一种宝树（pair 0…6，《无量寿经》的次序）。near：能走的范围旁边；far：往西去的和池田里金路上的
+const GROVE = [2, 6, 0]; // 七重以外的成片只用三种：琉璃树颇梨叶、车𤦲树众宝叶、金树银叶，远看颜色不杂（设计）
 export function trees() {
   seedAt(21); const near = [], far = [], size = () => span(.92, 1.12);
   for (let k = 0; k < ROWS; k++) for (const s of [-1, 1]) {
     const y = (k + 1) * SIDE.rise, v = s * (SIDE.v0 + (k + .55) * SIDE.pitch); for (let u = 30 + (k % 2) * 3.4; u < 930; u += u < 140 ? 6.8 : u < 300 ? 9 : 13) (u < 140 ? near : far).push(spot(u + span(-.4, .4), v, y, { turn: rnd() * TAU, s: size() * (1 + k * .12), pair: k }));
     const r = FAN.u0 + (k + .62) * run, w = max(fanHalf(FAN.u0 + (k + 1) * run) + 3, .92 * r + 7.5); for (let v = w; v < EDGE_V - 1; v += 7) if (!(v > SIDE.v0 - 1 && FAN.top * (1 - k / ROWS) < (sideRow(v) + 1) * SIDE.rise)) near.push(spot(r, s * (v + span(-.4, .4)), FAN.top * (1 - k / ROWS), { turn: rnd() * TAU, s: size(), pair: ROWS - 1 - k }));
   }
-  for (const s of [-1, 1]) { for (let j = 1; j < 6; j++) for (let u = -240; u < 760; u += 21) far.push(spot(u, s * (EDGE_V + CELL_V * j) + (u % 2 ? 2.6 : -2.6), 0, { turn: u, s: 1.35, pair: (j + 7) % 7 })); cross().forEach((u, i) => { for (let v = EDGE_V + 9; v < 400; v += 21) far.push(spot(u + (Math.round(v) % 2 ? 2.6 : -2.6), s * v, 0, { turn: v, s: 1.35, pair: i % 7 })); }); }
+  for (const s of [-1, 1]) { for (let j = 1; j < 6; j++) for (let u = -240; u < 760; u += 21) far.push(spot(u, s * (EDGE_V + CELL_V * j) + (u % 2 ? 2.6 : -2.6), 0, { turn: u, s: 1.35 * span(.86, 1.14), pair: GROVE[j % 3] })); cross().forEach((u, i) => { for (let v = EDGE_V + 9; v < 400; v += 21) far.push(spot(u + (Math.round(v) % 2 ? 2.6 : -2.6), s * v, 0, { turn: v, s: 1.35 * span(.86, 1.14), pair: GROVE[i % 3] })); }); }
   return { near, far };
 }
 // 七重栏楯：正前面的阶上不拦；桥、平台、宝台边上也有

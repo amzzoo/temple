@@ -11,7 +11,7 @@ import { AIR_BARE, LOTUS, materials, dome, glows, aureole, rain, netSheet, glowT
 import { land, halls, trees, rails, lotuses, pads, patches } from './sukhavati-far.js';
 import * as F from './sukhavati-forms.js';
 import * as B from './sukhavati-birds.js';
-import { lotusSeats, seatBody, SMALL } from './sukhavati-throne.js';
+import { arrivalSpot, lotusSeats, seatBody, SMALL } from './sukhavati-throne.js';
 import { createCrowd, weld, carve } from './sukhavati-crowd.js';
 import { createHeroes, lotusBeds } from './hero.js';
 
@@ -62,7 +62,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   } const tents = []; for (const k of low ? [true] : [false, true]) tents.push(add(k ? 'canopy-far' : 'canopy', await smooth(F.canopy(k), { shade: .3 }), low ? mat.jewel : k ? mat.calm : mat.gild, tx, T0, tz)); if (!low) pair(...tents, tx, tz, 42);
   many('seat-bases', await smooth(F.seatBase()), mat.jewel, seats);
   const light = aureole(11.5, mat.make); light.position.set(tx - 4.4, T0 + 7.2, tz); root.add(light);
-  { const [x, z] = place(LAND.u, 0); add('arrival', F.arrival().done(), mat.petal, x, FAN.top, z); }
+  { const [x, z] = place(LAND.u, 0); root.add(arrivalSpot(x, FAN.top, z, { air: AIR_BARE, uniforms: { peek, clock }, rough: low })); }
 
   // ---------- 远处的重阁：并成几块，看不到的一块不画 ----------
   await fin.rest(); const blocks = new Map(), kinds = {};

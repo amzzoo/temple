@@ -1,7 +1,7 @@
 // 静山寺 · 极乐世界的宝莲台，近看的那一份（#794）：莲瓣和池里高精度的莲花同一套（lotus-carve.js 的瓣、lotus-material.js 的宝莲材质：有脉、薄处透光、金线嵌边），座身金刻、嵌七宝。
 // 「作蓮花想，令其蓮花一一葉作百寶色」「有八萬四千脈」（佛说观无量寿佛经，第七观）；几圈瓣、怎么嵌是设计。台上空着，不放佛像。单位米，原点在座底正中。
 import * as T from '../vendor/three.module.min.js';
-import { THRONE, SEAT_R } from '../shared/sukhavati.js';
+import { THRONE, SEAT_R, LOTUS } from '../shared/sukhavati.js';
 import { reseed } from './tree-carve.js';
 import { Net, petal, T as MARK } from './lotus-carve.js';
 import { lotusMaterial } from './lotus-material.js';
@@ -19,11 +19,26 @@ export function lotusSeat(rough = false) {
   if (!rough) for (let i = 0; i < 84; i++) { const a = i * TAU / 84, d = [cos(a), sin(a)], h = .30 + .10 * (i % 3), at = (v, x) => [d[0] * (2.60 + v * .16) - d[1] * x, 4.30 + v * h, d[1] * (2.60 + v * .16) + d[0] * x]; m.grid(1, 1, (u, v) => at(v * .8, (u - .5) * .035), (u, v) => [u, v], (u, v) => [MARK.thread, .5, .6 + .4 * v, i / 84]); m.grid(1, 1, (u, v) => at(.72 + .28 * v, (u - .5) * .11 * (1 - v * .6)), (u, v) => [u, v], () => [MARK.anther, .5, 1, i / 84]); } // 台边一圈金蕊
   return m.done();
 }
+// 到达处那一朵：访客站在莲蓬上，所以蓬面是平的，和地一样高；蓬孔凹下去、里面坐着莲子；边上一圈蕊；瓣往外摊开，不高过膝。单位米，原点在蓬面正中
+const PINK = [[0xf6d27a, 0xfbe6d6, 0xf3a3b6, 0xe0607f], [0xf4e3a8, 0xfdf1e6, 0xfbdcd8, 0xf2a7b4]];
+export function arrivalLotus(rough = false) {
+  reseed(83); const m = new Net(1), R = LOTUS.r * .84, [nu, nv] = rough ? [4, 6] : [8, 12], ringed = (r) => 1 + .012 * sin(r * 22);
+  [[14, 4.9, .10, 1.02, [-6, 16]], [14, 4.35, .42, .98, [4, 26]], [12, 3.75, .60, .86, [16, 40]]].forEach(([n, reach, Y, w, e], r) => { const r0 = R * .98, y0 = -.16 + r * .03, L = hypot(reach - r0, Y - y0) * 1.05; for (let i = 0; i < n; i++) petal(m, { a: (i + (r % 2 ? .5 : 0)) / n * TAU, L, w, r0, y0, E: [e, e, e], tip: [.52, 2.0, 1.1], foot: .46, cup: .42, nu, nv, wave: rough ? 0 : .010, ring: r / 2, ao: 1 - r * .05 }); });
+  // 莲蓬：边是一道圆棱，面上一窝一窝
+  const hole = rough ? .20 : .175, holes = [[0, 1], [R * .30, 6], [R * .58, 12], [R * .84, 18]].flatMap(([r, n], k) => Array.from({ length: n }, (_, i) => { const a = (i + k * .5) / n * TAU; return [cos(a) * r, sin(a) * r]; })), N = rough ? 28 : 64;
+  m.lathe(N, [[R * .94, -.42], [R * .99, -.12], [R * 1.012, -.03], [R * .998, .008], [R * .97, .012]], MARK.cone, { ao: .95, wave: (a) => ringed(a) });
+  const K = rough ? 34 : 72, sunk = (x, z) => { let y = .012 * (1 - (x * x + z * z) / (R * R)) + .012; for (const [a, b] of holes) { const d = hypot(x - a, z - b) / hole; if (d < 1.35) y += d < 1 ? -.055 * (1 - d * d) : .012 * sin((d - 1) / .35 * PI); } return y; };
+  m.grid(K, rough ? 14 : 30, (u, v) => { const a = u * TAU, r = R * .97 * (1 - v) + .0001, x = cos(a) * r, z = sin(a) * r; return [x, sunk(x, z), z]; }, (u, v) => [0, .99], (u, v) => { const a = u * TAU, r = R * .97 * (1 - v), d = Math.min(...holes.map(([x, z]) => hypot(cos(a) * r - x, sin(a) * r - z))) / hole; return [MARK.cone, .5, d < 1 ? .45 + .4 * d * d : 1, .5]; });
+  for (const [x, z] of holes) m.grid(rough ? 6 : 10, rough ? 2 : 4, (u, v) => { const b = u * TAU, q = v * PI / 2; return [x + cos(b) * cos(q) * hole * .56, -.045 + sin(q) * .060, z + sin(b) * cos(q) * hole * .56]; }, (u, v) => [u, v], () => [MARK.seed, 0, 1, .5], true);
+  const count = rough ? 60 : 180; for (let i = 0; i < count; i++) { const a = i * 2.39996, d = [cos(a), sin(a)], h = .30 + .16 * ((i * 7) % 5) / 4, lean = .16 + .22 * ((i * 3) % 7) / 6, r0 = R * 1.0 + .03 * (i % 3), id = (i * 13 % 29) / 29, w = rough ? .030 : .014, at = (t, x, y = 0) => { const r = r0 + lean * t * t; return [d[0] * r - d[1] * x, -.10 + (h + .10) * t + y, d[1] * r + d[0] * x]; };
+    m.grid(1, rough ? 1 : 3, (u, v) => at(v * .86, (u - .5) * w), (u, v) => [u, v], (u, v) => [MARK.thread, .5, .5 + .5 * v, id]); m.grid(rough ? 1 : 4, rough ? 1 : 2, (u, v) => { const b = u * TAU, k = rough ? (u - .5) * .07 : cos(b) * .026 * sin(PI * v), q = rough ? 0 : sin(b) * .020 * sin(PI * v); return at(.82 + .20 * v, k, q); }, (u, v) => [u, v], () => [MARK.anther, .5, 1, id], true); }
+  return m.done();
+}
 // spots = [[x, y, z, 大小]]。heart：花心在世界哪里（里面的光从那里照出来）
-export function lotusSeats(name, spots, { air, uniforms, rough = false }) {
-  const p = lotusSeat(rough), g = new T.BufferGeometry(), n = spots.length, f = (a, k, unit = false) => new T.BufferAttribute(a, k, unit), own = (v) => new T.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, (_, i) => v[i % 4]), 4);
+export function lotusSeats(name, spots, { air, uniforms, rough = false, shape = lotusSeat, tones = TONES, plain = false }) {
+  const p = shape(rough), g = new T.BufferGeometry(), n = spots.length, f = (a, k, unit = false) => new T.BufferAttribute(a, k, unit), own = (v) => new T.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, (_, i) => v[i % 4]), 4);
   g.setAttribute('position', f(p.position, 3)); g.setAttribute('normal', f(p.normal, 3, true)); g.setAttribute('uv', f(p.uv, 2)); g.setAttribute('aKind', f(p.kind, 4)); g.setIndex(f(p.index, 1)); g.setAttribute('aLot', own([1, 0, 0, .5])); g.setAttribute('aSide', own([0, 0, 0, 0]));
-  const [x, y, z] = spots[0], m = new T.InstancedMesh(g, lotusMaterial(T, { part: 'great', place: 'nirmana', air, uniforms, tones: TONES, heart: { value: new T.Vector3(x, y + .6, z) } }), n), M = new T.Matrix4(); m.name = name;
+  const [x, y, z] = spots[0], m = new T.InstancedMesh(g, lotusMaterial(T, { part: plain ? 'padma' : 'great', place: 'nirmana', air, uniforms, tones, heart: { value: new T.Vector3(x, y + .6, z) } }), n), M = new T.Matrix4(); m.name = name;
   spots.forEach(([a, b, c, s], i) => m.setMatrixAt(i, M.makeScale(s, s, s).setPosition(a, b, c))); m.computeBoundingSphere(); return m;
 }
 // 座身：两层金刻的圆座夹一道琉璃，嵌着七宝；束腰一格一格，金柱夹着宝；上面托着莲。卷草的细刻在着色器里（材质 gild）
@@ -37,4 +52,5 @@ export function seatBody(t, rgb) {
   m.lathe(0, 2.4, 0, [[R * .5, 0, t.gold], [R * .565, 1.80, t.gold], [R * .575, 1.98, t.gold], [R * .54, 2.10, t.pale], [.001, 2.10, t.pale]], n, 1);
   for (let i = 0; i < 19; i++) { const r = i ? (i < 7 ? R * .2 : R * .40) : 0, a = i < 7 ? i / 6 * TAU : i / 12 * TAU; m.lathe(cos(a) * r, 4.49, sin(a) * r, [[.17, 0, t.gold], [.13, .06, 0xfff0c0], [.001, .08, 0xfff0c0]], 7, 1); } return m;
 }
+export const arrivalSpot = (x, y, z, opts) => lotusSeats('arrival', [[x, y, z, 1]], { shape: arrivalLotus, tones: PINK, plain: true, ...opts });
 export const SMALL = SEAT_R / THRONE.r; // 左右两个小莲座照样缩小
