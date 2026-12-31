@@ -6,7 +6,7 @@ import { fbm, noise } from './foguang-kit.js';
 import { RIVER } from '../shared/deerking.js';
 
 export const SUN = new T.Vector3(.62, .43, .66).normalize();
-const n = (v) => v.toFixed(4), v3 = (a) => `vec3(${a.map(n).join()})`;
+const n = (v) => v.toFixed(4);
 export const HAZE = new T.Color(.60, .66, .70), GLOW = new T.Color(1.0, .80, .56);
 
 // ---------- 贴图：云（深浅、法线）、草叶 ----------
@@ -42,7 +42,7 @@ vec3 airy(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v); v/=max(d,
   return mix(c,airCol(v),clamp(f+g*(1.-f),0.,1.)); }`;
 // 给 three 自带的材质加料。parts：{ vHead, vEnd, fHead, color, normal, light }，都是一段 GLSL；vW 是世界坐标，vWN 是世界法线
 export function dress(m, U, name, { vHead = '', vEnd = '', fHead = '', color = '', normal = '', light = '', rough = '' } = {}) {
-  m.name = name; m.onBeforeCompile = (s) => {
+  m.name = name; m.fog = false; m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, m.userData.own || {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN; ${vHead}`).replace('#include <project_vertex>', `{ vec4 q=vec4(transformed,1.); vec3 k=objectNormal;
       #ifdef USE_INSTANCING
@@ -52,7 +52,7 @@ export function dress(m, U, name, { vHead = '', vEnd = '', fHead = '', color = '
       ${vEnd.replace('SWAY', '')}
       #include <project_vertex>`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${AIR}\n${fHead}`).replace('#include <color_fragment>', `#include <color_fragment>\n${color}`).replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness; ${rough}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}`).replace('#include <aomap_fragment>', light).replace('#include <fog_fragment>', 'gl_FragColor.rgb=airy(gl_FragColor.rgb,vW);');
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}`).replace('#include <aomap_fragment>', light).replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb=airy(gl_FragColor.rgb,vW);\n#include <tonemapping_fragment>').replace('#include <fog_fragment>', '');
     if (m.alphaTest) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal), nonPerturbedNormal=normal;'); // 叶片两面同一个朝外的法线
   };
   m.customProgramCacheKey = () => 'deerking-' + name; return m;
@@ -145,4 +145,3 @@ export function mist(U, list) {
       #include <colorspace_fragment>
     }` }), list.length), o = new T.Object3D(); list.forEach(([x, y, z, a, b], i) => { o.position.set(x, y, z); o.scale.set(a, b, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.name = 'mist'; m.frustumCulled = false; m.renderOrder = 5; return m;
 }
-void v3;
