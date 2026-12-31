@@ -1,6 +1,6 @@
 {
   "protocol": 73,
-  "why": "极乐世界加六鸟里的三种站位、山水寺院加落日台（#794，还没上线，同一个 73）",
+  "why": "极乐世界加化鸟站位、柱位照画面，山水寺院加落日台（#794，还没上线，同一个 73）",
   "files": {
     "shared/rules.js": "12f26cef86456da508e6e6a0986ecb70c394a010fb8b0286e0790f987bd4731f",
     "shared/room.js": "ba66bb7494021989adab6a989e7dd99e5c4e9e6481f550bc13abcb17cfbd60b1",
@@ -14,7 +14,7 @@
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
     "shared/bamboo.js": "bc0a9224c794ec86b189eadda0abf3fd77596210dd690a5107224823f3efb420",
-    "shared/land.js": "4e1226f3649c2ed2d0f7bdfae26691b0b521028f38cf410f32ffbe68a27d2ccd",
+    "shared/land.js": "0c34402c2aff4e7874e2b418ab784fc83dbaa918e5a3a4510df2c1b12891815d",
     "shared/sumeru.js": "3c1864dfe94a43407610666286b8a7be3ffcc38a64a26963e5eb05cc862fae61",
     "shared/trayastrimsa.js": "a6b4f6335d3806aae0a735eb5c5f150e0f9dd0ebd50829ac32065e67b26f192b",
     "shared/yama.js": "b1c5a3ce789183390f17a148a3df7386764790d5fcf7fdd1330b2f1662fdb84a",
@@ -27,7 +27,7 @@
     "shared/jingshansong.js": "f5f18aa5aa81d3406954ac7fabb50032b5ee45c99b9a5498d345937ec9f91a9e",
     "shared/nirmanarati.js": "595bcd59d7d11084f20d992421901bf318d281ca3c0b856047c0fe90d5640b1f",
     "shared/paranirmita.js": "7a4c9120e10997846f56b9f7d1cef6905c96e197e5b4a7a904e7d1117c9294e6",
-    "shared/sukhavati.js": "ca40127b65ccfb6069c901b4e540d6868fa9ab1cff2cdcf6405f9844710be16d",
+    "shared/sukhavati.js": "cc9892abebaddf5ee9efcec73769240a7ab5375cff9566f00ff842faf41b3b1a",
     "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
     "shared/sanchi.js": "e105b322f42c915ff52f806728e5d808c70b68c25c908f62f3c5cc337114bb02",

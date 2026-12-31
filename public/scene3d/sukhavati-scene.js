@@ -20,7 +20,7 @@ const RAILS7 = [0xd3a13c, 0xdfe6ec, 0x4a82cc, 0xbfe6e6, 0xe07058, 0xd59a5c, 0xf4
 const MUSIC = [[40, 15, 12.5, .4, 0], [52, -11, 18.5, 2.6, 1], [57, 22, 15.5, 1.2, 2], [74, -20, 13.5, 4.2, 0], [86, 25, 19, 5.2, 1], [92, -24, 16, .9, 2]];
 
 // 在飞的白鹤：绕着池子上空慢慢转，两队。[圈心 u, v, 半径 u, 半径 v, 高, 起头的角, 转一圈几秒]；后面的跟着排成斜行
-const FLOCKS = [[66, 0, 30, 25, 21, 2.2, 74], [96, 6, 62, 46, 33, .3, -120]];
+const FLOCKS = [[55, 0, 26, 24, 27, 2.6, 66], [78, 4, 38, 46, 34, .3, -110]];
 
 export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
   signal?.throwIfAborted();
@@ -38,7 +38,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   // ---------- 天、水、地 ----------
   root.add(dome(mat.make)); await fin.rest();
-  const rows = trees(), feet = [...rows.near.map((t) => [t.x, t.z, .6, 1.8, .62]), ...HOUSE_POSTS.map(([u, v]) => [...place(u, v), .5, .9, .7]), ...HALL_POSTS.map(([u, v]) => [...place(u, v), .5, 1, .7]), [...place(HALL.u, 0), 9, 5, .92, { hx: HALL.hu, hz: HALL.hv }], ...[1, -1].map((s) => [...place(HOUSE.u, s * HOUSE.v), 7, 2.6, .62, { hx: HOUSE.hu, hz: HOUSE.hv }]), [...place(THRONE.u, 0), 5, 4, .30, { hx: 5, hz: 5 }], [...place(THRONE.u, 0), THRONE.r, 1.6, .75], ...SEATS.map((s) => [...place(s.u, s.v), SEAT_R, 1.1, .7]), [...place(LAND.u, 0), LAND.r, .9, .6]];
+  const rows = trees(), feet = [...rows.near.map((t) => [t.x, t.z, .6, 1.8, .62]), ...HOUSE_POSTS.map(([u, v]) => [...place(u, v), .5, .9, .7]), ...HALL_POSTS.map(([u, v]) => [...place(u, v), .5, 1, .7]), [...place(HALL.u, 0), 9, 5, .92, { hx: HALL.hu, hz: HALL.hv }], ...[1, -1].map((s) => [...place(HOUSE.u, s * HOUSE.v), 7, 2.6, .62, { hx: HOUSE.hu, hz: HOUSE.hv }]), [...place(THRONE.u, 0), 5, 4, .30, { hx: 5, hz: 5 }], [...place(THRONE.u, 0), THRONE.r, 1.6, .75], ...SEATS.map((s) => [...place(s.u, s.v), SEAT_R, 1.1, .7]), [...place(LAND.u, 0), LAND.r, .9, .6], ...BIRDS.filter((b) => !b.h).map((b) => [...place(b.u, b.v), .16, .75, .5])];
   mat.ground.uniforms.foot.value = footMap(feet, low ? 1024 : 2048); await fin.rest();
   add('ground', land(low).done(), mat.ground); const sheet = new T.PlaneGeometry(3400, 3400, 1, 1); sheet.rotateX(-Math.PI / 2); add('water', sheet, mat.water, X0 - 300, POOL.water, 0).renderOrder = 4;
   first?.({ far: FAR, update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });

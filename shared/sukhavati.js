@@ -26,7 +26,7 @@ export const BRIDGE = freeze({ half: 3 }), ISLE = freeze({ u: 63, half: 10 });  
 export const WALK_V = 52, SHORE = 91; // 两岸走到 u 91 为止；再往西池水绕过宝台，和远处的池连成一片
 export const BATHS = freeze([freeze({ u: 42, v: 45 }), freeze({ u: 42, v: -45 })]), BATH = 4.6; // 两个小浴池
 export const HOUSE = freeze({ u: 78, v: 45.4, hu: 9, hv: 6, top: 27 });                     // 两座侧阁：半长、半深
-export const HOUSE_POSTS = freeze([-1, 1].flatMap((s) => [-1, -.36, .36, 1].flatMap((a) => [-1, 1].map((b) => freeze([HOUSE.u + a * (HOUSE.hu - 1), s * HOUSE.v + b * (HOUSE.hv - 1)])))));
+export const HOUSE_POSTS = freeze([-1, 1].flatMap((s) => [-3, -2, -1, 0, 1, 2, 3].flatMap((a) => [-2, -1, 0, 1, 2].filter((b) => Math.abs(a) === 3 || Math.abs(b) === 2).map((b) => freeze([HOUSE.u + a / 3 * (HOUSE.hu - .55), s * HOUSE.v + b / 2 * (HOUSE.hv - .55)]))))); // 四面一圈，和画出来的柱同一处
 
 export const DAIS = freeze({ u0: 98, u1: 146, half: 31, y: 1.8, run: 3 });                  // 宝台：前面整面是阶
 export const THRONE = freeze({ u: 111, r: 4.6, high: 5.2, post: 6.6, tent: 15 });           // 空着的宝莲台、四柱宝幢
@@ -83,7 +83,7 @@ export function buildSukhavati() {
   blocks.throne = ring(...at(THRONE.u, 0), THRONE.r + .6, THRONE.r + .6, 16);
   [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => { blocks['mast' + i] = ring(...at(THRONE.u + a * THRONE.post * .71, b * THRONE.post * .71), .8, .8, 8); });
   SEATS.forEach((s, i) => { blocks['seat' + i] = ring(...at(s.u, s.v), SEAT_R + .5, SEAT_R + .5, 12); });
-  BIRDS.forEach((b, i) => { if (!b.h) blocks['bird' + i] = ring(...at(b.u, b.v), .6, .6, 8); });
+  BIRDS.forEach((b, i) => { if (!b.h) { const fan = b.kind === 'fan'; blocks['bird' + i] = ring(...at(b.u, b.v), fan ? 1.3 : 1, fan ? 2.3 : 1, 10); } });
   const zone = (u0, v0, u1, v1) => ({ x0: X0 - u1, x1: X0 - u0, z0: -v1, z1: -v0 }), F = FAN, w = WALK_V, [sx, sz] = at(LOTUS.u + 1.6, 0), [ex, ez] = at(1.4, 0);
   return {
     map: SUKHAVATI_ID, fly: true, flyBounds: quad(1, -53, 130, 53), flyHigh: FLY_HIGH, elevation, flySolid: solids(),

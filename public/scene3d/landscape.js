@@ -209,7 +209,7 @@ export function populate(scene, parts, light) {
     // 塔院西边通往佛光寺的石板路，和路尽头的松（用塔院原有那棵的形体）
     chortenE:()=>put(samyeTrail(flat),'samye-trail'), // 藏寺前院东边通往桑耶寺的石板路
     hutW:()=>put(songyueTrail(flat),'songyue-trail'), // 菩提林北边通往嵩岳寺的小路
-    hutE:()=>put(deckMesh(flat),'sunset-deck'), // 湖岸西头通往极乐世界的落日台
+    path:()=>put(deckMesh(flat),'sunset-deck'), // 湖岸西头通往极乐世界的落日台：底下是水，要跟着地面第一批到
     garden:()=>put(mogaoTrail(flat),'mogao-trail'), // 松风院南边通往莫高窟的小路
     peak:()=>put(new T.Mesh(trailGeometry(),flat),'foguang-trail'),
     stupa:()=>put(new T.Mesh(northTrail(),flat),'jingshan-trail'), // 佛塔后面往径山寺的山路
