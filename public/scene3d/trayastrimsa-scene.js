@@ -18,7 +18,7 @@ import { picture } from './backdrop.js';
 import { backdrop, pictures as farPictures, scenery } from './traya-far.js';
 import { picture as doorPicture, southGate } from './traya-gate.js';
 import { canSqueeze } from './bc3.js';
-import { CLOUD_Y, RIM, ground, nandaPool, planTexture, rimRail, rimRows, skirt, water } from './traya-land.js';
+import { BLOOMS, CLOUD_Y, RIM, ground, nandaPool, planTexture, rimRail, rimRows, skirt, water } from './traya-land.js';
 import { PLAN, billows, heavens, materials, netTexture, noiseTexture, softDot, veils } from './traya-look.js';
 import { C, rgb, rnd, seedAt, span } from './traya-mould.js';
 import { foot } from './traya-summit.js';
@@ -115,9 +115,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   await put('parasols', F.parasol, shades, 50);
   // 莲：难陀池五色「青黃赤白、紅縹雜色」；门里的池
   seedAt(41); const pads = []; // 颜色：青黄赤白粉，照走近时那一种远看的平均（lotus-far.js）
-  const BLOOM = 6.5; // 池里一朵莲花多宽。写在这里、不写在 shared/：开着旧页面的人已经载入旧的 shared，会找不到
-  for (let i = 0; i < 9; i++) pads.push([POOL.x + (i % 3 - 1) * 7.9 + span(-.3, .3), -.8, POOL.z + (Math.floor(i / 3) - 1) * 7.9 + span(-.3, .3), rnd() * 6, BLOOM / 2 / LOTUS.traya.r * span(.96, 1.01)]); // 难陀池「其一花葉蔭一由旬」（长阿含经卷二十）：九朵，每朵宽约一由旬
-  for (let i = 0; i < 16; i++) rnd(); // 以前那 52 朵多用的随机数照样用掉，后面的小池、树才不会挪位
+  for (const [x, z, r, turn, open] of BLOOMS) { const s = r / LOTUS.traya.r, shut = open < .6; pads.push([POOL.x + x, -.8, POOL.z + z, turn, shut ? s * .56 : s, s * (shut ? 1.25 : 1.6 - .7 * open), shut ? s * .56 : s]); } // 难陀池：远看的，半开的收窄、拉高
+  for (let i = 0; i < 52; i++) rnd(); // 以前这里有 52 朵，用掉的随机数照样用掉，后面的小池、树才不会挪位
   for (const c of PONDS) for (let i = 0; i < 16; i++) pads.push([c.x + span(-1, 1) * (c.hx - 1.8), .34, c.z + span(-1, 1) * (c.hz - 1.8), rnd() * 6, span(.8, 1.4)]);
   const petals = kit.get('lily'), dyed = new Float32Array(petals.attributes.position.count * 3); for (let i = 0; i < dyed.length; i += 3) dyed[i] = 50; petals.setAttribute('mark', new T.BufferAttribute(dyed, 3)); // 50：照每一朵的颜色染
   await fin.rest(); const lily = heroUniforms(); field.add('lotus', mat.stoneOf(lily), [[kit.get('lily'), 75 * near]], pads, pads.map((_, i) => LOTUS_FAR.traya[i % 5]));
@@ -151,7 +150,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   heroes.add(planted({ key: '七宝栏楯', file: 'traya-rail-hero.js', own: { peek, clock }, uniforms: railed, light: true, near: 9, far: 13, preload: 32, free: 44, fade: 900, tiers: { hero: { slots: 6, faces: 18000 }, mid: { slots: 6, faces: 4200 } }, spots: rails.map((b) => ({ ...b, mid: 1.8, size: 2.9, boxes: [[b.x, b.y, b.z, .05, .05, .05]] })) })); // 只有身边 6 格是细的
   heroes.add(whole({ key: '帝释御座', file: 'traya-seat-hero.js', at: { x: HALL.x, y: .06, z: HALL.z }, reach: [.05, .1, .05], near: 20, far: 24, fade: 900, own: { peek, clock }, tiers: { hero: { slots: 1, faces: 39000 }, mid: { slots: 1, faces: 11000 } }, was: () => root.children.filter((o) => /^throne(-|$)/.test(o.name)) }));
   heroes.add(planted({ key: '昼度树', file: 'day-hero.js', own: { peek, clock }, alone: true, near: 36, far: 42, fade: 1600, tiers: { hero: { slots: 1, faces: 79300 }, mid: { slots: 1, faces: 17500 } }, was: () => root.children.filter((o) => /^day-tree/.test(o.name)), spots: [{ x: TREE.x, y: 0, z: TREE.z, boxes: DAY_BOXES.map(([x, y, z, ...r]) => [TREE.x + x, y, TREE.z + z, ...r]) }] }));
-  heroes.soon(() => lotusBeds({ place: 'traya', low: lowPower, uniforms: lily, own: { peek, clock }, list: pads.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.traya.kinds[i % 5]; return { kind, tone, x, y, z, turn, size: s * LOTUS.traya.r }; }), // 难陀池和门里的池
+  heroes.soon(() => lotusBeds({ place: 'traya', low: lowPower, uniforms: lily, own: { peek, clock }, list: pads.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.traya.kinds[i % 5], big = BLOOMS[i]; return { kind, tone, x, y, z, turn, size: big?.[2] ?? s * LOTUS.traya.r, ...(big && { alone: true, open: big[4], stalk: .24, lean: [Math.sin(i * 2) * .05, Math.cos(i * 3) * .05] }) }; }), // 难陀池和门里的池
     keep: (x, z) => { const u = Math.abs(x - POOL.x), v = Math.abs(z - POOL.z), m = Math.max(u, v); return m < 11.9 && !(Math.min(u, v) < 3 && m > 9) || PONDS.some((c) => Math.abs(x - c.x) < c.hx - 1 && Math.abs(z - c.z) < c.hz - 1); } }));
   const clouds = scenery(field, mat.stone); seedAt(64);
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275 || z > G && Math.abs(x) < 34) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }

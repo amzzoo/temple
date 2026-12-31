@@ -55,6 +55,8 @@ vec3 ornament(vec3 c){
   else if(k<12.5) c=glowing(p,min(b.x,b.y),px);
   else if(k<13.5){ float n=max(1.,floor(b.x/(b.y*.62)+.5)), w=b.x*2./n, x=mod(p.x+b.x,w)-w*.5, a=w*.33, d=ogee(vec2(x,p.y),a,b.y*.72); vec2 q=vec2(x,p.y); vec3 g=glowing(vec2(x,p.y),a,px);
     vec3 f=c; float pil=smoothstep(w*.42-px,w*.42+px,abs(x)); f=mix(f,GOLD,pil); f=mix(f,GOLD*.8,step(b.y*.8,p.y)); f=mix(f,SHELL,bar(p.y-b.y*.84,b.y*.03,px)); c=d>.0?(d<a*.2?GOLD*1.05:f):g*mix(.5,1.,smoothstep(0.,-.25*a,d)); if(p.y<-b.y*.84) c=GOLD*.7; ornH=.06*a*(step(0.,d)*step(d,a*.2)+pil); }
+  else if(k>16.5){ float r=length(p), v=1.-smoothstep(.012,.05,px), rib=bar(abs(fract(atan(p.y,p.x)*3.3423)-.5)*.2992*r,.013*(1.3-r),px)*v*smoothstep(.04,.14,r); // 荷叶：二十一条放射的脉，边上一圈褐；p 以叶的半径为 1
+    c*=.72+.4*r; c=mix(c,c*1.7+vec3(.05,.08,.02),rib*.8); c=mix(c,vec3(.55,.70,.36),1.-smoothstep(.05,.07+px,r)); c=mix(c,vec3(.30,.24,.09),smoothstep(.93,1.,r)*.5); ornH=.03*rib; }
   else if(k>15.5){ float x=p.x, y=p.y, w=.98*pow(max(0.,1.-y*y),.62)*(1.-.3*y)*.86, v=1.-smoothstep(.05,.22,px); if(abs(x)>w) discard; // 叶：下圆上尖，中脉、侧脉，两半一明一暗
     float rib=bar(x,.045*(1.-.6*y),px)*v, side=bar(fract((y*.9-abs(x)*.55)*3.2)-.5,.07,px*3.2)*v; c*=mix(1.,.8+.32*step(0.,x)+.18*abs(x),v); c=mix(c,c*1.55+.04,max(rib,side*.5)); c*=mix(1.,.72,smoothstep(w-.12,w,abs(x))*v); }
   else if(k<14.5){ float s=max(b.x*2.6,.02), x=(fract(p.x/s)-.5)*s, vis=1.-smoothstep(.2*s,.6*s,px); if(b.y>.5){ c=mix(c*.55,c*1.25,smoothstep(-.1,.1,cos(x/s*6.2832))*vis+(1.-vis)*.5); c=mix(c,GOLD,(1.-smoothstep(.1*s,.14*s,abs(length(vec2(x,p.y))-.0)))*vis); }

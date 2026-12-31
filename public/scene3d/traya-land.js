@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { CITY, GARDENS, GROUND_HALF as G, HALL, NAGA, PALACE, PONDS, POOL, SHORE, STAIRS, TREE } from '../shared/trayastrimsa.js';
 import { EDGE_Z } from './jeweled-stairs.js';
 import { summit } from './traya-summit.js';
-import { C, K, Mould, SEVEN } from './traya-mould.js';
+import { C, K, Mould, SEVEN, TAU, rgb } from './traya-mould.js';
 import { PLAN, texture } from './traya-look.js';
 
 export const RIM = G + 8, CLOUD_Y = -23.5, SOUTH = 8; // 平台画到 RIM；G 以外不能走。SOUTH：南北入口的半宽
@@ -41,13 +41,20 @@ export function water() { // 所有的水面并成一片
   sheet(POOL.x, -.8, POOL.z, POOL.half - 1, POOL.half - 1); sheet(NAGA.x, -.45, NAGA.z, NAGA.half + .6, NAGA.half + .6); for (const c of PONDS) sheet(c.x, .34, c.z, c.hx - .6, c.hz - .6);
   const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(P, 3)); w.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); w.setIndex(ix); return w;
 }
+// 难陀池的莲：九朵 [x, z, 盛开时的半径, 转角, 开几分]（从池心算，米）。「其一花葉蔭一由旬」（长阿含经卷二十），一由旬 6.5 米，大小 5.2–6.8 米、怎么排是设计；次序定颜色（lotus-far.js 的 kinds）
+export const BLOOMS = [[-8.2, -6.9, 3.4, .4, .97], [-8.3, 6.1, 3, 2.1, .8], [1.8, 7.8, 3.2, 4.4, .92], [8.9, 3.4, 2.6, 1.2, 1], [-3.4, 10.2, 2.7, 3.3, .42], [7.6, -5.2, 3.2, 5.5, .84], [-3.2, -.4, 2.7, .9, 1], [-.6, -8.9, 2.9, 3.9, .78], [3.6, .9, 2.8, 2.7, .5]];
+// 花下的荷叶 [x, z, 半径]：并在池子这一份形体里，一直都在，不多画一次
+const PADS = [[-5, -5, 1.9], [-9.6, -3, 1.8], [2.6, -9.6, 1.9], [-3.6, -9.9, 1.7], [10.2, -2.4, 1.7], [5.4, -2.4, 1.8], [-5.8, 1.2, 1.7], [9.6, 6.3, 1.9], [4.7, 9.2, 2.1], [-.5, 5.1, 1.8], [-9.9, 9, 1.9], [-5.5, 7.4, 1.8], [5.4, 1.9, 1.9], [-1.9, 10.4, 1.5], [-5, 10.9, 1.5]];
+function pads(m) { const n = m.lod > 1 ? 18 : 10, tint = [0x2f7d46, 0x3b8a4a, 0x2a7050]; // 一片一把扇子，边比当中高一点，像浅碟；缺的那一格是叶的缺口
+  m.as([K.pad, 1, 1], () => PADS.forEach(([x, z, r], i) => { const y = -.77 + i * .008, col = rgb(tint[i % 3]), rim = (k) => { const a = i * 2.4 + k / n * TAU, c = Math.cos(a), s = Math.sin(a); return [[x + c * r, y + .05 * r, z + s * r], [c, s], [-c * .22, .975, -s * .22]]; };
+    for (let k = 0; k < n - 1; k++) { const [a, ua, na] = rim(k), [b, ub, nb] = rim(k + 1); m.tri([x, y, z], b, a, col, [0, 0], ub, ua, [0, 1, 0], nb, na); } })); }
 export function nandaPool(lod) { // 「其池四面有四梯陛」，七宝砌岸
-  const m = new Mould(lod), n = 5, top = POOL.half - .5, r = top - n * .45;
-  for (let i = 0; i < n; i++) {
+  const m = new Mould(lod), top = POOL.half - .5;
+  for (let i = 0; i < 2; i++) { // 水面 −0.8，水不透明：底下三层岸、池底、两级阶看不到，不做
     const a = top - i * .45, y = -(i + 1) * .4; for (let s = 0; s < 4; s++) m.at(0, 0, 0, s * Math.PI / 2, () => m.at(0, 0, -a, 0, () => { m.pane(0, y, 0, a * 2, .4, SEVEN[(i * 2) % 7], K.petals); m.quad([-a + .45, y, .45], [a - .45, y, .45], [a, y, 0], [-a, y, 0], SEVEN[(i * 2 + 1) % 7]); }));
   }
-  m.quad([-r, -2, r], [r, -2, r], [r, -2, -r], [-r, -2, -r], 0xd9b568);
-  m.four(top + .25, () => { m.rail(-top, 0, -3, 0, 0, 1.05, 2.4); m.rail(3, 0, top, 0, 0, 1.05, 2.4); for (let i = 0; i < 6; i++) m.box(-2.8, -2, -.72 - i * .42, 2.8, -.1 - i * .2, -.3 - i * .42, i % 2 ? C.gold : C.shell); });
+  pads(m);
+  m.four(top + .25, () => { m.rail(-top, 0, -3, 0, 0, 1.05, 2.4); m.rail(3, 0, top, 0, 0, 1.05, 2.4); for (let i = 0; i < 4; i++) m.box(-2.8, -2, -.72 - i * .42, 2.8, -.1 - i * .2, -.3 - i * .42, i % 2 ? C.gold : C.shell); });
   return m.done();
 }
 
