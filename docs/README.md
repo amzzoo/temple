@@ -12,7 +12,7 @@
 | 2 决定和方案 | 为什么这样做、阶段计划 | [`DECISIONS.md`](DECISIONS.md)、[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`TODO.md`](TODO.md) | 做了决定、换了方向 |
 | 3 现状说明 | 现在的程序、协议、服务器是什么样 | 下面「程序和运行」 | 和代码在同一个 PR 里改 |
 | 4 经文和场景 | 依据哪部经、尺寸、颜色、哪些是设计 | [`SUTRA-WORLD.md`](SUTRA-WORLD.md)、`docs/sutra/` | 建场景、做人物、查经之后 |
-| 5 记录 | 测过什么、审过什么 | [`loadtest.md`](loadtest.md)、`docs/loadtest-raw/`、`docs/reviews/`、`docs/video/` | 只加不改 |
+| 5 记录 | 测过什么、审过什么 | [`loadtest.md`](loadtest.md)、`docs/loadtest-raw/`、`docs/reviews/`（档名 `YYYY-MM-DD-作者.md`）、`docs/video/` | 只加不改 |
 
 任务、进度和讨论在 GitHub Issue，不写进文档。经典场景的总目录是 Issue #668。
 
@@ -40,8 +40,7 @@
 - `docs/sutra/places/`：一处场景一份；截图在 `img/`。
 - `docs/sutra/figures/`：一类人物一份。
 - 每条标「经」「论」「注疏」「史」或「设计」。「设计」是我们自己定的，不能当成经文；「待核」是还没有核对原文。
-
-Codex 第一轮（山水寺院和 32 个经景）的底稿：[`landscape.md`](landscape.md)、[`landscape-details.md`](landscape-details.md)、[`landscape-handoff.md`](landscape-handoff.md)、[`assemblies.md`](assemblies.md)、[`monastery-details.md`](monastery-details.md)、[`yama-catalog.md`](yama-catalog.md)、[`desire-earth.md`](desire-earth.md)、[`desire-middle.md`](desire-middle.md)、[`desire-upper.md`](desire-upper.md)、[`desire-materials.md`](desire-materials.md)。可以当线索，用之前要核对原文；和 `docs/sutra/` 不同时，以 `docs/sutra/` 为准。
+- `docs/sutra/drafts/`：Codex 第一轮（山水寺院和 32 个经景）的十份底稿，从 [`landscape.md`](sutra/drafts/landscape.md) 进。可以当线索，用之前要核对原文；和 `docs/sutra/` 不同时，以 `docs/sutra/` 为准。
 
 ## 加新文档
 
