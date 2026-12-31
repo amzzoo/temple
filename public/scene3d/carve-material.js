@@ -7,11 +7,15 @@ import { layered } from './hero.js';
 
 export const SKIN = `
 uniform sampler2DArray uCarve;
-struct Skin { vec3 base,tint,N,T; float metal,rough,ao,gild,nv,sun; int kind; };
+struct Skin { vec3 base,tint,N,T,G; float metal,rough,ao,gild,nv,sun,mean,deep; int kind; };
 vec3 castGold(vec3 c,float cav,float patina,float burn){ float k=clamp(smoothstep(.1,.62,cav)*(.55+.5*patina)+.35*burn,0.,1.); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
 Skin skin(vec3 V){
   Skin s; s.kind=int(vKind.x+.5); float layer=floor(vKind.y+.5); vec4 t=texture(uCarve,vec3(vU,layer)); vec2 q=vec2(wpos.x*.6+wpos.y*.37,wpos.z*.6+wpos.y*.47); vec4 g=texture(uCarve,vec3(q,0.)), wide=texture(uCarve,vec3(q*.23+.3,0.));
-  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; bool smoothed=s.kind==3||s.kind==5||s.kind==6; s.T=vec3(0.);
+  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; bool smoothed=s.kind==3||s.kind==5||s.kind==6; s.T=vec3(0.); s.G=N;
+  #ifdef FAR
+    vec4 all=textureLod(uCarve,vec3(vU,layer),9.); float calm=.85*smoothstep(mix(9.,26.,vK.y),mix(26.,64.,vK.y),distance(cameraPosition,wpos)); s.mean=mix(t.a,all.a,calm); s.deep=(t.b-all.b)*(1.-calm); // 檐底、门洞里先静下来
+  #endif
+ 
   if(!smoothed){ vec3 dx=dFdx(wpos),dy=dFdy(wpos); vec2 ux=dFdx(vU),uy=dFdy(vU),n=(t.xy*2.-1.)*1.2; vec3 A=dx*uy.y-dy*ux.y,B=dy*ux.x-dx*uy.x; float turn=sign(ux.x*uy.y-uy.x*ux.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-20);
     if(s.kind==4) s.T=normalize(A*turn+N*1e-4);
     vec2 m=g.xy-.5; N=normalize(N*sqrt(max(.12,1.-dot(n,n)))+(A*n.x+B*n.y)*turn+vec3(m,(m.x-m.y)*.5)*(s.kind==1||s.kind==2||s.kind==7?.10:.03)); }
@@ -19,6 +23,8 @@ Skin skin(vec3 V){
   s.ao=vK.x*(smoothed?1.:mix(.3,1.,smoothstep(.05,.55,cav))); s.metal=0.; s.rough=.35; s.base=s.tint;
   if(s.kind==1){ s.metal=1.; s.base=castGold(s.tint,cav,patina,burn); s.rough=mix(.62,.22,burn); }
   else if(s.kind==7){ s.metal=1.; s.base=mix(castGold(s.tint,cav,patina,burn),s.tint*1.08,.6); s.rough=mix(.32,.16,patina); }
+  else if(s.kind==10){ s.metal=s.gild; s.base=mix(s.tint*.5,castGold(GILT,cav,patina,burn),s.gild); s.rough=.4; } // 透光的窗：金的窗棂，后面是灯
+  else if(s.kind>=8){ vec3 ag=s.tint*mix(vec3(.36,.38,.42),vec3(1.06),clamp(smoothstep(.02,.5,cav)*(.7+.3*patina)+.3*burn,0.,1.)); s.gild*=s.kind==9?1.:0.; s.metal=1.; s.base=mix(ag,castGold(GILT,cav,patina,burn),s.gild); s.rough=mix(.42,.17,burn); } // 银：凹处氧化发黑，磨到的地方冷白；9 是鎏金银，錾起来的花是金的
   else if(s.kind==2){ s.metal=s.gild; s.base=mix(s.tint*(.62+1.7*g.b*wide.b*.6),castGold(GILT,cav,patina,burn),s.gild); s.rough=mix(.26,mix(.55,.22,burn),s.gild); }
   else if(s.kind==4){ s.metal=s.gild*.55; s.base=mix(s.tint*(.7+.5*cav),castGold(GILT,cav,patina,burn),s.gild*.85); s.rough=mix(.8,.45,s.gild); }
   else if(s.kind==3){ s.rough=.22; s.base=s.tint*(.86+.16*cos(s.nv*5.+vec3(0.,2.1,4.2))); }
@@ -74,22 +80,39 @@ const vec3 LAMP=vec3(-.6137,.6137,.4949);
 vec3 envAt(vec3 v,float rough){ float h=v.y,t=atan(v.z,v.x),w=.02+rough*.35; vec3 o=mix(vec3(1.46,1.18,.80),vec3(.397,.584,.761),smoothstep(-w,.3+w,h)); o=mix(o,vec3(.029,.099,.325),smoothstep(.22-w,.8+w,h));
   float row=.5+.5*sin(t*9.+2.*sin(t*2.)), eave=smoothstep(-.04-w,w,h)*(1.-smoothstep(.1+.08*row-w,.13+.08*row+w,h)); vec3 d=vec3(.571,.323,.091); o=mix(o,d*mix(.25,.8,row),eave*.6*(1.-rough*.5)); o=mix(o,d*(.4+.7*smoothstep(-1.,-.1,h)),1.-smoothstep(-.06-w,w,h));
   float k=dot(v,vec3(-.5392,.5392,.6470)); return o+vec3(1.,.95,.84)*(mix(7.,1.6,rough)*smoothstep(.93-rough*.3,.985,k)+1.1*smoothstep(.6,.95,k))+vec3(1.,.93,.8)*1.6*(1.-rough)*smoothstep(.9,.97,cos(t*3.+.6))*smoothstep(.2,.3,h)*(1.-smoothstep(.5,.62,h)); }
+#ifdef FAR
+// 走远了看：细纹装不进一格，凹处的黑、錾花的影子会把整面压暗、发褐、发麻。五米以外慢慢换成它的平均颜色（花纹占多少由 mip 说），只按大的形体分明暗，亮和原来那件一致。FAR = [换多少, 四面的光, 斜光, 反光]，FARGOLD 金的平均颜色
+vec3 afar(Skin s,vec3 V){
+  bool metal=s.kind==1||s.kind==7, ag=s.kind==8||s.kind==9; vec3 au=FARGOLD; float m=smoothstep(.12,.88,s.mean), shut=1.-s.sun;
+  vec3 a=metal?(s.kind==7?au*vec3(1.10,1.28,1.)+vec3(0.,0.,.07):au*mix(vec3(1.),vec3(1.08,1.22,1.6),m*.8)):ag?mix(vec3(.66,.71,.66),au,s.kind==9?m*.22:0.):s.kind==2?mix(s.tint*(s.tint.b>s.tint.r*2.5&&s.tint.b>s.tint.g*1.5?1.65:1.08),au,m*.24):s.kind==10?mix(s.tint*1.25,au,m*.6):s.tint;
+  a*=clamp(1.+1.1*s.deep,.4,1.7); vec3 G=normalize(s.G+s.N*.8); float nl=max(dot(G,LAMP),0.), up=G.y*.5+.5, ao=mix(.62,1.,vK.x)*(1.-.45*shut); vec3 light=(mix(vec3(1.05,.97,.86),vec3(.92,1.,1.10),up)*FAR.y+vec3(1.,.92,.76)*FAR.z*nl*(1.-.8*shut))*ao;
+  if(s.kind==10) light=mix(light,vec3(1.),.75); if(s.kind==5||s.kind==6) light*=1.15; return a*light+envAt(reflect(-V,G),.6)*(metal||ag?a*FAR.w:vec3(.03*FAR.w))*ao;
+}
+#endif
 vec3 shine(Skin s,vec3 V){
-  vec3 R=reflect(-V,s.N), e=envAt(R,s.rough)*.55*mix(.4,1.,s.ao), soft=envAt(s.N,1.)*.55, sky=mix(vec3(.716,.456,.223),vec3(.791,.871,1.),s.N.y*.5+.5)*.197; float nl=max(dot(s.N,LAMP),0.), fr=pow(1.-s.nv,5.), spec=lobe(s.N,normalize(LAMP+V),s.rough)*nl; vec3 lamp=vec3(1.,.838,.604); bool gem=s.kind==5||s.kind==6;
+  float shut=1.-s.sun; vec3 R=reflect(-V,s.N), e=envAt(R,s.rough)*.55*mix(.4,1.,s.ao)*mix(vec3(1.),vec3(.62,.52,.42),shut), soft=envAt(s.N,1.)*.55*(1.-.62*shut)+vec3(.30,.21,.115)*shut, // shut：门洞里、檐底下，照不到天光，只有灯的一点暖
+     sky=mix(vec3(.716,.456,.223),vec3(.791,.871,1.),s.N.y*.5+.5)*.197; float nl=max(dot(s.N,LAMP),0.), fr=pow(1.-s.nv,5.), spec=lobe(s.N,normalize(LAMP+V),s.rough)*nl; vec3 lamp=vec3(1.,.838,.604)*(1.-.9*shut); bool gem=s.kind==5||s.kind==6;
+  if(s.kind==8||s.kind==9){ float y=dot(e,vec3(.3,.5,.2)); y=y*mix(.55,1.35,smoothstep(.12,.75,y)); e=mix(mix(e,y*vec3(.90,.98,1.10),.85)*(1.+.5*shut)+vec3(.13,.145,.165)*shut*s.ao,e,s.gild); } // 银不染上天边的黄，明暗拉开
   vec3 light=(sky+soft*.8)*s.ao+lamp*.987*nl*mix(.55,1.,s.ao), stone=s.base*light+(gem?.09+.6*fr:.04+.5*fr)*(1.-s.rough)*e+lamp*spec*(gem?.35:.08), gold=s.base*(e*1.25+light*.24+lamp*spec*1.1)+fr*.2*(1.-s.rough)*e, c=mix(stone,gold,s.metal);
   if(s.kind==4) c+=satin(s,V,LAMP,lamp*1.1,e+.3);
   if(gem){ float k; vec3 f=within(s.N,V,k); float back=max(-dot(s.N,LAMP),0.); c=c*.5+s.tint*s.ao*(envAt(f,.1)*(.12+1.1*k*k*k)+.3*back); if(s.kind==6) c+=s.tint*.6; }
+  if(s.kind==8||s.kind==9){ float top=max(c.r,max(c.g,c.b)); if(top>.75) c*=(.75+(top-.75)*.3)/top; } // 银正对着光也看得见錾花
+  if(s.kind==10) c+=s.tint*(1.-s.gild)*.85;
+  #ifdef FAR
+    c=mix(c,afar(s,V),FAR.x*smoothstep(6.,24.,distance(cameraPosition,wpos)));
+  #endif
   return veil(c,wpos);
 }`;
 const PLACES = { sky: [SKY, 'vec3(.86,.50,.165)'], sea: [SEA, 'vec3(.72,.34,.06)'], tushita: [TUSHITA, 'vec3(.74,.46,.15)'], traya: [TRAYA, 'vec3(.80,.44,.10)'] }; // 光、嵌的金
 
 // air：景里的 GLSL（'sky' 用 yama-light.js 的 AIR，'sea' 用 naga-water.js 的 WATER + LIGHT，'tushita' 用 tushita-light.js 的 AIR，'traya' 用 traya-look.js 的 SKY 和雾）
 // sheer：薄纱，透光（帐身），不写深度
-export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false, fade = null, sheer = false }) {
+// far：[换多少, 四面的光, 斜光, 反光, 金的红, 绿, 蓝]，走远了换成平均颜色（只有忉利天的楼阁给；座、塔不给，照旧）
+export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false, fade = null, sheer = false, far = null }) {
   const sea = place === 'sea', mine = {}; for (const [k, v] of Object.entries(uniforms)) mine[k] = v; mine.peek ??= { value: new T.Vector4() }; mine.uCarve = { value: map };
   const share = `varying vec3 wpos,vN,vC; varying vec2 vU,vK; flat varying vec2 vKind; ${sea ? 'varying vec4 vD,vW; ' : ''}`;
   const m = new T.ShaderMaterial({
-    uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, transparent: sheer, depthWrite: !sheer, defines: { ...(sheer ? { SHEER: '' } : {}), ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
+    uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, transparent: sheer, depthWrite: !sheer, defines: { ...(far ? { FAR: `vec4(${far.slice(0, 4).map((v) => v.toFixed(3)).join()})`, FARGOLD: `vec3(${far.slice(4).map((v) => v.toFixed(3)).join()})` } : {}), ...(sheer ? { SHEER: '' } : {}), ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
     vertexShader: `#define AT_VERTEX\n${share}attribute vec3 color; attribute vec4 aKind; ${fade?.vert.head ?? ''}${sea ? air : ''}
       void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=mat3(modelMatrix)*normal; vC=color; vU=uv; vKind=aKind.xy; vK=aKind.zw/255.; ${sea ? 'Place s=place(wpos); vD=s.fire; vW=s.way; ' : ''}gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`, // 换完的一边由 fade 把 gl_Position 收到画面外，所以放在最后
     fragmentShader: `precision highp sampler2DArray; ${share}uniform vec4 peek; ${fade?.frag.head ?? ''}${air}\nconst vec3 GILT=${PLACES[place][1]};\n${SKIN}${PLACES[place][0]}
@@ -111,9 +134,9 @@ export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false,
 }
 
 // 数字 → 画面：parts 一件一个 mesh，全部原点相同；peel 是会挡住人的那几件的名字
-export function assemble(T, made, { name, place, air, uniforms, peel = [], sheer = [], fade = null, low = false }) {
+export function assemble(T, made, { name, place, air, uniforms, peel = [], sheer = [], fade = null, low = false, far = null }) {
   const map = layered(made.map, low ? 2 : 8);
-  const group = new T.Group(), kinds = new Map(), mat = (p, thin) => { const k = `${p}${thin}`; if (!kinds.has(k)) kinds.set(k, carveMaterial(T, { place, air, map, uniforms, peel: p, fade, sheer: thin })); return kinds.get(k); }; group.name = name;
+  const group = new T.Group(), kinds = new Map(), mat = (p, thin) => { const k = `${p}${thin}`; if (!kinds.has(k)) kinds.set(k, carveMaterial(T, { place, air, map, uniforms, peel: p, fade, sheer: thin, far })); return kinds.get(k); }; group.name = name;
   for (const [k, p] of Object.entries(made.parts)) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2)); g.setAttribute('color', new T.BufferAttribute(p.color, 3, true)); g.setAttribute('aKind', new T.BufferAttribute(p.kind, 4)); g.setIndex(new T.BufferAttribute(p.index, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
     const o = new T.Mesh(g, mat(peel.includes(k), sheer.includes(k))); if (sheer.includes(k)) o.renderOrder = 2; o.name = `${name}-${k}`; group.add(o);

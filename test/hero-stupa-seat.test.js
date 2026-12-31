@@ -1,4 +1,4 @@
-// 夜摩天佛塔、龙宫师子座、兜率天七宝大师子座和宝帐、忉利天帝释御座和中柱的高精度件（#783）：和场景里现在那件对得上（轮廓、尺寸、原点），能走的地方没有多出东西，面数、绘制次数、下载不超过说好的。
+// 夜摩天佛塔、龙宫师子座、兜率天七宝大师子座和宝帐、忉利天帝释御座和中柱、忉利天南门、帝释宫的高精度件（#783）：和场景里现在那件对得上（轮廓、尺寸、原点），能走的地方没有多出东西，面数、绘制次数、下载不超过说好的。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,15 +7,19 @@ import './_browser-paths.js';
 import { buildYama, STUPA } from '../shared/yama.js';
 import { buildNaga, THRONE } from '../shared/naga.js';
 import { buildTushita, THRONE as LION } from '../shared/tushita.js';
-import { buildTrayastrimsa, HALL } from '../shared/trayastrimsa.js';
+import { buildTrayastrimsa, GATE, HALL, PALACE as CASTLE } from '../shared/trayastrimsa.js';
 import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js'), S3 = '../public/scene3d/';
-const { stupa, pearls } = await import(S3 + 'yama-forms.js'), { throne, dress } = await import(S3 + 'naga-parts.js'), { unpack } = await import(S3 + 'landscape.js'), LIONS = await import(S3 + 'tushita-forms.js'), PALACE = await import(S3 + 'traya-palaces.js'), { createFinish } = await import(S3 + 'finish.js');
+const { stupa, pearls } = await import(S3 + 'yama-forms.js'), { throne, dress } = await import(S3 + 'naga-parts.js'), { unpack } = await import(S3 + 'landscape.js'), LIONS = await import(S3 + 'tushita-forms.js'), PALACE = await import(S3 + 'traya-palaces.js'), { createFinish } = await import(S3 + 'finish.js'), PORCH = await import(S3 + 'traya-gate.js');
 const read = (f) => readFileSync(new URL('../public/' + f, import.meta.url)), silk = () => { const b = read('models/sutra-silkLayers.bin'); return dress(unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).get('silkLayers').geometry); };
 const mesh = (g, m = new T.Matrix4()) => { const o = new T.Mesh(g); o.matrix.copy(m); o.matrixAutoUpdate = false; o.updateMatrixWorld(true); return o; }, box = (x, y, z, r) => mesh(new T.OctahedronGeometry(r, 1).translate(x, y, z));
 
 const hollow = () => [mesh(new T.BoxGeometry(5.4 * 1.7, 1.22 * 1.7, 4.7 * 1.7).translate(0, 1.35 * 1.7, 0))]; // 座沿底下、座基上面凹进去的一圈：天缯从座沿垂进这里，不出座沿
+const EAVES = [[0, -2, 15, 13.4, 36.2, 11, 4.6], [0, -2, 11.4, 11.4, 50.4, 9.6, 4.4], [0, -2, 8, 8, 62.8, 8, 4], [0, -2, 5, 5, 73.4, 6.6, 6], ...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [[4, 15.6, 9.4, 2.6], [3.2, 25.8, 7.6, 2.4], [2.3, 34.2, 6, 3.4]].map(([w, y, h, r]) => [a * 23.6, b * 23.2 - .4, w, w, y, h, r])))].map(([x, z, w, d, y, h, r]) => { const e = w * .2 + h * .16, t = Math.min(.5, (w + e) * .045); return mesh(new T.BoxGeometry((w + e) * 1.96, r * .3 + t, (d + e) * 1.96).translate(x, y + (r * .3 - t) / 2, z)); });
+const CORNERS = [[12.05, 11.1, 38.9], [10.6, 10.2, 49.6]].flatMap(([x, z, y]) => [-1, 1].flatMap((a) => [-1, 1].map((b) => mesh(new T.BoxGeometry(2.1, 2.3, 2.1).translate(a * x, y, b * z)))));
+// 南门的样子一半在图里：图上透明的地方也有面。was 是全部的面（往外不能超过它），must 是图上真的有东西的（不能少）：顶上三块竖片只画着宝珠，正中那一片开着拱，灯也是两片画，墩的竖片在 14.7 米以外只有座和檐
+const porch = (trim) => { const g = PORCH.build().geometry().translate(0, 0, -(GATE.z0 + GATE.z1) / 2).toNonIndexed(), p = g.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) { const q = [0, 1, 2].map((k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)]); if (trim && (q.some((v) => v[1] > 54.2) || q.every(([x, y]) => Math.abs(x) < 8.3 && y > 12.2 && y < 30.1))) continue; for (const [x, y, z] of q) keep.push(trim ? Math.max(-14.7, Math.min(14.7, x)) : x, y, z); } return [mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(keep, 3)))]; };
 // 现在场景里的那几件（yama-scene.js、naga-scene.js 摆的样子），移到原点
 const PIECES = {
   stupa: { file: 'stupa', faces: 60000, spot: [STUPA.x, STUPA.z], world: buildYama(), was: (low) => [mesh(stupa()), ...pearls(low).map((p) => box(...p))], flat: [0, 1, 2] },
@@ -24,9 +28,13 @@ const PIECES = {
   'tushita-seat': { file: 'tushita-seat', faces: 60000, spot: [LION.x, LION.z], world: buildTushita(), half: 15, high: 36, was: (low) => { const fin = createFinish({ renderer: null }), home = new T.Matrix4().makeTranslation(-LION.x, 0, -LION.z), bell = LIONS.bell(); return [mesh(LIONS.throne(fin)), mesh(new T.BoxGeometry(10.5, .24, 10.5).translate(0, 2.3, 0)), mesh(new T.BoxGeometry(10.4, .24, 10.4).translate(0, 6.5, 0)), mesh(LIONS.tentFrame(fin)), mesh(LIONS.tentNet(), home), ...LIONS.bells(low).map(([x, y, z, s]) => mesh(bell, home.clone().multiply(new T.Matrix4().makeTranslation(x, y, z)).scale(new T.Vector3(s, s, s))))]; }, flat: [0, 1, 2] },
   // 天衣从座垫垂到束腰前面：在仰莲的边底下，不出座沿
   'traya-seat': { file: 'traya-seat', faces: 40000, spot: [HALL.x, HALL.z], world: buildTrayastrimsa(), high: 32, was: () => [mesh(PALACE.throne(2)), mesh(new T.BoxGeometry(6.4, 1.3, 6.4).translate(0, 1.2, 0)), mesh(new T.BoxGeometry(2.9, .95, .6).translate(0, 2.4, 2.92))], flat: [0, 1, 2] },
+  // 原来里外两面各摆一座楼、前后错开 4.5 米，这里合成一座：侧面看两道屋脊中间的缺口填平了（那块盒子），墩顶封了口；檐角新挂的铃、角上的小宝珠不到一米，另外算
+  'traya-gate': { file: 'traya-gate', faces: 40000, spot: [0, (GATE.z0 + GATE.z1) / 2], world: buildTrayastrimsa(), half: 16, high: 60, step: .04, lost: .004, was: () => [...porch(false), mesh(new T.BoxGeometry(6, 13, 5.6).translate(0, 48, 0)), mesh(new T.BoxGeometry(30, .2, 26.4).translate(0, 32, 0)), ...CORNERS], must: () => porch(true), flat: [0, 1, 2] },
+  // 檐底下，楣和瓦顶中间原来空着一道缝，现在是斗栱和飞椽（EAVES 那几块盒子，都在原来的檐口以里）
+  'traya-palace': { file: 'traya-palace', faces: 56000, spot: [CASTLE.x, CASTLE.z], world: buildTrayastrimsa(), half: 38, high: 87, step: .05, lost: .005, was: () => [mesh(PALACE.sakraPalace(2)), ...EAVES], must: () => [mesh(PALACE.sakraPalace(2))], flat: [0, 1, 2] },
 };
 const each = (list, fn) => { const v = [0, 1, 2].map(() => new T.Vector3()); for (const o of list) { const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count; for (let i = 0; i < n; i += 3) { v.forEach((q, j) => q.fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j).applyMatrix4(o.matrixWorld)); fn(...v); } } };
-const STEP = .02; let HALF, W, H; const frame = ({ half = 13, high = 20 }) => { HALF = half; W = half * 2 / STEP; H = (high + 1) / STEP; }; // 一格两厘米
+let STEP, HALF, W, H; const frame = ({ half = 13, high = 20, step = .02 }) => { STEP = step; HALF = half; W = Math.round(half * 2 / STEP); H = Math.round((high + 1) / STEP); }; // 一格两厘米；几十米高的四厘米
 function shadow(list, axis) { // 从 axis 方向看过去的剪影
   const on = new Uint8Array(W * (axis === 1 ? W : H)), hh = axis === 1 ? W : H, a = (v) => ((axis === 0 ? v.z : v.x) + HALF) / STEP, b = (v) => (axis === 1 ? v.z + HALF : v.y + 1) / STEP;
   each(list, (p, q, r) => {
@@ -44,14 +52,15 @@ for (const [key, piece] of Object.entries(PIECES)) {
   const { buildHero, SPOT } = await import(`${S3}${piece.file}-hero.js`), { carve } = await import(`${S3}${piece.file}-carve.js`), built = [false, true].map((low) => buildHero(T, low, { made: carve(low, 32) })), count = (g) => g.children.reduce((n, o) => n + o.geometry.index.count / 3, 0);
 
   test(`${key}：面数、绘制次数、材质、下载`, () => {
+    for (const g of built) for (const o of g.children) assert.equal('FAR' in o.material.defines, /^traya-(gate|palace)$/.test(piece.file), '走远换平均颜色只给城门和宫，几座座、塔照旧');
     const [full, less] = built.map(count); assert.ok(full <= piece.faces && full > piece.faces * .8, `高精度 ${full} 面`); assert.ok(less < full * .4 && less > full * .22, `手机 ${less} 面`);
     for (const g of built) { assert.ok(g.children.length <= 6, `画 ${g.children.length} 次`); assert.ok(g.children.some((o) => 'PEEL' in o.material.defines) && g.children.some((o) => !('PEEL' in o.material.defines)), '只有会挡镜头的才打网点'); for (const o of g.children) for (const a of Object.values(o.geometry.attributes)) for (const v of a.array) if (!Number.isFinite(v)) assert.fail(o.name + ' 有坏数'); }
     const files = ['carve-kit.js', 'carve-material.js', `${piece.file}-carve.js`, `${piece.file}-hero.js`], size = files.reduce((n, f) => n + gzipSync(read('scene3d/' + f)).length, 0); assert.ok(size < 600 * 1024, `下载 ${size}`);
   });
   test(`${key}：轮廓和现在那件对得上，往外不超过 5 厘米`, () => { frame(piece);
     for (const [k, g] of built.entries()) { g.position.set(0, 0, 0); g.updateMatrixWorld(true); const was = piece.was(!!k);
-      for (const axis of piece.flat) { const a = shadow(was, axis), b = shadow(g.children, axis), wide = fill(grow(a, 4)), near = grow(b, 9); let out = 0, gone = 0, all = 0; const where = []; for (let i = 0; i < a.length; i++) { all += a[i]; if (b[i] && !wide[i] && ++out) where.push([(i % W) * STEP - HALF, Math.floor(i / W) * STEP - (axis === 1 ? HALF : 1)].map((v) => v.toFixed(2)).join()); if (a[i] && !near[i]) gone++; } // 4 格 = 8 厘米的菱形，斜着正好 5.6
-        assert.equal(out, 0, `${k ? '手机' : '高精度'} 从 ${'xyz'[axis]} 看，伸出去 ${out} 格：${where.filter((_, i) => i % Math.ceil(where.length / 14) === 0).join(' / ')}`); assert.ok(gone < all * .002, `从 ${'xyz'[axis]} 看，少了 ${gone} / ${all} 格`); }
+      for (const axis of piece.flat) { const a = shadow(was, axis), b = shadow(g.children, axis), must = piece.must ? shadow(piece.must(), axis) : a, wide = fill(grow(a, Math.round(.08 / STEP))), near = grow(b, Math.round(.18 / STEP)); let out = 0, gone = 0, all = 0; const where = []; for (let i = 0; i < a.length; i++) { all += must[i]; if (b[i] && !wide[i] && ++out) where.push([(i % W) * STEP - HALF, Math.floor(i / W) * STEP - (axis === 1 ? HALF : 1)].map((v) => v.toFixed(2)).join()); if (must[i] && !near[i]) gone++; } // 4 格 = 8 厘米的菱形，斜着正好 5.6
+        assert.equal(out, 0, `${k ? '手机' : '高精度'} 从 ${'xyz'[axis]} 看，伸出去 ${out} 格：${where.filter((_, i) => i % Math.ceil(where.length / 14) === 0).join(' / ')}`); assert.ok(gone < all * (piece.lost ?? .002), `从 ${'xyz'[axis]} 看，少了 ${gone} / ${all} 格`); }
       const [p, q] = [was, g.children].map((l) => { const r = new T.Box3(); each(l, (...v) => v.forEach((e) => r.expandByPoint(e))); return r; }); for (const e of 'xyz') { assert.ok(Math.abs(p.min[e] - q.min[e]) < .055 && Math.abs(p.max[e] - q.max[e]) < .055, `${e}：${p.min[e]}…${p.max[e]} → ${q.min[e]}…${q.max[e]}`); }
     }
   });
