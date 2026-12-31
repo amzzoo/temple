@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "nalanda", "name": "after", "ref": "feat/nalanda-vihara", "views": {"avenue": {"at": [0, 6], "cam": [0, 0.14, 8]}, "gateE": {"at": [14, -4], "cam": [-1.571, 0.1, 8]}, "courtE": {"at": [37, -2], "cam": [-0.6, -0.05, 11.5]}, "lecture1": {"at": [-48, -35], "cam": [1.571, 0.14, 6]}, "lecture2": {"at": [49, -38], "cam": [-1.2, 0.1, 7]}, "hall": {"at": [0, -30], "cam": [0, 0.1, 8]}, "hallin": {"at": [0, -50], "cam": [0.25, 0.12, 8]}}}, {"map": "nalanda", "name": "afterphone", "ref": "feat/nalanda-vihara", "phone": true, "views": {"a0": {"at": [0, 65], "cam": [0, 0.2, 9]}, "a1": {"at": [0, 65], "cam": [0, 0.2, 9]}, "courtE": {"at": [37, -2], "cam": [-0.6, -0.05, 11.5]}}}]}
