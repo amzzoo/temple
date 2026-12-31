@@ -1,7 +1,7 @@
 // 净琉璃世界的地图（#794）：城外走进城门、上中台、绕日月两阁都走得到、走得回来；经没有写的东西不在里面；飞的时候碰得到房子
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildVaidurya, elevation, ROPES, CELL, TERRACE, THRONE, PALACES, CORNERS, SUN, MOON, LIBRARY, GATE, QUE, FLY_HIGH, PAVILION, PAVILION_POSTS, WINGS, GALLERY, wingPost } from '../shared/vaidurya.js';
+import { buildVaidurya, elevation, CORDS, RING, ROAD, AVENUE, TERRACE, THRONE, PALACES, CORNERS, SUN, MOON, LIBRARY, GATE, QUE, FLY_HIGH, PAVILION, PAVILION_POSTS, WINGS, GALLERY, wingPost } from '../shared/vaidurya.js';
 import { walkable, clearPath, findPath, edgeAt, glide } from '../shared/room.js';
 
 const w = buildVaidurya(), at = (x, z) => ({ x, z });
@@ -19,8 +19,8 @@ test('房子、座、柱挡路；中台四面有踏道，别处上不去；座�
   assert.equal(elevation(0, 5), TERRACE.y); assert.equal(elevation(-30, 0), 0); for (let x = -14; x < -9; x += .05) assert.ok(Math.abs(elevation(x, 0) - elevation(x + .05, 0)) < .17);
 });
 
-test('金绳每 24 米一道，左右一样；没有经文没写的水、树、莲、鸟', () => {
-  ROPES.forEach((v, i) => { if (i) assert.equal(v - ROPES[i - 1], CELL); assert.equal(-v, ROPES[ROPES.length - 1 - i] + 0); });
+test('金绳只有主道、两道边、几道横的和中台外一圈，左右对称；没有经文没写的水、树、莲、鸟', () => {
+  assert.ok(CORDS.length <= 16); const key = (c) => [c[0], Math.min(c[1], c[3]), c[2], Math.max(c[1], c[3])].join(); const all = new Set(CORDS.map(key)); for (const [a, b, c, d] of CORDS) assert.ok(all.has(key([a, -b, c, -d])), String([a, b, c, d])); assert.ok(RING > TERRACE.foot && AVENUE < ROAD); for (const [a, b, c, d] of CORDS) if (a === c && Math.abs(a) > 10) assert.equal(b, -d);
   assert.ok(!/pool|tree|lotus|bird|lake|lamp/i.test(Object.keys(w.blocks).join() + Object.keys(w.objects).join())); assert.deepEqual(Object.keys(w.objects), ['toMountain']);
 });
 

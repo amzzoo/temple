@@ -1,8 +1,9 @@
 // 静山寺 · 琉璃地映出来的城和人：从地面底下对称的一点再画一次，画面小一半。只画三样：并成一件的粗城、焰网、访客；天由地自己算。
 import * as T from '../vendor/three.module.min.js';
 
-const CELL = .7; // 粗城：几米以内的顶点并成一点
-export function* mirrorCity(list) {
+// 粗城：CELL 米以内的顶点并成一点
+export function* mirrorCity(list, low) {
+  const CELL = low ? 1.5 : .8;
   const P = [], N = [], C = [], S = [], v = new T.Vector3(), nm = new T.Matrix3();
   for (const [g, ms] of list) {
     yield; const p = g.attributes.position, c = g.attributes.color, s = g.attributes.shine, ix = g.index?.array, n = ix ? ix.length : p.count, ids = new Map(), at = [], id = new Int32Array(p.count);
@@ -20,7 +21,7 @@ export function createMirror({ renderer, scene, root, floor, U, low }) {
     renderer.getDrawingBufferSize(size); const k = low ? .4 : .5, w = Math.max(2, Math.round(size.x * k)), h = Math.max(2, Math.round(size.y * k)); if (!target) { target = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: low ? 0 : 4 }); U.mirrorMap.value = target.texture; } else if (target.width !== w || target.height !== h) target.setSize(w, h);
     way.set(0, 0, -1).transformDirection(camera.matrixWorld); up.set(0, 1, 0).transformDirection(camera.matrixWorld); view.position.set(eye.x, -eye.y, eye.z); view.up.set(up.x, -up.y, up.z); view.lookAt(eye.x + way.x, -eye.y - way.y, eye.z + way.z); view.projectionMatrix.copy(camera.projectionMatrix); view.projectionMatrixInverse.copy(camera.projectionMatrixInverse); view.near = camera.near; view.far = camera.far; view.updateMatrixWorld();
     U.mirrorMat.value.copy(bias).multiply(view.projectionMatrix).multiply(view.matrixWorldInverse);
-    const shown = root.children.filter((o) => o.visible && !o.isLight && o !== city && o.name !== 'flame'); for (const o of shown) o.visible = false; city.visible = true; busy = true; U.mirrorOn.value = 0;
+    const shown = root.children.filter((o) => o.visible && !o.isLight && o !== city && o.name !== 'flame' && o.name !== 'aura'); for (const o of shown) o.visible = false; city.visible = true; busy = true; U.mirrorOn.value = 0;
     const clear = renderer.getClearAlpha(), was = renderer.getClearColor(new T.Color()), auto = renderer.autoClear; renderer.setClearColor(none, 0); renderer.autoClear = true;
     try { renderer.setRenderTarget(target); renderer.render(scene, view); } finally { renderer.setRenderTarget(null); renderer.setClearColor(was, clear); renderer.autoClear = auto; for (const o of shown) o.visible = true; city.visible = false; busy = false; U.mirrorOn.value = 1; }
   };

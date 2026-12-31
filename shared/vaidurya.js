@@ -6,8 +6,10 @@ import { box, ring } from './world.js';
 
 export const VAIDURYA_ID = 'vaidurya';
 const freeze = (o) => Object.freeze(o);
-// 金绳：每 24 米一道，中轴大道两边另有一对（±AVENUE）；一直延到看不见的地方（画面）
-export const CELL = 24, ROPES = freeze([-60, -36, -12, 12, 36, 60]), AVENUE = 4;
+// 金绳界道：只有通城门、通宝座的主道（±AVENUE 一对），城外两道边（通到双阙脚下）、少数横道，和绕着中台的一圈。每一道 [x0, z0, x1, z1]。通往远城的主道每 FAR 米一对，延到看不见的地方（画面）
+export const AVENUE = 4, RING = 17, FAR = 312, ROAD = 20;
+const E = +Math.sqrt(RING * RING - AVENUE * AVENUE).toFixed(3);
+export const CORDS = freeze([-1, 1].flatMap((s) => [[-192, s * AVENUE, -E, s * AVENUE], [E, s * AVENUE, 41, s * AVENUE], [s * AVENUE, E, s * AVENUE, 39], [s * AVENUE, -39, s * AVENUE, -E], [-192, s * ROAD, -68, s * ROAD], [s * 38, -52, s * 38, 52]]).concat([[-84, -ROAD, -84, ROAD], [-132, -ROAD, -132, ROAD]]).map(freeze));
 // 城：half 城墙中线，thick 厚，high 高。gate 城台：x 中心、hx 半深、hz 半宽、high 高、door 门洞半宽、top 门洞多高
 export const CITY = freeze({ half: 60, thick: 3, high: 9.5 });
 export const GATE = freeze({ x: -60, hx: 4.4, hz: 13, high: 10.8, door: 3.8, top: 8.6, crown: 21.5 });
@@ -26,7 +28,7 @@ export const GALLERY = freeze({ at: 55.4, deep: 2.6, bay: 5.6, n: 6, from: 13.6,
 export const WINGS = freeze([0, 1, 2, 3].flatMap((side) => [-1, 1].map((s) => freeze({ side, s })))); // side：0 北、1 东、2 南、3 西
 // 廊里第 i 根柱（0…n）的位置；画面和挡路的都照它
 export const wingPost = ({ side, s }, i, d = GALLERY.at - GALLERY.deep + .3) => { const t = s * (GALLERY.from + i * GALLERY.bay); return side === 0 ? [t, -d] : side === 1 ? [d, t] : side === 2 ? [t, d] : [-d, t]; };
-export const WEST = -156, ROAD = 12; // 城外的金绳大道：从多远开始能走，半宽正好到第一道金绳
+export const WEST = -156; // 城外的大道：从多远开始能走；半宽 ROAD，正好到两边的金绳
 
 // 台上的高低：四面踏道，每一级 .16 米
 export function elevation(x, z) {
