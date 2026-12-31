@@ -93,9 +93,9 @@ export function materials(uniforms, low) {
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true });
 
   // 树叶、花：小片贴着叶丛的图样；法线照整个树冠算，受光是一团一团的
-  const leaf = make('leaf', `attribute float shade; varying float bark; varying vec3 col; varying vec2 u; ${HEAD} void main(){ vec3 p=position,n=normal; u=uv; bark=shade; col=color;
+  const leaf = make('leaf', `attribute float shade; attribute vec3 stem; varying float bark; varying vec3 col; varying vec2 u; ${HEAD} void main(){ vec3 p=position,n=normal; u=uv; bark=shade; col=color;
       #ifdef USE_INSTANCING_COLOR
-        col=mix(col*instanceColor,col,shade);
+        col=mix(col*instanceColor,stem.r+stem.g+stem.b>0.?stem*min(1.25,dot(col,vec3(.7))):col,shade); // stem：这一棵的干是哪一种宝
       #endif
       ${PLACE}
       #ifdef USE_INSTANCING

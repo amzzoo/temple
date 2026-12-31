@@ -80,8 +80,8 @@ export class Shape {
     return this;
   }
   // 莲瓣：根在原点，往 y 长 L，宽 2w，朝 +z 鼓；curl 瓣尖往外翻多少，cup 两边往里收多少
-  petal({ w, L, curl = 0, cup = .2, belly = .1, ink, rim = null, nu = 4, nv = 6, ao = .45, thick = 0 }) {
-    const wide = (v) => w * Math.abs(Math.sin(Math.PI * clamp(.24 + .76 * v ** 1.12))) ** .88 * (v >= 1 ? 0 : 1);
+  petal({ w, L, curl = 0, cup = .2, belly = .1, ink, rim = null, nu = 4, nv = 6, ao = .45, thick = 0, keen = false }) { // keen：瓣尖收得更尖
+    const wide = (v) => keen ? (v >= 1 ? 0 : w * Math.sin(Math.PI * Math.min(1, .2 + .8 * v)) ** .8 * (1 - .45 * v ** 5)) : w * Math.abs(Math.sin(Math.PI * clamp(.24 + .76 * v ** 1.12))) ** .88 * (v >= 1 ? 0 : 1);
     const face = (dz, flip) => this.sheet(nu, nv, (a, v) => { const u = a * 2 - 1, x = wide(v) * u; return { p: [x, L * v, belly * Math.sin(Math.PI * Math.min(1, v * 1.08)) + curl * v ** 3.2 - cup * w * u * u * (1 - .5 * v) + dz], uv: [a, v], ao: mix(ao, 1, smooth(0, .5, v)), ink: rim && v > .82 ? rim : ink }; }, { ink, flip });
     face(0, true); if (thick) face(-thick, false); return this;
   }
@@ -101,6 +101,18 @@ export class Shape {
     let s = 0; const S = points.map((p, i) => (s += i ? Math.hypot(...sub(p, points[i - 1])) : 0)), m = points.length - 1;
     return this.sheet(n, m, (u, v) => { const i = Math.round(v * m), a = u * TAU, [x, y] = fr[i], r = radii[Math.min(i, radii.length - 1)]; return { p: add(add(points[i], x, Math.cos(a) * r), y, Math.sin(a) * r * flat), uv: [u, S[i]], ao }; }, { ink, wrap: true, flip: false });
   }
+  // 坐垫：R 最宽处的半径，从 y 起高 h；上下两片鼓起来，中间一道拧绳的滚条，缝边打褶，面上一圈绣边，当中一个坐下去的印
+  cushion({ R, y, h, n, rows = 3, top, side, band, cord, swell = .05, dent = .1, seat = R * .42, rep = 1.5, ribbon = .42 }) {
+    const pinch = (i) => (i & 1 ? 1 : 0), ring = (list, ink, turns = 0) => this.sheet(n, list.length - 1, (u, v) => { const j = Math.round(v * (list.length - 1)), [r, q, ao, k = 0] = list[j], i = Math.round(u * n), a = u * TAU, d = r - k * R * pinch(i); return { p: [Math.cos(a) * d, y + q - (r < R * .97 && q > h * .7 ? k * R * .4 * pinch(i) : 0), Math.sin(a) * d], uv: turns ? [u * turns, v] : [u * Math.round(TAU * R * rep) / rep, q], ao: ao * (k && i & 1 ? .72 : 1) }; }, { ink, wrap: true });
+    const roll = (y0, y1, r0, r1) => Array.from({ length: rows + 1 }, (_, j) => { const t = j / rows, b = Math.sin(Math.PI * t) ** .7; return [mix(r0, r1, t) + (R - Math.max(r0, r1)) * b, mix(y0, y1, t), mix(.5, 1, b), .02 * (1 - b)]; });
+    const seam = h * .46, face = (r) => h - .16 * h + swell * (1 - (r / R) ** 4) - dent * Math.exp(-((r / seat) ** 2)) + .16 * h * smooth(R, R * .86, r); ring(roll(0, seam - .035, R * .93, R * .975), side); ring(roll(seam + .035, face(R * .93), R * .975, R * .93), top);
+    this.sheet(n, rows, (u, v) => { const a = u * TAU, b = v * TAU, r = R * .975 + .055 * Math.cos(b); return { p: [Math.cos(a) * r, y + seam + .055 * Math.sin(b), Math.sin(a) * r], uv: [u * Math.round(TAU * R / .16), v + u * 40] }; }, { ink: cord, wrap: true }); // 滚条
+    const flat = (r, k = 0) => [r, face(r), mix(.8, 1, smooth(0, seat, r)), k], inner = R * .93 - ribbon; ring([flat(R * .93, .012), flat(R * .93 - .05, .004), flat(inner)], band, Math.round(TAU * R / ribbon / 2) * 2 / 2);
+    const steps = rows > 2 ? [1, .8, .6, .4, .2, 0] : [1, .55, 0]; this.sheet(n, steps.length - 1, (u, v) => { const r = inner * steps[Math.round(v * (steps.length - 1))], a = u * TAU, crease = dent * .2 * Math.sin(a * 9 + 2 * Math.sin(a * 2)) * Math.exp(-(((r - seat * 1.25) / (seat * .5)) ** 2)); return { p: [Math.cos(a) * r, y + face(r) + crease, Math.sin(a) * r], ...(r ? {} : { n: [0, 1, 0] }), uv: [Math.cos(a) * r, Math.sin(a) * r], ao: mix(.62, 1, smooth(seat * .3, seat * 1.5, r)) * (1 - 2.2 * Math.max(0, -crease) / dent) }; }, { ink: top, wrap: true });
+    return (r) => y + face(r);
+  }
+  // 穗子：一粒金头，下面散开的丝；挂在 p，长 L
+  tassel(p, L, ink, gold, n = 5) { return this.at({ o: [p[0], p[1] - L, p[2]], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, () => this.sweep(new Profile(L * .20, 0, { ...ink, map: 'frieze', fit: true, turns: 4 }).to(L * .13, L * .62), circle(n)).sweep(new Profile(L * .14, L * .6, gold).to(L * .15, L * .74).to(0, L), circle(n))); }
   // 倒了角的方块；面的花纹照米数
   block(x0, y0, z0, x1, y1, z1, ink, { b = .03, face = null, skip = '' } = {}) {
     const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; b = Math.min(b, ...h.map((v) => v * .6)); const names = ['x', 'y', 'z'];
@@ -196,7 +208,7 @@ const DRAW = {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const e = j * n + i, g = A[e]; H[e] = wave[(i * 2 + j) % n] + .35 * Math.min(1, g * 1.4) + (g > .1 ? row[j] : 0); A[e] = smooth(.05, .3, g); }
   },
 };
-const DEPTH = { grain: .0022, scroll: .02, diaper: .013, frieze: .022, petal: .03, brocade: .0035 }; // 起伏多高（一格的几分之几）
+const DEPTH = { grain: .0022, scroll: .02, diaper: .013, frieze: .022, petal: .03, brocade: .0075 }; // 起伏多高（一格的几分之几）
 // 四周平均（两遍），看哪里比旁边低
 function blur(H, n, r) {
   let a = H; const k = 1 / (2 * r + 1), sum = new Float32Array(n);

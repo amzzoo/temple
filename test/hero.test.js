@@ -6,7 +6,7 @@ import { STAIRS, buildTrayastrimsa } from '../shared/trayastrimsa.js';
 import { walkable } from '../shared/room.js';
 import './_browser-paths.js';
 
-const { away, createHeroes, heroic, solo } = await import('../public/scene3d/hero.js');
+const { away, createHeroes, heroic, planted, solo } = await import('../public/scene3d/hero.js');
 const { HERO_FRAG, HERO_MAX, HERO_VERT, heroUniforms } = await import('../public/scene3d/near-far.js');
 const { buildStairs, LAYOUT, SLOPE } = await import('../public/scene3d/jeweled-stairs.js');
 const { TILES, carve } = await import('../public/scene3d/stairs-carve.js');
@@ -64,6 +64,22 @@ test('两边的着色器互补：同一点只有一边画；材质加上以后�
   assert.ok('HERO' in m.defines && s.uniforms.uHeroAt === u.uHeroAt && s.vertexShader.includes('vHero=0.') && s.fragmentShader.includes('discard')); assert.notEqual(m.customProgramCacheKey(), new T.MeshStandardMaterial().customProgramCacheKey());
   const g = new T.Group(), part = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial()); part.position.y = 5; g.add(part); const k = solo(() => g, { x: 10, y: 1, z: 20, turn: 1 }, u); // 每个网格的原点都在这一件的脚下，圈得到
   assert.deepEqual(k.meshes[0].position.toArray(), [10, 1, 20]); k.meshes[0].geometry.computeBoundingBox(); assert.equal(k.meshes[0].geometry.boundingBox.min.y, 4.5); k.place([]); assert.equal(k.meshes[0].visible, false); k.dispose();
+});
+
+test('很重的那一件（昼度树）在旁边时只留它：别的换回去、放掉，走远了别的再回来', async () => {
+  const root = new T.Scene(), h = createHeroes({ root }); await settle(); const spot = (x) => ({ spots: [{ x, y: 0, z: 0, boxes: [[x, 0, 0, 1, 1, 1]] }] }), at = (x) => ({ x, y: 0, z: 0 }); let t = 0;
+  const run = async (x, n) => { for (let i = 0; i < n; i++) { h.update(t += 16, at(x)); if (i % 20 === 0) await settle(); } }, on = () => h.state().filter((s) => s.shown).map((s) => s.key).join();
+  h.add(piece([], { key: '树', ...spot(0) })); h.add({ ...piece([], { key: '重', ...spot(48) }), alone: true, near: 12, far: 16, preload: 44 }); await run(0, 120); assert.equal(on(), '树'); await run(6, 200); assert.equal(on(), '', '重的开始取了，树先换回去'); assert.equal(h.state()[0].state, 'idle');
+  await run(40, 200); assert.equal(on(), '重'); await run(2, 260); assert.equal(on(), '树'); h.dispose();
+});
+
+test('种下去的（行树）：一棵一个 spot，只圈树脚；只有一棵的，换完了原来的不再送，换回来照旧', async () => {
+  const P = planted({ key: 'k', file: 'tree-hero.js', form: 'tala', own: { peek: { value: new T.Vector4() } }, spots: [{ x: 1, y: 2, z: 3, turn: 0, scale: [1, 1, 1], pair: 2 }], tiers: { mid: { slots: 1, faces: 1 } } }); assert.deepEqual(P.spots[0].boxes, [[1, 2, 3, .05, .05, .05]]); assert.equal(P.saves, undefined);
+  const old = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()), one = planted({ key: 'd', file: 'tree-hero.js', form: 'tala', own: {}, spots: [{ x: 0, y: 0, z: 0 }], was: () => [old] }); assert.equal(one.saves(), 12);
+  const kit = await one.load({ tier: 'mid', slots: 1, uniforms: heroUniforms(), away: async (file, name, ...a) => (await import('../public/scene3d/' + file))[name](...a, 16) }); kit.full(true); assert.equal(old.layers.mask, 0); kit.full(false); assert.equal(old.layers.mask, 1); kit.full(true); kit.dispose(); assert.equal(old.layers.mask, 1);
+  const root = new T.Scene(); root.add(old); const { prepass } = await import('../public/scene3d/prepass.js'); old.renderOrder = 1; prepass(root); assert.ok(root.children.length > 1, '有替身'); // 名字一样开头，会一起圈到：收起来、放回来，本尊都要在
+  const two = planted({ key: 'd', file: 'tree-hero.js', form: 'tala', own: {}, spots: [{ x: 0, y: 0, z: 0 }], was: () => [...root.children] }), k2 = await two.load({ tier: 'mid', slots: 1, uniforms: heroUniforms(), away: async (file, name, ...a) => (await import('../public/scene3d/' + file))[name](...a, 16) });
+  assert.equal(two.saves(), 12); k2.full(true); assert.equal(old.layers.mask, 0); k2.full(false); assert.equal(old.layers.mask, 1, '换回来还看得见'); k2.dispose();
 });
 
 // ---------- 试点：三道宝阶的栏楯 ----------

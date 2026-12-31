@@ -169,7 +169,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
       renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(renderer, programs(renderer, fade.stage.children), signal); for (const o of list) { meet(o); early.add(o); } // 场景没建完以前只有这些露出来：后来建的就算材质已经编译过也先藏着，等 open（或场景自己叫的 more，就是 open(false)）再淡入，一座房子不会先出来半座
     },
     change(f) { if (drawing) changes.push(f); else f(); }, // 已经在画的东西换样子（素的换成有雕花的）：下一格换，盖着旧的画面化开，不会一跳
-    async bring(list, textures = []) { for (const t of textures) { renderer.initTexture(t); await new Promise((r) => setTimeout(r, 30)); signal?.throwIfAborted(); } await compile(list); list.forEach(meet); }, // 后来才要加进场景的（hero.js）：贴图一张张传，着色器在背后编译好，加进来那一格不停，也不用再藏一次
+    async bring(list, textures = []) { for (const t of textures) for (let i = 0; i < (t.isDataArrayTexture ? t.image.depth : 1); i++) { if (t.isDataArrayTexture) { t.addLayerUpdate(i); t.needsUpdate = true; } renderer.initTexture(t); await new Promise((r) => setTimeout(r, 30)); signal?.throwIfAborted(); } await compile(list); list.forEach(meet); }, // 后来才要加进场景的（hero.js）：贴图一张张传（一叠的一层层传，二十 MB 一次传要停 35 毫秒），着色器在背后编译好，加进来那一格不停，也不用再藏一次
     open(whole = true) { opened = true; ended ||= whole; }, // open(false)：先到的可以出现了，场景还没建完
     frame(draw) {
       drawing = true; look(); const out = release();

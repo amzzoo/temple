@@ -168,5 +168,23 @@ fragmentShader = `uniform sampler2D wave, grain; uniform float clock; varying ve
 - 经里有的：「立師子之座……皆以眾寶而合成，敷無數百千天繒，以為綩綖」。**细部全是设计**：叠涩、仰覆莲、卷草、嵌宝、四头师子的样子、背光的莲花和火焰、天缯的团窠花和褶子、从座沿垂下来的几幅。座空着，不放像；师子是兽。
 - 外轮廓和现在那件一样，从三面看伸出不超过 5 厘米；垂下的天缯在座沿底下凹进去的那一圈里，不出座沿。宝盖（`throne-canopy`）没有换。
 - 高精度约 3.8 万面、手机约 1.2 万面，画 2 次；座身和师子不带 discard，背光、扶手、天缯带。殿里的光用 `naga-water.js` 同一套算式。
-- 右边的图是同一个着色器、同一份几何和景里的光，用本机显卡单独画的（没有殿的背景）：两次 Chrome 用完以后才修好一处着色器的换行，**还没有在整个殿里拍过**。接进场景时先跑 `scripts/shots/hero-stupa-seat.mjs` 看一眼。
-接法（给 `hero.js`）：`buildHero(T, low, { uniforms, fade, made })` 交回一个 Group，原点就是 `SPOT`，把 `REPLACES` 里的几件换掉；`made` 可以先在 worker 里算（`WORK` = 哪个模组的哪个函数，桌面约 6 秒，不能放在主线程）；`fade` 接两种的交叠；收掉用 `group.userData.dispose()`。没有要下载的图片和模型，只有程序，两件都不到 25 KB。
+- 左右两边都是在整个殿里用 Chrome 拍的（`scripts/shots/hero-stupa-seat.mjs`）：灯正照着背光，金和白瓣压了一下亮处，花纹留得住。天缯的绸随方向移光，见 `trayastrimsa.md`「走近看的帝释御座和中柱」。
+接法（给 `hero.js`）：`buildHero(T, low, { uniforms, fade, made })` 交回一个 Group，原点就是 `SPOT`，把 `REPLACES` 里的几件换掉；`made` 可以先在 worker 里算（`WORK` = 哪个模组的哪个函数，连贴图桌面约 1 到 1.5 秒，放 worker，不放主线程）；`fade` 接两种的交叠；收掉用 `group.userData.dispose()`。没有要下载的图片和模型，只有程序，两件都不到 25 KB。
+
+## 高精度的思夷华树（#783 第 16 件）
+
+入口 `siyi-hero.js`，形体 `siyi-carve.js`，材质 `siyi-material.js`；摆动、换档的写法和化乐天落花树共用（`nirmana-hero.js` 的 `plant`）。
+
+- 经里有的只有花名和地方：「集于海邊至欣樂園。有思夷華名曰意樂，佛住止彼」。**树形、花形、花色、叶、皮、根上的苔全是设计**：褐里带银的老皮，花心一颗珠，花色照原来那一批的四种（淡粉、乳白、桃红、淡金）。
+- 干、枝、枝头的位置和场景里原来那棵一样（同一串随机数，测试量）；树脚不出挡路的圈。
+- 一棵 39,684 面，手机 8,118；四次画完（枝干、花、苞、叶）；算形体不到 0.1 秒。
+- 光照 `naga-water.js` 海面以上的那一半。
+
+**怎么接的**（`naga-scene.js` 最后一段）：离树 16 米换上，20 米换回；换掉 `tree`、`blossom` 和 `naga-cull.js` 换出来的 `tree-cut`、`blossom-cut`。
+
+看图：`node scripts/shot.mjs <仓库> "enter&debug&lang=zh&hour=12&go=naga" <图.png> "__js.S.status==='live'" 60 scripts/shots/hero.mjs <输出文件夹> only go=naga:树`。左边原来、右边高精度：
+
+![左边现在的，右边走近时换上的](img/hero-siyi.jpg)
+
+- **平均色**（新除以旧）：花 1.16/1.17/1.13；枝干 1.40/1.96/2.60（原来的干近乎黑褐，新的皮发银）。原来的 `tree`、`blossom` 已经照这个倍数调过，换的时候不变亮变暗。
+- **每格多花**（devbox 的 Iris Xe，1280×720，同一次里比）：全景 1.2 毫秒，树下仰看 0.8，看树干 0；**飞到花跟前、花占满画面时 2.4**（两次量都是），超过 1.5。所以镜头离最近的一朵不到 3.2 米时，花叶换成手机那一档（一朵一朵换，约 0.8 秒），过了 4.2 米换回来；干一直用细的。手机没有实机量。

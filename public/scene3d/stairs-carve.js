@@ -48,26 +48,27 @@ function panel(u, v) {
 }
 // 磨光的面：只有一点点手工的起伏
 const plain = (u, v) => .0016 * (sin(TAU * (u * 2 + .3 * sin(TAU * v))) + sin(TAU * (v * 3 + .2 * sin(TAU * u * 2))) * .7);
-export const TILES = [[medallion, 2.16, 2.16, false], [petals, 2, 1, true], [creeper, 1, 1, true], [panel, 1, 1, true], [plain, 1, 1, true]]; // [高度, 宽, 高, 左右上下接得上]
+export const TILES = [[medallion, 2.16, 2.16, false, 1.6], [petals, 2, 1, true, 1.3], [creeper, 1, 1, true, 1.3], [panel, 1, 1, true, 1.6], [plain, 1, 1, true, 1]]; // [高度, 宽, 高, 左右上下接得上, 贴图里刻深几倍：两三米外也看得出来]
+const PIT = [.42, .5, .5, .75, 1]; // 每种花纹的地（没有凸起的地方）压到多暗：地暗、花亮，远一点也读得出来（取自 #733 栏楯 B 版的两色圆章）
 const [LOTUS, PETAL, VINE, PANEL, PLAIN] = [0, 1, 2, 3, 4];
 export const STEEP = 2; // 贴图里最陡存到多少
 
 // 贴图：r g 是两个方向的斜率，b 是凹处的暗，a 是凸起的边（薄处的透、磨亮的棱）
 export function relief(size) {
   const n = size, out = new Uint8Array(n * n * 4 * TILES.length);
-  TILES.forEach(([H, W, D, wrap], layer) => {
+  TILES.forEach(([H, W, D, wrap, gain], layer) => {
     const h = new Float32Array(n * n), at = (i) => (wrap ? (i + n) % n : clamp(i, 0, n - 1)), dx = 2 * W / n, dy = 2 * D / n;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = H((i + .5) / n, (j + .5) / n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = gain * H((i + .5) / n, (j + .5) / n);
     const blur = (src, r) => { // 横竖各平均一次
       const a = new Float32Array(n * n), b = new Float32Array(n * n), w = 1 / (2 * r + 1);
       for (let j = 0; j < n; j++) { let s = 0; for (let k = -r; k <= r; k++) s += src[j * n + at(k)]; for (let i = 0; i < n; i++) { a[j * n + i] = s * w; s += src[j * n + at(i + r + 1)] - src[j * n + at(i - r)]; } }
       for (let i = 0; i < n; i++) { let s = 0; for (let k = -r; k <= r; k++) s += a[at(k) * n + i]; for (let j = 0; j < n; j++) { b[j * n + i] = s * w; s += a[at(j + r + 1) * n + i] - a[at(j - r) * n + i]; } } return b;
     };
-    const small = blur(h, max(1, round(n * .008))), big = blur(blur(h, round(n * .025)), round(n * .025)), unit = .035 * D;
+    const top = h.reduce((a, b) => max(a, b), 1e-6), small = blur(h, max(1, round(n * .008))), big = blur(blur(h, round(n * .025)), round(n * .025)), unit = .035 * D;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const o = (layer * n * n + j * n + i) * 4, c = j * n + i, sx = (h[j * n + at(i + 1)] - h[j * n + at(i - 1)]) / dx, sy = (h[at(j + 1) * n + i] - h[at(j - 1) * n + i]) / dy;
       out[o] = clamp(.5 + sx / STEEP / 2) * 255 + .5; out[o + 1] = clamp(.5 + sy / STEEP / 2) * 255 + .5;
-      out[o + 2] = 255 * clamp(1 - .75 * clamp((big[c] - h[c]) / unit) - .6 * clamp((small[c] - h[c]) / unit * 2)); out[o + 3] = 255 * clamp((h[c] - small[c]) / unit * 3 + clamp((h[c] - big[c]) / unit) * .35);
+      out[o + 2] = 255 * mix(PIT[layer], 1, smooth(.08, .6, h[c] / top)) * clamp(1 - .75 * clamp((big[c] - h[c]) / unit) - .6 * clamp((small[c] - h[c]) / unit * 2)); out[o + 3] = 255 * clamp((h[c] - small[c]) / unit * 3 + clamp((h[c] - big[c]) / unit) * .35);
     }
   });
   return { size: n, layers: TILES.length, data: out };
@@ -83,7 +84,7 @@ class Carve {
       const a = P(u - e, v), b = P(u + e, v), c = P(u, v - e), d = P(u, v + e), x = [0, 1, 2].map((k) => b[k] - a[k]), y = [0, 1, 2].map((k) => d[k] - c[k]);
       let N = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const l = (hypot(...N) || 1) * (flip ? -1 : 1); N = face ?? N.map((q) => q / l);
       const at = P(u, v), t = uv(u, v), h = deep ? H(tile ? wrap(t[0]) : t[0], tile ? clamp(t[1]) : t[1]) * deep : 0;
-      this.p.push(at[0] + N[0] * h, at[1] + N[1] * h, at[2] + N[2] * h); this.n.push(...N); this.uv.push(...t); this.c.push(dark(u, v), thin, tile); id.push(true);
+      this.p.push(at[0] + N[0] * h, at[1] + N[1] * h, at[2] + N[2] * h); this.n.push(...N); this.uv.push(...t); this.c.push(dark(u, v), typeof thin === 'number' ? thin : thin(u, v), tile); id.push(true);
     }
     const w = us.length; for (let j = 0; j + 1 < vs.length; j++) for (let i = 0; i + 1 < w; i++) { const a = base + j * w + i, b = a + 1, c = a + w, d = c + 1; if (keep && !keep((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)) continue; for (const t of flip ? [[a, c, b], [b, c, d]] : [[a, b, c], [b, d, c]]) if (!this.flat(t)) this.i.push(...t); }
     return this;
@@ -92,7 +93,7 @@ class Carve {
   // 圆章：贴在 z 面上，dir ±1；part：1 上半、-1 下半、0 整朵
   lotus(cx, cy, z, R, dir, part, turns, rings) {
     const from = part < 0 ? PI : 0, span = part ? PI : TAU, n = part ? turns / 2 : turns, us = line(n), P = (u, r) => { const a = from + u * span; return [cx + cos(a) * r * R, cy + sin(a) * r * R, dir * z]; };
-    return this.sheet(P, us, rings, { tile: LOTUS, deep: R, flip: dir > 0, face: [0, 0, dir], thin: .5, uv: (u, r) => { const a = from + u * span; return [.5 + cos(a) * r / 2.16, .5 + sin(a) * r / 2.16]; } });
+    return this.sheet(P, us, rings, { tile: LOTUS, deep: R * 1.6, flip: dir > 0, face: [0, 0, dir], thin: .5, uv: (u, r) => { const a = from + u * span; return [.5 + cos(a) * r / 2.16, .5 + sin(a) * r / 2.16]; } });
   }
   // 圆角的方柱：nodes 由下往上 [y, 半宽 x, 半宽 z, 暗]
   pillar(x0, nodes, k, round = 2) {
@@ -127,8 +128,8 @@ function bay(q, { BAY, SLOPE }) {
   for (const d of [1, -1]) s.lotus(m, my, .05, R, d, 0, q.turns, q.big);
   // 压顶：圆背，肩上两道线，两面一排覆下来的莲瓣
   const N = 12, back = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * PI; back.push([cos(a) * .118, 1.15 + sin(a) * .055]); }
-  const cap = [[.151, 1.1], [.158, 1.107], [.158, 1.117], [.15, 1.123], [.14, 1.125, .5], [.136, 1.135, .7], [.134, 1.146], [.127, 1.152], ...back.slice(1, -1), [-.127, 1.152], [-.134, 1.146], [-.136, 1.135, .7], [-.14, 1.125, .5], [-.15, 1.123], [-.158, 1.117], [-.158, 1.107], [-.151, 1.1]], K = along(cap);
-  s.sheet((u, v) => { const [z, y] = K(v); return fall(u * BAY, y, z); }, [0, 1], cap.map((_, i) => i), { uv: (u, v) => [u * 4, v / 12], dark: (u, v) => K(v)[2], thin: .4 });
+  const cap = [[.151, 1.1], [.158, 1.107], [.158, 1.117], [.15, 1.123], [.14, 1.125, .25], [.136, 1.135, .4], [.134, 1.146], [.127, 1.152], ...back.slice(1, -1), [-.127, 1.152], [-.134, 1.146], [-.136, 1.135, .4], [-.14, 1.125, .25], [-.15, 1.123], [-.158, 1.117], [-.158, 1.107], [-.151, 1.1]], K = along(cap);
+  s.sheet((u, v) => { const [z, y] = K(v); return fall(u * BAY, y, z); }, [0, 1], cap.map((_, i) => i), { uv: (u, v) => [u * 4, v / 12], dark: (u, v) => K(v)[2], thin: (u, v) => ([1, 2, 6].includes(min(v, cap.length - 1 - v)) ? 1 : .3) });
   s.sheet((u, v) => fall(u * BAY, .95, mix(-.13, .13, v)), [0, 1], [0, 1], { dark: () => .45 });
   for (const d of [1, -1]) {
     s.sheet((u, v) => fall(u * BAY, mix(1.1, .985, v), d * mix(.151, .148, v)), line(N * q.leaf), q.rows, { flip: d > 0, tile: PETAL, deep: .1, uv: (u, v) => [u * N / 2, v], thin: .5 });
@@ -148,7 +149,7 @@ function shaft(s, w, d, y0, y1, k, q) {
   const put = (P, wide) => s.sheet(P, line(2), [0, 1], { tile: PANEL, uv: (u, v) => [u, v * round((y1 - y0) / wide)], thin: .2, dark: (u, v) => mix(.8, 1, v) });
   put((u, v) => [mix(-w + k, w - k, u), mix(y0, y1, v), d], 2 * (w - k)); put((u, v) => [mix(w - k, -w + k, u), mix(y0, y1, v), -d], 2 * (w - k));
   put((u, v) => [w, mix(y0, y1, v), mix(d - k, -d + k, u)], 2 * (d - k)); put((u, v) => [-w, mix(y0, y1, v), mix(-d + k, d - k, u)], 2 * (d - k));
-  for (let i = 0; i < 4; i++) { const sx = [1, -1, -1, 1][i], sz = [1, 1, -1, -1][i]; s.sheet((u, v) => { const a = (i + u) * PI / 2; return [sx * (w - k) + cos(a) * k, mix(y0, y1, v), sz * (d - k) + sin(a) * k]; }, line(q.corner), [0, 1], { flip: true, uv: (u, v) => [u * .1, v * 4], thin: .6, dark: (u, v) => mix(.7, 1, v) }); }
+  for (let i = 0; i < 4; i++) { const sx = [1, -1, -1, 1][i], sz = [1, 1, -1, -1][i]; s.sheet((u, v) => { const a = (i + u) * PI / 2; return [sx * (w - k) + cos(a) * k, mix(y0, y1, v), sz * (d - k) + sin(a) * k]; }, line(q.corner), [0, 1], { flip: true, uv: (u, v) => [u * .1, v * 4], thin: 1, dark: (u, v) => mix(.7, 1, v) }); }
 }
 // 立柱：脚和头各一圈线脚；中间一朵、上下各半朵莲花（史）
 function post(q) {

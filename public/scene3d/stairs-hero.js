@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { layered } from './hero.js';
 import { LAYOUT, SLOPE, stoneMaterial } from './jeweled-stairs.js';
 
-export const FULL = 3;
+export const FULL = 2;
 export async function build({ tier, slots, uniforms, lowPower, away }) {
   const made = await away('stairs-carve.js', 'carve', tier, { BAY: LAYOUT.BAY, SLOPE }), map = layered(made.map, lowPower ? 2 : 4);
   const material = stoneMaterial({ ...uniforms, uCarve: { value: map } }, lowPower, true), m4 = new T.Matrix4(), meshes = {};

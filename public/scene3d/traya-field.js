@@ -15,7 +15,7 @@ export function createField(root, edge = 0) {
     const n = rows.length, M = new Float32Array(n * 16), R = new Float32Array(n * 4), K = new Float32Array(n * 3).fill(1), first = levels[0][0], ball = first.boundingSphere || (first.computeBoundingSphere(), first.boundingSphere);
     rows.forEach(([x, y, z, ry = 0, sx = 1, sy = sx, sz = sx], i) => {
       pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); pose.matrix.toArray(M, i * 16);
-      at.copy(ball.center).applyMatrix4(pose.matrix); R.set([at.x, at.y, at.z, ball.radius * Math.max(sx, sy, sz)], i * 4); if (tint) tone.setHex(tint[i]).toArray(K, i * 3);
+      at.copy(ball.center).applyMatrix4(pose.matrix); R.set([at.x, at.y, at.z, ball.radius * Math.max(sx, sy, sz)], i * 4); if (tint) (tint[i].length ? tone.setRGB(...tint[i]) : tone.setHex(tint[i])).toArray(K, i * 3);
     });
     // 没有颜色的也给白的：有没有这一项是两个不同的着色器（#758），乘白等于没乘
     let from = 0; const meshes = levels.map(([shape, to], j) => {

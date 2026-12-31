@@ -141,3 +141,36 @@
 | 第 4 次 | 16.2 | 10.8 | 10.4 | 没有量 | 9.1 | 4.4 |
 
 手机那一栏是在 devbox 上用手机画质量的，**没有在真的手机上试过**。
+
+## 高精度的宝莲、落花树（#783 第 20 件）
+
+**还没有接进场景**。宝莲：`lotus-hero.js` 的 `loadGreat`（形体 `lotus-carve.js` 的 `great`）。落花树：`nirmana-hero.js`，形体 `nirmana-carve.js`，材质 `nirmana-material.js`。
+
+| 做成什么 | 依据 | |
+|---|---|---|
+| 走到树下，花从树上落下来 | 「若至樹下遊戲受樂，樹則雨花在彼天上。此花遍在遊戲處地」 | 经。落花、铺地由场景原来的 `rain` 画，树这一件不重做 |
+| 地上照出树和莲 | 「清淨無垢，如鏡不異」（正法念处四十六） | 经。同一件翻到地底下再画一次，用粗的几何 |
+| 白玉的干、嵌着金脉，金藤绞着上去；一串串垂下来的花；珠白、粉、淡金、水色、桃五种花色 | — | 设计。干、大枝、花团的位置照原来那棵（`tree(…, 9)`），五种花色照原来的 `LEAVES` 一种对一种 |
+| 宝莲：四圈颇梨的瓣、金边金脉、花心一颗宝珠把里面照亮；座上一圈覆莲 | — | 设计。大小、每一圈瓣尖的位置、慢慢开合照原来那一朵 |
+
+- 和昼度树怎么分：昼度树是红褐老干、暖色的花云；落花树是白玉干、淡色、花往下垂。
+- 面数（连倒影）：宝莲 11,638，手机 5,796；落花树一棵 39,104，手机 11,832。宝莲画 2 次，落花树几棵一起画 6 次（地上 4、倒影 2：干枝和花串；花团的倒影是干枝那一件里画的底子）。
+- 树脚离树心不过 2 米，花串离地 5.5 米以上（测试量）。
+
+**接法**：
+
+```js
+const N = await import('./nirmana-hero.js'), L = await import('./lotus-hero.js'); // AIR：nirmanarati-light.js；own：{ peek, clock }
+// 树：spots = trees 那一批的每一棵 { x, y: -.3, z, turn, scale: [s, s * 1.02, s], hue: (i * 3) % 5, boxes: N.BOXES 加上位置 }，换掉 trees、trees-under
+load: async ({ tier, slots, uniforms, away }) => { const low = tier !== 'hero'; return N.load(T, { air: AIR, low, slots, uniforms: own, fade: fading(uniforms), made: await away(...N.WORK, low), less: await away(...N.WORK, true, 'mirror') }); }
+// 宝莲：spot = { x: HALL.x, y: 0, z: HALL.z, boxes: L.GREAT_BOX 加上位置 }，换掉 great-lotus、great-lotus-under
+load: async ({ tier, uniforms, away }) => { const low = tier !== 'hero', less = await away(...L.WORK, true, 'great'); return L.loadGreat(T, { air: AIR, low, uniforms: own, fade: fading(uniforms), grow: () => open, made: low ? less : await away(...L.WORK, false, 'great'), less }); }
+```
+
+`open` 就是场景里那个从 .12 慢慢到 1 的数。原来四件的材质要会淡出（倒影也一样，原点在同一个地方，圈得到）。自己变化出来又化去的小莲、小树（`sprout-*`）没有换。
+- 远看的颜色：树是 `nirmana-hero.js` 的 `FAR`（五色，改完差不到 1%），宝莲是 `lotus-hero.js` 的 `FAR.great`（倍数，没有代进去复量）。
+- 五棵同时换上，每格多 2–7 毫秒（树下仰看最多；devbox 的 Iris Xe，那时电脑上还有别的程序在跑，只能当大概）。所以同时换的棵数建议 2。
+
+看图：`node scripts/shot.mjs <仓库> "x" <图.png> "true" 5 scripts/shots/hero-lotus.mjs nirmana`。左边原来、右边高精度：
+
+![左边现在的，右边走近时换上的：林子、树下仰看、树干、宝莲、近看、合着的时候](img/hero-nirmanarati.jpg)
