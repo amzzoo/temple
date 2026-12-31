@@ -13,7 +13,7 @@
   function tick() { if (!frozen && queue.size) flush(realNow()); }
 
   const out = document.createElement('canvas'), ctx = out.getContext('2d');
-  let shot = null, drawn = 0, u = 0, peeks = null, lastSun = null, rise = null;
+  let seen = null, shot = null, drawn = 0, u = 0, peeks = null, lastSun = null, rise = null;
   const mix = (a, b, k) => a + (b - a) * k;
   const EASE = { linear: (t) => t, inout: (t) => t * t * (3 - 2 * t), out: (t) => 1 - (1 - t) ** 2, in: (t) => t * t, soft: (t) => mix(t, t * t * (3 - 2 * t), .6) };
   // 镜头的路：几个点之间用 Catmull-Rom 连起来，转弯不会顿
@@ -52,7 +52,7 @@
     const draw = r.render.bind(r);
     r.render = (scene, camera) => {
       if (!frozen || !shot || r.getRenderTarget() || !camera.isPerspectiveCamera) return draw(scene, camera);
-      aim(scene, camera); draw(scene, camera); drawn++;
+      seen = scene; aim(scene, camera); draw(scene, camera); drawn++;
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(r.domElement, 0, 0, out.width, out.height);
     };
   }
@@ -81,9 +81,40 @@
   // 直接编成 H.264（film.mjs）：一段一段画，段尾留在内存里和下一段的头几格交叠，不存图
   let enc = null, held = [], box = [], desc = null, oops = null;
   const b64 = (a) => { let t = ''; for (let i = 0; i < a.length; i += 32768) t += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(t); };
+  // 每一格缩成 64×36 记下：平均多亮、有多少变化、和上一格差多少（film.mjs 用来找黑帧、空白、冻结、跳格）
+  const mini = document.createElement('canvas'), mctx = mini.getContext('2d', { willReadFrequently: true }); mini.width = 64; mini.height = 36; let was = null;
+  function gauge(src = out) {
+    mctx.drawImage(src, 0, 0, 64, 36); const d = mctx.getImageData(0, 0, 64, 36).data, n = 64 * 36, a = new Float32Array(n); let sum = 0, sq = 0, diff = 0;
+    for (let i = 0; i < n; i++) { a[i] = .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2]; sum += a[i]; sq += a[i] * a[i]; if (was) diff += Math.abs(a[i] - was[i]); }
+    const mean = sum / n, got = [+mean.toFixed(1), +Math.sqrt(Math.max(0, sq / n - mean * mean)).toFixed(1), was ? +(diff / n).toFixed(3) : -1]; was = a; return got;
+  }
+  let gauges = [], stills = [];
   window.__film = {
+    gauges() { const g = gauges; gauges = []; was = null; return g; },
+    // 材质上有贴图、图却没有载进来的
+    holes() { const no = new Set(); seen?.traverse((o) => { if (!o.visible) return; for (const m of [o.material].flat().filter(Boolean)) for (const [k, v] of Object.entries(m)) if (v?.isTexture && !v.isRenderTargetTexture && !v.isDataTexture && !v.isDepthTexture && !v.isFramebufferTexture && (v.image == null || v.image.width === 0)) no.add((o.name || o.type) + '.' + k); }); return [...no]; },
+    // 镜头有没有穿过东西：沿路取点，看前后两点之间、四周 room 米以内有没有面（用画面上真的几何算）。跟着人走的镜头不算
+    async walls(s, n = 24, room = .3) {
+      if (s.follow) return []; const T = await import('/vendor/three.module.min.js'), hits = new Map(), ray = new T.Raycaster(), solid = [];
+      seen.traverseVisible((o) => { const m = [o.material].flat()[0]; if (o.isMesh && m && !/sky|dome|cloud|haze|glow|mist/i.test(o.name) && !(m.transparent && !m.depthWrite) && o.layers.mask) solid.push(o); });
+      const at = (i) => new T.Vector3(...along(s.cam, i / n, (c) => c.at)), test = (from, dir, far, i) => { ray.set(from, dir); ray.far = far; for (const h of ray.intersectObjects(solid, false)) { const k = h.object.name || h.object.type; hits.set(k, [...(hits.get(k) || []), i / n]); } };
+      let a = at(0);
+      for (let i = 0; i <= n; i++) { const b = at(i), d = b.clone().sub(a), l = d.length(); if (l > 1e-4) test(a, d.normalize(), l, i); for (const w of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) test(b, new T.Vector3(...w), room, i); a = b; }
+      return [...hits].map(([k, t]) => `${k}（${t[0].toFixed(2)} 到 ${t.at(-1).toFixed(2)}）`);
+    },
+    async still(t, w) { __cap.step(t); const c = new OffscreenCanvas(w, Math.round(w * out.height / out.width)), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(out, 0, 0, c.width, c.height); stills.push(c); return gauge(); },
+    async sheet(cols, labels) { const c = stills[0], s = new OffscreenCanvas(c.width * cols, c.height * Math.ceil(stills.length / cols)), x = s.getContext('2d'); stills.forEach((q, i) => { const X = i % cols * c.width, Y = Math.floor(i / cols) * c.height; x.drawImage(q, X, Y); if (labels) { x.font = '14px sans-serif'; x.fillStyle = '#000a'; x.fillRect(X, Y, 130, 20); x.fillStyle = '#fff'; x.fillText(labels[i], X + 5, Y + 15); } }); stills = []; return b64(new Uint8Array(await (await s.convertToBlob({ type: 'image/jpeg', quality: .88 })).arrayBuffer())); },
+    // 验成片：真的放得出来，长度、大小对；在 marks 这几处截图。文件分块送进来
+    add(part) { (this.bytes ||= []).push(part); },
+    async check(marks, w) {
+      const raw = this.bytes.map((p) => Uint8Array.from(atob(p), (c) => c.charCodeAt(0))); const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob(raw, { type: 'video/mp4' }));
+      await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('成片放不出来：' + v.error?.message)); }); const g = []; was = null;
+      for (const t of marks) { await new Promise((ok, no) => { v.onerror = () => no(new Error('解码出错：' + v.error?.message)); setTimeout(() => no(new Error('成片在 ' + t + ' 秒解不出画面')), 15000); const shown = (_, m) => (Math.abs(m.mediaTime - t) < .05 ? ok() : v.requestVideoFrameCallback(shown)); v.requestVideoFrameCallback(shown); v.currentTime = t; }); // 等那一格真的摆出来，不然截到上一格
+        const c = new OffscreenCanvas(w, Math.round(w * v.videoHeight / v.videoWidth)), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(v, 0, 0, c.width, c.height); stills.push(c); g.push(gauge(v)); }
+      return { secs: v.duration, w: v.videoWidth, h: v.videoHeight, g };
+    },
     // 问哪一种编得了：先要显卡的，再要软件的
-    async pick(cfg) { for (const hardwareAcceleration of ['prefer-hardware', 'prefer-software']) { const c = { ...cfg, hardwareAcceleration }; try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch {} } return null; },
+    async pick(cfg, soft) { for (const hardwareAcceleration of soft ? ['prefer-software'] : ['prefer-hardware', 'prefer-software']) { const c = { ...cfg, hardwareAcceleration }; try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch {} } return null; },
     open(cfg) { box = []; desc = null; oops = null; enc = new VideoEncoder({ error: (e) => { oops = e; }, output: (c, m) => { const a = new Uint8Array(c.byteLength); c.copyTo(a); box.push({ t: c.timestamp, key: c.type === 'key', data: b64(a) }); if (m?.decoderConfig?.description) desc = { avcC: b64(new Uint8Array(m.decoderConfig.description)), color: m.decoderConfig.colorSpace }; } }); enc.configure(cfg); },
     // 画第 from 到 to 格（不含 to）；这一段共 n 格，头 fade 格和留着的叠，尾 tail 格留着；mute：只留尾巴，不编
     async take(from, to, n, fade, tail, mute) {
@@ -92,6 +123,7 @@
         if (i >= n - tail) { held.push(await createImageBitmap(out)); continue; }
         if (mute) continue;
         if (i < fade && held[i]) { const k = (i + 1) / (fade + 1); ctx.globalAlpha = 1 - k * k * (3 - 2 * k); ctx.drawImage(held[i], 0, 0); ctx.globalAlpha = 1; held[i].close(); if (i === fade - 1) held = held.slice(fade); }
+        gauges.push(gauge());
         const f = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / 30), duration: 33333 }); enc.encode(f, { keyFrame: i === from ? from === 0 : i % 60 === 0 }); f.close();
         while (enc.encodeQueueSize > 3) await new Promise((r) => setTimeout(r, 4)); if (oops) throw oops;
       }
