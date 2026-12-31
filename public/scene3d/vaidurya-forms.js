@@ -8,7 +8,7 @@ import { TAU, rgb } from './yama-forms.js';
 // kind（顶点的 shine）：0 宝石、1 金、2 窗（透光，格子在着色器里画）、3 瓦、4 自己发光的珠、5 檐下的椽
 export const GEM = 0, GOLD_K = 1, PANE = 2, TILE = 3, LAMP = 4, RAFT = 5, EAVE = 6, CARVE = 7;
 // 七宝（药师经只说「七寶」，没有列名；照《阿弥陀经》「金、銀、琉璃、頗梨、車𤦲、赤珠、馬瑙」取名，怎么分是设计）：柱、斗拱、脊是金；窗是银；瓦是琉璃；墙身一处一宝，见 TREASURE
-export const C = { gold: 0xdd8f34, silver: 0xe3ebf2, pillar: 0xdd8f34, tile: 0x2f7fd0, deep: 0x2465b0, lapis: 0x3478cc, crystal: 0xbfe6ea, shell: 0xf6f3ec, coral: 0xd8584c, pane: 0xeafaff, pearl: 0xfff4dc };
+export const C = { gold: 0xe9a53f, silver: 0xe3ebf2, pillar: 0xe9a53f, tile: 0x2f7fd0, deep: 0x2465b0, lapis: 0x3478cc, crystal: 0xbfe6ea, shell: 0xf6f3ec, coral: 0xd8584c, pane: 0xeafaff, pearl: 0xfff4dc };
 export const TREASURE = {
   shell: { crystal: 0xf7f2e8, pane: 0xdff6fa, lapis: 0x56a5d8 }, // 车磲：城墙、廊、城楼
   lapis: { crystal: 0x3f8fdc, deep: 0x1f57a6, lapis: 0x6fc0ee, pane: 0xf2fbff }, // 琉璃：双阙
@@ -68,7 +68,7 @@ function dou(m, x, y, h, out, w) {
 // 一面墙：n 间，柱、额、斗拱、间间有窗。z = 0 是柱的外皮，朝 +z；door：中间一间开门高
 export function face(fin, hw, y0, y1, n, { set = 1.1, out = 1.2, r = .2, sill = .28, mid = true, pane = C.pane, wall = C.crystal, col = C.pillar, open = 0, ends = true } = {}) {
   const m = new Kit(fin), w = hw * 2 / n, top = y1 - set, h = top - y0, s0 = y0 + h * sill, s1 = top - h * .1;
-  for (let i = 0; i <= n; i++) { const x = -hw + w * i; if (ends || (i && i < n)) m.lathe(x, y0, -r, [[r * 1.5, 0, C.gold], [r * 1.5, r * .7, C.gold], [r, r * 1.1, C.gold], [r, h * .5, col], [r * .94, h, col, 1.05]], 8, GEM); dou(m, x, top, set, out, min(1.25, w * .34)); if (mid && i < n && w > 2.2) dou(m, x + w / 2, top + set * .2, set * .8, out, min(1, w * .28)); }
+  for (let i = 0; i <= n; i++) { const x = -hw + w * i; if (ends || (i && i < n)) m.lathe(x, y0, -r, [[r * 1.5, 0, C.gold], [r * 1.5, r * .7, C.gold], [r, r * 1.1, C.gold], [r, h * .5, col], [r * .94, h, col, 1.05]], 8, GOLD_K); dou(m, x, top, set, out, min(1.25, w * .34)); if (mid && i < n && w > 2.2) dou(m, x + w / 2, top + set * .2, set * .8, out, min(1, w * .28)); }
   m.block(-hw - r, top - h * .055, hw + r, top + .02, .1, C.gold, GOLD_K, -.4); // 额
   for (let i = 0; i < n; i++) {
     const a = -hw + w * i + r, b = a + w - 2 * r; if (abs(i - (n - 1) / 2) < open / 2) continue;
@@ -122,7 +122,7 @@ export function terrace(fin) {
 }
 export function pavilion(fin, low) {
   const m = new Kit(fin), Y = TERRACE.y, { outer: o, inner: q, eave, top } = PAVILION, nu = low ? 8 : 16, nv = low ? 3 : 5, seg = low ? 8 : 14;
-  for (const [x, z] of PAVILION_POSTS) { const r = abs(x) < q + .1 && abs(z) < q + .1 ? .5 : .42, h = eave - 2 - Y; m.lathe(x, Y, z, [[r * 1.7, 0, C.gold], [r * 1.7, .22, C.gold], [r * 1.25, .5, C.lapis], [r * 1.02, .75, C.gold], [r, 1, C.pillar], [r * .97, h * .5, C.pillar], [r * .97, h * .5 + .3, C.coral], [r * .92, h * .5 + .34, C.pillar], [r * .88, h - .5, C.pillar], [r, h - .4, C.gold], [r, h, C.gold]], seg, GEM); }
+  for (const [x, z] of PAVILION_POSTS) { const r = abs(x) < q + .1 && abs(z) < q + .1 ? .5 : .42, h = eave - 2 - Y; m.lathe(x, Y, z, [[r * 1.7, 0, C.gold], [r * 1.7, .22, C.gold], [r * 1.25, .5, C.lapis], [r * 1.02, .75, C.gold], [r, 1, C.pillar], [r * .97, h * .5, C.pillar], [r * .97, h * .5 + .3, C.coral], [r * .92, h * .5 + .34, C.pillar], [r * .88, h - .5, C.pillar], [r, h - .4, C.gold], [r, h, C.gold]], seg, GOLD_K); }
   for (let k = 0; k < 4; k++) { // 额、斗拱：四面都敞开，看得见里面
     const f = new Kit(fin), z = o, y = eave - 2; f.box(-o - .5, y - 1, z - .28, o + .5, y - .25, z + .28, C.gold, GOLD_K).box(-o - .4, y - 1.9, z - .16, o + .4, y - 1.25, z + .16, C.lapis, GEM);
     const g = new Kit(fin); for (const x of [-o, -4.3, -1.45, 1.45, 4.3, o]) dou(g, x, y - .2, 2, 2.1, 1.5); f.join(g, { z }); f.box(-q - .3, y - .9, q - .24, q + .3, y - .2, q + .24, C.gold, GOLD_K); m.join(f, { turn: k * PI / 2 });
@@ -174,7 +174,7 @@ export function galleryBay(fin, low) {
   for (let i = 0; i < n; i++) m.quad(P(0, i / n), P(w, i / n), P(w, (i + 1) / n), P(0, (i + 1) / n), D, L, TILE);
   return m.box(0, h + 2.95, b - .1, w, h + 3.4, b + .25, C.gold, GOLD_K);
 }
-export function post(fin, low) { const h = GALLERY.high, r = .2; return new Kit(fin).lathe(0, 0, 0, [[r * 1.9, 0, C.gold], [r * 1.9, .16, C.gold], [r * 1.2, .36, C.lapis], [r, .5, C.pillar], [r * .92, h - .5, C.pillar], [r * 1.3, h - .35, C.gold], [r * 1.3, h - .1, C.gold]], low ? 6 : 10, GEM); }
+export function post(fin, low) { const h = GALLERY.high, r = .2; return new Kit(fin).lathe(0, 0, 0, [[r * 1.9, 0, C.gold], [r * 1.9, .16, C.gold], [r * 1.2, .36, C.lapis], [r, .5, C.pillar], [r * .92, h - .5, C.pillar], [r * 1.3, h - .35, C.gold], [r * 1.3, h - .1, C.gold]], low ? 6 : 10, GOLD_K); }
 
 // ---------- 城台、门洞、城楼：朝 -x（西），x = 0 是城台中心 ----------
 export function gate(fin, low) {

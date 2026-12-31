@@ -8,11 +8,12 @@ import { buildVaidurya } from '../shared/vaidurya.js';
 import { Room, edgeAt, findPath, walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
-const { unpack, drawn } = await import('../public/scene3d/landscape.js'), { dawnGeometry, dawnMesh } = await import('../public/scene3d/dawn-terrace.js'), { arrivalYaw } = await import('../public/scene3d/geom.js');
+const { unpack, drawn } = await import('../public/scene3d/landscape.js'), { clearDeck, dawnGeometry, dawnMesh } = await import('../public/scene3d/dawn-terrace.js'), { arrivalYaw } = await import('../public/scene3d/geom.js');
 const M = buildMountain(), W = buildVaidurya(), GO = M.objects.toVaidurya, BACK = W.objects.toMountain;
 
 test('台面平、没有缺口、没有东西挡着；台身一直到地里、水里', () => {
   const land = unpack(readFileSync(new URL('../art/jingshan.bin', import.meta.url)).buffer.slice(0)), mesh = (name) => { const { geometry, x, y, z } = land.get(name), m = new T.Mesh(geometry, new T.MeshBasicMaterial({ side: T.DoubleSide })); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
+  for (const n of ['scrub138', 'scrub160']) { const p = land.get(n), all = (p.geometry.index?.count ?? p.geometry.attributes.position.count) / 3, cut = clearDeck(p); assert.ok(cut < all * .12, `${n} 拿掉 ${cut}/${all}`); assert.equal(clearDeck(p), 0); }
   const ground = mesh('terrain'), others = [...land.keys()].filter((n) => /^(scrub|forest|leaves|tree|wall|chorten|lha)/.test(n)).map(mesh), g = dawnGeometry(), solid = new T.Mesh(g, new T.MeshBasicMaterial()), ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0); ray.far = 14;
   assert.ok(g.attributes.position.count / 3 < 5000, String(g.attributes.position.count / 3)); const real = dawnMesh(solid.material); assert.ok(drawn('dawn-terrace', real.position.x, 147));
   for (let x = DAWN.x0 + .1; x < DAWN.x1; x += .23) for (let z = DAWN.z - DAWN.half + .1; z < DAWN.z + DAWN.half; z += .31) {

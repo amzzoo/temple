@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { elevation } from '../shared/land.js';
 import { PINES, northTrail, trailGeometry } from './foguang-trail.js';
 import { trailMesh as samyeTrail } from './samye-trail.js';
-import { dawnMesh } from './dawn-terrace.js';
+import { clearDeck, dawnMesh } from './dawn-terrace.js';
 import { trailMesh as mogaoTrail } from './mogao-trail.js';
 import { trailMesh as songyueTrail } from './songyue-trail.js';
 
@@ -184,6 +184,7 @@ export function populate(scene, parts, light) {
   const occluders = /^(gate|bell|hall|.*[Tt]ower|pagoda|chorten.|hut.|wellHouse|stupa|tree\d+|cloister.|wall.|villa.|wheels|torana|pineHall|peakHall|lha.*)$/;
   const actions = {burner:'incense',bell:'bell',lampstand:'lamp'};
   function add(name, part) {
+    if (/^scrub1(38|60)$/.test(name)) clearDeck(part);
     const {geometry,x,y,z}=part;
     const mesh=new T.Mesh(geometry,name==='lake'?light.lake:/^(hall|pineHall|peakHall|terrain|lha|stupa|drum|chorten|bell|burner|lampstand|pagoda)/.test(name)?light.mat:flat);
     mesh.name=name;

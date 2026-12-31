@@ -24,3 +24,10 @@ export function dawnGeometry() {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('surface', new T.BufferAttribute(new Uint8Array(pos.length / 3), 1)); g.computeVertexNormals(); g.computeBoundingBox(); return g;
 }
 export function dawnMesh(material) { const x = (DAWN.x0 + DAWN.x1) / 2, m = new T.Mesh(dawnGeometry().translate(-x, 0, 0), material); m.position.x = x; m.geometry.computeBoundingBox(); return m; }
+// 原来长在那片坡上的草、石头，凡是会从台面里冒出来的整丛、整块拿掉（现有模型里的 scrub；part 是 { geometry, x, y, z }）
+export function clearDeck({ geometry: g, x, y, z }) {
+  const p = g.attributes.position, n = g.index ? g.index.count : p.count, at = (i) => (g.index ? g.index.getX(i) : i), up = [], ids = new Map(), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, own = new Int32Array(n), hit = new Set(), e = DAWN.half + .6, top = elevation(DAWN.x0, DAWN.z) - .05;
+  for (let i = 0; i < n; i++) { const v = at(i), k = [p.getX(v), p.getY(v), p.getZ(v)].map((q) => Math.round(q * 200)).join(); if (!ids.has(k)) { ids.set(k, up.length); up.push(up.length); } own[i] = ids.get(k); if (i % 3) { const a = root(own[i]), b = root(own[i - 1]); if (a !== b) up[a] = b; } }
+  for (let i = 0; i < n; i++) { const v = at(i), X = p.getX(v) + x, Z = p.getZ(v) + z; if (X > DAWN.x0 - .4 && X < DAWN.x1 + .6 && Math.abs(Z - DAWN.z) < e && p.getY(v) + y > top) hit.add(root(own[i])); }
+  if (!hit.size) return 0; const keep = []; for (let i = 0; i < n; i += 3) if (!hit.has(root(own[i]))) keep.push(at(i), at(i + 1), at(i + 2)); g.setIndex(keep); return n / 3 - keep.length / 3;
+}
