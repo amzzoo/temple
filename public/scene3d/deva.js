@@ -24,7 +24,7 @@ vec3 own=dot(normal.xyz,normal.xyz)<.01?normalize(vec3(position.x,.1,position.z)
 const PLACE = `vec4 still=vec4(position,1.), now=row(${MORE}), here=row(${LAST}); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still)); bool cloth=vKind>${K.cloth - .5}&&vKind<${K.cloth + .5};
 { float loose=vKind>${K.ribbon - .5}&&vKind<${K.ribbon + .5}?rest.x*.8:cloth?drape*clamp((1.05-position.y)/.7,0.,1.):0., a=loose*loose, s=now.x-${f(LAG)}*a, seed=position.x>0.?1.3:4.1, y=position.y; // 飘：和 deva-acts.js 的 flow 同一条
   if(loose>0.) transformed.xz+=a*vec2(.060*sin(s*.62+y*3.1+seed)+.024*sin(s*1.17+y*6.3+seed*1.7),.055*sin(s*.53+y*2.7+seed*2.3+1.)+.022*sin(s*1.31+y*5.2+seed))+now.yz*a*loose;
-  if(!cloth&&skirtly>.02&&vKind>1.5&&abs(vKind-${K.shoe}.)>.5) transformed.xz+=here.xy*(.030+.16*max(0.,now.w))*clamp((1.05-y)/.8,0.,1.)*skirtly; // front
+  if(!cloth&&skirtly>.02&&vKind>1.5&&abs(vKind-${K.shoe}.)>.5) transformed.xz+=here.xy*(.030+.115*max(0.,now.w))*clamp((1.05-y)/.8,0.,1.)*skirtly; // front
   if(cloth&&skirtly>0.){ float lie=here.z+.022-transformed.y; if(lie>0.){ transformed.y=here.z+.004+.018*exp(-lie*40.); transformed.xz+=normalize(objectNormal.xz+vec2(1e-4))*lie*.8; } } } // 裙边扫着地，多出来的摊开一点
 vHem=transformed.y-here.z;`;
 const WORLD = `#include <project_vertex>
@@ -98,7 +98,7 @@ void deva(){
   dAO*=mix(.52,1.,ss(0.,.16,vHem)); if(k==${K.cloth}&&vPar.z<.5&&vHem<.62) dAO*=mix(1.,.72,ss(.36,.50,vHem)*step(vP.y,.60)*step(1.5,vPar.x)); // 裙边贴地处、外裙底下
 }
 `;
-const NORMAL = `if(dMode==1){ normal=normalize(turn(dN)); if(dot(normal,vViewPosition)<0.) normal=-normal; } else if(dMode==4){ normal=normalize(mix(normalize(vNormal),normalize(turn(dN)),bendK)); } else if(dMode==2) normal=normalize(dN); else { normal=normalize(vNormal); if(dMode==3) normal=normalize(normal+turn(dN)); if(vKind>${K.cloth - .5}&&dot(normal,vViewPosition)<0.) normal=-normal; } nonPerturbedNormal=normal;`;
+const NORMAL = `if(dMode==1){ vec3 see=normalize(vViewPosition); normal=normalize(turn(dN))*(dot(vNormal,see)<0.?-1.:1.); normal=normalize(normal+see*max(0.,.06-dot(normal,see))); } else if(dMode==4){ normal=normalize(mix(normalize(vNormal),normalize(turn(dN)),bendK)); } else if(dMode==2) normal=normalize(dN); else { normal=normalize(vNormal); if(dMode==3) normal=normalize(normal+turn(dN)); if(vKind>${K.cloth - .5}&&dot(normal,vViewPosition)<0.) normal=-normal; } nonPerturbedNormal=normal;`;
 const LIGHT = `reflectedLight.directDiffuse*=.35+.65*dAO; reflectedLight.indirectDiffuse*=dAO; reflectedLight.indirectSpecular*=mix(.45,1.,dMetal)*(.4+.6*dAO); reflectedLight.directSpecular*=vKind<1.5?.6:1.;
 { float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6); totalEmissiveRadiance+=diffuseColor.rgb*dGlow+rim*.13*(diffuseColor.rgb*.7+.3)*vec3(1.,.93,.78)*dAO; } // 「身有光明」：自己微亮，边上淡淡一圈
 `;
@@ -131,7 +131,7 @@ function heldMaterial(shared, at, air) {
 // devas：[{ who（deva-looks.js 的名字）, loop（deva-acts.js 的一轮）, from（错开几秒）, thing: 'tray' | 'lute' }]，地点、路线都是模型的米（场景的米 ÷ TALL）
 // air：{ head, body } 场景自己的雾；peek：挡在镜头和访客之间的打成网点；things：{ 名字: (细不细) => 几何 }
 export function createDevas({ devas, things = {}, lowPower = false, renderer = null, scene = null, now = () => Date.now() / 1000, get = null, air = null, peek = { value: new T.Vector4() } }) {
-  const group = new T.Group(), big = new T.Group(), shadows = createShadows(); group.name = 'devas'; big.scale.setScalar(TALL); big.updateMatrix(); big.matrixAutoUpdate = false; group.add(big, shadows.mesh);
+  const group = new T.Group(), big = new T.Group(), shadows = createShadows(); group.name = 'devas'; big.scale.setScalar(TALL); big.updateMatrix(); big.matrixAutoUpdate = false; group.add(big);
   const life = new AbortController(), stop = life.signal, held = devas.filter((d) => d.thing), rows = devas.length + 1, data = new Float32Array(WIDE * rows * 4), pal = nearest(data, WIDE, rows), shared = { pal: { value: pal }, folds: { value: null }, peek };
   const all = devas.map((d, i) => ({ ...d, i, look: lookOf(d.who), sets: [null, null, null], fade: 0, lod: 1, spot: null, showing: 0 })), sexes = [...new Set(all.map((d) => d.look.who.replace(/\d/, '')))].map((sex) => ({ sex, who: all.filter((d) => d.look.who.replace(/\d/, '') === sex), rig: null, near: false }));
   const eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), 1.25 * TALL), spent = []; let seeing = false, seen = null, kit = null, busy = false, retry = 0, fails = 0, since = null, last = null, folds = null;
@@ -148,7 +148,7 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
   async function fetchSex(k) { // 中、远两档和贴图
     const [b, p] = await Promise.all([load(`figure-deva${k.sex}.bin`), folds ?? load('figure-deva.webp')]), deck = readDevas(b); await rest(); stop.throwIfAborted();
     if (!folds) { const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none' }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); } folds = shared.folds.value = new T.Texture(image); Object.assign(folds, { flipY: false, colorSpace: T.NoColorSpace, minFilter: T.LinearMipmapLinearFilter, needsUpdate: true }); folds.addEventListener('dispose', () => image.close?.()); }
-    for (const d of k.who) for (const lod of [1, 2]) if (!d.sets[lod]) { await dressUp(deck, d, lod, lod - 1); await rest(); stop.throwIfAborted(); } k.rig = devaRig(deck.head);
+    for (const d of k.who) for (const lod of [1, 2]) if (!d.sets[lod]) { await dressUp(deck, d, lod, lod - 1); await rest(); stop.throwIfAborted(); } group.add(shadows.mesh); k.rig = devaRig(deck.head); // 贴地的暗这时才挂上：进场那一批编译里不多它一个（着色器和访客脚下的是同一个）
   }
   async function fetchNear(k) { const deck = readDevas(await load(`figure-deva${k.sex}near.bin`)); for (const d of k.who) if (!d.sets[0]) { await rest(); stop.throwIfAborted(); await dressUp(deck, d, 0, 0); } k.near = true; }
   async function holding() { // 手里的几样合起来画一次
@@ -171,7 +171,7 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
       const show = d.fade * Math.min(1, Math.max(0, (FAR - d.off) / 12)), p = d.pose, at = d.i * WIDE * 4; if (show <= 0) continue; ball.center.set(p.x * TALL, (p.y ?? 0) * TALL + 1.0 * TALL, p.z * TALL); if (seeing && !view.intersectsSphere(ball)) continue;
       const near = lowPower || fine >= CLOSE || !d.sets[0] ? 0 : NEAR + (d.lod === 0 ? 2 : 0), mid = MID * (lowPower ? .55 : 1) + (d.lod === 2 ? 0 : 4), lod = d.off < near ? 0 : d.off < mid ? 1 : 2; if (lod === 0) fine++; d.lod = lod; d.sets[lod].visible = true; d.showing = show;
       k.rig.solve(p, data, at); const [tx, tz] = trailing(d.loop, d.t), s = Math.sin(p.yaw), c = Math.cos(p.yaw), W = k.rig.wide; data.set([d.t % 36000, tx, tz, W, s, c, p.y ?? 0, show], at + MORE * 4);
-      const foot = (f) => { const x = (f.world[0] - p.x) * TALL, z = (f.world[2] - p.z) * TALL; return [x * c - z * s, x * s + z * c, 0]; }; shadows.add(p.x * TALL, p.z * TALL, p.yaw, { feet: [foot(p.footL), foot(p.footR)], size: 5.4, fade: show, press: true }); // 只有裙底下贴地的暗，没有斜影
+      const foot = (f) => { const x = (f.world[0] - p.x) * TALL, z = (f.world[2] - p.z) * TALL; return [x * c - z * s, x * s + z * c, 0]; }, L = foot(p.footL), R = foot(p.footR), fore = (L[1] + R[1]) / 2; shadows.add(p.x * TALL, p.z * TALL, p.yaw, { feet: [.6, -.6].map((x) => [(L[0] + R[0]) / 2 + x, fore, 0]), size: 8.8, fade: show, press: true }); // 只有裙边一圈贴地的暗，没有斜影
     }
     shadows.end();
     if (kit) { let any = false; const base = devas.length * WIDE * 4; held.forEach((h, i) => { const d = all[devas.indexOf(h)], p = d.pose, m = p.hold, on = d.showing > .5 && m && d.off < FAR * .6, c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = base + i * 12; any ||= on; for (let j = 0; j < 4; j++) { const x = m?.[j] ?? 0, y = m?.[4 + j] ?? 0, z = m?.[8 + j] ?? 0, w = j === 3 ? 1 : 0; data[at + j] = on ? x * c + z * s + p.x * w : 0; data[at + 4 + j] = on ? y + (p.y ?? 0) * w : 0; data[at + 8 + j] = on ? z * c - x * s + p.z * w : 0; } }); kit.visible = any; }

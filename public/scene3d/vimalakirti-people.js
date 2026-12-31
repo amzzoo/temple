@@ -26,7 +26,7 @@ const F_STOOL = .15, app = (m, v) => [0, 3, 6].map((r) => m[r] * v[0] + m[r + 1]
 const stand = (p, y = FLOOR) => turnPose({ x: p.x, z: p.z, y }, p.yaw, p.yaw, 0, { bowed: .14, t: 0 });
 // 坐在床前沿，脚踏在承足上，身子往前探，右手拿麈尾，左手按膝（103 窟是倚坐着屈一条腿：比丘的衣屈得那么深会皱坏，所以垂足坐）
 function leaning(p) {
-  const at = { x: p.x - .16, z: p.z - .66, y: FLOOR, yaw: p.yaw - .42 }, foot = (m) => ({ world: [0, 1, 2].map((i) => [at.x, at.y, at.z][i] + app(ry(at.yaw), [m * (SIDE + .035), ANKLE + F_STOOL, m * .03])[i]), yaw: at.yaw + m * .16, pitch: 0 }), hold = grip(-1, [-.17, 1.01, .06], [.25, .85, -.2], [-.7, .2, -.5], .85); hold.pole = [-.9, -.2, -.3];
+  const at = { x: p.x - .16, z: p.z - .66, y: FLOOR, yaw: p.yaw - .42 }, foot = (m) => ({ world: [0, 1, 2].map((i) => [at.x, at.y, at.z][i] + app(ry(at.yaw), [m * (SIDE + .035), ANKLE + F_STOOL, m * .03])[i]), yaw: at.yaw + m * .16, pitch: 0 }), hold = grip(-1, [-.20, .87, .13], [.25, .85, -.2], [-.7, .2, -.5], .85); hold.pole = [-.9, -.2, -.3];
   return { ...at, sway: 0, drop: .315, fore: -.385, pelvis: [.05, 0, 0], spine: mul(rx(.16), ry(.05)), chest: mul(rx(.12), ry(.05)), neck: mul(ry(.10), rx(-.02)), head: mul(ry(.12), rx(-.06)), armR: hold, armL: { goal: [.175, .775, -.02], hand: mul(ry(.15), rx(-1.32), ry(-1.25)), pole: [.8, -.3, -.6], fing: rz(-.2), tip: rz(-.3), thumb: rz(-.1) }, footL: foot(1), footR: foot(-1), swing: [0, 0], cloth: .92, thin: .030 };
 }
 const breathe = (p, t, k = 0) => ({ ...p, chest: mul(p.chest ?? rx(0), rx(.012 * sin(t * .9 + k))) });

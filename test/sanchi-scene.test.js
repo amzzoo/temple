@@ -83,3 +83,7 @@ test('比丘三位都放出来：右绕两位也有看得到的时候，供花�
   assert.deepEqual(most, [1, 1, 1]); assert.equal(least, 1, '人物开关不会忽有忽无'); assert.equal(scenes[false].b.npcs.userData.empty(), false);
   assert.match(readFileSync(new URL('../public/scene3d/sanchi-scene.js', import.meta.url), 'utf8'), /things: THINGS, play, lowPower/);
 });
+test('大塔的覆钵：圆心在地面，台面上半径 18.1、离地 16.5 米处截平；露出来的一截一开始就往里倾（Marshall p.29）', async () => {
+  const { domeLine } = await import('../public/scene3d/sanchi-stupa.js'), { STUPA: Q } = await import('../shared/sanchi.js'), { wide, rise, from, to } = domeLine(Q), at = (t) => [wide * Math.cos(t), rise * Math.sin(t)], near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
+  near(at(from)[0], Q.r); near(at(from)[1], Q.deck); near(at(to)[0], Q.flat); near(at(to)[1], Q.top); const a = at(from), b = at(from + .01), lean = Math.atan2(a[0] - b[0], b[1] - a[1]) * 180 / Math.PI; assert.ok(lean > 14 && lean < 20, String(lean)); assert.ok(rise / wide > .85 && rise / wide <= 1, '差不多半圆');
+});

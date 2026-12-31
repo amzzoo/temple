@@ -84,5 +84,5 @@ export function devaRig({ joints, bind, hang, hem }) {
 export const LAG = 1.7, TRAIL = .9;
 export const flow = (t, y, amount, seed, trail = [0, 0]) => { const a = amount * amount, s = t - LAG * a; return [a * (.060 * sin(s * .62 + y * 3.1 + seed) + .024 * sin(s * 1.17 + y * 6.3 + seed * 1.7)) + trail[0] * a * amount, a * (.055 * sin(s * .53 + y * 2.7 + seed * 2.3 + 1) + .022 * sin(s * 1.31 + y * 5.2 + seed)) + trail[1] * a * amount]; };
 export const trailing = (loop, t) => { const a = loop.at(t), b = loop.at(t - TRAIL), k = .45, x = (b.x - a.x) * k, z = (b.z - a.z) * k, w = min(1, .16 / (hypot(x, z) || 1)); return [x * w, z * w]; };
-export const front = (y, wide) => (.030 + .16 * max(0, wide)) * min(1, max(0, (1.05 - y) / .8)); // 垂条、裙上的珠串：步子越大越往身前让，不切进裙里
+export const front = (y, wide) => (.030 + .115 * max(0, wide)) * min(1, max(0, (1.05 - y) / .8)); // 垂条、裙上的珠串：步子越大越往身前让，不切进裙里
 export { place, hypot, min, max, joined, blend };

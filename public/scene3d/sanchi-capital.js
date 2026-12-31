@@ -6,7 +6,7 @@ import * as T from '../vendor/three.module.min.js';
 import { Batch, place, shadeIn } from './foguang-kit.js';
 import { uvIn } from './sanchi-relief.js';
 
-const PI = Math.PI, RED = 0xb8714c, PALE = 0xc58f66, blank = uvIn('plain', .5, .5);
+const PI = Math.PI, RED = 0xb58c76, PALE = 0xc6a78c, blank = uvIn('plain', .5, .5);
 export const FAR = 0, PHONE = 1, FINE = 2;
 
 // 一只的工具：断面 [高度, 横半径, 前后半径, 前移, 侧移]；o 椭球，b 两点之间的圆棍，e 凹下去的眼、嘴
