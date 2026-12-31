@@ -231,7 +231,7 @@ let effectsPanel = scene.effects ? mountEffectsPanel($('#effectsPanel'),scene.ef
 // 山水和经景的程序走到才下载（#676）；下载好以前快照先留着（public/hold.js）
 let mountainKit = null, realmKit = null;
 const loadMountain = () => Promise.all([import('./scene3d/mountain.js'), import('./scene3d/sutra.js')])
-  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.titles.indexOf(qp.get('realm')); });
+  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.sceneNamed(qp.get('realm')); });
 // 天上各处（#694）：走路的画面共用 realm.js，地方本身各一个模块；模块还没有或下载不到，realm.js 用简单的地面顶替
 const loadRealm = () => import('./scene3d/realm.js').then((k) => { realmKit = k; });
 const REALMS = {

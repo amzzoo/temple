@@ -8,7 +8,7 @@ export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   trayastrimsa: [[-204.4, 114.4, 4.71], [47, 80, 4.71], [0, 201, 0]],
   sumeru: [[0, 30, 0], [2, -72, 1.57], [2, -72, 0]],
   yama: [[71.7, 112.9, 1.57], [-35, -149, 0], [0, 167, 0]],
-  tushita: [[0, 231, 0], [56, 62, 0], [30, -60, 3.14]],
+  tushita: [[0, 231, 0], [30, -20, 0], [30, -60, 3.14]],
   nirmanarati: [[-12, -40, 0], [-33.7, -193.3, 3.14], [0, 178, 0]],
   paranirmita: [[-46.8, -191, 3.14], [0, 178, 0], [-191, -33.7, 4.71]],
   jeta: [[57, 0, 1.57], [10.6, -46.2, 3.14], [24, 0, 0]],
@@ -26,7 +26,7 @@ export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   nalanda: [[0, 65, 0], [61.6, -48.8, 1.57], [11.2, 15.4, 0]],
   bamboo: [[-3.6, 11.9, 1.57], [3.7, -27.3, 3.14], [3.7, -27.3, 1.57]],
 };
-const SEEN = { sumeru: [[0, 24], [0, 2], [2, -72]], trayastrimsa: [[0, 201], [0, 40], [47, 80]], yama: [[0, 40]], naga: [[0, 20], [0, -100], [0, -190]], gijjhakuta: [[-28, 48.3], [-12, -49]], samye: [[86, 0], [34, 4], [6, 0]], jeta: [[24, 0], [57, 0], [-6, 0]], tushita: [[0, 231], [30, -60], [56, 62]], mogao: [[49, 32], [-30, 6], [-48.4, -30]], nirmanarati: [[0, 178], [-12, -40], [100, 10]], paranirmita: [[0, 178], [0, 60], [70, 60]] };
+const SEEN = { sumeru: [[0, 24], [0, 2], [2, -72]], trayastrimsa: [[0, 201], [0, 40], [47, 80]], yama: [[0, 40]], naga: [[0, 20], [0, -100], [0, -190]], gijjhakuta: [[-28, 48.3], [-12, -49]], samye: [[86, 0], [34, 4], [6, 0]], jeta: [[24, 0], [57, 0], [-6, 0]], tushita: [[0, 231], [30, -60], [30, -20]], mogao: [[49, 32], [-30, 6], [-48.4, -30]], nirmanarati: [[0, 178], [-12, -40], [100, 10]], paranirmita: [[0, 178], [0, 60], [70, 60]] };
 const PAGE = `(()=>{
   if(!window.__css){window.__css=1;const st=document.createElement('style');st.textContent='*{visibility:hidden!important}#scene{visibility:visible!important}';document.head.append(st);}
   const r=__js.scene.renderer;if(r.__timed)return;r.__timed=true;const g=r.getContext(),raw=r.render.bind(r),px=new Uint8Array(4),wait=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);
