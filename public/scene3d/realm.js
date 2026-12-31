@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
-import { createFlights, flySpotOf, flyView, openArm } from './flight.js';
+import { bodyDrop, createFlights, flySpotOf, flyView, openArm } from './flight.js';
 import { createExitGlow } from './exit-glow.js';
 import { arrivals, dawn } from './warm.js';
 import { prepass } from './prepass.js';
@@ -248,7 +248,8 @@ export function createRealm(cv, opts, { elevation, load }) {
     if (built?.npcs) built.npcs.visible = live() && opts.showNPC?.() !== false; // 看不到大家时，寺里、天上的人物也不画
     marker.material.opacity = .83 * Math.max(0, 1 - (tms - markerT) / 900);
     placeCamera();
-    built?.update?.(tms, focus, camera); exits?.update(tms, camera, H);
+    const drop = flying ? bodyDrop(alt, lift()) : 0; focus.y -= drop; built?.update?.(tms, focus, camera); focus.y += drop; // 飞着时挡住的东西对着人的身子挖开
+    exits?.update(tms, camera, H);
     if (built?.birds && tms - earAt > 1000) { earAt = tms; opts.birdsNear?.(built.birds, { day: .8, night: 0 }); } // 有鸟叫的林子（场景说 birds：多近 0–1）；用网站本来的合成鸟声
     air.keep(S.people);
     if (shown) people.update(tms, faceYaw, camera, H); // 地方载好才画：光照场景里的灯

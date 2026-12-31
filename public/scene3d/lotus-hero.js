@@ -1,5 +1,5 @@
 // 静山寺 · 四色莲花走近时换上的高精度件（#783 第 19 件），和化乐天圆殿正中的宝莲（第 20 件）。形体 lotus-carve.js（worker 里算），材质 lotus-material.js。接线照 docs/sutra/places/sumeru.md「高精度的莲花」。
-//   beds(list, o) → 把场景里原来的莲花一格一格分好，补上花苞、半开、莲蓬、荷叶。list：[{ kind, x, y, z, turn, size, tone? }]，y 是水面，size 是花的半径（米）
+//   beds(list, o) → 把场景里原来的莲花一格一格分好，补上花苞、半开、莲蓬、荷叶。list：[{ kind, x, y, z, turn, size, tone?, alone?（连同 open、stalk、lean：只要这一朵，不补） }]，y 是水面，size 是花的半径（米）
 //   load(T, { place, air, low, slots, spots, uniforms, fade, made, mirror }) → hero.js 要的 { meshes, textures, place(spots), dispose }；spots 是 beds() 的结果，几格共用一份形体
 //   loadGreat(T, { grow, … }) → 宝莲；grow()：现在开了几分（0…1）
 //   uniforms：场景共用的 peek、clock；made：worker 里先算好的 carve(low, set)；fade：hero.js 的交叠；mirror：化乐天的倒影（made 要另给一份手机版 less）
@@ -17,6 +17,7 @@ function around(f, low, extra) {
   const r = dice(f.x, f.z), span = (a, b) => a + (b - a) * r(), s = f.size, kind = KINDS.includes(f.kind) ? f.kind : KINDS[f.kind], k = KINDS.indexOf(kind), out = [], lily = kind === 'utpala' || kind === 'kumuda'; // 优钵罗、俱物头：叶平铺在水面；钵头摩、分陀利：叶出水
   const put = (part, dx, dz, o) => out.push({ part, x: f.x + dx * s, y: f.y, z: f.z + dz * s, turn: r() * TAU, lean: [span(-.13, .13), span(-.13, .13)], size: s, open: 1, stalk: .1, tone: f.tone ?? 0, seed: r(), ...o });
   put(kind, 0, 0, { turn: f.turn ?? 0, open: span(.86, 1), stalk: s * span(.16, .30), lean: [span(-.10, .10), span(-.10, .10)] });
+  if (f.alone) return Object.assign(out[0], { open: f.open, stalk: f.stalk, lean: f.lean }) && out; // 难陀池的大花：开几分、茎多长由场景定，荷叶也在场景里，不补
   const a = r() * TAU, at = (q, d) => [cos(a + q) * d, sin(a + q) * d], leaf = (q, d, up) => { const [x, z] = at(q, d), l = hypot(x, z); put('leaf', x, z, { open: up ? span(.95, 1) : .5, size: s * (up ? span(.62, .86) : span(.60, .84)), stalk: up ? s * span(.34, .62) : .012 + .012 * r(), lean: up ? [span(-.28, .28), span(-.28, .28)] : [0, 0], glow: [-x / l, -z / l, 1 / (1 + d * d * .55), k] }); };
   leaf(.3, 1.02, false); leaf(2.5, 1.22, !lily); if (extra > .3) leaf(4.4, 1.12, false);
   if (extra > .6 && r() < .55) { const [x, z] = at(1.35, 1.5); put(kind, x, z, { open: span(.38, .6), size: s * span(.62, .8), stalk: s * span(.42, .66) }); } // 半开

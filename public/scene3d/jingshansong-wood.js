@@ -32,7 +32,7 @@ export const SET = { jump: .44, out: .88, h: 1.04 };       // 两跳出多远、
 const LAY = .29, Y0 = .17;
 export function bracket(full, low = false) { // full：看得近的正面；否则只留轮廓，贴着墙的背面不做
   const b = new Batch(), W = .14, H = .21, c = C.wood, top = (x, y) => y > .9, back = (x, y) => y > .9 || !full && x < -.9;
-  const dou = (x, y, z, w = .22, h = .14, fine = false, hide = top) => b.put(strip(stack(fine ? [[0, w * .36], [h * .42, w / 2], [h, w / 2]] : [[0, w * .37], [h, w / 2]]), hide), c, place(x, y, z));
+  const dou = (x, y, z, w = .22, h = .14, fine = false, hide = top) => b.put(strip(stack(fine ? [[0, w * .36], [h * .42, w / 2], [h, w / 2]] : [[0, w * .37], [h, w / 2]]), (a, b) => hide(a, b) || !full && b < -.9), c, place(x, y, z)); // 轮廓的一种：斗底坐在拱上，不做
   const arm = (x, y, l) => b.put(full ? slab([[-l + .16, 0], [l - .16, 0], [l - .05, .05], [l, .13], [l, H], [-l, H], [-l, .13], [-l + .05, .05]], W, 0).rotateY(HALFPI) : strip(new T.BoxGeometry(W, H, 2 * l - .1).translate(0, H / 2, 0), x ? top : back), c, place(x, y, 0));
   b.put(strip(stack(full ? [[0, .14], [.08, .19], [.22, .19]] : [[0, .14], [.22, .19]]), (x, y) => Math.abs(y) > .9), c); // 栌斗
   if (!low) arm(0, Y0, .5); arm(0, Y0 + LAY, .76); if (!low) for (const z of full ? [-.66, 0, .66] : [-.66, .66]) dou(0, Y0 + LAY + H, z, .22, .14, false, back);
@@ -107,7 +107,7 @@ export function roof(S, R, { wall = 1.2, inside = false, ridge = 1, side = true,
 }
 
 // ---------- 柱、额、斗拱 ----------
-export const column = (S, x, z, h, r = .2, c = C.wood, y = 0) => { if (y <= 0) S.stone.put(strip(round([[r * 1.75, .06], [r * 1.28, .12], [r * 1.42, .21], [r * 1.12, .3]], S.low ? 7 : 11), (a, b) => b < -.95), C.stone, place(x, y, z)); S.wood.put(round([[r * .9, y > 0 ? 0 : .28], [r, h * .42], [r * .78, h]], S.low ? 7 : 10), c, place(x, y, z)); };
+export const column = (S, x, z, h, r = .2, c = C.wood, y = 0) => { if (y <= 0) S.stone.put(strip(round(S.low ? [[r * 1.75, .06], [r * 1.38, .15], [r * 1.12, .3]] : [[r * 1.75, .06], [r * 1.28, .12], [r * 1.42, .21], [r * 1.12, .3]], S.low ? 7 : 11), (a, b) => b < -.95), C.stone, place(x, y, z)); S.wood.put(round([[r * .9, y > 0 ? 0 : .28], [r, h * .42], [r * .78, h]], S.low ? 7 : 10), c, place(x, y, z)); };
 export const edges = (l) => { const t = l.reduce((a, b) => a + b) / 2; let x = -t; return [x, ...l.map((v) => (x += v))]; };
 // 四面墙的坐标系：[矩阵, 每间宽, 名字]
 export const faces = (bays, deep) => { const w = bays.reduce((a, b) => a + b) / 2, d = deep.reduce((a, b) => a + b) / 2; return [[place(0, 0, d), bays, 'f'], [place(0, 0, -d, PI), bays, 'b'], [place(w, 0, 0, HALFPI), deep, 'r'], [place(-w, 0, 0, -HALFPI), deep, 'l']]; };
