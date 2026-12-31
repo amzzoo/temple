@@ -1,4 +1,4 @@
-// 比丘真的踩在画出来的地上（#785）：把三处场景真的建一遍，量每位比丘每个动作身体最低的一点离脚下那块地面多高。
+// 比丘真的踩在画出来的地上（#785）：把每处场景真的建一遍，量每位比丘每个动作身体最低的一点离脚下那块地面多高。
 // 往下放到 10 厘米：祇园有两级砖阶，共享地图当成斜坡，脚踏上去会陷进阶角几厘米。
 // 地面是场景里实际画的三角形，不是共享地图的 elevation：两者差了，人就会浮着或陷进去。
 import { test } from 'node:test';
@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import './_browser-paths.js';
 const T = await import('../public/vendor/three.module.min.js'); globalThis.fetch = async () => { throw new Error('不用下载'); };
-const { createRig, BONES } = await import('../public/scene3d/bhikkhu-motion.js'), { readBody, readDress, wear } = await import('../public/scene3d/bhikkhu-data.js');
+const { createRig, BONES } = await import('../public/scene3d/bhikkhu-motion.js'), { readBody, readDress, readWhole, wear } = await import('../public/scene3d/bhikkhu-data.js');
 const raw = (n) => { const b = readFileSync(new URL('../public/models/bhikkhu-' + n, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const skins = {}; function skin(kind) { // 身体上看得见的点（粗的那一档）和骨头
-  if (skins[kind]) return skins[kind]; const d = readDress(raw(kind + '.bin')), g = wear(readBody(raw('body.bin'), BONES)[0], d, 0), on = [...new Set(g.index)].filter((i) => g.mark[i * 4 + 1] < .5); return skins[kind] = { g, on, rig: createRig(d.head.joints, d.head.bind), out: new Float64Array(BONES.length * 12) };
+  if (skins[kind]) return skins[kind]; if (kind === 'tang') { const { head, levels: [g] } = readWhole(raw('tang.bin')), on = [...Array(g.position.length / 3).keys()].filter((i) => g.position[i * 3 + 1] < .16); return skins[kind] = { g, on, rig: createRig(head.joints, head.bind, head.skirt), out: new Float64Array(BONES.length * 12) }; }
+  const d = readDress(raw(kind + '.bin')), g = wear(readBody(raw('body.bin'), BONES)[0], d, 0), on = [...new Set(g.index)].filter((i) => g.mark[i * 4 + 1] < .5); return skins[kind] = { g, on, rig: createRig(d.head.joints, d.head.bind), out: new Float64Array(BONES.length * 12) };
 }
 function points({ g, on, rig, out }, pose) {
   rig.solve(pose, out); return on.map((i) => { const p = [0, 0, 0]; for (let k = 0; k < 4; k++) { const w = g.weight[i * 4 + k] / 63; if (!w) continue; const b = g.bone[i * 4 + k] * 12; for (let r = 0; r < 3; r++) p[r] += w * (out[b + r * 4] * g.position[i * 3] + out[b + r * 4 + 1] * g.position[i * 3 + 1] + out[b + r * 4 + 2] * g.position[i * 3 + 2] + out[b + r * 4 + 3]); } return p; });
@@ -25,11 +26,11 @@ function drawn(root, spots) {
         for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const key = `${x},${z}`; if (want.has(key)) (cells.get(key) ?? cells.set(key, []).get(key)).push(a); } } } });
   return (x, y, z) => { let best = -1e9; for (const [a, b, c] of cells.get(`${Math.floor(x)},${Math.floor(z)}`) ?? []) { const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-9) continue; const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, w = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d; if (u < -1e-6 || w < -1e-6 || u + w > 1 + 1e-6) continue; const h = u * a[1] + w * b[1] + (1 - u - w) * c[1]; if (h < y + .15 && h > best) best = h; } return best; };
 }
-for (const [name, map] of [['祇园', 'jeta'], ['桑奇', 'sanchi'], ['森林道场', 'thaiforest']]) test(`${name}：每位比丘每个动作，最低的一点离画出来的地面不超过 2 厘米`, async () => {
+for (const [name, map] of [['祇园', 'jeta'], ['桑奇', 'sanchi'], ['森林道场', 'thaiforest'], ['佛光寺', 'foguang'], ['唐招提寺', 'toshodaiji']]) test(`${name}：每位比丘每个动作，最低的一点离画出来的地面不超过 2 厘米`, async () => {
   const { MONKS, TIMES, play } = await import(`../public/scene3d/${map}-monks.js`), { buildScene } = await import(`../public/scene3d/${map}-scene.js`), whole = Math.max(...Object.values(TIMES)), at = [];
   for (let t = .5; t < whole; t += whole / 240) play(t).monks.forEach(({ pose, seen }, i) => { if (seen > 0) at.push({ t, i, pose }); });
   const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), ground = drawn(built.root, at.map(({ pose: p }) => [p.x, p.y, p.z])), bad = []; let most = -1, least = 1;
-  for (const { t, i, pose } of at) { let low = 1e9; for (const [x, y, z] of points(skin(MONKS[i].kind), pose)) { if (y > pose.y + .12) continue; const h = ground(x, pose.y, z); if (h > -1e8) low = Math.min(low, y - h); } most = Math.max(most, low); least = Math.min(least, low); if (!(low < .02 && low > -.10)) bad.push(`第 ${i} 位 ${t.toFixed(1)} 秒 ${(low * 100).toFixed(1)} 厘米`); }
+  for (const { t, i, pose } of at) { let low = 1e9; for (const [x, y, z] of points(skin(MONKS[i].kind), pose)) { if (y > pose.y + .17) continue; const h = ground(x, pose.y, z); if (h > -1e8) low = Math.min(low, y - h); } most = Math.max(most, low); least = Math.min(least, low); if (!(low < .02 && low > -.10)) bad.push(`第 ${i} 位 ${t.toFixed(1)} 秒 ${(low * 100).toFixed(1)} 厘米`); }
   if (process.env.SAY) console.log(name, at.length, (least * 100).toFixed(1), (most * 100).toFixed(1), bad.length, bad.slice(0, 12)); built.dispose?.(); assert.deepEqual(bad, []);
 });
 

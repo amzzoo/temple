@@ -21,8 +21,9 @@ export const blend = (a, b, k) => (k <= 0 ? a : k >= 1 ? b : { goal: lerp(a.goal
 const loose = (m) => ({ fing: rz(-m * .16), tip: rz(-m * .30), thumb: rz(-m * .08) });
 
 // 扫地：走着的姿势（步子小）加上上身和扫帚。turn：扫了几下（一下 = 扫过去再收回来）；work：0 提着帚，1 在扫
-export function sweepPose(p, turn, work = 1) {
-  const c = turn - floor(turn), go = ease(0, .5, c), back = ease(.52, 1, c), x = mix(-.40, .40, go - back), up = c > .5 ? .06 * sin(PI * (c - .5) * 2) : 0, k = ease(0, 1, work);
+// span：帚从哪边扫到哪边（右负左正，米）；阶上只往低的那一边扫
+export function sweepPose(p, turn, work = 1, span = [-.40, .40]) {
+  const c = turn - floor(turn), go = ease(0, .5, c), back = ease(.52, 1, c), x = mix(span[0], span[1], go - back), up = c > .5 ? .06 * sin(PI * (c - .5) * 2) : 0, k = ease(0, 1, work);
   const tip = lerp([-.34, .26, .46], [x - .11, .015 + up, .78 - .40 * x * x], k), top = lerp([-.235, 1.12, .02], [.05 + .18 * x, 1.05, .20], k), axis = unit(add(top, tip, -1)), at = (d) => add(tip, axis, d);
   const lean = mix(0, 1, k), twist = -x * k; // 往左扫，肩跟着转
   const right = grip(-1, at(mix(.80, .96, k)), axis, [-.25, .35, -1]), left = blend({ goal: [.225, .865, .03], hand: mul(rx(-.10), rz(.05)), pole: [.5, -.3, -.8], ...loose(1) }, grip(1, at(1.27), axis, [.55, .1, -1]), k);
@@ -60,6 +61,15 @@ export const palms = (m, up = 0, wide = 0) => ({ goal: [m * (.017 + wide), 1.155
 export const hang = (m) => ({ goal: [m * .225, .865, .03], hand: mul(rx(-.10), rz(m * .05)), pole: [m * .5, -.3, -.8], ...loose(m) });
 // 走着、站着的姿势，两手换成合掌
 export const joined = (p, k = 1, up = 0, rest = null) => { const o = { ...p }; for (const [s, m] of [['L', 1], ['R', -1]]) if (k > 0) o['arm' + s] = blend(rest?.[s] ?? hang(m), palms(m, up), ease(0, 1, k)); o.drape = ease(0, 1, k); return o; };
+// 唐式比丘的合掌：掌心、指头都贴拢
+const snug = (m) => { const o = palms(m); return { ...o, goal: [m * .029, 1.150, .262], hand: mul(rz(m * .15), o.hand), fing: rz(m * .03), tip: rz(m * .04), thumb: rz(-m * .10) }; };
+export const clasped = (p, k = 1) => ({ ...p, armL: blend(hang(1), snug(1), ease(0, 1, k)), armR: blend(hang(-1), snug(-1), ease(0, 1, k)) });
+// 问讯：合着掌躬身，k 躬多少
+export const greet = (p, k) => ({ ...p, fore: (p.fore ?? 0) - .07 * k, pelvis: [(p.pelvis?.[0] ?? 0) + .24 * k, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0], spine: mul(p.spine ?? I3, rx(.20 * k)), chest: mul(p.chest ?? I3, rx(.16 * k)), neck: mul(p.neck ?? I3, rx(.10 * k)) });
+// 叉手当胸：左手轻握，右手覆在外面，两肘平垂；k 0 垂手 1 叉手
+const across = (m) => [0, m, 0, 0, 0, 1, m, 0, 0]; // 指头横着朝另一边、手心朝胸、拇指朝上
+const crossed = (m) => (m > 0 ? { goal: [.088, 1.120, .235], hand: mul(rz(-.10), ry(.12), across(1)), pole: [.8, -.55, -.2], ...fist(1, .80) } : { goal: [-.082, 1.125, .272], hand: mul(rz(.08), ry(-.20), across(-1)), pole: [-.8, -.55, -.2], fing: rz(.50), tip: rz(.55), thumb: mul(rz(.25), rx(.15)) });
+export const folded = (p, k = 1) => ({ ...p, armL: blend(hang(1), crossed(1), ease(0, 1, k)), armR: blend(hang(-1), crossed(-1), ease(0, 1, k)) });
 // 礼塔：站着合掌 → 跪下 → 两手两肘额头着地 → 起来。「五体投地」（寄归传 4「叩頭三禮」）。t 秒，一拜 BOW 秒；up 是照地面抬起多少的高低
 export const BOW = 13; const HIP = [.945, -.040, .005, -.005];
 export function bowPose(at, t) {
