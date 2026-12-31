@@ -1,11 +1,12 @@
 // 静山寺 · 祇园里四位比丘什么时候在哪里、做什么（#785）。只算数，不碰 three；画在 bhikkhu.js，动作在 bhikkhu-motion.js、bhikkhu-acts.js。
 // 依据见 docs/sutra/figures/scene-people.md 第 4 节：著衣持鉢、飯食訖、洗足（金刚经）；扫地順風掃（四分律 49）；經行「直去直來唯遵一路」（寄归传 3）。
 // 走哪条线、几秒一轮是设计：避开堂前的正中和阶道中间，不碰墙和树（test/jeta-monks.test.js 逐秒查）。照挂钟算，各人看到的一样。
-import { STEP, ease, route, turnPose, walkPose, wholeSteps } from './bhikkhu-motion.js';
+import { route, turnPose, walkPose } from './bhikkhu-motion.js';
+import { chain, near, stand, turn, walk as go_ } from './bhikkhu-play.js';
 import { SEAT, WASH, I3, place, put, sweepPose, washPose } from './bhikkhu-acts.js';
 import { PATH, elevation } from '../shared/jeta.js';
 
-const PI = Math.PI, height = (x, z) => elevation(x, z), H = PI / 2;
+const height = (x, z) => elevation(x, z), H = Math.PI / 2;
 // 三张脸和一张中间的；木兰色为主，夹土黄（四分律 16；配色是设计）
 export const MONKS = [
   { kind: 'open', face: { old: 1, age: 1 }, tone: [.300, .160, .092], robe: [.235, .088, .042], skirt: [.150, .056, .030] },                       // 经行：六十多岁
@@ -15,20 +16,11 @@ export const MONKS = [
 ];
 export const THINGS = ['broom', 'leaves', 'bowl', 'ewer', 'towel', 'stream', 'stool', 'stone'];
 
-// 一段一段接起来：[几秒, (秒) => 画面]；cycle 秒数加起来是一轮
-const chain = (parts) => { const whole = parts.reduce((n, [s]) => n + s, 0); return { whole, at: (t) => { for (const [s, f] of parts) { if (t < s) return f(t, s); t -= s; } const [s, f] = parts.at(-1); return f(s, s); } }; };
-// 走一条路：step、速度；gone 开头结尾淡入淡出几米
-function walk(points, speed, { bowed = .24, round = .6, fadeIn = 0, fadeOut = 0, swing = 1 } = {}) {
-  const r = route(points, { round, height }), step = wholeSteps(r.length, STEP), time = (r.length + step * .8) / speed;
-  return { ...r, start: r.at(0), end: r.at(r.length), part: [time, (t) => { const g = t * speed, d = Math.min(g, r.length); return { pose: walkPose(r.at, g, r.length, { step, bowed, t, swing }), seen: Math.min(fadeIn ? ease(0, fadeIn, d) : 1, fadeOut ? ease(0, fadeOut, r.length - d) : 1) }; }] };
-}
-const near = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)); // 转最少的那一边
-const turn = (at, a, b, s, more = {}) => [s, (t) => ({ pose: turnPose({ x: at.x, z: at.z, y: at.y }, a, near(a, b), t / s, { t }), seen: 1, ...more })];
+const walk = (points, speed, more) => go_(points, speed, { height, ...more });
 
 // ---- 经行：地上的经行道，直去直来，两头站一站 ----
 const go = walk([[PATH.x0 + 1.6, PATH.z], [PATH.x1 - 1.6, PATH.z]], .66), back = walk([[PATH.x1 - 1.6, PATH.z], [PATH.x0 + 1.6, PATH.z]], .66);
-const stand = (at, yaw, s) => [s, (t) => ({ pose: turnPose({ x: at.x, z: at.z, y: at.y }, yaw, yaw, 0, { t }), seen: 1 })];
-const pacing = chain([go.part, stand(go.end, H, 2), turn(go.end, H, H * 3 - .001, 4.6), stand(go.end, H * 3 - .001, 1), back.part, stand(back.end, -H, 2), turn(back.end, -H, H - .001, 4.6), stand(back.end, H - .001, 1)]);
+const pacing = chain([go.part, stand(go.end, H, 2), turn(go.end, H, H * 3 - .001, 4.6, true), stand(go.end, H * 3 - .001, 1), back.part, stand(back.end, -H, 2), turn(back.end, -H, H - .001, 4.6, true), stand(back.end, H - .001, 1)]);
 
 // ---- 扫地：讲堂前面靠东的空地。风从西来，朝东扫；扫完一行提着帚走回去 ----
 export const SWEPT = [[12.2, -12.2], [18.2, -13.7]]; const FALL = 2; // 扫一下几秒

@@ -29,7 +29,7 @@ export const ANKLE = 0.0765, SIDE = 0.075, STEP = 0.46;     // 踝多高、脚�
 
 // 一副骨架：joints 是站姿里的关节。solve(p) 把姿势变成每根骨的 3×4（站姿里的点 → 世界），写进 out（一行四个数，一根骨三行）
 export function createRig(joints, bind = null) { // bind：站直 → 站姿（表头里的），手掌朝哪边照站直的手说
-  const palm = Object.fromEntries(['L', 'R'].map((s) => { const o = B['hand' + s] * 12; return [s, bind ? inv([bind[o], bind[o + 1], bind[o + 2], bind[o + 4], bind[o + 5], bind[o + 6], bind[o + 8], bind[o + 9], bind[o + 10]]) : I()]; }));
+  const back = (n) => { const o = B[n] * 12; return bind ? inv([bind[o], bind[o + 1], bind[o + 2], bind[o + 4], bind[o + 5], bind[o + 6], bind[o + 8], bind[o + 9], bind[o + 10]]) : I(); }, un = Object.fromEntries(['L', 'R'].flatMap((s) => ['hand', 'fing', 'tip', 'thumb'].map((n) => [n + s, back(n + s)])));
   const J = joints, R = BONES.map(I), P = BONES.map(() => [0, 0, 0]);
   const L = { thigh: len(sub(J[B.shinL], J[B.thighL])), shin: len(sub(J[B.footL], J[B.shinL])), arm: len(sub(J[B.foreL], J[B.armL])), fore: len(sub(J[B.handL], J[B.foreL])) };
   const at = (b, a) => { P[b] = add(P[a], app(R[a], sub(J[b], J[a]))); };
@@ -50,10 +50,11 @@ export function createRig(joints, bind = null) { // bind：站直 → 站姿（�
     child('spine', 'pelvis', p.spine); child('chest', 'spine', p.chest); child('neck', 'chest', p.neck); child('head', 'neck', p.head);
     for (const [s, m] of [['L', 1], ['R', -1]]) {
       const q = p['arm' + s] ?? {};
-      if (q.goal) { at(B['arm' + s], B.chest); const hand = q.hand ? mul(turn, q.hand, palm[s]) : null; limb(B['arm' + s], B['fore' + s], B['hand' + s], world(q.goal), app(turn, q.pole ?? [m * .5, -.6, -.6]), null); if (!hand) R[B['hand' + s]] = R[B['fore' + s]]; else R[B['hand' + s]] = hand; } else { child('arm' + s, 'chest', q.arm); child('fore' + s, 'arm' + s, q.fore); child('hand' + s, 'fore' + s, q.wrist); }
+      if (q.goal) { at(B['arm' + s], B.chest); const hand = q.hand ? mul(turn, q.hand, un['hand' + s]) : null; limb(B['arm' + s], B['fore' + s], B['hand' + s], world(q.goal), app(turn, q.pole ?? [m * .5, -.6, -.6]), null); if (!hand) R[B['hand' + s]] = R[B['fore' + s]]; else R[B['hand' + s]] = hand; } else { child('arm' + s, 'chest', q.arm); child('fore' + s, 'arm' + s, q.fore); child('hand' + s, 'fore' + s, q.wrist); }
       at(B['wrist' + s], B['fore' + s]); // 前臂下半截跟着手腕转一半，只转不弯
       { const f = R[B['fore' + s]], h = R[B['hand' + s]], ax = unit(app(f, sub(J[B['hand' + s]], J[B['fore' + s]]))), rel = mul(h, inv(f)), w = atan2(dot([rel[7] - rel[5], rel[2] - rel[6], rel[3] - rel[1]], ax), 1 + rel[0] + rel[4] + rel[8]) * 2; R[B['wrist' + s]] = mul(about(ax, w * .5), f); }
       child('fing' + s, 'hand' + s, q.fing); child('tip' + s, 'fing' + s, q.tip); child('thumb' + s, 'hand' + s, q.thumb);
+      if (q.hand) { const h = mul(turn, q.hand), f = mul(h, q.fing ?? I()); R[B['fing' + s]] = mul(f, un['fing' + s]); at(B['tip' + s], B['fing' + s]); R[B['tip' + s]] = mul(f, q.tip ?? I(), un['tip' + s]); R[B['thumb' + s]] = mul(h, q.thumb ?? I(), un['thumb' + s]); } // 手指也照站直的手说
       at(B['thigh' + s], 0); const f = p['foot' + s]; limb(B['thigh' + s], B['shin' + s], B['foot' + s], f.world, app(ry(mixAngle(p.yaw, f.yaw, .5)), [m * .10, 0, 1]), mul(ry(f.yaw), rx(f.pitch)));
       child('toe' + s, 'foot' + s, rx(-max(0, f.pitch) * .9));
       const hip = B['thigh' + s], U = B['skirtU' + s], W = B['skirtL' + s]; P[U] = P[hip]; R[U] = slerp(body, R[hip], p.cloth ?? .82); at(W, U); R[W] = slerp(R[hip], R[B['shin' + s]], .62);

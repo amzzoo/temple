@@ -17,7 +17,7 @@ export function grip(m, point, thumb, elbow, k = 1) {
   const z = unit(thumb), y = unit(add(elbow, z, -dot(elbow, z))), x = cross(y, z), hand = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
   return { goal: add(point, app(hand, [-m * .026, -.086, .004]), -1), hand, ...fist(m, k) };
 }
-const blend = (a, b, k) => (k <= 0 ? a : k >= 1 ? b : { goal: lerp(a.goal, b.goal, k), hand: slerp(a.hand, b.hand, k), pole: lerp(a.pole ?? [0, -.6, -.6], b.pole ?? [0, -.6, -.6], k), fing: slerp(a.fing ?? I3, b.fing ?? I3, k), tip: slerp(a.tip ?? I3, b.tip ?? I3, k), thumb: slerp(a.thumb ?? I3, b.thumb ?? I3, k) });
+export const blend = (a, b, k) => (k <= 0 ? a : k >= 1 ? b : { goal: lerp(a.goal, b.goal, k), hand: slerp(a.hand, b.hand, k), pole: lerp(a.pole ?? [0, -.6, -.6], b.pole ?? [0, -.6, -.6], k), fing: slerp(a.fing ?? I3, b.fing ?? I3, k), tip: slerp(a.tip ?? I3, b.tip ?? I3, k), thumb: slerp(a.thumb ?? I3, b.thumb ?? I3, k) });
 const loose = (m) => ({ fing: rz(-m * .16), tip: rz(-m * .30), thumb: rz(-m * .08) });
 
 // 扫地：走着的姿势（步子小）加上上身和扫帚。turn：扫了几下（一下 = 扫过去再收回来）；work：0 提着帚，1 在扫
@@ -53,5 +53,27 @@ export function washPose(at, sit, t, breath = 0) {
   return { ...at, y: at.y, sway: 0, drop: mix(.016, .93 - SEAT.height - .105, s), fore: mix(0, SEAT.back + .015, s), pelvis: [rise * .6 + .16 * stoop, 0, 0], spine: mul(rx(.03 + .05 * s + rise * .4 + .44 * stoop), ry(-.05 * (side * 2 - 1) * stoop)), chest: rx(.03 + .06 * s + .36 * stoop + .006 * sin(breath * 1.6)), neck: rx(.12 + .02 * stoop), head: rx(.16 - .06 * stoop), armR: s < .02 ? knee(-1) : right, armL: left, footL: foot(0), footR: foot(1), swing: [0, 0], cloth: mix(.82, .92, s),
     hold: { ewer, towel, stream: put(flow > .01 ? mul(upright(fall, [1, 0, 0]), [flow, 0, 0, 0, hypot(...fall), 0, 0, 0, flow]) : [0, 0, 0, 0, 0, 0, 0, 0, 0], spout) } };
 }
+
+// ---- 合掌、供花、礼塔（桑奇） ----
+// 两手合起来：up 0 在胸前，1 举到眉前；wide 两掌分开多少（捧着东西）
+export const palms = (m, up = 0, wide = 0) => ({ goal: [m * (.021 + wide), 1.155 + .17 * up, .265 + .03 * up], hand: mul(ry(-m * wide * 3), rx(PI + .22 - .10 * up)), pole: [m * .75, -.6, -.25] });
+export const hang = (m) => ({ goal: [m * .225, .865, .03], hand: mul(rx(-.10), rz(m * .05)), pole: [m * .5, -.3, -.8], ...loose(m) });
+// 走着、站着的姿势，两手换成合掌
+export const joined = (p, k = 1, up = 0, rest = null) => { const o = { ...p }; for (const [s, m] of [['L', 1], ['R', -1]]) if (k > 0) o['arm' + s] = blend(rest?.[s] ?? hang(m), palms(m, up), ease(0, 1, k)); return o; };
+// 礼塔：站着合掌 → 跪下 → 两手两肘额头着地 → 起来。「五体投地」（寄归传 4「叩頭三禮」）。t 秒，一拜 BOW 秒；up 是照地面抬起多少的高低
+export const BOW = 13;
+export function bowPose(at, t) {
+  const part = (a, b, c, d) => ease(a, b, t) * (1 - ease(c, d, t)), k = part(.6, 3.4, 9.4, 12.2), low = part(3.5, 5.6, 7.6, 9.4), half = sin(PI * k), touch = part(3.6, 5.0, 7.9, 9.2);
+  const q = (m) => blend(palms(m, .15 * k), { goal: [m * .20, .055, .92], hand: mul(rx(-1.50), ry(-m * 1.50), rz(m * .10)), pole: [m * .8, .25, -.6], fing: rz(m * .02), tip: I3, thumb: I3 }, touch);
+  const lift = k * 1.32, foot = (m) => { const c = cos(at.yaw), s = sin(at.yaw); return grounded({ x: at.x + c * SIDE * m, y: at.y, z: at.z - s * SIDE * m, yaw: at.yaw + m * .06 * (1 - k) }, lift); };
+  return { ...at, sway: 0, drop: .016 + .425 * k + .175 * low, fore: (.47 * k * k - .27 * low), pelvis: [.42 * half * (1 - low) + 1.10 * low, 0, 0], spine: rx(.03 + .16 * half + .42 * low), chest: rx(.03 + .10 * half + .36 * low), neck: rx(.10 - .20 * low), head: rx(.14 - .10 * low), armL: q(1), armR: q(-1), footL: foot(1), footR: foot(-1), swing: [1.42 * max(low, .55 * k * k), 0], cloth: mix(.82, .94, k) };
+}
+// 捧着花鬘：hold 0 垂手、1 捧在胸前；up 举到眉前；out 伸出去挂多少。花鬘两头在两手里
+// dip：弯下去从矮凳上的篮里拿
+export function offerPose(p, hold, up = 0, out = 0, dip = 0) {
+  const o = { ...p }, y = mix(mix(1.10, 1.40, up), .58, dip), z = mix(mix(.34, .55, out), .50, dip), at = (m) => [m * .13, y - .02 * out, z];
+  for (const [s, m] of [['L', 1], ['R', -1]]) { const h = mul(ry(-m * .25), rx(-1.75 - .25 * up), ry(m * 1.15)); o['arm' + s] = blend(hang(m), { goal: add(at(m), app(h, [-m * .02, -.09, 0]), -1), hand: h, pole: [m * .7, -.7, -.2], fing: rz(-m * .35), tip: rz(-m * .5), thumb: rz(-m * .2) }, ease(0, 1, hold)); }
+  o.chest = mul(p.chest ?? I3, rx(.10 * out + .42 * dip)); o.spine = mul(p.spine ?? I3, rx(.56 * dip)); o.pelvis = [(p.pelvis?.[0] ?? 0) + .36 * dip, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0]; o.fore = (p.fore ?? 0) - .10 * dip; o.drop = p.drop + .10 * dip; o.swing = [(p.swing?.[0] ?? 0) - .1 * dip, 0]; o.hold = { garland: put(I3, [0, y + .015, z]) }; return o;
+}
 // 几个姿势之间换过去：手脚一起慢慢移（两边都要是「手去够一点」的写法才换手）
-export { blend as blendHand, lerp, unit, min };
+export { lerp, unit, min };
