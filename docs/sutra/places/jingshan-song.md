@@ -159,6 +159,7 @@
 ![内堂](img/jingshansong-hall.jpg)
 ![单和《千字文》编号](img/jingshansong-dan.jpg)
 ![法堂和方丈](img/jingshansong-rear.jpg)
+![龙王殿和井](img/jingshansong-longwang.jpg)
 
 ## 僧堂：家具的尺寸不动，只减间数
 

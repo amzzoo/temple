@@ -1,8 +1,8 @@
 {
-  "protocol": 71,
-  "why": "PROTOCOL 71",
+  "protocol": 73,
+  "why": "PROTOCOL 73",
   "files": {
-    "shared/rules.js": "ece435da54869f9de14ee8236c24b3b89215dc17d98360b19690146f7eb61f83",
+    "shared/rules.js": "8a22a14c994f3226c00d287078218749ecd06d0143c43550a94e2b08b4d1829d",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
     "shared/wire.js": "ddbb4c304991bcdf078e1aae562167e2560c511308ee54285be9e415d7388b97",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -24,7 +24,7 @@
     "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",
     "shared/foguang.js": "fd959f35e6751ccae2d123915181495c66f5b92cf453c39d3425b6e4414fac4f",
     "shared/samye.js": "6d7b5fd63dd2ae27bbb8b74cef15f9c51770aec1d5660c370bc4b3e503ae6dad",
-    "shared/jingshansong.js": "f5f18aa5aa81d3406954ac7fabb50032b5ee45c99b9a5498d345937ec9f91a9e",
+    "shared/jingshansong.js": "ef41deb510f435d400690010cd3f185636ff95f6d91808f8e68b42e9c04cae01",
     "shared/nirmanarati.js": "b8c9a394e5d40bd056df91b785bdd0b48e4368eeed096d58990299e635217869",
     "shared/paranirmita.js": "05d8837bd55e0e368c1ef1140ba08637c3b7521f5be2a269e63fd8e760e594fb",
     "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",

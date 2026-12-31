@@ -248,6 +248,7 @@
 
 ![前院，金堂](img/toshodaiji-court.jpg)
 ![金堂前廊，斜光把柱影投在石上](img/toshodaiji-porch.jpg)
+![金堂檐下：尾垂木挑出第三跳](img/toshodaiji-odaruki.jpg)
 ![从前廊望出去，廊顶上面是东塔的上半](img/toshodaiji-porch-tower.jpg)
 ![金堂里](img/toshodaiji-kondo-inside.jpg)
 ![讲堂里](img/toshodaiji-kodo-inside.jpg)
