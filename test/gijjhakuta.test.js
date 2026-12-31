@@ -22,6 +22,11 @@ test('两档都在上限以内；脚下有石阶；镜头不会钻进山坡；�
     // 远处的城、树都在走得到的地方外面；影子图真的有东西
     const far = b.root.getObjectByName('far-city').geometry; far.computeBoundingBox(); assert.ok(far.boundingBox.max.x < -80, '城在山脚外面'); const lit = rock.material[0].uniforms.high.value.image; assert.ok(lit.data.some((v) => v) && lit.data.length === lit.width * lit.height * 2);
     const land = b.root.getObjectByName('ridge-and-valley'); for (const [x, z] of [[40, 40], [-50, 20], [10, 5], [0, -35]]) { ray.far = 200; ray.ray.origin.set(x, 80, z); const y = ray.intersectObject(land)[0].point.y; assert.ok(b.floor(x, z) > y - .6, `${x},${z}`); }
+    // 山顶平台两侧的草木都落在坡面或石头上（原来照固定高度种，外沿悬空一米多）：每片草的根往下 0.35 米以内要碰到东西；路边、坡上的也一样
+    const grass = b.root.getObjectByName('grove').geometry.attributes.position, hillside = b.root.getObjectByName('ridge-and-valley'); let floating = 0, tried = 0; ray.far = 20.35;
+    for (let k = 0; k < grass.count; k += 9) { const [x, y, z] = [grass.getX(k), grass.getY(k), grass.getZ(k)]; if (y !== grass.getY(k + 1) || grass.getY(k + 2) < y + .1 || Math.hypot(x - grass.getX(k + 1), z - grass.getZ(k + 1)) > .06) continue; // 只看草和灌木的根；树枝比这粗
+      const deck = Math.abs(x + 2) < 15 && Math.abs(z + 49) < 7.6 && y > 36; if (!deck && k % 153) continue; if (deck && k % 27) continue; tried++; ray.ray.origin.set(x, y + 20, z); const h = ray.intersectObjects([rock, hillside]); if (!h.some((o) => o.point.y < y + 8)) floating++; } // 长在石头里的看不见，不算
+    assert.ok(tried > 200); assert.ok(floating / tried < .01, `悬空的草木 ${floating} / ${tried}`);
     // 挡在镜头和人中间的石头，都换到会挖洞的材质；没有东西挡着的时候，一块也不换（会挖洞的那份贵一毫秒多）
     const g = rock.geometry, q = g.attributes.position, camera = new T.PerspectiveCamera(), holed = () => g.groups.filter((o) => o.materialIndex), full = () => g.groups.reduce((s, o) => s + o.count, 0), v = new T.Vector3(); let some = 0;
     for (let i = 0; i < steps.length; i++) for (const s of [-1, 1]) {

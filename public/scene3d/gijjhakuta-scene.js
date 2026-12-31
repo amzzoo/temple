@@ -73,6 +73,8 @@ export function* building({scene,lowPower=false}){
     for(const t of [[a,b,c],[c,d,a]]){casts.push(1);for(const v of t)put(v[0],hillTint(v[0],v[2]),1,[...v[1],1])}
   }
   yield;batch('ridge-and-valley',mats.hill);
+  // 画出来的山坡在这一点多高（照那两个三角形）。种东西用这个：ground() 在两段路中间会突变，网格是斜着连过去的，照公式种会悬空或埋掉
+  const land=(x,z)=>{const u=(x/S+.5)*n,v=(z/S+.5)*n,j=floor(u),i=floor(v);if(i<0||j<0||i>=n||j>=n)return ground(x,z);const f=u-j,g=v-i,a=tall[i][j],b=tall[i+1][j],c=tall[i+1][j+1],d=tall[i][j+1];return g>=f?a+g*(b-a)+f*(c-b):a+f*(d-a)+g*(c-d)};
 
   // 石阶与踏面外沿，边缘留倒角。每段沿路线横切成相同高度的条石。
   let other=4177;const jog=(a,b)=>mix(a,b,(other=Math.imul(1664525,other)+1013904223>>>0)/4294967296); // 后加的细节用另一串随机数，原来的布置不动
@@ -106,7 +108,7 @@ export function* building({scene,lowPower=false}){
   // seat：true = 从土里长出来（最宽的一圈以下直着埋进地里，贴地的地方暗），数字 = 坐在这么高的平地上，false = 整块看得到
   const pits=[],skirts=[];
   function rock(x,y,z,w,h,d,tint,detail=1,tilt=.08,seat=false){
-    const g0=seat===true?ground(x,z):seat,gx=seat===true&&!detail?(ground(x+w*.7,z)-ground(x-w*.7,z))/w/1.4:0,gz=seat===true&&!detail?(ground(x,z+d*.7)-ground(x,z-d*.7))/d/1.4:0,floorAt=(u,v)=>seat===true&&detail?ground(u,v):g0+(u-x)*gx+(v-z)*gz;
+    const g0=seat===true?land(x,z):seat,gx=seat===true&&!detail?(land(x+w*.7,z)-land(x-w*.7,z))/w/1.4:0,gz=seat===true&&!detail?(land(x,z+d*.7)-land(x,z-d*.7))/d/1.4:0,floorAt=(u,v)=>seat===true&&detail?land(u,v):g0+(u-x)*gx+(v-z)*gz;
     if(seat===true)pits.push([x,z,w,d]);
     const N=[8,11,16][detail],K=[4,6,10][detail],angle=range(0,TAU),faces=[],lean=range(-.1,.1);
     for(let i=0;i<9;i++){const t=i*2.4+angle,e=range(-.35,.75),c=Math.sqrt(1-e*e);faces.push([cos(t)*c,e,sin(t)*c,range(.70,.94)])}
@@ -143,7 +145,7 @@ export function* building({scene,lowPower=false}){
     const x=range(-65,65),z=range(-64,64),d=station(x,z).d;
     const r=min(range(.5,4.8),(d-3.8)*.61);
     if(r<.4||z<-35&&abs(x)<26||x<-15&&z<-17)continue;
-    const h=range(.5,1.7)*r;rock(x,ground(x,z)-.24*h,z,r,h,r*.83,pick(),d<14&&r>.8?1:0,.08,true); // 埋掉四分之一
+    const h=range(.5,1.7)*r;rock(x,land(x,z)-.24*h,z,r,h,r*.83,pick(),d<14&&r>.8?1:0,.08,true); // 埋掉四分之一
     if(d<17&&r>.5)skirts.push([x,z,r*1.05,r*.87]);
   }
   for(let j=0;j<(lowPower?460:710);j++){
@@ -159,7 +161,7 @@ export function* building({scene,lowPower=false}){
     for(let j=0;j<5;j++)tri(q[j],top,q[(j+1)%5],c,1,[o[j],[0,1,0],o[(j+1)%5]]);
   };
   for(const [x,z,w,d] of skirts)for(let k=0;k<(lowPower?2:5);k++){
-    const [u,v]=skirt(x,z,w,d);if(station(u,v).d>=2.75)pebble(u,ground(u,v),v,jog(.05,.17));
+    const [u,v]=skirt(x,z,w,d);if(station(u,v).d>=2.75)pebble(u,land(u,v),v,jog(.05,.17));
   }
   // 南崖石室。上方岩片跨过整幅步道，谷侧留采光缝。
   seed=73071;const big=lowPower?1:2;
@@ -211,6 +213,15 @@ export function* building({scene,lowPower=false}){
   yield;batch('steps-and-rock',mats.stone);
 
   // ---------- 草木 ----------
+  // 山顶平台两侧：坡面和石头里高的那个，每格 0.15 米。种在这里的照它落地，不会悬空
+  const X0=-19,Z0=-60,CELL=.15,NX=220,NZ=130,crown=new Float32Array(NX*NZ).fill(-99),solid=sheets.at(-1).p;
+  for(let k=0,f=0;k<solid.length;k+=9){
+    if(!(f++&8191))yield;
+    const [a,,b,c,,d,e,,g]=solid.subarray(k,k+9),x0=max(0,floor((min(a,c,e)-X0)/CELL)),x1=min(NX-1,floor((max(a,c,e)-X0)/CELL)),z0=max(0,floor((min(b,d,g)-Z0)/CELL)),z1=min(NZ-1,floor((max(b,d,g)-Z0)/CELL)),q=(c-a)*(g-b)-(d-b)*(e-a);
+    if(x0>x1||z0>z1||abs(q)<1e-6)continue;
+    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){const x=X0+(i+.5)*CELL-a,z=Z0+(j+.5)*CELL-b,u=(x*(g-b)-z*(e-a))/q,v=((c-a)*z-(d-b)*x)/q;if(u>=0&&v>=0&&u+v<=1)crown[j*NX+i]=max(crown[j*NX+i],solid[k+1]*(1-u-v)+solid[k+4]*u+solid[k+7]*v)}
+  }
+  const rest=(x,z,y)=>{for(const a of [-.15,0,.15])for(const b of [-.15,0,.15])y=min(y,max(land(x+a,z+b),crown[floor((z+b-Z0)/CELL)*NX+floor((x+a-X0)/CELL)]??-99)-.03);return y}; // 一丛的根散开十几厘米，照最低的一处
   const barked=0x6d5340;
   function branch(p,q,r,t,k0=1,k1=1){
     const d=(j)=>[sin(j*TAU/6),0,cos(j*TAU/6)];
@@ -221,7 +232,7 @@ export function* building({scene,lowPower=false}){
   }
   const sprays=[],greens=[0x6a7446,0x747c49,0x7e804c,0x657246,0x848450],unit=(x,y,z)=>{const l=hypot(x,y,z)||1;return [x/l,y/l,z/l]};
   function tree(x,z,h){
-    const y=z<-54&&abs(x)<18?40.4:ground(x,z)-.27,base=[x,y,z],fork=[x+h*.065,y+h*.5,z],heart=[x,y+h*.72,z];
+    const y=z<-54&&abs(x)<18?rest(x,z,40.4)-.15:land(x,z)-.27,base=[x,y,z],fork=[x+h*.065,y+h*.5,z],heart=[x,y+h*.72,z];
     branch(base,fork,h*.062,h*.035,.45,.8);
     const flower=rand()<.09,hue=floor(rand()*3);
     for(let j=0;j<5;j++){
@@ -249,7 +260,7 @@ export function* building({scene,lowPower=false}){
     if(j%8===0)yield;
     const x=range(-16,12),z=-49+(j%2?1:-1)*range(5.35,7.28);
     if(x<-11&&z>-49)continue;
-    tuft(x,40.42,z,range(.5,1.25),lowPower?5:7,pickOf(straw));
+    tuft(x,rest(x,z,40.42),z,range(.5,1.25),lowPower?5:7,pickOf(straw));
   }
   for(let j=0;j<(lowPower?330:560);j++){
     if(j%8===0)yield;
@@ -262,23 +273,23 @@ export function* building({scene,lowPower=false}){
     if(j%16===0)yield;
     const close=j%3>0,i=floor(rand()*11),t=rand(),[x,z]=close?at(i,t,(rand()>.5?1:-1)*(1.16+2.2*rand()**1.7)):[range(-64,64),range(-57,64)],d=station(x,z).d;
     if(d<path[close?i:0][3]+.12&&close||d<2.7||z<-39&&abs(x)<24||abs(x)<8&&abs(z+23)<8)continue;
-    const y=ground(x,z);tuft(x,y,z,range(.25,close?.62:.95),lowPower?4:6,pickOf(straw));
+    const y=land(x,z);tuft(x,y,z,range(.25,close?.62:.95),lowPower?4:6,pickOf(straw));
   }
-  for(const [x,z,w,d] of skirts)for(let k=0;k<(lowPower?2:4);k++){const [u,v]=skirt(x,z,w,d);if(station(u,v).d>2.75)tuft(u,ground(u,v),v,jog(.28,.62),lowPower?3:4,straw[floor(jog(0,4.99))])}
+  for(const [x,z,w,d] of skirts)for(let k=0;k<(lowPower?2:4);k++){const [u,v]=skirt(x,z,w,d);if(station(u,v).d>2.75)tuft(u,land(u,v),v,jog(.28,.62),lowPower?3:4,straw[floor(jog(0,4.99))])}
   yield;
   for(let j=0;j<(lowPower?170:330);j++){
     if(j%8===0)yield;
     const i=floor(rand()*11),[x,z]=at(i,rand(),(rand()>.5?1:-1)*range(1.7,4.2)),d=station(x,z).d;
     if(d<4||z<-39&&abs(x)<24||abs(x)<9&&abs(z+23)<9)continue;
-    shrub(x,ground(x,z),z,range(.7,1.5),rand()<.1?0xb99244:pickOf(greens));
+    shrub(x,land(x,z),z,range(.7,1.5),rand()<.1?0xb99244:pickOf(greens));
   }
   for(let j=0;j<(lowPower?150:320);j++){ // 坡上的灌木，和路离得远，只留往王舍城看的一面空着
     if(j%8===0)yield;
     const x=range(-66,66),z=range(-60,64),d=station(x,z).d;
     if(d<5||x<-14&&z<-36&&z>-56||abs(x)<9&&abs(z+23)<9||z<-39&&abs(x)<24)continue;
-    shrub(x,ground(x,z),z,range(.9,2.1),rand()<.06?0xb99244:pickOf(greens));
+    shrub(x,land(x,z),z,range(.9,2.1),rand()<.06?0xb99244:pickOf(greens));
   }
-  for(let j=0;j<26;j++){const x=range(-14,11),s=j%2?1:-1;if(x<-8&&s>0)continue;shrub(x,40.35,-49+s*range(6.3,7.4),range(.6,1.05),pickOf(greens))}
+  for(let j=0;j<26;j++){const x=range(-14,11),s=j%2?1:-1;if(x<-8&&s>0)continue;const z=-49+s*range(6.3,7.4);shrub(x,rest(x,z,40.35),z,range(.6,1.05),pickOf(greens))}
   // 落叶：石阶上、路边。多半被脚步扫到两边
   const fallen=[0xb5622c,0xc98a3a,0x9a5a32,0xd2a64c,0x8a7038];shade=0;
   for(let j=0;j<(lowPower?700:1700);j++){
