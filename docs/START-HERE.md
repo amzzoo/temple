@@ -59,5 +59,5 @@
 
 - `node --test test/<名>.test.js test/<名>-scene.test.js`：路走得通、面数、绘制次数。交出前跑 `npm run -s test:q`。
 - `node scripts/build-stall.mjs <名>`：建的时候主线程一口气停多久。
-- 画面用 `scripts/shot.mjs` 拍。整台机器同时只能开一个 Chrome，攒一批再拍。`scripts/shots/cost.mjs` 量每格毫秒。
+- 画面用 `scripts/shot.mjs` 拍。整台机器同时只能开一个 Chrome，攒一批再拍。`scripts/shots/cost.mjs` 量每格毫秒。新旧要比快慢，用 `scripts/shots/pair.mjs`：同一次 Chrome 里轮流打开新、旧，1280×720（也能比场景里某一件开、关）；用法在档头。
 - 照 `sutra/scene-rules.md` 第 7 节收尾。没有验的如实写出来。

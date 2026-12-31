@@ -29,7 +29,7 @@ export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   bamboo: [[-3.6, 11.9, 1.57], [3.7, -27.3, 3.14], [3.7, -27.3, 1.57]],
 };
 const SEEN = { sumeru: [[0, 24], [0, 2], [2, -72]], trayastrimsa: [[0, 201], [0, 40], [47, 80]], yama: [[0, 40]], naga: [[0, 20], [0, -100], [0, -190]], gijjhakuta: [[-28, 48.3], [-12, -49]], samye: [[86, 0], [34, 4], [6, 0]], jeta: [[24, 0], [57, 0], [-6, 0]], tushita: [[0, 231], [30, -60], [30, -20]], mogao: [[49, 32], [-30, 6], [-48.4, -30]], nirmanarati: [[0, 178], [-12, -40], [100, 10]], paranirmita: [[0, 178], [0, 60], [70, 60]] };
-const PAGE = `(()=>{
+export const PAGE = `(()=>{
   if(!window.__css){window.__css=1;const st=document.createElement('style');st.textContent='*{visibility:hidden!important}#scene{visibility:visible!important}';document.head.append(st);}
   const r=__js.scene.renderer;if(r.__timed)return;r.__timed=true;const g=r.getContext(),raw=r.render.bind(r),px=new Uint8Array(4),wait=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);
   const source=g.shaderSource.bind(g);g.shaderSource=(s,t)=>source(s,window.__strip?t.replace(/(if ?\\([^;{}]*\\)|\\{|;|\\n)\\s*discard;/g,(m,a)=>/alphaTest/.test(m)?m:a+';'):t);
