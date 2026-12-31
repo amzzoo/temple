@@ -5,7 +5,7 @@ import { Raw } from './native-carve.js';
 
 const { sin, cos, PI } = Math;
 export const SCROLL = [472, 96]; // naga-forms.js 的 BANDS.scroll（那个模组要 three，worker 里不载）；test/hero-last.test.js 对着
-export const TONE = [1, 1]; // 整件乘多少（细、中），和原来的平均色对上：hero-tone.mjs 量
+export const TONE = [0.822, 0.932]; // 整件乘多少（细、中），和原来的平均色对上：hero-tone.mjs 量
 export const LONG = 3.2, DROP = 1.1, STEPS = 6, LIFT = .018; // 一段多长、降多少（上面那一段的斜度；下面那一段照比例）、几级、最多高出级面多少
 const C = { gold: 0xe8a03c, silver: 0xd5e0e8, lapis: 0x16459c, shell: 0xf3ead8, pearl: 0xfff2dc, coral: 0xd23a34, jade: 0xb9d8c8, crystal: 0xbfe6ee, agate: 0x8e2f3a, navy: 0x0b2358 };
 const M = { gold: [1, 1, 0], silver: [.85, 1, 0], lapis: [0, 1, .06], shell: [0, .5, .02], pearl: [0, .8, .55], coral: [0, .5, .04], jade: [0, .5, .02], crystal: [0, 1, .3], agate: [0, .8, .03], navy: [0, 1, .04] };
