@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "bamboo", "name": "sample", "ref": "shots/bamboo-look-sample", "views": {"arrive2": {"eye": [0, 3.4, 45.5], "look": [0, 2.2, 8], "fov": 55}, "turn": {"eye": [3, 3, 8], "look": [-14, 2.6, -3], "fov": 55}, "pond": {"eye": [-2.5, 2.4, 28], "look": [-16, 0, 6], "fov": 55}, "grove": {"eye": [-12, 2.2, -12], "look": [-30, 4.5, -34], "fov": 55}, "shrine": {"eye": [0, 2.6, -34], "look": [0, 2, -48], "fov": 55}, "back": {"eye": [3, 3.6, -30], "look": [-6, 2, 12], "fov": 55}}}]}
