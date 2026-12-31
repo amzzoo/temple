@@ -4,7 +4,7 @@
 |---|---|---|
 | 尺寸 | | `shared/<地图>.js` 的哪一项 |
 
-- 量：贴 `node scripts/compare.mjs <现在的> <这一版>` 的表。
+- 量：贴 `node scripts/compare.mjs <文件夹名>` 的表。
 - 图：`full.jpg`、`near.jpg`，两版同一机位。
 - 没有验的：
 - 结果（选定的人填）：采用 / 落选 / 部分采用；理由一句；日期；接到哪个提交。

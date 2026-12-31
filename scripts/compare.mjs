@@ -1,8 +1,9 @@
 // 两版并排比（docs/COMPARE.md）。
-//   node scripts/compare.mjs <A> <B>            量：每一档的三角面、绘制次数、大小、程序字节（不开浏览器）
-//   node scripts/compare.mjs <A> <B> --serve    再开一个只有本机能连的网页，左右同一个镜头看；Ctrl+C 关
-// A、B：experiments/ 里的文件夹、一个 .js，或现有的地图名（例如 yama，比整处场景）。
-// 单件输出 build(T)，可以再有 buildHero(T)、buildFar(T)、views；整处输出 buildScene(…) 和 MAP。
+//   node scripts/compare.mjs <文件夹>            experiments/ 里的一个：A 是它的 current.js（没有就用 MAP 那张地图），B 是它的 model.js 或 scene.js
+//   node scripts/compare.mjs <A> <B>             两个文件夹、.js 或地图名（例如 yama）互相比
+//   … --serve                                    再开一个只有本机能连的网页，左右同一个镜头看；Ctrl+C 关
+// 印每一档的三角面、绘制次数、大小、程序字节，不开浏览器。
+// 单件输出 build(T)，可以再有 buildHero(T)、buildFar(T)、views、light；整处输出 buildScene(…) 和 MAP。
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PLACES, blank, stubs } from './build-stall.mjs'; import { setWorld } from '../shared/rules.js';
 const T = await import('../public/vendor/three.module.min.js'), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,6 +14,14 @@ export function locate(name) {
   const at = [name, `${name}/model.js`, `${name}/scene.js`, `experiments/${name}/model.js`, `experiments/${name}/scene.js`].map((p) => path.resolve(ROOT, p)).find((p) => p.endsWith('.js') && fs.existsSync(p));
   if (!at || !at.startsWith(ROOT + path.sep)) throw new Error('找不到：' + name);
   return { file: path.relative(ROOT, at).replaceAll('\\', '/') };
+}
+
+// 只给一个文件夹：自己找现有版和新版
+export async function pairOf(name) {
+  const b = locate(name), folder = path.posix.dirname(b.file), now = `${folder}/current.js`;
+  if (fs.existsSync(path.join(ROOT, now))) return [{ file: now }, b];
+  const { MAP } = await import(pathToFileURL(path.join(ROOT, b.file))); if (MAP) return [locate(MAP), b];
+  throw new Error(`${folder} 没有 current.js。照 experiments/_example/current.js 写一个，或直接给两个名字`);
 }
 
 export function measure(root) {
@@ -50,9 +59,9 @@ export const serve = (a, b, port = 3970) => new Promise((ok) => {
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2), web = args.includes('--serve'), names = args.filter((x) => x !== '--serve'); if (names.length !== 2) { console.error('用法：node scripts/compare.mjs <A> <B> [--serve]'); process.exit(2); }
-  const pair = names.map(locate);
+  const args = process.argv.slice(2), web = args.includes('--serve'), names = args.filter((x) => x !== '--serve'); if (names.length < 1 || names.length > 2) { console.error('用法：node scripts/compare.mjs <文件夹> 或 <A> <B> [--serve]'); process.exit(2); }
+  const pair = names.length === 1 ? await pairOf(names[0]) : names.map(locate);
   console.log('| 版 | 档 | 三角面 | 绘制 | 宽 × 高 × 深（米） | 建（毫秒） | 坏顶点 | 程序字节 |\n|---|---|---|---|---|---|---|---|');
-  for (const [i, at] of pair.entries()) { const { bytes, rows } = await weigh(at); for (const r of rows) console.log(`| ${'AB'[i]} ${names[i]} | ${r.tier} | ${r.faces} | ${r.draws} | ${r.size.join(' × ')} | ${r.ms} | ${r.bad} | ${bytes} |`); }
+  for (const [i, at] of pair.entries()) { const { bytes, rows } = await weigh(at); for (const r of rows) console.log(`| ${'AB'[i]} ${at.file.replace(/^experiments\/|^public\/scene3d\//, '')} | ${r.tier} | ${r.faces} | ${r.draws} | ${r.size.join(' × ')} | ${r.ms} | ${r.bad} | ${bytes} |`); }
   if (web) { const s = await serve(...pair); console.log(`http://127.0.0.1:${s.address().port}/`); }
 }

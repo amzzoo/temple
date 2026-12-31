@@ -1,21 +1,26 @@
 <!doctype html><meta charset="utf-8"><title>两版并排</title>
 <style>body{margin:0;font:14px sans-serif;background:#222;color:#eee}#row{display:flex}canvas{width:50vw;height:calc(100vh - 44px);display:block;touch-action:none}#bar{height:44px;display:flex;gap:8px;align-items:center;padding:0 10px}</style>
+<script type="importmap">{"imports":{"/public/shared/":"/shared/"}}</script>
 <div id="bar"><b>左 A · 右 B</b><span id="tools"></span><span id="say"></span></div><div id="row"><canvas></canvas><canvas></canvas></div>
 <script type="module">
 // 拖动转、滚轮远近；两边同一个镜头、同一组灯。整处场景用它自己的灯。
 import * as T from '/public/vendor/three.module.min.js';
-import { setWorld } from '/shared/rules.js';
+import { setWorld } from '/shared/rules.js'; // 场景里的 ../shared/… 由上面的 importmap 指到同一份
+import { viewsOf } from '/experiments/views.js';
 const pair = /*PAIR*/, say = (s) => { document.querySelector('#say').textContent = s; }, cam = new T.PerspectiveCamera(45, 1, .05, 2000), eye = new T.Vector3(4, 1.65, 6), at = new T.Vector3(0, 1, 0);
 const sides = await Promise.all([...document.querySelectorAll('canvas')].map(async (canvas, i) => {
   const r = new T.WebGLRenderer({ canvas, antialias: true }), scene = new T.Scene(), kit = await import('/' + pair[i].file); r.shadowMap.enabled = true; return { r, scene, kit, canvas, part: null, live: null };
 }));
+const lamps = sides.map((s) => s.kit.light).find(Boolean); // 有一边带了灯，两边都用它
 for (const [i, s] of sides.entries()) if (s.kit.buildScene) { setWorld({ map: pair[i].map ?? s.kit.MAP }); s.live = await s.kit.buildScene({ scene: s.scene, renderer: s.r, lowPower: false, signal: new AbortController().signal }); }
+  else if (lamps) await lamps(T, s.scene, s.r);
   else { const sun = new T.DirectionalLight(0xfff0d8, 2.4), floor = new T.Mesh(new T.CircleGeometry(60, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x9b8d74 })); sun.position.set(-20, 30, 25); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 120 }); floor.position.y = -.02; floor.receiveShadow = true; s.scene.background = new T.Color(0xc9dde3); s.scene.add(sun, floor, new T.HemisphereLight(0xfff7ea, 0xd8cbb5, 1.4)); }
 const button = (name, f) => { const b = document.createElement('button'); b.textContent = name; b.onclick = f; document.querySelector('#tools').append(b, ' '); };
 const tier = (k) => { for (const s of sides) if (!s.kit.buildScene) { s.part?.userData.dispose(); s.part = (s.kit[k] ?? s.kit.build)(T); s.part.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); s.scene.add(s.part); } };
 const look = ([x, y, z, a, b, c, fov = 45]) => { eye.set(x, y, z); at.set(a, b, c); cam.fov = fov; };
 for (const [k, n] of [['buildHero', '近档'], ['build', '中档'], ['buildFar', '远档']]) if (sides.some((s) => s.kit[k])) button(n, () => tier(k));
-const views = sides[0].kit.views ?? sides[1].kit.views ?? {}; for (const [k, v] of Object.entries(views)) button(k, () => look(v)); if (Object.keys(views).length) look(Object.values(views)[0]); tier('build');
+tier('build'); const part = sides[0].part ?? sides[1].part, views = { ...(part && viewsOf(T, part)), ...sides[1].kit.views, ...sides[0].kit.views };
+for (const [k, v] of Object.entries(views)) button(k, () => look(v)); if (part) look(Object.values(views)[0]);
 const row = document.querySelector('#row'); let held = null; row.onpointerdown = (e) => { held = [e.clientX, e.clientY]; }; onpointerup = () => { held = null; };
 onpointermove = (e) => { if (!held) return; const d = new T.Spherical().setFromVector3(eye.clone().sub(at)); d.theta -= (e.clientX - held[0]) * .005; d.phi = Math.min(3, Math.max(.1, d.phi - (e.clientY - held[1]) * .005)); eye.setFromSpherical(d).add(at); held = [e.clientX, e.clientY]; };
 row.addEventListener('wheel', (e) => { e.preventDefault(); eye.sub(at).multiplyScalar(e.deltaY > 0 ? 1.1 : .9).add(at); }, { passive: false });

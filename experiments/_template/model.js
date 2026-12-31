@@ -9,5 +9,5 @@ const make = (T, sides) => {
 export const buildHero = (T) => make(T, 64); // 近看（2 米）。只做一档的话，只留 build
 export const build = (T) => make(T, 24);     // 平常
 export const buildFar = (T) => make(T, 8);   // 远处
-// 对照机位：眼睛 x y z、看向 x y z、垂直视角。两版用同一组
-export const views = { full: [4, 1.65, 6, 0, 1, 0, 45], near: [0, 1.65, 2.6, 0, 1.2, 0, 60] };
+// 对照机位不写就照实物大小自动取（experiments/views.js）。要看特定的角度才写：
+// export const views = { eave: [眼 x, y, z, 看向 x, y, z, 垂直视角] };
