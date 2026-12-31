@@ -105,8 +105,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const coils = PILLARS.filter((p) => p.dragon), at = (p) => [p.x, HY, p.z];
   await fin.rest(); many('pillar', await fine(pillar({ low })), plainPillars(false).map(at)); await fin.rest(); many('pillar-tall', await fine(pillar({ H: NAVE.y - HALL.high, r: .92, low })), plainPillars(true).map(at));
   await fin.rest(); many('dragon-pillar', await fine(pillar({ H: 9 / 1.7, r: .54, coil: true, low })), coils.map((p) => [p.x, HY, p.z, p.x > 0 ? PI / 2 : PI / 2, 1.7])); await fin.rest();
-  await kits; signal?.throwIfAborted(); await fin.rest(); one('throne', await fine(P.throne()), THRONE.x, HY, THRONE.z, 0, 1.7, { thin: true }); // 师子座、天缯、宝盖：照原来的依据放大 1.7 倍
-  await fin.rest(); many('silks', kit.get('silkLayers'), [0, 1, 2].map((i) => [0, HY + (1.98 + i * .19) * 1.7, THRONE.z + .25, 0, (1.2 - i * .1) * 1.7, 1.7, (1.75 - i * .14) * 1.7]), Array(3).fill(P.DYE.silks), { thin: true });
+  await kits; signal?.throwIfAborted(); await fin.rest(); const even = 0xededed; many('throne', await fine(P.throne()), [[THRONE.x, HY, THRONE.z, 0, 1.7]], [even], { thin: true }); // even：整座压暗一成半，和高精度的那一件远看一样亮；只调明暗，不改颜色（#783）
+  // 师子座、天缯、宝盖：照原来的依据放大 1.7 倍
+  await fin.rest(); many('silks', kit.get('silkLayers'), [0, 1, 2].map((i) => [0, HY + (1.98 + i * .19) * 1.7, THRONE.z + .25, 0, (1.2 - i * .1) * 1.7, 1.7, (1.75 - i * .14) * 1.7]), Array(3).fill(even), { thin: true });
   await fin.rest(); one('throne-canopy', P.dress(coarse(kit.get('silkCanopy'), low ? .12 : .075)), 0, HY + 9, THRONE.z + .3, 0, 1.5, { thin: true }); await fin.rest();
   for (const high of [false, true]) many(high ? 'seats-high' : 'seats-low', await fine(P.seatRow(high, low)), ROWS.filter((r) => r.high === high).map((r) => [r.x, HY, r.z, r.x > 0 ? PI : 0]), null, { thin: true });
   await fin.rest(); many('meal', P.dress(coarse(kit.get('meal'), low ? .16 : .1)), ROWS.flatMap((r) => [-2, -1, 0, 1, 2].map((i) => [r.x - Math.sign(r.x) * .98, HY + (r.high ? .62 : .26), r.z + i * 2.3, PI / 2, .95])), null, { thin: true });
