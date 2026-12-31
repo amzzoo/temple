@@ -1,7 +1,4 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots":[
+{"map":"bamboo","name":"b","ref":"feat/bamboo-look","views":{"entry":{"eye":[0,3.4,45.5],"look":[0,3.2,8],"fov":55},"shrine":{"eye":[0,2.6,-38],"look":[0,2,-48],"fov":55}}},
+{"map":"gijjhakuta","name":"g","ref":"feat/bamboo-look","views":{"hut":{"eye":[-6,10.5,37],"look":[3,6,43],"fov":50}}}
+]}
