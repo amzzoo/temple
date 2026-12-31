@@ -188,7 +188,7 @@ export async function buildScene(ctx) {
   scene.fog.near = 26; scene.fog.far = 170;
   const tones = () => {
     const n = night(t), d = n.dawn;
-    sun.color.lerpColors(moon, rose, d); sun.intensity = .36 + .84 * d; air.color.lerpColors(skyDark, skyPale, d); air.groundColor.lerpColors(floorDark, floorPale, d); air.intensity = .95 + .8 * d;
+    sun.color.lerpColors(moon, rose, d); sun.intensity = .36 + .84 * d; air.color.lerpColors(skyDark, skyPale, d); air.groundColor.lerpColors(floorDark, floorPale, d); air.intensity = 1.3 + .45 * d;
     scene.fog.color.lerpColors(fogDark, fogPale, d); skyU.dawn.value = d;
     const alive = [0, 0, 0]; for (const l of lamps) { const a = 1 - smooth(l.off - .7, l.off + .25, t); if (a > 0) alive[l.off < 33 ? 0 : l.off < 43 ? 1 : 2] += a; }
     const relight = smooth(LOOP - 4, LOOP, t); U.lampLevel.value.fromArray(alive.map((v, i) => Math.max(v / Math.max(1, lit.count[i]), relight)));
@@ -211,7 +211,7 @@ export async function buildScene(ctx) {
       if (fixed === null && started) { t += dt; if (t >= LOOP) t -= LOOP; }
       P.uTime.value = tms * .001 % 3600;
       if (camera) P.uFocal.value = (ctx.renderer?.domElement?.height ?? 800) / (2 * Math.tan(camera.fov * Math.PI / 360));
-      if (focus && !own && t < 20 + 1e-6 || focus && !own && t < 40) { const d = Math.hypot(focus.x - BENCH.x, focus.z - BENCH.z); near = d < 1.7 ? near + dt : 0; if (near > 1) lightOwn(mine.reduce((a, b) => (Math.abs(b.x - focus.x) < Math.abs(a.x - focus.x) ? b : a))); }
+      if (focus && !own && t < 48) { const d = Math.hypot(focus.x - BENCH.x, focus.z - BENCH.z); near = d < 1.7 ? near + dt : 0; if (near > 1) lightOwn(mine.reduce((a, b) => (Math.abs(b.x - focus.x) < Math.abs(a.x - focus.x) ? b : a))); }
       if (own && t > 52 && t < LOOP - 4) own0();               // 天亮前和别的灯一样灭了：经里只剩那一盏
       monks.update(tms, focus);
       monks.group.traverse((o) => { if (o.isMesh) patch(o.material, U); });
