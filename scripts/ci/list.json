@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "gijjhakuta", "name": "gijjhakuta-before", "ref": "fix/temple-south-sources", "views": {"ascent": {"eye": [-30.55, 1.92, 50.65], "look": [-17, 7, 38], "fov": 60}, "near": {"eye": [-6, 10.5, 37], "look": [3, 6, 43], "fov": 55}, "mid": {"eye": [-1, 21, 9], "look": [8, 16, 18], "fov": 55}, "top": {"eye": [30, 44, -30], "look": [0, 8, 30], "fov": 60}}}, {"map": "gijjhakuta", "name": "gijjhakuta-after", "ref": "feat/temple-south-small", "views": {"ascent": {"eye": [-30.55, 1.92, 50.65], "look": [-17, 7, 38], "fov": 60}, "near": {"eye": [-6, 10.5, 37], "look": [3, 6, 43], "fov": 55}, "mid": {"eye": [-1, 21, 9], "look": [8, 16, 18], "fov": 55}, "top": {"eye": [30, 44, -30], "look": [0, 8, 30], "fov": 60}}}, {"map": "bamboo", "name": "bamboo-before", "ref": "fix/temple-south-sources", "views": {"hall": {"eye": [-2, 4.6, 11], "look": [-13, 2.6, -1], "fov": 55}, "inside": {"eye": [-12, 2.3, 6.5], "look": [-13, 2.4, -2], "fov": 60}, "both": {"eye": [0, 7, 20], "look": [0, 2, -5], "fov": 60}}}, {"map": "bamboo", "name": "bamboo-after", "ref": "feat/temple-south-small", "views": {"hall": {"eye": [-2, 4.6, 11], "look": [-13, 2.6, -1], "fov": 55}, "inside": {"eye": [-12, 2.3, 6.5], "look": [-13, 2.4, -2], "fov": 60}, "both": {"eye": [0, 7, 20], "look": [0, 2, -5], "fov": 60}}}]}
