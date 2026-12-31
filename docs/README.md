@@ -42,7 +42,7 @@
 - `docs/sutra/places/`：一处场景一份；截图在 `img/`。
 - `docs/sutra/figures/`：一类人物一份。
 - 每条标「经」「论」「注疏」「史」或「设计」。「设计」是我们自己定的，不能当成经文；「待核」是还没有核对原文。
-- `docs/sutra/drafts/`：Codex 第一轮（山水寺院和 32 个经景）的十份底稿，从 [`landscape.md`](sutra/drafts/landscape.md) 进。可以当线索，用之前要核对原文；和 `docs/sutra/` 不同时，以 `docs/sutra/` 为准。
+- `docs/sutra/drafts/`：Codex 第一轮（山水寺院和 32 个经景）的十份底稿，从 [`landscape.md`](sutra/drafts/landscape.md) 进。可以当线索，用之前要核对原文；和 `docs/sutra/` 不同时，以 `docs/sutra/` 为准。旧版观览现在只留色界诸天、云处游行地、阿修罗宫、七宝池、见宝塔，三十三天只给忉利天的 `?compare` 用；其余新场景已有，拿掉了。
 
 ## 加新文档
 

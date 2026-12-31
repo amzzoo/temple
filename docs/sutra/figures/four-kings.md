@@ -64,7 +64,7 @@
 
 | 图 | 年代 | 许可 | 怎么用 |
 |---|---|---|---|
-| [毗沙门天王渡海图](https://commons.wikimedia.org/wiki/File:Vaishravana_riding_across_the_waters._61,8x54,7cm_From_Dunhuang,_Cave17._Five_Dynasties,_mid-10th_century_AD._British_Museum..jpg)，敦煌藏经洞绢画，大英博物馆 1919,0101,0.45（斯坦因编号 Ch.0018） | 大英博物馆作唐，9 世纪；维基共享的页面作五代，10 世纪中。两说并列 | 维基共享标公有领域 | 只看图写提示词；没有把图交给 Tripo，也没有放进仓库 |
+| [毗沙门天王渡海图](https://commons.wikimedia.org/wiki/File:Vaishravana_riding_across_the_waters._61,8x54,7cm_From_Dunhuang,_Cave17._Five_Dynasties,_mid-10th_century_AD._British_Museum..jpg)，敦煌藏经洞绢画，大英博物馆 1919,0101,0.45（斯坦因编号 Ch.0018） | 9 世纪：[馆方条目](https://artsandculture.google.com/asset/vaishravana-riding-across-the-waters-a-painting-on-silk/WgFlLfH_LFShPg?hl=en)写 800–899 年，37.6 × 26.6 厘米。维基共享的档名写五代、10 世纪中、61.8 × 54.7 厘米，没有找到出处，不用；也不要和斯坦因另一幅骑马的毗沙门（Ch. xxxvii.002）混 | 维基共享标公有领域 | 只看图写提示词；没有把图交给 Tripo，也没有放进仓库 |
 
 文字描述：斯坦因《The Thousand Buddhas》（1921）图版 XLV，[古登堡计划全文](https://gutenberg.org/cache/epub/67358/pg67358-images.html)，原文读过。
 

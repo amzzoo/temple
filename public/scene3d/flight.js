@@ -33,9 +33,13 @@ export function flySpotOf(spot, f, tms) {
 }
 
 // 飞到离地 up 米时平常的镜头：在身后 8 米、往下看 22 度，看得到前面和地平线，人约占画面高的七分之一；
-// 离地 6 米以内多往下看到 34 度、退到 9 米，正下方的影子还在画面里；up 0 到 3 米慢慢接过来，6 到 10 米慢慢放平。aim：看着脚上面几米
+// 高低都一样，正下方的影子离地 3 米以内看得到。up 0 到 3 米慢慢接过来。aim：看着脚上面几米
 const ease = (v) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
-export function flyView(up) { const low = ease((10 - up) / 4); return { pitch: .38 + .22 * low, dist: 8 + low, aim: 1.5 - .5 * low, on: ease(up / 3) }; }
+export function flyView(up) { return { pitch: .38, dist: 8, aim: 1.5, on: ease(up / 3) }; }
+
+// 场景把镜头和「看着的地方」之间的东西打成网点（near-far.js 的 PEEK）。走路时那里在头顶上面 lift 米，脚下的东西才不会被挖开；
+// 飞着时脚下是空的，低到身子中间，从头到脚都看得见。回要低几米
+export const bodyDrop = (up, lift) => Math.max(0, lift - .7) * ease(up / 3);
 
 // 镜头 eye 看着在空中的人 focus：从人往镜头，前几米里没有屋顶、墙、山（最多回 want 米）。细的（柱、树干）不算挡着，
 // 只是镜头不停在它里面；ground(x, z)：画面上的地面，高过人的脚才算山壁
