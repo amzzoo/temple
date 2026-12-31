@@ -1,9 +1,9 @@
 // 静山寺 · 落地（#787）：东西看着浮，多半是少了这几样——有方向的光投下来的影子、脚下一圈接触暗、说得出大小的地面、不太近的雾。
-// 检查表、每处量到的数、参数怎么挑：docs/sutra/grounded.md。这里是两样现成的：
+// 检查表、每处量到的数、参数怎么挑：docs/sutra/finish.md「落地」。这里是两样现成的：
 // 一、sunShade：自己写着色器的场景（不用 three 的灯）也能有太阳的影子。东西不动，全场只画一次深度；着色器里 sunlit(世界坐标, 法线) 取一次，1 是照得到，0 是影子里。
 //   const shade = sunShade({ renderer, dir, box: { x0, x1, y0, y1, z0, z1 }, size }); Object.assign(材质的 uniforms, shade.uniforms);
 //   await shade.draw([{ geometry, all: Float32Array(16 × n) }…], 让出主线程的 rest)；画好以前 sunReady 是 0，没有影子；淡入由场景把 sunReady 从 0 推到 1。
-//   用 three 的灯的场景不用它：开 castShadow，照 docs/sutra/grounded.md 的参数。
+//   用 three 的灯的场景不用它：开 castShadow，照那一节的参数。
 // 二、接触暗：墙脚、柱脚、栏脚一条暗。平地用 ground-shadow.js 的 contacting 和 CONTACT；一层层高上去的（台、廊、圆台）用 distances：每一点自己说离这一层的墙多远。
 import * as T from '../vendor/three.module.min.js';
 import { contacting } from './ground-shadow.js';
@@ -15,10 +15,9 @@ float sunlit(vec3 p,vec3 N){
   if(sunReady<=0.) return 1.;
   vec3 q=(sunView*vec4(p+N*.09,1.)).xyz; if(min(min(q.x,q.y),min(1.-q.x,1.-q.y))<0.||q.z>1.) return 1.;
   vec2 e=vec2(sunTexel); float s;
-  #ifdef FIN_LOW
-    s=texture(sunDepth,q);
-  #else
-    s=.25*(texture(sunDepth,q+vec3(-.4,-1.1,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(1.1,-.4,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(.4,1.1,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(-1.1,.4,0.)*e.xyx*vec3(1.,1.,0.)));
+  s=.25*(texture(sunDepth,q+vec3(-0.4,-1.1,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(1.1,-0.4,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(0.4,1.1,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(-1.1,0.4,0.)*e.xyx*vec3(1.,1.,0.)));
+  #ifndef FIN_LOW // 再往外一圈：影子的边不会一格格的
+    s=s*.45+.1375*(texture(sunDepth,q+vec3(-2.2,-0.9,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(-0.9,2.2,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(2.2,0.9,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(0.9,-2.2,0.)*e.xyx*vec3(1.,1.,0.)));
   #endif
   return mix(1.,s,sunReady); }
 `;

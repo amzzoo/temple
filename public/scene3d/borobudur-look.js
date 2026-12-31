@@ -27,7 +27,7 @@ vec3 glowing(vec3 haze,vec2 dir){ return mix(haze,mix(vec3(.74,.300,.155),vec3(1
 // 天色：dawn 从 0（天将亮）到 1（日出）
 const mixc = (a, b) => (t, out) => out.setRGB(...a.map((v, i) => v + (b[i] - v) * t));
 // 光的强弱（#787）：天亮以后主光 key 比天光 air 强，石头才一面暖亮、一面冷暗；lamp 是天亮时龛里那点光剩多少
-export const MOOD = { key: 7.5, air: 1.4, lamp: .12, exposure: 1.0 };
+export const MOOD = { key: 7.5, air: 1.61, lamp: .12, exposure: 1.0 };
 export const TINT = { haze: mixc([.180, .212, .310], [.60, .535, .490]), sky: mixc([.40, .52, .80], [.50, .66, 1.0]), ground: mixc([.20, .20, .22], [.40, .32, .25]), east: mixc([.30, .185, .15], [.34, .20, .10]) };
 
 export function sky(U, low) {

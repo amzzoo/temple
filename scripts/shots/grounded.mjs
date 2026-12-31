@@ -1,4 +1,4 @@
-// 落地检查（#787，docs/sutra/grounded.md）：同一次打开里到几处，同类机位各拍一张，逐项开关再拍；墙脚、柱脚往外每隔一段的地面亮度由 grounded.py 从图上量。
+// 落地检查（#787，docs/sutra/finish.md「落地」）：同一次打开里到几处，同类机位各拍一张，逐项开关再拍；墙脚、柱脚往外每隔一段的地面亮度由 grounded.py 从图上量。
 //   MSYS_NO_PATHCONV=1 node scripts/shot.mjs <repo> "enter&debug&lang=zh&go=jeta" <out.png> "__js.S.status==='live'" 60 scripts/shots/grounded.mjs [哪几处，逗号分开] [phone]
 //   python scripts/shots/grounded.py <out 去掉 .png>
 // 每处：views = { 名字: { cam, look, at 人站哪里, foot: [脚边的点 x, y, z, 往外的方向 nx, nz, 沿着边的长] } }；mods = { 开关: 在画以前对 scene 做的事 }
