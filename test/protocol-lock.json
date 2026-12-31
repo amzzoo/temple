@@ -3,7 +3,7 @@
   "why": "飞改成悬停，高度进协议（#788）",
   "files": {
     "shared/rules.js": "1e2e203bec52a2e37d3eb93d0373621babbb614a8c34ce1524422178ca445464",
-    "shared/room.js": "54a40d41cf908e4d9be24bc3ccea38679ffe5458edca877d32dec391587c986b",
+    "shared/room.js": "ba66bb7494021989adab6a989e7dd99e5c4e9e6481f550bc13abcb17cfbd60b1",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",

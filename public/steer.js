@@ -73,6 +73,7 @@ export function createPilot({ me, yaw, held, send, ms, turned, now = () => perfo
     const h = lift > 0 ? WORLD.flyHigh : lift < 0 ? cm(floor + 1) : from.h;
     let run = dir && flyAhead(from, dir, h, was?.slide), slide = !!dir && (!run || run.slide);
     if (lift > 0 && run?.slide) run = null; // 前面是墙、又按着升高：贴着墙直着上去，上面空了再往前
+    if (lift > 0 && dir && !run && glide(from, { x: c.x, z: c.z, h }, WORLD).h - from.h < .2) { lift = 0; run = flyAhead(from, dir, from.h, true); slide = true; } // 在檐下升不上去：先平着飞出来
     const m = run ? { x: run.x, z: run.z, ...(lift ? { h } : {}) } : lift > 0 ? { h } : lift < 0 ? (stand ? { x: cm(c.x), z: cm(c.z), land: true } : { h }) : {};
     const same = !change && aim && ['x', 'z', 'h'].every((k) => m[k] === aim[k] || Math.abs(m[k] - aim[k]) < 1);
     was = { dir, lift, slide, took };

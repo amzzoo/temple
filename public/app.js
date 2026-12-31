@@ -471,6 +471,7 @@ function land(then) { // 直着落；脚下不能站就先飞到最近能站的�
 let flyShown = null;
 function showFly() { // 按钮：飞 ⇄ 降落；手机上飞的时候多两个按住的钮
   const up = inAir(); if (up === flyShown) return; flyShown = up;
+  if (up && !store.get('js_fly', 0)) { store.set('js_fly', 1); toast(t(matchMedia('(pointer:coarse)').matches ? 'fly_touch' : 'fly_on'), 7000); } // 怎么飞：这台机器第一次才说
   const b = $('#bar [data-act="fly"]'), s = b.querySelector('span'); s.dataset.i18n = up ? 'a_land' : 'a_fly'; s.textContent = t(s.dataset.i18n); b.setAttribute('aria-label', s.textContent); b.title = s.textContent + (Cmd.keys.fly ? ` (${Cmd.keys.fly.toUpperCase()})` : ''); b.classList.toggle('up', up);
   document.body.classList.toggle('flying', up);
   if (!up) for (const k of ['up', 'down']) Steer.held.delete(k);
@@ -647,7 +648,7 @@ const Act = {
     if (!WORLD.fly) return toast(t('fly_no'));
     if (inAir()) return walker.tag() === 'land' ? undefined : land();
     const c = here(S.people.get(S.me));
-    flyOn([{ h: Math.min(WORLD.flyHigh, Math.round((groundAt(c.x, c.z) + FLY_UP) * 100) / 100) }], { then: () => toast(t(matchMedia('(pointer:coarse)').matches ? 'fly_touch' : 'fly_on'), 7000) });
+    flyOn([{ h: Math.min(WORLD.flyHigh, Math.round((groundAt(c.x, c.z) + FLY_UP) * 100) / 100) }]);
   },
   gassho: () => doAct('gassho'),
   muyu: () => doAct('muyu'),

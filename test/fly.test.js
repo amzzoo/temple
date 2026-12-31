@@ -145,6 +145,28 @@ test('导航走过去：在空中先升到过得去的高度、平飞、落在�
   assert.equal(flyRoute({ ...SOUTH, h: 4 }, { x: 0, z: INDRA.z }, T), null);
 });
 
+test('导航：比天花板高的东西挡在中间就转一次弯；出口在门洞里就在外面降低再飞进去；兜率天从落脚处、忉利天随便哪里都不用落地改走', () => {
+  let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (const [k, to, near] of [['tushita', { x: -116, z: -225.5 }, true], ['trayastrimsa', { x: 0, z: 211 }, false]]) {
+    const w = HEAVENS[k]; for (let n = 0; n < 25;) {
+      const a = near ? { x: rnd() * 2 - 1, z: 230 + rnd() * 2 } : { x: rnd() * 400 - 200, z: rnd() * 400 - 200 }; if (!walkable(a.x, a.z, w)) continue;
+      const { clock, join, move, at } = setup(k), p = join(1, a); move(p, { h: groundAt(a.x, a.z, w) + 4 }); clock.t += 4000; n++; if (!airborne(p, clock.t)) continue; // 殿里起飞不了
+      const legs = flyRoute(at(p), to, w); assert.ok(legs, `${k} ${JSON.stringify(a)}`);
+      for (const m of legs) { assert.equal(move(p, m).reply.length, 0, k); if (m.x !== undefined) assert.deepEqual([p.dx, p.dz], [m.x, m.z], `${k} ${JSON.stringify([a, m])}`); clock.t += legMs(p) + 300; }
+      assert.ok(!airborne(p, clock.t) && edgeAt(at(p), w), k);
+    }
+  }
+});
+
+test('檐下起飞：头顶有东西就停在它下面（头不过 3.1 米），平着飞出来才升得上去；按着空格和 W 也出得来', () => {
+  let s = 7, n = 0; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 6000 && n < 12; i++) {
+    const a = { x: rnd() * 400 - 200, z: rnd() * 400 - 200 }; if (!walkable(a.x, a.z, T) || !solidAt(a.x, a.z, 1, T, .4)) continue;
+    const { clock, join, move, at } = setup(), p = join(1, a); if (!move(p, { h: 40 }).events.length) continue; n++; clock.t += 9000; assert.ok(at(p).h + 1.8 <= 3.11, JSON.stringify([a, at(p)]));
+  }
+  assert.ok(n >= 8, `${n}`); const b = browser({ x: -95.6, z: 90 }), out = Math.PI * 1.5; assert.ok(solidAt(-95.6, 80, 1, T, .4)); b.p.z = b.p.dz = b.me.z = b.me.dz = 80; b.turn(out); b.held.add('Space'); b.held.add('KeyW'); b.wait(7000); assert.ok(b.at().h > 10 && b.at().x > -95, JSON.stringify(b.at()));
+});
+
 test('在空中不能礼拜、合掌、鞠躬、坐下、从入口换图；落地就可以；也不能向天上的人鞠躬', () => {
   const { clock, room, join, move } = setup(), p = join(1, { x: 0, z: 211 }), q = join(2, { x: 1, z: 210 }); move(p, { h: 4 }); clock.t += 5000;
   for (const a of ['worship', 'gassho', 'muyu']) assert.equal(reason(room.act(p.id, a)), 'fly', a);
@@ -213,6 +235,7 @@ test('样子：停着直立、往前飞前倾；影子越高越淡；镜头不�
   flySpotOf(go, f.at('a', p, 10, 0), 0); flySpotOf(stay, f.at('b', { ...p, dz: 0 }, 10, 0), 0); flySpotOf(low, { h: 3, lean: 0 }, 0); flySpotOf(none, null, 0);
   assert.equal(go.y, 30); assert.ok(go.pitch > .8 && stay.pitch < .2 && stay.shade < low.shade && low.shade < 1); assert.equal(none.y, 0); assert.equal(none.shade, undefined);
   const eye = (z, y) => openArm({ x: 24, y, z }, { x: 24, y: y + 1, z: z + 9 }, 9); assert.ok(eye(105, 12) < 4, `${eye(105, 12)}`); assert.equal(eye(105, 60), 9);
+  assert.ok(openArm({ x: 12, y: 11.2, z: 130.5 }, { x: 15, y: 13, z: 138 }, 8.2) > 5, '身后一根宝柱：镜头不缩'); assert.ok(openArm({ x: 0, y: 5, z: 0 }, { x: 0, y: 6, z: 9 }, 9, { flySolid: [] }, (x, z) => (z > 5 ? 20 : 0), 3) < 5, '石壁也挡');
 });
 test('算得快：服务器查一段两百米的平飞、浏览器贴着墙找滑的方向', () => {
   const t = cpuMs(); for (let i = 0; i < 200; i++) glide({ x: i % 40 - 20, z: 205, h: 60 }, { x: 0, z: 0, h: 60 }, T); const a = (cpuMs() - t) / 200, t1 = cpuMs(); for (let i = 0; i < 100; i++) flyAhead({ x: 24, z: 130.5, h: 10 }, { x: 0, z: -1 }, 10, true, T); const b = (cpuMs() - t1) / 100;

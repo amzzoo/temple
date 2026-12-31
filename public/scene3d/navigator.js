@@ -17,7 +17,7 @@ export const exitKeys = (w = WORLD) => Object.keys(w.objects).filter((k) => w.ob
 export function exitSpot(key, from, { fly = false, w = WORLD } = {}) {
   const o = w.objects[key], can = (p) => !!(p && (fly ? flyRoute(from, p, w) : findPath(from, p, w)));
   if (!o.edge) { const p = approachPoint(key, from, w); return can(p) ? p : null; }
-  const steps = [0, -.45, .45, -.9, .9];
+  const steps = fly ? [0, -.8, .8] : [0, -.45, .45, -.9, .9];
   for (const a of steps) for (const b of steps) {
     const p = { x: Math.round((o.x + a * o.hw) * 100) / 100, z: Math.round((o.z + b * o.hd) * 100) / 100 };
     if (can(p)) return p;

@@ -79,7 +79,7 @@ export function clearPath(a, b, w = WORLD) {
 // 地图写：fly: true；elevation(x, z) 地面多高；flyBounds 活动范围（多边形，没写就是 walk 的外框，外面是远景，#718）；flyHigh 最高飞到哪里；
 // flySolid 碰得到的东西：[{ x, z, r, r0?, low?, high, gap? }]，圆柱或环，方的写 hx、hz（半宽，r 是外接圆）；low、high 是离地几米到几米，
 // gap: { a, hw, low } 是环上朝 a 的门道，低于 low 可以过。
-const BODY = .8, HEAD = 1.8, CLEAR = 1, DEEP = 2; // 人离墙至少几米；人多高；悬停时离地至少几米；起飞的地方最多陷在高物的边里几米（贴着墙站）
+const BODY = .8, HEAD = 1.8, CLEAR = 1, DEEP = 2, EAVE = 3.1, UNDER = .3; // 人离墙至少几米；人多高；悬停时离地至少几米；起飞的地方最多陷在高物的边里几米（贴着墙站）；陷进 UNDER 米以上算站在檐下，头顶最高到 EAVE（各处的檐、篷最低 3.2 米）
 export const groundAt = (x, z, w = WORLD) => (w.elevation ? w.elevation(x, z) : 0);
 function inBounds(x, z, w) {
   const g = geo(w);
@@ -118,7 +118,7 @@ export function glide(a, b, w = WORLD, land = false, slack = .008) {
   const look = (p) => { const up = p.h - groundAt(p.x, p.z, w); return { p, up, deep: near.map((o) => depthIn(o, p.x, p.z, up)) }; };
   const ok = (was, now) => (inBounds(now.p.x, now.p.z, w) || (!inside && Math.hypot(now.p.x - a.x, now.p.z - a.z) < 3))
     && (land ? now.up > -.05 : now.up >= CLEAR - slack || now.up >= was.up - 1e-6)
-    && now.deep.every((d, i) => d <= slack || d <= was.deep[i] + 1e-6);
+    && now.deep.every((d, i) => d <= slack || (d <= was.deep[i] + 1e-6 && (d <= UNDER || land || now.up <= was.up + 1e-6 || now.up + HEAD <= EAVE)));
   const T = legTime(a, to); let was = look(a), s0 = 0;
   for (let k = 1, n = Math.ceil(T / STEP); k <= n; k++) {
     const s1 = Math.min(T, k * STEP), now = look(k === n ? to : alongLeg(a, to, s1));
@@ -135,16 +135,42 @@ function flyTo(a, b, w) {
   return end.clear ? { ...end, clear } : { x: r2(a.x), z: r2(a.z), h: r2(a.h), clear: false };
 }
 // 站在 a（没有 h）或悬停在 a，飞过去落在 b 要送的几段：先升到飞得过去的高度，平飞，再直着落。飞不到是 null
-export function flyRoute(a, b, w = WORLD) {
+export function flyRoute(a, b, w = WORLD, turn = true) {
   if (!walkable(b.x, b.z, w)) return null;
   const floor = groundAt(a.x, a.z, w), from = { x: a.x, z: a.z, h: a.h ?? floor }, foot = groundAt(b.x, b.z, w);
   for (let h = a.h ?? Math.min(w.flyHigh, floor + FLY_UP); ; h = Math.min(w.flyHigh, h + 4)) {
     const top = { ...from, h }, over = { x: b.x, z: b.z, h };
-    if (h !== from.h && !glide(from, top, w).clear) return null; // 头顶有东西：再高也一样
+    if (h !== from.h && !glide(from, top, w).clear) return a.h === undefined || !turn ? null : via(from, b, foot, w); // 头顶有东西：再高也一样
     if (glide(top, over, w).clear && glide(over, { ...over, h: foot }, w, true).clear)
       return [...(h !== from.h ? [{ h: r2(h) }] : []), ...(Math.hypot(b.x - a.x, b.z - a.z) > .05 ? [{ x: b.x, z: b.z }] : []), { x: b.x, z: b.z, land: true }].map((m) => ({ ...m, fly: true }));
-    if (h >= w.flyHigh) return null;
+    if (h >= w.flyHigh) return a.h === undefined || !turn ? null : via(from, b, foot, w);
   }
+}
+// 直着飞不过去的时候（只给导航用，手动飞碰到就停）：升到顶，在旁边找一个点转一次弯；落脚处头顶有东西（门洞里）就先在外面降低，再低低地飞进去；自己头顶有东西（树下、檐下）就先平着飞出来
+function via(a, b, foot, w) {
+  const high = w.flyHigh, up = (p, h = high) => ({ x: p.x, z: p.z, h }), low = foot + FLY_UP, top = up(a), send = (list) => list.map((m) => ({ ...m, fly: true }));
+  if (a.h !== high && !glide(a, top, w).clear) {
+    for (const p of around(a, 24)) { const q = up(p, a.h); if (p.r && inBounds(q.x, q.z, w) && glide(q, up(q), w).clear && glide(a, q, w).clear) { const rest = via(q, b, foot, w); return rest && [...send([{ x: q.x, z: q.z }]), ...rest]; } }
+    return null;
+  }
+  const cross = (q) => { // 在顶上从 a 到 q 上面
+    if (glide(top, up(q), w).clear) return [{ x: q.x, z: q.z }];
+    const len = Math.hypot(q.x - a.x, q.z - a.z), ux = (q.x - a.x) / len, uz = (q.z - a.z) / len;
+    for (const off of [8, 16, 28, 44, 64, 92]) for (const s of [off, -off]) for (const k of [.5, .3, .7]) {
+      const p = { x: r2(a.x + ux * len * k - uz * s), z: r2(a.z + uz * len * k + ux * s) };
+      if (inBounds(p.x, p.z, w) && glide(top, up(p), w).clear && glide(up(p), up(q), w).clear) return [p, { x: q.x, z: q.z }];
+    }
+    return null;
+  };
+  const climb = a.h !== high ? [{ h: high }] : [], land = { x: b.x, z: b.z, land: true };
+  if (glide(up(b), up(b, foot), w, true).clear) { const c = cross(b); return c && send([...climb, ...c, land]); }
+  if (!glide(up(b, low), up(b, foot), w, true).clear) return null;
+  for (let r = 12; r <= 36; r += 6) for (let i = 0; i < 8; i++) {
+    const q = { x: r2(b.x + Math.cos(i * Math.PI / 4) * r), z: r2(b.z + Math.sin(i * Math.PI / 4) * r) };
+    if (!inBounds(q.x, q.z, w) || !glide(up(q, low), up(b, low), w).clear || !glide(up(q), up(q, low), w).clear) continue;
+    const c = cross(q); if (c) return send([...climb, ...c, { h: r2(low) }, { x: b.x, z: b.z }, land]);
+  }
+  return null;
 }
 const byEdge = (p, w) => Object.values(w.objects).some((o) => o.edge && Math.abs(p.x - o.x) < o.hw + 1.5 && Math.abs(p.z - o.z) < o.hd + 1.5);
 function* around(a, max) { // 从 a 一圈一圈往外
@@ -154,7 +180,7 @@ function* around(a, max) { // 从 a 一圈一圈往外
 export function landRoute(a, w = WORLD) {
   for (const high of [false, true]) for (const p of around(a, high ? 40 : 160)) {
     if (!walkable(p.x, p.z, w) || (p.r && byEdge(p, w))) continue;
-    const legs = high ? flyRoute(a, p, w) : glide(a, { x: p.x, z: p.z, h: a.h }, w).clear && glide({ x: p.x, z: p.z, h: a.h }, { x: p.x, z: p.z, h: groundAt(p.x, p.z, w) }, w, true).clear && [...(p.r ? [{ fly: true, x: p.x, z: p.z }] : []), { fly: true, x: p.x, z: p.z, land: true }];
+    const legs = high ? flyRoute(a, p, w, false) : glide(a, { x: p.x, z: p.z, h: a.h }, w).clear && glide({ x: p.x, z: p.z, h: a.h }, { x: p.x, z: p.z, h: groundAt(p.x, p.z, w) }, w, true).clear && [...(p.r ? [{ fly: true, x: p.x, z: p.z }] : []), { fly: true, x: p.x, z: p.z, land: true }];
     if (legs) return legs;
   }
   return null;

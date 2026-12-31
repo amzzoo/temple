@@ -5,6 +5,7 @@ import { flownAt, solidAt } from '../shared/room.js';
 import { CLIPS, phaseOf } from './monk-vat.js';
 
 // 每个人在空中的样子：{ h 绝对高度, lean 往前飞 1、停着 0 }；在地上是 null。lean 慢慢变，起步、停下不会一顿
+const WIDE = new WeakMap(); // 地图 → 挡镜头的高物
 export function createFlights() {
   const all = new Map(); // id → { lean, t }
   return {
@@ -28,12 +29,17 @@ export function flySpotOf(spot, f, tms) {
   const k = Math.min(1, up / 2), seed = phaseOf(String(spot.id)) * 6.28;
   spot.y += up; spot.pitch += (.15 + .8 * f.lean) * k; spot.roll += .05 * k * Math.sin(tms * .0031 + seed);
   const [from, n] = CLIPS.walk; spot.clip = [from, n, n * (.5 + .06 * Math.sin(tms * .007 + seed))];
-  spot.shade = 1 / (1 + up / 5); spot.shadeSize = 1 + Math.min(2.5, .09 * up);
+  spot.shade = Math.max(.22, 1 / (1 + up / 5)); spot.shadeSize = 1 + Math.min(2.5, .09 * up);
 }
 
-// 镜头 eye 看着在空中的人 focus：从人往镜头，前几米里没有屋顶、墙（最多回 want 米）
-export function openArm(focus, eye, want, w = WORLD) {
+// 镜头 eye 看着在空中的人 focus：从人往镜头，前几米里没有屋顶、墙、山（最多回 want 米）。细的（柱、树干）不算挡着，
+// 只是镜头不停在它里面；ground(x, z)：画面上的地面，高过人的脚才算山壁
+const thin = (o) => (o.hx ? Math.min(o.hx, o.hz) : o.r) < 2.2;
+export function openArm(focus, eye, want, w = WORLD, ground = null, feet = -Infinity) {
+  const big = { ...w, flySolid: (WIDE.get(w) || WIDE.set(w, (w.flySolid || []).filter((o) => !thin(o))).get(w)) };
   const len = Math.hypot(eye.x - focus.x, eye.y - focus.y, eye.z - focus.z) || 1;
-  for (let d = .4; d < want + .5; d += .4) { const k = d / len; if (solidAt(focus.x + (eye.x - focus.x) * k, focus.z + (eye.z - focus.z) * k, focus.y + (eye.y - focus.y) * k, w, .3)) return Math.max(0, d - .8); }
-  return want;
+  for (let d = .4; d < want + .5; d += .4) { const k = d / len, x = focus.x + (eye.x - focus.x) * k, z = focus.z + (eye.z - focus.z) * k, y = focus.y + (eye.y - focus.y) * k, g = ground ? ground(x, z) : -Infinity;
+    if ((g > feet + 1 && y < g + .5) || solidAt(x, z, y, big, .3)) { want = Math.max(0, d - .8); break; } }
+  for (let d = want; d > .8; d -= .4) { const k = d / len; if (!solidAt(focus.x + (eye.x - focus.x) * k, focus.z + (eye.z - focus.z) * k, focus.y + (eye.y - focus.y) * k, w, .3)) return d; }
+  return Math.min(want, .8);
 }
