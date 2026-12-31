@@ -23,7 +23,7 @@ function part(m, k) { // 转动取几成
 }
 export const slerp = (a, b, k) => mul(a, part(mul(inv(a), b), k));
 
-export const BONES = Object.freeze(['pelvis', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'wristL', 'handL', 'fingL', 'tipL', 'thumbL', 'armR', 'foreR', 'wristR', 'handR', 'fingR', 'tipR', 'thumbR', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR', 'skirtUL', 'skirtLL', 'skirtUR', 'skirtLR', 'drape']);
+export const BONES = Object.freeze(['pelvis', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'wristL', 'handL', 'fingL', 'tipL', 'thumbL', 'armR', 'foreR', 'wristR', 'handR', 'fingR', 'tipR', 'thumbR', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR', 'skirtUL', 'skirtLL', 'skirtUR', 'skirtLR', 'drapeL', 'drapeR']);
 const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 export const ANKLE = 0.0765, SIDE = 0.075, STEP = 0.46;     // 踝多高、脚离中线多远、一步多长（米）
 
@@ -57,7 +57,7 @@ export function createRig(joints) {
       child('toe' + s, 'foot' + s, rx(-max(0, f.pitch) * .9));
       const hip = B['thigh' + s], U = B['skirtU' + s], W = B['skirtL' + s]; P[U] = P[hip]; R[U] = slerp(body, R[hip], p.cloth ?? .82); at(W, U); R[W] = slerp(R[hip], R[B['shin' + s]], .62);
     }
-    at(B.drape, B.foreL); R[B.drape] = mul(turn, rx(p.swing?.[0] ?? 0), rz(p.swing?.[1] ?? 0));
+    for (const s of ['L', 'R']) { at(B['drape' + s], B['fore' + s]); R[B['drape' + s]] = mul(turn, rx(p.swing?.[0] ?? 0), rz(p.swing?.[1] ?? 0)); }
     for (let i = 0; i < BONES.length; i++) { const r = R[i], j = J[i], t = P[i], o = base + i * 12; for (let k = 0; k < 3; k++) { out[o + k * 4] = r[k * 3]; out[o + k * 4 + 1] = r[k * 3 + 1]; out[o + k * 4 + 2] = r[k * 3 + 2]; out[o + k * 4 + 3] = t[k] - r[k * 3] * j[0] - r[k * 3 + 1] * j[1] - r[k * 3 + 2] * j[2]; } }
     return out;
   }

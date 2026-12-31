@@ -1,0 +1,66 @@
+// 静山寺 · 成年比丘的模型档怎么解开（#785）。只算数，不碰 three。写档的是 art/figures/bhikkhu/squeeze.py、body_pack.py、pack.py。
+// 身体（站直，手脚只存左边）各套衣共用；一套衣存布、站姿的骨头、身体每一点的遮蔽、哪些面被衣盖住。合起来是一位比丘的网格，绑在那套衣的站姿上。
+function open(buffer) {
+  const n = new DataView(buffer).getUint32(0, true); if (n < 2 || n > buffer.byteLength - 4) throw new Error('比丘的档坏了');
+  const b = new Uint8Array(buffer); let at = 4 + n;
+  const plane = (k) => { const o = new Uint16Array(k); if (at + k * 2 > b.length) throw new Error('比丘的档不够长'); for (let i = 0; i < k; i++) o[i] = b[at + i] | b[at + k + i] << 8; at += k * 2; return o; };
+  const bytes = (k) => { const o = b.subarray(at, at += k); if (o.length !== k) throw new Error('比丘的档不够长'); return o; };
+  return { head: JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), plane, bytes, done: () => { if (at !== b.length) throw new Error('比丘的档长度不对'); } };
+}
+// 一档网格：v 点、f 面；cols：每一栏宽多少、是不是照同一个三角形前两点的中间猜（正数宽 = 猜中间，负数宽 = 照前一点）
+function level(file, v, f, cols) {
+  const code = file.plane(f * 3), index = new Uint16Array(f * 3), a = new Int32Array(v), c = new Int32Array(v); let hi = 0;
+  for (let i = 0; i < code.length; i++) { const k = index[i] = hi - code[i], j = i % 3; if (k === hi) { a[k] = j ? index[i - 1] : k - 1; c[k] = j === 2 ? index[i - 2] : a[k]; hi++; } }
+  if (hi !== v) throw new Error('比丘的点数不对');
+  return { index, cols: cols.map((width) => {
+    const w = Math.abs(width), o = new Int32Array(v * w);
+    for (let k = 0; k < w; k++) { const z = file.plane(v); for (let i = 0; i < v; i++) { const p = a[i] < 0 ? 0 : o[a[i] * w + k], q = c[i] < 0 ? 0 : o[c[i] * w + k]; o[i * w + k] = (z[i] >> 1 ^ -(z[i] & 1)) + (width < 0 ? p : (p + q) >> 1); } }
+    return o;
+  }) };
+}
+// 身体：每一档 { position, normal, nail, bone, weight, index, older }；右边的手脚照镜子。faces：35 岁、65 岁两张脸和底子（50 岁）差多少
+export function readBody(buffer, bones) {
+  const file = open(buffer), { head } = file, mirror = bones.map((n) => bones.indexOf(n.replace(/([LR])$/, (s) => (s === 'L' ? 'R' : 'L'))));
+  const levels = head.levels.map((parts) => {
+    const list = parts.map(({ v, f }, i) => { const face = head.parts[i] === 'head', { index, cols } = level(file, v, f, [3, 3, -1, -4, -4, ...(face ? [3, 3, 3, 3] : [])]); return { v, f, index, cols }; });
+    const both = [...list, ...list.filter((_, i) => /^(arm|foot)$/.test(head.parts[i])).map((p) => ({ ...p, right: true }))], V = both.reduce((n, p) => n + p.v, 0), F = both.reduce((n, p) => n + p.f, 0);
+    const o = { index: new Uint16Array(F * 3), position: new Float32Array(V * 3), normal: new Float32Array(V * 3), nail: new Float32Array(V), bone: new Uint8Array(V * 4), weight: new Float32Array(V * 4), young: new Float32Array(V * 6), old: new Float32Array(V * 6) }; let v0 = 0, f0 = 0;
+    for (const { v, f, index, cols: [p, n, nail, bone, weight, ...face], right } of both) {
+      const s = right ? -1 : 1;
+      for (let i = 0; i < v; i++) {
+        const k = v0 + i; for (let c = 0; c < 3; c++) { const m = c ? 1 : s; o.position[k * 3 + c] = p[i * 3 + c] * head.unit * m; o.normal[k * 3 + c] = n[i * 3 + c] / 127 * m; }
+        o.nail[k] = nail[i] / 63; for (let c = 0; c < 4; c++) { const w = weight[i * 4 + c]; o.bone[k * 4 + c] = w ? (right ? mirror[bone[i * 4 + c]] : bone[i * 4 + c]) : 0; o.weight[k * 4 + c] = w / 63; }
+        if (face.length) for (let c = 0; c < 3; c++) { o.young[k * 6 + c] = face[0][i * 3 + c] * head.unit; o.young[k * 6 + 3 + c] = face[1][i * 3 + c] / 60; o.old[k * 6 + c] = face[2][i * 3 + c] * head.unit; o.old[k * 6 + 3 + c] = face[3][i * 3 + c] / 60; }
+      }
+      for (let i = 0; i < f; i++) { const t = f0 + i; o.index[t * 3] = v0 + index[i * 3 + (right ? 2 : 0)]; o.index[t * 3 + 1] = v0 + index[i * 3 + 1]; o.index[t * 3 + 2] = v0 + index[i * 3 + (right ? 0 : 2)]; }
+      v0 += v; f0 += f;
+    }
+    return o;
+  });
+  file.done(); return levels;
+}
+// 一套衣：表头里有 joints（站姿的关节）、bind（站直 → 站姿）、cloth（贴图上的位置换成布上的米）
+export function readDress(buffer) {
+  const file = open(buffer), { head } = file;
+  const levels = head.levels.map(({ v, f, bv, bf }) => { const { index, cols } = level(file, v, f, [3, -3, 2, 1, -1, -4, -4]), see = file.bytes(Math.ceil(bf / 8)), code = file.bytes(bv), shade = new Float32Array(bv); let a = 0; for (let i = 0; i < bv; i++) { a += code[i] >> 1 ^ -(code[i] & 1); shade[i] = a / 63; } return { index, cols, see, shade }; });
+  file.done(); return { head, levels };
+}
+// 身体穿上衣：回传画得出来的一个网格。kind：0 身体，1 起是布（1 + 布的号码 × 2，布边再加 1）
+export function wear(body, { head, levels }, i) {
+  const { index: ci, cols: [p, n, uv, ao, kind, bone, weight], see, shade } = levels[i], bv = shade.length, cv = p.length / 3, V = bv + cv, bind = head.bind; if (body.position.length !== bv * 3) throw new Error('身体和衣对不上');
+  const o = { position: new Float32Array(V * 3), rest: new Float32Array(V * 3), normal: new Int8Array(V * 4), uv: new Float32Array(V * 2), mark: new Uint8Array(V * 4), bone: new Uint8Array(V * 4), weight: new Uint8Array(V * 4), young: new Int16Array(V * 4), old: new Int16Array(V * 4), youngN: new Int8Array(V * 4), oldN: new Int8Array(V * 4) };
+  const M = new Float64Array(12), turn = (a, at, move) => { const x = a[at], y = a[at + 1], z = a[at + 2]; return [0, 4, 8].map((r) => M[r] * x + M[r + 1] * y + M[r + 2] * z + (move ? M[r + 3] : 0)); };
+  for (let k = 0; k < bv; k++) { // 站直的身体先摆成这套衣的站姿
+    M.fill(0); for (let c = 0; c < 4; c++) { const w = body.weight[k * 4 + c]; if (w) for (let j = 0; j < 12; j++) M[j] += w * bind[body.bone[k * 4 + c] * 12 + j]; o.bone[k * 4 + c] = body.bone[k * 4 + c]; o.weight[k * 4 + c] = Math.round(w * 63); }
+    o.position.set(turn(body.position, k * 3, true), k * 3); o.rest.set(body.position.subarray(k * 3, k * 3 + 3), k * 3); o.normal.set(turn(body.normal, k * 3).map((v) => Math.round(Math.max(-1, Math.min(1, v)) * 127)), k * 4);
+    for (const [f, a, b] of [['young', o.young, o.youngN], ['old', o.old, o.oldN]]) { a.set(turn(body[f], k * 6).map((v) => Math.round(v * 8000)), k * 4); b.set(turn(body[f], k * 6 + 3).map((v) => Math.round(Math.max(-2, Math.min(2, v)) * 63)), k * 4); }
+    o.mark.set([Math.round(shade[k] * 255), 0, Math.round(body.nail[k] * 255), 0], k * 4);
+  }
+  for (let i = 0, k = bv; i < cv; i++, k++) {
+    for (let c = 0; c < 3; c++) { o.position[k * 3 + c] = o.rest[k * 3 + c] = p[i * 3 + c] * head.unit; o.normal[k * 4 + c] = Math.max(-127, Math.min(127, n[i * 3 + c])); }
+    for (let c = 0; c < 4; c++) { o.bone[k * 4 + c] = weight[i * 4 + c] ? bone[i * 4 + c] : 0; o.weight[k * 4 + c] = weight[i * 4 + c]; }
+    o.uv[k * 2] = uv[i * 2] * head.uv; o.uv[k * 2 + 1] = uv[i * 2 + 1] * head.uv; o.mark.set([Math.round(ao[i] / 63 * 255), 1 + kind[i], 0, 0], k * 4);
+  }
+  const skin = []; for (let t = 0; t < body.index.length / 3; t++) if (see[t >> 3] >> (t & 7) & 1) skin.push(body.index[t * 3], body.index[t * 3 + 1], body.index[t * 3 + 2]);
+  o.index = new Uint16Array(skin.length + ci.length); o.index.set(skin); for (let i = 0; i < ci.length; i++) o.index[skin.length + i] = ci[i] + bv; return o;
+}

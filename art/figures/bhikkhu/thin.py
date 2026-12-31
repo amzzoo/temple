@@ -1,6 +1,6 @@
 # 静山寺 · 比丘：减面、遮蔽（#785）。blender -b --factory-startup --python-exit-code 1 -P thin.py -- <进.npz> <出.npz>
-#   进：names；每件 <名>_V、_F、_uv（布才有）、_keep（0..1，越大越留细节）、_aim（几档各要多少面）、_soft（光线打不到的要不要删）；cloth_V、cloth_F：挡光的布
-#   出：<名>_<档>_V、_F、_uv、_ao
+#   进：names；每件 <名>_V、_F、_uv（布才有）、_keep（0..1，越大越留细节）、_aim（几档各要多少面）、_soft（离看得见的地方多远以外就删，0 不删）；low<档>_V、_F、_N 已经减好的身体；cloth_V、cloth_F 挡光的布
+#   出：<名>_<档>_V、_F、_uv、_ao；low<档>_ao、_see
 import bpy, sys, numpy as np
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
@@ -38,21 +38,23 @@ def light(T, V, N, count, far, both=False, off=.002):          # 回传 ao（近
             if c[q] > 0: t += w; s += w * (1. if h is None else min(1., h / .30) ** .7)
         ao[i] = s / t if t else 1.
     return ao, seen
-rough = {}
-for n in names: rough[n] = thin(d[n + '_V'], d[n + '_F'], 6000 if d[n + '_soft'] else 9000)
-T = tree([rough[n][:2] for n in names if n + '_uv' not in d] + [(d['cloth_V'], d['cloth_F'])])
+lows = [k for k in range(3) if f'low{k}_V' in d]
 from mathutils.kdtree import KDTree
+def nearby(P):                              # 离这一堆点多远
+    K = KDTree(max(1, len(P)))
+    for i, p in enumerate(P.tolist()): K.insert(p, i)
+    K.balance(); return lambda V: np.array([K.find(p)[2] or 0. for p in V.tolist()])
+if lows: T = tree([(d['low0_V'], d['low0_F']), (d['cloth_V'], d['cloth_F'])])
+for k in lows:                             # 身体不再减面，只算遮蔽、哪些面看不到
+    V, F, N = d[f'low{k}_V'], d[f'low{k}_F'], d[f'low{k}_N']; ao, _ = light(T, V, N, 64, .5, off=.005); _, seen = light(T, V, N, 160, 3., off=.003); ok = nearby(V[seen])(V) < .022; out.update({f'low{k}_ao': ao, f'low{k}_see': ok[F].any(1)}); print('low', k, len(F), int(ok[F].any(1).sum()), flush=True)
 for n in names:
     V, F = d[n + '_V'], d[n + '_F']; cloth = n + '_uv' in d; uv = d[n + '_uv'] if cloth else None; keep = d[n + '_keep'] if n + '_keep' in d else None
     if n == 'skirt' and float(d['skirt_top']) < 1:   # 上衣盖着的那一截不要，免得走路时顶出来
         ok = V[:, 1] < float(d['skirt_top']); F = F[ok[F].all(1)]
-    if d[n + '_soft']:           # 永远看不到的先删掉，面留给看得到的
-        P, Q, _ = rough[n]; _, seen = light(T, P, normals(P, Q), 160, 3., cloth); K = KDTree(len(P))
-        for i, p in enumerate(P): K.insert(p, i)
-        K.balance(); good = [Vector(p) for p in P[seen]]; G = KDTree(max(1, len(good)))
-        for i, p in enumerate(good): G.insert(p, i)
-        G.balance(); r = .12 if n == 'robe' else .05 if cloth else .02; ok = np.array([G.find(p)[2] < r for p in V.tolist()]); F = F[ok[F].any(1)]; u, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); V = V[u]; uv = uv[u] if cloth else None; keep = keep[u] if keep is not None else None
+    if float(d[n + '_soft']):    # 永远看不到的先删掉，面留给看得到的
+        P, Q, _ = thin(V, F, 6000, uv); _, seen = light(T, P, normals(P, Q), 160, 3., True); ok = nearby(P[seen])(V) < float(d[n + '_soft']); F = F[ok[F].any(1)]
+    u, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); V = V[u]; uv = uv[u] if cloth else None; keep = keep[u] if keep is not None else None
     for lod, aim in enumerate(d[n + '_aim']):
-        P, Q, u = thin(V, F, int(aim), uv, keep); ao, _ = light(T, P, normals(P, Q), 64, .5, off=.002 if cloth or 'hand' in n else .005); out.update({f'{n}_{lod}_V': P, f'{n}_{lod}_F': Q, f'{n}_{lod}_ao': ao}); print(n, lod, len(P), len(Q), flush=True)
-        if cloth: out[f'{n}_{lod}_uv'] = u
+        P, Q, u = thin(V, F, int(aim), uv, keep); out.update({f'{n}_{lod}_V': P, f'{n}_{lod}_F': Q}); print(n, lod, len(P), len(Q), flush=True)
+        if cloth: out[f'{n}_{lod}_uv'] = u; out[f'{n}_{lod}_ao'] = light(T, P, normals(P, Q), 64, .5)[0]
 np.savez(dst, **out)

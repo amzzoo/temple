@@ -20,7 +20,7 @@ def posed(parts, M):
     for k, s, V, F, N, W in rig.sides(parts): p, n = rig.skin(M, W, V, N); out.append((k, s, p, F, n, W))
     return out
 def skirt_weights(P):                     # 腰以下的衣：腰 → 大腿那一段 → 小腿那一段，左右慢慢过渡
-    x, y, z = P.reshape(-1, 3).T; w = np.zeros((len(x), len(BONES))); a = smooth(1.00, .80, y); b = smooth(.62, .36, y); l = smooth(-.065, .065, x)
+    x, y, z = P.reshape(-1, 3).T; w = np.zeros((len(x), len(BONES))); a = smooth(1.00, .80, y); b = smooth(.62, .36, y); l = smooth(-.085, .085, x)
     w[:, B['pelvis']] = (1 - a)
     for s, k in (('L', l), ('R', 1 - l)): w[:, B['skirtU' + s]] = a * (1 - b) * k; w[:, B['skirtL' + s]] = a * b * k
     return w
@@ -29,19 +29,43 @@ def diffuse(W, n, m, closed, times):      # 权重沿着布抹平
     for _ in range(times):
         q = np.concatenate([W[-1:], W, W[:1]]) if closed else np.concatenate([W[:1], W, W[-1:]]); q = (q[:-2] + q[2:]) * .25 + W * .5; r = np.concatenate([q[:, :1], q, q[:, -1:]], 1); W = (r[:, :-2] + r[:, 2:]) * .25 + q * .5
     return W.reshape(n * m, -1)
-def upper_weights(P, near, joint, outer):  # 上衣：腰以上跟着最近的身体，左前臂上垂下来的那一片跟着 drape
+def upper_weights(P, near, joint, outer, side):  # 上衣：腰以上跟着最近的身体，前臂上垂下来的那一片跟着 drape
     W = near.copy(); y = P[:, 1]; s = skirt_weights(P); t = smooth(1.10, .98, y)[:, None]; W = W * (1 - t) + s * t
-    for i in (B['handL'], B['wristL'], B['fingL'], B['tipL'], B['thumbL']): W[:, B['foreL']] += W[:, i]; W[:, i] = 0
-    E, H = joint[B['foreL']], joint[B['handL']]; d = H - E; d[1] = 0; k = ((P - E) @ d) / (d @ d); hang = smooth(E[1] + .02, E[1] - .05, y) * smooth(-.05, .75, k) * outer * (1 - .25 * smooth(.7, .3, y)); W = W * (1 - hang)[:, None]; W[:, B['drape']] += hang; return W
+    for s in 'LR':
+        for b in ('hand', 'wrist', 'fing', 'tip', 'thumb'): W[:, B['fore' + s]] += W[:, B[b + s]]; W[:, B[b + s]] = 0
+    E, H = joint[B['fore' + side]], joint[B['hand' + side]]; d = H - E; d[1] = 0; k = ((P - E) @ d) / (d @ d); hang = smooth(E[1] + .02, E[1] - .05, y) * smooth(-.05, .75, k) * outer * (1 - .25 * smooth(.7, .3, y)); W = W * (1 - hang)[:, None]; W[:, B['drape' + side]] += hang; return W
+def pusher(D, o, gap):
+    @cloth.njit
+    def go(P, D, o, gap):
+        for i in range(len(P)):
+            for _ in range(40):
+                x, y, z = P[i]; d = cloth.samp(D, o, x, y, z)
+                if d >= gap: break
+                e = .004; g = [cloth.samp(D, o, x + e, y, z) - cloth.samp(D, o, x - e, y, z), cloth.samp(D, o, x, y + e, z) - cloth.samp(D, o, x, y - e, z), cloth.samp(D, o, x, y, z + e) - cloth.samp(D, o, x, y, z - e)]; l = (g[0] ** 2 + g[1] ** 2 + g[2] ** 2) ** .5 + 1e-9
+                for k in range(3): P[i, k] += g[k] / l * min(gap - d + .0005, .008)
+        return P
+    return lambda P: go(P.copy(), D, o, gap)
 def dress(kind, work):
-    t = time.time(); parts = body_parts(work); M, joint = rig.pose(rig.POSES[kind]); P = posed(parts, M); V = np.concatenate([p[2] for p in P]); N = np.concatenate([p[4] for p in P]); W = np.concatenate([p[5] for p in P])
-    tag = np.concatenate([np.full(len(p[2]), 1 if p[0] != 'arm' else 2 if p[1] == 'L' else 3) for p in P]); lite = np.arange(0, len(V), 7)
-    D, o = cloth.solid(V[::3], N[::3]); A = sheet.skirt(V[lite], tag[lite] == 1); pin = np.zeros(A.shape[:2]); pin[:, :3] = 1; A = cloth.drape(A, pin, D, o, True, 1400); An = outside(A, True); print('裙', round(time.time() - t), 's')
-    out = {'joint': joint, 'A': A, 'An': An, 'Aw': diffuse(skirt_weights(A), *A.shape[:2], True, 12)}
-    hide = (V[:, 1] < 1.03) & (tag == 1); sk = A.reshape(-1, 3); sn = An.reshape(-1, 3); D, o = cloth.solid(np.concatenate([V[~hide][::3], sk + sn * .002]), np.concatenate([N[~hide][::3], sn]))
-    VV = np.concatenate([V[lite], sk]); TT = np.concatenate([tag[lite], np.ones(len(sk), int)]); S, a, ty = getattr(sheet, 'robe_' + kind)(VV, TT == 1, TT == 2, joint[B['handL']]); deg = np.degrees(a); pin = np.zeros(S.shape[:2]); pin[:, 0] = deg < 300; pin[:, 1] = deg < 235
-    S = cloth.drape(S, pin, D, o, False, 1600); print('衣', round(time.time() - t), 's'); n, m = S.shape[:2]; q = S.reshape(-1, 3); _, i = cKDTree(V[::2]).query(q, workers=4)
-    outer = np.repeat(smooth(225, 262, deg), m); w = diffuse(upper_weights(q, W[::2][i], joint, outer), n, m, False, 40); 
-    if kind in ('open', 'cover'): out['A'] = A - An * (.012 * smooth(.20, .32, A[:, :, 1:2]))     # 裙在上衣里面收一点
-    out.update(S=S, Sn=outside(S), Sw=w, deg=deg); np.savez(os.path.join(work, f'dress-{kind}.npz'), **out); print('好', round(time.time() - t), 's')
+    """写 dress-<套>.npz：每一件布 <名>_S 点、_N 法线、_W 骨头的轻重、_closed；cloths 是有哪几件"""
+    t = time.time(); parts = body_parts(work); M, joint = rig.pose(rig.POSES[kind]); P = posed(parts, M); V = np.concatenate([p[2] for p in P]); N = np.concatenate([p[4] for p in P]); W = np.concatenate([p[5] for p in P]); out = {'joint': joint, 'M': M}; cloths = []
+    tag = np.concatenate([np.full(len(p[2]), 1 if p[0] != 'arm' else 2 if p[1] == 'L' else 3) for p in P]); lite = np.arange(0, len(V), 7); SV, SN, OV, OT = [V[::3]], [N[::3]], [V[lite]], [tag[lite]]; tree = cKDTree(V[::2])
+    near = lambda q: W[::2][tree.query(q, workers=4)[1]]
+    def add(name, S, w, closed): n = outside(S, closed); cloths.append(name); out.update({f'{name}_S': S, f'{name}_N': n, f'{name}_W': w, f'{name}_closed': closed}); SV.append(S.reshape(-1, 3) + n.reshape(-1, 3) * .002); SN.append(n.reshape(-1, 3)); OV.append(S.reshape(-1, 3)); OT.append(np.ones(S.shape[0] * S.shape[1], int)); print(name, round(time.time() - t), 's')
+    def solid(): return cloth.solid(np.concatenate(SV), np.concatenate(SN))
+    if kind == 'work':
+        D, o = solid(); S = sheet.sash(pusher(D, o, .010)); pin = np.zeros(S.shape[:2]); pin[:, 0] = 1; pin[:, -3:] = S[:, -3:, 1] < 1.06; S = cloth.drape(S, pin, D, o, True, 700, log=False); q = S.reshape(-1, 3); w = near(q)
+        for s in 'LR':
+            for b in ('fore', 'wrist', 'hand', 'fing', 'tip', 'thumb'): w[:, B['arm' + s]] += w[:, B[b + s]]; w[:, B[b + s]] = 0
+        add('sash', S, diffuse(w, *S.shape[:2], True, 10), True)
+    D, o = solid(); A = sheet.skirt(np.concatenate(OV), np.concatenate(OT) == 1); pin = np.zeros(A.shape[:2]); pin[:, :3] = 1; A = cloth.drape(A, pin, D, o, True, 1400, log=False); add('skirt', A, diffuse(skirt_weights(A), *A.shape[:2], True, 12), True)
+    hide = (V[:, 1] < 1.03) & (tag == 1); SV[0] = V[~hide][::3]; SN[0] = N[~hide][::3]
+    def upper(name, S, deg, side):       # 上衣的一片
+        nonlocal W
+        D, o = solid(); pin = np.zeros(S.shape[:2]); pin[:, 0] = 1; pin[:, 1] = (deg < 235) | (deg > 300); S = cloth.drape(S, pin, D, o, False, 1600, log=False); q = S.reshape(-1, 3); n, m = S.shape[:2]; outer = np.repeat(smooth(225, 262, deg), m)
+        add(name, S, diffuse(upper_weights(q, near(q), joint, outer, side), n, m, False, 40), False)
+    if kind != 'work':
+        S, a, _ = sheet.robe_open(np.concatenate(OV), np.concatenate(OT) == 1, np.concatenate(OT) == 2, cover=kind == 'cover'); upper('robe', S, np.degrees(a), 'L')
+        if kind == 'cover': S, a, _ = sheet.mantle(np.concatenate(OV), np.concatenate(OT) == 1, np.concatenate(OT) == 3); upper('mantle', S, np.degrees(a), 'R')
+        out['skirt_S'] = A - out['skirt_N'] * (.012 * smooth(.20, .32, A[:, :, 1:2]))     # 裙在上衣里面收一点
+    np.savez(os.path.join(work, f'dress-{kind}.npz'), cloths=cloths, **out); print('好', round(time.time() - t), 's')
 if __name__ == '__main__': dress(sys.argv[1], sys.argv[2])

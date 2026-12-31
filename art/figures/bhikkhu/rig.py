@@ -3,20 +3,20 @@ import numpy as np
 from body import J, HM, FA, near
 
 BONES = ['pelvis', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'wristL', 'handL', 'fingL', 'tipL', 'thumbL', 'armR', 'foreR', 'wristR', 'handR', 'fingR', 'tipR', 'thumbR',
-         'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR', 'skirtUL', 'skirtLL', 'skirtUR', 'skirtLR', 'drape']
+         'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR', 'skirtUL', 'skirtLL', 'skirtUR', 'skirtLR', 'drapeL', 'drapeR']
 B = {n: i for i, n in enumerate(BONES)}
 PARENT = {'spine': 'pelvis', 'chest': 'spine', 'neck': 'chest', 'head': 'neck'}
 for s in 'LR':
     PARENT.update({f'arm{s}': 'chest', f'fore{s}': f'arm{s}', f'wrist{s}': f'fore{s}', f'hand{s}': f'fore{s}', f'fing{s}': f'hand{s}', f'tip{s}': f'fing{s}', f'thumb{s}': f'hand{s}',
                    f'thigh{s}': 'pelvis', f'shin{s}': f'thigh{s}', f'foot{s}': f'shin{s}', f'toe{s}': f'foot{s}', f'skirtU{s}': 'pelvis', f'skirtL{s}': f'skirtU{s}'})
-PARENT['drape'] = 'foreL'
+PARENT['drapeL'] = 'foreL'; PARENT['drapeR'] = 'foreR'
 def joints():
     P = {k: np.array(J[k], float) for k in ('pelvis', 'spine', 'chest', 'neck', 'head')}; W = np.array(J['hand'])
     h = lambda p: W + HM.T @ np.array(p)
     L = {'arm': J['arm'], 'fore': J['fore'], 'wrist': (np.array(J['fore']) + J['hand']) / 2, 'hand': J['hand'], 'fing': h((.002, -.090, 0)), 'tip': h((-.010, -.131, 0)), 'thumb': h((-.012, -.040, .033)),
          'thigh': J['thigh'], 'shin': J['shin'], 'foot': J['foot'], 'toe': J['toe'], 'skirtU': J['thigh'], 'skirtL': J['shin']}
     for k, p in L.items(): P[k + 'L'] = np.array(p, float); P[k + 'R'] = np.array(p, float) * [-1, 1, 1]
-    P['drape'] = P['handL'].copy(); return np.array([P[n] for n in BONES])
+    P['drapeL'] = P['handL'].copy(); P['drapeR'] = P['handR'].copy(); return np.array([P[n] for n in BONES])
 JOINT = joints()
 def smooth(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def chain(names, ts):       # 一串骨头，每一段过渡的 0..1
@@ -78,5 +78,8 @@ def sides(parts):           # 左边的手脚照到右边；回传 [(名字, 哪
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1); D = np.pi / 180
 POSES = {  # 每一套衣的站姿：布在这个姿势上垂下来，也在这个姿势上绑骨头
+    'work': {'armR': rot(Z, 3 * D), 'armL': rot(Z, -3 * D)},
+    'cover': {'armL': rot(X, -16 * D) @ rot(Z, -5 * D), 'foreL': rot(Y, -30 * D) @ rot(X, -74 * D), 'handL': rot(X, 6 * D), 'fingL': rot(Z, -14 * D), 'tipL': rot(Z, -18 * D),
+              'armR': rot(X, -16 * D) @ rot(Z, 5 * D), 'foreR': rot(Y, 30 * D) @ rot(X, -74 * D), 'handR': rot(X, 6 * D), 'fingR': rot(Z, 14 * D), 'tipR': rot(Z, 18 * D)},
     'open': {'armL': rot(X, -14 * D) @ rot(Z, -7 * D), 'foreL': rot(Y, -14 * D) @ rot(X, -78 * D), 'handL': rot(X, 8 * D), 'fingL': rot(Z, -38 * D), 'tipL': rot(Z, -50 * D), 'thumbL': rot(Y, 12 * D), 'armR': rot(Z, 2 * D)},
 }

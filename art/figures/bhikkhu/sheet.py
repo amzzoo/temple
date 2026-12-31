@@ -37,22 +37,37 @@ def skirt(V, body, top=1.045, hem=.150, n=170, m=84):   # 裙：腰上收紧，�
     return corrugate(S, lambda u, v: .004 + .018 * smooth(.05, .5, v), .090, 3)
 
 START = -98                                   # 起头藏在左臂里面
-def robe_open(V, body, arm, hand, n=272, m=112, hem=.235):
-    """袒右：从左胸起，经前胸、右腋下、背，搭上左肩，盖过左臂，边从左前臂垂下来。hand：左腕的位置"""
+def robe_open(V, body, arm, n=272, m=112, hem=.235, cover=False):
+    """袒右：从左胸起，经前胸、右腋下、背，搭上左肩，盖过左臂，边从左前臂垂下来。cover：前胸提高到颈根，给通肩用"""
     D = np.pi / 180; trunk = Outline(V, body, np.linspace(.17, 1.40, 26)); full = Outline(V, body | arm, np.linspace(.17, 1.40, 26)); a = np.linspace(START, 322, n) * D; S = np.empty((n, m, 3))
     # 上边：角度 → 高度、离颈多近
     ka = np.array([-98, -76, -58, -40, -10, 25, 60, 90, 125, 165, 195, 222, 245, 270, 295, 322]) * D
     ty = np.interp(a, ka, [1.215, 1.285, 1.375, 1.400, 1.365, 1.310, 1.250, 1.225, 1.245, 1.320, 1.385, 1.440, 1.476, 1.488, 1.462, 1.410])
+    if cover: ty = np.where(a < 110 * D, np.interp(a, np.array([-98, -76, -58, -40, -10, 25, 48, 66, 90, 125]) * D, [1.215, 1.285, 1.375, 1.402, 1.395, 1.385, 1.330, 1.262, 1.228, 1.245]), ty)
+    kx = [.08, .08, .080, .070, 0, 0, 0, 0, 0, 0, .010, .045, .072, .085, .088, .085]; kz = [.08, .08, .085, .10, .11, .1, .1, 0, -.1, -.13, -.128, -.112, -.075, -.015, .045, .088]
+    if cover:                                 # 领口贴着颈根合到前面，背后也不露
+        ty = np.where(a > 125 * D, np.interp(a, ka[8:], [1.245, 1.400, 1.432, 1.456, 1.476, 1.486, 1.464, 1.420]), ty); kx = [*kx[:9], -.020, .010, .040, .069, .080, .060, .014]; kz = [*kz[:9], -.122, -.118, -.106, -.075, -.015, .050, .084]
     lift = np.interp(a, ka, [.012, .010, .010, .010, .010, .010, .010, .012, .012, .012, .014, .016, .018, .020, .022, .024])
     neck = smooth(188 * D, 228 * D, a)
     for i in range(n):
         out = smooth(205 * D, 250 * D, a[i]); d = np.array([-np.sin(a[i]), 0, np.cos(a[i])]); Y = np.linspace(hem, 1.40, 60); RR = (1 - out) * (trunk(np.full(60, a[i]), Y) + lift[i]) + out * (full(np.full(60, a[i]), Y) + .030); low = np.maximum.accumulate(RR[::-1])[::-1]; RR = np.where(Y < 1.0, np.maximum(RR, (1 - out) * RR + out * low), RR + out * (low - RR)); r = lambda y: np.interp(y, Y, RR)
         top = d * r(ty[i]) if ty[i] < 1.38 else None
         # 肩上的那一段：贴着颈根走
-        side = np.array([np.interp(a[i], ka, [.08, .08, .080, .070, 0, 0, 0, 0, 0, 0, .010, .045, .072, .085, .088, .085]), 0, np.interp(a[i], ka, [.08, .08, .085, .10, .11, .1, .1, 0, -.1, -.13, -.128, -.112, -.075, -.015, .045, .088])])
-        w = np.clip((ty[i] - 1.37) / .05, 0, 1); T = d * r(min(ty[i], 1.39)) * (1 - w) + side * w; T[1] = ty[i]
+        side = np.array([np.interp(a[i], ka, kx), 0, np.interp(a[i], ka, kz)])
+        w = np.clip((ty[i] - 1.37) / .05, 0, 1) if not (cover and -45 < np.degrees(a[i]) < 60) else 0; T = d * r(min(ty[i], 1.39)) * (1 - w) + side * w; T[1] = ty[i]
         ys = np.linspace(min(ty[i] - .06, 1.36), hem, 40); P = np.array([T] + ([list(T * .45 + d * r(1.385) * .55 + np.array([0, .01, 0]))] if out > .3 else []) + [list(d * r(y) + np.array([0, y, 0])) for y in ys])
         if out > .3: P[1, 1] = 1.445
         S[i] = resample(P, m)
     def amp(u, v): q = START + (322 - START) * u; sh = smooth(200, 262, q); return .003 + .012 * smooth(.10, .6, v) * (1 - sh) + sh * (.002 + .016 * smooth(.0, .5, v))
     return corrugate(S, amp, .080, 11), a, ty
+
+def mantle(V, body, arm, first=128, **k):
+    """通肩的右半边：照袒右盖左臂的那一片，左右照镜子做，从背后左边搭过右肩、盖过右臂"""
+    S, a, ty = robe_open(V * [-1, 1, 1], body, arm, **k); on = np.degrees(a) >= first; return S[on] * [-1, 1, 1], a[on], ty[on]
+SASH = np.array([  # 掩腋衣绕一圈：上边、下边（左肩 → 前胸 → 右腋下 → 背 → 左肩）。下边塞在裙腰里，左腋下空着
+    [(.070, 1.455, -.015), (.126, 1.448, -.015)], [(.060, 1.405, .070), (.124, 1.380, .055)], [(.030, 1.355, .100), (.133, 1.260, .085)], [(-.015, 1.315, .108), (.138, 1.130, .085)], [(-.070, 1.270, .100), (.120, 1.030, .085)], [(-.130, 1.225, .045), (.000, 1.020, .110)],
+    [(-.150, 1.212, -.020), (-.115, 1.020, .060)], [(-.125, 1.235, -.080), (-.125, 1.020, -.050)], [(-.060, 1.295, -.120), (-.030, 1.025, -.100)], [(-.005, 1.350, -.125), (.100, 1.035, -.095)], [(.028, 1.400, -.118), (.135, 1.160, -.105)], [(.055, 1.445, -.075), (.128, 1.370, -.085)]])
+def sash(push, n=150, m=46):               # push(P)：把点推到身体外面
+    from scipy.interpolate import CubicSpline
+    k = np.concatenate([SASH, SASH[:1]]); f = CubicSpline(np.arange(len(k)), k, axis=0, bc_type='periodic'); q = f(np.linspace(0, len(SASH), n, endpoint=False)); t = np.linspace(0, 1, m)[None, :, None]; S = q[:, :1] * (1 - t) + q[:, 1:] * t
+    S = push(S.reshape(-1, 3)).reshape(n, m, 3); far = 1 - np.exp(-(np.minimum(np.arange(n), n - np.arange(n)) / 14.) ** 2)[:, None, None]; C = corrugate(S, lambda u, v: .001 + .0045 * smooth(.05, .5, v), .052, 5); return push((S + (C - S) * far).reshape(-1, 3)).reshape(n, m, 3)
