@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots":[{"map":"deerking","name":"deer","ref":"shot/deer-king","views":{"bow":{"at":[-13,-11],"eye":[-4.4,1.75,-9.6],"look":[-6.4,0.8,-14.4],"fov":46},"bow2":{"at":[-13,-11],"eye":[-3.6,1.5,-11.4],"look":[-6.0,0.9,-14.2],"fov":46}}}]}
