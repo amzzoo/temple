@@ -194,14 +194,15 @@ export function gate(fin, low) {
 export function que(fin, low) {
   const m = new Kit(fin), nu = low ? 6 : 10, { r, base, crown } = QUE, tower = (z, a, h, top) => {
     const f = new Kit(fin), b = a + 1, n = Math.max(3, Math.round(h / (low ? 5.4 : 4.3))), at = (y) => b + (a - b) * y / h;
-    for (let k = 0; k < 4; k++) { // 墩身：一层一道金箍，层间嵌一块长的琉璃版，透着里面的光；不开窗
+    for (let k = 0; k < 4; k++) { // 墩身：一层一道金箍，层间嵌一块长的琉璃版，透着里面的光；中间一扇窄窗，两边是刻花的版，嵌一块金菱
       const g = new Kit(fin);
       for (let i = 0; i < n; i++) {
         const y0 = h * i / n, y1 = h * (i + 1) / n, A = at(y0), B = at(y1), c = rgb(i ? C.crystal : C.deep, .82 + .2 * i / n), d = rgb(i ? C.crystal : C.deep, .82 + .2 * (i + 1) / n), q = y1 - y0, y = [y0 + q * .12, y0 + q * .84];
         g.quad([-A, y0, A], [A, y0, A], [B, y1, B], [-B, y1, B], c, d, CARVE).block(-B - .16, y1 - .34, B + .16, y1, B + .2, C.gold, GOLD_K, B - .2); if (!i) continue;
         const w = B * .235, z0 = at(y[0]) + .05, z1 = at(y[1]) + .05, W = w + .11, u = z0 + .12, v = z1 + .12, e = rgb(C.lapis, 1.1);
-        for (let k3 = -1; k3 <= 1; k3++) { // 三格：窗和刻花的版一层一层错开
-          const x = k3 * B * .59, open = (k3 + i) % 2 === 0, S = rgb(open ? C.silver : C.gold), p = rgb(C.pane);
+        for (let k3 = -1; k3 <= 1; k3++) { // 三格：中间开窗，两边是版
+          const x = k3 * B * .59, open = !k3, S = rgb(open ? C.silver : C.gold), p = rgb(0xc9f0f6);
+          if (!open) { const my = (y[0] + y[1]) / 2, mz = (z0 + z1) / 2, dia = (u2, v2, o2, hex, kind) => { const c2 = rgb(hex); g.quad([x, my - v2, mz + o2 + (z0 - z1) * v2 / (y[1] - y[0])], [x + u2, my, mz + o2], [x, my + v2, mz + o2 - (z0 - z1) * v2 / (y[1] - y[0])], [x - u2, my, mz + o2], c2, c2, kind); }; dia(w * .78, q * .27, .05, C.gold, GOLD_K); dia(w * .56, q * .19, .09, i % 2 ? C.crystal : 0xf6f3ec, GEM); }
           g.quad([x - w, y[0], z0], [x + w, y[0], z0], [x + w, y[1], z1], [x - w, y[1], z1], open ? p : e, open ? p : e, open ? PANE : CARVE);
           for (const s of [-1, 1]) { const q = [x + min(s * w, s * W), x + max(s * w, s * W)]; g.quad([q[0], y[0] - .12, u], [q[1], y[0] - .12, u], [q[1], y[1] + .12, v], [q[0], y[1] + .12, v], S, S, GOLD_K); }
           g.quad([x - W, y[0] - .12, u], [x + W, y[0] - .12, u], [x + W, y[0], u], [x - W, y[0], u], S, S, GOLD_K).quad([x - W, y[1], v], [x + W, y[1], v], [x + W, y[1] + .12, v], [x - W, y[1] + .12, v], S, S, GOLD_K);
@@ -218,10 +219,10 @@ export function que(fin, low) {
 // ---------- 金绳：两股拧在一起，一半埋进琉璃地里；一段 12 米 ----------
 export const ROPE = { r: .06, len: 12 };
 export function rope(low) { const n = low ? 4 : 6, m = new Kit(); for (let i = 0; i < n; i++) { const a = PI * i / n, b = PI * (i + 1) / n, r = ROPE.r, P = (t, x) => [x, sin(t) * r - .008, cos(t) * r], N = (t) => [0, sin(t), cos(t)], c = rgb(C.gold); for (const [t, x] of [[a, 0], [a, ROPE.len], [b, ROPE.len], [a, 0], [b, ROPE.len], [b, 0]]) m.vert(P(t, x), N(t), c, GOLD_K); } return m.done(); }
-// 每一段 [x, z, 往哪个方向, 多长]：直的照 CORDS，加上绕中台的一圈
+// 每一段 [x, z, 往哪个方向, 几倍长]：直的照 CORDS，加上绕中台的一圈
 export function ropeRows() {
-  const out = []; for (const [x0, z0, x1, z1] of CORDS) { const l = hypot(x1 - x0, z1 - z0), n = Math.ceil(l / ROPE.len), a = Math.atan2(-(z1 - z0), x1 - x0); for (let i = 0; i < n; i++) out.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, a, l / n]); }
-  for (let i = 0; i < 60; i++) { const a = i / 60 * TAU, b = (i + 1) / 60 * TAU, p = [cos(a) * RING, sin(a) * RING], q = [cos(b) * RING, sin(b) * RING]; out.push([...p, Math.atan2(p[1] - q[1], q[0] - p[0]), hypot(q[0] - p[0], q[1] - p[1]) + .02]); } return out;
+  const out = []; for (const [x0, z0, x1, z1] of CORDS) { const l = hypot(x1 - x0, z1 - z0), n = Math.ceil(l / ROPE.len), a = Math.atan2(-(z1 - z0), x1 - x0); for (let i = 0; i < n; i++) out.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, a, l / n / ROPE.len]); }
+  for (let i = 0; i < 60; i++) { const a = i / 60 * TAU, b = (i + 1) / 60 * TAU, p = [cos(a) * RING, sin(a) * RING], q = [cos(b) * RING, sin(b) * RING]; out.push([...p, Math.atan2(p[1] - q[1], q[0] - p[0]), (hypot(q[0] - p[0], q[1] - p[1]) + .02) / ROPE.len]); } return out;
 }
 
 // ---------- 罗网：金线和结上的光珠。回传 { lines: [[点…]], beads: [[x, y, z, 大小]] } ----------
@@ -267,7 +268,7 @@ export function farCity(low) {
   const body = (x, z, a, b, y0, y1, hex, pane) => { const c = hex ? [rgb(hex, .85), rgb(hex)] : wall; for (let k = 0; k < 4; k++) { const R = turn(x, z, k), [p, r] = k % 2 ? [b, a] : [a, b]; m.quad(R(-p, y0, r), R(p, y0, r), R(p, y1, r), R(-p, y1, r), ...c, GEM); if (pane) { const u = p * .84, l = rgb(C.pane, .95), q = y1 - y0; m.quad(R(-u, y0 + q * .25, r + .1), R(u, y0 + q * .25, r + .1), R(u, y0 + q * .8, r + .1), R(-u, y0 + q * .8, r + .1), l, l, PANE); } } };
   const hall = (x, z, a, b, tiers, hex, tile) => { for (const [k, y0, y1, up, over] of tiers) { body(x, z, a * k, b * k, y0, y1, hex, true); roofs(x, z, a * k, b * k, y1, up, over, tile); } };
   for (const s of [-1, 1]) { body(0, s * h, h, 1.5, 0, 9.5); body(h * s, 0, 1.5, h, 0, 9.5); roofs(0, s * h, h, 1, 9.5, 1.6, .8);
-    body(QUE.x, s * QUE.z, 4.3, 4.3, 0, 23.5, 0x3f8fdc); hall(QUE.x, s * QUE.z, 3.8, 3.8, [[1, 25, 29.5, 7.5, 2.4]], 0x3f8fdc); body(QUE.x, s * (QUE.z + 9.2), 2.8, 2.8, 0, 14.5, 0x3f8fdc); hall(QUE.x, s * (QUE.z + 9.2), 2.6, 2.6, [[1, 15.5, 19.5, 5.5, 1.8]], 0x3f8fdc);
+    body(QUE.x, s * QUE.z, 4.3, 4.3, 0, 11.5, 0x3f8fdc, true); body(QUE.x, s * QUE.z, 4, 4, 11.5, 23.5, 0x3f8fdc, true); hall(QUE.x, s * QUE.z, 3.8, 3.8, [[1, 25, 29.5, 7.5, 2.4]], 0x3f8fdc); body(QUE.x, s * (QUE.z + 9.2), 2.8, 2.8, 0, 14.5, 0x3f8fdc, true); hall(QUE.x, s * (QUE.z + 9.2), 2.6, 2.6, [[1, 15.5, 19.5, 5.5, 1.8]], 0x3f8fdc);
     hall(0, s * SUN.z, 5, 5, [[1, 1, 10, 3.4, 2], [.65, 14, 19, 11, 1.8]], s > 0 ? 0xf0943c : 0xdcebfb, s > 0 ? 0xf0943c : 0xc6dcf4); if (!low) for (const t of [-1, 1]) hall(t * 24, s * 24, 7, 6, [[1, 1, 6.4, 2.6, 2.4], [.7, 9.4, 13, 4.6, 2.4]], 0xb9e9ea);
     for (const t of [-1, 1]) hall(t * 56.6, s * 56.6, 4.8, 4.8, low ? [[1, 1, 9, 5, 2], [.6, 14, 19, 7, 1.8]] : [[1, 1, 7.4, 2, 2], [.72, 9.6, 14, 1.9, 1.8], [.5, 16, 19.4, 6.6, 1.6]], 0xe98a7c); }
   body(GATE.x, 0, 4.4, 13, 0, 10.8); hall(GATE.x, 0, 3.3, 10, [[1, 11, 16.8, 4.6, 2.8]]); let y = 1; for (const [a, b, up, e] of [[8.4, 13.4, 3.6, 4], [6.6, PAVILION.eave2, 3.2, 3.4], [4.9, PAVILION.eave3, 18, 3.3]]) { hall(0, 0, a, a, [[1, y, b, up, e]], 0xf3cf80); y = b + 2.4; } return m;

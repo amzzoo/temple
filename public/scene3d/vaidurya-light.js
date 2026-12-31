@@ -8,7 +8,7 @@ import { AREA } from './vaidurya-ground.js';
 const f2 = (v) => (+v).toFixed(2), col = (hex, k = 1) => `vec3(${rgb(hex, k).map((v) => v.toFixed(4)).join()})`;
 export const AIR = `
 const vec3 SEAT=vec3(${f2(HALO.x)},${f2(HALO.y)},0.), SUNP=vec3(${f2(SUN.x)},7.,${f2(SUN.z)}), MOONP=vec3(${f2(MOON.x)},7.,${f2(MOON.z)});
-vec3 heaven(vec3 d){ float h=max(d.y,0.); vec3 c=mix(${col(0xecfaf8)},${col(0xa9e2ec)},smoothstep(.0,.14,h)); c=mix(c,${col(0x57b3df)},smoothstep(.08,.45,h)); return mix(c,${col(0x2b82c4)},smoothstep(.35,1.,h)); }
+vec3 heaven(vec3 d){ float h=max(d.y,0.); vec3 c=mix(${col(0xecfaf8)},${col(0xa9e2ec)},smoothstep(.0,.14,h)); c=mix(c,${col(0x66bfe6)},smoothstep(.08,.45,h)); return mix(c,${col(0x3b93d2)},smoothstep(.35,1.,h)); }
 vec3 veil(vec3 c,vec3 p){ vec3 v=p-cameraPosition; float d=length(v); v/=d; return mix(c,heaven(vec3(v.x,max(v.y,.012),v.z)),(1.-exp(-pow(d/1050.,1.4)))*.97); }
 // 三处的光照到 p、朝 N 的面上
 vec3 lamps(vec3 p,vec3 N){ vec3 a=SEAT-p,b=SUNP-p,c=MOONP-p; float x=length(a),y=length(b),z=length(c);
@@ -37,25 +37,25 @@ vec4 orbs(vec2 p,float cell,float seed){ vec2 q=p/cell+seed, i=floor(q), g=hash2
 void main(){
   vec3 d=wpos-cameraPosition; float dist=length(d); d/=dist; vec3 r=refract(d,vec3(0.,1.,0.),1./1.52); vec2 slip=r.xz/-r.y; float nv=-d.y;
   vec2 fw=fwidth(wpos.xz)+1e-4; float fmax=max(fw.x,fw.y), near=1.-smoothstep(120.,420.,dist);
-  vec2 lu=(wpos.xz-vec2(${f2(AREA.x0)},${f2(AREA.z0)}))/${f2(AREA.x1 - AREA.x0)}; vec4 lm=texture2D(lightMap,lu); vec2 in2=step(vec2(0.),lu)*step(lu,vec2(1.)); lm=mix(vec4(1.),lm,in2.x*in2.y);
+  vec2 lu=(wpos.xz-vec2(${f2(AREA.x0)},${f2(AREA.z0)}))/${f2(AREA.x1 - AREA.x0)}; vec4 lm=texture2D(lightMap,lu); vec2 in2=step(vec2(0.),lu)*step(lu,vec2(1.)); vec2 rim=smoothstep(vec2(0.),vec2(.08),min(lu,1.-lu)); lm=mix(vec4(1.),lm,in2.x*in2.y*rim.x*rim.y);
   float rs=length(wpos.xz-SEAT.xz), ru=length(wpos.xz-SUNP.xz), rm=length(wpos.xz-MOONP.xz);
   float seat=lm.r/(1.+rs*rs/900.), sun=lm.g/(1.+ru*ru/190.), moon=lm.b/(1.+rm*rm/190.);
   vec3 lamp=${col(0xfff3dc)}*seat*.75+${col(0xff9126)}*sun*1.5+${col(0xd5e6ff)}*moon*1.1;
   float c0=cloud(wpos.xz*.0043+.31), c1=cloud((wpos.xz+slip*3.)*.017);
   // 本色：斜着看浅青，低头看深青
-  vec3 body=mix(${col(0x3fb3d6)},${col(0x0b55a4)},smoothstep(.0,.85,nv)); body*=.82+.36*mix(c0,c1,.5);
+  vec3 body=mix(${col(0x2f9fd0)},${col(0x0a4c9c)},smoothstep(.0,.8,nv)); body*=.82+.36*mix(c0,c1,.5);
   vec4 o1=orbs(wpos.xz+slip*4.,7.,.3), o2=orbs(wpos.xz+slip*10.,13.,.7), o3=orbs(wpos.xz+slip*22.,27.,.1);
-  body+=(o1.rgb*o1.a*.34+o2.rgb*o2.a*.30+o3.rgb*o3.a*.26)*near*(.3+.7*nv);
+  body+=(o1.rgb*o1.a*.34+o2.rgb*o2.a*.30+o3.rgb*o3.a*.26)*(1.-smoothstep(35.,110.,dist))*(.3+.7*nv);
   body+=lamp*(${col(0x8fd8ee)}*.55+.14);
   #ifndef LOW
   // 金沙：细碎的金屑，成片地停在三个深浅
   if(dist<46.) for(int i=0;i<3;i++){
-    float k=float(i), h=.15+1.1*k; vec2 at=wpos.xz+slip*h, q=at*(7.-1.6*k)+k*7.3, id=floor(q), g=hash2(id); float an=g.y*6.28, aa=fwidth(q.x)+.004, w=max(.03+.07*g.x*g.x,aa*.8);
-    vec2 o=mat2(cos(an),sin(an),-sin(an),cos(an))*(fract(q)-.25-.5*g); float l=abs(o.x)+abs(o.y)*(1.4+1.6*g.x), band=smoothstep(.40,.66,cloud(at*.045+k*.37));
-    float on=(1.-smoothstep(w,w+aa,l))*step(.45,fract(g.x*7.+g.y*13.))*band*(.95-.25*k)*(1.-smoothstep(16.,46.,dist)); body=mix(body,${col(0xffd573)}*(.65+.6*g.y),on); }
+    float k=float(i), h=.15+1.1*k; vec2 at=wpos.xz+slip*h, q=mat2(cos(k+.5),sin(k+.5),-sin(k+.5),cos(k+.5))*at*(6.-1.5*k)+k*7.3, id=floor(q), g=hash2(id); float an=g.y*6.28, aa=fwidth(q.x)+.004, w0=.03+.08*g.x*g.x*g.x, w=max(w0,aa*.7);
+    vec2 o=mat2(cos(an),sin(an),-sin(an),cos(an))*(fract(q)-.12-.76*g); float l=abs(o.x)+abs(o.y)*(1.4+1.6*g.x), band=smoothstep(.40,.66,cloud(at*.045+k*.37));
+    float on=(1.-smoothstep(w,w+aa,l))*step(.45,fract(g.x*7.+g.y*13.))*band*min(1.,w0*w0/(w*w)*1.6)*(.95-.25*k)*(1.-smoothstep(14.,40.,dist)); body=mix(body,${col(0xffd573)}*(.65+.6*g.y),on); }
   #endif
-  vec3 gold=${col(0xf6bb50)}; float deep=cord(wpos.xz+slip*2.6); body=mix(body,mix(gold,${col(0x8fe0ea)},.35),(exp(-deep*deep*30.)*.20+exp(-deep*2.6)*.09)*near);
-  float cd=cord(wpos.xz), cf=min(fwidth(cd),fmax)+1e-4, top=(1.-smoothstep(.05,.05+cf*1.4,cd))*min(1.,.13/cf); body=mix(body,gold*(.62+.6*seat+.4*sun),top);
+  vec3 gold=${col(0xf6bb50)}; float deep=cord(wpos.xz+slip*2.6); body=mix(body,mix(gold,${col(0x8fe0ea)},.35),(exp(-deep*deep*60.)*.17+exp(-deep*2.6)*.05)*near);
+  float cd=cord(wpos.xz), cf=min(fwidth(cd),fmax)+1e-4, top=(1.-smoothstep(.05,.05+cf*1.4,cd))*min(1.,.13/cf)*smoothstep(14.,34.,dist); body=mix(body,gold*(.62+.6*seat+.4*sun),top);
   body*=mix(.55,1.,lm.a);
   vec3 R=reflect(d,vec3(0.,1.,0.)), sky=heaven(R); vec4 m=mirrorMat*vec4(wpos,1.); vec2 mu=m.xy/m.w; vec4 e=vec4(0.);
   if(mirrorOn>.5){ vec2 x=vec2(1.6)/vec2(textureSize(mirrorMap,0)); e=.4*texture2D(mirrorMap,mu)+.15*(texture2D(mirrorMap,mu+x*vec2(1.,.4))+texture2D(mirrorMap,mu+x*vec2(-.4,1.))+texture2D(mirrorMap,mu-x*vec2(1.,.4))+texture2D(mirrorMap,mu-x*vec2(-.4,1.))); }
