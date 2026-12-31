@@ -3,7 +3,7 @@
 // 唐式：柱粗，斗拱疏朗，屋面缓；门扇是整板的，窗是直棂（连子窗）。朱是土朱，褪了一半（设计）。
 import * as T from '../vendor/three.module.min.js';
 import { Batch, bx, stack, round, slab, sheet, sweep, place, shadeIn } from './foguang-kit.js';
-import { Site, roof, roofOn, plinth, step, edges, C as K } from './jingshansong-wood.js';
+import { Site, roof, roofOn, plinth, step, edges, rafterForm, eaveTile, C as K } from './jingshansong-wood.js';
 import { KONDO, CHUMON, NANDAIMON, CORRIDOR, SPANS, KAIDAN, YARD } from '../shared/toshodaiji.js';
 
 const { PI, abs, min, max, round: near } = Math, HALF = PI / 2;
@@ -33,15 +33,15 @@ function windowIn(S, w, h) { // 连子窗：直立的方木条，斜着放
   for (let i = 0; i < n; i++) S.wood.put(new T.BoxGeometry(S.low ? .1 : .075, y1 - y0, S.low ? .1 : .075), C.wood, place(-w / 2 + .16 + (w - .32) * (i + .5) / n, (y0 + y1) / 2, 0, PI / 4));
 }
 // 两扇板门，挂在宽 w 的门洞里，高 H，一扇 l 宽：几块竖板，背后几道穿带。往里开着（贴着柱子），shut 就关着
-export function leaves(S, w, H, l, c = C.wood, shut = false) {
+export function leaves(S, w, H, l, c = C.wood, shut = false, hang = null) {
   for (const s of [-1, 1]) S.at(shut ? place(s * (w / 2 - .16), .13, 0, s > 0 ? PI : 0) : place(s * (w / 2 - .14), .02, -.14, HALF), () => {
-    const n = 4, h = H - .13; for (let i = 0; i < n; i++) bar(S, 'wood', l * i / n, l * (i + 1) / n + .002, 0, h, i % 2 ? -.045 : -.040, i % 2 ? .045 : .040, c, .006); if (!S.low) for (const y of [.1, .36, .64, .88]) for (const q of [-1, 1]) bar(S, 'wood', .04, l - .04, h * y, h * y + .13, q > 0 ? .045 : -.085, q > 0 ? .085 : -.045, C.dark, 0);
+    const n = 4, h = H - .13; if (hang) return hang(S, l, h); for (let i = 0; i < n; i++) bar(S, 'wood', l * i / n, l * (i + 1) / n + .002, 0, h, i % 2 ? -.045 : -.040, i % 2 ? .045 : .040, c, .006); if (!S.low) for (const y of [.1, .36, .64, .88]) for (const q of [-1, 1]) bar(S, 'wood', .04, l - .04, h * y, h * y + .13, q > 0 ? .045 : -.085, q > 0 ? .085 : -.045, C.dark, 0);
   });
 }
 // 板门：框、地栿，两扇往里开着（贴着柱子）；shut 就关着
-function doorIn(S, w, h, { shut = false, c = C.wood, leaf = 9 } = {}) {
+function doorIn(S, w, h, { shut = false, c = C.wood, leaf = 9, hang = null } = {}) {
   const top = h * .86, a = w / 2, l = min(leaf, a - .16); bar(S, 'wall', -a, a, top, h, -.07, .07, C.lime, 0); bar(S, 'wood', -a, a, top - .22, top, -.15, .15, C.red); bar(S, 'wood', -a, a, .0, .13, -.15, .15, C.red); for (const s of [-1, 1]) bar(S, 'wood', s * (a - .08) - .08, s * (a - .08) + .08, .1, top, -.14, .14, C.red);
-  leaves(S, w, top - .24, l, c, shut);
+  leaves(S, w, top - .24, l, c, shut, hang);
 }
 const PANEL = { wall: wallIn, window: windowIn, door: doorIn, shut: (S, w, h) => doorIn(S, w, h, { shut: true }) };
 const faces = (bays, deep, hw, hd) => [[place(0, 0, hd), bays, 'f'], [place(0, 0, -hd, PI), bays, 'b'], [place(hw, 0, 0, HALF), deep, 'r'], [place(-hw, 0, 0, -HALF), deep, 'l']];
@@ -63,7 +63,7 @@ export function flight(S, half, z0, n, t, y1) {
 }
 export const base = (S, x0, x1, z0, z1, y, h = y + .25, cut) => plinth(S, x0, x1, z0, z1, h, { y, floor: C.slab, c: C.stone, cut });
 
-// ---------- 中门、南大门：五间两进的八脚门，中间三间开着，切妻顶 ----------
+// ---------- 南大门：五间两进的八脚门，中间三间开着，切妻顶 ----------
 export function* gate(S, k) {
   const X = edges(k.bays), y = k.y, o = k.out; let b; S.at(place(0, 0, k.z), () => { b = body(S, { bays: k.bays, deep: k.deep, h: k.column, r: k.r, y, fill: (f) => (f === 'l' || f === 'r' ? 'wall' : null) }); }); yield;
   S.at(place(0, 0, k.z), () => {
@@ -72,6 +72,48 @@ export function* gate(S, k) {
     for (const x of X) { bar(S, 'wood', x - .14, x + .14, y + k.column + .02, y + k.column + .40, -k.hd, k.hd, C.red); for (const s of [-1, 1]) S.wood.put(slab([[-.42, 0], [.42, 0], [.20, .5], [-.20, .5]], .2, .01), C.red, place(x, y + k.column + .4, s * k.hd * .5, HALF)); }
   }); yield;
   S.at(place(0, 0, k.z), () => roof(S, roofOn(b, { reach: 1.75, pitch: .47, lift: .35 }), { wall: 1.75, inside: true, ridge: 1 }));
+}
+
+// ---------- 中门：两版样件合一（#733）。斗拱、檐椽、整面瓦垄、柱础、门板的拼缝照 Codex 的 B 版；鸱尾、垂带石、山面的瓦边照原来的（A 版）----------
+// 斗拱：大斗、顺墙和往外两根肘木，出一跳，外头一根短肘木托着檐桁（设计）。z 朝外，y 从柱头算；手机上只少小斗，轮廓一样
+const OUT = .74, WALL = 1.34; // 檐桁离墙多远；墙上的桁比柱头高多少
+function stepOut(S, x, z, f) {
+  const b = S.wood, dou = (u, y, v, w, h, c) => b.put(stack(S.low || w < .5 ? [[0, w * .40], [h, w / 2]] : [[0, w * .36], [h * .45, w / 2], [h, w / 2]]), c, place(u, y, v));
+  const arm = (l, y, h, w, v, turn) => b.put(S.low ? new T.BoxGeometry(2 * l - .08, h, w).translate(0, h / 2, 0) : slab([[-l + .18, 0], [l - .18, 0], [l - .05, h * .28], [l, h * .7], [l, h], [-l, h], [-l, h * .7], [-l + .05, h * .28]], w, 0), C.red, place(0, y, v, turn));
+  S.at(place(x, 0, z, f > 0 ? 0 : PI), () => { dou(0, -.02, 0, .54, .25, C.dark); arm(.60, .20, .19, .24, 0, 0); arm(.64, .20, .22, .24, .26, HALF); arm(.50, .42, .18, .23, OUT - .02, 0); if (S.low) return; for (const u of [-.46, 0, .46]) dou(u, .385, 0, .27, .18, C.wood); dou(0, .40, OUT - .02, .25, .05, C.dark); for (const u of [-.375, .375]) dou(u, .595, OUT - .02, .24, .125, C.dark); });
+}
+// 一扇门板：五块竖板，中间一层暗的，缝看得见；横的穿带，两头钉着
+function planks(S, l, h) {
+  const n = 5, w = l / n; bar(S, 'wood', .01, l - .01, .01, h - .01, -.022, .022, 0x3a2018, 0); for (let i = 0; i < n; i++) { const d = i % 2 ? .052 : .046; bar(S, 'wood', w * i + (i && .006), w * (i + 1) - .006, 0, h, -d, d, i % 2 ? 0x965034 : C.wood, 0); }
+  for (const y of [.1, .36, .64, .88]) for (const q of [-1, 1]) { const f = q > 0 ? .05 : -.09; bar(S, 'wood', .04, l - .04, h * y, h * y + .115, f, f + .04, C.dark, 0); if (!S.low) for (const x of [.13, l - .13]) S.wood.put(new T.ConeGeometry(.034, .03, 4, 1, true), 0x43261c, place(x, h * y + .058, q * .103, 0, q * HALF), { wobble: 0 }); }
+}
+export function* chumon(S) {
+  const k = CHUMON, X = edges(k.bays), { y, hw, hd, r } = k, top = y + k.column, a = hw, m = place(0, 0, k.z), wood = (x0, x1, y0, y1, z0, z1, c, r = 0) => bar(S, 'wood', x0, x1, y0, y1, z0, z1, c, r), lime = (...v) => bar(S, 'wall', ...v, C.lime, 0), roofIt = { hw, hd, out: 0, y: top + WALL };
+  const post = (x, z, h = k.column) => { S.stone.put(round([[r * 1.5, 0], [r * 1.5, .11], [r * 1.31, .174], [r * .98, .192]], S.low ? 8 : 12), C.stone, place(x, y, z)); pillar(S, x, z, y, h, r, C.red, { base: false, seg: 10 }); };
+  S.at(m, () => {
+    base(S, -hw - k.side, hw + k.side, -hd - k.out, hd + k.out, y); for (const q of [0, PI]) S.at(place(0, 0, 0, q), () => flight(S, k.step, hd + k.out, k.n, k.tread, y)); for (const x of X) for (const z of [-hd, 0, hd]) post(x, z, z ? k.column : k.column + .6);
+    // 前后两面：头贯、斗拱、间柱、两层枋；檐桁和墙上的桁伸到山面的瓦边下
+    for (const f of [-1, 1]) S.at(place(0, 0, f * hd, f > 0 ? 0 : PI), () => {
+      wood(-a - .28, a + .28, top - .34, top - .06, -.13, .13, C.red, .012); lime(-a, a, top - .06, top + 1.02, -.07, .05); wood(-a - .5, a + .5, top + .555, top + .755, -.12, .12, C.red); wood(-a - 1.5, a + 1.5, top + .98, top + 1.22, -.13, .13, C.red); wood(-a - 1.5, a + 1.5, top + .71, top + .94, OUT - .12, OUT + .12, C.red, .012);
+      k.bays.forEach((_, i) => { const q = (X[i] + X[i + 1]) / 2; wood(q - .1, q + .1, top - .06, top + .42, -.10, .10, C.wood, 0); S.wood.put(stack([[0, .15], [.14, .22]]), C.dark, place(q, top + .415, 0)); });
+    });
+    for (const x of X) for (const f of [-1, 1]) S.at(place(0, top, 0), () => stepOut(S, x, f * hd, f));
+  }); yield;
+  S.at(m, () => {
+    for (const s of [-1, 1]) S.at(place(s * hw, 0, 0, s * HALF), () => { wood(-hd - .28, hd + .28, top - .34, top - .06, -.13, .13, C.red); lime(-hd, hd, top - .06, top + 1.06, -.07, .05); wood(-hd, hd, top + .555, top + .755, -.12, .12, C.red); S.wood.put(stack([[0, .18], [.12, .25], [.27, .25]]), C.dark, place(0, top - .04, 0)); wood(-.6, .6, top + .22, top + .42, -.1, .1, C.red); for (const q of [-.45, 0, .45]) S.wood.put(stack([[0, .1], [.16, .14]]), C.wood, place(q, top + .41, 0)); for (const f of [-1, 1]) S.at(place(f * hd / 2, y, 0), () => PANEL.wall(S, k.deep[0] - 1.7 * r, k.column - .34)); });
+    k.bays.forEach((w, i) => S.at(place((X[i] + X[i + 1]) / 2, y, 0), () => { const v = w - 1.7 * r, h = k.column - .34; if (i % 4 === 0) return PANEL.wall(S, v, h); doorIn(S, v, h, { leaf: 1.75, hang: planks }); }));
+    // 梁架：过梁、驼峰、金桁、脊桁
+    wood(-a, a, top - .34, top - .04, -.16, .16, C.red); lime(-a, a, top - .04, top + 1.66, -.06, .06); wood(-a, a, top + 1.64, top + 1.84, -.12, .12, C.dark); wood(-a - 1.5, a + 1.5, top + 2.62, top + 2.88, -.12, .12, C.red);
+    for (const x of X) { wood(x - .12, x + .12, top + .59, top + .81, -hd - .98, hd + .98, C.dark); wood(x - .1, x + .1, top + 1.82, top + 2.64, -.1, .1, C.red, 0); for (const f of [-1, 1]) { S.wood.put(slab([[-.34, 0], [.34, 0], [.19, .84], [-.19, .84]], .22, 0), C.red, place(x, top + .80, f * hd * .5, HALF)); S.wood.put(stack([[0, .14], [.14, .21]]), C.wood, place(x, top + 1.64, f * hd * .5)); } }
+    for (const f of [-1, 1]) wood(-a - 1.5, a + 1.5, top + 1.78, top + 2.0, f * hd * .5 - .11, f * hd * .5 + .11, C.dark);
+  }); yield;
+  S.at(m, () => { // 屋面还是原来的（鸱尾、山面的瓦边），檐头瓦和椽换成整面的：瓦垄从檐口到脊三截，椽压在桁上，折在望板折的地方
+    const nt = S.tiles.length, nr = S.rafters.length, R = roof(S, roofOn(roofIt, { reach: 1.75, pitch: .47, lift: .35 }), { wall: 1.75, inside: true, ridge: 1 }); S.tiles.length = nt; S.rafters.length = nr;
+    const P = (x, z, d) => new T.Vector3(x, R.front(x, z) + d, z), up = new T.Vector3(0, 1, 0), run = (p, q) => { const d = q.clone().sub(p), across = d.clone().cross(up).normalize(); return new T.Matrix4().makeBasis(d, across.clone().cross(d).normalize(), across).setPosition(p); }, B = R.B, nv = S.low ? 2 : 3, gap = .4, n = Math.floor((R.L - .1) / gap), fit = S.low ? .84 : .64, roll = eaveTile(S.low), side = (S.low ? 2 : 3) * 6, e = rafterForm(), c = new T.Color(C.wood), v = e.attributes.color; for (let i = 0; i < v.count; i++) v.setXYZ(i, c.r, c.g, c.b);
+    for (const s of [-1, 1]) S.wood.put(sheet((u, t) => { const x = (u * 2 - 1) * R.L, z = s * (B - .002 - t * .07); return [x, R.front(x, z) - .128, z]; }, 12, 1, [2, .1], [0, -1, 0]), C.pale, null, { wobble: 0 }); // 檐口底下的一条，不漏光
+    for (const k of Object.keys(roll.attributes)) { const q = roll.attributes[k]; roll.setAttribute(k, new T.BufferAttribute(q.array.slice(0, side * q.itemSize), q.itemSize, q.normalized)); } // 上面几截不用瓦当
+    for (const s of [-1, 1]) for (let i = -n; i <= n; i++) { const x = i * gap; for (let j = 0; j < nv; j++) if (!j || abs(x) < R.L - .4) { const q = run(P(x, s * B * (1 - j / nv), .01), P(x, s * B * (1 - (j + 1) / nv), .01)); if (j) S.roof.put(roll, 0x747877, q, { keepUv: true, wobble: 0 }); else S.mark('tiles', q); } } for (const s of [-1, 1]) for (let i = -Math.floor((R.L - .15) / fit), x; i * fit < R.L - .1; i++) { x = i * fit; for (const [t0, t1] of [[.1, (B + .04) / 2], [(B + .04) / 2, B - .12]]) S.wood.put(e, C.wood, run(P(x, s * (B - t1), -.13), P(x, s * (B - t0), -.13)), { wobble: .03 }); }
+  });
 }
 
 // ---------- 沿一条折线走的两坡瓦顶：转角对接；回廊、筑地塀共用 ----------

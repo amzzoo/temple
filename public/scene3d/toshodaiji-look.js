@@ -30,7 +30,7 @@ function* greens() {
 export async function textures(pause = async () => {}) { const run = pause.run || (async (it) => atOnce(it)), t = await run(common()); t.leaf.dispose(); t.coffer.dispose(); t.cofferN.dispose(); delete t.coffer; delete t.cofferN; await pause(); [t.roof, t.roofN] = tiles(); await pause(); t.leaf = await run(greens()); await pause(); return t; }
 
 // ---------- 檐下、堂里、廊里的明暗 ----------
-const f3 = (v) => v.toFixed(3), hut = (x, y, z, hw, hd, reach, eave) => `roofed(p-vec3(${f3(x)},${f3(y)},${f3(z)}),vec2(${f3(hw)},${f3(hd)}),${f3(reach)},${f3(eave)},vec2(0.,1.))`, gate = (g) => hut(0, g.y, g.z, g.hw, g.hd, 2.1, g.column + 1), kura = (k) => hut(k.x, 0, k.z, k.hx - .3, k.hz - .3, 1.8, k.floor + 3.4);
+const f3 = (v) => v.toFixed(3), hut = (x, y, z, hw, hd, reach, eave) => `roofed(p-vec3(${f3(x)},${f3(y)},${f3(z)}),vec2(${f3(hw)},${f3(hd)}),${f3(reach)},${f3(eave)},vec2(0.,1.))`, gate = (g) => hut(0, g.y, g.z, g.hw, g.hd, 2.1, g.column + (g === CHUMON ? 1.4 : 1)), kura = (k) => hut(k.x, 0, k.z, k.hx - .3, k.hz - .3, 1.8, k.floor + 3.4);
 const front = 11 * .2965, deep = (KONDO.hd * 2 - front) / 2, C = CORRIDOR; // 金堂的暗从第二排柱算起：前廊是敞着的
 const UNDER = `uniform sampler2D groundMap;
 float under(vec3 p){
