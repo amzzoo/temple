@@ -56,7 +56,7 @@ export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   };
 
   // ---- 人、花 ----
-  let t = 0, wall = 0; const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), folk = renderer ? people({ root, scene, renderer, lowPower, signal, now: () => t, kit: build }) : null; let flowers = null;
+  let t = 0, wall = 0; const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), folk = renderer ? people({ root, scene, renderer, lowPower, signal, now: () => t }) : null; let flowers = null;
   folk?.surfaces.then((stuck) => { if (signal?.aborted) return; flowers = petals(F.petal(), lowPower ? PETALS_LOW : PETALS, { stuck, slide: folk.stands }, u); flowers.visible = false; root.add(flowers); }).catch((e) => { if (!signal?.aborted) console.warn('[vimalakirti] 花', e.message); });
   scene.add(root);
 

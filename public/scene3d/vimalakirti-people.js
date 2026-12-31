@@ -48,16 +48,17 @@ function human(group, camera, focus, lens) {
   lens.projectionMatrix.copy(camera.projectionMatrix); lens.matrixWorld.copy(camera.matrixWorld); for (const i of [12, 13, 14]) lens.matrixWorld.elements[i] *= TALL; lens.matrixWorldInverse.copy(lens.matrixWorld).invert();
   return { x: focus.x * TALL, y: focus.y * TALL, z: focus.z * TALL };
 }
-export function people({ root, scene, renderer, lowPower, now, signal, kit }) {
+export function people({ root, scene, renderer, lowPower, now, signal }) {
   const F = FIGURES, group = new T.Group(); group.name = 'people'; root.add(group);
   const poses = F.disciples.map((p, i) => (i === 0 ? plucking(stand(p)) : i === 1 ? { ...stand(p), armL: hang(1), armR: hang(-1) } : joined(stand(p)))), lay = leaning(F.vimalakirti);
   const tone = [[.40, .245, .16], [.33, .19, .12], [.45, .29, .19]], robe = [[.33, .115, .035], [.29, .095, .030], [.36, .135, .040]];
-  const monks = createBhikkhus({ lowPower, now, flat: true, bounce: [.10, .075, .045], play: (t) => ({ monks: [...poses.map((pose, i) => ({ pose: i ? breathe(pose, t, i) : pose, seen: 1 })), { pose: { ...lay, head: HEADLESS }, seen: 1, sit: 1 }], things: [] }),
+  const head = sage({ signal }); group.add(head.group); let moving = null; const living = (t) => ({ ...breathe(lay, t, 2), neck: mul(lay.neck, ry(.035 * sin(t * .21))) });
+  const monks = createBhikkhus({ lowPower, now, flat: true, bounce: [.10, .075, .045], play: (t) => ({ monks: [...poses.map((pose, i) => ({ pose: i ? breathe(pose, t, i) : pose, seen: 1 })), { pose: { ...living(t), head: HEADLESS }, seen: head.ready ? 1 : 0, sit: 1 }], things: [] }),
     monks: [...F.disciples.map((_, i) => ({ kind: i === 0 ? 'open' : 'cover', face: [{ age: .75, old: .7, brow: .2 }, { age: .4, young: .3, brow: .3 }, { age: .55, old: .2, brow: 0 }][i], tone: tone[i], robe: robe[i], skirt: robe[i].map((v) => v * .7) })), { kind: 'cover', face: { age: 1, old: 1, brow: 1 }, tone: [.47, .31, .215], robe: [.60, .53, .42], skirt: [.16, .13, .11] }] });
   const saints = [{ who: 'manjusri', loop: loop((t) => asking(stand(F.manjusri), t)) }, ...F.bodhisattvas.map((p, i) => ({ who: 'bodhisattva' + i, loop: loop((t) => ({ ...joined(breathe(stand(p), t, i * 2)), spread: .12 })) }))];
   const host = createDevas({ devas: saints, lowPower, renderer, scene, now }), devi = createDevas({ devas: [{ who: 'devi', loop: loop(strewing(F.devi)), thing: 'tray' }], things: { tray }, lowPower, renderer, scene, now });
   for (const o of [host, devi]) { const [big, shade] = o.group.children; big.matrix.identity(); big.matrixWorldNeedsUpdate = true; o.group.remove(shade); group.add(o.group); } monks.group.name = 'monks'; group.add(monks.group);
-  const lens = new T.PerspectiveCamera(); lens.matrixAutoUpdate = false; const head = sage({ kit, signal, lowPower }); group.add(head.group);
+  const lens = new T.PerspectiveCamera(); lens.matrixAutoUpdate = false;
 
   // 衣上粘花的地方：照大弟子摆好的姿势，在布面上挑点。维摩诘的头接在他自己的颈骨上
   const load = async (n) => { const r = await fetch(new URL('../models/bhikkhu-' + n, import.meta.url).href, { signal }); if (!r.ok) throw new Error(n); return r.arrayBuffer(); };
@@ -70,13 +71,14 @@ export function people({ root, scene, renderer, lowPower, now, signal, kit }) {
       for (let t = 0; t < g.index.length; t += 3) { const q = [0, 1, 2].map((j) => g.index[t + j]); if (q.some((k) => g.mark[k * 4 + 1] < 1)) continue; const at = [0, 1, 2].map((c) => (P[q[0] * 3 + c] + P[q[1] * 3 + c] + P[q[2] * 3 + c]) / 3), nn = [0, 1, 2].map((c) => N[q[0] * 3 + c] + N[q[1] * 3 + c] + N[q[2] * 3 + c]), l = Math.hypot(...nn) || 1, y = at[1] - FLOOR, out_ = (at[0] - pose.x) * nn[0] + (at[2] - pose.z) * nn[2]; if (y < .45 || y > 1.47 || nn[1] / l < -.12 || out_ < 0) continue; take.push([...at, ...nn.map((v) => v / l)]); }
       const step = Math.max(1, take.length / 90); for (let i = 0; i < take.length; i += step) out.push(take[Math.floor(i)]);
     });
-    rigs.cover.solve(lay, M); const at = (name) => { const o = BONES.indexOf(name) * 12, m = M.subarray(o, o + 12); return new T.Matrix4().set(...m, 0, 0, 0, 1); };
-    head.attach(at('head'), at('neck'), new T.Vector3(...rigs.cover.P[BONES.indexOf('fingR')]), lay.yaw); return out;
+    const row = (a, name) => new T.Matrix4().set(...a.slice(BONES.indexOf(name) * 12, BONES.indexOf(name) * 12 + 12), 0, 0, 0, 1), bind = dress.cover.head.bind, at = (name) => row(M, name).multiply(row(bind, name));
+    moving = (t) => { rigs.cover.solve(living(t), M); head.follow(at('head')); }; rigs.cover.solve(lay, M); const hold = new T.Vector3(...dress.cover.head.joints[BONES.indexOf('fingR')]).lerp(new T.Vector3(...dress.cover.head.joints[BONES.indexOf('thumbR')]), .45).applyMatrix4(row(M, 'handR'));
+    head.attach(at('head'), at('neck'), hold, lay.yaw).catch((e) => { if (!signal?.aborted) console.warn('[vimalakirti] 头', e.message); }); return out;
   })();
   return {
     group, surfaces, sexes: [host, devi], monks,
     stands: [F.manjusri, ...F.bodhisattvas], feet: [...F.bodhisattvas, F.manjusri],
-    update(tms, focus, camera, t) { if (!focus || !camera) return; const f = human(group, camera, focus, lens); monks.update(tms, focus); host.update(tms, f, lens); devi.group.visible = t > 0; devi.update(tms, f, lens); head.update(focus, camera); },
+    update(tms, focus, camera, t) { if (!focus || !camera) return; const f = human(group, camera, focus, lens); monks.update(tms, focus); host.update(tms, f, lens); devi.group.visible = t > 0; devi.update(tms, f, lens); moving?.(now()); },
     dispose() { monks.dispose(); host.dispose(); devi.dispose(); head.dispose(); group.removeFromParent(); },
   };
 }
