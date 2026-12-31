@@ -25,6 +25,9 @@ import { buildMogao, MOGAO_ID } from '../shared/mogao.js';
 import { buildSongyue, SONGYUE_ID } from '../shared/songyue.js';
 import { buildSanchi, SANCHI_ID } from '../shared/sanchi.js';
 import { buildAjanta, AJANTA_ID } from '../shared/ajanta.js';
+import { buildToshodaiji, TOSHODAIJI_ID } from '../shared/toshodaiji.js';
+import { buildBorobudur, BOROBUDUR_ID } from '../shared/borobudur.js';
+import { buildThaiForest, THAI_ID } from '../shared/thaiforest.js';
 import { buildNirmanarati, NIRMANA_ID } from '../shared/nirmanarati.js';
 import { buildParanirmita, PARA_ID } from '../shared/paranirmita.js';
 import { Waitlist } from '../shared/waitlist.js';
@@ -213,7 +216,7 @@ export function start(opts = {}) {
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS), onRoll: (w, a, b) => opstats?.window(w, a, b) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
   // 地图（#414 多地图 V1）：那烂陀寺（默认，跟着 WORLD 的院落数）和竹林精舍。opts.maps：测试换别的地图（{ id: world }，第一张是默认地图；world 是 null 就跟着 WORLD）
-  const room = new Room({ seats, actions, maps: opts.maps || { [DEFAULT_MAP]: null, [BAMBOO_ID]: buildBamboo(), [MOUNTAIN_ID]: buildMountain(), [SUMERU_ID]: buildSumeru(), [TRAYA_ID]: buildTrayastrimsa(), [YAMA_ID]: buildYama(), [NAGA_ID]: buildNaga(), [JETA_ID]: buildJeta(), [TUSHITA_ID]: buildTushita(), [GIJJHAKUTA_ID]: buildGijjhakuta(), [FOGUANG_ID]: buildFoguang(), [SAMYE_ID]: buildSamye(), [JINGSHANSONG_ID]: buildJingshansong(), [NIRMANA_ID]: buildNirmanarati(), [PARA_ID]: buildParanirmita(), [MOGAO_ID]: buildMogao(), [SONGYUE_ID]: buildSongyue(), [SANCHI_ID]: buildSanchi(), [AJANTA_ID]: buildAjanta() } });
+  const room = new Room({ seats, actions, maps: opts.maps || { [DEFAULT_MAP]: null, [BAMBOO_ID]: buildBamboo(), [MOUNTAIN_ID]: buildMountain(), [SUMERU_ID]: buildSumeru(), [TRAYA_ID]: buildTrayastrimsa(), [YAMA_ID]: buildYama(), [NAGA_ID]: buildNaga(), [JETA_ID]: buildJeta(), [TUSHITA_ID]: buildTushita(), [GIJJHAKUTA_ID]: buildGijjhakuta(), [FOGUANG_ID]: buildFoguang(), [SAMYE_ID]: buildSamye(), [JINGSHANSONG_ID]: buildJingshansong(), [NIRMANA_ID]: buildNirmanarati(), [PARA_ID]: buildParanirmita(), [MOGAO_ID]: buildMogao(), [SONGYUE_ID]: buildSongyue(), [SANCHI_ID]: buildSanchi(), [AJANTA_ID]: buildAjanta(), [TOSHODAIJI_ID]: buildToshodaiji(), [BOROBUDUR_ID]: buildBorobudur(), [THAI_ID]: buildThaiForest() } });
   // 入寺候补（#326，方案 A 第二段）：和 Room 存在同一个存档物件里（同一次 JSON.stringify，#315 7289532623 第 2 节第 1 点）；同一个 token 两边都有以 Room 为准（I4）
   const saved0 = store.load();
   room.restore(saved0);
@@ -359,6 +362,7 @@ export function start(opts = {}) {
       interest: m.interest, alive: (v) => { const c = conns.get(v); return !!c && inMap(c.person, m); }, onDiffs: (diffs, info) => sendDiffs(m, diffs, info),
       // opts.aoiSpawn(地图 id, opts)：测试换成自己控制什么时候回的 worker（一批在途、一批排着的时候传送）
       spawn: env.AOI_WORKER === 'off' ? null : opts.aoiSpawn ? () => opts.aoiSpawn(m.id, m.opts) : () => new Worker(new URL('./aoi-worker.js', import.meta.url), { workerData: m.opts }),
+      timeoutMs: opts.aoiTimeoutMs, // 测试用假的 worker 时，回得多慢由测试决定，不照真的时钟判超时；平常不给，用 aoi.js 的默认
       onFail: (e) => console.error(`[兴趣范围] worker 停了，先在主线程算，过一阵再开新的：${e?.message || e}`),
       onRestart: () => { m.interest.resyncOps(); console.error('[兴趣范围] 新的 worker 开了，位置和名单整份送过去'); }, // 和后台改兴趣范围时同一条路（applyNear）
       maxBatch: () => 2 * Math.ceil(conns.size / NEAR_SLICES), // worker 慢的时候，一次最多送两批的人（#72 第十六次）

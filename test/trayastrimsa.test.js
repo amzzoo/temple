@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrayastrimsa, elevation, GARDENS, PALACE, HALL, POOL, TREE, STAIRS, STONE_R, CITY, GROUND_HALF, FLY, NAGA, GARDEN_HALF, COMPOUNDS, MARKETS, VILLAGES } from '../shared/trayastrimsa.js';
 import { walkable, clearPath, findPath } from '../shared/room.js';
+import { cpuMs } from './_cpu-ms.js';
 
 const w = buildTrayastrimsa(), cube = (yojana) => 6.5 * Math.cbrt(yojana);
 
@@ -28,7 +29,7 @@ test('堂、宫前、四园、池边、树下、龙宫前、别的天宫前、�
       let at = a; for (const q of path) { assert.ok(clearPath(at, q, w)); at = q; }
     }
   }
-  const t = performance.now(); for (let i = 0; i < 5; i++) assert.ok(findPath({ x: -205, z: 205 }, { x: 137, z: -168 }, w)); const ms = (performance.now() - t) / 5;
+  const t = cpuMs(); for (let i = 0; i < 5; i++) assert.ok(findPath({ x: -205, z: 205 }, { x: 137, z: -168 }, w)); const ms = (cpuMs() - t) / 5;
   console.log(`最长的一条路（对角）找一次 ${ms.toFixed(1)} 毫秒`); assert.ok(ms < 250);
 });
 

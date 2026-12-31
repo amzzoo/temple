@@ -54,3 +54,14 @@ test('监看：自己写的、Codex 额度用完的通知都不报', async () =>
   assert.strictEqual((t.match(/-not \(IsFromMe \$cm\.body\)/g) || []).length, 2, '留言和行内评论都跳过自己写的');
   assert.match(t, /-like 'You have reached your Codex usage limits\*'\) \{ continue \}/);
 });
+
+// 维护者 2026-12-31：10 秒查一次（原来 300 秒）。退避的秒数在 -SelfTest 里测，这里挡住默认值被改回、退避没接上
+test('监看：默认 10 秒查一次，等待走退避，失败满 10 分钟才叫人', async () => {
+  const fs = await import('node:fs');
+  const t = fs.readFileSync(path.join(root, 'scripts', 'watch-github.ps1'), 'utf8');
+  assert.match(t, /\[int\]\$IntervalSec = 10,/);
+  assert.match(t, /\[double\]\$AlertMin = 10,/);
+  assert.match(t, /\(WaitSec \$fails \$IntervalSec\) \* 1000 - \$round\.ElapsedMilliseconds/, '从一轮开始算起');
+  assert.match(t, /\[int\]\$TimeoutSec = 8,/);
+  assert.match(t, /-not \$alerted -and \$fails -ge 3 -and \$mins -ge \$AlertMin/);
+});
