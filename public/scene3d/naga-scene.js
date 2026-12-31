@@ -6,7 +6,7 @@ import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
 import { SEA, FLOOR, REST, STAIRS, CITY, GATE, DECKS, HALL, PILLARS, THRONE, ROWS, PLAZA, BANNERS, LAMPS, TOWERS, COLUMNS, CORAL, PEARLS, SIDES, PALACES, KIOSK, GROVES, TREE, buildNaga, elevation } from '../shared/naga.js';
 import { coarse } from './near-far.js';
-import { bubbles, dome, fish, halos, materials, motes, petals, pools, rays, surface, textures, waterline } from './naga-water.js';
+import { WATER, bubbles, dome, fish, halos, materials, motes, petals, pools, rays, surface, textures, waterline } from './naga-water.js';
 import * as P from './naga-parts.js';
 import * as C from './naga-city.js';
 import { FLIGHTS, land, rail, railFar, stairs, terrain } from './naga-land.js';
@@ -15,7 +15,7 @@ import { Relief, blankTrim, cleave, faces, loadTrim, plain, sways } from './naga
 import { farPalaces, picture } from './naga-far.js';
 import { createFinish } from './finish.js';
 import { createCull } from './naga-cull.js';
-import { createHeroes, whole } from './hero.js';
+import { createHeroes, fading, whole, worn } from './hero.js';
 
 const PARTS = ['banner', 'silkCanopy', 'silkLayers', 'meal'];
 const HY = FLOOR + HALL.high, DY = FLOOR + DECKS[0].high, FRONT = HALL.z + HALL.hd, PI = Math.PI;
@@ -42,7 +42,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // rows: [x, y, z, 转角, sx, sy, sz]；far：远的那一种形体，beyond 米以外用；first：先画一遍深度（只给量过省得到的：大殿、近处的栏楯）；whole：永远不挖洞；open：一直用会挖洞的材质（金线网）；thin：整件都是薄片（海草、贝、幡、坐垫……），两面都画
   const many = (name, geometry, rows, tint, { far = null, beyond = 60, first = false, whole = false, open = false, thin = false } = {}) => {
     const g = faces(plain(geometry)), n = rows.length, m = new T.InstancedMesh(g, open ? mat.cut : thin ? mat.thin : mat.solid, n); m.name = name;
-    rows.forEach(([x, y, z, ry = 0, sx = 1, sy = sx, sz = sx], i) => { pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); m.setMatrixAt(i, pose.matrix); m.setColorAt(i, tone.setHex(tint ? tint[i] : 0xffffff)); });
+    rows.forEach(([x, y, z, ry = 0, sx = 1, sy = sx, sz = sx], i) => { pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); m.setMatrixAt(i, pose.matrix); const c = tint ? tint[i] : 0xffffff; m.setColorAt(i, c.isColor ? c : tone.setHex(c)); });
     m.computeBoundingSphere(); root.add(m);
     const twin = (tail, shape, material) => { const t = new T.InstancedMesh(shape, material, n); t.name = name + tail; t.boundingSphere = m.boundingSphere; root.add(t); if (material === mat.depth) t.instanceMatrix = m.instanceMatrix; else { t.instanceMatrix.copy(m.instanceMatrix); t.instanceColor = m.instanceColor.clone(); } return t; };
     const o = { beyond, first: first ? twin('-depth', g, mat.depth) : null, far: far ? twin('-far', faces(plain(far)), mat.solid) : null, cut: whole || open ? null : twin('-cut', g, mat.cut) }; if (first) { o.first.renderOrder = -5; m.userData.together = o.first.userData.together = name; } cull.add(m, o); return m; // 深度和颜色要一起出来
@@ -85,8 +85,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const eye = new T.Vector3(), below = (camera) => { const p = U.peek.value; if (p.w < .5 || p.z > REST.z1 || camera.position.y <= SEA - .7) return; camera.position.y = SEA - .7; camera.lookAt(eye.set(p.x, p.y, p.z)); camera.updateMatrixWorld(); };
   scene.onBeforeRender = (_r, _s, camera) => { if (!camera.isPerspectiveCamera) return; below(camera); cull.run(camera); };
   const pal = Object.fromEntries(Object.entries({ air: 0xf3d9bd, top: 0x3aa3ad, low: 0x0a3c5e, day: 0xfff4e2, wet: 0x9fe0ee, lamp: 0xffd9a0, g0: 0x6f6a62, g1: 0x1f4a5e, g2: 0x7a5230 }).map(([k, v]) => [k, new T.Color(v)]));
-  let heroes = null; const update = (tms, focus, camera) => {
-    heroes?.update(tms, focus, camera);
+  let heroes = null, siyi = null; const update = (tms, focus, camera) => {
+    heroes?.update(tms, focus, camera); if (camera) siyi?.tend?.(tms, siyi.eye.setFromMatrixPosition(camera.matrixWorld));
     const step = last === null ? 0 : Math.min(.25, Math.max(0, tms - last) * .001); now = last = tms; U.clock.value = (U.clock.value + step * (reduced?.matches ? .15 : 1)) % 3600; // 减少动态：放慢到几乎不动
     if (!focus) { U.peek.value.w = 0; return; } U.peek.value.set(focus.x, focus.y, focus.z, 1);
     // 访客身上的光跟着走到哪里变：海面上是早晨的日光，水里越深越蓝，殿里是暖的
@@ -160,8 +160,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
 
   await fin.rest();
   // ---- 海边 ----
-  reseed(3); const t = P.tree(); one('tree', t.wood, TREE.x, 0, TREE.z); const blooms = t.tips.filter((_, i) => i % (low ? 3 : 2) === 0);
-  await fin.rest(); many('blossom', P.tuft(), blooms.map((p) => [TREE.x + p.x, p.y + .1, TREE.z + p.z, rnd() * 6.3, span(.85, 1.35)]), blooms.map(() => [0xf7c6c4, 0xfbe6da, 0xf2a6ac, 0xffe2b8][Math.floor(rnd() * 4)]), { thin: true });
+  reseed(3); const t = P.tree(); many('tree', t.wood, [[TREE.x, 0, TREE.z]], [new T.Color(1.4, 1.96, 2.6)]); // 干、花的颜色照走近时换上的那一棵调（siyi-hero.js，Chrome 量的平均色），换的时候不变亮变暗
+  const blooms = t.tips.filter((_, i) => i % (low ? 3 : 2) === 0);
+  await fin.rest(); many('blossom', P.tuft(), blooms.map((p) => [TREE.x + p.x, p.y + .1, TREE.z + p.z, rnd() * 6.3, span(.85, 1.35)]), blooms.map(() => new T.Color([0xf7c6c4, 0xfbe6da, 0xf2a6ac, 0xffe2b8][Math.floor(rnd() * 4)]).multiply(tone.setRGB(1.16, 1.17, 1.13))), { thin: true });
   const strand = []; for (let i = 0; i < (low ? 14 : 24); i++) { const x = (i % 2 ? 1 : -1) * span(16, 46), z = span(52, 78), k = span(.4, 1.5); strand.push([x, land(x, z) - k * .2, z, rnd() * 6.3, k * 1.3, k * .8, k]); }
   await fin.rest(); many('shore-rock', P.rock(), strand, strand.map((_, i) => [0x6a6258, 0x7a7064, 0x5a5a58][i % 3]));
 
@@ -185,6 +186,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const holes = cull.ready(fin.rest).catch(() => {}); // 哪几件挡在镜头和人之间：要用的格子在背后先算好，走近时不会停
   heroes = createHeroes({ root, lowPower, signal, bring, after }); // 走近时师子座换上高精度的（#783）；宝盖不换
   heroes.add(whole({ key: 'throne', file: 'throne-hero.js', at: { x: THRONE.x, y: HY, z: THRONE.z }, reach: [7, 16, 7], near: 17, far: 21, fade: 900, tiers: { hero: { slots: 1, faces: 40000 }, mid: { slots: 1, faces: 13000 } }, was: () => root.children.filter((o) => ['throne', 'silks'].includes(o.name.replace(/-cut$/, ''))) }));
+  const shoreTree = () => root.children.filter((o) => /^(tree|blossom)(-cut)?$/.test(o.name));
+  heroes.add({ key: '思夷华树', near: 16, far: 20, fade: 1100, tiers: { hero: { slots: 1, faces: 40000 }, mid: { slots: 1, faces: 8200 } }, spots: [{ x: TREE.x, y: 0, z: TREE.z, boxes: [[TREE.x, 5, TREE.z, 7.5, 6.5, 7.5]] }],
+    load: async ({ tier, uniforms, away }) => { const m = await import('./siyi-hero.js'), rough = tier !== 'hero', less = await away(...m.WORK, true), kit = m.load(T, { air: WATER, low: rough, uniforms: { peek: U.peek, clock: U.clock }, fade: fading(uniforms), made: rough ? less : await away(...m.WORK, false), less: rough ? null : less }), { dispose } = kit; kit.eye = new T.Vector3(); siyi = kit; kit.dispose = () => { if (siyi === kit) siyi = null; dispose(); }; return worn(kit, shoreTree(), uniforms, true); } });
   return {
     root, get heroes() { return heroes; }, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
     update, holes,

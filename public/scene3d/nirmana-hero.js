@@ -14,10 +14,12 @@ function crowd(T, p, count, material) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2)); g.setAttribute('aKind', new T.BufferAttribute(p.kind, 4)); g.setIndex(new T.BufferAttribute(p.index, 1));
   const m = new T.InstancedMesh(g, material, count); m.boundingSphere = new T.Sphere(); m.count = 0; m.visible = false; return m;
 }
-export function load(T, { place = 'nirmana', air, low = false, slots = 2, uniforms = {}, fade = null, mirror = true, made = carve(low), less = mirror ? carve(true, 'mirror') : null } = {}) {
-  const o = { place, air, uniforms, fade }, meshes = [], kit = PARTS.map((part) => {
-    const c = made.crowds[part], n = c ? c.kin.length : 1, m = crowd(T, made.parts[part], n * slots, blossomMaterial(T, { ...o, part })), tree = new T.InstancedBufferAttribute(new Float32Array(n * slots * 4), 4), mark = c && new T.InstancedBufferAttribute(new Int8Array(n * slots * 4), 4, true); m.name = `blossom-hero-${part}`; m.renderOrder = 1; const all = [m];
-    if (mirror && MIRROR.includes(part)) { const u = crowd(T, less.parts[part], 1, blossomMaterial(T, { ...o, part, flip: true })); u.instanceMatrix = m.instanceMatrix; u.name = m.name + '-under'; u.renderOrder = 2; all.push(u); }
+export const load = (T, { place = 'nirmana', air, low = false, slots = 2, uniforms = {}, fade = null, mirror = true, made = carve(low), less = mirror ? carve(true, 'mirror') : null } = {}) => plant(T, { name: 'blossom-hero', parts: PARTS, made, less, slots, mirrored: mirror ? MIRROR : [], paint: (part, flip) => blossomMaterial(T, { place, air, uniforms, fade, part, flip }) });
+// 一种树几棵一起画：parts 第一样是干，其余是花叶那几批；mirrored：倒影要画的；reach：离树心多远、多高（算包围盒）。龙宫海边的思夷华树（siyi-hero.js）也用
+export function plant(T, { name, parts, made, less = null, slots, mirrored = [], paint, reach = [9, 16.5] }) {
+  const meshes = [], kit = parts.map((part) => {
+    const c = made.crowds[part], n = c ? c.kin.length : 1, m = crowd(T, made.parts[part], n * slots, paint(part, false)), tree = new T.InstancedBufferAttribute(new Float32Array(n * slots * 4), 4), mark = c && new T.InstancedBufferAttribute(new Int8Array(n * slots * 4), 4, true); m.name = `${name}-${part}`; m.renderOrder = 1; const all = [m];
+    if (mirrored.includes(part)) { const u = crowd(T, less.parts[part], 1, paint(part, true)); u.instanceMatrix = m.instanceMatrix; u.name = m.name + '-under'; u.renderOrder = 2; all.push(u); }
     for (const e of all) { e.geometry.setAttribute('aTree', tree); if (mark) e.geometry.setAttribute('aMark', mark); } meshes.push(...all); return { c, n, all, tree, mark };
   });
   const M = new T.Matrix4(), L = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3(), v = new T.Vector3(), up = new T.Vector3(0, 1, 0), box = new T.Box3();
@@ -25,8 +27,8 @@ export function load(T, { place = 'nirmana', air, low = false, slots = 2, unifor
     meshes, textures: [],
     place(spots) {
       const now = spots.slice(0, slots); box.makeEmpty();
-      now.forEach((t, k) => { M.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.turn ?? 0), s.set(...(t.scale ?? [1, 1, 1]))); box.expandByPoint(v.set(t.x - 9 * s.x, t.y, t.z - 9 * s.z)).expandByPoint(v.set(t.x + 9 * s.x, t.y + 16.5 * s.y, t.z + 9 * s.z));
-        for (const { c, n, all, tree, mark } of kit) for (let i = 0; i < n; i++) { const e = k * n + i; if (c) L.fromArray(c.at, i * 16).premultiply(M); else L.copy(M); all[0].setMatrixAt(e, L); tree.setXYZW(e, t.x, t.y, t.z, t.hue ?? 0); if (mark) { v.set(c.mark[i * 4], c.mark[i * 4 + 1], c.mark[i * 4 + 2]).applyQuaternion(q); mark.array.set([v.x, v.y, v.z, c.mark[i * 4 + 3]], e * 4); } } });
+      now.forEach((t, k) => { M.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.turn ?? 0), s.set(...(t.scale ?? [1, 1, 1]))); box.expandByPoint(v.set(t.x - reach[0] * s.x, t.y, t.z - reach[0] * s.z)).expandByPoint(v.set(t.x + reach[0] * s.x, t.y + reach[1] * s.y, t.z + reach[0] * s.z));
+        for (const { c, n, all, tree, mark } of kit) for (let i = 0; i < n; i++) { const e = k * n + i; if (c) L.fromArray(c.at, i * 16).premultiply(M); else L.copy(M); all[0].setMatrixAt(e, L); tree.setXYZW(e, t.x, t.y, t.z, t.hue ?? c?.kin[i] ?? 0); if (mark) { v.set(c.mark[i * 4], c.mark[i * 4 + 1], c.mark[i * 4 + 2]).applyQuaternion(q); mark.array.set([v.x, v.y, v.z, c.mark[i * 4 + 3]], e * 4); } } });
       for (const { n, all, tree, mark } of kit) { all[0].instanceMatrix.needsUpdate = tree.needsUpdate = true; if (mark) mark.needsUpdate = true; all.forEach((m, k) => { m.count = n * now.length; m.visible = now.length > 0; if (!now.length) return; box.getBoundingSphere(m.boundingSphere); if (k) m.boundingSphere.center.y *= -1; }); }
     },
     dispose() { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } },
