@@ -13,3 +13,5 @@
 `sumeru-rock.webp` 不是照片：须弥山石壁的晶柱，由 `scripts/sumeru-rock.py` 算出来（R、G 法线，B 明暗），只有须弥山用，到了那里才下载。
 
 `borobudur-relief.webp` 不是照片：婆罗浮屠的浮雕高低图（五幅长的、十七幅小景、一个兽面、三条花边），由 `scripts/borobudur-relief.py` 算出来，构图自己设计，没有临摹照片；人都没有五官，没有佛像。法线和凹处的暗到了那里才在显卡上算一次（`borobudur-relief.js`）。只有婆罗浮屠用，约 374 KB。
+
+`gijjhakuta-*.webp` 不是照片：灵鹫山的远山、王舍城的屋墙和屋顶、石和土的细纹，由 `art/vista/gijjhakuta.py` 算出来、画出来，没有用照片；到了那里才下载。
