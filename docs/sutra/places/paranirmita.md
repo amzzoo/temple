@@ -116,3 +116,4 @@
 ![空中看莲瓣的花地](img/paranirmita-all.jpg)
 ![两倍屏的花地](img/paranirmita-ground.jpg)
 ![殿里](img/paranirmita-hall.jpg)
+![远处的宝壁山峰](img/paranirmita-peaks.jpg)
