@@ -7,19 +7,19 @@ import { DEEP, ICE, LAMP, LAPIS, ROSE, RUBY, SHELL, TEAL, around, bloom, cast, c
 
 const { PI } = Math, H = PALACE.half, F = PALACE.front, STEP = PALACE.steps, TOP = 6.2;
 export function carve(low = false, size = low ? 512 : 1024) { // size：花纹一张多大
-  const N = (a, b) => (low ? b : a), q2 = N(2, 1), q1 = N(1, 0), base = new Shape(), house = new Shape(), side = new Shape(), TILE = plate('tile', 1), SEA = 0x2560bb, PURE = plate('grain', .5, 'stone', 0xffffff);
+  const N = (a, b) => (low ? b : a), q2 = N(2, 1), q1 = N(1, 0), base = new Shape(), house = new Shape(), side = new Shape(), TILE = plate('tile', 1), SEA = 0x2560bb, PURE = plate('grain', .5, 'stone', 0xfffaf0);
 
   // ---------- 三层台：琉璃、金、银，一层比一层收；正面一圈立体的仰莲 ----------
   base.tag('台', () => { for (const [i, [r, y0, y1, ink]] of [[H, 0, 2.2, SEA], [H - 2.6, 2.2, 4.3, cast], [H - 5.2, 4.3, TOP, SHELL]].entries()) {
-    const h = y1 - y0, e = h - .3, wall = i ? i > 1 ? PURE : chased('scroll') : plate('grain', .5, 'gem', DEEP); // 最下面一层是整片的深蓝大莲瓣，第二层金，第三层白：和原来那座一样
+    const h = y1 - y0, e = h - .3, wall = i ? i > 1 ? PURE : chased('scroll') : plate('grain', .5, 'gem', 0x1c4c9c); // 最下面一层是整片的深蓝大莲瓣，第二层金，第三层白：和原来那座一样
     around(base, r - .3, r - .3, y0, new Profile(.24, 0, cast).to(.24, .1, worn).to(.06, .16, wall).to(.06, e - .06, wall).to(.24, e, cast).to(.3, e + .05, i > 1 ? PURE : cast).to(.3, h - .05, worn).to(.26, h, worn).to(i > 1 ? -15 : -3, h, plate(i > 1 ? 'diaper' : 'grain', .33, 'stone', 0xd0b07c)));
-    if (!i) for (const t of [0, 1, 3]) base.at(shift(0, 0, 0, t * PI / 2), () => { const fine = !t && !low, n = Math.round((r - (t ? 0 : STEP)) / .8 / 2) * (t ? 2 : 1), L = e - .2; for (const s of t ? [0] : [-1, 1]) for (let k = 0; k < n; k++) { // 一瓣 1.6 米宽：金边、蓝瓣、当中一粒金座的宝
+    if (!i) for (const t of [0, 1, 3]) base.at(shift(0, 0, 0, t * PI / 2), () => { const fine = !t && !low, n = Math.round((r - (t ? 0 : STEP)) / .8 / 2) * (t ? 2 : 1), L = e - .14; for (const s of t ? [0] : [-1, 1]) for (let k = 0; k < n; k++) { // 一瓣 1.6 米宽：金边、蓝瓣、当中一粒金座的宝
       const x = t ? mix(-r + .4, r - .4, (k + .5) / n) : s * mix(STEP + .2, r - .35, (k + .5) / n), w = (t ? r * 2 - .8 : r - STEP - .55) / n * .555; base.at({ o: [x, y0 + .1, r - .24], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, () => { base.petal({ w, L, belly: .1, cup: -.05, ink: worn, nu: 2, nv: fine ? 5 : 2, ao: .6 }); base.at(shift(0, .02, .025), () => base.petal({ w: w * .93, L: L * .955, belly: .15, cup: -.08, ink: { k: 'inlay', c: SEA, map: 'petal' }, nu: fine ? 4 : 2, nv: fine ? 6 : 2, ao: .75 })); });
       if (fine) base.at(facing(x, y0 + .1 + L * .46, r - .06), () => bloom(base, .2, { q: 1, h: .06, fold: 1, inner: null, heart: k & 1 ? RUBY : SHELL })); } });
-    if (!low) for (const s of [-1, 1]) studs(base, s < 0 ? -r + .2 : STEP + .2, s < 0 ? -STEP - .2 : r - .2, y0 + h - .13, r - .03, .1, 2.8, { n: 6, inks: [RUBY, SHELL, LAPIS, SHELL] }); // 台口一排宝
+    if (!low) for (const s of [-1, 1]) studs(base, s < 0 ? -r + .2 : STEP + .2, s < 0 ? -STEP - .2 : r - .2, y0 + h - .13, r - .03, .1, 3.6, { n: 6, inks: [RUBY, SHELL, LAPIS, SHELL] }); // 台口一排宝
     for (let t = 0; t < 4; t++) base.at(shift(0, y1, 0, t * PI / 2), () => { const edge = t || low ? .052 : .072; if (t && !i) plank(base, -STEP, -h + .3, r - .3, STEP, -.4, r + .06, chased('scroll'), { skip: '-z' }); /* 两侧、背面正中一块匾 */ for (const s of [-1, 1]) base.at(shift(0, 0, r - edge), () => rail(base, s < 0 ? -r + edge : STEP, s < 0 ? -STEP : r - edge, 1.15, t ? 11.7 : low ? 11.7 : 3.6, { q: t || low ? 0 : i ? 1 : 2, bud: [ICE, ROSE, ICE][i], pierced: true })); });
   } });
-  base.tag('台阶', () => { const n = 18, L = F + 5.4, z = (k) => H + F - k * L / n; for (let i = 0; i < n; i++) plank(base, -STEP + .4, i ? i * TOP / n : 0, z(i + 1), STEP - .4, (i + 1) * TOP / n, z(i), i & 1 ? cast : PURE, { skip: '-z-y-x+x', face: i & 1 ? chased('scroll') : null }); if (!low) studs(base, -STEP + .6, STEP - .6, TOP / n * .5, z(0) - .05, .11, .46, { n: 7, inks: [RUBY, SHELL, LAPIS, SHELL] }); // 一级金一级白，看得清
+  base.tag('台阶', () => { const n = 18, L = F + 5.4, z = (k) => H + F - k * L / n; for (let i = 0; i < n; i++) plank(base, -STEP + .4, i ? i * TOP / n : 0, z(i + 1), STEP - .4, (i + 1) * TOP / n, z(i) - (i ? 0 : .045), i & 1 ? cast : PURE, { skip: '-z-y-x+x', face: i & 1 ? chased('scroll') : null }); if (!low) studs(base, -STEP + .6, STEP - .6, TOP / n * .5, z(0) - .045, .11, .46, { flat: .85, n: 7, inks: [RUBY, SHELL, LAPIS, SHELL] }); // 一级金一级白，看得清
    
     for (const s of [-1, 1]) { base.sheet(N(6, 3), 1, (u, v) => ({ p: [s * (STEP - .4), v ? TOP * u : 0, H + F - L * u], n: [s, 0, 0], uv: [u * 5, v * 3 * u] }), { ink: plate('diaper', .6) }); // 垂带、望柱、斜的栏楯
       const slant = (y, w, h, ink) => { const a = [H + F - .4, y + .25], b = [H + F - 9.4, y + .25 + TOP * 9 / L], x = s * (STEP - .46); base.sheet(1, 3, (u, v) => { const j = Math.round(v * 3), [dx, dy] = [[-w, 0], [-w, h], [w, h], [w, 0]][j]; return { p: [x + dx * s, mix(a[1], b[1], u) + dy, mix(a[0], b[0], u)], n: j < 2 ? [-s, .4, 0] : [s, .4, 0], uv: [u * 9 / h, v] }; }, { ink }); }; slant(-.3, .1, .36, plate('scroll', 1 / .4, 'parcel')); // 望柱之间的垂带，和台阶的棱平
@@ -35,7 +35,7 @@ export function carve(low = false, size = low ? 512 : 1024) { // size：花纹�
   house.at(shift(0, TOP, -2), () => (hall(house, [[19, 14, 5, 17], [15, 11, 4.6, 13.4], [11.4, 9.6, 4.4], [8, 8, 4], [5, 6.6, 6]], { door: true, body: SHELL, post: RUBY, gem: ROSE, top: 1.7, wins: N(3, 1), bays: (i) => N([[9, 5], [7, 5], [5, 3], [3, 3], [3, 3]], [[5, 3], [5, 3], [3, 3], [3, 1], [1, 1]])[i], faces: (i) => (low ? [i ? 0 : 1, 0, 0, 0] : [[2, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]][i]) })));
   // 门厅：柱、门、楣、檐口一段，看得最近
   house.at(shift(0, TOP, 19.5), () => house.tag('门厅', () => {
-    storey(house, { rich: true, hw: 7, hd: 3.4, h: 9.6, bays: [5, N(3, 1)], core: .6, q: q2, faces: N([2, 1, 0, 1], [1, 0, 0, 0]), wall: cast, post: LAPIS, slab: .86, railing: 0, door: true, beam: LAPIS, heads: true, out: 1.4, lip: .28, r: .36, glaze: q1 });
+    storey(house, { rich: true, hw: 7, hd: 3.4, h: 9.6, bays: [5, N(5, 1)], core: .6, q: q2, faces: N([2, 1, 0, 1], [1, 0, 0, 0]), wall: cast, post: LAPIS, slab: .86, railing: 0, door: true, beam: LAPIS, heads: true, out: 1.4, lip: .28, r: .36, glaze: q1 });
     roof(house, { ex: 9.2, ez: 5.2, tx: 4, tz: .3, tx0: 6.8, tz0: 3.2, y0: 9.95, y1: 14, lift: 1.4 }, { q: q2, rest: 0, tile: TILE, thick: .42, roll: N(.5, 1), tiles: .5, inner: .2, sides: [0], tip: .5 }); house.at(shift(0, 13.8, 0), () => finial(house, .9, ICE, q1));
     for (const x of [-1, 0, 1]) house.at(facing(x * 4.3, 8.72, 3.4 - .2), () => bloom(house, x ? .5 : .66, { q: q1, h: .2, mid: leaf(TEAL), heart: x ? LAPIS : RUBY })); // 楣上的花
   }));
@@ -47,5 +47,5 @@ export function carve(low = false, size = low ? 512 : 1024) { // size：花纹�
     if (y < 7) for (const q of [-1, 1]) side.at(shift(q * 1.2, .5, 0, q * PI / 2), () => { pane(side, -w, 0, w, hh - 1, 0, plate('diaper', .6, 'inlay', SHELL), { ao: [.9, .5] }); for (let i = 0, n = N(7, 2); i < n; i++) side.at(shift(-w + (i + .5) * w * 2 / n, .3, 0), () => window(side, 2.4, hh - 2, { q: 0, fill: lattice(1), out: .12 })); });
     roof(side, { ex: 2.5, ez: w, tx: .2, tz: w - 1, tx0: 1.4, tz0: w - .4, y0: hh + .2, y1: hh + 1.8, lift: .12 }, { q: 0, tile: TILE, thick: .2, roll: .6, inner: .1, tip: .15 });
   }));
-  return { parts: { base: base.done(), house: house.done(), side: side.done() }, map: maps(size, Object.keys(LAYER).map((k) => (k === 'brocade' ? 'net' : k)), ['grain', 'scroll', 'diaper', 'frieze', 'petal', 'net', 'tile']), faces: base.faces + house.faces + side.faces, stats: { ...base.stats, ...house.stats, ...side.stats } };
+  return { parts: { base: base.done(), house: house.done(), side: side.done() }, map: maps(size, Object.keys(LAYER).map((k) => (k === 'brocade' ? 'net' : k)).concat('lozenge'), ['grain', 'scroll', 'diaper', 'frieze', 'petal', 'net', 'tile', 'lozenge']), faces: base.faces + house.faces + side.faces, stats: { ...base.stats, ...house.stats, ...side.stats } };
 }

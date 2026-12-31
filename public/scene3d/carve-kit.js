@@ -1,7 +1,7 @@
 // 静山寺 · 刻高精度件的工具（#783，夜摩天佛塔、龙宫师子座）：线脚沿着圆或方走一圈、莲瓣、嵌在槽里的宝石、珠，和一套自己画的高度图。
 // 只有数字，不碰画面，可以整个放在 worker 里算。每个点带：颜色、aKind =（哪一种料，花纹在第几层，凹处的暗，照不照得到日光）。
 export const TAU = Math.PI * 2, KIND = { stone: 0, metal: 1, inlay: 2, pearl: 3, silk: 4, gem: 5, glow: 6, bright: 7, silver: 8, parcel: 9, lattice: 10 }; // inlay：石里嵌金花，花纹说哪里是金；metal 是铸出来的，bright 是磨过的；silver 银，parcel 鎏金银（錾起来的花是金的）
-export const LAYER = { grain: 0, scroll: 1, diaper: 2, frieze: 3, petal: 4, brocade: 5, tile: 6 }, SHARE = { net: 5 }, SIX = Object.keys(LAYER).slice(0, 6); // tile 只有楼阁用得到，要的才写
+export const LAYER = { grain: 0, scroll: 1, diaper: 2, frieze: 3, petal: 4, brocade: 5, tile: 6 }, SHARE = { net: 5, lozenge: 7 }, SIX = Object.keys(LAYER).slice(0, 6); // tile 只有楼阁用得到，要的才写
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => mul(a, 1 / (Math.sqrt(dot(a, a)) || 1));
 export const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -185,6 +185,8 @@ const DRAW = {
   },
   // 窗棂：一横一竖的金条，格里一道细的菱线，交点一朵小花（SHARE：和 brocade 占同一格，一件里只用得到一种）
   net(n, H, A) { each(n, n, n, (u, v, e) => { const x = Math.abs(fr(u + .5) - .5), y = Math.abs(fr(v + .5) - .5), h = Math.max(round(x, .06), round(y, .06), .8 * round(Math.abs(x + y - .5), .03), flower(fr(u + .5) - .5, fr(v + .5) - .5, .15, 8)); H[e] = .12 + .88 * h; A[e] = smooth(.02, .2, h); }); },
+  // 柱身的菱格（帝释宫）：宽的金带斜着交叉，交点一粒大珠，格里一朵小花。一格三个菱
+  lozenge(n, H, A) { each(n, n, n, (u, v, e) => { const a = (u + v) * 3, b = (u - v) * 3 + 3, x = Math.abs(fr(a + .5) - .5), y = Math.abs(fr(b + .5) - .5), h = Math.max(.72 * round(Math.min(x, y), .085), .45 * round(Math.abs(Math.min(x, y) - .125), .02), round(len(x, y), .19), .8 * flower(fr(a) - .5, fr(b) - .5, .24, 4, Math.PI / 4)); H[e] = .14 + .86 * h; A[e] = smooth(.02, .22, h); }); },
   // 菱格：斜的双线，交点一粒珠，格里一朵四出的宝相花。左右、上下对称
   diaper(n, H, A) {
     each(n, n / 2, n / 2, (u, v, e, i, j) => { const a = (u + v) * 3, b = (u - v) * 3 + 3, x = fr(a) - .5, y = fr(b) - .5, g = Math.min(.5 - Math.abs(x), .5 - Math.abs(y)); let h = .75 * round(Math.abs(g - .055), .026); h = Math.max(h, round(len(fr(a + .5) - .5, fr(b + .5) - .5), .115), .92 * flower(x, y, .33, 4, Math.PI / 4), .6 * flower(x, y, .37, 4)); const k = n - 1 - i, l = n - 1 - j; H[e] = H[j * n + k] = H[l * n + i] = H[l * n + k] = h; });
@@ -213,7 +215,7 @@ const DRAW = {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const e = j * n + i, g = A[e]; H[e] = wave[(i * 2 + j) % n] + .35 * Math.min(1, g * 1.4) + (g > .1 ? row[j] : 0); A[e] = smooth(.05, .3, g); }
   },
 };
-const DEPTH = { grain: .0022, scroll: .02, diaper: .013, net: .02, frieze: .022, petal: .03, brocade: .0075, tile: .05 }; // 起伏多高（一格的几分之几）
+const DEPTH = { grain: .0022, scroll: .02, diaper: .013, net: .02, lozenge: .02, frieze: .022, petal: .03, brocade: .0075, tile: .05 }; // 起伏多高（一格的几分之几）
 // 四周平均（两遍），看哪里比旁边低
 function blur(H, n, r) {
   let a = H; const k = 1 / (2 * r + 1), sum = new Float32Array(n);

@@ -89,12 +89,14 @@ vec3 envAt(vec3 v,float rough){ float h=v.y,t=atan(v.z,v.x),w=.02+rough*.35; vec
 uniform vec2 uMean[8];
 #ifdef PATINA
 #define NEARBY vec2(15.,36.)
+#define LEAF vec2(.10,.42)
 #else
 #define NEARBY vec2(9.,22.)
+#define LEAF vec2(.3,.65)
 #endif
 vec3 envFar(vec3 v){ float h=v.y; vec3 o=mix(vec3(1.46,1.18,.80),vec3(.397,.584,.761),smoothstep(-.23,.53,h)); o=mix(o,vec3(.029,.099,.325),smoothstep(0.,1.,h)); o=mix(o,vec3(.48,.27,.076),(1.-smoothstep(-.29,.23,h))*.85); return o+vec3(3.4,3.2,2.9)*smoothstep(.75,.985,dot(v,vec3(-.5392,.5392,.6470))); }
 vec3 afar(vec4 t,vec3 V,float d,vec3 dx,vec3 dy,vec2 ux,vec2 uy){
-  int kind=int(vKind.x+.5); bool metal=kind==1||kind==7, ag=kind==8||kind==9; float shut=1.-vK.y, calm=.85*smoothstep(mix(9.,26.,vK.y),mix(26.,64.,vK.y),d); vec2 all=uMean[int(vKind.y+.5)]; float mean=mix(t.a,all.y,calm), deep=(t.b-all.x)*(1.-calm), m=smoothstep(.12,.88,mean), rich=1.-smoothstep(NEARBY.x,NEARBY.y,d), leafy=mix(m*.23,smoothstep(.3,.65,t.a),rich), cut=mix(1.,mix(.34,1.12,smoothstep(.1,.6,t.b)),rich*.85); // rich：不太远的，花还是金的、凹处还是深的，和细的那条接得上； 檐底、门洞里先静下来
+  int kind=int(vKind.x+.5); bool metal=kind==1||kind==7, ag=kind==8||kind==9; float shut=1.-vK.y, calm=.85*smoothstep(mix(9.,26.,vK.y),mix(26.,64.,vK.y),d); vec2 all=uMean[int(vKind.y+.5)]; float mean=mix(t.a,all.y,calm), deep=(t.b-all.x)*(1.-calm), m=smoothstep(.12,.88,mean), rich=1.-smoothstep(NEARBY.x,NEARBY.y,d), leafy=mix(m*.23,smoothstep(LEAF.x,LEAF.y,t.a),rich), cut=mix(1.,mix(.34,1.12,smoothstep(.1,.6,t.b)),rich*.85); // rich：不太远的，花还是金的、凹处还是深的，和细的那条接得上； 檐底、门洞里先静下来
   vec3 au=FARGOLD*mix(vec3(1.),vec3(1.,.80,.72),shut*rich), tint=vC*vC, G=normalize(vN); if(!gl_FrontFacing) G=-G; vec2 n=(t.xy*2.-1.)*(1.-calm); vec3 A=dx*uy.y-dy*ux.y,B=dy*ux.x-dx*uy.x; float turn=sign(ux.x*uy.y-uy.x*ux.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-20); if(kind!=3&&kind!=5&&kind!=6) G=normalize(G+(A*n.x+B*n.y)*turn*.75);
   vec3 a=metal?(kind==7?au*vec3(1.10,1.28,1.)+vec3(0.,0.,.07):au*mix(vec3(1.),vec3(1.08,1.22,1.6),m*.8))*cut:ag?mix(mix(vec3(.66,.69,.62),vec3(.34,.40,.52)*cut,shut*rich),au*cut,kind==9?leafy:0.):kind==2?mix(tint*(tint.b>tint.r*2.5&&tint.b>tint.g*1.5?mix(1.65,1.,rich):1.08),au*cut,leafy):kind==10?(vKind.y>4.5?mix(tint*1.25,au*.3,smoothstep(.1,.6,mean)):mix(tint*1.25,au,m*.6)):tint;
   a*=mix(clamp(1.+1.1*deep,.4,1.7),1.,rich*.85); float nl=max(dot(G,LAMP),0.), ao=mix(.62,1.,vK.x)*(1.-.45*shut); vec3 light=(mix(vec3(1.05,.97,.86),vec3(.92,1.,1.10),G.y*.5+.5)*FAR.x+vec3(1.,.92,.76)*FAR.y*nl*(1.-.8*shut))*ao*mix(vec3(1.),ag?vec3(.86,.80,.76):vec3(.86,.68,.46),shut*rich); // 门洞里只有灯的暖光
