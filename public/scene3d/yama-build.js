@@ -29,17 +29,21 @@ export const KINDS = {
   weep: { h: 15, r: .88, first: 5.6, cell: 'broad', leaf: 2, layers: [[10.6, 4.6, 7, 2], [13.2, 2, 4, 1.9]], strands: [5.4, 26] },
   bloom: { h: 8.4, r: .5, first: 2.6, cell: 'bloom', leaf: 1.35, layers: [[5.1, 2.6, 6, 1.25], [6.9, 1.3, 4, 1.15], [7.9, 0, 1, .95]] },
 };
-export function gemTree(key, lod) { // lod 2 近、1 手机近、0 远
-  seedAt(key.length * 97); const k = KINDS[key], wood = new Mould(), crown = new Cards(), H = [], n = [6, 7, 11][lod], tall = k.layers.at(-1)[0], bow = k.r * .5;
-  const mid = (y) => V(Math.sin(y / tall * 4.2) * bow, y, Math.sin(y / tall * 3.1 + 1) * bow - Math.sin(1) * bow);
-  const line = lod ? [-.6, .5, k.first * .35, k.first * .8, (k.first + tall) / 2, tall - .3] : [-.6, k.first * .6, tall - .3]; wood.tube(line.map(mid), line.map((y) => k.r * (y < 0 ? 1.15 : y < 1 ? 1 : .84 - .74 * y / tall)), 0xffffff, n, .3);
-  if (lod > 1) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + .3, q = (d, y, e = 0) => V(Math.cos(a + e) * k.r * d, y, Math.sin(a + e) * k.r * d); wood.tube([q(.55, k.r * 1.9), q(.8, k.r * .7), q(1, -.1, .12)], [k.r * .2, k.r * .22, k.r * .12], 0xffffff, 5, .3); } // 板根；不伸出挡路的圈
+// 一棵树的骨架：干往哪边弯（mid）、每一枝从哪里出来到哪里（limbs）、叶团在哪里（H）。远近、高精度的（way-carve.js）照同一副，换的时候枝和叶接得上
+export function bones(key) {
+  seedAt(key.length * 97); const k = KINDS[key], tall = k.layers.at(-1)[0], bow = k.r * .5, limbs = [], H = [], mid = (y) => V(Math.sin(y / tall * 4.2) * bow, y, Math.sin(y / tall * 3.1 + 1) * bow - Math.sin(1) * bow);
   k.layers.forEach(([y, reach, count, r], t) => { for (let i = 0; i < count; i++) {
     const a = i / count * TAU + t * .9 + span(-.16, .16), d = reach * span(.84, 1.08), c = V(Math.cos(a) * d, y + span(-.5, .7) * (reach ? 1 : 0), Math.sin(a) * d); H.push([c, r * span(.88, 1.1), a]);
     if (!reach) continue; const from = mid(Math.max(k.first, y - reach * .62 - span(0, .8))), bend = V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(span(-.09, .09) * reach), w = k.r * (.36 - t * .05);
-    const knee = from.clone().lerp(c, .52).add(bend); knee.y = from.y + (c.y - from.y) * .34; wood.tube(lod ? [from, knee, c.clone().setY(c.y - .15)] : [from, c], lod ? [w, w * .68, w * .2] : [w * .8, w * .3], 0xffffff, lod > 1 ? 6 : 3, .3);
-    if (lod > 1) for (const s of [-1, 1]) { const e = c.clone().add(V(Math.cos(a + s * 1.15), .12, Math.sin(a + s * 1.15)).multiplyScalar(r * .72)); wood.tube([knee, knee.clone().lerp(e, .55).setY(knee.y + (e.y - knee.y) * .4), e], [w * .42, w * .26, w * .08], 0xffffff, 4, .3); }
+    const knee = from.clone().lerp(c, .52).add(bend); knee.y = from.y + (c.y - from.y) * .34; limbs.push({ from, knee, c, w, a, r, t, twigs: [-1, 1].map((s) => { const e = c.clone().add(V(Math.cos(a + s * 1.15), .12, Math.sin(a + s * 1.15)).multiplyScalar(r * .72)); return [knee, knee.clone().lerp(e, .55).setY(knee.y + (e.y - knee.y) * .4), e]; }) });
   } });
+  return { k, tall, mid, limbs, H };
+}
+export function gemTree(key, lod) { // lod 2 近、1 手机近、0 远
+  const { k, tall, mid, limbs, H } = bones(key), wood = new Mould(), crown = new Cards(), n = [6, 7, 11][lod];
+  const line = lod ? [-.6, .5, k.first * .35, k.first * .8, (k.first + tall) / 2, tall - .3] : [-.6, k.first * .6, tall - .3]; wood.tube(line.map(mid), line.map((y) => k.r * (y < 0 ? 1.15 : y < 1 ? 1 : .84 - .74 * y / tall)), 0xffffff, n, .3);
+  if (lod > 1) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + .3, q = (d, y, e = 0) => V(Math.cos(a + e) * k.r * d, y, Math.sin(a + e) * k.r * d); wood.tube([q(.55, k.r * 1.9), q(.8, k.r * .7), q(1, -.1, .12)], [k.r * .2, k.r * .22, k.r * .12], 0xffffff, 5, .3); } // 板根；不伸出挡路的圈
+  for (const { from, knee, c, w, twigs } of limbs) { wood.tube(lod ? [from, knee, c.clone().setY(c.y - .15)] : [from, c], lod ? [w, w * .68, w * .2] : [w * .8, w * .3], 0xffffff, lod > 1 ? 6 : 3, .3); if (lod > 1) for (const t of twigs) wood.tube(t, [w * .42, w * .26, w * .08], 0xffffff, 4, .3); }
   for (const [c, r] of H) {
     if (!lod) { for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI + c.x, d = V(Math.cos(a), 0, Math.sin(a)), up = V(0, 1, 0), flat = i === 2; const v = flat ? V(-d.z, .3, d.x).normalize() : up, len = flat ? r * 2.5 : r * 1.7, o = c.clone().addScaledVector(v, -len * (flat ? .5 : .42)); crown.add('clump', o, v.clone().multiplyScalar(len), d.clone().multiplyScalar(r * 1.3), V(c.x, 8 + c.y * .2, c.z).normalize(), { rows: 1, shade: .72 + .32 * c.y / k.h }); } continue; }
     const count = lod > 1 ? 21 : 11; for (let i = 0; i < count; i++) { // 叶团：扁的伞，外圈往下垂，里面暗

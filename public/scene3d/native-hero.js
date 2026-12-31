@@ -9,13 +9,13 @@ export function geometry(p) {
 // 和原来共用时钟、贴图、peek，只多一个淡入
 function fresh(m, uniforms) { const u = m.uniforms; m.uniforms = {}; const c = m.clone(); m.uniforms = u; c.uniforms = { ...u, ...uniforms }; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return heroic(c, uniforms); }
 
-// parts：[{ name, made（bare 的数字）, material, max 最多几个, tint 是不是要 instanceColor, dye(spot) → 整件乘多少（不写是 1）, at(spot) → [Matrix4, …] }]；was：换掉的那几个网格
+// parts：[{ name, made（bare 的数字）, material, max 最多几个, tint 是不是要 instanceColor, dye(spot, 第几个) → 整件乘多少，或一个 Color（不写是 1）, at(spot) → [Matrix4, …] }]；was：换掉的那几个网格
 export function native({ parts, was, uniforms, single = false }) {
   const paints = new Map(), paint = (m) => paints.get(m) ?? paints.set(m, fresh(m, uniforms)).get(m);
   const all = parts.map(({ name, made, material, max, tint, dye, at }) => { const m = new T.InstancedMesh(geometry(made), paint(material), max); m.name = `hero-${name}`; m.count = 0; m.visible = false; if (tint) for (let i = 0; i < max; i++) m.setColorAt(i, new T.Color(1, 1, 1)); m.boundingSphere = new T.Sphere(); return { m, at, dye, max }; });
   return worn({
     meshes: all.map((q) => q.m), textures: [],
-    place(spots) { for (const { m, at, dye, max } of all) { let n = 0; for (const s of spots) for (const M of at(s)) if (n < max) { if (dye) m.setColorAt(n, shade.setScalar(dye(s))); m.setMatrixAt(n++, M); } if (dye && n) m.instanceColor.needsUpdate = true; m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); } } },
+    place(spots) { for (const { m, at, dye, max } of all) { let n = 0; for (const s of spots) { let i = 0; for (const M of at(s)) if (n < max) { if (dye) { const c = dye(s, i++); m.setColorAt(n, c.isColor ? c : shade.setScalar(c)); } m.setMatrixAt(n++, M); } } if (dye && n) m.instanceColor.needsUpdate = true; m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); } } },
     dispose() { for (const { m } of all) { m.geometry.dispose(); m.dispose(); } for (const c of paints.values()) c.dispose(); },
   }, was, uniforms, single);
 }
