@@ -281,38 +281,42 @@ export function* building({scene,lowPower=false}){
   // 近处的草房：圆的泥墙（下深上浅、有裂缝和草筋）、有深度的门洞、又厚又圆的草顶、檐口和坡上垂着长短不齐的草梢。
   // 样子照参考图（Gadaba 的圆草房，颜色取素的），和竹林精舍的草顶一个做法；尺寸是设计
   function nearHut(x,z,R,foot,top,r){
-    const seg=22,turn=r(0,TAU),eave=top+1.28,rise=R*r(.82,.98),W=R*.8,dirt=[0x93755a,0x8a6c50,0x9c7e60][floor(r(0,2.99))],straw=[0xb99c5e,0xa8894c,0xc7ad72,0x8f7a4c,0x9d9270];
+    const seg=30,turn=r(0,TAU),eave=top+1.46,rise=R*r(.8,.95),W=R*.84,dirt=[0xc29a72,0xb8906a,0xcaa47c][floor(r(0,2.99))],upper=0xd9c4a0,straw=[0xb59a60,0xa9905a,0xbba46c][floor(r(0,2.99))],dry=[0xd8c48c,0x8a7447,0xc7ae72,0x9d8f68];
     const on=(a,rad,h,ao=1)=>[x+rad*cos(a),h,z+rad*sin(a),ao],nor=(a,u=0)=>{const l=hypot(1,u);return [cos(a)/l,u/l,sin(a)/l]};
     // 门朝最近的一段路
     let face=0,best=1/0;for(let k=0;k<12;k++){const a=k*TAU/12,d=station(x+4*cos(a),z+4*sin(a)).d;if(d<best){best=d;face=a}}
-    const half=.36/W,lintel=top+1.02,step=(TAU-2*half)/seg,mid=top+.55;
-    for(let k=0;k<seg;k++){
-      const a=face+half+k*step,b=a+step,g=r(.9,1.08),n4=[nor(a),nor(b),nor(b),nor(a)];
-      quad(on(a,W*1.04,foot-.25,.5),on(b,W*1.04,foot-.25,.5),on(b,W,mid,.82),on(a,W,mid,.82),dirt,g*.86,n4);
-      quad(on(a,W,mid,.82),on(b,W,mid,.82),on(b,W*.97,eave+.1,.62),on(a,W*.97,eave+.1,.62),dirt,g*1.14,n4);
+    const half=.38/W,lintel=top+1.12,step=(TAU-2*half)/22,mid=top+.6;
+    for(let k=0;k<22;k++){ // 泥墙：下面土红，上面刷一道白泥
+      const a=face+half+k*step,b=a+step,g=r(.93,1.07),n4=[nor(a),nor(b),nor(b),nor(a)];
+      quad(on(a,W*1.04,foot-.25,.7),on(b,W*1.04,foot-.25,.7),on(b,W,mid),on(a,W,mid),dirt,g,n4);
+      quad(on(a,W,mid),on(b,W,mid),on(b,W*.98,eave+.1,.8),on(a,W*.98,eave+.1,.8),upper,g,n4);
     }
     // 门洞：门框往里缩，里面是暗的
-    const inner=W-.32,l=face-half,h=face+half;
-    quad(on(h,W,lintel),on(l,W,lintel),on(l,W*.97,eave+.1,.62),on(h,W*.97,eave+.1,.62),dirt,1.1);
-    for(const [a,s] of [[l,1],[h,-1]])quad(on(a,W*1.04,top-.1,.8),on(a+s*.06,inner,top-.1,.35),on(a+s*.06,inner,lintel,.3),on(a,W,lintel,.7),dirt,.92);
-    quad(on(l,W,lintel,.7),on(h,W,lintel,.7),on(h-.06,inner,lintel,.3),on(l+.06,inner,lintel,.3),0x5c4632);
-    quad(on(l+.06,inner,top-.1,.3),on(h-.06,inner,top-.1,.3),on(h-.06,inner,lintel,.3),on(l+.06,inner,lintel,.3),0x2b2018);
-    quad(on(l,W*1.06,top-.08),on(h,W*1.06,top-.08),on(h,W*1.06,top+.04),on(l,W*1.06,top+.04),0x6f5a42);
+    const inner=W-.36,l=face-half,h=face+half;
+    quad(on(h,W,lintel),on(l,W,lintel),on(l,W*.98,eave+.1,.8),on(h,W*.98,eave+.1,.8),upper,1);
+    for(const [a,s] of [[l,1],[h,-1]])quad(on(a,W*1.04,top-.1,.9),on(a+s*.07,inner,top-.1,.45),on(a+s*.07,inner,lintel,.4),on(a,W,lintel,.8),dirt,.9);
+    quad(on(l,W,lintel,.7),on(h,W,lintel,.7),on(h-.07,inner,lintel,.3),on(l+.07,inner,lintel,.3),0x5c4632);
+    quad(on(l+.07,inner,top-.1,.3),on(h-.07,inner,top-.1,.3),on(h-.07,inner,lintel,.3),on(l+.07,inner,lintel,.3),0x2b2018);
+    for(const a of [l,h])quad(on(a-.05,W*1.07,top-.08),on(a+.05,W*1.07,top-.08),on(a+.05,W*1.04,lintel+.1),on(a-.05,W*1.04,lintel+.1),0x6f5a42);
+    quad(on(l,W*1.06,lintel),on(h,W*1.06,lintel),on(h,W*1.06,lintel+.1),on(l,W*1.06,lintel+.1),0x6f5a42);
     // 裂缝和草筋
-    const mark=(a,y,da,dy,wide,hex,gain)=>{const out=W*(y<mid?1.04-.04*(y-foot)/(mid-foot):1)+.012;tri(on(a,out,y),on(a+wide,out,y),on(a+da,out,y+dy),hex,gain)};
-    for(let c=0;c<4;c++){let a=face+r(half+.3,TAU-half-.3),y=eave-r(0,.3);for(let j=0;j<4;j++){const da=r(-.07,.07),dy=-r(.1,.24);mark(a,y,da,dy,.014,0x4f3d2c,1);a+=da;y+=dy}}
-    for(let c=0;c<26;c++)mark(face+r(half+.1,TAU-half-.1),r(top,eave-.1),r(-.09,.09),r(-.05,.08),.009,0xd2b478,1);
-    // 草顶：一圈一圈鼓起来的厚草；每一把草深浅不一
-    const prof=[[R*1.02,eave-.02],[R*1.27,eave-.12],[R*1.34,eave+.08],[R*1.27,eave+.26],[R*.98,eave+rise*.55],[R*.62,eave+rise*.9],[R*.28,eave+rise*1.08],[.04,eave+rise*1.14]];
-    const lump=[...Array(seg)].map(()=>r(.95,1.06)),tone=[...Array(seg)].map(()=>[straw[floor(r(0,4.99))],r(.82,1.2)]);
-    const P=(k,i)=>on(turn+k*TAU/seg,prof[i][0]*lump[k%seg],prof[i][1],i<1?.45:i<2?.7:1),N=(k,i)=>{const p=prof[max(0,i-1)],q=prof[min(prof.length-1,i+1)],dr=q[0]-p[0],dh=q[1]-p[1],l=hypot(dr,dh)||1,a=turn+k*TAU/seg;return [dh/l*cos(a),-dr/l,dh/l*sin(a)]};
-    for(let k=0;k<seg;k++){const [hex,g]=tone[k];for(let i=0;i+1<prof.length;i++)quad(P(k,i),P(k+1,i),P(k+1,i+1),P(k,i+1),hex,g*(i===4?.9:1)*r(.94,1.06),[N(k,i),N(k+1,i),N(k+1,i+1),N(k,i+1)])}
-    quad(on(turn,.05,eave+.05),on(turn+TAU/4,.05,eave+.05),on(turn+PI,.05,eave+.05),on(turn-TAU/4,.05,eave+.05),0x3d2f1c);
-    for(let k=0;k<seg;k++)quad(on(turn+k*TAU/seg,W*.9,eave+.06,.5),on(turn+(k+1)*TAU/seg,W*.9,eave+.06,.5),P(k+1,1),P(k,1),0x5d4a2a);
-    // 垂下来的草梢
-    for(const [i,count,hang,out] of [[2,56,.34,.05],[1,40,.24,.02],[4,44,.24,.07],[5,26,.2,.07]])for(let t=0;t<count;t++){
-      const a=turn+(t+r(0,.7))*TAU/count,rad=prof[i][0]*lump[floor((t/count)*seg)%seg],h=prof[i][1]+.02,w=1.5/count*PI;
-      tri(on(a-w,rad+.025,h),on(a+w,rad+.025,h),on(a+r(-w,w),rad+out+.03,h-hang*r(.55,1.35),.75),straw[floor(r(0,4.99))],r(.8,1.15));
+    const mark=(a,y,da,dy,wide,hex)=>{const out=W*(y<mid?1.04-.04*(y-foot)/(mid-foot):1)+.012;tri(on(a,out,y),on(a+wide,out,y),on(a+da,out,y+dy),hex,1)};
+    for(let c=0;c<5;c++){let a=face+r(half+.3,TAU-half-.3),y=eave-r(0,.3);for(let j=0;j<4;j++){const da=r(-.07,.07),dy=-r(.1,.24);mark(a,y,da,dy,.016,0x6a5139);a+=da;y+=dy}}
+    for(let c=0;c<24;c++)mark(face+r(half+.1,TAU-half-.1),r(top,eave-.1),r(-.09,.09),r(-.05,.08),.01,0xe2c78e);
+    // 草顶：圆而厚
+    const prof=[[R*1.0,eave-.02],[R*1.15,eave-.1],[R*1.22,eave+.07],[R*1.17,eave+.24],[R*.94,eave+rise*.55],[R*.62,eave+rise*.9],[R*.28,eave+rise*1.08],[.04,eave+rise*1.14]];
+    const lump=[...Array(seg)].map(()=>r(.97,1.035));
+    const rad=(t,i)=>{const k=floor(t)%seg,f=t-floor(t);return prof[i][0]*(lump[k]*(1-f)+lump[(k+1)%seg]*f)};
+    const P=(k,i)=>on(turn+k*TAU/seg,rad(k,i),prof[i][1],i<1?.55:i<2?.8:1),N=(k,i)=>{const p=prof[max(0,i-1)],q=prof[min(prof.length-1,i+1)],dr=q[0]-p[0],dh=q[1]-p[1],l=hypot(dr,dh)||1,a=turn+k*TAU/seg;return [dh/l*cos(a),-dr/l,dh/l*sin(a)]};
+    for(let k=0;k<seg;k++)for(let i=0;i+1<prof.length;i++)quad(P(k,i),P(k+1,i),P(k+1,i+1),P(k,i+1),straw,r(.93,1.07),[N(k,i),N(k+1,i),N(k+1,i+1),N(k,i+1)]);
+    for(let k=0;k<seg;k++)quad(on(turn+k*TAU/seg,W*.9,eave+.06,.5),on(turn+(k+1)*TAU/seg,W*.9,eave+.06,.5),P(k+1,1),P(k,1),0x6a552f);
+    // 顺坡的一根根草（深浅不一），不是一瓣一瓣
+    for(let c=0;c<150;c++){const i=2+floor(r(0,4.99)),t=r(0,seg),a=turn+t*TAU/seg,f=r(0,.45),g=min(1,f+r(.45,.9)),at=(q,da)=>on(a+da,rad(t,i)*(1-q)+rad(t,i+1)*q+.018,prof[i][1]*(1-q)+prof[i+1][1]*q+.008),w=.018/max(.3,prof[i][0]);
+      tri(at(f,-w),at(f,w),at(g,r(-.04,.04)),dry[floor(r(0,3.99))],1,[nor(a,.8),nor(a,.8),nor(a,.8)]);}
+    // 垂下来的草梢：细、密、长短不一
+    for(const [i,count,hang,out] of [[2,96,.28,.03],[1,64,.2,0],[4,48,.16,.05]])for(let t=0;t<count;t++){
+      const u=(t+r(0,.8))*seg/count,a=turn+u*TAU/seg,d=rad(u,i),h=prof[i][1]+.02,w=.55*PI/count;
+      tri(on(a-w,d+.02,h),on(a+w,d+.02,h),on(a+r(-w,w),d+out+.02,h-hang*r(.35,1.3),.85),r(0,1)<.6?straw:dry[floor(r(0,3.99))],r(.85,1.12),[nor(a,.5),nor(a,.5),nor(a,.5)]);
     }
   }
   // 小草房：《四分律》卷50「於耆闍崛山作六十別房」。散在坡上石间，只做几间看得出是房的；样子、位置、间数是设计（docs/sutra/places/gijjhakuta.md）

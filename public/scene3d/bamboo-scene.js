@@ -52,10 +52,10 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const add = (name, g, m, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
   const old = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = fog(); scene.fog.color.set(0xc3d0a8); scene.fog.density = .0075; U.hazeCol.value.set(0xc3d0a8);
 
-  const hemi = new T.HemisphereLight(0xdcebd8, 0x8f8048, 2.2), sun = new T.DirectionalLight(0xffdca2, 4.6); sun.position.copy(SUN).add(new T.Vector3(-.2, .85, .25)).normalize().multiplyScalar(150);
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 66, bottom: -66, near: 40, far: 290 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.intensity = .78; root.add(hemi, sun, sun.target);
+  const hemi = new T.HemisphereLight(0xd4e6da, 0x6f6a3c, 1.75), sun = new T.DirectionalLight(0xffd898, 4.9); sun.position.copy(SUN).add(new T.Vector3(-.2, .85, .25)).normalize().multiplyScalar(150);
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 66, bottom: -66, near: 40, far: 290 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.intensity = .86; root.add(hemi, sun, sun.target);
   const kept = renderer?.shadowMap && { on: renderer.shadowMap.enabled, auto: renderer.shadowMap.autoUpdate, type: renderer.shadowMap.type, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
-  if (kept) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; } // 影子只画一次
+  if (kept) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; } // 影子只画一次
   root.add(sky(U));
 
   // ---- 地：近处细一点，外面粗；池子挖下去 ----
@@ -109,9 +109,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     const a = range(0, TAU), l = range(.1, .22), y = range(.012, .05), hex = [0xc09a45, 0xa77c34, 0x8a6a30, 0xd3b866][(r() * 4) | 0], c = cos(a) * l, s = sin(a) * l;
     bits.tri([x - c, y, z - s], [x - s * .24, .01, z + c * .24], [x + c, y * range(.3, 1.6), z + s], hex);
   }
-  const shootAt = []; for (const [x, z] of CLUMPS) shootAt.push([x, z, 1.9, 6]); for (const s of [-1, 1]) { for (const z of [4.5, 11.5, 17]) shootAt.push([s * 5.9, z, .8, 4]); for (let z = -52; z < 52; z += 9) shootAt.push([s * 23, z, 1.4, 4]); }
+  const shootAt = []; for (const [x, z] of CLUMPS) shootAt.push([x, z, 1.9, 6]); for (const s of [-1, 1]) { for (const z of [12, 20]) shootAt.push([s * 5.9, z, .8, 4]); for (let z = -52; z < 52; z += 9) shootAt.push([s * 23, z, 1.4, 4]); }
   for (const [x, z, rad, n] of shootAt) for (let i = 0; i < n; i++) { const a = range(0, TAU), d = range(rad * .5, rad), px = x + cos(a) * d, pz = z + sin(a) * d, h = range(.22, .75), w = h * .13; for (let k = 0; k < 3; k++) bits.tube([px, h * k / 3, pz], [px, h * (k + 1.3) / 3.3, pz], w * (1 - k * .28), w * (.5 - k * .15), 6, [0x8a6a38, 0x9a8a44, 0x7c8a3c][k], range(.85, 1.1)); }
-  for (const s of [-1, 1]) for (const z of [4.5, 11.5, 17]) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, b = (i + 1) / 8 * TAU; bed.tri([s * 5.9, .2, z], [s * 5.9 + cos(b) * 1.15, -.3, z + sin(b) * 1.15], [s * 5.9 + cos(a) * 1.15, -.3, z + sin(a) * 1.15], 0x54452a); } // 池里靠路的几墩土，竹子长在上头：走不到
+  for (const s of [-1, 1]) for (const z of [12, 20]) { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU, at = (q, d, y) => [s * 5.9 + cos(q) * d, y, z + sin(q) * d]; bed.tri([s * 5.9, .14, z], at(b, .8, .05), at(a, .8, .05), 0x4f4426); bed.quad(at(a, .8, .05), at(b, .8, .05), at(b, 1.2, -.32), at(a, 1.2, -.32), 0x463a22); stone(s * 5.9 + cos(a) * 1.05, -.18, z + sin(a) * 1.05, range(.16, .3)); tuft(s * 5.9 + cos(a) * .8, z + sin(a) * .8, range(.25, .55), 0, 4); } } // 池里靠路的几墩土，竹子长在上头：走不到
   add('banks', bank.build(), mat.rock);
   add('bed', bed.build(), plain('bed', { side: T.DoubleSide, emissive: 0x0c0a04 }), false);
   add('grass', reed.build(), plain('grass', { side: T.DoubleSide, emissive: 0x1c2408 }), false);
@@ -161,7 +161,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // ---- 竹 ----
   const few = lowPower ? .62 : 1, n = (v) => Math.max(2, Math.round(v * few));
   const KINDS = {
-    arch: [101, 102].map((s) => clump(s, { culms: n(17), segs: lowPower ? 7 : 8, sides: lowPower ? 3 : 5, cards: n(27), card: [1, 1.65], high: [11, 16.5], reach: [3.5, 9.5], lean: 0, root: 1, from: .42 })),
+    arch: [101, 102].map((s) => clump(s, { culms: n(17), segs: lowPower ? 7 : 8, sides: lowPower ? 3 : 5, cards: n(27), card: [1, 1.65], high: [11.5, 16], reach: [6, 11], lean: 0, root: .9, from: .46, curve: 1.55 })),
     near: [111, 112, 113].map((s) => clump(s, { culms: n(14), segs: lowPower ? 5 : 6, sides: 3, cards: n(16), card: [1.35, 2.15], high: [9, 15.5], reach: [1.2, 6], lean: null, root: 1.1, from: .22 })),
     wall: [121, 122].map((s) => clump(s, { culms: n(8), segs: 3, sides: 3, cards: n(13), card: [2.5, 3.8], high: [10, 17], reach: [1, 5.5], root: 1.6, width: [.09, .15], from: .06 })),
   };
@@ -171,7 +171,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const free = (x, z) => !(abs(z - CROSS_ROAD.z) < 4.2) && !(abs(x) < 3.5 && (z < -50 || (z > 36 && z < 49)));
   for (const [x, z, rad] of CLUMPS) { put('arch', x, z, abs(x) > 14 ? 1.08 : .95, inward(x) + range(-.25, .25)); if (rad > 1.45) put('near', x, z, .5); }
   for (const side of [-1, 1]) {
-    for (const [z, s] of [[4.5, .92], [11.5, .8], [17, .86], [27, .9]]) if (z < 25) put('arch', side * 5.9, z, s, inward(side) + range(-.3, .3));
+    for (const [z, s] of [[12, .84], [20, .92]]) put('arch', side * 5.9, z, s, inward(side) + range(-.3, .3));
     for (let z = -56; z <= 56; z += 7.6) { const zz = z + range(-1.4, 1.4); if (free(side * 23.6, zz)) put('arch', side * range(23.2, 24.6), zz, range(.85, 1.12), inward(side) + range(-.5, .5)); }
     for (let z = -59; z <= 58; z += lowPower ? 7.5 : 6.2) for (const [x, off] of [[27.5, 2.4], [32.5, 0]]) { const zz = z + off + range(-1.5, 1.5); if (free(side * x, zz)) put('near', side * (x + range(-1.3, 1.3)), zz, range(.8, 1.15)); }
     for (let z = -64; z <= 66; z += lowPower ? 8.5 : 6) for (const x of [39, 46, 54]) { const zz = z + range(-2.4, 2.4); if (abs(zz - CROSS_ROAD.z) > 3.2 || x > 50) put('wall', side * (x + range(-2.4, 2.4)), zz, range(.9, 1.35)); }

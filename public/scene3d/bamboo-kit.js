@@ -46,12 +46,12 @@ function bin() {
 }
 
 // 一丛。lean：null 是四面散开；给了就是都往本地 +x 那边弯（搭在路上头的拱）。reach：梢头离根多远；high：竿多高
-export function clump(seed, { culms, segs, sides, cards, card, high, reach, lean = null, root = 1, width = [.07, .13], from = .34 }) {
+export function clump(seed, { culms, segs, sides, cards, card, high, reach, lean = null, root = 1, width = [.07, .13], from = .34, curve = 2.1 }) {
   const r = random(seed), range = (a, b) => a + (b - a) * r(), wood = bin(), green = bin(), col = new T.Color(), norm = new T.Vector3();
   for (let i = 0; i < culms; i++) {
     const a = i * 2.399 + range(-.3, .3), base = range(.1, root), way = lean === null ? a + range(-.4, .4) : lean + range(-.62, .62), H = range(...high), R = range(...reach), w = range(...width), ripe = r(), over = lean === null ? range(1.55, 2.0) : range(1.9, 2.3);
     const x0 = cos(a) * base, z0 = sin(a) * base, top = max(sin(min(over, PI / 2)), .01);
-    const at = (t) => [x0 + cos(way) * R * t ** 2.1, H * sin(over * t) / top, z0 + sin(way) * R * t ** 2.1];
+    const at = (t) => [x0 + cos(way) * R * t ** curve, H * sin(over * t) / top, z0 + sin(way) * R * t ** curve];
     col.set(ripe < .14 ? 0xd2b45a : ripe < .24 ? 0x9a8f62 : ripe < .62 ? 0x86a23c : 0x5f8a30); // 老黄、枯灰、青、嫩绿
     const stem = col.clone(); let run = 0, prev = null;
     for (let k = 0; k <= segs; k++) {
