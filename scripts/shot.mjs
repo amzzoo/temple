@@ -7,7 +7,7 @@ const others=execFileSync('powershell',['-NoProfile','-Command',"@(Get-CimInstan
 if(others!=='0'){console.error('已经有一个自动化的 Chrome 在跑，不再开：'+others);process.exit(3);}
 const dir=fs.mkdtempSync(path.join(path.dirname(out),'chr-')), P=3951, C=9351;
 const app=(await import(pathToFileURL(path.join(repo,'server/main.js')))).start({PORT:String(P),HOST:'127.0.0.1',ADMIN_PORT:'off',QUIET:'1',DATA_DIR:dir+'/data'});
-const chr=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--use-angle=d3d11','--no-first-run','--window-size=960,600','--remote-debugging-port='+C,'--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
+const chr=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',[...(process.env.WINDOW?['--window-position=0,0','--disable-features=CalculateNativeWinOcclusion','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']:['--headless=new']),'--use-angle=d3d11','--no-first-run',process.env.WINDOW?'--window-size=1296,860':'--window-size=960,600','--remote-debugging-port='+C,'--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
 // 总时限：全机只能开一个 Chrome，卡住了别人都在等（2026-12-31 有一次卡住四十多分钟没有人发现）。到时间就关掉、退出码 4；已经存的图、印出来的数都还在。要更久：SHOT_MINUTES=12
 const MINUTES=+(process.env.SHOT_MINUTES||8), limit=setTimeout(()=>{console.error(`超过 ${MINUTES} 分钟，关掉 Chrome 退出`);try{execFileSync('taskkill',['/PID',String(chr.pid),'/T','/F'],{stdio:'ignore',timeout:15000});}catch{chr.kill();}process.exit(4);},MINUTES*60000);
 try{

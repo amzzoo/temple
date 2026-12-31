@@ -182,11 +182,12 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const view = new T.Vector2(); lit.onBeforeRender = dust.onBeforeRender = air.onBeforeRender = (r, _s, _c, _g, m) => { m.uniforms.tall.value = r.getDrawingBufferSize(view).y; m.uniformsNeedUpdate = true; };
 
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
+  const holes = cull.ready(fin.rest).catch(() => {}); // 哪几件挡在镜头和人之间：要用的格子在背后先算好，走近时不会停
   heroes = createHeroes({ root, lowPower, signal, bring, after }); // 走近时师子座换上高精度的（#783）；宝盖不换
   heroes.add(whole({ key: 'throne', file: 'throne-hero.js', at: { x: THRONE.x, y: HY, z: THRONE.z }, reach: [7, 16, 7], near: 17, far: 21, fade: 900, tiers: { hero: { slots: 1, faces: 40000 }, mid: { slots: 1, faces: 13000 } }, was: () => root.children.filter((o) => ['throne', 'silks'].includes(o.name.replace(/-cut$/, ''))) }));
   return {
     root, get heroes() { return heroes; }, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
-    update,
+    update, holes,
     dispose() {
       heroes.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), vista, away.userData.map, mat.solid, mat.thin, mat.ground, mat.cut, mat.depth]) x.dispose(); vista.image?.close?.(); scene.onBeforeRender = before; Object.assign(scene, look);
