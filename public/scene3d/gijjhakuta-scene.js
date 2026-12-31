@@ -312,7 +312,7 @@ export function* building({scene,lowPower=false}){
     for(let k=0;k<seg;k++)quad(on(turn+k*TAU/seg,W*.9,eave+.06,.5),on(turn+(k+1)*TAU/seg,W*.9,eave+.06,.5),P(k+1,1),P(k,1),0x6a552f);
     // 顺坡的一根根草（深浅不一），不是一瓣一瓣
     for(let c=0;c<150;c++){const i=2+floor(r(0,4.99)),t=r(0,seg),a=turn+t*TAU/seg,f=r(0,.45),g=min(1,f+r(.45,.9)),at=(q,da)=>on(a+da,rad(t,i)*(1-q)+rad(t,i+1)*q+.018,prof[i][1]*(1-q)+prof[i+1][1]*q+.008),w=.018/max(.3,prof[i][0]);
-      tri(at(f,-w),at(f,w),at(g,r(-.04,.04)),dry[floor(r(0,3.99))],1,[nor(a,.8),nor(a,.8),nor(a,.8)]);}
+      tri(at(g,r(-.04,.04)),at(f,-w),at(f,w),dry[floor(r(0,3.99))],1,[nor(a,.8),nor(a,.8),nor(a,.8)]);}
     // 垂下来的草梢：细、密、长短不一
     for(const [i,count,hang,out] of [[2,96,.28,.03],[1,64,.2,0],[4,48,.16,.05]])for(let t=0;t<count;t++){
       const u=(t+r(0,.8))*seg/count,a=turn+u*TAU/seg,d=rad(u,i),h=prof[i][1]+.02,w=.55*PI/count;
