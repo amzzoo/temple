@@ -7,7 +7,7 @@ import { walkable, findPath, clearPath, edgeAt } from '../shared/room.js';
 
 const F = await import('../public/scene3d/sukhavati-far.js'), w = buildSukhavati(), P = (u, v) => { const [x, z] = at(u, v); return { x, z }; };
 
-test('从莲花里朝西走，每一处都走得到、走得回来，全程 2 到 4 分钟', () => {
+test('从莲花里朝西走，每一处都走得到、走得回来；范围不超过 130 米见方', () => {
   const goals = { gate: P(20, 0), bridge: P(45, 0), isle: P(ISLE.u, 6), stairN: P(STAIR_U, POOL.half - 1.6), stairE: P(POOL.u0 + 1.6, 21), stairW: P(POOL.u1 - 1.6, -21), house: P(HOUSE.u, HOUSE.v), houseS: P(HOUSE.u, -HOUSE.v), throne: P(102, 0), behind: P(119, 0), seat: P(109, 19), eave: P(124, 0) };
   for (const [name, g] of Object.entries(goals)) { assert.ok(walkable(g.x, g.z, w), name); for (const [a, b] of [[w.spawn, g], [g, w.spawn]]) { const path = findPath(a, b, w); assert.ok(path, name); let p = a; for (const q of path) { assert.ok(clearPath(p, q, w), name); p = q; } } }
   assert.ok(goals.throne.x < w.spawn.x - 80, '宝座在西边'); const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]); assert.ok(Math.max(...xs) - Math.min(...xs) <= 130 && Math.max(...zs) - Math.min(...zs) <= 130);
