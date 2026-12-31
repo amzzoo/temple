@@ -120,12 +120,25 @@ export function land(low) {
   fine.forEach((f, i) => grid(...f, i)); grid(-264, 264, -276, 264, 12, 3);
   const g = pack([['position', P, 3]], idx); g.computeVertexNormals(); return g;
 }
-// 东西脚下的暗处：一张 512 米见方的图，每格半米。solids：[x, z, 半径, 多软, 多深]
-export function footMap(solids, n = 1024) {
-  const px = new Uint8Array(n * n), k = n / 512;
-  for (const [x, z, r, soft, deep] of solids) {
-    const far = r + soft * 3, cut = (v) => Math.min(n - 1, Math.max(0, Math.round((v + 256) * k)));
-    for (let j = cut(z - far); j <= cut(z + far); j++) for (let i = cut(x - far); i <= cut(x + far); i++) { const d = Math.max(0, hypot((i + .5) / k - 256 - x, (j + .5) / k - 256 - z) - r) / soft, v = deep * 255 * (.55 * Math.exp(-d * 3) + .45 * Math.exp(-d * d)), o = i + j * n; if (v > px[o]) px[o] = v; }
+// 地上的暗处，烘成一张 512 米见方的图（天界不开实时影子，#787）。n：2048 一格四分之一米，1024 半米。
+// 红：东西脚下的接触暗。solids：[x, z, 半径, 外圈多宽, 多深, 方的?]；里面一圈窄而深，外面宽而淡。gap：{ a, hw } 圆的有个门，门里不压
+// 绿：背着光的一面淡淡的影。casts：[x, z, 半径, 多长, 多深, 边多软, 里面不算?]，长是 0 就是正下方一团；away：影子往哪边（地上的单位方向）
+export function footMap(solids, n = 1024, casts = [], away = [0, 0]) {
+  const px = new Uint8Array(n * n * 2), k = n / 512, cut = (v) => Math.min(n - 1, Math.max(0, Math.round((v + 256) * k))), step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (const [x, z, r, soft, deep, square, gap] of solids) {
+    const far = r + soft * 2.4, inner = gap ? r - 3 : -1;
+    for (let j = cut(z - far); j <= cut(z + far); j++) for (let i = cut(x - far); i <= cut(x + far); i++) {
+      const dx = (i + .5) / k - 256 - x, dz = (j + .5) / k - 256 - z, R = hypot(dx, dz); if (R < inner) continue;
+      const door = gap && dx * Math.cos(gap.a) + dz * Math.sin(gap.a) > 0 ? step(gap.hw - .6, gap.hw + 2, Math.abs(dx * Math.sin(gap.a) - dz * Math.cos(gap.a))) : 1;
+      const d = Math.max(0, square ? hypot(Math.max(0, Math.abs(dx) - r), Math.max(0, Math.abs(dz) - r)) : R - r), v = door * deep * 255 * (.6 * Math.exp(-d / .45) + .4 * Math.exp(-((d / soft) ** 2))), o = (i + j * n) * 2; if (v > px[o]) px[o] = v;
+    }
   }
-  const t = new T.DataTexture(px, n, n, T.RedFormat); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  for (const [x, z, r, long, deep, soft, ring] of casts) {
+    const m = r + soft + long * .15, ex = x + away[0] * long, ez = z + away[1] * long;
+    for (let j = cut(Math.min(z, ez) - m); j <= cut(Math.max(z, ez) + m); j++) for (let i = cut(Math.min(x, ex) - m); i <= cut(Math.max(x, ex) + m); i++) {
+      const dx = (i + .5) / k - 256 - x, dz = (j + .5) / k - 256 - z, s = dx * away[0] + dz * away[1], t = Math.min(long, Math.max(0, s)); if (ring && hypot(dx, dz) < r - 1) continue; const w = hypot(dx - away[0] * t, dz - away[1] * t), e = soft + t * .15;
+      const v = deep * (1 - step(r - e, r + e, w)) * (long ? 1 - .85 * step(long * .3, long, t) : 1), o = (i + j * n) * 2 + 1; if (v > 0) px[o] = 255 - (255 - px[o]) * (1 - v);
+    }
+  }
+  const t = new T.DataTexture(px, n, n, T.RGFormat); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }

@@ -15,8 +15,10 @@ float sunlit(vec3 p,vec3 N){
   if(sunReady<=0.) return 1.;
   vec3 q=(sunView*vec4(p+N*.09,1.)).xyz; if(min(min(q.x,q.y),min(1.-q.x,1.-q.y))<0.||q.z>1.) return 1.;
   vec2 e=vec2(sunTexel); float s;
-  s=.25*(texture(sunDepth,q+vec3(-0.4,-1.1,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(1.1,-0.4,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(0.4,1.1,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(-1.1,0.4,0.)*e.xyx*vec3(1.,1.,0.)));
-  #ifndef FIN_LOW // 再往外一圈：影子的边不会一格格的
+  #ifdef FIN_LOW
+    s=texture(sunDepth,q);
+  #else // 两圈：影子的边不会一格格的
+    s=.25*(texture(sunDepth,q+vec3(-0.4,-1.1,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(1.1,-0.4,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(0.4,1.1,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(-1.1,0.4,0.)*e.xyx*vec3(1.,1.,0.)));
     s=s*.45+.1375*(texture(sunDepth,q+vec3(-2.2,-0.9,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(-0.9,2.2,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(2.2,0.9,0.)*e.xyx*vec3(1.,1.,0.))+texture(sunDepth,q+vec3(0.9,-2.2,0.)*e.xyx*vec3(1.,1.,0.)));
   #endif
   return mix(1.,s,sunReady); }
