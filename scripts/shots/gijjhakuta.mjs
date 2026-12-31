@@ -7,7 +7,7 @@ export default async function ({ ev, send, until, shot, sleep, args: [mode = 'lo
   const come = async () => { await until("__js.S.map==='gijjhakuta'&&__js.S.status==='live'", 60); await ev('__js.scene.ready.then(()=>1)'); await ev('Promise.race([__js.scene.complete,new Promise(r=>setTimeout(r,15000))]).then(()=>1)'); await sleep(1200); };
   const put = ([x, z, yaw, pitch, dist]) => ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`);
   const time = async () => { await ev(`(()=>{const r=__js.scene.renderer;if(r.__timed)return;r.__timed=true;const g=r.getContext(),draw=r.render.bind(r),px=new Uint8Array(4);window.__ms=[];r.render=(s,c)=>{const t=performance.now();draw(s,c);if(!r.getRenderTarget()){g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);__ms.push(performance.now()-t);}};})()`);
-    for (const [name, at] of [...list, ['down', [-3, 7.5, 1.42, .155, 6.6]]]) { await put(at); await sleep(900); // down：下山，镜头和人中间有石头
+    for (const [name, at] of [...list, ['down', [30, 17, 3.82, .155, 6.6]]]) { await put(at); await sleep(900); // down：下山，镜头和人中间有石头
       console.log(name, await ev(`(()=>{__ms.length=0;return new Promise(r=>setTimeout(()=>{const a=__ms.sort((p,q)=>p-q);r('中位 '+a[a.length>>1].toFixed(2)+' ms，九成 '+a[Math.floor(a.length*.9)].toFixed(2)+' ms，'+a.length+' 格')},1800));})()`), await stats()); } };
   await come(); console.log('到了', await stats()); await sleep(5000); // 地名淡完
   if (mode === 'look' || mode === 'all') for (const [name, at] of list) { await put(at); await sleep(1100); await shot(name); console.log(name, await ev('JSON.stringify([__js.scene.camera?.position,__js.scene.debug.cam].flat())')); }

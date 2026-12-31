@@ -9,7 +9,7 @@ import { walkable } from '../shared/room.js';
 const T = await import('../public/vendor/three.module.min.js');
 globalThis.fetch = async () => { throw new Error('兜率天没有要下载的模型'); };
 const { buildScene } = await import('../public/scene3d/tushita-scene.js');
-const { tierRows } = await import('../public/scene3d/tushita-forms.js');
+const PALACE49 = await import('../public/scene3d/tushita-palace-hero.js'), { tierRows } = await import('../public/scene3d/tushita-forms.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildTushita();
 const AIRY = ['sky', 'clouds', 'glows', 'petals', 'incense', 'dragons', 'far-palaces'], solid = [], named = (n) => solid.filter((o) => o.name === n);
 built.root.updateMatrixWorld(true); built.root.traverse((o) => { if (o.isMesh && !AIRY.includes(o.name)) solid.push(o); });
@@ -65,7 +65,7 @@ test('地面没有破洞，和 elevation 差不到 13 厘米', () => {
 
 test('照经文：七重垣各有七宝、高 25.7 米；四十九重；八色；四门四花四柱；座高 10.3 米；远处的宝宫飞不到', () => {
   const box = new T.Box3().setFromObject(named('walls')[0]); assert.ok(Math.abs(box.max.y - elevation(PALACE.x + wallRing(6).r0 + 3, PALACE.z) + .4 - WALL.height) < 1.6);
-  const n = (k) => named(k)[0].count; assert.equal(n('gates'), 7); assert.equal(n('tiers') + n('tiers-high'), 49); assert.equal(tierRows().length, 49); assert.equal(n('gate-flowers'), 4); assert.equal(n('pillars'), 4); assert.equal(n('tower-gates'), 4);
+  const n = (k) => named(k)[0].count; assert.equal(n('gates'), 7); assert.equal(new Set(PALACE49.bays(T).map((b) => b.tier)).size, 49); assert.ok(named('tushita-palace-hero-far')[0].geometry.instanceCount > 500); assert.equal(tierRows().length, 49); assert.equal(n('gate-flowers'), 4); assert.equal(n('pillars'), 4); assert.equal(n('tower-gates'), 4);
   assert.equal(new Set(Array.from({ length: 512 }, (_, i) => named('curb-beads')[0].instanceColor.array.slice(i * 3, i * 3 + 3).join()).filter((s) => s)).size, 8);
   assert.ok(tierRows()[0].y > 25); // 浮在空中
   const seat = new T.Box3().setFromObject(named('throne')[0]); assert.ok(seat.max.y > DEVA && seat.max.y < DEVA + 5); assert.ok(new T.Box3().setFromObject(named('lion-seat')[0]).max.y > MANI.y + 14); assert.ok(THRONE.tent < 40);

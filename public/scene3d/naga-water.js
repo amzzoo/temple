@@ -4,7 +4,7 @@
 //   阳光往下走先丢红、再丢绿（sunk），越深越蓝；殿、灯、宝珠自己发光，雾只遮一半。
 import * as T from '../vendor/three.module.min.js';
 import { atOnce } from './warm.js';
-import { finishTexture } from './finish.js';
+import { finishTexture, fineTexture, CAST_GLSL, DETAIL_GLSL } from './finish.js';
 import { SEA, FLOOR, HALL, REST, STAIRS, DECKS, CITY, AVENUE, PLAZA, CORAL, PEARLS, KIOSK } from '../shared/naga.js';
 
 export const SUN = new T.Vector3(.3, .84, -.45).normalize(); // 太阳在前面高处：往下走时迎着光
@@ -107,7 +107,7 @@ export function pools(lights, blocks) { // lights: [x, z, 半径, r, g, b]；blo
 // 光分两步，照样子不变、少算（#762，量法见 docs/sutra/places/naga.md「变快」）：
 //   place(p)：只看站在哪里的——水有多深、殿里殿外、大殿照出来多少。立体的东西在顶点上算，三角形中间内插；地是一大张，在像素上算
 //   lit(…)：要看法线、花纹、镜头的，在像素上算。指数、幂用乘法代替（^24、^7 是连乘，远近的衰减是平方的平方）
-const LIGHT = `
+export const LIGHT = `
 uniform float clock;
 #ifndef AT_VERTEX
 uniform sampler2D grain,caus,pool;
@@ -167,7 +167,7 @@ const KIND = `vec4 finKind(vec3 c){ float top=max(max(c.r,c.g),max(c.b,.001)), l
         return vec4(skyTone(d),1.-exp(-pow(L*.0052,2.))); }
       `;
 export function materials(tex, lowPower = false) {
-  const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic }, wave: { value: tex.wave }, wash: { value: new T.Vector2() }, finTex: { value: finishTexture() }, trim: { value: tex.trim }, pool: { value: tex.pool } };
+  const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic }, wave: { value: tex.wave }, wash: { value: new T.Vector2() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() }, trim: { value: tex.trim }, pool: { value: tex.pool } };
   // 殿、阶、城、栏楯、珊瑚、海草、礁石……全场一种（着色器只编译一次）：顶点颜色，mat = (金属, 亮面, 发光)，uv = 浮雕贴图上的位置
   //   mat.x < 0：会随水摇的叶子；mat.y 加 4：栏楯，挡在人前面就整段一起淡掉；加 8：宝阶，永远不淡；uv.y < 0：没有花纹；uv.y 从 2 到 3：金交露（金线结的网）
   // 三种：solid 只画正面（绝大多数）；thin 两面都画；cut 会挖洞，两面都画——金线网，和挡在镜头和人之间的几件（naga-cull.js 挑）。有 discard 的显卡不能先比深度再上色，慢得多
@@ -190,7 +190,9 @@ uniform vec4 peek; ${WATER}${LIGHT}
 #ifdef CUT
 varying vec4 vHole;
 #endif
-uniform sampler2D trim,finTex; ${WATER}${LIGHT}
+uniform sampler2D trim,finTex; vec3 finBend=vec3(0.); ${DETAIL_GLSL}
+${CAST_GLSL}
+${WATER}${LIGHT}
       void main(){
         #ifdef CUT
           ${HOLE}
@@ -198,7 +200,7 @@ uniform sampler2D trim,finTex; ${WATER}${LIGHT}
         vec3 E=cameraPosition-wpos, V=E*inversesqrt(dot(E,E)), N=normalize(vN), dx=dFdx(wpos), dy=dFdy(wpos); if(dot(N,V)<0.) N=-N;
         vec2 ux=dFdx(vU), uy=dFdy(vU), fuv=vec2(wpos.x+.6*wpos.y,wpos.z+.8*wpos.y); vec4 t=texture2D(trim,vU), a=texture2D(finTex,fuv*.137), b=a; float leaf=step(vM.x,-.5), metal=max(vM.x,0.), gloss=vM.y, glow=vM.z, gild=0., shade=1.; vec3 vc=vC;
         #ifndef FIN_LOW
-          b=texture2D(finTex,fuv*.71+.37);
+          finFace=N; b=finDetail(wpos,step(.5,vK.w));
         #endif
         #ifdef CUT
         if(vU.y>1.5){ // 金交露：斜的金线、线头上的珠，下边一弯一弯
@@ -212,15 +214,19 @@ uniform sampler2D trim,finTex; ${WATER}${LIGHT}
           metal=mix(metal,1.,gild); gloss=mix(gloss,1.,gild);
         }
         // 宝石的纹脉、金的细磨：和 finish.js 的 finTone 同一套，颜色是哪一种宝在顶点上先认好（vK：蓝、红、白、金银）
-        float cloud=a.r, kind=max(vK.w,gild), vein=min(a.g*.75+b.g*.55,1.); vec3 tone=vc*(.62+.72*cloud), bend=vec3(0.); float dust=0.;
+        float cloud=a.r, kind=max(vK.w,gild), vein=min(a.g*.75+b.g*.55*(1.-vK.w),1.); vec3 tone=vc*(.62+.72*cloud), bend=vec3(0.); float dust=0.;
         #ifndef FIN_LOW
-          bend=vec3(b.b,.6*b.b+.8*b.a,b.a)*2.-vec3(1.,1.4,1.); dust=smoothstep(.152,.25,dot(b.ba*2.-1.,b.ba*2.-1.));
+          bend=finBend; dust=smoothstep(.152,.25,dot(b.ba*2.-1.,b.ba*2.-1.));
         #endif
         tone+=(tone*.9+max(vc.r,max(vc.g,vc.b))*.05)*(vein*.55*(1.-vK.z)); tone=mix(tone,vec3(.8,.52,.13),vK.x*dust*smoothstep(.3,.65,cloud)*.85); // 琉璃里的金星
         if(vK.y>0.) tone*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+fuv.y*1.2+b.r*3.)),vK.y*.75);                                    // 玛瑙、赤珠的层纹
         if(vK.z>0.) tone=mix(tone,vc*(.77+.33*cloud)*(1.-vein*vec3(.27,.18,.12))*(.93+.28*abs(fract(vec3(0.,.33,.67)+cloud*2.4+b.r*.64)-.5)),vK.z); // 砗磲、白玉：淡纹，一点虹光
-        tone=mix(tone,mix(vc,${v3(.93, .60, .19)},gild)*(.84+.3*cloud-.1*vein),kind)*shade; float rough=mix(.16+.2*b.r+.1*vein,.2+.24*b.r*a.r+.1*b.r,kind);
-        N=normalize(N-bend*((.06+.1*metal)*(1.-leaf)));
+        float rough=.16+.2*b.r+.1*vein;
+        if(kind>.01){ float r_, top=max(vc.r,max(vc.g,vc.b)), warm=vK.w*(1.-vK.x)*step(vc.b,vc.r*.5); float whole=mix(.48,.80,smoothstep(.37,.43,vc.g/max(vc.r,.01))), op=mix(1.,max(clamp(top/whole,0.,1.),smoothstep(.5,.9,N.y)),warm*(1.-gild)); // whole：没压暗时多亮（深金、亮金照色相分，深金不当成凹处）；朝天的（金的阶道）不算凹处
+          vec3 m=mix(mix(vc,mix(top,whole,.75)*vec3(.94,.45,.092),.85*warm),${v3(.74, .37, .078)},gild); // 金：凹处深褐、棱上磨亮（finish.js 的 castGold）；有浮雕的照浮雕的高低
+          tone=mix(tone,castGold(m*.96,(vU.y>=0.?mix(b.r,t.b,.75):b.r)*mix(.25,1.,smoothstep(.25,.9,op)),cloud,r_),kind); rough=mix(rough,r_*.62,kind); }
+        tone*=shade;
+        N=normalize(N-bend*((.06+.2*metal)*(1.-leaf)));
         Place s; s.fire=vD; s.way=vW;
         vec3 c=lit(tone,metal,gloss*(1.3-1.6*rough),glow,N,V,wpos,pooled(wpos.xz).rgb,s);
         float rim=1.-max(dot(N,V),0.); c+=mix(mix(tone,vec3(1.,.62,.24)*max(vc.r,max(vc.g,vc.b)),vK.x*.6),vc*vec3(1.05,.8,.82),vK.z)*(rim*rim*(.35+.65*rim)*.16*gloss*(1.-metal)*(1.-leaf));
