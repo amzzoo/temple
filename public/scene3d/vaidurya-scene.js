@@ -22,14 +22,17 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const lamp = new T.DirectionalLight(0xfff0d2, 1.5); lamp.position.set(.8, .6, 0); root.add(new T.HemisphereLight(0xf4fcff, 0x8fcbe0, 2.1), lamp); // 只照访客
   U.lightMap.value = await fin.rest.run(lightMap(low));
   const mat = materials(U, low), add = (name, geometry, material, order = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.renderOrder = order; root.add(m); return m; };
-  const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length); m.name = name; list.forEach((q, i) => m.setMatrixAt(i, q)); m.computeBoundingSphere(); root.add(m); return m; };
+  const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length); m.name = name; list.forEach((q, i) => m.setMatrixAt(i, q)); m.computeBoundingSphere(); root.add(m); geometry.computeBoundingSphere(); solid.push({ mesh: m, gap: 0, balls: list.map((q, i) => { m.getMatrixAt(i, one); ball.copy(geometry.boundingSphere).applyMatrix4(one); return [...ball.center.toArray(), ball.radius]; }) }); return m; };
   const sky = add('sky', new T.SphereGeometry(10, 24, 16), mat.sky, 5); sky.frustumCulled = false;
-  const floor = add('floor', new T.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), mat.floor); floor.frustumCulled = false;
-  const mirror = createMirror({ renderer, scene, root, floor, U, low });
-  const update = (tms, focus, camera) => { U.clock.value = tms / 1000; if (renderer) renderer.getDrawingBufferSize(U.view.value); };
+  const floor = add('floor', new T.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), mat.floor, 1); floor.frustumCulled = false; // 排在房子后面画：被挡住的地不用算
+  const cue = add('cue', new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([], 3)), mat.plain, -1); cue.frustumCulled = false; // 不画东西，只在这一格最前面叫倒影先画好：画到一半再换画布，手机要多倒一次
+  const mirror = createMirror({ renderer, scene, root, cue, U, low }), solid = [], ball = new T.Sphere(), one = new T.Matrix4();
+  // 近的先画，后面被挡住的就不用上色：每一样照它离镜头最近的一座排，画面不变
+  const nearFirst = (eye) => { for (const o of solid) { o.gap = Infinity; for (const [x, y, z, r] of o.balls) o.gap = Math.min(o.gap, Math.hypot(x - eye.x, y - eye.y, z - eye.z) - r); } solid.sort((a, b) => a.gap - b.gap).forEach((o, i) => { o.mesh.renderOrder = i / 100; }); };
+  const update = (tms, focus, camera) => { U.clock.value = tms / 1000; if (renderer) renderer.getDrawingBufferSize(U.view.value); if (camera) nearFirst(camera.position); };
   first?.({ update, far: 3200, pitch: .03 });
   const small = [];
-  for (const { name, form, list, ground, round } of pieces(fin, low)) { const g = await fin.smooth(form.done(), { pack: ['shine', 0, 8], ground, refine: 0, shade: .6, voxels: 2.5e5, turned: true }); many(name, g, round ? mat.round : mat.jewel, list); small.push([g, list]); }
+  for (const { name, form, list, ground, round } of pieces(fin, low)) { const g = await fin.smooth(form.done(), { pack: ['shine', 0, 8], ground, refine: 0, shade: .6, voxels: 2.5e5, turned: true }); many(name, g, name === 'terrace' ? mat.deck : round ? mat.round : mat.jewel, list); small.push([g, list]); }
   many('ropes', F.rope(low), mat.rope, F.ropeRows().map(([x, z, t, l]) => at(x, 0, z, t, [l, 1, 1])));
   { const n = F.nets(low); add('net', F.ribbons(n.lines), mat.net, 2); const hue = new T.Color(), spots = (list, colors) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(list.flat()), 4)); g.setAttribute('hue', new T.InstancedBufferAttribute(new Float32Array(list.flatMap((_, i) => hue.setHex(colors[i % colors.length]).toArray())), 3)); g.instanceCount = list.length; return g; };
     add('beads', spots(n.beads, BEADS), mat.bead, 3).frustumCulled = false;
