@@ -12,20 +12,20 @@ export const uv = (x, z) => [X0 - x, -z];
 
 // 七重：东面和南北两面各七层台，每层一道栏、一面网、一行树，一层比一层高、远（「周匝圍繞」）
 export const ROWS = 7;
-export const FAN = freeze({ u0: 10, u1: 26, top: 9, half0: 6.5, half1: 19, gap: 4 });   // 进门的七段阶：越往下越宽，七道栏都在正中断开
+export const FAN = freeze({ u0: 8.6, u1: 26, top: 9, half0: 10, half1: 30 });   // 进门的七段阶：越往下越宽；七道栏只在两边，正前面整个让开，一眼看到池
 export const fanHalf = (u) => FAN.half0 + (FAN.half1 - FAN.half0) * Math.min(1, Math.max(0, (u - FAN.u0) / (FAN.u1 - FAN.u0)));
 export const SIDE = freeze({ v0: 54, pitch: 3.2, rise: .55 });                             // 南北两面：第一层从 v0 起
 export const railU = (k) => FAN.u0 + .5 + k * (FAN.u1 - FAN.u0) / ROWS;                    // 第 k 道栏（0 最高、最先走过）
-export const LOTUS = freeze({ u: 5.4, r: 2.9 });                                             // 到达处一朵打开的大莲
+export const LOTUS = freeze({ u: 4.6, r: 2.7 });                                             // 到达处一朵打开的大莲
 
 export const POOL = freeze({ u0: 31, u1: 92, half: 38, water: -.9, deep: -2.3 });          // 中央的七宝池
 export const STEPS = freeze({ half: 5, run: 2.4, n: 5 });                                  // 四边下水的阶道：半宽、多长、几级
-export const STAIR_V = 21, STAIR_U = 68; // 东西两边的在 v 多少，南北两边的在 u 多少
+export const STAIR_V = 21, STAIR_U = 78; // 东西两边的在 v 多少，南北两边的在 u 多少
 export const STAIRS = freeze([freeze({ side: 'e', at: -STAIR_V }), freeze({ side: 'e', at: STAIR_V }), freeze({ side: 'w', at: -STAIR_V }), freeze({ side: 'w', at: STAIR_V }), freeze({ side: 'n', at: STAIR_U }), freeze({ side: 's', at: STAIR_U })]); // at：东西两边是 v，南北两边是 u
 export const BRIDGE = freeze({ half: 3 }), ISLE = freeze({ u: 63, half: 10 });               // 中轴桥和池中的平台（设计，照敦煌水上的台和桥）
-export const WALK_V = 52, SHORE = 82; // 两岸走到 u 82 为止；再往西池水绕过宝台，和远处的池连成一片
+export const WALK_V = 52, SHORE = 91; // 两岸走到 u 91 为止；再往西池水绕过宝台，和远处的池连成一片
 export const BATHS = freeze([freeze({ u: 42, v: 45 }), freeze({ u: 42, v: -45 })]), BATH = 4.6; // 两个小浴池
-export const HOUSE = freeze({ u: 68, v: 45.4, hu: 9, hv: 6, top: 27 });                     // 两座侧阁：半长、半深
+export const HOUSE = freeze({ u: 78, v: 45.4, hu: 9, hv: 6, top: 27 });                     // 两座侧阁：半长、半深
 export const HOUSE_POSTS = freeze([-1, 1].flatMap((s) => [-1, -.36, .36, 1].flatMap((a) => [-1, 1].map((b) => freeze([HOUSE.u + a * (HOUSE.hu - 1), s * HOUSE.v + b * (HOUSE.hv - 1)])))));
 
 export const DAIS = freeze({ u0: 98, u1: 146, half: 31, y: 1.8, run: 3 });                  // 宝台：前面整面是阶
@@ -80,8 +80,6 @@ export function buildSukhavati() {
   blocks.throne = ring(...at(THRONE.u, 0), THRONE.r + .6, THRONE.r + .6, 16);
   [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => { blocks['mast' + i] = ring(...at(THRONE.u + a * THRONE.post * .71, b * THRONE.post * .71), .8, .8, 8); });
   SEATS.forEach((s, i) => { blocks['seat' + i] = ring(...at(s.u, s.v), SEAT_R + .5, SEAT_R + .5, 12); });
-  // 七道栏：正中留 FAN.gap × 2 米的门
-  for (let k = 0; k < ROWS; k++) for (const s of [-1, 1]) { const u = railU(k), h = fanHalf(u) + .5; blocks[`rail${k}${s > 0 ? 'n' : 's'}`] = quad(u - .35, Math.min(s * FAN.gap, s * h), u + .35, Math.max(s * FAN.gap, s * h)); }
   const zone = (u0, v0, u1, v1) => ({ x0: X0 - u1, x1: X0 - u0, z0: -v1, z1: -v0 }), F = FAN, w = WALK_V, [sx, sz] = at(LOTUS.u + 1.6, 0), [ex, ez] = at(1.4, 0);
   return {
     map: SUKHAVATI_ID, fly: true, flyBounds: quad(1, -53, 130, 53), flyHigh: FLY_HIGH, elevation, flySolid: solids(),

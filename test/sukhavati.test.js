@@ -16,7 +16,7 @@ test('从莲花里朝西走，每一处都走得到、走得回来；范围不�
 test('水面、空着的三个座、柱挡路；落脚处不在出口里，莲花背后就是出口', () => {
   for (const [u, v] of [[45, 15], [80, -25], [THRONE.u, 0], ...SEATS.map((s) => [s.u, s.v]), ...HOUSE_POSTS, ...HALL_POSTS]) assert.ok(!walkable(...at(u, v), w), `${u},${v}`);
   assert.equal(edgeAt(w.spawn, w), null); assert.equal(edgeAt(P(1.4, 0), w), 'toMountain'); assert.equal(ROWS, 7);
-  for (let k = 0; k < ROWS; k++) { assert.ok(walkable(...at(railU(k), 0), w)); assert.ok(!walkable(...at(railU(k), FAN.gap + 1.5), w), '七道栏，正中断开'); }
+  for (let k = 0; k < ROWS; k++) for (const v of [-8, 0, 8]) assert.ok(walkable(...at(railU(k), v), w), '七道栏正前面让开');
 });
 
 test('脚下的高低和画面里的台阶差不到半级；没有悬空：阁、廊、座都落在台上或水底', () => {
