@@ -4,6 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import { HALL, COURT } from '../shared/world.js';
 import { Mason, court, courtSolids, courtRooms, hall, hallSolids, hallRooms, geometry, V, KIND, TINT } from './vihara-form.js';
 import { cloudMap, roomShade, soilMaterial, viharaMaterial } from './vihara-look.js';
+import { life, throne } from './vihara-life.js';
 import { trees, yard } from './vihara-yard.js';
 export { inCourt } from './paving.js';
 
@@ -37,7 +38,7 @@ export function createVihara(scene, world, { heightAt = () => 0, lampLight = nul
   function* build() {
     uniforms.vhCloud.value = yield* cloudMap(); yield;
     for (const depth of [...new Set(places.map((p) => p.depth))]) {
-      const shape = court(depth), solids = courtSolids(depth); yield; const big = yield* geometry(shape.big, solids, courtRooms(depth)); yield; const inside = yield* geometry(shape.inside, solids, courtRooms(depth)); yield; const small = yield* geometry(shape.fine, solids), floor = yield* floors(depth, solids); yield;
+      const shape = court(depth); life(shape.fine); throne(shape.inside, depth); const solids = courtSolids(depth); yield; const big = yield* geometry(shape.big, solids, courtRooms(depth)); yield; const inside = yield* geometry(shape.inside, solids, courtRooms(depth)); yield; const small = yield* geometry(shape.fine, solids), floor = yield* floors(depth, solids); yield;
       for (const p of places.filter((q) => q.depth === depth)) { put(big, p.id + '-walls', p); yards.push({ id: p.id, mesh: put(inside, p.id + '-inside', p), side: p.side, z: p.z, x: p.side * (COURT.x0 + depth / 2) }); const f = put(small, p.id + '-fine', p); f.castShadow = false; fine.push({ mesh: f, x: p.side * (COURT.x0 + depth / 2), z: p.z, r: depth / 2 });
         const o = put(floor.clone(), p.id + '-floor', p); o.castShadow = false; ground.push({ mesh: o, p, base: Float32Array.from({ length: floor.attributes.position.count }, (_, i) => floor.attributes.position.getY(i)) }); }
       floor.dispose(); yield;
@@ -68,6 +69,8 @@ export function createVihara(scene, world, { heightAt = () => 0, lampLight = nul
     lay(ground, on) { if (steps || laid === on) return; laid = on; ground.visible = !on; for (const o of outer) o.visible = on; },
     // 从 (x, z) 看得到这座讲堂里面吗；屋里别处建的东西跟着压暗
     sees: (id) => steps || yards.find((y) => y.id === id)?.mesh.visible !== false,
+    // 比丘在哪两座院里：东南一座、西北一座
+    monkCourts: [places.find((p) => p.side > 0 && p.id === 'lecture4') || places.find((p) => p.side > 0), places.find((p) => p.id === 'lecture1')].filter(Boolean).map((p) => ({ side: p.side, z: p.z, x0: COURT.x0 })),
     shade: roomShade,
     meshes: () => (root.visible ? root.children.filter((o) => /walls$|inside$/.test(o.name)) : []),
     dispose() { steps = null; scene.remove(root); for (const g of kept) g.dispose(); uniforms.vhCloud.value?.dispose(); material.dispose(); soil.dispose(); drift.dispose(); for (const o of plants?.own || []) o.dispose(); },

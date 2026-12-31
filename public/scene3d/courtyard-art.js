@@ -7,7 +7,7 @@ import * as T from '../vendor/three.module.min.js'
 
 import {pollen} from './morning.js'
 import {createGlowPoints} from './lamp-glow.js'
-import {hall,hallLamps,outerLamps,lectureLamps,lampPools,daylight} from './interior.js'
+import {hall,hallLamps,outerLamps,lectureLamps,lampPools,daylight,lampForms,standing} from './interior.js'
 const TAU = 2 * Math.PI
 // 夜里殿里、讲堂里的灯光再加多少（temple-front#146 维护者「晚上灯光亮一些」）；白天不受影响
 const HALL_NIGHT = 14, SUNWASH_NIGHT = 9
@@ -61,7 +61,7 @@ function* court(scene,region,grove,effects,world,lights){
   const solid=new T.MeshLambertMaterial()
   const mat={
     leaf:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),
-    lantern:new T.MeshBasicMaterial(),  // 灯笼、火焰自己会亮，不靠太阳照（temple-front#146）
+    lantern:new T.MeshBasicMaterial(),  // 火焰自己会亮，不靠太阳照（temple-front#146）
     clay:new T.MeshLambertMaterial({vertexColors:true}),
     shadow:new T.MeshBasicMaterial({map:aoMap,transparent:true,depthWrite:false,color:0x44240e})
   }
@@ -76,7 +76,8 @@ function* court(scene,region,grove,effects,world,lights){
   }
   for(const k of ['leaf','clay'])roomShade(mat[k]);roomShade(solid)
   mat.ember=mat.flame=mat.lantern
-  geo.lantern=geo.post;geo.ember=geo.bud;geo.flame=geo.cone
+  mat.diya=mat.stand=new T.MeshPhongMaterial({color:0xb98a3e,specular:0x8a6a34,shininess:42});roomShade(mat.diya)
+  geo.ember=geo.bud;geo.flame=new T.CylinderGeometry(.035,.5,1,5,1,true);Object.assign(geo,lampForms())
   let baseY=0,batch={},flames=[]
   const glows=[]
   const ob=new T.Object3D()
@@ -131,7 +132,12 @@ function* court(scene,region,grove,effects,world,lights){
     put('flame',0xffe068,x,y+.058*s,z,.059*s,.122*s,.059*s,.09)
     flames.push({x,y:y+.058*s+baseY,z})
   }
-  function lantern(c,x,y,z,...size){put('lantern',c,x,y,z,...size);flames.push({x,y:y+baseY,z})}
+  // 铜油灯：灯盘四面各一个灯嘴；形体在 lampForms（义净、玄奘都没有写灯的样子，是设计）
+  function diya(x,y,z,s,shape='diya',r=.27,up=.035){
+    put(shape,0xffffff,x,y,z,s,s,s)
+    for(let i=0;i<4;i++){const a=(i+.5)*Math.PI/2;put('flame',0xffe068,x+r*s*sin(a),y+(up+.05)*s,z+r*s*cos(a),.05*s+.012,.11*s+.02,.05*s+.012)}
+    flames.push({x,y:y+(up+.06)*s+baseY,z})
+  }
   function stupa(x,z,s){
     const base=(h,w,d,c)=>ring(c,x,h*s,z,w*s,d*s)
 
@@ -165,7 +171,7 @@ function* court(scene,region,grove,effects,world,lights){
       const mesh=new T.InstancedMesh(geo[k],mat[k]||solid,list.length)
       list.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
       mesh.receiveShadow=k!=='shadow'
-      mesh.castShadow=!['shadow','leaf','bud','ring','cone','rock','lantern','ember','flame'].includes(k)
+      mesh.castShadow=!['shadow','leaf','bud','ring','cone','rock','diya','stand','ember','flame'].includes(k)
       mesh.userData.canCast=mesh.castShadow
       mesh.userData.shape=k
       parent.add(mesh)
@@ -175,7 +181,7 @@ function* court(scene,region,grove,effects,world,lights){
     flames=[]
   }
 
-  const tools={box,rod,ring,lantern,fire},pools=[]
+  const tools={box,rod,ring,diya,fire},pools=[]
   if(region){
   // Local +Z faces the open courtyard. Preserve the full 5 m opening.
   // 墙、门窗、廊、砖地、平顶在 vihara.js（#788）；这里只摆花木、灯、讲座后面的屏风
@@ -186,18 +192,10 @@ function* court(scene,region,grove,effects,world,lights){
     grass(side*7.03,.43,.62,.6,21)
     lamp(side*3.35,.75,1.39)
   }
-  // Recessed timber screen behind the existing lecture seat.
-  for(let i=-3;i<=3;i++){
-    const u=i*2.1
-    clay(grove?0x9a552b:0x8b3926,u,1.38,-extra-7.645,2.08,2.69,.102)
-    clay(wood,u,1.49,-extra-7.566,1.84,2.08,.081)
-    clay(grove?0xd19556:0xb65432,u,1.49,-extra-7.515,1.7,1.94,.046)
-    for(let j=-2;j<=2;j++)box(ochre,u+j*.314,1.49,-extra-7.483,.036,1.91,.049)
-    for(let j of [-1,1])box(sand,u,1.49+j*.85,-extra-7.471,1.62,.04,.053)
-  }
-  for(let i=0;i<3;i++)clay(i===1?ochre:wood,0,2.69+i*.085,-extra-7.562,14.88,.082,.275)
-  for(let s of [-1,1])plant(s*2.14,-extra-7.496,.82)
-  pools.push(lampPools(env,aoMap,[...lectureLamps(tools,depth,-extra-7.43),...outerLamps(tools,world,region,l=>[(z-l.z)*nx,(l.x-x)*nx,0,1])]))
+  // 讲席后面是素墙、浅龛、布幔（vihara-form.js、vihara-life.js）；两边各一盏立灯
+  for(const s of [-1,1])standing(tools,s*1.66,-extra-7.3,1.42)
+  for(let s of [-1,1])plant(s*3.1,-extra-7.3,.7)
+  pools.push(lampPools(env,aoMap,[...lectureLamps(tools,depth,-extra-7.655),...outerLamps(tools,world,region,l=>[(z-l.z)*nx,(l.x-x)*nx,0,1])]))
   emit(env)
   yield
   }
@@ -207,7 +205,7 @@ function* court(scene,region,grove,effects,world,lights){
   if(!grove){
     // Hall front: retain the full entrance, burner and original ritual props.
     const hz=world.regions.hall.door.z
-    hall(box,rod,lantern,ring,lamp,hz)
+    hall(box,rod,diya,ring,lamp,hz)
     pools.push(lampPools(accent,aoMap,[...hallLamps(tools,hz),...outerLamps(tools,world,world.regions.hall)]))
     for(let t of [-1,1]){
       for(let i=0;i<4;i++){

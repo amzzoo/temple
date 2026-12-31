@@ -687,7 +687,7 @@ export function buildTemple(scene,options=null,surfaces=null,progressive=false) 
     }
     const proxy=job&&proxies.get(job.id);
     if(proxy){scene.remove(proxy);proxy.geometry.dispose();proxies.delete(job.id);}
-    if(job&&WORLD.blocks.court1Gate&&!proxies.size)batch();
+    if(job&&WORLD.blocks.court1Gate)batch(); // 每到一批就合一次：载入时次数也不多
   }
   const cushions=options?createCushions(scene,WORLD,{anisotropy:options.anisotropy?.on?Math.round(options.anisotropy.samples):1}):null;
   const jobs=geometryJobs(WORLD);

@@ -28,3 +28,14 @@ test('一步一步建得完，换上以后每帧跑得动；面数在上限里�
   assert.equal(Object.keys(PLANTED).length, 8); for (const s of spots(world).filter((q) => q.tree)) for (const g of [-35, -4]) assert.ok(Math.abs(s.z - g) > 5, s.id + ' 挡在院门前');
   v.dispose(); assert.equal(scene.children.length, 0); assert.ok(viharaBoxes(world).length > 40); assert.equal(COURT.d, V.half * 2);
 });
+
+test('院里的比丘：站在能走的地方，不穿墙、不踩井，动作接得上', async () => {
+  const M = await import('../public/scene3d/nalanda-monks.js'), { buildWorld } = await import('../shared/world.js'), { WELL } = await import('../public/scene3d/vihara-life.js'), { inPolygon } = await import('../public/scene3d/effects-config.js'), w = buildWorld();
+  const play = M.createPlay([{ side: 1, z: -4, x0: 28 }, { side: -1, z: -35, x0: 28 }], () => 0), wells = [[28 + WELL[0], -4 + WELL[1]], [-28 - WELL[0], -35 - WELL[1]]]; let last = null;
+  for (let t = 0; t < 140; t += .1) { const r = play(t); assert.equal(r.monks.length, M.MONKS.length); assert.equal(r.things.length, M.THINGS.length);
+    r.monks.forEach((m, i) => { const { x, z } = m.pose; assert.ok(!Object.values(w.blocks).some((p) => inPolygon(x, z, p)), `${i} ${x} ${z}`); for (const [a, b] of wells) assert.ok(Math.hypot(x - a, z - b) > .9, `井 ${i}`); if (last) assert.ok(Math.hypot(x - last[i][0], z - last[i][1]) < .15, `${i} 跳了 ${t}`); });
+    last = r.monks.map((m) => [m.pose.x, m.pose.z]); }
+});
+
+{ const { MONKS, THINGS, createPlay } = await import('../public/scene3d/nalanda-monks.js'), { monksKeep } = await import('./_monks.js'), { buildWorld } = await import('../shared/world.js');
+  monksKeep('那烂陀的院子', { MONKS, THINGS, FLAT: true, play: createPlay([{ side: 1, z: -4, x0: 28 }, { side: -1, z: -35, x0: 28 }], () => 0) }, { blocks: buildWorld().blocks, elevation: () => 0, whole: 110, spots: [[37, -6], [-37, -35]] }); }

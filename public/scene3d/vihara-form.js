@@ -7,12 +7,12 @@
 // 院子的座标：X 从朝大道的墙心往外，Z 沿着墙，院门在 (0,0)，朝 −X。东边两座原样放，西边两座转半圈。
 import * as T from '../vendor/three.module.min.js';
 
-export const KIND = { brick: 0, lime: 1, wood: 2, floor: 3, dark: 4, stone: 5, pave: 6 };
+export const KIND = { brick: 0, lime: 1, wood: 2, floor: 3, dark: 4, stone: 5, pave: 6, plaster: 7, cloth: 8 };
 const K = KIND;
 // F：楼面的高；R：屋面；G：廊挑出多远；W：墙面离墙心多远（墙的占地 ±0.4，人碰不到）
 export const V = { F: [0, 4.2, 7.35], R: 10.5, P: .95, G: 1.9, W: .34, L: 16, half: 13, bays: 9, gate: 6, door: 5, ceil: 3.9 };
 const hex = (h) => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
-export const TINT = { brick: hex(0xa0664a), deep: hex(0x82503a), lime: hex(0xd9c7a2), wood: hex(0x5c3a24), red: hex(0x96402a), floor: hex(0x7c4431), dark: hex(0x1a120d), stone: hex(0xb59f7c), pave: hex(0x9a7a63), gilt: hex(0xc08a3c) };
+export const TINT = { brick: hex(0xa8795a), deep: hex(0x8a5f47), lime: hex(0xd9c7a2), wood: hex(0x5c3a24), red: hex(0x96402a), floor: hex(0x7c4431), dark: hex(0x1a120d), stone: hex(0xb59f7c), pave: hex(0x9a7a63), gilt: hex(0xc08a3c), clay: hex(0x9c5f42), brass: hex(0xa9823c) };
 const C = TINT;
 
 // ---------- 砌 ----------
@@ -120,7 +120,7 @@ function chapel(m, x, z, w, y, h) {
 // 大殿顶上直边收分的砖塔。玄奘记那烂陀的大精舍「莊嚴度量及中佛像，同菩提樹下大精舍」（《大唐西域记》卷九）；大小、层数是设计
 function tower(m, fine, x, z, y) {
   const n = 6, h = 1.12; for (let i = 0; i < n; i++) {
-    const r = 3.5 - i * .4, a = y + i * h; m.box(x - r, a, z - r, x + r, a + h * .78, z + r, C.brick, K.brick, 'yY'); m.box(x - r - .14, a + h * .78, z - r - .14, x + r + .14, a + h, z + r + .14, C.deep, K.brick);
+    const r = 3.5 - i * .4, a = y + i * h; m.box(x - r, a, z - r, x + r, a + h * .78, z + r, C.lime, K.plaster, 'yY'); m.box(x - r - .14, a + h * .78, z - r - .14, x + r + .14, a + h, z + r + .14, C.deep, K.brick);
     for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const f = face(m, x, z, nx, nz), g = face(fine, x, z, nx, nz); f.box(-r * .3, a, r, r * .3, a + h - .03, r + .2, C.lime, K.lime, 'dy'); f.quad(-r * .17, r * .17, a + .14, a + h * .7, r + .215, C.dark, K.dark); for (const s of [-1, 1]) { const u = s * r * .64, w = r * .13; f.quad(u - w, u + w, a + .16, a + h * .62, r + .012, C.dark, K.dark); g.box(u - w - .09, a + h * .62, r, u + w + .09, a + h * .7, r + .12, C.lime, K.lime, 'd'); } }
   }
   const t = y + n * h, ring = (r0, r1, a, b, col, kind) => { for (let i = 0; i < 16; i++) { const p = i / 16 * Math.PI * 2, q = (i + 1) / 16 * Math.PI * 2, c = (p + q) / 2, P = (g, r, v) => [x + Math.cos(g) * r, v, z + Math.sin(g) * r]; m.quad(P(p, r0, a), P(q, r0, a), P(q, r1, b), P(p, r1, b), [Math.cos(c), (r0 - r1) / (b - a) || 0, Math.sin(c)], col, kind); } };
@@ -192,11 +192,11 @@ export function court(depth) {
     for (let i = 0; i < 7; i++) { const u = -3.86 + i * 7.72 / 6; for (const [a, b, d] of [[3.42, 3.62, .75], [3.62, 3.82, 1.05], [3.82, 4.0, 1.4]]) f.box(u - .13, a, W, u + .13, b, d, C.wood, K.wood, 'dY'); }
     f.box(-h, y0, W, h, y0 + .3, e + .12, C.deep, K.brick, 'd');
     for (const [a, b] of [[y0 + .3, F[2]], [F[2], R]]) {
-      const hs = [-2.55, 0, 2.55].map((u) => ({ u0: u - .75, u1: u + .75, y0: a + .75, y1: a + 2.25 })); f.wall(-h, h, a, b, hs, e, C.brick, K.brick);
+      const hs = [-2.55, 0, 2.55].map((u) => ({ u0: u - .75, u1: u + .75, y0: a + .75, y1: a + 2.25 })); f.wall(-h, h, a, b, hs, e, C.lime, K.plaster);
       for (const q of hs) { f.reveal(q, e, .3, C.lime, K.lime); f.quad(q.u0, q.u1, q.y0, q.y1, e - .3, C.dark, K.dark); for (let i = 1; i < 6; i++) g.box(q.u0 + i * .25 - .03, q.y0, e - .2, q.u0 + i * .25 + .03, q.y1, e - .14, C.red, K.wood, 'dyY'); for (const k of [.5, 1]) g.box(q.u0, q.y0 + k, e - .21, q.u1, q.y0 + k + .06, e - .13, C.red, K.wood, 'd'); arch(f, (q.u0 + q.u1) / 2, q.y1 - .18, .62, .16, e, e + .12, C.lime, K.lime, 10, 1.05); }
       for (const u of [-3.95, -1.28, 1.28, 3.95]) { f.box(u - .22, a, e, u + .22, b - .2, e + .1, C.brick, K.brick, 'dy'); f.box(u - .3, b - .5, e, u + .3, b - .28, e + .2, C.lime, K.lime, 'd'); }
       f.box(-h - .12, b - .2, W, h + .12, b, e + .24, C.deep, K.brick, 'd'); dentils(g, -h, h, b - .33, e, .14);
-      for (const s of [-1, 1]) f.box(s < 0 ? -h : h - .02, a, W, s < 0 ? -h + .02 : h, b, e, C.brick, K.brick, s < 0 ? 'UdDyY' : 'udDyY');
+      for (const s of [-1, 1]) f.box(s < 0 ? -h : h - .02, a, W, s < 0 ? -h + .02 : h, b, e, C.lime, K.plaster, s < 0 ? 'UdDyY' : 'udDyY');
     }
     // 门楼的顶：平的，三级收上去，当中一个支提窗
     f.box(-h, R, -.6, h, y1 - .5, e, C.brick, K.brick, 'y'); f.box(-h - .15, y1 - .5, -.75, h + .15, y1 - .3, e + .15, C.deep, K.brick); f.box(-2.9, y1 - .3, -.3, 2.9, y1 + .5, e - .35, C.brick, K.brick, 'y'); f.box(-3.05, y1 + .5, -.45, 3.05, y1 + .66, e - .2, C.deep, K.brick); f.box(-1.5, y1 + .66, .05, 1.5, y1 + 1.2, e - .75, C.lime, K.lime, 'y');
@@ -207,7 +207,7 @@ export function court(depth) {
     const f = face(inside, L, 0, -1, 0), hole = { u0: -2.5, u1: 2.5, y0: 0, y1: 3.15 }, c = ceil; f.reveal(hole, W, W * 2, C.lime, K.lime); f.box(-2.8, 2.95, W - .1, 2.8, 3.25, W + .08, C.red, K.wood, 'd');
     for (const s of [-1, 1]) { f.box(s * 2.72 - .2, 0, W, s * 2.72 + .2, .36, W + .06, C.stone, K.stone, 'dy'); f.box(s * 2.72 - .13, .36, W, s * 2.72 + .13, 2.95, W + .055, C.red, K.wood, 'dyY'); }
     const front = face(inside, L, 0, 1, 0); for (const q of [-1, 1]) front.wall(q < 0 ? -south : 2.5, q < 0 ? -2.5 : south, 0, c, [], W, C.lime, K.lime); front.wall(-2.5, 2.5, 3.15, c, [], W, C.lime, K.lime);
-    const w = (D - L) / 2, mid = (D + L) / 2; face(inside, D, 0, -1, 0).wall(-south, south, 0, c, [], W, C.lime, K.lime, 1.6); for (const s of [-1, 1]) { const g = face(inside, mid, s * half, 0, -s); g.wall(-w + W, w - W, 0, c, [], W, C.lime, K.lime, 1.3); for (let x = 1; x < D - L; x += 2) inside.box(L + x - .12, .03, s * half - s * W, L + x + .12, c - .02, s * 12.5, C.red, K.wood, 'yY'); }
+    const w = (D - L) / 2, mid = (D + L) / 2; { const b = face(inside, D, 0, -1, 0), hs = [-9.6, -5.25, 5.25, 9.6].map((u) => ({ u0: u - .5, u1: u + .5, y0: 1.15, y1: 2.5 })); b.wall(-south, south, 0, c, hs, W, C.lime, K.lime, 1.6); for (const q of hs) { b.reveal(q, W, .26, C.lime, K.lime); b.quad(q.u0, q.u1, q.y0, q.y1, W - .26, shade(C.lime, .72), K.lime); arch(b, (q.u0 + q.u1) / 2, q.y1 - .2, .46, .12, W, W + .05, C.lime, K.lime, 10, 1.1); b.box(q.u0 - .1, q.y0 - .1, W, q.u1 + .1, q.y0, W + .05, C.stone, K.stone, 'd'); } } for (const s of [-1, 1]) { const g = face(inside, mid, s * half, 0, -s); g.wall(-w + W, w - W, 0, c, [], W, C.lime, K.lime, 1.3); for (let x = 1; x < D - L; x += 2) inside.box(L + x - .12, .03, s * half - s * W, L + x + .12, c - .02, s * 12.5, C.red, K.wood, 'yY'); }
     inside.slab(L + W, -south, D - W, south, c, -1, C.wood, K.wood, 2.4); for (let i = 0; i < 9; i++) { const z = -south + south * 2 * (i + .5) / 9; inside.box(L + W, c - .26, z - .11, D - W, c, z + .11, C.wood, K.wood, 'xXY'); }
   }
   // —— 屋面 ——：義淨「凡所覆屋脊上、簷前、房內之地」都是砖屑和泥夯平、涂红上油，和房里的地一样，四角各一间砖堂，讲堂上面整片
@@ -235,14 +235,14 @@ export function hall(H) {
   const niche = (f, u, y, d, w, h) => { const q = { u0: u - w, u1: u + w, y0: y, y1: y + h }; f.reveal(q, d, .28, C.lime, K.lime); f.quad(u - w, u + w, y, y + h, d - .28, shade(C.deep, .7), K.brick); arch(f, u, y + h - w * .45, w * .9, w * .3, d, d + .11, C.lime, K.lime, 8, 1.1); return q; };
   const register = (f, g, hu, n, y0, y1, d, skip = 0) => {
     const bay = hu * 2 / n, us = Array.from({ length: n }, (_, i) => -hu + bay * (i + .5)).filter((u) => Math.abs(u) > skip), h = y1 - y0, hs = us.map((u) => ({ u0: u - bay * .2, u1: u + bay * .2, y0: y0 + h * .24, y1: y0 + h * .7 }));
-    if (skip) for (const q of [-1, 1]) f.wall(q < 0 ? -hu : skip, q < 0 ? -skip : hu, y0, y1, hs.filter((v) => v.u0 * q > 0), d, C.brick, K.brick); else f.wall(-hu, hu, y0, y1, hs, d, C.brick, K.brick);
+    if (skip) for (const q of [-1, 1]) f.wall(q < 0 ? -hu : skip, q < 0 ? -skip : hu, y0, y1, hs.filter((v) => v.u0 * q > 0), d, C.lime, K.plaster); else f.wall(-hu, hu, y0, y1, hs, d, C.lime, K.plaster);
     for (const u of us) niche(f, u, y0 + h * .24, d, bay * .2, h * .46);
     for (let i = 0; i <= n; i++) { const u = Math.max(-hu + .2, Math.min(hu - .2, -hu + bay * i)); if (skip && Math.abs(u) < skip) continue; f.box(u - .19, y0 + .12, d, u + .19, y1 - .42, d + .1, C.lime, K.lime, 'dy'); g.box(u - .27, y1 - .56, d, u + .27, y1 - .4, d + .18, C.brick, K.brick, 'd'); g.box(u - .25, y0 + .1, d, u + .25, y0 + .3, d + .15, C.deep, K.brick, 'd'); }
     f.box(-hu - .2, y1 - .4, d - .02, hu + .2, y1 - .26, d + .16, C.deep, K.brick, 'd'); dentils(g, -hu, hu, y1 - .26, d, .17, .4, .19); f.box(-hu - .3, y1 - .13, d - .02, hu + .3, y1 + .02, d + .3, C.brick, K.brick, 'd');
   };
   for (const [at, hu, name, n] of sides) {
     const f = face(big, ...at), g = face(fine, ...at), front = name === 'front';
-    if (front) { for (const q of [-1, 1]) f.wall(q < 0 ? -hu : dw, q < 0 ? -dw : hu, 0, reg[1], [], W, C.brick, K.brick); f.wall(-dw, dw, 4.4, reg[1], [], W, C.brick, K.brick); f.reveal({ u0: -dw, u1: dw, y0: 0, y1: 4.4 }, W, W * 2, C.lime, K.lime); } else f.wall(-hu, hu, 0, reg[1], [], W, C.brick, K.brick);
+    if (front) { for (const q of [-1, 1]) f.wall(q < 0 ? -hu : dw, q < 0 ? -dw : hu, 0, reg[1], [], W, C.lime, K.plaster); f.wall(-dw, dw, 4.4, reg[1], [], W, C.lime, K.plaster); f.reveal({ u0: -dw, u1: dw, y0: 0, y1: 4.4 }, W, W * 2, C.lime, K.lime); } else f.wall(-hu, hu, 0, reg[1], [], W, C.lime, K.plaster);
     if (front) for (const q of [-1, 1]) f.box(q * 7.16 - .16, 2.3, W, q * 7.16 + .16, 2.5, .8, C.stone, K.stone, 'd');
     for (const [a, b] of front ? [[-hu, -dw], [dw, hu]] : [[-hu, hu]]) { f.box(a, 0, W, b, .4, W + .06, C.deep, K.brick, 'dy'); f.box(a, .4, W, b, .62, W + .03, C.brick, K.brick, 'd'); }
     if (!front) for (let i = 0; i <= n; i++) { const u = Math.max(-hu + .2, Math.min(hu - .2, -hu + hu * 2 / n * i)); f.box(u - .19, .62, W, u + .19, reg[1] - .4, W + .055, C.lime, K.lime, 'dy'); }
@@ -250,7 +250,7 @@ export function hall(H) {
     register(f, g, hu, n, reg[1], reg[2], W, front ? 4.3 : 0); register(f, g, hu, n, reg[2], reg[3], W, front ? 4.3 : 0); crest(f, -hu, hu, reg[3], W + .06, .95);
   }
   // 门上的法轮：那烂陀寺的寺印是法轮和双鹿；放在大殿门上是设计
-  { const f = face(big, 0, H.z1, 0, 1), g = face(fine, 0, H.z1, 0, 1), e = W + .5, y = 7.75; f.box(-4.3, 5.0, W, 4.3, reg[3] + 1.35, e, C.brick, K.brick, 'dy'); f.box(-4.5, reg[3] + 1.35, W - .6, 4.5, reg[3] + 1.6, e + .2, C.deep, K.brick); f.box(-4.5, 4.95, W, 4.5, 5.2, e + .18, C.deep, K.brick, 'd'); dentils(g, -4.3, 4.3, reg[3] + 1.2, e, .16, .4, .19);
+  { const f = face(big, 0, H.z1, 0, 1), g = face(fine, 0, H.z1, 0, 1), e = W + .5, y = 7.75; f.box(-4.3, 5.0, W, 4.3, reg[3] + 1.35, e, C.lime, K.plaster, 'dy'); f.box(-4.5, reg[3] + 1.35, W - .6, 4.5, reg[3] + 1.6, e + .2, C.deep, K.brick); f.box(-4.5, 4.95, W, 4.5, 5.2, e + .18, C.deep, K.brick, 'd'); dentils(g, -4.3, 4.3, reg[3] + 1.2, e, .16, .4, .19);
     disc(f, 0, y, 1.95, e + .03, C.deep, K.brick, 24); arch(f, 0, y, 2.0, .42, e, e + .3, C.lime, K.lime, 26, 1.42); arch(f, 0, y, 1.16, .2, e + .05, e + .24, C.gilt, K.wood, 24, 2); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, s = Math.sin(a), c = Math.cos(a), P = (r, w, d) => f.at(s * r + c * w, y + c * r - s * w, d); big.quad(P(.22, -.06, e + .17), P(.22, .06, e + .17), P(1.18, .06, e + .17), P(1.18, -.06, e + .17), f.n, C.gilt, K.wood); } disc(f, 0, y, .3, e + .175, C.gilt, K.wood, 14); for (const s of [-1, 1]) { f.box(s * 3.55 - .3, 5.2, e, s * 3.55 + .3, reg[3] + 1.2, e + .13, C.lime, K.lime, 'dy'); } }
   // 上面两层台
   const tier = (rx, rz, y0, y1, nx, nz) => { for (const [at, hu, n] of [[[0, cz + rz, 0, 1], rx, nx], [[0, cz - rz, 0, -1], rx, nx], [[-rx, cz, -1, 0], rz, nz], [[rx, cz, 1, 0], rz, nz]]) { const f = face(big, ...at), g = face(fine, ...at); register(f, g, hu, n, y0, y1, 0); crest(f, -hu, hu, y1, .06, .7); } };

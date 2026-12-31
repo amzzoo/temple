@@ -1,7 +1,16 @@
 import {SCONCE,wallLamps} from './lamps.js'
 import * as T from '../vendor/three.module.min.js'
 const wood=0x70301d,edge=0xca813d,gold=0xf7c163
-export function hall(box,rod,lantern,ring,lamp,z){
+// 两种铜油灯的形体：挂的（盘心在 0，底坠到 -.36、顶环 .4）、立的（一人胸口高，盘在 1）
+export function lampForms(){
+ const turn=(rows,n)=>new T.LatheGeometry(rows.map(([r,y])=>new T.Vector2(r,y)),n)
+ return {
+  diya:turn([[.001,-.36],[.045,-.30],[.018,-.25],[.06,-.2],[.2,-.12],[.3,.0],[.31,.03],[.27,.03],[.18,-.03],[.035,-.04],[.03,.1],[.075,.15],[.022,.2],[.02,.36],[.05,.38],[.001,.41]],10),
+  stand:turn([[.001,0],[.24,0],[.23,.05],[.12,.1],[.05,.16],[.035,.3],[.08,.34],[.035,.38],[.03,.62],[.07,.66],[.03,.7],[.035,.86],[.12,.92],[.24,.97],[.25,1],[.2,1],[.04,.97],[.03,1.1],[.05,1.14],[.001,1.2]],10),
+ }
+}
+export const standing=({diya},x,z,s)=>diya(x,.02,z,s,'stand',.21,1.0)
+export function hall(box,rod,diya,ring,lamp,z){
  for(let i=0;i<6;i++)box([wood,edge,wood,0x99401d,gold,wood][i],0,[.085,.194,.313,.57,.877,.972][i],z-21.791+i*.004,7.88,[.152,.052,.174,.52,.066,.082][i],.084)
  for(let i=-8;i<=8;i++)box(gold,i*.43,.585,z-21.73,.182,.182,.05,0,0,.785)
  // Woven runner only in the clear aisle between the two banks of cushions.
@@ -24,6 +33,7 @@ export function hall(box,rod,lantern,ring,lamp,z){
    }
    if(j)for(let a=0;a<5;a++)box(a%2?wood:edge,x,2.56,z-27.67+a*.032,1.46-.275*a,1.46-.275*a,.08,0,0,Math.PI/4)
  }
+ rod(0x9c6a30,0,2.68,z-27.44,3.7,.3,3.7,Math.PI/2) // 背光的底盘，光芒钉在上面
  for(let i=0;i<56;i++){
    const a=i*Math.PI/28
    box(i%2?gold:0xe19b38,2.026*Math.sin(a),2.68+2.026*Math.cos(a),z-27.19,.239,.13,.082,0,0,-a)
@@ -32,9 +42,8 @@ export function hall(box,rod,lantern,ring,lamp,z){
  for(let t of [-1,1]){
    for(let j=0;j<5;j++){
      const x=t*(4.55+j*3.66)
-     box(wood,x,6.36,z-24.34,.055,5.08,.055)
-     lantern(0xf2ad49,x,3.68,z-24.34,.384,.4,.69)
-     for(let s of [-1,1])ring(wood,x,3.68+s*.34,z-24.34,.43,.084)
+     box(edge,x,6.26,z-24.34,.02,4.72,.02)
+     diya(x,3.6,z-24.34,.8)
      lamp(x,z-26.91,1.78)
    }
    for(let j=0;j<6;j++){
@@ -48,16 +57,12 @@ export function hall(box,rod,lantern,ring,lamp,z){
 
 }
 
-// 一盏吊灯：灯心在 y，绳子一直到 top
-function hanging({box,rod,ring,lantern},x,y,v,s,top){
- lantern(0xf2ad49,x,y,v,.5*s,.62*s,.5*s)
- for(const t of [-1,1]){
-   ring(wood,x,y+t*.34*s,v,.57*s,.09*s)
-   ring(gold,x,y+t*.405*s,v,.31*s,.05*s)
- }
- rod(0xa8321f,x,y-.6*s,v,.08*s,.35*s,.08*s)
- const from=y+.42*s
- box(wood,x,(from+top)/2,v,.05,top-from,.05)
+// 一盏吊灯：灯盘在 y，链子一直到 top
+function hanging({box,ring,diya},x,y,v,s,top){
+ diya(x,y,v,s)
+ const from=y+.4*s
+ box(edge,x,(from+top)/2,v,.02,top-from,.02)
+ for(let k=1;k<4;k++)ring(gold,x,from+(top-from)*k/4,v,.05,.05)
 }
 // 一盏壁灯：钉在 (x, z) 的墙面上，墙面朝 (nx, nz)，灯盘在 y；hood：上面一片挡雨的小檐（外墙）
 function sconce({box,ring,fire},x,y,z,nx,nz,hood=false){
@@ -71,7 +76,7 @@ function sconce({box,ring,fire},x,y,z,nx,nz,hood=false){
  fire(u,y+SCONCE.flame,v,1.5)
 }
 // 大殿多放的灯（temple-front#146，维护者 2026-12-16「都放上」）：红毯两边各 4 盏吊灯、佛像两侧的灯树、
-// 殿门屋檐下两盏大灯笼、左右两面墙的壁灯。只是画面，不挡路：吊灯、壁灯都比人高，灯树立在佛座上（佛座本来就走不进去）。
+// 殿门屋檐下两盏大油灯、左右两面墙的壁灯。只是画面，不挡路：吊灯、壁灯都比人高，灯树立在佛座上（佛座本来就走不进去）。
 // 回每盏灯照亮的一圈 [x, y, z, 宽, 贴在哪：null = 地面；墙 = 墙面朝哪边（绕 y 轴的角度，0 朝 +z）]，给 lampPools 画。
 export function hallLamps(tools,z){
  const {box,rod,ring,fire}=tools,pools=[],hang=(...a)=>hanging(tools,...a)
@@ -121,7 +126,7 @@ export function outerLamps(tools,world,region,local=l=>[l.x,l.z,l.nx,l.nz]){
  }
  return pools
 }
-// 左右两座讲堂多放的灯（temple-front#146，维护者 2026-12-16「左右大殿也加多点灯」）：门口屋檐下两盏灯笼，
+// 左右两座讲堂多放的灯（temple-front#146，维护者 2026-12-16「左右大殿也加多点灯」）：门口屋檐下两盏油灯，
 // 堂里两排吊灯、两面侧墙和讲座后面屏风上的壁灯。坐标照讲堂自己的：+z 朝院子，门在 0，back 是屏风前面。
 export function lectureLamps(tools,depth,back){
  const pools=[],top=3.9
