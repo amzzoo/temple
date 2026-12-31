@@ -189,6 +189,10 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const shoreTree = () => root.children.filter((o) => /^(tree|blossom)(-cut)?$/.test(o.name));
   heroes.add({ key: '思夷华树', near: 16, far: 20, fade: 1100, tiers: { hero: { slots: 1, faces: 40000 }, mid: { slots: 1, faces: 8200 } }, spots: [{ x: TREE.x, y: 0, z: TREE.z, boxes: [[TREE.x, 5, TREE.z, 7.5, 6.5, 7.5]] }],
     load: async ({ tier, uniforms, away }) => { const m = await import('./siyi-hero.js'), rough = tier !== 'hero', less = await away(...m.WORK, true), kit = m.load(T, { air: WATER, low: rough, uniforms: { peek: U.peek, clock: U.clock }, fade: fading(uniforms), made: rough ? less : await away(...m.WORK, false), less: rough ? null : less }), { dispose } = kit; kit.eye = new T.Vector3(); siyi = kit; kit.dispose = () => { if (siyi === kit) siyi = null; dispose(); }; return worn(kit, shoreTree(), uniforms, true); } });
+  heroes.soon(async () => { // 入海宝阶（#783）：身边几段的级边、级面、栏楯
+    const S = await import('./seastair-hero.js'), was = () => root.children.filter((o) => /^stair-rail(-depth|-far|-cut)?$/.test(o.name));
+    return { key: '入海宝阶', near: 12, far: 15, fade: 900, tiers: { hero: { slots: 2, faces: 2 * 11700 }, mid: { slots: 2, faces: 2 * 3500 } }, spots: S.spots(), load: async ({ tier, slots, uniforms, away }) => S.load({ made: await away('seastair-carve.js', 'carve', tier !== 'hero'), material: mat.solid, cut: mat.cut, was: was(), slots, uniforms }) };
+  });
   return {
     root, get heroes() { return heroes; }, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
     update, holes,
