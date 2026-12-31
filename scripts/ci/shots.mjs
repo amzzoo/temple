@@ -11,8 +11,8 @@ try {
       if (v.at) await put(...v.at);
       await ev(`window.__view=${JSON.stringify(v.eye ? { eye: v.eye, look: v.look, fov: v.fov } : null)};${v.cam ? `Object.assign(__js.scene.debug.cam,{yaw:${v.cam[0]},pitch:${v.cam[1]},dist:${v.cam[2]}});` : ''}window.dispatchEvent(new Event('resize'))`);
       const js = v.js || job.js; if (js) console.log(view, 'js 回传', JSON.stringify(await ev(`(async()=>{${js}})()`)));
-      const ms = await walk(v.frames ?? 75), r = await send('Page.captureScreenshot', { format: 'png' }); if (!r.data) throw new Error(view + ' 截不到图');
-      fs.writeFileSync(path.join(out, `${name}-${view}.png`), Buffer.from(r.data, 'base64'));
+      const ms = await walk(v.frames ?? 75), png = v.png ?? job.png, r = await send('Page.captureScreenshot', png ? { format: 'png' } : { format: 'jpeg', quality: 93 }); if (!r.data) throw new Error(view + ' 截不到图');
+      fs.writeFileSync(path.join(out, `${name}-${view}.${png ? 'png' : 'jpg'}`), Buffer.from(r.data, 'base64'));
       const s = note.views[view] = { secs: Math.round((Date.now() - t) / 100) / 10, frame: Math.round(ms), ...await ev(`({...__js.scene.debug.stats?.(),placeholder:!!__js.scene.debug.placeholder,scale:__js.scene.debug.scale})`) };
       console.log(name, view, JSON.stringify(s)); if (s.placeholder) { errs.push('场景没有建起来，画的是替代的'); code = 1; }
     }

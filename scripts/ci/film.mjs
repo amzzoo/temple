@@ -9,7 +9,7 @@ const CLOCK = 'perf = Math.max(1e6, perf + 1000)', shim = fs.readFileSync(path.j
 // 准备、快进的时候不必格格都画：每 12 格画一格
 const DRY = `(()=>{const r=__js.scene.renderer,raw=r.render.bind(r);let n=0;window.__dry=false;r.render=(s,c)=>{const main=c.isPerspectiveCamera&&!r.getRenderTarget();if(!window.__dry||n%12===0)raw(s,c);if(main)n++}})()`;
 try {
-  await onStage({ repo, map: s.map, hour, gl: job.gl, size: [480, 270], scale: 1, shim: shim.replace(CLOCK, 'perf = 1e6 + (window.__take = (window.__take || 0) + 1) * 1e5') }, async ({ ev, errs, busy, sec, size }) => {
+  await onStage({ repo, map: s.map, hour, gl: job.gl, size: [480, 270], scale: 1.5, shim: shim.replace(CLOCK, 'perf = 1e6 + (window.__take = (window.__take || 0) + 1) * 1e5') }, async ({ ev, errs, busy, sec, size }) => {
     await size(w * big, h * big, 1.5); await sleep(300); // 载入时画小的，快很多
     const go = () => ev(`__cap.start(${JSON.stringify(s)},${w},${h},${s.hour ?? hour})`); await ev(DRY); await ev('__dry=true');
     await go(); for (let i = 0; i < 40 && (i < (s.wait || 1) * 4 || await busy()); i++) { await ev('for(let i=0;i<6;i++)__cap.step(0)'); await sleep(250); }
