@@ -96,6 +96,7 @@ const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 // bring(meshes, textures)：在背后编译好、传好贴图（warm.js 的 arrivals.bring）；after：场景全部到齐以后才开始，不和进门抢
 export function createHeroes({ root, lowPower = false, signal, bring = async () => {}, after = Promise.resolve(), uniforms = heroUniforms(), most = lowPower ? 200000 : 380000 } = {}) {
   const list = [], order = ['hero', 'mid'], at = new T.Vector3(1e9, 0, 0), eye = new T.Vector3(), view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), .9); let lens = null, open = false, dead = false, last = 0, looked = -1e9, scene = 0; after.then(() => { open = true; }, () => {});
+  let usual = 1000 / 30; // 平常一格隔几毫秒：网站一秒画 30 格；量到过就用量到的
   const pace = []; const slow = () => (pace.length < 40 ? 0 : middle(pace)); // 最近每一格隔了几毫秒（中间的那个）
   const away3 = (s) => Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z);
 
@@ -147,7 +148,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
       const step = Math.max(0, Math.min(dt, 60)) / (p.piece.fade ?? 700); let all = true;
       for (const s of p.slots) { if (!s.spot) continue; if (s.w !== s.want) { s.w = s.want > s.w ? Math.min(1, s.w + step) : Math.max(0, s.w - step); moved = true; } if (!s.w && !s.want) { s.spot = null; continue; } all &&= s.w === s.want; }
       const full = all && p.slots.some((s) => s.spot) && p.slots.every((s) => !s.spot || s.w === 1); if (full !== p.full) { p.full = full; p.kit.full?.(full); } // 整件都换完了：原来的那几个网格连送都不送
-      if (p.on && all && !p.since) { p.since = tms; pace.length = 0; }
+      if (p.on && all && !p.since) { p.since = tms; usual = slow() || usual; pace.length = 0; }
     }
     if (moved) write();
     if (!focus || !open || tms - looked < 160) return; looked = tms;
@@ -164,9 +165,9 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
       if (p.state === 'idle') { if (p.d < piece.preload && p.tries < 3 && (piece.light || near.includes(p) && list.filter((q) => !q.piece.light && (q.state === 'loading' || q.kit)).length < MOST) && fit(p)) load(p); continue; }
       if (lone && p !== lone) { if (p.state === 'loading' || p.kit && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; continue; } p.on = false; if (p.state === 'ready') deal(p); continue; }
       if (p.state !== 'ready') continue;
-      if (!p.on && p.d < piece.near && !p.down) { if (heavy(p, p.tier)) { p.floor = p.tier + 1; free(p); continue; } /* 取的时候放得下，现在旁边换上了别的，放不下了：不换上去再换回来，直接取低一档 */ p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
+      if (!p.on && p.d < piece.near && !p.down) { if (heavy(p, p.tier)) { p.floor = p.tier + 1; free(p); continue; } /* 取的时候放得下，现在旁边换上了别的，放不下了：不换上去再换回来，直接取低一档 */ p.on = true; p.before = slow() || usual; p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
       // 守不住就降：面数超了，或换上以后每一格明显变慢（而且真的慢）
-      if (p.on && !p.down) { const now = p.since && !piece.light && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > (p.before || 16.7) * 1.3) { p.down = true; p.on = false; } }
+      if (p.on && !p.down) { const now = p.since && !piece.light && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > p.before * 1.3) { p.down = true; p.on = false; } }
       deal(p); if (p.down && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; p.floor = p.tier + 1; }
     }
     write();
