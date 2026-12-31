@@ -34,6 +34,13 @@ node scripts/video/film.mjs sanchi --look --wait --out <文件夹>     # 只看�
 ```bash
 node scripts/video/film.mjs sanchi --out <文件夹>
 node scripts/video/film.mjs ajanta --out <文件夹>
+node scripts/video/film.mjs mogao --out <文件夹>
+node scripts/video/film.mjs songyue --out <文件夹>
+node scripts/video/film.mjs jingshansong --out <文件夹>
+node scripts/video/film.mjs samye --out <文件夹>
+node scripts/video/film.mjs foguang --out <文件夹>
+node scripts/video/film.mjs jeta --out <文件夹>
+node scripts/video/film.mjs gijjhakuta --out <文件夹>
 node scripts/video/film.mjs toshodaiji --repo <release> --out <文件夹>
 node scripts/video/film.mjs borobudur --repo <release> --out <文件夹>
 node scripts/video/film.mjs thaiforest --repo <release> --out <文件夹>

@@ -4,7 +4,7 @@ export default {
   shots: [
     { name: '1-court', secs: 4, monk: { path: [[-35.5, -.9], [-26, -.9]], speed: 1.6 },
       cam: [{ at: [-49, 3, 3.8], look: [30, 10.6, 0], fov: 40 }, { at: [-44, 2.8, 3.4], look: [30, 11.4, 0], fov: 39 }] },
-    { name: '2-stairs', secs: 3.8, monk: { path: [[21.6, 0], [28, 0]], speed: .8 },
+    { name: '2-stairs', secs: 3.8, monk: { path: [[22.8, 0], [28.4, 0]], speed: .8 },
       cam: [{ at: [6, 10, 6], look: [30, 12.4, 0], fov: 44 }, { at: [11.6, 13, 4], look: [32, 13.6, 0], fov: 44 }] },
     { name: '3-hall', secs: 3.8, monk: { path: [[34.2, -2.4], [39.6, -1.8]], speed: .9 },
       cam: [{ at: [31.6, 15.9, -15], look: [42.6, 17.4, 0], fov: 50 }, { at: [32.6, 15.8, -11.6], look: [42.6, 17.6, 2], fov: 50 }] },

@@ -6,7 +6,7 @@ export default {
       cam: [{ at: [90.5, 3, 5], look: [55, 6, 0], fov: 44 }, { at: [84, 2.8, 4], look: [55, 6.6, 0], fov: 44 }] },
     { name: '2-utse', secs: 4.2, monk: { path: [[31.6, .6], [23.4, 0]], speed: 1.4 },
       cam: [{ at: [38, 3.2, -9.4], look: [15, 6, 0], fov: 58 }, { at: [34, 2.8, -8], look: [15, 6.4, 0], fov: 60 }] },
-    { name: '3-black', secs: 3.8, monk: { path: [[-24.4, -23.4], [-20.8, -28.4]], speed: 1.1 },
+    { name: '3-black', secs: 3.8, monk: { path: [[-26, -23.6], [-23.8, -26.4]], speed: 1.1 },
       cam: [{ at: [-17.4, 2.8, -20.4], look: [-31, 4.4, -31], fov: 58 }, { at: [-19, 2.6, -21.6], look: [-31, 4.8, -31], fov: 60 }] },
     { name: '4-hall', secs: 4.4, exposure: 1.35, monk: { path: [[4.6, .3], [.4, 0]], speed: .8 },
       cam: [{ at: [10.6, 3, 1.1], look: [-7, 2.8, 0], fov: 52 }, { at: [7.8, 2.9, .7], look: [-7, 2.7, 0], fov: 52 }] },

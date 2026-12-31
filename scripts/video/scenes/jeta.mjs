@@ -11,6 +11,6 @@ export default {
     { name: '4-pond', secs: 4, monk: { path: [[12.4, 17.6], [2, 17.6]], speed: 1 },
       cam: [{ at: [20.4, 3.6, 17], look: [7, .2, 27], fov: 48 }, { at: [18.6, 2.8, 17.6], look: [6, .2, 27.4], fov: 48 }] },
     { name: '5-whole', secs: 5, monk: { path: [[14, 0], [6, 0]], speed: 1.4 },
-      cam: [{ at: [27, 12, 2], look: [-20, 3.4, 0], fov: 48 }, { at: [47, 27, 6], look: [-18, 2, -1], fov: 48 }] },
+      cam: [{ at: [4, 19, 9], look: [-24, 3, -1], fov: 48 }, { at: [20, 33, 20], look: [-20, 1, -1], fov: 48 }] },
   ],
 };
