@@ -46,7 +46,11 @@ def main(kind, work, blender):
             flat /= np.linalg.norm(flat, axis=1, keepdims=True) + 1e-9
             for c, v in zip('PNUAKWF', (P, flat, U, ao, K, w, F + base)): G[c].append(v)
             base += len(P)
-        G = {k: np.concatenate(v) for k, v in G.items()}; F, o = code.order(G['F'], base); ids, w = code.four(G['W'][o]); see = t[f'low{lod}_see']; print('第', lod, '档：布', len(F), '面，身体看得到', int(see.sum()), '面，合计', len(F) + int(see.sum()), flush=True)
+        G = {k: np.concatenate(v) for k, v in G.items()}; F, o = code.order(G['F'], base); ids, w = code.four(G['W'][o]); see = t[f'low{lod}_see'].copy()
+        if kind == 'open':                # 左肩、左臂在衣里面：抬手合掌时会顶出来，只留腕子以下；肩上那一片也盖着
+            W0 = low[f'{lod}_W']; arm = W0[:, [BONES.index(b) for b in ('armL', 'foreL', 'wristL')]].sum(1); hand = W0[:, [BONES.index(b) for b in ('handL', 'fingL', 'tipL', 'thumbL')]].sum(1)
+            top = (low[f'{lod}_V'][:, 0] > .075) & (low[f'{lod}_V'][:, 1] > 1.30) & (low[f'{lod}_N'][:, 1] > .2); see[((((arm > .45) & (hand < .03)) | top)[low[f'{lod}_F']]).all(1)] = 0
+        print('第', lod, '档：布', len(F), '面，身体看得到', int(see.sum()), '面，合计', len(F) + int(see.sum()), flush=True)
         data = code.level(F, [(np.round(G['P'][o] * UNIT), 'mid'), (np.round(G['N'][o] * 127), 'same'), (np.round(G['U'][o] * UV), 'mid'), (np.round(G['A'][o] * 63), 'mid'), (G['K'][o], 'same'), (ids, 'same'), (w, 'same')]); bao = np.round(t[f'low{lod}_ao'] * 63).astype(int)
         levels.append(({'v': len(o), 'f': len(F), 'bv': len(bao), 'bf': len(see), 'draw': len(F) + int(see.sum())}, data + np.packbits(see, bitorder='little').tobytes() + code.zig(np.diff(bao, prepend=0)).astype(np.uint8).tobytes()))
     cloth = [None] * 3

@@ -86,7 +86,7 @@ function bodyMaterial(shared, folds, cloth, fine) {
   const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0, side: T.DoubleSide }); m.name = 'bhikkhu';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, { folds: { value: folds }, clothAt: { value: at }, clothMore: { value: more } });
-    s.vertexShader = VERT + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', POSE).replace('#include <begin_vertex>', 'vec4 still=vec4(position+(young.xyz*face.x+old.xyz*face.y)/8000.,1.); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still));');
+    s.vertexShader = VERT + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', POSE).replace('#include <begin_vertex>', `vec4 still=vec4(position+(young.xyz*face.x+old.xyz*face.y)/8000.,1.); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still)); if(mark.y>.5){ float lie=row(${MORE + 3},who).w+.035-transformed.y; if(lie>0.) transformed.y+=lie-.035+.035*exp(-lie*6.); } /* 跪、坐、蹲的时候，拖到地上的衣摊在地上 */`);
     s.fragmentShader = (fine ? '#define FINE\n' : '') + FRAG + '\n' + s.fragmentShader.replace('#include <map_fragment>', PAINT.replace(' vec3 bBind=normalize(vNormal);', '')).replace('#include <normal_fragment_maps>', TURN).replace('#include <aomap_fragment>', SHADE);
   };
   m.customProgramCacheKey = () => 'bhikkhu' + (fine ? 'F' : ''); return m;
@@ -137,7 +137,7 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
     for (const k of kinds) {
       const n = [0, 0, 0]; k.fade = k.rig ? Math.min(1, (k.fade ?? 0) + dt / 900) : 0; if (!k.rig) continue;
       for (const i of k.who) {
-        const { pose, seen, sit = 0 } = p[i], d = from(p[i]), show = seen * k.fade * Math.min(1, Math.max(0, (far - d) / 6)), at = i * WIDE * 4; data[at + (MORE + 1) * 4 + 3] = show; if (light && show > 0) { const l = data[at + (MORE + 2) * 4 + 3]; data[at + (MORE + 2) * 4 + 3] = l + (light(pose.x, pose.z) - l) * .08; } shows[i] = show; if (show <= 0) continue;
+        const { pose, seen, sit = 0 } = p[i], d = from(p[i]), show = seen * k.fade * Math.min(1, Math.max(0, (far - d) / 6)), at = i * WIDE * 4; data[at + (MORE + 1) * 4 + 3] = show; data[at + (MORE + 3) * 4 + 3] = sit > 0 ? pose.y : -1e4; if (light && show > 0) { const l = data[at + (MORE + 2) * 4 + 3]; data[at + (MORE + 2) * 4 + 3] = l + (light(pose.x, pose.z) - l) * .08; } shows[i] = show; if (show <= 0) continue;
         k.rig.solve(pose, data, at); const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw), foot = (f) => { const x = f.world[0] - pose.x, z = f.world[2] - pose.z; return [x * c - z * s, x * s + z * c, Math.max(0, f.world[1] - pose.y - .0765 - Math.abs(f.pitch) * .1)]; };
         shadows.add(pose.x, pose.z, pose.yaw, { feet: [foot(pose.footL), foot(pose.footR)], sit, size: .98, fade: show });
         ball.center.set(pose.x, pose.y + 1, pose.z); if (seeing && !view.intersectsSphere(ball)) continue;

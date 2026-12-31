@@ -56,17 +56,21 @@ export function washPose(at, sit, t, breath = 0) {
 
 // ---- 合掌、供花、礼塔（桑奇） ----
 // 两手合起来：up 0 在胸前，1 举到眉前；wide 两掌分开多少（捧着东西）
-export const palms = (m, up = 0, wide = 0) => ({ goal: [m * (.021 + wide), 1.155 + .17 * up, .265 + .03 * up], hand: mul(ry(-m * wide * 3), rx(PI + .22 - .10 * up)), pole: [m * .75, -.6, -.25] });
+export const palms = (m, up = 0, wide = 0) => ({ goal: [m * (.017 + wide), 1.155 + .17 * up, .265 + .03 * up], hand: mul(ry(-m * wide * 3), rx(PI + .22 - .10 * up)), pole: [m * .75, -.6, -.25] });
 export const hang = (m) => ({ goal: [m * .225, .865, .03], hand: mul(rx(-.10), rz(m * .05)), pole: [m * .5, -.3, -.8], ...loose(m) });
 // 走着、站着的姿势，两手换成合掌
 export const joined = (p, k = 1, up = 0, rest = null) => { const o = { ...p }; for (const [s, m] of [['L', 1], ['R', -1]]) if (k > 0) o['arm' + s] = blend(rest?.[s] ?? hang(m), palms(m, up), ease(0, 1, k)); return o; };
 // 礼塔：站着合掌 → 跪下 → 两手两肘额头着地 → 起来。「五体投地」（寄归传 4「叩頭三禮」）。t 秒，一拜 BOW 秒；up 是照地面抬起多少的高低
-export const BOW = 13;
+export const BOW = 13; const HIP = [.945, -.040, .005, -.005];
 export function bowPose(at, t) {
   const part = (a, b, c, d) => ease(a, b, t) * (1 - ease(c, d, t)), k = part(.6, 3.4, 9.4, 12.2), low = part(3.5, 5.6, 7.6, 9.4), half = sin(PI * k), touch = part(3.6, 5.0, 7.9, 9.2);
-  const q = (m) => blend(palms(m, .15 * k), { goal: [m * .20, .055, .92], hand: mul(rx(-1.50), ry(-m * 1.50), rz(m * .10)), pole: [m * .8, .25, -.6], fing: rz(m * .02), tip: I3, thumb: I3 }, touch);
+  const near = (m) => { const o = palms(m, .1 * k); o.goal = add(o.goal, [0, -.43 * k, .45 * k]); return o; }; // 合着的掌跟着胸口走
+  const q = (m) => blend(near(m), { goal: [m * .20, .055, .92], hand: mul(rx(-1.50), ry(-m * 1.50), rz(m * .10)), pole: [m * .8, .25, -.6], fing: rz(m * .02), tip: I3, thumb: I3 }, touch);
   const lift = k * 1.32, foot = (m) => { const c = cos(at.yaw), s = sin(at.yaw); return grounded({ x: at.x + c * SIDE * m, y: at.y, z: at.z - s * SIDE * m, yaw: at.yaw + m * .06 * (1 - k) }, lift); };
-  return { ...at, sway: 0, drop: .016 + .425 * k + .175 * low, fore: (.47 * k * k - .27 * low), pelvis: [.42 * half * (1 - low) + 1.10 * low, 0, 0], spine: rx(.03 + .16 * half + .42 * low), chest: rx(.03 + .10 * half + .36 * low), neck: rx(.10 - .20 * low), head: rx(.14 - .10 * low), armL: q(1), armR: q(-1), footL: foot(1), footR: foot(-1), swing: [1.42 * max(low, .55 * k * k), 0], cloth: mix(.82, .94, k) };
+  // 跪着往下：膝不离地，腰绕着膝坐到脚跟上
+  const pitch = .42 * half * (1 - low) + 1.30 * low, a = mix(1.39, .44, low), hipY = .05 + .42 * sin(a), hipZ = .546 - .42 * cos(a), kneel = low > 0 ? 1 : 0, c0 = cos(pitch), s0 = sin(pitch);
+  const down = kneel ? HIP[0] - (hipY - (HIP[1] * c0 - HIP[2] * s0)) : 0, fwd = kneel ? hipZ - (HIP[1] * s0 + HIP[2] * c0) - HIP[3] : 0; // HIP：腰的高、大腿根比腰低多少、前多少、腰的前后
+  return { ...at, sway: 0, drop: kneel ? down : .016 + .425 * k, fore: kneel ? fwd : .47 * k * k, pelvis: [pitch, 0, 0], spine: rx(.03 + .16 * half + .27 * low), chest: rx(.03 + .10 * half + .22 * low), neck: rx(.10 + .05 * low), head: rx(.14 + .10 * low), armL: q(1), armR: q(-1), footL: foot(1), footR: foot(-1), swing: [1.42 * max(low, .55 * k * k), 0], cloth: mix(.82, .94, k) };
 }
 // 捧着花鬘：hold 0 垂手、1 捧在胸前；up 举到眉前；out 伸出去挂多少。花鬘两头在两手里
 // dip：弯下去从矮凳上的篮里拿
