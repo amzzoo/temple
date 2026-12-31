@@ -23,6 +23,7 @@ import { elevation as thaiForestHeight } from './shared/thaiforest.js';
 import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
 import { elevation as paraHeight } from './shared/paranirmita.js';
 import { elevation as vaiduryaHeight } from './shared/vaidurya.js';
+import { elevation as maitreyaHeight } from './shared/maitreya.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -137,6 +138,7 @@ const Med = { on: false, id: null, end: 0, mins: 0, timer: 0, lock: null, bows: 
 const sceneOpts = {
   S, hour: hourNow, birdsNear: (near, dn, bells = 0) => { Sound.near = near; Sound.bells = bells; Sound.sitting = !!Med.on; if (dn) { Sound.day = dn.day; Sound.night = dn.night; } }, // #382：画面告诉声音鸟多近、白天还是夜里
   weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
+  play: (name) => { if (!Med.on) Sound[name]?.(); }, // 场景里的一声（弥勒楼阁的弹指）；静坐中不响
   exitName: (to) => (Med.on ? '' : placeName(to)), // 走近出口浮出要去的地名（#734）；静坐中不显示
   circling: () => walker.tag() === 'circuit', // 正在绕塔：镜头跟着绕（#360）
   onLoad(load){detailLoad=load;renderLoading();},
@@ -244,6 +246,7 @@ const REALMS = {
   nirmanarati: { elevation: () => nirmanaHeight(), load: () => import('./scene3d/nirmanarati-scene.js'), models: [] },
   paranirmita: { elevation: (x, z) => paraHeight(x, z), load: () => import('./scene3d/paranirmita-scene.js'), models: [] },
   vaidurya: { elevation: (x, z) => vaiduryaHeight(x, z), load: () => import('./scene3d/vaidurya-scene.js'), models: [] }, // 东方净土（#794）
+  maitreya: { elevation: (x, z) => maitreyaHeight(x, z), load: () => import('./scene3d/maitreya-scene.js'), models: [] }, // 善财童子参弥勒（#794）
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
   jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
   gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
@@ -275,6 +278,7 @@ const NEXT = {
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
   sanchi: { map: 'borobudur', near: (p) => p.x < -14 && Math.abs(p.z) < 16 }, // 西塔门外下山的路
+  borobudur: { map: 'maitreya', near: (p) => p.x < -52 && Math.abs(p.z) < 30 }, // 往外院的西口走
   mogao: { map: 'ajanta', near: (p) => p.x < -20 && p.x > -45 && p.z < -8 }, // 崖下往北走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -127 }, // 出了善见城北门
   bamboo: ['jeta', 'gijjhakuta', 'thaiforest'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),

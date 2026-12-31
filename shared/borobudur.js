@@ -69,8 +69,9 @@ export function buildBorobudur() {
     walk: [[-c, -c], [c, -c], [c, -m], [96, -m], [120, -m - 1.5], [e, -m - 1.5], [e, m + 1.5], [120, m + 1.5], [96, m], [c, m], [c, c], [-c, c]],
     spawn: { x: 139, z: 0, r: 1.4 },
     // 东路往下走到头就离开（edge：没有牌子）。接桑奇西门外下山的路：石塔到石塔，一直朝着日落的方向走（两处实际隔着海，连在一起是设计）
-    objects: { toSanchi: { x: e - .7, z: 0, hw: .8, hd: m + 1, to: 'sanchi', edge: true } },
-    arrive: { sanchi: { x: 139, z: 0, r: 1.4 } },
+    objects: { toSanchi: { x: e - .7, z: 0, hw: .8, hd: m + 1, to: 'sanchi', edge: true },
+      toMaitreya: { x: -c + .7, z: 0, hw: .8, hd: 2.4, to: 'maitreya', edge: true } }, // 外院正西的路口，两头石狮中间：去弥勒楼阁（#794）。第二廊的墙上刻的是善财参学，参到弥勒（连在一起是设计）
+    arrive: { sanchi: { x: 139, z: 0, r: 1.4 }, maitreya: { x: -69.5, z: 0, r: 1 } },
     stops: [{ key: 'court', x: 72, z: 0 }, { key: 'gallery1', x: 47.5, z: 6 }, { key: 'gallery2', x: 41.7, z: 6 }, { key: 'terrace', x: 20.2, z: 0 }, { key: 'top', x: 9.4, z: 0 }], // 直达：预览用
     blocks, regions: {}, courts: 0,
     zones: { road: { x0: COURT, x1: e, z0: -m, z1: m }, gallery1: { x0: -G[0].out, x1: G[0].out, z0: -G[0].out, z1: G[0].out }, gallery2: { x0: -G[1].out, x1: G[1].out, z0: -G[1].out, z1: G[1].out }, terrace: { x0: -25.6, x1: 25.6, z0: -25.6, z1: 25.6 } },

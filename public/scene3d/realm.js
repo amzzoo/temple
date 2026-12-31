@@ -1,5 +1,5 @@
 // 静山寺 · 天上各处共用的步行画面（#694）：镜头、点地走路、选人、访客、落点记号。
-// 地方本身（山、殿、天空、灯光）由各自的场景模块做：buildScene({ scene, renderer, lowPower, signal }) → { update(tms, focus), dispose(), npcs? }。
+// 地方本身（山、殿、天空、灯光）由各自的场景模块做：buildScene({ scene, renderer, lowPower, play: opts.play, signal }) → { update(tms, focus), dispose(), npcs? }。
 // 对外的方法和 createMountain 一样。位置只画服务器确认过的；看不到大家时不画别人（pilgrims.js）。
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';

@@ -70,6 +70,7 @@ export const Sound = {
     };
   },
   strike() { if (!this.ctx) return; this.noise(0.35, 'highpass', 2200, 0.7, 0.06, 0, 0.02, 0.2); this.noise(0.9, 'lowpass', 500, 0.5, 0.05, 0.15, 0.2, 0.3); },
+  snap() { if (!this.ctx) return; this.noise(0.016, 'bandpass', 2300, 1.6, 0.5, 0, 0.001, 0.9); this.noise(0.05, 'bandpass', 1150, 2.6, 0.32, 0.004, 0.001, 1); this.tone(1480, 0.035, 0.07, 0.002, 'triangle', 0.001, 0.9); [659, 988, 1319].forEach((f, i) => this.tone(f, 0.022 / (i + 1), 2.6, 0.24 + i * 0.05, 'sine', 0.05, 0.9)); }, // 弹指，后面跟着门开的余韵
   chime() { if (!this.ctx) return; this.tone(1318, 0.05, 2.8, 0, 'sine', 0.004, 0.7); this.tone(1976, 0.03, 2.2, 0.06, 'sine', 0.004, 0.7); this.tone(2637, 0.015, 1.6, 0.12, 'sine', 0.004, 0.7); },
   soft() { if (!this.ctx) return; this.tone(660, 0.03, 1.6, 0, 'sine', 0.01, 0.7); this.tone(990, 0.015, 1.2, 0.05, 'sine', 0.01, 0.7); },
 
