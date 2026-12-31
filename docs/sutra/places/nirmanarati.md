@@ -144,7 +144,7 @@
 
 ## 高精度的宝莲、落花树（#783 第 20 件）
 
-**还没有接进场景**。宝莲：`lotus-hero.js` 的 `loadGreat`（形体 `lotus-carve.js` 的 `great`）。落花树：`nirmana-hero.js`，形体 `nirmana-carve.js`，材质 `nirmana-material.js`。
+已接进 `nirmanarati-scene.js`：落花树走近 16 米换上、20 米换回，同时两棵（手机一棵）；宝莲 24 米换上、29 米换回。宝莲：`lotus-hero.js` 的 `loadGreat`（形体 `lotus-carve.js` 的 `great`）。落花树：`nirmana-hero.js`，形体 `nirmana-carve.js`，材质 `nirmana-material.js`。
 
 | 做成什么 | 依据 | |
 |---|---|---|

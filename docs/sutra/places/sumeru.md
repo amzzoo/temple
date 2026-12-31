@@ -132,7 +132,7 @@ node --test test/sumeru.test.js test/sumeru-scene.test.js test/ground-shadow.tes
 
 ## 高精度的莲花（#783 第 19 件）
 
-四种花，加莲蓬、荷叶；须弥山、忉利天难陀池、夜摩天、化乐天、龙宫共用一套。形体 `lotus-carve.js`（只算数字，worker 里跑），材质 `lotus-material.js`，入口 `lotus-hero.js`。**还没有接进场景**。龙宫现在没有立体的莲花，只先把那里的光接好。
+四种花，加莲蓬、荷叶；须弥山、忉利天难陀池、夜摩天、化乐天、龙宫共用一套。形体 `lotus-carve.js`（只算数字，worker 里跑），材质 `lotus-material.js`，入口 `lotus-hero.js`；换成哪一种、远看的颜色在 `lotus-far.js`（场景一进来就读，只有几行数字）。已接进须弥山、忉利天、夜摩天：7 米换上、9 米换回，同时 4 格。龙宫现在没有立体的莲花，只先把那里的光接好。
 
 | 花 | 颜色的依据 | 瓣形（设计，除非写明） |
 |---|---|---|
@@ -147,7 +147,7 @@ node --test test/sumeru.test.js test/sumeru-scene.test.js test/ground-shadow.tes
 - **荷叶**：出水的（浅碗，边上起伏、翻卷）、浮在水面的（有缺口）、还卷着的。优钵罗、俱物头的叶平铺，钵头摩、分陀利的叶出水。叶脉、白蜡、水珠都在着色器里画。瓣数、莲蓬、叶的样子是设计。
 - 面数（一般／手机）：优钵罗 3,576／732，钵头摩 3,640／833，俱物头 3,640／679，分陀利 3,616／969，莲蓬 760／130，荷叶 490／88。几格一起画，六次画完。不下载东西，不用图片。
 
-**接法**（给 `hero.js`，不用改它；`list` 是场景里每一朵莲花的位置，`size` = 原来的放大 × `WAS[景].r`）：
+**接法**：`heroes.soon(() => lotusBeds({ place, air, list, keep, own, low, was, uniforms }))`，照夜摩天的抄。里面就是下面这一段（`list` 是场景里每一朵莲花的位置，`size` = 原来的放大 × `WAS[景].r`）：
 
 ```js
 const L = await import('./lotus-hero.js'), spots = L.beds(list, { low: lowPower, keep: (x, z) => 在池子里(x, z) }); // 一格 8 米一个 spot，boxes 已经写好
