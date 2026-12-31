@@ -86,7 +86,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
   stream=createGeometryStream(world,options,temple,report);
  }
  build();
- const walls=createWalls(scene,world,surfaces.material('brickDetail'));
+ const walls=createWalls(scene,world.blocks?.court1Gate&&world.regions?.hall?{blocks:{}}:world,surfaces.material('brickDetail'));
  const paving=createPaving(scene,world,surfaces.material('paving'),options.paving,heightAt,lampLight.uniforms);
  const scatter={grass:createGrass(scene,world,options.grass,heightAt),gravel:createGravel(scene,world,options.gravel,heightAt),leaves:createLeaves(scene,world,options.leaves,heightAt)};
  const contact=createContact(scene,world,heightAt);surfaces.configure(options,false);
@@ -113,7 +113,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
   get monkAppearance(){return options.monkSmooth;},get relief(){return relief;},
   // 承托面的高度（光圈贴地用）：(x, z) 脚下地面、石板顶面、夯土带最高的那一点；可走范围外照地势
   groundAt(x,z){support??=createSupport([ground.geometry,...paving.meshes().map(m=>m.geometry)]);const y=support.at(x,z);return y===null?heightAt(x,z):y;},get supportVersion(){return supportVersion;},
-  get mist(){return options.mist;},heightAt,get crowdOn(){return options.crowd.on;},get crowdLook(){return {atlas:options.crowdAtlas.on,atlasScale:api.monkAtlasScale,faint:options.crowd.faint};},get monkModelOn(){return options.monkModel.on;},get birds(){return options.birds;},
+  get mist(){return options.mist;},get terrainOn(){return options.terrain.on;},heightAt,get crowdOn(){return options.crowd.on;},get crowdLook(){return {atlas:options.crowdAtlas.on,atlasScale:api.monkAtlasScale,faint:options.crowd.faint};},get monkModelOn(){return options.monkModel.on;},get birds(){return options.birds;},
   // 新院落（temple-front#143）：远山跟着「远景」的开关
   get courtyard(){const {courtyard:c,pollen:p}=options;return {on:c.on,distance:c.distance,ridges:options.horizon.on,pollen:p.on?p.density:0};},get ritualMotion(){return options.ritualMotion.on;},get templeMonks(){return options.templeMonks.on;},get lotus(){return options.lotus;},
   get monkLod(){return options.monkLod;},

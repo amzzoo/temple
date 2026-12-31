@@ -1,8 +1,8 @@
 {
-  "protocol": 76,
-  "why": "维摩诘丈室（暂用 76，由集成人定号）；75 是净琉璃世界",
+  "protocol": 77,
+  "why": "维摩诘丈室（暂用 77，由集成人定号）；76 是净琉璃世界",
   "files": {
-    "shared/rules.js": "ccac5c7d64b5cb558a15c587e606914e65a85e05928aa267cc17f6f86f5163bd",
+    "shared/rules.js": "4feee2675272a75c3fcdabc57e62e30e3346861fc7e6ca2a9b773fa35cd99cae",
     "shared/room.js": "1cfa7f7e9d7637a8b24a778334f445cc773fe88e951c1df7cafed71ddac4db4c",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -28,7 +28,7 @@
     "shared/jingshansong.js": "ef41deb510f435d400690010cd3f185636ff95f6d91808f8e68b42e9c04cae01",
     "shared/nirmanarati.js": "595bcd59d7d11084f20d992421901bf318d281ca3c0b856047c0fe90d5640b1f",
     "shared/paranirmita.js": "7a4c9120e10997846f56b9f7d1cef6905c96e197e5b4a7a904e7d1117c9294e6",
-    "shared/vaidurya.js": "e4a183a9f34f4d10b5154ce2230993c5e4b2cf807d115e151b6962bd355a445f",
+    "shared/vaidurya.js": "3521c9b593816bee6d1f40d4540773650656cc9b9797772b3d58272dcce91572",
     "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
     "shared/sanchi.js": "e105b322f42c915ff52f806728e5d808c70b68c25c908f62f3c5cc337114bb02",

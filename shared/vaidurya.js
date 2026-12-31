@@ -23,6 +23,13 @@ export const PALACE = freeze({ hx: 7.2, hz: 6, top: 19 }), PALACES = freeze([[-2
 export const CORNER = freeze({ half: 5.2, top: 27 }), CORNERS = freeze([[-56.6, -56.6], [56.6, -56.6], [-56.6, 56.6], [56.6, 56.6]].map(freeze));
 export const SUN = freeze({ x: 0, z: 46, r: 6, top: 33 }), MOON = freeze({ x: 0, z: -46, r: 6, top: 33 });
 export const LIBRARY = freeze({ x: 47, z: 0, hx: 5.4, hz: 9, top: 21 });
+// 四角各是一宝（宫和同一角的角阁）：西北颇梨、东北车磲、西南赤珠、东南玛瑙；中阁金、双阙琉璃、日阁赤金、月阁银（分法是设计）
+export const QUARTER = freeze(['crystal', 'pearl', 'coral', 'agate']);
+// 墙脚的台基 [x0, z0, x1, z1]：城墙外面一圈、城台两边（让开门洞）、双阙
+const WX = 63.2;
+export const BASES = freeze([[-WX, -WX, WX, -60], [-WX, 60, WX, WX], [60, -60, WX, 60], ...[-1, 1].flatMap((s) => [[-WX, s > 0 ? 14 : -60, -60, s > 0 ? 60 : -14], [-66.1, s > 0 ? 4.4 : -14.8, -53.9, s > 0 ? 14.8 : -4.4], [-79.6, s > 0 ? 20.4 : -47, -66.4, s > 0 ? 47 : -20.4]])].map(freeze));
+// 门前嵌在地上的宝标 [x, z, 宝]
+export const EMBLEMS = freeze([[-15.3, 0, 'gold'], [-68, 0, 'pearl'], [-73, -18.6, 'lapis'], [-73, 18.6, 'lapis'], [0, 37.6, 'sun'], [0, -37.6, 'moon'], [40, 0, 'agate'], ...PALACES.map(([x, z], i) => [x, z - Math.sign(z) * 8.2, QUARTER[i]])].map(freeze));
 // 四面靠墙的廊：八段，每段几间，开口朝城里。at 廊子中线离中心多远，deep 半深，bay 一间多宽
 export const GALLERY = freeze({ at: 55.4, deep: 2.6, bay: 5.6, n: 6, from: 13.6, high: 5.2 });
 export const WINGS = freeze([0, 1, 2, 3].flatMap((side) => [-1, 1].map((s) => freeze({ side, s })))); // side：0 北、1 东、2 南、3 西
@@ -59,10 +66,10 @@ function solids() {
 export const PAVILION_POSTS = freeze((() => { const { outer: o, inner: i } = PAVILION, k = 4.3, out = []; for (const s of [-1, 1]) { for (const t of [-1, 1]) out.push([s * o, t * o], [s * o, t * k], [t * k, s * o], [s * i, t * i]); } return out.map(freeze); })());
 
 export function buildVaidurya() {
-  const blocks = {}, g = GATE, h = CITY.half, inner = h - CITY.thick / 2 - .85, out = -h - CITY.thick / 2 - .85;
+  const blocks = {}, g = GATE, h = CITY.half, inner = h - CITY.thick / 2 - .85, out = -63.6;
   for (const s of [-1, 1]) {
-    const k = s < 0 ? 'N' : 'S'; blocks['gate' + k] = box(g.x, s * (g.door + g.hz + .5) / 2, g.hx + .9, (g.hz + .5 - g.door) / 2 + .1);
-    blocks['que' + k] = box(QUE.x, s * (QUE.z + 6.8), 5.6, 12.6);
+    const k = s < 0 ? 'N' : 'S'; blocks['gate' + k] = box(g.x, s * (g.door + 15.2) / 2, 6.5, (15.2 - g.door) / 2);
+    blocks['que' + k] = box(QUE.x, s * 33.7, 7, 13.6);
   }
   blocks.throne = box((THRONE.x + HALO.x) / 2 - .15, 0, (HALO.x - THRONE.x) / 2 + THRONE.hx / 2 + 1.05, THRONE.hz + .5);
   PAVILION_POSTS.forEach(([x, z], i) => { blocks['post' + i] = box(x, z, .72, .72); });
