@@ -5,7 +5,7 @@
 import { PEEK } from './near-far.js';
 import { layered } from './hero.js';
 
-const SKIN = `
+export const SKIN = `
 uniform sampler2DArray uCarve;
 struct Skin { vec3 base,tint,N; float metal,rough,ao,gild,nv,sun; int kind; };
 vec3 castGold(vec3 c,float cav,float patina,float burn){ float k=clamp(smoothstep(.1,.62,cav)*(.55+.5*patina)+.35*burn,0.,1.); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
