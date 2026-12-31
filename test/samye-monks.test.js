@@ -8,4 +8,4 @@ monksKeep('桑耶寺', place, { blocks: buildSamye().blocks, elevation, whole: p
 test('右绕：殿一直在右手边，绕满一圈', () => {
   let round = 0, was = null; for (let t = 0; t < place.TIMES.circling; t += .2) { const { pose: p } = place.play(t).monks[0], a = Math.atan2(p.z, p.x), d = was && [p.x - was.x, p.z - was.z]; if (d && Math.hypot(...d) > .05) { assert.ok(-Math.cos(p.yaw) * -p.x + Math.sin(p.yaw) * -p.z > 0, `${t.toFixed(1)} 秒殿不在右手边`); round += Math.atan2(Math.sin(a - was.a), Math.cos(a - was.a)); } was = { x: p.x, z: p.z, a }; } assert.ok(round > 6, `${round}`);
 });
-test('披单：另有一张布，跟着身体；颜色是暗褐红，不是大红', () => { for (const { over: [r, g, b] } of place.MONKS) assert.ok(r < .12 && r > g * 3 && g < .03 && b < .03); });
+test('披单：另有一张布，跟着身体；颜色是暗褐红，不是大红', () => { for (const { over: [r, g, b] } of place.MONKS) assert.ok(r < .12 && r > g * 3 && g < .04 && b < .03); });

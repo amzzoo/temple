@@ -24,10 +24,12 @@ if(position.y>1.44&&dot(mien,mien)>0.){ const vec2 e=vec2(.002,0.); vec3 a=bend(
 ${AGE}
 ` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 vec4 mine=row(${more + 1},vWho), wrap=row(${more + 2},vWho); if(mine.w<.999&&fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))>=mine.w) discard; float bSun=wrap.w, bSkin=clamp(vShare.x*1.3-.15,0.,1.);
-diffuseColor.rgb*=mix(mix(row(${more + 3},vWho).rgb,wrap.rgb,vShare.y),mine.rgb,bSkin); if(bSkin>.2) diffuseColor.rgb=mix(diffuseColor.rgb,aged(diffuseColor.rgb,vX,row(${more},vWho),length(fwidth(vX))*.7),bSkin);
+vec3 low=row(${more + 3},vWho).rgb; low=mix(vec3(dot(low,vec3(.4,.4,.2))),low,smoothstep(.17,.21,vX.y)); // 鞋袜不跟着裙染色
+diffuseColor.rgb*=mix(mix(low,wrap.rgb,vShare.y),mine.rgb,bSkin); if(bSkin>.2) diffuseColor.rgb=mix(diffuseColor.rgb,aged(diffuseColor.rgb,vX,row(${more},vWho),length(fwidth(vX))*.7),bSkin);
 #ifdef FINE
 { float px=length(fwidth(vX))*.7, k=clamp(1.5-px/.0007,0.,1.)*(1.-bSkin); if(k>0.) diffuseColor.rgb*=1.+.13*k*sin(vX.y*2600.)*sin((abs(vX.x)+vX.z)*2100.); } // 近看有经纬
-#endif`).replace('#include <normal_fragment_maps>', `{ vec3 b=texture2D(folds,vMapUv).xyz*2.-1.+bAge; normal=normalize((viewMatrix*vec4(dot(vR0,b),dot(vR1,b),dot(vR2,b),0.)).xyz); if(!gl_FrontFacing) normal=-normal; nonPerturbedNormal=normal; }`)
+#endif`).replace('#include <normal_fragment_maps>', `{ vec3 b=texture2D(folds,vMapUv).xyz*2.-1.+bAge; normal=normalize((viewMatrix*vec4(dot(vR0,b),dot(vR1,b),dot(vR2,b),0.)).xyz); if(${fine ? '!gl_FrontFacing' : 'dot(normal,vViewPosition)<0.'}) normal=-normal; nonPerturbedNormal=normal; }`) // 粗档的裙褶叠在一起，照看的人那一面算，不然一块亮一块暗
+     
       .replace('#include <aomap_fragment>', `reflectedLight.directDiffuse*=bSun; reflectedLight.directSpecular*=bSun*bSkin*.7; reflectedLight.indirectSpecular*=.3+.5*bSkin; { float rim=(1.-bSkin)*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.)*.25; reflectedLight.indirectDiffuse*=1.35+rim; reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounce*(.7-.3*dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)); }`);
   };
   m.customProgramCacheKey = () => 'bhikkhu-tang' + (fine ? 'F' : ''); return m;

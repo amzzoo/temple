@@ -31,6 +31,10 @@ def one(lod, size, box, C, M, on):                                       # 一�
     corner = np.c_[F.ravel(), np.round(uv.reshape(-1, 2) * [w, h] * 4).astype(int)]; u, i, inv = np.unique(corner, axis=0, return_index=True, return_inverse=True); T = inv.reshape(-1, 3); ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T = T[ok]; vi = u[:, 0]; W = np.zeros((len(V), len(BONES))); near_v = cKDTree(d['V'][~bad]) if True else None
     dist, I = near_v.query(V[:first], k=4); a = 1 / (dist + 1e-4) ** 2; low = F[tag == 1]; is_low = np.zeros(len(V), bool); is_low[low] = True; SW = d['W'][~bad][I]; same = d['low'][~bad][I] == is_low[:first, None]; a = a * (same + 1e-9); W[:first] = (SW * a[:, :, None]).sum(1) / a.sum(1)[:, None]; W[first:] = HW
     share = np.zeros((len(V), 2)); share[first:, 0] = 1; t = src['tree']; _, I = t.query(V[:first], k=60); share[:first, 0] = (kind[I] == 0).mean(1); share[:first, 1] = (kind[I] == 1).mean(1)
+    if lod:                                                          # 粗档的袖子薄，手腕伸进袖里的一截收细，不从袖子底下露出来
+        V = V.copy()
+        for s, i in (('L', np.nonzero(left)[0] + first), ('R', np.nonzero(~left)[0] + first)):
+            j = J[B['hand' + s]]; a = bake.unit((J[B['fore' + s]] - j)[None])[0]; t = (V[i] - j) @ a; axis = j + t[:, None] * a; V[i] = axis + (V[i] - axis) * (1 - .72 * smooth(.004, .030, t))[:, None]; print('腕', s, round(t.max(), 3), int((t > .004).sum()))
     G, order = squeeze.order(T, len(u)); vi = vi[order]; bone, weight = squeeze.four(W[vi]); q = np.round((u[order][:, 1:] / 4 + [x, y]) / size * 4096).astype(int); print('档', lod, len(G), '面', len(vi), '点', flush=True)
     return {'v': len(vi), 'f': len(G)}, squeeze.level(G, [(np.round(V[vi] / UNIT).astype(int), 'mid'), (q, 'mid'), (bone, 'same'), (weight, 'same'), (np.round(share[vi] * 15).astype(int), 'same')])
 bad = np.zeros(len(d['V']), bool); bad[np.unique(d['F'][p['drop']])] = True

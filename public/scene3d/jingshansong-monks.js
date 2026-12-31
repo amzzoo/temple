@@ -7,8 +7,8 @@ import { blend, clasped, folded, greet, place, teaPose } from './bhikkhu-acts.js
 import { DAN, DANS, HEARTH, SAINT, SEAT, SENG } from '../shared/jingshansong.js';
 
 export const MONKS = [
-  { kind: 'tang', size: 1, face: { old: 1, width: -.5, long: .7 }, tone: [.90, .82, .78], robe: [.17, .36, .66], skirt: [.55, .70, .95] },   // 巡堂
-  { kind: 'tang', size: .965, face: { young: 1, width: .7, long: -1 }, tone: [1.02, .99, .97], robe: [.30, .48, .78], skirt: [.70, .84, 1.08] }, // 点茶
+  { kind: 'tang', size: 1, face: { old: 1, width: -.5, long: .7 }, tone: [.90, .82, .78], robe: [.40, .66, 1.05], skirt: [.85, 1, 1.25] },   // 巡堂
+  { kind: 'tang', size: .965, face: { young: 1, width: .7, long: -1 }, tone: [1.02, .99, .97], robe: [.56, .80, 1.12], skirt: [1, 1.12, 1.3] }, // 点茶
 ];
 export const THINGS = ['flask', 'stream', 'cups'], FLAT = true;
 const H = Math.PI / 2, Y = SENG.y, height = () => Y, change = (a, b, k) => { const o = { ...b }; for (const s of ['armL', 'armR']) o[s] = blend(a[s], b[s], k); return o; };

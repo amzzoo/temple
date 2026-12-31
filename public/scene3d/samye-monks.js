@@ -6,10 +6,10 @@ import { chain, stand, turn, walk, with_ } from './bhikkhu-play.js';
 import { bookPose, clasped, greet, place } from './bhikkhu-acts.js';
 import { LANDS, elevation } from '../shared/samye.js';
 
-const OVER = [.092, .020, .016];
+const OVER = [.112, .034, .024];
 export const MONKS = [
-  { kind: 'tang', over: OVER, size: .99, face: { young: 1, width: .5, long: -.7 }, tone: [.84, .72, .66], robe: [.24, .20, .42], skirt: [.95, .34, .36] },       // 右绕
-  { kind: 'tang', over: OVER.map((v) => v * .82), size: 1.01, face: { old: 1, width: .1, long: .3 }, tone: [.78, .66, .60], robe: [.21, .18, .38], skirt: [.85, .31, .33] }, // 看经
+  { kind: 'tang', over: OVER, size: .99, face: { young: 1, width: .5, long: -.7 }, tone: [.84, .72, .66], robe: [.34, .32, .50], skirt: [1.05, .50, .46] },       // 右绕
+  { kind: 'tang', over: OVER.map((v) => v * .82), size: 1.01, face: { old: 1, width: .1, long: .3 }, tone: [.78, .66, .60], robe: [.30, .28, .44], skirt: [.95, .45, .42] }, // 看经
 ];
 export const THINGS = ['folio'], FLAT = true;
 const H = Math.PI / 2, height = elevation;
