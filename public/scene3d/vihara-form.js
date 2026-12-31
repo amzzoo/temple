@@ -153,7 +153,7 @@ export function court(depth) {
     const f = face(big, ...at), g = face(fine, ...at), bay = hu * 2 / bays, us = Array.from({ length: bays }, (_, i) => -hu + bay * (i + .5)), gap = name === 'gate' ? V.gate / 2 : name === 'hall' ? V.door / 2 : 0, head = name === 'gate' ? 3.45 : 3.15;
     const run = name === 'side' ? hu : half - G; // 廊：南北两边通长，东西两边夹在中间
     for (let s = 0; s < 3; s++) {
-      const y0 = F[s], y1 = tops[s] - .24, mine = us.filter((u) => s || Math.abs(u) > gap + .5), hs = mine.map((u) => ({ u0: u - .43, u1: u + .43, y0, y1: y0 + 2 }));
+      const y0 = F[s], y1 = tops[s] - .24, mine = us.filter((u) => s || !gap || Math.abs(u) > gap + .5), hs = mine.map((u) => ({ u0: u - .43, u1: u + .43, y0, y1: y0 + 2 }));
       if (!s && gap) { for (const q of [-1, 1]) f.wall(q < 0 ? -hu : gap, q < 0 ? -gap : hu, y0, y1, hs.filter((h) => h.u0 * q > 0), W, C.lime, K.lime); f.wall(-gap, gap, head, y1, [], W, C.lime, K.lime); } else f.wall(-hu, hu, y0, y1, hs, W, C.lime, K.lime);
       for (const u of mine) cellDoor(big, fine, at, u, y0, W, seed++);
       // 楼板：上面磨光的红地，下面木梁、木板（「橫梁板闐」）

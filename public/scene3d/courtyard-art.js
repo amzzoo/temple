@@ -7,7 +7,6 @@ import * as T from '../vendor/three.module.min.js'
 import {pollen} from './morning.js'
 import {createGlowPoints} from './lamp-glow.js'
 import {canopyMap,hall,hallLamps,outerLamps,lectureLamps,lampPools,daylight} from './interior.js'
-import {patchLampLight} from './lamp-light.js'
 const TAU = 2 * Math.PI
 export const TREE_HEIGHT = 1.32 // 树高「参天」：比原来画的高三成二（维护者看过预览）
 // 夜里殿里、讲堂里的灯光再加多少（temple-front#146 维护者「晚上灯光亮一些」）；白天不受影响
@@ -18,35 +17,6 @@ function randomSequence(seed) {
   return () => (seed = seed * 16807 % 2147483647) / 2147483647
 }
 
-// A single small atlas for the courtyard. Variable stone chips, soft occlusion at
-// seams and occasional fine veins retain the broad, flat colors at a distance.
-function paving() {
-  const canvas = document.createElement('canvas')
-  canvas.width=768; canvas.height=512
-  const ctx=canvas.getContext('2d'), rand=randomSequence(319)
-  ctx.fillStyle='#f7f7f7'; ctx.fillRect(0,0,768,512)
-  for(let n=0;n<16;n++){
-    ctx.save(); ctx.translate(n%4*192,Math.floor(n/4)*128)
-    ctx.beginPath(); ctx.rect(0,0,192,128); ctx.clip()
-    for(let j=0;j<195;j++){
-      let x=192*rand(),y=128*rand(),w=j<18?10+rand()*37:rand()*2.5
-      ctx.fillStyle=rand()<.55?'#753e1611':'#ffffff9c'
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y-w*.13)
-      ctx.lineTo(x+.85*w,y+w*.17);ctx.lineTo(x-w*.16,y+w*.28);ctx.fill()
-    }
-    if(n%3===1){
-      ctx.beginPath();let x=rand()*192
-      ctx.moveTo(x,0)
-      for(let k=0;k<6;k++){x+=rand()*24-12;ctx.lineTo(x,(k+1)*6)}
-      ctx.strokeStyle='#80532b33';ctx.lineWidth=.95;ctx.stroke()
-    }
-    ctx.strokeStyle='#855b3836';ctx.lineWidth=3;ctx.strokeRect(0,0,192,128)
-    ctx.restore()
-  }
-  const tex=new T.CanvasTexture(canvas)
-  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
-  return tex
-}
 function shadowTexture(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=64
   const c=canvas.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32)
@@ -82,18 +52,15 @@ function* court(scene,region,grove,effects,world,lights){
   const depth=region?Math.max(...region.poly.map(([a])=>(x-a)*nx)):8,extra=depth-8
   env.position.set(x,0,z)
   env.rotation.y=nx*Math.PI/2
-  const upper=new T.Group()
-  env.add(upper)
   const rand=randomSequence(grove?714:393)
   const pick=a=>a[Math.floor(rand()*a.length)]
   const red=()=>pick([0xaf5538,0xbb6243,0xc36b4a,0xac5039,0xbd6140,0xba5738])
   const green=()=>pick([0x566f36,0x788f3c,0x9dad48,0x43613a,0x567843])
   const sand=0xe2a768, wood=0x804226, shade=0x532b20, ochre=0xc37d47
-  const stoneMap=paving(), aoMap=shadowTexture()
+  const aoMap=shadowTexture()
   const solid=new T.MeshLambertMaterial()
   const mat={
     crown:new T.MeshLambertMaterial({map:canopyMap(),color:0xfffee6}),
-    tile:new T.MeshLambertMaterial({map:stoneMap,vertexColors:true}),
     leaf:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),
     lantern:new T.MeshBasicMaterial(),  // 灯笼、火焰自己会亮，不靠太阳照（temple-front#146）
     clay:new T.MeshLambertMaterial({vertexColors:true}),
@@ -109,12 +76,6 @@ function* court(scene,region,grove,effects,world,lights){
     post:new T.CylinderGeometry(.42,.5,1,9),ring:new T.CylinderGeometry(.5,.5,1,16),
     dome:new T.SphereGeometry(.5,16,7,0,TAU,0,Math.PI/2),
     cone:new T.CylinderGeometry(.035,.5,1,10),leaf:blade()
-  }
-  // 院子的铺地也接远处灯火照明那张图（lamp-light.js）：外墙壁灯照到脚下的光，和旁边的地面接得上
-  const lampLight=effects.lampLightMap?.uniforms
-  if(lampLight){
-    mat.tile.onBeforeCompile=shader=>patchLampLight(shader,lampLight)
-    mat.tile.customProgramCacheKey=()=>'court-tile-lamp'
   }
   mat.ember=mat.flame=mat.lantern
   geo.lantern=geo.post;geo.ember=geo.bud;geo.flame=geo.cone
@@ -270,47 +231,12 @@ function* court(scene,region,grove,effects,world,lights){
     for(let i=0;i<3;i++)base(3.04+i*.227,.86-i*.18,.065,0xd59040)
     bud(0xedb757,x,3.82*s,z,.129*s,.25*s,.129*s)
   }
-  // Tile vertices follow the original uneven support surface, even after a terrain preset change.
-  let fitFloor,version
-  function floor(parent,list){
-    const g=new T.BufferGeometry(),coords=[],uv=[],colors=[],indices=[]
-    for(const [m,c] of list){
-      const a=Math.floor(rand()*4),b=Math.floor(rand()*4),i=coords.length/3
-      for(const [u,v] of [[0,0],[0,1],[1,1],[1,0]]){
-        const p=new T.Vector3(u-.5,0,v-.5).applyMatrix4(m)
-        coords.push(p.x,p.y,p.z)
-        uv.push((a+.01+u*.98)/4,(b+.01+v*.98)/4)
-        colors.push(c.r,c.g,c.b)
-      }
-      indices.push(i,i+1,i+2,i,i+2,i+3)
-    }
-    const pos=new T.Float32BufferAttribute(coords,3)
-    g.setAttribute('position',pos)
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    g.setIndex(indices)
-    fitFloor=()=>{
-      for(let i=0;i<pos.count;i++){
-        const h=effects.groundAt(x+nx*pos.getZ(i),z-nx*pos.getX(i))
-        pos.setY(i,h+.016)
-      }
-      pos.needsUpdate=true
-      g.computeVertexNormals()
-      g.computeBoundingSphere()
-      version=effects.supportVersion
-    }
-    fitFloor()
-    const mesh=new T.Mesh(g,mat.tile)
-    mesh.receiveShadow=true
-    parent.add(mesh)
-  }
   function emit(parent){
     for(const [k,list] of Object.entries(batch)){
-      if(k==='tile'){floor(parent,list);continue}
       const mesh=new T.InstancedMesh(geo[k],mat[k]||solid,list.length)
       list.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
       mesh.receiveShadow=k!=='shadow'
-      mesh.castShadow=!['shadow','tile','leaf','bud','ring','cone','rock','lantern','ember','flame'].includes(k)
+      mesh.castShadow=!['shadow','leaf','bud','ring','cone','rock','lantern','ember','flame'].includes(k)
       mesh.userData.canCast=mesh.castShadow
       mesh.userData.shape=k
       parent.add(mesh)
@@ -486,7 +412,7 @@ function* court(scene,region,grove,effects,world,lights){
     if(!look.on)return
     windows?.(sky);shrine?.(sky);for(const p of pools)p(sky)
     const range=Math.hypot(p.x-x,p.z-z)
-    for(const group of [env,upper,accent]){
+    for(const group of [env,accent]){
       const d=group===accent?Math.hypot(p.x,p.z-(grove?world.spawn.z:world.regions.hall.door.z-9)):range
       for(const o of group.children){
         const k=o.userData.shape
@@ -495,7 +421,6 @@ function* court(scene,region,grove,effects,world,lights){
         if(k==='leaf'||k==='bud'||k==='shadow'||k==='cone'||k==='ring')o.visible=d<near
       }
     }
-    if(region&&version!==effects.supportVersion)fitFloor()
   }
 }
 

@@ -13,6 +13,7 @@ test('院落一步一步建得完；没建完整组不出现；灯的盏数从�
   const c = createCourtyards(scene, buildWorld(), effects), lights = () => { let n = 0; scene.traverseVisible((o) => { if (o.isLight) n++; }); return n; };
   assert.equal(c.ready, false); const before = lights(); let steps = 0;
   while (!c.ready && steps < 200) { assert.equal(lights(), before); c.step(); steps++; }
-  assert.ok(c.ready, steps + ' 步还没建完'); assert.ok(steps < 60, steps + ' 步'); const after = lights(); console.log('步数', steps, '灯', before, '→', after);
+  assert.ok(c.ready, steps + ' 步还没建完'); assert.ok(steps < 60, steps + ' 步'); for (const on of [true, false]) c.update({ x: 34, y: 1, z: -35 }, { dir: new T.Vector3(.3, .8, .5), day: 1, clear: true, glow: .5, power: 1, focal: 800, tms: 0, lampLight: { on: true, strength: 1 } }, { on, distance: 40, ridges: 1, pollen: 0 }); // 建好以后每一帧都会跑：这里出错整个画面就停住（#788 出过）
+  const after = lights(); console.log('步数', steps, '灯', before, '→', after);
   assert.equal(before, 3); assert.equal(after, before); c.dispose(); assert.equal(lights(), 0);
 });

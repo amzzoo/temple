@@ -35,18 +35,20 @@ export function createVihara(scene, world, { heightAt = () => 0, lampLight = nul
     for (const depth of [...new Set(places.map((p) => p.depth))]) {
       const shape = court(depth), solids = courtSolids(depth); yield; const big = yield* geometry(shape.big, solids); yield; const small = yield* geometry(shape.fine, solids), floor = yield* floors(depth, solids); yield;
       for (const p of places.filter((q) => q.depth === depth)) { put(big, p.id + '-walls', p); const f = put(small, p.id + '-fine', p); f.castShadow = false; fine.push({ mesh: f, x: p.side * (COURT.x0 + depth / 2), z: p.z, r: depth / 2 });
-        const g = floor.clone(), a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) + heightAt(p.side * (COURT.x0 + a.getX(i)), p.z + p.side * a.getZ(i))); const o = put(g, p.id + '-floor', p); o.castShadow = false; ground.push(o); }
+        const o = put(floor.clone(), p.id + '-floor', p); o.castShadow = false; ground.push({ mesh: o, p, base: Float32Array.from({ length: floor.attributes.position.count }, (_, i) => floor.attributes.position.getY(i)) }); }
       floor.dispose(); yield;
     }
     const shape = hall(HALL), solids = hallSolids(HALL); yield; put(yield* geometry(shape.big, solids), 'hall-walls'); const f = put(yield* geometry(shape.fine, solids), 'hall-fine'); f.castShadow = false; fine.push({ mesh: f, x: 0, z: (HALL.z0 + HALL.z1) / 2, r: 14 });
     const m = new Mason(); m.slab(HALL.x0 + V.W, HALL.z0 + V.W, HALL.x1 - V.W, HALL.z1 + V.W, .025, 1, TINT.floor, KIND.floor, 1.5); put(yield* geometry(m, solids), 'hall-floor').castShadow = false;
   }
+  // 砖地贴着地势；地势的设定改了就重贴
+  let fitted = null; const fit = (v) => { if (fitted === v) return; fitted = v; for (const { mesh, p, base } of ground) { const a = mesh.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, base[i] + heightAt(p.side * (COURT.x0 + a.getX(i)), p.z + p.side * a.getZ(i))); a.needsUpdate = true; mesh.geometry.computeBoundingSphere(); } };
   let steps = build();
   return {
     root, material, get ready() { return !steps; },
     // 一帧做 6 毫秒；做好的那一刻回 true
     step(ms = 6) { if (!steps) return false; const t = performance.now(); do if (steps.next().done) { steps = null; root.visible = true; return true; } while (performance.now() - t < ms); return false; },
-    update(eye, sky, light) { for (const f of fine) f.mesh.visible = Math.hypot(eye.x - f.x, eye.z - f.z) - f.r < (low ? NEAR * .4 : NEAR); if (sky) uniforms.vhSky.value.copy(sky); if (light !== undefined) uniforms.vhBounce.value = light; },
+    update(eye, sky, light, relief = 0) { if (steps) return; fit(relief); for (const f of fine) f.mesh.visible = Math.hypot(eye.x - f.x, eye.z - f.z) - f.r < (low ? NEAR * .4 : NEAR); if (sky) uniforms.vhSky.value.copy(sky); if (light !== undefined) uniforms.vhBounce.value = light; },
     meshes: () => (root.visible ? root.children.filter((o) => /walls$/.test(o.name)) : []),
     dispose() { steps = null; scene.remove(root); for (const g of kept) g.dispose(); uniforms.vhCloud.value?.dispose(); material.dispose(); },
   };
