@@ -15,7 +15,7 @@ const EAST = Math.PI / 2, PI = Math.PI;
 
 const SLICE = 10; // 建场景分成一小段一小段，每段这么多毫秒，中间让出主线程：过场的画面不会停住
 
-export async function buildScene({ scene, renderer, lowPower, signal }) {
+export async function buildScene({ scene, renderer, lowPower, signal, night = false }) { // night：夜里（jeta-night.js），白天那四位不出来，材质和灯交给它改
   signal?.throwIfAborted(); let since = performance.now();
   const root = new T.Group(); root.name = 'jeta';
   const breathe = async () => { // 中途离开：把做好的拿掉
@@ -84,13 +84,13 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   root.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'sky' ? 4 : o.name === 'water' ? 3 : o.name === 'land' ? 2 : /^(leaves|grass|litter)/.test(o.name) ? 1 : 0; }); // 先画房舍和树干，再叶子、地、天：被挡住的不用算
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   scene.background = null; scene.fog = new T.Fog(L.AIR, 34, 235); scene.userData.ground = { elevation, light: { dir: L.SUN.toArray(), cast: .5, soft: .12 } }; scene.add(root); // 全部做好才放进去
-  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower }); scene.add(monks.group);
+  const monks = night ? null : createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower }); if (monks) scene.add(monks.group);
   return {
     together: (name) => (/^(brick|wood|earth|thatch|plain|gold)$/.test(name) ? 'houses' : /^(trees|leaves-|shafts)/.test(name) ? 'grove' : undefined), // 房舍照材料分成几件，要一起出来；树、叶、林间的光也是（realm.js）
-    root, npcs: monks.group, // 看不到大家时由 realm.js 藏起来
-    update(tms, focus) { monks.update(tms, focus); U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); arrange(focus); } else U.peek.value.w = 0; },
+    root, mat, sun, air, npcs: monks?.group, // 看不到大家时由 realm.js 藏起来
+    update(tms, focus) { monks?.update(tms, focus); U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); arrange(focus); } else U.peek.value.w = 0; },
     dispose() {
-      monks.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); map?.dispose(); Object.assign(scene, look); delete scene.userData.ground;
+      monks?.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); map?.dispose(); Object.assign(scene, look); delete scene.userData.ground;
       if (renderer) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };

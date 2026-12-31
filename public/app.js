@@ -245,7 +245,7 @@ const REALMS = {
   paranirmita: { elevation: (x, z) => paraHeight(x, z), load: () => import('./scene3d/paranirmita-scene.js'), models: [] },
   vaidurya: { elevation: (x, z) => vaiduryaHeight(x, z), load: () => import('./scene3d/vaidurya-scene.js'), models: [] }, // 东方净土（#794）
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
-  jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
+  jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => (lampNight ? import('./scene3d/jeta-night.js') : import('./scene3d/jeta-scene.js')), models: [] }, // 人间的地方，走路的画面同一套；夜里是「贫女一灯」
   gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
   foguang: { elevation: (x, z) => foguangHeight(x, z), load: () => import('./scene3d/foguang-scene.js'), models: [] },
   samye: { elevation: (x, z) => samyeHeight(x, z), load: () => import('./scene3d/samye-scene.js'), models: [] },
@@ -259,6 +259,7 @@ const REALMS = {
   thaiforest: { elevation: (x, z) => thaiForestHeight(x, z), load: () => import('./scene3d/thaiforest-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
+let lampNight = qp.get('story') === 'lamp'; // 祇园的夜里（贫女一灯）：只换这个浏览器的画面，人的位置照旧由服务器确认
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
 // 失败了不管：真的走进去时照平常下载
 const ahead = {};
@@ -328,6 +329,16 @@ async function pickVersion(a) {
   if (a) openSutra(compareKit.SCENE_A);
 }
 if (qp.has('compare') && scene3d) import('./scene3d/compare.js').then((k) => { compareKit = k; compareBar = k.mountCompare({ chinese: isChinese, pick: pickVersion }); showCompare(); }).catch((e) => console.error(e));
+function toggleLampNight() {
+  lampNight = !lampNight; rebuildScene(); updateStory();
+  if (lampNight && canAct()) walker.to({ x: 9.4, z: -22.6 }, () => {}, () => {}); // 走进讲堂看
+}
+function updateStory() { // 只在祇园出现的一个入口
+  let b = $('#btnStory');
+  if (S.map !== 'jeta') { lampNight = false; b?.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.id = 'btnStory'; b.type = 'button'; b.addEventListener('click', toggleLampNight); document.body.append(b); }
+  b.textContent = lampNight ? (isChinese() ? '回到白天' : 'Back to day') : (isChinese() ? '一盏灯的夜' : 'The night of one lamp');
+}
 function rebuildScene() {
   if (!scene3d) return null;
   if (S.map !== 'trayastrimsa') versionA = false;
@@ -963,6 +974,7 @@ let firstRealm=-1; // 载入经景的程序以后才查得到（loadMountain）
 function updateTrail(watch){
   $('#btnNav').hidden=RENDER_TEST;
   $('#btnTime').hidden=isRealm(S.map); // 天上不照人间的时辰、天气，预览在那里没有作用
+  if (!watch && !RENDER_TEST) updateStory();
   if(isRealm(S.map))showTimePanel(false);
   showCompare();
   if (watch || RENDER_TEST) return;
