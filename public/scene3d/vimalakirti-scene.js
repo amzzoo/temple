@@ -13,7 +13,7 @@ import { handAt, people } from './vimalakirti-people.js';
 import { createShadows } from './ground-shadow.js';
 import { reflections } from './finish.js';
 
-const NEAR = 4, NEAR_LOW = 2, MID = 11, MID_LOW = 5, PETALS = 1100, PETALS_LOW = 520, mix = (a, b, k) => a + (b - a) * k;
+const NEAR = 4, NEAR_LOW = 2, MID = 11, MID_LOW = 5, PETALS = 1100, PETALS_LOW = 360, mix = (a, b, k) => a + (b - a) * k;
 const TINT = { out: new T.Color(0xc9d6dd), dim: new T.Color(0x2a1a10), wide: new T.Color(0xe2a848), sunOut: new T.Color(0xffe6c0), sunIn: new T.Color(0xffd9a0), sunWide: new T.Color(0xfff0d4) };
 
 export async function buildScene({ scene, renderer = null, lowPower, signal }) {
