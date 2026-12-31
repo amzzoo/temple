@@ -56,13 +56,18 @@ export function* panorama(rows, sil, low) {
 
 // 宝石、金、窗、瓦、刻花、叶合用一个。MIRROR：地里倒映的那一份（画在地面底下，光照照地面上的算）
 const JEWEL = (air) => `varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; uniform sampler2D grain; uniform float clock; ${air}
+#ifdef MIRROR
+vec3 haze(vec3 c,vec3 v){ return mix(heaven(normalize(v)),veil(c,v),.85*exp(-wpos.y/12.)); } // 倒影只留贴着地的一截，越往下越化开，看得清地
+#else
+vec3 haze(vec3 c,vec3 v){ return veil(c,v); }
+#endif
 vec3 bump(vec3 n,vec3 p,float h){ vec3 x=dFdx(p),y=dFdy(p),a=cross(y,n),b=cross(n,x); float d=dot(x,a); return normalize(abs(d)*n-sign(d)*(dFdx(h)*a+dFdy(h)*b)); }
 float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
 #ifdef PLAIN
 varying float vary; varying float whole;
 // 中圈楼阁的一面：几间，间间有柱；下面栏楯，中间门窗格（正中一间是门），上面额枋，檐下压一道影子。灯有明有暗
 vec3 facade(vec3 q,float u,vec3 wall,vec3 frame,float px,out float lamp){ float w=q.b,v=q.r,n=max(3.,floor(w*2.*whole/2.1)); n+=1.-mod(n,2.); float x=(u/w*.5+.5)*n, i=floor(x), e=abs(fract(x)-.5), s=px*n/(2.*w*whole); float id=h21(vec2(i+floor(vary*61.),floor(q.g*16.+.5)*7.+vary*13.)), mid=step(abs(i-(n-1.)*.5),.1);
-  float post=smoothstep(.40-s,.40+s,e), tall=mix(.34,.08,mid), arch=.80-.10*smoothstep(.12,.40,e), win=(1.-post)*smoothstep(tall-.02,tall+.02,v)*(1.-smoothstep(arch-.02,arch+.02,v)); float g=1.-smoothstep(.10,.34,s); vec2 l=vec2(fract(e*7.+.5)-.5,fract(v*9.)-.5); float bars=max(1.-smoothstep(.10,.20,abs(l.x)),1.-smoothstep(.10,.20,abs(l.y)))*g; float leaf2=mid*(1.-smoothstep(.02,.05,e)); bars=max(bars,leaf2*g);
+  float post=smoothstep(.40-s,.40+s,e), tall=mix(.34,.08,mid), arch=.80-.10*smoothstep(.12,.40,e), win=(1.-post)*smoothstep(tall-.02,tall+.02,v)*(1.-smoothstep(arch-.02,arch+.02,v)); float g=1.-smoothstep(.10,.34,s); vec2 l=vec2(fract(e*7.+.5)-.5,fract(v*9.)-.5); float bars=max(1.-smoothstep(.10,.20,abs(l.x)),1.-smoothstep(.10,.20,abs(l.y))); bars=mix(.36,bars,1.-smoothstep(.025,.075,s)); float leaf2=mid*(1.-smoothstep(.02,.05,e)); bars=max(bars,leaf2*g);
   lamp=step(.34,id)*(.22+.78*fract(id*17.3))*win; float mean=.20*smoothstep(tall,tall+.1,v)*(1.-smoothstep(.7,.82,v)); float far=smoothstep(.30,.75,s); lamp=mix(lamp*(1.-.62*bars),mean*(.55+.9*vary),far);
   vec3 c=mix(wall,frame,max(post,smoothstep(.84,.87,v))); c=mix(c,frame*.55,win*.8); float rail=(1.-smoothstep(.20,.22,v))*(1.-mid*.0); float gap=step(.03,v)*(1.-step(.17,v))*(1.-smoothstep(.10,.2,abs(fract(x*4.)-.5)))*g; c=mix(c,mix(frame*1.25,frame*.35,gap),rail); return c*mix(1.,.34,smoothstep(.48,1.,v)); }
 #endif
@@ -76,7 +81,7 @@ void main(){
   #endif
   vec3 way=wpos-eye; float dist=length(way); vec3 V=-way/dist, N=normalize(nrm), c=tint; if(dot(N,V)<0.) N=-N; int k=int(kd+.5);
   vec3 n3=normalize(ln); float t=abs(n3.x)>abs(n3.z)?lp.z:lp.x, v=lp.y, ft=fwidth(t)+1e-4; if(ft>1.) ft=length(fwidth(wpos)); vec3 o;
-  if(k==4){ gl_FragColor=vec4(veil(c*(1.02+.35*max(dot(N,V),0.)),way),1.);${OUT} return; }
+  if(k==4){ gl_FragColor=vec4(haze(c*(1.02+.35*max(dot(N,V),0.)),way),1.);${OUT} return; }
   #ifndef PLAIN
   if(k==3){ float f=1.-smoothstep(.15,.5,ft/.34), x=abs(fract(t/.34)-.5)*2., row=fract(v*2.3); N=bump(N,wpos,((1.-x*x)*.07+row*.014)*f); c*=mix(1.,.60+.52*(1.-x*x),f)*mix(1.,.85+.22*row,f); }
   if(k==5){ // 刻花：缠枝，一格一朵；线脚描金
@@ -94,7 +99,7 @@ void main(){
     #ifdef MIRROR
       e=${col(0xb98078)}*.6; lit1=.16;
     #endif
-    vec3 o=e*(dim(N)*.85+lamps(wpos,N)*.55)*(.5+.5*ao)+heaven(reflect(-V,N))*.05+${col(0xffc37a)}*lit1*1.05; gl_FragColor=vec4(veil(o*below,way),1.);${OUT} return; }
+    vec3 o=e*(dim(N)*.85+lamps(wpos,N)*.55)*(.5+.5*ao)+heaven(reflect(-V,N))*.05+${col(0xffc37a)}*lit1*1.05; gl_FragColor=vec4(haze(o*below,way),1.);${OUT} return; }
   #endif
   if(k==2){ // 窗：里面有光，看得见远处的楼阁
     vec3 lamp=c*(1.12+.12*sin(clock*.4+lp.x+wpos.x));
@@ -104,7 +109,7 @@ void main(){
     #ifdef OUTSIDE
       lamp*=.62;
     #endif
-    gl_FragColor=vec4(veil(lamp*(.6+.4*ao)*below,way),1.);${OUT} return; }
+    gl_FragColor=vec4(haze(lamp*(.6+.4*ao)*below,way),1.);${OUT} return; }
   vec3 L=sun(wpos), R=reflect(-V,N), lit=lamps(wpos,N), amb=dim(N); float rim=pow(1.-max(dot(N,V),0.),3.);
   if(k==1){ vec3 deep=pow(c,vec3(1.4))*.55, g=mix(deep,c,smoothstep(.1,.9,ao));
     #ifdef PLAIN
@@ -123,7 +128,7 @@ void main(){
       o+=c*c*.16; // 自己有光
     #endif
   }
-  gl_FragColor=vec4(veil(o*below,way),1.);${OUT} }`;
+  gl_FragColor=vec4(haze(o*below,way),1.);${OUT} }`;
 
 const PATH = `float ways(vec2 p){ vec2 q=vec2(p.x-${f2(PLAZA.x)},abs(p.y)); float d=length(q)-${f2(PLAZA.r + .35)}; d=min(d,max(abs(p.y)-${f2(AVENUE.half + .35)},max(-p.x-40.,p.x-${f2(AVENUE.x1)}))); d=min(d,max(abs(q.x)-${f2(SIDE.lane + .35)},max(20.-q.y,q.y-${f2(SIDE.z)}))); return min(d,length(q-vec2(0.,${f2(SIDE.z)}))-${f2(SIDE.r + .5)}); }`;
 // 宝地：透得见下面的楼阁（地里那一份倒影先画好，这里盖上一层）。路是玫瑰白的宝砖、金绳描边；路外是深紫的水晶
@@ -139,7 +144,7 @@ void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 d=way/di
   float hue=fract(g1*2.+dot(d.xz,p)*.02+id*.3); vec3 bow=.5+.5*cos(6.2832*(hue+vec3(0.,.33,.67))); in1*=1.+.22*(bow-.5)*n2; // 一一步间，现种种色像
   vec3 c=mix(out1,in1*.52,road); vec3 b=CHAIR-wpos; float y=length(b); c*=mix(.62,1.,road)*(.55+${col(0xffe9bd)}*(1.9/(1.+y*y/420.)+.55*pow(max(0.,dot(normalize(way*vec3(1.,0.,1.)),vec3(1.,0.,0.))),3.)));
   float cord=abs(w)-.10, on=(1.-smoothstep(0.,px*1.2,cord))*min(1.,.2/px); c=mix(c,${col(0xf0b352)}*1.15,on);
-  float fr=mix(.20,.11,road)+.34*pow(1.-nv,3.2); fr=min(.52,fr)*(1.-on*.75); // 倒影只留淡淡一层，看得清地 vec3 fog=veil(c,way); gl_FragColor=vec4(fog,1.-fr);${OUT} }`;
+  float fr=mix(.20,.11,road)+.34*pow(1.-nv,3.2); fr=min(.52,fr)*(1.-on*.75); vec3 fog=veil(c,way); gl_FragColor=vec4(fog,1.-fr);${OUT} }`;
 const GROUND = `varying vec3 wpos; uniform sampler2D grain; uniform float clock; ${OUTER}
 float n1(vec2 p){ return texture2D(grain,p).r; }
 void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 V=-way/dist; vec2 p=wpos.xz; float px=length(fwidth(p))*.7+1e-4; float edge=n1(p*.006)*26.+n1(p*.023)*7., shore=length((p-vec2(-24.,0.))*vec2(.9,1.32))-(74.+edge*.6);
@@ -214,7 +219,7 @@ void main(){ ${place} lp=position; ln=normal; tint=color; float k=floor(shine/8.
     dust: spot('dust', `float g=pow(1.-r,2.)*(.35+.65*pow(.5+.5*sin(clock*(1.1+id)+id*60.),4.)); vec3 c=${col(0xffdc8c)}*1.3; gl_FragColor=vec4(c*g,g*.35)*fade;`, 'c.y=mod(c.y-clock*(.22+.2*id),17.); c.x+=sin(clock*.3+id*40.)*.6; c.z+=cos(clock*.23+id*70.)*.6;'),
     glow: spot('glow', `float g=pow(1.-r,2.4)*(.94+.06*sin(clock*.5+id*20.)); gl_FragColor=vec4(${col(0xffdf9c)}*g*.62,g*.34);`),
     mirror: make('mirror', 'varying vec3 wpos,n; varying vec2 q; void main(){ q=position.xz; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); wpos=w.xyz; n=normalize(mat3(instanceMatrix)*vec3(0.,1.,0.)); gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec3 wpos,n; varying vec2 q; ${INNER} void main(){ vec3 v=normalize(wpos-cameraPosition), N=normalize(n); if(dot(N,v)>0.) N=-N; float r=length(q); vec3 u=normalize(cross(N,vec3(0.,1.,0.))); N=normalize(N+(u*dot(q,vec2(1.,0.))+vec3(0.,1.,0.)*q.y)*.55); vec3 R=reflect(v,N), c=seen(normalize(R*60.+wpos-vec3(${f2(PLAZA.x - 4)},5.,0.)),1.7)*1.3+${col(0xffd9a8)}*.10; c*=1.-.35*smoothstep(.86,1.,r); c=mix(c,${col(0xf0c070)},(1.-smoothstep(.006,.016,abs(r-.88)))*.7); gl_FragColor=vec4(veil(c,wpos-cameraPosition),1.);${OUT} }`, { side: T.DoubleSide }),
-    aura: make('aura', 'varying vec2 q; varying vec3 wpos; void main(){ q=position.zy; vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec2 q; varying vec3 wpos; uniform float clock; uniform sampler2D grain; void main(){ float r=length(q)/2.6, a=atan(q.y,q.x), ray=texture2D(grain,vec2(a*.4775+clock*.002,.31)).r*.6+texture2D(grain,vec2(-a*.955,.77+clock*.0015)).r*.4; float ring=exp(-pow((r-1.)*13.,2.))*.95+exp(-pow((r-1.22)*24.,2.))*.5, disc=(1.-smoothstep(.0,1.,r))*.42, full=1.-smoothstep(.93,1.0,r), out1=exp(-max(0.,r-1.)*1.5)*smoothstep(.34,.7,ray)*smoothstep(1.,1.12,r)*(1.-smoothstep(2.4,3.2,r))*.75; float g=disc+ring+out1; vec3 c=mix(${col(0xffd587)},${col(0xffffff)},clamp(1.1-abs(r-.9),0.,1.)*.6); vec3 disk=mix(${col(0xfff3cf)},${col(0xeea85c)},smoothstep(0.,1.,r))*.86; gl_FragColor=vec4(c*g*(1.-.45*full)+disk*full,max(g*.62,full*.97)); }`, over), // 环里面是一整面光，后面的楼阁不透出来
+    aura: make('aura', 'varying vec2 q; varying vec3 wpos; void main(){ q=position.zy; vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec2 q; varying vec3 wpos; uniform float clock; uniform sampler2D grain; void main(){ float r=length(q)/2.6, a=atan(q.y,q.x), ray=texture2D(grain,vec2(a*.4775+clock*.002,.31)).r*.6+texture2D(grain,vec2(-a*.955,.77+clock*.0015)).r*.4; float ring=exp(-pow((r-1.)*13.,2.))*.95+exp(-pow((r-1.22)*24.,2.))*.5, disc=(1.-smoothstep(.0,1.,r))*.42, full=1.-smoothstep(.93,1.0,r), out1=exp(-max(0.,r-1.)*1.5)*smoothstep(.34,.7,ray)*smoothstep(1.,1.12,r)*(1.-smoothstep(2.4,3.2,r))*.75; float g=disc+ring+out1; vec3 c=mix(${col(0xffd587)},${col(0xffffff)},clamp(1.1-abs(r-.9),0.,1.)*.6); vec3 disk=mix(${col(0xfff8e4)}*1.35,${col(0xffd694)}*1.1,smoothstep(0.,1.,r)); gl_FragColor=vec4(c*g*(1.-.45*full)+disk*full,max(g*.62,full*.97)); }`, over), // 环里面是一整面光，后面的楼阁不透出来
     wash: make('wash', 'void main(){ gl_Position=vec4(position.xy,0.,1.); }', `uniform float wash; void main(){ gl_FragColor=vec4(vec3(1.,.955,.86)*wash,wash); }`, { ...over, depthTest: false }),
     light: make('door-light', 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', `varying vec2 q; void main(){ gl_FragColor=vec4(mix(${col(0xfff6e0)},${col(0xa8d8e0)},smoothstep(.2,1.,q.y))*1.1,1.);${OUT} }`, { side: T.FrontSide }),
   };

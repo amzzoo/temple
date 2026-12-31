@@ -58,10 +58,10 @@ void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 V=-way/d
   else if(kd==${BELT}){ bool tail=h.z>.5; float v=(tail?.06+.88*h.x:h.y)*4.-.5; vec3 A=vec3(.42,.12,.075),B=vec3(.56,.42,.20),C=vec3(.13,.26,.23),D=vec3(.09,.14,.28); c=mix(A,B,smoothstep(0.,1.,v)); c=mix(c,C,smoothstep(1.,2.,v)); c=mix(c,D,smoothstep(2.,3.,v)); float y=h.y,w=fwidth(y); metal=max(smoothstep(.055+w,.055-w,y),smoothstep(.945-w,.945+w,y)); c=mix(c,AU,metal); }
   else if(kd==${RIBBON}){ float a=abs(h.y),w=fwidth(h.y); metal=smoothstep(.74-w,.74+w,a)*step(.001,h.x*h.x); c=mix(c,AU,metal); }
   else if(kd==${GOLD}){ metal=1.; c=AU; }
-  vec3 L=sun(wpos),R=reflect(-V,N),amb=dim(N),lit=lamps(wpos,N); float nv=max(dot(N,V),0.),rim=pow(1.-nv,3.),nh=max(dot(N,normalize(L+V)),0.);
+  vec3 L=sun(wpos),R=reflect(-V,N),amb=dim(N),lit=lamps(wpos,N); amb=mix(amb,dot(amb,vec3(.3,.5,.2))*vec3(1.16,1.,.88)*1.15,.35+.45*soft); vec3 fill=vec3(1.,.86,.72)*(.20+.26*soft)*max(0.,dot(N,normalize(V+vec3(0.,.55,0.)))); float nv=max(dot(N,V),0.),rim=pow(1.-nv,3.),nh=max(dot(N,normalize(L+V)),0.);
   vec3 wrap=lamps(wpos,normalize(N+L*.45+vec3(0.,.12,0.))); vec3 o=c*(amb*1.08*mix(vec3(.50,.40,.36),vec3(1.),ao)+mix(lit,mix(lit,wrap*vec3(1.04,.94,.88),.6),soft)*.66*mix(vec3(.55,.42,.36),vec3(1.),ao));
   o+=c*vec3(1.,.52,.38)*rim*.20*soft+vec3(1.,.95,.90)*pow(nh,18.)*.05*soft*ao; o+=vec3(.62,.68,.80)*pow(max(dot(normalize(N+vec3(0.,.2,0.)),normalize(L+V)),0.),24.)*gloss*ao; if(kd==${CLOTH}||kd==${SHAWL}||kd==${TOP}||kd==${RIBBON}) o+=c*max(0.,dot(-N,L))*(kd==${SHAWL}?.7:.12)+mix(c,vec3(1.),.4)*rim*.12*ao;
-  vec3 g=c*(seen(R,2.5)*(.35+.8*ao)+lit*.40*ao+amb*.2)+vec3(1.,.93,.75)*pow(max(dot(R,L),0.),36.)*.8*ao; o=mix(o,g,metal);
+  vec3 env=seen(R,2.5); env=mix(env,dot(env,vec3(.3,.5,.2))*vec3(1.12,1.,.80),.75); vec3 g=c*(env*(.35+.8*ao)+lit*.40*ao+amb*.2)+vec3(1.,.93,.75)*pow(max(dot(R,L),0.),36.)*.8*ao; o+=c*fill*(.4+.6*ao); o=mix(o,g,metal);
   if(kd==${GEM}) o=c*(amb+lit*.8)*(.5+.5*ao)+seen(R,2.)*(.06+.4*rim)+vec3(pow(max(dot(R,L),0.),60.))*.8;
   if(eyeOn>0.){ vec2 e=vec2(abs(h.x)-${f(ex)},h.y-${f(ey)}); float si=h.x<0.?-1.:1.; float hi=smoothstep(.00145+s*.6,.00145-s*.6,length(e-vec2(-.0022*si,.0024)))+.5*smoothstep(.0009+s*.6,.0009-s*.6,length(e-vec2(.0024*si,-.0020))); o=mix(o,c*(amb*1.2+vec3(.45))+hi*1.1,eyeOn); }
   gl_FragColor=vec4(veil(o,way),1.);

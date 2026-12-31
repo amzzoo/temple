@@ -31,8 +31,8 @@ def hair(A, o, who, at, look):                                      # 双髻：�
         b = np.linspace(0, 2 * pi, 40); P, T, hh = tube(ring(.0265, .0005, b), .0062, 10, .8); A.add('fillet', at(P), T, RIBBON, PAL['sash'], np.c_[hh[:, 1] * 0 + .5, hh[:, 0] * 0, hh[:, 0] * 0]); A.add('buckle', *(lambda p, t: (at(p), t))(*real(c + lean * .004 + np.array([m * .004, .004, .0295]), .0072, 12, 8)), GOLD, G); A.add('buckle', *(lambda p, t: (at(p), t))(*real(c + lean * .004 + np.array([m * .004, .004, .0360]), .0040, 10, 6)), GEM, JADE)
         for k, (dx, l) in enumerate(((.010, .105), (.020, .085))):     # 带子两头垂到耳后
             p = curve([c + [m * .024, .000, -.006], c + [m * (.036 + dx), -.018, -.012], c + [m * (.034 + dx * 1.2), -.055, -.016 - k * .012], c + [m * (.030 + dx), -.055 - l * .6, -.022 - k * .014], c + [m * (.036 + dx), -.055 - l, -.018 - k * .016]], 40); t = np.linspace(0, 1, 40); Tn = np.gradient(p, axis=0); s = np.cross(Tn, [m * .9, 0, .4]); s /= np.linalg.norm(s, axis=1, keepdims=True); v = np.linspace(-1, 1, 5); P = p[:, None] + s[:, None] * (v[None, :, None] * (.0052 + .0045 * t)[:, None, None]); i, j = np.mgrid[0:39, 0:4]; A.add('knot', at(P.reshape(-1, 3)), tri(np.stack([i * 5 + j, i * 5 + j + 1, (i + 1) * 5 + j + 1, (i + 1) * 5 + j], -1).reshape(-1, 4)), RIBBON, PAL['sash'], np.c_[np.repeat(t, 5), np.tile(v, 40), np.zeros(200)])
-    for x, l, w in ((-.021, .020, .0088), (-.011, .027, .0098), (0, .030, .0102), (.011, .027, .0098), (.021, .020, .0088)):   # 额前一小撮，并在一起
-        z = H[(a < .1) & (abs(H[:, 0] - x) < .006) & (abs(H[:, 1] - .186) < .008), 2].max(); p = curve([(x * .45, .214, z - .034), (x * .75, .205, z - .010), (x, .189, z + .0025), (x * 1.04, .189 - l * .55, z + .0070), (x * .92, .189 - l, z + .0062)], 24); P, T, hh = tube(p, w * np.interp(np.linspace(0, 1, 24), [0, .3, .75, 1], [.7, 1, .92, .22]), 12, .42); A.add('coil', at(P), T, COIL, D, hh)
+    for x, l, w in ((-.021, .022, .0100), (-.011, .026, .0112), (0, .0275, .0116), (.011, .026, .0112), (.021, .022, .0100)):   # 额前一小撮，并在一起
+        z = H[(a < .1) & (abs(H[:, 0] - x) < .006) & (abs(H[:, 1] - .186) < .008), 2].max(); p = curve([(x * .45, .214, z - .034), (x * .75, .205, z - .010), (x, .189, z + .0025), (x * 1.04, .189 - l * .55, z + .0070), (x * .92, .189 - l, z + .0062)], 24); P, T, hh = tube(p, w * np.interp(np.linspace(0, 1, 24), [0, .3, .75, 1], [.7, 1, 1.02, .50]), 12, .42); A.add('coil', at(P), T, COIL, D, hh)
 def ring_at(A, V, a, *q, **k): real_ring(A, V[V[:, 0] * np.sign(a[0]) > .004], a, *q, **k)   # 两手合着：量腕围时不要量到另一只手
 real_ring = ad.ring_at; ad.ring_at = ring_at
 ad.hair = hair; ad.crown = lambda A, o, who, at, look: None; ad.ribbons = lambda *a: None; ad.shoes = lambda *a: None
@@ -41,8 +41,16 @@ def ears(A, o, at):                                                 # 耳珰
     for m in (1, -1): q = H[(H[:, 0] * m > .0735) & (H[:, 1] > .058) & (H[:, 1] < .11) & (o['arm'] < .1)]; p = q[q[:, 1].argmin()]; A.add('ear', *(lambda P, t: (at(P), t))(*real(p + [m * .001, -.004, .002], .0058, 10, 6)), GOLD, G); A.add('ear', *(lambda P, t: (at(P), t))(*real(p + [m * .001, -.0145, .002], .0046, 8, 6, (1, 1.4, 1))), GEM, CORAL)
 def seam(x, S):                                                     # 接成一圈的布：背后多叠两列，花样接得上
     n, m = S.shape[:2]; Q = np.concatenate([S, S[:3]]); H = x['H'].reshape(n, m, 3); add = H[:3].copy(); add[:, :, 0] += H[1, 0, 0] * n; H = np.concatenate([H, add]); i = np.arange((n + 3) * m).reshape(n + 3, m); N = outside(S, True); N = np.concatenate([N, N[:3]]); return dict(x, P=Q.reshape(-1, 3), H=H.reshape(-1, 3), T=tri(np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)), E=np.full(len(Q) * m, x['E'][0]), col=np.repeat(x['col'][:1], len(Q) * m, 0), N=N.reshape(-1, 3))
+def over(S, d, gap=.010):                                            # 披帛搭在袖子外面：陷进袖子的地方一点点推出来，推的量抹匀，不起刺
+    from scipy.spatial import cKDTree
+    from scipy.ndimage import gaussian_filter as soft
+    V = np.concatenate([q.reshape(-1, 3) for q in d['sleeves']]); N = np.concatenate([outside(q, True).reshape(-1, 3) for q in d['sleeves']]); tree = cKDTree(V); half = np.minimum(np.arange(len(S)), len(S) - 1 - np.arange(len(S))); S = S.copy()
+    for _ in range(40):
+        r, i = tree.query(S, 12, workers=2); q = np.exp(-(r / .014) ** 2) + 1e-7; q /= q.sum(-1, keepdims=True); f = (N[i] * q[..., None]).sum(-2); f /= np.linalg.norm(f, axis=-1, keepdims=True) + 1e-9; h = (((S[..., None, :] - V[i]) * N[i]).sum(-1) * q).sum(-1); push = np.clip(gap - h, 0, .03) * (r[..., 0] < .05); print('披帛陷进袖子', int((push > .004).sum()), round(float(push.max()), 4)) if _ in (0, 39) else None
+        S += soft(f * push[..., None], (1.6, 1.0, 0)) * 1.0
+    return S
 def make(d):
-    o = d['o']; d['shawl'] = hug(gather(d['shawl']), d); s = deva.SHAPE['man']; at = lambda h: np.asarray(h) * s['head'] + [0, deva.CHIN + s['lift'], -s['back']]; A = ad.adorn(d, 'man', PAL, {}); ears(A, o, at); raw = {}; [raw.setdefault(n, []).append((S, c)) for n, S, c in A.raw]; got = {}; out = []
+    o = d['o']; d['shawl'] = over(hug(gather(d['shawl']), d), d); s = deva.SHAPE['man']; at = lambda h: np.asarray(h) * s['head'] + [0, deva.CHIN + s['lift'], -s['back']]; A = ad.adorn(d, 'man', PAL, {}); ears(A, o, at); raw = {}; [raw.setdefault(n, []).append((S, c)) for n, S, c in A.raw]; got = {}; out = []
     for x in A.x:
         n = x['name']; k = got[n] = got.get(n, -1) + 1
         if n in raw and raw[n][k][1]: x = seam(x, raw[n][k][0])
