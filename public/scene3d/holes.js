@@ -39,16 +39,7 @@ export function blocker(peek, { hole = 2, end = .9 } = {}) { // hole：网点最
   };
 }
 
-// 把镂空的三角形（lacy(第几个顶点)）和实心的分开：共用顶点，只各写一份索引。没有镂空的回传 [原来的, null]
-export function cleave(g, lacy) {
-  const ix = g.index?.array, n = ix ? ix.length : g.attributes.position.count, whole = [], open = [];
-  for (let i = 0; i < n; i += 3) { const a = ix ? ix[i] : i, b = ix ? ix[i + 1] : i + 1, c = ix ? ix[i + 2] : i + 2; (lacy(a) || lacy(b) || lacy(c) ? open : whole).push(a, b, c); }
-  if (!open.length) return [g, null];
-  const part = (list) => { const o = new T.BufferGeometry(), A = g.attributes.position.count > 65535 ? Uint32Array : Uint16Array; for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); o.setIndex(new T.BufferAttribute(new A(list), 1)); o.boundingSphere = g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere); return o; };
-  return [part(whole), part(open)];
-}
-
-// 不拆开画的（他化自在天）：一种东西整批换材质，不多画一次。有一件碰到那条线，这一批就用会挖洞的（mesh 原来的材质），没有就用 whole（同一套、没有 discard）。
+// 用在他化自在天：一种东西整批换材质，不多画一次。有一件碰到那条线，这一批就用会挖洞的（mesh 原来的材质），没有就用 whole（同一套、没有 discard）。
 // whole 先用一个永远不出来的替身让 warm.js 在背后编译（和 prepass.js 的替身一起叫 wake），编译好以前照旧用原来的，换的那一格不会缺一块
 export function createWhole(peek, { hole = 2.15, end = .9 } = {}) {
   const list = [], block = blocker(peek, { hole, end }), eye = new T.Vector3(), at = new T.Vector3(), m = new T.Matrix4(), none = () => {}, own = (value) => ({ value, writable: true, configurable: true }); let ids = 2e9;

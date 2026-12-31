@@ -275,7 +275,7 @@ export function single(geometry, material, dark, range, x = 0, y = 0, z = 0) {
 // cast：压暗已经乘在颜色里、花纹的凹处也画成暗金的（忉利天），就照金色暗了多少当成凹处：亮的部分还原，暗的交给铸金那一套。朝天的面（地上的花纹）不算凹处，只还原一半，花纹还在
 const CAVE = `finFace=finN; { float top=max(diffuseColor.r,diffuseColor.g); finSort(diffuseColor.rgb); if(finGold>.5&&finLamp<=0.){ finOpen=max(clamp(top/.68,.12,1.),.85*smoothstep(.5,.9,finFace.y)); diffuseColor.rgb*=mix(1.,.68/max(top,.08),.8*step(top,.68)*(1.-.45*smoothstep(.5,.9,finFace.y))); } }`;
 // 接到 three 自带的 MeshStandardMaterial 上；和别的 onBeforeCompile 可以叠着用（放在它们后面）
-export function dress(material, { low = false, bump = .11, glow = .16, tag = '', cast = false } = {}) {
+export function dress(material, { low = false, bump = .11, glow = .16, tag = '', cast = false, warm = false } = {}) { // warm：便宜的一种，多不到十个算式：金偏暖，凹处不映天，别的照旧
   const before = material.onBeforeCompile, tex = finishTexture();
   material.onBeforeCompile = (s, r) => {
     before?.call(material, s, r); s.uniforms.finTex = { value: tex }; if (cast) s.uniforms.finFine = { value: fineTexture() };
@@ -295,16 +295,16 @@ export function dress(material, { low = false, bump = .11, glow = .16, tag = '',
       #endif
       }`);
     s.fragmentShader = `${low ? '#define FIN_LOW\n' : ''}${cast ? '#define FIN_CAST\n#define FIN_SORTED\nvarying vec3 finN; ' : ''}varying vec3 finP; varying float finTint;\n${FIN_GLSL}` + s.fragmentShader
-      .replace('#include <roughnessmap_fragment>', `float finLamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); ${cast ? CAVE : ''} diffuseColor.rgb=finTone(diffuseColor.rgb,finP)*finTint; float roughnessFactor=finRough;`)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(finGold,finSilver*.92)*(1.-min(1.,finLamp*2.)); ' + (cast ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*vec3(1.22,1.16,1.),vec3(1.)),metalnessFactor);'))
+      .replace('#include <roughnessmap_fragment>', `float finLamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); ${cast ? CAVE : warm ? 'float finDeep=smoothstep(.06,.5,max(diffuseColor.r,diffuseColor.g));' : ''} diffuseColor.rgb=finTone(diffuseColor.rgb,finP)*finTint; float roughnessFactor=finRough;`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(finGold,finSilver*.92)*(1.-min(1.,finLamp*2.)); ' + (cast ? '' : `diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*vec3(${warm ? '1.34,1.06,.72' : '1.22,1.16,1.'}),vec3(1.)),metalnessFactor);`))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal=normalize(normal-(viewMatrix*vec4(finBend,0.)).xyz*${bump.toFixed(3)}*(.35+${cast ? '1.6' : '.65'}*metalnessFactor));`)
-      .replace('#include <lights_fragment_end>', cast ? '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.,finOpen,metalnessFactor);' : '#include <lights_fragment_end>') // 凹处映不到天
+      .replace('#include <lights_fragment_end>', cast ? '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.,finOpen,metalnessFactor);' : warm ? '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.,.35+.65*finDeep,metalnessFactor);' : '#include <lights_fragment_end>') // 凹处映不到天
       // 薄边透光：宝石的边上亮一圈自己的颜色；宫殿自己也有一点光明
       .replace('#include <emissivemap_fragment>', `float finEdge=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.6);
         totalEmissiveRadiance+=(diffuseColor.rgb*.35+finRim*1.9*finEdge)*${glow.toFixed(3)}*finClear+diffuseColor.rgb*(finLamp*.9+.03+${cast ? '.05' : '.15'}*metalnessFactor);`);
   };
-  const key = material.customProgramCacheKey?.bind(material); material.customProgramCacheKey = () => `finish${low}${bump}${glow}${tag}${cast ? 'cast' : ''}${before ? key?.() : ''}`;
+  const key = material.customProgramCacheKey?.bind(material); material.customProgramCacheKey = () => `finish${low}${bump}${glow}${tag}${cast ? 'cast' : warm ? 'warm' : ''}${before ? key?.() : ''}`;
   return material;
 }
 

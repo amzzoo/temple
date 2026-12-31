@@ -8,7 +8,6 @@ import { MIST } from './jeweled-stairs.js';
 import { HERO_FRAG, HERO_VERT } from './near-far.js';
 import { C, DYE, rgb, rnd, seedAt } from './traya-mould.js';
 
-export const LACY = (k) => { const m = k % 50; return m > 6.5 && m < 8.5 || m > 15.5 && m < 30; }; // 哪些花样是镂空的（栏楯、叶子）：下面着色器里有 discard 的那几段
 export const BAND = 7; // 细、粗两种在这几米里照同一张网点换
 const DOTS = 'fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))';
 export const glsl = (hex, k = 1) => { const [r, g, b] = rgb(hex, k); return `vec3(${r.toFixed(4)},${g.toFixed(4)},${b.toFixed(4)})`; };
@@ -81,14 +80,14 @@ vSwap=vec2(-999.);
 export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = null }) { // heroes：走近时有高精度的可以换（hero.js）；haze：别处借用（须弥山顶的宫城）时换成那里的空气
   const near = { near: { value: tex.near }, nearArea: { value: area }, grain: { value: tex.noise } };
   const wrap = (m, key, vary, change) => { // 每一种都要：位置、换细粗、雾
-    const swapped = heroes && (key === 'stone' || key === 'leaf'), whole = key === 'solid' || key === 'ground'; // whole：一句 discard 都没有，显卡先比深度再上色
+    const swapped = heroes && (key === 'stone' || key === 'leaf'), whole = key === 'ground'; // 地面从来不挖洞：一句 discard 都不留
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { peek, clock }, near);
       s.vertexShader = 'attribute vec2 swap; varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek;\n' + vary[0] + s.vertexShader.replace('#include <begin_vertex>', (vary[1] ? '#include <begin_vertex>\n' + vary[1] + PLACE.replace('#include <begin_vertex>', '') : PLACE) + (m.userData.plain ? '\nvSwap=vec2(-999.);' : SWAP_VERTEX));
       s.fragmentShader = SKY + 'varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek, nearArea; uniform sampler2D grain, near;\n' + s.fragmentShader
         .replace('#include <clipping_planes_fragment>', whole ? '' : SWAP + PEEK).replace('#include <fog_fragment>', '').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + haze);
       if (swapped) { Object.assign(s.uniforms, heroes); s.vertexShader = HERO_VERT.head + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + HERO_VERT.body); s.fragmentShader = HERO_FRAG.head + s.fragmentShader.replace(SWAP, SWAP + HERO_FRAG.body); }
-      change?.(s); if (whole) s.fragmentShader = s.fragmentShader.replace(/\bif\([^;{}]*\)\s*discard;/g, '');
+      change?.(s);
     };
     m.customProgramCacheKey = () => 'traya-' + key + (swapped ? '-hero' : ''); return m;
   };
@@ -153,8 +152,7 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = n
   const flower = wrap(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .7, emissive: 0xffffff, emissiveIntensity: .12 }), 'flower', ['', ''], (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=diffuseColor.rgb;'); });
   const net = new T.MeshStandardMaterial({ map: tex.net, alphaTest: .35, side: T.DoubleSide, roughness: .35, metalness: .3, emissive: 0x6b4c18, emissiveIntensity: .6 }); net.userData.plain = true; wrap(net, 'net', ['', '']);
   ground.userData.plain = water.userData.plain = true;
-  return { ground, water, flower, net, stone: jewel('stone', ''), solid: jewel('solid', ''), // solid：和 stone 同一套，不打网点、不镂空、不换细粗；traya-field.js 挑没有挡着人的用
-     leaf: jewel('leaf', 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(.4,position.y);\n') };
+  return { ground, water, flower, net, stone: jewel('stone', ''), leaf: jewel('leaf', 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(.4,position.y);\n') };
 }
 export const PLAN = 224; // 地面图从正中往四边各盖多少米
 
