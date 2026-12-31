@@ -30,7 +30,7 @@
     const k = EASE[shot.ease || 'soft'](u), base = shot.follow ? [me.x, level(me.y), me.z] : [0, 0, 0], add = (v) => v.map((q, i) => q + base[i]);
     const pos = add(along(shot.cam, k, (c) => c.at)), look = add(along(shot.cam, k, (c) => c.look));
     const [fov, roll] = along(shot.cam, k, (c) => [c.fov ?? 50, c.roll ?? 0]);
-    camera.fov = fov; camera.near = shot.near ?? .1; camera.far = { sumeru: 4200, trayastrimsa: 1500 }[shot.map] ?? 900; camera.view = null; camera.aspect = out.width / out.height; camera.updateProjectionMatrix();
+    camera.fov = fov; camera.near = shot.near ?? .1; if (shot.map === 'trayastrimsa') camera.far = 1500; /* 场景看到别的数会把视角改回去 */ camera.view = null; camera.aspect = out.width / out.height; camera.updateProjectionMatrix();
     camera.up.set(0, 1, 0); camera.position.set(...pos); camera.lookAt(...look); camera.rotateZ(roll * Math.PI / 180); camera.updateMatrixWorld();
     scene.traverse((o) => {
       if (o.geometry?.attributes?.seat) o.visible = !shot.noBirds; // 鸟贴着镜头飞过会变成一块白
@@ -57,7 +57,11 @@
     };
   }
   // 小和尚照脚本走：只改这个画面里他自己的位置，速度还是网站的：走 2.4 米/秒，fly 时 14 米/秒；high：开拍时已经飞在几米高
-  function place(m) { const p = __js.S.people.get(__js.S.me); if (p && m) Object.assign(p, { x: m.from[0], z: m.from[1], dx: (m.to || m.from)[0], dz: (m.to || m.from)[1], mt: date, fly: !!m.fly, fh: m.high || 0, sitting: false, anim: null }); }
+  // path：沿一串点走（绕塔）。每一格都放在路上该到的地方，去处写在前面一步，人就不停、朝着路的方向
+  let since = 0;
+  function along2(path, d) { for (let i = 1; i < path.length; i++) { const [a, b] = [path[i - 1], path[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= l || i === path.length - 1) return [a[0] + (b[0] - a[0]) * Math.min(1, d / l), a[1] + (b[1] - a[1]) * Math.min(1, d / l)]; d -= l; } }
+  function follow() { const path = shot?.monk?.path; if (!path) return; const p = __js.S.people.get(__js.S.me), d = (shot.monk.speed || 2.4) * (date - since) / 1000, a = along2(path, d), b = along2(path, d + .6); if (p) Object.assign(p, { x: a[0], z: a[1], dx: b[0], dz: b[1], mt: date }); }
+  function place(m) { since = date; if (m?.path) m.from = m.path[0]; const p = __js.S.people.get(__js.S.me); if (p && m) Object.assign(p, { x: m.from[0], z: m.from[1], dx: (m.to || m.from)[0], dz: (m.to || m.from)[1], mt: date, fly: !!m.fly, fh: m.high || 0, sitting: false, anim: null }); }
   window.__cap = {
     start(s, w, h, hour) {
       out.width = w; out.height = h; shot = s; u = 0; peeks = null; lastSun = null; rise = null; hook();
@@ -65,11 +69,35 @@
       for (let i = 0; i < (s.monk?.fly && !s.monk.high ? 120 : s.wait ? 90 : 24); i++) { place(s.monk); this.step(0); } // 先跑几格让画面、影子就位，人也转到要走的方向；飞的先升到飞稳的高度；等人物的多跑几格，让他淡入完
       place(s.monk); drawn = 0; return { people: __js.scene.debug.people?.().length, placeholder: __js.scene.debug.placeholder, size: [renderer().domElement.width, renderer().domElement.height] };
     },
-    step(t) { u = t; perf += 1000 / 30; date += 1000 / 30; flush(perf); },
+    step(t) { u = t; perf += 1000 / 30; date += 1000 / 30; follow(); flush(perf); },
+    skip(n, t) { perf += (n - 1) * 1000 / 30; date += (n - 1) * 1000 / 30; this.step(t); }, // 一下子过 n 格，只画最后一格（小样、接着拍用）
     async grab(t) {
       const n = drawn; this.step(t); if (drawn !== n + 1) throw new Error('这一格画了 ' + (drawn - n) + ' 次');
       const b = await new Promise((r) => out.toBlob(r, 'image/jpeg', .95)), a = new Uint8Array(await b.arrayBuffer()); let s = '';
       for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s);
     },
+  };
+
+  // 直接编成 H.264（film.mjs）：一段一段画，段尾留在内存里和下一段的头几格交叠，不存图
+  let enc = null, held = [], box = [], desc = null, oops = null;
+  const b64 = (a) => { let t = ''; for (let i = 0; i < a.length; i += 32768) t += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(t); };
+  window.__film = {
+    // 问哪一种编得了：先要显卡的，再要软件的
+    async pick(cfg) { for (const hardwareAcceleration of ['prefer-hardware', 'prefer-software']) { const c = { ...cfg, hardwareAcceleration }; try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch {} } return null; },
+    open(cfg) { box = []; desc = null; oops = null; enc = new VideoEncoder({ error: (e) => { oops = e; }, output: (c, m) => { const a = new Uint8Array(c.byteLength); c.copyTo(a); box.push({ t: c.timestamp, key: c.type === 'key', data: b64(a) }); if (m?.decoderConfig?.description) desc = { avcC: b64(new Uint8Array(m.decoderConfig.description)), color: m.decoderConfig.colorSpace }; } }); enc.configure(cfg); },
+    // 画第 from 到 to 格（不含 to）；这一段共 n 格，头 fade 格和留着的叠，尾 tail 格留着；mute：只留尾巴，不编
+    async take(from, to, n, fade, tail, mute) {
+      for (let i = from; i < to; i++) {
+        const before = drawn; __cap.step(n > 1 ? i / (n - 1) : 0); if (drawn !== before + 1) throw new Error('这一格画了 ' + (drawn - before) + ' 次');
+        if (i >= n - tail) { held.push(await createImageBitmap(out)); continue; }
+        if (mute) continue;
+        if (i < fade && held[i]) { const k = (i + 1) / (fade + 1); ctx.globalAlpha = 1 - k * k * (3 - 2 * k); ctx.drawImage(held[i], 0, 0); ctx.globalAlpha = 1; held[i].close(); if (i === fade - 1) held = held.slice(fade); }
+        const f = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / 30), duration: 33333 }); enc.encode(f, { keyFrame: i === from ? from === 0 : i % 60 === 0 }); f.close();
+        while (enc.encodeQueueSize > 3) await new Promise((r) => setTimeout(r, 4)); if (oops) throw oops;
+      }
+      const got = box; box = []; return got;
+    },
+    async close() { await enc.flush(); enc.close(); if (oops) throw oops; const got = box; box = []; return { got, desc }; },
+    drop() { for (const b of held) b.close(); held = []; },
   };
 })();
