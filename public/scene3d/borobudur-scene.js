@@ -2,7 +2,7 @@
 // 塔身 borobudur-body.js、浮雕 borobudur-relief.js、重复的件 borobudur-pieces.js、外面的地 borobudur-land.js、光和材质 borobudur-look.js、廊里的镜头 borobudur-view.js、挑着画 borobudur-cull.js；这里只管摆在哪里、先后、天什么时候亮。
 // 不放像、不放人物：龛里、漏孔塔里只有一点光。
 import * as T from '../vendor/three.module.min.js';
-import { DECK, FLIGHTS, FOOT, GALLERIES, LIONS, MAIN, ROUNDS, STUPA, WAY, elevation, footOf, stupasOn } from '../shared/borobudur.js';
+import { DECK, FLIGHTS, FOOT, GALLERIES, LIONS, MAIN, ROUNDS, STUPA, WAY, elevation, footOf, land, stupasOn } from '../shared/borobudur.js';
 import { BANDSPEC, CREST, JAMB, NICHE_H, bandSide, base, court, terraces, turn } from './borobudur-body.js';
 import * as P from './borobudur-pieces.js';
 import * as N from './borobudur-land.js';
@@ -28,7 +28,7 @@ export function places() {
   } });
   ROUNDS.forEach((r, i) => stupasOn(r).forEach((a) => { const x = r.at * Math.cos(a), z = r.at * Math.sin(a), s = footOf(i); out.lattice.push({ m: put(x, r.y, z, -a, s), tag: 5 + i, spot: { x, z, r: STUPA.bell * s + .1, y0: r.y + .7, y1: r.y + STUPA.h * s } }); }));
   for (const [f, i] of [[FLIGHTS[0], 0], [FLIGHTS[1], 1], [FLIGHTS[2], 2]]) for (let k = 0; k < 4; k++) for (const h of [1, -1]) { const [x, z] = at(k, f.a1 - .5, h * (WAY.half + .035 + WAY.wall) / 2), rise = (f.y1 - f.y0) / (f.a1 - f.a0); out.makara.push({ m: put(x, f.y0 + rise * .5 + .72, z, turn(k), [.86, .9, 1.02]), tag: -1 - i, k }); }
-  for (const l of LIONS) out.lion.push({ m: put(l.x, l.y, l.z, Math.atan2(-Math.cos(l.yaw), Math.sin(l.yaw)) || 0), tag: -1 }); return out;
+  for (const l of LIONS) out.lion.push({ m: put(l.x, l.y, l.z, Math.atan2(-Math.cos(l.yaw), Math.sin(l.yaw)) || 0, l.s), tag: -1 }); return out;
 }
 // 镜头在第几道廊里（正中的阶梯前后看得穿，不算）：-1 是不在
 export function inside(x, y, z) { const d = Math.max(Math.abs(x), Math.abs(z)), t = Math.min(Math.abs(x), Math.abs(z)); return t < 3 ? -1 : GALLERIES.findIndex((g) => d < g.out + .05 && d > g.in - .05 && y < g.y + 2.6 && y > g.y); }
@@ -36,7 +36,7 @@ export function inside(x, y, z) { const d = Math.max(Math.abs(x), Math.abs(z)), 
 export const morning = (y) => { const S = [[-13, 0], [0, .02], [DECK.y, .12], [GALLERIES[0].y, .20], [GALLERIES[1].y, .34], [GALLERIES[2].y, .46], [GALLERIES[3].y, .58], [ROUNDS[0].y, 1]]; for (let i = 1; i < S.length; i++) if (y < S[i][0]) { const [a, p] = S[i - 1], [b, q] = S[i]; return p + (q - p) * Math.max(0, (y - a) / (b - a)); } return 1; };
 
 export async function buildScene({ scene, renderer, lowPower, signal, first, more }) {
-  signal?.throwIfAborted(); const pause = pacer(signal), root = new T.Group(); root.name = 'borobudur'; let mat = null, relief = null, gone = false;
+  signal?.throwIfAborted(); const pause = pacer(signal), root = new T.Group(); root.name = 'borobudur'; let mat = null, relief = null, gone = false, fogs = null;
   const old = { background: scene.background, fog: scene.fog, onBeforeRender: scene.onBeforeRender }, kept = renderer && { on: renderer.shadowMap.enabled, type: renderer.shadowMap.type, auto: renderer.shadowMap.autoUpdate, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
   const free = () => { root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.name === 'sky' || o.name === 'mist') o.material.dispose(); if (o.isLight) o.shadow?.dispose(); }); mat?.dispose(); relief?.dispose(); relief = null; Object.assign(scene, old); delete scene.userData.ground; if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; } };
   try {
@@ -51,7 +51,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     scene.background = null; scene.fog = new T.FogExp2(0x808898, L.DENSE); scene.userData.ground = { elevation, pads: [], flights: [], light: { dir: L.SUN.toArray(), cast: 0, soft: .16 } }; const cast = scene.userData.ground.light; scene.add(root);
 
     // ---- 天、地、塔身 ----
-    still(L.sky(U)); solid('soil', await pause.run(N.terrain(lowPower)), mat.soil, false); solid('court', court().build(), mat.stone, false); await pause(); solid('base', base().build(), mat.stone); await pause();
+    still(L.sky(U, lowPower)); solid('soil', await pause.run(N.terrain(lowPower)), mat.soil, false); solid('court', court().build(), mat.stone, false); await pause(); solid('base', base().build(), mat.stone); await pause();
     const bands = BANDSPEC.map(() => []); for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) { bands[i][k] = solid(`band${i}${k}`, bandSide(i, k).build(), mat.stone); await pause(); } solid('terraces', terraces(lowPower).build(), mat.stone); await pause(); solid('main', P.mainStupa(lowPower).translate(0, ROUNDS[2].y, 0), mat.stone); await pause();
 
     // 镜头不钻进去的实心处：各层台、五道墙带（廊里另有自己的镜头）、中央大塔
@@ -72,7 +72,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
       get carved() { return U.done.value === 1; }, get dawn() { return day; }, set dawn(v) { day = high = v; paint(); }, cull,
       dispose() { gone = true; free(); },
     };
-    const seen = (camera) => { const p = camera.matrixWorld.elements, all = !!renderer?.shadowMap.needsUpdate; ring = inside(p[12], p[13], p[14]); for (let i = 0; i < 5; i++) for (const o of bands[i]) o.visible = all || ring < 0 || i === ring || i === ring + 1; cull.run(camera, show[ring], all); };
+    const seen = (camera) => { const p = camera.matrixWorld.elements, all = !!renderer?.shadowMap.needsUpdate; ring = inside(p[12], p[13], p[14]); for (let i = 0; i < 5; i++) for (const o of bands[i]) o.visible = all || ring < 0 || i === ring || i === ring + 1; cull.run(camera, show[ring], all); if (fogs) fogs.visible = ring < 0; /* 廊里没有雾 */ };
     scene.onBeforeRender = (_r, _s, camera) => { if (camera.isPerspectiveCamera) seen(camera); }; paint(); first?.(place3d); await pause();
     if (renderer) bake(renderer, RELIEF, pause, signal).then((t) => { if (!t) return; if (gone) return t.dispose(); relief = t; U.relief.value = t.texture; }, (e) => { if (!signal?.aborted) console.warn('[borobudur] 浮雕没有载好：', e); });
 
@@ -84,6 +84,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     const plan = N.planting(lowPower), many = (name, g, m, list, late, q = 1) => { const o = new T.InstancedMesh(g, m, list.length); o.name = name; reseed(list.length); list.forEach(([x, y, z, s], i) => o.setMatrixAt(i, put(x, y, z, rnd() * 6.283, [s, s * (.85 + .3 * rnd()), s]))); o.castShadow = false; o.receiveShadow = q > 0; o.computeBoundingSphere(); return still(o, late); }; await pause();
     for (const k of [0, 1]) { const g = N.palm(lowPower, k); many('palm-leaf' + k, g.leaf, mat.leaf, plan.palm[k], 120, 0); many('palm-bark' + k, g.bark, mat.bark, plan.palm[k], 120, 0); await pause(); }
     many('grove', N.grove(lowPower), mat.leaf, plan.grove, 260, 0); many('grass', N.tuft(), mat.leaf, plan.grass, 60, 1); await pause();
-    reseed(9); still(L.mist(U, Array.from({ length: lowPower ? 7 : 14 }, (_, i) => { const a = i / (lowPower ? 7 : 14) * 2 * PI + .35, r = 128 + 50 * rnd(); return [Math.cos(a) * r, L.PLAIN + 7 + 4 * rnd(), Math.sin(a) * r, 95 + 45 * rnd(), 9 + 6 * rnd()]; })), 400); if (renderer) renderer.shadowMap.needsUpdate = true; return place3d;
+    reseed(9); { const n = lowPower ? 10 : 22; fogs = still(L.mist(U, Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI + .35, r = 118 + 34 * (i % 3) + 14 * rnd(), x = Math.cos(a) * r, z = Math.sin(a) * r, h = 10 + 4 * rnd(), w = 85 + 45 * rnd(), q = (u) => land(x + u * w * z / r, z - u * w * x / r); return [x, land(x, z) + h * .38, z, w, h, [q(-.5), q(-.167), q(.167), q(.5)]]; })), 400); } // 三圈，贴着地：椰子的梢在雾上面
+    if (renderer) renderer.shadowMap.needsUpdate = true; return place3d;
   } catch (e) { gone = true; free(); throw e; }
 }

@@ -62,7 +62,7 @@ export function buildBorobudur() {
     blocks['round1' + q] = slice(q, ROUNDS[1].in + 1.8, ROUNDS[0].in + .1, 9); blocks['round2' + q] = slice(q, 8.75, ROUNDS[1].in + .1, 7);
   });
   blocks.main = arc(MAIN.r + .45, 0, 2 * Math.PI, 20).slice(0, -1);
-  for (const [k, x, z] of LIONS.map((l, i) => ['lion' + i, l.x, l.z])) blocks[k] = box(x, z, .72, .72);
+  LIONS.forEach((l, i) => { if (l.y !== FOOT.y) blocks['lion' + i] = box(l.x, l.z, .62 * l.s, .62 * l.s); }); // 石脚上面那一对站的地方本来就走不到
   const c = COURT - 1, m = 7.5, e = ROAD.x1;
   return {
     map: BOROBUDUR_ID,
@@ -77,5 +77,5 @@ export function buildBorobudur() {
     zones: { road: { x0: COURT, x1: e, z0: -m, z1: m }, gallery1: { x0: -G[0].out, x1: G[0].out, z0: -G[0].out, z1: G[0].out }, gallery2: { x0: -G[1].out, x1: G[1].out, z0: -G[1].out, z1: G[1].out }, terrace: { x0: -25.6, x1: 25.6, z0: -25.6, z1: 25.6 } },
   };
 }
-// 守在阶梯两边的石狮：外院四面路口各一对（相距 7.38 米），石脚的阶梯下、第一道门前各一对。yaw：脸朝外
-export const LIONS = F([0, 1, 2, 3].flatMap((k) => [[73.4, 3.69, 0], [65.2, 2.35, 0]].flatMap(([a, t, y]) => [-1, 1].map((s) => { const c = [1, 0, -1, 0][k], n = [0, 1, 0, -1][k]; return F({ x: N(a * c - s * t * n), z: N(a * n + s * t * c), y, yaw: Math.atan2(c, n), k }); }))));
+// 三十二头石狮（依据见 borobudur.md 第三节）。外院四面路口各一对，隔着路相对而坐，中间 7.38 米；往上两段阶梯的脚下、第一道门的两边，各一对小的，脸朝外。yaw：脸朝 (sin, cos)；s：和 1.457 米高的样子比
+export const LIONS = F([0, 1, 2, 3].flatMap((k) => [[73.4, 3.69, 0, 1.167, 1], [65.2, 2.35, 0, .647, 0], [59, 2.35, FOOT.y, .647, 0], [50, 2.45, DECK.y, .647, 0]].flatMap(([a, t, y, s, face]) => [-1, 1].map((h) => { const c = [1, 0, -1, 0][k], n = [0, 1, 0, -1][k]; return F({ x: N(a * c - h * t * n), z: N(a * n + h * t * c), y, s, yaw: face ? Math.atan2(h * n, -h * c) : Math.atan2(c, n), k }); }))));

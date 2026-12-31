@@ -107,7 +107,7 @@ const lionShape = (x, y, z) => { const p = [x, y, Math.abs(z)];
   for (let i = 0; i < 9; i++) { const a = -.5 + i * .46; h = join(h, ell(p, [.03 - .02 * (i % 2), .92 + Math.sin(a + .9) * .22, .02 + Math.max(0, Math.cos(a + .9)) * .20], [.09, .075, .075]), .02); } for (let i = 0; i < 6; i++) h = join(h, ell(p, [.13 - .02 * i, .80 - .055 * i, .15 + .012 * (i % 2)], [.075, .055, .06]), .02);
   d = join(d, h, .04); d = join(d, cap(p, [-.46, .20, 0], [-.52, .55, 0], .05, .045), .04); return join(d, ell(p, [-.50, .66, 0], [.075, .12, .075]), .03); };
 export function lion(far) {
-  const s = new Stone(); block(s, -.03, 0, .56, .42, 0, .16, { ao: [.7, 1] }); block(s, -.03, 0, .50, .37, .16, .25, { ao: [.8, 1] }); blobs(s, (x, y, z) => lionShape(x, y - .25, z), [-.70, .18, -.42], [.56, 1.52, .42], far ? .115 : .058, (p) => .72 + .3 * Math.min(1, (p[1] - .2) / .7)); return s.build();
+  const s = new Stone(); block(s, -.03, 0, .56, .42, 0, .16, { ao: [.7, 1] }); block(s, -.03, 0, .50, .37, .16, .25, { ao: [.8, 1] }); blobs(s, (x, y, z) => lionShape(x, y - .25, z), [-.70, .18, -.42], [.56, 1.52, .42], far ? .165 : .058, (p) => .72 + .3 * Math.min(1, (p[1] - .2) / .7)); return s.build();
 }
 
 // ---- 门：两边的门柱、门楣上一个 Kala 的兽面、三层收上去的顶。原点在外墙脚的正中，朝 +x；两边的 Makara 从门脚往外卷 ----

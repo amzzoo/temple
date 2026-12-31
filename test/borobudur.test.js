@@ -40,7 +40,7 @@ test('阶梯：每级 0.2 到 0.26 米，斜 34 到 38 度，九段从地面 0 �
 test('尺寸照测绘的数：廊宽、层高、七十二座漏孔塔、中央塔；塔和塔不相碰，让得出阶梯', () => {
   GALLERIES.forEach((g, k) => assert.ok(Math.abs(g.out - g.in - [1.75, 1.8, 1.9, 2][k]) < .06)); assert.deepEqual(GALLERIES.map((g) => g.y), [6.08, 8.4, 10.7, 13.3]); assert.ok(Math.abs(ROUNDS[2].y + MAIN.top - 35.3) < .01); assert.equal(FOOT.d * 2, 123);
   assert.deepEqual(ROUNDS.map((r) => r.n), [32, 24, 16]); ROUNDS.forEach((r, k) => { const list = stupasOn(r), foot = STUPA.foot * footOf(k); assert.equal(list.length, r.n); const at = list.map((a) => [r.at * Math.cos(a), r.at * Math.sin(a)]); at.forEach(([x, z], i) => { assert.ok(!walkable(x, z, w)); assert.ok(Math.min(Math.abs(x), Math.abs(z)) - foot > WAY.half, `${k} ${i} 挡住阶梯`); for (let j = 0; j < i; j++) assert.ok(Math.hypot(x - at[j][0], z - at[j][1]) > 2 * foot, `${k} ${i} ${j}`); }); });
-  for (const l of LIONS) assert.ok(!walkable(l.x, l.z, w)); assert.equal(LIONS.length, 16); for (const [x, z] of [[0, 0], [7, 0], [46, 20], [44, 44], [60, 10], [50, 0.9]]) assert.ok(!walkable(x, z, w), `${x},${z}`);
+  for (const l of LIONS) assert.ok(!walkable(l.x, l.z, w)); assert.equal(LIONS.length, 32); for (const [x, z] of [[0, 0], [7, 0], [46, 20], [44, 44], [60, 10], [50, 0.9]]) assert.ok(!walkable(x, z, w), `${x},${z}`);
 });
 
 test('第一廊绕一圈再上去：十分钟以内；东路平缓，一到就看得到塔', () => {
