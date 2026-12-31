@@ -67,7 +67,7 @@ public/audio.js      Web Audio 合成的环境声与动作声
 public/lecture.js    讲堂录播：点击开始听、对齐公共进度、字幕；不显示普通播放器控件
 shared/lectures.js   节目单校验与 UTC 日排播纯函数；服务器、浏览器、测试复用
 server/lecture-media.js 白名单媒体文件的 Range 流式读取与公开节目单，大文件不进 World 内存
-public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
+public/i18n.js       11 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送
 public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事
 public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客（也一段一段走过去，守同样的规则）
