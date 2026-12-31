@@ -6,7 +6,7 @@ import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
 import { SEA, FLOOR, REST, STAIRS, CITY, GATE, DECKS, HALL, PILLARS, THRONE, ROWS, PLAZA, BANNERS, LAMPS, TOWERS, COLUMNS, CORAL, PEARLS, SIDES, PALACES, KIOSK, GROVES, TREE, buildNaga, elevation } from '../shared/naga.js';
 import { coarse } from './near-far.js';
-import { WATER, bubbles, dome, fish, halos, materials, motes, petals, pools, rays, surface, textures, waterline, SUN } from './naga-water.js';
+import { WATER, bubbles, dome, fish, halos, materials, motes, petals, pools, rays, surface, textures, waterline, KEY } from './naga-water.js';
 import { sunShade } from './grounded.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import * as P from './naga-parts.js';
@@ -31,13 +31,13 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.smooth(g, { ground: 0, refine: 0, glow: ['mat', 2], turned: true, ...o }); P.useFinish(fin);
   // 光：[x, z, 半径, r, g, b]。灯和窗画进一张图（naga-water.js 的 pools）；中间大殿的光另外算
   const pool = (list, r, c) => list.map((p) => [p.x, p.z, r, ...c]), lights = [
-    ...pool(LAMPS, 9, [1.25, 1.05, .72]), ...pool(COLUMNS, 13, [.8, .68, .46]), ...pool(SIDES, 27, [1.5, .86, .36]), ...pool(PALACES, 17, [1.15, .62, .24]), ...pool(TOWERS, 15, [1, .56, .22]), ...pool([{ x: GATE.x, z: GATE.z }, { x: -GATE.x, z: GATE.z }], 19, [1.3, .74, .3]),
-    [CORAL.x, CORAL.z, 34, .95, .30, .22], [CORAL.x, CORAL.z, 13, .8, .45, .3], [PEARLS.x, PEARLS.z, 36, .40, .46, .42], [PEARLS.x, PEARLS.z, 13, .55, .50, .36], [KIOSK.x, KIOSK.z, 24, 1.2, .72, .32], [0, PLAZA.z, 27, .55, .5, .38], [0, -240, 22, .5, .36, .2], ...GROVES.map((p) => [p.x, p.z, 12, .12, .42, .26])];
+    ...pool(LAMPS, 5.5, [2.6, 2.0, 1.2]), ...pool(COLUMNS, 6, [.7, .58, .36]), ...pool(SIDES, 19, [2.2, 1.2, .5]), ...pool(PALACES, 13, [1.6, .84, .32]), ...pool(TOWERS, 11, [1.4, .76, .3]), ...pool([{ x: GATE.x, z: GATE.z }, { x: -GATE.x, z: GATE.z }], 19, [1.3, .74, .3]),
+    [CORAL.x, CORAL.z, 34, .95, .30, .22], [CORAL.x, CORAL.z, 13, .8, .45, .3], [PEARLS.x, PEARLS.z, 36, .40, .46, .42], [PEARLS.x, PEARLS.z, 13, .55, .50, .36], [KIOSK.x, KIOSK.z, 24, 1.2, .72, .32], [0, -240, 16, .5, .36, .2], ...GROVES.map((p) => [p.x, p.z, 12, .12, .42, .26])];
   await fin.rest(); const made = await fin.rest.run(textures()); await fin.rest(); const tex = { ...made, trim: null, pool: pools(lights, buildNaga().blocks) }; await fin.rest(); tex.trim = blankTrim();
   // 落地（#787，grounded.js）：从上方来的一道日光，东西在地上、阶上、墙上都有影子；墙脚、柱脚一条接触暗
-  tex.feet = await fin.rest.run(contacting({ x0: -112, x1: 112, z0: -318, z1: -78 }, solidsOf(buildNaga().blocks), low ? 512 : 1024)); const shade = tex.shade = sunShade({ renderer, dir: SUN, box: { x0: -112, x1: 112, y0: FLOOR - 1, y1: 2, z0: -312, z1: 66 }, size: low ? 2048 : 4096 }); await fin.rest();
+  tex.feet = await fin.rest.run(contacting({ x0: -112, x1: 112, z0: -318, z1: -78 }, solidsOf(buildNaga().blocks), low ? 640 : 1536)); const shade = tex.shade = sunShade({ renderer, dir: KEY, box: { x0: -112, x1: 112, y0: FLOOR - 1, y1: 2, z0: -312, z1: 66 }, size: low ? 2048 : 4096 }); await fin.rest();
   const mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .42 : .9; root.name = 'naga'; scene.add(root);
-  const look = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = new T.Fog(0x0b4a63, 6, 140);
+  const look = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = new T.Fog(0x0b4a63, 6, 140); scene.userData.ground = { elevation, flights: [], pads: [], light: { dir: KEY.toArray(), cast: .62, soft: .1 } };
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
   // 场景的灯只照访客：景自己在着色器里算
   const hemi = new T.HemisphereLight(0xffffff, 0x556677, 2), sun = new T.DirectionalLight(0xffffff, 1.5); sun.position.set(.3, .84, .3); root.add(hemi, sun);
@@ -199,7 +199,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     root, get heroes() { return heroes; }, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
     update, holes,
     dispose() {
-      shade.dispose(); tex.feet.map.dispose(); heroes.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      shade.dispose(); tex.feet.map.dispose(); delete scene.userData.ground; heroes.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...['noise', 'caustic', 'dot', 'wave', 'trim', 'pool'].map((k) => tex[k]), vista, away.userData.map, mat.solid, mat.thin, mat.ground, mat.cut, mat.depth]) x.dispose(); vista.image?.close?.(); scene.onBeforeRender = before; Object.assign(scene, look);
     },
   };

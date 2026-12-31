@@ -48,7 +48,7 @@ export function footing(x, z) {
   for (let i = 0; i < 4; i++) { if (m > G[i].out) return -1; if (m > G[i].in) return Math.min(G[i].out - m, t < 1.2 ? 3 : out(G[i].in)); }
   if (m > ROUNDS[0].out + 1.84) return -1; const rim = t < 1.2 ? 3 : ROUNDS[0].out + 1.84 - m; for (const v of [ROUNDS[1].out + .1, ROUNDS[2].out + .1, MAIN.r + .45]) if (r > v) return Math.min(rim, t < 1.2 ? 3 : r - v); return -1;
 }
-const STANDING = [...ROUNDS.flatMap((o, k) => stupasOn(o).map((a) => ({ x: Math.cos(a) * o.at, z: Math.sin(a) * o.at, r: STUPA.foot * footOf(k) }))), ...LIONS.filter((l) => l.y === 0).map((l) => ({ x: l.x, z: l.z, hx: .62 * l.s, hz: .62 * l.s }))];
+const STANDING = [...ROUNDS.flatMap((o, k) => stupasOn(o).map((a) => ({ x: Math.cos(a) * o.at, z: Math.sin(a) * o.at, r: STUPA.foot * footOf(k) }))), ...LIONS.filter((l) => l.y === 0).map((l) => { const o = Math.abs(l.x) > Math.abs(l.z) !== l.s > 1; /* 大的一对脸对脸，长边沿着墙；小的朝外 */ return { x: l.x, z: l.z, hx: (o ? .55 : .37) * l.s, hz: (o ? .37 : .55) * l.s }; })];
 
 export async function buildScene({ scene, renderer, lowPower, signal, first, more }) {
   signal?.throwIfAborted(); const pause = pacer(signal), root = new T.Group(); root.name = 'borobudur'; let mat = null, relief = null, gone = false, fogs = null, shed = null;
@@ -60,8 +60,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     const solid = (name, g, m, cast = true, late = 0) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; return still(o, late); };
 
     // ---- 光：定好以后只改强弱和颜色 ----
-    const sun = new T.DirectionalLight(0xffdcb2, 0), air = new T.HemisphereLight(0xffffff, 0xffffff, 2); sun.target.position.set(0, 14, 0); sun.position.copy(L.SUN).multiplyScalar(140).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.set(lowPower ? 2048 : 4096, lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 1.4;
-    Object.assign(sun.shadow.camera, { left: -78, right: 78, top: 34, bottom: -26, near: 20, far: 300 }); sun.shadow.camera.updateProjectionMatrix(); root.add(sun, sun.target, air);
+    const sun = new T.DirectionalLight(0xffc790, 0), air = new T.HemisphereLight(0xffffff, 0xffffff, 2); sun.target.position.set(0, 14, 0); sun.position.copy(L.SUN).multiplyScalar(140).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.set(lowPower ? 2048 : 4096, lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 1.4;
+    Object.assign(sun.shadow.camera, { left: -78, right: 78, top: 30, bottom: -32, near: 20, far: 300 }); sun.shadow.camera.updateProjectionMatrix(); root.add(sun, sun.target, air);
     if (renderer) { Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); renderer.toneMapping = T.ACESFilmicToneMapping; }
     scene.background = null; scene.fog = new T.FogExp2(0x808898, L.DENSE); scene.userData.ground = { elevation, pads: [], flights: [], light: { dir: L.SUN.toArray(), cast: 0, soft: .16 } }; const cast = scene.userData.ground.light; scene.add(root);
 
@@ -75,7 +75,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
 
     // ---- 天亮、眼睛适应 ----
     const cull = createCull(U.peek.value), view = createView(), hue = (k, c) => L.TINT[k](U.dawn.value, c); let day = 0, eye = 0, last = null, high = 0, ring = -1, stand = 99; const show = {}; for (let k = -1; k < 4; k++) show[k] = Object.assign((tag) => k < 0 || tag === k || tag === k + 1, { key: k });
-    const paint = () => { const d = day; U.dawn.value = d; hue('haze', U.haze.value); scene.fog.color.copy(U.haze.value); hue('sky', air.color); hue('ground', air.groundColor); hue('east', U.east.value); const up = smooth(.45, 1, d); sun.intensity = 3.6 * up; air.intensity = 1.55 + .75 * d; U.lamp.value = 1.25 - .75 * d; cast.cast = .5 * up; if (renderer) renderer.toneMappingExposure = (1.50 - .52 * d) * (1 + (.12 + .26 * d) * eye); };
+    const paint = () => { const d = day; U.dawn.value = d; hue('haze', U.haze.value); scene.fog.color.copy(U.haze.value); hue('sky', air.color); hue('ground', air.groundColor); hue('east', U.east.value); const up = smooth(.45, 1, d); const M = L.MOOD; sun.intensity = M.key * up; air.intensity = 1.55 + (M.air - 1.55) * d; U.lamp.value = 1.25 + (M.lamp - 1.25) * d; cast.cast = .72 * up; if (renderer) renderer.toneMappingExposure = (1.50 + (M.exposure - 1.50) * d) * (1 + (.12 + .26 * d) * eye); };
     const place3d = {
       root, sun, solids, pitch: .03, far: 420, view,
       floor: (x, z) => { const y = elevation(x, z); return y + (Math.hypot(x, z) < ROUNDS[1].out && y > stand + .3 ? .7 : 0); }, // 人在低一层的圆台上往外看，镜头在后面高一层：抬高一点，不让台边挡住人

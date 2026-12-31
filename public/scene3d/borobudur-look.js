@@ -8,7 +8,7 @@ import { CONTACT } from './ground-shadow.js';
 import { reseed, rnd } from './foguang-kit.js';
 import { COURT, ROAD } from '../shared/borobudur.js';
 
-const AZ = 97 * Math.PI / 180, ALT = 5 * Math.PI / 180; // 太阳刚离开地平线；天上那团光、照石头的光、影子都从这里来
+const AZ = 110 * Math.PI / 180, ALT = 12 * Math.PI / 180; // 太阳刚离开地平线；天上那团光、照石头的光、影子都从这里来
 export const SUN = new T.Vector3(Math.sin(AZ) * Math.cos(ALT), Math.sin(ALT), -Math.cos(AZ) * Math.cos(ALT)).normalize();
 export const DENSE = .0031, PLAIN = -15, EDGE = 250; // 雾；平原多低；地面的几何铺到多远，再过去是画的
 const f = (v) => v.toFixed(4);
@@ -26,7 +26,9 @@ vec3 glowing(vec3 haze,vec2 dir){ return mix(haze,mix(vec3(.74,.300,.155),vec3(1
 
 // 天色：dawn 从 0（天将亮）到 1（日出）
 const mixc = (a, b) => (t, out) => out.setRGB(...a.map((v, i) => v + (b[i] - v) * t));
-export const TINT = { haze: mixc([.180, .212, .310], [.60, .535, .490]), sky: mixc([.40, .52, .80], [.72, .82, 1.0]), ground: mixc([.20, .20, .22], [.52, .44, .35]), east: mixc([.30, .185, .15], [1.0, .66, .36]) };
+// 光的强弱（#787）：天亮以后主光 key 比天光 air 强，石头才一面暖亮、一面冷暗；lamp 是天亮时龛里那点光剩多少
+export const MOOD = { key: 7.5, air: 1.4, lamp: .12, exposure: 1.0 };
+export const TINT = { haze: mixc([.180, .212, .310], [.60, .535, .490]), sky: mixc([.40, .52, .80], [.50, .66, 1.0]), ground: mixc([.20, .20, .22], [.40, .32, .25]), east: mixc([.30, .185, .15], [.34, .20, .10]) };
 
 export function sky(U, low) {
   const m = new T.Mesh(new T.SphereGeometry(300, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { specks: U.specks, dawn: U.dawn, tick: U.tick, haze: U.haze },
@@ -93,7 +95,7 @@ export function materials(low) {
   };
   const lambert = (o) => new T.MeshLambertMaterial({ vertexColors: true, ...o });
   // 天光：occ 是顶点上记的，东边那一片亮的天从侧面照过来，浮雕才有深浅
-  const AIR = (k = '') => `{ vec3 w=inverseTransformDirection(normal,viewMatrix); float o=pow(occ,1.5)${k}; reflectedLight.indirectDiffuse*=o; reflectedLight.indirectDiffuse+=diffuseColor.rgb*east*max(0.,dot(w,vec3(.80,.52,.30))+.12)*o*.42; }`;
+  const AIR = (k = '') => `{ vec3 w=inverseTransformDirection(normal,viewMatrix); float o=pow(occ,2.3)${k}; reflectedLight.indirectDiffuse*=o; reflectedLight.indirectDiffuse+=diffuseColor.rgb*east*max(0.,dot(w,vec3(.80,.52,.30))+.12)*o*.42; }`;
   // 外面的地和草木：远了化进天边同一种颜色里，和天上画的平原接得上
   const FAR = `{ float t=distance(cameraPosition,wpos)*${f(DENSE)}, k=exp(-t*t); reflectedLight.directDiffuse*=k; reflectedLight.indirectDiffuse*=k; totalEmissiveRadiance=totalEmissiveRadiance*k+glowing(haze,wpos.xz-cameraPosition.xz)*(1.-k); }`;
   const STONE = { vhead: 'attribute vec4 cell; varying vec4 vCell;\n', vert: 'vCell=cell;', head: CONTACT + 'varying vec4 vCell; uniform vec4 tune,feetAt; uniform sampler2D feet; uniform float footing; uniform sampler2D relief; uniform float done; vec3 tn=vec3(0.,0.,1.); float hollow=1.; vec3 push=vec3(0.);\n', body: `
@@ -119,8 +121,8 @@ c*=1.-.40*joint; if(!plain) c=vec3(.34);
 diffuseColor.rgb=c*mix(1.,occ,.35);`,
   bump: '{ vec3 R=lie?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),N0)+vec3(1e-5,0.,0.)), B=lie?vec3(0.,0.,1.):cross(N0,R); vec3 w=normalize(R*tn.x+B*tn.y+N0*tn.z-push); if(plain) normal=normalize((viewMatrix*vec4(w,0.)).xyz); }',
   // 龛里、漏孔塔里的那点光：越靠近越亮。远处的漏孔塔，孔是画的；从近处的孔看进去，对面那一面壁上的孔也是画的，透进外面的天光
-  glow: `if(!plain){ vec3 fire=vec3(1.,.60,.27)*lamp; if(vCell.w<1.5) totalEmissiveRadiance+=fire*(1.10*exp(-uv0.x*uv0.x*5.5)+.05); else if(vCell.w<2.5){ float lay=floor(uv0.y+.001); vec2 e=vec2(fract(uv0.x+mod(lay,2.)*.5),fract(uv0.y))-.5; float in_=vCell.w>2.15?max(abs(e.x)/.285,abs(e.y)/.40):abs(e.x)/.372+abs(e.y)/.455, a=fwidth(in_); float k=smoothstep(1.+a,1.-a,in_)*(1.-.5*smoothstep(.4,1.2,a)); diffuseColor.rgb=mix(c*mix(1.,occ,.35),vec3(.05),k); totalEmissiveRadiance+=fire*k*(.62-.16*lay); } else if(vCell.w<3.5){ diffuseColor.rgb=c*.9; totalEmissiveRadiance+=fire*.30*smoothstep(.37,.18,uv0.x); } else { float lay=floor(uv0.y+.001); vec2 e=vec2(fract(uv0.x+mod(lay,2.)*.5),fract(uv0.y))-.5; float in_=vCell.w>4.15?max(abs(e.x)/.285,abs(e.y)/.40):abs(e.x)/.372+abs(e.y)/.455, a=fwidth(in_), k=lay>3.5?0.:smoothstep(1.+a,1.-a,in_)*(1.-.5*smoothstep(.4,1.2,a)); diffuseColor.rgb=mix(c*.8,vec3(0.),k); totalEmissiveRadiance+=mix(fire*(.62*exp(-uv0.y*.62)+.04),haze*.95,k); } }`,
-  after: AIR('*hollow') + ' reflectedLight.directDiffuse*=mix(1.,hollow,.45); if(lie){ vec3 g=mix(vec3(1.),grounded(feet,feetAt,wpos.xz,1.),smoothstep(-.12,.02,apart(feet,feetAt,wpos.xz))*footing*tune.y); reflectedLight.directDiffuse*=g; reflectedLight.indirectDiffuse*=g; }' };
+  glow: `if(!plain){ vec3 fire=vec3(1.,.60,.27)*lamp; if(vCell.w<1.5) diffuseColor.rgb*=.22, totalEmissiveRadiance+=fire*(1.10*exp(-uv0.x*uv0.x*5.5)+.05); else if(vCell.w<2.5){ float lay=floor(uv0.y+.001); vec2 e=vec2(fract(uv0.x+mod(lay,2.)*.5),fract(uv0.y))-.5; float in_=vCell.w>2.15?max(abs(e.x)/.285,abs(e.y)/.40):abs(e.x)/.372+abs(e.y)/.455, a=fwidth(in_); float k=smoothstep(1.+a,1.-a,in_)*(1.-.5*smoothstep(.4,1.2,a)); diffuseColor.rgb=mix(c*mix(1.,occ,.35),vec3(.05),k); totalEmissiveRadiance+=fire*k*(.62-.16*lay); } else if(vCell.w<3.5){ diffuseColor.rgb=c*.9; totalEmissiveRadiance+=fire*.30*smoothstep(.37,.18,uv0.x); } else { float lay=floor(uv0.y+.001); vec2 e=vec2(fract(uv0.x+mod(lay,2.)*.5),fract(uv0.y))-.5; float in_=vCell.w>4.15?max(abs(e.x)/.285,abs(e.y)/.40):abs(e.x)/.372+abs(e.y)/.455, a=fwidth(in_), k=lay>3.5?0.:smoothstep(1.+a,1.-a,in_)*(1.-.5*smoothstep(.4,1.2,a)); diffuseColor.rgb=mix(c*.8,vec3(0.),k); totalEmissiveRadiance+=mix(fire*(.62*exp(-uv0.y*.62)+.04),haze*.95,k); } }`,
+  after: AIR('*hollow') + ' reflectedLight.directDiffuse*=mix(1.,hollow,.45)*mix(1.,smoothstep(.62,1.,occ),.62); if(!lie){ float m_=max(abs(wpos.x),abs(wpos.z)); if(m_>48.6){ vec3 w_=m_>58.?vec3(0.,1.30,1.):m_>52.?vec3(1.76,1.44,1.):vec3(4.04,2.52,1.7); float e_=wpos.y-w_.x, u_=w_.y-e_, k_=(1.-.50*exp(-max(e_,0.)/.24))*(1.-.62*step(0.,u_)*exp(-u_/.30*w_.z/1.7)); reflectedLight.directDiffuse*=k_; reflectedLight.indirectDiffuse*=mix(1.,k_,.7); } } if(lie){ float d_=max(apart(feet,feetAt,wpos.xz),0.); vec3 g=mix(vec3(1.),vec3(1.-min(.88,.58*exp(-d_/.13)+.42*exp(-pow(d_/1.1,1.25)))),smoothstep(-.12,.02,apart(feet,feetAt,wpos.xz))*footing*tune.y); reflectedLight.directDiffuse*=g; reflectedLight.indirectDiffuse*=g; }' };
   const stone = shade(lambert({ shadowSide: T.DoubleSide }), 'stone' + low, STONE), stoneCut = shade(lambert({ shadowSide: T.DoubleSide }), 'cut' + low, { ...STONE, vhead: STONE.vhead + FADED.vhead, vert: STONE.vert + FADED.vert, head: STONE.head + FADED.head, cut: FADED.peek });
   // 地：近处的草坡、土路，远了就是 field() 那一片田。颜色 r 路、g 天光、b 离塔近（修过的草地）
   const soil = shade(lambert({ fog: false }), 'soil', { body: `
