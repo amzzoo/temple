@@ -22,6 +22,7 @@ import { BLOOMS, CLOUD_Y, RIM, ground, nandaPool, planTexture, rimRail, rimRows,
 import { PLAN, billows, heavens, materials, netTexture, noiseTexture, softDot, veils } from './traya-look.js';
 import { C, rgb, rnd, seedAt, span } from './traya-mould.js';
 import { foot } from './traya-summit.js';
+import { createTrayaDevas } from './traya-devas.js';
 import * as F from './traya-palaces.js';
 import { CROWN, PAIRS, blossom, cloudTuft, dayTree, planting, treeCrown, treeWood } from './traya-plants.js';
 
@@ -178,16 +179,18 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   const finer = () => { const job = later.shift(); if (!job || !root.parent) return; job(); setTimeout(finer, 60); }; if (later.length) setTimeout(finer, 400);
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
 
+  const devas = createTrayaDevas({ lowPower, renderer, scene, peek }); scene.add(devas.group); // 七位常住的天人（#785）：进场后才下载
+
   return {
-    root, field, heroes, prepass: { skip: (o) => /-far$|^stairs-(step|slab|link|root)|^(nets|water|far-peak)$/.test(o.name) }, // 先画深度（prepass.js）；最粗的一档和踏步挡不住什么，不做替身：各处省 0.2 到 1 毫秒，画面一点不变（#783）。网、水面、远峰只为少画三次，快慢一样；花、花台、伞、幡、台脚要留替身：不做的话每格反而慢 0.2 到 0.5 毫秒
+    root, field, heroes, npcs: devas.group, devas, prepass: { skip: (o) => /-far$|^stairs-(step|slab|link|root)|^(nets|water|far-peak)$/.test(o.name) }, // 先画深度（prepass.js）；最粗的一档和踏步挡不住什么，不做替身：各处省 0.2 到 1 毫秒，画面一点不变（#783）。网、水面、远峰只为少画三次，快慢一样；花、花台、伞、幡、台脚要留替身：不做的话每格反而慢 0.2 到 0.5 毫秒
     update(tms, focus, camera) {
       clock.value = tms * .001; far.update(tms);
-      if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus, camera); } else peek.value.w = 0; heroes.update(tms, focus, camera);
+      if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus, camera); } else peek.value.w = 0; heroes.update(tms, focus, camera); devas.update(tms, focus, camera);
       const a = ((Date.now() / 3600000 + 8) % 24 - 6) / 24 * Math.PI * 2; sky.sun.value.set(Math.cos(a), 0, Math.sin(a)); // 日绕须弥一圈是一天：早上在东，中午在南
       drift(motes, .5 * Math.sin(tms * .0004));
     },
     dispose() {
-      far.dispose(); arch.userData.map.dispose(); heroes.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      devas.dispose(); far.dispose(); arch.userData.map.dispose(); heroes.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose?.();
       env?.dispose(); delete scene.userData.ground; Object.assign(scene, look);
     },
