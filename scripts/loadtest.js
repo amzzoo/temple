@@ -6,7 +6,7 @@
 //   脚本只连本机或内网地址（127.0.0.1 / ::1 / localhost / 10.x / 172.16–31.x / 192.168.x），不连公网；而且先看 /health 确认服务器在压测模式，不是就不跑。
 //   /health 一定用 --url 的同一个主机和端口（不能另外指定），免得检查的是压测实例、连上的却是同机的正式实例。
 //   两台机器（压测机 + 开发机，同一地区）：服务器 HOST=开发机的内网 IP，压测机直接连那个内网地址，不用 SSH 通道（通道本身很吃 CPU，第十次）。
-//   压测由窗口 2 执行（CONTRIBUTING"压测"）。
+//   压测由窗口 1 安排（CONTRIBUTING"压测"）。
 //
 // 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress|churn|idle|sitall|maps|wasd  --shard i/n  --start-at <毫秒>
 // --shard i/n（分成几个进程压，用满压测机的每个核）：--n 是全部的人数，这个进程只开编号 ≡ i (mod n) 的模拟访客。
