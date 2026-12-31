@@ -1,4 +1,4 @@
-// 静山寺 · 高精度件的材质（#783，夜摩天佛塔、龙宫师子座）：同一套「金、宝、珠、缯」，光照所在的那个景自己的算式，所以换上时颜色接得上。
+// 静山寺 · 高精度件的材质（#783，夜摩天佛塔、龙宫、兜率天、忉利天的座）：同一套「金、宝、珠、缯」，光照所在的那个景自己的算式，所以换上时颜色接得上。
 // 金有三样：凹处深褐、铸出来的地微粗、棱上和线脚磨亮；宝石看得到里面；石里嵌的金花由花纹（carve-kit.js 的 maps）说哪里是金。不下载图片。
 // peel：会挡在镜头和人之间的那几件才打网点（discard），别的不带，显卡可以先比深度再上色。
 // fade：接 hero.js 的交叠用，{ uniforms, vert: { head, body }, frag: { head, body }, defines }（near-far.js 的 HERO_VERT、HERO_FRAG、heroUniforms），不给就一直是满的。
@@ -49,20 +49,51 @@ vec3 shine(Skin s,vec3 V){
   return veil(c,wpos,glow);
 }`;
 
-// air：景里的 GLSL（'sky' 用 yama-light.js 的 AIR，'sea' 用 naga-water.js 的 WATER + LIGHT）
-export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false, fade = null }) {
+// 兜率天：照 tushita-light.js 的 jewel 同一条算式（四面匀的天光、mirror 映出来的四周），所以换上时明暗接得上
+const TUSHITA = `
+vec3 shine(Skin s,vec3 V){
+  if(s.kind==2&&vKind.y<3.5){ float k=1.-s.gild; s.ao=mix(s.ao,vK.x,k*.6); s.base*=1.+.22*k; } // 白玉、淡琉璃的地是亮的
+  vec3 R=reflect(-V,s.N), e=mix(mirror(R),mirror(normalize(R+s.N*1.6)),smoothstep(.2,.7,s.rough))*mix(.45,1.,s.ao); float nl=dot(s.N,LAMP), key=max(nl*.72+.28,0.)*(.55+.45*s.sun), fr=pow(1.-s.nv,4.), spec=lobe(s.N,normalize(LAMP+V),s.rough); bool gem=s.kind==5||s.kind==6;
+  vec3 light=(around(s.N)+vec3(1.,.87,.69)*key*.74)*s.ao, stone=s.base*light+e*(gem?.10+.5*fr:.05+.40*fr)*(1.-s.rough)+vec3(1.,.93,.8)*spec*(gem?.30:.06)*s.ao, gold=s.base*(e*1.02+light*.26+vec3(1.,.93,.8)*spec*.5), c=mix(stone,gold,s.metal);
+  if(vKind.y>3.5&&vKind.y<4.5) c+=s.base*(1.-s.metal)*(.10+.34*max(0.,-nl)+.24*pow(1.-s.nv,2.)); // 瓣薄，透光
+  if(gem){ float k; vec3 f=within(s.N,V,k); c=c*.55+s.tint*s.ao*(mirror(f)*(.18+1.5*k*k*k)+.8*pow(max(.5-.5*nl,0.),2.)); if(s.kind==6) c+=s.tint*.55; }
+  return veil(c,wpos);
+}`;
+// 忉利天：照 trayastrimsa-scene.js 的天光（西南高处一道柔光、上下两色的天、反光的那一圈天），自己算一遍
+const TRAYA = `
+const vec3 LAMP=vec3(-.6137,.6137,.4949);
+vec3 envAt(vec3 v,float rough){ float h=v.y,t=atan(v.z,v.x),w=.02+rough*.35; vec3 o=mix(vec3(1.46,1.18,.80),vec3(.397,.584,.761),smoothstep(-w,.3+w,h)); o=mix(o,vec3(.029,.099,.325),smoothstep(.22-w,.8+w,h));
+  float row=.5+.5*sin(t*9.+2.*sin(t*2.)), eave=smoothstep(-.04-w,w,h)*(1.-smoothstep(.1+.08*row-w,.13+.08*row+w,h)); vec3 d=vec3(.571,.323,.091); o=mix(o,d*mix(.25,.8,row),eave*.6*(1.-rough*.5)); o=mix(o,d*(.4+.7*smoothstep(-1.,-.1,h)),1.-smoothstep(-.06-w,w,h));
+  float k=dot(v,vec3(-.5392,.5392,.6470)); return o+vec3(1.,.95,.84)*(mix(7.,1.6,rough)*smoothstep(.93-rough*.3,.985,k)+1.1*smoothstep(.6,.95,k))+vec3(1.,.93,.8)*1.6*(1.-rough)*smoothstep(.9,.97,cos(t*3.+.6))*smoothstep(.2,.3,h)*(1.-smoothstep(.5,.62,h)); }
+vec3 shine(Skin s,vec3 V){
+  vec3 R=reflect(-V,s.N), e=envAt(R,s.rough)*.55*mix(.4,1.,s.ao), soft=envAt(s.N,1.)*.55, sky=mix(vec3(.716,.456,.223),vec3(.791,.871,1.),s.N.y*.5+.5)*.197; float nl=max(dot(s.N,LAMP),0.), fr=pow(1.-s.nv,5.), spec=lobe(s.N,normalize(LAMP+V),s.rough)*nl; vec3 lamp=vec3(1.,.838,.604); bool gem=s.kind==5||s.kind==6;
+  vec3 light=(sky+soft*.8)*s.ao+lamp*.987*nl*mix(.55,1.,s.ao), stone=s.base*light+(gem?.09+.6*fr:.04+.5*fr)*(1.-s.rough)*e+lamp*spec*(gem?.35:.08), gold=s.base*(e*1.25+light*.24+lamp*spec*1.1)+fr*.2*(1.-s.rough)*e, c=mix(stone,gold,s.metal);
+  if(s.kind==4) c+=s.tint*pow(1.-s.nv,3.)*.25*s.ao;
+  if(gem){ float k; vec3 f=within(s.N,V,k); float back=max(-dot(s.N,LAMP),0.); c=c*.5+s.tint*s.ao*(envAt(f,.1)*(.12+1.1*k*k*k)+.3*back); if(s.kind==6) c+=s.tint*.6; }
+  return veil(c,wpos);
+}`;
+const PLACES = { sky: [SKY, 'vec3(.86,.50,.165)'], sea: [SEA, 'vec3(.72,.34,.06)'], tushita: [TUSHITA, 'vec3(.74,.46,.15)'], traya: [TRAYA, 'vec3(.80,.44,.10)'] }; // 光、嵌的金
+
+// air：景里的 GLSL（'sky' 用 yama-light.js 的 AIR，'sea' 用 naga-water.js 的 WATER + LIGHT，'tushita' 用 tushita-light.js 的 AIR，'traya' 用 traya-look.js 的 SKY 和雾）
+// sheer：薄纱，透光（帐身），不写深度
+export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false, fade = null, sheer = false }) {
   const sea = place === 'sea', mine = {}; for (const [k, v] of Object.entries(uniforms)) mine[k] = v; mine.peek ??= { value: new T.Vector4() }; mine.uCarve = { value: map };
   const share = `varying vec3 wpos,vN,vC; varying vec2 vU,vK; flat varying vec2 vKind; ${sea ? 'varying vec4 vD,vW; ' : ''}`;
   const m = new T.ShaderMaterial({
-    uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, defines: { ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
+    uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, transparent: sheer, depthWrite: !sheer, defines: { ...(sheer ? { SHEER: '' } : {}), ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
     vertexShader: `#define AT_VERTEX\n${share}attribute vec3 color; attribute vec4 aKind; ${fade?.vert.head ?? ''}${sea ? air : ''}
       void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=mat3(modelMatrix)*normal; vC=color; vU=uv; vKind=aKind.xy; vK=aKind.zw/255.; ${sea ? 'Place s=place(wpos); vD=s.fire; vW=s.way; ' : ''}gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`, // 换完的一边由 fade 把 gl_Position 收到画面外，所以放在最后
-    fragmentShader: `precision highp sampler2DArray; ${share}uniform vec4 peek; ${fade?.frag.head ?? ''}${air}\nconst vec3 GILT=${sea ? 'vec3(.72,.34,.06)' : 'vec3(.86,.50,.165)'};\n${SKIN}${sea ? SEA : SKY}
+    fragmentShader: `precision highp sampler2DArray; ${share}uniform vec4 peek; ${fade?.frag.head ?? ''}${air}\nconst vec3 GILT=${PLACES[place][1]};\n${SKIN}${PLACES[place][0]}
       void main(){ ${fade?.frag.body ?? ''}
         #ifdef PEEL
           if(wpos.y>peek.y-1.9){ ${PEEK} }
         #endif
-        vec3 V=normalize(cameraPosition-wpos); gl_FragColor=vec4(shine(skin(V),V),1.);
+        vec3 V=normalize(cameraPosition-wpos);
+        #ifdef SHEER
+          vec3 N=normalize(vN); float side=abs(dot(N,V)); if(dot(N,V)<0.) N=-N; gl_FragColor=vec4(veil(vC*vC*(around(N)+.55),wpos),.30+.30*pow(1.-side,1.5));
+        #else
+        gl_FragColor=vec4(shine(skin(V),V),1.);
+        #endif
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -71,12 +102,12 @@ export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false,
 }
 
 // 数字 → 画面：parts 一件一个 mesh，全部原点相同；peel 是会挡住人的那几件的名字
-export function assemble(T, made, { name, place, air, uniforms, peel = [], fade = null, low = false }) {
+export function assemble(T, made, { name, place, air, uniforms, peel = [], sheer = [], fade = null, low = false }) {
   const { size, layers, data } = made.map, map = new T.DataArrayTexture(data, size, size, layers); Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 8, needsUpdate: true });
-  const group = new T.Group(), kinds = new Map(), mat = (p) => { if (!kinds.has(p)) kinds.set(p, carveMaterial(T, { place, air, map, uniforms, peel: p, fade })); return kinds.get(p); }; group.name = name;
+  const group = new T.Group(), kinds = new Map(), mat = (p, thin) => { const k = `${p}${thin}`; if (!kinds.has(k)) kinds.set(k, carveMaterial(T, { place, air, map, uniforms, peel: p, fade, sheer: thin })); return kinds.get(k); }; group.name = name;
   for (const [k, p] of Object.entries(made.parts)) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2)); g.setAttribute('color', new T.BufferAttribute(p.color, 3, true)); g.setAttribute('aKind', new T.BufferAttribute(p.kind, 4)); g.setIndex(new T.BufferAttribute(p.index, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
-    const o = new T.Mesh(g, mat(peel.includes(k))); o.name = `${name}-${k}`; group.add(o);
+    const o = new T.Mesh(g, mat(peel.includes(k), sheer.includes(k))); if (sheer.includes(k)) o.renderOrder = 2; o.name = `${name}-${k}`; group.add(o);
   }
   group.userData.textures = [map]; group.userData.dispose = () => { for (const o of group.children) o.geometry.dispose(); for (const m of kinds.values()) m.dispose(); map.dispose(); }; return group;
 }

@@ -80,8 +80,8 @@ export class Shape {
     return this;
   }
   // 莲瓣：根在原点，往 y 长 L，宽 2w，朝 +z 鼓；curl 瓣尖往外翻多少，cup 两边往里收多少
-  petal({ w, L, curl = 0, cup = .2, belly = .1, ink, rim = null, nu = 4, nv = 6, ao = .45, thick = 0 }) {
-    const wide = (v) => w * Math.abs(Math.sin(Math.PI * clamp(.24 + .76 * v ** 1.12))) ** .88 * (v >= 1 ? 0 : 1);
+  petal({ w, L, curl = 0, cup = .2, belly = .1, ink, rim = null, nu = 4, nv = 6, ao = .45, thick = 0, keen = false }) { // keen：瓣尖收得更尖
+    const wide = (v) => keen ? (v >= 1 ? 0 : w * Math.sin(Math.PI * Math.min(1, .2 + .8 * v)) ** .8 * (1 - .45 * v ** 5)) : w * Math.abs(Math.sin(Math.PI * clamp(.24 + .76 * v ** 1.12))) ** .88 * (v >= 1 ? 0 : 1);
     const face = (dz, flip) => this.sheet(nu, nv, (a, v) => { const u = a * 2 - 1, x = wide(v) * u; return { p: [x, L * v, belly * Math.sin(Math.PI * Math.min(1, v * 1.08)) + curl * v ** 3.2 - cup * w * u * u * (1 - .5 * v) + dz], uv: [a, v], ao: mix(ao, 1, smooth(0, .5, v)), ink: rim && v > .82 ? rim : ink }; }, { ink, flip });
     face(0, true); if (thick) face(-thick, false); return this;
   }

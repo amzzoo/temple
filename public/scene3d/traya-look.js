@@ -13,7 +13,7 @@ export const glsl = (hex, k = 1) => { const [r, g, b] = rgb(hex, k); return `vec
 // 天色：下面是暖的光（日月在云下），上面是琉璃的蓝
 export const SKY = `vec3 heaven(vec3 d){ float h=d.y; vec3 c=mix(${glsl(0xe3e2dc)},${glsl(0xfbe6c0)},smoothstep(-.04,.06,h)); c=mix(c,${glsl(0xc3d6e2)},smoothstep(.05,.2,h)); c=mix(c,${glsl(0x6ba0d2)},smoothstep(.13,.5,h)); c=mix(c,${glsl(0x3563ab)},smoothstep(.42,.95,h));
   float s=dot(normalize(d.xz+vec2(1e-4)),vec2(-.53,.85)); return c*(1.+.1*s*(1.-smoothstep(.0,.5,h)))+vec3(.10,.065,.02)*smoothstep(.2,1.,s)*(1.-smoothstep(.0,.35,abs(h))); }`;
-const HAZE = `{ vec3 to=wpos-cameraPosition; float fd=length(to); to/=fd; float fa=(1.-exp(-pow(fd*.0028*mix(1.,.52,smoothstep(12.,80.,cameraPosition.y)),1.55)))*mix(1.,.6,smoothstep(0.,90.,wpos.y))*.94; gl_FragColor.rgb=mix(gl_FragColor.rgb,heaven(vec3(to.x,clamp(to.y*.6+.015,.0,.3),to.z)),fa); }`;
+export const HAZE = `{ vec3 to=wpos-cameraPosition; float fd=length(to); to/=fd; float fa=(1.-exp(-pow(fd*.0028*mix(1.,.52,smoothstep(12.,80.,cameraPosition.y)),1.55)))*mix(1.,.6,smoothstep(0.,90.,wpos.y))*.94; gl_FragColor.rgb=mix(gl_FragColor.rgb,heaven(vec3(to.x,clamp(to.y*.6+.015,.0,.3),to.z)),fa); }`;
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 // 镜头和访客之间的东西打成网点
 const PEEK = `if(peek.w>.5){ vec3 ab=peek.xyz-cameraPosition, ap=wpos-cameraPosition; float t=dot(ap,ab)/dot(ab,ab); if(t>.0&&t<.9){ float d=length(ap-ab*t); if(d<.9+${DOTS}) discard; } }\n`;
