@@ -12,6 +12,7 @@ import { elevation as tushitaHeight } from './shared/tushita.js';
 import { elevation as peakHeight } from './shared/gijjhakuta.js';
 import { elevation as foguangHeight } from './shared/foguang.js';
 import { elevation as samyeHeight } from './shared/samye.js';
+import { elevation as vimalakirtiHeight } from './shared/vimalakirti.js';
 import { elevation as jingshansongHeight } from './shared/jingshansong.js';
 import { elevation as mogaoHeight } from './shared/mogao.js';
 import { elevation as songyueHeight } from './shared/songyue.js';
@@ -254,6 +255,7 @@ const REALMS = {
   ajanta: { elevation: (x, z) => ajantaHeight(x, z), load: () => import('./scene3d/ajanta-scene.js'), models: [] },
   toshodaiji: { elevation: (x, z) => toshoHeight(x, z), load: () => import('./scene3d/toshodaiji-scene.js'), models: [] },
   borobudur: { elevation: (x, z) => borobudurHeight(x, z), load: () => import('./scene3d/borobudur-scene.js'), models: [] },
+  vimalakirti: { elevation: (x, z) => vimalakirtiHeight(x, z), load: () => import('./scene3d/vimalakirti-scene.js'), models: [] },
   thaiforest: { elevation: (x, z) => thaiForestHeight(x, z), load: () => import('./scene3d/thaiforest-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);

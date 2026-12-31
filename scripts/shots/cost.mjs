@@ -3,7 +3,7 @@
 // 显卡会自己降频，两次打开能差六成：每一处先量一张固定的「标准画面」（bench），两次打开要比，先照它折算。
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/cost.mjs <结果.json> [地图,地图…|all] [标：phone 手机画质也量、why 找出花在哪里、pics 拍图、pair 同一格里比有没有「先画深度」、try 没用这一招的地方也试、each 还超过的角度一件件藏起来量、desk=地图,地图 一般画质只量这几处]
 import fs from 'node:fs'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
-export const MAPS = 'trayastrimsa sumeru yama tushita nirmanarati paranirmita jeta foguang samye jingshansong mogao gijjhakuta naga mountain nalanda bamboo songyue sanchi ajanta toshodaiji borobudur thaiforest'.split(' ');
+export const MAPS = 'trayastrimsa sumeru yama tushita nirmanarati paranirmita jeta foguang samye jingshansong mogao gijjhakuta naga mountain nalanda bamboo songyue sanchi ajanta toshodaiji borobudur thaiforest vimalakirti'.split(' ');
 export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   trayastrimsa: [[-204.4, 114.4, 4.71], [47, 80, 4.71], [0, 201, 0]],
   sumeru: [[0, 30, 0], [2, -72, 1.57], [2, -72, 0]],
