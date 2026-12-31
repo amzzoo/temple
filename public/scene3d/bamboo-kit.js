@@ -16,10 +16,10 @@ export function leafAtlas(seed = 41) {
     // 小枝：从上面中间往两边垂
     const twigs = [-1, 0, 1].map((s) => (t) => [H / 2 + s * 84 * t + 14 * sin(t * 3 + s + cell), H - 14 - 150 * t * t - 36 * t * abs(s)]);
     for (const twig of twigs) for (let t = 0; t <= 1; t += .006) { const [x, y] = twig(t); dot(x, y, .5); dot(x + 1, y, .5); }
-    for (let n = 0; n < 34; n++) {
-      const twig = twigs[n % 3], t = .12 + .88 * r(), [x0, y0] = twig(t), a = -PI / 2 + (r() - .5) * 2.3, len = 56 + r() * 46, wide = 5.2 + r() * 3.4, k = .62 + r() * .5, bend = (r() - .5) * .5;
+    for (let n = 0; n < 22; n++) {
+      const twig = twigs[n % 3], t = .12 + .88 * r(), [x0, y0] = twig(t), a = -PI / 2 + (r() - .5) * 2.3, len = 74 + r() * 52, wide = 6 + r() * 3, k = .46 + r() * .68, bend = (r() - .5) * .5;
       for (let s = 0; s < len; s += .6) {
-        const f = s / len, w = wide * sin(PI * min(1, .08 + f * .92)) ** .7 * (1 - .35 * f), aa = a + bend * f - .35 * f * f * Math.sign(cos(a)), x = x0 + cos(aa) * s, y = y0 + sin(aa) * s;
+        const f = s / len, w = wide * sin(PI * min(1, .1 + f * .9)) ** .8 * (1 - .55 * f), aa = a + bend * f - .35 * f * f * Math.sign(cos(a)), x = x0 + cos(aa) * s, y = y0 + sin(aa) * s;
         for (let d = -w; d <= w; d += .7) dot(x - sin(aa) * d, y + cos(aa) * d, abs(d) < .8 ? k * 1.16 : d > 0 ? k : k * .86);
       }
     }
@@ -67,7 +67,7 @@ export function clump(seed, { culms, segs, sides, cards, card, high, reach, lean
       // 卡片：axis 往下垂，side 横着
       const ax = [cos(yaw) * sin(tip) * size, -cos(tip) * size, sin(yaw) * sin(tip) * size], sd = [-sin(yaw) * size * .55, range(-.18, .18) * size, cos(yaw) * size * .55];
       norm.set(x, 0, z).normalize().multiplyScalar(.75); norm.y = 1; norm.x += range(-.4, .4); norm.z += range(-.4, .4); norm.normalize();
-      const tone = r(), deep = .66 + .34 * min(1, max(0, (t - from) * 1.6)); col.set(tone < .06 ? 0xd8c25e : tone < .3 ? 0x5c8a2e : tone < .72 ? 0x86b23c : 0xb2cc52).multiplyScalar(deep * range(.88, 1.12));
+      const tone = r(), deep = .66 + .34 * min(1, max(0, (t - from) * 1.6)); col.set(tone < .03 ? 0xb3a448 : tone < .34 ? 0x2f5c24 : tone < .76 ? 0x4c7c2c : 0x719a36).multiplyScalar(deep * range(.88, 1.12));
       const cell = (r() * 4) | 0, u0 = (cell & 1) * .5, v0 = (cell >> 1) * .5, n = [norm.x, norm.y, norm.z];
       const P = (i2, j) => [x + sd[0] * i2 - ax[0] * .06 + ax[0] * j, y + sd[1] * i2 - ax[1] * .06 + ax[1] * j, z + sd[2] * i2 - ax[2] * .06 + ax[2] * j];
       const c4 = [[P(-1, 0), [u0, v0 + .5]], [P(1, 0), [u0 + .5, v0 + .5]], [P(1, 1.1), [u0 + .5, v0]], [P(-1, 1.1), [u0, v0]]];
@@ -83,13 +83,13 @@ export function bambooMaterials(wind, { leafMap, culmMap }) {
   const patch = (m, leaf) => {
     m.onBeforeCompile = (s) => {
       s.uniforms.wind = wind; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n{ ${sway} }`);
-      if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal); nonPerturbedNormal=normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(.26,.30,.14);');
+      if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal); nonPerturbedNormal=normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(.14,.20,.09);');
     };
     m.customProgramCacheKey = () => (leaf ? 'bamboo-leaf' : 'bamboo-culm');
     return m;
   };
   return {
-    leaf: patch(new T.MeshLambertMaterial({ name: 'bamboo-leaf', map: leafMap, vertexColors: true, side: T.DoubleSide, alphaTest: .36 }), true),
+    leaf: patch(new T.MeshLambertMaterial({ name: 'bamboo-leaf', map: leafMap, vertexColors: true, side: T.DoubleSide, alphaTest: .42 }), true),
     culm: patch(new T.MeshStandardMaterial({ name: 'bamboo-culm', map: culmMap, vertexColors: true, roughness: .5, emissive: 0x161c08 }), false),
   };
 }

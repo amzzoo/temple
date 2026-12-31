@@ -9,6 +9,7 @@ import { textures, uniforms, materials, sky, fog, shafts, SUN } from './sanchi-l
 import { random, vnoise, thatchRoof, thatchMaterials, mergeGeometries, mudTexture } from './thatch.js';
 import { leafAtlas, culmTexture, clump, bambooMaterials } from './bamboo-kit.js';
 import { litterTexture, groundMaterial, water as ponds } from './bamboo-ground.js';
+import { loadPlazaBuddha } from './plaza-buddha.js';
 import { pacer } from './warm.js';
 
 // [眼点, 看向]：进门、池边、讲堂、竹林里、金佛亭
@@ -41,6 +42,8 @@ function bin() {
   return { tri, quad, smooth, box, tube, build, get tris() { return p.length / 9; } };
 }
 
+const SEAT = .96, TOP = 3.08; // 佛像坐在原来那两层座上，总高和原来一样
+
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   const pause = pacer(signal), tex = await textures(lowPower, pause), U = uniforms(tex), mat = materials(tex, U, lowPower), root = new T.Group(); root.name = 'bamboo';
   const r = random(302), range = (a, b) => a + (b - a) * r();
@@ -50,7 +53,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const thatched = thatchMaterials(), mudMap = mudTexture(), made = [leafMap, culmMap, litter, mudMap, thatched.body.map, thatched.fringe.map];
   const green = bambooMaterials(U.tick, { leafMap, culmMap });
   const add = (name, g, m, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
-  const old = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = fog(); scene.fog.color.set(0xc3d0a8); scene.fog.density = .0075; U.hazeCol.value.set(0xc3d0a8);
+  const old = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = fog(); scene.fog.color.set(0xa9bca6); scene.fog.density = .0062; U.hazeCol.value.set(0xa9bca6);
 
   const hemi = new T.HemisphereLight(0xd4e6da, 0x6f6a3c, 1.75), sun = new T.DirectionalLight(0xffd898, 4.9); sun.position.copy(SUN).add(new T.Vector3(-.2, .85, .25)).normalize().multiplyScalar(150);
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 66, bottom: -66, near: 40, far: 290 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.intensity = .86; root.add(hemi, sun, sun.target);
@@ -135,10 +138,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     mud.box(p.x, .18, p.z, 10, .36, 7, 0xd2b98e);
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) wood.tube([p.x + i * px, .3, p.z + j * pz], [p.x + i * px, 3.3, p.z + j * pz], .21, .18, 8, 0x6a4a2e);
     for (const j of [-1, 1]) wood.box(p.x, 3.3, p.z + j * pz, 2 * px + .9, .22, .24, 0x55402c); for (const i of [-1, 1]) wood.box(p.x + i * px, 3.24, p.z, .22, .2, 2 * pz + .9, 0x55402c);
-    wood.box(p.x, 3.2, p.z, w - .6, .22, d - .6, 0x6a4a2e);
-    const c = [[-.707, -.707], [.707, -.707], [.707, .707], [-.707, .707]].map(([x, z]) => [p.x + x * w * .72, 3.3, p.z + z * d * .72]); for (let e = 0; e < 4; e++) wood.tri(c[e], [p.x, 5, p.z], c[(e + 1) % 4], 0x5b3a2a);
+    roofs.push(thatchRoof({ x: p.x, z: p.z, w: w * 1.03, d: d * 1.05, eave: 3.3, rise: 1.45, ridge: 3, thick: .3, seed: 17, seg: lowPower ? 36 : 52, rows: lowPower ? 5 : 7, fringes: [0, .5] }));
     const ring = (y, h, r0, r1, hex) => gold.tube([STATUE.x, y - h / 2, STATUE.z], [STATUE.x, y + h / 2, STATUE.z], r0, r1, 18, hex, 1, true);
-    ring(.25, .5, 1.35, 1.25, 0x9a7f5a); ring(.73, .46, .96, .96, 0xc98a33); ring(1.2, .5, .85, .72, 0xa65c21); ring(1.97, 1.05, .55, .38, 0xc98a33); { const g = new T.SphereGeometry(.3, 14, 10).toNonIndexed(), a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) gold.tri(...[0, 3, 6].map((o) => [STATUE.x + a[i + o], 2.78 + a[i + o + 1], STATUE.z + a[i + o + 2]]), 0xc98a33); g.dispose(); }
+    ring(.25, .5, 1.35, 1.25, 0x9a7f5a); ring(.73, .46, .96, .96, 0xc98a33);
     const lamp = new T.PointLight(0xffc878, 14, 11, 1.8); lamp.position.set(STATUE.x, 2.6, STATUE.z + 3); root.add(lamp); // 只补光
   }
   for (const s of [-1, 1]) post(s * 2.7, GATE_Z, 0, 6.6, .24);
@@ -173,8 +175,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   for (const side of [-1, 1]) {
     for (const [z, s] of [[12, .84], [20, .92]]) put('arch', side * 5.9, z, s, inward(side) + range(-.3, .3));
     for (let z = -56; z <= 56; z += 7.6) { const zz = z + range(-1.4, 1.4); if (free(side * 23.6, zz)) put('arch', side * range(23.2, 24.6), zz, range(.85, 1.12), inward(side) + range(-.5, .5)); }
-    for (let z = -59; z <= 58; z += lowPower ? 7.5 : 6.2) for (const [x, off] of [[27.5, 2.4], [32.5, 0]]) { const zz = z + off + range(-1.5, 1.5); if (free(side * x, zz)) put('near', side * (x + range(-1.3, 1.3)), zz, range(.8, 1.15)); }
-    for (let z = -64; z <= 66; z += lowPower ? 8.5 : 6) for (const x of [39, 46, 54]) { const zz = z + range(-2.4, 2.4); if (abs(zz - CROSS_ROAD.z) > 3.2 || x > 50) put('wall', side * (x + range(-2.4, 2.4)), zz, range(.9, 1.35)); }
+    for (let z = -59; z <= 58; z += lowPower ? 8.6 : 7.4) for (const [x, off] of [[27.5, 2.4], [32.5, 0]]) { const zz = z + off + range(-1.5, 1.5); if (free(side * x, zz)) put('near', side * (x + range(-1.3, 1.3)), zz, range(.8, 1.15)); }
+    for (let z = -64; z <= 66; z += lowPower ? 9.5 : 7.4) for (const x of [39, 46, 54]) { const zz = z + range(-2.4, 2.4); if (abs(zz - CROSS_ROAD.z) > 3.2 || x > 50) put('wall', side * (x + range(-2.4, 2.4)), zz, range(.9, 1.35)); }
   }
   for (let x = -20; x <= 20; x += 5) if (abs(x) > 4) { put('near', x + range(-1.2, 1.2), -57 + range(-1.5, 1), range(.8, 1.1)); put('near', x + range(-1.2, 1.2), 55.5 + range(-1, 1.5), range(.7, 1)); }
   for (let x = -38; x <= 38; x += lowPower ? 7 : 5) for (const z of [-66, -74]) if (abs(x) > 3 || z < -70) put('wall', x + range(-2, 2), z + range(-2, 2), range(.95, 1.4));
@@ -199,9 +201,9 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     const g = [], u = [], c = [], col = new T.Color();
     const wall = (ax, az, bx, bz) => {
       const len = hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
-      for (let t = 0; t < len; t += 3.4) for (const [y, h, k] of [[-1, 9, .42], [5, 8, .62], [9.5, 7.5, .85]]) {
+      for (let t = 0; t < len; t += 3.9) for (const [y, h, k] of [[-1, 9, .42], [5, 8, .62], [9.5, 7.5, .85]]) {
         const w = range(4.5, 7), x = ax + dx * t + range(-1.5, 1.5), z = az + dz * t + range(-1.5, 1.5), y0 = y + range(-1.5, 1.5) + rise(x, z) * .5, cell = (r() * 4) | 0, u0 = (cell & 1) * .5, v0 = (cell >> 1) * .5;
-        col.set([0x6a9434, 0x84aa40, 0x5c822e][(r() * 3) | 0]).multiplyScalar(k * range(.9, 1.15));
+        col.set([0x35601f, 0x47742a, 0x274a1c][(r() * 3) | 0]).multiplyScalar(k * range(.9, 1.15));
         for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { g.push(x + dx * (i - .5) * w, y0 + j * h, z + dz * (i - .5) * w); u.push(u0 + i * .5, v0 + j * .5); c.push(col.r, col.g, col.b); }
       }
     };
@@ -224,6 +226,13 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   root.add(shafts(U, sheets));
   scene.add(root);
 
+  // 大殿那尊金佛坐像（同一个档、同一套贴图和反射）：下载到了再摆上
+  let statue = null, gone = false;
+  if (renderer) loadPlazaBuddha().then((asset) => {
+    if (gone) return asset.dispose();
+    asset.prepareReflection(renderer); statue = asset; const { mesh } = asset, box = (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox), k = (TOP - SEAT) / (box.max.y - box.min.y);
+    mesh.scale.setScalar(k); mesh.position.set(STATUE.x, SEAT - box.min.y * k, STATUE.z); mesh.material.envMapIntensity = 1.1; root.add(mesh); renderer.shadowMap.needsUpdate = true; shot = min(shot, 1);
+  }).catch((e) => console.warn('[bamboo] 佛像', e));
   let born = 0, shot = 0;
   return {
     root, sun, far: 420, first: /land|water|sky/, birds: .8,
@@ -235,7 +244,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
       if (shot < 2 && tms - born >= shot * 2500) { shot++; if (kept) renderer.shadowMap.needsUpdate = true; wet.capture(); }
     },
     dispose() {
-      root.removeFromParent(); wet.dispose(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) m?.dispose(); }); for (const t of [...Object.values(tex), ...made, ...cushionKit]) t.dispose(); sun.shadow.dispose(); Object.assign(scene, old);
+      gone = true; if (statue) { root.remove(statue.mesh); statue.dispose(); } root.removeFromParent(); wet.dispose(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) m?.dispose(); }); for (const t of [...Object.values(tex), ...made, ...cushionKit]) t.dispose(); sun.shadow.dispose(); Object.assign(scene, old);
       if (kept) { renderer.shadowMap.enabled = kept.on; renderer.shadowMap.autoUpdate = kept.auto; renderer.shadowMap.type = kept.type; renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; renderer.shadowMap.needsUpdate = true; }
     },
   };

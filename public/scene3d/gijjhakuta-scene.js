@@ -2,10 +2,11 @@
 // 近处：山坡、石阶和岩石、草木、叶簇四批；远处两批在 gijjhakuta-far.js；光、空气、材质在 gijjhakuta-light.js。
 import * as T from '../vendor/three.module.min.js';
 import {path,steps,station,at} from '../shared/gijjhakuta.js';
-import {materials,skyMesh,castShadows,holes,touching} from './gijjhakuta-light.js';
+import {materials,skyMesh,castShadows,holes,touching,SUN} from './gijjhakuta-light.js';
 import {farView} from './gijjhakuta-far.js';
 import {ground} from './gijjhakuta-ground.js';
 import {beak} from './gijjhakuta-beak.js';
+import {thatchRoof,mergeGeometries,strawTexture,fringeTexture} from './thatch.js';
 
 const {sin,cos,abs,hypot,max,min,PI,floor}=Math, TAU=PI*2;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -281,7 +282,7 @@ export function* building({scene,lowPower=false}){
   // 近处的草房：圆的泥墙（下深上浅、有裂缝和草筋）、有深度的门洞、又厚又圆的草顶、檐口和坡上垂着长短不齐的草梢。
   // 样子照参考图（Gadaba 的圆草房，颜色取素的），和竹林精舍的草顶一个做法；尺寸是设计
   function nearHut(x,z,R,foot,top,r){
-    const seg=30,turn=r(0,TAU),eave=top+1.46,rise=R*r(.8,.95),W=R*.84,dirt=[0xc29a72,0xb8906a,0xcaa47c][floor(r(0,2.99))],upper=0xd9c4a0,straw=[0xb59a60,0xa9905a,0xbba46c][floor(r(0,2.99))],dry=[0xd8c48c,0x8a7447,0xc7ae72,0x9d8f68];
+    const turn=r(0,TAU),eave=top+1.46,rise=R*r(.8,.95),W=R*.84,dirt=[0xc29a72,0xb8906a,0xcaa47c][floor(r(0,2.99))],upper=0xd9c4a0;
     const on=(a,rad,h,ao=1)=>[x+rad*cos(a),h,z+rad*sin(a),ao],nor=(a,u=0)=>{const l=hypot(1,u);return [cos(a)/l,u/l,sin(a)/l]};
     // 门朝最近的一段路
     let face=0,best=1/0;for(let k=0;k<12;k++){const a=k*TAU/12,d=station(x+4*cos(a),z+4*sin(a)).d;if(d<best){best=d;face=a}}
@@ -303,24 +304,18 @@ export function* building({scene,lowPower=false}){
     const mark=(a,y,da,dy,wide,hex)=>{const out=W*(y<mid?1.04-.04*(y-foot)/(mid-foot):1)+.012;tri(on(a,out,y),on(a+wide,out,y),on(a+da,out,y+dy),hex,1)};
     for(let c=0;c<5;c++){let a=face+r(half+.3,TAU-half-.3),y=eave-r(0,.3);for(let j=0;j<4;j++){const da=r(-.07,.07),dy=-r(.1,.24);mark(a,y,da,dy,.016,0x6a5139);a+=da;y+=dy}}
     for(let c=0;c<24;c++)mark(face+r(half+.1,TAU-half-.1),r(top,eave-.1),r(-.09,.09),r(-.05,.08),.01,0xe2c78e);
-    // 草顶：圆而厚
-    const prof=[[R*1.0,eave-.02],[R*1.15,eave-.1],[R*1.22,eave+.07],[R*1.17,eave+.24],[R*.94,eave+rise*.55],[R*.62,eave+rise*.9],[R*.28,eave+rise*1.08],[.04,eave+rise*1.14]];
-    const lump=[...Array(seg)].map(()=>r(.97,1.035));
-    const rad=(t,i)=>{const k=floor(t)%seg,f=t-floor(t);return prof[i][0]*(lump[k]*(1-f)+lump[(k+1)%seg]*f)};
-    const P=(k,i)=>on(turn+k*TAU/seg,rad(k,i),prof[i][1],i<1?.55:i<2?.8:1),N=(k,i)=>{const p=prof[max(0,i-1)],q=prof[min(prof.length-1,i+1)],dr=q[0]-p[0],dh=q[1]-p[1],l=hypot(dr,dh)||1,a=turn+k*TAU/seg;return [dh/l*cos(a),-dr/l,dh/l*sin(a)]};
-    for(let k=0;k<seg;k++)for(let i=0;i+1<prof.length;i++)quad(P(k,i),P(k+1,i),P(k+1,i+1),P(k,i+1),straw,r(.93,1.07),[N(k,i),N(k+1,i),N(k+1,i+1),N(k,i+1)]);
-    for(let k=0;k<seg;k++)quad(on(turn+k*TAU/seg,W*.9,eave+.06,.5),on(turn+(k+1)*TAU/seg,W*.9,eave+.06,.5),P(k+1,1),P(k,1),0x6a552f);
-    // 顺坡的一根根草（深浅不一），不是一瓣一瓣
-    for(let c=0;c<150;c++){const i=2+floor(r(0,4.99)),t=r(0,seg),a=turn+t*TAU/seg,f=r(0,.45),g=min(1,f+r(.45,.9)),at=(q,da)=>on(a+da,rad(t,i)*(1-q)+rad(t,i+1)*q+.018,prof[i][1]*(1-q)+prof[i+1][1]*q+.008),w=.018/max(.3,prof[i][0]);
-      tri(at(g,r(-.04,.04)),at(f,-w),at(f,w),dry[floor(r(0,3.99))],1,[nor(a,.8),nor(a,.8),nor(a,.8)]);}
-    // 垂下来的草梢：细、密、长短不一
-    for(const [i,count,hang,out] of [[2,96,.28,.03],[1,64,.2,0],[4,48,.16,.05]])for(let t=0;t<count;t++){
-      const u=(t+r(0,.8))*seg/count,a=turn+u*TAU/seg,d=rad(u,i),h=prof[i][1]+.02,w=.55*PI/count;
-      tri(on(a-w,d+.02,h),on(a+w,d+.02,h),on(a+r(-w,w),d+out+.02,h-hang*r(.35,1.3),.85),r(0,1)<.6?straw:dry[floor(r(0,3.99))],r(.85,1.12),[nor(a,.5),nor(a,.5),nor(a,.5)]);
+    // 草顶：和竹林精舍讲堂同一套草丝（thatch.js），颜色是干草黄褐。这一处的材质不吃场景灯光，明暗直接算进顶点色
+    const roof=thatchRoof({x,z,w:R*2.36,d:R*2.36,eave:eave-.06,rise:rise*.95,thick:.34,square:2,seed:floor(r(1,90)),seg:30,rows:5,fringes:[0,.45],ridgeRoll:false});
+    for(const k of ['body','fringe']){const g=roof[k],c=g.attributes.color,n=g.attributes.normal;
+      for(let i=0;i<c.count;i++){let [u,v,w]=[n.getX(i),n.getY(i),n.getZ(i)];if(v<0){u=-u;v=-v;w=-w}const s=max(0,u*SUN.x+v*SUN.y+w*SUN.z),up=v*.5+.5;
+        c.setXYZ(i,c.getX(i)*.66*(2.3*s*.75+mix(.3,.45,up)),c.getY(i)*.52*(1.86*s*.75+mix(.235,.56,up)),c.getZ(i)*.46*(1.36*s*.75+mix(.16,.7,up)));}
+      thatched[k].push(g);
     }
+    // 里面衬一个看不见的锥：影子照它算，也挡住从檐下往上看的空
+    for(let k=0;k<10;k++)tri(on(turn+k*TAU/10,R*1.02,eave+.06,.5),on(turn+(k+1)*TAU/10,R*1.02,eave+.06,.5),[x,eave+rise*.8,z,.5],0x6a552f);
   }
   // 小草房：《四分律》卷50「於耆闍崛山作六十別房」。散在坡上石间，只做几间看得出是房的；样子、位置、间数是设计（docs/sutra/places/gijjhakuta.md）
-  const huts=[];
+  const huts=[],thatched={body:[],fringe:[]};
   {
     let own=50060;const r=(a,b)=>mix(a,b,(own=Math.imul(1664525,own)+1013904223>>>0)/4294967296);
     for(const [near,count,d0,d1] of [[true,9,6.2,13],[false,15,17,46]])for(let tries=0,made=0;made<count&&tries<6000;tries++){
@@ -411,9 +406,11 @@ export function* building({scene,lowPower=false}){
     quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),c,own,[m(-1,-1),m(1,-1),m(1,1),m(-1,1)]);uv.push(0,0,1,0,1,1,1,1,0,1,0,0);
   }
   yield;batch('leaves',mats.leaves,uv);
+  { const straw=strawTexture(),tips=fringeTexture();
+    for(const [name,key,o] of [['thatch','body',{map:straw}],['thatch-fringe','fringe',{map:tips,alphaTest:.4}]]){const mesh=new T.Mesh(mergeGeometries(thatched[key]),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,...o}));mesh.name=name;mesh.renderOrder=2;root.add(mesh)} }
   yield;mats.share.contact.value=yield* touching(pits,S);
   yield;mats.share.high.value=yield* castShadows(sheets,lowPower,{data:pixels,n:M});
   const far=yield* farView(root,lowPower,tex);
   const before=scene.onBeforeRender,{peek}=mats.share;scene.onBeforeRender=(_r,_s,camera)=>{if(camera.isPerspectiveCamera)for(const f of peeks)f(camera.position,peek.value,peek.value.w>.5)};
-  return {root,share:mats.share,far,update(){},dispose(){root.removeFromParent();scene.onBeforeRender=before;scene.fog=oldFog;for(const u of Object.values(mats.share))u.value?.isTexture&&u.value.dispose();root.traverse(o=>{o.material?.uniforms?.map?.value?.dispose();o.geometry?.dispose();for(const m of [o.material].flat())m?.dispose()})}};
+  return {root,share:mats.share,far,update(){},dispose(){root.removeFromParent();scene.onBeforeRender=before;scene.fog=oldFog;for(const u of Object.values(mats.share))u.value?.isTexture&&u.value.dispose();root.traverse(o=>{o.material?.uniforms?.map?.value?.dispose();o.material?.map?.dispose?.();o.geometry?.dispose();for(const m of [o.material].flat())m?.dispose()})}};
 }
