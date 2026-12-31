@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "tushita", "name": "seat", "ref": "feat/tushita-seat", "views": {"seat": {"at": [30, -12], "cam": [0, 0.1, 7]}, "high": {"eye": [-40, 95, 90], "look": [25, 10, -75]}, "all": {"eye": [60, 150, 300], "look": [10, 0, -20]}, "gate": {"at": [-52, 134], "cam": [0.785, 0.1, 7]}, "tower": {"at": [52, -50], "cam": [0.25, 0.02, 7]}, "mani": {"at": [116, 20], "cam": [-0.96, 0.06, 7]}}}, {"map": "tushita", "name": "seat-phone", "ref": "feat/tushita-seat", "phone": true, "views": {"clear": {"at": [0, 234], "cam": [-0.109, 0.155, 6.6]}}}, {"map": "paranirmita", "name": "peaks", "ref": "feat/tushita-seat", "views": {"far": {"eye": [0, 45, 150], "look": [0, 120, -600]}, "west": {"eye": [-30, 50, 20], "look": [-420, 230, -900]}}}]}
