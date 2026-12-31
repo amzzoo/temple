@@ -1,5 +1,5 @@
 // 静山寺 · 泰国东北森林道场（#782）的画面：二十世纪前半，雨安居中段，雨后的清晨，托钵以前。位置和尺寸只从 shared/thaiforest.js 读；哪些有依据、哪些是设计见 docs/sutra/places/thai-forest.md。
-// 光、雾、贴图 thaiforest-look.js，草木 thaiforest-trees.js，房舍用具 thaiforest-huts.js，地面、光柱、水珠在 thaiforest-land.js。没有下载，全部是程序算的。
+// 光、雾、贴图 thaiforest-look.js，草木 thaiforest-trees.js，房舍用具 thaiforest-huts.js，地面、光柱、水珠在 thaiforest-land.js。地方全部是程序算的，没有下载；只有比丘要下载（bhikkhu.js，主景之后）。
 // 镜头、访客、点地面由 realm.js 做。三位比丘（经行、打水、洗钵）在 thaiforest-monks.js，看不到大家时不画，只留钵、扫帚、晾着的袈裟。
 import * as T from '../vendor/three.module.min.js';
 import { reseed } from './foguang-kit.js';
