@@ -122,6 +122,7 @@
 - 他化自在天 `paranirmita`（#716，PROTOCOL 64）：化乐天最北边 `toParanirmita` 带子上去，他化自在天最南边的 `toNirmanarati` 回来，落在化乐天 `arrive.paranirmita`。欲界最高一层，没有再往上的出口。送到身边的宝物只是本机画面，不进协议。消息格式没变。
 - 龙宫扩大重做（#762，PROTOCOL 66）：`shared/naga.js` 的尺寸、挡路全换了；龙宫可以飞（海边起飞、顺着宝阶进海是 #788 加的）。消息格式、出口、`?go=naga` 没变。
 - 莫高窟 `mogao`（#738，PROTOCOL 63）：山水寺院松风院南边多了一条小路（`shared/land.js` 的 `SANDWAY`，设计），尽头的 `toMogao` 带子过去；莫高窟东岸沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.mogao`。消息格式没变。
+- 净琉璃世界 `vaidurya`（#794）：山水寺院藏寺前院东边多了一座石台（`shared/land.js` 的 `DAWN`，设计），尽头的 `toVaidurya` 带子过去；城外大道最西边的 `toMountain` 回来，落在山水寺院 `arrive.vaidurya`。能飞（`fly: true`）。消息格式没变。
 - 嵩岳寺 `songyue`（#763，PROTOCOL 65）：山水寺院菩提林北边多了一条小路（`shared/land.js` 的 `HILLWAY`，设计），尽头的 `toSongyue` 带子过去；嵩岳寺山路最南边的 `toMountain` 回来，落在山水寺院 `arrive.songyue`。消息格式没变。
 - 桑奇大塔 `sanchi`（#771，PROTOCOL 67）：祇园门外的大路往南（`shared/jeta.js` 的 `SOUTH`，设计），尽头的 `toSanchi` 带子过去；桑奇山路最南边的 `toJeta` 回来，落在祇园 `arrive.sanchi`。两处实际相距很远，连在一起是设计。消息格式没变。
 - 阿旃陀石窟 `ajanta`（#772，PROTOCOL 68）：莫高窟崖下的沙地往北沿着河多了一小段（`shared/mogao.js`，设计），尽头的 `toAjanta` 带子过去；阿旃陀谷口的 `toMogao` 回来，落在莫高窟 `arrive.ajanta`。消息格式没变。
