@@ -55,7 +55,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     const near = 1 - smooth(0, now ? 1.5 : 1.1, Math.abs(x - DOOR.swap)), after2 = 1 - clamp((tms - leave - 80) / 1000), a = Math.max(near * (now ? .9 : 1) * (now || open > 0 ? 1 : 0), after2 * after2 * (3 - 2 * after2)); U.wash.value = a; wash.visible = a > .003;
     const through = !now && open > .002 && !!eye && eye.x < 0; hole.visible = mask.visible = doorSky.visible = through; out.visible = true; inn.visible = true; out.position.y = now ? ASIDE : 0; inn.position.y = now || through ? 0 : ASIDE; if (ready) { out.visible = !now; inn.visible = now || through; }
     if (camera) choose(camera, through); U.gate.value = through ? 1 : 0; const front = !through && (!eye || eye.x > .1); for (const d of doorsIn) d.visible = front;
-    skyIn.visible = !through; if (back) back.visible = !through; if (gate) gate.visible = front; for (const o of inn.children) if (o.isInstancedMesh && !o.userData.pair) o.count = through ? o.userData.front : o.instanceMatrix.count; if (glowDoor) glowDoor.visible = now && open > .002;
+    skyIn.visible = !through; if (back) back.visible = !through; if (gate) gate.visible = front; for (const o of inn.children) if (low && /under/.test(o.name)) o.visible = !through; else if (o.isInstancedMesh && !o.userData.pair) o.count = through ? o.userData.front : o.instanceMatrix.count; if (glowDoor) glowDoor.visible = now && open > .002;
   };
   const solids = [-1, 1].map((s) => ({ x0: 0, x1: 21, y0: 0, y1: 44, z0: s < 0 ? -TOWER.half : DOOR.half, z1: s < 0 ? -DOOR.half : TOWER.half })), over = { x0: 0, x1: 21, y0: DOOR.top, y1: 44, z0: -DOOR.half, z1: DOOR.half }, halls = [-1, 1].map((s) => ({ x0: SIDE.x - SIDE.core, x1: SIDE.x + SIDE.core, y0: 0, y1: 5, z0: s * SIDE.z - SIDE.core, z1: s * SIDE.z + SIDE.core }));
   const part = { update, far, pitch: -.02, get solids() { return inside ? halls : [...solids, over]; } };
@@ -65,7 +65,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const frame = new F.Kit(fin); F.doorway(frame, false); many(out, 'frame', await smoothed(frame), mat.out, [at(-.02, 0, 0, -Math.PI / 2)]);
   const leafG = await smoothed(F.leaf(fin)); for (const s of [-1, 1]) { const m = add(out, 'leaf', leafG, mat.out); m.position.set(.1, 0, s * DOOR.half); m.userData = { shut: s < 0 ? -Math.PI / 2 : Math.PI / 2, way: 1 }; m.rotation.y = m.userData.shut; doors.push(m); }
   const kid = await smoothed(await fin.rest.run(child(fin, !low)), { shade: .7, voxels: 3e5 }), kidOut = childMaterial(U, OUTER), kidIn = childMaterial(U, INNER);
-  many(out, 'sudhana', kid, kidOut, [at(CHILD.out.x, 0, CHILD.out.z, Math.PI / 2 + .12)]);
+  const small = await smoothed(tinyChild(fin), { shade: .3 }); pair('sudhana', kid, small, kidOut, [{ m: at(CHILD.out.x, 0, CHILD.out.z, Math.PI / 2 + .12), hue: [1, 1, 1] }], 18, 1.2, out);
   first?.(part);
   many(out, 'wings', await smoothed(F.wing(fin, low), { ground: 0 }), mat.out, [-1, 1].map((s) => at(WING.x, 0, s * WING.z, -Math.PI / 2))); many(out, 'bridges', await smoothed(F.bridge(fin)), mat.out, [-1, 1].map((s) => at(WING.x, 0, s * (WING.z - WING.r + TOWER.half) / 2, Math.PI / 2)));
   { const rows = F.treeRows(); [3, 11].forEach((seed, k) => pair('trees' + k, F.tree(fin, true, seed).done(), F.tree(fin, false, seed).done(), mat.leafy, rows.filter((_, i) => i % 2 === k).map(([x, z, t, s]) => ({ m: at(x, x > -10 && Math.abs(z) < 34 ? 0 : YARD.y, z, t, s), hue: [1, 1, 1] })), low ? 14 : 22, 6.5, out)); }
@@ -75,7 +75,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   // ---------- 门里 ----------
   const mids = F.middle(low), fars = F.distant(low); U.pano.value = await fin.rest.run(panorama([...mids.map(([x, y, z, s, , k], i) => [x, y, z, s, k ? 1 : 0, i]), ...fars.map(([x, y, z, s, k], i) => [x, y, z, s, k, i]), [CROWN.x, 0, 0, CROWN.top, 0, 3]], sil, low));
   const turnIn = (x, z) => Math.atan2(62 - x, -z); // 近处的楼阁都朝着中间
-  for (let k = 0; k < 3; k++) pair('pavilion' + k, await smoothed(F.pavilion(fin, k, low), { ground: 0 }), await smoothed(F.coarse(() => F.pavilion(fin, k, true)), { ground: 0 }), mat.near, NEAR.map(([x, y, z, s, q], i) => ({ q, m: at(x, y, z, turnIn(x, z), s), hue: dyeOf(i >> 1) })).filter((r) => r.q === k), low ? 20 : 25);
+  for (let k = 0; k < 3; k++) pair('pavilion' + k, await smoothed(F.pavilion(fin, k, low), { ground: 0 }), await smoothed(F.coarse(() => F.pavilion(fin, k, true)), { ground: 0 }), mat.near, NEAR.map(([x, y, z, s, q], i) => ({ q, m: at(x, y, z, turnIn(x, z), s), hue: dyeOf(i >> 1) })).filter((r) => r.q === k), low ? 15 : 25);
   { const g = await smoothed(F.hanging(fin), { shade: .3 }), list = NEAR.filter((q) => q[1] > 0); many(inn, 'pendants', g, mat.near, list.map(([x, y, z, s]) => at(x, y, z, 0, s)), { hue: list.map(() => [1, 1, 1]) }); }
   pair('hall', await smoothed(F.hall(fin, low), { ground: 0 }), await smoothed(F.coarse(() => F.hall(fin, true)), { ground: 0 }), mat.near, [-1, 1].map((s, i) => ({ m: at(SIDE.x, 0, s * SIDE.z), hue: dyeOf(i) })), 34, 25);
   // 楼阁里面的楼阁：一座里有一座，大的那两座里再放一圈
@@ -95,7 +95,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   { const W = 9000, G = (x0) => new T.PlaneGeometry(W, W * 2).rotateX(-Math.PI / 2).translate(x0 + W / 2, 0, 0); floor = add(inn, 'floor', G(0), mat.floor, 3); back = add(inn, 'floor-back', G(-W), mat.floor, 3); floor.frustumCulled = back.frustumCulled = false; }
   { const f = new F.Kit(fin); F.gatehouse(f); gate = many(inn, 'gate', await smoothed(f, { ground: 0 }), mat.one, [at(0, 0, 0, Math.PI / 2)]); for (const s of [-1, 1]) { const m = add(inn, 'leaf-in', leafG, mat.one, 12.5); m.position.set(-.06, 0, s * DOOR.half); m.userData = { shut: s < 0 ? -Math.PI / 2 : Math.PI / 2, way: -1 }; m.rotation.y = m.userData.shut; doorsIn.push(m); } glowDoor = add(inn, 'door-light', new T.PlaneGeometry(DOOR.half * 2, DOOR.top).rotateY(Math.PI / 2).translate(-.3, DOOR.top / 2, 0), mat.light, 29); }
   // 善财：座前一位；近处每座楼阁里也有一位（「自見其身遍在一切諸樓閣中」），用粗的一档
-  { const g = await smoothed(tinyChild(fin), { shade: .3 }); pair('sudhana-in', kid.clone(), g.clone(), kidIn, [{ m: at(CHILD.in.x, 0, CHILD.in.z, Math.PI / 2 + .25), hue: [1, 1, 1] }], 15, 1.2); many(inn, 'sudhanas', g, kidIn, NEAR.map(([x, y, z, s]) => { const t = turnIn(x, z); return at(x + Math.sin(t) * 2.3 * s, y + .63 * s, z + Math.cos(t) * 2.3 * s, t, 1.15); })); }
+  { const g = small.clone(); pair('sudhana-in', kid.clone(), small.clone(), kidIn, [{ m: at(CHILD.in.x, 0, CHILD.in.z, Math.PI / 2 + .25), hue: [1, 1, 1] }], 15, 1.2); many(inn, 'sudhanas', g, kidIn, NEAR.map(([x, y, z, s]) => { const t = turnIn(x, z); return at(x + Math.sin(t) * 2.3 * s, y + .63 * s, z + Math.cos(t) * 2.3 * s, t, 1.15); })); }
   after?.then?.(() => { ready = true; });
   return { ...part, get solids() { return part.solids; }, root, mode, dispose() { Object.assign(scene, look); delete scene.userData.ground; } };
 }

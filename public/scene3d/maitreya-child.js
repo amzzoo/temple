@@ -42,9 +42,9 @@ function ribbon(m, points, width, side, hex, kind, n = 40, thick = .004) {
   return m;
 }
 export function* child(fin, fine = true) {
-  const m = new Form(fin), skin = 0xf0c4a2;
-  yield* sculpt(m, face, [-.125, .745, -.115], [.125, 1.012, .142], .0078, skin, SKIN); yield* sculpt(m, body, [-.215, .43, -.1], [.215, .765, .2], .0115, skin, SKIN); yield* sculpt(m, hands, [-.032, .665, .132], [.032, .782, .212], .0046, skin, SKIN); yield* sculpt(m, feet, [-.11, -.004, -.055], [.11, .16, .125], .0085, skin, SKIN);
-  yield* sculpt(m, hair, [-.125, .665, -.13], [.125, 1.045, .112], .0076, (x, y) => rgb(y > .962 && y < .986 && abs(x) > .034 && abs(x) < .098 ? 0xc8402e : 0x1c1a24), HAIR);
+  const m = new Form(fin), q = fine ? 1 : 1.42, skin = 0xf0c4a2;
+  yield* sculpt(m, face, [-.125, .745, -.115], [.125, 1.012, .142], .0078 * q, skin, SKIN); yield* sculpt(m, body, [-.215, .43, -.1], [.215, .765, .2], .0115 * q, skin, SKIN); yield* sculpt(m, hands, [-.032, .665, .132], [.032, .782, .212], .0046 * q, skin, SKIN); yield* sculpt(m, feet, [-.11, -.004, -.055], [.11, .16, .125], .0085 * q, skin, SKIN);
+  yield* sculpt(m, hair, [-.125, .665, -.13], [.125, 1.045, .112], .0076 * q, (x, y) => rgb(y > .962 && y < .986 && abs(x) > .034 && abs(x) < .098 ? 0xc8402e : 0x1c1a24), HAIR);
   // 裙：上紧下宽，前面一道一道的褶，下摆起伏
   const A = fine ? 66 : 44, B = fine ? 15 : 9, R = (a, t) => { const y = .545 - .475 * t, f = t ** .8, folds = (.012 * sin(a * 11 + 2 * t) + .008 * sin(a * 23 + 1.3) + .009 * cos(a * 5)) * f, open = .012 * t * cos(a * 2), rx = .105 + .072 * t ** 1.5 + folds + open, rz = .094 + .062 * t ** 1.6 + folds; return [sin(a) * rx, y + .010 * t * sin(a * 11 + 1) + .02 * t * cos(a), cos(a) * rz + .008 + .006 * t]; }, k0 = rgb(0xc8452f), k1 = rgb(0xe07a48);
   for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const P = (a, b) => R(a / A * TAU, b / B), mix = (t) => k0.map((v, q) => v + (k1[q] - v) * t); m.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), mix((j + 1) / B), mix(j / B), CLOTH); const I = (a, b) => { const p = P(a, b); return [p[0] * .965, p[1], (p[2] - .01) * .965 + .01]; }; if (j > B * .6) m.quad(I(i + 1, j + 1), I(i, j + 1), I(i, j), I(i + 1, j), k0.map((v) => v * .6), k0.map((v) => v * .4), CLOTH); if (j === B - 1) m.quad(I(i, B), I(i + 1, B), P(i + 1, B), P(i, B), rgb(0xd99c3c), rgb(0xd99c3c), GOLD); }

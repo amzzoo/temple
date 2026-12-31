@@ -43,10 +43,11 @@ export function buildMaitreya() {
   const blocks = {}, y = YARD, a = AVENUE, p = PLAZA, half = Math.PI / 2, lane = Math.asin(SIDE.lane / p.r), open = Math.asin(a.half / p.r), sl = Math.asin(SIDE.lane / (SIDE.r - .3));
   const wide = 12; // 台上（门前）能走的半宽
   // 南边一半：从门到广场的东端；北边照着对称
-  const south = [[y.west, y.road], [y.from, y.road], [y.from, y.court], [y.x0, y.court], [y.x0, y.stair], [y.x1, y.stair], [y.x1, wide], [-1.6, wide], [-1.6, DOOR.lane], [1.6, DOOR.lane], [1.6, a.half], ...arc(p.x, 0, p.r, Math.PI - open, half + lane, 12), ...arc(SIDE.x, SIDE.z, SIDE.r - .3, 1.5 * Math.PI - sl, -half + sl, 22), ...arc(p.x, 0, p.r, half - lane, 0, 14)];
+  const south = [[y.west, y.road], [y.from, y.road], [y.from, y.court], [y.x0, y.court], [y.x0, y.stair - .4], [y.x1, y.stair - .4], [y.x1, wide], [-1.6, wide], [-1.6, DOOR.lane], [1.6, DOOR.lane], [1.6, a.half], ...arc(p.x, 0, p.r, Math.PI - open, half + lane, 12), ...arc(SIDE.x, SIDE.z, SIDE.r - .3, 1.5 * Math.PI - sl, -half + sl, 22), ...arc(p.x, 0, p.r, half - lane, 0, 14)];
   const north = south.slice(0, -1).reverse().map(([x, z]) => [x, -z]);
   blocks.seat = ring(SEAT.x, 0, SEAT.r + .55, SEAT.r + .55, 20);
   blocks.child = ring(CHILD.out.x, CHILD.out.z, .42, .42, 8); blocks.child2 = ring(CHILD.in.x, CHILD.in.z, .42, .42, 8);
+  for (const s of [-1, 1]) blocks['porch' + (s < 0 ? 'N' : 'S')] = box(-4.2, s * 3.7, .95, .95), blocks['cheek' + (s < 0 ? 'N' : 'S')] = box((y.x0 + y.x1) / 2, s * (y.stair + .25), 2.5, .55); // 门前抱厦的柱；踏道两边的垂带
   for (const s of [-1, 1]) { const k = s < 0 ? 'N' : 'S'; blocks['core' + k] = ring(SIDE.x, s * SIDE.z, SIDE.core + .4, SIDE.core + .4, 12); sidePosts(s).forEach(([x, z], i) => { blocks[`post${k}${i}`] = box(x, z, .42, .42); }); }
   const zone = (x, z, r) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r }), b = DOOR.lane + .3;
   return {

@@ -24,7 +24,7 @@ test('所有场景和服务器登记的地图一样，每处一次；出口都�
   try { assert.deepEqual([...all].sort(), Object.keys(app.room.maps).sort()); } finally { await app.stop(); }
   assert.ok(all.every(rules.isMap)); assert.equal(new Set(all).size, all.length);
   for (const [id, w] of Object.entries(worlds)) { const ks = exitKeys(w); assert.ok(ks.length, id); for (const k of ks) assert.ok(all.includes(w.objects[k].to), k); }
-  assert.deepEqual(placesOf(['naga', 'newplace']).map((g) => g.maps), [[], ['newplace'], ['naga'], []]); // 新加的场景不会漏
+  assert.deepEqual(placesOf(['naga', 'newplace']).map((g) => g.maps), [[], [], ['newplace'], ['naga'], []]); // 新加的场景不会漏
 });
 
 test('每种语言：标题、分组都有自己的字', () => {
