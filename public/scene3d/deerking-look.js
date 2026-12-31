@@ -7,7 +7,7 @@ import { RIVER } from '../shared/deerking.js';
 
 export const SUN = new T.Vector3(.62, .43, .66).normalize();
 const n = (v) => v.toFixed(4);
-export const HAZE = new T.Color(.60, .66, .70), GLOW = new T.Color(1.0, .80, .56);
+export const HAZE = new T.Color(.40, .52, .62), GLOW = new T.Color(.96, .66, .40);
 
 // ---------- 贴图：云（深浅、法线）、草叶 ----------
 function* clouds(N) {
@@ -37,8 +37,8 @@ export const uniforms = (tex) => ({ cloudMap: { value: tex.cloud }, cloudN: { va
 export const AIR = `uniform sampler2D cloudMap; uniform float tick; uniform vec3 sunWay, hazeCol, glowCol;
 float cloudAt(vec2 p){ return texture2D(cloudMap,p).r; }
 vec3 airCol(vec3 v){ float s=pow(max(0.,dot(normalize(v*vec3(1.,.4,1.)),normalize(sunWay*vec3(1.,.4,1.)))*.5+.5),4.); return mix(hazeCol,glowCol,s*.85); }
-vec3 airy(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v); v/=max(d,.001); float f=1.-exp(-pow(d*.0062,1.45));
-  float a=max(.0,cameraPosition.y+.5), b=max(.0,w.y+.5), low=exp(-min(a,b)*.55), g=(1.-exp(-d*.012*low))*.55*(.55+.9*cloudAt(w.xz*.013+vec2(tick*.0022,0.)))*smoothstep(-4.,-14.,w.z); // 雾只在河上
+vec3 airy(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v); v/=max(d,.001); float f=1.-exp(-pow(d*.0046,1.5));
+  float a=max(.0,cameraPosition.y+.5), b=max(.0,w.y+.5), low=exp(-min(a,b)*.55), g=(1.-exp(-d*.010*low))*.42*(.55+.9*cloudAt(w.xz*.013+vec2(tick*.0022,0.)))*smoothstep(-4.,-14.,w.z); // 雾只在河上
   return mix(c,airCol(v),clamp(f+g*(1.-f),0.,1.)); }`;
 // 给 three 自带的材质加料。parts：{ vHead, vEnd, fHead, color, normal, light }，都是一段 GLSL；vW 是世界坐标，vWN 是世界法线
 export function dress(m, U, name, { vHead = '', vEnd = '', fHead = '', color = '', normal = '', light = '', rough = '' } = {}) {
@@ -57,7 +57,8 @@ export function dress(m, U, name, { vHead = '', vEnd = '', fHead = '', color = '
   };
   m.customProgramCacheKey = () => 'deerking-' + name; return m;
 }
-const BUMP = `vec3 bumpy(vec3 N,vec3 P,float h){ vec3 a=dFdx(P),b=dFdy(P),r1=cross(b,N),r2=cross(N,a); float d=dot(a,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*N-g); }`;
+// 粗细起伏：三面贴同一张法线图，直接在世界坐标里推，不用屏幕上差分（差分会出一格一格的方块）
+const BUMP = `uniform sampler2D cloudN; vec3 grain(vec3 N,vec3 wn,vec3 p,float s,float amp){ vec3 k=pow(abs(wn),vec3(4.)); k/=k.x+k.y+k.z; vec2 a=texture2D(cloudN,p.zy*s).xy*2.-1., b=texture2D(cloudN,p.xz*s).xy*2.-1., c=texture2D(cloudN,p.xy*s).xy*2.-1.; vec3 d=vec3(0.,a.y,a.x)*k.x+vec3(b.x,0.,b.y)*k.y+vec3(c.x,c.y,0.)*k.z; return normalize(N+mat3(viewMatrix)*d*amp); }`;
 const WIND = `float gust(vec2 p){ return sin(tick*1.3+p.x*.31+p.y*.23)+.5*sin(tick*2.7+p.x*.9+p.y*.7); }`;
 const sway = (k) => ({ vHead: `uniform float tick; ${WIND}`, vEnd: `SWAY{ vec4 q=vec4(transformed,1.);
   #ifdef USE_INSTANCING
@@ -75,13 +76,13 @@ const sway = (k) => ({ vHead: `uniform float tick; ${WIND}`, vEnd: `SWAY{ vec4 q
 export function materials(tex, U, low) {
   const std = (o) => new T.MeshStandardMaterial({ roughness: .95, metalness: 0, vertexColors: true, ...o }), F = (o) => ({ fHead: BUMP, ...o }), out = {};
   out.earth = dress(std({}), U, 'earth', F({ color: `{ float a=cloudAt(vW.xz*.031), b=cloudAt(vW.xz*.23), c=cloudAt(vW.xz*1.37), e=cloudAt(vW.xz*5.1), near=1.-smoothstep(9.,34.,distance(vW,cameraPosition)); diffuseColor.rgb*=(.72+.50*a)*(.82+.36*b)*mix(1.,.76+.48*c,.35+.65*near)*mix(1.,.80+.42*e,near);
-      float wet=smoothstep(${n(RIVER.water + .30)},${n(RIVER.water + .04)},vW.y+.10*(b-.5)); diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.47,.46),wet); } `, normal: `{ float near=1.-smoothstep(4.,22.,distance(vW,cameraPosition)); if(near>0.) normal=bumpy(normal,-vViewPosition,(cloudAt(vW.xz*1.37)*.030+cloudAt(vW.xz*5.1)*.012)*near); }`, rough: `roughnessFactor=mix(.95,.42,smoothstep(${n(RIVER.water + .22)},${n(RIVER.water + .02)},vW.y));` }));
-  // 山：颜色在顶点上（石青、石绿、赭，由峰往脚化开），这里加一层层岩理、沟里的暗、峰脊的亮
-  out.hill = dress(std({ roughness: 1 }), U, 'hill', F({ fHead: BUMP + `float layers(vec3 p){ float t=cloudAt(p.xz*.021+p.y*.01), y=p.y*.92+t*3.4+cloudAt(p.xz*.09)*1.1; float a=fract(y), b=fract(y*2.7+.3); return .62*smoothstep(0.,.75,a)*smoothstep(1.,.86,a)+.38*smoothstep(0.,.7,b)*smoothstep(1.,.8,b); }`,
-    color: `{ float s=layers(vW), a=cloudAt(vW.xz*.037+vW.y*.02), b=cloudAt(vec2(vW.x+vW.z,vW.y*2.)*.11), far=smoothstep(30.,110.,distance(vW,cameraPosition)); diffuseColor.rgb*=(.80+.42*a)*(.86+.28*b)*mix(.80+.36*s,1.,far*.7); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.35,1.02,.72)+vec3(.05,.03,.01),smoothstep(.60,.80,a*.5+b*.5)*.45); }`,
-    normal: `{ float d=distance(vW,cameraPosition), k=1.-smoothstep(40.,150.,d); normal=bumpy(normal,-vViewPosition,(layers(vW)*.20+cloudAt(vec2(vW.x+vW.z,vW.y*1.6)*.17)*.26)*k); }` }));
-  out.rock = dress(std({}), U, 'rock', F({ color: `{ float a=cloudAt(vW.xz*.31+vW.y*.2), b=cloudAt(vec2(vW.x-vW.z,vW.y*2.)*.9), up=smoothstep(.4,.9,vWN.y); diffuseColor.rgb*=(.68+.62*a)*(.78+.44*b); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.19,.08)*(.7+.7*b),smoothstep(.42,.62,a*.6+up*.35)*.7*up); }`, normal: `normal=bumpy(normal,-vViewPosition,cloudAt(vec2(vW.x-vW.z,vW.y*1.7)*.9)*.035);` }));
-  out.bark = dress(std({}), U, 'bark', F({ color: `{ float a=cloudAt(vec2((vW.x+vW.z)*1.7,vW.y*.22)), b=cloudAt(vW.xz*.5+vW.y*.3); diffuseColor.rgb*=(.55+.85*a)*(.8+.4*b); }`, normal: `normal=bumpy(normal,-vViewPosition,cloudAt(vec2((vW.x+vW.z)*1.7,vW.y*.22))*.05);` }));
+      float wet=smoothstep(${n(RIVER.water + .30)},${n(RIVER.water + .04)},vW.y+.10*(b-.5)); diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.47,.46),wet); } `, normal: `{ float near=1.-smoothstep(6.,30.,distance(vW,cameraPosition)); normal=grain(normal,vWN,vW,.23,.42); if(near>0.){ normal=grain(normal,vWN,vW,1.13,.40*near); normal=grain(normal,vWN,vW,4.7,.24*near); } }`, rough: `roughnessFactor=mix(.95,.42,smoothstep(${n(RIVER.water + .22)},${n(RIVER.water + .02)},vW.y));` }));
+  // 山：颜色在顶点上（石青、石绿、赭，由峰往脚化开），这里加一层层岩理、沟里的暗、峰脊的亮。层理远到一层不满两个像素就收掉
+  out.hill = dress(std({ roughness: 1 }), U, 'hill', F({ fHead: BUMP + `float bed(vec3 p){ return p.y*.62+cloudAt(p.xz*.017+p.y*.008)*4.2+cloudAt(p.xz*.08)*.8; } vec2 ledge(float y,float w){ float a=fract(y), e=clamp(w,.02,.5); float up=smoothstep(0.,.30+e,a)*(1.-smoothstep(1.-.16-e,1.,a)); return vec2(up,smoothstep(.62,.86,a)*(1.-smoothstep(.90,1.,a))-smoothstep(0.,.05,a)*(1.-smoothstep(.10,.30,a))); }`,
+    color: `float sy=bed(vW), sw=fwidth(sy), sk=1.-smoothstep(.16,.55,sw); vec2 l1=ledge(sy,sw), l2=ledge(sy*2.7+.4,sw*2.7); float sk2=1.-smoothstep(.16,.55,sw*2.7); { float a=cloudAt(vW.xz*.037+vW.y*.02), b=cloudAt(vec2(vW.x+vW.z,vW.y*2.)*.11), c=cloudAt(vec2((vW.x-vW.z)*.42,vW.y*.13)); diffuseColor.rgb*=(.70+.56*a)*(.80+.38*b)*(.84+.32*c)*(1.+(l1.x-.62)*.42*sk)*(1.+(l2.x-.62)*.20*sk2); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.30,1.02,.74)+vec3(.04,.025,.01),smoothstep(.50,.72,a*.5+b*.5)*.40); }`,
+    normal: `normal=normalize(normal+(viewMatrix*vec4(0.,1.,0.,0.)).xyz*(l1.y*.55*sk+l2.y*.28*sk2)); { float d=distance(vW,cameraPosition); normal=grain(normal,vWN,vW,.055,.75); normal=grain(normal,vWN,vW,.31,.45*(1.-smoothstep(30.,110.,d))); }` }));
+  out.rock = dress(std({}), U, 'rock', F({ color: `{ float a=cloudAt(vW.xz*.31+vW.y*.2), b=cloudAt(vec2(vW.x-vW.z,vW.y*2.)*.9), up=smoothstep(.4,.9,vWN.y); diffuseColor.rgb*=(.68+.62*a)*(.78+.44*b); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.19,.08)*(.7+.7*b),smoothstep(.42,.62,a*.6+up*.35)*.7*up); }`, normal: `normal=grain(normal,vWN,vW,.9,.55); normal=grain(normal,vWN,vW,3.7,.30);` }));
+  out.bark = dress(std({}), U, 'bark', F({ color: `{ float a=cloudAt(vec2((vW.x+vW.z)*1.7,vW.y*.22)), b=cloudAt(vW.xz*.5+vW.y*.3); diffuseColor.rgb*=(.55+.85*a)*(.8+.4*b); }`, normal: `normal=grain(normal,vWN,vW*vec3(1.,.18,1.),2.3,.75);` }));
   const leafy = (name, by, tree, light) => dress(std({ map: tex.leaf, alphaTest: .42, side: T.DoubleSide, roughness: .8 }), U, name, { ...sway({ by, tree }), light: `{ float back=pow(max(0.,dot(normalize(vW-cameraPosition),sunWay)),3.); totalEmissiveRadiance+=diffuseColor.rgb*(${n(light)}+.85*back)*vec3(1.1,1.,.55); }` }); // 迎着太阳看，叶子透亮
   out.leaf = leafy('leaf', .035, true, .05); out.grass = leafy('grass', .16, false, .07);
   out.blade = dress(std({ side: T.DoubleSide, roughness: .7 }), U, 'blade', { ...sway({ by: .055, tree: false }), light: `{ float back=pow(max(0.,dot(normalize(vW-cameraPosition),sunWay)),3.); totalEmissiveRadiance+=diffuseColor.rgb*(.06+.7*back)*vec3(1.1,1.,.6); }` });
@@ -89,9 +90,9 @@ export function materials(tex, U, low) {
 }
 
 // ---------- 天：东南一片暖光，几缕横云；往上转成石青 ----------
-const SKY = `vec3 skyAt(vec3 v){ float h=v.y, s=max(0.,dot(v,sunWay)); vec3 low=airCol(v)*1.10, c=mix(low,vec3(.42,.60,.74),smoothstep(.02,.40,h)); c=mix(c,vec3(.15,.33,.55),smoothstep(.28,1.,h));
+const SKY = `vec3 skyAt(vec3 v){ float h=v.y, s=max(0.,dot(v,sunWay)); vec3 low=airCol(v)*1.10, c=mix(low,vec3(.26,.46,.66),smoothstep(.02,.34,h)); c=mix(c,vec3(.09,.24,.47),smoothstep(.24,.9,h));
   vec2 q=v.xz/(max(h,.03)+.20); float cl=texture2D(cloudMap,q*vec2(.045,.12)+vec2(.2+tick*.0006,.1)).r*.62+texture2D(cloudMap,q*vec2(.13,.29)+vec2(tick*.0010,0.)).r*.38, w=pow(s*.5+.5,3.);
-  c=mix(c,mix(vec3(.80,.82,.86),vec3(1.12,.88,.66),w),smoothstep(.47,.70,cl)*.72*smoothstep(.02,.16,h)); return c+vec3(1.,.70,.40)*(pow(s,700.)*4.+pow(s,18.)*.24); }`;
+  c=mix(c,mix(vec3(.74,.74,.78),vec3(1.10,.82,.58),w),smoothstep(.49,.66,cl)*.80*smoothstep(.02,.16,h)); return c+vec3(1.,.70,.40)*(pow(s,700.)*4.+pow(s,18.)*.24); }`;
 export function sky(U) {
   const m = new T.Mesh(new T.SphereGeometry(300, 40, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { ...U }, vertexShader: 'varying vec3 r; void main(){ r=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
     fragmentShader: `varying vec3 r; ${AIR} ${SKY} void main(){ gl_FragColor=vec4(skyAt(normalize(r)),1.);
@@ -115,14 +116,14 @@ export function river(U, geometry, rings) {
       float t0=fract(tick*.11), t1=fract(tick*.11+.5), w=abs(t0*2.-1.); vec2 f0=vec2(-t0*9.*quick,0.), f1=vec2(-t1*9.*quick,0.);
       vec2 a=mix(rip((p+f0)*vec2(.055,.13),1.),rip((p+f1+3.7)*vec2(.055,.13),1.),w), b=mix(rip((p+f0*1.3)*vec2(.21,.43)+.3,1.),rip((p+f1*1.3)*vec2(.21,.43)+.8,1.),w), c=rip(p*vec2(.83,1.31)-vec2(tick*.23*quick,tick*.02),1.);
       vec2 g=a*.10+b*.085*(1.-.6*far)+c*.055*(1.-far); float foam=0., fine=cloudAt((p+f0)*vec2(.31,.52))*(1.-w)+cloudAt((p+f1+3.7)*vec2(.31,.52))*w, spot=cloudAt(p*vec2(1.7,2.3)-vec2(tick*.5*quick,0.));
-      for(int i=0;i<${RINGS};i++){ vec4 r=rings[i]; if(r.z<=0.) continue; vec2 q=vW.xz-r.xy; float l=length(q), e=exp(-l*.42/r.z); g+=normalize(q+1e-4)*sin(l*7.5-tick*5.2)*e*.20*r.z*smoothstep(0.,.3,l); float trail=exp(-pow(abs(q.y-.05*q.x)/(.35+.22*max(0.,q.x)),2.))*smoothstep(-.5,.6,q.x)*exp(-max(0.,q.x)*.30); foam+=r.w*(exp(-pow((l-.72)/.42,2.))*.9+trail*.75)*smoothstep(.30,.62,spot*.6+fine*.5); }
+      for(int i=0;i<${RINGS};i++){ vec4 r=rings[i]; if(r.z<=0.) continue; vec2 q=vW.xz-r.xy; float l=length(q), e=exp(-l*.85/r.z); g+=normalize(q+1e-4)*sin(l*7.5-tick*5.2)*e*.20*r.z*smoothstep(0.,.3,l); float trail=exp(-pow(abs(q.y-.05*q.x)/(.35+.22*max(0.,q.x)),2.))*smoothstep(-.5,.6,q.x)*exp(-max(0.,q.x)*.30); foam+=r.w*(exp(-pow((l-.72)/.42,2.))*.9+trail*.75)*smoothstep(.50,.68,spot*.75+fine*.35); }
       vec3 N=normalize(vec3(-g.x,1.,-g.y)), R=reflect(v,N); R.y=abs(R.y); float nv=max(0.,dot(-v,N)), fres=.03+.97*pow(1.-nv,5.);
-      float az=atan(R.x,-R.z), rid=cloudAt(vec2(az*.23,.3)), top=.20+.20*rid, isN=smoothstep(-.1,.35,-R.z), hill=isN*smoothstep(top+.05,top-.05,R.y); // 对岸的山倒在水里
-      vec3 hue=mix(vec3(.11,.25,.21),vec3(.13,.23,.33),smoothstep(.40,.56,cloudAt(vec2(az*.61,.7)))); hue=mix(hue,vec3(.36,.24,.15),smoothstep(.55,.68,cloudAt(vec2(az*.9,.1)))); vec3 sky=skyAt(normalize(R)); sky=mix(sky,mix(hue,airCol(R),.38),hill);
-      float deep=smoothstep(0.,1.5,shore); vec3 body=mix(vec3(.34,.31,.20),vec3(.045,.17,.165),deep)*(.86+.3*fine); body+=vec3(.05,.10,.07)*max(0.,sunWay.y)*(1.-deep); vec3 col=mix(body,sky,clamp(fres*1.25+.10,0.,1.));
+      float az=atan(R.x,-R.z)+g.x*2.2+g.y*1.1, rid=cloudAt(vec2(az*.23,.3)), top=.20+.20*rid, isN=smoothstep(-.1,.35,-R.z), hill=isN*smoothstep(top+.05,top-.05,R.y); // 对岸的山倒在水里
+      vec3 hue=mix(vec3(.11,.25,.21),vec3(.13,.23,.33),smoothstep(.40,.56,cloudAt(vec2(az*.31,.7)))); hue=mix(hue,vec3(.36,.24,.15),smoothstep(.55,.72,cloudAt(vec2(az*.37,.1)))*.5); vec3 sky=skyAt(normalize(R)); sky=mix(sky,mix(hue,airCol(R),.38),hill);
+      float deep=smoothstep(0.,1.5,shore); vec3 body=mix(vec3(.25,.24,.15),vec3(.030,.135,.140),deep)*(.86+.3*fine); body+=vec3(.05,.10,.07)*max(0.,sunWay.y)*(1.-deep); vec3 col=mix(body,sky,clamp(fres*1.25+.10,0.,1.));
       float sp=pow(max(0.,dot(R,sunWay)),220.)*2.6+pow(max(0.,dot(R,sunWay)),26.)*.20; col+=vec3(1.,.82,.56)*sp;
       float edge=smoothstep(.17,.02,shore+.07*sin(tick*.9+vF.x*.7)+.09*(fine-.5)); foam+=edge*.55*smoothstep(.42,.66,spot*.5+fine*.5); foam+=smoothstep(.69,.80,fine)*.22*quick*(1.-far); foam=clamp(foam,0.,.92); col=mix(col,vec3(.90,.92,.90),foam);
-      float alpha=mix(smoothstep(-.02,.10,shore)*(.42+.50*smoothstep(.05,1.1,shore)),1.,fres*.8); alpha=max(alpha,foam)*smoothstep(-.03,.03,shore); gl_FragColor=vec4(airy(col,vW),alpha);
+      float alpha=mix(smoothstep(-.02,.10,shore)*(.40+.585*smoothstep(.05,.75,shore)),1.,fres*.8); alpha=max(alpha,foam)*smoothstep(-.03,.03,shore); gl_FragColor=vec4(airy(col,vW),alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` })); m.name = 'river'; m.renderOrder = 4; m.frustumCulled = false; return m;

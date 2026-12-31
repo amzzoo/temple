@@ -5,9 +5,9 @@ import { Batch, fbm, noise, smooth } from './foguang-kit.js';
 import { boulder } from './sanchi-hill.js';
 
 const lin = (h) => [h >> 16 & 255, h >> 8 & 255, h & 255].map((v) => (v / 255) ** 2.2), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
-const SAND = lin(0xc9ab7d), RED = lin(0xa9694a), MEADOW = lin(0x74844a), LUSH = lin(0x4f7447), SILT = lin(0x6d6a4e);
+const SAND = lin(0xc9ab7d), RED = lin(0x9c7350), MEADOW = lin(0x7f8450), LUSH = lin(0x64773f), SILT = lin(0x6d6a4e);
 // 地的颜色：水边细沙，往里是草坡，露出土红的地（257 窟这幅画的底子就是土红）
-export function soil(x, z) { const d = Math.abs(z - midstream(x)) - RIVER.half, a = fbm(x * .11 + 3, z * .11 + 8), b = fbm(x * .34 + 11, z * .34), path = Math.exp(-(((d - 3.2 - 1.2 * Math.sin(x * .13)) / 1.5) ** 2)) * (z > midstream(x) ? 1 : 0); if (d < 0) return mix(SAND, SILT, -d * .5); let c = mix(SAND, mix(MEADOW, LUSH, smooth(.40, .66, a)), smooth(1.0, 4.2, d + (b - .5) * 3)); c = mix(c, RED, smooth(.50, .66, b * .6 + a * .4) * .75 * smooth(2, 5, d)); return mix(c, mix(SAND, RED, .45), path * .72); }
+export function soil(x, z) { const d = Math.abs(z - midstream(x)) - RIVER.half, a = fbm(x * .11 + 3, z * .11 + 8), b = fbm(x * .34 + 11, z * .34), path = Math.exp(-(((d - 3.2 - 1.2 * Math.sin(x * .13)) / 1.5) ** 2)) * (z > midstream(x) ? 1 : 0); if (d < 0) return mix(SAND, SILT, -d * .5); let c = mix(SAND, mix(MEADOW, LUSH, smooth(.40, .66, a)), smooth(1.0, 4.2, d + (b - .5) * 3)); c = mix(c, RED, smooth(.50, .66, b * .6 + a * .4) * .55 * smooth(2, 5, d)); return mix(c, mix(SAND, RED, .45), path * .72); }
 const { sin, cos, hypot, max, min, PI, abs, exp } = Math;
 // 走得到的以外，地慢慢起伏上去，接到山脚
 export function ground(x, z) { const y = land(x, z), out = max(0, abs(x) - 52, z - 18, midstream(x) - 27 - z); return y + (z < midstream(x) - RIVER.half * 2 ? .3 : 0) + smooth(0, 60, out) * 5 * fbm(x * .03 + 9, z * .03 + 4) * (abs(z - midstream(x)) < 16 ? 0 : 1); }
@@ -40,7 +40,7 @@ export function hills() {
 // 山的颜色：一座一个主色（石绿、石青、赭、深一点的青绿），峰顶浓，往脚下化成粉白带暖，照壁画的晕染
 const PIGMENT = [0x3f8f78, 0x35719c, 0xa5623c, 0x2f7f86, 0x5a9b7c, 0x4a6f92].map(lin), PALE = lin(0xdcc7a2);
 export function range(list, low) {
-  const P = [], N = [], C = [], ix = []; for (const [x, z, r, h, seed, lean, d] of list) { const g = peak({ r, h, seed, lean, detail: d ?? (seed >= 200 ? (low ? .55 : .8) : seed < 60 ? (low ? .62 : 1) : (low ? .5 : .75)) }), p = g.attributes.position, n = g.attributes.normal, o = P.length / 3, y0 = ground(x, z) - .25, k = PIGMENT[(seed * 7 + (seed / 10 | 0)) % 6], k2 = PIGMENT[(seed * 7 + 2 + (seed / 10 | 0)) % 6];
+  const P = [], N = [], C = [], ix = []; for (const [x, z, r, h, seed, lean, d] of list) { const g = peak({ r, h, seed, lean, detail: d ?? (seed >= 200 ? (low ? .55 : .8) : seed < 60 ? (low ? .62 : .84) : (low ? .5 : .66)) }), p = g.attributes.position, n = g.attributes.normal, o = P.length / 3, y0 = ground(x, z) - .25, k = PIGMENT[(seed * 7 + (seed / 10 | 0)) % 6], k2 = PIGMENT[(seed * 7 + 2 + (seed / 10 | 0)) % 6];
     for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), t = Y / h, e = noise(X / r * 5 + seed, Z / r * 5); let c = mix(PALE, k, smooth(.02, .62, t + (e - .5) * .30)); c = mix(c, k2, smooth(.45, .75, noise(X / r * 2.2 + 9, t * 3 + seed)) * .45); c = mix(c, c.map((q) => q * .62), smooth(.72, 1.02, t)); P.push(X + x, Y + y0, Z + z); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(...c); } for (const i of g.index.array) ix.push(i + o); g.dispose(); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(ix); return g;
 }

@@ -13,12 +13,12 @@ const REST = `vKind=kind; vRest=position; vRestN=normal; {
 const COAT = `uniform sampler2D coatMap;
 vec2 cell(vec2 q,vec4 r){ return (r.xy+clamp(q*${ATLAS.px.toFixed(1)},vec2(1.),r.zw-1.))/vec2(${ATLAS.w}.,${ATLAS.h}.); }
 vec3 coatAt(vec3 p,vec3 n){ p.z=abs(p.z); vec3 a=pow(abs(n),vec3(5.)); float t=n.y>0.?a.y:0., s=a.z+(n.y<0.?a.y:0.)+.02, k=a.x+t+s; vec3 c=texture2D(coatMap,cell(p.xy-vec2(${ATLAS.x0},${ATLAS.y0}),vec4(0.,0.,1040.,1104.))).rgb*s, f=texture2D(coatMap,cell(vec2(p.z,p.y-(${ATLAS.y0})),n.x>0.?vec4(1040.,0.,176.,1104.):vec4(1216.,0.,176.,1104.))).rgb, u=texture2D(coatMap,cell(vec2(p.x-(${ATLAS.x0}),p.z),vec4(0.,1104.,1040.,176.))).rgb; return (c+f*a.x+u*t)/k; }
-float strand(vec3 p,vec2 g){ float u=dot(p.xy,g), v=p.x*g.y-p.y*g.x; return texture2D(cloudMap,vec2(u*2.6,(v+p.z*.8)*31.)).r*.6+texture2D(cloudMap,vec2(u*4.3+.3,(v-p.z*.8)*67.)).r*.4; }
+float strand(vec3 p,vec2 g){ float u=dot(p.xy,g), v=p.x*g.y-p.y*g.x; return texture2D(cloudMap,vec2(u*2.6,(v+p.z*.8)*7.)).r*.6+texture2D(cloudMap,vec2(u*4.3+.3,(v-p.z*.8)*19.)).r*.4; }
 float furAt(vec3 p){ float leg=smoothstep(.80,.62,p.y), neck=smoothstep(.42,.60,p.x)*smoothstep(1.05,1.28,p.y); return mix(mix(strand(p,vec2(-.958,-.287)),strand(p,vec2(-.301,-.954)),neck),strand(p,vec2(-.08,-1.)),leg); }`;
 const PEOPLE = `uniform vec3 who; float eyeR(){ float r=vCol.r; return r*1.6; }`; // who：[脸上生癞, 身上湿, 衣色偏多少]
 // 颜色：鹿
 const DEER = `vec3 own=diffuseColor.rgb; float near=1.-smoothstep(2.,9.,distance(vW,cameraPosition)), fur=.5; vec3 N0=normalize(vRestN);
-if(${is('coat')}){ if(near>0.) fur=mix(.5,furAt(vRest),near); own=coatAt(vRest,N0)*(.90+.20*fur); own=mix(own,own*1.02+vec3(.012,.010,.006),.5); }
+if(${is('coat')}){ if(near>0.) fur=mix(.5,furAt(vRest),near); own=coatAt(vRest,N0); float lum=dot(own,vec3(.3,.55,.15)); vec3 rich=max(vec3(0.),lum+(own-lum)*mix(1.45,2.7,near)); own=rich*vec3(.84,.835,.82)*(1.+(fur-.5)*1.3*near); }
 else if(${is('hoof')}) own=vec3(.045,.040,.040)*(.8+.5*cloudAt(vRest.xy*vec2(3.,17.)));
 else if(${is('horn')}) own=vec3(.93,.925,.905)*(.93+.10*cloudAt(vRest.xy*vec2(9.,2.)));
 else if(${is('eye')}) own=vec3(.020,.011,.007);
@@ -28,7 +28,7 @@ const DEER_N = `if(${is('coat')}&&near>0.){ vec3 side=normalize(cross(normal,nor
 const DEER_L = `{ vec3 V=normalize(vViewPosition), S=normalize((viewMatrix*vec4(sunWay,0.)).xyz); float nv=clamp(dot(normal,V),0.,1.), rim=pow(1.-nv,3.);
 if(${is('coat')}){ // 毛尖的光：顺着毛的一道亮，颜色随光和人的角度慢慢换；底子还是白的
   vec3 Tn=normalize(vHairT), H=normalize(S+V); float th=dot(Tn,H), band=pow(max(0.,1.-th*th),22.)*(.35+.9*fur), hue=th*1.5+nv*.9+vRest.x*.32+vRest.y*.18; vec3 iris=.62+.38*cos(6.2832*(hue+vec3(0.,.33,.67))); float lit=max(0.,dot(normal,S)*.6+.4);
-  totalEmissiveRadiance+=iris*band*lit*(.05+.17*near)*diffuseColor.rgb+mix(vec3(1.,.93,.82),iris,.35)*rim*.30*lit+diffuseColor.rgb*vec3(1.,.97,.93)*.085; }
+  totalEmissiveRadiance+=iris*band*lit*(.05+.17*near)*diffuseColor.rgb+mix(vec3(1.,.93,.82),iris,.35)*rim*.30*lit+diffuseColor.rgb*vec3(1.,.97,.93)*.03; }
 else if(${is('horn')}){ float tip=vCol.b; float back=pow(max(0.,dot(-V,S)),2.)*.8+.3; totalEmissiveRadiance+=vec3(1.,.90,.76)*(tip*(.10+.34*back)+rim*.16)+diffuseColor.rgb*.09; }
 else if(${is('eye')}){ vec3 n=normalize(vWN), v=normalize(vW-cameraPosition), R=reflect(v,n); float sky=smoothstep(-.1,.75,R.y), up=smoothstep(.945,.975,dot(R,normalize(vec3(sunWay.x,sunWay.y+.55,sunWay.z)))), low=smoothstep(.90,.97,dot(R,normalize(vec3(-.5,-.25,.6)))); totalEmissiveRadiance+=vec3(.30,.36,.40)*sky*.30*(.25+rim)+vec3(1.25,1.18,1.05)*up+vec3(.30,.18,.09)*(.10+.5*low)*smoothstep(.3,-.6,n.y); } }`;
 // 颜色：人、马、乌
