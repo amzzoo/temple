@@ -6,11 +6,12 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path
 from PIL import Image
 from scipy.spatial import cKDTree
 from prep import build, rot_z, parts
+from read_glb import pictures
 from rig import B, BONES, JOINT, smooth
 glb, work, blender, mh = sys.argv[1:5]; at = lambda n: os.path.join(work, n)
 def white_arm(W): W = W * np.array([n in ('foreL', 'wristL', 'handL', 'fingL', 'tipL', 'thumbL') for n in BONES]); return W / W.sum(1, keepdims=True)     # 白模有几点指尖沾着一点点腰的权重，手一转就飞出去
 if __name__ == '__main__':
-    d = build(glb); V, F = d['V'], d['F']; J = d['J']
+    pictures(glb, at('src')); d = build(glb); V, F = d['V'], d['F']; J = d['J']
     tex = np.asarray(Image.open(at('src/near-basecolor.jpg')).convert('RGB')).astype(float) / 255; col = tex[np.clip((d['UV'][:, 1] * len(tex)).astype(int), 0, len(tex) - 1), np.clip((d['UV'][:, 0] * len(tex)).astype(int), 0, len(tex) - 1)]
     # 原来的手（六根手指）拿掉：袖口外面的；袖子里面剩下的一截腕也拿掉
     _, i, back = np.unique(V.round(6), axis=0, return_index=True, return_inverse=True); back = back.ravel(); P = V[i]; T = back[F]; skin = (col[F].mean(1)[:, 0] > .52); x = abs(V[F].mean(1)[:, 0]); T0 = T; ok = ~d['low'][F].any(1); hand = ok & (x > .50) & (skin | (x > .650)); drop = hand
