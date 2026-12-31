@@ -37,7 +37,8 @@ export function land(low = false) {
   for (let i = 1; i < 6; i++) us.add(DAIS.u0 - DAIS.run + i / 6 * DAIS.run);
   const U = [...us].sort((a, b) => a - b), half = [...vs].sort((a, b) => a - b), Vs = [...half.slice(1).reverse().map((v) => -v), ...half];
   const cell = U.slice(1).map((u1, i) => Vs.slice(1).map((v1, j) => terrace((U[i] + u1) / 2, (Vs[j] + v1) / 2))), P = (u, y, v) => [X0 - u, y, -v], get = (i, j) => cell[i]?.[j];
-  const face = (a, b, c, d, hex, k, n) => { const col = rgb(TONE[hex], k); const s = hex === 'sand' ? .1 : 1; for (const q of [a, b, c, a, c, d]) m.vert(q, n, col, s); };
+  const face = (a, b, c, d, hex, k, n) => { const col = rgb(TONE[hex], k), s = hex === 'sand' && n[1] ? .1 : n[1] || c[1] - a[1] > .45 ? 1 : .5; // 立面矮的是台阶
+    for (const q of [a, b, c, a, c, d]) m.vert(q, n, col, s); };
   // 顶面顺着 v 把一样的并起来
   for (let i = 0; i < cell.length; i++) for (let j = 0; j < cell[i].length;) { const [y, c] = cell[i][j]; let e = j + 1; while (e < cell[i].length && cell[i][e][0] === y && cell[i][e][1] === c) e++; face(P(U[i], y, Vs[j]), P(U[i], y, Vs[e]), P(U[i + 1], y, Vs[e]), P(U[i + 1], y, Vs[j]), c, 1, [0, 1, 0]); j = e; }
   for (let i = 0; i < cell.length; i++) for (let j = 0; j < cell[i].length; j++) {
@@ -92,10 +93,10 @@ export function rails() {
 const wet = (u, v, r) => { const a = abs(v); return u > POOL.u0 + r && (u < SHORE ? a < POOL.half - r : a < SIDE.v0 - 1 - r && !(u < POOL.u1 + r && a > POOL.half - r * 0 && u < SHORE + r)) && (u < POOL.u1 - r || a > DAIS.half + r) && a > BRIDGE.half + r && !(abs(u - ISLE.u) < ISLE.half + r && a < ISLE.half + r) && !STAIRS.some((s) => { const d = s.side === 'e' ? u - POOL.u0 : s.side === 'w' ? POOL.u1 - u : POOL.half - a; return d < STEPS.run + r && (s.side === 'n' || s.side === 's' ? abs(u - s.at) : abs(v - s.at)) < STEPS.half + r; }); };
 // 池里的莲：一丛一丛聚着，留出水路；大小参差，苞和半开的夹在中间。kind：0 开着，1 半开，2 苞。hue：青黄赤白
 export function lotuses() {
-  seedAt(38); const out = [], beds = []; for (let i = 0; i < 4000 && beds.length < 30; i++) { const u = span(POOL.u0 + 3, 122), v = span(-SIDE.v0 + 4, SIDE.v0 - 4), r = span(5, 9.5); if (wet(u, v, 1.5) && beds.every((b) => hypot(b.u - u, b.v - v) > (b.r + r) * .74)) beds.push({ u, v, r, hue: beds.length % 4, big: span(.8, 1.25) }); }
+  seedAt(38); const out = [], beds = []; for (let i = 0; i < 4000 && beds.length < 38; i++) { const u = span(POOL.u0 + 3, 122), v = span(-SIDE.v0 + 4, SIDE.v0 - 4), r = span(5, 9.5); if (wet(u, v, 1.5) && beds.every((b) => hypot(b.u - u, b.v - v) > (b.r + r) * .68)) beds.push({ u, v, r, hue: beds.length % 4, big: span(.8, 1.25) }); }
   const add = (u, v, size, hue, kind) => { if (!wet(u, v, size * .8 + .2) || out.some((o) => hypot(o.u - u, o.v - v) < (o.size + size) * (kind || o.kind ? .74 : .9))) return false; out.push({ u, v, ...spot(u, v, POOL.water, { turn: rnd() * TAU }), size, hue, kind, lift: kind === 2 ? span(.5, 1.25) : kind ? span(.25, .7) : span(.06, .34) + size * .06 }); return true; };
   // 近处几朵先定：到得了的池边、桥边都有大的
-  for (const [u, v, s, h] of [[34.6, 6.4, 1.55, 2], [36, 11.4, 1.95, 1], [35, -7.4, 1.7, 3], [37.4, -12.6, 2, 0], [41, 6.2, 1.5, 3], [42, -6.4, 1.6, 2], [47.6, 6.2, 1.8, 0], [48, -6.6, 1.5, 1], [87.6, 7, 1.6, 0], [87, -7, 1.7, 1]]) add(u, v, s, h, 0);
+  for (const [u, v, s, h] of [[34.6, 6.4, 1.55, 2], [36, 11.4, 1.95, 1], [35, -7.4, 1.7, 3], [37.4, -12.6, 2, 0], [41, 6.2, 1.5, 3], [42, -6.4, 1.6, 2], [47.6, 6.2, 1.8, 0], [48, -6.6, 1.5, 1], [87.6, 7, 1.6, 0], [87, -7, 1.7, 1], [34.4, 15.2, 1.5, 0], [34.8, -16, 1.6, 2], [35.2, 29.4, 1.9, 3], [35.4, -29.6, 1.8, 1], [38.4, 8.6, 1.4, 2], [39.4, -9.2, 1.5, 1], [40.2, 13.4, 1.7, 0], [41, -15.8, 1.8, 3]]) add(u, v, s, h, 0);
   for (const b of beds) { const n = Math.round(b.r * b.r * .40); for (let i = 0; i < n * 5 && i < 400; i++) { const a = rnd() * TAU, q = Math.sqrt(rnd()) * b.r, k = rnd(), kind = k < .62 ? 0 : k < .80 ? 1 : 2, size = b.big * (kind === 2 ? span(.42, .7) : kind ? span(.6, .95) : .72 + 1.0 * rnd() ** 1.7) * (1.12 - .3 * q / b.r), hue = rnd() < .72 ? b.hue : Math.floor(rnd() * 4); if (out.filter((o) => o.bed === b).length < n && add(b.u + Math.cos(a) * q, b.v + Math.sin(a) * q, size, hue, kind)) out[out.length - 1].bed = b; } }
   return out;
 }

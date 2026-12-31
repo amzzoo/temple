@@ -8,19 +8,19 @@ import { FIN_GLSL, FIN_UNPACK } from './finish.js';
 import { glsl, OUT } from './tushita-light.js';
 import { TAU, rnd, seedAt } from './yama-forms.js';
 
-const f2 = (v) => (+v).toFixed(2), f4 = (v) => (+v).toFixed(4);
+const f2 = (v) => (v < 0 ? `(${(+v).toFixed(2)})` : (+v).toFixed(2)), f4 = (v) => (+v).toFixed(4);
 // 四色莲：青、黄、赤、白；后面几种给宝座、到达处的大莲
 export const LOTUS = [0x3a78ee, 0xf8c02c, 0xf04a66, 0xfffaf0, 0xf7a2b4, 0xbfe2ee];
 // 七种宝树照《无量寿经》卷上的次序：金（银叶）、银（金叶）、琉璃（颇梨叶）、水精（琉璃叶）、珊瑚（玛瑙叶）、玛瑙（琉璃叶）、车𤦲（众宝叶）
-export const TREES7 = [[0xe6ab3c, 0xe9eef2], [0xdfe6ec, 0xf3bb3e], [0x2c62b4, 0xa6e2e0], [0xcfe9ec, 0x3f7fd0], [0xd8513f, 0xf0935a], [0xc77b45, 0x4f9fd8], [0xf3e8d8, 0x74c79a]];
+export const TREES7 = [[0xe6ab3c, 0xeef3f4], [0xdfe6ec, 0xf6c452], [0x3a70c0, 0x9fe0d4], [0xd6ecee, 0x6fa8e4], [0xdc5f4c, 0xf6a274], [0xc77b45, 0x7cc0e6], [0xf3e8d8, 0x7fd09c]];
 export const GLOWMAP = { u0: 24, u1: 104, half: 56 };
 
 export const AIR = `
 const vec3 LAMP=vec3(.42,.80,.43);
 const vec3 KEY=vec3(.86,.72,.50), EARTH=vec3(.62,.40,.16);
 vec3 heaven(vec3 d){ float h=abs(d.y),w=.5-.5*d.x/max(length(d.xz),1e-3);
-  vec3 low=mix(${glsl(0xf9d3b4)},${glsl(0xffe2a0)},w),c=mix(low,mix(${glsl(0xf3c9c4)},${glsl(0xffdcae)},w),smoothstep(.02,.16,h)); c=mix(c,${glsl(0xd3e2e6)},smoothstep(.12,.40,h)); c=mix(c,${glsl(0x8fc2df)},smoothstep(.34,.95,h));
-  return c+${glsl(0xffd488)}*.34*pow(w,5.)*exp(-h*3.2); }
+  vec3 c=mix(mix(${glsl(0xffe0cc)},${glsl(0xfff0c4)},w),mix(${glsl(0xf6cfd2)},${glsl(0xffd6c0)},w),smoothstep(.02,.15,h)); c=mix(c,${glsl(0xd6dff0)},smoothstep(.12,.27,h)); c=mix(c,${glsl(0x93c8ec)},smoothstep(.22,.48,h)); c=mix(c,${glsl(0x5aa3d8)},smoothstep(.45,1.,h));
+  return c+${glsl(0xffd488)}*.26*pow(w,5.)*exp(-h*6.); }
 vec3 around(vec3 n){ return mix(vec3(.60,.42,.22),vec3(.70,.70,.70),n.y*.5+.5); }
 vec3 veil(vec3 c,vec3 p){ vec3 v=p-cameraPosition; float d=length(v); v/=d; return mix(c,heaven(vec3(v.x,clamp(abs(v.y),.02,.12),v.z)),(1.-exp(-pow(d*.00150,1.5)))*.84); }
 `;
@@ -72,9 +72,12 @@ export function materials(uniforms, low) {
       vec3 c0;
       #ifdef FAR
         finSort(base); c0=metal>.5?finCast(base,.6,.55):base;
+        #ifdef PAIRED
+          if(kd<.3){ float q=texture2D(grain,wpos.xz*.19+wpos.y*.13).r*.55+texture2D(grain,wpos.zy*.43+wpos.x*.21).r*.45; c0*=mix(1.,.62+.85*smoothstep(.34,.66,q),1.-smoothstep(120.,420.,dist)); }
+        #endif
       #else
         float pale=smoothstep(.5,.75,min(base.r,min(base.g,base.b))/max(max(base.r,base.g),max(base.b,.01)));
-        c0=mix(finTone(base,wpos),base,min(1.,max(soft,pane)+step(.001,lamp)+pale*gem*.72+smoothstep(90.,260.,dist)*(1.-metal)));
+        c0=mix(finTone(base,wpos),base,min(1.,max(soft,pane)+step(.001,lamp)+gem*(.55+.3*pale)+smoothstep(90.,260.,dist)*(1.-metal)));
         #ifndef FIN_LOW
           N=finTurn(N,(.05+.2*metal)*(1.-soft)*(1.-smoothstep(25.,90.,dist)));
         #endif
@@ -83,7 +86,7 @@ export function materials(uniforms, low) {
       vec3 c=c0*(around(N)*shut+KEY*key*.80*mix(.7,1.,fo)); if(metal>.5) c=finMetal(c0,N,V,finMirror(heaven(vec3(R.x,max(R.y,.02),R.z)),R,finRough),around(N)*1.25,vec3(1.2,1.04,.76),LAMP)+c0*.12;
       if(gem>0.) c+=gem*(1.-pane)*(c0*.10+(heaven(vec3(R.x,abs(R.y)*.8+.1,R.z))*(.05+.40*fr)+hot*.22)*mix(.35,1.,fo));
       if(pane>.5){ vec2 q=(abs(ln.x)>.5?lp.zy:lp.xy)/vec2(.42,.42); vec2 a=vec2(q.x+q.y,q.x-q.y); float k=1.-smoothstep(.25,.8,fwidth(q.y)*2.),l=max(smoothstep(.36,.42,abs(fract(a.x)-.5)),smoothstep(.36,.42,abs(fract(a.y)-.5))); // 颇梨的窗：斜格，里面是暖光
-        vec3 warm=${glsl(0xffdc98)}*(1.05+.25*sin(lp.y*1.7)); c=mix(mix(base*.55+warm*.55,warm*.92,1.-l),mix(warm*.80,base,.25),1.-k); c=mix(c,${glsl(0xb9782c)}*.8,l*k*.8); c+=heaven(vec3(R.x,abs(R.y),R.z))*fr*.3; }
+        vec3 warm=${glsl(0xffdc98)}*(1.05+.25*sin(lp.y*1.7)); c=mix(mix(base*.45+warm*.42,warm*.80,1.-l),mix(warm*.70,base,.25),1.-k); c=mix(c,${glsl(0xb9782c)}*.8,l*k*.8); c+=heaven(vec3(R.x,abs(R.y),R.z))*fr*.3; }
       c+=soft*c0*(.14+.42*max(0.,-nl)+.26*pow(1.-nv,2.))+c0*lamp*1.3;
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true, extra: defs.includes('PAIRED') ? pairs : {} });
 
@@ -98,7 +101,7 @@ export function materials(uniforms, low) {
       ${defs.includes('SWAP') ? SWAP_VERT.body : ''} }`, `varying vec3 col,hue; varying float sh; ${HEAD}${defs.includes('SWAP') ? SWAP_FRAG.head : 'uniform vec4 peek;\n'}${AIR}
     void main(){ ${defs.includes('SWAP') ? SWAP_FRAG.body : ''} if(wpos.y>peek.y-1.7){ ${PEEK} }
       vec3 V=normalize(cameraPosition-wpos),N=normalize(nrm); if(dot(N,V)<0.) N=-N; float nl=dot(N,LAMP),nv=max(dot(N,V),0.),t=col.r,q=col.g,breath=.88+.12*sin(clock*.5+wpos.x*.31+wpos.z*.23);
-      if(sh>.5){ vec3 c=vec3(1.,.70,.22)*(around(N)+KEY*max(nl*.6+.4,0.))+vec3(1.,.72,.3)*.22; gl_FragColor=vec4(veil(c,wpos),1.); }
+      if(sh>.5){ vec3 c=mix(vec3(1.,.66,.20),vec3(1.,.82,.45),smoothstep(.8,.9,col.g))*(around(N)+KEY*max(nl*.6+.4,0.))+vec3(1.,.72,.3)*.22; gl_FragColor=vec4(veil(c,wpos),1.); }
       else { float white=smoothstep(.8,.95,min(hue.r,min(hue.g,hue.b))); vec3 root=mix(mix(hue,vec3(1.,.97,.86),.72),vec3(.93,.96,.78),white*.6),tip=hue*mix(vec3(.86,.80,.84),vec3(1.),white),c0=mix(root,hue,smoothstep(.10,.62,t)); c0=mix(c0,tip,smoothstep(.68,1.,t)*.7);
         #ifndef FAR
           float px=fwidth(q),v=pow(.5+.5*cos(q*34.),5.)*(1.-smoothstep(.02,.09,px))*smoothstep(.08,.3,t)*smoothstep(1.,.75,t); c0=mix(c0,c0*c0*1.02,v*.45); // 脉
@@ -113,16 +116,18 @@ export function materials(uniforms, low) {
       if(kd<.3){ // 金沙：细细的沙纹；水里晃动的光
         float deep=clamp((${f2(POOL.water)}-wpos.y)/1.5,0.,1.),rip=.5+.5*sin(p.x*3.1+p.y*1.7+n1*16.); c=mix(${glsl(0xe9b85c)},${glsl(0xffe0a0)},n1*.6+n2*.25+rip*.15*near);
         vec2 q=p*.55; float a=texture2D(grain,q*.11+clock*.006).r,b=texture2D(grain,q*.13-clock*.007+.4).r,web=pow(1.-abs(a-b)*2.6,7.); c*=.84+.40*max(0.,web)*near; float glint=step(.985,fract(sin(dot(floor(p*22.),vec2(127.1,311.7)))*43758.5))*near*(1.-smoothstep(6.,18.,D)); c+=glint*.5*vec3(1.,.85,.5);
-        o=c*(vec3(.86,.80,.68)+petalLight(p)*.9); o=mix(o,o*vec3(.70,.95,.98)+vec3(.0,.02,.03),deep*.62); }
+        o=c*(vec3(.86,.80,.68)+petalLight(p)*.9); o=mix(o,o*vec3(.84,.98,.95)+vec3(.0,.03,.04),deep*.7); }
       else if(N.y>.5){ float gold=step(col.b,col.r*.45); vec3 g0=c*mix(.90,1.10,n1); float seam=0.,in2=0.,blue=0.;
         if(gold>.5&&near>0.){ vec2 q=abs(fract(p/4.+.5)-.5)*4.,r=p/4.+.5; float m=min(2.-q.x,2.-q.y),e=length(q),a=atan(q.y,q.x),leaf=.62+.30*abs(cos(a*2.)); seam=line(m,.030); in2=max(line(e-leaf,.022),line(m-.22,.012)); blue=(1.-smoothstep(.15,.17+fwidth(e),e))+step(m,.19)*step(.05,m)*.0; float alt=mod(floor(r.x)+floor(r.y),2.);
           g0*=1.+.045*(alt-.5); g0=mix(g0,${glsl(0xfff2cf)},(max(seam*.8,in2*.62))*near); g0=mix(g0,${glsl(0x3f7fd0)},blue*near*.85*alt); g0=mix(g0,${glsl(0xe05a52)},blue*near*.85*(1.-alt)); }
         vec3 R=reflect(-V,normalize(N+vec3(n2-.5,0.,n1-.5)*.10)); float fr=.05+.42*pow(1.-nv,3.5); float shut=texture2D(foot,(p+vec2(256.))/512.).r*step(abs(p.x),250.)*step(abs(p.y),250.);
-        o=g0*(vec3(.80,.77,.70)+KEY*.40); o=mix(o,heaven(R)*mix(vec3(1.),c*1.25,.55),fr*(1.-.6*shut)); o+=petalLight(p)*.16*c; o*=mix(vec3(1.),vec3(.40,.34,.32),shut*.8);
+        o=g0*(vec3(.74,.72,.68)+KEY*.42); o=mix(o,heaven(R)*mix(vec3(1.),c*1.25,.35),min(.62,fr*1.25)*(1.-.6*shut)); o+=petalLight(p)*.16*c; o*=mix(vec3(1.),vec3(.40,.34,.32),shut*.8);
         float th=length(p-vec2(${f2(X0 - THRONE.u)},0.)); o+=${glsl(0xffe3ac)}*.20*exp(-th*th/260.); }
-      else { // 立面：一格一格嵌宝
-        float s=abs(N.x)>.5?p.y:p.x,h=wpos.y; vec2 q=vec2(fract(s/1.3)-.5,0.); float id=floor(s/1.3),k=1.-smoothstep(.12,.5,fwidth(s)/1.3); vec3 g=c*mix(.80,.98,n2); float e=max(abs(q.x)*1.3-.42,-1.),pan=(1.-smoothstep(.0,.03+fwidth(s),e))*step(.12,fract(h*.0+.5)); float pick=mod(id,4.); vec3 t=pick<.5?${glsl(0x3f7fd0)}:pick<1.5?${glsl(0xf7f0e4)}:pick<2.5?${glsl(0xd8584a)}:${glsl(0xa8dcdc)}; g=mix(g,t,pan*k*.62*step(.6,kd));
-        o=g*(around(N)*.95+KEY*max(dot(N,LAMP)*.6+.4,0.)*.72); if(h<${f2(POOL.water)}) o*=vec3(.74,.95,.96); o+=petalLight(p-N.xz*.0)*.25*c; }
+      else { // 立面：台阶是白玉镶金；池壁、台壁一格一格嵌宝，金框，格里一朵花
+        float s=abs(N.x)>.5?p.y:p.x,h=wpos.y; vec3 g=mix(${glsl(0xf7ecd6)},c,.35);
+        if(kd>.6){ float L=1.6,q=(fract(s/L)-.5)*L,id=mod(floor(s/L),4.),y=h-(h<-.02?-1.05:0.),k=1.-smoothstep(.10,.45,fwidth(s)/L); y=h<0.?h+.52:fract(h/.55)*.55-.28; float hy=h<0.?.36:.17,w=fwidth(s)+.004; float in1=smoothstep(0.,w,.62-abs(q))*smoothstep(0.,w,hy-abs(y)); vec3 t=id<.5?${glsl(0x4a86c8)}:id<1.5?${glsl(0xf3ead9)}:id<2.5?${glsl(0xdb7a66)}:${glsl(0x9fd4d0)}; float e=length(vec2(q,y)*vec2(1.,1.3)),a=atan(y*1.3,q),leaf=hy*(.62+.30*abs(cos(a*2.))),fl=smoothstep(w,-w,abs(e-leaf)-.012)+smoothstep(w,-w,e-hy*.22);
+          vec3 gold=${glsl(0xe8b450)}*mix(.92,1.06,n2); t=mix(t*mix(.88,1.06,n1),${glsl(0xffe3a0)},min(1.,fl)*.8); g=mix(mix(gold,${glsl(0xe6c48c)},.5),mix(gold,t,in1),k); }
+        o=g*(around(N)*.98+KEY*max(dot(N,LAMP)*.6+.4,0.)*.80); if(h<${f2(POOL.water)}) o*=vec3(.80,.97,.96); o+=petalLight(p)*.22*c; }
       gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`, { vertexColors: true, extra: { foot: { value: null } } });
 
   // ---------- 水：低头看得见金沙，平着看映着天、重阁、花光 ----------
@@ -167,7 +172,7 @@ export function glows(rows, make) {
 // 无量光：宝座后面一片柔光，从中间往外化开，几道极淡的晕和慢慢转的光芒；没有硬的圈
 export function aureole(r, make) {
   const m = new T.Mesh(new T.PlaneGeometry(r * 2, r * 2), make('aureole', [], 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', `varying vec2 u; uniform float clock; uniform sampler2D grain;
-    void main(){ float r=length(u); if(r>1.) discard; float a=atan(u.y,u.x),k=1.-r,ray=.5+.5*sin(a*24.+clock*.05)*.6+.2*sin(a*9.-clock*.03),ring=exp(-pow((r-.44)/.09,2.))*.40+exp(-pow((r-.66)/.11,2.))*.22; float l=exp(-r*r*7.)*.75+ring*(.75+.25*ray)+k*k*.30*(.6+.4*ray); l*=smoothstep(0.,.35,k); vec3 c=mix(vec3(1.,.90,.68),vec3(1.,.74,.42),smoothstep(.1,.8,r)); c=mix(c,vec3(.80,.90,1.),ring*.35); gl_FragColor=vec4(c*l*.62*(.94+.06*sin(clock*.4)),1.); }`, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    void main(){ float r=length(u); if(r>1.) discard; float a=atan(u.y,u.x),k=1.-r,ray=.5+.5*sin(a*24.+clock*.05)*.6+.2*sin(a*9.-clock*.03),ring=exp(-pow((r-.44)/.09,2.))*.40+exp(-pow((r-.66)/.11,2.))*.22; float l=exp(-r*r*7.)*.75+ring*(.75+.25*ray)+k*k*.30*(.6+.4*ray); l*=smoothstep(0.,.35,k); vec3 c=mix(vec3(1.,.90,.68),vec3(1.,.74,.42),smoothstep(.1,.8,r)); c=mix(c,vec3(.80,.90,1.),ring*.35); gl_FragColor=vec4(c*l*.40*(.94+.06*sin(clock*.4)),1.); }`, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
   m.name = 'aureole'; m.rotation.y = Math.PI / 2; m.renderOrder = 6; return m;
 }
 // 天网的几何：一格 6 米，每个结往下垂一点点

@@ -62,10 +62,10 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   // ---------- 成片的：行树、栏楯、莲花、荷叶、远处一丛一丛。近处细，远处粗，镜头外不画 ----------
   const crowd = createCrowd(root); await fin.rest();
-  const tree = [0, 1, 2].map((k) => (low && !k ? null : F.tree(k).done())), all = [...rows.near, ...rows.far], extra = { pair: all.map((o) => o.pair) };
-  crowd.add('trees', all, low ? [tree[1], tree[2]] : tree, low ? [mat.tree, mat.treeFar] : [mat.tree, mat.tree, mat.treeFar], low ? [26] : [19, 72], { attr: extra, limit: low ? 420 : Infinity }); await fin.rest();
+  const tree = [0, 1, 2, 3].map((k) => (low && !k ? null : F.tree(k).done())), all = [...rows.near, ...rows.far], extra = { pair: all.map((o) => o.pair) };
+  crowd.add('trees', all, low ? tree.slice(1) : tree, [...(low ? [] : [mat.tree]), mat.tree, mat.treeFar, mat.treeFar], low ? [26, 80] : [19, 72, 150], { attr: extra, limit: low ? 420 : Infinity }); await fin.rest();
   crowd.add('rails', rails(), low ? [F.rail(true).done()] : [await smooth(F.rail(false), { shade: .3 }), F.rail(true).done()], low ? [mat.rail] : [mat.rail, mat.rail], low ? [] : [17], { hex: (o) => RAILS7[o.pair], limit: low ? 110 : 190, wide: true }); await fin.rest();
-  [0, 1, 2].forEach((kind) => { const list = flowers.filter((f) => f.kind === kind).map((f) => ({ ...f, y: f.y + f.lift, s: f.size })), g = [0, 1, 2].map((k) => F.lotus(k, kind).done()); crowd.add('lotus' + kind, list, low ? g.slice(1) : g, low ? [mat.lotus, mat.lotusFar] : [mat.lotus, mat.lotus, mat.lotusFar], low ? [17] : [11, 46], { hex: (f) => LOTUS[f.hue] }); });
+  [0, 1, 2].forEach((kind) => { const list = flowers.filter((f) => f.kind === kind).map((f) => ({ ...f, y: f.y + f.lift, s: f.size })), g = [0, 1, 2].map((k) => F.lotus(k, kind).done()); crowd.add('lotus' + kind, list, low ? g.slice(1) : g, low ? [mat.lotus, mat.lotusFar] : [mat.lotus, mat.lotus, mat.lotusFar], low ? [20] : [17, 50], { hex: (f) => LOTUS[f.hue], snap: true }); });
   crowd.add('pads', leaves, [F.pad(low ? 9 : 14).done(), F.pad(5).done()], [mat.rail, mat.rail], low ? [14] : [24], { hex: () => 0xffffff, limit: low ? 60 : 120 }); await fin.rest();
   const beds = patches(); crowd.add('patches', beds.near, [F.patch(5, true).done(), F.patch(4, false).done()], [mat.lotusFar, mat.lotusFar], [low ? 40 : 110], { hex: (o) => LOTUS[o.hue], limit: low ? 300 : Infinity });
   crowd.add('patches-far', beds.far, [F.patch(4, false).done()], [mat.lotusFar], [], { hex: (o) => LOTUS[o.hue], limit: low ? 520 : Infinity });
@@ -74,8 +74,8 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   // ---------- 天乐、天网、光 ----------
   for (const [i, make] of [F.pipa, F.sheng, F.drum].entries()) many('music' + i, await smooth(make(), { shade: .3 }), mat.music, MUSIC.filter((m) => m[4] === i).map(([u, v, y, turn]) => { const [x, z] = place(u, v); return [x, y, z, turn, 1.15]; })).frustumCulled = false;
   const web = add('net', netSheet(), mat.net); web.renderOrder = 5;
-  const c = new T.Color(), shine = flowers.filter((f) => f.kind === 0).sort((a, b) => b.size - a.size).slice(0, low ? 40 : 110).map((f) => { c.setHex(LOTUS[f.hue]); return [f.x, f.y + f.lift + f.size * .45, f.z, f.size * 1.9, c.r, c.g, c.b, .30]; });
-  root.add(glows([...shine, [tx, T0 + 5.6, tz, 7, 1, .84, .52, .34], [tx, T0 + 12.2, tz, 6, 1, .82, .5, .30], ...seats.map(([x, y, z]) => [x, y + 2.4, z, 3.6, 1, .86, .6, .32])], mat.make));
+  const c = new T.Color(), shine = flowers.filter((f) => f.kind === 0).sort((a, b) => b.size - a.size).slice(0, low ? 40 : 110).map((f) => { c.setHex(LOTUS[f.hue]); return [f.x, f.y + f.lift + f.size * .45, f.z, f.size * 1.9, c.r, c.g, c.b, f.hue === 3 ? .07 : .22]; });
+  root.add(glows([...shine, [tx, T0 + 5.6, tz, 6, 1, .80, .48, .13], [tx, T0 + 12.2, tz, 5, 1, .78, .45, .10], ...seats.map(([x, y, z]) => [x, y + 2.4, z, 3, 1, .84, .55, .12])], mat.make));
 
   // ---------- 实心的（世界座标的框）：realm.js 把镜头停在它前面 ----------
   const box = (u, v, hu, hv, y0, y1) => { const [x, z] = place(u, v); return { x0: x - hu, x1: x + hu, y0, y1, z0: z - hv, z1: z + hv }; };
