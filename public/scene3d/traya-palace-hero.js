@@ -10,5 +10,5 @@ const AIR = `${SKY}\nvec3 veil(vec3 c,vec3 wpos){ ${HAZE.replaceAll('gl_FragColo
 export const WITHIN = 70; // 离台正中多远以内才换：原来最细的那一份（56,054 面）也只画到 70 米，再远是 13,464 面的，换在 70 米以外就比原来多
 export const SPOT = Object.freeze({ x: PALACE.x, y: 0, z: PALACE.z }), REPLACES = ['palace'], WORK = ['traya-palace-carve.js', 'carve'];
 export function buildHero(T, low = false, { uniforms = {}, fade = null, made = carve(low) } = {}) {
-  return assemble(T, made, { name: 'traya-palace-hero', place: 'traya', air: AIR, uniforms, peel: ['base'], fade, low, far: [.30, .28, .22, .64, .38, .07] });
+  return assemble(T, made, { name: 'traya-palace-hero', place: 'traya', air: AIR, uniforms, peel: ['base'], fade, low, far: [.30, .46, .62, .47, .245, .036] });
 }
