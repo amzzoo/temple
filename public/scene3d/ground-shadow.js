@@ -53,7 +53,7 @@ void main(){
   float h=0., thrown=0.; float k2=dot(light.xy,light.xy);
   if(light.z>0.&&k2>.0001){ // 地面上这一点，被身上多高的地方挡住
     float k=sqrt(k2); vec2 n=light.xy/k; h=(dot(vP.xz,n)/k+vP.y)/size; float w=abs(dot(vP.xz,vec2(-n.y,n.x)))/size;
-    float top=mix(1.76,.98,sit), blur=light.w*(.22+.78*clamp(h/top,0.,1.)), neck=smoothstep(.0,.12,abs(h-top+.42)), half_=mix(mix(.2,.25,clamp(h,0.,1.)),.40,sit); if(h>top-.42) half_=mix(.11,.165,smoothstep(top-.42,top-.24,h));
+    float top=mix(1.76,.98,sit), blur=light.w*(.22+.78*clamp(h/top,0.,1.)), slope=.04+blur*.7, half_=mix(mix(mix(.2,.25,clamp(h,0.,1.)),.40,sit),mix(.11,.165,smoothstep(top-.42,top-.24,h)),smoothstep(top-.42-slope,top-.42+slope,h)); // 肩到脖子慢慢收，不要一刀切断
     thrown=(1.-smoothstep(half_-blur*.7,half_+blur,w))*(1.-smoothstep(top-blur,top+blur*.6,h))*smoothstep(-.12,.1,h)*light.z*(1.-.45*clamp(h/top,0.,1.));
   }
   vec3 c=(1.-a*vFade*(1.-vec3(.2,.13,.1)))*(1.-thrown*vFade*(1.-shade)); gl_FragColor=vec4(c,1.);

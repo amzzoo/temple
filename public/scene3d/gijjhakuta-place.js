@@ -1,12 +1,14 @@
-// 静山寺 · 灵鹫山接到步行画面（realm.js）：山本身在 gijjhakuta-scene.js（#730），这里只加站点要的四样：
-// 照访客的灯（山的日照烘在顶点颜色里，不吃灯）、镜头不钻进山坡、挡在镜头和访客中间的打成网点、看得到王舍城的远裁面。
+// 静山寺 · 灵鹫山接到步行画面（realm.js）：山本身在 gijjhakuta-scene.js（#730），这里只加站点要的几样：
+// 贴图、照访客的灯（山的日照在自己的着色器里，不吃灯）、镜头不钻进山坡、挡在镜头和访客中间的打成网点、看得到王舍城的远裁面。
 import * as T from '../vendor/three.module.min.js';
 import * as hill from './gijjhakuta-scene.js';
 import { elevation } from '../shared/gijjhakuta.js';
-import { PEEK } from './near-far.js';
+import { SUN, slopeOf } from './gijjhakuta-light.js';
+import { picture } from './backdrop.js';
+import { squeeze } from './bc3.js';
 import { pacer } from './warm.js';
 
-const SIZE = 154; // 山坡的格子铺多宽（gijjhakuta-scene.js 的第一批）
+const SIZE = hill.GRID.size; // 山坡的格子铺多宽（gijjhakuta-scene.js 的第一批）
 // 山坡的高度：从画好的格子读，不另外抄公式
 function slope(mesh, n) {
   const p = mesh.geometry.attributes.position.array, H = new Float32Array((n + 1) * (n + 1)), put = (k) => { H[Math.round((p[k + 2] / SIZE + .5) * n) * (n + 1) + Math.round((p[k] / SIZE + .5) * n)] = p[k + 1]; };
@@ -18,25 +20,28 @@ function slope(mesh, n) {
   };
 }
 
+const url = (name) => new URL(`../textures/gijjhakuta-${name}.webp`, import.meta.url).href;
+// 四张图：远山、城、石、土。石和土存的是高低、深浅，不是颜色
+async function pictures(renderer, low, signal) {
+  const load = async (name, color) => { const t = await picture(url(name), signal); t.anisotropy = low ? 2 : 4; if (color) { if (name !== 'city') t.wrapS = T.RepeatWrapping; return squeeze(renderer, t, signal); } t.colorSpace = T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+  const slope = (t) => { const c = document.createElement('canvas'), { width: n } = t.image; c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(t.image, 0, 0); return slopeOf(g.getImageData(0, 0, n, n).data, n); };
+  const [land, city, rock, earth] = await Promise.all([load(low ? 'land-low' : 'land', true), load('city', true), load('rock'), load('earth')]);
+  return { land, city, rock, earth, rockSlope: slope(rock), earthSlope: slope(earth) };
+}
+
 export async function buildScene({ scene, renderer, lowPower, signal }) {
+  const maps = renderer ? pictures(renderer, lowPower, signal) : null; maps?.catch(() => {}); // 一边下载一边建
   await new Promise((r) => setTimeout(r)); signal?.throwIfAborted(); // 先让过场画一格
-  const place = await pacer(signal).run(hill.building({ scene, lowPower })), { root } = place, peek = { value: new T.Vector4() };
-  for (const m of root.children) {
-    const mat = m.material, base = mat.onBeforeCompile; if (mat.isShaderMaterial || m.name === 'ridge-and-valley') continue; // 天和山坡不打洞
-    mat.onBeforeCompile = (s) => {
-      base.call(mat, s); s.uniforms.peek = peek;
-      s.vertexShader = 'varying vec3 wpos;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nwpos=(modelMatrix*vec4(transformed,1.)).xyz;');
-      s.fragmentShader = 'varying vec3 wpos; uniform vec4 peek;\n' + s.fragmentShader.replace('#include <map_fragment>', `if(wpos.y>peek.y-1.){ ${PEEK} }\n#include <map_fragment>`); // 脚下的石阶留着
-    };
-    mat.customProgramCacheKey = () => 'peak-' + m.name;
-  }
+  const place = await pacer(signal).run(hill.building({ scene, lowPower })), { root, share, far } = place, { peek } = share;
+  const swap = (u, t) => { u.value.dispose(); u.value = t; };
+  if (maps) { const { land, city, ...near } = await maps; swap(far.hills.material.uniforms.map, land); swap(far.city.material.uniforms.map, city); for (const k in near) swap(share[k], near[k]); }
   const light = new T.Group(), sun = new T.DirectionalLight(0xffe2b8, 2.6), air = new T.HemisphereLight(0xdfe6ee, 0xb08a5c, 1.7);
-  sun.position.set(-79, 56, 25); light.add(sun, sun.target, air); scene.add(light);
+  sun.position.copy(SUN).multiplyScalar(100); light.add(sun, sun.target, air); scene.add(light);
   // 斜影只在山顶的平地上有：斜着折的石阶会把它切成一条条，阶上只留脚下那一圈
-  const cast = { dir: [-.79, .56, .25], cast: 0, soft: .12 }; scene.userData.ground = { elevation, light: cast };
+  const cast = { dir: SUN.toArray(), cast: 0, soft: .12 }; scene.userData.ground = { elevation, light: cast };
   const old = renderer && { on: renderer.shadowMap.enabled, tone: renderer.toneMapping };
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NoToneMapping; } // 颜色是照没有色调映射定的
-  const height = slope(root.getObjectByName('ridge-and-valley'), lowPower ? 78 : 110);
+  const height = slope(root.getObjectByName('ridge-and-valley'), hill.GRID.n(lowPower));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   return {
     root, far: 900, floor: (x, z) => Math.max(elevation(x, z), height(x, z)),

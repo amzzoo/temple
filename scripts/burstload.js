@@ -18,6 +18,7 @@ import tls from 'node:tls';
 import { WebSocket } from 'ws';
 import { PROTOCOL } from '../shared/rules.js';
 import { decode } from '../shared/wire.js';
+import { isPrivate } from './private-host.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, l) => (v.startsWith('--') ? [...a, [v.slice(2), l[i + 1] === undefined || l[i + 1].startsWith('--') ? 'true' : l[i + 1]]] : a), []));
 const URL_WS = args.url || 'ws://127.0.0.1:3000/ws', MODE = args.mode || 'join';
@@ -26,8 +27,6 @@ const STAY = Number(args.stay ?? 20_000), WARM = Number(args.warm ?? 60_000), BA
 const [SHARD, SHARDS] = String(args.shard || '0/1').split('/').map(Number);
 const START = Number(args['start-at'] || 0), BURST_AT = Number(args['burst-at'] || 0);
 
-// 本机或内网地址（和 scripts/loadtest.js、服务器的 isPrivate 一样）；公网一律不连
-const isPrivate = (h) => { const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h); if (!m) return false; const [x, y] = [+m[1], +m[2]]; return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168); };
 const u = (() => { try { return new URL(URL_WS); } catch { return null; } })();
 const host = u?.hostname.replace(/^\[|\]$/g, '');
 if (!u || !['ws:', 'wss:'].includes(u.protocol) || !(['127.0.0.1', '::1', 'localhost'].includes(host) || isPrivate(host))) {

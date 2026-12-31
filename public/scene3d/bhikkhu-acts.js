@@ -63,8 +63,8 @@ export const joined = (p, k = 1, up = 0, rest = null) => { const o = { ...p }; f
 // 礼塔：站着合掌 → 跪下 → 两手两肘额头着地 → 起来。「五体投地」（寄归传 4「叩頭三禮」）。t 秒，一拜 BOW 秒；up 是照地面抬起多少的高低
 export const BOW = 13; const HIP = [.945, -.040, .005, -.005];
 export function bowPose(at, t) {
-  const part = (a, b, c, d) => ease(a, b, t) * (1 - ease(c, d, t)), k = part(.6, 3.4, 9.4, 12.2), low = part(3.5, 5.6, 7.6, 9.4), half = sin(PI * k), touch = part(4.0, 5.5, 7.6, 8.9);
-  const near = (m) => { const o = palms(m, .1 * k); o.goal = add(o.goal, [0, -.43 * k, .45 * k]); return o; }; // 合着的掌跟着胸口走
+  const part = (a, b, c, d) => ease(a, b, t) * (1 - ease(c, d, t)), k = part(.6, 3.4, 9.4, 12.2), low = part(3.5, 5.6, 7.6, 9.4), half = sin(PI * k), touch = part(3.8, 5.5, 7.6, 9.1);
+  const near = (m) => { const o = palms(m, .1 * k); o.goal = add(o.goal, [0, -.43 * k - .17 * low, .45 * k + .03 * low]); return o; }; // 合着的掌跟着胸口走
   const q = (m) => blend(near(m), { goal: [m * .245, .026, .935], hand: mul(ry(-m * .22), rx(-1.60), ry(-m * 1.52)), pole: [m, -.55, -.36], fing: rz(m * .02), tip: I3, thumb: I3 }, touch);
   const lift = k * 1.32, foot = (m) => { const c = cos(at.yaw), s = sin(at.yaw); return grounded({ x: at.x + c * SIDE * m, y: at.y, z: at.z - s * SIDE * m, yaw: at.yaw + m * .06 * (1 - k) }, lift); };
   // 跪着往下：膝不离地，腰绕着膝坐到脚跟上

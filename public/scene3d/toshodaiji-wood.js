@@ -104,7 +104,7 @@ export function* chumon(S) {
     k.bays.forEach((w, i) => S.at(place((X[i] + X[i + 1]) / 2, y, 0), () => { const v = w - 1.7 * r, h = k.column - .34; if (i % 4 === 0) return PANEL.wall(S, v, h); doorIn(S, v, h, { leaf: 1.75, hang: planks }); }));
     // 梁架：过梁、驼峰、金桁、脊桁
     wood(-a, a, top - .34, top - .04, -.16, .16, C.red); lime(-a, a, top - .04, top + 1.66, -.06, .06); wood(-a, a, top + 1.64, top + 1.84, -.12, .12, C.dark); wood(-a - 1.5, a + 1.5, top + 2.62, top + 2.88, -.12, .12, C.red);
-    for (const x of X) { wood(x - .12, x + .12, top + .59, top + .81, -hd - .98, hd + .98, C.dark); wood(x - .1, x + .1, top + 1.82, top + 2.64, -.1, .1, C.red, 0); for (const f of [-1, 1]) { S.wood.put(slab([[-.34, 0], [.34, 0], [.19, .84], [-.19, .84]], .22, 0), C.red, place(x, top + .80, f * hd * .5, HALF)); S.wood.put(stack([[0, .14], [.14, .21]]), C.wood, place(x, top + 1.64, f * hd * .5)); } }
+    for (const x of X) { wood(x - .108, x + .108, top + .59, top + .81, -hd - .98, hd + .98, C.dark); wood(x - .1, x + .1, top + 1.82, top + 2.64, -.1, .1, C.red, 0); for (const f of [-1, 1]) { S.wood.put(slab([[-.34, 0], [.34, 0], [.19, .84], [-.19, .84]], .22, 0), C.red, place(x, top + .80, f * hd * .5, HALF)); S.wood.put(stack([[0, .14], [.14, .21]]), C.wood, place(x, top + 1.64, f * hd * .5)); } }
     for (const f of [-1, 1]) wood(-a - 1.5, a + 1.5, top + 1.78, top + 2.0, f * hd * .5 - .11, f * hd * .5 + .11, C.dark);
   }); yield;
   S.at(m, () => { // 屋面还是原来的（鸱尾、山面的瓦边），檐头瓦和椽换成整面的：瓦垄从檐口到脊三截，椽压在桁上，折在望板折的地方
@@ -154,7 +154,7 @@ export function* corridor(S) {
 // ---------- 筑地塀：一层层夯起来的土墙，瓦顶；从南大门两边绕寺一周（设计） ----------
 export function* precinct(S) {
   const Y = YARD, w = Y.wall, z = NANDAIMON.z, g = NANDAIMON.hw + NANDAIMON.side * .55, H = 2.75; for (const s of [-1, 1]) {
-    const x = s < 0 ? Y.x0 - w : Y.x1 + w, pts = [[s * g, z], [x, z], [x, Y.z0 - w], [s < 0 ? 0 : -.01, Y.z0 - w]]; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); S.at(place((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, Math.atan2(-(b[1] - a[1]), b[0] - a[0])), () => { S.stone.put(new T.BoxGeometry(l + 1.5, .5, 1.5), C.stone, place(0, 0, 0)); S.wall.put(stack([[.2, l / 2 + .6, .6], [H, l / 2 + .5, .5]]), C.clay, null, { shade: (_x, v) => .86 + .1 * (v > 1) }); if (!S.low && i < 2) for (const v of [.85, 1.5, 2.15]) S.wall.put(new T.BoxGeometry(l + 1, .03, 1.18 - v * .04), 0x9d8259, place(0, v, 0)); }); }
+    const x = s < 0 ? Y.x0 - w : Y.x1 + w, pts = [[s * g, z], [x, z], [x, Y.z0 - w], [s < 0 ? 0 : -.01, Y.z0 - w]]; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dip = i === 2 ? .012 : s > 0 && i === 3 ? .024 : 0; /* 墙段在转角、中缝叠着：错开一两厘米才不闪 */ S.at(place((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, Math.atan2(-(b[1] - a[1]), b[0] - a[0]), 0, 0, [1, 1, s > 0 && i === 3 ? .975 : 1]), () => { S.stone.put(new T.BoxGeometry(l + 1.476, .5, 1.5), C.stone, place(0, -dip, 0)); S.wall.put(stack([[.2, l / 2 + .588, .6], [H, l / 2 + .488, .5]]), C.clay, place(0, -dip, 0), { shade: (_x, v) => .86 + .1 * (v > 1) }); if (!S.low && i < 2) for (const v of [.85, 1.5, 2.15]) S.wall.put(new T.BoxGeometry(l + 1, .03, 1.18 - v * .04), 0x9d8259, place(0, v - dip, 0)); }); }
     longRoof(S, pts, .98, H + .04, .5, { fine: false, wood: false, ridge: .26, thick: .1 }); yield;
   }
 }

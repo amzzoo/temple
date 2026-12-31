@@ -2,7 +2,7 @@
 
 什么时候读：做或改任何经典场景（六欲天、龙宫、祇园……）、那里的人物、通达方式、光、声、交互之前；查到新的经文之后（写回这里）。
 
-由来：维护者 2026-12-30 在 #668 定。各景已有的细部考据在 Codex 的分支 `codex/landscape-wip`（`docs/desire-*.md`、`yama-catalog.md`、`assemblies.md`、`monastery-details.md`、`landscape-details.md`），还没合进 main，所以下面写档名、不写链接。
+由来：维护者 2026-12-30 在 #668 定。各景已有的细部考据在 Codex 第一轮的底稿 [`docs/sutra/drafts/`](sutra/drafts/landscape.md)（`desire-*.md`、`yama-catalog.md`、`assemblies.md`、`monastery-details.md`、`landscape-details.md`），下面只写档名。底稿可以当线索，用之前要核对原文。
 
 ## 0. 什么放哪里（#671）
 

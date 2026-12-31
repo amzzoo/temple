@@ -2,14 +2,18 @@
 // 位置和尺寸只从 shared/yama.js 读；经文依据、哪些是设计见 docs/sutra/places/yama.md。人物、镜头、点地面由 realm.js 做。
 // 分工：yama-forms 拼形、yama-light 天光和材质、yama-mural 塔里的壁画、near-far 远近粗细。
 import * as T from '../vendor/three.module.min.js';
-import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, ROADS, ROAD_HALF, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
+import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, POSTS, ROADS, ROAD_HALF, GATE, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
 import { createFinish } from './finish.js';
 import { createSwaps } from './near-far.js';
+import { tinge } from './tree-far.js';
+import { footMap } from './tushita-nature.js';
+import { createHeroes, lotusBeds, whole } from './hero.js';
+import { FAR as LOTUS_FAR, WAS as LOTUS } from './lotus-far.js';
 import { paintDestinies } from './yama-mural.js';
-import { Mould, useFinish, SEVEN, HILLS, TAU, seedAt, rnd, span, crag, ranges, lotus, pad, curbs, shrine, horn, stupa, pearls, falls, cumulus, outside, land, cloudRows, muralWall } from './yama-forms.js';
+import { Mould, useFinish, SEVEN, HILLS, TAU, seedAt, rnd, span, crag, ranges, lotus, pad, curbs, shrine, horn, stupa, pearls, PEARL, falls, cumulus, outside, land, cloudRows, muralWall } from './yama-forms.js';
 import { paintLeaves, paintFloor } from './yama-paint.js';
 import { gemTree, KINDS, flowerBed, gate, gateNet, mast, mastCloth, stand, rail, RAIL, kiosk, gallery } from './yama-build.js';
-import { materials, noiseTexture, dome, sprites, petals, birds } from './yama-light.js';
+import { AIR, materials, noiseTexture, dome, sprites, petals, birds } from './yama-light.js';
 
 const [GOLD, SILVER, LAPIS, TEAL, SHELL, RUBY, DIAMOND] = SEVEN, tone = new T.Color();
 // 云处游行地两边的七宝峰（卷三十七「多有百千種種山峰，其峰高峻，種種七寶」），中间是山谷。[x, z, 半径, 高, 转角]
@@ -17,9 +21,9 @@ export const PEAKS = [[-104, 100, 22, 40, 0], [-108, 158, 24, 46, 2.1], [-62, 74
 // 山大、看得远：realm.js 的镜头只画到 330 米，画之前在这里放宽
 export const VIEW = { near: .12, far: 1100, fov: 54 };
 
-export async function buildScene({ scene, renderer, lowPower, first, signal }) {
+export async function buildScene({ scene, renderer, lowPower, first, signal, bring, after }) {
   signal?.throwIfAborted(); seedAt(11); const fin = createFinish({ renderer, lowPower, signal }); useFinish(fin);
-  const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture }, leaves: { value: paintLeaves(T, lowPower) }, clouds: { value: paintFloor(T, 'clouds', lowPower) }, lotus: { value: paintFloor(T, 'lotus', lowPower) } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
+  const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture }, finFine: { value: fin.fine }, leaves: { value: paintLeaves(T, lowPower) }, clouds: { value: paintFloor(T, 'clouds', lowPower) }, lotus: { value: paintFloor(T, 'lotus', lowPower) } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
   const look = { background: scene.background, fog: scene.fog, onBeforeRender: scene.onBeforeRender }; scene.background = null; scene.fog = null; scene.add(root); scene.userData.ground = { elevation };
   scene.onBeforeRender = (_r, _s, camera) => { if (camera.isPerspectiveCamera && camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); } };
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
@@ -29,12 +33,18 @@ export async function buildScene({ scene, renderer, lowPower, first, signal }) {
   const pose = new T.Object3D();
   const many = (name, geometry, material, rows, tint) => { // rows: [x, y, z, 转角, sx, sy, sz]
     const m = new T.InstancedMesh(geometry, material, rows.length); m.name = name;
-    rows.forEach(([x, y, z, ry = 0, sx = 1, sy = sx, sz = sx], i) => { pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); m.setMatrixAt(i, pose.matrix); if (tint) m.setColorAt(i, tone.setHex(tint[i % tint.length])); });
+    rows.forEach(([x, y, z, ry = 0, sx = 1, sy = sx, sz = sx], i) => { pose.position.set(x, y, z); pose.rotation.set(0, ry, 0); pose.scale.set(sx, sy, sz); pose.updateMatrix(); m.setMatrixAt(i, pose.matrix); if (tint) m.setColorAt(i, tint[0].length ? tone.setRGB(...tint[i % tint.length]) : tone.setHex(tint[i % tint.length])); });
     m.computeBoundingSphere(); root.add(m); return m;
   };
 
   // 天、云、地
-  await fin.rest(); root.add(dome(mat.make)); add('ground', await fin.rest.run(land(lowPower ? 3 : 2.7)), mat.ground); await fin.rest(); first?.({ update(tms, at) { clock.value = tms / 1000 % 36000; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
+  await fin.rest(); root.add(dome(mat.make));
+  { // 脚下的接触暗和背光一面的淡影（#787）。無影林（clear）「有名無影」（正法念处经卷四十），不放
+    const trees = Object.entries(GROVES).filter(([k]) => k !== 'clear').flatMap(([, v]) => v), AWAY = [.6633, -.7487], legs = GATES.flatMap(([x, z]) => [-1, 1].map((s) => [x + s * GATE.half, z]));
+    mat.ground.uniforms.foot.value = footMap([...trees.map(([x, z, r]) => [x, z, r, 1.4 + r, .95]), ...legs.map(([x, z]) => [x, z, 1.1, 1.7, .95]), ...MASTS.map(([x, z]) => [x, z, .9, 1.5, .95]), ...STANDS.map(([x, z]) => [x, z, 1.1, 1.6, .95]), ...POSTS.map(([x, z]) => [x, z, .5, 1.1, .9]), [STUPA.x, STUPA.z, STUPA.room + STUPA.wall, 3, .95, false, { a: Math.PI / 2, hw: STUPA.door }]], lowPower ? 1024 : 2048,
+      [...trees.flatMap(([x, z, r]) => [[x, z, r, 8 * r, .45, .5], [x + AWAY[0] * 7.5 * r, z + AWAY[1] * 7.5 * r, 4.4 * r, 0, .36, 2.6 * r]]), ...legs.map(([x, z]) => [x, z, 1, 8, .42, .4]), ...MASTS.map(([x, z]) => [x, z, .8, 9, .42, .4]), [STUPA.x, STUPA.z, 9.4, 13, .45, 1.4, true]], AWAY);
+  }
+  add('ground', await fin.rest.run(land(lowPower ? 3 : 2.7)), mat.ground); await fin.rest(); first?.({ update(tms, at) { clock.value = tms / 1000 % 36000; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
   const { rim, under, far } = cloudRows(lowPower), puff = lowPower ? 2 : 3;
   for (const [name, rows, detail] of [['cloud-rim', rim, puff], ['cloud-under', under, 1], ['cloud-far', far, 2]]) { for (const k of [0, 1]) { seedAt(rows.length * 7 + k); await fin.rest(); many(`${name}-${k}`, cumulus(k ? 2 : detail), mat.cloud, rows.filter((_, i) => i % 2 === k)); } await fin.rest(); }
   seedAt(9); const mist = [];
@@ -68,7 +78,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal }) {
   seedAt(31); const flowers = [], pads = [], put = (x, y, z, s) => { flowers.push([x, y - .4, z, rnd() * TAU, s]); for (let k = 0; k < 2; k++) { const a = rnd() * TAU; pads.push([x + Math.cos(a) * s * .7, y - .5 + k * .02, z + Math.sin(a) * s * .7, rnd() * TAU, s * span(.8, 1.2), 1, s]); } };
   for (const p of PONDS) { const c = Math.round(p.rx * (lowPower ? .8 : 1.3)); for (let i = 0; i < c; i++) { const a = i * 2.4, q = Math.sqrt((i + .5) / c) * (p.rx < 8 ? .66 : .78), big = p.rx < 8 ? .6 : 1; put(p.x + Math.cos(a) * p.rx * q, elevation(p.x, p.z), p.z + Math.sin(a) * p.rz * q, span(1.5, 3) * big); } }
   for (let i = 0; i < (lowPower ? 22 : 34); i++) { const a = i / (lowPower ? 22 : 34) * TAU + span(-.06, .06), q = span(29, 38), x = POOL.x + Math.cos(a) * q, z = POOL.z + Math.sin(a) * q; if (Math.hypot(x - HORN.x, z - HORN.z) > HORN.r + 2.6) put(x, peak.y, z, span(1.6, 3.2)); }
-  await fin.rest(); many('lotus', lotus(), mat.gem, flowers, [0xf0a8a4, 0xfff0dc, 0xe8b850, 0x7f9fd8, 0xd87a80]); await fin.rest(); many('pads', pad(), mat.gem, pads); await fin.rest();
+  await fin.rest(); many('lotus', lotus(), mat.gem, flowers, LOTUS_FAR.yama); await fin.rest(); many('pads', pad(), mat.gem, pads); await fin.rest();
 
   // 四种宝树，大小差三倍多。根枝一色、叶另一色（「金樹銀葉，銀樹毘琉璃葉，珊瑚樹白銀為葉，雜寶樹雜寶為葉」）
   const kinds = { play: [[0xd9a441, 0xb9d2cf], [0xb9c4cc, 0x5b97bd], [0xa85a48, 0xe0dcc0], [0xd9a441, 0x4a9f7c], [0xa9713d, 0xd9a83e]], pool: [[0xb9c4cc, 0x46a08a], [0xd9a441, 0x86b98a], [0xd8cdb8, 0x3f93a4]], shade: [[0x7fa9cc, 0x5b9fcb], [0x6f9cc4, 0x4fb0b4], [0x8fb2cc, 0x7ab6d4]], clear: [[0xc3ced4, 0xcfdedb], [0xb9c6cf, 0xb7d3d6], [0xd6cdb6, 0xe2d6b4]], blue: [[0x1f5ca8, 0xb9c4c0], [0x1b6f8c, 0xd9b04a], [0x1f5ca8, 0x3f86b0]] };
@@ -98,18 +108,25 @@ export async function buildScene({ scene, renderer, lowPower, first, signal }) {
   await fin.rest(); many('flowers', flowerBed(), mat.leaf, beds, [0x6fb98a, 0x82c48a, 0x5fae9c]);
 
   // 迦那迦牟尼佛塔、真珠网、五道的画面
-  await fin.rest(); add('stupa', stupa(), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
-  const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, 0xf6ead8, 1.02], [.001, 1, 0xffffff, 1.05]], 4, .5).done();
+  await fin.rest(); add('stupa', tinge(T, stupa(), [1.27, 1.08, .77]), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
+  const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, PEARL, 1.02], [.001, 1, PEARL, 1.05]], 4, .5).done();
   await fin.rest(); many('pearls', pearl, mat.gem, pearls(lowPower).map(([x, y, z, s]) => [STUPA.x + x, high.y + y, STUPA.z + z, 0, s]));
   await fin.rest(); add('mural', muralWall(), mat.mural(paintDestinies(T, lowPower)));
   root.add(sprites('halo', [[STUPA.x, high.y + 11, STUPA.z, 25], [STUPA.x, high.y + STUPA.height - .6, STUPA.z, 4.5], [HORN.x, peak.y + HORN.height - 2, HORN.z, 13], [PEAK.x, peak.y + 32, PEAK.z, 52], ...homes.map((h) => [h[0], h[1] + 7, h[2], 17]), ...STANDS.map(([x, z]) => [x, elevation(x, z) + 3.1, z, 3.4]), ...GATES.map(([x, z]) => [x, elevation(x, z) + 15.2, z, 4.5]), ...kiosks.map((k) => [k[0], k[1] + 5 * k[4], k[2], 9 * k[4]])], mat.make, true));
   root.add(petals(lowPower ? 90 : 220, mat.make));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
+  const heroes = createHeroes({ root, lowPower, signal, bring, after }); // 走近时佛塔换上高精度的（#783）
+  heroes.add(whole({ key: 'stupa', file: 'stupa-hero.js', at: { x: STUPA.x, y: high.y, z: STUPA.z }, reach: [12, 22, 12], near: 27, far: 32, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 22500 } }, was: () => root.children.filter((o) => ['stupa', 'pearls'].includes(o.name)) }));
+  heroes.soon(async () => (await import('./native-hero.js')).horn({ at: { x: HORN.x, y: peak.y, z: HORN.z }, was: () => root.children.filter((o) => o.name === 'horn') })); // 角峰：七宝的节、七重枸栏
+  heroes.soon(() => lotusBeds({ place: 'yama', slots: { mid: 6 }, air: AIR, low: lowPower, own: { peek, clock }, was: () => root.children.filter((o) => ['lotus', 'pads'].includes(o.name)), // 池里的四色莲花，荷叶一起换
+    list: flowers.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.yama.kinds[i % 5]; return { kind, tone, x, y, z, turn, size: s * LOTUS.yama.r }; }),
+    keep: (x, z) => { const r = Math.hypot(x - POOL.x, z - POOL.z); return PONDS.some((p) => Math.hypot((x - p.x) / (p.rx - 1.2), (z - p.z) / (p.rz - 1.2)) < 1) || r > 28 && r < POOL.r - 1.2 && Math.hypot(x - HORN.x, z - HORN.z) > HORN.r + 2.6; } }));
 
   return {
-    root,
-    update(tms, focus) { clock.value = tms / 1000 % 36000; if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); } else peek.value.w = 0; },
+    root, heroes,
+    update(tms, focus, camera) { clock.value = tms / 1000 % 36000; if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); } else peek.value.w = 0; heroes.update(tms, focus, camera); },
     dispose() {
+      heroes.dispose();
       const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { free(o.material); for (const u of Object.values(o.material.uniforms || {})) if (u.value?.isTexture) free(u.value); } });
       scene.remove(root); delete scene.userData.ground; Object.assign(scene, look);

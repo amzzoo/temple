@@ -13,6 +13,7 @@
 // 最后印一行 RESULT {...}（JSON），给分析用。退出码：检查没过 2；有连线错误 1；否则 0（0 只表示跑完，不表示通过验收）。
 import http from 'node:http';
 import zlib from 'node:zlib';
+import { isPrivate } from './private-host.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, l) => (v.startsWith('--') ? [...a, [v.slice(2), l[i + 1]]] : a), []));
 const BASE = args.url || 'http://127.0.0.1:3000';
@@ -21,8 +22,6 @@ const LEASE = Math.min(1, Math.max(0, Number(args.lease ?? 0.2))), SOCKETS = Num
 const [SHARD, SHARDS] = String(args.shard || '0/1').split('/').map(Number);
 const START = Number(args['start-at'] || 0);
 
-// 本机或内网地址（和 scripts/loadtest.js、服务器的 isPrivate 一样）；公网一律不连
-const isPrivate = (h) => { const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h); if (!m) return false; const [x, y] = [+m[1], +m[2]]; return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168); };
 const url = (() => { try { return new URL(BASE); } catch { return null; } })();
 if (!url || url.protocol !== 'http:' || !(['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname) || isPrivate(url.hostname))) {
   console.error('只能对本机或内网的 http 服务器压测（127.0.0.1 / ::1 / localhost / 10.x / 172.16–31.x / 192.168.x），不连公网。'); process.exit(2);

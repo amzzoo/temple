@@ -64,6 +64,7 @@ import { PROTOCOL, WORLD, MOVE_PER_SEC, ACTIONS, GRACE_MS, setWorld } from '../s
 import { findPath, walkable, posAt, approachPoint, clearPath } from '../shared/room.js';
 import { buildBamboo } from '../shared/bamboo.js';
 import { decode } from '../shared/wire.js';
+import { isPrivate } from './private-host.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, l) => (v.startsWith('--') ? [...a, [v.slice(2), l[i + 1]]] : a), []));
 const URL_WS = args.url || 'ws://127.0.0.1:3000/ws';
@@ -461,8 +462,6 @@ class Bot {
 }
 
 async function health() { try { return await (await fetch(URL_HEALTH)).json(); } catch { return null; } }
-// 本机或内网地址（和服务器的 isPrivate 一样：10/8、172.16/12、192.168/16）；公网一律不连
-const isPrivate = (h) => { const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h); if (!m) return false; const [x, y] = [+m[1], +m[2]]; return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168); };
 const isLocal = (u) => { try { const h = new URL(u).hostname; return ['127.0.0.1', '[::1]', 'localhost'].includes(h) || isPrivate(h); } catch { return false; } };
 const fmtNo = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join('、') || '0';
 function fmtAct(a, w) {

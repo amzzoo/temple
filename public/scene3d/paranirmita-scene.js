@@ -3,12 +3,13 @@
 // 近处全部在程序里拼，没有要下载的模型。天人还没有做，画面里也没有人形。人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, HALL, THRONE, SEATS, SEAT_R, SHRINES, KINDS, RANKS, POSTS, POST, LAKES, LAKE_R, LANE } from '../shared/paranirmita.js';
-import { createFinish, finishTexture, single } from './finish.js';
+import { createFinish, finishTexture, fineTexture, single } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rnd, seedAt, span } from './yama-forms.js';
 import { footMap } from './tushita-nature.js';
 import { Form, GOLD, METAL, GEM } from './tushita-forms.js';
 import { materials, dome, glows, petals, CORE } from './paranirmita-light.js';
+import { createWhole } from './holes.js';
 import { createGifts, PLACES } from './paranirmita-gifts.js';
 import * as F from './paranirmita-forms.js';
 
@@ -18,19 +19,19 @@ const SEVEN = [0xf0c060, 0xe6edf4, 0x5a78c0, 0xb9dbe2, 0xf7e6d0, 0xd05a5a, 0x7fb
 export async function buildScene({ scene, renderer, lowPower: low, signal, far: vista = true, first, more }) { // more()：殿、柱、坡上的都好了，先淡入，不等远景的图（#758）
   signal?.throwIfAborted(); seedAt(23);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'paranirmita';
-  const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog };
+  const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() } }, low), look = { background: scene.background, fog: scene.fog };
   scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [-.44, .62, .65], cast: .2, soft: .65 } }; scene.add(root); // ground：访客脚下的影子（#701）
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
   const sun = new T.DirectionalLight(0xffecd0, 1.7); sun.position.set(-.44, .62, .65); root.add(new T.HemisphereLight(0xeef0ff, 0xf0cba4, 2.0), sun); // 只照访客
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
-  const smooth = (m, ground = null, o = {}) => fin.polish(m.done(), { ground, refine: 0, shade: .34, voxels: 2.5e5, ...o });
+  const smooth = (m, ground = null, o = {}) => fin.polish(m.done(), { pack: ['shine', 0, 4], ground, refine: 0, shade: .5, voxels: 2.5e5, ...o });
   const place = (m, i, x, y, z, turn = 0, size = 1, hex) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, tone.setHex(hex)); };
   const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length); m.name = name; list.forEach((r, i) => place(m, i, ...r)); m.computeBoundingSphere(); root.add(m); return m; };
   const rest = async () => { await breathe(); signal?.throwIfAborted(); };
 
-  // 远近两种：near(x, z, 第几个, 访客) 成立的画细的，其余画粗的。没有访客的位置时全部画粗的
-  const pairs = [], pair = (fine, plain, near) => { fine.count = 0; fine.visible = false; pairs.push({ fine, plain, near, all: fine.instanceMatrix.array.slice() }); }, within = (r) => (x, z, i, at) => Math.hypot(x - at.x, z - at.z) < r;
+  // 远近两种：near(x, z, 第几个, 访客) 成立的画细的，其余画粗的。没有访客的位置时全部画粗的。细的在身边，先画，后面被挡住的就不用上色
+  const pairs = [], pair = (fine, plain, near) => { fine.renderOrder = -1; fine.count = 0; fine.visible = false; pairs.push({ fine, plain, near, all: fine.instanceMatrix.array.slice() }); }, within = (r) => (x, z, i, at) => Math.hypot(x - at.x, z - at.z) < r;
   let was = null;
   const sort = (at) => {
     if (was && Math.hypot(at.x - was.x, at.z - was.z) < 3) return; was = { x: at.x, z: at.z };
@@ -45,7 +46,8 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
 
   // ---------- 天、地 ----------
   root.add(dome(mat.make));
-  mat.ground.uniforms.foot.value = footMap([...POSTS.map(([x, z]) => [x, z, POST.r + .4, 2, .8]), ...SHRINES.flatMap(({ x, z, a, kind, size }) => (kind === 'hall' ? [-5, 5] : [0]).map((v) => [x + Math.sin(a) * v, z + Math.cos(a) * v, 9 * size, 3, .85])), ...SEATS.map(([x, z]) => [x, z, SEAT_R, 1, .7]), [HALL.x, HALL.z, THRONE.r, 1.6, .75], ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b]) => [[27, 27, 8], [30, 24, 5], [24, 30, 5], [14, 38, 6], [38, 14, 6]].map(([x, z, r]) => [HALL.x + a * x, HALL.z + b * z, r, 3.5, .9]))]);
+  mat.ground.uniforms.foot.value = footMap([...POSTS.map(([x, z]) => [x, z, POST.r * 1.5, 3, 1]), ...SHRINES.map(({ x, z, a, kind, size }) => { const { w, d } = KINDS[kind], hx = (w + 1.2) * size, hz = (d + 2) * size; return kind === 'round' ? [x, z, (w + 2) * size, 3, .95] : [x, z, Math.hypot(hx, hz), 3, .95, { hx, hz, a }]; }), ...SEATS.map(([x, z]) => [x, z, SEAT_R, 1.2, .9]), [HALL.x, HALL.z, THRONE.r, 1.8, .9], ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b]) => [[26.7, 26.7, 9.7, 9.7], [14.6, 35.3, 8.2, 10.3], [35.3, 14.6, 10.3, 8.2]].map(([x, z, hx, hz]) => [HALL.x + a * x, HALL.z + b * z, Math.hypot(hx, hz), 3.5, .95, { hx, hz }]))], low ? 1024 : 2048,
+    [...POSTS.map(([x, z]) => [x, z, 1.4, 14, .7, .5]), ...SHRINES.map(({ x, z, size }) => [x, z, 9 * size, 17, .6, 2]), [HALL.x, HALL.z, 41, 26, .5, 4, true]], [.5606, -.8281]); // 背光一面淡淡的影（#787）
   add('ground', land(low), mat.ground).renderOrder = 2; let whole = null; first?.({ far: 760, update(tms, at) { if (whole) return whole(tms, at); clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
   await rest();
 
@@ -53,7 +55,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   const quarter = [0, 1, 2, 3].map((k) => [HALL.x, HALL.y, HALL.z, k * Math.PI / 2]);
   both('hall', (f, fine) => F.hallFace(f, !fine), quarter, 0, (x, z, i, at) => { if (Math.hypot(at.x - HALL.x, at.z - HALL.z) < 26) return true; const a = Math.atan2(at.x - HALL.x, at.z - HALL.z) - i * Math.PI / 2; return Math.cos(a) > (Math.hypot(at.x - HALL.x, at.z - HALL.z) > 120 ? .75 : .5); }); await rest();
   const crown = [[HALL.x, HALL.y, HALL.z]]; both('crown', (f, fine) => F.hallCrown(f, !fine), crown, null, 260); await rest();
-  both('room', (f, fine) => F.hallRoom(f, !fine), crown, null, 78, { shade: .22 }); await rest();
+  both('room', (f, fine) => F.hallRoom(f, !fine), crown, null, 78, { shade: .42 }); await rest();
   { const m = single(smooth(F.throne(fin, low), 0), mat.gem, .94, .12, HALL.x, HALL.y, HALL.z); m.name = 'throne'; root.add(m); }
   both('seats', (f, fine) => F.seat(f, SEAT_R, 2.3, 12, !fine), SEATS.map(([x, z]) => [x, HALL.y, z]), 0, 60); await rest();
   const tops = root.children.filter((o) => /^crown/.test(o.name));
@@ -110,6 +112,9 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
     if (!at) return; peek.value.set(at.x, at.y, at.z, 1); sort(at); const inside = Math.hypot(at.x - HALL.x, at.z - HALL.z) < HALL.room && at.y < HALL.y + 12; for (const n of tops) n.visible = !inside && n.count > 0; blossoms.visible = Math.hypot(at.x - HALL.x, at.z - HALL.z) > 48; // 在殿里看不到殿顶、看不到花
     deliver(dt, at, now);
   };
+  // 没有挡在镜头和人之间的，用没有 discard 的那一种（holes.js）
+  const holes = createWhole(peek.value), before = scene.onBeforeRender; for (const o of root.children.slice()) if (o.isInstancedMesh && o.material === mat.gem) holes.add(o, mat.whole);
+  scene.onBeforeRender = (r, s, camera) => { if (camera.isPerspectiveCamera) holes.run(camera); };
   whole = update; more?.();
 
   // ---------- 外面还有：一重一重往上的宝殿 ----------
@@ -131,7 +136,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
     root, far: 760, solids, gifts, beyond,
     update,
     dispose() {
-      root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; delete scene.userData.ground; beyond?.dispose();
+      root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; scene.onBeforeRender = before; delete scene.userData.ground; beyond?.dispose();
       const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) free(o.material); }); for (const m of Object.values(mat)) if (m.isMaterial) { for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(m); }
     },
