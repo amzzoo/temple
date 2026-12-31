@@ -203,29 +203,8 @@ export const brickPerCourse = (w = 3.2, d = 2.4) => { const L = BRICK.l + 0.01; 
 // ---------- 照占地画的（#73 新地图：墙、台、栏杆、佛塔、菩提树）：以占地的中心为原点 ----------
 // 墙的长短、方向每一段都不一样，所以每个障碍各有一个照它的占地做的样子。先用简单的形状，#73 第 2 步换成真的建筑
 const extent = (poly) => { const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]); return { w: Math.max(...xs) - Math.min(...xs), d: Math.max(...zs) - Math.min(...zs) }; };
-const brickWall = (h) => (poly) => () => { const { w, d } = extent(poly); return merge([part(box(w - 0.2, h, d - 0.2), STONE.brick, { y: h / 2 }), part(box(w, 0.25, d), STONE.brickDark, { y: h + 0.12 })]); };
-// Courtyard decoration stays inside the original collision envelope and top height.
-// The simple low-poly stone trims join the existing brick mesh, with no extra materials.
-const courtWall = (poly) => () => {
-  const {w,d}=extent(poly),along=w>=d,len=along?w:d,thick=along?d:w,ps=[];
-  const add=(width,height,depth,color,y,x=0,z=0,bevel=false)=>{
-    const g=bevel?box(width,height,depth):new THREE.BoxGeometry(width,height,depth);
-    ps.push(part(g,color,{x,y,z}));g.dispose();
-  };
-  // Brick core retains the old silhouette; masonry plinth and coping are within WORLD.
-  add(w-.2,2.8,d-.2,STONE.brick,1.4,0,0,true);
-  add(w,.26,d,STONE.sandDark,.13);
-  add(w-.06,.14,d-.06,STONE.sand,2.87);
-  add(w,.10,d,STONE.sandDark,2.99);
-  // Sparse bonded stone pilasters, kept away from the segment ends and gate opening.
-  const n=Math.max(0,Math.floor(len/5.5));
-  const width=Math.min(.48,len/4);
-  for(let i=1;i<=n;i++){
-    const t=-len/2+len*i/(n+1);
-    add(along?width:thick,2.54,along?thick:width,STONE.sand,1.53,along?t:0,along?0:t);
-  }
-  return join(ps);
-};
+// 院墙、讲堂墙、大殿墙里面的砖心。看得到的墙面、三层僧房、平顶在 vihara.js（#788：义净记砖砌、平顶、三层，没有瓦）；这里留着给点选挡光线
+const wallCore = (h) => (poly) => () => { const {w,d}=extent(poly); return merge([part(new THREE.BoxGeometry(w-.2,h,d-.2),STONE.brick,{y:h/2})]); };
 const platform = (h, col = STONE.sand) => (poly) => () => { const { w, d } = extent(poly); return merge([part(box(w, h, d), col, { y: h / 2 }), part(box(w - 0.4, 0.08, d - 0.4), STONE.sandDark, { y: h + 0.04 })]); };
 const railing = (poly) => () => {
   const { w, d } = extent(poly), along = w >= d, len = along ? w : d, n = Math.max(1, Math.round(len / 1.6)), ps = [];
@@ -294,9 +273,9 @@ const groveGatePost = () => () => merge([
   part(box(1, 0.34, 1), 0x8a3a2a, { y: 6.35 }),
 ]);
 const SHAPES = [
-  [/^hall[WES]/, brickWall(4.4)],             // 大殿的墙
-  [/^court\d+/, courtWall],              // 院落的墙
-  [/^lecture\d+Wall/, brickWall(3.2)],        // 讲堂的墙
+  [/^hall[WES]/, wallCore(4.4)],             // 大殿的墙
+  [/^court\d+/, wallCore(2.8)],              // 院落的墙
+  [/^lecture\d+Wall/, wallCore(3.2)],        // 讲堂的墙
   [/^lecture\d+Seat$/, platform(0.7)],        // 讲坛
   [/^altar$/, platform(1.0, STONE.sandDark)], // 佛座（佛像在 #74）
   [/^dais$/, platform(0.8)],                  // 说法场的讲座
@@ -467,80 +446,10 @@ export function buildGeometryJob(world,job,options) {
     for(const g of grove(world,{density:style?.bamboo?(style.bamboo.on?style.bamboo.density:0):1}))append(g.geometry,'stone',g.c); // 照 V6 原型的竹林精舍（#511）：竹林、小径、桥、亭顶，照 20 米一格分开
     if(!options)append(path(),'stone');
   }
-  if(options)for(const id of job.regions){
-    const r=world.regions[id],{w,d}=extent(r.poly),c=center(r.poly),z0=c.z-d/2;
-    const h=id==='hall'?5.6:4.2,columns=[];
-    append(part(new THREE.BoxGeometry(w,.02,d),STONE.flag,{y:.015}),'paving',c); // 顶面 = PAVING_TOP
-    if(id==='hall')append(part(box(w,4.4,.2),STONE.brick,{y:2.2,z:-d/2-.11}),'brick',c);
-    for(const x of [c.x-w/2,c.x+w/2])for(const z of [z0+.6,z0+d-.6]){
-      if(id==='hall'){
-        // 柱饰留在既有 .8m 柱头的水平包络内；不新增行走区障碍。
-        columns.push(part(box(.78,.24,.78),STONE.sandDark,{x,y:.12,z}));
-        columns.push(part(cyl(.31,.37,.24,12),STONE.sand,{x,y:.36,z}));
-        columns.push(part(cyl(.26,.32,h-.74,12),STONE.sand,{x,y:(h-.74)/2+.48,z}));
-        columns.push(part(cyl(.37,.27,.26,12),STONE.sand,{x,y:h-.13,z}));
-        columns.push(part(box(.8,.22,.8),STONE.sandDark,{x,y:h,z}));
-      }else{
-        columns.push(part(cyl(.26,.32,h,12),STONE.sand,{x,y:h/2,z}));
-        columns.push(part(box(.8,.22,.8),STONE.sandDark,{x,y:h,z}));
-      }
-    }
-    if(id==='hall'){
-      // 门侧和墙身的装饰柱完全落在既有墙占地内，不缩小 12m 门洞或新增碰撞。
-      for(const side of [-1,1]){
-        for(const x of [r.door.x+side*(r.door.w/2+.42),c.x+side*w*.34]){
-          const z=r.door.z;
-          columns.push(part(box(.78,.32,.78),STONE.sandDark,{x,y:.16,z}));
-          columns.push(part(box(.56,3.88,.64),STONE.sand,{x,y:2.26,z}));
-          columns.push(part(box(.78,.42,.78),STONE.sandDark,{x,y:4.41,z}));
-        }
-        for(const z of [c.z-d*.25,c.z,c.z+d*.25]){
-          const x=c.x+side*w/2;
-          columns.push(part(box(.78,.32,.78),STONE.sandDark,{x,y:.16,z}));
-          columns.push(part(box(.64,3.88,.56),STONE.sand,{x,y:2.26,z}));
-          columns.push(part(box(.78,.42,.78),STONE.sandDark,{x,y:4.41,z}));
-        }
-      }
-    }
-    append(join(columns),'stone');
-    // 四周墙顶（旧墙帽最高 4.645m）与檐底之间以连续石梁相接。
-    // 过门梁高于人物，不改变走路规则；所有高处结构随屋顶一同剖开。
-    // 斜收分屋顶使用真实斜面，不是悬浮平板。所有零件仍合成一个静态 mesh。
-    let roof;
-    if(id==='hall'){
-      const layers=[];
-      const add=(g,color,y,x=c.x,z=c.z)=>{layers.push(part(g,color,{x,y,z}));g.dispose();};
-      const cap=(bw,bd,tw,td,height,y,color)=>{
-        const g=new THREE.BoxGeometry(bw,height,bd),p=g.attributes.position;
-        for(let i=0;i<p.count;i++)if(p.getY(i)>0)p.setXYZ(i,p.getX(i)*tw/bw,p.getY(i),p.getZ(i)*td/bd);
-        g.computeVertexNormals();add(g,color,y);
-      };
-      // 南北梁横跨整个墙顶；东西梁只填中段，避免重叠共面。
-      for(const z of [c.z-d/2,c.z+d/2])add(box(w+.72,1.10,.72),STONE.brickDark,5.14,c.x,z);
-      for(const x of [c.x-w/2,c.x+w/2])add(box(.72,1.10,d-.72),STONE.brickDark,5.14,x,c.z);
-      add(box(w+1,.34,d+1),STONE.sandDark,h+.2);
-      add(box(w+.84,.18,d+.84),STONE.sand,h+.46);
-      cap(w+.64,d+.64,w-4.8,d-4.8,1.45,h+1.275,STONE.brick);
-      add(box(w-4.5,.20,d-4.5),STONE.sandDark,h+2.10);
-      cap(w-4.8,d-4.8,w-10,d-10,1.20,h+2.80,STONE.brickDark);
-      add(box(w-9.7,.22,d-9.7),STONE.sand,h+3.51);
-      roof=join(layers);
-    }else{
-      // 讲堂沿用大殿的石梁和斜收分屋顶；连续梁在既有墙占地内，
-      // 门洞仅增加高处过梁，不加入地面障碍。整套高处结构仍随原屋顶剖开。
-      const layers=[];
-      const add=(g,color,y,x=c.x,z=c.z)=>{layers.push(part(g,color,{x,y,z}));g.dispose();};
-      for(const z of [c.z-d/2,c.z+d/2])add(box(w+.72,1.46,.72),STONE.brickDark,3.73,c.x,z);
-      for(const x of [c.x-w/2,c.x+w/2])add(box(.72,1.46,d-.72),STONE.brickDark,3.73,x,c.z);
-      add(box(w+1,.34,d+1),STONE.sandDark,h+.2);
-      add(box(w+.80,.18,d+.80),STONE.sand,h+.46);
-      const g=new THREE.BoxGeometry(w+.60,.94,d+.60),p=g.attributes.position;
-      for(let i=0;i<p.count;i++)if(p.getY(i)>0)p.setXYZ(i,p.getX(i)*(w-1.6)/(w+.6),p.getY(i),p.getZ(i)*(d-2.4)/(d+.6));
-      g.computeVertexNormals();add(g,STONE.brick,h+1.02);
-      add(box(w-1.35,.20,d-2.15),STONE.sandDark,h+1.59);
-      roof=join(layers);
-    }
-    records.push({kind:'stone',roof:id,geometry:worldUV(roof)});
+  // 殿和讲堂的地、墙面、顶在 vihara.js；大殿北边没有障碍（寺的边界），补一道砖心
+  if(options&&job.regions.includes('hall')){
+    const {poly}=world.regions.hall,{w,d}=extent(poly),c=center(poly);
+    append(part(new THREE.BoxGeometry(w,4.4,.2),STONE.brick,{y:2.2,z:-d/2-.11}),'brick',c);
   }
   for(const {kind,parts}of bins.values()){
     records.push({kind,geometry:worldUV(join(parts),kind==='brick'?.56:1,kind==='brick'?.4:1)});

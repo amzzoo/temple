@@ -86,7 +86,7 @@ export function createEffects(scene,world,mobile,ground,maxAnisotropy=1,outsideC
   stream=createGeometryStream(world,options,temple,report);
  }
  build();
- const walls=createWalls(scene,world,surfaces.material('brickDetail'));
+ const walls=createWalls(scene,world.blocks?.court1Gate&&world.regions?.hall?{blocks:{}}:world,surfaces.material('brickDetail'));
  const paving=createPaving(scene,world,surfaces.material('paving'),options.paving,heightAt,lampLight.uniforms);
  const scatter={grass:createGrass(scene,world,options.grass,heightAt),gravel:createGravel(scene,world,options.gravel,heightAt),leaves:createLeaves(scene,world,options.leaves,heightAt)};
  const contact=createContact(scene,world,heightAt);surfaces.configure(options,false);

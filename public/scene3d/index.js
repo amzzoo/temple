@@ -38,6 +38,7 @@ import { createSunShadows, createTempleLights, busyNear } from './lighting.js';
 import { trackShadowDepth, resetShadowDepth } from './shadow-depth.js';
 import { ringFitter } from './support.js';
 import { createCourtyards } from './courtyard-art.js';
+import { createVihara, viharaBoxes } from './vihara.js';
 import { createMotion } from './ritual-motion.js';
 import { createTempleMonks } from './temple-monks.js';
 import { roomCamera } from './room-camera.js';
@@ -150,6 +151,7 @@ export function createScene3D(cv, opts) {
   }
   // 新院落（temple-front#143）：第一帧以后一帧建一件，建好才换上；restyled = 建好而且开着
   const courtyards = createCourtyards(scene, WORLD, effects);
+  const vihara = createVihara(scene, WORLD, { heightAt: effects.heightAt, lampLight: effects.lampLightMap.uniforms, low: mobile }); // 三层砖砌的僧房院、平顶的大殿（#788）
   let restyled = false;
   for (const b of blockList()) {
     if (b.kind === 'water') { scene.add(flat(b.poly, 0.03, COL.water)); continue; }
@@ -218,7 +220,7 @@ export function createScene3D(cv, opts) {
   // 镜头不钻进塔（#360 实景反馈）：照阶梯砖塔一层一层的框把镜头往里收；碰到就马上收，离开以后慢慢放回原来的距离（滚轮照旧马上变）
   let arm = CAM.dist, armPulled = false, camFor = null, camBoxes = [], followAt = 0;
   function placeCamera() {
-    if (camFor !== WORLD.blocks) { camFor = WORLD.blocks; camBoxes = stupaBoxes(WORLD).map((b) => { const g = gy((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); return { ...b, y0: b.y0 + g, y1: b.y1 + g }; }); }
+    if (camFor !== WORLD.blocks) { camFor = WORLD.blocks; camBoxes = stupaBoxes(WORLD).map((b) => { const g = gy((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); return { ...b, y0: b.y0 + g, y1: b.y1 + g }; }).concat(viharaBoxes(WORLD)); }
     // 往上看（仰角低于 0.12）：镜头位置照 0.12 放、画面再往上转（#111 自由镜头），收镜头照同一个角度算
     const pitch = Math.max(cam.pitch, 0.12);
     let dist = cam.dist;
@@ -228,7 +230,7 @@ export function createScene3D(cv, opts) {
       armPulled = arm < cam.dist - 0.01; dist = arm;
     }
     const c = orbit(focus, cam.yaw, pitch, dist);
-    if(restyled&&!testAnchor)roomCamera(c,focus,WORLD.regions); // 新的大殿、讲堂不剖开屋顶：镜头收在屋里
+    if(vihara?.ready&&!testAnchor)roomCamera(c,focus,WORLD.regions); // 新的大殿、讲堂不剖开屋顶：镜头收在屋里
     camera.position.set(c.x, c.y, c.z); camera.lookAt(focus);
     if (cam.pitch < 0.12) camera.rotateX(0.12 - cam.pitch);
     outside.position.x = c.x;
@@ -415,6 +417,7 @@ export function createScene3D(cv, opts) {
     const sq = sp && live && !sp.leaving ? S.people.get(sp.id) ?? templeMonks.at(sp.id) : null;
     if (sq) { const c2 = S.people.has(sp.id) ? posAt(sq, Date.now()) : sq, b2 = gy(c2.x, c2.z); selRing.position.set(c2.x, b2, c2.z); fitSelRing(c2.x, c2.z, b2, effects.groundAt, effects.supportVersion); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
+    if(vihara){if(vihara.step())sunShadows.invalidate();vihara.update(camera.position,scene.fog.color,(palette?.weatherDay??1)*sun.intensity);}
     if(courtyards)courtyards.step(); // 灯一开始就在（盏数不变，不用重编），花树一步步建好再出现
     const look=effects.courtyard,styled=!!courtyards?.ready&&look.on;
     if(styled!==restyled){restyled=styled;lectureStage.hangPlaques(styled);lastSkyH=-1;sunShadows.invalidate();}
@@ -594,7 +597,7 @@ export function createScene3D(cv, opts) {
         if (o.isLight) o.dispose?.(); // 灯的阴影贴图（shadow.map）不在任何材质上，要灯自己放
       });
       for (const t of [scene.background, scene.environment]) if (t && t.isTexture) t.dispose();
-      for (const m of [effects, exits, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
+      for (const m of [effects, vihara, exits, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
       scene.clear();
       renderer.renderLists.dispose(); if (ownRenderer) renderer.dispose(); // 借来的 renderer 留给下一个画面
       else resetShadowDepth(renderer); // 它的影子深度材质还指着刚放掉的贴图：标成要重选程式，下一个画面不会把旧贴图传回 GPU（#74）

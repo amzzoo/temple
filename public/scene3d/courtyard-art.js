@@ -5,9 +5,8 @@ import {foothills} from './ridges.js'
 import * as T from '../vendor/three.module.min.js'
 
 import {pollen} from './morning.js'
-import {onApron} from './paving.js'
 import {createGlowPoints} from './lamp-glow.js'
-import {canopyMap,beams,hall,hallLamps,outerLamps,lectureLamps,lampPools,daylight} from './interior.js'
+import {canopyMap,hall,hallLamps,outerLamps,lectureLamps,lampPools,daylight} from './interior.js'
 import {patchLampLight} from './lamp-light.js'
 const TAU = 2 * Math.PI
 export const TREE_HEIGHT = 1.32 // 树高「参天」：比原来画的高三成二（维护者看过预览）
@@ -324,80 +323,13 @@ function* court(scene,region,grove,effects,world,lights){
   const tools={box,rod,ring,lantern,fire},pools=[]
   if(region){
   // Local +Z faces the open courtyard. Preserve the full 5 m opening.
-  const plaster=0xe1ad72, cedar=0x74391f
-  function windowBay(u){
-    const w=grove?1.6:1.23
-    clay(shade,u,1.65,.389,w+.36,1.88,.07)
-    box(0x351d19,u,1.66,.427,w,1.66,.034)
-    for(let i=-4;i<=4;i++)box(grove?ochre:0x74412a,u+w*i/10,1.65,.46,.042,1.62,.065)
-    for(const t of [-1,1]){
-      clay(wood,u+t*(w/2+.04),1.65,.48,.12,1.86,.135)
-      box(ochre,u+t*(w/2+.035),1.65,.554,.033,1.73,.016)
-      clay(grove?wood:red(),u,1.65+t*.94,.455,w+.55,.135,.235)
-      clay(grove?cedar:sand,u,1.65+t*1.043,.454,w+.75,.074,.26)
-      box(wood,u,1.65+t*.43,.5,w,.07,.086)
-    }
-    if(!grove){
-      for(let j=0;j<3;j++)clay(j===1?ochre:red(),u,2.77+j*.1,.45,1.6-j*.43,.102,.21)
-      clay(sand,u,2.8,.55,.19,.19,.12,0,0,.785)
-    }
-  }
-  function pilaster(u){
-    const c=grove?cedar:0x983d24
-    clay(c,u,1.64,.419,.37,3.2,.257)
-    box(grove?wood:0xd97846,u,1.57,.55,.179,2.41,.038)
-    for(let k=0;k<4;k++){
-      for(const h of [.099+k*.117,3.16-k*.117]){
-        clay(k===2?sand:k%2?c:ochre,u,h,.44,.756-k*.112,.118,.36-k*.048)
-      }
-    }
-    ao(u,.55,1.5,1.28)
-  }
+  // 墙、门窗、廊、砖地、平顶在 vihara.js（#788）；这里只摆花木、灯、讲座后面的屏风
   for(let side of [-1,1]){
-    clay(grove?plaster:0xa84f32,side*7.75,1.56,.304,10.5,3.12,.115)
-    for(let j=0;j<7;j++)clay(j===3?ochre:grove?wood:red(),side*7.75,.05+j*.089,.378,10.48,.086,.112)
-    for(let j=0;j<4;j++){
-      const u=side*(4.11+j*2.47)
-      windowBay(u)
-      if(!grove)for(let t of [-1,1])for(let i=0;i<14;i++){
-        const l=i%2?.27:.42
-        clay(red(),u+t*(.77+l/2),.714+i*.168,.361,l-.008,.163,.069)
-      }
-    }
-    for(let k=0;k<5;k++)pilaster(side*(2.9+2.47*k))
-    for(let j=0;j<2;j++)box(j?ochre:wood,side*2.564,1.52,j?.466:.335,j?.032:.126,3.04,j?.046:.24)
-    plant(side*5.94,.53,.66)
-    plant(side*9.12,.48,.58)
-    pot(side*6.66,.49,.54)
-    grass(side*6.66,.46,.49,.64,21)
-    lamp(side*2.905,.67,1.39)
-    for(let j=0;j<5;j++)grass(side*(7.1+j*.36),.015,.49,.31+rand()*.42,13)
-    // Roots sit along existing boundary walls, out of the central walk.
-    tree(side*12.96,grove?7.4:6.2,grove?2.15:2.03,true)
-    tree(side*9.47,-depth-.08,grove?2.77:2.23)
-    if(grove){
-      tree(side*12.97,3.6,2.84,true)
-      tree(side*12.95,12,1.78)
-      tree(side*5.22,15.96,2.42,true)
-    }
-  }
-  const tiles=grove?[0xc99562,0xd5ab78,0xe3bf87,0xc69463]:[0xcc885b,0xda9e68,0xe4ab76,0xd49861]
-  for(let j=0;j<23;j++){
-    const z=.54+j*.66
-    for(let i=-11;i<=11;i++){
-      const x=i*1.01
-      if(!onApron(Math.abs(x)+.5,z+.33))continue
-      const trim=Math.abs(x)>2.7&&z>4.3
-      put('tile',trim?ochre:pick(tiles),x,.012,z,1.003,1,.653)
-    }
-  }
-  ao(0,.45,28,4.9)
-  for(let t of [-1,1]){
-    ao(t*9,3.3,9.5,8.5)
-    for(let i=0;i<60;i++){
-      const x=t*(3.25+rand()*8), z=rand()*9
-      leaf(pick([0xbc6724,0xcc8836,0x82913f]),x,.033+effects.heightAt(region.door.x+nx*z,region.door.z-nx*x),z,.092,.169,.019,1.57,rand()*TAU)
-    }
+    plant(side*4.5,.62,.6)
+    plant(side*9.7,.62,.55)
+    pot(side*7.03,.62,.5)
+    grass(side*7.03,.43,.62,.6,21)
+    lamp(side*3.35,.75,1.39)
   }
   // Recessed timber screen behind the existing lecture seat.
   for(let i=-3;i<=3;i++){
@@ -410,46 +342,8 @@ function* court(scene,region,grove,effects,world,lights){
   }
   for(let i=0;i<3;i++)clay(i===1?ochre:wood,0,2.69+i*.085,-extra-7.562,14.88,.082,.275)
   for(let s of [-1,1])plant(s*2.14,-extra-7.496,.82)
-  beams(box,depth,grove)
-  pools.push(lampPools(env,aoMap,[...lectureLamps(tools,depth,-extra-7.43,grove),...outerLamps(tools,world,region,l=>[(z-l.z)*nx,(l.x-x)*nx,0,1])]))
+  pools.push(lampPools(env,aoMap,[...lectureLamps(tools,depth,-extra-7.43),...outerLamps(tools,world,region,l=>[(z-l.z)*nx,(l.x-x)*nx,0,1])]))
   emit(env)
-  yield
-
-  // Raised cornice and carved entrance. Only these parts cut away indoors.
-  box(shade,0,3.171,.39,26,.28,.35)
-  for(let j=0;j<5;j++)clay(j%2?shade:grove?wood:red(),0,3.085+j*.112,.37+j*.054,5.96+j*.28,.114,.41+j*.09)
-  for(let i=-6;i<=6;i++)clay(i===0?sand:ochre,i*.395,3.33,.811,.134,.134,.063,0,0,.785)
-  for(let i=-25;i<=25;i++){
-    box(wood,i*.508,3.628,.716,.138,.178,1.35)
-    if(i%2===0)box(cedar,i*.508,3.413,.72,.121,.783,.136,.95)
-  }
-  box(shade,0,3.786,1.276,26.47,.194,.187)
-  if(grove){
-    // The hermitage's pitched tiled roof, extended to span the old hall.
-    for(let side of [-1,1]){
-      const end=depth/2+1.73, joint=end-2.38
-      // A short, steeper eave covers the original masonry cornice on both layouts.
-      for(const [start,top,run,rise] of [[0,8.55,joint,2.4],[joint,6.15,2.38,2.34]]){
-        const angle=Math.atan2(rise,run),n=Math.ceil(run/.35)
-        for(let j=0;j<n;j++){
-          const t=(j+.5)/n
-          clay(pick([0x9e482e,0xb55c36,0x964126]),0,top-rise*t,-depth/2+side*(start+t*run),26.83,.168,Math.hypot(run,rise)/n+.06,side*angle)
-        }
-        for(let j=-44;j<=44;j++)box(0xcd7942,j*.303,top+.12-rise/2,-depth/2+side*(start+run/2),.058,.087,Math.hypot(run,rise),side*angle)
-      }
-      for(let j=-44;j<=44;j++)box(wood,j*.303,3.667,-depth/2+side*end,.159,.149,.39)
-      box(shade,0,3.773,-depth/2+side*(end-.18),27,.226,.272)
-    }
-    box(wood,0,8.662,-depth/2,27,.244,.267)
-  }else{
-    for(let i=0;i<4;i++)clay(i===2?sand:red(),0,3.906+i*.139,.57,26.79-i*.15,.144,1.9-i*.37)
-    for(let i=-29;i<=29;i++)clay(red(),i*.44,4.426,1.045,.429,.16,.366)
-    for(let i=0;i<7;i++)clay(i===5?ochre:red(),0,4.49+.2*i,-depth/2,26.39-i*.407,.212,depth+1.42-i*.397)
-    baseY=5.89
-    stupa(0,-3.58,1.13)
-    for(let t of [-1,1])stupa(8.96*t,-3.58,.6)
-  }
-  emit(upper)
   yield
   }
   const accent=new T.Group()

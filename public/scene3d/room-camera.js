@@ -12,7 +12,7 @@ export function roomCamera(c,p,regions){
     if(Math.abs(s)>half||t>depth)continue
     const a=u(c.x,c.z)-s,b=v(c.x,c.z)-t,h=c.y-p.y
     let f=1
-    if(h>0)f=Math.min(f,((key==='hall'?(Math.abs(s+a)<9?7.65:4.75):key==='lecture2'?3.92:3.29)-p.y)/h)
+    if(h>0)f=Math.min(f,((key==='hall'?(Math.abs(s+a)<9?7.65:4.75):3.29)-p.y)/h)
     if(a!==0)f=Math.min(f,(Math.sign(a)*(half-.58)-s)/a)
     if(b>0)f=Math.min(f,(depth-.63-t)/b)
     if(b<0&&t+b<.48){
