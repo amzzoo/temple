@@ -7,7 +7,7 @@
 //   near, far, preload?, free?,     几米换上、换回、开始下载、放掉（near < far < preload < free）；后两个不写就照走路的快慢算
 //   tiers: { hero: { slots, faces }, mid: { slots, faces } },   同时画几段、一共多少面；手机从 mid 开始
 //   alone?: true：这一件很重，它在的时候别的都换回去、放掉,
-//   light?: true：很轻的一件（忉利天的栏楯），不占「同时最多两件」的名额；面数照样算,
+//   light?: true：很轻的一件（忉利天的栏楯），不占「同时最多两件」的名额，画面变慢也不降它（省不到 1 毫秒，先降重的）；面数照样算,
 //   saves?: () => 换上以后省下原来的多少面,
 //   load: async ({ tier, slots, uniforms, signal, away }) => ({ meshes, textures?, also?, place([现在要画的 spot，近的在前]), dispose() }) }   place 把没用到的收掉（count、visible），不白算顶点；also：一起在背后编译的
 import * as T from '../vendor/three.module.min.js';
@@ -161,7 +161,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
       if (p.state !== 'ready') continue;
       if (!p.on && p.d < piece.near && !p.down) { p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
       // 守不住就降：面数超了，或换上以后每一格明显变慢（而且真的慢）
-      if (p.on && !p.down) { const now = p.since && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > (p.before || 16.7) * 1.3) { p.down = true; p.on = false; } }
+      if (p.on && !p.down) { const now = p.since && !piece.light && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > (p.before || 16.7) * 1.3) { p.down = true; p.on = false; } }
       deal(p); if (p.down && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; p.floor = p.tier + 1; }
     }
     write();

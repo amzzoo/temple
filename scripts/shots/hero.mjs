@@ -16,7 +16,7 @@ const PLACES = { trayastrimsa: { // 走过去的路：从哪里到哪里；hide�
   'trayastrimsa:莲': { views: [['难陀池', 169.5, 186.5, 0, .3, 6.6], ['难陀池近看', 160, 186, .2, .32, 2.6]] },
   'yama:莲': { views: [['云处莲池', -40, 143, 0, .3, 6.6], ['云处莲池近看', -34, 142.4, .3, .32, 2.6]] },
   'trayastrimsa:栏': { views: [['大路栏楯', 0, 90, .3, .1, 6.6], ['栏楯近看', -5.6, 70, .55, .05, 3], ['罗网', -6.4, 64, .9, -.12, 2.2], ['城外栏楯', 137, 41, .3, .06, 5]] },
-  'tushita:宫': { views: [['宝宫仰看', 48, -72, .2, -.3, 6.6], ['宝宫中景', 72, -84, .59, -.05, 6.6, 34], ['宝宫近看', 54, -108, .54, .05, 5, 34]] }, // 最后一个数：飞在离地几米
+  'tushita:宫': { views: [['宝宫仰看', 48, -72, .2, -.3, 6.6]] },
   sumeru: { views: [['多罗树', -8, 2, .9, 0, 6.6], ['多罗树近看', -6, -112, .9, 0, 6.6], ['多罗树叶下', -7, -112, 1.2, -.4, 2.4]] } };
 const ONE = `((l)=>l.find(s=>s.on)??l.find(s=>s.shown)??[...l].sort((a,b)=>a.d-b.d)[0])(__js.scene.debug.heroes.state())`; // 现在说的是哪一件：换上的，没有就最近的
 const PAGE = `(()=>{
@@ -40,7 +40,7 @@ export default async function ({ app, ev, send, until, sleep, args: [dir, ...fla
   fs.mkdirSync(dir, { recursive: true }); const room = app.room, has = (f) => flags.includes(f), save = (name, url) => fs.writeFileSync(path.join(dir, name + '.jpg'), Buffer.from(url.split(',')[1], 'base64')); let me = await ev('__js.S.me');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   let place; const p = () => room.people.get(me);
-  const put = (x, z, yaw = -1.57, pitch = .155, dist = 6.6, fh = 0) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now(), fly: fh > 0, fh }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now(),fly:${fh > 0},fh:${fh}});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
+  const put = (x, z, yaw = -1.57, pitch = .155, dist = 6.6) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
   const state = () => ev(ONE), calm = async () => { for (let i = 0; i < 200; i++) { const s = await state(); if (s.state !== 'loading' && s.w.every((v) => v === 0 || v === 1) && (s.on ? s.shown : s.d > 40 || s.state !== 'ready')) break; await sleep(150); } await sleep(700); };
   const first = await ev("__js.S.map??'nalanda'"), url = await ev('location.href'), all = [...(has('only') ? [] : [first]), ...(flags.find((f) => f.startsWith('go='))?.slice(3).split(',') ?? [])];
   for (const low of has('phone') ? [false, true] : [false]) for (const [nth, key] of all.entries()) {
