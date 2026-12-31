@@ -1,6 +1,8 @@
 // 婆罗浮屠（#778）。?go= 直接到（#745）；look 各处直接摆位置（测试用），walk 照真的走过去
 //   node scripts/shot.mjs <repo> "enter&debug&go=borobudur" <out.png> "__js.S.status==='live'" 40 scripts/shots/borobudur.mjs look [名字:x,z,yaw,pitch,dist …] [phone]
 //   node scripts/shot.mjs <repo> "enter&debug&go=sanchi" <out.png> "__js.S.status==='live'" 40 scripts/shots/borobudur.mjs walk   从桑奇西坡走过来，进第一廊，再直上圆台
+// soft.mjs 画的机位（不开浏览器）：数组是走路镜头 [x, z, yaw, pitch, dist]
+export const VIEWS = { east: [50.6, 0, 1.57, .1], corner: [47.4, -44, 0, .1], gallery: [47.5, -12, 3.5, .1, 5], inner: [28.4, 0, 1.57, .1], whole: { at: [70, 40], cam: [120, 55, 100], look: [0, 10, 0] }, phone: { at: [50.6, 0], cam: [66, 8, 4], look: [0, 14, 0], tall: true } };
 export default async function ({ app, ev, send, until, shot, sleep, args: [mode, ...views] }) {
   const me = await ev('__js.S.me'), room = app.room, p = () => room.people.get(me), stats = () => ev('JSON.stringify([__js.scene.debug.stats(),__js.scene.debug.placeholder])');
   const cam = (yaw, pitch = .12, dist = 6) => ev(`Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})`);
