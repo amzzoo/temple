@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "trayastrimsa", "name": "final", "ref": "fb588e1d7ddc867badb5144207252419317d083a", "views": {"edge": {"at": [169.5, 186.6], "eye": [166.5, 3.2, 190.5], "look": [170.5, 0, 172]}, "high": {"at": [150, 186.6], "eye": [146, 17, 194], "look": [170, -1, 169]}}}, {"map": "trayastrimsa", "name": "final-phone", "ref": "fb588e1d7ddc867badb5144207252419317d083a", "phone": true, "views": {"edge": {"at": [169.5, 186.6], "eye": [166.5, 3.2, 190.5], "look": [170.5, 0, 172]}, "high": {"at": [150, 186.6], "eye": [146, 17, 194], "look": [170, -1, 169]}}}]}
