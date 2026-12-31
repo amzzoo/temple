@@ -1,5 +1,5 @@
 # 静山寺 · 贫女难陀（祇园夜里「一盏灯」，docs/sutra/places/jeta.md）：MakeHuman 的 CC0 白模调成一个成年女子，摆成跪坐合掌，外面照跪着的身形垂下旧布，打补丁。
-#   python -I art/figures/nanda/build.py <新的空文件夹>      # 下载白模数据（只下数据，逐档查 CC0），写 public/models/nanda.bin
+#   python -I art/figures/nanda/build.py <新的空文件夹>      # 下载白模数据（只下数据，逐档查 CC0），写 public/models/figure-nanda.bin
 # 原点在两膝之间的地面，面朝 +Z。长相、衣样、补丁都是设计；经文只说「貧窮孤獨」。
 import json, os, re, struct, sys
 import numpy as np
@@ -174,5 +174,5 @@ head = json.dumps({'verts': off, 'tris': len(F)}).encode(); head += b' ' * (-(4 
 q = np.round(p * 10000).astype('<i2').tobytes(); q += b'\0' * (-len(q) % 4)
 four = lambda a, t: np.concatenate([a, np.zeros((off, 1))], 1).astype(t).tobytes()
 out = struct.pack('<I', len(head)) + head + q + four(np.round(nr * 127), 'i1') + four(np.round(np.sqrt(np.clip(c, 0, 1)) * 255), 'u1') + F.astype('<u2').tobytes()
-open(os.path.join(ROOT, 'public', 'models', 'nanda.bin'), 'wb').write(out)
+open(os.path.join(ROOT, 'public', 'models', 'figure-nanda.bin'), 'wb').write(out)
 print('verts', off, 'tris', len(F), 'bytes', len(out), 'box', p.min(0).round(3), p.max(0).round(3), 'face', (T['head'][0] @ J('l-eye') + T['head'][1]).round(3))

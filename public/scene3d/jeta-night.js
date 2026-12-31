@@ -177,7 +177,7 @@ export async function buildScene(ctx) {
   // 难陀
   const herM = new T.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: T.DoubleSide, transparent: true }); patch(herM, U);
   let her = null;
-  if (typeof document !== 'undefined') fetch(new URL('../models/nanda.bin', import.meta.url), { signal }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => { if (gone) return; her = new T.Mesh(readFigure(buf), herM); her.name = 'nanda'; her.position.set(O[0], FLOOR, O[1]); her.rotation.y = HER.yaw; her.raycast = () => {}; figures.add(her); }).catch((e) => { if (!gone) console.warn('[nanda]', e.message); });
+  if (typeof document !== 'undefined') fetch(new URL('../models/figure-nanda.bin', import.meta.url), { signal }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((buf) => { if (gone) return; her = new T.Mesh(readFigure(buf), herM); her.name = 'nanda'; her.position.set(O[0], FLOOR, O[1]); her.rotation.y = HER.yaw; her.raycast = () => {}; figures.add(her); }).catch((e) => { if (!gone) console.warn('[nanda]', e.message); });
   let gone = false;
   // 时间：走近了才开始
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, fixed = q?.has('lampt') ? Number(q.get('lampt')) : null;
@@ -188,7 +188,7 @@ export async function buildScene(ctx) {
   scene.fog.near = 26; scene.fog.far = 170;
   const tones = () => {
     const n = night(t), d = n.dawn;
-    sun.color.lerpColors(moon, rose, d); sun.intensity = .30 + .9 * d; air.color.lerpColors(skyDark, skyPale, d); air.groundColor.lerpColors(floorDark, floorPale, d); air.intensity = .75 + 1.0 * d;
+    sun.color.lerpColors(moon, rose, d); sun.intensity = .36 + .84 * d; air.color.lerpColors(skyDark, skyPale, d); air.groundColor.lerpColors(floorDark, floorPale, d); air.intensity = .95 + .8 * d;
     scene.fog.color.lerpColors(fogDark, fogPale, d); skyU.dawn.value = d;
     const alive = [0, 0, 0]; for (const l of lamps) { const a = 1 - smooth(l.off - .7, l.off + .25, t); if (a > 0) alive[l.off < 33 ? 0 : l.off < 43 ? 1 : 2] += a; }
     const relight = smooth(LOOP - 4, LOOP, t); U.lampLevel.value.fromArray(alive.map((v, i) => Math.max(v / Math.max(1, lit.count[i]), relight)));

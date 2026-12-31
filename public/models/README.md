@@ -78,4 +78,4 @@ V4.1（`monk2-*`）没有烘 V34：V34 的生成器只吃原来的 1000 Mesh GLB
 
 `bhikkhu-body*.bin` 是各套衣共用的身体，`bhikkhu-open`、`-cover`、`-work` 是袒右、通肩、作务三套衣（`-near` 近看用，手机不下载；`.webp` 是布的法线）。自己用脚本做的，没有用别人的模型：`art/figures/bhikkhu/README.md`。
 
-`nanda.bin`：祇园夜里跪着的贫女（约 2.1 万面，281 KB，进夜景才下载）。MakeHuman 的 CC0 白模加自己垂的布，脚本 `art/figures/nanda/build.py`（授权同 `art/figures/bhikkhu/README.md`）。
+`figure-nanda.bin`：祇园夜里跪着的贫女（约 2.1 万面，281 KB，进夜景才下载）。MakeHuman 的 CC0 白模加自己垂的布，脚本 `art/figures/nanda/build.py`（授权同 `art/figures/bhikkhu/README.md`）。
