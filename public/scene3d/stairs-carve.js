@@ -173,5 +173,5 @@ function newel(q) {
   turn([[.024, 1.745], [.022, 1.765], [.012, 1.783], [.0005, 1.79]], { uv: (u, t) => [u, t], thin: 1 }); return s.arrays();
 }
 
-// tier：hero 高精度、mid 手机用的一档。回传都是数字阵列，可以整个搬过线程
-export function carve(tier, size) { const q = FINE[tier]; return { bay: bay(q, size), post: post(q), newel: newel(q), map: relief(q.map) }; }
+// tier：hero 高精度、mid 手机用的一档。plain 是远一点的几间用的：形体用 mid，贴图同一张，看不出分别，省下来的是小三角形的钱。回传都是数字阵列，可以整个搬过线程
+export function carve(tier, size) { const make = (q) => ({ bay: bay(q, size), post: post(q), newel: newel(q) }), fine = make(FINE[tier]); return { fine, plain: tier === 'hero' ? make(FINE.mid) : null, map: relief(FINE[tier].map) }; }

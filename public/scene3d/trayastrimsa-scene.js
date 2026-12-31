@@ -40,7 +40,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   await fin.rest(); const { trees, planters, flowers } = planting(lowPower), size = lowPower ? 512 : 1024;
   await fin.rest(); const touch = await fin.rest.run(contacting({ x0: -PLAN, x1: PLAN, z0: -PLAN, z1: PLAN }, solidsOf(Object.fromEntries(Object.entries(world.blocks).filter(([k]) => !/^(corner|hall|rail|pool)/.test(k)))), size));
   await fin.rest(); const plan = await fin.rest.run(planTexture(size, trees)); await fin.rest(); const tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan, near: touch.map }; await fin.rest();
-  const mat = materials({ fin, tex, peek, clock, area: touch.area, heroes: fine }), root = new T.Group(), field = createField(root); root.name = 'trayastrimsa'; scene.add(root);
+  const mat = materials({ fin, tex, peek, clock, area: touch.area, heroes: fine }), root = new T.Group(), field = createField(root, G); root.name = 'trayastrimsa'; scene.add(root);
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
   // 一种东西：make(2 近 | 1 中 | 0 远)，r0、r1 是换的距离，没有 r1 就只有近、中两种；手机多半只有中、远两种，圈也小；end 以外看不到了，不画
   // 有画面时：大件最细的一种先用中的顶着，场景先出来，细的一件件后补（later）

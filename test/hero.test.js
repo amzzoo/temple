@@ -10,7 +10,7 @@ const { away, createHeroes, heroic, solo } = await import('../public/scene3d/her
 const { HERO_FRAG, HERO_MAX, HERO_VERT, heroUniforms } = await import('../public/scene3d/near-far.js');
 const { buildStairs, LAYOUT, SLOPE } = await import('../public/scene3d/jeweled-stairs.js');
 const { TILES, carve } = await import('../public/scene3d/stairs-carve.js');
-const { build } = await import('../public/scene3d/stairs-hero.js');
+const { FULL, build } = await import('../public/scene3d/stairs-hero.js');
 
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const plane = (n) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 9), 3)); return new T.Mesh(g, new T.MeshBasicMaterial()); }; // n 个面
@@ -67,7 +67,7 @@ test('两边的着色器互补：同一点只有一边画；材质加上以后�
 });
 
 // ---------- 试点：三道宝阶的栏楯 ----------
-const stairs = await buildStairs({}), hero = stairs.hero, tiers = { hero: carve('hero', { BAY: LAYOUT.BAY, SLOPE }), mid: carve('mid', { BAY: LAYOUT.BAY, SLOPE }) }, count = (a) => a.index.length / 3;
+const stairs = await buildStairs({}), hero = stairs.hero, made = { hero: carve('hero', { BAY: LAYOUT.BAY, SLOPE }), mid: carve('mid', { BAY: LAYOUT.BAY, SLOPE }) }, tiers = { hero: made.hero.fine, mid: made.mid.fine }, count = (a) => a.index.length / 3;
 
 test('每一间圈到的刚好是这一间原来的那几件；踏步不受影响；断口的望柱也有', () => {
   const m = new T.Matrix4(), inside = (x, y, z) => hero.spots.filter(({ boxes }) => boxes.some(([a, b, c, d, e, f]) => Math.abs(x - a) < d && Math.abs(y - b) < e && Math.abs(z - c) < f)), got = new Map(hero.spots.map((s) => [s, {}]));
@@ -78,7 +78,7 @@ test('每一间圈到的刚好是这一间原来的那几件；踏步不受影�
 test('高精度的不伸进能走的地方：每一间的每一个点，和原来的一样离开走道', async () => {
   const world = buildTrayastrimsa(), { x0, x1, half, lanes } = STAIRS, m = new T.Matrix4(), v = new T.Vector3();
   for (const tier of ['hero', 'mid']) {
-    const kit = await build({ tier, slots: hero.spots.length, uniforms: { peek: { value: new T.Vector4() } }, lowPower: false, away: async () => tiers[tier] }); kit.place(hero.spots);
+    const kit = await build({ tier, slots: hero.spots.length, uniforms: { peek: { value: new T.Vector4() } }, lowPower: false, away: async () => ({ ...made[tier], plain: null }) }); kit.place(hero.spots);
     for (const o of kit.meshes) { const p = o.geometry.attributes.position, seen = new Set(), pts = []; for (let k = 0; k < p.count; k++) { const key = [p.getX(k), p.getZ(k)].map((q) => Math.round(q * 100)).join(); if (!seen.has(key)) { seen.add(key); pts.push(k); } }
       for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); for (const k of pts) { v.fromBufferAttribute(p, k).applyMatrix4(m); if (v.x > x1 - .001) continue; assert.ok(!(v.x > x0 && lanes.some((l) => Math.abs(v.z - l.z) < half + .005)), `${o.name} ${v.x},${v.z}`); if (!(i % 5)) assert.ok(!(walkable(v.x - .002, v.z, world) && walkable(v.x + .002, v.z, world)), `${o.name} 挡在 ${v.x.toFixed(2)},${v.z.toFixed(2)}`); } } }
     kit.dispose();
@@ -88,7 +88,7 @@ test('高精度的不伸进能走的地方：每一间的每一个点，和原�
 test('面数：一间是原来的 8 到 12 倍，手机的一档 3 倍左右；登记的面数不少报；外框和原来的一样大，面都朝外', () => {
   const by = Object.fromEntries(stairs.group.children.map((o) => [o.name, o.geometry])), n = (g) => g.attributes.position.count / 3, was = ['curb', 'bar', 'coping', 'post'].reduce((s, k) => s + n(by['stairs-' + k]), 0), of = (t) => count(tiers[t].bay) + count(tiers[t].post);
   console.log('一间', was, '→', of('hero'), '/', of('mid'), '；望柱', n(by['stairs-newel']), '→', count(tiers.hero.newel), '/', count(tiers.mid.newel)); assert.ok(of('hero') > was * 8 && of('hero') < was * 12); assert.ok(of('mid') < was * 4);
-  for (const t of ['hero', 'mid']) { const { slots, faces } = hero.tiers[t]; assert.ok(slots * of(t) + 3 * count(tiers[t].newel) <= faces * 1.02, t); }
+  for (const t of ['hero', 'mid']) { const { slots, faces } = hero.tiers[t]; const full = t === 'hero' ? FULL : slots; assert.ok(full * of(t) + (slots - full) * of('mid') + 3 * count(tiers[t].newel) <= faces, t); }
   const box = (g) => { g.computeBoundingBox(); return g.boundingBox; }, size = (a) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a.position, 3)); return box(g); };
   for (const t of ['hero', 'mid']) for (const [k, names] of [['bay', ['curb', 'bar', 'coping']], ['post', ['post']], ['newel', ['newel']]]) { const b = new T.Box3(); for (const q of names) b.union(box(by['stairs-' + q])); const c = size(tiers[t][k]); for (const q of ['x', 'y', 'z']) { assert.ok(Math.abs(c.min[q] - b.min[q]) < .015 && Math.abs(c.max[q] - b.max[q]) < .015, `${t} ${k} ${q} ${c.min[q]}..${c.max[q]} / ${b.min[q]}..${b.max[q]}`); } }
   // 朝外：整个形体里，每一片照自己的法线走一点，离开的是实心（体积为正），而且顶点的法线和面同一边
@@ -97,7 +97,7 @@ test('面数：一间是原来的 8 到 12 倍，手机的一档 3 倍左右；�
 });
 
 test('贴图：四样都有起伏，左右接得上；在 worker 里算，算的那一份不碰画面', async () => {
-  const { size, layers, data } = tiers.hero.map; assert.equal(size, 512); assert.equal(tiers.mid.map.size, 256); assert.equal(data.length, size * size * 4 * layers);
+  const { size, layers, data } = made.hero.map; assert.equal(size, 512); assert.equal(made.mid.map.size, 256); assert.equal(made.mid.plain, null); assert.equal(data.length, size * size * 4 * layers);
   for (let l = 0; l < 4; l++) { let steep = 0, dark = 0; for (let i = l * size * size; i < (l + 1) * size * size; i++) { if (Math.abs(data[i * 4] - 128) > 20) steep++; if (data[i * 4 + 2] < 200) dark++; } assert.ok(steep > size * size * .05 && dark > size * size * .03, `第 ${l} 张 ${steep} ${dark}`); }
   for (const l of [1, 2]) for (let v = .003; v < 1; v += .01) assert.ok(Math.abs(TILES[l][0](1e-6, v) - TILES[l][0](1 - 1e-6, v)) < .004, `第 ${l} 张左右 ${v}`);
   const fs = await import('node:fs'), src = fs.readFileSync(new URL('../public/scene3d/stairs-carve.js', import.meta.url), 'utf8'); assert.ok(!/\bimport\b|document|window/.test(src));

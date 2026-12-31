@@ -6,7 +6,7 @@
 //   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot
 //   preload, near, far, free,       几米开始下载、换上、换回、放掉（near < far < preload < free）
 //   tiers: { hero: { slots, faces }, mid: { slots, faces } },   同时画几段、一共多少面；手机从 mid 开始
-//   load: async ({ tier, slots, uniforms, signal, away }) => ({ meshes, textures?, place([现在要画的 spot]), dispose() }) }   place 把没用到的收掉（count、visible），不白算顶点
+//   load: async ({ tier, slots, uniforms, signal, away }) => ({ meshes, textures?, place([现在要画的 spot，近的在前]), dispose() }) }   place 把没用到的收掉（count、visible），不白算顶点
 import * as T from '../vendor/three.module.min.js';
 import { HERO_FRAG, HERO_MAX, HERO_VERT, heroUniforms } from './near-far.js';
 
@@ -64,7 +64,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     try {
       kit = await piece.load({ tier: name, slots: many, uniforms, signal: stop.signal, away: (file, fn, ...args) => away(file, fn, args, stop.signal) }); if (stop.signal.aborted) throw stop.signal.reason;
       for (const m of kit.meshes) { m.frustumCulled = false; m.updateMatrixWorld(true); } await bring(kit.meshes, kit.textures ?? []); if (stop.signal.aborted) throw stop.signal.reason;
-      kit.place([]); p.kit = kit; p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = true; m.renderOrder ||= -1; /* 就在眼前，先画：被它挡住的不用再上色 */ root.add(m); m.updateMatrixWorld(true); } p.state = 'ready';
+      kit.place([]); p.shown = []; p.kit = kit; p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = true; m.renderOrder ||= -1; /* 就在眼前，先画：被它挡住的不用再上色 */ root.add(m); m.updateMatrixWorld(true); } p.state = 'ready';
     } catch (e) { kit?.dispose?.(); if (stop.signal.aborted || dead) return; console.warn(`[3d] 高精度的「${piece.key}」没有取到，照用原来的：`, e?.message ?? e); p.state = 'failed'; p.tries++; }
   }
 
@@ -75,8 +75,8 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     const { piece, slots } = p, held = new Map(slots.filter((s) => s.spot).map((s) => [s.spot, s])), n = piece.tiers[order[p.tier]].slots;
     const want = p.on ? piece.spots.filter((s) => away3(s) < piece.far).map((s) => [rank(s) - (held.get(s)?.want ? STICK : 0), s]).sort((a, b) => a[0] - b[0]).slice(0, n).map((r) => r[1]) : [], set = new Set(want);
     for (const s of slots) s.want = s.spot && set.has(s.spot) ? 1 : 0;
-    for (const spot of want) { if (held.has(spot)) continue; const s = slots.find((q) => !q.spot); if (!s) break; s.spot = spot; s.want = 1; p.stale = true; }
-    if (p.stale) { p.stale = false; p.kit.place(slots.filter((s) => s.spot).map((s) => s.spot)); }
+    for (const spot of want) { if (held.has(spot)) continue; const s = slots.find((q) => !q.spot); if (!s) break; s.spot = spot; s.want = 1; }
+    const now = slots.filter((s) => s.spot).map((s) => [rank(s.spot), s.spot]).sort((a, b) => a[0] - b[0]).map((r) => r[1]); if (now.length !== p.shown?.length || now.some((s, i) => s !== p.shown[i])) { p.shown = now; p.kit.place(now); }
   }
   function write() { // 圈住的那几件淡出多少，两边的着色器读同一份
     let n = 0; const { uHeroAt: A, uHeroBox: B } = uniforms;
@@ -90,7 +90,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     if (focus) at.set(focus.x, focus.y, focus.z); let moved = false;
     for (const p of list) if (p.kit) { // 每格只做这一点：淡入淡出
       const step = Math.max(0, Math.min(dt, 60)) / (p.piece.fade ?? 700); let all = true;
-      for (const s of p.slots) { if (!s.spot) continue; if (s.w !== s.want) { s.w = s.want > s.w ? Math.min(1, s.w + step) : Math.max(0, s.w - step); moved = true; } if (!s.w && !s.want) { s.spot = null; p.stale = true; continue; } all &&= s.w === s.want; }
+      for (const s of p.slots) { if (!s.spot) continue; if (s.w !== s.want) { s.w = s.want > s.w ? Math.min(1, s.w + step) : Math.max(0, s.w - step); moved = true; } if (!s.w && !s.want) { s.spot = null; continue; } all &&= s.w === s.want; }
       if (p.on && all && !p.since) { p.since = tms; pace.length = 0; }
     }
     if (moved) write();
