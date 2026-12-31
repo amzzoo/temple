@@ -16,12 +16,13 @@ const VERT = `attribute vec4 mark, bone, weight, young, old, youngN, oldN; attri
 varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; flat varying float vWho; flat varying float vKind;`;
 const POSE = `vec4 face=row(${MORE},who), k0=vec4(0.), k1=vec4(0.), k2=vec4(0.);
 for(int i=0;i<4;i++){ float w=weight[i]/63.; if(w>0.){ int b=int(bone[i]+.5)*3; k0+=row(b,who)*w; k1+=row(b+1,who)*w; k2+=row(b+2,who)*w; } }
-vec3 objectNormal=normal+(youngN.xyz*face.x+oldN.xyz*face.y)/63.; vR0=k0.xyz; vR1=k1.xyz; vR2=k2.xyz; vX=position; vMark=vec3(mark.x/255.,mark.y,mark.z/255.); vCloth=uv; vWho=who; vKind=mark.y;
+vec3 objectNormal=normal+(youngN.xyz*face.x+oldN.xyz*face.y)/63.; if(dot(objectNormal,objectNormal)<.01) objectNormal=normalize(vec3(position.x,.1,position.z)); /* 布的法线在贴图里，这里给个大概，阴影往外挪一点要用 */ vR0=k0.xyz; vR1=k1.xyz; vR2=k2.xyz; vX=position; vMark=vec3(mark.x/255.,mark.y,mark.z/255.); vCloth=uv; vWho=who; vKind=mark.y;
 objectNormal=vec3(dot(k0.xyz,objectNormal),dot(k1.xyz,objectNormal),dot(k2.xyz,objectNormal));`;
 const FRAG = `${SKIN} uniform sampler2D folds; uniform vec4 clothAt[3], clothMore[3]; varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; flat varying float vWho; flat varying float vKind;
 float ss(float a,float b,float v){ float t=clamp((v-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
 float hash(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float noise(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(hash(i),hash(i+e.yxx),f.x),mix(hash(i+e.xyx),hash(i+e.yyx),f.x),f.y),mix(mix(hash(i+e.xxy),hash(i+e.yxy),f.x),mix(hash(i+e.xyy),hash(i+e.yyy),f.x),f.y),f.z); }
+float sq(float t){ return t*t; }
 float gauss(float t){ return exp(-t*t); }
 vec3 bBump=vec3(0.); float bAO=1., bDull=0., bFuzz=0.; bool bCloth=false;
 vec3 clothColour(vec3 p, vec3 dyed, vec4 at, vec4 more, float px){
@@ -49,13 +50,13 @@ vec3 skinColour(vec3 p, vec3 tone, vec4 face, float px){
   #endif
   float amt=scalp*(.36+.26*grain)+beard*(.15+.20*grain); sk=sk*(1.-amt*(1.-vec3(.62,.66,.74)*.45))+amt*vec3(.030,.034,.040)*(.4+1.1*old*old);
   // 眉、眼（半闭）、唇、鼻孔
-  float s=ax-.0318, e=s/.0150, ln=.1042+.0016*e*e-.0004*e, wide=1.+.35*face.w+.15*old, by=.1262+mix(.0030,.0014,min(1.,old*2.))*(1.-pow((s-.004)/.019,2.))-.0008*old;
+  float s=ax-.0318, e=s/.0150, ln=.1042+.0016*e*e-.0004*e, wide=1.+.35*face.w+.15*old, by=.1262+mix(.0030,.0014,min(1.,old*2.))*(1.-sq((s-.004)/.019))-.0008*old;
   float brow=fr*ss(.0034*wide,.0006,abs(y-by))*ss(.0235,.012,abs(s-.001))*(.45+.55*noise(vec3(X*1500.+y*1000.,y*260.,0.))), eye=fr*ss(.92,.62,abs(e))*ss(-.0002,.0003,ln-y)*ss(.0024,.0018,ln-y+.0012*e*e), iris=ss(.0060,.0050,abs(s+.0004));
   float lash=fr*ss(.0011,.0,abs(y-ln))*ss(1.10,.80,abs(e)), lid=fr*gauss((y-.1068)/.0075)*gauss(e/1.1), bag=fr*gauss((y-.0955)/.0050)*gauss((s+.001)/.015)*(.4+.6*old);
   sk*=1.-.14*lid-.16*bag; sk=mix(sk,mix(vec3(.10,.082,.068),vec3(.030,.017,.011),iris)*.8,eye*.8); sk=mix(sk,vec3(.016,.013,.012)+vec3(.187,.18,.176)*max(0.,old-.55),brow*.72); sk*=1.-lash*.42;
   float tt=min(1.,ax/.0245), ly=.0475-.0004*tt+.0002*tt*tt, hi=ly+.0078-.0062*pow(tt,1.5)-.0010*gauss(ax/.0035), lo=ly-.0088+.0078*tt*tt, lip=fr*ss(-.0016,.0022,hi-y)*ss(-.0020,.0026,y-lo)*ss(.0255,.018,ax); sk*=1.-lip*vec3(.10,.27,.24);
   sk*=1.-.55*fr*gauss((y-ly)/.0011)*ss(.0270,.017,ax); vec2 nq=vec2((ax-.0064)/.0034,(y-.0688)/.0028); sk*=1.-.72*up*step(.075,z)*exp(-pow(dot(nq,nq),1.5));
-  bDull=max(scalp,-eye);
+  bDull=eye>.4?-1.:scalp;
   #ifdef FINE
     // 细纹：额头三道、眼角三道、眉间、颈上两圈
     float wr=0., gx=0., gy=0., sg=sign(X), wav=noise(vec3(X*70.,0.,3.))-.5, t, m;

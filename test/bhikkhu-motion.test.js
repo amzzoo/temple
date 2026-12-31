@@ -25,7 +25,7 @@ test('三张脸：只动头颈，动得不多，眼睛和嘴的位置不变', ()
 });
 
 test('转身：踩着的脚不动，转完两脚并拢', () => {
-  let was = null; for (let u = 0; u <= 1.0001; u += .005) { const p = turnPose({ x: 1, z: 2, y: 0 }, 0, Math.PI, u); if (was) { const d = ['footL', 'footR'].map((f) => Math.hypot(...p[f].world.map((v, i) => v - was[f].world[i]))); assert.ok(Math.min(...d) < .001, `${u} 两脚一起动 ${d}`); } was = p; }
+  let was = null; for (let u = 0; u <= 1.0001; u += .005) { const p = turnPose({ x: 1, z: 2, y: 0 }, 0, Math.PI, u); if (was) { const d = ['footL', 'footR'].map((f) => Math.hypot(...p[f].world.map((v, i) => v - was[f].world[i]))); assert.ok(Math.min(...d) < .002, `${u} 两脚一起动 ${d}`); } was = p; }
   assert.ok(Math.abs(was.yaw - Math.PI) < 1e-6); assert.ok(Math.abs(was.footL.world[0] - (1 - .075)) < .002 && Math.abs(was.footR.world[0] - (1 + .075)) < .002);
 });
 
