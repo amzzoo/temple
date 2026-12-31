@@ -9,6 +9,7 @@ import { TAU, rnd, seedAt, span } from './yama-forms.js';
 import { footMap } from './tushita-nature.js';
 import { Form, GOLD, METAL, GEM } from './tushita-forms.js';
 import { materials, dome, glows, petals, CORE } from './paranirmita-light.js';
+import { createWhole } from './holes.js';
 import { createGifts, PLACES } from './paranirmita-gifts.js';
 import * as F from './paranirmita-forms.js';
 
@@ -29,8 +30,8 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length); m.name = name; list.forEach((r, i) => place(m, i, ...r)); m.computeBoundingSphere(); root.add(m); return m; };
   const rest = async () => { await breathe(); signal?.throwIfAborted(); };
 
-  // 远近两种：near(x, z, 第几个, 访客) 成立的画细的，其余画粗的。没有访客的位置时全部画粗的
-  const pairs = [], pair = (fine, plain, near) => { fine.count = 0; fine.visible = false; pairs.push({ fine, plain, near, all: fine.instanceMatrix.array.slice() }); }, within = (r) => (x, z, i, at) => Math.hypot(x - at.x, z - at.z) < r;
+  // 远近两种：near(x, z, 第几个, 访客) 成立的画细的，其余画粗的。没有访客的位置时全部画粗的。细的在身边，先画，后面被挡住的就不用上色
+  const pairs = [], pair = (fine, plain, near) => { fine.renderOrder = -1; fine.count = 0; fine.visible = false; pairs.push({ fine, plain, near, all: fine.instanceMatrix.array.slice() }); }, within = (r) => (x, z, i, at) => Math.hypot(x - at.x, z - at.z) < r;
   let was = null;
   const sort = (at) => {
     if (was && Math.hypot(at.x - was.x, at.z - was.z) < 3) return; was = { x: at.x, z: at.z };
@@ -110,6 +111,9 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
     if (!at) return; peek.value.set(at.x, at.y, at.z, 1); sort(at); const inside = Math.hypot(at.x - HALL.x, at.z - HALL.z) < HALL.room && at.y < HALL.y + 12; for (const n of tops) n.visible = !inside && n.count > 0; blossoms.visible = Math.hypot(at.x - HALL.x, at.z - HALL.z) > 48; // 在殿里看不到殿顶、看不到花
     deliver(dt, at, now);
   };
+  // 没有挡在镜头和人之间的，用没有 discard 的那一种（holes.js）
+  const holes = createWhole(peek.value), before = scene.onBeforeRender; for (const o of root.children.slice()) if (o.isInstancedMesh && o.material === mat.gem) holes.add(o, mat.whole);
+  scene.onBeforeRender = (r, s, camera) => { if (camera.isPerspectiveCamera) holes.run(camera); };
   whole = update; more?.();
 
   // ---------- 外面还有：一重一重往上的宝殿 ----------
@@ -131,7 +135,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
     root, far: 760, solids, gifts, beyond,
     update,
     dispose() {
-      root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; delete scene.userData.ground; beyond?.dispose();
+      root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; scene.onBeforeRender = before; delete scene.userData.ground; beyond?.dispose();
       const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) free(o.material); }); for (const m of Object.values(mat)) if (m.isMaterial) { for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(m); }
     },

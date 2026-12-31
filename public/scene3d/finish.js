@@ -65,14 +65,22 @@ function occlusion(P, ground, most) {
     return sum / all;
   };
 }
+// 已经做好的模型（.bin）：只把凹处压暗，形体、顶点都不动。放在淡入以前做一次
+export function darken(g, { shade = .75, ground = null, voxels = 1.5e5, skip = () => false } = {}) {
+  const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, ix = g.index?.array, P = new Float32Array((ix?.length ?? p.count) * 3); for (let i = 0; i < P.length / 3; i++) { const v = ix ? ix[i] : i; P[i * 3] = p.getX(v); P[i * 3 + 1] = p.getY(v); P[i * 3 + 2] = p.getZ(v); }
+  const shut = occlusion(P, ground, Math.min(voxels, 4e4 + P.length * 13));
+  for (let i = 0; i < p.count; i++) if (!skip(i)) { const s = shut(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)), k = 1 - shade * Math.min(1, Math.max(0, s - .12) * 1.25); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
+  c.needsUpdate = true; return g;
+}
 // crease：两面夹角小于它就圆滑地接（度）；大于它的留住棱。shade：最暗处压掉几成。ground：地面的高（压暗底部），没有就 null。
 // pack: ['shine', 0, 2]：压暗不乘进颜色，藏进这个属性（原来的数要小于第三个数），着色器里用 finUnpack 解开（#783）。没过 polish 的照样读，就是不暗。
+// turned：三角形绕反了的也认（pack 都认）
 // refine：压暗在一条边的中间差得比这多，就把那条边切开；0 不切。颜色超过 1 的自己发光，不压；发光写在别的属性里的，用 glow: ['mat', 2] 说明是哪一个
 export const polish = (g, o) => atOnce(polishing(g, o));
-function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null, pack = null } = {}) {
+function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null, pack = null, turned = false } = {}) {
   const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, n = P.length / 9, N3 = n * 3, lim = Math.cos(crease * Math.PI / 180);
   const rest = Object.entries(src.attributes).filter(([k, a]) => !['position', 'normal', 'surface'].includes(k) && !a.isInstancedBufferAttribute).map(([k, a]) => ({ k, size: a.itemSize, a: a.array }));
-  const G = pack ? src.attributes.normal?.array : null, both = G && new Uint8Array(n); // 绕的方向和写的法线相反的（圆柱、花瓣常有）：法线照写的，压暗取两面里空旷的那一面，不然整根柱子都成了凹处
+  const G = pack || turned ? src.attributes.normal?.array : null, both = G && new Uint8Array(n); // 绕的方向和写的法线相反的（圆柱、花瓣常有）：法线照写的，压暗取两面里空旷的那一面，不然整根柱子都成了凹处
   // 每个角：同一点上、夹角不大的那些面，照面积平均。大面的法线几乎不动，倒角那一条就从一面匀到另一面
   const F = new Float32Array(N3), len = new Float32Array(n), turn = new Float32Array(N3), ids = new Int32Array(N3), next = new Int32Array(N3), first = new Int32Array(N3).fill(-1);
   const mask = roomy(N3 * 2) - 1, slot = new Int32Array(mask + 1).fill(-1), kx = new Int32Array(N3), ky = new Int32Array(N3), kz = new Int32Array(N3); let points = 0;
@@ -193,8 +201,9 @@ export const CAST_GLSL = `vec3 castGold(vec3 c,float cav,float cloud,out float r
 // 一点里有两三个细窝就开始淡，再远就没有：远处、斜看都不闪。layer 0 宝石、1 金银；顺便填好 finBend
 export const DETAIL_GLSL = `uniform highp sampler2DArray finFine; vec3 finFace=vec3(0.,1.,0.);
 vec4 finDetail(vec3 p,float layer){ vec3 w=abs(finFace), gx=dFdx(p)*.71, gy=dFdy(p)*.71, q=p*.71+.37; bool level=w.y>max(w.x,w.z), side=w.x>w.z; float far=max(dot(gx,gx),dot(gy,gy));
-  vec4 b=level?textureGrad(finFine,vec3(q.xz,layer),gx.xz,gy.xz):side?textureGrad(finFine,vec3(q.zy,layer),gx.zy,gy.zy):textureGrad(finFine,vec3(q.xy,layer),gx.xy,gy.xy);
-  b=mix(vec4(mix(vec2(.454,.211),vec2(.58,.454),layer),.5,.5),b,1.-smoothstep(3e-5,3e-4,far)); vec2 g=(b.ba-.5)*2.; finBend=level?vec3(g.x,0.,g.y):side?vec3(0.,g.y,g.x):vec3(g,0.); return b; }`;
+  vec4 b=vec4(mix(vec2(.454,.211),vec2(.58,.454),layer),.5,.5);
+  if(far<3e-4){ vec2 u=level?q.xz:side?q.zy:q.xy; b=mix(b,textureLod(finFine,vec3(u,layer),.5*log2(far*65536.+1e-6)),1.-smoothstep(3e-5,3e-4,far)); } // 只取一次，远处不取；该取多细自己算好（65536 是 256 的平方）。写成三选一的 textureGrad 会三次都取，而且那种取法在 Intel 上特别慢
+  vec2 g=(b.ba-.5)*2.; finBend=level?vec3(g.x,0.,g.y):side?vec3(0.,g.y,g.x):vec3(g,0.); return b; }`;
 export const FIN_GLSL = `
 uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=0., finDust=0.; vec3 finBend=vec3(0.), finRim=vec3(0.);
 #ifdef FIN_CAST
@@ -207,20 +216,23 @@ uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=
 float finOpen=1.;
 ${DETAIL_GLSL}
 ${CAST_GLSL}
-vec3 finCast(vec3 c,float high,float cloud){ float top=max(c.r,max(c.g,c.b));
+vec3 finCast(vec3 c,float high,float cloud){ float top=max(c.r,max(c.g,c.b)); cloud=mix(.5,cloud,.55); // 大块的深浅收一半，细的金边上才不会一段深一段浅
   c=mix(c*mix(1.12,1.31,finGold),top*FIN_GILT,.9*finGold*(1.-smoothstep(.08,.18,c.b/top))); // 太黄的才改色；已经照远看调好的（佛塔）只跟着提亮
-  return castGold(c,high*mix(.3,1.,smoothstep(.1,.75,finOpen)),cloud,finRough); }
+  return castGold(c,high*mix(mix(.3,.62,finSilver),1.,smoothstep(.1,.75,finOpen)),cloud,finRough); } // 银的凹处是灰的，不发黑
 // 映出来的天：地平线下是地上的暖光，天边一圈宫殿、树的暗影，遮住的地方映的是金自己
 vec3 finMirror(vec3 sky,vec3 R,float rough){ float w=.05+rough*.55, t=(R.y-.05)/(.10+rough*.3); return mix(FIN_EARTH,mix(vec3(.62,.40,.17),sky,smoothstep(.15,.7,finOpen)),smoothstep(-w,w,R.y))*(1.-.55*exp(-t*t)*(1.-rough*.6)); }
 // e：finMirror；amb：四周的光；lamp：灯的颜色；L：灯的方向
-vec3 finMetal(vec3 c,vec3 N,vec3 V,vec3 e,vec3 amb,vec3 lamp,vec3 L){ float h=max(dot(N,normalize(L+V)),0.), a=finRough*finRough+.02, fr=pow(1.-max(dot(N,V),0.),5.); a*=a; float d=h*h*(a-1.)+1., spec=min(a/(d*d)*.25,6.);
+vec3 finMetal(vec3 c,vec3 N,vec3 V,vec3 e,vec3 amb,vec3 lamp,vec3 L){ float o=mix(finOpen,1.,.35*finSilver), h=max(dot(N,normalize(L+V)),0.), a=finRough*finRough+.02, fr=pow(1.-max(dot(N,V),0.),5.); a*=a; float d=h*h*(a-1.)+1., spec=min(a/(d*d)*.25,6.);
   vec3 soft=mix(e,vec3(dot(e,vec3(.35,.45,.2))),.68); float to=max(dot(N,L),0.); spec*=smoothstep(0.,.45,to); lamp*=to*smoothstep(.15,.7,finOpen); return c*((soft*1.05+amb*.30)*finOpen+lamp*(.22+spec*.55))+fr*.25*(1.-finRough)*e*finOpen; }
 #endif
 vec2 finUV(vec3 p){ return vec2(p.x+.6*p.y,p.z+.8*p.y); }
 void finSort(vec3 c){ vec3 q=c/max(max(c.r,c.g),max(c.b,.001));
   finGold=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)); finSilver=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.26,.32,q.b-q.r))*smoothstep(-.1,-.02,q.g-q.r); } // 紫的、偏青的是宝，不是银
 vec3 finTone(vec3 c,vec3 p){
-  finSort(c); vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
+  #ifndef FIN_SORTED
+    finSort(c);
+  #endif
+  vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
   #ifndef FIN_LOW
     #ifdef FIN_CAST
       b=finDetail(p,step(.5,max(finGold,finSilver)));
@@ -230,6 +242,12 @@ vec3 finTone(vec3 c,vec3 p){
     finDust=smoothstep(.39,.5,length(b.ba-.5)*2.);
   #endif
   float top=max(max(c.r,c.g),max(c.b,.001)), low=min(c.r,min(c.g,c.b))/top, metal=max(finGold,finSilver), cloud=a.r, vein=clamp(a.g*.75+b.g*.55,0.,1.);
+  #ifdef FIN_CAST
+    #ifdef FIN_LOW
+      b.r=.58;
+    #endif
+    if(metal>.5){ finClear=1.-metal; finRim=c; return finCast(c*(.9+.2*cloud),b.r,cloud); } // 金银不用算宝石那一大段
+  #endif
   vec3 gem=c*(.62+.72*cloud);
   float blue=step(.999,c.b/top)*(1.-smoothstep(.2,.45,c.r/top)), red=step(.999,c.r/top)*(1.-smoothstep(.3,.6,low))*(1.-metal), pale=smoothstep(.45,.75,low)*(1.-metal);
   gem=mix(gem,gem*1.9+top*.05,vein*.55*(1.-pale));                                                 // 宝石里面的纹脉
@@ -237,12 +255,6 @@ vec3 finTone(vec3 c,vec3 p){
   if(red>0.) gem*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+uv.y*1.7+b.r*3.)),red*.75);                   // 玛瑙、赤珠的层纹
   if(pale>0.) gem=mix(gem,c*(.77+.33*cloud)*(1.-vein*vec3(.27,.18,.12))*(1.+.07*cos(vec3(0.,2.1,4.2)+cloud*15.+b.r*4.)),pale); // 砗磲、白玉：淡纹，一点虹光
   finRough=mix(.16+.2*b.r+.1*vein,.2+.24*b.r*a.r+.1*b.r,metal); finClear=1.-metal; finRim=mix(mix(c,vec3(top)*vec3(1.,.62,.24),blue*.6),c*vec3(1.05,.8,.82),pale); // 薄边透出的是另一色：青琉璃边金，砗磲、颇梨边红
-  #ifdef FIN_CAST
-    #ifdef FIN_LOW
-      b.r=.58;
-    #endif
-    if(metal>.5) return finCast(c*(.9+.2*cloud),b.r,cloud);
-  #endif
   return mix(gem,c*(.84+.3*cloud-.1*vein*finGold),metal);
 }
 // 刻出来的线：h 是高低（米），n、v 是镜头座标里的法线和位置（-vViewPosition）；远了自己淡掉
@@ -260,10 +272,10 @@ export function single(geometry, material, dark, range, x = 0, y = 0, z = 0) {
   m.setMatrixAt(0, new T.Matrix4().makeTranslation(off, 0, 0)); m.position.set(x - off, y, z); return m;
 }
 
-// cast：压暗已经乘在颜色里、花纹的凹处也画成暗金的（忉利天），就照金色暗了多少当成凹处：亮的部分还原，暗的交给铸金那一套。朝天的面（地上的花纹）不算凹处
-const CAVE = `finFace=finN; { float top=max(diffuseColor.r,diffuseColor.g); finSort(diffuseColor.rgb); if(finGold>.5&&finLamp<=0.){ finOpen=max(clamp(top/.68,.12,1.),.85*smoothstep(.5,.9,finFace.y)); diffuseColor.rgb*=mix(1.,.68/max(top,.08),.8*step(top,.68)); } }`;
+// cast：压暗已经乘在颜色里、花纹的凹处也画成暗金的（忉利天），就照金色暗了多少当成凹处：亮的部分还原，暗的交给铸金那一套。朝天的面（地上的花纹）不算凹处，只还原一半，花纹还在
+const CAVE = `finFace=finN; { float top=max(diffuseColor.r,diffuseColor.g); finSort(diffuseColor.rgb); if(finGold>.5&&finLamp<=0.){ finOpen=max(clamp(top/.68,.12,1.),.85*smoothstep(.5,.9,finFace.y)); diffuseColor.rgb*=mix(1.,.68/max(top,.08),.8*step(top,.68)*(1.-.45*smoothstep(.5,.9,finFace.y))); } }`;
 // 接到 three 自带的 MeshStandardMaterial 上；和别的 onBeforeCompile 可以叠着用（放在它们后面）
-export function dress(material, { low = false, bump = .11, glow = .16, tag = '', cast = false } = {}) {
+export function dress(material, { low = false, bump = .11, glow = .16, tag = '', cast = false, warm = false } = {}) { // warm：便宜的一种，多不到十个算式：金偏暖，凹处不映天，别的照旧
   const before = material.onBeforeCompile, tex = finishTexture();
   material.onBeforeCompile = (s, r) => {
     before?.call(material, s, r); s.uniforms.finTex = { value: tex }; if (cast) s.uniforms.finFine = { value: fineTexture() };
@@ -282,17 +294,17 @@ export function dress(material, { low = false, bump = .11, glow = .16, tag = '',
         finTint=.86+.22*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7); // 同样的构件也有明有暗
       #endif
       }`);
-    s.fragmentShader = `${low ? '#define FIN_LOW\n' : ''}${cast ? '#define FIN_CAST\nvarying vec3 finN; ' : ''}varying vec3 finP; varying float finTint;\n${FIN_GLSL}` + s.fragmentShader
-      .replace('#include <roughnessmap_fragment>', `float finLamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); ${cast ? CAVE : ''} diffuseColor.rgb=finTone(diffuseColor.rgb,finP)*finTint; float roughnessFactor=finRough;`)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(finGold,finSilver*.92)*(1.-min(1.,finLamp*2.)); ' + (cast ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*vec3(1.22,1.16,1.),vec3(1.)),metalnessFactor);'))
+    s.fragmentShader = `${low ? '#define FIN_LOW\n' : ''}${cast ? '#define FIN_CAST\n#define FIN_SORTED\nvarying vec3 finN; ' : ''}varying vec3 finP; varying float finTint;\n${FIN_GLSL}` + s.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `float finLamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); ${cast ? CAVE : warm ? 'float finDeep=smoothstep(.06,.5,max(diffuseColor.r,diffuseColor.g));' : ''} diffuseColor.rgb=finTone(diffuseColor.rgb,finP)*finTint; float roughnessFactor=finRough;`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(finGold,finSilver*.92)*(1.-min(1.,finLamp*2.)); ' + (cast ? '' : `diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*vec3(${warm ? '1.34,1.06,.72' : '1.22,1.16,1.'}),vec3(1.)),metalnessFactor);`))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal=normalize(normal-(viewMatrix*vec4(finBend,0.)).xyz*${bump.toFixed(3)}*(.35+${cast ? '1.6' : '.65'}*metalnessFactor));`)
-      .replace('#include <lights_fragment_end>', cast ? '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.,finOpen,metalnessFactor);' : '#include <lights_fragment_end>') // 凹处映不到天
+      .replace('#include <lights_fragment_end>', cast ? '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.,finOpen,metalnessFactor);' : warm ? '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.,.35+.65*finDeep,metalnessFactor);' : '#include <lights_fragment_end>') // 凹处映不到天
       // 薄边透光：宝石的边上亮一圈自己的颜色；宫殿自己也有一点光明
       .replace('#include <emissivemap_fragment>', `float finEdge=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.6);
         totalEmissiveRadiance+=(diffuseColor.rgb*.35+finRim*1.9*finEdge)*${glow.toFixed(3)}*finClear+diffuseColor.rgb*(finLamp*.9+.03+${cast ? '.05' : '.15'}*metalnessFactor);`);
   };
-  const key = material.customProgramCacheKey?.bind(material); material.customProgramCacheKey = () => `finish${low}${bump}${glow}${tag}${cast ? 'cast' : ''}${before ? key?.() : ''}`;
+  const key = material.customProgramCacheKey?.bind(material); material.customProgramCacheKey = () => `finish${low}${bump}${glow}${tag}${cast ? 'cast' : warm ? 'warm' : ''}${before ? key?.() : ''}`;
   return material;
 }
 
