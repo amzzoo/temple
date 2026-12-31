@@ -62,7 +62,7 @@ export const hang = (m) => ({ goal: [m * .225, .865, .03], hand: mul(rx(-.10), r
 // 走着、站着的姿势，两手换成合掌
 export const joined = (p, k = 1, up = 0, rest = null) => { const o = { ...p }; for (const [s, m] of [['L', 1], ['R', -1]]) if (k > 0) o['arm' + s] = blend(rest?.[s] ?? hang(m), palms(m, up), ease(0, 1, k)); o.drape = ease(0, 1, k); return o; };
 // 唐式比丘的合掌：掌心、指头都贴拢
-const snug = (m) => { const o = palms(m); return { ...o, goal: [m * .029, 1.150, .262], hand: mul(rz(m * .15), o.hand), fing: rz(m * .03), tip: rz(m * .04), thumb: rz(-m * .10) }; };
+const snug = (m) => { const o = palms(m); return { ...o, goal: [m * .010, 1.150, .262], hand: mul(rz(m * .015), o.hand), fing: rz(-m * .01), tip: I3, thumb: rz(m * .25) }; };
 export const clasped = (p, k = 1) => ({ ...p, armL: blend(hang(1), snug(1), ease(0, 1, k)), armR: blend(hang(-1), snug(-1), ease(0, 1, k)) });
 // 问讯：合着掌躬身，k 躬多少
 export const greet = (p, k) => ({ ...p, fore: (p.fore ?? 0) - .07 * k, pelvis: [(p.pelvis?.[0] ?? 0) + .24 * k, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0], spine: mul(p.spine ?? I3, rx(.20 * k)), chest: mul(p.chest ?? I3, rx(.16 * k)), neck: mul(p.neck ?? I3, rx(.10 * k)) });

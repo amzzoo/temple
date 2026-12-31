@@ -17,7 +17,7 @@ def thin(V, F, aim, keep):
 for lod in range(3):
     P, T, tag, k = [], [], [], 0
     for i, n in enumerate(names):
-        aim = int(d[n + '_aim'][lod]); a, b = (n + '2_V', n + '2_F') if lod == 2 and n + '2_V' in d else (n + '_V', n + '_F'); keep = d[n + '_keep'] if lod < 2 else np.zeros(len(d[a])) if a != n + '_V' else (d[n + '_keep'] > .05) * .92; v, f = thin(d[a], d[b], aim, keep); v, f = (np.concatenate([v, v * [-1, 1, 1] + [float(d['mirror']), 0, 0]]), np.concatenate([f, f[:, ::-1] + len(v)])) if n == 'hand' else (v, f); P.append(v); T.append(f + k); tag.append(np.full(len(f), i)); k += len(v); print(lod, n, len(f), flush=True)
+        aim = int(d[n + '_aim'][lod]); a, b = (n + '2_V', n + '2_F') if lod == 2 and n + '2_V' in d else (n + '_V', n + '_F'); keep = d[n + '_keep'] if lod < 2 else d[n + '2_keep'] if n + '2_keep' in d else np.zeros(len(d[a])); v, f = thin(d[a], d[b], aim, keep); v, f = (np.concatenate([v, v * [-1, 1, 1] + [float(d['mirror']), 0, 0]]), np.concatenate([f, f[:, ::-1] + len(v)])) if n == 'hand' else (v, f); P.append(v); T.append(f + k); tag.append(np.full(len(f), i)); k += len(v); print(lod, n, len(f), flush=True)
     P, T, tag = np.concatenate(P), np.concatenate(T), np.concatenate(tag); m = mesh(P, T); o = bpy.data.objects.new('o', m); bpy.context.collection.objects.link(o); bpy.context.view_layer.objects.active = o; o.select_set(True); m.uv_layers.new(name='uv')
     head = (P[T][:, :, 1].min(1) > 1.40) & (abs(P[T][:, :, 0]).max(1) < .13); tag[head & (tag == 0)] = 9                                                     # 头另外摊，放大
     for g in np.unique(tag):
