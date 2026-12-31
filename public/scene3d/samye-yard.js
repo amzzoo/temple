@@ -66,7 +66,7 @@ Yard.prototype.rings = function (y, r0, r1, n, h, key = 'copper') { // 相轮
 };
 Yard.prototype.crown = function (y, k = 1) { this.metal.ink('copper').lathe(0, 0, [[.16, 0], [.95, .06], [1.02, .14], [.9, .2], [.3, .3], [.14, .42], [.3, .58], [.36, .76], [.2, .98], [.05, 1.2], [.01, 1.5]].map(([r, h]) => [r * k, y + h * k]), this.low ? 10 : 20); return this; };
 Yard.prototype.sunMoon = function (y, r) { // 刹顶：一弯月托着日轮，薄薄一片，朝东南（来人的一面）
-  const M = this.metal.ink('gilt'), n = this.low ? 8 : 14, t = .11; return this.at(0, y, 0, PI / 4, () => {
+  const M = this.metal.ink('gilt', .8), n = this.low ? 8 : 14, t = .11; return this.at(0, y, 0, PI / 4, () => {
     const slab = (pts, mid) => pts.forEach((a, i) => { if (!i) return; const b = pts[i - 1]; for (const s of [-1, 1]) M.face([[...a.slice(0, 2), s * t], [...b.slice(0, 2), s * t], [...(b[2] || mid), s * t], [...(a[2] || mid), s * t]], [0, 0, s]); M.face([[a[0], a[1], -t], [b[0], b[1], -t], [b[0], b[1], t], [a[0], a[1], t]], [a[0] + b[0] - mid[0] * 2, a[1] + b[1] - mid[1] * 2, 0]); });
     slab(Array.from({ length: n + 1 }, (_, i) => { const a = PI * (1.02 + .96 * i / n) + (i / n - .5) * .5, c = Math.cos(a), s = Math.sin(a); return [c * r, r + s * r, [c * r * .86, r * 1.24 + s * r * .84]]; }), [0, r]); const o = r * 1.32, q = r * .66; slab(Array.from({ length: n + 1 }, (_, i) => { const a = i / n * PI * 2; return [Math.cos(a) * q, o + Math.sin(a) * q]; }), [0, o]);
     M.lathe(0, 0, [[.05, r * 1.95], [.12, r * 2.1], [.08, r * 2.3], [.01, r * 2.6]], 8);

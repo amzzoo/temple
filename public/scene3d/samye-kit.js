@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { chamferBox } from './finish.js';
 
 export const PI = Math.PI;
-export const COL = { lime: 0xf1e7d4, cream: 0xe6d3b0, red: 0x8e3a2a, deepRed: 0x6e2a22, ochre: 0xcf9a45, blue: 0x5d7f95, stone: 0x9b8b75, paleStone: 0xb5a58c, slate: 0x6f675d, mud: 0xb79a74, black: 0x211c1a, wood: 0x7c4a30, oldWood: 0x6b5140, boxRed: 0x9c3a28, bema: 0x6b2622, copper: 0xa06a3c, white: 0xf4ecdc, tile: 0x7c5a47, green: 0x4d7a62, ink: 0x2b2728, gold: 0xc18a3a, gilt: 0xf0b445, dark: 0x120e0c };
+export const COL = { lime: 0xf1e7d4, cream: 0xe6d3b0, red: 0x8e3a2a, deepRed: 0x6e2a22, ochre: 0xcf9a45, blue: 0x5d7f95, stone: 0x9b8b75, paleStone: 0xb5a58c, slate: 0x6f675d, mud: 0xb79a74, black: 0x211c1a, wood: 0x7c4a30, oldWood: 0x6b5140, boxRed: 0x9c3a28, bema: 0x6b2622, copper: 0xa06a3c, white: 0xf4ecdc, tile: 0x7c5a47, green: 0x4d7a62, ink: 0x2b2728, gold: 0xc18a3a, gilt: 0xe2a03a, dark: 0x120e0c };
 const tone = new T.Color(), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const table = Float32Array.from({ length: 65536 }, (_, i) => { const v = Math.sin((i & 255) * 127.1 + (i >> 8) * 311.7) * 43758.5453; return v - Math.floor(v); });
 export const TABLE = table;
