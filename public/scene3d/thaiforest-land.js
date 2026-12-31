@@ -53,7 +53,7 @@ export function shafts(U, spots) {
 // ---------- 叶上的水珠：照得到太阳的地方才亮，走过去时一闪一闪 ----------
 export function dew(U, tex, p, low) {
   reseed(88); const pos = [], q = [], all = [...p.shrub.map((s) => [s, .9]), ...p.palm.map((s) => [s, .75]), ...p.grass.map((s) => [s, .8]), ...p.turf.map((s) => [s, .26])], want = low ? 500 : 1500;
-  for (let i = 0; i < want * 5 && q.length < want * 2; i++) { const [s, h] = all[Math.floor(rnd() * all.length)], a = rnd() * 6.28, r = rnd() * .5 * s.s, x = s.x + cos(a) * r, z = s.z + sin(a) * r; if (sunAt(tex.light, x, .4, z) < .5) continue; pos.push(x, s.y + h * s.s * span(.35, 1), z); q.push(rnd() * 6.28, span(.5, 1)); }
+  for (let i = 0; i < want * 5 && q.length < want * 2; i++) { const [s, h] = all[Math.floor(rnd() * all.length)], a = rnd() * 6.28, r = rnd() * .5 * s.s, x = s.x + cos(a) * r, z = s.z + sin(a) * r; if (sunAt(tex.light, x, .4, z) < .25) continue; pos.push(x, s.y + h * s.s * span(.35, 1), z); q.push(rnd() * 6.28, span(.5, 1)); }
   const g = new T.BufferGeometry(); g.setAttribute('position', float(pos, 3)); g.setAttribute('q', float(q, 2)); g.computeBoundingSphere();
   const m = new T.Points(g, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: 'attribute vec2 q; uniform float tick; varying float k; void main(){ vec3 d=cameraPosition-position; float l=length(d); k=pow(.5+.5*sin(q.x+atan(d.x,d.z)*23.+l*1.7+tick*.5),4.)*q.y*smoothstep(30.,10.,l); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_PointSize=k<.02?0.:clamp(38.*q.y/l,1.8,8.); }',
