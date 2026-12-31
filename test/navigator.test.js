@@ -28,7 +28,7 @@ test('所有场景和服务器登记的地图一样，每处一次；出口都�
 });
 
 test('每种语言：标题、分组都有自己的字', () => {
-  for (const [lang, d] of Object.entries(I18N)) for (const k of ['nav_title', 'nav_walk', 'nav_all', 'nav_here', 'nav_stop', ...placesOf().map((g) => g.key)]) {
+  for (const [lang, d] of Object.entries(I18N)) for (const k of ['nav_title', 'nav_walk', 'nav_all', 'nav_here', 'nav_stop', 'nav_sights', 'nav_trail', 'nav_old', ...placesOf().map((g) => g.key)]) {
     assert.ok(d[k]?.trim(), `${lang} ${k}`); if (lang !== 'en') assert.notEqual(d[k], I18N.en[k], `${lang} ${k}`);
   }
 });
@@ -50,12 +50,12 @@ function walkTo(map, key, from, fly = false) {
   const send = (go) => room.go(p.id, go);
   const edge = createEdge({ send, find: () => {
     const k = p.map === map && !airborne(p, Date.now()) ? edgeAt(posAt(p, Date.now()), w) : null;
-    return !k || (walker.tag()?.startsWith('exit:') && walker.tag() !== 'exit:' + k) ? null : w.objects[k].to;
+    return !k || (walker.tag()?.startsWith('nav:') && walker.tag() !== 'nav:' + k) ? null : w.objects[k].to;
   } });
   const run = () => {
     const at = exitSpot(key, flownAt(p, Date.now()), { fly, w }); if (!at) { failed = 'nowhere'; return; }
     walker.to(at, () => { if (!w.objects[key].edge) { assert.ok(nearObject(key, posAt(p, Date.now()), w)); send(to); } },
-      (r, m) => { if (r === 'rate' && again++ < 50) setTimeout(run, m.wait || 300); else failed = r; }, { tag: 'exit:' + key });
+      (r, m) => { if (r === 'rate' && again++ < 50) setTimeout(run, m.wait || 300); else failed = r; }, { tag: 'nav:' + key });
   };
   const t0 = Date.now(); mock.timers.tick(5000); run();
   while (p.map === map && !failed && Date.now() - t0 < 900_000) { mock.timers.tick(150); edge.tick(); }
@@ -72,7 +72,7 @@ for (const id of all) test(`${id}：每个出口从到达点、从别处进来�
       assert.equal(r.failed, null, `${id} ${key} ← ${name}`); assert.equal(r.map, r.to, `${id} ${key} ← ${name}`);
     }
     if (w.fly) for (const key of keys) { // 在空中：飞得到就飞；飞不到（app.js 先降落、改用走的）也要走得到
-      if (exitSpot(key, { ...w.spawn, h: groundAt(w.spawn.x, w.spawn.z, w) + rules.FLY_UP }, { fly: true, w })) { const r = walkTo(id, key, null, true); if (process.env.NAV_LOG) console.log(id, key, '飞', JSON.stringify(r)); assert.equal(r.map, r.to, `飞 ${id} ${key}`); }
+      if (exitSpot(key, { ...w.spawn, h: groundAt(w.spawn.x, w.spawn.z, w) + rules.FLY_UP }, { fly: true, w })) { const r = walkTo(id, key, w.spawn, true); if (process.env.NAV_LOG) console.log(id, key, '飞', JSON.stringify(r)); assert.equal(r.map, r.to, `飞 ${id} ${key}`); }
       else { if (process.env.NAV_LOG) console.log(id, key, '飞不到，改走'); assert.ok(findPath(w.spawn, exitSpot(key, w.spawn, { w }), w)); }
     }
   } finally { mock.timers.reset(); rules.setWorld(); }
@@ -85,4 +85,25 @@ test('面板：只有一个出口也列；现在这一处标出来；点了交�
   const bs = flat(box).filter((e) => e.tag === 'button'), here = bs.filter((b) => b.attr['aria-current']);
   assert.equal(bs.length, 1 + all.length); assert.equal(here.length, 1); assert.equal(here[0].children[0].textContent, '名naga');
   bs[0].on.click(); bs[1].on.click(); assert.deepEqual(did, ['toSumeru', 'nalanda']);
+});
+
+test('山水寺院多一段景点：七处各有走过去、直接去，全程步行、人物开关、旧版四处；别处没有；旧的游览选单拿掉了', () => {
+  const el = (tag) => ({ tag, children: [], attr: {}, on: {}, append(...k) { this.children.push(...k); }, replaceChildren() { this.children = []; }, setAttribute(k, v) { this.attr[k] = v; }, addEventListener(k, f) { this.on[k] = f; } });
+  const flat = (e) => [e, ...e.children.flatMap(flat)], did = [], stops = worlds.mountain.stops;
+  const draw = (extra) => { const box = el('nav'); renderNavigator(box, { t: (k) => k, name: (m) => m, lang: 'zh', at: 'mountain', world: worlds.mountain, doc: { createElement: el }, walk() {}, jump() {}, ...extra }); return box; };
+  const sights = { stops: stops.map((s) => ({ key: s.key, name: s.key, note: ['说明', '出处', 'https://x'] })), words: ['走', '到'], walkStop: (k) => did.push('走' + k), visitStop: (k) => did.push('到' + k), trail: () => did.push('全程'), old: [{ name: '旧', open: () => did.push('旧') }] };
+  const box = draw({ sights, npc: { label: 'npc', on: true, set: (v) => did.push(v) } }), bs = flat(box).filter((e) => e.tag === 'button');
+  assert.equal(box.children[0].textContent, 'nav_sights'); assert.equal(stops.length, 7);
+  bs.slice(0, 15).forEach((b) => b.on.click()); bs.at(-1).on.click();
+  assert.deepEqual(did, [...stops.flatMap((s) => ['走' + s.key, '到' + s.key]), '全程', '旧']);
+  const input = flat(box).find((e) => e.tag === 'input'); assert.equal(input.checked, true); input.checked = false; input.on.change(); assert.equal(did.at(-1), false);
+  assert.ok(!flat(draw({})).some((e) => ['nav_sights', 'nav_old'].includes(e.textContent) || e.tag === 'input'));
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  for (const gone of ['tour', 'route', 'places', 'where']) { assert.ok(!html.includes(`id="${gone}"`) && !html.includes('#' + gone + '{') && !app.includes(`$('#${gone}')`), gone); }
+});
+
+test('山水寺院：每个景点从到达点、从每个入口都走得到；全程的每一段走得通', () => {
+  const w = worlds.mountain, from = [w.spawn, ...Object.values(w.arrive || {})];
+  for (const s of w.stops) for (const a of from) assert.ok(findPath(a, s, w), s.key);
+  for (const [i, j] of [[2, 1], [1, 0], [0, 3], [3, 4], [4, 5], [5, 6]]) assert.ok(findPath(w.stops[i], w.stops[j], w));
 });

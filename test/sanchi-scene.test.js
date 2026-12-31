@@ -79,5 +79,5 @@ test('四座门的总高照 Fergusson：北 35 英尺、东 33 英尺，南、�
 
 test('比丘先不显示：一位也不画，也不去下载（#785，改好了连这一条一起拿掉）', async () => {
   const was = globalThis.fetch, asked = []; globalThis.fetch = async (u) => { asked.push(String(u)); throw new Error('不该下载'); };
-  try { const { b } = scenes[false], g = b.npcs, at = new T.Vector3(0, 1, 16); for (let t = 0; t < 20000; t += 500) b.update(t, at); await new Promise((r) => setTimeout(r, 20)); assert.deepEqual(asked.filter((u) => u.includes('bhikkhu')), []); assert.ok(!g.children.some((o) => o.visible && /^bhikkhu-/.test(o.name))); } finally { globalThis.fetch = was; }
+  try { const { b } = scenes[false], g = b.npcs, at = new T.Vector3(0, 1, 16); assert.equal(g.userData.empty(), true, '一位都没有，路标里不出现人物开关'); for (let t = 0; t < 20000; t += 500) b.update(t, at); await new Promise((r) => setTimeout(r, 20)); assert.deepEqual(asked.filter((u) => u.includes('bhikkhu')), []); assert.ok(!g.children.some((o) => o.visible && /^bhikkhu-/.test(o.name))); } finally { globalThis.fetch = was; }
 });
