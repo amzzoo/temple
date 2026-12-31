@@ -140,7 +140,7 @@ function averages(T, map) {
 const FARAWAY = `vec4 t=texture(uCarve,vec3(vU,floor(vKind.y+.5))); vec3 dx=dFdx(wpos),dy=dFdy(wpos), c=vec3(0.); vec2 ux=dFdx(vU),uy=dFdy(vU);
   float fine=1.-smoothstep(${NEAR[0].toFixed(1)},${NEAR[1].toFixed(1)},away); if(fine>0.) c=shine(skin(V,t,dx,dy,ux,uy),V)*fine; if(fine<1.) c+=afar(t,V,away,dx,dy,ux,uy)*(1.-fine); // 细雕花只在几米内算，其余走便宜的
   #ifdef HALO
-  { float q=distance(vec3(abs(wpos.x),wpos.yz),HALO), w=exp(-q*q*.30)*(1.-vK.y), l=dot(c,vec3(.3,.5,.2)); if(int(vKind.x+.5)!=6) c=mix(c,vec3(1.7,.80,.20)*l,w*.9)+vec3(1.,.46,.09)*w*w*(.34+1.2*l); } // 灯龛里灯焰四周的一圈暖光：画在料上，不是真的灯
+  { float q=distance(vec3(abs(wpos.x),wpos.yz),HALO), w=exp(-q*q*.30)*(1.-vK.y), l=dot(c,vec3(.3,.5,.2)); if(int(vKind.x+.5)!=6) c=mix(c,vec3(1.7,.80,.20)*l,w*.9)+vec3(1.,.46,.09)*w*w*(.34+1.2*l)+vec3(1.,.50,.10)*exp(-q*q*1.5)*(1.-vK.y)*(.75+1.6*l); } // 灯龛里灯焰四周的一圈暖光：画在料上，不是真的灯
   #endif
   #ifdef GAIN
   c*=uGain;
