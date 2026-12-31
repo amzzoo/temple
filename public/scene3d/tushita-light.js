@@ -112,7 +112,7 @@ export function materials(uniforms, low) {
 
   // ---------- 地 ----------
   // 路：一段一段的线，边上一道绀琉璃、两道金线。园子是绀琉璃地，莲花坡是花瓣，其余是淡琉璃的宝地，金线分格，交点嵌一朵莲（设计）
-  const PATHS = [[0, 150, 4, 60], [4, 60, 8, 0], [8, 0, 24, -56], [0, 142, -42, 134], [4, 50, 36, 46], [8, 6, 88, 2], [-66, -148, UP.x, UP.z - 1]];
+  const PATHS = [[9, 150, THRONE.x, THRONE.z], [10, 142, -42, 134], [22, 32, 88, 2], [-66, -148, UP.x, UP.z - 1]];
   const ground = make('ground', `${HEAD} void main(){ vec3 p=position,n=normal; ${PLACE} }`, `${HEAD}${LINE}${AIR} uniform sampler2D foot;
     vec2 seg(vec2 p,vec2 a,vec2 b){ vec2 q=p-a,d=b-a; float l=length(d),t=clamp(dot(q,d)/l,0.,l); return vec2(length(q-d/l*t),t); }
     vec2 nearer(vec2 a,vec2 b){ return a.x<b.x?a:b; } // (离多远, 顺着走了几米)
@@ -133,7 +133,7 @@ export function materials(uniforms, low) {
       float gloss=.0,k=.30; vec3 N=normalize(nrm+vec3(n4-.5,0.,n3-.5)*.10);
       vec3 pearl=mix(${glsl(0xc4ccd0)},${glsl(0xf4ecde)},smoothstep(.15,.8,n2*.4+n3*.6)); pearl*=mix(vec3(1.),.93+.07*cos(vec3(0.,2.1,4.2)+n2*16.+n3*5.),.8);
       // 白玉的路
-      if(open){ vec2 du=vec2(1e3,0.); ${PATHS.map(([a, b, x, y]) => `du=nearer(du,seg(p,vec2(${f2(a)},${f2(b)}),vec2(${f2(x)},${f2(y)})));`).join(' ')} du.x-=7.; { vec2 q=p-${at(THRONE)}; du=nearer(du,vec2(length(q)-20.,atan(q.y,q.x)*18.6)); q=p-${at(TOWER)}; du=nearer(du,vec2(abs(length(q)-${f2(GARDEN + 5)})-4.,atan(q.y,q.x)*${f2(GARDEN + 5)})); } float d=du.x;
+      if(open){ vec2 du=vec2(1e3,0.); ${PATHS.map(([a, b, x, y]) => `du=nearer(du,seg(p,vec2(${f2(a)},${f2(b)}),vec2(${f2(x)},${f2(y)})));`).join(' ')} du.x-=7.; { vec2 q=p-${at(THRONE)}; du=nearer(du,vec2(length(q)-${f2(THRONE.court)},atan(q.y,q.x)*${f2(THRONE.court - 1.4)})); q=p-${at(TOWER)}; du=nearer(du,vec2(abs(length(q)-${f2(GARDEN + 5)})-4.,atan(q.y,q.x)*${f2(GARDEN + 5)})); } float d=du.x;
       { float on=1.-smoothstep(0.,.12+fwidth(d),d); vec2 q=p*.25; vec2 cell=abs(fract(q)-.5),dia=fract(q*.5+.25)-.5; float j=max(line(cell.x-.5,.012),line(cell.y-.5,.012)); vec3 m=pearl*(1.-.30*j*near); { float R=length(dia)*8.,A=atan(dia.y,dia.x); vec3 hue=mix(${glsl(0xa9c0d4)},${glsl(0xe4c4b8)},step(.5,fract((floor(q.x*.5+.25)+floor(q.y*.5+.25))*.5))); vec2 s=petal(R,A,.5,1.75,8.,0.),s2=petal(R,A,.3,1.15,8.,.5); // 路心一朵一朵嵌的八瓣莲
           m=mix(m,mix(${glsl(0xfffaf4)},hue,s.y),smoothstep(0.,.08,s.x)*step(0.,s.y)*near); m=mix(m,mix(hue,${glsl(0xfffaf4)},s2.y),smoothstep(0.,.08,s2.x)*near); m=mix(m,${glsl(0xdcae55)},max(max(line(s.x-.05,.03)*step(0.,s.y),line(s2.x-.05,.03)*step(0.,s2.y)),1.-smoothstep(.26,.3,R))*near); }
         m=mix(m,${glsl(0x34558f)}*(.8+.5*n3),smoothstep(-2.3,-2.2,d)*(1.-smoothstep(-.5,-.4,d))); m=mix(m,${glsl(0xdcae55)}*(.9+.5*n4),max(line(d+2.4,.11),line(d+.45,.13)));

@@ -28,7 +28,8 @@ const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 export const ANKLE = 0.0765, SIDE = 0.075, STEP = 0.46;     // 踝多高、脚离中线多远、一步多长（米）
 
 // 一副骨架：joints 是站姿里的关节。solve(p) 把姿势变成每根骨的 3×4（站姿里的点 → 世界），写进 out（一行四个数，一根骨三行）
-export function createRig(joints, bind = null) { // bind：站直 → 站姿（表头里的），手掌朝哪边照站直的手说
+// skirt：[上半截, 下半截] 裙最多跟着腿多少。整片厚的衣（唐式）跟得少，膝弯起来不会整个往前鼓
+export function createRig(joints, bind = null, skirt = null) { // bind：站直 → 站姿（表头里的），手掌朝哪边照站直的手说
   const back = (n) => { const o = B[n] * 12; return bind ? inv([bind[o], bind[o + 1], bind[o + 2], bind[o + 4], bind[o + 5], bind[o + 6], bind[o + 8], bind[o + 9], bind[o + 10]]) : I(); }, un = Object.fromEntries(['L', 'R'].flatMap((s) => ['hand', 'fing', 'tip', 'thumb'].map((n) => [n + s, back(n + s)])));
   const J = joints, R = BONES.map(I), P = BONES.map(() => [0, 0, 0]);
   const L = { thigh: len(sub(J[B.shinL], J[B.thighL])), shin: len(sub(J[B.footL], J[B.shinL])), arm: len(sub(J[B.foreL], J[B.armL])), fore: len(sub(J[B.handL], J[B.foreL])) };
@@ -59,7 +60,7 @@ export function createRig(joints, bind = null) { // bind：站直 → 站姿（�
       if (q.hand) { const h = mul(turn, q.hand), f = mul(h, q.fing ?? I()); R[B['fing' + s]] = mul(f, un['fing' + s]); at(B['tip' + s], B['fing' + s]); R[B['tip' + s]] = mul(f, q.tip ?? I(), un['tip' + s]); R[B['thumb' + s]] = mul(h, q.thumb ?? I(), un['thumb' + s]); } // 手指也照站直的手说
       at(B['thigh' + s], 0); const f = p['foot' + s]; limb(B['thigh' + s], B['shin' + s], B['foot' + s], f.world, app(ry(mixAngle(p.yaw, f.yaw, .5)), [m * .10, 0, 1]), mul(ry(f.yaw), rx(f.pitch)));
       child('toe' + s, 'foot' + s, rx(-max(0, f.pitch) * .9));
-      const hip = B['thigh' + s], U = B['skirtU' + s], W = B['skirtL' + s]; P[U] = P[hip]; R[U] = slerp(body, R[hip], p.cloth ?? .82); at(W, U); R[W] = slerp(R[hip], R[B['shin' + s]], p.fall ?? .62); // fall：裙的下半截跟着小腿多少（坐着要 1，才垂到脚边）
+      const hip = B['thigh' + s], U = B['skirtU' + s], W = B['skirtL' + s]; P[U] = P[hip]; R[U] = slerp(body, R[hip], skirt?.[0] ?? p.cloth ?? .82); at(W, U); R[W] = slerp(R[hip], R[B['shin' + s]], p.fall ?? .62); if (skirt) R[W] = slerp(body, R[W], skirt[1]); // fall：裙的下半截跟着小腿多少（坐着要 1，才垂到脚边）
     }
     for (const s of ['L', 'R']) { at(B['drape' + s], B['fore' + s]); R[B['drape' + s]] = mul(turn, ry(p.drape ? p.drape * inward(s, turn) : 0), rx((p.swing?.[0] ?? 0) - .08 * (p.drape ?? 0)), rz(p.swing?.[1] ?? 0)); }
     for (let i = 0; i < BONES.length; i++) { const r = R[i], j = J[i], t = P[i], o = base + i * 12; for (let k = 0; k < 3; k++) { out[o + k * 4] = r[k * 3]; out[o + k * 4 + 1] = r[k * 3 + 1]; out[o + k * 4 + 2] = r[k * 3 + 2]; out[o + k * 4 + 3] = t[k] - r[k * 3] * j[0] - r[k * 3 + 1] * j[1] - r[k * 3 + 2] * j[2]; } }
