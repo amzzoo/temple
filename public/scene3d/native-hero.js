@@ -31,6 +31,6 @@ export const pillars = ({ at, was, ...rest }) => ({
 });
 // 夜摩天角峰：独一件，换完就不送原来的
 export const horn = ({ at: { x, y, z }, was, ...rest }) => ({
-  key: '角峰', near: 30, far: 35, fade: 1000, tiers: { hero: { slots: 1, faces: 80000 }, mid: { slots: 1, faces: 22000 } }, spots: [{ x, y: y + 12, z, size: 16, boxes: [[x, y, z, 3, 3, 3]] }], saves: () => was().reduce((n, o) => n + (o.visible ? o.geometry.index.count / 3 : 0), 0), ...rest,
+  key: '角峰', near: 30, far: 35, fade: 1000, tiers: { hero: { slots: 1, faces: 80000 }, mid: { slots: 1, faces: 19500 } }, spots: [{ x, y: y + 12, z, size: 16, boxes: [[x, y, z, 3, 3, 3]] }], saves: () => was().reduce((n, o) => n + (o.visible ? o.geometry.index.count / 3 : 0), 0), ...rest,
   load: async ({ tier, uniforms, away }) => { const olds = was(); return native({ parts: [{ name: 'horn', made: (await away('horn-carve.js', 'carve', tier !== 'hero')).horn, max: 1, material: olds[0].material, at: () => [turned(x, y, z)] }], was: olds, uniforms, single: true }); },
 });

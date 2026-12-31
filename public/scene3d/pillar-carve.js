@@ -1,16 +1,16 @@
 // 静山寺 · 兜率天四角宝柱的高精度形体（#783 第 14 件）：「持宮四角有四寶柱，一一寶柱有百千樓閣，梵摩尼珠以為絞絡」（上生经）。只有数字，worker 里算；装起来在 native-hero.js。
 // 外形、高低、小阁和珠串在哪里都和原来的（tushita-forms.js 的 pillar、kiosk、strings）一样；分三份：柱身、小阁（原来各转各的角度）、珠串。y 过了 NEAR 米只留原来那样的份量：站在地上看不清。
 import { Profile, TAU, circle, facets, mix } from './carve-kit.js';
-import { Raw, face, stud } from './native-carve.js';
+import { Raw, face, hem, stud } from './native-carve.js';
 
-const { sin, cos, PI, max } = Math;
+const { sin, cos, PI, max } = Math, TONE = 1.055; // 兜率天的光里和原来的平均色对上
 export const HEX = { GOLD: 0xdca845, PEARL: 0xf1e9da, LAPIS: 0x34558f, ROSE: 0xeccac2, CORAL: 0xb5584a, JADE: 0x8fb0a2, GLASS: 0xa5c0d0, WHITE: 0xffffff };
 const g = { c: HEX.GOLD }, stone = (c, lift = 1, s = .5) => ({ c, s, lift }), pearl = stone(HEX.PEARL), lapis = stone(HEX.LAPIS), glow = stone(0xfbe8c4, 1.2), bead = stone(0xf3efe4, 1.08);
 const BODY = [HEX.PEARL, 0xdfe8ec, 0xf1e6cd], SETS = [HEX.CORAL, HEX.LAPIS, HEX.JADE, HEX.GLASS], ROOF = [0xf4eee2, 0xb9cddb, 0xeee7d6, 0xc6d8cf, 0xe8d3a0, 0xccd3e4, 0xf4eee2];
 export const NEAR = [33, 14]; // 这个高度以下刻细的：细档、中档
 
 function shaft(low) {
-  const m = new Raw(), top = NEAR[+low], N = low ? 24 : 48, ring = (y, r, n, q, ink, w = 5) => { for (let i = 0; i < n; i++) m.at(face(i / n * TAU, r, y), () => m.ball(q, ink, w, w > 5 ? 4 : 3)); };
+  const m = new Raw(null, TONE), top = NEAR[+low], N = low ? 24 : 48, ring = (y, r, n, q, ink, w = 5) => { for (let i = 0; i < n; i++) m.at(face(i / n * TAU, r, y), () => m.ball(q, ink, w, w > 5 ? 4 : 3)); };
   // 台：绀琉璃，两道线脚，中间一圈嵌宝；上面覆莲两重
   m.tag('foot', () => {
     m.sweep(new Profile(4.4, 0, lapis).to(4.4, .16).to(4.3, .22, g).to(4.3, .28).to(4.2, .32, lapis).to(4.2, .82).to(4.3, .86, g).to(4.3, .92).to(4.4, .98, lapis).to(4.4, 1.1).to(4.52, 1.12, g).bow(0, .36, .08, low ? 2 : 4).to(3.5, 1.5).to(3.3, 1.5, stone(HEX.PEARL, .9)).bow(-.3, 1.75, -.12, low ? 2 : 4).to(3.05, 3.3, g).bow(0, .46, .07, 3).to(2.6, 3.84), circle(N));
@@ -18,7 +18,7 @@ function shaft(low) {
     if (!low) ring(1.3, 4.58, 72, .07, bead);
     for (const [n, r, out, h, turn, ink] of [[16, 3.12, 1.2, 1.78, 0, stone(HEX.PEARL, 1.04)], [16, 3.05, 1.05, 1.5, .5, stone(HEX.ROSE, 1.02)]]) for (let i = 0; i < n; i++) { // 覆莲：从上往下翻开
       const a = (i + turn) / n * TAU, w = PI * 3.7 / n * 1.06, nu = low ? 2 : 6, nv = low ? 3 : 7;
-      m.sheet(nu, nv, (u, v) => { const q = u * 2 - 1, wide = w * Math.abs(sin(PI * mix(.22, 1, v ** 1.1))) ** .7, bow = sin(PI * v * .92), R = r + out * v ** 1.15 + bow * .2 - .16 * q * q * (1 - v) + (v > .9 ? .05 : 0), y = 3.26 - h * v ** 1.25 + .14 * v ** 6, t = q * wide / R; return { p: [cos(a + t) * R, y, sin(a + t) * R], ao: mix(.55, 1, v) * (1 - .25 * Math.abs(q) ** 4), ink: v > .9 || Math.abs(q) > .9 ? g : ink }; }, { ink, flip: true });
+      m.sheet(nu, nv, (a0, v0) => { const q = low ? a0 * 2 - 1 : hem(a0 * 2 - 1, .9, 2 / nu), v = v0 >= 1 ? 1 : v0 / (1 - 1 / nv) * .93, wide = w * Math.abs(sin(PI * mix(.22, 1, v ** 1.1))) ** .7, bow = sin(PI * v * .92), R = r + out * v ** 1.15 + bow * .2 - .06 * q * q * (1 - v) + (v > .9 ? .05 : 0), y = 3.26 - h * v ** 1.25 + .14 * v ** 6, t = q * wide / R; return { p: [cos(a + t) * R, y, sin(a + t) * R], ao: mix(.55, 1, v) * (1 - .25 * Math.abs(q) ** 4), ink: v0 >= 1 || !low && Math.abs(q) > .95 ? g : ink }; }, { ink, flip: true });
     }
   });
   // 柱身：十二道金棱，中间鼓起的玉面，面心嵌宝；每九米一道箍，箍下仰莲、箍上一圈珠
@@ -65,12 +65,12 @@ function kiosk(m, tint, deep) {
   m.sweep(new Profile(.68, 1.6, roof).to(.94, 1.6).to(.94, 1.65, g).bow(-.62, .42, -.08, 3, roof).to(.34, 2.12, g).to(.2, 2.2).bow(0, .24, .1, 3, stone(HEX.GLASS, 1.1)).to(.07, 2.5, g).to(0, 3.12), circle(12)); rib(1.65, .93, 2.08, .33, 6);
 }
 function pavilions(low) {
-  const m = new Raw(); for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) { const a = j / 3 * TAU + i * .5, r = 3.3 - i * .1, y = 9.4 + i * 8.7; m.at(face(a, r, y, 1.75 - i * .075), () => kiosk(m, ROOF[(i + j) % 7], y < NEAR[+low])); }
+  const m = new Raw(null, TONE); for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) { const a = j / 3 * TAU + i * .5, r = 3.3 - i * .1, y = 9.4 + i * 8.7; m.at(face(a, r, y, 1.75 - i * .075), () => kiosk(m, ROOF[(i + j) % 7], y < NEAR[+low])); }
   return m;
 }
 // 绞络：两股珠串左右交叉绕上去，一条金线穿着，大珠两边金托，中间小珠，交叉的地方垂一颗水滴
 function strings(low) {
-  const m = new Raw(), n = low ? 36 : 72, at = (t, d) => { const a = d * t * TAU * 5, r = 3.9 - t * 1.1 + .25 * sin(t * TAU * 18); return [cos(a) * r, 6.06 + t * 78, sin(a) * r]; }, box = (p) => ({ o: p, x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] });
+  const m = new Raw(null, TONE), n = low ? 36 : 72, at = (t, d) => { const a = d * t * TAU * 5, r = 3.9 - t * 1.1 + .25 * sin(t * TAU * 18); return [cos(a) * r, 6.06 + t * 78, sin(a) * r]; }, box = (p) => ({ o: p, x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] });
   for (const d of [1, -1]) for (let i = 0; i < n; i++) {
     const t = i / n, p = at(t, d), fine = p[1] < NEAR[+low]; m.at(box(p), () => m.ball(.36, bead, fine ? 10 : 4, fine ? 6 : 2)); if (!fine) continue;
     m.tube([0, .25, .5, .75, 1].map((q) => at((i + q) / n, d)), [.035], g, 3); for (let k = 1; k < 5; k++) m.at(box(at((i + k / 5) / n, d)), () => m.ball(k === 1 || k === 4 ? .15 : .19, k === 1 || k === 4 ? g : bead, 6, 3));

@@ -17,7 +17,7 @@ const faces = (made) => Object.values(made).reduce((n, p) => n + p.index.length 
 const wide = (parts, y0, y1) => { let r = 0; for (const p of parts) for (let i = 0; i < p.length; i += 3) if (p[i + 1] >= y0 && p[i + 1] <= y1) r = Math.max(r, Math.hypot(p[i], p[i + 2])); return r; };
 
 test('面数：近看是原来的 3 到 20 倍，中档在中间；数字都好好的', () => {
-  for (const [k, was, most] of [['PILLAR', 1472 + 1152 + 27 * 144, [61500, 20000]], ['PEAK', 9927, [80000, 22000]], ['SEA', null, [10200, 2830]]]) for (const [i, made] of MADE[k].entries()) {
+  for (const [k, was, most] of [['PILLAR', 1472 + 1152 + 27 * 144, [61500, 20000]], ['PEAK', 9927, [80000, 19500]], ['SEA', null, [10200, 2830]]]) for (const [i, made] of MADE[k].entries()) {
     const n = faces(made); assert.ok(n <= most[i], `${k} ${n}`); if (was) assert.ok(n > was * [3, 1.5][i] && n < was * 20, `${k} ${n / was}`);
     for (const p of Object.values(made)) { const v = p.position.length / 3; assert.equal(p.normal.length, v * 3); assert.equal(p.color.length, v * 3); assert.equal((p.shine ?? p.uv).length, p.shine ? v : v * 2); for (const a of Object.values(p)) assert.ok(a.every(Number.isFinite)); assert.ok(p.index.every((q) => q < v)); for (let q = 0; q < v; q++) assert.ok(Math.hypot(...p.normal.subarray(q * 3, q * 3 + 3)) > 32000); }
   }
@@ -31,7 +31,7 @@ test('外形和原来的一样：高矮、宽窄', () => {
 
 test('七宝节：七节、每节一道臂钏，头上七重枸栏照经文的次序', () => {
   assert.deepEqual(PEAK.SEVEN, YF.SEVEN ?? PEAK.SEVEN); const { position: p, color: c } = MADE.PEAK[0].horn, hue = (h) => new T.Color(h), seen = []; const tier = (16.3 * PEAK.S - PEAK.BODY) / 7;
-  PEAK.SEVEN.forEach((hex, i) => { const h = hue(hex), y = PEAK.BODY + .62 * PEAK.S + i * tier * .92, r = (2.95 - i * .34) * PEAK.S; let n = 0; for (let k = 0; k < p.length; k += 3) if (p[k + 1] > y + .05 && p[k + 1] < y + tier * .6 && Math.abs(Math.hypot(p[k], p[k + 2]) - r) < .3 && Math.abs(c[k] - h.r) + Math.abs(c[k + 1] - h.g) + Math.abs(c[k + 2] - h.b) < .02) n++; seen.push(n > 100); });
+  PEAK.SEVEN.forEach((hex, i) => { const h = hue(hex).multiplyScalar(PEAK.TONE), y = PEAK.BODY + .62 * PEAK.S + i * tier * .92, r = (2.95 - i * .34) * PEAK.S; let n = 0; for (let k = 0; k < p.length; k += 3) if (p[k + 1] > y + .05 && p[k + 1] < y + tier * .6 && Math.abs(Math.hypot(p[k], p[k + 2]) - r) < .3 && Math.abs(c[k] - h.r) + Math.abs(c[k + 1] - h.g) + Math.abs(c[k + 2] - h.b) < .02) n++; seen.push(n > 100); });
   assert.deepEqual(seen, Array(7).fill(true));
 });
 
