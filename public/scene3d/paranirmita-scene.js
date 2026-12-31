@@ -46,7 +46,8 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
 
   // ---------- 天、地 ----------
   root.add(dome(mat.make));
-  mat.ground.uniforms.foot.value = footMap([...POSTS.map(([x, z]) => [x, z, POST.r + .4, 2, .8]), ...SHRINES.flatMap(({ x, z, a, kind, size }) => (kind === 'hall' ? [-5, 5] : [0]).map((v) => [x + Math.sin(a) * v, z + Math.cos(a) * v, 9 * size, 3, .85])), ...SEATS.map(([x, z]) => [x, z, SEAT_R, 1, .7]), [HALL.x, HALL.z, THRONE.r, 1.6, .75], ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b]) => [[27, 27, 8], [30, 24, 5], [24, 30, 5], [14, 38, 6], [38, 14, 6]].map(([x, z, r]) => [HALL.x + a * x, HALL.z + b * z, r, 3.5, .9]))]);
+  mat.ground.uniforms.foot.value = footMap([...POSTS.map(([x, z]) => [x, z, POST.r * 1.5, 3, 1]), ...SHRINES.map(({ x, z, a, kind, size }) => { const { w, d } = KINDS[kind], hx = (w + 1.2) * size, hz = (d + 2) * size; return kind === 'round' ? [x, z, (w + 2) * size, 3, .95] : [x, z, Math.hypot(hx, hz), 3, .95, { hx, hz, a }]; }), ...SEATS.map(([x, z]) => [x, z, SEAT_R, 1.2, .9]), [HALL.x, HALL.z, THRONE.r, 1.8, .9], ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b]) => [[26.7, 26.7, 9.7, 9.7], [14.6, 35.3, 8.2, 10.3], [35.3, 14.6, 10.3, 8.2]].map(([x, z, hx, hz]) => [HALL.x + a * x, HALL.z + b * z, Math.hypot(hx, hz), 3.5, .95, { hx, hz }]))], low ? 1024 : 2048,
+    [...POSTS.map(([x, z]) => [x, z, 1.4, 14, .7, .5]), ...SHRINES.map(({ x, z, size }) => [x, z, 9 * size, 17, .6, 2]), [HALL.x, HALL.z, 41, 26, .5, 4, true]], [.5606, -.8281]); // 背光一面淡淡的影（#787）
   add('ground', land(low), mat.ground).renderOrder = 2; let whole = null; first?.({ far: 760, update(tms, at) { if (whole) return whole(tms, at); clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
   await rest();
 

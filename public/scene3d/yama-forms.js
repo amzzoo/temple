@@ -110,10 +110,10 @@ export function outside(x, z) { // 离能走的边多远；里面是负的
   }
   d = Math.sqrt(d); return inside ? -d : d;
 }
-// 地面：照 elevation 起伏，边上往下沉进云里；rim 是离边的距离，dark 是树下、墙脚、池边的暗处。無影林里不放暗处（「有名無影」）
+// 地面：照 elevation 起伏，边上往下沉进云里；rim 是离边的距离，dark 是池边的暗处（树、门、幢脚下的在 yama-scene.js 的 footMap，#787）
 export function* land(step = 2.5) {
   const over = 9, xs = world.walk.map((p) => p[0]), zs = world.walk.map((p) => p[1]), x0 = Math.min(...xs) - over, x1 = Math.max(...xs) + over, z0 = Math.min(...zs) - over, z1 = Math.max(...zs) + over, nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), P = [], R = [], D = [], ids = new Int32Array((nx + 1) * (nz + 1)).fill(-1), index = [];
-  const spots = [...Object.entries(GROVES).filter(([k]) => k !== 'clear').flatMap(([, v]) => v.map(([x, z, r]) => [x, z, r, 6.5 * r, .7])), ...GATES.flatMap(([x, z]) => [-1, 1].map((s) => [x + s * GATE.half, z, 1, 1.4, .8])), ...MASTS.map(([x, z]) => [x, z, .8, 1.3, .8]), ...STANDS.map(([x, z]) => [x, z, 1, 1.4, .8]), [STUPA.x, STUPA.z, 9, 4, .9], ...PONDS.map((p) => [p.x, p.z, p.rx, 1.8, .4]), [POOL.x, POOL.z, POOL.r, 2.2, .4]];
+  const spots = [...PONDS.map((p) => [p.x, p.z, p.rx, 1.8, .4]), [POOL.x, POOL.z, POOL.r, 2.2, .4]];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     if (!i) yield;
     const x = x0 + i * step, z = z0 + j * step, r = outside(x, z); if (r > over) continue;

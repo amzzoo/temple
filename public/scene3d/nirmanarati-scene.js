@@ -42,8 +42,8 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   // ---------- 天、宝地 ----------
   root.add(dome(mat.make));
-  const feet = [...HALL_POSTS.map(([x, z]) => [x, z, 2, 1.8, .7]), ...VAULT_POSTS.map(([x, z]) => [x, z, 1.4, 1.4, .7]), ...TREES.map(([x, z]) => [x, z, 1, 2.2, .6]), [HALL.x, HALL.z, HALL.lotus, 1.6, .6]];
-  mat.ground.uniforms.foot.value = footMap(feet); const land = new T.CircleGeometry(1700, 64); land.rotateX(-Math.PI / 2); add('ground', land, mat.ground).renderOrder = 4; first?.({ update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
+  const feet = [...HALL_POSTS.map(([x, z]) => [x, z, 2.2, 2, .95]), ...VAULT_POSTS.map(([x, z]) => [x, z, 1.8, 1.7, .95]), ...TREES.map(([x, z]) => [x, z, 1.6, 2.6, .92]), [HALL.x, HALL.z, HALL.lotus, 2, .85]];
+  mat.ground.uniforms.foot.value = footMap(feet, low ? 1024 : 2048); const land = new T.CircleGeometry(1700, 64); land.rotateX(-Math.PI / 2); add('ground', land, mat.ground).renderOrder = 4; first?.({ update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
 
   // ---------- 几座宫殿 ----------
   // 圆殿、拱堂立在地上；方塔、重阁浮在空中，底映在宝地里

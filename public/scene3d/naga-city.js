@@ -10,7 +10,7 @@ const FEW = [-1, -.88, -.5, .5, .88, 1], FINE = [-1, -.93, -.8, -.4, .4, .8, .93
 const gem = (m, y, r, low) => { m.lathe(0, 0, [[r * 1.3, y], [r * 1.6, y + r * .4, 'gold'], [r * .6, y + r * .7, 'gold'], [r * 1.15, y + r, 'aqua'], [r * .5, y + r * 1.2, 'gold']], low ? 8 : 12, .06); m.ink('pearl', 1, 1.7).ball(0, y + r * 2, 0, r, low ? 8 : 12); };
 
 export function wall(low, len = 10) { // 一段城墙，朝 +z 是城里；高 8 米，两面都是圆拱的龛
-  const m = new Relief(), L = len / 2, H = 7.2; m.ink('navy', 1.2).box(-L, -2.5, -.95, L, 0, .95, false);
+  const m = new Relief(), L = len / 2, H = 7.2; m.ink('navy', 1.2).box(-L, -2.5, -.95, L, -.03, .95, false); // 顶面比铺地低一点，不叠在同一面上（会闪）
   for (const s of ['s', 'n']) {
     m.ink('aqua', .8).course(-L, -.8, L, .8, 0, .9, 'petal', s, .12); m.ink('coral').course(-L, -.62, L, .62, .9, 1.3, 'gems', s, .1);
     m.thin(() => { m.bays(-L, -.55, L, .55, 1.3, 4.6, (i) => [[LOTUS, 'lapis'], [BRANCH, 'agate'], [FISH, 'lapis']][i % 3], s); m.ink('lapis').course(-L, -.6, L, .6, 4.6, 5.9, 'wave', s); }); // 门楼边上那一头没有封 m.ink('shell').course(-L, -.62, L, .62, 5.9, 6.5, 'gems', s, .28); m.ink('gold').course(-L, -.9, L, .9, 6.5, H, 'petal', s, .12);

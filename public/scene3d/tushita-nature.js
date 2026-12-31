@@ -121,16 +121,16 @@ export function land(low) {
   const g = pack([['position', P, 3]], idx); g.computeVertexNormals(); return g;
 }
 // 地上的暗处，烘成一张 512 米见方的图（天界不开实时影子，#787）。n：2048 一格四分之一米，1024 半米。
-// 红：东西脚下的接触暗。solids：[x, z, 半径, 外圈多宽, 多深, 方的?]；里面一圈窄而深，外面宽而淡。gap：{ a, hw } 圆的有个门，门里不压
+// 红：东西脚下的接触暗。solids：[x, z, 半径, 外圈多宽, 多深, 方的?, gap?]；方的可以写 { hx, hz, a }：半宽、半深、转多少；里面一圈窄而深，外面宽而淡。gap：{ a, hw } 圆的有个门，门里不压
 // 绿：背着光的一面淡淡的影。casts：[x, z, 半径, 多长, 多深, 边多软, 里面不算?]，长是 0 就是正下方一团；away：影子往哪边（地上的单位方向）
 export function footMap(solids, n = 1024, casts = [], away = [0, 0]) {
   const px = new Uint8Array(n * n * 2), k = n / 512, cut = (v) => Math.min(n - 1, Math.max(0, Math.round((v + 256) * k))), step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (const [x, z, r, soft, deep, square, gap] of solids) {
-    const far = r + soft * 2.4, inner = gap ? r - 3 : -1;
+    const { hx = r, hz = r, a = 0 } = square || {}, ca = Math.cos(a), sa = Math.sin(a), far = r + soft * 2.4, inner = gap ? r - 3 : -1;
     for (let j = cut(z - far); j <= cut(z + far); j++) for (let i = cut(x - far); i <= cut(x + far); i++) {
       const dx = (i + .5) / k - 256 - x, dz = (j + .5) / k - 256 - z, R = hypot(dx, dz); if (R < inner) continue;
       const door = gap && dx * Math.cos(gap.a) + dz * Math.sin(gap.a) > 0 ? step(gap.hw - .6, gap.hw + 2, Math.abs(dx * Math.sin(gap.a) - dz * Math.cos(gap.a))) : 1;
-      const d = Math.max(0, square ? hypot(Math.max(0, Math.abs(dx) - r), Math.max(0, Math.abs(dz) - r)) : R - r), v = door * deep * 255 * (.6 * Math.exp(-d / .45) + .4 * Math.exp(-((d / soft) ** 2))), o = (i + j * n) * 2; if (v > px[o]) px[o] = v;
+      const d = Math.max(0, square ? hypot(Math.max(0, Math.abs(dx * ca - dz * sa) - hx), Math.max(0, Math.abs(dx * sa + dz * ca) - hz)) : R - r), v = door * deep * 255 * (.6 * Math.exp(-d / .45) + .4 * Math.exp(-((d / soft) ** 2))), o = (i + j * n) * 2; if (v > px[o]) px[o] = v;
     }
   }
   for (const [x, z, r, long, deep, soft, ring] of casts) {

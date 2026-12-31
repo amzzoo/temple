@@ -4,6 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { elevation, KONDO, XS, ZS, KODO, CHUMON, NANDAIMON, CORRIDOR, PAGODA, KURA, KAIDAN, YARD, PINES, SEAT, edges } from '../shared/toshodaiji.js';
 import { contact } from './foguang-look.js';
+import { contacting } from './ground-shadow.js';
 import { Batch, flat, place, rnd, reseed } from './foguang-kit.js';
 import { rafterForm, eaveTile } from './jingshansong-wood.js';
 import { SUN, textures, uniforms, materials, sky, fog } from './toshodaiji-look.js';
@@ -11,6 +12,15 @@ import { pacer } from './warm.js';
 import * as W from './toshodaiji-wood.js';
 import { hall, stores, pagoda, reach3 } from './toshodaiji-hall.js';
 import * as N from './toshodaiji-yard.js';
+
+// 立在平地上的：台基、回廊的台、塔、校仓、戒坛、墙。脚下一条接触暗（#787）
+const FOOTINGS = (() => {
+  const C = CORRIDOR, w = C.aisle + C.out, Y = YARD, out = [{ x: 0, z: 0, hx: KONDO.px + KONDO.ledge, hz: KONDO.pz + KONDO.ledge }], span = (x0, x1, z0, z1) => out.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 }), both = (x0, x1, z0, z1) => { span(x0, x1, z0, z1); span(-x1, -x0, z0, z1); };
+  for (const h of [KODO, CHUMON, NANDAIMON]) out.push({ x: 0, z: h.z, hx: h.hw + h.side, hz: h.hd + h.out });
+  both(C.from, C.x + w, C.z0 - w, C.z0 + w); both(C.x - w, C.x + w, C.z0 - w, C.z1 + w); both(C.to, C.x + w, C.z1 - w, C.z1 + w);
+  out.push({ x: PAGODA.x, z: PAGODA.z, hx: PAGODA.half, hz: PAGODA.half }, { x: KAIDAN.x, z: KAIDAN.z, hx: KAIDAN.half, hz: KAIDAN.half }, ...KURA.map((k) => ({ x: k.x, z: k.z, hx: k.hx - .3, hz: k.hz - .3 })));
+  const t = .6, o = Y.wall; span(Y.x0 - o - t, Y.x0 - o + t, Y.z0 - o, NANDAIMON.z); span(Y.x1 + o - t, Y.x1 + o + t, Y.z0 - o, NANDAIMON.z); span(Y.x0 - o, Y.x1 + o, Y.z0 - o - t, Y.z0 - o + t); span(Y.x0 - o, -NANDAIMON.hw, NANDAIMON.z - t, NANDAIMON.z + t); span(NANDAIMON.hw, Y.x1 + o, NANDAIMON.z - t, NANDAIMON.z + t); return out;
+})();
 
 // 镜头不钻进墙里、屋顶里
 function solids() {
@@ -29,7 +39,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   signal?.throwIfAborted(); let tex = null, mat = null; const pause = pacer(signal), root = new T.Group(); root.name = 'toshodaiji';
   const old = { background: scene.background, fog: scene.fog }, free = () => { root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.name === 'contact') o.material.map.dispose(); o.material?.dispose(); }); for (const x of [...Object.values(tex || {}), ...Object.values(mat || {})]) x?.dispose(); };
   try {
-  tex = await textures(pause); tex.groundMap = N.groundMap(lowPower); await pause(); const U = uniforms(tex); mat = materials(tex, U, lowPower); await pause();
+  tex = await textures(pause); tex.groundMap = N.groundMap(lowPower); await pause(); { const { map, area } = await pause.run(contacting({ x0: -84, x1: 104, z0: -72, z1: 108 }, FOOTINGS, lowPower ? 512 : 1024)); tex.feet = map; map.userData.area = area; } await pause(); const U = uniforms(tex); mat = materials(tex, U, lowPower); await pause();
   const still = (o) => { if (!o.renderOrder) o.renderOrder = o.name === 'land' ? 2 : /leaf|forest|tuft|hagi/.test(o.name) ? 1 : 0; o.updateMatrix(); o.matrixAutoUpdate = false; return o; }; // 先画房子，再草木、地、天：挡住的不用算
   const add = (name, g, m, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return still(o); };
   const many = (name, g, m, list, { cast = true, hue = null, late = 0, together = null } = {}) => { if (!list.length) return g.dispose(); const o = new T.InstancedMesh(g, m, list.length), c = new T.Color(); o.name = name; list.forEach((q, i) => { o.setMatrixAt(i, q); if (hue) o.setColorAt(i, c.setRGB(...hue(rnd(), q.elements[12], q.elements[14]))); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); if (late) o.userData.late = late; if (together) o.userData.together = together; root.add(o); still(o); };

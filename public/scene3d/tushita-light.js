@@ -154,8 +154,8 @@ export function materials(uniforms, low) {
           vec2 s=petal(r,a,46.6,56.,40.,0.); m=mix(m,mix(${glsl(0x8fa6cc)},${glsl(0xe2e9ee)},s.y),smoothstep(0.,.2,s.x)*step(0.,s.y)*step(5.6,abs(abs(x)-.5)*w)*.8); m=mix(m,${glsl(0xe3bd74)},line(s.x-.15,.09)*step(0.,s.y)*step(5.6,abs(abs(x)-.5)*w));
           float on=1.-smoothstep(${f2(GARDEN - .4)},${f2(GARDEN)},r); c=mix(c,m,on); k=mix(k,.75,on); gloss=on*.10*(1.-smoothstep(20.,80.,r)); } }
       { vec2 q=p-${at(MANI)}; float r=length(q),a=atan(q.y,q.x); if(r<${f2(MANI.foot + 1)}){ vec3 m=pearl; vec2 s=petal(r,a,33.,56.,24.,0.),s2=petal(r,a,20.,36.,24.,.5); m=mix(${glsl(0xb4cbd8)},${glsl(0xe2eaed)},n3); m=mix(m,mix(${glsl(0xfdf4e8)},${glsl(0xa9c0d4)},s.y),smoothstep(0.,.2,s.x)*step(0.,s.y)); m=mix(m,mix(${glsl(0xfff8f1)},${glsl(0xe7c0b6)},s2.y),smoothstep(0.,.2,s2.x));
-          { float v=r/3.2,n=r>27.?96.:48.,w=a*n/${f4(TAU)}+.5*mod(floor(v),2.),one=fract(sin(dot(vec2(floor(v),mod(floor(w),n)),vec2(12.9898,78.233)))*43758.5453),far=1.-smoothstep(50.,140.,D); // 坡上也是一块块铺的，近看有缝、有深浅
-            m*=mix(vec3(1.),mix(vec3(1.03,1.,.95),vec3(.90,.97,1.02),step(.55,one))*(.95+.1*one),far); m=mix(m,${glsl(0xc99a4a)},max(line((fract(v)-.5)*3.2,.035),line((abs(fract(w)-.5)-.5)*r*${f4(TAU)}/n,.035))*far*.5); }
+          { float v=r/6.4,n=r>25.6?48.:24.,w=a*n/${f4(TAU)}+.5*mod(floor(v),2.),one=fract(sin(dot(vec2(floor(v),mod(floor(w),n)),vec2(12.9898,78.233)))*43758.5453),far=1.-smoothstep(60.,150.,D); // 坡上是一环一环的大石板，环与环错开半块；缝是一线淡金
+            m*=mix(vec3(1.),mix(vec3(1.02,1.,.97),vec3(.95,.985,1.01),one)*(.97+.05*n2),far); m=mix(m,${glsl(0xcfab6c)},max(line((abs(fract(v)-.5)-.5)*6.4,.022),line((abs(fract(w)-.5)-.5)*r*${f4(TAU)}/n,.022))*far*.55); }
           m=mix(m,${glsl(0xdcae55)},max(line(s.x-.2,.12)*step(0.,s.y),max(line(s2.x-.2,.12)*step(0.,s2.y),max(line(r-14.,.16),line(r-18.6,.1))))); float on=1.-smoothstep(55.6,56.6,r); c=mix(c,m,on); k=mix(k,.45,on); } }
       { vec2 q=p-${at(PALACE)}; float r=length(q),a=atan(q.y,q.x); if(r<${f2(WALL_OUT + 6)}){ // 门道和院子：淡琉璃、白玉、金相间
           float u=dot(q,vec2(${f4(Math.cos(PALACE.gate))},${f4(Math.sin(PALACE.gate))})),v=dot(q,vec2(${f4(-Math.sin(PALACE.gate))},${f4(Math.cos(PALACE.gate))})),court=1.-smoothstep(26.9,27.1,r); vec3 m=mix(pearl,${glsl(0x9fb9cc)}*(.8+.4*n3),(1.-smoothstep(2.1,2.2,abs(v)))*(1.-court)); m=mix(m,${glsl(0xdcae55)},max(line(abs(v)-2.3,.12),line(fract(u/2.65)*2.65-1.3,.05)*step(abs(v),2.1))*(1.-court));
@@ -166,7 +166,7 @@ export function materials(uniforms, low) {
         c*=mix(.80,.88,lean)*(.84+.32*mix(n1,n2,.5))*(1.+(open?.16:.07)*(one-.5)*far*(1.-lean)); }
       vec2 dim=texture2D(foot,(p+vec2(256.))/512.).rg; float shut=dim.r; float under=exp(-pow(length(p-${at(TOWER)})/40.,4.));
       vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),3.),nl=max(dot(N,LAMP)*.75+.25,0.);
-      vec3 o=c*(around(N)+${glsl(0xfff0d8)}*nl*.60)*mix(vec3(1.),${glsl(0x55587a)},shut)*mix(vec3(1.),${glsl(0x8f9cc4)},dim.g)*mix(vec3(1.),${glsl(0xc2c4f4)},under*.6)+c*gloss;
+      vec3 o=c*(around(N)+${glsl(0xfff0d8)}*nl*.60)*mix(vec3(1.),vec3(.16,.16,.185),shut*.72)*mix(vec3(1.),${glsl(0x8f9cc4)},dim.g)*mix(vec3(1.),${glsl(0xc2c4f4)},under*.6)+c*gloss;
       float kk=k*(.10+.62*fr)*(1.-shut*.8)*(1.-dim.g*.4); if(kk>.012){ vec4 s=echo(wpos,R); o=mix(o,mix(heaven(R),s.rgb,s.a*.85)*mix(vec3(1.),c,.45),kk); }
       #ifndef FIN_LOW
         { vec3 d=normalize(wpos-cameraPosition); d.y=abs(d.y); vec2 q=peek.xz-p; float l=dot(d.xz,d.xz)+1e-5,t=max(0.,dot(q,d.xz)/l),y=t*d.y,w=length(q-d.xz*t); o=mix(o,o*vec3(.72,.42,.30),peek.w*k*(1.-smoothstep(.16,.34,w))*(1.-smoothstep(1.2,1.7,y))*.55); } // 宝地照见访客淡淡的身影

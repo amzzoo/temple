@@ -11,7 +11,7 @@ import { sunShade } from './grounded.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import * as P from './naga-parts.js';
 import * as C from './naga-city.js';
-import { FLIGHTS, land, rail, railFar, stairs, terrain } from './naga-land.js';
+import { FLIGHTS, land, rail, railFar, stairs, terrain, seabed } from './naga-land.js';
 import { chandelier, deck, hall, NAVE, pillar, plainPillars } from './naga-hall.js';
 import { Relief, blankTrim, cleave, faces, loadTrim, plain, sways } from './naga-forms.js';
 import { farPalaces, picture } from './naga-far.js';
@@ -147,16 +147,16 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const shells = [[PEARLS.x, FLOOR + .7, PEARLS.z - .5, -PI / 2, 4.6]]; for (let i = 0; i < (low ? 4 : 6); i++) { const a = i / (low ? 4 : 6) * PI * 2 + .39; shells.push([PEARLS.x + Math.cos(a) * 5.4, FLOOR + .45, PEARLS.z + Math.sin(a) * 5.4, Math.atan2(Math.cos(a), Math.sin(a)), 1.05]); }
   const town = (x, z) => z < -83 && z > CITY.z1 - 5 && Math.abs(x) < q + 4, free = (x, z) => !town(x, z) && Math.abs(x) > (z < REST.z0 + 6 && z > REST.z1 - 6 ? 14.6 : 10) && land(x, z) < -3.2; // 礁坡和城外
   await fin.rest();
-  const rocks = [], weeds = [], green = [], count = () => sets.reduce((n, s) => n + s[0].length, 0), most = low ? 56 : 112;
-  for (let i = 0; i < 900 && rocks.length < 16 + 72 * lots; i++) { const x = span(-90, 90), z = span(-84, 46), s = span(.9, 4); if (free(x, z) && Math.abs(x) > 16) rocks.push([x, land(x, z) - s * .15, z, rnd() * 6.3, s * span(.8, 1.5), s * span(.6, 1.5), s]); }
+  const bed = seabed(low), rocks = [], weeds = [], green = [], count = () => sets.reduce((n, s) => n + s[0].length, 0), most = low ? 56 : 112;
+  for (let i = 0; i < 900 && rocks.length < 16 + 72 * lots; i++) { const x = span(-90, 90), z = span(-84, 46), s = span(.9, 4); if (free(x, z) && Math.abs(x) > 16) rocks.push([x, bed(x, z) - s * .15, z, rnd() * 6.3, s * span(.8, 1.5), s * span(.6, 1.5), s]); }
   for (let i = 0; i < 100 + 1500 * lots; i++) { // 沿阶两旁一路都有：近处密，远处疏
     const near = i % 3, z = span(-82, 44), x = (rnd() < .5 ? -1 : 1) * (near ? span(10.4, 24) : span(18, 80)); if (!free(x, z)) continue;
-    const y = land(x, z); if (fbm(x * .11 + 3, z * .11) < .53) { if (count() < most) { const s = span(.9, near ? 2.7 : 4.2); plant(Math.floor(rnd() * 3), x, y - .05, z, Math.min(s, (SEA - y) / 1.9)); } }
-    else if (y < -7 && weeds.length < 130 * lots) { weeds.push([x, y - .1, z, rnd() * 6.3, span(.8, 1.5), span(.7, 1.9)]); green.push([0x3f8a5a, 0x2f7a6a, 0x6a8a3a, 0x7a5a3a][Math.floor(rnd() * 4)]); }
+    const y = land(x, z); if (fbm(x * .11 + 3, z * .11) < .53) { if (count() < most) { const s = span(.9, near ? 2.7 : 4.2); plant(Math.floor(rnd() * 3), x, bed(x, z) - .05, z, Math.min(s, (SEA - y) / 1.9)); } }
+    else if (y < -7 && weeds.length < 130 * lots) { weeds.push([x, bed(x, z) - .1, z, rnd() * 6.3, span(.8, 1.5), span(.7, 1.9)]); green.push([0x3f8a5a, 0x2f7a6a, 0x6a8a3a, 0x7a5a3a][Math.floor(rnd() * 4)]); }
   }
   for (const g of GROVES) for (let i = 0; i < (low ? 5 : 11); i++) { const a = rnd() * 6.3, r = Math.sqrt(rnd()) * (g.r - .9); weeds.push([g.x + Math.cos(a) * r, FLOOR + .4, g.z + Math.sin(a) * r, rnd() * 6.3, 1.5, span(1.5, 2.6)]); green.push([0x3f9a5a, 0x2f8a72, 0x7a9a3a][i % 3]); } // 殿后的海草园
-  for (const s of [-1, 1]) for (let i = 0; i < 34 * lots; i++) { weeds.push([s * span(104, 118), FLOOR - .3, span(-300, -92), rnd() * 6.3, 1.6, span(1.4, 2.8)]); green.push(0x2f7a6a); } // 城墙外
-  for (let i = 0; i < (low ? 6 : 10); i++) { const s = i % 2 ? 1 : -1, z = [22, -34, -58, 4, -46][i >> 1], x = s * 12.4; shells.push([x, land(x, z) + .1, z, -s * 1.2, span(1, 1.7)]); }
+  for (const s of [-1, 1]) for (let i = 0; i < 34 * lots; i++) { const x = s * span(104, 118), z = span(-300, -92); weeds.push([x, bed(x, z) - .1, z, rnd() * 6.3, 1.6, span(1.4, 2.8)]); green.push(0x2f7a6a); } // 城墙外
+  for (let i = 0; i < (low ? 6 : 10); i++) { const s = i % 2 ? 1 : -1, z = [22, -34, -58, 4, -46][i >> 1], x = s * 12.4; shells.push([x, bed(x, z) + .1, z, -s * 1.2, span(1, 1.7)]); }
   corals.forEach((g, k) => many(['coral-bush', 'coral-fan', 'coral-tube', 'coral-tall', 'coral-great'][k], k === 1 ? sways(g) : g, ...sets[k], { thin: k === 1 })); many('clam', P.clam(), shells, null, { thin: true }); for (const s of shells) shine(s[0], s[1] + .42 * s[4], s[2], 2.6 * s[4], .45, white);
   await fin.rest(); many('rock', P.rock(), rocks, rocks.map((_, i) => [0x2e4048, 0x3c3a44, 0x2a4a48, 0x46383c][i % 4])); many('kelp', sways(P.kelp()), weeds, green, { thin: true });
   // 沙地上一片片矮海草：阶的两边看得最近

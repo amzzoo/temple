@@ -5,6 +5,7 @@ import { look as base, textures as common } from './foguang-look.js';
 import { tiles } from './jingshansong-look.js';
 import { noise } from './foguang-kit.js';
 import { atOnce } from './warm.js';
+import { CONTACT } from './ground-shadow.js';
 import { KONDO, KODO, CHUMON, NANDAIMON, CORRIDOR, PAGODA, KURA, SIX, ROAD } from '../shared/toshodaiji.js';
 import { PLOT } from './toshodaiji-yard.js';
 
@@ -32,7 +33,7 @@ export async function textures(pause = async () => {}) { const run = pause.run |
 // ---------- 檐下、堂里、廊里的明暗 ----------
 const f3 = (v) => v.toFixed(3), hut = (x, y, z, hw, hd, reach, eave) => `roofed(p-vec3(${f3(x)},${f3(y)},${f3(z)}),vec2(${f3(hw)},${f3(hd)}),${f3(reach)},${f3(eave)},vec2(0.,1.))`, gate = (g) => hut(0, g.y, g.z, g.hw, g.hd, 2.1, g.column + (g === CHUMON ? 1.4 : 1)), kura = (k) => hut(k.x, 0, k.z, k.hx - .3, k.hz - .3, 1.8, k.floor + 3.4);
 const front = 11 * .2965, deep = (KONDO.hd * 2 - front) / 2, C = CORRIDOR; // 金堂的暗从第二排柱算起：前廊是敞着的
-const UNDER = `uniform sampler2D groundMap;
+const UNDER = `uniform sampler2D groundMap,feet; uniform vec4 feetAt;${CONTACT}
 float under(vec3 p){
   float a=abs(p.x);
   if(p.z<-34.&&a<21.5) return ${hut(0, KODO.y, KODO.z, KODO.hw, KODO.hd, 2.3, KODO.column + 1.1)};
@@ -55,10 +56,10 @@ const AGE = {
   earth: `float c1=cloudAt(vW,.045), c2=cloudAt(vW,.33), c3=cloudAt(vW,1.9), a=abs(vW.x), z=vW.z; vec3 b=diffuseColor.rgb; vec2 q=vW.xz;
     float edge=min(28.94-a,min((a<8.2?45.24:45.94)-z,z-(a>17.8?8.06:11.5))), yard=smoothstep(-.8,-.3,edge), away=max(a-37.06,max(z-54.06,-.06-z)), line=yard>.5?edge:away;
     if(yard>.5){
-      vec3 sand=vec3(.60,.53,.41)*(.80+.34*c1)*(.88+.24*c3)*(.93+.14*texture2D(cloudMap,vec2(vW.x*.021+.3,z*.13)).r);
+      vec3 sand=mix(vec3(.52,.457,.35),vec3(.54,.478,.369),smoothstep(.15,.85,c1))*(.92+.14*c1)*(.95+.10*c3)*(.93+.14*texture2D(cloudMap,vec2(vW.x*.021+.3,z*.13)).r);
       float ax=smoothstep(2.7,1.1,a+(c2-.5)*2.2+.35*sin(z*.21)), row=z/2.3, k=floor(row); vec2 f=vec2((fract(vW.x/3.1+.5*mod(k,2.)+.23*k)-.5)*3.1,(fract(row)+.4)*2.3); float r=length(f*vec2(.8,1.))*27.+c2*2.4;
-      sand*=1.+.13*sin(r)*smoothstep(1.5,.7,abs(f.x))*(1.-smoothstep(.10,.42,fwidth(r)/3.14))*(1.-.85*ax);
-      sand=mix(sand,vec3(.47,.40,.30)*(.72+.56*c3),ax*.62); sand*=1.-.20*smoothstep(1.5,.25,edge+(c2-.5)*2.4); b=sand;
+      sand*=1.+.12*smoothstep(.40,.62,c1*.6+cloudAt(vW+vec3(19.,0.,7.),.11)*.4)*sin(r)*smoothstep(1.5,.7,abs(f.x))*(1.-smoothstep(.10,.42,fwidth(r)/3.14))*(1.-.85*ax);
+      sand=mix(sand,vec3(.47,.40,.30)*(.72+.56*c3),ax*.74); sand*=1.-.20*smoothstep(1.5,.25,edge+(c2-.5)*2.4); b=sand;
     } else {
       vec4 m=texture2D(groundMap,(q-vec2(${f3(PLOT[0])},${f3(PLOT[1])}))/vec2(${f3(PLOT[2])},${f3(PLOT[3])})); float blade=texture2D(cloudMap,vec2(vW.x*3.3,z*1.25)).r, tone=clamp(dot(b,vec3(.333))/.2157,.55,1.5), site=1.-smoothstep(4.,40.,max(abs(vW.x-10.)-90.,abs(z-22.)-92.));
       float thick=smoothstep(.37,.56,c1*.55+c2*.45), lush=smoothstep(.40,.64,cloudAt(vW+vec3(37.,0.,11.),.021)); vec3 soil=vec3(.37,.298,.195)*(.74+.5*c2)*(.84+.32*c3), grass=mix(vec3(.315,.275,.125),vec3(.155,.185,.072),lush*.8+.2*c2)*(.56+.86*blade);
@@ -70,7 +71,7 @@ const AGE = {
       b=mix(b*(.66+.58*c1)*(.82+.36*c2),g,site); b*=1.-.16*smoothstep(1.2,.1,away+(c2-.5)*1.4)*step(0.,away)*step(17.5,a);
     }
     float drop=smoothstep(.27,.17,abs(line-.34))*step(a<18.4&&z<16.?1.:0.,.5); if(drop>0.){ vec2 u=q*8.5+vec2(c3,c2)*1.3, j=floor(u), w=fract(u)-.5; float h=fract(sin(dot(j,vec2(41.3,17.7)))*43758.5), far=smoothstep(.3,1.,fwidth(u.x)+fwidth(u.y)); vec3 s=mix(vec3(.27,.235,.175),mix(vec3(.37,.335,.27),vec3(.57,.51,.41),h),mix(smoothstep(.56,.36,length(w+(h-.5)*.22)),.72,far)); b=mix(b,s,drop*(.82+.18*c3)); }
-    diffuseColor.rgb=b;`,
+    b*=grounded(feet,feetAt,q,.88); diffuseColor.rgb=b;`, // 殿基、廊脚、塔、墙脚的接触暗（#787）
   iron: 'float c1=cloudAt(vW,1.1), c3=cloudAt(vW,9.); diffuseColor.rgb*=(.84+.3*c1)*(.9+.2*c3);',
 };
 const matte = (m) => { const on = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { on.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=vec3(0.);'); }; m.customProgramCacheKey = () => key.call(m) + ',matte'; return m; }; // 叶片不要反光
@@ -82,7 +83,7 @@ export function materials(tex, U, low) {
     earth: look('earth', { map: tex.ground || tex.cloud, normal: bump('ground'), scale: .47, bump: .28, rough: .97, occ: false, detail: .4 }), iron: look('iron', { map: tex.cloud, scale: 1.6, rough: .46, detail: .3, occ: false }), leaf: matte(look('leaf', { map: tex.leaf, alpha: .4, rough: .9, occ: false, side: T.DoubleSide })),
   };
 }
-export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, groundMap: { value: tex.groundMap || null }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) } }; }
+export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, groundMap: { value: tex.groundMap || null }, feet: { value: tex.feet || null }, feetAt: { value: tex.feet?.userData.area || new T.Vector4(0, 0, 1, 1) }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) } }; }
 export const fog = () => new T.FogExp2(HAZE, .0034);
 
 // 天：高、淡，几缕秋天的卷云；西边生驹一带的山低而逆光，东边春日、高圆一带的山近，照着斜阳。山的轮廓是设计

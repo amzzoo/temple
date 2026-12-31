@@ -20,14 +20,20 @@ export function land(x, z) {
 }
 // 两张网：坡（宝阶两旁密）；城外一圈（疏）。城里另有铺地，不画
 const lines = (...parts) => [...new Set(parts.flatMap(([a, b, n]) => Array.from({ length: n + 1 }, (_, i) => +(a + (b - a) * i / n).toFixed(3))))].sort((a, b) => a - b);
+const grids = (low) => { const k = low ? .66 : .93, N = (v) => Math.max(1, Math.round(v * k)), both = (l) => [...l.filter((v) => v).map((v) => -v).reverse(), ...l]; return {
+  slope: [[...both(lines([8, 44, N(17)], [44, 110, N(14)], [110, 230, N(8)], [230, 520, N(6)])), -4, 0, 4].sort((a, b) => a - b), lines([-90, 52, N(58)], [52, 90, N(10)])],
+  ring: [both(lines([0, 102, N(12)], [102, 170, N(14)], [170, 320, N(12)], [320, 620, N(7)])), lines([-640, -440, N(9)], [-440, -308, N(17)], [-308, -89.5, N(24)])] }; };
+// 画出来的地面有多高：网比 land() 疏，陡的地方差一米多，长在上面的东西照这个放才不离地（#787）
+export function seabed(low) {
+  const { slope, ring } = grids(low), at = (l, v) => { let a = 0, b = l.length - 2; while (a < b) { const m = (a + b + 1) >> 1; if (l[m] <= v) a = m; else b = m - 1; } return [a, (v - l[a]) / (l[a + 1] - l[a])]; };
+  return (x, z) => { const [X, Z] = z > -90 ? slope : ring, [i, u] = at(X, x), [j, v] = at(Z, z), h = (a, b) => land(X[i + a], Z[j + b]), p = h(1, 0), q = h(0, 1); return u + v <= 1 ? h(0, 0) * (1 - u - v) + p * u + q * v : h(1, 1) * (u + v - 1) + q * (1 - u) + p * (1 - v); };
+}
 export function terrain(low) {
-  const p = [], ix = [], k = low ? .66 : .93, N = (v) => Math.max(1, Math.round(v * k)), sheet = (X, Z, skip) => {
+  const p = [], ix = [], { slope, ring } = grids(low), sheet = (X, Z, skip) => {
     const o = p.length / 3, w = X.length; for (const z of Z) for (const x of X) p.push(x, land(x, z), z);
     for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i + 1 < w; i++) { if (skip((X[i] + X[i + 1]) / 2, (Z[j] + Z[j + 1]) / 2)) continue; const a = o + j * w + i, b = a + w; ix.push(a, b, a + 1, b, b + 1, a + 1); }
   };
-  const side = lines([8, 44, N(17)], [44, 110, N(14)], [110, 230, N(8)], [230, 520, N(6)]);
-  sheet([...side.map((v) => -v).reverse(), -4, 0, 4, ...side], lines([-90, 52, N(58)], [52, 90, N(10)]), () => false);
-  const ring = lines([0, 102, N(12)], [102, 170, N(14)], [170, 320, N(12)], [320, 620, N(7)]); sheet([...ring.slice(1).map((v) => -v).reverse(), ...ring], lines([-640, -440, N(9)], [-440, -308, N(17)], [-308, -89.5, N(24)]), (x, z) => Math.abs(x) < 101 && z > -307);
+  sheet(...slope, () => false); sheet(...ring, (x, z) => Math.abs(x) < 101 && z > -307);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 
