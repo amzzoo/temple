@@ -36,7 +36,7 @@ vec3 rocky(vec3 m,vec3 p,float s,out vec3 g){ vec3 w=pow(abs(m),vec3(5.)); w/=w.
   g=vec3(y.x+z.x,x.y+z.y,x.x+y.y); return texture2D(rock,a).rgb*w.x+texture2D(rock,b).rgb*w.y+texture2D(rock,c).rgb*w.z; }
 vec3 stony(vec3 base,vec3 m,vec3 t,vec3 wide,float rough,out float damp){ float hollow=smoothstep(.12,.46,t.r); vec3 c=base*mix(1.,mix(.66,1.30,t.g)*mix(.42,1.,hollow),rough)*mix(.80,1.18,wide.g);
   c=mix(c,vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.14,1.06,.96),.42*smoothstep(.5,.75,wide.r));
-  damp=smoothstep(.54,.88,wide.b*.62+t.b*.42+.16*m.y-.30*max(dot(m,SUN),0.)+.10*(1.-hollow)); c=mix(c,mix(vec3(.085,.115,.03),vec3(.20,.225,.06),t.g),damp*.80);
+  damp=smoothstep(.40,.74,wide.b*.62+t.b*.42+.16*m.y-.24*max(dot(m,SUN),0.)+.10*(1.-hollow)); c=mix(c,mix(vec3(.085,.115,.03),vec3(.20,.225,.06),t.g),damp*.80);
   float pale=smoothstep(.66,.80,t.g*.5+wide.g*.55)*smoothstep(.45,.6,t.b); return mix(c,vec3(.50,.47,.38),pale*.30*(1.-damp)); }`; // 最后一行是地衣
 
 export function materials(low) {
@@ -55,7 +55,7 @@ export function materials(low) {
       c=mix(c,mix(vec3(.36,.16,.045),vec3(.46,.31,.09),e.g),smoothstep(.25,.6,e.b)*smoothstep(.35,.62,w.b+w.r*.7)*.85); float damp; c=mix(c,stony(vec3(.36,.275,.21),m,r,w,1.,damp),cliff);
       vec2 q=mix(texture2D(earthSlope,wpos.xz*.30).rg,texture2D(rockSlope,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rg,cliff)-.5; vec3 b=tip(m,mix(vec3(q.x,0.,q.y),vec3(q.x*.8,q.y,q.x*.6),cliff),mix(1.6,3.,cliff)); put(day(c,b,sunlit(wpos+m*.12),tint.a),1.); }`),
     // 枝干、草：没有贴图，亮处透一点光
-    grove: make('peak-grove', `void main(){ ${HOLE} vec3 m=facing(); float s=sunlit(wpos+m*.15); vec3 c=day(tint.rgb,m,s,min(tint.a,1.2)); c+=tint.rgb*vec3(.55,.52,.16)*s*nor.w*min(tint.a,1.); put(c,1.); }`),
+    grove: make('peak-grove', `void main(){ ${HOLE} vec3 m=facing(); float s=sunlit(wpos+m*.15); vec3 c=day(tint.rgb,m,s,min(tint.a,1.2)); c+=tint.rgb*vec3(.34,.34,.10)*s*nor.w*min(tint.a,1.); put(c,1.); }`),
     leaves: make('peak-leaves', `uniform sampler2D leaf; varying vec2 u; void main(){ ${HOLE} vec4 t=texture2D(leaf,u); float a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 m=normalize(nor.xyz), v=normalize(wpos-cameraPosition); float s=sunlit(wpos+m*.55);
       vec3 alb=tint.rgb*mix(.34,1.02,t.r), c=day(alb,m,s,tint.a); c+=alb*vec3(.95,.90,.25)*s*(.12+.88*pow(max(dot(v,SUN),0.),2.))*(.35+.65*t.r); put(c,a); }`,
       { cover: true, vertexShader: VERT.replace('void main(){', 'varying vec2 u; void main(){ u=uv;') }),
