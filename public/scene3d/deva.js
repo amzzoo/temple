@@ -146,11 +146,11 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
     const mesh = new T.Mesh(o, material(shared, own, air)); Object.assign(mesh, { name: `deva-${d.who}-${lod}`, frustumCulled: false, castShadow: false, receiveShadow: false }); mesh.raycast = () => {}; await rest(); d.sets[lod] = await warm(mesh);
   }
   async function fetchSex(k) { // 中、远两档和贴图
-    const [b, p] = await Promise.all([load(`deva-${k.sex}.bin`), folds ?? load('deva.webp')]), deck = readDevas(b); await rest(); stop.throwIfAborted();
+    const [b, p] = await Promise.all([load(`figure-deva${k.sex}.bin`), folds ?? load('figure-deva.webp')]), deck = readDevas(b); await rest(); stop.throwIfAborted();
     if (!folds) { const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none' }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); } folds = shared.folds.value = new T.Texture(image); Object.assign(folds, { flipY: false, colorSpace: T.NoColorSpace, minFilter: T.LinearMipmapLinearFilter, needsUpdate: true }); folds.addEventListener('dispose', () => image.close?.()); }
     for (const d of k.who) for (const lod of [1, 2]) if (!d.sets[lod]) { await dressUp(deck, d, lod, lod - 1); await rest(); stop.throwIfAborted(); } k.rig = devaRig(deck.head);
   }
-  async function fetchNear(k) { const deck = readDevas(await load(`deva-${k.sex}-near.bin`)); for (const d of k.who) if (!d.sets[0]) { await rest(); stop.throwIfAborted(); await dressUp(deck, d, 0, 0); } k.near = true; }
+  async function fetchNear(k) { const deck = readDevas(await load(`figure-deva${k.sex}near.bin`)); for (const d of k.who) if (!d.sets[0]) { await rest(); stop.throwIfAborted(); await dressUp(deck, d, 0, 0); } k.near = true; }
   async function holding() { // 手里的几样合起来画一次
     const made = held.map((d) => things[d.thing](!lowPower)), n = made.reduce((s, g) => s + g.position.length / 3, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), W = new Float32Array(n * 2), I = []; let at = 0;
     made.forEach((g, i) => { P.set(g.position, at * 3); N.set(g.normal, at * 3); for (let v = 0; v < g.position.length / 3; v++) { C.set(g.color.subarray(v * 4, v * 4 + 3), (at + v) * 3); W.set([i, g.color[v * 4 + 3]], (at + v) * 2); } for (const v of g.index) I.push(v + at); at += g.position.length / 3; });

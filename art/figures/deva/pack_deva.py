@@ -1,4 +1,4 @@
-# 静山寺 · 天人 → 网站用的档（#785）：public/models/deva-<man|woman>.bin（手机、中、远）、-near.bin（近）、deva.webp（法线：布、冠、脸）
+# 静山寺 · 天人 → 网站用的档（#785）：public/models/figure-deva<man|woman>.bin（手机、中、远）、…near.bin（近）、figure-deva.webp（法线：布、冠、脸）
 #   python art/figures/deva/pack_deva.py <工作目录> <白模文件夹>      先跑过五位的 low.py
 # 同性别的几位共用身体和衣；每位自己的只有脸的差别、发、冠、冠缯。颜色不写进网格：每一件只记「用哪一格颜色」（looks.py、public/scene3d/deva-looks.js），换色不用重打包
 import os, sys, pickle, json
@@ -83,7 +83,7 @@ def main(work, mh):
             q = pickle.load(open(os.path.join(work, who + '-low.pkl'), 'rb')); dv, mv = person(who, work, mh); looks[who] = (q, dv, mv); f = q['face']; f = shrink(f, 256, 320); imgs[who + '-face'] = np.stack([f[:, :, 0], f[:, :, 1], f[:, :, 3]], -1)
             t = q['tex']; h = 192 if q['top'] > .05 else 48; c = shrink(np.stack([t[:, :, 0], t[:, :, 1], t[:, :, 3]], -1), 512, h); key = 'crown-' + sex + mv['look']['crown']; imgs[key] = c
         sexes[sex] = (base, d, me, weigh, body, looks)
-    img, at = atlas(imgs); f = os.path.join(OUT, 'deva.webp'); Image.fromarray(img).save(f, quality=82, method=6); print('贴图', img.shape, round(os.path.getsize(f) / 1024), 'KB', flush=True); total = os.path.getsize(f)
+    img, at = atlas(imgs); f = os.path.join(OUT, 'figure-deva.webp'); Image.fromarray(img).save(f, quality=82, method=6); print('贴图', img.shape, round(os.path.getsize(f) / 1024), 'KB', flush=True); total = os.path.getsize(f)
     for sex, (base, d, me, weigh, body, looks) in sexes.items():
         s = deva.SHAPE[sex]; out = []
         for lod in range(3):
@@ -126,6 +126,6 @@ def main(work, mh):
         top = {'unit': 1 / UNIT, 'fine': FINE, 'bones': BONES, 'joints': np.round(d['K'], 5).tolist(), 'bind': np.round(d['M'], 5).reshape(-1).tolist(), 'hem': round(float(d['skirt'][:, :, 1].min()), 4), 'hang': {k: np.round(v, 4).tolist() for k, v in weigh.hang.items()}, 'head': [s['head'], deva.CHIN + s['lift'], -s['back']], 'faces': {who: at[who + '-face'] for who in looks}, 'marks': {}}
         from draft import landmarks
         for who, (q, dv, mv) in looks.items(): lm = landmarks(dv['o']); xs = lm['xs']; k = np.linspace(xs[0], xs[-1], 8); top['marks'][who] = {'m': round(float(lm['m']), 5), 'bend': [round(float(v), 6) for v in lm['bend']], 'x': [round(float(xs[0]), 5), round(float(xs[-1]), 5)], 'up': np.round(np.interp(k, xs, lm['up']), 5).tolist(), 'dn': np.round(np.interp(k, xs, lm['dn']), 5).tolist(), 'ball': np.round(lm['ball'], 5).tolist()}
-        for f, ls in ((f'deva-{sex}-near.bin', out[:1]), (f'deva-{sex}.bin', out[1:])): code.save(os.path.join(OUT, f), {**top, 'levels': [[h for h, _ in p] for p in ls]}, b''.join(b for p in ls for _, b in p))
+        for f, ls in ((f'figure-deva{sex}near.bin', out[:1]), (f'figure-deva{sex}.bin', out[1:])): code.save(os.path.join(OUT, f), {**top, 'levels': [[h for h, _ in p] for p in ls]}, b''.join(b for p in ls for _, b in p))
 def smoothN_(x): from draft import smoothN; return smoothN(x['P'], x['T'])
 if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf8'); main(*sys.argv[1:3])

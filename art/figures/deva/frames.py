@@ -6,7 +6,7 @@ from draft import smoothN
 from looks import WHO
 def go(src, out, yaw=.5, up=False, size=(300, 560), view=None):
     d = json.load(open(src)); H0 = d['head']; me = WHO[d['who']]; pal = {**me['palette'], 'jewel': me['look']['jewel']}; colour = lambda c: np.array(pal[c] if isinstance(c, str) else c if isinstance(c, list) else (0, 0, 0), float); T = np.array(d['index']).reshape(-1, 3); H = np.array(d['rest']).reshape(-1, 3); I = np.array(d['mark']); parts = d['parts']; K = np.array([p[0] for p in parts])[I].astype(float); n = len(I)
-    img = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/models/deva.webp')).convert('RGB')).astype(np.uint8).transpose(1, 0, 2); W, Hh = img.shape[:2]
+    img = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/models/figure-deva.webp')).convert('RGB')).astype(np.uint8).transpose(1, 0, 2); W, Hh = img.shape[:2]
     def cut(rect): x, y, w, h = rect; x0, y0 = round(x * W - .5), round(y * Hh - .5); return img[x0:x0 + round(w * W) + 1, y0:y0 + round(h * Hh) + 1]
     g = {'who': d['sex'], 'maps': {}, 'K': K, 'I': I.astype(float), 'C': np.array([colour(p[1]) for p in parts])[I], 'B': np.array([colour(p[2]) for p in parts])[I], 'E': np.zeros(n), 'S': np.zeros(n), 'U': np.zeros((n, 2)), 'T': T, 'lod': d['lod']}; h = H.copy()
     for j, p in enumerate(parts):

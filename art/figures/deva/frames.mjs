@@ -5,7 +5,7 @@ import { lute, tray } from '../../../public/scene3d/deva-props.js';
 import { circling, devaRig, flow, front, trailing, offering, playing, strolling } from '../../../public/scene3d/deva-acts.js';
 const { sin, cos } = Math;
 const [out, who, act, lod_ = '1', count = '6', from, to] = process.argv.slice(2), lod = +lod_, sex = who.replace(/\d/, ''), file = (n) => { const b = readFileSync(new URL('../../../public/models/' + n, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
-const deck = readDevas(file(`deva-${sex}${lod ? '' : '-near'}.bin`)), g = person(deck, who, lod ? lod - 1 : 0), rig = devaRig(deck.head);
+const deck = readDevas(file(`figure-deva${sex}${lod ? '' : 'near'}.bin`)), g = person(deck, who, lod ? lod - 1 : 0), rig = devaRig(deck.head);
 const acts = { circle: () => circling({ x: 0, z: 0, r: 2.4 }), offer: () => offering({ x: 0, z: 0 }, 0), stroll: () => strolling([[0, 0], [0, 3.2]]), play: () => playing({ x: 0, z: 0 }, 0) }, loop = acts[act](), n = +count, a = from ? +from : 0, b = to ? +to : loop.whole;
 const D = deck.head.bones.indexOf('drapeL'), frames = [];
 for (let f = 0; f < n; f++) {
