@@ -1,6 +1,6 @@
 {
   "protocol": 73,
-  "why": "PROTOCOL 73",
+  "why": "73 还没上线，净琉璃世界的地图补进清单",
   "files": {
     "shared/rules.js": "21edf43bc05d41bfc6d0386ac6192409b796ee9c4e162998c8171c33d512facf",
     "shared/room.js": "ba66bb7494021989adab6a989e7dd99e5c4e9e6481f550bc13abcb17cfbd60b1",
@@ -27,6 +27,7 @@
     "shared/jingshansong.js": "f5f18aa5aa81d3406954ac7fabb50032b5ee45c99b9a5498d345937ec9f91a9e",
     "shared/nirmanarati.js": "595bcd59d7d11084f20d992421901bf318d281ca3c0b856047c0fe90d5640b1f",
     "shared/paranirmita.js": "7a4c9120e10997846f56b9f7d1cef6905c96e197e5b4a7a904e7d1117c9294e6",
+    "shared/vaidurya.js": "a9eb926fb08014c9642fee943e9d0f4ee81de2862466ddf08e465c3b44a6d67b",
     "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
     "shared/sanchi.js": "e105b322f42c915ff52f806728e5d808c70b68c25c908f62f3c5cc337114bb02",
