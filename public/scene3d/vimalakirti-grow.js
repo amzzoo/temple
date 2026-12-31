@@ -7,7 +7,7 @@ import { FACE, FLOOR, ROOM, VAST, SEATS, TRIGGER, seatAt } from '../shared/vimal
 const { min, max, exp, log, hypot, abs, sin, cos, tan, atan2, PI } = Math, clamp = (v) => min(1, max(0, v)), mix = (a, b, t) => a + (b - a) * t;
 export const smooth = (v) => { const t = clamp(v); return t * t * (3 - 2 * t); }, smoother = (v) => { const t = clamp(v); return t * t * t * (t * (t * 6 - 15) + 10); };
 export const COUNT = SEATS.rows * SEATS.side * 2;
-export const TIME = Object.freeze({ light: 0, open: 1, wide: 6.4, fly: 5.4, last: 20.3, devi: 21 }); // 金光起、墙开始退、退完、第一张座起飞、最后一张落地、天女现身
+export const TIME = Object.freeze({ light: 0, open: 1, wide: 6.4, fly: 5.4, last: 20.3, rise: 21, sit: 28.5, devi: 29 }); // 金光起、墙开始退、退完、第一张座起飞、最后一张落地、两位菩萨变大升座、坐定、天女现身
 export const WINDOW = Object.freeze({ y: 2.36, z: .56, h: .46 });              // 小室的窗：正中离地多高、半宽、半高；和墙一起放大
 const log_ = (a, b, k) => a * exp(log(b / a) * k);
 // 室在第 t 秒多大。reach：人已经走到哪里（{x,z}），墙一定在人外面两米以上

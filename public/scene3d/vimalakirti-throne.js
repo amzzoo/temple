@@ -45,8 +45,17 @@ export function throne(level) {
   for (const s of [-1, 1]) { m.at({ o: [s * 2.62, H + 1, zb + .15], x: X, y: Y, z: Z }, () => { m.sweep(new Profile(.24, 0, worn).to(.24, .16).to(.15, .24).to(.13, 2.0, inlay(TEAL, 'scroll', 1.2)).to(.20, 2.08, worn).bow(0, .16, .05, N(3, 1)).to(.12, 2.3).to(.26, 2.5).to(.06, 2.56), circle(N(12, 6, 8))); }); m.at({ o: [s * 2.62, H + 3.74, zb + .15], x: X, y: Y, z: Z }, () => m.ball(.24, { k: 'pearl', c: SHELL }, N(12, 6, 8), N(8, 4, 5))); 
     if (!mid) m.tube([[s * 2.62, H + 1.9, zb + .2], [s * 2.62, H + 1.9, .4], [s * 2.62, H + 1.75, 1.7], [s * 2.62, H + 1.35, 2.3]], [.19, .19, .19, .15], worn, N(9, 5)); m.at({ o: [s * 2.62, H + 1, 1.6], x: X, y: Y, z: Z }, () => m.sweep(new Profile(.16, 0, worn).to(.09, .2).to(.09, .6).to(.15, .74), circle(N(9, 5)))); }
   const tip = on(PI / 2, R + .02)[1]; m.at({ o: [0, tip - .12, zb], x: X, y: Y, z: Z }, () => { m.sweep(new Profile(.12, 0, worn).to(.30, .16).to(.16, .28), circle(N(12, 6, 8))); m.at({ o: [0, SEATS.high - tip - .22, 0], x: X, y: Y, z: Z }, () => m.ball(.34, { k: 'pearl', c: SHELL }, N(14, 7, 9), N(10, 5, 6))); });
+  return built(m);
+}
+function built(m) {
   const d = m.done(), g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(d.index, 1)); g.setAttribute('position', new T.BufferAttribute(d.position, 3)); g.setAttribute('normal', new T.BufferAttribute(d.normal, 3, true)); g.setAttribute('color', new T.BufferAttribute(d.color, 3, true)); g.setAttribute('carve', new T.BufferAttribute(d.uv, 2)); g.setAttribute('kind', new T.BufferAttribute(d.kind, 4, true));
   g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
+// 变大身的菩萨脚下的一朵莲台（设计）：面在 0，半径约 1.25 米，两层瓣，从座前托着脚
+export function lotus(low) {
+  const m = new Shape(), n = low ? 10 : 14; m.sweep(new Profile(.10, -.62, worn).bow(.62, .30, -.10, low ? 2 : 4, cast).to(.86, 0, worn).to(0, 0, inlay(TEAL, 'petal', .6)), circle(low ? 14 : 24));
+  for (const [r, h, w, L, tilt, c] of [[.74, -.16, .46, .62, .35, ROSE], [.62, -.36, .50, .66, .05, CORAL]]) for (let i = 0; i < n; i++) { const a = (i + (c === ROSE ? 0 : .5)) / n * TAU, x = Math.sin(a), z = Math.cos(a), cy = Math.sin(tilt), q = Math.cos(tilt); m.at({ o: [x * r, h, z * r], x: [z, 0, -x], y: [x * q, cy, z * q], z: [-x * cy, q, -z * cy] }, () => m.petal({ w, L, belly: .08, cup: .25, curl: .14, ao: .5, ink: { ...inlay(c, 'petal', 1) }, nu: low ? 2 : 4, nv: low ? 3 : 5 })); }
+  return built(m);
 }
 export function carving(low) { // 花纹贴图
   const o = maps(low ? 256 : 512, SIX), t = new T.DataArrayTexture(o.data, o.size, o.size, o.layers); Object.assign(t, { format: T.RGBAFormat, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 4, needsUpdate: true }); return t;

@@ -4,7 +4,7 @@
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/cost.mjs <结果.json> [地图,地图…|all] [标：phone 手机画质也量、why 找出花在哪里、pics 拍图、pair 同一格里比有没有「先画深度」、try 没用这一招的地方也试、each 还超过的角度一件件藏起来量、desk=地图,地图 一般画质只量这几处]
 import fs from 'node:fs'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
 export const MAPS = 'trayastrimsa sumeru yama tushita nirmanarati paranirmita jeta foguang samye jingshansong mogao gijjhakuta naga mountain nalanda bamboo songyue sanchi ajanta toshodaiji borobudur thaiforest vaidurya vimalakirti'.split(' ');
-export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
+export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看, 会变的场景停在第几秒]
   trayastrimsa: [[-204.4, 114.4, 4.71], [47, 80, 4.71], [0, 201, 0]],
   sumeru: [[0, 30, 0], [2, -72, 1.57], [2, -72, 0]],
   yama: [[71.7, 112.9, 1.57], [-35, -149, 0], [0, 167, 0]],
@@ -24,6 +24,7 @@ export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   ajanta: [[-70, 6, 1.57], [23.8, 21.9, 1.57], [-70, 6, 3.14]],
   borobudur: [[139, 0, 1.57], [47.5, 12, 3.14], [20.2, 0, -1.57]],
   vaidurya: [[-146, 0, 4.71], [-30, 0, 4.71], [-5, 0, 4.71]], // 到达处、进了城门、宝座前
+  vimalakirti: [[1.4, 0, -1.57, 0], [1.6, -.3, -1.57, 12.4], [6, 0, -1.57, 60], [5.2, .3, -1.2, 62]], // 小屋、座飞来、净地全景、两位主角后面；第四个数是停在变大的第几秒（root.userData.hold）
   nalanda: [[0, 65, 0], [61.6, -48.8, 1.57], [11.2, 15.4, 0]],
   bamboo: [[-3.6, 11.9, 1.57], [3.7, -27.3, 3.14], [3.7, -27.3, 1.57]],
 };
@@ -59,7 +60,7 @@ export default async function ({ app, ev, send, until, shot, sleep, repo, args: 
     const at = p().map ?? 'nalanda'; if (at === map) return come(map); const w = room.maps[at].world, q = room.where?.(me) ?? p(), had = Object.entries(w.objects).find(([, o]) => o.to === map); if (had) delete w.objects[had[0]];
     w.objects.test = { x: q.x, z: q.z, reach: 5, to: map }; p().last.go = 0; try { await ev(`__js.send({t:'go',map:'${map}'})`); await come(map); } finally { delete w.objects.test; if (had) w.objects[had[0]] = had[1]; }
   };
-  const put = (x, z, yaw) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:.155,dist:6.6});window.dispatchEvent(new Event('resize'))})()`); };
+  const put = (x, z, yaw, t) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:.155,dist:6.6});${t === undefined ? '' : `window.__scene?.getObjectByName('${p().map}')&&(window.__scene.getObjectByName('${p().map}').userData.hold=${t});`}window.dispatchEvent(new Event('resize'))})()`); };
   const spots = (map) => { // 出生点、以前量过的点，再散开取几点
     const w = room.maps[map].world, xs = w.walk.map((q) => q[0]), zs = w.walk.map((q) => q[1]), all = [], x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), step = Math.max(1, (x1 - x0 + z1 - z0) / 60), got = [[w.spawn.x, w.spawn.z], ...(SEEN[map] ?? [])];
     for (let x = x0 + step / 2; x < x1; x += step) for (let z = z0 + step / 2; z < z1; z += step) if (walkable(x, z, w)) all.push([+x.toFixed(1), +z.toFixed(1)]);

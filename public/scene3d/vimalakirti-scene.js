@@ -7,14 +7,14 @@ import { DOOR, FIGURES, FLOOR, HALL, PORCH, ROOM, SEATS, elevation, seatAt } fro
 import { COUNT, LOOPS, ROUND, TIME, flight, room, seats, smooth, turnOf, wants } from './vimalakirti-grow.js';
 import * as F from './vimalakirti-forms.js';
 import { building, card, ground as pure, photograph, shafts, throne as jewels, wallShade, CARD } from './vimalakirti-look.js';
-import { carving, throne } from './vimalakirti-throne.js';
+import { carving, lotus, throne } from './vimalakirti-throne.js';
 import { petals } from './vimalakirti-petals.js';
-import { handAt, people } from './vimalakirti-people.js';
+import { GIANT, ascending, handAt, people } from './vimalakirti-people.js';
 import { createShadows } from './ground-shadow.js';
 import { reflections } from './finish.js';
 
-const NEAR = 4, NEAR_LOW = 2, MID = 11, MID_LOW = 5, PETALS = 1100, PETALS_LOW = 360, mix = (a, b, k) => a + (b - a) * k;
-const TINT = { out: new T.Color(0xc9d6dd), dim: new T.Color(0x2a1a10), wide: new T.Color(0xe2a848), sunOut: new T.Color(0xffe6c0), sunIn: new T.Color(0xffd9a0), sunWide: new T.Color(0xfff0d4) };
+const NEAR = 4, NEAR_LOW = 2, MID = 11, MID_LOW = 5, PETALS = 1100, PETALS_LOW = 320, mix = (a, b, k) => a + (b - a) * k;
+const TINT = { out: new T.Color(0xc9d6dd), dim: new T.Color(0x2a1a10), wide: new T.Color(0xe6dcc0), sunOut: new T.Color(0xffe6c0), sunIn: new T.Color(0xffd9a0), sunWide: new T.Color(0xfffaf0) };
 
 export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   signal?.throwIfAborted(); const rest = () => new Promise((r) => setTimeout(r)), root = new T.Group(); root.name = 'vimalakirti';
@@ -36,6 +36,7 @@ export async function buildScene({ scene, renderer = null, lowPower, signal }) {
     const m = new T.Mesh(g, material); m.name = name; m.frustumCulled = false; m.receiveShadow = name === 'throne-mid'; m.userData.list = list; root.add(m); return m;
   };
   const flat = new T.PlaneGeometry(CARD.w, CARD.h).translate(0, CARD.h / 2, 0), mids = placed('throne-mid', middle, split[0], jewels(u, true)), fars = placed('throne-far', flat, split[1], card(u)), thrones = [close, mids, fars], slot = new Map(split[0].map((i, n) => [i, n]));
+  const pads = new T.InstancedMesh(lotus(lowPower), close.material, 2); pads.name = 'lotus'; pads.frustumCulled = false; pads.castShadow = pads.receiveShadow = true; pads.visible = false; root.add(pads); const a4 = {};
   // 谁用细的：绕过头顶的四座先占着，落定以后是离访客最近的几座
   let chosen = []; const at4 = [0, 0, 0, 0], m4 = new T.Matrix4(), one = new T.Vector3(1, 1, 1), spin = new T.Quaternion(), up = new T.Vector3(0, 1, 0), spot = new T.Vector3();
   const pick = (focus, t) => { const x = focus?.x ?? 4, z = focus?.z ?? 0, d = (i) => Math.hypot(seats[i * 7] - x, seats[i * 7 + 2] - z) - (chosen.includes(i) ? 1.5 : 0) - (t < TIME.last + .5 && LOOPS.has(i) ? 100 : 0), next = [...split[0]].sort((a, b) => d(a) - d(b)).slice(0, most); if (next.length === chosen.length && next.every((i) => chosen.includes(i))) return false; const skip = mids.geometry.attributes.skip; skip.array.fill(0); for (const i of next) skip.array[slot.get(i)] = 1; /* 手机：绕过头顶的四座里两座是中间一档，走平常的路 */ skip.needsUpdate = true; chosen = next; return true; };
@@ -50,7 +51,7 @@ export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   const lit = (inside, t, k, glow) => { // k：变大几成；glow：金光几成
     const c = sun.shadow.camera, half = inside ? (k < .37 ? 6.5 + 90 * k : 34) : 30; u.uGold.value = glow;
     if (!inside) { aim.set(-.62, .66, .42); to.set(-14, 1, 0); sun.color.copy(TINT.sunOut); sun.intensity = 3.3; hemi.color.setHex(0xcfe0ee); hemi.groundColor.setHex(0xb08a60); hemi.intensity = 1.15; lamp.intensity = glow_.intensity = 0; scene.environmentIntensity = .25; }
-    else { k < .37 ? aim.set(.86, .50, -.04) : aim.set(.42, 1, .36); to.set(k < .37 ? 3 : 15, 1, 0); sun.color.lerpColors(TINT.sunIn, TINT.sunWide, k); sun.intensity = k < .37 ? (1.7 + 2.6 * glow) * (1 - smooth(k / .35)) : 2.7 * smooth((k - .4) / .6); hemi.color.setRGB(mix(.66, 1, k), mix(.47, .93, k), mix(.30, .80, k)); hemi.groundColor.setRGB(mix(.40, .60, k), mix(.25, .47, k), mix(.15, .32, k)); hemi.intensity = mix(.95 + .2 * glow, 1.25, k); lamp.intensity = 8.5 * (1 - .8 * k); glow_.intensity = mix(1.5 + 1.2 * glow, 5.2, k); scene.environmentIntensity = mix(.07, .85, k); }
+    else { k < .37 ? aim.set(.86, .50, -.04) : aim.set(.42, 1, .36); to.set(k < .37 ? 3 : 15, 1, 0); sun.color.lerpColors(TINT.sunIn, TINT.sunWide, k); sun.intensity = k < .37 ? (1.7 + 2.6 * glow) * (1 - smooth(k / .35)) : 3.1 * smooth((k - .4) / .6); hemi.color.setRGB(mix(.66, .97, k), mix(.47, 1, k), mix(.30, .98, k)); hemi.groundColor.setRGB(mix(.40, .52, k), mix(.25, .56, k), mix(.15, .52, k)); hemi.intensity = mix(.95 + .2 * glow, 1.55, k); lamp.intensity = 8.5 * (1 - .9 * k); glow_.color.setRGB(1, mix(.70, .90, k), mix(.37, .76, k)); glow_.intensity = mix(1.5 + 1.2 * glow, 4.2, k); scene.environmentIntensity = mix(.07, .85, k); }
     aim.normalize(); sun.target.position.copy(to); sun.position.copy(to).addScaledVector(aim, 70); Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 5, far: 150 }); c.updateProjectionMatrix(); sun.shadow.normalBias = half * .0016; walls.castShadow = inside && k < .37; shine.dir = [aim.x, aim.y, aim.z]; shine.cast = inside ? mix(.10, .32, k) : .42;
     const f = scene.fog; f.color.copy(inside ? TINT.dim : TINT.out); if (inside) f.color.lerp(TINT.wide, k); f.near = inside ? mix(30, 110, k) : 45; f.far = inside ? mix(200, 2600, k) : 330; scene.background.copy(f.color);
   };
@@ -67,7 +68,7 @@ export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   const show = (time, { focus = null, inside = true, back = 0 } = {}) => {
     t = time; const now = room(t, focus), k = now.k, glow = t > 0 ? smooth(t / 3) : 0; u.uK.value = k; u.uT.value = t; u.uRoom.value.set(now.long, now.half, now.wy); u.uWin.value.set(now.wz, now.wh, t); u.uHigh.value = now.high; u.uBeam.value = .20 * glow * mix(.45, 1, k);
     const swap = pick(focus, t), key = `${now.long},${now.half},${t < TIME.last + .2 ? t : 0}`; if (key !== last || swap) { last = key; place(t, now); S.south.z0 = now.half; S.north.z1 = -now.half; S.east.x0 = now.long; S.top.y0 = FLOOR + now.high; S.door.z0 = t > 0 ? -D.half : 0; S.door.z1 = t > 0 ? D.half : 0; const landed = t > TIME.last; for (const { i, b } of stops) { const r = landed ? SEATS.half * 1.05 : 0, y = seats[i * 7 + 1]; Object.assign(b, { x0: seats[i * 7] - r, x1: seats[i * 7] + r, z0: seats[i * 7 + 2] - r, z1: seats[i * 7 + 2] + r, y0: y, y1: landed ? y + 5.2 : y }); } }
-    lit(inside, t, k, glow); shell.visible = !inside; for (const m of [floor, walls, west, pane, light]) m.visible = inside; light.visible = inside && glow > .02; const far_ = inside && t > TIME.open; outside[0].visible = !far_ || back > .3; outside[1].visible = !far_ || back > .85; mids.visible = fars.visible = inside && t > TIME.fly - 2.6 && back < .85; if (!inside) close.visible = false; if (flowers) flowers.visible = inside && t > TIME.devi; if (folk) folk.group.visible &&= inside || !focus || focus.x > -14; // 看不看得到大家由 realm.js 先说
+    lit(inside, t, k, glow); shell.visible = !inside; for (const m of [floor, walls, west, pane, light]) m.visible = inside; light.visible = inside && glow > .02; const far_ = inside && t > TIME.open; outside[0].visible = !far_ || back > .3; outside[1].visible = !far_ || back > .85; mids.visible = fars.visible = inside && t > TIME.fly - 2.6 && back < .85; if (!inside) close.visible = false; pads.visible = inside && t > TIME.rise && back < .85; if (pads.visible) { for (const n of [0, 1]) { ascending(n, t, a4); const r = a4.S / GIANT.scale * smooth(a4.u * 8); pads.setMatrixAt(n, m4.compose(spot.set(a4.x, a4.y, a4.z), spin.setFromAxisAngle(up, a4.yaw), one.setScalar(Math.max(1e-4, r)))); } one.setScalar(1); pads.instanceMatrix.needsUpdate = true; } if (flowers) flowers.visible = inside && t > TIME.devi; if (folk) folk.group.visible &&= inside || !focus || focus.x > -14; // 看不看得到大家由 realm.js 先说
     if (renderer) { const now_ = `${inside},${k.toFixed(3)},${swap},${flowers !== null}`; if (now_ !== shadowKey || t > 0 && t < TIME.last + .3) { shadowKey = now_; renderer.shadowMap.needsUpdate = true; } } // 影子只在有东西动的时候重画
   };
   show(0, { inside: false });
