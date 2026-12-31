@@ -203,13 +203,13 @@ html:lang(my) *,html:lang(km) *,html:lang(si) *,html:lang(hi) *{letter-spacing:0
 /* 导航面板（#788）：手机竖着拿时只占上半截，人物还看得到；里面可以滚动 */
 #btnNav{position:relative}#btnNav[hidden]{display:none}#btnNav::after{content:"";position:absolute;inset:-6px -5px} /* 手指点得到的范围 44 像素 */
 body.off #btnNav{opacity:.45;cursor:default}
-#navPanel{position:fixed;right:16px;top:calc(56px + var(--safe-t));width:min(348px,calc(100vw - 32px));max-height:calc(100dvh - 72px - var(--safe-t) - var(--safe-b));overflow-y:auto;overscroll-behavior:contain;padding:14px;border-radius:16px;background:rgba(16,20,25,.9);border:1px solid var(--line);z-index:4;scrollbar-width:thin}
+#navPanel{position:fixed;right:16px;top:calc(56px + var(--safe-t));width:min(348px,calc(100vw - 32px));max-height:calc(100dvh - 72px - var(--safe-t) - var(--safe-b));overflow-y:auto;overscroll-behavior:contain;padding:14px;border-radius:16px;background:rgba(16,20,25,.9);border:1px solid var(--line);z-index:4;color-scheme:dark;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
 #navPanel[hidden]{display:none}
-#navPanel h2{font-size:15px;font-weight:600;color:var(--gold);margin:0 0 8px}#navPanel .navWalk+h2{margin-top:18px}
+#navPanel h2{font-size:15px;font-weight:600;color:var(--gold);margin:0 0 8px}#navPanel .navGrid+h2{margin-top:18px}
 #navPanel h3{font-size:12.5px;font-weight:400;color:var(--ink2);margin:12px 0 6px}#navPanel h2+h3{margin-top:0}
 #navPanel button{position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;min-height:48px;padding:7px 12px;text-align:left;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
-#navPanel .navWalk{margin-bottom:6px;padding-right:34px;background:rgba(232,184,106,.09);border-color:rgba(232,184,106,.32)}
-#navPanel .navWalk::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--gold);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+#navPanel .navWalk{padding-right:28px;background:rgba(232,184,106,.09);border-color:rgba(232,184,106,.32)}
+#navPanel .navWalk::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--gold);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
 #navPanel .navGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #navPanel b{font-size:14px;font-weight:500;line-height:1.35}#navPanel small{font-size:11.5px;line-height:1.35;color:var(--ink2)}
 #navPanel i{font-style:normal;font-size:11.5px;color:var(--gold)}
@@ -217,6 +217,7 @@ body.off #btnNav{opacity:.45;cursor:default}
 #navPanel :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media(max-width:680px) and (orientation:portrait){#navPanel{max-height:calc(46dvh - 56px)}}
 .vision #navPanel{display:none}
+@media(max-width:420px){html.ls .brand .name{white-space:normal}.right{gap:6px}} /* 多了一个按钮：长的寺名折行，不叠在按钮下面 */
 #langMenu{position:fixed;right:16px;top:calc(56px + var(--safe-t));padding:6px;border-radius:16px;background:rgba(16,20,25,.9);border:1px solid var(--line);display:none;z-index:4;min-width:150px;max-height:calc(100vh - 72px - var(--safe-t));overflow-y:auto}#langMenu.on{display:block}#langMenu button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink2)}#langMenu button:hover{background:rgba(255,255,255,.05);color:var(--ink)}#langMenu button.cur{color:var(--gold)}
 #effectsPanel{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 #effectsPanel .effectRow{margin:12px 0;padding-bottom:8px;border-bottom:1px solid var(--line)}

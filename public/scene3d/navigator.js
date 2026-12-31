@@ -38,7 +38,9 @@ export function renderNavigator(el, { t, name, lang, at, walk, jump, world = WOR
   const part = (title, tag = 'h2') => el.append(make(tag, '', t(title)));
   el.replaceChildren();
   part('nav_walk');
-  for (const key of exitKeys(world)) el.append(button(world.objects[key].to, 'navWalk', () => walk(key)));
+  const near = make('div', 'navGrid');
+  for (const key of exitKeys(world)) near.append(button(world.objects[key].to, 'navWalk', () => walk(key)));
+  el.append(near);
   part('nav_all');
   for (const { key, maps } of placesOf()) {
     part(key, 'h3');
