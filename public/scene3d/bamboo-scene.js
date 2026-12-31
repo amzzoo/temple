@@ -103,8 +103,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     }
   }
   const offLane = (x, z) => abs(x) > 2.5 && abs(z - CROSS_ROAD.z) > 2.6 && !inPond(x, z) && !Object.values(PAVILIONS).some((p) => abs(x - p.x) < 5.6 && abs(z - p.z) < 4.2);
-  for (let i = 0, n = lowPower ? 420 : 900; i < n; i++) { const edge = r() < .45, x = edge ? (r() < .5 ? -1 : 1) * range(2.4, 4.4) : range(-24, 24), z = range(-58, 58); if (offLane(x, z) && !(abs(x) < 16 && z < -22 && z > -44)) tuft(x, z, range(.14, .42), 0, 4); }
-  for (let i = 0, n = lowPower ? 500 : 1200; i < n; i++) { // 翘起来的落叶
+  for (let i = 0, n = lowPower ? 420 : 600; i < n; i++) { const edge = r() < .45, x = edge ? (r() < .5 ? -1 : 1) * range(2.4, 4.4) : range(-24, 24), z = range(-58, 58); if (offLane(x, z) && !(abs(x) < 16 && z < -22 && z > -44)) tuft(x, z, range(.14, .42), 0, 4); }
+  for (let i = 0, n = lowPower ? 500 : 800; i < n; i++) { // 翘起来的落叶
     const x = i % 3 ? (r() < .5 ? -1 : 1) * range(1.9, 9) : range(-22, 22), z = range(-40, 52); if (inPond(x, z)) continue;
     const a = range(0, TAU), l = range(.1, .22), y = range(.012, .05), hex = [0xc09a45, 0xa77c34, 0x8a6a30, 0xd3b866][(r() * 4) | 0], c = cos(a) * l, s = sin(a) * l;
     bits.tri([x - c, y, z - s], [x - s * .24, .01, z + c * .24], [x + c, y * range(.3, 1.6), z + s], hex);
@@ -161,8 +161,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // ---- 竹 ----
   const few = lowPower ? .62 : 1, n = (v) => Math.max(2, Math.round(v * few));
   const KINDS = {
-    arch: [101, 102].map((s) => clump(s, { culms: n(17), segs: lowPower ? 7 : 8, sides: lowPower ? 3 : 5, cards: n(27), card: [1, 1.65], high: [11.5, 16], reach: [6, 11], lean: 0, root: .9, from: .46, curve: 1.55 })),
-    near: [111, 112, 113].map((s) => clump(s, { culms: n(14), segs: lowPower ? 5 : 6, sides: 3, cards: n(16), card: [1.35, 2.15], high: [9, 15.5], reach: [1.2, 6], lean: null, root: 1.1, from: .22 })),
+    arch: [101, 102].map((s) => clump(s, { culms: n(17), segs: lowPower ? 7 : 8, sides: lowPower ? 3 : 5, cards: n(25), card: [1.05, 1.7], high: [11.5, 16], reach: [6, 11], lean: 0, root: .9, from: .46, curve: 1.55 })),
+    near: [111, 112, 113].map((s) => clump(s, { culms: n(13), segs: lowPower ? 5 : 6, sides: 3, cards: n(14), card: [1.35, 2.15], high: [9, 15.5], reach: [1.2, 6], lean: null, root: 1.1, from: .22 })),
     wall: [121, 122].map((s) => clump(s, { culms: n(8), segs: 3, sides: 3, cards: n(13), card: [2.5, 3.8], high: [10, 17], reach: [1, 5.5], root: 1.6, width: [.09, .15], from: .06 })),
   };
   const all = Object.values(KINDS).flat(), rows = new Map(all.map((k) => [k, []]));

@@ -11,7 +11,7 @@ const { buildScene } = await import('../public/scene3d/bamboo-scene.js');
 test('蒲团一个对一个、朝向照共享地图；面数在预算里（手机更少）', async () => {
   const was = WORLD.courts; setWorld({ map: 'bamboo' });
   try {
-    for (const [low, most] of [[false, 320000], [true, 180000]]) {
+    for (const [low, most] of [[false, 295000], [true, 175000]]) {
       const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower: low });
       const points = cushionLayout(WORLD).flatMap((r) => r.points), seats = b.cushions.meshes.flatMap((m) => m.userData.cushions);
       assert.equal(seats.length, points.length);
