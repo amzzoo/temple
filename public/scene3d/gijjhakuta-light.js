@@ -46,7 +46,7 @@ export function materials(low) {
   return {
     share,
     stone: make('peak-stone', `${ROCK} void main(){ ${HOLE} vec3 m=facing(), g, wide=texture2D(rock,wpos.xz*.047+wpos.y*vec2(.031,.052)).rgb; float slab=step(nor.w,.5); // 石阶：每一块的纹错开，刻平过，细纹淡
-      vec3 t=rocky(m,wpos+slab*vec3(tint.r*31.,0.,tint.g*47.),mix(.27,.37,slab),g); float damp; vec3 c=stony(tint.rgb,m,t,wide,1.-.55*slab,damp), b=tip(m,g,mix(3.2,1.,slab));
+      vec3 real=normalize(cross(dFdx(wpos),dFdy(wpos))), t=rocky(m*.35+abs(real)*sign(m),wpos+slab*vec3(tint.r*31.,0.,tint.g*47.),mix(.27,.37,slab),g); float damp; vec3 c=stony(tint.rgb,m,t,wide,1.-.55*slab,damp), b=tip(m,g,mix(3.2,1.,slab));
       put(day(c,b,sunlit(wpos+m*.09),tint.a*mix(.62,1.08,t.r)),1.); }`),
     // 山坡：草、土、落叶；陡的地方露出岩石。tint.r = 离路多近，g = 干湿，b = 石头、树脚的暗
     hill: make('peak-hill', `uniform sampler2D earth,earthSlope; ${ROCK} void main(){ vec3 m=facing(), e=texture2D(earth,wpos.xz*.30).rgb, w=texture2D(earth,mat2(.8,.6,-.6,.8)*wpos.xz*.061).rgb, r=texture2D(rock,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rgb;
@@ -78,7 +78,7 @@ export function skyMesh() {
         c=mix(c,vec3(1.,.95,.88)+vec3(.12,.05,-.05)*pow(s,3.),smoothstep(.50,.86,k)*.62*smoothstep(.03,.26,u.y)); c+=vec3(1.,.9,.68)*(.5*pow(s,300.)+smoothstep(.99955,.99985,s)); gl_FragColor=vec4(soft(c),1.);
         #include <colorspace_fragment>
       }` }));
-  o.name = 'sky'; o.renderOrder = -2; o.frustumCulled = false; return o;
+  o.name = 'sky'; o.renderOrder = 5; /* 最后画，被挡住的天不用算 */ o.frustumCulled = false; return o;
 }
 
 // 把会挡光的三角形沿太阳方向投到水平面，每格记最高的一点；叶子照叶子的形状透光。list：{ p, casts, uv }

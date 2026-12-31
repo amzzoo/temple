@@ -221,8 +221,9 @@ def land():
     for j in range(H):
         r = R0 * (R1 / R0) ** ((np.arange(S) + .5 + j * S) / (H * S)); x, z = np.outer(r, np.sin(a)).ravel(), np.outer(r, np.cos(a)).ravel(); rows.append(shade(x, z, F, maps, cast).reshape(S, W, S, 3).mean((0, 2)))
         if j % 200 == 0: print('land', j, flush=True)
-    img = Image.fromarray((srgb(np.clip(np.stack(rows), 0, 1)) * 255 + .5).astype(np.uint8)); img.save(ROOT / 'land-raw.png') if '--raw' in sys.argv else None
-    save(img, 'gijjhakuta-land.webp', 66); save(img.resize((1536, 432), Image.LANCZOS), 'gijjhakuta-land-low.webp', 62)
+    a = srgb(np.clip(np.stack(rows), 0, 1)); far = smooth(.55, 1, np.arange(H) / H)[:, None, None]; a = mix(a, nd.gaussian_filter(a, (1.1, 1.1, 0), mode=('nearest', 'wrap', 'nearest')), far)  # 远的在雾里，细碎的不用存
+    img = Image.fromarray((a * 255 + .5).astype(np.uint8)); img.save(ROOT / 'land-raw.png') if '--raw' in sys.argv else None
+    save(img, 'gijjhakuta-land.webp', 54); save(img.resize((1536, 432), Image.LANCZOS), 'gijjhakuta-land-low.webp', 50)
     pack = lambda a, k: base64.b64encode(np.round(np.array(a, float) * k).astype('<i2').tobytes()).decode()
     data = dict(rings=[R0, R1, NA, NR], land=pack(h.ravel(), 100), city=CITY, wall=WALL, gates=GATES, palace=PALACE, homes=pack(homes, 100), trees=pack([(x, CITY['y'], z, s, k) for x, z, s, k in trees] + grove, 50))
     (ROOT / 'public/scene3d/gijjhakuta-far-data.js').write_text('// art/vista/gijjhakuta.py 写的，不要手改：远山的高低、王舍城每间屋、谷里的树（docs/sutra/places/gijjhakuta.md）\nexport default ' + json.dumps(data, separators=(',', ':')) + ';\n', encoding='utf8', newline='\n')
