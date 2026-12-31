@@ -21,6 +21,7 @@ export function mountEffectsPanel(root,effects,t){
  presetRow.append(presetLabel,preset);root.append(presetRow);
  preset.addEventListener('change',()=>{const patch=presetPatch(preset.value,effects.mobile);if(!patch)return;clearTimeout(timer);pending={...pending,...patch};flush();});
  for(const [id,label,param,min,max,step]of EFFECTS){
+  if(id==='bamboo')continue; // 竹林精舍换了画法（bamboo-scene.js），这个开关哪里都不起作用了，不摆出来
   const row=document.createElement('div');row.className='effectRow';
   const title=document.createElement('label'),toggle=document.createElement('input'),name=document.createElement('span');toggle.type='checkbox';toggle.id='effect-'+id;title.htmlFor=toggle.id;title.append(toggle,name);
   toggle.addEventListener('change',()=>change(id,{on:toggle.checked},true));

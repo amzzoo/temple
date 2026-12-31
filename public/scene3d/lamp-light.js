@@ -16,9 +16,9 @@ export const PEAK = { lanterns: 0.55, stand: 0.42, burner: 0.3, wall: 0.6 };   /
 
 // 各种障碍有多高（米）：比灯高的才挡光。和 temple.js 的 SHAPES、MODELS 一样；没列到的当作不挡（宁可漏一点光，也不要黑洞）
 export function blockHeight(name) {
-  if (/^hall[WES]/.test(name)) return 4.4;
-  if (/^court\d+/.test(name)) return 2.8;
-  if (/^lecture\d+Wall/.test(name)) return 3.2;
+  if (/^hall[WES]/.test(name)) return 9.6; // vihara-form.js
+  if (/^court\d+/.test(name)) return 10.5;
+  if (/^lecture\d+Wall/.test(name)) return 10.5;
   if (/^gate[LR]$/.test(name)) return 8.2;
   if (/^stupa$/.test(name)) return 6;
   return 0;
@@ -58,7 +58,7 @@ export function lampSources(world) {
   const hc = hall.length ? { x: (Math.min(...hall.map((b) => b.x0)) + Math.max(...hall.map((b) => b.x1))) / 2, z: (Math.min(...hall.map((b) => b.z0)) + Math.max(...hall.map((b) => b.z1))) / 2 } : null;
   for (const t of lampTops(world)) {
     const y = t.y + LAMP.topFlame, s = { x: t.x, z: t.z, y, r: RADIUS.top, ch: 0 };
-    if (hc && t.y >= LAMP.hall - 0.01) { // 大殿门两侧
+    if (hc && t.hall) { // 大殿门两侧
       const dz = Math.sign(t.z - hc.z) || 1;
       s.oz = t.z + dz * 0.6; s.hall = true;
     }
