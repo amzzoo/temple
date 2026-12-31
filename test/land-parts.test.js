@@ -13,6 +13,7 @@ import { walkable } from '../shared/room.js';
 import { WALK_SPEED } from '../shared/rules.js';
 
 const T = await import('../public/vendor/three.module.min.js');
+const { deckMesh } = await import('../public/scene3d/sunset-deck.js');
 const { orbit } = await import('../public/scene3d/geom.js');
 const { unpack, drawn } = await import('../public/scene3d/landscape.js');
 const { FIGURE_PARTS, GROUND_PARTS, NEAR, FIRST, forgetLand, leading, loadParts, wanted } = await import('../public/scene3d/land-parts.js');
@@ -49,6 +50,7 @@ test('地面第一批就到：走得到的地方脚下都有地面', () => {
     const b = parts.get(k), { geometry, x, y, z } = unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).get(k), m = new T.Mesh(geometry, mat);
     m.position.set(x, y, z); m.updateMatrixWorld(); return m;
   });
+  assert.ok(GROUND_PARTS.includes('path')); { const deck = deckMesh(mat); deck.updateMatrixWorld(); ground.push(deck); } // 落日台跟着 path 一起出现（landscape.js 的 extras）
   for (const [x, z] of [...STOPS.map((s) => [s.x, s.z]), ...outline.map(([x, z]) => [x * .98, z * .98]), ...[21.5, 23, 24, 25, 25.5].flatMap((z) => [-2.8, 0, 2.8].map((k) => [SPIT.x + k, z]))].filter(([x, z]) => walkable(x, z, buildMountain()))) { // 乘 .98 以后落在外面的不算；最后一组是往湖里伸的那段岸
     const y = elevation(x, z), hit = new T.Raycaster(new T.Vector3(x, y + 1, z), new T.Vector3(0, -1, 0)).intersectObjects(ground)[0];
     assert.ok(hit && hit.distance < 1.35, `(${x}, ${z}) 离地 ${hit ? hit.distance - 1 : '没有地面'}`);

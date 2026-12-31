@@ -1,8 +1,8 @@
 {
-  "protocol": 76,
-  "why": "PROTOCOL 76：净琉璃世界墙脚、城台、双阙加台基，挡路的地方变了（#794）",
+  "protocol": 77,
+  "why": "PROTOCOL 77：极乐世界：新地图、化鸟站位、柱位；山水寺院加落日台（#794）",
   "files": {
-    "shared/rules.js": "608bacb867391e7d79886175d20bcb99d4ba3fc98d8f9e91578b8b9b50a61873",
+    "shared/rules.js": "7e0ffad7050ea47553ff8a5dde2a8cb1983d6bafbc5df9c3ed043f1b53ba932c",
     "shared/room.js": "1cfa7f7e9d7637a8b24a778334f445cc773fe88e951c1df7cafed71ddac4db4c",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -14,7 +14,7 @@
     "shared/sweep.js": "77e7a98097b93483295a2eaae80fe2e2b5f81c7350ff0d2204b8566110d5004f",
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
     "shared/bamboo.js": "bc0a9224c794ec86b189eadda0abf3fd77596210dd690a5107224823f3efb420",
-    "shared/land.js": "1d8e839445ed89a75eb9522de2b0016877497421de2c53065a4668d110c53331",
+    "shared/land.js": "027d9921142caa53486a66eae773fd4e2db8a2f05480b9e161883b0cd260010d",
     "shared/sumeru.js": "26d3993371aa5d9538b57f04bd57fbd62c44fd95329c1c418cb3bc28fb3f616b",
     "shared/trayastrimsa.js": "0493945020736b7e76d7ea1fd64d16c495e3b55af39b1b94cd7c009463cddf3d",
     "shared/yama.js": "b1c5a3ce789183390f17a148a3df7386764790d5fcf7fdd1330b2f1662fdb84a",
@@ -27,6 +27,7 @@
     "shared/jingshansong.js": "ef41deb510f435d400690010cd3f185636ff95f6d91808f8e68b42e9c04cae01",
     "shared/nirmanarati.js": "595bcd59d7d11084f20d992421901bf318d281ca3c0b856047c0fe90d5640b1f",
     "shared/paranirmita.js": "7a4c9120e10997846f56b9f7d1cef6905c96e197e5b4a7a904e7d1117c9294e6",
+    "shared/sukhavati.js": "cc9892abebaddf5ee9efcec73769240a7ab5375cff9566f00ff842faf41b3b1a",
     "shared/vaidurya.js": "3521c9b593816bee6d1f40d4540773650656cc9b9797772b3d58272dcce91572",
     "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",

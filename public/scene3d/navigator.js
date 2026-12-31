@@ -9,7 +9,7 @@ import { approachPoint, findPath, flyRoute } from '../shared/room.js';
 // 哪一组。没写的（新加的人间场景）归「历代道场」，所以不会漏
 const GROUP = { bamboo: 'buddha', jeta: 'buddha', gijjhakuta: 'buddha',
   sumeru: 'sumeru', trayastrimsa: 'sumeru', yama: 'sumeru', tushita: 'sumeru', nirmanarati: 'sumeru', paranirmita: 'sumeru', naga: 'sumeru',
-  vaidurya: 'pure' };
+  sukhavati: 'pure', vaidurya: 'pure' };
 export const placesOf = (ids = Object.keys(PLACES.zh)) =>
   ['buddha', 'ages', 'sumeru', 'pure'].map((key) => ({ key: 'nav_' + key, maps: ids.filter((id) => (GROUP[id] || 'ages') === key) }));
 export const exitKeys = (w = WORLD) => Object.keys(w.objects).filter((k) => w.objects[k].to);
