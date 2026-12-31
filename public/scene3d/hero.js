@@ -12,6 +12,7 @@
 //   load: async ({ tier, slots, uniforms, signal, away }) => ({ meshes, textures?, also?, place([现在要画的 spot，近的在前]), dispose() }) }   place 把没用到的收掉（count、visible），不白算顶点；also：一起在背后编译的
 import * as T from '../vendor/three.module.min.js';
 import { WALK_SPEED } from '../shared/rules.js';
+import { createPace } from './pace.js';
 import { HERO_FRAG, HERO_MAX, HERO_VERT, heroUniforms } from './near-far.js';
 
 const MOST = 2, SPARE = 2; // SPARE：成组的多备几格，人走动时新的先换上、旧的再退
@@ -91,12 +92,11 @@ export async function lotusBeds({ key = '莲花', place, air, list, keep, own, l
 }
 const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); };
 const drawn = () => (globalThis.requestAnimationFrame ? new Promise((r) => { const t = setTimeout(r, 200); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); }) : null); // 过了一格
-const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 
 // bring(meshes, textures)：在背后编译好、传好贴图（warm.js 的 arrivals.bring）；after：场景全部到齐以后才开始，不和进门抢
 export function createHeroes({ root, lowPower = false, signal, bring = async () => {}, after = Promise.resolve(), uniforms = heroUniforms(), most = lowPower ? 200000 : 380000 } = {}) {
   const list = [], order = ['hero', 'mid'], at = new T.Vector3(1e9, 0, 0), eye = new T.Vector3(), view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), .9); let lens = null, open = false, dead = false, last = 0, looked = -1e9, scene = 0; after.then(() => { open = true; }, () => {});
-  const pace = []; const slow = () => (pace.length < 40 ? 0 : middle(pace)); // 最近每一格隔了几毫秒（中间的那个）
+  let pace = createPace(), shared = false; const slow = () => pace.slow(); // 每格隔多久；realm.js 用 share 换成全场共用的那一个
   const away3 = (s) => Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z);
 
   // 没有写几米开始下载的：照走路的快慢，留 AHEAD 秒给下载、计算、编译
@@ -141,13 +141,13 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
 
   // camera：镜头（没有就照人的位置排）
   function update(tms, focus, camera) {
-    if (dead || signal?.aborted) return; const dt = tms - last; last = tms; if (dt > 0 && dt < 250) { pace.push(dt); if (pace.length > 90) pace.shift(); }
+    if (dead || signal?.aborted) return; const dt = tms - last; last = tms; if (!shared) pace.see(dt);
     if (focus) at.set(focus.x, focus.y, focus.z); let moved = false;
     for (const p of list) if (p.kit) { // 每格只做这一点：淡入淡出
       const step = Math.max(0, Math.min(dt, 60)) / (p.piece.fade ?? 700); let all = true;
       for (const s of p.slots) { if (!s.spot) continue; if (s.w !== s.want) { s.w = s.want > s.w ? Math.min(1, s.w + step) : Math.max(0, s.w - step); moved = true; } if (!s.w && !s.want) { s.spot = null; continue; } all &&= s.w === s.want; }
       const full = all && p.slots.some((s) => s.spot) && p.slots.every((s) => !s.spot || s.w === 1); if (full !== p.full) { p.full = full; p.kit.full?.(full); } // 整件都换完了：原来的那几个网格连送都不送
-      if (p.on && all && !p.since) { p.since = tms; pace.length = 0; }
+      if (p.on && all && !p.since) { p.since = tms; pace.clear(); }
     }
     if (moved) write();
     if (!focus || !open || tms - looked < 160) return; looked = tms;
@@ -171,5 +171,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     }
     write();
   }
-  return { uniforms, sets: () => [...new Set([uniforms, ...list.map((p) => p.piece.uniforms ?? uniforms)])], add, soon, update, pieces: () => list.map((p) => p.piece), state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, reach: p.piece.spots.filter((s) => away3(s) < p.piece.near).length, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
+  // 全场慢了，先让最近的一件从细的换成中的；没有得换了回传 false（pace.js 接着降分辨率）
+  const ease = () => { const p = list.filter((p) => p.state === 'ready' && p.on && !p.down && !p.piece.light && order.slice(p.tier + 1).some((n) => p.piece.tiers[n])).sort((a, b) => a.d - b.d)[0]; if (p) { p.down = true; p.on = false; } return !!p; };
+  return { uniforms, ease, share(p) { pace = p; shared = true; }, sets: () => [...new Set([uniforms, ...list.map((p) => p.piece.uniforms ?? uniforms)])], add, soon, update, pieces: () => list.map((p) => p.piece), state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, reach: p.piece.spots.filter((s) => away3(s) < p.piece.near).length, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
 }
