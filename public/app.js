@@ -46,7 +46,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, flownAt, takeLeg, glide, landRoute, groundAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, nearObject, airborne } from './shared/room.js';
+import { posAt, flownAt, takeLeg, glide, landRoute, groundAt, topAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, nearObject, airborne } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -648,7 +648,7 @@ const Act = {
     if (!WORLD.fly) return toast(t('fly_no'));
     if (inAir()) return walker.tag() === 'land' ? undefined : land();
     const c = here(S.people.get(S.me));
-    flyOn([{ h: Math.min(WORLD.flyHigh, Math.round((groundAt(c.x, c.z) + FLY_UP) * 100) / 100) }]);
+    flyOn([{ h: Math.min(topAt(c.x, c.z), Math.round((groundAt(c.x, c.z) + FLY_UP) * 100) / 100) }]);
   },
   gassho: () => doAct('gassho'),
   muyu: () => doAct('muyu'),

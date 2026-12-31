@@ -76,11 +76,13 @@ export function clearPath(a, b, w = WORLD) {
 
 // ---------- 飞（#713、#788）：和魔兽一样悬停 ----------
 // 高度 h 是绝对高度，和地图的 elevation 同一个零点（不是离地几米），所以平着飞高度真的不变，前面的坡、山会挡住。
-// 地图写：fly: true；elevation(x, z) 地面多高；flyBounds 活动范围（多边形，没写就是 walk 的外框，外面是远景，#718）；flyHigh 最高飞到哪里；
+// 地图写：fly: true；elevation(x, z) 地面多高；flyBounds 活动范围（多边形，没写就是 walk 的外框，外面是远景，#718）；flyHigh 最高飞到哪里；flyTop(x, z)：各处不一样高的才写（龙宫：城里在海面下，海边在海面上）；
 // flySolid 碰得到的东西：[{ x, z, r, r0?, low?, high, gap? }]，圆柱或环，方的写 hx、hz（半宽，r 是外接圆）；low、high 是离地几米到几米，
 // gap: { a, hw, low } 是环上朝 a 的门道，低于 low 可以过。
 const BODY = .8, HEAD = 1.8, CLEAR = 1, DEEP = 2, EAVE = 3.1, UNDER = .3; // 人离墙至少几米；人多高；悬停时离地至少几米；起飞的地方最多陷在高物的边里几米（贴着墙站）；陷进 UNDER 米以上算站在檐下，头顶最高到 EAVE（各处的檐、篷最低 3.2 米）
+const slim = (o) => !o.hx && !o.r0 && o.r < 3; // 灯、幢、树这种细的：贴着站也可以直着升上去，只是不能再往里（#788）
 export const groundAt = (x, z, w = WORLD) => (w.elevation ? w.elevation(x, z) : 0);
+export const topAt = (x, z, w = WORLD) => (w.flyTop ? w.flyTop(x, z) : w.flyHigh); // 这里最高飞到哪里（绝对高度）
 function inBounds(x, z, w) {
   const g = geo(w);
   if (!g.sky) { const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); g.sky = w.flyBounds || [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; }
@@ -112,13 +114,13 @@ const alongLeg = (a, b, s) => { // 从 a 出发 s 秒以后在哪里：平的、
 const STEP = .05; // 每隔几秒查一次（0.7 米）
 // slack：碰到几米以内不算。停在半路的那一点还要取整到公分，所以找的时候比查的时候严一点
 export function glide(a, b, w = WORLD, land = false, slack = .008) {
-  const to = { x: b.x, z: b.z, h: land ? b.h : Math.min(b.h, Math.max(a.h, w.flyHigh)) }, inside = inBounds(a.x, a.z, w);
+  const to = { x: b.x, z: b.z, h: land ? b.h : Math.min(b.h, Math.max(a.h, topAt(a.x, a.z, w), topAt(b.x, b.z, w))) }, inside = inBounds(a.x, a.z, w);
   const ex = to.x - a.x, ez = to.z - a.z, l2 = ex * ex + ez * ez || 1;
   const near = (w.flySolid || []).filter((o) => { const k = Math.min(1, Math.max(0, ((o.x - a.x) * ex + (o.z - a.z) * ez) / l2)), r = o.r + BODY; return (a.x + ex * k - o.x) ** 2 + (a.z + ez * k - o.z) ** 2 < r * r; });
-  const look = (p) => { const up = p.h - groundAt(p.x, p.z, w); return { p, up, deep: near.map((o) => depthIn(o, p.x, p.z, up)) }; };
+  const look = (p) => { const up = p.h - groundAt(p.x, p.z, w); return { p, up, over: w.flyTop ? p.h - w.flyTop(p.x, p.z) : 0, deep: near.map((o) => depthIn(o, p.x, p.z, up)) }; };
   const ok = (was, now) => (inBounds(now.p.x, now.p.z, w) || (!inside && Math.hypot(now.p.x - a.x, now.p.z - a.z) < 3))
-    && (land ? now.up > -.05 : now.up >= CLEAR - slack || now.up >= was.up - 1e-6)
-    && now.deep.every((d, i) => d <= slack || (d <= was.deep[i] + 1e-6 && (d <= UNDER || land || now.up <= was.up + 1e-6 || now.up + HEAD <= EAVE)));
+    && (land ? now.up > -.05 : now.up >= CLEAR - slack || now.up >= was.up - 1e-6) && (now.over <= slack || now.over <= was.over + 1e-6)
+    && now.deep.every((d, i) => d <= slack || (d <= was.deep[i] + 1e-6 && (d <= (slim(near[i]) ? BODY : UNDER) || land || now.up <= was.up + 1e-6 || now.up + HEAD <= EAVE)));
   const T = legTime(a, to); let was = look(a), s0 = 0;
   for (let k = 1, n = Math.ceil(T / STEP); k <= n; k++) {
     const s1 = Math.min(T, k * STEP), now = look(k === n ? to : alongLeg(a, to, s1));
@@ -137,18 +139,18 @@ function flyTo(a, b, w) {
 // 站在 a（没有 h）或悬停在 a，飞过去落在 b 要送的几段：先升到飞得过去的高度，平飞，再直着落。飞不到是 null
 export function flyRoute(a, b, w = WORLD, turn = true) {
   if (!walkable(b.x, b.z, w)) return null;
-  const floor = groundAt(a.x, a.z, w), from = { x: a.x, z: a.z, h: a.h ?? floor }, foot = groundAt(b.x, b.z, w);
-  for (let h = a.h ?? Math.min(w.flyHigh, floor + FLY_UP); ; h = Math.min(w.flyHigh, h + 4)) {
+  const floor = groundAt(a.x, a.z, w), from = { x: a.x, z: a.z, h: a.h ?? floor }, foot = groundAt(b.x, b.z, w), high = Math.min(topAt(a.x, a.z, w), topAt(b.x, b.z, w));
+  for (let h = a.h ?? Math.min(high, floor + FLY_UP); ; h = Math.min(high, h + 4)) {
     const top = { ...from, h }, over = { x: b.x, z: b.z, h };
     if (h !== from.h && !glide(from, top, w).clear) return a.h === undefined || !turn ? null : via(from, b, foot, w); // 头顶有东西：再高也一样
     if (glide(top, over, w).clear && glide(over, { ...over, h: foot }, w, true).clear)
       return [...(h !== from.h ? [{ h: r2(h) }] : []), ...(Math.hypot(b.x - a.x, b.z - a.z) > .05 ? [{ x: b.x, z: b.z }] : []), { x: b.x, z: b.z, land: true }].map((m) => ({ ...m, fly: true }));
-    if (h >= w.flyHigh) return a.h === undefined || !turn ? null : via(from, b, foot, w);
+    if (h >= high) return a.h === undefined || !turn ? null : via(from, b, foot, w);
   }
 }
 // 直着飞不过去的时候（只给导航用，手动飞碰到就停）：升到顶，在旁边找一个点转一次弯；落脚处头顶有东西（门洞里）就先在外面降低，再低低地飞进去；自己头顶有东西（树下、檐下）就先平着飞出来
 function via(a, b, foot, w) {
-  const high = w.flyHigh, up = (p, h = high) => ({ x: p.x, z: p.z, h }), low = foot + FLY_UP, top = up(a), send = (list) => list.map((m) => ({ ...m, fly: true }));
+  const high = Math.min(topAt(a.x, a.z, w), topAt(b.x, b.z, w)), up = (p, h = high) => ({ x: p.x, z: p.z, h }), low = foot + FLY_UP, top = up(a), send = (list) => list.map((m) => ({ ...m, fly: true }));
   if (a.h !== high && !glide(a, top, w).clear) {
     for (const p of around(a, 24)) { const q = up(p, a.h); if (p.r && inBounds(q.x, q.z, w) && glide(q, up(q), w).clear && glide(a, q, w).clear) { const rest = via(q, b, foot, w); return rest && [...send([{ x: q.x, z: q.z }]), ...rest]; } }
     return null;
@@ -186,7 +188,7 @@ export function landRoute(a, w = WORLD) {
   return null;
 }
 // 悬停在这里行不行（重启读存档用）
-const canHover = (p, w) => w.fly === true && Number.isFinite(p.h) && inBounds(p.x, p.z, w) && p.h <= w.flyHigh + .01 && p.h - groundAt(p.x, p.z, w) >= CLEAR - .1 && !(w.flySolid || []).some((o) => depthIn(o, p.x, p.z, p.h - groundAt(p.x, p.z, w)) > .05);
+const canHover = (p, w) => w.fly === true && Number.isFinite(p.h) && inBounds(p.x, p.z, w) && p.h <= topAt(p.x, p.z, w) + .01 && p.h - groundAt(p.x, p.z, w) >= CLEAR - .1 && !(w.flySolid || []).some((o) => depthIn(o, p.x, p.z, p.h - groundAt(p.x, p.z, w)) > .05);
 // 此刻在哪里；在空中就带高度 h
 export function flownAt(p, t) {
   if (!airborne(p, t)) return posAt(p, t);
