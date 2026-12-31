@@ -5,7 +5,7 @@ const common = (s, soft = 'lavapipe') => ({ ref: ok(s.ref || list.ref || process
 const shots = (list.shots || []).map((s) => { const { ref, gl } = common(s, 'swiftshader'), name = ok(s.name || ok(s.map, /^[a-z]+$/, 'map'), /^[\w-]+$/, 'name'), { ref: _, ...job } = s; return { name, ref, gl, job: JSON.stringify({ ...job, name, gl }) }; });
 const parts = [], films = [], looks = (list.looks || []).map((f) => ({ name: ok(f.scene, /^[a-z]+$/, 'scene'), ...common(f) }));
 for (const f of list.films || []) {
-  const { ref, gl } = common(f), file = ok(f.film, /^scripts\/(ci\/films|video\/scenes)\/[\w-]+\.mjs$/, 'film'), film = (await import(pathToFileURL(path.join(root, file)))).default, name = ok(f.name || path.basename(file, '.mjs'), /^[\w-]+$/, 'name'), chunk = f.chunk || 60;
+  const { ref, gl } = common(f, 'swiftshader'), file = ok(f.film, /^scripts\/(ci\/films|video\/scenes)\/[\w-]+\.mjs$/, 'film'), film = (await import(pathToFileURL(path.join(root, file)))).default, name = ok(f.name || path.basename(file, '.mjs'), /^[\w-]+$/, 'name'), chunk = f.chunk || 30;
   film.shots.forEach((s, shot) => { const n = Math.round(s.secs * 30), k = Math.ceil(n / chunk); for (let i = 0; i < k; i++) { const from = Math.round(n * i / k), to = Math.round(n * (i + 1) / k); parts.push({ name: `${name}-${String(shot).padStart(2, '0')}-${String(from).padStart(4, '0')}`, ref, gl, job: JSON.stringify({ film: file, shot, from, to, gl, scale: f.scale }) }); } });
   films.push({ name, film: file });
 }
