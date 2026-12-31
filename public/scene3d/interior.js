@@ -33,7 +33,7 @@ export function hall(box,rod,diya,ring,lamp,z){
    }
    if(j)for(let a=0;a<5;a++)box(a%2?wood:edge,x,2.56,z-27.67+a*.032,1.46-.275*a,1.46-.275*a,.08,0,0,Math.PI/4)
  }
- rod(0x9c6a30,0,2.68,z-27.44,3.7,.3,3.7,Math.PI/2) // 背光的底盘，光芒钉在上面
+ rod(0x9c6a30,0,2.68,z-27.5,3.7,.44,3.7,Math.PI/2) // 背光的底盘，光芒钉在上面
  for(let i=0;i<56;i++){
    const a=i*Math.PI/28
    box(i%2?gold:0xe19b38,2.026*Math.sin(a),2.68+2.026*Math.cos(a),z-27.19,.239,.13,.082,0,0,-a)
