@@ -112,7 +112,7 @@ export function geometry(g, count) {
 // light(x, z)：没有影子贴图的地方自己说这里照到几成太阳（1 = 照灯的亮度）
 // play(秒)：回传 { monks: [{ pose, seen, feet?, sit?, mid? }], things: [3×4 或 null] }，照挂钟算，所以大家看到的一样
 export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null, flat = false, bounce = [0, 0, 0] }) {
-  const group = new T.Group(); group.name = 'bhikkhus'; const life = new AbortController(), stop = life.signal, rows = monks.length + 1, table = pal(), shared = { pal: { value: table }, bounce: { value: new T.Vector3(...bounce) } }, shadows = createShadows(); group.add(shadows.mesh);
+  const group = new T.Group(); group.name = 'bhikkhus'; group.userData.empty = () => !play(now()).monks.some((m) => m.seen > 0); const life = new AbortController(), stop = life.signal, rows = monks.length + 1, table = pal(), shared = { pal: { value: table }, bounce: { value: new T.Vector3(...bounce) } }, shadows = createShadows(); group.add(shadows.mesh);
   table.image = { data: new Float32Array(WIDE * rows * 4), width: WIDE, height: rows }; const data = table.image.data;
   monks.forEach((m, i) => { const at = (i * WIDE + MORE) * 4, f = m.face; data.set([f.young ?? 0, f.old ?? 0, f.age, f.brow ?? 0, ...m.tone, 0, ...m.robe, 1, ...m.skirt, 1], at); });
   const kinds = [...new Set(monks.map((m) => m.kind))].map((kind) => ({ kind, who: monks.flatMap((m, i) => (m.kind === kind ? [i] : [])), rig: null, folds: null, head: null, sets: [null, null, null], fails: 0 }));
