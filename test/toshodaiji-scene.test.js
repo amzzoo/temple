@@ -11,7 +11,7 @@ let asked = 0; globalThis.fetch = async () => { asked++; throw new Error('不用
 const { buildScene } = await import('../public/scene3d/toshodaiji-scene.js'), { SUN } = await import('../public/scene3d/toshodaiji-look.js');
 const { armLength } = await import('../public/scene3d/geom.js');
 const w = buildToshodaiji(), scenes = {}; for (const low of [false, true]) { const scene = new T.Scene(); scenes[low] = { scene, b: await buildScene({ scene, renderer: null, lowPower: low }) }; }
-const AIR = ['sky', 'contact', 'tuft'], solidOf = (b) => { const out = []; b.root.traverse((o) => { if (o.isMesh && !AIR.includes(o.name)) out.push(o); }); return out; }; // 天、影、枯草不是挡路的东西
+const AIR = ['sky', 'contact', 'tuft'], monk = (o) => !!o && (o.name === 'bhikkhus' || monk(o.parent)), solidOf = (b) => { const out = []; b.root.traverse((o) => { if (o.isMesh && !monk(o) && !AIR.includes(o.name)) out.push(o); }); return out; }; // 天、影、枯草不是挡路的东西；走动的比丘 toshodaiji-monks.test.js 另外查
 function triangles(o, each) { // 每个三角形的世界坐标
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
   for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {

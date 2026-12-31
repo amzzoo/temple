@@ -6,7 +6,7 @@ import { place, stack } from './foguang-kit.js';
 import { uvIn } from './sanchi-relief.js';
 import { quad, tri } from './sanchi-stupa.js';
 
-const PI = Math.PI, RED = 0xb8714c, PALE = 0xc58f66, blank = uvIn('plain', .5, .5), forms = new Map();
+const PI = Math.PI, RED = 0xb58c76, PALE = 0xc6a78c, blank = uvIn('plain', .5, .5), forms = new Map();
 const lump = (q) => { const g = q.index ? q.toNonIndexed() : q; const n = g.attributes.position.count, u = new Float32Array(n * 2); for (let i = 0; i < n; i++) u.set(blank, i * 2); g.setAttribute('uv', new T.BufferAttribute(u, 2)); return g; };
 const form = (k, f) => { if (!forms.has(k)) forms.set(k, lump(f())); return forms.get(k); }, rim = () => form('rim', () => new T.TorusGeometry(1, .13, 6, 28));
 const put = (b, g, m, c = RED) => b.put(g, c, m, { keepUv: true, wobble: .05 });
