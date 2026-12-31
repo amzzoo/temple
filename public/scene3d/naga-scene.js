@@ -199,6 +199,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     const S = await import('./seastair-hero.js'), was = () => root.children.filter((o) => /^stair-rail(-depth|-far|-cut)?$/.test(o.name));
     return { key: '入海宝阶', near: 12, far: 15, fade: 900, tiers: { hero: { slots: 2, faces: 2 * 11700 }, mid: { slots: 2, faces: 2 * 3500 } }, spots: S.spots(), load: async ({ tier, slots, uniforms, away }) => S.load({ made: await away('seastair-carve.js', 'carve', tier !== 'hero'), material: mat.solid, cut: mat.cut, was: was(), slots, uniforms }) };
   });
+  if (!lowPower) for (const i of [0, 1]) heroes.soon(async () => (await import('./naga-way-hero.js')).pieces({ mat, was: (re) => root.children.filter((o) => re.test(o.name)) })[i]); // 路边的幢幡、大殿的座（#783）
   return {
     root, get heroes() { return heroes; }, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
     update, holes,

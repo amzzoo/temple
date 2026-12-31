@@ -39,6 +39,7 @@ export function terrain(low) {
 
 // ---------- 三道宝阶 ----------
 export const FLIGHTS = [[STAIRS.z0, REST.z0], [REST.z1, STAIRS.z1]]; // 两段
+const INLAY = { gold: ['lapis', 1.2], silver: ['lapis', 1.1], lapis: ['silver', .8] }; // 级面那一线的地色
 export function stairs(low) {
   const m = new Relief(), ramp = { 金: ['gold', .96], 银: ['silver', .92], 琉璃: ['lapis', 1.35] }, N = low ? 64 : 120; // 一段的级数：一级高约 19 厘米
   for (const [a, b] of FLIGHTS) {
@@ -47,7 +48,8 @@ export function stairs(low) {
       const z = a - i * t, y = y0 - (i + .5) * r;
       for (const [k, x0, x1] of [[0, -7.35, -3.35], [1, -2.55, 2.55], [2, 3.35, 7.35]]) {
         const [key, tint] = ramp[STAIRS.lanes[k].stone];
-        m.ink(key, tint * (i % 2 ? .94 : 1)).quad([x0, y, z], [x1, y, z], [x1, y, z - t], [x0, y, z - t], UP); m.ink(key, tint * .58).quad([x1, y - r, z - t], [x0, y - r, z - t], [x0, y, z - t], [x1, y, z - t]);
+        m.ink(key, tint * (i % 2 ? .94 : 1)).quad([x0, y, z], [x1, y, z], [x1, y, z - t], [x0, y, z - t], UP); const riser = [[x1, y - r, z - t], [x0, y - r, z - t], [x0, y, z - t], [x1, y, z - t]], w = Math.round((x1 - x0) / 2.03 * 8) / 8; m.ink(key, tint * .58); if (low) m.quad(...riser); else m.strip(riser, 'petal', 0, w); // 级面、级边的镶嵌远处也看得到（近处的在 seastair-carve.js）：唇下一排莲瓣，级面一线嵌宝，正在近处那一排花的下面
+        if (!low) { const q = z - t + .29; m.ink(...INLAY[key]).strip([[x0 + .12, y + .006, q + .045], [x1 - .12, y + .006, q + .045], [x1 - .12, y + .006, q - .045], [x0 + .12, y + .006, q - .045]], 'gems', 0, Math.round((x1 - x0) / 1.44 * 8) / 8); }
         if (!low) m.ink('gold', k === 1 ? .6 : .9).quad([x0, y + .008, z - t + .04], [x1, y + .008, z - t + .04], [x1, y + .008, z - t], [x0, y + .008, z - t], UP);
       }
     }

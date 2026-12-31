@@ -86,8 +86,9 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   seedAt(58); for (const [k, list] of Object.entries(GROVES)) list.forEach(([x, z, r], i) => forest[size(r)].push([x, elevation(x, z), z, kinds[k][i % kinds[k].length], span(.92, 1)]));
   const around = (l, c, k, key, skip) => { for (let i = 0; i < c; i++) { const a = (i + span(.15, .85)) / c * TAU, x = l.x + Math.cos(a) * (l.rx + k), z = l.z + Math.sin(a) * (l.rz + k); if (outside(x, z) > 1.8 && !skip(x, z)) forest[['tier', 'great', 'weep', 'tier', 'bloom'][i % 5]].push([x, elevation(x, z) - 1, z, kinds[key][i % kinds[key].length], span(.85, 1.1)]); } }; // 云边外的
   around(roam, 26, 4, 'play', (x, z) => z > 166 || Math.abs(x - pathX(z)) < 24 || PEAKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 5)); around(peak, 20, 4, 'pool', (x, z) => x > -24 && z > 20 || Math.abs(x - pathX(z)) < 20 && z < 0); around(high, 15, 4, 'shade', (x, z) => x > 8 || z > -118); around(high, 15, 4, 'clear', (x, z) => x < 40 || z > -118);
-  const lod = lowPower ? 1 : 2, reach = lowPower ? 18 : 40;
+  const lod = lowPower ? 1 : 2, reach = lowPower ? 18 : 40, trees = [];
   for (const [k, list] of Object.entries(forest)) { const near = gemTree(k, lod), rough = gemTree(k, 0), rows = list.map(([x, y, z, , s]) => [x, y, z, rnd() * TAU, s]), bark = list.map((t) => t[3][0]), leaf = list.map((t) => t[3][1]);
+    rows.forEach(([x, y, z, turn, size], i) => trees.push({ kind: k, x, y, z, turn, size, bark: bark[i % bark.length] }));
     swaps.near(many('tree-trunk-' + k, near.wood, mat.bark, rows, bark), reach); swaps.far(many('tree-trunk-far-' + k, rough.wood, mat.bark, rows, bark), reach); swaps.near(many('tree-crown-' + k, near.crown, mat.leaf, rows, leaf), reach); swaps.far(many('tree-crown-far-' + k, rough.crown, mat.leaf, rows, leaf), reach); await fin.rest(); }
   // 二妙山上的四树林（「於彼山中有四樹林」），膩青影林里的殿舍放青光（「色如青雲」）；别的山头上几座楼阁
   seedAt(77); const wood = [], woodTint = [], homes = [];
@@ -118,6 +119,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   const heroes = createHeroes({ root, lowPower, signal, bring, after }); // 走近时佛塔换上高精度的（#783）
   heroes.add(whole({ key: 'stupa', file: 'stupa-hero.js', at: { x: STUPA.x, y: high.y, z: STUPA.z }, reach: [12, 22, 12], near: 27, far: 32, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 22500 } }, was: () => root.children.filter((o) => ['stupa', 'pearls'].includes(o.name)) }));
   heroes.soon(async () => (await import('./native-hero.js')).horn({ at: { x: HORN.x, y: peak.y, z: HORN.z }, was: () => root.children.filter((o) => o.name === 'horn') })); // 角峰：七宝的节、七重枸栏
+  if (!lowPower) for (const i of [0, 1]) heroes.soon(async () => (await import('./yama-way-hero.js')).pieces({ mat, trees, gates: on(GATES), was: (re) => root.children.filter((o) => re.test(o.name)) })[i]); // 主路两边的宝铃树、路中间的宝门
   heroes.soon(() => lotusBeds({ place: 'yama', slots: { mid: 6 }, air: AIR, low: lowPower, own: { peek, clock }, was: () => root.children.filter((o) => ['lotus', 'pads'].includes(o.name)), // 池里的四色莲花，荷叶一起换
     list: flowers.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.yama.kinds[i % 5]; return { kind, tone, x, y, z, turn, size: s * LOTUS.yama.r }; }),
     keep: (x, z) => { const r = Math.hypot(x - POOL.x, z - POOL.z); return PONDS.some((p) => Math.hypot((x - p.x) / (p.rx - 1.2), (z - p.z) / (p.rz - 1.2)) < 1) || r > 28 && r < POOL.r - 1.2 && Math.hypot(x - HORN.x, z - HORN.z) > HORN.r + 2.6; } }));

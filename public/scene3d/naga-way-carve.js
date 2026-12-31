@@ -1,4 +1,4 @@
-// 静山寺 · 龙宫主路两边的幢幡、大殿里一排排的座和座前的几，高精度形体（#783 第 20、21 件）。只有数字，worker 里算；装起来在 way-hero.js。
+// 静山寺 · 龙宫主路两边的幢幡、大殿里一排排的座和座前的几，高精度形体（#783 第 20、21 件）。只有数字，worker 里算；装起来在 naga-way-hero.js。
 // 幢幡：「則建幢幡」；座：「所坐師子座，各各嚴麗」「敷諸坐具」（佛说海龙王经，出处见 docs/sutra/places/naga.md）。样子、嵌什么宝是设计。
 // 外形、颜色、次序照原来那几件（naga-kit 的 banner、meal，naga-parts.js 的 seatRow），只加细雕。
 import { Profile, TAU, circle, mix, smooth } from './carve-kit.js';
@@ -19,7 +19,7 @@ const flower = (m, f, r, jewel, n, low, petal = 'bright') => m.at(f, () => { if 
 // 高 6.13（场景里放大 1.6 倍）；幡面朝 +z，挂在杆前面
 function banner(low) {
   const m = raw('banner', low), g = ink('bright'), n = low ? 8 : 18;
-  m.at({ o: [0, 0, 0], x: [.62, 0, 0], y: [0, .86, 0], z: [0, 0, .62] }, () => m.tag('foot', () => { // 脚：原来是一块方墩，占的地方一样大
+  m.at({ o: [0, 0, 0], x: [.47, 0, 0], y: [0, .86, 0], z: [0, 0, .47] }, () => m.tag('foot', () => { // 脚：原来是一块方墩，占的地方一样大
     m.sweep(new Profile(.48, 0, ink('deep')).to(.5, .03).to(.5, .07).to(.45, .1, ink('lapis')).to(.45, .19).to(.49, .21, g).to(.49, .25).to(.42, .29).to(.2, .32).to(.14, .36), circle(low ? 12 : 24));
     for (const [k, r0, y0, L, lean, key, t] of [[10, .2, .34, .26, 1.0, 'shell', 0], [10, .16, .36, .27, .62, 'coral', .5], [8, .11, .38, .26, .3, 'shell', 0]]) for (let i = 0; i < k; i++) m.at(face((i + t) / k * TAU, r0, y0, 1, lean), () => m.petal({ w: .088, L, curl: .05, cup: .3, belly: .035, ink: ink(key), rim: g, nu: low ? 2 : 4, nv: low ? 2 : 4 }));
     if (!low) for (let i = 0; i < 12; i++) m.at(stud(i / 12 * TAU, .45, .145), () => (i % 2 ? m.ball(.02, ink('pearl'), 5, 2) : m.gem({ rx: .045, ry: .032, h: .025, c: C[['coral', 'aqua', 'crystal'][i / 2 % 3]], n: 6, dome: 1, gold: g })));
@@ -30,17 +30,17 @@ function banner(low) {
   });
   // 幡：三节，一节一幅，节和节之间一道嵌宝的金板；面上顺着织一条龙（浮雕贴图的 dragon），两边金绦，水里轻轻鼓着
   // 左右、前后的弯照原来那一幅，换的时候轮廓不跳
-  const W = .333, top = 4.82, cut = [4.82, 3.85, 2.88, 1.92], cx = (y) => .125 * cos((y - 4.2) / 1.46 * PI), z = (x, y) => .152 + .1 * cos((y - 2.74) / 1.12 * PI) + .02 * cos(x * 4) + .009 * sin(x * 24 + y * 1.6) * smooth(4.8, 4, y), slope = (x, y) => (z(x, y + .02) - z(x, y - .02)) / .04;
+  const W = .4, top = 4.82, cut = [4.82, 3.85, 2.88, 1.92], cx = (y) => .125 * cos((y - 4.2) / 1.46 * PI), z = (x, y) => .152 + .1 * cos((y - 2.74) / 1.12 * PI) + .02 * cos(x * 4) + .009 * sin(x * 24 + y * 1.6) * smooth(4.8, 4, y), slope = (x, y) => (z(x, y + .02) - z(x, y - .02)) / .04;
   m.tag('cloth', () => { for (let i = 0; i < 3; i++) { const y0 = cut[i] - .05, y1 = cut[i + 1] + .05, nx = low ? 2 : 8, ny = low ? 3 : 7; for (const s of [-1, 1]) {
-    m.sheet(nx, ny, (u, v) => { const x = mix(-W + .04, W - .04, u) * s, y = mix(y0, y1, v); return { p: [cx(y) + x, y, z(x, y) + s * .006], n: [-(z(x + .01, y) - z(x - .01, y)) / .02 * s, -slope(x, y) * s, s], uv: [(top - y) / (2 * W * 1024 / 160), .06 + .88 * (s > 0 ? u : 1 - u)], ao: .85 + .15 * cos(x * 24 + y * 1.6) }; }, { ink: ink('silk', 1.05, DRAGON) });
-    for (const e of [-1, 1]) m.sheet(1, ny, (u, v) => { const x = e * mix(W - .045, W + .01, u), y = mix(y0, y1, v); return { p: [cx(y) + x, y, z(x, y) + s * .012], n: [0, -slope(x, y) * s, s] }; }, { ink: g }); } } });
+    m.sheet(nx, ny, (u, v) => { const x = mix(-W + .055, W - .055, u) * s, y = mix(y0, y1, v); return { p: [cx(y) + x, y, z(x, y) + s * .006], n: [-(z(x + .01, y) - z(x - .01, y)) / .02 * s, -slope(x, y) * s, s], uv: [(top - y) / (2 * W * 1024 / 160), .06 + .88 * (s > 0 ? u : 1 - u)], ao: .85 + .15 * cos(x * 24 + y * 1.6) }; }, { ink: ink('silk', 1.05, DRAGON) });
+    for (const e of [-1, 1]) m.sheet(1, ny, (u, v) => { const x = e * mix(W - .06, W + .01, u), y = mix(y0, y1, v); return { p: [cx(y) + x, y, z(x, y) + s * .012], n: [0, -slope(x, y) * s, s] }; }, { ink: g }); } } });
   m.tag('bars', () => cut.forEach((y, i) => { const h = i === 0 || i === 3 ? .045 : .056, c = z(0, y), o = cx(y), q = low ? [[.6, 1], [-.6, 1], [-.6, -1], [.6, -1]] : [[1, .5], [.6, 1], [-.6, 1], [-1, .5], [-1, -.5], [-.6, -1], [.6, -1], [1, -.5]]; m.sheet(q.length, 1, (u, v) => { const [a, b] = q[Math.round(u * q.length) % q.length]; return { p: [o + mix(-W - .04, W + .04, v), y + b * h, c + a * .034], n: [0, b, a] }; }, { ink: g, wrap: true });
-    for (const s of low ? [1] : [-1, 1]) for (let k = 0; k < 5; k++) { if (low && k % 2) continue; m.at({ o: [o + (k - 2) * .142, y, c + s * .034], x: [s, 0, 0], y: [0, 0, s], z: [0, -1, 0] }, () => (k % 2 ? m.ball(.02, ink('pearl'), 6, 3) : m.gem({ rx: .044, ry: .03, h: .024, c: C[['lapis', 'aqua', 'lapis'][k / 2]], n: 8, dome: low ? 1 : 2, gold: ink('gold') }))); }
+    for (const s of low ? [1] : [-1, 1]) for (let k = 0; k < 5; k++) { if (low && k % 2) continue; m.at({ o: [o + (k - 2) * .165, y, c + s * .034], x: [s, 0, 0], y: [0, 0, s], z: [0, -1, 0] }, () => (k % 2 ? m.ball(.02, ink('pearl'), 6, 3) : m.gem({ rx: .044, ry: .03, h: .024, c: C[['lapis', 'aqua', 'lapis'][k / 2]], n: 8, dome: low ? 1 : 2, gold: ink('gold') }))); }
     for (const s of [-1, 1]) m.at(up(o + s * (W + .05), y, c), () => m.ball(.032, ink('coral', 1.05), low ? 5 : 7, low ? 3 : 4)); }));
   m.tag('bells', () => { for (const s of [-1, 1]) { const x = s * .53, y0 = 4.95; if (!low) beads(m, (t) => [x, y0 - t * .5, .03], 10, .017, low); else m.tube([[x, y0, .03], [x, 4.43, .03]], [.012], ink('pearl'), 3); // 横杆两头的两口金铃，地方照原来的
     m.at(up(x, 4.2, .03), () => { m.sweep(new Profile(.066, .01, g).to(.082, 0).to(.085, .015).to(.07, .035).to(.062, .07, ink('coral')).to(.06, .09).to(.056, .1, g).to(.045, .17).to(.02, .215).to(.018, .24).to(0, .26), circle(low ? 6 : 12)); m.at(up(0, -.025, 0), () => m.ball(.022, ink('coral'), 6, 3)); }); } });
   // 幡尾：五片尖的，尖上各一颗水滴、一把流苏
-  m.tag('tail', () => { for (let i = 0; i < 5; i++) { const x = cx(cut[3]) + (i - 2) * .136, y = cut[3] - .035, L = i % 2 ? .13 : .18, c = z(x - cx(cut[3]), y); for (const s of [-1, 1]) m.at({ o: [x, y, c + s * .005], x: [s, 0, 0], y: [0, -1, 0], z: [0, 0, s] }, () => m.sheet(low ? 1 : 2, low ? 1 : 4, (u, v) => { const a = u * 2 - 1, w = .064 * (1 - v ** 2); return { p: [a * w, L * v, .012 * (1 - a * a)], n: [a * .3, 0, 1], ink: !low && (v > .8) ? g : ink(i % 2 ? 'lapis' : 'silk', 1.1) }; }, { ink: ink(i % 2 ? 'lapis' : 'silk', 1.1) })); drop(m, x, y - L - .03, c, .028, ['aqua', 'crystal', 'coral', 'crystal', 'aqua'][i], low); } });
+  m.tag('tail', () => { for (let i = 0; i < 5; i++) { const x = cx(cut[3]) + (i - 2) * .163, y = cut[3] - .035, L = i % 2 ? .13 : .18, c = z(x - cx(cut[3]), y); for (const s of [-1, 1]) m.at({ o: [x, y, c + s * .005], x: [s, 0, 0], y: [0, -1, 0], z: [0, 0, s] }, () => m.sheet(low ? 1 : 2, low ? 1 : 4, (u, v) => { const a = u * 2 - 1, w = .076 * (1 - v ** 2); return { p: [a * w, L * v, .012 * (1 - a * a)], n: [a * .3, 0, 1], ink: !low && (v > .8) ? g : ink(i % 2 ? 'lapis' : 'silk', 1.1) }; }, { ink: ink(i % 2 ? 'lapis' : 'silk', 1.1) })); drop(m, x, y - L - .03, c, .028, ['aqua', 'crystal', 'coral', 'crystal', 'aqua'][i], low); } });
   // 宝盖：扁圆的一顶，顶上叠莲，檐下一圈垂幔、珠串
   const oval = (y) => ({ o: [0, y, .03], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, .5] }), at = (a, r) => [cos(a) * r, sin(a) * r * .5 + .03];
   m.tag('canopy', () => {
@@ -59,11 +59,11 @@ function banner(low) {
 // 一座：莲台、束腰、靠背的框。原点在莲台正中、台面上；朝 +x。五座共用一份，坐垫、靠背上的莲一座一色，在 row 里
 const ARCH = (t, k = 0) => [-.82, .62 + sin(t) * (.952 + k), cos(t) * (.56 + k)];
 function seat(low) {
-  const m = raw('seat', low), g = ink('gold'), n = low ? 14 : 28;
+  const m = raw('seat', low), g = ink('gold'), n = low ? 14 : 24;
   m.tag('dais', () => {
-    m.sweep(new Profile(.78, 0, g).to(.8, .015).to(.8, .05).to(.77, .065).to(.77, .085).to(.72, .1).to(.6, .13).to(.575, .17, ink('navy', 1.2)).to(.565, .31).to(.6, .33, g).to(.63, .35).to(.6, .37).to(.66, .42).to(.8, .465).to(.9, .475, ink('shell')).to(.92, .497).to(.905, .515, g).to(.89, .52).to(.7, .52), circle(n));
-    for (const [k, r0, y0, L, lean, key, w, t] of [[14, .57, .175, .2, .32, 'gold', .12, 0], [14, .62, .345, .31, 1.12, 'shell', .135, 0], [14, .6, .35, .29, .98, 'aqua', .12, .5]]) for (let i = 0; i < k; i++) { const f = key === 'gold', a = (i + t) / k * TAU; m.at(f ? hang(a, r0, y0, lean) : face(a, r0, y0, 1, lean), () => m.petal({ w, L, curl: f ? -.01 : .04, cup: f ? .1 : .25, belly: f ? .02 : .03, ink: ink(key), rim: f ? null : g, nu: low || f ? 2 : 4, nv: low ? 2 : 4 })); }
-    const c = low ? 7 : 14; for (let i = 0; i < c; i++) { const a = i / c * TAU; m.at(stud(a, .568, .24), () => (i % 2 ? m.sheet(5, 1, (u, v) => ({ p: [cos(u * TAU) * .014, 0, 0].map((q, j) => (j === 1 ? .012 + .014 * sin(u * TAU) : j === 2 ? mix(-.07, .07, v) : q)), n: [cos(u * TAU), sin(u * TAU), 0] }), { ink: g, wrap: true }) : m.gem({ rx: .06, ry: .04, h: .032, c: C[['coral', 'crystal', 'aqua', 'jade'][i / 2 % 4]], n: low ? 6 : 8, dome: low ? 1 : 2, gold: g }))); }
+    m.sweep(new Profile(.78, 0, g).to(.8, .015).to(.8, .05).to(.77, .07).to(.72, .1).to(.575, .16).to(.57, .165, ink('navy', 1.2)).to(.565, .31).to(.62, .33, g).to(.6, .37).to(.8, .465).to(.9, .475, ink('shell')).to(.92, .497).to(.905, .515, g).to(.89, .52).to(.7, .52), circle(n));
+    for (const [k, r0, y0, L, lean, key, w, t] of [[14, .57, .175, .2, .32, 'gold', .12, 0], [14, .62, .345, .31, 1.12, 'shell', .135, 0], [14, .6, .35, .29, .98, 'aqua', .12, .5]]) for (let i = 0; i < k; i++) { const f = key === 'gold', a = (i + t) / k * TAU; m.at(f ? hang(a, r0, y0, lean) : face(a, r0, y0, 1, lean), () => m.petal({ w, L, curl: f ? -.01 : .04, cup: f ? .1 : .25, belly: f ? .02 : .03, ink: ink(key), rim: f ? null : g, nu: low || key !== 'shell' ? 2 : 4, nv: low ? 2 : f ? 4 : 3 })); }
+    const c = low ? 7 : 14; for (let i = 0; i < c; i++) { const a = i / c * TAU; m.at(stud(a, .568, .24), () => (i % 2 ? m.sheet(5, 1, (u, v) => ({ p: [cos(u * TAU) * .014, 0, 0].map((q, j) => (j === 1 ? .012 + .014 * sin(u * TAU) : j === 2 ? mix(-.07, .07, v) : q)), n: [cos(u * TAU), sin(u * TAU), 0] }), { ink: g, wrap: true }) : m.gem({ rx: .06, ry: .04, h: .032, c: C[['coral', 'crystal', 'aqua', 'jade'][i / 2 % 4]], n: low ? 6 : 8, dome: 1, gold: g }))); }
     if (!low) for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; m.at(up(cos(a) * .885, .524, sin(a) * .885), () => m.ball(.017, ink(i % 5 ? 'pearl' : 'coral'), 5, 2)); }
   });
   m.tag('back', () => {
@@ -118,7 +118,7 @@ function meal(low) {
   });
   m.tag('food', () => {
     const dish = (x) => m.at(up(x, .197, 0), () => m.sweep(new Profile(.04, 0, g).to(.045, .012).to(.035, .02).to(.075, .04).to(.1, .062).to(.104, .066).to(.098, .068).to(.07, .05).to(0, .042), circle(n))); dish(-.245); dish(.245);
-    const pile = (x, key, r) => { for (const [k, R, y] of low ? [[4, .045, .27], [1, 0, .305]] : [[7, .062, .268], [4, .032, .296], [1, 0, .32]]) for (let i = 0; i < k; i++) { const a = i / k * TAU + y * 9; m.at(up(x + cos(a) * R, y, sin(a) * R), () => { m.ball(r, ink(key, .92 + .16 * (i % 2)), low ? 5 : 7, low ? 3 : 4); }); } }; pile(-.245, 'fruit', .024); pile(.245, 'leafy', .024);
+    const pile = (x, key, r) => { for (const [k, R, y] of low ? [[4, .045, .27], [1, 0, .305]] : [[6, .058, .268], [3, .03, .296], [1, 0, .322]]) for (let i = 0; i < k; i++) { const a = i / k * TAU + y * 9; m.at(up(x + cos(a) * R, y, sin(a) * R), () => { m.ball(r, ink(key, .92 + .16 * (i % 2)), low ? 5 : 6, low ? 3 : 4); }); } }; pile(-.245, 'fruit', .024); pile(.245, 'leafy', .024);
     m.at(up(0, .197, 0), () => m.sweep(new Profile(.05, 0, ink('navy', 1.6)).to(.05, .012).to(.075, .03).to(.1, .066).to(.108, .096).to(.112, .1, g).to(.108, .104).to(.1, .1).to(.094, .092, ink('crystal')).to(.06, .122).to(.02, .138).to(0, .14), circle(n))); if (!low) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; m.at(face(a, .078, .232, 1, .55), () => m.petal({ w: .02, L: .05, belly: .006, cup: .1, ink: g, nu: 2, nv: 3 })); } // 碗边一圈金莲瓣
     if (!low) m.tube([[-.12, .203, .13], [.05, .205, .128], [.11, .21, .127]], [.005, .005, .016], g, 5, { flat: .5 }); // 匙
   });

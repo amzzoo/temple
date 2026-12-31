@@ -1,4 +1,4 @@
-// 静山寺 · 夜摩天主路两边的宝铃树、路中间的宝门的高精度形体（#783 第 18、19 件）。只有数字，worker 里算；装起来在 way-hero.js。
+// 静山寺 · 夜摩天主路两边的宝铃树、路中间的宝门的高精度形体（#783 第 18、19 件）。只有数字，worker 里算；装起来在 yama-way-hero.js。
 // 树：「樹種種枝。具足寶鈴。鈴有妙聲」（正法念处经卷三十七）。只换干、根、枝，叶子照旧，枝照 yama-build.js 的 bones 长，和叶团接得上；铃、珠串挂在枝下。干上的一圈璎珞是设计。
 // 宝门：经文没有写，是设计。外形、颜色、次序同 yama-build.js 的 gate，只加细雕。
 import { Profile, TAU, circle, clamp, facets, mix, smooth } from './carve-kit.js';
@@ -22,7 +22,7 @@ function bell(m, [x, y, z], L, s, hue, low) {
 }
 
 // ---------- 树 ----------
-// b：way-hero.js 从 bones 抄来的数字 { r, first, tall, limbs: [{ line: [从, 弯, 到], w, twigs: [[三点], …], t }] }
+// b：yama-way-hero.js 从 bones 抄来的数字 { r, first, tall, limbs: [{ line: [从, 弯, 到], w, twigs: [[三点], …], t }] }
 export function tree(low, b) {
   const wood = new Raw(null, TONE.wood[+low]), gems = new Raw(null, TONE.gems[+low]), { r, tall, first } = b, bark = { c: 0xffffff, s: .3 }, bow = r * .5;
   const mid = (y) => [sin(y / tall * 4.2) * bow, y, sin(y / tall * 3.1 + 1) * bow - sin(1) * bow], body = (y) => r * (.84 - .74 * y / tall), end = tall - .3; // 同 bones 的 mid 和原来的粗细
@@ -57,7 +57,7 @@ function lotus(m, y, r, low) { // 覆莲、仰莲，瓣边一线金：gate、mas
   m.sweep(new Profile(r, -.6, ink(LAPIS)).to(r, .06).to(r * 1.0, .09, g).to(r * 1.02, .15).to(r * .98, .21).to(r * .88, .24).to(r * .85, .3).to(r * .8, .34, ink(SHELL)).to(r * .78, .5).to(r * .7, .56, g).to(r * .52, .6), circle(low ? 20 : 40));
   if (!low) for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; m.at(stud(a, r, -.0), () => (i % 2 ? m.ball(.035, ink(SHELL), 6, 3) : m.gem({ rx: .085, ry: .055, h: .04, c: [RUBY, TEAL, DIAMOND][(i >> 1) % 3], n: 8, dome: 2, gold: g }))); }
   const row = (n, r0, y0, L, lean, c, rim, w, turn = 0) => { for (let i = 0; i < n; i++) m.at(face((i + turn) / n * TAU, r0, y0, 1, lean), () => m.petal({ w, L, curl: L * .16, cup: .3, belly: L * .13, ink: ink(c), rim: ink(rim), nu: low ? 2 : 4, nv: low ? 3 : 6 })); };
-  row(12, r * .62, .28, r * .52, .86, RUBY, GOLD, r * .2); row(12, r * .56, .42, r * .5, .55, SHELL, GOLD, r * .18, .5); if (!low) row(8, r * .5, .5, r * .42, .28, 0xe9b9a8, GOLD, r * .17);
+  row(12, r * .6, .28, r * .46, .86, RUBY, GOLD, r * .2); row(12, r * .54, .42, r * .46, .5, SHELL, GOLD, r * .18, .5); if (!low) row(8, r * .5, .5, r * .42, .28, 0xe9b9a8, GOLD, r * .17);
 }
 function crown(m, y, s, low) { // 顶上的宝珠：金托，切面的金刚，四道火焰
   m.at(up(y), () => { m.sweep(new Profile(.12 * s, 0, g).to(.5 * s, .1 * s).to(.52 * s, .15 * s).to(.34 * s, .24 * s).to(.4 * s, .32 * s).to(.3 * s, .36 * s), circle(low ? 10 : 24)); m.sweep(new Profile(.36 * s, .3 * s, ink(DIAMOND, 1.12)).to(.55 * s, .62 * s).to(.42 * s, 1.1 * s, ink(DIAMOND, 1.25)).to(0, 1.9 * s, ink(DIAMOND, 1.45)), facets(low ? 8 : 12), { sharp: 2 });
