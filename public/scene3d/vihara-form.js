@@ -12,7 +12,7 @@ const K = KIND;
 // F：楼面的高；R：屋面；G：廊挑出多远；W：墙面离墙心多远（墙的占地 ±0.4，人碰不到）
 export const V = { F: [0, 4.2, 7.35], R: 10.5, P: .95, G: 1.9, W: .34, L: 16, half: 13, bays: 9, gate: 6, door: 5, ceil: 3.9 };
 const hex = (h) => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
-export const TINT = { brick: hex(0xa85c3c), deep: hex(0x8a4630), lime: hex(0xd9c7a2), wood: hex(0x5c3a24), red: hex(0x96402a), floor: hex(0x9c3f28), dark: hex(0x1a120d), stone: hex(0xb59f7c), pave: hex(0xa9694a), gilt: hex(0xc08a3c) };
+export const TINT = { brick: hex(0xa85c3c), deep: hex(0x8a4630), lime: hex(0xd9c7a2), wood: hex(0x5c3a24), red: hex(0x96402a), floor: hex(0x84402f), dark: hex(0x1a120d), stone: hex(0xb59f7c), pave: hex(0x9a7a63), gilt: hex(0xc08a3c) };
 const C = TINT;
 
 // ---------- 砌 ----------
@@ -33,6 +33,11 @@ export class Mason {
     q('x', [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]); q('X', [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], [1, 0, 0]);
     q('z', [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [0, 0, -1]); q('Z', [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
     q('y', [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]); q('Y', [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0]);
+  }
+  // 旋转体：rows = [[半径, 高], …] 由下往上，法线圆滑
+  lathe(x, z, rows, seg, col, kind) {
+    for (let j = 1; j < rows.length; j++) { const [r0, y0] = rows[j - 1], [r1, y1] = rows[j], l = Math.hypot(y1 - y0, r0 - r1) || 1, up = (r0 - r1) / l, out = (y1 - y0) / l;
+      for (let i = 0; i < seg; i++) { const V = (k, r, y) => { const a = k / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); this.p.push(x + c * r, y, z + s * r); this.n.push(c * out, up, s * out); this.c.push(col[0], col[1], col[2]); this.k.push(kind); }; V(i, r0, y0); V(i, r1, y1); V(i + 1, r1, y1); V(i, r0, y0); V(i + 1, r1, y1); V(i + 1, r0, y0); } }
   }
   // 平铺一块，切成不大于 step 的格子（压暗要有地方落）
   slab(x0, z0, x1, z1, y, up, col, kind, step = 1.6) {
@@ -180,7 +185,9 @@ export function court(depth) {
   {
     const f = face(big, 0, 0, -1, 0), g = face(fine, 0, 0, -1, 0), e = 1.55, h = 4.2, y0 = 4.0, y1 = R + 1.9, hole = { u0: -3, u1: 3, y0: 0, y1: 3.45 };
     f.reveal(hole, W, W * 2, C.lime, K.lime); for (const q of [-1, 1]) f.box(q * 3.55 - .16, 2.3, W, q * 3.55 + .16, 2.5, .8, C.stone, K.stone, 'd'); /* 放油灯的石托（lamps.js） */ f.box(-3.3, 3.2, W - .1, 3.3, 3.5, W + .06, C.wood, K.wood, 'd');
-    for (const s of [-1, 1]) for (const u of [3.24, 3.86]) { f.box(s * u - .22, 0, W, s * u + .22, .42, W + .06, C.stone, K.stone, 'dy'); f.box(s * u - .15, .42, W, s * u + .15, 3.1, W + .055, C.stone, K.stone, 'dyY'); f.box(s * u - .25, 3.1, W, s * u + .25, 3.42, W + .2, C.stone, K.stone, 'd'); }
+    for (const s of [-1, 1]) { f.quad(Math.min(s * 3, s * 4.14), Math.max(s * 3, s * 4.14), .32, 3.45, W + .004, C.lime, K.lime); big.box(-W + .02, .04, s * 3 - s * .07, W - .04, 3.2, s * 3, C.wood, K.wood, s > 0 ? 'Zy' : 'zy'); for (const y of [.5, 1.15, 1.8, 2.45]) for (let i = 0; i < 5; i++) fine.box(-.26 + i * .13 - .02, y, s * 2.93 - s * .03, -.26 + i * .13 + .02, y + .04, s * 2.93, C.gilt, K.wood); }
+    for (let i = -6; i <= 6; i++) { const u = i * .62; disc(g, u, y0 + .15, .115, e + .135, C.lime, K.lime, 10); disc(g, u, y0 + .15, .045, e + .15, C.gilt, K.wood, 8); }
+    for (const s of [-1, 1]) for (const u of [3.24, 3.86]) { f.box(s * u - .22, 0, W, s * u + .22, .42, W + .06, C.stone, K.stone, 'dy'); f.box(s * u - .17, .42, W, s * u + .17, 3.1, W + .055, C.stone, K.stone, 'dyY'); f.box(s * u - .25, 3.1, W, s * u + .25, 3.42, W + .2, C.stone, K.stone, 'd'); }
     for (let i = 0; i < 7; i++) { const u = -3.86 + i * 7.72 / 6; for (const [a, b, d] of [[3.42, 3.62, .75], [3.62, 3.82, 1.05], [3.82, 4.0, 1.4]]) f.box(u - .13, a, W, u + .13, b, d, C.wood, K.wood, 'dY'); }
     f.box(-h, y0, W, h, y0 + .3, e + .12, C.deep, K.brick, 'd');
     for (const [a, b] of [[y0 + .3, F[2]], [F[2], R]]) {
@@ -199,11 +206,11 @@ export function court(depth) {
     const f = face(big, L, 0, -1, 0), hole = { u0: -2.5, u1: 2.5, y0: 0, y1: 3.15 }, c = ceil; f.reveal(hole, W, W * 2, C.lime, K.lime); f.box(-2.8, 2.95, W - .1, 2.8, 3.25, W + .08, C.red, K.wood, 'd');
     for (const s of [-1, 1]) { f.box(s * 2.72 - .2, 0, W, s * 2.72 + .2, .36, W + .06, C.stone, K.stone, 'dy'); f.box(s * 2.72 - .13, .36, W, s * 2.72 + .13, 2.95, W + .055, C.red, K.wood, 'dyY'); }
     const front = face(big, L, 0, 1, 0); for (const q of [-1, 1]) front.wall(q < 0 ? -south : 2.5, q < 0 ? -2.5 : south, 0, c, [], W, C.lime, K.lime); front.wall(-2.5, 2.5, 3.15, c, [], W, C.lime, K.lime);
-    const w = (D - L) / 2, mid = (D + L) / 2; face(big, D, 0, -1, 0).wall(-south, south, 0, c, [], W, C.lime, K.lime); for (const s of [-1, 1]) { const g = face(big, mid, s * half, 0, -s); g.wall(-w + W, w - W, 0, c, [], W, C.lime, K.lime); for (let x = 1; x < D - L; x += 2) big.box(L + x - .12, .03, s * half - s * W, L + x + .12, c - .02, s * 12.5, C.red, K.wood, 'yY'); }
+    const w = (D - L) / 2, mid = (D + L) / 2; face(big, D, 0, -1, 0).wall(-south, south, 0, c, [], W, C.lime, K.lime, 1.6); for (const s of [-1, 1]) { const g = face(big, mid, s * half, 0, -s); g.wall(-w + W, w - W, 0, c, [], W, C.lime, K.lime, 1.3); for (let x = 1; x < D - L; x += 2) big.box(L + x - .12, .03, s * half - s * W, L + x + .12, c - .02, s * 12.5, C.red, K.wood, 'yY'); }
     big.slab(L + W, -south, D - W, south, c, -1, C.wood, K.wood, 2.4); for (let i = 0; i < 9; i++) { const z = -south + south * 2 * (i + .5) / 9; big.box(L + W, c - .26, z - .11, D - W, c, z + .11, C.wood, K.wood, 'xXY'); }
   }
-  // —— 屋面 ——：砖平铺，四角各一间砖堂，讲堂上面整片
-  big.slab(-W, -half - W, G, half + W, R + .12, 1, C.pave, K.pave, 3); big.slab(G, -half - W, L - G, -half + G, R + .12, 1, C.pave, K.pave, 3); big.slab(G, half - G, L - G, half + W, R + .12, 1, C.pave, K.pave, 3); big.slab(L - G, -half - W, D + W, half + W, R + .12, 1, C.pave, K.pave, 3);
+  // —— 屋面 ——：義淨「凡所覆屋脊上、簷前、房內之地」都是砖屑和泥夯平、涂红上油，和房里的地一样，四角各一间砖堂，讲堂上面整片
+  big.slab(-W, -half - W, G, half + W, R + .12, 1, C.floor, K.floor, 3); big.slab(G, -half - W, L - G, -half + G, R + .12, 1, C.floor, K.floor, 3); big.slab(G, half - G, L - G, half + W, R + .12, 1, C.floor, K.floor, 3); big.slab(L - G, -half - W, D + W, half + W, R + .12, 1, C.floor, K.floor, 3);
   for (const s of [-1, 1]) { chapel(big, .8, s * (half - .8), 2.1, R + .12, 3); chapel(big, D - 1.7, s * (half - 1.7), 3.2, R + .12, 3.9); }
   return { big, fine };
 }
@@ -246,7 +253,7 @@ export function hall(H) {
     disc(f, 0, y, 1.95, e + .03, C.deep, K.brick, 24); arch(f, 0, y, 2.0, .42, e, e + .3, C.lime, K.lime, 26, 1.42); arch(f, 0, y, 1.16, .2, e + .05, e + .24, C.gilt, K.wood, 24, 2); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, s = Math.sin(a), c = Math.cos(a), P = (r, w, d) => f.at(s * r + c * w, y + c * r - s * w, d); big.quad(P(.22, -.06, e + .17), P(.22, .06, e + .17), P(1.18, .06, e + .17), P(1.18, -.06, e + .17), f.n, C.gilt, K.wood); } disc(f, 0, y, .3, e + .22, C.gilt, K.wood, 14); for (const s of [-1, 1]) { f.box(s * 3.55 - .3, 5.2, e, s * 3.55 + .3, reg[3] + 1.2, e + .13, C.lime, K.lime, 'dy'); } }
   // 上面两层台
   const tier = (rx, rz, y0, y1, nx, nz) => { for (const [at, hu, n] of [[[0, cz + rz, 0, 1], rx, nx], [[0, cz - rz, 0, -1], rx, nx], [[-rx, cz, -1, 0], rz, nz], [[rx, cz, 1, 0], rz, nz]]) { const f = face(big, ...at), g = face(fine, ...at); register(f, g, hu, n, y0, y1, 0); crest(f, -hu, hu, y1, .06, .7); } };
-  const flat = (rx, rz, y) => big.slab(-rx, cz - rz, rx, cz + rz, y, 1, C.pave, K.pave, 3.5);
+  const flat = (rx, rz, y) => big.slab(-rx, cz - rz, rx, cz + rz, y, 1, C.floor, K.floor, 3.5);
   flat(hx + W, hz + W, reg[3] + .02); tier(13, 8.2, reg[3], 12.6, 9, 6); flat(13, 8.2, 12.62); tier(7, 4.8, 12.6, 14.9, 5, 3); flat(7, 4.8, 14.92);
   tower(big, fine, 0, cz, 14.92); for (const s of [-1, 1]) for (const q of [-1, 1]) chapel(big, s * (hx - 2.6), cz + q * (hz - 2.6), 3.6, reg[3] + .02, 4.1);
   // 殿里：中间 8.6 米高，两边 5.4；墙面抹灰，梁上平铺木板
@@ -255,6 +262,8 @@ export function hall(H) {
     const n = face(big, 0, H.z0, 0, 1); n.wall(-lx, lx, 0, low, [], W, C.lime, K.lime); n.wall(-nave, nave, low, up, [], W, C.lime, K.lime); const s = face(big, 0, H.z1, 0, -1); for (const q of [-1, 1]) s.wall(q < 0 ? -lx : dw, q < 0 ? -dw : lx, 0, low, [], W, C.lime, K.lime); s.wall(-dw, dw, 4.4, low, [], W, C.lime, K.lime); s.wall(-nave, nave, low, up, [], W, C.lime, K.lime); }
   return { big, fine };
 }
+export const courtRooms = (D) => [{ box: [V.L + .3, 0, -V.half, D, V.ceil, V.half], at: [V.L + V.W, 0], n: [1, 0], w: V.door, h: 3.1 }];
+export const hallRooms = (H) => [{ box: [H.x0, 0, H.z0, H.x1, 8.7, H.z1 - .3], at: [0, H.z1 - V.W], n: [0, -1], w: H.door, h: 4.3 }];
 export function hallSolids(H) {
   const { W } = V, cz = (H.z0 + H.z1) / 2, dw = H.door / 2;
   return [[H.x0 - W, 0, H.z0 - W, H.x0 + W, 9.6, H.z1 + W], [H.x1 - W, 0, H.z0 - W, H.x1 + W, 9.6, H.z1 + W], [H.x0, 0, H.z0 - W, H.x1, 9.6, H.z0 + W], [H.x0, 0, H.z1 - W, -dw, 9.6, H.z1 + W], [dw, 0, H.z1 - W, H.x1, 9.6, H.z1 + W], [-dw, 4.4, H.z1 - W, dw, 9.6, H.z1 + W],
@@ -283,8 +292,16 @@ export function* occlusion(m, solids) {
   }
   return out;
 }
-// 收成 three 的几何：color 是颜色，info 是 [哪一种面, 看得到多少天]
-export function* geometry(m, solids) {
-  const occ = yield* occlusion(m, solids), n = m.p.length / 3, info = new Float32Array(n * 2); for (let i = 0; i < n; i++) { info[i * 2] = m.k[i]; info[i * 2 + 1] = occ[i]; }
-  const g = new T.BufferGeometry(), f = (a, k) => new T.Float32BufferAttribute(a, k); g.setAttribute('position', f(m.p, 3)); g.setAttribute('normal', f(m.n, 3)); g.setAttribute('color', f(m.c, 3)); g.setAttribute('info', new T.BufferAttribute(info, 2)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+// 从门口进来的天光：rooms = [{ box: [x0,y0,z0,x1,y1,z1], at: [x, z]（门洞中点）, n: [nx, nz]（往屋里）, w, h }]。照门洞那一块对这一点有多大算（一面发光的墙），屋里没有东西挡，不算遮挡
+export function doorway(rooms, x, y, z, nx, ny, nz) {
+  let e = 0; for (const { box: b, at, n, w, h } of rooms) {
+    if (x < b[0] - .01 || x > b[3] + .01 || y > b[4] + .01 || z < b[2] - .01 || z > b[5] + .01) continue; const px = x + nx * .02, pz = z + nz * .02;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const u = (i + .5) / 4 * w - w / 2, dx = at[0] - n[1] * u - px, dy = (j + .5) / 3 * h - y, dz = at[1] + n[0] * u - pz, d = Math.hypot(dx, dy, dz) || 1, from = -(dx * n[0] + dz * n[1]) / d, to = (dx * nx + dy * ny + dz * nz) / d; if (from > 0 && to > 0) e += from * to * (w * h / 12) / (Math.PI * d * d + w * h / 12); }
+  }
+  return Math.min(1, e);
+}
+// 收成 three 的几何：color 是颜色，info 是 [哪一种面, 看得到多少天, 门口的光]
+export function* geometry(m, solids, rooms = []) {
+  const occ = yield* occlusion(m, solids), n = m.p.length / 3, info = new Float32Array(n * 3); for (let i = 0; i < n; i++) { info[i * 3] = m.k[i]; info[i * 3 + 1] = occ[i]; info[i * 3 + 2] = rooms.length ? doorway(rooms, m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2], m.n[i * 3], m.n[i * 3 + 1], m.n[i * 3 + 2]) : 0; if (rooms.length && i % 6000 === 5999) yield; }
+  const g = new T.BufferGeometry(), f = (a, k) => new T.Float32BufferAttribute(a, k); g.setAttribute('position', f(m.p, 3)); g.setAttribute('normal', f(m.n, 3)); g.setAttribute('color', f(m.c, 3)); g.setAttribute('info', new T.BufferAttribute(info, 3)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }

@@ -53,9 +53,9 @@ public/scene3d/      3D 画面（#30，three.js）：地图从 WORLD 生成，�
                      bevel / walls / paving / variation / terrain / grass / gravel / leaves / contact / normal-map：独立效果模块；materials 共享材质与米制 UV
                      height.js（纯函数）/ relief.js：地势轻微起伏（#73）：同一个 heightAt(x, z) 给地面、石板路、草 / 碎石 / 落叶、接触阴影、人物、镜头、点地面走路用；
                      建筑、殿、讲堂、说法场、山门、物件周围和地图边缘压平，只有画面用（服务器、寻路照旧是平面，不改协议）；前台开关和幅度
-                     vihara.js、vihara-form.js、vihara-look.js：那烂陀寺四座三层平顶砖僧院、平顶大殿（#788）：摆放和一帧一点地建、形体和烘的压暗、砖和灰皮的着色器；考据 docs/sutra/places/nalanda.md
-                     courtyard-art.js：新院落（temple-front#143）：讲堂里的屏风、山门、林荫树、花草、远山、花粉；第一帧以后一帧建一件，全部建好才一起换上（开关 courtyard、pollen）。
-                       林荫树的位置是地图的障碍 `WORLD.blocks.shadeTree*`（shared/world.js），院落少的时候会少几棵；子模块 bodhi.js（最靠近大殿的西边那棵菩提树，`shadeTreeW0`）/ gable.js（山墙）/ ridges.js（远山）/ interior.js（大殿室内、讲堂的梁、日光、树冠贴图）/ morning.js（花粉）
+                     vihara.js、vihara-form.js、vihara-look.js：那烂陀寺四座三层平顶砖僧院、平顶大殿（#788）：摆放和一帧一点地建、形体和烘的压暗、砖、灰皮、沙土地的着色器；vihara-yard.js：大道两边的树和小佛塔；考据 docs/sutra/places/nalanda.md
+                     courtyard-art.js：新院落（temple-front#143）：讲堂里的屏风、山门、花草、远山、花粉；第一帧以后一帧建一件，全部建好才一起换上（开关 courtyard、pollen）。
+                       林荫树的位置是地图的障碍 `WORLD.blocks.shadeTree*`（shared/world.js），院落少的时候会少几棵；8 棵树、12 座小佛塔画在 vihara-yard.js
                      ritual-motion.js：扫地、上香的细动作（开关 ritualMotion）：照服务器确认过的动作画，不送消息；资料在 public/court/（约 1.2 MB，入寺以后才下载），载不到就照原来的动作
                      room-camera.js（纯函数）：镜头在大殿、讲堂里不穿墙、不穿屋顶
                      environment.js：本地时间／天气预览与天气光照参数（#81）；`sceneHour`：夜晚几分钟过完（temple-front#146，后台 `night.minutes`，0 = 照当地时间）；`mistAt`：雾的远近（后台 `scene.mist` × 访客自己的档位）；复用 skyAt，不改变服务器时间和规则

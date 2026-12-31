@@ -1,14 +1,13 @@
 // 新院落（temple-front#143）：两间讲堂的立面、大殿的山墙和室内、山门、林荫树和花草、远山、花粉。
 // 占地照 shared/world.js（林荫树 shadeTree… 是障碍）；这里只管画面。第一帧画出来以后一帧建一件，全部建好才一起换上。
-import {bodhi} from './bodhi.js'
+import {PLANTED} from './vihara-yard.js'
 import {foothills} from './ridges.js'
 import * as T from '../vendor/three.module.min.js'
 
 import {pollen} from './morning.js'
 import {createGlowPoints} from './lamp-glow.js'
-import {canopyMap,hall,hallLamps,outerLamps,lectureLamps,lampPools,daylight} from './interior.js'
+import {hall,hallLamps,outerLamps,lectureLamps,lampPools,daylight} from './interior.js'
 const TAU = 2 * Math.PI
-export const TREE_HEIGHT = 1.32 // 树高「参天」：比原来画的高三成二（维护者看过预览）
 // 夜里殿里、讲堂里的灯光再加多少（temple-front#146 维护者「晚上灯光亮一些」）；白天不受影响
 const HALL_NIGHT = 14, SUNWASH_NIGHT = 9
 const EDGE_SOUTH = 69           // 四座院落时寺的南边界；院落更多、更少，寺外的树和远山跟着往南、往北移
@@ -60,7 +59,6 @@ function* court(scene,region,grove,effects,world,lights){
   const aoMap=shadowTexture()
   const solid=new T.MeshLambertMaterial()
   const mat={
-    crown:new T.MeshLambertMaterial({map:canopyMap(),color:0xfffee6}),
     leaf:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),
     lantern:new T.MeshBasicMaterial(),  // 灯笼、火焰自己会亮，不靠太阳照（temple-front#146）
     clay:new T.MeshLambertMaterial({vertexColors:true}),
@@ -68,24 +66,21 @@ function* court(scene,region,grove,effects,world,lights){
   }
   const geo={
 
-    crown:new T.IcosahedronGeometry(.5,0),
     shadow:new T.PlaneGeometry().rotateX(-Math.PI/2),
     box:new T.BoxGeometry(),clay:litSides(new T.BoxGeometry()),
     rock:new T.DodecahedronGeometry(.5),bud:new T.IcosahedronGeometry(.5),
-    bark:new T.CylinderGeometry(.42,.5,1,6,1,true),
     post:new T.CylinderGeometry(.42,.5,1,9),ring:new T.CylinderGeometry(.5,.5,1,16),
     dome:new T.SphereGeometry(.5,16,7,0,TAU,0,Math.PI/2),
     cone:new T.CylinderGeometry(.035,.5,1,10),leaf:blade()
   }
   mat.ember=mat.flame=mat.lantern
   geo.lantern=geo.post;geo.ember=geo.bud;geo.flame=geo.cone
-  let baseY=0,batch={},adjustable=false,flames=[]
+  let baseY=0,batch={},flames=[]
   const glows=[]
-  const ob=new T.Object3D(),stretch=new T.Matrix4()
+  const ob=new T.Object3D()
   function put(shape,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
     ob.position.set(x,y+baseY,z);ob.rotation.set(rx,ry,rz,'YXZ');ob.scale.set(w,h,d);ob.updateMatrix()
     const m=ob.matrix.clone()
-    if(adjustable&&shape!=='shadow')m.premultiply(stretch.makeScale(1,TREE_HEIGHT,1).setPosition(0,baseY*(1-TREE_HEIGHT),0)) // 从脚下往上拉高
     ;(batch[shape]??=[]).push([m,new T.Color(c).multiplyScalar(.9+rand()*.17)])
   }
   const box=(...a)=>put('box',...a),clay=(...a)=>put('clay',...a)
@@ -97,74 +92,6 @@ function* court(scene,region,grove,effects,world,lights){
     for(let i=0;i<count;i++){
       let a=i*2.4,h=(.46+rand()*.74)*size
       leaf(green(),x+.06*size*sin(a),y,z+.06*size*cos(a),.27*h,h,.46*h,.17+rand()*.95,a)
-    }
-  }
-  function tree(...args){
-    adjustable=true
-    drawTree(...args)
-    adjustable=false
-  }
-  function drawTree(x,z,s,near=false){
-    const bud=(...v)=>put('crown',...v)
-    const trunk=(u,v,w,r,h,tilt,yaw=0)=>put('bark',0x60432c,x+u*s,v*s,z+w*s,r*s,h*s,r*s,tilt,yaw)
-    trunk(0,1.45,0,.54,3,.04)
-    if(!near){
-      trunk(0,3.31,0,.26,1.53,0)
-      for(let i=0;i<3;i++){
-        const a=i*TAU/3
-        trunk(.51*sin(a),2.94,.51*cos(a),.2,1.72,.78,a)
-      }
-      bud(0x647735,x,3.86*s,z,2.45*s,1.99*s,2.51*s)
-    }
-    if(near){
-      ao(x,z,1.76*s)
-      for(let j=0;j<8;j++){
-        const a=j*Math.PI/4
-        trunk(.26*sin(a),.195,.26*cos(a),.17,.76,-.97,a)
-        grass(x+.54*s*sin(a),-.012,z+.54*s*cos(a),.29,7)
-      }
-      for(let j=0;j<5;j++){
-        const a=j*2.4
-        trunk(.49*sin(a),2.13,.49*cos(a),.19,1.67,.79,a)
-        trunk(1.29*sin(a),2.71,1.29*cos(a),.114,1.19,.98,a)
-        for(let k=0;k<4;k++){
-          const u=1.48*sin(a)+rand()-.45,w=1.48*cos(a)+rand()-.45
-          bud(green(),x+u*s,(2.95+rand()*.52)*s,z+w*s,1.51*s,.81*s,1.31*s,0,a)
-          for(let q=0;q<9;q++){
-            const b=q*2.4
-            leaf(green(),x+(u+.62*sin(b))*s,2.94*s,z+(w+.51*cos(b))*s,.17*s,.31*s,.26*s,1.67+rand()*.82,b)
-          }
-        }
-      }
-    }
-    for(let j=0;j<(near?22:10);j++){
-      const a=rand()*TAU,r=rand()*2.12
-      bud(green(),x+cos(a)*r*s,(4.01-.29*r+rand()*.8)*s,z+sin(a)*r*s,(1.62+rand())*s,1.64*s,2.04*s,.12,a)
-    }
-  }
-  // Tall sal-like trees with tapered straight boles, high side limbs and layered crowns.
-  function sal(x,z,s){
-    const h=s*(5.05+rand()*.84),r=Math.min(1.26,s*.458)
-    const limb=(u,y,v,w,d,a=0,b=0)=>put('bark',0x694830,x+u,y,z+v,w,d,w,a,b)
-    limb(0,h*.5,0,r,h+.17)
-    limb(0,h*1.11,0,r*.84,h*.26)
-    ao(x,z,2.6*s)
-    for(let k=0;k<6;k++){
-      const a=k*TAU/6,dx=sin(a),dz=cos(a)
-      limb(dx*.47,.31,dz*.47,r*.44,1.5,-1.01,a)
-      // Keep the lower half of each trunk completely free of branches.
-      const reach=s*(.96+rand()*.54),rise=s*(.83+rand()*.66),y=h*(.60+k*.064)
-      limb(reach*dx/2,y+rise/2,reach*dz/2,r*.31,Math.hypot(reach,rise)+.16,Math.atan2(reach,rise),a)
-      const xx=x+dx*reach,zz=z+dz*reach
-      for(let m=0;m<3;m++){
-        const l=s*(1.49+rand()*.63)
-        put('crown',green(),xx+(rand()-.5)*s,y+rise+m*.4,zz+(rand()-.5)*s,l,.52*l,.92*l,.07,a)
-      }
-      for(let m=0;m<4;m++)leaf(green(),xx+(rand()-.5)*s,y+rise-.59*s,zz+(rand()-.5)*s,.29,.49,.48,2.07,a+m*.42)
-    }
-    for(let j=0;j<9;j++){
-      const b=j*2.4,w=s*(1.52+rand()*.91)
-      put('crown',pick([0x75893a,0x879644,0xacb952,0x567538]),x+s*cos(b),h*1.23+s*.88*rand(),z+s*sin(b),w,w*.69,w,.16,b)
     }
   }
   function pot(x,z,r){
@@ -300,19 +227,11 @@ function* court(scene,region,grove,effects,world,lights){
         box(k%2?sand:wood,side*4.8,6.74-k*.14,gz,.94-.064*k,.139,.94-.064*k)
       }
       for(let i=0;i<6;i++)plant(side*(5.75+.94*i),gz-.14,.64+rand()*.39)
-      tree(side*9.6,gz+.66,2.11,true)
-      tree(side*15.04,gz+.62,2.61,true)
       for(let k=0;k<12;k++)grass(side*(5.26+.71*k),0,gz-.13,.47+rand()*.53,11)
     }
     for(let i=-11;i<=11;i++)clay(ochre,i*.444,6.806,gz-.18,.126,.213,.45)
     // Distant silhouettes and a tapering earth road, beyond the playable boundary.
     for(let j=0;j<27;j++)box(0x758446,0,-.205,gz+1.78+j*2,85,.4,2.003)
-    for(let i=0;i<12;i++){
-      const t=i%2?1:-1, dz=4+rand()*42
-      const tx=t*(7.6+rand()*19)
-      tree(tx,gz+dz,1.6+rand()*.77)
-      for(let k=0;k<4;k++)bud(green(),tx+rand()*2-.96,.34,gz+dz+rand()*2-1,2.55,1.25+rand(),2.5)
-    }
     for(let i=-5;i<=5;i++)if(Math.abs(i)>1)rock(pick([0x6e875e,0x8a9574,0x666f5b]),i*12,-2,gz+52+rand()*25,38,21+rand()*15,32)
     for(let i=0;i<28;i++){
       box(0xc09462,0,-.003,gz+1.8+2*i,5.8+rand()*.33,.019,2.01)
@@ -321,19 +240,6 @@ function* court(scene,region,grove,effects,world,lights){
   }
   emit(accent)
   yield
-  // Isolated clusters outside the walk boundary. Keep broad gaps for the mountains.
-  const edge=new T.Group();edge.name='edge'
-  scene.add(edge)
-  if(!grove){
-    const south=Math.max(...world.walk.map(p=>p[1]))-EDGE_SOUTH
-    for(const [x,z,s] of [[-71,-42,2.7],[-76,-46,1.91],[-70,-3,2.39],[-79,38,2.95],
-      [-81,43,1.87],[-78,63,2.61],[72,55,2.54],[77,51,1.76],[72,10,2.88],[70,-26,2.12],
-      [77,-32,2.77],[69,-66,2.43],[-39,-81,2.45],[-46,-85,2.88],[33,-82,2.61],
-      [-44,78,2.53],[-50,80,1.7],[42,76,2.8]])tree(x===-70&&z>world.objects.bell.z+4?x-4:x,z>30?z+south:z,s) // 院落少时石栏往北移，西边多出来的那条地（绕塔，#360）会碰到 -70 的那棵，往外挪 4 米
-    emit(edge)
-    for(const o of edge.children)o.castShadow=false
-    yield
-  }
   const gardens=[]
   if(!grove)for(let segment=0;segment<3;segment++){
     const chunk=new T.Group()
@@ -345,38 +251,13 @@ function* court(scene,region,grove,effects,world,lights){
     })
     for(const [k,poly] of trees){
       const x=(poly[0][0]+poly[2][0])/2,z=(poly[0][1]+poly[2][1])/2
-      const s=[2.29,2.91,2.46,2.67,2.24,2.87,2.53,2.43,2.69,2.35][Number(k.slice(-1))]+rand()*.13
+      const tree=!!PLANTED[k.slice(9)] // 树、小佛塔在 vihara-yard.js；这里只画脚下的影子和落叶
       baseY=effects.heightAt(x,z)
-      adjustable=true
-      if(k==='shadeTreeW0'){
-        bodhi(put,x,z)
-        ao(x,z,6.4)
-      }else sal(x,z,s)
-      adjustable=false
-      for(let k=0;k<4;k++){
-        const a=k*1.41+rand(),w=.49+.86*rand()
-        rock(pick([0x8d8265,0xb8a079,0x9a8868]),x+cos(a)*2.01,.106,z+sin(a)*2.01,w,.87*w,.84*w,.14,a,.19)
+      ao(x,z,tree?7:3.4,tree?6.4:3.4,.041)
+      if(tree)for(let i=0;i<40;i++){
+        const a=i*2.4,r=1.2+rand()*3.4
+        leaf(pick([0xa87a3a,0x8f6a34,0x86803c]),x+r*Math.cos(a),.036,z+r*Math.sin(a),.09,.16,.03,1.59,a)
       }
-      // Leave a dark core under the spreading canopy, with paler leaves at the edge.
-      for(let i=0;i<16;i++){
-        const a=i*2.4,r=1.3+rand()*1.77,dx=Math.cos(a)*r,dz=Math.sin(a)*r
-        put('crown',pick([0x697a35,0x536739,0x919837,0x465b33]),x+dx,.21+rand()*.29,z+dz,.93+rand(),.45+rand()*.63,1.29,0,a)
-        grass(x+dx*1.23,.02,z+dz*1.23,.39+rand()*.33,8)
-        for(let j=0;j<3;j++)bud(j===0?0xffc832:0xe98537,x+dx*1.23+rand()*.32,.37+rand()*.23,z+dz*1.23+rand()*.3,.16,.16,.155)
-      }
-      ao(x,z,8.4,7.6,.041)
-      for(let i=0;i<36;i++){
-        const a=i*2.4,r=2+rand()*3.7
-        leaf(pick([0xda9232,0xc58539,0xa0a239]),x+r*Math.cos(a),.036,z+r*Math.sin(a),.09,.16,.03,1.59,a)
-      }
-    }
-    // Soft grass along the walk, leaving openings for the two courts.
-    for(let t of [-1,1])for(let j=0;j<62;j++){
-      const z=-39+segment*18+j*.29,x=t*(4.1+rand()*1.46)
-      if(Math.abs(z+35)<2.4||Math.abs(z+4)<2.4||z<-37||z>world.objects.bell.z+2)continue // 院落少的时候钟楼以南是说法场
-      baseY=effects.heightAt(x,z)
-      grass(x,.005,z,.17+rand()*.34,7)
-      if(j%4===0)bud(pick([0xec9738,0xffca3d]),x,.26,z,.124,.107,.129)
     }
     baseY=0
     // Keep canopy silhouettes. Sample small leaf blades and flower heads only.
@@ -397,16 +278,15 @@ function* court(scene,region,grove,effects,world,lights){
       const d=Math.hypot(p.x,p.z+34-18*j)
       for(const item of gardens[j].children){
         const k=item.userData.shape
-        item.visible=k==='crown'||k==='bark'||look.on&&(d<near*.8||!['leaf','bud','shadow','rock'].includes(k))
-        item.castShadow=d<33&&(k==='crown'||k==='bark')
+        item.visible=look.on&&d<near*.8
+        item.castShadow=false
       }
     }
-    edge.visible=look.on
     // 大殿、讲堂不看距离：一进山门就要看得到（amzzoo/temple#638），看不见的由视锥剔除；山门走远了才收
     accent.visible=look.on&&(!grove||p.z>world.spawn.z-92)
     env.visible=look.on&&!!region
-    if(sunwash)sunwash.intensity=env.visible?.82+day*4.9+sky.glow*SUNWASH_NIGHT*(sky.power??1):0
-    if(inner)inner.intensity=accent.visible?2+day*19+sky.glow*HALL_NIGHT*(sky.power??1):0
+    if(sunwash)sunwash.intensity=env.visible?.5+day*1.5+sky.glow*SUNWASH_NIGHT*(sky.power??1):0
+    if(inner)inner.intensity=accent.visible?1.2+day*6+sky.glow*HALL_NIGHT*(sky.power??1):0
     mat.lantern.color.setScalar(.72+.5*sky.glow)
     for(const g of glows)g.update(look.on?sky.glow:0,sky.halo,sky.focal,sky.tms)
     if(!look.on)return
@@ -417,7 +297,7 @@ function* court(scene,region,grove,effects,world,lights){
       for(const o of group.children){
         const k=o.userData.shape
         if(!k)continue
-        o.castShadow=o.userData.canCast&&d<(group===accent&&!grove?41:k==='crown'||k==='bark'?38:33)
+        o.castShadow=o.userData.canCast&&d<(group===accent&&!grove?41:33)
         if(k==='leaf'||k==='bud'||k==='shadow'||k==='cone'||k==='ring')o.visible=d<near
       }
     }
@@ -430,7 +310,7 @@ export function createCourtyards(scene,world,effects){
   let root,steps,parts,mountains,dust,relief
   // 灯一开始就挂在场景里，不跟着整组出现：灯的盏数一变，所有受光的材质都要重新编译，停一两秒（#758）
   const lamp=(color,far,decay)=>{const o=new T.PointLight(color,0,far,decay);scene.add(o);return o}
-  const lamps=Object.fromEntries([['lecture1',false],['lecture2',true]].map(([key,grove])=>[key,{sunwash:world.regions[key]?lamp(0xffd395,17,1.1):null,inner:grove?null:lamp(0xffd192,29,1.06)}]))
+  const lamps=Object.fromEntries([['lecture1',false],['lecture2',true]].map(([key,grove])=>[key,{sunwash:world.regions[key]?lamp(0xffe2b8,17,1.1):null,inner:grove?null:lamp(0xffdfb4,29,1.06)}]))
   function* build(){
     mountains=foothills(root,scene.fog.color,Math.max(...world.walk.map(p=>p[1]))-EDGE_SOUTH)
     dust=pollen(root)

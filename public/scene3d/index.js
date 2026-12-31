@@ -38,7 +38,7 @@ import { createSunShadows, createTempleLights, busyNear } from './lighting.js';
 import { trackShadowDepth, resetShadowDepth } from './shadow-depth.js';
 import { ringFitter } from './support.js';
 import { createCourtyards } from './courtyard-art.js';
-import { createVihara, viharaBoxes } from './vihara.js';
+import { createVihara, inCourt, viharaBoxes } from './vihara.js';
 import { createMotion } from './ritual-motion.js';
 import { createTempleMonks } from './temple-monks.js';
 import { roomCamera } from './room-camera.js';
@@ -200,6 +200,14 @@ export function createScene3D(cv, opts) {
 
   // ---------- 视角 ----------
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist }; let arrived = false;
+  // 那烂陀寺（#788）：刚进山门平着看出去；走进僧房院，镜头慢慢往后、往上抬，看得到三层楼和天；出来放回去。访客自己转过、缩放过就不管
+  if (vihara) cam.pitch = 0.2; const outdoors = { pitch: 0.2, dist: CAM.dist }, inYard = { pitch: -0.05, dist: 11.5 }; let easing = null, wasIn = false, easeAt = 0;
+  function easeCourt(tms) {
+    const here = inCourt(focus.x, focus.z, WORLD), dt = Math.min(0.1, Math.max(0, tms - easeAt) / 1000); easeAt = tms;
+    if (here !== wasIn) { const from = wasIn ? inYard : outdoors, near = Math.abs(cam.pitch - from.pitch) < 0.02 && Math.abs(cam.dist - from.dist) < 0.3; wasIn = here; easing = near ? { to: here ? inYard : outdoors, pitch: cam.pitch, dist: cam.dist } : null; }
+    if (!easing) return; if (cam.pitch !== easing.pitch || cam.dist !== easing.dist || ptrs.size) { easing = null; return; }
+    const k = 1 - Math.exp(-dt / 0.45); cam.pitch += (easing.to.pitch - cam.pitch) * k; cam.dist += (easing.to.dist - cam.dist) * k; easing.pitch = cam.pitch; easing.dist = cam.dist; if (Math.abs(cam.pitch - easing.to.pitch) < 0.002) easing = null;
+  }
   const motion = createMotion(scene, WORLD, gy); // 扫地、上香的新动作（#143）
   const focus = new THREE.Vector3(WORLD.spawn.x, CAM.height, WORLD.spawn.z);
   let testAnchor=null;
@@ -417,7 +425,7 @@ export function createScene3D(cv, opts) {
     const sq = sp && live && !sp.leaving ? S.people.get(sp.id) ?? templeMonks.at(sp.id) : null;
     if (sq) { const c2 = S.people.has(sp.id) ? posAt(sq, Date.now()) : sq, b2 = gy(c2.x, c2.z); selRing.position.set(c2.x, b2, c2.z); fitSelRing(c2.x, c2.z, b2, effects.groundAt, effects.supportVersion); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
-    if(vihara){if(vihara.step())sunShadows.invalidate();vihara.update(camera.position,scene.fog.color,(palette?.weatherDay??1)*sun.intensity,effects.relief);}
+    if(vihara){if(vihara.step())sunShadows.invalidate();vihara.update(camera.position,scene.fog.color,(palette?.weatherDay??1)*sun.intensity,effects.relief,focus,tms);{const e=scene.getObjectByName('axis earth');vihara.lay(ground,e,effects.terrainOn);if(e)e.visible=!vihara.ready||!effects.terrainOn;}}
     if(courtyards)courtyards.step(); // 灯一开始就在（盏数不变，不用重编），花树一步步建好再出现
     const look=effects.courtyard,styled=!!courtyards?.ready&&look.on;
     if(styled!==restyled){restyled=styled;lectureStage.hangPlaques(styled);lastSkyH=-1;sunShadows.invalidate();}
@@ -439,6 +447,7 @@ export function createScene3D(cv, opts) {
       a.line.material.opacity = 0.9 * (1 - k);
     }
     if(testAnchor&&(cam.pitch!==testAnchor.pitch||cam.yaw!==testAnchor.yaw||cam.dist!==testAnchor.dist))renderTest.manualView();
+    if (vihara && !testAnchor) easeCourt(tms);
     placeCamera();
     clouds.update(effects.clouds,palette,camera.position,lastWeather);
     camera.updateMatrixWorld();

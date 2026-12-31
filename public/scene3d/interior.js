@@ -1,24 +1,5 @@
 import {SCONCE,wallLamps} from './lamps.js'
 import * as T from '../vendor/three.module.min.js'
-export function canopyMap(){
- const c=document.createElement('canvas');c.width=c.height=256
- let seed=4193
- const ctx=c.getContext('2d'),r=()=> (seed=seed*16807%2147483647)/2147483647
- ctx.fillStyle='#e4e5cb';ctx.fillRect(0,0,256,256)
- for(let i=0;i<900;i++){
-   const x=r()*256,y=r()*256,a=r()*Math.PI*2,l=4+r()*13
-   ctx.fillStyle=['#a3ad80','#faffd9','#dedeb5','#c4c693','#fffbe5'][i%5]
-   for(const dx of [-256,0,256])for(const dy of [-256,0,256]){
-     if(x+dx< -20||x+dx>276||y+dy< -20||y+dy>276)continue
-     ctx.save();ctx.translate(x+dx,y+dy);ctx.rotate(a)
-     ctx.beginPath();ctx.moveTo(-l,0);ctx.quadraticCurveTo(0,-l*.88,l,0);ctx.quadraticCurveTo(0,l*.65,-l,0);ctx.fill()
-     ctx.restore()
-   }
- }
- const tex=new T.CanvasTexture(c)
- tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(2,1)
- return tex
-}
 const wood=0x70301d,edge=0xca813d,gold=0xf7c163
 export function hall(box,rod,lantern,ring,lamp,z){
  for(let i=0;i<6;i++)box([wood,edge,wood,0x99401d,gold,wood][i],0,[.085,.194,.313,.57,.877,.972][i],z-21.791,7.88,[.152,.052,.174,.52,.066,.082][i],.084)
