@@ -6,8 +6,8 @@ import { unpack } from './landscape.js';
 import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish, single } from './finish.js';
-import { createHeroes, lit, planted, whole } from './hero.js';
-import { DAY_BOXES, DAY_FAR, FAR as LIKE } from './tree-far.js';
+import { createHeroes, planted, whole } from './hero.js';
+import { DAY_BOXES, DAY_FAR } from './tree-far.js';
 import { heroUniforms } from './near-far.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
@@ -120,9 +120,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   // ---- 树、昼度树、花 ----
   for (const [x, , z, a] of bays) for (const [r, k] of [[.75, 0], [F.OUT + .75 - F.DEEP, 2]]) for (const u of [-3.6, 3.6]) trees.push({ x: x + Math.sin(a) * r + Math.cos(a) * u, z: z + Math.cos(a) * r - Math.sin(a) * u, y: .2, s: span(.62, .85), r: rnd() * 6, pair: PAIRS[(u > 0 ? 1 : 0) + k] }); // 墙脚栏楯里一排小树
   const at = trees.map((t) => [t.x, t.y ?? .5, t.z, t.r, t.s]), day = [0, 1, 2].map(dayTree);
-  await put('planter', F.planter, planters, 40, -1, null, mat.stone, 260); await put('tree-trunk', treeWood, at, 34, -1, trees.map((t) => lit(t.pair[0], LIKE.row[PAIRS.indexOf(t.pair)][0])), mat.stone, 260); await put('tree-crown', treeCrown, at, 24, 80, trees.map((t) => lit(t.pair[1], LIKE.row[PAIRS.indexOf(t.pair)][1])), mat.leaf);
+  await put('planter', F.planter, planters, 40, -1, null, mat.stone, 260); await put('tree-trunk', treeWood, at, 34, -1, trees.map((t) => t.pair[0]), mat.stone, 260); await put('tree-crown', treeCrown, at, 24, 80, trees.map((t) => t.pair[1]), mat.leaf);
   await put('day-tree', (l) => day[l].wood, [[TREE.x, 0, TREE.z]], 60, 160); seedAt(51); const puffs = day[2].clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]);
-  await put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => DAY_FAR[Math.floor(rnd() * 5)]), mat.leaf);
+  await put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => DAY_FAR[Math.floor(rnd() * 5)]), mat.bloom);
   await fin.rest(); field.add('flowers', mat.flower, [[blossom(), 62 * near]], flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), flowers.map((f) => f[3]));
 
   // ---- 罗网：堂的四面、墙檐下；只在头顶以上 ----

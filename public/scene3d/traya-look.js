@@ -80,7 +80,7 @@ vSwap=vec2(-999.);
 export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = null }) { // heroes：走近时有高精度的可以换（hero.js）；haze：别处借用（须弥山顶的宫城）时换成那里的空气
   const near = { near: { value: tex.near }, nearArea: { value: area }, grain: { value: tex.noise } };
   const wrap = (m, key, vary, change) => { // 每一种都要：位置、换细粗、雾
-    const swapped = heroes && (key === 'stone' || key === 'leaf');
+    const swapped = heroes && ['stone', 'leaf', 'bloom'].includes(key);
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { peek, clock }, near);
       s.vertexShader = 'attribute vec2 swap; varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek;\n' + vary[0] + s.vertexShader.replace('#include <begin_vertex>', (vary[1] ? '#include <begin_vertex>\n' + vary[1] + PLACE.replace('#include <begin_vertex>', '') : PLACE) + (m.userData.plain ? '\nvSwap=vec2(-999.);' : SWAP_VERTEX));
@@ -103,7 +103,11 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = n
           diffuseColor.rgb=ornament(diffuseColor.rgb); if(wpos.y<.7&&wpos.y>-.01) diffuseColor.rgb*=grounded(near,nearArea,wpos.xz,1.-smoothstep(.06,.7,wpos.y));`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${sway ? 'normal=normalize(vNormal);' : 'normal=finCarve(normal,-vViewPosition,ornH);'}`);
     });
-    return fin.dress(m, sway ? { bump: 0, glow: .22, tag: 'leaf' } : { tag: 'traya', cast: true });
+    fin.dress(m, sway ? { bump: 0, glow: .22, tag: key } : { tag: 'traya', cast: true });
+    if (sway) { // 金叶、银叶、花瓣都薄，光透得过来：自己亮一点，和走近时换上的（#783）一样亮，只加明暗、不改颜色。bloom 是昼度树的花云：是花，不当成金（不然黄的发橄榄绿），自己带光（「花色遍照」）
+      const was = m.onBeforeCompile, bloom = key === 'bloom'; m.onBeforeCompile = (s, r) => { was.call(m, s, r); if (bloom) s.fragmentShader = s.fragmentShader.replace('float metalnessFactor=', 'float metalnessFactor=0.*'); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*${bloom ? 'vec3(.56,.46,.44)' : '.36'};\n#include <opaque_fragment>`); };
+    }
+    return m;
   };
   const ground = wrap(new T.MeshStandardMaterial(), 'ground', ['', ''], (s) => {
     Object.assign(s.uniforms, { plan: { value: tex.plan }, finTex: { value: fin.texture } });
@@ -152,7 +156,8 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = n
   const flower = wrap(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .7, emissive: 0xffffff, emissiveIntensity: .12 }), 'flower', ['', ''], (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=diffuseColor.rgb;'); });
   const net = new T.MeshStandardMaterial({ map: tex.net, alphaTest: .35, side: T.DoubleSide, roughness: .35, metalness: .3, emissive: 0x6b4c18, emissiveIntensity: .6 }); net.userData.plain = true; wrap(net, 'net', ['', '']);
   ground.userData.plain = water.userData.plain = true;
-  return { ground, water, flower, net, stone: jewel('stone', ''), leaf: jewel('leaf', 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(.4,position.y);\n') };
+  const sway = 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(.4,position.y);\n';
+  return { ground, water, flower, net, stone: jewel('stone', ''), leaf: jewel('leaf', sway), get bloom() { return this.petals ??= jewel('bloom', sway); } }; // bloom：只有忉利天用，要到才做
 }
 export const PLAN = 224; // 地面图从正中往四边各盖多少米
 

@@ -135,7 +135,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
     const m = new T.InstancedMesh(g, paved, 1); m.setMatrixAt(0, new T.Matrix4()); add(m, false, true).name = 'ground';
   }
   scene.userData.ground = { elevation, flights: FLIGHTS, pads: LANDINGS }; // 访客的影子照这个贴地（ground-shadow.js）
-  const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0); fine = heroUniforms(); let field = null, heroes = null;
+  const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0), fine = heroUniforms(); let field = null, heroes = null;
   const follow = (focus) => {
     eye.copy(focus); uniforms.peek.value.set(focus.x, focus.y, focus.z, 1);
     want.set(focus.x, elevation(focus.x, focus.z - 14), focus.z - 14);

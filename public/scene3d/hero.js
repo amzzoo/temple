@@ -75,8 +75,6 @@ export const planted = ({ key, file, form, spots, own, was, ...rest }) => ({
   key, ...(was && { saves: () => was().reduce((n, o) => n + (o.visible ? faces(o) : 0), 0) }), spots: spots.map((s) => ({ boxes: [[s.x, s.y, s.z, .05, .05, .05]], ...s })), ...rest,
   load: async ({ tier, slots, uniforms, away }) => { const m = await import('./' + file), low = tier !== 'hero', made = await away(...m.WORK, low, ...(form ? [form] : [])), kit = m.load(T, { form, low, slots, uniforms: own, fade: fading(uniforms), made }); if (!was) return kit; const full = hiding(was()), done = kit.dispose; return Object.assign(kit, { full, dispose() { full(false); done(); } }); },
 });
-// 原来的颜色只调明暗，调到和高精度的远看（like）一样亮；色相不动，不往平均色拉，不然蓝绿银会发灰
-export function lit(hex, like) { const L = (c) => c.r * .2126 + c.g * .7152 + c.b * .0722, c = new T.Color(hex), k = Math.min(L(new T.Color(like)) / Math.max(L(c), 1e-4), 1 / Math.max(c.r, c.g, c.b)); return c.multiplyScalar(k).getHex(); }
 const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1); };
 const drawn = () => (globalThis.requestAnimationFrame ? new Promise((r) => { const t = setTimeout(r, 200); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); }) : null); // 过了一格
 const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
