@@ -6,7 +6,8 @@ import { Shape, TAU, add, clamp, cross, maps, mix, mul, smooth, sub, unit } from
 import { Crowd, flow, limb, reseed, rnd, span } from './tree-carve.js';
 
 const { cos, sin, sqrt, hypot, round, max, min, abs, PI, exp } = Math;
-export const HEIGHT = 30.2, REACH = 15.1, FOOT = 2.2, UNDER = 6.05, FLAT = .62, LAYERS = ['grain'], PARTS = ['wood', 'bloom', 'spray', 'bud', 'leaf', 'glow'];
+export const HEIGHT = 30.2, REACH = 15.1, FOOT = 2.2, UNDER = 6.05, FLAT = .68, LAYERS = ['grain'], PARTS = ['wood', 'bloom', 'spray', 'bud', 'leaf', 'glow'];
+const rise = (h) => h * (h > 0 ? FLAT : .34); // 云：上面鼓，底下平
 const S = HEIGHT / 36, ink = { c: 0xffffff, k: 'metal' }, UP = [0, 1, 0];
 const COUNT = { hi: { bloom: 370, spray: 1720, bud: 330, leaf: 1250, petals: 90 }, lo: { bloom: 90, spray: 480, bud: 70, leaf: 330, petals: 40 } };
 
@@ -18,7 +19,7 @@ export function bones() {
     const a = i / n * TAU + t * .8 + span(-.2, .2), R = 18 * wide * span(.8, 1), h = y + span(-1, 1.2), d = [cos(a), 0, sin(a)], b = span(-1.4, 1.4), bend = [-d[2] * b, 0, d[0] * b], out = (q, k, Y) => { const p = add(mul(d, R * q), bend, k); return [p[0], Y, p[2]]; }, mine = [];
     for (const [q, s, dy] of [[.94, 2.5, 1.2], [.66, 3, 1.5], [.4, 2.5, 1.7]]) { const p = out(q, .5, 0); clouds.push([p[0] + span(-.6, .6), h + dy, p[2] + span(-.6, .6), s * span(.85, 1.15)]); mine.push([clouds.length - 1, q]); }
     const c = a + span(.24, .34); clouds.push([cos(c) * R * .78, h + .9, sin(c) * R * .78, 2.1 * span(.85, 1.2)]); mine.push([clouds.length - 1, .62]);
-    limbs.push({ t, a, path: [[0, y - 2.4, 0, .74 - t * .09], [...out(.3, 1, y - .6), .47 - t * .06], [...out(.62, .6, h - .2), .27 - t * .035], [...out(.9, 0, h + .7), .1]].map(([p, q, r, w]) => [p * S, q * S, r * S, w]), clouds: mine });
+    limbs.push({ t, a, path: [[0, y - 2.4, 0, .82 - t * .1], [...out(.3, 1, y - .6), .54 - t * .07], [...out(.62, .6, h - .2), .31 - t * .04], [...out(.9, 0, h + .7), .1]].map(([p, q, r, w]) => [p * S, q * S, r * S, w]), clouds: mine });
   } });
   clouds.push([0, 32.5, 0, 3], [1.6, 30.8, 1, 2.4], [-1.7, 31, -.8, 2.4]);
   const C = clouds.map((q) => q.map((v) => v * S)); reseed(51); for (const _ of C) rnd(); return { limbs, clouds: C, hues: C.map(() => Math.floor(rnd() * 5)) }; // 每团云的颜色也照场景里那一串
@@ -35,18 +36,19 @@ function skin(a, p) {
 function wood(low, B, hearts) {
   const m = new Shape(), N = (a, b) => (low ? b : a), top = TRUNK.at(-1)[1];
   m.tag('trunk', () => m.sheet(N(84, 28), N(46, 14), (u, v) => { const p = trunkAt(top * v ** 1.7), a = u * TAU, [r, ao, s] = skin(a, p); return { p: [p[0] + cos(a) * r, p[1], p[2] + sin(a) * r], uv: [s, p[1]], ao: ao * mix(1, .55, smooth(9, 20, p[1])) }; }, { ink, wrap: true }));
-  m.tag('vines', () => { for (let i = 0; i < N(5, 0); i++) { // 外面再缠几股，从根一直缠到大枝
-    const n = 21, y1 = 7.4 + i * .8, P = [], W = []; for (let k = 0; k <= n; k++) { const v = k / n, y = y1 * v ** 1.25, p = trunkAt(y), a = i / 5 * TAU + .5 - turn(y) * 1.9 + .2 * sin(v * 9 + i), r = min(skin(a, p)[0] * .97, FOOT - .24); P.push([p[0] + cos(a) * r, y, p[2] + sin(a) * r]); W.push(mix(.2, .07, v) * (1 + .18 * sin(v * 17 + i * 2)) * (v > .97 ? .3 : 1)); }
+  m.tag('vines', () => { for (let i = 0; i < N(3, 0); i++) { // 外面再缠几股，从根一直缠到大枝
+    const n = 21, y1 = 7.4 + i * .8, P = [], W = []; for (let k = 0; k <= n; k++) { const v = k / n, y = y1 * v ** 1.25, p = trunkAt(y), a = i / 3 * TAU + .5 - turn(y) * 1.9 + .2 * sin(v * 9 + i), r = min(skin(a, p)[0] * .97, FOOT - .24); P.push([p[0] + cos(a) * r, y, p[2] + sin(a) * r]); W.push(mix(.2, .07, v) * (1 + .18 * sin(v * 17 + i * 2)) * (v > .97 ? .3 : 1)); }
     m.tube(P, W, ink, 7, { ao: .85 }); } });
-  m.tag('roots', () => { for (let i = 0; i < N(9, 6); i++) { const a = (i + .3 * sin(i * 5)) / N(9, 6) * TAU, q = a + .4 * sin(i * 3.3), at = (r, y, k) => { const b = mix(a, q, k); return [cos(b) * r, y, sin(b) * r]; }; limb(m, [[...at(1.05, 1.5, 0), .16], [...at(1.42, .72, .2), .23], [...at(1.76, .2, .6), .17], [...at(2.06, -.05, 1), .05]], N(8, 3), N(7, 4), ink, .9); } });
+  // 根脊：十一道，从地上一直爬到干的半腰，越高越贴、越往一边拧（骨架取自 Codex 的 B 版，experiments/783-h1）
+  m.tag('roots', () => { const n = N(11, 7); for (let i = 0; i < n; i++) { const a = i / n * TAU + .12 * sin(i * 5), at = (r, y, k, w) => { const c = trunkAt(max(0, y)), q = smooth(0, 3, y); return [c[0] * q + cos(a - k) * r, y, c[2] * q + sin(a - k) * r, w]; }; limb(m, [at(2.05, -.06, -.05, .08), at(1.74, .26, 0, .27), at(1.26, 1.15, .17, .36), at(1.03, 2.4 + i % 4 * .42, .36, .25), at(.86, 4.7, .5, .05)], N(9, 4), N(7, 4), ink, .95); } });
   // 大枝：从干里斜着起，曲着往外
-  m.tag('limbs', () => { for (const [i, L] of B.limbs.entries()) { const P = L.path.map((p) => [...p]), c = trunkAt(P[0][1]); P[0][0] = c[0]; P[0][2] = c[2]; if (!L.t) P[0][1] = UNDER + .95 + (i % 3) * .5; for (const [k, p] of P.entries()) p[1] = max(p[1], UNDER + p[3] + (k ? .75 * ((i * .618 + k * .37) % 1) : 0)); const w = flow(P, .5), s = unit(cross(sub(P[2], P[1]).slice(0, 3), UP)), k = .34 * (i % 2 ? 1 : -1) * (1 - L.t * .14); P.splice(2, 0, [w[0] + s[0] * k, w[1] + .16 * sin(i * 2), w[2] + s[2] * k, w[3]]); L.path = P; limb(m, P, N(10, 5), N(8, 4), ink, .85); } });
+  m.tag('limbs', () => { for (const [i, L] of B.limbs.entries()) { const P = L.path.map((p) => [...p]), c = trunkAt(P[0][1]); P[0][0] = c[0]; P[0][2] = c[2]; if (!L.t) P[0][1] = UNDER + .95 + (i % 3) * .5; for (const [k, p] of P.entries()) p[1] = max(p[1], UNDER + p[3] + (k ? .75 * ((i * .618 + k * .37) % 1) : 0)); const w = flow(P, .5), s = unit(cross(sub(P[2], P[1]).slice(0, 3), UP)), k = .62 * (i % 2 ? 1 : -1) * (1 - L.t * .14); P.splice(2, 0, [w[0] + s[0] * k, w[1] + .3 * sin(i * 2), w[2] + s[2] * k, w[3]]); L.path = P; limb(m, P, N(10, 5), N(8, 4), ink, .85); } });
   // 分枝：到每一团云的底下；小枝：再分到云边上
   m.tag('boughs', () => { const join = (P, t, j) => { const [x, y, z, r] = B.clouds[j], a = flow(P, t), e = [x, max(y - r * .3, UNDER + .2), z], q = mix(.5, .62, rnd()), o = [mix(a[0], e[0], q), mix(a[1], e[1], .22), mix(a[2], e[2], q)]; limb(m, [[...a.slice(0, 3), a[3] * .72], [...o, max(.05, a[3] * .5)], [...e, .042]], N(3, 2), N(5, 3), ink, .75); hearts[j] = e; };
     reseed(5); for (const L of B.limbs) for (const [j, q] of L.clouds) join(L.path, max(.3, q - .2), j); for (let j = B.clouds.length - 3; j < B.clouds.length; j++) join(TRUNK, .9, j); });
   m.tag('twigs', () => { if (low) return; B.clouds.forEach(([x, y, z, r], j) => { for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + j, e = [x + cos(a) * r * .8, max(y + r * (i % 2 ? .22 : -.12), UNDER + .1), z + sin(a) * r * .8], h = hearts[j]; limb(m, [[...h, .038], [mix(h[0], e[0], .5), mix(h[1], e[1], .2), mix(h[2], e[2], .5), .028], [...e, .01]], 2, 3, ink, .7); } }); });
   // 云的底子：花后面还是花，不让天光从中间漏得太碎。比外面那层花小一圈的一层；花由着色器画，花和花之间是空的，看得到后面。uv.x = 哪一种颜色
-  m.tag('clouds', () => B.clouds.forEach(([x, y, z, r], j) => m.sheet(N(8, 6), N(4, 3), (u, v) => { const a = u * TAU + j, b = v * PI, q = sin(b), h = cos(b), k = .74 * (1 + .12 * sin(a * 3 + j * 2) * q); return { p: [x + cos(a) * q * r * k, max(y + h * r * FLAT * k, UNDER + .3), z + sin(a) * q * r * k], n: unit([cos(a) * q, h / FLAT * .7, sin(a) * q]), uv: [B.hues[j] + .5, v], ao: mix(.9, .55, v) }; }, { ink: { c: 0xffffff, k: 'silk' }, wrap: true })));
+  m.tag('clouds', () => B.clouds.forEach(([x, y, z, r], j) => m.sheet(N(8, 6), N(4, 3), (u, v) => { const a = u * TAU + j, b = v * PI, q = sin(b), h = cos(b), k = .93 * (1 + .15 * sin(a * 3 + j * 2) * q); return { p: [x + cos(a) * q * r * k, max(y + rise(h) * r * k * .92, UNDER + .3), z + sin(a) * q * r * k], n: unit([cos(a) * q, h / FLAT * .8, sin(a) * q]), uv: [B.hues[j] + .5, v], ao: mix(.9, .55, v) }; }, { ink: { c: 0xffffff, k: 'silk' }, wrap: true })));
   return m;
 }
 
@@ -78,7 +80,7 @@ export function carve(low = false, size = low ? 256 : 512) {
   const B = bones(), hearts = [], C = COUNT[low ? 'lo' : 'hi'], W = wood(low, B, hearts), crowds = { bloom: new Crowd(), spray: new Crowd(), bud: new Crowd(), leaf: new Crowd() }, spots = [], sum = B.clouds.reduce((s, c) => s + c[3] ** 2, 0);
   const deep = (p, but) => { let d = 9; B.clouds.forEach(([x, y, z, r], i) => { if (i !== but && abs(p[0] - x) < r * 1.3 && abs(p[2] - z) < r * 1.3) d = min(d, hypot((p[0] - x) / r, (p[1] - y) / (r * FLAT), (p[2] - z) / r)); }); return d; };
   reseed(77); B.clouds.forEach(([x, y, z, r], j) => { const n = round(5200 * r * r / sum); for (let i = 0; i < n; i++) {
-    const h = 1 - (i + .5) / n * 2, q = sqrt(1 - h * h), a = i * 2.39996 + j * 1.7, puff = 1 + .1 * sin(a * 3 + j) * q + .08 * sin(h * 7 + a), d = [cos(a) * q, h, sin(a) * q], k = puff * span(.92, 1.06), p = [x + d[0] * r * k, y + d[1] * r * FLAT * k, z + d[2] * r * k], gone = deep(p, j); if (gone < .86) continue;
+    const h = 1 - (i + .5) / n * 2, q = sqrt(1 - h * h), a = i * 2.39996 + j * 1.7, puff = 1.04 + .13 * sin(a * 3 + j) * q + .08 * sin(h * 7 + a), d = [cos(a) * q, h, sin(a) * q], k = puff * span(.92, 1.06), p = [x + d[0] * r * k, y + rise(h) * r * k, z + d[2] * r * k], gone = deep(p, j); if (gone < .86) continue;
     if (p[1] < UNDER + .72) p[1] = UNDER + .72 + rnd() * .35; const rim = hypot(p[0], p[2]), over = max(0, rim - REACH + .35); if (over) { p[0] *= 1 - over / rim; p[2] *= 1 - over / rim; } if (j === B.clouds.length - 3 && h > 0) p[1] += h * h * 1.15; if (p[1] > HEIGHT - .3) p[1] = HEIGHT - .3; // 最高的一团往上攒成尖，正好百由旬
     spots.push({ p, out: unit([d[0], d[1] / FLAT * .7, d[2]]), j, r, ao: smooth(.8, 1.5, gone) * mix(.62, 1, smooth(-1, .6, h)), seen: (-h * .9 + rim / REACH * .8 - p[1] * .05) + rnd() * .5, key: rnd() });
   } });

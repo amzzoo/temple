@@ -4,21 +4,21 @@
 import { PEEK } from './near-far.js';
 import { BUMP, FRAG_HEAD, JEWEL, OUT, PLACES, TREASURE, VEINS, VERT, grow } from './tree-material.js';
 
-// 五种花色，次序同 trayastrimsa-scene.js 的 day-tree-crown：珊瑚红、橙桃、淡金、玫瑰、浅桃
-export const HUES = [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0];
+// 五种花色，一种对一种换掉 trayastrimsa-scene.js 的 WAS：珊瑚、桃、淡金、玫瑰、珠粉。要像明亮的花云，不像秋天的树；远处那棵照 day-hero.js 的 FAR 一起调
+export const WAS = [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0], HUES = [0xf47d78, 0xfaa794, 0xfbd08c, 0xf27a9e, 0xfde0d6];
 const lin = (h) => [16, 8, 0].map((s) => { const c = (h >> s & 255) / 255; return (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).toFixed(4); });
 const BLOOM = `const vec3 GLOW=vec3(1.,.50,.36), GOLD=vec3(1.,.70,.24);
 vec3 hue(float k){ int i=int(mod(k,5.)); ${HUES.map((h, i) => `${i < 4 ? `if(i==${i}) ` : ''}return vec3(${lin(h)});`).join(' ')} }
 float breath(vec3 p){ return .82+.18*sin(clock*.45+p.x*.21+p.y*.3-p.z*.17); } // 光慢慢地一呼一吸
 // 一瓣的颜色：v 从心到尖，u 横着；喉里深，尖上淡
-vec3 petal(vec3 h,float u,float v,float fine){ vec3 c=mix(h*vec3(.72,.30,.42),h,smoothstep(.10,.48,v)); c=mix(c,mix(h,vec3(1.,.86,.78),.50),smoothstep(.60,1.,v)*.7+.2*smoothstep(.75,1.,abs(u))*smoothstep(.4,.7,v)); float w=.5+.5*cos(u*(19.-7.*v)); c*=1.-.42*smoothstep(.55,1.,abs(u))*(1.-smoothstep(.35,.85,v)); return c*(1.-.20*pow(w,3.)*fine*smoothstep(.08,.3,v)*(1.-.6*v)); }
+vec3 petal(vec3 h,float u,float v,float fine){ vec3 c=mix(h*vec3(.78,.30,.40),h,smoothstep(.10,.48,v)); c=mix(c,mix(h,vec3(1.,.90,.86),.55),smoothstep(.60,1.,v)*.7+.2*smoothstep(.75,1.,abs(u))*smoothstep(.4,.7,v)); float w=.5+.5*cos(u*(19.-7.*v)); c*=1.-.42*smoothstep(.55,1.,abs(u))*(1.-smoothstep(.35,.85,v)); return c*(1.-.20*pow(w,3.)*fine*smoothstep(.08,.3,v)*(1.-.6*v)); }
 `;
 const FLOWER = `void main(){
   float id=vK.z,ao=vK.x*vK.y,u=vU.x,v=vU.y,px=max(length(dFdx(vU)),length(dFdy(vU))),fine=1.-smoothstep(.03,.16,px); vec3 V=normalize(cameraPosition-wpos),G=normalize(vN),O=normalize(vOut); if(!gl_FrontFacing) G=-G;
-  vec3 h=mix(hue(vGem),hue(vGem+1.+floor(id*4.)),.22*fract(id*5.7)); h=pow(h,vec3(.72+.62*fract(id*7.3))); vec3 c; float lit=.40,heart=0.; // 一朵深一朵浅
+  vec3 h=mix(hue(vGem),hue(vGem+1.+floor(id*4.)),.22*fract(id*5.7)); h=pow(h,vec3(.70+.55*fract(id*7.3))); vec3 c; float lit=.40,heart=0.; // 一朵深一朵浅
   PART
-  vec3 T=normalize(mix(G,O,.5)); float nl=dot(G,LAMP),shade=mix(.40,1.,ao),sun=mix(.25,1.,smoothstep(.45,.95,ao))*smoothstep(-.6,.25,dot(O,LAMP)),fr=pow(1.-max(dot(G,V),0.),4.);
-  vec3 o=c*(around(T)*shade*.92+KEY*sun*(max(nl,0.)*.60)+KEY*(.30+.70*sun)*shade*(max(-nl,0.)*.55+pow(max(dot(-V,LAMP),0.),3.)*.7)); // 花瓣薄，光从背面透过来，站在底下看也亮
+  vec3 T=normalize(mix(G,O,.5)); float nl=dot(normalize(mix(G,O,mix(.72,.30,fine))),LAMP),shade=mix(.40,1.,ao),sun=mix(.25,1.,smoothstep(.45,.95,ao))*smoothstep(-.6,.25,dot(O,LAMP)),fr=pow(1.-max(dot(G,V),0.),4.);
+  vec3 o=c*(around(T)*shade*.92+KEY*sun*(max(nl,0.)*.72)+KEY*(.30+.70*sun)*shade*(max(-nl,0.)*.55+pow(max(dot(-V,LAMP),0.),3.)*.7)); // 花瓣薄，光从背面透过来，站在底下看也亮
   o+=c*(lit*breath(wpos)*mix(1.5,.8,ao))+GOLD*heart*breath(wpos)*mix(.25,.55,fine)+heaven(vec3(0.,.6,.8))*fr*.12*shade;
   gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`;
 const PART = {
@@ -29,13 +29,13 @@ const PART = {
 };
 const WOOD = `float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // 云的底子上画的花：一格一朵，歪着、叠着。回传 xy 往哪边斜、z 从心到边多远、w 哪一朵；没有花的地方 w < 0
-vec4 blossoms(vec2 p){ vec2 b=floor(p-.5); vec4 best=vec4(0.,0.,1.,-1.); float top=-1.; for(int k=0;k<4;k++){ vec2 i=b+vec2(k&1,k>>1); float h=hash(i),h2=hash(i+7.7); vec2 d=p-i-.5-(vec2(h,h2)-.5)*.6; float r=length(d)/(.52+.22*h2),a=atan(d.y,d.x)+h*6.28,e=.42+.58*pow(abs(cos(a*2.5)),.45),z=h2*.6-r*.45; if(r<e&&z>top){ top=z; best=vec4(d/(length(d)+1e-4)*(.25+r),r/e,h); } } return best; }
+vec4 blossoms(vec2 p){ vec2 b=floor(p-.5); vec4 best=vec4(0.,0.,1.,-1.); float top=-1.; for(int k=0;k<4;k++){ vec2 i=b+vec2(k&1,k>>1); float h=hash(i),h2=hash(i+7.7); vec2 d=p-i-.5-(vec2(h,h2)-.5)*.6; float r=length(d)/(.57+.22*h2),a=atan(d.y,d.x)+h*6.28,e=.42+.58*pow(abs(cos(a*2.5)),.45),z=h2*.6-r*.45; if(r<e&&z>top){ top=z; best=vec4(d/(length(d)+1e-4)*(.25+r),r/e,h); } } return best; }
 void main(){ FADE
   { ${PEEK} }
   vec3 V=normalize(cameraPosition-wpos),N=normalize(vN),c; if(!gl_FrontFacing) N=-N; float dist=distance(cameraPosition,wpos),near=1.-smoothstep(14.,46.,dist),high=smoothstep(2.5,8.5,wpos.y);
-  if(vKind.x>3.5&&vKind.x<4.5){ vec3 A=abs(N); vec2 p=(A.y>.55?wpos.xz:A.x>A.z?wpos.zy+31.:wpos.xy+57.)*1.55; vec4 f=blossoms(p); vec3 h=hue(floor(vU.x)); if(f.w<0.) discard; h=mix(h,hue(floor(vU.x)+1.+floor(f.w*4.)),.22*fract(f.w*9.1)); h=pow(h,vec3(.8+.55*fract(f.w*17.3)));
+  if(vKind.x>3.5&&vKind.x<4.5){ vec3 A=abs(N); vec2 p=(A.y>.55?wpos.xz:A.x>A.z?wpos.zy+31.:wpos.xy+57.)*1.55; vec4 f=blossoms(p); vec3 h=hue(floor(vU.x)); if(f.w<0.) discard; h=mix(h,hue(floor(vU.x)+1.+floor(f.w*4.)),.22*fract(f.w*9.1)); h=pow(h,vec3(.72+.55*fract(f.w*17.3)));
     vec3 X=normalize(cross(N,vec3(.3,.1,.9))),G=normalize(N+(X*f.x+cross(X,N)*f.y)*.55); vec3 k=petal(h,.5,f.z,0.); float eye=1.-smoothstep(.14,.22,f.z); eye*=mix(.35,1.,near); k=mix(k,GOLD*.9,eye); float ao=vK.x*mix(.72,1.,f.z),nl=dot(G,LAMP);
-    c=k*(around(G)*ao*.85+KEY*(max(nl,0.)*.55+max(-nl,0.)*.30)*smoothstep(-.5,.3,dot(N,LAMP))*ao)+k*.42*breath(wpos)+GOLD*eye*.18; }
+    c=k*(around(G)*ao*.85+KEY*(max(mix(dot(N,LAMP),nl,near),0.)*.66+max(-nl,0.)*.30)*smoothstep(-.5,.3,dot(N,LAMP))*ao)+k*.42*breath(wpos)+GOLD*eye*.18; }
   else { // 树干、枝：一股股的纹顺着长，鼓的地方磨得润，沟里暗，沟底有光往上走
     vec4 t=texture(uCarve,vec3(vU.x,vU.y*.13,0.)),s=texture(uCarve,vec3(vU.x*2.+.3,vU.y*.42,0.)),m=texture(uCarve,vec3(vU.x,vU.y*.045+.4,0.)); float fibre=.5+.5*cos(vU.x*25.133+t.b*7.+m.b*5.),lift=clamp(t.b*.45+s.b*.25+fibre*.18+.08,0.,1.),ao=vK.x;
     vec3 dx=dFdx(wpos),dy=dFdy(wpos); vec2 ux=dFdx(vU),uy=dFdy(vU),n=(t.xy+s.xy*.7-.85)*1.9+vec2(sin(vU.x*25.133+t.b*7.+m.b*5.)*.16,0.); vec3 A=dx*uy.y-dy*ux.y,B=dy*ux.x-dx*uy.x; float w=sign(ux.x*uy.y-uy.x*ux.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-20); N=normalize(N+(A*n.x+B*n.y)*w*near*.62);

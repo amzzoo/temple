@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import './_browser-paths.js';
 import { TREE } from '../shared/trayastrimsa.js';
 
-const T = await import('../public/vendor/three.module.min.js'), S = '../public/scene3d/', C = await import(S + 'day-carve.js'), H = await import(S + 'day-hero.js'), { HUES } = await import(S + 'day-material.js'), plants = await import(S + 'traya-plants.js');
+const T = await import('../public/vendor/three.module.min.js'), S = '../public/scene3d/', C = await import(S + 'day-carve.js'), H = await import(S + 'day-hero.js'), { HUES, WAS } = await import(S + 'day-material.js'), plants = await import(S + 'traya-plants.js');
 globalThis.fetch = async (full) => { const b = readFileSync(new URL('../public' + String(full).replace(/^.*\/public(?=\/)/, ''), import.meta.url)); return { ok: true, blob: async () => ({}), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }; globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
 const read = (f) => readFileSync(new URL('../public/scene3d/' + f, import.meta.url), 'utf8'), old = plants.dayTree(2), bones = C.bones();
 const MADE = [false, true].map((low) => { const t = performance.now(), m = C.carve(low, 32); m.ms = performance.now() - t; return m; }), HERO = MADE.map((made, i) => H.buildHero(T, !!i, { made }));
@@ -14,7 +14,7 @@ const solid = (group, fn) => { const M = new T.Matrix4(); for (const o of group.
 
 test('骨架和场景里那棵同一串随机数：花云一团对一团，颜色也一样', () => {
   assert.equal(bones.clouds.length, old.clouds.length); bones.clouds.forEach((c, i) => c.forEach((v, k) => assert.ok(Math.abs(v - old.clouds[i][k]) < 1e-9, `第 ${i} 团`)));
-  const scene = read('trayastrimsa-scene.js'); assert.ok(scene.includes(`[${HUES.map((h) => '0x' + h.toString(16)).join(', ')}][Math.floor(rnd() * 5)]`)); assert.ok(scene.includes('seedAt(51); const puffs = day[2].clouds')); // 花色照这一串抽
+  const scene = read('trayastrimsa-scene.js'); assert.ok(scene.includes(`[${WAS.map((h) => '0x' + h.toString(16)).join(', ')}][Math.floor(rnd() * 5)]`)); assert.equal(HUES.length, WAS.length); assert.ok(scene.includes('seedAt(51); const puffs = day[2].clouds')); // 花色照这一串抽
 });
 test('面数、绘制次数、时间', () => HERO.forEach((g, i) => {
   const n = g.children.reduce((s, o) => s + o.geometry.index.count / 3 * (o.isInstancedMesh ? o.count : 1), 0); assert.equal(n, MADE[i].stats.faces); assert.ok(n <= [80000, 20000][i] && n > [60000, 12000][i], `${n} 面`); assert.ok(g.children.length <= 6); assert.ok(MADE[i].ms < 3000, `${MADE[i].ms} 毫秒`);
