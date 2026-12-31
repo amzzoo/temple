@@ -34,28 +34,28 @@ vec3 clothColour(vec3 p, vec3 dyed, vec4 at, vec4 more, float px){
 }
 vec3 skinColour(vec3 p, vec3 tone, vec4 face, float px){
   float old=face.z, X=p.x, ax=abs(X), y=p.y-1.492, z=p.z-.018, up=step(1.47,p.y), fr=step(.05,z)*up; vec3 sk=tone*(1.+.16*(noise(p*60.)*.5+noise(p*170.)*.5-.5));
-  float nail=vMark.z, red=nail*.3;
-  if(p.y<1.40||ax>.085) return sk*(1.+red*vec3(.22,.02,-.03))*(1.+nail*vec3(.35,.42,.45));
+  float eye=vMark.z*step(1.47,p.y), nail=vMark.z-eye, red=nail*.3; // 头上那一格是眼珠，手上是指甲
+  if(p.y<1.40||ax>.095) return sk*(1.+red*vec3(.22,.02,-.03))*(1.+nail*vec3(.35,.42,.45));
   #ifdef FINE
     sk*=1.+(.05+.07*old)*(noise(p*420.)-.5);
   #endif
-  red+=up*(gauss((ax-.036)/.020)*gauss((y-.078)/.020)*step(.02,z)*.4+gauss(ax/.014)*gauss((y-.080)/.012)*step(.08,z)*.5+ss(.068,.076,ax)*.5*step(.06,y)*step(y,.14)); sk*=1.+red*vec3(.22,.02,-.03);
+  red+=up*(gauss((ax-.036)/.020)*gauss((y-.074)/.020)*step(.02,z)*.4+gauss(ax/.014)*gauss((y-.066)/.012)*step(.08,z)*.5+ss(.077,.083,ax)*.5*step(.05,y)*step(y,.13)); sk*=1.+red*vec3(.22,.02,-.03);
   // 青茬、鬓线、胡茬
-  float line=.150+.010*old*ss(.052,.030,abs(ax-.040)+.010)+.004*(noise(p*260.)-.5), scalp=up*ss(line-.010,line+.022,y+.45*max(0.,-z)-.035*ss(.05,.068,ax)*step(0.,z)+.10*ss(.045,.07,ax));
-  scalp=max(scalp,up*ss(0.,-.02,z)*ss(.055,.085,y)*step(ax,.074)); scalp=max(scalp,up*ss(.0535,.058,ax)*ss(.020,.010,z)*ss(.072,.092,y)*step(ax,.072)); scalp*=(1.-ss(.0700,.0745,ax)*ss(.050,.060,y)*ss(.146,.128,y))*(.86+.28*noise(p*45.));
-  float beard=up*ss(.070,.052,y)*ss(-.008,.015,y)*ss(-.01,.03,z)*clamp(1.-ss(.018,.010,ax)*ss(.060,.064,y),0.,1.); beard=max(beard,up*ss(.027,.020,ax)*ss(.0545,.058,y)*ss(.072,.066,y)*step(.06,z)*.9);
+  float line=.152+.010*old*ss(.052,.030,abs(ax-.040)+.010)+.004*(noise(p*260.)-.5), scalp=up*ss(line-.010,line+.022,y+.45*max(0.,-z)-.035*ss(.05,.068,ax)*step(0.,z)+.10*ss(.045,.07,ax));
+  scalp=max(scalp,up*ss(0.,-.02,z)*ss(.045,.075,y)*step(ax,.081)); scalp=max(scalp,up*ss(.0590,.064,ax)*ss(.020,.010,z)*ss(.068,.088,y)*step(ax,.079)); scalp*=(1.-ss(.0765,.0800,ax)*ss(.045,.055,y)*ss(.134,.120,y))*(.86+.28*noise(p*45.));
+  float beard=up*ss(.062,.044,y)*ss(-.012,.010,y)*ss(-.01,.03,z)*clamp(1.-ss(.018,.010,ax)*ss(.051,.055,y),0.,1.); beard=max(beard,up*ss(.027,.020,ax)*ss(.0440,.047,y)*ss(.061,.056,y)*step(.06,z)*.9);
   float grain=.5; 
   #ifdef FINE
     grain=noise(p*1100.)*clamp(1.8-px/.0008,0.,1.);
   #endif
   float amt=scalp*(.36+.26*grain)+beard*(.15+.20*grain); sk=sk*(1.-amt*(1.-vec3(.62,.66,.74)*.45))+amt*vec3(.030,.034,.040)*(.4+1.1*old*old);
   // 眉、眼（半闭）、唇、鼻孔
-  float s=ax-.0318, e=s/.0150, ln=.1042+.0016*e*e-.0004*e, wide=1.+.35*face.w+.15*old, by=.1262+mix(.0030,.0014,min(1.,old*2.))*(1.-sq((s-.004)/.019))-.0008*old;
-  float brow=fr*ss(.0034*wide,.0006,abs(y-by))*ss(.0235,.012,abs(s-.001))*(.45+.55*noise(vec3(X*1500.+y*1000.,y*260.,0.))), eye=fr*ss(.92,.62,abs(e))*ss(-.0002,.0003,ln-y)*ss(.0024,.0018,ln-y+.0012*e*e), iris=ss(.0060,.0050,abs(s+.0004));
-  float lash=fr*ss(.0011,.0,abs(y-ln))*ss(1.10,.80,abs(e)), lid=fr*gauss((y-.1068)/.0075)*gauss(e/1.1), bag=fr*gauss((y-.0955)/.0050)*gauss((s+.001)/.015)*(.4+.6*old);
-  sk*=1.-.14*lid-.16*bag; sk=mix(sk,mix(vec3(.10,.082,.068),vec3(.030,.017,.011),iris)*.8,eye*.8); sk=mix(sk,vec3(.016,.013,.012)+vec3(.187,.18,.176)*max(0.,old-.55),brow*.72); sk*=1.-lash*.42;
-  float tt=min(1.,ax/.0245), ly=.0475-.0004*tt+.0002*tt*tt, hi=ly+.0078-.0062*pow(tt,1.5)-.0010*gauss(ax/.0035), lo=ly-.0088+.0078*tt*tt, lip=fr*ss(-.0016,.0022,hi-y)*ss(-.0020,.0026,y-lo)*ss(.0255,.018,ax); sk*=1.-lip*vec3(.10,.27,.24);
-  sk*=1.-.55*fr*gauss((y-ly)/.0011)*ss(.0270,.017,ax); vec2 nq=vec2((ax-.0064)/.0034,(y-.0688)/.0028); sk*=1.-.72*up*step(.075,z)*exp(-pow(dot(nq,nq),1.5));
+  float s=ax-.0302, e=s/.0145, ln=.1043-.0008*e*e, wide=1.+.35*face.w+.15*old, by=.1212+mix(.0030,.0014,min(1.,old*2.))*(1.-sq((s-.004)/.019))-.0008*old;
+  float brow=fr*ss(.0034*wide,.0006,abs(y-by))*ss(.0235,.012,abs(s-.001))*(.45+.55*noise(vec3(X*1500.+y*1000.,y*260.,0.))), iris=ss(.0060,.0052,length(vec2(ax-.0290,y-.1008))), pupil=ss(.0028,.0021,length(vec2(ax-.0290,y-.1008)));
+  float lash=fr*ss(.0011,.0,abs(y-ln))*ss(1.10,.80,abs(e)), lid=fr*gauss((y-.1090)/.0060)*gauss(e/1.1), bag=fr*gauss((y-.0925)/.0050)*gauss((s+.001)/.015)*(.4+.6*old);
+  sk*=1.-.14*lid-.16*bag; sk=mix(sk,mix(vec3(.21,.18,.155),vec3(.034,.018,.011)*(1.-.8*pupil),iris),eye); sk=mix(sk,vec3(.016,.013,.012)+vec3(.187,.18,.176)*max(0.,old-.55),brow*.72); sk*=1.-lash*.42;
+  float tt=min(1.,ax/.0250), ly=.0362+.0012*tt*tt, hi=ly+.0074-.0060*pow(tt,1.5)-.0010*gauss(ax/.0035), lo=ly-.0122+.0112*tt*tt, lip=fr*ss(-.0016,.0022,hi-y)*ss(-.0020,.0026,y-lo)*ss(.0255,.018,ax); sk*=1.-lip*vec3(.10,.27,.24);
+  sk*=1.-.35*fr*gauss((y-ly)/.0011)*ss(.0270,.017,ax); vec2 nq=vec2((ax-.0115)/.0046,(y-.0608)/.0022); sk*=1.-.45*up*step(.075,z)*exp(-pow(dot(nq,nq),1.5));
   bDull=eye>.4?-1.:scalp;
   #ifdef FINE
     // 细纹：额头三道、眼角三道、眉间、颈上两圈

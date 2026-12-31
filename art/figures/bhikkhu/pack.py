@@ -23,7 +23,7 @@ def bil(G, uv, closed):                 # 在布的格子上取值
 def edges(F): e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); s = np.sort(e, 1); _, i, c = np.unique(s, axis=0, return_index=True, return_counts=True); return e[i[c == 1]]
 def span(S): return [round(float(np.linalg.norm(np.diff(S, axis=0), axis=2).sum(0).mean()), 3), round(float(np.linalg.norm(np.diff(S, axis=1), axis=2).sum(1).mean()), 3)]
 def main(kind, work, blender):
-    d = np.load(os.path.join(work, f'dress-{kind}.npz')); low = np.load(os.path.join(work, 'low.npz')); M, joint, plan = d['M'], d['joint'], PLAN[kind]; cl = {str(c): (d[f'{c}_S'], d[f'{c}_N'], d[f'{c}_W'], bool(d[f'{c}_closed'])) for c in d['cloths']}
+    d = np.load(os.path.join(work, f'dress-{kind}.npz')); low = np.load(os.path.join(work, 'low.npz')); (M, joint), plan = rig.pose(rig.POSES[kind]), PLAN[kind]; cl = {str(c): (d[f'{c}_S'], d[f'{c}_N'], d[f'{c}_W'], bool(d[f'{c}_closed'])) for c in d['cloths']}
     job = {'names': list(cl), 'skirt_top': .40 if kind != 'work' else 9}; cv, cf, k = [], [], 0; bodyP = []
     for l in range(3): P, N = rig.skin(M, low[f'{l}_W'], low[f'{l}_V'], low[f'{l}_N']); bodyP.append(P); job.update({f'low{l}_V': P, f'low{l}_F': low[f'{l}_F'], f'low{l}_N': N})
     for c, (S, N, W, closed) in cl.items(): V, F, uv = grid_mesh(S, closed); job.update({c + '_V': V, c + '_F': F, c + '_uv': uv, c + '_aim': plan[c][0], c + '_soft': HARD[c]}); cv.append(V); cf.append(F + k); k += len(V)
@@ -61,7 +61,7 @@ def main(kind, work, blender):
     img = np.full((TEX, TEX, 3), 128, np.uint8)
     for c, (S, N, W, closed) in cl.items():
         x, y, wd, hg = plan[c][1]; n, m = S.shape[:2]; i, j = np.meshgrid(np.clip((np.arange(wd) - .5) / (wd - 2), 0, 1) * (n - 1 + (2 if closed else 0)), np.clip((np.arange(hg) - .5) / (hg - 2), 0, 1) * (m - 1), indexing='ij'); q = bil(N, np.stack([i.ravel(), j.ravel()], 1), closed); q /= np.linalg.norm(q, axis=1, keepdims=True); img[y:y + hg, x:x + wd] = np.round(q.reshape(wd, hg, 3).transpose(1, 0, 2) * 127.5 + 127.5)
-    f = os.path.join(OUT, f'bhikkhu-{kind}.webp'); Image.fromarray(img).save(f, quality=74, method=6); print('贴图', round(os.path.getsize(f) / 1024, 1), 'KB')
+    f = os.path.join(OUT, f'bhikkhu-{kind}.webp'); Image.fromarray(img).save(f, quality=70, method=6); print('贴图', round(os.path.getsize(f) / 1024, 1), 'KB')
 if __name__ == '__main__':
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf8')
     main(*sys.argv[1:4])

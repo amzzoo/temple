@@ -30,7 +30,7 @@ export function readBody(buffer, bones) {
       for (let i = 0; i < v; i++) {
         const k = v0 + i; for (let c = 0; c < 3; c++) { const m = c ? 1 : s; o.position[k * 3 + c] = p[i * 3 + c] * head.unit * m; o.normal[k * 3 + c] = n[i * 3 + c] / 127 * m; }
         o.nail[k] = nail[i] / 63; for (let c = 0; c < 4; c++) { const w = weight[i * 4 + c]; o.bone[k * 4 + c] = w ? (right ? mirror[bone[i * 4 + c]] : bone[i * 4 + c]) : 0; o.weight[k * 4 + c] = w / 63; }
-        if (face.length) for (let c = 0; c < 3; c++) { o.young[k * 6 + c] = face[0][i * 3 + c] * head.unit; o.young[k * 6 + 3 + c] = face[1][i * 3 + c] / 60; o.old[k * 6 + c] = face[2][i * 3 + c] * head.unit; o.old[k * 6 + 3 + c] = face[3][i * 3 + c] / 60; }
+        if (face.length) for (let c = 0; c < 3; c++) { o.young[k * 6 + c] = face[0][i * 3 + c] * head.unit * 2; o.young[k * 6 + 3 + c] = face[1][i * 3 + c] / 24; o.old[k * 6 + c] = face[2][i * 3 + c] * head.unit * 2; o.old[k * 6 + 3 + c] = face[3][i * 3 + c] / 24; }
       }
       for (let i = 0; i < f; i++) { const t = f0 + i; o.index[t * 3] = v0 + index[i * 3 + (right ? 2 : 0)]; o.index[t * 3 + 1] = v0 + index[i * 3 + 1]; o.index[t * 3 + 2] = v0 + index[i * 3 + (right ? 0 : 2)]; }
       v0 += v; f0 += f;

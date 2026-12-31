@@ -13,7 +13,7 @@ PARENT['drapeL'] = 'foreL'; PARENT['drapeR'] = 'foreR'
 def joints():
     P = {k: np.array(J[k], float) for k in ('pelvis', 'spine', 'chest', 'neck', 'head')}; W = np.array(J['hand'])
     h = lambda p: W + HM.T @ np.array(p)
-    L = {'arm': J['arm'], 'fore': J['fore'], 'wrist': (np.array(J['fore']) + J['hand']) / 2, 'hand': J['hand'], 'fing': h((.002, -.090, 0)), 'tip': h((-.010, -.131, 0)), 'thumb': h((-.012, -.040, .033)),
+    L = {'arm': J['arm'], 'fore': J['fore'], 'wrist': (np.array(J['fore']) + J['hand']) / 2, 'hand': J['hand'], 'fing': h((.002, -.090, 0)), 'tip': h((-.009, -.119, .001)), 'thumb': h((-.003, -.033, .026)),
          'thigh': J['thigh'], 'shin': J['shin'], 'foot': J['foot'], 'toe': J['toe'], 'skirtU': J['thigh'], 'skirtL': J['shin']}
     for k, p in L.items(): P[k + 'L'] = np.array(p, float); P[k + 'R'] = np.array(p, float) * [-1, 1, 1]
     P['drapeL'] = P['handL'].copy(); P['drapeR'] = P['handR'].copy(); return np.array([P[n] for n in BONES])

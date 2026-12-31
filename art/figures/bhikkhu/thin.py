@@ -51,10 +51,12 @@ for n in names:
     V, F = d[n + '_V'], d[n + '_F']; cloth = n + '_uv' in d; uv = d[n + '_uv'] if cloth else None; keep = d[n + '_keep'] if n + '_keep' in d else None
     if n == 'skirt' and float(d['skirt_top']) < 1:   # 上衣盖着的那一截不要，免得走路时顶出来
         ok = V[:, 1] < float(d['skirt_top']); F = F[ok[F].all(1)]
-    if float(d[n + '_soft']):    # 永远看不到的先删掉，面留给看得到的
-        P, Q, _ = thin(V, F, 6000, uv); _, seen = light(T, P, normals(P, Q), 160, 3., True); ok = nearby(P[seen])(V) < float(d[n + '_soft']); F = F[ok[F].any(1)]
+    if float(d[n + '_soft']) < 0:    # 一点一点看：三个角都看不到的面才删
+        _, seen = light(tree([(V, F)]), V, normals(V, F), 200, 3., True, off=.0004); F = F[seen[F].any(1)]; seen[F] = True; F = np.array(d[n + '_F']); F = F[seen[F].any(1)]; print(n, '看得到', len(F), flush=True)
+    elif float(d[n + '_soft']):    # 永远看不到的先删掉，面留给看得到的
+        P, Q, _ = thin(V, F, 6000, uv); _, seen = light(T if lows else tree([(V, F)]), P, normals(P, Q), 160, 3., True); ok = nearby(P[seen])(V) < float(d[n + '_soft']); F = F[ok[F].any(1)]
     u, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); V = V[u]; uv = uv[u] if cloth else None; keep = keep[u] if keep is not None else None
     for lod, aim in enumerate(d[n + '_aim']):
-        P, Q, u = thin(V, F, int(aim), uv, keep); out.update({f'{n}_{lod}_V': P, f'{n}_{lod}_F': Q}); print(n, lod, len(P), len(Q), flush=True)
+        P, Q, u = thin(V, F, int(aim), uv, keep if keep is None or lod < 2 else np.minimum(keep, .8)); out.update({f'{n}_{lod}_V': P, f'{n}_{lod}_F': Q}); print(n, lod, len(P), len(Q), flush=True)
         if cloth: out[f'{n}_{lod}_uv'] = u; out[f'{n}_{lod}_ao'] = light(T, P, normals(P, Q), 64, .5)[0]
 np.savez(dst, **out)
