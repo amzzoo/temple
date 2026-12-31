@@ -21,7 +21,7 @@ function put(b, name, x, y, z, o) {
     for (let i = 0; i < N; i++) { const p = P[i], q = P[i + 1], u = m(p, .97), v = m(q, .97); b.quad([[p[0], p[1], front], [q[0], q[1], front], [q[0], q[1], -back], [p[0], p[1], -back]], [u, v, v, u], .8 + .16 * (i + .5) / N); } }
 }
 // 宝壁山峰：「寶壁山峯皆在中現」（正法念处经卷四十六）。经文只说有，山形、七座、放在哪里是设计。[从正北向东几度, 多远, 山脚的高, 放大几倍, 哪一种, 左右翻]
-export const PEAKS = [[-30.5, 1750, 60, 3.7, 1, 0], [-20.5, 1500, 50, 2.9, 0, 1], [-14.5, 1980, 90, 3.2, 1, 1], [15, 1900, 80, 3, 0, 0], [21, 1560, 50, 3.2, 1, 0], [31.5, 1800, 60, 4, 0, 1], [171, 1500, 60, 3.8, 1, 0]];
+export const PEAKS = [[-19, 1250, 110, 2.6, 1, 1], [-25.5, 1080, 90, 2.5, 0, 1], [-34, 1350, 150, 3.4, 1, 0], [18.5, 1150, 100, 2.4, 0, 0], [26, 1320, 130, 3.1, 1, 0], [33.5, 1100, 90, 2.5, 0, 1], [171, 1200, 100, 3, 1, 0]];
 function peak(b, deg, r, y, s, n, flip) { // 一张微微鼓出来的山面：两边、上面往后退，宝壁那一块是平的
   const name = 'peak' + n, k = KIT[name], [[, x0, x1, top]] = k.parts, [cx, cz] = dir(deg); b.put(name, cx * r, y, cz * r, { s, ry: face(deg) });
   const xs = [-k.hw, (x0 - k.hw) / 2, x0, x1, (x1 + k.hw) / 2, k.hw], zs = [0, top, k.z1], out = (x, z) => -(Math.max(0, x0 - x, x - x1) * .55 + Math.max(0, z - top) * .5), at = (x, z) => [flip ? -x : x, z, out(x, z)];
@@ -42,8 +42,8 @@ export function layout(b, low) {
       if (j < 2) for (const e of low ? [-1] : [-1, 1]) { const [tx, tz] = dir(deg + e * 360 / m * .47), t = s * span(1.7, 2.5), q = r + span(18, 30) * s; b.put(i % 2 ? 'tree0' : 'tree1', tx * q, top - .4, tz * q, { s: t, ry: face(deg), tint: [.88, .95, .96] }); }
     }
   });
-  // 正北很远的地方，浮在光和云里的几座
-  for (const [deg, r, y, s, name] of [[-24, 1150, 60, 2.6, 'palace'], [23, 1080, 55, 2.4, 'stupa'], [30, 1500, 150, 3.4, 'tower'], [-31, 1550, 170, 3.6, 'tower']]) { const [cx, cz] = dir(deg); put(b, name, cx * r, y, cz * r, { s, ry: face(deg), lod: 1, tint: [.62, .8, 1] }); }
+  // 正北很远的地方，浮在光和云里的两座
+  for (const [deg, r, y, s, name] of [[-21.5, 880, 62, 1.9, 'palace'], [22, 860, 58, 1.8, 'stupa']]) { const [cx, cz] = dir(deg); put(b, name, cx * r, y, cz * r, { s, ry: face(deg), lod: 1, tint: [.62, .8, 1] }); }
   for (const p of PEAKS) peak(b, ...p);
   { const [cx, cz] = dir(-34), r = 3400; b.put('mara', cx * r, 1560, cz * r, { s: 9.5, ry: face(-34) }); } // 魔天宫：抬头才看得见
 }
