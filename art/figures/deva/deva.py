@@ -1,6 +1,6 @@
-# 静山寺 · 白模（art/figures/base/）→ 忉利天天人的身体（#785）：男、女各一，成年；骨头的次序和比丘一样，动作共用，关节各有一套。佛像不做，不照任何真实的人
-#   who = deva.build(<白模数据的文件夹>)   → {'man': {...}, 'woman': {...}}：V、F（四边形）、N、eye、arm、J（关节）
-#   女身没有用 MakeHuman 的女性形变（手上的数据没有）：从同一个中性的底子，用下面的 slim 自己收肩、收颌、收四肢【设计】
+# 静山寺 · 白模（art/figures/base/）→ 忉利天天人的身体（#785）：男、女各一，成年；骨头的次序和比丘一样，动作共用，关节各有一套。不做佛像，不照任何真实的人
+#   who = deva.build(<白模数据的文件夹：base/fetch.py，再 fetch_female.py>)   → {'man': {...}, 'woman': {...}}
+#   V、F（四边形）、N、eye、arm、hand、J（关节）；H：头的坐标（下巴 y=0，没有缩过，画眉眼发际用）；V0：改比例以前的位置
 import os, sys
 import numpy as np
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', d) for d in ('bhikkhu', 'base')]
@@ -8,44 +8,50 @@ import two  # noqa: 先限线数
 import white as monk, rig
 from person import Base, subdivide, normals
 from rig import B, smooth
-
-CALM = {'expression/units/caucasian/eye-left-closure': .2, 'expression/units/caucasian/eye-right-closure': .2, 'expression/units/caucasian/mouth-compression': .15}
-PEOPLE = {
-    'man': {'age': 28, 'muscle': .60, 'weight': .47, 'race': {'caucasian': 6, 'african': 2, 'asian': 2}, 'height': 0, 'ideal': .8, **CALM,
-            'head/head-oval': .70, 'head/head-scale-horiz': -.30, 'eyes/eye-scale': .45, 'eyes/eye-corner2': .30, 'eyebrows/eyebrows-trans': .20, 'nose/nose-scale-horiz': -.35, 'nose/nose-width3': -.30, 'nose/nose-greek': .25,
-            'mouth/mouth-angles': .35, 'mouth/mouth-upperlip-volume': .35, 'mouth/mouth-lowerlip-volume': .35, 'mouth/mouth-scale-horiz': -.15, 'cheek/cheek-bones': .20, 'chin/chin-width': .05, 'chin/chin-prominent': .15, 'ears/ear-lobe': .30},
-    'woman': {'age': 25, 'muscle': .22, 'weight': .47, 'race': {'caucasian': 6, 'african': 2, 'asian': 2}, 'height': 0, 'ideal': .5, **CALM,
-              'head/head-oval': .90, 'head/head-invertedtriangular': .35, 'head/head-scale-horiz': -.30, 'head/head-age': -.15, 'forehead/forehead-nubian': .70, 'eyes/eye-scale': .95, 'eyes/eye-corner2': .40, 'eyebrows/eyebrows-trans': .60, 'nose/nose-scale-horiz': -.40, 'nose/nose-scale-vert': -.35, 'nose/nose-hump': -.50, 'nose/nose-width3': -.30, 'nose/nose-volume': -.25, 'nose/nose-scale-depth': -.35,
-              'mouth/mouth-angles': .35, 'mouth/mouth-upperlip-volume': .75, 'mouth/mouth-lowerlip-volume': .60, 'mouth/mouth-scale-horiz': -.20, 'cheek/cheek-volume': .25, 'chin/chin-width': -.55, 'chin/chin-height': -.35, 'chin/chin-prominent': -.10, 'chin/chin-bones': -.50, 'chin/chin-jaw-drop': -.50, 'neck/neck-scale-horiz': -.90, 'neck/neck-scale-depth': -.70, 'ears/ear-lobe': .25, 'ears/ear-scale': -.35},
-}
-OPEN = {'man': .0078, 'woman': .0090}                              # 眼睁多高（米）：安静看着前面。经：天目不眴（不眨眼）
 CHIN = 1.492
-def slim(P):                                                       # 女身：每一点往里收多少。网格和关节都过这一步
-    Q = P.copy(); x, y, z = Q.T; s = np.where(x < 0, -1., 1.); a = abs(x); up = smooth(1.05, 1.30, y) * smooth(1.52, 1.43, y)
-    Q[:, 0] = s * (a - .026 * smooth(.07, .17, a) * smooth(.80, 1.30, y) * smooth(1.52, 1.44, y)); waist = np.exp(-((y - 1.10) / .11) ** 2) * smooth(.20, .15, a); Q[:, 0] *= 1 - .10 * waist
-    Q[:, 2] = (Q[:, 2] + .012) * (1 - .10 * up * smooth(.24, .16, a)) - .012; Q[:, 0] *= 1 + .05 * np.exp(-((y - .93) / .10) ** 2) * (a < .17)
-    jaw = smooth(1.60, 1.50, y) * smooth(1.455, 1.480, y); Q[:, 0] *= 1 - .055 * jaw * (a < .10); return Q
-def limb(P, W, J, k, bones):                                       # 手臂、腿绕着自己的骨头收细
+CALM = ('expression/units/caucasian/eye-left-closure', 'expression/units/caucasian/eye-right-closure'); SHUT = {'expression/units/caucasian/mouth-compression': .35}
+PEOPLE = {
+    'man': {'age': 25, 'muscle': .47, 'weight': .38, 'race': {'caucasian': 6, 'african': .6, 'asian': 3.4}, 'height': 0, 'ideal': .8,
+            'head/head-oval': .8, 'head/head-scale-horiz': -.45, 'head/head-fat': -.15, 'eyes/eye-scale': .35, 'eyes/eye-corner2': .35, 'eyes/eye-bag': -.6, 'nose/nose-scale-horiz': -.30, 'nose/nose-width3': -.30, 'nose/nose-greek': .35, 'nose/nose-hump': -.1,
+            'mouth/mouth-angles': .25, 'mouth/mouth-upperlip-volume': .20, 'mouth/mouth-lowerlip-volume': .15, 'mouth/mouth-scale-horiz': -.45, 'mouth/mouth-trans-backward': .35, 'mouth/mouth-laugh-lines': .4, 'cheek/cheek-bones': -.20, 'cheek/cheek-volume': -.05, 'chin/chin-width': -.45, 'chin/chin-prominent': .10, 'chin/chin-height': -.35, 'chin/chin-bones': -.3, 'ears/ear-lobe': .30, 'ears/ear-wing': -.3},
+    'woman': {'age': 25, 'muscle': .40, 'weight': .42, 'race': {'caucasian': 6, 'african': .6, 'asian': 3.4}, 'height': 0, 'ideal': .4,
+              'head/head-oval': .7, 'head/head-scale-horiz': -.30, 'eyes/eye-scale': .35, 'eyes/eye-corner2': .35, 'eyes/eye-bag': -.6, 'nose/nose-scale-horiz': -.20, 'nose/nose-hump': -.1, 'nose/nose-greek': .25,
+              'mouth/mouth-angles': .25, 'mouth/mouth-scale-horiz': -.35, 'mouth/mouth-trans-backward': .25, 'mouth/mouth-laugh-lines': .3, 'cheek/cheek-bones': -.15, 'chin/chin-width': -.55, 'chin/chin-height': -.10, 'chin/chin-bones': -.3, 'head/head-invertedtriangular': .30, 'ears/ear-lobe': .20, 'ears/ear-wing': -.3},
+}
+# 比例【设计】：头缩多少、颈长多少、肩往外（负是往里）和往上、胸背厚、腰宽、颈粗、臂长、臂收细、头往后（耳在肩的正上方）、躯干宽、胸前收平多少
+SHAPE = {'man': dict(head=.925, lift=.024, dx=.006, up=-.004, thick=.86, waist=.95, trunk=.85, flat=.6, neck=.82, reach=.945, thin=.20, back=.022),
+         'woman': dict(head=.915, lift=.028, dx=-.020, up=-.004, thick=.84, waist=.90, trunk=.86, flat=.32, neck=.86, reach=.935, thin=.10, back=.022)}
+OPEN = {'man': .0072, 'woman': .0076}                              # 眼睁多高（米）：细长，上睑略垂。经：天目不眴（不眨眼）
+class Both(Base):                                                  # 女身：把配方里的 male 换成 female
+    def recipe(self, p): p = dict(p); g = p.pop('sex'); return [(f.replace('male', g) if f.startswith('macro') else f, k) for f, k in super().recipe(p)]
+def limb(P, on, J, k):                                             # 手臂绕自己的骨头收细
     Q = P.copy()
-    for a, b in bones:
+    for a, b in (('arm', 'fore'), ('fore', 'hand')):
         for m in (1, -1):
-            A, E = J[B[a + 'L']] * [m, 1, 1], J[B[b + 'L']] * [m, 1, 1]; u = E - A; L = np.linalg.norm(u); u = u / L; t = (P - A) @ u; d = P - A - np.outer(t, u); r = np.linalg.norm(d, axis=1)
-            w = smooth(-.02, .06, t) * smooth(L + .03, L - .03, t) * smooth(.12, .085, r) * W * (P[:, 0] * m > 0); Q -= d * (k * w)[:, None]
+            A, E = J[B[a + 'L']] * [m, 1, 1], J[B[b + 'L']] * [m, 1, 1]; u = E - A; L = np.linalg.norm(u); u = u / L; t = (P - A) @ u; d = P - A - np.outer(t, u); w = smooth(-.07, .02, t) * smooth(L + .03, L - .03, t) * on * (P[:, 0] * m > 0); Q -= d * (k * w)[:, None]
     return Q
-def build(folder):
-    b = Base(folder); G = monk.groups(b); on = np.isin(b.G, ['body', 'helper-l-eye', 'helper-r-eye']); S, Q = subdivide(b.F[on], len(b.V)); eye = np.zeros(len(b.V)); eye[np.unique(b.F[np.isin(b.G, ['helper-l-eye', 'helper-r-eye'])])] = 1
-    fine = {k: np.clip(S @ w, 0, 1) for k, w in G.items()}; arm = sum(fine[k] for k in fine if k[:-1] in ('arm', 'fore', 'wrist', 'hand', 'f1', 'f2', 'f3', 'f4', 'f5')); hand = sum(fine[k] for k in fine if k[:-1] in ('hand', 'f1', 'f2', 'f3', 'f4', 'f5')); leg = sum(fine[k] for k in fine if k[:-1] in ('thigh', 'shin'))
-    tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]); ec = S @ eye; out = {}
+def shape(P, head, arm, s, J0, swing):                             # 改比例：head、arm 是每一点跟着头、手臂的份量。网格和关节都过这里
+    x, y, z = P.T; a = abs(x); sg = np.where(x < 0, -1., 1.); T = P.copy()
+    T[:, 1] += s['up'] * smooth(.09, .17, a) * smooth(1.22, 1.38, y); w = s['waist']; T[:, 0] = sg * (a + s['dx'] * smooth(.04, .17, a) * smooth(1.10, 1.32, y)) * (1 + (w - 1) * np.exp(-((y - 1.10) / .13) ** 2)) * (1 + (s['trunk'] - 1) * smooth(.45, .80, y) * smooth(1.40, 1.28, y))
+    k = (1 - s['thick']) * smooth(.93, 1.06, y) * smooth(1.47, 1.40, y); T[:, 2] = z - (z + .008) * k; f = np.maximum(T[:, 2] - .055, 0) * smooth(1.10, 1.18, y) * smooth(1.44, 1.38, y); T[:, 2] -= f * (1 - s['flat'])
+    n = (1 - s['neck']) * smooth(1.42, 1.455, y) * smooth(1.55, 1.50, y) * smooth(.060, .035, z) * (a < .11) * smooth(.105, .07, a); T[:, 0] *= 1 - n; T[:, 2] -= (T[:, 2] + .020) * n
+    c = np.array([0, CHIN, .0]); H = c + (P - c) * s['head'] + [0, s['lift'], -s['back']]; H[:, 0] *= np.where(y < 1.53, 1 - n, 1); T = T + (H - T) * head[:, None]
+    A = J0[B['armL']]; E = J0[B['foreL']]; u = (E - A) / np.linalg.norm(E - A); G = monk.along(u, s['reach']); cs, sn = np.cos(swing), np.sin(swing); G = np.array([[cs, sn, 0], [-sn, cs, 0], [0, 0, 1.]]) @ G; q = (P * np.c_[sg, sg * 0 + 1, sg * 0 + 1] - A) @ G.T + A + [s['dx'], s['up'], 0]; q[:, 0] *= sg
+    return T + (q - T) * arm[:, None]
+def face(P, on, who):                                              # 头的坐标里再收一点颧和腮、把嘴往后放【设计】
+    Q = P.copy(); y = P[:, 1] - CHIN; k = {'man': .045, 'woman': .055}[who]; w = np.exp(-((y - .066) / .034) ** 2) * smooth(.0, .035, P[:, 2]) * on; Q[:, 0] *= 1 - k * w
+    Q[:, 2] *= np.where(P[:, 2] < 0, 1 - .10 * smooth(.04, .10, y) * on, 1); w = np.exp(-((y - .035) / .030) ** 2) * smooth(.02, .05, P[:, 2]) * on; Q[:, 0] *= 1 - .05 * w; Q[:, 2] -= .0030 * np.exp(-((y - .036) / .016) ** 2 - (P[:, 0] / .030) ** 2) * (P[:, 2] > .03) * on; return Q
+def build(folder, swing=0.):
+    from scipy.spatial import cKDTree
+    b = Both(folder); G = monk.groups(b); on = np.isin(b.G, ['body', 'helper-l-eye', 'helper-r-eye']); S, Q = subdivide(b.F[on], len(b.V)); eye = np.zeros(len(b.V)); eye[np.unique(b.F[np.isin(b.G, ['helper-l-eye', 'helper-r-eye'])])] = 1
+    far, pair = cKDTree(b.V).query(b.V * [-1, 1, 1]); print('左右对不上的点', int((far > 1e-3)[np.unique(b.F[on])].sum())); fine = {k: np.clip(S @ w, 0, 1) for k, w in G.items()}; some = lambda *q: sum(fine[k] for k in fine if k[:-1] in q)
+    f5 = ('f1', 'f2', 'f3', 'f4', 'f5'); arm = np.clip(some('arm', 'fore', 'wrist', 'hand', *f5), 0, 1); hand = np.clip(some('hand', *f5), 0, 1); head = np.clip(fine['head'], 0, 1); tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]); ec = S @ eye; used = np.unique(Q); out = {}
     for who, p in PEOPLE.items():
-        lo, hi = -.2, .8
+        lo, hi = 0., .8
         for _ in range(9):
-            c = (lo + hi) / 2; q = {k: v for k, v in p.items() if 'closure' not in k}; q.update({k: max(c, 0) for k in CALM if 'closure' in k}); P = monk.fit(b, b.shape(q), G); o = monk.gap(S @ P, tri, ec, b.joint(P, 'l-eye')); lo, hi = (c, hi) if o > OPEN[who] else (lo, c)
-        V = monk.skull(S @ P, .55); J = rig.JOINT.copy()
-        if who == 'woman':
-            V = limb(V, arm * (1 - hand), J, .14, (('arm', 'fore'), ('fore', 'hand'))); V = limb(V, leg, J, .06, (('thigh', 'shin'), ('shin', 'foot')))
-            for s in 'LR': h = J[B['hand' + s]]; w = (hand * (V[:, 0] * h[0] > 0))[:, None]; V = V + (h - V) * .08 * w
-            for i, n in enumerate(rig.BONES):
-                if n[:-1] in ('fing', 'tip', 'thumb', 'drape'): h = J[B['hand' + n[-1]]]; J[i] += (h - J[i]) * .08
-            V, J = slim(V), slim(J)
-        out[who] = {'V': V, 'F': Q, 'N': normals(V, Q), 'eye': ec, 'arm': arm, 'hand': hand, 'J': J}; y = V[:, 1]; print(who, '眼睁', round(o * 1000, 2), '毫米，高', round(np.ptp(y), 3), '肩宽', round(np.ptp(V[(abs(y - 1.36) < .02), 0]), 3), '头高', round(y.max() - CHIN, 3), flush=True)
+            c = (lo + hi) / 2; P = monk.fit(b, b.shape({**p, 'sex': 'male' if who == 'man' else 'female', **SHUT, **{k: c for k in CALM}}), G); P = (P + P[pair] * [-1, 1, 1]) / 2; o = monk.gap(S @ P, tri, ec, b.joint(P, 'l-eye')); lo, hi = (c, hi) if o > OPEN[who] else (lo, c)
+        s = SHAPE[who]; J0 = rig.JOINT; V0 = face(monk.skull(S @ P, .45), head, who); V = limb(V0, arm * (1 - hand), J0, s['thin']); V = shape(V, head, arm, s, J0, swing)
+        side = np.array([n[:-1] in ('arm', 'fore', 'wrist', 'hand', 'fing', 'tip', 'thumb', 'drape') for n in rig.BONES]) * 1.; J = shape(J0, np.array([{'neck': .3, 'head': 1.}.get(n, 0.) for n in rig.BONES]), side, s, J0, swing)
+        out[who] = {'V': V, 'F': Q, 'N': normals(V, Q), 'eye': ec, 'arm': arm, 'hand': hand, 'J': J, 'V0': V0, 'H': V0 - [0, CHIN, 0]}; h = V[used, 1].max(); q = (head[used] > .95) & (V0[used, 2] > .07) & (abs(V0[used, 0]) < .01); chin = V[used][q][:, 1].min()
+        print(who, '眼睁', round(o * 1000, 2), '毫米，高', round(h, 3), '头高', round(h - chin, 3), '几头身', round(h / (h - chin), 2), '肩宽', round(2 * J[B['armL'], 0], 3), flush=True)
     return out
