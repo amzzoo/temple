@@ -60,7 +60,7 @@ def beasts(w):                                                        # 「生�
     w.wash([(0, 'blue'), (.3, 'sky'), (.45, 'pale'), (.62, 'leaf'), (1, 'blue')]); w.glow(560, 200, 420, 'cream', .5, 170)
     for u, v, s, d in ((90, 60, 30, -1), (420, 44, 22, 1), (820, 58, 34, -1)): cloud(w, u, v, s, d)
     ridge(w, 268, 9, 128, [('blue', 'pale'), ('green', 'mint'), ('deep', 'leaf')], cap='green', lines=5)
-    p = spline([[-20, 268], [200, 250], [460, 272], [720, 252], [960, 270], [1120, 256]]); w.poly(np.vstack([p, [[1120, 420], [-20, 420]]]), 'green', to='mint', way='up', line='gold', lw=.8)
+    p = spline([[-20, 268], [200, 250], [460, 272], [720, 252], [960, 270], [1120, 256]]); w.poly(np.vstack([p, [[1120, 420], [-20, 420]]]), 'green', to='mint', way='up'); w.line(p, .8, 'gold')
     for k in range(46): tuft(w, w.u(0, 1092), w.u(290, 392), w.u(6, 10), 'deep')
     tree(w, 78, 372, 200, ('deep', 'leaf')); tree(w, 1030, 366, 190, ('green', 'mint'), lean=-.05); tree(w, 566, 330, 104, ('deep', 'leaf'))
     beast(w, 250, 330, 15, 'tiger'); beast(w, 420, 348, 13); beast(w, 520, 318, 12); beast(w, 650, 350, 13, look=2); beast(w, 800, 316, 12); beast(w, 880, 352, 11)

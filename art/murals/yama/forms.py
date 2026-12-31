@@ -198,6 +198,6 @@ def waves(w, y, rows=6, step=30, c=('blue', 'sky'), h=None):          # 水：�
         v = y + j * step * .62; r = step
         for i in range(-1, int(W / r) + 2):
             u = i * r + (j % 2) * r / 2
-            for k, cc in ((1, c[0]), (.78, c[1]), (.56, c[0]), (.34, 'pale')): t = np.linspace(math.pi, 0, 14); w.poly(np.stack([u + np.cos(t) * r * .5 * k, v + r * .5 - np.sin(t) * r * .5 * k], 1), cc, a=.9)
+            for k, cc in ((1, c[0]), (.78, c[1]), (.56, c[0]), (.34, 'pale')): t = np.linspace(math.pi, 0, 14); w.poly(np.stack([u + np.cos(t) * r * .5 * k, v + r * .5 - np.sin(t) * r * .5 * k], 1), cc)
             t = np.linspace(math.pi, 0, 14); w.line(np.stack([u + np.cos(t) * r * .5, v + r * .5 - np.sin(t) * r * .5], 1), .5, 'gold', .8)
         
