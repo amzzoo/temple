@@ -335,7 +335,7 @@ with part('shrine'):
     with at(0,4.1+4*rise+.7,0,1.375): finial(0,0,0)
 # 七宝池（T0366）：「池底純以金沙布地。四邊階道，金、銀、琉璃、頗梨合成」「黃金為地」。水另外一件，浏览器里画成半透
 from math import atan2,hypot
-gold_sand=[0xe3b049,0xd8a33c,0xedc160]
+gold_sand=[0xe3b049,0xddaa44,0xe9ba57,0xe0ad46,0xf2cd76]
 def tiles(x0,x1,z0,z1,step,y,keep):
     nx,nz=round((x1-x0)/step),round((z1-z0)/step)
     for i in range(nx):
@@ -363,10 +363,10 @@ with part('goldEarth'):
         box(x,-.98,z,w,1.76,d,0xb9822f,.99)
         tiles(x-w/2+.2,x+w/2-.2,z-d/2+.1,z+d/2-.1,2,-.09,lambda *q:True)
 with part('treasurePool'):
-    for i in range(24):
-        for j in range(18):
-            def bed(u,v): return (-5.9+u*11.8/24,-.62+.035*sin(u*1.9+.6*v)*cos(v*1.3),-4.6+v*9.2/18)
-            sheet([bed(i,j),bed(i,j+1),bed(i+1,j+1),bed(i+1,j)],gold_sand[(i*7+j*4+i*j)%3])
+    for i in range(59): # 细沙：小片、深浅接近，有水推出来的纹
+        for j in range(46):
+            def bed(u,v): return (-5.9+u*.2,-.62+.022*sin(v*.9+1.3*sin(u*.21)),-4.6+v*.2)
+            sheet([bed(i,j),bed(i,j+1),bed(i+1,j+1),bed(i+1,j)],gold_sand[(i*i*7+j*j*13+i*j*5+i*3)%97%5])
     for i in range(4):
         half,run=(4.6,11.8) if i%2==0 else (5.9,9.2)
         with at(angle=i*pi/2):
@@ -830,7 +830,7 @@ for idx,name in names.items():
             a=j*pi/4
             place('bellNet',8.23*sin(a),5.106,8.23*cos(a),1.13,a)
         place('shrine',0,3.36,0)
-        for s in (-1,1): place('seated',s*.95,4.27,-.2,.85)
+        for s in (-1,1): place('seated',s*.95,4.236,-.2,.85)
         for j in range(8):
             a=tau*(j+.5)/8
             place('groveTree',8.9*sin(a),.083,8.9*cos(a),1.33)

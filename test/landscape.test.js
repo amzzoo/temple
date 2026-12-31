@@ -306,3 +306,8 @@ test('铃网、琉璃地和池畔鸟群各在本景',()=>{
   const count=(i,n)=>groups[i].filter(([k])=>k===n).length;
   for(const [i,key,n] of [[24,'peacock',1],[24,'parrot',3],[25,'bellNet',8],[29,'indigoCourt',1],[29,'palm',56],[29,'bellNet',8]]) assert.equal(count(i,key),n,key);
 });
+
+test('?compare 的程序载得进来，版本 A 就是留着的三十三天',async()=>{
+  const { SCENE_A }=await import('../public/scene3d/compare.js');
+  assert.equal(titles[SCENE_A],'三十三天');
+});

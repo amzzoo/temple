@@ -300,7 +300,7 @@ export function scripture(cv,renderer,on) {
       return;
     }
     const i=index;
-    center.set(0,i===25?6.6:2.49,0);
+    center.set(0,i===25?7.1:2.49,0);
     Object.assign(view,{yaw:.37,pitch:i===24?.46:.25,dist:21});
     if(i===1)Object.assign(view,{yaw:-.274,pitch:.573,dist:37.2});
     if(i===25) Object.assign(view,{yaw:.114,pitch:.136,dist:24});

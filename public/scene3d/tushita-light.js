@@ -9,7 +9,7 @@ import { rgb, rnd, seedAt, span, TAU } from './yama-forms.js';
 export const glsl = (hex) => `vec3(${rgb(hex).map((v) => v.toFixed(4)).join()})`;
 const f2 = (v) => (+v).toFixed(2), f4 = (v) => (+v).toFixed(4), at = (o) => `vec2(${f2(o.x)},${f2(o.z)})`;
 // 八色：青黄赤白红紫碧绿。经文没有列名字，照窥基《赞》卷下「八色渠者，青、黃、赤、白、紅、紫、碧、綠」（注疏）；每一色的深浅是设计。红比赤浅，像红莲
-export const EIGHT = [0x5688c6, 0xdfbf6a, 0xc65a4e, 0xe6eef4, 0xdc8c9e, 0xa08fc9, 0x5fb0ba, 0x7ab598];
+export const EIGHT = [0x5688c6, 0xe8d468, 0xc65a4e, 0xe6eef4, 0xdc8c9e, 0xa08fc9, 0x5fb0ba, 0x7ab598];
 
 export const AIR = `
 const vec3 LAMP=vec3(-.40,.60,.69);

@@ -1,6 +1,6 @@
 {
   "protocol": 71,
-  "why": "PROTOCOL 71",
+  "why": "shared/tushita.js 只改了开头的说明文字，地图没有变",
   "files": {
     "shared/rules.js": "ece435da54869f9de14ee8236c24b3b89215dc17d98360b19690146f7eb61f83",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
@@ -20,7 +20,7 @@
     "shared/yama.js": "fec89165875d9948b3dfd04d07e08a77ff1635382f2c9ee40ded9c23bbbbdf66",
     "shared/naga.js": "182a72845ccfd67dd2558fee427df9fdd8435d15f081bf766055b435f497a27d",
     "shared/jeta.js": "fd1b01c91240c0ac18f60497bd51aad9b38a25ef12c109d627b6d73fd3879e8f",
-    "shared/tushita.js": "d59dae510fcc5141388a20a5b80f0eafcc274897b017e2ed9ddfac8fe324a5ac",
+    "shared/tushita.js": "c19bcff6531bf93881735b8729e2d562e80d4b1b367dca98500c30fb17521e07",
     "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",
     "shared/foguang.js": "fd959f35e6751ccae2d123915181495c66f5b92cf453c39d3425b6e4414fac4f",
     "shared/samye.js": "6d7b5fd63dd2ae27bbb8b74cef15f9c51770aec1d5660c370bc4b3e503ae6dad",
