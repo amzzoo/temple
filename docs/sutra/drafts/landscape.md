@@ -40,7 +40,7 @@
 - [终南山至相寺](https://www.shanxifojiao.com.cn/index.php?a=index&aid=2903&c=View&m=home)与[净业寺](https://www.shanxifojiao.com.cn/index.php?a=index&aid=2931&c=view&m=home)提供山间寺院选址参考。木构以[佛光寺东大殿](https://commons.wikimedia.org/wiki/File:佛光寺东大殿右侧面.jpg)的深檐和柱网为参考。
 - [桑奇北门祇园浮雕](https://commons.wikimedia.org/wiki/File:Jetavana_of_Sravasti_Sanchi_Stupa_1_Northern_Gateway.jpg)是后世图像。林间茅舍、讲席和树下坐垫是对佛陀时代的想象。
 - [桑奇佛教古迹](https://whc.unesco.org/en/list/524/)是丘陵塔院的原型。[东门照片](https://commons.wikimedia.org/wiki/File:Sanchi,stupa_1,torana_east,_front.JPG)可见三层横梁与石栏。
-- [山南市旅游发展局的桑顶寺介绍](https://lyfzj.shannan.gov.cn/zjsn/jdjs/201112/t20111208_36611.html)记录了湖、山坡和草原的关系。[桑丁寺另一份介绍](https://lyfzj.shannan.gov.cn/zjsn/jdjs/201311/t20131106_36869.html)描述了红白建筑。金顶等细节也取意自[拉萨古建筑群](https://whc.unesco.org/en/list/707/)。
+- [英文维基 Samding Monastery](https://en.wikipedia.org/wiki/Samding_Monastery) 与[中新网 2022 年报道](https://www.chinanews.com.cn/gn/2022/08-01/9817041.shtml)：寺在羊卓雍措西南、伸进湖里的半岛小山上，高出湖面约九十米，1959 年以后遭毁、后来修复。草原和红白建筑原据山南市旅游发展局两页，2026-12-31 本机打不开（超时），按游览设计看待。金顶等细节取意自[拉萨古建筑群](https://whc.unesco.org/en/list/707/)。
 
 ## 角色考据与取舍
 
@@ -50,7 +50,7 @@
 - [《敕修百丈清规》卷五](https://zh.wikisource.org/zh-hant/敕修百丈清规/第五卷)中坐禅仪记坐具、端身及左掌安于右掌上。这是后世汉地清规，不能当作唐代建筑落成时的寺规。[至相寺的华严研习史](https://www.shanxifojiao.com.cn/index.php?a=index&aid=2903&c=View&m=home)提供山寺研读经义的背景。
 - [《中部》62 经](https://suttacentral.net/mn62/en/sujato)有清晨着衣持钵、树下结跏端身的叙述。[鸠摩罗什译《金刚般若波罗蜜经》开篇](https://zh.wikisource.org/zh-hant/金剛般若波羅蜜經〔三譯本〕)叙述乞食后收衣钵、洗足、敷座与问法。画面取动作线索，人物不指认为佛陀或特定弟子。依据[南传律学的钵具说明](https://www.dhammatalks.org/vinaya/bmc/Section0042.html)选用朴素深色钵。祇园房舍仅参照浮雕，不以晚出的石刻证明佛陀时代的建筑尺寸、材质或平面。
 - [桑奇塔的礼绕路线](https://smarthistory.org/the-stupa-sanchi/)与[《佛说右绕佛塔功德经》](https://zh.wikisource.org/zh-hant/佛說右繞佛塔功德經)共同支持绕行时保持塔在右侧。后者是经文传统，不能用来断定桑奇建造年代。为便于观察将塔和栏杆缩小，突出一座三横梁石门。
-- [西藏文旅厅类乌齐寺照片说明](https://wlt.xizang.gov.cn/xwzx_69/wlyw/dsdt/201912/t20191219_126595.html)记载沿廊顺时针行走、以右手拨转经筒。这里借用该处经廊，和桑顶寺湖畔地貌组合。两个寺址分属不同地点。
+- [西藏文旅厅类乌齐寺照片说明](https://wlt.xizang.gov.cn/xwzx_69/wlyw/dsdt/201912/t20191219_126595.html)记载沿廊顺时针行走、以右手拨转经筒（2026-12-31 重开核过：「呈顺时针方向有序地漫步长廊下，右手拨动转经筒」）。这里借用该处经廊，和桑顶寺湖畔地貌组合。两个寺址分属不同地点。
 
 ## 经论场景的读法
 

@@ -995,7 +995,7 @@ const trailNotes={
   summit:['七层塔东侧有僧人安坐。坐禅仪写在闲静处敷坐物、正身端坐。山形取意终南山。','《敕修百丈清规》卷五 · 坐禅仪','https://zh.wikisource.org/wiki/敕修百丈清规/第五卷'],
   grove:['从讲席往北，房前有经行道，井屋在北面两舍之间。分房人条记井屋、经行处与树下，房舍位置和井架形制为示意。','《摩诃僧祇律》卷三十四','https://zh.wikisource.org/wiki/摩訶僧祇律/卷第_34'],
   stupa:['石门的三道横梁参考桑奇大塔东门。看绕塔者行进时，塔始终在右侧。门朝向和浮雕按场地简化。','桑奇东门正面照片','https://commons.wikimedia.org/wiki/File:Sanchi,stupa_1,torana_east,_front.JPG'],
-  shore:['从草甸向湖山望去。桑顶寺位于羊卓雍措湖畔山坡，南面旧湖床成为草原。岸线距离、草石为游览设计。','山南市旅游发展局 · 桑顶寺','https://lyfzj.shannan.gov.cn/zjsn/jdjs/201112/t20111208_36611.html'],
+  shore:['从草甸向湖山望去。桑顶寺建在伸进羊卓雍措的半岛小山上，高出湖面约九十米。草原、岸线距离、草石为游览设计。','维基百科（英文）· Samding Monastery','https://en.wikipedia.org/wiki/Samding_Monastery'],
   tibet:['红白殿与湖坡取意桑丁寺。西侧廊下，人物右手拨转经筒，行进方向参考另一处寺院的实景。','西藏文旅 · 类乌齐寺经廊','https://wlt.xizang.gov.cn/xwzx_69/wlyw/dsdt/201912/t20191219_126595.html'],
 };
 // 导航面板在山水寺院多出来的：这一处的七个景点、全程步行、旧版的经中境（只列真场景里没有的，四处）

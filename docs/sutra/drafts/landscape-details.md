@@ -9,7 +9,7 @@
 | 静山、松风、云顶 | [清规卷五](https://zh.wikisource.org/wiki/敕修百丈清规/第五卷)坐禅仪，[卷四](https://zh.wikisource.org/wiki/敕修百丈清规/第四卷)园主 | 坐禅处添坐具，菜畦间留浅沟，灌溉者沿畦边活动。编织方式、垄数自行设计。 |
 | 祇园 | [僧祇律卷三十四](https://zh.wikisource.org/wiki/摩訶僧祇律/卷第_34)分房人、井屋、经行处 | wellHouse 在北缘两房之间，walkingLane 沿房前，僧人往复经行。支架、水罐及地面铺法为示意。 |
 | 桑奇 | [东门照片](https://commons.wikimedia.org/wiki/File:Sanchi,stupa_1,torana_east,_front.JPG) | torana 细分柱面、花饰与石梁。人物在石栏外右绕。 |
-| 湖畔、藏寺 | [桑顶寺地貌](https://lyfzj.shannan.gov.cn/zjsn/jdjs/201112/t20111208_36611.html)、[类乌齐经廊](https://wlt.xizang.gov.cn/xwzx_69/wlyw/dsdt/201912/t20191219_126595.html) | 岸线添草石，wheels 加廊顶、轴座。两处原型分属不同地点。 |
+| 湖畔、藏寺 | [桑顶寺地貌](https://en.wikipedia.org/wiki/Samding_Monastery)、[类乌齐经廊](https://wlt.xizang.gov.cn/xwzx_69/wlyw/dsdt/201912/t20191219_126595.html) | 岸线添草石，wheels 加廊顶、轴座。两处原型分属不同地点。 |
 | 0 四王 | [长阿含卷二十](<https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷二十>)检索「王有三城」 | 北三城加东西南各一城。城为远景，位置次序为示意。 |
 | 1 忉利 | 同卷「二石垛」，[俱舍论卷十一](https://zh.wikisource.org/wiki/阿毘達磨俱舍論/卷011)「真金」 | 主城金地，四个方向各一对石垛。南画乐、东麤涩、北大喜、西杂。采用长阿含园名，未与起世经卷六的异名合并。 |
 | 2 与 31 夜摩 | [卷四十](https://zh.wikisource.org/wiki/正法念處經/卷40)爱见池，[卷三十七](https://zh.wikisource.org/wiki/正法念處經/卷37)云处游行 | 保留池峰，分地另建金银色地、树铃、池鸟和莲鬘彩衣围绕。乐器形状未详。 |
