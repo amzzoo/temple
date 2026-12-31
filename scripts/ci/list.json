@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots":[{"map":"naga","name":"naga","ref":"feat/hero-next","views":{"seat":{"at":[6.2,-188.2],"eye":[5.4,-42.9,-188.2],"look":[8.6,-44.2,-190.4],"fov":50},"seatlong":{"at":[4.6,-184.6],"eye":[4,-42.4,-184],"look":[9,-44.2,-192],"fov":55},"bannerall":{"at":[4,-140],"eye":[4,-44.5,-140],"look":[9.8,-42.5,-149],"fov":55},"stairfar":{"at":[0,-60],"cam":[3.14,0.1,5]},"far":{"at":[0,-120],"cam":[0,0.02,6.6]},"hallfar":{"at":[0,-172],"cam":[0,0.05,6.6]}}},{"map":"yama","name":"yama","ref":"feat/hero-next","views":{"bells":{"at":[17,150],"eye":[16,2,151],"look":[21,11,145],"fov":55},"root":{"at":[17,150],"eye":[17.5,1.8,150.4],"look":[21,1.6,145],"fov":55},"archup":{"at":[11,95],"eye":[11,2,95],"look":[10,10,88],"fov":60},"foot":{"at":[14,92],"eye":[13.4,1.6,92],"look":[15.6,1.2,88],"fov":50},"far":{"at":[0,176],"cam":[0,-0.05,6.6]},"gatefar":{"at":[8,122],"cam":[0,-0.08,6.6]}}},{"map":"naga","name":"nagaphone","phone":true,"ref":"feat/hero-next","views":{"seat":{"at":[4.6,-186.4],"cam":[-0.6,0.1,3]},"banner":{"at":[8.2,-145.6],"cam":[-0.35,-0.12,4]},"stair":{"at":[0,-60],"cam":[3.14,0.1,5]}}},{"map":"yama","name":"yamaphone","phone":true,"ref":"feat/hero-next","views":{"tree":{"at":[15,151],"cam":[-0.6,-0.15,5]},"gate":{"at":[11,98],"cam":[0,-0.15,5]}}}]}
