@@ -419,11 +419,14 @@ export function motes(U, tex, count) { // 跟着镜头走的一小箱浮光，�
   m.name = 'motes'; m.frustumCulled = false; m.renderOrder = 8; return m;
 }
 export function petals(U, list) { // [x, 顶, z, 落多高, 相位, 大小, 颜色号, 快慢]：「散眾色華，紛紛如雪」
-  const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, -.5, .3, .08, 0, 0, 0, .5, -.3, .08, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  // 一片花瓣：根窄、近尖处最宽，尖上微微一凹，两边往上卷。[离根多远, 半宽]
+  const rows = [[-.36, .10], [-.12, .22], [.14, .30], [.34, .27], [.46, .15]], at = [0, 0, -.5], tri = [0, 2, 1]; for (const [z, w] of rows) for (const s of [-1, 1]) at.push(s * w, w * w * 1.1 + z * z * .22, z);
+  for (let i = 0; i < rows.length - 1; i++) { const a = i * 2 + 1; tri.push(a, a + 1, a + 3, a, a + 3, a + 2); } at.push(0, .09, .43); tri.push(9, 10, 11);
+  const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(at), 3)); g.setIndex(tri);
   g.setAttribute('at', new T.InstancedBufferAttribute(new Float32Array(list.flatMap((r) => r.slice(0, 4))), 4)); g.setAttribute('way', new T.InstancedBufferAttribute(new Float32Array(list.flatMap((r) => r.slice(4, 8))), 4)); g.instanceCount = list.length;
-  const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: U,
-    vertexShader: `attribute vec4 at,way; uniform float clock; varying vec3 wpos,vC; void main(){ float k=fract(way.x+clock*way.w), a=way.x*40.+clock*.5, b=sin(a*1.3)*.9; vec3 q=position*way.y*smoothstep(0.,.05,k)*smoothstep(1.,.96,k); q=vec3(q.x*cos(a)-q.z*sin(a),q.y,q.x*sin(a)+q.z*cos(a)); q=vec3(q.x,q.y*cos(b)-q.z*sin(b),q.y*sin(b)+q.z*cos(b));
-      wpos=vec3(at.x+sin(a*.7)*.6,at.y-k*at.w,at.z+cos(a*.6)*.6)+q; vC=way.z<.5?${v3(1, .55, .62)}:way.z<1.5?${v3(1, .95, .86)}:way.z<2.5?${v3(1, .78, .30)}:way.z<3.5?${v3(.50, .78, 1)}:${v3(.95, .30, .30)}; gl_Position=projectionMatrix*viewMatrix*vec4(wpos,1.); }`,
-    fragmentShader: `varying vec3 wpos,vC; ${WATER} void main(){ gl_FragColor=vec4(veil(vC*.8,wpos,.3),1.);${END}}` }));
+  const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, forceSinglePass: true, uniforms: U, // 离镜头 3 米以内慢慢淡掉，不在眼前挡成一大片
+    vertexShader: `attribute vec4 at,way; uniform float clock; varying float vNear; varying vec3 wpos,vC; void main(){ float k=fract(way.x+clock*way.w), a=way.x*40.+clock*.5, b=sin(a*1.3)*.9; vec3 q=position*way.y*smoothstep(0.,.05,k)*smoothstep(1.,.96,k); q=vec3(q.x*cos(a)-q.z*sin(a),q.y,q.x*sin(a)+q.z*cos(a)); q=vec3(q.x,q.y*cos(b)-q.z*sin(b),q.y*sin(b)+q.z*cos(b));
+      wpos=vec3(at.x+sin(a*.7)*.6,at.y-k*at.w,at.z+cos(a*.6)*.6)+q; vC=way.z<.5?${v3(1, .55, .62)}:way.z<1.5?${v3(1, .95, .86)}:way.z<2.5?${v3(1, .78, .30)}:way.z<3.5?${v3(.50, .78, 1)}:${v3(.95, .30, .30)}; vC*=.88+.24*position.z; vNear=smoothstep(1.4,3.,distance(wpos,cameraPosition)); gl_Position=vNear>0.?projectionMatrix*viewMatrix*vec4(wpos,1.):vec4(2.,2.,2.,1.); }`,
+    fragmentShader: `varying float vNear; varying vec3 wpos,vC; ${WATER} void main(){ gl_FragColor=vec4(veil(vC*.8,wpos,.3),vNear);${END}}` }));
   m.name = 'petals'; m.frustumCulled = false; return m;
 }
