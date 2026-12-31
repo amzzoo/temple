@@ -74,7 +74,7 @@ export class Mould {
   done(finish) { // finish：fin.polish 的设定；不给就照自己写的法线（叶、花瓣）
     const g = new T.BufferGeometry();
     for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['shine', this.s, 1]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(a), n));
-    g.computeBoundingSphere(); return finish ? fin.polish(g, finish) : g;
+    g.computeBoundingSphere(); return finish ? fin.polish(g, { pack: ['shine', 0], ...finish }) : g;
   }
 }
 

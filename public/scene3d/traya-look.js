@@ -103,7 +103,7 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = n
           diffuseColor.rgb=ornament(diffuseColor.rgb); if(wpos.y<.7&&wpos.y>-.01) diffuseColor.rgb*=grounded(near,nearArea,wpos.xz,1.-smoothstep(.06,.7,wpos.y));`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${sway ? 'normal=normalize(vNormal);' : 'normal=finCarve(normal,-vViewPosition,ornH);'}`);
     });
-    return fin.dress(m, sway ? { bump: 0, glow: .22, tag: 'leaf' } : { tag: 'traya' });
+    return fin.dress(m, sway ? { bump: 0, glow: .22, tag: 'leaf' } : { tag: 'traya', cast: true });
   };
   const ground = wrap(new T.MeshStandardMaterial(), 'ground', ['', ''], (s) => {
     Object.assign(s.uniforms, { plan: { value: tex.plan }, finTex: { value: fin.texture } });
