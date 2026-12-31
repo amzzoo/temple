@@ -24,8 +24,8 @@ const circle = { length: LAP * 3, at: (d) => { const [x, z] = lap(d), a = lap(d 
 const round = along(circle, .64, { bowed: .20 }), here = round.start, face = Math.atan2(-here.x, -here.z), join = (p) => joined(p);
 const circling = chain([with_(round.part, join), with_(turn(here, here.yaw, face, 3), join), [9, (t) => { const q = joined(stand(here, face, 9)[1](t).pose), low = ease(2, 4, t) * (1 - ease(5.4, 7.4, t)); return { pose: { ...q, pelvis: [.34 * low, 0, 0], fore: -.05 * low, spine: [...q.spine], head: q.head }, seen: 1 }; }], with_(turn(here, face, here.yaw, 3), join)]);
 
-// ---- 供花、礼塔：石栏外面，南门的东边 ----
-const A = .43, polar = (r) => ({ x: r * Math.sin(A), z: r * Math.cos(A), y: height(r * Math.sin(A), r * Math.cos(A)) }), RAIL = railAt(A), HANG = RAIL + .73, KNEEL = HANG + 1.3, IN = A + PI;
+// ---- 供花、礼塔：石栏外面，南门的东边，两根柱子的正中间；花鬘搭在中间那根横木上 ----
+const A = .4372, polar = (r) => ({ x: r * Math.sin(A), z: r * Math.cos(A), y: height(r * Math.sin(A), r * Math.cos(A)) }), RAIL = railAt(A), HANG = RAIL + .72, KNEEL = HANG + 1.3, IN = A + PI;
 export const CASE = { x: 16.6, z: 32.2 };                      // 花篮放在哪里（矮凳上）
 const way = Math.atan2(polar(HANG).x - CASE.x, polar(HANG).z - CASE.z), FROM = { x: CASE.x - .56 * Math.sin(way + PI), z: CASE.z - .56 * Math.cos(way + PI) }; FROM.y = height(FROM.x, FROM.z); // 站在篮子靠塔的一边，回身去拿
 const carry = (hold, up, out, dip) => (p, t, s) => offerPose(p, hold(t, s), up?.(t, s) ?? 0, out?.(t, s) ?? 0, dip?.(t, s) ?? 0), one = () => 1, go = (t, s) => t / s, gone = (t, s) => 1 - t / s, E = (f) => (t, s) => ease(0, 1, f(t, s));
@@ -36,7 +36,7 @@ const offering = chain([
   with_(stand(polar(HANG), IN, 2.6), carry(one, E(go))), with_(stand(polar(HANG), IN, 2.2), carry(one, one)), with_(stand(polar(HANG), IN, 2.4), carry(one, one, E(go))), with_(stand(polar(HANG), IN, 2.4), (p, t, s) => { const o = offerPose(p, 1 - t / s, 1, 1 - ease(0, 1, t / s)); delete o.hold; return o; }),
   off.part, with_(stand(K, IN, 1.8), hands(go)), ...[0, 1, 2].map(() => [BOW, (t) => ({ pose: { ...bowPose({ ...K, yaw: IN }, t) }, seen: 1, sit: ease(1, 4.5, t) * (1 - ease(8.6, 12, t)) * 1.2 })]), with_(stand(K, IN, 5), hands(one)), with_(stand(K, IN, 1.8), hands(gone)), turn(K, IN, leave.start.yaw, 4), leave.part, turn(leave.end, leave.end.yaw, basket, 2.4), stand(FROM, basket, 14),
 ]);
-const HUNG = place({ ...polar(HANG), yaw: IN }, still(0, 1.415, .55)), SEAT = place({ ...CASE, y: height(CASE.x, CASE.z), yaw: way }, still(0, 0, 0)), CASKET = place({ ...CASE, y: height(CASE.x, CASE.z), yaw: way }, still(0, .30, 0));
+const HUNG = place({ ...polar(HANG), yaw: IN }, still(0, 1.585, .585)), SEAT = place({ ...CASE, y: height(CASE.x, CASE.z), yaw: way }, still(0, 0, 0)), CASKET = place({ ...CASE, y: height(CASE.x, CASE.z), yaw: way }, still(0, .30, 0));
 export const TIMES = { circling: circling.whole, offering: offering.whole };
 export function play(t) {
   const c = offering.at(t % offering.whole), g = c.pose.hold?.garland;

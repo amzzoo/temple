@@ -75,9 +75,9 @@ export function bowPose(at, t) {
 // 捧着花鬘：hold 0 垂手、1 捧在胸前；up 举到眉前；out 伸出去挂多少。花鬘两头在两手里
 // dip：弯下去从矮凳上的篮里拿
 export function offerPose(p, hold, up = 0, out = 0, dip = 0) {
-  const o = { ...p }, y = mix(mix(1.10, 1.40, up), .58, dip), z = mix(mix(.34, .55, out), .50, dip), at = (m) => [m * .13, y - .02 * out, z];
+  const o = { ...p }, y = mix(mix(1.10, 1.40, up) + .19 * out, .58, dip), z = mix(mix(.34, .585, out), .50, dip), at = (m) => [m * .13, y - .03 * out, z];
   for (const [s, m] of [['L', 1], ['R', -1]]) { const h = mul(ry(-m * .25), rx(-1.75 - .25 * up), ry(m * 1.15)); o['arm' + s] = blend(hang(m), { goal: add(at(m), app(h, [-m * .02, -.09, 0]), -1), hand: h, pole: [m * .7, -.7, -.2], fing: rz(-m * .35), tip: rz(-m * .5), thumb: rz(-m * .2) }, ease(0, 1, hold)); }
-  o.chest = mul(p.chest ?? I3, rx(.10 * out + .42 * dip)); o.spine = mul(p.spine ?? I3, rx(.56 * dip)); o.pelvis = [(p.pelvis?.[0] ?? 0) + .36 * dip, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0]; o.fore = (p.fore ?? 0) - .10 * dip; o.drop = p.drop + .10 * dip; o.swing = [(p.swing?.[0] ?? 0) - .1 * dip, 0]; o.hold = { garland: put(I3, [0, y + .015, z]) }; return o;
+  o.chest = mul(p.chest ?? I3, rx(.16 * out + .42 * dip)); o.spine = mul(p.spine ?? I3, rx(.12 * out + .56 * dip)); o.pelvis = [(p.pelvis?.[0] ?? 0) + .36 * dip, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0]; o.fore = (p.fore ?? 0) - .10 * dip; o.drop = p.drop + .10 * dip; o.swing = [(p.swing?.[0] ?? 0) - .1 * dip, 0]; o.hold = { garland: put(I3, [0, y + .015, z]) }; return o;
 }
 
 // ---- 打水、洗钵（森林道场）----
