@@ -20,7 +20,7 @@ Skin skin(vec3 V,vec4 t,vec3 dx,vec3 dy,vec2 ux,vec2 uy){ // t：这一点的花
   s.ao=vK.x*(smoothed?1.:mix(.3,1.,smoothstep(.05,.55,cav))); s.metal=0.; s.rough=.35; s.base=s.tint;
   if(s.kind==1){ s.metal=1.; s.base=castGold(s.tint,cav,patina,burn); s.rough=mix(.62,.22,burn); }
   else if(s.kind==7){ s.metal=1.; s.base=mix(castGold(s.tint,cav,patina,burn),s.tint*1.08,.6); s.rough=mix(.32,.16,patina); }
-  else if(s.kind==10){ s.metal=s.gild; s.base=mix(s.tint*.5,castGold(GILT,cav,patina,burn),s.gild); s.rough=.4; } // 透光的窗：金的窗棂，后面是灯
+  else if(s.kind==10){ s.metal=s.gild; s.base=mix(s.tint*.5,castGold(GILT,cav,patina,burn)*(vKind.y>4.5?.45:1.),s.gild); s.rough=.4; } // 透光的窗：金的窗棂，后面是灯
   else if(s.kind>=8){ vec3 ag=s.tint*mix(vec3(.36,.38,.42),vec3(1.06),clamp(smoothstep(.02,.5,cav)*(.7+.3*patina)+.3*burn,0.,1.)); s.gild*=s.kind==9?1.:0.; s.metal=1.; s.base=mix(ag,castGold(GILT,cav,patina,burn),s.gild); s.rough=mix(.42,.17,burn); } // 银：凹处氧化发黑，磨到的地方冷白；9 是鎏金银，錾起来的花是金的
   else if(s.kind==2){ s.metal=s.gild; s.base=mix(s.tint*(.62+1.7*g.b*wide.b*.6),castGold(GILT,cav,patina,burn),s.gild); s.rough=mix(.26,mix(.55,.22,burn),s.gild); }
   else if(s.kind==4){ s.metal=s.gild*.55; s.base=mix(s.tint*(.7+.5*cav),castGold(GILT,cav,patina,burn),s.gild*.85); s.rough=mix(.8,.45,s.gild); }
@@ -85,7 +85,7 @@ vec3 envFar(vec3 v){ float h=v.y; vec3 o=mix(vec3(1.46,1.18,.80),vec3(.397,.584,
 vec3 afar(vec4 t,vec3 V,float d,vec3 dx,vec3 dy,vec2 ux,vec2 uy){
   int kind=int(vKind.x+.5); bool metal=kind==1||kind==7, ag=kind==8||kind==9; float shut=1.-vK.y, calm=.85*smoothstep(mix(9.,26.,vK.y),mix(26.,64.,vK.y),d); vec2 all=uMean[int(vKind.y+.5)]; float mean=mix(t.a,all.y,calm), deep=(t.b-all.x)*(1.-calm), m=smoothstep(.12,.88,mean), rich=1.-smoothstep(9.,22.,d), leafy=mix(m*.23,smoothstep(.3,.65,t.a),rich), cut=mix(1.,mix(.34,1.12,smoothstep(.1,.6,t.b)),rich*.85); // rich：不太远的，花还是金的、凹处还是深的，和细的那条接得上； 檐底、门洞里先静下来
   vec3 au=FARGOLD, tint=vC*vC, G=normalize(vN); if(!gl_FrontFacing) G=-G; vec2 n=(t.xy*2.-1.)*(1.-calm); vec3 A=dx*uy.y-dy*ux.y,B=dy*ux.x-dx*uy.x; float turn=sign(ux.x*uy.y-uy.x*ux.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-20); if(kind!=3&&kind!=5&&kind!=6) G=normalize(G+(A*n.x+B*n.y)*turn*.75);
-  vec3 a=metal?(kind==7?au*vec3(1.10,1.28,1.)+vec3(0.,0.,.07):au*mix(vec3(1.),vec3(1.08,1.22,1.6),m*.8))*cut:ag?mix(vec3(.66,.71,.66)*mix(1.,cut*.8,shut),au*cut,kind==9?leafy:0.):kind==2?mix(tint*(tint.b>tint.r*2.5&&tint.b>tint.g*1.5?mix(1.65,1.,rich):1.08),au*cut,leafy):kind==10?mix(tint*1.25,au,m*.6):tint;
+  vec3 a=metal?(kind==7?au*vec3(1.10,1.28,1.)+vec3(0.,0.,.07):au*mix(vec3(1.),vec3(1.08,1.22,1.6),m*.8))*cut:ag?mix(vec3(.66,.71,.66)*mix(1.,cut*.8,shut),au*cut,kind==9?leafy:0.):kind==2?mix(tint*(tint.b>tint.r*2.5&&tint.b>tint.g*1.5?mix(1.65,1.,rich):1.08),au*cut,leafy):kind==10?(vKind.y>4.5?mix(tint*1.25,au*.3,smoothstep(.1,.6,mean)):mix(tint*1.25,au,m*.6)):tint;
   a*=mix(clamp(1.+1.1*deep,.4,1.7),1.,rich*.85); float nl=max(dot(G,LAMP),0.), ao=mix(.62,1.,vK.x)*(1.-.45*shut); vec3 light=(mix(vec3(1.05,.97,.86),vec3(.92,1.,1.10),G.y*.5+.5)*FAR.x+vec3(1.,.92,.76)*FAR.y*nl*(1.-.8*shut))*ao*mix(vec3(1.),vec3(.86,.68,.46),shut*rich); // 门洞里只有灯的暖光
   if(kind==10) light=mix(light,vec3(1.),.75); if(kind==5||kind==6) light*=1.15; if(kind==6) light+=.9; return a*light+envFar(reflect(-V,G))*(metal||ag?a*FAR.z:vec3(.03*FAR.z))*ao;
 }
