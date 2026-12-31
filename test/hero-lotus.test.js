@@ -36,3 +36,17 @@ test('落花树：连倒影不过 40,000 面，手机约四分之一；六次画
     assert.ok(foot * 1.6 * 1.08 <= 2, `树脚 ${foot}`); assert.ok(low1 * 1.6 > 5.5, `垂到 ${low1}`); for (const e of ['x', 'y', 'z']) assert.ok(Math.abs(box.max[e] - was.max[e]) < 1.9 && (e === 'y' || Math.abs(box.min[e] - was.min[e]) < 1.9), `${e} ${box.max[e]} ${was.max[e]} ${box.min[e]} ${was.min[e]}`); k.dispose(); });
 });
 test('花瓣不剪不丢：没有 discard 的镂空，换档不打网点', () => { const k = N.load(T, { air: AIR, slots: 1, made: trees[0], less: mirror }); for (const o of k.meshes) { assert.equal(o.material.transparent, false); if (/bloom|leaf|string$/.test(o.name)) assert.ok(!/discard/.test(o.material.fragmentShader.replace(/#ifdef FLIP[\s\S]*?#endif/g, ''))); } });
+
+test('登记莲花：场景到齐以后才读模组；面数照最多花的四格写；自己那份淡出只管莲花', async () => {
+  const { createHeroes, lotusBeds } = await import(S + 'hero.js'), { heroUniforms } = await import(S + 'near-far.js');
+  const list = Array.from({ length: 40 }, (_, i) => ({ kind: i % 4, x: i * 1.7, y: 0, z: 1, size: 1 })), mine = heroUniforms(); let open; const h = createHeroes({ root: new T.Scene(), after: new Promise((r) => { open = r; }) }); let asked = 0;
+  h.soon(async () => { asked++; return lotusBeds({ place: 'traya', list, uniforms: mine, slots: { hero: 4, mid: 8 } }); }); await new Promise((r) => setTimeout(r, 20)); assert.equal(asked, 0); open(); for (let i = 0; i < 100 && !h.state().length; i++) await new Promise((r) => setTimeout(r, 20)); assert.equal(h.state().length, 1); h.dispose();
+  const b = await lotusBeds({ place: 'traya', list, uniforms: mine, slots: { hero: 4, mid: 8 } }); assert.equal(b.uniforms, mine); four.forEach((made, low) => { const k = H.load(T, { place: 'traya', low: !!low, slots: 4, spots: b.spots, made }), t = b.tiers[low ? 'mid' : 'hero'];
+    for (let i = 0; i + 4 <= b.spots.length; i++) { k.place(b.spots.slice(i, i + 4)); const n = faces(k.meshes); assert.ok(n > 0 && n <= t.faces, `${n} > ${t.faces}`); } k.dispose(); });
+  const g = createHeroes({ root: new T.Scene() }), warn = console.warn; let said = 0; console.warn = () => said++; g.soon(async () => { throw new Error('404'); }); await new Promise((r) => setTimeout(r, 20)); console.warn = warn; assert.equal(said, 1); assert.equal(g.state().length, 0); g.dispose();
+});
+test('一件带自己的 uniforms：换上时只写它那一份，场景共用的那一份不动', async () => {
+  const { createHeroes } = await import(S + 'hero.js'), { heroUniforms } = await import(S + 'near-far.js'), mine = heroUniforms(), h = createHeroes({ root: new T.Scene() }), wait = () => new Promise((r) => setTimeout(r, 5)); await wait();
+  h.add({ key: 'a', uniforms: mine, spots: [{ x: 0, y: 0, z: 0, boxes: [[0, 0, 0, 1, 1, 1]] }], near: 10, far: 14, fade: 100, tiers: { hero: { slots: 1, faces: 10 } }, load: async ({ uniforms }) => { assert.equal(uniforms, mine); return { meshes: [new T.Mesh(new T.BoxGeometry())], place() {}, dispose() {} }; } });
+  let t = 0; for (let i = 0; i < 80; i++) { h.update(t += 16, { x: 3, y: 0, z: 0 }); if (i % 10 === 0) await wait(); } assert.equal(mine.uHeroN.value, 1); assert.equal(mine.uHeroAt.value[0].w, 1); assert.equal(h.uniforms.uHeroN.value, 0); h.dispose(); assert.equal(mine.uHeroN.value, 0);
+});

@@ -34,12 +34,12 @@ export function reach(low = false) {
   }
   m.tag('water', () => m.sheet(low ? 2 : 4, low ? 4 : 10, (u, v) => ({ p: [mix(-1, 1, u) * (HALF + .02), WATER, v], n: [0, 1, 0], uv: [mix(-1, 1, u) * HALF, v * L] }), { ink: sea, flip: true })); return m;
 }
-// 远处用的：两道渠沿、水、四颗珠，一段 134 面，手机 54；断口、半圆的头和近的对得上。珠、宝石、莲瓣、金线在着色器里画（canal-material.js 的 FAR）：uv 的 v = 第几条（0 里壁、1 珠、2 宝石、3 外壁）＋横着走到哪里
+// 远处用的：两道渠沿、水、四颗珠，一段 86 面，手机 52；断口、半圆的头和近的对得上。珠、宝石、莲瓣、金线在着色器里画（canal-material.js 的 FAR）：uv 的 v = 第几条（0 里壁、1 珠、2 宝石、3 外壁）＋横着走到哪里
 export function far(end = false, low = false) {
-  const m = new Shape(), P = [[HALF, 0], [HALF + .02, .46], [HALF + .36, .48], [3.13, .47], [OUTER, 0]], n = end ? 8 : low ? 2 : 3;
+  const m = new Shape(), P = [[HALF, 0], [HALF + .02, .46], [HALF + .36, .48], [3.13, .47], [OUTER, 0]], n = end ? low ? 6 : 8 : low ? 2 : 3;
   for (const e of end ? [1] : [-1, 1]) { for (let i = 0; i < 4; i++) m.sheet(n, 1, (u, v) => { const [r, y] = P[i + v]; return { p: end ? [cos(u * PI) * r, y, sin(u * PI) * r] : [e * r, y, u], uv: [u * (end ? 5.6 : LONG), i + .001 + v * .998], ao: v || i ? 1 : .6 }; }, { ink: glass, flip: e < 0 || end });
-    if (!end) for (const z of [.25, .75]) m.at({ o: [e * 2.79, low ? .48 : .80, z], x: [1, 0, 0], y: [0, low ? 1.8 : 1, 0], z: [0, 0, 1 / LONG] }, () => (low ? m.ball(.3, pearl, 4, 1, { half: true }) : m.ball(.26, pearl, 5, 3))); }
-  m.sheet(end ? 8 : 1, end ? 1 : 3, (u, v) => { if (!end) return { p: [mix(-1, 1, u) * HALF, WATER, v], n: [0, 1, 0], uv: [mix(-1, 1, u) * HALF, v * LONG] }; const a = u * PI, r = v * HALF; return { p: [cos(a) * r, WATER, sin(a) * r], n: [0, 1, 0], uv: [cos(a) * r, -sin(a) * r] }; }, { ink: sea, flip: !end }); return m;
+    if (!end) for (const z of [.25, .75]) { const c = low ? 2 : 4; m.sheet(c, 1, (i, v) => { const a = PI / (c + 1) * (i * c + .5), q = [cos(a), (v * 2 - 1) * sin(a)]; return { p: [e * 2.79 + q[0] * .01, .77 + q[1] * .01, z], n: [0, 1, 0], uv: q }; }, { ink: pearl }); } } // 一粒大珠：一小片六边（手机）、十边的面，着色器里撑开、永远朝着镜头
+  m.sheet(end ? n : 1, end ? 1 : n, (u, v) => { if (!end) return { p: [mix(-1, 1, u) * HALF, WATER, v], n: [0, 1, 0], uv: [mix(-1, 1, u) * HALF, v * LONG] }; const a = u * PI, r = v * HALF; return { p: [cos(a) * r, WATER, sin(a) * r], n: [0, 1, 0], uv: [cos(a) * r, -sin(a) * r] }; }, { ink: sea, flip: !end }); return m;
 }
 // 渠的外头：半圆的一弯；x 横着，z 往外 0…1 = 半圆
 export function bay(low = false) {
@@ -79,7 +79,7 @@ export function spring(low = false) {
 // 顺着水流下来的小宝花（「如寶花流」）：两重瓣，当中一粒金。半径 1
 export function jewel(low = false) {
   const m = new Net(1); for (const [k, L, up, w] of low ? [[5, 1, .35, .42]] : [[6, 1, .28, .36], [5, .62, .85, .3]]) for (let i = 0; i < k; i++) { const a = (i + (k === 5 ? .5 : 0)) / k * TAU, d = [cos(a), sin(a)], P = (x, v) => [d[0] * L * v * cos(up) - d[1] * x, L * v * sin(up) - .2 * v ** 3 + Math.abs(x) * .3, d[1] * L * v * cos(up) + d[0] * x]; if (low) m.grid(1, 1, (u, v) => P(v ? (u - .5) * 2 * w : 0, v ? .8 : .02), (u, v) => [u * 2 - 1, v], () => [MARK.petal, 0, 1, .5]); else m.grid(2, 2, (u, v) => P((u * 2 - 1) * w * [0.12, 1, 0][Math.round(v * 2)], [.06, .6, 1][Math.round(v * 2)]), (u, v) => [u * 2 - 1, v], (u, v) => [MARK.petal, 0, mix(.6, 1, v), .5]); }
-  m.lathe(low ? 4 : 6, [[.2, .1], [.14, .26], [.001, .32]], MARK.gold); return m;
+  m.lathe(low ? 4 : 6, low ? [[.2, .1], [.001, .32]] : [[.2, .1], [.14, .26], [.001, .32]], MARK.gold); return m;
 }
 
 // 远处的渠只要这两样，几毫秒，不用进 worker

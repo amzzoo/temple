@@ -24,7 +24,7 @@ shared/monks.js      寺里的僧人（temple-front#146）：经行、打坐、�
 shared/garden.js     公共菜园（#366）：菜畦状态机（空地 → 播种 → 浇水 → 照服务器时间成熟 → 收）和公用水缸；不计时、不按访客存东西；和 Room 存在同一个存档里（纯逻辑）
 shared/sweep.js      打扫落叶（#368）：几处固定的落叶，存 [n0, t0]，照服务器时间落回来、到上限为止（不计时）；和 Room 存在同一个存档里（纯逻辑）
 shared/wire.js       服务器 → 浏览器的线上格式（#72，PROTOCOL 8）：记录的编码 / 解码（JSON、紧凑的 move / join / leave），服务器、浏览器、压测程序共用，测试有测试向量
-scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；访客流动（`--scenario churn`：来来去去、满了就观礼、突发）；多地图（`--scenario maps`：一部分人传送到竹林精舍、一成来回，#414）；键盘走路（`--scenario wasd`：照浏览器的 WASD 节奏，量持续操控的成本，#10）；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行，见 CONTRIBUTING"压测"）
+scripts/loadtest.js  压测：模拟访客走动、挤到大殿、全体鞠躬、同时重连；访客流动（`--scenario churn`：来来去去、满了就观礼、突发）；多地图（`--scenario maps`：一部分人传送到竹林精舍、一成来回，#414）；键盘走路（`--scenario wasd`：照浏览器的 WASD 节奏，量持续操控的成本，#10）；结果写进 docs/loadtest.md（只连本机或内网、只对压测模式的服务器跑；压测由窗口 1 安排，见 CONTRIBUTING"压测"）
 scripts/watchload.js 普通观礼的压测（#200）：很多人每 every 拿一次 /watch.json、拿候补租约照 next 续；只连本机或内网，共享画面里有 loadtest: true 才跑（可以打 Node，也可以打前面的 Nginx）
 server/interest.js   兴趣范围（纯逻辑，不知道连接）：2 米网格索引、附近约 k 人 + 粘性迟滞（最近 core 人一定在）、被鞠躬时强制可见；服务器每张地图一个（和它的 worker），发给"大家"的事件只发给同一张图的人（#414）
 server/aoi.js        名单放到另一个核（#122 第 2 步）：主线程的 Interest 说了算，worker（aoi-worker.js）上的副本照操作做、替主线程重算；结果带序号，过时的不用；worker 出错或卡住就改在主线程算
@@ -67,7 +67,7 @@ public/audio.js      Web Audio 合成的环境声与动作声
 public/lecture.js    讲堂录播：点击开始听、对齐公共进度、字幕；不显示普通播放器控件
 shared/lectures.js   节目单校验与 UTC 日排播纯函数；服务器、浏览器、测试复用
 server/lecture-media.js 白名单媒体文件的 Range 流式读取与公开节目单，大文件不进 World 内存
-public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
+public/i18n.js       11 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送
 public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事
 public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客（也一段一段走过去，守同样的规则）
@@ -95,8 +95,9 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - 须弥山（#674、#710）：地图 `shared/sumeru.js`；画面 `public/scene3d/sumeru-scene.js`，形体和位置 `sumeru-forms.js`、天空空气材质 `sumeru-look.js`、成百上千的构件照镜头挑着画 `sumeru-field.js`、山顶的城 `sumeru-city.js`（借忉利天的件；反过来忉利天南边往下看到的须弥山顶在 `traya-summit.js`）；模型 `scripts/sumeru.py`（山）、`sumeru-kit.py`（构件、宫殿）出 `sumeru-{mountain,kit,city}.bin`，石壁贴图 `scripts/sumeru-rock.py`；东岸宝路 `sea-gate.js`；说明 `docs/sutra/places/sumeru.md`。
 - `public/scene3d/warm.js`：换图不卡住（#758）：先编译天、地、自己的人就能走，其余由近到远淡入（`arrivals`），建场景分段让出；`realm.js`、`mountain.js`、`index.js` 都用。做法和数字：`docs/sutra/finish.md`。量：`scripts/build-stall.mjs`（Node）、`scripts/shader-count.mjs`（数着色器，Node）、`scripts/shots/stall.mjs`（Chrome）。
 - `public/scene3d/prepass.js`：先画深度（#762）：盖得多、着色器又挖洞的地方，先画只写深度的替身，被挡住的不算颜色；场景回传 `prepass: {}` 就用上（须弥山、忉利天）。做法和数字：`docs/sutra/finish.md`「先画深度」。量：`scripts/shots/cost.mjs`（每一处一格多久、有没有替身轮流比）；测试 `test/prepass.test.js`。
-- `public/scene3d/hero.js`：走近时换上高精度的一件（#783）：背后下载、算（`hero-worker.js`）、编译，照网点交叠换上，走远放掉，守不住面数或速度就降档。着色器那一半在 `near-far.js`（`HERO_VERT`、`HERO_FRAG`）。现有的：忉利天的栏楯、行树、昼度树、帝释御座，夜摩天佛塔，兜率天的行树和宝座宝帐，须弥山多罗树，龙宫师子座。原来那几棵树的颜色在 `tree-far.js`。栏楯（`stairs-carve.js` 算形体和法线贴图、`stairs-hero.js` 装进画面）。接忉利天栏楯时加的四点：`light: true` 的一件不占「同时最多两件」的名额，画面变慢也不降它（面数照算）；`spots` 可以写 `mid`（正中多高，默认 .5）、`size`（半径，默认 .9），长的一段只露一头也算看得到；数面数认得 `InstancedBufferGeometry` 的 `instanceCount`；`away(…, false)` 不用 worker，在主线程算（worker 坏了时退回用）。怎么加一件：`docs/sutra/finish.md`「高精度件」。量、拍对比图：`scripts/shots/hero.mjs`；测试 `test/hero.test.js`。
+- `public/scene3d/hero.js`：走近时换上高精度的一件（#783）：背后下载、算（`hero-worker.js`）、编译，照网点交叠换上，走远放掉，守不住面数或速度就降档。着色器那一半在 `near-far.js`（`HERO_VERT`、`HERO_FRAG`）。现有的：忉利天的宝阶栏楯、七宝栏楯、行树、昼度树、帝释御座，夜摩天佛塔，兜率天的行树、宝座宝帐、八色渠、宝花，须弥山多罗树，龙宫师子座、思夷华树，须弥山、忉利天、夜摩天的四色莲花（`lotus-hero.js`），化乐天的宝莲和落花树（`nirmana-hero.js`）。原来那些莲花的颜色在 `lotus-far.js`，原来那几棵树的颜色在 `tree-far.js`。栏楯（`stairs-carve.js` 算形体和法线贴图、`stairs-hero.js` 装进画面）。接忉利天栏楯时加的四点：`light: true` 的一件不占「同时最多两件」的名额，画面变慢也不降它（面数照算）；`spots` 可以写 `mid`（正中多高，默认 .5）、`size`（半径，默认 .9），长的一段只露一头也算看得到；数面数认得 `InstancedBufferGeometry` 的 `instanceCount`；`away(…, false)` 不用 worker，在主线程算（worker 坏了时退回用）。怎么加一件：`docs/sutra/finish.md`「高精度件」。量、拍对比图：`scripts/shots/hero.mjs`；测试 `test/hero.test.js`。
 - 第一次打开（#758）：`public/go.js` 一开头叫齐要去那一处的程序（清单由 `scripts/go-list.mjs` 写，**新地图、改 import 后要重跑**）；`public/scene3d/stage.js` 空画面；`scripts/monk-first.mjs` 做先用的人物；`scripts/first-visit.mjs` 量下载瀑布。见 `docs/sutra/finish.md`
+- `scripts/shots/soft.mjs`：不开浏览器看场景（#787）：Node 里建场景、CPU 画，6 机位拼一张，`white` 白模、`prev=` 和上一版左右并排；`node scripts/shots/soft.mjs <场景> <输出.png> [机位,…]`。机位读同名 `scripts/shots/<场景>.mjs` 的 `VIEWS` 或场景输出的 `views`，不够的自动补俯视、斜看。看不到花纹、反光、实时影子；测试 `test/soft-shots.test.js`。
 - `public/scene3d/ground-shadow.js`：人脚下的影子、建筑脚下的压暗（#701），山水寺院和天上各处共用；新场景怎么接写在档头。量一格多久：`scripts/shots/cost.mjs`。
 - `public/scene3d/figures.js`：经典场景的人物（#698，成年人样子的 NPC），主景之后才下载；模型在 `art/figures/<key>/`，`scripts/figures.mjs` 转成 `public/models/figure-<key>.bin`、`.webp`；位置在各场景的 `SPOTS`，说明见 `docs/sutra/places/sumeru.md`。
 - `scripts/video/`：竖屏成果短片（#701），换镜头表就能重做，说明在它的 README；成片在 `media` 分支，不进 main。

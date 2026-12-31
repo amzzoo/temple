@@ -6,7 +6,7 @@
 //   脚本只连本机或内网地址（127.0.0.1 / ::1 / localhost / 10.x / 172.16–31.x / 192.168.x），不连公网；而且先看 /health 确认服务器在压测模式，不是就不跑。
 //   /health 一定用 --url 的同一个主机和端口（不能另外指定），免得检查的是压测实例、连上的却是同机的正式实例。
 //   两台机器（压测机 + 开发机，同一地区）：服务器 HOST=开发机的内网 IP，压测机直接连那个内网地址，不用 SSH 通道（通道本身很吃 CPU，第十次）。
-//   压测由窗口 2 执行（CONTRIBUTING"压测"）。
+//   压测由窗口 1 安排（CONTRIBUTING"压测"）。
 //
 // 参数：--url ws://127.0.0.1:3000/ws  --n 50  --minutes 3  --report 10  --scenario walk|accept|regions|stress|churn|idle|sitall|maps|wasd  --shard i/n  --start-at <毫秒>
 // --shard i/n（分成几个进程压，用满压测机的每个核）：--n 是全部的人数，这个进程只开编号 ≡ i (mod n) 的模拟访客。
@@ -64,6 +64,7 @@ import { PROTOCOL, WORLD, MOVE_PER_SEC, ACTIONS, GRACE_MS, setWorld } from '../s
 import { findPath, walkable, posAt, approachPoint, clearPath } from '../shared/room.js';
 import { buildBamboo } from '../shared/bamboo.js';
 import { decode } from '../shared/wire.js';
+import { isPrivate } from './private-host.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, l) => (v.startsWith('--') ? [...a, [v.slice(2), l[i + 1]]] : a), []));
 const URL_WS = args.url || 'ws://127.0.0.1:3000/ws';
@@ -461,8 +462,6 @@ class Bot {
 }
 
 async function health() { try { return await (await fetch(URL_HEALTH)).json(); } catch { return null; } }
-// 本机或内网地址（和服务器的 isPrivate 一样：10/8、172.16/12、192.168/16）；公网一律不连
-const isPrivate = (h) => { const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h); if (!m) return false; const [x, y] = [+m[1], +m[2]]; return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168); };
 const isLocal = (u) => { try { const h = new URL(u).hostname; return ['127.0.0.1', '[::1]', 'localhost'].includes(h) || isPrivate(h); } catch { return false; } };
 const fmtNo = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join('、') || '0';
 function fmtAct(a, w) {

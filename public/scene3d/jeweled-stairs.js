@@ -217,7 +217,7 @@ export function stoneMaterial(uniforms, lowPower, hero = false) {
       .replace('#include <opaque_fragment>', `
       float lit = clamp(dot(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.004)), vec3(.333)) * 1.35, 0., 1.4);
       outgoingLight += (around(reflect(-toEye, wn)) * gloss + sheen) * ao * lit;
-      outgoingLight = mix(outgoingLight, uMist, smoothstep(uMistY.x, uMistY.y, wpos.y));
+      outgoingLight = mix(outgoingLight, uMist, smoothstep(uMistY.x, uMistY.y, wpos.y));${hero ? ' outgoingLight*=1.14;' : ''} // 细的雕得深，暗一点：提回来，换的时候不变暗
       #include <opaque_fragment>`);
   };
   return m;

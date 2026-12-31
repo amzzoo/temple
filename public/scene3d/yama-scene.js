@@ -5,6 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, ROADS, ROAD_HALF, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
 import { createFinish } from './finish.js';
 import { createSwaps } from './near-far.js';
+import { tinge } from './tree-far.js';
 import { createHeroes, lotusBeds, whole } from './hero.js';
 import { FAR as LOTUS_FAR, WAS as LOTUS } from './lotus-far.js';
 import { paintDestinies } from './yama-mural.js';
@@ -100,7 +101,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   await fin.rest(); many('flowers', flowerBed(), mat.leaf, beds, [0x6fb98a, 0x82c48a, 0x5fae9c]);
 
   // 迦那迦牟尼佛塔、真珠网、五道的画面
-  await fin.rest(); add('stupa', stupa(), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
+  await fin.rest(); add('stupa', tinge(T, stupa(), [1.27, 1.08, .77]), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
   const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, PEARL, 1.02], [.001, 1, PEARL, 1.05]], 4, .5).done();
   await fin.rest(); many('pearls', pearl, mat.gem, pearls(lowPower).map(([x, y, z, s]) => [STUPA.x + x, high.y + y, STUPA.z + z, 0, s]));
   await fin.rest(); add('mural', muralWall(), mat.mural(paintDestinies(T, lowPower)));
@@ -109,7 +110,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   const heroes = createHeroes({ root, lowPower, signal, bring, after }); // 走近时佛塔换上高精度的（#783）
   heroes.add(whole({ key: 'stupa', file: 'stupa-hero.js', at: { x: STUPA.x, y: high.y, z: STUPA.z }, reach: [12, 22, 12], near: 27, far: 32, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 22500 } }, was: () => root.children.filter((o) => ['stupa', 'pearls'].includes(o.name)) }));
-  heroes.soon(() => lotusBeds({ place: 'yama', air: AIR, low: lowPower, own: { peek, clock }, was: () => root.children.filter((o) => ['lotus', 'pads'].includes(o.name)), // 池里的四色莲花，荷叶一起换
+  heroes.soon(() => lotusBeds({ place: 'yama', slots: { mid: 6 }, air: AIR, low: lowPower, own: { peek, clock }, was: () => root.children.filter((o) => ['lotus', 'pads'].includes(o.name)), // 池里的四色莲花，荷叶一起换
     list: flowers.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.yama.kinds[i % 5]; return { kind, tone, x, y, z, turn, size: s * LOTUS.yama.r }; }),
     keep: (x, z) => { const r = Math.hypot(x - POOL.x, z - POOL.z); return PONDS.some((p) => Math.hypot((x - p.x) / (p.rx - 1.2), (z - p.z) / (p.rz - 1.2)) < 1) || r > 28 && r < POOL.r - 1.2 && Math.hypot(x - HORN.x, z - HORN.z) > HORN.r + 2.6; } }));
 
