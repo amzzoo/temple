@@ -62,7 +62,10 @@ vec3 vhBend(vec3 nrm,vec3 view){ // 高低变成法线（近处才有）
   vec3 dx=dFdx(view), dy=dFdy(view), r1=cross(dy,nrm), r2=cross(nrm,dx); float det=dot(dx,r1)*(gl_FrontFacing?1.:-1.); vec3 g=sign(det)*(dFdx(vhHeight)*r1+dFdy(vhHeight)*r2); float k=1.-smoothstep(9.,26.,length(view)); return normalize(abs(det)*nrm-g*1.5*k);
 }`;
 // 灯照不到的地方（白天的灯、灯照不到的远处、影子里）那一盏不算高光漫射：加上去本来就是零
-const LIGHTS = T.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight', 'if ( directLight.color != vec3( 0.0 ) ) RE_Direct( directLight');
+// 背着太阳的面不去查影子（本来就照不到，结果一样）；查影子用 textureLod，不然显卡会把 if 摊平、两边都算
+const LIGHTS = T.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight', 'if ( directLight.color != vec3( 0.0 ) ) RE_Direct( directLight').replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', 'if ( dot( geometryNormal, directLight.direction ) <= 0.0 ) directLight.color = vec3( 0.0 ); else directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap');
+const SHADOW = T.ShaderChunk.shadowmap_pars_fragment.replace(/texture\( shadowMap, (vec3\( shadowCoord\.xy \+ vogelDiskSample\( \d, 5, phi \) \* radius, shadowCoord\.z \)) \)/g, 'textureLod( shadowMap, $1, 0.0 )');
+if (!LIGHTS.includes('geometryNormal, directLight.direction ) <=') || SHADOW.split('textureLod( shadowMap').length !== 6) throw new Error('vihara: three 的光照片段改了');
 export function viharaMaterial(U, lampLight = null) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .93, metalness: 0 }); m.name = 'vihara';
   m.onBeforeCompile = (s) => {
@@ -71,7 +74,7 @@ export function viharaMaterial(U, lampLight = null) {
     swap('fragmentShader', '#include <common>', '#include <common>' + HEAD); swap('fragmentShader', '#include <color_fragment>', '#include <color_fragment>\nvhSurface(diffuseColor.rgb);');
     swap('fragmentShader', '#include <roughnessmap_fragment>', 'float roughnessFactor=vhRough;'); swap('fragmentShader', '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=vhBend(normal,-vViewPosition);');
     // 天光照烘好的份量收；凹处补一点地面、对面墙反上来的暖光；太阳照不进的深处，没有实时影子也不亮
-    swap('fragmentShader', '#include <lights_fragment_begin>', LIGHTS); swap('fragmentShader', '#include <lights_fragment_end>', `#include <lights_fragment_end>
+    swap('fragmentShader', '#include <lights_fragment_begin>', LIGHTS); swap('fragmentShader', '#include <shadowmap_pars_fragment>', SHADOW); swap('fragmentShader', '#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float o=clamp(vhI.y,0.,1.); reflectedLight.indirectDiffuse*=mix(.08,1.06,pow(o,1.45)); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.80,.60)*vhBounce*(1.-o)*(.35+.65*o)*.28; float in_=smoothstep(.16,.44,o); reflectedLight.directDiffuse*=in_; reflectedLight.directSpecular*=in_; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.93,.80)*vhBounce*vhI.z*(vhGloss>0.?.70:1.9); // 门口进来的光
         if(vhGloss>0.){ vec3 v=normalize(cameraPosition-vhW); float f=pow(1.-max(0.,v.y),4.); reflectedLight.indirectSpecular+=vhSky*vhGloss*(.02+.15*f)*(.10+.9*o)+vec3(1.,.93,.8)*vhBounce*vhGloss*vhI.z*f*.22; } }`);
     if (lampLight) patchLampLight(s, lampLight);
@@ -100,7 +103,7 @@ export function soilMaterial(U, lampLight = null, drift = false) {
   const m = new T.MeshStandardMaterial({ roughness: .97, metalness: 0, ...(drift ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } : {}) }); m.name = 'vihara-soil';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vhW; varying vec3 vhN; varying vec3 vhI;').replace('#include <project_vertex>', '#include <project_vertex>\nvhW=(modelMatrix*vec4(transformed,1.)).xyz; vhN=mat3(modelMatrix)*objectNormal; vhI=vec3(0.,1.,0.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + HEAD + SOIL).replace('#include <color_fragment>', '#include <color_fragment>\nvhSoil(diffuseColor.rgb);' + (drift ? 'diffuseColor.a=smoothstep(.46,.66,(abs(vhW.x)-1.55)*.62+(pc(vhW.xz*.33,.33)-.5)*1.5+(pg(vhW.xz*2.3,2.3)-.5)*.35)*(1.-smoothstep(2.75,3.05,abs(vhW.x)));' : '')).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vhRough;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=vhBend(normal,-vViewPosition);').replace('#include <lights_fragment_begin>', LIGHTS);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + HEAD + SOIL).replace('#include <color_fragment>', '#include <color_fragment>\nvhSoil(diffuseColor.rgb);' + (drift ? 'diffuseColor.a=smoothstep(.46,.66,(abs(vhW.x)-1.55)*.62+(pc(vhW.xz*.33,.33)-.5)*1.5+(pg(vhW.xz*2.3,2.3)-.5)*.35)*(1.-smoothstep(2.75,3.05,abs(vhW.x)));' : '')).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vhRough;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=vhBend(normal,-vViewPosition);').replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <shadowmap_pars_fragment>', SHADOW);
     if (lampLight) patchLampLight(s, lampLight);
   };
   m.customProgramCacheKey = () => 'vihara-soil' + (drift ? '-drift' : '') + (lampLight ? '-lamp' : ''); return m;
