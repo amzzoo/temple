@@ -6,8 +6,8 @@ import { PARTS, carve } from './day-carve.js';
 import { dayMaterial } from './day-material.js';
 import { shapes } from './tree-hero.js';
 
-// 圈住原来那几件的原点 [中心, 半边长]：干的原点在树脚，花云的原点在 5.5 米以上。中间空着，地上的花不会跟着淡掉
-export const BOXES = [[0, 0, 0, .3, .3, .3], [0, 18.5, 0, 16, 13, 16]], REPLACES = ['day-tree', 'day-tree-crown'], WORK = ['day-carve.js', 'carve'];
+export { DAY_BOXES as BOXES } from './tree-far.js';
+export const REPLACES = ['day-tree', 'day-tree-crown'], WORK = ['day-carve.js', 'carve'];
 
 export function buildHero(T, low = false, { uniforms = {}, fade = null, made = carve(low) } = {}) {
   const kit = shapes(T, made, low, PARTS), group = new T.Group(); group.name = 'day-tree-hero';

@@ -6,7 +6,8 @@ import { unpack } from './landscape.js';
 import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish, single } from './finish.js';
-import { createHeroes } from './hero.js';
+import { createHeroes, lit, planted } from './hero.js';
+import { DAY_BOXES, DAY_HUES, FAR as LIKE } from './tree-far.js';
 import { heroUniforms } from './near-far.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
@@ -119,9 +120,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   // ---- 树、昼度树、花 ----
   for (const [x, , z, a] of bays) for (const [r, k] of [[.75, 0], [F.OUT + .75 - F.DEEP, 2]]) for (const u of [-3.6, 3.6]) trees.push({ x: x + Math.sin(a) * r + Math.cos(a) * u, z: z + Math.cos(a) * r - Math.sin(a) * u, y: .2, s: span(.62, .85), r: rnd() * 6, pair: PAIRS[(u > 0 ? 1 : 0) + k] }); // 墙脚栏楯里一排小树
   const at = trees.map((t) => [t.x, t.y ?? .5, t.z, t.r, t.s]), day = [0, 1, 2].map(dayTree);
-  await put('planter', F.planter, planters, 40, -1, null, mat.stone, 260); await put('tree-trunk', treeWood, at, 34, -1, trees.map((t) => t.pair[0]), mat.stone, 260); await put('tree-crown', treeCrown, at, 24, 80, trees.map((t) => t.pair[1]), mat.leaf);
+  await put('planter', F.planter, planters, 40, -1, null, mat.stone, 260); await put('tree-trunk', treeWood, at, 34, -1, trees.map((t) => lit(t.pair[0], LIKE.row[PAIRS.indexOf(t.pair)][0])), mat.stone, 260); await put('tree-crown', treeCrown, at, 24, 80, trees.map((t) => lit(t.pair[1], LIKE.row[PAIRS.indexOf(t.pair)][1])), mat.leaf);
   await put('day-tree', (l) => day[l].wood, [[TREE.x, 0, TREE.z]], 60, 160); seedAt(51); const puffs = day[2].clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]);
-  await put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0][Math.floor(rnd() * 5)]), mat.leaf);
+  await put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => DAY_HUES[Math.floor(rnd() * 5)]), mat.leaf);
   await fin.rest(); field.add('flowers', mat.flower, [[blossom(), 62 * near]], flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), flowers.map((f) => f[3]));
 
   // ---- 罗网：堂的四面、墙檐下；只在头顶以上 ----
@@ -139,7 +140,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   root.add(veils(falls, tex, clock));
 
   root.add(stairs.group); // 三道宝阶
-  const heroes = createHeroes({ root, lowPower, signal, bring, after, uniforms: fine }); heroes.add(stairs.hero); // 走近时换上高精度的（#783）
+  const heroes = createHeroes({ root, lowPower, signal, bring, after, uniforms: fine }); heroes.add(stairs.hero); // 走近时换上高精度的（#783）：宝阶的栏楯、行树、昼度树
+  heroes.add(planted({ key: '行树', file: 'tree-hero.js', form: 'row', own: { peek, clock }, near: 12, far: 16, fade: 1100, tiers: { hero: { slots: 3, faces: 90000 }, mid: { slots: 2, faces: 15500 } }, spots: trees.map((t) => ({ x: t.x, y: t.y ?? .5, z: t.z, turn: t.r, scale: [t.s, t.s, t.s], pair: PAIRS.indexOf(t.pair) })) }));
+  heroes.add(planted({ key: '昼度树', file: 'day-hero.js', own: { peek, clock }, near: 36, far: 42, fade: 1600, tiers: { hero: { slots: 1, faces: 79000 }, mid: { slots: 1, faces: 17200 } }, was: () => root.children.filter((o) => /^day-tree/.test(o.name)), spots: [{ x: TREE.x, y: 0, z: TREE.z, boxes: DAY_BOXES.map(([x, y, z, ...r]) => [TREE.x + x, y, TREE.z + z, ...r]) }] }));
   const clouds = scenery(field, mat.stone); seedAt(64);
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275 || z > G && Math.abs(x) < 34) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);

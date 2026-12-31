@@ -50,6 +50,8 @@ export function solo(build, { x, y = 0, z, turn = 0 }, uniforms, dress = (m) => 
 export const fading = (uniforms) => ({ uniforms, vert: HERO_VERT, frag: HERO_FRAG });
 // 贴图一叠（carve-kit.js、stairs-carve.js 算出来的）
 export function layered({ size, layers, data }, anisotropy = 4) { return Object.assign(new T.DataArrayTexture(data, size, size, layers), { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy, needsUpdate: true }); }
+// 换完了，原来的那几个网格连送都不送：layers 收成 0，不动 visible（场景自己在用）
+function hiding(was) { const masks = new Map(); return (on) => { for (const o of was) if (on && !masks.has(o)) { masks.set(o, o.layers.mask); o.layers.mask = 0; } else if (!on && masks.has(o)) { o.layers.mask = masks.get(o); masks.delete(o); } }; }
 // 一件换几件（佛塔、师子座）：group 是做好的高精度，摆在 at；was 是换掉的那几个网格。它们平常用原来的材质，一点不多花；要换的时候才换成会淡出的那一种，先在背后编译好（also）
 export function trade(group, at, was, uniforms) {
   const kept = new Map(was.map((o) => [o, o.material])), thin = new Map(), also = [];
@@ -58,7 +60,7 @@ export function trade(group, at, was, uniforms) {
     const q = o.isInstancedMesh ? new T.InstancedMesh(o.geometry, thin.get(m), 1) : new T.Mesh(o.geometry, thin.get(m)); if (o.instanceColor) q.setColorAt(0, new T.Color()); also.push(q);
   }
   const meshes = [...group.children]; for (const o of meshes) { o.removeFromParent(); o.position.copy(at); o.visible = false; }
-  const wear = (on) => { for (const [o, m] of kept) o.material = on ? thin.get(m) : m; }, masks = new Map(), full = (on) => { for (const o of was) if (on && !masks.has(o)) { masks.set(o, o.layers.mask); o.layers.mask = 0; } else if (!on && masks.has(o)) { o.layers.mask = masks.get(o); masks.delete(o); } };
+  const wear = (on) => { for (const [o, m] of kept) o.material = on ? thin.get(m) : m; }, full = hiding(was);
   return { meshes, also, wear, full, textures: group.userData.textures ?? [], place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; wear(on); }, dispose() { full(false); wear(false); for (const q of also) if (q.isInstancedMesh) q.dispose(); for (const m of thin.values()) m.dispose(); for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } };
 }
 // 这种一件的登记：file 是 *-hero.js（SPOT、WORK、buildHero，见佛塔 stupa-hero.js）；was()：换掉的那几个网格。形体在 worker 里算
@@ -66,6 +68,13 @@ export const whole = ({ key, file, at, reach, was, ...rest }) => ({
   key, saves: () => was().reduce((n, o) => n + (o.visible ? faces(o) : 0), 0), spots: [{ ...at, boxes: [[at.x, at.y + reach[1] / 2, at.z, reach[0], reach[1], reach[2]]] }], ...rest,
   load: async ({ tier, uniforms, away }) => { const m = await import('./' + file), rough = tier !== 'hero', made = await away(...m.WORK, rough), olds = was(); return trade(m.buildHero(T, rough, { uniforms: olds[0].material.uniforms, fade: fading(uniforms), made }), m.SPOT, olds, uniforms); },
 });
+// 种下去的（行树、昼度树）：file 有 load、WORK，几棵共用一份形体。spots 没有写 boxes 的只圈树脚那一点；own：场景共用的 peek、clock；was()：只有一棵的，换完了把原来那几件收起来
+export const planted = ({ key, file, form, spots, own, was, ...rest }) => ({
+  key, ...(was && { saves: () => was().reduce((n, o) => n + (o.visible ? faces(o) : 0), 0) }), spots: spots.map((s) => ({ boxes: [[s.x, s.y, s.z, .05, .05, .05]], ...s })), ...rest,
+  load: async ({ tier, slots, uniforms, away }) => { const m = await import('./' + file), low = tier !== 'hero', made = await away(...m.WORK, low, ...(form ? [form] : [])), kit = m.load(T, { form, low, slots, uniforms: own, fade: fading(uniforms), made }); if (!was) return kit; const full = hiding(was()), done = kit.dispose; return Object.assign(kit, { full, dispose() { full(false); done(); } }); },
+});
+// 原来的颜色只调明暗，调到和高精度的远看（like）一样亮；色相不动，不往平均色拉，不然蓝绿银会发灰
+export function lit(hex, like) { const L = (c) => c.r * .2126 + c.g * .7152 + c.b * .0722, c = new T.Color(hex), k = Math.min(L(new T.Color(like)) / Math.max(L(c), 1e-4), 1 / Math.max(c.r, c.g, c.b)); return c.multiplyScalar(k).getHex(); }
 const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1); };
 const drawn = () => (globalThis.requestAnimationFrame ? new Promise((r) => { const t = setTimeout(r, 200); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); }) : null); // 过了一格
 const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
@@ -90,9 +99,9 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     const { piece } = p, name = order[p.tier], { slots } = piece.tiers[name], many = Math.min(piece.spots.length, slots + (piece.spots.length > 1 ? SPARE : 0)), stop = p.stop = new AbortController(); p.state = 'loading'; let kit = null;
     try {
       kit = await piece.load({ tier: name, slots: many, uniforms, signal: stop.signal, away: (file, fn, ...args) => away(file, fn, args, stop.signal) }); if (stop.signal.aborted) throw stop.signal.reason;
-      for (const m of kit.meshes) { if (m.isInstancedMesh) m.frustumCulled = false; m.updateMatrixWorld(true); } await bring([...kit.meshes, ...(kit.also ?? [])], kit.textures ?? []); if (stop.signal.aborted) throw stop.signal.reason;
+      for (const m of kit.meshes) { if (m.isInstancedMesh && !m.boundingSphere) m.frustumCulled = false; m.updateMatrixWorld(true); } await bring([...kit.meshes, ...(kit.also ?? [])], kit.textures ?? []); if (stop.signal.aborted) throw stop.signal.reason;
       p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = true; m.renderOrder ||= -1; /* 就在眼前，先画：被它挡住的不用再上色 */ m.visible = false; root.add(m); m.updateMatrixWorld(true); }
-      kit.wear?.(true); for (const m of kit.meshes) { const cull = m.frustumCulled; m.frustumCulled = false; m.visible = true; if (m.isInstancedMesh && !m.count) m.count = 1; await drawn(); m.visible = false; m.frustumCulled = cull; if (stop.signal.aborted) throw stop.signal.reason; } // 一件一格先画一次（还没换，一个点都不出来）：几何这时传上去，换的那一格不停
+      kit.wear?.(true); const sent = new Set(); for (const m of kit.meshes) { if (sent.has(m.geometry)) continue; sent.add(m.geometry); const cull = m.frustumCulled; m.frustumCulled = false; m.visible = true; if (m.isInstancedMesh && !m.count) m.count = 1; await drawn(); m.visible = false; m.frustumCulled = cull; if (stop.signal.aborted) throw stop.signal.reason; } // 一件一格先画一次（还没换，一个点都不出来）：几何这时传上去，换的那一格不停
       kit.place([]); p.shown = []; p.full = false; p.kit = kit; p.state = 'ready';
     } catch (e) { for (const m of kit?.meshes ?? []) m.removeFromParent(); kit?.dispose?.(); if (stop.signal.aborted || dead) return; console.warn(`[3d] 高精度的「${piece.key}」没有取到，照用原来的：`, e?.message ?? e); p.state = 'failed'; p.tries++; }
   }
