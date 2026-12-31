@@ -25,7 +25,7 @@ import { cpuMs } from './_cpu-ms.js';
 
 const { createPilot, flyAhead } = await import('../public/steer.js');
 const { createWalker } = await import('../public/walk.js');
-const { createFlights, flySpotOf, openArm } = await import('../public/scene3d/flight.js');
+const { createFlights, flySpotOf, flyView, openArm } = await import('../public/scene3d/flight.js');
 
 const T = buildTrayastrimsa(), HEAVENS = { sumeru: buildSumeru(), trayastrimsa: T, yama: buildYama(), tushita: buildTushita(), nirmanarati: buildNirmanarati(), paranirmita: buildParanirmita(), naga: buildNaga() };
 afterEach(() => setWorld());
@@ -235,6 +235,7 @@ test('样子：停着直立、往前飞前倾；影子越高越淡；镜头不�
   flySpotOf(go, f.at('a', p, 10, 0), 0); flySpotOf(stay, f.at('b', { ...p, dz: 0 }, 10, 0), 0); flySpotOf(low, { h: 3, lean: 0 }, 0); flySpotOf(none, null, 0);
   assert.equal(go.y, 30); assert.ok(go.pitch > .8 && stay.pitch < .2 && stay.shade < low.shade && low.shade < 1); assert.equal(none.y, 0); assert.equal(none.shade, undefined);
   const eye = (z, y) => openArm({ x: 24, y, z }, { x: 24, y: y + 1, z: z + 9 }, 9); assert.ok(eye(105, 12) < 4, `${eye(105, 12)}`); assert.equal(eye(105, 60), 9);
+  for (const up of [0, 2, 4, 6, 8, 10, 60]) { const v = flyView(up), y = (b) => .5 + Math.tan(Math.atan2(v.dist * Math.sin(v.pitch) + b, v.dist * Math.cos(v.pitch)) - v.pitch) / Math.tan(32 / 57.3) / 2 + .075; assert.ok(y(v.aim - 1.6) > .45 && y(v.aim) < .75, `人在中间偏下 ${up}`); if (up <= 4) assert.ok(y(v.aim + up) < .9, `影子 ${up} ${y(v.aim + up)}`); if (up >= 10) assert.ok(v.pitch > .35 && v.pitch < .44 && v.dist >= 8 && v.dist <= 9); }
   assert.ok(openArm({ x: 12, y: 11.2, z: 130.5 }, { x: 15, y: 13, z: 138 }, 8.2) > 5, '身后一根宝柱：镜头不缩'); assert.ok(openArm({ x: 0, y: 5, z: 0 }, { x: 0, y: 6, z: 9 }, 9, { flySolid: [] }, (x, z) => (z > 5 ? 20 : 0), 3) < 5, '石壁也挡');
 });
 test('算得快：服务器查一段两百米的平飞、浏览器贴着墙找滑的方向', () => {
