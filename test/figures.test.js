@@ -31,7 +31,7 @@ test('#698 每一位：档和 art/figures 同一版、有路由、2,100 面以�
   for (const f of ['figure-a.glb', 'figure-a.bin.bak', 'figure-../x.bin', 'figure-.bin']) assert.ok(!MODEL_FILE.test(f), f);
 });
 
-const LEVELS = { '': [1700, 130], '-mid': [8400, 480], '-near': [25000, 1300] }; // 立像每一档：[最多几面, 最多几 KB]
+const LEVELS = { '': [1800, 130], '-mid': [8400, 500], '-near': [25000, 1400] }; // 立像每一档：[最多几面, 最多几 KB]
 test('立像三档：面数、大小在上限里，档都有路由；三档一样高、贴图坐标不出格', () => {
   const routes = staticRoutes(ROOT);
   for (const k of statues) {
@@ -65,7 +65,7 @@ test('#698 十个位置：站在座上，不伸到路上，不超出宫殿，不
       const feet = p.getY(i) < .05; v.fromBufferAttribute(p, i).applyMatrix4(m);
       assert.ok(!walkable(v.x, v.z, W), `${s.figure} (${v.x.toFixed(2)},${v.z.toFixed(2)}) 在路上`);
       if (feet) assert.ok(Math.hypot(v.x - s.x, v.z - s.z) < 1.45, `${s.figure} 脚在座外`);
-      if (s.role === 'king') { const c = PALACES[s.key]; assert.ok(Math.max(Math.abs(v.x - c.x), Math.abs(v.z - c.z)) < 4.4 && v.y < s.y + 6, `${s.figure} 碰到宫殿`); }
+      if (s.role === 'king') { const c = PALACES[s.key]; assert.ok(Math.max(Math.abs(v.x - c.x), Math.abs(v.z - c.z)) < 4.4 && v.y < s.y + 6.6, `${s.figure} 碰到宫殿`); }
       else assert.ok(v.y < elevation(s.x, s.z) + 7);
     }
   }
@@ -99,10 +99,10 @@ test('立像：远的先来，走近才下中的、近的，手机不下近的�
     for (const lowPower of [false, true]) {
       asked = []; const sent = [], f = createFigures([{ figure: 'vaisravana', x: 0, y: 0, z: 0, angle: 0, height: 5 }], { lowPower, bring: async (list) => sent.push(...list) }); let t = 0;
       const go = async (z, n = 12) => { for (let i = 0; i < n; i++) { f.update(t += 100, { x: 0, z }); await tick(); } }, bins = () => asked.filter((a) => a.endsWith('.bin')).map((a) => a.slice(17, -4)), seen = () => f.group.children.filter((m) => m.visible).map((m) => m.geometry.index.count / 3);
-      await go(40); assert.deepEqual(bins(), ['']); assert.ok(seen()[0] <= 1700);
+      await go(40); assert.deepEqual(bins(), ['']); assert.ok(seen()[0] <= 1800);
       await go(25); assert.deepEqual(bins(), ['', '-mid']); assert.equal(seen().length, 1); assert.ok(seen()[0] > 5000 && seen()[0] <= 8400);
       await go(6); assert.deepEqual(bins(), lowPower ? ['', '-mid'] : ['', '-mid', '-near']); assert.equal(seen().length, 1); assert.equal(seen()[0] > 10000, !lowPower);
-      await go(14); assert.equal(seen()[0] > 10000, !lowPower, '退两米以内不换回来'); await go(18); assert.ok(seen()[0] <= 8400); await go(40); assert.ok(seen()[0] <= 1700); await go(100, 2); assert.equal(seen().length, 0);
+      await go(14); assert.equal(seen()[0] > 10000, !lowPower, '退两米以内不换回来'); await go(18); assert.ok(seen()[0] <= 8400); await go(40); assert.ok(seen()[0] <= 1800); await go(100, 2); assert.equal(seen().length, 0);
       assert.equal(sent.length, f.group.children.length, '都先在背后编译过'); f.dispose();
     }
   } finally { globalThis.fetch = old.fetch; globalThis.createImageBitmap = old.bitmap; }

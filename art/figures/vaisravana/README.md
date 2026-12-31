@@ -13,6 +13,6 @@
 署名写法：「出典：ColBase（东京国立博物馆 C-1869），经加工」。
 
 - 模型在 `experiments/tripo-models/duowen-001/`（提交 `536b4295`，分支不合并；说明见 #785 评论 8259686369），不重复放进这里。
-- 转成网站的档：`python -I art/figures/kings/statue.py vaisravana <duowen-001 文件夹> .` → `public/models/figure-vaisravana*`。远 1,589 面、约 100 KB；中 8,295 面、约 470 KB；近 24,776 面、约 1.3 MB（手机不下载）。
+- 转成网站的档：`python -X utf8 -I art/figures/kings/statue.py vaisravana <duowen-001 文件夹> .` → `public/models/figure-vaisravana*`。远 1,589 面、约 100 KB；中 8,295 面、约 470 KB；近 24,776 面、约 1.3 MB（手机不下载）。
 - 是立像，不呼吸、不晃（`figures.js` 的 `STATUES`）。
 - 原像左手托塔、右手持戟；《陀罗尼集经》卷十一写的是左手执矟、右手擎塔，左右相反。这一尊照馆藏原像，没有改。

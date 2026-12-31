@@ -15,9 +15,9 @@ const GARDEN = ['lower', 'rest1', 'middle', 'rest2', 'upper'];
 export const RISER = .16; // 每一级踏步多高
 
 // 人物的位置：每级阶道下端两旁的莲座（守护神）、四座宫殿正中的莲座（天王）。y 是座面高度。
-// 四天王身长半由旬（长阿含经卷二十），这一层天人 5.2 米（docs/sutra/scale.md）。
+// 四天王身长半由旬（长阿含经卷二十），这一层天人 5.2 米（docs/sutra/scale.md）；立像连脚下的鬼 5.98 米。
 // 守护神：「此三皆是四大天王所部天眾」（俱舍论卷十一），同一层天，经论没有另外写身量；画面矮一点 4.6 米，分得出主从，是设计
-export const TALL = { guard: 4.6, king: 5.2 };
+export const TALL = { guard: 4.6, king: 5.98 };
 const FIGURE = { lower: 'garudapada', middle: 'maladhara', upper: 'sadamatta', east: 'dhrtarastra', south: 'virudhaka', west: 'virupaksha', north: 'vaisravana' };
 export const SEAT = { guard: 1.5, king: PALACE.floor + 1.5 }; // 座面比地面高多少，和模型一致（测试会查）
 export const SPOTS = [

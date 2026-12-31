@@ -1,4 +1,4 @@
-"""python -I statue.py <名字> <放 名字-near/mid/far.glb 的文件夹> <仓库根>：四天王立像三档 → public/models/figure-<名字>*（格式同 scripts/figures.mjs）
+"""python -X utf8 -I statue.py <名字> <放 名字-near/mid/far.glb 的文件夹> <仓库根>：四天王立像三档 → public/models/figure-<名字>*（格式同 scripts/figures.mjs）
 每档合成一个网格、一个材质：没有贴图的零件（塔、戟、刀……）在贴图最下面一条拿一格颜色。
   figure-<名字>.bin、.webp、-mr.webp            远，先下载
   figure-<名字>-mid.*、-near.*（多一张 -nor.webp）  走近才下载；near 手机不下载

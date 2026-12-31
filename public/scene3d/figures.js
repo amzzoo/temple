@@ -18,7 +18,7 @@ export function unpackFigure(buffer) {
   return g;
 }
 
-export const STATUES = { vaisravana: true };
+export const STATUES = { dhrtarastra: true, virudhaka: true, virupaksha: true, vaisravana: true };
 const TIERS = { '-mid': 30, '-near': 13 }; // 几米以内换上：'' 是远的
 
 // 回传 { geometry, texture, mr, nor }；small：贴图缩一半，手机少用显存。立像多两张：mr 绿是粗糙、蓝是金属，nor 法线（远的没有）
