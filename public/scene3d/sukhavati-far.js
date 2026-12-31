@@ -4,7 +4,7 @@ import { ROWS, FAN, fanHalf, SIDE, POOL, STEPS, STAIRS, BRIDGE, ISLE, BATHS, BAT
 import { Mould, TAU, rgb, rnd, span, seedAt } from './yama-forms.js';
 
 const { sin, abs, max, min, hypot } = Math;
-export const TONE = { gold: 0xe2b457, pale: 0xf0dcae, silver: 0xdfe5ea, lapis: 0x3d68ab, crystal: 0xbfe0e4, shell: 0xf4ead9, ruby: 0xb84a3e, agate: 0xc98a5a, sand: 0xecc878 };
+export const TONE = { gold: 0xecb94c, pale: 0xf0dcae, silver: 0xdfe5ea, lapis: 0x3d68ab, crystal: 0xbfe0e4, shell: 0xf4ead9, ruby: 0xb84a3e, agate: 0xc98a5a, sand: 0xecc878 };
 export const FAR_U = 980, FAR_V = 620, BACK = -330;
 
 // ---------- 地：一格一格不同高的台，高低之间自动补立面 ----------

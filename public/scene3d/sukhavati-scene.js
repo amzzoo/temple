@@ -72,7 +72,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const start = place(LAND.u + 1.6, 0); crowd.update({ x: start[0], z: start[1] });
 
   // ---------- 天乐、天网、光 ----------
-  for (const [i, make] of [F.pipa, F.sheng, F.drum].entries()) many('music' + i, await smooth(make(), { shade: .3 }), mat.music, MUSIC.filter((m) => m[4] === i).map(([u, v, y, turn]) => { const [x, z] = place(u, v); return [x, y, z, turn, 1.15]; })).frustumCulled = false;
+  for (const [i, make] of [F.pipa, F.sheng, F.drum].entries()) many('music' + i, await smooth(make(), { shade: .3 }), mat.music, MUSIC.filter((m) => m[4] === i).map(([u, v, y, turn]) => { const [x, z] = place(u, v); return [x, y, z, turn, 1.35]; })).frustumCulled = false;
   const web = add('net', netSheet(), mat.net); web.renderOrder = 5;
   const c = new T.Color(), shine = flowers.filter((f) => f.kind === 0).sort((a, b) => b.size - a.size).slice(0, low ? 40 : 110).map((f) => { c.setHex(LOTUS[f.hue]); return [f.x, f.y + f.lift + f.size * .45, f.z, f.size * 1.9, c.r, c.g, c.b, f.hue === 3 ? .07 : .22]; });
   root.add(glows([...shine, [tx, T0 + 5.6, tz, 6, 1, .80, .48, .13], [tx, T0 + 12.2, tz, 5, 1, .78, .45, .10], ...seats.map(([x, y, z]) => [x, y + 2.4, z, 3, 1, .84, .55, .12])], mat.make));
