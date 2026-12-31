@@ -148,7 +148,7 @@ export function materials(uniforms, low) {
         float fine=1.-smoothstep(7.,24.,D); for(float s=9.;s<40.;s*=2.1){ vec2 g=p*s,id=floor(g); float h=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5),r=length(fract(g)-.5-.28*(vec2(h,fract(h*7.))-.5)); float dot1=(1.-smoothstep(.16,.16+fwidth(g.x)*1.4,r))*step(.80,h); c=mix(c,h>.93?vec3(1.35,1.02,.46):vec3(.80,.45,.11),dot1*fine*(h>.93?.55+.45*sin(clock*1.6+h*90.):.55)); }
         o=c*(vec3(1.16,1.06,.92)+petalLight(p)*.8); }
       else if(N.y>.5){ float gold=step(col.b,col.r*.45),shut=texture2D(foot,(p+vec2(256.))/512.).r*step(abs(p.x),250.)*step(abs(p.y),250.); vec3 g0=c*mix(.84,1.12,n1),gem=vec3(0.); float H=0.,cut=0.,isGem=0.;
-        if(gold>.5){ g0=mix(${glsl(0xa87a2a)},${glsl(0xd2a548)},.20+.65*n1); if(near>0.){
+        if(gold>.5){ g0=mix(${glsl(0xb27a48)},${glsl(0xdca468)},.20+.65*n1); if(near>0.){
           // 每 12 米一道七宝的嵌边，把大块地分开；中间每 4 米一格宝相花，花瓣是浮起来的，底子细细刻满卷草一样的回纹
           vec2 b2=abs(fract(p/12.)-.5)*12.; float b=min(b2.x,b2.y),along=b2.x<b2.y?p.y:p.x,wide=.46,w=fwidth(p.x)+fwidth(p.y)+.002; vec2 r=p/4.+.5,q=abs(fract(r)-.5)*4.; float m=min(2.-q.x,2.-q.y),e=length(q),a=atan(q.y,q.x),alt=mod(floor(r.x)+floor(r.y),2.),leaf=.78+.26*abs(cos(a*2.)),leaf2=.42+.13*abs(sin(a*2.));
           if(b<wide){ float s=along/.74,id=mod(floor(s),7.); vec2 f=vec2((fract(s)-.5)*.74,b); float d=(abs(f.x)+abs(f.y)*.86)-.29; isGem=(1.-smoothstep(-w,w,d))*near; gem=id<.5?${glsl(0x2a5cb4)}:id<1.5?${glsl(0xf3ead8)}:id<2.5?${glsl(0xc8382c)}:id<3.5?${glsl(0x8fdcd8)}:id<4.5?${glsl(0xe07f4a)}:id<5.5?${glsl(0xdfe8ee)}:${glsl(0x3f9f78)}; gem*=mix(.72,1.12,n2)+.35*max(0.,-d*3.); H=max(H,isGem*.6); cut=max(line(b-wide+.03,.018),line(d-.04,.012)); }
@@ -159,7 +159,7 @@ export function materials(uniforms, low) {
         vec3 lit=around(N)*mix(1.,.30,shut)+KEY*(.62*max(dot(N,LAMP),0.)+.12)*mix(1.,.45,shut); if(gold>.5) lit=mix(lit,vec3(dot(lit,vec3(.33))),.6);
         vec3 metal=g0*(lit*.50+env*(.40+.75*fr)*mix(1.,.55,shut)+sheen*vec3(1.,.90,.70)*.9*(1.-shut))+env*fr*.26*mix(1.,.6,shut); vec3 stone=gem*(lit*1.1)+env*(.06+.40*fr); o=gold>.5?mix(metal,stone,isGem):g0*lit*1.05+env*fr*.25;
         if(D<26.){ vec2 g=p/1.15,id=floor(g); vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9))))*43758.5); vec2 q=(fract(g)-.5-(h.xy-.5)*.6)*1.15; float a=h.z*6.28; q=mat2(cos(a),sin(a),-sin(a),cos(a))*q; float d=length(vec2(q.x*(1.5+q.y*5.),q.y))-.085,w=fwidth(g.x)*.7; float on=step(.52,h.z)*(1.-smoothstep(17.,26.,D)); vec3 leaf=mix(${glsl(0xfff6ea)},${glsl(0xf6a9b6)},step(.78,h.x))*(.86+1.8*max(0.,q.y)); o=mix(o,o*.62,(1.-smoothstep(0.,.05,length(vec2(q.x*(1.5+q.y*5.)-.02,q.y+.025))-.085))*on*.6); o=mix(o,leaf*(lit*.95+.1),(1.-smoothstep(-w,w,d))*on); }
-        o+=petalLight(p)*.16*g0+g0*glory(wpos,N)*.34; }
+        o+=petalLight(p)*.16*g0+g0*glory(wpos,N)*vec3(1.,1.,1.5)*.24; }
       else { // 立面：台阶是白玉镶金；池壁、台壁一格一格嵌宝，金框，格里一朵花
         float s=abs(N.x)>.5?p.y:p.x,h=wpos.y; vec3 g=mix(${glsl(0xf7ecd6)},c,.35);
         if(kd>.6){ float L=1.6,q=(fract(s/L)-.5)*L,id=mod(floor(s/L),4.),y=h-(h<-.02?-1.05:0.),k=1.-smoothstep(.10,.45,fwidth(s)/L); y=h<0.?h+.52:fract(h/.55)*.55-.28; float hy=h<0.?.36:.17,w=fwidth(s)+.004; float in1=smoothstep(0.,w,.62-abs(q))*smoothstep(0.,w,hy-abs(y)); vec3 t=id<.5?${glsl(0x4a86c8)}:id<1.5?${glsl(0xf3ead9)}:id<2.5?${glsl(0xdb7a66)}:${glsl(0x9fd4d0)}; float e=length(vec2(q,y)*vec2(1.,1.3)),a=atan(y*1.3,q),leaf=hy*(.62+.30*abs(cos(a*2.))),fl=smoothstep(w,-w,abs(e-leaf)-.012)+smoothstep(w,-w,e-hy*.22);
