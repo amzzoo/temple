@@ -30,7 +30,7 @@ const PIECES = {
   // 原来里外两面各摆一座楼、前后错开 4.5 米，这里合成一座：侧面看两道屋脊中间的缺口填平了（那块盒子），墩顶封了口；檐角新挂的铃、角上的小宝珠不到一米，另外算
   'traya-gate': { file: 'traya-gate', faces: 34000, spot: [0, (GATE.z0 + GATE.z1) / 2], world: buildTrayastrimsa(), half: 16, high: 60, step: .04, lost: .004, was: () => [...porch(false), mesh(new T.BoxGeometry(30, .2, 26.4).translate(0, 32, 0))], must: () => porch(true), flat: [0, 1, 2] },
   // 檐底下，楣和瓦顶中间原来空着一道缝，现在是斗栱和飞椽（EAVES 那几块盒子，都在原来的檐口以里）
-  'traya-palace': { file: 'traya-palace', faces: 56000, spot: [CASTLE.x, CASTLE.z], world: buildTrayastrimsa(), half: 38, high: 87, step: .05, lost: .005, was: () => [mesh(PALACE.sakraPalace(2)), ...EAVES], must: () => [mesh(PALACE.sakraPalace(2))], flat: [0, 1, 2] },
+  'traya-palace': { file: 'traya-palace', faces: 60000, spot: [CASTLE.x, CASTLE.z], world: buildTrayastrimsa(), half: 38, high: 87, step: .05, lost: .005, was: () => [mesh(PALACE.sakraPalace(2)), ...EAVES], must: () => [mesh(PALACE.sakraPalace(2))], flat: [0, 1, 2] },
 };
 const each = (list, fn) => { const v = [0, 1, 2].map(() => new T.Vector3()); for (const o of list) { const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count; for (let i = 0; i < n; i += 3) { v.forEach((q, j) => q.fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j).applyMatrix4(o.matrixWorld)); fn(...v); } } };
 let STEP, HALF, W, H; const frame = ({ half = 13, high = 20, step = .02 }) => { STEP = step; HALF = half; W = Math.round(half * 2 / STEP); H = Math.round((high + 1) / STEP); }; // 一格两厘米；几十米高的四厘米
