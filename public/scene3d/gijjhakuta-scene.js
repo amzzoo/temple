@@ -2,7 +2,7 @@
 // 近处：山坡、石阶和岩石、草木、叶簇四批；远处两批在 gijjhakuta-far.js；光、空气、材质在 gijjhakuta-light.js。
 import * as T from '../vendor/three.module.min.js';
 import {path,steps,station,at} from '../shared/gijjhakuta.js';
-import {materials,skyMesh,castShadows} from './gijjhakuta-light.js';
+import {materials,skyMesh,castShadows,holes} from './gijjhakuta-light.js';
 import {farView} from './gijjhakuta-far.js';
 import {ground} from './gijjhakuta-ground.js';
 
@@ -21,7 +21,7 @@ export function* building({scene,lowPower=false}){
   let seed=730;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const range=(a,b)=>mix(a,b,rand()), pickOf=a=>a[floor(rand()*a.length)];
-  const root=new T.Group(), oldFog=scene.fog, mats=materials(lowPower), sheets=[];
+  const root=new T.Group(), oldFog=scene.fog, mats=materials(lowPower), sheets=[], peeks=[];
   scene.add(root);scene.fog=new T.FogExp2(0xe9d9c0,.0016);
   root.add(skyMesh());
 
@@ -47,7 +47,7 @@ export function* building({scene,lowPower=false}){
     const g=new T.BufferGeometry(), p=new Float32Array(pos);
     attr(g,'position',p,3);attr(g,'color',new Uint8Array(colors),4);attr(g,'normal4',new Int8Array(norms),4);if(uv)attr(g,'uv',new Float32Array(uv),2);
     sheets.push({p,casts,uv});pos=[];colors=[];norms=[];casts=[];
-    const mesh=new T.Mesh(g,material);mesh.name=name;mesh.renderOrder={'steps-and-rock':0,leaves:1,grove:1}[name]??2; /* 近的先画，被挡住的不用算 */root.add(mesh);
+    const mesh=new T.Mesh(g,material);mesh.name=name;mesh.renderOrder={'steps-and-rock':0,leaves:1,grove:1}[name]??2; /* 近的先画，被挡住的不用算 */root.add(mesh);if(Array.isArray(material))peeks.push(holes(mesh));
   }
   // 山坡。颜色三格：离路多近、多干、（没有用）；a = 凹处的暗
   const n=GRID.n(lowPower), S=GRID.size, grid=[], tall=[], w=2*S/n, wide=Math.round(4*n/S), hold=v=>max(0,min(n,v));
@@ -282,5 +282,6 @@ export function* building({scene,lowPower=false}){
   yield;batch('leaves',mats.leaves,uv);
   yield;mats.share.high.value=yield* castShadows(sheets,lowPower,{data:pixels,n:M});
   const far=yield* farView(root,lowPower,tex);
-  return {root,share:mats.share,far,update(){},dispose(){root.removeFromParent();scene.fog=oldFog;for(const u of Object.values(mats.share))u.value?.isTexture&&u.value.dispose();root.traverse(o=>{o.material?.uniforms?.map?.value?.dispose();o.geometry?.dispose();o.material?.dispose()})}};
+  const before=scene.onBeforeRender,{peek}=mats.share;scene.onBeforeRender=(_r,_s,camera)=>{if(camera.isPerspectiveCamera)for(const f of peeks)f(camera.position,peek.value,peek.value.w>.5)};
+  return {root,share:mats.share,far,update(){},dispose(){root.removeFromParent();scene.onBeforeRender=before;scene.fog=oldFog;for(const u of Object.values(mats.share))u.value?.isTexture&&u.value.dispose();root.traverse(o=>{o.material?.uniforms?.map?.value?.dispose();o.geometry?.dispose();for(const m of [o.material].flat())m?.dispose()})}};
 }
