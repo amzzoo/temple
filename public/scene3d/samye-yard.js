@@ -54,17 +54,24 @@ Yard.prototype.land = function (p) {
 Yard.prototype.isle = function (p) { const r = p.r - .1, d = r * .86; return this.temple(rect(r, d), { h: 3.4, key: TINT[p.of], door: 1.3, band: .9, taper: .18, windows: [[-2.2, d, 0, .65], [2.2, d, 0, .65], [r, 0, PI / 2, .65], [-r, 0, -PI / 2, .65], [-1.4, -d, PI, .65], [1.4, -d, PI, .65]] }); };
 Yard.prototype.orb = function (p) { const r = p.r; return this.temple(circle(r, this.low ? 14 : 26), { h: 4.6, key: p.key === 'sun' ? 'ochre' : 'lime', door: 1.4, front: r - .08, band: 1, windows: [-1.9, -1.1, 1.1, 1.9, PI].map((a) => [Math.sin(a) * r, Math.cos(a) * r, a, .7]), lantern: 1.25 }); };
 
-// ---- 四座塔（形照现状）----
+// ---- 四座塔（形照现状；都是 1959 年以后毁了、1980 年代起重建的）----
 Yard.prototype.tiers = function (key, list, notch = 0) { // 一层层收进去的方台；notch：四角折进去多少
   let y = 0; const L = this.lime, t = notch; for (const [r, h, k = 1] of list) {
     const c = t ? [[-r, -r + t], [-r + t, -r + t], [-r + t, -r], [r - t, -r], [r - t, -r + t], [r, -r + t], [r, r - t], [r - t, r - t], [r - t, r], [-r + t, r], [-r + t, r - t], [-r, r - t]] : rect(r, r), ring = outline(c, .08, 2);
     L.ink(key, k); this.skirt(L, ring, [[0, y, .68], [.03, y + h * .4, .95], [.03, y + h - .22, 1], [-.07, y + h - .18, 1], [-.07, y + h - .04, 1.03], [.02, y + h, 1.05]]); this.lid(L, ring, .02, y + h); y += h;
   } return y;
 };
-Yard.prototype.rings = function (y, r0, r1, n, h) { // 相轮
-  const M = this.metal, m = this.low ? 10 : 18, k = h / n; M.ink('copper', .7).lathe(0, 0, [[.07, y - .2], [.07, y]], 6); /* 刹柱露在两段相轮中间的一截：没有它上一段是悬着的 */ for (let i = 0; i < n; i++) { const r = r0 + (r1 - r0) * i / Math.max(1, n - 1), a = y + h * i / n; M.ink('copper', .85 + .2 * (i % 2)).lathe(0, 0, this.low ? [[r * .72, a], [r, a + k * .3], [r, a + k * .7], [r * .72, a + k]] : [[r * .7, a], [r * .72, a + k * .18], [r, a + k * .3], [r * 1.02, a + k * .5], [r, a + k * .72], [r * .7, a + k]], m); } return y + h;
+Yard.prototype.rings = function (y, r0, r1, n, h, key = 'copper') { // 相轮
+  const M = this.metal, m = this.low ? 10 : key === 'gilt' ? 14 : 18, k = h / n; M.ink(key, .7).lathe(0, 0, [[.07, y - .2], [.07, y]], 6); /* 刹柱露在两段相轮中间的一截：没有它上一段是悬着的 */ for (let i = 0; i < n; i++) { const r = r0 + (r1 - r0) * i / Math.max(1, n - 1), a = y + h * i / n; M.ink(key, .85 + .2 * (i % 2)).lathe(0, 0, this.low ? [[r * .72, a], [r, a + k * .3], [r, a + k * .7], [r * .72, a + k]] : [[r * .7, a], [r * .72, a + k * .18], [r, a + k * .3], [r * 1.02, a + k * .5], [r, a + k * .72], [r * .7, a + k]], m); } return y + h;
 };
 Yard.prototype.crown = function (y, k = 1) { this.metal.ink('copper').lathe(0, 0, [[.16, 0], [.95, .06], [1.02, .14], [.9, .2], [.3, .3], [.14, .42], [.3, .58], [.36, .76], [.2, .98], [.05, 1.2], [.01, 1.5]].map(([r, h]) => [r * k, y + h * k]), this.low ? 10 : 20); return this; };
+Yard.prototype.sunMoon = function (y, r) { // 刹顶：一弯月托着日轮，薄薄一片，朝东南（来人的一面）
+  const M = this.metal.ink('gilt'), n = this.low ? 8 : 14, t = .11; return this.at(0, y, 0, PI / 4, () => {
+    const slab = (pts, mid) => pts.forEach((a, i) => { if (!i) return; const b = pts[i - 1]; for (const s of [-1, 1]) M.face([[...a.slice(0, 2), s * t], [...b.slice(0, 2), s * t], [...(b[2] || mid), s * t], [...(a[2] || mid), s * t]], [0, 0, s]); M.face([[a[0], a[1], -t], [b[0], b[1], -t], [b[0], b[1], t], [a[0], a[1], t]], [a[0] + b[0] - mid[0] * 2, a[1] + b[1] - mid[1] * 2, 0]); });
+    slab(Array.from({ length: n + 1 }, (_, i) => { const a = PI * (1.02 + .96 * i / n) + (i / n - .5) * .5, c = Math.cos(a), s = Math.sin(a); return [c * r, r + s * r, [c * r * .86, r * 1.24 + s * r * .84]]; }), [0, r]); const o = r * 1.32, q = r * .66; slab(Array.from({ length: n + 1 }, (_, i) => { const a = i / n * PI * 2; return [Math.cos(a) * q, o + Math.sin(a) * q]; }), [0, o]);
+    M.lathe(0, 0, [[.05, r * 1.95], [.12, r * 2.1], [.08, r * 2.3], [.01, r * 2.6]], 8);
+  });
+};
 Yard.prototype.petals = function (y, r, n, h, key, k = 1.08) { // 一圈莲瓣，前后两层
   const f = this.lime, c = this.low ? [0, 1] : [0, .5, 1]; for (let i = 0; i < n; i++) for (const [o, s] of [[0, 1], [.5, .82]]) {
     const a = (i + o) / n * PI * 2, w = PI / n * .96, P = (t, v) => { const u = a + w * t * (1 - v * v * .9), q = r + (.16 * Math.sin(v * PI * .8) + .1 * v) * s; return [Math.cos(u) * q, y + h * v * s, Math.sin(u) * q]; }, m = [Math.cos(a), .3, Math.sin(a)];
@@ -89,9 +96,10 @@ Yard.prototype.stupa = function (p) {
   } else if (p.key === 'red') { // 形方而实圆，像倒扣的钟；相轮两段，七环、九环
     y = this.tiers(c, [[r - .3, 1], [r - .9, .8]]); this.petals(y - .02, 3.25, 20, .7, 0xc98a63); L.ink(c).lathe(0, 0, [[3.2, y], [3.32, y + .5], [3, y + .62], [3.08, y + 1.6], [2.98, y + 2.8], [2.62, y + 3.7], [1.9, y + 4.3], [1.1, y + 4.55], [.01, y + 4.6]], n, { square: .42 }).ink(0xd6a27a).lathe(0, 0, [[3.12, y + 1.5], [3.2, y + 1.58], [3.2, y + 1.72], [3.1, y + 1.8]], n, { square: .42 }); y += 4.5;
     up(y, () => this.tiers(c, [[.95, .6], [1.1, .16]])); y = this.rings(y + .74, .8, .62, 7, 1.7); this.crown(this.rings(y + .16, .54, .26, 9, 2), .75);
-  } else if (p.key === 'black') { // 三重倒扣的锅
-    y = this.tiers(c, [[r - .3, .9], [r - .85, .7], [r - 1.4, .55]]); for (const [q, h] of [[3.1, 1.9], [2.45, 1.65], [1.8, 1.45]]) { L.ink(c, 1.08).lathe(0, 0, [[q * .96, y], [q * 1.05, y + .16], [q, y + .3], [q * 1.02, y + h * .45], [q * .92, y + h * .72], [q * .66, y + h * .93], [.01, y + h]], n); y += h * .95; }
-    up(y - .04, () => this.tiers(c, [[.72, .5], [.86, .14]])); this.crown(this.rings(y + .58, .6, .3, 7, 1.6), .72);
+  } else if (p.key === 'black') { // 方座出檐，收四层方阶，上面一口敞口的钟，细长的十三环，顶上日月（照重建以后的样子）
+    y = this.tiers(c, [[r - .3, .3], [r - .7, .3], [r - 1.1, .3], [3.25, 2.3]]); L.ink(c, 1.15).box(-3.95, y, -3.95, 3.95, y + .44, 3.95, .04, true); y += .44; up(y, () => { y += this.tiers(c, [[3.4, .4], [3.1, .4], [2.8, .4], [2.5, .4]]); });
+    L.ink(c, 1.08).lathe(0, 0, [[2.2, y], [2.26, y + .1], [2.16, y + .3], [1.86, y + .95], [1.55, y + 1.7], [1.27, y + 2.4], [1.06, y + 2.95], [1, y + 3.1], [.01, y + 3.14]], n); y += 3.08;
+    L.ink(c, 1.1).box(-.68, y, -.68, .68, y + .2, .68, .02).box(-.98, y + .2, -.98, .98, y + .72, .98, .03, true).box(-.8, y + .72, -.8, .8, y + .92, .8, .02); y = this.rings(y + .92, .88, .5, 13, 3.1, 'gilt'); this.metal.ink('gilt').lathe(0, 0, [[.2, y], [.56, y + .04], [.74, y + .34], [.7, y + .4], [.3, y + .5], [.16, y + .62]], this.low ? 8 : 16); this.sunMoon(y + .6, .62);
   } else { // 四方多角；一层四面各三间龛，二层各一间，合起来十六间；第三层覆钵；九、七、五环
     y = this.tiers(c, [[r - .2, .5], [r - .7, 2.5, 1.04]], .75); for (let s = 0; s < 4; s++) this.at(0, 0, 0, s * PI / 2, () => { for (const x of [-2.7, 0, 2.7]) this.niche(x, .62, r - .74, 1.15, 1.8, c); this.niche(0, y + .12, 3.58, 1.25, 1.5, c); });
     up(y, () => this.tiers(c, [[3.6, 2.1, 1.04]], .7)); y += 2.1; L.ink(c, 1.05).lathe(0, 0, [[2.55, y], [2.7, y + .3], [2.4, y + .42], [2.5, y + .9], [2.42, y + 1.5], [2.05, y + 2.05], [1.35, y + 2.4], [.01, y + 2.5]], n); y += 2.4;
