@@ -1,12 +1,8 @@
 # 文档地图：什么在哪里，先看哪份
 
-给第一次接手的人。文档分五层，越上面越稳定，越要先读。冲突时以上面的为准。
+第一次接手先看 [`START-HERE.md`](START-HERE.md)，只有一页：怎么跑、先读什么、怎么加一处场景。这一份是查文档用的。
 
-## 先读这三份（约半小时）
-
-1. [`README.md`](../README.md)：这是什么、怎么在本机跑起来。
-2. [`CLAUDE.md`](../CLAUDE.md)：最高规则：诚实原则、第一性原理、画面要求、授权边界。
-3. [`CODEMAP.md`](CODEMAP.md)：每个程序档管什么。改代码前查它。
+文档分五层，越上面越稳定，越要先读。冲突时以上面的为准。
 
 ## 五层
 
@@ -24,7 +20,9 @@
 
 | 要做的事 | 看哪份 |
 |---|---|
+| 找一个程序档在哪、管什么 | [`CODEMAP.md`](CODEMAP.md) |
 | 改消息格式、地图、动作表 | [`PROTOCOL.md`](PROTOCOL.md) |
+| 给场景或模型做另一版来比 | [`COMPARE.md`](COMPARE.md) |
 | 加一个新动作 | [`ADD-ACTION.md`](ADD-ACTION.md) |
 | 部署、服务器、后台设定 | [`OPERATIONS.md`](OPERATIONS.md) |
 | 运营统计 | [`OPSTATS.md`](OPSTATS.md) |
@@ -44,14 +42,6 @@
 - 每条标「经」「论」「注疏」「史」或「设计」。「设计」是我们自己定的，不能当成经文；「待核」是还没有核对原文。
 
 Codex 第一轮（山水寺院和 32 个经景）的底稿：[`landscape.md`](landscape.md)、[`landscape-details.md`](landscape-details.md)、[`landscape-handoff.md`](landscape-handoff.md)、[`assemblies.md`](assemblies.md)、[`monastery-details.md`](monastery-details.md)、[`yama-catalog.md`](yama-catalog.md)、[`desire-earth.md`](desire-earth.md)、[`desire-middle.md`](desire-middle.md)、[`desire-upper.md`](desire-upper.md)、[`desire-materials.md`](desire-materials.md)。可以当线索，用之前要核对原文；和 `docs/sutra/` 不同时，以 `docs/sutra/` 为准。
-
-## 接手做一处新场景
-
-1. 查经：在 `docs/sutra/places/` 写清单，尺寸照 `scale.md`，光影照 `light.md`。
-2. 地图写 `shared/<名字>.js`，画面写 `public/scene3d/<名字>-scene.js`，照现有的一处做（例如 `yama`）。
-3. Blender 脚本和原始模型放 `scripts/` 或 `art/`，网站用的放 `public/models/`。
-4. 接进网站要改 `shared/rules.js`、`server/main.js`、`server/static-routes.js`、`public/app.js`、`public/i18n.js`，`PROTOCOL` 加 1；PR #707 是完整的例子。
-5. `npm test` 通过，合并到 `main` 后自动部署。
 
 ## 加新文档
 
