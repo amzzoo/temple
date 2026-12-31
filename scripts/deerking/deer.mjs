@@ -1,32 +1,36 @@
 // 静山寺 · 九色鹿的身体。朝 +x 站，y 向上，单位米；肩高 1.25 米，抬头约 2 米，角尖约 2.5 米（驮得动一个人；身量是设计，经文没有写）。
 // 体型取恒河平原的白斑鹿（花鹿的一种，身上本来就有一排排斑点），脖子和腿照莫高 257 窟的剪影拉长；角往后掠、分小叉，也照那幅画。依据见 docs/sutra/places/deerking.md。
-import { V, I, mul, rot, about, apply, cone, ball, cut, mirror, field } from './sdf.mjs';
+import { V, I, mul, rot, about, apply, cone, ball, cut, leaf, mirror, field, turn as turn3 } from './sdf.mjs';
 
 // 关节（站立时）。L 是 z > 0 的一侧
+const H0 = [.785, 1.80, 0], BIG = 1.10, HEAD = [.780, 1.895, 0]; // 头的形体先在 H0 旁边写，再放大搬到脖子上
+export const offHead = (q) => [H0[0] + (q[0] - HEAD[0]) / BIG, H0[1] + (q[1] - HEAD[1]) / BIG, q[2] / BIG];
+export const onHead = (q) => V.add(HEAD, V.mul(V.sub(q, H0), BIG));
 export const J = {
-  hip: [-.52, 1.06, 0], loin: [-.18, 1.12, 0], chest: [.22, 1.08, 0], neck: [.50, 1.12, 0], neck2: [.64, 1.36, 0], neck3: [.725, 1.60, 0], head: [.785, 1.80, 0], tail: [-.755, 1.14, 0],
-  armL: [.43, .88, .115], elbowL: [.355, .70, .115], kneeL: [.405, .385, .10], fetL: [.395, .105, .095], thighL: [-.52, 1.00, .10], stifleL: [-.415, .73, .135], hockL: [-.70, .455, .105], fetHL: [-.655, .11, .10],
-  earL: [.765, 1.885, .06],
+  hip: [-.50, 1.07, 0], loin: [-.18, 1.12, 0], chest: [.22, 1.08, 0], neck: [.44, 1.12, 0], neck2: [.665, 1.37, 0], neck3: [.705, 1.63, 0], head: HEAD, tail: [-.735, 1.15, 0],
+  armL: [.40, .90, .105], elbowL: [.330, .735, .108], kneeL: [.385, .405, .098], fetL: [.375, .115, .094], thighL: [-.50, 1.00, .095], stifleL: [-.385, .775, .128], hockL: [-.690, .500, .102], fetHL: [-.645, .12, .098],
+  earL: onHead([.762, 1.878, .052]),
 };
 for (const k of Object.keys(J)) if (/L$/.test(k)) J[k.replace(/L$/, 'R')] = [J[k][0], J[k][1], -J[k][2]];
 const TREE = [['hip', null], ['loin', 'hip'], ['chest', 'loin'], ['neck', 'chest'], ['neck2', 'neck'], ['neck3', 'neck2'], ['head', 'neck3'], ['tail', 'hip'], ...['L', 'R'].flatMap((s) => [['ear' + s, 'head'], ['arm' + s, 'chest'], ['elbow' + s, 'arm' + s], ['knee' + s, 'elbow' + s], ['fet' + s, 'knee' + s], ['thigh' + s, 'hip'], ['stifle' + s, 'thigh' + s], ['hock' + s, 'stifle' + s], ['fetH' + s, 'hock' + s]])];
+export { TREE };
 export const PARENT = Object.fromEntries(TREE);
 
 // 姿势：每根骨头绕自己的关节转几度 [上下 rz（往前上为正）, 左右 ry, 侧倾 rx]；root 是整只搬动。
 // put：蹄、膝要落在哪里 [x, y]（球节离地 .105，跪着的膝离地 .04），腿的角度由 settleLeg 解出来，不会悬空也不会插进地里
 export const POSES = {
-  stand: { neck: [4], head: [-4, 10], neck2: [0, 6], earL: [0, 14], tail: [8], put: { fetL: [.44, .105], fetR: [.30, .105], fetHL: [-.60, .11], fetHR: [-.80, .11] } },
+  stand: { neck: [2], head: [-3, 8], neck2: [0, 5], earL: [0, 14], tail: [6], put: { fetL: [.43, .115], fetR: [.29, .115], fetHL: [-.57, .12], fetHR: [-.77, .12] } },
   // 低头喝水：前腿一前一后分开，肩沉下去，嘴到蹄子前面低一点的水面
-  drink: { root: { at: [0, -.095, 0], rot: [0, 0, -9] }, chest: [-7], neck: [-78], neck2: [-24], neck3: [0], head: [32], earL: [12], earR: [-6, -14], tail: [10], put: { fetL: [.66, .075], fetR: [.24, .105], fetHL: [-.56, .11], fetHR: [-.80, .11] } },
+  drink: { root: { at: [0, -.03, 0], rot: [0, 0, -4] }, chest: [-6], neck: [-80], neck2: [-34], neck3: [-8], head: [52], earL: [12], earR: [-6, -14], tail: [8], put: { fetL: [.53, .115], fetR: [.37, .115], fetHL: [-.55, .12], fetHR: [-.75, .12] } },
   // 长跪：两只前膝落地、前蹄折在后面，后腿屈着，抬头对着王说话
-  kneel: { root: { at: [0, -.30, 0], rot: [0, 0, -14] }, chest: [2], neck: [16], neck2: [6], neck3: [0], head: [4], armL: [30], elbowL: [-20], kneeL: [-94], armR: [30], elbowR: [-20], kneeR: [-92], thighL: [42], stifleL: [-54], hockL: [36], thighR: [30], stifleR: [-48], hockR: [44], earL: [-6, 10], earR: [-6, -10], tail: [-14], put: { kneeL: [.52, .042], fetL: [.25, .05], kneeR: [.40, .042], fetR: [.13, .05], fetHL: [-.52, .11], fetHR: [-.70, .11] } },
+  kneel: { root: { at: [0, -.17, 0], rot: [0, 0, -14.5] }, chest: [0], neck: [20], neck2: [4], neck3: [-2], head: [2], armL: [30], elbowL: [-20], kneeL: [-94], armR: [30], elbowR: [-20], kneeR: [-92], thighL: [42], stifleL: [-54], hockL: [36], thighR: [30], stifleR: [-48], hockR: [44], earL: [-6, 10], earR: [-6, -10], tail: [-10], put: { kneeL: [.50, .036], fetL: [.21, .05], kneeR: [.38, .036], fetR: [.09, .05], fetHL: [-.46, .12], fetHR: [-.70, .12] } },
   // 熟卧：四腿收在身下，脖子放低往一边弯，下巴搁在前面的地上
-  sleep: { root: { at: [0, -.79, 0], rot: [6, 0, 0] }, chest: [-2, 6], neck: [-69, 8], neck2: [-15, 0], neck3: [4, 0], head: [74, 0, 0], armL: [40], elbowL: [-60], kneeL: [-120], armR: [40], elbowR: [-60], kneeR: [-120], thighL: [74], stifleL: [-104], hockL: [88], thighR: [74], stifleR: [-104], hockR: [88], earL: [-18, 16], earR: [-18, -16], tail: [-22], put: { kneeL: [.62, .05], fetL: [.34, .05], kneeR: [.70, .05], fetR: [.42, .05], hockL: [-.62, .07], fetHL: [-.28, .06], hockR: [-.56, .07], fetHR: [-.22, .06] } },
+  sleep: { root: { at: [0, -.77, 0], rot: [5, 0, 0] }, chest: [-2, 6], neck: [-62, 24], neck2: [-24, 22], neck3: [-2, 14], head: [80, 8, 0], armL: [40], elbowL: [-60], kneeL: [-120], armR: [40], elbowR: [-60], kneeR: [-120], thighL: [74], stifleL: [-104], hockL: [88], thighR: [74], stifleR: [-104], hockR: [88], earL: [-18, 16], earR: [-18, -16], tail: [-18], put: { kneeL: [.60, .045], fetL: [.31, .05], kneeR: [.68, .045], fetR: [.39, .05], hockL: [-.62, .07], fetHL: [-.25, .06], hockR: [-.56, .07], fetHR: [-.19, .06] } },
   // 驮着人在水里走：身子前高后低，腿一前一后
-  wade: { root: { at: [0, 0, 0], rot: [0, 0, 6] }, neck: [2], neck2: [4], head: [-12], armL: [34], elbowL: [-10], kneeL: [-46], earL: [-24], earR: [-24], tail: [30], put: { kneeL: [.62, .56], fetL: [.56, .30], fetR: [.22, .105], fetHL: [-.86, .12], fetHR: [-.48, .12] } },
+  wade: { root: { at: [0, 0, 0], rot: [0, 0, 6] }, neck: [0], neck2: [3], head: [-10], armL: [34], elbowL: [-10], kneeL: [-46], earL: [-24], earR: [-24], tail: [24], put: { kneeL: [.60, .58], fetL: [.54, .31], fetR: [.20, .115], fetHL: [-.84, .13], fetHR: [-.46, .13] } },
 };
-const chain = { L: ['armL', 'elbowL', 'kneeL', 'fetL'], R: ['armR', 'elbowR', 'kneeR', 'fetR'], HL: ['thighL', 'stifleL', 'hockL', 'fetHL'], HR: ['thighR', 'stifleR', 'hockR', 'fetHR'] };
-function settleLeg(pose, root, names, put) { // 一格一格试角度，离目标和自然的弯度都近的留下
+export const chain = { L: ['armL', 'elbowL', 'kneeL', 'fetL'], R: ['armR', 'elbowR', 'kneeR', 'fetR'], HL: ['thighL', 'stifleL', 'hockL', 'fetHL'], HR: ['thighR', 'stifleR', 'hockR', 'fetHR'] };
+export function settleLeg(pose, root, names, put) { // 一格一格试角度，离目标和自然的弯度都近的留下
   const a = names.slice(0, 3).map((n) => pose[n]?.[0] || 0), from = a.slice(); const err = (q) => { let B = root, e = 0; names.forEach((n, i) => { const at = apply(B, J[n]); if (put[n]) e += (at[0] - put[n][0]) ** 2 + (at[1] - put[n][1]) ** 2; if (i < 3) B = mul(B, about(J[n], rot(0, 0, q[i]))); }); return e + q.reduce((s, v, i) => s + ((v - from[i]) / 100) ** 2 * 2e-4, 0); };
   let best = err(a); for (let step = 16; step > .1; step *= .6) for (let n = 0; n < 40; n++) { let better = false; for (let i = 0; i < 3; i++) for (let j = i; j < 3; j++) for (const [u, v] of [[1, 0], [-1, 0], [1, -1], [-1, 1], [1, 1], [-1, -1]]) { const q = a.slice(); q[i] += u * step; if (j !== i) q[j] += v * step; const e = err(q); if (e < best - 1e-9) { best = e; a.splice(0, 3, ...q); better = true; } } if (!better) break; }
   return { turns: a, off: Math.sqrt(best) };
@@ -38,42 +42,50 @@ export function bones(input) {
   return build();
 }
 // 一条粗细渐变的管子：穿过几个点，[骨头, 点, 粗]，中间补圆，接头不起节
-const G = 4; const tube = (pts, k = .012, first = k) => { const out = [], at = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))], cr = (a, b, c, d, f) => .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3); for (let i = 0; i < pts.length - 1; i++) { const q = (f) => [0, 1, 2].map((e) => cr(at(i - 1)[1][e], at(i)[1][e], at(i + 1)[1][e], at(i + 2)[1][e], f)), r = (f) => cr(at(i - 1)[2], at(i)[2], at(i + 1)[2], at(i + 2)[2], f); for (let j = 0; j < G; j++) out.push(cone(pts[i][0], q(j / G), q((j + 1) / G), r(j / G), r((j + 1) / G), i || j ? k : first)); } return out; };
+const G = 7; const tube = (pts, k = .0015, first = k) => { const out = [], at = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))], cr = (a, b, c, d, f) => .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3); for (let i = 0; i < pts.length - 1; i++) { const q = (f) => [0, 1, 2].map((e) => cr(at(i - 1)[1][e], at(i)[1][e], at(i + 1)[1][e], at(i + 2)[1][e], f)), r = (f) => cr(at(i - 1)[2], at(i)[2], at(i + 1)[2], at(i + 2)[2], f); for (let j = 0; j < G; j++) out.push(cone(pts[i][0], q(j / G), q((j + 1) / G), r(j / G), r((j + 1) / G), i || j ? k : first)); } return out; };
 
+const thin = (list, f, fn = [0, 0, 1]) => list.map((p) => ({ ...p, flat: f, fn }));
 const legs = () => mirror([
-  // 前腿：肩胛、上臂、前臂的肌肉、膝、管骨、球节、蹄
-  ball('chest', [.40, .985, .115], [.13, .235, .075], .06, { rot: [0, 0, -14] }), ...tube([['armL', J.armL, .088], ['elbowL', J.elbowL, .070], ['elbowL', [.390, .53, .107], .043], ['elbowL', [.402, .445, .102], .033], ['kneeL', J.kneeL, .0335], ['kneeL', [.400, .31, .098], .0255], ['kneeL', [.397, .19, .096], .0215], ['fetL', J.fetL, .0265], ['fetL', [.428, .045, .095], .024]], .010, .07), ball('kneeL', [.386, .112, .095], [.024, .026, .022], .02),
-  // 后腿：大腿、胫、飞节（后面突出的一点）、管骨
-  ball('hip', [-.50, .98, .10], [.20, .20, .10], .08), ball('thighL', [-.50, .87, .118], [.155, .215, .082], .07, { rot: [0, 0, 24] }), ...tube([['thighL', [-.46, .82, .125], .10], ['stifleL', J.stifleL, .074], ['stifleL', [-.545, .605, .12], .052], ['stifleL', [-.64, .51, .112], .034], ['hockL', J.hockL, .0325], ['hockL', [-.690, .36, .103], .0265], ['hockL', [-.673, .22, .101], .0232], ['fetHL', J.fetHL, .0275], ['fetHL', [-.618, .045, .10], .025]], .010, .07),
-  cone('stifleL', [-.60, .60, .116], [-.722, .475, .105], .016, .021, .03), ball('hockL', [-.664, .115, .10], [.025, .027, .023], .02),
+  // 前腿：肩胛、上臂、前臂的肌肉、腕（骨节方，前面平）、管骨和后面的筋、球节、悬蹄
+  ball('chest', [.385, 1.00, .100], [.115, .225, .062], .07, { rot: [0, 0, -16] }), ball('armL', [.375, .87, .106], [.080, .125, .048], .08, { rot: [0, 0, -30] }),
+  ...tube([['armL', J.armL, .072], ['elbowL', J.elbowL, .062], ['elbowL', [.352, .63, .106], .046], ['elbowL', [.374, .52, .102], .0305], ['elbowL', [.382, .455, .100], .0262], ['kneeL', J.kneeL, .0285], ['kneeL', [.381, .350, .097], .0225], ['kneeL', [.380, .23, .095], .0165], ['kneeL', [.377, .155, .094], .0180], ['fetL', J.fetL, .0228], ['fetL', [.392, .074, .094], .0178], ['fetL', [.403, .045, .094], .0205]], .0015, .06),
+  ball('kneeL', [.397, .412, .098], [.0205, .034, .0265], .012), ball('kneeL', [.362, .425, .098], [.013, .020, .015], .012), cone('kneeL', [.363, .385, .097], [.358, .165, .094], .0088, .0088, .008), ball('fetL', [.353, .108, .094], [.017, .020, .019], .012), ...[-1, 1].map((s) => cone('fetL', [.346, .098, .094 + s * .010], [.342, .076, .094 + s * .012], .0068, .0045, .006)),
+  // 后腿：大腿、胫、飞节（后面突出的一点，筋和骨之间收进去）、管骨
+  ball('hip', [-.49, .985, .088], [.185, .195, .088], .09), ball('thighL', [-.468, .865, .106], [.135, .195, .072], .07, { rot: [0, 0, 22] }), ball('stifleL', [-.372, .772, .122], [.040, .050, .038], .05),
+  ...tube([['thighL', [-.44, .84, .115], .090], ['stifleL', J.stifleL, .066], ['stifleL', [-.485, .672, .120], .0500], ['stifleL', [-.595, .578, .108], .0300], ['hockL', J.hockL, .0272], ['hockL', [-.684, .430, .101], .0235], ['hockL', [-.668, .29, .099], .0180], ['hockL', [-.652, .175, .098], .0188], ['fetHL', J.fetHL, .0238], ['fetHL', [-.626, .076, .098], .0185], ['fetHL', [-.614, .045, .098], .0212]], .0015, .06),
+  cone('stifleL', [-.560, .665, .112], [-.724, .533, .103], .013, .0125, .022), ball('hockL', [-.722, .528, .102], [.0165, .022, .017], .012), cone('hockL', [-.716, .500, .101], [-.688, .20, .098], .0095, .0088, .008), ball('fetHL', [-.667, .114, .098], [.017, .020, .019], .012), ...[-1, 1].map((s) => cone('fetHL', [-.674, .104, .098 + s * .010], [-.679, .082, .098 + s * .012], .0068, .0045, .006)),
 ]);
 const body = () => [
-  ball('chest', [.20, 1.005, 0], [.40, .255, .185], .1, { rot: [0, 0, 4] }), ball('chest', [.40, 1.10, 0], [.21, .165, .115], .1), ball('chest', [.46, .95, 0], [.155, .20, .135], .08), // 胸廓、鬐甲、前胸
-  cone('loin', [.05, 1.03, 0], [-.36, 1.055, 0], .212, .188, .12), ball('hip', [-.50, 1.07, 0], [.255, .178, .168], .1, { rot: [0, 0, -8] }), ball('loin', [-.12, .955, 0], [.30, .165, .150], .1, { rot: [0, 0, -7] }), // 腰、臀、收上去的肚子
-  ...tube([['neck', [.42, 1.075, 0], .176], ['neck', [.535, 1.20, 0], .142], ['neck2', J.neck2, .112], ['neck2', [.690, 1.49, 0], .092], ['neck3', J.neck3, .082], ['head', [.782, 1.785, 0], .074]], .012, .10), cone('neck', [.50, .98, 0], [.655, 1.25, 0], .115, .074, .1), // 脖子下粗上细，喉前一道弧
-  cone('tail', J.tail, [-.845, 1.02, 0], .040, .034, .04, { flat: .6, fn: [1, .8, 0] }), cone('tail', [-.845, 1.02, 0], [-.865, .905, 0], .034, .012, .03, { flat: .6, fn: [1, .2, 0] }),
+  ball('chest', [.205, 1.000, 0], [.350, .262, .172], .1, { rot: [0, 0, 7] }), ball('chest', [.345, 1.135, 0], [.205, .140, .088], .1, { rot: [0, 0, -8] }), ball('chest', [.445, .935, 0], [.125, .170, .112], .08, { rot: [0, 0, 10] }), // 深的胸廓、鬐甲、前胸
+  ...thin([cone('loin', [.08, 1.055, 0], [-.34, 1.085, 0], .192, .150, .12)], .92), ball('loin', [-.10, 1.005, 0], [.27, .165, .142], .1, { rot: [0, 0, -13] }), ball('hip', [-.485, 1.085, 0], [.235, .158, .150], .1, { rot: [0, 0, 10] }), // 腰、收上去的肚子、往后斜下去的臀
+  ...thin(tube([['chest', [.33, 1.055, 0], .190], ['neck', J.neck, .172], ['neck', [.575, 1.235, 0], .137], ['neck2', J.neck2, .110], ['neck2', [.700, 1.500, 0], .091], ['neck3', J.neck3, .080], ['neck3', [.722, 1.765, 0], .073], ['head', [.775, 1.880, 0], .066]], .002, .10), .80), cone('neck', [.50, .99, 0], [.690, 1.30, 0], .100, .058, .1), // 脖子：根宽，往前上、立直、再往前，侧面比正面宽
+  ...thin(tube([['tail', [-.690, 1.150, 0], .030], ['tail', [-.748, 1.115, 0], .034], ['tail', [-.782, 1.035, 0], .036], ['tail', [-.796, .950, 0], .027], ['tail', [-.800, .880, 0], .006]], .0015, .05), .55, [1, .3, 0]),
 ];
+const EYES = [[.874, 1.8360, .0432], [.874, 1.8360, -.0432]], LID = [0, 20, -20];
 const head = () => [
-  ball('head', [.800, 1.838, 0], [.100, .078, .067], .05, { rot: [0, 0, -18] }), ball('head', [.815, 1.795, 0], [.072, .062, .052], .04), cone('head', [.862, 1.822, 0], [1.012, 1.733, 0], .058, .034, .04), cone('head', [1.012, 1.733, 0], [1.056, 1.708, 0], .0345, .0325, .03), // 颅、腮、鼻梁、鼻头
-  cone('head', [.842, 1.772, 0], [1.030, 1.682, 0], .036, .021, .022), cone('head', [1.012, 1.692, 0], [1.045, 1.6765, 0], .0175, .0155, .012), // 下颌
-  ...mirror([ball('head', [.872, 1.853, .046], [.036, .024, .018], .02, { rot: [0, 16, -26] }), cone('head', [.868, 1.812, .034], [.930, 1.782, .024], .024, .015, .03), // 眉骨、颧
-    cut(ball('head', [.878, 1.835, .0635], [.0225, .0135, .0150], .006, { rot: [0, 18, -24] })), cut(ball('head', [1.072, 1.722, .0165], [.0085, .0055, .0075], .006, { rot: [0, 40, -40] })),
-    cone('head', [.853, 1.843, .0525], [.879, 1.8515, .0555], .0052, .0078, .006), cone('head', [.879, 1.8515, .0555], [.904, 1.8275, .0450], .0078, .0040, .006), cone('head', [.855, 1.838, .0525], [.880, 1.8205, .0520], .0032, .0042, .005), cone('head', [.880, 1.8205, .0520], [.903, 1.8235, .0440], .0042, .003, .005), // 上下眼睑
-    cone('head', [.782, 1.900, .034], [.780, 1.930, .042], .0205, .0175, .018)]), // 角的根
+  ball('head', [.797, 1.840, 0], [.096, .072, .061], .05, { rot: [0, 0, -16] }), ball('head', [.808, 1.792, 0], [.066, .058, .043], .04, { rot: [0, 0, -20] }), // 颅、腮
+  cone('head', [.860, 1.822, 0], [.955, 1.765, 0], .050, .0335, .05), cone('head', [.955, 1.765, 0], [1.030, 1.722, 0], .0325, .0272, .03), ball('head', [1.045, 1.7125, 0], [.0275, .0235, .0285], .018, { rot: [0, 0, -32] }), // 鼻梁中间略凹、鼻头
+  cone('head', [.840, 1.768, 0], [1.012, 1.690, 0], .032, .0165, .022), ball('head', [1.026, 1.6865, 0], [.018, .0115, .0150], .010, { rot: [0, 0, -24] }), // 下颌、下唇
+  ...mirror([ball('head', [.868, 1.862, .040], [.036, .017, .019], .022, { rot: [0, 18, -24] }), cone('head', [.868, 1.806, .034], [.948, 1.768, .021], .020, .011, .03), // 眉骨、颧
+    ball('head', EYES[0], .0262, .010), cut(ball('head', V.add(EYES[0], [.0045, .0004, .0205]), [.0205, .0158, .0170], .0035, { rot: LID })), cut(cone('head', [.895, 1.827, .0515], [.905, 1.820, .0485], .0028, .0012, .006)), // 眼睑：包着眼球的一层，杏仁形的开口，前眼角拉长
+    cut(ball('head', [1.066, 1.7205, .0158], [.0088, .0050, .0070], .005, { rot: [0, 42, -40] })), cut(cone('head', [1.050, 1.6990, .024], [.985, 1.7215, .0335], .0016, .0010, .003)), // 鼻孔、口缝
+    cone('head', [.782, 1.896, .033], [.779, 1.924, .040], .0195, .0165, .018)]), // 角的根
 ];
-// 耳朵：一片叶子，往外往后张，里面挖成勺
-const ears = () => mirror([ball('earL', [.728, 1.935, .138], [.045, .120, .0195], .03, { rot: [-54, 24, 22] }), cone('earL', J.earL, [.752, 1.900, .086], .024, .023, .03), cut(ball('earL', [.757, 1.940, .141], [.031, .099, .0150], .010, { rot: [-54, 24, 22] }))]);
-const hoofs = () => mirror([...[-1, 1].map((s) => cone('fetL', [.426, .048, .095 + s * .013], [.460, .020, .095 + s * .0155], .0215, .0195, .006)), ...[-1, 1].map((s) => cone('fetHL', [-.620, .048, .10 + s * .013], [-.586, .020, .10 + s * .0155], .0215, .0195, .006))]);
+// 耳朵：一片薄的叶子，根收成筒，往外往后张，里面挖成勺，边薄
+const EAR = (() => { const u = V.unit([-.20, .30, .93]), n = V.unit(V.sub([.80, .10, .28], V.mul(u, V.dot([.80, .10, .28], u)))); return { u, n, w: V.cross(n, u) }; })(); // 长的方向、勺口朝的方向（前、外）、宽的方向
+const ears = () => mirror([leaf('earL', [.768, 1.884, .054], EAR, { long: .215, wide: .054, thick: .0062, cup: .030, k: .016 }), cone('earL', [.780, 1.868, .036], [.766, 1.893, .066], .019, .0165, .03)]);
+const hoofs = () => mirror([...[-1, 1].map((s) => cone('fetL', [.401, .044, .094 + s * .0115], [.440, .0165, .094 + s * .0135], .0195, .0140, .006)), ...[-1, 1].map((s) => cone('fetHL', [-.616, .044, .098 + s * .0115], [-.577, .0165, .098 + s * .0135], .0195, .0140, .006))]);
 
-// 角：主干往后掠再往上翻，眉叉朝前，后面两小叉；整支一条顺的弧
-const beam = (t) => { const p = [[.780, 1.928, .041], [.690, 2.070, .110], [.545, 2.235, .185], [.475, 2.420, .205], [.500, 2.600, .165]], n = p.length - 1, i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i, g = (k) => p[Math.max(0, Math.min(n, k))]; return [0, 1, 2].map((a) => { const [q, r, s, u] = [g(i - 1)[a], g(i)[a], g(i + 1)[a], g(i + 2)[a]]; return .5 * (2 * r + (s - q) * f + (2 * q - 5 * r + 4 * s - u) * f * f + (3 * r - q - 3 * s + u) * f ** 3); }); };
-const curve = (a, b, c, ra, rb, n = 6) => Array.from({ length: n }, (_, i) => { const q = (t) => [0, 1, 2].map((k) => a[k] * (1 - t) ** 2 + 2 * b[k] * t * (1 - t) + c[k] * t * t), r = (t) => ra + (rb - ra) * t ** .8; return cone('head', q(i / n), q((i + 1) / n), r(i / n), r((i + 1) / n), i ? .0015 : .006); });
+// 角：主干往后外张开、到半高再收回来往上，像一把琴；眉叉朝前，三个小叉都从弧的外边顺着长出来
+const beam = (t) => { const p = [[.779, 1.920, .040], [.716, 2.030, .098], [.600, 2.170, .185], [.520, 2.330, .232], [.500, 2.500, .222], [.535, 2.655, .165]], n = p.length - 1, i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i, g = (k) => (k < 0 ? V.sub(V.mul(p[0], 2), p[1]) : k > n ? V.sub(V.mul(p[n], 2), p[n - 1]) : p[k]); return [0, 1, 2].map((a) => { const [q, r, s, u] = [g(i - 1)[a], g(i)[a], g(i + 1)[a], g(i + 2)[a]]; return .5 * (2 * r + (s - q) * f + (2 * q - 5 * r + 4 * s - u) * f * f + (3 * r - q - 3 * s + u) * f ** 3); }); };
+const curve = (a, b, c, ra, rb, n = 8) => Array.from({ length: n }, (_, i) => { const q = (t) => [0, 1, 2].map((k) => a[k] * (1 - t) ** 2 + 2 * b[k] * t * (1 - t) + c[k] * t * t), r = (t) => ra + (rb - ra) * t ** .85; return cone('head', q(i / n), q((i + 1) / n), r(i / n), r((i + 1) / n), i ? .0012 : .010); });
 export const antlers = () => mirror([
-  ...Array.from({ length: 18 }, (_, i) => { const r = (t) => .0158 * (1 - t) ** .7 + .0036; return cone('head', beam(i / 18), beam((i + 1) / 18), r(i / 18), r((i + 1) / 18), .0015); }), ball('head', [.779, 1.934, .043], [.026, .0085, .025], .006, { rot: [18, 0, 12] }),
-  ...curve(beam(.10), [.800, 2.035, .085], [.872, 2.150, .105], .0105, .0030), ...curve(beam(.50), [.500, 2.300, .240], [.395, 2.330, .285], .0092, .0028), ...curve(beam(.74), [.440, 2.480, .215], [.372, 2.560, .235], .0076, .0026),
+  ...Array.from({ length: 24 }, (_, i) => { const r = (t) => .0132 * (1 - t) ** .75 + .0026; return cone('head', beam(i / 24), beam((i + 1) / 24), r(i / 24), r((i + 1) / 24), .0012); }), ball('head', [.779, 1.927, .0415], [.0215, .0065, .0205], .006, { rot: [18, 0, 12] }),
+  ...curve(beam(.07), [.812, 1.995, .092], [.862, 2.150, .098], .0092, .0022), ...curve(beam(.42), [.530, 2.205, .268], [.440, 2.330, .300], .0086, .0021), ...curve(beam(.64), [.470, 2.455, .275], [.400, 2.560, .262], .0070, .0019), ...curve(beam(.82), [.545, 2.610, .225], [.602, 2.720, .232], .0052, .0017),
 ]);
-const EYES = [[.8775, 1.8345, .0440], [.8775, 1.8345, -.0440]];
-const BIG = 1.13, big = (list) => list.map((p) => { const f = (q) => V.add(J.head, V.mul(V.sub(q, J.head), BIG)); return p.kind ? { ...p, c: f(p.c), rad: p.rad.map((v) => v * BIG) } : { ...p, a: f(p.a), b: f(p.b), ra: p.ra * BIG, rb: p.rb * BIG }; }); // 头略大一点，神情看得清
-export const eyes = EYES.map((q) => V.add(J.head, V.mul(V.sub(q, J.head), BIG))), EYE = .0172 * BIG;
+const big = (list) => list.map((p) => (p.kind ? { ...p, c: onHead(p.c), rad: p.rad.map((v) => v * BIG) } : { ...p, a: onHead(p.a), b: onHead(p.b), ra: p.ra * BIG, rb: p.rb * BIG, k: p.k * BIG }));
+export const eyes = EYES.map(onHead), EYE = .0242 * BIG;
+// 睫毛：上眼睑边上一排往前往下弯的细毛，做成窄三角。回传 [根, 中, 尖] 的点
+export const lashes = () => [1, -1].flatMap((s) => Array.from({ length: 15 }, (_, i) => { const a = (24 + i * 9) * Math.PI / 180, R = rot(...LID), t = i / 14, out = (r, up, o) => { const q = turn3(R, [-Math.cos(a) * r, Math.sin(a) * up, o]); return onHead([EYES[0][0] + q[0] + .0065, EYES[0][1] + q[1], s * (EYES[0][2] + q[2])]); }, l = .75 + .5 * Math.sin(Math.PI * (1 - t) * .8); return [out(.0200, .0148, .0185), out(.0222, .0170, .0185 + .0055 * l), out(.0245, .0186 + .003 * l, .0185 + .0090 * l)]; }));
 export const parts = { coat: () => [...body(), ...legs(), ...big([...head(), ...ears()])], hoof: hoofs, horn: () => big(antlers()) };
-export const deer = (pose, part) => field(parts[part](), bones(POSES[pose]));
+export const deer = (pose, part) => field(parts[part](), pose ? bones(POSES[pose]) : {});
