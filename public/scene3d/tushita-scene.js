@@ -37,7 +37,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   // 同样的构件一次画：list = [x, y, z, 转角, 大小 或 [宽, 高, 深], 颜色]
   const many = (name, geometry, material, list) => {
     const m = new T.InstancedMesh(geometry, material, list.length); m.name = name;
-    list.forEach(([x, y, z, turn = 0, size = 1, hex], i) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, hex.isColor ? hex : tone.setHex(hex)); });
+    list.forEach(([x, y, z, turn = 0, size = 1, hex], i) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, hex.isColor ? hex : Array.isArray(hex) ? tone.setRGB(...hex) : tone.setHex(hex)); });
     m.computeBoundingSphere(); root.add(m); return m;
   };
 
@@ -124,7 +124,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   await fin.rest(); both('kiosks', F.kiosk(rough), () => F.kioskFar(rough), mat.plain, mat.plain, 80, kiosks);
 
   // ---------- 四、七宝大师子座、宝帐；六、摩尼殿、师子床座 ----------
-  await fin.rest(); add('throne', tinge(T, await smooth(F.throne(fin), 0, { shade: .6 }), SEAT), mat.gem, THRONE.x, 0, THRONE.z); await fin.rest(); add('tent', tinge(T, await smooth(F.tentFrame(fin), 0, { shade: .5 }), SEAT), mat.gem, THRONE.x, 0, THRONE.z); await fin.rest(); add('tent-net', F.tentNet(), mat.net).renderOrder = 2;
+  await fin.rest(); add('throne', tinge(T, await smooth(F.throne(fin), 0, { shade: .6 }), SEAT, 1), mat.gem, THRONE.x, 0, THRONE.z); await fin.rest(); add('tent', tinge(T, await smooth(F.tentFrame(fin), 0, { shade: .5 }), SEAT, 1), mat.gem, THRONE.x, 0, THRONE.z); await fin.rest(); add('tent-net', F.tentNet(), mat.net).renderOrder = 2;
   await fin.rest(); both('bells', F.bell(), F.bellFar, mat.gem, mat.plain, 60, F.bells(low).map(([x, y, z, s]) => [x, y, z, 0, s]));
   await fin.rest(); add('mani-hall', await smooth(F.maniHall(fin, low), 0, { shade: .5 }), mat.gem, MANI.x, MANI.y, MANI.z); if (!low) pair(root.getObjectByName('mani-hall'), add('mani-far', await smooth(F.maniHall(rough, true, true), 0, { shade: .5 }), mat.plain, MANI.x, MANI.y, MANI.z), 170); await fin.rest(); add('lion-seat', await smooth(F.lionSeat(fin), 0, { shade: .55 }), mat.gem, MANI.x, MANI.y, MANI.z);
 
