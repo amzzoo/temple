@@ -10,8 +10,13 @@ uniform sampler2DArray uCarve;
 struct Skin { vec3 base,tint,N,T; float metal,rough,ao,gild,nv,sun; int kind; };
 vec3 castGold(vec3 c,float cav,float patina,float burn){ float k=clamp(smoothstep(.1,.62,cav)*(.55+.5*patina)+.35*burn,0.,1.); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
 #define GRAIN(p) vec2(p.x*.6+p.y*.37,p.z*.6+p.y*.47)
+#ifdef FAR
+#define GRAB(at,gx,gy) textureGrad(uCarve,at,gx,gy)
+#else
+#define GRAB(at,gx,gy) texture(uCarve,at)
+#endif
 Skin skin(vec3 V,vec4 t,vec3 dx,vec3 dy,vec2 ux,vec2 uy){ // t：这一点的花纹；dx dy ux uy：位置、uv 往右往上一格变多少（在外面先算好，这里可以放在 if 里）
-  Skin s; s.kind=int(vKind.x+.5); vec2 q=GRAIN(wpos), qx=GRAIN(dx), qy=GRAIN(dy); vec4 g=textureGrad(uCarve,vec3(q,0.),qx,qy), wide=textureGrad(uCarve,vec3(q*.23+.3,0.),qx*.23,qy*.23);
+  Skin s; s.kind=int(vKind.x+.5); vec2 q=GRAIN(wpos), qx=GRAIN(dx), qy=GRAIN(dy); vec4 g=GRAB(vec3(q,0.),qx,qy), wide=GRAB(vec3(q*.23+.3,0.),qx*.23,qy*.23);
   vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; bool smoothed=s.kind==3||s.kind==5||s.kind==6; s.T=vec3(0.);
   if(!smoothed){ vec2 n=(t.xy*2.-1.)*1.2; vec3 A=dx*uy.y-dy*ux.y,B=dy*ux.x-dx*uy.x; float turn=sign(ux.x*uy.y-uy.x*ux.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-20);
     if(s.kind==4) s.T=normalize(A*turn+N*1e-4);
@@ -28,6 +33,7 @@ Skin skin(vec3 V,vec4 t,vec3 dx,vec3 dy,vec2 ux,vec2 uy){ // t：这一点的花
   else if(smoothed){ s.rough=.08; s.base=s.tint*(.35+.5*(1.-s.nv))+s.tint*s.tint*.5; }
   return s;
 }
+Skin skin(vec3 V){ return skin(V,texture(uCarve,vec3(vU,floor(vKind.y+.5))),dFdx(wpos),dFdy(wpos),dFdx(vU),dFdy(vU)); }
 // 绸：经线、纬线各有一道亮，转个方向就移开；两色的丝，斜着看换一点颜色
 vec3 satin(Skin s,vec3 V,vec3 L,vec3 lamp,vec3 sky){
   vec3 T=normalize(s.T-s.N*dot(s.T,s.N)), B=cross(s.N,T), H=normalize(L+V); float a=dot(T,H), b=dot(B,H), warp=pow(max(1.-a*a,0.),22.)*pow(max(dot(s.N,H),0.),3.), weft=pow(max(1.-b*b,0.),70.)*pow(max(dot(s.N,H),0.),6.), up=max(dot(s.N,L)*.8+.2,0.);
@@ -114,6 +120,13 @@ function averages(T, map) {
   return kept.mean = Array.from({ length: 8 }, (_, k) => { let b = 0, a = 0, n = 0; if (k < depth) for (let i = k * w * h * 4, e = i + w * h * 4; i < e; i += 4 * 61) { b += data[i + 2]; a += data[i + 3]; n++; } return new T.Vector2(b, a).divideScalar(Math.max(1, n) * 255); });
 }
 
+const FARAWAY = `vec4 t=texture(uCarve,vec3(vU,floor(vKind.y+.5))); vec3 dx=dFdx(wpos),dy=dFdy(wpos), c=vec3(0.); vec2 ux=dFdx(vU),uy=dFdy(vU);
+  float fine=1.-smoothstep(${NEAR[0].toFixed(1)},${NEAR[1].toFixed(1)},away); if(fine>0.) c=shine(skin(V,t,dx,dy,ux,uy),V)*fine; if(fine<1.) c+=afar(t,V,away,dx,dy,ux,uy)*(1.-fine); // 细雕花只在几米内算，其余走便宜的
+  #ifdef GAIN
+  c*=uGain;
+  #endif
+  c=veil(c,wpos);
+  gl_FragColor=vec4(c,1.);`; // 有 far 的（南门、宫）用这几行
 // air：景里的 GLSL（'sky' 用 yama-light.js 的 AIR，'sea' 用 naga-water.js 的 WATER + LIGHT，'tushita' 用 tushita-light.js 的 AIR，'traya' 用 traya-look.js 的 SKY 和雾）
 // sheer：薄纱，透光（帐身），不写深度
 // far：[四面的光, 斜光, 反光, 金的红, 绿, 蓝]，几米以外换成便宜的一条（只有忉利天的楼阁给；座、塔不给，照旧）
@@ -134,17 +147,7 @@ export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false,
         #ifdef SHEER
           vec3 N=normalize(vN); float side=abs(dot(N,V)); if(dot(N,V)<0.) N=-N; gl_FragColor=vec4(veil(vC*vC*(around(N)+.55),wpos),.30+.30*pow(1.-side,1.5));
         #else
-        vec4 t=texture(uCarve,vec3(vU,floor(vKind.y+.5))); vec3 dx=dFdx(wpos),dy=dFdy(wpos), c=vec3(0.); vec2 ux=dFdx(vU),uy=dFdy(vU);
-        #ifdef FAR
-          float fine=1.-smoothstep(${NEAR[0].toFixed(1)},${NEAR[1].toFixed(1)},away); if(fine>0.) c=shine(skin(V,t,dx,dy,ux,uy),V)*fine; if(fine<1.) c+=afar(t,V,away,dx,dy,ux,uy)*(1.-fine); // 细雕花只在几米内算，其余走便宜的
-          #ifdef GAIN
-            c*=uGain;
-          #endif
-          c=veil(c,wpos);
-        #else
-          c=shine(skin(V,t,dx,dy,ux,uy),V);
-        #endif
-        gl_FragColor=vec4(c,1.);
+        ${far ? FARAWAY : 'gl_FragColor=vec4(shine(skin(V),V),1.);'}
         #endif
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
