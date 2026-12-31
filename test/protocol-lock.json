@@ -1,6 +1,6 @@
 {
   "protocol": 73,
-  "why": "径山寺的龙王殿：挡路的地方变了（#788）",
+  "why": "73 是径山寺的龙王殿：挡路的地方变了；sumeru.js、trayastrimsa.js 只改注释（#788）",
   "files": {
     "shared/rules.js": "ca279b10d0ee9a15ee1faa1b434c29d876a26df11ee0007859549252e374c643",
     "shared/room.js": "ba66bb7494021989adab6a989e7dd99e5c4e9e6481f550bc13abcb17cfbd60b1",
@@ -15,8 +15,8 @@
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
     "shared/bamboo.js": "bc0a9224c794ec86b189eadda0abf3fd77596210dd690a5107224823f3efb420",
     "shared/land.js": "f26ea43028c789b3bba098d2751620c264e9bd16e28a1965b73c9b4a9d23ea3e",
-    "shared/sumeru.js": "3c1864dfe94a43407610666286b8a7be3ffcc38a64a26963e5eb05cc862fae61",
-    "shared/trayastrimsa.js": "a6b4f6335d3806aae0a735eb5c5f150e0f9dd0ebd50829ac32065e67b26f192b",
+    "shared/sumeru.js": "26d3993371aa5d9538b57f04bd57fbd62c44fd95329c1c418cb3bc28fb3f616b",
+    "shared/trayastrimsa.js": "0493945020736b7e76d7ea1fd64d16c495e3b55af39b1b94cd7c009463cddf3d",
     "shared/yama.js": "b1c5a3ce789183390f17a148a3df7386764790d5fcf7fdd1330b2f1662fdb84a",
     "shared/naga.js": "eef9039ac9635f8dd05e2b040096b42613281e387b0fb9e4e8d79b1174735cc0",
     "shared/jeta.js": "fd1b01c91240c0ac18f60497bd51aad9b38a25ef12c109d627b6d73fd3879e8f",

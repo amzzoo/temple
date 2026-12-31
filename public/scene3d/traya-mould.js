@@ -8,8 +8,8 @@ export const TAU = Math.PI * 2;
 // 七宝的颜色
 export const C = { gold: 0xe8ba5c, silver: 0xd3dfea, crystal: 0xb9e2ea, lapis: 0x1f56a8, deep: 0x123a78, ruby: 0xc8453f, agate: 0xb9683f, shell: 0xf4ebe0, teal: 0x2f9f9b, rose: 0xe79aae, bronze: 0xb87a34 };
 export const SEVEN = [C.gold, C.silver, C.crystal, C.lapis, C.ruby, C.agate, C.shell]; // 照长阿含的次序：金银水精琉璃赤珠马瑙车𤦲
-// 花样的种类：瓦、菱格、尖拱龛、尖拱窗、莲瓣带、藻井、镂空的栏楯、拱里的莲、窗棂、一排拱窗、行进的宝珠带、门扇
-export const K = { tile: 1, diaper: 2, niche: 3, window: 4, petals: 5, coffer: 6, rail: 8, lotus: 11, lattice: 12, arcade: 13, beads: 14, door: 15, leaf: 16 };
+// 花样的种类：瓦、菱格、尖拱龛、尖拱窗、莲瓣带、藻井、镂空的栏楯、拱里的莲、窗棂、一排拱窗、行进的宝珠带、门扇、叶、荷叶
+export const K = { tile: 1, diaper: 2, niche: 3, window: 4, petals: 5, coffer: 6, rail: 8, lotus: 11, lattice: 12, arcade: 13, beads: 14, door: 15, leaf: 16, pad: 17 };
 const CENTERED = new Set([K.niche, K.window, K.lotus, K.lattice, K.rail, K.arcade, K.door, K.petals, K.beads]);
 export const DYE = 50; // 种类加 50：这一片照每一座自己的颜色染（instanceColor）
 
