@@ -1,5 +1,6 @@
 // 静山寺 · 须弥山的天空、远近的空气、海、云和七宝的材质（#674、#710）。依据：docs/sutra/light.md、docs/sutra/places/sumeru.md。
 // 所有材质共用一份 AIR：越远越接近那个方向的天色，低处、云层里浓，高处清；山分得出前后，靠的是它，不是一层灰。
+import { TALA } from './tree-far.js';
 import * as T from '../vendor/three.module.min.js';
 import { SEA } from './sumeru-forms.js';
 import { CONTACT } from './ground-shadow.js';
@@ -282,7 +283,7 @@ export function jewelled(uniforms, envMap, { soft = false, part = '', ...extra }
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(jBump,0.)).xyz);\n{ vec3 x=dFdx(-vViewPosition), y=dFdy(-vViewPosition), a=cross(y,normal), b=cross(normal,x); float d=dot(x,a); normal=normalize(abs(d)*normal-sign(d)*(dFdx(jLine)*a+dFdy(jLine)*b)); }')
       // 薄边透光：边上亮一圈另一色；「四天王宮殿……光明」：宝自己也有一点光
       .replace('#include <emissivemap_fragment>', 'float jEdge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.); totalEmissiveRadiance+=diffuseColor.rgb*jGlow+jRim*jEdge*(1.-jMetal*.6)*.20*step(.01,jRim.r);')
-      .replace('#include <tonemapping_fragment>', TONED + (soft ? '\n gl_FragColor.a=jCover;' : ''));
+      .replace('#include <tonemapping_fragment>', (part === 'GROUND' ? '' : `if(isLeaf){ int k=tag-20; gl_FragColor.rgb*=${TALA.map((v, i) => `${i < 7 ? `k==${i}?` : ''}vec3(${v.map((x) => x.toFixed(2)).join()})`).join(':')}; } // 多罗树的叶：和走近时换上的一样亮\n`) + TONED + (soft ? '\n gl_FragColor.a=jCover;' : ''));
   };
   mat.name = 'sumeru-jewel'; mat.customProgramCacheKey = () => 'sumeru-jewel' + soft + part;
   return mat;

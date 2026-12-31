@@ -206,7 +206,7 @@ export function lotus(m, x, y, z, r, lo, hi, n = 9, s = SOFT) {
   return m.lathe(x, y + r * .1, z, [[.001, 0], [r * .13, r * .04, GOLD], [r * .19, r * .22, GOLD, 1.05], [.001, r * .24, 0xffe9a8, 1.2]], 8, METAL);
 }
 export const lotusFar = (fin) => { const o = { lo: 0xe8b8c4, hi: WHITE, s: SOFT + TINT, nu: 1, nv: 2, cup: .5 }; return new Form(fin).bloom(7, { ...o, r0: .12, r1: 1, y0: 0, y1: .34, w: .36, out: .1 }).bloom(6, { ...o, r0: .1, r1: .62, y0: .06, y1: .68, w: .30, out: .12 }, .5).done(); };
-export const smallLotus = (fin) => { const o = { lo: 0xe8b8c4, hi: WHITE, s: SOFT + TINT, nv: 3, cup: .5 }; return new Form(fin).bloom(7, { ...o, r0: .12, r1: 1, y0: 0, y1: .34, w: .36, out: .1 }).bloom(6, { ...o, r0: .1, r1: .62, y0: .06, y1: .68, w: .30, out: .12 }, .5).lathe(0, .1, 0, [[.001, 0], [.16, .1, GOLD, 1.1], [.001, .28, 0xffe9a8, 1.3]], 6, METAL).done(); };
+export const smallLotus = (fin, low) => { const o = { lo: 0xe8b8c4, hi: WHITE, s: SOFT + TINT, nv: low ? 2 : 3, cup: .5 }; return new Form(fin).bloom(7, { ...o, r0: .12, r1: 1, y0: 0, y1: .34, w: .36, out: .1 }).bloom(6, { ...o, r0: .1, r1: .62, y0: .06, y1: .68, w: .30, out: .12 }, .5).lathe(0, .1, 0, [[.001, 0], [.16, .1, GOLD, 1.1], [.001, .28, 0xffe9a8, 1.3]], 6, METAL).done(); };
 
 // ---------- 宝宫（一）：天子的宝冠化成（经「我寶冠化成供具」），一层一层往里收，像一顶宝冠；顶上是覆钵、相轮、宝珠（设计） ----------
 export function crownPalace(fin, low) {

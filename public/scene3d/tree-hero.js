@@ -9,7 +9,7 @@ import { treeMaterial } from './tree-material.js';
 export const SUTRA = '其金樹者金根金枝銀葉花實，其銀樹者銀根銀枝金葉花實，其水精樹水精根枝琉璃花葉，其琉璃樹琉璃根枝水精花葉，其赤珠樹赤珠根枝馬瑙花葉，馬瑙樹者馬瑙根枝赤珠花葉，車𤦲樹者車𤦲根枝眾寶花葉';
 export const TREASURES = ['金', '銀', '水精', '琉璃', '赤珠', '馬瑙', '車𤦲', '眾寶'];
 export const PAIRS = [[0, 1], [1, 0], [2, 3], [3, 2], [4, 5], [5, 4], [6, 7]]; // [根枝, 叶花果]，次序和 traya-plants.js、sumeru-forms.js 的 PAIRS 一样
-export { FAR } from './tree-far.js'; // 远看的平均色
+import { GAIN } from './tree-far.js'; // 提亮多少，和远处原来的对上
 export const PLACE = { row: 'traya', grove: 'tushita', tala: 'sumeru' }; // 每种外形是哪个景的
 export const REPLACES = { row: ['tree-trunk', 'tree-crown'], grove: ['trees', 'trees-far'], tala: ['tala', 'talaFar'] }, WORK = ['tree-carve.js', 'carve'];
 export const PARTS = ['wood', 'leaf', 'flower', 'fruit'];
@@ -25,18 +25,18 @@ export function shapes(T, made, low, parts = PARTS) {
   const mesh = (k, material) => { const { g, n, at } = kit[k]; if (!at) return new T.Mesh(g, material); const o = new T.InstancedMesh(g, material, 1); o.instanceMatrix = at; o.count = n; o.boundingSphere = kit[k].ball ??= (o.computeBoundingSphere(), o.boundingSphere); return o; };
   return { map, mesh, dispose() { for (const { g } of Object.values(kit)) g.dispose(); map.dispose(); } };
 }
-const paint = (meshes, pair) => meshes.forEach((o) => { const u = o.material.uniforms; u.uWood.value = pair[0]; u.uLeaf.value = pair[1]; });
+const paint = (meshes, form, k) => meshes.forEach((o, i) => { const u = o.material.uniforms; [u.uWood.value, u.uLeaf.value] = PAIRS[k]; u.uGain.value = GAIN[form]?.[k][i ? 1 : 0] ?? 1; }); // 第一个网格是干
 function tree(T, kit, o) { return PARTS.map((part) => { const m = kit.mesh(part, treeMaterial(T, { ...o, part, map: kit.map })); m.name = `tree-hero-${part}`; return m; }); }
 
 export function buildHero(T, low = false, { form = 'row', pair = 0, place = PLACE[form], uniforms = {}, fade = null, made = carve(low, form) } = {}) {
-  const kit = shapes(T, made, low), group = new T.Group(); group.name = `tree-hero-${form}`; group.add(...tree(T, kit, { form, place, low, uniforms, fade, pair: PAIRS[pair] }));
+  const kit = shapes(T, made, low), group = new T.Group(); group.name = `tree-hero-${form}`; group.add(...tree(T, kit, { form, place, low, uniforms, fade, pair: PAIRS[pair] })); paint(group.children, form, pair);
   group.userData.textures = [kit.map]; group.userData.dispose = () => { for (const o of group.children) { o.material.dispose(); o.dispose?.(); } kit.dispose(); }; return group;
 }
 export function load(T, { form = 'row', place = PLACE[form], low = false, slots = 3, uniforms = {}, fade = null, made = carve(low, form) } = {}) {
   const kit = shapes(T, made, low), trees = Array.from({ length: slots }, () => tree(T, kit, { form, place, low, uniforms, fade, pair: PAIRS[0] })), meshes = trees.flat();
   return {
     meshes, textures: [kit.map],
-    place(spots) { trees.forEach((t, i) => { const s = spots[i]; for (const o of t) { o.visible = !!s; if (!s) continue; o.position.set(s.x, s.y, s.z); o.rotation.y = s.turn ?? 0; o.scale.set(...(s.scale ?? [1, 1, 1])); o.updateMatrixWorld(true); } if (s) paint(t, PAIRS[s.pair ?? 0]); }); },
+    place(spots) { trees.forEach((t, i) => { const s = spots[i]; for (const o of t) { o.visible = !!s; if (!s) continue; o.position.set(s.x, s.y, s.z); o.rotation.y = s.turn ?? 0; o.scale.set(...(s.scale ?? [1, 1, 1])); o.updateMatrixWorld(true); } if (s) paint(t, form, s.pair ?? 0); }); },
     dispose() { for (const o of meshes) { o.material.dispose(); o.dispose?.(); } kit.dispose(); },
   };
 }

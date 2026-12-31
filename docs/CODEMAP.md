@@ -67,7 +67,7 @@ public/audio.js      Web Audio 合成的环境声与动作声
 public/lecture.js    讲堂录播：点击开始听、对齐公共进度、字幕；不显示普通播放器控件
 shared/lectures.js   节目单校验与 UTC 日排播纯函数；服务器、浏览器、测试复用
 server/lecture-media.js 白名单媒体文件的 Range 流式读取与公开节目单，大文件不进 World 内存
-public/i18n.js       7 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
+public/i18n.js       11 种语言，缺的词条用英文；只允许 <br> 这一种 HTML
 public/commands.js   斜杠命令和快捷键（纯函数）：命令框只接受 / 开头的动作命令，不是命令就拒绝，什么都不发送
 public/walk.js       走过去：寻路拆成直线段，一段一段发 move，服务器确认后才算；到了再做事
 public/demo.js       演示模式：浏览器里跑同一个 Room，再加模拟访客（也一段一段走过去，守同样的规则）
@@ -97,6 +97,7 @@ deploy/              setup-ec2.sh（可重复执行）、jingshan-deploy.sh（de
 - `public/scene3d/prepass.js`：先画深度（#762）：盖得多、着色器又挖洞的地方，先画只写深度的替身，被挡住的不算颜色；场景回传 `prepass: {}` 就用上（须弥山、忉利天）。做法和数字：`docs/sutra/finish.md`「先画深度」。量：`scripts/shots/cost.mjs`（每一处一格多久、有没有替身轮流比）；测试 `test/prepass.test.js`。
 - `public/scene3d/hero.js`：走近时换上高精度的一件（#783）：背后下载、算（`hero-worker.js`）、编译，照网点交叠换上，走远放掉，守不住面数或速度就降档。着色器那一半在 `near-far.js`（`HERO_VERT`、`HERO_FRAG`）。现有的：忉利天的宝阶栏楯、七宝栏楯、行树、昼度树、帝释御座，夜摩天佛塔，兜率天的行树、宝座宝帐、八色渠、宝花，须弥山多罗树，龙宫师子座、思夷华树，须弥山、忉利天、夜摩天的四色莲花（`lotus-hero.js`），化乐天的宝莲和落花树（`nirmana-hero.js`）。原来那些莲花的颜色在 `lotus-far.js`，原来那几棵树的颜色在 `tree-far.js`。栏楯（`stairs-carve.js` 算形体和法线贴图、`stairs-hero.js` 装进画面）。接忉利天栏楯时加的四点：`light: true` 的一件不占「同时最多两件」的名额，画面变慢也不降它（面数照算）；`spots` 可以写 `mid`（正中多高，默认 .5）、`size`（半径，默认 .9），长的一段只露一头也算看得到；数面数认得 `InstancedBufferGeometry` 的 `instanceCount`；`away(…, false)` 不用 worker，在主线程算（worker 坏了时退回用）。怎么加一件：`docs/sutra/finish.md`「高精度件」。量、拍对比图：`scripts/shots/hero.mjs`；测试 `test/hero.test.js`。
 - 第一次打开（#758）：`public/go.js` 一开头叫齐要去那一处的程序（清单由 `scripts/go-list.mjs` 写，**新地图、改 import 后要重跑**）；`public/scene3d/stage.js` 空画面；`scripts/monk-first.mjs` 做先用的人物；`scripts/first-visit.mjs` 量下载瀑布。见 `docs/sutra/finish.md`
+- `scripts/shots/soft.mjs`：不开浏览器看场景（#787）：Node 里建场景、CPU 画，6 机位拼一张，`white` 白模、`prev=` 和上一版左右并排；`node scripts/shots/soft.mjs <场景> <输出.png> [机位,…]`。机位读同名 `scripts/shots/<场景>.mjs` 的 `VIEWS` 或场景输出的 `views`，不够的自动补俯视、斜看。看不到花纹、反光、实时影子；测试 `test/soft-shots.test.js`。
 - `public/scene3d/ground-shadow.js`：人脚下的影子、建筑脚下的压暗（#701），山水寺院和天上各处共用；新场景怎么接写在档头。量一格多久：`scripts/shots/cost.mjs`。
 - `public/scene3d/figures.js`：经典场景的人物（#698，成年人样子的 NPC），主景之后才下载；模型在 `art/figures/<key>/`，`scripts/figures.mjs` 转成 `public/models/figure-<key>.bin`、`.webp`；位置在各场景的 `SPOTS`，说明见 `docs/sutra/places/sumeru.md`。
 - `scripts/video/`：竖屏成果短片（#701），换镜头表就能重做，说明在它的 README；成片在 `media` 分支，不进 main。

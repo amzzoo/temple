@@ -77,7 +77,7 @@ void main(){ FADE
     float k; vec3 f=within(N,V,k),R=reflect(-V,N); float fr=.045+.75*pow(1.-nv,4.),frost=line*.8,cloud=smoothstep(.35,.7,texture(uCarve,vec3((c2-V.xy*.22)*.33,0.)).b); vec3 body=stripes(g,mix(q.deep,q.c,clamp(.18+.42*cloud+.55*pow(1.-nv,2.)+frost*.5,0.,1.)),q.deep,eyes(wpos),nv);
     float nl=max(dot(N,LAMP),0.),back=max(-dot(N,LAMP),0.); vec3 inner=q.c*(mirrored(f,.15)*(.18+1.5*k*k*k)+KEY*back*.35)*q.clear*(1.-frost*.7);
     c=body*(around(N)*ao*1.05+KEY*vK.y*nl*mix(.62,.38,q.clear))+inner*ao+mirrored(R,q.rough+frost*.4)*fr*ao*(1.-frost*.6)+KEY*vK.y*lobe(N,normalize(LAMP+V),q.rough+frost*.35)*.32; }
-  gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`;
+  gl_FragColor=vec4(veil(c*uGain,wpos),1.);${OUT}}`;
 
 // ---------- 叶、花、果：打得极薄的金银叶，或琉璃、水精磨成的薄片；中脉和侧脉錾出来，边上一道亮 ----------
 export const VEINS = { // vein(q)：x 中脉、y 侧脉，0…1；relief：高低
@@ -108,16 +108,16 @@ void main(){
     c=pass*(around(T)*shade*mix(.95,.50,q.clear)+KEY*sun*max(nl,0.)*mix(.72,.46,q.clear))+through*mix(.55,1.,shade);
     c=mix(c,metalLight(vec3(.93,.60,.225),normalize(mix(N,T,.2)),V,.28,shade,sun)*1.05+vec3(.93,.60,.225)*.10*shade,line*.85);
     vec3 sheen=heaven(normalize(vec3(reflect(-V,F).x,abs(reflect(-V,F).y)+.12,reflect(-V,F).z))); c+=(sheen*(fr+.05*max(F.y,0.))+KEY*sun*lobe(F,normalize(LAMP+V),q.rough+.10)*.34)*mix(.45,1.,shade); }
-  gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`;
+  gl_FragColor=vec4(veil(c*uGain,wpos),1.);${OUT}}`;
 
 // part：wood、leaf、flower、fruit；pair：[根枝, 叶花果]，叶那一格 7 是「眾寶」：一枝一种
 export function treeMaterial(T, { part, form, place = 'traya', pair, map, uniforms = {}, fade = null, low = false }) {
-  const wood = part === 'wood', L = low ? LEAF.mid : LEAF.hero, mine = { ...uniforms }; mine.peek ??= { value: new T.Vector4() }; mine.clock ??= { value: 0 }; mine.uWood = { value: pair[0] }; mine.uLeaf = { value: pair[1] }; mine.uCarve = { value: map }; mine.sunDir ??= { value: SUN }; mine.grainMap ??= { value: null };
+  const wood = part === 'wood', L = low ? LEAF.mid : LEAF.hero, mine = { ...uniforms }; mine.peek ??= { value: new T.Vector4() }; mine.clock ??= { value: 0 }; mine.uWood = { value: pair[0] }; mine.uLeaf = { value: pair[1] }; mine.uGain = { value: 1 }; mine.uCarve = { value: map }; mine.sunDir ??= { value: SUN }; mine.grainMap ??= { value: null };
   const clocked = place === 'sumeru' ? '' : 'uniform float clock;';
   const m = new T.ShaderMaterial({
     uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, defines: fade ? { HERO: '', ...fade.defines } : {},
     vertexShader: grow(fade, VERT(fade, part, part === 'leaf' && form !== 'tala')),
-    fragmentShader: `${FRAG_HEAD(part)} uniform sampler2DArray uCarve; ${wood ? fade?.frag.head ?? '' : ''}${clocked}${PLACES[place]}\n${JEWEL}${TREASURE}${wood ? WOOD.replace('FADE', fade?.frag.body ?? '') : BUMP + THIN(part === 'leaf' ? (form === 'tala' ? 'fan' : 'leaf') : 'flower', L)}`,
+    fragmentShader: `${FRAG_HEAD(part)} uniform sampler2DArray uCarve; uniform float uGain; ${wood ? fade?.frag.head ?? '' : ''}${clocked}${PLACES[place]}\n${JEWEL}${TREASURE}${wood ? WOOD.replace('FADE', fade?.frag.body ?? '') : BUMP + THIN(part === 'leaf' ? (form === 'tala' ? 'fan' : 'leaf') : 'flower', L)}`,
   });
   m.name = `tree-${part}`; return m;
 }
