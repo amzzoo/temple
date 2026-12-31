@@ -4,28 +4,33 @@
 // 人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, PALACE, WALL, WALL_OUT, wallRing, TOWER, BASIN, CANAL, canalAngle, around, FLOWER_AT, FLOWER_POOL, PILLAR_AT, PILLAR_R, THRONE, TENT_POSTS, MANI, MANI_POSTS, TREES, SHORE, FAR_FROM } from '../shared/tushita.js';
-import { createFinish, finishTexture } from './finish.js';
+import { createFinish, finishTexture, fineTexture } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rgb, rnd, seedAt, span } from './yama-forms.js';
 import { AIR, EIGHT, HEAD, OUT, materials, dome, clouds, glows, petals, incense } from './tushita-light.js';
 import * as F from './tushita-forms.js';
 import * as N from './tushita-nature.js';
+import * as Tower from './tushita-palace-hero.js';
+import { away, createHeroes, heroic, planted, whole } from './hero.js';
+import { heroUniforms } from './near-far.js';
 
-const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3();
+const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3(), EYE = new T.Vector3();
 const LEAVES = [0xdcae52, 0xd9ded9, 0x9cbcc8, 0xe4cc94, 0xb7cdc0, 0xcf9f48, 0xb6cad6]; // 七宝行树：金、银、淡琉璃相间，一棵一色（设计）
 
+// 地上的行树照长阿含经卷二十配对：根枝一种宝，叶、花、果另一种（tree-hero.js 的 PAIRS 同一个次序）：金银、银金、水精琉璃、琉璃水精、赤珠马瑙、马瑙赤珠、车𤦲众宝
+const GROVE = [[0xe0ac4a, 0xe2e8ec], [0xd5dce4, 0xe8b850], [0xbfe0ea, 0x4a86d0], [0x3f74c4, 0xc4e6f0], [0xcc4038, 0xd08a54], [0xc98452, 0xd0473f], [0xf0e6da, 0xe8b6c4]];
 const NICHES = [0xf4eee2, 0xc3d6df, 0xf1e2c0, 0xc9d9d2]; // 垣面的龛：白玉、淡琉璃、金相间
 
-export async function buildScene({ scene, renderer, lowPower: low, signal, first }) {
-  signal?.throwIfAborted(); seedAt(11);
-  const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'tushita';
-  await fin.rest(); const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog };
+export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
+  signal?.throwIfAborted(); seedAt(11); const carved = away(...Tower.WORK, [low], signal).catch((e) => { if (signal?.aborted) throw e; return away(...Tower.WORK, [low], signal, false); }); carved.catch(() => {}); // 四十九重的形体先在 worker 里算着，做到那里再等；worker 用不了就在这里算
+  const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4(0, 0, 0, 0) }, clock = { value: 0 }, root = new T.Group(); root.name = 'tushita';
+  await fin.rest(); const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() } }, low), fine = heroUniforms(), look = { background: scene.background, fog: scene.fog };
   await fin.rest(); scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [-.40, .60, .69], cast: .3, soft: .5 } }; scene.add(root); // ground：访客脚下的影子（#701）照它贴着坡
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
   const soft = new T.DirectionalLight(0xfff1da, 1.7); soft.position.set(-.40, .60, .69); root.add(new T.HemisphereLight(0xf2f7ff, 0xd9c2b4, 1.9), soft); // 只照访客
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
-  const smooth = (g, ground = null, o = {}) => fin.smooth(g, { ground, refine: 0, shade: .7, voxels: 2.5e5, ...o });
+  const smooth = (g, ground = null, o = {}) => fin.smooth(g, { pack: ['shine', 0, 4], ground, refine: 0, shade: .78, voxels: 2.5e5, ...o });
   // 同样的构件一次画：list = [x, y, z, 转角, 大小 或 [宽, 高, 深], 颜色]
   const many = (name, geometry, material, list) => {
     const m = new T.InstancedMesh(geometry, material, list.length); m.name = name;
@@ -34,7 +39,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   };
 
   // 远近两种：离访客 r 米以内画细的，远的画粗的（面数少十倍）。没有访客的位置时全部画细的
-  const pairs = [], pair = (near, far, r) => { far.visible = false; if (near.isInstancedMesh) far.count = 0; pairs.push({ near, far, r, rows: near.isInstancedMesh && [near, far].map((m) => [m.instanceMatrix, m.instanceColor].filter(Boolean).map((a) => ({ a, all: a.array.slice() }))) }); };
+  const pairs = [], pair = (near, far, r) => { far.visible = false; if (near.isInstancedMesh) far.count = 0; pairs.push({ near, far, r, rows: near.isInstancedMesh && [near, far].map((m) => [m.instanceMatrix, m.instanceColor, m.geometry.attributes.stem].filter(Boolean).map((a) => ({ a, all: a.array.slice() }))) }); };
   let was = null;
   const sort = (at) => {
     if (was && Math.hypot(at.x - was.x, at.z - was.z) < 4) return; was = { x: at.x, z: at.z };
@@ -72,8 +77,8 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   if (!low) pair(root.getObjectByName('palace'), add('palace-far', F.crownPalace(rough, true).geometry, mat.plain, P.x, P.y, P.z), 80);
   // 垣上的行树（经「五百億龍王圍繞此垣，一一龍王雨五百億七寶行樹，莊嚴垣上」）和地上的行树
   await fin.rest(); many('wall-trees', N.tree(low ? 11 : 17, 3), mat.leaf, crown).renderOrder = 1;
-  const grove = TREES.map(([x, z], i) => { const s = 1.5 + .3 * rnd(); return [x, elevation(x, z) - .3, z, rnd() * TAU, [s, s * 1.05, s], LEAVES[(i * 3) % 7]]; });
-  await fin.rest(); pair(many('trees', N.tree(low ? 40 : 112, 7, 9), mat.leaf, grove), many('trees-far', N.tree(low ? 26 : 44, 4, 9), mat.leaf, grove), low ? 30 : 70);
+  const grove = TREES.map(([x, z], i) => { const s = 1.5 + .3 * rnd(); return [x, elevation(x, z) - .3, z, rnd() * TAU, [s, s * 1.05, s], GROVE[(i * 3) % 7][1]]; }), stems = Float32Array.from(grove.flatMap((_, i) => rgb(GROVE[(i * 3) % 7][0]))), stemmed = (g) => { g.setAttribute('stem', new T.InstancedBufferAttribute(stems.slice(), 3)); return g; }; heroic(mat.leaf, fine, false);
+  await fin.rest(); pair(many('trees', stemmed(N.tree(low ? 40 : 112, 7, 9)), mat.leaf, grove), many('trees-far', stemmed(N.tree(low ? 26 : 44, 4, 9)), mat.leaf, grove), low ? 30 : 70);
   await breathe(); signal?.throwIfAborted();
 
   // 龙王绕垣
@@ -89,9 +94,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   root.add(incense(mat.make, low));
 
   // ---------- 二、四十九重宝宫 ----------
-  const rows = F.tierRows(), storey = (r, i) => [TOWER.x, r.y, TOWER.z, i * .052, [r.r, r.h, r.r], tone.setHex(F.TIER_HUES[Math.min(6, Math.floor(i / 7))]).lerp(new T.Color(F.TIER_HUES[Math.min(6, Math.floor(i / 7) + 1)]), (i % 7) / 7).getHex()], cut = low ? 0 : 14;
-  if (cut) pair(many('tiers', await smooth(F.tier(fin, 16, true), null, { shade: .55 }), mat.mani, rows.slice(0, cut).map(storey)), many('tiers-far', F.tier(rough, 12, false), mat.maniFar, rows.slice(0, cut).map(storey)), 170);
-  await fin.rest(); many('tiers-high', await smooth(F.tier(fin, low ? 9 : 12, false), null, { shade: .55 }), low ? mat.mani : mat.maniFar, rows.slice(cut).map((r, i) => storey(r, i + cut)));
+  const rows = F.tierRows(), palace49 = Tower.buildHero(T, low, { uniforms: { peek, clock }, made: await carved }); palace49.position.copy(Tower.SPOT); root.add(palace49); // 近的几间画细的、远的画粗的，都在这一件里（#783）
   // 远处的都换粗的（#716 收面数）：同一个轮廓，少圈数、少小件
   const both = (name, near, far, material, plain, r, list) => (low ? many(name, near, material, list) : pair(many(name, near, material, list), many(name + '-far', far(), plain, list), r));
   await fin.rest(); both('tower-lotus', await smooth(F.crownPetals(fin, low), null, { shade: .3 }), () => F.crownPetals(rough, true), mat.mani, mat.maniFar, 120, rows.filter((_, i) => i && i % 7 === 0).map((r, i) => [TOWER.x, r.y, TOWER.z, i * .3, [r.r, Math.max(r.r, 15), r.r], [0xc6cae4, 0xccd4e8, 0xd4deeb, 0xdde7ee, 0xe8eef0, 0xf5f4ee][i]]));
@@ -132,11 +135,14 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const lights = [[TOWER.x, F.PEARL_Y, TOWER.z, 10, 1], [TOWER.x, TOWER.top + 6, TOWER.z, 9, 4], [TOWER.x, 92, TOWER.z - 40, 120, 0], [P.x, P.y + palace.top, P.z, 6, 0], [THRONE.x, THRONE.tent + 3.6, THRONE.z, 4, 0], [MANI.x, MANI.y + 43, MANI.z, 11, 1], ...TENT_POSTS.map(([x, z]) => [x, 19.4, z, 2.6, 0]), ...PILLAR_AT.map(([x, z]) => [x, 91.4, z, 5, 4]), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [THRONE.x + a * 6.1, 12.4, THRONE.z + b * 6.1, 3.2, 2])];
   root.add(glows(lights, mat.make), petals(low ? 80 : 160, mat.make));
 
+  const heroes = createHeroes({ root, lowPower: low, signal, bring, after, uniforms: fine }), own = { peek, clock }; // 走近时换上高精度的（#783）：地上的行树、七宝大师子座和宝帐
+  heroes.add(planted({ key: '行树', file: 'tree-hero.js', form: 'grove', own, near: 20, far: 26, fade: 1100, tiers: { hero: { slots: 2, faces: 60000 }, mid: { slots: 2, faces: 15500 } }, spots: grove.map(([x, y, z, turn, scale], i) => ({ x, y, z, turn, scale, pair: (i * 3) % 7 })) }));
+  heroes.add(whole({ key: '宝座宝帐', file: 'tushita-seat-hero.js', own, at: { x: THRONE.x, y: 0, z: THRONE.z }, reach: [9, 24, 9], near: 26, far: 31, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 23500 } }, was: () => root.children.filter((o) => /^(throne|tent|tent-net|bells|bells-far)$/.test(o.name)) }));
   return {
-    root,
-    update(tms, at) { clock.value = (tms / 1000) % 3600; if (at) { peek.value.set(at.x, at.y, at.z, 1); sort(at); } },
+    root, heroes,
+    update(tms, at, camera) { heroes.update(tms, at, camera); clock.value = (tms / 1000) % 3600; const eye = camera?.isCamera ? EYE.setFromMatrixPosition(camera.matrixWorld) : at; if (eye) palace49.userData.update(eye, tms); if (at) { peek.value.set(at.x, at.y, at.z, 1); sort(at); } else peek.value.w = 0; },
     dispose() {
-      root.removeFromParent(); Object.assign(scene, look); delete scene.userData.ground; const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
+      heroes.dispose(); root.removeFromParent(); Object.assign(scene, look); delete scene.userData.ground; const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { for (const u of Object.values(o.material.uniforms || {})) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(o.material); } });
     },
   };

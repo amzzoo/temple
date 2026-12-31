@@ -8,9 +8,11 @@ import { createFigures } from './figures.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { environment, environmentStand } from './finish.js';
 import { pacer } from './warm.js';
-import { GOLD, LANDINGS, LAPIS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
+import { GOLD, LANDINGS, LAPIS, PAIRS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
 import { createField } from './sumeru-field.js';
+import { createHeroes, lotusBeds, planted } from './hero.js';
+import { heroUniforms } from './near-far.js';
 import { OFFSET, dressCity, loadCity } from './sumeru-city.js';
 import { canSqueeze } from './bc3.js';
 export { INNER, LANDINGS, PAIRS, ROW, ROWS, SPOTS, groundGeometry, layout } from './sumeru-forms.js';
@@ -58,7 +60,7 @@ export function clouds(lowPower) {
 }
 
 // 成百上千的构件都交给 field（test/sumeru-scene.test.js 用同一份量每个镜头多少面）
-export function plant(field, { kit, city }, { jewel, lace, lowPower = false, keep = () => {} }) {
+export function plant(field, { kit, city }, { jewel, lace, lowPower = false, keep = () => {}, lily = false }) { // lily：莲花走近时换成高精度的，用这一份 uniforms（#783）
   const R = lowPower ? 13 : 27, sets = new Map();
   for (const o of layout()) { if (!sets.has(o.part)) sets.set(o.part, []); sets.get(o.part).push(o); }
   const plate = (w, h, d, x = 0) => { const g = new T.BoxGeometry(w, h, d).translate(x, h / 2, d / 2); g.computeBoundingSphere(); keep(g); return g; }; // 投影子用的方块
@@ -68,7 +70,7 @@ export function plant(field, { kit, city }, { jewel, lace, lowPower = false, kee
   put('net', { near: K('net'), radius: R, limit: R + 8, fade: true, material: lace });
   put('strip', { far: K('strip'), radius: R, fade: true, farMaterial: lace });
   put('gate', { near: K('gate'), far: K('gateFar'), radius: lowPower ? R : R + 2, limit: 190, cast: K('gateFar') });
-  put('tala', { near: K('tala'), far: K('talaFar'), radius: lowPower ? R - 4 : R - 8, material: lace, cast: K('talaFar') });
+  put('tala', { near: K('tala'), far: K('talaFar'), radius: lowPower ? R - 4 : R - 8, material: lace, cast: K('talaFar'), hero: true });
   put('palace', { near: city.get('royal'), far: city.get('royalFar'), radius: lowPower ? 24 : 44, cast: city.get('royalFar') });
   put('podium', { near: K('podium'), limit: 150, cast: K('podium') });
   put('banner', { near: K('banner'), far: K('bannerFar'), radius: lowPower ? 14 : 34, cast: K('bannerFar') });
@@ -83,7 +85,7 @@ export function plant(field, { kit, city }, { jewel, lace, lowPower = false, kee
   POOLS.forEach((p, k) => { for (let i = 0; i < (lowPower ? 14 : 26); i++) { // 「花量大小。皆如車輪」：四个莲池里
     const a = i * 2.399 + k, r = Math.sqrt((i + .5) / 26); lotus.push({ m: compose(p.x + Math.cos(a) * r * (p.hx - 2), S.kings.y0 + .22, p.z + Math.sin(a) * r * (p.hz - 2), a, .8 + .4 * chance(i + k * 30)), pair: tones[(i + k) % 4] });
   } });
-  field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110 });
+  field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110, hero: lily }); return { lotus: lotus.map(({ m, pair }) => { const e = m.elements; return { kind: tones.findIndex((t) => t[0] === pair[0]), x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), size: Math.hypot(e[0], e[2]) }; }) };
 }
 
 // 山上的宝树：位置在山的模型里
@@ -93,7 +95,7 @@ export function plantTrees(field, { mountain, kit }, { jewel, lace, lowPower = f
   field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => (lowPower ? o.i % 3 === 1 : o.i % 5 < 4)), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
 }
 
-export async function buildScene({ scene, renderer, lowPower = false, signal, first, later, early, more }) { // more()：身边的好了，可以先淡入，不等山顶的城；early(list)：先送去编译，不等；later：自己的人到了；地面用不到的大档等它，不抢（#758）
+export async function buildScene({ scene, renderer, lowPower = false, signal, first, later, early, more, bring, after }) { // more()：身边的好了，可以先淡入，不等山顶的城；early(list)：先送去编译，不等；later：自己的人到了；地面用不到的大档等它，不抢（#758）
   const rest = pacer(signal), small = lowPower || !!renderer && !canSqueeze(renderer), soon = Promise.resolve(later), near1 = soon.then(() => Promise.all([model('kit', signal), model('city', signal)])), far1 = near1.then(() => Promise.all([model('mountain', signal), stonePicture(signal)])); near1.catch(() => {}); far1.catch(() => {}); // 等的时候先不报
   const root = new T.Group(), trash = [], keep = (o) => { trash.push(o); return o; };
   await rest(); const grains = keep(grain());
@@ -133,7 +135,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
     const m = new T.InstancedMesh(g, paved, 1); m.setMatrixAt(0, new T.Matrix4()); add(m, false, true).name = 'ground';
   }
   scene.userData.ground = { elevation, flights: FLIGHTS, pads: LANDINGS }; // 访客的影子照这个贴地（ground-shadow.js）
-  const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0); let field = null;
+  const centre = new T.Vector3(1e9, 0, 0), want = new T.Vector3(), eye = new T.Vector3(0, 2, S.shore.z0), fine = heroUniforms(); let field = null, heroes = null;
   const follow = (focus) => {
     eye.copy(focus); uniforms.peek.value.set(focus.x, focus.y, focus.z, 1);
     want.set(focus.x, elevation(focus.x, focus.z - 14), focus.z - 14);
@@ -147,7 +149,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   // 由近到远，一批到了就先出一批：身边的栏、树、宫殿 → 山和树 → 山顶的城
   const parts = {}; [parts.kit, parts.city] = await near1; const top = S.summit.y1; let castle = null; signal?.throwIfAborted();
   await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
-  await rest(); field = createField(root); plant(field, parts, { jewel: lace, lace, lowPower, keep }); centre.set(1e9, 0, 0); // 影子照现在站的地方重排
+  await rest(); field = createField(root, fine); const lily = heroUniforms(), { lotus } = plant(field, parts, { jewel: lace, lace, lowPower, keep, lily }); centre.set(1e9, 0, 0); // 影子照现在站的地方重排
   scene.onBeforeRender = (r, s, camera) => { field.update(camera, eye); castle?.update(camera.position); }; more?.();
   const [mountain, picture] = await far1; parts.mountain = mountain; rockMap.addEventListener('dispose', () => picture.close()); signal?.throwIfAborted();
   rockMap.image = picture; rockMap.needsUpdate = true; const stone = rock(uniforms, env.texture);
@@ -169,18 +171,24 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   const shore = seaGate({ x0: S.shore.half, z: 20, envMap: env.texture, lowPower, sand: (x) => shoreSand(x, 20) }); // 东岸往龙宫的宝路
   shore.traverse((o) => { if (o.isMesh) { keep(o.geometry); keep(o.material); } }); root.add(shore);
 
-  function update(tms, focus) {
-    uniforms.clock.value = (tms * .001) % 4000;
+  // 走近时多罗树换上高精度的（#783）
+  heroes = createHeroes({ root, lowPower, signal, bring, after, uniforms: fine }); const size = new T.Vector3(), pick = ({ peek, clock, sunDir }) => ({ peek, clock, sunDir });
+  heroes.add(planted({ key: '多罗树', file: 'tree-hero.js', form: 'tala', own: pick(uniforms), near: 11, far: 15, fade: 1100, tiers: { hero: { slots: 1, faces: 18200 }, mid: { slots: 2, faces: 7500 } }, spots: layout().filter((o) => o.part === 'tala').map(({ m, pair }) => { const e = m.elements; size.setFromMatrixScale(m); return { x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), scale: size.toArray(), pair: PAIRS.findIndex((p) => p[0] === pair[0] && p[1] === pair[1]) }; }) }));
+
+  heroes.soon(() => lotusBeds({ place: 'sumeru', list: lotus, low: lowPower, uniforms: lily, own: { ...pick(uniforms), grainMap: uniforms.grainMap }, keep: (x, z) => (z > -150 ? shoreSand(x, z) < SEA - .15 : POOLS.some((p) => Math.abs(x - p.x) < p.hx - .7 && Math.abs(z - p.z) < p.hz - .7)) })); // 海面和四个莲池的四色莲花
+
+  function update(tms, focus, camera) {
+    uniforms.clock.value = (tms * .001) % 4000; heroes.update(tms, focus, camera);
     npcs.update(tms, focus);
     if (!focus) return;
     follow(focus);
   }
   function dispose() {
-    npcs.dispose(); field.dispose(); scene.remove(root); scene.fog = old.fog; scene.onBeforeRender = old.before; delete scene.userData.ground; sun.shadow.dispose();
+    heroes.dispose(); npcs.dispose(); field.dispose(); scene.remove(root); scene.fog = old.fog; scene.onBeforeRender = old.before; delete scene.userData.ground; sun.shadow.dispose();
     renderer.toneMapping = old.tone; renderer.toneMappingExposure = old.exposure;
     Object.assign(renderer.shadowMap, { enabled: old.shadow, type: old.type, autoUpdate: old.auto });
     for (const list of Object.values(parts)) for (const g of list.values()) g.dispose();
     for (const o of new Set(trash)) o.dispose();
   }
-  return { update, dispose, far: 4200, prepass: {}, /* 先画深度（prepass.js） */ spots: SPOTS, npcs: npcs.group };
+  return { update, dispose, heroes, far: 4200, prepass: {}, /* 先画深度（prepass.js） */ spots: SPOTS, npcs: npcs.group };
 }

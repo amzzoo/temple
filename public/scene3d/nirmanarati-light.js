@@ -4,7 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { HALL, GROVES, REACH, EDGE_S } from '../shared/nirmanarati.js';
 import { PEEK } from './near-far.js';
-import { FIN_GLSL } from './finish.js';
+import { FIN_GLSL, FIN_UNPACK } from './finish.js';
 import { rgb, rnd, seedAt, TAU } from './yama-forms.js';
 import { glsl, OUT, sprayTexture } from './tushita-light.js';
 
@@ -70,13 +70,13 @@ export function materials(uniforms, low) {
   const make = (name, defs, vert, frag, { extra = {}, ...rest } = {}) => { const d = (low ? '#define FIN_LOW\n' : '') + defs.map((k) => `#define ${k}\n`).join(''), m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...uniforms, ...extra }, vertexShader: d + vert, fragmentShader: d + frag, ...rest }); m.name = name; return m; };
   // 宝石、金银、花瓣合用一个（kind 和兜率天一样：1 金银、.5 宝石、0 花瓣、.62 刻莲花；加 2 的照每一件自己的颜色染；颜色超过 1 的自己发光）
   // 白玉、颇梨上有一层慢慢流动的珠光：看的方向、高低不同，淡淡的粉、金、水色在变（设计：「變化」）
-  const jewel = (name, ...defs) => make(name, defs, `attribute float shine; varying vec3 col,lp,ln; varying float kd,vG; ${HEAD}
+  const jewel = (name, ...defs) => make(name, defs, `attribute float shine; varying vec3 col,lp,ln; varying float fo,kd,vG; ${HEAD}
     ${GROW.head}
-    void main(){ vec3 p=position,n=normal; vG=1.; lp=position; ln=normal; col=color; kd=shine>1.5?shine-2.:shine;
+    ${FIN_UNPACK}void main(){ vec3 p=position,n=normal; vG=1.; lp=position; ln=normal; col=color; float sh=shine; fo=finUnpack(sh,4.); kd=sh>1.5?sh-2.:sh; if(kd<.8&&max(color.r,max(color.g,color.b))<=1.) col*=pow(vec3(fo),vec3(.6,.74,.82)); // 金银的凹处在像素里算，别的照旧乘进颜色
       #ifdef USE_INSTANCING_COLOR
-        if(shine>1.5) col*=instanceColor;
+        if(sh>1.5) col*=instanceColor;
       #endif
-      ${GROW.vert}${PLACE}${CAST}}`, `varying vec3 col,lp,ln; varying float kd,vG; ${HEAD}${FIN_GLSL}${AIR}
+      ${GROW.vert}${PLACE}${CAST}}`, `#define FIN_CAST\n#define FIN_GILT vec3(1.2,.685,.21)\n#define FIN_EARTH vec3(.46,.31,.17)\nvarying vec3 col,lp,ln; varying float fo,kd,vG; ${HEAD}${FIN_GLSL}${AIR}
     void main(){
       #ifdef FLIP
         if(wpos.y<-.02) discard;
@@ -85,14 +85,14 @@ export function materials(uniforms, low) {
       #endif
       ${GROW.frag}
       vec3 V=normalize(EYE-wpos),N=normalize(nrm); if(dot(N,V)<0.) N=-N; float dist=distance(EYE,wpos);
-      float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02),metal=smoothstep(.75,.95,kd),soft=1.-smoothstep(.1,.4,kd),gem=1.-max(metal,soft);
+      float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02),metal=smoothstep(.75,.95,kd),soft=1.-smoothstep(.1,.4,kd),gem=1.-max(metal,soft); finOpen=mix(mix(fo,1.,.2*metal),1.,step(.001,lamp)); finFace=N;
       #ifdef PLAIN
-        vec3 c0=col;
+        finSort(col); vec3 c0=metal>.5?finCast(col,.58,.5):col; // 远处的金银照近处的平均
       #else
         float pale=smoothstep(.5,.75,min(col.r,min(col.g,col.b))/max(max(col.r,col.g),max(col.b,.01)));
-        vec3 c0=mix(finTone(col,wpos),col,min(1.,soft+step(.001,lamp)+pale*gem*.72+smoothstep(120.,360.,dist)));
+        vec3 c0=mix(finTone(col,wpos),col,min(1.,soft+step(.001,lamp)+pale*gem*.72+smoothstep(120.,360.,dist)*(1.-metal)));
         #ifndef FIN_LOW
-          N=finTurn(N,(.05+.12*metal)*(1.-soft)*(1.-smoothstep(30.,120.,dist)));
+          N=finTurn(N,(.05+.25*metal)*(1.-soft)*(1.-smoothstep(30.,120.,dist)));
           { float cut=step(.58,kd)*step(kd,.7)*(1.-smoothstep(18.,46.,dist)); if(cut>.0){ vec3 g=normalize(ln); vec2 q=vec2(dot(lp.xz,normalize(vec2(g.z,-g.x)+1e-5)),lp.y)/1.1,e=vec2(fract(q.x+.5),fract(q.y))-.5; float r=length(e),a=atan(e.y,e.x),pt=.35*(.76+.24*cos(a*8.)),w=.02+fwidth(q.y)*1.5;
             float hi=(1.-smoothstep(-w,w,r-pt))*(.45+1.6*r)*(1.-.5*smoothstep(.75,1.,abs(sin(a*4.))))+.7*(1.-smoothstep(.06,.06+w,r))+.6*(1.-smoothstep(.014,.014+w,abs(r-.43)));
             N=mix(N,finCarve(N,wpos,hi*.03),cut); c0*=1.-cut*.34*(1.-clamp(hi,0.,1.)); } }
@@ -100,8 +100,8 @@ export function materials(uniforms, low) {
       #endif
       vec3 R=reflect(-V,N); float nv=max(dot(N,V),0.),fr=pow(1.-nv,4.),nl=dot(N,LAMP),key=max(nl*.72+.28,0.),hot=pow(max(dot(R,LAMP),0.),mix(26.,60.,metal));
       c0*=mix(vec3(1.),.94+.075*cos(vec3(0.,2.1,4.2)+nv*4.5+wpos.y*.10+N.x*2.2+clock*.07),gem*(1.-lamp)); // 珠光
-      vec3 c=c0*(around(N)+${glsl(0xffeed4)}*key*.74); c=mix(c,c0*mirror(R)*.98+c0*hot*1.1+c*.24,metal*.88);
-      c+=gem*(c0*.10+mirror(R)*(.045+.42*fr)+hot*.32)+soft*c0*(.12+.34*max(0.,-nl)+.24*pow(1.-nv,2.))+c0*lamp*1.4;
+      vec3 c=c0*(around(N)+${glsl(0xffeed4)}*key*.74); if(metal>.5) c=finMetal(c0,N,V,finMirror(heaven(vec3(R.x,max(R.y,.02),R.z)),R,finRough),around(N),vec3(1.2,1.07,.84),LAMP); // 金银：和高精度件同一套（finish.js）
+      c+=gem*(c0*.10+(mirror(R)*(.045+.42*fr)+hot*.32)*mix(.35,1.,fo))+soft*c0*(.12+.34*max(0.,-nl)+.24*pow(1.-nv,2.))+c0*lamp*1.4;
       c=mix(c,${glsl(0xffe2a0)}*1.25,fresh*.85);
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true });
 
@@ -148,7 +148,7 @@ export function materials(uniforms, low) {
       { float r=length(p-vec2(0.,178.)); if(r<10.){ vec2 q=p-vec2(0.,178.); float a=atan(q.y,q.x); vec2 s=petal(r,a,4.,9.4,16.,0.),t=petal(r,a,1.6,6.,12.,.5); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xa9c9d2)},s.y),smoothstep(0.,.1,s.x)*step(0.,s.y)); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe2b8ae)},t.y),smoothstep(0.,.1,t.x)*step(0.,t.y)); gold=max(line(r-9.7,.07),max(line(s.x-.05,.04)*step(0.,s.y)*step(t.x,0.),max(line(t.x-.05,.04)*step(0.,t.y),line(r-1.6,.06)))); k*=.75; } } // 落脚处一朵嵌的莲
       gold*=.86; c=mix(c,${glsl(0xc79a52)},gold); k*=1.-.5*gold;
       vec3 o=c*(.68+${glsl(0xffeed4)}*.42);
-      float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),${glsl(0xa08a94)},shut); k*=1.-.35*shut;
+      float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),${glsl(0x7d6876)},shut); k*=1.-.35*shut;
       // 踩下去是软的：脚边陷下去一点，一圈涟漪慢慢散开（经「足踏則下，舉則還起」）
       float near=distance(p,peek.xz)*step(.5,peek.w); if(peek.w>.5&&near<15.){ float h=0.,dip=0.; for(int i=0;i<${low ? 3 : STEPS};i++){ vec4 s=steps[i]; float t=clock-s.z; if(s.w<=0.||t<0.||t>4.5) continue; float r=length(p-s.xy),x=r-.25-t*1.5; h+=cos(x*7.)*exp(-x*x*3.5)*exp(-t*1.05)*s.w; dip+=exp(-r*r*5.)*exp(-t*2.2)*s.w; }
         o+=h*vec3(.21,.19,.17); k=clamp(k*(1.-h*.45)-dip*.18,0.,1.); o*=1.-.30*dip; }

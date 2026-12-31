@@ -6,6 +6,11 @@ import { unpack } from './landscape.js';
 import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish, single } from './finish.js';
+import { createHeroes, lotusBeds, planted, whole } from './hero.js';
+import { FAR as LOTUS_FAR, WAS as LOTUS } from './lotus-far.js';
+import { DAY_BOXES, DAY_FAR } from './tree-far.js';
+import { RAIL_TINT, railFar, railRows } from './traya-rail-far.js';
+import { heroUniforms } from './near-far.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
 import { createField } from './traya-field.js';
@@ -23,22 +28,22 @@ import { CROWN, PAIRS, blossom, cloudTuft, dayTree, planting, treeCrown, treeWoo
 export { CLOUD_Y, CROWN, RIM };
 const PARTS = ['lily']; // 用到的经景模型，和 app.js 的预载名单一致（test/split-models.test.js）
 export const ROOFS = [C.lapis, C.teal, 0xd9a441, C.ruby, 0x5fa8d8, 0x8f5fb0, 0x3f8f6a]; // 瓦的颜色：紧邻的两座不一样
-const FINE = new Set(['tree-crown', 'tree-trunk', 'wall-foot', 'planter', 'day-tree-crown']); // 人走得到跟前、建得快的：手机近处也用最细的
+const FINE = new Set(['tree-crown', 'tree-trunk', 'wall-foot', 'day-tree-crown']); // 人走得到跟前、建得快的：手机近处也用最细的
 const TURN = [0, 1, 2, 3].map((k) => k * Math.PI / 2), TERRACE = 2.4;
 // 远景要看到几百米外，楼有三十到八十米高：realm.js 的镜头只画到 330 米、照平地的寺取景，画之前在这里放宽，画面往上移一点（人在画面下方，城门、天空看得全）
 export const VIEW = { near: .12, far: 1500, fov: 64, view: { enabled: true, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: -.075, width: 1, height: 1 } };
 
-export async function buildScene({ scene, renderer, lowPower, signal, first, later: soon, ground: stood, more }) { // later：自己的人到了；ground：看得到地面了；more()：身边的门廊、正面的殿好了，先淡入，不等两侧和远城（#758）
+export async function buildScene({ scene, renderer, lowPower, signal, first, later: soon, ground: stood, more, bring, after }) { // later：自己的人到了；ground：看得到地面了；more()：身边的门廊、正面的殿好了，先淡入，不等两侧和远城（#758）
   const kit = new Map(), fin = createFinish({ renderer, lowPower, signal }), near = lowPower ? .55 : 1;
   await Promise.all(PARTS.map(async (n) => { const r = await fetch(new URL(`../models/sutra-${n}.bin`, import.meta.url).href, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
   signal?.throwIfAborted();
-  const world = buildTrayastrimsa(), peek = { value: new T.Vector4() }, clock = { value: 0 }, stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
+  const world = buildTrayastrimsa(), peek = { value: new T.Vector4(0, 0, 0, 0) }, clock = { value: 0 }, fine = heroUniforms(), stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek, heroes: fine });
   // 贴图先叫下载，不抢地面和自己的人：南门的先，远城的接着
   const small = lowPower || !!renderer && !canSqueeze(renderer), breath = { value: 1 }, door = Promise.resolve(soon).then(() => picture(doorPicture(small), signal)), views = new Map(farPictures(small).map((u) => [u, door.then(() => picture(u, signal))])); for (const p of [door, ...views.values()]) p.catch(() => {}); // 失败在等的地方报
   await fin.rest(); const { trees, planters, flowers } = planting(lowPower), size = lowPower ? 512 : 1024;
   await fin.rest(); const touch = await fin.rest.run(contacting({ x0: -PLAN, x1: PLAN, z0: -PLAN, z1: PLAN }, solidsOf(Object.fromEntries(Object.entries(world.blocks).filter(([k]) => !/^(corner|hall|rail|pool)/.test(k)))), size));
   await fin.rest(); const plan = await fin.rest.run(planTexture(size, trees)); await fin.rest(); const tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan, near: touch.map }; await fin.rest();
-  const mat = materials({ fin, tex, peek, clock, area: touch.area }), root = new T.Group(), field = createField(root); root.name = 'trayastrimsa'; scene.add(root);
+  const mat = materials({ fin, tex, peek, clock, area: touch.area, heroes: fine }), root = new T.Group(), field = createField(root, G); root.name = 'trayastrimsa'; scene.add(root);
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
   // 一种东西：make(2 近 | 1 中 | 0 远)，r0、r1 是换的距离，没有 r1 就只有近、中两种；手机多半只有中、远两种，圈也小；end 以外看不到了，不画
   // 有画面时：大件最细的一种先用中的顶着，场景先出来，细的一件件后补（later）
@@ -109,17 +114,18 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   for (const [k, [rows, tint]] of Object.entries(heaps)) await put('stones-' + k, (l) => F.stoneStack(k, l), rows, 55, -1, tint);
   await put('parasols', F.parasol, shades, 50);
   // 莲：难陀池五色「青黃赤白、紅縹雜色」；门里的池
-  seedAt(41); const pads = [], hues = [0x6fa8ee, 0xf5cf57, 0xe75a5a, 0xffffff, 0xf0a3c8];
+  seedAt(41); const pads = []; // 颜色：青黄赤白粉，照走近时那一种远看的平均（lotus-far.js）
   for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 1.4 + Math.sqrt(i / 90) * 14.5, x = Math.cos(a) * r, z = Math.sin(a) * r, m = Math.max(Math.abs(x), Math.abs(z)); if (m > 11.6 || Math.min(Math.abs(x), Math.abs(z)) < 3 && m > 9) continue; pads.push([POOL.x + x, -.8, POOL.z + z, a, span(1.1, 2.3)]); }
   for (const c of PONDS) for (let i = 0; i < 16; i++) pads.push([c.x + span(-1, 1) * (c.hx - 1.8), .34, c.z + span(-1, 1) * (c.hz - 1.8), rnd() * 6, span(.8, 1.4)]);
-  const lily = kit.get('lily'), dyed = new Float32Array(lily.attributes.position.count * 3); for (let i = 0; i < dyed.length; i += 3) dyed[i] = 50; lily.setAttribute('mark', new T.BufferAttribute(dyed, 3)); // 50：照每一朵的颜色染
-  await fin.rest(); field.add('lotus', mat.stone, [[kit.get('lily'), 75 * near]], pads, pads.map((_, i) => hues[i % 5]));
+  const petals = kit.get('lily'), dyed = new Float32Array(petals.attributes.position.count * 3); for (let i = 0; i < dyed.length; i += 3) dyed[i] = 50; petals.setAttribute('mark', new T.BufferAttribute(dyed, 3)); // 50：照每一朵的颜色染
+  await fin.rest(); const lily = heroUniforms(); field.add('lotus', mat.stoneOf(lily), [[kit.get('lily'), 75 * near]], pads, pads.map((_, i) => LOTUS_FAR.traya[i % 5]));
   // ---- 树、昼度树、花 ----
   for (const [x, , z, a] of bays) for (const [r, k] of [[.75, 0], [F.OUT + .75 - F.DEEP, 2]]) for (const u of [-3.6, 3.6]) trees.push({ x: x + Math.sin(a) * r + Math.cos(a) * u, z: z + Math.cos(a) * r - Math.sin(a) * u, y: .2, s: span(.62, .85), r: rnd() * 6, pair: PAIRS[(u > 0 ? 1 : 0) + k] }); // 墙脚栏楯里一排小树
   const at = trees.map((t) => [t.x, t.y ?? .5, t.z, t.r, t.s]), day = [0, 1, 2].map(dayTree);
-  await put('planter', F.planter, planters, 40, -1, null, mat.stone, 260); await put('tree-trunk', treeWood, at, 34, -1, trees.map((t) => t.pair[0]), mat.stone, 260); await put('tree-crown', treeCrown, at, 24, 80, trees.map((t) => t.pair[1]), mat.leaf);
+  field.add('planter', mat.stone, [[F.planter(), 260]], planters); const rails = railRows(), railed = heroUniforms(); await fin.rest(); field.add('planter-rail', mat.stoneOf(railed), [[railFar(), lowPower ? 26 : 44]], rails.map((b) => [b.x, b.y, b.z, b.turn, b.len / 4, 1, 1]), rails.map((b) => RAIL_TINT[b.pair])); // 行树外圈、善法堂前大路两边的七宝栏楯、罗网
+  await put('tree-trunk', treeWood, at, 34, -1, trees.map((t) => t.pair[0]), mat.stone, 260); await put('tree-crown', treeCrown, at, 24, 80, trees.map((t) => t.pair[1]), mat.leaf);
   await put('day-tree', (l) => day[l].wood, [[TREE.x, 0, TREE.z]], 60, 160); seedAt(51); const puffs = day[2].clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]);
-  await put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => [0xe8604c, 0xf08a5a, 0xf5b46a, 0xe2506a, 0xf7c9a0][Math.floor(rnd() * 5)]), mat.leaf);
+  await put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => DAY_FAR[Math.floor(rnd() * 5)]), mat.bloom);
   await fin.rest(); field.add('flowers', mat.flower, [[blossom(), 62 * near]], flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), flowers.map((f) => f[3]));
 
   // ---- 罗网：堂的四面、墙檐下；只在头顶以上 ----
@@ -137,6 +143,13 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   root.add(veils(falls, tex, clock));
 
   root.add(stairs.group); // 三道宝阶
+  const heroes = createHeroes({ root, lowPower, signal, bring, after, uniforms: fine }); heroes.add(stairs.hero); // 走近时换上高精度的（#783）：宝阶的栏楯、行树、行树外圈的栏楯、昼度树
+  heroes.add(planted({ key: '行树', file: 'tree-hero.js', form: 'row', own: { peek, clock }, near: 12, far: 16, fade: 1100, tiers: { hero: { slots: 1, faces: 30000 }, mid: { slots: 1, faces: 7800 } }, spots: trees.map((t) => ({ x: t.x, y: t.y ?? .5, z: t.z, turn: t.r, scale: [t.s, t.s, t.s], pair: PAIRS.indexOf(t.pair) })) }));
+  heroes.add(planted({ key: '七宝栏楯', file: 'traya-rail-hero.js', own: { peek, clock }, uniforms: railed, light: true, near: 9, far: 13, preload: 32, free: 44, fade: 900, tiers: { hero: { slots: 6, faces: 18000 }, mid: { slots: 6, faces: 4200 } }, spots: rails.map((b) => ({ ...b, mid: 1.8, size: 2.9, boxes: [[b.x, b.y, b.z, .05, .05, .05]] })) })); // 只有身边 6 格是细的
+  heroes.add(whole({ key: '帝释御座', file: 'traya-seat-hero.js', at: { x: HALL.x, y: .06, z: HALL.z }, reach: [.05, .1, .05], near: 20, far: 24, fade: 900, own: { peek, clock }, tiers: { hero: { slots: 1, faces: 39000 }, mid: { slots: 1, faces: 11000 } }, was: () => root.children.filter((o) => /^throne(-|$)/.test(o.name)) }));
+  heroes.add(planted({ key: '昼度树', file: 'day-hero.js', own: { peek, clock }, alone: true, near: 36, far: 42, fade: 1600, tiers: { hero: { slots: 1, faces: 79300 }, mid: { slots: 1, faces: 17500 } }, was: () => root.children.filter((o) => /^day-tree/.test(o.name)), spots: [{ x: TREE.x, y: 0, z: TREE.z, boxes: DAY_BOXES.map(([x, y, z, ...r]) => [TREE.x + x, y, TREE.z + z, ...r]) }] }));
+  heroes.soon(() => lotusBeds({ place: 'traya', low: lowPower, uniforms: lily, own: { peek, clock }, list: pads.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.traya.kinds[i % 5]; return { kind, tone, x, y, z, turn, size: s * LOTUS.traya.r }; }), // 难陀池和门里的池
+    keep: (x, z) => { const u = Math.abs(x - POOL.x), v = Math.abs(z - POOL.z), m = Math.max(u, v); return m < 11.9 && !(Math.min(u, v) < 3 && m > 9) || PONDS.some((c) => Math.abs(x - c.x) < c.hx - 1 && Math.abs(z - c.z) < c.hz - 1); } }));
   const clouds = scenery(field, mat.stone); seedAt(64);
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275 || z > G && Math.abs(x) < 34) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);
@@ -161,16 +174,16 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
 
   return {
-    root, field, prepass: {}, // 先画深度（prepass.js）
-    update(tms, focus) {
+    root, field, heroes, prepass: { skip: (o) => /-far$|^stairs-(step|slab|link|root)/.test(o.name) }, // 先画深度（prepass.js）；最粗的一档和踏步挡不住什么，不做替身：各处省 0.2 到 1 毫秒，画面一点不变（#783）
+    update(tms, focus, camera) {
       clock.value = tms * .001; far.update(tms);
-      if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus); } else peek.value.w = 0;
+      if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus, camera); } else peek.value.w = 0; heroes.update(tms, focus, camera);
       const a = ((Date.now() / 3600000 + 8) % 24 - 6) / 24 * Math.PI * 2; sky.sun.value.set(Math.cos(a), 0, Math.sin(a)); // 日绕须弥一圈是一天：早上在东，中午在南
       drift(motes, .5 * Math.sin(tms * .0004));
     },
     dispose() {
-      far.dispose(); arch.userData.map.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
-      for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose();
+      far.dispose(); arch.userData.map.dispose(); heroes.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose?.();
       env?.dispose(); delete scene.userData.ground; Object.assign(scene, look);
     },
   };

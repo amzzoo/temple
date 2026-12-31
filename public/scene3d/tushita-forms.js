@@ -240,20 +240,6 @@ export function tierRows() {
   return w.map((v, i) => { const h = v * k, t = i / (n - 1), o = { y, h, t, r: ((TOWER.r - 6) * (1 - t) ** 1.42 + 4.2 * (1 - t * .45)) * (1 + .10 * cos((i % 7) / 6 * PI)) }; y += h; return o; });
 }
 // 一重：半径 1、高 1。中间是亮着的宝阁，外面一圈栏楯；檐是翘的
-export function tier(fin, n, fine) {
-  const m = new Form(fin), nn = fine ? n * 2 : n, seg = PI / n, TG = GEM + TINT, lo = rgb(0xf0cf95, 1.03), hi = rgb(0xfdeecd, 1.24), v = rgb(WHITE), curve = fine ? [[-.5, .42], [-.36, .5], [0, .56], [.36, .5], [.5, .42]] : [[-.5, .42], [-.26, .53], [.26, .53], [.5, .42]];
-  m.lathe(0, 0, 0, [[.76, .02, WHITE, .5], [.965, .02, WHITE, .62]], n, TG).lathe(0, 0, 0, [[1.0, .055, GOLD], [.985, .13, GOLD], [.93, .13, GOLD]], nn, METAL).lathe(0, 0, 0, [[.965, .02, WHITE, .8], [1.0, .055, WHITE, 1]], n, TG).lathe(0, .13, 0, [[.80, 0, WHITE, .42], [.80, .48, WHITE, .75]], n, TG);
-  for (let k = 0; k < n; k++) { // 每一间：两根细柱中间一扇亮的圆拱
-    const a = (k + .5) / n * TAU, c = cos(a), s = sin(a), half = .80 * sin(seg), ap = .80 * cos(seg) + .006, P = (u, y, d = 0) => [c * (ap + d) - s * u * half, y, s * (ap + d) + c * u * half];
-    m.tri(P(-.5, .16), P(.5, .16), P(.5, .42), lo, lo, hi); m.tri(P(-.5, .16), P(.5, .42), P(-.5, .42), lo, hi, hi); for (let j = 1; j + 1 < curve.length; j++) m.tri(P(...curve[0]), P(...curve[j + 1]), P(...curve[j]), hi, hi, hi);
-    for (const [u0, u1] of [[-1, -.74], [.74, 1]]) m.quad(P(u0, .13, .03), P(u1, .13, .03), P(u1, .6, .03), P(u0, .6, .03), v, v, TG);
-  }
-  m.lathe(0, .60, 0, [[.80, 0, WHITE, .45], [.985, .03, WHITE, .6]], n, TG).lathe(0, .60, 0, [[1.035, .055, GOLD], [1.03, .10, GOLD]], nn, METAL).lathe(0, .60, 0, [[.985, .03, WHITE, .8], [1.035, .055, WHITE, 1]], n, TG).lathe(0, .70, 0, [[1.03, 0, WHITE, .72], [.93, .06, WHITE, .84], [.84, .17, WHITE, .98], [.78, .30, WHITE]], nn, TG);
-  // 栏楯：上下两道、一根根望柱，柱头一颗珠（经「一一欄楯萬億梵摩尼寶所共合成」）
-  for (const [y, w] of fine ? [[.36, .016], [.24, .010]] : [[.34, .02]]) m.lathe(0, y, 0, [[.955, -w, GOLD], [.978, 0, GOLD], [.955, w, GOLD]], nn, METAL);
-  const posts = n * (fine ? 2 : 1); for (let k = 0; k < posts; k++) { const a = k / posts * TAU; m.lathe(cos(a) * .965, .12, sin(a) * .965, [[.008, 0, WHITE], [.008, .26, WHITE], [.017, .29, 0xe6eef4, 1.12], [.001, .36, 0xe6eef4, 1.2]], 3, GEM); }
-  return m.done();
-}
 export const TIER_HUES = [0x8c99cd, 0x9aaad6, 0xaabcdf, 0xbccee8, 0xd0dfee, 0xe3ecf2, 0xf6f4ee]; // 淡淡的紫绀琉璃，往上慢慢变成白玉
 export const PEARL_Y = TOWER.y - 17; // 额珠挂在宫底下多高
 // 每七重托着一圈仰莲（设计）：半径 1，瓣尖朝外往上翘
