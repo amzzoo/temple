@@ -1,6 +1,6 @@
 // 静山寺 · 龙宫大殿的师子座，高精度的形体（#783）。经（海龙王经请佛品）：「立師子之座……皆以眾寶而合成，敷無數百千天繒，以為綩綖」。
 // 轮廓、尺寸、原点、方向照 naga-parts.js 的 throne() 和场景里叠在上面的三层天缯（原来放大 1.7 倍，这里已经乘进去）；线脚、莲瓣、嵌宝、师子的样子、天缯的褶子是设计。座空着，不放像；师子是兽。
-import { Profile, Shape, TAU, add, circle, clamp, dot, maps, mix, rect, rounded, smooth, sub } from './carve-kit.js';
+import { Profile, Shape, TAU, add, circle, clamp, dot, maps, mix, model, rect, rounded, smooth, sub } from './carve-kit.js';
 
 export const SCALE = 1.7;
 const PI = Math.PI, GOLD = [.74, .345, .06], DARK = [.40, .165, .028], NAVY = 0x123a86, BLUE = 0x1b52a4, TEAL = 0x17706e, JADE = 0x8fc0a4, SHELL = 0xf0e4d0, CORAL = 0xb52a30, AGATE = 0x7a2430, ICE = 0x8fd0dc;
@@ -8,8 +8,8 @@ const cast = { c: GOLD, rep: 1.4 }, worn = { k: 'bright', c: GOLD, rep: 1.4 }, s
 
 // ---------- 师子：蹲着，朝 +z，约九十厘米高（放大前） ----------
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
-const egg = (p, c, r) => { const x = (p[0] - c[0]) / r[0], y = (p[1] - c[1]) / r[1], z = (p[2] - c[2]) / r[2], k = Math.hypot(x, y, z), g = Math.hypot(x / r[0], y / r[1], z / r[2]); return g < 1e-6 ? -Math.min(...r) : k * (k - 1) / g; };
-const limb = (p, a, b, r, s) => { const d = sub(b, a), t = clamp(dot(sub(p, a), d) / dot(d, d)); return Math.hypot(...sub(p, add(a, d, t))) - mix(r, s, t); };
+const egg = (p, c, r) => { const x = (p[0] - c[0]) / r[0], y = (p[1] - c[1]) / r[1], z = (p[2] - c[2]) / r[2], k = Math.sqrt(x * x + y * y + z * z), a = x / r[0], b = y / r[1], c1 = z / r[2], g = Math.sqrt(a * a + b * b + c1 * c1); return g < 1e-6 ? -Math.min(...r) : k * (k - 1) / g; };
+const limb = (p, a, b, r, s) => { const d = sub(b, a), q = sub(p, a), t = clamp(dot(q, d) / dot(d, d)), e = add(q, d, -t); return Math.sqrt(dot(e, e)) - mix(r, s, t); };
 const CURLS = []; for (const [z, r, n, s, o] of [[.215, .150, 11, .040, 0], [.150, .184, 13, .046, .5], [.070, .196, 13, .050, 0], [-.015, .176, 11, .052, .5], [-.085, .118, 8, .054, 0]]) for (let i = 0; i < n; i++) { const a = -PI / 2 + (i + o) / n * TAU; CURLS.push([Math.cos(a) * r, .645 + Math.sin(a) * r * 1.0, z, s]); }
 for (const [y, n, z] of [[.43, 4, .185], [.375, 3, .205], [.32, 2, .205]]) for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * .066; CURLS.push([x, y, z - x * x * 3, .038]); }
 function beast(p) { // → 离表面多远、毛、口里
@@ -18,15 +18,16 @@ function beast(p) { // → 离表面多远、毛、口里
   d = smin(d, egg(q, [.155, .036, .0], [.05, .036, .1]), .03); d = smin(d, limb(q, [.105, .42, .09], [.122, .21, .14], .07, .055), .05); d = smin(d, limb(q, [.122, .21, .14], [.12, .06, .19], .053, .045), .02); d = smin(d, egg(q, [.12, .037, .222], [.062, .039, .072]), .02);
   for (const t of [-.032, 0, .032]) { d = smin(d, egg(q, [.12 + t * 1.15, .028, .274], [.02, .026, .03]), .005); d = smin(d, egg(q, [.155 + t, .024, .088], [.016, .022, .024]), .006); } // 趾
   const t = [p[0], p[1], p[2]]; let tail = limb(t, [0, .1, -.33], [.09, .27, -.405], .026, .028); tail = smin(tail, limb(t, [.09, .27, -.405], [.075, .45, -.405], .028, .03), .02); d = smin(d, tail, .02); let tuft = egg(t, [.03, .57, -.375], [.05, .115, .05]); tuft -= .008 * Math.sin(p[1] * 90 + Math.atan2(p[2] + .375, p[0] - .03) * 3);
-  let hair = smin(egg(q, [0, .645, .06], [.185, .185, .165]), tuft, .001); for (const [cx, cy, cz, r] of CURLS) { const a = p[0] - cx, b = p[1] - cy, c = p[2] - cz, l = Math.hypot(a, b, c); if (l > r * 2.2) { hair = Math.min(hair, l - r * 1.1); continue; } const w = Math.hypot(a, b), g = l - r - .0045 * Math.cos(w / r * 7.5 - Math.atan2(b, a) * (cx < 0 ? -1 : 1)); hair = smin(hair, g, .007); } // 一卷一卷的鬣
+  let hair = smin(egg(q, [0, .645, .06], [.185, .185, .165]), tuft, .001); for (const [cx, cy, cz, r] of CURLS) { const a = p[0] - cx, b = p[1] - cy, c = p[2] - cz, l = Math.sqrt(a * a + b * b + c * c); if (l > r * 2.2) { hair = Math.min(hair, l - r * 1.1); continue; } const w = Math.sqrt(a * a + b * b), g = l - r - .0045 * Math.cos(w / r * 7.5 - Math.atan2(b, a) * (cx < 0 ? -1 : 1)); hair = smin(hair, g, .007); } // 一卷一卷的鬣
   let head = egg(q, [0, .665, .17], [.125, .12, .118]); head = smin(head, egg(q, [.046, .606, .292], [.06, .05, .076]), .02); head = smin(head, egg(q, [0, .662, .28], [.048, .046, .092]), .025); head = smin(head, egg(q, [0, .647, .37], [.042, .026, .022]), .008); // 头、吻、鼻
   head = smin(head, limb(q, [.02, .712, .292], [.105, .772, .2], .025, .019), .016); head = smin(head, egg(q, [.1, .62, .2], [.045, .055, .065]), .03); head = Math.max(head, -egg(q, [.06, .69, .29], [.03, .017, .03])); // 眉（往外挑）、颊、眼窝
   const jaw = egg(q, [0, .53, .255], [.062, .026, .085]); head = smin(head, jaw, .008); const mouth = egg(q, [0, .567, .335], [.066, .017, .1]); head = Math.max(head, -mouth); head = smin(head, limb(q, [.13, .8, .1], [.148, .868, .1], .036, .016), .012); head = Math.max(head, -egg(q, [.14, .83, .125], [.018, .036, .022]));
   return [Math.min(smin(d, hair, .012), smin(head, hair, .008)), hair - Math.min(d, head), mouth];
 }
+const CUT = new Map(); // 前面一对、后面一对各刻一次
 export function lion(m, low, h) {
   const body = { k: 'bright', c: GOLD, rep: 1.6 }, hair = { k: 'bright', c: DARK, rep: 1.6 }, red = { k: 'stone', c: CORAL };
-  m.solid((p) => beast(p)[0], [[-.29, -.03, -.47], [.29, .93, .43]], h, (p) => { const [, h, w] = beast(p); return { ink: !low && w < .012 ? red : h < .004 ? hair : body }; });
+  if (!CUT.has(h)) CUT.set(h, model((p) => beast(p)[0], [[-.29, -.03, -.47], [.29, .93, .43]], h, (p) => { const [, h, w] = beast(p); return { ink: !low && w < .012 ? red : h < .004 ? hair : body }; })); m.stamp(CUT.get(h));
   for (const s of [-1, 1]) { const y = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }; m.at({ o: [s * .058, .691, .266], ...y }, () => m.ball(.0215, { k: 'gem', c: 0xc87818 }, low ? 5 : 8, low ? 3 : 5)); m.at({ o: [s * .06, .69, .2795], ...y }, () => m.ball(.011, { k: 'stone', c: 0x0a0806 }, 6, 3)); // 琥珀的眼
     if (!low) for (const [x, v, l] of [[.036, .578, -.026], [.034, .552, .022]]) m.at({ o: [s * x, v, .335], x: [1, 0, 0], y: [0, l / .0085, 0], z: [0, 0, 1] }, () => m.ball(.0085, { k: 'stone', c: SHELL }, 4, 3)); } // 牙
 }
