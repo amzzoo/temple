@@ -101,6 +101,9 @@ vec3 shine(Skin s,vec3 V){
   #ifdef FAR
     c=mix(c,afar(s,V),FAR.x*smoothstep(6.,24.,distance(cameraPosition,wpos)));
   #endif
+  #ifdef GAIN
+    c*=uGain;
+  #endif
   return veil(c,wpos);
 }`;
 const PLACES = { sky: [SKY, 'vec3(.86,.50,.165)'], sea: [SEA, 'vec3(.72,.34,.06)'], tushita: [TUSHITA, 'vec3(.74,.46,.15)'], traya: [TRAYA, 'vec3(.80,.44,.10)'] }; // 光、嵌的金
@@ -108,14 +111,15 @@ const PLACES = { sky: [SKY, 'vec3(.86,.50,.165)'], sea: [SEA, 'vec3(.72,.34,.06)
 // air：景里的 GLSL（'sky' 用 yama-light.js 的 AIR，'sea' 用 naga-water.js 的 WATER + LIGHT，'tushita' 用 tushita-light.js 的 AIR，'traya' 用 traya-look.js 的 SKY 和雾）
 // sheer：薄纱，透光（帐身），不写深度
 // far：[换多少, 四面的光, 斜光, 反光, 金的红, 绿, 蓝]，走远了换成平均颜色（只有忉利天的楼阁给；座、塔不给，照旧）
+// uniforms.uGain：红绿蓝各乘多少，换上时和原来那份的平均颜色对齐；场景要才给
 export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false, fade = null, sheer = false, far = null }) {
   const sea = place === 'sea', mine = {}; for (const [k, v] of Object.entries(uniforms)) mine[k] = v; mine.peek ??= { value: new T.Vector4() }; mine.uCarve = { value: map };
   const share = `varying vec3 wpos,vN,vC; varying vec2 vU,vK; flat varying vec2 vKind; ${sea ? 'varying vec4 vD,vW; ' : ''}`;
   const m = new T.ShaderMaterial({
-    uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, transparent: sheer, depthWrite: !sheer, defines: { ...(far ? { FAR: `vec4(${far.slice(0, 4).map((v) => v.toFixed(3)).join()})`, FARGOLD: `vec3(${far.slice(4).map((v) => v.toFixed(3)).join()})` } : {}), ...(sheer ? { SHEER: '' } : {}), ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
+    uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, transparent: sheer, depthWrite: !sheer, defines: { ...(uniforms.uGain ? { GAIN: '' } : {}), ...(far ? { FAR: `vec4(${far.slice(0, 4).map((v) => v.toFixed(3)).join()})`, FARGOLD: `vec3(${far.slice(4).map((v) => v.toFixed(3)).join()})` } : {}), ...(sheer ? { SHEER: '' } : {}), ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
     vertexShader: `#define AT_VERTEX\n${share}attribute vec3 color; attribute vec4 aKind; ${fade?.vert.head ?? ''}${sea ? air : ''}
       void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=mat3(modelMatrix)*normal; vC=color; vU=uv; vKind=aKind.xy; vK=aKind.zw/255.; ${sea ? 'Place s=place(wpos); vD=s.fire; vW=s.way; ' : ''}gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`, // 换完的一边由 fade 把 gl_Position 收到画面外，所以放在最后
-    fragmentShader: `precision highp sampler2DArray; ${share}uniform vec4 peek; ${fade?.frag.head ?? ''}${air}\nconst vec3 GILT=${PLACES[place][1]};\n${SKIN}${PLACES[place][0]}
+    fragmentShader: `precision highp sampler2DArray; ${share}uniform vec4 peek; ${uniforms.uGain ? 'uniform vec3 uGain; ' : ''}${fade?.frag.head ?? ''}${air}\nconst vec3 GILT=${PLACES[place][1]};\n${SKIN}${PLACES[place][0]}
       void main(){ ${fade?.frag.body ?? ''}
         #ifdef PEEL
           if(wpos.y>peek.y-1.9){ ${PEEK} }
