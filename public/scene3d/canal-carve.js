@@ -34,11 +34,11 @@ export function reach(low = false) {
   }
   m.tag('water', () => m.sheet(low ? 2 : 4, low ? 4 : 10, (u, v) => ({ p: [mix(-1, 1, u) * (HALF + .02), WATER, v], n: [0, 1, 0], uv: [mix(-1, 1, u) * HALF, v * L] }), { ink: sea, flip: true })); return m;
 }
-// 远处用的：两道渠沿、水、四颗珠，一段 110 面，手机 54；断口、半圆的头和近的对得上
+// 远处用的：两道渠沿、水、四颗珠，一段 134 面，手机 54；断口、半圆的头和近的对得上。珠、宝石、莲瓣、金线在着色器里画（canal-material.js 的 FAR）：uv 的 v = 第几条（0 里壁、1 珠、2 宝石、3 外壁）＋横着走到哪里
 export function far(end = false, low = false) {
-  const m = new Shape(), P = low ? [[HALF, 0], [HALF + .02, .46], [HALF + .36, .48], [3.13, .47], [OUTER, 0]] : [[HALF, 0], [HALF, .44], [HALF + .10, .47], [HALF + .36, .48], [3.13, .47], [3.14, .40], [OUTER, 0]], K = low ? [glass, glass, gold, glass] : [glass, gold, glass, gold, glass, glass], n = end ? 8 : low ? 2 : 3;
-  for (const e of end ? [1] : [-1, 1]) { K.forEach((ink, i) => m.sheet(n, 1, (u, v) => { const [r, y] = P[i + v]; return { p: end ? [cos(u * PI) * r, y, sin(u * PI) * r] : [e * r, y, u], uv: [u * LONG, .5], ao: v || i ? 1 : .6 }; }, { ink, flip: e < 0 || end }));
-    if (!end) for (const z of [.25, .75]) m.at({ o: [e * 2.79, low ? .48 : .78, z], x: [1, 0, 0], y: [0, low ? 1.8 : 1, 0], z: [0, 0, 1 / LONG] }, () => (low ? m.ball(.3, pearl, 4, 1, { half: true }) : m.ball(.25, pearl, 4, 2))); }
+  const m = new Shape(), P = [[HALF, 0], [HALF + .02, .46], [HALF + .36, .48], [3.13, .47], [OUTER, 0]], n = end ? 8 : low ? 2 : 3;
+  for (const e of end ? [1] : [-1, 1]) { for (let i = 0; i < 4; i++) m.sheet(n, 1, (u, v) => { const [r, y] = P[i + v]; return { p: end ? [cos(u * PI) * r, y, sin(u * PI) * r] : [e * r, y, u], uv: [u * (end ? 5.6 : LONG), i + .001 + v * .998], ao: v || i ? 1 : .6 }; }, { ink: glass, flip: e < 0 || end });
+    if (!end) for (const z of [.25, .75]) m.at({ o: [e * 2.79, low ? .48 : .80, z], x: [1, 0, 0], y: [0, low ? 1.8 : 1, 0], z: [0, 0, 1 / LONG] }, () => (low ? m.ball(.3, pearl, 4, 1, { half: true }) : m.ball(.26, pearl, 5, 3))); }
   m.sheet(end ? 8 : 1, end ? 1 : 3, (u, v) => { if (!end) return { p: [mix(-1, 1, u) * HALF, WATER, v], n: [0, 1, 0], uv: [mix(-1, 1, u) * HALF, v * LONG] }; const a = u * PI, r = v * HALF; return { p: [cos(a) * r, WATER, sin(a) * r], n: [0, 1, 0], uv: [cos(a) * r, -sin(a) * r] }; }, { ink: sea, flip: !end }); return m;
 }
 // 渠的外头：半圆的一弯；x 横着，z 往外 0…1 = 半圆

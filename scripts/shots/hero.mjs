@@ -1,6 +1,7 @@
 // 靠近时换上高精度的一件（#783）：同一个机位、同一格画面，「原来／高精度」对比图、面数、一格多久（连画 8 格，两种轮流量）；走过去时停不停；换的时候看不看得出
-//   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/hero.mjs <输出文件夹> [phone 接着量手机画质] [nowalk 不走] [bare 先不换高精度走一遍，分得出是谁停的] [go=yama,naga 接着看别的地方] [only 只看 go= 写的]
+//   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/hero.mjs <输出文件夹> [phone 接着量手机画质] [nowalk 不走] [bare 先不换高精度走一遍，分得出是谁停的；手机那一轮就不走] [go=yama,naga 接着看别的地方] [only 只看 go= 写的]
 import fs from 'node:fs'; import { gzipSync } from 'node:zlib'; import path from 'node:path';
+import { flyHeight } from '../../shared/room.js';
 import { HALL as NH, TREES as NT } from '../../shared/nirmanarati.js';
 const tree = NT.reduce((a, b) => (Math.hypot(b[0], b[1] - 100) < Math.hypot(a[0], a[1] - 100) ? b : a)), NIR = { hall: [NH.x, NH.z], tree, from: [NH.x, NH.z + 60], to: [NH.x, NH.z + 17], away: [NH.x, NH.z + 120], hide: [NH.x, NH.z + 34] }; // tree：离落脚处近的一棵
 const PLACES = { trayastrimsa: { // 走过去的路：从哪里到哪里；hide：换回原来的地方；film：拍换的那一下；机位：[名字, x, z, 往哪边看, 俯仰, 多远]
@@ -15,7 +16,7 @@ const PLACES = { trayastrimsa: { // 走过去的路：从哪里到哪里；hide�
   'sumeru:莲': { views: [['莲池', -41, -211, 0, .3, 5], ['莲池近看', -34, -212.3, .5, .35, 2.4]] },
   'trayastrimsa:莲': { views: [['难陀池', 169.5, 186.5, 0, .3, 6.6], ['难陀池近看', 160, 186, .2, .32, 2.6]] },
   'yama:莲': { views: [['云处莲池', -40, 143, 0, .3, 6.6], ['云处莲池近看', -34, 142.4, .3, .32, 2.6]] },
-  'tushita:渠': { from: [104, -62], to: [91.8, -95.9], away: [0, 60], hide: [104, -62], film: 0, look: .38, views: [['渠边', 91.8, -95.9, .59, .05, 3], ['黄的一条', -48.6, -152.4, 3.01, .05, 3], ['渠头', 80.6, -81.9, -1.02, .12, 5], ['宝花仰看', 43, -75, .71, -.28, 6.6], ['飞到宝花前', 39, -79, .69, .05, 5, 27], ['飞在宝宫旁', 54, -108, .54, .05, 5, 34]] },
+  'tushita:渠': { from: [104, -62], to: [91.8, -95.9], away: [0, 60], hide: [104, -62], film: 0, look: .38, views: [['渠边', 91.8, -95.9, .59, .05, 3], ['渠头', 80.6, -81.9, -1.02, .12, 5], ['飞到宝花前', 39, -79, .69, .12, 6, 30], ['飞近宝花', 34, -83.5, .55, .2, 4, 31], ['飞在宝宫旁', 54, -108, .54, .05, 5, 34]] },
   'naga:树': { views: [['思夷华树', -6, 57, .48, .05, 6.6], ['树下仰看', -6, 57, .48, -.28, 3], ['花跟前', -6, 57, 3.14, .75, 9.5]] },
   sumeru: { views: [['多罗树', -8, 2, .9, 0, 6.6], ['多罗树近看', -6, -112, .9, 0, 6.6], ['多罗树叶下', -7, -112, 1.2, -.4, 2.4]] } };
 const ONE = `((l)=>l.find(s=>s.on)??l.find(s=>s.shown)??[...l].sort((a,b)=>a.d-b.d)[0])(__js.scene.debug.heroes.state())`; // 现在说的是哪一件：换上的，没有就最近的
@@ -40,14 +41,15 @@ export default async function ({ app, ev, send, until, sleep, args: [dir, ...fla
   fs.mkdirSync(dir, { recursive: true }); const room = app.room, has = (f) => flags.includes(f), save = (name, url) => fs.writeFileSync(path.join(dir, name + '.jpg'), Buffer.from(url.split(',')[1], 'base64')); let me = await ev('__js.S.me');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   let place; const p = () => room.people.get(me);
-  const put = (x, z, yaw = -1.57, pitch = .155, dist = 6.6, fh = 0) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now(), fly: fh > 0, fh }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now(),fly:${fh > 0},fh:${fh}});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
+  const put = async (x, z, yaw = -1.57, pitch = .155, dist = 6.6, fh = 0, high = 40) => { // fh：停在离地几米（最高飞 high 米的图）：离落脚处多远就飞多高，所以每 50 毫秒重新从这里出发，一直停在半空
+    let left = 0; while (fh && left < 200 && flyHeight(left, high) < fh) left += .5; const go = `(()=>{clearInterval(window.__hover);window.__hover=${fh ? `setInterval(()=>Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x + left},dz:${z},mt:Date.now(),fly:true}),50)` : 0}})()`; await ev(go); Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now(),fly:false});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
   const state = () => ev(ONE), calm = async () => { for (let i = 0; i < 200; i++) { const s = await state(); if (s.state !== 'loading' && s.w.every((v) => v === 0 || v === 1) && (s.on ? s.shown : s.d > 40 || s.state !== 'ready')) break; await sleep(150); } await sleep(700); };
   const first = await ev("__js.S.map??'nalanda'"), url = await ev('location.href'), all = [...(has('only') ? [] : [first]), ...(flags.find((f) => f.startsWith('go='))?.slice(3).split(',') ?? [])];
   for (const low of has('phone') ? [false, true] : [false]) for (const [nth, key] of all.entries()) {
     const map = key.split(':')[0]; place = PLACES[key]; const tag = (low ? '手机' : '一般') + (key === 'trayastrimsa' ? '' : '-' + key.replace(':', '-'));
     if (low && !nth || map !== (nth ? all[nth - 1] : first).split(':')[0]) { await send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: low ? 4 : 8 }); await send('Page.navigate', { url: url.replace(/([?&#]go=)[^&]*/, '$1' + map) }); await sleep(3000); await until("window.__js?.S?.status==='live'", 60); me = await ev('__js.S.me'); }
     await until('!!__js.scene?.debug?.times?.all', 100); await sleep(1500);
-    for (const bare of has('nowalk') || !place.from ? [] : has('bare') ? [true, false] : [false]) { // 走过去
+    for (const bare of has('nowalk') || !place.from || low && has('bare') ? [] : has('bare') ? [true, false] : [false]) { // 走过去
       await put(...place.away); await sleep(2500); await put(...place.from, place.look ?? -1.57); await sleep(1500); await ev(PAGE); await ev(`(()=>{const h=__js.scene.debug.heroes;h.__was??=h.update;h.update=${bare}?()=>{}:h.__was;})()`); await sleep(100); await ev(WATCH); await ev(`__js.walker.to({x:${place.to[0]},z:${place.to[1]}},null,()=>{})`);
       for (let i = 0; i < 120; i++) { await sleep(500); const q = await ev('__js.scene.debug.me()'); if (Math.hypot(q.x - place.to[0], q.z - place.to[1]) < .5) break; } await sleep(1500);
       const L = await ev('(__walked.stop=true,__walked)'), at = (t) => L.marks.filter((m) => m[0] <= t).at(-1)?.[1], g = L.gaps.map((x) => x[1]).sort((a, b) => a - b), sec = (t) => ((t - L.marks[0][0]) / 1000).toFixed(1);

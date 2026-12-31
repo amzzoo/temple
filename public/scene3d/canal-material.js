@@ -4,7 +4,7 @@ import { DOTS, PEEK } from './near-far.js';
 import { AIRS, SOFT } from './lotus-material.js';
 import { BUMP, JEWEL, OUT, TREASURE } from './tree-material.js';
 import { T as MARK } from './lotus-carve.js';
-import { FLOW, HALF } from './canal-carve.js';
+import { FLOW, HALF, LONG } from './canal-carve.js';
 import { EIGHT, glsl } from './tushita-light.js';
 import { CANAL as ROAD, TOWER } from '../shared/tushita.js';
 
@@ -75,7 +75,13 @@ void main(){ ${fade?.frag.body ?? ''}
   else if(vKind>1.5){ float u=vU.x,v=vU.y,w=fwidth(u),line=max(smoothstep(.86-w,.90,abs(u)*(v>.5?1./sqrt(max(.02,1.-pow((v-.5)*2.,2.6)))*.97:1.)),1.-smoothstep(.04,.04+w*1.5,abs(u))*1.); float rib=.5+.5*cos(u*25.); vec3 b=mix(hue,mix(c,vec3(1.),.5),.15+.65*v); b=mix(b,b*b,.30*rib*(1.-smoothstep(.2,.6,w*4.))*(1.-v)); o=thin(b,N,V,vAo,.45,.12,.5)+mirrored(reflect(-V,N),.12)*.06; o=mix(o,gold(N,V,vAo),clamp(line,0.,1.)*.92); }
   else { float m=.5+.25*sin(wpos.x*2.3+wpos.y*5.+1.3*sin(wpos.z*1.7))+.25*sin(wpos.z*2.9-wpos.y*4.+1.7*sin(wpos.x*1.3)); o=beryl(mix(hue,c,.35),hue*hue*.55,N,V,vAo,m,.08); float in1=step(wpos.y,.42)*step(.5,abs(N.x*vSide.x+N.z*vSide.z))*step(abs(vU.y),.42); o+=c*caustic(vec2(vU.x*2.2,wpos.y*4.-t*.2),t*.9)*.55*in1*step(dot(N,V),1.); }
   #ifdef FAR
-  if(vKind<1.5) o=vN.y>.7?mix(o,vec3(.86,.70,.54),.52):mix(o,mix(c,vec3(.8,.62,.44),.6),.38); // 沿面的珠和宝石、外面的莲瓣
+  if(vKind<1.5){ // 渠沿上的珠、宝石、外壁的莲瓣、金线：画在面上，位置、疏密和细的一样；太远看不出一颗一颗的，就化成平均
+    float b=floor(vU.y),v=fract(vU.y),s=vU.x,px=fwidth(s)*1.3+.003,k=0.,au=0.; vec3 g=gold(N,V,1.),q=o,sun=around(vec3(0.,1.,0.))+KEY*.45;
+    if(b==0.) au=smoothstep(.72,.76,v); // 里壁：口上一道金
+    else if(b==1.){ vec2 d=vec2((fract(s/.195)-.5)*.195,(v-.47)*.34); float n=length(d); k=mix(1.-smoothstep(.088-px*.5,.088+px*.5,n),.62*(1.-smoothstep(.07,.10,abs(d.y))),smoothstep(.07,.16,px)); q=vec3(.93,.89,.86)*sun*(.62+.5*smoothstep(.09,0.,length(d-vec2(-.02,.02)))); au=max(1.-smoothstep(.13,.17,v),smoothstep(.77,.81,v)*(1.-smoothstep(.93,.97,v))); }
+    else if(b==2.){ float i=floor(s/.5); vec2 d=vec2((fract(s/.5)-.5)*.5,(v-.386)*.35)/(mod(i,2.)<.5?vec2(.135,.085):vec2(.06)); float n=length(d),e=px/.09; k=(1.-smoothstep(1.-e,1.+e,n))*(1.-.5*smoothstep(.1,.3,px)); q=eight(floor(cell(vec2(i,vHue))*7.99)); q=q*sun*(.55+.9*smoothstep(.8,0.,length(d-vec2(-.3,.3)))); au=max(smoothstep(.75,.79,v),(1.-smoothstep(1.2,1.2+e,n))*(1.-k)*(1.-smoothstep(.1,.3,px))); }
+    else if(b==3.){ float y=(1.-v)*.47,t=(.398-y)/.30,x=abs(fract(s/${f3(LONG / 26)})-.5)*2.,h=.97*sqrt(max(0.,1.-pow(max(0.,t-.5)*2.,2.6))),e=px*7.,in1=step(0.,t)*step(t,1.); float edge=(h-x)/max(e,.03); k=in1*mix(clamp(edge,0.,1.),h,smoothstep(.6,1.6,e)); q=thin(mix(hue,mix(c,vec3(1.),.5),.15+.65*t),N,V,mix(1.,.75,t),.45,.12,.5); au=max(max(smoothstep(.40,.41,y),smoothstep(.035,.045,y)*(1.-smoothstep(.085,.095,y))),in1*clamp(1.-abs(x-h+.07)/(.06+e*.5),0.,1.)*mix(.9,.35,smoothstep(.4,1.2,e))); }
+    o=mix(mix(o,q,k),g,clamp(au,0.,1.)); }
   #endif
   gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`;
 
