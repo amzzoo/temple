@@ -175,7 +175,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   heroes = createHeroes({ root, lowPower, signal, bring, after, uniforms: fine }); const size = new T.Vector3(), pick = ({ peek, clock, sunDir }) => ({ peek, clock, sunDir });
   heroes.add(planted({ key: '多罗树', file: 'tree-hero.js', form: 'tala', own: pick(uniforms), near: 11, far: 15, fade: 1100, tiers: { hero: { slots: 1, faces: 18200 }, mid: { slots: 2, faces: 7500 } }, spots: layout().filter((o) => o.part === 'tala').map(({ m, pair }) => { const e = m.elements; size.setFromMatrixScale(m); return { x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), scale: size.toArray(), pair: PAIRS.findIndex((p) => p[0] === pair[0] && p[1] === pair[1]) }; }) }));
 
-  heroes.soon(() => lotusBeds({ place: 'sumeru', list: lotus, low: lowPower, uniforms: lily, own: { ...pick(uniforms), grainMap: uniforms.grainMap }, keep: (x, z) => (z > -150 ? shoreSand(x, z) < SEA - .15 : POOLS.some((p) => Math.abs(x - p.x) < p.hx - .7 && Math.abs(z - p.z) < p.hz - .7)) })); // 海面和四个莲池的四色莲花
+  heroes.soon(() => lotusBeds({ place: 'sumeru', slots: { mid: 6 }, list: lotus, low: lowPower, uniforms: lily, own: { ...pick(uniforms), grainMap: uniforms.grainMap }, keep: (x, z) => (z > -150 ? shoreSand(x, z) < SEA - .15 : POOLS.some((p) => Math.abs(x - p.x) < p.hx - .7 && Math.abs(z - p.z) < p.hz - .7)) })); // 海面和四个莲池的四色莲花
 
   function update(tms, focus, camera) {
     uniforms.clock.value = (tms * .001) % 4000; heroes.update(tms, focus, camera);

@@ -40,8 +40,8 @@ test('花瓣不剪不丢：没有 discard 的镂空，换档不打网点', () =>
 test('登记莲花：场景到齐以后才读模组；面数照最多花的四格写；自己那份淡出只管莲花', async () => {
   const { createHeroes, lotusBeds } = await import(S + 'hero.js'), { heroUniforms } = await import(S + 'near-far.js');
   const list = Array.from({ length: 40 }, (_, i) => ({ kind: i % 4, x: i * 1.7, y: 0, z: 1, size: 1 })), mine = heroUniforms(); let open; const h = createHeroes({ root: new T.Scene(), after: new Promise((r) => { open = r; }) }); let asked = 0;
-  h.soon(async () => { asked++; return lotusBeds({ place: 'traya', list, uniforms: mine }); }); await new Promise((r) => setTimeout(r, 20)); assert.equal(asked, 0); open(); for (let i = 0; i < 100 && !h.state().length; i++) await new Promise((r) => setTimeout(r, 20)); assert.equal(h.state().length, 1); h.dispose();
-  const b = await lotusBeds({ place: 'traya', list, uniforms: mine }); assert.equal(b.uniforms, mine); four.forEach((made, low) => { const k = H.load(T, { place: 'traya', low: !!low, slots: 4, spots: b.spots, made }), t = b.tiers[low ? 'mid' : 'hero'];
+  h.soon(async () => { asked++; return lotusBeds({ place: 'traya', list, uniforms: mine, slots: { hero: 4, mid: 8 } }); }); await new Promise((r) => setTimeout(r, 20)); assert.equal(asked, 0); open(); for (let i = 0; i < 100 && !h.state().length; i++) await new Promise((r) => setTimeout(r, 20)); assert.equal(h.state().length, 1); h.dispose();
+  const b = await lotusBeds({ place: 'traya', list, uniforms: mine, slots: { hero: 4, mid: 8 } }); assert.equal(b.uniforms, mine); four.forEach((made, low) => { const k = H.load(T, { place: 'traya', low: !!low, slots: 4, spots: b.spots, made }), t = b.tiers[low ? 'mid' : 'hero'];
     for (let i = 0; i + 4 <= b.spots.length; i++) { k.place(b.spots.slice(i, i + 4)); const n = faces(k.meshes); assert.ok(n > 0 && n <= t.faces, `${n} > ${t.faces}`); } k.dispose(); });
   const g = createHeroes({ root: new T.Scene() }), warn = console.warn; let said = 0; console.warn = () => said++; g.soon(async () => { throw new Error('404'); }); await new Promise((r) => setTimeout(r, 20)); console.warn = warn; assert.equal(said, 1); assert.equal(g.state().length, 0); g.dispose();
 });

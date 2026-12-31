@@ -82,7 +82,8 @@ export const planted = ({ key, file, form, air, spots, own, was, ...rest }) => (
 });
 // 池里的四色莲花（lotus-hero.js）：一格 4 米一个 spot。list 是场景里每一朵 { kind, tone, x, y, z, turn, size }，keep(x, z)：补的苞、叶能不能放这里，was()：原来的花（和叶）
 // 圈的是一整格，所以用自己的一份 uniforms：池边的栏杆、石头也在格子里，不能跟着淡掉。面数照最多的那几格算
-export async function lotusBeds({ key = '莲花', place, air, list, keep, own, low, was, uniforms = heroUniforms(), slots = { hero: 4, mid: 8 }, ...rest }) {
+// slots：平常只用中档（一朵 700 到 970 面）。细的（约 3,600 面）四格要多 0.7 毫秒，有莲池的三处一格本来就到 8 到 13 毫秒，放不下；哪一处有余量，写 { hero: 4, mid: 8 }
+export async function lotusBeds({ key = '莲花', place, air, list, keep, own, low, was, uniforms = heroUniforms(), slots = { mid: 8 }, ...rest }) {
   const L = await import('./' + 'lotus-hero.js'), spots = L.beds(list, { low, keep }), most = (tier, k) => Math.ceil(spots.map((s) => s.items.reduce((a, o) => a + L.FACES[o.part][k], 0)).sort((a, b) => b - a).slice(0, slots[tier]).reduce((a, b) => a + b, 0));
   return { key, spots, uniforms, near: 12, far: 15, fade: 900, tiers: Object.fromEntries(Object.entries({ hero: 0, mid: 1 }).filter(([t]) => slots[t]).map(([t, k]) => [t, { slots: slots[t], faces: most(t, k) }])), ...rest,
     load: async ({ tier, slots: n, uniforms: mine, away }) => { const rough = tier !== 'hero', kit = L.load(T, { place, air, low: rough, slots: n, spots, uniforms: own, fade: fading(mine), made: await away(...L.WORK, rough) }); return was ? worn(kit, was(), mine) : kit; } };

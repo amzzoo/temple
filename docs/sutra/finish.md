@@ -162,7 +162,7 @@ Node 里建一处最长的一段，毫秒，前 → 后；24 个场景的指纹�
    - `whole`：整座的一件（佛塔、宝座）。`was` 是给出原来那几件网格的函数，`reach` 是圈多大。
    - `planted`：一棵一个 `spot` 的（行树、昼度树）。默认只圈树脚 5 厘米，不会圈到旁边的东西。
    - `solo`：自己写 `load` 时，把 `buildHero(T)` 做好的一件摆到位。
-   - `lotusBeds`：池里的莲花，4 米一格，一次换身边四格细的或八格中档；几米换上要照**走得到的池边**量，不是照池子正中（第一次写 7 米，隔着栏杆一朵都没换）；要先读模组才写得出登记，用 `heroes.soon(() => …)`，场景到齐以后才在背后做。
+   - `lotusBeds`：池里的莲花，4 米一格，一次换身边六到八格，用中档；几米换上要照**走得到的池边**量，不是照池子正中（第一次写 7 米，隔着栏杆一朵都没换）；要先读模组才写得出登记，用 `heroes.soon(() => …)`，场景到齐以后才在背后做。
    - 一件可以带自己的 `uniforms`（`heroUniforms()`），原来的那几件材质也用这一份：只有它们跟着淡出，旁边的地、栏楯不会被圈进去。
    - 须弥山那种自己挑实例的，`createField(group, fine)` 加 `hero: true`。
 4. `heroes.add({ key, spots, near, far, tiers, load })`，每格 `heroes.update(tms, focus, camera)`，离开时 `heroes.dispose()`。`preload` 不写就照走路的快慢提前 15 秒（手机 22 秒）；要自己写就 `near < far < preload < free`。`tiers` 的 `faces` 要照实写，预算靠它。很重的一件加 `alone: true`：它在旁边时别的都换回去。
