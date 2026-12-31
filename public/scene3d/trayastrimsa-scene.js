@@ -116,6 +116,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   // 莲：难陀池五色「青黃赤白、紅縹雜色」；门里的池
   seedAt(41); const pads = []; // 颜色：青黄赤白粉，照走近时那一种远看的平均（lotus-far.js）
   for (let i = 0; i < 9; i++) pads.push([POOL.x + (i % 3 - 1) * 7.9 + span(-.3, .3), -.8, POOL.z + (Math.floor(i / 3) - 1) * 7.9 + span(-.3, .3), rnd() * 6, BLOOM / 2 / LOTUS.traya.r * span(.96, 1.01)]); // 难陀池「其一花葉蔭一由旬」（长阿含经卷二十）：九朵，每朵宽约一由旬
+  for (let i = 0; i < 16; i++) rnd(); // 以前那 52 朵多用的随机数照样用掉，后面的小池、树才不会挪位
   for (const c of PONDS) for (let i = 0; i < 16; i++) pads.push([c.x + span(-1, 1) * (c.hx - 1.8), .34, c.z + span(-1, 1) * (c.hz - 1.8), rnd() * 6, span(.8, 1.4)]);
   const petals = kit.get('lily'), dyed = new Float32Array(petals.attributes.position.count * 3); for (let i = 0; i < dyed.length; i += 3) dyed[i] = 50; petals.setAttribute('mark', new T.BufferAttribute(dyed, 3)); // 50：照每一朵的颜色染
   await fin.rest(); const lily = heroUniforms(); field.add('lotus', mat.stoneOf(lily), [[kit.get('lily'), 75 * near]], pads, pads.map((_, i) => LOTUS_FAR.traya[i % 5]));
