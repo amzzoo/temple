@@ -19,7 +19,7 @@ export const VIEW = { near: .12, far: 1100, fov: 54 };
 
 export async function buildScene({ scene, renderer, lowPower, first, signal }) {
   signal?.throwIfAborted(); seedAt(11); const fin = createFinish({ renderer, lowPower, signal }); useFinish(fin);
-  const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture }, leaves: { value: paintLeaves(T, lowPower) }, clouds: { value: paintFloor(T, 'clouds', lowPower) }, lotus: { value: paintFloor(T, 'lotus', lowPower) } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
+  const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture }, finFine: { value: fin.fine }, leaves: { value: paintLeaves(T, lowPower) }, clouds: { value: paintFloor(T, 'clouds', lowPower) }, lotus: { value: paintFloor(T, 'lotus', lowPower) } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
   const look = { background: scene.background, fog: scene.fog, onBeforeRender: scene.onBeforeRender }; scene.background = null; scene.fog = null; scene.add(root); scene.userData.ground = { elevation };
   scene.onBeforeRender = (_r, _s, camera) => { if (camera.isPerspectiveCamera && camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); } };
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }

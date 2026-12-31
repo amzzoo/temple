@@ -66,9 +66,10 @@ function occlusion(P, ground, most) {
   };
 }
 // crease：两面夹角小于它就圆滑地接（度）；大于它的留住棱。shade：最暗处压掉几成。ground：地面的高（压暗底部），没有就 null。
+// pack: ['shine', 0]：压暗不乘进颜色，藏进这个属性（原来的数在 0–1 之间），着色器里用 finUnpack 解开（#783）。没过 polish 的照样读，就是不暗。
 // refine：压暗在一条边的中间差得比这多，就把那条边切开；0 不切。颜色超过 1 的自己发光，不压；发光写在别的属性里的，用 glow: ['mat', 2] 说明是哪一个
 export const polish = (g, o) => atOnce(polishing(g, o));
-function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null } = {}) {
+function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null, pack = null } = {}) {
   const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, n = P.length / 9, N3 = n * 3, lim = Math.cos(crease * Math.PI / 180);
   const rest = Object.entries(src.attributes).filter(([k, a]) => !['position', 'normal', 'surface'].includes(k) && !a.isInstancedBufferAttribute).map(([k, a]) => ({ k, size: a.itemSize, a: a.array }));
   // 每个角：同一点上、夹角不大的那些面，照面积平均。大面的法线几乎不动，倒角那一条就从一面匀到另一面
@@ -97,7 +98,7 @@ function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, 
   const E = rest.reduce((k, r) => k + r.size, 0), at = (key, i = 0) => { let o = 0; for (const r of rest) { if (r.k === key) return o + i; o += r.size; } return -1; }, X = new Float32Array(N3 * E); // 其余的属性排成一列
   { let o = 0; for (const r of rest) { for (let c = 0; c < N3; c++) for (let i = 0; i < r.size; i++) X[c * E + o + i] = r.a[c * r.size + i]; o += r.size; } }
   let cap = N3 + 256, vp = new Float32Array(cap * 3), vn = new Float32Array(cap * 3), ve = new Float32Array(cap * E), vs = new Float32Array(cap), mate = new Int32Array(cap), many = 0, index = new Uint32Array(N3 * 2), used = 0;
-  const longer = (a, l) => { const b = new a.constructor(l); b.set(a); return b; }, head = new Int32Array(points).fill(-1), tint = at('color'), lamp = glow ? at(...glow) : -1;
+  const longer = (a, l) => { const b = new a.constructor(l); b.set(a); return b; }, head = new Int32Array(points).fill(-1), tint = at('color'), lamp = glow ? at(...glow) : -1, hold = pack ? at(...pack) : -1;
   const vert = (c) => {
     const x = N[c * 3], y = N[c * 3 + 1], z = N[c * 3 + 2], q = ids[c]; let s = -1;
     find: for (let v = head[q]; v >= 0; v = mate[v]) {
@@ -130,7 +131,8 @@ function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, 
     else { if (used + 3 > index.length) index = longer(index, index.length * 2); index[used++] = a; index[used++] = b; index[used++] = c; }
   };
   yield; for (let t = 0; t < n; t++) { if ((t & 511) === 511) yield; const a = vert(t * 3), b = vert(t * 3 + 1), c = vert(t * 3 + 2); if (many + 3 > cap) { cap *= 2; vp = longer(vp, cap * 3); vn = longer(vn, cap * 3); ve = longer(ve, cap * E); vs = longer(vs, cap); mate = longer(mate, cap); } cut(a, b, c, deep); }
-  if (shut && tint >= 0) for (let v = 0; v < many; v++) {
+  if (shut && hold >= 0) for (let v = 0; v < many; v++) ve[v * E + hold] += 2 * Math.round(127 * shade * Math.min(1, vs[v] * 1.25));
+  else if (shut && tint >= 0) for (let v = 0; v < many; v++) {
     const o = v * E + tint; if (Math.max(ve[o], ve[o + 1], ve[o + 2]) > 1) continue;
     const k = 1 - shade * Math.min(1, vs[v] * 1.25) * (lamp < 0 ? 1 : Math.max(0, 1 - ve[v * E + lamp] * 2)); ve[o] *= k; ve[o + 1] *= k; ve[o + 2] *= k;
   }
@@ -161,18 +163,63 @@ export function finishTexture(n = 256) {
   return shared = t;
 }
 
+// 近处的细纹（#783）：两层，0 是上面那一张，1 是金银：一锤一锤打出来的浅窝、窝边磨亮。红：高低；绿：磨得亮不亮；蓝、alpha：斜率。
+// 宝石和金银各取一层，和原来一样只取一次
+let fine = null;
+export function fineTexture(n = 256) {
+  if (fine) return fine; const old = finishTexture(n).image.data, px = new Uint8Array(n * n * 8), h = new Float32Array(n * n); px.set(old);
+  let seed = 783; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }, m = 26, cell = n / m, P = Float32Array.from({ length: m * m * 2 }, rnd), byte = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = Math.floor(x / cell), j = Math.floor(y / cell); let a = 9, b = 9;
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const k = ((i + u + m) % m + ((j + v + m) % m) * m) * 2, dx = i + u + P[k] - x / cell, dy = j + v + P[k + 1] - y / cell, d = dx * dx + dy * dy; if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    const rim = Math.sqrt(b) - Math.sqrt(a), o = (x + y * n) * 4; h[x + y * n] = .7 - .2 * Math.min(1, rim * 1.3) ** .8 + .3 * (old[o] / 255 - .5) + .1 * (old[o + 1] / 255); // 窝底低、边上高
+  }
+  const at = (x, y) => h[((x + n) % n) + ((y + n) % n) * n];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = x + y * n; px.set([byte(h[i] * 255), old[((x + 97) % n + ((y + 61) % n) * n) * 4], byte(127.5 + (at(x + 1, y) - at(x - 1, y)) * 300), byte(127.5 + (at(x, y + 1) - at(x, y - 1)) * 300)], (n * n + i) * 4); }
+  const t = new T.DataArrayTexture(px, n, n, 2); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return fine = t;
+}
+
 // 着色器里用：finTone(颜色, 世界坐标) 回传加了纹脉的颜色，并填好
 //   finGold、finSilver（是不是金、银，照颜色认）、finRough（粗糙）、finBend（世界坐标里法线该偏多少）、finClear（薄处透光的强弱）
 // 一次取样顾到各个朝向：三个轴斜着投到同一张图上，不用三面各取一次
+//   #define FIN_CAST：金银照铸出来的样子（#783），和高精度件（carve-material.js）同一套算法，远近换的时候颜色接得上。要有 finFine（fineTexture()）。
+//     先把 finOpen 填好（1 空旷 … 0 凹处），finTone 回传的金色就已经有深有浅；再用 finMetal 上光，天要先过 finMirror。FIN_GILT 是金的底色，FIN_EARTH 是地上映回来的光
+export const FIN_UNPACK = 'float finUnpack(inout float v){ float k=floor(v*.5+.001); v-=k*2.; return 1.-k/127.; }\n'; // 顶点着色器用：polish 的 pack 藏进去的压暗
 export const FIN_GLSL = `
 uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=0., finDust=0.; vec3 finBend=vec3(0.), finRim=vec3(0.);
+#ifdef FIN_CAST
+#ifndef FIN_GILT
+#define FIN_GILT vec3(1.31,.715,.215)
+#endif
+#ifndef FIN_EARTH
+#define FIN_EARTH vec3(.30,.175,.075)
+#endif
+uniform highp sampler2DArray finFine; float finOpen=1.; vec3 finFace=vec3(0.,1.,0.);
+vec3 finCast(vec3 c,float high,float cloud){ // 凹处深褐、铸面微粗、棱上磨亮
+  float patina=smoothstep(.3,.7,cloud), cav=high*mix(.3,1.,smoothstep(.1,.75,finOpen)), burn=smoothstep(.42,.8,cav)*(.45+.75*patina), k=clamp(smoothstep(.1,.62,cav)*(.66+.44*patina)+.35*burn,0.,1.), top=max(c.r,max(c.g,c.b));
+  finRough=mix(.62,.22,burn); c=mix(c,top*FIN_GILT,.9*finGold); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
+// 映出来的天：地平线下是地上的暖光，天边一圈宫殿、树的暗影，遮住的地方映的是金自己
+vec3 finMirror(vec3 sky,vec3 R,float rough){ float w=.05+rough*.55, t=(R.y-.05)/(.10+rough*.3); return mix(FIN_EARTH,mix(vec3(.62,.40,.17),sky,smoothstep(.15,.7,finOpen)),smoothstep(-w,w,R.y))*(1.-.55*exp(-t*t)*(1.-rough*.6)); }
+// e：finMirror；amb：四周的光；lamp：灯的颜色；L：灯的方向
+vec3 finMetal(vec3 c,vec3 N,vec3 V,vec3 e,vec3 amb,vec3 lamp,vec3 L){ float h=max(dot(N,normalize(L+V)),0.), a=finRough*finRough+.02, fr=pow(1.-max(dot(N,V),0.),5.); a*=a; float d=h*h*(a-1.)+1., spec=min(a/(d*d)*.25,6.);
+  vec3 soft=mix(e,vec3(dot(e,vec3(.35,.45,.2))),.68); lamp*=max(dot(N,L),0.)*smoothstep(.15,.7,finOpen); return c*((soft*1.05+amb*.30)*finOpen+lamp*(.22+spec*.55))+fr*.25*(1.-finRough)*e*finOpen; }
+#endif
 vec2 finUV(vec3 p){ return vec2(p.x+.6*p.y,p.z+.8*p.y); }
 void finSort(vec3 c){ vec3 q=c/max(max(c.r,c.g),max(c.b,.001));
   finGold=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)); finSilver=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.3,.45,q.b-q.r)); }
 vec3 finTone(vec3 c,vec3 p){
   finSort(c); vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
   #ifndef FIN_LOW
-    b=texture2D(finTex,uv*.71+.37); vec2 g=(b.ba-.5)*2.; finBend=vec3(g.x,.6*g.x+.8*g.y,g.y); finDust=smoothstep(.39,.5,length(g));
+    #ifdef FIN_CAST
+      // 朝哪一面就照哪一面铺，窝是圆的；边长先从位置算好，两面相接的那一条线上不会糊
+      vec3 w=abs(finFace), gx=dFdx(p)*.71, gy=dFdy(p)*.71, q=p*.71+.37; bool flat_=w.y>max(w.x,w.z), side=w.x>w.z; float layer=step(.5,max(finGold,finSilver)), far=max(dot(gx,gx),dot(gy,gy));
+      b=flat_?textureGrad(finFine,vec3(q.xz,layer),gx.xz,gy.xz):side?textureGrad(finFine,vec3(q.zy,layer),gx.zy,gy.zy):textureGrad(finFine,vec3(q.xy,layer),gx.xy,gy.xy);
+      b=mix(vec4(.58,.5,.5,.5),b,1.-smoothstep(3e-5,3e-4,far)); // 一点里有两三个细窝就开始淡，再远就没有：远处、斜看都不闪
+      vec2 g=(b.ba-.5)*2.; finBend=flat_?vec3(g.x,0.,g.y):side?vec3(0.,g.y,g.x):vec3(g,0.);
+    #else
+      b=texture2D(finTex,uv*.71+.37); vec2 g=(b.ba-.5)*2.; finBend=vec3(g.x,.6*g.x+.8*g.y,g.y);
+    #endif
+    finDust=smoothstep(.39,.5,length(g));
   #endif
   float top=max(max(c.r,c.g),max(c.b,.001)), low=min(c.r,min(c.g,c.b))/top, metal=max(finGold,finSilver), cloud=a.r, vein=clamp(a.g*.75+b.g*.55,0.,1.);
   vec3 gem=c*(.62+.72*cloud);
@@ -182,6 +229,12 @@ vec3 finTone(vec3 c,vec3 p){
   if(red>0.) gem*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+uv.y*1.7+b.r*3.)),red*.75);                   // 玛瑙、赤珠的层纹
   if(pale>0.) gem=mix(gem,c*(.77+.33*cloud)*(1.-vein*vec3(.27,.18,.12))*(1.+.07*cos(vec3(0.,2.1,4.2)+cloud*15.+b.r*4.)),pale); // 砗磲、白玉：淡纹，一点虹光
   finRough=mix(.16+.2*b.r+.1*vein,.2+.24*b.r*a.r+.1*b.r,metal); finClear=1.-metal; finRim=mix(mix(c,vec3(top)*vec3(1.,.62,.24),blue*.6),c*vec3(1.05,.8,.82),pale); // 薄边透出的是另一色：青琉璃边金，砗磲、颇梨边红
+  #ifdef FIN_CAST
+    #ifdef FIN_LOW
+      b.r=.58;
+    #endif
+    if(metal>.5) return finCast(c*(.9+.2*cloud),b.r,cloud);
+  #endif
   return mix(gem,c*(.84+.3*cloud-.1*vein*finGold),metal);
 }
 // 刻出来的线：h 是高低（米），n、v 是镜头座标里的法线和位置（-vViewPosition）；远了自己淡掉
@@ -252,7 +305,7 @@ export function createFinish({ renderer = null, lowPower = false, bevel = .035, 
   const own = (o) => ({ ...o, ...(lowPower ? { refine: 0, voxels: 1.5e5 } : {}) });
   return {
     rest, smooth: (g, o = {}) => rest.run(polishing(g, own(o))),
-    low: lowPower, texture: finishTexture(),
+    low: lowPower, texture: finishTexture(), get fine() { return fineTexture(); },
     // 太小的（最短边不到 13 厘米）和手机：照旧的直角盒子，只有六面
     box: (x0, y0, z0, x1, y1, z1, r = bevel) => chamferBox(x0, y0, z0, x1, y1, z1, lowPower || Math.min(x1 - x0, y1 - y0, z1 - z0) < .13 ? 0 : r),
     polish: (g, o = {}) => polish(g, own(o)),
