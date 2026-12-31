@@ -29,8 +29,8 @@ try{
     const until=async(e,s=30)=>{const stop=Date.now()+s*1000;for(;;){const v=await ev(e);if(v)return v;if(Date.now()>stop)throw new Error('等不到：'+e);await sleep(200);}};
     const shot=async name=>fs.writeFileSync(out.replace(/\.png$/,`-${name}.png`),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
     try{await (await import(pathToFileURL(path.resolve(steps)))).default({app,ev,send,until,shot,sleep,port:P,repo,args});}catch(e){console.log('步骤失败',e.message);process.exitCode=1;}
+    const now=standby(); if(now.at!==screen.at)console.log(`注意：中途萤幕${now.off?'关了':'亮了'}（${now.at}），量到的停顿不算数`);
     console.log('错误（含步骤）',errs.slice(0,6));
   }
   fs.writeFileSync(out,Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64')); await send('Browser.close');
-  const now=standby(); if(now.at!==screen.at)console.log(`注意：中途萤幕${now.off?'关了':'亮了'}（${now.at}），量到的停顿不算数`);
 }finally{await sleep(500);chr.kill();await app.stop();await sleep(800);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}
