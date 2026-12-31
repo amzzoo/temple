@@ -16,11 +16,12 @@ const unit = (v) => { const l = hypot(...v); return v.map((q) => q / l); }, cros
 // 螺卷：从头心（或胸里）往外照一个方向，落在石面上哪里，就在那里贴一个鼓起来的圆饼；面上的螺旋沟由材质画（borobudur-look.js，cell 的第三个数 2 螺卷、3 眼）
 const RAD = PI / 180, HEAD = [.03, .905, 0], CURLS = [];
 const row = (o, dir, list, R, seg = 6) => { for (const t of list) { const d = dir(t * RAD); CURLS.push({ o, d, R, seg, once: abs(d[2]) < 1e-6 }); } }; // once：正中的一个，不用左右翻
-for (const [a, list, R, seg] of [[62, [58, 34, 10, -14, -38, -62], .068, 6], [85, [90, 67, 44, 22, 0, -22, -45], .072, 6], [109, [78, 53, 29, 5, -19, -43], .073, 6], [134, [90, 56, 22, -12, -46], .075, 6], [160, [55, -20], .074, 5]]) row(HEAD, (t) => [cos(a * RAD), sin(a * RAD) * sin(t), sin(a * RAD) * cos(t) * (abs(cos(t)) > 1e-9 ? 1 : 0)], list, R, seg);
-for (const [y, list, R] of [[.672, [19, 57, 93, 128], .074], [.575, [0, 38, 78, 112], .075], [.482, [20, 60], .070]]) row([.02, y, 0], (t) => [cos(t), 0, sin(t)], list, R);
+for (const [a, list, R, seg] of [[62, [58, 34, 10, -14, -38, -62], .073, 6], [85, [90, 67, 44, 22, 0, -22, -45], .078, 6], [109, [78, 53, 29, 5, -19, -43], .080, 6], [134, [90, 56, 22, -12, -46], .083, 6], [160, [55, -20], .084, 5]]) row(HEAD, (t) => [cos(a * RAD), sin(a * RAD) * sin(t), sin(a * RAD) * cos(t) * (abs(cos(t)) > 1e-9 ? 1 : 0)], list, R, seg);
+for (const [y, list, R] of [[.680, [19, 57, 93, 128], .088], [.575, [0, 37, 76, 112], .090], [.475, [19, 56], .084], [.395, [0], .070]]) row([.02, y, 0], (t) => [cos(t), 0, sin(t)], list, R);
 
 function body(x, y, z) {
   let d = ell(x, y, z, -.20, .27, 0, .27, .27, .225); d = join(d, cap(x, y, z, [-.12, .40, 0, .205], [.08, .66, 0, .20]), .10); d = join(d, ell(x, y, z, .145, .54, 0, .170, .22, .205), .06);
+  d = join(d, box(x, y, z, -.20, .06, 0, .215, .085, .200, .08), .05); // 坐实在座上
   d = join(d, ell(x, y, z, -.155, .215, .185, .215, .190, .105), .025); d = join(d, rope(x, y, z, [[-.02, .055, .240, .052], [.15, .048, .250, .046]]), .02); // 盘着的后腿
   for (let i = 0; i < 3; i++) d = join(d, ell(x, y, z, .195, .036, .212 + i * .040, .040, .036, .022), .006);
   d = join(d, ell(x, y, z, .095, .50, .165, .125, .150, .085), .03); // 肩
@@ -105,18 +106,19 @@ export const LO = [-.62, -.03], HI = [.56, 1.34, .40];
 function dome(f, { o, d, R, seg, h = R * .62, sink = .30, kind = 2, at = null }) {
   let c = at, n = at ? unit(d) : null; if (!at) { let t = .6; for (let i = 0; i < 200; i++) { const q = f(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t); if (q < .001) break; t -= max(.001, q * .7); } c = o.map((v, i) => v + d[i] * t); const e = .03, g = [0, 1, 2].map((k) => { const a = c.slice(), b = c.slice(); a[k] += e; b[k] -= e; return f(...a) - f(...b); }), m = unit(g); n = unit(m.map((v, i) => v * .6 + d[i] * .4)); }
   const u = unit(cross([0, 1, 0], n)), v = cross(n, u), r = { P: [], N: [], S: [], C: [], T: [] }, put = (q, a, s) => { const x = q * cos(a), y = q * sin(a), z = sqrt(max(0, 1 - q * q)), w = (z - sink) * h; r.P.push([0, 1, 2].map((k) => c[k] + (u[k] * x + v[k] * y) * R + n[k] * w)); r.N.push(unit([0, 1, 2].map((k) => (u[k] * x + v[k] * y) / R + n[k] * z / h))); r.S.push(s); r.C.push([x, y, kind]); };
-  put(0, 0, 1.04); for (let i = 0; i < seg; i++) put(.66, i / seg * 2 * PI, .98); for (let i = 0; i < seg; i++) put(1, (i + .5) / seg * 2 * PI, .50); for (let i = 0; i < seg; i++) { const a = 1 + i, b = 1 + (i + 1) % seg, p = a + seg, q = b + seg; r.T.push([0, a, b], [a, p, b], [b, p, q]); }
+  put(0, 0, 1.04); for (let i = 0; i < seg; i++) put(.66, i / seg * 2 * PI, .98); for (let i = 0; i < seg; i++) put(1, (i + .5) / seg * 2 * PI, .58); for (let i = 0; i < seg; i++) { const a = 1 + i, b = 1 + (i + 1) % seg, p = a + seg, q = b + seg; r.T.push([0, a, b], [a, p, b], [b, p, q]); }
   if (abs(d[2]) > 1e-6) for (const p of r.P) p[2] = max(p[2], 0); return r;
 }
 export const EYE = { d: [.94, .02, .30], at: [.352, 1.050, .118], R: .056, h: .050, sink: .1, seg: 8, kind: 3 };
-export function sculpt(cell = .0085, goals = [1080]) {
+export function sculpt(cell = .0085, goals = [1066]) {
   const f = (x, y, z) => lionShape(x, y, z), m = net(f, cell, LO, HI), s = sky(f, m), far = net(coarse, .025, LO, HI), w = (x, y, z) => (y > .60 && x > .20 ? 3.2 : y > .55 ? .5 : x > .28 && y < .1 ? 2.6 : .9);
   const near = reduce(m, w, goals, s)[0], less = reduce(far, (x, y) => (y > .7 ? 1.6 : 1), [60], sky(coarse, far))[0]; for (const r of [near, less]) r.C = r.P.map(() => [0, 0, 0]);
   for (const c of [...CURLS.filter((c) => !c.once), EYE, null, ...CURLS.filter((c) => c.once)]) { if (!c) { near.pair = near.T.length; continue; } const d = dome(under, c), k = near.P.length; for (const q of 'PNSC') near[q].push(...d[q]); near.T.push(...d.T.map((t) => t.map((v) => v + k))); } return { full: m, shade: s, low: [near, less] };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { full, low } = sculpt(); console.log('细的', full.T.length * 2, '面；减到', low.map((r) => r.T.length * 2).join('、'));
-  const pack = (r) => { const b = Buffer.alloc(r.P.length * 13), q = (v, s) => max(-32767, min(32767, Math.round(v * s))); r.P.forEach((p, i) => { for (let k = 0; k < 3; k++) b.writeInt16LE(q(p[k], 20000), i * 13 + k * 2); for (let k = 0; k < 3; k++) b.writeInt8(Math.round(r.N[i][k] * 127), i * 13 + 6 + k); b.writeUInt8(Math.round(max(0, min(1.27, r.S[i])) * 200), i * 13 + 9); b.writeInt8(Math.round(r.C[i][0] * 100), i * 13 + 10); b.writeInt8(Math.round(r.C[i][1] * 100), i * 13 + 11); b.writeUInt8(r.C[i][2], i * 13 + 12); }); const t = Buffer.alloc(r.T.length * 6); r.T.flat().forEach((v, i) => t.writeUInt16LE(v, i * 2)); return [r.pair ?? r.T.length, ...[b, t].map((x) => `'${x.toString('base64')}'`)].join(', '); };
+  const { full, low } = sculpt(); console.log('细的', full.T.length * 2, '面；减到', low.map((r) => r.T.length + (r.pair ?? r.T.length)).join('、'));
+  const FIT = 1.2 / max(...low[0].P.map((p) => p[1])); // 连座正好 1.457 米
+  const pack = (r) => { const b = Buffer.alloc(r.P.length * 13), q = (v, s) => max(-32767, min(32767, Math.round(v * s))); r.P.forEach((p, i) => { for (let k = 0; k < 3; k++) b.writeInt16LE(q(p[k], 20000 * FIT), i * 13 + k * 2); for (let k = 0; k < 3; k++) b.writeInt8(Math.round(r.N[i][k] * 127), i * 13 + 6 + k); b.writeUInt8(Math.round(max(0, min(1.27, r.S[i])) * 200), i * 13 + 9); b.writeInt8(Math.round(r.C[i][0] * 100), i * 13 + 10); b.writeInt8(Math.round(r.C[i][1] * 100), i * 13 + 11); b.writeUInt8(r.C[i][2], i * 13 + 12); }); const t = Buffer.alloc(r.T.length * 6); r.T.flat().forEach((v, i) => t.writeUInt16LE(v, i * 2)); return [r.pair ?? r.T.length, ...[b, t].map((x) => `'${x.toString('base64')}'`)].join(', '); };
   const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/scene3d/borobudur-lion.js');
   fs.writeFileSync(file, `// 婆罗浮屠的石狮（#733 B4，第二版）：半边的点、法线、明暗和三角（开头的数：前面多少个三角要左右翻一份），scripts/borobudur-lion.mjs 算出来的，不要手改。\nexport const NEAR = [${pack(low[0])}];\nexport const FAR = [${pack(low[1])}];\n`); console.log(file, fs.statSync(file).size, '字节');
 }
