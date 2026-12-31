@@ -122,7 +122,7 @@ export function carve(low = false, size = low ? 512 : 1024) { // size：花纹�
   // ---------- 帐底正中：一轮放射的纹，金和琉璃相间，头上一颗珠 ----------
   tent.tag('wheel', () => { const n = N(24, 12), y0 = TOP - .52, hub = 2.5, far = 5.4, under = (a, r) => { const c = Math.abs(cos(a)), s = Math.abs(sin(a)), q = r * Math.max(c, s), v = clamp((1 - q / POST) / .83); return drape(Math.min(c, s) / Math.max(c, s), v)[1] - .1; };
     tent.sweep(new Profile(0, y0 - .1, set(LAPIS, 'diaper', 1)).to(1, y0 - .1, { k: 'inlay', c: LAPIS }).to(2.3, y0 - .06, set(LAPIS, 'scroll', 9)).to(2.4, y0 - .1, worn).to(hub, y0 - .02), circle(N(24, 14))); tent.at({ o: [0, y0 - .1, 0], x: [1, 0, 0], y: [0, -1, 0], z: [0, 0, -1] }, () => { flower(tent, 1.05, leafInk(WHITE), lit(0), 8); });
-    for (let i = 0; i < n; i++) { const a = (i + .5) / n * TAU, p = [0, 1, 2, 3].map((j) => { const r = mix(hub - .05, i % 2 ? far : far - .7, j / 3); return [cos(a) * r, j ? under(a, r) : y0 - .06, sin(a) * r]; }); tent.tube(p, [.08, .13, .13, .07], i % 2 ? worn : { k: 'gem', c: AQUA }, N(4, 3)); knot(tent, p[3], .15, i % 2 ? pearl : lit(i)); }
+    for (let i = 0; i < n; i++) { const a = (i + .5) / n * TAU, p = [0, 1, 2, 3].map((j) => { const r = mix(hub - .05, i % 2 ? far : far - .7, j / 3); return [cos(a) * r, j ? under(a, r) : y0 - .06, sin(a) * r]; }); tent.tube(p, [.08, N(.13, .09), N(.13, .1), .07], i % 2 ? worn : { k: 'gem', c: AQUA }, N(4, 3)); knot(tent, p[3], .15, i % 2 ? pearl : lit(i)); }
   });
   // ---------- 罗网：一条条网索绕过整座帐顶、再从檐下垂一圈；结上有宝，有的开成一朵宝花 ----------
   tent.tag('net', () => { for (let k = 0; k < 4; k++) tent.at(side(k), () => {
