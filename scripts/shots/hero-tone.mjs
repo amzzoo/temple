@@ -1,9 +1,10 @@
 // 每一件会换档的（#783）：原来的和高精度的平均色差多少，粗的要乘多少才对得上。真的把那个景建出来（不走进寺），站在换上的距离，相对的两个方向（迎光、背光）；只算画着那一件的点，线性、没有压色调。
 //   node scripts/shot.mjs <repo> "x" <out.png> "true" 5 scripts/shots/hero-tone.mjs [tushita,yama 只看几处] [low 手机] [key=行树]
+// 「不染的部分」：instanceColor 是黑的时候还剩多少（一格里颜色不跟着走的，例如金的线脚）
 // 印出来：细 ÷ 粗（红绿蓝）；有 instanceColor 的再印「乘」：那个颜色要乘的数（反光不跟着颜色走，所以试一次、照反应再算），和乘了以后还差多少
 const TREE = [['干', '^tree-trunk', 'hero-wood'], ['冠', '^tree-crown', 'hero-(leaf|flower|fruit)']];
 export const LIST = { // by：每一种各量一处；few：挑几处；d 站多远，eye 眼睛多高，look 看多高；parts：[名字, 原来的网格, 高精度的网格] 分开量
-  trayastrimsa: { 行树: { by: 'pair', d: 8, eye: 2.2, look: 3, parts: TREE }, 昼度树: { d: 31, eye: 4, look: 15, parts: [['干', '^day-tree$', 'day-hero-wood'], ['冠', '^day-tree-crown', 'day-hero-(?!wood)']] }, 七宝栏楯: { few: 3, d: 5, eye: 1.8, look: 1.3 }, 帝释御座: { d: 13, eye: 2.4, look: 3 }, 宝阶的栏楯: { few: 2, d: 5, eye: 2, look: 1 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
+  trayastrimsa: { 行树: { by: 'pair', d: 8, eye: 2.2, look: 3, parts: TREE }, 昼度树: { d: 31, eye: 4, look: 15, parts: [['干', '^day-tree$', 'day-hero-wood'], ['冠', '^day-tree-crown', 'day-hero-(?!wood)']] }, 七宝栏楯: { by: 'pair', d: 5, eye: 1.8, look: 1.3 }, 帝释御座: { d: 13, eye: 2.4, look: 3 }, 宝阶的栏楯: { few: 2, d: 5, eye: 2, look: 1 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
   tushita: { 行树: [{ by: 'pair', d: 17, eye: 3, look: 9 }, { note: '干', by: 'pair', d: 6, eye: 1.7, look: 1.6, fov: 26 }], 宝座宝帐: { d: 22, eye: 3, look: 9 }, 宝花: { few: 4, d: 30, eye: 8, look: 2 }, 八色渠: { few: 2, d: 7, eye: 2.4, look: 0.3 }, 四角宝柱: { d: 26, eye: -4, look: 2 } },
   sumeru: { 多罗树: { by: 'pair', d: 8.5, eye: 2.2, look: 4 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
   yama: { stupa: { d: 25, eye: 3, look: 9 }, 角峰: { d: 27, eye: -4, look: 6 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
@@ -46,21 +47,22 @@ export const page = async (place, low, canvas) => {
       if (was.length) {
         const dye = (f) => { for (const [o, i, v] of was) { for (let j = 0; j < 3; j++) o.instanceColor.array[i * 3 + j] = v[j] * f[j]; o.instanceColor.needsUpdate = true; } }, hue = (q) => q.v.map((v) => v / q.n), a = hue(A), b = hue(B);
         let f = b.map((v, i) => { const q = v / Math.max(1e-4, a[i]); return Math.abs(q - 1) < 0.03 ? 1.1 : Math.min(3, Math.max(0.3, q)); }); dye(f); const one = hue(tone(shoot(), none)); // 先试一次，看它跟着变多少
-        f = f.map((v, i) => { const power = Math.log(one[i] / a[i]) / Math.log(v); return power > 0.15 ? Math.min(4, Math.max(0.2, (b[i] / a[i]) ** (1 / power))) : 1; }); dye(f); const C = tone(shoot(), none); dye([1, 1, 1]);
+        f = f.map((v, i) => { const power = Math.log(one[i] / a[i]) / Math.log(v); return power > 0.15 ? Math.min(4, Math.max(0.2, (b[i] / a[i]) ** (1 / power))) : 1; }); dye(f); const C = tone(shoot(), none); dye([0, 0, 0]); const Z = tone(shoot(), none); dye([1, 1, 1]); sum.nz += Z.n; for (let i = 0; i < 3; i++) sum.z[i] += Z.v[i];
         sum.w += A.n; sum.nc += C.n; for (let i = 0; i < 3; i++) { sum.f[i] += f[i] * A.n; sum.c[i] += C.v[i]; }
       }
     }
     for (const [o, v] of seen) o.visible = v; for (const [o, m] of masks) o.layers.mask = m; u.uHeroN.value = keep.n; keep.a.forEach((v, i) => u.uHeroAt.value[i].copy(v)); keep.b.forEach((v, i) => u.uHeroBox.value[i].copy(v));
   }
   window.ht = {
+    scene,
     end() { built.dispose(); rt.dispose(); r.dispose(); r.forceContextLoss?.(); },
     async one(key, c) {
       let p; for (let i = 0; i < 60 && !(p = heroes.pieces().find((q) => q.key === key)); i++) { step(); await rest(50); } if (!p) return [`没有这一件：${key}；有 ${heroes.pieces().map((q) => q.key)}`];
       c.spots = p.spots.length; const u = p.uniforms ?? heroes.uniforms, out = [], f3 = (l) => l.map((v) => +v.toFixed(3)).join(','), avg = (l, n) => l.map((v) => v / Math.max(1, n)), parts = c.parts ?? [['']];
       for (const [kind, s] of spotsOf(p, c)) {
-        const sums = parts.map(() => ({ a: [0, 0, 0], b: [0, 0, 0], c: [0, 0, 0], f: [0, 0, 0], na: 0, nb: 0, nc: 0, w: 0 }));
+        const sums = parts.map(() => ({ a: [0, 0, 0], b: [0, 0, 0], c: [0, 0, 0], f: [0, 0, 0], na: 0, nb: 0, nc: 0, w: 0, z: [0, 0, 0], nz: 0 }));
         for (let k = 0; k < 2; k++) { if (!await stand(key, s, u, c, k)) { out.push(`${key} ${kind} 换不上 ${JSON.stringify(state(key))}`); break; } parts.forEach((part, i) => measure(s, u, c, part, sums[i])); }
-        sums.forEach((q, i) => { const a = avg(q.a, q.na), b = avg(q.b, q.nb), d = avg(q.c, q.nc); out.push(`${key} ${kind} ${parts[i][0]}${c.note ?? ''} 点 ${q.na}/${q.nb} 粗 ${f3(a)} 细 ${f3(b)} 细÷粗 ${f3(b.map((v, j) => v / Math.max(1e-4, a[j])))}${q.w ? ` 乘 ${f3(avg(q.f, q.w))} 还差 ${f3(b.map((v, j) => v / Math.max(1e-4, d[j])))}` : ''}`); });
+        sums.forEach((q, i) => { const a = avg(q.a, q.na), b = avg(q.b, q.nb), d = avg(q.c, q.nc); out.push(`${key} ${kind} ${parts[i][0]}${c.note ?? ''} 点 ${q.na}/${q.nb} 粗 ${f3(a)} 细 ${f3(b)} 细÷粗 ${f3(b.map((v, j) => v / Math.max(1e-4, a[j])))}${q.w ? ` 乘 ${f3(avg(q.f, q.w))} 还差 ${f3(b.map((v, j) => v / Math.max(1e-4, d[j])))} 不染的部分 ${f3(avg(q.z, q.nz))}` : ''}`); });
       }
       return out.concat(bad.splice(0).map((x) => '着色器错误 ' + x));
     },
