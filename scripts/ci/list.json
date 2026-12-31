@@ -1,7 +1,37 @@
 {
- "ref": "main",
+ "ref": "47283741ca5006263510ef69231c7b8bf1587068",
  "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
+  {
+   "map": "trayastrimsa",
+   "name": "compare",
+   "phone": false,
+   "query": "compare=1",
+   "views": {
+    "A": {
+     "ui": true,
+     "js": "const w=(f,n)=>new Promise(async(r)=>{for(let i=0;i<n;i++){if(f())return r(true);__ci.step(1);await new Promise(q=>setTimeout(q,250))}r(false)});const hit=k=>[...document.querySelectorAll(\"#compare button\")].find(b=>b.textContent===k).click();hit(\"A\");const ok=await w(()=>__js.scene.viewer?.active,400);__js.scene.debug??={};await w(()=>false,20);return {ok,viewer:!!__js.scene.viewer,active:__js.scene.viewer?.active,calls:__js.scene.renderer.info.render.calls,tris:__js.scene.renderer.info.render.triangles,hidden:document.querySelector(\"#sutra\").hidden,text:document.querySelector(\"#sutra\").innerText.slice(0,80)}"
+    },
+    "B": {
+     "ui": true,
+     "js": "const w=(f,n)=>new Promise(async(r)=>{for(let i=0;i<n;i++){if(f())return r(true);__ci.step(1);await new Promise(q=>setTimeout(q,250))}r(false)});const hit=k=>[...document.querySelectorAll(\"#compare button\")].find(b=>b.textContent===k).click();hit(\"B\");const ok=await w(()=>!__js.scene.viewer,200);await w(()=>false,20);await __js.scene.ready;return {ok,hidden:document.querySelector(\"#sutra\").hidden}"
+    }
+   }
+  },
+  {
+   "map": "trayastrimsa",
+   "name": "compare-phone",
+   "phone": true,
+   "query": "compare=1",
+   "views": {
+    "A": {
+     "ui": true,
+     "js": "const w=(f,n)=>new Promise(async(r)=>{for(let i=0;i<n;i++){if(f())return r(true);__ci.step(1);await new Promise(q=>setTimeout(q,250))}r(false)});const hit=k=>[...document.querySelectorAll(\"#compare button\")].find(b=>b.textContent===k).click();hit(\"A\");const ok=await w(()=>__js.scene.viewer?.active,400);__js.scene.debug??={};await w(()=>false,20);return {ok,viewer:!!__js.scene.viewer,active:__js.scene.viewer?.active,calls:__js.scene.renderer.info.render.calls,tris:__js.scene.renderer.info.render.triangles,hidden:document.querySelector(\"#sutra\").hidden,text:document.querySelector(\"#sutra\").innerText.slice(0,80)}"
+    },
+    "B": {
+     "ui": true,
+     "js": "const w=(f,n)=>new Promise(async(r)=>{for(let i=0;i<n;i++){if(f())return r(true);__ci.step(1);await new Promise(q=>setTimeout(q,250))}r(false)});const hit=k=>[...document.querySelectorAll(\"#compare button\")].find(b=>b.textContent===k).click();hit(\"B\");const ok=await w(()=>!__js.scene.viewer,200);await w(()=>false,20);await __js.scene.ready;return {ok,hidden:document.querySelector(\"#sutra\").hidden}"
+    }
+   }
+  }
  ]
 }
