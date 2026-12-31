@@ -95,23 +95,28 @@ export function materials(low) {
   const AIR = (k = '') => `{ vec3 w=inverseTransformDirection(normal,viewMatrix); float o=pow(occ,1.5)${k}; reflectedLight.indirectDiffuse*=o; reflectedLight.indirectDiffuse+=diffuseColor.rgb*east*max(0.,dot(w,vec3(.80,.52,.30))+.12)*o*.42; }`;
   // 外面的地和草木：远了化进天边同一种颜色里，和天上画的平原接得上
   const FAR = `{ float t=distance(cameraPosition,wpos)*${f(DENSE)}, k=exp(-t*t); reflectedLight.directDiffuse*=k; reflectedLight.indirectDiffuse*=k; totalEmissiveRadiance=totalEmissiveRadiance*k+glowing(haze,wpos.xz-cameraPosition.xz)*(1.-k); }`;
-  const STONE = { vhead: 'attribute vec4 cell; varying vec4 vCell;\n', vert: 'vCell=cell;', head: 'varying vec4 vCell; uniform sampler2D relief; uniform float done; vec3 tn=vec3(0.,0.,1.); float hollow=1.;\n', body: `
+  const STONE = { vhead: 'attribute vec4 cell; varying vec4 vCell;\n', vert: 'vCell=cell;', head: 'varying vec4 vCell; uniform sampler2D relief; uniform float done; vec3 tn=vec3(0.,0.,1.); float hollow=1.; vec3 push=vec3(0.);\n', body: `
 float occ=vColor.g; vec3 N0=normalize(wn0); float dist=distance(cameraPosition,wpos), near_=1.-smoothstep(5.,20.,dist); bool lie=N0.y>.72, plain=vCell.w<.5; vec2 q=lie?wpos.xz:uv0, pair=lie?vec2(2.04,1.28):vec2(1.32,.464), g=q/pair;
 // 两层一组、两块一组，分界偏一点：石块有大有小，层有高有低，不是一格格
 float ry=floor(g.y), cy=.5+(h21(vec2(ry,41.))-.5)*.28, fy=fract(g.y), hi=step(cy,fy), row=ry*2.+hi, hy=mix(cy,1.-cy,hi); g.x+=fract(sin(row*12.9898)*437.58); float rx=floor(g.x), cx=.5+(h21(vec2(rx+5.,row))-.5)*.46, fx=fract(g.x), rt=step(cx,fx), hx=mix(cx,1.-cx,rt);
 vec2 id=vec2(rx*2.+rt,row), size=vec2(hx,hy)*pair, fr=vec2((fx-rt*cx)/hx,(fy-hi*cy)/hy), d=min(fr,1.-fr)*size; float one, two, px=length(vec2(length(dFdx(q)),length(dFdy(q))))*.7;
-if(vCell.w>.2&&vCell.w<.5){ vec2 at=vCell.xy; id=floor(at)+vec2(31.,7.); fr=fract(at); size=vec2(.55,.185); d=min(fr,1.-fr)*size; } // 这一件自己说石缝在哪里
+if(vCell.w>.2&&vCell.w<.5){ vec2 at=vCell.z>1.5?vec2(.5):vCell.xy; id=floor(at)+vec2(31.,7.); fr=fract(at); size=vec2(.55,.185); d=min(fr,1.-fr)*size; } // 这一件自己说石缝在哪里
 one=h21(id+vec2(3.,17.)); two=h21(id+vec2(29.,5.));
 float big=ns(q*.55+(lie?20.:0.))*.62+ns(q*1.3+7.)*.38, mid=ns(q*3.1+5.), nick=ns(q*13.+one*9.), chip=near_*.011*smoothstep(.56,.84,nick), joint=(1.-smoothstep(.0015,.0065+px*.9,min(d.x,d.y)-chip))*(1.-smoothstep(.03,.15,px));
 float knock=h21(id*3.+step(.5,fr)+vec2(11.,2.)), gone=near_*step(.80,knock)*smoothstep(.030+.20*(knock-.80),.018,d.x+d.y*1.3+(nick-.5)*.026); // 棱上的小缺口、角上磕掉的一点（凿和搬的时候碰的，新茬，没有风化）
 vec3 c=mix(vec3(.258,.262,.266),vec3(.374,.368,.353),one*.80+big*.20)*(.84+.30*big)*(.93+.14*mid)*(1.-.15*step(.88,two)); tn.xy+=(vec2(one,two)-.5)*.11*(1.-smoothstep(18.,55.,dist)); c=mix(c,vec3(.375,.345,.300)*(.8+.4*mid),smoothstep(.80,.96,h21(id+7.))*.42); c*=lie?mix(vec3(1.),vec3(.97,.94,.90),smoothstep(.4,.7,big)):vec3(1.);
 if(near_>0.){ float gr=ns(q*47.), po=ns(q*39.+31.); c*=1.+near_*((gr-.5)*.30+(ns(q*vec2(17.,71.))-.5)*.10); c*=1.-near_*.26*smoothstep(.84,.95,po); c=mix(c,vec3(.56,.55,.53),near_*.40*smoothstep(.86,.95,ns(q*63.+9.))); vec2 e=(1.-smoothstep(vec2(0.),vec2(.016),d))*sign(fr-.5)*.42+gone*sign(fr-.5)*.38; c*=1.-.24*gone; tn.xy+=near_*(e${low ? '' : '+vec2(ns(q*47.+vec2(.6,0.))-gr,ns(q*47.+vec2(0.,.6))-gr)*.16'}); }
-if(abs(vCell.z)>.5){ vec2 at=vCell.xy;
+if(vCell.z>1.5){ // 石狮的螺卷（2）和眼（3）：螺旋的沟、眼珠，不用图，照这一片自己的坐标算
+ vec2 s=vCell.xy, sx=dFdx(s), sy=dFdy(s); float r=length(s)+1e-4, k, wide=max(length(sx),length(sy)), cut, dr; vec2 up;
+ if(vCell.z<2.5){ float w=6.28318*(r*1.75)-atan(s.y,s.x), e=1.-smoothstep(.86,1.,r); cut=.5-.5*cos(w); dr=-sin(w)*.0050*e; up=dr*(11.*s/r-vec2(-s.y,s.x)/(r*r+.012)); k=1.-smoothstep(.10,.34,wide); }
+ else { float a=(r-.50)/.075; cut=max(.7*exp(-a*a),1.-smoothstep(.12,.26,r)); up=s/r*.0075*2.*a/.075*exp(-a*a); k=1.-smoothstep(.10,.40,wide); }
+ vec3 p1=dFdx(wpos), p2=dFdy(wpos), r1=cross(p2,N0), r2=cross(N0,p1); float det=dot(p1,r1); push=(r1*dot(up,sx)+r2*dot(up,sy))*k/(abs(det)<1e-12?1e-12:det); push*=min(1.,1.3/max(length(push),1e-4)); hollow=1.-.45*cut*k; c*=1.-.22*cut*k; }
+else if(abs(vCell.z)>.5){ vec2 at=vCell.xy;
 ${low ? '' : ' if(dist<9.){ vec3 V=normalize(cameraPosition-wpos), R=normalize(cross(vec3(0.,1.,0.),N0)); at+=vec2(dot(V,R)*sign(vCell.z),V.y)/max(.40,dot(V,N0))*(texture2D(relief,at).b-.42)*.0032*done; }'}
  vec4 t=texture2D(relief,at); float soft_=abs(vCell.z)>.9?1.:.93; vec2 k=(t.xy*2.-1.)*vec2(sign(vCell.z),1.)*done*soft_; float away=1.-smoothstep(14.,46.,dist); tn=vec3(tn.xy*.6+k*1.05*(.35+.65*away),sqrt(max(.06,1.-dot(k,k)))); hollow=mix(1.,t.a,done*.92*soft_); c*=mix(1.,.76+.50*t.b,done*soft_); joint*=.55; }
 c*=1.-.40*joint; if(!plain) c=vec3(.34);
 diffuseColor.rgb=c*mix(1.,occ,.35);`,
-  bump: '{ vec3 R=lie?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),N0)+vec3(1e-5,0.,0.)), B=lie?vec3(0.,0.,1.):cross(N0,R); vec3 w=normalize(R*tn.x+B*tn.y+N0*tn.z); if(plain) normal=normalize((viewMatrix*vec4(w,0.)).xyz); }',
+  bump: '{ vec3 R=lie?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),N0)+vec3(1e-5,0.,0.)), B=lie?vec3(0.,0.,1.):cross(N0,R); vec3 w=normalize(R*tn.x+B*tn.y+N0*tn.z-push); if(plain) normal=normalize((viewMatrix*vec4(w,0.)).xyz); }',
   // 龛里、漏孔塔里的那点光：越靠近越亮。远处的漏孔塔，孔是画的；从近处的孔看进去，对面那一面壁上的孔也是画的，透进外面的天光
   glow: `if(!plain){ vec3 fire=vec3(1.,.60,.27)*lamp; if(vCell.w<1.5) totalEmissiveRadiance+=fire*(1.10*exp(-uv0.x*uv0.x*5.5)+.05); else if(vCell.w<2.5){ float lay=floor(uv0.y+.001); vec2 e=vec2(fract(uv0.x+mod(lay,2.)*.5),fract(uv0.y))-.5; float in_=vCell.w>2.15?max(abs(e.x)/.285,abs(e.y)/.40):abs(e.x)/.372+abs(e.y)/.455, a=fwidth(in_); float k=smoothstep(1.+a,1.-a,in_)*(1.-.5*smoothstep(.4,1.2,a)); diffuseColor.rgb=mix(c*mix(1.,occ,.35),vec3(.05),k); totalEmissiveRadiance+=fire*k*(.62-.16*lay); } else if(vCell.w<3.5){ diffuseColor.rgb=c*.9; totalEmissiveRadiance+=fire*.30*smoothstep(.37,.18,uv0.x); } else { float lay=floor(uv0.y+.001); vec2 e=vec2(fract(uv0.x+mod(lay,2.)*.5),fract(uv0.y))-.5; float in_=vCell.w>4.15?max(abs(e.x)/.285,abs(e.y)/.40):abs(e.x)/.372+abs(e.y)/.455, a=fwidth(in_), k=lay>3.5?0.:smoothstep(1.+a,1.-a,in_)*(1.-.5*smoothstep(.4,1.2,a)); diffuseColor.rgb=mix(c*.8,vec3(0.),k); totalEmissiveRadiance+=mix(fire*(.62*exp(-uv0.y*.62)+.04),haze*.95,k); } }`,
   after: AIR('*hollow') + ' reflectedLight.directDiffuse*=mix(1.,hollow,.45);' };
