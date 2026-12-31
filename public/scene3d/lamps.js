@@ -7,8 +7,9 @@
 export const LAMP = {
   flameY: 1.62,   // 站在地上的石柱油灯：火焰离地多高
   topFlame: 0.34, // 墙顶、栏柱上的油灯：火焰离墙顶多高
-  court: 2.8,     // 院墙高（和 temple.js 的 brickWall(2.8) 一样）
-  hall: 4.4,      // 大殿的墙高
+  court: 2.5,     // 院门、大殿门旁的石托离地多高（vihara-form.js 照着砌）
+  out: 0.62,      // 石托上的灯离墙心多远
+  aside: 0.25,    // 院门的灯往门柱中间挪多少
   rail: 1.1,      // 石栏柱头的高度
   inset: 0.3,     // 离墙端（门洞边）多远
 };
@@ -36,11 +37,12 @@ function doorEnds(world, name, y) {
   return out;
 }
 
-// 墙顶、栏柱上的油灯：{x, z, y}（y 是灯座的高度）
+const courtMid = (world, k) => { const zs = Object.entries(world.blocks).filter(([n]) => n === k || n.startsWith(k + '_')).flatMap(([, p]) => p.map((q) => q[1])); return (Math.min(...zs) + Math.max(...zs)) / 2; };
+// 门旁石托、栏柱上的油灯：{x, z, y}（y 是灯座的高度）
 export function lampTops(world) {
   const out = [];
-  for (const k of Object.keys(world.blocks)) if (/^court\d+Gate$/.test(k)) out.push(...doorEnds(world, k, LAMP.court)); // 院门（朝大道）两侧
-  out.push(...doorEnds(world, 'hallS', LAMP.hall));                                                                      // 大殿门两侧
+  for (const k of Object.keys(world.blocks)) if (/^court\d+Gate$/.test(k)) out.push(...doorEnds(world, k, LAMP.court).map((l) => ({ ...l, x: r2(l.x - Math.sign(l.x) * LAMP.out), z: r2(l.z + (l.z > courtMid(world, k) ? 1 : -1) * LAMP.aside) }))); // 院门（朝大道）两侧：墙有三层高（#788），灯放在门旁挑出来的石托上
+  out.push(...doorEnds(world, 'hallS', LAMP.court).map((l) => ({ ...l, x: r2(l.x + Math.sign(l.x) * .86), z: r2(l.z + LAMP.out), hall: true })));                                                                      // 大殿门两侧
   for (const k of ['railW', 'railE']) {                                                                                  // 说法场北边的石栏：四分之一、一半、四分之三处的栏柱（#415 以后大道变短，大道两旁少两盏；每边石栏三盏，默认刚好 24 盏）
     const p = world.blocks[k]; if (!p) continue;
     const b = bounds(p), len = b.x1 - b.x0, n = Math.max(1, Math.round(len / 1.6)), z = (b.z0 + b.z1) / 2;
@@ -57,7 +59,7 @@ export function lampPosts(world) {
 }
 
 // 新院落钉在外墙上的壁灯（temple-front#146，维护者 2026-12-16：「大殿外墙面也有灯 有光影，左右大殿也加多点灯」）：
-// 大殿东、西两面外墙每 5.6 米一盏，正面窗与窗之间 6 盏；左右两座讲堂正面的壁柱上各 6 盏。都钉在墙上、比访客高，不挡路。
+// 大殿东、西两面外墙每 5.6 米一盏，正面窗与窗之间 6 盏；四座讲堂正面的壁柱上各 6 盏。都钉在墙上、比访客高，不挡路。
 // {x, z 钉在墙面哪里, nx, nz 墙面朝哪边, y 灯盘多高, wash 光斑离墙面多远（要在窗框前面）, of 哪座殿（world.regions 的那一项）}
 export const SCONCE = { out: 0.34, flame: 0.19 }; // 灯盘离墙面多远、火焰比灯盘高多少
 export function wallLamps(world) {
@@ -68,10 +70,10 @@ export function wallLamps(world) {
     out.push({ x: west.x0, z: r2(z), nx: -1, nz: 0, y: 2.45, wash: 0.05, of: hall }, { x: east.x1, z: r2(z), nx: 1, nz: 0, y: 2.45, wash: 0.05, of: hall });
   }
   for (const x of [9.49, 13.93, 18.37]) for (const t of [-1, 1]) out.push({ x: t * x, z: front, nx: 0, nz: 1, y: 2.35, wash: 0.21, of: hall });
-  for (const key of ['lecture1', 'lecture2']) {
+  for (const key of ['lecture1', 'lecture2', 'lecture3', 'lecture4']) {
     const of = world.regions[key]; if (!of) continue;
     const { x, z, nx } = of.door;
-    for (const u of [5.37, 7.84, 10.31]) for (const t of [-1, 1]) out.push({ x: r2(x + nx * 0.58), z: r2(z + t * u), nx, nz: 0, y: 2.05, wash: 0.08, of });
+    for (const u of [4.22, 7.03, 9.85]) for (const t of [-1, 1]) out.push({ x: r2(x + nx * 0.35), z: r2(z + t * u), nx, nz: 0, y: 2.05, wash: 0.08, of });
   }
   return out;
 }

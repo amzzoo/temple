@@ -135,7 +135,7 @@ export function createRealm(cv, opts, { elevation, load }) {
 
   const crowd = new THREE.Group(); crowd.visible = false; // 访客都在这一组；地方载好、有了灯光和地面才画
   const rough = feetOn(elevation), stand = (x, z) => (scene.userData.ground ? footing(scene.userData.ground, x, z) : rough(x, z)); // 场景说了踏步在哪里，就踩在那一级上
-  const people = pilgrims(crowd, S, { heightAt: stand, selected: opts.selected, lowPower, after: seen, last: come.all, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
+  const people = pilgrims(crowd, S, { seatYaw: (c) => built?.seatYaw?.(c), heightAt: stand, selected: opts.selected, lowPower, after: seen, last: come.all, place: (spot, p, tms) => flySpotOf(spot, air.at(p.id, p, Date.now(), tms), tms) });
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xffd078, transparent: true, opacity: 0 }));
   marker.rotation.x = -Math.PI / 2; marker.visible = false;
   scene.add(crowd, marker);
@@ -212,11 +212,14 @@ export function createRealm(cv, opts, { elevation, load }) {
       const near = ray.intersectObject(f.group, true).find((h) => h.object.visible);
       if (near && near.distance < distance) { distance = near.distance; best = { kind: 'person', p: S.people.get(id) }; }
     }
+    // 场景有蒲团的（竹林精舍禅修场）：人比蒲团优先；instanceId 就是 userData.cushions 的第几个
+    if (!best && built?.cushions && opts.tapCushion && live()) { const h = ray.intersectObjects(built.cushions.meshes, false)[0], c = h?.object.userData.cushions?.[h.instanceId]; if (c) best = { kind: 'cushion', c }; }
     return best;
   }
   function tapAt(x, y) {
     if (!live()) return;
     const h = hit(x, y);
+    if (h?.kind === 'cushion') { opts.tapCushion(h.c); return; }
     opts.onPick(h);
     if (h) return;
     const { origin: o, direction: d } = ray.ray, fly = opts.flying?.() === true;
@@ -239,6 +242,7 @@ export function createRealm(cv, opts, { elevation, load }) {
       const ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
       if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, floor + lift() + up, c.z); }
       if (moving) faceYaw = facing(ex, ez);
+      else if (p.sitting) faceYaw = built?.seatYaw?.(c) ?? faceYaw; // 坐在蒲团上：面向蒲团朝的那边
       if (following && moving) { const d = faceYaw - Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * .14; }
       const speed = Math.hypot(focus.x - c.x, focus.z - c.z) > 9 ? 1 : .28;
       focus.x += (c.x - focus.x) * speed;

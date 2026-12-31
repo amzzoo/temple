@@ -38,6 +38,9 @@ import { createSunShadows, createTempleLights, busyNear } from './lighting.js';
 import { trackShadowDepth, resetShadowDepth } from './shadow-depth.js';
 import { ringFitter } from './support.js';
 import { createCourtyards } from './courtyard-art.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS as YARD_MONKS, THINGS as YARD_THINGS, createPlay } from './nalanda-monks.js';
+import { createVihara, inCourt, viharaBoxes } from './vihara.js';
 import { createMotion } from './ritual-motion.js';
 import { createTempleMonks } from './temple-monks.js';
 import { roomCamera } from './room-camera.js';
@@ -134,22 +137,24 @@ export function createScene3D(cv, opts) {
     hemi.color.setHex(k.hemiSky); hemi.groundColor.setHex(k.hemiGround); hemi.intensity = k.hemi;
     lectureStage.setBuddhaLight(k.weatherDay); // #102: local gold reflection follows daylight, not an emissive statue
     sun.color.setHex(k.sun); sun.intensity = k.sunI; sunShadows.setDirection(d.x,d.y,d.z);
-    if(restyled && w==='clear'){ // 新院落的晴天：暖白的天、淡雾、柔和的光（#143）
+    if(restyled && w==='clear'){ // 那烂陀的晴天：清的天、淡雾、亮而白的日光，影子里偏冷（#143、#788）
       const f=Math.min(1,k.weatherDay*1.23)
-      scene.background.lerp(new THREE.Color(0xffefce),.97*f)
-      scene.fog.color.lerp(new THREE.Color(0xffefce),.95*f)
+      scene.background.lerp(new THREE.Color(0xb9d6ea),.97*f)
+      scene.fog.color.lerp(new THREE.Color(0xd3e1e6),.95*f)
       if(mist?.on&&amount>0)scene.fog.near+=(9-scene.fog.near)*f // 远端照淡雾档位（mistAt），不另外拉近：拉到 158 m 时从山门看大殿七成是雾（amzzoo/temple#638）
-      hemi.color.lerp(new THREE.Color(0xfff4dd),.85*f)
-      hemi.groundColor.lerp(new THREE.Color(0xffddbd),.85*f)
-      hemi.intensity+=(1.68-hemi.intensity)*f
-      sun.color.lerp(new THREE.Color(0xffedcd),.78*f)
-      sun.intensity+=(2.49-sun.intensity)*f
+      hemi.color.lerp(new THREE.Color(0xdfeafc),.85*f)
+      hemi.groundColor.lerp(new THREE.Color(0xe3d5c2),.85*f)
+      hemi.intensity+=(1.42-hemi.intensity)*f
+      sun.color.lerp(new THREE.Color(0xfff2dc),.78*f)
+      sun.intensity+=(3.0-sun.intensity)*f
     }
     effects.temple.glow.color.setHex(mix(0x8a6a3c, 0xffd884, k.glow)); // 白天是灯罩的颜色，晚上亮起来
     stars.material.opacity = k.stars; stars.visible = k.stars > 0.01;
   }
   // 新院落（temple-front#143）：第一帧以后一帧建一件，建好才换上；restyled = 建好而且开着
   const courtyards = createCourtyards(scene, WORLD, effects);
+  const vihara = createVihara(scene, WORLD, { heightAt: effects.heightAt, lampLight: effects.lampLightMap.uniforms, low: mobile }); // 三层砖砌的僧房院、平顶的大殿（#788）
+  if (vihara) for (const m of new Set((effects.temple.cushions ? [...effects.temple.cushions.meshes, effects.temple.cushions.mats] : []).filter(Boolean).map((o) => o.material))) vihara.shade(m); // 蒲团越往殿里越暗，和地面接得上
   let restyled = false;
   for (const b of blockList()) {
     if (b.kind === 'water') { scene.add(flat(b.poly, 0.03, COL.water)); continue; }
@@ -172,6 +177,8 @@ export function createScene3D(cv, opts) {
   const lotus = createLotus(scene, WORLD, (x, z) => gy(x, z)); // 莲池的莲叶、莲花（#382）：画面的装饰，只在有池子的地图
   const people = createPeople(scene,S,effects.monkAppearance,undefined,gy,renderTest); // 别人（人物低模用默认选项）
   const templeMonks = createTempleMonks(scene, WORLD, { heightAt: gy, groundAt: effects.groundAt }); // 寺里的僧人（#146）：不是访客，不在 S.people 里
+  // 院里的几位比丘（#788）：经行、打水、洗钵；和寺里的僧人一样不是访客，看不到大家时不画
+  const yardMonks = vihara && !renderTest ? createBhikkhus({ monks: YARD_MONKS, things: YARD_THINGS, play: createPlay(vihara.monkCourts, gy), lowPower: mobile, flat: true, bounce: [.30, .24, .17] }) : null; if (yardMonks) scene.add(yardMonks.group);
   const crowd = createCrowd(scene, S, () => effects.relief, renderTest); // 远处人群（#116）：名单外的真人，格子人数，大概位置；渲染测试只画模拟的格子（#333）
   if (effects.crowdOn && effects.crowdLook.atlas) crowd.preload(effects.monkAtlasScale); // R5（#333 第 3 步）：图集先载，人群出现时已经在了（和远景人物共用一份，只下载一次）
   // 自己：和大家一样的僧人，脚下一圈淡淡的光（认得出哪一个是自己）
@@ -198,6 +205,14 @@ export function createScene3D(cv, opts) {
 
   // ---------- 视角 ----------
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist }; let arrived = false;
+  // 那烂陀寺（#788）：刚进山门平着看出去；走进僧房院，镜头慢慢往后、往上抬，看得到三层楼和天；出来放回去。访客自己转过、缩放过就不管
+  if (vihara) cam.pitch = 0.2; const outdoors = { pitch: 0.2, dist: CAM.dist }, inYard = { pitch: -0.05, dist: 11.5 }; let easing = null, wasIn = false, easeAt = 0;
+  function easeCourt(tms) {
+    const here = inCourt(focus.x, focus.z, WORLD), dt = Math.min(0.1, Math.max(0, tms - easeAt) / 1000); easeAt = tms;
+    if (here !== wasIn) { const from = wasIn ? inYard : outdoors, near = Math.abs(cam.pitch - from.pitch) < 0.02 && Math.abs(cam.dist - from.dist) < 0.3; wasIn = here; easing = near ? { to: here ? inYard : outdoors, pitch: cam.pitch, dist: cam.dist } : null; }
+    if (!easing) return; if (cam.pitch !== easing.pitch || cam.dist !== easing.dist || ptrs.size) { easing = null; return; }
+    const k = 1 - Math.exp(-dt / 0.45); cam.pitch += (easing.to.pitch - cam.pitch) * k; cam.dist += (easing.to.dist - cam.dist) * k; easing.pitch = cam.pitch; easing.dist = cam.dist; if (Math.abs(cam.pitch - easing.to.pitch) < 0.002) easing = null;
+  }
   const motion = createMotion(scene, WORLD, gy); // 扫地、上香的新动作（#143）
   const focus = new THREE.Vector3(WORLD.spawn.x, CAM.height, WORLD.spawn.z);
   let testAnchor=null;
@@ -218,7 +233,7 @@ export function createScene3D(cv, opts) {
   // 镜头不钻进塔（#360 实景反馈）：照阶梯砖塔一层一层的框把镜头往里收；碰到就马上收，离开以后慢慢放回原来的距离（滚轮照旧马上变）
   let arm = CAM.dist, armPulled = false, camFor = null, camBoxes = [], followAt = 0;
   function placeCamera() {
-    if (camFor !== WORLD.blocks) { camFor = WORLD.blocks; camBoxes = stupaBoxes(WORLD).map((b) => { const g = gy((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); return { ...b, y0: b.y0 + g, y1: b.y1 + g }; }); }
+    if (camFor !== WORLD.blocks) { camFor = WORLD.blocks; camBoxes = stupaBoxes(WORLD).map((b) => { const g = gy((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); return { ...b, y0: b.y0 + g, y1: b.y1 + g }; }).concat(viharaBoxes(WORLD)); }
     // 往上看（仰角低于 0.12）：镜头位置照 0.12 放、画面再往上转（#111 自由镜头），收镜头照同一个角度算
     const pitch = Math.max(cam.pitch, 0.12);
     let dist = cam.dist;
@@ -228,7 +243,7 @@ export function createScene3D(cv, opts) {
       armPulled = arm < cam.dist - 0.01; dist = arm;
     }
     const c = orbit(focus, cam.yaw, pitch, dist);
-    if(restyled&&!testAnchor)roomCamera(c,focus,WORLD.regions); // 新的大殿、讲堂不剖开屋顶：镜头收在屋里
+    if(vihara?.ready&&!testAnchor)roomCamera(c,focus,WORLD.regions); // 新的大殿、讲堂不剖开屋顶：镜头收在屋里
     camera.position.set(c.x, c.y, c.z); camera.lookAt(focus);
     if (cam.pitch < 0.12) camera.rotateX(0.12 - cam.pitch);
     outside.position.x = c.x;
@@ -415,13 +430,15 @@ export function createScene3D(cv, opts) {
     const sq = sp && live && !sp.leaving ? S.people.get(sp.id) ?? templeMonks.at(sp.id) : null;
     if (sq) { const c2 = S.people.has(sp.id) ? posAt(sq, Date.now()) : sq, b2 = gy(c2.x, c2.z); selRing.position.set(c2.x, b2, c2.z); fitSelRing(c2.x, c2.z, b2, effects.groundAt, effects.supportVersion); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
+    if(vihara){if(vihara.step())sunShadows.invalidate();vihara.update(camera.position,scene.fog.color,(palette?.weatherDay??1)*sun.intensity,effects.relief,focus,tms);{const e=scene.getObjectByName('axis earth');vihara.lay(ground,effects.terrainOn);if(e)e.visible=!vihara.ready||!effects.terrainOn;}}
+    if(vihara)for(const m of effects.temple.cushions?.meshes||[])if(/^lecture/.test(m.userData.room))m.visible=!!vihara.sees(m.userData.room); // 大道上看不进讲堂，蒲团也不画
     if(courtyards)courtyards.step(); // 灯一开始就在（盏数不变，不用重编），花树一步步建好再出现
     const look=effects.courtyard,styled=!!courtyards?.ready&&look.on;
     if(styled!==restyled){restyled=styled;lectureStage.hangPlaques(styled);lastSkyH=-1;sunShadows.invalidate();}
     if (hour) applySky(hour());
     // 后台 scene.lamps（temple-front#146）：大家一起的灯光亮度，乘在访客自己的「画面设定」上；供灯、上香的光也一起
     const lampK=S.lampAmount??1,lampOptions=brighter(effects.lampOptions,lampK),lampLight=brighter(effects.lampLight,lampK),lampHalo=brighter(effects.lampGlow,lampK);
-    if(palette)courtyards?.update(focus,{dir:palette.sunVector,day:palette.weatherDay,clear:lastWeather==='clear',glow:palette.glow,power:lampK,halo:lampHalo,lampLight,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms},look);
+    if(palette)courtyards?.update(focus,{sees:vihara?.sees,dir:palette.sunVector,day:palette.weatherDay,clear:lastWeather==='clear',glow:palette.glow,power:lampK,halo:lampHalo,lampLight,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms},look);
     focus.keepRoof=restyled; // 新屋顶盖在原来的位置上：原来的大殿、东讲堂屋顶收起来，走进去也不剖开
     sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25),effects.shadowResolution,effects.staticShadows,tms);
     { const glow = palette?.glow ?? 0, lit = live ? S.offerings?.lamp?.length ?? 0 : 0, incense = live ? S.offerings?.incense?.length ?? 0 : 0;
@@ -436,6 +453,7 @@ export function createScene3D(cv, opts) {
       a.line.material.opacity = 0.9 * (1 - k);
     }
     if(testAnchor&&(cam.pitch!==testAnchor.pitch||cam.yaw!==testAnchor.yaw||cam.dist!==testAnchor.dist))renderTest.manualView();
+    if (vihara && !testAnchor) easeCourt(tms);
     placeCamera();
     clouds.update(effects.clouds,palette,camera.position,lastWeather);
     camera.updateMatrixWorld();
@@ -450,6 +468,7 @@ export function createScene3D(cv, opts) {
       brightness:monkLight?.brightness??1, monkLight, motion,ritualMotion:effects.ritualMotion,
     });
     templeMonks.update(S,effects.templeMonks&&!renderTest,Date.now()+(S.offset||0),{frustum:wallView.frustum,brightness:monkLight?.brightness??1,monkLight});
+    if(yardMonks){yardMonks.group.visible=vihara.ready&&effects.templeMonks&&(S.status==='live'||S.status==='demo'||S.status==='watch');yardMonks.update(tms,focus);}
     const shadowPositions=[];
     if(effects.contactShadows){
       const now=Date.now();
@@ -594,7 +613,7 @@ export function createScene3D(cv, opts) {
         if (o.isLight) o.dispose?.(); // 灯的阴影贴图（shadow.map）不在任何材质上，要灯自己放
       });
       for (const t of [scene.background, scene.environment]) if (t && t.isTexture) t.dispose();
-      for (const m of [effects, exits, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
+      for (const m of [effects, vihara, yardMonks, exits, motion, offerings, people, templeMonks, crowd, garden, carry, bricks, sweepPiles, circuitMark, birds, lotus, lectureStage, backgroundBuddha, clouds, rain, templeLights, sunShadows]) try { m?.dispose?.(); } catch (e) { console.warn('[3d] dispose', e); }
       scene.clear();
       renderer.renderLists.dispose(); if (ownRenderer) renderer.dispose(); // 借来的 renderer 留给下一个画面
       else resetShadowDepth(renderer); // 它的影子深度材质还指着刚放掉的贴图：标成要重选程式，下一个画面不会把旧贴图传回 GPU（#74）

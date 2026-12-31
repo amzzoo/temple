@@ -246,6 +246,7 @@ const REALMS = {
   vaidurya: { elevation: (x, z) => vaiduryaHeight(x, z), load: () => import('./scene3d/vaidurya-scene.js'), models: [] }, // 东方净土（#794）
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
   jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => (lampNight ? import('./scene3d/jeta-night.js') : import('./scene3d/jeta-scene.js')), models: [] }, // 人间的地方，走路的画面同一套；夜里是「贫女一灯」
+  bamboo: { elevation: () => 0, load: () => import('./scene3d/bamboo-scene.js'), models: [] }, // 竹林精舍
   gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
   foguang: { elevation: (x, z) => foguangHeight(x, z), load: () => import('./scene3d/foguang-scene.js'), models: [] },
   samye: { elevation: (x, z) => samyeHeight(x, z), load: () => import('./scene3d/samye-scene.js'), models: [] },

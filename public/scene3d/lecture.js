@@ -44,15 +44,16 @@ export function createLectureStage(scene,world,{loadBuddha=loadPlazaBuddha,onBud
   const figureMaterial=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
   const stages=places.filter(p=>p.id!=='dais').map(p=>{
     const root=new THREE.Group();root.visible=false;root.position.set(p.x,p.y||0,p.z);root.rotation.y=p.yaw||0;group.add(root);
-    const frame=new THREE.Mesh(geometry,frameMaterial);frame.position.set(0,3.9,-0.03);frame.scale.set(7.4,4.3,1);root.add(frame);
-    const cloth=new THREE.Mesh(geometry,clothMaterial);cloth.position.set(0,3.9,0);cloth.scale.set(7,3.94,1);root.add(cloth);
-    const image=new THREE.Mesh(geometry,posterMaterial);image.position.set(0,3.9,0.02);image.scale.set(7,3.94,1);root.add(image);
-    const rollers=[-1,1].map(sign=>{const m=new THREE.Mesh(rollerGeometry,frameMaterial);m.rotation.z=Math.PI/2;m.position.set(0,3.9+sign*2.15,0.05);root.add(m);return m;});
+    const hung=new THREE.Group();root.add(hung); // 幕布这一套（画、轴）：屋顶矮的讲堂整套缩小
+    const frame=new THREE.Mesh(geometry,frameMaterial);frame.position.set(0,3.9,-0.03);frame.scale.set(7.4,4.3,1);hung.add(frame);
+    const cloth=new THREE.Mesh(geometry,clothMaterial);cloth.position.set(0,3.9,0);cloth.scale.set(7,3.94,1);hung.add(cloth);
+    const image=new THREE.Mesh(geometry,posterMaterial);image.position.set(0,3.9,0.02);image.scale.set(7,3.94,1);hung.add(image);
+    const rollers=[-1,1].map(sign=>{const m=new THREE.Mesh(rollerGeometry,frameMaterial);m.rotation.z=Math.PI/2;m.position.set(0,3.9+sign*2.15,0.05);hung.add(m);return m;});
     const platform=new THREE.Mesh(platformGeometry,frameMaterial);platform.position.set(0,0.225,0.05);root.add(platform);
     const figure=new THREE.Mesh(figureGeometry,figureMaterial);figure.position.set(0,p.builtInPlatform?0:0.45,0.12);figure.scale.setScalar(1.55);root.add(figure);
     const plaque=new THREE.Mesh(geometry,posterMaterial);plaque.position.set(0,2.7,0.18);plaque.scale.set(3.2,1.6,1);root.add(plaque);
     const back=new THREE.Mesh(geometry,labelMaterial);back.position.set(0,2.7,0.17);back.rotation.y=Math.PI;back.scale.set(3.2,1.6,1);root.add(back);
-    return {id:p.id,main:!!p.main,root,frame,cloth,image,figure,plaque,back,rollers,platform,builtInPlatform:p.builtInPlatform,screen:p.screen!==false}; // 室内讲堂保持分堂展示
+    return {id:p.id,main:!!p.main,root,hung,frame,cloth,image,figure,plaque,back,rollers,platform,builtInPlatform:p.builtInPlatform,screen:p.screen!==false}; // 室内讲堂保持分堂展示
   });
   // 门牌：门外侧、门洞旁边，两根柱子撑一块木牌，面向院子
   const signGroup=new THREE.Group();scene.add(signGroup);
@@ -91,6 +92,8 @@ export function createLectureStage(scene,world,{loadBuddha=loadPlazaBuddha,onBud
     places,
     // 新院落（temple-front#143）：前两间讲堂的牌匾缩小、挂到门楣上，不立柱子；关掉就放回原来的位置
     hangPlaques(on){
+      // 三层砖楼（#788）的讲堂，木梁底只有 3.64 米：幕布、牌子缩小放低，不穿过楼板
+      for(const s of stages){s.hung.scale.setScalar(on?.56:1);s.hung.position.set(0,on?-.48:0,on?-.7:0);for(const m of [s.plaque,s.back]){m.position.y=on?2.3:2.7;m.scale.set(on?2.2:3.2,on?1.1:1.6,1);}}
       for(const {root,d,home,id} of signs){
         if(id!=='lecture1'&&id!=='lecture2')continue
         root.visible=true

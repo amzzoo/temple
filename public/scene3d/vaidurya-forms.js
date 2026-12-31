@@ -1,7 +1,7 @@
 // 静山寺 · 净琉璃世界的建筑（vaidurya-scene.js 用）：城墙、城台城楼、双阙、宫、角阁、中台高阁、日月光阁、藏经阁、廊、金绳、罗网、焰网。都在程序里拼，不下载。
 // 经只列名字（城、闕、宮、閣、軒、窓、羅網、金繩界道，「皆七寶成」）；样子照唐代城阙楼阁（敦煌壁画、参考图见 docs/sutra/places/vaidurya.md），是设计。尺寸只从 shared/vaidurya.js 读。
 import * as T from '../vendor/three.module.min.js';
-import { CITY, GATE, QUE, TERRACE, PAVILION, PAVILION_POSTS, THRONE, HALO, PALACE, CORNER, SUN, LIBRARY, GALLERY, CORDS, RING, FAR } from '../shared/vaidurya.js';
+import { CITY, GATE, QUE, TERRACE, PAVILION, PAVILION_POSTS, THRONE, HALO, PALACE, CORNER, SUN, LIBRARY, GALLERY, CORDS, RING, FAR, BASES, QUARTER, PALACES, CORNERS, MOON, WINGS, wingPost } from '../shared/vaidurya.js';
 import { Form } from './tushita-forms.js';
 import { TAU, rgb } from './yama-forms.js';
 
@@ -10,16 +10,23 @@ export const GEM = 0, GOLD_K = 1, PANE = 2, TILE = 3, LAMP = 4, RAFT = 5, EAVE =
 // 七宝（药师经只说「七寶」，没有列名；照《阿弥陀经》「金、銀、琉璃、頗梨、車𤦲、赤珠、馬瑙」取名，怎么分是设计）：柱、斗拱、脊是金；窗是银；瓦是琉璃；墙身一处一宝，见 TREASURE
 export const C = { gold: 0xe9a53f, silver: 0xe3ebf2, pillar: 0xe9a53f, tile: 0x2f7fd0, deep: 0x2465b0, lapis: 0x3478cc, crystal: 0xbfe6ea, shell: 0xf6f3ec, coral: 0xd8584c, pane: 0xeafaff, pearl: 0xfff4dc };
 export const TREASURE = {
-  shell: { crystal: 0xf7f2e8, pane: 0xdff6fa, lapis: 0x56a5d8 }, // 车磲：城墙、廊、城楼
+  shell: { crystal: 0xf7f2e8, pane: 0xdff6fa, lapis: 0x56a5d8 }, // 车磲：城墙、廊、城楼（盖琉璃瓦）
   lapis: { crystal: 0x3f8fdc, deep: 0x1f57a6, lapis: 0x6fc0ee, pane: 0xf2fbff }, // 琉璃：双阙
-  crystal: { crystal: 0xb9e9ea, pane: 0xfff3d2, tile: 0x2f8fc0 }, // 颇梨：四座宫
-  gold: { crystal: 0xf3cf80, pane: 0xf6fdff, tile: 0x2b6fcc }, // 金：中台高阁
-  coral: { crystal: 0xe98a7c, pane: 0xfff0dc, tile: 0x2f7fd0 }, // 赤珠：角阁
-  agate: { crystal: 0xb79ad2, pane: 0xfdf3e0, tile: 0x4f6fc4 }, // 紫玛瑙：藏经阁
+  crystal: { crystal: 0x9be4e0, pane: 0xeefcff, tile: 0x36a9b4 }, // 颇梨：水绿透明
+  gold: { crystal: 0xf2bf55, pane: 0xf6fdff, tile: 0xd9982e }, // 金：中台高阁，连瓦也是金色的琉璃瓦
+  coral: { crystal: 0xe2604f, pane: 0xfff0dc, tile: 0xb93a30 }, // 赤珠
+  agate: { crystal: 0xa274cc, pane: 0xfdf3e0, tile: 0x6b479f }, // 紫玛瑙
+  pearl: { crystal: 0xfaf6ee, pane: 0xeefcff, tile: 0xe9e4d8 }, // 车磲：瓦也是白的
   sun: { shell: 0xffdca8, crystal: 0xf0843c, deep: 0xc85a26, lapis: 0xf6a24a, pane: 0xffc860, pearl: 0xffd27a }, // 赤金、红玛瑙：日阁
   moon: { gold: 0xdfe7f0, pillar: 0xf2f7fc, crystal: 0xd6e8fb, deep: 0x8fb2dc, lapis: 0xb9d4f2, pane: 0xe2f0ff, pearl: 0xe6f3ff }, // 白银、水精：月阁
 };
 // 换一套宝色来拼，拼完放回去
+// 拼好、压好暗以后只换宝色：四座宫、四座角阁一样的形，各是一宝
+export function recolor(g, from, to) {
+  const out = g.clone(), c = g.attributes.color.clone(), pairs = Object.keys(TREASURE[to]).filter((k) => TREASURE[from][k] !== undefined).map((k) => [rgb(TREASURE[from][k]), rgb(TREASURE[to][k])]);
+  for (let i = 0; i < c.count; i++) { const v = [c.getX(i), c.getY(i), c.getZ(i)], l = Math.hypot(...v); for (const [a, b] of pairs) { const k = (v[0] * a[0] + v[1] * a[1] + v[2] * a[2]) / (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); if (Math.hypot(v[0] - a[0] * k, v[1] - a[1] * k, v[2] - a[2] * k) < l * .03) { c.setXYZ(i, b[0] * k, b[1] * k, b[2] * k); break; } } }
+  out.setAttribute('color', c); return out;
+}
 export const dyed = (key, make) => { const was = { ...C }; Object.assign(C, TREASURE[key]); try { return make(); } finally { Object.assign(C, was); } };
 const { PI, sin, cos, hypot, abs, max, min } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -140,7 +147,17 @@ export function throne(fin) {
 }
 
 // ---------- 日月光阁：圆的，两重 ----------
-export function lightTower(fin, low) {
+// 阁顶的日轮、月轮：朝 +z 立着，两面一样。日：赤金的圆，一圈光芒；月：银白的圆，里面一弯亮
+function wheel(fin, moon) {
+  const m = new Kit(fin), n = 24, R = 2, P = (a, r, z) => [cos(a) * r, sin(a) * r, z], A = (i) => i / n * TAU, rim = rgb(C.gold), mid = rgb(moon ? 0xb4cdf0 : 0xffdf8c, moon ? .8 : 1.25), edge = rgb(moon ? 0x9dbce8 : 0xff8a24, moon ? .72 : 1.1), lit = rgb(0xffffff, 1.15);
+  for (const s of [-1, 1]) { const tri = (p, q, r, c, d, e, k) => (s > 0 ? m.tri(p, q, r, c, d, e, k) : m.tri(p, r, q, c, e, d, k)), quad = (p, q, r, t, c, k) => { tri(p, q, r, c, c, c, k); tri(p, r, t, c, c, c, k); };
+    for (let i = 0; i < n; i++) { const a = A(i), b = A(i + 1); tri([0, 0, s * .34], P(a, R, s * .12), P(b, R, s * .12), mid, edge, edge, LAMP); quad(P(a, R, s * .26), P(a, R + .22, s * .2), P(b, R + .22, s * .2), P(b, R, s * .26), rim, GOLD_K); }
+    if (moon) for (let i = 0; i < 14; i++) { const f = (t) => { const a = PI * (1.02 + .96 * t) , x = cos(a) * R * .93, y = sin(a) * R * .93; return [[x, y, s * .36], [x * .98, y * .42 - .1 + .1 * sin(PI * t), s * .38]]; }, [a, a2] = f(i / 14), [b, b2] = f((i + 1) / 14); quad(a, b, b2, a2, lit, LAMP); }
+    else for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, l = i % 2 ? .62 : 1.05; tri(P(a - .13, R + .2, s * .1), P(a + .13, R + .2, s * .1), P(a, R + .2 + l, 0), rim, rim, rgb(0xffc65a, 1.2), GOLD_K); } }
+  for (let i = 0; i < n; i++) { const a = A(i), b = A(i + 1), o = R + .22; m.quad(P(a, o, .2), P(a, o, -.2), P(b, o, -.2), P(b, o, .2), rim, rim, GOLD_K); }
+  return m.box(-.14, -R - .9, -.14, .14, -R, .14, C.gold, GOLD_K);
+}
+export function lightTower(fin, low, moon = false) {
   const hex = C.crystal, pane = C.pane, tile = C.lapis;
   const m = new Kit(fin), { r, top } = SUN, n = low ? 20 : 36; m.lathe(0, 0, 0, [[r + .3, 0, C.deep], [r + .3, .3, C.deep], [r + .1, .3, C.gold], [r + .1, .45, C.gold], [r - .1, .5, C.shell], [r - .1, 1.1, C.shell], [r + .25, 1.15, C.gold], [r + .25, 1.3, C.gold], [r - .2, 1.35, C.shell], [0, 1.36, C.shell]], n, GEM);
   const drum = (R, y0, y1, posts, over, rise, pr) => {
@@ -151,8 +168,19 @@ export function lightTower(fin, low) {
     const q = low ? 4 : 7, line = Array.from({ length: q + 1 }, (_, i) => { const t = i / q; return [e + (max(.4, R * .5) - e) * t, y + .24 + rise * (.5 * t + .5 * t * t), tile, .85 + .2 * t]; }); m.lathe(0, 0, 0, line, n, TILE); return y + rise;
   };
   const y = drum(r - .8, 1.35, 9.4, 12, 2.4, 3.6, .26); m.lathe(0, y, 0, [[r * .55, 0, C.gold], [r * .72, .4, C.gold], [r * .72, .9, C.shell], [r * .6, 1, C.shell]], n, GOLD_K);
-  const y2 = drum(r * .6, y + 1, y + 6.4, 8, 2, 4.4, .2); m.lathe(0, y2, 0, [[1.1, -.6, C.gold], [1.2, .1, C.gold], [.5, .5, C.gold], [.4, 1.4, C.gold], [.9, 1.7, C.gold], [.2, 2, C.gold]], 14, GOLD_K).lathe(0, y2 + 1.9, 0, [[.05, 0, pane, 1.6], [1, .8, pane, 1.7], [1.15, 1.6, pane, 1.7], [.7, 2.7, pane, 1.7], [.02, top - y2 - 1.9, pane, 1.6]], 16, LAMP); return m;
+  const y2 = drum(r * .6, y + 1, y + 6.4, 8, 2, 4.4, .2); m.lathe(0, y2, 0, [[1.1, -.6, C.gold], [1.2, .1, C.gold], [.5, .5, C.gold], [.4, 1.4, C.gold], [.9, 1.7, C.gold], [.2, 2, C.gold]], 14, GOLD_K); return m.join(wheel(fin, moon), { y: top - 2.5, turn: moon ? -PI * .25 : -PI * .75 });
 }
+
+// ---------- 台基：沿着城墙、城台、双阙的脚，两级实心的石压在地上。[x0, z0, x1, z1] 照 shared 的 BASES ----------
+export function base(fin) {
+  const m = new Kit(fin); for (const [x0, z0, x1, z1] of BASES) m.box(x0, 0, z0, x1, .24, z1, C.deep, GEM).box(x0 + .1, .24, z0 + .1, x1 - .1, .3, z1 - .1, C.gold, GOLD_K).box(x0 + .55, .3, z0 + .55, x1 - .55, .62, z1 - .55, C.shell, GEM); return m;
+}
+// 门前地上嵌的一小片宝标：八方的宝石，金边，平着嵌在地里
+function emblem() {
+  const m = new Kit(), g = rgb(C.gold); for (let i = 0; i < 8; i++) { const p = (r, k, y = .014) => { const a = (k + .5) / 8 * TAU; return [cos(a) * r, y, sin(a) * r]; }, q = (r, t, c, k) => m.quad(p(r, i + 1), p(r, i), p(t, i), p(t, i + 1), c, c, k), c = (k) => rgb(C.crystal, k);
+    q(.98, 1.08, g, GOLD_K); q(.62, .98, c(i % 2 ? .72 : .95), GEM); q(.55, .62, g, GOLD_K); m.tri([0, .014, 0], p(.55, i + 1), p(.55, i), c(1.15), c(i % 2 ? 1 : .85), c(i % 2 ? 1 : .85), GEM); } return m;
+}
+export function emblems(list) { const m = new Kit(); for (const [x, z, key] of list) m.join(dyed(key, () => emblem()), { x, z }); return m; }
 
 // ---------- 城墙一段：宽 w，朝外 +z（里外都看得到），下宽上窄 ----------
 export function wallBay(fin, w) {
@@ -216,9 +244,9 @@ export function que(fin, low) {
   tower(0, r - .8, base, crown); tower(QUE.step[0], 2.6, 14.5, 25); tower(QUE.step[1], 2, 9, 18); return m;
 }
 
-// ---------- 金绳：两股拧在一起，一半埋进琉璃地里；一段 12 米 ----------
+// ---------- 金绳：两股拧在一起，嵌在琉璃地的槽里，只露出背；一段 12 米 ----------
 export const ROPE = { r: .06, len: 12 };
-export function rope(low) { const n = low ? 4 : 6, m = new Kit(); for (let i = 0; i < n; i++) { const a = PI * i / n, b = PI * (i + 1) / n, r = ROPE.r, P = (t, x) => [x, sin(t) * r - .008, cos(t) * r], N = (t) => [0, sin(t), cos(t)], c = rgb(C.gold); for (const [t, x] of [[a, 0], [a, ROPE.len], [b, ROPE.len], [a, 0], [b, ROPE.len], [b, 0]]) m.vert(P(t, x), N(t), c, GOLD_K); } return m.done(); }
+export function rope(low) { const n = low ? 4 : 6, m = new Kit(); for (let i = 0; i < n; i++) { const a = PI * i / n, b = PI * (i + 1) / n, r = ROPE.r, P = (t, x) => [x, sin(t) * r - .02, cos(t) * r], N = (t) => [0, sin(t), cos(t)], c = rgb(C.gold); for (const [t, x] of [[a, 0], [a, ROPE.len], [b, ROPE.len], [a, 0], [b, ROPE.len], [b, 0]]) m.vert(P(t, x), N(t), c, GOLD_K); } return m.done(); }
 // 每一段 [x, z, 往哪个方向, 几倍长]：直的照 CORDS，加上绕中台的一圈
 export function ropeRows() {
   const out = []; for (const [x0, z0, x1, z1] of CORDS) { const l = hypot(x1 - x0, z1 - z0), n = Math.ceil(l / ROPE.len), a = Math.atan2(-(z1 - z0), x1 - x0); for (let i = 0; i < n; i++) out.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, a, l / n / ROPE.len]); }
@@ -260,7 +288,7 @@ export function ribbons(lines) {
 
 // ---------- 远处的城：一样的方城、一层层的屋檐，只是粗。高低照近处这一座；lod 0 最细，1 少几座阁，2 只剩墙、阙、角阁和中间的高阁 ----------
 export function farCity(lod) {
-  const low = lod > 0, dim = lod > 1;
+  const low = lod > 0, dim = lod > 1, gem = (x, z) => TREASURE[QUARTER[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)]];
   const m = new Kit({ box: () => [] }), h = CITY.half, G = rgb(C.gold), wall = [rgb(0xf0ece2, .9), rgb(0xf7f2e8)];
   const turn = (x, z, k) => { const c = cos(k * PI / 2), s = sin(k * PI / 2); return (u, y, v) => [x + u * c + v * s, y, z - u * s + v * c]; };
   // 屋顶：檐口一道金边，往上两折，越往上越陡；hz 小的有正脊
@@ -270,9 +298,9 @@ export function farCity(lod) {
   const hall = (x, z, a, b, tiers, hex, tile) => { for (const [k, y0, y1, up, over] of tiers) { body(x, z, a * k, b * k, y0, y1, hex, true); roofs(x, z, a * k, b * k, y1, up, over, tile); } };
   for (const s of [-1, 1]) { body(0, s * h, h, 1.5, 0, 9.5); body(h * s, 0, 1.5, h, 0, 9.5); roofs(0, s * h, h, 1, 9.5, 1.6, .8);
     body(QUE.x, s * QUE.z, 4.3, 4.3, 0, dim ? 23.5 : 11.5, 0x3f8fdc, true); if (!dim) body(QUE.x, s * QUE.z, 4, 4, 11.5, 23.5, 0x3f8fdc, true); hall(QUE.x, s * QUE.z, 3.8, 3.8, [[1, 25, 29.5, 7.5, 2.4]], 0x3f8fdc); if (!dim) body(QUE.x, s * (QUE.z + 9.2), 2.8, 2.8, 0, 14.5, 0x3f8fdc, true); if (!dim) hall(QUE.x, s * (QUE.z + 9.2), 2.6, 2.6, [[1, 15.5, 19.5, 5.5, 1.8]], 0x3f8fdc);
-    hall(0, s * SUN.z, 5, 5, [[1, 1, 10, 3.4, 2], [.65, 14, 19, 11, 1.8]], s > 0 ? 0xf0943c : 0xdcebfb, s > 0 ? 0xf0943c : 0xc6dcf4); if (!low) for (const t of [-1, 1]) hall(t * 24, s * 24, 7, 6, [[1, 1, 6.4, 2.6, 2.4], [.7, 9.4, 13, 4.6, 2.4]], 0xb9e9ea);
-    for (const t of [-1, 1]) hall(t * 56.6, s * 56.6, 4.8, 4.8, dim ? [[1, 1, 15, 9, 2.4]] : low ? [[1, 1, 9, 5, 2], [.6, 14, 19, 7, 1.8]] : [[1, 1, 7.4, 2, 2], [.72, 9.6, 14, 1.9, 1.8], [.5, 16, 19.4, 6.6, 1.6]], 0xe98a7c); }
-  body(GATE.x, 0, 4.4, 13, 0, 10.8); hall(GATE.x, 0, 3.3, 10, [[1, 11, 16.8, 4.6, 2.8]]); let y = 1; for (const [a, b, up, e] of [[8.4, 13.4, 3.6, 4], [6.6, PAVILION.eave2, 3.2, 3.4], [4.9, PAVILION.eave3, 18, 3.3]]) { hall(0, 0, a, a, [[1, y, b, up, e]], 0xf3cf80); y = b + 2.4; } return m;
+    hall(0, s * SUN.z, 5, 5, [[1, 1, 10, 3.4, 2], [.65, 14, 19, 11, 1.8]], s > 0 ? 0xf0943c : 0xdcebfb, s > 0 ? 0xf0943c : 0xc6dcf4); if (!low) for (const t of [-1, 1]) hall(t * 24, s * 24, 7, 6, [[1, 1, 6.4, 2.6, 2.4], [.7, 9.4, 13, 4.6, 2.4]], gem(t, s).crystal, gem(t, s).tile);
+    for (const t of [-1, 1]) hall(t * 56.6, s * 56.6, 4.8, 4.8, dim ? [[1, 1, 15, 9, 2.4]] : low ? [[1, 1, 9, 5, 2], [.6, 14, 19, 7, 1.8]] : [[1, 1, 7.4, 2, 2], [.72, 9.6, 14, 1.9, 1.8], [.5, 16, 19.4, 6.6, 1.6]], gem(t, s).crystal, gem(t, s).tile); }
+  body(GATE.x, 0, 4.4, 13, 0, 10.8); hall(GATE.x, 0, 3.3, 10, [[1, 11, 16.8, 4.6, 2.8]]); let y = 1; for (const [a, b, up, e] of [[8.4, 13.4, 3.6, 4], [6.6, PAVILION.eave2, 3.2, 3.4], [4.9, PAVILION.eave3, 18, 3.3]]) { hall(0, 0, a, a, [[1, y, b, up, e]], TREASURE.gold.crystal, TREASURE.gold.tile); y = b + 2.4; } return m;
 }
 // 一座城占一大格，隔着大道远远地排开；近处这一座和来路上不放。[x, z, 大小, lod]：两格以内细，往外粗，最外一层淡在天边
 export function farRows(low) {
@@ -280,4 +308,46 @@ export function farRows(low) {
     const r = hypot(i, j); if (!j && i < 1 || r > (low ? 4.3 : 6.2) || low && i < 0 || (i * 5 + j * 3 + 40) % 7 === 0) continue;
     out.push([i * FAR, j * FAR, .95 + .3 * (((i * 3 + j * 5) % 4 + 4) % 4) / 3, low ? (r < 1.5 ? 1 : 2) : r < 2.1 ? 0 : r < 3.1 ? 1 : 2]);
   } return out;
+}
+
+// ---------- 倒影里的城：和近处这一座同样的位置、高低、宝色，只有大的面和窗、柱，线都是直的，映在地上才稳 ----------
+export function mirrorCity() {
+  const m = new Kit(), G = rgb(C.gold), W = rgb(C.pane, .95), sh = rgb(C.shell, .95), blue = C.tile;
+  const box = (x0, y0, z0, x1, y1, z1, c, k = GEM) => m.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], c, c, k).quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], c, c, k).quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], c, c, k).quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], c, c, k).quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], c, c, k).quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], c, c, k);
+  const turn = (x, z, k) => { const c = cos(k * PI / 2), s = sin(k * PI / 2); return (u, y, v) => [x + u * c + v * s, y, z - u * s + v * c]; };
+  // 一面墙开 n 扇窗，窗间是金柱；A 下半宽、B 上半宽（收分）
+  const wall = (R, p, r, y0, y1, n, hex, sill = .28, q = r) => { const c = [rgb(hex, .85), rgb(hex)], w = p * 2 / n, at = (y) => r + (q - r) * (y - y0) / (y1 - y0); m.quad(R(-p, y0, r), R(p, y0, r), R(p * q / r, y1, q), R(-p * q / r, y1, q), ...c, GEM); const a = y0 + (y1 - y0) * sill, b = y1 - (y1 - y0) * .2;
+    for (let i = 0; i < n; i++) { const x = -p + w * i; m.quad(R(x + w * .1, a, at(a) + .06), R(x + w * .9, a, at(a) + .06), R(x + w * .9, b, at(b) + .06), R(x + w * .1, b, at(b) + .06), W, W, PANE); }
+    for (let i = 0; i <= n; i++) { const x = -p + w * i; m.quad(R(x - .2, y0, r + .1), R(x + .2, y0, r + .1), R(x + .2, y1, q + .1), R(x - .2, y1, q + .1), G, G, GOLD_K); } m.quad(R(-p, b + .1, at(b) + .12), R(p, b + .1, at(b) + .12), R(p, y1, q + .5), R(-p, y1, q + .5), G, G, GOLD_K); };
+  const roof4 = (x, z, a, b, A, B, y, rise, ridge, hex) => { const D = rgb(hex, .82), L = rgb(hex), S = rgb(C.gold, .62), n = 4; for (let k = 0; k < 4; k++) { const R = turn(x, z, k), odd = k % 2, [p, q, e, w, v] = odd ? [B, A, 0, b, a] : [A, B, ridge, a, b], f = odd ? ridge : 0, P = (t, s) => R(s * (p + (e - p) * t), y + rise * (.52 * t + .48 * t * t), q + (f - q) * t);
+    m.quad(R(-w, y - .1, v), R(w, y - .1, v), R(p, y - .2, q), R(-p, y - .2, q), S, S, RAFT).quad(R(-p, y - .2, q), R(p, y - .2, q), R(p, y, q), R(-p, y, q), G, G, GOLD_K); for (let i = 0; i < n; i++) m.quad(P(i / n, -1), P(i / n, 1), P((i + 1) / n, 1.0001), P((i + 1) / n, -1.0001), D, L, TILE);
+    const s = P(0, 1), t = P(1, 1), d = P(.5, 1), o = .16; for (const [i, j] of [[s, d], [d, t]]) m.quad([i[0] - o, i[1] + .1, i[2] + o], [i[0] + o, i[1] + .1, i[2] - o], [j[0] + o, j[1] + .1, j[2] - o], [j[0] - o, j[1] + .1, j[2] + o], G, G, GOLD_K); } };
+  const hall = (x, z, a, b, y0, y1, nx, nz, A, B, rise, ridge, key, sill) => { const t = TREASURE[key], hex = t.crystal ?? C.crystal; for (let k = 0; k < 4; k++) wall(turn(x, z, k), k % 2 ? b : a, k % 2 ? a : b, y0, y1, k % 2 ? nz : nx, hex, sill); roof4(x, z, a, b, A, B, y1 + .1, rise, ridge, t.tile ?? blue); };
+  const slab = (x, z, a, b, y0, y1, c = sh) => box(x - a, y0, z - b, x + a, y1, z + b, c);
+  for (const [x0, z0, x1, z1] of BASES) box(x0, 0, z0, x1, .3, z1, rgb(C.deep)).quad([x0, .3, z1], [x1, .3, z1], [x1, .6, z1], [x0, .6, z1], sh, sh, GEM);
+  PALACES.forEach(([x, z], i) => { const { hx, hz, top } = PALACE, k = QUARTER[i]; slab(x, z, hx, hz, 0, .9); hall(x, z, hx - .7, hz - .7, .9, 6.4, 5, 3, hx + 2.4, hz + 2.4, 2.6, hx - hz + 1, k); slab(x, z, hx - 1.45, hz - 1.45, 8.7, 9.4); hall(x, z, hx - 2.2, hz - 2.2, 9.4, 13, 3, 3, hx + .5, hz + .5, top - 14.4, hx - hz + 1.4, k); });
+  CORNERS.forEach(([x, z], i) => { const h = CORNER.half, k = QUARTER[i]; slab(x, z, h, h, 0, 1.2); hall(x, z, h - .6, h - .6, 1.2, 7.4, 3, 3, h + 1.7, h + 1.7, 2, 0, k); hall(x, z, h - 1.7, h - 1.7, 9.7, 14, 3, 3, h + .5, h + .5, 1.8, 0, k); hall(x, z, h - 2.6, h - 2.6, 16.1, 19.4, 1, 1, h - .5, h - .5, CORNER.top - 21.4, 0, k); });
+  { const { x, hx: b, hz: a, top } = LIBRARY; slab(x, 0, b, a, 0, 1.3); hall(x, 0, b - .7, a - .7, 1.3, 7.6, 3, 5, b + 1.6, a + 1.6, 2.2, 0, 'agate'); hall(x, 0, b - 2, a - 2, 10.1, 14.4, 2, 5, b + .6, a + .6, top - 15.8, 0, 'agate'); }
+  // 双阙：一层一道金箍，中间一扇窗
+  for (const s of [-1, 1]) for (const [d, a, h, top, n] of [[0, QUE.r - .8, QUE.base, QUE.crown, 5], [QUE.step[0], 2.6, 14.5, 25, 3], [QUE.step[1], 2, 9, 18, 3]]) { const x = QUE.x, z = s * (QUE.z + d), at = (y) => a + 1 - y / h, t = TREASURE.lapis;
+    for (let k = 0; k < 4; k++) { const R = turn(x, z, k); for (let i = 0; i < n; i++) { const y0 = h * i / n, y1 = h * (i + 1) / n, A = at(y0), B = at(y1), c = rgb(i ? t.crystal : t.deep, .95), q = y1 - y0, u = y0 + q * .12, v = y0 + q * .84, w = B * .27; m.quad(R(-A, y0, A), R(A, y0, A), R(B, y1, B), R(-B, y1, B), c, c, GEM).quad(R(-B - .1, y1 - .34, B + .2), R(B + .1, y1 - .34, B + .2), R(B + .1, y1, B + .2), R(-B - .1, y1, B + .2), G, G, GOLD_K); if (i) m.quad(R(-w, u, at(u) + .08), R(w, u, at(u) + .08), R(w, v, at(v) + .08), R(-w, v, at(v) + .08), W, W, PANE); }
+      m.quad(R(-a - 1.2, 0, a + 1.2), R(-a - .7, 0, a + 1.2), R(-a + .3, h, a + .2), R(-a - .2, h, a + .2), G, G, GOLD_K).quad(R(a + .7, 0, a + 1.2), R(a + 1.2, 0, a + 1.2), R(a + .2, h, a + .2), R(a - .3, h, a + .2), G, G, GOLD_K); }
+    slab(x, z, a + 1.2, a + 1.2, h + 1.2, h + 2); hall(x, z, a - .3, a - .3, h + 2, h + 6, 3, 3, a + 1.9, a + 1.9, top - h - 8.2, 0, 'lapis', .16); }
+  // 城墙和瓦檐
+  { const h = CITY.half, t = CITY.thick / 2, H = CITY.high, c = rgb(TREASURE.shell.crystal, .95), run = (R, u0, u1) => { for (const s of [-1, 1]) { m.quad(R(u0, 0, s * t), R(u1, 0, s * t), R(u1, H, s * t), R(u0, H, s * t), c, c, GEM); m.quad(R(u0, H - 1.2, s * (t + .1)), R(u1, H - 1.2, s * (t + .1)), R(u1, H - .9, s * (t + .95)), R(u0, H - .9, s * (t + .95)), G, G, GOLD_K).quad(R(u0, H - .8, s * (t + .95)), R(u1, H - .8, s * (t + .95)), R(u1, H + .4, 0), R(u0, H + .4, 0), rgb(blue, .85), rgb(blue), TILE); const n = Math.round(abs(u1 - u0) / 5), w = (u1 - u0) / n; for (let i = 0; i < n; i++) m.quad(R(u0 + w * (i + .17), 2.6, s * (t + .15)), R(u0 + w * (i + .83), 2.6, s * (t + .15)), R(u0 + w * (i + .83), 6.7, s * (t + .15)), R(u0 + w * (i + .17), 6.7, s * (t + .15)), W, W, PANE); } };
+    for (const k of [0, 1, 2]) { const R = turn(0, 0, k); run((u, y, v) => R(u, y, h + v), -h, h); } { const R = turn(0, 0, 3); for (const s of [-1, 1]) run((u, y, v) => R(u, y, h + v), s * GATE.hz, s * h); } }
+  // 城台：门洞是空的，看得见里面的光
+  { const { x, hx: d, hz: w, high: h, door: a, top: k, crown } = GATE, c = rgb(TREASURE.shell.crystal, .95), l = rgb(C.lapis); for (const s of [-1, 1]) { const R = turn(x, 0, s > 0 ? 1 : 3), z = d + .3, q = (u0, y0, u1, y1, o, e, kd) => m.quad(R(u0, y0, z + o), R(u1, y0, z + o), R(u1, y1, z + o), R(u0, y1, z + o), e, e, kd); q(-w, 0, -a, h, 0, c, GEM); q(a, 0, w, h, 0, c, GEM); q(-a, k, a, h, 0, c, GEM); q(-w, h - .5, w, h, .1, G, GOLD_K); for (const t of [-1, 1]) { q(t * 7.8 - 1.2, 2.8, t * 7.8 + 1.2, 7.4, .1, W, PANE); q(t * (a + .25) - .25, 0, t * (a + .25) + .25, k, .1, G, GOLD_K); for (const v of [6, 9.6]) q(t * v - .3, .9, t * v + .3, h, .08, G, GOLD_K); } q(-a, k - .1, a, k + .5, .1, G, GOLD_K);
+      m.quad([x - z, 0, s * a], [x + z, 0, s * a], [x + z, k, s * a], [x - z, k, s * a], l, l, GEM).quad([x - z, 0, s * w], [x + z, 0, s * w], [x + z, h, s * w], [x - z, h, s * w], c, c, GEM); }
+    m.quad([x - d, k, -a], [x + d, k, -a], [x + d, k, a], [x - d, k, a], l, l, GEM); hall(x, 0, d - 1.1, w - 3, h + .5, h + 6, 2, 7, d + 1.6, w - .3, crown - h - 7.6, 0, 'shell', .14); }
+  // 中台高阁
+  { const { half: h, y, stair, foot } = TERRACE, { outer: o, eave, eave2: e2, eave3: e3, top } = PAVILION, t = TREASURE.gold; slab(0, 0, h, h, 0, y); for (let k = 0; k < 4; k++) m.quad(turn(0, 0, k)(-stair, 0, foot), turn(0, 0, k)(stair, 0, foot), turn(0, 0, k)(stair, y, h), turn(0, 0, k)(-stair, y, h), sh, sh, GEM);
+    for (const [x, z] of PAVILION_POSTS) box(x - .4, y, z - .4, x + .4, eave - 2, z + .4, G, GOLD_K); box(-o - .5, eave - 3, -o - .3, o + .5, eave - .2, o + .3, G, GOLD_K); roof4(0, 0, o, o, o + 4, o + 4, eave, 3.6, 0, t.tile); slab(0, 0, 7.6, 7.6, 16.2, 17.2); hall(0, 0, 6.6, 6.6, 17.2, e2 - .1, 3, 3, 10, 10, 3.2, 0, 'gold', .14); slab(0, 0, 5.8, 5.8, e2 + 2.5, e2 + 3.5); hall(0, 0, 4.9, 4.9, e2 + 3.5, e3 - .1, 3, 3, 8.2, 8.2, top - e3 - 3, 0, 'gold', .14); slab(THRONE.x, 0, THRONE.hx, THRONE.hz, y, y + THRONE.high, rgb(C.lapis)); }
+  // 日阁、月阁：圆的
+  for (const [p, key] of [[SUN, 'sun'], [MOON, 'moon']]) { const t = TREASURE[key], n = 12, g = rgb(t.gold ?? C.gold), pa = rgb(t.pane), ti = rgb(t.lapis), r = p.r, ring = (r0, y0, r1, y1, c, kd) => { for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, q = (u, v, y) => [p.x + cos(u) * v, y, p.z + sin(u) * v]; m.quad(q(b, r0, y0), q(a, r0, y0), q(a, r1, y1), q(b, r1, y1), c, c, kd); } };
+    ring(r + .3, 0, r, 1.35, rgb(t.shell ?? C.shell), GEM); ring(r - 1.7, 1.35, r - 1.7, 9.4, pa, PANE); ring(r - .5, 9.4, r - .5, 10.8, g, GOLD_K); ring(r - .8, 10.7, r + 1.6, 10.8, g, RAFT); ring(r + 1.6, 11, r * .6, 14.6, ti, TILE); ring(r * .45, 15.6, r * .45, 21, pa, PANE); ring(r * .6, 21, r * .6 + 2, 22.4, g, RAFT); ring(r * .6 + 2, 22.6, 1.2, 27, ti, TILE);
+    for (const [q, y0, y1, k] of [[r - .8, 1.35, 9.4, 12], [r * .6, 15.6, 21, 8]]) for (let i = 0; i < k; i++) { const a = (i + .5) / k * TAU, x = p.x + cos(a) * q, z = p.z + sin(a) * q; box(x - .22, y0, z - .22, x + .22, y1, z + .22, rgb(t.crystal)); } const y = p.top - 2.5, s = .7; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU, q = (u) => [p.x + cos(u) * 2 * s, y + sin(u) * 2, p.z - Math.sign(p.z) * cos(u) * -2 * s]; m.tri([p.x, y, p.z], q(a), q(b), pa, pa, pa, LAMP); } }
+  // 廊：单坡瓦、前柱
+  { const { at: d, deep, high: h, from, bay, n } = GALLERY; for (let k = 0; k < 4; k++) { const R = turn(0, 0, k); for (const s of [-1, 1]) { const u0 = s * from, u1 = s * (from + n * bay), f = d - deep - 1.1, b = d + deep; m.quad(R(u0, h + .5, f), R(u1, h + .5, f), R(u1, h + 3, b), R(u0, h + 3, b), rgb(blue, .85), rgb(blue), TILE).quad(R(u0, h - .4, f + .7), R(u1, h - .4, f + .7), R(u1, h + .5, f), R(u0, h + .5, f), G, G, GOLD_K); } } for (const w of WINGS) for (let i = 0; i <= n; i++) { const [x, z] = wingPost(w, i); box(x - .18, 0, z - .18, x + .18, h, z + .18, G, GOLD_K); } }
+  return m;
 }
