@@ -46,14 +46,14 @@ void main(){
   body+=lamp*(${col(0x5fb7c4)}*.62+.10)*(.75+.5*c1);
   // 里面的金星：琉璃里天然的金屑，一粒一粒停在几个深浅，只在近处；没有波光那样的纹
   #ifndef LOW
-  if(dist<40.) for(int i=0;i<3;i++){ float h=.12+.5*float(i); vec2 q=(wpos.xz+slip*h)*(5.5-float(i)*1.3)+float(i)*7.3, id=floor(q), g=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5); float w=.05+.05*g.x, l=length(fract(q)-.25-.5*g), aa=fwidth(q.x)+.01; body+=${col(0xffcf7a)}*(1.-smoothstep(w,w+aa,l))*min(1.,w/aa)*step(.80,fract(g.x*7.+g.y*13.))*smoothstep(.45,.7,c1+.25*g.y)*(.75-.2*float(i))*(1.-smoothstep(14.,40.,dist)); }
+  if(dist<40.) for(int i=0;i<3;i++){ float h=.12+.5*float(i); vec2 q=(wpos.xz+slip*h)*(8.5-float(i)*2.)+float(i)*7.3, id=floor(q), g=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5); float w=.018+.05*g.x*g.x*g.x, an=g.y*6.28; vec2 o=mat2(cos(an),sin(an),-sin(an),cos(an))*(fract(q)-.25-.5*g); float l=abs(o.x)+abs(o.y)*(1.6+1.6*g.x), aa=fwidth(q.x)+.004; body=mix(body,${col(0xe2a640)}*(.6+.9*g.y),(1.-smoothstep(w,w+aa,l))*min(1.,w/aa)*step(.62,fract(g.x*7.+g.y*13.))*smoothstep(.52,.74,c1+.2*g.y)*(.9-.22*float(i))*(1.-smoothstep(14.,40.,dist)); }
   #endif
   // 沉下去的金绳：四层，越深越淡、越青
   vec3 gold=${col(0xf2b04a)}; float D[4]; D[0]=.9; D[1]=2.8; D[2]=6.5; D[3]=13.; float lit=.5+.5*lm.r;
   // 绳底下的幕：视线往里走，先碰到哪一道界，在多深的地方。越深越淡，由金转青
   vec2 s=sign(slip+1e-6), cell=(wpos.xz-${f2(CELL / 2)})/${f2(CELL)}, hop=abs((mix(floor(cell),ceil(cell),step(0.,s))-cell)*${f2(CELL)}); hop=mix(hop,min(hop,abs(s*${f2(AVENUE)}-wpos.xz)),step(wpos.xz*s,vec2(${f2(AVENUE)}))); hop=mix(hop,min(hop,abs(-s*${f2(AVENUE)}-wpos.xz)),step(wpos.xz*s,vec2(-${f2(AVENUE)})));
   vec2 dep=hop/max(abs(slip),vec2(1e-3)), see=smoothstep(.02,.3,abs(slip)); for(int i=0;i<2;i++){ float h=i==0?max(dep.x,dep.y):min(dep.x,dep.y), k=(i==0?dep.x>dep.y:dep.x<=dep.y)?see.x:see.y; body=mix(body,mix(gold*.62,${col(0x2f8fb0)},smoothstep(.0,5.,h)),k*(.50*exp(-h*.62)+.10*exp(-h*.16))*near*lit); }
-  for(int i=3;i>=0;i--){ float h=D[i], t=float(i)/3.; vec2 q=wpos.xz+slip*h; body=mix(body,mix(gold*.9,${col(0x4fb4cc)},t),cords(q,fwidth(q)+1e-4,.035+.03*t)*(.74-.5*t)*near*lit); }
+  for(int i=3;i>=0;i--){ float h=D[i], t=float(i)/3.; vec2 q=wpos.xz+slip*h; body=mix(body,mix(gold*(.92-.3*t),${col(0x3fa6c4)},t*t*t),cords(q,fwidth(q)+1e-4,.035+.03*t)*(.74-.56*t)*near*lit); }
   // 面上的绳（远处没有立体的绳，画成一条）
   float top=cords(wpos.xz,fw,.09); body=mix(body,gold*(.42+1.1*seat+.6*sun+.5*moon),top*.95);
   body*=mix(.42,1.,lm.a);
