@@ -60,3 +60,8 @@ test('走近换上的几格：各换各的，画三次，面数不多报', () =>
   const near = spots.slice(3, 9); kit.place(near); for (const m of kit.meshes) { assert.equal(m.geometry.instanceCount, 6); assert.ok(m.visible); for (const b of near) assert.ok(m.geometry.boundingSphere.containsPoint(new T.Vector3(b.x, b.y + 2, b.z))); }
   assert.ok(kit.meshes.reduce((n, m) => n + m.geometry.index.count / 3 * 6, 0) <= 18000); kit.place([]); assert.ok(kit.meshes.every((m) => !m.visible)); kit.dispose();
 });
+test('栏楯很轻，不占「同时最多两件」的名额；面数照样算', async () => {
+  const { createHeroes } = await import(S3 + 'hero.js'), rest = () => new Promise((r) => setTimeout(r, 5)), one = (key, x, over) => ({ key, spots: [{ x, y: 0, z: 0, boxes: [[x, 0, 0, .1, .1, .1]] }], preload: 40, near: 10, far: 14, free: 60, tiers: { hero: { slots: 1, faces: 1000 }, mid: { slots: 1, faces: 200 } }, load: async () => ({ meshes: [], place() {}, dispose() {} }), ...over });
+  const run = async (most) => { const h = createHeroes({ root: new T.Scene(), most }); h.add(one('栏', 0, { light: true })); for (const i of [1, 2, 3]) h.add(one('k' + i, i)); await rest(); for (let i = 0; i < 400; i++) { h.update(i * 16, { x: 0, y: 0, z: 0 }); if (i % 10 === 0) await rest(); } const out = h.state().map((s) => (s.state === 'ready' ? s.tier : '-')).join(); h.dispose(); return out; };
+  assert.equal(await run(5000), 'hero,hero,hero,-'); const tight = (await run(2100)).split(',').reduce((n, k) => n + ({ hero: 1000, mid: 200 }[k] ?? 0), 0); assert.ok(tight <= 2100, `${tight} 面`);
+});
