@@ -12,16 +12,16 @@ CHIN = 1.492
 CALM = ('expression/units/caucasian/eye-left-closure', 'expression/units/caucasian/eye-right-closure'); SHUT = {'expression/units/caucasian/mouth-compression': .35}
 PEOPLE = {
     'man': {'age': 25, 'muscle': .47, 'weight': .38, 'race': {'caucasian': 6, 'african': .6, 'asian': 3.4}, 'height': 0, 'ideal': .8,
-            'head/head-oval': .8, 'head/head-scale-horiz': -.45, 'head/head-fat': -.15, 'eyes/eye-scale': .35, 'eyes/eye-corner2': .35, 'eyes/eye-bag': -.6, 'nose/nose-scale-horiz': -.30, 'nose/nose-width3': -.30, 'nose/nose-greek': .35, 'nose/nose-hump': -.1,
-            'mouth/mouth-angles': .25, 'mouth/mouth-upperlip-volume': .20, 'mouth/mouth-lowerlip-volume': .15, 'mouth/mouth-scale-horiz': -.45, 'mouth/mouth-trans-backward': .35, 'mouth/mouth-laugh-lines': .4, 'cheek/cheek-bones': -.20, 'cheek/cheek-volume': -.05, 'chin/chin-width': -.45, 'chin/chin-prominent': .10, 'chin/chin-height': -.35, 'chin/chin-bones': -.3, 'ears/ear-lobe': .30, 'ears/ear-wing': -.3},
+            'head/head-oval': .8, 'head/head-scale-horiz': -.45, 'head/head-fat': -.15, 'eyes/eye-scale': .85, 'eyes/eye-corner2': .35, 'eyes/eye-bag': -.6, 'nose/nose-scale-horiz': -.30, 'nose/nose-width3': -.30, 'nose/nose-greek': .35, 'nose/nose-hump': -.1,
+            'mouth/mouth-angles': .25, 'mouth/mouth-upperlip-volume': .20, 'mouth/mouth-lowerlip-volume': .15, 'mouth/mouth-scale-horiz': -.45, 'mouth/mouth-trans-backward': .35, 'mouth/mouth-laugh-lines': -.2, 'cheek/cheek-bones': -.25, 'cheek/cheek-volume': .40, 'chin/chin-width': -.45, 'chin/chin-prominent': .10, 'chin/chin-height': -.35, 'chin/chin-bones': -.3, 'ears/ear-lobe': .30, 'ears/ear-wing': -.3},
     'woman': {'age': 25, 'muscle': .40, 'weight': .42, 'race': {'caucasian': 6, 'african': .6, 'asian': 3.4}, 'height': 0, 'ideal': .4,
-              'head/head-oval': .7, 'head/head-scale-horiz': -.30, 'eyes/eye-scale': .35, 'eyes/eye-corner2': .35, 'eyes/eye-bag': -.6, 'nose/nose-scale-horiz': -.20, 'nose/nose-hump': -.1, 'nose/nose-greek': .25,
-              'mouth/mouth-angles': .25, 'mouth/mouth-scale-horiz': -.35, 'mouth/mouth-trans-backward': .25, 'mouth/mouth-laugh-lines': .3, 'cheek/cheek-bones': -.15, 'chin/chin-width': -.55, 'chin/chin-height': -.10, 'chin/chin-bones': -.3, 'head/head-invertedtriangular': .30, 'ears/ear-lobe': .20, 'ears/ear-wing': -.3},
+              'head/head-oval': .7, 'head/head-scale-horiz': -.30, 'eyes/eye-scale': .85, 'eyes/eye-corner2': .35, 'eyes/eye-bag': -.6, 'nose/nose-scale-horiz': -.20, 'nose/nose-hump': -.1, 'nose/nose-greek': .25,
+              'mouth/mouth-angles': .25, 'mouth/mouth-scale-horiz': -.35, 'mouth/mouth-trans-backward': .50, 'mouth/mouth-laugh-lines': -.2, 'cheek/cheek-bones': -.20, 'cheek/cheek-volume': .30, 'chin/chin-width': -.55, 'chin/chin-height': -.10, 'chin/chin-bones': -.3, 'head/head-invertedtriangular': .30, 'ears/ear-lobe': .20, 'ears/ear-wing': -.3},
 }
 # 比例【设计】：头缩多少、颈长多少、肩往外（负是往里）和往上、胸背厚、腰宽、颈粗、臂长、臂收细、头往后（耳在肩的正上方）、躯干宽、胸前收平多少
-SHAPE = {'man': dict(head=.925, lift=.024, dx=.006, up=-.004, thick=.86, waist=.95, trunk=.85, flat=.6, neck=.82, reach=.945, thin=.20, back=.022),
+SHAPE = {'man': dict(head=.925, lift=.024, dx=.012, up=.004, thick=.86, waist=.95, trunk=.85, flat=.6, neck=.82, reach=.945, thin=.20, back=.022),
          'woman': dict(head=.915, lift=.028, dx=-.020, up=-.004, thick=.84, waist=.90, trunk=.86, flat=.32, neck=.86, reach=.935, thin=.10, back=.022)}
-OPEN = {'man': .0072, 'woman': .0076}                              # 眼睁多高（米）：细长，上睑略垂。经：天目不眴（不眨眼）
+OPEN = {'man': .0058, 'woman': .0062}                              # 眼睁多高（米）：细长，上睑略垂。经：天目不眴（不眨眼）
 class Both(Base):                                                  # 女身：把配方里的 male 换成 female
     def recipe(self, p): p = dict(p); g = p.pop('sex'); return [(f.replace('male', g) if f.startswith('macro') else f, k) for f, k in super().recipe(p)]
 def limb(P, on, J, k):                                             # 手臂绕自己的骨头收细
@@ -40,18 +40,25 @@ def shape(P, head, arm, s, J0, swing):                             # 改比例�
     return T + (q - T) * arm[:, None]
 def face(P, on, who):                                              # 头的坐标里再收一点颧和腮、把嘴往后放【设计】
     Q = P.copy(); y = P[:, 1] - CHIN; k = {'man': .045, 'woman': .055}[who]; w = np.exp(-((y - .066) / .034) ** 2) * smooth(.0, .035, P[:, 2]) * on; Q[:, 0] *= 1 - k * w
-    Q[:, 2] *= np.where(P[:, 2] < 0, 1 - .10 * smooth(.04, .10, y) * on, 1); w = np.exp(-((y - .035) / .030) ** 2) * smooth(.02, .05, P[:, 2]) * on; Q[:, 0] *= 1 - .05 * w; Q[:, 2] -= .0030 * np.exp(-((y - .036) / .016) ** 2 - (P[:, 0] / .030) ** 2) * (P[:, 2] > .03) * on; return Q
-def build(folder, swing=0.):
+    Q[:, 2] *= np.where(P[:, 2] < 0, 1 - .10 * smooth(.04, .10, y) * on, 1); w = np.exp(-((y - .035) / .030) ** 2) * smooth(.02, .05, P[:, 2]) * on; Q[:, 0] *= 1 - .05 * w; z = P[:, 2]; jaw = np.exp(-((y - .040) / .024) ** 2) * smooth(.034, .050, abs(P[:, 0])) * smooth(-.02, .02, z) * on; Q[:, 0] *= 1 - .055 * jaw; Q[:, 1] += (.0065 if who == 'man' else .001) * smooth(.034, .004, y) * smooth(-.01, .05, z) * on   # 腮骨收柔、男下颌收短
+    tip = np.exp(-((y - .068) / .013) ** 2 - (P[:, 0] / .013) ** 2) * smooth(.095, .125, z) * on; Q[:, 2] -= .0038 * tip; Q[:, 1] += .0012 * tip   # 鼻尖收短
+    Q[:, 2] -= (.0030 if who == 'man' else .0052) * np.exp(-((y - .036) / .016) ** 2 - (P[:, 0] / .030) ** 2) * (P[:, 2] > .03) * on; return Q
+def young(P, F, on, eye):                                            # 法令纹、嘴角纹、腮边的凹凸抹匀：天人没有老相。唇、鼻、眼不动
+    x, y, z = abs(P[:, 0]), P[:, 1] - CHIN, P[:, 2]; k = smooth(.0, .012, y) * smooth(.098, .086, y) * smooth(-.03, .0, z) * on * (eye < .01); lips = (x / .0225) ** 2 + ((y - .040) / .0115) ** 2; nose = (x / .021) ** 2 + ((y - .078) / .022) ** 2; k = k * smooth(1., 1.7, lips) * smooth(1., 1.7, nose) * (1 - smooth(.082, .090, y) * smooth(.05, .045, x))
+    return monk.even(P, F, np.clip(k, 0, 1), 55)
+def build(folder, swing=0., only=None):
     from scipy.spatial import cKDTree
     b = Both(folder); G = monk.groups(b); on = np.isin(b.G, ['body', 'helper-l-eye', 'helper-r-eye']); S, Q = subdivide(b.F[on], len(b.V)); eye = np.zeros(len(b.V)); eye[np.unique(b.F[np.isin(b.G, ['helper-l-eye', 'helper-r-eye'])])] = 1
     far, pair = cKDTree(b.V).query(b.V * [-1, 1, 1]); print('左右对不上的点', int((far > 1e-3)[np.unique(b.F[on])].sum())); fine = {k: np.clip(S @ w, 0, 1) for k, w in G.items()}; some = lambda *q: sum(fine[k] for k in fine if k[:-1] in q)
-    f5 = ('f1', 'f2', 'f3', 'f4', 'f5'); arm = np.clip(some('arm', 'fore', 'wrist', 'hand', *f5), 0, 1); hand = np.clip(some('hand', *f5), 0, 1); head = np.clip(fine['head'], 0, 1); tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]); ec = S @ eye; used = np.unique(Q); out = {}
+    f5 = ('f1', 'f2', 'f3', 'f4', 'f5'); arm = np.clip(some('arm', 'fore', 'wrist', 'hand', *f5), 0, 1); hand = np.clip(some('hand', *f5), 0, 1); head = np.clip(fine['head'], 0, 1); tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]); ec = S @ eye; WB = b.weights(); used = np.unique(Q); out = {}
     for who, p in PEOPLE.items():
+        if only and who != only: continue
         lo, hi = 0., .8
         for _ in range(9):
             c = (lo + hi) / 2; P = monk.fit(b, b.shape({**p, 'sex': 'male' if who == 'man' else 'female', **SHUT, **{k: c for k in CALM}}), G); P = (P + P[pair] * [-1, 1, 1]) / 2; o = monk.gap(S @ P, tri, ec, b.joint(P, 'l-eye')); lo, hi = (c, hi) if o > OPEN[who] else (lo, c)
-        s = SHAPE[who]; J0 = rig.JOINT; V0 = face(monk.skull(S @ P, .45), head, who); V = limb(V0, arm * (1 - hand), J0, s['thin']); V = shape(V, head, arm, s, J0, swing)
+        s = SHAPE[who]; J0 = rig.JOINT; V0 = young(face(monk.skull(S @ P, .45), head, who), Q, head, ec); V = limb(V0, arm * (1 - hand), J0, s['thin']); V = shape(V, head, arm, s, J0, swing)
         side = np.array([n[:-1] in ('arm', 'fore', 'wrist', 'hand', 'fing', 'tip', 'thumb', 'drape') for n in rig.BONES]) * 1.; J = shape(J0, np.array([{'neck': .3, 'head': 1.}.get(n, 0.) for n in rig.BONES]), side, s, J0, swing)
-        out[who] = {'V': V, 'F': Q, 'N': normals(V, Q), 'eye': ec, 'arm': arm, 'hand': hand, 'J': J, 'V0': V0, 'H': V0 - [0, CHIN, 0]}; h = V[used, 1].max(); q = (head[used] > .95) & (V0[used, 2] > .07) & (abs(V0[used, 0]) < .01); chin = V[used][q][:, 1].min()
+        fs = lambda *n: S @ sum(w for k, w in WB.items() if any(k.startswith(q) for q in n)); share = {'fing': fs('finger2-1', 'finger3-1', 'finger4-1', 'finger5-1'), 'tip': fs(*[f'finger{i}-{j}' for i in (2, 3, 4, 5) for j in (2, 3)]), 'thumb': fs('finger1')}
+        out[who] = {'share': share, 'V': V, 'F': Q, 'N': normals(V, Q), 'eye': ec, 'arm': arm, 'hand': hand, 'J': J, 'V0': V0, 'H': V0 - [0, CHIN, 0]}; h = V[used, 1].max(); q = (head[used] > .95) & (V0[used, 2] > .07) & (abs(V0[used, 0]) < .01); chin = V[used][q][:, 1].min()
         print(who, '眼睁', round(o * 1000, 2), '毫米，高', round(h, 3), '头高', round(h - chin, 3), '几头身', round(h / (h - chin), 2), '肩宽', round(2 * J[B['armL'], 0], 3), flush=True)
     return out
