@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"ref": "feat/vaidurya-2", "shots": [{"map": "vaidurya", "name": "vai", "views": {"far": {"at": [-146, 0], "eye": [-153, 3.1, 0], "look": [-60, 13.5, 0], "fov": 55}, "steep": {"at": [-40, -6], "eye": [-44, 5, -9], "look": [-37.5, 0, -5.5], "fov": 55}, "towers": {"at": [-62, 3], "eye": [-62, 30, 0], "look": [0, 24, 0], "fov": 65}, "gate": {"at": [-52, 0], "eye": [-57, 2.8, 1], "look": [0, 6, 0], "fov": 55}}}, {"map": "vaidurya", "name": "vai-p", "phone": true, "views": {"parrive": {"at": [-146, 0]}, "psteep": {"at": [-40, -6], "eye": [-44, 5, -9], "look": [-37.5, 0, -5.5], "fov": 55}}}]}
