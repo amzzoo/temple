@@ -68,7 +68,7 @@ export const clasped = (p, k = 1) => ({ ...p, armL: blend(hang(1), snug(1), ease
 export const greet = (p, k) => ({ ...p, fore: (p.fore ?? 0) - .07 * k, pelvis: [(p.pelvis?.[0] ?? 0) + .24 * k, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0], spine: mul(p.spine ?? I3, rx(.20 * k)), chest: mul(p.chest ?? I3, rx(.16 * k)), neck: mul(p.neck ?? I3, rx(.10 * k)) });
 // 叉手当胸：左手轻握，右手覆在外面，两肘平垂；k 0 垂手 1 叉手
 const across = (m) => [0, m, 0, 0, 0, 1, m, 0, 0]; // 指头横着朝另一边、手心朝胸、拇指朝上
-const crossed = (m) => (m > 0 ? { goal: [.088, 1.120, .235], hand: mul(rz(-.10), ry(.12), across(1)), pole: [.8, -.55, -.2], ...fist(1, .80) } : { goal: [-.082, 1.125, .272], hand: mul(rz(.08), ry(-.20), across(-1)), pole: [-.8, -.55, -.2], fing: rz(.50), tip: rz(.55), thumb: mul(rz(.25), rx(.15)) });
+const crossed = (m) => (m > 0 ? { goal: [.088, 1.120, .235], hand: mul(rz(-.10), ry(.12), across(1)), pole: [.8, -.55, -.2], ...fist(1, .80) } : { goal: [-.082, 1.121, .290], hand: mul(rx(-.35), rz(.08), ry(-.20), across(-1)), pole: [-.8, -.55, -.2], fing: rz(.45), tip: rz(.85), thumb: mul(rz(.25), rx(.15)) });
 export const folded = (p, k = 1) => ({ ...p, armL: blend(hang(1), crossed(1), ease(0, 1, k)), armR: blend(hang(-1), crossed(-1), ease(0, 1, k)) });
 // 礼塔：站着合掌 → 跪下 → 两手两肘额头着地 → 起来。「五体投地」（寄归传 4「叩頭三禮」）。t 秒，一拜 BOW 秒；up 是照地面抬起多少的高低
 export const BOW = 13; const HIP = [.945, -.040, .005, -.005];
@@ -83,9 +83,9 @@ export function bowPose(at, t) {
   return { ...at, sway: 0, drop: kneel ? down : .016 + .425 * k, fore: kneel ? fwd : .47 * k * k, pelvis: [pitch, 0, 0], spine: rx(.03 + .16 * half + .27 * low), chest: rx(.03 + .10 * half + .22 * low), neck: rx(.10 + .05 * low), head: rx(.14 + .10 * low), armL: q(1), armR: q(-1), footL: foot(1), footR: foot(-1), swing: [1.42 * max(low, .55 * k * k), 0], cloth: mix(.82, .94, k), fall: mix(.62, .12, k), drape: 1 - touch };
 }
 // 捧着花鬘：hold 0 垂手、1 捧在胸前；up 举到眉前；out 伸出去挂多少。花鬘两头在两手里
-// dip：弯下去从矮凳上的篮里拿
-export function offerPose(p, hold, up = 0, out = 0, dip = 0) {
-  const o = { ...p }, y = mix(mix(1.10, 1.40, up) + .19 * out, .58, dip), z = mix(mix(.34, .585, out), .50, dip), at = (m) => [m * .13, y - .03 * out, z];
+// dip：弯下去从矮凳上的篮里拿；wide：两手离中间多远；low、reach：弯下去手到多高、多远
+export function offerPose(p, hold, up = 0, out = 0, dip = 0, wide = .13, low = .58, reach = .50) {
+  const o = { ...p }, y = mix(mix(1.10, 1.40, up) + .19 * out, low, dip), z = mix(mix(.34, .585, out), reach, dip), at = (m) => [m * wide, y - .03 * out, z];
   for (const [s, m] of [['L', 1], ['R', -1]]) { const h = mul(ry(-m * .25), rx(-1.75 - .25 * up), ry(m * 1.15)); o['arm' + s] = blend(hang(m), { goal: add(at(m), app(h, [-m * .02, -.09, 0]), -1), hand: h, pole: [m * .7, -.7, -.2], fing: rz(-m * .35), tip: rz(-m * .5), thumb: rz(-m * .2) }, ease(0, 1, hold)); }
   o.chest = mul(p.chest ?? I3, rx(.16 * out + .42 * dip)); o.spine = mul(p.spine ?? I3, rx(.12 * out + .56 * dip)); o.pelvis = [(p.pelvis?.[0] ?? 0) + .36 * dip, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0]; o.fore = (p.fore ?? 0) - .10 * dip; o.drop = p.drop + .10 * dip; o.swing = [(p.swing?.[0] ?? 0) - .1 * dip, 0]; o.hold = { garland: put(I3, [0, y + .015, z]) }; return o;
 }
@@ -145,3 +145,21 @@ export function rinsePose(at, t, breath = 0) {
 }
 // 几个姿势之间换过去：手脚一起慢慢移（两边都要是「手去够一点」的写法才换手）
 export { lerp, unit, min };
+
+// ---- 点茶、供灯、看经（径山、莫高窟、桑耶）----
+// 捧着的东西：站着、走着都一样。folio 梵夹横捧在胸前，朝自己斜一点；lamp 灯盏两手合捧
+export function bookPose(p, k = 1, low = 0) { // 两手从下面托着两头，拇指搭在边上
+  const o = offerPose(p, k, 0, 0, 0, .165), at = [0, 1.115 - .02 * low, .335], tilt = rx(.42); o.head = mul(p.head ?? I3, rx(.10 * k)); o.hold = { folio: put(tilt, at) };
+  for (const [s, m] of [['L', 1], ['R', -1]]) { const h = mul(tilt, ry(-m * .30), rx(-1.62), ry(m * 1.50)); o['arm' + s] = blend(hang(m), { goal: add(add(at, app(tilt, [m * .165, -.034, -.002])), app(h, [-m * .012, -.085, 0]), -1), hand: h, pole: [m * .7, -.7, -.2], fing: rz(-m * .10), tip: rz(-m * .30), thumb: mul(rz(-m * .5), rx(-.2)) }, ease(0, 1, k)); }
+  return o;
+}
+export function lampPose(p, hold, dip = 0, low = .648, reach = .50) { const o = offerPose(p, hold, 0, 0, dip, .048, low, reach), [, , , , , , , y, , , , z] = o.hold.garland; o.drop += .035 * dip; o.hold = { lamp: put(I3, [0, y - .002, z]) }; return o; }
+// 汤缾：右手握把，左手扶着缾腹。tilt 0 提着走、1 往前倒进单边上的盏；嘴在 SPOUT。倒的时候水从嘴上落到盏里
+export const FLASK = Object.freeze({ handle: [0, .165, -.098], spout: [0, .205, .150], cup: [0, .555, .475] }); // cup：盏里的茶面，照自己脚下、往前多远（单高 1 尺 6 寸，盏连托）
+export function teaPose(p, tilt = 0, flow = 0) {
+  const k = ease(0, 1, tilt), at = lerp([-.03, .985, .255], [-.004, .815, .180], k), m = rx(.74 * k + .02), o = { ...p }, on = (v) => add(at, app(m, v)), up = app(m, [0, 1, 0]);
+  o.pelvis = [(p.pelvis?.[0] ?? 0) + .30 * k, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0]; o.fore = (p.fore ?? 0) - .08 * k; o.drop = p.drop + .05 * k; o.spine = mul(p.spine ?? I3, rx(.05 + .24 * k)); o.chest = mul(p.chest ?? I3, rx(.05 + .19 * k)); o.head = mul(p.head ?? I3, rx(.14 * k));
+  o.armR = grip(-1, add(on(FLASK.handle), app(m, [.012, 0, .020])), up, [-.75, .15, -.8], .92); o.armR.pole = [-.8, -.5, -.3];
+  const flat = mul(ry(-.42), rx(-1.30 + .42 * k)); o.armL = { goal: add(on([.070, .085, .004]), app(flat, [-.020, -.085, 0]), -1), hand: flat, pole: [.8, -.55, -.2], fing: rz(-.32), tip: rz(-.42), thumb: rz(-.1) };
+  const tip = on(FLASK.spout); o.hold = { flask: put(m, at), stream: put(flow > .01 ? [flow, 0, 0, 0, 1, 0, 0, 0, 1] : [0, 0, 0, 0, 0, 0, 0, 0, 0], tip) }; return o; // 倒的时候缾不动，水的弯在 thread 里
+}

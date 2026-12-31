@@ -1,8 +1,10 @@
 // 静山寺 · 桑耶寺（吐蕃，779 年前后）的画面。位置和尺寸只从 shared/samye.js 读；依据、哪些是设计见 docs/sutra/places/samye.md。
 // 大殿在 samye-hall.js，院子（墙、门、洲、塔、柳）在 samye-yard.js，拼构件的工具 samye-kit.js，地、河、山、天、光和材质 samye-look.js；这里只管摆在哪里。
-// 镜头、访客、点地面由 realm.js 做；不放像、不放人物：佛堂里的座空着。能走的地方膝盖到头顶之间不放东西。
+// 镜头、访客、点地面由 realm.js 做；不放像：佛堂里的座空着；两位比丘（右绕、看经）在 samye-monks.js，看不到大家时不画。能走的地方膝盖到头顶之间不放东西。
 import * as T from '../vendor/three.module.min.js';
 import { UTSE, GATE, WALL, LANDS, ISLES, SUNMOON, STUPAS, PILLAR, HEAPS, TREES, elevation } from '../shared/samye.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, FLAT, play } from './samye-monks.js';
 import { reseed, rnd, span } from './naga-parts.js';
 import { BUCKETS, Form, Yard, cloud } from './samye-kit.js';
 import { facing, miniStupa, willow } from './samye-yard.js';
@@ -62,12 +64,13 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   solid(-u.hw - .6, -i, -u.hw, u.hw, 0, top); solid(-c, -d, -c, c, 0, top); for (const k of [-1, 1]) { const band = (x0, x1, a, b, y0 = 0, y1 = top) => solid(x0, x1, Math.min(k * a, k * b), Math.max(k * a, k * b), y0, y1); band(-u.hw, u.hw, i, u.hw + .6); band(-c, c, d, c); band(i, u.hw + .4, g, u.hw); band(d, c, g, c); band(u.split - .5, u.split + .5, u.bay, c); band(GATE.x - GATE.hd, GATE.x + GATE.hd, GATE.half, GATE.hw, 0, GATE.h); }
   solid(-u.hw, u.hw, -u.hw, u.hw, REACH.CEIL - .35, top); solid(i, u.hw + .4, -g, g, lintel, top); solid(d, c, -g, g, lintel, top); solid(u.hw, u.porch.x1, -u.porch.half, u.porch.half, 6, 7.4); solid(GATE.x - GATE.hd, GATE.x + GATE.hd, -GATE.half, GATE.half, 4.1, GATE.h);
   const s = UTSE.steps; scene.background = null; scene.fog = new T.Fog(L.AIR, 70, 480); scene.userData.ground = { elevation, flights: [{ axis: 'x', from: s.x1, to: UTSE.porch.x1, y0: 0, y1: UTSE.floor, n: s.n, half: s.half }], light: { dir: L.SUN.toArray(), cast: .55, soft: .07 } }; scene.add(root); // 全部做好才放进去
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, flat: FLAT, bounce: [.26, .20, .13] }); root.add(monks.group);
   return {
     together: (name) => (/^(lime|stone|wood|paint|bema|earth|metal)$/.test(name) ? 'temple' : undefined), // 殿、墙照材料分成几件，要一起出来（realm.js）
-    root, solids,
-    update(tms, focus) { U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const near = Math.hypot(focus.x, focus.z) < 40; flames.visible = beams.visible = near; } else U.peek.value.w = 0; },
+    root, solids, npcs: monks.group,
+    update(tms, focus) { monks.update(tms, focus); U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const near = Math.hypot(focus.x, focus.z) < 40; flames.visible = beams.visible = near; } else U.peek.value.w = 0; },
     dispose() {
-      root.removeFromParent(); root.traverse((m) => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); m.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); Object.assign(scene, look); delete scene.userData.ground;
+      monks.dispose(); root.removeFromParent(); root.traverse((m) => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); m.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); Object.assign(scene, look); delete scene.userData.ground;
       if (renderer) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };

@@ -1,8 +1,10 @@
 // 静山寺 · 南宋径山寺（#736）的画面。位置和尺寸只从 shared/jingshansong.js 读；出处、推、设计见 docs/sutra/places/jingshan-song.md。
 // 僧堂在 jingshansong-hall.js，其余房舍在 jingshansong-yard.js，山、溪、草木在 jingshansong-hill.js，木作的构件在 jingshansong-wood.js，光、雾、材质在 jingshansong-look.js。
-// 镜头、访客、点地面由 realm.js 做。人物没有做：圣僧的座、匾额都空着。
+// 镜头、访客、点地面由 realm.js 做。僧堂里的两位（巡堂、点茶）在 jingshansong-monks.js，看不到大家时不画；圣僧的座、匾额都空着。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, FOOT, PATHS, GATE, COURT, HALL, YUETAI, REAR, DHARMA, BELL, KITCHEN, SENG, OUTER, CORRIDOR, LAMPS, BURNER, WELL, LONGWANG, SAINT, HEARTH, DANS } from '../shared/jingshansong.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, FLAT, play } from './jingshansong-monks.js';
 import { contact } from './foguang-look.js';
 import { Batch, flat, place, rnd, reseed } from './foguang-kit.js';
 import { Site, bracket, rafterForm, eaveTile } from './jingshansong-wood.js';
@@ -56,15 +58,15 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
     box(E[0] - .4, E[0] + .1, SENG.z - H, SENG.z + H, y, y + 9), box(2.7 - HALL.px, HALL.px - 2.7, HALL.z - 8.4, HALL.z + 8.4, 3, 12), box(wall - .4, wall + .35, CORRIDOR.z0, SENG.z - 1.8, 1, 5), box(wall - .4, wall + .35, SENG.z + 1.8, CORRIDOR.z1, 1, 5),
     box(-wall - .35, -wall + .4, CORRIDOR.z0, 10.2, 1, 5), box(-wall - .35, -wall + .4, 13.8, CORRIDOR.z1, 1, 5), box(BELL.x - 4.5, BELL.x + 4.5, BELL.z - 4.5, BELL.z + 4.5, 1, 7), box(KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, 3, 7), box(LONGWANG.x - 3.2, LONGWANG.x + 3.2, LONGWANG.z - 2.3, LONGWANG.z + 2.3, 3, 7), box(-13.6, 13.6, DHARMA.z - 5.9, DHARMA.z + 5.9, 4, 10),
     ...[-1, 1].flatMap((s) => [box(s * (GATE.half + .3), s * 18.3, GATE.z - 5.1, GATE.z + 5.1, 1, 6), box(s * 20.2, s * 27, 29.6, 46.1, -3, 4.2), box(E[0], OUTER.x1, SENG.z + s * (H - .1), SENG.z + s * (H + .3), y, y + 5), box(E[3] - .1, E[3] + .1, SENG.z + s * 3.2, SENG.z + s * H, y, y + 5), box(OUTER.x1 - .1, OUTER.x1 + .15, SENG.z + s * 2.3, SENG.z + s * H, y, y + 4.2)])];
-  const amb = hemi.intensity;
+  const amb = hemi.intensity, monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, flat: FLAT, bounce: [.05, .045, .035] }); root.add(monks.group);
   return {
     first: /^(land|water|sky|mist|rocks|(south|middle|north)-stone)$/, together: (name) => /^(south|middle|north|sengtang)-/.exec(name)?.[1], // 石阶、铺地是主路，先出；一处房舍要一起出来（realm.js）
-    root, sun, solids,
+    root, sun, solids, npcs: monks.group,
     update(tms, focus) { // 进了僧堂：照访客的天光暗下来，房子自己的明暗在材质里算
-      U.tick.value = tms * .001 % 3600; const k = 1 - (focus && Math.abs(focus.z - SENG.z) < H ? .30 * Math.max(0, Math.min(1, (OUTER.x1 + .6 - focus.x) / 2.5)) : 0); hemi.intensity = amb * k; U.ambK.value = 1 / k;
+      U.tick.value = tms * .001 % 3600; const k = 1 - (focus && Math.abs(focus.z - SENG.z) < H ? .30 * Math.max(0, Math.min(1, (OUTER.x1 + .6 - focus.x) / 2.5)) : 0); hemi.intensity = amb * k; U.ambK.value = 1 / k; monks.update(tms, focus);
     },
     dispose() {
-      root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
+      monks.dispose(); root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
       if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, autoUpdate: kept.auto, type: kept.type }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };
