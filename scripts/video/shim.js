@@ -61,8 +61,9 @@
   // path：沿一串点走（绕塔）。每一格都放在路上该到的地方，去处写在前面一步，人就不停、朝着路的方向
   let since = 0;
   function along2(path, d) { for (let i = 1; i < path.length; i++) { const [a, b] = [path[i - 1], path[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= l || i === path.length - 1) return [a[0] + (b[0] - a[0]) * Math.min(1, d / l), a[1] + (b[1] - a[1]) * Math.min(1, d / l)]; d -= l; } }
-  function follow() { const path = shot?.monk?.path; if (!path) return; const p = __js.S.people.get(__js.S.me), d = (shot.monk.speed || 2.4) * (date - since) / 1000, a = along2(path, d), b = along2(path, d + .6); if (p) Object.assign(p, { x: a[0], z: a[1], dx: b[0], dz: b[1], mt: date }); }
-  function place(m) { since = date; if (m?.path) m.from = m.path[0]; const p = __js.S.people.get(__js.S.me); if (p && m) Object.assign(p, { x: m.from[0], z: m.from[1], dx: (m.to || m.from)[0], dz: (m.to || m.from)[1], mt: date, fly: !!m.fly, fh: m.high || 0, sitting: false, anim: null }); }
+  function fly() { const l = shot?.monk?.track, p = __js.S.people.get(__js.S.me); if (!l || !p) return false; const a = l[Math.min(l.length - 1, Math.max(0, Math.round((date - since) * .03) - 1))]; Object.assign(p, { x: a[0], z: a[1], dx: a[2], dz: a[3], fly: !!a[4], land: !!a[5], h: a[6], dh: a[7], mt: date, sitting: false, anim: null }); return true; } // track：每一格的位置和高度（PROTOCOL 72 的飞）
+  function follow() { if (fly()) return; const path = shot?.monk?.path; if (!path) return; const p = __js.S.people.get(__js.S.me), d = (shot.monk.speed || 2.4) * (date - since) / 1000, a = along2(path, d), b = along2(path, d + .6); if (p) Object.assign(p, { x: a[0], z: a[1], dx: b[0], dz: b[1], mt: date }); }
+  function place(m) { since = date; if (fly()) return; if (m?.path) m.from = m.path[0]; const p = __js.S.people.get(__js.S.me); if (p && m) Object.assign(p, { x: m.from[0], z: m.from[1], dx: (m.to || m.from)[0], dz: (m.to || m.from)[1], mt: date, fly: !!m.fly, fh: m.high || 0, sitting: false, anim: null }); }
   window.__cap = {
     start(s, w, h, hour) {
       out.width = w; out.height = h; shot = s; u = 0; peeks = null; lastSun = null; rise = null; hook();
