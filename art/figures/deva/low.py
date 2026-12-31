@@ -44,6 +44,19 @@ def gather(S):                                                      # 垂布在�
         x = np.array(x); t = T[a:b + 1]; e = unit(X[b] - T[b] * (X[b] @ T[b])); g = np.arctan2(np.cross(x[-1], e) @ T[b], x[-1] @ e) * np.linspace(0, 1, b - a + 1)[:, None]; X[a:b + 1] = x * np.cos(g) + np.cross(t, x) * np.sin(g)
     X = X * (1 - back[:, None]) + unit(neck) * back[:, None]; X = unit(soft(X, 4, axis=0)); X = unit(X - T * (X * T).sum(1, keepdims=True)); N = np.cross(T, X); w = (.052 + .006 * back)[:, None, None]
     q = C[:, None] + X[:, None] * j * w + N[:, None] * (.0075 * arm[:, None, None] * np.sin(j * 8.6 + .6)); k = np.maximum(arm, back)[:, None, None]; return S * (1 - k) + q * k
+def hug(S, d, gap=.009, w=.064):                                    # 两肩和后领：从中线往两边一步步贴着衣面走，边顺着肩滑下去，不翘成垫肩
+    from scipy.spatial import cKDTree
+    from scipy.ndimage import gaussian_filter1d as soft
+    o = d['o']; on = (d['C'][:, 1] > 1.10) & (o['arm'] < 2); V = np.concatenate([d['C'][on], *[q.reshape(-1, 3) for q in d['sleeves']]]); N = np.concatenate([d['CN'][on], *[outside(q, True).reshape(-1, 3) for q in d['sleeves']]]); tree = cKDTree(V); n, m, _ = S.shape; half = np.minimum(np.arange(n), n - 1 - np.arange(n)); k = smooth(80, 92, half)[:, None, None]
+    def lay(p, times=3):                                            # 放到衣面外 gap 的地方；回传法线
+        for _ in range(times): r, i = tree.query(p, 24, workers=2); q = np.exp(-(r / .020) ** 2) + 1e-6; q /= q.sum(1, keepdims=True); f = (N[i] * q[:, :, None]).sum(1); f /= np.linalg.norm(f, axis=1, keepdims=True) + 1e-9; h = (((p[:, None] - V[i]) * N[i]).sum(2) * q).sum(1); p = p + f * (gap - h)[:, None]
+        return p, f
+    C = soft(S.mean(1), 3, axis=0); c, f = lay(C); c = soft(c, 2.5, axis=0); X = S[:, -1] - S[:, 0]; X = soft(X / np.linalg.norm(X, axis=1, keepdims=True), 5, axis=0); T = np.gradient(c, axis=0); out = np.zeros_like(S); mid = (m - 1) / 2; steps = np.arange(m) - mid
+    for sg in (-1, 1):
+        p, f = lay(c, 1); dr = X * sg; far = 0.
+        for j in sorted(np.where(steps * sg > 0)[0], key=lambda j: abs(steps[j])):
+            dr = dr - f * (dr * f).sum(1, keepdims=True); dr /= np.linalg.norm(dr, axis=1, keepdims=True) + 1e-9; go = abs(steps[j]) / mid * w - far; far += go; p, f = lay(p + dr * go, 2); out[:, j] = p
+    out = soft(soft(out, 2, axis=0), 1, axis=1, mode='nearest'); return S * (1 - k) + out * k
 BARY = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6
 def lift(top, under, gap=.0055):                                    # 减面以后披帛的平面会切进底下的衣：一片一片量，切进去的往外推
     from scipy.spatial import cKDTree
@@ -63,7 +76,7 @@ def person(who, work, mh):                                          # 换了脸�
         g = os.path.join(work, who + '-face.pkl')
         if not os.path.exists(g): pickle.dump(deva.build(mh, 0., who)[who], open(g, 'wb'))
         o2 = pickle.load(open(g, 'rb')); o = dict(d['o']); k = smooth(-.075, -.030, o['H'][:, 1])[:, None] * (1 - o['arm'])[:, None]; d['V'] = d['V'] + (o2['V'] - o['V']) * k; d['N'] = deva.normals(d['V'], o['F']); o['H'] = o['H'] + (o2['H'] - o['H']) * k; d['o'] = o
-    d['shawl'] = gather(d['shawl']); return d, me
+    d['shawl'] = hug(gather(d['shawl']), d); return d, me
 def main(who, work, mh, blender):
     d, me = person(who, work, mh); args = (d, me['sex'], me['palette'], me['look']); ad.LOD = None; ad.SHEER = False; hi = adorn(*args); raw = {}; job = {'names': []}; parts = []
     for name, S, closed in hi.raw: raw.setdefault(name, []).append((S, closed))

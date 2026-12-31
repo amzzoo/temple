@@ -21,13 +21,13 @@ export function trayPose(p, up = 0, k = 0) {
   const o = both(p, (m) => { const hand = mul(rx(lean(k)), ry(-m * .35), rx(-PI / 2 - .12), ry(m * PI / 2 * .92)); return { goal: carried([m * .118, y - .030, z - .075], k), hand, pole: [m * .8, -.7, -.15], fing: rz(-m * .22), tip: rz(-m * .30), thumb: I3 }; });
   return { ...o, hold: put(rx(lean(k) * .8), carried([0, y, z], k)) };
 }
-// 弹箜篌：抱在左肩前，左手扶着，右手一根一根慢慢拨【乐器：经只有「諸音樂樹……或彈或擊」，挑箜篌、怎么抱是设计】
-export const HARP = [.115, 1.13, .235];
-export function harpPose(p, t) {
-  const beat = 3.2, n = Math.floor(t / beat), u = t / beat - n, row = (k) => [.2, .55, .85, .4, .7, .1][((k % 6) + 6) % 6], s = mix(row(n), row(n + 1), ease(.55, 1, u)), pull = ease(.05, .22, u) * (1 - ease(.30, .60, u));
-  const right = { goal: [HARP[0] - .175 - .045 * pull, HARP[1] - .115 + .17 * s, HARP[2] + .085 + .02 * pull], hand: mul(ry(.75 + .1 * pull), rx(-1.25), rz(.10), ry(-.7)), pole: [-.8, -.6, -.1], fing: rz(.40 + .30 * pull), tip: rz(.55 + .35 * pull), thumb: rz(.15) };
-  const left = { goal: [HARP[0] + .075, HARP[1] - .085, HARP[2] + .045], hand: mul(ry(-.5), rx(-1.55), ry(1.1)), pole: [.8, -.7, -.1], fing: rz(-.45), tip: rz(-.6), thumb: rz(-.1) };
-  return { ...p, armL: left, armR: right, head: mul(p.head, ry(.10), rx(.05)), hold: put(mul(ry(-.42), rz(-.10)), HARP) };
+// 弹琵琶：横抱在身前，颈往左上斜，面板朝外；左手按着颈，右手一下一下慢慢拨【乐器：经只有「諸音樂樹……或彈或擊」，挑琵琶、怎么抱是设计】
+const HOLD = mul(rx(-.10), rz(-.98)), AT = [-.035, 1.115, .262], on = ([x, y, z]) => [0, 1, 2].map((r) => HOLD[r * 3] * x + HOLD[r * 3 + 1] * y + HOLD[r * 3 + 2] * z + AT[r]); // 琴上的一点 → 人的坐标
+export function lutePose(p, t) {
+  const beat = 3.2, n = Math.floor(t / beat), u = t / beat - n, pull = ease(.05, .20, u) * (1 - ease(.34, .70, u)), fret = (k) => [.31, .35, .27, .33, .29, .36][((k % 6) + 6) % 6], f = mix(fret(n), fret(n + 1), ease(.72, 1, u));
+  const right = { goal: on([-.088 + .020 * pull, -.070 - .055 * pull, .075]), hand: mul(ry(.45 + .10 * pull), rz(-1.02 - .10 * pull), rx(PI + .12), ry(-PI / 2 * .9)), pole: [-.9, -.35, -.1], fing: rz(.34 + .22 * pull), tip: rz(.44 + .20 * pull), thumb: rz(.12) };
+  const left = { goal: on([.055, f, -.055]), hand: mul(ry(-.35), rz(.50), rx(PI), ry(PI * .5)), pole: [.8, -.7, -.1], fing: rz(-.72), tip: rz(-.95), thumb: rz(-.18) };
+  return { ...p, armL: left, armR: right, head: mul(p.head, ry(.16), rx(.06)), hold: put(HOLD, AT) };
 }
 // 缓步：左手在腰前拈着披帛，右手轻轻垂着、随步子动一点
 const ease_ = (p, t) => ({ ...p, armL: { goal: [.085, 1.02 + .006 * sin(t * .5), .235], hand: mul(ry(-.75), rx(-1.35), ry(.55)), pole: [.8, -.6, -.35], fing: rz(-.30), tip: rz(-.45), thumb: rz(-.12) }, armR: { goal: [-.262, .93, .085 + .035 * (p.pelvis?.[1] ?? 0) / .07], hand: mul(rx(-.28), rz(-.10)), pole: [-.6, -.3, -.8], fing: rz(.18), tip: rz(.28), thumb: rz(.06) } });
@@ -58,26 +58,31 @@ export function strolling(points, { height = () => 0, rest = 9 } = {}) {
   const go = route(points, { round: .5, height }), home = route([...points].reverse(), { round: .5, height }), a = go.at(go.length), b = home.at(home.length), look = (at, yaw) => [rest, (t, s) => { const k = sin(PI * t / s) ** 2, p = calm(at, yaw, 0); return ease_({ ...p, head: mul(ry(.30 * k), p.head), neck: mul(ry(.16 * k), p.neck) }, 0); }];
   const soft = (part) => then(part, (p) => ease_(p, 0)); return chain([soft(walk(go)), look(a, a.yaw), soft(turning(a, a.yaw, home.at(0).yaw, 6)), soft(walk(home)), look(b, near(home.at(0).yaw, b.yaw)), soft(turning(b, b.yaw, go.at(0).yaw, 6))]);
 }
-export function playing(at, yaw) { const s = 38.4; return chain([[s, (t) => harpPose(calm(at, yaw, t * 2 * PI / s / .42), t)]]); }
+export function playing(at, yaw) { const s = 38.4; return chain([[s, (t) => lutePose(calm(at, yaw, t * 2 * PI / s / .42), t)]]); }
 
 // ---- 骨架：垂下来的披帛挂在前臂上那一点，不挂在肘上 ----
-export function devaRig({ joints, bind, hang }) {
+const SWEEP = .012;                              // 裙边比地面还低一点点，着色器把它摊在地上：扫着地走
+export function devaRig({ joints, bind, hang, hem }) {
   const rig = createRig(joints, bind), at = BONES.reduce((o, n, i) => ({ ...o, [n]: i * 12 }), {});
-  return { ...rig, solve(p, out, base = 0) {
+  const mine = { ...rig, wide: 0, solve(p, out, base = 0) {
     rig.solve(p, out, base);
     for (const [s, m] of [['L', 1], ['R', -1]]) { const d = base + at['drape' + s], q = mul(ry(p.yaw), rx(p.swing?.[0] ?? 0), rz((p.swing?.[1] ?? 0) + m * (p.spread ?? .03))); for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) out[d + r * 4 + k] = q[r * 3 + k]; } // 两尾往外让开裙
     for (const s of ['L', 'R']) { const f = base + at['fore' + s], d = base + at['drape' + s], h = hang[s]; for (let r = 0; r < 3; r++) { const o = f + r * 4, q = d + r * 4; out[q + 3] = out[o] * h[0] + out[o + 1] * h[1] + out[o + 2] * h[2] + out[o + 3] - out[q] * h[0] - out[q + 1] * h[1] - out[q + 2] * h[2]; } }
     // 裙的下半截：下摆一直是平的，左右跟着自己那只脚，前后撑到把两只脚都罩住
-    const { P, J, B } = rig, c = cos(p.yaw), n = sin(p.yaw), local = (v) => [v[0] * c - v[2] * n, v[1], v[0] * n + v[2] * c], fl = local(P[B.footL]), fr = local(P[B.footR]), midZ = (fl[2] + fr[2]) / 2, rest = (J[B.footL][2] + J[B.footR][2]) / 2, sz = 1.24 + abs(fl[2] - fr[2]) / .32, out_ = (f) => 1.32 + .75 * abs(sin(p[f].yaw - p.yaw));
+    const { P, J, B } = rig, low = hem ?? 0, c = cos(p.yaw), n = sin(p.yaw), local = (v) => [v[0] * c - v[2] * n, v[1], v[0] * n + v[2] * c], fl = local(P[B.footL]), fr = local(P[B.footR]), midZ = (fl[2] + fr[2]) / 2, rest = (J[B.footL][2] + J[B.footR][2]) / 2, sz = 1.24 + abs(fl[2] - fr[2]) / .32, out_ = (f) => 1.32 + .75 * abs(sin(p[f].yaw - p.yaw));
     for (const s of ['L', 'R']) {
-      const sx = out_('foot' + s), w = B['skirtL' + s], f = B['foot' + s], j = J[w], q = local(P[w]), foot = s === 'L' ? fl : fr, h = j[1] - J[f][1], ky = (P[w][1] - p.y) / j[1], kx = -((foot[0] - q[0]) - (J[f][0] - j[0])) / h, kz = -((midZ - q[2]) - (rest - j[2]) * sz) / h, o = base + w * 12;
+      const sx = out_('foot' + s), w = B['skirtL' + s], f = B['foot' + s], j = J[w], q = local(P[w]), foot = s === 'L' ? fl : fr, h = j[1] - J[f][1], ky = (P[w][1] - p.y + SWEEP) / (j[1] - low), kx = -((foot[0] - q[0]) - (J[f][0] - j[0])) / h, kz = -((midZ - q[2]) - (rest - j[2]) * sz) / h, o = base + w * 12;
       const m = [sx * c, kx * c + kz * n, sz * n, 0, ky, 0, -sx * n, -kx * n + kz * c, sz * c];
       for (let r = 0; r < 3; r++) { for (let k = 0; k < 3; k++) out[o + r * 4 + k] = m[r * 3 + k]; out[o + r * 4 + 3] = P[w][r] - m[r * 3] * j[0] - m[r * 3 + 1] * j[1] - m[r * 3 + 2] * j[2]; }
     }
-    return out;
+    mine.wide = sz - 1.24; return out;
   } };
+  return mine;
 }
-// ---- 飘 ----  披帛、冠缯、腰带垂条顶点怎么动。和 deva.js 着色器里的 FLOW 是同一条式子，要一起改。回传 [左右, 前后]（世界里的方向，模型的米）
-export const flow = (t, y, amount, seed) => { const a = amount * amount; return [a * (.055 * sin(t * .62 + y * 3.1 + seed) + .022 * sin(t * 1.17 + y * 6.3 + seed * 1.7)), a * (.050 * sin(t * .53 + y * 2.7 + seed * 2.3 + 1) + .020 * sin(t * 1.31 + y * 5.2 + seed))]; };
-export const hem = (amount, dz) => .036 * amount + Math.abs(dz) * .5;   // 腰带垂条贴着裙，只往身前飘，不飘进裙里
+// ---- 飘 ----  披帛、冠缯、垂条的顶点怎么动，和 deva.js 着色器里的 flow、hem 是同一条式子，要一起改。
+// amount：0 挂着的地方，1 末端。越到末端越慢半拍（LAG），走动、转身时末端再拖在后面（trail：身子前一会儿在哪里，减现在）
+export const LAG = 1.7, TRAIL = .9;
+export const flow = (t, y, amount, seed, trail = [0, 0]) => { const a = amount * amount, s = t - LAG * a; return [a * (.060 * sin(s * .62 + y * 3.1 + seed) + .024 * sin(s * 1.17 + y * 6.3 + seed * 1.7)) + trail[0] * a * amount, a * (.055 * sin(s * .53 + y * 2.7 + seed * 2.3 + 1) + .022 * sin(s * 1.31 + y * 5.2 + seed)) + trail[1] * a * amount]; };
+export const trailing = (loop, t) => { const a = loop.at(t), b = loop.at(t - TRAIL), k = .45, x = (b.x - a.x) * k, z = (b.z - a.z) * k, w = min(1, .16 / (hypot(x, z) || 1)); return [x * w, z * w]; };
+export const front = (y, wide) => (.030 + .16 * max(0, wide)) * min(1, max(0, (1.05 - y) / .8)); // 垂条、裙上的珠串：步子越大越往身前让，不切进裙里
 export { place, hypot, min, max, joined, blend };

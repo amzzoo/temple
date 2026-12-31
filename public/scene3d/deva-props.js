@@ -1,6 +1,6 @@
-// 静山寺 · 天人手里的东西（#785）：花盘、箜篌。只算顶点，不碰 three；单位是模型的米，原点是手里的那一点。样子是设计。
+// 静山寺 · 天人手里的东西（#785）：花盘、琵琶。只算顶点，不碰 three；单位是模型的米，原点是手里的那一点。样子是设计。
 // 每个顶点：位置、法线、颜色（线性）、金属几成
-const { sin, cos, PI } = Math, GOLD = [.80, .56, .23], PETAL = [[.86, .80, .74], [.74, .30, .36], [.82, .60, .22], [.62, .44, .70]], WOOD = [.22, .075, .035];
+const { sin, cos, PI } = Math, GOLD = [.80, .56, .23], PETAL = [[.86, .80, .74], [.74, .30, .36], [.82, .60, .22], [.62, .44, .70]], WOOD = [.20, .062, .030], BOARD = [.58, .36, .17], HIDE = [.36, .085, .050];
 class Mesh {
   constructor() { this.p = []; this.c = []; this.f = []; }
   add(pts, faces, color, metal) { const n = this.p.length / 3; for (const q of pts) { this.p.push(...q); this.c.push(...color, metal); } for (const f of faces) this.f.push(n + f[0], n + f[1], n + f[2]); }
@@ -18,8 +18,23 @@ export function tray(fine = true) { // 浅盘，高足，盘里一堆花
   const spots = [[0, 0, .050]]; for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .3; spots.push([sin(a) * .064, cos(a) * .064, .043]); } if (fine) for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .8; spots.push([sin(a) * .100, cos(a) * .100, .030]); }
   spots.forEach(([x, z, r], i) => flower(m, [x, .012 + .034 * (1 - Math.hypot(x, z) / .11), z], r, PETAL[i % 4], [x * 4.5, z * 4.5])); return m.done();
 }
-export function harp(fine = true) { // 小箜篌：弯弯的共鸣箱竖着，下面一根横杆，中间一排弦
-  const m = new Mesh(), n = fine ? 22 : 10, arc = (u) => { const a = -.35 + 2.0 * u; return [.080 - .165 * sin(a) * .9 + .06 * u, -.20 + .50 * u, 0]; }, body = Array.from({ length: n }, (_, i) => arc(i / (n - 1)));
-  m.tube(body, (u) => [.012 + .013 * sin(PI * Math.min(1, u * 1.15)), .015 + .011 * sin(PI * u)], fine ? 10 : 6, WOOD, 0); const [ax, ay] = body[0]; m.tube([[ax + .02, ay + .005, 0], [ax - .10, ay - .018, 0], [ax - .245, ay + .004, 0]], [.011, .011], fine ? 8 : 5, GOLD, 1); m.spin([[0, .024], [.018, .012], [.020, 0], [.010, -.016], [0, -.018]], 10, GOLD, 1, [body[n - 1][0], body[n - 1][1], 0]);
-  const k = fine ? 9 : 5; for (let i = 0; i < k; i++) { const u = .16 + .74 * i / (k - 1), a = arc(u), x = ax - .03 - .20 * i / (k - 1); m.tube([[x, ay - .010, 0], [a[0] - .010, a[1], 0]], fine ? .0011 : .002, 3, [.86, .80, .62], .3); } return m.done();
+// 琵琶：梨形、曲项、四弦四柱。经只说「樂器」「或彈或擊」，挑琵琶、样子照唐制，都是设计。y 沿着颈，z 是面板朝外，原点在面板中间
+export const LUTE = Object.freeze({ low: -.215, high: .25, neck: .43, bridge: -.150 });
+export function lute(fine = true) {
+  const m = new Mesh(), n = fine ? 26 : 12, k = fine ? 12 : 6, { low, high, neck } = LUTE, wide = (y) => { const u = (y - low) / (high - low); return u <= .36 ? .160 * Math.sqrt(Math.max(.012, 1 - (1 - u / .36) ** 2)) : .020 + .140 * (.5 + .5 * cos((u - .36) / .64 * PI)) ** .86; };
+  const rows = Array.from({ length: n + 1 }, (_, i) => low + (high - low) * (.5 - .5 * cos(PI * i / n))), back = [], fs = [];
+  rows.forEach((y) => { const w = wide(y); for (let j = 0; j <= k; j++) { const a = PI * j / k; back.push([-cos(a) * w, y, -sin(a) * w * .40 - .012]); } }); // 背：浅浅鼓起
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = i * (k + 1) + j, b = a + k + 1; fs.push([a, b, a + 1], [a + 1, b, b + 1]); } m.add(back, fs, WOOD, 0);
+  const strip = (at, w0, w1, z, color, metal, y0 = low, y1 = high) => { const p = [], f = []; rows.filter((y) => y >= y0 - 1e-6 && y <= y1 + 1e-6).forEach((y, i) => { const w = wide(y); p.push([at * w * w0, y, z], [at * w * w1, y, z]); if (i) f.push([i * 2 - 2, i * 2 - 1, i * 2], [i * 2 - 1, i * 2 + 1, i * 2]); }); m.add(p, f, color, metal); };
+  strip(1, -.92, .92, .004, BOARD, 0); for (const s of [-1, 1]) { strip(s, .92, 1, .005, GOLD, 1); } // 面板浅色，边上一道金
+  { const p = [], f = []; rows.forEach((y, i) => { const w = wide(y); p.push([-w, y, -.012], [-w, y, .005], [w, y, .005], [w, y, -.012]); if (i) { const a = i * 4 - 4; f.push([a, a + 1, a + 4], [a + 1, a + 5, a + 4], [a + 2, a + 3, a + 6], [a + 3, a + 7, a + 6]); } }); m.add(p, f, WOOD, 0); } // 侧面
+  const slab = (y0, y1, w, z0, z1, color, metal) => m.add([[-w, y0, z0], [w, y0, z0], [w, y1, z0], [-w, y1, z0], [-w, y0, z1], [w, y0, z1], [w, y1, z1], [-w, y1, z1]], [[4, 5, 6], [4, 6, 7], [1, 0, 3], [1, 3, 2], [0, 4, 7], [0, 7, 3], [5, 1, 2], [5, 2, 6], [7, 6, 2], [7, 2, 3], [0, 1, 5], [0, 5, 4]], color, metal);
+  slab(-.045, .015, .136, .0045, .0062, HIDE, 0); slab(LUTE.bridge - .009, LUTE.bridge + .009, .062, .005, .017, WOOD, 0); // 捍拨、缚手
+  for (const s of [-1, 1]) { const p = [], f = [], q = fine ? 9 : 5; for (let i = 0; i <= q; i++) { const a = -1.15 + 2.3 * i / q, t = .0075 * cos(a * 1.3); for (const e of [-1, 1]) p.push([s * (.052 + .022 * cos(a) + e * t), .070 + .026 * sin(a), .0052]); if (i) f.push([i * 2 - 2, i * 2 - 1, i * 2], [i * 2 - 1, i * 2 + 1, i * 2]); } m.add(p, f, [.03, .012, .008], 0); } // 两个月牙形的音孔
+  m.tube([[0, high - .05, -.010], [0, high + .06, -.008], [0, neck, -.008]], (u) => [.0225 - .004 * u, .015], fine ? 10 : 6, WOOD, 0); // 颈
+  m.tube([[0, neck - .012, -.004], [0, neck + .016, -.012], [0, neck + .020, -.055], [0, neck + .010, -.150], [0, neck + .012, -.168]], (u) => [.021 - .005 * u, .014], fine ? 10 : 6, WOOD, 0); // 曲项：往后折
+  for (let i = 0; i < 4; i++) { const z = -.052 - .024 * i, s = i % 2 ? 1 : -1; m.tube([[-s * .018, neck + .018, z], [s * .052, neck + .020, z], [s * .072, neck + .020, z]], (u) => [.0042 + .0045 * u, .0042 + .0045 * u], fine ? 7 : 4, GOLD, 1); } // 四轸
+  for (let i = 0; i < 4; i++) slab(high + .020 + i * .036, high + .025 + i * .036, .020, .004, .0105, GOLD, .6); // 四柱
+  for (let i = 0; i < 4; i++) { const x = (i - 1.5); m.tube([[x * .0165, LUTE.bridge, .018], [x * .0095, neck - .002, .013]], fine ? .0011 : .0019, 3, [.86, .80, .62], .3); }
+  return m.done();
 }

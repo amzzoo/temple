@@ -13,7 +13,7 @@ from adorn import *
 from rig import smooth
 from looks import WHO
 from low import bil, person
-RAINBOW = np.array([(.40, .07, .06), (.50, .19, .06), (.55, .38, .12), (.17, .30, .15), (.09, .25, .32), (.10, .13, .32), (.25, .11, .27)])
+RAINBOW = np.array([(.30, .105, .085), (.46, .37, .22), (.13, .23, .20), (.10, .14, .24)])      # 四色，压低饱和【设计】
 def cat(X):
     g = {k: [] for k in 'PNCHETKSUGBI'}; n = 0; g['maps'] = {}
     for i, x in enumerate(X):
@@ -42,8 +42,8 @@ def shade(g, X, n, c, h, e, K, S, E, L, sh, px, lm):
     i = K == COIL; f = np.sin(h[i][:, 0] * 11 + h[i][:, 1] * 260) * .5 + .5 * np.sin(h[i][:, 0] * 23 + h[i][:, 1] * 180); c[i] = c[i] * (1 + .38 * f)[:, None]; gloss[i] = .16
     i = K == CLOTH; col, m, gd = cloth_look(c[i], *h[i].T, S[i] > .5, px, e[i]); c[i] = col * (1 - m[:, None]) + gd * m[:, None]; metal[i] = m
     i = K == TOP; d, left, _ = lapel(h[i]); s = px * .7; ln = lambda a, b: smooth(a - s, a + s, d) * smooth(b + s, b - s, d); w1, r1, w2 = ln(-1, .0100), ln(.0100, .029), ln(.029, .045); q = c[i]; q = q * (1 - w1 - r1 - w2)[:, None] + w1[:, None] * np.array([.80, .75, .64]) + r1[:, None] * np.array([.55, .13, .06]) * .9 + w2[:, None] * q * .45; m = np.maximum.reduce([ln(.0090, .0112), ln(.0278, .0302), ln(.0438, .0466)]); al = np.where(left, 1, -1) * h[i][:, 0] * .78 + h[i][:, 1] * -.62; dot = smooth(.0032 + s, .0032 - s, np.hypot((al / .017 % 1 - .5) * .017, d - .0370)); m = np.maximum(m, dot); c[i] = q * (1 - m[:, None]) + gold * m[:, None]; metal[i] = m
-    i = K == BELT; tail = h[i][:, 2] > .5; v = np.where(tail, .06 + .88 * h[i][:, 0], h[i][:, 1]) * 7 - .5; j = np.clip(np.floor(v).astype(int), 0, 5); t = smooth(0, 1, np.clip(v - j, 0, 1)); q = RAINBOW[j] * (1 - t)[:, None] + RAINBOW[j + 1] * t[:, None]; m = np.maximum(smooth(.055, .035, h[i][:, 1]), smooth(.945, .965, h[i][:, 1])); c[i] = (q * .80 + np.array([.09, .07, .045])) * (1 - m[:, None]) + gold * m[:, None]; metal[i] = m; gloss[i] = .05
-    i = K == SHOE; m = smooth(.0075, .0055, e[i]) + smooth(.0125, .0145, h[i][:, 1]) * smooth(.0185, .0165, h[i][:, 1]); m = np.clip(m, 0, 1); q = np.where((h[i][:, 1] < .013)[:, None], np.array([.75, .70, .60]), RAINBOW[4 if g['who'] == 'woman' else 0] * .8 + .03); c[i] = q * (1 - m[:, None]) + gold * m[:, None]; metal[i] = m
+    i = K == BELT; tail = h[i][:, 2] > .5; v = np.where(tail, .06 + .88 * h[i][:, 0], h[i][:, 1]) * 4 - .5; j = np.clip(np.floor(v).astype(int), 0, 2); t = smooth(0, 1, np.clip(v - j, 0, 1)); q = RAINBOW[j] * (1 - t)[:, None] + RAINBOW[j + 1] * t[:, None]; m = np.maximum(smooth(.055, .035, h[i][:, 1]), smooth(.945, .965, h[i][:, 1])); c[i] = (q * .88 + np.array([.045, .035, .022])) * (1 - m[:, None]) + gold * m[:, None]; metal[i] = m; gloss[i] = .05
+    i = K == SHOE; m = smooth(.0075, .0055, e[i]) + smooth(.0125, .0145, h[i][:, 1]) * smooth(.0185, .0165, h[i][:, 1]); m = np.clip(m, 0, 1); q = np.where((h[i][:, 1] < .013)[:, None], np.array([.75, .70, .60]), RAINBOW[2 if g['who'] == 'woman' else 0] * .8 + .03); c[i] = q * (1 - m[:, None]) + gold * m[:, None]; metal[i] = m
     i = K == CROWN; fade = np.clip(1.7 - px / .00028, 0, 1); q = np.sin(h[i][:, 0] * 2 * pi / .0011); c[i] *= (1 - .07 * fade * (q < -.2))[:, None]; metal[i] = 1; n[i] += (np.cos(h[i][:, 0] * 2 * pi / .0011) * .10 * fade)[:, None] * np.array([.5, .8, 0])
     i = K == RIBBON; m = smooth(.74, .84, abs(h[i][:, 1])) * smooth(1., .97, abs(h[i][:, 1])); m = np.maximum(m, smooth(.955, .965, h[i][:, 0]) * smooth(.99, .98, h[i][:, 0])); c[i] = c[i] * (1 - m[:, None]) + gold * m[:, None]; metal[i] = m; gloss[i] = .05
     metal[K == GOLD] = 1; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9

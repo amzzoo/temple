@@ -33,14 +33,16 @@ class Weigh:                                                        # 每一件�
         o = d['o']; s.d, s.K = d, d['K']; F = tri(o['F']); s.on = On({'V': d['V'], 'F': F, 'W': d['W']}); s.tree = cKDTree(d['V'][d['o']['arm'] < 2]); s.W = d['W']; W = s.W.copy()
         for t in 'LR':
             for b in ('wrist', 'hand', 'fing', 'tip', 'thumb'): W[:, B['fore' + t]] += W[:, B[b + t]]; W[:, B[b + t]] = 0
-        s.sleeveW = W; S = d['shawl']; n, m, _ = S.shape; mid = S[:, m // 2]; s.hang = {}; cross = {}
-        for t in 'LR': e, h = s.K[B['fore' + t]], s.K[B['hand' + t]]; q = e + (h - e) * .36; c = np.linalg.norm(mid - q, axis=1).argmin(); cross[t] = c; s.hang[t] = q
-        w = s.near(S.reshape(-1, 3), W).reshape(n, m, -1); i = np.arange(n)
-        for t in 'LR':
-            c = cross[t]; out = (c - i) if c < n / 2 else (i - c); fore = smooth(-44, -6, out)[:, None, None]; one = np.zeros(33); one[B['fore' + t]] = 1; w = w * (1 - fore) + one * fore; hang = smooth(-6, 20, out)[:, None, None]; one = np.zeros(33); one[B['drape' + t]] = 1; w = w * (1 - hang) + one * hang
-        s.shawl = diffuse(w, n, m, False, 60); s.sleeve = []
+        s.sleeve = []
         for S, t in zip(d['sleeves'], 'LR'):
             n, m, _ = S.shape; j = np.arange(m) / (m - 1); w = np.zeros((n, m, 33)); f = smooth(.40, .62, j)[None]; w[:, :, B['arm' + t]] = 1 - f; w[:, :, B['fore' + t]] = f; e, h = s.K[B['fore' + t]], s.K[B['hand' + t]]; axis = e + np.clip((S - e) @ (h - e) / ((h - e) @ (h - e)), -.4, 1)[..., None] * (h - e); g = .75 * smooth(.03, .16, axis[:, :, 1] - S[:, :, 1]) * f; w *= (1 - g)[..., None]; w[:, :, B['drape' + t]] += g; s.sleeve.append(diffuse(w, n, m, True, 8))
+        s.sleeveW = W; S = d['shawl']; n, m, _ = S.shape; mid = S[:, m // 2]; s.hang = {}; cross = {}
+        for t in 'LR': e, h = s.K[B['fore' + t]], s.K[B['hand' + t]]; q = e + (h - e) * .36; c = np.linalg.norm(mid - q, axis=1).argmin(); cross[t] = c; s.hang[t] = q
+        up = (d['C'][:, 1] > 1.05) & (d['o']['arm'] < .5); tree = cKDTree(np.concatenate([d['C'][up], *[q.reshape(-1, 3) for q in d['sleeves']]])); has = np.concatenate([W[up], *[q.reshape(-1, 33) for q in s.sleeve]])   # 披在哪一层上就跟着哪一层：袖或上衣
+        r, i = tree.query(S.reshape(-1, 3), 8, workers=2); k = 1 / (r + .003) ** 2; w = (has[i] * (k / k.sum(1, keepdims=True))[:, :, None]).sum(1).reshape(n, m, -1); i = np.arange(n)
+        for t in 'LR':
+            c = cross[t]; out = (c - i) if c < n / 2 else (i - c); fore = smooth(-44, -6, out)[:, None, None]; one = np.zeros(33); one[B['fore' + t]] = 1; w = w * (1 - fore) + one * fore; hang = smooth(-6, 20, out)[:, None, None]; one = np.zeros(33); one[B['drape' + t]] = 1; w = w * (1 - hang) + one * hang
+        s.shawl = diffuse(w, n, m, False, 24)
     def near(s, P, W): d, i = s.tree.query(P, 6, workers=2); k = 1 / (d + .004); return (W[i] * (k / k.sum(1, keepdims=True))[:, :, None]).sum(1)
     def __call__(s, x, i):
         P, n = x['P'], x['name']; one = lambda b: np.eye(33)[np.full(len(P), B[b])]
@@ -121,7 +123,7 @@ def main(work, mh):
                     for k in head['faces']: dv = looks[k][1]; body.p['dV'] = dv['V'] - d['V']; body.p['dN'] = dv['N'] - d['N']; cols += [(np.round(atp('dV') * isk[:, None] * UNIT), 'mid'), (np.round(atp('dN') * isk[:, None] * 24), 'mid')]
                 packs.append((head, code.level(F, cols)))
             out.append(packs); print(sex, lod, [(h['who'], h['v'], h['f'], len(h['parts'])) for h, _ in packs], flush=True)
-        top = {'unit': 1 / UNIT, 'fine': FINE, 'bones': BONES, 'joints': np.round(d['K'], 5).tolist(), 'bind': np.round(d['M'], 5).reshape(-1).tolist(), 'hang': {k: np.round(v, 4).tolist() for k, v in weigh.hang.items()}, 'head': [s['head'], deva.CHIN + s['lift'], -s['back']], 'faces': {who: at[who + '-face'] for who in looks}, 'marks': {}}
+        top = {'unit': 1 / UNIT, 'fine': FINE, 'bones': BONES, 'joints': np.round(d['K'], 5).tolist(), 'bind': np.round(d['M'], 5).reshape(-1).tolist(), 'hem': round(float(d['skirt'][:, :, 1].min()), 4), 'hang': {k: np.round(v, 4).tolist() for k, v in weigh.hang.items()}, 'head': [s['head'], deva.CHIN + s['lift'], -s['back']], 'faces': {who: at[who + '-face'] for who in looks}, 'marks': {}}
         from draft import landmarks
         for who, (q, dv, mv) in looks.items(): lm = landmarks(dv['o']); xs = lm['xs']; k = np.linspace(xs[0], xs[-1], 8); top['marks'][who] = {'m': round(float(lm['m']), 5), 'bend': [round(float(v), 6) for v in lm['bend']], 'x': [round(float(xs[0]), 5), round(float(xs[-1]), 5)], 'up': np.round(np.interp(k, xs, lm['up']), 5).tolist(), 'dn': np.round(np.interp(k, xs, lm['dn']), 5).tolist(), 'ball': np.round(lm['ball'], 5).tolist()}
         for f, ls in ((f'deva-{sex}-near.bin', out[:1]), (f'deva-{sex}.bin', out[1:])): code.save(os.path.join(OUT, f), {**top, 'levels': [[h for h, _ in p] for p in ls]}, b''.join(b for p in ls for _, b in p))
