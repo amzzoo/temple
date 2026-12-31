@@ -112,6 +112,7 @@
 - 龙宫 `naga`（#705，PROTOCOL 48）：须弥山海边东岸的 `toNaga` 带子下去（开在东边，`hd` 大于 `hw`），龙宫海边的 `toSumeru` 回来，落在须弥山 `arrive.naga`。消息格式没变。
 - 祇树给孤独园 `jeta`（#715，PROTOCOL 50）：竹林精舍西边横路尽头的 `toJeta` 带子过去，园子东边尽头的 `toBamboo` 回来，落在竹林精舍 `arrive.jeta`。两处实际相距很远，连在一起是设计。消息格式没变。
 - 兜率天 `tushita`（#716，PROTOCOL 52）：夜摩天最北边、最高的云边 `toTushita` 带子上去，兜率天最南边的 `toYama` 回来，落在夜摩天 `arrive.tushita`。消息格式没变。
+- 兜率天的师子座搬到四十九重宫正南（#716，PROTOCOL 74）：`shared/tushita.js` 的 `THRONE`、`TREES`、落脚点变了，挡路的地方跟着变；`toYama` 写了 `yaw`。消息格式没变。
 - 灵鹫山 `gijjhakuta`（#730，PROTOCOL 53）：竹林精舍东边横路尽头的 `toGijjhakuta` 带子过去，山脚的 `toBamboo` 回来，落在竹林精舍 `arrive.gijjhakuta`。入口物件可以写 `yaw`（只给画面用：刚到时朝哪边看）。消息格式没变。
 - 五台山佛光寺 `foguang`（#714，PROTOCOL 54）：山水寺院云顶塔院西边多了一条山路（`shared/land.js` 的 `TRAIL`，设计），尽头的 `toFoguang` 带子过去；佛光寺山门外的 `toMountain` 回来，落在山水寺院 `arrive.foguang`。不能飞（人间的寺）。消息格式没变。带子上的 `seen` 只给画面用：落脚点离带子直线这么多米以内，刚到时背对它看。
 - 忉利天放大（#710，PROTOCOL 59）：`flySolid` 里方的高物多写 `hx`、`hz`（半宽）。消息格式没变。

@@ -10,7 +10,7 @@ function busy(profile, base, from, to) {
 }
 const ROUTES = {
   trayastrimsa: [[[170, 48], [224, 48], -1.57], [[-104, -104], [-158, -154], .78], [[0, 90], [0, 20], 0]], naga: [[[0, -152], [0, -201], 0]], yama: [[[16, -92], [24, -148], 0]],
-  tushita: [[[56, 104], [56, 60], 0]], sumeru: [[[0, 28], [0, -40], 0]], nirmanarati: [[[-12, -36], [-12, -79], 0], [[84, 122], [60, 90], .6]], paranirmita: [] };
+  tushita: [[[30, 22], [30, -22], 0]], sumeru: [[[0, 28], [0, -40], 0]], nirmanarati: [[[-12, -36], [-12, -79], 0], [[84, 122], [60, 90], .6]], paranirmita: [] };
 const PAGE = `(()=>{ if(window.__stall)return; const r=__js.scene.renderer,g=r.getContext(),log={frames:[],on:false},n={prog:0,tex:0,texKB:0,buf:0,bufKB:0,names:[]}; window.__stall=log;
   const size=(a)=>{for(let i=a.length-1;i>=0;i--){const v=a[i];if(v?.byteLength)return v.byteLength;if(v?.width&&v?.height)return v.width*v.height*4;}return 0;}, hook=(k,f)=>{const was=g[k];if(was)g[k]=function(...a){f(a);return was.apply(g,a);};};
   hook('linkProgram',()=>{n.prog++;}); for(const k of ['texImage2D','texSubImage2D','texImage3D','texSubImage3D','compressedTexImage2D','compressedTexSubImage2D','texStorage2D','generateMipmap'])hook(k,(a)=>{n.tex++;n.texKB+=size(a)/1024;}); for(const k of ['bufferData','bufferSubData'])hook(k,(a)=>{const s=a[4]?a[4]*(a[2]?.BYTES_PER_ELEMENT??1):size(a);n.buf++;n.bufKB+=s/1024;});
