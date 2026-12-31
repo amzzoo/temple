@@ -7,7 +7,7 @@ import { box, ring } from './world.js';
 export const MAITREYA_ID = 'maitreya';
 const F = Object.freeze, N = (v) => +v.toFixed(3);
 export const DOOR = F({ half: 2.1, top: 5.4, lane: 1.55, swap: .9 });            // 门洞半宽、多高、能走的半宽；人过了 x = swap 就算进去了
-export const YARD = F({ y: -1.2, x0: -13.4, x1: -9.8, stair: 6, west: -66, road: 5, court: 20, from: -34 }); // 门外：园子的地比楼阁的台低；踏道；大路、门前的场子
+export const YARD = F({ y: -1.2, x0: -13.4, x1: -9.8, stair: 6, west: -86, road: 5, court: 20, from: -34 }); // 门外：园子的地比楼阁的台低；踏道；大路、门前的场子
 export const TOWER = F({ x: 10.5, half: 10.5, top: 46 });                          // 从外面看的楼阁：中心、底层半宽、多高
 export const WING = F({ x: 11, z: 25, r: 5.2, top: 25 });                          // 两边的小阁
 export const AVENUE = F({ half: 4.4, x1: 40 }), PLAZA = F({ x: 62, r: 25 });
@@ -54,7 +54,7 @@ export function buildMaitreya() {
     // 飞也只能从门里过：里外是两个地方
     flyBounds: [[y.west - 4, -34], [-1.6, -34], [-1.6, -b], [1.8, -b], [1.8, -58], [134, -58], [134, 58], [1.8, 58], [1.8, b], [-1.6, b], [-1.6, 34], [y.west - 4, 34]],
     walk: [...south, ...north],
-    spawn: { x: -57, z: 0, r: 1.4 }, arrive: { borobudur: { x: -57, z: 0, r: 1.4 } },
+    spawn: { x: -76, z: 0, r: 1.4 }, arrive: { borobudur: { x: -76, z: 0, r: 1.4 } },
     objects: { toBorobudur: { x: y.west + 1, z: 0, hw: 1, hd: y.road + 1, to: 'borobudur', edge: true } }, // 回婆罗浮屠：那里第二廊的墙上刻的就是善财参学（连在一起是设计）
     stops: [{ key: 'door', x: -9, z: 0 }, { key: 'inside', x: 6, z: 0 }, { key: 'plaza', x: 50, z: 0 }, { key: 'side', x: 62, z: 36.6 }],
     blocks, regions: {}, courts: 0,
