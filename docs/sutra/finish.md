@@ -136,7 +136,7 @@ Node 里建一处最长的一段，毫秒，前 → 后；24 个场景的指纹�
 
 - **`CAST_GLSL` 的 `castGold`**：明暗 .30–1.12，凹处深褐、铸面微粗、棱上磨亮，粗糙度跟着变。改它要和 `carve-material.js` 一起改（测试会比对）。
 - **遮挡不加顶点、不加绘制：** `polish` 加 `pack: ['shine', 0, 4]`，凹处多暗藏进已有的属性（原来的数要小于第三个数），颜色不再乘暗；顶点着色器用 `FIN_UNPACK` 的 `finUnpack` 解开。金的凹处要变深褐，不是把亮金乘暗，所以要分开存。
-- **`DETAIL_GLSL` 的 `finDetail`**：近处的细纹，程序生成、全站一张（`fineTexture()`，0 宝石、1 金银的锤纹）。朝哪一面就照哪一面铺；一点里有两三个细窝就淡掉，远看、斜看不闪。
+- **`DETAIL_GLSL` 的 `finDetail`**：近处的细纹，程序生成、全站一张（`fineTexture()`，0 宝石、1 金银的锤纹）。朝哪一面就照哪一面铺；一点里有两三个细窝就淡掉，远看、斜看不闪。一个点只取一次图：先挑好座标再取，不写成三选一的 `textureGrad`，不然显卡三次都取。
 - **自己写的着色器：** `#define FIN_CAST`（可另定 `FIN_GILT`、`FIN_EARTH`），`uniforms` 加 `finFine`，先设 `finOpen`、`finFace`，再 `finTone`，金银用 `finMetal`。各天的灯色、底光照 `light.md`。
 - **three 的标准材质：** `fin.dress(材质, { cast: true })`（忉利天）。那里的压暗已经乘在颜色里，着色器照金色暗了多少当成凹处。
 - **已经照远看调好颜色的（佛塔的金）** `finCast` 认得出，只跟着提亮，不改色。

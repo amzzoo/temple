@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './_browser-paths.js';
 const T = await import('../public/vendor/three.module.min.js');
-const { chamferBox, polish, createFinish, finishTexture, fineTexture, dress, darken, FIN_UNPACK, CAST_GLSL } = await import('../public/scene3d/finish.js');
+const { chamferBox, polish, createFinish, finishTexture, fineTexture, dress, darken, FIN_UNPACK, CAST_GLSL, DETAIL_GLSL } = await import('../public/scene3d/finish.js');
 
 const mesh = (faces, col = [.5, .5, .5]) => {
   const p = [], c = [], n = []; for (const [a, b, d, e] of faces) for (const q of [a, b, d, a, d, e]) { p.push(...q); c.push(...col); n.push(0, 1, 0); }
@@ -83,4 +83,8 @@ test('做好的模型也能压暗：顶点、三角形一个不动，屋檐底�
   const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color; assert.deepEqual([...p.array], before); let under = 1, top = 0;
   for (let i = 0; i < p.count; i++) { assert.ok(c.getX(i) <= .5 && c.getX(i) > .05); if (p.getY(i) > 3.3 && n.getY(i) > .9) top = Math.max(top, c.getX(i)); if (Math.abs(p.getY(i) - 3) < .01 && Math.abs(p.getX(i)) < 3.1 && Math.abs(n.getX(i)) > .9) under = Math.min(under, c.getX(i)); }
   assert.ok(top > .48 && under < top * .7, `${top} ${under}`);
+});
+
+test('细纹一个点只取一次图，远处不取：先挑好座标再取（写成三选一会三次都取，忉利天每格慢 3 毫秒，#783）', () => {
+  assert.equal(DETAIL_GLSL.match(/texture(Grad|2D|Lod)?\(/g).length, 1); assert.ok(/if\(far<[^)]+\)\{[^}]*textureGrad\(/.test(DETAIL_GLSL));
 });
