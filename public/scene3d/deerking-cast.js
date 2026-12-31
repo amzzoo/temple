@@ -11,7 +11,7 @@ const ATLAS = { w: 1408, h: 1280, px: 496, x0: -.92, y0: -.01 }; // 和 scripts/
 const HEAD = 'attribute float kind; varying float vKind; varying vec3 vRest, vRestN, vHairT;';
 const REST = `vKind=kind; vRest=position; vRestN=normal; {
   vec3 w=mix(mix(vec3(-.958,-.287,0.),vec3(-.301,-.954,0.),smoothstep(.42,.60,position.x)*smoothstep(1.05,1.28,position.y)),vec3(-.08,-1.,0.),smoothstep(.80,.62,position.y)); vHairT=normalMatrix*mat3(skinMatrix)*w; }`;
-const COAT = `uniform sampler2D coatMap;
+const COAT = `uniform sampler2D coatMap; uniform float shut; /* 1：睡着，眼睛合上 */
 vec2 cell(vec2 q,vec4 r){ return (r.xy+clamp(q*${ATLAS.px.toFixed(1)},vec2(1.),r.zw-1.))/vec2(${ATLAS.w}.,${ATLAS.h}.); }
 vec3 coatAt(vec3 p,vec3 n){ p.z=abs(p.z); vec3 a=pow(abs(n),vec3(5.)); a.x*=1.-smoothstep(1.56,1.62,p.y)*smoothstep(.99,.95,p.x); /* 喉咙从前面看被鼻子挡住，不取前面那一格 */ float t=n.y>0.?a.y:0., s=a.z+(n.y<0.?a.y:0.)+.02, k=a.x+t+s; vec3 c=texture2D(coatMap,cell(p.xy-vec2(${ATLAS.x0},${ATLAS.y0}),vec4(0.,0.,1040.,1104.))).rgb*s, f=texture2D(coatMap,cell(vec2(p.z,p.y-(${ATLAS.y0})),n.x>0.?vec4(1040.,0.,176.,1104.):vec4(1216.,0.,176.,1104.))).rgb, u=texture2D(coatMap,cell(vec2(p.x-(${ATLAS.x0}),p.z),vec4(0.,1104.,1040.,176.))).rgb; return (c+f*a.x+u*t)/k; }
 float strand(vec3 p,vec2 g){ float u=dot(p.xy,g), v=p.x*g.y-p.y*g.x; return texture2D(cloudMap,vec2(u*2.6,(v+p.z*.8)*7.)).r*.6+texture2D(cloudMap,vec2(u*4.3+.3,(v-p.z*.8)*19.)).r*.4; }
@@ -23,16 +23,16 @@ const DEER = `vec3 own=diffuseColor.rgb; float near=1.-smoothstep(2.,9.,distance
 if(${is('coat')}){ if(near>0.) fur=mix(.5,furAt(vRest),near); own=coatAt(vRest,N0); float lum=dot(own,vec3(.3,.55,.15)); vec3 dev=(own-lum)*mix(1.12,1.30,near); vec3 rich=max(vec3(0.),lum+dev/(1.+1.25*length(dev))); own=rich*vec3(.855,.87,.885)*(1.+(fur-.5)*1.3*near); }
 else if(${is('hoof')}) own=vec3(.045,.040,.040)*(.8+.5*cloudAt(vRest.xy*vec2(3.,17.)));
 else if(${is('horn')}) own=vec3(.80,.79,.765)*(.62+.52*cloudAt(vec2(vRest.x*7.+vRest.z*9.,vRest.y*1.3)))*(.80+.34*cloudAt(vRest.xy*vec2(23.,5.)));
-else if(${is('eye')}) own=vec3(.020,.011,.007);
+else if(${is('eye')}) own=mix(vec3(.020,.011,.007),mix(vec3(.62,.50,.42),vec3(.03,.018,.014),smoothstep(.16,.06,abs(N0.y+.42))),shut);
 else own=vec3(.012,.009,.009); diffuseColor.rgb=own;`;
-const DEER_ROUGH = `if(${is('eye')}) roughnessFactor=.07; else if(${is('horn')}) roughnessFactor=.46; else if(${is('hoof')}) roughnessFactor=.42; else roughnessFactor=.86;`;
+const DEER_ROUGH = `if(${is('eye')}) roughnessFactor=mix(.07,.9,shut); else if(${is('horn')}) roughnessFactor=.46; else if(${is('hoof')}) roughnessFactor=.42; else roughnessFactor=.86;`;
 const DEER_N = `if(${is('coat')}&&near>0.){ vec3 side=normalize(cross(normal,normalize(vHairT)+1e-4)); normal=normalize(normal+side*(fur-.5)*.75*near); }`;
 const DEER_L = `{ vec3 V=normalize(vViewPosition), S=normalize((viewMatrix*vec4(sunWay,0.)).xyz); float nv=clamp(dot(normal,V),0.,1.), rim=pow(1.-nv,3.);
 if(${is('coat')}){ // 毛尖的光：顺着毛的一道亮，颜色随光和人的角度慢慢换；底子还是白的
   vec3 Tn=normalize(vHairT), H=normalize(S+V); float th=dot(Tn,H), band=pow(max(0.,1.-th*th),22.)*(.35+.9*fur), hue=th*1.5+nv*.9+vRest.x*.32+vRest.y*.18; vec3 iris=.62+.38*cos(6.2832*(hue+vec3(0.,.33,.67))); float lit=max(0.,dot(normal,S)*.6+.4);
   totalEmissiveRadiance+=iris*band*lit*(.05+.17*near)*diffuseColor.rgb+mix(vec3(1.,.93,.82),iris,.35)*rim*.30*lit+vec3(1.,.88,.68)*pow(1.-nv,2.2)*(.16+.95*pow(max(0.,dot(-V,S)),1.5))*(.55+.9*fur)+diffuseColor.rgb*vec3(1.,.97,.93)*.03; }
 else if(${is('horn')}){ float tip=vCol.b; float back=pow(max(0.,dot(-V,S)),2.)*.8+.3; totalEmissiveRadiance+=vec3(1.,.90,.76)*(tip*(.10+.34*back)+rim*.12)+diffuseColor.rgb*.05; }
-else if(${is('eye')}){ vec3 n=normalize(vWN), v=normalize(vW-cameraPosition), R=reflect(v,n); float sky=smoothstep(-.1,.75,R.y); totalEmissiveRadiance+=vec3(.30,.36,.40)*sky*.30*(.25+rim)+vec3(1.15,1.12,1.05)*smoothstep(.930,.965,dot(normal,normalize(V+vec3(.30,.44,0.))))+vec3(.20,.23,.25)*smoothstep(.955,.985,dot(normal,normalize(V+vec3(-.34,-.30,0.))))+vec3(.30,.18,.09)*.14*smoothstep(.3,-.6,n.y); } }`;
+else if(${is('eye')}&&shut<.5){ vec3 n=normalize(vWN), v=normalize(vW-cameraPosition), R=reflect(v,n); float sky=smoothstep(-.1,.75,R.y); totalEmissiveRadiance+=vec3(.30,.36,.40)*sky*.30*(.25+rim)+vec3(1.15,1.12,1.05)*smoothstep(.930,.965,dot(normal,normalize(V+vec3(.30,.44,0.))))+vec3(.20,.23,.25)*smoothstep(.955,.985,dot(normal,normalize(V+vec3(-.34,-.30,0.))))+vec3(.30,.18,.09)*.14*smoothstep(.3,-.6,n.y); } }`;
 // 颜色：人、马、乌
 const FOLK = `vec3 own=vCol*vCol; float near=1.-smoothstep(2.5,10.,distance(vW,cameraPosition)), weave=.5;
 if(${is('skin')}){ own*=.95+.10*cloudAt(vRest.xy*3.1+vRest.z); if(who.x>.5&&vRest.y>1.05){ float s=cloudAt(vRest.zy*2.9+vec2(.3,vRest.x*2.))*.55+cloudAt(vRest.zy*7.7+vRest.x*5.)*.45, face=smoothstep(1.36,1.46,vRest.y), k=smoothstep(.485,.545,s+.05*face); own=mix(own,mix(vec3(.62,.44,.36),vec3(.46,.16,.12),smoothstep(.55,.70,cloudAt(vRest.zy*13.))),k*(.35+.5*face)); } own=mix(own,vec3(.020,.012,.009),.86*browAt(vRest)); own*=1.-.10*who.y; }
@@ -52,14 +52,14 @@ function halo(U) {
   const m = new T.MeshBasicMaterial({ side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }); m.name = 'deer-halo';
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN, vE; varying float vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float far=length((modelViewMatrix*vec4(position,1.)).xyz), ear=smoothstep(1.88,1.92,position.y)*smoothstep(.05,.08,abs(position.z)); vK=smoothstep(.62,1.,position.y)*(1.-ear)*smoothstep(4.,9.,far)*exp(-far/75.); transformed+=normal*min(.15,.03+.0075*far)*(.15+.85*vK); }').replace('#include <project_vertex>', `#include <project_vertex>\nvN=transformedNormal; vE=-mvPosition.xyz; { vec4 w=modelMatrix*vec4(transformed,1.); vK*=smoothstep(${RIVER.water.toFixed(2)},${(RIVER.water + .25).toFixed(2)},w.y); }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sunWay; varying vec3 vN, vE; varying float vK;').replace('#include <color_fragment>', `{ float d=length(vE), nv=abs(dot(normalize(vN),vE/d)), back=pow(max(0.,dot(-vE/d,normalize((viewMatrix*vec4(sunWay,0.)).xyz))),1.5); diffuseColor=vec4(vec3(1.,.86,.62)*pow(nv,2.4)*(.34+.75*back)*vK,1.); }`); };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sunWay; varying vec3 vN, vE; varying float vK;').replace('#include <color_fragment>', `{ float d=length(vE), nv=abs(dot(normalize(vN),vE/d)), back=pow(max(0.,dot(-vE/d,normalize((viewMatrix*vec4(sunWay,0.)).xyz))),1.5); diffuseColor=vec4(vec3(1.,.86,.62)*pow(nv,1.7)*(.15+.60*back)*vK,1.); }`); };
   m.customProgramCacheKey = () => 'deerking-halo'; return m;
 }
 export function skins(U, coat) {
-  const deer = new T.MeshStandardMaterial({ metalness: 0, vertexColors: false }); deer.userData.own = { coatMap: { value: coat } }; const base = { vHead: `${HEAD} attribute vec3 tone; varying vec3 vCol;`, vEnd: `${REST} vCol=tone;`, head: 'varying float vKind; varying vec3 vRest, vRestN, vHairT, vCol;' };
-  dress(deer, U, 'deer', { vHead: base.vHead, vEnd: base.vEnd, fHead: base.head + COAT, color: DEER, rough: DEER_ROUGH, normal: DEER_N, light: DEER_L });
+  const deer = new T.MeshStandardMaterial({ metalness: 0, vertexColors: false }); deer.userData.own = { coatMap: { value: coat }, shut: { value: 0 } }; const base = { vHead: `${HEAD} attribute vec3 tone; varying vec3 vCol;`, vEnd: `${REST} vCol=tone;`, head: 'varying float vKind; varying vec3 vRest, vRestN, vHairT, vCol;' };
+  const asleep = new T.MeshStandardMaterial({ metalness: 0 }); asleep.userData.own = { coatMap: deer.userData.own.coatMap, shut: { value: 1 } }; for (const m of [deer, asleep]) dress(m, U, 'deer', { vHead: base.vHead, vEnd: base.vEnd, fHead: base.head + COAT, color: DEER, rough: DEER_ROUGH, normal: DEER_N, light: DEER_L });
   const folk = (who, brow = [0, 0, 0, 0], dye = [1, 1, 1]) => { const m = new T.MeshStandardMaterial({ metalness: 0, side: T.DoubleSide }); m.userData.own = { who: { value: new T.Vector3(...who) }, dye: { value: new T.Vector3(...dye) }, brow: { value: new T.Vector4(...brow) } }; return dress(m, U, 'folk', { vHead: base.vHead, vEnd: base.vEnd, fHead: base.head + PEOPLE, color: FOLK, rough: FOLK_ROUGH, normal: `normal=normalize(normal);`, light: FOLK_L }); };
-  return { deer, folk, halo: halo(U) };
+  return { deer, asleep, folk, halo: halo(U) };
 }
 export async function fetchModel(name, signal) { const r = await fetch(`/models/deerking-${name}.bin`, { signal }); if (!r.ok) throw new Error(`deerking-${name}`); return readModel(await r.arrayBuffer()); }
 export function shape(m, withFix) {

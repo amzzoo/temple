@@ -1,6 +1,6 @@
 // 静山寺 · 九色鹿本生的河谷（#794）：地面、河床、山。位置只从 shared/deerking.js 读。山头的剪影照莫高 257 窟（一座高峰带一两级矮肩、圆尖顶、斜着一排排），做成有厚度、有沟的真山；颜色在材质那一步上。
 import * as T from '../vendor/three.module.min.js';
-import { KNOLLS, STONES, DRINK, RIVER, bank, land, midstream } from '../shared/deerking.js';
+import { KNOLLS, STONES, STROLL, DRINK, RIVER, bank, land, midstream } from '../shared/deerking.js';
 import { Batch, fbm, noise, smooth } from './foguang-kit.js';
 import { boulder } from './sanchi-hill.js';
 
@@ -45,7 +45,7 @@ export function range(list, low) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(ix); return g;
 }
 export function* stones(low) { const b = new Batch(), D = low ? 1 : 2; for (const [i, s] of STONES.entries()) { boulder(b, s.x, ground(s.x, s.z) + s.r * .16, s.z, s.r, i + 6, [1.25, .8, 1.05], D, [0x9a8f7c, 0x8c8a78, 0xa08468][i % 3]); boulder(b, s.x + s.r * 1.2, ground(s.x + s.r * 1.2, s.z + .4) + s.r * .05, s.z + .4, s.r * .42, i + 40, [1.2, .7, 1], 1, 0x958872); yield; } boulder(b, DRINK.crow.x, ground(DRINK.crow.x, DRINK.crow.z) + .10, DRINK.crow.z, .62, 3, [1, .82, .9], D, 0x9a8f7c);
-  for (let i = 0; i < (low ? 26 : 60); i++) { const x = -52 + 104 * noise(i * 1.7, 3), s = .10 + .22 * noise(i, 7) ** 2, z = bank(x) + .1 + 1.5 * noise(i * 2.3, 9) - .5; boulder(b, x, ground(x, z) + s * .1, z, s, i + 70, [1.3, .6, 1], low ? 0 : 1, [0xa89a84, 0x8f8b7c, 0xb09a78][i % 3]); if (i % 8 === 7) yield; } return b.build(); }
+  for (let i = 0; i < (low ? 26 : 60); i++) { const x = -52 + 104 * noise(i * 1.7, 3), s = .10 + .22 * noise(i, 7) ** 2, z = bank(x) + .1 + 1.5 * noise(i * 2.3, 9) - .5; if (hypot(x - STROLL.x, z - STROLL.z) < STROLL.r + .55) continue; boulder(b, x, ground(x, z) + s * .1, z, s, i + 70, [1.3, .6, 1], low ? 0 : 1, [0xa89a84, 0x8f8b7c, 0xb09a78][i % 3]); if (i % 8 === 7) yield; } return b.build(); }
 export const knolls = () => KNOLLS.map((k, i) => [k.x, k.z, k.r, k.h, 200 + i, i % 2 ? -1 : 1]);
 // 一丛草：几片弯的叶子，不用贴图
 export function tuft() { const p = [], n = []; for (let i = 0; i < 9; i++) { const a = i * 2.4, d = .05 + .02 * (i % 4), h = .30 + .22 * noise(i * 1.7, 3), c = cos(a), s = sin(a), w = .014, o = .10 + .16 * noise(i, 8), q = [[c * d - s * w, 0, s * d + c * w], [c * d + s * w, 0, s * d - c * w], [c * (d + o * .45) - s * w * .7, h * .62, s * (d + o * .45) + c * w * .7], [c * (d + o * .45) + s * w * .7, h * .62, s * (d + o * .45) - c * w * .7], [c * (d + o), h, s * (d + o)]]; for (const k of [0, 1, 2, 2, 1, 3, 2, 3, 4]) { p.push(...q[k]); n.push(c * .3, .95, s * .3); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); return g; }

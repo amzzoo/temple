@@ -1,6 +1,6 @@
 // 静山寺 · 九色鹿本生的草木（#794）：芦苇、野花、青草、远处的林子。大榕树、岸边的树和桑奇用同一套（sanchi-hill.js 的 banyan、bodhi）。种在哪里是设计，不挡五处故事。
 import * as T from '../vendor/three.module.min.js';
-import { BOW, DRINK, KING, KNOLLS, RESCUE, SHADE, SLEEP, STONES, TREES, bank, midstream } from '../shared/deerking.js';
+import { BOW, DRINK, KING, KNOLLS, RESCUE, SHADE, SLEEP, STONES, STROLL, TREES, bank, midstream } from '../shared/deerking.js';
 import { fbm, noise, place, reseed, rnd, smooth, span } from './foguang-kit.js';
 import { ground, hills } from './deerking-land.js';
 const { sin, cos, hypot, PI, abs } = Math;
@@ -24,7 +24,7 @@ export function turf(low) { const p = [], n = [], u = [], c = []; for (let k = 0
 export function farTree() { const p = [], n = [], u = [], c = []; for (let k = 0; k < 3; k++) { const a = k / 3 * PI + .3; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const x = cos(a) * (i - .5) * 9, z = sin(a) * (i - .5) * 9, y = j * 9; p.push(x, y, z); const l = hypot(x, y - 2, z) || 1; n.push(x / l, (y - 1) / l, z / l); u.push(.504 + i * .492, .004 + j * .492); const q = .7 + .5 * j; c.push(.115 * q, .195 * q, .085 * q); } } return done(p, n, c, u); }
 
 // ---------- 种在哪里：[x, y, z, 大小] ----------
-const clear = (x, z, r = 0) => [[DRINK, 1.9], [BOW, 1.4], [BOW.man, 1.1], [SLEEP, 1.5], [KING.deer, 1.6], [KING.man, .8], [{ x: KING.x - 1.3, z: KING.z }, 3.0], [SHADE, 1.0], ...KING.men.map(([a, b]) => [{ x: a, z: b }, .5]), ...STONES.map((s) => [s, s.r * .9]), ...KNOLLS.map((k) => [k, k.r]), ...TREES.map((t) => [t, .4])].every(([o, d]) => hypot(x - o.x, z - o.z) > d + r);
+const clear = (x, z, r = 0) => [[DRINK, 1.9], [STROLL, STROLL.r + .5], [BOW, 1.4], [BOW.man, 1.1], [SLEEP, 1.5], [KING.deer, 1.6], [KING.man, .8], [{ x: KING.x - 1.3, z: KING.z }, 3.0], [SHADE, 1.0], ...KING.men.map(([a, b]) => [{ x: a, z: b }, .5]), ...STONES.map((s) => [s, s.r * .9]), ...KNOLLS.map((k) => [k, k.r]), ...TREES.map((t) => [t, .4])].every(([o, d]) => hypot(x - o.x, z - o.z) > d + r);
 const track = (x, z) => abs(z - bank(x) - 3.2 - 1.2 * sin(x * .13)); // 沿河踩出来的小路，草少
 export function* layout(low) {
   const out = { reeds: [], grass: [], turf: [], daisies: [], bells: [], far: [] }, k = low ? .45 : 1; reseed(23);
