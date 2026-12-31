@@ -16,9 +16,10 @@ export const place = {
 };
 const dye = ({ row: r }, i) => { const p = five(r)[i]; return vary(r.x, r.z) / vary(p.x, p.z); };
 // mat：场景的材质，cut 会在人被挡住的时候挖洞（同原来的 -cut）；was(名字) → 原来那几个网格
-export const pieces = ({ mat, was }) => [
-  { key: '幢幡', near: 13, far: 16.5, fade: 900, tiers: { hero: { slots: 2, faces: 2 * 11600 }, mid: { slots: 2, faces: 2 * 3200 } }, spots: banners(),
-    load: async ({ tier, slots, uniforms, away }) => native({ parts: [{ name: 'banner', made: (await away(FILE, 'carve', tier !== 'hero')).banner, max: slots, material: mat.cut, tint: true, at: place.banner }], was: was(/^banner(-cut)?$/), uniforms }) },
-  { key: '大殿的座', near: 7.6, far: 10, fade: 900, tiers: { hero: { slots: 2, faces: 2 * 37500 }, mid: { slots: 2, faces: 2 * 12600 } }, spots: rows(),
-    load: async ({ tier, slots, uniforms, away }) => { const made = await away(FILE, 'seats', tier !== 'hero'); return native({ parts: [...['high', 'low', 'seat', 'meal'].map((k) => ({ name: `seats-${k}`, made: made[k], max: slots * (k === 'seat' || k === 'meal' ? 5 : 1), material: k === 'seat' ? mat.cut : mat.solid, tint: true, at: place[k], ...(k === 'seat' && { dye }) }))], was: was(/^(seats-high|seats-low|meal)(-cut)?$/), uniforms }); } },
-];
+// 装好的那几件每格叫一次 tend（naga-scene.js）：挡住人的才换成会挖洞的
+export const pieces = ({ mat, was, kits = new Set() }) => { const kept = (kit) => { const { dispose } = kit; kits.add(kit); kit.dispose = () => { kits.delete(kit); dispose(); }; return kit; }; return [
+  { key: '幢幡', near: 13, far: 16.5, fade: 900, tiers: { hero: { slots: 2, faces: 2 * 10000 }, mid: { slots: 2, faces: 2 * 3200 } }, spots: banners(),
+    load: async ({ tier, slots, uniforms, away }) => kept(native({ parts: [{ name: 'banner', made: (await away(FILE, 'carve', tier !== 'hero')).banner, max: slots, material: mat.thin, cut: { material: mat.cut, r: 5.2, y: 6 }, tint: true, at: place.banner }], was: was(/^banner(-cut)?$/), uniforms })) },
+  { key: '大殿的座', near: 7.6, far: 10, fade: 900, tiers: { hero: { slots: 2, faces: 2 * 30000 }, mid: { slots: 2, faces: 2 * 12400 } }, spots: rows(),
+    load: async ({ tier, slots, uniforms, away }) => { const made = await away(FILE, 'seats', tier !== 'hero'); return kept(native({ parts: [...['high', 'low', 'seat', 'meal'].map((k) => ({ name: `seats-${k}`, made: made[k], max: slots * (k === 'seat' || k === 'meal' ? 5 : 1), material: mat.solid, tint: true, at: place[k], ...(k === 'seat' && { dye, cut: { material: mat.cut, r: 3.4, y: .8 } }) }))], was: was(/^(seats-high|seats-low|meal)(-cut)?$/), uniforms })); } },
+]; };

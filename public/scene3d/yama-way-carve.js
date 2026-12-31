@@ -56,7 +56,7 @@ export function tree(low, b) {
 const gg = ink(GOLD, .69); // 多了好些金边，金压一点，整件才和原来一样亮
 export const R = 5.6, Y0 = 6.6; // GATE.half、起拱的高
 function lotus(m, y, r, low) { // 覆莲、仰莲，瓣边一线金：gate、mast 的 lotusFoot 那样大小
-  m.sweep(new Profile(r, -.6, ink(LAPIS)).to(r, .06).to(r * 1.0, .09, gg).to(r * 1.02, .15).to(r * .98, .21).to(r * .88, .24).to(r * .85, .3).to(r * .8, .34, ink(SHELL)).to(r * .78, .5).to(r * .7, .56, gg).to(r * .52, .6), circle(low ? 20 : 40));
+  m.sweep(new Profile(r, -.6, ink(LAPIS)).to(r, .06).to(r * 1.0, .09, gg).to(r * 1.02, .15).to(r * .98, .21).to(r * .88, .24).to(r * .85, .3).to(r * .8, .34, ink(SHELL, .85)).to(r * .78, .5).to(r * .7, .56, gg).to(r * .52, .6), circle(low ? 20 : 40));
   if (!low) for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; m.at(stud(a, r, -.0), () => (i % 2 ? m.ball(.035, ink(SHELL), 6, 3) : m.gem({ rx: .085, ry: .055, h: .04, c: [RUBY, TEAL, DIAMOND][(i >> 1) % 3], n: 8, dome: 2, gold: gg }))); }
   const row = (n, r0, y0, L, lean, c, w, turn = 0) => { for (let i = 0; i < n; i++) m.at(face((i + turn) / n * TAU, r0, y0, 1, lean), () => m.petal({ w, L, curl: L * .16, cup: .3, belly: L * .13, ink: ink(c), rim: gg, nu: low ? 2 : 4, nv: low ? 3 : 6 })); };
   row(12, r * .6, .28, r * .46, .86, RUBY, r * .2); row(12, r * .54, .42, r * .46, .5, SHELL, r * .18, .5); if (!low) row(8, r * .5, .5, r * .42, .28, 0xe9b9a8, r * .17);
@@ -72,11 +72,11 @@ export function gate(low) {
     // 柱：下半琉璃，绕着一条金藤；上半青宝，竖棱；中间、上面各一道嵌宝的箍
     m.tag('shaft', () => {
       const ring = (y, r, h) => { m.sweep(new Profile(r * .9, y - h * .5, gg).to(r, y - h * .5).to(r * 1.06, y - h * .38).to(r, y - h * .27).to(r * .97, y - h * .2, ink(RUBY)).to(r * .97, y + h * .2).to(r, y + h * .27, gg).to(r * 1.06, y + h * .38).to(r, y + h * .5).to(r * .8, y + h * .54), circle(n)); if (!low) for (let i = 0; i < 12; i++) m.at(stud(i / 12 * TAU, r * .97, y), () => (i % 2 ? m.ball(.035, ink(SHELL, 1.08), 6, 3) : m.gem({ rx: .07, ry: .05, h: .045, c: hues[(i >> 1) % 3], n: 8, dome: 2, gold: gg }))); };
-      m.sweep(new Profile(.6, .6, gg).to(.63, .72).to(.63, 1.04).to(.56, 1.12).to(.58, 1.18).to(.52, 1.24), circle(n)); m.sweep(new Profile(.52, 1.22, ink(LAPIS)).to(.5, 2.72), circle(n)); ring(2.9, .59, .4); 
+      m.sweep(new Profile(.6, .6, gg).to(.63, .7).to(.62, .86).to(.56, .93).to(.58, .98).to(.52, 1.03), circle(n)); m.sweep(new Profile(.52, 1.01, ink(LAPIS)).to(.5, 2.72), circle(n)); ring(2.9, .59, .4); 
       const fl = low ? 14 : 16; m.sheet(low ? 14 : fl * 4, low ? 1 : 2, (u, v) => { const f = low ? 1 : abs(sin(u * fl * PI)) ** .6, r = mix(.49, .46, v) * (.955 + .055 * f), a = u * TAU; return { p: [cos(a) * r, mix(3.1, 4.8, v), sin(a) * r], ao: mix(.5, 1, f) }; }, { ink: ink(TEAL), wrap: true }); ring(4.95, .55, .32);
-      if (!low) { for (let k = 0; k < 2; k++) { const N = 30, P = (t, o = 0) => { const a = k * PI + t * TAU * 1.5, r = .515 + o; return [cos(a) * r, mix(1.3, 2.68, t), sin(a) * r]; }; m.tube(Array.from({ length: N + 1 }, (_, i) => P(i / N)), [.022], gg, 4); // 藤，叶子一边一片，隔一段一朵花
-          for (let i = 1; i < 12; i++) { const t = i / 12, a = k * PI + t * TAU * 1.5, y = mix(1.3, 2.68, t), d = i % 2 ? 1 : -1; m.at(face(a, .515, y + d * .015, 1, 0), () => m.at({ o: [0, 0, 0], x: [.7, d * .7, 0], y: [-d * .7, .7, 0].map((q) => q * d), z: [0, 0, 1] }, () => m.petal({ w: .045, L: .16, curl: .03, belly: .025, cup: .1, ink: gg, nu: 2, nv: 4 }))); }
-          for (let i = 0; i < 3; i++) { const t = (i + .7) / 3.4, a = k * PI + t * TAU * 1.5 + PI / 2, y = mix(1.3, 2.68, t); rosette(m, stud(a, .505, y), .13, hues[(i + k) % 3], 6, false); } } }
+      if (!low) { for (let k = 0; k < 2; k++) { const N = 30, P = (t, o = 0) => { const a = k * PI + t * TAU * 1.5, r = .515 + o; return [cos(a) * r, mix(1.12, 2.68, t), sin(a) * r]; }; m.tube(Array.from({ length: N + 1 }, (_, i) => P(i / N)), [.022], gg, 4); // 藤，叶子一边一片，隔一段一朵花
+          for (let i = 1; i < 12; i++) { const t = i / 12, a = k * PI + t * TAU * 1.5, y = mix(1.12, 2.68, t), d = i % 2 ? 1 : -1; m.at(face(a, .515, y + d * .015, 1, 0), () => m.at({ o: [0, 0, 0], x: [.7, d * .7, 0], y: [-d * .7, .7, 0].map((q) => q * d), z: [0, 0, 1] }, () => m.petal({ w: .045, L: .16, curl: .03, belly: .025, cup: .1, ink: gg, nu: 2, nv: 4 }))); }
+          for (let i = 0; i < 3; i++) { const t = (i + .7) / 3.4, a = k * PI + t * TAU * 1.5 + PI / 2, y = mix(1.12, 2.68, t); rosette(m, stud(a, .505, y), .13, hues[(i + k) % 3], 6, false); } } }
     });
     // 柱头：两重仰莲托着金盘
     m.tag('capital', () => {

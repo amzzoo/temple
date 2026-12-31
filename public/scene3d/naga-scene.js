@@ -90,8 +90,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const eye = new T.Vector3(), below = (camera) => { const p = U.peek.value; if (p.w < .5 || p.z > REST.z1 || camera.position.y <= SEA - .7) return; camera.position.y = SEA - .7; camera.lookAt(eye.set(p.x, p.y, p.z)); camera.updateMatrixWorld(); };
   scene.onBeforeRender = (_r, _s, camera) => { if (!camera.isPerspectiveCamera) return; below(camera); cull.run(camera); };
   const pal = Object.fromEntries(Object.entries({ air: 0xf3d9bd, top: 0x3aa3ad, low: 0x0a3c5e, day: 0xfff4e2, wet: 0x9fe0ee, lamp: 0xffd9a0, g0: 0x6f6a62, g1: 0x1f4a5e, g2: 0x7a5230 }).map(([k, v]) => [k, new T.Color(v)]));
-  let heroes = null, siyi = null, lit_ = false; const update = (tms, focus, camera) => {
-    heroes?.update(tms, focus, camera); if (camera) siyi?.tend?.(tms, siyi.eye.setFromMatrixPosition(camera.matrixWorld));
+  const heroKits = new Set(), eyeAt = new T.Vector3(); let heroes = null, siyi = null, lit_ = false; const update = (tms, focus, camera) => {
+    heroes?.update(tms, focus, camera); if (camera) siyi?.tend?.(tms, siyi.eye.setFromMatrixPosition(camera.matrixWorld)); if (camera && heroKits.size) { const p = U.peek.value; for (const k of heroKits) k.tend(eyeAt.setFromMatrixPosition(camera.matrixWorld), p.w > .5 ? p : null); }
     const step = last === null ? 0 : Math.min(.25, Math.max(0, tms - last) * .001); now = last = tms; if (lit_ && shade.uniforms.sunReady.value < 1) shade.uniforms.sunReady.value = Math.min(1, shade.uniforms.sunReady.value + step * 1.2); U.clock.value = (U.clock.value + step * (reduced?.matches ? .15 : 1)) % 3600; // 减少动态：放慢到几乎不动
     if (!focus) { U.peek.value.w = 0; return; } U.peek.value.set(focus.x, focus.y, focus.z, 1);
     // 访客身上的光跟着走到哪里变：海面上是早晨的日光，水里越深越蓝，殿里是暖的
@@ -199,7 +199,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     const S = await import('./seastair-hero.js'), was = () => root.children.filter((o) => /^stair-rail(-depth|-far|-cut)?$/.test(o.name));
     return { key: '入海宝阶', near: 12, far: 15, fade: 900, tiers: { hero: { slots: 2, faces: 2 * 11700 }, mid: { slots: 2, faces: 2 * 3500 } }, spots: S.spots(), load: async ({ tier, slots, uniforms, away }) => S.load({ made: await away('seastair-carve.js', 'carve', tier !== 'hero'), material: mat.solid, cut: mat.cut, was: was(), slots, uniforms }) };
   });
-  if (!lowPower) for (const i of [0, 1]) heroes.soon(async () => (await import('./naga-way-hero.js')).pieces({ mat, was: (re) => root.children.filter((o) => re.test(o.name)) })[i]); // 路边的幢幡、大殿的座（#783）
+  if (!lowPower) for (const i of [0, 1]) heroes.soon(async () => (await import('./naga-way-hero.js')).pieces({ mat, kits: heroKits, was: (re) => root.children.filter((o) => re.test(o.name)) })[i]); // 路边的幢幡、大殿的座（#783）
   return {
     root, get heroes() { return heroes; }, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
     update, holes,
