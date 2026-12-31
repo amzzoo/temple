@@ -80,6 +80,7 @@ const TURN = `{ vec3 b=vec3(0.); bool flatEdge=mod(vKind+.5,2.)<1.; // 布边折
   if(bCloth&&dot(normal,vViewPosition)<0.) normal=-normal; nonPerturbedNormal=normal; }`;
 const SHADE = `reflectedLight.directDiffuse*=(.35+.65*bAO)*bSun; reflectedLight.directSpecular*=bSun; reflectedLight.directSpecular*=bCloth?0.:bDull<-.2?3.:.8-.4*max(0.,bDull); { float open=pow(bAO,1.3), rim=bCloth?pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.)*.30*bAO:0.; reflectedLight.indirectDiffuse*=(open+rim)*(bCloth?1.35:1.6); reflectedLight.indirectSpecular*=open; reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounce*open*(.7-.3*dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)); }`;
 
+const PRESS = [['hand', .026], ['fore', .05], ['head', .17], ['shin', .115], ['toe', .005]]; // 挨着地的时候，那根骨头的头离地多高
 // 跟着一根骨头走的器物：站姿里的 3×4 乘上那根骨头
 function follow(d, to, b, m) { for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[to + r * 4 + c] = d[b + r * 4] * m[c] + d[b + r * 4 + 1] * m[4 + c] + d[b + r * 4 + 2] * m[8 + c] + (c === 3 ? d[b + r * 4 + 3] : 0); }
 const pal = () => { const t = new T.DataTexture(new Float32Array(4), 1, 1, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; return t; };
@@ -88,7 +89,7 @@ function bodyMaterial(shared, folds, cloth, fine) {
   const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0, side: T.DoubleSide }); m.name = 'bhikkhu';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, { folds: { value: folds }, clothAt: { value: at }, clothMore: { value: more } });
-    s.vertexShader = VERT + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', POSE).replace('#include <begin_vertex>', `vec4 still=vec4(position+(young.xyz*face.x+old.xyz*face.y)/8000.,1.); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still)); if(mark.y>.5){ float lie=row(${MORE + 3},who).w+.035-transformed.y; if(lie>0.) transformed.y+=lie-.035+.035*exp(-lie*6.); } /* 跪、坐、蹲的时候，拖到地上的衣摊在地上 */`);
+    s.vertexShader = VERT + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', POSE).replace('#include <begin_vertex>', `vec4 still=vec4(position+(young.xyz*face.x+old.xyz*face.y)/8000.,1.); if(mark.y<.5&&position.y<.66&&row(${MORE + 3},who).w<-1e3) still.xyz-=normal*.022*smoothstep(.17,.26,position.y)*smoothstep(.66,.60,position.y); /* 站着：裙里的小腿缩进去一点，走路不顶出来 */ vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still)); if(mark.y>.5){ float lie=row(${MORE + 3},who).w+.035-transformed.y; if(lie>0.) transformed.y+=lie-.035+.035*exp(-lie*6.); } /* 跪、坐、蹲的时候，拖到地上的衣摊在地上 */`);
     s.fragmentShader = (fine ? '#define FINE\n' : '') + FRAG + '\n' + s.fragmentShader.replace('#include <map_fragment>', PAINT.replace(' vec3 bBind=normalize(vNormal);', '')).replace('#include <normal_fragment_maps>', TURN).replace('#include <aomap_fragment>', SHADE);
   };
   m.customProgramCacheKey = () => 'bhikkhu' + (fine ? 'F' : ''); return m;
@@ -105,10 +106,11 @@ export function geometry(g, count) {
 }
 
 // monks：[{ kind: 'open' | 'cover' | 'work', face: { young, old, age 0–1, brow }, tone, robe, skirt }]（颜色是线性的 [r, g, b]）；things：这一处要的器物（bhikkhu-props.js 的名字，次序就是号码）
+// mid：跪下去时身体的正中在站的地方前面几米，影子跟着过去；手、肘、额、膝、脚趾挨着地的地方各有一小块暗
 // flat：他们走的地方都是平的，影子不必去问地图
 // bounce：太阳照亮的地面往上反多少光（线性的 [r, g, b]）；空旷、背光的地方用
 // light(x, z)：没有影子贴图的地方自己说这里照到几成太阳（1 = 照灯的亮度）
-// play(秒)：回传 { monks: [{ pose, seen, feet?, sit? }], things: [3×4 或 null] }，照挂钟算，所以大家看到的一样
+// play(秒)：回传 { monks: [{ pose, seen, feet?, sit?, mid? }], things: [3×4 或 null] }，照挂钟算，所以大家看到的一样
 export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null, flat = false, bounce = [0, 0, 0] }) {
   const group = new T.Group(); group.name = 'bhikkhus'; const life = new AbortController(), stop = life.signal, rows = monks.length + 1, table = pal(), shared = { pal: { value: table }, bounce: { value: new T.Vector3(...bounce) } }, shadows = createShadows(); group.add(shadows.mesh);
   table.image = { data: new Float32Array(WIDE * rows * 4), width: WIDE, height: rows }; const data = table.image.data;
@@ -141,11 +143,13 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
     for (const k of kinds) {
       const n = [0, 0, 0]; k.fade = k.rig ? Math.min(1, (k.fade ?? 0) + dt / 900) : 0; if (!k.rig) continue;
       for (const i of k.who) {
-        const { pose, seen, sit = 0 } = p[i], d = from(p[i]), show = seen * k.fade * Math.min(1, Math.max(0, (far - d) / 6)), at = i * WIDE * 4; data[at + (MORE + 1) * 4 + 3] = show; data[at + (MORE + 3) * 4 + 3] = sit > 0 ? pose.y : -1e4; if (light && show > 0) { const l = data[at + (MORE + 2) * 4 + 3]; data[at + (MORE + 2) * 4 + 3] = l + (light(pose.x, pose.z) - l) * .08; } shows[i] = show; if (show <= 0) continue;
-        k.rig.solve(pose, data, at); const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw), foot = (f) => { const x = f.world[0] - pose.x, z = f.world[2] - pose.z; return [x * c - z * s, x * s + z * c, Math.max(0, f.world[1] - pose.y - .0765 - Math.abs(f.pitch) * .1)]; };
-        shadows.add(pose.x, pose.z, pose.yaw, { feet: [foot(pose.footL), foot(pose.footR)], sit, size: .98, fade: show, y: flat ? pose.y : null });
+        const { pose, seen, sit = 0, mid = 0 } = p[i], d = from(p[i]), show = seen * k.fade * Math.min(1, Math.max(0, (far - d) / 6)), at = i * WIDE * 4; data[at + (MORE + 1) * 4 + 3] = show; data[at + (MORE + 3) * 4 + 3] = sit > 0 ? pose.y : -1e4; if (light && show > 0) { const l = data[at + (MORE + 2) * 4 + 3]; data[at + (MORE + 2) * 4 + 3] = l + (light(pose.x, pose.z) - l) * .08; } shows[i] = show; if (show <= 0) continue;
+        k.rig.solve(pose, data, at); const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw), foot = (f) => { const x = f.world[0] - pose.x, z = f.world[2] - pose.z; return [x * c - z * s, x * s + z * c - mid, Math.max(0, f.world[1] - pose.y - .0765 - Math.abs(f.pitch) * .1)]; };
+        const cx = pose.x + s * mid, cz = pose.z + c * mid, ground = flat ? pose.y : null;
+        shadows.add(cx, cz, pose.yaw, { feet: [foot(pose.footL), foot(pose.footR)], sit, size: .98, fade: show, y: ground });
+        if (mid) for (const [n, h] of PRESS) shadows.add(cx, cz, pose.yaw, { press: true, size: .98, fade: show, y: ground, feet: ['L', 'R'].map((e) => { const q = k.rig.P[k.rig.B[n + (n === 'head' ? '' : e)]], x = q[0] - cx, z = q[2] - cz; return [x * c - z * s, x * s + z * c, Math.max(0, q[1] - pose.y - h)]; }) });
         ball.center.set(pose.x, pose.y + 1, pose.z); if (seeing && !view.intersectsSphere(ball)) continue;
-        const was = k.lod?.[i] ?? 1, near = lowPower ? 0 : NEAR + (was === 0 ? 1.5 : 0), mid = (lowPower ? MID * .55 : MID) + (was === 2 ? 0 : 2); let lod = d < near && i === close ? 0 : d < mid ? 1 : 2; if (!k.sets[lod]) lod = 1; (k.lod ??= {})[i] = lod;
+        const was = k.lod?.[i] ?? 1, near = lowPower ? 0 : NEAR + (was === 0 ? 1.5 : 0), edge = (lowPower ? MID * .55 : MID) + (was === 2 ? 0 : 2); let lod = d < near && i === close ? 0 : d < edge ? 1 : 2; if (!k.sets[lod]) lod = 1; (k.lod ??= {})[i] = lod;
         k.sets[lod].geometry.attributes.who.array[n[lod]++] = i;
       }
       k.sets.forEach((m, j) => { if (!m) return; m.visible = n[j] > 0; m.geometry.instanceCount = n[j]; if (n[j]) m.geometry.attributes.who.needsUpdate = true; });

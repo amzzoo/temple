@@ -15,7 +15,7 @@ export const MONKS = [
   { kind: 'work', face: { young: 1, age: 0 }, tone: [.265, .138, .075], robe: [.240, .112, .034], skirt: [.200, .092, .030] },
   { kind: 'work', face: { young: .5, age: .3, brow: 1 }, tone: [.230, .116, .064], robe: [.225, .108, .036], skirt: [.170, .080, .027] },
 ];
-export const THINGS = ['bucket', 'rope', 'tail', 'stream', 'pot', 'bowl', 'ladle', 'towel', 'stool', 'rope'];
+export const THINGS = ['bucket', 'rope', 'tail', 'pour', 'pot', 'bowl', 'ladle', 'towel', 'stool', 'rope', 'bail'];
 
 // ---- 经行：第一间茅篷旁边，东西向 18 米，两头停两秒再转身 ----
 const [px, pz] = KUTIS[0].path, west = [px - 8.4, pz], east = [px + 8.4, pz], go = walk([west, east], .62), back = walk([east, west], .62);
@@ -47,5 +47,5 @@ export const TIMES = { pacing: pacing.whole, drawing: drawing.whole, rinse: RINS
 const REST = [still(0, WELLSIDE.y, WELLSIDE.z)].map((m) => { m[5] = -(WELLSIDE.y - 1.0); return place(AT_WELL, m); })[0], POTAT = place(TUB, still(0, 0, 0)), NONE = null;
 export function play(t) {
   const b = drawing.at(t % drawing.whole), h = b.pose.hold ?? {}, c = rinsePose(SQUAT, t % RINSE, t), at = (o, m) => (m ? place(o, m) : NONE);
-  return { monks: [pacing.at(t % pacing.whole), b, { pose: c, seen: 1, sit: .9 }], things: [at(b.pose, h.bucket), h.rope ? at(b.pose, h.rope) : REST, at(b.pose, h.tail), at(b.pose, h.stream), POTAT, at(c, c.hold.bowl), at(c, c.hold.ladle), at(c, c.hold.towel), at(c, BENCH), at(b.pose, h.slack)] };
+  return { monks: [pacing.at(t % pacing.whole), b, { pose: c, seen: 1, sit: .9 }], things: [at(b.pose, h.bucket), h.rope ? at(b.pose, h.rope) : REST, at(b.pose, h.tail), at(b.pose, h.stream), POTAT, at(c, c.hold.bowl), at(c, c.hold.ladle), at(c, c.hold.towel), at(c, BENCH), at(b.pose, h.slack), at(b.pose, h.bail ?? h.bucket)] };
 }
