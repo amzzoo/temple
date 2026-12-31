@@ -7,6 +7,12 @@ import { KINDS, PARTS, carve } from './lotus-carve.js';
 import { lotusMaterial } from './lotus-material.js';
 
 export const WORK = ['lotus-carve.js', 'carve'], CELL = 8;
+// 三个景现在的莲花：size 1 时半径几米；它们的颜色照次序各换成哪一种、哪一副颜色（lotus-material.js 的 TONES，0 本色、1 第二副）
+export const WAS = {
+  sumeru: { r: 1, kinds: [['utpala', 0], ['padma', 0], ['kumuda', 0], ['pundarika', 0]] }, // LAPIS RUBY GOLD SHELL
+  traya: { r: .67, kinds: [['utpala', 0], ['kumuda', 0], ['padma', 0], ['pundarika', 0], ['padma', 1]] }, // 0x6fa8ee 0xf5cf57 0xe75a5a 0xffffff 0xf0a3c8
+  yama: { r: .52, kinds: [['padma', 1], ['pundarika', 0], ['kumuda', 0], ['utpala', 0], ['padma', 0]] }, // 0xf0a8a4 0xfff0dc 0xe8b850 0x7f9fd8 0xd87a80
+};
 const TAU = Math.PI * 2, { cos, sin, min, max, hypot, floor } = Math;
 const dice = (x, z) => { let s = (Math.imul(Math.round(x * 97) ^ 0x51ed27, 73856093) ^ Math.imul(Math.round(z * 97), 19349663)) >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }; // 同一朵花每次补一样的
 

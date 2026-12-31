@@ -7,7 +7,7 @@ import { Crowd, flow, limb, reseed, rnd, span } from './tree-carve.js';
 
 const { cos, sin, sqrt, hypot, round, max, min, abs, PI, exp } = Math, ink = { c: 0xffffff, k: 'metal' }, UP = [0, 1, 0];
 export const PARTS = ['wood', 'bloom', 'string', 'leaf'], FOOT = 1, UNDER = 3.9, TOP = 16, REACH = 8.2;
-const COUNT = { hi: { bloom: 310, string: 86, leaf: 230 }, lo: { bloom: 210, string: 52, leaf: 80 } };
+const COUNT = { hi: { bloom: 290, string: 86, leaf: 230 }, lo: { bloom: 180, string: 44, leaf: 80 } };
 const TRUNK = [[0, -.4, 0, .84], [.25, 3.2, .1, .52], [-.15, 6.2, .2, .44], [.1, 9, 0, .25], [0, 12.2, 0, .07]], BRANCH = [-.1302, .8446, 2.3353, 2.8921, 4.1299, 5.1616];
 const HUBS = [[0, 12.4, 0, 3.7], ...BRANCH.map((a, i) => (i % 2 ? [cos(a) * 4.4, 9, sin(a) * 4.4, 2.9] : [cos(a) * 3.3, 11, sin(a) * 3.3, 2.7]))];
 // 一团花云是一大几小：大的在场景那一团的地方，小的围着它，边才蓬松
@@ -41,7 +41,7 @@ function bloom(low) { const m = new Shape(); petals(m, 5, 1, .30, .40, [0, 0, 0]
   const o = m.v([0, .30, 0], UP, 8.5, 1, ink), R = Array.from({ length: 5 }, (_, i) => { const a = i / 5 * TAU; return m.v([cos(a) * .13, .12, sin(a) * .13], [cos(a), .6, sin(a)], 8.5, .3, ink, .8); }); R.forEach((p, i) => m.tri(o, p, R[(i + 1) % 5])); return m; }
 // 一串：往 −y 垂 1，上面的开了、越往下越小，尽头是苞
 function string(low) {
-  const m = new Shape(), n = low ? 7 : 14; reseed(61); { const P = [[0, 0, 0], [.012, -.35, 0], [-.008, -.7, .01], [0, -1, 0]], id = P.flatMap((p, j) => [0, 1, 2].map((k) => { const a = k / 3 * TAU, d = [cos(a), 0, sin(a)]; return m.v(add(p, d, [.014, .011, .008, .004][j]), d, 10, j / 3, ink); })); for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) { const a = j * 3 + k, b = j * 3 + (k + 1) % 3; m.tri(id[a], id[b], id[a + 3]).tri(id[b], id[b + 3], id[a + 3]); } } // 花梗：u = 10
+  const m = new Shape(), n = low ? 6 : 14; reseed(61); { const P = [[0, 0, 0], [.012, -.35, 0], [-.008, -.7, .01], [0, -1, 0]], id = P.flatMap((p, j) => [0, 1, 2].map((k) => { const a = k / 3 * TAU, d = [cos(a), 0, sin(a)]; return m.v(add(p, d, [.014, .011, .008, .004][j]), d, 10, j / 3, ink); })); for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) { const a = j * 3 + k, b = j * 3 + (k + 1) % 3; m.tri(id[a], id[b], id[a + 3]).tri(id[b], id[b + 3], id[a + 3]); } } // 花梗：u = 10
   for (let i = 0; i < n; i++) { const v = (i + .5) / n, a = i * 2.39996, r = mix(.115, .03, v ** 1.3), s = mix(.165, .06, v ** 1.2) * (low ? 1.35 : 1), o = [cos(a) * r, -v * .97 - .02, sin(a) * r], y = unit([cos(a), -.35 - v * .5, sin(a)]), x = unit(cross(y, [sin(a), .3, -cos(a)])); if (v < .74) petals(m, low ? 4 : 5, s, mix(.35, 1.0, v), .42, o, false, x, y, i); else petals(m, 3, s * 1.2, 1.25, .5, o, false, x, y, i); }
   return m;
 }
