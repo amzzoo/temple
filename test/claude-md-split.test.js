@@ -21,7 +21,7 @@ const RULES = [
   ['维护者自己用 `ubuntu` 账号和自己的密钥登录。', 'docs/OPERATIONS.md'],
   ['底层不先挡掉正常访客，同时在寺的人数由后台 `seats` 决定', 'docs/OPERATIONS.md'],
   ['后台设定页（只监听 127.0.0.1:3001，Nginx 不转发）', 'docs/CODEMAP.md'],
-  ['只连本机或内网、只对压测模式的服务器跑；压测由窗口 2 执行', 'docs/CODEMAP.md'],
+  ['只连本机或内网、只对压测模式的服务器跑；压测由窗口 1 安排', 'docs/CODEMAP.md'],
   ['备份不放在同一个云账号里、要加密（存哪里、钥匙由维护者定）', 'docs/TODO.md'],
   ['设了 ALLOWED_ORIGINS 就拒绝启动', null],
   ['维护者希望免费传播、投诉时可下架，不逐集重复请示', null],
