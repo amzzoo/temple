@@ -142,6 +142,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const heroes = createHeroes({ root, lowPower: low, signal, bring, after, uniforms: fine, ...(low && { most: 191200 }) }), own = { peek, clock }; // 手机留 6,800 面给出口的光和自己。走近时换上高精度的（#783）：地上的行树、七宝大师子座和宝帐
   heroes.add(planted({ key: '行树', file: 'tree-hero.js', form: 'grove', own, near: 20, far: 26, fade: 1100, tiers: { hero: { slots: 2, faces: 60000 }, mid: { slots: 2, faces: 15500 } }, spots: grove.map(([x, y, z, turn, scale], i) => ({ x, y, z, turn, scale, pair: (i * 3) % 7 })) }));
   heroes.add(whole({ key: '宝座宝帐', file: 'tushita-seat-hero.js', own, at: { x: THRONE.x, y: 0, z: THRONE.z }, reach: [9, 24, 9], near: 26, far: 31, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 23500 } }, was: () => root.children.filter((o) => /^(throne|tent|tent-net|bells|bells-far)$/.test(o.name)) }));
+  if (!low) heroes.soon(async () => (await import('./native-hero.js')).pillars({ at: PILLAR_AT, was: () => root.children.filter((o) => /^(pillars|strings|strings-far|kiosks|kiosks-far)$/.test(o.name)) })); // 四角宝柱（#783）；手机的面数已经满了，不换
   // 八色渠（#783）：场景到齐以后在背后取远处用的那一份，照网点浮出来，替掉 curbs、curb-beads（外头断开、宽也对不上）；身边最近的 2 段再换细的。飞在宝宫旁边时离地远过 far，渠自己就用远的，让宝宫先用面数
   const rise = { value: 0 }, named = (...names) => root.children.filter((o) => names.includes(o.name)); let canal = null, gone = false, seen = null;
   heroes.soon(async () => {

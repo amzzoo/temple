@@ -4,11 +4,11 @@
 const TREE = [['干', '^tree-trunk', 'hero-wood'], ['冠', '^tree-crown', 'hero-(leaf|flower|fruit)']];
 export const LIST = { // by：每一种各量一处；few：挑几处；d 站多远，eye 眼睛多高，look 看多高；parts：[名字, 原来的网格, 高精度的网格] 分开量
   trayastrimsa: { 行树: { by: 'pair', d: 8, eye: 2.2, look: 3, parts: TREE }, 昼度树: { d: 31, eye: 4, look: 15, parts: [['干', '^day-tree$', 'day-hero-wood'], ['冠', '^day-tree-crown', 'day-hero-(?!wood)']] }, 七宝栏楯: { few: 3, d: 5, eye: 1.8, look: 1.3 }, 帝释御座: { d: 13, eye: 2.4, look: 3 }, 宝阶的栏楯: { few: 2, d: 5, eye: 2, look: 1 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
-  tushita: { 行树: [{ by: 'pair', d: 17, eye: 3, look: 9 }, { note: '干', by: 'pair', d: 6, eye: 1.7, look: 1.6, fov: 26 }], 宝座宝帐: { d: 22, eye: 3, look: 9 }, 宝花: { few: 4, d: 30, eye: 8, look: 2 }, 八色渠: { few: 2, d: 7, eye: 2.4, look: 0.3 } },
+  tushita: { 行树: [{ by: 'pair', d: 17, eye: 3, look: 9 }, { note: '干', by: 'pair', d: 6, eye: 1.7, look: 1.6, fov: 26 }], 宝座宝帐: { d: 22, eye: 3, look: 9 }, 宝花: { few: 4, d: 30, eye: 8, look: 2 }, 八色渠: { few: 2, d: 7, eye: 2.4, look: 0.3 }, 四角宝柱: { d: 26, eye: -4, look: 2 } },
   sumeru: { 多罗树: { by: 'pair', d: 8.5, eye: 2.2, look: 4 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
-  yama: { stupa: { d: 25, eye: 3, look: 9 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
+  yama: { stupa: { d: 25, eye: 3, look: 9 }, 角峰: { d: 27, eye: -4, look: 6 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
   nirmanarati: { 落花树: [{ by: 'hue', d: 13, eye: 2.4, look: 7 }, { note: '干', d: 5, eye: 1.7, look: 1.5, fov: 26 }], 宝莲: { d: 18, eye: 4, look: 2 } },
-  naga: { throne: { d: 14, eye: 2.4, look: 5 }, 思夷华树: { d: 14, eye: 2.4, look: 6 } },
+  naga: { throne: { d: 14, eye: 2.4, look: 5 }, 思夷华树: { d: 14, eye: 2.4, look: 6 }, 入海宝阶: { few: 2, d: 8, eye: 3, look: 0 } },
 };
 export const page = async (place, low, canvas) => {
   const T = await import('/vendor/three.module.min.js'), { buildScene } = await import(`/scene3d/${place}-scene.js`); window.ht?.end(); document.body.innerHTML = '';
