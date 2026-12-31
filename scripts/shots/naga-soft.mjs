@@ -1,8 +1,8 @@
 // 不开浏览器看龙宫的布局：在 Node 里建场景，用 CPU 把三角形画成 PNG。看得出形体、疏密、远近、明暗、面数；没有浮雕、反光、焦散；远处海宫只有颜色块。
 // node scripts/shots/naga-soft.mjs <机位,…> <存到哪个文件夹> [low] [white]      机位在 naga.mjs 的 VIEWS；white = 白模
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import '../../test/_browser-paths.js';
-import { png, srgb } from './_png.mjs';
 import { VIEWS } from './naga.mjs';
 
 const [want = 'stairs,high', out = '.', ...flags] = process.argv.slice(2), white = flags.includes('white'), W = 1024, H = 576;
@@ -11,8 +11,14 @@ globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} })
 const T = await import('../../public/vendor/three.module.min.js'), { buildScene } = await import('../../public/scene3d/naga-scene.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: flags.includes('low') }), L = new T.Vector3(.3, .84, .45).normalize(), SKIP = new Set(['sky', 'sea-surface', 'rays', 'petals', 'fish', 'waterline']);
 
-const unit = (v) => Math.min(1, Math.max(0, v)), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * unit(t));
+const srgb = (v) => 255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055), unit = (v) => Math.min(1, Math.max(0, v)), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * unit(t));
 const sky = (y) => mix([.006, .06, .17], [.03, .26, .34], (y + .1) / .7);
+const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; }), crc = (b) => { let c = ~0; for (const v of b) c = table[(c ^ v) & 255] ^ (c >>> 8); return ~c >>> 0; };
+function png(file, w, h, px) {
+  const chunk = (t, d) => { const o = Buffer.alloc(12 + d.length); o.writeUInt32BE(d.length, 0); o.write(t, 4); d.copy(o, 8); o.writeUInt32BE(crc(o.subarray(4, 8 + d.length)), 8 + d.length); return o; }, head = Buffer.alloc(13), raw = Buffer.alloc((w * 3 + 1) * h);
+  head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head.set([8, 2], 8); for (let y = 0; y < h; y++) px.copy(raw, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3);
+  writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+}
 
 for (const name of want.split(',')) {
   const v = VIEWS[name], w = v.tall ? 300 : W, camera = new T.PerspectiveCamera(50, w / H, .1, 700), [x, z] = v.at, depth = new Float32Array(w * H).fill(1e9), px = Buffer.alloc(w * H * 3), d = new T.Vector3(), M = new T.Matrix4(), corner = new T.Vector4(), n = new T.Vector3(); let count = 0;
