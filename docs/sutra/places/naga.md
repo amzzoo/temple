@@ -170,3 +170,21 @@ fragmentShader = `uniform sampler2D wave, grain; uniform float clock; varying ve
 - 高精度约 3.8 万面、手机约 1.2 万面，画 2 次；座身和师子不带 discard，背光、扶手、天缯带。殿里的光用 `naga-water.js` 同一套算式。
 - 左右两边都是在整个殿里用 Chrome 拍的（`scripts/shots/hero-stupa-seat.mjs`）：灯正照着背光，金和白瓣压了一下亮处，花纹留得住。天缯的绸随方向移光，见 `trayastrimsa.md`「走近看的帝释御座和中柱」。
 接法（给 `hero.js`）：`buildHero(T, low, { uniforms, fade, made })` 交回一个 Group，原点就是 `SPOT`，把 `REPLACES` 里的几件换掉；`made` 可以先在 worker 里算（`WORK` = 哪个模组的哪个函数，连贴图桌面约 1 到 1.5 秒，放 worker，不放主线程）；`fade` 接两种的交叠；收掉用 `group.userData.dispose()`。没有要下载的图片和模型，只有程序，两件都不到 25 KB。
+
+## 高精度的思夷华树（#783 第 16 件）
+
+**还没有接进场景。** 入口 `siyi-hero.js`，形体 `siyi-carve.js`，材质 `siyi-material.js`；摆动、换档的写法和化乐天落花树共用（`nirmana-hero.js` 的 `plant`）。
+
+- 经里有的只有花名和地方：「集于海邊至欣樂園。有思夷華名曰意樂，佛住止彼」。**树形、花形、花色、叶、皮、根上的苔全是设计**：褐里带银的老皮，花心一颗珠，花色照原来那一批的四种（淡粉、乳白、桃红、淡金）。
+- 干、枝、枝头的位置和场景里原来那棵一样（同一串随机数，测试量）；树脚不出挡路的圈。
+- 一棵 39,684 面，手机 8,118；四次画完（枝干、花、苞、叶）；算形体不到 0.1 秒。
+- 光照 `naga-water.js` 海面以上的那一半。
+
+**接法**：`spots = Y.SPOTS`（`boxes` 用 `Y.BOXES`），slots 1；`Y.load(T, { air: WATER, low, slots, uniforms: own, fade: fading(uniforms), made: await away(...Y.WORK, low) })`。换掉 `tree`、`blossom`；`naga-cull.js` 会把它们换成 `tree-cut`、`blossom-cut`，这两件也要一起收。
+
+看图：`node scripts/shot.mjs <仓库> "x" <图.png> "true" 5 scripts/shots/hero-canal.mjs naga`。左边原来、右边高精度：
+
+![左边现在的，右边走近时换上的](img/hero-siyi.jpg)
+
+- **平均色**（新除以旧）：花 1.16/1.17/1.13；枝干 1.40/1.96/2.60（原来的干近乎黑褐，新的皮发银）。换档前把原来的 `tree`、`blossom` 照这个倍数调，不然换的时候干会变浅。
+- **每格多花**（devbox 的 Iris Xe，1280×720，同一次里比）：全景 1.2 毫秒，树下仰看 0.8，看树干 0；**飞到花跟前、花占满画面时 2.4**（两次量都是），超过 1.5。要压下来就在那时用手机那一档。手机没有实机量。
