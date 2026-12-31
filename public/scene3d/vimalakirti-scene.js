@@ -13,8 +13,8 @@ import { handAt, people } from './vimalakirti-people.js';
 import { createShadows } from './ground-shadow.js';
 import { reflections } from './finish.js';
 
-const NEAR = 4, NEAR_LOW = 2, MID = 13, MID_LOW = 5, PETALS = 1100, PETALS_LOW = 520, mix = (a, b, k) => a + (b - a) * k;
-const TINT = { out: new T.Color(0xc9d6dd), dim: new T.Color(0x2a1a10), wide: new T.Color(0xe6b45e), sunOut: new T.Color(0xffe6c0), sunIn: new T.Color(0xffd9a0), sunWide: new T.Color(0xfff0d4) };
+const NEAR = 4, NEAR_LOW = 2, MID = 11, MID_LOW = 5, PETALS = 1100, PETALS_LOW = 520, mix = (a, b, k) => a + (b - a) * k;
+const TINT = { out: new T.Color(0xc9d6dd), dim: new T.Color(0x2a1a10), wide: new T.Color(0xe2a848), sunOut: new T.Color(0xffe6c0), sunIn: new T.Color(0xffd9a0), sunWide: new T.Color(0xfff0d4) };
 
 export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   signal?.throwIfAborted(); const rest = () => new Promise((r) => setTimeout(r)), root = new T.Group(); root.name = 'vimalakirti';
@@ -42,15 +42,15 @@ export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   const place = (t, now) => { let n = 0; for (const i of chosen) { flight(i, t, now, at4); if (!at4[3]) continue; close.setMatrixAt(n++, m4.compose(spot.set(at4[0], at4[1], at4[2]), spin.setFromAxisAngle(up, turnOf(i)), one)); } close.count = n; close.visible = n > 0; close.instanceMatrix.needsUpdate = true; };
 
   // ---- 灯：一盏平行光（室外是下午的太阳，室里是窗里来的光，变大以后是高处的光）、一盏油灯、四面八方的天光 ----
-  const sun = new T.DirectionalLight(), hemi = new T.HemisphereLight(), lamp = new T.PointLight(0xffa452, 0, 11, 1.7); lamp.position.set(...F.LAMP).add(new T.Vector3(-.12, .16, -.12)); sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; root.add(sun, sun.target, hemi, lamp);
+  const sun = new T.DirectionalLight(), hemi = new T.HemisphereLight(), lamp = new T.PointLight(0xffa452, 0, 11, 1.7); lamp.position.set(...F.LAMP).add(new T.Vector3(-.12, .16, -.12)); sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; const glow_ = new T.PointLight(0xffd9a4, 0, 5.5, 1.6); glow_.position.set(2.75, 2.35, -.1); /* 床和文殊之间的一团暖光：「此室常以金色光照」 */ root.add(sun, sun.target, hemi, lamp, glow_);
   scene.fog = new T.Fog(0xc9d6dd, 60, 400); scene.background = new T.Color(); let env = null;
   if (renderer) { Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false }); renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; env = await reflections(renderer, { zenith: 0x9a7a4a, sky: 0xe9c888, horizon: 0xffe2a8, ground: 0x4a3a2a, light: [.8, .5, .1] }, signal); scene.environment = env.texture; }
   const shine = { dir: [-.6, .7, .3], cast: .3, soft: .1 }, sole = createShadows(); scene.userData.ground = { elevation, light: shine, flights: [{ axis: 'x', from: PORCH.x0 - PORCH.step, to: PORCH.x0, y0: FLOOR / 6, y1: FLOOR * 7 / 6, n: PORCH.steps, half: PORCH.way }], pads: [{ x0: PORCH.x0, x1: 60, z0: -PORCH.half, z1: PORCH.half, y: FLOOR }] }; root.add(sole.mesh);
   const aim = new T.Vector3(), to = new T.Vector3(); let shadowKey = '';
   const lit = (inside, t, k, glow) => { // k：变大几成；glow：金光几成
     const c = sun.shadow.camera, half = inside ? (k < .37 ? 6.5 + 90 * k : 34) : 30; u.uGold.value = glow;
-    if (!inside) { aim.set(-.62, .66, .42); to.set(-14, 1, 0); sun.color.copy(TINT.sunOut); sun.intensity = 3.3; hemi.color.setHex(0xcfe0ee); hemi.groundColor.setHex(0xb08a60); hemi.intensity = 1.15; lamp.intensity = 0; scene.environmentIntensity = .25; }
-    else { k < .37 ? aim.set(.86, .50, -.04) : aim.set(.42, 1, .36); to.set(k < .37 ? 3 : 15, 1, 0); sun.color.lerpColors(TINT.sunIn, TINT.sunWide, k); sun.intensity = k < .37 ? (1.7 + 2.6 * glow) * (1 - smooth(k / .35)) : 2.7 * smooth((k - .4) / .6); hemi.color.setRGB(mix(.66, 1, k), mix(.47, .93, k), mix(.30, .80, k)); hemi.groundColor.setRGB(mix(.40, .60, k), mix(.25, .47, k), mix(.15, .32, k)); hemi.intensity = mix(.95 + .2 * glow, 1.25, k); lamp.intensity = 8.5 * (1 - .8 * k); scene.environmentIntensity = mix(.07, .85, k); }
+    if (!inside) { aim.set(-.62, .66, .42); to.set(-14, 1, 0); sun.color.copy(TINT.sunOut); sun.intensity = 3.3; hemi.color.setHex(0xcfe0ee); hemi.groundColor.setHex(0xb08a60); hemi.intensity = 1.15; lamp.intensity = glow_.intensity = 0; scene.environmentIntensity = .25; }
+    else { k < .37 ? aim.set(.86, .50, -.04) : aim.set(.42, 1, .36); to.set(k < .37 ? 3 : 15, 1, 0); sun.color.lerpColors(TINT.sunIn, TINT.sunWide, k); sun.intensity = k < .37 ? (1.7 + 2.6 * glow) * (1 - smooth(k / .35)) : 2.7 * smooth((k - .4) / .6); hemi.color.setRGB(mix(.66, 1, k), mix(.47, .93, k), mix(.30, .80, k)); hemi.groundColor.setRGB(mix(.40, .60, k), mix(.25, .47, k), mix(.15, .32, k)); hemi.intensity = mix(.95 + .2 * glow, 1.25, k); lamp.intensity = 8.5 * (1 - .8 * k); glow_.intensity = mix(1.5 + 1.2 * glow, 5.2, k); scene.environmentIntensity = mix(.07, .85, k); }
     aim.normalize(); sun.target.position.copy(to); sun.position.copy(to).addScaledVector(aim, 70); Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 5, far: 150 }); c.updateProjectionMatrix(); sun.shadow.normalBias = half * .0016; walls.castShadow = inside && k < .37; shine.dir = [aim.x, aim.y, aim.z]; shine.cast = inside ? mix(.10, .32, k) : .42;
     const f = scene.fog; f.color.copy(inside ? TINT.dim : TINT.out); if (inside) f.color.lerp(TINT.wide, k); f.near = inside ? mix(30, 110, k) : 45; f.far = inside ? mix(200, 2600, k) : 330; scene.background.copy(f.color);
   };

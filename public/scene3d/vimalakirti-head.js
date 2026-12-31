@@ -32,7 +32,7 @@ export function sage({ signal, load = null }) {
       const n = part.position.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { const w = part.kind === 'skin' ? part.more[i * 2] / 255 : 1; p.set(part.position[i * 3], part.position[i * 3 + 1] + 1.492, part.position[i * 3 + 2]); q.copy(p).applyMatrix4(neck); p.applyMatrix4(head).lerp(q, 1 - w).toArray(P, i * 3); p.fromArray(part.normal, i * 3); q.copy(p).applyMatrix3(nn); p.applyMatrix3(nh).lerp(q, 1 - w).normalize().toArray(N, i * 3); C.fill(part.more[i * 2 + 1] / 255, i * 3, i * 3 + 3); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(part.uv, 2)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setIndex(new T.BufferAttribute(part.index, 1));
-      const m = new T.Mesh(g, new T.MeshStandardMaterial({ ...look[part.kind], vertexColors: true })); m.name = 'sage-' + part.kind; m.castShadow = part.kind === 'skin' || part.kind === 'cap'; m.receiveShadow = true; group.add(m); junk.push(g, m.material);
+      const m = new T.Mesh(g, new T.MeshStandardMaterial({ ...look[part.kind], vertexColors: true })); m.name = 'sage-' + part.kind; m.castShadow = part.kind === 'cap'; m.receiveShadow = true; group.add(m); junk.push(g, m.material);
     }
     base.copy(head).invert(); fan.position.copy(hold); fan.rotation.set(.18, yaw + .5, .16, 'YXZ'); (group.parent ?? group).add(fan); ready = true;
   }

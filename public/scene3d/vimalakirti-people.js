@@ -51,7 +51,7 @@ function human(group, camera, focus, lens) {
 }
 export function people({ root, scene, renderer, lowPower, now, signal }) {
   const F = FIGURES, group = new T.Group(); group.name = 'people'; root.add(group);
-  const poses = F.disciples.map((p, i) => (i === 0 ? plucking(stand(p)) : i === 1 ? { ...stand(p), armL: hang(1), armR: hang(-1) } : joined(stand(p)))), lay = leaning(F.vimalakirti);
+  const poses = F.disciples.map((p, i) => (i === 0 ? plucking(stand(p)) : i === 1 ? { ...stand(p), armL: hang(1), armR: hang(-1), head: mul(rx(-.05), ry(-.12)) } : { ...stand(p), armL: hang(1), armR: hang(-1), head: mul(rx(.10), ry(.10)) })), lay = leaning(F.vimalakirti);
   const tone = [[.40, .245, .16], [.33, .19, .12], [.45, .29, .19]], robe = [[.33, .115, .035], [.29, .095, .030], [.36, .135, .040]];
   const head = sage({ signal }); group.add(head.group); let moving = null; const living = (t) => ({ ...breathe(lay, t, 2), neck: mul(lay.neck, ry(.035 * sin(t * .21))) });
   const monks = createBhikkhus({ lowPower, now, flat: true, bounce: [.10, .075, .045], play: (t) => ({ monks: [...poses.map((pose, i) => ({ pose: i ? breathe(pose, t, i) : pose, seen: 1 })), { pose: { ...living(t), head: HEADLESS }, seen: head.ready ? 1 : 0, sit: 1 }], things: [] }),
