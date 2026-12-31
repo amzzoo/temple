@@ -44,7 +44,7 @@ const hues = LOTUS.map((h, i) => `if(k<${i}.5) return ${glsl(h)};`).join(' ');
 // 种类（shine）：1 金银；.85 屋瓦；.7 檐底的椽；.5 宝石；.35 窗；.1 花瓣、叶、布。加 2 的照每一件自己的颜色染。颜色超过 1 的自己发光
 export function materials(uniforms, low) {
   const make = (name, defs, vert, frag, { extra = {}, ...rest } = {}) => { const d = (low ? '#define FIN_LOW\n' : '') + defs.map((k) => `#define ${k}\n`).join(''), m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...uniforms, ...extra }, vertexShader: d + vert, fragmentShader: d + frag, ...rest }); m.name = name; return m; };
-  const pairs = { uTree: { value: TREES7.flat().map((h) => new T.Color(h)) } }, calmer = { uTree: { value: TREES7.flat().map((h, i) => { const c = new T.Color(h); return i % 2 ? c.lerp(new T.Color(0x9ccbb0), .34) : c; }) } }; // 远处的叶色往青绿收一点，成片不花
+  const calmer = { uTree: { value: TREES7.flat().map((h, i) => { const c = new T.Color(h); return i % 2 ? c.lerp(new T.Color(0xa9cfae), .30) : c.lerp(new T.Color(0xc9963e), .25); }) } }; // 叶色往青绿收一点、干色往金收一点，七种还分得出，成片不花
   const jewel = (name, ...defs) => make(name, defs.map((d) => (d === 'CARVED' ? 'CARVED 2.75' : d)), `attribute float shine; varying vec3 col,lp,ln; varying float fo,kd; ${HEAD}${defs.includes('SWAP') ? SWAP_VERT.head : 'uniform vec4 peek;\n'}
     #ifdef PAIRED
       attribute float pair; uniform vec3 uTree[14];
@@ -99,13 +99,18 @@ export function materials(uniforms, low) {
           float r=length(rel),g=6.2832*r/n,ta=atan(rel.y,rel.x)/6.2832; vec2 q=vec2(ta*n,(lp.y-r*.9)/(n<9.?.27:.36)); q.x+=.5*mod(floor(q.y),2.); vec2 e=fract(q)-.5; float d=length(e),a=atan(e.y,e.x),px=max(length(dFdx(lp)),length(dFdy(lp)))/g,k=1.-smoothstep(.05,.20,px); if(k>.01&&abs(ln.y)<.93){ float h=.5+.5*cos(d*25.-a)*smoothstep(.5,.40,d); h=mix(h,.12,smoothstep(.42,.47,max(abs(e.x),abs(e.y)))); cut=k*(1.-h);
             vec3 X=dFdx(wpos),Y=dFdy(wpos),r1=cross(Y,N),r2=cross(N,X); float det=dot(X,r1); vec3 bent=normalize(abs(det)*N-sign(det)*(dFdx(h)*r1+dFdy(h)*r2)*.010*k); N=normalize(mix(N,bent,.8)); c0*=mix(1.12,.42,cut); } else c0*=mix(1.,.80,step(abs(ln.y),.93)); }
       #endif
+      #ifdef PAIRED
+        if(kd>.11&&kd<.14){ // 树冠：一片压一片的叶，尖朝下；每片深浅不同，远了自己化掉
+          vec2 g=vec2(atan(lp.z,lp.x)*3.6+lp.y*.35,lp.y*2.6); float row=floor(g.y),x=fract(g.x+.5*mod(row,2.))-.5,y=fract(g.y),tone=fract(sin(dot(vec2(floor(g.x+.5*mod(row,2.)),row),vec2(127.1,311.7)))*43758.5),k=1.-smoothstep(.12,.45,fwidth(lp.y)*2.6);
+          float edge=y-abs(x)*abs(x)*2.6,leafy=smoothstep(.0,.16,edge); c0*=mix(1.,mix(.58,mix(1.14,.80,y)*(.90+.20*tone),leafy)*(1.-.18*(1.-smoothstep(.0,.05,abs(x)))),k); }
+      #endif
       vec3 R=reflect(-V,N); float nv=max(dot(N,V),0.),fr=pow(1.-nv,4.),nl=dot(N,LAMP),key=max(nl*.62+.38,0.),hot=pow(max(dot(R,LAMP),0.),mix(22.,48.,metal)),shut=mix(.26,1.,fo);
       vec3 c=c0*(around(N)*shut+KEY*key*.80*mix(.42,1.,fo)+glory(wpos,N)*mix(.6,1.,fo)); if(metal>.5) c=finMetal(c0,N,V,finMirror(heaven(vec3(R.x,max(R.y,.02),R.z)),R,finRough),around(N)*1.1*mix(.6,1.,fo),vec3(1.2,1.04,.76),LAMP)+c0*(.05+glory(wpos,N)*.8);
       if(gem>0.) c+=gem*(1.-pane)*(c0*.10+(heaven(vec3(R.x,abs(R.y)*.8+.1,R.z))*(.05+.40*fr)+hot*.22)*mix(.35,1.,fo));
       if(pane>.5){ vec2 q=(abs(ln.x)>.5?lp.zy:lp.xy)/vec2(.42,.42); vec2 a=vec2(q.x+q.y,q.x-q.y); float k=1.-smoothstep(.25,.8,fwidth(q.y)*2.),l=max(smoothstep(.36,.42,abs(fract(a.x)-.5)),smoothstep(.36,.42,abs(fract(a.y)-.5))); // 颇梨的窗：斜格，里面是暖光
         vec3 warm=${glsl(0xffdc98)}*(1.05+.25*sin(lp.y*1.7)); c=mix(mix(base*.45+warm*.42,warm*.80,1.-l),mix(warm*.70,base,.25),1.-k); c=mix(c,${glsl(0xb9782c)}*.8,l*k*.8); c+=heaven(vec3(R.x,abs(R.y),R.z))*fr*.3; }
       c+=soft*c0*(.14+.42*max(0.,-nl)+.26*pow(1.-nv,2.))+c0*lamp*1.3;
-      gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true, side: defs.includes('ONE') ? T.FrontSide : T.DoubleSide, extra: defs.includes('PAIRED') ? (defs.includes('FAR') ? calmer : pairs) : {} });
+      gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true, side: defs.includes('ONE') ? T.FrontSide : T.DoubleSide, extra: defs.includes('PAIRED') ? calmer : {} });
 
   // 花瓣：顶点颜色是（从根到尖，横着多偏，第几色：0 照每一朵自己的颜色）；花心照 shine 走金
   const lotus = (name, ...defs) => make(name, defs, `attribute float shine; varying vec3 col,hue; varying float sh; ${HEAD}${defs.includes('SWAP') ? SWAP_VERT.head : 'uniform vec4 peek;\n'}
