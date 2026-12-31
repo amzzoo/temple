@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './_browser-paths.js';
 const T = await import('../public/vendor/three.module.min.js');
-const { chamferBox, polish, createFinish, finishTexture, dress } = await import('../public/scene3d/finish.js');
+const { chamferBox, polish, createFinish, finishTexture, fineTexture, dress, FIN_UNPACK, CAST_GLSL } = await import('../public/scene3d/finish.js');
 
 const mesh = (faces, col = [.5, .5, .5]) => {
   const p = [], c = [], n = []; for (const [a, b, d, e] of faces) for (const q of [a, b, d, a, d, e]) { p.push(...q); c.push(...col); n.push(0, 1, 0); }
@@ -41,4 +41,32 @@ test('纹理只做一张；材质叠在原来的着色器改动上，手机少�
   const a = shader(); dress(m).onBeforeCompile(a); assert.equal(first, 1); assert.ok(a.uniforms.finTex.value.isTexture);
   for (const k of ['float roughnessFactor=finRough', 'finGold,finSilver*.92', 'finBend,0.', 'finEdge']) assert.ok(a.fragmentShader.includes(k), k); assert.ok(a.vertexShader.includes('finP=(modelMatrix'));
   const b = shader(), low = dress(new T.MeshStandardMaterial(), { low: true }); low.onBeforeCompile(b); assert.ok(b.fragmentShader.startsWith('#define FIN_LOW')); assert.notEqual(low.customProgramCacheKey(), m.customProgramCacheKey());
+});
+
+test('压暗藏进属性：顶点不变多，颜色不动，解得回原来的数；墙脚比墙上暗（#783）', () => {
+  const faces = () => [...chamferBox(-3, 0, -3, 3, .2, 3, 0), ...chamferBox(-3, .2, -3, 3, 4, -2.6, 0)];
+  const make = (pack) => { const g = mesh(faces()); g.setAttribute('shine', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(.9), 1)); return polish(g, { ground: 0, ...(pack && { pack }) }); };
+  const plain = make(), g = make(['shine', 0, 4]), s = g.attributes.shine, p = g.attributes.position, c = g.attributes.color; let foot = 1, top = 0;
+  assert.equal(g.index.count, plain.index.count); assert.ok(p.count <= plain.attributes.position.count * 1.05);
+  for (let i = 0; i < p.count; i++) {
+    assert.equal(c.getX(i), .5); const k = Math.floor(s.getX(i) / 4 + .001), open = 1 - k / 127; assert.ok(Math.abs(s.getX(i) - k * 4 - .9) < 1e-3); assert.ok(open >= 0 && open <= 1);
+    if (Math.abs(p.getZ(i) + 2.6) < 1e-3) { if (p.getY(i) < .21) foot = Math.min(foot, open); if (p.getY(i) > 3.9) top = Math.max(top, open); }
+  }
+  assert.ok(foot < top * .8, `${foot} ${top}`); assert.ok(FIN_UNPACK.includes('floor(v/s+.001)'));
+});
+
+test('近处的细纹只做一张，两层；平均是中间值，淡掉时颜色、法线都不跳（#783）', () => {
+  const t = fineTexture(); assert.equal(t, fineTexture()); assert.ok(t.isDataArrayTexture); const { data, width, height, depth } = t.image; assert.equal(depth, 2);
+  const n = width * height; for (let layer = 0; layer < depth; layer++) for (const [k, want, off] of [[0, [.454, .58][layer], .06], [1, [.211, .454][layer], .02], [2, .5, .02], [3, .5, .02]]) { let sum = 0; for (let i = 0; i < n; i++) sum += data[(layer * n + i) * 4 + k]; const mean = sum / n / 255; assert.ok(Math.abs(mean - want) < off, `第 ${layer} 层 ${k}：${mean}`); }
+});
+
+test('铸金：凹处、最亮处和高精度件同一条算式（#783）', async () => {
+  const { readFileSync } = await import('node:fs'), hero = readFileSync(new URL('../public/scene3d/carve-material.js', import.meta.url), 'utf8');
+  for (const k of ['smoothstep(.42,.8,', '(.45+.75*patina)', '.30,1.12']) { assert.ok(CAST_GLSL.replace(/\s/g, '').includes(k), k); assert.ok(hero.replace(/\s/g, '').includes(k), '高精度件改了，粗的要一起改：' + k); }
+});
+
+test('cast：认得花纹的凹处，高光照凹处减；不开的一个字不变（#783）', () => {
+  const run = (o) => { const s = { uniforms: {}, vertexShader: T.ShaderLib.standard.vertexShader, fragmentShader: T.ShaderLib.standard.fragmentShader }, m = dress(new T.MeshStandardMaterial(), o); m.onBeforeCompile(s); return [s, m.customProgramCacheKey()]; };
+  const [a, ka] = run({ cast: true }), [b, kb] = run({}); assert.notEqual(ka, kb); assert.ok(a.uniforms.finFine.value.isDataArrayTexture); assert.equal(b.uniforms.finFine, undefined);
+  assert.ok(a.fragmentShader.includes('#define FIN_CAST')); assert.ok(a.fragmentShader.includes('indirectSpecular*=mix(1.,finOpen')); assert.ok(!b.fragmentShader.includes('indirectSpecular*=')); assert.ok(a.vertexShader.includes('finN=mat3(modelMatrix)*finN'));
 });

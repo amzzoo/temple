@@ -193,7 +193,7 @@ export const CAST_GLSL = `vec3 castGold(vec3 c,float cav,float cloud,out float r
 export const DETAIL_GLSL = `uniform highp sampler2DArray finFine; vec3 finFace=vec3(0.,1.,0.);
 vec4 finDetail(vec3 p,float layer){ vec3 w=abs(finFace), gx=dFdx(p)*.71, gy=dFdy(p)*.71, q=p*.71+.37; bool level=w.y>max(w.x,w.z), side=w.x>w.z; float far=max(dot(gx,gx),dot(gy,gy));
   vec4 b=level?textureGrad(finFine,vec3(q.xz,layer),gx.xz,gy.xz):side?textureGrad(finFine,vec3(q.zy,layer),gx.zy,gy.zy):textureGrad(finFine,vec3(q.xy,layer),gx.xy,gy.xy);
-  b=mix(vec4(.58,.5,.5,.5),b,1.-smoothstep(3e-5,3e-4,far)); vec2 g=(b.ba-.5)*2.; finBend=level?vec3(g.x,0.,g.y):side?vec3(0.,g.y,g.x):vec3(g,0.); return b; }`;
+  b=mix(vec4(mix(vec2(.454,.211),vec2(.58,.454),layer),.5,.5),b,1.-smoothstep(3e-5,3e-4,far)); vec2 g=(b.ba-.5)*2.; finBend=level?vec3(g.x,0.,g.y):side?vec3(0.,g.y,g.x):vec3(g,0.); return b; }`;
 export const FIN_GLSL = `
 uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=0., finDust=0.; vec3 finBend=vec3(0.), finRim=vec3(0.);
 #ifdef FIN_CAST
