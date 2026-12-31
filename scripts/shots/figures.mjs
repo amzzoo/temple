@@ -15,7 +15,7 @@ export default async function ({ app, ev, until, shot, sleep, repo, args: [only]
   await new Promise((r) => ws.once('open', r)); let id = 0; const cdp = (method, params = {}) => { ws.send(JSON.stringify({ id: ++id, method, params })); return sleep(700); };
   nal.objects.test = { x: p.dx, z: p.dz, reach: 5, to: 'sumeru' }; p.last.go = 0; await ev(`__js.send({t:'go',map:'sumeru'})`);
   await until(`__js.S.map==='sumeru'&&__js.S.status==='live'`); delete nal.objects.test; await ev('__js.scene.ready.then(()=>1)');
-  console.log('主景好了，顶替的地面？', await ev('__js.scene.debug.placeholder')); await ev(`document.head.insertAdjacentHTML('beforeend','<style>#toast,#route,#door{display:none!important}</style>')`);
+  console.log('主景好了，顶替的地面？', await ev('__js.scene.debug.placeholder')); await ev(`document.head.insertAdjacentHTML('beforeend','<style>#toast,#door{display:none!important}</style>')`);
   const put = async (x, z) => { const q = room.people.get(me); q.x = q.dx = x; q.z = q.dz = z; await ev(`(()=>{const p=__js.S.people.get(__js.S.me);p.x=p.dx=${x};p.z=p.dz=${z};})()`); };
   const aim = (yaw, pitch, dist) => ev(`Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})`);
   await ev(`(()=>{const c=HTMLCanvasElement.prototype,r=__js.scene.renderer,o=r.render.bind(r);window.__cost=[];r.render=(...a)=>{const t=performance.now();o(...a);__cost.push(performance.now()-t);if(__cost.length>400)__cost.shift();};})()`);

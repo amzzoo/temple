@@ -26,7 +26,8 @@ export function exitSpot(key, from, { fly = false, w = WORLD } = {}) {
 }
 
 // 把面板的内容排出来。t：文字；name(map)：地名；at：现在在哪里；walk(出口)、jump(地图)：点了以后
-export function renderNavigator(el, { t, name, lang, at, walk, jump, world = WORLD, doc = document }) {
+// sights：只有山水寺院有（景点、全程步行、旧版经中境）；npc：有人物开关的地方
+export function renderNavigator(el, { t, name, lang, at, walk, jump, sights = null, npc = null, world = WORLD, doc = document }) {
   const make = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const where = PLACES[lang] || PLACES.en;
   const button = (map, cls, go) => {
@@ -36,7 +37,30 @@ export function renderNavigator(el, { t, name, lang, at, walk, jump, world = WOR
     return b;
   };
   const part = (title, tag = 'h2') => el.append(make(tag, '', t(title)));
+  const plain = (cls, text, go) => { const b = make('button', cls, text); b.type = 'button'; b.addEventListener('click', go); return b; };
   el.replaceChildren();
+  if (sights) {
+    part('nav_sights');
+    for (const s of sights.stops) {
+      const row = make('div', 'navStop'), title = make('div', '');
+      title.append(make('b', '', s.name)); if (s.here) title.append(make('i', '', t('nav_here')));
+      if (s.note) { // 考据：小字，点开才有说明和出处
+        const [text, label, href] = s.note, d = make('details', ''), a = make('a', '', label + ' ↗');
+        a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        d.append(make('summary', '', '考据'), make('p', '', text), a); title.append(d);
+      }
+      row.append(title);
+      for (const [word, go] of [[sights.words[0], sights.walkStop], [sights.words[1], sights.visitStop]]) {
+        const b = plain('', word, () => go(s.key)); b.setAttribute('aria-label', word + ' · ' + s.name); row.append(b);
+      }
+      el.append(row);
+    }
+    el.append(plain('navTrail', t('nav_trail'), sights.trail));
+  }
+  if (npc) {
+    const l = make('label', 'navNpc'), c = make('input', ''); c.type = 'checkbox'; c.checked = npc.on;
+    c.addEventListener('change', () => npc.set(c.checked)); l.append(c, make('span', '', npc.label)); el.append(l);
+  }
   part('nav_walk');
   const near = make('div', 'navGrid');
   for (const key of exitKeys(world)) near.append(button(world.objects[key].to, 'navWalk', () => walk(key)));
@@ -51,5 +75,9 @@ export function renderNavigator(el, { t, name, lang, at, walk, jump, world = WOR
       grid.append(b);
     }
     el.append(grid);
+  }
+  if (sights?.old.length) {
+    part('nav_old');
+    const grid = make('div', 'navGrid'); for (const o of sights.old) grid.append(plain('', o.name, o.open)); el.append(grid);
   }
 }

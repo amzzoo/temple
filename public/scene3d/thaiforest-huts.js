@@ -129,8 +129,9 @@ export function well(S) {
   S.put(KIND.stone, round([[R - .10, -.6], [R - .10, hi - .03], [R - .07, hi], [R + .07, hi], [R + .11, hi - .05], [R + .13, -.1]], n), C.stone, null, { shade: (x, y, z) => .8 + .3 * noise(Math.atan2(z, x) * 4 + 9, y * 6) }); S.put(KIND.iron, new T.CircleGeometry(R - .09, n).rotateX(-PI / 2), 0x0d1311, place(0, .04, 0)); // 井里的水：暗的
   for (let i = 0; i < n; i++) { const a = i / n * 2 * PI; S.box(KIND.wood, .20, hi - .04, .045, cos(a) * (R + .11), (hi - .04) / 2, sin(a) * (R + .11), C.old, { ry: -a + PI / 2, r: .006 }); }
   for (const s of [-1, 1]) { S.pole([s * .92, -.15, 0], [s * .92, 1.62, 0], .05, C.post, wood); S.pole([s * .92, 1.4, 0], [s * 1.06, 1.76, 0], .028, C.post, wood); } S.pole([-1.12, 1.62, 0], [1.12, 1.62, 0], .042, C.bamboo, { seg: 8 });
-  S.pole([.08, 1.6, .02], [.08, .92, .02], .009, C.rope, { kind: KIND.cloth, seg: 5, taper: 1 }); for (const h of [-.03, 0, .03]) S.put(KIND.cloth, new T.TorusGeometry(.05, .011, 5, 10).rotateY(PI / 2), C.rope, place(.08 + h, 1.62, 0));
-  S.put(KIND.wood, round([[0, .55], [.10, .55], [.128, .80], [.118, .80], [.095, .57], [0, .57]], S.low ? 9 : 14), C.old, place(.08, 0, .02)); for (const x of [-.04, .20]) S.pole([x, .79, .02], [.08, .92, .02], .007, C.dark, { seg: 4 });
+  // 备用的桶和一盘绳放在井边木板上：挂在竿上的那一只是打水的比丘的（thaiforest-monks.js），挂两只会看成绳动桶不动
+  S.put(KIND.wood, round([[0, 0], [.10, 0], [.128, .25], [.118, .25], [.095, .02], [0, .02]], S.low ? 9 : 14), C.old, place(.50, .037, R + .40)); for (const x of [-.12, .12]) S.pole([.50 + x, .27, R + .40], [.50, .40, R + .40], .007, C.dark, { seg: 4 });
+  for (const h of [0, .02, .04]) S.put(KIND.cloth, new T.TorusGeometry(.11 - h * .3, .011, 5, 12).rotateX(PI / 2), C.rope, place(.12, .05 + h, R + .42));
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) S.box(KIND.wood, 2.1, .05, .17, span(-.04, .04), .012, s * (R + .26 + i * .18), C.old, { ry: span(-.02, .02) });
 }
 // 水缸：素烧的陶，木盖，椰壳勺；下面垫两根木头
