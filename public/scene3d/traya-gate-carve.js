@@ -1,16 +1,16 @@
 // 静山寺 · 忉利天南门（访客走进来的那一座），高精度的形体（#783）。经（长阿含经卷二十忉利天品）：
-//   「城高百由旬，上廣六十由旬。城門高六十由旬，廣三十由旬」：高 30、厚 18、门洞 9 × 18，照旧；「金城銀門」：墙、墩是金的，门扇、券的一圈是银的；「其城門有五百鬼神」不画。起世经六「其門兩邊，並有樓櫓」：上面的楼。
-// 轮廓、尺寸、原点照 traya-gate.js（烘在图里的那一座）；门楼、藻井、宝相花、门钉、斗栱是设计。券洞的藻井、一排排边饰、两间各两扇的门扇分格和尺寸，取自 Codex 的 H10（98b003d）；表面的錾花、花瓣、宝石、明暗是这里另做的，只留这一个版本。只算数字，放在 worker 里也能跑。
+//   「城高百由旬，上廣六十由旬。城門高六十由旬，廣三十由旬」：高 30、厚 18、门洞 9 × 18，照旧；「金城銀門」：墙、墩是金的，门扇、券的一圈是银的；「其城門有五百鬼神」不画。起世经六「其門兩邊，並有樓櫓」：上面的楼（照原来的那一份）。
+// 轮廓、尺寸、原点照 traya-gate.js（烘在图里的那一座）；藻井、宝相花、门钉、斗栱是设计。券洞的藻井、一排排边饰、两间各两扇的门扇分格和尺寸，取自 Codex 的 H10（98b003d）；表面的錾花、花瓣、宝石、明暗是这里另做的，只留这一个版本。只算数字，放在 worker 里也能跑。
 import { GATE } from '../shared/trayastrimsa.js';
 import { LAYER, Profile, Shape, TAU, circle, maps, mix, rect } from './carve-kit.js';
-import { DEEP, GEMS, ICE, LAMP, LAPIS, ROSE, RUBY, SHELL, TEAL, along, archFill, archWay, around, bloom, cast, chased, facing, foil, gem, jewel, leaf, nail, pane, plank, plate, rail, roof, set, shift, silver, storey, upright, window, worn } from './traya-house-carve.js';
+import { DEEP, GEMS, ICE, LAMP, LAPIS, ROSE, RUBY, SHELL, TEAL, along, archWay, around, bloom, cast, chased, facing, foil, gem, jewel, leaf, nail, pane, plank, plate, set, shift, silver, upright, window, worn } from './traya-house-carve.js';
 
 const { PI, sin, cos, sqrt } = Math, K = GATE.high / 20; // 原来照高 20 摆，放大 K 倍
 export const MID = (GATE.z0 + GATE.z1) / 2; // 原点：门洞正中的地面
 const A = GATE.half, R = 3.05 * K, CY = 8.95 * K, WALL = 3.4 * K, VR = 3.445 * K, VY = 8.955 * K, FACE = 9.9, WIDE = 7.98, PX = 11.34, PW = 3.36, PD = 12.87; // 门洞的半宽、拱的半径和圆心；洞里的墙、藻井的半径和圆心；正面的墙面、墩的边、墩的中心和半宽半深
 
 export function carve(low = false, size = low ? 512 : 1024) { // size：花纹一张多大
-  const N = (a, b) => (low ? b : a), q2 = N(2, 1), q1 = N(1, 0), wall = new Shape(), hall = new Shape(), tower = new Shape();
+  const N = (a, b) => (low ? b : a), q2 = N(2, 1), q1 = N(1, 0), wall = new Shape(), hall = new Shape(); // 30 米以上的楼阁不做：站在跟前看不清，照用原来的（traya-gate.js 的 south-gate-top）
 
   // ---------- 门面：里外一样，朝 +z 画一次，转过去再画一次 ----------
   const facade = (m) => {
@@ -86,15 +86,5 @@ export function carve(low = false, size = low ? 512 : 1024) { // size：花纹�
     for (const z of [-6, 0, 6]) for (const [n, r, w, ink, t] of [[12, 2.35, .62, foil('metal'), 0], [12, 1.75, .42, leaf(ICE), .5], [8, .75, .26, leaf(ROSE), 0]]) for (let i = 0; i < n; i++) { const a = (i + t) / n * TAU; hall.at({ o: [sin(a) * r * .2, y + .008 + (2.35 - r) * .003, z + cos(a) * r * .2], x: [cos(a), 0, -sin(a)], y: [sin(a), 0, cos(a)], z: [0, 1, 0] }, () => hall.petal({ w, L: r * .8, belly: .004, cup: 0, ink, nu: 2, nv: 2, ao: .8 })); } });
   hall.tag('吊灯', () => { const sun = hall.sun; for (const z of [-6, 0, 6]) hall.at(shift(0, 0, z), () => { hall.sweep(new Profile(.03, 14.7, cast).to(.03, VY + VR), circle(3)); hall.sweep(new Profile(0, 12.3, gem(RUBY)).to(.14, 12.5).to(.05, 12.7, worn).to(.62, 13.0, foil('metal')).to(.66, 13.08, worn).to(.78, 13.55, { k: 'glow', c: LAMP }).to(.66, 14.02).to(.7, 14.08, worn).to(1.12, 14.1, chased('frieze', 6)).to(.5, 14.45, foil('metal')).to(.1, 14.75, worn).to(0, 14.8), circle(N(10, 6))); for (let i = 0; i < N(6, 0); i++) { const a = i / 6 * TAU; hall.at(shift(cos(a) * 1.08, 13.66, sin(a) * 1.08), () => hall.sweep(new Profile(0, 0, gem(ICE)).to(.05, .12).to(.014, .22, worn).to(.014, .44), circle(4))); } if (!low) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; hall.tube([[cos(a) * .67, 13.06, sin(a) * .67], [cos(a) * .8, 13.55, sin(a) * .8], [cos(a) * .68, 14.05, sin(a) * .68]], [.025], worn, 3); } }); hall.sun = sun; });
 
-  // ---------- 门楼：两重。原来里外两面各摆一座、前后错开 4.5 米，这里合成一座 ----------
-  tower.tag('平台', () => { around(tower, 12.3, 11.4, 30, new Profile(-1, 0, cast).to(.2, .1).to(.2, .5, chased('frieze')).to(.36, .62, worn).to(.36, 1.1, set(TEAL, 'scroll')).to(.42, 1.2, worn).to(-4.4, 1.2, plate('grain', .5, 'stone', SHELL))); for (let s = 0; s < 4; s++) tower.at(shift(0, 31.2, 0, s * PI / 2), () => { const W = s % 2 ? 11.4 : 12.3, D = s % 2 ? 12.3 : 11.4; tower.at(shift(0, 0, D + .2), () => rail(tower, -W - .2, W + .2, 1.18, N(4.8, 6), { q: q1, last: false })); }); });
-  const TILE = plate('tile', 1, 'inlay', 0x1f9a8c);
-  tower.tag('下层', () => tower.at(shift(0, 31.2, 0), () => storey(tower, { hw: 8.28, hd: 7.35, h: 6.6, bays: N([5, 3], [3, 3]), q: q2, faces: N([1, 0, 1, 0], [0, 0, 0, 0]), railing: 0, wall: plate('diaper', .6), slab: .45, core: .82, out: 1.35, hat: 1.2 })));
-  tower.tag('下檐', () => roof(tower, { ex: 12.18, ez: 11.25, tx: 7.705, tz: 7.284, tx0: 8.1, tz0: 7.2, y0: 38.28, y1: 41.055, lift: .92, bow: 1.42, flare: .062 }, { q: q1, tile: TILE, under: 0x1d8070, thick: .4, tip: .5, roll: N(.75, 1.2), tiles: .55, inner: .2, sides: [0, 2] }));
-  tower.tag('上层', () => tower.at(shift(0, 40.75, 0), () => storey(tower, { hw: 6.95, hd: 6.53, h: 6.55, bays: N([5, 3], [3, 3]), q: q1, faces: [0, 0, 0, 0], railing: 0, wall: plate('diaper', .6), slab: .5, core: .82, out: .8, hat: 1.65, post: RUBY })));
-  tower.tag('上层', () => { around(tower, 7.9, 7.45, 40.45, new Profile(-.4, -.1, cast).to(.26, .1, worn).to(.26, .8, set(TEAL, 'frieze')).to(.3, .95, worn).to(-1.2, .95, cast)); for (let s = 0; s < 4; s++) tower.at(shift(0, 41.4, 0, s * PI / 2), () => { const W = s % 2 ? 7.45 : 7.9, D = s % 2 ? 7.9 : 7.45; tower.at(shift(0, 0, D + .22), () => rail(tower, -W - .2, W + .2, 1.15, 6, { q: 0, last: false })); }); });
-  tower.tag('上檐', () => { roof(tower, { ex: 10.855, ez: 10.434, tx: 3.27, tz: 3, tx0: 6.9, tz0: 6.5, y0: 48.46, y1: 54.1365, lift: 1.42, bow: 1.54, flare: .062 }, { q: q1, tile: TILE, under: 0x1d8070, thick: .4, tip: .5, roll: N(.75, 1.2), tiles: .55, inner: 0, sides: [0, 2] });
-    around(tower, 3.27, 3, 54.1, new Profile(-.1, -.2, cast).to(.16, -.05, worn).to(.16, .3, chased('frieze')).to(.22, .36, worn).to(-3, .36, plate('diaper', .5))); for (const [x, z, h, c] of [[0, 0, 3.55, ROSE], [-2.6, 0, 2.7, ICE], [2.6, 0, 2.7, ICE], [0, -2.3, 2.7, ICE], [0, 2.3, 2.7, ICE]]) tower.at(shift(x, 54.45, z), () => jewel(tower, h, c, h > 3 ? q1 : 0)); });
-
-  return { parts: { wall: wall.done(), hall: hall.done(), tower: tower.done() }, map: maps(size, Object.keys(LAYER), ['grain', 'scroll', 'diaper', 'frieze', 'petal', 'tile']), faces: wall.faces + hall.faces + tower.faces, stats: { ...wall.stats, ...hall.stats, ...tower.stats } };
+  return { parts: { wall: wall.done(), hall: hall.done() }, map: maps(size, Object.keys(LAYER), ['grain', 'scroll', 'diaper', 'frieze', 'petal']), faces: wall.faces + hall.faces, stats: { ...wall.stats, ...hall.stats } };
 }

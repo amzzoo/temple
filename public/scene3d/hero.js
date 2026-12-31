@@ -59,7 +59,9 @@ function hiding(all) { const was = real(all), masks = new Map(); return (on) => 
 // 一件换几件（佛塔、师子座）：group 是做好的高精度，摆在 at；was 是换掉的那几个网格。它们平常用原来的材质，一点不多花；要换的时候才换成会淡出的那一种，先在背后编译好（also）
 export function trade(group, at, all, uniforms) {
   const meshes = [...group.children]; for (const o of meshes) { o.removeFromParent(); o.position.copy(at); o.visible = false; }
-  return worn({ meshes, textures: group.userData.textures ?? [], place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; }, dispose() { for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } }, all, uniforms, true);
+  const { settle, clear, also = [] } = group.userData; for (const q of also) q.position.copy(at);
+  const kit = worn({ meshes, textures: group.userData.textures ?? [], clear, place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; }, dispose() { for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } }, all, uniforms, true);
+  kit.also.push(...also); const hide = kit.full; kit.full = (on) => { hide?.(on); settle?.(on); }; return kit; // 换完了：原来的不送，自己的换成没有洞的材质（carve-material.js）
 }
 // 给一套高精度件配上「原来那几件要会淡出」：all 是原来的网格；single：换的时候是整件一起换的，换完就不用再送去画（一片林子只换两棵的不行）
 export function worn(kit, all, uniforms, single = false) {
@@ -146,7 +148,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     for (const p of list) if (p.kit) { // 每格只做这一点：淡入淡出
       const step = Math.max(0, Math.min(dt, 60)) / (p.piece.fade ?? 700); let all = true;
       for (const s of p.slots) { if (!s.spot) continue; if (s.w !== s.want) { s.w = s.want > s.w ? Math.min(1, s.w + step) : Math.max(0, s.w - step); moved = true; } if (!s.w && !s.want) { s.spot = null; continue; } all &&= s.w === s.want; }
-      const full = all && p.slots.some((s) => s.spot) && p.slots.every((s) => !s.spot || s.w === 1); if (full !== p.full) { p.full = full; p.kit.full?.(full); } // 整件都换完了：原来的那几个网格连送都不送
+      const full = all && p.slots.some((s) => s.spot) && p.slots.every((s) => !s.spot || s.w === 1); if (full !== p.full) { p.full = full; p.kit.full?.(full); } if (full && camera && focus) p.kit.clear?.(camera.position, focus); // 整件都换完了：原来的那几个网格连送都不送；挡在镜头和人之间的才挖洞
       if (p.on && all && !p.since) { p.since = tms; pace.clear(); }
     }
     if (moved) write();

@@ -17,9 +17,8 @@ const mesh = (g, m = new T.Matrix4()) => { const o = new T.Mesh(g); o.matrix.cop
 
 const hollow = () => [mesh(new T.BoxGeometry(5.4 * 1.7, 1.22 * 1.7, 4.7 * 1.7).translate(0, 1.35 * 1.7, 0))]; // 座沿底下、座基上面凹进去的一圈：天缯从座沿垂进这里，不出座沿
 const EAVES = [[0, -2, 15, 13.4, 36.2, 11, 4.6], [0, -2, 11.4, 11.4, 50.4, 9.6, 4.4], [0, -2, 8, 8, 62.8, 8, 4], [0, -2, 5, 5, 73.4, 6.6, 6], ...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [[4, 15.6, 9.4, 2.6], [3.2, 25.8, 7.6, 2.4], [2.3, 34.2, 6, 3.4]].map(([w, y, h, r]) => [a * 23.6, b * 23.2 - .4, w, w, y, h, r])))].map(([x, z, w, d, y, h, r]) => { const e = w * .2 + h * .16, t = Math.min(.5, (w + e) * .045); return mesh(new T.BoxGeometry((w + e) * 1.96, r * .3 + t, (d + e) * 1.96).translate(x, y + (r * .3 - t) / 2, z)); });
-const CORNERS = [[12.05, 11.1, 38.9], [10.6, 10.2, 49.6]].flatMap(([x, z, y]) => [-1, 1].flatMap((a) => [-1, 1].map((b) => mesh(new T.BoxGeometry(2.1, 2.3, 2.1).translate(a * x, y, b * z)))));
 // 南门的样子一半在图里：图上透明的地方也有面。was 是全部的面（往外不能超过它），must 是图上真的有东西的（不能少）：顶上三块竖片只画着宝珠，正中那一片开着拱，灯也是两片画，墩的竖片在 14.7 米以外只有座和檐
-const porch = (trim) => { const g = PORCH.build().geometry().translate(0, 0, -(GATE.z0 + GATE.z1) / 2).toNonIndexed(), p = g.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) { const q = [0, 1, 2].map((k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)]); if (trim && (q.some((v) => v[1] > 54.2) || q.every(([x, y]) => Math.abs(x) < 8.3 && y > 12.2 && y < 30.1))) continue; for (const [x, y, z] of q) keep.push(trim ? Math.max(-14.7, Math.min(14.7, x)) : x, y, z); } return [mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(keep, 3)))]; };
+const porch = (trim) => /* 只到 30 米：上面的楼阁不换，一直用原来的 */ { const g = PORCH.build().geometry().translate(0, 0, -(GATE.z0 + GATE.z1) / 2).toNonIndexed(), p = g.attributes.position, keep = []; for (let i = 0; i < p.count; i += 3) { const q = [0, 1, 2].map((k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)]); if (q.every((v) => v[1] > 29.99) || trim && (q.every(([x, y]) => Math.abs(x) < 8.3 && y > 12.2 && y < 30.1))) continue; for (const [x, y, z] of q) keep.push(trim ? Math.max(-14.7, Math.min(14.7, x)) : x, y, z); } return [mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(keep, 3)))]; };
 // 现在场景里的那几件（yama-scene.js、naga-scene.js 摆的样子），移到原点
 const PIECES = {
   stupa: { file: 'stupa', faces: 60000, spot: [STUPA.x, STUPA.z], world: buildYama(), was: (low) => [mesh(stupa()), ...pearls(low).map((p) => box(...p))], flat: [0, 1, 2] },
@@ -29,7 +28,7 @@ const PIECES = {
   // 天衣从座垫垂到束腰前面：在仰莲的边底下，不出座沿
   'traya-seat': { file: 'traya-seat', faces: 40000, spot: [HALL.x, HALL.z], world: buildTrayastrimsa(), high: 32, was: () => [mesh(PALACE.throne(2)), mesh(new T.BoxGeometry(6.4, 1.3, 6.4).translate(0, 1.2, 0)), mesh(new T.BoxGeometry(2.9, .95, .6).translate(0, 2.4, 2.92))], flat: [0, 1, 2] },
   // 原来里外两面各摆一座楼、前后错开 4.5 米，这里合成一座：侧面看两道屋脊中间的缺口填平了（那块盒子），墩顶封了口；檐角新挂的铃、角上的小宝珠不到一米，另外算
-  'traya-gate': { file: 'traya-gate', faces: 40000, spot: [0, (GATE.z0 + GATE.z1) / 2], world: buildTrayastrimsa(), half: 16, high: 60, step: .04, lost: .004, was: () => [...porch(false), mesh(new T.BoxGeometry(6, 13, 5.6).translate(0, 48, 0)), mesh(new T.BoxGeometry(30, .2, 26.4).translate(0, 32, 0)), ...CORNERS], must: () => porch(true), flat: [0, 1, 2] },
+  'traya-gate': { file: 'traya-gate', faces: 34000, spot: [0, (GATE.z0 + GATE.z1) / 2], world: buildTrayastrimsa(), half: 16, high: 60, step: .04, lost: .004, was: () => [...porch(false), mesh(new T.BoxGeometry(30, .2, 26.4).translate(0, 32, 0))], must: () => porch(true), flat: [0, 1, 2] },
   // 檐底下，楣和瓦顶中间原来空着一道缝，现在是斗栱和飞椽（EAVES 那几块盒子，都在原来的檐口以里）
   'traya-palace': { file: 'traya-palace', faces: 56000, spot: [CASTLE.x, CASTLE.z], world: buildTrayastrimsa(), half: 38, high: 87, step: .05, lost: .005, was: () => [mesh(PALACE.sakraPalace(2)), ...EAVES], must: () => [mesh(PALACE.sakraPalace(2))], flat: [0, 1, 2] },
 };

@@ -7,6 +7,8 @@ import { MID, carve } from './traya-gate-carve.js';
 
 const AIR = `${SKY}\nvec3 veil(vec3 c,vec3 wpos){ ${HAZE.replaceAll('gl_FragColor.rgb', 'c')} return c; }\n`; // 雾和场景同一条
 export const SPOT = Object.freeze({ x: 0, y: 0, z: MID }), REPLACES = ['south-gate'], WORK = ['traya-gate-carve.js', 'carve'];
+// 镜头和人之间有没有门的墙：洞里（离洞壁两米多以上）和门外都是空的
+const blocks = (camera, focus) => { for (let i = 0; i <= 8; i++) { const t = i / 8, x = Math.abs(camera.x + (focus.x - camera.x) * t), z = Math.abs(camera.z + (focus.z - camera.z) * t - MID); if (x > 2.2 && x < 17.5 && z < 15.6) return true; } return false; };
 export function buildHero(T, low = false, { uniforms = {}, fade = null, made = carve(low) } = {}) {
-  return assemble(T, made, { name: 'traya-gate-hero', place: 'traya', air: AIR, uniforms, peel: ['wall'], fade, low, far: [.86, .62, .20, .20, .84, .40, .03] });
+  return assemble(T, made, { name: 'traya-gate-hero', place: 'traya', air: AIR, uniforms, peel: ['wall'], blocks, fade, low, far: [.62, .20, .20, .84, .40, .03] });
 }
