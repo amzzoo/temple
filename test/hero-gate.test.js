@@ -48,7 +48,7 @@ for (const q of BUILT) {
 }
 test('换完了就用没有洞的材质；墙真挡在镜头和人之间才换回会挖洞的', async () => {
   const q = BUILT[0]; await stand(q, 0, 178, 3.14); const part = (n) => q.b.root.getObjectByName('traya-gate-hero-' + n).material, holed = (m) => 'HERO' in m.defines || 'PEEL' in m.defines;
-  assert.ok(!holed(part('wall')) && !holed(part('hall'))); const me = new T.Vector3(0, 1.4, 191), camera = new T.PerspectiveCamera(64, 1.6, .12, 1500), see = (x, y, z) => { camera.position.set(x, y, z); camera.updateMatrixWorld(); for (let i = 0; i < 3; i++) q.b.update(q.t += 16, me, camera); return part('wall'); };
+  assert.ok(!holed(part('wall')) && !holed(part('hall'))); assert.equal(q.b.root.getObjectByName('traya-gate-hero-wall').userData.hero, '南门', '拍照、量色差的脚本照这个名字认'); const me = new T.Vector3(0, 1.4, 191), camera = new T.PerspectiveCamera(64, 1.6, .12, 1500), see = (x, y, z) => { camera.position.set(x, y, z); camera.updateMatrixWorld(); for (let i = 0; i < 3; i++) q.b.update(q.t += 16, me, camera); return part('wall'); };
   assert.ok(!holed(see(0, 2, 184.5)), '镜头在门外正对着'); const m = see(9, 3, 197); assert.ok('PEEL' in m.defines && !('HERO' in m.defines), '镜头在墩里'); assert.ok(!holed(part('hall')));
 });
 test('镜头在门洞里：被洞壁挡住的不送去画，从洞口看得到的一件不少', async () => {
