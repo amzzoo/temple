@@ -72,7 +72,6 @@ export function buildBorobudur() {
     objects: { toSanchi: { x: e - .7, z: 0, hw: .8, hd: m + 1, to: 'sanchi', edge: true } },
     arrive: { sanchi: { x: 139, z: 0, r: 1.4 } },
     stops: [{ key: 'court', x: 72, z: 0 }, { key: 'gallery1', x: 47.5, z: 6 }, { key: 'gallery2', x: 41.7, z: 6 }, { key: 'terrace', x: 20.2, z: 0 }, { key: 'top', x: 9.4, z: 0 }], // 直达：预览用
-    flyOver: true, flySolid: [{ x: 0, z: 0, r: MAIN.r, high: MAIN.top + .4 }],
     blocks, regions: {}, courts: 0,
     zones: { road: { x0: COURT, x1: e, z0: -m, z1: m }, gallery1: { x0: -G[0].out, x1: G[0].out, z0: -G[0].out, z1: G[0].out }, gallery2: { x0: -G[1].out, x1: G[1].out, z0: -G[1].out, z1: G[1].out }, terrace: { x0: -25.6, x1: 25.6, z0: -25.6, z1: 25.6 } },
   };

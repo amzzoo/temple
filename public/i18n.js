@@ -4,7 +4,7 @@
 
 export const I18N = {
   zh: {
-    a_fly: "飞", sl_fly: "飞", fly_on: "点哪里就飞到哪里，再按一次用走的", fly_off: "用走的", fly_land: "先落地，再做这个动作", fly_no: "这里不能飞，天上才可以", // 飞（#713）
+    a_fly: "飞", sl_fly: "飞", a_land: "降落", fly_on: "空格升高，X 降低，W A S D 往前飞；点哪里飞到哪里。再点一下「降落」", fly_touch: "点哪里飞到哪里，高度不变；右边两个钮升、降", fly_wall: "有东西挡住了，升高一点再过去", fly_roof: "这里起飞不了，走到空旷的地方再飞", fly_up: "升", fly_down: "降", fly_land: "先落地，再做这个动作", fly_no: "这里不能飞，天上才可以", // 飞（#713）
     portal_in: "前往{place}，那里有 {n} 人", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     nav_sights: "这一处的景点", nav_trail: "全程步行 · 从山巅到藏寺", nav_old: "经中境 · 旧版观览",
     nav_stop: "点地面就停", nav_title: "去别处", nav_walk: "从这里走过去", nav_all: "所有场景", nav_here: "你在这里", nav_buddha: "佛陀时代", nav_ages: "历代道场", nav_sumeru: "须弥山、诸天与龙宫", // 导航面板（#788）
@@ -38,7 +38,7 @@ export const I18N = {
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午后', '黄昏', '夜', '深夜'], sc: '{z}时 · {d}',
   },
   'zh-Hant': {
-    a_fly: "飛", sl_fly: "飛", fly_on: "點哪裡就飛到哪裡，再按一次用走的", fly_off: "用走的", fly_land: "先落地，再做這個動作", fly_no: "這裡不能飛，天上才可以", // 飞（#713）
+    a_fly: "飛", sl_fly: "飛", a_land: "降落", fly_on: "空白鍵升高，X 降低，W A S D 往前飛；點哪裡飛到哪裡。再點一下「降落」", fly_touch: "點哪裡飛到哪裡，高度不變；右邊兩個鈕升、降", fly_wall: "有東西擋住了，升高一點再過去", fly_roof: "這裡起飛不了，走到空曠的地方再飛", fly_up: "升", fly_down: "降", fly_land: "先落地，再做這個動作", fly_no: "這裡不能飛，天上才可以", // 飞（#713）
     portal_in: "前往{place}，那裡有 {n} 人", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     nav_sights: "這一處的景點", nav_trail: "全程步行 · 從山巔到藏寺", nav_old: "經中境 · 舊版觀覽",
     nav_stop: "點地面就停", nav_title: "去別處", nav_walk: "從這裡走過去", nav_all: "所有場景", nav_here: "你在這裡", nav_buddha: "佛陀時代", nav_ages: "歷代道場", nav_sumeru: "須彌山、諸天與龍宮",
@@ -72,7 +72,7 @@ export const I18N = {
     parts: ['深夜', '黎明前', '清晨', '上午', '正午', '午後', '黃昏', '夜', '深夜'], sc: '{z}時 · {d}',
   },
   en: {
-    a_fly: "Fly", sl_fly: "fly", fly_on: "Tap anywhere to fly there. Press again to walk.", fly_off: "Walking", fly_land: "Land first, then try again", fly_no: "You can only fly in the heavens", // 飞（#713）
+    a_fly: "Fly", sl_fly: "fly", a_land: "Land", fly_on: "Space to rise, X to sink, W A S D to fly. Click anywhere to fly there. Press Land to come down.", fly_touch: "Tap anywhere to fly there at the same height. Use the two buttons on the right to rise and sink.", fly_wall: "Something is in the way. Rise higher to pass.", fly_roof: "You can't take off here. Walk to an open spot.", fly_up: "Up", fly_down: "Down", fly_land: "Land first, then try again", fly_no: "You can only fly in the heavens", // 飞（#713）
     portal_in: "{place}: {n} here now", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     nav_sights: "Sights here", nav_trail: "Walk the whole trail · summit to Tibetan temple", nav_old: "Sutra gallery · earlier version",
     nav_stop: "Tap the ground to stop", nav_title: "Places to go", nav_walk: "Walk there from here", nav_all: "All places", nav_here: "You are here", nav_buddha: "The Buddha's time", nav_ages: "Temples through the ages", nav_sumeru: "Mount Sumeru, the heavens and the Naga Palace",
@@ -106,7 +106,7 @@ export const I18N = {
     parts: ['Late night', 'Before dawn', 'Early morning', 'Morning', 'Midday', 'Afternoon', 'Dusk', 'Night', 'Late night'], sc: '{d}',
   },
   th: {
-    a_fly: "เหาะ", sl_fly: "เหาะ|บิน", fly_on: "แตะที่ไหนก็เหาะไปที่นั่น กดอีกครั้งเพื่อเดิน", fly_off: "เดิน", fly_land: "ลงพื้นก่อน แล้วค่อยลองใหม่", fly_no: "เหาะได้เฉพาะบนสวรรค์", // 飞（#713）
+    a_fly: "เหาะ", sl_fly: "เหาะ|บิน", a_land: "ลงพื้น", fly_on: "กดเว้นวรรคเพื่อลอยขึ้น X เพื่อลดระดับ W A S D เพื่อเหาะ คลิกที่ไหนก็เหาะไปที่นั่น กด “ลงพื้น” เพื่อลง", fly_touch: "แตะที่ไหนก็เหาะไปที่นั่น ความสูงเท่าเดิม ปุ่มสองปุ่มด้านขวาใช้ขึ้นและลง", fly_wall: "มีสิ่งกีดขวาง ลอยให้สูงขึ้นแล้วค่อยผ่าน", fly_roof: "เหาะขึ้นจากตรงนี้ไม่ได้ เดินไปที่โล่งก่อน", fly_up: "ขึ้น", fly_down: "ลง", fly_land: "ลงพื้นก่อน แล้วค่อยลองใหม่", fly_no: "เหาะได้เฉพาะบนสวรรค์", // 飞（#713）
     portal_in: "ไป{place} ตอนนี้มี {n} คน", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     nav_sights: "จุดชมในที่นี้", nav_trail: "เดินตลอดเส้นทาง · จากยอดเขาถึงวัดทิเบต", nav_old: "ภาพจากพระสูตร · รุ่นก่อน",
     nav_stop: "แตะพื้นเพื่อหยุด", nav_title: "ไปที่อื่น", nav_walk: "เดินไปจากที่นี่", nav_all: "สถานที่ทั้งหมด", nav_here: "คุณอยู่ที่นี่", nav_buddha: "สมัยพุทธกาล", nav_ages: "วัดและพุทธสถานยุคต่าง ๆ", nav_sumeru: "เขาพระสุเมรุ สวรรค์ และวังพญานาค",
@@ -140,7 +140,7 @@ export const I18N = {
     parts: ['ดึก', 'ก่อนรุ่งสาง', 'เช้าตรู่', 'ช่วงเช้า', 'เที่ยง', 'บ่าย', 'พลบค่ำ', 'กลางคืน', 'ดึก'], sc: '{d}',
   },
   vi: {
-    a_fly: "Bay", sl_fly: "bay", fly_on: "Chạm vào đâu thì bay đến đó. Nhấn lần nữa để đi bộ.", fly_off: "Đi bộ", fly_land: "Hãy đáp xuống trước rồi thử lại", fly_no: "Chỉ có thể bay ở cõi trời", // 飞（#713）
+    a_fly: "Bay", sl_fly: "bay", a_land: "Đáp xuống", fly_on: "Phím cách để lên, X để xuống, W A S D để bay. Bấm vào đâu thì bay đến đó. Nhấn “Đáp xuống” để xuống đất.", fly_touch: "Chạm vào đâu thì bay đến đó, giữ nguyên độ cao. Hai nút bên phải để lên và xuống.", fly_wall: "Có vật cản. Hãy bay cao hơn để qua.", fly_roof: "Không cất cánh được ở đây. Hãy đi đến chỗ trống.", fly_up: "Lên", fly_down: "Xuống", fly_land: "Hãy đáp xuống trước rồi thử lại", fly_no: "Chỉ có thể bay ở cõi trời", // 飞（#713）
     portal_in: "Đến {place}: hiện có {n} người", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     nav_sights: "Điểm tham quan ở đây", nav_trail: "Đi bộ toàn tuyến · từ đỉnh núi đến chùa Tây Tạng", nav_old: "Cảnh trong kinh · bản cũ",
     nav_stop: "Chạm mặt đất để dừng", nav_title: "Đi nơi khác", nav_walk: "Đi bộ từ đây", nav_all: "Tất cả các nơi", nav_here: "Bạn đang ở đây", nav_buddha: "Thời Đức Phật", nav_ages: "Đạo tràng qua các thời đại", nav_sumeru: "Núi Tu Di, các cõi trời và Long Cung",
@@ -174,7 +174,7 @@ export const I18N = {
     parts: ['Khuya', 'Trước bình minh', 'Sáng sớm', 'Buổi sáng', 'Giữa trưa', 'Buổi chiều', 'Hoàng hôn', 'Buổi tối', 'Khuya'], sc: '{d}',
   },
   ja: {
-    a_fly: "飛ぶ", sl_fly: "飛ぶ|飛行", fly_on: "押した所へ飛んで行きます。もう一度押すと歩きます", fly_off: "歩きます", fly_land: "降りてからどうぞ", fly_no: "ここでは飛べません。天界でだけ飛べます", // 飞（#713）
+    a_fly: "飛ぶ", sl_fly: "飛ぶ|飛行", a_land: "降りる", fly_on: "スペースで上昇、X で下降、W A S D で飛びます。押した所へも飛べます。「降りる」で地上へ", fly_touch: "押した所へ同じ高さで飛びます。右の二つのボタンで上昇・下降", fly_wall: "さえぎる物があります。もう少し高く上がってください", fly_roof: "ここからは飛び立てません。開けた所へ歩いてください", fly_up: "上昇", fly_down: "下降", fly_land: "降りてからどうぞ", fly_no: "ここでは飛べません。天界でだけ飛べます", // 飞（#713）
     portal_in: "{place}へ（いま {n} 人）", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     nav_sights: "この場所の見どころ", nav_trail: "全行程を歩く · 山頂からチベット寺院まで", nav_old: "経典の情景 · 旧版",
     nav_stop: "地面をタップすると止まります", nav_title: "ほかの場所へ", nav_walk: "ここから歩いて行く", nav_all: "すべての場所", nav_here: "いまここ", nav_buddha: "仏陀の時代", nav_ages: "歴代の道場", nav_sumeru: "須弥山・諸天・龍宮",
@@ -208,7 +208,7 @@ export const I18N = {
     parts: ['深夜', '夜明け前', '早朝', '午前', '正午', '午後', '夕暮れ', '夜', '深夜'], sc: '{z}の刻 · {d}',
   },
   ko: {
-    a_fly: "날기", sl_fly: "날기|비행", fly_on: "누른 곳으로 날아갑니다. 다시 누르면 걷습니다", fly_off: "걷기", fly_land: "먼저 내려온 뒤에 해 보세요", fly_no: "천상에서만 날 수 있어요", // 飞（#713）
+    a_fly: "날기", sl_fly: "날기|비행", a_land: "내려가기", fly_on: "스페이스로 올라가고 X로 내려가며 W A S D로 납니다. 누른 곳으로도 날아갑니다. “내려가기”를 누르면 땅에 내립니다", fly_touch: "누른 곳으로 같은 높이로 날아갑니다. 오른쪽 두 버튼으로 오르내립니다", fly_wall: "앞에 막힌 것이 있어요. 더 높이 올라가서 지나가세요", fly_roof: "여기서는 날아오를 수 없어요. 트인 곳으로 걸어가세요", fly_up: "위로", fly_down: "아래로", fly_land: "먼저 내려온 뒤에 해 보세요", fly_no: "천상에서만 날 수 있어요", // 飞（#713）
     portal_in: "{place}(으)로 · 지금 {n}명", // 走近传送入口时那张图的真实人数（amzzoo/temple#414 第 4 步）
     nav_sights: "이곳의 볼거리", nav_trail: "전체 길 걷기 · 산꼭대기에서 티베트 사원까지", nav_old: "경전 속 풍경 · 이전 버전",
     nav_stop: "땅을 누르면 멈춰요", nav_title: "다른 곳으로", nav_walk: "여기서 걸어가기", nav_all: "모든 장소", nav_here: "지금 여기", nav_buddha: "부처님 시대", nav_ages: "역대 도량", nav_sumeru: "수미산, 여러 하늘, 용궁",
@@ -242,7 +242,7 @@ export const I18N = {
     parts: ['깊은 밤', '새벽 전', '이른 아침', '오전', '정오', '오후', '해 질 녘', '밤', '깊은 밤'], sc: '{d}',
   },
   my: {
-    a_fly: "ပျံ", sl_fly: "ပျံ", fly_on: "နှိပ်သည့်နေရာသို့ ပျံသွားမည်။ လမ်းလျှောက်ရန် ထပ်နှိပ်ပါ။", fly_off: "လမ်းလျှောက်မည်", fly_land: "အရင်ဆင်းပြီးမှ ထပ်ကြိုးစားပါ။", fly_no: "နတ်ပြည်တွင်သာ ပျံနိုင်သည်။", // 飞（#713）
+    a_fly: "ပျံ", sl_fly: "ပျံ", a_land: "ဆင်းမည်", fly_on: "Space ဖြင့် တက်၊ X ဖြင့် ဆင်း၊ W A S D ဖြင့် ပျံပါ။ နှိပ်သည့်နေရာသို့လည်း ပျံသွားမည်။ မြေပြင်သို့ဆင်းရန် “ဆင်းမည်” ကို နှိပ်ပါ။", fly_touch: "နှိပ်သည့်နေရာသို့ အမြင့်မပြောင်းဘဲ ပျံသွားမည်။ ညာဘက်ခလုတ်နှစ်ခုဖြင့် တက်ဆင်းပါ။", fly_wall: "ရှေ့တွင် အတားအဆီးရှိသည်။ ပိုမြင့်အောင် တက်ပါ။", fly_roof: "ဤနေရာမှ မပျံတက်နိုင်ပါ။ ဟင်းလင်းပြင်သို့ လျှောက်သွားပါ။", fly_up: "တက်", fly_down: "ဆင်း", fly_land: "အရင်ဆင်းပြီးမှ ထပ်ကြိုးစားပါ။", fly_no: "နတ်ပြည်တွင်သာ ပျံနိုင်သည်။", // 飞（#713）
     portal_in: "{place}၊ ယခု {n} ဦး ရှိသည်",
     nav_sights: "ဤနေရာရှိ ကြည့်ရှုစရာများ", nav_trail: "လမ်းတစ်လျှောက်လုံး လျှောက်ရန် · တောင်ထိပ်မှ တိဗက်ကျောင်းသို့", nav_old: "သုတ်တော်လာ မြင်ကွင်းများ · ယခင်ဗားရှင်း",
     nav_stop: "ရပ်ရန် မြေပြင်ကို နှိပ်ပါ", nav_title: "အခြားနေရာသို့", nav_walk: "ဤနေရာမှ လမ်းလျှောက်သွားရန်", nav_all: "နေရာအားလုံး", nav_here: "သင် ဤနေရာတွင် ရှိသည်", nav_buddha: "ဗုဒ္ဓခေတ်", nav_ages: "ခေတ်အဆက်ဆက် ကျောင်းတော်များ", nav_sumeru: "မြင်းမိုရ်တောင်၊ နတ်ပြည်များနှင့် နဂါးနန်း",
@@ -276,7 +276,7 @@ export const I18N = {
     parts: ["ညနက်", "အရုဏ်မတက်မီ", "နံနက်စောစော", "နံနက်", "မွန်းတည့်", "နေ့လယ်", "ညနေစောင်း", "ည", "ညနက်"], sc: "{d}",
   },
   km: {
-    a_fly: "ហោះ", sl_fly: "ហោះ", fly_on: "ចុចកន្លែងណា ហោះទៅកន្លែងនោះ។ ចុចម្តងទៀតដើម្បីដើរ។", fly_off: "ដើរ", fly_land: "សូមចុះដល់ដីសិន រួចព្យាយាមម្តងទៀត។", fly_no: "អាចហោះបានតែនៅឋានសួគ៌។", // 飞（#713）
+    a_fly: "ហោះ", sl_fly: "ហោះ", a_land: "ចុះដី", fly_on: "ចុច Space ដើម្បីឡើង X ដើម្បីចុះ W A S D ដើម្បីហោះ។ ចុចកន្លែងណា ហោះទៅកន្លែងនោះ។ ចុច “ចុះដី” ដើម្បីចុះដល់ដី។", fly_touch: "ចុចកន្លែងណា ហោះទៅកន្លែងនោះក្នុងកម្ពស់ដដែល។ ប៊ូតុងពីរខាងស្តាំសម្រាប់ឡើង និងចុះ។", fly_wall: "មានរបស់បាំងផ្លូវ។ សូមឡើងឱ្យខ្ពស់ជាងនេះ។", fly_roof: "មិនអាចហោះឡើងពីទីនេះបានទេ។ សូមដើរទៅកន្លែងទំនេរ។", fly_up: "ឡើង", fly_down: "ចុះ", fly_land: "សូមចុះដល់ដីសិន រួចព្យាយាមម្តងទៀត។", fly_no: "អាចហោះបានតែនៅឋានសួគ៌។", // 飞（#713）
     portal_in: "{place}៖ ឥឡូវមាន {n} នាក់",
     nav_sights: "កន្លែងទស្សនានៅទីនេះ", nav_trail: "ដើរពេញផ្លូវ · ពីកំពូលភ្នំដល់វត្តទីបេ", nav_old: "ទិដ្ឋភាពក្នុងព្រះសូត្រ · កំណែមុន",
     nav_stop: "ចុចលើដីដើម្បីឈប់", nav_title: "ទៅកន្លែងផ្សេង", nav_walk: "ដើរទៅពីទីនេះ", nav_all: "កន្លែងទាំងអស់", nav_here: "អ្នកនៅទីនេះ", nav_buddha: "សម័យពុទ្ធកាល", nav_ages: "វត្តអារាមតាមសម័យ", nav_sumeru: "ភ្នំព្រះសុមេរុ ឋានសួគ៌ និងវិមាននាគ",
@@ -310,7 +310,7 @@ export const I18N = {
     parts: ["យប់ជ្រៅ", "មុនព្រលឹម", "ព្រឹកព្រលឹម", "ពេលព្រឹក", "ថ្ងៃត្រង់", "ពេលរសៀល", "ពេលព្រលប់", "ពេលយប់", "យប់ជ្រៅ"], sc: "{d}",
   },
   si: {
-    a_fly: "පියාසර", sl_fly: "පියාසර", fly_on: "ඔබන තැනට පියාසර කරයි. ඇවිදීමට නැවත ඔබන්න.", fly_off: "ඇවිදීම", fly_land: "පළමුව බිමට බැස නැවත උත්සාහ කරන්න.", fly_no: "පියාසර කළ හැක්කේ දෙව්ලොව පමණි.", // 飞（#713）
+    a_fly: "පියාසර", sl_fly: "පියාසර", a_land: "බිමට බසින්න", fly_on: "ඉහළට Space, පහළට X, පියාසරයට W A S D. ඔබන තැනටත් පියාසර කරයි. බිමට ඒමට “බිමට බසින්න” ඔබන්න.", fly_touch: "ඔබන තැනට එම උසින්ම පියාසර කරයි. ඉහළ පහළ යාමට දකුණේ බොත්තම් දෙක භාවිත කරන්න.", fly_wall: "ඉදිරියේ බාධාවක් ඇත. තව ඉහළට ගොස් යන්න.", fly_roof: "මෙතැනින් පියාසර කළ නොහැක. විවෘත තැනකට ඇවිදින්න.", fly_up: "ඉහළට", fly_down: "පහළට", fly_land: "පළමුව බිමට බැස නැවත උත්සාහ කරන්න.", fly_no: "පියාසර කළ හැක්කේ දෙව්ලොව පමණි.", // 飞（#713）
     portal_in: "{place}: දැන් මෙහි {n} දෙනෙක්",
     nav_sights: "මෙහි නැරඹිය යුතු තැන්", nav_trail: "මුළු මාවතම ඇවිදින්න · කඳු මුදුනේ සිට ටිබෙට් විහාරයට", nav_old: "සූත්‍ර දර්ශන · පැරණි අනුවාදය",
     nav_stop: "නැවතීමට බිම තට්ටු කරන්න", nav_title: "වෙනත් තැනකට", nav_walk: "මෙතැනින් ඇවිද යන්න", nav_all: "සියලු ස්ථාන", nav_here: "ඔබ මෙහි සිටී", nav_buddha: "බුද්ධ කාලය", nav_ages: "යුග යුගවල විහාර", nav_sumeru: "මහමේරුව, දෙව්ලොව සහ නාග මන්දිරය",
@@ -344,7 +344,7 @@ export const I18N = {
     parts: ["රෑ බෝවූ වේලාව", "හිරු උදාවට පෙර", "අලුයම", "උදෑසන", "මධ්‍යාහ්නය", "දහවල්", "සැන්දෑව", "රාත්‍රිය", "රෑ බෝවූ වේලාව"], sc: "{d}",
   },
   hi: {
-    a_fly: "उड़ें", sl_fly: "उड़ें|उड़ान", fly_on: "जहाँ छुएँ, वहाँ उड़कर जाएँ। चलने के लिए फिर दबाएँ।", fly_off: "पैदल चलें", fly_land: "पहले नीचे उतरें, फिर कोशिश करें।", fly_no: "केवल स्वर्ग में उड़ सकते हैं।", // 飞（#713）
+    a_fly: "उड़ें", sl_fly: "उड़ें|उड़ान", a_land: "उतरें", fly_on: "ऊपर जाने के लिए Space, नीचे के लिए X, उड़ने के लिए W A S D। जहाँ क्लिक करें, वहाँ उड़ेंगे। नीचे आने के लिए “उतरें” दबाएँ।", fly_touch: "जहाँ छुएँ, उसी ऊँचाई पर वहाँ उड़ेंगे। ऊपर-नीचे के लिए दाईं ओर के दो बटन दबाए रखें।", fly_wall: "सामने रुकावट है। थोड़ा ऊपर उठकर निकलें।", fly_roof: "यहाँ से उड़ान नहीं भर सकते। खुली जगह पर जाएँ।", fly_up: "ऊपर", fly_down: "नीचे", fly_land: "पहले नीचे उतरें, फिर कोशिश करें।", fly_no: "केवल स्वर्ग में उड़ सकते हैं।", // 飞（#713）
     portal_in: "{place}: अभी यहाँ {n} लोग",
     nav_sights: "यहाँ के दर्शनीय स्थल", nav_trail: "पूरा रास्ता पैदल · शिखर से तिब्बती विहार तक", nav_old: "सूत्रों के दृश्य · पुराना संस्करण",
     nav_stop: "रुकने के लिए ज़मीन पर टैप करें", nav_title: "दूसरी जगह जाएँ", nav_walk: "यहाँ से पैदल जाएँ", nav_all: "सभी स्थान", nav_here: "आप यहाँ हैं", nav_buddha: "बुद्ध का समय", nav_ages: "युगों-युगों के विहार", nav_sumeru: "सुमेरु पर्वत, स्वर्ग और नाग महल",

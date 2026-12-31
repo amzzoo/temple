@@ -1,4 +1,4 @@
-// 飞（#713）：只有写了 fly 的地图可以；从障碍上面过去、落脚的地方要能站；落地才能做动作；别人看得到你在飞
+// 飞（#713、#788）：和魔兽一样悬停。只有写了 fly 的地图可以；高度在协议里，服务器核对；碰到东西挡住；落地才能做动作
 import './_static-cache.js'; // 起服务器的共用压好的静态档
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,239 +6,240 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { Room, posAt, airborne, walkable, clearPath, edgeAt, flyPath, flyLand, flownAt, flyWait, flyHeight, flyHigh, FLY_HIGH as HIGH } from '../shared/room.js';
-import { PROTOCOL, FLY_SPEED, WALK_SPEED, MOVE_PER_SEC, setWorld } from '../shared/rules.js';
+import { Room, airborne, walkable, edgeAt, flownAt, glide, flyRoute, landRoute, legMs, takeLeg, solidAt, groundAt } from '../shared/room.js';
+import { PROTOCOL, FLY_SPEED, FLY_LIFT, FLY_UP, WALK_SPEED, MOVE_PER_SEC, setWorld } from '../shared/rules.js';
 import { buildWorld } from '../shared/world.js';
 import { buildBamboo } from '../shared/bamboo.js';
 import { buildMountain } from '../shared/land.js';
 import { buildSumeru } from '../shared/sumeru.js';
-import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
+import { buildTrayastrimsa, PALACE as INDRA } from '../shared/trayastrimsa.js';
 import { buildYama } from '../shared/yama.js';
-import { buildTushita, PALACE, WALL, WALL_OUT, wallRing, TOWER, THRONE, MANI, PILLAR_AT } from '../shared/tushita.js';
+import { buildTushita, TOWER } from '../shared/tushita.js';
+import { buildNirmanarati } from '../shared/nirmanarati.js';
+import { buildParanirmita } from '../shared/paranirmita.js';
 import { buildNaga } from '../shared/naga.js';
 import { record, decode, REC } from '../shared/wire.js';
 import { start } from '../server/main.js';
 import './_browser-paths.js';
 import { cpuMs } from './_cpu-ms.js';
 
-const { flySpot, flyTarget } = await import('../public/steer.js');
+const { createPilot, flyAhead } = await import('../public/steer.js');
 const { createWalker } = await import('../public/walk.js');
-const { createFlights, cameraRise } = await import('../public/scene3d/flight.js');
+const { createFlights, flySpotOf, openArm } = await import('../public/scene3d/flight.js');
 
-const T = buildTrayastrimsa();
+const T = buildTrayastrimsa(), HEAVENS = { sumeru: buildSumeru(), trayastrimsa: T, yama: buildYama(), tushita: buildTushita(), nirmanarati: buildNirmanarati(), paranirmita: buildParanirmita(), naga: buildNaga() };
 afterEach(() => setWorld());
-const events = (r) => r.events.filter((e) => e.a === 'move');
-const reason = (r) => r.reply[0]?.reason;
-function setup(map = 'trayastrimsa') {
-  const clock = { t: Date.UTC(2026, 11, 30) };
-  const room = new Room({ now: () => clock.t, maps: { [map]: { trayastrimsa: T, naga: buildNaga(), nalanda: buildWorld() }[map], sumeru: buildSumeru() } });
-  const join = (n, at) => { const p = room.join(`flyer${n}abcdefghijklmnopqrstu`).person; p.x = p.dx = at.x; p.z = p.dz = at.z; p.mt = clock.t; return p; };
-  const fly = (p, x, z) => room.move(p.id, x, z, false, undefined, true);
-  return { clock, room, join, fly };
+const events = (r) => r.events.filter((e) => e.a === 'move'), reason = (r) => r.reply[0]?.reason;
+function setup(map = 'trayastrimsa', world = HEAVENS[map]) {
+  const clock = { t: Date.UTC(2026, 11, 30) }, room = new Room({ now: () => clock.t, maps: { [map]: world, ...(map === 'sumeru' ? {} : { sumeru: HEAVENS.sumeru }) } });
+  const join = (n, at, h) => { const p = room.join(`flyer${n}abcdefghijklmnopqrstu`).person; Object.assign(p, { x: at.x, dx: at.x, z: at.z, dz: at.z, mt: clock.t }, h === undefined ? {} : { fly: true, land: false, h, dh: h }); return p; };
+  const move = (p, m) => room.move(p.id, m.x, m.z, m.interruptWorship === true, undefined, { fly: true, ...m }), at = (p) => flownAt(p, clock.t);
+  return { clock, room, join, move, at };
 }
-const SOUTH = { x: 0, z: 201 }, NORTH = { x: 0, z: -201 };
+const SOUTH = { x: 60, z: 209 }; // 城南的空地
 
-test('哪些地图能飞：天上四处、龙宫的海里（#762）；寺院、竹林、山水不行，回 nofly，人不动', () => {
-  for (const w of [buildSumeru(), T, buildYama(), buildTushita(), buildNaga()]) assert.equal(w.fly, true);
+test('哪些地图能飞：天上六处和龙宫；人间的寺回 nofly、人不动，走路照旧', () => {
+  for (const [k, w] of Object.entries(HEAVENS)) { assert.equal(w.fly, true, k); assert.ok(Number.isFinite(w.flyHigh) && w.flySolid.length && w.elevation, k); }
   for (const w of [buildWorld(), buildBamboo(), buildMountain()]) assert.ok(!w.fly);
-  for (const map of ['nalanda']) {
-    const { room, fly } = setup(map), p = room.join('flyerabcdefghijklmnopqrstu').person, x = p.x, z = p.z;
-    const r = fly(p, x, z - 1);
-    assert.equal(reason(r), 'nofly'); assert.equal(r.events.length, 0); assert.deepEqual([p.dx, p.dz], [x, z]);
+  const { clock, room, move } = setup('nalanda', buildWorld()), p = room.join('flyerabcdefghijklmnopqrstu').person, { x, z } = p;
+  for (const m of [{ h: 4 }, { x, z: z - 1, h: 4 }, { x, z: z - 1 }, { land: true }]) { const r = move(p, m); assert.equal(reason(r), 'nofly'); assert.equal(r.events.length, 0); }
+  assert.deepEqual([p.dx, p.dz], [x, z]);
+  assert.deepEqual(events(room.move(p.id, x, z - 1)), [{ t: 'ev', a: 'move', id: p.id, x, z: Math.round((z - 1) * 100) / 100 }]); clock.t += 1000 / WALK_SPEED + 1; assert.equal(p.h, undefined); assert.ok(!('fly' in room.pub(p)));
+});
+
+test('起飞、悬停、平飞、降落：没人碰就一直停在那个高度；平飞高度一点不变；落地以后照旧走路', () => {
+  const { clock, room, join, move, at } = setup(), p = join(1, SOUTH);
+  assert.equal(reason(move(p, { x: 60, z: 190 })), 'blocked', '站在地上没写高度：不起飞');
+  assert.deepEqual(events(move(p, { h: FLY_UP })), [{ t: 'ev', a: 'move', id: p.id, x: 60, z: 209, fly: true, h: 4 }]);
+  let last = 0; for (let k = 0; k < 40; k++) { clock.t += 50; const h = at(p).h; assert.ok(h >= last && h - last <= FLY_LIFT * .05 + 1e-9); last = h; }
+  assert.equal(last, 4); clock.t += 3600e3; assert.deepEqual(at(p), { x: 60, z: 209, h: 4 }); assert.ok(airborne(p, clock.t), '一小时以后还在');
+  move(p, { x: 90, z: 209 }); const t0 = clock.t; assert.equal(p.dh, 4);
+  while (clock.t - t0 < 30 / FLY_SPEED * 1000) { const c = at(p); assert.equal(c.h, 4); assert.ok(Math.abs(c.x - 60 - FLY_SPEED * (clock.t - t0) / 1000) < 1e-9); clock.t += 100; }
+  assert.deepEqual(at(p), { x: 90, z: 209, h: 4 });
+  assert.equal(reason(room.move(p.id, 90, 208)), 'fly', '在空中不能走');
+  assert.deepEqual(events(move(p, { land: true })), [{ t: 'ev', a: 'move', id: p.id, x: 90, z: 209, fly: true }]);
+  assert.ok(legMs(p) > 1000 && legMs(p) < 2500, `${legMs(p)}`); clock.t += legMs(p) - 1; assert.ok(airborne(p, clock.t)); clock.t += 2; assert.ok(!airborne(p, clock.t)); assert.ok(!('fly' in room.pub(p)));
+  assert.equal(events(room.move(p.id, 90, 208)).length, 1);
+});
+
+test('放开按键：没写的那一样停在服务器的此刻，不会弹回去；升降和平飞互不影响', () => {
+  const { clock, join, move, at } = setup(), p = join(1, SOUTH, 40);
+  move(p, { x: 60, z: 150, h: 92 }); clock.t += 1000; let c = at(p); assert.ok(c.h > 46 && c.z < 196);
+  move(p, { x: 60, z: 150 }); assert.ok(Math.abs(p.dh - c.h) < .006, '放开空格：停在这个高度'); assert.equal(p.dz, 150);
+  clock.t += 500; c = at(p); move(p, {}); assert.deepEqual([p.dx, p.dz], [c.x, Math.round(c.z * 100) / 100]); clock.t += 5000; assert.ok(Math.abs(at(p).z - c.z) < .01 && Math.abs(at(p).h - c.h) < .01);
+});
+
+test('超速：送多远、送多密，每秒最多平飞 14 米、升降 7 米；每秒最多 4 次', () => {
+  const { clock, join, move, at } = setup(), p = join(1, { x: 0, z: 208 }, 45); let q = at(p), ok = 0;
+  for (let k = 0; k < 200; k++) { const r = move(p, { x: (k % 2 ? 1e6 : -1e6), z: 0, h: k % 3 ? 1e9 : 0 }); if (r.events.length) ok++; else assert.equal(reason(r), 'rate'); clock.t += 50; const c = at(p); assert.ok(Math.hypot(c.x - q.x, c.z - q.z) <= FLY_SPEED * .05 + .02, `${k}`); assert.ok(Math.abs(c.h - q.h) <= FLY_LIFT * .05 + .02); q = c; }
+  assert.ok(ok <= MOVE_PER_SEC * 10 + 1, `${ok}`);
+  for (const m of [{ x: NaN, z: 0 }, { x: '1', z: 2 }, { x: 0, z: Infinity }, { h: NaN }, { h: 'a' }, { x: 0, z: 0, h: null }]) { clock.t += 2000; assert.equal(reason(move(p, m)), 'blocked', JSON.stringify(m)); }
+});
+
+test('超高、出界：到天花板、范围的边就停；广播的是真的到得了的地方', () => {
+  for (const [k, w] of Object.entries(HEAVENS)) {
+    const { clock, join, move, at } = setup(k), s = k === 'naga' ? { x: 0, z: -92 } : w.spawn, p = join(1, s);
+    move(p, { h: 1e4 }); clock.t += 60e3; const top = at(p).h; assert.ok(top <= w.flyHigh + 1e-9 && top > groundAt(s.x, s.z, w) + 3, `${k} ${top}`);
+    for (const [x, z] of [[1e5, 0], [-1e5, 1e5], [0, -1e5], [1e5, 1e5]]) {
+      const e = events(move(p, { x, z }))[0]; assert.ok(Math.abs(e.x) < 400 && Math.abs(e.z) < 520, JSON.stringify(e)); clock.t += 60e3; const c = at(p); assert.deepEqual([c.x, c.z, c.h], [e.x, e.z, e.h]); assert.ok(!solidAt(c.x, c.z, c.h, w), k);
+    }
   }
 });
 
-test('从墙和殿上面飞过去：走不过去的直线飞得过；照 FLY_SPEED 算位置；落地以后走路照旧', () => {
-  const { clock, room, join, fly } = setup(), p = join(1, SOUTH);
-  assert.ok(!clearPath(SOUTH, NORTH, T)); assert.equal(reason(room.move(p.id, NORTH.x, NORTH.z)), 'blocked');
-  assert.deepEqual(events(fly(p, NORTH.x, NORTH.z)), [{ t: 'ev', a: 'move', id: p.id, x: 0, z: -201, fly: true }]);
-  clock.t += 3000;
-  assert.ok(Math.abs(room.where(p.id).z - (201 - 3 * FLY_SPEED)) < 1e-9); assert.equal(room.pub(p).fly, true);
-  clock.t += 402 / FLY_SPEED * 1000 - 3000 + 1;
-  assert.deepEqual(room.where(p.id), NORTH); assert.ok(!airborne(p, clock.t)); assert.ok(!('fly' in room.pub(p)));
-  const ev = events(room.move(p.id, 0, -199)); assert.deepEqual(ev, [{ t: 'ev', a: 'move', id: p.id, x: 0, z: -199 }]);
-  clock.t += 500; assert.ok(Math.abs(room.where(p.id).z - (-201 + WALK_SPEED / 2)) < 1e-9);
+test('穿墙：低处撞城墙停在墙前，升到墙顶上面就过得去；悬停在屋顶上再往下，停在屋顶', () => {
+  const { clock, join, move, at } = setup(), p = join(1, { x: 24, z: 160 }, 10);
+  let e = events(move(p, { x: 24, z: 80 }))[0]; assert.ok(e.z > 129 && e.z < 131.5, JSON.stringify(e)); assert.equal(e.h, 10); clock.t += 9000;
+  move(p, { h: 34 }); clock.t += 9000; e = events(move(p, { x: 24, z: 118.5 }))[0]; assert.equal(e.z, 118.5); clock.t += 9000;
+  e = events(move(p, { h: 1 }))[0]; assert.ok(e.h > 33.5 && e.h < 33.8, JSON.stringify(e)); assert.equal(reason(move(p, { land: true })), 'blocked', '脚下是墙，不能直着落');
+  const q = join(2, { x: 0, z: INDRA.z + 60 }, 30), palace = events(move(q, { x: 0, z: INDRA.z - 60 }))[0]; assert.ok(palace.z > INDRA.z + 20, JSON.stringify(palace));
 });
 
-test('终点在障碍里、不是数字：回 blocked，原来那一段照样飞', () => {
-  const { clock, room, join, fly } = setup(), p = join(1, SOUTH), stone = Object.values(T.blocks)[0];
-  fly(p, 0, 40); clock.t += 1100;
-  const mid = [stone.reduce((s, q) => s + q[0], 0) / stone.length, stone.reduce((s, q) => s + q[1], 0) / stone.length];
-  for (const [x, z] of [mid, [NaN, 0], ['1', 2]]) assert.equal(reason(fly(p, x, z)), 'blocked');
-  assert.deepEqual([p.dx, p.dz, p.fly], [0, 40, true]);
+test('坡和山：须弥山平着飞撞到宝阶就停，边升边飞就上得去；最后停的地方都在地面上面', () => {
+  const w = HEAVENS.sumeru, { clock, join, move, at } = setup('sumeru'), p = join(1, { x: 0, z: 20 }, 4);
+  const e = events(move(p, { x: 0, z: -200 }))[0]; assert.ok(e.z < 0 && e.z > -20 && e.h === 4, JSON.stringify(e)); clock.t += 60e3;
+  move(p, { h: 138 }); clock.t += 60e3; assert.equal(events(move(p, { x: 0, z: -490 }))[0].z, -490); clock.t += 60e3; move(p, { land: true }); clock.t += legMs(p) + 1; assert.ok(!airborne(p, clock.t) && w.elevation(0, -490) === 120);
+  const side = glide({ x: 0, z: -30, h: 20 }, { x: 60, z: -30, h: 20 }, w); assert.ok(side.x < 14, '宝阶两边的栏、石壁');
 });
 
-test('活动范围（#718）：没写 flyBounds 用 walk 的外框；飞出去的拉回最近的落脚处；途中也不能飞出范围', () => {
-  const { clock, room, join, fly } = setup(), p = join(1, SOUTH);
-  const e = events(fly(p, 30, -500))[0]; assert.ok(walkable(e.x, e.z, T)); assert.ok(Math.abs(e.x - 30) < 1 && e.z < -205, JSON.stringify(e));
-  assert.deepEqual([p.dx, p.dz], [e.x, e.z], '广播的就是真正的落点');
-  const Y = buildYama(), xs = Y.walk.map((q) => q[0]), at = flyLand(Y.spawn, { x: 900, z: -20 }, Y); // 三片云：外框里大半不能站
-  assert.ok(flyPath(Y.spawn, at, Y) && at.x <= Math.max(...xs));
-  for (const far of [[1e9, 1e9], [-1e6, 0], [0, 1e6]]) { const q = flyLand(SOUTH, { x: far[0], z: far[1] }, T); assert.ok(q && walkable(q.x, q.z, T)); }
-  // 凹形的范围：两条手臂之间是远景，不能抄近路穿过去
-  const box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], U = { ...T, flySolid: undefined, flyOver: undefined, walk: box(-50, -50, 50, 50), blocks: {}, objects: {}, flyBounds: [[-40, -40], [-20, -40], [-20, 20], [20, 20], [20, -40], [40, -40], [40, 40], [-40, 40]] };
-  const L = { x: -30, z: -30 }, R = { x: 30, z: -30 };
-  assert.ok(!flyPath(L, R, U)); assert.ok(flyPath(L, { x: -30, z: 30 }, U)); assert.ok(!flyPath(L, { x: 0, z: 0 }, U), '范围外就算能站也不落'); assert.ok(flyPath({ x: 45, z: 45 }, { x: 30, z: 30 }, U), '走到范围外的人飞得回来');
-  const c = flyLand(L, { x: 0, z: -30 }, U); assert.ok(c.x < -19.9 && Math.abs(c.z + 30) < 1.1 && flyPath(L, c, U), JSON.stringify(c));
-  const far = flySpot(L, { x: 1, z: 0 }, 1e4, { w: U }); assert.ok(far.x <= -20, '点天空也不会越过去');
-  const r2 = new Room({ now: () => clock.t, maps: { u: U } }), q = r2.join('flyerabcdefghijklmnopqrstu').person; Object.assign(q, { x: -30, dx: -30, z: -30, dz: -30 });
-  assert.equal(reason(r2.move(q.id, 30, -30, false, undefined, true)), 'blocked'); assert.equal(r2.move(q.id, 0, -30, false, undefined, true).events.length, 1); assert.ok(q.dx <= -20);
+test('随机乱飞两千步：从来不在高物里、地面下、范围外、天花板上；半路改主意也一样', () => {
+  let s = 11; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (const [k, w] of Object.entries(HEAVENS)) {
+    const { clock, join, move, at } = setup(k), start0 = k === 'naga' ? { x: 0, z: -92 } : w.spawn, p = join(1, start0); move(p, { h: groundAt(start0.x, start0.z, w) + 4 }); let far = 0;
+    for (let i = 0; i < 300; i++) {
+      clock.t += 300 + rnd() * 3000; const c = at(p), r = move(p, rnd() < .15 ? {} : { x: c.x + (rnd() - .5) * 200, z: c.z + (rnd() - .5) * 200, ...(rnd() < .5 ? { h: c.h + (rnd() - .45) * 60 } : {}) }); assert.equal(r.reply.length, 0, k);
+      for (let t = 0, T = Math.min(4000, legMs(p)); t <= T; t += 90) { const q = flownAt(p, clock.t + t); far = Math.max(far, Math.hypot(q.x - start0.x, q.z - start0.z)); assert.ok(!(solidAt(q.x, q.z, q.h + .1, w, .3) && solidAt(q.x, q.z, q.h - .1, w, .3)), `${k} ${i} ${JSON.stringify(q)}`); assert.ok(q.h > groundAt(q.x, q.z, w) + .5, `${k} ${i} ${JSON.stringify(q)} 地 ${groundAt(q.x, q.z, w)}`); assert.ok(q.h <= w.flyHigh + .01); }
+    }
+    assert.ok(far > 40, `${k} 只飞了 ${far} 米`);
+  }
 });
 
-test('飞的时候可以改目的地，不能改成走；限流和走路同一条', () => {
-  const { clock, room, join, fly } = setup(), p = join(1, SOUTH);
-  fly(p, 0, 40); clock.t += 1000;
-  const at = room.where(p.id);
-  assert.equal(reason(room.move(p.id, 0, 150)), 'fly'); assert.deepEqual([p.dx, p.dz], [0, 40]);
-  assert.equal(events(fly(p, 50, 50)).length, 1);
-  assert.deepEqual([p.x, p.z], [at.x, at.z], '从此刻的位置接着飞');
-  let ok = 1; for (let i = 0; i < 6; i++) if (events(fly(p, 50, 50 - i)).length) ok++;
-  assert.equal(ok, MOVE_PER_SEC); const no = fly(p, 0, 60).reply[0]; assert.equal(no.reason, 'rate'); assert.ok(no.wait > 0);
+test('每张图从到达的地方都飞得起来；大半走得到的地方都飞得起来，殿里、塔里不行', () => {
+  let s = 3; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, out = {};
+  for (const [k, w] of Object.entries(HEAVENS)) {
+    const { room } = setup(k), xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]), up = (x, z) => !!room.flight({ x, z }, { x, z }, { h: Math.min(w.flyHigh, groundAt(x, z, w) + 4) }, w);
+    if (k !== 'naga') for (const a of [w.spawn, ...Object.values(w.arrive || {})]) assert.ok(up(a.x, a.z), `${k} ${JSON.stringify(a)}`);
+    let n = 0, ok = 0; while (n < 600) { const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs)); if (!walkable(x, z, w)) continue; n++; if (up(x, z)) ok++; }
+    out[k] = Math.round(ok / n * 100); assert.ok(ok / n > .6, `${k} ${ok}/${n}`);
+  }
+  console.log('走得到的地方有百分之几飞得起来', JSON.stringify(out));
+  assert.equal(reason(setup().move(setup().join(1, { x: 0, z: 11 }), { h: 4 })), undefined); const { join, move } = setup(); assert.equal(reason(move(join(1, { x: 0, z: 11 }), { h: 4 })), 'blocked', '善法堂里面');
+});
+
+test('降落：脚下能站就直着落；脚下是屋顶、池、海就飞到最近能站的地方；不会落进尽头的入口', () => {
+  assert.deepEqual(landRoute({ ...SOUTH, h: 30 }, T), [{ fly: true, x: 60, z: 209, land: true }]);
+  for (const [k, w, a] of [['trayastrimsa', T, { x: 0, z: INDRA.z, h: 91 }], ['trayastrimsa', T, { x: -230, z: 150, h: 60 }], ['tushita', HEAVENS.tushita, { x: TOWER.x, z: TOWER.z + 20, h: 13 }], ['yama', HEAVENS.yama, { x: -34, z: 24, h: 50 }]]) {
+    const { clock, join, move, at } = setup(k), p = join(1, a, a.h), legs = landRoute(a, w); assert.ok(legs?.length > 1, k);
+    for (const m of legs) { assert.equal(events(move(p, m)).length, 1); if (m.x !== undefined) assert.deepEqual([p.dx, p.dz], [m.x, m.z]); clock.t += legMs(p) + 1; }
+    assert.ok(!airborne(p, clock.t)); const c = at(p); assert.ok(walkable(c.x, c.z, w) && !edgeAt(c, w), JSON.stringify(c));
+    assert.ok(Math.hypot(c.x - a.x, c.z - a.z) < 60);
+  }
+  const t = cpuMs(); for (let i = 0; i < 20; i++) landRoute({ x: 0, z: INDRA.z, h: 91 }, T); console.log('找降落处', ((cpuMs() - t) / 20).toFixed(1), '毫秒');
+});
+
+test('导航走过去：在空中先升到过得去的高度、平飞、落在出口的带子里', () => {
+  for (const [k, from, to] of [['trayastrimsa', { ...SOUTH, h: 4 }, { x: 0, z: -211.5 }], ['sumeru', { x: 0, z: 20, h: 4 }, { x: 0, z: -495 }]]) {
+    const w = HEAVENS[k], legs = flyRoute(from, to, w), { clock, join, move, at } = setup(k), p = join(1, from, from.h); assert.ok(legs, k);
+    for (const m of legs) { assert.equal(move(p, m).reply.length, 0); clock.t += legMs(p) + 1; }
+    assert.ok(!airborne(p, clock.t) && edgeAt(at(p), w)); console.log(k, '飞到出口', JSON.stringify(legs));
+  }
+  assert.equal(flyRoute({ ...SOUTH, h: 4 }, { x: 0, z: INDRA.z }, T), null);
+});
+
+test('导航：比天花板高的东西挡在中间就转一次弯；出口在门洞里就在外面降低再飞进去；兜率天从落脚处、忉利天随便哪里都不用落地改走', () => {
+  let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (const [k, to, near] of [['tushita', { x: -116, z: -225.5 }, true], ['trayastrimsa', { x: 0, z: 211 }, false]]) {
+    const w = HEAVENS[k]; for (let n = 0; n < 25;) {
+      const a = near ? { x: rnd() * 2 - 1, z: 230 + rnd() * 2 } : { x: rnd() * 400 - 200, z: rnd() * 400 - 200 }; if (!walkable(a.x, a.z, w)) continue;
+      const { clock, join, move, at } = setup(k), p = join(1, a); move(p, { h: groundAt(a.x, a.z, w) + 4 }); clock.t += 4000; n++; if (!airborne(p, clock.t)) continue; // 殿里起飞不了
+      const legs = flyRoute(at(p), to, w); assert.ok(legs, `${k} ${JSON.stringify(a)}`);
+      for (const m of legs) { assert.equal(move(p, m).reply.length, 0, k); if (m.x !== undefined) assert.deepEqual([p.dx, p.dz], [m.x, m.z], `${k} ${JSON.stringify([a, m])}`); clock.t += legMs(p) + 300; }
+      assert.ok(!airborne(p, clock.t) && edgeAt(at(p), w), k);
+    }
+  }
+});
+
+test('檐下起飞：头顶有东西就停在它下面（头不过 3.1 米），平着飞出来才升得上去；按着空格和 W 也出得来', () => {
+  let s = 7, n = 0; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 6000 && n < 12; i++) {
+    const a = { x: rnd() * 400 - 200, z: rnd() * 400 - 200 }; if (!walkable(a.x, a.z, T) || !solidAt(a.x, a.z, 1, T, .4)) continue;
+    const { clock, join, move, at } = setup(), p = join(1, a); if (!move(p, { h: 40 }).events.length) continue; n++; clock.t += 9000; assert.ok(at(p).h + 1.8 <= 3.11, JSON.stringify([a, at(p)]));
+  }
+  assert.ok(n >= 8, `${n}`); const b = browser({ x: -95.6, z: 90 }), out = Math.PI * 1.5; assert.ok(solidAt(-95.6, 80, 1, T, .4)); b.p.z = b.p.dz = b.me.z = b.me.dz = 80; b.turn(out); b.held.add('Space'); b.held.add('KeyW'); b.wait(7000); assert.ok(b.at().h > 10 && b.at().x > -95, JSON.stringify(b.at()));
 });
 
 test('在空中不能礼拜、合掌、鞠躬、坐下、从入口换图；落地就可以；也不能向天上的人鞠躬', () => {
-  const { clock, room, join, fly } = setup(), p = join(1, { x: 0, z: 204.5 }), q = join(2, { x: 1, z: 204.5 });
-  fly(p, 0, 211);
+  const { clock, room, join, move } = setup(), p = join(1, { x: 0, z: 211 }), q = join(2, { x: 1, z: 210 }); move(p, { h: 4 }); clock.t += 5000;
   for (const a of ['worship', 'gassho', 'muyu']) assert.equal(reason(room.act(p.id, a)), 'fly', a);
-  assert.equal(reason(room.act(p.id, 'bow', { to: q.id })), 'fly');
-  assert.equal(reason(room.act(q.id, 'bow', { to: p.id })), 'far');
+  assert.equal(reason(room.act(p.id, 'bow', { to: q.id })), 'fly'); assert.equal(reason(room.act(q.id, 'bow', { to: p.id })), 'far');
   const sit = room.setState(p.id, { sitting: true }); assert.equal(sit.reply[0].reason, 'fly'); assert.ok(!p.sitting && !sit.events.length);
-  clock.t += 440; assert.ok(edgeAt(posAt(p, clock.t), T)); assert.equal(reason(room.go(p.id, 'sumeru')), 'fly', '从入口上面飞过去不算走进去');
-  clock.t += 200; assert.equal(room.act(p.id, 'gassho').events.length, 1);
-  assert.equal(room.go(p.id, 'sumeru').from, 'trayastrimsa'); assert.equal(p.fly, false);
+  assert.equal(reason(room.go(p.id, 'sumeru')), 'fly'); move(p, { land: true }); assert.equal(reason(room.act(p.id, 'gassho')), 'fly', '还没落到地上'); clock.t += legMs(p) + 1;
+  assert.equal(room.act(p.id, 'gassho').events.length, 1); assert.equal(room.go(p.id, 'sumeru').from, 'trayastrimsa'); assert.equal(p.fly, false); assert.equal(flownAt(p, clock.t).h, undefined);
 });
 
 test('静坐、礼拜中起飞和走路同一套：坐着飞 = 起身；三拜要带中断', () => {
-  const { room, join, fly } = setup(), p = join(1, SOUTH);
-  room.setState(p.id, { sitting: true });
-  assert.deepEqual(fly(p, 0, 195).events.map((e) => e.a), ['state', 'move']);
-  const q = join(2, SOUTH); room.act(q.id, 'worship');
-  assert.equal(reason(fly(q, 0, 195)), 'worship'); assert.equal(events(room.move(q.id, 0, 195, true, undefined, true)).length, 1);
+  const { room, join, move } = setup(), p = join(1, SOUTH); room.setState(p.id, { sitting: true });
+  assert.deepEqual(move(p, { h: 4 }).events.map((e) => e.a), ['state', 'move']);
+  const q = join(2, SOUTH); room.act(q.id, 'worship'); assert.equal(reason(move(q, { h: 4 })), 'worship'); assert.equal(events(move(q, { h: 4, interruptWorship: true })).length, 1);
 });
 
-test('飞到一半重启：存的是落脚的地方，不会停在殿里；断线重连看到的照样在飞', () => {
-  const { clock, room, join, fly } = setup(), p = join(1, SOUTH);
-  fly(p, NORTH.x, NORTH.z); clock.t += 19400;
-  assert.ok(!walkable(room.where(p.id).x, room.where(p.id).z, T), '正在障碍上面');
-  room.disconnect(p.id); clock.t += 100; room.join(p.token);
-  assert.equal(room.snapshot(p.id).people[0].fly, true);
-  const saved = JSON.parse(JSON.stringify(room)), back = new Room({ now: () => clock.t, maps: { trayastrimsa: T } });
-  back.restore(saved); assert.deepEqual(back.where(p.id), NORTH);
+test('断线重连、换设备：高度还在；重启：照样悬停在那里；那里不能待了就落在附近能站的地方', () => {
+  const { clock, room, join, move } = setup(), p = join(1, SOUTH, 50); move(p, { x: 60, z: 100 }); clock.t += 5000;
+  room.disconnect(p.id); clock.t += 100; assert.ok(room.join(p.token).resumed); const me = room.snapshot(p.id).people[0]; assert.deepEqual([me.fly, me.h, me.dh], [true, 50, 50]); assert.ok(Math.abs(me.z - (209 - 5.1 * FLY_SPEED)) < .02);
+  const saved = JSON.parse(JSON.stringify(room)), load = (d) => { const back = new Room({ now: () => clock.t, maps: { trayastrimsa: T } }); back.restore(d); return back.people.get(p.id); };
+  const r = load(saved); assert.deepEqual([r.fly, r.h, r.dh, r.x, r.z], [true, 50, 50, me.x, me.z]); assert.ok(airborne(r, clock.t + 1e6));
+  for (const bad of [{ x: 0, z: INDRA.z, h: 30 }, { ...SOUTH, h: 500 }, { ...SOUTH, h: 'x' }]) { const d = structuredClone(saved); Object.assign(d.people[0], bad); const q = load(d); assert.equal(q.fly, false); assert.ok(walkable(q.x, q.z, T)); assert.ok(Math.hypot(q.x - bad.x, q.z - bad.z) < 60); }
 });
 
-test('线上格式：飞是记录 7（长度和走一样），join 用旗标 64；走路的字节一个都没变', () => {
-  const hex = (u) => Buffer.from(u).toString('hex');
-  const walk = { t: 'ev', a: 'move', id: 'abcdefgh', x: 1.25, z: -2 }, fly = { ...walk, fly: true };
-  assert.equal(hex(record(walk)), '0108' + '6162636465666768' + '0000007d' + 'ffffff38');
-  assert.equal(hex(record(fly)), '0708' + '6162636465666768' + '0000007d' + 'ffffff38');
-  const p = { id: 'ab', seat: 300, color: 5, n: 1234, sitting: false, away: false, x: 0.01, z: -0.01, dx: 10, dz: -10.5, fly: true };
-  assert.equal(hex(record({ t: 'ev', a: 'join', p })), '0202' + '6162' + '012c' + '05' + '04d2' + '40' + '00000001' + 'ffffffff' + '000003e8' + 'fffffbe6');
-  for (const o of [walk, fly, { t: 'ev', a: 'join', p }, { t: 'ev', a: 'join', p: { ...p, tg: 2 }, l: 1 }]) { const r = record(o); assert.notEqual(r[0], REC.JSON); assert.deepEqual(decode(r), [o]); }
-  for (const o of [{ ...walk, fly: 1 }, { t: 'ev', a: 'join', p: { ...p, fly: false } }]) { const r = record(o); assert.equal(r[0], REC.JSON); assert.deepEqual(decode(r), [o]); }
+test('线上格式：悬停是记录 8（比走多 2 字节），降落是 7；在空中的 join 多 4 字节；走路的字节一个都没变', () => {
+  const hex = (u) => Buffer.from(u).toString('hex'), walk = { t: 'ev', a: 'move', id: 'abcdefgh', x: 1.25, z: -2 }, land = { ...walk, fly: true }, fly = { ...land, h: -12.34 };
+  assert.equal(hex(record(walk)), '0108' + '6162636465666768' + '0000007d' + 'ffffff38'); assert.equal(hex(record(land)), '0708' + '6162636465666768' + '0000007d' + 'ffffff38'); assert.equal(hex(record(fly)), '0808' + '6162636465666768' + '0000007d' + 'ffffff38' + 'fb2e');
+  const on = { id: 'ab', seat: 300, color: 5, n: 1234, sitting: false, away: false, x: 0.01, z: -0.01, dx: 10, dz: -10.5 }, p = { ...on, fly: true, h: 4, dh: 66 }, join = (q, l) => ({ t: 'ev', a: 'join', p: q, ...(l ? { l } : {}) });
+  assert.equal(hex(record(join(on))), '0202' + '6162' + '012c' + '05' + '04d2' + '00' + '00000001' + 'ffffffff' + '000003e8' + 'fffffbe6'); assert.equal(hex(record(join(p))), '0202' + '6162' + '012c' + '05' + '04d2' + '40' + '00000001' + 'ffffffff' + '000003e8' + 'fffffbe6' + '0190' + '19c8');
+  const down = { ...p }; delete down.dh;
+  for (const o of [walk, land, fly, join(on), join(p), join(down), join({ ...p, tg: 2 }, 1), join({ ...down, tg: 1 })]) { const r = record(o); assert.notEqual(r[0], REC.JSON); assert.deepEqual(decode(r), [o]); assert.deepEqual(decode(Buffer.concat([r, record(walk)])), [o, walk]); }
+  for (const o of [{ ...fly, h: 400 }, { ...fly, h: 1.234 }, { ...walk, h: 2 }, join({ ...p, fly: false }), join({ ...p, h: 1e4 })]) { const r = record(o); assert.equal(r[0], REC.JSON); assert.deepEqual(decode(r), [o]); }
+  for (let k = 1; k < 20; k++) decode(record(join(p)).subarray(0, 30 - k)); // 拆到一半不抛错
 });
 
-test('点哪里落哪里：能站就是那里；点到殿上落在旁边；点天空落在那个方向最远处，不会落进尽头的入口', () => {
-  assert.deepEqual(flyTarget(SOUTH, { x: 5, z: 40 }, T), { x: 5, z: 40 });
-  const roof = flyTarget(SOUTH, { x: 0, z: 0 }, T); assert.ok(walkable(roof.x, roof.z, T) && Math.hypot(roof.x, roof.z) < 30);
-  const far = flySpot(SOUTH, { x: 0, z: -1 }, 1e4, { w: T }); assert.ok(far.z < -200 && far.z > -210 && !edgeAt(far, T));
-  const out = flyTarget(SOUTH, { x: 0, z: -400 }, T); assert.deepEqual(out, far);
-  assert.ok(edgeAt(flySpot(SOUTH, { x: 0, z: -1 }, 1e4, { w: T, edges: true }), T), '按着键往前飞，和走路一样进得去');
-  assert.equal(flySpot({ x: 0, z: 211.9 }, { x: 0, z: 1 }, 1e4, { w: T }), null);
+// ---------- 浏览器这边 ----------
+// 假的浏览器：自己的人照收到的 ev:move 更新（takeLeg），和 app.js 一样；一趟来回 lag 毫秒
+function browser(from, h, map = 'trayastrimsa', lag = 0) {
+  const { clock, room, join } = setup(map), p = join(1, from, h), me = { ...p }, held = new Set(), sent = [], later = []; setWorld({ map }); let yaw = 0, retry = null;
+  const run = () => { while (later.length && later[0].at <= clock.t) later.shift().go(); };
+  const send = (m) => { sent.push(m); later.push({ at: clock.t + lag / 2, go: () => { const r = room.move(p.id, m.x, m.z, false, undefined, { fly: true, ...m }); later.push({ at: clock.t + lag / 2, go: () => { for (const e of events(r)) takeLeg(me, e, clock.t); if (r.reply[0]?.reason === 'rate') retry(r.reply[0].wait); } }); } }); later.sort((a, b) => a.at - b.at); if (!lag) { run(); run(); } };
+  const pilot = createPilot({ me: () => me, yaw: () => yaw, held, send, ms: () => 280, turned: (a, b) => Math.hypot(a.x - b.x, a.z - b.z) > .17, now: () => clock.t, time: () => clock.t }); retry = pilot.retry;
+  return { me, p, held, sent, pilot, clock, turn: (v) => { yaw = v; }, at: () => flownAt(me, clock.t), real: () => flownAt(p, clock.t), wait(ms, each) { for (let k = 0; k < ms; k += 50) { clock.t += 50; run(); if (k % 150 === 0) pilot.step(); each?.(); } } };
+}
+test('空格：点一下升到平常的高度；按住一直升，放开就停；X 往下，到地上就落地；W 平着飞高度不变', () => {
+  const b = browser(SOUTH); const press = (k) => { b.held.add(k); b.pilot.step(); }, up = (k) => { b.held.delete(k); b.pilot.step(); };
+  press('Space'); b.wait(100); up('Space'); b.wait(3000); assert.equal(b.at().h, FLY_UP);
+  press('Space'); b.wait(2000); up('Space'); const h = b.at().h; assert.ok(h > 15 && h < 20, `${h}`); b.wait(4000); assert.ok(Math.abs(b.at().h - h) < .02);
+  const n = b.sent.length; press('KeyW'); b.wait(1000, () => assert.ok(Math.abs(b.at().h - h) < .02)); up('KeyW'); const z = b.at().z; assert.ok(z < 196 && z > 193, `${z}`); assert.equal(b.sent.length - n, 2, '按下、放开各一次');
+  press('KeyX'); b.wait(8000); console.log('树上停在', JSON.stringify(b.at())); assert.ok(b.at().h > 12); up('KeyX'); press('KeyS'); b.wait(1000); up('KeyS'); b.wait(300); // 底下是行树：停在树顶上；退回空地再降
+  press('KeyX'); b.wait(8000); assert.equal(b.at().h, undefined, '落地了'); up('KeyX'); assert.ok(!b.pilot.busy());
 });
-
-test('walk.js：选了飞就一段直飞；在空中走去做事也用飞的；停下 = 落在前面不远处；服务器照单全收', () => {
-  setWorld({ map: 'trayastrimsa' });
-  const now = Date.now(), room = new Room({ now: () => now, maps: { trayastrimsa: T } }), p = room.join('flyerabcdefghijklmnopqrstu').person;
-  p.x = p.dx = 0; p.z = p.dz = 201; p.mt = now;
-  let on = true; const sent = [], w = createWalker({ me: () => p, flying: () => on, send: (m) => { sent.push(m); const r = room.move(p.id, m.x, m.z, false, undefined, m.fly === true); assert.equal(r.reply.length, 0); return true; } });
-  w.to(NORTH); assert.deepEqual(sent, [{ t: 'move', x: 0, z: -201, fly: true }]);
-  on = false; w.stop(); assert.ok(sent[1].fly); assert.equal(w.tag(), 'land');
-  const d = 201 - sent[1].z; assert.ok(d > 1 && d < 20, `前面 ${d} 米`); w.stop(); assert.equal(sent.length, 2, '已经在落了，不重复送');
-  w.to({ x: 5, z: 150 }); assert.ok(sent[2].fly, '还在空中：下一段照样是飞'); w.cancel();
+test('撞墙：沿着边滑过去；按着空格就贴着墙升上去、过了墙顶接着往前；网络慢（来回 200 毫秒）也不弹回、停得住', () => {
+  const b = browser({ x: 24, z: 145 }, 10); b.turn(.6); b.held.add('KeyW'); b.wait(2100); const c = b.at(); assert.ok(c.z > 129 && c.z < 132, JSON.stringify(c)); assert.ok(c.x < 13, `滑到 ${c.x}`); assert.ok(b.sent.length < 9, `${b.sent.length}`); console.log('滑墙 2 秒送', b.sent.length, '次');
+  b.turn(0); b.held.add('Space'); b.wait(12000); assert.ok(b.at().h > 33 && b.at().z < 120, JSON.stringify(b.at())); b.held.clear(); b.pilot.step();
+  const f = browser({ x: 24, z: 145 }, 10); f.held.add('KeyW'); f.wait(4000); assert.ok(Math.abs(f.at().x - 24) < .1 && f.at().z < 131, `正对着墙：停住，不往旁边漂 ${JSON.stringify(f.at())}`);
+  const s = browser(SOUTH, 40, 'trayastrimsa', 200); s.held.add('KeyA'); s.pilot.step(); s.wait(1500); let q = s.at(), back = 0; s.held.clear(); s.pilot.step(); s.wait(1500, () => { const n = s.at(); if (n.x > q.x + .02) back = Math.max(back, n.x - q.x); q = n; }); assert.ok(back < .05, `弹回 ${back} 米`); assert.ok(Math.hypot(s.at().x - s.real().x, s.at().z - s.real().z) < .02 && s.p.dx === s.me.dx);
 });
-
-test('高度：两头是 0、越远越高；第一次看到就在飞的人直接在那个高度；改目的地不会跳', () => {
-  assert.equal(flyHeight(0), 0); assert.equal(flyHeight(1000), HIGH); assert.ok(flyHeight(5) < flyHeight(20));
-  const f = createFlights(), p = { x: 0, z: 76, dx: 0, dz: -76, mt: 0, fly: true };
-  assert.equal(f.at('late', p, 3000, 0), HIGH);
-  assert.equal(f.at('me', { ...p, fly: false }, 0, 0), 0);
-  let h = 0, top = 0; for (let t = 33; t < 14000; t += 33) { const n = f.at('me', p, t, t); assert.ok(Math.abs(n - h) < 1.5); h = n; top = Math.max(top, n); }
-  assert.ok(top > HIGH * .95); assert.equal(h, 0);
+test('walk.js：在空中走去哪里都是飞过去再落下；停下 = 停在空中；途中被挡住就 fail("wall")', async () => {
+  setWorld({ map: 'trayastrimsa' }); const p = { x: 0, z: 201, dx: 0, dz: 201, mt: Date.now(), fly: true, land: false, h: 60, dh: 60 }, sent = [], w = createWalker({ me: () => p, send: (m) => { sent.push(m); return true; } });
+  w.to({ x: 0, z: 150 }); assert.deepEqual(sent[0], { t: 'move', fly: true, x: 0, z: 150 }); w.stop(); assert.deepEqual(sent[1], { t: 'move', fly: true });
+  let why = null; w.fly([{ x: 0, z: 0 }], null, (r) => { why = r; }); const e = { x: 0, z: 200.9, h: 60, fly: true }; takeLeg(p, e, Date.now()); w.onMove(e); await sleep(120); assert.equal(why, 'wall');
 });
-
-test('飞多高由地图写（flyHigh）；高物照外形早一点升上去（flyOver），服务器和画面是同一条线，最后刚好落到地上', () => {
-  assert.equal(flyHigh(buildSumeru()), HIGH); assert.equal(flyHigh(buildYama()), 32); assert.ok(flyHigh(T) >= 60 && flyHigh(T) <= 70);
-  setWorld({ map: 'trayastrimsa' });
-  for (const [a, b, least] of [[SOUTH, NORTH, 85], [SOUTH, { x: 0, z: 40 }, 59]]) { // 从帝释宫（85.2 米）上面过；飞到堂前要先过南城门楼（59.4 米）
-    assert.ok(flyPath(a, b, T)); const p = { x: a.x, z: a.z, dx: b.x, dz: b.z, mt: 0, fly: true, fh: 0 }, f = createFlights(), ms = Math.hypot(b.x - a.x, b.z - a.z) / FLY_SPEED * 1000; let top = 0, last = 0;
-    for (let t = 0; t < ms; t += 50) { const h = flownAt(p, t, T).h; assert.ok(h >= 0 && Math.abs(h - last) < 2.6 * FLY_SPEED * .05 + .1, `${t} ${last} → ${h}`); assert.equal(f.at('me', p, t, t), h); last = h; top = Math.max(top, h); }
-    assert.ok(top > least && last < .6, `最高 ${top}，落地前 ${last}`);
-  }
-  assert.ok(!flyPath({ x: 0, z: 129.5 }, { x: 0, z: 60 }, T) || flownAt({ x: 0, z: 129.5, dx: 0, dz: 60, mt: 0, fly: true, fh: 0 }, 400, T).h < 23, '贴着城门起飞：要嘛从门洞出去，要嘛飞不成，不穿门楼');
+test('样子：停着直立、往前飞前倾；影子越高越淡；镜头不钻进屋顶；在地上什么都不改', () => {
+  setWorld({ map: 'trayastrimsa' }); const f = createFlights(), p = { x: 0, z: 0, dx: 0, dz: -200, mt: 0, fly: true, land: false, h: 30, dh: 30 }, spot = () => ({ id: 'a', y: 0, ground: 0, pitch: 0, roll: 0, clip: [0, 1, 0] });
+  assert.equal(f.at('x', { x: 0, z: 0, dx: 1, dz: 0, mt: 0 }, 0, 0), null); const go = spot(), stay = spot(), low = spot(), none = spot();
+  flySpotOf(go, f.at('a', p, 10, 0), 0); flySpotOf(stay, f.at('b', { ...p, dz: 0 }, 10, 0), 0); flySpotOf(low, { h: 3, lean: 0 }, 0); flySpotOf(none, null, 0);
+  assert.equal(go.y, 30); assert.ok(go.pitch > .8 && stay.pitch < .2 && stay.shade < low.shade && low.shade < 1); assert.equal(none.y, 0); assert.equal(none.shade, undefined);
+  const eye = (z, y) => openArm({ x: 24, y, z }, { x: 24, y: y + 1, z: z + 9 }, 9); assert.ok(eye(105, 12) < 4, `${eye(105, 12)}`); assert.equal(eye(105, 60), 9);
+  assert.ok(openArm({ x: 12, y: 11.2, z: 130.5 }, { x: 15, y: 13, z: 138 }, 8.2) > 5, '身后一根宝柱：镜头不缩'); assert.ok(openArm({ x: 0, y: 5, z: 0 }, { x: 0, y: 6, z: 9 }, 9, { flySolid: [] }, (x, z) => (z > 5 ? 20 : 0), 3) < 5, '石壁也挡');
 });
-
-test('贴着大殿起飞：先直着升到够高再往前，升的时候人不动、也算在空中；头顶有东西就飞不成', () => {
-  setWorld({ map: 'trayastrimsa' }); const { clock, room, join, fly } = setup(), a = { x: 0, z: 30 }, p = join(1, a), t0 = clock.t, wait = flyWait(a, NORTH, T);
-  assert.ok(wait > 200 && wait < 4000, `${wait}`); assert.equal(events(fly(p, NORTH.x, NORTH.z)).length, 1); assert.equal(p.mt, t0 + wait);
-  let last = 0; for (let ms = 0; ms <= wait + 1500; ms += 50) { const q = flownAt(p, t0 + ms, T); assert.ok(airborne(p, t0 + ms)); if (ms < wait) assert.deepEqual([q.x, q.z], [0, 30]); assert.ok(Math.abs(q.h - last) < 2.2, `${ms} ${last} → ${q.h}`); last = q.h; }
-  assert.ok(last > 20); assert.ok(!flyPath({ x: 0, z: 11 }, NORTH, T), '堂里面'); assert.equal(flyWait(SOUTH, NORTH, buildYama()), 0);
-});
-
-test('起飞的镜头：前面、中间有屋顶就先抬高到屋顶上面再跟；没有就不动', () => {
-  const roof = (x, z) => (Math.abs(x) < 5 && z > 2 && z < 12 ? 17 : 0), focus = { x: 0, y: 1, z: 0 }, dir = { x: 0, z: -1 };
-  assert.ok(3 + cameraRise({ x: 0, y: 3, z: 7 }, focus, dir, roof) >= 18.5); assert.equal(cameraRise({ x: 20, y: 3, z: 7 }, { x: 20, y: 1, z: 0 }, dir, roof), 0);
-  assert.equal(cameraRise({ x: 0, y: 40, z: 7 }, { x: 0, y: 38, z: 0 }, dir, roof), 0);
-});
-
-// ---------- 飞多高、飞不过去的高物写在地图里（#716） ----------
-const Y18 = buildSumeru();
-test('飞多高由地图写：没写是 18 米，兜率天 40 米；两边都不跳，落地时到 0', () => {
-  assert.equal(HIGH, 18);
-  for (const [w, high] of [[Y18, 18], [U, 40]]) {
-    assert.equal(w.flyHigh || HIGH, high); assert.equal(flyHeight(1000, high), high);
-    const f = createFlights(high), p = { x: 0, z: 200, dx: 0, dz: -200, mt: 0, fly: true }; let h = f.at('me', { ...p, fly: false }, 0, 0), top = 0, jump = 0;
-    for (let t = 33; t < 36000; t += 33) { const n = f.at('me', p, t, t); jump = Math.max(jump, Math.abs(n - h)); h = n; top = Math.max(top, n); }
-    assert.ok(top > high * .97 && top <= high, `${top}`); assert.ok(jump < 1.5, `${jump}`); assert.equal(h, 0);
-  }
-});
-
-const U = buildTushita(), polar = (a, r, o = PALACE) => ({ x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r });
-test('穿墙的直线：高得过去就从上面过，过不去就拦住（blocked）；四十九重、宝柱、殿顶要绕', () => {
-  const g = PALACE.gate, out = (a, r) => polar(a, r);
-  // 贴着垣的两点，中间隔着几重垣：飞不高，拦住
-  const a = out(g + 1, WALL_OUT + 6), b = out(g + 2, WALL_OUT + 6);
-  assert.ok(!flyPath(a, b, U));
-  // 离得够远：从垣的上面横过去（不碰中间的宝宫）
-  const c = { x: PALACE.x - 89, z: PALACE.z - 108 }, d = { x: PALACE.x - 1, z: PALACE.z + 140 }, near = Math.abs((d.x - c.x) * (PALACE.z - c.z) - (d.z - c.z) * (PALACE.x - c.x)) / Math.hypot(d.x - c.x, d.z - c.z);
-  assert.ok(near < WALL_OUT - 4 && near > PALACE.body + 1, `离宫心 ${near}`); assert.ok(!clearPath(c, d, U)); assert.ok(flyPath(c, d, U));
-  // 门道是走的：里面短短一段飞得过，从外面一口气飞进宝宫会撞上门楼
-  const gate = (r) => polar(g, r); assert.ok(flyPath(gate(WALL_OUT + 6), gate(WALL_OUT - 6), U)); assert.ok(!flyPath(gate(WALL_OUT + 60), gate(PALACE.court - 6), U));
-  assert.ok(flyPath(gate(PALACE.court - 3), { x: gate(PALACE.court - 3).x + 3, z: gate(PALACE.court - 3).z - 3 }, U), '宝宫前的平地上飞得起来');
-  // 四十九重底下走得到、低低地飞得到；高高地穿过去不行
-  assert.ok(!flyPath({ x: TOWER.x + 10, z: TOWER.z + 180 }, { x: TOWER.x + 10, z: TOWER.z - 88 }, U));
-  assert.ok(!flyPath({ x: PILLAR_AT[0][0] - 60, z: PILLAR_AT[0][1] }, { x: PILLAR_AT[0][0] + 40, z: PILLAR_AT[0][1] }, U));
-  assert.ok(!flyPath({ x: THRONE.x - 60, z: THRONE.z }, { x: THRONE.x + 40, z: THRONE.z }, U)); assert.ok(!flyPath({ x: MANI.x - 70, z: MANI.z }, { x: MANI.x + 70, z: MANI.z }, U));
-  assert.ok(flyPath(U.spawn, { x: 0, z: 20 }, U), '从莲花坡沿大道飞下来');
-});
-
-test('飞过高物的一路上，画面里的高度真的在墙的上面；半路改目的地从此刻的高度接着算', () => {
-  const c = { x: PALACE.x - 89, z: PALACE.z - 108 }, d = { x: PALACE.x - 1, z: PALACE.z + 140 }, p = { ...c, dx: d.x, dz: d.z, mt: 0, fly: true }, f = createFlights(40); f.at('me', { ...p, fly: false }, 0, 0); let over = 0;
-  for (let t = 16; airborne(p, t); t += 16) {
-    const q = flownAt(p, t, U), h = f.at('me', p, t, t), r = Math.hypot(q.x - PALACE.x, q.z - PALACE.z); assert.ok(Math.abs(q.h - h) < .8, `${q.h} ${h}`);
-    for (let i = 0; i < PALACE.rings; i++) { const w = wallRing(i); if (r > w.r0 && r < w.r1) { over++; assert.ok(h > WALL.height, `第 ${i} 重上面只有 ${h}`); } }
-  }
-  assert.ok(over > 20);
-  const now = { t: 0 }, room = new Room({ now: () => now.t, maps: { tushita: U } }), me = room.join('flyerabcdefghijklmnopqrstu').person; Object.assign(me, { x: 0, dx: 0, z: 225, dz: 225 });
-  assert.equal(room.move(me.id, 0, 20, false, undefined, true).events.length, 1); assert.equal(me.fh, 0); now.t = 6000;
-  assert.equal(room.move(me.id, -20, 30, false, undefined, true).events.length, 1); assert.ok(me.fh > 30, `${me.fh}`);
-  const no = room.move(me.id, TOWER.x, TOWER.z - 88, false, undefined, true); assert.equal(no.reply[0].reason, 'blocked'); assert.deepEqual([me.dx, me.dz], [-20, 30], '拦住了，原来那一段照样飞');
-});
-
-test('没写 flySolid 的图照旧：什么都从上面过去；点到塔上落在旁边，按着键往前飞停在塔前', () => {
-  const M = buildSumeru(), a = { x: 0, z: 24 }, b = { x: 0, z: -60 }; assert.ok(!M.flySolid && flyPath(a, b, M)); assert.equal(flownAt({ ...a, dx: b.x, dz: b.z, mt: 0, fly: true }, 3000, M).h, undefined);
-  const from = { x: TOWER.x, z: -40 }, at = flyTarget(from, { x: TOWER.x, z: TOWER.z - 88 }, U); assert.ok(at && walkable(at.x, at.z, U) && flyPath(from, at, U));
-  const t = cpuMs(), s = flySpot({ x: 0, z: 231 }, { x: 0, z: -1 }, 1e4, { w: U }); assert.ok(s && s.z < 0 && flyPath({ x: 0, z: 231 }, s, U), JSON.stringify(s)); assert.ok(cpuMs() - t < 2000);
-  for (const [x, z] of [[PALACE.x, PALACE.z], [TOWER.x, TOWER.z], [MANI.x, MANI.z], [THRONE.x, THRONE.z], [-128, 100]]) { const q = flyTarget(U.spawn, { x, z }, U); assert.ok(q && flyPath(U.spawn, q, U), `${x},${z}`); }
+test('算得快：服务器查一段两百米的平飞、浏览器贴着墙找滑的方向', () => {
+  const t = cpuMs(); for (let i = 0; i < 200; i++) glide({ x: i % 40 - 20, z: 205, h: 60 }, { x: 0, z: 0, h: 60 }, T); const a = (cpuMs() - t) / 200, t1 = cpuMs(); for (let i = 0; i < 100; i++) flyAhead({ x: 24, z: 130.5, h: 10 }, { x: 0, z: -1 }, 10, true, T); const b = (cpuMs() - t1) / 100;
+  console.log('一段', a.toFixed(3), '毫秒；滑墙', b.toFixed(3), '毫秒'); assert.ok(a < 3 && b < 12);
 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -257,17 +258,18 @@ test('服务器：两个人互相看得到在飞；飞到一半才进来的人�
     const ia = (await a.next((m) => m.t === 'snapshot', 'a')).you, ib = (await b.next((m) => m.t === 'snapshot', 'b')).you;
     const sees = (m, id) => (m.t === 'snapshot' && m.people.some((p) => p.id === id)) || (m.a === 'join' && m.p.id === id);
     await a.next((m) => sees(m, ib), 'a 看到 b'); await b.next((m) => sees(m, ia), 'b 看到 a');
-    a.send({ t: 'move', x: 0, z: -201, fly: true }); b.send({ t: 'move', x: 2, z: -201, fly: true });
-    for (const [x, id] of [[a, ia], [a, ib], [b, ia], [b, ib]]) assert.equal((await x.next((m) => m.a === 'move' && m.id === id, 'move')).fly, true);
+    for (const [id, x] of [[ia, 80], [ib, 82]]) { const p = app.room.people.get(id); p.x = p.dx = x; p.z = p.dz = 209; }
+    a.send({ t: 'move', h: 88, fly: true }); b.send({ t: 'move', h: 4, fly: true });
+    for (const [x, id, h] of [[a, ia, 88], [a, ib, 4], [b, ia, 88], [b, ib, 4]]) { const e = await x.next((m) => m.a === 'move' && m.id === id, 'move'); assert.deepEqual([e.fly, e.h], [true, h]); }
     c = client(port, 3);
     const s = await c.next((m) => m.t === 'snapshot', 'c'); await c.next((m) => sees(m, ia), 'c 看到 a');
     const p = s.people.find((q) => q.id === ia) || c.msgs.find((m) => m.a === 'join' && m.p.id === ia).p;
-    assert.equal(p.fly, true); assert.equal(p.dz, -201); assert.ok(p.z < 203 && p.z > -201);
+    assert.equal(p.fly, true); assert.equal(p.dh, 88); assert.ok(p.h >= 0 && p.h < 88);
     a.send({ t: 'do', a: 'gassho' }); assert.equal((await a.next((m) => m.t === 'no', 'no')).reason, 'fly');
   } finally { await Promise.all([a, b, c].filter(Boolean).map((x) => x.close())); await app.stop(); }
 });
 
-test('名单外的远处：能飞的图补的是此刻的位置（飞过去又走了几步，远处的人不会看到他走上一分钟）', async () => {
+test('名单外的远处：能飞的图补的是此刻的位置（和多高）', async () => {
   const app = start({ ADMIN_PORT: 'off', PORT: '0', HOST: '127.0.0.1', QUIET: '1', INTEREST_MS: '50', CROWD_MS: '0', NEAR_K: '1', NEAR_K_EXIT: '1', NEAR_MAX: '1', NEAR_FAR: '2', NEAR_FAR_MS: '700', NEAR_DIST_MAX: '0', NEAR_STAY_X: '0', NEAR_STAY_M: '0', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'js-fly-')), maps: { trayastrimsa: T } });
   await new Promise((r) => app.server.once('listening', r));
   const port = app.server.address().port, all = [1, 2, 3].map((n) => client(port, n));
@@ -275,9 +277,9 @@ test('名单外的远处：能飞的图补的是此刻的位置（飞过去又�
     const [a, b, c] = all, ids = []; for (const x of all) ids.push((await x.next((m) => m.t === 'snapshot', '快照')).you);
     const put = (id, x, z) => { const p = app.room.people.get(id); p.x = p.dx = x; p.z = p.dz = z; p.mt = app.room.now(); };
     put(ids[0], 0, 201); put(ids[1], 1, 201); put(ids[2], 20, 201); await sleep(900);
-    const n = a.msgs.length; c.send({ t: 'move', x: 20, z: 195, fly: true }); await sleep(500); c.send({ t: 'move', x: 20, z: 193 });
-    const seen = await a.next((m) => a.msgs.indexOf(m) >= n && m.a === 'join' && m.p.id === ids[2] && m.p.dz === 193, '远处的位置');
-    assert.equal(seen.l, 1); assert.ok(seen.p.z <= 195.01 && seen.p.z > 192.9); assert.ok(!seen.p.fly);
+    const n = a.msgs.length; c.send({ t: 'move', x: 20, z: 195, h: 30, fly: true });
+    const seen = await a.next((m) => a.msgs.indexOf(m) >= n && m.a === 'join' && m.p.id === ids[2] && m.p.dz === 195, '远处的位置');
+    assert.equal(seen.l, 1); assert.ok(seen.p.z <= 201.01 && seen.p.z > 194.9); assert.ok(seen.p.fly && seen.p.dh === 30 && seen.p.h <= 30);
     assert.ok(b);
   } finally { await Promise.all(all.map((x) => x.close())); await app.stop(); }
 });

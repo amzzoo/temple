@@ -5,7 +5,7 @@
 //   - 二进制：好几笔记录接在一起（服务器每 100 ms 合并一次，server/outbox.js），按顺序拆开。每笔开头一个类型码：
 //       0 JSON   u32 长度 + UTF-8 的 JSON 对象（和以前一样的消息）
 //       1 move   id + i32 x + i32 z                              → {t:'ev', a:'move', id, x, z}
-//       2 join   id + u16 seat + u8 color + u16 n + u8 旗标（1 静坐、2 暂离、4 / 8 = 层 1 / 2、16 / 32 = 标识测试 / 维护、64 = 还在飞 p.fly）+ i32 x, z, dx, dz → {t:'ev', a:'join', p:{…}[, l]}
+//       2 join   id + u16 seat + u8 color + u16 n + u8 旗标（1 静坐、2 暂离、4 / 8 = 层 1 / 2、16 / 32 = 标识测试 / 维护、64 = 在空中 p.fly）+ i32 x, z, dx, dz[ + i16 h, dh]（只有在空中的人带：此刻多高、要到多高，−32768 = 正在降落，没有 dh，#788）→ {t:'ev', a:'join', p:{…}[, l]}
 //                标识（#579，PROTOCOL 40）：p.tg 1 测试、2 维护；普通访客不写，字节和以前一样
 //                l：名单外的哪一层（#137，PROTOCOL 15：1 远处、2 更远；近处不写）
 //       3 leave  id                                                → {t:'ev', a:'leave', id}
@@ -14,13 +14,16 @@
 //       5 tier   id + u8 层                                       → {t:'ev', a:'tier', id, l}（看得到的人换了层，#137）
 //       6 crowd  u16 格子大小（公分）+ u8 旗标（1 full、2 小格式）+ u16 几格 + 每格（小格式 i8 cx、i8 cz、u8 n、u8 a；否则 i16、i16、u16、u16）
 //                → {t:'crowd', s, c: [[cx, cz, n, a], …][, full: true]}（远处人群 #116，PROTOCOL 19：原来每格 JSON 约 13 字节，小格式 4 字节）
-//       7 fly    id + i32 x + i32 z                              → {t:'ev', a:'move', id, x, z, fly:true}（飞过去，#713，PROTOCOL 49）
+//       7 fly    id + i32 x + i32 z                              → {t:'ev', a:'move', id, x, z, fly:true}（在空中直着落到这里，#713、#788）
+//       8 hover  id + i32 x + i32 z + i16 h                      → {t:'ev', a:'move', id, x, z, fly:true, h}（飞过去、停在高度 h，#788，PROTOCOL 72）。高度是公分，正负 327 米以内
 //     id = u8 长度 + ASCII；坐标是公分（规则本来就只到公分：room.js 的 r2），所以拆开后和 JSON 的数字完全一样。
 //     放不进紧凑格式的（例如 join 带着进行中的动作 act、数字超出范围、多了别的栏位）就用 0 JSON，意思不变。
 // 为什么：1,000 人时 join、leave、move 占了下行的八成（docs/loadtest.md 第六次）。一条 move 的 JSON 约 58 字节，这里 18 字节。
-export const REC = { JSON: 0, MOVE: 1, JOIN: 2, LEAVE: 3, ACT: 4, TIER: 5, CROWD: 6, FLY: 7 };
+export const REC = { JSON: 0, MOVE: 1, JOIN: 2, LEAVE: 3, ACT: 4, TIER: 5, CROWD: 6, FLY: 7, HOVER: 8 };
+const DOWN = -32768;
 const enc = new TextEncoder(), dec = new TextDecoder();
 const I32 = 2 ** 31 - 1;
+const cm16 = (v) => { const c = cm(v); return c !== null && Math.abs(c) < 32768 ? c : null; };
 const cm = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.round(v * 100) / 100 === v && Math.abs(v * 100) <= I32 ? Math.round(v * 100) : null);
 // id 只收 ASCII（一个字一个字节）。不用 TextEncoder / TextDecoder：每笔记录只有 8 个字，它们的固定开销比字本身还大
 // 编码时不另外新建 id 的位元组、DataView、键的阵列，直接写进那一笔记录（#72 第二十次：主线程每秒分配约 118 MB，record 占 17%、idBytes 4%、keysAre 2%）
@@ -73,18 +76,18 @@ function crowdRecord(o) {
   return r;
 }
 
-const MOVE_KEYS = ['t', 'a', 'id', 'x', 'z'], FLY_KEYS = [...MOVE_KEYS, 'fly'], ACT_KEYS = ['t', 'a', 'by', 't0'], ACT_TO_KEYS = ['t', 'a', 'by', 't0', 'to', 'back'], LEAVE_KEYS = ['t', 'a', 'id'], TIER_KEYS = ['t', 'a', 'id', 'l'];
-const JOIN_KEYS = ['t', 'a', 'p'], JOIN_L_KEYS = ['t', 'a', 'p', 'l'], PUB_KEYS = ['id', 'seat', 'color', 'n', 'sitting', 'away', 'x', 'z', 'dx', 'dz'], PUB_TG_KEYS = [...PUB_KEYS, 'tg'], PUB_FLY_KEYS = [...PUB_KEYS, 'fly'], PUB_TG_FLY_KEYS = [...PUB_TG_KEYS, 'fly'];
-// join 里的人放得进紧凑记录吗：多的栏位只认 tg（1、2）和 fly（true）
-const pubFits = (p) => keysAre(p, PUB_KEYS) || (p.fly === true && keysAre(p, PUB_FLY_KEYS)) || ((p.tg === 1 || p.tg === 2) && (keysAre(p, PUB_TG_KEYS) || (p.fly === true && keysAre(p, PUB_TG_FLY_KEYS))));
+const MOVE_KEYS = ['t', 'a', 'id', 'x', 'z'], FLY_KEYS = [...MOVE_KEYS, 'fly'], HOVER_KEYS = [...FLY_KEYS, 'h'], ACT_KEYS = ['t', 'a', 'by', 't0'], ACT_TO_KEYS = ['t', 'a', 'by', 't0', 'to', 'back'], LEAVE_KEYS = ['t', 'a', 'id'], TIER_KEYS = ['t', 'a', 'id', 'l'];
+const JOIN_KEYS = ['t', 'a', 'p'], JOIN_L_KEYS = ['t', 'a', 'p', 'l'], PUB_KEYS = ['id', 'seat', 'color', 'n', 'sitting', 'away', 'x', 'z', 'dx', 'dz'], PUB_TG_KEYS = [...PUB_KEYS, 'tg'], AIR_KEYS = [['fly', 'h'], ['fly', 'h', 'dh'], ['fly', 'h', 'tg'], ['fly', 'h', 'dh', 'tg']].map((k) => [...PUB_KEYS, ...k]);
+// join 里的人放得进紧凑记录吗：多的栏位只认 tg（1、2）和在空中的 fly（true）、h、dh
+const pubFits = (p) => keysAre(p, PUB_KEYS) || ((p.tg === undefined || p.tg === 1 || p.tg === 2) && (keysAre(p, PUB_TG_KEYS) || (p.fly === true && cm16(p.h) !== null && (p.dh === undefined || cm16(p.dh) !== null) && AIR_KEYS.some((k) => keysAre(p, k)))));
 const CROWD_KEYS = ['t', 's', 'c'], CROWD_FULL_KEYS = ['t', 's', 'c', 'full'];
 
 export function record(o, text) {
   if (o && o.t === 'crowd') { const r = crowdRecord(o); if (r) return r; }
   if (o && o.t === 'ev') {
-    if (o.a === 'move' && (keysAre(o, MOVE_KEYS) || (o.fly === true && keysAre(o, FLY_KEYS)))) {
+    if (o.a === 'move' && (keysAre(o, MOVE_KEYS) || (o.fly === true && (keysAre(o, FLY_KEYS) || (cm16(o.h) !== null && keysAre(o, HOVER_KEYS)))))) {
       const n = idLen(o.id), x = cm(o.x), z = cm(o.z);
-      if (n >= 0 && x !== null && z !== null) { const r = new Uint8Array(2 + n + 8); r[0] = o.fly ? REC.FLY : REC.MOVE; r[1] = n; putId(r, 2, o.id); put32(r, 2 + n, x); put32(r, 6 + n, z); return r; }
+      if (n >= 0 && x !== null && z !== null) { const up = o.h !== undefined, r = new Uint8Array(2 + n + 8 + (up ? 2 : 0)); r[0] = up ? REC.HOVER : o.fly ? REC.FLY : REC.MOVE; if (up) put16(r, 10 + n, cm(o.h)); r[1] = n; putId(r, 2, o.id); put32(r, 2 + n, x); put32(r, 6 + n, z); return r; }
     } else if (typeof o.a === 'string' && typeof o.by === 'string' && Number.isSafeInteger(o.t0) && o.t0 >= 0 && (keysAre(o, ACT_KEYS) || (keysAre(o, ACT_TO_KEYS) && typeof o.to === 'string' && typeof o.back === 'boolean'))) {
       const na = idLen(o.a), nb = idLen(o.by), nt = o.to !== undefined ? idLen(o.to) : -1;
       if (na >= 0 && nb >= 0 && (o.to === undefined || nt >= 0)) {
@@ -106,10 +109,10 @@ export function record(o, text) {
     } else if (o.a === 'join' && (keysAre(o, JOIN_KEYS) || (keysAre(o, JOIN_L_KEYS) && (o.l === 1 || o.l === 2))) && o.p && pubFits(o.p)) {
       const p = o.p, n = idLen(p.id), x = cm(p.x), z = cm(p.z), dx = cm(p.dx), dz = cm(p.dz);
       if (n >= 0 && x !== null && z !== null && dx !== null && dz !== null && u(p.seat, 65535) && u(p.color, 255) && u(p.n, 65535) && typeof p.sitting === 'boolean' && typeof p.away === 'boolean') {
-        const at = 2 + n, r = new Uint8Array(at + 6 + 16);
+        const at = 2 + n, r = new Uint8Array(at + 6 + 16 + (p.fly ? 4 : 0));
         r[0] = REC.JOIN; r[1] = n; putId(r, 2, p.id);
         put16(r, at, p.seat); r[at + 2] = p.color; put16(r, at + 3, p.n); r[at + 5] = (p.sitting ? 1 : 0) | (p.away ? 2 : 0) | ((o.l || 0) << 2) | ((p.tg || 0) << 4) | (p.fly ? 64 : 0);
-        put32(r, at + 6, x); put32(r, at + 10, z); put32(r, at + 14, dx); put32(r, at + 18, dz);
+        put32(r, at + 6, x); put32(r, at + 10, z); put32(r, at + 14, dx); put32(r, at + 18, dz); if (p.fly) { put16(r, at + 22, cm(p.h)); put16(r, at + 24, p.dh === undefined ? DOWN : cm(p.dh)); }
         return r;
       }
     }
@@ -146,9 +149,9 @@ export function decode(data, binary = typeof data !== 'string') {
         let m; try { m = JSON.parse(dec.decode(b.subarray(at + 5, at + 5 + n))); } catch { m = null; }
         at += 5 + n;
         if (m && typeof m === 'object' && !Array.isArray(m)) out.push(m);
-      } else if (t === REC.MOVE || t === REC.FLY) {
-        const i = id(); if (at + 8 > b.length) break;
-        out.push({ t: 'ev', a: 'move', id: i, x: v.getInt32(at) / 100, z: v.getInt32(at + 4) / 100, ...(t === REC.FLY ? { fly: true } : {}) }); at += 8;
+      } else if (t === REC.MOVE || t === REC.FLY || t === REC.HOVER) {
+        const i = id(), n = t === REC.HOVER ? 10 : 8; if (at + n > b.length) break;
+        out.push({ t: 'ev', a: 'move', id: i, x: v.getInt32(at) / 100, z: v.getInt32(at + 4) / 100, ...(t === REC.MOVE ? {} : { fly: true }), ...(t === REC.HOVER ? { h: v.getInt16(at + 8) / 100 } : {}) }); at += n;
       } else if (t === REC.LEAVE) {
         out.push({ t: 'ev', a: 'leave', id: id() });
       } else if (t === REC.ACT) {
@@ -165,9 +168,9 @@ export function decode(data, binary = typeof data !== 'string') {
         const f = b[at + 5], c = (k) => v.getInt32(at + 6 + 4 * k) / 100;
         const ev = { t: 'ev', a: 'join', p: { id: i, seat: v.getUint16(at), color: b[at + 2], n: v.getUint16(at + 3), sitting: !!(f & 1), away: !!(f & 2), x: c(0), z: c(1), dx: c(2), dz: c(3) } };
         if ((f >> 4) & 3) ev.p.tg = (f >> 4) & 3;
-        if (f & 64) ev.p.fly = true;
+        if (f & 64) { if (at + 26 > b.length) break; ev.p.fly = true; ev.p.h = v.getInt16(at + 22) / 100; if (v.getInt16(at + 24) !== DOWN) ev.p.dh = v.getInt16(at + 24) / 100; }
         if ((f >> 2) & 3) ev.l = (f >> 2) & 3;
-        out.push(ev); at += 22;
+        out.push(ev); at += f & 64 ? 26 : 22;
       } else if (t === REC.CROWD) {
         if (at + 6 > b.length) break;
         const f = b[at + 3], n = v.getUint16(at + 4), small = !!(f & 2), per = small ? 4 : 8;
