@@ -1,7 +1,7 @@
 // 南宋径山寺的地图：从双径走上来，过五凤楼、长廊进僧堂，沿单走一圈；僧堂的尺寸和图上写的对得上
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildJingshansong, elevation, CHI, SEAT, DAN, BOX, SENG, OUTER, DANS, PLACES, SAINT, HEARTH, GATE, HALL, DHARMA, BELL, KITCHEN, WELL, ROCK, PATHS, FOOT, YUETAI, SIDE, pathX } from '../shared/jingshansong.js';
+import { buildJingshansong, elevation, CHI, SEAT, DAN, BOX, SENG, OUTER, DANS, PLACES, SAINT, HEARTH, GATE, HALL, DHARMA, BELL, KITCHEN, WELL, LONGWANG, PATHS, FOOT, YUETAI, SIDE, pathX } from '../shared/jingshansong.js';
 import { walkable, clearPath, findPath } from '../shared/room.js';
 
 const w = buildJingshansong(), Z = SENG.z;
@@ -20,9 +20,9 @@ test('双径：两条都通，中间的小丘走不进去', () => {
   for (const z of [50, 53, 56]) assert.ok(!walkable(0, z, w)); assert.ok(!clearPath({ x: pathX(53, -1), z: 53 }, { x: pathX(53, 1), z: 53 }, w));
 });
 
-test('单、圣僧的位置、围炉、柱、墙、殿、楼、井、岩穿不过去', () => {
+test('单、圣僧的位置、围炉、柱、墙、殿、楼、井、龙王殿穿不过去', () => {
   for (const d of DANS) assert.ok(!walkable((d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2, w));
-  for (const [x, z] of [[SAINT.x, SAINT.z], [HEARTH.x, HEARTH.z], [SENG.rows[1], Z + SENG.bay / 2], [SENG.rows[0], Z], [SENG.rows[3], Z + 8], [-48, Z + SENG.half], [OUTER.x1, Z + 8], [HALL.x, HALL.z], [DHARMA.x, DHARMA.z], [BELL.x, BELL.z], [KITCHEN.x, KITCHEN.z], [WELL.x, WELL.z], [ROCK.x, ROCK.z], [GATE.half + 2, GATE.z], [-25.9, 5]]) assert.ok(!walkable(x, z, w), `${x},${z}`);
+  for (const [x, z] of [[SAINT.x, SAINT.z], [HEARTH.x, HEARTH.z], [SENG.rows[1], Z + SENG.bay / 2], [SENG.rows[0], Z], [SENG.rows[3], Z + 8], [-48, Z + SENG.half], [OUTER.x1, Z + 8], [HALL.x, HALL.z], [DHARMA.x, DHARMA.z], [BELL.x, BELL.z], [KITCHEN.x, KITCHEN.z], [WELL.x, WELL.z], [LONGWANG.x, LONGWANG.z], [LONGWANG.burner.x, LONGWANG.burner.z], [GATE.half + 2, GATE.z], [-25.9, 5]]) assert.ok(!walkable(x, z, w), `${x},${z}`);
 });
 
 test('僧堂的尺寸是《大宋名蓝图》上写的：柱间 20.6 尺和 24.6 尺、柱径 1.4 尺、单深 7 尺、足 1.6 尺、函柜 2.02×2.63×2.2 尺、窗 6.25 尺；一间的正中一窗对一人', () => {

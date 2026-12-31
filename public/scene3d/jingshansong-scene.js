@@ -2,7 +2,7 @@
 // 僧堂在 jingshansong-hall.js，其余房舍在 jingshansong-yard.js，山、溪、草木在 jingshansong-hill.js，木作的构件在 jingshansong-wood.js，光、雾、材质在 jingshansong-look.js。
 // 镜头、访客、点地面由 realm.js 做。人物没有做：圣僧的座、匾额都空着。
 import * as T from '../vendor/three.module.min.js';
-import { elevation, FOOT, PATHS, GATE, COURT, HALL, YUETAI, REAR, DHARMA, BELL, KITCHEN, SENG, OUTER, CORRIDOR, LAMPS, BURNER, WELL, ROCK, SAINT, HEARTH, DANS } from '../shared/jingshansong.js';
+import { elevation, FOOT, PATHS, GATE, COURT, HALL, YUETAI, REAR, DHARMA, BELL, KITCHEN, SENG, OUTER, CORRIDOR, LAMPS, BURNER, WELL, LONGWANG, SAINT, HEARTH, DANS } from '../shared/jingshansong.js';
 import { contact } from './foguang-look.js';
 import { Batch, flat, place, rnd, reseed } from './foguang-kit.js';
 import { Site, bracket, rafterForm, eaveTile } from './jingshansong-wood.js';
@@ -24,7 +24,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
 
   // ---- 房舍：南、中、北、僧堂四片，每片每种材质画一次；镜头外的一片不画 ----
   const forms = [bracket(true, lowPower), bracket(false, lowPower), rafterForm(), eaveTile(lowPower)], grey = (q) => { const k = .84 + .30 * q; return [k, k, k]; }, rock = new Batch(), bare = ['floor', 'lattice', 'glow', 'mats', 'signs'];
-  for (const [key, parts] of Object.entries({ south: [Y.gate, Y.ground, (S) => Y.things(S, rock)], middle: [Y.corridors, Y.hall], north: [Y.dharma, Y.bell, Y.kitchen], sengtang: [sengtang] })) {
+  for (const [key, parts] of Object.entries({ south: [Y.gate, Y.ground, (S) => Y.things(S, rock)], middle: [Y.corridors, Y.hall], north: [Y.dharma, Y.bell, Y.kitchen, Y.longwang], sengtang: [sengtang] })) {
     const S = new Site(lowPower); for (const f of parts) for (const it = steps(f, S); ;) { flat.on = lowPower; let end; try { end = it.next().done; } finally { flat.on = false; } await pause(); if (end) break; }
     for (const k of Object.keys(mat)) if (S[k]?.tris) { add(`${key}-${k}`, S[k].build(), mat[k], !bare.includes(k)); await pause(); }
     reseed(3); for (const [i, k] of ['full', 'lite', 'rafters', 'tiles'].entries()) { many(`${key}-${k}`, forms[i].clone(), k === 'tiles' ? mat.roof : mat.wood, S[k], { hue: grey, cast: k !== 'rafters' }); await pause(); }
@@ -37,8 +37,8 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   const stand = (l) => l.map(([x, y, z, s, w = 1], i) => place(x, y, z, i * 2.4, Math.sin(i * 3.7) * .02, Math.cos(i * 5.1) * .02, [s * w, s, s * w]));
   many('cedar-trunk', c.trunk, mat.wood, stand(p.near), { hue: grey }); many('cedar-leaf', c.leaf, mat.leaf, stand(p.near), { hue: warm }); many('bamboo-trunk', b.trunk, mat.wood, stand(p.clumps), { hue: grey }); many('bamboo-leaf', b.leaf, mat.leaf, stand(p.clumps), { hue: warm }); await pause();
   many('forest', N.farTree(), mat.leaf, stand(p.far), { cast: false, hue: N.tone }); many('ferns', N.fern(), mat.leaf, stand(p.ferns), { cast: false, hue: warm }); await pause();
-  // 贴地的暗影：树根、灯、井、岩、房舍的墙脚、单的四周
-  root.add(contact([...p.near.map(([x, y, z, s]) => [x, y + .12, z, 4 * s, 4 * s]), ...LAMPS.map((l) => [l.x, elevation(l.x, l.z), l.z, 1.5, 1.5]), [BURNER.x, 1, BURNER.z, 2.2, 2.2], [WELL.x, 3, WELL.z, 3.6, 3.6], [ROCK.x, 3, ROCK.z, 10, 8.4], [SAINT.x, SENG.y, SAINT.z, 3.6, 3.6], [HEARTH.x, SENG.y, HEARTH.z, 3.4, 3.4], [HALL.x, HALL.y, HALL.z, 35, 22],
+  // 贴地的暗影：树根、灯、井、香炉、房舍的墙脚、单的四周
+  root.add(contact([...p.near.map(([x, y, z, s]) => [x, y + .12, z, 4 * s, 4 * s]), ...LAMPS.map((l) => [l.x, elevation(l.x, l.z), l.z, 1.5, 1.5]), [BURNER.x, 1, BURNER.z, 2.2, 2.2], [WELL.x, 3, WELL.z, 3.6, 3.6], [LONGWANG.x, 3, LONGWANG.z, 9.6, 7.8], [LONGWANG.burner.x, 3, LONGWANG.burner.z, 1.9, 1.9], [SAINT.x, SENG.y, SAINT.z, 3.6, 3.6], [HEARTH.x, SENG.y, HEARTH.z, 3.4, 3.4], [HALL.x, HALL.y, HALL.z, 35, 22],
     ...[-1, 1].map((s) => [s * (GATE.half + 6), 1, GATE.z, 14, 14]), ...DANS.map((d) => [(d.x0 + d.x1) / 2, SENG.y, (d.z0 + d.z1) / 2, d.x1 - d.x0 + 1.5, d.z1 - d.z0 + 1.5])]));
 
   // ---- 光：东南的早晨 ----
@@ -54,7 +54,7 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // 镜头不钻进墙里：僧堂四面的墙、外堂、长廊后墙、门道两边、普光明殿
   const E = SENG.rows, H = SENG.half, y = SENG.y, box = (x0, x1, z0, z1, y0, y1) => ({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, y1 }), wall = -CORRIDOR.wall, solids = [
     box(E[0] - .4, E[0] + .1, SENG.z - H, SENG.z + H, y, y + 9), box(2.7 - HALL.px, HALL.px - 2.7, HALL.z - 8.4, HALL.z + 8.4, 3, 12), box(wall - .4, wall + .35, CORRIDOR.z0, SENG.z - 1.8, 1, 5), box(wall - .4, wall + .35, SENG.z + 1.8, CORRIDOR.z1, 1, 5),
-    box(-wall - .35, -wall + .4, CORRIDOR.z0, 10.2, 1, 5), box(-wall - .35, -wall + .4, 13.8, CORRIDOR.z1, 1, 5), box(BELL.x - 4.5, BELL.x + 4.5, BELL.z - 4.5, BELL.z + 4.5, 1, 7), box(KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, 3, 7), box(-13.6, 13.6, DHARMA.z - 5.9, DHARMA.z + 5.9, 4, 10),
+    box(-wall - .35, -wall + .4, CORRIDOR.z0, 10.2, 1, 5), box(-wall - .35, -wall + .4, 13.8, CORRIDOR.z1, 1, 5), box(BELL.x - 4.5, BELL.x + 4.5, BELL.z - 4.5, BELL.z + 4.5, 1, 7), box(KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, 3, 7), box(LONGWANG.x - 3.2, LONGWANG.x + 3.2, LONGWANG.z - 2.3, LONGWANG.z + 2.3, 3, 7), box(-13.6, 13.6, DHARMA.z - 5.9, DHARMA.z + 5.9, 4, 10),
     ...[-1, 1].flatMap((s) => [box(s * (GATE.half + .3), s * 18.3, GATE.z - 5.1, GATE.z + 5.1, 1, 6), box(s * 20.2, s * 27, 29.6, 46.1, -3, 4.2), box(E[0], OUTER.x1, SENG.z + s * (H - .1), SENG.z + s * (H + .3), y, y + 5), box(E[3] - .1, E[3] + .1, SENG.z + s * 3.2, SENG.z + s * H, y, y + 5), box(OUTER.x1 - .1, OUTER.x1 + .15, SENG.z + s * 2.3, SENG.z + s * H, y, y + 4.2)])];
   const amb = hemi.intensity;
   return {
