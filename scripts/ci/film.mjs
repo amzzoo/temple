@@ -2,7 +2,7 @@
 // 镜头单、shim.js 用 scripts/video/ 的。一台机器只拍一段：每台的钟、随机数都从同一点开始，接得上。多拍的一格放进 seam/，合成时拿来量接缝
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { onStage, sleep } from './stage.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), [repo, out] = process.argv.slice(2).map((p) => path.resolve(p)), job = JSON.parse(process.env.JOB), film = (await import(pathToFileURL(path.resolve(here, '../..', job.film)))).default;
-const { size: [w, h] = [1920, 1080], hour = 10, map, shots } = film, s = { ...shots[job.shot], map: shots[job.shot].map || map }, n = Math.round(s.secs * 30), T0 = Date.now(), pad = (i) => String(i).padStart(4, '0') + '.jpg'; big = Math.max(1, (job.scale ?? 1.5) / 1.5); let code = 0; // scale：画大几倍再缩小。网站自己最多画 1.5 倍，更大就把视窗开大
+const { size: [w, h] = [1920, 1080], hour = 10, map, shots } = film, s = { ...shots[job.shot], map: shots[job.shot].map || map }, n = Math.round(s.secs * 30), T0 = Date.now(), pad = (i) => String(i).padStart(4, '0') + '.jpg'; const big = Math.max(1, (job.scale ?? 1.5) / 1.5); let code = 0; // scale：画大几倍再缩小。网站自己最多画 1.5 倍，更大就把视窗开大
 const dir = path.join(out, String(job.shot).padStart(2, '0')), seam = path.join(out, 'seam'); fs.mkdirSync(dir, { recursive: true });
 // shim.js 每次开始只把钟拨快 1 秒；几台机器要一样，改成每次拨到固定的地方
 const CLOCK = 'perf = Math.max(1e6, perf + 1000)', shim = fs.readFileSync(path.join(here, '../video/shim.js'), 'utf8'); const RUN = 'flush(realNow())'; if (!shim.includes(CLOCK) || !shim.includes(RUN)) throw new Error('scripts/video/shim.js 改过了，这里拨钟的一句要跟着改');

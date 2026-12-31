@@ -1,33 +1,5 @@
 {
  "ref": "main",
- "shots": [
-  {
-   "map": "trayastrimsa",
-   "name": "traya-swift",
-   "gl": "swiftshader",
-   "views": {
-    "gate": {
-     "at": [
-      0,
-      178
-     ],
-     "cam": [
-      3.14,
-      -0.12,
-      6.6
-     ]
-    }
-   }
-  }
- ],
- "looks": [
-  {
-   "scene": "yama"
-  },
-  {
-   "scene": "naga"
-  }
- ],
  "films": [
   {
    "film": "scripts/ci/films/try-gate.mjs",
