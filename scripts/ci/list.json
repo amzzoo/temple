@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"ref":"main","films":[{"film":"scripts/video/scenes/yama.mjs"},{"film":"scripts/video/scenes/naga.mjs"}]}
