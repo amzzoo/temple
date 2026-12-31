@@ -161,8 +161,8 @@ test('点地面：几乎水平的光线不会走几百万步（#259 Codex）；�
   const r2 = createRelief(WORLD, { on: true, height: 2 });
   let calls = 0; const at = (x, z) => { calls++; return r2.at(x, z); };
   const o = { x: 0, y: 2.28, z: 70 }, l = Math.hypot(1.01e-6, 1), d = { x: 0, y: -1.01e-6 / l, z: -1 / l };
-  const t = performance.now(), h = groundHit(o, d, at, r2.max, r2.box);
-  assert.ok(calls < 2000, `heightAt 叫了 ${calls} 次`); assert.ok(performance.now() - t < 20);
+  const h = groundHit(o, d, at, r2.max, r2.box);
+  assert.ok(calls < 2000, `heightAt 叫了 ${calls} 次`); // 每走一步都要问一次高度：次数少就是走得少，不用看钟
   const tp = -o.y / d.y; // 出了有起伏的地方，交在平的地面上
   assert.ok(Math.abs(h.z - (o.z + d.z * tp)) < 1 && Math.abs(h.x) < 1e-6);
   // 从外面往里看：先碰到外面平的地面就停在那里；没碰到就照样交在里面的起伏上

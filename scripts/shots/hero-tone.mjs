@@ -25,7 +25,7 @@ export const page = async (place, low, canvas) => {
   async function stand(key, s, u, c, k) { // 站好，等这一处全换上
     cam.fov = c.fov ?? 55; cam.updateProjectionMatrix(); const g = (k / 2 + 0.08) * Math.PI * 2; cam.position.set(s.x + Math.cos(g) * c.d, s.y + c.eye, s.z + Math.sin(g) * c.d); cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); at.set(cam.position.x, s.y, cam.position.z);
     const [bx, by, bz] = s.boxes[0], on = () => { for (let i = 0; i < u.uHeroN.value; i++) { const a = u.uHeroAt.value[i]; if (a.w > 0.99 && Math.hypot(a.x - bx, a.y - by, a.z - bz) < 0.01) return true; } return false; };
-    const far = [cam.position.clone(), at.clone()], look = () => { cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); }; if (c.spots > 1) { const n = Math.min(2, c.d / 3); cam.position.set(s.x + Math.cos(g) * n, s.y + 1.7, s.z + Math.sin(g) * n); look(); at.set(cam.position.x, s.y, cam.position.z); } // 成排的只换最近的一两棵：先站到跟前等它换上，再退回去量（时间几乎不走，不会重新挑）
+    const far = [cam.position.clone(), at.clone()], look = () => { cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); }; if (c.spots > 1) { const n = 0.4; cam.position.set(s.x + Math.cos(g) * n, s.y + 1.7, s.z + Math.sin(g) * n); look(); at.set(cam.position.x, s.y, cam.position.z); } // 成排的只换最近的一两棵：先站到跟前等它换上，再退回去量（时间几乎不走，不会重新挑）
     for (let i = 0, wait = 0; i < 400 && wait < 600; i++) { step(); if (i % 8 === 0) { r.render(scene, cam); const ready = state(key).state === 'ready'; await rest(ready ? 0 : 15); if (!ready) { wait++; i -= 8; } } if (i > 12 && on()) { cam.position.copy(far[0]); look(); at.copy(far[1]); t += 1; built.update(t, at, cam); return true; } } return false;
   }
   function measure(s, u, c, part, sum) {
@@ -70,6 +70,6 @@ export default async function ({ ev, send, sleep, port, args }) {
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/none` }); await sleep(800); const low = args.includes('low'), pick = args.find((a) => a.split(',').every((k) => LIST[k]))?.split(','), key = args.find((a) => a.startsWith('key='))?.slice(4).split(','), t0 = Date.now();
   for (const place of pick ?? Object.keys(LIST)) {
     console.log(place, low ? '手机' : '一般', '建', await ev(`(${page})(${JSON.stringify(place)},${low}).catch(e=>String(e.stack))`), '毫秒，第', Math.round((Date.now() - t0) / 1000), '秒');
-    for (const [k, c] of Object.entries(LIST[place]).flatMap(([k, l]) => [l].flat().map((c) => [k, c]))) if (Date.now() - t0 > 105000) { console.log('  时间到，没量：', k); } else if (!key || key.includes(k)) for (const line of await ev(`ht.one(${JSON.stringify(k)},${JSON.stringify(c)}).catch(e=>[String(e.stack)])`)) console.log(' ', line);
+    for (const [k, c] of Object.entries(LIST[place]).flatMap(([k, l]) => [l].flat().map((c) => [k, c]))) if (Date.now() - t0 > 290000) { console.log('  时间到，没量：', k); } else if (!key || key.includes(k)) for (const line of await ev(`ht.one(${JSON.stringify(k)},${JSON.stringify(c)}).catch(e=>[String(e.stack)])`)) console.log(' ', line);
   }
 }
