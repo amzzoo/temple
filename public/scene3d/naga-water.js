@@ -136,7 +136,7 @@ vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 V,vec3 p,vec3 
   base*=1.-.35*s.way.x; gloss+=s.way.x*.5; // 水线上面一截是湿的
   float net=ripple(p.xz-${`vec2(${f(KEY.x / KEY.y)},${f(KEY.z / KEY.y)})`}*(p.y-SEA))*mix(.42*smoothstep(-.6,-.1,N.y),1.,smoothstep(-.1,.7,N.y))*wet*sunk.y*(1.-inside), sh=mix(1.,sunlit(p,N),tune.x); net*=sh*mood.w; // 水波的光斑只落在照得到的地方，影子才立得住
   vec3 L=mix(mix(${v3(.34, .30, .28)},${v3(.44, .54, .64)},up),mix(${v3(.06, .15, .22)},${v3(.34, .68, .74)},up)*deep*mood.y,wet); float ray=max(dot(N,mix(SUN,KEY,wet)),0.)*sh*(1.-inside);
-  L+=mix(${v3(1.75, 1.5, 1.15)}*ray,(sunk*.55+.25)*${v3(1.12, 1.0, .84)}*(ray*mood.x)+${v3(.035, .115, .135)}*((1.-sh)*(1.-inside)*(.45+.55*up)),wet)+sunk*${v3(2.55, 3.91, 3.57)}*net;
+  L+=mix(${v3(1.75, 1.5, 1.15)}*ray,(sunk*.55+.25)*${v3(1.12, 1.0, .84)}*(ray*mood.x)+${v3(.10, .33, .375)}*((1.-sh)*(1.-inside)*(.45+.55*up)),wet)+sunk*${v3(2.55, 3.91, 3.57)}*net;
   // 大殿的光从正面的圆拱里照出来，落在台、大道、门楼上；殿里从天井和师子座那边来；二重、三重的窗照亮下面的瓦
   vec3 warm=mix(${v3(2.5, 1.36, .54)},${v3(1.55, 1.08, .66)},inside)*(s.fire.w+max(dot(N,s.fire.xyz),0.))+pool_*((.62+.38*abs(N.y))*s.way.y); warm*=mix(mood.z,1.,inside);
   if(high>13.5&&high<30.){ vec2 w=abs(p.xz-vec2(0.,${f(HALL.z)})); warm+=${v3(1.3, .72, .28)}*((1.-inside)*.55*(p4(max(0.,1.-max(max(w.x-19.,w.y-13.5),0.)*.07))*smoothstep(13.5,15.,high)*(1.-smoothstep(19.,23.,high))+p4(max(0.,1.-max(max(w.x-12.5,w.y-8.),0.)*.08))*smoothstep(22.4,23.5,high)*(1.-smoothstep(27.,30.,high)))); }

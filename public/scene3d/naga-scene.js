@@ -37,7 +37,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // 落地（#787，grounded.js）：从上方来的一道日光，东西在地上、阶上、墙上都有影子；墙脚、柱脚一条接触暗
   tex.feet = await fin.rest.run(contacting({ x0: -112, x1: 112, z0: -318, z1: -78 }, solidsOf(buildNaga().blocks), low ? 640 : 1536)); const shade = tex.shade = sunShade({ renderer, dir: KEY, box: { x0: -112, x1: 112, y0: FLOOR - 1, y1: 2, z0: -312, z1: 66 }, size: low ? 2048 : 4096 }); await fin.rest();
   const mat = materials(tex, lowPower), { U } = mat, root = new T.Group(), lots = lowPower ? .42 : .9; root.name = 'naga'; scene.add(root);
-  const look = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = new T.Fog(0x0b4a63, 6, 140); scene.userData.ground = { elevation, flights: [], pads: [], light: { dir: KEY.toArray(), cast: .62, soft: .1 } };
+  const look = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = new T.Fog(0x0b4a63, 6, 140); scene.userData.ground = { elevation, flights: [], pads: [], light: { dir: KEY.toArray(), cast: .62, soft: .18 } };
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
   // 场景的灯只照访客：景自己在着色器里算
   const hemi = new T.HemisphereLight(0xffffff, 0x556677, 2), sun = new T.DirectionalLight(0xffffff, 1.5); sun.position.set(.3, .84, .3); root.add(hemi, sun);
