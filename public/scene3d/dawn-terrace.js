@@ -13,6 +13,7 @@ export function dawnGeometry() {
   // 台面：错缝的方石；中间一条颜色浅的，对着日出
   for (let i = 0, x = x0 - .04; x < x1 - .01; i++) { const w = Math.min(.95, x1 - x), n = i % 2 ? 5 : 6; for (let j = 0; j < n; j++) { const p = z - half + j / n * half * 2, q = p + half * 2 / n; tone(Math.abs((p + q) / 2 - z) < .3 ? TRIM : PAVE[Math.floor(rnd() * 4)]); block(x + .008, x + w - .008, y - .2, y + .02 + span(-.006, .006), p + .008, q - .008); } x += w; }
   tone(WALL[2]); block(x0 - .1, end - .1, y - .3, y - .03, z - edge + .1, z + edge - .1); // 石缝底下的垫层
+  for (let p = 0; p < 7; p++) { tone(PAVE[(p * 3) % 4]); block(154.46, x0 - .045, y - .3, y - .012, p + .008, p + .992); } // 前院的石板错着缝铺，隔一行短半块，露出底下的草地：补上，比前院低一点点，不会闪
   // 台身：一层一层的石，往下略放宽；东面、南面、北面
   const rows = 10, h = (y - .16 - FOOT) / rows;
   for (let r = 0; r < rows; r++) { const lo = FOOT + r * h, hi = lo + h, o = edge + (rows - r) * .035, e = end + (rows - r) * .035, jog = r % 2 ? .75 : 0;

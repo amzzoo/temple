@@ -26,9 +26,11 @@ export const SIDE = F({ x0: 17.5, x1: 22.2, z0: -25, z1: -20 });                
 export const REAR = F({ x: 28, z0: -36, z1: -25, y: 3 });
 export const DHARMA = F({ x: 0, z: -46, bays: F([3.2, 3.8, 4.2, 4.6, 4.2, 3.8, 3.2]), deep: F([3.6, 4.4, 3.6]), y: 4.2, px: 15.2, z1: -38, run: 2, half: 3.2 }); // 法堂，上层是方丈
 export const BELL = F({ x: 37, z: 12, half: 4.4, y: 1, x0: 27.4, x1: 46.6, z0: 2.4, z1: 21.6 });     // 钟楼，在它自己的院里
-export const NE = F({ x0: 28, x1: 46.6, z0: -46.4, z1: -33.2 });                                    // 东北：井和龙王岩
+export const NE = F({ x0: 28, x1: 46.6, z0: -46.4, z1: -33.2 });                                    // 东北：井和龙王殿
 export const KITCHEN = F({ x: 37, z: -27.6, hw: 8, hd: 3.9 });                                      // 香积厨
-export const WELL = F({ x: 33.4, z: -41.6, r: .95 }), ROCK = F({ x: 42.4, z: -44, r: 3.4 });
+export const WELL = F({ x: 33.4, z: -41.6, r: .95 });
+// 龙王殿：「开拓旧址，首于东偏为龙王殿，以严香火之奉」；大小、三间两进、朝南、殿前的香炉都是设计。y 是殿里的地面
+export const LONGWANG = F({ x: 42.2, z: -43.2, bays: F([1.9, 2.5, 1.9]), deep: F([2.2, 2.2]), y: 3.5, out: .8, half: 1.66, run: .8, burner: F({ x: 42.2, z: -37.6, r: .62 }) });
 export const LAMPS = F([[-5, 13.4], [5, 13.4], [-11.6, 42.6], [11.6, 42.6]].map(([x, z]) => F({ x, z, r: .42 })));
 export const BURNER = F({ x: 0, z: 13.4, r: .75 });
 export const CEDARS = F([[-13.6, 15.6, 1], [13.2, 17.4, 1.08], [-14.8, 5.4, .86], [14.9, 6.2, .92], [44, 5, .9], [-23.6, -33.2, .95], [24.6, -30.6, .85], [7.2, 63.6, 1.1], [-7.4, 62.4, .95]].map(([x, z, s]) => F({ x, z, s, r: .8 * s })));
@@ -85,7 +87,8 @@ export function buildJingshansong() {
     q('hallSide', HALL.px - .3, HALL.px + .3, SIDE.z0, HALL.z1); q('hallFront', y.x - .3, HALL.px, HALL.z1 - .3, HALL.z1 + .3); q('yueSide', y.x - .3, y.x + .3, HALL.z1, y.z1); q('yueFront', y.half + .1, y.x + .3, y.z1 - .3, y.z1 + .3); q('yueStep', y.half + .1, y.half + .6, y.z1, y.z1 + y.run + .1);
     q('dharmaFront', DHARMA.half + .1, DHARMA.px, DHARMA.z1 - .25, DHARMA.z1 + .35); q('dharmaStep', DHARMA.half + .1, DHARMA.half + .6, DHARMA.z1, DHARMA.z1 + DHARMA.run + .1);
   }
-  for (const [k, l] of Object.entries({ lamp: LAMPS, cedar: CEDARS })) l.forEach((p, i) => dot(k + i, p, p.r + .1)); dot('burner', BURNER, BURNER.r + .15); dot('well', WELL, WELL.r + .5); blocks.rock = ring(ROCK.x, ROCK.z, ROCK.r + .9, ROCK.r + .2, 8);
+  for (const [k, l] of Object.entries({ lamp: LAMPS, cedar: CEDARS })) l.forEach((p, i) => dot(k + i, p, p.r + .1)); dot('burner', BURNER, BURNER.r + .15); dot('well', WELL, WELL.r + .5);
+  const l = LONGWANG, lx = l.bays.reduce((a, b) => a + b) / 2 + l.out + .15, lz = l.deep.reduce((a, b) => a + b) / 2 + l.out + .15; span('longwang', l.x - lx, NE.x1 + .2, l.z - lz, l.z + lz); span('longwangStep', l.x - l.half - .5, l.x + l.half + .5, l.z + lz - .1, l.z + lz + l.run); dot('longwangBurner', l.burner, l.burner.r + .15);
   span('bell', BELL.x - BELL.half, BELL.x + BELL.half, BELL.z - BELL.half, BELL.z + BELL.half, .9); span('bellStep', BELL.x - 1.9, BELL.x + 1.9, BELL.z + BELL.half, BELL.z + BELL.half + 1.75); span('kitchen', KITCHEN.x - KITCHEN.hw, KITCHEN.x + KITCHEN.hw, KITCHEN.z - KITCHEN.hd, KITCHEN.z + KITCHEN.hd, .9);
   // 僧堂：单、圣僧、围炉、中间两排柱、外单
   DANS.forEach((d, i) => span(`dan${i}`, d.x0, d.x1, d.z0, d.z1, .12)); span('saint', SAINT.x - SAINT.half, SAINT.x + SAINT.half, Z - SAINT.half, Z + SAINT.half, .22); dot('hearth', HEARTH, HEARTH.r + .25);

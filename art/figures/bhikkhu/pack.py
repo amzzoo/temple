@@ -22,15 +22,6 @@ def bil(G, uv, closed):                 # 在布的格子上取值
     return (G[w(i), j] * (1 - a) + G[w(i + 1), j] * a) * (1 - b) + (G[w(i), j + 1] * (1 - a) + G[w(i + 1), j + 1] * a) * b
 def edges(F): e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); s = np.sort(e, 1); _, i, c = np.unique(s, axis=0, return_index=True, return_counts=True); return e[i[c == 1]]
 def span(S): return [round(float(np.linalg.norm(np.diff(S, axis=0), axis=2).sum(0).mean()), 3), round(float(np.linalg.norm(np.diff(S, axis=1), axis=2).sum(1).mean()), 3)]
-def facing(S): n = np.cross(np.gradient(S, axis=0), np.gradient(S, axis=1)); return n / (np.linalg.norm(n, axis=2, keepdims=True) + 1e-12)
-def settle(S, N, W):                    # 袒右：左腕前面那一片布本来是往前立着的，正面看只剩一条细边，像拿着棍子；手腕以下让它越往下越往里弯，贴着前面的衣面落下来，也跟着腿走
-    n, m = S.shape[:2]; y = S[..., 1]; low = np.clip((1.10 - y) / .75, 0, 1); a = 1.45 * rig.smooth(n - 19, n - 9, np.arange(n))[:, None] * low; c, s = np.cos(a), np.sin(a); spin = lambda v: np.stack([v[..., 0] * c - v[..., 2] * s, v[..., 1], v[..., 0] * s + v[..., 2] * c], -1)
-    out = S.copy(); step = spin(np.diff(S, axis=0, prepend=S[:1])); out[n - 20:] = S[n - 20] + np.cumsum(step[n - 20:], 0) - step[n - 20]; g = facing(S); g = spin(g * np.sign((g * N).sum(2, keepdims=True))); M = spin(N); h = facing(out); h = h * np.sign((h * g).sum(2, keepdims=True)); M = M + (h - g); M /= np.linalg.norm(M, axis=2, keepdims=True)
-    out[..., 2] += .014 * rig.smooth(n - 19, n - 9, np.arange(n))[:, None] * low   # 别和里面那一层贴在一起
-    W = W.reshape(n, m, -1).copy(); inner = np.arange(n) < n - 40; P = S[inner].reshape(-1, 3); Q = W[inner].reshape(len(P), -1); front = P[:, 2] > .03; P, Q = P[front], Q[front]
-    for i in range(n - 19, n):
-        for j in np.nonzero(low[i] > .01)[0]: k = low[i, j] * rig.smooth(n - 19, n - 9, i) * .85; W[i, j] = W[i, j] * (1 - k) + Q[((P - out[i, j]) ** 2).sum(1).argmin()] * k
-    return out, M, W.reshape(n * m, -1)
 def under(V, S, F, deep=.06, rim=4):    # 身体哪些面整个压在这件布的里头：每一点最近的布在 deep 以内，又离布边 rim 格以上
     n, m = S.shape[:2]; P = S.reshape(-1, 3); i = np.array([((P - v) ** 2).sum(1).argmin() for v in V]); u, w = i // m, i % m; on = (np.linalg.norm(P[i] - V, axis=1) < deep) & (u >= rim) & (u < n - rim) & (w >= rim) & (w < m - rim); return on[F].all(1)
 def joined(V, K, ao):                   # 上臂的接口：两块叠着的那一圈，陷在对方下面的点会算得太暗，取附近最亮的
@@ -39,7 +30,6 @@ def joined(V, K, ao):                   # 上臂的接口：两块叠着的那�
     return o
 def main(kind, work, blender):
     d = np.load(os.path.join(work, f'dress-{kind}.npz')); low = np.load(os.path.join(work, 'low.npz')); (M, joint), plan = rig.pose(rig.POSES[kind]), PLAN[kind]; cl = {str(c): (d[f'{c}_S'], d[f'{c}_N'], d[f'{c}_W'], bool(d[f'{c}_closed'])) for c in d['cloths']}
-    if kind == 'open': S, N, W, closed = cl['robe']; cl['robe'] = (*settle(S, N, W), closed)
     job = {'names': list(cl), 'skirt_top': .27 if kind != 'work' else 9}; cv, cf, k = [], [], 0; bodyP = []
     for l in range(3): P, N = rig.skin(M, low[f'{l}_W'], low[f'{l}_V'], low[f'{l}_N']); bodyP.append(P); job.update({f'low{l}_V': P, f'low{l}_F': low[f'{l}_F'], f'low{l}_N': N})
     for c, (S, N, W, closed) in cl.items(): V, F, uv = grid_mesh(S, closed); job.update({c + '_V': V, c + '_F': F, c + '_uv': uv, c + '_aim': plan[c][0], c + '_soft': HARD[c]}); cv.append(V); cf.append(F + k); k += len(V)

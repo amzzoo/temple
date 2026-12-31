@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
-import { Room, airborne, walkable, edgeAt, flownAt, glide, flyRoute, landRoute, legMs, takeLeg, solidAt, groundAt } from '../shared/room.js';
+import { Room, airborne, walkable, edgeAt, flownAt, glide, flyRoute, landRoute, legMs, takeLeg, solidAt, groundAt, topAt } from '../shared/room.js';
 import { PROTOCOL, FLY_SPEED, FLY_LIFT, FLY_UP, WALK_SPEED, MOVE_PER_SEC, setWorld } from '../shared/rules.js';
 import { buildWorld } from '../shared/world.js';
 import { buildBamboo } from '../shared/bamboo.js';
@@ -25,7 +25,7 @@ import { cpuMs } from './_cpu-ms.js';
 
 const { createPilot, flyAhead } = await import('../public/steer.js');
 const { createWalker } = await import('../public/walk.js');
-const { createFlights, flySpotOf, flyView, openArm } = await import('../public/scene3d/flight.js');
+const { bodyDrop, createFlights, flySpotOf, flyView, openArm } = await import('../public/scene3d/flight.js');
 
 const T = buildTrayastrimsa(), HEAVENS = { sumeru: buildSumeru(), trayastrimsa: T, yama: buildYama(), tushita: buildTushita(), nirmanarati: buildNirmanarati(), paranirmita: buildParanirmita(), naga: buildNaga() };
 afterEach(() => setWorld());
@@ -117,7 +117,7 @@ test('每张图从到达的地方都飞得起来；大半走得到的地方都�
   let s = 3; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, out = {};
   for (const [k, w] of Object.entries(HEAVENS)) {
     const { room } = setup(k), xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]), up = (x, z) => !!room.flight({ x, z }, { x, z }, { h: Math.min(w.flyHigh, groundAt(x, z, w) + 4) }, w);
-    if (k !== 'naga') for (const a of [w.spawn, ...Object.values(w.arrive || {})]) assert.ok(up(a.x, a.z), `${k} ${JSON.stringify(a)}`);
+    for (const a of [w.spawn, ...Object.values(w.arrive || {})]) assert.ok(up(a.x, a.z), `${k} ${JSON.stringify(a)}`);
     let n = 0, ok = 0; while (n < 600) { const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs)); if (!walkable(x, z, w)) continue; n++; if (up(x, z)) ok++; }
     out[k] = Math.round(ok / n * 100); assert.ok(ok / n > .6, `${k} ${ok}/${n}`);
   }
@@ -235,8 +235,28 @@ test('样子：停着直立、往前飞前倾；影子越高越淡；镜头不�
   flySpotOf(go, f.at('a', p, 10, 0), 0); flySpotOf(stay, f.at('b', { ...p, dz: 0 }, 10, 0), 0); flySpotOf(low, { h: 3, lean: 0 }, 0); flySpotOf(none, null, 0);
   assert.equal(go.y, 30); assert.ok(go.pitch > .8 && stay.pitch < .2 && stay.shade < low.shade && low.shade < 1); assert.equal(none.y, 0); assert.equal(none.shade, undefined);
   const eye = (z, y) => openArm({ x: 24, y, z }, { x: 24, y: y + 1, z: z + 9 }, 9); assert.ok(eye(105, 12) < 4, `${eye(105, 12)}`); assert.equal(eye(105, 60), 9);
-  for (const up of [0, 2, 4, 6, 8, 10, 60]) { const v = flyView(up), y = (b) => .5 + Math.tan(Math.atan2(v.dist * Math.sin(v.pitch) + b, v.dist * Math.cos(v.pitch)) - v.pitch) / Math.tan(32 / 57.3) / 2 + .075; assert.ok(y(v.aim - 1.6) > .45 && y(v.aim) < .75, `人在中间偏下 ${up}`); if (up <= 4) assert.ok(y(v.aim + up) < .9, `影子 ${up} ${y(v.aim + up)}`); if (up >= 10) assert.ok(v.pitch > .35 && v.pitch < .44 && v.dist >= 8 && v.dist <= 9); }
+  for (const up of [0, 2, 4, 6, 8, 10, 60]) { const v = flyView(up), y = (b) => .5 + Math.tan(Math.atan2(v.dist * Math.sin(v.pitch) + b, v.dist * Math.cos(v.pitch)) - v.pitch) / Math.tan(32 / 57.3) / 2 + .075; assert.ok(y(v.aim - 1.6) > .45 && y(v.aim) < .75, `人在中间偏下 ${up}`); if (up <= 3) assert.ok(y(v.aim + up) < .9, `影子 ${up} ${y(v.aim + up)}`); assert.ok(v.pitch > .35 && v.pitch < .44 && v.dist >= 8 && v.dist <= 9); }
   assert.ok(openArm({ x: 12, y: 11.2, z: 130.5 }, { x: 15, y: 13, z: 138 }, 8.2) > 5, '身后一根宝柱：镜头不缩'); assert.ok(openArm({ x: 0, y: 5, z: 0 }, { x: 0, y: 6, z: 9 }, 9, { flySolid: [] }, (x, z) => (z > 5 ? 20 : 0), 3) < 5, '石壁也挡');
+});
+test('挡在镜头和人之间的东西：飞着时从头到脚都在挖开的洞里；刚离地时脚下的地面不挖', () => {
+  const eye = 2.12; assert.equal(bodyDrop(0, eye), 0); for (const up of [3, 6, 60]) { const mid = eye - bodyDrop(up, eye); assert.ok(mid < .9 && 1.32 - mid < .9, `${up} ${mid}`); }
+  for (let up = .3; up < 3; up += .1) assert.ok(eye - bodyDrop(up, eye) - 1.9 > -up, `${up}`);
+});
+test('每张能飞的图：每个到达点按空格都能起飞、升得到 4 米高；周围 20 米 95% 以上也飞得起来（灯、树、幢不挡）', () => {
+  const out = {};
+  for (const [k, w] of Object.entries(HEAVENS)) {
+    const { room } = setup(k), up = (x, z) => { const e = room.flight({ x, z }, { x, z }, { h: topAt(x, z, w) }, w); return e ? e.h - groundAt(x, z, w) : 0; }; let n = 0, ok = 0; const bad = [];
+    for (const a of [w.spawn, ...Object.values(w.arrive || {})]) {
+      for (let i = 0; i < 24; i++) { const r = (a.r || 1.2) * (i % 3) / 2, x = a.x + Math.cos(i) * r, z = a.z + Math.sin(i) * r; if (walkable(x, z, w)) assert.ok(up(x, z) >= 4, `${k} 到达点 ${x.toFixed(1)}, ${z.toFixed(1)}：${up(x, z)}`); }
+      for (let x = -20; x <= 20; x++) for (let z = -20; z <= 20; z++) { const q = { x: a.x + x, z: a.z + z }; if (Math.hypot(x, z) > 20 || !walkable(q.x, q.z, w)) continue; n++; if (up(q.x, q.z) >= 4) ok++; else bad.push(`${q.x.toFixed(0)},${q.z.toFixed(0)}`); }
+    }
+    out[k] = `${ok}/${n}`; assert.ok(ok / n > .95, `${k} ${bad.join(' ').slice(0, 600)}`); // 剩下的是贴着城门、幢的脚站着
+  }
+  console.log('到达点周围 20 米飞得起来的', JSON.stringify(out));
+});
+test('龙宫：从海边起飞，一直按着往前，顺着宝阶进海、飞进城里，不会撞上看不见的墙；城里最高仍在海面下', () => {
+  const w = HEAVENS.naga; for (const [x, z] of [[0, -14], [0, -92], [0, -200], [24, -14]]) assert.ok(Math.abs(topAt(x, z, w) + 7) < 1e-9, `${x},${z}`);
+  for (const h of [4, 11.9]) { const s = browser({ x: 1.19, z: 56.07 }, h, 'naga'); s.held.add('KeyW'); s.wait(9000, () => s.pilot.step()); const c = s.at(); assert.ok(c.z < -60 && c.h < -6, `${h} ${JSON.stringify(c)}`); }
 });
 test('算得快：服务器查一段两百米的平飞、浏览器贴着墙找滑的方向', () => {
   const t = cpuMs(); for (let i = 0; i < 200; i++) glide({ x: i % 40 - 20, z: 205, h: 60 }, { x: 0, z: 0, h: 60 }, T); const a = (cpuMs() - t) / 200, t1 = cpuMs(); for (let i = 0; i < 100; i++) flyAhead({ x: 24, z: 130.5, h: 10 }, { x: 0, z: -1 }, 10, true, T); const b = (cpuMs() - t1) / 100;

@@ -15,7 +15,7 @@
 | 三道，中间阎浮檀金 | 带红的暖金 | 经 | 《摩诃摩耶经》卷上「中央階者用閻浮檀金」 |
 | 右琉璃、左玛瑙 | 深青；红褐、米白的层状纹 | 经（材质）；颜色、纹样是设计 | 同上「右面階者用純琉璃。左面階者用純馬瑙」 |
 | 栏楯，雕镂 | 每道两边都有栏杆，和那一道同一种材质 | 经（有栏楯、雕镂）；同材质是设计 | 同上「欄楯雕鏤極爲嚴麗」 |
-| 南北并列，往东下 | 照共享地图 | 史 | 《大唐西域记》卷 4「南北列，東面下」。只取方向，不取它的材质（黄金、水精、白银） |
+| 南北并列，往东下 | 照共享地图 | 史 | 《大唐西域记》卷 4「南北列，東面下」。只取方向，不取它的材质（黄金、水精、白银）；玄奘看到的是后代国王在旧基上重砌的，原阶已经沉没 |
 | 左右照往下走（朝东）算 | 琉璃在南，玛瑙在北 | 设计 | 经文没有说从哪一边看 |
 | 立柱、横木、压顶石 | 栏杆的构造 | 史 | 巴尔胡特石栏楯：pillars joined by cross-bars and covered by massive coping-stones（[Chowdhury](https://rohini.substack.com/p/the-ancient-stupas-of-india-bharhut)） |
 | 立柱中间一朵、上下各半朵圆章，多是莲花 | 立柱、望柱的雕刻 | 史 | 桑奇二号塔栏楯：a central medallion, with two demi-medallions at the top and bottom of the pillar（[Wikipedia: Sanchi Stupa No. 2](https://en.wikipedia.org/wiki/Sanchi_Stupa_No._2)） |

@@ -2,10 +2,10 @@
 // 版本 A：Codex 做的经景「三十三天」（sutra.js 第 1 景）；版本 B：Claude 做的 trayastrimsa-scene.js。
 // 人一直在服务器确认的忉利天里：看 A 时只是这个浏览器换了画面，A 里走动不送给服务器，也不画别人。
 import { PCFShadowMap } from '../vendor/three.module.min.js';
-import { createInert } from './index.js';
-import { scripture } from './sutra.js';
+import { createInert } from './stage.js';
+import { COMPARED, scripture } from './sutra.js';
 
-export const SCENE_A = 1; // sutra.js 的 titles 里「三十三天」
+export const SCENE_A = COMPARED; // sutra.js 里「三十三天」，只留给这里用
 
 // 只画经景的画面，对外的方法和 createMountain、createRealm 一样
 export function createStudy(cv, opts) {

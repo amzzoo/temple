@@ -112,6 +112,7 @@
 - 龙宫 `naga`（#705，PROTOCOL 48）：须弥山海边东岸的 `toNaga` 带子下去（开在东边，`hd` 大于 `hw`），龙宫海边的 `toSumeru` 回来，落在须弥山 `arrive.naga`。消息格式没变。
 - 祇树给孤独园 `jeta`（#715，PROTOCOL 50）：竹林精舍西边横路尽头的 `toJeta` 带子过去，园子东边尽头的 `toBamboo` 回来，落在竹林精舍 `arrive.jeta`。两处实际相距很远，连在一起是设计。消息格式没变。
 - 兜率天 `tushita`（#716，PROTOCOL 52）：夜摩天最北边、最高的云边 `toTushita` 带子上去，兜率天最南边的 `toYama` 回来，落在夜摩天 `arrive.tushita`。消息格式没变。
+- 兜率天的师子座搬到四十九重宫正南（#716，PROTOCOL 74）：`shared/tushita.js` 的 `THRONE`、`TREES`、落脚点变了，挡路的地方跟着变；`toYama` 写了 `yaw`。消息格式没变。
 - 灵鹫山 `gijjhakuta`（#730，PROTOCOL 53）：竹林精舍东边横路尽头的 `toGijjhakuta` 带子过去，山脚的 `toBamboo` 回来，落在竹林精舍 `arrive.gijjhakuta`。入口物件可以写 `yaw`（只给画面用：刚到时朝哪边看）。消息格式没变。
 - 五台山佛光寺 `foguang`（#714，PROTOCOL 54）：山水寺院云顶塔院西边多了一条山路（`shared/land.js` 的 `TRAIL`，设计），尽头的 `toFoguang` 带子过去；佛光寺山门外的 `toMountain` 回来，落在山水寺院 `arrive.foguang`。不能飞（人间的寺）。消息格式没变。带子上的 `seen` 只给画面用：落脚点离带子直线这么多米以内，刚到时背对它看。
 - 忉利天放大（#710，PROTOCOL 59）：`flySolid` 里方的高物多写 `hx`、`hz`（半宽）。消息格式没变。
@@ -119,7 +120,7 @@
 - 南宋径山寺 `jingshansong`（#736，PROTOCOL 58）：山水寺院佛塔后面多了一条往北的山路（`shared/land.js` 的 `NTRAIL`，设计），尽头的 `toJingshansong` 带子过去；径山寺山脚南边的 `toMountain` 回来，落在山水寺院 `arrive.jingshansong`。不能飞（人间的寺）。消息格式没变。
 - 化乐天 `nirmanarati`（#716，PROTOCOL 62）：兜率天西北的岛边 `toNirmanarati` 带子上去，化乐天最南边的 `toTushita` 回来，落在兜率天 `arrive.nirmanarati`。走近才长出来的花、树、亭只是本机画面，不进协议。消息格式没变。
 - 他化自在天 `paranirmita`（#716，PROTOCOL 64）：化乐天最北边 `toParanirmita` 带子上去，他化自在天最南边的 `toNirmanarati` 回来，落在化乐天 `arrive.paranirmita`。欲界最高一层，没有再往上的出口。送到身边的宝物只是本机画面，不进协议。消息格式没变。
-- 龙宫扩大重做（#762，PROTOCOL 66）：`shared/naga.js` 的尺寸、挡路全换了；龙宫可以飞（海边和上一段阶不能飞，头不出海面）。消息格式、出口、`?go=naga` 没变。
+- 龙宫扩大重做（#762，PROTOCOL 66）：`shared/naga.js` 的尺寸、挡路全换了；龙宫可以飞（海边起飞、顺着宝阶进海是 #788 加的）。消息格式、出口、`?go=naga` 没变。
 - 莫高窟 `mogao`（#738，PROTOCOL 63）：山水寺院松风院南边多了一条小路（`shared/land.js` 的 `SANDWAY`，设计），尽头的 `toMogao` 带子过去；莫高窟东岸沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.mogao`。消息格式没变。
 - 净琉璃世界 `vaidurya`（#794）：山水寺院藏寺前院东边多了一座石台（`shared/land.js` 的 `DAWN`，设计），尽头的 `toVaidurya` 带子过去；城外大道最西边的 `toMountain` 回来，落在山水寺院 `arrive.vaidurya`。能飞（`fly: true`）。消息格式没变。
 - 嵩岳寺 `songyue`（#763，PROTOCOL 65）：山水寺院菩提林北边多了一条小路（`shared/land.js` 的 `HILLWAY`，设计），尽头的 `toSongyue` 带子过去；嵩岳寺山路最南边的 `toMountain` 回来，落在山水寺院 `arrive.songyue`。消息格式没变。
@@ -130,8 +131,8 @@
 - 泰国森林道场 `thaiforest`（#782，PROTOCOL 71）：竹林精舍佛像亭后面往北多了一小段小路（`shared/bamboo.js` 的 `NORTH`，设计），尽头的 `toThaiforest` 带子过去；森林南边的 `toBamboo` 回来，落在竹林 `arrive.thaiforest`。消息格式没变。
 - 飞（#713；悬停是 #788，PROTOCOL 72 重做，取代原来「照离落脚处多远算高度」的弧线）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天、化乐天、他化自在天、龙宫）才可以，别的图回 `nofly`。
   `move{fly: true, x?, z?, h?, land?}`：`h` 是绝对高度，和地图 `elevation` 同一个零点。**没写的那一样 = 停在服务器此刻算出来的地方**，所以放开按键不会弹回去；`{fly: true}` 就是停住。在地上要写 `h` 才起飞。`land: true` 是直着落到 (x, z)（没写就是脚下），落脚处不能站、中间有东西回 `blocked`；浏览器先用 `landRoute()` 找最近能站的地方，飞过去再落。
-  **服务器是唯一的来源**：每次收到都自己从此刻的位置照 `glide()`（`shared/room.js`）走一遍这一段，碰到高物、地面、天花板 `flyHigh`（绝对高度）、范围 `flyBounds`（没写用 `walk` 的外框）就停在碰到的地方，广播的是真正停的那一点，不回 `blocked`、不绕、不替人升高。平飞 `FLY_SPEED` 14 米/秒，升降 `FLY_LIFT` 7 米/秒、最后 1.5 秒慢慢停，两样各算各的；限流和走路同一套（每秒 4 次）。沿着墙滑是浏览器做的（`public/steer.js` 的 `flyAhead()` 挑滑的方向，再送普通的 `move`）。导航「走过去」用 `flyRoute()`：先升到平着飞得过去的高度；升到顶还过不去（柱、宫比天花板高）就转一次弯，出口在门洞里就在外面降低再飞进去；这样也不行才落地改用走的。
-  高物 `flySolid: [{ x, z, r 或 hx/hz, r0?, low?, high, gap? }]`：离地 `low` 到 `high` 米之间不能进；人算半径 0.8 米、高 1.8 米，悬停离地至少 1 米。已经贴在里面的（站在墙边起飞）只能往外，不能更深；陷进 0.3 米以上算站在檐下，头顶最高到离地 3.1 米，飞出来才升得上去；深过 2 米（殿里、塔下）起飞回 `blocked`。加了建筑要跟着写。
+  **服务器是唯一的来源**：每次收到都自己从此刻的位置照 `glide()`（`shared/room.js`）走一遍这一段，碰到高物、地面、天花板 `flyHigh`（绝对高度；各处不一样高的图另写 `flyTop(x, z)`，现在只有龙宫）、范围 `flyBounds`（没写用 `walk` 的外框）就停在碰到的地方，广播的是真正停的那一点，不回 `blocked`、不绕、不替人升高。平飞 `FLY_SPEED` 14 米/秒，升降 `FLY_LIFT` 7 米/秒、最后 1.5 秒慢慢停，两样各算各的；限流和走路同一套（每秒 4 次）。沿着墙滑是浏览器做的（`public/steer.js` 的 `flyAhead()` 挑滑的方向，再送普通的 `move`）。导航「走过去」用 `flyRoute()`：先升到平着飞得过去的高度；升到顶还过不去（柱、宫比天花板高）就转一次弯，出口在门洞里就在外面降低再飞进去；这样也不行才落地改用走的。
+  高物 `flySolid: [{ x, z, r 或 hx/hz, r0?, low?, high, gap? }]`：离地 `low` 到 `high` 米之间不能进；人算半径 0.8 米、高 1.8 米，悬停离地至少 1 米。已经贴在里面的（站在墙边起飞）只能往外，不能更深；陷进 0.3 米以上（灯、树、幢这种半径不到 3 米的细东西是 0.8 米）算站在檐下，头顶最高到离地 3.1 米，飞出来才升得上去；深过 2 米（殿里、塔下）起飞回 `blocked`。加了建筑要跟着写。
   还在空中（`airborne()`：悬停的一直算，降落的到落地为止）：走路的 `move`、动作、坐下、`go` 都回 `no{reason: 'fly'}`；向空中的人鞠躬回 `far`。
   广播：悬停 `ev{a:'move', id, x, z, fly: true, h}`，二进制记录 8（比走路多 2 字节，高度是公分）；降落没有 `h`，记录 7。快照、`ev:join` 里在空中的人多 `fly: true, h, dh`（此刻、要去的高度；降落的没有 `dh`），紧凑的 join 用旗标 64，多 4 字节。走路的 `move`、`join` 一个字节都没变。
   能飞的地图，名单外两层定时补的位置、换层时补的位置是 `ev:join`（此刻在哪里、要去哪里），不是只有目的地的 `move`。

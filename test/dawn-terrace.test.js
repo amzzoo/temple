@@ -20,6 +20,7 @@ test('台面平、没有缺口、没有东西挡着；台身一直到地里、�
     const y = elevation(x, z); assert.equal(y, 5); ray.set(new T.Vector3(x, y + 1.9, z), down); const s = ray.intersectObject(solid)[0]; assert.ok(s && Math.abs(s.distance - 1.9) < .06 || s && s.distance < 2.15, `缺石板 ${x},${z} ${s?.distance}`);
     const f = ray.intersectObject(ground)[0]; assert.ok(!f || f.distance > s.distance - .02, `被土盖住 ${x},${z}`); const h = ray.intersectObjects(others)[0]; assert.ok(!h || h.distance > s.distance, `有东西挡在 ${x},${z}`);
   }
+  for (let z = .3; z < 6.9; z += .37) for (const x of [154.6, 154.8]) { ray.set(new T.Vector3(x, 7, z), down); const h = ray.intersectObjects([solid, mesh('forecourt')])[0]; assert.ok(h && h.point.y > 4.95, `前院接缝露草 ${x},${z}`); }
   g.computeBoundingBox(); assert.ok(g.boundingBox.min.y < -3 && g.boundingBox.max.y < 6);
 });
 

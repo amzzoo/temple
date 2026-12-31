@@ -34,7 +34,7 @@ const PLACE = `vec4 w=vec4(p,1.);
 #endif
   w=modelMatrix*w; wpos=w.xyz; nrm=normalize(n); gl_Position=projectionMatrix*viewMatrix*w;`;
 const HEAD = 'varying vec3 wpos,nrm; uniform float clock; uniform vec4 peek; uniform sampler2D grain;\n';
-// 林和树的光「或攝或放，如眼開合」（卷三十九）：五秒上下一次（设计），每棵错开
+// 林和树的光「或攝或放，如眼開合」（卷三十九，写的是积负地的树，借来用）：五秒上下一次（设计），每棵错开
 const BREATH = (at) => `(.5+.5*sin(clock*1.25+dot(${at},vec2(.13,.21))))`;
 
 export function materials(uniforms, lowPower = false) {
