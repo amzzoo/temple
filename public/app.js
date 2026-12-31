@@ -22,6 +22,7 @@ import { elevation as borobudurHeight } from './shared/borobudur.js';
 import { elevation as thaiForestHeight } from './shared/thaiforest.js';
 import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
 import { elevation as paraHeight } from './shared/paranirmita.js';
+import { elevation as vaiduryaHeight } from './shared/vaidurya.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -242,6 +243,7 @@ const REALMS = {
   tushita: { elevation: (x, z) => tushitaHeight(x, z), load: () => import('./scene3d/tushita-scene.js'), models: [] },
   nirmanarati: { elevation: () => nirmanaHeight(), load: () => import('./scene3d/nirmanarati-scene.js'), models: [] },
   paranirmita: { elevation: (x, z) => paraHeight(x, z), load: () => import('./scene3d/paranirmita-scene.js'), models: [] },
+  vaidurya: { elevation: (x, z) => vaiduryaHeight(x, z), load: () => import('./scene3d/vaidurya-scene.js'), models: [] }, // 东方净土（#794）
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
   jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
   gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },
@@ -264,7 +266,8 @@ const NEXT = {
   nalanda: { map: 'mountain', near: (p) => Object.values(WORLD.objects).some((o) => o.to === 'mountain' && Math.hypot(p.x - o.x, p.z - o.z) < 45) },
   mountain: [{ map: 'sumeru', near: (p) => Math.hypot(p.x - WORLD.objects.toSumeru.x, p.z - WORLD.objects.toSumeru.z) < 40 }, // 走路约 17 秒
     { map: 'foguang', near: (p) => p.x < -80 }, // 过了云顶塔，往西边山路走
-    { map: 'samye', near: (p) => p.x > 134 }, // 到了藏寺前院
+    { map: 'samye', near: (p) => p.x > 134 && p.z > 7 }, // 到了藏寺前院
+    { map: 'vaidurya', near: (p) => p.x > 144 && p.z <= 7 }, // 往日出台走
     { map: 'jingshansong', near: (p) => p.x > 80 && p.x < 104 && p.z < -22 },
     { map: 'songyue', near: (p) => p.x > 34 && p.x < 54 && p.z < 3 }, // 菩提林北边
     { map: 'toshodaiji', near: (p) => p.x > 74 && p.x < 98 && p.z > 6 }, // 佛塔正南的湖岸

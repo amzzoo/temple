@@ -131,7 +131,7 @@ function heldMaterial(shared, at, air) {
 // devas：[{ who（deva-looks.js 的名字）, loop（deva-acts.js 的一轮）, from（错开几秒）, thing: 'tray' | 'lute' }]，地点、路线都是模型的米（场景的米 ÷ TALL）
 // air：{ head, body } 场景自己的雾；peek：挡在镜头和访客之间的打成网点；things：{ 名字: (细不细) => 几何 }
 export function createDevas({ devas, things = {}, lowPower = false, renderer = null, scene = null, now = () => Date.now() / 1000, get = null, air = null, peek = { value: new T.Vector4() } }) {
-  const group = new T.Group(), big = new T.Group(), shadows = createShadows(); group.name = 'devas'; big.scale.setScalar(TALL); big.updateMatrix(); big.matrixAutoUpdate = false; group.add(big, shadows.mesh);
+  const group = new T.Group(), big = new T.Group(), shadows = createShadows(); group.name = 'devas'; big.scale.setScalar(TALL); big.updateMatrix(); big.matrixAutoUpdate = false; group.add(big);
   const life = new AbortController(), stop = life.signal, held = devas.filter((d) => d.thing), rows = devas.length + 1, data = new Float32Array(WIDE * rows * 4), pal = nearest(data, WIDE, rows), shared = { pal: { value: pal }, folds: { value: null }, peek };
   const all = devas.map((d, i) => ({ ...d, i, look: lookOf(d.who), sets: [null, null, null], fade: 0, lod: 1, spot: null, showing: 0 })), sexes = [...new Set(all.map((d) => d.look.who.replace(/\d/, '')))].map((sex) => ({ sex, who: all.filter((d) => d.look.who.replace(/\d/, '') === sex), rig: null, near: false }));
   const eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), 1.25 * TALL), spent = []; let seeing = false, seen = null, kit = null, busy = false, retry = 0, fails = 0, since = null, last = null, folds = null;
@@ -148,7 +148,7 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
   async function fetchSex(k) { // 中、远两档和贴图
     const [b, p] = await Promise.all([load(`figure-deva${k.sex}.bin`), folds ?? load('figure-deva.webp')]), deck = readDevas(b); await rest(); stop.throwIfAborted();
     if (!folds) { const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none' }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); } folds = shared.folds.value = new T.Texture(image); Object.assign(folds, { flipY: false, colorSpace: T.NoColorSpace, minFilter: T.LinearMipmapLinearFilter, needsUpdate: true }); folds.addEventListener('dispose', () => image.close?.()); }
-    for (const d of k.who) for (const lod of [1, 2]) if (!d.sets[lod]) { await dressUp(deck, d, lod, lod - 1); await rest(); stop.throwIfAborted(); } k.rig = devaRig(deck.head);
+    for (const d of k.who) for (const lod of [1, 2]) if (!d.sets[lod]) { await dressUp(deck, d, lod, lod - 1); await rest(); stop.throwIfAborted(); } group.add(shadows.mesh); k.rig = devaRig(deck.head); // 贴地的暗这时才挂上：进场那一批编译里不多它一个（着色器和访客脚下的是同一个）
   }
   async function fetchNear(k) { const deck = readDevas(await load(`figure-deva${k.sex}near.bin`)); for (const d of k.who) if (!d.sets[0]) { await rest(); stop.throwIfAborted(); await dressUp(deck, d, 0, 0); } k.near = true; }
   async function holding() { // 手里的几样合起来画一次
