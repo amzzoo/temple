@@ -123,6 +123,9 @@ function averages(T, map) {
 
 const FARAWAY = `vec4 t=texture(uCarve,vec3(vU,floor(vKind.y+.5))); vec3 dx=dFdx(wpos),dy=dFdy(wpos), c=vec3(0.); vec2 ux=dFdx(vU),uy=dFdy(vU);
   float fine=1.-smoothstep(${NEAR[0].toFixed(1)},${NEAR[1].toFixed(1)},away); if(fine>0.) c=shine(skin(V,t,dx,dy,ux,uy),V)*fine; if(fine<1.) c+=afar(t,V,away,dx,dy,ux,uy)*(1.-fine); // 细雕花只在几米内算，其余走便宜的
+  #ifdef HALO
+  { float q=distance(vec3(abs(wpos.x),wpos.yz),HALO), w=exp(-q*q*.30)*(1.-vK.y), l=dot(c,vec3(.3,.5,.2)); if(int(vKind.x+.5)!=6) c=mix(c,vec3(1.7,.80,.20)*l,w*.9)+vec3(1.,.46,.09)*w*w*(.34+1.2*l); } // 灯龛里灯焰四周的一圈暖光：画在料上，不是真的灯
+  #endif
   #ifdef GAIN
   c*=uGain;
   #endif
@@ -132,11 +135,11 @@ const FARAWAY = `vec4 t=texture(uCarve,vec3(vU,floor(vKind.y+.5))); vec3 dx=dFdx
 // sheer：薄纱，透光（帐身），不写深度
 // far：[四面的光, 斜光, 反光, 金的红, 绿, 蓝]，几米以外换成便宜的一条（只有忉利天的楼阁给；座、塔不给，照旧）
 // uniforms.uGain：红绿蓝各乘多少，换上时和原来那份的平均颜色对齐；场景要才给
-export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false, fade = null, sheer = false, far = null }) {
+export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false, fade = null, sheer = false, far = null, halo = null }) {
   const sea = place === 'sea', mine = {}; for (const [k, v] of Object.entries(uniforms)) mine[k] = v; mine.peek ??= { value: new T.Vector4() }; mine.uCarve = { value: map }; if (far) mine.uMean = { value: averages(T, map) };
   const share = `varying vec3 wpos,vN,vC; varying vec2 vU,vK; flat varying vec2 vKind; ${sea ? 'varying vec4 vD,vW; ' : ''}`;
   const m = new T.ShaderMaterial({
-    uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, transparent: sheer, depthWrite: !sheer, defines: { ...(uniforms.uGain ? { GAIN: '' } : {}), ...(far ? { FAR: `vec3(${far.slice(0, 3).map((v) => v.toFixed(3)).join()})`, FARGOLD: `vec3(${far.slice(3).map((v) => v.toFixed(3)).join()})` } : {}), ...(sheer ? { SHEER: '' } : {}), ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
+    uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, transparent: sheer, depthWrite: !sheer, defines: { ...(uniforms.uGain ? { GAIN: '' } : {}), ...(far ? { FAR: `vec3(${far.slice(0, 3).map((v) => v.toFixed(3)).join()})`, FARGOLD: `vec3(${far.slice(3).map((v) => v.toFixed(3)).join()})` } : {}), ...(halo ? { HALO: `vec3(${halo.map((v) => v.toFixed(2)).join()})` } : {}), ...(sheer ? { SHEER: '' } : {}), ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
     vertexShader: `#define AT_VERTEX\n${share}attribute vec3 color; attribute vec4 aKind; ${fade?.vert.head ?? ''}${sea ? air : ''}
       void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=mat3(modelMatrix)*normal; vC=color; vU=uv; vKind=aKind.xy; vK=aKind.zw/255.; ${sea ? 'Place s=place(wpos); vD=s.fire; vW=s.way; ' : ''}gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`, // 换完的一边由 fade 把 gl_Position 收到画面外，所以放在最后
     fragmentShader: `precision highp sampler2DArray; ${share}uniform vec4 peek; ${uniforms.uGain ? 'uniform vec3 uGain; ' : ''}${fade?.frag.head ?? ''}${air}\nconst vec3 GILT=${PLACES[place][1]};\n${SKIN}${PLACES[place][0]}
@@ -160,15 +163,15 @@ export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false,
 // 数字 → 画面：parts 一件一个 mesh，全部原点相同；peel 是会挡住人的那几件的名字
 // 交叠完了：fade 的、挡人的洞都还写在着色器里，显卡就不能先比深度，一格多 0.5 到 2.5 毫秒。group.userData.settle(true) 换成没有洞的一份；
 // peel 的那几件，真挡在镜头和人之间（blocks 说）才换回有洞的：group.userData.clear(镜头, 人)，每一格叫一次。编译用的几件在 group.userData.also
-export function assemble(T, made, { name, place, air, uniforms, peel = [], sheer = [], fade = null, low = false, far = null, blocks = () => true }) {
+export function assemble(T, made, { name, place, air, uniforms, peel = [], sheer = [], fade = null, low = false, far = null, halo = null, blocks = () => true }) {
   const map = layered(made.map, low ? 2 : 8);
-  const group = new T.Group(), kinds = new Map(), mat = (p, thin) => { const k = `${p}${thin}`; if (!kinds.has(k)) kinds.set(k, carveMaterial(T, { place, air, map, uniforms, peel: p, fade, sheer: thin, far })); return kinds.get(k); }; group.name = name;
+  const group = new T.Group(), kinds = new Map(), mat = (p, thin) => { const k = `${p}${thin}`; if (!kinds.has(k)) kinds.set(k, carveMaterial(T, { place, air, map, uniforms, peel: p, fade, sheer: thin, far, halo })); return kinds.get(k); }; group.name = name;
   for (const [k, p] of Object.entries(made.parts)) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2)); g.setAttribute('color', new T.BufferAttribute(p.color, 3, true)); g.setAttribute('aKind', new T.BufferAttribute(p.kind, 4)); g.setIndex(new T.BufferAttribute(p.index, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
     const o = new T.Mesh(g, mat(peel.includes(k), sheer.includes(k))); if (sheer.includes(k)) o.renderOrder = 2; o.name = `${name}-${k}`; group.add(o);
   }
   const also = [], calm = new Map(); let full = false;
-  if (fade) for (const o of group.children) if (!o.material.transparent) { const hole = peel.includes(o.name.slice(name.length + 1)), like = (p) => { const k = 'calm' + p; if (!kinds.has(k)) { kinds.set(k, carveMaterial(T, { place, air, map, uniforms, peel: p, far })); } const m = kinds.get(k), q = new T.Mesh(o.geometry, m); q.position.copy(o.position); also.push(q); return m; }; calm.set(o, { fade: o.material, solid: like(false), hole: hole && like(true) }); }
+  if (fade) for (const o of group.children) if (!o.material.transparent) { const hole = peel.includes(o.name.slice(name.length + 1)), like = (p) => { const k = 'calm' + p; if (!kinds.has(k)) { kinds.set(k, carveMaterial(T, { place, air, map, uniforms, peel: p, far, halo })); } const m = kinds.get(k), q = new T.Mesh(o.geometry, m); q.position.copy(o.position); also.push(q); return m; }; calm.set(o, { fade: o.material, solid: like(false), hole: hole && like(true) }); }
   const wear = (camera, focus) => { let shut = null; for (const [o, m] of calm) o.material = !full ? m.fade : m.hole && (shut ??= !camera || blocks(camera, focus)) ? m.hole : m.solid; };
   group.userData.also = also; group.userData.settle = (on) => { full = on; wear(); }; group.userData.clear = (camera, focus) => { if (full) wear(camera, focus); };
   group.userData.textures = [map]; group.userData.dispose = () => { for (const o of group.children) o.geometry.dispose(); for (const m of kinds.values()) m.dispose(); map.dispose(); }; return group;
