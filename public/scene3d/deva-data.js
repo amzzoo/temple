@@ -1,7 +1,7 @@
 // 静山寺 · 忉利天天人的模型档怎么解开（#785）。只算数，不碰 three。写档的是 art/figures/deva/pack_deva.py。
 // 一个档是一种身体（男、女），里面几档远近；每档一份共用的身体和衣，加上每一位自己的发、冠、冠缯和脸的差别。
 const zag = (v) => v >> 1 ^ -(v & 1);
-export const KIND = Object.freeze({ skin: 1, hair: 2, coil: 3, cloth: 4, gold: 5, gem: 6, belt: 7, shoe: 8, top: 9, crown: 10, ribbon: 11, bead: 12, bloom: 13 });
+export const KIND = Object.freeze({ skin: 1, hair: 2, coil: 3, cloth: 4, gold: 5, gem: 6, belt: 7, shoe: 8, top: 9, crown: 10, ribbon: 11, bead: 12, bloom: 13, scale: 14 });
 function level(b, from, v, f, widths) { // 三角形照邻居排；数字只记和前两点的中间差多少（负的宽度：照前一点）
   let at = from; const plane = (k) => { const o = new Uint16Array(k); if (at + k * 2 > b.length) throw new Error('天人的档不够长'); for (let i = 0; i < k; i++) o[i] = b[at + i] | b[at + k + i] << 8; at += k * 2; return o; };
   const code = plane(f * 3), index = new Uint16Array(f * 3), a = new Int32Array(v), c = new Int32Array(v); let hi = 0;
@@ -30,7 +30,7 @@ export function person({ head, levels }, who, lod) {
       for (let c = 0; c < 3; c++) o.rest[k * 3 + c] = lo[c] + (c < 2 ? uv[i * 2 + c] : more[i]) / head.fine * size[c]; // 花样的坐标：布上的位置、珠串上第几颗……
       if (row[0] === KIND.skin || row[0] === KIND.hair) for (let c = 0; c < 3; c++) o.rest[k * 3 + c] = (o.position[k * 3 + c] - (c === 1 ? head.head[1] : c === 2 ? head.head[2] : 0)) / head.head[0]; // 头的坐标，下巴是 0
       if (bone) for (let c = 0; c < 4; c++) { o.bone[k * 4 + c] = weight[i * 4 + c] ? bone[i * 4 + c] : 0; o.weight[k * 4 + c] = weight[i * 4 + c]; }
-      else if (row[0] === KIND.ribbon) { const t = Math.min(1, Math.max(0, (1.62 - o.position[k * 3 + 1]) / .18)), w = Math.round(t * t * (3 - 2 * t) * 63); o.bone.set([HEAD, CHEST, 0, 0], k * 4); o.weight.set([63 - w, w, 0, 0], k * 4); }
+      else if (row[0] === KIND.ribbon || row[0] === KIND.coil || row[0] === KIND.scale) { const t = Math.min(1, Math.max(0, (1.62 - o.position[k * 3 + 1]) / .18)), w = Math.round(t * t * (3 - 2 * t) * 63); o.bone.set([HEAD, CHEST, 0, 0], k * 4); o.weight.set([63 - w, w, 0, 0], k * 4); } // 垂到肩前的发、头后的蛇：上头跟着头，下头跟着胸
       else { o.bone[k * 4] = HEAD; o.weight[k * 4] = 63; }
     }
   }

@@ -1,6 +1,6 @@
 // 静山寺 · 龙宫的画面（#762）：海边、三道宝阶、海底的城和大殿。位置和尺寸只从 shared/naga.js 读；经文依据、哪些是设计见 docs/sutra/places/naga.md。
 // 水、光、海面、鱼在 naga-water.js；地形和阶 naga-land.js；大殿 naga-hall.js；城 naga-city.js；城外的海宫 naga-far.js；小件 naga-parts.js；这里只管摆在哪里。
-// 镜头、访客、点地面由 realm.js 做；人物还没有做，座位空着。能走的地方膝盖到头顶之间不放东西。
+// 镜头、访客、点地面由 realm.js 做；殿里有两位龙女、两位侍者（naga-court.js，#785），座位空着。能走的地方膝盖到头顶之间不放东西。
 // 着色器尽量少（进场卡顿几乎全是编译，#758）：实物全部是一种材质 mat.solid，单件也用 InstancedMesh；地是另一种。
 import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
@@ -18,6 +18,7 @@ import { farPalaces, picture } from './naga-far.js';
 import { createFinish } from './finish.js';
 import { createCull } from './naga-cull.js';
 import { createHeroes, fading, whole, worn } from './hero.js';
+import { createCourt } from './naga-court.js';
 
 const PARTS = ['banner', 'silkCanopy', 'silkLayers', 'meal'];
 const HY = FLOOR + HALL.high, DY = FLOOR + DECKS[0].high, FRONT = HALL.z + HALL.hd, PI = Math.PI;
@@ -90,8 +91,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const eye = new T.Vector3(), below = (camera) => { const p = U.peek.value; if (p.w < .5 || p.z > REST.z1 || camera.position.y <= SEA - .7) return; camera.position.y = SEA - .7; camera.lookAt(eye.set(p.x, p.y, p.z)); camera.updateMatrixWorld(); };
   scene.onBeforeRender = (_r, _s, camera) => { if (!camera.isPerspectiveCamera) return; below(camera); cull.run(camera); };
   const pal = Object.fromEntries(Object.entries({ air: 0xf3d9bd, top: 0x3aa3ad, low: 0x0a3c5e, day: 0xfff4e2, wet: 0x9fe0ee, lamp: 0xffd9a0, g0: 0x6f6a62, g1: 0x1f4a5e, g2: 0x7a5230 }).map(([k, v]) => [k, new T.Color(v)]));
-  let heroes = null, siyi = null, lit_ = false; const update = (tms, focus, camera) => {
-    heroes?.update(tms, focus, camera); if (camera) siyi?.tend?.(tms, siyi.eye.setFromMatrixPosition(camera.matrixWorld));
+  let heroes = null, siyi = null, court = null, lit_ = false; const update = (tms, focus, camera) => {
+    heroes?.update(tms, focus, camera); court?.update(tms, focus, camera); if (camera) siyi?.tend?.(tms, siyi.eye.setFromMatrixPosition(camera.matrixWorld));
     const step = last === null ? 0 : Math.min(.25, Math.max(0, tms - last) * .001); now = last = tms; if (lit_ && shade.uniforms.sunReady.value < 1) shade.uniforms.sunReady.value = Math.min(1, shade.uniforms.sunReady.value + step * 1.2); U.clock.value = (U.clock.value + step * (reduced?.matches ? .15 : 1)) % 3600; // 减少动态：放慢到几乎不动
     if (!focus) { U.peek.value.w = 0; return; } U.peek.value.set(focus.x, focus.y, focus.z, 1);
     // 访客身上的光跟着走到哪里变：海面上是早晨的日光，水里越深越蓝，殿里是暖的
@@ -199,11 +200,12 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     const S = await import('./seastair-hero.js'), was = () => root.children.filter((o) => /^stair-rail(-depth|-far|-cut)?$/.test(o.name));
     return { key: '入海宝阶', near: 12, far: 15, fade: 900, tiers: { hero: { slots: 2, faces: 2 * 11700 }, mid: { slots: 2, faces: 2 * 3500 } }, spots: S.spots(), load: async ({ tier, slots, uniforms, away }) => S.load({ made: await away('seastair-carve.js', 'carve', tier !== 'hero'), material: mat.solid, cut: mat.cut, was: was(), slots, uniforms }) };
   });
+  court = createCourt({ lowPower, renderer, scene, peek: U.peek }); root.add(court.group); // 殿里的四位（#785）：走近了才下载
   return {
-    root, get heroes() { return heroes; }, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
+    root, npcs: court.group, devas: court, get heroes() { return heroes; }, far: 720, // 最远的海宫离大殿 420 米；realm.js 的镜头平常只画到 330
     update, holes,
     dispose() {
-      shade.dispose(); tex.feet.map.dispose(); delete scene.userData.ground; heroes.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      court.dispose(); shade.dispose(); tex.feet.map.dispose(); delete scene.userData.ground; heroes.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...['noise', 'caustic', 'dot', 'wave', 'trim', 'pool'].map((k) => tex[k]), vista, away.userData.map, mat.solid, mat.thin, mat.ground, mat.cut, mat.depth]) x.dispose(); vista.image?.close?.(); scene.onBeforeRender = before; Object.assign(scene, look);
     },
   };

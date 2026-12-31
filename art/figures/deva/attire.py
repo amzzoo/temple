@@ -55,8 +55,8 @@ def strip(path, side, half, n, m, amp, waves):                      # 一条长�
     k = np.linspace(0, 1, len(path)); t = np.linspace(0, 1, n); p = sheet.resample(path, n); s = np.stack([np.interp(t, np.linspace(0, 1, len(side)), side[:, i]) for i in range(3)], 1); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); s -= T * (s * T).sum(1, keepdims=True); s /= np.linalg.norm(s, axis=1, keepdims=True); q = np.cross(T, s); h = np.interp(t, np.linspace(0, 1, len(half)), half); w = np.linspace(-1, 1, m)
     return p[:, None] + s[:, None] * (h[:, None] * w)[:, :, None] + q[:, None] * (amp * np.sin(w * pi * waves + .8 * np.sin(t * 9)[:, None]))[:, :, None]
 def dress(who, folder, work):
-    t0 = time.time(); say = lambda *a: print(*a, round(time.time() - t0), 's', flush=True); o = deva.build(folder, 0., who)[who]; J = o['J']; W = weights(o); M, K = pose(J, STAND); V, N = rig.skin(M, W, o['V'], o['N']); F = o['F']; C = bodice(o); f = field(o, C, W, J); cn = normals(C, F); C2, CN = rig.skin(M, W, C, cn); say('身体')
-    used = np.unique(F); up = V[:, 1] > 1.0; torso = o['arm'] < .3; on = f > 0; SV = [V[used][::3], (C2 + CN * .0080)[on][::2]]; SN = [N[used][::3], CN[on][::2]]; lo = (-.48, .0, -.42)
+    t0 = time.time(); say = lambda *a: print(*a, round(time.time() - t0), 's', flush=True); o = deva.build(folder, 0., who)[who]; J = o['J']; W = weights(o); M, K = pose(J, STAND); V, N = rig.skin(M, W, o['V'], o['N']); F = o['F']; bare = who == 'lord'; C = o['V'] if bare else bodice(o); f = C[:, 1] - 1.0 + 9. * (o['arm'] > .5) if bare else field(o, C, W, J); cn = normals(C, F); C2, CN = rig.skin(M, W, C, cn); say('身体')
+    used = np.unique(F); up = V[:, 1] > 1.0; torso = o['arm'] < .3; on = f > 0; SV = [V[used][::3], (C2 + CN * (.0015 if bare else .0080))[on][::2]]; SN = [N[used][::3], CN[on][::2]]; lo = (-.48, .0, -.42)
     def solid(): return cloth.solid(np.concatenate(SV), np.concatenate(SN), lo=lo)
     def got(name, make):
         g = os.path.join(work, f'{who}-{name}.npy')
@@ -68,8 +68,14 @@ def dress(who, folder, work):
     A = got('skirt', skirt); hull = np.array([np.c_[(DIR * wide(A[:, j][:, [0, 2]])[:, None])[:, 0], np.full(160, A[:, j, 1].mean()), (DIR * wide(A[:, j][:, [0, 2]])[:, None])[:, 1]] for j in range(A.shape[1])]); lay(hull.transpose(1, 0, 2), True, .003)   # 外裙垂在里裙的外轮廓上，不掉进褶里
     def over(): S = two_skirts(VB, body, lambda a: .37 + .06 * np.cos(a) - .05 * np.cos(2 * a), 1.105, 180, 72, .016, .066, 8, .13, .014); Dg, og = solid(); S[:, 3:] = settle(S, pusher(Dg, og, .010))[:, 3:]; return cloth.drape(S, pin(S, 3), Dg, og, True, 1000, log=False)
     O = got('over', over); lay(O, True)
+    sash = []
+    def swathe():                                                   # 天子的络腋：一幅窄的天衣，从右腰斜着上左肩，绕到背后回右腰；右胸、两臂袒着【设计】
+        Dg, og = solid(); p = curve([(-.095, 1.075, .085), (-.070, 1.165, .130), (-.005, 1.290, .150), (.075, 1.400, .120), (.118, 1.468, .035), (.122, 1.462, -.050), (.075, 1.380, -.120), (-.010, 1.270, -.130), (-.070, 1.160, -.110), (-.095, 1.075, -.080)], 200)
+        sd = np.array([(.80, -.60, 0), (.76, -.65, 0), (.72, -.69, 0), (.80, -.60, .1), (.98, -.20, 0), (.98, -.20, 0), (.80, -.60, 0), (.74, -.67, 0), (.76, -.65, 0), (.80, -.60, 0)]); t = np.linspace(0, 1, 200); k = np.linspace(0, 1, 10); S3 = np.stack([np.interp(t, k, sd[:, c]) for c in range(3)], 1)
+        S = strip(p, S3, np.interp(t, [0, .2, .45, .55, .8, 1], [.050, .066, .044, .044, .066, .050]), 170, 24, .007, 3.); S = settle(S, pusher(Dg, og, .006)); w = np.zeros(S.shape[:2]); w[:3] = w[-3:] = 1; g = np.linspace(0, 1, 170); w[abs(g - .49) < .02, 8:16] = 1; return cloth.drape(S, w, Dg, og, False, 700, log=False, gap=.004, thick=.005, rest=.98)
+    if bare: sash = [got('swathe', swathe)]; lay(sash[0], False)
     sl = []
-    for s, m in (('L', 1), ('R', -1)):
+    for s, m in () if bare else (('L', 1), ('R', -1)):
         def sleeve():                                               # 宽袖：臂钏以下放开，垂到肘下
             a, e, h = (K[B[n + s]] for n in ('arm', 'fore', 'hand')); u = e - a; L = np.linalg.norm(u); path = curve([a + u * .22, a + u * .55, a + u * .88, e + (h - e) * .10 + [0, .004, 0], e + (h - e) * .34], 40); T, _, _ = frame(path); r = np.interp(np.linspace(0, 1, 40), [0, .30, .40, .7, 1], [.045, .052, .056, .080, .108]); x = np.array([1., 0, 0]); S = np.empty((72, 40, 3)); b = np.linspace(0, 2 * pi, 72, endpoint=False)
             for j in range(40): p = np.cross(T[j], [1., 0, 0]); p /= np.linalg.norm(p); q = np.cross(T[j], p); S[:, j] = path[j] + r[j] * (1 + .10 * np.sin(b * 9) * smooth(12, 24, j))[:, None] * (np.cos(b)[:, None] * p + np.sin(b)[:, None] * q)
@@ -89,8 +95,8 @@ def dress(who, folder, work):
         for q in (k[len(R) - 4 + 1], k[len(R) + 1], k[len(R) - 1]): w[abs(g - q) < .008, 10:16] = 1          # 肩上、背后别住
         for q in (k[3], k[4], k[-4], k[-5]): w[abs(g - q) < .005, 8:18] = 1                                # 搭在前臂上的地方
         return cloth.drape(S, w, Dg, og, False, 900, log=False, gap=.007, soft=(0., 6e-5, 9e-4, 2e-3), rest=.955)
-    H = got('shawl', shawl); H = snug(snug(H, *(q := (np.concatenate([C2[on]] + [S.reshape(-1, 3) for S in sl]), np.concatenate([CN[on]] + [outside(S, True).reshape(-1, 3) for S in sl])))), *q); lay(H, False); say('布都好了')
-    out = dict(o=o, W=W, M=M, K=K, V=V, N=N, C=C2, CN=CN, f=f, skirt=A, over=O, sleeves=sl, tails=tails, shawl=H); g = os.path.join(work, who + '-solid.npz'); Dg, og = solid(); np.savez(g, D=Dg, o=og); pickle.dump(out, open(os.path.join(work, who + '.pkl'), 'wb')); say('好')
+    H = got('shawl', shawl); H = snug(snug(H, *(q := (np.concatenate([C2[on]] + [S.reshape(-1, 3) for S in sl + sash]), np.concatenate([CN[on]] + [outside(S, not bare).reshape(-1, 3) for S in sl + sash])))), *q); lay(H, False); say('布都好了')
+    out = dict(o=o, W=W, M=M, K=K, V=V, N=N, C=C2, CN=CN, f=f, skirt=A, over=O, sleeves=sl, swathe=sash, tails=tails, shawl=H); g = os.path.join(work, who + '-solid.npz'); Dg, og = solid(); np.savez(g, D=Dg, o=og); pickle.dump(out, open(os.path.join(work, who + '.pkl'), 'wb')); say('好')
 def settle(S, push):                                                # 推出体外时会揉皱，而布照起始的样子记原长：推一次、抹平一次，来回做
     for k in range(30):
         S = push(S.reshape(-1, 3)).reshape(S.shape); Q = np.pad(S, ((1, 1), (1, 1), (0, 0)), 'reflect', reflect_type='odd')

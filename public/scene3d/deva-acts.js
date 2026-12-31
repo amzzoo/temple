@@ -2,7 +2,7 @@
 // 依据见 docs/sutra/figures/trayastrimsa-devas.md 第 2 节：右绕礼敬、持花供养、游园、取乐器弹奏。秒数、幅度都是设计。天人不喘气、不眨眼。
 // 单位是模型的米（身高约 1.75）；放进场景再整个放大。
 import { ANKLE, ease, grounded, mul, route, rx, ry, rz, turnPose, walkPose, wholeSteps, createRig, BONES } from './bhikkhu-motion.js';
-import { I3, blend, joined, palms, place, put } from './bhikkhu-acts.js';
+import { I3, blend, grip, joined, palms, place, put } from './bhikkhu-acts.js';
 
 const { abs, sin, cos, PI, hypot, atan2, min, max } = Math, mix = (a, b, t) => a + (b - a) * t;
 export const PACE = .36;                         // 走多快（模型的米每秒；放大 3.75 倍后约 1.35 米每秒）
@@ -59,6 +59,35 @@ export function strolling(points, { height = () => 0, rest = 9 } = {}) {
   const soft = (part) => then(part, (p) => ease_(p, 0)); return chain([soft(walk(go)), look(a, a.yaw), soft(turning(a, a.yaw, home.at(0).yaw, 6)), soft(walk(home)), look(b, near(home.at(0).yaw, b.yaw)), soft(turning(b, b.yaw, go.at(0).yaw, 6))]);
 }
 export function playing(at, yaw) { const s = 38.4; return chain([[s, (t) => lutePose(calm(at, yaw, t * 2 * PI / s / .42), t)]]); }
+
+// ---- 天子、听法的天众、龙宫（第二批） ----
+// 说话的一手：右手在胸前慢慢抬、放；左手在腰前。k 0 垂着 1 抬起
+const telling = (p, k) => { const o = ease_(p, 0), up = { goal: [-.150, 1.150 + .035 * k, .300 + .02 * k], hand: mul(ry(.40), rz(.20), rx(PI + .55 - .25 * k), ry(.5)), pole: [-.8, -.7, -.2], fing: rz(.20), tip: rz(.35), thumb: rz(.30) }; return { ...o, armR: blend(o.armR, up, k) }; };
+// 两位相对论法：「於中唯論微妙細密善語深義」（起世6）。一位说（右手抬起），另一位合掌听、微微点头；半轮以后换过来。second：第二位
+export function discoursing(at, yaw, second = false) {
+  const s = 48, h = s / 2; return chain([[s, (t0) => { const t = second ? (t0 + h) % s : t0, w = 2 * PI / s, p = calm(at, yaw, t0 * w * 3 / .42), say = ease(1.5, 4.5, t) * (1 - ease(h - 5, h - 2, t)), beat = say * (.5 + .5 * sin(t * 2 * PI / 6 - 1.2)), hear = ease(h - 1, h + 2.5, t) * (1 - ease(s - 3.5, s, t)), nod = hear * (sin(PI * ease(h + 8, h + 12, t)) + sin(PI * ease(h + 16, h + 20, t))) * .5;
+    const a = telling(p, say), q = press(bow(p, nod * .35), nod * .35), arm = (n) => blend(a[n], q[n], hear); return { ...a, spine: mul(p.spine, rx(.13 * .35 * nod)), chest: mul(p.chest, rx(.13 * .35 * nod)), pelvis: bow(p, nod * .35).pelvis, head: mul(p.head, rx(.05 * say + .16 * nod), ry(.06 * beat)), armL: arm('armL'), armR: { ...arm('armR'), goal: arm('armR').goal.map((v, i) => v + [0, .02, .015][i] * beat) }, spread: .03 + .09 * hear }; }]]);
+}
+// 立着合掌听法，隔一会儿慢慢欠身：「以清淨心合掌聽受」一类的立姿；秒数是设计
+export function listening(at, yaw, { whole = 34 } = {}) { return chain([[whole, (t) => { const k = ease(8, 12, t) * (1 - ease(15, 20, t)) * .75; return press(bow(calm(at, yaw, t * 2 * PI / whole / .42), k), k); }]]); }
+// 坐在花座上听：两腿垂下，合掌；一轮里放下手、按在膝上一会儿。SEAT 是花座多高（deva-props.js 的 LOTUS）
+const SIT = .43, LAP = .50, both_ = (m, k) => ({ goal: [m * .125, LAP + .125, .235], hand: mul(ry(m * .12), rx(-1.42), ry(-m * 1.30)), pole: [m * .9, -.2, -.5], fing: rz(-m * .12), tip: rz(-m * .22), thumb: rz(-m * .05), k });
+export function seated(at, yaw, { whole = 46 } = {}) {
+  const foot = (m) => { const x = m * .105, z = .385; return grounded({ x: at.x + cos(yaw) * x + sin(yaw) * z, y: at.y ?? 0, z: at.z - sin(yaw) * x + cos(yaw) * z, yaw: yaw + m * .10 }, 0); }, L = foot(1), R = foot(-1);
+  return chain([[whole, (t) => { const w = sin(t * 2 * PI / whole), join = 1 - ease(20, 24, t) * (1 - ease(whole - 7, whole - 3, t)), nod = sin(PI * ease(8, 15, t)) * .8, down = .955 - SIT - .095, hands = (m) => { const o = palms(m, 0), q = { ...o, goal: [o.goal[0], o.goal[1] - down, o.goal[2] - .005 + .05 * nod], fing: rz(-m * .13), tip: rz(-m * .10) }; return blend(both_(m), q, join); };
+    return { x: at.x, y: at.y ?? 0, z: at.z, yaw, sway: .004 * w, drop: down, fore: 0, pelvis: [-.02, 0, .006 * w], spine: rx(.03 + .06 * nod), chest: rx(.02 + .07 * nod), neck: rx(.08 + .06 * nod), head: rx(.10 + .10 * nod), armL: hands(1), armR: hands(-1), footL: L, footR: R, swing: [.02 * w, 0], cloth: .97, fall: 1, seated: true, spread: .16, hold: put(I3, [0, 0, -.02]) }; }]]);
+}
+// 右手提着珠璎珞、左手在腰前，立着一心看着座、眼不眨：「各以右手執珠瓔珞，一心視佛，目未曾眴，禮佛而立」（海龙王经3）。隔一会儿把珠璎捧高一点、欠身
+export function pearls(at, yaw, { whole = 36 } = {}) {
+  return chain([[whole, (t) => { const up = ease(6, 11, t) * (1 - ease(20, 26, t)), k = ease(11, 14, t) * (1 - ease(16, 20, t)) * .5, p = bow(calm(at, yaw, t * 2 * PI / whole / .42), k), o = ease_(p, 0), point = carried([-.135, 1.115 + .16 * up, .315 + .03 * up], k), w = .035 * sin(t * 2 * PI / whole * 7 + 1);
+    return { ...o, armR: { ...grip(-1, point, [.12, .25, 1], [-.35, -1, -.15], .9), pole: [-.75, -.7, -.2] }, hold: put(mul(rx(w), rz(w * .6)), [point[0], point[1] - .012, point[2] + .01]) }; }]]);
+}
+// 两手捧着食器或澡瓶走过去，到座前欠身奉上，再走回来：「手自斟酌」「飲食畢訖，行澡水竟」（海龙王经3）
+const serve = (p, up = 0, k = 0) => { const o = trayPose(p, up, k); o.hold = put(rx(lean(k) * .35), [o.hold[3], o.hold[7] - .016, o.hold[11]]); return o; };
+export function serving(points, face, { height = () => 0 } = {}) {
+  const go = route(points, { round: .4, height }), home = route([...points].reverse(), { round: .4, height }), a = go.at(go.length), b = home.at(home.length), y0 = near(a.yaw, face), y1 = near(y0, home.at(0).yaw), soft = (part) => then(part, (p) => serve(p));
+  return chain([soft(walk(go)), soft(turning(a, a.yaw, y0, 4)), [14, (t) => { const k = ease(1.5, 5, t) * (1 - ease(8.5, 12.5, t)); return serve(bow(calm(a, y0, 0), k * .8), .35 * k, k * .8); }], soft(turning(a, y0, y1, 4)), soft(walk(home)), [7, () => serve(calm(b, near(y1, b.yaw), 0))], soft(turning(b, near(y1, b.yaw), near(near(y1, b.yaw), go.at(0).yaw), 5))]);
+}
 
 // ---- 骨架：垂下来的披帛挂在前臂上那一点，不挂在肘上 ----
 const SWEEP = .012;                              // 裙边比地面还低一点点，着色器把它摊在地上：扫着地走

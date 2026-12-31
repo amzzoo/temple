@@ -14,8 +14,8 @@ from looks import WHO
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 每一档要多少面（同名的每一件平分）；0 是这一档不画
 AIM = {'skin': (6150, 1330, 205), 'hair': (600, 220, 40), 'coil': (2080, 480, 70), 'top': (800, 260, 60), 'skirt': (1800, 440, 84), 'over': (1200, 330, 70), 'sleeve': (1000, 300, 56), 'shawl': (1500, 370, 74), 'ribbon': (360, 120, 16),
-       'tail': (200, 110, 12), 'belt': (380, 110, 24), 'collar': (290, 110, 14), 'shoe': (560, 160, 20), 'ring': (380, 170, 0), 'tassel': (330, 80, 0), 'cord': (40, 0, 0), 'medal': (60, 20, 0), 'buckle': (70, 24, 0), 'knot': (40, 0, 0)}
-DIRECT = (BEAD, BLOOM, CROWN, GEM)
+       'tail': (200, 110, 12), 'belt': (380, 110, 24), 'collar': (290, 110, 14), 'shoe': (560, 160, 20), 'ring': (380, 170, 0), 'tassel': (330, 80, 0), 'cord': (40, 0, 0), 'medal': (60, 20, 0), 'swathe': (640, 200, 50), 'buckle': (70, 24, 0), 'knot': (40, 0, 0)}
+DIRECT = (BEAD, BLOOM, CROWN, GEM, SCALE)
 def lap(S, closed):                                                 # 布的格子；接成一圈的在背后多叠两列，减面以后不会裂开
     if closed: S = np.concatenate([S, S[:3]])
     n, m = S.shape[:2]; i = np.arange(n * m).reshape(n, m); q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); u, v = np.meshgrid(np.arange(n), np.arange(m), indexing='ij'); return S.reshape(-1, 3), tri(q), np.c_[u.ravel(), v.ravel()].astype(float)
@@ -47,7 +47,7 @@ def gather(S):                                                      # 垂布在�
 def hug(S, d, gap=.009, w=.064):                                    # 两肩和后领：从中线往两边一步步贴着衣面走，边顺着肩滑下去，不翘成垫肩
     from scipy.spatial import cKDTree
     from scipy.ndimage import gaussian_filter1d as soft
-    o = d['o']; on = (d['C'][:, 1] > 1.10) & (o['arm'] < 2); V = np.concatenate([d['C'][on], *[q.reshape(-1, 3) for q in d['sleeves']]]); N = np.concatenate([d['CN'][on], *[outside(q, True).reshape(-1, 3) for q in d['sleeves']]]); tree = cKDTree(V); n, m, _ = S.shape; half = np.minimum(np.arange(n), n - 1 - np.arange(n)); k = smooth(80, 92, half)[:, None, None]
+    o = d['o']; on = (d['C'][:, 1] > 1.10) & (o['arm'] < 2); V = np.concatenate([d['C'][on], *[q.reshape(-1, 3) for q in d['sleeves'] + d.get('swathe', [])]]); N = np.concatenate([d['CN'][on], *[outside(q, True).reshape(-1, 3) for q in d['sleeves']], *[outside(q, False).reshape(-1, 3) for q in d.get('swathe', [])]]); tree = cKDTree(V); n, m, _ = S.shape; half = np.minimum(np.arange(n), n - 1 - np.arange(n)); k = smooth(80, 92, half)[:, None, None]
     def lay(p, times=3):                                            # 放到衣面外 gap 的地方；回传法线
         for _ in range(times): r, i = tree.query(p, 24, workers=2); q = np.exp(-(r / .020) ** 2) + 1e-6; q /= q.sum(1, keepdims=True); f = (N[i] * q[:, :, None]).sum(1); f /= np.linalg.norm(f, axis=1, keepdims=True) + 1e-9; h = (((p[:, None] - V[i]) * N[i]).sum(2) * q).sum(1); p = p + f * (gap - h)[:, None]
         return p, f
@@ -76,11 +76,20 @@ def person(who, work, mh):                                          # 换了脸�
         g = os.path.join(work, who + '-face.pkl')
         if not os.path.exists(g): pickle.dump(deva.build(mh, 0., who)[who], open(g, 'wb'))
         o2 = pickle.load(open(g, 'rb')); o = dict(d['o']); k = smooth(-.075, -.030, o['H'][:, 1])[:, None] * (1 - o['arm'])[:, None]; d['V'] = d['V'] + (o2['V'] - o['V']) * k; d['N'] = deva.normals(d['V'], o['F']); o['H'] = o['H'] + (o2['H'] - o['H']) * k; d['o'] = o
-    d['shawl'] = hug(gather(d['shawl']), d); return d, me
+    d['shawl'] = hug(gather(d['shawl']), d)
+    if me['sex'] == 'lord': d['shawl'] = clear(d['shawl'], d['V'][d['o']['arm'] > .3], d['N'][d['o']['arm'] > .3])
+    return d, me
+def clear(S, V, N, gap=.007):                                       # 袒臂的：披帛贴着上臂走，臂不从布里穿出来
+    from scipy.spatial import cKDTree
+    from scipy.ndimage import gaussian_filter as soft
+    tree = cKDTree(V); S = S.copy()
+    for k in range(8): d, i = tree.query(S.reshape(-1, 3), 8, workers=2); w = np.exp(-(d / .014) ** 2) + 1e-9; w /= w.sum(1, keepdims=True); h = (((S.reshape(-1, 3)[:, None] - V[i]) * N[i]).sum(2) * w).sum(1); n = (N[i] * w[:, :, None]).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; q = (np.clip(gap - h, 0, .03) * (d[:, 0] < .035)).reshape(S.shape[:2]); q = np.maximum(q, soft(q, 2.2)) if k < 7 else q; S = S + n.reshape(S.shape) * q[:, :, None]
+    return S
 def main(who, work, mh, blender):
     d, me = person(who, work, mh); args = (d, me['sex'], me['palette'], me['look']); ad.LOD = None; ad.SHEER = False; hi = adorn(*args); raw = {}; job = {'names': []}; parts = []
     for name, S, closed in hi.raw: raw.setdefault(name, []).append((S, closed))
     raw['tail'] = [(S, False) for S in d['tails']]
+    most = dict(AIM, skin=(7300, 1600, 215)) if me['sex'] == 'lord' else dict(AIM, hair=(480, 170, 26), coil=(1000, 210, 20)) if me['look']['serpent'] else AIM;   # 头后有蛇的，面数从发里省
     count = {}; [count.__setitem__(x['name'], count.get(x['name'], 0) + len(x['T'])) for x in hi.x if x['kind'] not in DIRECT]; seen = {}
     for x in hi.x:
         n = x['name']
@@ -92,8 +101,8 @@ def main(who, work, mh, blender):
         if n == 'skin': F = x['T'] = x['T'][outer(x['P'], x['T'])]; print('皮肤看得到', len(F), flush=True); face = face_map(x)
         if uv is None: _, u, inv = np.unique(np.round(V, 6), axis=0, return_index=True, return_inverse=True); q = inv.ravel()[F]; F = q[(q[:, 0] != q[:, 1]) & (q[:, 1] != q[:, 2]) & (q[:, 0] != q[:, 2])]; V = V[u]   # 收在一点上的地方焊起来，不然减不下去
         if n == 'skin': x['weld'] = u
-        aim = [0 if not a else max(6, round(a * len(x['T']) / count[n])) for a in AIM[n]]; job.update({key + '_V': V, key + '_F': F, key + '_aim': aim}); job['names'].append(key); parts.append((key, n, x, uv is not None, mp))
-        if n == 'skin': h = x['H'][x['weld']]; X, Y, Z = abs(h[:, 0]), h[:, 1], h[:, 2]; g = lambda a, b, c, r, s, t: np.exp(-(((X - a) / r) ** 2 + ((Y - b) / s) ** 2 + ((Z - c) / t) ** 2) ** 2); job[key + '_keep'] = np.maximum.reduce([0 * X + .10, .62 * smooth(.04, .08, Z) * smooth(-.02, .0, Y) * smooth(.150, .130, Y), .95 * g(.030, .107, .10, .023, .018, .04), .97 * g(0, .038, .11, .034, .013, .04), .96 * g(0, .070, .12, .021, .021, .045), .85 * g(.078, .085, .0, .016, .040, .03), .35 * (X > .13), .55 * smooth(-.13, -.10, Y) * smooth(.05, .02, Y) * (X < .075)])
+        aim = [0 if not a else max(6, round(a * len(x['T']) / count[n])) for a in most[n]]; job.update({key + '_V': V, key + '_F': F, key + '_aim': aim}); job['names'].append(key); parts.append((key, n, x, uv is not None, mp))
+        if n == 'skin': h = x['H'][x['weld']]; X, Y, Z = abs(h[:, 0]), h[:, 1], h[:, 2]; g = lambda a, b, c, r, s, t: np.exp(-(((X - a) / r) ** 2 + ((Y - b) / s) ** 2 + ((Z - c) / t) ** 2) ** 2); job[key + '_keep'] = np.maximum.reduce([0 * X + .10, .62 * smooth(.04, .08, Z) * smooth(-.02, .0, Y) * smooth(.150, .130, Y), .95 * g(.030, .107, .10, .023, .018, .04), .97 * g(0, .038, .11, .034, .013, .04), .96 * g(0, .070, .12, .021, .021, .045), .85 * g(.078, .085, .0, .016, .040, .03), .35 * (X > .13), (.34 if me['sex'] == 'lord' else 0) * (Y < -.03), .55 * smooth(-.13, -.10, Y) * smooth(.05, .02, Y) * (X < .075)])
     a, b = (os.path.join(work, f'{who}-thin{q}.npz') for q in ('-in', '')); np.savez(a, **job); os.environ.get('SKIP') or subprocess.run([blender, '-b', '-t', '2', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'thin_deva.py'), '--', a, b], check=True, stdout=open(os.path.join(work, who + '-thin.log'), 'w')); t = np.load(b); levels = []
     pat, fit = hi.pat, hi.fit; top = max((h for _, _, h, _ in KINDS[me['look']['crown']]), default=.016) * 1.1 + .004; tex = bake(pat, top)
     for lod in range(3):
@@ -108,6 +117,6 @@ def main(who, work, mh, blender):
             if n == 'coil':                                         # 绕一圈的角：跨过接缝的面多记一份点，发丝才不会糊
                 r = at('turn'); y['H'][:, 0] = np.arctan2(r[:, 1], r[:, 0]) % (2 * np.pi); T = y['T']; q = y['H'][T, 0]; far = (q.max(1, keepdims=True) - q) > np.pi; old, new = np.unique(T[far], return_inverse=True); m = len(y['P']); T = T.copy(); T[far] = m + new; add = {k: y[k][old] for k in ('P', 'H', 'E', 'N', 'col')}; add['H'][:, 0] += 2 * np.pi; y.update({k: np.concatenate([y[k], add[k]]) for k in add}, T=T)
             L.append(y)
-        print('披帛还切进衣的', round(float(np.mean([lift(x, [y for y in L if y['name'] in ('top', 'skin', 'sleeve') or y['name'] == 'collar' and lod < 2]) for x in L if x['name'] == 'shawl'])), 4)); levels.append(L); s = {}; [s.__setitem__(x['name'], s.get(x['name'], 0) + len(x['T'])) for x in L]; print(who, '第', lod, '档', sum(s.values()), '面', s, flush=True)
+        print('披帛还切进衣的', round(float(np.mean([lift(x, [y for y in L if y['name'] in ('top', 'skin', 'sleeve', 'swathe') or y['name'] == 'collar' and lod < 2]) for x in L if x['name'] == 'shawl'])), 4)); levels.append(L); s = {}; [s.__setitem__(x['name'], s.get(x['name'], 0) + len(x['T'])) for x in L]; print(who, '第', lod, '档', sum(s.values()), '面', s, flush=True)
     ad.LOD = None; pickle.dump(dict(levels=levels, tex=tex, face=face, half=pat.half, top=top, o=d['o'], hi=hi if len(sys.argv) > 5 else None), open(os.path.join(work, who + '-low.pkl'), 'wb'))
 if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf8'); main(*sys.argv[1:5])

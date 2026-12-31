@@ -20,6 +20,32 @@ export function tray(fine = true) { // 浅盘，高足，盘里一堆花
 }
 // 琵琶：梨形、曲项、四弦四柱。经只说「樂器」「或彈或擊」，挑琵琶、样子照唐制，都是设计。y 沿着颈，z 是面板朝外，原点在面板中间
 export const LUTE = Object.freeze({ low: -.215, high: .25, neck: .43, bridge: -.150 });
+// 花座：一重仰莲托着平台，坐的人在上面。原点在地上正中；高 LOTUS（模型的米）。「與諸天子各坐花座」（上生经），样子是设计
+export const LOTUS = .43;
+export function lotus(fine = true) {
+  const m = new Mesh(), n = fine ? 14 : 10, k = fine ? 5 : 3, V = [-1, 0, 1], WHITE = [.80, .70, .62], ROSE = [.68, .27, .31], LEAF = [.16, .30, .22];
+  m.spin([[0, 0], [.36, 0], [.38, .02], [.29, .05], [.18, .09], [.16, .15]], fine ? 24 : 14, LEAF, 0); m.spin([[.16, .15], [.25, .20], [.315, .30], [.325, LOTUS - .015], [.31, LOTUS], [0, LOTUS]], fine ? 24 : 14, [.72, .56, .22], .5);
+  for (const [row, r0, h, lean, ph] of [[0, .20, .33, .15, 0], [1, .21, .29, .20, .5], [2, .22, .20, .25, 0]]) for (let i = 0; i < n; i++) {
+    const a = (i + ph) / n * PI * 2, d = [sin(a), cos(a)], s = [cos(a), -sin(a)], w = .062 + .012 * row, pts = [], fs = [], tint = [];
+    for (let u = 0; u <= k; u++) { const t = u / k, half = w * (u === k ? .04 : (.62 + .75 * sin(PI * Math.min(1, t * .80 + .10))) * (1 - t ** 5) ** .5), r = r0 + lean * sin(t * PI * .56), y = .12 + h * (.55 * t + .45 * t * t) - .015 * row; // 瓣往外开、中间凹
+      for (const v of V) { const rr = r + .020 * (1 - v * v) * sin(PI * t); pts.push([d[0] * rr + s[0] * v * half, y, d[1] * rr + s[1] * v * half]); tint.push(t ** 2.4); }
+      if (u) { const q = u * V.length, p = q - V.length; for (let j = 0; j < V.length - 1; j++) fs.push([p + j, p + j + 1, q + j], [p + j + 1, q + j + 1, q + j]); } }
+    const start = m.c.length; m.add(pts, fs, WHITE, 0); tint.forEach((t, j) => { for (let c = 0; c < 3; c++) m.c[start + j * 4 + c] = WHITE[c] + (ROSE[c] - WHITE[c]) * t; });
+  }
+  return m.done();
+}
+// 珠璎珞：右手提着的一串（「各以右手執珠瓔珞」海龙王经3）。原点在手里，往下垂成一个长环
+export function beads(fine = true) {
+  const m = new Mesh(), n = fine ? 34 : 18, PEARL = [.86, .83, .76]; for (let i = 0; i < n; i++) { const a = (i + .5) / n * PI * 2, x = .058 * sin(a) * (1 - .55 * cos(a / 2) ** 8), y = -.185 + .185 * cos(a), big = i % 8 === 4 || i === Math.floor(n / 2), r = big ? .0125 : fine ? .0078 : .011; m.spin([[0, -r], [r * .75, -r * .62], [r, 0], [r * .75, r * .62], [0, r]], fine ? 8 : 5, big ? [.50, .075, .055] : PEARL, 0, [x, y, .006 * sin(a * 3)]); }
+  m.spin([[0, -.052], [.013, -.040], [.010, -.012], [.004, 0]], fine ? 10 : 5, GOLD, 1, [0, -.378, 0]); return m.done();
+}
+// 食器：带盖的圆钵，放在盘里；澡瓶：长颈、有流，放在盘里。原点在盘底、两手托的地方
+const dish = (m, k) => m.spin([[0, -.012], [.105, -.010], [.128, .006], [.124, .010], [.100, .000], [0, .000]], k, GOLD, 1);
+export function bowl(fine = true) { const m = new Mesh(), k = fine ? 28 : 12; dish(m, k); m.spin([[.040, .000], [.046, .010], [.078, .036], [.092, .070], [.090, .094]], k, [.10, .24, .42], .15); m.spin([[.094, .092], [.094, .100], [.080, .122], [.045, .142], [.012, .150], [.010, .160], [.017, .170], [.010, .182], [0, .184]], k, GOLD, 1); return m.done(); }
+export function ewer(fine = true) {
+  const m = new Mesh(), k = fine ? 24 : 12; dish(m, k); m.spin([[.034, .000], [.040, .008], [.026, .020], [.054, .050], [.066, .090], [.056, .128], [.024, .160], [.016, .200], [.020, .236], [.032, .246], [.030, .250], [0, .250]], k, [.62, .66, .66], .35); m.spin([[.068, .086], [.0695, .092], [.066, .098]], k, GOLD, 1);
+  m.tube([[0, .100, .058], [0, .128, .098], [0, .176, .112], [0, .206, .128]], (u) => [.0125 - .006 * u, .0125 - .006 * u], fine ? 10 : 5, GOLD, 1); m.tube([[0, .226, -.020], [0, .220, -.066], [0, .160, -.088], [0, .100, -.062]], .0060, fine ? 8 : 4, GOLD, 1); return m.done();
+}
 export function lute(fine = true) {
   const m = new Mesh(), n = fine ? 26 : 12, k = fine ? 12 : 6, { low, high, neck } = LUTE, wide = (y) => { const u = (y - low) / (high - low); return u <= .36 ? .160 * Math.sqrt(Math.max(.012, 1 - (1 - u / .36) ** 2)) : .020 + .140 * (.5 + .5 * cos((u - .36) / .64 * PI)) ** .86; };
   const rows = Array.from({ length: n + 1 }, (_, i) => low + (high - low) * (.5 - .5 * cos(PI * i / n))), back = [], fs = [];

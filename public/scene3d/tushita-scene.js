@@ -1,6 +1,6 @@
 // 静山寺 · 兜率天的画面（#716）。位置和尺寸只从 shared/tushita.js 读；经文依据、哪些是设计见 docs/sutra/places/tushita.md。
 // 照《观弥勒菩萨上生兜率天经》：七重垣的宝宫、浮在空中的四十九重宝宫、八色琉璃渠和往上涌的水、四门外的四朵花、四角宝柱、大师子座和宝帐、摩尼殿。
-// 全部在程序里拼，没有要下载的模型。人物还没有做：弥勒的师子床座、七宝大师子座都空着，栏楯间的天子天女、花上的天女、持拂的宝女也没有。
+// 景全部在程序里拼。人物：大师子座前两边有五位听法的天众（tushita-devas.js，#785）；弥勒的师子床座、七宝大师子座空着，座上加一点光；栏楯间的天子天女、花上的天女、持拂的宝女还没有做。
 // 人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, PALACE, WALL, WALL_OUT, wallRing, TOWER, BASIN, CANAL, canalAngle, around, FLOWER_AT, FLOWER_POOL, PILLAR_AT, PILLAR_R, THRONE, TENT_POSTS, MANI, MANI_POSTS, TREES, TRUNK, SHORE, FAR_FROM } from '../shared/tushita.js';
@@ -14,6 +14,7 @@ import * as Tower from './tushita-palace-hero.js';
 import { away, createHeroes, fading, heroic, planted, whole, worn } from './hero.js';
 import { heroUniforms } from './near-far.js';
 import { DIM, tinge } from './tree-far.js';
+import { createTushitaDevas } from './tushita-devas.js';
 
 const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3(), EYE = new T.Vector3();
 const LEAVES = [0xdcae52, 0xd9ded9, 0x9cbcc8, 0xe4cc94, 0xb7cdc0, 0xcf9f48, 0xb6cad6]; // 七宝行树：金、银、淡琉璃相间，一棵一色（设计）
@@ -139,7 +140,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   seedAt(61); const puffs = far.flatMap(([x, y, z, , s]) => [[x, y - 26 * s, z, 78 * s], [x + span(-60, 60), y - 34 * s, z + span(-60, 60), 62 * s]]);
   SHORE.forEach(([x, z], i) => { const [u, v] = SHORE[(i + 1) % SHORE.length]; for (const t of low || i % 2 ? [.5] : [0, .5]) { const px = x + (u - x) * t, pz = z + (v - z) * t, k = 1 + 13 / Math.hypot(px, pz), y = elevation(px, pz); puffs.push([px * k, y - span(9, 13), pz * k, span(15, 22)]); if (!low && !t) puffs.push([px * (k + .08), y - span(18, 26), pz * (k + .08), span(28, 38)]); } });
   puffs.sort((a, b) => Math.hypot(b[0], b[2]) - Math.hypot(a[0], a[2])); root.add(clouds(puffs, mat.make));
-  const lights = [[TOWER.x, F.PEARL_Y, TOWER.z, 10, 1], [TOWER.x, TOWER.top + 6, TOWER.z, 9, 4], [TOWER.x, 92, TOWER.z - 40, 120, 0], [P.x, P.y + palace.top, P.z, 6, 0], [THRONE.x, THRONE.tent + 3.6, THRONE.z, 4, 0], [MANI.x, MANI.y + 43, MANI.z, 11, 1], ...TENT_POSTS.map(([x, z]) => [x, 19.4, z, 2.6, 0]), ...PILLAR_AT.map(([x, z]) => [x, 91.4, z, 5, 4]), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [THRONE.x + a * 6.1, 12.4, THRONE.z + b * 6.1, 3.2, 2])];
+  const lights = [[THRONE.x, THRONE.height + 5.2, THRONE.z, 9, 0], [MANI.x, MANI.y + 11, MANI.z, 9, 0], /* 两张弥勒座上的光：座空着 */ [TOWER.x, F.PEARL_Y, TOWER.z, 10, 1], [TOWER.x, TOWER.top + 6, TOWER.z, 9, 4], [TOWER.x, 92, TOWER.z - 40, 120, 0], [P.x, P.y + palace.top, P.z, 6, 0], [THRONE.x, THRONE.tent + 3.6, THRONE.z, 4, 0], [MANI.x, MANI.y + 43, MANI.z, 11, 1], ...TENT_POSTS.map(([x, z]) => [x, 19.4, z, 2.6, 0]), ...PILLAR_AT.map(([x, z]) => [x, 91.4, z, 5, 4]), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [THRONE.x + a * 6.1, 12.4, THRONE.z + b * 6.1, 3.2, 2])];
   root.add(glows(lights, mat.make), petals(low ? 80 : 160, mat.make));
 
   const heroes = createHeroes({ root, lowPower: low, signal, bring, after, uniforms: fine, ...(low && { most: 191200 }) }), own = { peek, clock }; // 手机留 6,800 面给出口的光和自己。走近时换上高精度的（#783）：地上的行树、七宝大师子座和宝帐
@@ -154,11 +155,12 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     return planted({ key: '八色渠', file: 'canal-hero.js', own, near: 10, far: 13, fade: 900, tiers: { hero: { slots: 2, faces: 33000 }, mid: { slots: 1, faces: 2200 } }, spots: C.REACHES });
   });
   const surface = (tms) => { const dt = seen === null ? 0 : tms - seen; seen = tms; if (!canal || rise.value >= 1) return; rise.value = Math.min(1, rise.value + Math.min(60, Math.max(0, dt)) / 900); if (rise.value < 1) return; canal.tuck(root.getObjectByName('water').geometry); for (const o of named('curbs', 'curb-beads')) { o.removeFromParent(); o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); } };
+  const devas = createTushitaDevas({ lowPower: low, renderer, scene, peek }); root.add(devas.group); // 座前听法的五位（#785）：进场后才下载
   return {
-    root, heroes,
-    update(tms, at, camera) { heroes.update(tms, at, camera); surface(tms); clock.value = (tms / 1000) % 3600; const eye = camera?.isCamera ? EYE.setFromMatrixPosition(camera.matrixWorld) : at; if (eye) palace49.userData.update(eye, tms); if (at) { peek.value.set(at.x, at.y, at.z, 1); sort(at); } else peek.value.w = 0; },
+    root, heroes, npcs: devas.group, devas,
+    update(tms, at, camera) { heroes.update(tms, at, camera); devas.update(tms, at, camera); surface(tms); clock.value = (tms / 1000) % 3600; const eye = camera?.isCamera ? EYE.setFromMatrixPosition(camera.matrixWorld) : at; if (eye) palace49.userData.update(eye, tms); if (at) { peek.value.set(at.x, at.y, at.z, 1); sort(at); } else peek.value.w = 0; },
     dispose() {
-      gone = true; heroes.dispose(); root.removeFromParent(); Object.assign(scene, look); delete scene.userData.ground; const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
+      gone = true; devas.dispose(); heroes.dispose(); root.removeFromParent(); Object.assign(scene, look); delete scene.userData.ground; const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { for (const u of Object.values(o.material.uniforms || {})) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(o.material); } });
     },
   };

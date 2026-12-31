@@ -6,20 +6,20 @@ from draft import smoothN
 from looks import WHO
 def go(src, out, yaw=.5, up=False, size=(300, 560), view=None):
     d = json.load(open(src)); H0 = d['head']; me = WHO[d['who']]; pal = {**me['palette'], 'jewel': me['look']['jewel']}; colour = lambda c: np.array(pal[c] if isinstance(c, str) else c if isinstance(c, list) else (0, 0, 0), float); T = np.array(d['index']).reshape(-1, 3); H = np.array(d['rest']).reshape(-1, 3); I = np.array(d['mark']); parts = d['parts']; K = np.array([p[0] for p in parts])[I].astype(float); n = len(I)
-    img = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/models/figure-deva.webp')).convert('RGB')).astype(np.uint8).transpose(1, 0, 2); W, Hh = img.shape[:2]
+    img = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/models/figure-deva' + (d['sex'] if d['sex'] in ('lord', 'naga') else '') + '.webp')).convert('RGB')).astype(np.uint8).transpose(1, 0, 2); W, Hh = img.shape[:2]
     def cut(rect): x, y, w, h = rect; x0, y0 = round(x * W - .5), round(y * Hh - .5); return img[x0:x0 + round(w * W) + 1, y0:y0 + round(h * Hh) + 1]
-    g = {'who': d['sex'], 'maps': {}, 'K': K, 'I': I.astype(float), 'C': np.array([colour(p[1]) for p in parts])[I], 'B': np.array([colour(p[2]) for p in parts])[I], 'E': np.zeros(n), 'S': np.zeros(n), 'U': np.zeros((n, 2)), 'T': T, 'lod': d['lod']}; h = H.copy()
+    g = {'who': me['sex'], 'maps': {}, 'K': K, 'I': I.astype(float), 'C': np.array([colour(p[1]) for p in parts])[I], 'B': np.array([colour(p[2]) for p in parts])[I], 'E': np.zeros(n), 'S': np.zeros(n), 'U': np.zeros((n, 2)), 'T': T, 'lod': d['lod']}; h = H.copy()
     for j, p in enumerate(parts):
         m = I == j; k, par, rect = p[0], p[3], p[4]
         if k == CLOTH or k == BELT and par[3]:
             q = cut(rect); g['maps'][j] = (q, False); g['U'][m] = H[m, :2] * (np.array(q.shape[:2]) - 1)
-            if k == CLOTH: u, v = H[m, 0] * par[0], H[m, 1] * par[1]; h[m] = np.c_[u, v, par[1] - v]; g['E'][m] = par[0]; g['S'][m] = par[2]
+            if k == CLOTH: u, v = H[m, 0] * par[0], H[m, 1] * par[1]; h[m] = np.c_[u, v, par[1] - v]; g['E'][m] = par[0]; g['S'][m] = -1 if par[3] else par[2]
             else: h[m] = np.c_[H[m, 1], H[m, 0], 1 + 0 * H[m, 0]]
         if k == SHOE: g['E'][m] = H[m, 1]; h[m] = np.c_[0 * H[m, 0], H[m, 0], 0 * H[m, 0]]
         if k == BEAD: g['E'][m] = par[1]; h[m, 2] = par[0]
         if k == CROWN: c = cut(rect); a = c[:, :, 2]; g['tex'] = np.stack([c[:, :, 0], c[:, :, 1], np.clip((a.astype(float) - 128) * 3.5, 0, 255).astype(np.uint8), a], -1); g['half'], g['top'] = par[0], par[1] - .001; h[m] = np.c_[0 * H[m, 0], H[m, 1], H[m, 0]]
     f = np.asarray(Image.fromarray(cut(H0['faces'][d['who']]).transpose(1, 0, 2)).resize((384, 480), Image.BILINEAR)).transpose(1, 0, 2).astype(float); nx, ny = f[:, :, 0] / 127.5 - 1, f[:, :, 1] / 127.5 - 1; g['face'] = np.round(np.stack([f[:, :, 0], f[:, :, 1], (np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1)) * .5 + .5) * 255, f[:, :, 2]], -1)).astype(np.uint8); g['H'] = h
-    mk = H0['marks'][d['who']]; xs = np.linspace(*mk['x'], 8); lm = dict(m=mk['m'], bend=np.array(mk['bend']), xs=xs, up=np.array(mk['up']), dn=np.array(mk['dn']), ball=np.array(mk['ball']), lip=0); B4, W4 = np.array(d['bone']).reshape(-1, 4), np.array(d['weight']).reshape(-1, 4) / 63; tiles = []
+    mk = H0['marks'][d['who']]; xs = np.linspace(*mk['x'], 8); lm = dict(m=mk['m'], bend=np.array(mk['bend']), xs=xs, up=np.array(mk['up']), dn=np.array(mk['dn']), ball=np.array(mk['ball']), lip=mk['bend'][2], beard=me['look']['beard']); B4, W4 = np.array(d['bone']).reshape(-1, 4), np.array(d['weight']).reshape(-1, 4) / 63; tiles = []
     for fr in d['frames']:
         P = np.array(fr['P']).reshape(-1, 3); p0 = fr['pose']; P = P - [p0['x'], p0['y'], p0['z']]; N = np.array(fr['N'], float).reshape(-1, 3); M = np.array(fr['bones']).reshape(33, 3, 4); Q = np.einsum('vk,vkij->vij', W4, M[B4][:, :, :, :3]); z = np.linalg.norm(N, axis=1) < 1; N[z] = smoothN(P, T)[z]; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
         G_ = np.zeros((n, 3)); a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]; s = H[:, 0][T]; e = np.linalg.norm(np.cross(b - a, c - a), axis=1); t2 = H[:, 1][T]; det = (s[:, 1] - s[:, 0]) * (t2[:, 2] - t2[:, 0]) - (s[:, 2] - s[:, 0]) * (t2[:, 1] - t2[:, 0]); tg = ((b - a) * (t2[:, 2] - t2[:, 0])[:, None] - (c - a) * (t2[:, 1] - t2[:, 0])[:, None]) * np.sign(det)[:, None]; tg /= np.linalg.norm(tg, axis=1, keepdims=True) + 1e-12; [np.add.at(G_, T[:, k], tg) for k in range(3)]

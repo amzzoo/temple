@@ -1,4 +1,5 @@
 // 静山寺 · 忉利天天人在画面里怎么出来（#785）。主景先出来，过一会儿、走得近了才下载；手机不下载近看的那两份。做什么、站哪里由每一处自己写（traya-devas.js）。
+// 天子（lord）、龙宫的几位（naga）各是另一份档，只有放了他们的地方才下载；一处的人多高、多远换粗的由 tall、reach 给。
 // 不挂名字、不算人数、点不到、不挡路；看不到大家的时候由 realm.js 整组藏起来（npcs）。「有形無影」（起世7）：不画影子，只在裙边贴地的地方压一点接触的暗，免得像浮着（设计）。
 // 材质的写法和 art/figures/deva/view.py 的 shade 相同，动作和飘动和 deva-acts.js 的 flow、front 是同一条式子，要一起改。颜色、纹样在 deva-looks.js。
 import * as T from '../vendor/three.module.min.js';
@@ -25,11 +26,11 @@ const PLACE = `vec4 still=vec4(position,1.), now=row(${MORE}), here=row(${LAST})
 { float loose=vKind>${K.ribbon - .5}&&vKind<${K.ribbon + .5}?rest.x*.8:cloth?drape*clamp((1.05-position.y)/.7,0.,1.):0., a=loose*loose, s=now.x-${f(LAG)}*a, seed=position.x>0.?1.3:4.1, y=position.y; // 飘：和 deva-acts.js 的 flow 同一条
   if(loose>0.) transformed.xz+=a*vec2(.060*sin(s*.62+y*3.1+seed)+.024*sin(s*1.17+y*6.3+seed*1.7),.055*sin(s*.53+y*2.7+seed*2.3+1.)+.022*sin(s*1.31+y*5.2+seed))+now.yz*a*loose;
   if(!cloth&&skirtly>.02&&vKind>1.5&&abs(vKind-${K.shoe}.)>.5) transformed.xz+=here.xy*(.030+.115*max(0.,now.w))*clamp((1.05-y)/.8,0.,1.)*skirtly; // front
-  if(cloth&&skirtly>0.){ float lie=here.z+.022-transformed.y; if(lie>0.){ transformed.y=here.z+.004+.018*exp(-lie*40.); transformed.xz+=normalize(objectNormal.xz+vec2(1e-4))*lie*.8; } } } // 裙边扫着地，多出来的摊开一点
+  if(cloth&&skirtly+drape>0.){ float lie=here.z+.022-transformed.y; if(lie>0.){ transformed.y=here.z+.004+.018*exp(-lie*40.); transformed.xz+=normalize(objectNormal.xz+vec2(1e-4))*lie*.8; } } } // 裙边扫着地，多出来的摊开一点
 vHem=transformed.y-here.z;`;
 const WORLD = `#include <project_vertex>
 wpos=(modelMatrix*vec4(transformed,1.)).xyz;
-if(cloth&&vPar.z>.5&&position.y>1.02){ vec4 q=projectionMatrix*vec4(mvPosition.xyz*(1.-.085/length(mvPosition.xyz)),1.); gl_Position.z=q.z/q.w*gl_Position.w; } // 披帛搭在衣外面：往镜头让两厘米多，不和袖子抢`;
+if(cloth&&vPar.z>.5&&position.y>1.02){ vec4 q=projectionMatrix*vec4(mvPosition.xyz*(1.-(vPar.z>.9?.085:.02)/length(mvPosition.xyz)),1.); gl_Position.z=q.z/q.w*gl_Position.w; } // 披帛搭在衣外面：往镜头让两厘米多，不和袖子抢`;
 
 const HAIRLINE = [[-.12, .010], [-.050, .016], [-.022, .034], [-.006, .062], [-.002, .098], [.008, .118], [.026, .121], [.034, .110], [.037, .086], [.043, .086], [.050, .110], [.060, .134], [.074, .152], [.088, .168], [.135, .176]]; // 发际从侧面看的 [前后, 高低]：后颈、耳后、鬓角、太阳穴、额（draft.py 的 LINE）
 const round = (l) => [l[0], ...l.slice(1).flatMap((b, i) => [.25, .75].map((t) => [0, 1].map((k) => +(l[i][k] * (1 - t) + b[k] * t).toFixed(5)))), l.at(-1)], EDGE = round(HAIRLINE);
@@ -47,6 +48,7 @@ float along(float list[8], float a){ float t=clamp((a-look.x)/(look.y-look.x),0.
 const vec2 EDGE[${EDGE.length}]=vec2[${EDGE.length}](${EDGE.map((p) => `vec2(${p.map(f).join(',')})`).join(',')});
 float inside(float z, float y){ int i=0; for(int j=1;j<${EDGE.length - 1};j++) if(z>EDGE[j].x) i=j; vec2 a=EDGE[i], d=EDGE[i+1]-a; float m=d.y/max(d.x,1e-4); return clamp((y-a.y-m*clamp(z-a.x,0.,d.x))/sqrt(1.+m*m),-.05,.05); }
 vec3 hair(vec3 h, float px, inout vec3 bend_){ float a=atan(h.x,h.z+.004), g=.5*sin(a*130.+3.*noise(h*30.))+.5*sin(a*61.+2.), fade=clamp(1.6-px/.0012,.25,1.); bend_=vec3(.16*cos(a*61.+2.)*fade,0.,0.); return vec3(.052,.054,.066)*(1.+.34*g*fade); }
+vec2 scales(vec2 p, float k){ float r=floor(p.y/(k*.5)); vec2 o=vec2(0.); for(int d=1;d>=0;d--){ float j=r+float(d)-1., s=p.x/k+.5*mod(j,2.), y=p.y/k-j*.5, q=length(vec2((fract(s)-.5)*1.9,max(y,0.)*1.05)); if(q<1.) o=vec2(q,sin(j*12.9+floor(s)*78.2)*.5+.5); } return o; } // 一片压一片的鳞：离鳞边多近（1 是边）、这一片深浅
 void skin(vec3 h, float px){
   float x=h.x, y=h.y, z=h.z, a=abs(x); vec3 c=vCol; dRough=.62; dGlow=.10; dMode=0; if(y<-.03||z<-.12||vP.y<1.40){ dCol=c*(vP.y>1.3?mix(.72,1.,ss(-.03,-.10,y)):1.); return; }
   float eye=0.; vec3 n=vec3(0.,0.,1.); float k=0.;
@@ -59,6 +61,7 @@ void skin(vec3 h, float px){
     float r=length(vec2(s,y-ball.y+.0012)); vec3 e=r<.0060?(r<.0025?vec3(.03):vec3(.115,.066,.040)):vec3(.70,.68,.64)*(1.-.35*ss(.003,0.,U-y)); if(length(vec2(x-sign(x)*ball.x+.0016,y-ball.y-.0004))<.0008) e=vec3(1.1); c=mix(c,e,step(.5,eye)); c*=1.-.90*lash-.30*low-.34*fold;
     float m=mouth.x+.0006, q=min(a/m,1.), am=min(a,m), mid=(bend.x*am+bend.y)*am+bend.z, top=mid+mix(.0052,.0062,lady)*(1.-pow(q,1.7))-.0010*exp(-a*a/9e-6), bot=mid-mix(.0066,.0074,lady)*(1.-q*q), in_=step(a,m)*step(.05,z);
     float lip=ss(-.0003-soft,.0004+soft,top-y)*ss(-.0004-soft,.0005+soft,y-bot)*in_; c*=1.-lip*vec3(.16,.52,.44); c*=1.-.62*line(y-mid,.0007,soft)*in_; dRough=mix(.62,.42,lip);
+    if(look.z>.01){ float e=clamp(a/(m+.006),0.,1.), th=.0021*ss(0.,.20,e)*(1.-.85*pow(e,2.4)), bar=ss(th+.0006+soft,max(th-.0005-soft,0.),abs(y-mid-.0084+.0046*pow(e,1.6)))*step(a,m+.007), dn_=bend.z-y, tuft=ss(1.15,.35,length(vec2(a/(.0050+.25*max(0.,dn_-.0145)),(dn_-.0205)/.0080)))*.8; c*=1.-look.z*max(bar*.80,tuft*.62)*vec3(.94,.92,.88); } // 「髭鬚短細」（draft.py 的 bearded）
     c*=1.-exp(-pow((a-.040)/.016,2.)-pow((y-.072)/.015,2.))*.10*vec3(0.,.5,.5);
   }
   c*=1.+exp(-pow((a-.043)/.018,2.)-pow((y-.068)/.018,2.))*step(.04,z)*vec3(.10,-.06,-.06);
@@ -71,7 +74,8 @@ void weaveCloth(float px){
   float u=vRest.x*vPar.x, v=vRest.y*vPar.y, both=step(.5,vPar.z), e=vPar.y-v; if(both>.5) e=min(e,min(v,min(u,vPar.x-u))); float w=mix(weave[0],weave[1],both), s=px*.7, band_=ring(0.,w,e,s), pe=weave[2], cu=(fract(u/pe)-.5)*pe, cv=e-w*.5, r=length(vec2(cu,cv)), a=atan(cv,cu), clear=ss(.006,.0025,px);
   float fl=ss(.0012,-.0004,r-w*.30*(.72+.28*cos(a*6.)))*ss(.0010,.0026,abs(r-w*.13))*band_, vine=ss(.0011,.0002,abs(cv-.0045*sin(u/pe*6.2832+1.5708)))*step(w*.34,r)*band_, m=max(mix(.28*band_,max(fl,vine*.8),clear),max(ring(.0010,.0046,e,s),ring(w-.0004,w+.0028,e,s)));
   float k=weave[3], n=floor(v/k), a0=(fract(u/k+.5*mod(n,2.))-.5)*k, b0=(fract(v/k)-.5)*k, q=length(vec2(a0,b0)), star=ss(.0010+s,-.0006-s,q-weave[4]*(.55+.45*cos(4.*atan(b0,a0))))*(1.-band_)*step(w+.01,e)*.55*(1.-both);
-  m=max(m,star); dCol=mix(vCol*(1.-.50*band_),GOLD*.92,m); dMetal=m; dRough=mix(.78,.36,m); dGlow=.07; dN=tile(vRect,vRest.xy)*2.-1.; dMode=1; dAO=mix(.62,1.,clamp(dN.z*dN.z+dN.x*dN.x+.25,0.,1.));
+  vec3 base=vCol*(1.-.50*band_); if(vPar.w>.5){ vec2 q_=scales(vec2(u,v),.046); float on=1.-band_; base*=1.+on*(.45*ss(.2,1.,q_.x)-.25+.16*q_.y); star=.8*ss(.88,.95,q_.x)*on*step(w+.004,e)*clear; } // 龙宫的外裙：鳞纹
+  m=max(m,star); dCol=mix(base,GOLD*.92,m); dMetal=m; dRough=mix(.78,.36,m); dGlow=.07; dN=tile(vRect,vRest.xy)*2.-1.; dMode=1; dAO=mix(.62,1.,clamp(dN.z*dN.z+dN.x*dN.x+.25,0.,1.));
 }
 void collar(float px){ vec3 W=vRest; float L=.12530, l=((1.476-W.y)*.078+(W.x-.078)*.098)/L, r=((1.476-W.y)*.078+(-W.x-.078)*.098)/L, back=(length(vec2(W.x/.080,(W.y-1.482)/.050))-1.)*.06, k=ss(-.015,.015,W.z); bool left=l>0.; float d=mix(back,left?l:r,k), s=px*.7;
   float w1=ring(-1.,.0100,d,s), r1=ring(.0100,.029,d,s), w2=ring(.029,.045,d,s); vec3 q=vCol*(1.-w1-r1-w2)+w1*vec3(.80,.75,.64)+r1*vec3(.495,.117,.054)+w2*vCol*.45; float m=max(ring(.0090,.0112,d,s),max(ring(.0278,.0302,d,s),ring(.0438,.0466,d,s))), al=(left?1.:-1.)*W.x*.78-W.y*.62;
@@ -95,6 +99,7 @@ void deva(){
   else if(k==${K.bloom}){ vec2 h=vRest.xy; float r=length(h), a=atan(h.y,h.x); frame3(n0,h,t,s); dN=n0; bool on=false; for(int i=0;i<2;i++){ float w=i==0?.7854:1.0472, ph=i==0?0.:.3, c0=i==0?.60:.33, l=i==0?.50:.36, wd=i==0?.34:.245, j=floor((a-ph)/w+.5)*w+ph, u=(h.x*cos(j)+h.y*sin(j)-c0)/l, v=(-h.x*sin(j)+h.y*cos(j))/wd; if(u*u+v*v<1.){ on=true; dN=.62*u*(t*cos(j)+s*sin(j))+.75*v*(-t*sin(j)+s*cos(j))+n0*sqrt(max(.05,1.-u*u-v*v)); } }
     if(r<.27){ dN=t*h.x/.27+s*h.y/.27+n0*sqrt(max(0.,1.-r*r/.0729)); c=vB; } else if(!on) discard; dMode=2; dCol=c; dRough=.2; dGlow=.24; }
   else if(k==${K.crown}){ vec3 q=tile(vRect,vec2(abs(vRest.x)/vPar.x,(vRest.y+.001)/vPar.y)); if(q.z<.5) discard; frame3(n0,vRest.xy,t,s); vec3 upw=turn(vec3(0.,1.,0.)); s*=dot(s,upw)<0.?-1.:1.; vec2 o=(q.xy*2.-1.)*vec2(sign(vRest.x),1.); dN=t*o.x+s*o.y+n0*sqrt(max(.05,1.-dot(o,o))); dMode=2; dCol=GOLD*(.62+.38*clamp((q.z-.5)*3.5,0.,1.)); dMetal=1.; dRough=.34; }
+  else if(k==${K.scale}){ vec2 q=scales(vec2(vRest.x+9.,vRest.y),.017); float belly=ss(-.1,.2,vRest.z), far_=clamp(1.6-px/.004,0.,1.), plate=ss(.0022,.0008,abs((fract(vRest.y/.011)-.5)*.011))*far_; dCol=mix(c*mix(1.,.62+.75*ss(.95,.3,q.x)+.25*q.y,far_),vB*(1.-.45*plate),belly); dRough=.38; dGlow=.06; }
   dAO*=mix(.52,1.,ss(0.,.16,vHem)); if(k==${K.cloth}&&vPar.z<.5&&vHem<.62) dAO*=mix(1.,.72,ss(.36,.50,vHem)*step(vP.y,.60)*step(1.5,vPar.x)); // 裙边贴地处、外裙底下
 }
 `;
@@ -117,7 +122,7 @@ function material(shared, own, air) {
     s.fragmentShader = (air?.head ?? '') + '\n' + s.fragmentShader.replace('void main() {', LOOK + KINDS + 'void main() {').replace('#include <map_fragment>', 'deva(); diffuseColor.rgb=dCol;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=dRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=dMetal;')
       .replace('#include <normal_fragment_maps>', NORMAL).replace('#include <aomap_fragment>', LIGHT).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (air?.body ?? '')).replace(air ? '#include <fog_fragment>' : '@', '');
   };
-  m.customProgramCacheKey = () => 'deva' + (air ? '-air' : ''); return m;
+  m.customProgramCacheKey = () => 'deva' + (air ? '-air' + (air.name ?? '') : ''); return m;
 }
 function heldMaterial(shared, at, air) {
   const m = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true }); m.name = 'deva-things';
@@ -125,32 +130,34 @@ function heldMaterial(shared, at, air) {
     Object.assign(s.uniforms, { pal: shared.pal, who: { value: at } }); s.vertexShader = `attribute vec2 which; varying vec3 wpos; varying float vMetal; ${TABLE}\n` + s.vertexShader.replace('#include <beginnormal_vertex>', 'int b=int(which.x+.5)*3; vMetal=which.y; vec4 k0=row(b), k1=row(b+1), k2=row(b+2); vec3 objectNormal=vec3(dot(k0.xyz,normal),dot(k1.xyz,normal),dot(k2.xyz,normal));').replace('#include <begin_vertex>', 'vec4 still=vec4(position,1.); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still));').replace('#include <project_vertex>', '#include <project_vertex>\nwpos=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = (air?.head ?? '') + '\n' + 'varying vec3 wpos; varying float vMetal;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.62,.34,vMetal);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMetal;').replace('#include <aomap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (air?.body ?? '')).replace(air ? '#include <fog_fragment>' : '@', '');
   };
-  m.customProgramCacheKey = () => 'deva-things' + (air ? '-air' : ''); return m;
+  m.customProgramCacheKey = () => 'deva-things' + (air ? '-air' + (air.name ?? '') : ''); return m;
 }
 
 // devas：[{ who（deva-looks.js 的名字）, loop（deva-acts.js 的一轮）, from（错开几秒）, thing: 'tray' | 'lute' }]，地点、路线都是模型的米（场景的米 ÷ TALL）
-// air：{ head, body } 场景自己的雾；peek：挡在镜头和访客之间的打成网点；things：{ 名字: (细不细) => 几何 }
-export function createDevas({ devas, things = {}, lowPower = false, renderer = null, scene = null, now = () => Date.now() / 1000, get = null, air = null, peek = { value: new T.Vector4() } }) {
+// tall：模型的米 → 场景的米；reach：[近, 中, 远] 多远换粗的（场景的米）
+// air：{ name, head, body } 场景自己的雾；peek：挡在镜头和访客之间的打成网点；things：{ 名字: (细不细) => 几何 }
+export function createDevas({ devas, things = {}, lowPower = false, renderer = null, scene = null, now = () => Date.now() / 1000, get = null, air = null, peek = { value: new T.Vector4() }, tall = TALL, reach = [NEAR, MID, FAR] }) {
+  const TALL = tall, [NEAR, MID, FAR] = reach;
   const group = new T.Group(), big = new T.Group(), shadows = createShadows(); group.name = 'devas'; big.scale.setScalar(TALL); big.updateMatrix(); big.matrixAutoUpdate = false; group.add(big);
-  const life = new AbortController(), stop = life.signal, held = devas.filter((d) => d.thing), rows = devas.length + 1, data = new Float32Array(WIDE * rows * 4), pal = nearest(data, WIDE, rows), shared = { pal: { value: pal }, folds: { value: null }, peek };
-  const all = devas.map((d, i) => ({ ...d, i, look: lookOf(d.who), sets: [null, null, null], fade: 0, lod: 1, spot: null, showing: 0 })), sexes = [...new Set(all.map((d) => d.look.who.replace(/\d/, '')))].map((sex) => ({ sex, who: all.filter((d) => d.look.who.replace(/\d/, '') === sex), rig: null, near: false }));
-  const eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), 1.25 * TALL), spent = []; let seeing = false, seen = null, kit = null, busy = false, retry = 0, fails = 0, since = null, last = null, folds = null;
+  const life = new AbortController(), stop = life.signal, held = devas.filter((d) => d.thing), rows = devas.length + 1, data = new Float32Array(WIDE * rows * 4), pal = nearest(data, WIDE, rows), shared = { pal: { value: pal }, peek };
+  const all = devas.map((d, i) => ({ ...d, i, look: lookOf(d.who), sets: [null, null, null], fade: 0, lod: 1, spot: null, showing: 0 })), cloths = new Map(), clothOf = (sex) => { const n = sex === 'man' || sex === 'woman' ? 'figure-deva.webp' : `figure-deva${sex}.webp`; if (!cloths.has(n)) cloths.set(n, { n, value: null }); return cloths.get(n); }, sexes = [...new Set(all.map((d) => d.look.who.replace(/\d/, '')))].map((sex) => ({ sex, folds: clothOf(sex), who: all.filter((d) => d.look.who.replace(/\d/, '') === sex), rig: null, near: false }));
+  const eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), 1.25 * TALL), spent = []; let seeing = false, seen = null, kit = null, busy = false, retry = 0, fails = 0, since = null, last = null;
   const load = get ?? (async (n) => { const r = await fetch(new URL('../models/' + n, import.meta.url).href, { signal: stop }); if (!r.ok) throw new Error('Deva HTTP ' + r.status); return n.endsWith('.webp') ? r.blob() : r.arrayBuffer(); }), rest = () => new Promise((r) => setTimeout(r));
   shadows.mesh.onBeforeRender = (_, __, camera) => look(camera);
   const look = (camera) => { seen = camera; eye.setFromMatrixPosition(camera.matrixWorld); lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); view.setFromProjectionMatrix(lens); seeing = true; };
   async function warm(mesh) { mesh.visible = false; big.add(mesh); mesh.updateMatrixWorld(true); if (renderer?.compileAsync && seen && scene) await renderer.compileAsync(mesh, seen, scene).catch(() => {}); stop.throwIfAborted(); return mesh; } // 先编好着色器，出来那一格才不顿
-  async function dressUp(deck, d, lod, level) {
+  async function dressUp(k, deck, d, lod, level) {
     const g = person(deck, d.look.who, level), o = new T.BufferGeometry(), at = deck.head, mark = at.marks[d.look.who], table = nearest(partTable(g.parts, d.look), 4, g.parts.length); spent.push(table);
-    o.setIndex(new T.BufferAttribute(g.index, 1)); o.setAttribute('position', new T.BufferAttribute(g.position, 3)); o.setAttribute('normal', new T.BufferAttribute(g.normal, 4, true)); o.setAttribute('rest', new T.BufferAttribute(g.rest, 3)); for (const k of ['mark', 'bone', 'weight']) o.setAttribute(k, new T.BufferAttribute(g[k], 4));
-    const v = (value) => ({ value }), own = { parts: v(table), who: v(d.i), faceAt: v(new T.Vector4(...at.faces[d.look.who])), look: v(new T.Vector4(...mark.x, 0, 0)), mouth: v(new T.Vector2(mark.m, 0)), ball: v(new T.Vector3(...mark.ball)), bend: v(new T.Vector3(...mark.bend)), up: v(mark.up), dn: v(mark.dn), band: v((d.look.band ?? BAND).map((c) => new T.Vector3(...c))), weave: v(d.look.weave ?? WEAVE), lady: v(d.look.who.startsWith('woman') ? 1 : 0) };
+    o.setIndex(new T.BufferAttribute(g.index, 1)); o.setAttribute('position', new T.BufferAttribute(g.position, 3)); o.setAttribute('normal', new T.BufferAttribute(g.normal, 4, true)); o.setAttribute('rest', new T.BufferAttribute(g.rest, 3)); for (const n of ['mark', 'bone', 'weight']) o.setAttribute(n, new T.BufferAttribute(g[n], 4));
+    const v = (value) => ({ value }), own = { folds: k.folds, parts: v(table), who: v(d.i), faceAt: v(new T.Vector4(...at.faces[d.look.who])), look: v(new T.Vector4(...mark.x, d.look.beard ?? 0, 0)), mouth: v(new T.Vector2(mark.m, 0)), ball: v(new T.Vector3(...mark.ball)), bend: v(new T.Vector3(...mark.bend)), up: v(mark.up), dn: v(mark.dn), band: v((d.look.band ?? BAND).map((c) => new T.Vector3(...c))), weave: v(d.look.weave ?? WEAVE), lady: v(/^(woman|naga)/.test(d.look.who) ? 1 : 0) };
     const mesh = new T.Mesh(o, material(shared, own, air)); Object.assign(mesh, { name: `deva-${d.who}-${lod}`, frustumCulled: false, castShadow: false, receiveShadow: false }); mesh.raycast = () => {}; await rest(); d.sets[lod] = await warm(mesh);
   }
   async function fetchSex(k) { // 中、远两档和贴图
-    const [b, p] = await Promise.all([load(`figure-deva${k.sex}.bin`), folds ?? load('figure-deva.webp')]), deck = readDevas(b); await rest(); stop.throwIfAborted();
-    if (!folds) { const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none' }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); } folds = shared.folds.value = new T.Texture(image); Object.assign(folds, { flipY: false, colorSpace: T.NoColorSpace, minFilter: T.LinearMipmapLinearFilter, needsUpdate: true }); folds.addEventListener('dispose', () => image.close?.()); }
-    for (const d of k.who) for (const lod of [1, 2]) if (!d.sets[lod]) { await dressUp(deck, d, lod, lod - 1); await rest(); stop.throwIfAborted(); } group.add(shadows.mesh); k.rig = devaRig(deck.head); // 贴地的暗这时才挂上：进场那一批编译里不多它一个（着色器和访客脚下的是同一个）
+    const [b, p] = await Promise.all([load(`figure-deva${k.sex}.bin`), k.folds.value ?? load(k.folds.n)]), deck = readDevas(b); await rest(); stop.throwIfAborted();
+    if (!k.folds.value) { const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none' }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); } const folds = k.folds.value = new T.Texture(image); Object.assign(folds, { flipY: false, colorSpace: T.NoColorSpace, minFilter: T.LinearMipmapLinearFilter, needsUpdate: true }); folds.addEventListener('dispose', () => image.close?.()); }
+    for (const d of k.who) for (const lod of [1, 2]) if (!d.sets[lod]) { await dressUp(k, deck, d, lod, lod - 1); await rest(); stop.throwIfAborted(); } group.add(shadows.mesh); k.rig = devaRig(deck.head); // 贴地的暗这时才挂上：进场那一批编译里不多它一个（着色器和访客脚下的是同一个）
   }
-  async function fetchNear(k) { const deck = readDevas(await load(`figure-deva${k.sex}near.bin`)); for (const d of k.who) if (!d.sets[0]) { await rest(); stop.throwIfAborted(); await dressUp(deck, d, 0, 0); } k.near = true; }
+  async function fetchNear(k) { const deck = readDevas(await load(`figure-deva${k.sex}near.bin`)); for (const d of k.who) if (!d.sets[0]) { await rest(); stop.throwIfAborted(); await dressUp(k, deck, d, 0, 0); } k.near = true; }
   async function holding() { // 手里的几样合起来画一次
     const made = held.map((d) => things[d.thing](!lowPower)), n = made.reduce((s, g) => s + g.position.length / 3, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), W = new Float32Array(n * 2), I = []; let at = 0;
     made.forEach((g, i) => { P.set(g.position, at * 3); N.set(g.normal, at * 3); for (let v = 0; v < g.position.length / 3; v++) { C.set(g.color.subarray(v * 4, v * 4 + 3), (at + v) * 3); W.set([i, g.color[v * 4 + 3]], (at + v) * 2); } for (const v of g.index) I.push(v + at); at += g.position.length / 3; });
@@ -171,7 +178,7 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
       const show = d.fade * Math.min(1, Math.max(0, (FAR - d.off) / 12)), p = d.pose, at = d.i * WIDE * 4; if (show <= 0) continue; ball.center.set(p.x * TALL, (p.y ?? 0) * TALL + 1.0 * TALL, p.z * TALL); if (seeing && !view.intersectsSphere(ball)) continue;
       const near = lowPower || fine >= CLOSE || !d.sets[0] ? 0 : NEAR + (d.lod === 0 ? 2 : 0), mid = MID * (lowPower ? .55 : 1) + (d.lod === 2 ? 0 : 4), lod = d.off < near ? 0 : d.off < mid ? 1 : 2; if (lod === 0) fine++; d.lod = lod; d.sets[lod].visible = true; d.showing = show;
       k.rig.solve(p, data, at); const [tx, tz] = trailing(d.loop, d.t), s = Math.sin(p.yaw), c = Math.cos(p.yaw), W = k.rig.wide; data.set([d.t % 36000, tx, tz, W, s, c, p.y ?? 0, show], at + MORE * 4);
-      const foot = (f) => { const x = (f.world[0] - p.x) * TALL, z = (f.world[2] - p.z) * TALL; return [x * c - z * s, x * s + z * c, 0]; }, L = foot(p.footL), R = foot(p.footR), fore = (L[1] + R[1]) / 2; shadows.add(p.x * TALL, p.z * TALL, p.yaw, { feet: [.6, -.6].map((x) => [(L[0] + R[0]) / 2 + x, fore, 0]), size: 8.8, fade: show, press: true }); // 只有裙边一圈贴地的暗，没有斜影
+      const foot = (f) => { const x = (f.world[0] - p.x) * TALL, z = (f.world[2] - p.z) * TALL; return [x * c - z * s, x * s + z * c, 0]; }, L = foot(p.footL), R = foot(p.footR), fore = (L[1] + R[1]) / 2; shadows.add(p.x * TALL, p.z * TALL, p.yaw, { feet: [.16, -.16].map((k) => k * TALL).map((x) => [(L[0] + R[0]) / 2 + x, fore, 0]), size: 2.37 * TALL, fade: show, press: true }); // 只有裙边一圈贴地的暗，没有斜影
     }
     shadows.end();
     if (kit) { let any = false; const base = devas.length * WIDE * 4; held.forEach((h, i) => { const d = all[devas.indexOf(h)], p = d.pose, m = p.hold, on = d.showing > .5 && m && d.off < FAR * .6, c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = base + i * 12; any ||= on; for (let j = 0; j < 4; j++) { const x = m?.[j] ?? 0, y = m?.[4 + j] ?? 0, z = m?.[8 + j] ?? 0, w = j === 3 ? 1 : 0; data[at + j] = on ? x * c + z * s + p.x * w : 0; data[at + 4 + j] = on ? y + (p.y ?? 0) * w : 0; data[at + 8 + j] = on ? z * c - x * s + p.z * w : 0; } }); kit.visible = any; }
@@ -179,6 +186,6 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
   }
   return {
     group, update, state: () => ({ lods: all.map((d) => (d.showing ? d.lod : null)), draws: big.children.filter((o) => o.visible).length + (shadows.mesh.visible ? 1 : 0), faces: big.children.reduce((n, o) => n + (o.visible ? o.geometry.index.count / 3 : 0), 0), ready: sexes.every((k) => k.rig) && (!held.length || !!kit), near: sexes.map((k) => k.near) }),
-    dispose() { life.abort(); group.removeFromParent(); shadows.dispose(); for (const o of big.children) { o.geometry.dispose(); o.material.dispose(); } for (const t of spent) t.dispose(); folds?.dispose(); pal.dispose(); },
+    dispose() { life.abort(); group.removeFromParent(); shadows.dispose(); for (const o of big.children) { o.geometry.dispose(); o.material.dispose(); } for (const t of spent) t.dispose(); for (const c of cloths.values()) c.value?.dispose(); pal.dispose(); },
   };
 }
