@@ -4,6 +4,8 @@
 //   阳光往下走先丢红、再丢绿（sunk），越深越蓝；殿、灯、宝珠自己发光，雾只遮一半。
 import * as T from '../vendor/three.module.min.js';
 import { atOnce } from './warm.js';
+import { SUNLIT } from './grounded.js';
+import { CONTACT } from './ground-shadow.js';
 import { finishTexture, fineTexture, CAST_GLSL, DETAIL_GLSL } from './finish.js';
 import { SEA, FLOOR, HALL, REST, STAIRS, DECKS, CITY, AVENUE, PLAZA, CORAL, PEARLS, KIOSK } from '../shared/naga.js';
 
@@ -110,7 +112,7 @@ export function pools(lights, blocks) { // lights: [x, z, 半径, r, g, b]；blo
 export const LIGHT = `
 uniform float clock;
 #ifndef AT_VERTEX
-uniform sampler2D grain,caus,pool;
+uniform sampler2D grain,caus,pool; uniform vec4 tune;${SUNLIT}
 #endif
 struct Place { vec4 fire; vec4 way; }; // fire：大殿照过来的（殿外是正面圆拱里的，殿里是天井和师子座那边的），方向乘强弱、强弱；way：湿、灯光往上多淡、反光里的太阳、殿里
 float p4(float x){ x*=x; return x*x; }
@@ -130,9 +132,9 @@ vec4 pooled(vec2 p){ vec4 t=texture2D(pool,(p-${`vec2(${f(POOL.x)},${f(POOL.z)})
 vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 V,vec3 p,vec3 pool_,Place s){
   float nv=max(dot(N,V),0.), up=N.y*.5+.5, d=max(0.,SEA-p.y), wet=smoothstep(0.,.3,d), inside=s.way.w, high=p.y-${f(FLOOR)}; vec3 sunk=fade(d*vec3(.010,.0125,.0085)); sunk.x=p4(sunk.x); vec3 deep=(.12+.80*sunk.x)*fade(d*vec3(.010,.006,0.)); vec3 R=2.*dot(N,V)*N-V;
   base*=1.-.35*s.way.x; gloss+=s.way.x*.5; // 水线上面一截是湿的
-  float net=ripple(p.xz-${`vec2(${f(SUN.x / SUN.y)},${f(SUN.z / SUN.y)})`}*(p.y-SEA))*mix(.42*smoothstep(-.6,-.1,N.y),1.,smoothstep(-.1,.7,N.y))*wet*sunk.y*(1.-inside);
+  float net=ripple(p.xz-${`vec2(${f(SUN.x / SUN.y)},${f(SUN.z / SUN.y)})`}*(p.y-SEA))*mix(.42*smoothstep(-.6,-.1,N.y),1.,smoothstep(-.1,.7,N.y))*wet*sunk.y*(1.-inside), sh=mix(1.,sunlit(p,N),tune.x); net*=mix(.2,1.,sh); // 影子里只剩一点晃过来的水光
   vec3 L=mix(mix(${v3(.34, .30, .28)},${v3(.44, .54, .64)},up),mix(${v3(.06, .15, .22)},${v3(.34, .68, .74)},up)*deep,wet);
-  L+=sunk*(${v3(1.75, 1.5, 1.15)}*(max(dot(N,SUN),0.)*(1.-inside)*(1.-.45*wet))+${v3(2.55, 3.91, 3.57)}*net);
+  L+=sunk*(${v3(1.75, 1.5, 1.15)}*(max(dot(N,SUN),0.)*sh*(1.-inside)*(1.-.45*wet))+${v3(2.55, 3.91, 3.57)}*net);
   // 大殿的光从正面的圆拱里照出来，落在台、大道、门楼上；殿里从天井和师子座那边来；二重、三重的窗照亮下面的瓦
   vec3 warm=mix(${v3(2.5, 1.36, .54)},${v3(1.55, 1.08, .66)},inside)*(s.fire.w+max(dot(N,s.fire.xyz),0.))+pool_*((.62+.38*abs(N.y))*s.way.y);
   if(high>13.5&&high<30.){ vec2 w=abs(p.xz-vec2(0.,${f(HALL.z)})); warm+=${v3(1.3, .72, .28)}*((1.-inside)*.55*(p4(max(0.,1.-max(max(w.x-19.,w.y-13.5),0.)*.07))*smoothstep(13.5,15.,high)*(1.-smoothstep(19.,23.,high))+p4(max(0.,1.-max(max(w.x-12.5,w.y-8.),0.)*.08))*smoothstep(22.4,23.5,high)*(1.-smoothstep(27.,30.,high)))); }
@@ -141,9 +143,9 @@ vec3 lit(vec3 base,float metal,float gloss,float glow,vec3 N,vec3 V,vec3 p,vec3 
   float fres=(1.-nv); fres*=fres; fres*=fres; float g=texture2D(grain,R.xz*.9+p.xz*.12).r, sun=max(dot(R,SUN),0.), s2=sun*sun, s4=s2*s2, s8=s4*s4;
   vec3 env; if(wet<1.) env=mix(skyTone(R),depthTone(SEA-p.y-R.y*32.)*1.5+vec3(.05,.09,.10),wet); else env=(depthTone(SEA-p.y-R.y*32.)+${v3(.35, .75, .72)}*((s4*s2*sun*.22+s2*.04)*s.way.z))*1.5+vec3(.05,.09,.10);
   env=mix(env,mix(${v3(.5, .27, .10)},${v3(.95, .60, .28)},smoothstep(-.2,.6,R.y)*(.5+.8*g)),inside)+warm*(.35+.35*g);
-  env+=${v3(3.2, 2.9, 2.3)}*sunk*((s8*s8*s8*mix(1.,.12,wet)+mix(.35,.16,wet)*s4*sun)*(.4+1.1*g)*(1.-inside));
+  env+=${v3(3.2, 2.9, 2.3)}*sunk*(mix(.25,1.,sh)*(s8*s8*s8*mix(1.,.12,wet)+mix(.35,.16,wet)*s4*sun)*(.4+1.1*g)*(1.-inside));
   vec3 stone=base*L*.62+env*(gloss*(.035+.38*fres)*(1.-.6*inside)), gold=base*(mix(env,vec3(dot(env,vec3(.35,.45,.2))),.72)*.72+mix(L,vec3(dot(L,vec3(.35,.45,.2))),.6)*.30);
-  float own=min(glow,1.), bead=glow>=.5?.42+.62*nv:1.; return mix(stone,gold,metal)*(1.-.75*own)+base*(glow*1.25*bead); // 自己发光的：珠子中间亮、边上柔
+  float own=min(glow,1.), bead=glow>=.5?.42+.62*nv:1.; float low=p.y-${f(FLOOR)}, foot=low>-.5&&low<3.?1.-.5*tune.y*exp(-max(low,0.)*3.2)*(1.-abs(N.y)):1.; return mix(stone,gold,metal)*foot*(1.-.75*own)+base*(glow*1.25*bead); // 自己发光的：珠子中间亮、边上柔
 }
 #endif`;
 export const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
@@ -167,7 +169,7 @@ const KIND = `vec4 finKind(vec3 c){ float top=max(max(c.r,c.g),max(c.b,.001)), l
         return vec4(skyTone(d),1.-exp(-pow(L*.0052,2.))); }
       `;
 export function materials(tex, lowPower = false) {
-  const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic }, wave: { value: tex.wave }, wash: { value: new T.Vector2() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() }, trim: { value: tex.trim }, pool: { value: tex.pool } };
+  const U = { clock: { value: 0 }, peek: { value: new T.Vector4() }, grain: { value: tex.noise }, caus: { value: tex.caustic }, wave: { value: tex.wave }, wash: { value: new T.Vector2() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() }, trim: { value: tex.trim }, pool: { value: tex.pool }, tune: { value: new T.Vector4(1, 1, 1, 1) }, feet: { value: tex.feet?.map ?? null }, feetAt: { value: tex.feet?.area ?? new T.Vector4(0, 0, 1, 1) }, ...tex.shade?.uniforms };
   // 殿、阶、城、栏楯、珊瑚、海草、礁石……全场一种（着色器只编译一次）：顶点颜色，mat = (金属, 亮面, 发光)，uv = 浮雕贴图上的位置
   //   mat.x < 0：会随水摇的叶子；mat.y 加 4：栏楯，挡在人前面就整段一起淡掉；加 8：宝阶，永远不淡；uv.y < 0：没有花纹；uv.y 从 2 到 3：金交露（金线结的网）
   // 三种：solid 只画正面（绝大多数）；thin 两面都画；cut 会挖洞，两面都画——金线网，和挡在镜头和人之间的几件（naga-cull.js 挑）。有 discard 的显卡不能先比深度再上色，慢得多
@@ -238,20 +240,20 @@ ${WATER}${LIGHT}
     vertexShader: `attribute vec3 mat; uniform float clock; void main(){ ${MOVE} gl_Position=projectionMatrix*viewMatrix*q; }`,
     fragmentShader: 'void main(){ gl_FragColor=vec4(0.); }',
   });
-  return { U, solid, thin, cut, depth, ground: ground(U) };
+  return { U, solid, thin, cut, depth, ground: ground(U, lowPower) };
 }
 
 // ---------- 地：海边的石台、斜坡、海底的沙、海城的铺地、台上和殿里的地 ----------
 const [, , SE] = DECKS;
-function ground(U) {
+function ground(U, low) {
   return new T.ShaderMaterial({
     uniforms: U,
     vertexShader: 'varying vec3 wpos,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=normal; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `varying vec3 wpos,vN; ${WATER}${LIGHT}
+    fragmentShader: `${low ? '#define FIN_LOW\n' : ''}varying vec3 wpos,vN; uniform sampler2D feet; uniform vec4 feetAt; ${WATER}${LIGHT}${CONTACT}
       float line(float d,float w){ float k=fwidth(d)+.001; return (1.-smoothstep(w-k,w+k,abs(d)))*min(1.,2.*w/k+.12); }
       float bloom(vec2 q,float r,float k){ float a=atan(q.y,q.x); return length(q)-r*(.74+.26*abs(cos(a*k))); }
       float rnd(vec2 i){ return fract(sin(dot(i,vec2(41.3,17.7)))*9173.3); }
-      void main(){ vec3 N=normalize(vN), c; vec2 p=wpos.xz, a=abs(p); float n1=texture2D(grain,p*.017).r,n2=texture2D(grain,p*.09+.3).r,n3=texture2D(grain,p*.7).r, metal=0.,gloss=0.,glow=0.,high=wpos.y-${f(FLOOR)};
+      void main(){ vec3 N=normalize(vN), c; vec2 p=wpos.xz, a=abs(p); float n1=texture2D(grain,p*.017).r,n2=texture2D(grain,p*.09+.3).r,n3=texture2D(grain,p*.7).r, metal=0.,gloss=0.,glow=0.,foot=1.,high=wpos.y-${f(FLOOR)};
         #define GOLD(k) { float g=(k); c=mix(c,${v3(.92, .60, .20)},g); metal=max(metal,g*.9); }
         bool flat_=N.y>.995, town=flat_&&a.x<${f(CITY.half + 1.5)}&&p.y<${f(CITY.z0 + .5)}&&p.y>${f(CITY.z1 - 1.5)};
         if(town&&high>2.8){ // 大殿：紺琉璃地，紫磨黄金的线，大莲花；中间一条到师子座前的赤毯
@@ -293,8 +295,8 @@ function ground(U) {
           vec3 rock=mix(${v3(.13, .17, .19)},${v3(.30, .27, .29)},n2)*(.6+.8*n3); rock=mix(rock,${v3(.42, .15, .20)},smoothstep(.54,.68,texture2D(grain,p*.05+wpos.y*.04).r)*.75); rock=mix(rock,${v3(.10, .30, .22)},smoothstep(.55,.72,texture2D(grain,p*.037-wpos.y*.05).r)*.7);
           c=mix(c,rock,wpos.y>-.6?steep*.6:steep); N=normalize(N+(1.-steep)*vec3(.03,0.,.12)*cos(dune)+(n3-.5)*.5*steep); c*=1.-.35*smoothstep(-.2,-1.3,wpos.y)*(1.-smoothstep(-1.5,-3.,wpos.y)); // 湿沙
         }
-        vec4 light=pooled(p); if(town) c*=light.a; // 一座座脚下的暗
-        vec3 V=normalize(cameraPosition-wpos); gl_FragColor=vec4(veil(lit(c,metal,gloss,glow,N,V,wpos,light.rgb,place(wpos)),wpos,metal*.2),1.);${END}}`,
+        vec4 light=pooled(p); if(town){ c*=light.a; vec3 g=grounded(feet,feetAt,p,1.); foot=mix(1.,g.g,tune.y); } // 一座座脚下的暗：宽的一圈在 pool 里，贴着墙脚、柱脚那一条另外记
+        vec3 V=normalize(cameraPosition-wpos); gl_FragColor=vec4(veil(lit(c,metal,gloss,glow,N,V,wpos,light.rgb,place(wpos))*foot,wpos,metal*.2),1.);${END}}`,
   });
 }
 
