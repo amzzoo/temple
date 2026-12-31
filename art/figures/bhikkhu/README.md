@@ -18,4 +18,4 @@ python art/figures/bhikkhu/pack.py open <工作目录> <blender.exe>    # 减面
 | `body_pack.py`、`pack.py`、`squeeze.py` | 身体（手脚只存左边、两张脸存差多少）和一套衣各自打包；数字怎么压小 |
 | `preview.py`、`unpack.mjs` | 用网站自己的解档程式读回来，用 CPU 画出来看，不开浏览器 |
 
-三套衣：袒右（经行、礼塔）、通肩（托钵进城，「應覆兩肩」）、作务（裙和掩腋衣）。通肩胸前没有完全合拢，手从中间出来捧钵【设计】。改了 `body.py` 要先删工作目录里的 `body.npz`，三步都重跑。骨头的次序和 `public/scene3d/bhikkhu-motion.js` 的 `BONES` 要一样（测试守着）。颜色、织纹、皱纹的写法在 `preview.py` 的 `shade` 和 `public/scene3d/bhikkhu.js` 各有一份，要一起改。重的几步最多用两条线（`two.py`）。
+三套衣：袒右（经行、礼塔）、通肩（托钵进城，「應覆兩肩」）、作务（裙和掩腋衣）。通肩胸前没有完全合拢，手从中间出来捧钵【设计】。改了 `body.py` 要先删工作目录里的 `body.npz`，三步都重跑。骨头的次序和 `public/scene3d/bhikkhu-motion.js` 的 `BONES` 要一样（测试守着）。颜色、织纹、皱纹的写法在 `preview.py` 的 `shade` 和 `public/scene3d/bhikkhu.js` 各有一份，要一起改。重的几步最多用两条线（`two.py`）。只改 `pack.py` 里「哪些身体的面不画」时，用 `SKIP=1` 再打包一次就好，不必重跑 Blender：衣里面的膝、大腿，袒右那一套的左肩左臂，都不画，抬手弯腰时才不会从衣里顶出来。
