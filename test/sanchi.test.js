@@ -49,3 +49,8 @@ test('祇园门外往南的大路接过来，走到山路尽头回去；刚到�
   const room = new Room({ now: () => 1e9, maps: { jeta: J, sanchi: w } }), p = room.join('sanchiabcdefghijklmnopqr').person; Object.assign(p, { map: 'jeta', x: GO.x, dx: GO.x, z: GO.z, dz: GO.z }); assert.equal(room.go(p.id, 'sanchi').from, 'jeta'); assert.ok(Math.hypot(p.x - w.spawn.x, p.z - w.spawn.z) < 3);
   const back = new Room({ now: () => 2e9, maps: { sanchi: w, jeta: J } }), q = back.join('sanchiabcdefghijklmnopqr').person; Object.assign(q, { x: BACK.x, dx: BACK.x, z: BACK.z, dz: BACK.z }); assert.equal(back.go(q.id, 'jeta').from, 'sanchi'); assert.ok(Math.hypot(q.x - HOME.x, q.z - HOME.z) < 2);
 });
+
+test('去婆罗浮屠的路（#778）：出西塔门一直往西走到坡口；踩上去就是出口，刚回来不会又被送走，面向塔', () => {
+  const GO = w.objects.toBorobudur, HOME = w.arrive.borobudur; walk([w.spawn, west, { x: -36.8, z: 0 }]); walk([HOME, west]); walk([HOME, w.objects.toJeta]);
+  assert.equal(GO.to, 'borobudur'); assert.equal(edgeAt({ x: -36.8, z: 0 }, w), 'toBorobudur'); assert.equal(edgeAt(HOME, w), null); assert.equal(edgeAt({ x: -34, z: 5 }, w), null); assert.ok(Math.abs(arrivalYaw(HOME, w) + PI / 2) < .3);
+});

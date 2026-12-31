@@ -11,6 +11,8 @@ export function land(x, z) {
   const d = outside(x, z), n = fbm(x * .035 + 40, z * .035 + 17), base = top(x, z) - (z > 170 ? (z - 170) * .4 : 0); if (!d) return base;
   const shelf = (fbm(x * .09 + 8, z * .09 + 3) - .5) * 2.4 * smooth(1, 9, d); return base - .46 * d * d / (d + 13) + shelf + (n - .5) * 12 * smooth(12, 60, d); // 边上一层层的岩台，再往下是坡
 }
+// 出西塔门往西下山的路（#778）：坡上弯一弯，只画脚踩出来的红土，走到坡口就到下一处
+const westZ = (x) => 5 * smooth(-42, -70, x) - 9 * smooth(-66, -110, x), west = (x, z, w) => x < -33 && x > -110 && Math.abs(z - westZ(x)) < w;
 const under = (x, z) => Math.hypot(x, z) < 20 || Math.hypot(x - THIRD.x, z - THIRD.z) < 7;
 export async function terrain(low, pause = () => {}) {
   const line = (lo, hi, a, b, fine) => { const o = [a]; for (let v = a; v < b;) { v += v < lo ? Math.min(lo - v, 1.8 + (lo - v) * .17) : v < hi ? fine : 1.8 + (v - hi) * .17; o.push(Math.min(b, v)); } return o; };
@@ -19,7 +21,7 @@ export async function terrain(low, pause = () => {}) {
   const g = sheet((u, v) => { const i = Math.round(u * nx), j = Math.round(v * nz); return [xs[i], high[j * (nx + 1) + i], zs[j]]; }, nx, nz), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, c = new Float32Array(p.count * 3), a = new T.Color(), b = new T.Color(); await pause();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z); uv.setXY(i, x, z); // 走得多的地方是光的红土，别处长着枯草（绿的一格给着色器认）
-    const way = z > 40 ? Math.abs(x - pathX(z)) : 99, bare = Math.max(smooth(4.2, 1.6, way), smooth(33, 26, r) * .85, smooth(17, 12, Math.hypot(x - THIRD.x, z - THIRD.z)) * .8, smooth(4.6, 2.2, Math.hypot(x + 14.5, z - 47.6)) * .8), d = outside(x, z);
+    const way = z > 40 ? Math.abs(x - pathX(z)) : x < -26 ? Math.abs(z - westZ(x)) * 1.25 : 99, bare = Math.max(smooth(4.2, 1.6, way), smooth(33, 26, r) * .85, smooth(17, 12, Math.hypot(x - THIRD.x, z - THIRD.z)) * .8, smooth(4.6, 2.2, Math.hypot(x + 14.5, z - 47.6)) * .8), d = outside(x, z);
     a.setHex(0xa98a5c).lerp(b.setHex(0xb07c52), bare).lerp(b.setHex(0x8c7a55), smooth(6, 60, d) * .7).lerp(b.setHex(0x9b7b60), smooth(.90, .68, n.getY(i)) * .8); c.set([a.r, a.g, a.b], i * 3);
   }
   g.setAttribute('color', new T.BufferAttribute(c, 3)); return g;
@@ -36,7 +38,7 @@ export function boulder(b, x, y, z, r, seed, [a, c, d] = [1.3, .62, 1], detail =
 export function* rocks(low) {
   reseed(771); const b = new Batch(), D = low ? 1 : 2; for (const [i, s] of STONES.entries()) boulder(b, s.x, top(s.x, s.z) + s.r * .16, s.z, s.r, i + 6, [1.25, .8, 1.05], D);
   yield; for (let i = 0, k = 0; i < 1600 && k < (low ? 60 : 130); i++) { // 平台边上露出来的岩层，南边路旁也有
-    if (i % 40 === 39) yield; const x = span(-52, 62), z = span(-64, 104), d = outside(x, z); if (d < .6 || d > 15 || rnd() < d * .05 || walkable(x, z, MAP) || [0, 1.9, -1.9].some((q) => walkable(x + q, z, MAP) || walkable(x, z + q, MAP))) continue; const r = span(.7, 2.3); boulder(b, x, land(x, z) + r * .08, z, r, i, [span(1.1, 1.7), span(.45, .8), span(.8, 1.2)], r > 1.5 ? D : 1, [0xa08468, 0x8f7463, 0xad9070][i % 3]); k++;
+    if (i % 40 === 39) yield; const x = span(-52, 62), z = span(-64, 104), d = outside(x, z); if (d < .6 || d > 15 || west(x, z, 3.4) || rnd() < d * .05 || walkable(x, z, MAP) || [0, 1.9, -1.9].some((q) => walkable(x + q, z, MAP) || walkable(x, z + q, MAP))) continue; const r = span(.7, 2.3); boulder(b, x, land(x, z) + r * .08, z, r, i, [span(1.1, 1.7), span(.45, .8), span(.8, 1.2)], r > 1.5 ? D : 1, [0xa08468, 0x8f7463, 0xad9070][i % 3]); k++;
   }
   return b.build();
 }
@@ -74,9 +76,9 @@ export const tone = (q, x, z) => { const v = .66 + .6 * q, y = smooth(.48, .66, 
 export function* plants(low) { // 每一样：[x, y, z, 大小, 胖瘦]
   reseed(52); const teaks = [], reds = [], far = [], tufts = [], fallen = [], at = (p) => [p.x, top(p.x, p.z) - .05, p.z, p.s], open = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * .7, r * .7], [-r * .7, r * .7], [r * .7, -r * .7], [-r * .7, -r * .7]].some(([p, q]) => walkable(x + p, z + q, MAP)), clear = (x, z, r) => [...teaks, ...reds].every((t) => Math.hypot(t[0] - x, t[2] - z) > r) && Math.hypot(x - BANYAN.x, z - BANYAN.z) > r + 5;
   for (const [x, z, s] of [[-2.8, 84, 1], [18.6, 91, .92], [-13, 71, 1.05], [-42, 40, 1], [-41, -22, .95]]) reds.push([x, land(x, z) - .1, z, s]);
-  for (let i = 0; i < 3000 && teaks.length + reds.length < (low ? 34 : 58); i++) { if (i % 100 === 99) yield; const x = span(-78, 84), z = span(-84, 118), d = outside(x, z); if (d < (x > 30 ? 22 : 7) || d > 42 || open(x, z, 3.6) || !clear(x, z, 6) || fbm(x * .05 + 3, z * .05) < .42) continue; (rnd() < .24 ? reds : teaks).push([x, land(x, z) - .1, z, span(.75, 1.15)]); }
-  for (let i = 0; i < 60000 && far.length < (low ? 600 : 1500); i++) { if (i % 200 === 199) yield; const a = rnd() * PI * 2, r = 60 + 190 * rnd() ** 1.2, x = 5 + Math.cos(a) * r, z = Math.sin(a) * r, d = outside(x, z); if (d < (x > 30 ? 26 : 18) || z > 60 && Math.abs(x - pathX(z)) < 20 || fbm(x * .03 + 40, z * .03 + 40) < .40 + .16 * rnd()) continue; far.push([x, land(x, z) - .35, z, span(.5, 1.05), span(.85, 1.35)]); } // 坡上的疏林：近边不遮平原
-  for (let i = 0; i < 30000 && tufts.length < (low ? 700 : 2300); i++) { if (i % 200 === 199) yield; const x = span(-46, 58), z = span(-58, 102), in_ = walkable(x, z, MAP), w = z > 44 ? Math.abs(x - pathX(z)) : 99; if (w < 2.3 || Math.hypot(x, z) < 30 && in_ && rnd() < .8 || paved(x, z) || under(x, z) || fbm(x * .16 + 9, z * .16 + 3) < (in_ ? .52 : .42) + .1 * rnd()) continue; tufts.push([x, land(x, z) - .03, z, span(.5, 1.2) * (in_ ? .72 : 1.25)]); }
+  for (let i = 0; i < 3000 && teaks.length + reds.length < (low ? 34 : 58); i++) { if (i % 100 === 99) yield; const x = span(-78, 84), z = span(-84, 118), d = outside(x, z); if (d < (x > 30 ? 22 : 7) || d > 42 || open(x, z, 3.6) || west(x, z, 4.5) || !clear(x, z, 6) || fbm(x * .05 + 3, z * .05) < .42) continue; (rnd() < .24 ? reds : teaks).push([x, land(x, z) - .1, z, span(.75, 1.15)]); }
+  for (let i = 0; i < 60000 && far.length < (low ? 600 : 1500); i++) { if (i % 200 === 199) yield; const a = rnd() * PI * 2, r = 60 + 190 * rnd() ** 1.2, x = 5 + Math.cos(a) * r, z = Math.sin(a) * r, d = outside(x, z); if (d < (x > 30 ? 26 : 18) || z > 60 && Math.abs(x - pathX(z)) < 20 || west(x, z, 7) || fbm(x * .03 + 40, z * .03 + 40) < .40 + .16 * rnd()) continue; far.push([x, land(x, z) - .35, z, span(.5, 1.05), span(.85, 1.35)]); } // 坡上的疏林：近边不遮平原
+  for (let i = 0; i < 30000 && tufts.length < (low ? 700 : 2300); i++) { if (i % 200 === 199) yield; const x = span(-46, 58), z = span(-58, 102), in_ = walkable(x, z, MAP), w = z > 44 ? Math.abs(x - pathX(z)) : 99; if (w < 2.3 || west(x, z, 2) || Math.hypot(x, z) < 30 && in_ && rnd() < .8 || paved(x, z) || under(x, z) || fbm(x * .16 + 9, z * .16 + 3) < (in_ ? .52 : .42) + .1 * rnd()) continue; tufts.push([x, land(x, z) - .03, z, span(.5, 1.2) * (in_ ? .72 : 1.25)]); }
   const lay = (cx, cz, r, n) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, d = r * Math.sqrt(rnd()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (paved(x, z) || outside(x, z) > 6) continue; fallen.push([x, land(x, z), z, span(.4, 1)]); } }; for (const t of [BODHI, ...SHADE]) lay(t.x, t.z, 6.4, low ? 26 : 60); lay(BANYAN.x - 4, BANYAN.z - 2, 9, low ? 30 : 80); lay(5, 74, 9, low ? 20 : 50);
   return { bodhi: [BODHI, ...SHADE].map((t) => at(t)), banyan: [[BANYAN.x, land(BANYAN.x, BANYAN.z) - .1, BANYAN.z, BANYAN.s]], teak: teaks, palash: reds, far, tufts, fallen };
 }
