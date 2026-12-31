@@ -1,8 +1,10 @@
 // 静山寺 · 忉利天的南门（#718）：访客从这里进来。门洞是暗的，走出去就是园和善见城。形体是真的，颜色和灯光在 Blender 里烘好（art/vista/porch.py）。
 // 照长阿含二十「城高百由旬，上廣六十由旬。城門高六十由旬，廣三十由旬」的比例：高 30、厚 18、门 9×18，城高和善见城的墙一样。
 // 设计：它是三十三天大城的南门，两边的大城城墙在活动范围外（traya-far.js）；楼的样式、灯龛、藻井、宝石地。
+import * as T from '../vendor/three.module.min.js';
 import { GATE } from '../shared/trayastrimsa.js';
 import { Builder, createBaked } from './backdrop.js';
+import { share } from './near-far.js';
 import { KIT, SIZE } from './traya-gate-data.js';
 
 const S = GATE.high / 20, stone = KIT.south, Z1 = 12, half = 3, wall = 3.4, spring = 8.4; // 下面照高 20、厚 12、门 6×12 摆，最后整座放大 S 倍
@@ -36,4 +38,11 @@ export function build() {
   return b;
 }
 export const picture = (small) => `/textures/traya-gate${small ? '-half' : ''}.webp`;
-export const southGate = ({ small, renderer, breath, signal, load }) => createBaked({ name: 'south-gate', geometry: build().geometry(), atlas: picture(small), breath, renderer, signal, load });
+// 原点移到门洞正中（形体在哪里不变）：走近时整座换成高精度的（#783），照原点认是哪一件；放在 0 会和地面、罗网混在一起
+export const MID = (GATE.z0 + GATE.z1) / 2;
+// 平常一整座画一次。走近换高精度的时候（south-gate 换成会淡出的材质、再收起来），只补画 30 米以上的楼阁：south-gate-top，挂在它下面，材质是同一份
+export const southGate = async ({ small, renderer, breath, signal, load }) => {
+  const geometry = build().geometry().translate(0, 0, -MID), p = geometry.attributes.position, ix = geometry.index.array, high = []; for (let i = 0; i < ix.length; i += 3) if (Math.min(p.getY(ix[i]), p.getY(ix[i + 1]), p.getY(ix[i + 2])) > GATE.high - .01) high.push(ix[i], ix[i + 1], ix[i + 2]);
+  const o = await createBaked({ name: 'south-gate', geometry, atlas: picture(small), breath, renderer, signal, load }), plain = o.material, crown = share(geometry); crown.setIndex(high); crown.boundingSphere = null; crown.computeBoundingSphere();
+  const top = new T.Mesh(crown, plain); top.name = 'south-gate-top'; Object.defineProperty(top, 'visible', { get: () => !o.layers.mask || o.material !== plain, set() {} }); o.position.z = MID; o.add(top); return o;
+};

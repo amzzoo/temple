@@ -8,7 +8,8 @@ import { BAND } from './traya-look.js';
 function own(g) { if (!g.attributes.swap) return g; const o = new T.BufferGeometry(); o.index = g.index; for (const [k, a] of Object.entries(g.attributes)) if (k !== 'swap') o.setAttribute(k, a); o.boundingSphere = g.boundingSphere; return o; }
 
 // edge：平地是多大的一块（半边，米；面在 y = 0，下面是实心的）。镜头在它下面往上看（宝阶上）时，被地的边挡住的不送去画：看过去的线穿过地面的那一点还在平地里面，就是挡住了
-export function createField(root, edge = 0) {
+// tunnel：{ x0, x1, z0, z1 } 门洞（往北、往南是通的）。镜头在里面，两边是墙，外面只画从洞口看得到的
+export function createField(root, edge = 0, tunnel = null) {
   const kinds = [], pose = new T.Object3D(), tone = new T.Color(), at = new T.Vector3(), lens = gaze(), { eye, box, MOVE } = lens;
   // levels：[[几何, 画到多远], ...] 由近到远，最后一个写 Infinity 就一直画；rows：[x, y, z, 转角, sx, sy, sz]；tint：每一个的颜色
   function add(name, material, levels, rows, tint = null) {
@@ -32,11 +33,14 @@ export function createField(root, edge = 0) {
     if (!lens.moved(camera, force)) return false;
     const ex = eye.x, ez = eye.z, ey = eye.y + MOVE, under = edge && ey < -.5; // 镜头再走一点也还挡着才算
     const sunk = (x, y, z, r) => { const t = -ey / (y + r - ey); return y + r > 0 && Math.max(Math.abs(ex + t * (x - ex)), Math.abs(ez + t * (z - ez))) < edge - r - MOVE - 2; };
+    // 从镜头到那一件，在洞口那里落在 x0 到 x1 之间才看得到；镜头还会再走 MOVE 米，宽放一点
+    const inside = tunnel && ex > tunnel.x0 && ex < tunnel.x1 && eye.y < tunnel.high && ez > tunnel.z0 && ez < tunnel.z1;
+    const walled = (x, z, r) => { const end = z < tunnel.z0 - r ? tunnel.z0 : z > tunnel.z1 + r ? tunnel.z1 : null; if (end === null || Math.abs(end - ez) < MOVE * 2) return false; const t = (end - ez) / (z - ez), q = ex + t * (x - ex), room = MOVE + r * t * 1.6 + .5; return q < tunnel.x0 - room || q > tunnel.x1 + room; };
     for (const { M, R, K, n, meshes } of kinds) {
       const take = meshes.map(() => 0);
       for (let i = 0; i < n; i++) {
         const o = i * 4, x = R[o], y = R[o + 1], z = R[o + 2], r = R[o + 3];
-        if (!lens.sees(x, y, z, r) || under && sunk(x, y, z, r)) continue;
+        if (!lens.sees(x, y, z, r) || under && sunk(x, y, z, r) || inside && walled(x, z, r)) continue;
         const d = Math.hypot(M[i * 16 + 12] - eye.x, M[i * 16 + 13] - eye.y, M[i * 16 + 14] - eye.z);
         for (let j = 0; j < meshes.length; j++) {
           const m = meshes[j], { from, to } = m.userData; if (d < from - MOVE || d > to + BAND + MOVE) continue; const q = take[j]++, A = m.instanceMatrix.array;
@@ -49,5 +53,5 @@ export function createField(root, edge = 0) {
   }
   // 先用粗的顶着，细的建好了再换上
   const refine = (mesh, geometry) => { const old = mesh.geometry; geometry.setAttribute('swap', old.attributes.swap); mesh.geometry = geometry; old.dispose(); };
-  return { add, update, refine, kinds, sees: (b) => box.intersectsBox(b) }; // sees：这一块（Box3）在不在镜头里
+  return { add, update, refine, kinds, tunnel, sees: (b) => box.intersectsBox(b) }; // sees：这一块（Box3）在不在镜头里
 }

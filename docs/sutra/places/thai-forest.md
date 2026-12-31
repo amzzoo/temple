@@ -153,7 +153,7 @@ F（东北，已核）：
 - **主要树**：Dipterocarpus tuberculatus（F 写作 phluang）、D. obtusifolius（hiang）、**Shorea obtusa**（teng）、Shorea siamensis（F 写 Pentace siamensis，rang）。东北另有：Shorea floribunda、Adina cordifolia（kwao）、Sindora siamensis（ma kha tae）、Xylia kerrii（daeng）、pradu（F 没给学名）、Terminalia alata、T. mucronata、Buchanania latifolia、Strychnos 属、Phyllanthus emblica（makham pom）、Dillenia、Quercus、Castanopsis。
 - **林下**：「Undergrowth consists of grasses, the palm *Phoenix acaulis*, *Cycas siamensis* and shrubs」；竹。**常年被火**（「annual fires」）。
 - **干旱常绿林**（东北有，F 说「on the southern edges (Dongrak range) and in the northeast (Nong Khai) of the Khorat plateau」，林下密）：Dipterocarpus、Hopea、Shorea、Intsia、Dalbergia cochinchinensis 等。
-- **树高**：Shorea obtusa「growing 10–30 m」（维基，二手）；Sakaerat 干旱常绿林「35–40 m」是**另一种林**，不用。**东北干旱龙脑香林的平均林冠高没查到**，设计取 **15–20 m**，树干细直、树冠稀、间距大（设计）。
+- **树高**：Shorea obtusa「growing 10–30 m」（维基，二手）；Sakaerat 干旱常绿林「35–40 m」是**另一种林**，不用。**东北干旱龙脑香林的平均林冠高没查到**，画面做成 **20–28 m**，树干细直、树冠稀、间距大（设计；早先写过 15–20 m，以做成的为准。比东北干旱龙脑香林常见的样子可能偏高，没有数据可核）。
 - **西部泰国对照**（W，不是东北）：Shorea siamensis 为主的林冠，下层有 Cycas pectinata；草层高度与林冠的开阔度相关；火。只用来说「草层在开阔处长得高」。
 
 **建议的树（设计）**：每种一个模型：① Shorea obtusa／siamensis（主树，树皮粗、深裂）② Dipterocarpus tuberculatus（叶大，**雨季叶全开**）③ 一种 Terminalia（小、稀）④ Phoenix acaulis 小棕榈丛 ⑤ 细竹丛 ⑥ 草（Imperata）丛。**雨季的叶是满的**（干旱龙脑香林为落叶林，F、W 都写「deciduous」；**雨季叶满、旱季落叶是由「落叶」推出，具体月份没查到**）。
@@ -270,7 +270,7 @@ F（东北，已核）：
 | 谁 | 衣 | 做什么 | 依据 |
 |---|---|---|---|
 | 一位 | 袒右 | 第一间茅篷旁的经行道，走到头停 2 秒，转身走回 | 经行道约 18 米（传） |
-| 一位 | 作务 | 井边两手交替收绳，搭好绳（提桶到缸边倒水先不做，2026-12-31：前臂穿过桶身，姿势还在改；开关是 `thaiforest-monks.js` 的 `POURING`） | 「drew water from the well」（传） |
+| 一位 | 作务 | 井边两手交替收绳，提桶到缸边，一手提梁一手托底倒水，搭好绳 | 「drew water from the well」（传） |
 | 一位 | 作务 | 坐矮凳在缸边洗钵：勺水、转着擦、倒掉，两次，再拭干 | 缸分饮水、洗脚、洗钵（传） |
 
 衣色照传里的黄褐。路线、秒数、绳桶、矮凳和敞口陶缸的形制是设计。

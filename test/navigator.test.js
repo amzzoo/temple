@@ -84,7 +84,7 @@ test('面板：只有一个出口也列；现在这一处标出来；点了交�
   renderNavigator(box, { t: (k) => k, name: (m) => '名' + m, lang: 'zh', at: 'naga', world: worlds.naga, doc: { createElement: el }, walk: (k) => did.push(k), jump: (m) => did.push(m) });
   const bs = flat(box).filter((e) => e.tag === 'button'), here = bs.filter((b) => b.attr['aria-current']);
   assert.equal(bs.length, 1 + all.length); assert.equal(here.length, 1); assert.equal(here[0].children[0].textContent, '名naga');
-  bs[0].on.click(); bs[1].on.click(); assert.deepEqual(did, ['toSumeru', 'nalanda']);
+  bs[0].on.click(); bs[1].on.click(); assert.deepEqual(did, ['toSumeru', placesOf()[0].maps[0]]);
 });
 
 test('山水寺院多一段景点：七处各有走过去、直接去，全程步行、人物开关、旧版四处；别处没有；旧的游览选单拿掉了', () => {

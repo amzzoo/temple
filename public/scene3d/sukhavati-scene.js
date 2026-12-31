@@ -16,7 +16,7 @@ import { createHeroes, lotusBeds } from './hero.js';
 const FAR = 1500, NAMES = ['utpala', 'kumuda', 'padma', 'pundarika']; // 青、黄、赤、白各是哪一种莲（优钵罗、俱物头、钵头摩、分陀利）
 const RAILS7 = [0xd3a13c, 0xdfe6ec, 0x4a82cc, 0xbfe6e6, 0xe07058, 0xd59a5c, 0xf4ead8]; // 七重栏：金、银、琉璃、颇梨、赤珠、玛瑙、车𤦲
 // 天乐悬在空中的几处：[u, v, 离水面多高, 转, 哪一件]
-const MUSIC = [[40, 15, 12.5, .4, 0], [45, -18, 14, 2.6, 1], [57, 22, 15.5, 1.2, 2], [74, -20, 13.5, 4.2, 0], [84, 17, 14.5, 5.2, 1], [92, -24, 16, .9, 2]];
+const MUSIC = [[40, 15, 12.5, .4, 0], [52, -11, 18.5, 2.6, 1], [57, 22, 15.5, 1.2, 2], [74, -20, 13.5, 4.2, 0], [86, 25, 19, 5.2, 1], [92, -24, 16, .9, 2]];
 
 export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
   signal?.throwIfAborted();
@@ -29,12 +29,12 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
   const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length), M = new T.Matrix4(), Q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0); m.name = name; list.forEach(([x, y, z, turn = 0, s = 1], i) => m.setMatrixAt(i, M.compose(new T.Vector3(x, y, z), Q.setFromAxisAngle(Y, turn), new T.Vector3(s, s, s)))); m.computeBoundingSphere(); root.add(m); return m; };
-  const smooth = async (mould, o = {}) => { await fin.rest(); return fin.smooth(mould.done(), { pack: ['shine', 0, 4], refine: 0, shade: .5, voxels: 2.5e5, ...o }); };
+  const smooth = async (mould, o = {}) => { await fin.rest(); return fin.smooth(mould.done(), { pack: ['shine', 0, 4], refine: 0, shade: .78, voxels: 2.5e5, ...o }); };
   const pairs = [], pair = (near, far, x, z, r) => { far.visible = false; pairs.push({ near, far, x, z, r }); };
 
   // ---------- 天、水、地 ----------
   root.add(dome(mat.make)); await fin.rest();
-  const rows = trees(), feet = [...rows.near.map((t) => [t.x, t.z, .6, 1.8, .62]), ...HOUSE_POSTS.map(([u, v]) => [...place(u, v), .5, .9, .7]), ...HALL_POSTS.map(([u, v]) => [...place(u, v), .5, 1, .7]), [...place(HALL.u + 2, 0), 9, 3.2, .8, { hx: HALL.hu - 1, hz: HALL.hv }], [...place(THRONE.u, 0), THRONE.r, 1.6, .75], ...SEATS.map((s) => [...place(s.u, s.v), SEAT_R, 1.1, .7]), [...place(LAND.u, 0), LAND.r, .9, .6]];
+  const rows = trees(), feet = [...rows.near.map((t) => [t.x, t.z, .6, 1.8, .62]), ...HOUSE_POSTS.map(([u, v]) => [...place(u, v), .5, .9, .7]), ...HALL_POSTS.map(([u, v]) => [...place(u, v), .5, 1, .7]), [...place(HALL.u, 0), 9, 5, .92, { hx: HALL.hu, hz: HALL.hv }], ...[1, -1].map((s) => [...place(HOUSE.u, s * HOUSE.v), 7, 2.6, .62, { hx: HOUSE.hu, hz: HOUSE.hv }]), [...place(THRONE.u, 0), 5, 4, .30, { hx: 5, hz: 5 }], [...place(THRONE.u, 0), THRONE.r, 1.6, .75], ...SEATS.map((s) => [...place(s.u, s.v), SEAT_R, 1.1, .7]), [...place(LAND.u, 0), LAND.r, .9, .6]];
   mat.ground.uniforms.foot.value = footMap(feet, low ? 1024 : 2048); await fin.rest();
   add('ground', land(low).done(), mat.ground); const sheet = new T.PlaneGeometry(3400, 3400, 1, 1); sheet.rotateX(-Math.PI / 2); add('water', sheet, mat.water, X0 - 300, POOL.water, 0).renderOrder = 4;
   first?.({ far: FAR, update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });

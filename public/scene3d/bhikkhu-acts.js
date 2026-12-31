@@ -70,7 +70,7 @@ export function bowPose(at, t) {
   // 跪着往下：膝不离地，腰绕着膝坐到脚跟上
   const pitch = .42 * half * (1 - low) + 1.30 * low, a = mix(1.39, .44, low), hipY = .05 + .42 * sin(a), hipZ = .546 - .42 * cos(a), kneel = low > 0 ? 1 : 0, c0 = cos(pitch), s0 = sin(pitch);
   const down = kneel ? HIP[0] - (hipY - (HIP[1] * c0 - HIP[2] * s0)) : 0, fwd = kneel ? hipZ - (HIP[1] * s0 + HIP[2] * c0) - HIP[3] : 0; // HIP：腰的高、大腿根比腰低多少、前多少、腰的前后
-  return { ...at, sway: 0, drop: kneel ? down : .016 + .425 * k, fore: kneel ? fwd : .47 * k * k, pelvis: [pitch, 0, 0], spine: rx(.03 + .16 * half + .27 * low), chest: rx(.03 + .10 * half + .22 * low), neck: rx(.10 + .05 * low), head: rx(.14 + .10 * low), armL: q(1), armR: q(-1), footL: foot(1), footR: foot(-1), swing: [1.42 * max(low, .55 * k * k), 0], cloth: mix(.82, .94, k) };
+  return { ...at, sway: 0, drop: kneel ? down : .016 + .425 * k, fore: kneel ? fwd : .47 * k * k, pelvis: [pitch, 0, 0], spine: rx(.03 + .16 * half + .27 * low), chest: rx(.03 + .10 * half + .22 * low), neck: rx(.10 + .05 * low), head: rx(.14 + .10 * low), armL: q(1), armR: q(-1), footL: foot(1), footR: foot(-1), swing: [1.42 * max(low, .55 * k * k), 0], cloth: mix(.82, .94, k), fall: mix(.62, .12, k) };
 }
 // 捧着花鬘：hold 0 垂手、1 捧在胸前；up 举到眉前；out 伸出去挂多少。花鬘两头在两手里
 // dip：弯下去从矮凳上的篮里拿
@@ -98,7 +98,7 @@ export function pullPose(p, n, on = 1, hither = 0) {
   o.hold = { bucket: put(I3, [0, bucket, WELLSIDE.z - hither]), rope: line(UP, LOW), tail: line(ring, UP), slack: slack(LOW, max(.02, .62 - (k + go) * LONG)) }; return o;
 }
 // 提着桶：右手的提梁在 at；swing 桶晃多少。take 0–1：从井上接过来
-export const HANDLE = .395, SIDEWAYS = [-.262, .80, .06];
+export const HANDLE = .395, EAR = .235, SIDEWAYS = [-.262, .80, .06];
 export function carryPose(p, take = 1, sway = 0) {
   let rope = null, loose_ = null;
   const at = lerp([0, WELLSIDE.top + HANDLE + .10 * ease(0, .4, take), WELLSIDE.z - WELLSIDE.near - .30 * ease(0, .5, take)], SIDEWAYS, ease(.3, 1, take)), o = lean(p, (1 - ease(.35, 1, take)) * 2.2, 0), r = grip(-1, at, [0, 0, 1], [-.1, 1, -.1], .95); r.pole = [-.7, -.2, -.7];
@@ -108,13 +108,15 @@ export function carryPose(p, take = 1, sway = 0) {
   }
   o.hold = { ...(rope && { rope, slack: loose_ }), bucket: put(rx(sway), add(at, app(rx(sway), [0, -HANDLE, 0]))) }; return o;
 }
-// 倒进缸里：t 秒，一共 POUR 秒；桶从身边提到缸口，左手托桶底
+// 倒进缸里：t 秒，一共 POUR 秒；桶从身边提到缸口，右手提梁、左手托底
 export const POUR = 7;
 export function pourPose(p, t) {
-  const k = ease(.2, 1.9, t) * (1 - ease(5.2, POUR - .2, t)), tip = ease(1.9, 3.2, t) * (1 - ease(4.6, 5.6, t)), at = lerp(SIDEWAYS, [-.03, 1.06, .40], k).map((v, i) => v + tip * [0, -.16, .24][i]), m = rx(1.75 * tip), o = lean(p, 1.95 * k), r = grip(-1, at, mul_z(m), [-.35, .8, -.6], .95); r.pole = [-.9, -.1, -.5];
-  const body = put(m, add(at, app(m, [0, -HANDLE, 0]))), under = add(add(at, app(m, [0, -HANDLE, 0])), app(m, [.09, .09, -.05])); o.armR = r; o.armL = blend(hang(1), { goal: add(under, [.03, .03, -.13]), hand: mul(rx(-1.35 + 1.0 * tip), ry(1.45)), pole: [.9, -.3, -.4], ...loose(1) }, k);
-  const lip = add(at, app(m, [0, -HANDLE + .26, .12])), flow = ease(.45, .8, tip) * (1 - ease(4.3, 4.9, t)); o.head = mul(o.head ?? I3, rx(.14 * k));
-  o.hold = { bucket: body, stream: put(flow > .02 ? [flow * 1.9, 0, 0, 0, -(lip[1] - .34), 0, 0, 0, flow * 1.9] : [0, 0, 0, 0, 0, 0, 0, 0, 0], lip) }; return o;
+  const k = ease(.2, 1.9, t) * (1 - ease(5.4, POUR - .2, t)), tip = ease(2.0, 3.3, t) * (1 - ease(4.5, 5.4, t)), at = lerp(SIDEWAYS, [-.05, 1.06, .44], k).map((v, i) => v + tip * [0, .04, .06][i]), m = rx(1.62 * tip), o = lean(p, 1.75 * k), r = grip(-1, at, [0, 0, 1], [-.35, .8, -.6], .95); r.pole = [-1, .25, -.2];
+  // 右手提着梁，桶绕着梁的两耳翻（EAR 离桶底多高），左手先扶桶的侧面，桶翻起来就滑到后面托着桶底；两手都在桶外
+  const ear = add(at, [0, EAR - HANDLE, 0]), low = (v) => add(ear, app(m, add(v, [0, -EAR, 0]))), hand = mul(m, ry(.25), rz(-PI / 2)); o.armR = r;
+  const turned = mul(rx(-1.1 + .6 * tip), rz(.12)), wall = { goal: add(low([.143, .17, -.02]), app(turned, [0, -.085, 0]), -1), hand: turned, pole: [.9, -.35, -.4], fing: rz(-.22), tip: rz(-.30), thumb: rz(-.1) }, base = { goal: add(low([.01, -.028, 0]), app(hand, [0, -.085, 0]), -1), hand, pole: [.9, -.45, -.3], fing: rz(-.10), tip: rz(-.12), thumb: rz(-.1) }, u = ease(.10, .60, tip), held = blend(wall, base, u); held.goal = add(held.goal, app(m, [.05, -.05, 0]), sin(PI * u)); o.armL = blend(hang(1), held, k);
+  const lip = low([0, .262, .122]), flow = ease(.45, .8, tip) * (1 - ease(4.2, 4.8, t)); o.head = mul(o.head ?? I3, rx(.14 * k));
+  o.hold = { bucket: put(m, low([0, 0, 0])), bail: put(I3, add(at, [0, -HANDLE, 0])), stream: put(flow > .02 ? [flow * 1.9, 0, 0, 0, -(lip[1] - .34), 0, 0, 0, flow * 1.9] : [0, 0, 0, 0, 0, 0, 0, 0, 0], lip) }; return o;
 }
 const mul_z = (m) => [m[2], m[5], m[8]];
 // 坐在矮凳上洗钵：缸分饮水、洗脚、洗钵（传），矮凳是设计；勺水入钵、转着钵擦内壁、倒掉、再来一次、拭干。t 秒，一轮 RINSE 秒
@@ -125,7 +127,7 @@ export function rinsePose(at, t, breath = 0) {
   let l = LADLE_AT, lt = 0, take = 0; for (const s of scoop) { const u = t - s; if (u < 0 || u > 7) continue; take = ease(0, .9, u) * (1 - ease(6, 7, u)); const dip = ease(.9, 1.7, u) * (1 - ease(1.8, 2.6, u)), over = ease(2.5, 3.5, u) * (1 - ease(5, 6, u)); l = lerp(add(LADLE_AT, [0, -.09 * dip, -.06 * dip]), [-.07, .765, .28], over); lt = ease(3.4, 4.3, u) * (1 - ease(4.8, 5.4, u)); }
   const spin = rub > 0 ? t * 1.1 : 0, bowlAt = add([.03, .605 - .02 * tilt, .25], [.05 * tilt, .02 * dry, .07 * tilt]), bowlTurn = mul(rx(.10 + 1.7 * tilt), ry(spin)), a = t * 3.1, inside = add(bowlAt, [-.02 + .045 * cos(a), .035, -.01 + .045 * sin(a)]);
   const under = { goal: add(bowlAt, app(rx(1.7 * tilt), [.088, -.012, -.058])), hand: mul(rx(1.7 * tilt), ry(.5), rx(-1.25), ry(1.35)), pole: [.9, .05, -.4], fing: rz(-.42), tip: rz(-.5), thumb: rz(-.25) };
-  const knee = { goal: [-.165, .56, -.03], hand: mul(rx(-1.32), ry(1.25)), pole: [-.8, -.3, -.6], ...loose(-1) }, ladle = put(mul(rz(1.5 * lt), rx(-.35)), l), grab = grip(-1, add(l, app(rx(-.35), [0, .02, -.26])), [0, .35, .94], [-.5, .5, -.8], .95); grab.pole = [-.9, -.1, -.4];
+  const knee = { goal: [-.165, .56, -.03], hand: mul(rx(-1.32), ry(1.25)), pole: [-.8, -.3, -.6], ...loose(-1) }, ladle = put(mul(rz(1.5 * lt), rx(mix(.10, -.35, take))), l), grab = grip(-1, add(l, app(rx(-.35), [0, .02, -.26])), [0, .35, .94], [-.5, .5, -.8], .95); grab.pole = [-.9, -.1, -.4];
   const wipe = { goal: add(inside, [-.045, .10, -.06]), hand: mul(rz(-.25), rx(-.55), ry(1.0)), pole: [-.9, .1, -.3], fing: rz(.35), tip: rz(.5), thumb: rz(.2) }, right = blend(blend(knee, grab, take), wipe, max(rub, dry));
   const c = cos(at.yaw), s = sin(at.yaw), foot = (m) => grounded({ x: at.x + c * .135 * m + s * .08, y: at.y, z: at.z - s * .135 * m + c * .08, yaw: at.yaw + m * .26 }, 0), bow = .06 + .05 * max(rub, dry) + .19 * take;
   return { ...at, sway: 0, drop: .93 - .24 - .105, fore: -.305, pelvis: [.10, 0, 0], spine: mul(ry(-.24 * take), rz(.10 * take), rx(.12 + bow)), chest: mul(ry(-.20 * take), rx(.10 + bow * .6 + .006 * sin(breath * 1.6))), neck: rx(.16), head: rx(.28), armL: under, armR: right, footL: foot(1), footR: foot(-1), swing: [0, 0], cloth: .94, fall: 1,
