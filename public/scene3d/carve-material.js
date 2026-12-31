@@ -10,7 +10,10 @@ struct Skin { vec3 base,tint,N,T,G; float metal,rough,ao,gild,nv,sun,mean,deep; 
 vec3 castGold(vec3 c,float cav,float patina,float burn){ float k=clamp(smoothstep(.1,.62,cav)*(.55+.5*patina)+.35*burn,0.,1.); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
 Skin skin(vec3 V){
   Skin s; s.kind=int(vKind.x+.5); float layer=floor(vKind.y+.5); vec4 t=texture(uCarve,vec3(vU,layer)); vec2 q=vec2(wpos.x*.6+wpos.y*.37,wpos.z*.6+wpos.y*.47); vec4 g=texture(uCarve,vec3(q,0.)), wide=texture(uCarve,vec3(q*.23+.3,0.));
-  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; bool smoothed=s.kind==3||s.kind==5||s.kind==6; s.T=vec3(0.); s.G=N; vec4 all=textureLod(uCarve,vec3(vU,layer),9.); float calm=.85*smoothstep(mix(9.,26.,vK.y),mix(26.,64.,vK.y),distance(cameraPosition,wpos)); s.mean=mix(t.a,all.a,calm); s.deep=(t.b-all.b)*(1.-calm); // 檐底、门洞里先静下来
+  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; bool smoothed=s.kind==3||s.kind==5||s.kind==6; s.T=vec3(0.); s.G=N;
+  #ifdef FAR
+    vec4 all=textureLod(uCarve,vec3(vU,layer),9.); float calm=.85*smoothstep(mix(9.,26.,vK.y),mix(26.,64.,vK.y),distance(cameraPosition,wpos)); s.mean=mix(t.a,all.a,calm); s.deep=(t.b-all.b)*(1.-calm); // 檐底、门洞里先静下来
+  #endif
  
   if(!smoothed){ vec3 dx=dFdx(wpos),dy=dFdy(wpos); vec2 ux=dFdx(vU),uy=dFdy(vU),n=(t.xy*2.-1.)*1.2; vec3 A=dx*uy.y-dy*ux.y,B=dy*ux.x-dx*uy.x; float turn=sign(ux.x*uy.y-uy.x*ux.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-20);
     if(s.kind==4) s.T=normalize(A*turn+N*1e-4);
@@ -80,7 +83,7 @@ vec3 envAt(vec3 v,float rough){ float h=v.y,t=atan(v.z,v.x),w=.02+rough*.35; vec
 // 走远了看：细纹装不进一格，凹处的黑、錾花的影子会把整面压暗、发褐、发麻。五米以外慢慢换成它的平均颜色（花纹占多少由 mip 说），只按大的形体分明暗，亮和原来那件一致。FAR = [换多少, 四面的光, 斜光, 反光]，FARGOLD 金的平均颜色
 vec3 afar(Skin s,vec3 V){
   bool metal=s.kind==1||s.kind==7, ag=s.kind==8||s.kind==9; vec3 au=FARGOLD; float m=smoothstep(.12,.88,s.mean), shut=1.-s.sun;
-  vec3 a=metal?(s.kind==7?au*vec3(1.10,1.28,1.)+vec3(0.,0.,.07):au*mix(vec3(1.),vec3(1.08,1.22,1.6),m*.8)):ag?mix(vec3(.66,.71,.66),au,s.kind==9?m*.22:0.):s.kind==2?mix(s.tint,au,m*.5):s.kind==10?mix(s.tint*1.25,au,m*.6):s.tint;
+  vec3 a=metal?(s.kind==7?au*vec3(1.10,1.28,1.)+vec3(0.,0.,.07):au*mix(vec3(1.),vec3(1.08,1.22,1.6),m*.8)):ag?mix(vec3(.66,.71,.66),au,s.kind==9?m*.22:0.):s.kind==2?mix(s.tint*(s.tint.b>s.tint.r*2.5&&s.tint.b>s.tint.g*1.5?1.65:1.08),au,m*.24):s.kind==10?mix(s.tint*1.25,au,m*.6):s.tint;
   a*=clamp(1.+1.1*s.deep,.4,1.7); vec3 G=normalize(s.G+s.N*.8); float nl=max(dot(G,LAMP),0.), up=G.y*.5+.5, ao=mix(.62,1.,vK.x)*(1.-.45*shut); vec3 light=(mix(vec3(1.05,.97,.86),vec3(.92,1.,1.10),up)*FAR.y+vec3(1.,.92,.76)*FAR.z*nl*(1.-.8*shut))*ao;
   if(s.kind==10) light=mix(light,vec3(1.),.75); if(s.kind==5||s.kind==6) light*=1.15; return a*light+envAt(reflect(-V,G),.6)*(metal||ag?a*FAR.w:vec3(.03*FAR.w))*ao;
 }
