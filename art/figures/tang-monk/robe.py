@@ -9,11 +9,11 @@ RING = np.array([.0822, 1.347]); BAND = .017; WOOD = np.array([.66, .50, .32])  
 def classes(C, P, low):                                                 # 0 皮肤 1 袈裟 2 偏衫、裙 3 鞋袜
     k = np.where((C[:, 0] - C[:, 2]) > .105, 1, 2); k[(C[:, 0] > .43) & ((P[:, 1] > 1.36) | (abs(P[:, 0]) > .5))] = 0; k[(P[:, 1] > 1.47) & (abs(P[:, 0]) < .10)] = 0
     k[(P[:, 1] < .30) & (k == 1)] = 2; pick = np.random.default_rng(5).choice(len(P), 160000, replace=False); t = cKDTree(P[pick]); D, I = t.query(P, k=24, workers=2); n = np.stack([(k[pick][I] == c).mean(1) for c in range(3)], 1); k = n.argmax(1); k[low] = 3; return k
-def sky(P, N, V, F, rast, count=56, S=420):                             # 每一点看得到多少天：从许多方向各看一次
+def sky(P, N, V, F, rast, count=56, S=420, eps=.012):                             # 每一点看得到多少天：从许多方向各看一次
     i = np.arange(count) + .5; f = np.arccos(1 - 2 * i / count); t = np.pi * (1 + 5 ** .5) * i; R = np.stack([np.cos(t) * np.sin(f), np.cos(f), np.sin(t) * np.sin(f)], 1); a = np.zeros(len(P)); w = np.zeros(len(P))
     for z in R:
         x = np.cross([.01, 1, .02], z); x /= np.linalg.norm(x); y = np.cross(z, x); M = np.stack([x, y, z]); q = V @ M.T; lo = q.min(0); s = (S - 4) / (q.max(0) - lo)[:2].max(); zb = np.full((S, S), -1e9); rast(np.stack([(q[:, 0] - lo[0]) * s + 2, (q[:, 1] - lo[1]) * s + 2, q[:, 2]], 1), F, zb, -np.ones((S, S), int), np.zeros((S, S, 3)))
-        p = (P + N * .012) @ M.T; c = np.clip(N @ z, 0, 1); u = np.clip(((p[:, 0] - lo[0]) * s + 2).astype(int), 0, S - 1); v = np.clip(((p[:, 1] - lo[1]) * s + 2).astype(int), 0, S - 1); a += c * (zb[v, u] < p[:, 2] + .012); w += c
+        p = (P + N * eps) @ M.T; c = np.clip(N @ z, 0, 1); u = np.clip(((p[:, 0] - lo[0]) * s + 2).astype(int), 0, S - 1); v = np.clip(((p[:, 1] - lo[1]) * s + 2).astype(int), 0, S - 1); a += c * (zb[v, u] < p[:, 2] + eps); w += c
     return a / np.maximum(w, 1e-6)
 def mend(src, V, F, rast):
     P, C = src['P'], src['C'].copy(); k = classes(C, P, src['low']); th = np.degrees(np.arctan2(P[:, 0], P[:, 2] + .02)) % 360; th = np.where(th < 18, th + 360, th); r = np.hypot(P[:, 0], P[:, 2] + .02); robe = (k == 1); y = P[:, 1]

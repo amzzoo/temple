@@ -47,7 +47,7 @@ if __name__ == '__main__':
     job.update(body2_V=np.concatenate([P[u], q]), body2_F=np.concatenate([t, g + len(u)]), body2_keep=np.r_[np.zeros(len(u)), np.ones(len(q))])
     # 手：和现有比丘同一双（MakeHuman 的 CC0 白模），从细的重新减，指尖多留；左手放到平举的手腕上，右手在 lods.py 里照镜子
     import white, body_pack; whole, info = white.build(mh); a = whole['arm']; h0 = JOINT[B['handL']]; near = a['V'] - h0; f = a['F']; f = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]) if f.shape[1] == 4 else f; f = f[(near[f][:, :, 1] < .085).all(1)]; u, f = np.unique(f, return_inverse=True); f = f.reshape(-1, 3); X = a['V'][u]; far = -(X - h0)[:, 1]; X = close(X, f, far, white_arm(a['W'][u])[:, [B['fingL'], B['tipL']]].sum(1) > .5)
-    hands = dict(X=X, N=a['N'][u], W=white_arm(a['W'][u]), nail=body_pack.nails(X, info)); M = rot_z(np.pi / 2); job.update(hand_V=J[B['handL']] + (X - h0) @ M.T, hand_F=f, hand_keep=.75 * smooth(.09, .14, far) + .15 * smooth(-.01, .03, far), mirror=J[B['handL']][0] + J[B['handR']][0])
+    hands = dict(X=X, F=f, N=a['N'][u], W=white_arm(a['W'][u]), nail=body_pack.nails(X, info)); M = rot_z(np.pi / 2); job.update(hand_V=J[B['handL']] + (X - h0) @ M.T, hand_F=f, hand_keep=.75 * smooth(.09, .14, far) + .15 * smooth(-.01, .03, far), mirror=J[B['handL']][0] + J[B['handR']][0])
     job.update(hand_aim=(1800, 420, 40), hand_big=1.25); np.savez(at('lods-in.npz'), **job); import pickle; pickle.dump(dict(d=d, hands=hands, drop=drop), open(at('prep.pkl'), 'wb'))
     subprocess.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'lods.py'), '--', at('lods-in.npz'), at('lods.npz')], check=True, stdout=open(at('lods.txt'), 'w'))
     exec(open(os.path.join(HERE, 'pack.py'), encoding='utf8').read())
