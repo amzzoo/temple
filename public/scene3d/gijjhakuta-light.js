@@ -17,7 +17,7 @@ vec3 soft(vec3 c){ vec3 o=max(c-.72,0.); return min(c,.72)+.28*(1.-exp(-o/.28));
 
 const VERT = `attribute vec4 color; attribute vec4 normal4; varying vec3 wpos; varying vec4 tint; varying vec4 nor; varying vec4 air;
 ${AIR}
-void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; tint=vec4(color.rgb*color.rgb,color.a*1.6); nor=normal4; vec3 v=wpos-cameraPosition; float d=length(v); v/=max(d,.01); air=vec4(heaven(normalize(vec3(v.x,abs(v.y)*.25+.03,v.z)))*vec3(.93,.95,.98),1.-exp(-d*.0010)); gl_Position=projectionMatrix*viewMatrix*w; }`; // 近处空气淡，在顶点算就够
+void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; tint=vec4(color.rgb*color.rgb,color.a*1.6); nor=normal4; vec3 v=wpos-cameraPosition; float d=length(v); v/=max(d,.01); if(nor.w>.1&&nor.w<.5) tint=mix(tint,vec4(.44,.32,.20,1.05),smoothstep(5.,14.,d)); /* 板缝：远了不到一个像素宽，淡掉，走动时不闪 */ air=vec4(heaven(normalize(vec3(v.x,abs(v.y)*.25+.03,v.z)))*vec3(.93,.95,.98),1.-exp(-d*.0010)); gl_Position=projectionMatrix*viewMatrix*w; }`; // 近处空气淡，在顶点算就够
 // 影子图：查一点有没有太阳。lit 四格，叶和草够用；sunlit 九格，石和地用
 const LOOK = `float top(ivec2 q,float y){ vec2 h=texelFetch(high,q,0).rg; return step((h.r*65280.+h.g*255.)*${n((REACH.high - REACH.low) / 65535)}${REACH.low < 0 ? '-' : '+'}${n(Math.abs(REACH.low))},y); }
 float lit(vec3 p){ vec2 t=(vec2(p.x-p.y*${n(dx)},p.z-p.y*${n(dz)})-vec2(${n(REACH.x)},${n(REACH.z)}))*float(textureSize(high,0).x)/${n(REACH.w)}; ivec2 i=ivec2(floor(t)); vec2 f=t-floor(t); if(min(i.x,i.y)<1||max(i.x,i.y)>textureSize(high,0).x-2) return 1.;
@@ -64,7 +64,7 @@ export function materials(low) {
       vec2 q=mix(texture2D(earthSlope,wpos.xz*.30).rg,texture2D(rockSlope,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rg,cliff)-.5; vec3 b=tip(m,mix(vec3(q.x,0.,q.y),vec3(q.x*.8,q.y,q.x*.6),cliff),mix(1.6,3.,cliff)); put(day(c,b,sunlit(wpos+m*.12)*(1.-.45*by),tint.a*(1.-.62*by)),1.); }`),
     // 枝干、草：没有贴图，亮处透一点光
     grove: pair('peak-grove', `void main(){ ${HOLE} vec3 m=facing(); float s=lit(wpos+m*.15); vec3 c=day(tint.rgb,m,s,min(tint.a,1.2)); c+=tint.rgb*vec3(.34,.34,.10)*s*nor.w*min(tint.a,1.); put(c,1.); }`),
-    leaves: make('peak-leaves', `uniform sampler2D leaf; varying vec2 u; varying float s; void main(){ ${HOLE} vec4 t=texture2D(leaf,u); float a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); vec3 m=normalize(nor.xyz), v=normalize(wpos-cameraPosition); a*=smoothstep(.05,.20,abs(dot(normalize(cross(dFdx(wpos),dFdy(wpos))),v))); if(a<.02) discard; // 正好侧对着镜头的叶簇是一条细线，淡掉
+    leaves: make('peak-leaves', `uniform sampler2D leaf; varying vec2 u; varying float s; void main(){ ${HOLE} vec4 t=texture2D(leaf,u); float a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); vec3 m=normalize(nor.xyz), v=normalize(wpos-cameraPosition); a*=smoothstep(.12,.36,abs(dot(normalize(cross(dFdx(wpos),dFdy(wpos))),v))); if(a<.02) discard; // 正好侧对着镜头的叶簇是一条细线，淡掉
      
       vec3 alb=tint.rgb*mix(.34,1.02,t.r); float w=dot(m,SUN)*.45+.55; // 叶团绕着暗下去：明暗之间有一段中间色
       vec3 c=alb*(vec3(1.74,1.44,1.10)*w*w*(.16+.84*s)+mix(vec3(.38,.34,.21),vec3(.50,.60,.66),m.y*.5+.5)*(.25+.8*tint.a)); c+=alb*vec3(.62,.56,.22)*s*(.10+.90*pow(max(dot(v,SUN),0.),2.))*(.35+.65*t.r); put(c,a); }`,

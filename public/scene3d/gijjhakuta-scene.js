@@ -26,7 +26,7 @@ export function* building({scene,lowPower=false}){
   root.add(skyMesh());
 
   // 一批：位置、颜色（开方存，a = 凹处的暗）、法线（w = 1 圆的面，0 平的面，着色器翻到朝镜头）、挡不挡光
-  let pos=[],colors=[],norms=[],casts=[],shade=1;
+  let pos=[],colors=[],norms=[],casts=[],shade=1,seam=0; // seam：板缝，远了淡进石色
   const palette=new Map();
   function color(c){
     if(!palette.has(c)){const t=new T.Color(c);palette.set(c,[t.r,t.g,t.b].map(v=>Math.sqrt(min(1,v))*255));}return palette.get(c);
@@ -38,7 +38,7 @@ export function* building({scene,lowPower=false}){
   function tri(a,b,c,hex,gain=1,n=null){ // n：每个角的法线 [[x,y,z],…]；没有就用这一面自己的
     const tint=color(hex);casts.push(shade);
     if(n){put(a,tint,gain,[...n[0],1]);put(b,tint,gain,[...n[1],1]);put(c,tint,gain,[...n[2],1]);return}
-    const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],m=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...m)||1,q=[m[0]/l,m[1]/l,m[2]/l,0];
+    const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],m=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...m)||1,q=[m[0]/l,m[1]/l,m[2]/l,seam];
     put(a,tint,gain,q);put(b,tint,gain,q);put(c,tint,gain,q);
   }
   function quad(a,b,c,d,h,k,n){tri(a,b,c,h,k,n&&[n[0],n[1],n[2]]);tri(c,d,a,h,k,n&&[n[2],n[3],n[0]])}
@@ -97,7 +97,7 @@ export function* building({scene,lowPower=false}){
           if(steps[i])quad(p(a0,v,ya,.95*ka),p(b0,w,yb,.95*kb),p(b0,w,y-.24,.42*kb),p(a0,v,y-.24,.42*ka),c,face*cave);
         }
         quad(p(t+.62/n,l,h,e),p(t+.62/n,r,h,f),p(back,r,h,.56*f),p(back,l,h,.56*e),c,worn*cave); // 踏面里侧、石缝边上积土，暗
-        if(k<3){const g=()=>jog(.004,.009)/half,q=t+(push+.02)/L,m=jog(-.004,.004)/half;quad(p(q,r-g(),h+.008),p(q,r+g(),h+.008),p(u,r+m+g(),h+.008),p(u,r+m-g(),h+.008),0x6a4d38,.62*cave)} // 板缝：一两厘米宽，填着土
+        if(k<3){const g=()=>jog(.004,.009)/half,q=t+(push+.02)/L,m=jog(-.004,.004)/half;seam=.3;quad(p(q,r-g(),h+.008),p(q,r+g(),h+.008),p(u,r+m+g(),h+.008),p(u,r+m-g(),h+.008),0x6a4d38,.62*cave);seam=0} // 板缝：一两厘米宽，填着土
       }
       for(const s of [-1.08,1.08])quad(p(t,s),p(u,s),p(u,s,y-3,.31),p(t,s,y-3,.31),0x8c7761);
     }
@@ -154,9 +154,12 @@ export function* building({scene,lowPower=false}){
   }
   // 石头脚下的碎石；草在后面和草丛一起种
   const skirt=(x,z,w,d)=>{const a=jog(0,TAU);return [x+w*cos(a)*jog(1,1.16),z+d*sin(a)*jog(1,1.16)]};
-  for(const [x,z,w,d] of skirts)for(let k=0;k<(lowPower?2:5);k++){
-    const [u,v]=skirt(x,z,w,d);if(station(u,v).d<2.75)continue;const r=jog(.05,.17),g=ground(u,v),top=[u+jog(-.3,.3)*r,g+r*jog(.5,.9),v+jog(-.3,.3)*r,1.05],a=jog(0,TAU),c=pick0(jog(0,5.99)),q=[0,1,2,3,4].map(j=>[u+r*cos(a+j*1.2566),g-.04,v+r*sin(a+j*1.2566),.5]),o=[0,1,2,3,4].map(j=>[.8*cos(a+j*1.2566),.6,.8*sin(a+j*1.2566)]);
+  const pebble=(u,g,v,r)=>{
+    const top=[u+jog(-.3,.3)*r,g+r*jog(.5,.9),v+jog(-.3,.3)*r,1.05],a=jog(0,TAU),c=pick0(jog(0,5.99)),q=[0,1,2,3,4].map(j=>[u+r*cos(a+j*1.2566),g-.04,v+r*sin(a+j*1.2566),.5]),o=[0,1,2,3,4].map(j=>[.8*cos(a+j*1.2566),.6,.8*sin(a+j*1.2566)]);
     for(let j=0;j<5;j++)tri(q[j],top,q[(j+1)%5],c,1,[o[j],[0,1,0],o[(j+1)%5]]);
+  };
+  for(const [x,z,w,d] of skirts)for(let k=0;k<(lowPower?2:5);k++){
+    const [u,v]=skirt(x,z,w,d);if(station(u,v).d>=2.75)pebble(u,ground(u,v),v,jog(.05,.17));
   }
   // 南崖石室。上方岩片跨过整幅步道，谷侧留采光缝。
   seed=73071;const big=lowPower?1:2;
@@ -194,6 +197,10 @@ export function* building({scene,lowPower=false}){
   rock(4,41,-55.8,4.5,.89,1.36,0xbda287,big);
   // 峰脊西端天然讲石，低枝与崖边草丛在行走面外。
   rock(-17.6,40.42,-49.2,3.1,.64,6,0xa08a74,big,0,40.2); // 讲石和鹫头石脚下的岩盘，接住平台的西沿
+  const low=[0,1,2,3,4,5,6,7,8,9].map(()=>jog(40.88,40.95));for(let j=0;j<9;j++){ // 台面西沿到岩盘：一条压实的土石，上面撒碎石，俯视看不到缝
+    const z=-54.6+j*1.25,u=z+1.25,up=[0,1,0];quad([-14.97,40.985,z,.75],[-14.97,40.985,u,.75],[-16.5,low[j+1],u,1],[-16.5,low[j],z,1],0xa38d76,1,[up,up,up,up]);
+    for(let k=0;k<(lowPower?2:4);k++)pebble(jog(-15.75,-15.08),40.94,jog(z,u),jog(.07,.2));
+  }
   rock(-16.95,41.11,-49,1.56,.63,2.15,0xab9a82,big,.08,41);
   rock(-18.35,41.83,-49.4,1.87,.92,2.1,0xa5826a,big,.08,41);
   for(let j=0;j<130;j++){
@@ -222,16 +229,16 @@ export function* building({scene,lowPower=false}){
       const mid=[x+.68*dx,y+.66*h,z+.68*dz],tip=[x+dx,y+range(.78,1.07)*h,z+dz];
       branch(fork,mid,h*.034,.018*h,.8,.7);branch(mid,tip,.018*h,.006*h,.7,.7);
       const c=flower?0xbd9440:greens[(j+hue)%5];
-      for(let k=0;k<(lowPower?6:11);k++){
-        const b=k*2.4, r=h*range(.05,.24),q=[tip[0]+r*cos(b),tip[1]+h*range(-.11,.10),tip[2]+r*sin(b)],o=unit(q[0]-heart[0],1.25*(q[1]-heart[1]),q[2]-heart[2]);
-        sprays.push([...q,b+range(-1.6,1.6),h*range(.15,.25),c,o,max(.36,min(1.1,.74+.46*o[1]))]);
+      for(let k=0;k<(lowPower?6:11);k++){ // 单数的是外圈的小叶团，双数的大、靠里
+        const odd=k%2,b=k*2.4, r=h*range(.05,.24)*(odd?1.1:.8),q=[tip[0]+r*cos(b),tip[1]+h*range(-.11,.10),tip[2]+r*sin(b)],o=unit(q[0]-heart[0],1.25*(q[1]-heart[1]),q[2]-heart[2]);
+        sprays.push([...q,b+range(-1.6,1.6),h*range(.15,.25)*(odd?.68:1),c,o,max(.36,min(1.1,.74+.46*o[1]))]);
       }
     }
   }
   function shrub(x,y,z,h,c){ // 灌木：几枝细条，上面一团叶
     const m=[x,y+h*.35,z];
     for(let j=0;j<3;j++){const a=j*2.1+rand();quad([x,y-.1,z,.5],[x+.05,y-.1,z,.5],[x+.03+cos(a)*h*.4,y+h*.7,z+sin(a)*h*.4],[x+cos(a)*h*.4,y+h*.7,z+sin(a)*h*.4],barked)}
-    for(let k=0;k<(lowPower?5:8);k++){const a=k*2.4,r=h*range(.12,.52),q=[x+r*cos(a),y+h*range(.3,.92),z+r*sin(a)],o=unit(q[0]-m[0],q[1]-m[1]+h*.12,q[2]-m[2]);sprays.push([...q,a,h*range(.34,.52),c,o,max(.4,min(1.1,.62+.5*(q[1]-y)/h))])}
+    for(let k=0;k<(lowPower?5:8);k++){const a=k*2.4,r=h*range(.12,.52),q=[x+r*cos(a),y+h*range(.3,.92),z+r*sin(a)],o=unit(q[0]-m[0],q[1]-m[1]+h*.12,q[2]-m[2]);const s=range(.34,.52);if(k<7)sprays.push([...q,a,h*s,c,o,max(.4,min(1.1,.62+.5*(q[1]-y)/h))])}
   }
   tree(-8,-57.7,6.9);tree(2,-58.2,5.2);
   // 草：一丛几片弯叶，根暗尖亮
@@ -297,7 +304,7 @@ export function* building({scene,lowPower=false}){
   const uv=[];
   let count=0;for(const [x,y,z,a,w,c,o,k] of sprays){
     if(!(count++&255))yield;
-    const b=range(.12,1.22),e=cos(b),f=sin(b),t=range(-.55,.55),own=jog(.84,1.14),pt=(u,v)=>{const s=v+t*u;return [x+w*(u*cos(a)-e*s*sin(a)),y+w*f*s,z+w*(u*sin(a)+e*s*cos(a)),k*(v>0?1.08:.86)]},m=(u,v)=>unit(o[0]+.35*u*cos(a),o[1]+.3*v+.15,o[2]+.35*u*sin(a));
+    const b=range(.42,1.3),e=cos(b),f=sin(b),t=range(-.55,.55),own=jog(.84,1.14),pt=(u,v)=>{const s=v+t*u;return [x+w*(u*cos(a)-e*s*sin(a)),y+w*f*s,z+w*(u*sin(a)+e*s*cos(a)),k*(v>0?1.08:.86)]},m=(u,v)=>unit(o[0]+.35*u*cos(a),o[1]+.3*v+.15,o[2]+.35*u*sin(a));
     quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),c,own,[m(-1,-1),m(1,-1),m(1,1),m(-1,1)]);uv.push(0,0,1,0,1,1,1,1,0,1,0,0);
   }
   yield;batch('leaves',mats.leaves,uv);
