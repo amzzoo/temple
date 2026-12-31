@@ -5,7 +5,7 @@
 // 回传一组 { geometry, c }：c 是那一块的中心，temple.js 照 20 米一格分开合并，镜头看不到的格子整块不画。
 import * as THREE from '../vendor/three.module.min.js';
 import { part, merge } from './build.js';
-import { GATE_Z, PAVILIONS, POST, GROUND, CROSS_ROAD } from '../shared/bamboo.js';
+import { GATE_Z, PAVILIONS, POST, GROUND, CROSS_ROAD, NORTH } from '../shared/bamboo.js';
 
 export const GROVE_SEED = 302;           // 原型的 seeded(302)
 export const CULMS = 5;                  // 每一丛几根竹竿
@@ -47,6 +47,7 @@ export function grovePlan(density = 1) {
     if (Math.abs(p.z - CROSS_ROAD.z) > CROSS_ROAD.half + 1.1) all.push(p); // 两边各留一条路（西去祇树给孤独园 #715，东去灵鹫山 #730）
   }
   for (let x = -45; x <= 45; x += 4.1) for (const z of [-55, 53]) if (Math.abs(x) > 6) all.push({ x, z, s: 0.8 + rand() * 0.4 });
+  for (const [x, z, s] of [[-4.4, -56.2, 1.05], [4.6, -55.8, 0.95], [-2.6, -58.6, 1.1], [2.8, -58.5, 1.05], [0.3, -58.9, 1.15]]) all.push({ x, z, s }); // 北边小路（#782）两旁和尽头
   if (density >= 1) return all;
   const every = Math.max(1, Math.round(1 / Math.max(0.05, density)));
   return all.filter((_, i) => i % every === 0);
@@ -104,6 +105,7 @@ export function grove(world, { density = 1 } = {}) {
   out.push({ geometry: flat(5.5, 72, C.path, 0.025), c: { x: 0, z: 10 } });
   out.push({ geometry: flat(44, 35, C.field[0], MEDITATION_FIELD_Y), c: { x: 0, z: -28 } });
   out.push({ geometry: flat(22, 5, C.path, 0.03), c: { x: 0, z: -7 } });
+  out.push({ geometry: flat(NORTH.half * 1.5, 5.6, C.path, 0.026), c: { x: 0, z: -55.4 } }); // 佛像亭后面往北的小路（#782）
   for (const side of [-1, 1]) for (let x = 11; x < GROUND.hw; x += 5) { // 往东、往西穿过竹林的路：平地一段一段接过去，远处跟着抬起的林地
     const w = Math.min(5, GROUND.hw - x), cx = side * (x + w / 2), y = edgeHeight(cx, CROSS_ROAD.z), tilt = side * Math.atan2(edgeHeight(x + w, CROSS_ROAD.z) - edgeHeight(x, CROSS_ROAD.z), w);
     out.push({ geometry: part(new THREE.BoxGeometry(w + 0.02, 0.02, CROSS_ROAD.half * 2), C.path, { y: y + 0.012, rz: tilt }), c: { x: cx, z: CROSS_ROAD.z } });

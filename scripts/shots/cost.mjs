@@ -3,7 +3,7 @@
 // 显卡会自己降频，两次打开能差六成：每一处先量一张固定的「标准画面」（bench），两次打开要比，先照它折算。
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/cost.mjs <结果.json> [地图,地图…|all] [标：phone 手机画质也量、why 找出花在哪里、pics 拍图、pair 同一格里比有没有「先画深度」、try 没用这一招的地方也试、each 还超过的角度一件件藏起来量、desk=地图,地图 一般画质只量这几处]
 import fs from 'node:fs'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
-export const MAPS = 'trayastrimsa sumeru yama tushita nirmanarati paranirmita jeta foguang samye jingshansong mogao gijjhakuta naga mountain nalanda bamboo songyue sanchi ajanta'.split(' ');
+export const MAPS = 'trayastrimsa sumeru yama tushita nirmanarati paranirmita jeta foguang samye jingshansong mogao gijjhakuta naga mountain nalanda bamboo songyue sanchi ajanta thaiforest'.split(' ');
 export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   trayastrimsa: [[-204.4, 114.4, 4.71], [47, 80, 4.71], [0, 201, 0]],
   sumeru: [[0, 30, 0], [2, -72, 1.57], [2, -72, 0]],
@@ -20,6 +20,7 @@ export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   naga: [[0, 20, 0], [95.1, -149, 3.14], [95.1, -149, 1.57]],
   mountain: [[-85.8, -11.2, 4.71], [54.1, 16.8, 1.57], [31.7, -5.6, 1.57]],
   sanchi: [[-25.9, 45.3, 0], [6.8, 77.4, 0], [-7.7, -38.5, 4.71]],
+  thaiforest: [[14, 22, .2], [15.2, 49.4, 0], [-24, 30, 4.7]],
   ajanta: [[-70, 6, 1.57], [23.8, 21.9, 1.57], [-70, 6, 3.14]],
   nalanda: [[0, 65, 0], [61.6, -48.8, 1.57], [11.2, 15.4, 0]],
   bamboo: [[-3.6, 11.9, 1.57], [3.7, -27.3, 3.14], [3.7, -27.3, 1.57]],
