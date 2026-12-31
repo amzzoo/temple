@@ -99,7 +99,7 @@ function fader(renderer) {
 const EVERY = 160, MANY = 10; // 隔多久放一批（毫秒）、一批最多几件：一次放太多，传贴图、传顶点会停一下
 export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, rest = pacer(signal) } = {}) {
   let done; const all = new Promise((r) => { done = r; });
-  if (!parallel(renderer)) return { early() {}, first: async () => {}, change: (f) => f(), open: (whole = true) => { if (whole) { wake(scene); done(); } }, frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
+  if (!parallel(renderer)) return { early() {}, first: async () => {}, change: (f) => f(), bring: async () => {}, open: (whole = true) => { if (whole) { wake(scene); done(); } }, frame: (draw) => draw(), all, state: () => ({ held: 0, waiting: 0 }), dispose() {} };
   const known = new WeakMap(), lit = new WeakSet(), early = new WeakSet(), busy = new WeakSet(), held = new Map(), queue = new Set(), ready = new Set(), shades = [], had = new Set(), fade = fader(renderer), of = (m) => renderer.properties.get(m);
   const changes = []; let drawing = false; // change：等下一格一起换
   let opened = false, ended = false, running = false, last = 0, swaps = 0, spare = false;
@@ -169,6 +169,7 @@ export function arrivals(renderer, scene, camera, { signal, onShow = () => {}, r
       renderer.compile(batch([fade.stage.children[0]]), fade.lens, fade.stage); await compile(list); await settled(renderer, programs(renderer, fade.stage.children), signal); for (const o of list) { meet(o); early.add(o); } // 场景没建完以前只有这些露出来：后来建的就算材质已经编译过也先藏着，等 open（或场景自己叫的 more，就是 open(false)）再淡入，一座房子不会先出来半座
     },
     change(f) { if (drawing) changes.push(f); else f(); }, // 已经在画的东西换样子（素的换成有雕花的）：下一格换，盖着旧的画面化开，不会一跳
+    async bring(list, textures = []) { for (const t of textures) { renderer.initTexture(t); await new Promise((r) => setTimeout(r, 30)); signal?.throwIfAborted(); } await compile(list); list.forEach(meet); }, // 后来才要加进场景的（hero.js）：贴图一张张传，着色器在背后编译好，加进来那一格不停，也不用再藏一次
     open(whole = true) { opened = true; ended ||= whole; }, // open(false)：先到的可以出现了，场景还没建完
     frame(draw) {
       drawing = true; look(); const out = release();

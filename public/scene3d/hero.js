@@ -1,0 +1,115 @@
+// 静山寺 · 靠近时换上高精度的一件（#783）。做法、怎么加一件：docs/sutra/finish.md「高精度件」。
+// 走近了才在背后下载、算、编译；到齐以后和原来的照同一张网点互补地交叠（near-far.js 的 HERO），看不出跳；走远换回去，再远就放掉。取不到就一直用原来的。
+// 同时最多两件；整场的面数超过、或换上以后画面变慢，就自动降一档（hero → mid → 不用），降了不再升回去，不会来回跳。
+//
+// 一件：{
+//   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot
+//   preload, near, far, free,       几米开始下载、换上、换回、放掉（near < far < preload < free）
+//   tiers: { hero: { slots, faces }, mid: { slots, faces } },   同时画几段、一共多少面；手机从 mid 开始
+//   load: async ({ tier, slots, uniforms, signal, away }) => ({ meshes, textures?, place([现在要画的 spot]), dispose() }) }   place 把没用到的收掉（count、visible），不白算顶点
+import * as T from '../vendor/three.module.min.js';
+import { HERO_FRAG, HERO_MAX, HERO_VERT, heroUniforms } from './near-far.js';
+
+const MOST = 2, SPARE = 2; // SPARE：成组的多备几格，人走动时新的先换上、旧的再退
+const STICK = 1.2; // 已经换上的一段要远出这么多米才让给别段
+
+// 在 worker 里算（模组不能碰画面）；没有 worker 就在这里算
+export function away(file, name, args, signal) {
+  const here = async () => (await import('./' + file))[name](...args);
+  if (typeof Worker === 'undefined') return here();
+  return new Promise((ok, no) => {
+    let w; const end = (f, v) => { signal?.removeEventListener('abort', stop); w?.terminate(); f(v); }, stop = () => end(no, signal.reason);
+    if (signal?.aborted) return no(signal.reason);
+    try { w = new Worker(new URL('./hero-worker.js', import.meta.url), { type: 'module' }); } catch { return here().then(ok, no); }
+    signal?.addEventListener('abort', stop); w.onerror = (e) => { e.preventDefault?.(); end(no, new Error(e.message || 'worker')); };
+    w.onmessage = ({ data }) => (data.error ? end(no, new Error(data.error)) : end(ok, data.value)); w.postMessage({ file, name, args });
+  });
+}
+// 一般的材质（three 自带的，或已经改过着色器的）加上「照网点淡入」
+export function heroic(m, uniforms) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.defines = { ...m.defines, HERO: '' };
+  m.onBeforeCompile = (s, r) => {
+    was.call(m, s, r); Object.assign(s.uniforms, uniforms); s.vertexShader = HERO_VERT.head + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + HERO_VERT.body);
+    s.fragmentShader = HERO_FRAG.head + s.fragmentShader.replace('#include <clipping_planes_fragment>', HERO_FRAG.body + '#include <clipping_planes_fragment>');
+  };
+  m.customProgramCacheKey = () => 'hero-' + key; return m;
+}
+// 只有一件的（树、御座）：build(T) 回传一组（原点在底部中央），放到 at，材质都加上淡入。dress：场景自己的空气、光（可以不给）。每个网格的原点要落在 spot 的 boxes 里，所以把它自己的摆放并进顶点
+export function solo(build, { x, y = 0, z, turn = 0 }, uniforms, dress = (m) => m) {
+  const g = build(T), meshes = [], done = new Map(), own = new Set(); g.updateMatrixWorld(true);
+  g.traverse((o) => { if (!o.isMesh) return; if (o.isInstancedMesh) throw new Error('高精度件先并成一般的网格'); const m = new T.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), [o.material].flat().map((a) => { if (!done.has(a)) done.set(a, heroic(dress(a), uniforms)); return done.get(a); })); if (!Array.isArray(o.material)) m.material = m.material[0]; o.geometry.dispose(); m.name = 'hero-' + o.name; m.position.set(x, y, z); m.rotation.y = turn; meshes.push(m); });
+  for (const m of done.values()) for (const v of Object.values(m)) if (v?.isTexture) own.add(v);
+  return { meshes, textures: [...own], place: (spots) => { for (const m of meshes) m.visible = spots.length > 0; }, dispose() { for (const m of meshes) m.geometry.dispose(); for (const m of done.values()) m.dispose(); for (const t of own) t.dispose(); } };
+}
+const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1); };
+const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+
+// bring(meshes, textures)：在背后编译好、传好贴图（warm.js 的 arrivals.bring）；after：场景全部到齐以后才开始，不和进门抢
+export function createHeroes({ root, lowPower = false, signal, bring = async () => {}, after = Promise.resolve(), uniforms = heroUniforms(), most = lowPower ? 200000 : 380000 } = {}) {
+  const list = [], order = ['hero', 'mid'], at = new T.Vector3(1e9, 0, 0), eye = new T.Vector3(), view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), .9); let lens = null, open = false, dead = false, last = 0, looked = -1e9, scene = 0; after.then(() => { open = true; }, () => {});
+  const pace = []; const slow = () => (pace.length < 40 ? 0 : middle(pace)); // 最近每一格隔了几毫秒（中间的那个）
+  const away3 = (s) => Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z);
+
+  function add(piece) { const p = { piece, state: 'idle', tier: 0, floor: lowPower ? 1 : 0, over: 0, kit: null, slots: [], d: Infinity, on: false, tries: 0, before: 0, since: 0, stop: null }; list.push(p); return p; }
+  function free(p) {
+    p.stop?.abort(); p.stop = null; if (p.kit) { for (const m of p.kit.meshes) m.removeFromParent(); p.kit.dispose(); } p.kit = null; p.slots = []; p.on = false; p.state = 'idle'; p.since = 0;
+  }
+  // 现在这一眼多少面：替身（prepass.js）和高精度件不算
+  function count() { const mine = new Set(list.flatMap((p) => p.kit?.meshes ?? [])); let n = 0; root.traverseVisible((o) => { if (o.isMesh && !o.userData.depthOnly && !mine.has(o)) n += faces(o); }); return n; }
+  const heavy = (p, tier) => { const t = p.piece.tiers[order[tier]]; let n = scene + (t?.faces ?? 0); for (const q of list) if (q !== p && q.kit) n += q.piece.tiers[order[q.tier]].faces; return n > most; };
+  const fit = (p) => { for (p.tier = p.floor; p.tier < order.length; p.tier++) if (p.piece.tiers[order[p.tier]] && !heavy(p, p.tier)) return true; return false; };
+
+  async function load(p) {
+    const { piece } = p, name = order[p.tier], { slots } = piece.tiers[name], many = Math.min(piece.spots.length, slots + (piece.spots.length > 1 ? SPARE : 0)), stop = p.stop = new AbortController(); p.state = 'loading'; let kit = null;
+    try {
+      kit = await piece.load({ tier: name, slots: many, uniforms, signal: stop.signal, away: (file, fn, ...args) => away(file, fn, args, stop.signal) }); if (stop.signal.aborted) throw stop.signal.reason;
+      for (const m of kit.meshes) { m.frustumCulled = false; m.updateMatrixWorld(true); } await bring(kit.meshes, kit.textures ?? []); if (stop.signal.aborted) throw stop.signal.reason;
+      kit.place([]); p.kit = kit; p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = true; root.add(m); m.updateMatrixWorld(true); } p.state = 'ready';
+    } catch (e) { kit?.dispose?.(); if (stop.signal.aborted || dead) return; console.warn(`[3d] 高精度的「${piece.key}」没有取到，照用原来的：`, e?.message ?? e); p.state = 'failed'; p.tries++; }
+  }
+
+  // 离镜头多近；镜头里看不到的排在后面
+  const rank = (s) => (lens ? ball.center.set(s.x, s.y + .5, s.z).distanceTo(eye) + (view.intersectsSphere(ball) ? 0 : 50) : away3(s));
+  // 每一格换到哪一段：看得到的、最近的几段；已经在画的黏一点，不会来回换
+  function deal(p) {
+    const { piece, slots } = p, held = new Map(slots.filter((s) => s.spot).map((s) => [s.spot, s])), n = piece.tiers[order[p.tier]].slots;
+    const want = p.on ? piece.spots.filter((s) => away3(s) < piece.far).map((s) => [rank(s) - (held.get(s)?.want ? STICK : 0), s]).sort((a, b) => a[0] - b[0]).slice(0, n).map((r) => r[1]) : [], set = new Set(want);
+    for (const s of slots) s.want = s.spot && set.has(s.spot) ? 1 : 0;
+    for (const spot of want) { if (held.has(spot)) continue; const s = slots.find((q) => !q.spot); if (!s) break; s.spot = spot; s.want = 1; p.stale = true; }
+    if (p.stale) { p.stale = false; p.kit.place(slots.filter((s) => s.spot).map((s) => s.spot)); }
+  }
+  function write() { // 圈住的那几件淡出多少，两边的着色器读同一份
+    let n = 0; const { uHeroAt: A, uHeroBox: B } = uniforms;
+    for (const p of list) for (const s of p.slots) if (s.spot && s.w > 0) for (const [x, y, z, hx, hy, hz] of s.spot.boxes) if (n < HERO_MAX) { A.value[n].set(x, y, z, s.w); B.value[n++].set(hx, hy, hz); }
+    uniforms.uHeroN.value = n;
+  }
+
+  // camera：镜头（没有就照人的位置排）
+  function update(tms, focus, camera) {
+    if (dead || signal?.aborted) return; const dt = tms - last; last = tms; if (dt > 0 && dt < 250) { pace.push(dt); if (pace.length > 90) pace.shift(); }
+    if (focus) at.set(focus.x, focus.y, focus.z); let moved = false;
+    for (const p of list) if (p.kit) { // 每格只做这一点：淡入淡出
+      const step = Math.max(0, Math.min(dt, 60)) / (p.piece.fade ?? 700); let all = true;
+      for (const s of p.slots) { if (!s.spot) continue; if (s.w !== s.want) { s.w = s.want > s.w ? Math.min(1, s.w + step) : Math.max(0, s.w - step); moved = true; } if (!s.w && !s.want) { s.spot = null; p.stale = true; continue; } all &&= s.w === s.want; }
+      if (p.on && all && !p.since) { p.since = tms; pace.length = 0; }
+    }
+    if (moved) write();
+    if (!focus || !open || tms - looked < 160) return; looked = tms;
+    lens = camera; if (camera) { eye.setFromMatrixPosition(camera.matrixWorld); view.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    for (const p of list) p.d = p.piece.spots.reduce((d, s) => Math.min(d, away3(s)), Infinity);
+    if (list.some((p) => p.d < p.piece.free)) scene = count();
+    const near = [...list].sort((a, b) => a.d - b.d).filter((p, i) => i < MOST);
+    for (const p of list) {
+      const { piece } = p;
+      if (p.d > piece.free) { if (p.state === 'loading' || p.kit) { free(p); write(); } p.state = 'idle'; p.down = false; p.over = 0; p.floor = lowPower ? 1 : 0; continue; }
+      if (p.state === 'idle') { if (p.d < piece.preload && p.tries < 3 && near.includes(p) && list.filter((q) => q.state === 'loading' || q.kit).length < MOST && fit(p)) load(p); continue; }
+      if (p.state !== 'ready') continue;
+      if (!p.on && p.d < piece.near && !p.down) { p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
+      // 守不住就降：面数超了，或换上以后每一格明显变慢（而且真的慢）
+      if (p.on && !p.down) { const now = p.since && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > (p.before || 16.7) * 1.3) { p.down = true; p.on = false; } }
+      deal(p); if (p.down && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; p.floor = p.tier + 1; }
+    }
+    write();
+  }
+  return { uniforms, add, update, state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
+}

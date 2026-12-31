@@ -5,11 +5,11 @@
 // 近处画细的，远处换粗的（near-far.js）。底下的云海是忉利天场景的，这里只把阶道化进它的光里。
 // 构件都是实例；三种材质是同一个程序，照每个实例的 aStone 分（0 玛瑙、1 阎浮檀金、2 琉璃），所以一种构件只画一次。
 import * as THREE from '../vendor/three.module.min.js';
-import { PEEK, SWAP_FRAG, SWAP_VERT, createSwaps } from './near-far.js';
+import { HERO_FRAG, HERO_VERT, PEEK, SWAP_FRAG, SWAP_VERT, createSwaps, heroUniforms } from './near-far.js';
 import { STAIRS, elevation, buildTrayastrimsa } from '../shared/trayastrimsa.js';
 
 const { x0, x1, drop, half, lanes } = STAIRS;
-const SLOPE = drop / (x1 - x0), PER_BAY = 3;            // 一间栏杆三级
+export const SLOPE = drop / (x1 - x0), PER_BAY = 3;            // 一间栏杆三级
 const STEPS = Math.round(drop / (1 / 6) / PER_BAY) * PER_BAY, TREAD = (x1 - x0) / STEPS, RISE = drop / STEPS, BAY = TREAD * PER_BAY;
 const BAYS = STEPS / PER_BAY; // 走得到的一段；再往下还有一段没入云光（设计）
 const EDGE = 0.05;                                       // 踏步伸进边石底下多少，也是栏杆离可走范围最少多少
@@ -172,21 +172,26 @@ vec3 around(vec3 r){
   vec3 c = mix(vec3(1.25,1.15,1.), vec3(.42,.52,.7), smoothstep(.05,.6,abs(r.y))); c = mix(c, vec3(.34,.26,.2), smoothstep(-.02,-.35,r.y));
   return c * (.75 + .5 * noise(r * 4. + 9.));
 }`;
-function stoneMaterial(uniforms, lowPower) {
-  const m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x222222, shininess: 50 });
+// 高精度的栏楯（stairs-hero.js）用同一种石头，多一张雕刻的贴图：法线、凹处的暗、磨亮的边。花纹的方向从画面上相邻的点算出来，不用另外存切线
+const CARVED = { head: 'uniform mediump sampler2DArray uCarve; varying vec3 vCarve;\n', body: `
+      vec4 cut4 = texture(uCarve, vec3(vCarve.xy, floor(vCarve.z + .5))); vec3 carved = normalize(vNormal);
+      { vec3 e1 = dFdx(-vViewPosition), e2 = dFdy(-vViewPosition), q1 = cross(e2, carved), q2 = cross(carved, e1); vec2 u1 = dFdx(vCarve.xy), u2 = dFdy(vCarve.xy), rise = (cut4.rg * 2. - 1.) * 2.;
+        vec3 du = q1 * u1.x + q2 * u2.x, dv = q1 * u1.y + q2 * u2.y; carved = normalize(carved - rise.x * du / max(length(du), 1e-9) - rise.y * dv / max(length(dv), 1e-9)); }` };
+export function stoneMaterial(uniforms, lowPower, hero = false) {
+  const m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x222222, shininess: 50 }); if (hero) m.defines = { HERO: '' };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = SWAP_VERT.head + 'attribute float aStone; attribute vec3 color; varying vec3 wpos; varying float vStone; varying vec2 vCut;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>${SWAP_VERT.body}
+    sh.vertexShader = SWAP_VERT.head + HERO_VERT.head + (hero ? 'varying vec3 vCarve;\n' : '') + 'attribute float aStone; attribute vec3 color; varying vec3 wpos; varying float vStone; varying vec2 vCut;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>${SWAP_VERT.body}${HERO_VERT.body}${hero ? 'vCarve = vec3(uv, color.b);' : ''}
       vec4 at4 = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         at4 = instanceMatrix * at4;
       #endif
       wpos = (modelMatrix * at4).xyz; vStone = aStone; vCut = color.rg;`);
-    sh.fragmentShader = SWAP_FRAG.head + STONE_GLSL + 'varying vec2 vCut;\n' + sh.fragmentShader
-      .replace('#include <clipping_planes_fragment>', SWAP_FRAG.body + `if(wpos.y > ${(SLOPE * x0 + .25).toFixed(3)} - ${SLOPE.toFixed(5)} * wpos.x){ ${PEEK} }`) // 脚下的踏步不打网点
-      .replace('#include <color_fragment>', `
-      vec3 toEye = normalize(cameraPosition - wpos), wn = inverseTransformDirection(normalize(vNormal), viewMatrix);
-      float facingUp = clamp(dot(toEye, wn), 0., 1.), fres = pow(1. - facingUp, 4.), ao = vCut.x, thin = vCut.y;
+    sh.fragmentShader = SWAP_FRAG.head + HERO_FRAG.head + (hero ? CARVED.head : '') + STONE_GLSL + 'varying vec2 vCut;\n' + sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', SWAP_FRAG.body + HERO_FRAG.body + `if(wpos.y > ${(SLOPE * x0 + .25).toFixed(3)} - ${SLOPE.toFixed(5)} * wpos.x){ ${PEEK} }`) // 脚下的踏步不打网点
+      .replace('#include <color_fragment>', `${hero ? CARVED.body : ''}
+      vec3 toEye = normalize(cameraPosition - wpos), wn = inverseTransformDirection(${hero ? 'carved' : 'normalize(vNormal)'}, viewMatrix);
+      float facingUp = clamp(dot(toEye, wn), 0., 1.), fres = pow(1. - facingUp, 4.), ao = vCut.x${hero ? ' * cut4.b' : ''}, thin = ${hero ? 'max(vCut.y, cut4.a)' : 'vCut.y'};
       vec3 gloss, sheen = vec3(0.); float shine;
       if (vStone < .5) { // 玛瑙：弯曲的层状纹
         float w = noise(wpos * vec3(.7, 1.4, .9)) * 1.5${lowPower ? '' : ' + noise(wpos * vec3(2.1, 3.6, 2.4) + 5.) * .4'};
@@ -205,8 +210,9 @@ function stoneMaterial(uniforms, lowPower) {
         float deep = noise(into * 2.4)${lowPower ? '' : ' * .65 + noise(into * 6. + 3.) * .35'};
         diffuseColor.rgb = mix(vec3(.003,.014,.085), vec3(.008,.1,.3), smoothstep(.3,.8,deep));
         sheen = vec3(.015,.24,.5) * (thin * .5 + pow(1. - facingUp, 2.) * .4 + smoothstep(.6,.95,deep) * .25); gloss = vec3(.7,.95,1.3) * (.07 + .45 * fres); shine = 3.;
-      }
+      }${hero ? '\n      if (vStone > .5) { gloss *= 1. + .3 * cut4.a; if (vStone > 1.5) sheen += vec3(.03,.21,.42) * cut4.a; } // 凸起的边磨得亮；琉璃薄的边透光，深青里才看得出雕的是什么' : ''}
       diffuseColor.rgb *= ao;`)
+      .replace('#include <normal_fragment_maps>', hero ? 'normal = carved;' : '#include <normal_fragment_maps>')
       .replace('#include <specularmap_fragment>', 'float specularStrength = shine * ao;')
       .replace('#include <opaque_fragment>', `
       float lit = clamp(dot(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.004)), vec3(.333)) * 1.35, 0., 1.4);
@@ -217,11 +223,11 @@ function stoneMaterial(uniforms, lowPower) {
   return m;
 }
 // sea：云海的高度；peek：访客的位置（uniform，和场景共用）
-export async function buildStairs({ lowPower = false, signal, sea = -drop - 2.5, peek = { value: new THREE.Vector4() } } = {}) {
+export async function buildStairs({ lowPower = false, signal, sea = -drop - 2.5, peek = { value: new THREE.Vector4() }, heroes = heroUniforms() } = {}) {
   signal?.throwIfAborted?.();
   const group = new THREE.Group(); group.name = 'jeweled-stairs';
   const FAR_BAYS = Math.ceil((lineY(x1) - sea + 2) / SLOPE / BAY); // 栏杆最高的地方也没进云海为止
-  const uniforms = { peek, uNoise: { value: noiseVolume() }, uMist: { value: new THREE.Color(...MIST) }, uMistY: { value: new THREE.Vector2(-drop - .3, sea + .3) } };
+  const uniforms = { peek, ...heroes, uNoise: { value: noiseVolume() }, uMist: { value: new THREE.Color(...MIST) }, uMistY: { value: new THREE.Vector2(-drop - .3, sea + .3) } };
   const stone = stoneMaterial(uniforms, lowPower), m4 = new THREE.Matrix4(), swaps = createSwaps();
   // list：[x, y, z, 材质, 沿 x 缩多少]
   const add = (name, geometry, list) => {
@@ -234,7 +240,7 @@ export async function buildStairs({ lowPower = false, signal, sea = -drop - 2.5,
   // 相邻两道之间的栏杆到哪里为止、哪里走得过去：照共享地图的障碍
   const { blocks } = buildTrayastrimsa(), open0 = Math.round((Math.max(...blocks.rail0.map((p) => p[0])) - x0) / BAY);
   const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i), all = BAYS + FAR_BAYS, bx = (i) => x0 + i * BAY;
-  const steps = [], slabs = [], curbs = [], posts = [], bars = [], newels = [], TUCK = .04;
+  const steps = [], slabs = [], curbs = [], posts = [], bars = [], newels = [], spots = [], TUCK = .04;
   lanes.forEach((lane, li) => {
     const k = KIND[lane.stone];
     for (const i of range(0, all * PER_BAY)) steps.push([x0 + i * TREAD, stepY(i), lane.z, k]);
@@ -246,6 +252,10 @@ export async function buildStairs({ lowPower = false, signal, sea = -drop - 2.5,
         const big = new Map(range(a, b + 1).filter((i) => i === a || i === b || i % 7 === 0 || i === BAYS).map((i) => [i, i === a ? .19 : i === b ? -.19 : 0]));
         for (const i of range(a, b)) { const at = [bx(i) + (i === a ? TUCK : 0), lineY(bx(i)), z, k, i === a || i === b - 1 ? 1 - TUCK / BAY : 1]; curbs.push(at); bars.push(at); } // 头尾两间缩一点，断口收在望柱里面
         for (const i of range(a, b + 1)) { const x = bx(i) + (big.get(i) ?? 0), at = [x, lineY(x), z, k]; if (big.has(i)) newels.push(at); else posts.push(at); }
+        for (const i of range(a, b)) { // 一间栏楯一个 spot（hero.js）：这一间原来的横木、压顶、边石、开头的柱子，原点都在圈里
+          const x = bx(i) + BAY / 2, ends = [i, i + 1].filter((j) => big.has(j) && (j === i || j === b)).map((j) => bx(j) + big.get(j));
+          if (lineY(x) + 1.2 > sea) spots.push({ x, y: lineY(x), z, stone: k, bay: [bx(i) + (i === a ? TUCK : 0), lineY(bx(i)), i === a || i === b - 1 ? 1 - TUCK / BAY : 1], post: big.has(i) ? null : bx(i), newels: ends, boxes: [[x - .01, lineY(x), z, BAY / 2 - .001, 2, .1]] });
+        }
       }
     }
   });
@@ -267,6 +277,8 @@ export async function buildStairs({ lowPower = false, signal, sea = -drop - 2.5,
   group.updateMatrixWorld(true);
   return {
     group, update: swaps.update,
+    // 走近时最近的几间换成高精度的（stairs-hero.js）。面数：一间约 8,500（原来 860），手机的一档约 2,900
+    hero: { key: '宝阶的栏楯', spots, preload: 34, near: 8, far: 11, free: 60, fade: 450, tiers: { hero: { slots: 8, faces: 84000 }, mid: { slots: 4, faces: 17500 } }, load: async (o) => (await import('./stairs-hero.js')).build({ ...o, uniforms, lowPower }) },
     dispose() {
       group.removeFromParent(); for (const o of group.children) { o.geometry.dispose(); o.dispose(); }
       stone.dispose(); uniforms.uNoise.value.dispose();
