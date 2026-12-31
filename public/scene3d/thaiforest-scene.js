@@ -1,6 +1,6 @@
 // 静山寺 · 泰国东北森林道场（#782）的画面：二十世纪前半，雨安居中段，雨后的清晨，托钵以前。位置和尺寸只从 shared/thaiforest.js 读；哪些有依据、哪些是设计见 docs/sutra/places/thai-forest.md。
-// 光、雾、贴图 thaiforest-look.js，草木 thaiforest-trees.js，房舍用具 thaiforest-huts.js，地面、光柱、水珠在 thaiforest-land.js。没有下载，全部是程序算的。
-// 镜头、访客、点地面由 realm.js 做。林里没有真人，就没有人影：钵、扫帚、晾着的袈裟都在，人不在画面里。
+// 光、雾、贴图 thaiforest-look.js，草木 thaiforest-trees.js，房舍用具 thaiforest-huts.js，地面、光柱、水珠在 thaiforest-land.js。地方全部是程序算的，没有下载；只有比丘要下载（bhikkhu.js，主景之后）。
+// 镜头、访客、点地面由 realm.js 做。三位比丘（经行、打水、洗钵）在 thaiforest-monks.js，看不到大家时不画，只留钵、扫帚、晾着的袈裟。
 import * as T from '../vendor/three.module.min.js';
 import { reseed } from './foguang-kit.js';
 import { pacer } from './warm.js';
@@ -8,6 +8,8 @@ import { HAZE, SUN, materials, stain, sunAt, textures, uniforms } from './thaifo
 import { Kit, SITES } from './thaiforest-huts.js';
 import { dew, shafts, shaftSpots, sky, terrain } from './thaiforest-land.js';
 import { createStand, grow, planting } from './thaiforest-trees.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { FLAT, MONKS, THINGS, play } from './thaiforest-monks.js';
 import { elevation, toWorld, HALL, KUTI, KUTIS, THAI_ID, buildThaiForest } from '../shared/thaiforest.js';
 
 const { abs, min, max, hypot } = Math, START = buildThaiForest().spawn;
@@ -33,15 +35,16 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     { const h = HALL, w = h.hw + h.out, d = h.hd + h.out * .8, n = 6; for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const y = h.eave + .12 + (h.ridge - h.eave) * i / n, a = s * w * (1 - i / n), b = s * w * (1 - (i + 1.3) / n); solids.push({ x0: min(a, b), x1: max(a, b), z0: -d, z1: d, y0: y, y1: y + (h.ridge - h.eave) / n }); } }
     const stand = createStand(root), p = await pause.run(planting(low)), spots = shaftSpots(tex, low); await pause(); let lit = 1, dim = 0, open = 1;
     await pause.run(stain(tex.light, p.grass, 1.0, .42)); await pause.run(stain(tex.light, p.turf, .7, .20)); // 光柱先挑好地方，草脚的暗不算挡太阳
+    const monks = createBhikkhus({ monks: MONKS, things: THINGS, play: (t) => { const r = play(t); r.monks[2].seen = 0; r.things.fill(null, 5); return r; }, lowPower: low, flat: FLAT, light: (x, z) => { let s = 0; for (const [a, b] of [[0, 0], [.25, 0], [-.25, 0], [0, .25], [0, -.25]]) s += sunAt(tex.light, x + a, 1, z + b) / 5; return Math.min(1.1, (.35 + 3.6 * s) / sun.intensity); } }); root.add(monks.group); // 灯跟着访客的树荫变，比丘按自己站的地方算
     const place3d = {
-      root, sun, solids, pitch: .02, far: 260, birds: .75, // 刚到时平着看出去，树干往上走出画面
+      root, sun, npcs: monks.group, solids, pitch: .02, far: 260, birds: .75, // 刚到时平着看出去，树干往上走出画面
       update(tms, f) {
-        U.tick.value = tms * .001 % 3600; if (!f) return; const { x, z } = f; open += ((hypot(x - front.x, z - front.z) < 1.9 ? 1.9 : 1) - open) * .08; U.peek.value.set(x, 1.1 + max(0, elevation(x, z)), z, open); stand.update(f);
+        U.tick.value = tms * .001 % 3600; if (!f) return; const { x, z } = f; open += ((hypot(x - front.x, z - front.z) < 1.9 ? 1.9 : 1) - open) * .08; monks.update(tms, f); U.peek.value.set(x, 1.1 + max(0, elevation(x, z)), z, open); stand.update(f);
         let s = 0; for (const [a, b] of [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]]) s += sunAt(tex.light, x + a, 1, z + b) / 5;
         const inside = abs(x) < HALL.hw && abs(z) < HALL.hd || hypot(x - front.x, z - front.z) < 1.6 ? 1 : 0;
         lit += (s * (1 - inside) - lit) * .05; dim += (inside - dim) * .05; sun.intensity = .35 + 3.6 * lit; hemi.intensity = 1.9 - .75 * dim;
       },
-      dispose() { root.removeFromParent(); free(); Object.assign(scene, old); delete scene.userData.ground; if (kept) { renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; renderer.shadowMap.enabled = kept.on; } },
+      dispose() { monks.dispose(); root.removeFromParent(); free(); Object.assign(scene, old); delete scene.userData.ground; if (kept) { renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; renderer.shadowMap.enabled = kept.on; } },
     };
     first?.(place3d); await pause();
     for (const [i, [name, make]] of SITES.entries()) { reseed(100 + i * 7); const S = new Kit(low); await pause.run(make(S)); add(name, S.build(), mat.solid).userData.together = name; await pause(); if (i === 1) more?.(); }

@@ -140,7 +140,7 @@ export function materials(uniforms, low) {
       float gold=0.,far=1.-smoothstep(90.,300.,D);
       if(d<0.&&far>0.){ vec2 q=abs(fract(p/18.+.5)-.5); float a=length(q-.5)-.7071,b=min(abs(length(q-vec2(-.5,.5))-.7071),abs(length(q-vec2(.5,-.5))-.7071)),m=min(abs(a),b)*18.; // 七宝纹：四个圆相扣
         gold=max(line(m,.042),.6*line(m-.26,.014)); float eye=length(q)*18.; gold=max(gold,max(line(eye-1.5,.04),1.-smoothstep(.34,.4,eye))); vec2 s=petal(eye,atan(p.y-floor(p.y/18.+.5)*18.,p.x-floor(p.x/18.+.5)*18.),.4,1.42,8.,0.); if(eye<1.5){ c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe4b9b0)},s.y),smoothstep(0.,.05,s.x)*step(0.,s.y)); k*=.8; }
-        c=mix(c,${glsl(0xdcebf0)},smoothstep(0.,1.5,m-.4)*.22); }
+        c=mix(c,${glsl(0xdcebf0)},smoothstep(0.,1.5,m-.4)*.22); gold*=.3+.7*smoothstep(.36,.6,n1); } // 花纹有疏有密，不是一样的格子铺到底（#787）
       { float rim=max(line(d+1.6,.12),line(d+4.4,.07)),u=fract(atan(p.y,p.x)/${f4(TAU)}*180.)*2.-1.; gold=max(gold,max(rim,line((d+4.1)/2.2-pow(max(0.,1.-u*u),.5),.03)*step(-4.4,d))); } // 边上一圈莲瓣
       { vec2 q=p-${at(HALL)}; float r=length(q); if(r<34.){ float a=atan(q.y,q.x); vec2 s=petal(r,a,15.,25.,32.,0.),t=petal(r,a,8.,17.5,16.,.5); c=mix(c,${glsl(0xeee3d8)},.75); c=mix(c,mix(${glsl(0xfaf2e8)},${glsl(0xa9c9d2)},s.y),smoothstep(0.,.1,s.x)*step(0.,s.y)); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe2b8ae)},t.y),smoothstep(0.,.1,t.x)*step(0.,t.y));
           gold=max(line(r-33.4,.14),max(line(r-30.6,.06),max(line(s.x-.08,.05)*step(0.,s.y)*step(t.x,0.),line(t.x-.08,.05)*step(0.,t.y)))); k*=.72; } } // 圆殿里的地：两圈大莲瓣
@@ -148,7 +148,7 @@ export function materials(uniforms, low) {
       { float r=length(p-vec2(0.,178.)); if(r<10.){ vec2 q=p-vec2(0.,178.); float a=atan(q.y,q.x); vec2 s=petal(r,a,4.,9.4,16.,0.),t=petal(r,a,1.6,6.,12.,.5); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xa9c9d2)},s.y),smoothstep(0.,.1,s.x)*step(0.,s.y)); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe2b8ae)},t.y),smoothstep(0.,.1,t.x)*step(0.,t.y)); gold=max(line(r-9.7,.07),max(line(s.x-.05,.04)*step(0.,s.y)*step(t.x,0.),max(line(t.x-.05,.04)*step(0.,t.y),line(r-1.6,.06)))); k*=.75; } } // 落脚处一朵嵌的莲
       gold*=.86; c=mix(c,${glsl(0xc79a52)},gold); k*=1.-.5*gold;
       vec3 o=c*(.68+${glsl(0xffeed4)}*.42);
-      float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),${glsl(0x7d6876)},shut); k*=1.-.35*shut;
+      float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),vec3(.18,.165,.18),shut*.75); k*=1.-.62*shut;
       // 踩下去是软的：脚边陷下去一点，一圈涟漪慢慢散开（经「足踏則下，舉則還起」）
       float near=distance(p,peek.xz)*step(.5,peek.w); if(peek.w>.5&&near<15.){ float h=0.,dip=0.; for(int i=0;i<${low ? 3 : STEPS};i++){ vec4 s=steps[i]; float t=clock-s.z; if(s.w<=0.||t<0.||t>4.5) continue; float r=length(p-s.xy),x=r-.25-t*1.5; h+=cos(x*7.)*exp(-x*x*3.5)*exp(-t*1.05)*s.w; dip+=exp(-r*r*5.)*exp(-t*2.2)*s.w; }
         o+=h*vec3(.21,.19,.17); k=clamp(k*(1.-h*.45)-dip*.18,0.,1.); o*=1.-.30*dip; }

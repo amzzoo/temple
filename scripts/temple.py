@@ -340,7 +340,7 @@ def hall(bays=7):
     box(0,.4,0,w+2,1.04,10,stone)
     box(0,.98,0,w+2.25,.15,10.2,0xc9baa1)
     stairs(5.6,7.06)
-    box(0,3.2,-1,w,4.5,6,0x371f1a)
+    box(0,3.09,-1,w,4.28,6,0x371f1a)  # 顶到天花板为止，不和它叠面
     for i in range(bays):
         x=3*i-(w-3)/2
         if abs(x)<.1:
@@ -365,7 +365,7 @@ def hall(bays=7):
                     box(0,y,0,.57+l*.54,.17,.49,oak if l%2 else jade)
                     box(0,y+.13,0,.37,.16,.75+l*.58,lacquer)
                     for m in (-1,1): box(m*(.25+l*.26),y+.13,0,.22,.18,.35,red)
-        for y,h,c in [(5.03,.25,lacquer),(5.39,.12,gold),(5.88,.3,jade),(6.12,.25,red)]:
+        for y,h,c in [(5.03,.25,lacquer),(5.39,.12,gold),(5.8625,.265,jade),(6.12,.25,red)]:
             box(0,y,4*s,w+.9,h,.39,c)
     box(0,5.73,0,w,1,8,lacquer)
     for x in range(-bays//2+1,bays//2+1):
@@ -823,7 +823,7 @@ def landscape():
     with part('peak',-80,15,-5.5): paving(20,21,0x938e79)
     with part('platform',88,4,-16.5): paving(28,25,0xbd885d)
     with part('forecourt',141,5,3.5): paving(27,25,0xb1a286)
-    with part('ascent',-24,0,13): steps(10,-10,0,0,0,8,50)
+    with part('ascent',-24,0,13): steps(10,-10,0,0,0,7.988,50)
     with part('pass',-62,8,5): steps(8,-8,5,-6,0,7,40)
     with part('path',unit=.01):
         for i in range(14,129):
@@ -832,6 +832,7 @@ def landscape():
             for j in (-1,0,1):
                 h=ground(i,z+j)
                 q=ground(i+1,z+j)
+                h,q=h+(j+1)*.008,q+(j+1)*.008  # 三行石板相叠的地方错开高低
                 zz=z+j*.83+rand(-.09,.09)
                 sheet([(i,h,zz-.39),(i,h,zz+.39),(i+.98,q,zz+.39),(i+.98,q,zz-.39)],pick([0xbbad8c,0xc7b592,stone]))
         for i in range(-4,12):
