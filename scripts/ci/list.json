@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "trayastrimsa", "name": "hall", "ref": "feat/scene-devas", "views": {"near": {"at": [-10, 46.5], "eye": [-9.2, 4.0, 51], "look": [-13.5, 3.1, 41], "fov": 46}, "face": {"at": [-8, 50], "eye": [-11.4, 5.7, 45.4], "look": [-13.5, 5.5, 41], "fov": 42}, "walk": {"at": [13, 49], "eye": [13, 3, 50], "look": [25, 3.6, 40], "fov": 60}, "front": {"at": [0, 56], "cam": [0.12, 0.04, 8]}}}, {"map": "trayastrimsa", "name": "tree", "ref": "feat/scene-devas", "views": {"wide": {"at": [-142, -136], "eye": [-134, 5, -134], "look": [-160, 5, -150], "fov": 65}, "offer": {"at": [-155, -138], "eye": [-150, 4.2, -143], "look": [-159.5, 4, -144.5], "fov": 50}}}, {"map": "trayastrimsa", "name": "phone", "ref": "feat/scene-devas", "phone": true, "views": {"front": {"at": [-9, 51], "cam": [0.45, 0.05, 7]}}}]}
