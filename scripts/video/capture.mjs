@@ -1,5 +1,5 @@
 // 拍镜头：node scripts/video/capture.mjs <镜头表.mjs> <输出文件夹> [--shots a,b] [--draft] [--force]
-// 一个 Chrome 只拍一张地图的镜头，超过约 100 秒就先关掉、下一次再接着拍；--draft 每个镜头只拍 3 格小图。
+// 一个 Chrome 只拍一张地图的镜头，约 80 秒就先关掉，隔一分多钟再接着拍；--draft 每个镜头只拍 3 格小图。
 // 已经有一个自动化的 Chrome 在跑就等（和 scripts/shot.mjs 同一条规则：#683 同时只能开一个）。
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -8,7 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.resolve(h
 const { WebSocket } = createRequire(repo + '/package.json')('ws'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const argv = process.argv.slice(2), flag = (n) => argv.includes('--' + n), val = (n) => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const [listFile, outDir] = argv, film = (await import(pathToFileURL(path.resolve(listFile)))).default;
-const draft = flag('draft'), only = val('shots')?.split(','), P = 3951, C = 9351, BUDGET = 100_000;
+const draft = flag('draft'), only = val('shots')?.split(','), P = 3951, C = 9351, BUDGET = 78_000, REST = 65_000; // 每次开 Chrome 不超过约 90 秒，两次之间让别人用
 const count = (s) => Math.round(s.secs * 30);
 const frames = (s) => (draft ? [0, .5, 1].map((t) => Math.round(t * (count(s) - 1))) : [...Array(count(s)).keys()]);
 const file = (s, i) => path.join(outDir, s.name, String(i).padStart(4, '0') + '.jpg');
@@ -26,7 +26,7 @@ for (const s of film.shots) {
 const others = () => Number(execFileSync('powershell', ['-NoProfile', '-Command', "@(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -match 'headless|remote-debugging-port' }).Count"]).toString().trim());
 
 async function session(map, shots) {
-  for (let i = 0; others(); i++) { if (i > 40) throw new Error('等了 40 分钟，还有别的 Chrome 在跑'); console.log('别的 Chrome 在跑，等 60 秒'); await sleep(60_000); }
+  for (let i = 0; others(); i++) { if (i > 120) throw new Error('等了两小时，还有别的 Chrome 在跑'); console.log('别的 Chrome 在跑，等 60 秒'); await sleep(60_000); }
   const began = Date.now(), dir = fs.mkdtempSync(path.join(outDir, 'chr-'));
   const app = (await import(pathToFileURL(path.join(repo, 'server/main.js')))).start({ PORT: String(P), HOST: '127.0.0.1', ADMIN_PORT: 'off', QUIET: '1', DATA_DIR: dir + '/data' });
   const chr = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--use-angle=d3d11', '--no-first-run', '--window-size=540,960', '--remote-debugging-port=' + C, '--user-data-dir=' + dir, 'about:blank'], { stdio: 'ignore' });
@@ -42,19 +42,18 @@ async function session(map, shots) {
     await send('Runtime.enable'); await send('Page.enable');
     await send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(here, 'shim.js'), 'utf8') });
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1.5, mobile: false }); // 画大 1.5 倍再缩小，边缘干净
-    await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh` });
+    await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh&go=${map}` });
     await until(`window.__js&&__js.S.status==='live'`, 60);
-    if (map !== 'nalanda') { // 直接从入寺处换图：在这台本机服务器放一个临时入口，照样是服务器的 go
-      const p = app.room.people.get(await ev('__js.S.me')), objects = app.room.maps.nalanda.world.objects;
-      objects.test = { x: p.dx, z: p.dz, reach: 5, to: map }; p.last.go = 0; await ev(`__js.send({t:'go',map:'${map}'})`); await until(`__js.S.map==='${map}'&&__js.S.status==='live'`, 30); delete objects.test;
-    }
+    await until(`__js.S.map==='${map}'`, 30); // ?go= 直接落在那一处（#745）
     await ev('__js.scene.ready.then(()=>1)'); await sleep(map === 'mountain' ? 15_000 : 1500);
     console.log(map, '准备好', Date.now() - began, 'ms');
     let last = null;
     for (const s of shots) {
       const left = frames(s); if (left.every((i) => fs.existsSync(file(s, i)))) continue; // 拍到一半断掉的整个重拍，水和光才接得上
       if (last && Date.now() - began + last * left.length > BUDGET) break;
-      const t0 = Date.now(), info = await ev(`__cap.start(${JSON.stringify(s)},${w},${h},${film.hour ?? 10})`);
+      const start = () => ev(`__cap.start(${JSON.stringify(s)},${w},${h},${film.hour ?? 10})`);
+      if (s.wait) { await start(); for (let i = 0; i < s.wait * 4; i++) { await ev('__cap.step(0)'); await sleep(250); } } // 走近才下载的人物：先站过去等几秒，中间照样走几格（一位载完才载下一位）
+      const t0 = Date.now(), info = await start();
       if (info.people !== 1 || info.placeholder) throw new Error('画面不对：' + JSON.stringify(info)); // 只能有连线的这一个小和尚
       const n = count(s);
       for (let i = 0; i < n; i++) {
@@ -69,8 +68,9 @@ async function session(map, shots) {
 }
 
 if (argv.includes('--one')) await session(todo[0].map, todo.filter((s) => s.map === todo[0].map));
-else for (let guard = 0; guard < 40; guard++) { // 每次另开一个 node：服务器和 Chrome 都从头来
+else for (let guard = 0, fails = 0; guard < 80; guard++) { // 每次另开一个 node：服务器和 Chrome 都从头来
   const next = film.shots.filter((s) => todo.includes(s) && frames(s).some((i) => !fs.existsSync(file(s, i)))); if (!next.length) { console.log('都拍好了'); break; }
-  execFileSync(process.execPath, [fileURLToPath(import.meta.url), listFile, outDir, '--one', '--shots', next.map((s) => s.name).join(','), ...(draft ? ['--draft'] : [])], { stdio: 'inherit' });
-  await sleep(3000); // 让排队的人有机会先用
+  try { execFileSync(process.execPath, [fileURLToPath(import.meta.url), listFile, outDir, '--one', '--shots', next.map((s) => s.name).join(','), ...(draft ? ['--draft'] : [])], { stdio: 'inherit' }); fails = 0; }
+  catch (e) { if (++fails > 3) throw e; console.log('这一次没拍成（多半是和别人同时开），等一下再来'); }
+  await sleep(REST); // 让排队的人先用
 }
