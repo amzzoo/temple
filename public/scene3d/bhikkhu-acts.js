@@ -75,5 +75,47 @@ export function offerPose(p, hold, up = 0, out = 0, dip = 0) {
   for (const [s, m] of [['L', 1], ['R', -1]]) { const h = mul(ry(-m * .25), rx(-1.75 - .25 * up), ry(m * 1.15)); o['arm' + s] = blend(hang(m), { goal: add(at(m), app(h, [-m * .02, -.09, 0]), -1), hand: h, pole: [m * .7, -.7, -.2], fing: rz(-m * .35), tip: rz(-m * .5), thumb: rz(-m * .2) }, ease(0, 1, hold)); }
   o.chest = mul(p.chest ?? I3, rx(.10 * out + .42 * dip)); o.spine = mul(p.spine ?? I3, rx(.56 * dip)); o.pelvis = [(p.pelvis?.[0] ?? 0) + .36 * dip, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0]; o.fore = (p.fore ?? 0) - .10 * dip; o.drop = p.drop + .10 * dip; o.swing = [(p.swing?.[0] ?? 0) - .1 * dip, 0]; o.hold = { garland: put(I3, [0, y + .015, z]) }; return o;
 }
+
+// ---- 打水、洗钵（森林道场）----
+// 井：人站在井边，横竿在身前 BAR.z、高 BAR.y；绳搭在竿上，桶在井里。两手交替拉绳（thai-forest.md「drew water from the well」；形制、秒数是设计）
+export const WELLSIDE = Object.freeze({ z: .95, near: .20, y: 1.60, top: .60, pull: 1.25, strokes: 4 }), LONG = .52;  // top：桶拉到多高；pull：拉一把几秒；LONG：一把拉多长
+const HIGH = [0, 1.25, .465], LOW = [0, .80, .32], lerp3 = lerp;
+const lean = (p, k, turnBy = 0) => ({ ...p, pelvis: [(p.pelvis?.[0] ?? 0) + .20 * k, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0], fore: (p.fore ?? 0) - .05 * k, spine: mul(p.spine ?? I3, ry(turnBy * .5), rx(.18 * k)), chest: mul(p.chest ?? I3, ry(turnBy * .5), rx(.16 * k)) });
+// hither：另一只手去接时，绳把桶带近几米
+// n：拉了几把（小数是正在拉的这一把）；往下放就把 n 倒过来。on：手上绳多少
+export function pullPose(p, n, on = 1, hither = 0) {
+  const k = floor(n), c = n - k, arm = (s) => { const m = s ? -1 : 1, mine = ((k % 2) + 2) % 2 === s, y = ease(0, 1, c), at = mine ? lerp3(HIGH, LOW, y) : add(lerp3(LOW, HIGH, y), [m * .10 * sin(PI * c), 0, -.05 * sin(PI * c)]); const g = grip(m, add(at, [m * .008, 0, 0]), [0, .75, .62], [m * .35, -.35, -1], mine ? 1 : 1 - .6 * sin(PI * c)); g.pole = [m * .8, -.5, -.4]; return blend(hang(m), g, ease(0, 1, on)); };
+  const hold = lerp3(HIGH, LOW, ease(0, 1, c)), o = lean(p, .55 + .45 * ease(0, 1, c), .10 * (k % 2 ? -1 : 1) * sin(PI * c)); o.armL = arm(0); o.armR = arm(1); o.head = mul(o.head ?? I3, rx(.12));
+  const up = [0, WELLSIDE.y, WELLSIDE.z], bucket = WELLSIDE.top - (WELLSIDE.strokes - k - ease(0, 1, c)) * LONG, line = add(hold, up, -1), ring = [0, bucket + .40, WELLSIDE.z - hither], rest = add(up, ring, -1);
+  o.hold = { bucket: put(I3, [0, bucket, WELLSIDE.z - hither]), rope: put(mul(upright(line), [1, 0, 0, 0, hypot(...line), 0, 0, 0, 1]), up), tail: put(mul(upright(rest), [1, 0, 0, 0, hypot(...rest), 0, 0, 0, 1]), ring) }; return o;
+}
+// 提着桶：右手的提梁在 at；swing 桶晃多少。take 0–1：从井上接过来
+export const HANDLE = .395, SIDEWAYS = [-.262, .80, .06];
+export function carryPose(p, take = 1, sway = 0) {
+  const at = lerp3([0, WELLSIDE.top + HANDLE + .10 * ease(0, .4, take), WELLSIDE.z - WELLSIDE.near - .30 * ease(0, .5, take)], SIDEWAYS, ease(.3, 1, take)), o = lean(p, (1 - ease(.35, 1, take)) * 2.2, 0), r = grip(-1, at, [0, 0, 1], [-.1, 1, -.1], .95); r.pole = [-.7, -.2, -.7];
+  o.spine = mul(o.spine, rz(.05 * ease(.5, 1, take))); o.armR = r; o.armL = hang(1); o.hold = { bucket: put(rx(sway), add(at, app(rx(sway), [0, -HANDLE, 0]))) }; return o;
+}
+// 倒进缸里：t 秒，一共 POUR 秒；桶从身边提到缸口，左手托桶底
+export const POUR = 7;
+export function pourPose(p, t) {
+  const k = ease(.2, 1.9, t) * (1 - ease(5.2, POUR - .2, t)), tip = ease(1.9, 3.2, t) * (1 - ease(4.6, 5.6, t)), at = lerp3(SIDEWAYS, [-.03, 1.08, .40], k), m = rx(1.75 * tip), o = lean(p, 1.95 * k), r = grip(-1, at, mul_z(m), [-.35, .8, -.6], .95); r.pole = [-.9, -.1, -.5];
+  const body = put(m, add(at, app(m, [0, -HANDLE, 0]))), under = add(add(at, app(m, [0, -HANDLE, 0])), app(m, [.09, .09, -.05])); o.armR = r; o.armL = blend(hang(1), { goal: add(under, [.03, .03, -.13]), hand: mul(rx(-1.35 + 1.0 * tip), ry(1.45)), pole: [.9, -.3, -.4], ...loose(1) }, k);
+  const lip = add(at, app(m, [0, -HANDLE + .26, .12])), flow = ease(.45, .8, tip) * (1 - ease(4.3, 4.9, t)); o.head = mul(o.head ?? I3, rx(.14 * k));
+  o.hold = { bucket: body, stream: put(flow > .02 ? [flow * 1.9, 0, 0, 0, -(lip[1] - .34), 0, 0, 0, flow * 1.9] : [0, 0, 0, 0, 0, 0, 0, 0, 0], lip) }; return o;
+}
+const mul_z = (m) => [m[2], m[5], m[8]];
+// 蹲着洗钵：缸分饮水、洗脚、洗钵（传）；勺水入钵、转着钵擦内壁、倒掉、再来一次、拭干。t 秒，一轮 RINSE 秒
+export const RINSE = 66, POT = Object.freeze([-.50, 0, .30]), LADLE_AT = [-.50, .47, .44];
+export function rinsePose(at, t, breath = 0) {
+  const b = (a, z, d = .9) => ease(a, a + d, t) * (1 - ease(z - d, z, t)), scoop = [2, 30], out = [23, 45], rub = max(b(9, 22), b(37, 44)), dry = b(48, 60, 1.2), tilt = max(b(out[0], out[0] + 4, 1.1), b(out[1], out[1] + 3, 1));
+  let l = LADLE_AT, lt = 0, take = 0; for (const s of scoop) { const u = t - s; if (u < 0 || u > 7) continue; take = ease(0, .9, u) * (1 - ease(6, 7, u)); const dip = ease(.9, 1.7, u) * (1 - ease(1.8, 2.6, u)), over = ease(2.5, 3.5, u) * (1 - ease(5, 6, u)); l = lerp(add(LADLE_AT, [0, -.13 * dip, -.10 * dip]), [-.07, .56, .40], over); lt = ease(3.4, 4.3, u) * (1 - ease(4.8, 5.4, u)); }
+  const spin = rub > 0 ? t * 1.1 : 0, bowlAt = add([.03, .40 + .05 * tilt, .37], [.05 * tilt, .02 * dry, .10 * tilt]), bowlTurn = mul(rx(.10 + 1.7 * tilt), ry(spin)), a = t * 3.1, inside = add(bowlAt, [-.02 + .045 * cos(a), .035, -.01 + .045 * sin(a)]);
+  const under = { goal: add(bowlAt, app(rx(1.7 * tilt), [.115, -.035, -.075])), hand: mul(rx(1.7 * tilt), ry(.5), rx(-1.25), ry(1.35)), pole: [.9, -.2, -.3], fing: rz(-.42), tip: rz(-.5), thumb: rz(-.25) };
+  const knee = { goal: [-.23, .47, .16], hand: mul(rx(-1.0), ry(1.2)), pole: [-.9, 0, -.4], ...loose(-1) }, ladle = put(mul(rz(1.5 * lt), rx(-.35)), l), grab = grip(-1, add(l, app(rx(-.35), [0, .02, -.26])), [0, .35, .94], [-.5, .5, -.8], .95); grab.pole = [-.9, .1, -.4];
+  const wipe = { goal: add(inside, [-.045, .10, -.06]), hand: mul(rz(-.25), rx(-.55), ry(1.0)), pole: [-.9, .2, -.3], fing: rz(.35), tip: rz(.5), thumb: rz(.2) }, right = blend(blend(knee, grab, take), wipe, max(rub, dry));
+  const foot = (m) => grounded({ x: at.x + cos(at.yaw) * .135 * m, y: at.y, z: at.z - sin(at.yaw) * .135 * m, yaw: at.yaw + m * .32 }, .10), bow = .10 + .05 * max(rub, dry) + .10 * take;
+  return { ...at, sway: 0, drop: .93 - .29, fore: -.17, pelvis: [.34, 0, 0], spine: rx(.30 + bow), chest: rx(.24 + bow * .6 + .006 * sin(breath * 1.6)), neck: rx(.10), head: rx(.14), armL: under, armR: right, footL: foot(1), footR: foot(-1), swing: [0, 0], cloth: .90,
+    hold: { bowl: put(bowlTurn, bowlAt), ladle, towel: dry > .05 ? put(mul(rx(.3), ry(a * .2)), add(inside, [0, .03, 0])) : put(I3, [.40, .02, .20]) } };
+}
 // 几个姿势之间换过去：手脚一起慢慢移（两边都要是「手去够一点」的写法才换手）
 export { lerp, unit, min };

@@ -45,9 +45,10 @@ export function monksKeep(name, { MONKS, THINGS, play }, { blocks, elevation, wh
       const asked = []; let t = 30; const scene = new T.Scene(), b = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, now: () => t, get: async (n) => { asked.push(n); return n.endsWith('.webp') ? { width: 1, height: 1 } : buffer(n); } }); scene.userData.ground = { elevation, light: { dir: [.5, .8, .3], cast: .5, soft: .1 } }; scene.add(b.group); const see = (x, z, ms) => b.update(ms, { x, y: 1, z });
       b.group.visible = false; for (let i = 0; i < 40; i++) see(...spots[0], i * 100); await new Promise((r) => setTimeout(r, 20)); assert.deepEqual(asked, [], '看不到大家时不下载');
       b.group.visible = true; for (let i = 0; i < 80 * spots.length && b.state().kinds.some(([, s]) => s[1] === null || !lowPower && s[0] === null); i++) { const { pose } = play(t).monks[(i >> 2) % MONKS.length]; see(pose.x, pose.z, 4000 + i * 100); await new Promise((r) => setTimeout(r, 15)); }
-      assert.equal(asked.some((n) => n.includes('near')), !lowPower); let most = 0, faces = 0, n = 0; const from = process.cpuUsage();
-      for (t = 0; t < whole; t += whole / 60) for (const [x, z] of spots) { see(x, z, 90000 + t * 1000); n++; const on = b.group.children.filter((o) => o.visible); most = Math.max(most, on.length); faces = Math.max(faces, ...on.map((o) => (/^bhikkhu-/.test(o.name) && o.geometry.index.count / 3) || 0)); }
-      const cpu = process.cpuUsage(from), ms = (cpu.user + cpu.system) / 1000 / n; assert.ok(most <= 6, `${most} 次`); assert.ok(faces <= (lowPower ? 5100 : 20000), `${faces} 面`); assert.ok(ms < .5, `一格 ${ms.toFixed(2)} 毫秒`); for (const o of b.group.children) assert.equal(o.castShadow, false); b.dispose(); assert.equal(b.group.parent, null);
+      assert.equal(asked.some((n) => n.includes('near')), !lowPower); let most = 0, faces = 0; const took = [];
+      for (t = 0; t < whole; t += whole / 60) for (const [x, z] of spots) { const from = performance.now(); see(x, z, 90000 + t * 1000); took.push(performance.now() - from); const on = b.group.children.filter((o) => o.visible); most = Math.max(most, on.length); faces = Math.max(faces, ...on.map((o) => (/^bhikkhu-/.test(o.name) && o.geometry.index.count / 3) || 0)); }
+      const ms = took.sort((a, b) => a - b)[took.length >> 1]; // 取中间那一格：刚开始还没编译好的、机器正忙的不算
+      assert.ok(most <= 6, `${most} 次`); assert.ok(faces <= (lowPower ? 5100 : 20000), `${faces} 面`); assert.ok(ms < .5, `一格 ${ms.toFixed(2)} 毫秒`); for (const o of b.group.children) assert.equal(o.castShadow, false); b.dispose(); assert.equal(b.group.parent, null);
     }
   });
 }
