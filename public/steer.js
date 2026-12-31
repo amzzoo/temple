@@ -2,7 +2,7 @@
 // 不另外加协议：按下、转向、放开时各送一个普通的 move（到这个方向上走得到的最远点 / 停在原地），
 // 服务器和各个画面本来就照 WALK_SPEED 从此刻的位置走过去（航位推算，ARCHITECTURE §3.2 的做法），所以流量和点地面走一样。
 import { WORLD, FLY_UP } from './shared/rules.js';
-import { clearPath, walkable, glide, flownAt, groundAt } from './shared/room.js';
+import { clearPath, walkable, glide, flownAt, groundAt, topAt } from './shared/room.js';
 
 // 键 → 方向（相对镜头）：前 / 后 / 左 / 右
 export const STEER_KEYS = {
@@ -67,14 +67,18 @@ export function createPilot({ me, yaw, held, send, ms, turned, now = () => perfo
     }
     if (was && t - last < ms()) return;
     const from = up ? c : { ...c, h: floor }, stand = walkable(c.x, c.z);
-    if ((lift > 0 && from.h > WORLD.flyHigh - .1) || (lift < 0 && from.h - floor < 1.3 && (dir || !stand))) lift = 0; // 到顶了；到底了
+    if ((lift > 0 && from.h > topAt(c.x, c.z) - .1) || (lift < 0 && from.h - floor < 1.3 && (dir || !stand))) lift = 0; // 到顶了；到底了
     const change = !was || was.lift !== lift || !was.dir !== !dir || (dir && turned(dir, was.dir));
     if (!change && !was.slide && !(dir && far(c, { x: p.dx, z: p.dz }) < NEAR_END)) return;
-    const h = lift > 0 ? WORLD.flyHigh : lift < 0 ? cm(floor + 1) : from.h;
-    let run = dir && flyAhead(from, dir, h, was?.slide), slide = !!dir && (!run || run.slide);
+    const h = lift > 0 ? topAt(c.x, c.z) : lift < 0 ? cm(floor + 1) : from.h;
+    let down = false, run = dir && flyAhead(from, dir, h, was?.slide), slide = !!dir && (!run || run.slide);
+    if (dir && !lift && WORLD.flyTop && (!run || run.slide || far(c, run) < AHEAD / 2)) { // 前面不能飞这么高（海边往海里飞）：低下去接着往前
+      const low = Math.min(...[10, 30, 60].map((d) => topAt(c.x + dir.x * d, c.z + dir.z * d))), dive = low < from.h - .1 && flyAhead(from, dir, low, false);
+      if (dive && !dive.slide && far(c, dive) > (run && !run.slide ? far(c, run) : 0) + 1) { run = dive; slide = false; down = true; }
+    }
     if (lift > 0 && run?.slide) run = null; // 前面是墙、又按着升高：贴着墙直着上去，上面空了再往前
     if (lift > 0 && dir && !run && glide(from, { x: c.x, z: c.z, h }, WORLD).h - from.h < .2) { lift = 0; run = flyAhead(from, dir, from.h, true); slide = true; } // 在檐下升不上去：先平着飞出来
-    const m = run ? { x: run.x, z: run.z, ...(lift ? { h } : {}) } : lift > 0 ? { h } : lift < 0 ? (stand ? { x: cm(c.x), z: cm(c.z), land: true } : { h }) : {};
+    const m = run ? { x: run.x, z: run.z, ...(lift ? { h } : down ? { h: run.h } : {}) } : lift > 0 ? { h } : lift < 0 ? (stand ? { x: cm(c.x), z: cm(c.z), land: true } : { h }) : {};
     const same = !change && aim && ['x', 'z', 'h'].every((k) => m[k] === aim[k] || Math.abs(m[k] - aim[k]) < 1);
     was = { dir, lift, slide, took };
     if (!same) post(m, t); // 一样的就不送：前面最远就是现在要去的地方

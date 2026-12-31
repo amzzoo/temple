@@ -7,69 +7,80 @@ import { clamp, orbit } from './geom.js';
 
 import { guides, walkingControls, districts } from './sutra-path.js';
 
-export const titles = '四天王天 三十三天 夜摩天 兜率天 乐变化天 他化自在天 梵众天 梵辅天 大梵天 少光天 无量光天 极光净天 少净天 无量净天 遍净天 无云天 福生天 广果天 无烦天 无热天 善现天 善见天 色究竟天 海底龙宫 七宝池 见宝塔 福爱天 无想天 三阶入海 阿修罗宫 善法堂 云处游行地'.split(' ');
-const namesEn = ['Four Great Kings','Thirty-three','Yāma','Tuṣita','Delighting in creation','Mastering others’ creations','Brahmā’s retinue','Brahmā’s ministers','Great Brahmā','Limited radiance','Boundless radiance','Radiant purity','Limited purity','Boundless purity','All-pervading purity','Cloudless','Born of merit','Great fruit','Untroubled','Unheated','Well-manifest','Clear-sighted','Highest form','Ocean dragon palace','Lotus pools','The jeweled stupa','Love of merit','Non-percipient beings','Descent into the sea','Asura palace','Hall of Good Counsel','Cloud grove'];
+// 号码固定，不重排（sutra.json、近景、步行都用它）。1 不在下拉单里，只给忉利天的 ?compare 用；没有的号码是新场景已经做了、拿掉的
+export const COMPARED=1;
+const names = {
+  1:['三十三天','Thirty-three'],
+  6:['梵众天','Brahmā’s retinue'], 7:['梵辅天','Brahmā’s ministers'], 8:['大梵天','Great Brahmā'], 9:['少光天','Limited radiance'], 10:['无量光天','Boundless radiance'], 11:['极光净天','Radiant purity'],
+  12:['少净天','Limited purity'], 13:['无量净天','Boundless purity'], 14:['遍净天','All-pervading purity'], 15:['无云天','Cloudless'], 16:['福生天','Born of merit'], 17:['广果天','Great fruit'],
+  18:['无烦天','Untroubled'], 19:['无热天','Unheated'], 20:['善现天','Well-manifest'], 21:['善见天','Clear-sighted'], 22:['色究竟天','Highest form'],
+  24:['七宝池','Lotus pools'], 25:['见宝塔','The jeweled stupa'], 26:['福爱天','Love of merit'],
+  27:['无想天','Non-percipient beings'], 29:['阿修罗宫','Asura palace'], 31:['云处游行地','Cloud grove'],
+};
+export const titles = Object.fromEntries(Object.entries(names).map(([i,[zh]])=>[i,zh]));
+// 网址 ?realm=七宝池：下拉单里没有的名字查不到，回传 -1
+export const sceneNamed = name => +(Object.keys(titles).find(i=>+i!==COMPARED&&titles[i]===name) ?? -1);
 const range=(start,end)=>Array.from({length:end-start+1},(_,i)=>i+start);
 export const orders = [
   range(6,22),
   [...range(6,14),16,26,17,27,18,19,21,20,22],
 ];
 const spans=[.5,1,1.5,2,4,8,16,32,64,125,250,500,1000,2000,4000,8000,16000];
-export const sources = [
-  ['俱舍论 · 八','阿毘達磨俱舍論/卷008'],['俱舍论 · 十一','阿毘達磨俱舍論/卷011'],
-  ['楞严经 · 九','楞嚴經/卷09'],['长阿含经 · 十二','長阿含經_(分卷)/卷十二'],['长阿含经 · 十八','長阿含經_(分卷)/卷十八'],
-  ['正法念处经 · 四十','正法念處經/卷40'],['观弥勒菩萨上生兜率天经','佛說觀彌勒菩薩上生兜率天經'],
-  ['长阿含经 · 二十二','長阿含經_(分卷)/卷二十二'],['起世经 · 九','起世經/09'],
-  ['海龙王经 · 请佛品','佛說海龍王經/卷03'],['阿弥陀经','佛说阿弥陀经'],['法华经 · 见宝塔品','妙法蓮華經/11'],
-  ['长阿含经 · 二十','長阿含經_(分卷)/卷二十'],['俱舍论记 · 八','俱舍論記/卷008'],
-  ['观无量寿佛经','佛說觀無量壽佛經'],['起世经 · 六','起世經/06'],
-  ['起世经 · 五','起世經/05'],['起世经 · 七','起世經/07'],
-  ['长阿含经 · 典尊经','https://buddhaspace.org/agama3/3.html'],
-  ['北京市文物局 · 四大天王','https://wwj.beijing.gov.cn/bjww/wwjzzcslm/1731063/1731066/djs/1731072/1731325/index.html'],
-  ['华严经 · 十地品','大方廣佛華嚴經八十卷/34'],
-  ['法华经文句纂要 · 一','https://cbetaonline.dila.edu.tw/X0599'],
-  ['正法念处经 · 三十七','正法念處經/卷37'],
-  ['正法念处经 · 三十九','正法念處經/卷39'],
-];
-export const detail=[
-  ['四方六城，北方独有三城。东持国、南增长、西广目、北多闻。殿侧为水生花池。琵琶、剑、蛇、伞取自汉地造像。',12,3,17,19],
-  ['帝释居善见城。四方各八城，合三十三。选「三十三城」看全图，选分城后可从城门入境步行。',1,15,17,21],
-  ['一切观察山的爱见池中，牟修楼陀天王临七重栏角峰。另选「云处游行地」看树铃、莲鬘与金银地色。',5,22],
-  ['弥勒居摩尼殿，戴宝冠，坐莲华师子座。四角生莲，帐悬宝铃，天众坐花座听法。',6,1],
-  ['天众受用自己变化的妙境。莲华与宝阁在各自身前显现，花与阁的形制为示意。',1],
-  ['天众受用他者所化的妙境。前庭演示他化，后殿取《华严经·十地品》的摩尼宝藏殿法会。',1,20],
-  ['梵众相伴而住。梵众、梵辅、大梵同属初静虑。',0,2],
-  ['随顺律仪，辅佐梵王。画面将天众列于高台四周。',0,2],
-  ['大梵王统摄梵众。以高台和围绕的天众表现主从关系。',0,2,7],
-  ['二静虑之初，心澄寂而生光。以身旁初起的微光表现。',2],
-  ['光明交映，照向十方。环形光幕取自琉璃映照的意象。',2],
-  ['《楞严经》称光音天。参照《起世经》和《长阿含经》，天众自身发光，乘空而行。',2,7,8],
-  ['三静虑之初。以渐次展开的光环表现圆光成音。',2],
-  ['清净之境延展无际，身心轻安。远处台阁与天际相接。',2],
-  ['身心与世界皆趋圆净。天众与周围景物同沐一色清光。',2,12],
-  ['依《俱舍论》卷八，这是第四静虑的第一处。此处采用无云天幕示意。',0,1],
-  ['舍离苦乐，净福现前。画面以平稳的光与天众表现。',2],
-  ['净光与福德圆明。此处依天名组织光轮与台阁。',2],
-  ['五净居之一。以相向静立的天众表现不再争竞。',0,2],
-  ['五净居之一。天众远离热恼。冷色为本景的表现手法。',0,2],
-  ['五净居之一。以层层清光表现妙见显现，无所障碍。',2],
-  ['五净居之一。以开阔视野表现十方澄明、没有尘翳。',2],
-  ['色界最高处。以层层向外扩展的光轮表现色法的边际。',0,2],
-  ['大殿以绀琉璃和紫磨金交饰。佛与大众就座，海龙王亲自行供。下海行列另见「三阶入海」。',9],
-  ['池底铺金沙，四边有阶道。青、黄、赤、白四种莲华各放同色光，白鹤立于岸边。',10,14],
-  ['七宝塔涌出，住在空中。塔户开启，释迦牟尼佛与多宝如来分座，宝树下诸佛来集。',11],
-  ['《楞严经》卷九列于福生天之后。以和缓交融的光环表现舍心圆融。',2],
-  ['《楞严经》在此另列无想天。以静止的天众表现经文所说的心虑止息。',2],
-  ['三道宝阶从海边通到龙宫。佛行中阶，菩萨居右，声闻居左，梵天在空中持盖。',9],
-  ['须弥山东，大海之下。设摩婆帝宫城有七重城壁，中心是七头会处，柱下王座左右各十六席。',16],
-  ['善见城内，诸天在此集会议法。青琉璃地中央立宝柱，帝释座两边各十六小天王座。四王入会与梵童子另据《典尊经》。',15,18],
-  ['夜摩天 · 云处游行地。新生天子见林中天女戴莲鬘、着彩衣，来至身旁围绕。金色与银玻璃色的地面分布在林间和池畔。',22],
-];
+export const sources = {
+  0:['俱舍论 · 八','阿毘達磨俱舍論/卷008'],
+  1:['俱舍论 · 十一','阿毘達磨俱舍論/卷011'],
+  2:['楞严经 · 九','楞嚴經/卷09'],
+  7:['长阿含经 · 二十二','長阿含經_(分卷)/卷二十二'],
+  8:['起世经 · 九','起世經/09'],
+  10:['阿弥陀经','佛说阿弥陀经'],
+  11:['法华经 · 见宝塔品','妙法蓮華經/11'],
+  12:['长阿含经 · 二十','長阿含經_(分卷)/卷二十'],
+  14:['观无量寿佛经','佛說觀無量壽佛經'],
+  15:['起世经 · 六','起世經/06'],
+  16:['起世经 · 五','起世經/05'],
+  17:['起世经 · 七','起世經/07'],
+  21:['法华经文句纂要 · 一','https://cbetaonline.dila.edu.tw/X0599'],
+  22:['正法念处经 · 三十七','正法念處經/卷37'],
+  23:['正法念处经 · 三十九','正法念處經/卷39'],
+};
+export const detail={
+  1:['帝释居善见城。四方各八城，合三十三。选「三十三城」看全图，选分城后可从城门入境步行。',1,15,17,21],
+  6:['梵众相伴而住。梵众、梵辅、大梵同属初静虑。',0,2],
+  7:['随顺律仪，辅佐梵王。画面将天众列于高台四周。',0,2],
+  8:['大梵王统摄梵众。以高台和围绕的天众表现主从关系。',0,2,7],
+  9:['二静虑之初，心澄寂而生光。以身旁初起的微光表现。',2],
+  10:['光明交映，照向十方。环形光幕取自琉璃映照的意象。',2],
+  11:['《楞严经》称光音天。参照《起世经》和《长阿含经》，天众自身发光，乘空而行。',2,7,8],
+  12:['三静虑之初。以渐次展开的光环表现圆光成音。',2],
+  13:['清净之境延展无际，身心轻安。远处台阁与天际相接。',2],
+  14:['身心与世界皆趋圆净。天众与周围景物同沐一色清光。',2,12],
+  15:['依《俱舍论》卷八，这是第四静虑的第一处。此处采用无云天幕示意。',0,1],
+  16:['舍离苦乐，净福现前。画面以平稳的光与天众表现。',2],
+  17:['净光与福德圆明。此处依天名组织光轮与台阁。',2],
+  18:['五净居之一。以相向静立的天众表现不再争竞。',0,2],
+  19:['五净居之一。天众远离热恼。冷色为本景的表现手法。',0,2],
+  20:['五净居之一。以层层清光表现妙见显现，无所障碍。',2],
+  21:['五净居之一。以开阔视野表现十方澄明、没有尘翳。',2],
+  22:['色界最高处。以层层向外扩展的光轮表现色法的边际。',0,2],
+  24:['黄金为地。池底纯是金沙，隔着水看得见；四边阶道由金、银、琉璃、颇梨合成。青、黄、赤、白四种莲华各放同色光，白鹤立于岸边。水深和颜色是画面的选择。',10,14],
+  25:['七宝塔从地涌出，住在空中，高五百由旬，纵广二百五十由旬，画面照二比一、见方。塔户开启，多宝佛分半座给释迦牟尼佛，两佛同坐一座，宝树下诸佛来集。塔的层数和样式经文没有写，是设计。',11],
+  26:['《楞严经》卷九列于福生天之后。以和缓交融的光环表现舍心圆融。',2],
+  27:['《楞严经》在此另列无想天。以静止的天众表现经文所说的心虑止息。',2],
+  29:['须弥山东，大海之下。设摩婆帝宫城有七重城壁，中心是七头会处，柱下王座左右各十六席。',16],
+  31:['夜摩天 · 云处游行地。新生天子见林中天女戴莲鬘、着彩衣，来至身旁围绕。金色与银玻璃色的地面分布在林间和池畔。',22],
+};
 export function sequence(edition) {
   const form=orders[edition];
-  return [range(0,5),[31],form.slice(0,3),form.slice(3,6),form.slice(6,9),form.slice(9),[28,23,29,30,24,25]];
+  return [form.slice(0,3),form.slice(3,6),form.slice(6,9),form.slice(9),[31,29,24,25]];
 }
-const hues = [0x355886,0xb25831,0x59508c,0x90485b,0x31797e,0x733d87,0xa16f44,0x966438,0x8c4f2f,0x3c5081,0x376da5,0x378598,0x466890,0x57828d,0x609196,0x477da2,0x91724c,0x987157,0x6879a2,0x437f99,0x667499,0x438697,0x8879a0,0x03445c,0x15827d,0x68467c,0x6c718e,0x51678b,0x376c88,0x06263c,0x434a89,0x45778c];
+const hues = {
+  1:0xb25831,
+  6:0xa16f44, 7:0x966438, 8:0x8c4f2f, 9:0x3c5081, 10:0x376da5, 11:0x378598,
+  12:0x466890, 13:0x57828d, 14:0x609196, 15:0x477da2, 16:0x91724c, 17:0x987157,
+  18:0x6879a2, 19:0x437f99, 20:0x667499, 21:0x438697, 22:0x8879a0,
+  24:0x15827d, 25:0x68467c, 26:0x6c718e,
+  27:0x51678b, 29:0x06263c, 31:0x45778c,
+};
 
 function haloTexture() {
   const c=document.createElement('canvas');
@@ -81,8 +92,8 @@ function haloTexture() {
 }
 
 // 落花的景；远处用简化模型的构件（人脸近了才换细的，见 lens.js）
-const PETALS=[3,23,24,25,28];
-const FAR=new Set(['attendant','celestial','indra','naga','brahma','singer0','singer1','singer2']);
+const PETALS=[24,25];
+const FAR=new Set(['attendant','celestial','indra','brahma','singer0','singer1','singer2']);
 export function partsOf(layout,i){
   const need=new Set(PETALS.includes(i)?['petal']:[]);
   for(const [name] of layout){need.add(name);if(FAR.has(name))need.add(name+'Far');}
@@ -129,11 +140,13 @@ export function scripture(cv,renderer,on) {
           w*=.52+.48*sin(q.y*14.+sin(q.x*5.)+clock*1.03);
           diffuseColor.rgb=mix(vec3(.018,.26,.29),vec3(.12,.64,.64),.38+.26*vein+.25*w);
           diffuseColor.rgb+=vec3(.29,.54,.5)*pow(w,6.);
+          diffuseColor.a=.27+.45*pow(w,6.); // 只有七宝池的水（water）是透的，照得见底下的金沙
         }`);
   };
   const glow=haloTexture();
   const faces=faceDetail(12);
   const skin=fabric.clone();skin.flatShading=false;
+  const water=fabric.clone();Object.assign(water,{transparent:true,depthWrite:false,onBeforeCompile:fabric.onBeforeCompile});
   const lightMaterials=new Map();
   function shine(parent,color,x,y,z,size) {
     if (!lightMaterials.has(color)) lightMaterials.set(color,new T.SpriteMaterial({map:glow,color,transparent:true,opacity:.61,blending:T.AdditiveBlending,depthWrite:false}));
@@ -210,7 +223,7 @@ export function scripture(cv,renderer,on) {
     if (run!==generation) return;
     index=i;
     color.value.setHex(hues[i]);
-    const ocean=i===23||i===29;
+    const ocean=i===29;
     waterLight.value=ocean?.87:0;
     sea.value=ocean?1:0;
     scene.fog=new T.FogExp2(hues[i],ocean?.022:i===1?.004:.016);
@@ -243,27 +256,23 @@ export function scripture(cv,renderer,on) {
         batches.get(name).push(row);
         continue;
       }
-      const soft=/^(singer|vajra|dragonQueen|parrot|peacock|king|indra|seated|maitreya|brahma|celestial|naga|attendant|prince|lord|hearer|guardianSeat|whiskBearer|teacher|disciple|server|lotus|lily|sunlotus|aqua|groveTree|divineTree|gemPillar|bloom|fountain)/.test(name);
-      const mesh=new T.Mesh(kit.get(name).geometry,soft?skin:fabric);
+      const soft=/^(singer|parrot|peacock|indra|seated|brahma|celestial|attendant|prince|lord|lotus|lily|sunlotus|aqua|groveTree|divineTree|gemPillar)/.test(name);
+      const mesh=new T.Mesh(kit.get(name).geometry,name==='poolWater'?water:soft?skin:fabric);
       if (kit.has(name+'Far'))faces.watch(mesh,kit.get(name+'Far').geometry,k*.404,1.74);
       mesh.position.set(x,y,z);
       mesh.scale.setScalar(k); mesh.rotation.y=angle;
       display.add(mesh);
       mesh.receiveShadow=!soft;
-      mesh.castShadow=!['base','gemfloor','disc','terrace','asuraWall','meru','islet'].includes(name) && Math.hypot(x,z)<13;
-      if (['indra','seated','maitreya','brahma','celestial','naga','attendant'].includes(name)) {
+      mesh.castShadow=!['base','gemfloor','disc','terrace','asuraWall','meru','islet','goldEarth','poolWater'].includes(name) && Math.hypot(x,z)<13;
+      if (['indra','seated','brahma','celestial','attendant'].includes(name)) {
         shine(mesh,i===11?0x87efff:0xffd77c,0,1.86,-.22,i===10 || i===11?3.4:1.67);
       }
       const lotus={aqua:0x45e8ff,lily:0xfff8f1,sunlotus:0xffbd32,lotus:0xff567f}[name];
       if (lotus) shine(mesh,lotus,0,.28,0,1.93);
-      if(name==='brahmaYouth') shine(mesh,0xffec95,0,.79,-.13,2.63);
-      if (name==='teacher') shine(mesh,0xfff3b5,0,1.77,-.23,2.83);
-      if (name==='maitreya') shine(mesh,0xffffff,0,1.976,.319,.34);
       if (name==='gemPillar') shine(mesh,0x68ebff,0,8.3,0,2.32);
-      if (/^(bloom|singer|dragonQueen|aroma|crane|parrot|peacock|server)/.test(name)) move.push({name,mesh,x,y,z,k,angle});
-      if (name==='jewel') shine(mesh,0x72ffff,0,0,0,3.6);
-      if (name==='pavilion' && i!==0) shine(mesh,0xffcf75,0,4.08,-1.16,4.5);
-      if (['jewel','lily','lotus','brahma','disc'].includes(name)) move.push({name,mesh,x,y,z,k,angle});
+      if (/^(singer|crane|parrot|peacock)/.test(name)) move.push({name,mesh,x,y,z,k,angle});
+      if (name==='pavilion') shine(mesh,0xffcf75,0,4.08,-1.16,4.5);
+      if (['brahma','disc'].includes(name)) move.push({name,mesh,x,y,z,k,angle});
     }
     for(const [name,rows] of batches){
       const mesh=new T.InstancedMesh(kit.get(name).geometry,fabric,rows.length);
@@ -291,16 +300,11 @@ export function scripture(cv,renderer,on) {
       return;
     }
     const i=index;
-    center.set(0,i===25?4.85:i===0?1.52:2.49,0);
-    Object.assign(view,{yaw:i===0?.66:i===1?-.61:i===23?.61:.37,pitch:i<2?.55:i===24?.46:i===23?.547:i===25?.17:.25,dist:i<2?30:i===25?26:i===23?24:21});
+    center.set(0,i===25?7.1:2.49,0);
+    Object.assign(view,{yaw:.37,pitch:i===24?.46:.25,dist:21});
     if(i===1)Object.assign(view,{yaw:-.274,pitch:.573,dist:37.2});
-    if(i===4)Object.assign(view,{yaw:.489,pitch:.354,dist:20.86});
-    if(i===5){center.set(0,2.89,-2.919);Object.assign(view,{yaw:.151,pitch:.245,dist:19.745});}
-    if(i===23) Object.assign(view,{yaw:.41,pitch:.447,dist:20});
-    if(i===25) Object.assign(view,{yaw:.114,pitch:.136,dist:20});
-    if(i===28) {center.set(0,2.44,3.24);Object.assign(view,{yaw:2.166,pitch:.31,dist:13.67});}
-    if(i===29||i===30) Object.assign(view,{yaw:i===29?.52:-.57,pitch:i===29?.635:.512,dist:i===29?30:25});
-    if(i===30)center.y=3.29;
+    if(i===25) Object.assign(view,{yaw:.114,pitch:.136,dist:24});
+    if(i===29) Object.assign(view,{yaw:.52,pitch:.635,dist:30});
     if(i===31){center.y=1.21;Object.assign(view,{yaw:0,pitch:.705,dist:10.36});}
   }
   function travel(entry){
@@ -328,36 +332,7 @@ export function scripture(cv,renderer,on) {
     for (const {name,mesh,x,y,z,k,angle} of move) {
       if (['crane','parrot','peacock'].includes(name)) mesh.rotation.y=angle+.23*Math.sin(time*.58+x);
       if (name.startsWith('singer')) mesh.rotation.y=angle+.095*Math.sin(time*1.38+x);
-      if (name==='dragonQueen') mesh.position.y=y+.096*Math.sin(time*.84+x);
-      if (name==='aroma') {
-        const u=(time*.122+Math.abs(x)*.075)%1;
-        const r=index===5?.78+.41*u:1;
-        mesh.position.set(x*r,y+.64*u,z*r);
-        mesh.scale.setScalar(k*Math.sin(Math.PI*u));
-        mesh.rotation.y=angle+time*.61;
-      }
-      if (name==='server') mesh.rotation.x=.117+.124*Math.sin(time*.83);
       if (name==='brahma' && index===11) mesh.position.y=y+.76+.43*Math.sin(time+x);
-      if (name.startsWith('bloom')) {
-        const u=(time*.122+Math.abs(x)*.075)%1, v=Math.sin(Math.PI*u);
-        mesh.scale.setScalar(k*(.12+.99*v));
-        mesh.rotation.y=angle+time*.45;
-        const f=index===5?.78+.41*u:1;
-        mesh.position.set(x*f,y+.131+.257*v,z*f);
-      }
-      if (name==='jewel') {
-        const u=(time*.27+1)%1;
-        mesh.rotation.y=time*.43;
-        if (index===4 || index===5) {
-          mesh.scale.setScalar(k*Math.sin(u*Math.PI));
-          const f=index===5?.68+u*.54:1;
-          mesh.position.set(x*f,y+.23*Math.sin(u*Math.PI),z*f);
-        }
-      }
-      if (index===2 && (name==='lily'||name==='lotus')) {
-        const v=.71+.29*Math.sin(time*.87);
-        mesh.scale.set(k*v,k*(1.39-v*.42),k*v);
-      }
       if (name==='disc' && index>=9 && index<=12) {
         mesh.rotation.z=time*.14;
         if(index===12)mesh.scale.setScalar(k*(1+.123*Math.sin(time*1.4)));
@@ -408,12 +383,12 @@ export function scripture(cv,renderer,on) {
   on(cv,'lostpointercapture',()=>{drag=null;});
   function zoom(factor) { if(!walk.active)view.dist=clamp(view.dist*factor,closeUp?.71:4.8,index===1?181:53); }
   on(cv,'wheel',e=>{if(active)zoom(Math.exp(e.deltaY*.001));},{passive:true});
-  return {open,zoom,frame,choose,travel,held,on, cities:()=>districts(layouts[1]),
+  return {open,zoom,frame,choose,travel,held,on, cities:()=>districts(layouts[COMPARED]),
     dispose(release){
       observe.disconnect();this.close();release(scene);
       gone=true;kit.forEach(({geometry})=>geometry.dispose());
       lightMaterials.forEach(m=>m.dispose());
-      glow.dispose();fabric.dispose();skin.dispose();
+      glow.dispose();fabric.dispose();skin.dispose();water.dispose();
     },press:walk.press,get position(){return walk.position;},
     close(){generation++;active=false;drag=null;walk.stop();renderer.shadowMap.needsUpdate=true;},
     get active(){return active;}};
@@ -426,10 +401,10 @@ export function bindScripture(viewer, chinese, onOpen, onClose) {
   const bar=$('#sutra'), picker=$('#realm'), edition=$('#edition');
   let current=0, selection=[], serial=0;
   const title=i=>chinese() ? (i===11 && edition.selectedIndex===1?'光音天':titles[i]) : namesEn[i];
-  function groups(){
+  function groups(only){
     const zh=chinese(), alt=edition.selectedIndex;
-    const categories=sequence(alt);
-    const labels=zh?['欲界六天','夜摩天 · 分地','色界 · 初禅','色界 · 二禅','色界 · 三禅','色界 · 四禅','经中胜境']:['Desire','Yāma · places','Form I','Form II','Form III','Form IV','Sutra scenes'];
+    const categories=only?[[only]]:sequence(alt);
+    const labels=only?['?compare']:zh?['色界 · 初禅','色界 · 二禅','色界 · 三禅','色界 · 四禅','经中胜境']:['Form I','Form II','Form III','Form IV','Sutra scenes'];
     selection=categories.flat();
     picker.replaceChildren();
     categories.forEach((ids,j)=>{
@@ -486,7 +461,7 @@ export function bindScripture(viewer, chinese, onOpen, onClose) {
     });
   }
   function cityMenu(){
-    city.hidden=current!==1;
+    city.hidden=current!==COMPARED;
     if(city.hidden)return;
     city.replaceChildren(new Option(chinese()?'善见城与分城':'City gates',''));
     const list=viewer.cities();
@@ -499,7 +474,7 @@ export function bindScripture(viewer, chinese, onOpen, onClose) {
   }
   async function show(i){
     entry=null;city.hidden=true;
-    $('#edition').hidden=i<6||i===31;
+    $('#edition').hidden=i===COMPARED||i===31;
     const id=++serial;
     current=i;
     picker.value=String(i);
@@ -577,6 +552,6 @@ export function bindScripture(viewer, chinese, onOpen, onClose) {
   return i=>{
     if (i>=26 && i<=27) edition.selectedIndex=1;
     if (i===15) edition.selectedIndex=0;
-    groups();show(i);
+    groups(i===COMPARED&&i);show(i);
   };
 }

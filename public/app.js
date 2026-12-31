@@ -46,7 +46,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, flownAt, takeLeg, glide, landRoute, groundAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, nearObject, airborne } from './shared/room.js';
+import { posAt, flownAt, takeLeg, glide, landRoute, groundAt, topAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, nearObject, airborne } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -231,7 +231,7 @@ let effectsPanel = scene.effects ? mountEffectsPanel($('#effectsPanel'),scene.ef
 // 山水和经景的程序走到才下载（#676）；下载好以前快照先留着（public/hold.js）
 let mountainKit = null, realmKit = null;
 const loadMountain = () => Promise.all([import('./scene3d/mountain.js'), import('./scene3d/sutra.js')])
-  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.titles.indexOf(qp.get('realm')); });
+  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.sceneNamed(qp.get('realm')); });
 // 天上各处（#694）：走路的画面共用 realm.js，地方本身各一个模块；模块还没有或下载不到，realm.js 用简单的地面顶替
 const loadRealm = () => import('./scene3d/realm.js').then((k) => { realmKit = k; });
 const REALMS = {
@@ -648,7 +648,7 @@ const Act = {
     if (!WORLD.fly) return toast(t('fly_no'));
     if (inAir()) return walker.tag() === 'land' ? undefined : land();
     const c = here(S.people.get(S.me));
-    flyOn([{ h: Math.min(WORLD.flyHigh, Math.round((groundAt(c.x, c.z) + FLY_UP) * 100) / 100) }]);
+    flyOn([{ h: Math.min(topAt(c.x, c.z), Math.round((groundAt(c.x, c.z) + FLY_UP) * 100) / 100) }]);
   },
   gassho: () => doAct('gassho'),
   muyu: () => doAct('muyu'),
@@ -995,7 +995,7 @@ const trailNotes={
   summit:['七层塔东侧有僧人安坐。坐禅仪写在闲静处敷坐物、正身端坐。山形取意终南山。','《敕修百丈清规》卷五 · 坐禅仪','https://zh.wikisource.org/wiki/敕修百丈清规/第五卷'],
   grove:['从讲席往北，房前有经行道，井屋在北面两舍之间。分房人条记井屋、经行处与树下，房舍位置和井架形制为示意。','《摩诃僧祇律》卷三十四','https://zh.wikisource.org/wiki/摩訶僧祇律/卷第_34'],
   stupa:['石门的三道横梁参考桑奇大塔东门。看绕塔者行进时，塔始终在右侧。门朝向和浮雕按场地简化。','桑奇东门正面照片','https://commons.wikimedia.org/wiki/File:Sanchi,stupa_1,torana_east,_front.JPG'],
-  shore:['从草甸向湖山望去。桑顶寺位于羊卓雍措湖畔山坡，南面旧湖床成为草原。岸线距离、草石为游览设计。','山南市旅游发展局 · 桑顶寺','https://lyfzj.shannan.gov.cn/zjsn/jdjs/201112/t20111208_36611.html'],
+  shore:['从草甸向湖山望去。桑顶寺建在伸进羊卓雍措的半岛小山上，高出湖面约九十米。草原、岸线距离、草石为游览设计。','维基百科（英文）· Samding Monastery','https://en.wikipedia.org/wiki/Samding_Monastery'],
   tibet:['红白殿与湖坡取意桑丁寺。西侧廊下，人物右手拨转经筒，行进方向参考另一处寺院的实景。','西藏文旅 · 类乌齐寺经廊','https://wlt.xizang.gov.cn/xwzx_69/wlyw/dsdt/201912/t20191219_126595.html'],
 };
 // 导航面板在山水寺院多出来的：这一处的七个景点、全程步行、旧版的经中境（只列真场景里没有的，四处）

@@ -1,7 +1,7 @@
 // 龙宫的地图：照海龙王经卷三，三道宝阶从海边下到海底的大殿；处处走得到、走得回来
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNaga, elevation, FLY_HIGH, SEA, FLOOR, STAIRS, REST, DECKS, DAIS, HALL, THRONE, CORAL, PEARLS, SIDES, SIDE_AT, KIOSK, CITY, TREE, SHORE, ROWS, PALACES, COLUMNS, GATE } from '../shared/naga.js';
+import { buildNaga, elevation, FLY_HIGH, SKY, SEA, FLOOR, STAIRS, REST, DECKS, DAIS, HALL, THRONE, CORAL, PEARLS, SIDES, SIDE_AT, KIOSK, CITY, TREE, SHORE, ROWS, PALACES, COLUMNS, GATE } from '../shared/naga.js';
 import { walkable, clearPath, findPath, flyRoute, glide } from '../shared/room.js';
 import { WALK_SPEED } from '../shared/rules.js';
 
@@ -31,8 +31,8 @@ test('一路往下：海边在海面以上，半路的平台和海底在海面�
   for (const d of DECKS) for (const [side, half, run] of d.steps) { const [ux, uz] = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[side], edge = ux ? d.hw : d.hd; for (const t of [0, half - .5]) for (let o = -.2, y0 = null; o <= run + .3; o += .1) { const y = elevation(d.x + ux * (edge + o) + Math.abs(uz) * t, d.z + uz * (edge + o) + Math.abs(ux) * t); if (y0 !== null) assert.ok(Math.abs(y - y0) < .08, `${d.key} ${side} ${o}`); y0 = y; } } // 阶上没有断口
 });
 
-test('飞：从半路的平台、城里都能起飞；升上去就过得了宫、大殿；最高头顶也在海面以下；不能从海边飞下来、飞上去', () => {
-  assert.ok(w.fly && w.flyHigh === FLY_HIGH); assert.ok(FLY_HIGH + 1.8 < SEA - 1); let seed = 7, tried = 0, went = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+test('飞：从半路的平台、城里都能起飞；升上去就过得了宫、大殿；城里最高头顶也在海面以下；海边和城里之间不能一段直着飞到', () => {
+  assert.ok(w.fly && w.flyHigh === SKY && w.flyTop(0, 56) === SKY && w.flyTop(0, REST.z0) === FLY_HIGH && w.flyTop(0, -200) === FLY_HIGH); assert.ok(FLY_HIGH + 1.8 < SEA - 1); let seed = 7, tried = 0, went = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const go = (a, b) => !!flyRoute({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }, w);
   assert.ok(!go([0, 56], [0, -120])); assert.ok(!go([0, -120], [0, 40])); for (const [a, b] of [[[0, -18], [0, -120]], [[0, -120], [0, -18]], [[0, -120], [0, -165]], [[0, -165], [0, -240]], [[36, -126], [-36, -126]], [[45, -150], [45, -240]]]) assert.ok(go(a, b), `${a} → ${b}`);
   const low = { x: 0, z: -120, h: FLOOR + 4 }; assert.ok(!glide(low, { ...low, z: -240 }, w).clear, '低低地飞：大殿挡着'); assert.ok(glide({ ...low, h: FLY_HIGH }, { ...low, z: -240, h: FLY_HIGH }, w).clear, '升到顶：从大殿上面过');

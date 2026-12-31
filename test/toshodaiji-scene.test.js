@@ -61,6 +61,16 @@ test('镜头：门、廊、堂里转一圈，不钻进墙里', () => {
   assert.ok(n > 250); assert.ok(cut <= n * .04, `${cut}/${n} ${seen.slice(0, 12).join(' ')}`);
 });
 
+test('金堂的三手先：第三跳由斜伸的尾垂木挑着，头伸出檐桁外，一层托一层到桁底；东塔还是两跳平伸', async () => {
+  const { reach3, ODARUKI: o } = await import('../public/scene3d/toshodaiji-hall.js'), far = (g) => { g.computeBoundingBox(); return g.boundingBox; };
+  for (const low of [false, true]) {
+    const g = reach3(low), p = g.attributes.position, ray = new T.Raycaster(), m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide })), top = (z, x = 0) => { ray.set(new T.Vector3(x, 3, z), new T.Vector3(0, -1, 0)); return ray.intersectObject(m).map((h) => h.point.y); };
+    assert.ok(Math.abs(far(g).max.z - o.nose) < .08, String(far(g).max.z)); const tip = Math.max(...top(o.at)); assert.ok(Math.abs(tip - 1.285) < .02, String(tip)); // 桁底 1.275
+    const a = Math.max(...top(1.85)), b = Math.max(...top(1.35)); assert.ok(a < b - .2 && a < 1.0, `外低里高 ${a} ${b}`); const under = Math.min(...top(o.at)); assert.ok(under > .5 && under < .65, `第三跳底下只有尾垂木 ${under}`); assert.ok(p.count > 100);
+  }
+  assert.ok(far(reach3(true, 1, 1, 2)).max.z < 1.4);
+});
+
 test('跑得动；不用下载模型；只有叶子才挖洞；没有灯和像；离开时放干净', () => {
   assert.equal(asked, 0); assert.ok(KODO.y > 0);
   for (const [low, most] of [[false, 320000], [true, 200000]]) {
