@@ -7,7 +7,7 @@ import { DEEP, ICE, LAMP, LAPIS, ROSE, RUBY, SHELL, TEAL, around, bloom, cast, c
 
 const { PI } = Math, H = PALACE.half, F = PALACE.front, STEP = PALACE.steps, TOP = 6.2;
 export function carve(low = false, size = low ? 512 : 1024) { // size：花纹一张多大
-  const N = (a, b) => (low ? b : a), q2 = N(2, 1), q1 = N(1, 0), base = new Shape(), house = new Shape(), side = new Shape(), TILE = plate('tile', 1), SEA = 0x2560bb, PURE = plate('grain', .5, 'stone', 0xfffaf0);
+  const N = (a, b) => (low ? b : a), q2 = N(2, 1), q1 = N(1, 0), base = new Shape(), house = new Shape(), side = new Shape(), TILE = plate('tile', 1), SEA = 0x2a68cc, EAVE = { band: chased('frieze'), drip: cast, soffit: plate('lozenge', .28, 'inlay', 0xa8502c) }, PURE = plate('grain', .5, 'stone', 0xfffaf0);
 
   // ---------- 三层台：琉璃、金、银，一层比一层收；正面一圈立体的仰莲 ----------
   base.tag('台', () => { for (const [i, [r, y0, y1, ink]] of [[H, 0, 2.2, SEA], [H - 2.6, 2.2, 4.3, cast], [H - 5.2, 4.3, TOP, SHELL]].entries()) {
@@ -30,22 +30,22 @@ export function carve(low = false, size = low ? 512 : 1024) { // size：花纹�
   const hall = (m, tiers, o) => { let y = 0; const last = tiers.length - 1; tiers.forEach(([hw, h, rise, hd = hw], i) => { // 和 traya-palaces.js 的 tower 同一条算式
     const up = tiers[i + 1], over = hw * .2 + h * .16, fine = !i && o.door, th = Math.max(.24, hw * .02), y0 = y + h + (fine ? h * .06 : 0), f = o.faces(i), tx = up ? up[0] * 1.02 : hw * .05, tz = up ? (up[3] ?? up[0]) * 1.02 : hd * .05;
     m.tag('楼' + (o.door ? i : ''), () => m.at(shift(0, y, 0), () => storey(m, { rich: true, hw, hd, h, bays: o.bays(i), posts: o.posts?.(i) ?? o.bays(i), core: .77, q: f[0], faces: f, wins: o.wins, light: o.light ?? LAMP, glaze: 1, arms: 1, sets: N(i > 2 ? 0 : o.sets ?? 2, 0), body: o.body, post: o.post, slab: h * .09, railing: (o.door ? i : !low) ? h * .17 : 0, door: fine, beam: LAPIS, heads: fine, out: h * .16, hat: h * .026 + y0 - y - h - th + rise * .24, edge: -.2, step: f[0] ? hw * .5 : hw * 2, lip: hd * .04, r: Math.min(hw * .035 + h * .012, .62) })));
-    m.tag('檐' + (o.door ? i : ''), () => roof(m, { ex: hw + over, ez: hd + over, tx, tz, tx0: hw * .96, tz0: hd * .96, y0, y1: y + h + rise, bow: fine ? 1.62 : low && o.door ? 1.395 : 1.42, lift: rise * .28 + over * .12 }, { q: f[0], rest: fine ? N(1, 0) : 0, tile: TILE, thick: th, roll: N(.75, 1.2), tiles: .6, inner: rise * .24, sides: [0], tip: .5, bell: i < 2, chime: th * 1.4 })); y += h + rise;
+    m.tag('檐' + (o.door ? i : ''), () => roof(m, { ex: hw + over, ez: hd + over, tx, tz, tx0: hw * .96, tz0: hd * .96, y0, y1: y + h + rise, bow: fine ? 1.62 : low && o.door ? 1.395 : 1.42, lift: rise * .28 + over * .12 }, { q: f[0], rest: fine ? N(1, 0) : 0, tile: TILE, ...EAVE, thick: th, roll: N(.75, 1.2), tiles: .6, inner: rise * .24, sides: [0], tip: .5, bell: i < 2, chime: th * 1.4 })); y += h + rise;
   }); const s = tiers[last][0] * .22 * o.top; m.at(shift(0, y - s * .3, 0), () => finial(m, s, o.gem, N(1, 0))); };
-  house.at(shift(0, TOP, -2), () => (hall(house, [[19, 14, 5, 17], [15, 11, 4.6, 13.4], [11.4, 9.6, 4.4], [8, 8, 4], [5, 6.6, 6]], { door: true, body: SHELL, post: RUBY, gem: ROSE, top: 1.7, wins: N(3, 1), bays: (i) => N([[9, 5], [7, 5], [5, 3], [3, 3], [3, 3]], [[5, 3], [5, 3], [3, 3], [3, 1], [1, 1]])[i], faces: (i) => (low ? [i ? 0 : 1, 0, 0, 0] : [[2, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]][i]) })));
+  house.at(shift(0, TOP, -2), () => (hall(house, [[19, 14, 5, 17], [15, 11, 4.6, 13.4], [11.4, 9.6, 4.4], [8, 8, 4], [5, 6.6, 6]], { door: true, body: 0xf2dfbd, post: RUBY, gem: ROSE, top: 1.7, wins: N(3, 1), bays: (i) => N([[9, 5], [7, 5], [5, 3], [3, 3], [3, 3]], [[5, 3], [5, 3], [3, 3], [3, 1], [1, 1]])[i], faces: (i) => (low ? [i ? 0 : 1, 0, 0, 0] : [[2, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]][i]) })));
   // 门厅：柱、门、楣、檐口一段，看得最近
   house.at(shift(0, TOP, 19.5), () => house.tag('门厅', () => {
     storey(house, { rich: true, hw: 7, hd: 3.4, h: 9.6, bays: [5, N(5, 1)], core: .6, q: q2, faces: N([2, 1, 0, 1], [1, 0, 0, 0]), wall: cast, post: LAPIS, slab: .86, railing: 0, door: true, beam: LAPIS, heads: true, out: 1.4, lip: .28, r: .36, glaze: q1 });
-    roof(house, { ex: 9.2, ez: 5.2, tx: 4, tz: .3, tx0: 6.8, tz0: 3.2, y0: 9.95, y1: 14, lift: 1.4 }, { q: q2, rest: 0, tile: TILE, thick: .42, roll: N(.5, 1), tiles: .5, inner: .2, sides: [0], tip: .5 }); house.at(shift(0, 13.8, 0), () => finial(house, .9, ICE, q1));
+    roof(house, { ex: 9.2, ez: 5.2, tx: 4, tz: .3, tx0: 6.8, tz0: 3.2, y0: 9.95, y1: 14, lift: 1.4 }, { q: q2, rest: 0, tile: TILE, ...EAVE, thick: .42, roll: N(.5, 1), tiles: .5, inner: .2, sides: [0], tip: .5 }); house.at(shift(0, 13.8, 0), () => finial(house, .9, ICE, q1));
     for (const x of [-1, 0, 1]) house.at(facing(x * 4.3, 8.72, 3.4 - .2), () => bloom(house, x ? .5 : .66, { q: q1, h: .2, mid: leaf(TEAL), heart: x ? LAPIS : RUBY })); // 楣上的花
   }));
 
   // ---------- 四角的楼、飞廊 ----------
-  for (const x of [-1, 1]) for (const z of [-1, 1]) side.at(shift(x * 23.6, TOP, z * 23.2 - .4), () => (hall(side, [[4, 9.4, 2.6], [3.2, 7.6, 2.4], [2.3, 6, 3.4]], { sets: z > 0 ? 2 : 0, body: 0xd4ecf2, post: LAPIS, gem: ICE, top: 1.5, high: true, wins: 1, posts: () => (z > 0 ? N([3, 3], [2, 2]) : [2, 2]), bays: () => (z > 0 && !low ? [2, 2] : [1, 1]), faces: (i) => (!low && z > 0 && !i ? [1, 0, 0, 0] : [0, 0, 0, 0]) })));
+  for (const x of [-1, 1]) for (const z of [-1, 1]) side.at(shift(x * 23.6, TOP, z * 23.2 - .4), () => (hall(side, [[4, 9.4, 2.6], [3.2, 7.6, 2.4], [2.3, 6, 3.4]], { sets: z > 0 ? 2 : 0, body: 0xb4d6d6, post: LAPIS, gem: ICE, top: 1.5, high: true, wins: 1, posts: () => (z > 0 ? N([3, 3], [2, 2]) : [2, 2]), bays: () => (z > 0 && !low ? [2, 2] : [1, 1]), faces: (i) => (!low && z > 0 && !i ? [1, 0, 0, 0] : [0, 0, 0, 0]) })));
   for (const e of [-1, 1]) for (const [y, w, hh] of [[TOP, 19, 7], [18, 19, 5]]) side.at(shift(e * 23.6, y, -.4), () => side.tag('飞廊', () => {
     plank(side, -1.7, hh - .5, -w, 1.7, hh, w, cast, { face: set(RUBY, 'frieze') }); plank(side, -1.5, 0, -w, 1.5, .5, w, cast, { face: chased('scroll') });
     if (y < 7) for (const q of [-1, 1]) side.at(shift(q * 1.2, .5, 0, q * PI / 2), () => { pane(side, -w, 0, w, hh - 1, 0, plate('diaper', .6, 'inlay', SHELL), { ao: [.9, .5] }); for (let i = 0, n = N(7, 2); i < n; i++) side.at(shift(-w + (i + .5) * w * 2 / n, .3, 0), () => window(side, 2.4, hh - 2, { q: 0, fill: lattice(1), out: .12 })); });
-    roof(side, { ex: 2.5, ez: w, tx: .2, tz: w - 1, tx0: 1.4, tz0: w - .4, y0: hh + .2, y1: hh + 1.8, lift: .12 }, { q: 0, tile: TILE, thick: .2, roll: .6, inner: .1, tip: .15 });
+    roof(side, { ex: 2.5, ez: w, tx: .2, tz: w - 1, tx0: 1.4, tz0: w - .4, y0: hh + .2, y1: hh + 1.8, lift: .12 }, { q: 0, tile: TILE, ...EAVE, thick: .2, roll: .6, inner: .1, tip: .15 });
   }));
   return { parts: { base: base.done(), house: house.done(), side: side.done() }, map: maps(size, Object.keys(LAYER).map((k) => (k === 'brocade' ? 'net' : k)).concat('lozenge'), ['grain', 'scroll', 'diaper', 'frieze', 'petal', 'net', 'tile', 'lozenge']), faces: base.faces + house.faces + side.faces, stats: { ...base.stats, ...house.stats, ...side.stats } };
 }
