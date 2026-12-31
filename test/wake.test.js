@@ -30,6 +30,21 @@ test('额度恢复时间：照提示里的时区找下一个那一刻；读不�
   assert.strictEqual(resetAt('resets 10pm (Not/AZone)', now), null);
 });
 
+// 等记录里出现 re。机器忙时一个子进程光启动就要几秒：只要记录还在往下写就接着等，15 秒没有动静才算卡住，最多 60 秒
+async function waitLog(logf, re) {
+  const t0 = Date.now(); let seen = '', moved = t0;
+  for (;;) {
+    const text = fs.existsSync(logf) ? fs.readFileSync(logf, 'utf8') : '', now = Date.now();
+    if (re.test(text)) return text;
+    if (text !== seen) { seen = text; moved = now; }
+    if (now - moved > 15000 || now - t0 > 60000) assert.fail(`等不到 ${re}：\n${text || '(没有 log)'}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+const exited = (p) => new Promise((r) => (p.exitCode !== null ? r(p.exitCode) : p.on('exit', r)));
+// 分离出去的程序（不是我们的子进程）自己退出了没有
+async function gone(pid) { for (let i = 0; i < 600; i++) { try { process.kill(pid, 0); } catch { return; } await new Promise((r) => setTimeout(r, 50)); } assert.fail(`${pid} 一直没有退出`); }
+
 function tmpTodo(text) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'wake-'));
   const f = path.join(d, 'todo.txt');
@@ -61,7 +76,7 @@ test('idle-rewake：新挂上的一个接手，旧的自己退出；没有待办
     return new Promise((res) => p.on('exit', (code) => res(code)));
   };
   const first = run();
-  await new Promise((r) => setTimeout(r, 300));
+  await waitLog(path.join(d, 'rewake.log'), /armed/); // 第一个真的挂上了才挂第二个，不然谁新谁旧说不准
   const second = run();
   assert.strictEqual(await first, 0); // 被接手
   fs.writeFileSync(f, '做 A\n');
@@ -143,13 +158,13 @@ test('端到端：压缩震荡时不叫醒，状态恢复后才叫', async () =>
   setJob(h, 'c57b1269', { state: 'blocked', tempo: 'active', detail: 'Autocompact is thrashing: x' });
   const p = spawn(process.execPath, [path.join(W, 'idle-rewake.mjs')], { env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), TICK_MS: '100', WAKE_ASSUME_ALIVE: '1' } });
   p.stdin.end(JSON.stringify({ hook_event_name: 'Stop' }));
-  let code = null; p.on('exit', (c) => { code = c; });
-  await new Promise((r) => setTimeout(r, 1200));
-  assert.strictEqual(code, null); // 还在等，没叫
+  const logf = path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log');
+  await waitLog(logf, /hold .*thrashing/); // 看到震荡了，才开始算「没叫」
+  await new Promise((r) => setTimeout(r, 1200)); // 证明没发生只能真的等：闲满要的 300 ms 的四倍
+  assert.strictEqual(p.exitCode, null); // 还在等，没叫
   setJob(h, 'c57b1269', { state: 'done', tempo: 'idle' });
-  await new Promise((r) => { if (code !== null) r(); else p.on('exit', r); });
-  assert.strictEqual(code, 2);
-  assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /hold .*thrashing[\s\S]*rewake/);
+  assert.strictEqual(await exited(p), 2);
+  assert.match(fs.readFileSync(logf, 'utf8'), /hold .*thrashing[\s\S]*rewake/);
 });
 
 test('端到端：会话进程被收回（闲满 60 分钟）就用 claude --resume <会话 ID> --bg 在原 ID 上叫回来', async () => {
@@ -168,20 +183,13 @@ else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
   p.stdin.end(JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-old', cwd: h }));
   const code = await new Promise((r) => p.on('exit', r));
   assert.strictEqual(code, 0); // 不是 exit 2：会话已经不在，改用 resume
-  const a = JSON.parse(fs.readFileSync(calls, 'utf8').trim());
+  const a = JSON.parse((await waitLog(calls, /\n/)).trim()); // 假 claude 是分离的，忙时比 hook 晚写完
   assert.deepStrictEqual(a.slice(0, 3), ['--resume', 'sess-after-clear', '--bg']); // 用 job 现在的会话 ID（清空后会变）
   assert.match(a[3], /还有 1 件任务/);
   assert.match(fs.readFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log'), 'utf8'), /resume .*process gone/);
 });
 
 // #444 7343090743：等满 MAX_MS（正式是 23 小时）不能就此没人管。这里缩短成 400 ms 做确定性回归；真的 23 小时长测另记
-async function waitLog(logf, re, ms = 15000) {
-  const t0 = Date.now();
-  while (!(fs.existsSync(logf) && re.test(fs.readFileSync(logf, 'utf8')))) {
-    if (Date.now() - t0 > ms) assert.fail(`等不到 ${re}：\n${fs.existsSync(logf) ? fs.readFileSync(logf, 'utf8') : '(没有 log)'}`);
-    await new Promise((r) => setTimeout(r, 50));
-  }
-}
 for (const alive of [false, true]) {
   test(`端到端：等满 MAX_MS 交给接班的；之后进来待办，${alive ? '会话进程还在就不 resume，pause 后接班的退出' : '进程不在了由接班的 resume'}`, async () => {
     const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 200 } });
@@ -201,20 +209,29 @@ else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
     await waitLog(logf, /max wait, handoff[\s\S]*armed \S+ relay/);
     fs.writeFileSync(todo, '做 A\n'); // 23 小时以后才进来的待办
     if (!alive) {
-      await waitLog(logf, /resume .*process gone/);
-      await waitLog(calls, /--resume/); // log 先写，假 claude 稍后才记下参数
-      const a =JSON.parse(fs.readFileSync(calls, 'utf8').trim());
+      const relay = /resume (\d+)-.*process gone/.exec(await waitLog(logf, /resume .*process gone/))[1];
+      const a = JSON.parse((await waitLog(calls, /\n/)).trim()); // log 先写，假 claude 稍后才记下参数
       assert.deepStrictEqual(a.slice(0, 3), ['--resume', 'sess-1', '--bg']);
       assert.match(a[3], /还有 1 件任务/);
+      await gone(Number(relay)); // resume 之后接班的自己退出
+      assert.strictEqual(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 1, '只叫回来一次');
     } else {
       await waitLog(logf, /relay \S+: session process alive/);
       assert.ok(!fs.existsSync(calls), '进程还在：不能 resume，免得叫出副本');
+      fs.writeFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'pause'), ''); // 接班的看到 pause 就退出；正好在两个接班的中间放，也要记一笔
+      const end = /paused\/removed.* (\d+)(-\d+)?\n/.exec(await waitLog(logf, /paused\/removed.*\n/));
+      await gone(Number(end[1])); assert.ok(!fs.existsSync(calls), '停了以后也不能 resume');
     }
-    fs.writeFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'pause'), ''); // 收尾：接班的看到 pause 就退出
-    if (alive) await waitLog(logf, /paused\/removed/);
-    await new Promise((r) => setTimeout(r, alive ? 0 : 3500)); // resume 之后接班的 3 秒内自己退出
   });
 }
+
+for (const how of ['pause', 'remove']) test(`接班的还没挂上就${how === 'pause' ? '放了 pause' : '取消登记'}：不挂、不叫，记录里看得出是停了`, () => {
+  const { h, todo, env } = fakeHome({ c57b1269: { idleMs: 0 } }), dir = path.join(h, 'wake', 'state', 'c57b1269'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(todo, '做 A\n'); const input = path.join(dir, 'rewake.input.json'); fs.writeFileSync(input, JSON.stringify({ hook_event_name: 'Stop', session_id: 's' }));
+  if (how === 'pause') fs.writeFileSync(path.join(dir, 'pause'), ''); else fs.writeFileSync(path.join(h, 'wake', 'config.json'), '{"jobs":{}}');
+  const r = spawnSync(process.execPath, [path.join(W, 'idle-rewake.mjs')], { env: { ...env, CLAUDE_JOB_DIR: path.join(h, 'jobs', 'c57b1269'), WAKE_HANDOFF_INPUT: input, TICK_MS: '10' }, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0); assert.match(fs.readFileSync(path.join(dir, 'rewake.log'), 'utf8'), /^\S+ paused\/removed before relay armed, exit \d+\n$/); assert.ok(!fs.existsSync(path.join(dir, 'rewake.lock')));
+});
 
 for (const how of ['pause', 'remove']) {
   test(`端到端：挂上以后维护者${how === 'pause' ? '放了 pause 档' : '取消登记（--remove）'}，就不叫、也不 resume（#462 Fable：人工停止后不复活）`, async () => {
@@ -232,7 +249,7 @@ else fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(a) + '\\n');`);
     });
     p.stdin.end(JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-1', cwd: h }));
     const logf = path.join(h, 'wake', 'state', 'c57b1269', 'rewake.log');
-    while (!(fs.existsSync(logf) && /armed/.test(fs.readFileSync(logf, 'utf8')))) await new Promise((r) => setTimeout(r, 50)); // 等它真的挂上（机器忙时启动慢，固定等会偶发失败）
+    await waitLog(logf, /armed/); // 等它真的挂上（机器忙时启动慢，固定等会偶发失败）
     if (how === 'pause') fs.writeFileSync(path.join(h, 'wake', 'state', 'c57b1269', 'pause'), '');
     else fs.writeFileSync(path.join(h, 'wake', 'config.json'), JSON.stringify({ jobs: {} }));
     const code = await new Promise((r) => p.on('exit', r));
@@ -293,12 +310,12 @@ function clearHome(todoText, clearCfg) {
 }
 
 test('端到端自动清：安全断点先 claude stop <job>，再用 job 原来的 session id resume "/clear"；没开 clear 的 job 什么都不做', async () => {
-  const { h, calls, run, logf } = clearHome('等：CI\n', { idleMs: 300 });
+  const { h, todo, calls, run, logf } = clearHome('做 A\n', { idleMs: 300 });
   assert.strictEqual(run('aa8ed493').status, 0);
   assert.strictEqual(fs.existsSync(path.join(h, 'wake', 'state', 'aa8ed493', 'clear.log')), false); // 没开 clear：连记录都没有
-  const t0 = Date.now();
-  assert.strictEqual(run('c57b1269').status, 0); // hook 本身马上结束，不挡会话
-  assert.ok(Date.now() - t0 < 5000);
+  assert.strictEqual(run('c57b1269').status, 0); // hook 本身马上结束，不挡会话：还有能做的事，看门的不会清完，hook 要是等它就回不来
+  await waitLog(logf, /armed/); assert.strictEqual(fs.existsSync(calls), false);
+  fs.writeFileSync(todo, '等：CI\n');
   await waitLog(logf, /resumed/);
   const a = fs.readFileSync(calls, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepStrictEqual(a, [['stop', 'c57b1269'], ['--resume', 'sess-original', '--bg', '/clear']]); // 用 job 原来的 id：新 id 会另开 job
