@@ -32,10 +32,10 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   for (const { name, form, list, ground, round } of pieces(fin, low)) { const g = await fin.smooth(form.done(), { pack: ['shine', 0, 8], ground, refine: 0, shade: .6, voxels: 2.5e5, turned: true }); many(name, g, round ? mat.round : mat.jewel, list); small.push([g, list]); }
   many('ropes', F.rope(low), mat.rope, F.ropeRows().map(([x, z, t, l]) => at(x, 0, z, t, [l, 1, 1])));
   { const n = F.nets(low); add('net', F.ribbons(n.lines), mat.net, 2); const hue = new T.Color(), spots = (list, colors) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(list.flat()), 4)); g.setAttribute('hue', new T.InstancedBufferAttribute(new Float32Array(list.flatMap((_, i) => hue.setHex(colors[i % colors.length]).toArray())), 3)); g.instanceCount = list.length; return g; };
-    add('beads', spots(n.beads, BEADS), mat.bead, 4).frustumCulled = false;
-    add('glow', spots([[HALO.x - 2, HALO.y, 0, 19], [GATE.x, 4.6, 0, 11], [SUN.x, 7, SUN.z, 17], [SUN.x, 20, SUN.z, 9], [SUN.x, 30, SUN.z, 5], [MOON.x, 7, MOON.z, 17], [MOON.x, 20, MOON.z, 9], [MOON.x, 30, MOON.z, 5]], [0xfff0cc, 0xffeecb, 0xffa844, 0xffa844, 0xffc870, 0xbcd8ff, 0xbcd8ff, 0xe2f0ff]), mat.glow, 1).frustumCulled = false; }
-  add('aura', new T.PlaneGeometry(24, 24).rotateY(Math.PI / 2), mat.aura, 2).position.set(HALO.x + .15, HALO.y, 0);
-  add('flame', F.ribbons(F.flameNet(low)), mat.flame, 3).position.set(HALO.x, HALO.y, 0);
+    add('beads', spots(n.beads, BEADS), mat.bead, 3).frustumCulled = false;
+    add('glow', spots([[HALO.x - 2, HALO.y, 0, 19], [GATE.x, 4.6, 0, 11], [SUN.x, 7, SUN.z, 17], [SUN.x, 20, SUN.z, 9], [SUN.x, 30, SUN.z, 5], [MOON.x, 7, MOON.z, 17], [MOON.x, 20, MOON.z, 9], [MOON.x, 30, MOON.z, 5]], [0xfff0cc, 0xffeecb, 0xffa844, 0xffa844, 0xffc870, 0xbcd8ff, 0xbcd8ff, 0xe2f0ff]), mat.glow, 4).frustumCulled = false; }
+  add('aura', new T.PlaneGeometry(24, 24).rotateY(Math.PI / 2), mat.aura, 4).position.set(HALO.x + .15, HALO.y, 0);
+  add('flame', F.ribbons(F.flameNet(low)), mat.flame, 5).position.set(HALO.x, HALO.y, 0);
   for (const lod of [0, 1, 2]) { const list = F.farRows(low).filter((q) => q[3] === lod); if (list.length) many('far' + lod, F.farCity(lod).done(), mat.plain, list.map(([x, z, k]) => new T.Matrix4().makeScale(k, k, k).setPosition(x, 0, z))); }
   mirror.city(await fin.rest.run(mirrorCity(small, low)), mat.plain); more?.();
   return { update, far: 3200, pitch: .03, root, dispose() { mirror.dispose(); Object.assign(scene, look); delete scene.userData.ground; } };
