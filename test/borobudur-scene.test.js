@@ -92,7 +92,7 @@ test('换石构件的口子：别人的件朝 +Z、原点在底面中心，写�
 });
 
 test('石构件的面数照单子（#733）；漏孔塔的孔是真的，有壁厚；没有 NaN', async () => {
-  const C = await import('../public/scene3d/borobudur-carve.js'), most = { lattice: [2400, 160], gate: [6000, 300], niche: [900, 60], lion: [2500, 150], spout: [1200, 80] };
+  const C = await import('../public/scene3d/borobudur-carve.js'), most = { lattice: [2400, 160], gate: [6000, 300], niche: [900, 60], lion: [3500, 150], spout: [1200, 80] };
   for (const [k, list] of Object.entries(most)) for (const [i, n] of list.entries()) for (const more of k === 'lattice' ? [false, true] : [undefined]) { const g = C[k](!!i, more); assert.ok(g.index.count / 3 <= n, `${k} ${i ? '远' : '近'} ${g.index.count / 3} 面`); for (const a of Object.values(g.attributes)) assert.ok(a.array.every(Number.isFinite), k); for (let q = 0, m = g.attributes.normal.array; q < m.length; q += 3) assert.ok(Math.abs(Math.hypot(m[q], m[q + 1], m[q + 2]) - 1) < .1, k + ' 有一处没有法线，会是一个白点'); if (i) continue;
     if (k === 'lattice') { const m = new T.Mesh(g, new T.MeshBasicMaterial()), y = (.935 + 1.335) / 2, a = Math.PI / 12, dir = new T.Vector3(-Math.cos(a), 0, -Math.sin(a)), hit = new T.Raycaster(new T.Vector3(3 * Math.cos(a), y, 3 * Math.sin(a)), dir).intersectObject(m)[0]; assert.ok(hit.distance > 3.5, '从孔里看得到对面的壁 ' + hit.distance); } }
 });

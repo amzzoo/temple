@@ -5,6 +5,7 @@ import { Stone } from './borobudur-body.js';
 import { BANDS, CELLS } from './borobudur-relief.js';
 import { blobs, block, lathe, smallStupa } from './borobudur-pieces.js';
 import { STUPA, WAY } from '../shared/borobudur.js';
+import { FAR, NEAR } from './borobudur-lion.js';
 
 const { PI, cos, sin, abs, min, max, hypot, sqrt } = Math;
 const unit = (v) => { const l = hypot(...v) || 1; return v.map((q) => q / l); };
@@ -122,21 +123,15 @@ export function niche(far) {
   smallStupa(s, -.42, 0, y, .30, 1.08, 10); for (const g of [-1, 1]) smallStupa(s, -.42, g * w * .80, top + .27, .13, .52, 5); return s.build();
 }
 
-// ---- B4 石狮：蹲坐，胸挺起，圆眼、张口，鬃一卷卷。连座高 1.457 米 ----
-const CURLS = [...Array.from({ length: 8 }, (_, i) => { const t = -1.1 + i * .38; return [.13, .95 + sin(t) * .225, .045 + max(0, cos(t)) * .20, .056]; }), ...Array.from({ length: 8 }, (_, i) => { const t = -.95 + i * .37; return [.0, .94 + sin(t) * .25, .06 + max(0, cos(t)) * .22, .064]; })], CHEST = Array.from({ length: 9 }, (_, i) => [.21 - .012 * (i % 3) ** 2 - .035 * Math.floor(i / 3), .68 - .10 * Math.floor(i / 3), .035 + .085 * (i % 3), .056]);
-function lionBody(p) { // 身子：蹲着，前腿撑直，爪分三趾，尾巴贴着背往上
-  let d = ell(p, [-.22, .30, 0], [.30, .27, .25]); d = join(d, ell(p, [-.02, .50, 0], [.24, .32, .22]), .14); d = join(d, ell(p, [.08, .68, 0], [.19, .24, .22]), .08); d = join(d, ell(p, [-.18, .20, .20], [.25, .19, .10]), .04); d = join(d, cap(p, [.02, .07, .24], [.20, .06, .24], .065, .06), .03);
-  d = join(d, cap(p, [.17, .54, .14], [.25, .10, .16], .092, .072), .04); d = join(d, ell(p, [.30, .05, .16], [.12, .062, .085]), .02); for (const [a, b, c, r] of CHEST) d = join(d, ell(p, [a, b, c], [r, r, r]), .006); return join(d, rope(p, [[-.46, .16, 0, .05], [-.52, .45, 0, .045], [-.44, .68, 0, .065], [-.36, .84, 0, .03]]), .03);
-}
-function lionHead(p) { // 头：一圈圈的卷鬃，脸从里面探出来；圆眼、张口、上牙
-  let d = ell(p, [.02, .94, 0], [.17, .26, .25]); for (const [a, b, c, r] of CURLS) d = join(d, ell(p, [a, b, c], [r, r, r]), .006);
-  let h = ell(p, [.21, .97, 0], [.155, .17, .165]); h = join(h, ell(p, [.35, .925, 0], [.105, .075, .110]), .03); h = join(h, ell(p, [.445, .960, 0], [.036, .036, .058]), .008); h = join(h, ell(p, [.32, .785, 0], [.125, .042, .095]), .015); h = dig(h, ell(p, [.42, .848, 0], [.17, .034, .125]), .008);
-  for (const [a, c] of [[.435, .025], [.425, .066], [.39, .10]]) h = min(h, cap(p, [a, .885, c], [a, .838, c], .019, .008)); h = join(h, ell(p, [.325, 1.045, .088], [.058, .056, .056]), .006); h = join(h, rope(p, [[.37, 1.075, .012, .026], [.335, 1.125, .085, .032], [.23, 1.11, .175, .024]]), .008); return join(d, h, .008);
-}
+// ---- B4 石狮（第二版）：蹲坐、挺胸，方阔的头，张口露齿，头后到胸前一层层螺卷的鬃，尾贴着背往上。连座高 1.457 米。形是 scripts/borobudur-lion.mjs 先算好的，这里只拆开、左右翻一份 ----
 export function lion(far) {
-  const s = new Stone(), tone = (p) => .74 + .28 * min(1, (p[1] - .2) / .7), P = (x, y, z) => [x, y - .25, abs(z)]; block(s, -.03, 0, .56, .42, 0, far ? .25 : .16, { ao: [.7, 1], q: far ? 0 : .018, faces: 'nsewt' });
-  if (far) { blobs(s, (x, y, z) => { const p = P(x, y, z); return min(lionBody(p), lionHead(p)); }, [-.70, .18, -.42], [.56, 1.52, .42], .225, tone, true); return s.build(); }
-  block(s, -.03, 0, .50, .37, .16, .25, { ao: [.8, 1], faces: 'nsewt' }); blobs(s, (x, y, z) => lionBody(P(x, y, z)), [-.70, .18, -.42], [.56, 1.30, .42], .088, tone, true); blobs(s, (x, y, z) => lionHead(P(x, y, z)), [-.26, .84, -.36], [.56, 1.56, .36], .0505, tone, true); return s.build();
+  const s = new Stone(), [pair, a, b] = far ? FAR : NEAR, bin = (t) => { const q = atob(t), u = new Uint8Array(q.length); for (let i = 0; i < u.length; i++) u[i] = q.charCodeAt(i); return new DataView(u.buffer); }, P = bin(a), I = bin(b), n = P.byteLength / 13, m = I.byteLength / 6, foot = .257;
+  block(s, -.03, 0, .55, .37, 0, far ? foot : .165, { ao: [.7, 1], q: far ? 0 : .018, faces: 'nsewt' }); if (!far) block(s, -.03, 0, .505, .33, .165, foot, { ao: [.8, 1], faces: 'nsewt' });
+  for (const g of [1, -1]) {
+    const k = s.p.length / 3; for (let i = 0; i < n; i++) { const o = i * 13, v = (q) => P.getInt16(o + q * 2, true) / 20000, w = (q) => P.getInt8(o + 6 + q) / 127, c = P.getUint8(o + 9) / 200; s.p.push(v(0), v(1) + foot, v(2) * g); s.n.push(w(0), w(1), w(2) * g); s.u.push((v(2) + v(0)) * g, v(1)); s.c.push(c, c, c); const kind = P.getUint8(o + 12); s.e.push(...(kind ? [P.getInt8(o + 10) / 100, P.getInt8(o + 11) / 100, kind] : [.5, .5, 0]), .3); }
+    for (let i = 0; i < (g > 0 ? m : pair); i++) { const t = [0, 1, 2].map((q) => k + I.getUint16(i * 6 + q * 2, true)); s.i.push(...(g > 0 ? t : t.reverse())); }
+  }
+  return s.build();
 }
 
 // 滴水兽：墙角上挑出来的一头 Makara，口里是出水的槽。原点在墙角、檐下，朝 +x 挑出 .8 米
