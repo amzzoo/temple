@@ -1,0 +1,155 @@
+// 静山寺 · 经典场景里的成年比丘（#785）：在画面里怎么出来。主景先出来，过一会儿、走得近了才下载；手机只下载小的档，远的只有七八百面。
+// 不挂名字、不算人数、点不到、不挡路；看不到大家的时候由 realm.js 整组藏起来（npcs）。做了什么、走到哪里由每一处自己写（jeta-monks.js），这里只管画。
+// 骨头每一格写进一张小贴图，一位一行；同一套衣、同一档远近的合起来画一次，器物全部合起来画一次，脚下的影子一次。颜色、织纹、皱纹的写法和 art/figures/bhikkhu/preview.py 的 shade 相同，两边要一起改。
+import * as T from '../vendor/three.module.min.js';
+import { readBody, readDress, wear } from './bhikkhu-data.js';
+import { BONES, createRig } from './bhikkhu-motion.js';
+import { buildProps } from './bhikkhu-props.js';
+import { createShadows } from './ground-shadow.js';
+
+const WIDE = 128, MORE = BONES.length * 3;       // 贴图一行多宽；骨头后面放这一位的脸、肤色、衣色
+const REACH = 1.6;                                // 一个人的身子从腰算起最多伸到哪里（带着扫帚）
+export const NEAR = 9, MID = 26;                  // 多近用细的、多远以外用七八百面的（米）；手机没有细的
+const SKIN = `uniform highp sampler2D pal; vec4 row(int i, float w){ return texelFetch(pal,ivec2(i,int(w+.5)),0); }`;
+
+const VERT = `attribute vec4 mark, bone, weight, young, old, youngN, oldN; attribute float who; ${SKIN}
+varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; flat varying float vWho; flat varying float vKind;`;
+const POSE = `vec4 face=row(${MORE},who), k0=vec4(0.), k1=vec4(0.), k2=vec4(0.);
+for(int i=0;i<4;i++){ float w=weight[i]/63.; if(w>0.){ int b=int(bone[i]+.5)*3; k0+=row(b,who)*w; k1+=row(b+1,who)*w; k2+=row(b+2,who)*w; } }
+vec3 objectNormal=normal+(youngN.xyz*face.x+oldN.xyz*face.y)/63.; vR0=k0.xyz; vR1=k1.xyz; vR2=k2.xyz; vX=position; vMark=vec3(mark.x/255.,mark.y,mark.z/255.); vCloth=uv; vWho=who; vKind=mark.y;
+objectNormal=vec3(dot(k0.xyz,objectNormal),dot(k1.xyz,objectNormal),dot(k2.xyz,objectNormal));`;
+const FRAG = `${SKIN} uniform sampler2D folds; uniform vec4 clothAt[3], clothMore[3]; varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; flat varying float vWho; flat varying float vKind;
+float ss(float a,float b,float v){ float t=clamp((v-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
+float hash(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float noise(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(hash(i),hash(i+e.yxx),f.x),mix(hash(i+e.xyx),hash(i+e.yyx),f.x),f.y),mix(mix(hash(i+e.xxy),hash(i+e.yxy),f.x),mix(hash(i+e.xyy),hash(i+e.yyy),f.x),f.y),f.z); }
+float gauss(float t){ return exp(-t*t); }
+vec3 bBump=vec3(0.); float bAO=1., bDull=0., bFuzz=0.; bool bCloth=false;
+vec3 clothColour(vec3 p, vec3 dyed, vec4 at, vec4 more, float px){
+  vec2 q=(vCloth-at.xy)*at.zw; float dye=noise(p*9.)*.6+noise(p*31.)*.4-.5, rib=0.;
+  #ifdef FINE
+    float k=2618., slub=noise(vec3(q.x*900.,q.y*24.,0.))+noise(vec3(q.x*24.,q.y*900.,7.))-1.; rib=.10*slub+.16*sin(q.x*k)*sin(q.y*k)*clamp(1.5-px/.0006,0.,1.);
+  #endif
+  float d=min(q.y+9.*(1.-more.y),more.x-q.y); return dyed*(1.+.22*dye+rib)*(1.-.30*gauss((d-.030)/.0016)*clamp(1.6-px/.002,0.,1.)-.10*step(d,.030));
+}
+vec3 skinColour(vec3 p, vec3 tone, vec4 face, float px){
+  float old=face.z, X=p.x, ax=abs(X), y=p.y-1.492, z=p.z-.018, up=step(1.47,p.y), fr=step(.05,z)*up; vec3 sk=tone*(1.+.16*(noise(p*60.)*.5+noise(p*170.)*.5-.5));
+  float nail=vMark.z, red=nail*.3;
+  if(p.y<1.40||ax>.085) return sk*(1.+red*vec3(.22,.02,-.03))*(1.+nail*vec3(.35,.42,.45));
+  #ifdef FINE
+    sk*=1.+(.05+.07*old)*(noise(p*420.)-.5);
+  #endif
+  red+=up*(gauss((ax-.036)/.020)*gauss((y-.078)/.020)*step(.02,z)*.4+gauss(ax/.014)*gauss((y-.080)/.012)*step(.08,z)*.5+ss(.068,.076,ax)*.5*step(.06,y)*step(y,.14)); sk*=1.+red*vec3(.22,.02,-.03);
+  // 青茬、鬓线、胡茬
+  float line=.150+.010*old*ss(.052,.030,abs(ax-.040)+.010)+.004*(noise(p*260.)-.5), scalp=up*ss(line-.010,line+.022,y+.45*max(0.,-z)-.035*ss(.05,.068,ax)*step(0.,z)+.10*ss(.045,.07,ax));
+  scalp=max(scalp,up*ss(0.,-.02,z)*ss(.055,.085,y)*step(ax,.074)); scalp=max(scalp,up*ss(.0535,.058,ax)*ss(.020,.010,z)*ss(.072,.092,y)*step(ax,.072)); scalp*=(1.-ss(.0700,.0745,ax)*ss(.050,.060,y)*ss(.146,.128,y))*(.86+.28*noise(p*45.));
+  float beard=up*ss(.070,.052,y)*ss(-.008,.015,y)*ss(-.01,.03,z)*clamp(1.-ss(.018,.010,ax)*ss(.060,.064,y),0.,1.); beard=max(beard,up*ss(.027,.020,ax)*ss(.0545,.058,y)*ss(.072,.066,y)*step(.06,z)*.9);
+  float grain=.5; 
+  #ifdef FINE
+    grain=noise(p*1100.)*clamp(1.8-px/.0008,0.,1.);
+  #endif
+  float amt=scalp*(.36+.26*grain)+beard*(.15+.20*grain); sk=sk*(1.-amt*(1.-vec3(.62,.66,.74)*.45))+amt*vec3(.030,.034,.040)*(.4+1.1*old*old);
+  // 眉、眼（半闭）、唇、鼻孔
+  float s=ax-.0318, e=s/.0150, ln=.1042+.0016*e*e-.0004*e, wide=1.+.35*face.w+.15*old, by=.1262+mix(.0030,.0014,min(1.,old*2.))*(1.-pow((s-.004)/.019,2.))-.0008*old;
+  float brow=fr*ss(.0034*wide,.0006,abs(y-by))*ss(.0235,.012,abs(s-.001))*(.45+.55*noise(vec3(X*1500.+y*1000.,y*260.,0.))), eye=fr*ss(.92,.62,abs(e))*ss(-.0002,.0003,ln-y)*ss(.0024,.0018,ln-y+.0012*e*e), iris=ss(.0060,.0050,abs(s+.0004));
+  float lash=fr*ss(.0011,.0,abs(y-ln))*ss(1.10,.80,abs(e)), lid=fr*gauss((y-.1068)/.0075)*gauss(e/1.1), bag=fr*gauss((y-.0955)/.0050)*gauss((s+.001)/.015)*(.4+.6*old);
+  sk*=1.-.14*lid-.16*bag; sk=mix(sk,mix(vec3(.10,.082,.068),vec3(.030,.017,.011),iris)*.8,eye*.8); sk=mix(sk,vec3(.016,.013,.012)+vec3(.187,.18,.176)*max(0.,old-.55),brow*.72); sk*=1.-lash*.42;
+  float tt=min(1.,ax/.0245), ly=.0475-.0004*tt+.0002*tt*tt, hi=ly+.0078-.0062*pow(tt,1.5)-.0010*gauss(ax/.0035), lo=ly-.0088+.0078*tt*tt, lip=fr*ss(-.0016,.0022,hi-y)*ss(-.0020,.0026,y-lo)*ss(.0255,.018,ax); sk*=1.-lip*vec3(.10,.27,.24);
+  sk*=1.-.55*fr*gauss((y-ly)/.0011)*ss(.0270,.017,ax); vec2 nq=vec2((ax-.0064)/.0034,(y-.0688)/.0028); sk*=1.-.72*up*step(.075,z)*exp(-pow(dot(nq,nq),1.5));
+  bDull=max(scalp,-eye);
+  #ifdef FINE
+    // 细纹：额头三道、眼角三道、眉间、颈上两圈
+    float wr=0., gx=0., gy=0., sg=sign(X), wav=noise(vec3(X*70.,0.,3.))-.5, t, m;
+    for(int i=0;i<3;i++){ float f=float(i), y0=.1420+.0085*f, reach=i==1?.040:.033; t=(y-y0-.0045*wav-.0015*noise(vec3(X*160.,y0*500.,0.))-1.2*X*X)/.0012; m=(i==1?1.:.75)*gauss(t)*ss(reach,reach*.35,ax+.012*(noise(vec3(X*38.,y0*900.,0.))-.3))*(.45+.55*noise(vec3(X*110.,y0*700.,0.)))*fr; wr+=m; gy+=t*m;
+      float th=(f-1.)*.41, cx=ax-.0475, cy=y-.1035, u=cx*cos(th)+cy*sin(th); t=(cy*cos(th)-cx*sin(th))/.0009; m=(i==1?1.:.75)*gauss(t)*ss(.001,.005,u)*ss(.017,.008,u)*up*step(.02,z); wr+=m; gy+=t*m*cos(th); gx-=t*m*sin(th)*sg; }
+    t=(ax-.0048-.06*(y-.121))/.0009; m=.6*gauss(t)*ss(.114,.118,y)*ss(.134,.126,y)*fr; wr+=m; gx+=t*m*sg;
+    for(int i=0;i<2;i++){ t=(y+(i==0?.040:.062)-2.2*X*X-.002*wav)/.0014; m=.7*gauss(t)*step(-.01,z)*ss(.055,.03,ax); wr+=m; gy+=t*m; }
+    float dep=(.10+.45*old)*clamp(1.8-px/.0011,0.,1.); bBump=-vec3(gx,gy,0.)*dep; sk*=1.-.30*clamp(wr,0.,1.)*dep;
+  #endif
+  return sk*(1.+nail*vec3(.35,.42,.45));
+}`;
+const PAINT = `vec4 face=row(${MORE},vWho); float seen=row(${MORE + 1},vWho).w; if(seen<.999&&fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))>=seen) discard;
+float px=length(fwidth(vX))*.7; int no=0; bCloth=vKind>.5; bAO=vMark.x; vec3 bBind=normalize(vNormal);
+if(bCloth){ no=int((vKind-.5)*.5); bool under=no==1; diffuseColor.rgb=clothColour(vX,row(${MORE + 2}+(under?1:0),vWho).rgb,clothAt[no],clothMore[no],px); }
+else diffuseColor.rgb=skinColour(vX,row(${MORE + 1},vWho).rgb,face,px);`;
+const TURN = `{ vec3 b=vec3(0.); bool flatEdge=mod(vKind+.5,2.)<1.; // 布边折进去的那一道用自己的法线，布面的从贴图来
+  if(bCloth&&!flatEdge){ b=texture2D(folds,vCloth).xyz*2.-1.; b=vec3(dot(vR0,b),dot(vR1,b),dot(vR2,b)); normal=normalize((viewMatrix*vec4(b,0.)).xyz); }
+  else { normal=normalize(vNormal); if(!bCloth) normal=normalize(normal+(viewMatrix*vec4(dot(vR0,bBump),dot(vR1,bBump),dot(vR2,bBump),0.)).xyz); }
+  if(bCloth&&dot(normal,vViewPosition)<0.) normal=-normal; nonPerturbedNormal=normal; }`;
+const SHADE = `reflectedLight.directDiffuse*=.35+.65*bAO; reflectedLight.directSpecular*=bCloth?0.:bDull<-.2?3.:.8-.4*max(0.,bDull); { float open=pow(bAO,1.3), rim=bCloth?pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.)*.30*bAO:0.; reflectedLight.indirectDiffuse*=open+rim; reflectedLight.indirectSpecular*=open; }`;
+
+// 跟着一根骨头走的器物：站姿里的 3×4 乘上那根骨头
+function follow(d, to, b, m) { for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[to + r * 4 + c] = d[b + r * 4] * m[c] + d[b + r * 4 + 1] * m[4 + c] + d[b + r * 4 + 2] * m[8 + c] + (c === 3 ? d[b + r * 4 + 3] : 0); }
+const pal = () => { const t = new T.DataTexture(new Float32Array(4), 1, 1, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; return t; };
+function bodyMaterial(shared, folds, cloth, fine) {
+  const at = [0, 1, 2].map((i) => new T.Vector4(...(cloth[i]?.slice(0, 4) ?? [0, 0, 1, 1]))), more = [0, 1, 2].map((i) => new T.Vector4(cloth[i]?.[4] ?? 1, cloth[i]?.[5] ?? 0, 0, 0));
+  const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0, side: T.DoubleSide }); m.name = 'bhikkhu';
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, shared, { folds: { value: folds }, clothAt: { value: at }, clothMore: { value: more } });
+    s.vertexShader = VERT + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', POSE).replace('#include <begin_vertex>', 'vec4 still=vec4(position+(young.xyz*face.x+old.xyz*face.y)/8000.,1.); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still));');
+    s.fragmentShader = (fine ? '#define FINE\n' : '') + FRAG + '\n' + s.fragmentShader.replace('#include <map_fragment>', PAINT.replace(' vec3 bBind=normalize(vNormal);', '')).replace('#include <normal_fragment_maps>', TURN).replace('#include <aomap_fragment>', SHADE);
+  };
+  m.customProgramCacheKey = () => 'bhikkhu' + (fine ? 'F' : ''); return m;
+}
+function propMaterial(shared, line) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0, side: T.DoubleSide }); m.name = 'bhikkhu-things';
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, shared); s.vertexShader = `attribute float which; ${SKIN}\n` + s.vertexShader.replace('#include <beginnormal_vertex>', `int b=int(which+.5)*3; vec4 k0=row(b,${line}.), k1=row(b+1,${line}.), k2=row(b+2,${line}.); vec3 objectNormal=vec3(dot(k0.xyz,normal),dot(k1.xyz,normal),dot(k2.xyz,normal));`).replace('#include <begin_vertex>', 'vec4 still=vec4(position,1.); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still));'); };
+  m.customProgramCacheKey = () => 'bhikkhu-things' + line; return m;
+}
+export function geometry(g, count) {
+  const o = new T.InstancedBufferGeometry(); o.setIndex(new T.BufferAttribute(g.index, 1)); o.setAttribute('position', new T.BufferAttribute(g.position, 3)); o.setAttribute('normal', new T.BufferAttribute(g.normal, 4, true)); o.setAttribute('uv', new T.BufferAttribute(g.uv, 2));
+  for (const k of ['mark', 'bone', 'weight', 'young', 'old', 'youngN', 'oldN']) o.setAttribute(k, new T.BufferAttribute(g[k], 4));
+  const who = new T.InstancedBufferAttribute(new Float32Array(count), 1); who.setUsage(T.DynamicDrawUsage); o.setAttribute('who', who); o.instanceCount = 0; return o;
+}
+
+// monks：[{ kind: 'open' | 'cover' | 'work', face: { young, old, age 0–1, brow }, tone, robe, skirt }]（颜色是线性的 [r, g, b]）；things：这一处要的器物（bhikkhu-props.js 的名字，次序就是号码）
+// play(秒)：回传 { monks: [{ pose, seen, feet?, sit? }], things: [3×4 或 null] }，照挂钟算，所以大家看到的一样
+export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null }) {
+  const group = new T.Group(); group.name = 'bhikkhus'; const life = new AbortController(), stop = life.signal, rows = monks.length + 1, table = pal(), shared = { pal: { value: table } }, shadows = createShadows(); group.add(shadows.mesh);
+  table.image = { data: new Float32Array(WIDE * rows * 4), width: WIDE, height: rows }; const data = table.image.data;
+  monks.forEach((m, i) => { const at = (i * WIDE + MORE) * 4, f = m.face; data.set([f.young ?? 0, f.old ?? 0, f.age, f.brow ?? 0, ...m.tone, 0, ...m.robe, 1, ...m.skirt, 1], at); });
+  const kinds = [...new Set(monks.map((m) => m.kind))].map((kind) => ({ kind, who: monks.flatMap((m, i) => (m.kind === kind ? [i] : [])), rig: null, folds: null, head: null, sets: [null, null, null], fails: 0 }));
+  const bodies = { small: null, near: null }, eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), REACH); let seeing = false, kit = null, busy = false, retry = 0, fails = 0, since = null, born = null, last = null;
+  const url = (n) => new URL('../models/bhikkhu-' + n, import.meta.url).href, load = get ?? (async (n) => { const r = await fetch(url(n), { signal: stop }); if (!r.ok) throw new Error('Bhikkhu HTTP ' + r.status); return n.endsWith('.webp') ? r.blob() : r.arrayBuffer(); });
+  const rest = () => new Promise((r) => setTimeout(r));
+  shadows.mesh.onBeforeRender = (_, __, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); view.setFromProjectionMatrix(lens); seeing = true; };
+  function dressUp(k, dress, body, i, lod) { const mesh = new T.Mesh(geometry(wear(body, dress, i), k.who.length), bodyMaterial(shared, k.folds, dress.head.cloth, lod === 0)); Object.assign(mesh, { name: `bhikkhu-${k.kind}-${lod}`, frustumCulled: false, receiveShadow: true, castShadow: false, visible: false }); mesh.raycast = () => {}; group.add(mesh); return mesh; }
+  async function fetchKind(k) { // 小的两档和布的法线
+    const [b, d, p] = await Promise.all([bodies.small ?? load('body.bin'), load(k.kind + '.bin'), load(k.kind + '.webp')]); const dress = readDress(d); if (!bodies.small?.length) bodies.small = readBody(b, BONES); await rest(); stop.throwIfAborted();
+    const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none', ...(lowPower ? { resizeWidth: 512, resizeHeight: 512 } : {}) }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); }
+    k.folds = new T.Texture(image); Object.assign(k.folds, { flipY: false, colorSpace: T.NoColorSpace, anisotropy: 4, needsUpdate: true }); k.folds.addEventListener('dispose', () => image.close?.());
+    const made = []; for (const i of [0, 1]) { made.push(dressUp(k, dress, bodies.small[i], i, i + 1)); await rest(); stop.throwIfAborted(); } k.sets[1] = made[0]; k.sets[2] = made[1]; k.rig = createRig(dress.head.joints, dress.head.bind); k.head = dress.head;
+  }
+  async function fetchNear(k) { const [b, d] = await Promise.all([bodies.near ?? load('body-near.bin'), load(k.kind + '-near.bin')]); if (!bodies.near?.length) bodies.near = readBody(b, BONES); await rest(); stop.throwIfAborted(); const dress = readDress(d); await rest(); stop.throwIfAborted(); k.sets[0] = dressUp(k, dress, bodies.near[0], 0, 0); }
+  function thingsMesh() { const g = buildProps(things), o = new T.BufferGeometry(); o.setIndex(new T.BufferAttribute(g.index, 1)); for (const [n, w] of [['position', 3], ['normal', 3], ['color', 3], ['which', 1]]) o.setAttribute(n, new T.BufferAttribute(g[n], w)); kit = new T.Mesh(o, propMaterial(shared, monks.length)); Object.assign(kit, { name: 'bhikkhu-things', frustumCulled: false, receiveShadow: true, castShadow: false }); kit.raycast = () => {}; group.add(kit); }
+  async function run(job) { busy = true; try { await job(); fails = 0; } catch (e) { if (!stop.aborted) { retry = (last ?? 0) + Math.min(60, 5 * 2 ** fails++) * 1000; console.warn('[bhikkhu]', e.message); } } finally { busy = false; } }
+
+  function update(tms, focus) {
+    if (stop.aborted || !focus) return; const dt = last === null ? 0 : Math.min(100, Math.max(0, tms - last)); last = tms; since ??= tms; if (!group.visible) return; const t = now(), scene = play(t), p = scene.monks;
+    const from = (m) => Math.min(Math.hypot(m.pose.x - focus.x, m.pose.z - focus.z), seeing ? Math.hypot(m.pose.x - eye.x, m.pose.z - eye.z) : 1e9);
+    if (!busy && tms - since > 1500 && tms >= retry) { // 主景出来一会儿以后；一套一套来，近的先
+      const want = kinds.map((k) => [Math.min(...k.who.map((i) => (p[i].seen > 0 ? from(p[i]) : 1e6))), k]).sort((a, b) => a[0] - b[0]);
+      const next = want.find(([, k]) => !k.rig); if (next && want[0][0] < far + 25) run(() => fetchKind(next[1])); else if (!lowPower) { const close = want.find(([d, k]) => k.rig && !k.sets[0] && d < NEAR + 5); if (close) run(() => fetchNear(close[1])); }
+    }
+    const ready = kinds.some((k) => k.rig); if (ready && things.length && !kit) thingsMesh(); if (!ready) return;
+    shadows.begin(tms); const shows = [];
+    for (const k of kinds) {
+      const n = [0, 0, 0]; k.fade = k.rig ? Math.min(1, (k.fade ?? 0) + dt / 900) : 0; if (!k.rig) continue;
+      for (const i of k.who) {
+        const { pose, seen, sit = 0 } = p[i], d = from(p[i]), show = seen * k.fade * Math.min(1, Math.max(0, (far - d) / 6)), at = i * WIDE * 4; data[at + (MORE + 1) * 4 + 3] = show; shows[i] = show; if (show <= 0) continue;
+        k.rig.solve(pose, data, at); const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw), foot = (f) => { const x = f.world[0] - pose.x, z = f.world[2] - pose.z; return [x * c - z * s, x * s + z * c, Math.max(0, f.world[1] - pose.y - .0765 - Math.abs(f.pitch) * .1)]; };
+        shadows.add(pose.x, pose.z, pose.yaw, { feet: [foot(pose.footL), foot(pose.footR)], sit, size: .98, fade: show });
+        ball.center.set(pose.x, pose.y + 1, pose.z); if (seeing && !view.intersectsSphere(ball)) continue;
+        const was = k.lod?.[i] ?? 1, near = lowPower ? 0 : NEAR + (was === 0 ? 1.5 : 0), mid = (lowPower ? MID * .55 : MID) + (was === 2 ? 0 : 2); let lod = d < near ? 0 : d < mid ? 1 : 2; if (!k.sets[lod]) lod = 1; (k.lod ??= {})[i] = lod;
+        k.sets[lod].geometry.attributes.who.array[n[lod]++] = i;
+      }
+      k.sets.forEach((m, j) => { if (!m) return; m.visible = n[j] > 0; m.geometry.instanceCount = n[j]; if (n[j]) m.geometry.attributes.who.needsUpdate = true; });
+    }
+    shadows.end();
+    if (kit) { const at = monks.length * WIDE * 4; let any = false; things.forEach((_, i) => { const m = scene.things[i], who = m?.who, on = m && (who === undefined || shows[who] > .5); for (let j = 0; j < 12; j++) data[at + i * 12 + j] = on ? m[j] : 0; if (on && m.bone) follow(data, at + i * 12, who * WIDE * 4 + BONES.indexOf(m.bone) * 12, m); if (on && Math.hypot(data[at + i * 12 + 3] - focus.x, data[at + i * 12 + 11] - focus.z) < far) { ball.center.set(data[at + i * 12 + 3], data[at + i * 12 + 7], data[at + i * 12 + 11]); any ||= !seeing || view.intersectsSphere(ball); } }); kit.visible = any; }
+    table.needsUpdate = true;
+  }
+  return {
+    group, update, state: () => ({ kinds: kinds.map((k) => [k.kind, k.sets.map((s) => (s ? s.geometry.instanceCount : null))]), draws: group.children.filter((o) => o.visible).length }),
+    dispose() { life.abort(); group.removeFromParent(); shadows.dispose(); for (const o of group.children) { o.geometry?.dispose(); o.material?.dispose(); } for (const k of kinds) k.folds?.dispose(); table.dispose(); },
+  };
+}

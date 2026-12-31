@@ -1,5 +1,6 @@
 # 静山寺 · 比丘的衣（#785）：身体摆好 → 裙垂下来 → 上衣披上去 → 每一点跟着哪几根骨头走。约三四分钟一套
 #   python art/figures/bhikkhu/dress.py <哪一套> <工作目录>      写 <工作目录>/dress-<套>.npz；身体的细网格存在 body.npz，删掉就重做
+import two  # noqa: 先限线数
 import os, sys, time
 import numpy as np
 from scipy.spatial import cKDTree
@@ -49,7 +50,7 @@ def dress(kind, work):
     """写 dress-<套>.npz：每一件布 <名>_S 点、_N 法线、_W 骨头的轻重、_closed；cloths 是有哪几件"""
     t = time.time(); parts = body_parts(work); M, joint = rig.pose(rig.POSES[kind]); P = posed(parts, M); V = np.concatenate([p[2] for p in P]); N = np.concatenate([p[4] for p in P]); W = np.concatenate([p[5] for p in P]); out = {'joint': joint, 'M': M}; cloths = []
     tag = np.concatenate([np.full(len(p[2]), 1 if p[0] != 'arm' else 2 if p[1] == 'L' else 3) for p in P]); lite = np.arange(0, len(V), 7); SV, SN, OV, OT = [V[::3]], [N[::3]], [V[lite]], [tag[lite]]; tree = cKDTree(V[::2])
-    near = lambda q: W[::2][tree.query(q, workers=4)[1]]
+    near = lambda q: W[::2][tree.query(q, workers=2)[1]]
     def add(name, S, w, closed): n = outside(S, closed); cloths.append(name); out.update({f'{name}_S': S, f'{name}_N': n, f'{name}_W': w, f'{name}_closed': closed}); SV.append(S.reshape(-1, 3) + n.reshape(-1, 3) * .002); SN.append(n.reshape(-1, 3)); OV.append(S.reshape(-1, 3)); OT.append(np.ones(S.shape[0] * S.shape[1], int)); print(name, round(time.time() - t), 's')
     def solid(): return cloth.solid(np.concatenate(SV), np.concatenate(SN))
     if kind == 'work':
@@ -61,7 +62,7 @@ def dress(kind, work):
     hide = (V[:, 1] < 1.03) & (tag == 1); SV[0] = V[~hide][::3]; SN[0] = N[~hide][::3]
     def upper(name, S, deg, side):       # 上衣的一片
         nonlocal W
-        D, o = solid(); pin = np.zeros(S.shape[:2]); pin[:, 0] = 1; pin[:, 1] = (deg < 235) | (deg > 300); S = cloth.drape(S, pin, D, o, False, 1600, log=False); q = S.reshape(-1, 3); n, m = S.shape[:2]; outer = np.repeat(smooth(225, 262, deg), m)
+        D, o = solid(); pin = np.zeros(S.shape[:2]); pin[:, 0] = 1; pin[:, 1] = deg < 235; S = cloth.drape(S, pin, D, o, False, 1600, log=False); q = S.reshape(-1, 3); n, m = S.shape[:2]; outer = np.repeat(smooth(225, 262, deg), m)
         add(name, S, diffuse(upper_weights(q, near(q), joint, outer, side), n, m, False, 40), False)
     if kind != 'work':
         S, a, _ = sheet.robe_open(np.concatenate(OV), np.concatenate(OT) == 1, np.concatenate(OT) == 2, cover=kind == 'cover'); upper('robe', S, np.degrees(a), 'L')

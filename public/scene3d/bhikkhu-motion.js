@@ -28,7 +28,8 @@ const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 export const ANKLE = 0.0765, SIDE = 0.075, STEP = 0.46;     // 踝多高、脚离中线多远、一步多长（米）
 
 // 一副骨架：joints 是站姿里的关节。solve(p) 把姿势变成每根骨的 3×4（站姿里的点 → 世界），写进 out（一行四个数，一根骨三行）
-export function createRig(joints) {
+export function createRig(joints, bind = null) { // bind：站直 → 站姿（表头里的），手掌朝哪边照站直的手说
+  const palm = Object.fromEntries(['L', 'R'].map((s) => { const o = B['hand' + s] * 12; return [s, bind ? inv([bind[o], bind[o + 1], bind[o + 2], bind[o + 4], bind[o + 5], bind[o + 6], bind[o + 8], bind[o + 9], bind[o + 10]]) : I()]; }));
   const J = joints, R = BONES.map(I), P = BONES.map(() => [0, 0, 0]);
   const L = { thigh: len(sub(J[B.shinL], J[B.thighL])), shin: len(sub(J[B.footL], J[B.shinL])), arm: len(sub(J[B.foreL], J[B.armL])), fore: len(sub(J[B.handL], J[B.foreL])) };
   const at = (b, a) => { P[b] = add(P[a], app(R[a], sub(J[b], J[a]))); };
@@ -49,7 +50,7 @@ export function createRig(joints) {
     child('spine', 'pelvis', p.spine); child('chest', 'spine', p.chest); child('neck', 'chest', p.neck); child('head', 'neck', p.head);
     for (const [s, m] of [['L', 1], ['R', -1]]) {
       const q = p['arm' + s] ?? {};
-      if (q.goal) { at(B['arm' + s], B.chest); const hand = q.hand ? mul(turn, q.hand) : null; limb(B['arm' + s], B['fore' + s], B['hand' + s], world(q.goal), app(turn, q.pole ?? [m * .5, -.6, -.6]), null); if (!hand) R[B['hand' + s]] = R[B['fore' + s]]; else R[B['hand' + s]] = hand; } else { child('arm' + s, 'chest', q.arm); child('fore' + s, 'arm' + s, q.fore); child('hand' + s, 'fore' + s, q.wrist); }
+      if (q.goal) { at(B['arm' + s], B.chest); const hand = q.hand ? mul(turn, q.hand, palm[s]) : null; limb(B['arm' + s], B['fore' + s], B['hand' + s], world(q.goal), app(turn, q.pole ?? [m * .5, -.6, -.6]), null); if (!hand) R[B['hand' + s]] = R[B['fore' + s]]; else R[B['hand' + s]] = hand; } else { child('arm' + s, 'chest', q.arm); child('fore' + s, 'arm' + s, q.fore); child('hand' + s, 'fore' + s, q.wrist); }
       at(B['wrist' + s], B['fore' + s]); // 前臂下半截跟着手腕转一半，只转不弯
       { const f = R[B['fore' + s]], h = R[B['hand' + s]], ax = unit(app(f, sub(J[B['hand' + s]], J[B['fore' + s]]))), rel = mul(h, inv(f)), w = atan2(dot([rel[7] - rel[5], rel[2] - rel[6], rel[3] - rel[1]], ax), 1 + rel[0] + rel[4] + rel[8]) * 2; R[B['wrist' + s]] = mul(about(ax, w * .5), f); }
       child('fing' + s, 'hand' + s, q.fing); child('tip' + s, 'fing' + s, q.tip); child('thumb' + s, 'hand' + s, q.thumb);
@@ -91,3 +92,19 @@ export function walkPose(path, g, total, { step = STEP, bowed = .24, swing = 1, 
     footL: footAt(path, g, total, 0, step), footR: footAt(path, g, total, 1, step), swing: [(.035 * sin(ph * 1 + .6) + .02) * go, .015 * w * go] };
 }
 export const wholeSteps = (length, step = STEP) => length / max(1, Math.round(length / step)); // 一步微调到整段路正好走完
+
+// 站着转身：从朝 a 转到朝 b，两脚轮着挪，u 从 0 到 1
+export function turnPose(at, a, b, u, { bowed = .24, t = 0 } = {}) {
+  const n = max(2, 2 * Math.ceil(abs(b - a) / 1.15)), k = clamp(u) * n, i = min(n - 1, floor(k)), v = k - i, aim = (j) => a + (b - a) * clamp((j + .5) / n) * (j < 0 ? 0 : 1);
+  const foot = (f) => { const m = f ? -1 : 1, mine = i % 2 === f, last = (j) => (j < 0 ? a : j >= n - 2 ? b : aim(j + .5)), from = last(mine ? i - 2 : i - 1), to = last(i), s = v * v * (3 - 2 * v), yaw = mine ? from + (to - from) * s : from; return grounded({ x: at.x + cos(yaw) * SIDE * m, z: at.z - sin(yaw) * SIDE * m, y: at.y ?? 0, yaw: yaw + m * 5 * D }, mine ? .18 * sin(PI * v) : 0, mine ? .022 * sin(PI * v) : 0); };
+  const go = ease(0, .12, u) * (1 - ease(.88, 1, u)), w = (i % 2 ? 1 : -1) * sin(PI * v), yaw = a + (b - a) * ease(0, 1, u);
+  return { ...at, y: at.y ?? 0, yaw, sway: .014 * w * go, drop: .016 + .006 * go, fore: 0, pelvis: [0, 0, 1.2 * D * w * go], spine: rx(.02), chest: mul(ry(.10 * (b > a ? 1 : -1) * go), rx(.02 + .006 * sin(t * 1.6))), neck: mul(ry(.10 * (b > a ? 1 : -1) * go), rx(bowed * .45)), head: rx(bowed * .55),
+    armR: { arm: rz(3 * D), fore: rx(-12 * D), fing: rz(5 * D) }, armL: {}, footL: foot(0), footR: foot(1), swing: [.02 * go, 0] };
+}
+// 一条路：几个点连起来，转角磨圆。length 全长；at(d) → { x, z, yaw, y }
+export function route(points, { round = .6, height = () => 0 } = {}) {
+  const seg = points.slice(1).map(([x, z], i) => Math.hypot(x - points[i][0], z - points[i][1])), length = seg.reduce((a, b) => a + b, 0);
+  const on = (d) => { let k = 0, r = d; while (k < seg.length - 1 && r > seg[k]) r -= seg[k++]; const [a, b] = [points[k], points[k + 1]], u = r / seg[k]; return [mix(a[0], b[0], u), mix(a[1], b[1], u)]; }; // 两头往外直直地延长
+  const soft = (d) => { let x = 0, z = 0; for (let i = -4; i <= 4; i++) { const p = on(d + i * round / 4); x += p[0]; z += p[1]; } return [x / 9, z / 9]; };
+  return { length, at: (d) => { const [x, z] = soft(d), a = soft(d - .3), b = soft(d + .3); return { x, z, yaw: atan2(b[0] - a[0], b[1] - a[1]), y: height(x, z) }; } };
+}

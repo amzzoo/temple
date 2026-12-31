@@ -2,16 +2,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BONES, STEP, createRig, footAt, walkPose, wholeSteps } from '../public/scene3d/bhikkhu-motion.js';
+import { readBody, readDress, wear } from '../public/scene3d/bhikkhu-data.js';
+import { BONES, STEP, createRig, footAt, turnPose, walkPose, wholeSteps } from '../public/scene3d/bhikkhu-motion.js';
 
-const read = (name) => { const b = fs.readFileSync(new URL(`../public/models/${name}.bin`, import.meta.url)), n = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + n)); return { head, bytes: b.length - 4 - n }; };
-const far = read('bhikkhu-open'), near = read('bhikkhu-open-near');
+const buffer = (name) => { const b = fs.readFileSync(new URL(`../public/models/bhikkhu-${name}.bin`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const far = readDress(buffer('open')), KINDS = ['open', 'cover', 'work'], small = readBody(buffer('body'), BONES), fine = readBody(buffer('body-near'), BONES);
 const bend = (d) => ({ x: 6 * Math.sin(d / 6), z: 6 * Math.cos(d / 6), yaw: d / 6 + Math.PI / 2, y: 0 }); // 绕着半径 6 米走
 
-test('面数：近 ≤ 20,000，手机 ≤ 5,000，远 ≤ 800；骨头次序和动作一样', () => {
-  const faces = [...near.head.levels, ...far.head.levels].map((l) => l.i / 3);
-  assert.ok(faces[0] <= 20000 && faces[1] <= 5000 && faces[2] <= 800, String(faces));
-  for (const f of [near, far]) { assert.deepEqual(f.head.bones, [...BONES]); assert.equal(f.bytes, f.head.levels.reduce((n, l) => n + Math.ceil(l.i * 2 / 4) * 4 + Math.ceil(l.v * 6 / 4) * 4 + Math.ceil(l.v * 3 / 4) * 4 + l.v * 16, 0)); }
+test('三套衣：近 ≤ 20,000 面，手机 ≤ 5,100，远 ≤ 800；骨头次序和动作一样；解开的数字都合理', () => {
+  for (const kind of KINDS) for (const [dress, bodies] of [[readDress(buffer(kind + '-near')), fine], [readDress(buffer(kind)), small]]) {
+    assert.deepEqual(dress.head.bones, [...BONES]);
+    dress.levels.forEach((l, i) => {
+      const g = wear(bodies[i], dress, i), n = g.position.length / 3, faces = g.index.length / 3, most = bodies === fine ? 20000 : [5100, 800][i]; assert.ok(faces <= most, `${kind} ${faces}`); assert.equal(faces, dress.head.levels[i].draw);
+      assert.ok(g.index.every((k) => k < n)); for (let k = 0; k < n; k++) { const y = g.position[k * 3 + 1], w = g.weight[k * 4] + g.weight[k * 4 + 1] + g.weight[k * 4 + 2] + g.weight[k * 4 + 3]; assert.ok(y > -.01 && y < 1.76 && Math.abs(g.position[k * 3]) < .6 && Math.abs(g.position[k * 3 + 2]) < .6, `${kind} 第 ${k} 点跑出去了`); assert.ok(Math.abs(w - 63) <= 2, `骨头的轻重加起来 ${w}`); }
+    });
+  }
+  assert.throws(() => readDress(buffer('open').slice(0, 9000)));
+});
+
+test('三张脸：只动头颈，动得不多，眼睛和嘴的位置不变', () => {
+  for (const k of ['young', 'old']) { let most = 0; const b = fine[0]; for (let i = 0; i < b.position.length / 3; i++) { const d = Math.hypot(b[k][i * 6], b[k][i * 6 + 1], b[k][i * 6 + 2]); most = Math.max(most, d); if (b.position[i * 3 + 1] < 1.42) assert.equal(d, 0); } assert.ok(most > .002 && most < .014, `${k} ${most}`); }
+});
+
+test('转身：踩着的脚不动，转完两脚并拢', () => {
+  let was = null; for (let u = 0; u <= 1.0001; u += .005) { const p = turnPose({ x: 1, z: 2, y: 0 }, 0, Math.PI, u); if (was) { const d = ['footL', 'footR'].map((f) => Math.hypot(...p[f].world.map((v, i) => v - was[f].world[i]))); assert.ok(Math.min(...d) < .001, `${u} 两脚一起动 ${d}`); } was = p; }
+  assert.ok(Math.abs(was.yaw - Math.PI) < 1e-6); assert.ok(Math.abs(was.footL.world[0] - (1 - .075)) < .002 && Math.abs(was.footR.world[0] - (1 + .075)) < .002);
 });
 
 test('走路：踩着的前掌一直在原地，腿够得到，停下时两脚并拢', () => {

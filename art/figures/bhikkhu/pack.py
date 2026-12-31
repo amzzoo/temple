@@ -1,6 +1,7 @@
 # 静山寺 · 比丘的一套衣 → 网站用的档（#785）：public/models/bhikkhu-<套>.bin（手机、远）、-near.bin（近）、.webp（布的法线，站着那个姿势里的方向）
 #   python art/figures/bhikkhu/pack.py <哪一套> <工作目录> <blender>       先跑 body_pack.py、dress.py
 # 一套里存：站姿的关节和「站直 → 这个站姿」的骨头、每件布的三档网格、身体每一点的遮蔽、身体哪些面被衣盖住不用画
+import two  # noqa: 先限线数
 import os, subprocess, sys
 import numpy as np
 from PIL import Image
@@ -27,7 +28,7 @@ def main(kind, work, blender):
     for l in range(3): P, N = rig.skin(M, low[f'{l}_W'], low[f'{l}_V'], low[f'{l}_N']); bodyP.append(P); job.update({f'low{l}_V': P, f'low{l}_F': low[f'{l}_F'], f'low{l}_N': N})
     for c, (S, N, W, closed) in cl.items(): V, F, uv = grid_mesh(S, closed); job.update({c + '_V': V, c + '_F': F, c + '_uv': uv, c + '_aim': plan[c][0], c + '_soft': HARD[c]}); cv.append(V); cf.append(F + k); k += len(V)
     job['cloth_V'] = np.concatenate(cv); job['cloth_F'] = np.concatenate(cf); a, b = os.path.join(work, f'thin-{kind}-in.npz'), os.path.join(work, f'thin-{kind}.npz'); np.savez(a, **job)
-    if not os.environ.get('SKIP'): subprocess.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'thin.py'), '--', a, b], check=True)
+    if not os.environ.get('SKIP'): subprocess.run([blender, '-b', '-t', '2', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'thin.py'), '--', a, b], check=True)
     t = np.load(b); levels = []
     for lod in range(3):
         G = {k: [] for k in 'PNUAKWF'}; base = 0
@@ -55,7 +56,7 @@ def main(kind, work, blender):
     img = np.full((TEX, TEX, 3), 128, np.uint8)
     for c, (S, N, W, closed) in cl.items():
         x, y, wd, hg = plan[c][1]; n, m = S.shape[:2]; i, j = np.meshgrid(np.clip((np.arange(wd) - .5) / (wd - 2), 0, 1) * (n - 1 + (2 if closed else 0)), np.clip((np.arange(hg) - .5) / (hg - 2), 0, 1) * (m - 1), indexing='ij'); q = bil(N, np.stack([i.ravel(), j.ravel()], 1), closed); q /= np.linalg.norm(q, axis=1, keepdims=True); img[y:y + hg, x:x + wd] = np.round(q.reshape(wd, hg, 3).transpose(1, 0, 2) * 127.5 + 127.5)
-    f = os.path.join(OUT, f'bhikkhu-{kind}.webp'); Image.fromarray(img).save(f, quality=82, method=6); print('贴图', round(os.path.getsize(f) / 1024, 1), 'KB')
+    f = os.path.join(OUT, f'bhikkhu-{kind}.webp'); Image.fromarray(img).save(f, quality=74, method=6); print('贴图', round(os.path.getsize(f) / 1024, 1), 'KB')
 if __name__ == '__main__':
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf8')
     main(*sys.argv[1:4])

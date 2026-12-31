@@ -1,0 +1,57 @@
+// 静山寺 · 成年比丘做的事（#785）：扫地、坐着洗足。走路、转身在 bhikkhu-motion.js。只算数，不碰 three。
+// 次序和器物照经律（docs/sutra/figures/scene-people.md 第 4 节）：洗足「右手持瓶倒水、左手搓脚」，拭足先左后右（《行事钞》引律）；扫地「應順風掃」（四分律 49）。秒数、弯多少是设计。
+// 每个动作回传姿势，手里的东西放在 pose.hold：{ 名字: 3×4 }（自己的方向里，脚下是原点；放进世界由 place 做）。
+import { rx, ry, rz, mul, slerp, ease, grounded, ANKLE, SIDE } from './bhikkhu-motion.js';
+const { sin, cos, PI, hypot, max, min, floor } = Math, mix = (a, b, t) => a + (b - a) * t, lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), app = (m, v) => [0, 3, 6].map((r) => m[r] * v[0] + m[r + 1] * v[1] + m[r + 2] * v[2]);
+export const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+export const put = (m, p) => [m[0], m[1], m[2], p[0], m[3], m[4], m[5], p[1], m[6], m[7], m[8], p[2]];       // 3×3 和位置 → 3×4
+export const upright = (axis, face = [0, 0, 1]) => { const y = unit(axis), x = unit(cross(y, face)), z = cross(x, y); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; }; // y 沿着 axis，z 尽量朝 face
+// 把自己方向里的 3×4 放进世界
+export function place(p, m) { const t = ry(p.yaw), r = mul(t, [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]), v = app(t, [m[3], m[7], m[11]]); return put(r, [v[0] + p.x, v[1] + p.y, v[2] + p.z]); }
+
+// 手：m 左 1 右 -1。fist：四指合起来握住；grip：握着 point 那里的一根棍，thumb 是拇指那头朝哪边，elbow 是手肘在哪边
+export const fist = (m, k = 1) => ({ fing: rz(-m * 1.22 * k), tip: rz(-m * 1.45 * k), thumb: mul(rz(-m * .55 * k), rx(.35 * k)) });
+export function grip(m, point, thumb, elbow, k = 1) {
+  const z = unit(thumb), y = unit(add(elbow, z, -dot(elbow, z))), x = cross(y, z), hand = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+  return { goal: add(point, app(hand, [-m * .026, -.086, .004]), -1), hand, ...fist(m, k) };
+}
+const blend = (a, b, k) => (k <= 0 ? a : k >= 1 ? b : { goal: lerp(a.goal, b.goal, k), hand: slerp(a.hand, b.hand, k), pole: lerp(a.pole ?? [0, -.6, -.6], b.pole ?? [0, -.6, -.6], k), fing: slerp(a.fing ?? I3, b.fing ?? I3, k), tip: slerp(a.tip ?? I3, b.tip ?? I3, k), thumb: slerp(a.thumb ?? I3, b.thumb ?? I3, k) });
+const loose = (m) => ({ fing: rz(-m * .16), tip: rz(-m * .30), thumb: rz(-m * .08) });
+
+// 扫地：走着的姿势（步子小）加上上身和扫帚。turn：扫了几下（一下 = 扫过去再收回来）；work：0 提着帚，1 在扫
+export function sweepPose(p, turn, work = 1) {
+  const c = turn - floor(turn), go = ease(0, .5, c), back = ease(.52, 1, c), x = mix(-.40, .40, go - back), up = c > .5 ? .06 * sin(PI * (c - .5) * 2) : 0, k = ease(0, 1, work);
+  const tip = lerp([-.34, .26, .46], [x - .11, .015 + up, .78 - .40 * x * x], k), top = lerp([-.235, 1.12, .02], [.05 + .18 * x, 1.05, .20], k), axis = unit(add(top, tip, -1)), at = (d) => add(tip, axis, d);
+  const lean = mix(0, 1, k), twist = -x * k; // 往左扫，肩跟着转
+  const right = grip(-1, at(mix(.80, .96, k)), axis, [-.25, .35, -1]), left = blend({ goal: [.225, .865, .03], hand: mul(rx(-.10), rz(.05)), pole: [.5, -.3, -.8], ...loose(1) }, grip(1, at(1.27), axis, [.55, .1, -1]), k);
+  right.pole = [-.7, -.5, -.6]; left.pole ??= [.8, -.45, -.5];
+  return { ...p, fore: (p.fore ?? 0) - .06 * lean, drop: (p.drop ?? 0) + .055 * lean, pelvis: [(p.pelvis?.[0] ?? 0) + .20 * lean, (p.pelvis?.[1] ?? 0) * (1 - .5 * lean) - .10 * twist, p.pelvis?.[2] ?? 0], spine: mul(p.spine ?? I3, ry(-.20 * twist), rx(.21 * lean)), chest: mul(p.chest ?? I3, ry(-.42 * twist), rx(.24 * lean)), neck: mul(ry(.12 * twist), rx(.10)), head: mul(ry(.12 * twist), rx(.12 + .06 * lean)), armR: right, armL: left, hold: { broom: put(upright(axis), tip) } };
+}
+
+// 坐在小凳上洗足。t：坐下以后第几秒；sit：坐下多少（0 站 1 坐）。凳子在身后，洗的那只脚伸到前面的石上
+export const SEAT = Object.freeze({ back: -.40, height: .30, stone: .25, step: .165, ewer: [-.36, 0, .04], towel: [.30, .335, -.40] }); // 凳、石、水瓶、巾摆在哪里（自己的方向里）
+export const WASH = 84; // 坐着洗好要几秒
+export function washPose(at, sit, t, breath = 0) {
+  const s = ease(0, 1, sit), b = (a, z, d = 1.4) => ease(a, a + d, t) * (1 - ease(z - d, z, t)); // a 到 z 这一段
+  const pick = 5, L0 = 7, L1 = 25, R1 = 43, down = 46, wipe = 48, W1 = 58, W2 = 68, end = 72;
+  const ext = [max(b(L0 - 1, L1, 1.6), b(wipe + 1, W1, 1.4)), max(b(L1, R1, 1.6), b(W1, W2, 1.4))]; // 左、右脚伸出去多少
+  const foot = (f) => { const m = f ? -1 : 1, e = ext[f], move = sin(PI * e); return grounded({ x: 0, z: 0, y: 0, yaw: 0 }, 0, 0) && { world: [at.x, at.y, at.z].map((v, i) => v + app(ry(at.yaw), [m * mix(SIDE + .025 * s, .055, e), ANKLE + e * SEAT.step + move * .05, mix(0, SEAT.stone - .02, e)])[i]), yaw: at.yaw + m * mix(.09, .03, e), pitch: -.10 * e }; };
+  const pour = b(L0, R1, 1.2), hold = b(pick, down, 1.2), rub = max(pour, b(wipe + 1.6, W2, 1)), side = ease(L1 - .5, L1 + 1.2, t) * (1 - ease(R1 - .5, R1 + 1.2, t)) + ease(W1 - .5, W1 + 1, t) * (1 - ease(W2, W2 + 1.2, t)); // side：0 洗左脚 1 洗右脚
+  const cloth = b(wipe - .6, W2 + 2, .8), stoop = b(pick - 2.6, W2 + 1.6, 2.4) * s, fx = mix(.055, -.055, side), rise = sin(PI * s) * .55;
+  const stroke = sin(t * (cloth > .5 ? 3.0 : 3.9)), foothold = [fx + .035 * cos(t * 1.95) + .02, .122 + SEAT.step + .012 * stroke, SEAT.stone + .035 + .055 * stroke];
+  // 手：平常放在膝上
+  const knee = (m) => ({ goal: lerp([m * .225, .865, .03], [m * .155, .555, -.125], s), hand: mul(ry(m * .15), rx(mix(-.10, -1.32, s)), ry(-m * mix(0, 1.25, s))), pole: [m * .8, -.3, -.6], ...loose(m) });
+  const flat = (m, p) => ({ goal: add(p, [m * .035, .095, -.075]), hand: mul(rx(-.75), ry(-m * 1.25), rz(-m * .12)), pole: [m * .9, .1, -.5], fing: rz(-m * .45), tip: rz(-m * .55), thumb: rz(-m * .2) });
+  // 水瓶：在地上 → 提起来 → 斜着倒
+  const rest = SEAT.ewer, over = [fx - .115, (.34 + SEAT.step) + .008 * sin(t * 1.3), SEAT.stone - .01], lift = ease(pick, pick + 2, t) * (1 - ease(down - 2, down, t)), up = [rest[0], .46, .14], pos = lift < .5 ? lerp(rest, up, ease(0, 1, lift * 2)) : lerp(up, over, ease(0, 1, lift * 2 - 1)), tilt = pour * lift;
+  const jar = mul(ry(-.15), rz(-1.18 * tilt * 1)), ewer = put(jar, pos), handle = add(pos, app(jar, [-.012, .235, 0])), rightJar = grip(-1, handle, app(jar, [0, 1, 0]), [-.55, .55, -.75], .82); rightJar.pole = [-.9, .1, -.4];
+  const take = b(pick - 1.3, down + 1.2, 1.3), reachL = max(b(L0 - .4, R1 + .3, 1.2), cloth), right = blend(blend(knee(-1), rightJar, take), flat(-1, add(foothold, [-.06, .01, .02])), b(wipe + .6, W2 + .4, 1) * .999), left = blend(knee(1), flat(1, foothold), reachL * rub ** .5);
+  const palm = left.goal, towel = cloth > .02 ? put(mul(ry(.3), rx(.25 * stroke)), lerp(SEAT.towel, add(foothold, [0, .012, -.01]), ease(0, 1, cloth))) : put(I3, SEAT.towel);
+  const spout = add(pos, app(jar, [.105, .205, 0])), flow = ease(.80, .97, pour) * ease(.8, 1, lift), foothill = [fx, .10 + SEAT.step, SEAT.stone + .04], fall = add(foothill, spout, -1); void palm;
+  return { ...at, y: at.y, sway: 0, drop: mix(.016, .93 - SEAT.height - .105, s), fore: mix(0, SEAT.back + .015, s), pelvis: [rise * .6 + .16 * stoop, 0, 0], spine: mul(rx(.03 + .05 * s + rise * .4 + .44 * stoop), ry(-.05 * (side * 2 - 1) * stoop)), chest: rx(.03 + .06 * s + .36 * stoop + .006 * sin(breath * 1.6)), neck: rx(.12 + .02 * stoop), head: rx(.16 - .06 * stoop), armR: s < .02 ? knee(-1) : right, armL: left, footL: foot(0), footR: foot(1), swing: [0, 0], cloth: mix(.82, .92, s),
+    hold: { ewer, towel, stream: put(flow > .01 ? mul(upright(fall, [1, 0, 0]), [flow, 0, 0, 0, hypot(...fall), 0, 0, 0, flow]) : [0, 0, 0, 0, 0, 0, 0, 0, 0], spout) } };
+}
+// 几个姿势之间换过去：手脚一起慢慢移（两边都要是「手去够一点」的写法才换手）
+export { blend as blendHand, lerp, unit, min };

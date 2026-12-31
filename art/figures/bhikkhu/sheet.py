@@ -47,15 +47,18 @@ def robe_open(V, body, arm, n=272, m=112, hem=.235, cover=False):
     kx = [.08, .08, .080, .070, 0, 0, 0, 0, 0, 0, .010, .045, .072, .085, .088, .085]; kz = [.08, .08, .085, .10, .11, .1, .1, 0, -.1, -.13, -.128, -.112, -.075, -.015, .045, .088]
     if cover:                                 # 领口贴着颈根合到前面，背后也不露
         ty = np.where(a > 125 * D, np.interp(a, ka[8:], [1.245, 1.400, 1.432, 1.456, 1.476, 1.486, 1.464, 1.420]), ty); kx = [*kx[:9], -.020, .010, .040, .069, .080, .060, .014]; kz = [*kz[:9], -.122, -.118, -.106, -.075, -.015, .050, .084]
+    from scipy.interpolate import PchipInterpolator as Pc
+    side_x, side_z = Pc(ka, kx), Pc(ka, kz); ty = np.convolve(np.pad(ty, 6, mode='edge'), np.ones(13) / 13, 'valid')
     lift = np.interp(a, ka, [.012, .010, .010, .010, .010, .010, .010, .012, .012, .012, .014, .016, .018, .020, .022, .024])
     neck = smooth(188 * D, 228 * D, a)
     for i in range(n):
-        out = smooth(205 * D, 250 * D, a[i]); d = np.array([-np.sin(a[i]), 0, np.cos(a[i])]); Y = np.linspace(hem, 1.40, 60); RR = (1 - out) * (trunk(np.full(60, a[i]), Y) + lift[i]) + out * (full(np.full(60, a[i]), Y) + .030); low = np.maximum.accumulate(RR[::-1])[::-1]; RR = np.where(Y < 1.0, np.maximum(RR, (1 - out) * RR + out * low), RR + out * (low - RR)); r = lambda y: np.interp(y, Y, RR)
+        out = smooth(205 * D, 250 * D, a[i]); Y = np.linspace(hem, 1.40, 60); shut = (26 * D * smooth(284 * D, 322 * D, a[i]) if cover else 0) * smooth(1.13, 1.30, Y); A = a[i] + shut; turn = lambda y: (lambda q: np.array([-np.sin(q), 0, np.cos(q)]))(np.interp(y, Y, A)); d = turn(1.40); RR = (1 - out) * (trunk(A, Y) + lift[i]) + out * (full(A, Y) + .030);   # shut：通肩的前襟在胸前合拢
+        low = np.maximum.accumulate(RR[::-1])[::-1]; RR = np.where(Y < 1.0, np.maximum(RR, (1 - out) * RR + out * low), RR + out * (low - RR)); r = lambda y: np.interp(y, Y, RR)
         top = d * r(ty[i]) if ty[i] < 1.38 else None
         # 肩上的那一段：贴着颈根走
-        side = np.array([np.interp(a[i], ka, kx), 0, np.interp(a[i], ka, kz)])
+        side = np.array([side_x(a[i]), 0, side_z(a[i])])
         w = np.clip((ty[i] - 1.37) / .05, 0, 1) if not (cover and -45 < np.degrees(a[i]) < 60) else 0; T = d * r(min(ty[i], 1.39)) * (1 - w) + side * w; T[1] = ty[i]
-        ys = np.linspace(min(ty[i] - .06, 1.36), hem, 40); P = np.array([T] + ([list(T * .45 + d * r(1.385) * .55 + np.array([0, .01, 0]))] if out > .3 else []) + [list(d * r(y) + np.array([0, y, 0])) for y in ys])
+        ys = np.linspace(min(ty[i] - .06, 1.36), hem, 40); P = np.array([T] + ([list(T * .45 + d * r(1.385) * .55 + np.array([0, .01, 0]))] if out > .3 else []) + [list(turn(y) * r(y) + np.array([0, y, 0])) for y in ys])
         if out > .3: P[1, 1] = 1.445
         S[i] = resample(P, m)
     def amp(u, v): q = START + (322 - START) * u; sh = smooth(200, 262, q); return .003 + .012 * smooth(.10, .6, v) * (1 - sh) + sh * (.002 + .016 * smooth(.0, .5, v))

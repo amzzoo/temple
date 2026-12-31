@@ -1,5 +1,6 @@
 # 静山寺 · 比丘的身体 → public/models/bhikkhu-body.bin（手机、远）、bhikkhu-body-near.bin（近），各套衣共用（#785）。站直的姿势；手脚只存左边
 #   python art/figures/bhikkhu/body_pack.py <工作目录> <blender>
+import two  # noqa: 先限线数
 import os, subprocess, sys
 import numpy as np
 import body, rig, squeeze as code
@@ -30,7 +31,7 @@ def main(work, blender):
         job.update({k + '_V': V, k + '_F': F, k + '_aim': AIM[k], k + '_soft': False})
     V = d['head_V']; eyes = np.exp(-((np.linalg.norm((np.c_[abs(V[:, 0]), V[:, 1:]] - [.0318, 1.599, .102]) / [1, .8, 1.4], axis=1)) / .017) ** 4); mouth = np.exp(-((V[:, 0] / .034) ** 4 + ((V[:, 1] - 1.537) / .018) ** 4)) * (V[:, 2] > .07)
     job['head_keep'] = np.maximum.reduce([face(V) * .5, .30 * smooth(1.55, 1.60, V[:, 1]), eyes * .76, mouth * .72]); V = d['arm_V']; job['arm_keep'] = smooth(.10, .02, np.linalg.norm(V - rig.JOINT[rig.B['fingL']], axis=1)) * .7
-    a, b = os.path.join(work, 'thin-body-in.npz'), os.path.join(work, 'thin-body.npz'); np.savez(a, **job); subprocess.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'thin.py'), '--', a, b], check=True)
+    a, b = os.path.join(work, 'thin-body-in.npz'), os.path.join(work, 'thin-body.npz'); np.savez(a, **job); subprocess.run([blender, '-b', '-t', '2', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'thin.py'), '--', a, b], check=True)
     t = np.load(b); low = {}; files = ([], [])
     for lod in range(3):
         pack = []; full = []

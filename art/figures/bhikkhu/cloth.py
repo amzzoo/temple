@@ -7,7 +7,7 @@ STEP = .006
 def solid(V, N, lo=(-.48, .10, -.42), hi=(.48, 1.56, .46)):      # 表面的点和法线 → 有正负的距离格（6 毫米）
     lo = np.array(lo); n = np.ceil((np.array(hi) - lo) / STEP).astype(int); T = cKDTree(V); out = np.empty(tuple(n), np.float32); yz = np.stack(np.meshgrid(np.arange(n[1]), np.arange(n[2]), indexing='ij'), -1).reshape(-1, 2)
     for i in range(n[0]):
-        P = lo + STEP * np.c_[np.full(len(yz), i), yz]; d, k = T.query(P, k=3, distance_upper_bound=.09, workers=4); k0 = np.minimum(k[:, 0], len(V) - 1); s = ((P - V[k0]) * N[k0]).sum(1)
+        P = lo + STEP * np.c_[np.full(len(yz), i), yz]; d, k = T.query(P, k=3, distance_upper_bound=.09, workers=2); k0 = np.minimum(k[:, 0], len(V) - 1); s = ((P - V[k0]) * N[k0]).sum(1)
         out[i] = np.where(np.isfinite(d[:, 0]), np.where(s < 0, -d[:, 0], d[:, 0]), .09).reshape(n[1], n[2])
     return out, lo
 @njit(fastmath=True)

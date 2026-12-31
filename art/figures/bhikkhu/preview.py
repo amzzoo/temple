@@ -1,4 +1,5 @@
 # 静山寺 · 比丘的本机预览（#785）：读网站用的那几个档，照网站着色器（public/scene3d/bhikkhu.js）同样的算法用 CPU 画，不开浏览器
+import two  # noqa: 先限线数
 import json, os, subprocess, sys, tempfile
 import numpy as np
 from math import sin, cos
@@ -54,7 +55,7 @@ def shade(h, g, tex, i, w, T, robe, skirt, tone, px, age):    # 每个像素：�
     red = up * (np.exp(-((ax - .036) / .020) ** 2 - ((y - .078) / .020) ** 2) * (z > .02) * .4 + np.exp(-(ax / .014) ** 2 - ((y - .080) / .012) ** 2) * (z > .08) * .5 + ss(.068, .076, ax) * .5 * (y > .06) * (y < .14)) + A[:, 2] * .3; sk = sk * (1 + red[:, None] * np.array([.22, .02, -.03]))
     line = .150 + .010 * old * ss(.052, .030, abs(ax - .040) + .010) + .004 * (noise(p * 260) - .5)                 # 鬓线：额角往上退，太阳穴往下
     scalp = up * ss(line - .010, line + .022, y + .45 * np.maximum(0, -z) - .035 * ss(.05, .068, ax) * (z > 0) + .10 * ss(.045, .07, ax)); scalp = np.maximum(scalp, up * ss(.0, -.02, z) * ss(.055, .085, y) * (ax < .074)); scalp = np.maximum(scalp, up * ss(.0535, .058, ax) * ss(.020, .010, z) * ss(.072, .092, y) * (ax < .072))
-    scalp = scalp * (1 - ss(.0715, .0745, ax) * (y > .055) * (y < .135)) * (.86 + .28 * noise(p * 45)); beard = up * ss(.070, .052, y) * ss(-.008, .015, y) * ss(-.01, .03, z) * np.clip(1 - ss(.018, .010, ax) * ss(.060, .064, y), 0, 1); beard = np.maximum(beard, up * ss(.027, .020, ax) * ss(.0545, .058, y) * ss(.072, .066, y) * (z > .06) * .9)
+    scalp = scalp * (1 - ss(.0700, .0745, ax) * ss(.050, .060, y) * ss(.146, .128, y)) * (.86 + .28 * noise(p * 45)); beard = up * ss(.070, .052, y) * ss(-.008, .015, y) * ss(-.01, .03, z) * np.clip(1 - ss(.018, .010, ax) * ss(.060, .064, y), 0, 1); beard = np.maximum(beard, up * ss(.027, .020, ax) * ss(.0545, .058, y) * ss(.072, .066, y) * (z > .06) * .9)
     grain = noise(p * 1100) * np.clip(1.8 - px / .0008, 0, 1); hair = np.array([.62, .66, .74]) * (1 - .0 * old); amt = (scalp * (.36 + .26 * grain) + beard * (.15 + .20 * grain))[:, None]; sk = sk * (1 - amt * (1 - hair * .45)) + amt * np.array([.030, .034, .040]) * (.4 + 1.1 * old ** 2)
     s = ax - .0318; e = s / .0150; ln = .1068 - .0026 + .0016 * e * e - .0004 * e; fr = z > .05
     bw = 1 + .35 * (age == 50) + .15 * old; bend = {35: .0030, 50: .0012, 65: .0022}[age]; by = .1262 + bend * (1 - ((s - .004) / .019) ** 2) - .0008 * old
@@ -71,15 +72,18 @@ def shade(h, g, tex, i, w, T, robe, skirt, tone, px, age):    # 每个像素：�
     for y0 in (-.040, -.062): t = (y - y0 - 2.2 * X * X - .002 * wav) / .0014; m = .7 * np.exp(-t * t) * (z > -.01) * ss(.055, .03, ax); wr += m; gy += t * m
     on = ~cloth & hd; dep = (.10 + .45 * old) * on; n = n.copy(); n[:, 1] -= gy * dep; n[:, 0] -= gx * dep; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; sk = sk * (1 - .30 * np.clip(wr, 0, 1) * dep)[:, None]
     sk = sk * (1 + A[:, 2:3] * np.array([.35, .42, .45])); col = np.where(cloth[:, None], base, sk); return p, np.einsum('vij,vj->vi', R, n), col, A[:, 0], cloth, scalp + eye * 2
-def render(kind, lod, M, view, robe=(.180, .064, .030), skirt=(.120, .042, .022), tone=(.275, .135, .072), W=560, H=820, k=2, sun=(.55, .72, .52), face=50):
-    h, g = load(kind, lod, face); tex = np.asarray(Image.open(os.path.join(OUT, f'bhikkhu-{kind}.webp')).convert('RGB')) / 255.; V, T = skin(M, g); yaw, pitch, cx, cy, cz, half = view; W *= k; H *= k
+def render(kind, lod, M, view, robe=(.180, .064, .030), skirt=(.120, .042, .022), tone=(.275, .135, .072), W=560, H=820, k=2, sun=(.55, .72, .52), face=50, extra=None):
+    h, g = load(kind, lod, face); tex = np.asarray(Image.open(os.path.join(OUT, f'bhikkhu-{kind}.webp')).convert('RGB')) / 255.; V, T = skin(M, g); body = len(g['F']); al = g['F'] if extra is None else np.concatenate([g['F'], extra['F'] + len(V)]); V = V if extra is None else np.concatenate([V, extra['P']]); yaw, pitch, cx, cy, cz, half = view; W *= k; H *= k
     R = np.array([[cos(yaw), 0, -sin(yaw)], [-sin(yaw) * sin(pitch), cos(pitch), -cos(yaw) * sin(pitch)], [sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)]]); fl = np.array([[-3, 0, -3], [3, 0, -3], [3, 0, 3], [-3, 0, 3.]]); s = H / 2 / half
     def raster(P, F): q = (P - [cx, cy, cz]) @ R.T; p = np.stack([W / 2 + q[:, 0] * s, H / 2 - q[:, 1] * s, q[:, 2]], 1); zb = np.full((H, W), -1e9); ob = -np.ones((H, W), int); bar = np.zeros((H, W, 3)); rast(p, F, zb, ob, bar); return zb, ob, bar
-    zb, ob, bar = raster(V, g['F']); L = np.array(sun); L = L / np.linalg.norm(L); sh = light_map(V, g['F'], L); sk = np.array([.42, .52, .68]); gr = np.array([.30, .24, .17]); sc = np.array([1., .90, .74]) * 2.5
+    zb, ob, bar = raster(V, al); L = np.array(sun); L = L / np.linalg.norm(L); sh = light_map(V, al, L); sk = np.array([.42, .52, .68]); gr = np.array([.30, .24, .17]); sc = np.array([1., .90, .74]) * 2.5
     img = np.ones((H, W, 3)) * np.array([.55, .60, .62]); ys, xs = np.mgrid[0:H, 0:W]
     if pitch > -.2:                                            # 地
         oo = np.array([cx, cy, cz]); a = (xs - W / 2) / s; b = (H / 2 - ys) / s; base = oo + a[..., None] * R[0] + b[..., None] * R[1]; t = np.where(abs(R[2, 1]) > 1e-3, -base[..., 1] / (R[2, 1] if abs(R[2, 1]) > 1e-3 else 1), 9e9); X = base + t[..., None] * R[2]; on = (abs(R[2, 1]) > 1e-3) & (t < 60) & (t > -60) & (t > zb if False else True); q = X[on]; v = sh(q * [1, 0, 1], .003); d = np.linalg.norm(q[:, [0, 2]], axis=1); img[on] = np.array([.36, .30, .22]) * (v[:, None] * sc * L[1] * .55 + sk * .7 * (1 - .45 * np.exp(-(d / .22) ** 2))[:, None])
-    m = ob >= 0; p, n, col, ao, cloth, dull = shade(h, g, tex, ob[m], bar[m], T, np.array(robe), np.array(skirt), tone, 1 / s * k * .5, face); X = (V[g['F'][ob[m]]] * bar[m][:, :, None]).sum(1); E = R[2]; back = (n @ E) < 0; n = np.where(back[:, None] & cloth[:, None], -n, n); nl = n @ L; v = sh(X + n * .004); hv = (L + E) / np.linalg.norm(L + E)
+    e = ob >= body
+    if e.any():                                                # 手里、身边的器物
+        F = extra['F'][ob[e] - body]; w = bar[e][:, :, None]; X, n, c = ((extra[k][F] * w).sum(1) for k in 'PNC'); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; n = np.where((n @ R[2] < 0)[:, None], -n, n); img[e] = c * (np.clip(n @ L, 0, 1)[:, None] * sh(X + n * .004)[:, None] * sc + (sk + (gr - sk) * (.5 - .5 * n[:, 1:2])) * .9)
+    m = (ob >= 0) & ~e; p, n, col, ao, cloth, dull = shade(h, g, tex, ob[m], bar[m], T, np.array(robe), np.array(skirt), tone, 1 / s * k * .5, face); X = (V[g['F'][ob[m]]] * bar[m][:, :, None]).sum(1); E = R[2]; back = (n @ E) < 0; n = np.where(back[:, None] & cloth[:, None], -n, n); nl = n @ L; v = sh(X + n * .004); hv = (L + E) / np.linalg.norm(L + E)
     dif = np.clip(nl, 0, 1)[:, None]; wrap = np.clip((nl[:, None] + np.array([.42, .20, .12])) / (1 + np.array([.42, .20, .12])), 0, 1) ** 1.4; dif = np.where(cloth[:, None], dif, dif * .55 + wrap * .45); hemi = sk + (gr - sk) * (.5 - .5 * n[:, 1:2]); lit = col * (dif * (v * (.35 + .65 * ao))[:, None] * sc + hemi * (ao ** 1.3)[:, None] * 1.05)
     nh = np.clip(n @ hv, 0, 1); fr = .04 + .96 * (1 - np.clip(n @ E, 0, 1)) ** 5; spec = np.where(cloth, 0, nh ** 11 * .034 * (1 - .55 * np.minimum(dull, 1)) * v * np.clip(nl, 0, 1) + fr * .045 * ao + (dull > 1.5) * nh ** 60 * .25); fuzz = np.where(cloth, (1 - np.clip(n @ E, 0, 1)) ** 3 * .30 * ao, 0); lit += spec[:, None] * sc * .5 + fuzz[:, None] * col * (sk + sc * .3 * v[:, None]); img[m] = lit
     x = img * .92; img = np.clip((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0, 1) ** (1 / 2.2); return Image.fromarray((img * 255).astype(np.uint8)).resize((W // k, H // k), Image.LANCZOS)
