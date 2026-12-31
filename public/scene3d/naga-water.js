@@ -314,7 +314,7 @@ export function dome(U) {
   const m = new T.Mesh(new T.SphereGeometry(500, 24, 16), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, depthTest: false, uniforms: U,
     vertexShader: 'varying vec3 ray; void main(){ ray=position; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); }',
-    // 天边那座山是安明山（须弥山）：经里龙王住在那里请佛；画在哪一边是设计
+    // 天边那座山是安明山（是不是须弥山，见 naga.md）：经里龙王住在那里请佛；画在哪一边是设计
     fragmentShader: `varying vec3 ray; uniform sampler2D wave,grain; uniform float clock; ${WATER}${SEA_SKIN} void main(){ vec3 d=normalize(ray), c; if(cameraPosition.y<SEA) c=seaTone(d,cameraPosition.y); else { c=skyTone(d);
         float a=(atan(d.x,-d.z)-.60)/.16, h=d.y/.15, k=h*5., w=.92-.15*(floor(k)+smoothstep(.55,1.,fract(k))); float in_=.8*(1.-smoothstep(w-.02,w+.02,abs(a)))*(1.-smoothstep(.97,1.,h)); c=mix(c,mix(c,${v3(.36, .50, .64)},.62)*(1.+.16*clamp(a*2.,-1.,1.)),in_*smoothstep(.02,.5,h)); c=mix(c,farSea(d),1.-smoothstep(-.0025,.0015,d.y)); }
       gl_FragColor=vec4(c,1.);${END}}`,

@@ -4,7 +4,7 @@
 // 档放在 scene3d/ 是因为那里照档名自动有路由，不用改 server/。
 import { PLACES } from './place-title.js';
 import { WORLD } from '../shared/rules.js';
-import { approachPoint, findPath, flyPath } from '../shared/room.js';
+import { approachPoint, findPath, flyRoute } from '../shared/room.js';
 
 // 哪一组。没写的（新加的人间场景）归「历代道场」，所以不会漏
 const GROUP = { bamboo: 'buddha', jeta: 'buddha', gijjhakuta: 'buddha',
@@ -15,9 +15,9 @@ export const exitKeys = (w = WORLD) => Object.keys(w.objects).filter((k) => w.ob
 
 // 走到出口 key 的哪一点：光的中心；中心走不到，就在带子里找一个走得到的。有石碑的走到旁边。都走不到是 null
 export function exitSpot(key, from, { fly = false, w = WORLD } = {}) {
-  const o = w.objects[key], can = (p) => !!(p && (fly ? flyPath(from, p, w) : findPath(from, p, w)));
+  const o = w.objects[key], can = (p) => !!(p && (fly ? flyRoute(from, p, w) : findPath(from, p, w)));
   if (!o.edge) { const p = approachPoint(key, from, w); return can(p) ? p : null; }
-  const steps = [0, -.45, .45, -.9, .9];
+  const steps = fly ? [0, -.8, .8] : [0, -.45, .45, -.9, .9];
   for (const a of steps) for (const b of steps) {
     const p = { x: Math.round((o.x + a * o.hw) * 100) / 100, z: Math.round((o.z + b * o.hd) * 100) / 100 };
     if (can(p)) return p;

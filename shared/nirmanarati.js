@@ -40,6 +40,7 @@ function solids() {
   for (const [x, z] of HALL_POSTS) out.push({ x, z, r: HALL.post + .6, high: 20 });
   for (let u = -28; u <= 28; u += 8) { const [x, z] = vaultAt(u, 0); out.push({ x, z, r: 17, low: 11, high: VAULT.top + 5 }); }
   for (const [x, z] of VAULT_POSTS) out.push({ x, z, r: VAULT.post + .75, high: 14 });
+  for (const [x, z] of TREES) out.push({ x, z, r: TRUNK * 1.4, high: 26 }, { x, z, r: 7, low: 10, high: 26 }); // 树冠取一半枝叶在里面的那一圈
   out.push({ x: TOWER.x, z: TOWER.z, r: TOWER.half * 1.5 + 1, low: TOWER.low, high: 130 }, { x: CLOUD.x, z: CLOUD.z, r: CLOUD.r + 4, low: CLOUD.low, high: 110 });
   return out;
 }
@@ -52,7 +53,7 @@ export function buildNirmanarati() {
   TREES.forEach(([x, z], i) => { blocks[`tree${i}`] = box(x, z, TRUNK, TRUNK); });
   const zone = (o, r) => ({ x0: o.x - r, x1: o.x + r, z0: o.z - r, z1: o.z + r });
   return {
-    map: NIRMANA_ID, fly: true, flyBounds: [[-R, -R], [R, -R], [R, EDGE_S], [-R, EDGE_S]], flyHigh: FLY_HIGH, flySolid: solids(),
+    map: NIRMANA_ID, fly: true, flyBounds: [[-R, -R], [R, -R], [R, EDGE_S], [-R, EDGE_S]], flyHigh: FLY_HIGH, elevation, flySolid: solids(),
     walk: SHORE.map((p) => [...p]),
     spawn: { x: 0, z: 178, r: 1.5 }, arrive: { tushita: { x: 0, z: 178, r: 1.5 }, paranirmita: { x: UP.x, z: UP.z + 11, r: 1.5 } },
     // 走到最南边就回兜率天，走到最北边就上他化自在天（edge：没有牌子，走进这条带子就换）

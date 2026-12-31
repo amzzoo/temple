@@ -1,5 +1,6 @@
 // 桑奇大塔的画面（#771）：和共享地图对得上，能走的地方没有东西挡着，地面和 elevation 一样高，跑得动。
 // 整个场景真的建一遍（不用浏览器、不用显卡），直接量三角形。
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './_browser-paths.js';
@@ -76,8 +77,9 @@ test('四座门的总高照 Fergusson：北 35 英尺、东 33 英尺，南、�
   assert.ok(Math.abs(BEAMS[0][0] + .079 - CAPITAL.y - CAPITAL.h) < .01); for (const kind of ['elephant', 'lion', 'dwarf']) for (const level of [FAR, PHONE, FINE]) { const g = capital(kind, level); g.computeBoundingBox(); assert.ok(Math.abs(g.boundingBox.min.y) < .001 && Math.abs(g.boundingBox.max.y - CAPITAL.h) < .001, kind + level); let foot = 0; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { assert.ok(Number.isFinite(p.getX(i))); if (p.getY(i) < .001) foot = Math.max(foot, Math.abs(p.getX(i))); } assert.ok(Math.abs(foot * 2 - CAPITAL.w) < .001); }
   assert.deepEqual(['n', 'e', 's', 'w'].map((k) => capitals(place(0, 0, 0), k).kind), ['elephant', 'elephant', 'lion', 'dwarf']);
 });
-
-test('比丘先不显示：一位也不画，也不去下载（#785，改好了连这一条一起拿掉）', async () => {
-  const was = globalThis.fetch, asked = []; globalThis.fetch = async (u) => { asked.push(String(u)); throw new Error('不该下载'); };
-  try { const { b } = scenes[false], g = b.npcs, at = new T.Vector3(0, 1, 16); assert.equal(g.userData.empty(), true, '一位都没有，路标里不出现人物开关'); for (let t = 0; t < 20000; t += 500) b.update(t, at); await new Promise((r) => setTimeout(r, 20)); assert.deepEqual(asked.filter((u) => u.includes('bhikkhu')), []); assert.ok(!g.children.some((o) => o.visible && /^bhikkhu-/.test(o.name))); } finally { globalThis.fetch = was; }
+test('比丘三位都放出来：右绕两位也有看得到的时候，供花礼塔的一位一直在（#785）', async () => {
+  const { play } = await import('../public/scene3d/sanchi-monks.js'), most = [0, 0, 0]; let least = 1;
+  for (let t = 0; t < 400; t += .5) { const m = play(t).monks; m.forEach((k, i) => { most[i] = Math.max(most[i], k.seen); }); least = Math.min(least, m[2].seen); }
+  assert.deepEqual(most, [1, 1, 1]); assert.equal(least, 1, '人物开关不会忽有忽无'); assert.equal(scenes[false].b.npcs.userData.empty(), false);
+  assert.match(readFileSync(new URL('../public/scene3d/sanchi-scene.js', import.meta.url), 'utf8'), /things: THINGS, play, lowPower/);
 });

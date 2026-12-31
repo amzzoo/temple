@@ -168,10 +168,11 @@ export function* building({scene,lowPower=false}){
     }
     for(const row of V){const pole=row===V[0]||row===V[K];if(pole){const s=[0,1,2].map(i=>row.reduce((t,q)=>t+q[i],0));row.forEach(q=>{for(let i=0;i<3;i++)q[i]=s[i]})}for(const q of row){const l=hypot(...q)||1;for(let i=0;i<3;i++)q[i]/=l}}
     const from=seat!==false||detail===1&&K>4?1:0; // 埋在土里的最底一圈不画
+    const face=(a,b,c,n)=>{if(seat!==true||[a,b,c].some(p=>p[1]>land(p[0],p[2])-.08))tri(a,b,c,tint,1,n)}; // 整片在山坡底下的看不见，不画（省下的给草房）
     for(let k=from;k<K;k++)for(let j=0;j<N;j++){
       const l=(j+1)%N;
-      if(k>0)tri(P[k][j],P[k+1][l],P[k][l],tint,1,[V[k][j],V[k+1][l],V[k][l]]);
-      if(k<K-1)tri(P[k][j],P[k+1][j],P[k+1][l],tint,1,[V[k][j],V[k+1][j],V[k+1][l]]);
+      if(k>0)face(P[k][j],P[k+1][l],P[k][l],[V[k][j],V[k+1][l],V[k][l]]);
+      if(k<K-1)face(P[k][j],P[k+1][j],P[k+1][l],[V[k][j],V[k+1][j],V[k+1][l]]);
     }
   }
   const rocks=[0xa68c74,0xa0917f,0x957663,0xb0957a,0x9c8474,0x9a938a];
@@ -277,6 +278,37 @@ export function* building({scene,lowPower=false}){
     for(let k=0;k<(lowPower?5:8);k++){const a=k*2.4,r=h*range(.12,.52),q=[x+r*cos(a),y+h*range(.3,.92),z+r*sin(a)],o=unit(q[0]-m[0],q[1]-m[1]+h*.12,q[2]-m[2]);const s=range(.34,.52);if(k<7)sprays.push([...q,a,h*s,c,o,max(.4,min(1.1,.62+.5*(q[1]-y)/h))])}
   }
   tree(-8,-57.7,6.9);tree(2,-58.2,5.2);
+  // 小草房：《四分律》卷50「於耆闍崛山作六十別房」。散在坡上石间，只做几间看得出是房的；样子、位置、间数是设计（docs/sutra/places/gijjhakuta.md）
+  const huts=[];
+  {
+    let own=50060;const r=(a,b)=>mix(a,b,(own=Math.imul(1664525,own)+1013904223>>>0)/4294967296);
+    for(const [near,count,d0,d1] of [[true,9,6.2,13],[false,15,17,46]])for(let tries=0,made=0;made<count&&tries<6000;tries++){
+      const x=r(-60,60),z=r(-52,56),q=station(x,z),y=land(x,z),R=near?r(1.15,1.4):r(1.3,1.7);
+      if(q.d<d0||q.d>d1||z<-35&&abs(x)<28||x<-10&&z<-20||abs(x)<11&&abs(z+23)<11||near&&(y-q.y>3||y-q.y<-2.5))continue;
+      const around=[[R,0],[-R,0],[0,R],[0,-R]].map(([u,v])=>land(x+u,z+v)),foot=min(y,...around);
+      if(max(y,...around)-foot>1.3||pits.some(([u,v,w,d])=>hypot((x-u)/(w+R),(z-v)/(d+R))<1)||huts.some(h=>hypot(x-h[0],z-h[1])<(near?5:4)))continue;
+      made++;huts.push([x,z,R]);pits.push([x,z,R,R]);
+      const sides=near?9:4,turn=r(0,TAU),top=max(y,...around),eave=top+1.25,peak=eave+R*r(.95,1.15),door=r(0,TAU);
+      const ring=(k,rad,h,ao)=>{const a=turn+k*TAU/sides;return [x+rad*cos(a),h,z+rad*sin(a),ao]};
+      const wall=[0x9b7b55,0x8f714f,0xa4845c][floor(r(0,2.99))],thatch=[0xc2a260,0xb39455,0xa98c52][floor(r(0,2.99))];
+      const frill=[...Array(sides)].map(()=>r(-.11,.07)),low=(k,rad,h,ao)=>ring(k,rad,h+frill[k%sides],ao); // 草檐参差
+      for(let k=0;k<sides;k++){
+        const shade=r(.82,1.14); // 草一把深一把浅
+        quad(ring(k,R*.82,foot-.25,.55),ring(k+1,R*.82,foot-.25,.55),ring(k+1,R*.82,eave,.8),ring(k,R*.82,eave,.8),wall);
+        if(near){const mid=eave+(peak-eave)*.48;
+          quad(low(k,R*1.22,eave-.22,.7),low(k+1,R*1.22,eave-.22,.7),ring(k+1,R*.66,mid,1),ring(k,R*.66,mid,1),thatch,shade);
+          quad(low(k,R*.8,mid-.12,.65),low(k+1,R*.8,mid-.12,.65),ring(k+1,.07,peak,1.1),ring(k,.07,peak,1.1),thatch,shade*1.04);
+          quad(low(k,R*1.22,eave-.22,.6),low(k+1,R*1.22,eave-.22,.6),ring(k+1,R*.82,eave,.5),ring(k,R*.82,eave,.5),0x6d5536);
+        }else tri(low(k,R*1.2,eave-.15,.85),low(k+1,R*1.2,eave-.15,.85),[x,peak,z,1.1],thatch,shade);
+      }
+      // 门洞朝着最近的一段路那一边看得到
+      let face=door,best=1/0;for(let k=0;k<sides;k++){const a=turn+(k+.5)*TAU/sides,d=station(x+4*cos(a),z+4*sin(a)).d;if(d<best){best=d;face=a}}
+      const out=R*.82*cos(PI/sides)+.025,half=min(.34,R*.82*sin(PI/sides)*.9),at2=(s,h)=>[x+out*cos(face)-s*sin(face),h,z+out*sin(face)+s*cos(face),.5];
+      quad(at2(-half,top-.05),at2(half,top-.05),at2(half,top+1.02),at2(-half,top+1.02),0x3a2c20);
+    }
+  }
+  // 房子周围不长树和灌木：照常算（后面的布置不动），画出来的丢掉
+  const clear=(x,z,w,grow)=>{const n=pos.length,c=casts.length,m=sprays.length;grow();if(huts.some(([u,v,R])=>hypot(x-u,z-v)<R+w)){pos.length=n;colors.length=n/3*4;norms.length=n/3*4;casts.length=c;sprays.length=m}};
   // 草：一丛几片弯叶，根暗尖亮
   const blade=(x,y,z,a,l,h,w,c)=>{const dx=cos(a),dz=sin(a),k=[dx*.25,.95,dz*.25],m=[x+dx*l*.42,y+h*.68,z+dz*l*.42],s=[-dz*w,dx*w];tri([x-s[0],y,z-s[1],.38],[x+s[0],y,z+s[1],.38],[m[0]+s[0]*.7,m[1],m[2]+s[1]*.7,.95],c,1,[k,k,k]);tri([m[0]+s[0]*.7,m[1],m[2]+s[1]*.7,.95],[x-s[0],y,z-s[1],.38],[x+dx*l,y+h*.92,z+dz*l,1.25],c,1,[k,k,k])};
   const straw=[0xa58f58,0x98884e,0x7f8648,0x6c7a40,0xb29c66];
@@ -291,7 +323,7 @@ export function* building({scene,lowPower=false}){
     if(j%8===0)yield;
     const x=range(-65,65),z=range(-55,65),d=station(x,z).d;
     if(d<8.9||x<-10&&z<0||z<-32&&x<12||abs(x)<10&&abs(z+23)<10)continue;
-    tree(x,z,range(3.6,8.1));
+    const h=range(3.6,8.1);clear(x,z,h*.36,()=>tree(x,z,h));
   }
   // 路边近处：草丛密、灌木、落叶；远一点草疏
   for(let j=0;j<(lowPower?1200:2100);j++){
@@ -306,13 +338,13 @@ export function* building({scene,lowPower=false}){
     if(j%8===0)yield;
     const i=floor(rand()*11),[x,z]=at(i,rand(),(rand()>.5?1:-1)*range(1.7,4.2)),d=station(x,z).d;
     if(d<4||z<-39&&abs(x)<24||abs(x)<9&&abs(z+23)<9)continue;
-    shrub(x,land(x,z),z,range(.7,1.5),rand()<.1?0xb99244:pickOf(greens));
+    const h=range(.7,1.5),c=rand()<.1?0xb99244:pickOf(greens);clear(x,z,1,()=>shrub(x,land(x,z),z,h,c));
   }
   for(let j=0;j<(lowPower?150:320);j++){ // 坡上的灌木，和路离得远，只留往王舍城看的一面空着
     if(j%8===0)yield;
     const x=range(-66,66),z=range(-60,64),d=station(x,z).d;
     if(d<5||x<-14&&z<-36&&z>-56||abs(x)<9&&abs(z+23)<9||z<-39&&abs(x)<24)continue;
-    shrub(x,land(x,z),z,range(.9,2.1),rand()<.06?0xb99244:pickOf(greens));
+    const h=range(.9,2.1),c=rand()<.06?0xb99244:pickOf(greens);clear(x,z,1.2,()=>shrub(x,land(x,z),z,h,c));
   }
   for(let j=0;j<26;j++){const x=range(-14,11),s=j%2?1:-1;if(x<-8&&s>0)continue;const z=-49+s*range(6.3,7.4);shrub(x,rest(x,z,40.35),z,range(.6,1.05),pickOf(greens))}
   // 落叶：石阶上、路边。多半被脚步扫到两边

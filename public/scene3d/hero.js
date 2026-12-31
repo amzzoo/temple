@@ -3,7 +3,7 @@
 // 同时最多两件；整场的面数超过、或换上以后画面变慢，就自动降一档（hero → mid → 不用），降了不再升回去，不会来回跳。
 //
 // 一件：{
-//   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot；一段很长、很高的写 mid（正中多高）、size（半径），不然只露出一头时算成看不到
+//   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot；一段很长、很高的写 mid（正中多高）、size（半径），不然只露出一头时算成看不到；很大的一座（城门、帝释宫）写 area: [x0, z0, x1, z1]，几米从这一块的边量，不从正中量
 //   near, far, preload?, free?,     几米换上、换回、开始下载、放掉（near < far < preload < free）；后两个不写就照走路的快慢算
 //   tiers: { hero: { slots, faces }, mid: { slots, faces } },   同时画几段、一共多少面；手机从 mid 开始
 //   alone?: true：这一件很重，它在的时候别的都换回去、放掉,
@@ -59,7 +59,9 @@ function hiding(all) { const was = real(all), masks = new Map(); return (on) => 
 // 一件换几件（佛塔、师子座）：group 是做好的高精度，摆在 at；was 是换掉的那几个网格。它们平常用原来的材质，一点不多花；要换的时候才换成会淡出的那一种，先在背后编译好（also）
 export function trade(group, at, all, uniforms) {
   const meshes = [...group.children]; for (const o of meshes) { o.removeFromParent(); o.position.copy(at); o.visible = false; }
-  return worn({ meshes, textures: group.userData.textures ?? [], place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; }, dispose() { for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } }, all, uniforms, true);
+  const { settle, clear, also = [] } = group.userData; for (const q of also) q.position.copy(at);
+  const kit = worn({ meshes, textures: group.userData.textures ?? [], clear, place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; }, dispose() { for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } }, all, uniforms, true);
+  kit.also.push(...also); const hide = kit.full; kit.full = (on) => { hide?.(on); settle?.(on); }; return kit; // 换完了：原来的不送，自己的换成没有洞的材质（carve-material.js）
 }
 // 给一套高精度件配上「原来那几件要会淡出」：all 是原来的网格；single：换的时候是整件一起换的，换完就不用再送去画（一片林子只换两棵的不行）
 export function worn(kit, all, uniforms, single = false) {
@@ -97,7 +99,7 @@ const drawn = () => (globalThis.requestAnimationFrame ? new Promise((r) => { con
 export function createHeroes({ root, lowPower = false, signal, bring = async () => {}, after = Promise.resolve(), uniforms = heroUniforms(), most = lowPower ? 200000 : 380000 } = {}) {
   const list = [], order = ['hero', 'mid'], at = new T.Vector3(1e9, 0, 0), eye = new T.Vector3(), view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), .9); let lens = null, open = false, dead = false, last = 0, looked = -1e9, scene = 0; after.then(() => { open = true; }, () => {});
   let pace = createPace(), shared = false; const slow = () => pace.slow(); // 每格隔多久；realm.js 用 share 换成全场共用的那一个
-  const away3 = (s) => Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z);
+  const away3 = ({ x, y, z, area: a }) => (a ? Math.hypot(Math.max(a[0] - at.x, 0, at.x - a[2]), y - at.y, Math.max(a[1] - at.z, 0, at.z - a[3])) : Math.hypot(x - at.x, y - at.y, z - at.z));
 
   // 没有写几米开始下载的：照走路的快慢，留 AHEAD 秒给下载、计算、编译
   function add({ ...piece }) { piece.preload ??= piece.near + WALK_SPEED * (lowPower ? AHEAD * 1.5 : AHEAD); piece.free ??= piece.preload + 25; const p = { piece, state: 'idle', tier: 0, floor: lowPower ? 1 : 0, over: 0, kit: null, slots: [], d: Infinity, on: false, tries: 0, before: 0, since: 0, stop: null }; list.push(p); return p; }
@@ -117,7 +119,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     try {
       kit = await piece.load({ tier: name, slots: many, uniforms: piece.uniforms ?? uniforms, signal: stop.signal, away: (file, fn, ...args) => away(file, fn, args, stop.signal) }); if (stop.signal.aborted) throw stop.signal.reason;
       for (const m of kit.meshes) { if (m.isInstancedMesh && !m.boundingSphere) m.frustumCulled = false; m.updateMatrixWorld(true); } await bring([...kit.meshes, ...(kit.also ?? [])], kit.textures ?? []); if (stop.signal.aborted) throw stop.signal.reason;
-      p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = true; m.renderOrder ||= -1; /* 就在眼前，先画：被它挡住的不用再上色 */ m.visible = false; root.add(m); m.updateMatrixWorld(true); }
+      p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = piece.key; m.renderOrder ||= -1; /* 就在眼前，先画：被它挡住的不用再上色 */ m.visible = false; root.add(m); m.updateMatrixWorld(true); }
       kit.wear?.(true); const sent = new Set(); for (const m of kit.meshes) { if (sent.has(m.geometry)) continue; sent.add(m.geometry); const cull = m.frustumCulled; m.frustumCulled = false; m.visible = true; if (m.isInstancedMesh && !m.count) m.count = 1; await drawn(); m.visible = false; m.frustumCulled = cull; if (stop.signal.aborted) throw stop.signal.reason; } // 一件一格先画一次（还没换，一个点都不出来）：几何这时传上去，换的那一格不停
       kit.place([]); p.shown = []; p.full = false; p.kit = kit; p.state = 'ready';
     } catch (e) { for (const m of kit?.meshes ?? []) m.removeFromParent(); kit?.dispose?.(); if (stop.signal.aborted || dead) return; console.warn(`[3d] 高精度的「${piece.key}」没有取到，照用原来的：`, e?.message ?? e); p.state = 'failed'; p.tries++; }
@@ -146,7 +148,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     for (const p of list) if (p.kit) { // 每格只做这一点：淡入淡出
       const step = Math.max(0, Math.min(dt, 60)) / (p.piece.fade ?? 700); let all = true;
       for (const s of p.slots) { if (!s.spot) continue; if (s.w !== s.want) { s.w = s.want > s.w ? Math.min(1, s.w + step) : Math.max(0, s.w - step); moved = true; } if (!s.w && !s.want) { s.spot = null; continue; } all &&= s.w === s.want; }
-      const full = all && p.slots.some((s) => s.spot) && p.slots.every((s) => !s.spot || s.w === 1); if (full !== p.full) { p.full = full; p.kit.full?.(full); } // 整件都换完了：原来的那几个网格连送都不送
+      const full = all && p.slots.some((s) => s.spot) && p.slots.every((s) => !s.spot || s.w === 1); if (full !== p.full) { p.full = full; p.kit.full?.(full); } if (full && camera && focus) p.kit.clear?.(camera.position, focus); // 整件都换完了：原来的那几个网格连送都不送；挡在镜头和人之间的才挖洞
       if (p.on && all && !p.since) { p.since = tms; pace.clear(); }
     }
     if (moved) write();
