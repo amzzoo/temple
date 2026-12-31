@@ -6,12 +6,13 @@ import { PEEK } from './near-far.js';
 
 const SKIN = `
 uniform sampler2DArray uCarve;
-struct Skin { vec3 base,tint,N; float metal,rough,ao,gild,nv,sun; int kind; };
+struct Skin { vec3 base,tint,N,T; float metal,rough,ao,gild,nv,sun; int kind; };
 vec3 castGold(vec3 c,float cav,float patina,float burn){ float k=clamp(smoothstep(.1,.62,cav)*(.55+.5*patina)+.35*burn,0.,1.); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
 Skin skin(vec3 V){
   Skin s; s.kind=int(vKind.x+.5); float layer=floor(vKind.y+.5); vec4 t=texture(uCarve,vec3(vU,layer)); vec2 q=vec2(wpos.x*.6+wpos.y*.37,wpos.z*.6+wpos.y*.47); vec4 g=texture(uCarve,vec3(q,0.)), wide=texture(uCarve,vec3(q*.23+.3,0.));
-  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; bool smoothed=s.kind==3||s.kind==5||s.kind==6;
+  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; bool smoothed=s.kind==3||s.kind==5||s.kind==6; s.T=vec3(0.);
   if(!smoothed){ vec3 dx=dFdx(wpos),dy=dFdy(wpos); vec2 ux=dFdx(vU),uy=dFdy(vU),n=(t.xy*2.-1.)*1.2; vec3 A=dx*uy.y-dy*ux.y,B=dy*ux.x-dx*uy.x; float turn=sign(ux.x*uy.y-uy.x*ux.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-20);
+    if(s.kind==4) s.T=normalize(A*turn+N*1e-4);
     vec2 m=g.xy-.5; N=normalize(N*sqrt(max(.12,1.-dot(n,n)))+(A*n.x+B*n.y)*turn+vec3(m,(m.x-m.y)*.5)*(s.kind==1||s.kind==2||s.kind==7?.10:.03)); }
   float cav=t.b, patina=smoothstep(.42,.68,wide.b), burn=smoothstep(.42,.8,cav)*(.45+.75*patina); s.N=N; s.nv=max(dot(N,V),0.); s.tint=vC*vC; s.gild=smoothstep(.3,.65,t.a); s.sun=vK.y;
   s.ao=vK.x*(smoothed?1.:mix(.3,1.,smoothstep(.05,.55,cav))); s.metal=0.; s.rough=.35; s.base=s.tint;
@@ -22,6 +23,11 @@ Skin skin(vec3 V){
   else if(s.kind==3){ s.rough=.22; s.base=s.tint*(.86+.16*cos(s.nv*5.+vec3(0.,2.1,4.2))); }
   else if(smoothed){ s.rough=.08; s.base=s.tint*(.35+.5*(1.-s.nv))+s.tint*s.tint*.5; }
   return s;
+}
+// 绸：经线、纬线各有一道亮，转个方向就移开；两色的丝，斜着看换一点颜色
+vec3 satin(Skin s,vec3 V,vec3 L,vec3 lamp,vec3 sky){
+  vec3 T=normalize(s.T-s.N*dot(s.T,s.N)), B=cross(s.N,T), H=normalize(L+V); float a=dot(T,H), b=dot(B,H), warp=pow(max(1.-a*a,0.),22.)*pow(max(dot(s.N,H),0.),3.), weft=pow(max(1.-b*b,0.),70.)*pow(max(dot(s.N,H),0.),6.), up=max(dot(s.N,L)*.8+.2,0.);
+  vec3 shot=mix(s.tint,vec3(dot(s.tint,vec3(.4,.4,.2))),.12)*mix(vec3(.72,.82,1.25),vec3(1.35,1.06,.8),.5+.5*dot(T,V)); return (shot*(1.05*warp+.4*weft)+vec3(.045)*weft)*lamp*up*s.ao*(1.-.6*s.gild)+(shot*.85+.03)*sky*pow(1.-s.nv,2.4)*.55*s.ao;
 }
 // 宝石里面：光折进去，照在里面一片片的面上
 vec3 within(vec3 N,vec3 V,out float spark){ vec3 f=normalize(floor(normalize(-V-.55*N)*3.2+.5)+.21); spark=fract(sin(dot(f,vec3(127.1,311.7,74.7)))*43758.5453); return vec3(f.x,-f.y,f.z); }
@@ -35,7 +41,7 @@ vec3 shine(Skin s,vec3 V){
   float open=.25+.75*s.sun, sun=s.sun, up=(uEave.z-wpos.y)/LAMP.y; if(up>0.) sun*=smoothstep(uEave.w-.4,uEave.w+.1,length(wpos.xz+LAMP.xz*up-uEave.xy));
   vec3 R=reflect(-V,s.N), e=envAt(R,s.rough,open), amb=around(s.N)*s.ao*mix(vec3(.95,.72,.46),vec3(1.),open), lamp=vec3(1.25,1.12,.86)*sun*max(dot(s.N,LAMP),0.); float spec=lobe(s.N,normalize(LAMP+V),s.rough), fr=pow(1.-s.nv,5.);
   vec3 soft=mix(e,vec3(dot(e,vec3(.35,.45,.2))),.68)*s.ao, stone=s.base*(amb+lamp*.75)+(s.kind>4&&s.kind<7?.13+.7*fr:.04+.7*fr)*(1.-s.rough)*e*s.ao+spec*lamp*(s.kind>4&&s.kind<7?.3:.05), gold=s.base*(soft*1.05+amb*.30+lamp*.22+spec*lamp*.55)+fr*.25*(1.-s.rough)*e*s.ao, c=mix(stone,gold,s.metal);
-  if(s.kind==4) c+=s.tint*pow(1.-s.nv,3.)*.35*s.ao;
+  if(s.kind==4) c+=satin(s,V,LAMP,vec3(1.25,1.12,.86)*mix(.25,1.,sun),e+.35);
   if(s.kind==5||s.kind==6){ float k; vec3 f=within(s.N,V,k); float back=max(.5-.5*dot(s.N,LAMP),0.); c=c*.35+s.tint*s.ao*(envAt(f,.1,open)*(.25+2.4*k*k*k)+.7*back*back); if(s.kind==6) c+=s.tint*.9; }
   return veil(c,wpos);
 }`;
@@ -44,8 +50,9 @@ const SEA = `
 vec3 shine(Skin s,vec3 V){
   Place p; p.fire=vD; p.way=vW; vec3 F=normalize(p.fire.xyz+vec3(0.,1e-4,0.)); float glow=s.kind==5?.10:s.kind==6?.6:0., spec=lobe(s.N,normalize(F+V),s.rough)*max(dot(s.N,F),0.);
   vec3 lamp=vec3(1.55,1.08,.66)*(p.fire.w+.2), c=lit(s.base,s.metal,(1.-s.rough)*(s.metal>.5?1.15:.8),glow,s.N,V,wpos,pooled(wpos.xz).rgb,p)*mix(.35,1.,s.ao)*mix(.72,1.,s.ao); c+=mix(vec3(s.kind>4&&s.kind<7?.35:.08),s.base*.6,s.metal)*lamp*min(spec,2.5)*s.ao; c*=mix(1.,mix(.5,1.35,smoothstep(-.45,.75,reflect(-V,s.N).y)),s.metal*(1.-s.rough)); c/=1.+.3*s.metal*max(c.r,max(c.g,c.b)); // 金迎着灯的地方不死白
-  if(s.kind==4) c+=s.tint*lamp*pow(1.-s.nv,3.)*.30*s.ao;
+  if(s.kind==4) c+=satin(s,V,F,lamp,lamp*.55);
   if(s.kind==5){ float k; vec3 f=within(s.N,V,k); c=c*.45+s.tint*lamp*s.ao*(.12+(.35+.65*f.y)*k*k*1.3); }
+  float top=max(c.r,max(c.g,c.b)); if(top>.7) c*=(.7+(top-.7)*.35)/top; // 灯正照着的背光、白瓣也留得住花纹
   return veil(c,wpos,glow);
 }`;
 
@@ -56,6 +63,7 @@ vec3 shine(Skin s,vec3 V){
   vec3 R=reflect(-V,s.N), e=mix(mirror(R),mirror(normalize(R+s.N*1.6)),smoothstep(.2,.7,s.rough))*mix(.45,1.,s.ao); float nl=dot(s.N,LAMP), key=max(nl*.72+.28,0.)*(.55+.45*s.sun), fr=pow(1.-s.nv,4.), spec=lobe(s.N,normalize(LAMP+V),s.rough); bool gem=s.kind==5||s.kind==6;
   vec3 light=(around(s.N)+vec3(1.,.87,.69)*key*.74)*s.ao, stone=s.base*light+e*(gem?.10+.5*fr:.05+.40*fr)*(1.-s.rough)+vec3(1.,.93,.8)*spec*(gem?.30:.06)*s.ao, gold=s.base*(e*1.02+light*.26+vec3(1.,.93,.8)*spec*.5), c=mix(stone,gold,s.metal);
   if(vKind.y>3.5&&vKind.y<4.5) c+=s.base*(1.-s.metal)*(.10+.34*max(0.,-nl)+.24*pow(1.-s.nv,2.)); // 瓣薄，透光
+  if(s.kind==4) c+=satin(s,V,LAMP,vec3(1.,.93,.8)*.8,e*.7+.15);
   if(gem){ float k; vec3 f=within(s.N,V,k); c=c*.55+s.tint*s.ao*(mirror(f)*(.18+1.5*k*k*k)+.8*pow(max(.5-.5*nl,0.),2.)); if(s.kind==6) c+=s.tint*.55; }
   return veil(c,wpos);
 }`;
@@ -68,7 +76,7 @@ vec3 envAt(vec3 v,float rough){ float h=v.y,t=atan(v.z,v.x),w=.02+rough*.35; vec
 vec3 shine(Skin s,vec3 V){
   vec3 R=reflect(-V,s.N), e=envAt(R,s.rough)*.55*mix(.4,1.,s.ao), soft=envAt(s.N,1.)*.55, sky=mix(vec3(.716,.456,.223),vec3(.791,.871,1.),s.N.y*.5+.5)*.197; float nl=max(dot(s.N,LAMP),0.), fr=pow(1.-s.nv,5.), spec=lobe(s.N,normalize(LAMP+V),s.rough)*nl; vec3 lamp=vec3(1.,.838,.604); bool gem=s.kind==5||s.kind==6;
   vec3 light=(sky+soft*.8)*s.ao+lamp*.987*nl*mix(.55,1.,s.ao), stone=s.base*light+(gem?.09+.6*fr:.04+.5*fr)*(1.-s.rough)*e+lamp*spec*(gem?.35:.08), gold=s.base*(e*1.25+light*.24+lamp*spec*1.1)+fr*.2*(1.-s.rough)*e, c=mix(stone,gold,s.metal);
-  if(s.kind==4) c+=s.tint*pow(1.-s.nv,3.)*.25*s.ao;
+  if(s.kind==4) c+=satin(s,V,LAMP,lamp*1.1,e+.3);
   if(gem){ float k; vec3 f=within(s.N,V,k); float back=max(-dot(s.N,LAMP),0.); c=c*.5+s.tint*s.ao*(envAt(f,.1)*(.12+1.1*k*k*k)+.3*back); if(s.kind==6) c+=s.tint*.6; }
   return veil(c,wpos);
 }`;
