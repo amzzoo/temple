@@ -11,6 +11,7 @@ import { pacer } from './warm.js';
 import { GOLD, LANDINGS, LAPIS, PAIRS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
 import { createField } from './sumeru-field.js';
+import { REACH, tiny } from './sumeru-tiny.js';
 import { createHeroes, lotusBeds, planted } from './hero.js';
 import { heroUniforms } from './near-far.js';
 import { OFFSET, dressCity, loadCity } from './sumeru-city.js';
@@ -60,17 +61,17 @@ export function clouds(lowPower) {
 }
 
 // 成百上千的构件都交给 field（test/sumeru-scene.test.js 用同一份量每个镜头多少面）
-export function plant(field, { kit, city }, { jewel, lace, lowPower = false, keep = () => {}, lily = false }) { // lily：莲花走近时换成高精度的，用这一份 uniforms（#783）
+export function plant(field, { kit, city }, { jewel, lace, lowPower = false, keep = (o) => o, lily = false }) { // lily：莲花走近时换成高精度的，用这一份 uniforms（#783）
   const R = lowPower ? 13 : 27, sets = new Map();
   for (const o of layout()) { if (!sets.has(o.part)) sets.set(o.part, []); sets.get(o.part).push(o); }
   const plate = (w, h, d, x = 0) => { const g = new T.BoxGeometry(w, h, d).translate(x, h / 2, d / 2); g.computeBoundingSphere(); keep(g); return g; }; // 投影子用的方块
-  const K = (k) => kit.get(k), put = (part, o) => field.add({ items: sets.get(part), material: jewel, ...o });
+  const K = (k) => kit.get(k), put = (part, o) => field.add({ name: part, items: sets.get(part), material: jewel, ...o }), far = tiny(kit); Object.values(far).forEach(keep); // far：一百米外的那一档
   put('wall', { near: K('wall'), radius: R, limit: R + 8, fade: true, cast: plate(.6, 2.2, 6) });
   put('rail', { near: K('rail'), radius: R, limit: R + 8, fade: true, cast: plate(.2, 1.36, 6) });
   put('net', { near: K('net'), radius: R, limit: R + 8, fade: true, material: lace });
-  put('strip', { far: K('strip'), radius: R, fade: true, farMaterial: lace });
+  put('strip', { far: K('strip'), tiny: far.strip, reach: REACH.strip, radius: R, fade: true, farMaterial: lace });
   put('gate', { near: K('gate'), far: K('gateFar'), radius: lowPower ? R : R + 2, limit: 190, cast: K('gateFar') });
-  put('tala', { near: K('tala'), far: K('talaFar'), radius: lowPower ? R - 4 : R - 8, material: lace, cast: K('talaFar'), hero: true });
+  put('tala', { near: K('tala'), far: K('talaFar'), tiny: far.tala, reach: REACH.tala, radius: lowPower ? R - 4 : R - 8, material: lace, cast: K('talaFar'), hero: true });
   put('palace', { near: city.get('royal'), far: city.get('royalFar'), radius: lowPower ? 24 : 44, cast: city.get('royalFar') });
   put('podium', { near: K('podium'), limit: 150, cast: K('podium') });
   put('banner', { near: K('banner'), far: K('bannerFar'), radius: lowPower ? 14 : 34, cast: K('bannerFar') });
@@ -85,14 +86,14 @@ export function plant(field, { kit, city }, { jewel, lace, lowPower = false, kee
   POOLS.forEach((p, k) => { for (let i = 0; i < (lowPower ? 14 : 26); i++) { // 「花量大小。皆如車輪」：四个莲池里
     const a = i * 2.399 + k, r = Math.sqrt((i + .5) / 26); lotus.push({ m: compose(p.x + Math.cos(a) * r * (p.hx - 2), S.kings.y0 + .22, p.z + Math.sin(a) * r * (p.hz - 2), a, .8 + .4 * chance(i + k * 30)), pair: tones[(i + k) % 4] });
   } });
-  field.add({ items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110, hero: lily }); return { lotus: lotus.map(({ m, pair }) => { const e = m.elements; return { kind: tones.findIndex((t) => t[0] === pair[0]), x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), size: Math.hypot(e[0], e[2]) }; }) };
+  field.add({ name: 'lotus', items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110, hero: lily }); return { lotus: lotus.map(({ m, pair }) => { const e = m.elements; return { kind: tones.findIndex((t) => t[0] === pair[0]), x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), size: Math.hypot(e[0], e[2]) }; }) };
 }
 
 // 山上的宝树：位置在山的模型里
-export function plantTrees(field, { mountain, kit }, { jewel, lace, lowPower = false } = {}) {
+export function plantTrees(field, { mountain, kit }, { jewel, lace, lowPower = false, keep = (o) => o } = {}) {
   const K = (k) => kit.get(k), R = lowPower ? 13 : 27;
   const at = mountain.get('trees'), spot = at.getAttribute('position'), size = at.getAttribute('color');
-  field.add({ items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => (lowPower ? o.i % 3 === 1 : o.i % 5 < 4)), near: K('scent'), far: K('scentFar'), material: jewel, radius: R * 2.2, cast: K('scentFar') });
+  field.add({ name: 'scent', items: Array.from({ length: spot.count }, (_, i) => ({ i, m: compose(spot.getX(i), spot.getY(i), spot.getZ(i), i * 2.4, .75 + .8 * size.getX(i), .8 + .85 * size.getX(i)) })).filter((o) => (lowPower ? o.i % 3 === 1 : o.i % 5 < 4)), near: K('scent'), far: K('scentFar'), tiny: keep(tiny(kit).scent), reach: REACH.scent, material: jewel, radius: R * 2.2, cast: K('scentFar') });
 }
 
 export async function buildScene({ scene, renderer, lowPower = false, signal, first, later, early, more, bring, after }) { // more()：身边的好了，可以先淡入，不等山顶的城；early(list)：先送去编译，不等；later：自己的人到了；地面用不到的大档等它，不抢（#758）
@@ -109,7 +110,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   const add = (o, cast = false, receive = false) => { o.castShadow = cast; o.receiveShadow = receive; o.matrixAutoUpdate = false; o.updateMatrix(); root.add(o); keep(o.geometry); keep(o.material); return o; };
   const stand = keep(environmentStand()), [paved, lace] = ['GROUND', 'WORKS'].map((part) => keep(jewelled(uniforms, stand, { soft: !lowPower, part }))); // 栏、宫殿同一个材质；地面的先好，所以分开（#758）
   const sky = add(skyMesh(uniforms)); sky.frustumCulled = false; sky.renderOrder = 4; // 最后画：被山挡住的天不用算
-  const sea = add(seaMesh(uniforms)); sea.renderOrder = 3;
+  const sea = add(seaMesh(uniforms)); sea.name = 'sea'; sea.renderOrder = 3;
   // ---------- 光：和太阳同一个方向；阴影只在走远了才重画 ----------
   const sun = new T.DirectionalLight(0xffd29a, 3.7), air = new T.HemisphereLight(0xa9c8ff, 0x8a6a4c, .55), offset = SUN.clone().multiplyScalar(190), wide = lowPower ? 40 : 56;
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .07;
@@ -148,14 +149,14 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   first?.({ far: 4200, update(tms, focus) { uniforms.clock.value = (tms * .001) % 4000; if (focus) follow(focus); } });
   // 由近到远，一批到了就先出一批：身边的栏、树、宫殿 → 山和树 → 山顶的城
   const parts = {}; [parts.kit, parts.city] = await near1; const top = S.summit.y1; let castle = null; signal?.throwIfAborted();
-  await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
+  await rest(); { const rings = add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))); rings.name = 'rings'; rings.renderOrder = 3; }
   for (const [m, k, shade] of [['kit', 'wall', .7], ['kit', 'rail', .7], ['kit', 'gate', .7], ['kit', 'gateFar', .7], ['kit', 'podium', .7], ['city', 'royal', .55], ['city', 'royalFar', .55]]) { await rest(); darken(parts[m].get(k), { ground: 0, shade }); } // 檐下、栏脚、柱后压暗（#783）
   await rest(); field = createField(root, fine); const lily = heroUniforms(), { lotus } = plant(field, parts, { jewel: lace, lace, lowPower, keep, lily }); centre.set(1e9, 0, 0); // 影子照现在站的地方重排
-  scene.onBeforeRender = (r, s, camera) => { field.update(camera, eye); castle?.update(camera.position); }; more?.();
+  scene.onBeforeRender = (r, s, camera) => { field.update(camera, eye); castle?.update(camera.position, camera); }; more?.();
   const [mountain, picture] = await far1; parts.mountain = mountain; rockMap.addEventListener('dispose', () => picture.close()); signal?.throwIfAborted();
   rockMap.image = picture; rockMap.needsUpdate = true; const stone = rock(uniforms, env.texture);
-  const whole = keep(mountain.get(lowPower ? 'rockFar' : 'rock')); await rest(); whole.computeVertexNormals(); await rest(); for (const g of rockChunks(whole)) add(new T.Mesh(g, stone), true, true).renderOrder = 1;
-  await rest(); plantTrees(field, parts, { jewel: lace, lace, lowPower }); centre.set(1e9, 0, 0);
+  const whole = keep(mountain.get(lowPower ? 'rockFar' : 'rock')); await rest(); whole.computeVertexNormals(); await rest(); for (const g of rockChunks(whole)) { const m = add(new T.Mesh(g, stone), true, true); m.name = 'rock'; m.renderOrder = -.5; } // 没有洞，显卡自己会先比深度：在挖洞的树、栏以前画，就不用替身
+  await rest(); plantTrees(field, parts, { jewel: lace, lace, lowPower, keep }); centre.set(1e9, 0, 0);
 
   // ---------- 山顶宫城：忉利天的城 ----------
   const summit = await loadCity({ renderer, lowPower, small, signal });
@@ -191,5 +192,5 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
     for (const list of Object.values(parts)) for (const g of list.values()) g.dispose();
     for (const o of new Set(trash)) o.dispose();
   }
-  return { update, dispose, heroes, far: 4200, prepass: {}, /* 先画深度（prepass.js） */ spots: SPOTS, npcs: npcs.group };
+  return { update, dispose, heroes, far: 4200, prepass: { skip: (o) => /^(sea|rings|rock|ground|summit-city-far)$/.test(o.name) }, /* 先画深度（prepass.js）；没有洞的、后面挡不住什么的不做替身，少画一遍（#783） */ spots: SPOTS, npcs: npcs.group };
 }
