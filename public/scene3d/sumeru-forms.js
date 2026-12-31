@@ -17,12 +17,16 @@ export const RISER = .16; // 每一级踏步多高
 // 人物的位置：每级阶道下端两旁的莲座（守护神）、四座宫殿正中的莲座（天王）。y 是座面高度。
 // 四天王身长半由旬（长阿含经卷二十），这一层天人 5.2 米（docs/sutra/scale.md）；立像连脚下的鬼 5.98 米。
 // 守护神：「此三皆是四大天王所部天眾」（俱舍论卷十一），同一层天，经论没有另外写身量；画面矮一点 4.6 米，分得出主从，是设计
-export const TALL = { guard: 4.6, king: 5.98 };
+// 吉祥天：「北方薜室羅末拏天王城名有財，去城不遠，有園名曰妙華福光，中有勝殿……我常住彼」（金光明最胜王经卷八，T16n0665）。
+// 站在北宫旁边的莲池里、靠路的一角，在毗沙门的左手边，是设计；自己也是 5.2 米，连莲座、冠 5.88 米，座脚没在水里
+export const TALL = { guard: 4.6, king: 5.98, sri: 5.88 };
+export const SRI = { x: 31, z: -283, clear: 2.3 }; // clear：这么近不种莲花
 const FIGURE = { lower: 'garudapada', middle: 'maladhara', upper: 'sadamatta', east: 'dhrtarastra', south: 'virudhaka', west: 'virupaksha', north: 'vaisravana' };
-export const SEAT = { guard: 1.5, king: PALACE.floor + 1.5 }; // 座面比地面高多少，和模型一致（测试会查）
+export const SEAT = { guard: 1.5, king: PALACE.floor + 1.5, sri: -.05 }; // 座面比地面高多少，和模型一致（测试会查）
 export const SPOTS = [
   ...Object.entries(GUARDS).flatMap(([k, g]) => [-1, 1].map((side) => ({ role: 'guard', key: k, figure: FIGURE[k], height: TALL.guard, name: S[k].guard, x: side * g.x, z: g.z, y: S[k].y0 + SEAT.guard, angle: -side * .35 }))),
   ...Object.entries(PALACES).map(([k, p]) => ({ role: 'king', key: k, figure: FIGURE[k], height: TALL.king, name: p.king, x: p.x, z: p.z, y: S.kings.y0 + SEAT.king, angle: p.face })),
+  { role: 'sri', key: 'sri', figure: 'kisshoten', height: TALL.sri, name: '大吉祥天女', x: SRI.x, z: SRI.z, y: S.kings.y0 + SEAT.sri, angle: -.62 },
 ];
 
 // ---------- 读模型：scripts/sumeru.py 的 write 写出来的 ----------

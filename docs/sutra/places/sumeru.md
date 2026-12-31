@@ -95,14 +95,15 @@
 |---|---|---|
 | 三级阶道下端两旁的莲座，`role: 'guard'` | 下级伽楼罗足 `garudapada`、中级持鬘 `maladhara`、上级喜乐 `sadamatta` | 4.6 米（设计） |
 | 四座宫殿正中的莲座，`role: 'king'` | 东 `dhrtarastra`、南 `virudhaka`、西 `virupaksha`、北 `vaisravana` | 天王自己 5.2 米（半由旬），连脚下的鬼 5.98 米，矛尖 6.5 米；座面到藻井 7.3 米 |
+| 北宫东边的莲池里，`role: 'sri'` | 大吉祥天女 `kisshoten` | 自己 5.2 米，连冠、莲座 5.88 米 |
 
 - 考据：[figures/four-kings.md](../figures/four-kings.md)。身上有一点自己的光，照「四天王……身色光明」（长阿含 20）。
 - 不挂名字，不算人数，点不到；看不到大家时一起不画。两旁的守护神用同一个模型。
 - 画面在 `public/scene3d/figures.js`：主景出来以后一位一位下载，离得近的先，还差 30 米看得见就开始；70 米外不画（手机 45 米），最后 8 米一点一点淡掉；失败了不画，过几秒再试。呼吸只在着色器里动胸口和头，没有骨骼。
-- 四天王是立像：不呼吸、不晃。每尊远、中、近三档，30 米内换中的，13 米内换近的，两档用网点交替着换；新的一档先在背后编译好、贴图传好才换上。手机最细到中的。
+- 四天王和吉祥天是立像：不呼吸、不晃。每尊远、中、近三档，30 米内换中的，13 米内换近的，两档用网点交替着换；新的一档先在背后编译好、贴图传好才换上。手机最细到中的。
 - 换守护神的模型：改 `art/figures/<key>/model.glb`，跑 `node scripts/figures.mjs`（贴图转 webp 要 Python 和 Pillow），再跑 `node --test test/figures.test.js`。
 - 截图：`scripts/shots/figures.mjs`。
-- 四天王的模型、出处和署名：[figures/kings-models.md](../figures/kings-models.md)。
+- 四天王的模型、出处和署名：[figures/kings-models.md](../figures/kings-models.md)；吉祥天：[figures/kisshoten.md](../figures/kisshoten.md)。
 
 守护神贴图 1024，四天王近的 2048、中的 1024：在天王宫里站到 4 米的距离，脸、甲、衣纹都看得清，没有加大。
 

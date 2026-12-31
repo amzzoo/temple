@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { STAGES, PALACES, PALACE_HALF, PALACE, buildSumeru, elevation } from '../shared/sumeru.js';
+import { STAGES, PALACES, POOLS, PALACE_HALF, PALACE, buildSumeru, elevation } from '../shared/sumeru.js';
 import { GATE } from '../shared/trayastrimsa.js';
 import { walkable } from '../shared/room.js';
 import { MODEL_FILE } from '../server/static-routes.js';
@@ -72,9 +72,10 @@ test('阶道两旁各七重，每重的墙和门、栏和桄照长阿含经卷�
 });
 
 test('人物的位置：三级各两尊守护、四天王各一座，都不在路上；座面和模型对得上，头顶不碰藻井', () => {
-  assert.equal(SPOTS.length, 10);
+  assert.equal(SPOTS.length, 11);
   for (const s of SPOTS) assert.ok(!walkable(s.x, s.z, W), s.key);
   for (const s of SPOTS.filter((k) => k.role === 'king')) { assert.deepEqual([s.x, s.z, s.name], [PALACES[s.key].x, PALACES[s.key].z, PALACES[s.key].king]); assert.ok(SEAT.king + s.height < 9); }
+  const sri = SPOTS.find((k) => k.role === 'sri'), pool = POOLS.find((p) => Math.abs(sri.x - p.x) < p.hx - 2 && Math.abs(sri.z - p.z) < p.hz - 2); assert.ok(pool && Math.hypot(sri.x - PALACES.north.x, sri.z - PALACES.north.z) < 36, '吉祥天在北宫旁边的莲池里');
   const seat = (k, y) => new T.Raycaster(new T.Vector3(.01, y, .02), down).intersectObject(solid(part(k)))[0].point.y;
   assert.ok(Math.abs(seat('podium', 3) - SEAT.guard) < .06); assert.ok(Math.abs(seat('palace', 4) - SEAT.king) < .06); assert.ok(SEAT.king > PALACE.floor);
 });
@@ -84,7 +85,8 @@ test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后
   assert.ok(fixed + castle[0] < 90000 && castle[1] < 20000, `${fixed}、山顶的城 ${castle} 面是一直在的`);
   // 站在哪里、往哪边看：和 scripts/shots/figures.mjs 的镜头一样
   const cam = new T.PerspectiveCamera(55, 1.8, .075, 4200), frustum = new T.Frustum(), m = new T.Matrix4(), worst = [];
-  const low = rockChunks(mountain.get('rockFar'));
+  const low = rockChunks(mountain.get('rockFar')), sizes = Object.fromEntries(SPOTS.flatMap((k) => (k.role === 'guard' ? [''] : ['', '-mid', '-near']).map((t) => [k.figure + t, JSON.parse(read(`figure-${k.figure}${t}.bin`).subarray(4, 100).toString().split('}')[0] + '}').i / 3])));
+  const people = (at, lowPower) => SPOTS.reduce((n, k) => { const d = Math.hypot(k.x - at.x, k.z - at.z); return n + (d > 75 ? 0 : sizes[k.figure + (k.role === 'guard' || d > 32 ? '' : d > 15 || lowPower ? '-mid' : '-near')]); }, 0); // 立像照远近换（figures.js 的 TIERS，多算两米）；看不看得到都算
   for (const lowPower of [false, true]) {
     const group = new T.Group(), field = createField(group), one = new T.MeshBasicMaterial(); plant(field, { kit, city }, { jewel: one, lace: one, lowPower }); plantTrees(field, { mountain, kit }, { jewel: one, lace: one, lowPower });
     let most = 0, shade = 0;
@@ -92,7 +94,7 @@ test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后
       const eye = new T.Vector3(z < -206 && z > -306 ? 20 : 0, elevation(z < -206 && z > -306 ? 20 : 0, z) + 2.1, z);
       cam.position.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * dist, eye.y + Math.sin(pitch) * dist, eye.z + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(eye); cam.updateMatrixWorld(); field.update(cam, eye, true);
       frustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-      let n = fixed + (isClose(cam.position) ? castle[+lowPower] : small) + 8000 + (lowPower ? 5500 : 22100) - (lowPower ? tris(ringsGeometry()) - tris(ringsGeometry(true)) : 0); for (const g of lowPower ? low : chunks) if (frustum.intersectsSphere(g.boundingSphere)) n += tris(g); // 8000：人物和访客；四天王立像比原来多：一尊近的（手机是中的）、三尊远的，见 figures.test.js
+      let n = fixed + (isClose(cam.position) ? castle[+lowPower] : small) + 4000 + people(eye, lowPower) - (lowPower ? tris(ringsGeometry()) - tris(ringsGeometry(true)) : 0); for (const g of lowPower ? low : chunks) if (frustum.intersectsSphere(g.boundingSphere)) n += tris(g); // 4000：访客
       for (const o of group.children) n += o.count * tris(o.geometry);
       most = Math.max(most, n); field.shade(eye); let k = 0; for (const o of group.children) if (o.castShadow) { o.onBeforeShadow(); k += o.count * tris(o.geometry); o.onAfterShadow(); } shade = Math.max(shade, n + k + 40000); // 40000：近处的山体
     }

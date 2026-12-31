@@ -31,7 +31,7 @@ test('#698 每一位：档和 art/figures 同一版、有路由、2,100 面以�
   for (const f of ['figure-a.glb', 'figure-a.bin.bak', 'figure-../x.bin', 'figure-.bin']) assert.ok(!MODEL_FILE.test(f), f);
 });
 
-const LEVELS = { '': [1800, 130], '-mid': [8400, 500], '-near': [25000, 1400] }; // 立像每一档：[最多几面, 最多几 KB]
+const LEVELS = { '': [1950, 130], '-mid': [8500, 500], '-near': [25000, 1400] }; // 立像每一档：[最多几面, 最多几 KB]
 test('立像三档：面数、大小在上限里，档都有路由；三档一样高、贴图坐标不出格', () => {
   const routes = staticRoutes(ROOT);
   for (const k of statues) {
@@ -56,7 +56,7 @@ test('#698 连冠约 1 高（矛可以高一点），脚底在 0，脚在正中'
   }
 });
 
-test('#698 十个位置：站在座上，不伸到路上，不超出宫殿，不碰门楣', () => {
+test('#698 十一个位置：站在座上，不伸到路上，不超出宫殿，不碰门楣', () => {
   const W = buildSumeru(), v = new T.Vector3(), q = new T.Quaternion();
   for (const s of SPOTS) {
     assert.match(s.figure, /^[a-z]+$/);

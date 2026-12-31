@@ -8,7 +8,7 @@ import { createFigures } from './figures.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { darken, environment, environmentStand } from './finish.js';
 import { pacer } from './warm.js';
-import { DECKS, GOLD, LANDINGS, LAPIS, PAIRS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
+import { DECKS, GOLD, LANDINGS, LAPIS, PAIRS, RUBY, SHELL, RISER, S, SEA, SPOTS, SRI, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
 import { createField } from './sumeru-field.js';
 import { REACH, tiny } from './sumeru-tiny.js';
@@ -84,7 +84,8 @@ export function plant(field, { kit, city }, { jewel, lace, lowPower = false, kee
     lotus.push({ m: compose(x, SEA + .03, z, a, .75 + .55 * chance(i)), pair: tones[(bed + (i % 7 === 0 ? 1 : 0)) % 4] });
   }
   POOLS.forEach((p, k) => { for (let i = 0; i < (lowPower ? 14 : 26); i++) { // 「花量大小。皆如車輪」：四个莲池里
-    const a = i * 2.399 + k, r = Math.sqrt((i + .5) / 26); lotus.push({ m: compose(p.x + Math.cos(a) * r * (p.hx - 2), S.kings.y0 + .22, p.z + Math.sin(a) * r * (p.hz - 2), a, .8 + .4 * chance(i + k * 30)), pair: tones[(i + k) % 4] });
+    const a = i * 2.399 + k, r = Math.sqrt((i + .5) / 26), x = p.x + Math.cos(a) * r * (p.hx - 2), z = p.z + Math.sin(a) * r * (p.hz - 2); if (Math.hypot(x - SRI.x, z - SRI.z) < SRI.clear) continue; // 吉祥天站的地方
+    lotus.push({ m: compose(x, S.kings.y0 + .22, z, a, .8 + .4 * chance(i + k * 30)), pair: tones[(i + k) % 4] });
   } });
   field.add({ name: 'lotus', items: lotus, near: K('lotus'), material: jewel, limit: lowPower ? 60 : 110, hero: lily }); return { lotus: lotus.map(({ m, pair }) => { const e = m.elements; return { kind: tones.findIndex((t) => t[0] === pair[0]), x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), size: Math.hypot(e[0], e[2]) }; }) };
 }
