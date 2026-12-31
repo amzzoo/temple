@@ -219,7 +219,7 @@ export function court(depth) {
 export function courtSolids(depth) {
   const { F, R, G, W, L, half } = V, D = depth, top = R + .6, b = [];
   for (const s of [-1, 1]) { b.push([-W, 0, s < 0 ? -half - W : 3, W, top, s < 0 ? -3 : half + W], [L - W, 0, s < 0 ? -half : 2.5, L + W, F[1], s < 0 ? -2.5 : half], [-W, 0, s * half - W, D + W, top, s * half + W]); }
-  b.push([D - W, 0, -half, D + W, top, half], [-1.55, 4, -4.2, W, R + 1.9, 4.2], [-W, 3.45, -3, W, top, 3], [L - W, 3.15, -2.5, L + W, F[1], 2.5], [L - W, V.ceil, -half, D + W, R, half]);
+  b.push([D - W + .28, 0, -half, D + W, top, half], [-1.55, 4, -4.2, W, R + 1.9, 4.2], [-W, 3.45, -3, W, top, 3], [L - W, 3.15, -2.5, L + W, F[1], 2.5], [L - W, V.ceil, -half, D + W, R, half]);
   for (const y of [F[1], F[2], R]) { b.push([W, y - .24, -half, G, y, half], [L - G, y - .24, -half, L - W, y, half]); for (const s of [-1, 1]) b.push([W, y - .24, s < 0 ? -half : half - G, L - W, y, s < 0 ? -half + G : half]); }
   for (const y of [F[1], F[2]]) { b.push([G - .2, y, -half + G, G, y + .8, half - G], [L - G, y, -half + G, L - G + .2, y + .8, half - G]); for (const s of [-1, 1]) b.push([G, y, s < 0 ? -half + G - .2 : half - G, L - G, y + .8, s < 0 ? -half + G : half - G + .2]); }
   return b;

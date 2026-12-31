@@ -37,18 +37,18 @@ void vhSurface(inout vec3 col){
   float big=vhc(p.xz*.041+vec2(h*.027,.3)), mid=vhc(q*.23+.17), fine=vhg(q*1.7), side=1.-smoothstep(.4,.7,a.y), streak=vhc(vec2(q.x*.62,h*.022+.4)), foot=side*(1.-smoothstep(.08,.55+.75*vhc(vec2(q.x*.17,.6)),h));
   if(kind<1.5||(kind>6.5&&kind<7.5)){
     // 外墙分清楚：要么整面砖（0），要么整面灰（7）；1 是里面的灰墙。旧痕只在墙脚、檐下，一小片一小片
-    vec2 ledge=vhLedge(p); float under=exp(-max(0.,ledge.x-.28)*2.2)*side; bool lime=kind>.5, room=lime&&kind<1.5&&(abs(p.x)>28.4||(abs(p.x)<20.8&&p.z<-46.2));
+    vec2 ledge=vhLedge(p); float under=exp(-max(0.,ledge.x-.28)*2.2)*side; bool nave=abs(p.x)<20.8&&p.z<-46.2; if(nave) under=0.; bool lime=kind>.5, room=lime&&kind<1.5&&(abs(p.x)>28.4||nave);
     vec3 b=vhBrick(lime?vec3(.36,.185,.110):col,q,p,streak,vec2(.36,.068)); float bh=vhHeight;
-    float zone=max(under*.8,side*(1.-smoothstep(.15,1.25,h))), blob=textureLod(vhCloud,vec2(q.x*.09+(lime?.31:0.),h*.11+.13),2.).r+(mid-.5)*.05, gone=smoothstep(-.006,.006,blob-(.80-.16*zone)), on=lime?1.-gone:gone, edge=smoothstep(-.05,0.,blob-(.80-.16*zone))*(1.-gone);
+    float zone=max(under*.8,side*(1.-smoothstep(.15,1.25,h))), blob=textureLod(vhCloud,vec2(q.x*.09+(lime?.31:0.),h*.11+.13),1.5).r+(mid-.5)*.09, gone=smoothstep(-.006,.006,blob-(.92-.27*zone)), on=lime?1.-gone:gone, edge=smoothstep(-.05,0.,blob-(.92-.27*zone))*(1.-gone);
     vec3 skin=vec3(.735,.665,.540)*(.88+.18*mid+.06*fine); if(room&&side>.5&&h<1.02){ float top=smoothstep(1.02,.99,h); skin=mix(skin,vec3(.33,.125,.075)*(.78+.4*mid),top*.86); } // 红的墙裙
-    skin*=1.-.08*edge*(lime?1.:0.); col=mix(b*(1.-.25*edge*(lime?0.:1.)),skin,on);
+    skin*=lime?1.-.08*edge:.74; col=mix(b*(1.-.25*edge*(lime?0.:1.)),skin,on);
     vhHeight=mix(bh,.0085+(vhc(q*.37+.4)-.5)*.013+(vhg(q*.55)-.5)*.0022,on); vhRough=mix(.95,.88,on); // 手抹的灰：一手一手的起伏，没有竖纹
     if(!lime){ float high=smoothstep(ledge.y-1.8,ledge.y+.9,h+(mid-.5)*2.)*side; col=mix(col,vec3(.115,.10,.082)*(.7+.7*mid),high*smoothstep(.42,.66,mid)*.5); } else if(!room) col*=1.-.16*smoothstep(.48,.72,mid)*under;
     col*=1.-(lime?.24:.40)*under; // 线脚、廊下面的暗
     col=mix(col,col*vec3(.60,.57,.52),foot*(lime?.55:.7)); col=mix(col,vec3(.115,.135,.055),foot*smoothstep(.52,.68,vhc(q*.9))*.30); // 墙脚的潮、薄薄的苔
     col=mix(col,col*vec3(.62,.61,.57),smoothstep(.6,.95,n.y)*.35*(.5+mid)); }
   else if(kind<2.5){ vec2 g=a.y>.7?p.xz:vec2(q.x,h); float grain=vhg(g*vec2(1.1,.13))*.5+vhg(g.yx*vec2(1.1,.13))*.5; col*=.62+.42*mid+.42*grain; col=mix(col,vec3(dot(col,vec3(.4,.4,.2)))*vec3(1.35,1.12,.88),smoothstep(.48,.72,mid)*.38); vhHeight=grain*.004; vhRough=.80; }
-  else if(kind<3.5){ float wear=smoothstep(.52,.74,vhc(p.xz*.13)*.6+mid*.4); col=mix(col*vec3(.86,1.0,.90)*(.70+.5*mid)*(.94+.12*fine),vec3(.29,.165,.095),wear*.45); vhGloss=(1.-.62*wear)*(h>6.?.25:1.); if(h>6.) col=mix(col,vec3(.23,.165,.12)*(.6+.9*mid),.35+.4*wear); vhRough=mix(.30,.62,wear); vhHeight=fine*.0006; }
+  else if(kind<3.5){ float wear=smoothstep(.52,.74,vhc(p.xz*.13)*.6+mid*.4); col=mix(col*vec3(.74,.98,.80)*(.70+.5*mid)*(.94+.12*fine),vec3(.29,.165,.095),wear*.45); vhGloss=(1.-.62*wear)*(h>6.?.25:1.); if(h>6.) col=mix(col,vec3(.23,.165,.12)*(.6+.9*mid),.35+.4*wear); vhRough=mix(.30,.62,wear); vhHeight=fine*.0006; }
   else if(kind<4.5){ col*=.8; }
   else if(kind<5.5){ col*=.66+.36*mid+.30*fine; vhHeight=fine*.004; vhRough=.85; col=mix(col,col*.55,foot*.6); }
   else if(kind>7.5){ float weave=vhg(q*5.1); col*=.78+.30*mid+.20*weave; vhHeight=(weave-.5)*.0012; vhRough=.96; }
@@ -66,8 +66,8 @@ export function viharaMaterial(U, lampLight = null) {
     swap('fragmentShader', '#include <roughnessmap_fragment>', 'float roughnessFactor=vhRough;'); swap('fragmentShader', '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=vhBend(normal,-vViewPosition);');
     // 天光照烘好的份量收；凹处补一点地面、对面墙反上来的暖光；太阳照不进的深处，没有实时影子也不亮
     swap('fragmentShader', '#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { float o=clamp(vhI.y,0.,1.); reflectedLight.indirectDiffuse*=mix(.08,1.06,pow(o,1.45)); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.80,.60)*vhBounce*(1.-o)*(.35+.65*o)*.28; float in_=smoothstep(.16,.44,o); reflectedLight.directDiffuse*=in_; reflectedLight.directSpecular*=in_; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.93,.80)*vhBounce*vhI.z*(vhGloss>0.?.95:1.9); // 门口进来的光
-        if(vhGloss>0.){ vec3 v=normalize(cameraPosition-vhW); float f=pow(1.-max(0.,v.y),4.); reflectedLight.indirectSpecular+=vhSky*vhGloss*(.03+.34*f)*(.10+.9*o)+vec3(1.,.93,.8)*vhBounce*vhGloss*vhI.z*f*.22; } }`);
+      { float o=clamp(vhI.y,0.,1.); reflectedLight.indirectDiffuse*=mix(.08,1.06,pow(o,1.45)); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.80,.60)*vhBounce*(1.-o)*(.35+.65*o)*.28; float in_=smoothstep(.16,.44,o); reflectedLight.directDiffuse*=in_; reflectedLight.directSpecular*=in_; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.93,.80)*vhBounce*vhI.z*(vhGloss>0.?.70:1.9); // 门口进来的光
+        if(vhGloss>0.){ vec3 v=normalize(cameraPosition-vhW); float f=pow(1.-max(0.,v.y),4.); reflectedLight.indirectSpecular+=vhSky*vhGloss*(.02+.15*f)*(.10+.9*o)+vec3(1.,.93,.8)*vhBounce*vhGloss*vhI.z*f*.22; } }`);
     if (lampLight) patchLampLight(s, lampLight);
   };
   m.customProgramCacheKey = () => 'vihara' + (lampLight ? '-lamp' : ''); return m;

@@ -59,7 +59,7 @@ export function lampPosts(world) {
 }
 
 // 新院落钉在外墙上的壁灯（temple-front#146，维护者 2026-12-16：「大殿外墙面也有灯 有光影，左右大殿也加多点灯」）：
-// 大殿东、西两面外墙每 5.6 米一盏，正面窗与窗之间 6 盏；左右两座讲堂正面的壁柱上各 6 盏。都钉在墙上、比访客高，不挡路。
+// 大殿东、西两面外墙每 5.6 米一盏，正面窗与窗之间 6 盏；四座讲堂正面的壁柱上各 6 盏。都钉在墙上、比访客高，不挡路。
 // {x, z 钉在墙面哪里, nx, nz 墙面朝哪边, y 灯盘多高, wash 光斑离墙面多远（要在窗框前面）, of 哪座殿（world.regions 的那一项）}
 export const SCONCE = { out: 0.34, flame: 0.19 }; // 灯盘离墙面多远、火焰比灯盘高多少
 export function wallLamps(world) {
@@ -70,7 +70,7 @@ export function wallLamps(world) {
     out.push({ x: west.x0, z: r2(z), nx: -1, nz: 0, y: 2.45, wash: 0.05, of: hall }, { x: east.x1, z: r2(z), nx: 1, nz: 0, y: 2.45, wash: 0.05, of: hall });
   }
   for (const x of [9.49, 13.93, 18.37]) for (const t of [-1, 1]) out.push({ x: t * x, z: front, nx: 0, nz: 1, y: 2.35, wash: 0.21, of: hall });
-  for (const key of ['lecture1', 'lecture2']) {
+  for (const key of ['lecture1', 'lecture2', 'lecture3', 'lecture4']) {
     const of = world.regions[key]; if (!of) continue;
     const { x, z, nx } = of.door;
     for (const u of [4.22, 7.03, 9.85]) for (const t of [-1, 1]) out.push({ x: r2(x + nx * 0.35), z: r2(z + t * u), nx, nz: 0, y: 2.05, wash: 0.08, of });

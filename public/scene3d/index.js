@@ -431,6 +431,7 @@ export function createScene3D(cv, opts) {
     if (sq) { const c2 = S.people.has(sp.id) ? posAt(sq, Date.now()) : sq, b2 = gy(c2.x, c2.z); selRing.position.set(c2.x, b2, c2.z); fitSelRing(c2.x, c2.z, b2, effects.groundAt, effects.supportVersion); selRing.material.opacity = 0.6 + 0.25 * Math.sin(tms / 300); }
     selRing.visible = !!sq;
     if(vihara){if(vihara.step())sunShadows.invalidate();vihara.update(camera.position,scene.fog.color,(palette?.weatherDay??1)*sun.intensity,effects.relief,focus,tms);{const e=scene.getObjectByName('axis earth');vihara.lay(ground,effects.terrainOn);if(e)e.visible=!vihara.ready||!effects.terrainOn;}}
+    if(vihara)for(const m of effects.temple.cushions?.meshes||[])if(/^lecture/.test(m.userData.room))m.visible=!!vihara.sees(m.userData.room); // 大道上看不进讲堂，蒲团也不画
     if(courtyards)courtyards.step(); // 灯一开始就在（盏数不变，不用重编），花树一步步建好再出现
     const look=effects.courtyard,styled=!!courtyards?.ready&&look.on;
     if(styled!==restyled){restyled=styled;lectureStage.hangPlaques(styled);lastSkyH=-1;sunShadows.invalidate();}

@@ -206,7 +206,7 @@ function* court(scene,region,grove,effects,world,lights){
     // Hall front: retain the full entrance, burner and original ritual props.
     const hz=world.regions.hall.door.z
     hall(box,rod,diya,ring,lamp,hz)
-    pools.push(lampPools(accent,aoMap,[...hallLamps(tools,hz),...outerLamps(tools,world,world.regions.hall)]))
+    pools.push(lampPools(accent,aoMap,[...hallLamps(tools,hz),...outerLamps(tools,world,world.regions.hall),...['lecture3','lecture4'].flatMap(k=>world.regions[k]?outerLamps(tools,world,world.regions[k]):[])]))
     for(let t of [-1,1]){
       for(let i=0;i<4;i++){
         clay(i===1?sand:red(),t*6.52,.13+i*.16,hz+.38,.93-i*.114,.17,.44)

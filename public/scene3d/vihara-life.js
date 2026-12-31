@@ -21,9 +21,9 @@ export function life(m, wells = true) {
     m.box(wx - .045, BAR - .06, wz - 1.15, wx + .045, BAR + .03, wz + 1.15, C.wood, K.wood);
     jar(m, wx - .5, wz + 1.75, 1.25); jar(m, wx + .1, wz + 1.95, 1); jar(m, wx + .62, wz + 1.6, 1.1);
   }
-  // 晾衣：院子另一角，两根木柱一根绳
-  { const x0 = 4.4, x1 = 9.6, z = 8.7, y = 1.95; for (const x of [x0, x1]) m.box(x - .05, .02, z - .05, x + .05, y + .08, z + .05, C.wood, K.wood, 'y'); m.box(x0, y - .012, z - .012, x1, y + .012, z + .012, C.pave, K.wood, 'xX');
-    const at = (u, h, d) => [u, h, z + d]; [[4.7, 6.1, .62], [6.35, 7.5, .95], [7.75, 9.3, .58]].forEach(([a, b, low], i) => cloth(m, at, a, b, y + .015, low, i * 1.9 + 1, CLOTH[i])); }
+  // 晾衣：院门北边的角上，两根木柱一根绳
+  { const x0 = 3.0, x1 = 7.6, z = -9.6, y = 1.95; for (const x of [x0, x1]) m.box(x - .05, .02, z - .05, x + .05, y + .08, z + .05, C.wood, K.wood, 'y'); m.box(x0, y - .012, z - .012, x1, y + .012, z + .012, C.pave, K.wood, 'xX');
+    const at = (u, h, d) => [u, h, z + d]; [[3.25, 4.55, .62], [4.75, 5.8, .95], [6.0, 7.35, .58]].forEach(([a, b, low], i) => cloth(m, at, a, b, y + .015, low, i * 1.9 + 1, CLOTH[i])); }
   // 楼上矮墙上搭着的衣；各间门口的革屣、水瓶
   for (const [i, [ox, oz, nx, nz, hu]] of [[L / 2, -half, 0, 1, L / 2 - W], [L / 2, half, 0, -1, L / 2 - W], [L, 0, -1, 0, half - W]].entries()) {
     const f = face(m, ox, oz, nx, nz), bay = hu * 2 / bays;
