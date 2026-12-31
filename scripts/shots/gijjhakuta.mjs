@@ -1,7 +1,7 @@
 // 灵鹫山（#730）。?go=gijjhakuta 直接到；各处直接摆位置（测试用）
 //   node scripts/shot.mjs <repo> "enter&debug&go=gijjhakuta" <out.png> "__js.S.status==='live'" 40 scripts/shots/gijjhakuta.mjs look|cost|phone|all
 // look 拍几处；cost 量每处一格多久（画完读一格像素，等显卡真的画完）；phone 四个核心、手机的视窗，量低画质
-const VIEWS = { foot: [-27.6, 47.9, -.83, .16, 6.6], stairs: [2, 36.2, -1.25, .2, 6.6], cave: [-16, -20.2, -1.45, .1, 7], top: [5, -48, 1.45, .12, 7], city: [-13.5, -46.6, 2.15, .16, 5.2], high: [-9, -48, 2.0, .42, 12] };
+const VIEWS = { foot: [-27.6, 47.9, -.83, .16, 6.6], stairs: [2, 36.2, -1.25, .2, 6.6], cave: [-16, -20.2, -1.45, .1, 7], top: [5, -48, 1.45, .12, 7], city: [-13.5, -46.6, 2.15, .16, 5.2], high: [-9, -48, 2.0, .42, 12], over: [-6, -48.5, 1.57, 1.35, 28] }; // 验收的机位（gijjhakuta.md），别改
 export default async function ({ ev, send, until, shot, sleep, args: [mode = 'look', only] }) {
   const stats = () => ev('JSON.stringify([__js.scene.debug.stats(),__js.scene.debug.placeholder])'), list = Object.entries(VIEWS).filter(([n]) => !only || only.split(',').includes(n));
   const come = async () => { await until("__js.S.map==='gijjhakuta'&&__js.S.status==='live'", 60); await ev('__js.scene.ready.then(()=>1)'); await ev('Promise.race([__js.scene.complete,new Promise(r=>setTimeout(r,15000))]).then(()=>1)'); await sleep(1200); };

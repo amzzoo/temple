@@ -47,7 +47,7 @@ export function* building({scene,lowPower=false}){
     const g=new T.BufferGeometry(), p=new Float32Array(pos);
     attr(g,'position',p,3);attr(g,'color',new Uint8Array(colors),4);attr(g,'normal4',new Int8Array(norms),4);if(uv)attr(g,'uv',new Float32Array(uv),2);
     sheets.push({p,casts,uv});pos=[];colors=[];norms=[];casts=[];
-    const mesh=new T.Mesh(g,material);mesh.name=name;root.add(mesh);
+    const mesh=new T.Mesh(g,material);mesh.name=name;mesh.renderOrder={'steps-and-rock':0,leaves:1,grove:1}[name]??2; /* 近的先画，被挡住的不用算 */root.add(mesh);
   }
   // 山坡。颜色三格：离路多近、多干、（没有用）；a = 凹处的暗
   const n=GRID.n(lowPower), S=GRID.size, grid=[], tall=[], w=2*S/n, wide=Math.round(4*n/S), hold=v=>max(0,min(n,v));
@@ -97,7 +97,9 @@ export function* building({scene,lowPower=false}){
     }
   }
   // 风化岩块：一颗球被几个平面削过，棱磨圆；底下埋进土里的一圈暗。detail：1 近处细的，0 远处的，2 大石
-  function rock(x,y,z,w,h,d,tint,detail=1,tilt=.08){
+  const foot=(x,z,w,d)=>min(ground(x+w*.6,z),ground(x-w*.6,z),ground(x,z+d*.6),ground(x,z-d*.6)); // 石头脚下最低的地
+  function rock(x,y,z,w,h,d,tint,detail=1,tilt=.08,seat=false){
+    if(seat){const top=y+h,low=min(y-h,foot(x,z,w,d)-.25-h*.1);y=(top+low)/2;h=(top-low)/2} // 底下悬空的往下长到土里
     const N=[8,11,16][detail],K=[4,6,10][detail],angle=range(0,TAU),faces=[],lean=range(-.1,.1);
     for(let i=0;i<9;i++){const t=i*2.4+angle,e=range(-.35,.75),c=Math.sqrt(1-e*e);faces.push([cos(t)*c,e,sin(t)*c,range(.70,.94)])}
     faces.push([lean,.98,-lean,range(.80,.95)]);
@@ -135,22 +137,22 @@ export function* building({scene,lowPower=false}){
     if(j%8===0)yield;
     const i=floor(rand()*10),s=rand()>.5?1:-1,t=rand(),[x,z]=at(i,t,s*range(1.21,1.75));
     const r=min(.71,(station(x,z).d-2.35)*.63);
-    if(r>.23&&rand()<.64)rock(x,mix(path[i][2],path[i+1][2],t)-range(.38,.72),z,r,range(.29,.81),r*.84,pick(),r>.42?1:0,range(-.5,.5));
+    if(r>.23&&rand()<.64)rock(x,mix(path[i][2],path[i+1][2],t)-range(.38,.72),z,r,range(.29,.81),r*.84,pick(),r>.42?1:0,range(-.5,.5),true);
   }
   // 南崖石室。上方岩片跨过整幅步道，谷侧留采光缝。
   seed=73071;const big=lowPower?1:2;
   for(let j=-3;j<=3;j++){
     yield;
     const x=1.85*j,z=-23.465-x*8/43,y=32.35+x*.14;
-    rock(x,y+1,z-5,2.55,4.65,2.08,pick(),big,.25);
+    rock(x,y+1,z-5,2.55,4.65,2.08,pick(),big,.25,true);
     rock(x,y+4.95,z,2.3,1.39,5.62,pick(),big,.16);
-    if(j===-2||j===2)rock(x,y+.8,z+4.55,1.49,3.51,1.55,pick(),big);
+    if(j===-2||j===2)rock(x,y+.8,z+4.55,1.49,3.51,1.55,pick(),big,.08,true);
   }
   // 山巅长石、天然岩台与形似鹫喙的挑石，留出向西南的视线。
   for(let j=0;j<17;j++){
     if(j%8===0)yield;
-    rock(j*2-16,38,-55.9,2.2,range(2.8,4.1),1.4,pick());
-    rock(j*2-16,37.6,-42.4,2.1,range(2.4,3.2),1.58,pick());
+    rock(j*2-16,38,-55.9,2.2,range(2.8,4.1),1.4,pick(),1,.08,true);
+    rock(j*2-16,37.6,-42.4,2.1,range(2.4,3.2),1.58,pick(),1,.08,true);
   }
   rock(-19,38,-50,3.2,5.4,4.1,0xa38a74,big);
   // 颈脊连续收窄，岩层向南伸出并在端部回钩。形状照旧，只把面分细、棱磨圆
@@ -172,6 +174,7 @@ export function* building({scene,lowPower=false}){
   rock(-19.8,44,-51,2.16,2.84,1.39,0x998474,big);
   rock(4,41,-55.8,4.5,.89,1.36,0xbda287,big);
   // 峰脊西端天然讲石，低枝与崖边草丛在行走面外。
+  rock(-18.1,39.9,-49,2.9,1.12,3.9,0xa08a74,big,0,true); // 讲石和鹫头石脚下的岩盘，接住平台的西沿
   rock(-16.95,41.11,-49,1.56,.63,2.15,0xab9a82,big);
   rock(-18.35,41.83,-49.4,1.87,.92,2.1,0xa5826a,big);
   for(let j=0;j<130;j++){

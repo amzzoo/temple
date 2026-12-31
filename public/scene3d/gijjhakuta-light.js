@@ -15,18 +15,21 @@ vec3 veil(vec3 c,vec3 p,float far){ vec3 v=p-cameraPosition; float d=length(v); 
   vec3 t=exp(-q*vec3(.80,1.,1.22))*(1.-mist); return mix(heaven(normalize(vec3(v.x,abs(v.y)*.25+.03,v.z)))*vec3(.93,.95,.98),c,t); }
 vec3 soft(vec3 c){ vec3 o=max(c-.72,0.); return min(c,.72)+.28*(1.-exp(-o/.28)); }`;
 
-const VERT = `attribute vec4 color; attribute vec4 normal4; varying vec3 wpos; varying vec4 tint; varying vec4 nor;
-void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; tint=vec4(color.rgb*color.rgb,color.a*1.6); nor=normal4; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const LIT = `varying vec3 wpos; varying vec4 tint; varying vec4 nor; uniform vec4 peek; uniform sampler2D high;
+const VERT = `attribute vec4 color; attribute vec4 normal4; varying vec3 wpos; varying vec4 tint; varying vec4 nor; varying vec4 air;
+${AIR}
+void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; tint=vec4(color.rgb*color.rgb,color.a*1.6); nor=normal4; vec3 v=wpos-cameraPosition; float d=length(v); v/=max(d,.01); air=vec4(heaven(normalize(vec3(v.x,abs(v.y)*.25+.03,v.z)))*vec3(.93,.95,.98),1.-exp(-d*.0010)); gl_Position=projectionMatrix*viewMatrix*w; }`; // 近处空气淡，在顶点算就够
+const LIT = `varying vec3 wpos; varying vec4 tint; varying vec4 nor; varying vec4 air; uniform vec4 peek; uniform sampler2D high;
 ${AIR}
 float top(ivec2 q,float y){ vec2 h=texelFetch(high,q,0).rg; return step((h.r*65280.+h.g*255.)*${n((REACH.high - REACH.low) / 65535)}${REACH.low < 0 ? '-' : '+'}${n(Math.abs(REACH.low))},y); }
 float sunlit(vec3 p){ vec2 t=(vec2(p.x-p.y*${n(dx)},p.z-p.y*${n(dz)})-vec2(${n(REACH.x)},${n(REACH.z)}))*float(textureSize(high,0).x)/${n(REACH.w)}; ivec2 i=ivec2(floor(t)); vec2 f=t-floor(t);
   if(min(i.x,i.y)<1||max(i.x,i.y)>textureSize(high,0).x-2) return 1.; float y=p.y+.05; vec3 a=vec3(.5*(1.-f.x)*(1.-f.x),.5+f.x-f.x*f.x,.5*f.x*f.x), b=vec3(.5*(1.-f.y)*(1.-f.y),.5+f.y-f.y*f.y,.5*f.y*f.y); float s=0.;
   for(int j=0;j<3;j++) s+=b[j]*(a.x*top(i+ivec2(-1,j-1),y)+a.y*top(i+ivec2(0,j-1),y)+a.z*top(i+ivec2(1,j-1),y)); return s; }
+float lit(vec3 p){ vec2 t=(vec2(p.x-p.y*${n(dx)},p.z-p.y*${n(dz)})-vec2(${n(REACH.x)},${n(REACH.z)}))*float(textureSize(high,0).x)/${n(REACH.w)}; ivec2 i=ivec2(floor(t)); vec2 f=t-floor(t); if(min(i.x,i.y)<1||max(i.x,i.y)>textureSize(high,0).x-2) return 1.;
+  return mix(mix(top(i,p.y),top(i+ivec2(1,0),p.y),f.x),mix(top(i+ivec2(0,1),p.y),top(i+ivec2(1),p.y),f.x),f.y); } // 叶和草：四格就够
 vec3 day(vec3 alb,vec3 m,float vis,float ao){ return alb*(vec3(2.30,1.86,1.36)*max(dot(m,SUN),0.)*vis+mix(vec3(.30,.235,.16),vec3(.42,.54,.74),m.y*.5+.5)*ao); }
 vec3 facing(){ vec3 m=normalize(nor.xyz); return nor.w<.5&&dot(m,cameraPosition-wpos)<0.?-m:m; }
 vec3 tip(vec3 m,vec3 g,float deep){ return normalize(m-deep*(g-m*dot(g,m))); }
-void put(vec3 c,float a){ gl_FragColor=vec4(soft(veil(c,wpos,0.)),a);
+void put(vec3 c,float a){ gl_FragColor=vec4(soft(mix(c,air.rgb,air.a)),a);
 #include <colorspace_fragment>
 }`;
 const HOLE = `if(wpos.y>peek.y-1.){ ${PEEK} }`; // 脚下的石阶留着
@@ -55,8 +58,8 @@ export function materials(low) {
       c=mix(c,mix(vec3(.36,.16,.045),vec3(.46,.31,.09),e.g),smoothstep(.25,.6,e.b)*smoothstep(.35,.62,w.b+w.r*.7)*.85); float damp; c=mix(c,stony(vec3(.36,.275,.21),m,r,w,1.,damp),cliff);
       vec2 q=mix(texture2D(earthSlope,wpos.xz*.30).rg,texture2D(rockSlope,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rg,cliff)-.5; vec3 b=tip(m,mix(vec3(q.x,0.,q.y),vec3(q.x*.8,q.y,q.x*.6),cliff),mix(1.6,3.,cliff)); put(day(c,b,sunlit(wpos+m*.12),tint.a),1.); }`),
     // 枝干、草：没有贴图，亮处透一点光
-    grove: make('peak-grove', `void main(){ ${HOLE} vec3 m=facing(); float s=sunlit(wpos+m*.15); vec3 c=day(tint.rgb,m,s,min(tint.a,1.2)); c+=tint.rgb*vec3(.34,.34,.10)*s*nor.w*min(tint.a,1.); put(c,1.); }`),
-    leaves: make('peak-leaves', `uniform sampler2D leaf; varying vec2 u; void main(){ ${HOLE} vec4 t=texture2D(leaf,u); float a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 m=normalize(nor.xyz), v=normalize(wpos-cameraPosition); float s=sunlit(wpos+m*.55);
+    grove: make('peak-grove', `void main(){ ${HOLE} vec3 m=facing(); float s=lit(wpos+m*.15); vec3 c=day(tint.rgb,m,s,min(tint.a,1.2)); c+=tint.rgb*vec3(.34,.34,.10)*s*nor.w*min(tint.a,1.); put(c,1.); }`),
+    leaves: make('peak-leaves', `uniform sampler2D leaf; varying vec2 u; void main(){ ${HOLE} vec4 t=texture2D(leaf,u); float a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 m=normalize(nor.xyz), v=normalize(wpos-cameraPosition); float s=lit(wpos+m*.55);
       vec3 alb=tint.rgb*mix(.34,1.02,t.r), c=day(alb,m,s,tint.a); c+=alb*vec3(.95,.90,.25)*s*(.12+.88*pow(max(dot(v,SUN),0.),2.))*(.35+.65*t.r); put(c,a); }`,
       { cover: true, vertexShader: VERT.replace('void main(){', 'varying vec2 u; void main(){ u=uv;') }),
   };

@@ -15,7 +15,7 @@ ${main}
 function land(low) {
   const [R0, R1, na, nr] = DATA.rings, H = ints(DATA.land), s = low ? 2 : 1, A = na / s, N = nr / s, p = new Float32Array((A + 1) * (N + 1) * 3), uv = new Float32Array((A + 1) * (N + 1) * 2), ix = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= A; i++) {
-    const r = R0 * (R1 / R0) ** (j / N), a = i / A * TAU, k = j * (A + 1) + i; p.set([r * sin(a), H[j * s * na + (i * s) % na] / 100, r * cos(a)], k * 3); uv.set([i / A, j / N], k * 2);
+    const r = R0 * (R1 / R0) ** (j / N), a = i / A * TAU, k = j * (A + 1) + i; const x = r * sin(a), z = r * cos(a); p.set([x, H[j * s * na + (i * s) % na] / 100 - (max(Math.abs(x), Math.abs(z)) < 75 ? 5 : 0), z], k * 3); /* 近处山坡底下的压低，不会戳上来 */ uv.set([i / A, j / N], k * 2);
     if (i < A && j < N) (i + j) % 2 ? ix.push(k, k + A + 1, k + 1, k + 1, k + A + 1, k + A + 2) : ix.push(k, k + A + 1, k + A + 2, k, k + A + 2, k + 1);
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(ix);
@@ -93,8 +93,8 @@ function* woods(low, leaf, seen) {
   for (let i = 0; i < D.length; i += 5) {
     if (!(i % 500)) yield; const x = D[i] / 50, y = D[i + 1] / 50, z = D[i + 2] / 50, S = D[i + 3] / 50 * 1.12, g = range(.8, 1.2), tint = D[i + 4] ? [200 * g, 128 * g, 22] : [range(34, 58) * g, range(48, 62) * g, range(11, 20) * g], lit = seen(x, z, S * 1.2), spin = rand() * TAU;
     for (let k = 0; k < Q; k++, q++) {
-      const top = k === Q - 1, a = spin + k * 2.4, r = top ? 0 : S * range(.3, .62), h = S * (top ? 1.6 : range(.5, 1.25)), o = [x + cos(a) * r, y + h, z + sin(a) * r], w = S * (top ? .72 : range(.62, .8)), b = top ? .5 : range(.7, 1.3), e = cos(b), f = sin(b);
-      for (let j = 0; j < 4; j++) { const u = j === 1 || j === 2 ? 1 : -1, v = j > 1 ? 1 : -1, P = [o[0] + w * (u * cos(a + 1.57) - e * v * cos(a)), o[1] + w * f * v * .95, o[2] + w * (u * sin(a + 1.57) - e * v * sin(a))], m = [P[0] - x, (P[1] - y - S * .75) * 1.1, P[2] - z], l = hypot(...m) || 1, up = m[1] / l;
+      const top = k === Q - 1, a = spin + k * 2.4, r = top ? 0 : S * range(.3, .62), h = S * (top ? 1.3 : range(.28, 1)), o = [x + cos(a) * r, y + h, z + sin(a) * r], w = S * (top ? .72 : range(.62, .8)), b = top ? .5 : range(.7, 1.3), e = cos(b), f = sin(b);
+      for (let j = 0; j < 4; j++) { const u = j === 1 || j === 2 ? 1 : -1, v = j > 1 ? 1 : -1, P = [o[0] + w * (u * cos(a + 1.57) - e * v * cos(a)), o[1] + w * f * v * .95, o[2] + w * (u * sin(a + 1.57) - e * v * sin(a))], m = [P[0] - x, (P[1] - y - S * .5) * 1.1, P[2] - z], l = hypot(...m) || 1, up = m[1] / l;
         p.set(P, (q * 4 + j) * 3); uv.set([u > 0 ? 255 : 0, v > 0 ? 255 : 0], (q * 4 + j) * 2); n.set([m[0] / l * 127, up * 127, m[2] / l * 127, lit * 127], (q * 4 + j) * 4); c.set([...tint.map((t) => min(255, t)), max(40, 118 + 62 * up)], (q * 4 + j) * 4); }
       ix.set([0, 1, 2, 0, 2, 3].map((t) => t + q * 4), q * 6);
     }
@@ -104,4 +104,4 @@ function* woods(low, leaf, seen) {
   m.uniforms.map.value.dispose(); m.uniforms.map.value = leaf; m.side = T.DoubleSide; m.alphaToCoverage = true; return Object.assign(new T.Mesh(g, m), { name: 'far-woods' });
 }
 
-export function* farView(root, low, leaf) { const hills = land(low); root.add(hills); yield; const { mesh: city, seen } = yield* town(low); root.add(city); root.add(yield* woods(low, leaf, seen)); return { hills, city }; }
+export function* farView(root, low, leaf) { const hills = land(low); root.add(hills); yield; const { mesh: city, seen } = yield* town(low); root.add(city); root.add(yield* woods(low, leaf, seen)); hills.renderOrder = 4; city.renderOrder = 3; root.children.at(-1).renderOrder = 3; return { hills, city }; }
