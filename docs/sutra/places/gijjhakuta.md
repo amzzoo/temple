@@ -44,7 +44,7 @@
 
 | 参考 | 许可 | 只学什么 |
 |---|---|---|
-| [山顶照片](https://commons.wikimedia.org/wiki/File:Meditation_area,_Griddhakuta_Hill,_Rajgir.jpg)（Hideyuki Kamon，2005） | CC BY-SA 2.0 | 光秃的大石和山顶平地的关系 |
+| [山顶照片](https://commons.wikimedia.org/wiki/File:Meditation_area,_Griddhakuta_Hill,_Rajgir.jpg)（Hideyuki Kamon，2005） | CC BY-SA 2.0 | 给评的人看实景用；做的人只读了图页的文字，没有看到图 |
 | [比哈尔邦旅游局：灵鹫山](https://tourism.bihar.gov.in/en/destinations/nalanda/gridhakut-hill) | 没有写，只读文字 | 天然石形像鹫头 |
 | [王舍城的大石墙](https://en.wikipedia.org/wiki/Cyclopean_Wall_of_Rajgir)（早期摩揭陀，年代各说不一） | 只读文字 | 城墙是大小不一、没有修整的石块干垒，不是整齐的砖 |
 | [桑奇浮雕：频毗娑罗出王舍城](https://artsandculture.google.com/asset/stupa-1-northern-gateway-west-face-east-pillar-bimbisara-going-out-of-rajgir/gQEHxbG1qW5Mnw) | 只看，不下载 | 城门的楼、圆拱顶、栏杆 |
