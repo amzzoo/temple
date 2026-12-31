@@ -152,6 +152,9 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     for (const p of list) p.d = p.piece.spots.reduce((d, s) => Math.min(d, away3(s)), Infinity);
     if (list.some((p) => p.d < p.piece.free)) scene = count();
     const lone = list.find((p) => p.piece.alone && p.d < p.piece.preload && p.tries < 3), near = lone ? [lone] : [...list].sort((a, b) => a.d - b.d).filter((p, i) => i < MOST);
+    // 两个名额都占着，更近的一件进不来：没在用、已经不是最近两件的那一件先放掉（飞过树林到宝花前，树还没远到要放）
+    const next = near.find((p) => p.state === 'idle' && p.d < p.piece.preload && p.tries < 3), kept = list.filter((p) => !p.piece.light && (p.state === 'loading' || p.kit));
+    if (next && !lone && kept.length >= MOST) { const spare = kept.filter((p) => p.kit && !p.on && !near.includes(p) && p.d > next.d + 10 && p.slots.every((s) => !s.spot)).sort((a, b) => b.d - a.d)[0]; if (spare) { free(spare); write(); } }
     for (const p of list) {
       const { piece } = p;
       if (p.d > piece.free) { if (p.state === 'loading' || p.kit) { free(p); write(); } p.state = 'idle'; p.down = false; p.over = 0; p.floor = lowPower ? 1 : 0; continue; }

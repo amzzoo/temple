@@ -18,7 +18,7 @@ const LEAVES = [0xdcae52, 0xd9ded9, 0x9cbcc8, 0xe4cc94, 0xb7cdc0, 0xcf9f48, 0xb6
 
 // 地上的行树照长阿含经卷二十配对：根枝一种宝，叶、花、果另一种（tree-hero.js 的 PAIRS 同一个次序）：金银、银金、水精琉璃、琉璃水精、赤珠马瑙、马瑙赤珠、车𤦲众宝
 const GROVE = [[0xe0ac4a, 0xe2e8ec], [0xd5dce4, 0xe8b850], [0xbfe0ea, 0x4a86d0], [0x3f74c4, 0xc4e6f0], [0xcc4038, 0xd08a54], [0xc98452, 0xd0473f], [0xf0e6da, 0xe8b6c4]];
-const GATE_FAR = [[.99, 1.04, .91], [.91, .9, .81], [1.31, 1.12, .73], [1.12, 1.05, .92]]; // 四门外的花：乘上这个，和走近时换上的宝花（canal-hero.js）平均色一样（Chrome 量的），换的时候不变亮变暗
+const GATE_FAR = [.96, .85, .97, 1]; // 四门外的花只调整体明暗，颜色不动：和走近时换上的宝花（canal-hero.js）一样亮，换的时候不变亮变暗
 const NICHES = [0xf4eee2, 0xc3d6df, 0xf1e2c0, 0xc9d9d2]; // 垣面的龛：白玉、淡琉璃、金相间
 
 export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
@@ -110,7 +110,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   await fin.rest(); add('basin', N.basinRim(fin, BASIN.r - .6, 0xb4cbd8), mat.gem, TOWER.x, 0, TOWER.z); await fin.rest(); many('fall-rims', N.basinRim(fin, FLOWER_POOL - .8, 0xb4cbd8), mat.gem, FLOWER_AT.map(([x, z]) => [x, 0, z]));
   await fin.rest(); add('water', N.canals(EIGHT), mat.water).renderOrder = 1; await fin.rest(); add('fall-ponds', N.ponds(FLOWER_AT, FLOWER_POOL - .7, [0x8fc0d2]), mat.water).renderOrder = 1;
   await fin.rest(); add('risers', N.risers(EIGHT, low), mat.rise).renderOrder = 3; await fin.rest(); add('falls', N.falls(FLOWER_AT, flowerY), mat.fall).renderOrder = 3;
-  await fin.rest(); both('gate-flowers', F.gateFlower(fin, low), () => F.gateFlower(rough, true), mat.gem, mat.plain, 110, FLOWER_AT.map(([x, z], i) => [x, flowerY, z, i, 1, new T.Color([0xf2d3cc, 0xffffff, 0xf4e5bf, 0xd6dcee][i]).multiply(tone.setRGB(...GATE_FAR[i]))]));
+  await fin.rest(); both('gate-flowers', F.gateFlower(fin, low), () => F.gateFlower(rough, true), mat.gem, mat.plain, 110, FLOWER_AT.map(([x, z], i) => [x, flowerY, z, i, 1, new T.Color([0xf2d3cc, 0xffffff, 0xf4e5bf, 0xd6dcee][i]).multiplyScalar(GATE_FAR[i])]));
   const lilies = []; seedAt(31);
   for (let k = 0; k < CANAL.n; k++) for (const r of low ? [33, 54, 68, 82] : [31, 52, 66, 80]) { const [x, z] = around(TOWER, canalAngle(k, r) + span(-1, 1) / r, r); lilies.push([x, N.WATER_Y + .02, z, rnd() * TAU, span(.6, .95), [0xffffff, 0xf4d6cf, 0xf5e7c4, 0xd9e3ec][(k + r) % 4]]); }
   for (let i = 0; i < 18; i++) { const [x, z] = around(TOWER, i * 2.4, 14 + (i % 4) * 2.2); lilies.push([x, N.WATER_Y, z, rnd() * TAU, span(1, 1.6), [0xffffff, 0xf4d6cf, 0xf5e7c4][i % 3]]); }
