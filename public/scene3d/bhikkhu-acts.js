@@ -148,7 +148,11 @@ export { lerp, unit, min };
 
 // ---- 点茶、供灯、看经（径山、莫高窟、桑耶）----
 // 捧着的东西：站着、走着都一样。folio 梵夹横捧在胸前，朝自己斜一点；lamp 灯盏两手合捧
-export function bookPose(p, k = 1, low = 0) { const o = offerPose(p, k, 0, 0, 0, .165), y = 1.10 - .05 * low; o.head = mul(p.head ?? I3, rx(.10 * k)); o.hold = { folio: put(rx(.42), [0, y + .022, .345]) }; return o; }
+export function bookPose(p, k = 1, low = 0) { // 两手从下面托着两头，拇指搭在边上
+  const o = offerPose(p, k, 0, 0, 0, .165), at = [0, 1.115 - .02 * low, .335], tilt = rx(.42); o.head = mul(p.head ?? I3, rx(.10 * k)); o.hold = { folio: put(tilt, at) };
+  for (const [s, m] of [['L', 1], ['R', -1]]) { const h = mul(tilt, ry(-m * .30), rx(-1.62), ry(m * 1.50)); o['arm' + s] = blend(hang(m), { goal: add(add(at, app(tilt, [m * .165, -.034, -.002])), app(h, [-m * .012, -.085, 0]), -1), hand: h, pole: [m * .7, -.7, -.2], fing: rz(-m * .10), tip: rz(-m * .30), thumb: mul(rz(-m * .5), rx(-.2)) }, ease(0, 1, k)); }
+  return o;
+}
 export function lampPose(p, hold, dip = 0, low = .648, reach = .50) { const o = offerPose(p, hold, 0, 0, dip, .048, low, reach), [, , , , , , , y, , , , z] = o.hold.garland; o.drop += .035 * dip; o.hold = { lamp: put(I3, [0, y - .002, z]) }; return o; }
 // 汤缾：右手握把，左手扶着缾腹。tilt 0 提着走、1 往前倒进单边上的盏；嘴在 SPOUT。倒的时候水从嘴上落到盏里
 export const FLASK = Object.freeze({ handle: [0, .165, -.098], spout: [0, .205, .150], cup: [0, .555, .475] }); // cup：盏里的茶面，照自己脚下、往前多远（单高 1 尺 6 寸，盏连托）
