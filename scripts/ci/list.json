@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots":[{"map":"sukhavati","name":"suk","ref":"feat/sukhavati","views":{"gate":{"at":[57.6,0],"cam":[1.5707963267948966,0.1,6.6]},"pool":{"at":[32,-8],"cam":[1.5707963267948966,0.16,5]},"throne":{"at":[-33.5,0],"cam":[1.5707963267948966,0.02,6.6]},"wide":{"eye":[62,16.5,3],"look":[-30,4,0],"fov":60},"lily":{"eye":[31.5,1.2,-8.5],"look":[27,-0.4,-9.5],"fov":50},"tent":{"eye":[-38,4.6,2.4],"look":[-46,13,0],"fov":60}}}]}
