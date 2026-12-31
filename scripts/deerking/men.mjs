@@ -58,7 +58,7 @@ const POSES = {
 export const GRIP = { spear: ['guard', 'spear', 'R'], bow: ['guard', 'bow', 'L'], drive: ['guard', 'drive', 'L'] };
 export { POSES as MEN_POSES };
 // ---- 减面：每一块各自减，颜色、份量从最近的原来那一点拿 ----
-const LEAVE = { drown: { near: 11000, mid: 4600, far: 1700 }, king: { near: 13000, mid: 6000, far: 2300 }, guard: { near: 9000, mid: 4200, far: 1500 } }, SHARE = { body: .56, eye: 0, lash: 0, hair: .08, bun: .02, dhoti: .20, sash: .06, tail: .02, shawl: .10, crown: .15, gem: .04, necklace: .05, pendant: .01, bangle: .05, ring: .012, turban: .12, knot: .015 };
+const LEAVE = { drown: { near: 11000, mid: 4600, far: 1700 }, king: { near: 13000, mid: 6000, far: 2300 }, guard: { near: 9000, mid: 4200, far: 1500 } }, SHARE = { body: .56, eye: 0, lash: 0, hair: .08, bun: .02, dhoti: .20, sash: .06, tail: .02, shawl: .10, crown: .15, gem: .04, necklace: .05, pendant: .01, bangle: .05, ring: .012, turban: .22, knot: .03 };
 export function thin(M, lod, who) {
   const byName = new Map(); for (const q of M.parts) { const k = q.name + q.kind, o = byName.get(k) || { ...q, p: [], n: [], c: [], ix: [], bone: [] }, b = o.p.length / 3; for (const e of ['p', 'n', 'c', 'bone']) for (const v of q[e]) o[e].push(v); for (const i of q.ix) o.ix.push(i + b); byName.set(k, o); }
   const list = [...byName.values()], sum = list.reduce((s, q) => s + (SHARE[q.name] ?? .02), 0), eye = M.eye, out = [];
