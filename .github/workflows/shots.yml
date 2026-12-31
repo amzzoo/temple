@@ -21,6 +21,7 @@ jobs:
       shots: ${{ steps.plan.outputs.shots }}
       parts: ${{ steps.plan.outputs.parts }}
       films: ${{ steps.plan.outputs.films }}
+      looks: ${{ steps.plan.outputs.looks }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,6 +74,54 @@ jobs:
         if: always()
         with:
           name: shots-${{ matrix.name }}
+          path: out/
+          retention-days: 3
+          if-no-files-found: warn
+
+  looks:
+    needs: plan
+    if: needs.plan.outputs.looks != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.looks) }}
+    name: look ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci
+            scripts/video
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+          path: site
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+        working-directory: site
+      - name: 装中文字体（界面的字）、Mesa（llvmpipe、lavapipe 才要）
+        env:
+          MESA: ${{ matrix.gl != 'swiftshader' && 'libegl1 libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers' || '' }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk $MESA >/dev/null
+      - name: 走位小图：每段三格，再查镜头有没有穿过东西
+        env:
+          NAME: ${{ matrix.name }}
+          CHROME_ARGS: --ignore-gpu-blocklist --use-gl=angle --use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface
+        run: |
+          ln -s site/node_modules node_modules; mkdir out
+          node scripts/video/film.mjs "$NAME" --look --repo site --out out || [ $? = 2 ]
+          rm -rf out/work
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: look-${{ matrix.name }}
           path: out/
           retention-days: 3
           if-no-files-found: warn
