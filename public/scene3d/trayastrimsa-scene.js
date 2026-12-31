@@ -40,12 +40,12 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   await fin.rest(); const { trees, planters, flowers } = planting(lowPower), size = lowPower ? 512 : 1024;
   await fin.rest(); const touch = await fin.rest.run(contacting({ x0: -PLAN, x1: PLAN, z0: -PLAN, z1: PLAN }, solidsOf(Object.fromEntries(Object.entries(world.blocks).filter(([k]) => !/^(corner|hall|rail|pool)/.test(k)))), size));
   await fin.rest(); const plan = await fin.rest.run(planTexture(size, trees)); await fin.rest(); const tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan, near: touch.map }; await fin.rest();
-  const mat = materials({ fin, tex, peek, clock, area: touch.area, heroes: fine }), root = new T.Group(), field = createField(root, G); root.name = 'trayastrimsa'; scene.add(root);
+  const mat = materials({ fin, tex, peek, clock, area: touch.area, heroes: fine }), root = new T.Group(), field = createField(root, G, { from: mat.stone, to: mat.solid, peek, heroes: fine, most: 71, others: () => { outside(); let n = 0; root.traverseVisible((o) => { if ((o.isMesh || o.isPoints) && !o.userData.all && !o.userData.depthOnly) n++; }); return n; } }); root.name = 'trayastrimsa'; scene.add(root);
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
   // 一种东西：make(2 近 | 1 中 | 0 远)，r0、r1 是换的距离，没有 r1 就只有近、中两种；手机多半只有中、远两种，圈也小；end 以外看不到了，不画
   // 有画面时：大件最细的一种先用中的顶着，场景先出来，细的一件件后补（later）
   const later = [], put = async (name, make, rows, r0, r1, tint, material = mat.stone, end = Infinity) => {
-    await fin.rest(); const slow = renderer && !lowPower && r1, mid = make(1); await fin.rest(); const mesh = field.add(name, material, (r1 < 0 ? [[lowPower ? mid : make(2), r0], [make(0), end]] : lowPower ? (r1 && FINE.has(name) ? [[make(2), r0 * .45], [mid, r1 * .7], [make(0), end]] : [[mid, Math.max(r0 * .8, r1 * .6)], [make(0), end]]) : r1 ? [[slow ? mid : make(2), r0], [mid, r1], [make(0), end]] : [[make(2), r0], [mid, end]]), rows, tint);
+    await fin.rest(); const slow = renderer && !lowPower && r1, mid = make(1); await fin.rest(); const mesh = field.add(name, material, (r1 < 0 ? [[lowPower ? mid : make(2), r0], [make(0), end]] : lowPower ? (r1 && FINE.has(name) ? [[make(2), r0 * .45], [mid, r1 * .7], [make(0), end]] : [[mid, Math.max(r0 * .8, r1 * .6)], [make(0), end]]) : r1 ? [[slow ? mid : make(2), r0], [mid, r1], [make(0), end]] : [[make(2), r0], [mid, end]]), rows, tint, !!slow);
     if (slow) later.push(() => field.refine(mesh, make(2))); return mesh;
   };
   const tinted = (rows, from = 0) => rows.map((_, i) => ROOFS[(from + i * 3) % ROOFS.length]);
@@ -67,11 +67,14 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   // ---- 走进来眼前的：身边的南门、正面的城和殿 ----
   let arch = null; const archBox = new T.Box3(new T.Vector3(-GATE.wide, 0, GATE.z0 - 5), new T.Vector3(GATE.wide, 60, GATE.z1 + 5)), lens = new T.Frustum(), eye = new T.Matrix4(), steps = new T.Box3(new T.Vector3(STAIRS.x0 - 2, CLOUD_Y - 2, STAIRS.lanes[0].z - 6), new T.Vector3(STAIRS.x1 + 16, 3, STAIRS.lanes[2].z + 6));
   const porch = southGate({ small, renderer, breath, signal, load: async () => { const [map] = await Promise.all([door, stood]); return map; } }).then((o) => { if (signal?.aborted) return o.geometry.dispose(); arch = o; root.add(arch); }); porch.catch(() => {}); // 图到了就放，不等别的；压贴图的那一下排在地面后面，不和地面抢着编译；显卡不能压贴图的用小的一份
+  let watch = null; const outside = () => { // 宝阶、南门在不在镜头里。field 重排时也先问一次，才知道别的东西要画几次
+    if (!watch) return; sky.dip.visible = stairs.group.visible = (watch.position.x > 120 || watch.position.y > 24) && field.sees(steps); if (arch) arch.visible = lens.setFromProjectionMatrix(eye.multiplyMatrices(watch.projectionMatrix, watch.matrixWorldInverse)).intersectsBox(archBox);
+  };
   // 画之前：镜头看得远一点，照现在的镜头排远近、去掉镜头外的
   scene.onBeforeRender = (r, s, camera) => {
     if (!camera.isPerspectiveCamera) return;
     if (camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); }
-    field.update(camera); sky.dip.visible = stairs.group.visible = (camera.position.x > 120 || camera.position.y > 24) && field.sees(steps); if (arch) arch.visible = lens.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(archBox);
+    watch = camera; field.update(camera); outside();
   };
   // ---- 善见城 ----
   const face = CITY.half - F.OUT, spin = (u, r, a) => [Math.sin(a) * r + Math.cos(a) * u, 0, Math.cos(a) * r - Math.sin(a) * u, a], bays = [], gates = [], corners = [];
@@ -164,7 +167,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
 
   return {
-    root, field, heroes, prepass: { skip: (o) => /-far$|^stairs-(step|slab|link|root)/.test(o.name) }, // 先画深度（prepass.js）；最粗的一档和踏步挡不住什么，不做替身：各处省 0.2 到 1 毫秒，画面一点不变（#783）
+    root, field, heroes, prepass: { skip: (o) => /-far(-solid|-lace)?$|^stairs-(step|slab|link|root)/.test(o.name) }, // 先画深度（prepass.js）；最粗的一档和踏步挡不住什么，不做替身：各处省 0.2 到 1 毫秒，画面一点不变（#783）
     update(tms, focus, camera) {
       clock.value = tms * .001; far.update(tms);
       if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus, camera); } else peek.value.w = 0; heroes.update(tms, focus, camera);

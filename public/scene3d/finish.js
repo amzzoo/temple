@@ -202,7 +202,7 @@ export const CAST_GLSL = `vec3 castGold(vec3 c,float cav,float cloud,out float r
 export const DETAIL_GLSL = `uniform highp sampler2DArray finFine; vec3 finFace=vec3(0.,1.,0.);
 vec4 finDetail(vec3 p,float layer){ vec3 w=abs(finFace), gx=dFdx(p)*.71, gy=dFdy(p)*.71, q=p*.71+.37; bool level=w.y>max(w.x,w.z), side=w.x>w.z; float far=max(dot(gx,gx),dot(gy,gy));
   vec4 b=vec4(mix(vec2(.454,.211),vec2(.58,.454),layer),.5,.5);
-  if(far<3e-4){ vec2 u=level?q.xz:side?q.zy:q.xy, x=level?gx.xz:side?gx.zy:gx.xy, y=level?gy.xz:side?gy.zy:gy.xy; b=mix(b,textureGrad(finFine,vec3(u,layer),x,y),1.-smoothstep(3e-5,3e-4,far)); } // 先挑好座标，只取一次；远处不取（写成三选一的 textureGrad，显卡会三次都取，忉利天每格慢了 3 毫秒）
+  if(far<3e-4){ vec2 u=level?q.xz:side?q.zy:q.xy; b=mix(b,textureLod(finFine,vec3(u,layer),.5*log2(far*65536.+1e-6)),1.-smoothstep(3e-5,3e-4,far)); } // 只取一次，远处不取；该取多细自己算好（65536 是 256 的平方）。写成三选一的 textureGrad 会三次都取，而且那种取法在 Intel 上特别慢
   vec2 g=(b.ba-.5)*2.; finBend=level?vec3(g.x,0.,g.y):side?vec3(0.,g.y,g.x):vec3(g,0.); return b; }`;
 export const FIN_GLSL = `
 uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=0., finDust=0.; vec3 finBend=vec3(0.), finRim=vec3(0.);
@@ -229,7 +229,10 @@ vec2 finUV(vec3 p){ return vec2(p.x+.6*p.y,p.z+.8*p.y); }
 void finSort(vec3 c){ vec3 q=c/max(max(c.r,c.g),max(c.b,.001));
   finGold=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)); finSilver=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.26,.32,q.b-q.r))*smoothstep(-.1,-.02,q.g-q.r); } // 紫的、偏青的是宝，不是银
 vec3 finTone(vec3 c,vec3 p){
-  finSort(c); vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
+  #ifndef FIN_SORTED
+    finSort(c);
+  #endif
+  vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
   #ifndef FIN_LOW
     #ifdef FIN_CAST
       b=finDetail(p,step(.5,max(finGold,finSilver)));
@@ -239,6 +242,12 @@ vec3 finTone(vec3 c,vec3 p){
     finDust=smoothstep(.39,.5,length(b.ba-.5)*2.);
   #endif
   float top=max(max(c.r,c.g),max(c.b,.001)), low=min(c.r,min(c.g,c.b))/top, metal=max(finGold,finSilver), cloud=a.r, vein=clamp(a.g*.75+b.g*.55,0.,1.);
+  #ifdef FIN_CAST
+    #ifdef FIN_LOW
+      b.r=.58;
+    #endif
+    if(metal>.5){ finClear=1.-metal; finRim=c; return finCast(c*(.9+.2*cloud),b.r,cloud); } // 金银不用算宝石那一大段
+  #endif
   vec3 gem=c*(.62+.72*cloud);
   float blue=step(.999,c.b/top)*(1.-smoothstep(.2,.45,c.r/top)), red=step(.999,c.r/top)*(1.-smoothstep(.3,.6,low))*(1.-metal), pale=smoothstep(.45,.75,low)*(1.-metal);
   gem=mix(gem,gem*1.9+top*.05,vein*.55*(1.-pale));                                                 // 宝石里面的纹脉
@@ -246,12 +255,6 @@ vec3 finTone(vec3 c,vec3 p){
   if(red>0.) gem*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+uv.y*1.7+b.r*3.)),red*.75);                   // 玛瑙、赤珠的层纹
   if(pale>0.) gem=mix(gem,c*(.77+.33*cloud)*(1.-vein*vec3(.27,.18,.12))*(1.+.07*cos(vec3(0.,2.1,4.2)+cloud*15.+b.r*4.)),pale); // 砗磲、白玉：淡纹，一点虹光
   finRough=mix(.16+.2*b.r+.1*vein,.2+.24*b.r*a.r+.1*b.r,metal); finClear=1.-metal; finRim=mix(mix(c,vec3(top)*vec3(1.,.62,.24),blue*.6),c*vec3(1.05,.8,.82),pale); // 薄边透出的是另一色：青琉璃边金，砗磲、颇梨边红
-  #ifdef FIN_CAST
-    #ifdef FIN_LOW
-      b.r=.58;
-    #endif
-    if(metal>.5) return finCast(c*(.9+.2*cloud),b.r,cloud);
-  #endif
   return mix(gem,c*(.84+.3*cloud-.1*vein*finGold),metal);
 }
 // 刻出来的线：h 是高低（米），n、v 是镜头座标里的法线和位置（-vViewPosition）；远了自己淡掉
@@ -291,7 +294,7 @@ export function dress(material, { low = false, bump = .11, glow = .16, tag = '',
         finTint=.86+.22*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7); // 同样的构件也有明有暗
       #endif
       }`);
-    s.fragmentShader = `${low ? '#define FIN_LOW\n' : ''}${cast ? '#define FIN_CAST\nvarying vec3 finN; ' : ''}varying vec3 finP; varying float finTint;\n${FIN_GLSL}` + s.fragmentShader
+    s.fragmentShader = `${low ? '#define FIN_LOW\n' : ''}${cast ? '#define FIN_CAST\n#define FIN_SORTED\nvarying vec3 finN; ' : ''}varying vec3 finP; varying float finTint;\n${FIN_GLSL}` + s.fragmentShader
       .replace('#include <roughnessmap_fragment>', `float finLamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); ${cast ? CAVE : ''} diffuseColor.rgb=finTone(diffuseColor.rgb,finP)*finTint; float roughnessFactor=finRough;`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(finGold,finSilver*.92)*(1.-min(1.,finLamp*2.)); ' + (cast ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*vec3(1.22,1.16,1.),vec3(1.)),metalnessFactor);'))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

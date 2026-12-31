@@ -75,7 +75,10 @@ export function materials(uniforms, low) {
         col*=.94+.12*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7);
       #endif
     }`, `${d}#define FIN_CAST\n#define FIN_GILT vec3(1.2,.685,.21)\n#define FIN_EARTH vec3(.48,.31,.17)\nvarying vec3 col,lp,ln; varying float fo,kd; ${HEAD}${FIN_GLSL}${AIR}
-    void main(){ if(wpos.y>peek.y-1.7){ ${PEEK} }
+    void main(){
+      #ifndef WHOLE
+        if(wpos.y>peek.y-1.7){ ${PEEK} }
+      #endif
       vec3 V=normalize(cameraPosition-wpos),N=normalize(nrm); if(dot(N,V)<0.) N=-N; float dist=distance(cameraPosition,wpos);
       float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02),metal=smoothstep(.75,.95,kd),soft=1.-smoothstep(.1,.4,kd),gem=1.-max(metal,soft); finOpen=mix(mix(fo,1.,.2*metal),1.,step(.001,lamp)); finFace=N; vec3 c0=col;
       { float tile=step(.55,kd)*step(kd,.57); if(tile>.0){ vec2 q=vec2(lp.z*.9,atan(lp.y-13.,lp.x)*11.); q.x+=.5*mod(floor(q.y),2.); float x=fract(q.x)*2.-1.,y=fract(q.y),e=y-(1.-pow(max(0.,1.-x*x),.5))*.8,w=fwidth(q.y)*1.4+.03; vec3 a=mix(${glsl(0xc48d78)},${glsl(0xf0cdb6)},smoothstep(.0,.8,e)); a=mix(a,${glsl(0xa87468)},1.-smoothstep(-w,w,e)); a=mix(a,${glsl(0xe2ab58)},(1.-smoothstep(.05,.05+w,abs(e-.07)))*min(1.,.2/w)); c0=mix(a,c0,smoothstep(.35,1.2,w)); } } // 拱顶铺莲瓣瓦
@@ -93,8 +96,9 @@ export function materials(uniforms, low) {
         #endif
       #endif
       vec3 R=reflect(-V,N); vec4 H=core(wpos); float nv=max(dot(N,V),0.),fr=pow(1.-nv,4.),nl=dot(N,LAMP),key=max(nl*.86+.14,0.),hot=pow(max(dot(R,LAMP),0.),mix(26.,60.,metal)),warm=max(dot(N,H.xyz)*.8+.2,0.)*H.w;
-      vec3 c=c0*(around(N)+${glsl(0xfff3e0)}*key*.84+${glsl(0xffcf8c)}*warm*.52+${glsl(0xffd9a2)}*inside(wpos)*.52); if(metal>.5) c=finMetal(c0,N,V,finMirror(heaven(vec3(R.x,max(R.y,.02),R.z)),R,finRough),around(N),vec3(1.28,1.12,.86),LAMP)+c0*(${glsl(0xffcf8c)}*warm*.55+${glsl(0xffd9a2)}*inside(wpos)*.2+pow(max(dot(R,H.xyz),0.),10.)*H.w*1.1)*mix(.4,1.,finOpen); // 金银：和高精度件同一套（finish.js），再加大殿照过来的光
-      c+=gem*(c0*.09+(mirror(R)*(.035+.36*fr)+hot*.26)*mix(.35,1.,fo))+soft*c0*(.10+.34*max(0.,-nl)+.24*pow(1.-nv,2.))+c0*lamp*1.5;
+      vec3 c; if(metal>.5) c=finMetal(c0,N,V,finMirror(heaven(vec3(R.x,max(R.y,.02),R.z)),R,finRough),around(N),vec3(1.28,1.12,.86),LAMP)+c0*(${glsl(0xffcf8c)}*warm*.55+${glsl(0xffd9a2)}*inside(wpos)*.2+pow(max(dot(R,H.xyz),0.),10.)*H.w*1.1)*mix(.4,1.,finOpen); // 金银：和高精度件同一套（finish.js），再加大殿照过来的光
+      else c=c0*(around(N)+${glsl(0xfff3e0)}*key*.84+${glsl(0xffcf8c)}*warm*.52+${glsl(0xffd9a2)}*inside(wpos)*.52);
+      if(gem>0.) c+=gem*(c0*.09+(mirror(R)*(.035+.36*fr)+hot*.26)*mix(.35,1.,fo)); c+=soft*c0*(.10+.34*max(0.,-nl)+.24*pow(1.-nv,2.))+c0*lamp*1.5;
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true }); };
 
   // 地：近看一朵一朵，远看一圈一圈；路是白玉，嵌金线和莲
@@ -138,7 +142,8 @@ export function materials(uniforms, low) {
 
   const water = make('water', `${HEAD} void main(){ vec3 p=position,n=vec3(0.,1.,0.); ${PLACE} }`, `${HEAD}${AIR} void main(){ vec2 p=wpos.xz; vec2 g=texture2D(grain,p*.055+clock*.006).rg+texture2D(grain,p*.13-clock*.009).gr-1.; vec3 V=normalize(cameraPosition-wpos),N=normalize(vec3(g.x*.09,1.,g.y*.09)),R=reflect(-V,N); float fr=.06+.94*pow(1.-max(dot(N,V),0.),4.);
       vec3 to=normalize(vec3(${CORE.map(f2).join()})-wpos); vec3 deep=mix(${glsl(0x1f3f6a)},${glsl(0x4d8c9c)},.5+g.x); vec3 c=deep*.62+heaven(vec3(R.x,abs(R.y),R.z))*(fr*.72+.04)+${glsl(0xffd9a0)}*(1.6*pow(max(dot(R,to),0.),24.)+.25*pow(max(dot(R,to),0.),4.)); gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`);
-  return { make, gem: jewel('jewel'), plain: jewel('jewel-far', 'PLAIN'), sway: jewel('sway', 'PLAIN', 'SWAY'), bee: jewel('bee', 'PLAIN', 'FLAP'), gift: jewel('gift', 'PLAIN', 'GIFT'), ground, carpet, water };
+  return { make, gem: jewel('jewel'), plain: jewel('jewel-far', 'PLAIN', 'WHOLE'), whole: jewel('jewel-whole', 'WHOLE'), // WHOLE：没有 discard。远处的不会挡在镜头和人之间，一直用；近处的没挡着时用（holes.js）
+     sway: jewel('sway', 'PLAIN', 'SWAY'), bee: jewel('bee', 'PLAIN', 'FLAP'), gift: jewel('gift', 'PLAIN', 'GIFT'), ground, carpet, water };
 }
 
 // 天：殿后面散开一轮光芒（设计），一直正对着大殿。最先画，后面都盖在它上面

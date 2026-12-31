@@ -118,9 +118,10 @@ test('跑得动：站在能走的任何一处往八面看，绘制次数和看�
 });
 
 test('近细远粗：每一样东西在每个距离都有一种在画；镜头外的不画', () => {
+  const many = (k) => k.meshes.map((m, j) => m.count + (k.sides[j]?.solid.count ?? 0)); // 会打网点的、不会的，加起来
   const camera = new T.PerspectiveCamera(55, 1.6, .12, VIEW.far), look = (x, y, z, to) => { camera.position.set(x, y, z); camera.lookAt(...to); camera.updateMatrixWorld(); camera.updateProjectionMatrix(); built.field.update(camera, true); };
-  look(0, 1200, 1, [0, 0, 0]); for (const k of built.field.kinds) if (k.meshes.at(-1).userData.to === Infinity) assert.ok(k.meshes.reduce((n, m) => n + m.count, 0) >= k.n, k.name); // 从高空看下来：一座不少
-  look(0, 3, 205, [0, 3, 300]); const wall = built.field.kinds.find((k) => k.name === 'wall'); assert.equal(wall.meshes.reduce((n, m) => n + m.count, 0), 0); // 背对城
-  look(0, 3, 150, [0, 3, 0]); const n = wall.meshes.map((m) => m.count); assert.ok(n[0] > 0 && n[1] > 0 && n[2] > 0, n.join()); assert.ok(n[0] + n[1] + n[2] < wall.n);
+  look(0, 1200, 1, [0, 0, 0]); for (const k of built.field.kinds) if (k.meshes.at(-1).userData.to === Infinity) assert.ok(many(k).reduce((n, m) => n + m, 0) >= k.n, k.name); // 从高空看下来：一座不少
+  look(0, 3, 205, [0, 3, 300]); const wall = built.field.kinds.find((k) => k.name === 'wall'); assert.equal(many(wall).reduce((n, m) => n + m, 0), 0); // 背对城
+  look(0, 3, 150, [0, 3, 0]); const n = many(wall); assert.ok(n[0] > 0 && n[1] > 0 && n[2] > 0, n.join()); assert.ok(n[0] + n[1] + n[2] < wall.n);
   built.dispose(); assert.equal(scene.children.length, 0);
 });

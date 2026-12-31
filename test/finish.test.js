@@ -85,6 +85,6 @@ test('做好的模型也能压暗：顶点、三角形一个不动，屋檐底�
   assert.ok(top > .48 && under < top * .7, `${top} ${under}`);
 });
 
-test('细纹一个点只取一次图，远处不取：先挑好座标再取（写成三选一会三次都取，忉利天每格慢 3 毫秒，#783）', () => {
-  assert.equal(DETAIL_GLSL.match(/texture(Grad|2D|Lod)?\(/g).length, 1); assert.ok(/if\(far<[^)]+\)\{[^}]*textureGrad\(/.test(DETAIL_GLSL));
+test('细纹一个点只取一次图，远处不取：先挑好座标再取（写成三选一会三次都取，慢，#783）', () => {
+  assert.equal(DETAIL_GLSL.match(/texture(Grad|2D|Lod)?\(/g).length, 1); assert.ok(/if\(far<[^)]+\)\{[^}]*textureLod\(/.test(DETAIL_GLSL));
 });
