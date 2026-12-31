@@ -1,6 +1,6 @@
 // 静山寺 · 兜率天八色琉璃渠和涌水的宝花的高精度形体（#783 第 13 件）：只算数字，不碰画面，放在 worker 里算。材质 canal-material.js，装起来 canal-hero.js。
 // 「時諸園中有八色瑠璃渠，一一渠有五百億寶珠而用合成」「一一渠中有八味水，八色具足」「其水上湧游梁棟間，於四門外化生四花，水出華中如寶花流」（上生经，T0452；见 docs/sutra/places/tushita.md 三）。
-// 八色是哪八色、渠沿的线脚、莲瓣、珠怎么排、花的样子，经文没有写，是设计。
+// 八色照窥基（注疏，见 tushita-light.js 的 EIGHT）；渠沿的线脚、莲瓣、珠怎么排、花的样子，经文没有写，是设计。
 // 渠：一段长 8 米、摆很多次；x 横着、z 顺着水流 0…1、y 高，着色器照这一段两头的位置和方向弯过去，段和段接得上。渠越往外越窄（shared/tushita.js 的渠是照角度量宽的，挡路的圈也是），多宽由着色器照离塔心多远算：|x| 不到 HALF 的是水，跟着收窄；过了 HALF 的是渠沿，只移过去，不变形。
 import { Shape, TAU, circle, Profile, mix, smooth } from './carve-kit.js';
 import { Net, T as MARK, petal } from './lotus-carve.js';

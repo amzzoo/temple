@@ -21,8 +21,8 @@ test('拆出来的档和来源一致，都有路由，没有多出来的旧档',
 
 test('每一景要下载的构件都在；有远处版本的一起下载；没有一景要下载超过全部的一半', () => {
   const all = [...parts.values()].reduce((n, b) => n + b.length, 0);
-  layouts.forEach((l, i) => {
-    const need = partsOf(l, i);
+  Object.entries(layouts).forEach(([i, l]) => {
+    const need = partsOf(l, +i);
     for (const k of need) { assert.ok(parts.has(k), `${i} ${k}`); if (parts.has(k + 'Far')) assert.ok(need.includes(k + 'Far'), k); }
     assert.ok(need.reduce((n, k) => n + parts.get(k).length, 0) < all / 2, `第 ${i} 景`);
   });

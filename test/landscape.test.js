@@ -6,10 +6,10 @@ import { Room, walkable, findPath, clearPath } from '../shared/room.js';
 import { STOPS, elevation } from '../shared/land.js';
 import { setWorld, WALK_SPEED } from '../shared/rules.js';
 setWorld({map:'mountain'});
-const { walkingArea, guides, surface }=await import('../public/scene3d/sutra-path.js');
+const { walkingArea, guides }=await import('../public/scene3d/sutra-path.js');
 const { route, routines }=await import('../public/scene3d/daily.js');
 const { unpack, trailHit }=await import('../public/scene3d/landscape.js');
-const { titles,orders,detail,sources,sequence }=await import('../public/scene3d/sutra.js');
+const { titles,orders,detail,sources,sequence,sceneNamed,COMPARED }=await import('../public/scene3d/sutra.js');
 
 test('每一段山路都可双向步行，所有直达点均可由服务器校验',()=>{
   let clock=0;
@@ -68,15 +68,15 @@ test('NPC 绕行、托钵及劳作不穿过障碍，绕行时佛塔始终在右�
 const asset=name=>readFileSync(new URL('../public/models/'+name,import.meta.url));
 test('Blender 导出完整，所有经景均包含人物，两个色界次序分别可用',()=>{
   const layouts=JSON.parse(asset('sutra.json'));
-  assert.equal(titles.length,32);
-  assert.equal(layouts.length,titles.length);
+  assert.equal(Object.keys(titles).length,24);
+  assert.deepEqual(Object.keys(layouts),Object.keys(titles));
   assert.deepEqual(orders.map(o=>new Set(o).size),[17,18]);
   assert.deepEqual(orders[0].slice(-3),[20,21,22]);
   assert.deepEqual(orders[1].slice(-3),[21,20,22]);
   assert.equal(new Set([...orders.flat()]).size,19);
   const parts=unpack(asset('../../art/sutra.bin').buffer);
-  for (const [j,group] of layouts.entries()) {
-    assert.ok(group.some(([name])=>['seated','king','indra','celestial','brahma','naga','maitreya','attendant','lord','prince'].includes(name)),titles[j]);
+  for (const [j,group] of Object.entries(layouts)) {
+    assert.ok(group.some(([name])=>['seated','indra','celestial','brahma','attendant','lord','prince'].includes(name)),titles[j]);
     for(const [key] of group) assert.ok(parts.has(key),key);
   }
   const land=unpack(asset('../../art/jingshan.bin').buffer);
@@ -91,13 +91,19 @@ test('每套经景目录均可返回同一组胜境，近景、说明与原典�
   const all=new Set();
   for(const edition of [0,1]) {
     const ids=sequence(edition).flat();
-    assert.equal(ids.length,30+edition);
+    assert.equal(ids.length,21+edition);
     assert.equal(new Set(ids).size,ids.length);
-    assert.deepEqual(ids.slice(-6),[28,23,29,30,24,25]);
+    assert.deepEqual(ids.slice(-4),[31,29,24,25]);
     ids.forEach(id=>all.add(id));
   }
-  assert.equal(all.size,titles.length);
-  assert.equal(Object.keys(guides).length,all.size);
+  // 三十三天不在下拉单里，只留给忉利天的 ?compare；六欲天、龙宫、善法堂新场景已有，网址 ?realm= 也找不到
+  assert.ok(!all.has(COMPARED));
+  assert.equal(titles[COMPARED],'三十三天');
+  for(const name of ['三十三天','四天王天','兜率天','他化自在天','海底龙宫','三阶入海','善法堂',null]) assert.equal(sceneNamed(name),-1,name);
+  assert.equal(sceneNamed('七宝池'),24);
+  all.add(COMPARED);
+  assert.deepEqual([...all].map(String).sort(),Object.keys(titles).sort());
+  assert.deepEqual(Object.keys(guides),Object.keys(titles));
   function check(refs){
     assert.ok(refs.length>0);
     for (const id of refs) assert.ok(sources[id]?.[1], 'source '+id);
@@ -115,10 +121,10 @@ test('每套经景目录均可返回同一组胜境，近景、说明与原典�
   }
 });
 
-test('经景步行起点可通行，不能越出边缘、穿越宝池或从三阶侧面坠下',()=>{
+test('经景步行起点可通行，不能越出边缘或穿越宝池',()=>{
   const groups=JSON.parse(asset('sutra.json'));
-  for(const [i,layout] of groups.entries()) {
-    const w=walkingArea(i,layout);
+  for(const [i,layout] of Object.entries(groups)) {
+    const w=walkingArea(+i,layout);
     const {x,z}=w.pos;
     assert.ok(w.free(x,z),titles[i]);
     w.move(0,-1.25);
@@ -131,36 +137,39 @@ test('经景步行起点可通行，不能越出边缘、穿越宝池或从三�
   const pond=walkingArea(24,groups[24]);
   pond.move(0,-15);
   assert.ok(pond.pos.z>5.6);
-  const stairs=walkingArea(28,groups[28]);
-  assert.ok(stairs.ground>2);
-  stairs.move(6,0);
-  assert.ok(stairs.pos.x<3.71);
-  stairs.move(0,-6.74);
-  assert.ok(stairs.ground<.11);
-  assert.ok(surface(28,1,2.92)>surface(28,1,1));
 });
 
-test('龙宫入海与行供分景、两佛并坐、宝柱左右各十六席',()=>{
-  const groups=JSON.parse(asset('sutra.json'));
+test('见宝塔：塔二比一、见方，两佛同坐一座；阿修罗宫宝柱左右各十六席',()=>{
+  const groups=JSON.parse(asset('sutra.json')), kit=unpack(asset('../../art/sutra.bin').buffer);
   const named=(i,k)=>groups[i].filter(([name])=>k===name);
-  assert.equal(named(23,'server').length,1);
-  assert.equal(named(23,'teacher').length,0);
-  assert.equal(named(28,'teacher')[0][1],0);
-  assert.equal(named(28,'disciple').filter(([,x])=>x<0).length,3);
-  assert.equal(named(28,'attendant').filter(([,x])=>x>0).length,3);
-  assert.equal(named(25,'seated').filter(([,,y])=>y>4).length,2);
-  assert.equal(named(3,'sunlotus').length,4);
-  assert.equal(named(2,'summitRails').length,1);
-  assert.equal(named(30,'brahmaYouth').length,1);
-  assert.equal(named(30,'guardianSeat').length,4);
-  for(const [,x,,z,,angle] of named(30,'guardianSeat')) {
-    assert.ok(Math.abs(x*Math.cos(angle)-z*Math.sin(angle))<.005);
-    assert.ok(x*Math.sin(angle)+z*Math.cos(angle)<0);
+  const box=kit.get('shrine').geometry.boundingBox, [w,h,d]=['x','y','z'].map(k=>box.max[k]-box.min[k]);
+  assert.ok(Math.abs(w-d)<.02&&Math.abs(h/w-2)<.05,[w,h,d].join(' × ')); // 「高五百由旬，縱廣二百五十由旬」
+  const pair=named(25,'seated').filter(([,,y])=>y>4), [,,floor]=named(25,'shrine')[0];
+  assert.equal(pair.length,2);
+  // 莲台沉在大座里：座面盖过莲台的边，两尊之间座面是连着的
+  const [ , x,y,,k]=pair[1], seat=floor+1.25, at=kit.get('shrine').geometry.attributes.position;
+  assert.ok(y<seat&&y+.42*k<seat+.03&&y+.85*k>seat);
+  let edge=0; for(let n=0;n<at.count;n++) if(Math.abs(at.getY(n)-1.25)<.012&&Math.abs(at.getZ(n))<1.1) edge=Math.max(edge,at.getX(n));
+  assert.ok(edge>Math.abs(x)+1.04*k&&edge<2.1,String(edge));
+  for(const side of [-1,1]) assert.equal(named(29,'cushion').filter(([,x])=>x*side>0).length,16);
+  assert.equal(named(29,'gemPillar').filter(([,x,,z])=>x===0&&z===0).length,1);
+});
+
+test('七宝池：水在金沙上面，池口上没有别的东西挡住；四边阶道通到池底',async()=>{
+  const T=await import('../public/vendor/three.module.min.js');
+  const layout=JSON.parse(asset('sutra.json'))[24], kit=unpack(asset('../../art/sutra.bin').buffer), mat=new T.MeshBasicMaterial({side:T.DoubleSide});
+  const meshes=layout.filter(([k])=>['goldEarth','treasurePool','poolWater'].includes(k)).map(([k,x,y,z])=>{const m=new T.Mesh(kit.get(k).geometry,mat);m.name=k;m.position.set(x,y,z);m.updateMatrixWorld();return m;});
+  assert.equal(meshes.length,3);
+  const down=(x,z)=>new T.Raycaster(new T.Vector3(x,5,z),new T.Vector3(0,-1,0)).intersectObjects(meshes,false);
+  for(const [x,z] of [[.13,1.21],[3.31,2.67],[-3.53,-.91]]){
+    const [top,bed]=down(x,z);
+    assert.equal(top.object.name,'poolWater');assert.equal(bed.object.name,'treasurePool');
+    assert.ok(top.point.y-bed.point.y>.6,`${x},${z}`);
   }
-  assert.equal(named(29,'guardianSeat').length,0);
-  for(const i of [29,30]){
-    for (const side of [-1,1]) assert.equal(named(i,'cushion').filter(([,x])=>x*side>0).length,16);
-    assert.equal(named(i,'gemPillar').filter(([,x,,z])=>x===0&&z===0).length,1);
+  for(const [x,z] of [[0,8],[-8,1],[3,-8],[14,3],[0,-20]]) assert.equal(down(x,z)[0].object.name,'goldEarth',`${x},${z}`);
+  for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+    const high=[0,1,2,3].map(j=>{const r=(dz?4.6:5.9)-.17-.34*j;return down(dx*r,1+dz*r).find(h=>h.object.name==='treasurePool').point.y;});
+    for(let j=1;j<4;j++) assert.ok(high[j]<high[j-1]-.1,high.join(' '));
   }
 });
 
@@ -169,7 +178,7 @@ test('经景近景的中心视线前段不被屋檐、门楼或树木挡住', as
   const groups=JSON.parse(asset('sutra.json'));
   const kit=unpack(asset('../../art/sutra.bin').buffer);
   const mat=new T.MeshBasicMaterial({side:T.DoubleSide});
-  for(const [index,layout] of groups.entries()){
+  for(const [index,layout] of Object.entries(groups)){
     const objects=layout.map(([key,x,y,z,k,yaw])=>{
       const mesh=new T.Mesh(kit.get(key).geometry,mat);
       mesh.name=key;
@@ -224,14 +233,7 @@ test('四方八城各有殿、座和敞开的城门，主城南门经环道能�
   }
 });
 
-test('四王造像、六天景物与高低精度面部都已导出',()=>{
-  const [kings,,yama,tusita,own,other]=JSON.parse(asset('sutra.json'));
-  for(const k of ['king','kingEast','kingWest','kingNorth'])assert.ok(kings.some(([n])=>n===k));
-  assert.equal(yama.filter(([n])=>n==='stream').length,6);
-  assert.equal(tusita.filter(([n])=>n==='fountain').length,6);
-  assert.ok(own.some(([n])=>n==='bloom1'));
-  assert.ok(other.some(([n])=>n==='seated'));
-  assert.ok(other.some(([n])=>n==='attendant'));
+test('高低精度面部都已导出',()=>{
   for(const [file,name] of [['../../art/jingshan','head'],['../../art/sutra','indra']]){
     const parts=unpack(asset(file+'.bin').buffer);
     const g=parts.get(name).geometry;
@@ -280,16 +282,9 @@ test('井屋檐下可通行，祇园经行者往返走完房前通道',()=>{
   }
 });
 
-test('六天与夜摩分地分列，六城、四对石垛和两处地色可定位',()=>{
+test('三十三天的四对石垛和金地、云处游行地的两处地色可定位',()=>{
   const layouts=JSON.parse(asset('sutra.json'));
   const rows=(id,key)=>layouts[id].filter(([k])=>k===key);
-  for (const edition of [0,1]){
-    const [six,extra]=sequence(edition);
-    assert.deepEqual(six,[0,1,2,3,4,5]);
-    assert.deepEqual(extra,[31]);
-  }
-  assert.equal(rows(0,'citadel').length,6);
-  assert.equal(rows(0,'citadel').filter(([,,,z])=>z<-15).length,3);
   assert.equal(rows(1,'goldCourt').length,1);
   const city=walkingArea(1,layouts[1]);
   for(let j=0;j<4;j++){
@@ -297,8 +292,6 @@ test('六天与夜摩分地分列，六城、四对石垛和两处地色可定�
     assert.equal(pair.length,2);
     for(const [,x,,z] of pair) assert.ok(!city.free(x,z));
   }
-  assert.equal(rows(31,'summitRails').length,0);
-  assert.equal(rows(2,'branchBells').length,0);
   assert.equal(rows(31,'branchBells').length,8);
   assert.equal(rows(31,'cloudEarth').length,1);
   assert.equal(rows(31,'pool').length,3);
@@ -306,20 +299,10 @@ test('六天与夜摩分地分列，六城、四对石垛和两处地色可定�
   grove.move(0,-6.5);
   assert.ok(grove.pos.z<1.7);
   for(const [,x,,z] of layouts[31].filter(([key])=>key.startsWith('singer')))assert.ok(!grove.free(x,z));
-  assert.equal(rows(4,'aroma').length,6);
-  assert.equal(rows(5,'aroma').length,3);
-  assert.equal(rows(5,'vajra').length,1);
 });
 
-test('入海龙后与行供、两种琉璃地和池畔鸟群各在本景',()=>{
+test('铃网、琉璃地和池畔鸟群各在本景',()=>{
   const groups=JSON.parse(asset('sutra.json'));
   const count=(i,n)=>groups[i].filter(([k])=>k===n).length;
-  for(const [i,key,n] of [[28,'dragonQueen',2],[23,'dragonQueen',0],[23,'silkLayers',1],
-    [24,'peacock',1],[24,'parrot',3],[25,'bellNet',8],[29,'indigoCourt',1],[30,'lapisCourt',1]]){
-    assert.equal(count(i,key),n,key);
-  }
-  for(const i of [29,30]){
-    assert.equal(count(i,'palm'),56);
-    assert.equal(count(i,'bellNet'),8);
-  }
+  for(const [i,key,n] of [[24,'peacock',1],[24,'parrot',3],[25,'bellNet',8],[29,'indigoCourt',1],[29,'palm',56],[29,'bellNet',8]]) assert.equal(count(i,key),n,key);
 });

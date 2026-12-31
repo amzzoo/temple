@@ -21,63 +21,41 @@ def crown():
             pole(0,1.91,.165,.079,.17+.09*(i%2),gold,6,.012)
             ball(0,1.96,.22,.032,.051,.033,azure,6)
 
-def deva(c,armor=False,naga=False,monk=False,far=False,skin=skin,flowers=False):
+def deva(c,far=False,flowers=False):
     for s in (-1,1):
         ball(.132*s,.1,.059,.102,.1,.19,brass)
     lathe(0,0,0,[(.13,.36),(.22,.34),(.73,.29),(.94,.212),(1.17,.18),(1.41,.297),(1.48,.225),(1.53,.121)],c,16,.73)
     for y,r in [(.18,.36),(.24,.35),(.92,.237),(.98,.234),(1.42,.31)]:
         lathe(0,y,0,[(0,r),(.029,r-.01)],gold,16,.74)
     pole(0,1.45,0,.098,.21,skin)
-    portrait(1.748,.171,.218,.17,skin,'guard' if armor else 'deva',far)
-    if not monk:
-        ball(0,1.87,-.057,.192,.157,.189,black,16)
-        if flowers:
-            for j in range(9):
-                with at(0,1.865,0,1,tau*j/9):
-                    with at(0,0,.196,.134):blossom(rose if j%3 else ivory)
-        else: crown()
-    if not monk:
-        for j in range(21):
-            a=j*pi/20
-            ball(.178*cos(a),1.488-.165*sin(a),.148+.083*sin(a),.019,.023,.021,pearl if j%3 else gold,6)
-        ball(0,1.288,.219,.045,.07,.03,azure,8)
+    portrait(1.748,.171,.218,.17,skin,'deva',far)
+    ball(0,1.87,-.057,.192,.157,.189,black,16)
+    if flowers:
+        for j in range(9):
+            with at(0,1.865,0,1,tau*j/9):
+                with at(0,0,.196,.134):blossom(rose if j%3 else ivory)
+    else: crown()
+    for j in range(21):
+        a=j*pi/20
+        ball(.178*cos(a),1.488-.165*sin(a),.148+.083*sin(a),.019,.023,.021,pearl if j%3 else gold,6)
+    ball(0,1.288,.219,.045,.07,.03,azure,8)
     for j in range(11):
         a=(j-5)*.266
         rod((.216*sin(a),.925,.159*cos(a)),(.345*sin(a),.235,.253*cos(a)),.013,tint(c,1.25),.022)
     for s in (-1,1):
-        if not monk:
-            ball(.178*s,1.658,.013,.023,.033,.019,gold,9)
-            ball(.178*s,1.596,.013,.014,.046,.014,azure,9)
+        ball(.178*s,1.658,.013,.023,.033,.019,gold,9)
+        ball(.178*s,1.596,.013,.014,.046,.014,azure,9)
         shoulder=(.249*s,1.39,0)
         elbow=(.365*s,1.076,.093)
-        hand=(.053*s,1.209,.317) if not armor else (.4*s,1.225,.29)
+        hand=(.053*s,1.209,.317)
         rod(shoulder,elbow,.121,c,.094,12)
         rod(elbow,hand,.097,c,.061,10)
         ball(*hand,.071,.092,.065,skin)
         for j in range(4):
             rod((.1*s,1.5,.091),(.14*s,.19,.26-j*.043),.023,gold if j==0 else brass,.012)
-        if armor:
-            ball(*shoulder,.181,.134,.177,brass)
-            ball(.146*s,1.31,.166,.108,.122,.069,gold)
-            # Hands close around the attributes, with a visible thumb.
-            for f in range(4):
-                ball(.4*s,1.18+.032*f,.331,.062,.022,.039,skin,8)
-            ball(.355*s,1.25,.341,.032,.054,.03,skin,9)
-            for j in range(4):
-                for k in range(3):
-                    ball(s*(.048+k*.068),1.208-j*.056,.16-k*.017,.038,.049,.029,gold if j%2 else brass,6)
-        elif not monk:
-            for i in range(14):
-                def silk(t): return (s*(.28+.47*sin(pi*t)),1.4-1.22*t,-.14-.28*sin(2*pi*t))
-                rod(silk(i/14),silk((i+1)/14),.037,ivory,n=4)
-    if naga:
-        for i in range(-2,3):
-            a=i*.44
-            x,y=.64*sin(a),1.86+.57*cos(a)
-            rod((0,1.42,-.25),(x,y,-.18),.048,azure,.121)
-            ball(x,y,-.18,.142,.197,.097,azure)
-            ball(x,y+.08,-.064,.102,.083,.13,gold)
-            for s in (-1,1): ball(x+.052*s,y+.106,.047,.013,.019,.014,black,6)
+        for i in range(14):
+            def silk(t): return (s*(.28+.47*sin(pi*t)),1.4-1.22*t,-.14-.28*sin(2*pi*t))
+            rod(silk(i/14),silk((i+1)/14),.037,ivory,n=4)
 
 def blossom(c):
     pole(0,.04,0,.235,.093,gold)
@@ -92,48 +70,9 @@ def blossom(c):
 
 for key,c in [('lotus',rose),('lily',ivory),('sunlotus',gold),('aqua',azure)]:
     with part(key): blossom(c)
-for name,c in [('attendant',azure),('celestial',lilac),('indra',red),('naga',blue),('king',jade),('brahma',ivory)]:
-    if name!='king':
-        with part(name,unit=.00015): deva(c,False,name=='naga')
-        with part(name+'Far'): deva(c,False,name=='naga',far=True)
-# The attributes are a later Chinese iconographic convention, see the guide.
-for j,(title,robe,tone) in enumerate([('king',0x244b84,0x7bacc5),('kingEast',jade,0xebbd91),('kingNorth',0x592b62,0xbe9065),('kingWest',0x774635,0xc8624b)]):
-    with part(title,unit=.00015):
-        deva(robe,armor=True,skin=tone)
-        if j==0: # sword
-            rod((.4,.94,.29),(.4,1.49,.29),.034,wood)
-            ball(.4,.921,.29,.055,.083,.055,gold)
-            box(.4,1.369,.29,.371,.073,.091,gold)
-            for sign in [-1,1]:
-                sheet([(.4,1.392,.33),(.4+.074*sign,1.397,.29),(.4+.061*sign,2.339,.29),(.4,2.535,.297)],ivory if sign==1 else pearl)
-        if j==1: # pear-shaped lute
-            with at(-.365,.978,.374,.821,-.17):
-                ball(0,0,0,.309,.374,.122,brass,20)
-                ball(0,.028,.043,.276,.336,.101,0xe7ad57,20)
-                box(.197,.562,.03,.116,.847,.098,oak)
-                for n in range(10):box(.197,.328+.058*n,.091,.145,.018,.026,gold)
-                for n in range(4):
-                    x=(n-1.5)*.024
-                    rod((x,-.131,.151),(.197+x,.97,.118),.004,ivory,n=5)
-                    ball(.197+.089*(-1)**n,.928+n*.033,.034,.046,.026,.03,gold,7)
-                box(0,-.129,.147,.19,.058,.031,wood)
-        if j==2: # parasol
-            pole(.405,.17,.29,.026,2.17,brass)
-            lathe(.405,2.327,.29,[(0,.724),(.055,.725),(.156,.51),(.298,.103)],jade,20)
-            for m in range(16):
-                with at(.405,2.327,.29,1,tau*m/16):
-                    rod((0,.294,.082),(0,0,.718),.011,gold)
-                    rod((0,0,.717),(0,-.142,.717),.008,gold)
-                    ball(0,-.156,.717,.028,.044,.028,ivory,7)
-            pole(.405,2.59,.29,.083,.21,gold,9,.009)
-        if j==3:
-            def snake(t):return (.397+.133*sin(2.8*t),.46+.246*t,.298+.092*cos(2.8*t))
-            for n in range(50):rod(snake(n*.126),snake((n+1)*.126),.026+.004*n/5,jade if n%8 else gold,n=9)
-            x,y,z=snake(6.3)
-            ball(x,y,z,.098,.129,.096,jade,14)
-            ball(x,y-.028,z+.087,.073,.037,.068,0x8ac493,12)
-            for u in (-1,1):ball(x+.054*u,y+.036,z+.078,.017,.018,.012,gold,8)
-
+for name,c in [('attendant',azure),('celestial',lilac),('indra',red),('brahma',ivory)]:
+    with part(name,unit=.00015): deva(c)
+    with part(name+'Far'): deva(c,far=True)
 def tathagata():
     buddha()
     for i in range(4):
@@ -147,9 +86,6 @@ def tathagata():
 
 with part('seated',unit=.00012):
     tathagata()
-with part('maitreya',unit=.00012):
-    tathagata()
-    with at(0,-.54,0,1.44): crown()
 with part('disc'):
     for i in range(56):
         def xy(j,r): return (r*cos(j*pi/28),r*sin(j*pi/28),0)
@@ -162,14 +98,6 @@ with part('terrace'):
 with part('islet'):
     lathe(0,0,0,[(-2.1,1.43),(-.79,4.79),(-.21,5.33),(-.03,5.47)],jade,20,.79)
     pole(0,-.09,0,5.38,.074,gold,20)
-with part('canopy'):
-    pole(0,0,0,.044,3.87,brass)
-    lathe(0,3.8,0,[(0,.96),(.096,.98),(.28,.67),(.43,.1)],gold,16)
-    for j in range(12):
-        with at(angle=j*pi/6):
-            rod((0,3.81,.92),(0,3.48,.92),.018,ivory)
-            ball(0,3.46,.92,.063,.084,.063,rose,6)
-    finial(0,4.12,0)
 with part('base'):
     lathe(0,0,0,[(-1.72,4),(-.77,10),(-.26,11),(-.05,11.16),(0,11.16)],blue,48)
     for r in [7.8,8,10.77,11.15]: pole(0,-.04,0,r,.05 if r>11 else .065+(11-r)*.004,gold,48)
@@ -204,29 +132,12 @@ with part('pavilion'):
     roof(10.7,7,5.51,1.86,gold,brass)
     roof(7.6,4,7.03,1.47,azure,gold)
     finial(0,8.48,0)
-with part('stair'):
-    for i in range(13):
-        for j,c in enumerate([gold,pearl,azure]):
-            box((j-1)*2.46,-.084+i*.09,6-i*.48,2.43,.247+i*.18,.483,c)
-            box((j-1)*2.46,.025+i*.18,6-i*.48+.21,2.42,.044,.05,brass)
 with part('wall'):
     box(0,.79,0,7,1.58,.6,gold)
     for i in range(-3,4): box(i,1.81,0,.53,.45,.65,brass)
 with part('hill'):
     lathe(0,0,0,[(-9,3),(-5,5),(-.41,4),(0,4.46)],0x77628d,12)
     pole(0,0,0,4.46,.21,gold,12)
-with part('summitRails'):
-    # The seven different balustrades on the peak rising from the pool, T721, fascicle 40.
-    for j,c in enumerate([gold,pearl,azure,0x315aad,ivory,rose,0xbefaff]):
-        r=1.612-j*.064
-        for h in (.057,.137):
-            for q in range(24):
-                a,b=q*pi/12,(q+1)*pi/12
-                rod((r*sin(a),j*.155+h,r*cos(a)),(r*sin(b),j*.155+h,r*cos(b)),.027,c,n=5)
-    for j in range(24):
-        with at(angle=j*pi/12):
-            rod((0,0,1.579),(0,1.149,1.134),.028,brass)
-            ball(0,1.167,1.13,.046,.055,.046,pearl,6)
 with part('divineTree'):
     tree(7,'gold')
 with part('pool'):
@@ -236,9 +147,6 @@ with part('pool'):
         with at(angle=i*pi/2):
             for j,c in enumerate([gold,pearl,azure,ivory]):
                 box(0,.077*j,(3.52+i%2)+.24*j,3.67,.092,.248,c)
-with part('jewel'):
-    lathe(0,0,0,[(-.7,.02),(-.21,.52),(.16,.51),(.74,.025)],azure,7)
-    pole(0,-.024,0,.535,.063,gold,7)
 with part('meru'):
     for i in range(4):
         pole(0,-18+i*4.5,0,11-i*1.2,4.59,[0x436985,0x927454,0x527979,0xb48247][i],12,8-i*1.2)
@@ -246,58 +154,24 @@ with part('meru'):
     pole(0,0,0,8,.2,gold,16)
 
 # Smaller figures at the assemblies are seated on their own thrones.
-def listener(c,regal=True,knots=False):
+def listener(c):
     for s in (-1,1):
         ball(s*.16,.167,.071,.21,.123,.201,c,10)
         rod((s*.308,.16,.162),(-s*.107,.193,.247),.087,tint(c,1.2),.062)
     lathe(0,0,0,[(.15,.201),(.32,.157),(.55,.225),(.597,.179),(.645,.087)],c,12,.8)
     for i in range(3):
-        rod((.155,.583-.039*i,.117),(-.146,.365-.034*i,.094),.016,gold if regal else brass)
+        rod((.155,.583-.039*i,.117),(-.146,.365-.034*i,.094),.016,gold)
     pole(0,.597,0,.069,.147,skin)
     portrait(.786,.128,.154,.128,skin)
     for s in (-1,1):
         rod((s*.181,.528,0),(s*.25,.293,.059),.092,c,.073)
         rod((s*.25,.293,.059),(s*.055,.345,.225),.071,c,.048)
         ball(s*.041,.347,.228,.058,.036,.041,skin)
-    if regal:
-        ball(0,.893,-.046,.144,.104,.126,black)
-        if knots:
-            for n in range(5):
-                a=n*tau/5
-                ball(.084*sin(a),.972,.084*cos(a)-.029,.041,.054,.041,black,9)
-        else:
-            with at(0,-.47,0,.74): crown()
+    ball(0,.893,-.046,.144,.104,.126,black)
+    with at(0,-.47,0,.74): crown()
 
-for key,c in [('prince',jade),('lord',0x8c2342),('celestialSeat',0x5762a2),('hearer',0xac5425)]:
-    with part(key,unit=.0001): listener(c,key!='hearer')
-with part('guardianSeat'):
-    listener(0x843234)
-    for side in (-1,1):
-        ball(side*.213,.559,0,.11,.074,.101,brass)
-        ball(side*.114,.491,.135,.059,.074,.036,gold)
-with part('brahmaYouth'):
-    listener(0x8e5c85,knots=True)
-with part('disciple'): deva(0xa54624,monk=True)
-with part('teacher'):
-    deva(0xbc5f20,monk=True)
-    ball(0,1.873,-.033,.197,.166,.202,0x25354e,16)
-    ball(0,2.011,-.034,.092,.099,.095,0x25354e)
-    ball(0,1.78,.167,.012,.015,.011,ivory,6)
-    for i in range(36):
-        def halo(j): return (.457*cos(j*pi/18),1.737+.457*sin(j*pi/18),-.26)
-        rod(halo(i),halo(i+1),.023,gold)
-with part('whiskBearer'):
-    deva(rose)
-    rod((0,1.02,.318),(.37,1.674,.41),.022,brass)
-    rod((.046,1.192,.317),(.16,1.26,.356),.051,skin,.039)
-    for i in range(9):
-        a=tau*i/9
-        rod((.37,1.68,.41),(.462+.073*cos(a),1.78,.522+.064*sin(a)),.026,ivory)
-        rod((.462+.073*cos(a),1.78,.522+.064*sin(a)),(.565+.147*cos(a),1.264,.74+.08*sin(a)),.033,ivory,.008)
-with part('server'):
-    deva(blue,naga=True)
-    lathe(0,1.157,.399,[(0,.077),(.127,.137),(.21,.124),(.259,.053),(.31,.049),(.36,.073)],gold)
-    rod((0,1.36,.481),(0,1.501,.641),.04,brass,.024)
+for key,c in [('prince',jade),('lord',0x8c2342),('celestialSeat',0x5762a2)]:
+    with part(key,unit=.0001): listener(c)
 with part('meal'):
     box(0,.17,0,.76,.068,.367,brass)
     for s in (-1,1): box(.283*s,.083,0,.058,.166,.292,wood)
@@ -308,12 +182,6 @@ with part('cushion'):
     for j,c in enumerate([brass,blue,gold,rose]):
         box(0,.04+j*.078,0,.94-.026*j,.08,.94-.026*j,c)
     for s in (-1,1): ball(.326*s,.18,.451,.051,.07,.03,azure,6)
-with part('throneCorners'):
-    box(0,.178,0,3.16,.344,3.16,blue)
-    box(0,.331,0,3.21,.083,3.21,gold)
-    for s in (-1,1):
-        for t in (-1,1):
-            lathe(s*1.42,.342,t*1.52,[(0,.325),(.114,.284),(.277,.34)],gold)
 with part('gemPillar'):
     lathe(0,0,0,[(0,.78),(.22,.78),(.34,.59),(.71,.49),(1,.38),(7,.34),(7.2,.57),(7.58,.61),(7.86,.32),(8.46,.06)],blue,12)
     for h,r in [(.23,.77),(.71,.54),(.95,.44),(1.14,.445),(6.84,.419),(7.32,.62),(7.58,.62)]:
@@ -412,13 +280,6 @@ with part('crane'):
     ball(0,1.239,.351,.055,.025,.067,red)
     for s in (-1,1): ball(s*.071,1.176,.38,.016,.014,.017,black,6)
     rod((0,1.152,.417),(0,1.135,.646),.04,oak,.004)
-with part('watercourse'):
-    for j in range(8):
-        c=[0x277cb9,0x30adaa,0x7ed199,0xf7dc7c,0xec9836,0xf1768a,0x835ac6,0x4167a6][j]
-        box(-.49+j*.14,.07,0,.14,.075,10,c)
-    for s in (-1,1):
-        box(s*.599,.09,0,.084,.13,10.15,gold)
-        for j in range(31): ball(s*.599,.163,j*.327-4.9,.04,.053,.04,pearl,5)
 with part('gemfloor'):
     # Hairline tessellation, petals and a band of inlaid jewels.
     for i in range(48):
@@ -432,34 +293,89 @@ with part('gemfloor'):
             sheet([(0,.064,6.4),(.188,.064,7.28),(0,.064,8.3),(-.188,.064,7.28)],0x2c6c7a if i%2 else 0x598598)
 with part('petal'):
     for s in (-1,1): sheet([(0,0,-.086),(.05*s,.01,.032),(0,.026,.098),(0,-.02,.03)],ivory if s==1 else 0xf6abba)
+# 见宝塔（T0262 卷四）：「高五百由旬，縱廣二百五十由旬」，连塔刹 12 高、檐角 6 见方，正好 2∶1。层数、门扇、龛的样子没有写，是设计。
+# 两佛「分半座」「坐其半座」：塔里只有一张大座，两尊像沉下去一截，各自的莲台藏在座里。
 with part('shrine'):
-    # Open lower chamber. The paired images share a single seat.
+    rise=1.475
     for i in range(4):
-        box(0,.113+i*.155,0,7.14-i*.28,.168,5.73-i*.28,[blue,gold,jade,brass][i])
+        w=5.9-i*.28
+        box(0,.113+i*.155,0,w,.168,w,[blue,gold,jade,brass][i])
     for s in (-1,1):
-        for z in [-1.93,1.93]:
-            pole(2.75*s,.633,z,.171,3.69,red)
-            for h in [.65,.91,3.82,4.03]: pole(2.75*s,h,z,.22,.129,gold)
-        box(s*2.65,2.31,0,.112,3.376,3.751,blue)
-        box(s*3.49,2.39,1.93,1.373,3.46,.109,red)
-        for h in [.762,2.348,3.99]: box(s*3.49,h,2.01,1.397,.126,.1,gold)
-        wheel(s*3.49,3.12,2.06,.429,gold)
-        wheel(s*3.49,1.58,2.06,.421,gold)
-    box(0,2.347,-1.936,5.46,3.5,.11,0x51233a)
-    box(0,.797,0,4.73,.29,2.47,gold)
-    box(0,.973,0,4.53,.113,2.43,red)
-    for j in range(3):
-        y=4.14+j*1.58
-        with at(0,y,0,1-.176*j):
-            if j>0: box(0,-.58,0,5.54,1.62,4,red)
-            box(0,.152,0,6.2,.31,4.63,blue)
-            roof(8.32,6.2,.313,1.04,gold if j%2 else jade,brass)
-            for s in (-1,1):
-                beads(-3.86,3.86,.214,3*s,.365,30)
-                for x in (-3.89,3.89):
-                    chime(x,.26,s*3)
-                    box(x,-.508,s*3,.223,.829,.063,rose)
-    finial(0,8.33,0)
+        for z in (-2.25,2.25):
+            pole(2.25*s,.633,z,.171,3.5,red)
+            for h in [.65,.91,3.72,3.93]: pole(2.25*s,h,z,.22,.129,gold)
+        box(s*2.25,2.35,0,.112,3.4,4.3,blue)
+        # 开了的门扇，贴着两边的墙
+        box(s*2.12,2.35,1.12,.08,3.3,1.96,red)
+        for h in [.8,2.35,3.9]: box(s*2.08,h,1.12,.08,.126,1.97,gold)
+        for h in [1.58,3.12]:
+            with at(s*2.05,h,1.12,1,pi/2): wheel(0,0,0,.42,gold)
+    box(0,2.35,-2.25,4.4,3.4,.11,0x51233a)
+    for i,(w,d,c) in enumerate([(4.02,2.06,gold),(3.86,1.9,blue),(3.94,1.98,brass),(4.02,2.04,gold)]): box(0,.7+i*.14,-.2,w,.142,d,c)
+    box(0,1.22,-.2,3.9,.06,1.96,red)
+    for i in range(9): ball(-1.72+i*.43,.91,.77,.07,.09,.045,pearl if i%2 else rose,8)
+    for j in range(5):
+        y,k=4.1+j*rise,1-.12*j
+        if j:
+            w=3.9*k
+            box(0,y-rise/2+.05,0,w,rise,w,red)
+            for i in range(4):
+                with at(0,y-.52,0,k,i*pi/2):
+                    for n in (-1,0,1): # 龛室
+                        box(n*1.15,0,1.96,.72,.72,.05,gold)
+                        box(n*1.15,-.02,1.99,.53,.56,.05,0x51233a)
+        with at(0,y,0,k):
+            box(0,.152,0,4.7,.31,4.7,blue)
+            roof(5.3,5.3,.313,1.04,gold if j%2 else jade,brass)
+            for i in range(4):
+                with at(angle=i*pi/2):
+                    beads(-2.45,2.45,.2,2.62,.3,20)
+                    chime(2.5,.24,2.62)
+                    box(2.05,-.3,2.5,.2,.7,.05,rose)
+    with at(0,4.1+4*rise+.7,0,1.375): finial(0,0,0)
+# 七宝池（T0366）：「池底純以金沙布地。四邊階道，金、銀、琉璃、頗梨合成」「黃金為地」。水另外一件，浏览器里画成半透
+from math import atan2,hypot
+gold_sand=[0xe3b049,0xd8a33c,0xedc160]
+def tiles(x0,x1,z0,z1,step,y,keep):
+    nx,nz=round((x1-x0)/step),round((z1-z0)/step)
+    for i in range(nx):
+        for j in range(nz):
+            a,b=x0+(i+.03)*(x1-x0)/nx,z0+(j+.03)*(z1-z0)/nz
+            c,d=x0+(i+.97)*(x1-x0)/nx,z0+(j+.97)*(z1-z0)/nz
+            if keep(a,b,c,d): sheet([(a,y,b),(a,y,d),(c,y,d),(c,y,b)],[0xe0ab47,0xd7a03c,0xe6b655][(i*5+j*3)%3])
+with part('goldEarth'):
+    hx,hz=5.9,4.6
+    corners=[atan2(sx*hx,sz*hz) for sx in (-1,1) for sz in (-1,1)]
+    angles=sorted([-pi+tau*i/72 for i in range(72)]+corners)
+    def inner(a): # 池沿在 (0,1) 为中心的方框上
+        t=min(hx/max(abs(sin(a)),1e-9),hz/max(abs(cos(a)),1e-9))
+        return (t*sin(a),.045,1+t*cos(a))
+    def outer(a,r=11.16,y=.045):
+        q=cos(a)
+        t=-q+sqrt(q*q-1+r*r)
+        return (t*sin(a),y,1+t*cos(a))
+    for a,b in zip(angles,angles[1:]+[angles[0]+tau]):
+        sheet([inner(a),outer(a),outer(b),inner(b)],0xb9822f)
+        for (h,r),(g,q),c in [((.045,11.16),(-.26,11),gold),((-.26,11),(-.77,10),0xa8762c),((-.77,10),(-1.72,5.5),0x8a5f27)]:
+            sheet([outer(a,r,h),outer(a,q,g),outer(b,q,g),outer(b,r,h)],c)
+    tiles(-11,11,-11,11,1,.055,lambda a,b,c,d:max(hypot(x,z) for x in (a,c) for z in (b,d))<11 and (c<-hx or a>hx or d<1-hz or b>1+hz))
+    for x,w,z,d in [(0,33,-15.85,23.3),(-11.3,10.4,.65,9.7),(11.3,10.4,.65,9.7)]:
+        box(x,-.98,z,w,1.76,d,0xb9822f,.99)
+        tiles(x-w/2+.2,x+w/2-.2,z-d/2+.1,z+d/2-.1,2,-.09,lambda *q:True)
+with part('treasurePool'):
+    for i in range(24):
+        for j in range(18):
+            def bed(u,v): return (-5.9+u*11.8/24,-.62+.035*sin(u*1.9+.6*v)*cos(v*1.3),-4.6+v*9.2/18)
+            sheet([bed(i,j),bed(i,j+1),bed(i+1,j+1),bed(i+1,j)],gold_sand[(i*7+j*4+i*j)%3])
+    for i in range(4):
+        half,run=(4.6,11.8) if i%2==0 else (5.9,9.2)
+        with at(angle=i*pi/2):
+            box(0,-.24,half+.08,run+.32,.88,.16,gold)
+            for j,c in enumerate([gold,0xccd8de,0x2d62ac,0xe8f7ff]): # 金、银、琉璃、颇梨
+                top=.14-.17*j
+                box(0,(top-.66)/2,half-.17-.34*j,4.7,top+.66,.34,c)
+with part('poolWater'):
+    sheet([(-5.9,-.0045,-4.6),(-5.9,-.0045,4.6),(5.9,-.0045,4.6),(5.9,-.0045,-4.6)],0x18bdb6)
 with part('eightRoads'):
     for j in range(8):
         with at(angle=j*pi/4):
@@ -477,10 +393,6 @@ with part('asuraWall'):
                     box(x,h,r,r-1.87,.139,.48,gold)
                     for j in range(9):
                         box(side*(2.2+(r-2.52)*j/8),h+.211,r,.443,.32,.422,brass)
-for j,c in enumerate([azure,0xb05642,pearl,0xc9ecfa]):
-    with part('gardenRock'+str(j)):
-        for s in (-1,1):
-            lathe(s*1.26,0,0,[(0,.61),(.32,.83),(.46,.54),(.52,.3)],c,7)
 for j in range(3):
     with part('highHall'+str(j)):
         h=.17+.58*j
@@ -637,37 +549,6 @@ with part('royalCrest'):
         box(0,y+.641,0,7.76-1.39*j,.244,5.77-.936*j,gold)
         for k in range(-3+j,4-j):box(.832*k,y,2.27-.405*j,.315,.925,.127,ivory)
     cupola(3.24,1.724,gold,1.19)
-with part('fountain'):
-    # Eight colours, carried from the channel to the level of the eaves.
-    pole(0,0,0,.531,.077,brass,16)
-    for i,c in enumerate([0x48c7ed,0x1885a6,0x74ceb1,0xeeb660,0xffc5ad,0xea92bf,0xaeacf1,0x8efbf5]):
-        def jet(t):
-            a=i*pi/4+.243*sin(t*8)
-            r=.234+.249*t+.612*t**6
-            return (sin(a)*r,5.05*t-.135*t**9,cos(a)*r)
-        for m in range(13):
-            rod(jet(m/13),jet((m+1)/13),.032 if i%2 else .041,c,n=6)
-        ball(*jet(1),.079,.086,.079,c,7)
-    for n in range(7):
-        pole(0,.45+n*.631,0,.061,.232,pearl,6,.012)
-with part('stream'):
-    for i in range(-5,6):
-        def pt(t):return (.155*i+.021*sin(29*t),.043-1.24*t*t,1.191+3.423*t)
-        for k in range(8):rod(pt(k/8),pt((k+1)/8),.092,[azure,pearl,0x56bce8,0x3d99bb][i%4],n=5)
-        ball(*pt(1),.196,.15,.203,ivory,6)
-for n in range(3):
-    with part('bloom'+str(n)):
-        if n==0:
-            with at(k=.674):blossom(rose)
-        if n==1:
-            with at(k=.324):
-                cupola(0,1.14,azure)
-                for j in range(6):
-                    with at(angle=tau*j/6):pole(0,-.826,.809,.071,.882,gold,7)
-        if n==2:
-            with at(k=.821):blossom(ivory)
-            ball(0,.341,0,.13,.193,.13,azure,12)
-
 # Separate settings: do not project one site's materials onto another.
 with part('goldCourt'):
     box(0,.05,0,19.97,.037,19.97,0xd39b49)
@@ -720,37 +601,10 @@ for j,c in enumerate([0xad284d,0x377795,0x349479]):
                            (.191*sin(a+pi/8),1.17+.191*cos(a+pi/8),.403)],ivory)
             if j==2:
                 for d in [-1,1]:ball(.102*d,1.201,.382,.036,.133,.124,gold,12)
-with part('dragonQueen',unit=.00015):
-    lathe(0,0,0,[(0,.25),(.28,.176),(.51,.292),(.604,.115)],0x21807c,16,.71)
-    pole(0,.52,0,.085,.176,skin)
-    portrait(.815,.166,.209,.17,skin,'deva')
-    ball(0,.952,-.069,.191,.146,.182,black)
-    with at(0,-.932,0): crown()
-    for side in [-1,1]:
-        rod((.24*side,.491,0),(.361*side,.218,.177),.126,azure,.084)
-        rod((.361*side,.218,.177),(.271*side,.188,.481),.089,ivory,.054)
-        ball(.271*side,.188,.481,.069,.064,.087,skin)
-        for i in range(14):
-            ball(side*(.27-.012*i),.169-i*.059,.522+.065*sin(i*.34),.033,.037,.035,
-                 gold if i%3==0 else pearl,7)
-        ball(side*.114,-.691,.459,.058,.107,.064,rose,9)
-    beads(-.27,.27,.179,.52,.177,13)
 with part('silkLayers'):
     for i,c in enumerate([rose,gold,blue,ivory,red,gold]):
         box(0,i*.032,0,2.51-.026*i,.035,1.71-.011*i,c)
         for j in [-1,1]:box(j*1.065,i*.032,.869,.102,.035,.035,brass)
-with part('vajra',unit=.0001):
-    listener(0xbc5338)
-    for i in range(15):
-        a=i*pi/14
-        ball(.123*cos(a),.579-.111*sin(a),.124+.049*sin(a),.014,.018,.014,ivory,6)
-with part('aroma'):
-    for j in range(3):
-        def spiral(t):
-            a=5*t+j*tau/3
-            return (.29*cos(a)*t,t*.86,.29*sin(a)*t)
-        for m in range(14):
-            rod(spiral(m/14),spiral((m+1)/14),.012,ivory if j else gold,.008,4)
 with part('parrot'):
     for side in [-1,1]:
         rod((.046*side,0,0),(.047*side,.137,0),.012,brick)
@@ -791,9 +645,10 @@ with part('bellNet'):
                 if j<6:rod(mid,(x,knot(x)[1]-.31,0),.009,brass,n=4)
             if j==6:chime(*mid,.588)
 
-layouts=[]
+# 号码固定，不重排：观览的说明、近景、步行都用它。1 只给忉利天的 ?compare（public/scene3d/compare.js）用
+layouts={}
 def place(name,x=0,y=0,z=0,k=1,angle=0):
-    layouts[-1].append([name,round(x,3),round(y,3),round(z,3),round(k,3),round(angle,4)])
+    layouts[idx].append([name,round(x,3),round(y,3),round(z,3),round(k,3),round(angle,4)])
     ob=bpy.data.objects.new(name,kit.objects[name].data)
     ob.location=(x+dx,-z,y)
     ob.rotation_euler.z=angle
@@ -814,36 +669,16 @@ def court(y,c='seated',k=1.3,raise_seat=0):
         place('attendant',s*2.53,y,-2.85,1,-s*.46)
         place('rail',s*5.1,y,-3,1,pi/2)
 
-names='四天王天 三十三天 夜摩天 兜率天 乐变化天 他化自在天 梵众天 梵辅天 大梵天 少光天 无量光天 极光净天 少净天 无量净天 遍净天 无云天 福生天 广果天 无烦天 无热天 善现天 善见天 色究竟天 海底龙宫 七宝池 见宝塔 福爱天 无想天 三阶入海 阿修罗宫 善法堂 云处游行地'.split()
-for idx,name in enumerate(names):
+names={1:'三十三天',**dict(enumerate('梵众天 梵辅天 大梵天 少光天 无量光天 极光净天 少净天 无量净天 遍净天 无云天 福生天 广果天 无烦天 无热天 善现天 善见天 色究竟天'.split(),6)),
+       24:'七宝池',25:'见宝塔',26:'福爱天',27:'无想天',29:'阿修罗宫',31:'云处游行地'}
+for idx,name in names.items():
     dx=idx*125
     region('%02d  %s'%(idx+1,name))
-    layouts.append([])
-    place('base')
-    if idx not in (1,2,24,25,28,29,30,31):
+    layouts[idx]=[]
+    if idx!=24: place('base')
+    if idx not in (1,24,25,29,31):
         place('gemfloor')
-    if idx==0:
-        place('meru')
-        for j in range(4):
-            a=j*pi/2
-            x,z=8*sin(a),8*cos(a)
-            place('pavilion',x,.22,z,.62,a+pi)
-            place(['king','kingEast','kingNorth','kingWest'][j],x,.22,z,1.53,a+pi)
-            place('garland',x+.87*sin(a),3.336,z+.87*cos(a),.69,a)
-            for d in range(7):
-                place('rail',(9.43+d*.217)*sin(a),.02,(9.43+d*.217)*cos(a),.65,a)
-            place('disc',x+.6*sin(a),2.74,z+.6*cos(a),1.11,a)
-            for s in (-1,1):
-                place('banner',x+s*2.79*cos(a),.08,z-s*2.79*sin(a),.74,a)
-                place('celestial',6.4*sin(a)+s*1.31*cos(a),.22,6.4*cos(a)-s*1.31*sin(a),.75,a+pi)
-        ring_of('islet',4,12,.11,.85,pi/4)
-        ring_of('groveTree',8,11.86,.1,1.3,pi/8)
-        ring_of('pool',4,7,.275,.524,pi/4)
-        for j in range(4):
-            a=pi/4+j*pi/2
-            for n,key in enumerate(['lotus','aqua','lily']):
-                place(key,7*sin(a)+(n-1)*cos(a),.28,7*cos(a)-(n-1)*sin(a),.71)
-    elif idx==1:
+    if idx==1:
         place('goldCourt')
         place('sudarsana')
         place('meru',0,-1.22,0,4.26)
@@ -891,80 +726,13 @@ for idx,name in enumerate(names):
                 place('celestialSeat',sign*2.65,.088,u*1.31+.7,1.117,-sign*1.18)
             place('groveTree',sign*6,.08,2.46,1.1)
             place('banner',sign*2.03,.085,6.98,.67)
-    elif idx==2:
-        ring_of('hill',6,14,1,.72)
-        ring_of('pavilion',6,14,1.19,.52)
-        ring_of('lotus',12,6,.06,1.62)
-        place('pool',0,.146,0,1.13)
-        place('hill',0,2.52,0,.38)
-        place('summitRails',0,2.602,0)
-        place('indra',0,2.61,0,1.15)
-        ring_of('lily',8,2.66,.18,.83)
-        ring_of('celestial',6,7.66,.08,1.03,pi/6)
-        ring_of('groveTree',6,9.15,.08,1.1,pi/6)
-    elif idx==3:
-        court(.08,'maitreya')
-        place('silkCanopy',0,4.587,-3.55)
-        place('lotus',0,.629,-3.55,2.22)
-        place('throneCorners',0,.079,-3.55)
-        for side in (-1,1):
-            for z in (-5.07,-2.03):
-                place('sunlotus',1.42*side,.668,z,.785)
-                place('gemPillar',2.25*side,.081,z,.476)
-            place('whiskBearer',2.093*side,.08,-2.764,.92,-side*.646)
-            place('watercourse',side*5.986,0,0)
-            for j in range(5): place('groveTree',side*7.87,.08,-5+2.52*j,.84)
-        for j in range(8):
-            x,z=(j%4-1.5)*2.14,1+int(j/4)*2.35
-            place('lotus',x,.05,z,1.31)
-            place('celestialSeat',x,.296,z,1.17,pi)
-        for j in range(7):
-            a=(j-3)*.39
-            place('jewel',7*sin(a),3.66,-7*cos(a),.47)
-    elif idx in (4,5):
-        ring_of('islet',3,13,.11,.81,pi)
-        ring_of('pavilion',3,13,.1,.68,pi)
-        for n in range(6):
-            a=pi*n/3
-            if idx==5 and n in (2,3,4): continue
-            place('celestial',5*sin(a),.076,5*cos(a),1.15,a+pi)
-            if idx==5:place('attendant',2.7*sin(a),.076,2.7*cos(a),.86,a)
-        place('sunlotus',0,.06,0,2.91)
-    elif idx==28:
-        # Looking down from the sea's edge, the procession moves north (-z).
-        place('stair',0,.043,7,1,pi)
-        for j in range(3):
-            for side in (-1,1):
-                x=2.46*side
-                n=2+3*j
-                place('attendant' if side==1 else 'disciple',x,.09+.18*n,1+.48*n,1,pi)
-        place('teacher',0,.09+.18*4,2.92,1.18,pi)
-        place('indra',0,.09,-.736,.91,pi)
-        for s in (-1,1):
-            for j in range(3):
-                place('brahma',s*4.17,1.9+.49*j,.57+2.61*j,.77,-s*1.57)
-                place('canopy',s*3.872,2.72+.49*j,.57+2.61*j,.55)
-        place('gatehouse',0,.065,-5.626,1.37)
-        for s in (-1,1):
-            place('banner',s*4.96,.064,-4.57)
-            place('pavilion',s*9,.12,-8,.79)
-            place('islet',s*9,.1,-8,.89)
-    elif idx in (29,30):
-        # Qishi jing V, VI. Seven Heads is the name of the place of assembly.
-        sea=idx==29
-        place('indigoCourt' if sea else 'lapisCourt')
-        if sea: place('asuraWall')
-        else:
-            # Dīrgha Āgama, Mahāgovinda: the four kings face inward.
-            for j in range(4):
-                a=j*pi/2
-                x,z=6.534*sin(a),6.534*cos(a)
-                place('seat',x,.074,z,.421)
-                place('guardianSeat',x,.36,z,1.384,pi+a)
-            place('brahmaYouth',-3.76,4.715,2.63,1.846,.763)
+    elif idx==29:
+        # Qishi jing V. Seven Heads is the name of the place of assembly.
+        place('indigoCourt')
+        place('asuraWall')
         place('gemPillar',0,.08,0,1.17)
         place('seat',0,.08,1.46,.675)
-        place('lord' if sea else 'prince',0,.53,1.46,1.698)
+        place('lord',0,.53,1.46,1.698)
         place('silkCanopy',0,4.67,1.54,.73)
         place('disc',0,2.04,.79,.98)
         for side in (-1,1):
@@ -972,7 +740,7 @@ for idx,name in enumerate(names):
                 x=side*(2.764+i//8*1.587)
                 z=(i%8-3.5)*1.421
                 place('cushion',x,.08,z)
-                place('prince' if sea else 'celestialSeat',x,.408,z,1.033,-side*pi/2)
+                place('prince',x,.408,z,1.033,-side*pi/2)
         for i in range(4):
             a=i*pi/2
             place('gatehouse',9.29*sin(a),.06,9.29*cos(a),.84,a)
@@ -981,16 +749,13 @@ for idx,name in enumerate(names):
                 place('rail',x,.08,z,.747,a)
                 place('bellNet',x,3.288,z,.842,a)
                 place('gemPillar',9.29*sin(a)+s*7.42*cos(a),.06,9.29*cos(a)-s*7.42*sin(a),.41)
-            if not sea:
-                place('islet',14*sin(a),-.06,14*cos(a),1,a)
-                place('gardenRock'+str(i),14*sin(a),-.089,14*cos(a),1,a)
         for d in range(7):
             for j in range(8):
                 a=tau*j/8+pi/8
                 r=10.3+d*1.25
                 place('palm',r*sin(a),-.122,r*cos(a),1.32+.166*d,a)
         place('terrace',0,-.05,0,2)
-        if sea: place('pavilion',14,.03,0,1.14,-pi/2)
+        place('pavilion',14,.03,0,1.14,-pi/2)
     elif idx<23:
         j=idx-6
         level=0 if j<3 else 1 if j<6 else 2 if j<9 else 3
@@ -1030,38 +795,10 @@ for idx,name in enumerate(names):
         else:
             ring_of('brahma',4,7,.1,.94,pi/4)
             place('disc',0,4,-2.6,2.39)
-    elif idx==23:
-        court(.12,raise_seat=.16)
-        place('silkCanopy',0,4.67,-3.55)
-        place('garland',0,4.379,-1.58,1)
-        place('silkLayers',0,.793,-3.55)
-        place('server',-1.215,.066,-.38,1.18,2.716)
-        place('meal',0,.097,-1.781,1.6)
-        for s in (-1,1):
-            place('rail',s*4.1,.09,5,1,pi/2)
-            place('islet',s*10,.16,-6,.9)
-            place('pavilion',s*10,.15,-6,.71)
-            place('canopy',s*4.13,.15,.68,1.04)
-            place('banner',s*3.61,.1,-1.02,.88)
-            place('naga',s*5.65,.12,-3.23,.91,-s*1.42)
-            for j in range(4):
-                z=.226+j*1.56
-                x=s*2.931
-                place('cushion',x,.08,z,1.18)
-                place('hearer' if s==-1 else 'celestialSeat',x,.461,z,1.27,-s*1.57)
-                place('meal',s*2.103,.089,z,1,-s*1.57)
-            for j in range(3):
-                z=-2+j*3.06
-                place('gemPillar',s*7.527,.06,z,.731)
-                if j<2: place('garland',s*7.527,5.13,z+1.533,.424,pi/2)
-            for j in range(5): place('aqua',s*5.69,.12,-.67+j*1.78,.97)
-        place('gatehouse',0,.057,8.72,.86)
-        for n in range(7):
-            a=pi/2+pi*n/6
-            place('islet',19*sin(a),-1.94,19*cos(a),.974)
-            place('pavilion',19*sin(a),-1.94,19*cos(a),.683,pi+a)
     elif idx==24:
-        place('pool',0,.13,1,1.325)
+        place('goldEarth')
+        place('treasurePool',0,0,1)
+        place('poolWater',0,.1285,1)
         for j,c in enumerate(['aqua','sunlotus','lotus','lily']):
             for i in range(3): place(c,2.53*j-3.9,.17,3*i-2,.94)
         place('pavilion',0,.05,-7.49)
@@ -1086,7 +823,6 @@ for idx,name in enumerate(names):
             for s in (-1,1):
                 place('garland',s*8.31,3.55+j*.516,z,1.16)
                 place('rail',s*8.31,.063,z+.33,1.19)
-        place('terrace',0,-.061,-11,1.57)
     elif idx==25:
         place('lapisCourt')
         place('eightRoads')
@@ -1094,7 +830,7 @@ for idx,name in enumerate(names):
             a=j*pi/4
             place('bellNet',8.23*sin(a),5.106,8.23*cos(a),1.13,a)
         place('shrine',0,3.36,0)
-        for s in (-1,1): place('seated',s*1.129,4.401,0,.962)
+        for s in (-1,1): place('seated',s*.95,4.27,-.2,.85)
         for j in range(8):
             a=tau*(j+.5)/8
             place('groveTree',8.9*sin(a),.083,8.9*cos(a),1.33)
@@ -1102,94 +838,10 @@ for idx,name in enumerate(names):
             place('seated',7.575*sin(a),.493,7.575*cos(a),.721,pi+a)
             place('celestial',5.81*sin(a),3.614,5.81*cos(a),.75,pi+a)
             place('banner',10.44*sin(a),.065,10.44*cos(a),1.37)
-    if idx==0:
-        # Gathered courts and palm avenues in the four cardinal quarters.
-        for j in range(4):
-            a=j*pi/2
-            for sign in [-1,1]:
-                for n in [0,1]:
-                    x,z=(4.56+n*1.233)*sign,7.31+n*1.58
-                    place('palm',z*sin(a)+x*cos(a),.212,z*cos(a)-x*sin(a),1.054+.157*n,a)
-                x,z=sign*3.267,5.43
-                place('banner',z*sin(a)+x*cos(a),.199,z*cos(a)-x*sin(a),.724,a)
-            place('islet',16.08*sin(a),-.331,16.08*cos(a),1.41,a)
-            place('residence'+str(2*j),16.08*sin(a),-.281,16.08*cos(a),1.69,a+pi)
-            place('citadel',16.08*sin(a),-.283,16.08*cos(a),1.469,a+pi)
-    if idx==2:
-        # The forest pond at the base of the seven-railed peak.
-        for i in range(6):
-            a=i*pi/3
-            for s in [-1,1]:
-                u=a+s*.245
-                place('palm',9.58*sin(u),.075,9.58*cos(u),1.49)
-            place('stream',12.41*sin(a),1.19,12.41*cos(a),1.1,a+pi)
-            b=a+pi/10
-            place('crane',5.428*sin(b),.074,5.428*cos(b),.981,b)
-            place('lotus',3.471*sin(a),.146,2.929*cos(a),.546)
-            place('canopy',9.406*sin(a+.499),.093,9.406*cos(a+.499),1.254)
-    if idx==3:
-        for s in [-1,1]:
-            for z in [-4.27,.24,4.31]:
-                place('fountain',s*5.975,.126,z,1.026,pi if s>0 else 0)
-            for z in [-5.77,-2.14,1.49,5.12]:
-                place('gemPillar',s*8.49,.076,z,.702)
-                place('garland',s*8.49,5.032,z+1.786,.506,pi/2)
-        for n in range(7):
-            a=(n-3)*.451
-            place('wall',10.76*sin(a),.06,-10.76*cos(a),.701,-a)
-            place('palm',11.12*sin(a),.06,-11.12*cos(a),1.609,-a)
-    if idx==4:
-        for j in range(6):
-            a=j*pi/3
-            place('mandapa',8.67*sin(a),.083,8.67*cos(a),.816,a+pi/8)
-            for s in [-1,1]:
-                u=a+.38*s
-                place('palm',8.88*sin(u),.082,8.88*cos(u),1.268)
-            place('bloom'+str(j%3),4.028*sin(a),1.963,4.028*cos(a),.785,a+pi)
-            place('pool',9.02*sin(a+pi/6),.078,9.02*cos(a+pi/6),.398,a+pi/6)
-    if idx==5:
-        # Daśabhūmika assembly, distinct from the illustration of enjoyment in front.
-        place('pavilion',0,.078,-7.763,1.072)
-        place('seat',0,.08,-7.293,.888)
-        place('seated',0,.691,-7.293,1.258)
-        place('disc',0,2.972,-7.913,1.288)
-        place('silkCanopy',0,4.981,-7.293,1.084)
-        for sign in [-1,1]:
-            for n in range(4):
-                place('gemPillar',sign*7.281,.078,-5.949+3.828*n,.908)
-                place('garland',sign*7.281,6.39,-4.029+3.828*n,.544,pi/2)
-                place('lord' if n%2 else 'prince',sign*(1.945+1.187*n),.081,-5.624+n*.58,1.267,-sign*1.894)
-            for z in [-4,0,4]:place('groveTree',sign*9.199,.082,z,1.16)
-        for n in range(3):
-            place('garland',(n-1)*4.852,6.39,5.543,.687)
-        for i in [0,1,5]:
-            a=tau*i/6
-            place('bloom'+str(i%3),3.88*sin(a),1.885,3.88*cos(a),.679,a)
-    if idx==0:
-        for sign in [-1,1]:
-            x=sign*11.73
-            place('islet',x,-.274,-17.4,1.18)
-            place('citadel',x,-.29,-17.4,1.23)
-            place('residence'+str(3+sign),x,-.273,-18.61,1.31)
-    elif idx==3:
-        place('indra',-3.66,.08,5.497,1.04,.962)
-        for x in [-4.69,-2.69]:
-            place('banner',x,.08,5.415,.637)
-            place('jewel',x,4.19,5.415,.52)
-    elif idx in (4,5):
-        for i in ([0,1,2,3,4,5] if idx==4 else [0,1,5]):
-            a=i*pi/3
-            place('aroma',3.81*sin(a),1.839,3.81*cos(a),.927,a)
-        if idx==5:
-            place('cushion',-1.096,.086,-4.127,1.39)
-            place('vajra',-1.096,.546,-4.127,1.533,.493)
-    elif idx==24:
+    if idx==24:
         place('peacock',-4.288,.085,6.983,1.116,.721)
         for x,z in [(-3.138,6.35),(-3.566,6.772),(5.556,6.24)]:
             place('parrot',x,.084,z,1.24,-x*.363)
-    elif idx==28:
-        for side in [-1,1]:
-            place('dragonQueen',side*1.91,4.528,2.556,1.169,-side*1.284)
     elif idx==31:
         place('cloudEarth')
         place('celestial',0,.077,0,1.08)
@@ -1212,14 +864,11 @@ for idx,name in enumerate(names):
         ring_of('groveTree',17,10.77,.085,1.55,.11)
     cam=bpy.data.objects.new(name+' · 观',bpy.data.cameras.new(name))
     env['col'].objects.link(cam)
-    cam.location=(dx+7,-19,12 if idx in (29,30) else 8)
+    cam.location=(dx+7,-19,12 if idx==29 else 8)
     if idx==1:cam.location=(dx+4,-45,76)
     cam.rotation_euler=(Vector((dx,0,3))-cam.location).to_track_quat('-Z','Y').to_euler()
     cam.data.lens=23
     if idx==1: scene.camera=cam
-    if idx==23:
-        cam.location=(dx+5,-6.85,4.9)
-        cam.rotation_euler=(Vector((dx,2.3,2.045))-cam.location).to_track_quat('-Z','Y').to_euler()
 
 scene.world=bpy.data.worlds.new('Ocean')
 scene.world.color=(.17,.31,.49)
