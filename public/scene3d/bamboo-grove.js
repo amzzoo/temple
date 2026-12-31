@@ -99,12 +99,13 @@ function pavilionTop() {
 // 讲堂（西边原来那座亭）：《十诵律》卷34 给孤独长者在竹园看到「講堂」。只记了名字，样子是设计：
 // 同样的平台和四根柱子（不改可走范围），草顶双坡长屋脊，北面檐下一道木格，地上几行草席和一方低法座（走得上去）。
 function lectureHall() {
-  const [ax, az] = POST, w = ax * 2 + 2.6, eave = 3.35, ridge = 5.7, run = az + 1.5, slope = Math.atan2(ridge - eave, run), len = Math.hypot(run, ridge - eave), thatch = [0xb39455, 0xa68a4f, 0xbc9e5e];
+  const [ax, az] = POST, w = ax * 2 + 2.6, eave = 3.35, ridge = 5.7, run = az + 1.5, slope = Math.atan2(ridge - eave, run), len = Math.hypot(run, ridge - eave), thatch = [0xb39455, 0x8f7440, 0xbc9e5e, 0x9e8248];
   const ps = [boxAt(10, 0.36, 7, C.sand2, { y: 0.18 }), boxAt(w - 1.4, 0.22, 0.26, C.wood, { y: 3.45, z: -az }), boxAt(w - 1.4, 0.22, 0.26, C.wood, { y: 3.45, z: az }), boxAt(w + 0.2, 0.2, 0.28, C.wood, { y: ridge + 0.1 })];
   for (const s of [-1, 1]) {
-    for (let k = 0; k < 4; k++) { const t = (k + 0.5) / 4; ps.push(boxAt(w - k * 0.08, 0.14, len / 4 + 0.12, thatch[k % 3], { y: eave + (ridge - eave) * t + k * 0.012, z: s * run * (1 - t), rx: s * slope })); }
-    // 两头的山墙：大梁以上一层层收窄的木板
-    for (let k = 0; k < 4; k++) ps.push(boxAt(0.14, (ridge - 3.55) / 4, 2 * run * (1 - (k + 0.8) / 4.6), k % 2 ? C.wood : C.red, { x: s * ax, y: 3.55 + (ridge - 3.55) * (k + 0.5) / 4 }));
+    // 草顶：一层压一层的八道草，深浅相间，每道分几把、长短不齐
+    for (let k = 0; k < 8; k++) for (let j = 0; j < 9; j++) { const t = (k + 0.5) / 8 + ((j * 5 + k * 3) % 7 - 3) * 0.006; ps.push(boxAt(w / 9 + 0.02, 0.1 + ((j + k) % 3) * 0.02, len / 8 + 0.16, thatch[(k * 3 + j * (k % 2 + 1)) % 4], { x: (j - 4) * w / 9, y: eave + (ridge - eave) * t + k * 0.01, z: s * run * (1 - t), rx: s * slope })); }
+    // 两头的山墙：大梁以上一层层收窄的木板，收在草顶里面
+    for (let k = 0; k < 6; k++) { const h = (ridge - 3.55) / 6, top = 3.55 + h * (k + 1), half = run * (ridge - top) / (ridge - eave); if (half > 0.1) ps.push(boxAt(0.14, h, 2 * half, k % 2 ? C.wood : C.red, { x: s * ax, y: top - h / 2 })); }
     ps.push(boxAt(0.26, 0.22, az * 2, C.wood, { x: s * ax, y: 3.45 }));
   }
   // 北面檐下的木格（在人头顶上）

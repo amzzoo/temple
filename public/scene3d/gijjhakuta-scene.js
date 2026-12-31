@@ -291,13 +291,15 @@ export function* building({scene,lowPower=false}){
       const sides=near?9:4,turn=r(0,TAU),top=max(y,...around),eave=top+1.25,peak=eave+R*r(.95,1.15),door=r(0,TAU);
       const ring=(k,rad,h,ao)=>{const a=turn+k*TAU/sides;return [x+rad*cos(a),h,z+rad*sin(a),ao]};
       const wall=[0x9b7b55,0x8f714f,0xa4845c][floor(r(0,2.99))],thatch=[0xc2a260,0xb39455,0xa98c52][floor(r(0,2.99))];
+      const frill=[...Array(sides)].map(()=>r(-.11,.07)),low=(k,rad,h,ao)=>ring(k,rad,h+frill[k%sides],ao); // 草檐参差
       for(let k=0;k<sides;k++){
+        const shade=r(.82,1.14); // 草一把深一把浅
         quad(ring(k,R*.82,foot-.25,.55),ring(k+1,R*.82,foot-.25,.55),ring(k+1,R*.82,eave,.8),ring(k,R*.82,eave,.8),wall);
         if(near){const mid=eave+(peak-eave)*.48;
-          quad(ring(k,R*1.22,eave-.22,.85),ring(k+1,R*1.22,eave-.22,.85),ring(k+1,R*.66,mid,1),ring(k,R*.66,mid,1),thatch);
-          quad(ring(k,R*.76,mid-.08,.8),ring(k+1,R*.76,mid-.08,.8),ring(k+1,.07,peak,1.1),ring(k,.07,peak,1.1),thatch,1.05);
-          quad(ring(k,R*1.22,eave-.22,.6),ring(k+1,R*1.22,eave-.22,.6),ring(k+1,R*.82,eave,.5),ring(k,R*.82,eave,.5),0x6d5536);
-        }else tri(ring(k,R*1.2,eave-.15,.85),ring(k+1,R*1.2,eave-.15,.85),[x,peak,z,1.1],thatch);
+          quad(low(k,R*1.22,eave-.22,.7),low(k+1,R*1.22,eave-.22,.7),ring(k+1,R*.66,mid,1),ring(k,R*.66,mid,1),thatch,shade);
+          quad(low(k,R*.8,mid-.12,.65),low(k+1,R*.8,mid-.12,.65),ring(k+1,.07,peak,1.1),ring(k,.07,peak,1.1),thatch,shade*1.04);
+          quad(low(k,R*1.22,eave-.22,.6),low(k+1,R*1.22,eave-.22,.6),ring(k+1,R*.82,eave,.5),ring(k,R*.82,eave,.5),0x6d5536);
+        }else tri(low(k,R*1.2,eave-.15,.85),low(k+1,R*1.2,eave-.15,.85),[x,peak,z,1.1],thatch,shade);
       }
       // 门洞朝着最近的一段路那一边看得到
       let face=door,best=1/0;for(let k=0;k<sides;k++){const a=turn+(k+.5)*TAU/sides,d=station(x+4*cos(a),z+4*sin(a)).d;if(d<best){best=d;face=a}}
