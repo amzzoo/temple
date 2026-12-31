@@ -30,12 +30,12 @@ export const page = async (place, low, canvas) => {
     const far = [cam.position.clone(), at.clone()], look = () => { cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); }; if (c.spots > 1) { const n = 0.4; cam.position.set(s.x + Math.cos(g) * n, s.y + 1.7, s.z + Math.sin(g) * n); look(); at.set(cam.position.x, s.y, cam.position.z); } // 成排的只换最近的一两棵：先站到跟前等它换上，再退回去量（时间几乎不走，不会重新挑）
     for (let i = 0, wait = 0; i < 400 && wait < 1500; i++) { step(); if (i % 8 === 0) { r.render(scene, cam); const ready = state(key).state === 'ready'; await rest(ready ? 0 : 15); if (!ready) { wait++; i -= 8; } } if (i > 12 && on()) { cam.position.copy(far[0]); look(); at.copy(far[1]); t += 1; built.update(t, at, cam); return true; } } return false;
   }
-  function measure(s, u, c, part, sum) {
+  function measure(key, s, u, c, part, sum) {
     const [, oldName, heroName] = part, N = s.boxes.length, keep = { n: u.uHeroN.value, a: u.uHeroAt.value.map((v) => v.clone()), b: u.uHeroBox.value.map((v) => v.clone()) }, masks = [], seen = [], fine = [], old = [];
     s.boxes.forEach(([x, y, z, hx, hy, hz], i) => { u.uHeroAt.value[i].set(x, y, z, 1); u.uHeroBox.value[i].set(hx, hy, hz); }); // 只留这一处
     scene.traverse((o) => {
       if (!o.isMesh) return; const hero = o.userData.hero;
-      if (hero) { const mine = !o.material.uniforms || o.material.uniforms.uHeroAt === u.uHeroAt; if (!mine) return; seen.push([o, o.visible]); if (o.visible && (!heroName || new RegExp(heroName).test(name(o)))) fine.push(o); else o.visible = false; return; }
+      if (hero) { if (hero !== key) return; /* 照名字认：换完以后的材质没有交叠的参数 */ seen.push([o, o.visible]); if (o.visible && (!heroName || new RegExp(heroName).test(name(o)))) fine.push(o); else o.visible = false; return; }
       const other = oldName && !new RegExp(oldName).test(o.name) && c.parts.some((q) => new RegExp(q[1]).test(o.name)), mask = other ? 0 : 1; if (o.layers.mask !== mask && (other || !o.layers.mask)) { masks.push([o, o.layers.mask]); o.layers.mask = mask; }
       if (!oldName || new RegExp(oldName).test(o.name)) old.push(o);
     });
@@ -61,7 +61,7 @@ export const page = async (place, low, canvas) => {
       c.spots = p.spots.length; const u = p.uniforms ?? heroes.uniforms, out = [], f3 = (l) => l.map((v) => +v.toFixed(3)).join(','), avg = (l, n) => l.map((v) => v / Math.max(1, n)), parts = c.parts ?? [['']];
       for (const [kind, s] of spotsOf(p, c)) {
         const sums = parts.map(() => ({ a: [0, 0, 0], b: [0, 0, 0], c: [0, 0, 0], f: [0, 0, 0], na: 0, nb: 0, nc: 0, w: 0, z: [0, 0, 0], nz: 0 }));
-        for (let k = 0; k < 2; k++) { if (!await stand(key, s, u, c, k)) { out.push(`${key} ${kind} 换不上 ${JSON.stringify(state(key))}`); break; } parts.forEach((part, i) => measure(s, u, c, part, sums[i])); }
+        for (let k = 0; k < 2; k++) { if (!await stand(key, s, u, c, k)) { out.push(`${key} ${kind} 换不上 ${JSON.stringify(state(key))}`); break; } parts.forEach((part, i) => measure(key, s, u, c, part, sums[i])); }
         sums.forEach((q, i) => { const a = avg(q.a, q.na), b = avg(q.b, q.nb), d = avg(q.c, q.nc); out.push(`${key} ${kind} ${parts[i][0]}${c.note ?? ''} 点 ${q.na}/${q.nb} 粗 ${f3(a)} 细 ${f3(b)} 细÷粗 ${f3(b.map((v, j) => v / Math.max(1e-4, a[j])))}${q.w ? ` 乘 ${f3(avg(q.f, q.w))} 还差 ${f3(b.map((v, j) => v / Math.max(1e-4, d[j])))} 不染的部分 ${f3(avg(q.z, q.nz))}` : ''}`); });
       }
       return out.concat(bad.splice(0).map((x) => '着色器错误 ' + x));
