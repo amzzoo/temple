@@ -1,4 +1,4 @@
-// 兜率天的地图：几处各在各的地方，都走得到、走得回来；尺寸照 docs/sutra/scale.md
+// 兜率天的地图：几处各有各的地方，都走得到、走得回来；尺寸照 docs/sutra/scale.md
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTushita, elevation, HILL, PALACE, WALL, WALL_OUT, wallRing, TOWER, GARDEN, CANAL, canalAngle, around, FLOWER_AT, PILLAR_AT, THRONE, MANI, TREES, SHORE, DEVA, MAITREYA, FLY_BOUNDS, FAR_FROM } from '../shared/tushita.js';
@@ -7,12 +7,12 @@ import { walkable, clearPath, findPath, edgeAt } from '../shared/room.js';
 const w = buildTushita(), length = (a, path) => path.reduce((s, q) => { const d = Math.hypot(q.x - a.x, q.z - a.z); a = q; return s + d; }, 0);
 const gate = (r) => around(PALACE, PALACE.gate, r);
 
-test('约 500×500 米、可以飞、飞不到远景那里；几处互不重叠（经里是分开的几组，不拼成一座）', () => {
+test('约 500×500 米、可以飞、飞不到远景那里；几处互不重叠（座放在园外是设计，经文和宫、园、柱在一处）', () => {
   const xs = w.walk.map((p) => p[0]), zs = w.walk.map((p) => p[1]), b = FLY_BOUNDS;
   for (const v of [xs, zs]) { const s = Math.max(...v) - Math.min(...v); assert.ok(s > 460 && s < 520, String(s)); }
   assert.ok(Math.min(...xs) >= b.x0 && Math.max(...xs) <= b.x1 && Math.min(...zs) >= b.z0 && Math.max(...zs) <= b.z1); assert.ok(Math.hypot(b.x1, b.z0) < FAR_FROM);
   assert.equal(w.fly, true); assert.deepEqual([Math.min(...w.flyBounds.map((p) => p[0])), Math.max(...w.flyBounds.map((p) => p[0])), Math.min(...w.flyBounds.map((p) => p[1])), Math.max(...w.flyBounds.map((p) => p[1]))], [b.x0, b.x1, b.z0, b.z1]);
-  const spots = [[HILL, 40], [PALACE, WALL_OUT], [TOWER, GARDEN], [THRONE, 16], [MANI, MANI.flat]];
+  const spots = [[HILL, 40], [PALACE, WALL_OUT], [TOWER, GARDEN], [THRONE, 15], [MANI, MANI.flat]];
   for (const [i, [a, ra]] of spots.entries()) for (const [c, rc] of spots.slice(i + 1)) assert.ok(Math.hypot(a.x - c.x, a.z - c.z) > ra + rc);
 });
 

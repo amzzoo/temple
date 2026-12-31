@@ -21,15 +21,15 @@ test('拆出来的档和来源一致，都有路由，没有多出来的旧档',
 
 test('每一景要下载的构件都在；有远处版本的一起下载；没有一景要下载超过全部的一半', () => {
   const all = [...parts.values()].reduce((n, b) => n + b.length, 0);
-  layouts.forEach((l, i) => {
-    const need = partsOf(l, i);
+  Object.entries(layouts).forEach(([i, l]) => {
+    const need = partsOf(l, +i);
     for (const k of need) { assert.ok(parts.has(k), `${i} ${k}`); if (parts.has(k + 'Far')) assert.ok(need.includes(k + 'Far'), k); }
     assert.ok(need.reduce((n, k) => n + parts.get(k).length, 0) < all / 2, `第 ${i} 景`);
   });
 });
 
 test('第一次打开网站：静态 import 和预先载入都碰不到山水、经景、天上各处', () => {
-  const seen = new Set(), late = /scene3d\/(mountain|sutra|sutra-path|landscape|daily|pilgrims|lens|realm|land-parts|sumeru-[a-z]+|ground-shadow|trayastrimsa-scene|yama-[a-z]+|naga-[a-z]+|jeta-[a-z]+|tushita-[a-z]+|nirmanarati-[a-z]+|sukhavati-[a-z]+|mogao-[a-z]+|songyue-[a-z-]+|sanchi-[a-z]+|ajanta-[a-z]+|toshodaiji-[a-z]+|borobudur-[a-z]+|thaiforest-[a-z]+|cave-kit|paranirmita-[a-z]+|backdrop|bc3|finish|gijjhakuta-[a-z]+|foguang-[a-z]+|samye-[a-z]+|jingshansong-[a-z]+|sea-gate|jeweled-stairs|near-far)\.js$/;
+  const seen = new Set(), late = /scene3d\/(mountain|sutra|sutra-path|landscape|daily|pilgrims|lens|realm|land-parts|sumeru-[a-z]+|ground-shadow|trayastrimsa-scene|yama-[a-z]+|naga-[a-z]+|jeta-[a-z]+|tushita-[a-z]+|nirmanarati-[a-z]+|sukhavati-[a-z]+|mogao-[a-z]+|songyue-[a-z-]+|sanchi-[a-z]+|ajanta-[a-z]+|toshodaiji-[a-z]+|borobudur-[a-z]+|thaiforest-[a-z]+|cave-kit|paranirmita-[a-z]+|backdrop|bc3|finish|gijjhakuta-[a-z]+|foguang-[a-z]+|samye-[a-z]+|jingshansong-[a-z]+|sea-gate|jeweled-stairs|near-far|vaidurya-[a-z]+|dawn-terrace)\.js$/;
   const visit = (f) => {
     if (seen.has(f)) return; seen.add(f);
     for (const m of read(f).toString().matchAll(/^\s*(?:import|export)\b[^;'"]*?(?:from\s*)?['"](\.[^'"]+)['"]/gm)) {

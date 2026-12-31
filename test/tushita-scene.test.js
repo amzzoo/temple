@@ -77,7 +77,7 @@ test('跑得动：站在各处，连镜头外的都算进去，绘制次数和�
   const REST = 5000 + 1818;
   for (const [lowPower, most] of [[false, 320000], [true, 200000]]) {
     const scene = new T.Scene(), t = performance.now(), b = await buildScene({ scene, renderer: null, lowPower }), ms = performance.now() - t, seen = [];
-    for (const [x, z] of [[0, 231], [4, 90], [-52, 134], [-112, 74], [56, 62], [126, 12], [30, -60], [-84, 98], [-90, 92], [38, -120], [90, 128]]) {
+    for (const [x, z] of [[0, 231], [4, 90], [-52, 134], [-112, 74], [30, -20], [126, 12], [30, -60], [-84, 98], [-90, 92], [38, -120], [90, 128]]) {
       let draws = 0, tris = 0; b.update(1000, new T.Vector3(x, 18, z)); const n = (k) => { const o = b.root.getObjectByName(k); return o?.visible ? o.count ?? 1 : 0; };
       b.root.traverse((o) => { if (!o.isMesh || !o.visible) return; draws++; const g = o.geometry; tris += (g.index?.count ?? g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); });
       assert.ok(draws <= 60, String(draws)); assert.ok(tris + REST <= most, `${x},${z}：${tris}`); seen.push(Math.round(tris));

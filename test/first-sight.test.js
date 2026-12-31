@@ -5,7 +5,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { PLACES, stubs, blank } from '../scripts/build-stall.mjs'; import { setWorld } from '../shared/rules.js';
 const T = await import('../public/vendor/three.module.min.js');
 
-for (const map of ['sumeru', 'trayastrimsa', 'paranirmita', 'yama', 'tushita', 'nirmanarati', 'sukhavati', 'foguang', 'songyue', 'sanchi', 'ajanta', 'toshodaiji', 'borobudur', 'thaiforest', 'naga']) test(map + '：先出来的有天有地，灯和画面的设定以后不变', async () => {
+for (const map of ['sumeru', 'trayastrimsa', 'paranirmita', 'yama', 'tushita', 'nirmanarati', 'sukhavati', 'foguang', 'songyue', 'sanchi', 'ajanta', 'toshodaiji', 'borobudur', 'thaiforest', 'naga', 'vaidurya']) test(map + '：先出来的有天有地，灯和画面的设定以后不变', async () => {
   stubs(); setWorld({ map }); const { buildScene } = await import(`../public/scene3d/${PLACES[map]}.js`), scene = new T.Scene(), renderer = blank(), life = new AbortController();
   const state = () => { let lights = ''; const seen = []; scene.traverseVisible((o) => { if (o.isLight) lights += o.type + o.castShadow + ' '; else if (o.material) seen.push(o); }); return { seen, set: { lights, fog: scene.fog?.type, env: !!scene.environment, tone: renderer.toneMapping, shadow: !!renderer.shadowMap.enabled, type: renderer.shadowMap.type } }; };
   let at = null; const b = await buildScene({ scene, renderer, lowPower: true, signal: life.signal, first(part) { assert.equal(at, null, '只叫一次'); at = state(); part?.update?.(1000, new T.Vector3(0, 2, 0)); } });

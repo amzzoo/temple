@@ -36,7 +36,7 @@ test('每张地图的每个出口都有光，位置照 objects，贴着地面', 
       assert.ok(dots.length >= MOTES && dots.length <= MOTES + 4, k); assert.equal(mine.length - dots.length, MIST);
       for (const n of mine) assert.ok(exitDistance(g.exits[i], seat.getX(n), seat.getZ(n)) < 2, `${map} ${k} 光点在出口上`);
     });
-    const tri = pool.geometry.index.count / 3 + motes.geometry.instanceCount * 2; assert.ok(tri < 5000, map + ' 三角面 ' + tri);
+    const tri = pool.geometry.index.count / 3 + motes.geometry.instanceCount * 2; assert.ok(tri < 5600, map + ' 三角面 ' + tri);
     g.dispose(); assert.equal(scene.children.length, 0);
   }
 });

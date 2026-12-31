@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { elevation } from '../shared/land.js';
 import { PINES, northTrail, trailGeometry } from './foguang-trail.js';
 import { trailMesh as samyeTrail } from './samye-trail.js';
+import { clearDeck, dawnMesh } from './dawn-terrace.js';
 import { trailMesh as mogaoTrail } from './mogao-trail.js';
 import { trailMesh as songyueTrail } from './songyue-trail.js';
 import { deckMesh } from './sunset-deck.js';
@@ -184,6 +185,7 @@ export function populate(scene, parts, light) {
   const occluders = /^(gate|bell|hall|.*[Tt]ower|pagoda|chorten.|hut.|wellHouse|stupa|tree\d+|cloister.|wall.|villa.|wheels|torana|pineHall|peakHall|lha.*)$/;
   const actions = {burner:'incense',bell:'bell',lampstand:'lamp'};
   function add(name, part) {
+    if (/^scrub1(38|60)$/.test(name)) clearDeck(part);
     const {geometry,x,y,z}=part;
     const mesh=new T.Mesh(geometry,name==='lake'?light.lake:/^(hall|pineHall|peakHall|terrain|lha|stupa|drum|chorten|bell|burner|lampstand|pagoda)/.test(name)?light.mat:flat);
     mesh.name=name;
@@ -207,7 +209,7 @@ export function populate(scene, parts, light) {
   const extras={
     pool:pondWater,
     // 塔院西边通往佛光寺的石板路，和路尽头的松（用塔院原有那棵的形体）
-    chortenE:()=>put(samyeTrail(flat),'samye-trail'), // 藏寺前院东边通往桑耶寺的石板路
+    chortenE:()=>{ put(samyeTrail(flat),'samye-trail'); put(dawnMesh(flat),'dawn-terrace'); }, // 藏寺前院东边：通往桑耶寺的石板路；通往净琉璃世界的日出台
     hutW:()=>put(songyueTrail(flat),'songyue-trail'), // 菩提林北边通往嵩岳寺的小路
     path:()=>put(deckMesh(flat),'sunset-deck'), // 湖岸西头通往极乐世界的落日台：底下是水，要跟着地面第一批到
     garden:()=>put(mogaoTrail(flat),'mogao-trail'), // 松风院南边通往莫高窟的小路

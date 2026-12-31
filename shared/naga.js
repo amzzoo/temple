@@ -77,12 +77,14 @@ function deckBlocks(d, blocks) {
 }
 
 // ---------- 飞 ----------
-export const FLY_HIGH = FLOOR + 41; // 最高飞到哪里（绝对高度）：刚好过得了大殿顶，头顶离海面还有 5 米
+export const FLY_HIGH = FLOOR + 41; // 城里最高飞到哪里（绝对高度）：刚好过得了大殿顶，头顶离海面还有 5 米
 // 大殿一层层的外形 [半宽 x, 半宽 z, 从多高起, 到多高]，从海底量起。照 public/scene3d/naga-hall.js，test/naga-scene.test.js 拿画面核对
 export const TIERS = all([[36.9, 28.6, 12.2, 19.6], [26, 19.6, 17, 28.4], [16.6, 12.4, 25, 38]]);
+// 海边在海面上，城在海面下：能飞多高从海边的 SKY 顺着宝阶慢慢低下来，到半路的平台以前就在海面下（起飞、进海都不断，#788）
+export const SKY = 12;
+export const flyTop = (x, z) => FLY_HIGH + (SKY - FLY_HIGH) * Math.min(1, Math.max(0, (z - REST.z0 - .8) / (SHORE.z1 - REST.z0 - .8)));
 function solids() {
   const out = [], slab = (x, z, hx, hz, low, high) => out.push({ x, z, hx, hz, r: Math.hypot(hx, hz), low, high });
-  slab(0, 26.8, 70, 40, 0, 1e3); // 海边、上一段阶整段不能飞：头会伸出海面
   for (const [hx, hz, low, high] of TIERS) slab(HALL.x, HALL.z, hx, hz, low - HALL.high, high - DAIS.high);
   slab(0, -221, 29, 1.6, 0, 19);
   for (const s of [-1, 1]) { slab(s * GATE.x, GATE.z, GATE.hw + .2, GATE.hd + .2, 0, GATE.high + 2); slab(s * GATE.x, GATE.z, GATE.hw + 2.3, GATE.hd + 2.3, 9, GATE.high + 2); slab(s * 61, -84.9, 40, 1.4, 0, 9.4); }
@@ -96,6 +98,7 @@ function solids() {
   for (const p of COLUMNS) out.push({ x: p.x, z: p.z, r: 2.6, low: 9, high: 11 }); // 柱上的龙
   for (const s of [-1, 1]) slab(s * 60, -83.5, 3, 4, 0, 16); for (const s of [-1, 1]) slab(s * 99, -85.5, 3, 4, 0, 16); // 城墙的角楼（宽是估的）
   out.push({ x: CORAL.x, z: CORAL.z, r: CORAL.r, high: 7.3 }); for (let i = 0; i < 4; i++) { const a = (i + .5) * Math.PI / 2; out.push({ x: CORAL.x + Math.cos(a) * CORAL.out, z: CORAL.z + Math.sin(a) * CORAL.out, r: CORAL.small, high: 5 }); }
+  out.push({ x: TREE.x, z: TREE.z, r: .05, high: 4 }); // 只算树干（人有 0.8 米宽，贴着树站也起飞得了），树冠穿得过去
   slab(THRONE.x, THRONE.z, THRONE.hw, THRONE.hd, 0, 7); for (const p of SIDES) for (const q of SIDE_AT) out.push({ x: p.x + q.x, z: p.z + q.z, r: .62, high: 6 });
   return out;
 }
@@ -121,8 +124,8 @@ export function buildNaga() {
     map: NAGA_ID,
     walk: [...east, ...east.map(([x, z]) => [-x, z]).reverse()],
     spawn: { x: 0, z: 56, r: 1.2 },
-    // 飞（#713、#762）：从半路的平台往下都可以；范围是平台到城的两角、城墙里面
-    fly: true, flyHigh: FLY_HIGH, elevation, flySolid: solids(), flyBounds: [[-CITY.half, CITY.z1], [CITY.half, CITY.z1], [CITY.half, CITY.z0], [24, REST.z0], [-24, REST.z0], [-CITY.half, CITY.z0]],
+    // 飞（#713、#762）：从海边到城里都可以；范围是海边的平台、宝阶两旁，到城的两角、城墙里面
+    fly: true, flyHigh: SKY, flyTop, elevation, flySolid: solids(), flyBounds: [[-CITY.half, CITY.z1], [CITY.half, CITY.z1], [CITY.half, CITY.z0], [24, REST.z0], [18, SHORE.z0], [-18, SHORE.z0], [-24, REST.z0], [-CITY.half, CITY.z0]],
     // 走回海边尽头就离开（edge：没有牌子）。龙王住处和须弥山同在大海，所以接须弥山的海边；接哪里由总图定
     objects: { toSumeru: { x: 0, z: 64.2, hw: SHORE.half, hd: 0.8, to: 'sumeru', edge: true } },
     blocks, regions: {}, courts: 0,

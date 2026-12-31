@@ -3,12 +3,12 @@
 // 显卡会自己降频，两次打开能差六成：每一处先量一张固定的「标准画面」（bench），两次打开要比，先照它折算。
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/cost.mjs <结果.json> [地图,地图…|all] [标：phone 手机画质也量、why 找出花在哪里、pics 拍图、pair 同一格里比有没有「先画深度」、try 没用这一招的地方也试、each 还超过的角度一件件藏起来量、desk=地图,地图 一般画质只量这几处]
 import fs from 'node:fs'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
-export const MAPS = 'trayastrimsa sumeru yama tushita nirmanarati paranirmita jeta foguang samye jingshansong mogao gijjhakuta naga mountain nalanda bamboo songyue sanchi ajanta toshodaiji borobudur thaiforest'.split(' ');
+export const MAPS = 'sukhavati trayastrimsa sumeru yama tushita nirmanarati paranirmita jeta foguang samye jingshansong mogao gijjhakuta naga mountain nalanda bamboo songyue sanchi ajanta toshodaiji borobudur thaiforest vaidurya'.split(' ');
 export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   trayastrimsa: [[-204.4, 114.4, 4.71], [47, 80, 4.71], [0, 201, 0]],
   sumeru: [[0, 30, 0], [2, -72, 1.57], [2, -72, 0]],
   yama: [[71.7, 112.9, 1.57], [-35, -149, 0], [0, 167, 0]],
-  tushita: [[0, 231, 0], [56, 62, 0], [30, -60, 3.14]],
+  tushita: [[0, 231, 0], [30, -20, 0], [30, -60, 3.14]],
   nirmanarati: [[-12, -40, 0], [-33.7, -193.3, 3.14], [0, 178, 0]],
   paranirmita: [[-46.8, -191, 3.14], [0, 178, 0], [-191, -33.7, 4.71]],
   jeta: [[57, 0, 1.57], [10.6, -46.2, 3.14], [24, 0, 0]],
@@ -23,10 +23,12 @@ export const HEAVY = { // 扫出来最重的 3 个角度：[x, z, 往哪边看]
   thaiforest: [[14, 22, .2], [15.2, 49.4, 0], [-24, 30, 4.7]],
   ajanta: [[-70, 6, 1.57], [23.8, 21.9, 1.57], [-70, 6, 3.14]],
   borobudur: [[139, 0, 1.57], [47.5, 12, 3.14], [20.2, 0, -1.57]],
+  sukhavati: [[37.2, -50.1, 1.57], [6.7, -4.4, 1.57], [-58.1, -23.4, 4.71]],
+  vaidurya: [[-146, 0, 4.71], [-30, 0, 4.71], [-5, 0, 4.71]], // 到达处、进了城门、宝座前
   nalanda: [[0, 65, 0], [61.6, -48.8, 1.57], [11.2, 15.4, 0]],
   bamboo: [[-3.6, 11.9, 1.57], [3.7, -27.3, 3.14], [3.7, -27.3, 1.57]],
 };
-const SEEN = { sumeru: [[0, 24], [0, 2], [2, -72]], trayastrimsa: [[0, 201], [0, 40], [47, 80]], yama: [[0, 40]], naga: [[0, 20], [0, -100], [0, -190]], gijjhakuta: [[-28, 48.3], [-12, -49]], samye: [[86, 0], [34, 4], [6, 0]], jeta: [[24, 0], [57, 0], [-6, 0]], tushita: [[0, 231], [30, -60], [56, 62]], mogao: [[49, 32], [-30, 6], [-48.4, -30]], nirmanarati: [[0, 178], [-12, -40], [100, 10]], paranirmita: [[0, 178], [0, 60], [70, 60]] };
+const SEEN = { sumeru: [[0, 24], [0, 2], [2, -72]], trayastrimsa: [[0, 201], [0, 40], [47, 80]], yama: [[0, 40]], naga: [[0, 20], [0, -100], [0, -190]], gijjhakuta: [[-28, 48.3], [-12, -49]], samye: [[86, 0], [34, 4], [6, 0]], jeta: [[24, 0], [57, 0], [-6, 0]], tushita: [[0, 231], [30, -60], [30, -20]], mogao: [[49, 32], [-30, 6], [-48.4, -30]], nirmanarati: [[0, 178], [-12, -40], [100, 10]], paranirmita: [[0, 178], [0, 60], [70, 60]] };
 const PAGE = `(()=>{
   if(!window.__css){window.__css=1;const st=document.createElement('style');st.textContent='*{visibility:hidden!important}#scene{visibility:visible!important}';document.head.append(st);}
   const r=__js.scene.renderer;if(r.__timed)return;r.__timed=true;const g=r.getContext(),raw=r.render.bind(r),px=new Uint8Array(4),wait=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);

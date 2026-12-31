@@ -77,8 +77,9 @@ test('四座门的总高照 Fergusson：北 35 英尺、东 33 英尺，南、�
   assert.ok(Math.abs(BEAMS[0][0] + .079 - CAPITAL.y - CAPITAL.h) < .01); for (const kind of ['elephant', 'lion', 'dwarf']) for (const level of [FAR, PHONE, FINE]) { const g = capital(kind, level); g.computeBoundingBox(); assert.ok(Math.abs(g.boundingBox.min.y) < .001 && Math.abs(g.boundingBox.max.y - CAPITAL.h) < .001, kind + level); let foot = 0; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { assert.ok(Number.isFinite(p.getX(i))); if (p.getY(i) < .001) foot = Math.max(foot, Math.abs(p.getX(i))); } assert.ok(Math.abs(foot * 2 - CAPITAL.w) < .001); }
   assert.deepEqual(['n', 'e', 's', 'w'].map((k) => capitals(place(0, 0, 0), k).kind), ['elephant', 'elephant', 'lion', 'dwarf']);
 });
-test('比丘先只放供花礼塔的一位，右绕两位不画（#785，衣改好了连这一条一起拿掉）', async () => {
-  const { play } = await import('../public/scene3d/sanchi-monks.js');
-  let least = 1; for (let t = 0; t < 400; t += .5) least = Math.min(least, play(t).monks[2].seen); assert.equal(least, 1, '供花的那位一直在，人物开关不会忽有忽无'); assert.equal(scenes[false].b.npcs.userData.empty(), false);
-  assert.match(readFileSync(new URL('../public/scene3d/sanchi-scene.js', import.meta.url), 'utf8'), /r\.monks\[0\]\.seen = r\.monks\[1\]\.seen = 0/);
+test('比丘三位都放出来：右绕两位也有看得到的时候，供花礼塔的一位一直在（#785）', async () => {
+  const { play } = await import('../public/scene3d/sanchi-monks.js'), most = [0, 0, 0]; let least = 1;
+  for (let t = 0; t < 400; t += .5) { const m = play(t).monks; m.forEach((k, i) => { most[i] = Math.max(most[i], k.seen); }); least = Math.min(least, m[2].seen); }
+  assert.deepEqual(most, [1, 1, 1]); assert.equal(least, 1, '人物开关不会忽有忽无'); assert.equal(scenes[false].b.npcs.userData.empty(), false);
+  assert.match(readFileSync(new URL('../public/scene3d/sanchi-scene.js', import.meta.url), 'utf8'), /things: THINGS, play, lowPower/);
 });
