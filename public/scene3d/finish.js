@@ -185,6 +185,15 @@ export function fineTexture(n = 256) {
 //   #define FIN_CAST：金银照铸出来的样子（#783），和高精度件（carve-material.js）同一套算法，远近换的时候颜色接得上。要有 finFine（fineTexture()）。
 //     先把 finOpen 填好（1 空旷 … 0 凹处），finTone 回传的金色就已经有深有浅；再用 finMetal 上光，天要先过 finMirror。FIN_GILT 是金的底色，FIN_EARTH 是地上映回来的光
 export const FIN_UNPACK = 'float finUnpack(inout float v,float s){ float k=floor(v/s+.001); v-=k*s; return 1.-k/127.; }\n'; // 顶点着色器用：polish 的 pack 藏进去的压暗
+// 铸金：和 carve-material.js 的 castGold 同一条。cav 高低（0 凹处，1 最高），cloud 低频的云；凹处深褐、铸面微粗、棱上磨亮
+export const CAST_GLSL = `vec3 castGold(vec3 c,float cav,float cloud,out float rough){ float patina=smoothstep(.3,.7,cloud), burn=smoothstep(.42,.8,cav)*(.45+.75*patina), k=clamp(smoothstep(.1,.62,cav)*(.66+.44*patina)+.35*burn,0.,1.);
+  rough=mix(.62,.22,burn); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }`;
+// 近处的细纹：朝哪一面（finFace，世界坐标）就照哪一面铺，窝是圆的；边长先从位置算好，两面相接的那一条线上不会糊。
+// 一点里有两三个细窝就开始淡，再远就没有：远处、斜看都不闪。layer 0 宝石、1 金银；顺便填好 finBend
+export const DETAIL_GLSL = `uniform highp sampler2DArray finFine; vec3 finFace=vec3(0.,1.,0.);
+vec4 finDetail(vec3 p,float layer){ vec3 w=abs(finFace), gx=dFdx(p)*.71, gy=dFdy(p)*.71, q=p*.71+.37; bool level=w.y>max(w.x,w.z), side=w.x>w.z; float far=max(dot(gx,gx),dot(gy,gy));
+  vec4 b=level?textureGrad(finFine,vec3(q.xz,layer),gx.xz,gy.xz):side?textureGrad(finFine,vec3(q.zy,layer),gx.zy,gy.zy):textureGrad(finFine,vec3(q.xy,layer),gx.xy,gy.xy);
+  b=mix(vec4(.58,.5,.5,.5),b,1.-smoothstep(3e-5,3e-4,far)); vec2 g=(b.ba-.5)*2.; finBend=level?vec3(g.x,0.,g.y):side?vec3(0.,g.y,g.x):vec3(g,0.); return b; }`;
 export const FIN_GLSL = `
 uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=0., finDust=0.; vec3 finBend=vec3(0.), finRim=vec3(0.);
 #ifdef FIN_CAST
@@ -194,11 +203,12 @@ uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=
 #ifndef FIN_EARTH
 #define FIN_EARTH vec3(.30,.175,.075)
 #endif
-uniform highp sampler2DArray finFine; float finOpen=1.; vec3 finFace=vec3(0.,1.,0.);
-vec3 finCast(vec3 c,float high,float cloud){ // 凹处深褐、铸面微粗、棱上磨亮
-  float patina=smoothstep(.3,.7,cloud), cav=high*mix(.3,1.,smoothstep(.1,.75,finOpen)), burn=smoothstep(.42,.8,cav)*(.45+.75*patina), k=clamp(smoothstep(.1,.62,cav)*(.66+.44*patina)+.35*burn,0.,1.), top=max(c.r,max(c.g,c.b));
-  finRough=mix(.62,.22,burn); c=mix(c*mix(1.12,1.31,finGold),top*FIN_GILT,.9*finGold*(1.-smoothstep(.08,.18,c.b/top))); // 太黄的才改色；已经照远看调好的（佛塔）只跟着提亮
-  return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
+float finOpen=1.;
+${DETAIL_GLSL}
+${CAST_GLSL}
+vec3 finCast(vec3 c,float high,float cloud){ float top=max(c.r,max(c.g,c.b));
+  c=mix(c*mix(1.12,1.31,finGold),top*FIN_GILT,.9*finGold*(1.-smoothstep(.08,.18,c.b/top))); // 太黄的才改色；已经照远看调好的（佛塔）只跟着提亮
+  return castGold(c,high*mix(.3,1.,smoothstep(.1,.75,finOpen)),cloud,finRough); }
 // 映出来的天：地平线下是地上的暖光，天边一圈宫殿、树的暗影，遮住的地方映的是金自己
 vec3 finMirror(vec3 sky,vec3 R,float rough){ float w=.05+rough*.55, t=(R.y-.05)/(.10+rough*.3); return mix(FIN_EARTH,mix(vec3(.62,.40,.17),sky,smoothstep(.15,.7,finOpen)),smoothstep(-w,w,R.y))*(1.-.55*exp(-t*t)*(1.-rough*.6)); }
 // e：finMirror；amb：四周的光；lamp：灯的颜色；L：灯的方向
@@ -212,15 +222,11 @@ vec3 finTone(vec3 c,vec3 p){
   finSort(c); vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
   #ifndef FIN_LOW
     #ifdef FIN_CAST
-      // 朝哪一面就照哪一面铺，窝是圆的；边长先从位置算好，两面相接的那一条线上不会糊
-      vec3 w=abs(finFace), gx=dFdx(p)*.71, gy=dFdy(p)*.71, q=p*.71+.37; bool flat_=w.y>max(w.x,w.z), side=w.x>w.z; float layer=step(.5,max(finGold,finSilver)), far=max(dot(gx,gx),dot(gy,gy));
-      b=flat_?textureGrad(finFine,vec3(q.xz,layer),gx.xz,gy.xz):side?textureGrad(finFine,vec3(q.zy,layer),gx.zy,gy.zy):textureGrad(finFine,vec3(q.xy,layer),gx.xy,gy.xy);
-      b=mix(vec4(.58,.5,.5,.5),b,1.-smoothstep(3e-5,3e-4,far)); // 一点里有两三个细窝就开始淡，再远就没有：远处、斜看都不闪
-      vec2 g=(b.ba-.5)*2.; finBend=flat_?vec3(g.x,0.,g.y):side?vec3(0.,g.y,g.x):vec3(g,0.);
+      b=finDetail(p,step(.5,max(finGold,finSilver)));
     #else
       b=texture2D(finTex,uv*.71+.37); vec2 g=(b.ba-.5)*2.; finBend=vec3(g.x,.6*g.x+.8*g.y,g.y);
     #endif
-    finDust=smoothstep(.39,.5,length(g));
+    finDust=smoothstep(.39,.5,length(b.ba-.5)*2.);
   #endif
   float top=max(max(c.r,c.g),max(c.b,.001)), low=min(c.r,min(c.g,c.b))/top, metal=max(finGold,finSilver), cloud=a.r, vein=clamp(a.g*.75+b.g*.55,0.,1.);
   vec3 gem=c*(.62+.72*cloud);
@@ -253,31 +259,39 @@ export function single(geometry, material, dark, range, x = 0, y = 0, z = 0) {
   m.setMatrixAt(0, new T.Matrix4().makeTranslation(off, 0, 0)); m.position.set(x - off, y, z); return m;
 }
 
+// cast：压暗已经乘在颜色里、花纹的凹处也画成暗金的（忉利天），就照金色暗了多少当成凹处：亮的部分还原，暗的交给铸金那一套
+const CAVE = `finFace=finN; { float top=max(diffuseColor.r,diffuseColor.g); finSort(diffuseColor.rgb); if(finGold>.5&&finLamp<=0.){ finOpen=clamp(top/.68,.12,1.); diffuseColor.rgb*=mix(1.,.68/max(top,.08),.8*step(top,.68)); } }`;
 // 接到 three 自带的 MeshStandardMaterial 上；和别的 onBeforeCompile 可以叠着用（放在它们后面）
-export function dress(material, { low = false, bump = .11, glow = .16, tag = '' } = {}) {
+export function dress(material, { low = false, bump = .11, glow = .16, tag = '', cast = false } = {}) {
   const before = material.onBeforeCompile, tex = finishTexture();
   material.onBeforeCompile = (s, r) => {
-    before?.call(material, s, r); s.uniforms.finTex = { value: tex };
-    s.vertexShader = 'varying vec3 finP; varying float finTint;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    before?.call(material, s, r); s.uniforms.finTex = { value: tex }; if (cast) s.uniforms.finFine = { value: fineTexture() };
+    s.vertexShader = `varying vec3 finP; varying float finTint;${cast ? ' varying vec3 finN;' : ''}\n` + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 q=vec4(transformed,1.);
       #ifdef USE_INSTANCING
         q=instanceMatrix*q;
       #endif
-        finP=(modelMatrix*q).xyz; finTint=1.;
+        finP=(modelMatrix*q).xyz; finTint=1.;${cast ? `
+        finN=objectNormal;
+      #ifdef USE_INSTANCING
+        finN=mat3(instanceMatrix)*finN;
+      #endif
+        finN=mat3(modelMatrix)*finN;` : ''}
       #ifdef USE_INSTANCING
         finTint=.86+.22*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7); // 同样的构件也有明有暗
       #endif
       }`);
-    s.fragmentShader = `${low ? '#define FIN_LOW\n' : ''}varying vec3 finP; varying float finTint;\n${FIN_GLSL}` + s.fragmentShader
-      .replace('#include <roughnessmap_fragment>', 'float finLamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); diffuseColor.rgb=finTone(diffuseColor.rgb,finP)*finTint; float roughnessFactor=finRough;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(finGold,finSilver*.92)*(1.-min(1.,finLamp*2.)); diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*vec3(1.22,1.16,1.),vec3(1.)),metalnessFactor);')
+    s.fragmentShader = `${low ? '#define FIN_LOW\n' : ''}${cast ? '#define FIN_CAST\nvarying vec3 finN; ' : ''}varying vec3 finP; varying float finTint;\n${FIN_GLSL}` + s.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `float finLamp=max(0.,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-1.); ${cast ? CAVE : ''} diffuseColor.rgb=finTone(diffuseColor.rgb,finP)*finTint; float roughnessFactor=finRough;`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(finGold,finSilver*.92)*(1.-min(1.,finLamp*2.)); ' + (cast ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*vec3(1.22,1.16,1.),vec3(1.)),metalnessFactor);'))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal=normalize(normal-(viewMatrix*vec4(finBend,0.)).xyz*${bump.toFixed(3)}*(.35+.65*metalnessFactor));`)
+        normal=normalize(normal-(viewMatrix*vec4(finBend,0.)).xyz*${bump.toFixed(3)}*(.35+${cast ? '1.6' : '.65'}*metalnessFactor));`)
+      .replace('#include <lights_fragment_end>', cast ? '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.,finOpen,metalnessFactor);' : '#include <lights_fragment_end>') // 凹处映不到天
       // 薄边透光：宝石的边上亮一圈自己的颜色；宫殿自己也有一点光明
       .replace('#include <emissivemap_fragment>', `float finEdge=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.6);
-        totalEmissiveRadiance+=(diffuseColor.rgb*.35+finRim*1.9*finEdge)*${glow.toFixed(3)}*finClear+diffuseColor.rgb*(finLamp*.9+.03+.15*metalnessFactor);`);
+        totalEmissiveRadiance+=(diffuseColor.rgb*.35+finRim*1.9*finEdge)*${glow.toFixed(3)}*finClear+diffuseColor.rgb*(finLamp*.9+.03+${cast ? '.05' : '.15'}*metalnessFactor);`);
   };
-  const key = material.customProgramCacheKey?.bind(material); material.customProgramCacheKey = () => `finish${low}${bump}${glow}${tag}${before ? key?.() : ''}`;
+  const key = material.customProgramCacheKey?.bind(material); material.customProgramCacheKey = () => `finish${low}${bump}${glow}${tag}${cast ? 'cast' : ''}${before ? key?.() : ''}`;
   return material;
 }
 
