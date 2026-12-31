@@ -15,6 +15,6 @@ export default {
     { name: '6-inside', secs: 3.6, monk: { path: [[1.8, -52], [1.8, -58]], speed: 1.6 },
       cam: [{at: [3.4, 3, -43.6], look: [0, 3.6, -72], fov: 60}, {at: [2.8, 2.9, -49], look: [0, 4, -72], fov: 60}] },
     { name: '7-whole', secs: 4.4, monk: { path: [[0, 60], [0, 52]], speed: 1.8 },
-      cam: [{at: [8, 8, 76], look: [-2, 4, 10], fov: 56}, {at: [18, 42, 94], look: [-6, 0, 2], fov: 56}] },
+      cam: [{at: [19, 9, 68], look: [-4, 4, 10], fov: 56}, {at: [26, 42, 92], look: [-6, 0, 2], fov: 56}] },
   ],
 };

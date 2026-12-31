@@ -7,7 +7,7 @@ export default {
     { name: '2-city', secs: 3.4, monk: { path: [[0, 141], [0, 133]], speed: 1.9 },
       cam: [{at: [3.4, 2.7, 151], look: [0, 8, 110], fov: 62}, {at: [2.6, 2.5, 144], look: [0, 8.6, 110], fov: 62}] },
     { name: '3-hall', secs: 3.6, monk: { path: [[0, 41], [0, 33]], speed: 1.9 },
-      cam: [{at: [2.6, 3, 60], look: [-1, 9, 0], fov: 64}, {at: [1.8, 2.8, 53], look: [-1, 9.6, 0], fov: 64}] },
+      cam: [{at: [1, 3, 58], look: [-1, 9, 0], fov: 64}, {at: [1.8, 2.8, 53], look: [-1, 9.6, 0], fov: 64}] },
     { name: '4-inside', secs: 3.6, monk: { path: [[3.6, 14], [4.8, 8]], speed: 1.4 },
       cam: [{at: [-1.6, 3, 21], look: [1, 7, -8], fov: 62}, {at: [-1, 2.8, 17], look: [1, 8, -10], fov: 62}] },
     { name: '5-palace', secs: 3.4, monk: { path: [[3, -23], [2, -28.6]], speed: 1.6 },
