@@ -42,7 +42,7 @@ export function materials(uniforms, lowPower = false) {
   const make = (name, vert, frag, { extra = {}, ...rest } = {}) => { const m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...uniforms, ...extra }, vertexShader: vert, fragmentShader: frag, ...rest }); m.name = name; return m; };
   // 宝石和金属：shine 1 是金银，0 是花叶，中间是宝石；颜色超过 1 的自己发光
   const jewel = (kind) => make('jewel', `attribute float shine; attribute vec2 swap; varying vec2 vSwap; varying vec3 col; varying float sh,lit0; ${HEAD}${FIN_UNPACK}
-    void main(){ vec3 p=position,n=normal; col=color; sh=shine; lit0=finUnpack(sh); // 凹处有多空旷
+    void main(){ vec3 p=position,n=normal; col=color; sh=shine; lit0=finUnpack(sh,2.); // 凹处有多空旷
       #ifdef USE_INSTANCING_COLOR
       if(sh<.9) col*=instanceColor;
       #endif

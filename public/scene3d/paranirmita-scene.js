@@ -3,7 +3,7 @@
 // 近处全部在程序里拼，没有要下载的模型。天人还没有做，画面里也没有人形。人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, HALL, THRONE, SEATS, SEAT_R, SHRINES, KINDS, RANKS, POSTS, POST, LAKES, LAKE_R, LANE } from '../shared/paranirmita.js';
-import { createFinish, finishTexture, single } from './finish.js';
+import { createFinish, finishTexture, fineTexture, single } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rnd, seedAt, span } from './yama-forms.js';
 import { footMap } from './tushita-nature.js';
@@ -18,13 +18,13 @@ const SEVEN = [0xf0c060, 0xe6edf4, 0x5a78c0, 0xb9dbe2, 0xf7e6d0, 0xd05a5a, 0x7fb
 export async function buildScene({ scene, renderer, lowPower: low, signal, far: vista = true, first, more }) { // more()：殿、柱、坡上的都好了，先淡入，不等远景的图（#758）
   signal?.throwIfAborted(); seedAt(23);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'paranirmita';
-  const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog };
+  const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() } }, low), look = { background: scene.background, fog: scene.fog };
   scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [-.44, .62, .65], cast: .2, soft: .65 } }; scene.add(root); // ground：访客脚下的影子（#701）
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
   const sun = new T.DirectionalLight(0xffecd0, 1.7); sun.position.set(-.44, .62, .65); root.add(new T.HemisphereLight(0xeef0ff, 0xf0cba4, 2.0), sun); // 只照访客
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
-  const smooth = (m, ground = null, o = {}) => fin.polish(m.done(), { ground, refine: 0, shade: .34, voxels: 2.5e5, ...o });
+  const smooth = (m, ground = null, o = {}) => fin.polish(m.done(), { pack: ['shine', 0, 4], ground, refine: 0, shade: .5, voxels: 2.5e5, ...o });
   const place = (m, i, x, y, z, turn = 0, size = 1, hex) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, tone.setHex(hex)); };
   const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length); m.name = name; list.forEach((r, i) => place(m, i, ...r)); m.computeBoundingSphere(); root.add(m); return m; };
   const rest = async () => { await breathe(); signal?.throwIfAborted(); };
@@ -53,7 +53,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, far: 
   const quarter = [0, 1, 2, 3].map((k) => [HALL.x, HALL.y, HALL.z, k * Math.PI / 2]);
   both('hall', (f, fine) => F.hallFace(f, !fine), quarter, 0, (x, z, i, at) => { if (Math.hypot(at.x - HALL.x, at.z - HALL.z) < 26) return true; const a = Math.atan2(at.x - HALL.x, at.z - HALL.z) - i * Math.PI / 2; return Math.cos(a) > (Math.hypot(at.x - HALL.x, at.z - HALL.z) > 120 ? .75 : .5); }); await rest();
   const crown = [[HALL.x, HALL.y, HALL.z]]; both('crown', (f, fine) => F.hallCrown(f, !fine), crown, null, 260); await rest();
-  both('room', (f, fine) => F.hallRoom(f, !fine), crown, null, 78, { shade: .22 }); await rest();
+  both('room', (f, fine) => F.hallRoom(f, !fine), crown, null, 78, { shade: .42 }); await rest();
   { const m = single(smooth(F.throne(fin, low), 0), mat.gem, .94, .12, HALL.x, HALL.y, HALL.z); m.name = 'throne'; root.add(m); }
   both('seats', (f, fine) => F.seat(f, SEAT_R, 2.3, 12, !fine), SEATS.map(([x, z]) => [x, HALL.y, z]), 0, 60); await rest();
   const tops = root.children.filter((o) => /^crown/.test(o.name));

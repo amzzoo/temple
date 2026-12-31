@@ -4,6 +4,9 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 import { HEAVY } from './cost.mjs';
 export const VIEWS = { // 眼、看哪里、fov；世界坐标
+  tushita: [[66, 3, 60, 56, 6, 42, 55], [112, 12, 40, 142, 17, 2, 50], [57, 2.6, 52, 56, 5.4, 42, 55]],
+  nirmanarati: [[25, 4, -38, -12, 34, -96, 55], [-4, 2.5, -76, -14, 9, -104, 60]],
+  paranirmita: [[34, 11, 62, 0, 36, -30, 60], [7, 8.6, -10, 0, 13, -34, 60]],
   yama: [[9, 31.6, -139, 24, 36.2, -164, 46], [16.4, 29.7, -151.4, 19, 32.7, -156, 50], [19.95, 29.75, -155.63, 20.38, 30.35, -158.1, 58], [3, 17, 13, -2, 24, -16, 60], [10, 1.9, 104, 11, 6, 60, 60]],
 };
 const HERO = { yama: 'stupa', naga: 'throne' }, TYPES = { js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', html: 'text/html', css: 'text/css', wasm: 'application/wasm' };
@@ -18,12 +21,13 @@ const page = async (map, hero) => {
   return built;
 };
 export default async function ({ ev, send, shot, sleep, port, repo, args: [base, list, ...flags] }) {
-  const serve = http.createServer((q, s) => { const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(base, u.startsWith('/shared/') ? '' : 'public', u); fs.readFile(f, (e, d) => { s.writeHead(e && u !== '/none' ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] ?? 'application/octet-stream' }); s.end(e ? 'x' : d); }); }); await new Promise((ok) => serve.listen(3961, '127.0.0.1', ok));
+  const serve = http.createServer((q, s) => { const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(base, u.startsWith('/shared/') ? '' : 'public', u); fs.readFile(f, (e, d) => { s.writeHead(e && u !== '/none' ? 404 : 200, { 'content-type': u === '/none' ? 'text/html' : TYPES[f.split('.').pop()] ?? 'application/octet-stream' }); s.end(e ? 'x' : d); }); }); await new Promise((ok) => serve.listen(3961, '127.0.0.1', ok));
   const out = {};
   try {
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     for (const map of list.split(',')) for (const [who, p] of [['was', 3961], ['now', port], ...(flags.includes('cost') ? [['was', 3961], ['now', port]] : [])]) {
       const first = !out[map]?.[who]; await send('Page.navigate', { url: `http://127.0.0.1:${p}/none` }); await sleep(700); const hero = who === 'now' && first && flags.includes('pics') ? HERO[map] : null, r = (out[map] ??= {})[who] ??= { ms: [] };
+      if (await ev('location.port') !== String(p)) throw new Error('没有换到 ' + p);
       const b = await ev(`(${page})(${JSON.stringify(map)},${JSON.stringify(hero)}).catch(e=>String(e.stack))`); if (typeof b !== 'number') { console.log(map, who, '建不起来', b); continue; } r.build = b; await ev(`cl.show(${JSON.stringify(VIEWS[map][0])},null)`); await sleep(500);
       if (first && flags.includes('pics')) for (const [i, v] of VIEWS[map].entries()) { const q = await ev(`cl.show(${JSON.stringify(v)},null)`); if (q?.bad?.length || i === 0) console.log(map, who, i, JSON.stringify(q)); await shot(`${map}-${i}-${who}`); if (hero && i < 3) { const h = await ev(`cl.show(${JSON.stringify(v)},null,true)`); if (h?.bad?.length) console.log(JSON.stringify(h.bad)); await shot(`${map}-${i}-fine`); } }
       if (flags.includes('cost')) { const { elevation } = await import(pathToFileURL(path.join(repo, `shared/${map}.js`))).catch(() => ({})), ms = []; for (const [x, z, yaw] of HEAVY[map]) { const y = elevation?.(x, z) ?? 0, v = [x + Math.sin(yaw) * 6.5, y + 2.6, z + Math.cos(yaw) * 6.5, x, y + 1.6, z, 55]; await ev(`cl.show(${JSON.stringify(v)},{x:${x},y:${y},z:${z}})`); ms.push(await ev('cl.cost()')); } r.ms.push(ms); }

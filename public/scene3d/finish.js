@@ -66,7 +66,7 @@ function occlusion(P, ground, most) {
   };
 }
 // crease：两面夹角小于它就圆滑地接（度）；大于它的留住棱。shade：最暗处压掉几成。ground：地面的高（压暗底部），没有就 null。
-// pack: ['shine', 0]：压暗不乘进颜色，藏进这个属性（原来的数在 0–1 之间），着色器里用 finUnpack 解开（#783）。没过 polish 的照样读，就是不暗。
+// pack: ['shine', 0, 2]：压暗不乘进颜色，藏进这个属性（原来的数要小于第三个数），着色器里用 finUnpack 解开（#783）。没过 polish 的照样读，就是不暗。
 // refine：压暗在一条边的中间差得比这多，就把那条边切开；0 不切。颜色超过 1 的自己发光，不压；发光写在别的属性里的，用 glow: ['mat', 2] 说明是哪一个
 export const polish = (g, o) => atOnce(polishing(g, o));
 function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null, pack = null } = {}) {
@@ -131,7 +131,7 @@ function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, 
     else { if (used + 3 > index.length) index = longer(index, index.length * 2); index[used++] = a; index[used++] = b; index[used++] = c; }
   };
   yield; for (let t = 0; t < n; t++) { if ((t & 511) === 511) yield; const a = vert(t * 3), b = vert(t * 3 + 1), c = vert(t * 3 + 2); if (many + 3 > cap) { cap *= 2; vp = longer(vp, cap * 3); vn = longer(vn, cap * 3); ve = longer(ve, cap * E); vs = longer(vs, cap); mate = longer(mate, cap); } cut(a, b, c, deep); }
-  if (shut && hold >= 0) for (let v = 0; v < many; v++) ve[v * E + hold] += 2 * Math.round(127 * shade * Math.min(1, vs[v] * 1.25));
+  if (shut && hold >= 0) for (let v = 0; v < many; v++) ve[v * E + hold] += (pack[2] ?? 2) * Math.round(127 * shade * Math.min(1, vs[v] * 1.25));
   else if (shut && tint >= 0) for (let v = 0; v < many; v++) {
     const o = v * E + tint; if (Math.max(ve[o], ve[o + 1], ve[o + 2]) > 1) continue;
     const k = 1 - shade * Math.min(1, vs[v] * 1.25) * (lamp < 0 ? 1 : Math.max(0, 1 - ve[v * E + lamp] * 2)); ve[o] *= k; ve[o + 1] *= k; ve[o + 2] *= k;
@@ -184,7 +184,7 @@ export function fineTexture(n = 256) {
 // 一次取样顾到各个朝向：三个轴斜着投到同一张图上，不用三面各取一次
 //   #define FIN_CAST：金银照铸出来的样子（#783），和高精度件（carve-material.js）同一套算法，远近换的时候颜色接得上。要有 finFine（fineTexture()）。
 //     先把 finOpen 填好（1 空旷 … 0 凹处），finTone 回传的金色就已经有深有浅；再用 finMetal 上光，天要先过 finMirror。FIN_GILT 是金的底色，FIN_EARTH 是地上映回来的光
-export const FIN_UNPACK = 'float finUnpack(inout float v){ float k=floor(v*.5+.001); v-=k*2.; return 1.-k/127.; }\n'; // 顶点着色器用：polish 的 pack 藏进去的压暗
+export const FIN_UNPACK = 'float finUnpack(inout float v,float s){ float k=floor(v/s+.001); v-=k*s; return 1.-k/127.; }\n'; // 顶点着色器用：polish 的 pack 藏进去的压暗
 export const FIN_GLSL = `
 uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=0., finDust=0.; vec3 finBend=vec3(0.), finRim=vec3(0.);
 #ifdef FIN_CAST

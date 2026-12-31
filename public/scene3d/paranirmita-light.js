@@ -4,7 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { HALL, BOWL, LAKES, LAKE_R } from '../shared/paranirmita.js';
 import { PEEK } from './near-far.js';
-import { FIN_GLSL } from './finish.js';
+import { FIN_GLSL, FIN_UNPACK } from './finish.js';
 import { rnd, seedAt, TAU } from './yama-forms.js';
 import { glsl, OUT, HEAD, PLACE } from './tushita-light.js';
 
@@ -56,10 +56,10 @@ export function materials(uniforms, low) {
   const make = (name, vert, frag, { extra = {}, ...rest } = {}) => { const m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...uniforms, ...extra }, vertexShader: vert, fragmentShader: (low ? '#define FIN_LOW\n' : '') + frag, ...rest }); m.name = name; return m; };
   // 宝石、金银、花瓣合用一个（shine 和兜率天一样：1 金银、.5 宝石、0 花瓣、.62 刻莲花；加 2 的照每一件自己的颜色染；颜色超过 1 的自己发光）
   // PLAIN 远处用的，没有刻纹；SWAY 垂着的会轻轻晃；FLAP 蜂的翅；GIFT 送过来的，刚到的时候边上一线金光
-  const jewel = (name, ...defs) => { const d = defs.map((v) => `#define ${v}\n`).join(''); return make(name, `${d}attribute float shine; varying vec3 col,lp,ln; varying float kd; ${HEAD}
-    void main(){ vec3 p=position,n=normal; lp=position; ln=normal; col=color; kd=shine>1.5?shine-2.:shine;
+  const jewel = (name, ...defs) => { const d = defs.map((v) => `#define ${v}\n`).join(''); return make(name, `${d}attribute float shine; varying vec3 col,lp,ln; varying float fo,kd; ${HEAD}
+    ${FIN_UNPACK}void main(){ vec3 p=position,n=normal; lp=position; ln=normal; col=color; float sh=shine; fo=finUnpack(sh,4.); kd=sh>1.5?sh-2.:sh; if(kd<.8&&max(color.r,max(color.g,color.b))<=1.) col*=pow(vec3(fo),vec3(.8,1.,1.1)); // 金银的凹处在像素里算，别的照旧乘进颜色
       #ifdef USE_INSTANCING_COLOR
-        if(shine>1.5) col*=instanceColor;
+        if(sh>1.5) col*=instanceColor;
       #endif
       #ifdef USE_INSTANCING
         float ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*.3;
@@ -74,25 +74,27 @@ export function materials(uniforms, low) {
       #if defined(USE_INSTANCING)&&!defined(GIFT)
         col*=.94+.12*fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43.7);
       #endif
-    }`, `${d}varying vec3 col,lp,ln; varying float kd; ${HEAD}${FIN_GLSL}${AIR}
+    }`, `${d}#define FIN_CAST\n#define FIN_GILT vec3(1.2,.685,.21)\n#define FIN_EARTH vec3(.48,.31,.17)\nvarying vec3 col,lp,ln; varying float fo,kd; ${HEAD}${FIN_GLSL}${AIR}
     void main(){ if(wpos.y>peek.y-1.7){ ${PEEK} }
       vec3 V=normalize(cameraPosition-wpos),N=normalize(nrm); if(dot(N,V)<0.) N=-N; float dist=distance(cameraPosition,wpos);
-      float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02),metal=smoothstep(.75,.95,kd),soft=1.-smoothstep(.1,.4,kd),gem=1.-max(metal,soft); vec3 c0=col;
+      float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02),metal=smoothstep(.75,.95,kd),soft=1.-smoothstep(.1,.4,kd),gem=1.-max(metal,soft); finOpen=mix(mix(fo,1.,.2*metal),1.,step(.001,lamp)); finFace=N; vec3 c0=col;
       { float tile=step(.55,kd)*step(kd,.57); if(tile>.0){ vec2 q=vec2(lp.z*.9,atan(lp.y-13.,lp.x)*11.); q.x+=.5*mod(floor(q.y),2.); float x=fract(q.x)*2.-1.,y=fract(q.y),e=y-(1.-pow(max(0.,1.-x*x),.5))*.8,w=fwidth(q.y)*1.4+.03; vec3 a=mix(${glsl(0xc48d78)},${glsl(0xf0cdb6)},smoothstep(.0,.8,e)); a=mix(a,${glsl(0xa87468)},1.-smoothstep(-w,w,e)); a=mix(a,${glsl(0xe2ab58)},(1.-smoothstep(.05,.05+w,abs(e-.07)))*min(1.,.2/w)); c0=mix(a,c0,smoothstep(.35,1.2,w)); } } // 拱顶铺莲瓣瓦
       { float jali=step(.515,kd)*step(kd,.545); if(jali>.0){ vec3 g=normalize(ln+1e-5); vec2 q=vec2(dot(lp.xz,normalize(vec2(g.z,-g.x)+1e-5)),lp.y)*.95; vec2 e=fract(q+.5)-.5,o=fract(q)-.5; float r=length(e),t=length(o),w=fwidth(q.x)+fwidth(q.y)+.012,a=atan(e.y,e.x),bar=max(1.-smoothstep(.035,.035+w,abs(r-.44)),max(1.-smoothstep(.035,.035+w,abs(t-.44)),1.-smoothstep(-w,w,r-.20*(.7+.3*cos(a*8.))))); bar*=min(1.,.22/w); c0=mix(c0*(1.-.12*smoothstep(.3,.9,w)),${glsl(0xe9cfae)}*.62,bar); lamp*=1.-bar; } } // 亮着的窗：莲花透格
-      #ifndef PLAIN
+      #ifdef PLAIN
+        finSort(col); if(metal>.5) c0=finCast(col,.58,.5); // 远处的金银照近处的平均
+      #else
         float pale=smoothstep(.5,.75,min(col.r,min(col.g,col.b))/max(max(col.r,col.g),max(col.b,.01)));
-        c0=mix(finTone(c0,wpos),c0,min(1.,soft+step(.515,kd)*step(kd,.57)+step(.001,lamp)+pale*gem*.86+smoothstep(120.,340.,dist)));
+        c0=mix(finTone(c0,wpos),c0,min(1.,soft+step(.515,kd)*step(kd,.57)+step(.001,lamp)+pale*gem*.86+smoothstep(120.,340.,dist)*(1.-metal)));
         #ifndef FIN_LOW
-          N=finTurn(N,(.05+.12*metal)*(1.-soft)*(1.-smoothstep(30.,120.,dist)));
+          N=finTurn(N,(.05+.25*metal)*(1.-soft)*(1.-smoothstep(30.,120.,dist)));
           { float cut=step(.58,kd)*step(kd,.7)*(1.-smoothstep(26.,64.,dist)); if(cut>.0){ vec3 g=normalize(ln); vec2 q=vec2(dot(lp.xz,normalize(vec2(g.z,-g.x)+1e-5)),lp.y)/1.5,e=vec2(fract(q.x+.5),fract(q.y))-.5; float r=length(e),a=atan(e.y,e.x),pt=.36*(.76+.24*cos(a*8.)),w=.02+fwidth(q.y)*1.5;
             float hi=(1.-smoothstep(-w,w,r-pt))*(.45+1.6*r)*(1.-.5*smoothstep(.75,1.,abs(sin(a*4.))))+.7*(1.-smoothstep(.06,.06+w,r))+.6*(1.-smoothstep(.014,.014+w,abs(r-.43)))+.8*(1.-smoothstep(.10,.10+w,1.-abs(e.x)-abs(e.y)));
             N=mix(N,finCarve(N,wpos,hi*.04),cut); c0*=1.-cut*.32*(1.-clamp(hi,0.,1.)); } }
         #endif
       #endif
       vec3 R=reflect(-V,N); vec4 H=core(wpos); float nv=max(dot(N,V),0.),fr=pow(1.-nv,4.),nl=dot(N,LAMP),key=max(nl*.86+.14,0.),hot=pow(max(dot(R,LAMP),0.),mix(26.,60.,metal)),warm=max(dot(N,H.xyz)*.8+.2,0.)*H.w;
-      vec3 c=c0*(around(N)+${glsl(0xfff3e0)}*key*.84+${glsl(0xffcf8c)}*warm*.52+${glsl(0xffd9a2)}*inside(wpos)*.52); c=mix(c,c0*mirror(R)*.98+c0*hot*1.1+c*.26+c0*pow(max(dot(R,H.xyz),0.),10.)*H.w*1.1,metal*.88);
-      c+=gem*(c0*.09+mirror(R)*(.035+.36*fr)+hot*.26)+soft*c0*(.10+.34*max(0.,-nl)+.24*pow(1.-nv,2.))+c0*lamp*1.5;
+      vec3 c=c0*(around(N)+${glsl(0xfff3e0)}*key*.84+${glsl(0xffcf8c)}*warm*.52+${glsl(0xffd9a2)}*inside(wpos)*.52); if(metal>.5) c=finMetal(c0,N,V,finMirror(heaven(vec3(R.x,max(R.y,.02),R.z)),R,finRough),around(N),vec3(1.28,1.12,.86),LAMP)+c0*(${glsl(0xffcf8c)}*warm*.55+${glsl(0xffd9a2)}*inside(wpos)*.2+pow(max(dot(R,H.xyz),0.),10.)*H.w*1.1)*mix(.4,1.,finOpen); // 金银：和高精度件同一套（finish.js），再加大殿照过来的光
+      c+=gem*(c0*.09+(mirror(R)*(.035+.36*fr)+hot*.26)*mix(.35,1.,fo))+soft*c0*(.10+.34*max(0.,-nl)+.24*pow(1.-nv,2.))+c0*lamp*1.5;
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true }); };
 
   // 地：近看一朵一朵，远看一圈一圈；路是白玉，嵌金线和莲

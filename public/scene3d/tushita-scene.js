@@ -4,7 +4,7 @@
 // 人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, PALACE, WALL, WALL_OUT, wallRing, TOWER, BASIN, CANAL, canalAngle, around, FLOWER_AT, FLOWER_POOL, PILLAR_AT, PILLAR_R, THRONE, TENT_POSTS, MANI, MANI_POSTS, TREES, SHORE, FAR_FROM } from '../shared/tushita.js';
-import { createFinish, finishTexture } from './finish.js';
+import { createFinish, finishTexture, fineTexture } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rgb, rnd, seedAt, span } from './yama-forms.js';
 import { AIR, EIGHT, HEAD, OUT, materials, dome, clouds, glows, petals, incense } from './tushita-light.js';
@@ -19,13 +19,13 @@ const NICHES = [0xf4eee2, 0xc3d6df, 0xf1e2c0, 0xc9d9d2]; // 垣面的龛：白�
 export async function buildScene({ scene, renderer, lowPower: low, signal, first }) {
   signal?.throwIfAborted(); seedAt(11);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'tushita';
-  await fin.rest(); const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog };
+  await fin.rest(); const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() } }, low), look = { background: scene.background, fog: scene.fog };
   await fin.rest(); scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [-.40, .60, .69], cast: .3, soft: .5 } }; scene.add(root); // ground：访客脚下的影子（#701）照它贴着坡
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
   const soft = new T.DirectionalLight(0xfff1da, 1.7); soft.position.set(-.40, .60, .69); root.add(new T.HemisphereLight(0xf2f7ff, 0xd9c2b4, 1.9), soft); // 只照访客
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
-  const smooth = (g, ground = null, o = {}) => fin.smooth(g, { ground, refine: 0, shade: .7, voxels: 2.5e5, ...o });
+  const smooth = (g, ground = null, o = {}) => fin.smooth(g, { pack: ['shine', 0, 4], ground, refine: 0, shade: .78, voxels: 2.5e5, ...o });
   // 同样的构件一次画：list = [x, y, z, 转角, 大小 或 [宽, 高, 深], 颜色]
   const many = (name, geometry, material, list) => {
     const m = new T.InstancedMesh(geometry, material, list.length); m.name = name;

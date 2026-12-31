@@ -3,7 +3,7 @@
 // 全部在程序里拼，没有要下载的模型。天人还没有做。人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西（变化出来的会让开）。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, HALL, HALL_POSTS, VAULT, VAULT_POSTS, TOWER, CLOUD, GROVES, TREES, FAR_FROM } from '../shared/nirmanarati.js';
-import { createFinish, finishTexture } from './finish.js';
+import { createFinish, finishTexture, fineTexture } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rnd, seedAt, span } from './yama-forms.js';
 import { footMap, tree } from './tushita-nature.js';
@@ -20,13 +20,13 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   signal?.throwIfAborted(); seedAt(11);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, shower = { value: new T.Vector4(0, 0, 9, 0) }, root = new T.Group(); root.name = 'nirmanarati';
   const steps = { value: Array.from({ length: STEPS }, () => new T.Vector4(0, 0, -99, 0)) };
-  await fin.rest(); const mat = materials({ peek, clock, steps, grain: { value: noiseTexture() }, finTex: { value: finishTexture() } }, low), look = { background: scene.background, fog: scene.fog, before: scene.onBeforeRender };
+  await fin.rest(); const mat = materials({ peek, clock, steps, grain: { value: noiseTexture() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() } }, low), look = { background: scene.background, fog: scene.fog, before: scene.onBeforeRender };
   await fin.rest(); scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [-.46, .55, .70], cast: .22, soft: .6 } }; scene.add(root); // ground：访客脚下的影子（#701）
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
   const soft = new T.DirectionalLight(0xffeed6, 1.7); soft.position.set(-.46, .55, .70); root.add(new T.HemisphereLight(0xf2f7ff, 0xe6cdbd, 2.0), soft); // 只照访客
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0, turn = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); m.rotation.y = turn; root.add(m); return m; };
-  const smooth = (g, ground = null, o = {}) => fin.smooth(g, { ground, refine: 0, shade: .6, voxels: 2.5e5, ...o });
+  const smooth = (g, ground = null, o = {}) => fin.smooth(g, { pack: ['shine', 0, 4], ground, refine: 0, shade: .6, voxels: 2.5e5, ...o });
   const place = (m, i, x, y, z, turn = 0, size = 1, hex) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, tone.setHex(hex)); };
   const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length); m.name = name; list.forEach((v, i) => place(m, i, ...v)); m.computeBoundingSphere(); root.add(m); return m; };
   // 倒影：同样的位置、同样的排法，翻到地底下画（nirmanarati-light.js 的 FLIP）。先画地上的，再画倒影，再画天，最后盖上宝地
@@ -46,12 +46,12 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   // ---------- 几座宫殿 ----------
   // 圆殿、拱堂立在地上；方塔、重阁浮在空中，底映在宝地里
   const big = async (name, make, x, y, z, turn, r) => {
-    await fin.rest(); const body = make(fin, low, false); await fin.rest(); const near = add(name, await smooth(body, y ? null : 0, { shade: .28 }), mat.gem, x, 0, z, turn); await fin.rest(); const plain = low ? null : make(rough, true, false);
+    await fin.rest(); const body = make(fin, low, false); await fin.rest(); const near = add(name, await smooth(body, y ? null : 0, { shade: .44 }), mat.gem, x, 0, z, turn); await fin.rest(); const plain = low ? null : make(rough, true, false);
     if (!low) pair(near, add(name + '-far', plain, mat.plain, x, 0, z, turn), x, z, r);
     under(near, mat.under, low ? make(rough, true, true) : plain).name = name + '-under'; await breathe(); signal?.throwIfAborted();
   };
   await big('hall', F.hall, HALL.x, 0, HALL.z, 0, 92); await big('vault', F.vault, VAULT.x, 0, VAULT.z, -VAULT.turn, 80); await big('tower', F.tower, TOWER.x, 1, TOWER.z, Math.PI / 10, 88);
-  const cloud = add('cloud', await smooth(F.cloudPalace(rough, true), null, { shade: .28 }), mat.gem, CLOUD.x, CLOUD.y, CLOUD.z), mist = F.cloudPalace(rough, false); await fin.rest(); under(cloud, mat.under, mist);
+  const cloud = add('cloud', await smooth(F.cloudPalace(rough, true), null, { shade: .44 }), mat.gem, CLOUD.x, CLOUD.y, CLOUD.z), mist = F.cloudPalace(rough, false); await fin.rest(); under(cloud, mat.under, mist);
   // 正中的大莲：人走近就开
   const lotus = many('great-lotus', F.greatLotus(low ? rough : fin, low), mat.lotus, [[HALL.x, 0, HALL.z]]); lotus.geometry.setAttribute('grow', new T.InstancedBufferAttribute(new Float32Array([1]), 1)); const lotusUnder = under(lotus, mat.lotusUnder);
 
