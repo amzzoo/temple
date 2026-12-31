@@ -1,0 +1,71 @@
+# 在 GitHub 的机器上开 Chrome 拍图（没有显卡，软件画）。拍什么写在 scripts/ci/list.json，说明见 docs/ci-shots.md。
+# 只在 ci/shots、ci/shots-* 推送时跑，不合进 main；不用任何 secret，绝不用自托管的 runner。
+name: Shots
+
+on:
+  push:
+    branches: ['ci/shots', 'ci/shots-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      shots: ${{ steps.plan.outputs.shots }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - id: plan
+        run: node scripts/ci/plan.mjs
+
+  shots:
+    needs: plan
+    if: needs.plan.outputs.shots != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shots) }}
+    name: shots ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+          path: site
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+        working-directory: site
+      - name: 装 Mesa（llvmpipe、lavapipe 才要）
+        if: matrix.gl != 'swiftshader'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libegl1 libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers
+      - name: 拍
+        env:
+          JOB: ${{ matrix.job }}
+        run: |
+          google-chrome --version; git -C site log -1 --format='网站 %h %s'
+          node scripts/ci/shots.mjs site out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-${{ matrix.name }}
+          path: out/
+          retention-days: 3
+          if-no-files-found: warn
