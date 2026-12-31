@@ -112,7 +112,7 @@ node --test test/sumeru.test.js test/sumeru-scene.test.js test/ground-shadow.tes
 
 材质号的意思写在 `scripts/sumeru.py` 开头。墙、栏、树的模型只标「甲」「乙」，颜色由 `sumeru-forms.js` 的 `PAIRS` 决定，换一对不用重做模型。没有存 .blend：模型全由脚本算出来，源文件就是脚本。
 
-走近时的高精度多罗树（#783，还没接进场景）：`tree-hero.js` 的 `tala`，见 [trayastrimsa.md](trayastrimsa.md)「高精度的行树」。
+走近时的高精度多罗树（#783）：`tree-hero.js` 的 `tala`，11 米换上最近的 3 棵；原来的那几棵由 `sumeru-field.js` 照换了多少淡出，见 [trayastrimsa.md](trayastrimsa.md)「高精度的行树」。
 
 ## 改过几轮
 

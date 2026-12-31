@@ -99,7 +99,7 @@
 
 ## 高精度的昼度树（#783，整个清单第一件）
 
-走近时换上的一棵。形体 `day-carve.js`（只算数字，worker 里跑），材质 `day-material.js`，入口 `day-hero.js`。**还没有接进场景**，换档在 feat/hero-lod。
+走近时换上的一棵。形体 `day-carve.js`（只算数字，worker 里跑），材质 `day-material.js`，入口 `day-hero.js`。`trayastrimsa-scene.js` 用 `hero.js` 的 `planted` 登记：36 米换上、42 米换回；它重，在旁边时只留这一件（`alone`）。远看的花云改成同样五种花色（`tree-far.js` 的 `DAY_FAR`）。
 
 | 做成什么 | 依据 | |
 |---|---|---|
@@ -124,7 +124,7 @@
 
 ## 高精度的行树（#783）
 
-走近时换上的七宝行树，忉利天、兜率天、须弥山共用一套写法，三种外形：`row`（忉利天，照 `treeWood`＋`treeCrown`）、`grove`（兜率天，照 `tushita-nature.js` 的 `tree`）、`tala`（须弥山的多罗树）。形体 `tree-carve.js`（只算数字，worker 里跑），材质 `tree-material.js`，入口 `tree-hero.js`。**还没有接进场景**，换档在 feat/hero-lod。
+走近时换上的七宝行树，忉利天、兜率天、须弥山共用一套写法，三种外形：`row`（忉利天，照 `treeWood`＋`treeCrown`）、`grove`（兜率天，照 `tushita-nature.js` 的 `tree`）、`tala`（须弥山的多罗树）。形体 `tree-carve.js`（只算数字，worker 里跑），材质 `tree-material.js`，入口 `tree-hero.js`。三处都接上了：忉利天 12 米换上、最近的 3 棵；兜率天 20 米、2 棵；须弥山 11 米、3 棵。原来的粗树颜色不往平均色拉，只让叶子自己亮一点，免得发浑。
 
 **配对（经）**，长阿含卷二十（T01n0001）一对一对核过，测试照这句拆开来比：
 

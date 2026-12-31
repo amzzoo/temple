@@ -158,12 +158,21 @@ Node 里建一处最长的一段，毫秒，前 → 后；24 个场景的指纹�
 
 1. 原来那件的材质要认得换：石头这类自己写的着色器加 `HERO_VERT`、`HERO_FRAG` 和 `heroUniforms()`；忉利天的 `mat.stone`、`mat.leaf` 已经有了（`materials({ …, heroes })`）。
 2. 高精度的写成单独的模组，`load` 里动态 `import`，进门不会下载。只算数字的部分放进不碰画面的模组，用 `away(档名, 函数, …参数)` 在 worker 里算。
-3. 只有一件的（树、御座）、照 `buildHero(T)`／`build(T)` 写的（#733）用 `solo`：
-   `load: async ({ tier, uniforms }) => { const m = await import('./day-tree-hero.js'); return solo(tier === 'hero' ? m.buildHero : m.build, { x, z }, uniforms); }`
-   `buildHero` 是一口气做完的，超过 8 毫秒就先把几何算好放进 worker。
-4. `heroes.add({ key, spots, preload, near, far, free, tiers, load })`，每格 `heroes.update(tms, focus, camera)`，离开时 `heroes.dispose()`。`near < far < preload < free`。
+3. 登记有现成的写法，照最近的一种抄：
+   - `whole`：整座的一件（佛塔、宝座）。`was` 是给出原来那几件网格的函数，`reach` 是圈多大。
+   - `planted`：一棵一个 `spot` 的（行树、昼度树）。默认只圈树脚 5 厘米，不会圈到旁边的东西。
+   - `solo`：自己写 `load` 时，把 `buildHero(T)` 做好的一件摆到位。
+   - 须弥山那种自己挑实例的，`createField(group, fine)` 加 `hero: true`。
+4. `heroes.add({ key, spots, near, far, tiers, load })`，每格 `heroes.update(tms, focus, camera)`，离开时 `heroes.dispose()`。`preload` 不写就照走路的快慢提前 15 秒（手机 22 秒）；要自己写就 `near < far < preload < free`。`tiers` 的 `faces` 要照实写，预算靠它。很重的一件加 `alone: true`：它在旁边时别的都换回去。
 5. 外框和原来的一样大（轮廓不跳），不伸进能走的地方：照 `test/hero.test.js` 试点那几条加测试。
 6. `scripts/shots/hero.mjs` 加机位，拍「原来／高精度」对比图，量面数和毫秒。
+
+**换的时候不顿、不跳：**
+
+- 编译好以后，每个形体先用权重 0 各画一格，贴图一层一层传给显卡（`warm.js`）。不然第一次换上会顿几十毫秒。
+- 全部换完，原来的那几件不再送去画（`layers.mask = 0`），面数从预算里扣掉；手机上的佛塔因此放得下。
+- **原来的颜色只调整体明暗，不往高精度的平均色拉。** 蓝和金平均起来是灰紫，看着浑；用干净的本色，换的时候反而自然。黄的花不要走金的公式，会发橄榄绿。
+- 形体在访客的机器上算（`worker`），不存成档：一件的程序压缩后二十几 KB，存成形体要一 MB 多。
 
 **法线贴图从同一条公式来**（试点 `stairs-carve.js`）：花纹写成高低的公式，形体照它凸出来，细的地方算成斜率、凹处的暗、磨亮的边三样，存进一叠贴图（`DataArrayTexture`）。没有图档，两边一定对得上；形体的法线用没雕以前的底面，明暗全交给贴图。切线不用存，着色器从相邻的点算。
 
