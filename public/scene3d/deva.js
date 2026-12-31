@@ -30,7 +30,7 @@ const PLACE = `vec4 still=vec4(position,1.), now=row(${MORE}), here=row(${LAST})
 vHem=transformed.y-here.z;`;
 const WORLD = `#include <project_vertex>
 wpos=(modelMatrix*vec4(transformed,1.)).xyz;
-if(cloth&&vPar.z>.5&&position.y>1.02){ vec4 q=projectionMatrix*vec4(mvPosition.xyz*(1.-(vPar.z>.9?lift.x:lift.y)/length(mvPosition.xyz)),1.); gl_Position.z=q.z/q.w*gl_Position.w; } // 披帛搭在衣外面：往镜头让两厘米多（光着臂的天子四厘米），不和袖子抢`;
+if(cloth&&vPar.z>.5&&position.y>1.02){ vec4 q=projectionMatrix*vec4(mvPosition.xyz*(1.-(vPar.z>.9?lift.x:lift.y)/length(mvPosition.xyz)),1.); gl_Position.z=q.z/q.w*gl_Position.w; } // 披帛搭在衣外面：往镜头让两厘米多（光着臂的天子六厘米），不和袖子抢`;
 
 const HAIRLINE = [[-.12, .010], [-.050, .016], [-.022, .034], [-.006, .062], [-.002, .098], [.008, .118], [.026, .121], [.034, .110], [.037, .086], [.043, .086], [.050, .110], [.060, .134], [.074, .152], [.088, .168], [.135, .176]]; // 发际从侧面看的 [前后, 高低]：后颈、耳后、鬓角、太阳穴、额（draft.py 的 LINE）
 const round = (l) => [l[0], ...l.slice(1).flatMap((b, i) => [.25, .75].map((t) => [0, 1].map((k) => +(l[i][k] * (1 - t) + b[k] * t).toFixed(5)))), l.at(-1)], EDGE = round(HAIRLINE);
@@ -150,7 +150,7 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
   async function dressUp(k, deck, d, lod, level) {
     const g = person(deck, d.look.who, level), o = new T.BufferGeometry(), at = deck.head, mark = at.marks[d.look.who], table = nearest(partTable(g.parts, d.look), 4, g.parts.length); spent.push(table);
     o.setIndex(new T.BufferAttribute(g.index, 1)); o.setAttribute('position', new T.BufferAttribute(g.position, 3)); o.setAttribute('normal', new T.BufferAttribute(g.normal, 4, true)); o.setAttribute('rest', new T.BufferAttribute(g.rest, 3)); for (const n of ['mark', 'bone', 'weight']) o.setAttribute(n, new T.BufferAttribute(g[n], 4));
-    const v = (value) => ({ value }), own = { folds: k.folds, lift: { value: new T.Vector2(k.sex === 'lord' ? .042 : .0229, .0054).multiplyScalar(TALL) }, parts: v(table), who: v(d.i), faceAt: v(new T.Vector4(...at.faces[d.look.who])), look: v(new T.Vector4(...mark.x, d.look.beard ?? 0, 0)), mouth: v(new T.Vector2(mark.m, 0)), ball: v(new T.Vector3(...mark.ball)), bend: v(new T.Vector3(...mark.bend)), up: v(mark.up), dn: v(mark.dn), band: v((d.look.band ?? BAND).map((c) => new T.Vector3(...c))), weave: v(d.look.weave ?? WEAVE), lady: v(/^(woman|naga)/.test(d.look.who) ? 1 : 0) };
+    const v = (value) => ({ value }), own = { folds: k.folds, lift: { value: new T.Vector2(k.sex === 'lord' ? .065 : .0229, .0054).multiplyScalar(TALL) }, parts: v(table), who: v(d.i), faceAt: v(new T.Vector4(...at.faces[d.look.who])), look: v(new T.Vector4(...mark.x, d.look.beard ?? 0, 0)), mouth: v(new T.Vector2(mark.m, 0)), ball: v(new T.Vector3(...mark.ball)), bend: v(new T.Vector3(...mark.bend)), up: v(mark.up), dn: v(mark.dn), band: v((d.look.band ?? BAND).map((c) => new T.Vector3(...c))), weave: v(d.look.weave ?? WEAVE), lady: v(/^(woman|naga)/.test(d.look.who) ? 1 : 0) };
     const mesh = new T.Mesh(o, material(shared, own, air)); Object.assign(mesh, { name: `deva-${d.who}-${lod}`, frustumCulled: false, castShadow: false, receiveShadow: false }); mesh.raycast = () => {}; await rest(); d.sets[lod] = await warm(mesh);
   }
   async function fetchSex(k) { // 中、远两档和贴图
