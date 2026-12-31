@@ -21,9 +21,9 @@ export const REPLACES = { row: ['tree-trunk', 'tree-crown'], grove: ['trees', 't
 export const PARTS = ['wood', 'leaf', 'flower', 'fruit'];
 
 // 数字 → 几何；几棵树共用
-function shapes(T, made, low) {
+export function shapes(T, made, low, parts = PARTS) {
   const { size, layers, data } = made.map, map = new T.DataArrayTexture(data, size, size, layers); Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 8, needsUpdate: true });
-  const kit = {}; for (const k of PARTS) {
+  const kit = {}; for (const k of parts) {
     const p = made.parts[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2)); g.setAttribute('aKind', new T.BufferAttribute(p.kind, 4)); g.setIndex(new T.BufferAttribute(p.index, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
     kit[k] = { g, n: 1 }; const c = made.crowds[k]; if (!c) continue;
     g.setAttribute('aMark', new T.InstancedBufferAttribute(c.mark, 4, true)); g.setAttribute('aKin', new T.InstancedBufferAttribute(c.kin, 1)); kit[k].n = c.kin.length; kit[k].at = new T.InstancedBufferAttribute(c.at, 16);

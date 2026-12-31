@@ -28,11 +28,12 @@ const COUNT = { // 一棵画多少：叶、花、果，和小枝几根
   grove: [{ twigs: 126, leaves: 1930, flowers: 32, fruits: 20 }, { twigs: 60, leaves: 1290, flowers: 14, fruits: 10 }],
 };
 
-let seed = 1; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }, span = (a, b) => a + (b - a) * rnd();
+let seed = 1; export const reseed = (n) => { seed = n; }; // 昼度树（day-carve.js）也用这几样
+export const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }; export const span = (a, b) => a + (b - a) * rnd();
 // 经过每个点的顺滑的线，[x, y, z, 半径]
-const flow = (P, t) => { const s = clamp(t) * (P.length - 1), i = min(P.length - 2, Math.floor(s)), f = s - i, at = (k) => P[clamp(k, 0, P.length - 1)], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return b.map((_, k) => (k === 3 ? mix(b[3], c[3], f) : .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3))); };
+export const flow = (P, t) => { const s = clamp(t) * (P.length - 1), i = min(P.length - 2, Math.floor(s)), f = s - i, at = (k) => P[clamp(k, 0, P.length - 1)], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return b.map((_, k) => (k === 3 ? mix(b[3], c[3], f) : .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3))); };
 const line = (P, n) => Array.from({ length: n + 1 }, (_, i) => flow(P, i / n));
-const limb = (m, P, n, sides, ink, ao) => { const L = line(P, n); m.tube(L.map((p) => p.slice(0, 3)), L.map((p) => p[3]), ink, sides, { ao }); };
+export const limb = (m, P, n, sides, ink, ao) => { const L = line(P, n); m.tube(L.map((p) => p.slice(0, 3)), L.map((p) => p[3]), ink, sides, { ao }); };
 // 一圈箍：两道细线夹一道鼓出来的，朝 d
 function collar(m, p, d, r, h, n, low) {
   const y = unit(d), x = unit(cross(y, abs(y[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), P = low ? new Profile(r * .96, -h, worn).to(r * 1.2, 0).to(r * .96, h) : new Profile(r * .96, -h, worn).to(r * 1.1, -h * .9).to(r * 1.1, -h * .62).bow(0, h * 1.24, r * .13, 3).to(r * 1.1, h * .9).to(r * .96, h);
@@ -76,7 +77,7 @@ function fan(low) {
 }
 
 // 摆在哪里：根的位置 o、往哪里长 y、面朝哪里 z、多大 s；mark = 朝树冠外的方向、有多暗；kin = 哪一枝的（众宝树一枝一种）
-class Crowd {
+export class Crowd {
   constructor() { this.m = []; this.mark = []; this.kin = []; }
   put(o, y, z, s, out, ao, kin) { y = unit(y); const x = unit(cross(y, z)), n = cross(x, y); this.m.push(...mul(x, s), 0, ...mul(y, s), 0, ...mul(n, s), 0, ...o, 1); this.mark.push(...unit(out).map((v) => round(v * 127)), round(clamp(ao) * 127)); this.kin.push(kin); }
   done() { return { at: new Float32Array(this.m), mark: Int8Array.from(this.mark), kin: Uint8Array.from(this.kin) }; }
