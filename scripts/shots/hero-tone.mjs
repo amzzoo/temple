@@ -70,6 +70,6 @@ export default async function ({ ev, send, sleep, port, args }) {
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/none` }); await sleep(800); const low = args.includes('low'), pick = args.find((a) => a.split(',').every((k) => LIST[k]))?.split(','), key = args.find((a) => a.startsWith('key='))?.slice(4).split(','), t0 = Date.now();
   for (const place of pick ?? Object.keys(LIST)) {
     console.log(place, low ? '手机' : '一般', '建', await ev(`(${page})(${JSON.stringify(place)},${low}).catch(e=>String(e.stack))`), '毫秒，第', Math.round((Date.now() - t0) / 1000), '秒');
-    for (const [k, c] of Object.entries(LIST[place]).flatMap(([k, l]) => [l].flat().map((c) => [k, c]))) if (Date.now() - t0 > 105000) { console.log('  时间到，没量：', k); } else if (!key || key.includes(k)) for (const line of await ev(`ht.one(${JSON.stringify(k)},${JSON.stringify(c)}).catch(e=>[String(e.stack)])`)) console.log(' ', line);
+    for (const [k, c] of Object.entries(LIST[place]).flatMap(([k, l]) => [l].flat().map((c) => [k, c]))) if (Date.now() - t0 > 290000) { console.log('  时间到，没量：', k); } else if (!key || key.includes(k)) for (const line of await ev(`ht.one(${JSON.stringify(k)},${JSON.stringify(c)}).catch(e=>[String(e.stack)])`)) console.log(' ', line);
   }
 }
