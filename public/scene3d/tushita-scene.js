@@ -77,7 +77,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const palace = F.crownPalace(fin, low); await fin.rest(); add('palace', await smooth(palace.geometry, 0, { shade: .55 }), mat.gem, P.x, P.y, P.z);
   if (!low) pair(root.getObjectByName('palace'), add('palace-far', F.crownPalace(rough, true).geometry, mat.plain, P.x, P.y, P.z), 80);
   // 垣上的行树（经「五百億龍王圍繞此垣，一一龍王雨五百億七寶行樹，莊嚴垣上」）和地上的行树
-  await fin.rest(); many('wall-trees', N.tree(low ? 11 : 17, 3), mat.leaf, crown).renderOrder = 1;
+  await fin.rest(); many('wall-trees', N.tree(low ? 8 : 17, 3), mat.leaf, crown).renderOrder = 1;
   const grove = TREES.map(([x, z], i) => { const s = 1.5 + .3 * rnd(); return [x, elevation(x, z) - .3, z, rnd() * TAU, [s, s * 1.05, s], GROVE[(i * 3) % 7][1]]; }), stems = Float32Array.from(grove.flatMap((_, i) => rgb(GROVE[(i * 3) % 7][0]))), stemmed = (g) => { g.setAttribute('stem', new T.InstancedBufferAttribute(stems.slice(), 3)); return g; }; heroic(mat.leaf, fine, false);
   await fin.rest(); pair(many('trees', stemmed(N.tree(low ? 40 : 112, 7, 9)), mat.leaf, grove), many('trees-far', stemmed(N.tree(low ? 26 : 44, 4, 9)), mat.leaf, grove), low ? 30 : 70);
   await breathe(); signal?.throwIfAborted();
