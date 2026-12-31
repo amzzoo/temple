@@ -266,7 +266,8 @@ const NEXT = {
   nalanda: { map: 'mountain', near: (p) => Object.values(WORLD.objects).some((o) => o.to === 'mountain' && Math.hypot(p.x - o.x, p.z - o.z) < 45) },
   mountain: [{ map: 'sumeru', near: (p) => Math.hypot(p.x - WORLD.objects.toSumeru.x, p.z - WORLD.objects.toSumeru.z) < 40 }, // 走路约 17 秒
     { map: 'foguang', near: (p) => p.x < -80 }, // 过了云顶塔，往西边山路走
-    { map: 'samye', near: (p) => p.x > 134 }, // 到了藏寺前院
+    { map: 'samye', near: (p) => p.x > 134 && p.z > 7 }, // 到了藏寺前院
+    { map: 'vaidurya', near: (p) => p.x > 144 && p.z <= 7 }, // 往日出台走
     { map: 'jingshansong', near: (p) => p.x > 80 && p.x < 104 && p.z < -22 },
     { map: 'songyue', near: (p) => p.x > 34 && p.x < 54 && p.z < 3 }, // 菩提林北边
     { map: 'toshodaiji', near: (p) => p.x > 74 && p.x < 98 && p.z > 6 }, // 佛塔正南的湖岸

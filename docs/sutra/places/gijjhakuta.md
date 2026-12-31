@@ -7,10 +7,13 @@
 | 经 | [《妙法莲华经》卷一序品](https://zh.wikisource.org/zh-hant/妙法蓮華經/01)开篇写佛住王舍城耆阇崛山中。 | 确定山与城的关系。未从此句推出讲席的建筑样式或精确位置。 |
 | 论 | [《大智度论》卷三](https://zh.wikisource.org/wiki/大智度論/卷003)：「是山頂似鷲，王舍城人見其似鷲故，共傳言鷲頭山」「是山於五山中最高大，多好林水」「見此五山周匝如城，即作宮殿於中止住」「溫泉、涼池皆悉清淨」。 | 山顶的鹫头石；五山围着城；山上多林木；谷里有池；城里有宫城。 |
 | 律 | [巴利律《小品》破僧犍度 VII.3.9，Horner 英译](https://www.wisdomlib.org/buddhism/book/vinaya-pitaka-3-khandhaka/d/doc228103.html)记山阴经行及提婆达多投石。 | 取崖下荫处与大石。未重演事件，未认定哪块现存岩石就是文中那一块。 |
+| 律 | 《四分律》卷 50（CBETA T1428）：王舍城长者「於耆闍崛山作六十別房」施僧。巴利《小品》VI.1 记一日建六十住处，在王舍城，没说在鹫山。 | 两说并列。画面没有房舍：不画是设计取舍，不是说山上没有。 |
 | 史 | [玄奘《大唐西域记》卷九](https://deerpark.app/cbeta/T2087/9)检索「姞栗陀羅矩吒山」。从宫城东北到山，编石为阶，山顶东西长南北狭，南崖有石室，精舍东有长石。 | 作为唐代见闻与传述，取石阶、狭长峰脊、南崖石室、东侧长石及向西南望城。玄奘记的两座途中小塔、山顶砖精舍和造像不倒推到佛世。 |
 | 史 | 同卷写宫城和山（[维基文库](https://zh.wikisource.org/wiki/大唐西域記/09)）：「崇山四周，以為外郭，西通峽徑，北辟山門，東西長，南北狹」「羯尼迦樹遍諸蹊徑，花含殊馥，色爛黃金」；写灵鹫山：「空翠相映，濃淡分色」。 | 四面的山就是外城；城东西长、南北狭，北门、西门各有一条路出去；街边开金花的树；远山一层比一层淡。唐代的见闻，用来定大样。 |
-| 图像 | 桑奇一号塔的浮雕里有频毗娑罗王出王舍城（[AIIS 编目](https://artsandculture.google.com/asset/stupa-1-northern-gateway-west-face-east-pillar-bimbisara-going-out-of-rajgir/gQEHxbG1qW5Mnw)记在北门；也有资料记在东门，没有查到原书核对）。 | 城门两边的台、上面的走廊和圆拱顶的楼，取这类浮雕的大样；尺寸和细部是设计。 |
+| 图像 | 桑奇一号塔的浮雕里有频毗娑罗王出王舍城（[AIIS 编目](https://artsandculture.google.com/asset/stupa-1-northern-gateway-west-face-east-pillar-bimbisara-going-out-of-rajgir/gQEHxbG1qW5Mnw)记在北门；Marshall《Guide to Sanchi》1918 也写在北门一节）。 | 城门两边的台、上面的走廊和圆拱顶的楼，取这类浮雕的大样；尺寸和细部是设计。 |
 | 遗址 | [比哈尔邦旅游局](https://tourism.bihar.gov.in/en/destinations/nalanda/gridhakut-hill)介绍天然石形如鹫头。[山顶照片](https://commons.wikimedia.org/wiki/File:Meditation_area,_Griddhakuta_Hill,_Rajgir.jpg)及[石室照片](https://ganref.jp/m/hikarimandara/portfolios/photo_detail/4361051)作现代形态参考。 | 用岩片悬挑和下方阴隙表达鹫形。未使用照片纹理，不复刻当代栏杆、供具或铺装。旅游资料不能用来断代。 |
+
+石阶的宽和长：《西域记》记频毗娑罗王的阶道「廣十餘步，長五六里」；画面石阶宽约 4–5 米、长 279 米，是压缩（设计）。鹫名另有两说：《大智度论》卷三同处记尸陀林多死人、诸鹫常来啖之、还在山头；《西域记》「既棲鷲鳥，又類高臺」。
 
 **设计**　山路折返、石室尺度、顶台位置、植被、日照、云雾和城的形制均为构景。玄奘把《法花经》说法处的纪念塔记在南崖下，不能把本图顶台说成已经考证的唯一讲经点。这里用顶台表现一般说法场所。草木按干湿交错的山坡配色，不对树种作历史认定。无人物。
 

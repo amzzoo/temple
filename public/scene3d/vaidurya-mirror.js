@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 
 // 粗城：CELL 米以内的顶点并成一点
 export function* mirrorCity(list, low) {
-  const CELL = low ? 1.5 : .8;
+  const CELL = low ? 1.5 : 1.15;
   const P = [], N = [], C = [], S = [], v = new T.Vector3(), nm = new T.Matrix3();
   for (const [g, ms] of list) {
     yield; const p = g.attributes.position, c = g.attributes.color, s = g.attributes.shine, ix = g.index?.array, n = ix ? ix.length : p.count, ids = new Map(), at = [], id = new Int32Array(p.count);

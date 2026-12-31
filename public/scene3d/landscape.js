@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { elevation } from '../shared/land.js';
 import { PINES, northTrail, trailGeometry } from './foguang-trail.js';
 import { trailMesh as samyeTrail } from './samye-trail.js';
+import { dawnMesh } from './dawn-terrace.js';
 import { trailMesh as mogaoTrail } from './mogao-trail.js';
 import { trailMesh as songyueTrail } from './songyue-trail.js';
 
@@ -206,7 +207,7 @@ export function populate(scene, parts, light) {
   const extras={
     pool:pondWater,
     // 塔院西边通往佛光寺的石板路，和路尽头的松（用塔院原有那棵的形体）
-    chortenE:()=>put(samyeTrail(flat),'samye-trail'), // 藏寺前院东边通往桑耶寺的石板路
+    chortenE:()=>{ put(samyeTrail(flat),'samye-trail'); put(dawnMesh(flat),'dawn-terrace'); }, // 藏寺前院东边：通往桑耶寺的石板路；通往净琉璃世界的日出台
     hutW:()=>put(songyueTrail(flat),'songyue-trail'), // 菩提林北边通往嵩岳寺的小路
     garden:()=>put(mogaoTrail(flat),'mogao-trail'), // 松风院南边通往莫高窟的小路
     peak:()=>put(new T.Mesh(trailGeometry(),flat),'foguang-trail'),

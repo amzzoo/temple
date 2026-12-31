@@ -8,7 +8,7 @@ import { TAU, rgb } from './yama-forms.js';
 // kind（顶点的 shine）：0 宝石、1 金、2 窗（透光，格子在着色器里画）、3 瓦、4 自己发光的珠、5 檐下的椽
 export const GEM = 0, GOLD_K = 1, PANE = 2, TILE = 3, LAMP = 4, RAFT = 5, EAVE = 6, CARVE = 7;
 // 七宝（药师经只说「七寶」，没有列名；照《阿弥陀经》「金、銀、琉璃、頗梨、車𤦲、赤珠、馬瑙」取名，怎么分是设计）：柱、斗拱、脊是金；窗是银；瓦是琉璃；墙身一处一宝，见 TREASURE
-export const C = { gold: 0xe8b04a, silver: 0xe3ebf2, pillar: 0xe8b04a, tile: 0x2f7fd0, deep: 0x2465b0, lapis: 0x3478cc, crystal: 0xbfe6ea, shell: 0xf6f3ec, coral: 0xd8584c, pane: 0xeafaff, pearl: 0xfff4dc };
+export const C = { gold: 0xdd8f34, silver: 0xe3ebf2, pillar: 0xdd8f34, tile: 0x2f7fd0, deep: 0x2465b0, lapis: 0x3478cc, crystal: 0xbfe6ea, shell: 0xf6f3ec, coral: 0xd8584c, pane: 0xeafaff, pearl: 0xfff4dc };
 export const TREASURE = {
   shell: { crystal: 0xf7f2e8, pane: 0xdff6fa, lapis: 0x56a5d8 }, // 车磲：城墙、廊、城楼
   lapis: { crystal: 0x3f8fdc, deep: 0x1f57a6, lapis: 0x6fc0ee, pane: 0xf2fbff }, // 琉璃：双阙
@@ -101,7 +101,7 @@ export function palace(fin, low) {
 }
 // ---------- 角阁：方的，三层收上去，攒尖 ----------
 export function corner(fin, low) {
-  const m = new Kit(fin), h = CORNER.half, nu = low ? 6 : 10, nv = low ? 2 : 4;
+  const m = new Kit(fin), h = CORNER.half, nu = low ? 6 : 8, nv = low ? 2 : 4;
   plinth(m, h, h, 1.2); storey(m, fin, h - .6, h - .6, 1.2, 7.4, 3, 3, { set: 1.1, out: 1.3 }); roof(m, { hx: h + 1.7, hz: h + 1.7, y: 7.5, rise: 2, over: 2, nu, nv: 2, ridges: true });
   deck(m, h - 1.3, h - 1.3, 9); storey(m, fin, h - 1.7, h - 1.7, 9.7, 14, 3, 3, { set: .95, out: 1.1, r: .17 }); roof(m, { hx: h + .5, hz: h + .5, y: 14.1, rise: 1.8, over: 1.9, nu, nv: 2 });
   deck(m, h - 2.2, h - 2.2, 15.5, .6); storey(m, fin, h - 2.6, h - 2.6, 16.1, 19.4, 1, 1, { set: .8, out: .9, r: .16 }); return roof(m, { hx: h - .5, hz: h - .5, y: 19.5, rise: CORNER.top - 21.4, over: 1.8, nu, nv });
@@ -258,20 +258,26 @@ export function ribbons(lines) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('way', new T.Float32BufferAttribute(d, 3)); g.setAttribute('edge', new T.Float32BufferAttribute(e, 2)); g.setIndex(ix); g.computeBoundingSphere(); return g;
 }
 
-// ---------- 远处的城：一样的方城、一层层的屋檐，只是粗。高低照近处这一座；low 少几座阁 ----------
-export function farCity(low) {
+// ---------- 远处的城：一样的方城、一层层的屋檐，只是粗。高低照近处这一座；lod 0 最细，1 少几座阁，2 只剩墙、阙、角阁和中间的高阁 ----------
+export function farCity(lod) {
+  const low = lod > 0, dim = lod > 1;
   const m = new Kit({ box: () => [] }), h = CITY.half, G = rgb(C.gold), wall = [rgb(0xf0ece2, .9), rgb(0xf7f2e8)];
   const turn = (x, z, k) => { const c = cos(k * PI / 2), s = sin(k * PI / 2); return (u, y, v) => [x + u * c + v * s, y, z - u * s + v * c]; };
   // 屋顶：檐口一道金边，往上两折，越往上越陡；hz 小的有正脊
   const roofs = (x, z, a, b, y, up, over, tile = 0x2f7fd0) => { const D = rgb(tile, .82), L = rgb(tile), r = max(0, a - b); for (let k = 0; k < 4; k++) { const R = turn(x, z, k), [p, q, e, f] = k % 2 ? [b + over, a + over, 0, r] : [a + over, b + over, r, 0], M = (t) => [p + (e - p) * t, q + (f - q) * t], [p1, q1] = M(.5), [p2, q2] = M(1);
     m.quad(R(-p, y - .7, q), R(p, y - .7, q), R(p, y, q), R(-p, y, q), G, G, GOLD_K).quad(R(-p, y, q), R(p, y, q), R(p1, y + up * .32, q1), R(-p1, y + up * .32, q1), D, D, TILE).quad(R(-p1, y + up * .32, q1), R(p1, y + up * .32, q1), R(p2 + .01, y + up, q2), R(-p2 - .01, y + up, q2), D, L, TILE); } };
-  const body = (x, z, a, b, y0, y1, hex, pane) => { const c = hex ? [rgb(hex, .85), rgb(hex)] : wall; for (let k = 0; k < 4; k++) { const R = turn(x, z, k), [p, r] = k % 2 ? [b, a] : [a, b]; m.quad(R(-p, y0, r), R(p, y0, r), R(p, y1, r), R(-p, y1, r), ...c, GEM); if (pane) { const u = p * .84, l = rgb(C.pane, .95), q = y1 - y0; m.quad(R(-u, y0 + q * .25, r + .1), R(u, y0 + q * .25, r + .1), R(u, y0 + q * .8, r + .1), R(-u, y0 + q * .8, r + .1), l, l, PANE); } } };
+  const body = (x, z, a, b, y0, y1, hex, pane) => { const c = hex ? [rgb(hex, .85), rgb(hex)] : wall; for (let k = 0; k < 4; k++) { const R = turn(x, z, k), [p, r] = k % 2 ? [b, a] : [a, b]; m.quad(R(-p, y0, r), R(p, y0, r), R(p, y1, r), R(-p, y1, r), ...c, GEM); if (pane && !dim) { const u = p * .84, l = rgb(C.pane, .95), q = y1 - y0; m.quad(R(-u, y0 + q * .25, r + .1), R(u, y0 + q * .25, r + .1), R(u, y0 + q * .8, r + .1), R(-u, y0 + q * .8, r + .1), l, l, PANE); } } };
   const hall = (x, z, a, b, tiers, hex, tile) => { for (const [k, y0, y1, up, over] of tiers) { body(x, z, a * k, b * k, y0, y1, hex, true); roofs(x, z, a * k, b * k, y1, up, over, tile); } };
   for (const s of [-1, 1]) { body(0, s * h, h, 1.5, 0, 9.5); body(h * s, 0, 1.5, h, 0, 9.5); roofs(0, s * h, h, 1, 9.5, 1.6, .8);
-    body(QUE.x, s * QUE.z, 4.3, 4.3, 0, 11.5, 0x3f8fdc, true); body(QUE.x, s * QUE.z, 4, 4, 11.5, 23.5, 0x3f8fdc, true); hall(QUE.x, s * QUE.z, 3.8, 3.8, [[1, 25, 29.5, 7.5, 2.4]], 0x3f8fdc); body(QUE.x, s * (QUE.z + 9.2), 2.8, 2.8, 0, 14.5, 0x3f8fdc, true); hall(QUE.x, s * (QUE.z + 9.2), 2.6, 2.6, [[1, 15.5, 19.5, 5.5, 1.8]], 0x3f8fdc);
+    body(QUE.x, s * QUE.z, 4.3, 4.3, 0, dim ? 23.5 : 11.5, 0x3f8fdc, true); if (!dim) body(QUE.x, s * QUE.z, 4, 4, 11.5, 23.5, 0x3f8fdc, true); hall(QUE.x, s * QUE.z, 3.8, 3.8, [[1, 25, 29.5, 7.5, 2.4]], 0x3f8fdc); if (!dim) body(QUE.x, s * (QUE.z + 9.2), 2.8, 2.8, 0, 14.5, 0x3f8fdc, true); if (!dim) hall(QUE.x, s * (QUE.z + 9.2), 2.6, 2.6, [[1, 15.5, 19.5, 5.5, 1.8]], 0x3f8fdc);
     hall(0, s * SUN.z, 5, 5, [[1, 1, 10, 3.4, 2], [.65, 14, 19, 11, 1.8]], s > 0 ? 0xf0943c : 0xdcebfb, s > 0 ? 0xf0943c : 0xc6dcf4); if (!low) for (const t of [-1, 1]) hall(t * 24, s * 24, 7, 6, [[1, 1, 6.4, 2.6, 2.4], [.7, 9.4, 13, 4.6, 2.4]], 0xb9e9ea);
-    for (const t of [-1, 1]) hall(t * 56.6, s * 56.6, 4.8, 4.8, low ? [[1, 1, 9, 5, 2], [.6, 14, 19, 7, 1.8]] : [[1, 1, 7.4, 2, 2], [.72, 9.6, 14, 1.9, 1.8], [.5, 16, 19.4, 6.6, 1.6]], 0xe98a7c); }
+    for (const t of [-1, 1]) hall(t * 56.6, s * 56.6, 4.8, 4.8, dim ? [[1, 1, 15, 9, 2.4]] : low ? [[1, 1, 9, 5, 2], [.6, 14, 19, 7, 1.8]] : [[1, 1, 7.4, 2, 2], [.72, 9.6, 14, 1.9, 1.8], [.5, 16, 19.4, 6.6, 1.6]], 0xe98a7c); }
   body(GATE.x, 0, 4.4, 13, 0, 10.8); hall(GATE.x, 0, 3.3, 10, [[1, 11, 16.8, 4.6, 2.8]]); let y = 1; for (const [a, b, up, e] of [[8.4, 13.4, 3.6, 4], [6.6, PAVILION.eave2, 3.2, 3.4], [4.9, PAVILION.eave3, 18, 3.3]]) { hall(0, 0, a, a, [[1, y, b, up, e]], 0xf3cf80); y = b + 2.4; } return m;
 }
-// 一座城占一大格，隔着大道远远地排开；近处这一座和来路上不放。正后面的最近，两边的看得见檐
-export function farRows(low) { const out = []; for (let i = -1; i <= (low ? 3 : 4); i++) for (let j = -3; j <= 3; j++) { if (!j && i < 1 || low && (i < 0 || abs(j) > 2)) continue; if ((i * 5 + j * 3 + 40) % 7 === 0) continue; out.push([i * FAR, j * FAR, .95 + .3 * (((i * 3 + j * 5) % 4 + 4) % 4) / 3]); } return out; }
+// 一座城占一大格，隔着大道远远地排开；近处这一座和来路上不放。[x, z, 大小, lod]：两格以内细，往外粗，最外一层淡在天边
+export function farRows(low) {
+  const out = []; for (let i = -1; i <= (low ? 4 : 6); i++) for (let j = -5; j <= 5; j++) {
+    const r = hypot(i, j); if (!j && i < 1 || r > (low ? 4.3 : 6.2) || low && i < 0 || (i * 5 + j * 3 + 40) % 7 === 0) continue;
+    out.push([i * FAR, j * FAR, .95 + .3 * (((i * 3 + j * 5) % 4 + 4) % 4) / 3, low ? (r < 1.5 ? 1 : 2) : r < 2.1 ? 0 : r < 3.1 ? 1 : 2]);
+  } return out;
+}

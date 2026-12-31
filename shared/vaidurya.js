@@ -59,14 +59,14 @@ function solids() {
 export const PAVILION_POSTS = freeze((() => { const { outer: o, inner: i } = PAVILION, k = 4.3, out = []; for (const s of [-1, 1]) { for (const t of [-1, 1]) out.push([s * o, t * o], [s * o, t * k], [t * k, s * o], [s * i, t * i]); } return out.map(freeze); })());
 
 export function buildVaidurya() {
-  const blocks = {}, g = GATE, h = CITY.half, inner = h - CITY.thick / 2 - .1;
+  const blocks = {}, g = GATE, h = CITY.half, inner = h - CITY.thick / 2 - .85, out = -h - CITY.thick / 2 - .85;
   for (const s of [-1, 1]) {
-    const k = s < 0 ? 'N' : 'S'; blocks['gate' + k] = box(g.x, s * (g.door + g.hz) / 2, g.hx + .3, (g.hz - g.door) / 2 + .1);
+    const k = s < 0 ? 'N' : 'S'; blocks['gate' + k] = box(g.x, s * (g.door + g.hz + .5) / 2, g.hx + .9, (g.hz + .5 - g.door) / 2 + .1);
     blocks['que' + k] = box(QUE.x, s * (QUE.z + 6.8), 5.6, 12.6);
   }
-  blocks.throne = box((THRONE.x + HALO.x) / 2 + .2, 0, (HALO.x - THRONE.x) / 2 + THRONE.hx / 2 + .7, THRONE.hz + .5);
+  blocks.throne = box((THRONE.x + HALO.x) / 2 - .15, 0, (HALO.x - THRONE.x) / 2 + THRONE.hx / 2 + 1.05, THRONE.hz + .5);
   PAVILION_POSTS.forEach(([x, z], i) => { blocks['post' + i] = box(x, z, .72, .72); });
-  { const { half: a, stair: b } = TERRACE; [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([p, q], i) => { blocks['edgeX' + i] = box(p * (a + .1), q * (a + b) / 2, .25, (a - b) / 2 + .3); blocks['edgeZ' + i] = box(p * (a + b) / 2, q * (a + .1), (a - b) / 2 + .3, .25); }); } // 台边一圈矮沿：不从台上直接掉下去
+  { const { half: a, stair: b } = TERRACE; [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([p, q], i) => { blocks['edgeX' + i] = box(p * (a + .1), q * (a + b) / 2, .25, (a - b) / 2 + .3); blocks['edgeZ' + i] = box(p * (a + b) / 2, q * (a + .1), (a - b) / 2 + .3, .25); }); [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([p, q], i) => { blocks['cheekX' + i] = box(p * (a + TERRACE.foot + .3) / 2, q * (b + .22), (TERRACE.foot + .3 - a) / 2 + .3, .5); blocks['cheekZ' + i] = box(p * (b + .22), q * (a + TERRACE.foot + .3) / 2, .5, (TERRACE.foot + .3 - a) / 2 + .3); }); } // 踏道两边的垂带；台边一圈矮沿：不从台上直接掉下去
   PALACES.forEach(([x, z], i) => { blocks['palace' + i] = box(x, z, PALACE.hx + .7, PALACE.hz + .7); });
   CORNERS.forEach(([x, z], i) => { blocks['corner' + i] = box(x, z, CORNER.half + .7, CORNER.half + .7); });
   blocks.sun = ring(SUN.x, SUN.z, SUN.r + .7, SUN.r + .7, 16); blocks.moon = ring(MOON.x, MOON.z, MOON.r + .7, MOON.r + .7, 16);
@@ -75,7 +75,7 @@ export function buildVaidurya() {
   const zone = (x, z, a, b = a) => ({ x0: x - a, x1: x + a, z0: z - b, z1: z + b });
   return {
     map: VAIDURYA_ID, fly: true, flyBounds: [[WEST - 8, -S], [S, -S], [S, S], [WEST - 8, S]], flyHigh: FLY_HIGH, elevation, flySolid: solids(),
-    walk: [[WEST, -ROAD], [-61, -ROAD], [-61, -g.door], [-inner, -g.door], [-inner, -inner], [inner, -inner], [inner, inner], [-inner, inner], [-inner, g.door], [-61, g.door], [-61, ROAD], [WEST, ROAD]],
+    walk: [[WEST, -ROAD], [out, -ROAD], [out, -g.door], [-inner, -g.door], [-inner, -inner], [inner, -inner], [inner, inner], [-inner, inner], [-inner, g.door], [out, g.door], [out, ROAD], [WEST, ROAD]],
     spawn: { x: -146, z: 0, r: 1.5 }, arrive: { mountain: { x: -146, z: 0, r: 1.5 } },
     objects: { toMountain: { x: WEST + 1, z: 0, hw: 1, hd: 9, to: 'mountain', edge: true } }, // 往西走到大道的尽头：回山水寺院东边的日出台（设计）
     blocks, regions: {}, courts: 0,

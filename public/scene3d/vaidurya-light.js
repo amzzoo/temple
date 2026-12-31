@@ -46,13 +46,15 @@ void main(){
   vec3 body=mix(${col(0x2f9fd0)},${col(0x0a4c9c)},smoothstep(.0,.8,nv)); body*=.82+.36*mix(c0,c1,.5);
   vec4 o1=orbs(wpos.xz+slip*4.,7.,.3), o2=orbs(wpos.xz+slip*10.,13.,.7), o3=orbs(wpos.xz+slip*22.,27.,.1);
   body+=(o1.rgb*o1.a*.34+o2.rgb*o2.a*.30+o3.rgb*o3.a*.26)*(1.-smoothstep(35.,110.,dist))*(.3+.7*nv);
+  // 座上的光穿过城门，在大道上铺出一条，把人往里引
+  float lane=exp(-wpos.z*wpos.z/11.)*smoothstep(-150.,-62.,wpos.x)*(1.-smoothstep(-24.,-10.,wpos.x)); lamp+=${col(0xffefcc)}*lane*.42;
   body+=lamp*(${col(0x8fd8ee)}*.55+.14);
   #ifndef LOW
   // 金沙：细碎的金屑，成片地停在三个深浅
   if(dist<46.) for(int i=0;i<3;i++){
-    float k=float(i), h=.15+1.1*k; vec2 at=wpos.xz+slip*h, q=mat2(cos(k+.5),sin(k+.5),-sin(k+.5),cos(k+.5))*at*(6.-1.5*k)+k*7.3, id=floor(q), g=hash2(id); float an=g.y*6.28, aa=fwidth(q.x)+.004, w0=.03+.08*g.x*g.x*g.x, w=max(w0,aa*.7);
+    float k=float(i), h=.15+1.1*k; vec2 at=wpos.xz+slip*h, q=mat2(cos(k+.5),sin(k+.5),-sin(k+.5),cos(k+.5))*at*(6.-1.5*k)+k*7.3, id=floor(q), g=hash2(id); float an=g.y*6.28, aa=fwidth(q.x)+.004, w0=.036+.10*g.x*g.x*g.x, w=max(w0,aa*.7);
     vec2 o=mat2(cos(an),sin(an),-sin(an),cos(an))*(fract(q)-.12-.76*g); float l=abs(o.x)+abs(o.y)*(1.4+1.6*g.x), band=smoothstep(.40,.66,cloud(at*.045+k*.37));
-    float on=(1.-smoothstep(w,w+aa,l))*step(.45,fract(g.x*7.+g.y*13.))*band*min(1.,w0*w0/(w*w)*1.6)*(.95-.25*k)*(1.-smoothstep(14.,40.,dist)); body=mix(body,${col(0xffd573)}*(.65+.6*g.y),on); }
+    float on=(1.-smoothstep(w,w+aa,l))*step(.45,fract(g.x*7.+g.y*13.))*band*min(1.,w0*w0/(w*w)*2.6)*(1.-.22*k)*(1.-smoothstep(18.,46.,dist)); body=mix(body,${col(0xffd573)}*(.65+.6*g.y),on); }
   #endif
   vec3 gold=${col(0xf6bb50)}; float deep=cord(wpos.xz+slip*2.6); body=mix(body,mix(gold,${col(0x8fe0ea)},.35),(exp(-deep*deep*60.)*.17+exp(-deep*2.6)*.05)*near);
   float cd=cord(wpos.xz), cf=min(fwidth(cd),fmax)+1e-4, top=(1.-smoothstep(.05,.05+cf*1.4,cd))*min(1.,.13/cf)*smoothstep(14.,34.,dist); body=mix(body,gold*(.62+.6*seat+.4*sun),top);
@@ -66,7 +68,7 @@ void main(){
 // 七宝合用一个。kd：0 宝石、1 金银、2 窗、3 瓦、4 自己发光、5 椽、6 檐口的瓦当、7 刻宝相花的版。ROUND：圆的阁，花纹绕着走；PLAIN：倒影、远城用，没有细纹
 const JEWEL = `varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; uniform sampler2D grain; ${AIR}
 vec3 bump(vec3 n,vec3 p,float h){ vec3 x=dFdx(p),y=dFdy(p),a=cross(y,n),b=cross(n,x); float d=dot(x,a); return normalize(abs(d)*n-sign(d)*(dFdx(h)*a+dFdy(h)*b)); }
-float shiny(vec3 R){ float h=R.y,t=atan(R.z,R.x); return mix(.50,1.22,smoothstep(-.35,.55,h))*(1.-.42*smoothstep(-.12,.02,h)*(1.-smoothstep(.10,.22+.05*sin(t*5.),h))); }
+float shiny(vec3 R){ float h=R.y,t=atan(R.z,R.x); return mix(.36,1.36,smoothstep(-.40,.62,h))*(1.-.46*smoothstep(-.12,.02,h)*(1.-smoothstep(.10,.22+.05*sin(t*5.),h))); }
 void main(){
   vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm), c=tint; if(dot(N,V)<0.) N=-N; int k=int(kd+.5); float dist=distance(cameraPosition,wpos);
   vec3 n3=normalize(ln); bool side=abs(n3.x)>abs(n3.z);
@@ -94,10 +96,15 @@ void main(){
   if(k==7){ // 宝相花：八瓣、花心、一圈金线，四角小菱花；错开着排满
     vec2 q=vec2(t,v)/1.5; q.x+=.5*mod(floor(q.y),2.); vec2 e=fract(q)-.5; float r=length(e),a=atan(e.y,e.x),pt=.36*(.74+.26*cos(a*8.)),w=.012+ft/1.5*1.2,f=1.-smoothstep(.02,.10,ft/1.5);
     float hi=(1.-smoothstep(-w,w,r-pt))*(.4+1.5*r)+.8*(1.-smoothstep(.07,.07+w,r)), line=(1.-smoothstep(.012,.012+w,abs(r-.43)))+(1.-smoothstep(.075,.075+w,1.-abs(e.x)-abs(e.y))); N=bump(N,wpos,hi*.035*f); cut=f; c*=mix(1.,.80+.34*clamp(hi,0.,1.),f); if(line>.5&&f>.3){ c=mix(c,${col(0xe8b04a)},f); metal=true; } }
+  if(k==1){ // 金上细刻：一格一朵卷草，刻线凹进去
+    float s=ft/.42, f=1.-smoothstep(.05,.22,s); if(f>.01){ vec2 q=vec2(t,v)/.42; q.x+=.5*mod(floor(q.y),2.); vec2 e=fract(q)-.5; float r=length(e), a=atan(e.y,e.x), h=.5+.5*cos(r*26.-a*1.0)*smoothstep(.5,.40,r); h=mix(h,.15,smoothstep(.43,.47,max(abs(e.x),abs(e.y)))); N=bump(N,wpos,h*.012*f); cut=f*(1.-h); } }
   #endif
   vec3 R=reflect(-V,N), L=SEAT-wpos; float r=length(L); L/=r; vec3 lit=lamps(wpos,N), amb=mix(${col(0x86c6dc)},${col(0xf0fbfb)},N.y*.5+.5)*(.60+.18*max(0.,dot(N,vec3(-.55,.55,.35)))); float rim=pow(1.-max(dot(N,V),0.),3.);
   vec3 o;
-  if(metal) o=c*(shiny(R)*(.55+.45*ao)*.86+lit*.42*ao)+c*pow(max(dot(R,L),0.),18.)*.7*ao;
+  if(metal){ // 金：凹处金光互照，深而偏赤；朝天的映天光，掠着看的边缘亮
+    float q=clamp(ao*(1.-.38*cut),0.,1.), warm=dot(tint,vec3(.4,.4,-.8)); vec3 deep=pow(c,vec3(1.45))*.62, g=mix(deep,c,smoothstep(.12,.92,q));
+    o=g*(shiny(R)*(.34+.66*q)*.98+lit*.44*q)+mix(g,vec3(1.,.93,.80),.35)*(pow(max(dot(R,L),0.),24.)*.85+pow(max(dot(R,normalize(vec3(-.5,.62,.4))),0.),60.)*.7)*q;
+    o=mix(o,mix(heaven(vec3(R.x,abs(R.y),R.z)),vec3(1.,.90,.70),.45*step(0.,warm))*1.02,rim*.55*q); }
   else {
     float a=texture2D(grain,(k==3?vec2(t,v):vec2(t,v)-vec2(dot(V.xz,vec2(1.)),V.y)*.9)*.031+.37).r; // 往里错开一点的浓淡：看得进宝石里面
     o=c*(.80+.40*a)*(amb+lit*.72)*ao+c*c*(max(0.,dot(-N,L))*.55*exp(-r/150.)+.12)*(.6+.8*a); // 后面的光透过来
@@ -108,7 +115,12 @@ export function materials(uniforms, low) {
   const make = (name, vertexShader, fragmentShader, rest = {}) => { const m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms, vertexShader, fragmentShader: (low ? '#define LOW\n' : '') + fragmentShader, ...rest }); m.name = name; return m; };
   const over = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }; // 颜色先乘好：芯子盖得住天，光晕只加亮
   const floor = make('floor', 'varying vec3 wpos; void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', FLOOR);
-  const sky = make('sky', 'varying vec3 r; void main(){ r=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position=p.xyww; }', `varying vec3 r; ${AIR} void main(){ gl_FragColor=vec4(heaven(normalize(r)),1.);${OUT} }`, { side: T.BackSide, depthWrite: false });
+  const sky = make('sky', 'varying vec3 r; void main(){ r=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position=p.xyww; }', `varying vec3 r; uniform sampler2D grain; uniform float clock; ${AIR}
+    // 极淡的光气：一道一道宝光从中台高处往外散，再有几缕薄薄的光气横着。不是云，也没有太阳
+    void main(){ vec3 d=normalize(r), c=heaven(d), s=normalize(vec3(0.,34.,0.)-cameraPosition), u=normalize(cross(s,vec3(0.,1.,0.)+s.zxy*.02)), w=cross(u,s); float k=dot(d,s), up=smoothstep(.02,.22,d.y); vec2 a=normalize(vec2(dot(d,u),dot(d,w))+1e-5); float ang=acos(clamp(k,-1.,1.));
+      float n=texture2D(grain,a*.21+vec2(.3,clock*.0006)).r*.6+texture2D(grain,a*.47+vec2(.71-clock*.0009,.13)).r*.4, ray=smoothstep(.47,.70,n)*exp(-ang*1.25)*smoothstep(.04,.22,ang);
+      vec2 q=d.xz/(d.y+.28); float m=texture2D(grain,q*vec2(.045,.16)+vec2(clock*.0005,.4)).r*.62+texture2D(grain,q*vec2(.11,.37)+.2).r*.38, wisp=smoothstep(.50,.78,m)*(1.-smoothstep(.55,.95,d.y));
+      c+=(${col(0xfff6dc)}-c)*clamp(ray*.42*up+exp(-ang*ang*9.)*.30,0.,.6); c+=(${col(0xf4fdff)}-c)*wisp*.34*up; gl_FragColor=vec4(c,1.);${OUT} }`, { side: T.BackSide, depthWrite: false });
   const jewel = (name, def = '') => make(name, `attribute float shine; varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; void main(){ ${PLACE} lp=position; ln=normal; tint=color; float k=floor(shine/8.+.001); kd=shine-k*8.; ao=1.-k/127.; }`, def + JEWEL, { vertexColors: true });
   const rope = make('rope', `varying vec3 wpos,nrm; varying float along; void main(){ along=position.x*length(instanceMatrix[0].xyz); ${PLACE} }`, `varying vec3 wpos,nrm; varying float along; ${AIR}
     void main(){ vec3 V=normalize(cameraPosition-wpos),N=normalize(nrm); float dist=distance(cameraPosition,wpos), t=along*44.+acos(clamp(N.y,-1.,1.))*2., s=sin(t), far=smoothstep(4.,16.,dist); N=normalize(N+normalize(cross(N,vec3(0.,1.,0.))+1e-4)*cos(t)*.55*(1.-far)); vec3 R=reflect(-V,N);
