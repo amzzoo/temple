@@ -85,3 +85,8 @@ test('跑得动：每个角度的三角面、绘制次数都在上限以内；�
     const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { all.add(r); r.addEventListener('dispose', () => freed.add(r)); } }); b.dispose(); assert.equal(s.children.length, 0); assert.equal(freed.size, all.size); assert.equal(s.userData.ground, undefined); assert.equal(s.fog, null);
   }
 });
+
+test('换石构件的口子：别人的件朝 +Z、原点在底面中心，写一行就换上，摆放和数目不变', async () => {
+  const { KIT, fit } = await import('../public/scene3d/borobudur-kit.js'), box = (t) => new t.BoxGeometry(.6, 1.4, 1).translate(0, .7, .2); const g = fit(box(T)); g.computeBoundingBox(); assert.ok(Math.abs(g.boundingBox.max.x - .7) < 1e-6 && Math.abs(g.boundingBox.min.y) < 1e-6, '脸转到朝 +X'); for (const k of ['uv', 'color', 'cell']) assert.ok(g.attributes[k], k);
+  KIT.lion = KIT.square = { build: box, buildFar: box }; try { const s = new T.Scene(), b = whole(await buildScene({ scene: s, renderer: null, lowPower: true })); let n = 0, m = 0; b.root.traverse((o) => { if (o.name === 'lion' || o.name === 'lion-far') { n += o.count; assert.equal(o.geometry.attributes.position.count, 24); } if (o.name === 'square' || o.name === 'square-far') m += o.count; }); assert.equal(m, 16); assert.equal(n, 16); b.dispose(); } finally { delete KIT.lion; delete KIT.square; }
+});

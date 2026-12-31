@@ -10,6 +10,7 @@ import * as L from './borobudur-look.js';
 import { bake } from './borobudur-relief.js';
 import { createCull } from './borobudur-cull.js';
 import { createView } from './borobudur-view.js';
+import { KIT, pick } from './borobudur-kit.js';
 import { smooth, rnd, reseed } from './foguang-kit.js';
 import { pacer } from './warm.js';
 
@@ -76,8 +77,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     if (renderer) bake(renderer, RELIEF, pause, signal).then((t) => { if (!t) return; if (gone) return t.dispose(); relief = t; U.relief.value = t.texture; }, (e) => { if (!signal?.aborted) console.warn('[borobudur] 浮雕没有载好：', e); });
 
     // ---- 重复的件 ----
-    const where = places(), make = async (name, geo, opt, late = 0) => { const near = geo(false); await pause(); const far = geo(true); await pause(); for (const o of cull.add(name, { near, far, material: mat.stone, items: where[name], ...opt })) still(o, late); await pause(); };
-    const K = lowPower ? .55 : 1; await make('gate', P.gate, { beyond: 34 * K }); await make('niche', P.niche, { beyond: 17 * K }); await make('lattice', P.lattice, { beyond: 15 * K, cut: mat.stoneCut, shadow: 'near' }); await make('finial', P.finial, { beyond: 14 * K }); await make('lion', P.lion, { beyond: 24 * K }); await make('makara', P.makara, { beyond: 16 * K }); more?.();
+    const where = places(), make = async (name, own, opt, late = 0) => { const geo = pick(name, own), near = geo(false); await pause(); const far = geo(true); await pause(); for (const o of cull.add(name, { near, far, material: mat.stone, items: where[name], ...opt })) still(o, late); await pause(); };
+    const K = lowPower ? .55 : 1, holes = { beyond: 15 * K, cut: mat.stoneCut, shadow: 'near' }; if (KIT.square) { where.square = where.lattice.filter((o) => o.tag === 7); where.lattice = where.lattice.filter((o) => o.tag < 7); await make('square', P.lattice, holes); } /* 最上一层的 16 座是方孔的：有换件才分开 */ await make('gate', P.gate, { beyond: 34 * K }); await make('niche', P.niche, { beyond: 17 * K }); await make('lattice', P.lattice, holes); await make('finial', P.finial, { beyond: 14 * K }); await make('lion', P.lion, { beyond: 24 * K }); await make('makara', P.makara, { beyond: 16 * K }); more?.();
 
     // ---- 草木、雾 ----
     const plan = N.planting(lowPower), many = (name, g, m, list, late, q = 1) => { const o = new T.InstancedMesh(g, m, list.length); o.name = name; reseed(list.length); list.forEach(([x, y, z, s], i) => o.setMatrixAt(i, put(x, y, z, rnd() * 6.283, [s, s * (.85 + .3 * rnd()), s]))); o.castShadow = false; o.receiveShadow = q > 0; o.computeBoundingSphere(); return still(o, late); }; await pause();
