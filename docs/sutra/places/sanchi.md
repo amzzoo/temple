@@ -29,7 +29,12 @@
 | 笈多（4–5 世纪） | 四个入口靠塔加坐佛像；栏上有笈多铭，其中供「养一个乞食比丘、点灯」 | 已核。M p.38–9：四尊像在 Udayagiri 同时代；G p.35 「dated in the Gupta era 93 (A.D. 412-13)」「(A.D. 450-51)… maintaining lamps in the 'Jewel house' and in the place where the images of the four Buddhas are seated」 |
 | 7–12 世纪 | 庙 17、18、45、46、僧院等 | G（庙 46 约 10–11 世纪等，摘自 G，没逐条核） |
 
-**我们选：公元 1 世纪（约 30–70 年），四座塔门刚立好、石头和涂饰都还新**【设计】。
+**塔门的年代各说不一**（2026-12-31 复核，#788）：
+- 公元前 1 世纪：M p.36 包石在「in the second century before our era」，四门「were to be added by the Andhras a century later」；M 的铭文一章把铭里的 Satakarni 定在前 1 世纪中叶；英文维基记常见说法「from 50 BCE to the 1st century CE」（二手）。
+- 公元 1 世纪：较早的学者把 Satakarni 算得更晚（F 记 10–28 年），也有今天的二手材料写 1 世纪前半。
+Satakarni 是哪一位没有定论。
+
+**我们选：公元前后（前 1 世纪后半到公元 1 世纪初），四座塔门刚立好、石头和涂饰都还新**【设计】。
 【有】：巽伽包石大塔（台、梯、栏、平头栏和伞）；四座塔门（南、北、东、西，次序见四）；阿育王柱（完好，约 42 ft，距南门约 50 ft）；三号塔、二号塔（及其栏）；栏和门上的早期婆罗米捐造题名；砖台上的庙 40 的石柱（G：不晚于前 1 世纪）。
 【没有】：四个入口的坐佛（笈多）；**笈多铭里「点灯」的供养（公元 412、450 年，不是 1 世纪）**；7–12 世纪的殿和僧院；1912–19 年 Marshall 的修复；今天的铁栏、草坪、牌、博物馆。
 **不要画**：塔四个入口的坐佛；游客；庙 17、18 的平屋顶（笈多）；任何今天的修复痕迹。
@@ -55,6 +60,8 @@ M、C、F 三家的原文单位是英尺，米是我换的【推】。**「已�
 | 平头栏 | 方形，边长 21 ft 6 in，对角 30 ft 1 in；柱高 「g ft. 11 in.」【OCR 疑，9】含约 2 ft 6 in 埋入（p.30–32）≈6.55 m；每边 8 根（G p.34 脚注）| 方形，柱高于地面栏 | 方 11 ft 6 in，16 根 ——**和 M 差一倍，M 说他有按压顶石逐块定尺寸** |
 | 石箱盖 | 「5 ft. 7 in. in diameter and 1 ft. 8 in. high」（p.32）；M 明说这是**石舍利箱的盖，被 Cunningham 和 Maisey 误当成伞**（「parts, not of an umbrella at all, but of the lid of a massive stone relic-coffer」，p.32）| 当伞：「cupola 5 ft 6 in diameter, 2 ft high」 | — |
 | 伞 | **M、G 都没给尺寸。** | 见上，已被 M 否定 | — |
+
+**顶上几层伞，两说**（2026-12-31 复核）：① 多层：M p.36 列巽伽期的增建「the harmika and umbrellas (chattravali)」（复数），英文维基「crowned by three superimposed parasols within a square railing」（二手，无引注）。② 一层：G 写「the indispensable railing and the umbrella on the summit」，M p.32 讲石函盖时也用单数。层数没有读到原物的报告。**画面取三层**（今天所见、有 M 的复数可依），大小是设计。
 | 塔门 | **没给总高**；结构见四；柱位距台脚和三号塔南门 17 ft（p.44）| 柱 13 ft 8 in 高 × 2 ft 3 in 厚；柱头高 4 ft 6 in；「The total height of the gateway is 18 feet 2 inches」（13'8"+4'6"，**只到最下横梁下**，我推）；宽 「7 feet ？ inch」【OCR 坏】；最下横梁长 19 ft 9 in，拱起 4 in，两头各出 4 ft 5 in；第二梁高 2 ft 1 in，出 4 ft 2 in；第三梁高 1 ft 9½ in，出 3 ft 11 in；梁间 2 ft 2½ in；顶有直径 3 ft 以上的法轮 | — |
 | 阿育王柱 | 「about 42 feet in height」（p.25）≈12.8 m；下端粗凿圆脚约 8 ft（p.26–8）；距南门约 50 ft（p.25 和 p.30）≈15 m；**柱径没读到** | 底径？ | — |
 | 三号塔 | 直径 49 ft 6 in（含台，不含栏）；高 27 ft（含平头、伞 35 ft 4 in）；在主台地东北角，距大塔约 50 yards；南门高 17 ft；栏高「nearly 8 ft」（压顶 1 ft 8 in + 立柱 6 ft 3 in）；栏柱中心距约 3 ft 2 in（p.42–44；三号塔一节的开头页码未对）| 直径 39 ft，基座 3½ ft，台 ？ft 出 ？4 in，阶梯宽 5 ft 2 in，平台 7 ft 6 in 见方（p.275–6）| dome 40 ft 在 52 ft 台上 |

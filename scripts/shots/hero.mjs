@@ -2,7 +2,7 @@
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/hero.mjs <输出文件夹> [phone 接着量手机画质] [nowalk 不走] [bare 先不换高精度走一遍，分得出是谁停的；手机那一轮就不走] [go=yama,naga 接着看别的地方] [only 只看 go= 写的] [v=宝座,行树 只看这几个机位]
 // 平均色：只算换前换后不一样的点（就是换掉的那一件），换档时不能变亮、变暗
 import fs from 'node:fs'; import { gzipSync } from 'node:zlib'; import path from 'node:path';
-import { flyHeight } from '../../shared/room.js';
+import { groundAt } from '../../shared/room.js';
 import { HALL as NH, TREES as NT } from '../../shared/nirmanarati.js';
 const tree = NT.reduce((a, b) => (Math.hypot(b[0], b[1] - 100) < Math.hypot(a[0], a[1] - 100) ? b : a)), NIR = { hall: [NH.x, NH.z], tree, from: [NH.x, NH.z + 60], to: [NH.x, NH.z + 17], away: [NH.x, NH.z + 120], hide: [NH.x, NH.z + 34] }; // tree：离落脚处近的一棵
 const PLACES = { trayastrimsa: { // 走过去的路：从哪里到哪里；hide：换回原来的地方；film：拍换的那一下；机位：[名字, x, z, 往哪边看, 俯仰, 多远]
@@ -50,8 +50,9 @@ export default async function ({ app, ev, send, until, sleep, args: [dir, ...fla
   fs.mkdirSync(dir, { recursive: true }); const room = app.room, has = (f) => flags.includes(f), save = (name, url) => fs.writeFileSync(path.join(dir, name + '.jpg'), Buffer.from(url.split(',')[1], 'base64')); let me = await ev('__js.S.me');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   let place; const p = () => room.people.get(me);
-  const put = async (x, z, yaw = -1.57, pitch = .155, dist = 6.6, fh = 0, high = 40) => { // fh：停在离地几米（最高飞 high 米的图）：离落脚处多远就飞多高，所以每 50 毫秒重新从这里出发，一直停在半空
-    let left = 0; while (fh && left < 200 && flyHeight(left, high) < fh) left += .5; const go = `(()=>{clearInterval(window.__hover);window.__hover=${fh ? `setInterval(()=>Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x + left},dz:${z},mt:Date.now(),fly:true}),50)` : 0}})()`; await ev(go); Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now(),fly:false});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
+  const put = async (x, z, yaw = -1.57, pitch = .155, dist = 6.6, fh = 0) => { // fh：悬停在离地几米
+    const h = Math.round((groundAt(x, z, room.maps[p().map ?? 'nalanda'].world) + fh) * 100) / 100, at = { x, z, dx: x, dz: z, fly: fh > 0, land: false, h, dh: h }; Object.assign(p(), at, { mt: Date.now() });
+    return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),${JSON.stringify(at)},{mt:Date.now()});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
   const state = () => ev(ONE), calm = async () => { for (let i = 0; i < 200; i++) { const s = await state(); if (s.state !== 'loading' && s.w.every((v) => v === 0 || v === 1) && (s.on ? s.shown : s.d > 40 || s.state === 'failed' || s.state === 'idle' && i > 40)) break; await sleep(150); } await sleep(1300); };
   const first = await ev("__js.S.map??'nalanda'"), url = await ev('location.href'), all = [...(has('only') ? [] : [first]), ...(flags.find((f) => f.startsWith('go='))?.slice(3).split(',') ?? [])];
   for (const low of has('phone') ? [false, true] : [false]) for (const [nth, key] of all.entries()) {

@@ -15,7 +15,7 @@ export default async function ({ app, ev, until, shot, sleep, repo, args: [only]
   await new Promise((r) => ws.once('open', r)); let id = 0; const cdp = (method, params = {}) => { ws.send(JSON.stringify({ id: ++id, method, params })); return sleep(700); };
   nal.objects.test = { x: p.dx, z: p.dz, reach: 5, to: 'sumeru' }; p.last.go = 0; await ev(`__js.send({t:'go',map:'sumeru'})`);
   await until(`__js.S.map==='sumeru'&&__js.S.status==='live'`); delete nal.objects.test; await ev('__js.scene.ready.then(()=>1)');
-  console.log('主景好了，顶替的地面？', await ev('__js.scene.debug.placeholder')); await ev(`document.head.insertAdjacentHTML('beforeend','<style>#toast,#route,#door{display:none!important}</style>')`);
+  console.log('主景好了，顶替的地面？', await ev('__js.scene.debug.placeholder')); await ev(`document.head.insertAdjacentHTML('beforeend','<style>#toast,#door{display:none!important}</style>')`);
   const put = async (x, z) => { const q = room.people.get(me); q.x = q.dx = x; q.z = q.dz = z; await ev(`(()=>{const p=__js.S.people.get(__js.S.me);p.x=p.dx=${x};p.z=p.dz=${z};})()`); };
   const aim = (yaw, pitch, dist) => ev(`Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})`);
   await ev(`(()=>{const c=HTMLCanvasElement.prototype,r=__js.scene.renderer,o=r.render.bind(r);window.__cost=[];r.render=(...a)=>{const t=performance.now();o(...a);__cost.push(performance.now()-t);if(__cost.length>400)__cost.shift();};})()`);
@@ -23,7 +23,7 @@ export default async function ({ app, ev, until, shot, sleep, repo, args: [only]
     if (only ? !only.split(',').includes(name) : Object.keys(VIEWS).indexOf(name) > 8) continue;
     if (name === 'phone') await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 780, deviceScaleFactor: 1, mobile: false });
     await put(x, z); await aim(yaw, pitch, dist); await sleep(/guard|king|palace/.test(name) ? 4200 : 1900); await aim(yaw, pitch, dist);
-    if (name === 'bird') { await ev(`__js.send({t:'move',x:0,z:-250,fly:true})`); await sleep(6800); }
+    if (name === 'bird') { await ev(`__js.send({t:'move',h:78,fly:true})`); await sleep(12500); await ev(`__js.send({t:'move',x:0,z:-250,fly:true})`); await sleep(6800); }
     await sleep(300); await shot(name);
     const frame = await ev(`new Promise(r=>{let n=0,a;const f=t=>{a??=t;if(++n>40)r(Math.round((t-a)/40*10)/10);else requestAnimationFrame(f)};requestAnimationFrame(f)})`);
     console.log(name, await ev('JSON.stringify(__js.scene.debug.stats())'), '每格', frame, 'ms，其中下指令', await ev('(__cost.slice(-40).reduce((a,b)=>a+b,0)/40).toFixed(1)'), 'ms');

@@ -293,7 +293,7 @@ export function createMountain(cv, opts) {
   }
 
   return {
-    FX, viewer, three:true, ready, on, renderer, dispose, camYaw:()=>cam.yaw, monks:()=>[], monkBow(){}, visit, hit, seat, follow(value) { following=value; },
+    FX, viewer, npcs:true, three:true, ready, on, renderer, dispose, camYaw:()=>cam.yaw, monks:()=>[], monkBow(){}, visit, hit, seat, follow(value) { following=value; },
     invalidate() {}, ring: ritual.ring, flare() {}, arc() {},
     get width() { return W; },
     debug: { times, arrivals: come.state, cam, tapAt, visitors: people.debug, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }), loading: () => busy.size + (opened ? lacking().length : 1), me() {
