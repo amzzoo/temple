@@ -59,6 +59,13 @@ test('换上以后画面变慢就降一档，降了不再升回去；场景后�
   const big = plane(379900); root.add(big); await run(5, 16, 200); assert.equal(h.uniforms.uHeroN.value, 0); root.remove(big); await run(5, 16, 200); assert.equal(h.uniforms.uHeroN.value, 0); h.dispose();
 });
 
+test('网站一秒只画 30 格：刚到就换上的、紧接着又换上的，还没量满 40 格，也不当成变慢；真的慢了才降', async () => {
+  const log = [], h = createHeroes({ root: new T.Scene() }), next = [{ x: 14, y: 0, z: 0, boxes: [[14, 0, 0, 1, 1, 1]] }]; await settle(); h.add(piece(log)); h.add(piece(log, { key: '旁边', spots: next }));
+  let t = 0; const run = async (x, ms, n) => { for (let i = 0; i < n; i++) { h.update(t += ms, { x, y: 0, z: 0 }); if (i % 4 === 0) await settle(); } await settle(); }, now = () => h.state().map((p) => [p.tier, p.on]);
+  await run(3, 33.4, 20); assert.deepEqual(now(), [['hero', true], ['hero', false]]); await run(7, 33.4, 150); assert.deepEqual(now(), [['hero', true], ['hero', true]], '一格一直是 33 毫秒');
+  await run(7, 60, 150); assert.deepEqual(now().map((p) => p[0]), ['mid', 'mid'], '变成 60 毫秒'); h.dispose();
+});
+
 test('成组的：只换最近的几段，人走动时换位，同一段不会画两次', async () => {
   const spots = Array.from({ length: 30 }, (_, i) => ({ x: i * 2, y: 0, z: 0, boxes: [[i * 2, 0, 0, .9, 1, 1]] })), log = [], h = createHeroes({ root: new T.Scene() }), go = walk(h); await settle();
   h.add(piece(log, { spots, tiers: { hero: { slots: 4, faces: 10 } } })); const now = () => h.uniforms.uHeroAt.value.slice(0, h.uniforms.uHeroN.value).filter((v) => v.w === 1).map((v) => v.x).sort((a, b) => a - b);
@@ -128,4 +135,8 @@ test('贴图：四样都有起伏，左右接得上；在 worker 里算，算的
   assert.deepEqual(Object.keys(await away('stairs-carve.js', 'relief', [16])), ['size', 'layers', 'data']); // 没有 worker 就在这里算
   const post = []; globalThis.self = { postMessage: (m, t) => post.push([m, t]) }; await import('../public/scene3d/hero-worker.js'); await globalThis.self.onmessage({ data: { file: 'stairs-carve.js', name: 'relief', args: [16] } }); await globalThis.self.onmessage({ data: { file: 'stairs-carve.js', name: 'nothing', args: [] } }); delete globalThis.self;
   assert.equal(post[0][1].length, 1, '数字整个搬过去'); assert.equal(post[0][0].value.data.length, 16 * 16 * 4 * 5); assert.ok(post[1][0].error);
+});
+test('重的那一件（昼度树）在旁边，不占名额的（栏楯）照样换得上，只取一次', async () => {
+  const light = [], alone = [], h = createHeroes({ root: new T.Scene() }), go = walk(h); await settle(); h.add(piece(light, { key: '栏', light: true })); h.add({ ...piece(alone, { key: '重', spots: [{ x: 30, y: 0, z: 0, boxes: [[30, 0, 0, 1, 1, 1]] }] }), alone: true });
+  await go(0, 3000); assert.equal(light.filter((l) => l[0] === 'load').length, 1); assert.ok(h.state()[0].on); assert.equal(alone.filter((l) => l[0] === 'load').length, 1); h.dispose();
 });
