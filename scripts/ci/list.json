@@ -1,7 +1,5 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots":[
+{"map":"trayastrimsa","name":"hall","ref":"feat/scene-devas","views":{"front":{"at":[0,58],"cam":[0,0.02,8]},"near":{"at":[-11,45.5],"eye":[-9.5,3.6,51.5],"look":[-13.5,4.2,41],"fov":50},"face":{"at":[-10,50],"eye":[-12.2,6.2,44.6],"look":[-13.5,5.9,41],"fov":45},"walk":{"at":[14,52],"eye":[14,3,54],"look":[24,3.6,41],"fov":55}}},
+{"map":"trayastrimsa","name":"tree","ref":"feat/scene-devas","views":{"wide":{"at":[-146,-122],"eye":[-138,5,-116],"look":[-160,4.5,-150],"fov":60},"offer":{"at":[-155,-138],"eye":[-151,4.2,-139.5],"look":[-159.5,4.2,-144.5],"fov":50}}},
+{"map":"trayastrimsa","name":"phone","ref":"feat/scene-devas","phone":true,"views":{"front":{"at":[-7,54],"cam":[0.35,0.02,8]}}}
+]}
