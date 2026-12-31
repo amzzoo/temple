@@ -13,6 +13,6 @@ export const FAR = {
   sumeru: [[1.41, .98, 1.93], [2.66, .63, .88], [2.24, 1.77, .95], [3.38, 2.95, 3.26]], great: [.91, .89, .8],
 };
 // 细的整朵乘多少：须弥山的光比别处亮，走近换上时不要忽然变亮（scripts/shots/hero-tone.mjs、hero.mjs 量）
-export const PRESS = { sumeru: [.72, .72, .72] };
+export const PRESS = { sumeru: [.66, .66, .66] };
 // 化乐天的落花树（nirmana-hero.js）：五种花色的 instanceColor，线性 RGB
 export const TREE_FAR = [[1.45, 1.43, 1.323], [1.251, .979, .974], [1.359, 1.23, .813], [1.024, 1.314, 1.37], [1.442, 1.169, .971]];
