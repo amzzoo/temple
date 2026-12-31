@@ -32,12 +32,13 @@ export class Kit {
 function thatch(S, { hx, hz, eave, ridge, rows, thick = .10, cut = .22 }) {
   const n = S.low ? 12 : hz > 3 ? 36 : 22, L = hypot(hx, ridge - eave), long = { keepUv: true };
   for (const s of [-1, 1]) for (let k = 0; k < rows; k++) {
-    const t0 = k / rows, t1 = min(1.02, (k + 1.75) / rows), lift = thick * .8, seed = k * 3.1 + s * 7;
+    const t0 = k / rows, t1 = min(1.02, (k + 1.75) / rows), lift = thick * .5, seed = k * 3.1 + s * 7;
     S.put(KIND.thatch, sheet((u, v) => { // 下沿折进去一道：看得见一层草的厚，不露缝
       const fold = v < .25, w = fold ? 0 : v * 2 - 1, jag = v < .75 ? (noise(u * 26 + seed, seed) - .5) * cut * (k ? .8 : 1.3) / L : 0, t = t0 + (t1 - t0) * w + jag + (fold ? .012 : 0), z = (u * 2 - 1) * (hz + .05 * sin(k * 2.3 + s) + (v < .75 ? .04 * noise(seed, u * 9) : 0)), sag = .05 * sin(u * PI) * (1 - t);
       return [s * hx * (1 - t), eave + (ridge - eave) * t - sag + (fold ? .005 : lift * (1 - w)) + .04 * noise(u * 9 + s, 3), z];
     }, n, 2, [hz * 2, L * (t1 - t0) * 1.5], [s * .5, 1, 0]), k ? C.thatch : C.wet, null, { keepUv: true, wobble: .16, shade: (x, y, z) => .80 + .34 * noise(z * 1.7 + seed, y * 2) });
   }
+  for (const s of [-1, 1]) S.put(KIND.thatch, sheet((u, v) => [s * (hx - .10) * (1 - v), eave + .02 + (ridge - eave - .04) * v - .05 * sin(u * PI) * (1 - v), (u * 2 - 1) * (hz - .05)], S.low ? 3 : 6, 1, [hz * 2, L], [-s * .5, -1, 0]), C.wet, null, long); // 里面一层，看不到缝
   // 檐口的厚、两头的厚，和顶脊压着的一捆草
   for (const s of [-1, 1]) S.put(KIND.thatch, sheet((u, v) => [s * (hx - .02 - .05 * v), eave + .055 - v * (thick + .05 + .06 * noise(u * 40, s)), (u * 2 - 1) * hz], n, 1, [hz * 2, thick], [s, 0, 0]), C.wet, null, long);
   for (const e of [-1, 1]) for (const s of [-1, 1]) S.put(KIND.thatch, sheet((u, v) => [s * hx * (1 - u), eave + (ridge - eave) * u + .05 - v * (thick + .05 * noise(u * 30, e)), e * (hz - .01 - .03 * v)], S.low ? 5 : 12, 1, [L, thick], [0, 0, e]), C.wet, null, long);

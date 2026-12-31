@@ -66,6 +66,24 @@ test('跑得动：全部都算进去，绘制次数、三角面都在上限以�
   assert.equal(fetched, 0); assert.ok(KUTI.rise);
 });
 
+test('鸟声用网站本来的：场景说鸟有多近，realm 每秒告诉声音一次，离开就停', () => {
+  assert.ok(built.birds > .5 && built.birds <= 1); const s = readFileSync(new URL('../public/scene3d/realm.js', import.meta.url), 'utf8'); assert.match(s, /built\?\.birds && tms - earAt > 1000/); assert.match(s, /opts\.birdsNear\?\.\(0, null\)/);
+});
+
+// 第一次开真 Chrome 时三样都出过错，Node 建场景查不到（#782）
+test('着色器：# 开头的行后面不接别的，没有两个减号连着，像素要的 varying 顶点都给，uniform 都有值', () => {
+  const seen = new Set(), given = (s, word) => [...s.matchAll(new RegExp(`${word}\\s+(\\w+)\\s+([^;]+);`, 'g'))].flatMap(([, t, l]) => l.split(',').map((n) => `${t} ${n.trim().replace(/\[.*/, '')}`));
+  built.root.traverse((o) => { if (o.material?.isShaderMaterial) seen.add(o.material); }); assert.ok(seen.size >= 5);
+  for (const m of seen) {
+    for (const s of [m.vertexShader, m.fragmentShader]) {
+      for (const l of s.split('\n')) if (l.includes('#')) { assert.match(l, /^\s*#/, `${m.name}：${l.slice(0, 80)}`); assert.doesNotMatch(l, /#(endif|else)\s*[^\s/]/, `${m.name}：${l.slice(0, 80)}`); }
+      assert.doesNotMatch(s, /--\s*[\d.]/, m.name); for (const u of given(s, 'uniform')) assert.ok(m.uniforms[u.split(' ')[1]], `${m.name} ${u}`);
+      const names = new Set(given(s, 'varying').map((v) => v.split(' ')[1])); if (/\bnrm\s*=/.test(s)) assert.ok(names.has('nrm'), m.name);
+    }
+    const out = new Set(given(m.vertexShader, 'varying')); for (const v of given(m.fragmentShader, 'varying')) assert.ok(out.has(v), `${m.name} ${v}`);
+  }
+});
+
 test('不立牌：场景文件里没有写字的贴图；文档列着哪些是设计', () => {
   for (const f of ['scene', 'land', 'look', 'trees', 'huts']) assert.ok(!/fillText|CanvasTexture/.test(readFileSync(new URL(`../public/scene3d/thaiforest-${f}.js`, import.meta.url), 'utf8')), f);
 });

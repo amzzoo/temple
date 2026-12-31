@@ -33,7 +33,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     { const h = HALL, w = h.hw + h.out, d = h.hd + h.out * .8, n = 6; for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const y = h.eave + .12 + (h.ridge - h.eave) * i / n, a = s * w * (1 - i / n), b = s * w * (1 - (i + 1.3) / n); solids.push({ x0: min(a, b), x1: max(a, b), z0: -d, z1: d, y0: y, y1: y + (h.ridge - h.eave) / n }); } }
     const stand = createStand(root), p = plan(low); await pause(); let lit = 1, dim = 0;
     const place3d = {
-      root, sun, solids, pitch: .02, far: 260, // 刚到时平着看出去，树干往上走出画面
+      root, sun, solids, pitch: .02, far: 260, birds: .75, // 刚到时平着看出去，树干往上走出画面
       update(tms, f) {
         U.tick.value = tms * .001 % 3600; if (!f) return; const { x, z } = f; U.peek.value.set(x, 1.1 + max(0, elevation(x, z)), z, 1); stand.update(f);
         let s = 0; for (const [a, b] of [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]]) s += sunAt(tex.light, x + a, 1, z + b) / 5;

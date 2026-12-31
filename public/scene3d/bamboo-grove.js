@@ -47,7 +47,7 @@ export function grovePlan(density = 1) {
     if (Math.abs(p.z - CROSS_ROAD.z) > CROSS_ROAD.half + 1.1) all.push(p); // 两边各留一条路（西去祇树给孤独园 #715，东去灵鹫山 #730）
   }
   for (let x = -45; x <= 45; x += 4.1) for (const z of [-55, 53]) if (Math.abs(x) > 6) all.push({ x, z, s: 0.8 + rand() * 0.4 });
-  for (const [x, z, s] of [[-4.4, -56.2, 1.05], [4.6, -55.8, 0.95], [-2.6, -58.6, 1.1], [2.8, -58.5, 1.05], [0.3, -58.9, 1.15]]) all.push({ x, z, s }); // 北边小路（#782）两旁和尽头
+  for (const [x, z, s] of [[-4.4, -56.2, 1.05], [4.6, -55.8, 0.95], [-2.6, -58.6, 1.1], [2.8, -58.5, 1.05], [0.3, -58.9, 1.15], [-6.2, -59.6, 1], [6.4, -59.4, 1.1], [-4.2, -61.8, 1.2], [1.6, -62.2, 1.2], [4.9, -61.9, 1.15], [-1.4, -61.5, 1.1]]) all.push({ x, z, s }); // 北边小路（#782）两旁和尽头
   if (density >= 1) return all;
   const every = Math.max(1, Math.round(1 / Math.max(0.05, density)));
   return all.filter((_, i) => i % every === 0);

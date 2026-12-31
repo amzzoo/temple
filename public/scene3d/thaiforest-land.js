@@ -33,7 +33,7 @@ export function sky(U) {
 export function shaftSpots(tex, low) {
   reseed(733); const out = [], far = (x, z, r) => out.every((s) => hypot(s.x - x, s.z - z) > r), sun = (x, z) => [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].reduce((s, [a, b]) => s + sunAt(tex.light, x + a, 0, z + b), 0) / 5;
   const seek = (n, key, room) => { for (let i = 0, k = 0; i < 2600 && k < n; i++) { const x = span(-64, 64), z = span(-56, 56); if (!key(x, z) || sun(x, z) < .7 || !far(x, z, room)) continue; out.push({ x, z, w: span(.35, 1.25), k: span(.55, 1) }); k++; } };
-  seek(low ? 7 : 14, (x, z) => toSand(x, z) < -.4 && hypot(x - 8, z - 4) < 17, 2.6); seek(low ? 6 : 14, (x, z) => toWalk(x, z) < .1, 3.4); seek(low ? 6 : 14, (x, z) => toTrail(x, z) < .8, 5); seek(low ? 5 : 22, (x, z) => toTrail(x, z) < 16, 7); return out;
+  seek(low ? 7 : 12, (x, z) => toSand(x, z) < -.4 && hypot(x - 8, z - 4) < 17, 2.6); seek(low ? 6 : 12, (x, z) => toWalk(x, z) < .1, 3.4); seek(low ? 6 : 10, (x, z) => toTrail(x, z) < .8, 5); seek(low ? 5 : 14, (x, z) => toTrail(x, z) < 16, 7); return out;
 }
 export function shafts(U, spots) {
   const pos = [], along = [], side = [], q = [], ix = [], L = 34; // 每一束一片，绕着太阳的方向转向镜头
@@ -44,7 +44,7 @@ export function shafts(U, spots) {
     vertexShader: `attribute float along,side; attribute vec3 q; varying vec3 v; varying float near_; ${COMMON}
     void main(){ vec3 e=normalize(cross(SUN,position-cameraPosition)), p=position+e*side*q.x*(1.+.35*along)*1.5; v=vec3(side,along,q.z); vec3 d=p-cameraPosition; float l=length(d); near_=smoothstep(2.5,9.,l)*exp(-l*.016)*q.y*(.42+.9*pow(max(0.,dot(d/l,SUN)*.5+.5),3.)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: `uniform sampler2D earthMap; uniform float tick; varying vec3 v; varying float near_;
-    void main(){ float a=1.-abs(v.x); a=a*a*(3.-2.*a); float s=texture2D(earthMap,vec2(v.x*.10+v.z,v.y*.03+tick*.0016)).a, r=texture2D(earthMap,vec2(v.x*.30+v.z*.7,.3)).a, k=a*(.35+1.3*smoothstep(.32,.66,r))*(.55+.9*s)*smoothstep(0.,.05,v.y)*smoothstep(1.,.45,v.y)*near_*.085; gl_FragColor=vec4(vec3(1.,.86,.58)*k,1.);
+    void main(){ float a=1.-abs(v.x); a=a*a*(3.-2.*a); float s=texture2D(earthMap,vec2(v.x*.26+v.z*.7,v.y*.05+tick*.0016)).a, k=a*(.30+1.45*smoothstep(.32,.66,s))*smoothstep(0.,.05,v.y)*smoothstep(1.,.45,v.y)*near_*.085; gl_FragColor=vec4(vec3(1.,.86,.58)*k,1.);
       #include <colorspace_fragment>
     }` }));
   m.name = 'shafts'; m.frustumCulled = false; m.renderOrder = 6; return m;
@@ -56,7 +56,7 @@ export function dew(U, tex, p, low) {
   for (let i = 0; i < want * 5 && q.length < want * 2; i++) { const [s, h] = all[Math.floor(rnd() * all.length)], a = rnd() * 6.28, r = rnd() * .5 * s.s, x = s.x + cos(a) * r, z = s.z + sin(a) * r; if (sunAt(tex.light, x, .4, z) < .5) continue; pos.push(x, s.y + h * s.s * span(.35, 1), z); q.push(rnd() * 6.28, span(.5, 1)); }
   const g = new T.BufferGeometry(); g.setAttribute('position', float(pos, 3)); g.setAttribute('q', float(q, 2)); g.computeBoundingSphere();
   const m = new T.Points(g, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: 'attribute vec2 q; uniform float tick; varying float k; void main(){ vec3 d=cameraPosition-position; float l=length(d); k=pow(.5+.5*sin(q.x+atan(d.x,d.z)*23.+l*1.7+tick*.5),6.)*q.y*smoothstep(26.,9.,l); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_PointSize=k<.02?0.:clamp(30.*q.y/l,1.6,7.); }',
-    fragmentShader: 'varying float k; void main(){ vec2 p=gl_PointCoord-.5; float a=smoothstep(.5,.0,length(p)); gl_FragColor=vec4(vec3(1.,.96,.82)*a*a*k,1.); }' }));
+    vertexShader: 'attribute vec2 q; uniform float tick; varying float k; void main(){ vec3 d=cameraPosition-position; float l=length(d); k=pow(.5+.5*sin(q.x+atan(d.x,d.z)*23.+l*1.7+tick*.5),4.)*q.y*smoothstep(30.,10.,l); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_PointSize=k<.02?0.:clamp(38.*q.y/l,1.8,8.); }',
+    fragmentShader: 'varying float k; void main(){ vec2 p=gl_PointCoord-.5; float a=smoothstep(.5,.0,length(p)); gl_FragColor=vec4(vec3(1.,.96,.82)*a*a*k*1.5,1.); }' }));
   m.name = 'dew'; m.renderOrder = 7; return m;
 }
