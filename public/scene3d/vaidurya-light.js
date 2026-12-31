@@ -21,9 +21,9 @@ const PLACE = `vec4 w=vec4(position,1.); vec3 n=normal;
 #endif
   w=modelMatrix*w; wpos=w.xyz; nrm=normalize(n); gl_Position=projectionMatrix*viewMatrix*w;`;
 
-// 琉璃地：往里折进去看，青色越深越浓；一团一团的光和金沙停在几个深浅；底下只有一层很淡的金绳影。面上照见城和人，没有波纹
+// 琉璃地：一大块一大块实心的琉璃拼的。往里折进去看，青色越深越浓，有天然的冰裂、晶面、金沙和光团；拼缝看得到厚薄，金绳嵌在槽里。面上照见城和人，每一块映得略差一点，没有波纹
 const FLOOR = `
-uniform sampler2D grain,mirrorMap,lightMap; uniform mat4 mirrorMat; uniform float mirrorOn; varying vec3 wpos;
+uniform sampler2D grain,mirrorMap,lightMap,crystal; uniform mat4 mirrorMat; uniform float mirrorOn; varying vec3 wpos;
 ${AIR}
 // 离最近的一道金绳多远：和 CORDS 同一张图，外加通往远城的主道
 float cord(vec2 p){
@@ -43,9 +43,14 @@ void main(){
   vec3 lamp=${col(0xfff3dc)}*seat*.75+${col(0xff9126)}*sun*1.5+${col(0xd5e6ff)}*moon*1.1;
   float c0=cloud(wpos.xz*.0043+.31), c1=cloud((wpos.xz+slip*3.)*.017);
   // 本色：斜着看浅青，低头看深青
-  vec3 body=mix(${col(0x2f9fd0)},${col(0x0a4c9c)},smoothstep(.0,.8,nv)); body*=.82+.36*mix(c0,c1,.5);
+  vec3 body=mix(${col(0x2f9fd0)},${col(0x0a4c9c)},smoothstep(.0,.8,nv)); body*=.86+.28*mix(c0,c1,.5);
+  // 大块：横向 12 米、纵向 8 米，隔行错开；主道、道边正好落在缝上。sj 到缝多远（带正负）
+  vec2 b=vec2(wpos.x/12.,(wpos.z-4.)/8.); b.x+=.5*mod(floor(b.y),2.); vec2 id=floor(b), h2=hash2(id+vec2(37.,11.)), sj=(fract(b+.5)-.5)*vec2(12.,8.), sk=sj+slip*.34, ja=fw*.9+.004;
+  body*=mix(1.,.90+.20*h2.x,1.-smoothstep(1.,5.,fmax));
+  float nearer=1.-smoothstep(26.,80.,dist); vec4 v1=texture2D(crystal,(wpos.xz+slip*.22)*.13+h2*.7), v2=texture2D(crystal,mat2(.8,.6,-.6,.8)*(wpos.xz+slip*.9)*.075+h2.yx);
+  body*=1.+((v1.g-.5)*.17+(v2.g-.5)*.12)*nearer; body+=${col(0xa8ecf4)}*(v1.r*.17+v2.r*.10+v1.b*.035*(1.-smoothstep(6.,24.,dist)))*nearer*(.55+.45*nv);
   vec4 o1=orbs(wpos.xz+slip*4.,7.,.3), o2=orbs(wpos.xz+slip*10.,13.,.7), o3=orbs(wpos.xz+slip*22.,27.,.1);
-  body+=(o1.rgb*o1.a*.34+o2.rgb*o2.a*.30+o3.rgb*o3.a*.26)*(1.-smoothstep(35.,110.,dist))*(.3+.7*nv);
+  body+=(o1.rgb*o1.a*.17+o2.rgb*o2.a*.20+o3.rgb*o3.a*.20)*(1.-smoothstep(35.,110.,dist))*(.3+.7*nv);
   // 座上的光穿过城门，在大道上铺出一条，把人往里引
   float lane=exp(-wpos.z*wpos.z/11.)*smoothstep(-150.,-62.,wpos.x)*(1.-smoothstep(-24.,-10.,wpos.x)); lamp+=${col(0xffefcc)}*lane*.42;
   body+=lamp*(${col(0x8fd8ee)}*.55+.14);
@@ -56,12 +61,17 @@ void main(){
     vec2 o=mat2(cos(an),sin(an),-sin(an),cos(an))*(fract(q)-.12-.76*g); float l=abs(o.x)+abs(o.y)*(1.4+1.6*g.x), band=smoothstep(.40,.66,cloud(at*.045+k*.37));
     float on=(1.-smoothstep(w,w+aa,l))*step(.45,fract(g.x*7.+g.y*13.))*band*min(1.,w0*w0/(w*w)*2.6)*(1.-.22*k)*(1.-smoothstep(18.,46.,dist)); body=mix(body,${col(0xffd573)}*(.65+.6*g.y),on); }
   #endif
-  vec3 gold=${col(0xf6bb50)}; float deep=cord(wpos.xz+slip*2.6); body=mix(body,mix(gold,${col(0x8fe0ea)},.35),(exp(-deep*deep*60.)*.17+exp(-deep*2.6)*.05)*near);
+  vec3 gold=${col(0xf6bb50)}; float deep=cord(wpos.xz+slip*2.6); body=mix(body,mix(gold,${col(0x8fe0ea)},.35),exp(-deep*deep*60.)*.07*near);
+  // 拼缝：看得到缝里这一块的侧边（浅青的一条，宽窄跟着看的斜度），缝口一道细暗线、一道细亮边
+  vec2 lap=abs(smoothstep(-ja,ja,sj)-smoothstep(-ja,ja,sk)), cut=(1.-smoothstep(vec2(.010),.010+ja,abs(sj)))*min(vec2(1.),.02/ja*2.), rim2=(1.-smoothstep(vec2(.012),.012+ja,abs(sj-.03)))*min(vec2(1.),.024/ja*2.); float seen=1.-smoothstep(30.,95.,dist);
+  body=mix(body,body*.72+${col(0x7fe0dc)}*.24,max(lap.x,lap.y)*.55*seen); body*=1.-.55*max(cut.x,cut.y)*seen; body+=${col(0xd8fbff)}*max(rim2.x,rim2.y)*.22*seen;
   float cd=cord(wpos.xz), cf=min(fwidth(cd),fmax)+1e-4, top=(1.-smoothstep(.05,.05+cf*1.4,cd))*min(1.,.13/cf)*smoothstep(14.,34.,dist); body=mix(body,gold*(.62+.6*seat+.4*sun),top);
-  body*=mix(.55,1.,lm.a);
-  vec3 R=reflect(d,vec3(0.,1.,0.)), sky=heaven(R); vec4 m=mirrorMat*vec4(wpos,1.); vec2 mu=m.xy/m.w; vec4 e=vec4(0.);
-  if(mirrorOn>.5){ vec2 x=vec2(1.6)/vec2(textureSize(mirrorMap,0)); e=.4*texture2D(mirrorMap,mu)+.15*(texture2D(mirrorMap,mu+x*vec2(1.,.4))+texture2D(mirrorMap,mu+x*vec2(-.4,1.))+texture2D(mirrorMap,mu-x*vec2(1.,.4))+texture2D(mirrorMap,mu-x*vec2(-.4,1.))); }
-  sky=sky*(1.-e.a)+e.rgb; float fr=.05+.66*pow(1.-nv,4.4);
+  // 金绳的槽：两边一道暗的槽壁，槽口磨过的亮边
+  float ga=fmax*.8+.003, slot=smoothstep(.052-ga,.052,cd)*(1.-smoothstep(.105,.105+ga,cd)), lip=smoothstep(.105-ga,.108,cd)*(1.-smoothstep(.128,.128+ga,cd)), gn=1.-smoothstep(14.,34.,dist); body=mix(body,${col(0x06264c)},slot*.78*gn); body=mix(body,${col(0xc9f2f6)},lip*.42*gn);
+  body*=mix(.42,1.,lm.a);
+  vec3 R=reflect(d,vec3(0.,1.,0.)), sky=heaven(R); vec4 m=mirrorMat*vec4(wpos,1.); vec2 mu=m.xy/m.w+(h2-.5)*vec2(.0045,.003)*(1.-smoothstep(1.5,5.,fmax)); vec4 e=vec4(0.);
+  if(mirrorOn>.5){ vec2 x=vec2(.7)/vec2(textureSize(mirrorMap,0)); e=.4*texture2D(mirrorMap,mu)+.15*(texture2D(mirrorMap,mu+x*vec2(1.,.4))+texture2D(mirrorMap,mu+x*vec2(-.4,1.))+texture2D(mirrorMap,mu-x*vec2(1.,.4))+texture2D(mirrorMap,mu-x*vec2(-.4,1.))); }
+  sky=sky*(1.-e.a)+e.rgb; float fr=(.085+.66*pow(1.-nv,4.4))*(1.-.75*slot*gn)*(1.-.5*max(cut.x,cut.y)*seen)*(1.-.10*v1.r*nearer);
   gl_FragColor=vec4(veil(mix(body,sky*vec3(.90,.98,1.),fr*(1.-top*.7)),wpos),1.);${OUT}
 }`;
 

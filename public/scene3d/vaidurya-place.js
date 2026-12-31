@@ -1,6 +1,6 @@
 // 静山寺 · 净琉璃世界：每一样东西做好、摆在哪里（vaidurya-scene.js 用；测试、白模图也照它）。位置只从 shared/vaidurya.js 读。
 import * as T from '../vendor/three.module.min.js';
-import { CITY, GATE, QUE, PALACES, CORNERS, LIBRARY, SUN, MOON, THRONE, TERRACE, GALLERY, WINGS, wingPost } from '../shared/vaidurya.js';
+import { CITY, GATE, QUE, PALACES, CORNERS, LIBRARY, SUN, MOON, THRONE, TERRACE, GALLERY, WINGS, wingPost, QUARTER, EMBLEMS } from '../shared/vaidurya.js';
 import * as F from './vaidurya-forms.js';
 
 const { PI } = Math, UP = new T.Vector3(0, 1, 0);
@@ -16,11 +16,13 @@ export function* pieces(fin, low) {
   yield { name: 'pavilion', form: F.dyed('gold', () => F.pavilion(fin, low)), list: [at(0, 0, 0)], ground: TERRACE.y };
   yield { name: 'throne', form: F.throne(fin), list: [at(THRONE.x, TERRACE.y, 0)], ground: 0 };
   yield { name: 'wall', form: F.dyed('shell', () => F.wallBay(fin, w)), list: walls, ground: 0 };
-  yield { name: 'palace', form: F.dyed('crystal', () => F.palace(fin, low)), list: PALACES.map(([x, z]) => at(x, 0, z)), ground: 0 };
-  yield { name: 'corner', form: F.dyed('coral', () => F.corner(fin, low)), list: CORNERS.map(([x, z]) => at(x, 0, z)), ground: 0 };
+  yield { name: 'palace', form: F.dyed('crystal', () => F.palace(fin, low)), dyes: ['crystal', QUARTER], list: PALACES.map(([x, z]) => at(x, 0, z)), ground: 0 };
+  yield { name: 'corner', form: F.dyed('crystal', () => F.corner(fin, low)), dyes: ['crystal', QUARTER], list: CORNERS.map(([x, z]) => at(x, 0, z)), ground: 0 };
   yield { name: 'library', form: F.dyed('agate', () => F.library(fin, low)), list: [at(LIBRARY.x, 0, LIBRARY.z)], ground: 0 };
   yield { name: 'sun', round: true, form: F.dyed('sun', () => F.lightTower(fin, low)), list: [at(SUN.x, 0, SUN.z)], ground: 0 };
-  yield { name: 'moon', round: true, form: F.dyed('moon', () => F.lightTower(fin, low)), list: [at(MOON.x, 0, MOON.z)], ground: 0 };
+  yield { name: 'moon', round: true, form: F.dyed('moon', () => F.lightTower(fin, low, true)), list: [at(MOON.x, 0, MOON.z)], ground: 0 };
+  yield { name: 'base', form: F.dyed('shell', () => F.base(fin)), list: [at(0, 0, 0)], ground: 0 };
+  { const all = F.emblems(EMBLEMS); yield { name: 'emblem', raw: true, form: all, list: [at(0, 0, 0)], ground: 0 }; }
   const bays = [], posts = [], { at: d, from, bay, n } = GALLERY;
   for (const g of WINGS) for (let i = 0; i <= n; i++) {
     const [x, z] = wingPost(g, i); posts.push(at(x, 0, z)); if (i === n) continue;
