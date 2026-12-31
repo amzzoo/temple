@@ -53,12 +53,12 @@ const COURSE = `vec2 mid=(vW.x>19.&&vW.z<-19.)?vec2(${f3(THIRD.x)},${f3(THIRD.z)
 const AGE = {
   // 白灰：雨痕顺着往下，新刷的，只有脚下溅水的地方磨掉一点，露出砂岩
   lime: `${COURSE} float c1=cloudAt(vW,.045), c2=cloudAt(vW,.21), c3=cloudAt(vW,1.15), run=texture2D(cloudMap,vec2(along*.16,vW.y*.028+.2)).r, run2=texture2D(cloudMap,vec2(along*.61,vW.y*.05)).r; bool drum=vW.y<(mid.x>0.?2.2:4.9);
-    vec3 stone=mix(vec3(.40,.33,.29),vec3(.52,.43,.34),one)*(.80+.40*c3)*(1.-.45*joint), white=diffuseColor.rgb*(.88+.20*c2)*(.94+.12*c3); white*=1.-.10*joint-.05*one*fine;
+    vec3 stone=mix(vec3(.36,.30,.29),vec3(.48,.41,.37),one)*(.80+.40*c3)*(1.-.45*joint), white=diffuseColor.rgb*(.88+.20*c2)*(.94+.12*c3); white*=1.-.10*joint-.05*one*fine;
     white=mix(white,white*vec3(.70,.63,.55),smoothstep(.50,.80,run*.62+run2*.38)*.72); white=mix(white,vec3(.36,.33,.28),smoothstep(.62,.78,c2*.5+run2*.5)*.34);
     float hold=c2*.46+c1*.26+c3*.28+(drum?.17-.17*smoothstep(.75,.05,vW.y):.17), lime=smoothstep(.455,.485,hold), edge=smoothstep(.425,.455,hold)*(1.-lime); diffuseColor.rgb=mix(stone*(1.-.3*edge),white,lime);`,
   // 石栏、塔门：砂岩，薄薄一层半透明的红，手摸得到、雨淋得到的地方褪回灰黄
   red: `float c1=cloudAt(vW,.13), c2=cloudAt(vW,.62), c3=cloudAt(vW,2.7), bed=texture2D(cloudMap,vec2((vW.x+vW.z)*.07,vW.y*1.7)).r, up=normalize(vWN).y; vec3 b=diffuseColor.rgb*(.80+.34*c1)*(.88+.24*c3)*(.90+.20*bed); float lum=dot(b,vec3(.34,.46,.20)), worn=smoothstep(.47,.66,c2*.52+c1*.30+c3*.18+.10*smoothstep(1.7,.6,vW.y)+.10*max(0.,up));
-    b=mix(b,lum*vec3(1.42,1.10,.80),worn*.60); b=mix(b,b*vec3(.60,.56,.54),smoothstep(.54,.80,texture2D(cloudMap,vec2((vW.x+vW.z)*.33,vW.y*.04)).r)*.40); b=mix(b,vec3(.17,.155,.115),smoothstep(.5,.95,up)*smoothstep(.45,.66,c2)*.42); diffuseColor.rgb=b;`,
+    b=mix(b,lum*vec3(1.26,1.09,.89),worn*.60); b=mix(b,b*vec3(.60,.56,.54),smoothstep(.54,.80,texture2D(cloudMap,vec2((vW.x+vW.z)*.33,vW.y*.04)).r)*.40); b=mix(b,vec3(.17,.155,.115),smoothstep(.5,.95,up)*smoothstep(.45,.66,c2)*.42); diffuseColor.rgb=b;`,
   // 铺路的大石板：一圈圈排，vMapUv 是（顺着路, 横着）以米计
   pave: `vec2 q=vec2(vMapUv.x,vMapUv.y/1.09); float row=floor(q.y); q.x=q.x/1.62+fract(sin(row*91.7)*437.5); vec2 fr=fract(q), d=min(fr,1.-fr)*vec2(1.62,1.09); float w=length(fwidth(vMapUv)), one=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5), c1=cloudAt(vW,.16), c2=cloudAt(vW,.9), c3=cloudAt(vW,4.1), gap=1.-smoothstep(.012,.04+w,min(d.x,d.y)+.03*(c3-.5)); gap*=1.-smoothstep(.10,.42,w);
     vec3 b=mix(vec3(.255,.200,.180),vec3(.46,.375,.27),clamp(one*1.2-.1,0.,1.))*(.70+.5*c1)*(.80+.40*c3); b=mix(b,vec3(.47,.36,.235)*(.8+.4*c3),smoothstep(.52,.72,c2*.6+c1*.4)*.55); diffuseColor.rgb=mix(b,vec3(.19,.125,.075),gap*.78);`,
