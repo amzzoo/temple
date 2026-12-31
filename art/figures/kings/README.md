@@ -22,4 +22,6 @@ python -X utf8 -I art/figures/kings/statue.py dhrtarastra out .     # 另两位 
 node scripts/go-list.mjs && node --test test/figures.test.js test/sumeru-scene.test.js
 ```
 
+做好的三档在 `media` 分支的 `figures/kings/<dhrtarastra|virudhaka|virupaksha>-<near|mid|far>.glb`（一共九个，约 16 MB，不进这个分支）。只要重转网站的档，取这九个就够，不用从细模重做。
+
 要 Blender 4.5、numpy、scipy、Pillow。
