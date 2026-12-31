@@ -63,7 +63,7 @@ void main(){
   #endif
   vec3 gold=${col(0xf6bb50)}; float deep=cord(wpos.xz+slip*2.6); body=mix(body,mix(gold,${col(0x8fe0ea)},.35),exp(-deep*deep*60.)*.07*near);
   // 拼缝：看得到缝里这一块的侧边（浅青的一条，宽窄跟着看的斜度），缝口一道细暗线、一道细亮边
-  vec2 lap=abs(smoothstep(-ja,ja,sj)-smoothstep(-ja,ja,sk)), cut=(1.-smoothstep(vec2(.010),.010+ja,abs(sj)))*min(vec2(1.),.05/ja), rim2=(1.-smoothstep(vec2(.012),.012+ja,abs(sj-.03)))*min(vec2(1.),.024/ja*2.); float seen=1.-smoothstep(70.,260.,dist);
+  vec2 lap=abs(smoothstep(-ja,ja,sj)-smoothstep(-ja,ja,sk)), cut=(1.-smoothstep(vec2(.010),.010+ja,abs(sj)))*min(vec2(1.),.10/ja), rim2=(1.-smoothstep(vec2(.012),.012+ja,abs(sj-.03)))*min(vec2(1.),.10/ja); float seen=1.-smoothstep(70.,260.,dist);
   body=mix(body,body*.72+${col(0x7fe0dc)}*.24,max(lap.x,lap.y)*.55*seen); body*=1.-.55*max(cut.x,cut.y)*seen; body+=${col(0xd8fbff)}*max(rim2.x,rim2.y)*.22*seen;
   float cd=cord(wpos.xz), cf=min(fwidth(cd),fmax)+1e-4, top=(1.-smoothstep(.05,.05+cf*1.4,cd))*min(1.,.13/cf)*smoothstep(14.,34.,dist); body=mix(body,gold*(.62+.6*seat+.4*sun),top);
   // 金绳的槽：两边一道暗的槽壁，槽口磨过的亮边
@@ -72,7 +72,10 @@ void main(){
   vec3 R=reflect(d,vec3(0.,1.,0.)), sky=heaven(R); vec4 m=mirrorMat*vec4(wpos,1.); vec2 mu=m.xy/m.w+(h2-.5)*vec2(.0045,.003)*(1.-smoothstep(1.5,5.,fmax)); vec4 e=vec4(0.);
   if(mirrorOn>.5){ vec2 x=vec2(.7)/vec2(textureSize(mirrorMap,0)); e=.4*texture2D(mirrorMap,mu)+.15*(texture2D(mirrorMap,mu+x*vec2(1.,.4))+texture2D(mirrorMap,mu+x*vec2(-.4,1.))+texture2D(mirrorMap,mu-x*vec2(1.,.4))+texture2D(mirrorMap,mu-x*vec2(-.4,1.))); }
   sky=sky*(1.-e.a)+e.rgb; float fr=(.085+.56*pow(1.-nv,4.4))*mix(1.,.84+.32*h2.y,1.-smoothstep(3.,12.,fmax))*(1.-.75*slot*gn)*(1.-.5*max(cut.x,cut.y)*seen)*(1.-.10*v1.r*nearer);
-  gl_FragColor=vec4(veil(mix(body,sky*vec3(.90,.98,1.),fr*(1.-top*.7)),wpos),1.);${OUT}
+  // 倒影也落在一块块石面上：每块明暗略不同，拼缝压在倒影上面，斜着看也是铺出来的地
+  vec3 face=mix(body,sky*vec3(.90,.98,1.),fr*(1.-top*.7)); float jn=max(cut.x,cut.y)*seen*(1.-top);
+  face*=1.+(h2.x-.5)*.20*(1.-smoothstep(3.,12.,fmax))+((v1.g-.5)*.07+(v2.g-.5)*.06)*nearer; face*=1.-.42*jn; face+=${col(0xe6ffff)}*max(rim2.x,rim2.y)*seen*.13*(1.-top);
+  gl_FragColor=vec4(veil(face,wpos),1.);${OUT}
 }`;
 
 // 七宝合用一个。kd：0 宝石、1 金银、2 窗、3 瓦、4 自己发光、5 椽、6 檐口的瓦当、7 刻宝相花的版。ROUND：圆的阁，花纹绕着走；PLAIN：倒影、远城用，没有细纹
