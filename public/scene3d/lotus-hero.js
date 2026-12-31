@@ -6,7 +6,7 @@
 import { KINDS, PARTS, carve } from './lotus-carve.js';
 import { lotusMaterial } from './lotus-material.js';
 
-export const WORK = ['lotus-carve.js', 'carve'], CELL = 8;
+export const WORK = ['lotus-carve.js', 'carve'], CELL = 4;
 export { FAR, WAS } from './lotus-far.js';
 export const FACES = { utpala: [3576, 732], padma: [3640, 833], kumuda: [3640, 679], pundarika: [3616, 969], pod: [760, 130], leaf: [490, 88] }; // 一朵几面：一般、手机
 const TAU = Math.PI * 2, { cos, sin, min, max, hypot, floor } = Math;

@@ -101,7 +101,7 @@ export function materials(uniforms, low) {
       vec3 R=reflect(-V,N); float nv=max(dot(N,V),0.),fr=pow(1.-nv,4.),nl=dot(N,LAMP),key=max(nl*.72+.28,0.),hot=pow(max(dot(R,LAMP),0.),mix(26.,60.,metal));
       c0*=mix(vec3(1.),.94+.075*cos(vec3(0.,2.1,4.2)+nv*4.5+wpos.y*.10+N.x*2.2+clock*.07),gem*(1.-lamp)); // 珠光
       vec3 c=c0*(around(N)+${glsl(0xffeed4)}*key*.74); if(metal>.5) c=finMetal(c0,N,V,finMirror(heaven(vec3(R.x,max(R.y,.02),R.z)),R,finRough),around(N),vec3(1.2,1.07,.84),LAMP); // 金银：和高精度件同一套（finish.js）
-      c+=gem*(c0*.10+(mirror(R)*(.045+.42*fr)+hot*.32)*mix(.35,1.,fo))+soft*c0*(.12+.34*max(0.,-nl)+.24*pow(1.-nv,2.))+c0*lamp*1.4;
+      if(gem>0.) c+=gem*(c0*.10+(mirror(R)*(.045+.42*fr)+hot*.32)*mix(.35,1.,fo)); c+=soft*c0*(.12+.34*max(0.,-nl)+.24*pow(1.-nv,2.))+c0*lamp*1.4;
       c=mix(c,${glsl(0xffe2a0)}*1.25,fresh*.85);
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true });
 

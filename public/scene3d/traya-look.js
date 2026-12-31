@@ -80,12 +80,12 @@ vSwap=vec2(-999.);
 export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes: shared = null }) { // heroes：走近时有高精度的可以换（hero.js）；haze：别处借用（须弥山顶的宫城）时换成那里的空气
   const near = { near: { value: tex.near }, nearArea: { value: area }, grain: { value: tex.noise } };
   const wrap = (m, key, vary, change, heroes = shared) => { // 每一种都要：位置、换细粗、雾
-    const swapped = heroes && ['stone', 'leaf'].includes(key);
+    const swapped = heroes && ['stone', 'leaf'].includes(key), whole = key === 'ground'; // 地面从来不挖洞：一句 discard 都不留
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { peek, clock }, near);
       s.vertexShader = 'attribute vec2 swap; varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek;\n' + vary[0] + s.vertexShader.replace('#include <begin_vertex>', (vary[1] ? '#include <begin_vertex>\n' + vary[1] + PLACE.replace('#include <begin_vertex>', '') : PLACE) + (m.userData.plain ? '\nvSwap=vec2(-999.);' : SWAP_VERTEX));
       s.fragmentShader = SKY + 'varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek, nearArea; uniform sampler2D grain, near;\n' + s.fragmentShader
-        .replace('#include <clipping_planes_fragment>', SWAP + (key === 'ground' ? '' : PEEK)).replace('#include <fog_fragment>', '').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + haze);
+        .replace('#include <clipping_planes_fragment>', whole ? '' : SWAP + PEEK).replace('#include <fog_fragment>', '').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + haze);
       if (swapped) { Object.assign(s.uniforms, heroes); s.vertexShader = HERO_VERT.head + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + HERO_VERT.body); s.fragmentShader = HERO_FRAG.head + s.fragmentShader.replace(SWAP, SWAP + HERO_FRAG.body); }
       change?.(s);
     };
@@ -103,7 +103,7 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes: sh
           diffuseColor.rgb=ornament(diffuseColor.rgb); if(wpos.y<.7&&wpos.y>-.01) diffuseColor.rgb*=grounded(near,nearArea,wpos.xz,1.-smoothstep(.06,.7,wpos.y));`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${sway ? 'normal=normalize(vNormal);' : 'normal=finCarve(normal,-vViewPosition,ornH);'}`);
     }, own);
-    fin.dress(m, sway ? { bump: 0, glow: .22, tag: key } : { tag: 'traya', cast: true });
+    fin.dress(m, sway ? { bump: 0, glow: .22, tag: key } : { tag: 'traya' });
     if (sway) { // 金叶、银叶、花瓣都薄，光透得过来：自己亮一点，和走近时换上的（#783）一样亮，只加明暗、不改颜色。bloom 是昼度树的花云：是花，不当成金（不然黄的发橄榄绿），自己带光（「花色遍照」）
       const was = m.onBeforeCompile, uSheer = { value: new T.Vector4(...sheer) }; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uSheer = uSheer; // 叶和花云同一个着色器，差别在 uniform 里，不多编一次
         s.fragmentShader = 'uniform vec4 uSheer;\n' + s.fragmentShader.replace('float metalnessFactor=', 'float metalnessFactor=uSheer.w*').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*uSheer.rgb;\n#include <opaque_fragment>'); };

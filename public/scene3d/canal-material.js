@@ -36,7 +36,11 @@ void main(){ vec3 p=position,n=normal; float t=p.z,u=1.-t; vec2 at,go;
   else { at=aFrom.xy*(1.+2.*t)*u*u+aFrom.zw*t*u*u+aTo.xy*t*t*(3.-2.*t)-aTo.zw*t*t*u; go=6.*t*u*(aTo.xy-aFrom.xy)+aFrom.zw*u*(1.-3.*t)+aTo.zw*t*(3.*t-2.); }
   go=normalize(go); vec2 side=vec2(go.y,-go.x); bool bay=aRun.z>.5; vec2 o=(bay?aFrom.xy:at)+instanceMatrix[3].xz-vec2(${f3(TOWER.x)},${f3(TOWER.z)}); vWide=widthAt(length(o)); { float l=bay?length(p.xz):abs(p.x),k=l<${f3(HALF + .03)}&&aKind.x>5.5&&aKind.x<6.5?vWide/${f3(HALF)}:l>1e-4?(l-${f3(HALF)}+vWide)/l:1.; p.x*=k; if(bay) at+=go*p.z*(k-1.); }
   vec4 w=modelMatrix*(vec4(instanceMatrix[3].xyz,1.)+vec4(side.x*p.x+at.x,p.y,side.y*p.x+at.y,0.));
-  vN=vec3(side.x*n.x+go.x*n.z,n.y,side.y*n.x+go.y*n.z); vSide=vec3(side.x,0.,side.y)*(bay?-1.:1.); vU=uv; if(aKind.x>5.5&&aKind.x<6.5){ vU.x=(bay?-1.:1.)*p.x; if(bay) vU.y*=vWide/${f3(HALF)}; } vCol=color*color; vKind=floor(aKind.x+.5); vAo=aKind.z/255.; vHue=aRun.x; if(vKind>5.5&&vKind<6.5) vU.y+=aRun.y; wpos=w.xyz;
+  vN=vec3(side.x*n.x+go.x*n.z,n.y,side.y*n.x+go.y*n.z); vSide=vec3(side.x,0.,side.y)*(bay?-1.:1.); vU=uv; if(aKind.x>5.5&&aKind.x<6.5){ vU.x=(bay?-1.:1.)*p.x; if(bay) vU.y*=vWide/${f3(HALF)}; } vCol=color*color; vKind=floor(aKind.x+.5); vAo=aKind.z/255.; vHue=aRun.x; if(vKind>5.5&&vKind<6.5) vU.y+=aRun.y;
+  #ifdef FAR
+  if(vKind>2.5&&vKind<4.5){ vN=normalize(cameraPosition-w.xyz); vSide=normalize(vec3(vN.z,0.,-vN.x)+vec3(1e-5,0.,0.)); w.xyz+=(vSide*uv.x+cross(vN,vSide)*uv.y)*.27; } // 大珠：朝着镜头撑开
+  #endif
+  wpos=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`;
 
 const CANAL = (fade) => `${HEADER(fade)}
@@ -55,7 +59,7 @@ void main(){ ${fade?.frag.body ?? ''}
   if(rise<1.&&${DOTS}>=rise) discard;
   #endif
   { ${PEEK} }
-  vec3 V=normalize(cameraPosition-wpos),N=normalize(vN),c=eight(vHue),o; if(!gl_FrontFacing) N=-N; float t=clock; vec3 hue=c*c*.72+c*.30; // 渠的本色，压深一点
+  vec3 V=normalize(cameraPosition-wpos),N=normalize(vN),c=eight(vHue),o; if(!gl_FrontFacing) N=-N; float t=clock,vAoN=vAo; vec3 hue=c*c*.72+c*.30; // 渠的本色，压深一点
   if(vKind>5.5&&vKind<6.5){ // 水
     vec3 X=normalize(vSide),Z=vec3(-X.z,0.,X.x); float far=distance(cameraPosition,wpos),calm=1./(1.+far*.05),px=max(length(dFdx(vU)),length(dFdy(vU))); vec2 q=vec2(vU.x,vU.y-t*.42),g=rippled(q*vec2(1.25,.9),t*.9)*calm;
     float swell=0.; for(int i=0;i<2;i++){ float row=floor(vU.y/2.6+float(i)*.5),id=cell(vec2(row,float(i)*7.+vHue)),life=fract(t*.13+id); vec2 d=vec2(vU.x-(id-.5)*vWide*1.1,vU.y-(row-float(i)*.5+.5)*2.6); float l=length(d)+1e-3,rise=smoothstep(0.,.25,life)*(1.-smoothstep(.55,1.,life)),dome=exp(-l*l*3.2)*rise; g+=d*dome*.85*calm+d/l*cos(l*13.-t*5.5)*exp(-l*2.1)*rise*.20*calm*(1.-smoothstep(.1,.4,px)); swell+=dome; } // 往上涌：一处鼓起来，波往外散
@@ -71,7 +75,11 @@ void main(){ ${fade?.frag.body ?? ''}
     vec3 R=reflect(-V,N); R.y=abs(R.y)+.02; R=normalize(R); float fr=.05+.90*pow(1.-max(dot(N,V),0.),3.6); vec4 e=echo(wpos,R); vec3 up=mix(heaven(R),e.rgb,e.a*.8); o=mix(o,up,fr)+KEY*(1.5*smoothstep(.982,1.,dot(R,LAMP))+.30*pow(max(dot(R,LAMP),0.),24.))*calm+vec3(1.)*swell*.10; float shore=smoothstep(vWide-.22,vWide,abs(vU.x)+.05*sin(vU.y*5.-t*2.)); o=mix(o,mix(c,vec3(1.),.65)*(around(vec3(0.,1.,0.))+KEY*.3),shore*.45); }
   else if(vKind>6.5) o=gold(N,V,mix(.6,1.,vAo));
   else if(vKind>4.5) o=beryl(vCol,vCol*vCol*.5,N,V,vAo,.55,.22);
-  else if(vKind>2.5) o=pearly(N,V,vAo,c);
+  else if(vKind>2.5){
+    #ifdef FAR
+    N=normalize(vN); vec3 X=normalize(vSide); N=normalize(X*vU.x+cross(N,X)*vU.y+N*sqrt(max(.02,1.-dot(vU,vU)))); vAoN=mix(.6,1.,smoothstep(-.9,.1,N.y)); // 平的一片，画成圆的
+    #endif
+    o=pearly(N,V,vAoN,c)*.95; }
   else if(vKind>1.5){ float u=vU.x,v=vU.y,w=fwidth(u),line=max(smoothstep(.86-w,.90,abs(u)*(v>.5?1./sqrt(max(.02,1.-pow((v-.5)*2.,2.6)))*.97:1.)),1.-smoothstep(.04,.04+w*1.5,abs(u))*1.); float rib=.5+.5*cos(u*25.); vec3 b=mix(hue,mix(c,vec3(1.),.5),.15+.65*v); b=mix(b,b*b,.30*rib*(1.-smoothstep(.2,.6,w*4.))*(1.-v)); o=thin(b,N,V,vAo,.45,.12,.5)+mirrored(reflect(-V,N),.12)*.06; o=mix(o,gold(N,V,vAo),clamp(line,0.,1.)*.92); }
   else { float m=.5+.25*sin(wpos.x*2.3+wpos.y*5.+1.3*sin(wpos.z*1.7))+.25*sin(wpos.z*2.9-wpos.y*4.+1.7*sin(wpos.x*1.3)); o=beryl(mix(hue,c,.35),hue*hue*.55,N,V,vAo,m,.08); float in1=step(wpos.y,.42)*step(.5,abs(N.x*vSide.x+N.z*vSide.z))*step(abs(vU.y),.42); o+=c*caustic(vec2(vU.x*2.2,wpos.y*4.-t*.2),t*.9)*.55*in1*step(dot(N,V),1.); }
   #ifdef FAR

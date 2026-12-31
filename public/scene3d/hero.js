@@ -81,11 +81,12 @@ export const planted = ({ key, file, form, air, spots, own, was, ...rest }) => (
   key, ...(was && spots.length === 1 && { saves: () => real(was()).reduce((n, o) => n + (o.visible ? faces(o) : 0), 0) }), spots: spots.map((s) => ({ boxes: [[s.x, s.y, s.z, .05, .05, .05]], ...s })), ...rest,
   load: async ({ tier, slots, uniforms, away }) => { const m = await import('./' + file), low = tier !== 'hero', made = await away(...m.WORK, low, ...(form ? [form] : [])), less = m.MIRROR && await away(...m.WORK, true, 'mirror'), kit = m.load(T, { ...(air && { air }), form, low, slots, uniforms: own, fade: fading(uniforms), made, ...(less && { less }) }); return was ? worn(kit, was(), uniforms, spots.length === 1) : kit; },
 });
-// 池里的四色莲花（lotus-hero.js）：一格 8 米一个 spot。list 是场景里每一朵 { kind, tone, x, y, z, turn, size }，keep(x, z)：补的苞、叶能不能放这里，was()：原来的花（和叶）
+// 池里的四色莲花（lotus-hero.js）：一格 4 米一个 spot。list 是场景里每一朵 { kind, tone, x, y, z, turn, size }，keep(x, z)：补的苞、叶能不能放这里，was()：原来的花（和叶）
 // 圈的是一整格，所以用自己的一份 uniforms：池边的栏杆、石头也在格子里，不能跟着淡掉。面数照最多的那几格算
-export async function lotusBeds({ key = '莲花', place, air, list, keep, own, low, was, uniforms = heroUniforms(), slots = 4, ...rest }) {
-  const L = await import('./' + 'lotus-hero.js'), spots = L.beds(list, { low, keep }), most = (n) => Math.ceil(spots.map((s) => s.items.reduce((a, o) => a + L.FACES[o.part][n], 0)).sort((a, b) => b - a).slice(0, slots).reduce((a, b) => a + b, 0));
-  return { key, spots, uniforms, near: 7, far: 9, fade: 900, tiers: { hero: { slots, faces: most(0) }, mid: { slots, faces: most(1) } }, ...rest,
+// slots：平常只用中档（一朵 700 到 970 面）。细的（约 3,600 面）四格要多 0.7 毫秒，有莲池的三处一格本来就到 8 到 13 毫秒，放不下；哪一处有余量，写 { hero: 4, mid: 8 }
+export async function lotusBeds({ key = '莲花', place, air, list, keep, own, low, was, uniforms = heroUniforms(), slots = { mid: 8 }, ...rest }) {
+  const L = await import('./' + 'lotus-hero.js'), spots = L.beds(list, { low, keep }), most = (tier, k) => Math.ceil(spots.map((s) => s.items.reduce((a, o) => a + L.FACES[o.part][k], 0)).sort((a, b) => b - a).slice(0, slots[tier]).reduce((a, b) => a + b, 0));
+  return { key, spots, uniforms, near: 12, far: 15, fade: 900, tiers: Object.fromEntries(Object.entries({ hero: 0, mid: 1 }).filter(([t]) => slots[t]).map(([t, k]) => [t, { slots: slots[t], faces: most(t, k) }])), ...rest,
     load: async ({ tier, slots: n, uniforms: mine, away }) => { const rough = tier !== 'hero', kit = L.load(T, { place, air, low: rough, slots: n, spots, uniforms: own, fade: fading(mine), made: await away(...L.WORK, rough) }); return was ? worn(kit, was(), mine) : kit; } };
 }
 const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); };
@@ -107,7 +108,8 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
   }
   // 现在这一眼多少面：替身（prepass.js）和高精度件不算
   function count() { const mine = new Set(list.flatMap((p) => p.kit?.meshes ?? [])); let n = 0; root.traverseVisible((o) => { if (o.isMesh && o.layers.mask && !o.userData.depthOnly && o.material.colorWrite !== false && !mine.has(o)) n += faces(o); }); return n; }
-  const heavy = (p, tier) => { const t = p.piece.tiers[order[tier]]; let n = scene + (t?.faces ?? 0) - (p.full ? 0 : p.piece.saves?.() ?? 0); for (const q of list) if (q !== p && q.kit) n += q.piece.tiers[order[q.tier]].faces; return n > most; };
+  // 只算正在画的：旁边那件取好了还没换上的不占
+  const heavy = (p, tier) => { const t = p.piece.tiers[order[tier]]; let n = scene + (t?.faces ?? 0) - (p.full ? 0 : p.piece.saves?.() ?? 0); for (const q of list) if (q !== p && q.on) n += q.piece.tiers[order[q.tier]].faces; return n > most; };
   const fit = (p) => { for (p.tier = p.floor; p.tier < order.length; p.tier++) if (p.piece.tiers[order[p.tier]] && !heavy(p, p.tier)) return true; return false; };
 
   async function load(p) {
@@ -153,18 +155,21 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     for (const p of list) p.d = p.piece.spots.reduce((d, s) => Math.min(d, away3(s)), Infinity);
     if (list.some((p) => p.d < p.piece.free)) scene = count();
     const lone = list.find((p) => p.piece.alone && p.d < p.piece.preload && p.tries < 3), near = lone ? [lone] : [...list].sort((a, b) => a.d - b.d).filter((p) => !p.piece.light).filter((p, i) => i < MOST);
+    // 两个名额都占着，更近的一件进不来：没在用、已经不是最近两件的那一件先放掉（飞过树林到宝花前，树还没远到要放）
+    const next = near.find((p) => p.state === 'idle' && p.d < p.piece.preload && p.tries < 3), kept = list.filter((p) => !p.piece.light && (p.state === 'loading' || p.kit));
+    if (next && !lone && kept.length >= MOST) { const spare = kept.filter((p) => p.kit && !p.on && !near.includes(p) && p.d > next.d + 10 && p.slots.every((s) => !s.spot)).sort((a, b) => b.d - a.d)[0]; if (spare) { free(spare); write(); } }
     for (const p of list) {
       const { piece } = p;
       if (p.d > piece.free) { if (p.state === 'loading' || p.kit) { free(p); write(); } p.state = 'idle'; p.down = false; p.over = 0; p.floor = lowPower ? 1 : 0; continue; }
       if (p.state === 'idle') { if (p.d < piece.preload && p.tries < 3 && (piece.light || near.includes(p) && list.filter((q) => !q.piece.light && (q.state === 'loading' || q.kit)).length < MOST) && fit(p)) load(p); continue; }
       if (lone && p !== lone) { if (p.state === 'loading' || p.kit && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; continue; } p.on = false; if (p.state === 'ready') deal(p); continue; }
       if (p.state !== 'ready') continue;
-      if (!p.on && p.d < piece.near && !p.down) { p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
+      if (!p.on && p.d < piece.near && !p.down) { if (heavy(p, p.tier)) { p.floor = p.tier + 1; free(p); continue; } /* 取的时候放得下，现在旁边换上了别的，放不下了：不换上去再换回来，直接取低一档 */ p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
       // 守不住就降：面数超了，或换上以后每一格明显变慢（而且真的慢）
       if (p.on && !p.down) { const now = p.since && !piece.light && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > (p.before || 16.7) * 1.3) { p.down = true; p.on = false; } }
       deal(p); if (p.down && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; p.floor = p.tier + 1; }
     }
     write();
   }
-  return { uniforms, add, soon, update, state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
+  return { uniforms, sets: () => [...new Set([uniforms, ...list.map((p) => p.piece.uniforms ?? uniforms)])], add, soon, update, pieces: () => list.map((p) => p.piece), state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, reach: p.piece.spots.filter((s) => away3(s) < p.piece.near).length, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
 }

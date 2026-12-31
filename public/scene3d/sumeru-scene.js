@@ -6,7 +6,7 @@ import { POOLS, STAGES, buildSumeru, elevation } from '../shared/sumeru.js';
 import { seaGate } from './sea-gate.js';
 import { createFigures } from './figures.js';
 import { contacting, solidsOf } from './ground-shadow.js';
-import { environment, environmentStand } from './finish.js';
+import { darken, environment, environmentStand } from './finish.js';
 import { pacer } from './warm.js';
 import { GOLD, LANDINGS, LAPIS, PAIRS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
@@ -149,6 +149,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   // 由近到远，一批到了就先出一批：身边的栏、树、宫殿 → 山和树 → 山顶的城
   const parts = {}; [parts.kit, parts.city] = await near1; const top = S.summit.y1; let castle = null; signal?.throwIfAborted();
   await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
+  for (const [m, k, shade] of [['kit', 'wall', .7], ['kit', 'rail', .7], ['kit', 'gate', .7], ['kit', 'gateFar', .7], ['kit', 'podium', .7], ['city', 'royal', .55], ['city', 'royalFar', .55]]) { await rest(); darken(parts[m].get(k), { ground: 0, shade }); } // 檐下、栏脚、柱后压暗（#783）
   await rest(); field = createField(root, fine); const lily = heroUniforms(), { lotus } = plant(field, parts, { jewel: lace, lace, lowPower, keep, lily }); centre.set(1e9, 0, 0); // 影子照现在站的地方重排
   scene.onBeforeRender = (r, s, camera) => { field.update(camera, eye); castle?.update(camera.position); }; more?.();
   const [mountain, picture] = await far1; parts.mountain = mountain; rockMap.addEventListener('dispose', () => picture.close()); signal?.throwIfAborted();
@@ -175,7 +176,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   heroes = createHeroes({ root, lowPower, signal, bring, after, uniforms: fine }); const size = new T.Vector3(), pick = ({ peek, clock, sunDir }) => ({ peek, clock, sunDir });
   heroes.add(planted({ key: '多罗树', file: 'tree-hero.js', form: 'tala', own: pick(uniforms), near: 11, far: 15, fade: 1100, tiers: { hero: { slots: 1, faces: 18200 }, mid: { slots: 2, faces: 7500 } }, spots: layout().filter((o) => o.part === 'tala').map(({ m, pair }) => { const e = m.elements; size.setFromMatrixScale(m); return { x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), scale: size.toArray(), pair: PAIRS.findIndex((p) => p[0] === pair[0] && p[1] === pair[1]) }; }) }));
 
-  heroes.soon(() => lotusBeds({ place: 'sumeru', list: lotus, low: lowPower, uniforms: lily, own: { ...pick(uniforms), grainMap: uniforms.grainMap }, keep: (x, z) => (z > -150 ? shoreSand(x, z) < SEA - .15 : POOLS.some((p) => Math.abs(x - p.x) < p.hx - .7 && Math.abs(z - p.z) < p.hz - .7)) })); // 海面和四个莲池的四色莲花
+  heroes.soon(() => lotusBeds({ place: 'sumeru', slots: { mid: 6 }, list: lotus, low: lowPower, uniforms: lily, own: { ...pick(uniforms), grainMap: uniforms.grainMap }, keep: (x, z) => (z > -150 ? shoreSand(x, z) < SEA - .15 : POOLS.some((p) => Math.abs(x - p.x) < p.hx - .7 && Math.abs(z - p.z) < p.hz - .7)) })); // 海面和四个莲池的四色莲花
 
   function update(tms, focus, camera) {
     uniforms.clock.value = (tms * .001) % 4000; heroes.update(tms, focus, camera);

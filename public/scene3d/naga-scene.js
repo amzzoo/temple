@@ -28,7 +28,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const trimmed = loadTrim(low, signal), seen = trimmed.then(() => picture(get(`textures/naga-vista${low ? '-half' : ''}.webp`), signal)), kits = Promise.all(PARTS.map(async (n) => { const r = await fetch(get(`models/sutra-${n}.bin`), { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, P.dress(v.geometry)); }));
   for (const p of [trimmed, seen, kits]) p.catch(() => {}); // 失败在等的地方报
   signal?.throwIfAborted();
-  const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.smooth(g, { ground: 0, refine: 0, glow: ['mat', 2], ...o }); P.useFinish(fin);
+  const fin = createFinish({ renderer, lowPower, signal }), fine = (g, o) => fin.smooth(g, { ground: 0, refine: 0, glow: ['mat', 2], turned: true, ...o }); P.useFinish(fin);
   // 光：[x, z, 半径, r, g, b]。灯和窗画进一张图（naga-water.js 的 pools）；中间大殿的光另外算
   const pool = (list, r, c) => list.map((p) => [p.x, p.z, r, ...c]), lights = [
     ...pool(LAMPS, 9, [1.25, 1.05, .72]), ...pool(COLUMNS, 13, [.8, .68, .46]), ...pool(SIDES, 27, [1.5, .86, .36]), ...pool(PALACES, 17, [1.15, .62, .24]), ...pool(TOWERS, 15, [1, .56, .22]), ...pool([{ x: GATE.x, z: GATE.z }, { x: -GATE.x, z: GATE.z }], 19, [1.3, .74, .3]),

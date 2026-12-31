@@ -84,7 +84,7 @@ export function materials(uniforms, low) {
       #else
       vec3 rimc=c0;
       #endif
-      c+=gem*(inner*.36+(mirror(R)*(.04+.42*fr)+hot*.34+rimc*fr*.5)*mix(.35,1.,fo));
+      if(gem>0.) c+=gem*(inner*.36+(mirror(R)*(.04+.42*fr)+hot*.34+rimc*fr*.5)*mix(.35,1.,fo));
       c+=soft*c0*(.12+.34*max(0.,-nl)+.24*pow(1.-nv,2.)); // 花瓣透光
       ${mani ? `vec2 q=wpos.xz-${at(TOWER)}; float a=atan(q.y,q.x)/${f4(TAU)},h=(wpos.y-${f2(TOWER.y)})/${f2(TOWER.top - TOWER.y)};
       float run=pow(.5+.5*cos(${f4(TAU)}*(a*2.-h*2.2+clock*.035)),7.)+.5*pow(.5+.5*cos(${f4(TAU)}*(a*3.-h*3.4+clock*.022+.3)),12.);
