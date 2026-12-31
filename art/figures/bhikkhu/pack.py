@@ -22,6 +22,10 @@ def bil(G, uv, closed):                 # 在布的格子上取值
     return (G[w(i), j] * (1 - a) + G[w(i + 1), j] * a) * (1 - b) + (G[w(i), j + 1] * (1 - a) + G[w(i + 1), j + 1] * a) * b
 def edges(F): e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); s = np.sort(e, 1); _, i, c = np.unique(s, axis=0, return_index=True, return_counts=True); return e[i[c == 1]]
 def span(S): return [round(float(np.linalg.norm(np.diff(S, axis=0), axis=2).sum(0).mean()), 3), round(float(np.linalg.norm(np.diff(S, axis=1), axis=2).sum(1).mean()), 3)]
+def joined(V, K, ao):                   # 上臂的接口：两块叠着的那一圈，陷在对方下面的点会算得太暗，取附近最亮的
+    o = ao.copy(); up = V[:, 1] > 1.15
+    for i in np.nonzero(up)[0]: d = up & (K != K[i]) & (np.abs(V - V[i]).max(1) < .03); o[i] = max(ao[i], ao[d].max()) if d.any() else ao[i]
+    return o
 def main(kind, work, blender):
     d = np.load(os.path.join(work, f'dress-{kind}.npz')); low = np.load(os.path.join(work, 'low.npz')); (M, joint), plan = rig.pose(rig.POSES[kind]), PLAN[kind]; cl = {str(c): (d[f'{c}_S'], d[f'{c}_N'], d[f'{c}_W'], bool(d[f'{c}_closed'])) for c in d['cloths']}
     job = {'names': list(cl), 'skirt_top': .40 if kind != 'work' else 9}; cv, cf, k = [], [], 0; bodyP = []
@@ -53,7 +57,7 @@ def main(kind, work, blender):
             W0 = low[f'{lod}_W']; arm = W0[:, [BONES.index(b) for b in ('armL', 'foreL', 'wristL')]].sum(1); hand = W0[:, [BONES.index(b) for b in ('handL', 'fingL', 'tipL', 'thumbL')]].sum(1)
             top = (low[f'{lod}_V'][:, 0] > .075) & (low[f'{lod}_V'][:, 1] > 1.30) & (low[f'{lod}_V'][:, 1] < 1.50) & (low[f'{lod}_N'][:, 1] > .2); see[((((arm > .45) & (hand < .03)) | top)[low[f'{lod}_F']]).all(1)] = 0
         print('第', lod, '档：布', len(F), '面，身体看得到', int(see.sum()), '面，合计', len(F) + int(see.sum()), flush=True)
-        data = code.level(F, [(np.round(G['P'][o] * UNIT), 'mid'), (np.round(G['N'][o] * 127), 'same'), (np.round(G['U'][o] * UV), 'mid'), (np.round(G['A'][o] * 63), 'mid'), (G['K'][o], 'same'), (ids, 'same'), (w, 'same')]); bao = np.round(t[f'low{lod}_ao'] * 63).astype(int)
+        data = code.level(F, [(np.round(G['P'][o] * UNIT), 'mid'), (np.round(G['N'][o] * 127), 'same'), (np.round(G['U'][o] * UV), 'mid'), (np.round(G['A'][o] * 63), 'mid'), (G['K'][o], 'same'), (ids, 'same'), (w, 'same')]); ao = joined(low[f'{lod}_V'], low[f'{lod}_K'], t[f'low{lod}_ao']); bao = np.round(np.maximum(ao, .55 * (low[f'{lod}_V'][:, 1] > 1.0) * (low[f'{lod}_V'][:, 1] < 1.52)) * 63).astype(int)  # 布底下的皮肤别太黑，不然会渗到布边外面
         levels.append(({'v': len(o), 'f': len(F), 'bv': len(bao), 'bf': len(see), 'draw': len(F) + int(see.sum())}, data + np.packbits(see, bitorder='little').tobytes() + code.zig(np.diff(bao, prepend=0)).astype(np.uint8).tobytes()))
     cloth = [None] * 3
     for c, (S, N, W, closed) in cl.items(): x, y, wd, hg = plan[c][1]; cloth[plan[c][2]] = [round(v, 5) for v in ((x + 1) / TEX, (y + 1) / TEX, *(np.array(span(S)) / (np.array([wd - 2, hg - 2]) / TEX)))] + [span(S)[1], 0 if c == 'skirt' and kind != 'work' else 1]

@@ -9,7 +9,7 @@ import { createShadows } from './ground-shadow.js';
 
 const WIDE = 128, MORE = BONES.length * 3, FULL = 96;       // 贴图一行多宽；骨头后面放这一位的脸、肤色、衣色
 const REACH = 1.6;                                // 一个人的身子从腰算起最多伸到哪里（带着扫帚）
-export const NEAR = 9, MID = 26;                  // 多近用细的、多远以外用七八百面的（米）；手机没有细的
+export const NEAR = 5, MID = 26;                  // 多近用细的、多远以外用七八百面的（米）；手机没有细的
 const SKIN = `uniform highp sampler2D pal; vec4 row(int i, float w){ return texelFetch(pal,ivec2(i,int(w+.5)),0); }`;
 
 const VERT = `attribute vec4 mark, bone, weight, young, old, youngN, oldN; attribute float who; ${SKIN}
@@ -28,7 +28,7 @@ vec3 bBump=vec3(0.); float bAO=1., bDull=0., bSun=1.; bool bCloth=false;
 vec3 clothColour(vec3 p, vec3 dyed, vec4 at, vec4 more, float px){
   vec2 q=(vCloth-at.xy)*at.zw; float dye=noise(p*9.)*.6+noise(p*31.)*.4-.5, rib=0.;
   #ifdef FINE
-    float k=2618., slub=noise(vec3(q.x*900.,q.y*24.,0.))+noise(vec3(q.x*24.,q.y*900.,7.))-1.; rib=.10*slub+.16*sin(q.x*k)*sin(q.y*k)*clamp(1.5-px/.0006,0.,1.);
+    float k=2618., slub=clamp(1.8-px/.0014,0.,1.); if(slub>0.) rib=.10*slub*(noise(vec3(q.x*900.,q.y*24.,0.))+noise(vec3(q.x*24.,q.y*900.,7.))-1.)+.16*sin(q.x*k)*sin(q.y*k)*clamp(1.5-px/.0006,0.,1.); // 远了看不出的整段不算
   #endif
   float d=min(q.y+9.*(1.-more.y),more.x-q.y); return dyed*(1.+.22*dye+rib)*(1.-.30*gauss((d-.030)/.0016)*clamp(1.6-px/.002,0.,1.)-.10*step(d,.030));
 }
@@ -37,7 +37,7 @@ vec3 skinColour(vec3 p, vec3 tone, vec4 face, float px){
   float eye=vMark.z*step(1.47,p.y), nail=vMark.z-eye, red=nail*.3; // 头上那一格是眼珠，手上是指甲
   if(p.y<1.40||ax>.095) return sk*(1.+red*vec3(.22,.02,-.03))*(1.+nail*vec3(.35,.42,.45));
   #ifdef FINE
-    sk*=1.+(.05+.07*old)*(noise(p*420.)-.5);
+    float pore=clamp(1.8-px/.0016,0.,1.); if(pore>0.) sk*=1.+(.05+.07*old)*pore*(noise(p*420.)-.5);
   #endif
   red+=up*(gauss((ax-.036)/.020)*gauss((y-.074)/.020)*step(.02,z)*.4+gauss(ax/.014)*gauss((y-.066)/.012)*step(.08,z)*.5+ss(.077,.083,ax)*.5*step(.05,y)*step(y,.13)); sk*=1.+red*vec3(.22,.02,-.03);
   // 青茬、鬓线、胡茬
@@ -46,12 +46,12 @@ vec3 skinColour(vec3 p, vec3 tone, vec4 face, float px){
   float beard=up*ss(.062,.044,y)*ss(-.012,.010,y)*ss(-.01,.03,z)*clamp(1.-ss(.018,.010,ax)*ss(.051,.055,y),0.,1.); beard=max(beard,up*ss(.027,.020,ax)*ss(.0440,.047,y)*ss(.061,.056,y)*step(.06,z)*.9);
   float grain=.5; 
   #ifdef FINE
-    grain=noise(p*1100.)*clamp(1.8-px/.0008,0.,1.);
+    float g=clamp(1.8-px/.0008,0.,1.); grain=g>0.?noise(p*1100.)*g:0.;
   #endif
   float amt=scalp*(.36+.26*grain)+beard*(.15+.20*grain); sk=sk*(1.-amt*(1.-vec3(.62,.66,.74)*.45))+amt*vec3(.030,.034,.040)*(.4+1.1*old*old);
   // 眉、眼（半闭）、唇、鼻孔
   float s=ax-.0302, e=s/.0145, ln=.1043-.0008*e*e, wide=1.+.35*face.w+.15*old, by=.1212+mix(.0030,.0014,min(1.,old*2.))*(1.-sq((s-.004)/.019))-.0008*old;
-  float brow=fr*ss(.0034*wide,.0006,abs(y-by))*ss(.0235,.012,abs(s-.001))*(.45+.55*noise(vec3(X*1500.+y*1000.,y*260.,0.))), iris=ss(.0060,.0052,length(vec2(ax-.0290,y-.1008))), pupil=ss(.0028,.0021,length(vec2(ax-.0290,y-.1008)));
+  float brow=fr*ss(.0034*wide,.0006,abs(y-by))*ss(.0235,.012,abs(s-.001)); if(brow>0.) brow*=.45+.55*noise(vec3(X*1500.+y*1000.,y*260.,0.)); float iris=ss(.0060,.0052,length(vec2(ax-.0290,y-.1008))), pupil=ss(.0028,.0021,length(vec2(ax-.0290,y-.1008)));
   float lash=fr*ss(.0011,.0,abs(y-ln))*ss(1.10,.80,abs(e)), lid=fr*gauss((y-.1090)/.0060)*gauss(e/1.1), bag=fr*gauss((y-.0925)/.0050)*gauss((s+.001)/.015)*(.4+.6*old);
   sk*=1.-.14*lid-.16*bag; sk=mix(sk,mix(vec3(.21,.18,.155),vec3(.034,.018,.011)*(1.-.8*pupil),iris),eye); sk=mix(sk,vec3(.016,.013,.012)+vec3(.187,.18,.176)*max(0.,old-.55),brow*.72); sk*=1.-lash*.42;
   float tt=min(1.,ax/.0250), ly=.0362+.0012*tt*tt, hi=ly+.0074-.0060*pow(tt,1.5)-.0010*gauss(ax/.0035), lo=ly-.0122+.0112*tt*tt, lip=fr*ss(-.0016,.0022,hi-y)*ss(-.0020,.0026,y-lo)*ss(.0255,.018,ax); sk*=1.-lip*vec3(.10,.27,.24);
@@ -59,12 +59,12 @@ vec3 skinColour(vec3 p, vec3 tone, vec4 face, float px){
   bDull=eye>.4?-1.:scalp;
   #ifdef FINE
     // 细纹：额头三道、眼角三道、眉间、颈上两圈
-    float wr=0., gx=0., gy=0., sg=sign(X), wav=noise(vec3(X*70.,0.,3.))-.5, t, m;
+    float dep=(.10+.45*old)*clamp(1.8-px/.0011,0.,1.); if(dep>0.&&z>-.01){ float wr=0., gx=0., gy=0., sg=sign(X), wav=noise(vec3(X*70.,0.,3.))-.5, t, m;
     for(int i=0;i<3;i++){ float f=float(i), y0=.1420+.0085*f, reach=i==1?.040:.033; t=(y-y0-.0045*wav-.0015*noise(vec3(X*160.,y0*500.,0.))-1.2*X*X)/.0012; m=(i==1?1.:.75)*gauss(t)*ss(reach,reach*.35,ax+.012*(noise(vec3(X*38.,y0*900.,0.))-.3))*(.45+.55*noise(vec3(X*110.,y0*700.,0.)))*fr; wr+=m; gy+=t*m;
       float th=(f-1.)*.41, cx=ax-.0475, cy=y-.1035, u=cx*cos(th)+cy*sin(th); t=(cy*cos(th)-cx*sin(th))/.0009; m=(i==1?1.:.75)*gauss(t)*ss(.001,.005,u)*ss(.017,.008,u)*up*step(.02,z); wr+=m; gy+=t*m*cos(th); gx-=t*m*sin(th)*sg; }
     t=(ax-.0048-.06*(y-.121))/.0009; m=.6*gauss(t)*ss(.114,.118,y)*ss(.134,.126,y)*fr; wr+=m; gx+=t*m*sg;
     for(int i=0;i<2;i++){ t=(y+(i==0?.040:.062)-2.2*X*X-.002*wav)/.0014; m=.7*gauss(t)*step(-.01,z)*ss(.055,.03,ax); wr+=m; gy+=t*m; }
-    float dep=(.10+.45*old)*clamp(1.8-px/.0011,0.,1.); bBump=-vec3(gx,gy,0.)*dep; sk*=1.-.30*clamp(wr,0.,1.)*dep;
+    bBump=-vec3(gx,gy,0.)*dep; sk*=1.-.30*clamp(wr,0.,1.)*dep; }
   #endif
   return sk*(1.+nail*vec3(.35,.42,.45));
 }`;
@@ -76,7 +76,7 @@ const TURN = `{ vec3 b=vec3(0.); bool flatEdge=mod(vKind+.5,2.)<1.; // 布边折
   if(bCloth&&!flatEdge){ b=texture2D(folds,vCloth).xyz*2.-1.; b=vec3(dot(vR0,b),dot(vR1,b),dot(vR2,b)); normal=normalize((viewMatrix*vec4(b,0.)).xyz); }
   else { normal=normalize(vNormal); if(!bCloth) normal=normalize(normal+(viewMatrix*vec4(dot(vR0,bBump),dot(vR1,bBump),dot(vR2,bBump),0.)).xyz); }
   if(bCloth&&dot(normal,vViewPosition)<0.) normal=-normal; nonPerturbedNormal=normal; }`;
-const SHADE = `reflectedLight.directDiffuse*=(.35+.65*bAO)*bSun; reflectedLight.directSpecular*=bSun; reflectedLight.directSpecular*=bCloth?0.:bDull<-.2?3.:.8-.4*max(0.,bDull); { float open=pow(bAO,1.3), rim=bCloth?pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.)*.30*bAO:0.; reflectedLight.indirectDiffuse*=open+rim; reflectedLight.indirectSpecular*=open; }`;
+const SHADE = `reflectedLight.directDiffuse*=(.35+.65*bAO)*bSun; reflectedLight.directSpecular*=bSun; reflectedLight.directSpecular*=bCloth?0.:bDull<-.2?3.:.8-.4*max(0.,bDull); { float open=pow(bAO,1.3), rim=bCloth?pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.)*.30*bAO:0.; reflectedLight.indirectDiffuse*=(open+rim)*(bCloth?1.35:1.6); reflectedLight.indirectSpecular*=open; }`;
 
 // 跟着一根骨头走的器物：站姿里的 3×4 乘上那根骨头
 function follow(d, to, b, m) { for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[to + r * 4 + c] = d[b + r * 4] * m[c] + d[b + r * 4 + 1] * m[4 + c] + d[b + r * 4 + 2] * m[8 + c] + (c === 3 ? d[b + r * 4 + 3] : 0); }
