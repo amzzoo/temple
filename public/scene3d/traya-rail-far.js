@@ -5,9 +5,9 @@ import { C, K, Mould, SEVEN, rgb } from './traya-mould.js';
 
 export const BASE = .5, OUT = 1.21, END = .29; // 台面多高；栏楯的中线离树多远；两头离那一块的边多远
 // 横的栏是哪一种宝，次序同 traya-rail-hero.js 的 PAIRS；后面三个数是红绿蓝各乘多少，和走近时换上的对上（scripts/shots/hero-tone.mjs 七种各量一次）。
-// 细的一格金少、宝多，平均色对不满；再多乘，粗的宝色就不干净了，所以最多加减四成左右
-export const RAIL_TINT = [[C.gold, .77, 1.29, 1.5], [C.silver, .78, 1.23, 1.4], [C.crystal, .7, .6, .55], [C.lapis, 1.37, 1.37, 1.01], [C.ruby, .77, 1.37, 1.1], [C.agate, .84, 1.05, 1.37], [C.shell, .7, .68, .55]].map(([hex, ...k]) => rgb(hex).map((v, j) => v * k[j]));
-export const RAIL_K = [[.98, 1.1, 1.1], [.88, .96, 1]]; // 整格再乘：一般、手机（手机换上的是中档，暗一点）
+// 细的一格金少、宝多，每个颜色对不满，整格的明暗差 15% 以内
+export const RAIL_TINT = [[C.gold, .63, .8, 2.61], [C.silver, .63, .98, 1.32], [C.crystal, .84, .62, .55], [C.lapis, 1.37, 2.9, 1.13], [C.ruby, .62, 1.37, 1.1], [C.agate, .71, 1.75, 2.39], [C.shell, .6, .59, .58]].map(([hex, ...k]) => rgb(hex).map((v, j) => v * k[j]));
+export const RAIL_K = [[.97, 1.05, 1.07], [.88, .93, 1.06]]; // 整格再乘：一般、手机（手机换上的是中档，暗一点）
 // 每一块行树一圈：[{ x, y, z, turn, len, pair }]，正面朝外；每一格带自己开头的那根柱，一圈接起来刚好
 export function railRows(rows = ROWS, long = 4) {
   return rows.flatMap(([X, Z, hx, hz], j) => {
