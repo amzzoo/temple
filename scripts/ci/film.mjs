@@ -17,9 +17,12 @@ try {
     await go(); for (let i = 0; i < 40 && (i < (s.wait || 1) * 4 || await busy()); i++) { await ev('for(let i=0;i<6;i++)__cap.step(0)'); await sleep(250); }
     let info; for (let i = 0; i < 30; i++) { await ev(EVEN); await ev('__seed()'); info = await go(); if (!info.undone.length) break; await sleep(1000); } // 东西都到了再从头开始：钟和随机数每台机器都一样
     if (info.people !== 1 || info.placeholder) throw new Error('画面不对：' + JSON.stringify(info));
-    if (job.from) await ev(`(()=>{for(let i=0;i<${job.from};i++)__cap.step(i/${n - 1})})()`);
+    // 高精度件在路上才载入：时间停着等它到，每台换上去的那一格才一样
+    const loaded = async () => { for (let i = 0; i < 200 && await ev(`!!__js.scene.debug.heroes?.state?.().some((h)=>h.state==='loading')`); i++) await sleep(150); };
+    for (let i = 0; i < job.from; i++) { await loaded(); await ev(`__cap.step(${i / (n - 1)})`); }
     await ev('__dry=false'); console.log(s.name, '网站自己降到几倍（要是 1）', await ev('__js.scene.debug.scale')); console.log(s.name, job.from, '到', job.to, '准备好', sec(), '秒，画布', info.size.join('×')); const t0 = Date.now();
     for (let i = job.from; i < Math.min(n, job.to + 1); i++) { // 多拍一格量接缝
+      await loaded();
       const jpg = Buffer.from(await ev(`__cap.grab(${n > 1 ? i / (n - 1) : 0})`), 'base64'); if (i === job.to) { fs.mkdirSync(seam, { recursive: true }); fs.writeFileSync(path.join(seam, String(job.shot).padStart(2, '0') + '-' + pad(i)), jpg); } else fs.writeFileSync(path.join(dir, pad(i)), jpg);
     }
     console.log(s.name, '每格', Math.round((Date.now() - t0) / (Math.min(n, job.to + 1) - job.from)), '毫秒'); if (errs.length) console.log('页面警告、错误\n  ' + [...new Set(errs)].slice(0, 8).join('\n  '));

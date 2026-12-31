@@ -24,6 +24,7 @@ const SEED = `(()=>{let a=20261230;window.__seed=()=>{a=20261230};try{localStora
 export async function onStage({ repo, map, hour = 12, phone = false, low = phone, query = '', gl = 'swiftshader', size: [w, h] = phone ? [390, 780] : [1280, 720], scale = 1, shim = null }, work) {
   const { WebSocket } = createRequire(path.join(repo, 'package.json'))('ws'), P = 3951, C = 9351, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chr-'));
   const app = (await import(pathToFileURL(path.join(repo, 'server/main.js')))).start({ PORT: String(P), HOST: '127.0.0.1', ADMIN_PORT: 'off', QUIET: '1', DATA_DIR: dir + '/data' });
+  let r = 20261230; app.room.rand = () => (r = (r * 48271) % 2147483647) / 2147483647; // 访客的编号、衣色也固定：步伐从哪一步开始是照编号算的，几台机器要一样
   const log = fs.openSync(path.join(dir, 'chrome.log'), 'w'), chr = spawn(process.env.CHROME || 'google-chrome', [...COMMON, ...GL[gl], '--remote-debugging-port=' + C, '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', log, log] });
   try {
     let t; for (let i = 0; i < 100 && !t; i++) { await sleep(300); try { t = (await (await fetch(`http://127.0.0.1:${C}/json`)).json()).find((x) => x.type === 'page'); } catch {} }
