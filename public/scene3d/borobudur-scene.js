@@ -5,12 +5,13 @@ import * as T from '../vendor/three.module.min.js';
 import { DECK, FLIGHTS, FOOT, GALLERIES, LIONS, MAIN, ROUNDS, STUPA, WAY, elevation, footOf, land, stupasOn } from '../shared/borobudur.js';
 import { BANDSPEC, CREST, JAMB, NICHE_H, bandSide, base, court, terraces, turn } from './borobudur-body.js';
 import * as P from './borobudur-pieces.js';
+import * as C from './borobudur-carve.js';
 import * as N from './borobudur-land.js';
 import * as L from './borobudur-look.js';
 import { bake } from './borobudur-relief.js';
 import { createCull } from './borobudur-cull.js';
 import { createView } from './borobudur-view.js';
-import { KIT, pick } from './borobudur-kit.js';
+import { pick } from './borobudur-kit.js';
 import { smooth, rnd, reseed } from './foguang-kit.js';
 import { pacer } from './warm.js';
 
@@ -19,14 +20,16 @@ const PI = Math.PI, at = (k, d, t) => [[d, t], [-t, d], [-d, -t], [t, -d]][k], p
 
 // ---- 重复的件摆在哪里 ----
 export function places() {
-  const out = { niche: [], finial: [], lattice: [], gate: [], makara: [], lion: [] };
+  const out = { niche: [], finial: [], lattice: [], square: [], gate: [], makara: [], lion: [], spout: [] };
   BANDSPEC.forEach((b, i) => { for (let k = 0; k < 4; k++) {
     const n = b.count / 2, s = NICHE_H[i], w = 1.1 * s, t0 = JAMB + .25 + w, t1 = b.niche - (i ? 1.02 * s : .86) - .12 - w, step = (t1 - t0) / (n - 1), y = b.y0 + b.ledge, tag = i;
     for (const h of [1, -1]) for (let j = 0; j < n; j++) { const t = t0 + j * step, [x, z] = at(k, b.niche, h * t); out.niche.push({ m: put(x, y, z, turn(k), i ? s : [.84, s, s]), tag, k }); /* 第一道栏后面就是廊，龛浅一点，不能穿过去 */ if (j) { const [u, v] = at(k, b.niche - CREST - .32, h * (t - step / 2)); out.finial.push({ m: put(u, b.y0 + b.top, v, turn(k), i ? .92 : 1), tag, k }); } }
     { const [x, z] = at(k, b.niche - CREST - .32, b.niche - CREST - .32); out.finial.push({ m: put(x, b.y0 + b.top, z, turn(k), 1.25), tag, k }); }
     const [x, z] = at(k, i ? b.foot : DECK.in + .06, 0); out.gate.push({ m: put(x, i ? b.y0 : GALLERIES[0].y, z, turn(k)), tag, k });
+    if (i) for (const h of [1, -1]) { const [u, v] = at(k, b.foot + .29, h * 1.62); out.makara.push({ m: put(u, b.y0 - .04, v, turn(k) - h * PI / 2, [.84, .84, .7]), tag, k }); } // 门柱脚下的 Makara，贴着墙、背对着门
+    if (i < 4) out.spout.push({ m: put(...((c) => [c[0], b.y0 + b.ledge - .22, c[1]])(at(k, b.foot + .02, b.foot + .02)), turn(k) - PI / 4), tag, k }); // 墙角的滴水兽
   } });
-  ROUNDS.forEach((r, i) => stupasOn(r).forEach((a) => { const x = r.at * Math.cos(a), z = r.at * Math.sin(a), s = footOf(i); out.lattice.push({ m: put(x, r.y, z, -a, s), tag: 5 + i, spot: { x, z, r: STUPA.bell * s + .1, y0: r.y + .7, y1: r.y + STUPA.h * s } }); }));
+  ROUNDS.forEach((r, i) => stupasOn(r).forEach((a, j) => { const x = r.at * Math.cos(a), z = r.at * Math.sin(a), s = footOf(i); out[i === 2 ? 'square' : 'lattice'].push({ m: put(x, r.y, z, -a + j * 5 * PI / 6, s) /* 每座转几格，石块不会一样 */, tag: 5 + i, spot: { x, z, r: STUPA.bell * s + .1, y0: r.y + .7, y1: r.y + STUPA.h * s } }); }));
   for (const [f, i] of [[FLIGHTS[0], 0], [FLIGHTS[1], 1], [FLIGHTS[2], 2]]) for (let k = 0; k < 4; k++) for (const h of [1, -1]) { const [x, z] = at(k, f.a1 - .5, h * (WAY.half + .035 + WAY.wall) / 2), rise = (f.y1 - f.y0) / (f.a1 - f.a0); out.makara.push({ m: put(x, f.y0 + rise * .5 + .72, z, turn(k), [.86, .9, 1.02]), tag: -1 - i, k }); }
   for (const l of LIONS) out.lion.push({ m: put(l.x, l.y, l.z, Math.atan2(-Math.cos(l.yaw), Math.sin(l.yaw)) || 0, l.s), tag: -1 }); return out;
 }
@@ -78,7 +81,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
 
     // ---- 重复的件 ----
     const where = places(), make = async (name, own, opt, late = 0) => { const geo = pick(name, own), near = geo(false); await pause(); const far = geo(true); await pause(); for (const o of cull.add(name, { near, far, material: mat.stone, items: where[name], ...opt })) still(o, late); await pause(); };
-    const K = lowPower ? .55 : 1, holes = { beyond: 15 * K, cut: mat.stoneCut, shadow: 'near' }; if (KIT.square) { where.square = where.lattice.filter((o) => o.tag === 7); where.lattice = where.lattice.filter((o) => o.tag < 7); await make('square', P.lattice, holes); } /* 最上一层的 16 座是方孔的：有换件才分开 */ await make('gate', P.gate, { beyond: 34 * K }); await make('niche', P.niche, { beyond: 17 * K }); await make('lattice', P.lattice, holes); await make('finial', P.finial, { beyond: 14 * K }); await make('lion', P.lion, { beyond: 24 * K }); await make('makara', P.makara, { beyond: 16 * K }); more?.();
+    const K = lowPower ? .55 : 1, holes = { beyond: 15 * K, cut: mat.stoneCut, shadow: 'near' }; await make('gate', C.gate, { beyond: 34 * K }); await make('niche', C.niche, { beyond: 17 * K }); await make('lattice', C.lattice, holes); await make('square', (far) => C.lattice(far, true), holes); await make('finial', P.finial, { beyond: 14 * K }); await make('lion', C.lion, { beyond: 20 * K }); await make('makara', C.makara, { beyond: 14 * K }); await make('spout', C.spout, { beyond: 16 * K }); more?.();
 
     // ---- 草木、雾 ----
     const plan = N.planting(lowPower), many = (name, g, m, list, late, q = 1) => { const o = new T.InstancedMesh(g, m, list.length); o.name = name; reseed(list.length); list.forEach(([x, y, z, s], i) => o.setMatrixAt(i, put(x, y, z, rnd() * 6.283, [s, s * (.85 + .3 * rnd()), s]))); o.castShadow = false; o.receiveShadow = q > 0; o.computeBoundingSphere(); return still(o, late); }; await pause();

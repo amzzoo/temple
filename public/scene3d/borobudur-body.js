@@ -19,10 +19,15 @@ export class Stone {
     this.i.push(...(out ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]));
   }
   // 圆滑的一片：四角各有自己的法线
-  soft(P, N, uv, ao, flag = 0) {
+  soft(P, N, uv, ao, flag = 0, cell = null, sign = 0) {
     const k = this.p.length / 3, m = [0, 1, 2].map((q) => N[0][q] + N[1][q] + N[2][q] + N[3][q]), [a, , c] = P, b = P[1], d = P[3], ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2], out = (uy * vz - uz * vy) * m[0] + (uz * vx - ux * vz) * m[1] + (ux * vy - uy * vx) * m[2] > 0;
-    for (let j = 0; j < 4; j++) { this.p.push(...P[j]); this.n.push(...N[j]); this.u.push(...uv[j]); this.c.push(ao[j], ao[j], ao[j]); this.e.push(0, 0, 0, flag); }
+    for (let j = 0; j < 4; j++) { this.p.push(...P[j]); this.n.push(...N[j]); this.u.push(...uv[j]); this.c.push(ao[j], ao[j], ao[j]); this.e.push(cell ? cell[j][0] : 0, cell ? cell[j][1] : 0, sign, flag); }
     this.i.push(...(out ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]));
+  }
+  tri(P, N, uv, ao, flag = 0, cell = null) {
+    const k = this.p.length / 3, [a, b, c] = P, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], m = [0, 1, 2].map((q) => N[0][q] + N[1][q] + N[2][q]), out = (uy * vz - uz * vy) * m[0] + (uz * vx - ux * vz) * m[1] + (ux * vy - uy * vx) * m[2] > 0;
+    for (let j = 0; j < 3; j++) { this.p.push(...P[j]); this.n.push(...N[j]); this.u.push(...uv[j]); this.c.push(ao[j], ao[j], ao[j]); this.e.push(cell ? cell[j][0] : 0, cell ? cell[j][1] : 0, 0, flag); }
+    this.i.push(...(out ? [k, k + 1, k + 2] : [k, k + 2, k + 1]));
   }
   build() {
     const g = new T.BufferGeometry(), f = (a, k) => new T.Float32BufferAttribute(a, k); g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('uv', f(this.u, 2)); g.setAttribute('color', f(this.c, 3)); g.setAttribute('cell', f(this.e, 4)); g.setIndex(this.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g;

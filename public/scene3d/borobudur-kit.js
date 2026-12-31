@@ -1,5 +1,5 @@
-// 静山寺 · 婆罗浮屠换石构件的口子（#778、#733）。别人做的件：每件一个合并好的几何，原点在底面中心，脸朝 +Z，build(T) 是近的、buildFar(T) 是远的。
-// 件到了，在 KIT 里写一行就换掉 borobudur-pieces.js 里同名的那一种（niche、finial、lattice、gate、makara、lion；square 是最上一层圆台 16 座方孔的漏孔塔，没有就和 lattice 一样），摆放、剔除、远近、淡出都不用动：
+// 静山寺 · 婆罗浮屠换石构件的口子（#778、#733）：现在用的是 borobudur-carve.js 里我们自己做的第一版，别人的版本从这里换上来比。别人做的件：每件一个合并好的几何，原点在底面中心，脸朝 +Z，build(T) 是近的、buildFar(T) 是远的。
+// 件到了，在 KIT 里写一行就换掉同名的那一种（niche、finial、lattice、square、gate、makara、lion、spout；square 是最上一层圆台 16 座方孔的漏孔塔），摆放、剔除、远近、淡出都不用动：
 //   import * as LION from './borobudur-kit-lion.js';   KIT.lion = { build: LION.build, buildFar: LION.buildFar };
 // 场景里的件朝 +X、龛和门的原点在正面的脚下，所以还可以写 scale（倍数）、shift（转到朝 +X 以后再挪 [x, y, z] 米）、glow(x, y, z)（这一点离里面的光多远，回传 null 就是石头）。
 import * as T from '../vendor/three.module.min.js';
