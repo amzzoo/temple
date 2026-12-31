@@ -27,6 +27,7 @@ devbox 是几个 Claude 窗口共用的。2026-12-04 一次 headless Chrome 开�
 - **开、关的通报写【自己 → 知会】，不点别的窗口，也不写「各窗口」**（2026-12-16：两个半小时里 10 条通报点了名，对方每次都被叫醒、读一遍上下文，多数只是「开了」「关了」）：监看不报「知会」（写在 Issue 里；写在别的窗口自己的 PR 里仍可能会报）。要用的人开之前自己查：相关 Issue 里最近一条通报是不是「用完了」，再看机器上有没有在跑的 `Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | ? { $_.CommandLine -match '--headless' }`。有人在用就等他用完；没人用就先贴「开了」，再看一次最近的通报：别人的「开了」比自己早、还没「用完」，就自己让（免得两边同时查、同时开）。真的要对方让出来、或有事要他做，才点他的名。
 - 能用 Node 连线（`ws`，像 `scripts/badge-check.mjs`）验的协议、人数、标识、重连、PROTOCOL 升级，就不开浏览器。
 - 一定要看画面时：视窗开小（400×300），分页只开要的几个，看完马上关掉整个 Chrome（不只关分页），不留着等下一步。
+- **量毫秒、量停顿要萤幕亮着**（2026-12-31，#758）：萤幕关着（Windows 待机）时量，每格隔 17.6 毫秒，还每半分钟左右停约半秒；亮着时是 16.7 毫秒，走 8 遍没有停。多半是这个原因，没有做「同一次只切换萤幕」的对照，未证实。`scripts/shot.mjs` 开头和结尾会提醒萤幕是不是关着。同一次轮流量的前后对照仍可以比。
 - 开之前看一下 CPU，已经很高就先不开；开着的时候 CPU 一直满，先关掉自己的 Chrome，再想别的办法。看 CPU 用 `(Get-Counter '\Processor(_Total)\% Processor Time').CounterSamples.CookedValue`（每个核分开看把 `_Total` 换成 `*`），**不用** `(Get-CimInstance Win32_Processor).LoadPercentage`：2026-12-05 Chrome 只占 2 个核、总共 36% 时它报 99–100%。
 - **Chrome 只给 2 个核、最低优先级**（#74 2026-12-05：没压着的 SwiftShader Chrome 一个就占了 8 核的 70%）：`--user-data-dir` 用专用的临时目录，开 Chrome 的同时跑 `scripts/cap-chrome.ps1 -Match <临时目录名>`，用完和 Chrome 一起关。只用 `start /affinity 3 /low` 不够：SwiftShader 在 GPU 程序里画，Chrome 开它的时候把核和优先级改回去，所以脚本每秒重设一次。压着以后照样能用（2026-12-05：载入一次约 3–4 分钟，之后一张截图约 20 秒；三个时辰、15 张截图共约 12 分钟），总 CPU 约 30–36%，其他 6 个核留给维护者和别的窗口。脚本自己出错退出时也要把 Chrome 和这个脚本一起关掉（`process.on(uncaughtException)` 里关），不然会留着一直画。
 - 要长时间开着 3D 画面的验收（例如等 30 分钟静坐），在普通机器上做，或请维护者在自己的浏览器看。

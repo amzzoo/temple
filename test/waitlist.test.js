@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Waitlist, leaseNext } from '../shared/waitlist.js';
 import { Room } from '../shared/room.js';
+import { cpuMs } from './_cpu-ms.js';
 
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const tokenOf = (i) => 'token-waitlist-' + String(i).padStart(4, '0'); // Room 要 16–64 个字
@@ -116,7 +117,7 @@ test('断线不拿掉；过了期限才拿掉（gone）；拿掉只做记号、t
 test('十万人：一趟 tick 清掉几万个过期的不卡', () => {
   const w = new Waitlist({ queueMax: 100_000, next: () => 30_000, minTtl: 0 });
   for (let i = 0; i < 100_000; i++) w.request('t' + i, i % 2 ? 0 : 1000, 0);
-  const t0 = performance.now(), r = w.tick(91_000, 10, 0), ms = performance.now() - t0;
+  const t0 = cpuMs(), r = w.tick(91_000, 10, 0), ms = cpuMs() - t0;
   assert.equal(r.gone.length, 50_000); assert.equal(w.size, 50_000);
   assert.ok(ms < 3000, `${ms.toFixed(1)} ms`); // 本机约 0.3 秒；要挡的是平方量级（一个一个 splice 五万个要几分钟），2 核的 runner 同时跑两个 job 时 500 ms 会误判（#373）
   assert.equal(w.request('x', 91_000, 0).pos, 50_001);
@@ -295,10 +296,10 @@ function run(seed, steps) {
 }
 
 test('性质测试：随机事件，每一步检查 I1–I7', () => {
-  const t0 = performance.now(), counts = {};
+  const t0 = cpuMs(), counts = {};
   for (let seed = 1; seed <= 300; seed++) for (const n of run(seed, 400)) counts[n] = (counts[n] || 0) + 1;
   for (const n of ['arrive', 'request', 'cancel', 'disconnect', 'late', 'twoConn', 'reconnect', 'enter', 'dupEnter', 'admit', 'leave', 'save', 'restart']) assert.ok(counts[n] > 100, n);
-  assert.ok(performance.now() - t0 < 5000, '跑得快');
+  assert.ok(cpuMs() - t0 < 5000, '跑得快');
 });
 
 test('换认人的键（#326）：租约 id 换成 token，位置、顺序号、轮到都照旧；同一个人两张票留轮到的、否则留先排的', () => {

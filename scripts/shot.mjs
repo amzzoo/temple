@@ -5,6 +5,9 @@ const [repo,query,out,cond,secs='60',steps,...args]=process.argv.slice(2), { Web
 // 维护者 2026-12-30（#683）：同时只能开一个 Chrome，一个以上 CPU 会卡死
 const others=execFileSync('powershell',['-NoProfile','-Command',"@(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -match 'headless|remote-debugging-port' }).Count"]).toString().trim();
 if(others!=='0'){console.error('已经有一个自动化的 Chrome 在跑，不再开：'+others);process.exit(3);}
+// 萤幕关着（Windows 的新式待机）时，Chrome 每半分钟左右停约 490 毫秒、每格隔 17.6 毫秒；萤幕亮着是 16.7、不停（2026-12-31 量，#758）。量停顿、量毫秒以前后都看一次：最近一次是进待机（506）还是出待机（507）
+const standby=()=>{try{const [id,at]=execFileSync('powershell',['-NoProfile','-Command',"$e=Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-Kernel-Power';Id=506,507} -MaxEvents 1; \"$($e.Id) $($e.TimeCreated.ToString('HH:mm:ss'))\""],{timeout:15000,stdio:['ignore','pipe','ignore']}).toString().trim().split(' ');return {off:id==='506',at};}catch{return {};}}, screen=standby();
+if(screen.off)console.log(`注意：萤幕关着（${screen.at} 起待机），量到的停顿不算数`);
 const dir=fs.mkdtempSync(path.join(path.dirname(out),'chr-')), P=3951, C=9351;
 const app=(await import(pathToFileURL(path.join(repo,'server/main.js')))).start({PORT:String(P),HOST:'127.0.0.1',ADMIN_PORT:'off',QUIET:'1',DATA_DIR:dir+'/data'});
 const chr=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',[...(process.env.WINDOW?['--window-position=0,0','--disable-features=CalculateNativeWinOcclusion','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']:['--headless=new']),'--use-angle=d3d11','--no-first-run',process.env.WINDOW?'--window-size=1296,860':'--window-size=960,600','--remote-debugging-port='+C,'--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
@@ -26,6 +29,7 @@ try{
     const until=async(e,s=30)=>{const stop=Date.now()+s*1000;for(;;){const v=await ev(e);if(v)return v;if(Date.now()>stop)throw new Error('等不到：'+e);await sleep(200);}};
     const shot=async name=>fs.writeFileSync(out.replace(/\.png$/,`-${name}.png`),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
     try{await (await import(pathToFileURL(path.resolve(steps)))).default({app,ev,send,until,shot,sleep,port:P,repo,args});}catch(e){console.log('步骤失败',e.message);process.exitCode=1;}
+    const now=standby(); if(now.at!==screen.at)console.log(`注意：中途萤幕${now.off?'关了':'亮了'}（${now.at}），量到的停顿不算数`);
     console.log('错误（含步骤）',errs.slice(0,6));
   }
   fs.writeFileSync(out,Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64')); await send('Browser.close');
