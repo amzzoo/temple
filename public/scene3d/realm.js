@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
-import { createFlights, flySpotOf, openArm } from './flight.js';
+import { createFlights, flySpotOf, flyView, openArm } from './flight.js';
 import { createExitGlow } from './exit-glow.js';
 import { arrivals, dawn } from './warm.js';
 import { prepass } from './prepass.js';
@@ -103,7 +103,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   const dress = (tms) => { built?.update?.(tms, focus, camera); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); };
   async function show(part, list) {
     if (part.far) { camera.far = part.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
-    if (part.pitch !== undefined && cam.pitch === CAM.pitch) cam.pitch = part.pitch; // 有高塔的地方：还没转过镜头，就往上看一点
+    if (part.pitch !== undefined && cam.pitch === CAM.pitch) cam.pitch = home.pitch = part.pitch; // 有高塔的地方：还没转过镜头，就往上看一点
     built = part; await people.ready; if (life.signal.aborted) return;
     crowd.visible = marker.visible = true; dress(performance.now()); stamp('built'); crowd.traverse((o) => { if (list && o.material) list.push(o); });
     try { await come.first(list && [...new Set(list)]); } catch (e) { if (life.signal.aborted) return; console.warn('[realm] 着色器没有先编译：', e); }
@@ -143,20 +143,27 @@ export function createRealm(cv, opts, { elevation, load }) {
   const whole = buildPlace(), ready = Promise.race([seen, whole]); // 看得到地面、能走就算好了（地名这时浮出来）；全部到齐是 complete
 
   // ---------- 视角 ----------
-  const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
+  const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist }, home = { pitch: CAM.pitch }; // home：这一处平常的俯角
   let faceYaw = cameraFacing(cam.yaw), following = false, placed = false;
   const lift = () => eyeLevel(cam.dist);
   let flying = false;
-  let tilt = 0, feet = 0, soar = 0; // soar：自己飞得多高（0 到 1），给场景的 view 用；tilt：飞着的时候往下看一点，看得到正下方的影子。cam 是访客自己转的，不改它
+  let alt = 0, feet = 0, soar = 0; // soar：自己飞得多高（0 到 1），给场景的 view 用；alt：离地几米；feet：脚在多高。cam 是访客自己转的，不改它
   const focus = new THREE.Vector3(WORLD.spawn.x, lift() + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
   let arm = Infinity; // 场景说了哪里是实心的（built.solids，世界座标的框），镜头就停在它前面：马上收，慢慢放
   function placeCamera() {
-    const pitch = Math.min(CAM.pitchMax, cam.pitch + .3 * tilt), want = cam.dist;
-    if (flying) { const eye = orbit(focus, cam.yaw, pitch, want), free = Math.max(1.4, openArm(focus, eye, want, WORLD, built?.floor || elevation, feet)); arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); } // 镜头不钻进屋顶、墙里：马上收，慢慢放
-    else if (built?.solids) { const free = Math.min(want, Math.max(CAM.min, armLength(focus, cam.yaw, pitch, want, built.solids, .15))); arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); }
-    // 镜头被挡得很近时往下看一点，人还在画面里；飞着的时候镜头跟着一起低下来，角度不变，不会变成俯冲
-    const near = arm < cam.dist ? lift() - eyeLevel(arm) : 0; if (flying) focus.y -= near;
-    const c = orbit(focus, cam.yaw, pitch, Math.min(want, arm)); if (flying) focus.y += near;
+    // 飞着：没自己转过上下、没缩放过的用 flyView 的，转过的照访客的
+    const v = flying ? flyView(alt) : null, mix = (a, b) => a + (b - a) * v.on;
+    const pitch = v && cam.pitch === home.pitch ? mix(cam.pitch, v.pitch) : cam.pitch, want = v && cam.dist === CAM.dist ? mix(cam.dist, v.dist) : cam.dist;
+    let near = 0; // 看着的地方比平常低几米
+    if (v) { // 镜头不钻进屋顶、墙里：马上收，慢慢放；连同看着的地方一起低下来，角度不变，不会变成俯冲
+      const drop = lift() - mix(lift(), v.aim); focus.y -= drop; const free = Math.max(1.4, openArm(focus, orbit(focus, cam.yaw, pitch, want), want, WORLD, built?.floor || elevation, feet)); focus.y += drop;
+      arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); near = Math.max(drop, lift() - eyeLevel(Math.min(arm, want)));
+    } else {
+      if (built?.solids) { const free = Math.min(want, Math.max(CAM.min, armLength(focus, cam.yaw, pitch, want, built.solids, .15))); arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); }
+      near = arm < cam.dist ? lift() - eyeLevel(arm) : 0; // 镜头被挡得很近时往下看一点，人还在画面里
+    }
+    if (v) focus.y -= near;
+    const c = orbit(focus, cam.yaw, pitch, Math.min(want, arm)); if (v) focus.y += near;
     c.y = Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(flying ? Math.min(arm, cam.dist) : cam.dist));
     camera.position.set(c.x, c.y, c.z);
     // 很窄的地方（婆罗浮屠的廊，#778）：场景自己说镜头放哪里、看哪里；回传 null 就照平常
@@ -228,7 +235,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   function update(tms) {
     const p = S.people.get(S.me);
     if (p) {
-      const c = flownAt(p, Date.now()), floor = elevation(c.x, c.z), up = c.h === undefined ? 0 : Math.max(0, c.h - floor); flying = up > .3; soar = Math.min(1, up / 40); tilt = Math.min(1, up / 4); feet = floor + up;
+      const c = flownAt(p, Date.now()), floor = elevation(c.x, c.z), up = c.h === undefined ? 0 : Math.max(0, c.h - floor); flying = up > .3; soar = Math.min(1, up / 40); alt = up; feet = floor + up;
       const ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
       if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, floor + lift() + up, c.z); }
       if (moving) faceYaw = facing(ex, ez);
