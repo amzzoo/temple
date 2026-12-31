@@ -5,7 +5,7 @@ import { AIRS, SOFT } from './lotus-material.js';
 import { BUMP, JEWEL, OUT, TREASURE } from './tree-material.js';
 
 // 五种花色 [心, 瓣, 尖]，一种对一种接 nirmanarati-scene.js 的 LEAVES：珠白、粉、淡金、水色、桃
-export const HUES = [[0xf6c8b0, 0xfffaf4, 0xffffff], [0xe98a9c, 0xf9d2d2, 0xfff2ee], [0xeea850, 0xfbe7b8, 0xfffbe8], [0x7cbcd4, 0xd6ecf4, 0xffffff], [0xf09a72, 0xfcdcc6, 0xfff6ec]];
+export const HUES = [[0xf6c8b0, 0xfffaf4, 0xffffff], [0xf0a4b0, 0xfadfdc, 0xfff6f2], [0xf2bc70, 0xfbecc8, 0xfffcee], [0x9cccdc, 0xe0f0f4, 0xffffff], [0xf4b090, 0xfce4d4, 0xfff8f0]];
 const lin = (h) => [16, 8, 0].map((s) => { const c = (h >> s & 255) / 255; return +(c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).toFixed(4); });
 const VERT = (fade, part) => { const wood = part === 'wood', at = fade?.vert.body.replace('(modelMatrix*instanceMatrix[3]).xyz', 'aTree.xyz') ?? ''; return `#define AT_VERTEX
 attribute vec4 aKind,aTree; ${wood ? '' : 'attribute vec4 aMark;'} uniform vec4 peek; uniform float clock; ${fade?.vert.head ?? ''}

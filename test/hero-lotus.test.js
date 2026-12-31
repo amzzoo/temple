@@ -17,9 +17,9 @@ test('四种花盛开时半径都是 1；合起来是苞：又窄又高；花瓣
 });
 test('四种颜色两两分得开', () => { const c = C.KINDS.map((k) => tone(M.TONES[k][0][2]).getHSL({})); for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) { const turn = Math.abs(c[i].h - c[j].h), d = Math.min(turn, 1 - turn); assert.ok(d > .1 || Math.abs(c[i].l - c[j].l) > .25, `${C.NAMES[i]} ${C.NAMES[j]}`); } });
 test('分格：原来的花一朵不少、位置大小照旧；补的不出这一格；圈得住', () => {
-  const list = Array.from({ length: 60 }, (_, i) => ({ kind: i % 4, x: (i * 7.3) % 41 - 20, y: -.8, z: (i * 3.1) % 29 - 14, turn: i, size: 1 + (i % 3) * .3 })), spots = H.beds(list, { keep: (x) => x < 15 }), all = spots.flatMap((s) => s.items);
+  const list = Array.from({ length: 60 }, (_, i) => ({ kind: i % 4, x: (i * 7.3) % 41 - 20, y: -.8, z: i % 9 ? (i * 3.1) % 29 - 14 : i % 5 * 8 - 16, turn: i, size: 1 + (i % 3) * .3 })), spots = H.beds(list, { keep: (x) => x < 15 }), all = spots.flatMap((s) => s.items);
   for (const f of list) assert.ok(all.some((o) => o.x === f.x && o.z === f.z && o.size === f.size && o.part === C.KINDS[f.kind])); assert.deepEqual(H.beds(list, { keep: (x) => x < 15 }), spots); // 每次一样
-  for (const s of spots) { const [[cx, cy, cz, a, b, c]] = s.boxes; assert.equal(s.boxes.length, 1); for (const o of s.items) { assert.ok(Math.abs(o.x - cx) <= a && Math.abs(o.z - cz) <= c && Math.abs(o.y + o.stalk - cy) < b && Math.abs(o.y - cy) < b); assert.ok(o.x < 15 || list.some((f) => f.x === o.x && f.z === o.z)); } }
+  for (const s of spots) { const [[cx, cy, cz, a, b, c]] = s.boxes; assert.equal(s.boxes.length, 1); for (const o of s.items) { assert.ok(Math.abs(o.x - cx) < a && Math.abs(o.z - cz) < c && Math.abs(o.y + o.stalk - cy) < b && Math.abs(o.y - cy) < b); assert.ok(o.x < 15 || list.some((f) => f.x === o.x && f.z === o.z)); } }
   for (const k of C.PARTS) assert.ok(all.some((o) => o.part === k), `没有${k}`); assert.ok(all.some((o) => o.open < .15 && C.KINDS.includes(o.part)) && all.some((o) => o.open > .35 && o.open < .65 && C.KINDS.includes(o.part))); // 有苞、有半开
 });
 test('莲花接线的形状：六次画完；四个景的空气都接得上', () => {

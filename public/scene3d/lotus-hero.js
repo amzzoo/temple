@@ -23,17 +23,18 @@ function around(f, low, extra) {
   put(kind, 0, 0, { turn: f.turn ?? 0, open: span(.86, 1), stalk: s * span(.16, .30), lean: [span(-.10, .10), span(-.10, .10)] });
   const a = r() * TAU, at = (q, d) => [cos(a + q) * d, sin(a + q) * d], leaf = (q, d, up) => { const [x, z] = at(q, d), l = hypot(x, z); put('leaf', x, z, { open: up ? span(.95, 1) : .5, size: s * (up ? span(.62, .86) : span(.60, .84)), stalk: up ? s * span(.34, .62) : .012 + .012 * r(), lean: up ? [span(-.28, .28), span(-.28, .28)] : [0, 0], glow: [-x / l, -z / l, 1 / (1 + d * d * .55), k] }); };
   leaf(.3, 1.02, false); leaf(2.5, 1.22, !lily); if (extra > .3) leaf(4.4, 1.12, false);
-  if (extra > .6 && r() < .55) { const [x, z] = at(1.35, 1.25); put(kind, x, z, { open: span(.38, .6), size: s * span(.62, .8), stalk: s * span(.42, .66) }); } // 半开
-  if (r() < .6 * extra) { const [x, z] = at(3.5, 1.05); put(kind, x, z, { open: span(0, .12), size: s * span(.58, .74), stalk: s * span(.62, .95), lean: [span(-.2, .2), span(-.2, .2)] }); } // 苞
-  if (!lily && r() < .5 * extra) { const [x, z] = at(5.4, 1.2); put('pod', x, z, { open: r(), size: s * span(.8, 1), stalk: s * span(.55, .85), lean: [span(-.3, .3), span(-.3, .3)] }); }
+  if (extra > .6 && r() < .55) { const [x, z] = at(1.35, 1.5); put(kind, x, z, { open: span(.38, .6), size: s * span(.62, .8), stalk: s * span(.42, .66) }); } // 半开
+  if (r() < .6 * extra) { const [x, z] = at(3.5, 1.2); put(kind, x, z, { open: span(0, .12), size: s * span(.58, .74), stalk: s * span(.62, .95), lean: [span(-.2, .2), span(-.2, .2)] }); } // 苞
+  if (!lily && r() < .5 * extra) { const [x, z] = at(5.4, 1.3); put('pod', x, z, { open: r(), size: s * span(.8, 1), stalk: s * span(.55, .85), lean: [span(-.3, .3), span(-.3, .3)] }); }
   if (r() < .3 * extra) { const [x, z] = at(2, 1.5); put('leaf', x, z, { open: 0, size: s * span(.42, .6), stalk: .06, lean: [span(-.2, .2), span(-.2, .2)], glow: [0, 0, 0, k] }); } // 还卷着的叶
   return low ? out.filter((o, i) => i === 0 || o.part === 'leaf' && o.open !== 0 || o.open < .13) : out;
 }
 // cell：一格多大（米）；extra 0…1：补多少；keep(x, z)：补的能不能放这里（不要长到池外）
 export function beds(list, { cell = CELL, low = false, extra = 1, keep = () => true } = {}) {
-  const cells = new Map(); for (const f of list) { const i = floor(f.x / cell), j = floor(f.z / cell), key = `${i},${j},${Math.round(f.y)}`; if (!cells.has(key)) cells.set(key, { i, j, list: [] }); cells.get(key).list.push(f); }
+  const SHIFT = .137, clear = (o, f) => o.part === 'leaf' || list.every((e) => e === f || hypot(e.x - o.x, e.z - o.z) > e.size * 1.05 + o.size * .4); // 格子错开一点：池子的正中常是整数，花正好压在线上就圈不到
+  const cells = new Map(); for (const f of list) { const i = floor((f.x - SHIFT) / cell), j = floor((f.z - SHIFT) / cell), key = `${i},${j},${Math.round(f.y)}`; if (!cells.has(key)) cells.set(key, { i, j, list: [] }); cells.get(key).list.push(f); }
   return [...cells.values()].map(({ i, j, list: own }) => {
-    const c = [(i + .5) * cell, own[0].y, (j + .5) * cell], h = cell / 2, items = own.flatMap((f) => around(f, low, extra).filter((o, n) => n === 0 || Math.abs(o.x - c[0]) < h - .02 && Math.abs(o.z - c[2]) < h - .02 && keep(o.x, o.z))), m = own.reduce((a, f) => [a[0] + f.x / own.length, a[1] + f.z / own.length], [0, 0]);
+    const c = [(i + .5) * cell + SHIFT, own[0].y, (j + .5) * cell + SHIFT], h = cell / 2, items = own.flatMap((f) => around(f, low, extra).filter((o, n) => n === 0 || Math.abs(o.x - c[0]) < h - .02 && Math.abs(o.z - c[2]) < h - .02 && keep(o.x, o.z) && clear(o, f))), m = own.reduce((a, f) => [a[0] + f.x / own.length, a[1] + f.z / own.length], [0, 0]);
     return { x: m[0], y: c[1], z: m[1], boxes: [[c[0], c[1] + .8, c[2], h, 2.2, h]], items };
   });
 }

@@ -24,7 +24,8 @@ export const TONES = {
   pundarika: [[0xe9dc8e, 0xe6efd6, 0xf3f7fc, 0xffffff], [0xf0d9a0, 0xf6e6dc, 0xfdf6f4, 0xffffff]],
   great: [[0xf6d9a0, 0xf0c6bc, 0xfdf3ec, 0xffffff], [0xe8d8b0, 0xa8d2dc, 0xe8f4f6, 0xffffff]],
 };
-const mark = (k) => `${MARK[k]}.`, is = (k) => `(kind>${MARK[k]}.-.5&&kind<${MARK[k]}.+.5)`;
+const VEIN = { kumuda: 0xc8660c, pundarika: 0xb4c49c }; // 瓣尖比瓣淡的两种，脉另给颜色
+const is = (k) => `(kind>${MARK[k]}.-.5&&kind<${MARK[k]}.+.5)`;
 
 const VERT = (fade) => `#define AT_VERTEX
 attribute vec3 aHalf,aBud,aHalfN,aBudN; attribute vec4 aKind,aLot,aSide; uniform vec4 peek; uniform float clock,uStem; ${fade?.vert.head ?? ''}
@@ -77,7 +78,7 @@ vec3 rest(float kind,vec3 N,vec3 V,float ao,Tone q){
   return metalLight(vec3(.93,.60,.225),N,V,.22,ao,1.)+vec3(.93,.60,.225)*.08; }
 `;
 // 花瓣。TREASURE：化乐天的宝莲，颇梨磨成的瓣，金线嵌的边和脉，花心一颗宝珠把里面照亮
-const FLOWER = (tones, great) => `
+const FLOWER = (tones, great, vein) => `
 Tone tone(float k){ if(k<.5) return Tone(${tones[0].map(rgb).join()}); return Tone(${tones[1].map(rgb).join()}); }
 void main(){ FADE
   float kind=floor(vT.x+.5),u=vU.x,v=vU.y,ring=vT.y,id=vK.y,ao=vK.x; vec3 V=normalize(cameraPosition-wpos),N=normalize(vN),o; bool inner=gl_FrontFacing;
@@ -87,8 +88,8 @@ void main(){ FADE
   ${great ? `Tone q=tone(mod(floor(ring*3.+.5),2.));` : `Tone q=tone(vL.z);`} if(!inner) N=-N;
   if(${is('petal')}||${is('sepal')}){
     vec2 w=fwidth(vU); vec2 k=ribs(u,v,${great ? '4.5' : '7.'},w.x),fine=ribs(u,v,${great ? '18.' : '21.'},w.x); float mid=exp(-pow(u/(.05+w.x),2.))*smoothstep(1.,.6,v),edge=smoothstep(1.-.09-w.x*1.5,1.-w.x*.5,abs(u)),tipped=smoothstep(.90,1.,v);
-    vec3 c=blush(q,u,v,id); c=mix(c,c*c*1.05,.35*fract(id*7.3)); c=mix(c,q.tip*mix(q.body,vec3(1.),.35),(k.x*.30+fine.x*.12)*smoothstep(.1,.4,v)); // 脉的颜色深一点
-    ${great ? '' : `if(${is('sepal')}&&!inner) c=mix(c,mix(vec3(.16,.30,.16),vec3(.20,.34,.44),v),.72); // 最外一圈的背面带青`}
+    vec3 c=blush(q,u,v,id); c=mix(c,c*c*1.05,.35*fract(id*7.3)); c=mix(c,${vein ? rgb(vein) : 'q.tip*mix(q.body,vec3(1.),.35)'},(k.x*.30+fine.x*.12)*smoothstep(.1,.4,v)*${vein ? 'smoothstep(1.,.45,v)' : '1.'}); // 脉的颜色深一点
+    ${great ? '' : `if(${is('sepal')}&&!inner) c=mix(c,mix(vec3(.13,.28,.15),vec3(.12,.26,.46),v),.60); // 最外一圈的背面带青`}
     if(!inner) c=mix(c,q.foot*.92+.03,.22*(1.-v)); N=bumped(N,vec2(-k.y*.018-fine.y*.004,0.)*(inner?1.:-1.));
     float dense=.55*(1.-v)+.5*mid+.25*k.x-.35*edge,open=clamp(vL.x,0.,1.),lit=${great ? '.20' : '.20'}*(1.-.3*ring); vec3 warm=mix(q.throat,vec3(1.,.74,.34),.5)*exp(-v*4.5)*(inner?.42:.12)*open; // 花心的光映在瓣根
     o=thin(c,N,V,ao,dense,lit,.30)+warm*breath(wpos); o+=c*edge*.14;
@@ -116,8 +117,8 @@ void main(){ FADE
     float n=21.,k=a/6.2832*n,f=abs(fract(k)-.5)*2./n*3.1416*r*2.,fork=abs(fract(k+.5+.0*r)-.5); float main=exp(-pow(f/(.010*(1.25-r)+px*.7),2.))*smoothstep(.03,.10,r)*smoothstep(1.02,.86,r); // 放射的主脉
     float kk=fract(k)-.5,net=abs(abs(kk)-.5*smoothstep(.45,1.1,r)*.62)/n*6.2832*r,side=exp(-pow(net/(.006+px*.7),2.))*smoothstep(.5,.62,r)*smoothstep(1.,.9,r)*(1.-smoothstep(.006,.02,px)); // 近边上分叉
     float fibre=.5+.5*sin(r*150.+sin(a*21.)*3.); fibre*=1.-smoothstep(.004,.016,px);
-    float patchy=.5+.25*sin(vU.x*4.3+id*20.)+.25*sin(vU.y*5.1+id*31.); vec3 c=mix(vec3(.018,.135,.050),vec3(.045,.235,.070),patchy); c=mix(c,vec3(.17,.33,.09),smoothstep(.55,1.,r)*.45*fract(id*3.1)+furl*.5); c=mix(c,vec3(.42,.56,.26),max(main,side*.6)*.62); c=mix(c,vec3(.50,.62,.32),smoothstep(.075,.055,r)); c*=.95+.10*fibre;
-    float rim=smoothstep(.965-px,.995,r); c=mix(c,vec3(.36,.24,.10),rim*.55); if(!top) c=mix(c,mix(vec3(.24,.34,.17),vec3(.34,.20,.20),(1.-lift)*.6),.65);
+    float patchy=.5+.25*sin(vU.x*4.3+id*20.)+.25*sin(vU.y*5.1+id*31.); vec3 c=mix(vec3(.018,.135,.050),vec3(.045,.235,.070),patchy); c=mix(c,vec3(.17,.33,.09),smoothstep(.55,1.,r)*.45*fract(id*3.1)); c=mix(c,vec3(.13,.36,.10),furl*.8); c=mix(c,vec3(.42,.56,.26),max(main,side*.6)*.62); c=mix(c,vec3(.50,.62,.32),smoothstep(.075,.055,r)); c*=.95+.10*fibre;
+    float rim=smoothstep(.965-px,.995,r); c=mix(c,vec3(.36,.24,.10),rim*.55); if(!top) c=mix(c,mix(vec3(.18,.36,.15),vec3(.34,.20,.20),(1.-lift)*(1.-furl)*.6),.65);
     vec3 X=normalize(cross(N,vec3(0.,0.,1.))+1e-4),Z=cross(X,N); X=cross(N,Z); vec2 e=vec2(cos(a),sin(a)); float slope=main*sign(fract(k)-.5)*.9; if(top) N=normalize(N+(X*-e.y+Z*e.x)*slope*.18*(1.-smoothstep(.01,.05,px)));
     float ao=mix(.72,1.,smoothstep(0.,.35,r)); o=thin(c,N,V,ao,.55+.5*main,.03,.34); float bloomy=(1.-pow(max(dot(N,V),0.),.7))*.5; if(top) o=mix(o,vec3(.42,.58,.56)*(around(N)+KEY*max(dot(N,LAMP),0.)*.4),bloomy*.20*(1.-furl)); // 叶面那一层白蜡
     float toward=max(dot(normalize(vU+1e-4),vS.xy),0.); vec3 kin=vS.w<.5?vec3(.18,.38,1.):vS.w<1.5?vec3(1.,.20,.26):vS.w<2.5?vec3(1.,.72,.22):vec3(.46,.50,.56); o+=kin*vS.z*(.06+.30*toward*toward*smoothstep(.2,1.,r))*breath(wpos)*(top?1.:.5); // 花的光映在叶上（「光明所照」）
@@ -143,7 +144,7 @@ void main(){ FADE
 export function lotusMaterial(Tn, { part, place = 'traya', air = '', uniforms = {}, fade = null, flip = false, heart = null }) {
   const great = part === 'great', mine = { ...uniforms, uStem: { value: part === 'leaf' ? .024 : .032 }, uHeart: heart ?? { value: new Tn.Vector3() } };
   mine.peek ??= { value: new Tn.Vector4(0, 0, 0, 0) }; mine.clock ??= { value: 0 }; if (place === 'sumeru') { mine.sunDir ??= { value: SUN }; mine.grainMap ??= { value: null }; } Object.assign(mine, fade?.uniforms);
-  const clocked = place === 'sumeru' ? '' : 'uniform float clock;', body = (part === 'leaf' ? LEAF : part === 'pod' ? POD : FLOWER(TONES[part], great)).replace('FADE', `${fade?.frag.body ?? ''}\n  ${flip ? 'if(wpos.y<-.02) discard;' : `{ ${PEEK} }`}`);
+  const clocked = place === 'sumeru' ? '' : 'uniform float clock;', body = (part === 'leaf' ? LEAF : part === 'pod' ? POD : FLOWER(TONES[part], great, VEIN[part])).replace('FADE', `${fade?.frag.body ?? ''}\n  ${flip ? 'if(wpos.y<-.02) discard;' : `{ ${PEEK} }`}`);
   const m = new Tn.ShaderMaterial({ uniforms: mine, side: Tn.DoubleSide, defines: { ...(part !== 'pod' && { OPENS: '' }), ...(flip && { FLIP: '' }), ...(fade && { HERO: '', ...fade.defines }) }, vertexShader: VERT(fade),
     fragmentShader: `#ifdef FLIP\n#define EYE vec3(cameraPosition.x,-cameraPosition.y,cameraPosition.z)\n#else\n#define EYE cameraPosition\n#endif\nvarying vec3 wpos,vN,vAxis; varying vec2 vU; varying vec4 vK; flat varying vec4 vL,vS; flat varying vec2 vT; uniform vec4 peek; uniform vec3 uHeart; ${fade?.frag.head ?? ''}${clocked}` + `${AIRS[place](air)}\n${JEWEL}${TREASURE}${BUMP}${COMMON}${body}`.replaceAll('cameraPosition', 'EYE') });
   m.name = `lotus-${part}${flip ? '-under' : ''}`; return m;

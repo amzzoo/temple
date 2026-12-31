@@ -89,7 +89,7 @@ export function leaf(low = false) {
     const r = rows[Math.round(v * (rows.length - 1))], slit = [.004, .13, .02][k] * smooth(.05, .5, r), a = slit + u * (TAU - 2 * slit), R = r * rim(a), x = cos(a) * R, z = sin(a) * R;
     if (k === 0) { const wave = .10 * sin(a * 3 + 1.1) + .055 * sin(a * 5 + 2.7) + .03 * sin(a * 11), c = smooth(.8, 1, r); return [x * (1 - .10 * r * r - .05 * c), .24 * r * r + wave * r ** 2.4 + c * .05 * sin(a * 2 + .5) - c * .05, z * (1 - .10 * r * r - .05 * c)]; } // 浅碗，边上起伏、有的翻下去
     if (k === 1) { const c = smooth(.82, 1, r); return [x, .008 * sin(a * 4 + r * 5) * r + c * (.055 + .03 * sin(a * 6)), z]; } // 浮叶：一道缺口，边往上卷
-    const q = abs(x) * 7.2, c = .055 + .009 * q, sgn = x < 0 ? -1 : 1; return [sgn * (.066 - cos(q) * c * .9), (z + 1.02) * .94, sin(q) * c]; // 还没展开：两边往里卷成一支，尖朝上
+    const q = abs(x) * 7.2, c = (.055 + .009 * q) * (.30 + .70 * sqrt(max(0, 1 - z * z))), sgn = x < 0 ? -1 : 1; return [sgn * (.066 - cos(q) * c * .9), (z + 1.02) * .94, sin(q) * c]; // 还没展开：两边往里卷成一支，尖朝上
   }, (u, v) => { const r = rows[Math.round(v * (rows.length - 1))], a = u * TAU; return [cos(a) * r, sin(a) * r]; }, (u, v) => { const r = rows[Math.round(v * (rows.length - 1))]; return [T.leaf, r, 1, u]; });
   stalk(m, low); return m;
 }
