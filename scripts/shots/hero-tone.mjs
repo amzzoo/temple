@@ -3,8 +3,8 @@
 // 「不染的部分」：instanceColor 是黑的时候还剩多少（一格里颜色不跟着走的，例如金的线脚）
 // 印出来：细 ÷ 粗（红绿蓝）；有 instanceColor 的再印「乘」：那个颜色要乘的数（反光不跟着颜色走，所以试一次、照反应再算），和乘了以后还差多少
 const TREE = [['干', '^tree-trunk', 'hero-wood'], ['冠', '^tree-crown', 'hero-(leaf|flower|fruit)']];
-export const LIST = { // by：每一种各量一处；few：挑几处；d 站多远，eye 眼睛多高，look 看多高；parts：[名字, 原来的网格, 高精度的网格] 分开量
-  trayastrimsa: { 行树: { by: 'pair', d: 8, eye: 2.2, look: 3, parts: TREE }, 昼度树: { d: 31, eye: 4, look: 15, parts: [['干', '^day-tree$', 'day-hero-wood'], ['冠', '^day-tree-crown', 'day-hero-(?!wood)']] }, 七宝栏楯: { by: 'pair', d: 5, eye: 1.8, look: 1.3 }, 帝释御座: { d: 13, eye: 2.4, look: 3 }, 宝阶的栏楯: { few: 2, d: 5, eye: 2, look: 1 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
+export const LIST = { // by：每一种各量一处；few：挑几处；d 站多远，eye 眼睛多高，look 看多高；parts：[名字, 原来的网格, 高精度的网格] 分开量；ways 从哪几边看（弧度，0 在东、负的在北），不写就是相对的两边
+  trayastrimsa: { 行树: { by: 'pair', d: 8, eye: 2.2, look: 3, parts: TREE }, 昼度树: { d: 31, eye: 4, look: 15, parts: [['干', '^day-tree$', 'day-hero-wood'], ['冠', '^day-tree-crown', 'day-hero-(?!wood)']] }, 七宝栏楯: { by: 'pair', d: 5, eye: 1.8, look: 1.3 }, 帝释御座: { d: 13, eye: 2.4, look: 3 }, 南门: { d: 28, eye: 3, look: 12, ways: [-1.42, -1.82] }, 帝释宫: { d: 48.5, eye: 3, look: 20, ways: [1.42, 1.82] }, 宝阶的栏楯: { few: 2, d: 5, eye: 2, look: 1 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
   tushita: { 行树: [{ by: 'pair', d: 17, eye: 3, look: 9 }, { note: '干', by: 'pair', d: 6, eye: 1.7, look: 1.6, fov: 26 }], 宝座宝帐: { d: 22, eye: 3, look: 9 }, 宝花: { few: 4, d: 30, eye: 8, look: 2 }, 八色渠: { few: 2, d: 7, eye: 2.4, look: 0.3 }, 四角宝柱: { d: 26, eye: -4, look: 2 } },
   sumeru: { 多罗树: { by: 'pair', d: 8.5, eye: 2.2, look: 4 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
   yama: { stupa: { d: 25, eye: 3, look: 9 }, 角峰: { d: 27, eye: -4, look: 6 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
@@ -25,17 +25,17 @@ export const page = async (place, low, canvas) => {
   const spotsOf = (p, c) => { if (c.by) { const seen = new Map(); for (const s of p.spots) if (!seen.has(s[c.by])) seen.set(s[c.by], s); return [...seen].sort((a, b) => a[0] - b[0]); } const n = Math.min(c.few ?? 1, p.spots.length); return Array.from({ length: n }, (_, i) => [i, p.spots[Math.floor((i + 0.5) * p.spots.length / n)]]); };
 
   async function stand(key, s, u, c, k) { // 站好，等这一处全换上
-    cam.fov = c.fov ?? 55; cam.updateProjectionMatrix(); const g = (k / 2 + 0.08) * Math.PI * 2; cam.position.set(s.x + Math.cos(g) * c.d, s.y + c.eye, s.z + Math.sin(g) * c.d); cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); at.set(cam.position.x, s.y, cam.position.z);
+    cam.fov = c.fov ?? 55; cam.updateProjectionMatrix(); const g = c.ways?.[k] ?? (k / 2 + 0.08) * Math.PI * 2; cam.position.set(s.x + Math.cos(g) * c.d, s.y + c.eye, s.z + Math.sin(g) * c.d); cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); at.set(cam.position.x, s.y, cam.position.z);
     const [bx, by, bz] = s.boxes[0], on = () => { for (let i = 0; i < u.uHeroN.value; i++) { const a = u.uHeroAt.value[i]; if (a.w > 0.99 && Math.hypot(a.x - bx, a.y - by, a.z - bz) < 0.01) return true; } return false; };
     const far = [cam.position.clone(), at.clone()], look = () => { cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); }; if (c.spots > 1) { const n = 0.4; cam.position.set(s.x + Math.cos(g) * n, s.y + 1.7, s.z + Math.sin(g) * n); look(); at.set(cam.position.x, s.y, cam.position.z); } // 成排的只换最近的一两棵：先站到跟前等它换上，再退回去量（时间几乎不走，不会重新挑）
     for (let i = 0, wait = 0; i < 400 && wait < 1500; i++) { step(); if (i % 8 === 0) { r.render(scene, cam); const ready = state(key).state === 'ready'; await rest(ready ? 0 : 15); if (!ready) { wait++; i -= 8; } } if (i > 12 && on()) { cam.position.copy(far[0]); look(); at.copy(far[1]); t += 1; built.update(t, at, cam); return true; } } return false;
   }
-  function measure(s, u, c, part, sum) {
+  function measure(key, s, u, c, part, sum) {
     const [, oldName, heroName] = part, N = s.boxes.length, keep = { n: u.uHeroN.value, a: u.uHeroAt.value.map((v) => v.clone()), b: u.uHeroBox.value.map((v) => v.clone()) }, masks = [], seen = [], fine = [], old = [];
     s.boxes.forEach(([x, y, z, hx, hy, hz], i) => { u.uHeroAt.value[i].set(x, y, z, 1); u.uHeroBox.value[i].set(hx, hy, hz); }); // 只留这一处
     scene.traverse((o) => {
       if (!o.isMesh) return; const hero = o.userData.hero;
-      if (hero) { const mine = !o.material.uniforms || o.material.uniforms.uHeroAt === u.uHeroAt; if (!mine) return; seen.push([o, o.visible]); if (o.visible && (!heroName || new RegExp(heroName).test(name(o)))) fine.push(o); else o.visible = false; return; }
+      if (hero) { if (hero !== key) return; /* 照名字认：换完以后的材质没有交叠的参数 */ seen.push([o, o.visible]); if (o.visible && (!heroName || new RegExp(heroName).test(name(o)))) fine.push(o); else o.visible = false; return; }
       const other = oldName && !new RegExp(oldName).test(o.name) && c.parts.some((q) => new RegExp(q[1]).test(o.name)), mask = other ? 0 : 1; if (o.layers.mask !== mask && (other || !o.layers.mask)) { masks.push([o, o.layers.mask]); o.layers.mask = mask; }
       if (!oldName || new RegExp(oldName).test(o.name)) old.push(o);
     });
@@ -61,7 +61,7 @@ export const page = async (place, low, canvas) => {
       c.spots = p.spots.length; const u = p.uniforms ?? heroes.uniforms, out = [], f3 = (l) => l.map((v) => +v.toFixed(3)).join(','), avg = (l, n) => l.map((v) => v / Math.max(1, n)), parts = c.parts ?? [['']];
       for (const [kind, s] of spotsOf(p, c)) {
         const sums = parts.map(() => ({ a: [0, 0, 0], b: [0, 0, 0], c: [0, 0, 0], f: [0, 0, 0], na: 0, nb: 0, nc: 0, w: 0, z: [0, 0, 0], nz: 0 }));
-        for (let k = 0; k < 2; k++) { if (!await stand(key, s, u, c, k)) { out.push(`${key} ${kind} 换不上 ${JSON.stringify(state(key))}`); break; } parts.forEach((part, i) => measure(s, u, c, part, sums[i])); }
+        for (let k = 0; k < 2; k++) { if (!await stand(key, s, u, c, k)) { out.push(`${key} ${kind} 换不上 ${JSON.stringify(state(key))}`); break; } parts.forEach((part, i) => measure(key, s, u, c, part, sums[i])); }
         sums.forEach((q, i) => { const a = avg(q.a, q.na), b = avg(q.b, q.nb), d = avg(q.c, q.nc); out.push(`${key} ${kind} ${parts[i][0]}${c.note ?? ''} 点 ${q.na}/${q.nb} 粗 ${f3(a)} 细 ${f3(b)} 细÷粗 ${f3(b.map((v, j) => v / Math.max(1e-4, a[j])))}${q.w ? ` 乘 ${f3(avg(q.f, q.w))} 还差 ${f3(b.map((v, j) => v / Math.max(1e-4, d[j])))} 不染的部分 ${f3(avg(q.z, q.nz))}` : ''}`); });
       }
       return out.concat(bad.splice(0).map((x) => '着色器错误 ' + x));
