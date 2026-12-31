@@ -7,7 +7,7 @@ import { pacer } from './warm.js';
 import { HAZE, SUN, materials, sunAt, textures, uniforms } from './thaiforest-look.js';
 import { Kit, SITES } from './thaiforest-huts.js';
 import { dew, shafts, shaftSpots, sky, terrain } from './thaiforest-land.js';
-import { createStand, grow, plan } from './thaiforest-trees.js';
+import { createStand, grow, planting } from './thaiforest-trees.js';
 import { elevation, toWorld, HALL, KUTI, KUTIS, THAI_ID, buildThaiForest } from '../shared/thaiforest.js';
 
 const { abs, min, max, hypot } = Math, START = buildThaiForest().spawn;
@@ -31,7 +31,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     // 镜头不钻进房里：掩着门的五间；在会堂里，镜头停在草顶底下，不穿到屋顶上面去
     const solids = KUTIS.slice(1).map((k) => { const [a, b] = toWorld(k, -K.hw, K.back), [c, d] = toWorld(k, K.hw, K.wall); return { x0: min(a, c), x1: max(a, c), z0: min(b, d), z1: max(b, d), y0: K.rise, y1: K.rise + 2.2 }; });
     { const h = HALL, w = h.hw + h.out, d = h.hd + h.out * .8, n = 6; for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const y = h.eave + .12 + (h.ridge - h.eave) * i / n, a = s * w * (1 - i / n), b = s * w * (1 - (i + 1.3) / n); solids.push({ x0: min(a, b), x1: max(a, b), z0: -d, z1: d, y0: y, y1: y + (h.ridge - h.eave) / n }); } }
-    const stand = createStand(root), p = plan(low); await pause(); let lit = 1, dim = 0;
+    const stand = createStand(root), p = await pause.run(planting(low)); await pause(); let lit = 1, dim = 0;
     const place3d = {
       root, sun, solids, pitch: .02, far: 260, birds: .75, // 刚到时平着看出去，树干往上走出画面
       update(tms, f) {

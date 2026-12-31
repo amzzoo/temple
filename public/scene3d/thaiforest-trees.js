@@ -4,6 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { reseed, rnd, span, noise, smooth } from './foguang-kit.js';
 import { BAND } from './near-far.js';
+import { atOnce } from './warm.js';
 import { CELL, KIND, SUN } from './thaiforest-look.js';
 import { TREES, BOUND, GATE, LATRINES, KUTIS, land, toSand, toTrail, toLocal } from '../shared/thaiforest.js';
 
@@ -86,18 +87,19 @@ export function bamboo(near) {
 
 // ---------- 长在哪里 ----------
 const inHut = (x, z) => KUTIS.some((k) => { const [u, v] = toLocal(k, x, z); return abs(u) < 2.1 && v > -3.2 && v < 4; }) || LATRINES.some((p) => hypot(x - p.x, z - p.z) < 2);
-export function plan(low) {
+export const plan = (low) => atOnce(planting(low));
+export function* planting(low) {
   reseed(9091); const rand = rnd, out = { trees: TREES.map((t) => ({ ...t, y: land(t.x, t.z) })), sapling: [], shrub: [], palm: [], grass: [], turf: [], bamboo: [] };
   for (let i = 0; i < 9000 && out.trees.length < (low ? 270 : 352); i++) { const x = (rand() * 2 - 1) * 96, z = (rand() * 2 - 1) * 90; if (abs(x) < BOUND.x + 1.6 && z > BOUND.z0 - 1.6 && z < BOUND.z1 + 1.6 || abs(x - GATE.x) < 4 && z > 0) continue; if (out.trees.some((t) => hypot(t.x - x, t.z - z) < 5)) continue; const a = rand(), kind = a < .52 ? 0 : a < .78 ? 1 : 2, big = rand(); out.trees.push({ x, z, y: land(x, z), kind, r: kind === 2 ? .15 + .1 * big : .27 + .2 * big, h: kind === 2 ? 11 + 6 * big : 20 + 8 * big, turn: rand() * 6.28 }); }
-  const spot = (n, key, room, f, tries = 14) => { for (let i = 0, k = 0; i < n * tries && k < n; i++) { const x = (rand() * 2 - 1) * 80, z = (rand() * 2 - 1) * 74, s = toSand(x, z), t = toTrail(x, z); if (s < room || t < room + .7 || abs(x - GATE.x) < room + 1.4 && z > 44 || inHut(x, z)) continue; const q = f(x, z, min(s, t), rand); if (!q) continue; out[key].push({ x, z, y: land(x, z) - .02, s: q, turn: rand() * 6.28, tone: rand() }); k++; } };
+  const spot = function* (n, key, room, f, tries = 14) { for (let i = 0, k = 0; i < n * tries && k < n; i++) { if (i % 200 === 199) yield; const x = (rand() * 2 - 1) * 80, z = (rand() * 2 - 1) * 74, s = toSand(x, z), t = toTrail(x, z); if (s < room || t < room + .7 || abs(x - GATE.x) < room + 1.4 && z > 44 || inHut(x, z)) continue; const q = f(x, z, min(s, t), rand); if (!q) continue; out[key].push({ x, z, y: land(x, z) - .02, s: q, turn: rand() * 6.28, tone: rand() }); k++; } };
   const edge = (x, z) => max(abs(x) - BOUND.x, z - BOUND.z1, BOUND.z0 - z); // 走得到的范围外面：正
   const k = low ? .55 : 1, patch = (x, z) => noise(x * .09 + 3, z * .09 + 8);
-  spot(96 * k, 'bamboo', 3.4, (x, z, _d, r) => { const e = edge(x, z); return (e > .8 && e < 12 && r() < .9) || (e < -4 && patch(x, z) > .74) ? .72 + .45 * r() : 0; }, 40);
-  spot(190 * k, 'sapling', 1.0, (x, z, _d, r) => (patch(x + 40, z) > .42 ? .45 + .85 * r() * r() : 0));
-  spot(430 * k, 'shrub', .9, (x, z, _d, r) => { const e = edge(x, z); return e > -1 || patch(x, z + 60) > .45 ? (.6 + .7 * r()) * (e > -2 ? 1.6 : 1) : 0; });
-  spot(230 * k, 'palm', .75, (x, z, _d, r) => (patch(x + 90, z + 20) > .40 ? .55 + .6 * r() : 0));
-  spot(1500 * k, 'grass', .45, (x, z, _d, r) => (patch(x * 1.7, z * 1.7 + 30) > .44 ? .5 + .7 * r() : 0));
-  spot(2300 * k, 'turf', .10, (x, z, d, r) => (d < 2.2 && r() < .75 || patch(x * 1.4 + 70, z * 1.4) > .46 ? .55 + .6 * r() : 0));
+  yield* spot(96 * k, 'bamboo', 3.4, (x, z, _d, r) => { const e = edge(x, z); return (e > .8 && e < 12 && r() < .9) || (e < -4 && patch(x, z) > .74) ? .72 + .45 * r() : 0; }, 40);
+  yield* spot(190 * k, 'sapling', 1.0, (x, z, _d, r) => (patch(x + 40, z) > .42 ? .45 + .85 * r() * r() : 0));
+  yield* spot(430 * k, 'shrub', .9, (x, z, _d, r) => { const e = edge(x, z); return e > -1 || patch(x, z + 60) > .45 ? (.6 + .7 * r()) * (e > -2 ? 1.6 : 1) : 0; });
+  yield* spot(230 * k, 'palm', .75, (x, z, _d, r) => (patch(x + 90, z + 20) > .40 ? .55 + .6 * r() : 0));
+  yield* spot(1500 * k, 'grass', .45, (x, z, _d, r) => (patch(x * 1.7, z * 1.7 + 30) > .44 ? .5 + .7 * r() : 0));
+  yield* spot(2300 * k, 'turf', .10, (x, z, d, r) => (d < 2.2 && r() < .75 || patch(x * 1.4 + 70, z * 1.4) > .46 ? .55 + .6 * r() : 0));
   return out;
 }
 
