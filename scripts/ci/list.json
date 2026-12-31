@@ -1,7 +1,11 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots":[{"map":"nalanda","name":"before","ref":"main","views":{
+"avenue":{"at":[0,6],"cam":[0,0.14,8]},
+"gateE":{"at":[14,-4],"cam":[-1.571,0.1,8]},
+"facadeE":{"eye":[2,2.2,8],"look":[30,3,-8]},
+"courtE":{"at":[33,-4],"cam":[-1.571,0.12,7]},
+"courtE2":{"eye":[30,2.4,6],"look":[42,2.5,-14]},
+"courtW1":{"at":[-34,-35],"cam":[1.571,0.12,7]},
+"lecture1":{"at":[-47,-35],"cam":[1.571,0.14,6]},
+"high":{"eye":[0,34,48],"look":[0,0,-20]},
+"hall":{"at":[0,-30],"cam":[0,0.1,8]}
+}},{"map":"nalanda","name":"beforephone","ref":"main","phone":true,"views":{"avenue":{"at":[0,6],"cam":[0,0.14,8]},"courtE":{"at":[33,-4],"cam":[-1.571,0.12,7]}}}]}
