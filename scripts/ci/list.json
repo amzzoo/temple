@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"ref": "f7cd8dd3f1df09904e192000aaac74b0a318578c", "shots": [{"map": "foguang", "name": "foguang", "views": {"v1": {"at": [33.5, 9.8], "cam": [0, 0.155, 6.6]}, "v2": {"at": [2.5, 12.6], "cam": [4.71, 0.155, 6.6]}, "v3": {"at": [-14.5, -12.8], "cam": [4.71, 0.155, 6.6]}, "v4": {"at": [35, 0], "cam": [4.71, 0.155, 6.6]}}}, {"map": "sanchi", "name": "sanchi", "views": {"v1": {"at": [-25.9, 45.3], "cam": [0, 0.155, 6.6]}, "v2": {"at": [6.8, 77.4], "cam": [0, 0.155, 6.6]}, "v3": {"at": [-7.7, -38.5], "cam": [4.71, 0.155, 6.6]}}}, {"map": "jingshansong", "name": "jingshansong", "views": {"v1": {"at": [0, 61.6], "cam": [0, 0.155, 6.6]}, "v2": {"at": [-26.8, -33.5], "cam": [3.14, 0.155, 6.6]}, "v3": {"at": [-8.4, -0.4], "cam": [1.57, 0.155, 6.6]}}}, {"map": "toshodaiji", "name": "toshodaiji", "views": {"v1": {"at": [0, 40], "cam": [0, 0.155, 6.6]}}}, {"map": "songyue", "name": "songyue", "views": {"v1": {"at": [0, 30], "cam": [0, 0.155, 6.6]}}}]}
