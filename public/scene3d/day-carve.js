@@ -30,7 +30,7 @@ const turn = (y) => .2 * y - .004 * y * y, trunkAt = (y) => { let a = 0, b = 1; 
 function skin(a, p) {
   const y = p[1]; let f = a + turn(y); f += .16 * sin(f * 2 + 1) + .07 * sin(f * 3 - y * .3); const lobe = abs(sin(f * STRANDS / 2)) ** .62, fine = .5 + .5 * sin(f * STRANDS * 3 + sin(y * 1.7)), deep = mix(.42, .27, smooth(0, 9, y)), foot = exp(-y / .5) * .56 * lobe ** 1.6; let knot = 0;
   for (const [ka, ky, w, h] of KNOTS) { const e = abs(((a - ka) % TAU + TAU + PI) % TAU - PI) * p[3]; knot += h * exp(-(e * e + (y - ky) ** 2) / (w * w * .5)) * (1 + .22 * cos(hypot(e, y - ky) * 26)); }
-  return [p[3] * (1 - deep * (1 - lobe)) + fine * .02 * p[3] + foot + knot, mix(.12, 1, smooth(.02, .8, lobe)), f * STRANDS / TAU];
+  return [min(p[3] * (1 - deep * (1 - lobe)) + fine * .02 * p[3] + foot + knot, FOOT - .02 - hypot(p[0], p[2])), mix(.12, 1, smooth(.02, .8, lobe)), f * STRANDS / TAU];
 }
 function wood(low, B, hearts) {
   const m = new Shape(), N = (a, b) => (low ? b : a), top = TRUNK.at(-1)[1];
@@ -86,7 +86,7 @@ export function carve(low = false, size = low ? 256 : 512) {
   near.forEach(({ p, out, j, ao }, i) => { const big = i < C.bloom, s = (big ? span(.46, .6) : span(.42, .58)) * grow, y = unit(add(add(out, [span(-1, 1), span(-1, 1), span(-1, 1)], .42), UP, big ? -.18 : 0)); (big ? crowds.bloom : crowds.spray).put(p, y, [sin(i * 2.4), .2, cos(i * 2.4)], s, out, mix(.35, 1, ao), B.hues[j]); });
   const rest = mixed.slice(C.bloom + C.spray); // 剩下的位置放花苞、叶
   rest.slice(0, C.bud).forEach(({ p, out, j, ao }) => { const y = unit(add(out, [span(-1, 1), span(-.6, .8), span(-1, 1)], .5)); crowds.bud.put(p, y, [y[2], .3, y[0]], span(.3, .46) * grow, out, mix(.4, 1, ao), B.hues[j]); });
-  for (let i = 0; i < C.leaf; i++) { const { p, out, j, ao, r } = mixed[(i * 7 + 3) % mixed.length], t = [span(-1, 1), span(-.8, .5), span(-1, 1)], y = unit(add(add(out, t, .9), UP, p[1] < UNDER + 1.2 ? .5 : -.15)); crowds.leaf.put(add(p, out, -.12 * r), y, add(out, UP, .4), span(.62, .95) * grow, out, mix(.4, 1, ao) * .9, B.hues[j]); }
+  for (let i = 0; i < C.leaf; i++) { const { p, out, j, ao, r } = mixed[(i * 7 + 3) % mixed.length], t = [span(-1, 1), span(-.8, .5), span(-1, 1)], y = unit(add(add(out, t, .9), UP, p[1] < UNDER + 1.2 ? .5 : -.15)); const s = span(.62, .95) * grow, q = add(p, out, -.12 * r); q[1] = max(q[1], UNDER + s * (.35 - min(0, y[1]))); crowds.leaf.put(q, y, add(out, UP, .4), s, out, mix(.4, 1, ao) * .9, B.hues[j]); }
   const parts = { wood: W, bloom: low ? spray() : bloom(), spray: spray(), bud: bud(low), leaf: leaf(), glow: glow(C.petals, low) }, out = { low, parts: {}, crowds: {}, map: maps(size, LAYERS), stats: { ...W.stats } }; let faces = 0;
   for (const k of PARTS) { const n = crowds[k]?.kin.length ?? 1; out.parts[k] = parts[k].done(); if (crowds[k]) out.crowds[k] = crowds[k].done(); out.stats[k] = `${n} × ${parts[k].faces}`; faces += n * parts[k].faces; } out.stats.faces = faces; out.spots = spots.length; return out;
 }
