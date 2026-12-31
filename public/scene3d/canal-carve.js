@@ -18,7 +18,7 @@ export function reach(low = false) {
     // 渠沿的断面，从水里上来、过顶、到外脚。每一截：[离心, 高, 料, 新起一截]
     const P = low ? [[HALF, -.05, glass], [HALF, .40], [HALF + .02, .46, gold], [HALF + .10, .47], [HALF + .36, .47, glass], [3.05, .52], [3.13, .47, gold], [3.10, .40, glass], [3.10, .10], [3.19, .05, gold], [OUTER, 0]]
       : [[HALF, -.05, glass], [HALF, .33], [HALF - .025, .35, gold], [HALF - .03, .385], [HALF, .405], [HALF + .005, .455], [HALF + .035, .475], [HALF + .07, .47], [HALF + .085, .425, glass], [HALF + .275, .425], [HALF + .285, .475, gold], [HALF + .325, .485], [HALF + .345, .465], [HALF + .37, .478, glass], [2.90, .515], [3.02, .50], [3.05, .47, gold], [3.10, .478], [3.13, .45], [3.105, .42], [3.055, .40, glass], [3.05, .10], [3.14, .085, gold], [3.18, .055], [3.17, .04], [3.215, .03, glass], [OUTER, 0]];
-    let ink = glass, from = 0, along = 0; const run = (a, b, k) => { let s = along; const row = P.slice(a, b + 1).map((p, i, all) => { if (i) s += Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]); return [...p, s]; }); along = s; const n = row.length - 1; m.sheet(N, n, (u, v) => { const p = row[Math.round(v * n)]; return { p: [e * p[0], p[1], u], uv: [u * L, p[3]], ao: mix(.5, 1, smooth(0, .3, p[1])) }; }, { ink: k, flip: e < 0 }); };
+    let ink = glass, from = 0, along = 0; const run = (a, b, k) => { let s = along; const row = P.slice(a, b + 1).map((p, i, all) => { if (i) s += Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]); return [p[0], p[1], s]; }); along = s; const n = row.length - 1; m.sheet(N, n, (u, v) => { const p = row[Math.round(v * n)]; return { p: [e * p[0], p[1], u], uv: [u * L, p[2]], ao: mix(.5, 1, smooth(0, .3, p[1])) }; }, { ink: k, flip: e < 0 }); };
     m.tag('curb', () => { P.forEach((p, i) => { if (!p[2]) return; if (i) run(from, i, ink); from = i; ink = p[2]; }); run(from, P.length - 1, ink);
       for (const z of [0, 1]) { const f = [0, 0, z ? 1 : -1], c = m.v([e * 2.8, .2, z], f, 0, .2, glass, .8), R = P.map((p) => m.v([e * p[0], p[1], z], f, p[0], p[1], glass, .8)); for (let i = 1; i < R.length; i++) m.tri(c, R[i - 1], R[i]); } }); // 两头封口：平桥、池边看得到
     // 珠：沿上一道槽，一颗挨一颗
@@ -46,7 +46,7 @@ export function bay(low = false) {
 }
 
 // ---------- 四门外的宝花：水从花心涌出来，满过金盘，从瓣和瓣之间流下去。大小、瓣尖的位置照原来那一朵（tushita-forms.js 的 gateFlower）。原点在花托，单位米 ----------
-export const BLOOM = { rings: [[14, 8.6, -.6, 1.62, 1.55, .2, -30], [12, 6.9, 3.2, 1.66, 1.75, .32, 17], [10, 4.6, 5.2, 1.30, 1.80, .42, 13]], lip: 6.35, foot: 5.1 }; // [几片, 尖离心, 尖多高, 半宽, 根离心, 根多高, 弯多少度]；水从离心 lip 的地方落下，到地上收到 foot
+export const BLOOM = { rings: [[14, 8.6, -.6, 1.62, 1.55, .2, -30], [12, 6.9, 3.2, 1.66, 1.75, .32, 17], [10, 4.6, 5.5, 1.30, 1.80, .42, 13]], lip: 6.35, foot: 5.1 }; // [几片, 尖离心, 尖多高, 半宽, 根离心, 根多高, 弯多少度]；水从离心 lip 的地方落下，到地上收到 foot
 export const FLOW = { cup: 0, runnel: 1, fall: 2, pond: 3 };
 export function spring(low = false) {
   reseed(83); const m = new Net(1), [nu, nv] = low ? [4, 5] : [8, 11], lath = (n, rows, type, ao, at) => m.lathe(n, rows, type, { ao, at }), n = low ? 12 : 36; let spine = null;
