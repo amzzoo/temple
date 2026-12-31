@@ -8,7 +8,7 @@ import body, rig
 from rig import B, BONES, smooth
 
 # 三位成年男僧，南亚面貌。都是调出来的，不照任何一个真实的人
-EYES = {'expression/units/caucasian/eye-left-closure': .40, 'expression/units/caucasian/eye-right-closure': .40, 'expression/units/caucasian/mouth-compression': .30}
+EYES = {'expression/units/caucasian/eye-left-closure': .40, 'expression/units/caucasian/eye-right-closure': .40, 'expression/units/caucasian/mouth-compression': .50}
 PEOPLE = {
     35: {'age': 35, 'muscle': .52, 'weight': .42, 'race': {'caucasian': 6, 'african': 2.6, 'asian': 1.4}, 'height': 0, 'ideal': .2, **EYES,
          'head/head-oval': .5, 'mouth/mouth-angles': .30, 'eyes/eye-scale': .15, 'ears/ear-lobe': .45, 'nose/nose-scale-horiz': .15, 'nose/nose-hump': .15, 'mouth/mouth-lowerlip-volume': .2, 'chin/chin-width': -.15, 'eyebrows/eyebrows-trans': .1},

@@ -52,7 +52,9 @@ for n in names:
     if n == 'skirt' and float(d['skirt_top']) < 1:   # 上衣盖着的那一截不要，免得走路时顶出来
         ok = V[:, 1] < float(d['skirt_top']); F = F[ok[F].all(1)]
     if float(d[n + '_soft']) < 0:    # 一点一点看：三个角都看不到的面才删
-        _, seen = light(tree([(V, F)]), V, normals(V, F), 200, 3., True, off=.0004); F = F[seen[F].any(1)]; seen[F] = True; seen |= ~d[n + '_trim']; F = np.array(d[n + '_F']); F = F[seen[F].any(1)]; print(n, '看得到', len(F), flush=True)
+        _, seen = light(tree([(V, F)]), V, normals(V, F), 200, 3., True, off=.0004); seen |= ~d[n + '_trim']
+        for _ in range(3): seen[F[seen[F].any(1)]] = True      # 往里多留三圈：唇缝、眼缝里看进去不会透到背景
+        F = F[seen[F].all(1)]; print(n, '看得到', len(F), flush=True)
     elif float(d[n + '_soft']):    # 永远看不到的先删掉，面留给看得到的
         P, Q, _ = thin(V, F, 6000, uv); _, seen = light(T if lows else tree([(V, F)]), P, normals(P, Q), 160, 3., True); ok = nearby(P[seen])(V) < float(d[n + '_soft']); F = F[ok[F].any(1)]
     u, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); V = V[u]; uv = uv[u] if cloth else None; keep = keep[u] if keep is not None else None
