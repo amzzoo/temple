@@ -271,7 +271,7 @@ export function createRealm(cv, opts, { elevation, load }) {
   }
 
   return {
-    FX, three: true, ready, complete: Promise.all([whole, come.all]), on, renderer, dispose, camYaw: () => cam.yaw, monks: () => [], monkBow() {}, visit() {}, hit, seat, follow(value) { following = value; },
+    FX, get npcs() { return !!built?.npcs; }, three: true, ready, complete: Promise.all([whole, come.all]), on, renderer, dispose, camYaw: () => cam.yaw, monks: () => [], monkBow() {}, visit() {}, hit, seat, follow(value) { following = value; },
     invalidate() {}, ring() {}, flare() {}, arc() {},
     get width() { return W; },
     debug: {
