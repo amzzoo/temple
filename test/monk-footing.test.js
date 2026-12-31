@@ -26,7 +26,7 @@ function drawn(root, spots) {
         for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const key = `${x},${z}`; if (want.has(key)) (cells.get(key) ?? cells.set(key, []).get(key)).push(a); } } } });
   return (x, y, z) => { let best = -1e9; for (const [a, b, c] of cells.get(`${Math.floor(x)},${Math.floor(z)}`) ?? []) { const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-9) continue; const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, w = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d; if (u < -1e-6 || w < -1e-6 || u + w > 1 + 1e-6) continue; const h = u * a[1] + w * b[1] + (1 - u - w) * c[1]; if (h < y + .15 && h > best) best = h; } return best; };
 }
-for (const [name, map] of [['祇园', 'jeta'], ['桑奇', 'sanchi'], ['森林道场', 'thaiforest'], ['佛光寺', 'foguang'], ['唐招提寺', 'toshodaiji']]) test(`${name}：每位比丘每个动作，最低的一点离画出来的地面不超过 2 厘米`, async () => {
+for (const [name, map] of [['祇园', 'jeta'], ['桑奇', 'sanchi'], ['森林道场', 'thaiforest'], ['佛光寺', 'foguang'], ['唐招提寺', 'toshodaiji'], ['径山寺', 'jingshansong'], ['桑耶寺', 'samye'], ['莫高窟', 'mogao']]) test(`${name}：每位比丘每个动作，最低的一点离画出来的地面不超过 2 厘米`, async () => {
   const { MONKS, TIMES, play } = await import(`../public/scene3d/${map}-monks.js`), { buildScene } = await import(`../public/scene3d/${map}-scene.js`), whole = Math.max(...Object.values(TIMES)), at = [];
   for (let t = .5; t < whole; t += whole / 240) play(t).monks.forEach(({ pose, seen }, i) => { if (seen > 0) at.push({ t, i, pose }); });
   const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), ground = drawn(built.root, at.map(({ pose: p }) => [p.x, p.y, p.z])), bad = []; let most = -1, least = 1;

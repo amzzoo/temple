@@ -1,9 +1,11 @@
 // 静山寺 · 敦煌莫高窟（唐代的一段崖面）的画面。位置和尺寸只从 shared/mogao.js 读；依据、哪些是设计见 docs/sutra/places/mogao.md。
 // 崖在 mogao-cliff.js，两座窟 mogao-caves.js，壁画 mogao-paint.js，窟檐和栈道 mogao-wood.js，地、河、树 mogao-land.js，光和材质 mogao-look.js；这里只管摆在哪里、进窟时眼睛怎么适应。
-// 镜头、访客、点地面由 realm.js 做；不放像、不放人物：龛和窟中间都空着。能走的地方膝盖到头顶之间不放东西。
+// 镜头、访客、点地面由 realm.js 做；不放像：龛和窟中间都空着；两位比丘（供灯、扫沙）在 mogao-monks.js，看不到大家时不画。能走的地方膝盖到头顶之间不放东西。
 import * as T from '../vendor/three.module.min.js';
 import { C285, C45, CELLS, CELL, FLIGHTS, DECK, TREES, WATER, streamX, elevation } from '../shared/mogao.js';
 import { Batch, bx, smooth, reseed, rnd, span, noise, fbm } from './foguang-kit.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, FLAT, play } from './mogao-monks.js';
 import { Skin, cliff, rockX } from './mogao-cliff.js';
 import { cave, LAMPS } from './mogao-caves.js';
 import { eave, platforms, walkway, remains } from './mogao-wood.js';
@@ -69,17 +71,19 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   // 进窟：眼睛慢慢适应。窟里的光是着色器自己算的，不跟着太阳变；曝光加大、太阳和天光收小，门外就只亮一点点，人也不会在暗处发光
   let eye = 0, last = null, painter = wallPainter(lowPower ? .5 : 1), walls = null; const inside = (p) => { let k = 0; for (const c of [C285, C45]) if (Math.abs(p.z - c.z) < c.half + 1.2 && p.y > c.y - .6 && p.y < c.y + 5.5) k = Math.max(k, smooth(-49.4, c.way - .4, p.x)); return k; };
   const adapt = (k) => { eye = k; const dim = 1 - .6 * k; sun.intensity = LIGHT.sun * dim; air.intensity = LIGHT.air * dim; U.day.value = dim; scene.fog.color.copy(shade).multiplyScalar(dim); if (renderer) renderer.toneMappingExposure = LIGHT.out + (LIGHT.in - LIGHT.out) * k; };
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, flat: FLAT, bounce: [.24, .17, .10], gain: (x, z) => (Math.abs(z - C45.z) < C45.half + 1 ? 1 - (.62 - .30 * eye) * smooth(-48.2, -52.4, x) : 1) }); root.add(monks.group); // 进了窟，外面看进去也暗下来
   return {
     first: /^(rock|mouths|caves|land|sky|river|stones|planks)$/, together: (name) => (/^(wood|tile)$/.test(name) ? 'eaves' : undefined), // 崖和洞口一起先出，不然洞口是一片天；窟檐的木、瓦一起（realm.js）
-    root, solids,
+    root, solids, npcs: monks.group,
     update(tms, focus) {
+      monks.update(tms, focus);
       const dt = last === null ? 9 : Math.min(9, Math.max(0, (tms - last) * .001)); last = tms; U.clock.value = tms * .001 % 3600;
       if (painter?.step(lowPower ? 3 : 4)) { walls = L.wallTexture(painter, lowPower); mat.own.push(walls); U.walls.value = walls; painter = null; } else if (walls && U.done.value < 1) U.done.value = Math.min(1, U.done.value + dt * 1.5); // 壁画：进来以后每一格画一点，画好了才淡入
       if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const to = inside(focus); adapt(to + (eye - to) * Math.exp(-dt / (to > eye ? 1.5 : .6))); for (const o of beams) o.visible = focus.x < -40; } else U.peek.value.w = 0;
     },
     get painted() { return U.done.value === 1; },
     dispose() {
-      root.removeFromParent(); root.traverse((m) => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); m.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); painter = null; Object.assign(scene, look); delete scene.userData.ground;
+      monks.dispose(); root.removeFromParent(); root.traverse((m) => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); m.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); painter = null; Object.assign(scene, look); delete scene.userData.ground;
       if (renderer) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };
