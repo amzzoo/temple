@@ -1,18 +1,23 @@
-// 静山寺 · 竹林精舍重做画面（#787 的步骤）：这一版是白模和光线样张，还没接进网站。
-// 位置只从 shared/bamboo.js 读（可走范围、池、亭柱、佛座都不动）。依据、参考图、验收单见 docs/sutra/places/bamboo.md。
+// 静山寺 · 竹林精舍（王舍城迦兰陀竹园）：大丛高竹在路上头合拢，两口清水池，茅草顶的讲堂和亭。
+// 位置只从 shared/bamboo.js 读（可走范围、池、亭柱、佛座、蒲团都不动）。依据、参考图、验收单见 docs/sutra/places/bamboo.md。
 import * as T from '../vendor/three.module.min.js';
-import { PONDS, PAVILIONS, POST, GATE_Z, CROSS_ROAD, NORTH, CLUMPS, STATUE, MEDITATION } from '../shared/bamboo.js';
+import { PONDS, PAVILIONS, POST, GATE_Z, CROSS_ROAD, CLUMPS, STATUE } from '../shared/bamboo.js';
+import { cushionLayout, cushionAt } from '../shared/cushions.js';
+import { cushionGeometry, cushionTexture, styleForRegion } from './cushion-styles.js';
+import { WORLD } from '../shared/rules.js';
 import { textures, uniforms, materials, sky, fog, shafts, SUN } from './sanchi-look.js';
+import { random, vnoise, thatchRoof, thatchMaterials, mergeGeometries, mudTexture } from './thatch.js';
+import { leafAtlas, culmTexture, clump, bambooMaterials } from './bamboo-kit.js';
+import { litterTexture, groundMaterial, water as ponds } from './bamboo-ground.js';
 import { pacer } from './warm.js';
 
-// [眼点, 看向]：到达、第一个转弯、回头、池边、林下、佛像亭
+// [眼点, 看向]：进门、池边、讲堂、竹林里、金佛亭
 export const views = {
-  arrive: [0, 3.4, 45.5, 0, 2.2, 8], turn: [3, 3, 8, -14, 2.6, -3], back: [3, 3.6, -30, -6, 2, 12],
-  pond: [-2.5, 2.4, 28, -16, 0, 6], grove: [-12, 2.2, -12, -30, 4.5, -34], shrine: [0, 2.6, -34, 0, 2, -48],
+  arrive: [0, 3.4, 45.5, 0, 3.2, 8], pond: [-2.6, 2.6, 25, -14, -.2, 9], hall: [-2.5, 3, 9.5, -13, 2.6, -2],
+  grove: [-12, 2.2, -12, -30, 4.5, -34], shrine: [0, 2.6, -34, 0, 2, -48],
 };
 
 const { sin, cos, PI, hypot, max, min, abs } = Math, TAU = PI * 2;
-const random = (seed) => () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296);
 
 // 一批三角形：位置、颜色、贴图坐标（照世界米数）
 function bin() {
@@ -36,163 +41,202 @@ function bin() {
   return { tri, quad, smooth, box, tube, build, get tris() { return p.length / 9; } };
 }
 
-// 一丛印度竹：十来根从一个竹头里挤出来，往外弯，一节一节（节上一圈），高低不一；上半截挂细长的叶
-function clump(seed, { culms, segs, sides, leaves, size }) {
-  const r = random(seed), range = (a, b) => a + (b - a) * r(), wood = bin(), green = bin();
-  for (let i = 0; i < culms; i++) {
-    const a = i * 2.399 + range(-.3, .3), root = range(.08, .85), h = range(5.2, 11.5), bend = range(.6, 3.4), w = range(.06, .11), ripe = r();
-    const at = (t) => [cos(a) * (root + bend * t * t), h * (t - .09 * t * t * bend / 3), sin(a) * (root + bend * t * t)];
-    const hex = ripe < .18 ? 0xb9a23f : ripe < .55 ? 0x6f8a2c : 0x55762a;
-    for (let k = 0; k < segs; k++) {
-      const t0 = k / segs, t1 = (k + 1) / segs, p = at(t0), q = at(t1), r0 = w * (1 - .7 * t0), r1 = w * (1 - .7 * t1);
-      wood.tube(p, q, r0, r1, sides, hex, .92 + .16 * ((k + i) % 2));
-      if (sides > 3 && k) wood.tube(p, [p[0] + (q[0] - p[0]) * .05, p[1] + (q[1] - p[1]) * .05, p[2] + (q[2] - p[2]) * .05], r0 * 1.45, r0 * 1.2, sides, 0xc8b878); // 竹节
-    }
-    for (let k = 0; k < leaves; k++) {
-      const t = range(.42, 1.02), o = at(t), b = range(0, TAU), out = range(.1, 1.0) * (1.25 - t * .4), x = o[0] + cos(b) * out, y = o[1] + range(-.5, .35), z = o[2] + sin(b) * out, yaw = b + range(-1, 1), l = range(.34, .62) * size, ww = l * .13, droop = range(.25, .75);
-      const d = [cos(yaw) * l, -droop * l, sin(yaw) * l], s = [-sin(yaw) * ww, 0, cos(yaw) * ww], mid = [x + d[0] * .45, y + d[1] * .2, z + d[2] * .45], tip = [x + d[0], y + d[1], z + d[2]];
-      green.quad([x, y, z], [mid[0] + s[0], mid[1], mid[2] + s[2]], tip, [mid[0] - s[0], mid[1], mid[2] - s[2]], [0x6d9130, 0x84a63a, 0x55792a, 0x9ab24a][k % 4]);
-    }
-  }
-  return { wood: wood.build(), green: green.build(), tris: wood.tris + green.tris };
-}
-
-// 随风轻摇：越高摆得越多，每一丛错开
-function sway(m, tick) {
-  const on = m.onBeforeCompile, key = m.customProgramCacheKey;
-  m.onBeforeCompile = (s, r) => { on.call(m, s, r); s.uniforms.wind = tick; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float ph=instanceMatrix[3].x*.37+instanceMatrix[3].z*.23, bend=position.y*position.y*.0016; transformed.x+=bend*sin(wind*.9+ph)+.02*sin(wind*3.1+ph+position.y*2.)*step(3.,position.y); transformed.z+=bend*.6*sin(wind*.7+ph*1.7); }'); };
-  m.customProgramCacheKey = () => key.call(m) + ',sway';
-  return m;
-}
-
-// 厚草顶：一层压一层，每层下沿是长短不齐的草梢；檐口有厚度。四坡，脊长 ridge
-function thatch(b, cx, cz, { w, d, eave, rise, ridge = 0, thick = .42, tiers = 5, step = .26, seed = 3 }) {
-  const r = random(seed), ring = (t, lift) => { const hw = w / 2 + (ridge / 2 - w / 2) * t, hd = d / 2 * (1 - t) + .06; return { pts: [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, z]) => [cx + x, cz + z]), y: eave + rise * (t - .12 * sin(PI * t)) + lift }; };
-  const straw = [0xb59552, 0xa4853f, 0xc6a862, 0x8f7338];
-  for (let k = 0; k < tiers; k++) {
-    const lo = ring(k / tiers, thick), hi = ring(min(1, (k + 1.35) / tiers), thick * .75);
-    for (let e = 0; e < 4; e++) {
-      const a = lo.pts[e], c = lo.pts[(e + 1) % 4], A = hi.pts[e], C = hi.pts[(e + 1) % 4], n = max(1, Math.round(hypot(c[0] - a[0], c[1] - a[1]) / step)), mix = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
-      for (let i = 0; i < n; i++) {
-        const l = mix(a, c, i / n), m = mix(a, c, (i + 1) / n), L = mix(A, C, i / n), M = mix(A, C, (i + 1) / n), dy = (r() - .5) * .08, hex = straw[(r() * 4) | 0];
-        b.quad([l[0], lo.y + dy, l[1]], [m[0], lo.y + dy, m[1]], [M[0], hi.y, M[1]], [L[0], hi.y, L[1]], hex, .9 + r() * .2);
-        const tip = mix(l, m, .2 + r() * .6), out = 1 + .025 * r(); // 草梢往下挂
-        b.tri([l[0], lo.y + dy, l[1]], [cx + (tip[0] - cx) * out, lo.y - .13 - r() * .2, cz + (tip[1] - cz) * out], [m[0], lo.y + dy, m[1]], hex, .72);
-      }
-    }
-  }
-  const top = ring(0, thick), under = ring(0, 0);
-  for (let e = 0; e < 4; e++) { const [a, c] = [top.pts[e], top.pts[(e + 1) % 4]], [p, q] = [under.pts[e], under.pts[(e + 1) % 4]]; b.quad([p[0], under.y, p[1]], [q[0], under.y, q[1]], [c[0], top.y - .05, c[1]], [a[0], top.y - .05, a[1]], 0x7d6232); }
-  b.quad(...under.pts.map(([x, z]) => [x, under.y + .02, z]), 0x4c3a20);
-  if (ridge) b.tube([cx - ridge / 2 - .3, eave + rise + thick * .75, cz], [cx + ridge / 2 + .3, eave + rise + thick * .75, cz], .2, .2, 6, 0x7a6134, 1, true);
-}
-
 export async function buildScene({ scene, renderer, lowPower, signal }) {
   const pause = pacer(signal), tex = await textures(lowPower, pause), U = uniforms(tex), mat = materials(tex, U, lowPower), root = new T.Group(); root.name = 'bamboo';
   const r = random(302), range = (a, b) => a + (b - a) * r();
   const plain = (name, o) => new T.MeshStandardMaterial({ name, vertexColors: true, roughness: .95, ...o });
-  const straw = plain('thatch', { side: T.DoubleSide }), leaf = sway(plain('bamboo-leaf', { side: T.DoubleSide, roughness: .8, emissive: 0x1c2a08 }), U.tick), culm = sway(plain('culm', { roughness: .55 }), U.tick);
+  const leafMap = leafAtlas(); await pause();
+  const culmMap = culmTexture(), litter = litterTexture(); await pause();
+  const thatched = thatchMaterials(), mudMap = mudTexture(), made = [leafMap, culmMap, litter, mudMap, thatched.body.map, thatched.fringe.map];
+  const green = bambooMaterials(U.tick, { leafMap, culmMap });
   const add = (name, g, m, cast = true) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
-  const old = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = fog(); scene.fog.density = .0062;
+  const old = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = fog(); scene.fog.color.set(0xc3d0a8); scene.fog.density = .0075; U.hazeCol.value.set(0xc3d0a8);
 
-  const hemi = new T.HemisphereLight(0xbcd0ea, 0x8d7444, 1.7), sun = new T.DirectionalLight(0xffd9a0, 4.8); sun.position.copy(SUN).add(new T.Vector3(0, .28, 0)).normalize().multiplyScalar(150);
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 10, far: 330 }); sun.shadow.bias = -.0004; root.add(hemi, sun, sun.target);
-  const kept = renderer && { on: renderer.shadowMap.enabled, type: renderer.shadowMap.type, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
-  if (renderer) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.needsUpdate = true; }
+  const hemi = new T.HemisphereLight(0xdcebd8, 0x8f8048, 2.2), sun = new T.DirectionalLight(0xffdca2, 4.6); sun.position.copy(SUN).add(new T.Vector3(-.2, .85, .25)).normalize().multiplyScalar(150);
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 66, bottom: -66, near: 40, far: 290 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.intensity = .78; root.add(hemi, sun, sun.target);
+  const kept = renderer?.shadowMap && { on: renderer.shadowMap.enabled, auto: renderer.shadowMap.autoUpdate, type: renderer.shadowMap.type, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
+  if (kept) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; } // 影子只画一次
   root.add(sky(U));
 
-  // ---- 地：泥地、落叶、踩出来的路；池子挖下去 ----
-  const inPond = (x, z, m = 0) => Object.values(PONDS).some((p) => abs(x - p.x) < p.w / 2 + m && abs(z - p.z) < p.d / 2 + m);
-  const path = (x, z) => (abs(x) < 2.7 && z > -26 && z < 50) || (abs(z - CROSS_ROAD.z) < 2.3) || (abs(x) < 1.5 && z < -50 && z > -62);
-  const land = bin(), STEP = 2, HW = 70, HD = 76, rise = (x, z) => max(0, (abs(x) - 33) * .11) + max(0, (abs(z) - 62) * .12);
-  const tone = (x, z) => { const n = sin(x * .31 + sin(z * .19) * 2) * sin(z * .27 + x * .11); return path(x, z) ? [0xc2a474, 1 + n * .06] : abs(x) > 22 || z < -52 ? [n > 0 ? 0x86713c : 0x6f6a32, 1] : [n > .25 ? 0x7d8a3a : n > -.2 ? 0x9a8148 : 0xa98a5a, 1]; };
-  const shade = (x, z) => { const [hex, k] = tone(x, z); return new T.Color(hex).multiplyScalar(k); };
-  for (let x = -HW; x < HW; x += STEP) for (let z = -HD; z < HD; z += STEP) {
-    const at = (u, v) => [u, rise(u, v), v]; if (inPond(x + 1, z + 1)) continue;
-    const v = [at(x, z + STEP), at(x + STEP, z + STEP), at(x + STEP, z), at(x, z)]; land.smooth(v, v.map(([u, , w]) => shade(u, w)));
+  // ---- 地：近处细一点，外面粗；池子挖下去 ----
+  const inPond = (x, z) => Object.values(PONDS).some((p) => abs(x - p.x) < p.w / 2 && abs(z - p.z) < p.d / 2), rise = (x, z) => max(0, (abs(x) - 33) * .11) + max(0, (abs(z) - 62) * .12);
+  {
+    const p = [], xs = [], zs = [];
+    for (let x = -74; x < -33; x += 4.1) xs.push(x); for (let x = -33; x <= -21; x += 4) xs.push(x); xs.push(-19, -16, -13, -10, -7, -5, -2.5, 0, 2.5, 5, 7, 10, 13, 16, 19); for (let x = 21; x <= 33; x += 4) xs.push(x); for (let x = 37.1; x < 76; x += 4.1) xs.push(x);
+    for (let z = -82; z < 2; z += 4) zs.push(z); zs.push(2, 6, 10, 13, 16, 20, 24); for (let z = 28; z <= 82; z += 4) zs.push(z);
+    for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
+      const [x0, x1, z0, z1] = [xs[i], xs[i + 1], zs[j], zs[j + 1]]; if (inPond((x0 + x1) / 2, (z0 + z1) / 2)) continue;
+      for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z1], [x1, z0], [x0, z0]]) p.push(x, rise(x, z), z);
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); add('land', g, groundMaterial(litter), false);
   }
-  const water = bin(), bank = bin();
+  const wet = ponds(renderer, scene, SUN, litter, lowPower); root.add(wet.root);
+
+  // ---- 池岸的旧石、水草、莲；地上的草、落叶和笋 ----
+  const bank = bin(), bed = bin(), reed = bin(), bits = bin();
+  const stone = (x, y, z, s) => {
+    const g = new T.IcosahedronGeometry(s, 0), a = g.attributes.position.array, hex = [0x8d8570, 0x767058, 0x9a9178, 0x66704a][(r() * 4) | 0], sq = range(.55, .8), yaw = range(0, TAU), c = cos(yaw), sn = sin(yaw), wide = range(.9, 1.5);
+    const at = (i) => { const vx = a[i] * wide, vy = a[i + 1] * sq, vz = a[i + 2]; return [x + vx * c - vz * sn, y + vy, z + vx * sn + vz * c]; };
+    for (let i = 0; i < a.length; i += 9) bank.tri(at(i), at(i + 3), at(i + 6), hex, .9 + .2 * r()); g.dispose();
+  };
+  const blade = (x, y, z, h, lean, yaw, w, hex) => { const dx = cos(yaw), dz = sin(yaw), px = -dz * w, pz = dx * w, mid = [x + dx * lean * .35, y + h * .65, z + dz * lean * .35]; reed.tri([x - px, y, z - pz], [x + px, y, z + pz], mid, hex); reed.tri([mid[0] - px * .7, mid[1], mid[2] - pz * .7], [mid[0] + px * .7, mid[1], mid[2] + pz * .7], [x + dx * lean, y + h * (lean > h * .6 ? .7 : 1), z + dz * lean], hex, 1.15); };
+  const tuft = (x, z, h, y = 0, n = 5) => { for (let k = 0; k < n; k++) blade(x + range(-.12, .12), y, z + range(-.12, .12), h * range(.6, 1.2), h * range(.15, .8), range(0, TAU), .018 + h * .022, [0x7ea238, 0x93ad44, 0x5f8a30, 0xb2a455][(r() * 4) | 0]); };
+  const disc = (x, y, z, s, hex, notch = true) => { const a0 = range(0, TAU), n = 10; for (let k = 0; k < n - (notch ? 1 : 0); k++) bed.tri([x, y, z], [x + s * cos(a0 + (k + 1) * TAU / n), y, z + s * sin(a0 + (k + 1) * TAU / n)], [x + s * cos(a0 + k * TAU / n), y, z + s * sin(a0 + k * TAU / n)], hex, .9 + .2 * r()); };
+  const lotus = (x, z, open) => {
+    bed.tube([x, -.22, z], [x, .12, z], .018, .018, 4, 0x5c7a30);
+    for (const [n, s, lift, hex] of open ? [[8, .3, .1, 0xf0b8c4], [6, .22, .2, 0xf8dce0], [4, .1, .24, 0xfbe9ea]] : [[5, .09, .26, 0xe9a0b2]]) for (let k = 0; k < n; k++) { const a = k * TAU / n + s * 9, c = cos(a), sn = sin(a); bed.quad([x, .1, z], [x + c * s * .55 - sn * s * .3, .1 + lift * .5, z + sn * s * .55 + c * s * .3], [x + c * s, .12 + lift, z + sn * s], [x + c * s * .55 + sn * s * .3, .1 + lift * .5, z + sn * s * .55 - c * s * .3], hex); }
+    if (open) disc(x, .2, z, .06, 0xe6b83c, false);
+  };
   for (const p of Object.values(PONDS)) {
     const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2, z0 = p.z - p.d / 2, z1 = p.z + p.d / 2;
-    water.quad([x0 - 1, -.22, z1 + 1], [x1 + 1, -.22, z1 + 1], [x1 + 1, -.22, z0 - 1], [x0 - 1, -.22, z0 - 1], 0x2f6a62);
-    for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]) { // 岸：一块块石头
-      const n = Math.round(hypot(bx - ax, bz - az) / .9);
-      for (let i = 0; i < n; i++) { const t = (i + .5) / n, h = range(.34, .52); bank.box(ax + (bx - ax) * t + range(-.08, .08), h / 2 - .32, az + (bz - az) * t + range(-.08, .08), range(.7, 1.0), h, range(.7, 1.0), [0x9a8a72, 0x877862, 0xaa9a7e][(r() * 3) | 0]); }
+    for (const [ax, az, bx, bz, ix, iz] of [[x0, z0, x1, z0, 0, 1], [x1, z0, x1, z1, -1, 0], [x1, z1, x0, z1, 0, -1], [x0, z1, x0, z0, 1, 0]]) {
+      const len = hypot(bx - ax, bz - az), n = Math.round(len / .46), on = (t, in_) => [ax + (bx - ax) * t + ix * in_, az + (bz - az) * t + iz * in_];
+      bed.quad([ax, .0, az], [bx, .0, bz], [bx + ix * .7, -.34, bz + iz * .7], [ax + ix * .7, -.34, az + iz * .7], 0x4a3f28);
+      for (let i = 0; i < n; i++) { const [x, z] = on((i + .5) / n, range(.02, .2)); stone(x, range(-.14, -.04), z, range(.19, .34)); }
+      for (let i = 0; i < len * (lowPower ? 1.1 : 2); i++) { const t = r(), bare = vnoise(t * len * .4, ax + az * 3) < .38; if (bare) continue; const [x, z] = on(t, range(.25, .85)); tuft(x, z, range(.28, .75), -.24, 4); }
+      for (let i = 0; i < len * .9; i++) { const [x, z] = on(r(), range(-.55, -.05)); tuft(x, z, range(.16, .4), 0, 4); }
     }
-    for (let i = 0; i < 26; i++) { const x = range(x0 + 1, x1 - 1), z = range(z0 + 1, z1 - 1), s = range(.22, .5); for (let k = 0; k < 7; k++) water.tri([x, -.2, z], [x + s * cos(k * .85), -.2, z + s * sin(k * .85)], [x + s * cos((k + 1) * .85), -.2, z + s * sin((k + 1) * .85)], 0x4f8a3a); }
+    for (let c = 0; c < 4; c++) {
+      const cx = range(x0 + 2.5, x1 - 2.5), cz = range(z0 + 2.5, z1 - 2.5);
+      for (let i = 0; i < 9; i++) disc(cx + range(-1.7, 1.7), -.2 + i * .0012, cz + range(-1.7, 1.7), range(.22, .46), [0x4f8a36, 0x659a3e, 0x3f7430, 0x8a9a44][(r() * 4) | 0]);
+      if (c < 2) { lotus(cx + range(-.8, .8), cz + range(-.8, .8), true); lotus(cx + range(-1.4, 1.4), cz + range(-1.4, 1.4), false); }
+    }
   }
-  add('land', land.build(), mat.earth, false);
-  add('water', water.build(), plain('water', { roughness: .08, metalness: .25 }), false);
+  const offLane = (x, z) => abs(x) > 2.5 && abs(z - CROSS_ROAD.z) > 2.6 && !inPond(x, z) && !Object.values(PAVILIONS).some((p) => abs(x - p.x) < 5.6 && abs(z - p.z) < 4.2);
+  for (let i = 0, n = lowPower ? 420 : 900; i < n; i++) { const edge = r() < .45, x = edge ? (r() < .5 ? -1 : 1) * range(2.4, 4.4) : range(-24, 24), z = range(-58, 58); if (offLane(x, z) && !(abs(x) < 16 && z < -22 && z > -44)) tuft(x, z, range(.14, .42), 0, 4); }
+  for (let i = 0, n = lowPower ? 500 : 1200; i < n; i++) { // 翘起来的落叶
+    const x = i % 3 ? (r() < .5 ? -1 : 1) * range(1.9, 9) : range(-22, 22), z = range(-40, 52); if (inPond(x, z)) continue;
+    const a = range(0, TAU), l = range(.1, .22), y = range(.012, .05), hex = [0xc09a45, 0xa77c34, 0x8a6a30, 0xd3b866][(r() * 4) | 0], c = cos(a) * l, s = sin(a) * l;
+    bits.tri([x - c, y, z - s], [x - s * .24, .01, z + c * .24], [x + c, y * range(.3, 1.6), z + s], hex);
+  }
+  const shootAt = []; for (const [x, z] of CLUMPS) shootAt.push([x, z, 1.9, 6]); for (const s of [-1, 1]) { for (const z of [4.5, 11.5, 17]) shootAt.push([s * 5.9, z, .8, 4]); for (let z = -52; z < 52; z += 9) shootAt.push([s * 23, z, 1.4, 4]); }
+  for (const [x, z, rad, n] of shootAt) for (let i = 0; i < n; i++) { const a = range(0, TAU), d = range(rad * .5, rad), px = x + cos(a) * d, pz = z + sin(a) * d, h = range(.22, .75), w = h * .13; for (let k = 0; k < 3; k++) bits.tube([px, h * k / 3, pz], [px, h * (k + 1.3) / 3.3, pz], w * (1 - k * .28), w * (.5 - k * .15), 6, [0x8a6a38, 0x9a8a44, 0x7c8a3c][k], range(.85, 1.1)); }
+  for (const s of [-1, 1]) for (const z of [4.5, 11.5, 17]) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, b = (i + 1) / 8 * TAU; bed.tri([s * 5.9, .2, z], [s * 5.9 + cos(b) * 1.15, -.3, z + sin(b) * 1.15], [s * 5.9 + cos(a) * 1.15, -.3, z + sin(a) * 1.15], 0x54452a); } // 池里靠路的几墩土，竹子长在上头：走不到
   add('banks', bank.build(), mat.rock);
+  add('bed', bed.build(), plain('bed', { side: T.DoubleSide, emissive: 0x0c0a04 }), false);
+  add('grass', reed.build(), plain('grass', { side: T.DoubleSide, emissive: 0x1c2408 }), false);
+  add('litter', bits.build(), plain('litter', { side: T.DoubleSide }), false);
   await pause();
 
-  // ---- 讲堂（西）、亭（东）：泥台、旧木柱、厚草顶；佛像亭照原样 ----
-  const wood = bin(), roof = bin(), mud = bin(), gold = bin(), [px, pz] = POST;
-  const posts = (p, h, hex = 0x6a5138) => { for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) wood.tube([p.x + i * px, .3, p.z + j * pz], [p.x + i * px, h, p.z + j * pz], .21, .18, 8, hex); for (const j of [-1, 1]) wood.box(p.x, h, p.z + j * pz, 2 * px + .9, .22, .24, 0x55402c); for (const i of [-1, 1]) wood.box(p.x + i * px, h - .06, p.z, .22, .2, 2 * pz + .9, 0x55402c); };
+  // ---- 讲堂（西）、亭（东）：泥台、带皮的细木柱、厚草顶；佛像亭照原样 ----
+  const wood = bin(), mud = bin(), gold = bin(), roofs = [], [px, pz] = POST;
+  const post = (x, z, y0, y1, rad, hex = 0x7a6248) => { let p = [x, y0, z]; for (let k = 1; k <= 3; k++) { const q = [x + (k < 3 ? range(-.035, .035) : 0), y0 + (y1 - y0) * k / 3, z + (k < 3 ? range(-.035, .035) : 0)]; wood.tube(p, q, rad * (1.12 - .06 * k), rad * (1.06 - .06 * k), 9, hex, .9 + .2 * r()); p = q; } };
+  const posts = (p, h, rad, hex) => { for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) post(p.x + i * px, p.z + j * pz, .3, h, rad, hex); for (const j of [-1, 1]) wood.tube([p.x - px - .45, h, p.z + j * pz], [p.x + px + .45, h, p.z + j * pz], .09, .09, 6, 0x66503a, 1, true); for (const i of [-1, 1]) wood.tube([p.x + i * px, h - .09, p.z - pz - .45], [p.x + i * px, h - .09, p.z + pz + .45], .08, .08, 6, 0x66503a, 1, true); };
   for (const k of ['W', 'E']) {
     const p = PAVILIONS[k], hall = k === 'W';
     mud.box(p.x, .09, p.z, 10.6, .18, 7.6, 0x9a7650); mud.box(p.x, .26, p.z, 10, .18, 7, 0xb8926a);
-    posts(p, 3.2);
-    thatch(roof, p.x, p.z, hall ? { w: 12, d: 8.6, eave: 3.05, rise: 2.7, ridge: 6, seed: 5 } : { w: 10.6, d: 7.8, eave: 3.05, rise: 2.3, ridge: 2.4, tiers: 4, seed: 9 });
-    if (hall) { mud.box(p.x, .46, p.z - 1.9, 2.4, .22, 1.2, 0x8a6844); wood.box(p.x, .6, p.z - 1.9, 2, .08, .9, 0xc9a24a); for (let row = 0; row < 3; row++) for (const x of [-2.7, -.9, .9, 2.7]) wood.box(p.x + x, .37, p.z - .4 + row * 1.25, 1.1, .04, .8, 0xa8945a); for (let x = -3.5; x <= 3.5; x += .5) wood.box(p.x + x, 2.75, p.z - pz, .07, .9, .07, 0x55402c); }
+    posts(p, 3.25, .135);
+    roofs.push(thatchRoof({ x: p.x, z: p.z, thick: .5, ...(hall ? { w: 12.2, d: 8.8, eave: 3.0, rise: 2.9, ridge: 6, seed: 5 } : { w: 10.8, d: 8, eave: 3.0, rise: 2.5, ridge: 2.6, seed: 9 }), seg: lowPower ? 40 : 60, rows: lowPower ? 7 : 10 }));
+    for (const j of [-1, 1]) for (const i of [-1, 1]) wood.tube([p.x + i * px, 2.5, p.z + j * pz], [p.x + i * (px - .8), 3.2, p.z + j * pz], .06, .05, 5, 0x66503a);
+    if (hall) { mud.box(p.x, .46, p.z - 1.9, 2.4, .22, 1.2, 0x8a6844); wood.box(p.x, .6, p.z - 1.9, 2, .08, .9, 0xc9a24a); for (let row = 0; row < 3; row++) for (const x of [-2.7, -.9, .9, 2.7]) wood.box(p.x + x, .37, p.z - .4 + row * 1.25, 1.1, .04, .8, 0xa8945a); for (let x = -3.5; x <= 3.5; x += .5) wood.tube([p.x + x, 2.3, p.z - pz], [p.x + x, 3.2, p.z - pz], .032, .032, 4, 0x66503a); }
   }
   { // 维护者指定的佛像亭和金佛：位置、样子和 temple.js、bamboo-grove.js 的一样，只换了光
     const p = PAVILIONS.N, w = px * 2 + 2, d = pz * 2 + 1.8;
-    mud.box(p.x, .18, p.z, 10, .36, 7, 0xd2b98e); posts(p, 3.3, 0x6a4a2e); wood.box(p.x, 3.2, p.z, w - .6, .22, d - .6, 0x6a4a2e);
+    mud.box(p.x, .18, p.z, 10, .36, 7, 0xd2b98e);
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) wood.tube([p.x + i * px, .3, p.z + j * pz], [p.x + i * px, 3.3, p.z + j * pz], .21, .18, 8, 0x6a4a2e);
+    for (const j of [-1, 1]) wood.box(p.x, 3.3, p.z + j * pz, 2 * px + .9, .22, .24, 0x55402c); for (const i of [-1, 1]) wood.box(p.x + i * px, 3.24, p.z, .22, .2, 2 * pz + .9, 0x55402c);
+    wood.box(p.x, 3.2, p.z, w - .6, .22, d - .6, 0x6a4a2e);
     const c = [[-.707, -.707], [.707, -.707], [.707, .707], [-.707, .707]].map(([x, z]) => [p.x + x * w * .72, 3.3, p.z + z * d * .72]); for (let e = 0; e < 4; e++) wood.tri(c[e], [p.x, 5, p.z], c[(e + 1) % 4], 0x5b3a2a);
-    const disc = (y, h, r0, r1, hex) => gold.tube([STATUE.x, y - h / 2, STATUE.z], [STATUE.x, y + h / 2, STATUE.z], r0, r1, 18, hex, 1, true);
-    disc(.25, .5, 1.35, 1.25, 0x9a7f5a); disc(.73, .46, .96, .96, 0xc98a33); disc(1.2, .5, .85, .72, 0xa65c21); disc(1.97, 1.05, .55, .38, 0xc98a33); { const g = new T.SphereGeometry(.3, 14, 10).toNonIndexed(), a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) gold.tri(...[0, 3, 6].map((o) => [STATUE.x + a[i + o], 2.78 + a[i + o + 1], STATUE.z + a[i + o + 2]]), 0xc98a33); g.dispose(); }
+    const ring = (y, h, r0, r1, hex) => gold.tube([STATUE.x, y - h / 2, STATUE.z], [STATUE.x, y + h / 2, STATUE.z], r0, r1, 18, hex, 1, true);
+    ring(.25, .5, 1.35, 1.25, 0x9a7f5a); ring(.73, .46, .96, .96, 0xc98a33); ring(1.2, .5, .85, .72, 0xa65c21); ring(1.97, 1.05, .55, .38, 0xc98a33); { const g = new T.SphereGeometry(.3, 14, 10).toNonIndexed(), a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) gold.tri(...[0, 3, 6].map((o) => [STATUE.x + a[i + o], 2.78 + a[i + o + 1], STATUE.z + a[i + o + 2]]), 0xc98a33); g.dispose(); }
+    const lamp = new T.PointLight(0xffc878, 14, 11, 1.8); lamp.position.set(STATUE.x, 2.6, STATUE.z + 3); root.add(lamp); // 只补光
   }
-  for (const s of [-1, 1]) wood.tube([s * 2.7, 0, GATE_Z], [s * 2.7, 6.6, GATE_Z], .34, .28, 10, 0x7a5a3a);
-  wood.box(0, 6.7, GATE_Z, 7, .42, .8, 0x6a4a2e); thatch(roof, 0, GATE_Z, { w: 8.4, d: 2.6, eave: 6.9, rise: .9, ridge: 6.4, thick: .28, tiers: 3, seed: 11 });
+  for (const s of [-1, 1]) post(s * 2.7, GATE_Z, 0, 6.6, .24);
+  wood.tube([-3.7, 6.6, GATE_Z], [3.7, 6.6, GATE_Z], .17, .17, 8, 0x6a4a2e, 1, true);
+  roofs.push(thatchRoof({ x: 0, z: GATE_Z, w: 8.4, d: 2.8, eave: 6.6, rise: 1, ridge: 6.2, thick: .3, seed: 11, seg: lowPower ? 36 : 48, rows: 5, fringes: [0, .45] }));
+  { const s = WORLD.objects?.toNalanda ?? { x: 5, z: 41 }; mud.box(s.x, .12, s.z, 1, .25, .6, 0x8a8068); mud.box(s.x, 1, s.z, .8, 1.55, .22, 0xa49a82); mud.box(s.x, 1.86, s.z, .92, .18, .3, 0x8a8068); wood.tube([s.x, 1.95, s.z], [s.x, 2.18, s.z], .06, .16, 8, 0xe0d4b8, 1, true); } // 回那烂陀寺的石碑
   wood.box(0, .5, PONDS.W.z, 10, .12, 3.2, 0x7a5a3a); for (let x = -4.8; x <= 4.8; x += .6) wood.box(x, .6, PONDS.W.z, .5, .08, 3.4, 0x8a6a46);
-  for (let row = 0; row < MEDITATION.rows; row++) for (const s of [-1, 1]) for (let k = 0; k < MEDITATION.perSide; k++) wood.box(s * (MEDITATION.aisle + k * MEDITATION.colGap), .06, MEDITATION.z + row * MEDITATION.rowGap, .72, .09, .72, 0xc2a058);
-  add('wood', wood.build(), mat.bark); add('thatch', roof.build(), straw); add('mud', mud.build(), mat.earth); add('statue', gold.build(), plain('gold', { roughness: .35, metalness: .55 }));
+  add('wood', wood.build(), mat.bark); add('mud', mud.build(), plain('mud', { map: mudMap })); add('statue', gold.build(), plain('gold', { roughness: .35, metalness: .55, emissive: 0x2a1602 }));
+  for (const [name, key] of [['thatch', 'body'], ['thatch-fringe', 'fringe']]) add(name, mergeGeometries(roofs.map((x) => x[key])), thatched[key]);
+
+  // ---- 蒲团（点得到、坐得下，同大殿那一套） ----
+  const cushions = [], cushionKit = [];
+  for (const region of cushionLayout(WORLD)) {
+    const style = styleForRegion(region), geo = cushionGeometry(style, 0), map = cushionTexture(style, {}), m = new T.MeshLambertMaterial({ map }), mesh = new T.InstancedMesh(geo, m, region.points.length), at = new T.Matrix4();
+    mesh.name = 'Meditation cushions ' + region.id; mesh.userData.cushions = region.points;
+    region.points.forEach((p, i) => mesh.setMatrixAt(i, at.makeRotationY(p.yaw).setPosition(p.x, 0, p.z))); mesh.computeBoundingSphere(); mesh.receiveShadow = true; root.add(mesh); cushions.push(mesh); cushionKit.push(map);
+  }
   await pause();
 
-  // ---- 竹：近处细的三种，远处简的两种；高低、疏密、朝向不一 ----
-  const fine = lowPower ? { culms: 10, segs: 5, sides: 4, leaves: 26, size: 1.7 } : { culms: 13, segs: 6, sides: 5, leaves: 30, size: 1.6 };
-  const rough = { culms: lowPower ? 5 : 7, segs: 3, sides: 3, leaves: lowPower ? 12 : 18, size: 3.6 };
-  const kinds = [clump(11, fine), clump(12, fine), clump(13, fine), clump(21, rough), clump(22, rough)], rows = kinds.map(() => []);
-  const free = (x, z) => !(abs(z - CROSS_ROAD.z) < 3.8) && !(abs(x) < 6 && (z < -51 || z > 46));
-  const put = (near, x, z, s) => rows[near ? (r() * 3) | 0 : 3 + ((r() * 2) | 0)].push([x, z, s, r() * TAU]);
+  // ---- 竹 ----
+  const few = lowPower ? .62 : 1, n = (v) => Math.max(2, Math.round(v * few));
+  const KINDS = {
+    arch: [101, 102].map((s) => clump(s, { culms: n(17), segs: lowPower ? 7 : 8, sides: lowPower ? 3 : 5, cards: n(27), card: [1, 1.65], high: [11, 16.5], reach: [3.5, 9.5], lean: 0, root: 1, from: .42 })),
+    near: [111, 112, 113].map((s) => clump(s, { culms: n(14), segs: lowPower ? 5 : 6, sides: 3, cards: n(16), card: [1.35, 2.15], high: [9, 15.5], reach: [1.2, 6], lean: null, root: 1.1, from: .22 })),
+    wall: [121, 122].map((s) => clump(s, { culms: n(8), segs: 3, sides: 3, cards: n(13), card: [2.5, 3.8], high: [10, 17], reach: [1, 5.5], root: 1.6, width: [.09, .15], from: .06 })),
+  };
+  const all = Object.values(KINDS).flat(), rows = new Map(all.map((k) => [k, []]));
+  const put = (kind, x, z, s, yaw = r() * TAU) => rows.get(KINDS[kind][(r() * KINDS[kind].length) | 0]).push([x, z, s, yaw]);
+  const inward = (x) => (x > 0 ? PI : 0); // 拱：本地 +x 转到朝中轴
+  const free = (x, z) => !(abs(z - CROSS_ROAD.z) < 4.2) && !(abs(x) < 3.5 && (z < -50 || (z > 36 && z < 49)));
+  for (const [x, z, rad] of CLUMPS) { put('arch', x, z, abs(x) > 14 ? 1.08 : .95, inward(x) + range(-.25, .25)); if (rad > 1.45) put('near', x, z, .5); }
   for (const side of [-1, 1]) {
-    for (let z = -55; z <= 54; z += 5.6) for (const [x, stagger] of [[25, 0], [30.5, 2.8]]) { const zz = z + stagger + range(-1.6, 1.6); if (free(x, zz) && r() > .08) put(true, side * (x + range(-1.6, 1.6)), zz, range(.72, 1.22)); }
-    for (let z = -62; z <= 62; z += 6.2) for (const x of [36.5, 43, 50]) { const zz = z + range(-2.4, 2.4); if (free(x, zz)) put(false, side * (x + range(-2, 2)), zz, range(.85, 1.45)); }
+    for (const [z, s] of [[4.5, .92], [11.5, .8], [17, .86], [27, .9]]) if (z < 25) put('arch', side * 5.9, z, s, inward(side) + range(-.3, .3));
+    for (let z = -56; z <= 56; z += 7.6) { const zz = z + range(-1.4, 1.4); if (free(side * 23.6, zz)) put('arch', side * range(23.2, 24.6), zz, range(.85, 1.12), inward(side) + range(-.5, .5)); }
+    for (let z = -59; z <= 58; z += lowPower ? 7.5 : 6.2) for (const [x, off] of [[27.5, 2.4], [32.5, 0]]) { const zz = z + off + range(-1.5, 1.5); if (free(side * x, zz)) put('near', side * (x + range(-1.3, 1.3)), zz, range(.8, 1.15)); }
+    for (let z = -64; z <= 66; z += lowPower ? 8.5 : 6) for (const x of [39, 46, 54]) { const zz = z + range(-2.4, 2.4); if (abs(zz - CROSS_ROAD.z) > 3.2 || x > 50) put('wall', side * (x + range(-2.4, 2.4)), zz, range(.9, 1.35)); }
   }
-  for (let x = -20; x <= 20; x += 5) if (abs(x) > 4) { put(true, x + range(-1, 1), -56.5 + range(-1, 1), range(.8, 1.15)); put(true, x + range(-1, 1), 55 + range(-1, 1), range(.7, 1)); }
-  for (let x = -34; x <= 34; x += 5.5) { put(false, x, -65 + range(-2, 2), range(1, 1.5)); if (abs(x) > 6) put(false, x, 63 + range(-2, 2), range(.9, 1.3)); }
-  for (const [x, z, rad] of CLUMPS) put(true, x, z, rad * .42); // 可走范围里那十丛：碰撞不变
-  for (const [x, z] of [[-4.2, -57.5], [4.4, -57], [-3.6, -61], [3.8, -61.5]]) put(true, x, z, range(.8, 1));
+  for (let x = -20; x <= 20; x += 5) if (abs(x) > 4) { put('near', x + range(-1.2, 1.2), -57 + range(-1.5, 1), range(.8, 1.1)); put('near', x + range(-1.2, 1.2), 55.5 + range(-1, 1.5), range(.7, 1)); }
+  for (let x = -38; x <= 38; x += lowPower ? 7 : 5) for (const z of [-66, -74]) if (abs(x) > 3 || z < -70) put('wall', x + range(-2, 2), z + range(-2, 2), range(.95, 1.4));
+  for (let x = -38; x <= 38; x += lowPower ? 8 : 6) if (abs(x) > 6) put('wall', x + range(-2, 2), 66 + range(-2, 3), range(.9, 1.3));
+  for (const x of [-4.4, 4.6]) { put('near', x, -60, range(.8, .95)); put('wall', x * 1.7, -68, 1.1); }
   const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
-  kinds.forEach((kind, i) => {
-    for (const [name, g, m] of [['culms', kind.wood, culm], ['leaves', kind.green, leaf]]) {
-      const o = new T.InstancedMesh(g, m, rows[i].length); o.name = `${name}-${i}`;
-      rows[i].forEach(([x, z, s, yaw], n) => o.setMatrixAt(n, m4.compose(new T.Vector3(x, rise(x, z), z), q.setFromAxisAngle(up, yaw), new T.Vector3(s, s, s))));
-      o.castShadow = i < 3 || name === 'culms'; o.receiveShadow = false; o.computeBoundingSphere(); root.add(o);
+  all.forEach((kind, i) => {
+    const list = rows.get(kind);
+    for (const part of [1, -1]) { // 南北两半各一批：看不到的那一半不用画
+      const half = list.filter((a) => (a[1] >= -4 ? 1 : -1) === part); if (!half.length) continue;
+      for (const [name, g, m] of [['culms', kind.wood, green.culm], ['leaves', kind.green, green.leaf]]) {
+        const o = new T.InstancedMesh(g, m, half.length); o.name = `${name}-${i}`;
+        half.forEach(([x, z, s, yaw], k) => o.setMatrixAt(k, m4.compose(new T.Vector3(x, rise(x, z), z), q.setFromAxisAngle(up, yaw), new T.Vector3(s, s, s))));
+        o.castShadow = true; o.receiveShadow = false; o.computeBoundingSphere(); root.add(o);
+      }
     }
   });
+  await pause();
+
+  // ---- 远处合上的一层绿（最外面，低处不透天） ----
+  {
+    const g = [], u = [], c = [], col = new T.Color();
+    const wall = (ax, az, bx, bz) => {
+      const len = hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
+      for (let t = 0; t < len; t += 3.4) for (const [y, h, k] of [[-1, 9, .42], [5, 8, .62], [9.5, 7.5, .85]]) {
+        const w = range(4.5, 7), x = ax + dx * t + range(-1.5, 1.5), z = az + dz * t + range(-1.5, 1.5), y0 = y + range(-1.5, 1.5) + rise(x, z) * .5, cell = (r() * 4) | 0, u0 = (cell & 1) * .5, v0 = (cell >> 1) * .5;
+        col.set([0x6a9434, 0x84aa40, 0x5c822e][(r() * 3) | 0]).multiplyScalar(k * range(.9, 1.15));
+        for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { g.push(x + dx * (i - .5) * w, y0 + j * h, z + dz * (i - .5) * w); u.push(u0 + i * .5, v0 + j * .5); c.push(col.r, col.g, col.b); }
+      }
+    };
+    for (const s of [-1, 1]) { wall(s * 60, -84, s * 60, 80); wall(s * 66, -84, s * 66, 80); } wall(-66, -80, 66, -80); wall(-66, 76, 66, 76);
+    const geo = new T.BufferGeometry(), f = (x, k) => new T.Float32BufferAttribute(x, k); geo.setAttribute('position', f(g, 3)); geo.setAttribute('uv', f(u, 2)); geo.setAttribute('color', f(c, 3)); geo.computeVertexNormals();
+    add('grove-wall', geo, new T.MeshBasicMaterial({ map: leafMap, vertexColors: true, side: T.DoubleSide, alphaTest: .3 }), false);
+  }
 
   // ---- 远山（王舍城在群山当中） ----
   const hills = bin();
   for (let i = 0; i < 22; i++) {
-    const a = i / 22 * TAU + range(-.1, .1), R = range(165, 215), h = range(16, 38), w = range(34, 60), o = [R * cos(a), -2, R * sin(a)], n = 9;
-    const ring = (t, k) => [o[0] + w * (1 - t) * cos(k * TAU / n) * (1 + .2 * sin(k * 7 + i)), h * sin(t * PI / 2) - 2, o[2] + w * (1 - t) * sin(k * TAU / n) * (1 + .2 * cos(k * 5 + i))];
-    for (let t = 0; t < 3; t++) for (let k = 0; k < n; k++) hills.quad(ring(t / 3, k), ring(t / 3, k + 1), ring((t + 1) / 3, k + 1), ring((t + 1) / 3, k), t ? 0x66703f : 0x55682f, .9 + .2 * ((k + t) % 2));
+    const a = i / 22 * TAU + range(-.1, .1), R = range(165, 215), h = range(16, 38), w = range(34, 60), o = [R * cos(a), -2, R * sin(a)], m = 9;
+    const ring = (t, k) => [o[0] + w * (1 - t) * cos(k * TAU / m) * (1 + .2 * sin(k * 7 + i)), h * sin(t * PI / 2) - 2, o[2] + w * (1 - t) * sin(k * TAU / m) * (1 + .2 * cos(k * 5 + i))];
+    for (let t = 0; t < 3; t++) for (let k = 0; k < m; k++) hills.quad(ring(t / 3, k), ring(t / 3, k + 1), ring((t + 1) / 3, k + 1), ring((t + 1) / 3, k), t ? 0x66703f : 0x55682f, .9 + .2 * ((k + t) % 2));
   }
   add('hills', hills.build(), plain('hills'), false);
 
-  // ---- 林间光柱 ----
-  const sheets = []; for (const [x, z, k] of [[-20, 34, .2], [21, 22, .16], [-22, -22, .2], [19, -38, .18], [-16, -46, .15], [8, -50, .12], [23, 44, .14]]) sheets.push([[x + 5, 8.5, z + 2], [0, .2, 2.4], 15, k]);
+  // ---- 很淡的漏光 ----
+  const sheets = []; for (const [x, z, k] of [[-9, 33, .035], [8, 22, .03], [-7, -4, .03], [-18, -30, .035], [17, -36, .03]]) sheets.push([[x + 6, 12, z + 2], [0, .2, 7], 17, k]);
   root.add(shafts(U, sheets));
   scene.add(root);
 
+  let born = 0, shot = 0;
   return {
-    root, sun, far: 420, first: /land|water|sky/,
-    update(tms) { U.tick.value = tms * .001 % 3600; },
+    root, sun, far: 420, first: /land|water|sky/, birds: .8,
+    cushions: { meshes: cushions },
+    seatYaw: (c) => cushionAt(WORLD, c.x, c.z)?.yaw,
+    update(tms) {
+      U.tick.value = tms * .001 % 3600; wet.tick(U.tick.value);
+      born ||= tms; // 东西分批出来：齐了再补画一次影子、拍一次倒影
+      if (shot < 2 && tms - born >= shot * 2500) { shot++; if (kept) renderer.shadowMap.needsUpdate = true; wet.capture(); }
+    },
     dispose() {
-      root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) m?.dispose(); }); for (const t of Object.values(tex)) t.dispose(); sun.shadow.dispose(); Object.assign(scene, old);
-      if (kept) { renderer.shadowMap.enabled = kept.on; renderer.shadowMap.type = kept.type; renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
+      root.removeFromParent(); wet.dispose(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) m?.dispose(); }); for (const t of [...Object.values(tex), ...made, ...cushionKit]) t.dispose(); sun.shadow.dispose(); Object.assign(scene, old);
+      if (kept) { renderer.shadowMap.enabled = kept.on; renderer.shadowMap.autoUpdate = kept.auto; renderer.shadowMap.type = kept.type; renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; renderer.shadowMap.needsUpdate = true; }
     },
   };
 }
