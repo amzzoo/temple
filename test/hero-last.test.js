@@ -31,7 +31,7 @@ test('外形和原来的一样：高矮、宽窄', () => {
 
 test('七宝节：七节、每节一道臂钏，头上七重枸栏照经文的次序', () => {
   assert.deepEqual(PEAK.SEVEN, YF.SEVEN ?? PEAK.SEVEN); const { position: p, color: c } = MADE.PEAK[0].horn, hue = (h) => new T.Color(h), seen = []; const tier = (16.3 * PEAK.S - PEAK.BODY) / 7;
-  PEAK.SEVEN.forEach((hex, i) => { const h = hue(hex).multiplyScalar(PEAK.TONE), y = PEAK.BODY + .62 * PEAK.S + i * tier * .92, r = (2.95 - i * .34) * PEAK.S; let n = 0; for (let k = 0; k < p.length; k += 3) if (p[k + 1] > y + .05 && p[k + 1] < y + tier * .6 && Math.abs(Math.hypot(p[k], p[k + 2]) - r) < .3 && Math.abs(c[k] - h.r) + Math.abs(c[k + 1] - h.g) + Math.abs(c[k + 2] - h.b) < .02) n++; seen.push(n > 100); });
+  PEAK.SEVEN.forEach((hex, i) => { const h = hue(hex).multiplyScalar(PEAK.TONE[0]), y = PEAK.BODY + .62 * PEAK.S + i * tier * .92, r = (2.95 - i * .34) * PEAK.S; let n = 0; for (let k = 0; k < p.length; k += 3) if (p[k + 1] > y + .05 && p[k + 1] < y + tier * .6 && Math.abs(Math.hypot(p[k], p[k + 2]) - r) < .3 && Math.abs(c[k] - h.r) + Math.abs(c[k + 1] - h.g) + Math.abs(c[k + 2] - h.b) < .02) n++; seen.push(n > 100); });
   assert.deepEqual(seen, Array(7).fill(true));
 });
 

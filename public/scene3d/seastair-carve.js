@@ -5,6 +5,7 @@ import { Raw } from './native-carve.js';
 
 const { sin, cos, PI } = Math;
 export const SCROLL = [472, 96]; // naga-forms.js 的 BANDS.scroll（那个模组要 three，worker 里不载）；test/hero-last.test.js 对着
+export const TONE = [1, 1]; // 整件乘多少（细、中），和原来的平均色对上：hero-tone.mjs 量
 export const LONG = 3.2, DROP = 1.1, STEPS = 6, LIFT = .018; // 一段多长、降多少（上面那一段的斜度；下面那一段照比例）、几级、最多高出级面多少
 const C = { gold: 0xe8a03c, silver: 0xd5e0e8, lapis: 0x16459c, shell: 0xf3ead8, pearl: 0xfff2dc, coral: 0xd23a34, jade: 0xb9d8c8, crystal: 0xbfe6ee, agate: 0x8e2f3a, navy: 0x0b2358 };
 const M = { gold: [1, 1, 0], silver: [.85, 1, 0], lapis: [0, 1, .06], shell: [0, .5, .02], pearl: [0, .8, .55], coral: [0, .5, .04], jade: [0, .5, .02], crystal: [0, 1, .3], agate: [0, .8, .03], navy: [0, 1, .04] };
@@ -13,7 +14,7 @@ const kit = (k) => (key, lift = 1, band) => ({ c: C[key], m: [M[key][0], M[key][
 const up = (x, y, z) => ({ o: [x, y, z], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] });
 
 function steps(low) {
-  const m = new Raw(), ink = kit(8), t = LONG / STEPS, r = DROP / STEPS, lanes = [[-7.35, -3.35, 'lapis', 1.35, 8], [-2.55, 2.55, 'gold', .96, 10], [3.35, 7.35, 'silver', .92, 8]];
+  const m = new Raw(null, TONE[+low]), ink = kit(8), t = LONG / STEPS, r = DROP / STEPS, lanes = [[-7.35, -3.35, 'lapis', 1.35, 8], [-2.55, 2.55, 'gold', .96, 10], [3.35, 7.35, 'silver', .92, 8]];
   for (let i = 0; i < STEPS; i++) { const y = -(i + .5) * r, z = -(i + 1) * t; for (const [x0, x1, key, k, n] of lanes) {
     const own = ink(key, k * (i % 2 ? .94 : 1)), edge = ink('gold', key === 'gold' ? .72 : .9), rim = key === 'gold' ? ink('silver', .9) : edge, w = (x1 - x0) / n;
     // 级边：圆唇，往外 3 厘米；唇上一线嵌边
@@ -33,7 +34,7 @@ function steps(low) {
 }
 // 栏楯一间：望柱（覆莲座、两道金箍、嵌宝、仰莲托珠），中间一块卷草的板，板上小莲托着扶手，下边一线七宝
 function rail(low) {
-  const m = new Raw([0, 5, .06]), ink = kit(4), g = ink('gold'), shell = ink('shell'), k = DROP / LONG, a = -.15, b = -LONG + .15, n = low ? 6 : 10;
+  const m = new Raw([0, 5, .06], TONE[+low]), ink = kit(4), g = ink('gold'), shell = ink('shell'), k = DROP / LONG, a = -.15, b = -LONG + .15, n = low ? 6 : 10;
   m.tag('post', () => {
     const P = new Profile(.17, -.3, shell).to(.17, .1, g).to(.185, .13).to(.17, .17).to(.125, .24, shell).to(.115, .5).to(.135, .53, g).to(.135, .58).to(.115, .61, shell).to(.115, .92).to(.19, .99, g).to(.2, 1.04).to(.12, 1.09).to(.11, 1.15); m.sweep(P, circle(n));
     m.at(up(0, 1.29, 0), () => m.ball(.155, ink('pearl'), low ? 6 : 12, low ? 4 : 8)); if (low) return;
