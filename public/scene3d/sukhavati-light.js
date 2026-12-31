@@ -115,8 +115,8 @@ export function materials(uniforms, low) {
     void main(){ vec3 V=cameraPosition-wpos; float D=length(V); V/=D; vec3 N=normalize(nrm); vec2 p=wpos.xz; float n1=texture2D(grain,p*.021).r,n2=texture2D(grain,p*.17+.3).r,near=1.-smoothstep(28.,90.,D),nv=max(dot(N,V),0.); vec3 c=col; vec3 o;
       if(kd<.3){ // 金沙：细细的沙纹；水里晃动的光
         float deep=clamp((${f2(POOL.water)}-wpos.y)/1.5,0.,1.),rip=.5+.5*sin(p.x*3.1+p.y*1.7+n1*16.); c=mix(${glsl(0xe9b85c)},${glsl(0xffe0a0)},n1*.6+n2*.25+rip*.15*near);
-        vec2 q=p*.55; float a=texture2D(grain,q*.11+clock*.006).r,b=texture2D(grain,q*.13-clock*.007+.4).r,web=pow(1.-abs(a-b)*2.6,7.); c*=.84+.40*max(0.,web)*near; float glint=step(.985,fract(sin(dot(floor(p*22.),vec2(127.1,311.7)))*43758.5))*near*(1.-smoothstep(6.,18.,D)); c+=glint*.5*vec3(1.,.85,.5);
-        o=c*(vec3(1.02,.95,.80)+petalLight(p)*.9); o=mix(o,o*vec3(.80,1.,1.)+vec3(.0,.05,.07),deep*.62); }
+        vec2 q=p*.55; float a=texture2D(grain,q*.11+clock*.006).r,b=texture2D(grain,q*.13-clock*.007+.4).r,web=pow(1.-abs(a-b)*2.6,7.); c*=.90+.62*max(0.,web)*near; float glint=step(.985,fract(sin(dot(floor(p*22.),vec2(127.1,311.7)))*43758.5))*near*(1.-smoothstep(6.,18.,D)); c+=glint*.5*vec3(1.,.85,.5);
+        o=c*(vec3(1.02,.95,.80)+petalLight(p)*.9); o=mix(o,o*vec3(.95,1.,1.04)+vec3(.0,.04,.07),deep*.7); }
       else if(N.y>.5){ float gold=step(col.b,col.r*.45); vec3 g0=c*mix(.88,1.10,n1)*mix(vec3(1.),vec3(1.06,1.02,.80),gold); float seam=0.,in2=0.,blue=0.;
         if(gold>.5&&near>0.){ vec2 q=abs(fract(p/4.+.5)-.5)*4.,r=p/4.+.5; float m=min(2.-q.x,2.-q.y),e=length(q),a=atan(q.y,q.x),leaf=.62+.30*abs(cos(a*2.)); seam=line(m,.030); in2=max(line(e-leaf,.022),line(m-.22,.012)); blue=(1.-smoothstep(.15,.17+fwidth(e),e)); vec2 d2=abs(fract(p+.5)-.5); float fine=(1.-smoothstep(12.,34.,D))*step(.24,m)*smoothstep(0.,.05,e-leaf); in2=max(in2,fine*.42*max(line(d2.x+d2.y-.5,.010),line(length(d2)-.13,.012))); float alt=mod(floor(r.x)+floor(r.y),2.);
           g0*=1.+.045*(alt-.5); g0=mix(g0,${glsl(0xfff2cf)},(max(seam*.8,in2*.62))*near); g0=mix(g0,${glsl(0x3f7fd0)},blue*near*.85*alt); g0=mix(g0,${glsl(0xe05a52)},blue*near*.85*(1.-alt)); }
@@ -141,7 +141,7 @@ export function materials(uniforms, low) {
     void main(){ vec3 V=cameraPosition-wpos; float D=length(V); V/=D; vec2 p=wpos.xz; float calm=1.-smoothstep(30.,220.,D);
       vec2 a=texture2D(grain,p*.045+vec2(clock*.010,clock*.006)).rr,b=texture2D(grain,p*.045+vec2(clock*.010+.02,clock*.006)).rr,e=texture2D(grain,p*.045+vec2(clock*.010,clock*.006+.02)).rr,f=texture2D(grain,p.yx*.16-vec2(clock*.02,clock*.013)).rr,g=texture2D(grain,p.yx*.16-vec2(clock*.02+.02,clock*.013)).rr; vec3 N=normalize(vec3((a.x-b.x)*.55+(f.x-g.x)*.22*calm,1.,(a.x-e.x)*.55+(f.x-g.x)*.18*calm)*vec3(mix(.35,1.,calm),1.,mix(.35,1.,calm)));
       vec3 R=reflect(-V,N); R.y=max(R.y,.012); float nv=max(dot(N,V),0.),F=.04+.90*pow(1.-nv,4.2); vec3 sky=heaven(R); if(wpos.x>-150.&&wpos.x<90.&&abs(p.y)<110.){ vec4 h=city(wpos,R); sky=mix(sky,h.rgb*(vec3(.86,.80,.72)),h.a*.88); }
-      vec3 lit=petalLight(p); vec3 tint=${glsl(0x72cfd8)}*.80+lit*.5; float body=mix(.17,.46,smoothstep(20.,140.,D)); vec3 c=mix(tint,sky+lit*.22,F); float al=F+(1.-F)*body; c+=pow(max(dot(R,LAMP),0.),90.)*.5;
+      vec3 lit=petalLight(p); vec3 tint=${glsl(0x9fe2ee)}*1.02+lit*.4; float body=mix(.09,.36,smoothstep(20.,140.,D)); vec3 c=mix(tint,sky+lit*.22,F); float al=F+(1.-F)*body; c+=pow(max(dot(R,LAMP),0.),90.)*.8;
       float mist=1.-exp(-pow(D*.0015,1.5)); gl_FragColor=vec4(veil(c,wpos),mix(al,1.,mist*.6));${OUT}}`, { transparent: true, depthWrite: false, side: T.FrontSide });
 
   // ---------- 天网：一张张得匀匀的菱格珠网；近处看得清，远了化掉 ----------
