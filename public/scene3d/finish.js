@@ -172,7 +172,7 @@ export function fineTexture(n = 256) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const i = Math.floor(x / cell), j = Math.floor(y / cell); let a = 9, b = 9;
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const k = ((i + u + m) % m + ((j + v + m) % m) * m) * 2, dx = i + u + P[k] - x / cell, dy = j + v + P[k + 1] - y / cell, d = dx * dx + dy * dy; if (d < a) { b = a; a = d; } else if (d < b) b = d; }
-    const rim = Math.sqrt(b) - Math.sqrt(a), o = (x + y * n) * 4; h[x + y * n] = .7 - .2 * Math.min(1, rim * 1.3) ** .8 + .3 * (old[o] / 255 - .5) + .1 * (old[o + 1] / 255); // 窝底低、边上高
+    const rim = Math.sqrt(b) - Math.sqrt(a), o = (x + y * n) * 4; h[x + y * n] = .68 - .15 * Math.min(1, rim * 1.3) ** .8 + .3 * (old[o] / 255 - .5) + .1 * (old[o + 1] / 255); // 窝底低、边上高
   }
   const at = (x, y) => h[((x + n) % n) + ((y + n) % n) * n];
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = x + y * n; px.set([byte(h[i] * 255), old[((x + 97) % n + ((y + 61) % n) * n) * 4], byte(127.5 + (at(x + 1, y) - at(x - 1, y)) * 300), byte(127.5 + (at(x, y + 1) - at(x, y - 1)) * 300)], (n * n + i) * 4); }
@@ -197,7 +197,8 @@ uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=
 uniform highp sampler2DArray finFine; float finOpen=1.; vec3 finFace=vec3(0.,1.,0.);
 vec3 finCast(vec3 c,float high,float cloud){ // 凹处深褐、铸面微粗、棱上磨亮
   float patina=smoothstep(.3,.7,cloud), cav=high*mix(.3,1.,smoothstep(.1,.75,finOpen)), burn=smoothstep(.42,.8,cav)*(.45+.75*patina), k=clamp(smoothstep(.1,.62,cav)*(.66+.44*patina)+.35*burn,0.,1.), top=max(c.r,max(c.g,c.b));
-  finRough=mix(.62,.22,burn); c=mix(c,top*FIN_GILT,.9*finGold); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
+  finRough=mix(.62,.22,burn); c=mix(c*mix(1.12,1.31,finGold),top*FIN_GILT,.9*finGold*(1.-smoothstep(.08,.18,c.b/top))); // 太黄的才改色；已经照远看调好的（佛塔）只跟着提亮
+  return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }
 // 映出来的天：地平线下是地上的暖光，天边一圈宫殿、树的暗影，遮住的地方映的是金自己
 vec3 finMirror(vec3 sky,vec3 R,float rough){ float w=.05+rough*.55, t=(R.y-.05)/(.10+rough*.3); return mix(FIN_EARTH,mix(vec3(.62,.40,.17),sky,smoothstep(.15,.7,finOpen)),smoothstep(-w,w,R.y))*(1.-.55*exp(-t*t)*(1.-rough*.6)); }
 // e：finMirror；amb：四周的光；lamp：灯的颜色；L：灯的方向
