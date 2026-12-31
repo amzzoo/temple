@@ -77,5 +77,8 @@ export function dressCity({ gate, geometry, coarse }, { uniforms, envMap, render
   Object.assign(stone, { envMap, envMapIntensity: .55, fog: false }); const before = stone.onBeforeCompile, key = stone.customProgramCacheKey;
   stone.onBeforeCompile = (s, r) => { before.call(stone, s, r); inAir(s, uniforms); }; stone.customProgramCacheKey = () => 'summit-' + key.call(stone);
   const city = new T.Mesh(geometry, stone), far = new T.Mesh(coarse, stone); city.name = 'summit-city'; far.name = 'summit-city-far';
-  return { city, far, gate, update(eye) { city.visible = isClose(eye); far.visible = !city.visible; }, dispose() { gate.userData.map.dispose(); noise.dispose(); fin.texture.dispose(); } };
+  // 整座城是一件，圆的包围球大得多：在山顶往南看（从忉利天下来的那一眼），城全在背后还照样送十万面。照方框再挑一次（#783）
+  const frustum = new T.Frustum(), mat = new T.Matrix4(); for (const g of [geometry, coarse]) if (!g.boundingBox) g.computeBoundingBox();
+  const seen = (g, camera) => !camera || g.boundingBox.isEmpty() || frustum.setFromProjectionMatrix(mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(g.boundingBox);
+  return { city, far, gate, update(eye, camera) { const near = isClose(eye); city.visible = near && seen(geometry, camera); far.visible = !near && seen(coarse, camera); }, dispose() { gate.userData.map.dispose(); noise.dispose(); fin.texture.dispose(); } };
 }

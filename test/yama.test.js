@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildYama, elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, POSTS, GATES, GATE, MASTS, STANDS, PATH, pathX, NORTH, FLY_BOUNDS, DEVA } from '../shared/yama.js';
-import { walkable, clearPath, findPath, edgeAt, flyPath } from '../shared/room.js';
+import { walkable, clearPath, findPath, edgeAt, flyRoute } from '../shared/room.js';
 
 const w = buildYama();
 const length = (a, path) => path.reduce((s, q) => { const d = Math.hypot(q.x - a.x, q.z - a.z); a = q; return s + d; }, 0);
@@ -65,5 +65,5 @@ test('大小照 scale.md：山峰、角峰、塔、树和天人的比例；塔�
 test('飞的范围（#718）：能走的地方都在里面；从落脚处飞得到每一片云、最北边', () => {
   assert.deepEqual(w.flyBounds, FLY_BOUNDS.map((p) => [...p])); const inside = (x, z) => { let c = false; const p = w.flyBounds; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   for (const [x, z] of w.walk) assert.ok(inside(x, z), `${x},${z}`);
-  for (const [x, z] of [[14, 8], [-88, -14], [24, -140], [NORTH.land.x, NORTH.land.z], [60, 134]]) assert.ok(flyPath(w.spawn, { x, z }, w), `${x},${z}`);
+  for (const [x, z] of [[14, 8], [-88, -14], [24, -140], [NORTH.land.x, NORTH.land.z], [60, 134]]) assert.ok(flyRoute(w.spawn, { x, z }, w), `${x},${z}`);
 });

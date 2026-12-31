@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildNirmanarati, elevation, HALL, HALL_POSTS, VAULT, VAULT_POSTS, vaultAt, TOWER, CLOUD, GROVES, TREES, REACH, EDGE_S, FAR_FROM, DEVA } from '../shared/nirmanarati.js';
-import { walkable, clearPath, findPath, edgeAt, flyPath } from '../shared/room.js';
+import { walkable, clearPath, findPath, edgeAt, glide } from '../shared/room.js';
 
 const w = buildNirmanarati(), at = (x, z) => ({ x, z });
 
@@ -24,8 +24,9 @@ test('柱、大莲、树干挡路；落脚处不在带子里，走到最南边�
 });
 
 test('飞：圆殿、拱堂、空中的两座要绕；空地上随便飞', () => {
-  assert.ok(!flyPath(at(HALL.x, HALL.z + 90), at(HALL.x + 2, HALL.z - 80), w)); assert.ok(!flyPath(at(TOWER.x - 80, TOWER.z), at(TOWER.x + 85, TOWER.z), w)); assert.ok(!flyPath(at(CLOUD.x, CLOUD.z + 90), at(CLOUD.x, CLOUD.z - 40), w));
-  assert.ok(flyPath(at(0, 178), at(-150, 60), w)); assert.ok(flyPath(at(0, 178), at(40, 20), w)); assert.ok(flyPath(at(TOWER.x - 8, TOWER.z), at(TOWER.x + 8, TOWER.z), w), '底下低低地飞得过去');
+  const go = (a, b, h) => glide({ ...a, h }, { ...b, h }, w).clear;
+  assert.ok(!go(at(HALL.x, HALL.z + 90), at(HALL.x + 2, HALL.z - 80), 20)); assert.ok(!go(at(TOWER.x - 80, TOWER.z), at(TOWER.x + 85, TOWER.z), 38)); assert.ok(!go(at(CLOUD.x, CLOUD.z + 90), at(CLOUD.x, CLOUD.z - 40), 38));
+  assert.ok(go(at(0, 178), at(-150, 60), 38)); assert.ok(go(at(0, 178), at(40, 20), 38)); assert.ok(go(at(TOWER.x - 8, TOWER.z), at(TOWER.x + 8, TOWER.z), 4), '底下低低地飞得过去');
 });
 
 test('「自化」只在画面里：共享地图、协议、服务器里没有它', () => {

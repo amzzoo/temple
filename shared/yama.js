@@ -55,9 +55,15 @@ export const POSTS = freeze(Array.from({ length: 14 }, (_, i) => { const a = Mat
 // 飞的范围（#718）：二妙山、伽那山、四大山都在外面，只看得到
 export const FLY_BOUNDS = freeze([[-104, 190], [100, 190], [100, 84], [87, 50], [87, -90], [100, -112], [100, -218], [-48, -218], [-48, -122], [-104, -60]].map(freeze));
 
-// 飞多高、飞不过去的高物（离地几米以内）：山峰、角峰绕过去，佛塔、宝门从上面过。树冠是软的，不算
-export const FLY_HIGH = 32;
-export const SOLIDS = freeze([{ x: PEAK.x, z: PEAK.z, r: PEAK.r, high: PEAK.height }, { x: HORN.x, z: HORN.z, r: HORN.r + 1, high: HORN.height }, ...[[10.4, 4.4, 7], [6.9, 0, 14.2], [2, 0, STUPA.height]].map(([r, low, high]) => ({ x: STUPA.x, z: STUPA.z, r, low: Math.max(low, 4.4), high }))].map(freeze));
+// 飞到多高（绝对高度：最高的一片云再往上 32 米）、碰得到的高物（离地几米到几米，照画面量）：山峰、角峰绕过去，佛塔、宝门、树从上面过
+export const FLY_HIGH = 60;
+const TREE = { 1.6: [7, 9.5, 29], 1.3: [5.5, 7.5, 24], 1: [4.5, 6, 18], .6: [2.4, 3.6, 9.5] }; // 照树干的半径分四种：树冠的半径（取一半枝叶在里面的那一圈，外缘可以擦过）、从多高起、多高
+const EDGE_PEAKS = [[-104, 100, 22, 40], [-108, 158, 24, 46], [-62, 74, 15, 30], [104, 104, 23, 44], [112, 158, 25, 48], [58, 70, 14, 27]]; // 云边的六座石峰（画面 yama-scene.js 的 PEAKS，走不到，飞得到）
+export const SOLIDS = freeze([{ x: PEAK.x, z: PEAK.z, r: PEAK.r, high: PEAK.height }, { x: HORN.x, z: HORN.z, r: HORN.r + 4, high: HORN.height },
+  ...EDGE_PEAKS.map(([x, z, r, high]) => ({ x, z, r, high })), ...Object.values(GROVES).flat().flatMap(([x, z, r]) => { const [wide, low, high] = TREE[r]; return [{ x, z, r, high }, { x, z, r: wide, low, high }]; }),
+  ...GATES.flatMap(([x, z]) => [{ x, z, hx: GATE.half + GATE.r, hz: GATE.r, r: GATE.half + GATE.r * 2, low: 7, high: 15.6 }, ...[-1, 1].map((s) => ({ x: x + s * GATE.half, z, r: GATE.r, high: 15.6 }))]),
+  ...MASTS.map(([x, z]) => ({ x, z, r: MAST_R, high: 13 })), ...STANDS.map(([x, z]) => ({ x, z, r: STAND_R, high: 3.6 })),
+   ...[[10.4, 4.4, 7], [6.9, 0, 14.2], [2, 0, STUPA.height]].map(([r, low, high]) => ({ x: STUPA.x, z: STUPA.z, r, low: Math.max(low, 4.4), high }))].map(freeze));
 
 // 坡的两头收圆，中间匀着走
 const ease = (t) => { const e = .2, k = 1 / (1 - e); return t <= 0 ? 0 : t >= 1 ? 1 : t < e ? k * t * t / (2 * e) : t > 1 - e ? 1 - k * (1 - t) ** 2 / (2 * e) : k * (t - e / 2); };
@@ -92,7 +98,7 @@ export function buildYama() {
   POSTS.forEach(([x, z], i) => { blocks[`post${i}`] = ring(x, z, s.post, s.post, 6); });
   return {
     map: YAMA_ID,
-    fly: true, flyBounds: FLY_BOUNDS.map((p) => [...p]), flyHigh: FLY_HIGH, flySolid: SOLIDS.map((o) => ({ ...o })), // 可以飞（#713）
+    fly: true, flyBounds: FLY_BOUNDS.map((p) => [...p]), flyHigh: FLY_HIGH, elevation, flySolid: SOLIDS.map((o) => ({ ...o })), // 可以飞（#713）
     walk: [...east, ...west.slice(1, -1)],
     spawn: { x: 0, z: 167, r: 1.5 },
     // 走到最南边的云边就回忉利天，走到最北边就上兜率天（edge：没有牌子，走进这条带子就换）

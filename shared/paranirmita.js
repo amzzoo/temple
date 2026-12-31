@@ -39,7 +39,7 @@ export const elevation = (x, z) => heightAt(Math.hypot(x - HALL.x, z - HALL.z));
 // 走得到的范围：一个圆，南边切平一段接回化乐天的带子。外面还是一样的花地、一重一重的宫殿，看得到、走不到
 export const REACH = 198, EDGE_S = 194;
 export const SHORE = freeze(Array.from({ length: 48 }, (_, i) => { const a = (i + .5) / 48 * TAU; return freeze([+(Math.cos(a) * REACH).toFixed(1), +Math.min(EDGE_S, Math.sin(a) * REACH).toFixed(1)]); }));
-export const FLY_HIGH = 40, LANE = 216, FAR_FROM = 246; // LANE：地上走的宝妙光明殿绕的圈（在范围外）；FAR_FROM：远景离原点至少多远
+export const FLY_HIGH = 60, LANE = 216, FAR_FROM = 246; // LANE：地上走的宝妙光明殿绕的圈（在范围外）；FAR_FROM：远景离原点至少多远
 
 // 大殿的平面：四角四块，中间是十字的门道和圆厅
 function corner(sx, sz) {
@@ -66,7 +66,7 @@ export function buildParanirmita() {
   LAKES.forEach(([x, z], i) => { blocks[`lake${i}`] = ring(x, z, LAKE_R + 1.9, LAKE_R + 1.9, 18); });
   const zone = (x, z, r) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r });
   return {
-    map: PARA_ID, fly: true, flyBounds: SHORE.map((p) => [...p]), flyHigh: FLY_HIGH, flySolid: solids(),
+    map: PARA_ID, fly: true, flyBounds: SHORE.map((p) => [...p]), flyHigh: FLY_HIGH, elevation, flySolid: solids(),
     walk: SHORE.map((p) => [...p]),
     spawn: { x: 0, z: 178, r: 1.5 }, arrive: { nirmanarati: { x: 0, z: 178, r: 1.5 } },
     // 走到最南边就回化乐天（edge：没有牌子，走进这条带子就换）。这是欲界最上一层，没有再往上的出口

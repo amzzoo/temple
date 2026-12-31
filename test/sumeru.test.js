@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSumeru, elevation, STAGES, PALACES, PALACE_HALF, PALACE } from '../shared/sumeru.js';
-import { walkable, clearPath, findPath, flyPath } from '../shared/room.js';
+import { walkable, clearPath, findPath, flyRoute } from '../shared/room.js';
 
 const w = buildSumeru(), stage = (k) => STAGES.find((s) => s.key === k);
 
@@ -42,11 +42,13 @@ test('走完全程不超过四分钟；四座宫殿里走得进去，四面都�
   }
 });
 
-test('可以飞：活动范围是凸的，走得到的地方都在里面，任何两处直线都飞得到', () => {
+test('可以飞：活动范围是凸的，走得到的地方都在里面，沿着正中任何两处都飞得到；斜着穿过石壁不行', () => {
   const poly = w.flyBounds, n = poly.length, turn = poly.map((p, i) => { const q = poly[(i + 1) % n], r = poly[(i + 2) % n]; return Math.sign((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0])); });
   assert.equal(w.fly, true); assert.equal(new Set(turn).size, 1);
   const spots = STAGES.flatMap((s) => [-1, 1].map((k) => ({ x: k * (s.half - .5), z: (s.z0 + s.z1) / 2 })));
-  for (const a of spots) for (const b of spots) assert.ok(flyPath(a, b, w), JSON.stringify([a, b]));
+  const axis = spots.filter((p) => p.x > 0).map((p) => ({ x: 0, z: p.z })); for (const a of axis) for (const b of axis) assert.ok(flyRoute(a, b, w), JSON.stringify([a, b]));
+  for (const a of spots) assert.ok(flyRoute(a, { x: 0, z: a.z }, w) && flyRoute({ x: 0, z: a.z }, a, w), JSON.stringify(a)); // 每一层的边上都起得来、落得下
+  assert.equal(flyRoute(spots[0], { x: -59.5, z: -256 }, w), null);
 });
 
 test('阶道外面、莲座上不能走；四座宫殿在各自的方位', () => {

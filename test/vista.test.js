@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import './_browser-paths.js';
 import { GATE, FLY, buildTrayastrimsa } from '../shared/trayastrimsa.js';
-import { flyPath, flownAt, walkable } from '../shared/room.js';
-import { FLY_SPEED } from '../shared/rules.js';
+import { flyRoute, glide, walkable } from '../shared/room.js';
 
 const { Builder } = await import('../public/scene3d/backdrop.js');
 const { KIT, SIZE } = await import('../public/scene3d/traya-vista-data.js');
@@ -42,13 +41,9 @@ test('近看的楼：檐底和瓦顶共用一条檐口，从下面看不露天�
   const r = [...top.values()].filter((v) => v < 4.7); assert.ok(r.length > 8); assert.ok(r.every((v) => Math.abs(v - 4.575) < .02), r.join());
 });
 
-test('从门洞起飞：往北先平着出门洞再升高，不穿过券顶；升不出去的方向飞不了；飞过南门从楼顶上过', () => {
-  let flown = 0, no = 0;
-  for (const x of [-1.5, 0, 1.5]) for (const z of [199.6, 201, 202.4]) for (const [tx, tz] of [[0, 150], [0, 140], [40, 150], [-60, 60], [150, 100], [0, 209], [60, 205], [-150, 200]]) {
-    const a = { x, z }, b = { x: tx, z: tz }; if (!walkable(tx, tz, w)) continue; if (!flyPath(a, b, w)) { no++; continue; } flown++;
-    const len = Math.hypot(tx - x, tz - z), p = { x, z, dx: tx, dz: tz, mt: 0, fly: true, fh: 0 };
-    for (let d = 0; d < len; d += .25) { const c = flownAt(p, d / FLY_SPEED * 1000, w); if (c.z > GATE.z0 - 1 && c.z < GATE.z1) { assert.ok(Math.abs(c.x) < GATE.half, `${tx},${tz} 撞墙 ${c.x}`); assert.ok(c.h + 1.3 < 17, `${c.x},${c.z} 高 ${c.h}`); } }
-  }
-  console.log('起飞', flown, '拦住', no); assert.ok(flown >= 9 && no > 0); assert.ok(flyPath({ x: 1.5, z: 202.4 }, { x: 0, z: 150 }, w));
-  const p = { x: -40, z: 205, dx: 40, dz: 205, mt: 0, fly: true, fh: 0 }; assert.ok(flyPath(p, { x: 40, z: 205 }, w)); for (let d = 26; d < 54; d++) { const c = flownAt(p, d / FLY_SPEED * 1000, w); assert.ok(c.h > 31, `${c.x} ${c.h}`); }
+test('从门洞起飞：升到券顶底下就停，往北低低地平着出得去，出去再升；飞过南门从楼顶上过', () => {
+  const a = { x: 0, z: 201, h: 1.5 }, up = glide(a, { ...a, h: 90 }, w); assert.ok(up.h > 10 && up.h + 1.8 <= GATE.low + .1, `${up.h}`);
+  const out = glide({ ...a, h: 4 }, { x: 0, z: 185, h: 4 }, w); assert.ok(out.clear); assert.ok(glide(out, { ...out, h: 60 }, w).clear);
+  const side = glide({ ...a, h: 4 }, { x: 40, z: 201, h: 4 }, w); assert.ok(side.x < GATE.half, `穿墙 ${side.x}`); assert.ok(flyRoute({ x: 0, z: 201 }, { x: 0, z: 150 }, w)[0].h < 10, '导航：低低地直着穿出去'); assert.equal(flyRoute({ x: 0, z: 201 }, { x: 60, z: 205 }, w), null, '不替人绕：改用走的');
+  assert.ok(!glide({ x: -40, z: 205, h: 25 }, { x: 40, z: 205, h: 25 }, w).clear); assert.ok(glide({ x: -40, z: 205, h: 60 }, { x: 40, z: 205, h: 60 }, w).clear);
 });
