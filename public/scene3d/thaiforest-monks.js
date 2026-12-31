@@ -4,9 +4,10 @@
 import { ease } from './bhikkhu-motion.js';
 import { POT, POUR, RINSE, WELLSIDE, carryPose, lerp, place, pourPose, pullPose, rinsePose } from './bhikkhu-acts.js';
 import { chain, stand, still, turn, walk as go_, with_ } from './bhikkhu-play.js';
-import { KUTIS, WELL, land } from '../shared/thaiforest.js';
+import { KUTIS, WELL } from '../shared/thaiforest.js';
 
-const H = Math.PI / 2, height = (x, z) => land(x, z), walk = (p, v, more) => go_(p, v, { height, ...more }), on = (x, z, yaw) => ({ x, z, y: height(x, z), yaw });
+// 他们走的扫净的沙地全是平的，高 0（测试里对着地图查）；地图的 land 一次十几微秒，不必每格问几十回
+const H = Math.PI / 2, height = () => 0, walk = (p, v, more) => go_(p, v, { height, ...more }), on = (x, z, yaw) => ({ x, z, y: height(x, z), yaw });
 const dyed = { robe: [.255, .125, .036], skirt: [.185, .088, .028] };             // 菠萝蜜木染的黄褐
 export const MONKS = [
   { kind: 'open', face: { age: .7, brow: .2 }, tone: [.275, .150, .086], ...dyed },
