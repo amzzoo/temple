@@ -107,7 +107,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   root.add(petals(lowPower ? 90 : 220, mat.make));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   const heroes = createHeroes({ root, lowPower, signal, bring, after }); // 走近时佛塔换上高精度的（#783）
-  heroes.add(whole({ key: 'stupa', file: 'stupa-hero.js', at: { x: STUPA.x, y: high.y, z: STUPA.z }, reach: [12, 22, 12], near: 27, far: 32, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 22500 } }, was: (names) => root.children.filter((o) => names.includes(o.name)) }));
+  heroes.add(whole({ key: 'stupa', file: 'stupa-hero.js', at: { x: STUPA.x, y: high.y, z: STUPA.z }, reach: [12, 22, 12], near: 27, far: 32, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 22500 } }, was: () => root.children.filter((o) => ['stupa', 'pearls'].includes(o.name)) }));
 
   return {
     root, heroes,

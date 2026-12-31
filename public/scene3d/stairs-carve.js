@@ -49,6 +49,7 @@ function panel(u, v) {
 // 磨光的面：只有一点点手工的起伏
 const plain = (u, v) => .0016 * (sin(TAU * (u * 2 + .3 * sin(TAU * v))) + sin(TAU * (v * 3 + .2 * sin(TAU * u * 2))) * .7);
 export const TILES = [[medallion, 2.16, 2.16, false, 1.6], [petals, 2, 1, true, 1.3], [creeper, 1, 1, true, 1.3], [panel, 1, 1, true, 1.6], [plain, 1, 1, true, 1]]; // [高度, 宽, 高, 左右上下接得上, 贴图里刻深几倍：两三米外也看得出来]
+const PIT = [.42, .5, .5, .75, 1]; // 每种花纹的地（没有凸起的地方）压到多暗：地暗、花亮，远一点也读得出来（取自 #733 栏楯 B 版的两色圆章）
 const [LOTUS, PETAL, VINE, PANEL, PLAIN] = [0, 1, 2, 3, 4];
 export const STEEP = 2; // 贴图里最陡存到多少
 
@@ -63,11 +64,11 @@ export function relief(size) {
       for (let j = 0; j < n; j++) { let s = 0; for (let k = -r; k <= r; k++) s += src[j * n + at(k)]; for (let i = 0; i < n; i++) { a[j * n + i] = s * w; s += src[j * n + at(i + r + 1)] - src[j * n + at(i - r)]; } }
       for (let i = 0; i < n; i++) { let s = 0; for (let k = -r; k <= r; k++) s += a[at(k) * n + i]; for (let j = 0; j < n; j++) { b[j * n + i] = s * w; s += a[at(j + r + 1) * n + i] - a[at(j - r) * n + i]; } } return b;
     };
-    const small = blur(h, max(1, round(n * .008))), big = blur(blur(h, round(n * .025)), round(n * .025)), unit = .035 * D;
+    const top = h.reduce((a, b) => max(a, b), 1e-6), small = blur(h, max(1, round(n * .008))), big = blur(blur(h, round(n * .025)), round(n * .025)), unit = .035 * D;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const o = (layer * n * n + j * n + i) * 4, c = j * n + i, sx = (h[j * n + at(i + 1)] - h[j * n + at(i - 1)]) / dx, sy = (h[at(j + 1) * n + i] - h[at(j - 1) * n + i]) / dy;
       out[o] = clamp(.5 + sx / STEEP / 2) * 255 + .5; out[o + 1] = clamp(.5 + sy / STEEP / 2) * 255 + .5;
-      out[o + 2] = 255 * clamp(1 - .75 * clamp((big[c] - h[c]) / unit) - .6 * clamp((small[c] - h[c]) / unit * 2)); out[o + 3] = 255 * clamp((h[c] - small[c]) / unit * 3 + clamp((h[c] - big[c]) / unit) * .35);
+      out[o + 2] = 255 * mix(PIT[layer], 1, smooth(.08, .6, h[c] / top)) * clamp(1 - .75 * clamp((big[c] - h[c]) / unit) - .6 * clamp((small[c] - h[c]) / unit * 2)); out[o + 3] = 255 * clamp((h[c] - small[c]) / unit * 3 + clamp((h[c] - big[c]) / unit) * .35);
     }
   });
   return { size: n, layers: TILES.length, data: out };
