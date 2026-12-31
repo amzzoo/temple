@@ -10,7 +10,7 @@ import { I18N } from '../public/i18n.js';
 const T = await import('../public/vendor/three.module.min.js');
 const { createExitGlow, createNotice, exitDistance, exitsOf, toneOf, NEAR, LEAVE, MOTES, MIST } = await import('../public/scene3d/exit-glow.js');
 const MAPS = ['nalanda', 'mountain', ...Object.keys(I18N.zh).filter((k) => k.startsWith('map_')).map((k) => k.slice(4)).filter((m) => m !== 'nalanda')];
-const HEIGHT = Object.fromEntries(await Promise.all(['sumeru', 'trayastrimsa', 'yama', 'tushita', 'naga', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'ajanta', 'toshodaiji', 'borobudur', 'thaiforest', 'nirmanarati', 'paranirmita', 'land'].map(async (m) => [m === 'land' ? 'mountain' : m, (await import(`../shared/${m}.js`)).elevation])));
+const HEIGHT = Object.fromEntries(await Promise.all(['sumeru', 'trayastrimsa', 'yama', 'tushita', 'naga', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'ajanta', 'toshodaiji', 'borobudur', 'thaiforest', 'deerking', 'nirmanarati', 'paranirmita', 'land'].map(async (m) => [m === 'land' ? 'mountain' : m, (await import(`../shared/${m}.js`)).elevation])));
 const world = (map) => setWorld({ map });
 const camera = new T.PerspectiveCamera(55, 1, .1, 300);
 const page = () => { // 只够放一行字的页面
@@ -23,6 +23,7 @@ const stand = (S, x, z, more = {}) => S.people.set('a', { id: 'a', x, z, dx: x, 
 test('每张地图的每个出口都有光，位置照 objects，贴着地面', () => {
   for (const map of MAPS) {
     const { w, g, scene, heightAt } = make(map), want = Object.entries(w.objects).filter(([, o]) => o.to);
+    if (map === 'deerking') { assert.equal(want.length, 0); continue; } // 九色鹿本生没有出口，只从导航进出
     assert.ok(want.length, map); assert.deepEqual(g.exits.map((e) => [e.key, e.to, e.x, e.z]), want.map(([k, o]) => [k, o.to, o.x, o.z]));
     const meshes = []; scene.traverse((o) => { if (o.isMesh) meshes.push(o); }); assert.ok(meshes.length <= 2, map + ' 绘制 ' + meshes.length);
     const [pool, motes] = meshes, p = pool.geometry.attributes.position, rel = pool.geometry.attributes.rel, seat = motes.geometry.attributes.seat, way = motes.geometry.attributes.way;
@@ -79,7 +80,7 @@ test('屏幕上的字：只有要去的地名；看不到大家、静坐中、�
 
 test('三种颜色；三处共用的画面都接上了，新地图不用另外写', () => {
   assert.deepEqual(MAPS.map(toneOf).filter((v, i, a) => a.indexOf(v) === i).sort(), ['heaven', 'human', 'water']);
-  assert.deepEqual(['nalanda', 'bamboo', 'mountain', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'ajanta', 'toshodaiji', 'borobudur', 'thaiforest'].map(toneOf), Array(15).fill('human')); assert.equal(toneOf('naga'), 'water'); for (const m of ['yama', 'tushita', 'nirmanarati', 'paranirmita']) assert.equal(toneOf(m), 'heaven');
+  assert.deepEqual(['nalanda', 'bamboo', 'mountain', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'ajanta', 'toshodaiji', 'borobudur', 'thaiforest', 'deerking'].map(toneOf), Array(16).fill('human')); assert.equal(toneOf('naga'), 'water'); for (const m of ['yama', 'tushita', 'nirmanarati', 'paranirmita']) assert.equal(toneOf(m), 'heaven');
   for (const f of ['realm', 'mountain', 'index']) assert.match(readFileSync(new URL(`../public/scene3d/${f}.js`, import.meta.url), 'utf8'), /createExitGlow\(scene/);
 });
 

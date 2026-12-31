@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import '../../test/_browser-paths.js';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const PLACES = ['nalanda', 'bamboo', 'mountain', 'sumeru', 'trayastrimsa', 'yama', 'tushita', 'nirmanarati', 'paranirmita', 'naga', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'ajanta', 'toshodaiji', 'borobudur', 'thaiforest'];
+export const PLACES = ['nalanda', 'bamboo', 'mountain', 'sumeru', 'trayastrimsa', 'yama', 'tushita', 'nirmanarati', 'paranirmita', 'naga', 'jeta', 'gijjhakuta', 'foguang', 'samye', 'jingshansong', 'mogao', 'songyue', 'sanchi', 'ajanta', 'toshodaiji', 'borobudur', 'thaiforest', 'deerking'];
 export const TOL = { float: .03, size: .12, flat: .001, gap: .004, flickArea: .02, gapArea: .02, hang: .15, hangPart: .3 };
 // 本来就不落地的：名字（自己和上层节点的）对上就不查“浮”，每条写理由
 export const AIRBORNE = [

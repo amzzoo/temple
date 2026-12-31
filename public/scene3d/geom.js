@@ -17,6 +17,7 @@ export function orbit(target, yaw, pitch, dist) {
 }
 // 刚从尽头的入口进来：背对那个入口，看向里面。附近没有入口（例如重新整理）就照旧看向北。物件写了 seen：直线这么多米以内都算附近（带子比较远、或路会转弯）
 export function arrivalYaw(at, w) {
+  if (w.spawn?.yaw !== undefined && Math.hypot(w.spawn.x - at.x, w.spawn.z - at.z) < (w.spawn.r || 0) + 1) return w.spawn.yaw; // 没有出口的地方（九色鹿本生）：到达点自己写朝哪边看
   const set = Object.values(w.objects).find((o) => o.edge && o.yaw !== undefined && Math.hypot(o.x - at.x, o.z - at.z) < 12); if (set) return set.yaw; // 斜的路：地图自己写朝哪边看
   const far = (o) => (o.seen ? Math.hypot(o.x - at.x, o.z - at.z) : o.hd > o.hw ? (Math.abs(o.z - at.z) <= o.hd ? Math.abs(o.x - at.x) : 99) : Math.abs(o.x - at.x) <= o.hw ? Math.abs(o.z - at.z) : 99);
   const near = Object.values(w.objects).filter((o) => o.edge && far(o) < (o.seen || 12)).sort((a, b) => far(a) - far(b))[0];

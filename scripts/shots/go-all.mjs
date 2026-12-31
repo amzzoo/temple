@@ -1,6 +1,6 @@
 // 每一处都用 ?go= 直接打开，拍「刚看到地面」「全部到齐」；再看小份人物换成整份的前后，和限速时须弥山怎么一批一批出来（#758）。一趟约 6 分钟
 //   MAX_PER_IP=100 node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12" <out.png> "__js.S.status==='live'" 40 scripts/shots/go-all.mjs [地图,地图… | all | swap | slow]（地图@22 是夜里，地图~low 是手机画质）
-const ALL = 'nalanda mountain bamboo jeta gijjhakuta foguang samye jingshansong mogao songyue songyue~low sanchi sanchi~low ajanta ajanta~low toshodaiji toshodaiji~low borobudur borobudur~low thaiforest thaiforest~low sumeru naga trayastrimsa yama tushita nirmanarati paranirmita nalanda@22 mountain@22 bamboo@22'.split(' ');
+const ALL = 'nalanda mountain bamboo jeta gijjhakuta foguang samye jingshansong mogao songyue songyue~low sanchi sanchi~low ajanta ajanta~low toshodaiji toshodaiji~low borobudur borobudur~low thaiforest thaiforest~low deerking deerking~low sumeru naga trayastrimsa yama tushita nirmanarati paranirmita nalanda@22 mountain@22 bamboo@22'.split(' ');
 export default async function ({ app, ev, send, until, shot, sleep, port, args: [only] }) {
   const T0 = Date.now(), hard = T0 + 440000, held = new Map(), was = app.server.listeners('request'); // 扣住几个档，放行才送
   app.server.removeAllListeners('request'); app.server.on('request', (q, s) => { const pass = () => was.forEach((f) => f.call(app.server, q, s)), k = [...held.keys()].find((n) => q.url.includes(n)); k ? held.get(k).push(pass) : pass(); });

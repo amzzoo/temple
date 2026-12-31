@@ -23,8 +23,8 @@ test('所有场景和服务器登记的地图一样，每处一次；出口都�
   await new Promise((r) => app.server.once('listening', r));
   try { assert.deepEqual([...all].sort(), Object.keys(app.room.maps).sort()); } finally { await app.stop(); }
   assert.ok(all.every(rules.isMap)); assert.equal(new Set(all).size, all.length);
-  for (const [id, w] of Object.entries(worlds)) { const ks = exitKeys(w); assert.ok(ks.length, id); for (const k of ks) assert.ok(all.includes(w.objects[k].to), k); }
-  assert.deepEqual(placesOf(['naga', 'newplace']).map((g) => g.maps), [[], ['newplace'], ['naga'], []]); // 新加的场景不会漏
+  for (const [id, w] of Object.entries(worlds)) { const ks = exitKeys(w); assert.ok(ks.length || id === 'deerking', id); /* 九色鹿本生：经没说在哪里讲，只从导航进出 */ for (const k of ks) assert.ok(all.includes(w.objects[k].to), k); }
+  assert.deepEqual(placesOf(['naga', 'newplace']).map((g) => g.maps), [[], [], ['newplace'], ['naga'], []]); // 新加的场景不会漏
 });
 
 test('每种语言：标题、分组都有自己的字', () => {

@@ -44,10 +44,8 @@ export function buildDeerKing() {
   return {
     map: DEERKING_ID,
     walk: [...shore, [41.5, -12], [41.5, -3], [37, 4], [30, 9.5], [21, 13], [10, 14.4], [-4, 14.6], [-16, 14], [-26, 11.5], [-35, 7], [-43, 0], [-48, -8], [-50, -15], [-50, -22]],
-    spawn: { x: -42.6, z: -20.2, r: 1.1 },
-    // 西头溯着河走就离开（edge：没有牌子）。接哪一处由窗口1 定，这里先写灵鹫山（同在恒河中游，设计）
-    objects: { toGijjhakuta: { x: -48.9, z: -18.6, hw: .7, hd: 2.8, to: 'gijjhakuta', edge: true } },
-    arrive: { gijjhakuta: { x: -42.6, z: -20.2, r: 1.1 } },
+    spawn: { x: -42.6, z: -20.2, r: 1.1, yaw: 5.2 },
+    objects: {}, // 没有出口：三本经都没说佛在哪里讲这个故事，不好说它和哪一处相连，只从导航进来、出去
     stops: [{ key: 'drink', x: -37, z: -20.8 }, { key: 'rescue', x: -20, z: -21.4 }, { key: 'bow', x: -6.6, z: -11 }, { key: 'sleep', x: 6.4, z: -4.8 }, { key: 'king', x: 24.8, z: -3.2 }, { key: 'scroll', x: 1.5, z: 11.6 }],
     blocks, regions: {}, courts: 0, zones: { shore: { x0: -48, x1: 18, z0: -28, z1: 0 }, king: { x0: 18, x1: 42, z0: -20, z1: 3 }, ridge: { x0: -26, x1: 24, z0: 7, z1: 15 } },
   };

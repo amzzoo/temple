@@ -22,6 +22,7 @@ import { buildThaiForest, THAI_ID } from './thaiforest.js';
 import { buildNirmanarati, NIRMANA_ID } from './nirmanarati.js';
 import { buildParanirmita, PARA_ID } from './paranirmita.js';
 import { buildVaidurya, VAIDURYA_ID } from './vaidurya.js';
+import { buildDeerKing, DEERKING_ID } from './deerking.js';
 import { buildWorld } from './world.js';
 import { buildBamboo, BAMBOO_ID } from './bamboo.js';
 
@@ -62,7 +63,7 @@ export const GO_MS = 3000;          // 传送（#414 go{map}）：每人这么�
 // 载入 WORLD 的人看到的永远是最新的（ES 模块的 live binding）；用它算出东西存起来的（room.js 的障碍外框……）要自己看 WORLD 有没有换。
 export let WORLD = buildWorld();
 // 换地图（#414）：浏览器到了竹林精舍就把 WORLD 换成竹林（room.js 的几何、画面的模组都读 WORLD）；服务器每张图有自己的 world，不靠这个
-const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta], [TUSHITA_ID, buildTushita], [GIJJHAKUTA_ID, buildGijjhakuta], [FOGUANG_ID, buildFoguang], [SAMYE_ID, buildSamye], [JINGSHANSONG_ID, buildJingshansong], [NIRMANA_ID, buildNirmanarati], [PARA_ID, buildParanirmita], [VAIDURYA_ID, buildVaidurya], [MOGAO_ID, buildMogao], [SONGYUE_ID, buildSongyue], [SANCHI_ID, buildSanchi], [AJANTA_ID, buildAjanta], [TOSHODAIJI_ID, buildToshodaiji], [BOROBUDUR_ID, buildBorobudur], [THAI_ID, buildThaiForest]]);
+const BUILD = new Map([[MOUNTAIN_ID, buildMountain], [BAMBOO_ID, buildBamboo], [SUMERU_ID, buildSumeru], [TRAYA_ID, buildTrayastrimsa], [YAMA_ID, buildYama], [NAGA_ID, buildNaga], [JETA_ID, buildJeta], [TUSHITA_ID, buildTushita], [GIJJHAKUTA_ID, buildGijjhakuta], [FOGUANG_ID, buildFoguang], [SAMYE_ID, buildSamye], [JINGSHANSONG_ID, buildJingshansong], [NIRMANA_ID, buildNirmanarati], [PARA_ID, buildParanirmita], [VAIDURYA_ID, buildVaidurya], [MOGAO_ID, buildMogao], [SONGYUE_ID, buildSongyue], [SANCHI_ID, buildSanchi], [AJANTA_ID, buildAjanta], [TOSHODAIJI_ID, buildToshodaiji], [BOROBUDUR_ID, buildBorobudur], [THAI_ID, buildThaiForest], [DEERKING_ID, buildDeerKing]]);
 export const isMap = (id) => id === 'nalanda' || BUILD.has(id); // 登记过的地图
 export function setWorld(opts = {}) { WORLD = (BUILD.get(opts.map) || (() => buildWorld(opts)))(); return WORLD; }
 
