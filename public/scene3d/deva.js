@@ -15,7 +15,7 @@ const K = KIND, LAST = MORE + 1;
 const f = (v) => (Number.isInteger(v) ? v + '.' : String(v)), vec = (c) => `vec3(${c.map(f).join(',')})`;
 const TABLE = `uniform highp sampler2D pal; uniform float who; vec4 row(int i){ return texelFetch(pal,ivec2(i,int(who+.5)),0); }`;
 
-const VERT = `attribute vec4 mark, bone, weight; attribute vec3 rest; ${TABLE} uniform highp sampler2D parts;
+const VERT = `attribute vec4 mark, bone, weight; attribute vec3 rest; uniform vec2 lift; ${TABLE} uniform highp sampler2D parts;
 varying vec3 vP, vRest, vR0, vR1, vR2, wpos; flat varying vec3 vCol, vB; flat varying vec4 vPar, vRect; flat varying float vKind; varying float vHem;
 vec4 part(int i){ return texelFetch(parts,ivec2(i,int(mark.x+.5)),0); }`;
 const POSE = `vec4 k0=vec4(0.), k1=vec4(0.), k2=vec4(0.); float drape=0., skirtly=0.;
@@ -30,7 +30,7 @@ const PLACE = `vec4 still=vec4(position,1.), now=row(${MORE}), here=row(${LAST})
 vHem=transformed.y-here.z;`;
 const WORLD = `#include <project_vertex>
 wpos=(modelMatrix*vec4(transformed,1.)).xyz;
-if(cloth&&vPar.z>.5&&position.y>1.02){ vec4 q=projectionMatrix*vec4(mvPosition.xyz*(1.-(vPar.z>.9?.085:.02)/length(mvPosition.xyz)),1.); gl_Position.z=q.z/q.w*gl_Position.w; } // 披帛搭在衣外面：往镜头让两厘米多，不和袖子抢`;
+if(cloth&&vPar.z>.5&&position.y>1.02){ vec4 q=projectionMatrix*vec4(mvPosition.xyz*(1.-(vPar.z>.9?lift.x:lift.y)/length(mvPosition.xyz)),1.); gl_Position.z=q.z/q.w*gl_Position.w; } // 披帛搭在衣外面：往镜头让两厘米多（光着臂的天子四厘米），不和袖子抢`;
 
 const HAIRLINE = [[-.12, .010], [-.050, .016], [-.022, .034], [-.006, .062], [-.002, .098], [.008, .118], [.026, .121], [.034, .110], [.037, .086], [.043, .086], [.050, .110], [.060, .134], [.074, .152], [.088, .168], [.135, .176]]; // 发际从侧面看的 [前后, 高低]：后颈、耳后、鬓角、太阳穴、额（draft.py 的 LINE）
 const round = (l) => [l[0], ...l.slice(1).flatMap((b, i) => [.25, .75].map((t) => [0, 1].map((k) => +(l[i][k] * (1 - t) + b[k] * t).toFixed(5)))), l.at(-1)], EDGE = round(HAIRLINE);
@@ -114,12 +114,13 @@ export function partTable(parts, look) { // 件表：什么料、颜色（格子
   const o = new Float32Array(parts.length * 16), of = (c) => (typeof c === 'string' ? look[c] : Array.isArray(c) ? c : [0, 0, 0]);
   parts.forEach(([kind, c, b, par, rect], i) => o.set([kind, ...of(c), ...of(b), 0, ...par, ...rect], i * 16)); return o;
 }
+const DULL = '\n#ifndef USE_ENVMAP\nmetalnessFactor*=.28; roughnessFactor=mix(roughnessFactor,.46,step(.05,metalnessFactor));\n#endif\n'; // 场景没有环境反光（兜率天、龙宫）：金属没有东西可照会发黑，改成金漆那样
 function material(shared, own, air) {
   const m = new T.MeshStandardMaterial({ side: T.DoubleSide }); m.name = 'deva';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, own);
     s.vertexShader = VERT + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', POSE).replace('#include <begin_vertex>', PLACE).replace('#include <project_vertex>', WORLD);
-    s.fragmentShader = (air?.head ?? '') + '\n' + s.fragmentShader.replace('void main() {', LOOK + KINDS + 'void main() {').replace('#include <map_fragment>', 'deva(); diffuseColor.rgb=dCol;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=dRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=dMetal;')
+    s.fragmentShader = (air?.head ?? '') + '\n' + s.fragmentShader.replace('void main() {', LOOK + KINDS + 'void main() {').replace('#include <map_fragment>', 'deva(); diffuseColor.rgb=dCol;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=dRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=dMetal;' + DULL)
       .replace('#include <normal_fragment_maps>', NORMAL).replace('#include <aomap_fragment>', LIGHT).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (air?.body ?? '')).replace(air ? '#include <fog_fragment>' : '@', '');
   };
   m.customProgramCacheKey = () => 'deva' + (air ? '-air' + (air.name ?? '') : ''); return m;
@@ -128,7 +129,7 @@ function heldMaterial(shared, at, air) {
   const m = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true }); m.name = 'deva-things';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { pal: shared.pal, who: { value: at } }); s.vertexShader = `attribute vec2 which; varying vec3 wpos; varying float vMetal; ${TABLE}\n` + s.vertexShader.replace('#include <beginnormal_vertex>', 'int b=int(which.x+.5)*3; vMetal=which.y; vec4 k0=row(b), k1=row(b+1), k2=row(b+2); vec3 objectNormal=vec3(dot(k0.xyz,normal),dot(k1.xyz,normal),dot(k2.xyz,normal));').replace('#include <begin_vertex>', 'vec4 still=vec4(position,1.); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still));').replace('#include <project_vertex>', '#include <project_vertex>\nwpos=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = (air?.head ?? '') + '\n' + 'varying vec3 wpos; varying float vMetal;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.62,.34,vMetal);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMetal;').replace('#include <aomap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (air?.body ?? '')).replace(air ? '#include <fog_fragment>' : '@', '');
+    s.fragmentShader = (air?.head ?? '') + '\n' + 'varying vec3 wpos; varying float vMetal;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.62,.34,vMetal);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMetal;' + DULL).replace('#include <aomap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (air?.body ?? '')).replace(air ? '#include <fog_fragment>' : '@', '');
   };
   m.customProgramCacheKey = () => 'deva-things' + (air ? '-air' + (air.name ?? '') : ''); return m;
 }
@@ -149,7 +150,7 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
   async function dressUp(k, deck, d, lod, level) {
     const g = person(deck, d.look.who, level), o = new T.BufferGeometry(), at = deck.head, mark = at.marks[d.look.who], table = nearest(partTable(g.parts, d.look), 4, g.parts.length); spent.push(table);
     o.setIndex(new T.BufferAttribute(g.index, 1)); o.setAttribute('position', new T.BufferAttribute(g.position, 3)); o.setAttribute('normal', new T.BufferAttribute(g.normal, 4, true)); o.setAttribute('rest', new T.BufferAttribute(g.rest, 3)); for (const n of ['mark', 'bone', 'weight']) o.setAttribute(n, new T.BufferAttribute(g[n], 4));
-    const v = (value) => ({ value }), own = { folds: k.folds, parts: v(table), who: v(d.i), faceAt: v(new T.Vector4(...at.faces[d.look.who])), look: v(new T.Vector4(...mark.x, d.look.beard ?? 0, 0)), mouth: v(new T.Vector2(mark.m, 0)), ball: v(new T.Vector3(...mark.ball)), bend: v(new T.Vector3(...mark.bend)), up: v(mark.up), dn: v(mark.dn), band: v((d.look.band ?? BAND).map((c) => new T.Vector3(...c))), weave: v(d.look.weave ?? WEAVE), lady: v(/^(woman|naga)/.test(d.look.who) ? 1 : 0) };
+    const v = (value) => ({ value }), own = { folds: k.folds, lift: { value: new T.Vector2(k.sex === 'lord' ? .042 : .0229, .0054).multiplyScalar(TALL) }, parts: v(table), who: v(d.i), faceAt: v(new T.Vector4(...at.faces[d.look.who])), look: v(new T.Vector4(...mark.x, d.look.beard ?? 0, 0)), mouth: v(new T.Vector2(mark.m, 0)), ball: v(new T.Vector3(...mark.ball)), bend: v(new T.Vector3(...mark.bend)), up: v(mark.up), dn: v(mark.dn), band: v((d.look.band ?? BAND).map((c) => new T.Vector3(...c))), weave: v(d.look.weave ?? WEAVE), lady: v(/^(woman|naga)/.test(d.look.who) ? 1 : 0) };
     const mesh = new T.Mesh(o, material(shared, own, air)); Object.assign(mesh, { name: `deva-${d.who}-${lod}`, frustumCulled: false, castShadow: false, receiveShadow: false }); mesh.raycast = () => {}; await rest(); d.sets[lod] = await warm(mesh);
   }
   async function fetchSex(k) { // 中、远两档和贴图
