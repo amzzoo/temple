@@ -14,6 +14,7 @@ const made = [];
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'jingshan-opstats-')); made.push(d); return d; };
 after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (what, ok) => { const t0 = Date.now(); while (!await ok()) { if (Date.now() - t0 > 30000) assert.fail('等不到：' + what); await sleep(30); } }; // 机器忙时几百毫秒够不够说不准：等到真的发生，不固定睡
 const lines = (dir) => fs.readdirSync(dir).filter((n) => n.endsWith('.jsonl')).sort().flatMap((n) => fs.readFileSync(path.join(dir, n), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 
 test('#282 活动：在线的人分成互斥的四类（暂离 > 静坐 > 走动 > 站着），宽限期里的另外数，动作另外数、过期的不算', () => {
@@ -139,12 +140,13 @@ test('#282 服务器：每个周期写一行，事件次数和此刻的人数对
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': '10.9.8.7' } });
   await new Promise((r) => ws.on('open', r));
   ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token }));
-  await sleep(150);
+  await until('进寺', () => app.room.people.size === 1);
   ws.send(JSON.stringify({ t: 'do', a: 'gassho' }));
   ws.send(JSON.stringify({ t: 'do', a: 'gassho' })); // 冷却中：被拒
   ws.send(JSON.stringify({ t: 'do', a: 'nonsense' }));
   const ws2 = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'X-Forwarded-For': '10.9.8.7' } }); ws2.on('error', () => {}); // 同一个 IP 第二个：bye:busy
-  await sleep(900);
+  const parts = ['reindex', 'apply', 'diffs', 'w.replay', 'w.update', 'w.near'], written = () => { try { return lines(statDir); } catch { return []; } }; // 正写到一半的一行读不完整：下一次再看
+  await until('每一样都记进档案', () => { const all = written(), has = (k) => all.some((l) => l.counts[k]); return has('bye.busy') && has('no.gassho.cooldown') && all.some((l) => l.at.online?.max === 1) && parts.every((k) => all.some((l) => l.timings[k])); });
   const h = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
   assert.ok(h.opstats.records >= 1, '记了几行'); assert.equal(h.opstats.failures, 0); assert.equal(h.opstats.source, 'live');
   ws.close(); await app.stop();
@@ -157,7 +159,7 @@ test('#282 服务器：每个周期写一行，事件次数和此刻的人数对
   // 关机那一刻最后一行可能刚好写满，就不是 partial（#655 的 CI 撞上过）；一定会写 partial 的情况在上面「写档」那个测试里，时间是给定的
   for (const l of all) assert.equal(!!l.partial, l.end - l.start < 299, `不满一个周期的才标 partial：${l.end - l.start} ms`);
   const keys = new Set(all.flatMap((l) => Object.keys(l.timings)));
-  for (const k of ['reindex', 'apply', 'diffs', 'w.replay', 'w.update', 'w.near']) assert.ok(keys.has(k), `分项计时 ${k}（#282 第二步）`);
+  for (const k of parts) assert.ok(keys.has(k), `分项计时 ${k}（#282 第二步）`);
   for (const l of all) { assert.equal(l.source, 'live'); assert.ok(l.end > l.start); assert.equal(l.machine.cpus, os.cpus().length); assert.match(l.cfgRev, /^[0-9a-f]{12}$/); }
   for (const s of [token, '10.9.8.7', ...app.room.people.keys()]) assert.equal(text.includes(s), false, `档案里没有 ${s}`);
 });
