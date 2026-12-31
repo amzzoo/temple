@@ -13,6 +13,8 @@
 #   ... -Names server -StateDir C:/Users/User/.claude/w1-server/watch -PendingPath C:/Users/User/.claude/w1-server/todo.txt
 #
 # 输出 / pending.txt 每行：时间<TAB>类型<TAB>链接<TAB>摘要
+# 多久查一次：10 秒（维护者 2026-12-31 定，原来 300 秒）；是上一轮查完以后再等 10 秒。连续失败就退避 10 → 30 → 60 秒，查通了回到 10 秒。
+# 失败的记录：log 只记开始失败、每满 10 分钟一次、恢复；连续失败满 10 分钟才写一行 watch-error 进待办叫人（断网一两分钟不叫）。
 # 第一次运行（没有 .watch/seen.json）只记下现有的东西，不报告。
 # 两个仓库（#510 Fable 7386538481）：-Repo 可以给多个（逗号隔开），同一个进程轮流查，pid、心跳、叫醒都只有一份。
 #   amzzoo/temple 的 seen 键和 since 照旧（旧的 seen.json 不用重记）；别的仓库键前面加「仓库|」，since 记在 repos 里。
@@ -23,7 +25,8 @@ param(
   [switch]$Status,
   [switch]$Stop,
   [string]$Done,
-  [int]$IntervalSec = 300,
+  [int]$IntervalSec = 10,          # 查完一轮以后等几秒（维护者 2026-12-31）
+  [double]$AlertMin = 10,          # 连续失败满几分钟才叫人
   [string]$Repo = 'amzzoo/temple,amzzoo/temple-front',
   [string]$Milestone = '',         # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
   [string]$StateDir = '',          # seen.json、pid、心跳、log 放哪里；空 = 仓库的 .watch（窗口1 前端那一份）
@@ -147,6 +150,13 @@ function WaitedPrs([string[]]$lines, [string]$repo) {
     }
   }
   return $set
+}
+
+# 连续失败 $n 次以后等几秒：平常的 1、3、6 倍（10 → 30 → 60），最多 60 秒；间隔本来就比 60 秒长的照原来的间隔
+function WaitSec([int]$n, [int]$every) {
+  if ($n -le 0) { return $every }
+  $x = if ($n -eq 1) { 1 } elseif ($n -eq 2) { 3 } else { 6 }
+  return [Math]::Max($every, [Math]::Min(60, $every * $x))
 }
 
 if ($SelfTest) {
@@ -283,6 +293,12 @@ if ($SelfTest) {
       $all += ,$c
       if ((IsFromMe $c[0]) -ne $c[$set[1]]) { $bad++; Write-Output "FAIL 自己写的 $($set[1]) 期望 $($c[$set[1]])：$($c[0])" }
     }
+  }
+  # 失败退避：连续失败几次、平常的间隔、等几秒
+  foreach ($c in @(@(0, 10, 10), @(1, 10, 10), @(2, 10, 30), @(3, 10, 60), @(50, 10, 60), @(3, 5, 30), @(3, 300, 300))) {
+    $all += ,$c
+    $got = WaitSec $c[0] $c[1]
+    if ($got -ne $c[2]) { $bad++; Write-Output "FAIL 退避：连续失败 $($c[0]) 次、间隔 $($c[1]) 秒，期望 $($c[2]) 得到 $got" }
   }
   Write-Output "selftest: $($all.Count - $bad)/$($all.Count) ok"
   exit $(if ($bad) { 1 } else { 0 })
@@ -448,7 +464,7 @@ function SaveSeen($seen) {
 }
 
 [IO.File]::WriteAllText($PidFile, "$PID", $Utf8)
-$fails = 0
+$fails = 0; $failAt = $null; $logged = 0; $alerted = $false   # 连续失败几次、从什么时候开始、log 记到第几个 10 分钟、叫过人没有
 while ($true) {
   try {
     $seen = LoadSeen
@@ -468,19 +484,23 @@ while ($true) {
       [Console]::Out.Flush()
     }
     [IO.File]::WriteAllText($BeatFile, (Now), $Utf8)
-    $fails = 0
+    if ($fails) { Log "恢复：之前连续失败 $fails 次，共 $([int]((Get-Date) - $failAt).TotalMinutes) 分钟" }
+    $fails = 0; $failAt = $null; $logged = 0; $alerted = $false
     if ($Once -or ($ExitOnFind -and $found.Count)) { break }
   } catch {
     $fails++
-    Log "检查失败（连续 $fails 次）：$($_.Exception.Message)"
-    if ($fails -eq 3) {   # 连续失败要让人知道，不能悄悄停摆
-      $l = "$(Now)`twatch-error`t$LogFile`t连续 3 次检查失败：$(Short $_.Exception.Message)"
+    if (-not $failAt) { $failAt = Get-Date }
+    $mins = ((Get-Date) - $failAt).TotalMinutes
+    if ($fails -eq 1 -or [Math]::Floor($mins / 10) -gt $logged) { $logged = [Math]::Floor($mins / 10); Log "检查失败（连续 $fails 次）：$($_.Exception.Message)" }
+    if (-not $alerted -and $fails -ge 3 -and $mins -ge $AlertMin) {   # 一直失败要让人知道，不能悄悄停摆；断网一两分钟不叫
+      $alerted = $true
+      $l = "$(Now)`twatch-error`t$LogFile`t连续 $fails 次、$([int]$mins) 分钟检查失败：$(Short $_.Exception.Message)"
       [IO.File]::AppendAllText($PendingFile, "$l`n", $Utf8)
       [Console]::Out.WriteLine($l); [Console]::Out.Flush()
       if ($ExitOnFind) { break }
     }
     if ($Once) { exit 1 }
   }
-  Start-Sleep -Seconds $IntervalSec
+  Start-Sleep -Seconds (WaitSec $fails $IntervalSec)
 }
 Remove-Item $PidFile -ErrorAction SilentlyContinue
