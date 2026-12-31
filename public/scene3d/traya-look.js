@@ -80,7 +80,7 @@ vSwap=vec2(-999.);
 export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = null }) { // heroes：走近时有高精度的可以换（hero.js）；haze：别处借用（须弥山顶的宫城）时换成那里的空气
   const near = { near: { value: tex.near }, nearArea: { value: area }, grain: { value: tex.noise } };
   const wrap = (m, key, vary, change) => { // 每一种都要：位置、换细粗、雾
-    const swapped = heroes && ['stone', 'leaf', 'bloom'].includes(key);
+    const swapped = heroes && ['stone', 'leaf'].includes(key);
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { peek, clock }, near);
       s.vertexShader = 'attribute vec2 swap; varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek;\n' + vary[0] + s.vertexShader.replace('#include <begin_vertex>', (vary[1] ? '#include <begin_vertex>\n' + vary[1] + PLACE.replace('#include <begin_vertex>', '') : PLACE) + (m.userData.plain ? '\nvSwap=vec2(-999.);' : SWAP_VERTEX));
@@ -91,7 +91,7 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = n
     };
     m.customProgramCacheKey = () => 'traya-' + key + (swapped ? '-hero' : ''); m.userData.fades = !!swapped; return m;
   };
-  const jewel = (key, sway) => {
+  const jewel = (key, sway, sheer) => { // sheer：自己亮多少（红绿蓝）、当成金属的几成
     const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide });
     wrap(m, key, ['attribute vec2 pat; attribute vec3 mark; flat varying vec3 vMark; varying vec2 vPat;\n', sway], (s) => {
       s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `vColor=vec4(color.rgb,1.); vMark=mark; vPat=pat;
@@ -105,7 +105,8 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = n
     });
     fin.dress(m, sway ? { bump: 0, glow: .22, tag: key } : { tag: 'traya', cast: true });
     if (sway) { // 金叶、银叶、花瓣都薄，光透得过来：自己亮一点，和走近时换上的（#783）一样亮，只加明暗、不改颜色。bloom 是昼度树的花云：是花，不当成金（不然黄的发橄榄绿），自己带光（「花色遍照」）
-      const was = m.onBeforeCompile, bloom = key === 'bloom'; m.onBeforeCompile = (s, r) => { was.call(m, s, r); if (bloom) s.fragmentShader = s.fragmentShader.replace('float metalnessFactor=', 'float metalnessFactor=0.*'); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*${bloom ? 'vec3(.56,.46,.44)' : '.36'};\n#include <opaque_fragment>`); };
+      const was = m.onBeforeCompile, uSheer = { value: new T.Vector4(...sheer) }; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uSheer = uSheer; // 叶和花云同一个着色器，差别在 uniform 里，不多编一次
+        s.fragmentShader = 'uniform vec4 uSheer;\n' + s.fragmentShader.replace('float metalnessFactor=', 'float metalnessFactor=uSheer.w*').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*uSheer.rgb;\n#include <opaque_fragment>'); };
     }
     return m;
   };
@@ -157,7 +158,7 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = n
   const net = new T.MeshStandardMaterial({ map: tex.net, alphaTest: .35, side: T.DoubleSide, roughness: .35, metalness: .3, emissive: 0x6b4c18, emissiveIntensity: .6 }); net.userData.plain = true; wrap(net, 'net', ['', '']);
   ground.userData.plain = water.userData.plain = true;
   const sway = 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(.4,position.y);\n';
-  return { ground, water, flower, net, stone: jewel('stone', ''), leaf: jewel('leaf', sway), get bloom() { return this.petals ??= jewel('bloom', sway); } }; // bloom：只有忉利天用，要到才做
+  return { ground, water, flower, net, stone: jewel('stone', ''), leaf: jewel('leaf', sway, [.36, .36, .36, 1]), get bloom() { return this.petals ??= jewel('leaf', sway, [.56, .46, .44, 0]); } }; // bloom：只有忉利天用，要到才做
 }
 export const PLAN = 224; // 地面图从正中往四边各盖多少米
 
