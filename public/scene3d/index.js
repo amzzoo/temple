@@ -152,6 +152,7 @@ export function createScene3D(cv, opts) {
   // 新院落（temple-front#143）：第一帧以后一帧建一件，建好才换上；restyled = 建好而且开着
   const courtyards = createCourtyards(scene, WORLD, effects);
   const vihara = createVihara(scene, WORLD, { heightAt: effects.heightAt, lampLight: effects.lampLightMap.uniforms, low: mobile }); // 三层砖砌的僧房院、平顶的大殿（#788）
+  if (vihara) for (const m of new Set((effects.temple.cushions ? [...effects.temple.cushions.meshes, effects.temple.cushions.mats] : []).filter(Boolean).map((o) => o.material))) vihara.shade(m); // 蒲团越往殿里越暗，和地面接得上
   let restyled = false;
   for (const b of blockList()) {
     if (b.kind === 'water') { scene.add(flat(b.poly, 0.03, COL.water)); continue; }
@@ -432,7 +433,7 @@ export function createScene3D(cv, opts) {
     if (hour) applySky(hour());
     // 后台 scene.lamps（temple-front#146）：大家一起的灯光亮度，乘在访客自己的「画面设定」上；供灯、上香的光也一起
     const lampK=S.lampAmount??1,lampOptions=brighter(effects.lampOptions,lampK),lampLight=brighter(effects.lampLight,lampK),lampHalo=brighter(effects.lampGlow,lampK);
-    if(palette)courtyards?.update(focus,{dir:palette.sunVector,day:palette.weatherDay,clear:lastWeather==='clear',glow:palette.glow,power:lampK,halo:lampHalo,lampLight,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms},look);
+    if(palette)courtyards?.update(focus,{sees:vihara?.sees,dir:palette.sunVector,day:palette.weatherDay,clear:lastWeather==='clear',glow:palette.glow,power:lampK,halo:lampHalo,lampLight,focal:wallView.screenH/(2*Math.tan(camera.fov*Math.PI/360)),tms},look);
     focus.keepRoof=restyled; // 新屋顶盖在原来的位置上：原来的大殿、东讲堂屋顶收起来，走进去也不剖开
     sunShadows.update(focus,effects.sunShadows,Boolean(palette && palette.glow<0.25),effects.shadowResolution,effects.staticShadows,tms);
     { const glow = palette?.glow ?? 0, lit = live ? S.offerings?.lamp?.length ?? 0 : 0, incense = live ? S.offerings?.incense?.length ?? 0 : 0;

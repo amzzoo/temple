@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { HALL, COURT } from '../shared/world.js';
 import { Mason, court, courtSolids, courtRooms, hall, hallSolids, hallRooms, geometry, V, KIND, TINT } from './vihara-form.js';
-import { cloudMap, soilMaterial, viharaMaterial } from './vihara-look.js';
+import { cloudMap, roomShade, soilMaterial, viharaMaterial } from './vihara-look.js';
 import { trees, yard } from './vihara-yard.js';
 export { inCourt } from './paving.js';
 
@@ -38,7 +38,7 @@ export function createVihara(scene, world, { heightAt = () => 0, lampLight = nul
     uniforms.vhCloud.value = yield* cloudMap(); yield;
     for (const depth of [...new Set(places.map((p) => p.depth))]) {
       const shape = court(depth), solids = courtSolids(depth); yield; const big = yield* geometry(shape.big, solids, courtRooms(depth)); yield; const inside = yield* geometry(shape.inside, solids, courtRooms(depth)); yield; const small = yield* geometry(shape.fine, solids), floor = yield* floors(depth, solids); yield;
-      for (const p of places.filter((q) => q.depth === depth)) { put(big, p.id + '-walls', p); yards.push({ mesh: put(inside, p.id + '-inside', p), side: p.side, z: p.z, x: p.side * (COURT.x0 + depth / 2) }); const f = put(small, p.id + '-fine', p); f.castShadow = false; fine.push({ mesh: f, x: p.side * (COURT.x0 + depth / 2), z: p.z, r: depth / 2 });
+      for (const p of places.filter((q) => q.depth === depth)) { put(big, p.id + '-walls', p); yards.push({ id: p.id, mesh: put(inside, p.id + '-inside', p), side: p.side, z: p.z, x: p.side * (COURT.x0 + depth / 2) }); const f = put(small, p.id + '-fine', p); f.castShadow = false; fine.push({ mesh: f, x: p.side * (COURT.x0 + depth / 2), z: p.z, r: depth / 2 });
         const o = put(floor.clone(), p.id + '-floor', p); o.castShadow = false; ground.push({ mesh: o, p, base: Float32Array.from({ length: floor.attributes.position.count }, (_, i) => floor.attributes.position.getY(i)) }); }
       floor.dispose(); yield;
     }
@@ -46,18 +46,29 @@ export function createVihara(scene, world, { heightAt = () => 0, lampLight = nul
     const m = new Mason(); m.slab(HALL.x0 + V.W, HALL.z0 + V.W, HALL.x1 - V.W, HALL.z1 + V.W, .025, 1, TINT.floor, KIND.floor, 1.5); put(yield* geometry(m, solids, hallRooms(HALL)), 'hall-floor').castShadow = false;
     put(yield* yard(world, heightAt), 'shrines'); yield; plants = yield* trees(world, heightAt, uniforms, low); root.add(...plants.meshes); yield;
     // 寺外四面的地、石路边上的沙
-    const wide = new T.Mesh(new T.PlaneGeometry(260, 280).rotateX(-Math.PI / 2), soil); wide.position.set(0, -.035, 10); wide.name = 'land'; const zs = world.walk.map((p) => p[1]), z0 = HALL.z1 + .6, z1 = Math.max(...zs) - 1.2, n = Math.round((z1 - z0) / 1.2), g = new T.PlaneGeometry(1.6, z1 - z0, 2, n).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2), both = mergeSides(g, 2.3); g.dispose(); const a = both.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, heightAt(a.getX(i), a.getZ(i)) + .03); const band = new T.Mesh(both, drift); band.name = 'drift'; band.renderOrder = 1; for (const o of [wide, band]) { o.receiveShadow = true; kept.add(o.geometry); root.add(o); outer.push(o); }
+    const wide = new T.Mesh(new T.PlaneGeometry(260, 280).rotateX(-Math.PI / 2), soil); wide.position.set(0, -.035, 10); wide.name = 'land'; const zs = world.walk.map((p) => p[1]), z0 = HALL.z1 + .6, z1 = Math.max(...zs) - 1.2, n = Math.round((z1 - z0) / 1.2), g = new T.PlaneGeometry(1.6, z1 - z0, 2, n).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2), both = mergeSides(g, 2.3); g.dispose(); const a = both.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, heightAt(a.getX(i), a.getZ(i)) + .03); const band = new T.Mesh(both, drift); band.name = 'drift'; band.renderOrder = 1; const field = new T.Mesh(yield* lawn(), soil); field.name = 'lawn'; lawnMesh = field; for (const o of [wide, field, band]) { o.receiveShadow = true; kept.add(o.geometry); root.add(o); outer.push(o); }
   }
   // 砖地贴着地势；地势的设定改了就重贴
-  let fitted = null; const fit = (v) => { if (fitted === v) return; fitted = v; for (const { mesh, p, base } of ground) { const a = mesh.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, base[i] + heightAt(p.side * (COURT.x0 + a.getX(i)), p.z + p.side * a.getZ(i))); a.needsUpdate = true; mesh.geometry.computeBoundingSphere(); } };
-  let steps = build(), plants = null, bare = null;
+  let fitted = null; const fit = (v) => { if (fitted === v) return; fitted = v; { const g = lawnMesh.geometry, a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, heightAt(a.getX(i), a.getZ(i))); a.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); } for (const { mesh, p, base } of ground) { const a = mesh.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, base[i] + heightAt(p.side * (COURT.x0 + a.getX(i)), p.z + p.side * a.getZ(i))); a.needsUpdate = true; mesh.geometry.computeBoundingSphere(); } };
+  // 地：比原来的地面疏的格子（1.4 米），院里、殿里不铺
+  function* lawn() {
+    const xs = world.walk.map((p) => p[0]), zs = world.walk.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), nx = Math.round((x1 - x0) / 1.4), nz = Math.round((z1 - z0) / 1.4), P = [], N = [], ix = [], X = (i) => x0 + (x1 - x0) * i / nx, Z = (j) => z0 + (z1 - z0) * j / nz;
+    const inside = (x, z) => places.some((p) => { const d = x * p.side - COURT.x0; return d > .1 && d < p.depth - .1 && Math.abs(z - p.z) < V.half; }) || x > HALL.x0 && x < HALL.x1 && z < HALL.z1;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { P.push(X(i), 0, Z(j)); N.push(0, 1, 0); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => inside(X(i + a), Z(j + b)))) continue; const a = j * (nx + 1) + i, b = a + nx + 1; ix.push(a, b, b + 1, a, b + 1, a + 1); }
+    yield; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(ix); return g;
+  }
+  let steps = build(), plants = null, lawnMesh = null, laid = null;
   return {
     root, material, soil, get ready() { return !steps; },
     // 一帧做 6 毫秒；做好的那一刻回 true
     step(ms = 6) { if (!steps) return false; const t = performance.now(); do if (steps.next().done) { steps = null; root.visible = true; return true; } while (performance.now() - t < ms); return false; },
     update(eye, sky, light, relief = 0, focus = null, tms = 0) { if (steps) return; fit(relief); uniforms.clock.value = tms * .001 % 3600; if (focus) uniforms.peek.value.set(focus.x, focus.y, focus.z, 1); for (const f of fine) f.mesh.visible = Math.hypot(eye.x - f.x, eye.z - f.z) - f.r < (low ? NEAR * .4 : NEAR); for (const y of yards) { const dz = Math.abs(eye.z - y.z), dx = COURT.x0 - eye.x * y.side; y.mesh.visible = eye.y > 9 || Math.hypot(eye.x - y.x, dz) < 30 || dx > 0 && dz < dx * 1.05 + 3; } if (sky) uniforms.vhSky.value.copy(sky); if (light !== undefined) uniforms.vhBounce.value = light; },
     // 地面换成细沙土和草；「地面纹理」关掉就换回原来的纯色
-    lay(ground, on) { if (steps || (on === !!bare && (!on || ground.material === soil))) return; if (on) { bare = ground.material; ground.material = soil; } else { ground.material = bare; bare = null; } for (const o of outer) o.visible = on; },
+    lay(ground, on) { if (steps || laid === on) return; laid = on; ground.visible = !on; for (const o of outer) o.visible = on; },
+    // 从 (x, z) 看得到这座讲堂里面吗；屋里别处建的东西跟着压暗
+    sees: (id) => steps || yards.find((y) => y.id === id)?.mesh.visible !== false,
+    shade: roomShade,
     meshes: () => (root.visible ? root.children.filter((o) => /walls$|inside$/.test(o.name)) : []),
     dispose() { steps = null; scene.remove(root); for (const g of kept) g.dispose(); uniforms.vhCloud.value?.dispose(); material.dispose(); soil.dispose(); drift.dispose(); for (const o of plants?.own || []) o.dispose(); },
   };

@@ -151,7 +151,7 @@ export function court(depth) {
     for (const [a, b] of name === 'gate' ? [[-hu, -3], [3, hu]] : [[-hu, hu]]) { f.box(a, 0, W, b, .32, W + .06, C.deep, K.brick, 'dy'); f.box(a, .32, W, b, .5, W + .03, C.deep, K.brick, 'd'); }
     crest(f, -hu, hu, R + .1, W + .06, V.P);
   }
-  { const back = (f, hu, gap = 0) => { for (const q of gap ? [-1, 1] : [0]) f.wall(q < 0 ? -hu : gap, q < 0 ? -gap : hu, 0, R, [], W - .05, shade(C.lime, .8), K.lime, 6); }; back(face(big, 0, 0, 1, 0), half, 3); back(face(big, L, 0, -1, 0), half); for (const s of [-1, 1]) back(face(big, L / 2, s * half, 0, -s), L / 2); } // 院里没画的时候，从门缝里看到的墙
+  { const back = (f, hu, gap = 0) => { for (const q of gap ? [-1, 1] : [0]) f.wall(q < 0 ? -hu : gap, q < 0 ? -gap : hu, 0, R, [], W - .05, shade(C.lime, .8), K.lime, 6); }; back(face(big, 0, 0, 1, 0), half, 3); back(face(big, L, 0, -1, 0), half, V.door / 2); for (const s of [-1, 1]) back(face(big, L / 2, s * half, 0, -s), L / 2); } // 院里没画的时候，从门缝里看到的墙
   // —— 里面四面：墙、门、廊 ——
   const inner = [[[0, 0, 1, 0], south, 'gate'], [[L, 0, -1, 0], south, 'hall'], [[L / 2, -half, 0, 1], L / 2 - W, 'side'], [[L / 2, half, 0, -1], L / 2 - W, 'side']];
   let seed = 7;

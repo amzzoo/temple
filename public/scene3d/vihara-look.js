@@ -100,3 +100,13 @@ export function soilMaterial(U, lampLight = null, drift = false) {
   };
   m.customProgramCacheKey = () => 'vihara-soil' + (drift ? '-drift' : '') + (lampLight ? '-lamp' : ''); return m;
 }
+
+// 殿里、讲堂里的木作、屏风、蒲团（别处建的，没有烘压暗）：越往里越暗，和墙、地接得上
+export function roomShade(m) {
+  if (!m || m.userData.roomShade) return m; m.userData.roomShade = true; const old = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    old.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vhRoom;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvhRoom=(modelMatrix*q).xyz; }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vhRoom;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      { float ax=abs(vhRoom.x), deep=ax<20.9&&vhRoom.z<-46.1&&vhRoom.y<8.7?(-46.-vhRoom.z)/8.:ax>44.4&&vhRoom.z>-47.6&&vhRoom.y<3.95?(ax-44.4)/4.5:-1.; if(deep>=0.) reflectedLight.indirectDiffuse*=mix(.40,.95,exp(-deep)); }`);
+  }; m.customProgramCacheKey = () => key + '-room'; m.needsUpdate = true; return m;
+}

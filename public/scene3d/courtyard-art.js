@@ -1,5 +1,6 @@
 // 新院落（temple-front#143）：两间讲堂的立面、大殿的山墙和室内、山门、林荫树和花草、远山、花粉。
 // 占地照 shared/world.js（林荫树 shadeTree… 是障碍）；这里只管画面。第一帧画出来以后一帧建一件，全部建好才一起换上。
+import {roomShade} from './vihara-look.js'
 import {PLANTED} from './vihara-yard.js'
 import {foothills} from './ridges.js'
 import * as T from '../vendor/three.module.min.js'
@@ -73,6 +74,7 @@ function* court(scene,region,grove,effects,world,lights){
     dome:new T.SphereGeometry(.5,16,7,0,TAU,0,Math.PI/2),
     cone:new T.CylinderGeometry(.035,.5,1,10),leaf:blade()
   }
+  for(const k of ['leaf','clay'])roomShade(mat[k]);roomShade(solid)
   mat.ember=mat.flame=mat.lantern
   geo.lantern=geo.post;geo.ember=geo.bud;geo.flame=geo.cone
   let baseY=0,batch={},flames=[]
@@ -277,9 +279,9 @@ function* court(scene,region,grove,effects,world,lights){
     }
     // 大殿、讲堂不看距离：一进山门就要看得到（amzzoo/temple#638），看不见的由视锥剔除；山门走远了才收
     accent.visible=look.on&&(!grove||p.z>world.spawn.z-92)
-    env.visible=look.on&&!!region
-    if(sunwash)sunwash.intensity=env.visible?.5+day*1.5+sky.glow*SUNWASH_NIGHT*(sky.power??1):0
-    if(inner)inner.intensity=accent.visible?1.2+day*6+sky.glow*HALL_NIGHT*(sky.power??1):0
+    env.visible=look.on&&!!region&&(sky.sees?.(grove?'lecture2':'lecture1')??true)
+    if(sunwash)sunwash.intensity=look.on&&region?.5+day*1.5+sky.glow*SUNWASH_NIGHT*(sky.power??1):0
+    if(inner)inner.intensity=accent.visible?1+day*3+sky.glow*HALL_NIGHT*(sky.power??1):0
     mat.lantern.color.setScalar(.72+.5*sky.glow)
     for(const g of glows)g.update(look.on?sky.glow:0,sky.halo,sky.focal,sky.tms)
     if(!look.on)return

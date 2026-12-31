@@ -23,8 +23,8 @@ test('人头顶以下没有东西伸进能走的地方', () => {
 test('一步一步建得完，换上以后每帧跑得动；面数在上限里；拆得干净', () => {
   const scene = new T.Scene(), v = createVihara(scene, world, { heightAt: (x, z) => .01 * Math.sin(x + z) }); let n = 0; while (!v.ready && n++ < 9999) { assert.equal(v.root.visible, false); v.step(); }
   assert.ok(v.ready && v.root.visible); v.update({ x: 36, y: 2, z: -4 }, new T.Color(1, 1, 1), 1, {});
-  let faces = 0; for (const o of v.root.children) if (o.visible) faces += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.count ?? 1); assert.ok(faces < 200000, faces + ' 面'); assert.ok(v.root.children.length <= 26);
-  const old = new T.MeshBasicMaterial(), ground = new T.Mesh(new T.PlaneGeometry(), old); v.lay(ground, true); assert.equal(ground.material, v.soil); v.lay(ground, false); assert.equal(ground.material, old);
+  let faces = 0; for (const o of v.root.children) if (o.visible) faces += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.count ?? 1); assert.ok(faces < 200000, faces + ' 面'); assert.ok(v.root.children.length <= 28);
+  const old = new T.MeshBasicMaterial(), ground = new T.Mesh(new T.PlaneGeometry(), old); v.lay(ground, true); assert.equal(ground.visible, false); v.lay(ground, false); assert.equal(ground.visible, true);
   assert.equal(Object.keys(PLANTED).length, 8); for (const s of spots(world).filter((q) => q.tree)) for (const g of [-35, -4]) assert.ok(Math.abs(s.z - g) > 5, s.id + ' 挡在院门前');
   v.dispose(); assert.equal(scene.children.length, 0); assert.ok(viharaBoxes(world).length > 40); assert.equal(COURT.d, V.half * 2);
 });
