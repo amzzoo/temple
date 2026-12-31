@@ -7,6 +7,7 @@ import './_browser-paths.js';
 const T = await import('../public/vendor/three.module.min.js');
 const { createRig, BONES } = await import('../public/scene3d/bhikkhu-motion.js');
 const { createBhikkhus } = await import('../public/scene3d/bhikkhu.js');
+const { MODEL_FILE } = await import('../server/static-routes.js');
 const { PARTS, PARTS_NEAR } = await import('../public/scene3d/bhikkhu-tang.js');
 const file = (n) => readFileSync(new URL('../public/models/bhikkhu-' + n, import.meta.url)), buffer = (n) => { const b = file(n); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const apart = (x, z, poly) => { // 点离多边形多远；里面是 0
@@ -39,6 +40,7 @@ export function monksKeep(name, { MONKS, THINGS, play, FLAT = false }, { blocks,
   });
   test(`${name}：脸都不同；下载 400 KB 以内（唐式的颜色在贴图里，800 KB），手机少一半以上`, () => {
     assert.equal(new Set(MONKS.map((m) => JSON.stringify(m.face))).size, MONKS.length); const kinds = [...new Set(MONKS.map((m) => m.kind))], sum = (l) => l.reduce((n, f) => n + (f.endsWith('.webp') ? file(f).length : gzipSync(file(f)).length), 0), tang = kinds.includes('tang'), rest = kinds.filter((k) => k !== 'tang'), body = (n) => (rest.length ? [n] : []), small = sum([...body('body.bin'), ...rest.flatMap((k) => [k + '.bin', k + '.webp']), ...(tang ? PARTS : [])]), all = small + sum([...body('body-near.bin'), ...rest.map((k) => k + '-near.bin'), ...(tang ? PARTS_NEAR : [])]);
+    for (const n of [...kinds.flatMap((k) => [k + '.bin', k + '-near.bin', k + '.webp']), ...(tang ? [...PARTS, ...PARTS_NEAR] : [])]) assert.match('bhikkhu-' + n, MODEL_FILE, '服务器不放行');
     assert.ok(all < (tang ? 800 : 400) * 1024, `${(all / 1024).toFixed(0)} KB`); assert.ok(small < all / 2, `${(small / 1024).toFixed(0)} KB`);
   });
   test(`${name}：最多画六次；手机不下载细的；看不到大家时不画、不下载；一格不到半毫秒`, async () => {
