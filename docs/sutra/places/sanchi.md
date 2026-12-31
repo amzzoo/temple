@@ -192,4 +192,4 @@ M、C、F 三家的原文单位是英尺，米是我换的【推】。**「已�
 
 先画深度（`prepass`）试过，每处反而慢 0.3–0.5 毫秒，所以不开。手机那一行是同一台电脑开手机画质量的，没有在真手机上量过。
 
-看图：`scripts/shots/sanchi.mjs`；图在 `img/sanchi-*.jpg`。测试：`test/sanchi.test.js`、`test/sanchi-scene.test.js`。
+看图：`scripts/shots/sanchi.mjs`；图在 `img/sanchi-*.jpg`（arrive、eastgate、west 三张是 2026-12-31 改了弧线和石色以后的，别的几张还是改之前的）。测试：`test/sanchi.test.js`、`test/sanchi-scene.test.js`。
