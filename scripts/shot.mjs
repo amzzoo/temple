@@ -7,7 +7,7 @@ const others=execFileSync('powershell',['-NoProfile','-Command',"@(Get-CimInstan
 if(others!=='0'){console.error('已经有一个自动化的 Chrome 在跑，不再开：'+others);process.exit(3);}
 const dir=fs.mkdtempSync(path.join(path.dirname(out),'chr-')), P=3951, C=9351;
 const app=(await import(pathToFileURL(path.join(repo,'server/main.js')))).start({PORT:String(P),HOST:'127.0.0.1',ADMIN_PORT:'off',QUIET:'1',DATA_DIR:dir+'/data'});
-const chr=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--use-angle=d3d11','--no-first-run','--window-size=960,600','--remote-debugging-port='+C,'--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
+const chr=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',[...(process.env.WINDOW?['--window-position=0,0']:['--headless=new']),'--use-angle=d3d11','--no-first-run',process.env.WINDOW?'--window-size=1296,860':'--window-size=960,600','--remote-debugging-port='+C,'--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
 try{
   let t; for(let i=0;i<60&&!t;i++){await sleep(300);try{t=(await(await fetch(`http://127.0.0.1:${C}/json`)).json()).find(x=>x.type==='page');}catch{}}
   const ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise(r=>ws.once('open',r)); let id=0; const w=new Map(), files=new Map(), errs=[], req=new Map(); const T0=Date.now();
