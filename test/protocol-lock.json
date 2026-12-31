@@ -1,9 +1,9 @@
 {
   "protocol": 73,
-  "why": "73 是径山寺的龙王殿：挡路的地方变了；sumeru.js、trayastrimsa.js、tushita.js 只改注释（#788）",
+  "why": "73 是径山寺的龙王殿：挡路的地方变了；龙宫海边能起飞（room.js、naga.js）和旧页面相容；sumeru.js、trayastrimsa.js、tushita.js 只改注释（#788）",
   "files": {
     "shared/rules.js": "ca279b10d0ee9a15ee1faa1b434c29d876a26df11ee0007859549252e374c643",
-    "shared/room.js": "ba66bb7494021989adab6a989e7dd99e5c4e9e6481f550bc13abcb17cfbd60b1",
+    "shared/room.js": "1cfa7f7e9d7637a8b24a778334f445cc773fe88e951c1df7cafed71ddac4db4c",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
@@ -18,7 +18,7 @@
     "shared/sumeru.js": "26d3993371aa5d9538b57f04bd57fbd62c44fd95329c1c418cb3bc28fb3f616b",
     "shared/trayastrimsa.js": "0493945020736b7e76d7ea1fd64d16c495e3b55af39b1b94cd7c009463cddf3d",
     "shared/yama.js": "b1c5a3ce789183390f17a148a3df7386764790d5fcf7fdd1330b2f1662fdb84a",
-    "shared/naga.js": "eef9039ac9635f8dd05e2b040096b42613281e387b0fb9e4e8d79b1174735cc0",
+    "shared/naga.js": "f60555c0673200cc154ca0a3a784df3e3bbde4e7d13154e588aaa421f655281f",
     "shared/jeta.js": "fd1b01c91240c0ac18f60497bd51aad9b38a25ef12c109d627b6d73fd3879e8f",
     "shared/tushita.js": "65e29bb7762aee0c83ef83a6091728f6a6a8323d70374a81e2bae64b5ee3ed1c",
     "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",
