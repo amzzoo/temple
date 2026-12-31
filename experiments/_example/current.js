@@ -12,7 +12,7 @@ function palace(T, lod) {
   const root = new T.Group(), fin = createFinish({}), touch = contactMap(AREA, [], 8), blank = noiseTexture(8), net = netTexture(); // 材质要的贴图：地面图、接触阴影用空的
   const mat = materials({ fin, tex: { noise: noiseTexture(), net, near: touch.map, plan: blank }, peek: { value: new T.Vector4() }, clock: { value: 0 }, area: touch.area });
   const field = createField(root), mesh = field.add('palace', mat.stone, [[sakraPalace(lod), Infinity]], [[0, 0, 0]], [0xd9a441]); // 顶点里要有的 swap、每一座的瓦色由它加
-  root.userData.dispose = () => { root.removeFromParent(); mesh.geometry.dispose(); mesh.dispose(); for (const m of Object.values(mat)) m.dispose(); for (const t of [touch.map, blank, net]) t.dispose(); };
+  root.userData.dispose = () => { root.removeFromParent(); mesh.geometry.dispose(); mesh.dispose(); for (const m of Object.values(mat)) m.dispose?.(); for (const t of [touch.map, blank, net]) t.dispose(); };
   return root;
 }
 export const buildHero = (T) => palace(T, 2);
