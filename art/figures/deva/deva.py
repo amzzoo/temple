@@ -13,14 +13,14 @@ CALM = ('expression/units/caucasian/eye-left-closure', 'expression/units/caucasi
 PEOPLE = {
     'man': {'age': 25, 'muscle': .47, 'weight': .38, 'race': {'caucasian': 6, 'african': .6, 'asian': 3.4}, 'height': 0, 'ideal': .8,
             'head/head-oval': .8, 'head/head-scale-horiz': -.45, 'head/head-fat': -.15, 'eyes/eye-scale': .85, 'eyes/eye-corner2': .35, 'eyes/eye-bag': -.6, 'nose/nose-scale-horiz': -.30, 'nose/nose-width3': -.30, 'nose/nose-greek': .35, 'nose/nose-hump': -.1,
-            'mouth/mouth-angles': .45, 'mouth/mouth-upperlip-volume': .05, 'mouth/mouth-lowerlip-volume': .0, 'mouth/mouth-scale-horiz': -.45, 'mouth/mouth-trans-backward': .35, 'mouth/mouth-laugh-lines': -.2, 'cheek/cheek-bones': -.25, 'cheek/cheek-volume': .40, 'chin/chin-width': -.45, 'chin/chin-prominent': .10, 'chin/chin-height': -.35, 'chin/chin-bones': -.3, 'ears/ear-lobe': .30, 'ears/ear-wing': -.3},
+            'mouth/mouth-angles': .45, 'mouth/mouth-upperlip-volume': .05, 'mouth/mouth-lowerlip-volume': .0, 'mouth/mouth-scale-horiz': -.45, 'mouth/mouth-trans-backward': .35, 'mouth/mouth-laugh-lines': -.2, 'cheek/cheek-bones': -.25, 'cheek/cheek-volume': .40, 'chin/chin-width': .05, 'head/head-square': .30, 'chin/chin-prominent': .20, 'chin/chin-height': -.35, 'chin/chin-bones': .15, 'ears/ear-lobe': .30, 'ears/ear-wing': -.3},
     'woman': {'age': 25, 'muscle': .40, 'weight': .42, 'race': {'caucasian': 6, 'african': .6, 'asian': 3.4}, 'height': 0, 'ideal': .4,
               'head/head-oval': .7, 'head/head-scale-horiz': -.30, 'eyes/eye-scale': .85, 'eyes/eye-corner2': .35, 'eyes/eye-bag': -.6, 'nose/nose-scale-horiz': -.20, 'nose/nose-hump': -.1, 'nose/nose-greek': .25,
               'mouth/mouth-angles': .45, 'mouth/mouth-upperlip-volume': -.05, 'mouth/mouth-lowerlip-volume': -.20, 'mouth/mouth-scale-horiz': -.25, 'mouth/mouth-trans-backward': .60, 'mouth/mouth-laugh-lines': -.2, 'cheek/cheek-bones': -.20, 'cheek/cheek-volume': .30, 'chin/chin-width': -.55, 'chin/chin-height': -.10, 'chin/chin-bones': -.3, 'head/head-invertedtriangular': .30, 'ears/ear-lobe': .20, 'ears/ear-wing': -.3},
 }
 # 变体【设计】：同一个身体、同一套布，只换脸（和发、冠、颜色，见 looks.py）。数字盖在底子的参数上
 KIN = {'man2': 'man', 'woman2': 'woman', 'woman3': 'woman'}
-PEOPLE['man2'] = {**PEOPLE['man'], 'head/head-oval': .35, 'head/head-round': .45, 'nose/nose-scale-horiz': -.05, 'nose/nose-greek': .15, 'nose/nose-hump': .15, 'cheek/cheek-volume': .65, 'eyes/eye-corner2': .10, 'mouth/mouth-scale-horiz': -.20, 'chin/chin-width': -.15}
+PEOPLE['man2'] = {**PEOPLE['man'], 'head/head-oval': .35, 'head/head-round': .45, 'nose/nose-scale-horiz': -.05, 'nose/nose-greek': .15, 'nose/nose-hump': .15, 'cheek/cheek-volume': .65, 'eyes/eye-corner2': .10, 'mouth/mouth-scale-horiz': -.20, 'chin/chin-width': .30}
 PEOPLE['woman2'] = {**PEOPLE['woman'], 'head/head-oval': .25, 'head/head-round': .60, 'head/head-invertedtriangular': .10, 'cheek/cheek-volume': .60, 'nose/nose-scale-horiz': -.05, 'nose/nose-greek': .05, 'eyes/eye-corner2': .55, 'chin/chin-width': -.30}
 PEOPLE['woman3'] = {**PEOPLE['woman'], 'head/head-oval': 1., 'head/head-scale-horiz': -.45, 'nose/nose-scale-horiz': -.30, 'nose/nose-greek': .45, 'eyes/eye-corner2': .10, 'eyes/eye-scale': .70, 'cheek/cheek-volume': .10, 'mouth/mouth-scale-horiz': -.40}
 # 比例【设计】：头缩多少、颈长多少、肩往外（负是往里）和往上、胸背厚、腰宽、颈粗、臂长、臂收细、头往后（耳在肩的正上方）、躯干宽、胸前收平多少
@@ -45,7 +45,7 @@ def shape(P, head, arm, s, J0, swing):                             # 改比例�
     return T + (q - T) * arm[:, None]
 def face(P, on, who):                                              # 头的坐标里再收一点颧和腮、把嘴往后放【设计】
     Q = P.copy(); y = P[:, 1] - CHIN; k = {'man': .045, 'woman': .055}[who]; w = np.exp(-((y - .066) / .034) ** 2) * smooth(.0, .035, P[:, 2]) * on; Q[:, 0] *= 1 - k * w
-    Q[:, 2] *= np.where(P[:, 2] < 0, 1 - .10 * smooth(.04, .10, y) * on, 1); w = np.exp(-((y - .035) / .030) ** 2) * smooth(.02, .05, P[:, 2]) * on; Q[:, 0] *= 1 - .05 * w; z = P[:, 2]; jaw = np.exp(-((y - .040) / .024) ** 2) * smooth(.034, .050, abs(P[:, 0])) * smooth(-.02, .02, z) * on; Q[:, 0] *= 1 - .055 * jaw; Q[:, 1] += (.0065 if who == 'man' else .001) * smooth(.034, .004, y) * smooth(-.01, .05, z) * on   # 腮骨收柔、男下颌收短
+    Q[:, 2] *= np.where(P[:, 2] < 0, 1 - .10 * smooth(.04, .10, y) * on, 1); w = np.exp(-((y - .035) / .030) ** 2) * smooth(.02, .05, P[:, 2]) * on; Q[:, 0] *= 1 - .05 * w; z = P[:, 2]; jaw = np.exp(-((y - .040) / .024) ** 2) * smooth(.034, .050, abs(P[:, 0])) * smooth(-.02, .02, z) * on; Q[:, 0] *= 1 - (.0 if who == 'man' else .055) * jaw; Q[:, 1] += (.0065 if who == 'man' else .001) * smooth(.034, .004, y) * smooth(-.01, .05, z) * on   # 腮骨收柔、男下颌收短
     tip = np.exp(-((y - .068) / .013) ** 2 - (P[:, 0] / .013) ** 2) * smooth(.095, .125, z) * on; Q[:, 2] -= .0038 * tip; Q[:, 1] += .0012 * tip   # 鼻尖收短
     Q[:, 2] -= (.0030 if who == 'man' else .0064) * np.exp(-((y - .036) / .016) ** 2 - (P[:, 0] / .030) ** 2) * (P[:, 2] > .03) * on; return Q
 def young(P, F, on, eye):                                            # 法令纹、嘴角纹、腮边的凹凸抹匀：天人没有老相。唇、鼻、眼不动

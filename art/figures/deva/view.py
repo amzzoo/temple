@@ -37,7 +37,7 @@ def cloth_look(c, u, v, vh, both, px, full):                              # 天�
     m = np.maximum.reduce([fl, vine * .8, ln(.0010, .0046), ln(w - .0004, w + .0028)]); k = .105; row = np.floor(v / k); a0 = ((u / k + .5 * (row % 2)) % 1 - .5) * k; b0 = (v / k % 1 - .5) * k; r = np.hypot(a0, b0); t = np.arctan2(b0, a0); star = smooth(.0010, -.0006, r - .0085 * (.55 + .45 * np.cos(4 * t))) * (1 - band) * (e > w + .01) * .55 * (1 - both * 1.); return out, np.maximum(m, star), gold
 def shade(g, X, n, c, h, e, K, S, E, L, sh, px, lm):
     gloss = np.zeros(len(X)); metal = np.zeros(len(X)); gem = K == GEM; soft = np.zeros(len(X)); n = n.copy(); c = c.copy(); gold = np.array(G)
-    i = K == SKIN; c[i] = paint(h[i], n[i], e[i], c[i], lm, g['who'], px); eye = i & (e > .5); q = h[i]; warm = np.exp(-((abs(q[:, 0]) - .043) / .018) ** 2 - ((q[:, 1] - .068) / .018) ** 2) * (q[:, 2] > .04); c[i] *= 1 + warm[:, None] * np.array([.10, -.06, -.06]); n[i], c[i], a = hairy(h[i], n[i], c[i], 'man', px, False); gloss[i] = a * .16; soft[i] = 1 - a
+    i = K == SKIN; c[i] = paint(h[i], n[i], e[i], c[i], lm, g['who'], px); eye = i & (e > .5); n[eye] = n[eye] * .25 + g.get('look', np.array([0, .10, 1.])) * .75; q = h[i]; warm = np.exp(-((abs(q[:, 0]) - .043) / .018) ** 2 - ((q[:, 1] - .068) / .018) ** 2) * (q[:, 2] > .04); c[i] *= 1 + warm[:, None] * np.array([.10, -.06, -.06]); n[i], c[i], a = hairy(h[i], n[i], c[i], 'man', px, False); gloss[i] = a * .16; soft[i] = 1 - a
     i = K == HAIR; n[i], c[i], a = hairy(h[i], n[i], c[i], 'man', px, True); gloss[i] = .16
     i = K == COIL; f = np.sin(h[i][:, 0] * 11 + h[i][:, 1] * 260) * .5 + .5 * np.sin(h[i][:, 0] * 23 + h[i][:, 1] * 180); c[i] = c[i] * (1 + .38 * f)[:, None]; gloss[i] = .16
     i = K == CLOTH; col, m, gd = cloth_look(c[i], *h[i].T, S[i] > .5, px, e[i]); c[i] = col * (1 - m[:, None]) + gd * m[:, None]; metal[i] = m
@@ -53,20 +53,21 @@ def shade(g, X, n, c, h, e, K, S, E, L, sh, px, lm):
     fr = (1 - ne) ** 4; j = np.where(gem)[0]; out[j] = c[j] * (.55 + .65 * d[j] + .55 * np.clip(-(n[j] @ L), 0, 1)[:, None]) + (np.clip(R[j] @ L, 0, 1) ** 50 * .75 + .16 * fr[j])[:, None] * v[j]
     out += (gloss * nh ** 26 + soft * (nh ** 14 * .055 + fr * .05))[:, None] * v * sun; out[eye] += (nh[eye] ** 120 * .5)[:, None]
     out += ((1 - ne) ** 2.6 * np.where(K == CLOTH, .15, .09))[:, None] * (c * .7 + .3) * np.array([1., .93, .78]); return out   # 身光：每一处边上淡淡亮一点【经：身有光明】
+def spin(a, j, n): return np.einsum('vij,vj->vi', a['Q'][j].reshape(-1, 3, 3), n) if 'Q' in a else n      # 站姿里的法线 → 摆好姿势以后
 def draw(g, yaw, pitch, cx, cy, half, W, H, lm, k=2):
     W *= k; H *= k; R = np.array([[cos(yaw), 0, -sin(yaw)], [-sin(yaw) * sin(pitch), cos(pitch), -cos(yaw) * sin(pitch)], [sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)]]); s = H / 2 / half; P, F = g['P'], g['T']; q = (P - [cx, cy, 0]) @ R.T; p = np.stack([W / 2 + q[:, 0] * s, H / 2 - q[:, 1] * s, q[:, 2]], 1)
     KF = g['K'][F[:, 0]]; clear = np.isin(KF, (BEAD, BLOOM)) | (KF == CROWN) & ('tex' in g); L = R.T @ np.array([-.42, .56, .72]); L /= np.linalg.norm(L); sh = light_map(P, F[~clear], L, 1600)
     def layer(F): zb = np.full((H, W), -1e9); ob = -np.ones((H, W), int); bar = np.zeros((H, W, 3)); rast(p, F, zb, ob, bar); return zb, ob, bar
     def fetch(F, ob, bar, m):
-        f = F[ob[m]]; w = bar[m][:, :, None]; a = {k: (g[k][f] * w).sum(1) for k in 'PNCHUGB'}; a['E'] = (g['E'][f] * bar[m]).sum(1); a['K'] = g['K'][f[:, 0]]; a['S'] = g['S'][f[:, 0]]; I = g['I'][f[:, 0]]; a['N'] = a['N'] / (np.linalg.norm(a['N'], axis=1, keepdims=True) + 1e-9)
+        f = F[ob[m]]; w = bar[m][:, :, None]; a = {k: (g[k][f] * w).sum(1) for k in 'PNCHUGB' + ('Q' if 'Q' in g else '')}; a['E'] = (g['E'][f] * bar[m]).sum(1); a['K'] = g['K'][f[:, 0]]; a['S'] = g['S'][f[:, 0]]; I = g['I'][f[:, 0]]; a['N'] = a['N'] / (np.linalg.norm(a['N'], axis=1, keepdims=True) + 1e-9)
         for i, (mp, closed) in g['maps'].items():                   # 布的褶从 8 位的法线贴图来
             j = I == i
-            if j.any(): a['N'][j] = bil(mp.astype(float), a['U'][j], closed) / 127.5 - 1
+            if j.any(): q = bil(mp.astype(float), a['U'][j], closed) / 127.5 - 1; a['N'][j] = spin(a, j, q)
         if 'face' in g:                                             # 脸的细处从正面投影的小图来，侧过去的地方退回顶点的法线
             j = (a['K'] == SKIN) & (a['H'][:, 2] > .02) & (abs(a['H'][:, 0]) < .068) & (a['H'][:, 1] > -.008) & (a['H'][:, 1] < .168)
-            if j.any(): h = a['H'][j]; q = bil(g['face'].astype(float), np.c_[(h[:, 0] + .07) / .14 * 384 - .5, (h[:, 1] + .01) / .18 * 480 - .5], False) / 255; n = q[:, :3] * 2 - 1; l = np.linalg.norm(n, axis=1); k = smooth(.30, .55, n[:, 2]) * smooth(.25, .45, a['N'][j][:, 2]) * smooth(.7, .9, l) * smooth(.068, .060, abs(h[:, 0])) * smooth(-.008, .002, h[:, 1]); a['N'][j] = a['N'][j] * (1 - k[:, None]) + n / (l[:, None] + 1e-9) * k[:, None]; a['E'][j] = a['E'][j] * (1 - k) + q[:, 3] * k
+            if j.any(): h = a['H'][j]; q = bil(g['face'].astype(float), np.c_[(h[:, 0] + .07) / .14 * 384 - .5, (h[:, 1] + .01) / .18 * 480 - .5], False) / 255; n = spin(a, j, q[:, :3] * 2 - 1); nz = (q[:, 2] * 2 - 1); l = np.linalg.norm(n, axis=1); k = smooth(.30, .55, nz) * (1 if g.get('lod', 0) else smooth(.25, .45, (a['N'][j] * spin(a, j, np.tile([0, 0, 1.], (j.sum(), 1)))).sum(1))) * smooth(.7, .9, l) * smooth(.068, .060, abs(h[:, 0])) * smooth(-.008, .002, h[:, 1]); a['N'][j] = a['N'][j] * (1 - k[:, None]) + n / (l[:, None] + 1e-9) * k[:, None]; a['E'][j] = a['E'][j] * (1 - k) + q[:, 3] * k
         a['N'] = np.where((a['N'] @ R[2] < 0)[:, None], -a['N'], a['N']); return a
-    F0 = F[~clear]; zb, ob, bar = layer(F0); m = ob >= 0; A = fetch(F0, ob, bar, m); keys = [k for k in A if k not in 'UGB']; buf = {k: np.zeros((H, W) + A[k].shape[1:]) for k in keys}; [buf[k].__setitem__(m, A[k]) for k in keys]
+    F0 = F[~clear]; zb, ob, bar = layer(F0); m = ob >= 0; A = fetch(F0, ob, bar, m); keys = [k for k in A if k not in 'UGBQ']; buf = {k: np.zeros((H, W) + A[k].shape[1:]) for k in keys}; [buf[k].__setitem__(m, A[k]) for k in keys]
     F1 = F[clear]; I1, back = g['I'][F1[:, 0]], ((P[F1].mean(1) - np.array([0, 0, -.02])) @ R[2] < 0) if len(F1) else 0; far = P[F1].mean(1)[:, 1] > 1.60 if len(F1) else 0
     for i in np.unique(I1):
         for s_ in (True, False):
@@ -81,9 +82,9 @@ def draw(g, yaw, pitch, cx, cy, half, W, H, lm, k=2):
     img[m] = shade(g, X, n, c, h, e, K, Sh, R[2], L, sh, 1 / s, lm); x = img * .60; img = np.clip((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0, 1) ** (1 / 2.2); return Image.fromarray((img * 255).astype(np.uint8)).resize((W // k, H // k), Image.LANCZOS)
 def main(who, work, out):                                         # who 后面加 -0、-1、-2 看近、中、远那一档
     who, _, lod = who.partition('-')
-    if lod: q = pickle.load(open(os.path.join(work, who + '-low.pkl'), 'rb')); X = [dict(x, low=True) for x in q['levels'][int(lod)]]; g = cat(X); g.update(tex=q['tex'], face=q['face'], half=q['half'], top=q['top']); o = q['o']
+    if lod: q = pickle.load(open(os.path.join(work, who + '-low.pkl'), 'rb')); X = [dict(x, low=True) for x in q['levels'][int(lod)]]; g = cat(X); g.update(tex=q['tex'], face=q['face'], lod=int(lod), half=q['half'], top=q['top']); o = q['o']
     else: d, me = person(who, work, os.path.join(work, '../mh')); o = d['o']; g = cat(adorn(d, me['sex'], me['palette'], me['look']).x)
     g['who'] = WHO[who]['sex']; lm = landmarks(o); print(who, '面', len(g['T']), flush=True)
-    jobs = {'front': (0, .0, 0, .93, 1.00, 640, 1150), 'three': (.62, .0, 0, .93, 1.00, 640, 1150), 'face': (0, .0, 0, 1.655, .205, 760, 800), 'face3': (.62, .0, 0, 1.655, .205, 760, 800), 'back': (2.6, .0, 0, .93, 1.00, 640, 1150)}
+    jobs = {'front': (0, .0, 0, .93, 1.00, 640, 1150), 'three': (.62, .0, 0, .93, 1.00, 640, 1150), 'face': (0, .0, 0, 1.655, .205, 760, 800), 'face3': (.62, .0, 0, 1.655, .205, 760, 800), 'eyes': (0, .0, 0, 1.655, .075, 900, 700), 'shoulder': (.5, .15, .15, 1.38, .22, 800, 800), 'back': (2.6, .0, 0, .93, 1.00, 640, 1150)}
     for n in sys.argv[4:] or jobs: draw(g, *jobs[n], lm).save(f'{out}{who}{"-" + lod if lod else ""}-{n}.png'); print(n, flush=True)
 if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf8'); main(*sys.argv[1:4])

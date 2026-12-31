@@ -15,7 +15,7 @@ def ball(c, r, n=10, m=7, stretch=(1, 1, 1)):
     big = np.max(np.asarray(r) * np.array(stretch))
     if LOD is None: return ball_(c, r, n, m, stretch)
     if big < (.0043, .0080, .5)[LOD]: return np.zeros((0, 3)), np.zeros((0, 3), int)
-    return ball_(c, r, *(((12, 7) if big > .009 else (6, 4)) if LOD == 0 else (5, 3)), stretch)
+    return ball_(c, r, *(((12, 7) if big > .009 else (8, 5)) if LOD == 0 else (5, 3)), stretch)
 def merge(items): n = 0; P, T = [], []; [(P.append(p), T.append(t + sum(len(q) for q in P[:-1]))) for p, t in items]; return np.concatenate(P), np.concatenate(T)
 def strand(A, name, path, r=.0046, gap=2.05, cols=(PEARL,), every=9, big=CORAL, out=None, cross=False):   # 一串珠：每 every 颗换一颗大的宝石，两边夹金
     if LOD is not None: return band_of(A, name, path, r, gap, cols[0], every, big, out, cross)

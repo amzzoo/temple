@@ -89,13 +89,16 @@ def dress(who, folder, work):
         for q in (k[len(R) - 4 + 1], k[len(R) + 1], k[len(R) - 1]): w[abs(g - q) < .008, 10:16] = 1          # 肩上、背后别住
         for q in (k[3], k[4], k[-4], k[-5]): w[abs(g - q) < .005, 8:18] = 1                                # 搭在前臂上的地方
         return cloth.drape(S, w, Dg, og, False, 900, log=False, gap=.007, soft=(0., 6e-5, 9e-4, 2e-3), rest=.955)
-    H = got('shawl', shawl); lay(H, False); say('布都好了')
+    H = got('shawl', shawl); H = snug(snug(H, *(q := (np.concatenate([C2[on]] + [S.reshape(-1, 3) for S in sl]), np.concatenate([CN[on]] + [outside(S, True).reshape(-1, 3) for S in sl])))), *q); lay(H, False); say('布都好了')
     out = dict(o=o, W=W, M=M, K=K, V=V, N=N, C=C2, CN=CN, f=f, skirt=A, over=O, sleeves=sl, tails=tails, shawl=H); g = os.path.join(work, who + '-solid.npz'); Dg, og = solid(); np.savez(g, D=Dg, o=og); pickle.dump(out, open(os.path.join(work, who + '.pkl'), 'wb')); say('好')
 def settle(S, push):                                                # 推出体外时会揉皱，而布照起始的样子记原长：推一次、抹平一次，来回做
     for k in range(30):
         S = push(S.reshape(-1, 3)).reshape(S.shape); Q = np.pad(S, ((1, 1), (1, 1), (0, 0)), 'reflect', reflect_type='odd')
         if k < 29: S = S * .3 + .175 * (Q[2:, 1:-1] + Q[:-2, 1:-1] + Q[1:-1, 2:] + Q[1:-1, :-2])
     return S
+def snug(S, V, N, gap=.007):                                       # 披帛在肩和上臂上贴下来，外缘不翘、不露缝。V、N 是底下的衣面
+    from scipy.spatial import cKDTree
+    P = S.reshape(-1, 3).copy(); d, i = cKDTree(V).query(P, 12, workers=2); w = 1 / (d ** 2 + 1e-5); w /= w.sum(1, keepdims=True); n = (N[i] * w[:, :, None]).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; h = ((P[:, None] - V[i]) * N[i]).sum(2); h = (h * w).sum(1); k = smooth(1.14, 1.26, P[:, 1]); P -= n * (np.maximum(h - gap, 0) * k)[:, None]; P += n * (np.maximum(gap * .6 - h, 0) * k)[:, None]; return P.reshape(S.shape)
 def outside(S, closed): d = np.roll(S, -1, 0) - np.roll(S, 1, 0) if closed else np.gradient(S, axis=0); q = np.cross(d, np.gradient(S, axis=1)); q /= np.linalg.norm(q, axis=2, keepdims=True) + 1e-9; c = S.mean((0, 1)) if closed else np.array([0, 0, 0.]); r = S - S.mean(0, keepdims=True) if closed else S * [1, 0, 1]; return q if (q * r).sum() > 0 else -q
 def front(D3, o3, x, y, gap):                                       # 从正前方往里走，碰到东西停下：前面的 z
     z = .40

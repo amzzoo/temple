@@ -1,0 +1,25 @@
+// 静山寺 · 天人手里的东西（#785）：花盘、箜篌。只算顶点，不碰 three；单位是模型的米，原点是手里的那一点。样子是设计。
+// 每个顶点：位置、法线、颜色（线性）、金属几成
+const { sin, cos, PI } = Math, GOLD = [.80, .56, .23], PETAL = [[.86, .80, .74], [.74, .30, .36], [.82, .60, .22], [.62, .44, .70]], WOOD = [.22, .075, .035];
+class Mesh {
+  constructor() { this.p = []; this.c = []; this.f = []; }
+  add(pts, faces, color, metal) { const n = this.p.length / 3; for (const q of pts) { this.p.push(...q); this.c.push(...color, metal); } for (const f of faces) this.f.push(n + f[0], n + f[1], n + f[2]); }
+  spin(profile, k, color, metal, at = [0, 0, 0]) { const pts = [], fs = []; profile.forEach(([r, y]) => { for (let i = 0; i < k; i++) { const a = i / k * PI * 2; pts.push([at[0] + r * sin(a), at[1] + y, at[2] + r * cos(a)]); } }); for (let j = 0; j < profile.length - 1; j++) for (let i = 0; i < k; i++) { const a = j * k + i, b = j * k + (i + 1) % k; fs.push([a, b, b + k], [a, b + k, a + k]); } this.add(pts, fs, color, metal); }
+  tube(path, radius, k, color, metal) { const pts = [], fs = [], n = path.length; path.forEach((c, i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...t), y = t.map((v) => v / l), z = Math.abs(y[2]) > .9 ? [1, 0, 0] : [0, 0, 1], u = unit(cross(y, z)), w = cross(u, y), [ru, rw] = [].concat(typeof radius === 'function' ? radius(i / (n - 1)) : radius, []).concat(typeof radius === 'function' ? radius(i / (n - 1)) : radius).slice(0, 2); for (let j = 0; j < k; j++) { const s = j / k * PI * 2, cu = cos(s) * ru, cw = sin(s) * rw; pts.push([0, 1, 2].map((d) => c[d] + u[d] * cu + w[d] * cw)); } }); for (let i = 0; i < n - 1; i++) for (let j = 0; j < k; j++) { const a = i * k + j, b = i * k + (j + 1) % k; fs.push([a, b + k, b], [a, a + k, b + k]); } this.add(pts, fs, color, metal); }
+  done() { const n = new Float32Array(this.p.length), p = this.p; for (let i = 0; i < this.f.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => this.f[i + k] * 3), u = [0, 1, 2].map((k) => p[b + k] - p[a + k]), v = [0, 1, 2].map((k) => p[c + k] - p[a + k]), q = cross(u, v); for (const o of [a, b, c]) for (let k = 0; k < 3; k++) n[o + k] += q[k]; } for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; for (let k = 0; k < 3; k++) n[i + k] /= l; } return { position: new Float32Array(p), normal: n, color: new Float32Array(this.c), index: new Uint16Array(this.f) }; }
+}
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
+function flower(m, at, r, color, tilt) { // 一朵重瓣的花：两圈瓣、一颗心。经里说的是曼陀罗、摩卢迦等名目，样子是设计
+  const [tx, tz] = tilt; for (const [k, l, h, ph] of [[7, 1, .32, 0], [5, .62, .62, .4]]) for (let i = 0; i < k; i++) { const a = ph + i / k * PI * 2, d = [sin(a), 0, cos(a)], s = [cos(a), 0, -sin(a)], q = (u, w, y) => { const x = d[0] * u + s[0] * w, z = d[2] * u + s[2] * w; return [at[0] + (x + tx * y) * r, at[1] + (y - (x * tx + z * tz)) * r, at[2] + (z + tz * y) * r]; }; const up = h * l; m.add([q(.08, 0, .10), q(l * .55, -.30 * l, up * .72), q(l * .55, .30 * l, up * .72), q(l, 0, up)], [[0, 1, 2], [1, 3, 2], [0, 2, 1], [1, 2, 3]].slice(0, 2), color.map((v) => v * (l < 1 ? .92 : 1)), 0); }
+  m.spin([[0, .34], [.13, .28], [.15, .14]].map(([a, b]) => [a * r, b * r]), 6, [.80, .58, .16], 0, at);
+}
+export function tray(fine = true) { // 浅盘，高足，盘里一堆花
+  const m = new Mesh(), k = fine ? 28 : 12; m.spin([[0, -.052], [.046, -.052], [.040, -.044], [.018, -.034], [.020, -.024], [.075, -.016], [.118, .000], [.132, .012], [.128, .014], [.112, .004], [.060, -.008], [0, -.010]].map(([r, y]) => [r, y]), k, GOLD, 1);
+  const spots = [[0, 0, .050]]; for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .3; spots.push([sin(a) * .064, cos(a) * .064, .043]); } if (fine) for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .8; spots.push([sin(a) * .100, cos(a) * .100, .030]); }
+  spots.forEach(([x, z, r], i) => flower(m, [x, .012 + .034 * (1 - Math.hypot(x, z) / .11), z], r, PETAL[i % 4], [x * 4.5, z * 4.5])); return m.done();
+}
+export function harp(fine = true) { // 小箜篌：弯弯的共鸣箱竖着，下面一根横杆，中间一排弦
+  const m = new Mesh(), n = fine ? 22 : 10, arc = (u) => { const a = -.35 + 2.0 * u; return [.080 - .165 * sin(a) * .9 + .06 * u, -.20 + .50 * u, 0]; }, body = Array.from({ length: n }, (_, i) => arc(i / (n - 1)));
+  m.tube(body, (u) => [.012 + .013 * sin(PI * Math.min(1, u * 1.15)), .015 + .011 * sin(PI * u)], fine ? 10 : 6, WOOD, 0); const [ax, ay] = body[0]; m.tube([[ax + .02, ay + .005, 0], [ax - .10, ay - .018, 0], [ax - .245, ay + .004, 0]], [.011, .011], fine ? 8 : 5, GOLD, 1); m.spin([[0, .024], [.018, .012], [.020, 0], [.010, -.016], [0, -.018]], 10, GOLD, 1, [body[n - 1][0], body[n - 1][1], 0]);
+  const k = fine ? 9 : 5; for (let i = 0; i < k; i++) { const u = .16 + .74 * i / (k - 1), a = arc(u), x = ax - .03 - .20 * i / (k - 1); m.tube([[x, ay - .010, 0], [a[0] - .010, a[1], 0]], fine ? .0011 : .002, 3, [.86, .80, .62], .3); } return m.done();
+}

@@ -1,0 +1,22 @@
+// 静山寺 · 天人的离屏连拍（#785）：用网站自己的解档和动作算好每一格，交给 frames.py 画。node art/figures/deva/frames.mjs <出.json> <谁> <哪个动作> <近0中1远2> <几格> [从第几秒 到第几秒]
+import { readFileSync, writeFileSync } from 'node:fs';
+import { readDevas, person, KIND } from '../../../public/scene3d/deva-data.js';
+import { harp, tray } from '../../../public/scene3d/deva-props.js';
+import { circling, devaRig, flow, hem, offering, playing, strolling } from '../../../public/scene3d/deva-acts.js';
+const { sin, cos } = Math;
+const [out, who, act, lod_ = '1', count = '6', from, to] = process.argv.slice(2), lod = +lod_, sex = who.replace(/\d/, ''), file = (n) => { const b = readFileSync(new URL('../../../public/models/' + n, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const deck = readDevas(file(`deva-${sex}${lod ? '' : '-near'}.bin`)), g = person(deck, who, lod ? lod - 1 : 0), rig = devaRig(deck.head);
+const acts = { circle: () => circling({ x: 0, z: 0, r: 2.4 }), offer: () => offering({ x: 0, z: 0 }, 0), stroll: () => strolling([[0, 0], [0, 3.2]]), play: () => playing({ x: 0, z: 0 }, 0) }, loop = acts[act](), n = +count, a = from ? +from : 0, b = to ? +to : loop.whole;
+const D = deck.head.bones.indexOf('drapeL'), frames = [];
+for (let f = 0; f < n; f++) {
+  const t = a + (b - a) * f / n, pose = loop.at(t), m = new Float64Array(33 * 12); rig.solve(pose, m); const P = [], N = [], V = g.position.length / 3;
+  for (let i = 0; i < V; i++) {
+    const p = [0, 0, 0], q = [0, 0, 0]; let drape = 0; for (let c = 0; c < 4; c++) { const w = g.weight[i * 4 + c] / 63, o = g.bone[i * 4 + c] * 12; if (!w) continue; if (g.bone[i * 4 + c] >= D) drape += w; for (let r = 0; r < 3; r++) { p[r] += w * (m[o + r * 4] * g.position[i * 3] + m[o + r * 4 + 1] * g.position[i * 3 + 1] + m[o + r * 4 + 2] * g.position[i * 3 + 2] + m[o + r * 4 + 3]); q[r] += w * (m[o + r * 4] * g.normal[i * 4] + m[o + r * 4 + 1] * g.normal[i * 4 + 1] + m[o + r * 4 + 2] * g.normal[i * 4 + 2]); } }
+    const row = g.parts[g.mark[i * 4]], y = g.position[i * 3 + 1], loose = row[0] === KIND.ribbon ? g.rest[i * 3] * .8 : row[0] === KIND.cloth && row[3][2] || row[0] === KIND.cloth ? drape * Math.min(1, Math.max(0, (1.05 - y) / .7)) : row[3][3] ? g.rest[i * 3 + 1] * 0 + Math.min(1, Math.max(0, (1.05 - y) / .8)) * .5 : 0;
+    if (loose > 0) { const [dx, dz] = flow(t, y, loose, p[0] > pose.x ? 1.3 : 4.1); if (row[0] === KIND.belt) { const out = hem(loose, dz); p[0] += dx * .5 + sin(pose.yaw) * out; p[2] += cos(pose.yaw) * out; } else { p[0] += dx; p[2] += dz; } }
+    P.push(...p.map((v) => +v.toFixed(4))); N.push(...q.map((v) => Math.round(v)));
+  }
+  const rows = [...m].map((v) => +v.toFixed(5)); frames.push({ t, P, N, bones: rows, pose: { x: pose.x, z: pose.z, y: pose.y, yaw: pose.yaw }, hold: pose.hold ?? null });
+}
+const thing = act === 'offer' ? tray(lod < 2) : act === 'play' ? harp(lod < 2) : null;
+writeFileSync(out, JSON.stringify({ who, sex, act, lod, whole: loop.whole, head: { ...deck.head, levels: 0 }, parts: g.parts, index: [...g.index], rest: [...g.rest].map((v) => +v.toFixed(5)), mark: [...g.mark].filter((_, i) => i % 4 === 0), bone: [...g.bone], weight: [...g.weight], frames, thing: thing && { P: [...thing.position], N: [...thing.normal], C: [...thing.color], T: [...thing.index] } })); console.log(who, act, '一轮', loop.whole.toFixed(1), '秒');

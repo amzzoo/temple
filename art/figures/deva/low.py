@@ -13,8 +13,8 @@ from rig import smooth
 from looks import WHO
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 每一档要多少面（同名的每一件平分）；0 是这一档不画
-AIM = {'skin': (6150, 1330, 205), 'hair': (600, 220, 40), 'coil': (2250, 480, 70), 'top': (800, 260, 60), 'skirt': (1800, 440, 84), 'over': (1200, 330, 76), 'sleeve': (1000, 300, 56), 'shawl': (1500, 370, 74), 'ribbon': (360, 120, 16),
-       'tail': (200, 110, 0), 'belt': (380, 110, 24), 'collar': (290, 130, 14), 'shoe': (560, 160, 20), 'ring': (380, 170, 0), 'tassel': (330, 80, 0), 'cord': (40, 0, 0), 'medal': (60, 20, 0), 'buckle': (70, 24, 0), 'knot': (40, 0, 0)}
+AIM = {'skin': (6150, 1330, 205), 'hair': (600, 220, 40), 'coil': (2080, 480, 70), 'top': (800, 260, 60), 'skirt': (1800, 440, 84), 'over': (1200, 330, 70), 'sleeve': (1000, 300, 56), 'shawl': (1500, 370, 74), 'ribbon': (360, 120, 16),
+       'tail': (200, 110, 12), 'belt': (380, 110, 24), 'collar': (290, 110, 14), 'shoe': (560, 160, 20), 'ring': (380, 170, 0), 'tassel': (330, 80, 0), 'cord': (40, 0, 0), 'medal': (60, 20, 0), 'buckle': (70, 24, 0), 'knot': (40, 0, 0)}
 DIRECT = (BEAD, BLOOM, CROWN, GEM)
 def lap(S, closed):                                                 # 布的格子；接成一圈的在背后多叠两列，减面以后不会裂开
     if closed: S = np.concatenate([S, S[:3]])
@@ -33,13 +33,37 @@ def face_map(x, W=384, Hh=480):                                     # 脸的正�
     H, T = x['H'], x['T']; p = np.stack([(H[:, 0] + .07) / .14 * W, (H[:, 1] + .01) / .18 * Hh, H[:, 2]], 1); T = T[(H[T][:, :, 2] > 0).all(1) & (abs(H[T][:, :, 0]) < .08).all(1) & (H[T][:, :, 1] > -.03).all(1)]; zb = np.full((Hh, W), -1e9); ob = -np.ones((Hh, W), int); bar = np.zeros((Hh, W, 3)); rast(p, T, zb, ob, bar); out = np.zeros((Hh, W, 4)); m = ob >= 0; f = T[ob[m]]; w = bar[m][:, :, None]; n = (x['n'][f] * w).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; out[m] = np.c_[n * .5 + .5, (x['E'][f] * bar[m]).sum(1)]; return np.round(np.clip(out, 0, 1) * 255).astype(np.uint8).transpose(1, 0, 2)
 def bake(pat, top, W=1024, Hh=384):                                 # 冠的贴图：半圈（另一边照镜子）。R G 法线，B 凹处暗一点，A 离边多远（一半是边）
     u, h = np.meshgrid((np.arange(W) + .5) / W * pat.half, -.001 + (np.arange(Hh) + .5) / Hh * (top + .001), indexing='ij'); f, z, t = pat(u.ravel(), h.ravel()); f, z = f.reshape(W, Hh), z.reshape(W, Hh); gx = np.gradient(z, pat.half / W, axis=0); gy = np.gradient(z, (top + .001) / Hh, axis=1); n = np.stack([-gx, -gy, np.ones_like(gx)], -1); n[f < 0] = (0, 0, 1); n /= np.linalg.norm(n, axis=2, keepdims=True); return np.round(np.clip(np.stack([n[:, :, 0] * .5 + .5, n[:, :, 1] * .5 + .5, np.clip(z / .0022, 0, 1), .5 + f / .003], -1), 0, 1) * 255).astype(np.uint8)
+def gather(S):                                                      # 垂布在肘弯和后领揉成一团的地方：照原来的走向理成顺着长的几道褶（肘弯），平铺着绕过后领（背后）
+    from scipy.ndimage import gaussian_filter1d as soft
+    n, m, _ = S.shape; j = np.linspace(-1, 1, m)[None, :, None]; r = np.arange(n); half = np.minimum(r, n - 1 - r); unit = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
+    C = soft(S.mean(1), 3.5, axis=0); T = unit(np.gradient(C, axis=0)); X = unit(S[:, -1] - S[:, 0]); neck = np.array([0, 1.50, -.03]) - C
+    arm = smooth(46, 54, half) * smooth(90, 82, half); back = smooth(97, 104, half)
+    for a, b in ((48, 88), (n - 1 - 88, n - 1 - 48)):               # 横向：从一头沿路搬过去，和另一头差多少角度就一路匀着转
+        x = [unit(X[a] - T[a] * (X[a] @ T[a]))]
+        for i in range(a + 1, b + 1): v = x[-1] - T[i] * (x[-1] @ T[i]); x.append(unit(v))
+        x = np.array(x); t = T[a:b + 1]; e = unit(X[b] - T[b] * (X[b] @ T[b])); g = np.arctan2(np.cross(x[-1], e) @ T[b], x[-1] @ e) * np.linspace(0, 1, b - a + 1)[:, None]; X[a:b + 1] = x * np.cos(g) + np.cross(t, x) * np.sin(g)
+    X = X * (1 - back[:, None]) + unit(neck) * back[:, None]; X = unit(soft(X, 4, axis=0)); X = unit(X - T * (X * T).sum(1, keepdims=True)); N = np.cross(T, X); w = (.052 + .006 * back)[:, None, None]
+    q = C[:, None] + X[:, None] * j * w + N[:, None] * (.0075 * arm[:, None, None] * np.sin(j * 8.6 + .6)); k = np.maximum(arm, back)[:, None, None]; return S * (1 - k) + q * k
+BARY = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6
+def lift(top, under, gap=.0055):                                    # 减面以后披帛的平面会切进底下的衣：一片一片量，切进去的往外推
+    from scipy.spatial import cKDTree
+    Q, NQ = [], []
+    for x in under: t = x['P'][x['T']]; f = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); f /= np.linalg.norm(f, axis=1, keepdims=True) + 1e-12; Q.append(np.einsum('sk,tkd->std', BARY, t).reshape(-1, 3)); NQ.append(np.tile(f, (len(BARY), 1)))
+    Q, NQ = np.concatenate(Q), np.concatenate(NQ); ok = Q[:, 1] > .92; Q, NQ = Q[ok], NQ[ok]; tree = cKDTree(Q); P, T = top['P'], top['T']
+    for _ in range(14):
+        p = np.einsum('sk,tkd->std', BARY, P[T]).reshape(-1, 3); d, i = tree.query(p, workers=2); h = ((p - Q[i]) * NQ[i]).sum(1); k = np.clip(gap - h, 0, .012) * (d < .035) * np.maximum(smooth(1.12, 1.20, p[:, 1]), smooth(.17, .21, abs(p[:, 0])) * smooth(.94, 1.0, p[:, 1]))
+        if (k > .0005).sum() == 0: break
+        q = k.reshape(len(BARY), -1); m = q.argmax(0); j = m * len(T) + np.arange(len(T)); push = NQ[i][j] * k[j][:, None]; move, cnt = np.zeros_like(P), np.zeros(len(P))
+        for c in range(3): np.add.at(move, T[:, c], push); np.add.at(cnt, T[:, c], (k[j] > 0).astype(float))
+        P += move / np.maximum(cnt, 1)[:, None]
+    return (k > .0005).mean()
 def person(who, work, mh):                                          # 换了脸的那一位：身体、布都用底子的，头换掉
     me = WHO[who]; d = pickle.load(open(os.path.join(work, me['sex'] + '.pkl'), 'rb'))
     if who in deva.KIN:
         g = os.path.join(work, who + '-face.pkl')
         if not os.path.exists(g): pickle.dump(deva.build(mh, 0., who)[who], open(g, 'wb'))
         o2 = pickle.load(open(g, 'rb')); o = dict(d['o']); k = smooth(-.075, -.030, o['H'][:, 1])[:, None] * (1 - o['arm'])[:, None]; d['V'] = d['V'] + (o2['V'] - o['V']) * k; d['N'] = deva.normals(d['V'], o['F']); o['H'] = o['H'] + (o2['H'] - o['H']) * k; d['o'] = o
-    return d, me
+    d['shawl'] = gather(d['shawl']); return d, me
 def main(who, work, mh, blender):
     d, me = person(who, work, mh); args = (d, me['sex'], me['palette'], me['look']); ad.LOD = None; ad.SHEER = False; hi = adorn(*args); raw = {}; job = {'names': []}; parts = []
     for name, S, closed in hi.raw: raw.setdefault(name, []).append((S, closed))
@@ -71,6 +95,6 @@ def main(who, work, mh, blender):
             if n == 'coil':                                         # 绕一圈的角：跨过接缝的面多记一份点，发丝才不会糊
                 r = at('turn'); y['H'][:, 0] = np.arctan2(r[:, 1], r[:, 0]) % (2 * np.pi); T = y['T']; q = y['H'][T, 0]; far = (q.max(1, keepdims=True) - q) > np.pi; old, new = np.unique(T[far], return_inverse=True); m = len(y['P']); T = T.copy(); T[far] = m + new; add = {k: y[k][old] for k in ('P', 'H', 'E', 'N', 'col')}; add['H'][:, 0] += 2 * np.pi; y.update({k: np.concatenate([y[k], add[k]]) for k in add}, T=T)
             L.append(y)
-        levels.append(L); s = {}; [s.__setitem__(x['name'], s.get(x['name'], 0) + len(x['T'])) for x in L]; print(who, '第', lod, '档', sum(s.values()), '面', s, flush=True)
+        print('披帛还切进衣的', round(float(np.mean([lift(x, [y for y in L if y['name'] in ('top', 'skin', 'sleeve') or y['name'] == 'collar' and lod < 2]) for x in L if x['name'] == 'shawl'])), 4)); levels.append(L); s = {}; [s.__setitem__(x['name'], s.get(x['name'], 0) + len(x['T'])) for x in L]; print(who, '第', lod, '档', sum(s.values()), '面', s, flush=True)
     ad.LOD = None; pickle.dump(dict(levels=levels, tex=tex, face=face, half=pat.half, top=top, o=d['o'], hi=hi if len(sys.argv) > 5 else None), open(os.path.join(work, who + '-low.pkl'), 'wb'))
 if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf8'); main(*sys.argv[1:5])
