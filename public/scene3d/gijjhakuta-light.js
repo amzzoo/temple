@@ -36,34 +36,36 @@ void put(vec3 c,float a){ gl_FragColor=vec4(soft(mix(c,air.rgb,air.a)),a);
 }`;
 const HOLE = `if(wpos.y>peek.y-1.){ ${PEEK} }`; // 脚下的石阶留着
 // 石：底色干净，只有大块、很慢的明暗和少数裂纹。同一张图用两遍：凹凸、裂纹照一个尺度，深浅照另一个尺度、另一个角度，叠起来看不出重复。
-// 图：红 = 高低（裂纹最低），绿 = 很淡的细粒，蓝 = 大块的起伏。rockSlope：红、绿 = 往哪边斜，蓝 = 高低。slow 是十几米一变的明暗，竖的面上一层是往下淌的水渍、一层是横的岩层；裂纹只在 slow 低的地方有
+// 图：红 = 高低（裂纹最低），绿 = 很淡的细粒，蓝 = 大块的起伏。rockSlope：红、绿 = 往哪边斜，蓝 = 高低。slow 是十几米一变的明暗（变得慢，在顶点查就够，STONE）：竖的面上一层是往下淌的水渍、一层是横的岩层；裂纹只在 slow 低的地方有
 const ROCK = `uniform sampler2D rock,rockSlope; const mat2 TURN=mat2(.506,.341,-.341,.506);
-float slowly(vec3 p){ return texture2D(rock,p.xz*.047+p.y*vec2(.011,.013)).b*.55+texture2D(rock,mat2(.6,-.8,.8,.6)*p.xz*.0137+p.y*vec2(.035,.095)).b*.45; }
 vec3 rocky(vec3 m,vec3 p,float s,out vec3 g){ vec3 w=pow(abs(m),vec3(5.)); w/=w.x+w.y+w.z; vec2 a=p.zy*s,b=p.xz*s+.37,c=p.xy*s+.71; vec3 x=texture2D(rockSlope,a).rgb,y=texture2D(rockSlope,b).rgb,z=texture2D(rockSlope,c).rgb; float h=x.b*w.x+y.b*w.y+z.b*w.z; x=(x-.5)*w.x; y=(y-.5)*w.y; z=(z-.5)*w.z;
   g=vec3(y.x+z.x,x.y+z.y,x.x+y.y); return vec3(h,texture2D(rock,TURN*a).gb*w.x+texture2D(rock,TURN*b).gb*w.y+texture2D(rock,TURN*c).gb*w.z); }
 vec3 stony(vec3 base,vec3 m,vec3 t,float slow,float ao,float rough,out float damp){ float zone=smoothstep(.56,.42,slow), crack=1.-smoothstep(.03,.17,t.r); vec3 c=base*mix(1.,mix(.90,1.09,t.g),rough)*mix(.70,1.13,smoothstep(.34,.65,slow))*(1.-.50*crack*mix(.25,1.,zone));
-  c=mix(c,vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.13,1.06,.97),.34*smoothstep(.46,.66,t.b*.35+slow*.65));
+  c=mix(c,vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.13,1.06,.97),max(.34*smoothstep(.46,.66,t.b*.35+slow*.65),.55*(1.-smoothstep(.40,.85,ao)))); // 层缝、石脚偏灰
   float why=max(1.-smoothstep(.30,.50,ao),.8*(1.-smoothstep(-.30,.12,dot(m,SUN)))); damp=why*smoothstep(.54,.72,slow*.55+t.b*.45+.10*crack); // 青苔、水渍只在背阴、石缝、石脚，而且只长一部分
   return mix(c,mix(vec3(.10,.125,.04),vec3(.19,.21,.065),t.g),damp*.72); }`;
+
+const STONE = VERT.replace('void main(){', `uniform sampler2D rock; varying float vSlow;
+void main(){`).replace('nor=normal4;', 'nor=normal4; vSlow=textureLod(rock,wpos.xz*.047+wpos.y*vec2(.011,.013),2.).b*.55+textureLod(rock,mat2(.6,-.8,.8,.6)*wpos.xz*.0137+wpos.y*vec2(.035,.095),2.).b*.45;');
 
 export function materials(low) {
   const flat = (v) => { const t = new T.DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; }; // 图还没有的时候（测试）
   const share = { peek: { value: new T.Vector4() }, high: { value: flat([0, 0, 0, 255]) }, rock: { value: flat([128, 128, 128, 255]) }, rockSlope: { value: flat([128, 128, 128, 255]) }, earth: { value: flat([128, 128, 0, 255]) }, earthSlope: { value: flat([128, 128, 0, 255]) }, contact: { value: flat([0, 0, 0, 255]) }, leaf: { value: null } };
   const make = (name, fragmentShader, more = {}) => Object.assign(new T.ShaderMaterial({ name, uniforms: share, vertexShader: more.vertexShader || VERT, fragmentShader: LIT + fragmentShader, side: T.DoubleSide, alphaToCoverage: !!more.cover }), {});
   // 会挖洞（discard）的程序让显卡不能先剔掉被挡的面，一格多花一毫秒多：石头和枝干各编两份，[平常的, 会挖洞的]，由 holes() 分块换
-  const pair = (name, code) => [make(name, code.replace(HOLE, '')), make(name + '-hole', code)];
+  const pair = (name, code, more) => [make(name, code.replace(HOLE, ''), more), make(name + '-hole', code, more)];
   return {
     share,
-    stone: pair('peak-stone', `${ROCK} void main(){ ${HOLE} vec3 m=facing(), g; float slow=slowly(wpos), slab=step(nor.w,.5); // 石板：每一块的纹错开，踏面磨平过、细纹淡；立面（rise）粗凿，照到踏面反上来的暖光
+    stone: pair('peak-stone', `${ROCK} varying float vSlow; void main(){ ${HOLE} vec3 m=facing(), g; float slow=vSlow, slab=step(nor.w,.5); // 石板：每一块的纹错开，踏面磨平过、细纹淡；立面（rise）粗凿，照到踏面反上来的暖光
       vec3 real=normalize(cross(dFdx(wpos),dFdy(wpos))); float rise=slab*step(abs(real.y),.5); vec3 t=rocky(m*.35+abs(real)*sign(m),wpos+slab*vec3(tint.r*31.,0.,tint.g*47.),mix(.27,.37,slab)+.55*rise,g); float damp; vec3 c=stony(tint.rgb,m,t,slow,tint.a,1.-.4*slab*(1.-rise),damp), b=tip(m,g,mix(4.2,1.3+1.4*rise,slab)*mix(1.2,.6,smoothstep(.42,.62,slow)));
       c=mix(c,mix(vec3(.10,.125,.035),vec3(.21,.22,.07),t.g),rise*.55*smoothstep(.54,.68,slow*.6+t.b*.4)*smoothstep(1.,.6,tint.a)); // 立面的苔从阶脚往上
-      put(day(c,b,sunlit(wpos+m*.09),tint.a*mix(.80,1.05,smoothstep(.05,.5,t.r)))+c*vec3(.34,.25,.15)*rise*tint.a,1.); }`),
+      put(day(c,b,sunlit(wpos+m*.09),tint.a*mix(.80,1.05,smoothstep(.05,.5,t.r)))+c*vec3(.34,.25,.15)*rise*tint.a,1.); }`, { vertexShader: STONE }),
     // 山坡：草、土、落叶；陡的地方露出岩石。tint.r = 离路多近，g = 干湿，b = 石头、树脚的暗
     hill: make('peak-hill', `uniform sampler2D earth,earthSlope,contact; ${ROCK} void main(){ vec3 m=facing(), e=texture2D(earth,wpos.xz*.30).rgb, w=texture2D(earth,mat2(.8,.6,-.6,.8)*wpos.xz*.061).rgb, r=texture2D(rock,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rgb;
       float cliff=smoothstep(.80,.62,m.y+.24*(r.b-.5)), by=texture2D(contact,wpos.xz/154.+.5).r, bare=smoothstep(.42,.66,tint.r*.85+(w.g-.5)*1.3+(e.r-.5)*.5+.12+by*.45); // by：离石头脚多近
       vec3 grass=mix(vec3(.115,.155,.040),vec3(.34,.285,.10),clamp(tint.g+(w.r-.5)*1.5,0.,1.))*mix(.55,1.45,e.g), soil=mix(vec3(.245,.165,.10),vec3(.40,.285,.18),w.g)*mix(.66,1.25,e.r), c=mix(grass,soil,bare);
-      c=mix(c,mix(vec3(.36,.16,.045),vec3(.46,.31,.09),e.g),smoothstep(.25,.6,e.b)*smoothstep(.35,.62,w.b+w.r*.7)*.85); float damp; r=vec3(texture2D(rockSlope,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).b,r.gb); c=mix(c,stony(vec3(.40,.31,.235),m,r,slowly(wpos),tint.a,1.,damp),cliff);
-      vec2 q=mix(texture2D(earthSlope,wpos.xz*.30).rg,texture2D(rockSlope,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rg,cliff)-.5; vec3 b=tip(m,mix(vec3(q.x,0.,q.y),vec3(q.x*.8,q.y,q.x*.6),cliff),mix(1.6,3.,cliff)); put(day(c,b,sunlit(wpos+m*.12)*(1.-.45*by),tint.a*(1.-.62*by)),1.); }`),
+      c=mix(c,mix(vec3(.36,.16,.045),vec3(.46,.31,.09),e.g),smoothstep(.25,.6,e.b)*smoothstep(.35,.62,w.b+w.r*.7)*.85); float damp; vec3 rs=texture2D(rockSlope,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rgb; c=mix(c,stony(vec3(.40,.31,.235),m,vec3(rs.b,r.gb),w.r*.6+r.b*.4,tint.a,1.,damp),cliff);
+      vec2 q=mix(texture2D(earthSlope,wpos.xz*.30).rg,rs.rg,cliff)-.5; vec3 b=tip(m,mix(vec3(q.x,0.,q.y),vec3(q.x*.8,q.y,q.x*.6),cliff),mix(1.6,3.,cliff)); put(day(c,b,sunlit(wpos+m*.12)*(1.-.45*by),tint.a*(1.-.62*by)),1.); }`),
     // 枝干、草：没有贴图，亮处透一点光
     grove: pair('peak-grove', `void main(){ ${HOLE} vec3 m=facing(); float s=lit(wpos+m*.15); vec3 c=day(tint.rgb,m,s,min(tint.a,1.2)); c+=tint.rgb*vec3(.34,.34,.10)*s*nor.w*min(tint.a,1.); put(c,1.); }`),
     leaves: make('peak-leaves', `uniform sampler2D leaf; varying vec2 u; varying float s; void main(){ ${HOLE} vec4 t=texture2D(leaf,u); float a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); vec3 m=normalize(nor.xyz), v=normalize(wpos-cameraPosition); a*=smoothstep(.12,.36,abs(dot(normalize(cross(dFdx(wpos),dFdy(wpos))),v))); if(a<.02) discard; // 正好侧对着镜头的叶簇是一条细线，淡掉

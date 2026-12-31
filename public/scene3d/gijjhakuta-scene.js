@@ -5,6 +5,7 @@ import {path,steps,station,at} from '../shared/gijjhakuta.js';
 import {materials,skyMesh,castShadows,holes,touching} from './gijjhakuta-light.js';
 import {farView} from './gijjhakuta-far.js';
 import {ground} from './gijjhakuta-ground.js';
+import {beak} from './gijjhakuta-beak.js';
 
 const {sin,cos,abs,hypot,max,min,PI,floor}=Math, TAU=PI*2;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -214,26 +215,15 @@ export function* building({scene,lowPower=false}){
     rock(j*2-16,37.6,-42.4,2.1,range(2.4,3.2),1.58,pick(),1,.08,true);
   }
   rock(-19,38,-50,3.2,5.4,4.1,0xa38a74,big);
-  // 颈脊连续收窄，岩层向南伸出并在端部回钩。形状照旧，只把面分细、棱磨圆
-  const crest=[[-50,41,3.4,3.2],[-49.6,43,2.75,2.68],[-49.8,45,1.96,1.73],[-49,46.4,2.2,2.24],[-47.5,47.5,2.48,2.13],[-45.8,47.55,1.78,1.38],[-44,47.16,1.1,.8],[-43.1,46.6,.63,.64],[-43.04,45.78,.1,.16]];
-  const F=5,ring=30,tiltOf=k=>k<3?0:k<5?.74:k<7?1.5:2.48;
-  const old=(k,a)=>{const [z,y,w,h]=crest[k],t=tiltOf(k);return [-19+w*cos(a),y+h*sin(a)*sin(t),z-h*sin(a)*cos(t)]};
-  const rim=(k,j)=>{
-    const i=min(crest.length-2,floor(k/F)),f=k/F-i,a=TAU*j/ring,p=old(i,a),q=old(i+1,a),layer=(p[1]*.78+.22*sin(a*2+1)+.12*sin(a*3))%1,o=.03*sin(p[1]*3.1+a*2)+.03*sin(a*5+k/F*2.7)+(k<4.5*F?.05:.022)*(layer<.82?layer/.82:(1-layer)/.18), /* 一层层的岩层：慢慢鼓出来，再收进去 */r=p.map((v,c)=>mix(v,q[c],f)),m=[-19,mix(crest[i][1],crest[i+1][1],f),mix(crest[i][0],crest[i+1][0],f)];
-    return [...r.map((v,c)=>v+(v-m[c])*o),max(.5,min(1.1,.84+.22*sin(a)*(k>3*F?1:.2)-.1*(k<2*F?1-k/2/F:0)))];
-  };
-  const Q=(crest.length-1)*F,bill=[],bn=[];
-  for(let k=0;k<=Q;k++){bill.push([]);for(let j=0;j<=ring;j++)bill[k].push(rim(k,j))}
-  for(let k=0;k<=Q;k++){bn.push([]);for(let j=0;j<=ring;j++){
-    const a=bill[max(0,k-1)][j],b=bill[min(Q,k+1)][j],c=bill[k][(j+ring-1)%ring],d=bill[k][(j+1)%ring],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-c[0],d[1]-c[1],d[2]-c[2]];
-    let m=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const i=min(crest.length-1,k/F),i0=floor(i),i1=min(crest.length-1,i0+1),o=[-19,mix(crest[i0][1],crest[i1][1],i-i0),mix(crest[i0][0],crest[i1][0],i-i0)],p=bill[k][j],l=hypot(...m)||1,s=m[0]*(p[0]-o[0])+m[1]*(p[1]-o[1])+m[2]*(p[2]-o[2])<0?-1/l:1/l;bn[k].push(m.map(q=>q*s));
-  }}
-  for(let k=0;k<Q;k++)for(let j=0;j<ring;j++)
-    quad(bill[k][j],bill[k+1][j],bill[k+1][j+1],bill[k][j+1],k<5*F?0xa38a74:0xaa917a,1,[bn[k][j],bn[k+1][j],bn[k+1][j+1],bn[k][j+1]]);
-  rock(-19.8,44,-51,2.16,2.84,1.39,0x998474,big);
+  for(let j=0;j<21;j++)rand(); // 颈后那块大石原来用掉的随机数，后面的布置不动
   rock(4,41,-55.8,4.5,.89,1.36,0xbda287,big);
   // 峰脊西端天然讲石，低枝与崖边草丛在行走面外。
-  rock(-17.6,40.42,-49.2,3.1,.64,6,0xa08a74,big,0,40.2); // 讲石和鹫头石脚下的岩盘，接住平台的西沿
+  const pad=pos.length;rock(-17.6,40.42,-49.2,3.1,.64,6,0xa08a74,big,0,40.2); // 讲石和鹫头石脚下的岩盘，接住平台的西沿
+// 鹫峰岩：颈脊向南伸出、端部回钩，一层层的岩层（gijjhakuta-beak.js）；脚边的落石坐在岩盘上
+  yield;const base=pos.slice(pad),topAt=(x,z)=>{let y=0;for(let k=0;k<base.length;k+=9){const [a,p,b,c,q,d,e,r,g]=base.slice(k,k+9),m=(c-a)*(g-b)-(d-b)*(e-a),X=x-a,Z=z-b,u=(X*(g-b)-Z*(e-a))/m,v=((c-a)*Z-(d-b)*X)/m;if(u>=0&&v>=0&&u+v<=1)y=max(y,p*(1-u-v)+q*u+r*v)}return y};
+  let fourth=5150;const crag=beak(lowPower,()=>((fourth=Math.imul(1664525,fourth)+1013904223>>>0)/4294967296),ps=>T.ShapeUtils.triangulateShape(ps.map(p=>new T.Vector2(...p)),[]));yield;
+  for(const b of crag.blocks){const y=topAt(b.x,b.z);if([[1,0],[-1,0],[0,1],[0,-1]].every(([u,v])=>topAt(b.x+u*b.g*1.5,b.z+v*b.g*1.5)>y-b.g*.6)&&y>40)crag.chunk(b,y)} // 有一角探出岩盘就不放
+  for(const {p,n,k,c} of crag.faces)tri(...p.map((q,i)=>[...q,k[i]]),c,1,n);
   const low=[0,1,2,3,4,5,6,7,8,9].map(()=>jog(40.88,40.95));for(let j=0;j<9;j++){ // 台面西沿到岩盘：一条压实的土石，上面撒碎石，俯视看不到缝
     const z=-54.6+j*1.25,u=z+1.25,up=[0,1,0];quad([-14.97,40.985,z,.75],[-14.97,40.985,u,.75],[-16.5,low[j+1],u,1],[-16.5,low[j],z,1],0xa38d76,1,[up,up,up,up]);
     for(let k=0;k<(lowPower?2:4);k++)pebble(jog(-15.75,-15.08),40.94,jog(z,u),jog(.07,.2));
