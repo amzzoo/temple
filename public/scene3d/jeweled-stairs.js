@@ -191,7 +191,7 @@ export function stoneMaterial(uniforms, lowPower, hero = false) {
       .replace('#include <clipping_planes_fragment>', SWAP_FRAG.body + HERO_FRAG.body + `if(wpos.y > ${(SLOPE * x0 + .25).toFixed(3)} - ${SLOPE.toFixed(5)} * wpos.x){ ${PEEK} }`) // 脚下的踏步不打网点
       .replace('#include <color_fragment>', `${hero ? CARVED.body : ''}
       vec3 toEye = normalize(cameraPosition - wpos), wn = inverseTransformDirection(${hero ? 'carved' : 'normalize(vNormal)'}, viewMatrix);
-      float facingUp = clamp(dot(toEye, wn), 0., 1.), fres = pow(1. - facingUp, 4.), ao = vCut.x${hero ? ' * cut4.b' : ''}, thin = ${hero ? 'max(vCut.y, cut4.a)' : 'vCut.y'};
+      float facingUp = clamp(dot(toEye, wn), 0., 1.), fres = pow(1. - facingUp, 4.), ao = vCut.x${hero ? ' * cut4.b * (.35 + .65 * cut4.b)' : ''}, thin = ${hero ? 'max(vCut.y * .6, cut4.a), rim = max(cut4.a, smoothstep(.6, 1., vCut.y) * .8)' : 'vCut.y'};
       vec3 gloss, sheen = vec3(0.); float shine;
       if (vStone < .5) { // 玛瑙：弯曲的层状纹
         float w = noise(wpos * vec3(.7, 1.4, .9)) * 1.5${lowPower ? '' : ' + noise(wpos * vec3(2.1, 3.6, 2.4) + 5.) * .4'};
@@ -210,7 +210,7 @@ export function stoneMaterial(uniforms, lowPower, hero = false) {
         float deep = noise(into * 2.4)${lowPower ? '' : ' * .65 + noise(into * 6. + 3.) * .35'};
         diffuseColor.rgb = mix(vec3(.003,.014,.085), vec3(.008,.1,.3), smoothstep(.3,.8,deep));
         sheen = vec3(.015,.24,.5) * (thin * .5 + pow(1. - facingUp, 2.) * .4 + smoothstep(.6,.95,deep) * .25); gloss = vec3(.7,.95,1.3) * (.07 + .45 * fres); shine = 3.;
-      }${hero ? '\n      if (vStone > .5) { gloss *= 1. + .3 * cut4.a; if (vStone > 1.5) sheen += vec3(.03,.21,.42) * cut4.a; } // 凸起的边磨得亮；琉璃薄的边透光，深青里才看得出雕的是什么' : ''}
+      }${hero ? '\n      gloss *= 1. + .9 * rim; if (vStone < .5) sheen += diffuseColor.rgb * .7 * rim; if (vStone > 1.5) sheen += vec3(.03,.21,.42) * rim; // 凸起的边磨得亮；琉璃薄的边透光，深青里才看得出雕的是什么' : ''}
       diffuseColor.rgb *= ao;`)
       .replace('#include <normal_fragment_maps>', hero ? 'normal = carved;' : '#include <normal_fragment_maps>')
       .replace('#include <specularmap_fragment>', 'float specularStrength = shine * ao;')

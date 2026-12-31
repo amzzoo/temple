@@ -117,24 +117,26 @@ export function dragon(m, r, y0, y1, turns, phase, low) {
 }
 
 // 师子座：众宝合成，四角有师子；上面叠天缯（silkLayers），后面一轮嵌宝珠的背光
+// 师子座的颜色照高精度的那一件（throne-hero.js）远看的平均色，走近换上时看不出变色；红、青两样再往原色调回一些，不然远看发灰（#783）
+export const DYE = { step: 0xa78254, edge: 0xc68c3b, waist: 0x565272, rim: 0xc58c40, back: 0x7c2c2a, lip: 0xc08147, red: 0x975a3c, seat: 0xaf7546, up1: 0x3c4676, up2: 0xa87848, down1: 0xa63c32, down2: 0xb85a3c, lion: 0xe09e48, mane: 0xb07833, heart: 0xb58441, petal: 0xf5b130, core: 0xd7825b, ring: 0xc3813b, band: 0x52628a, flame: 0xa85430, arm: 0xc39956, silks: 0xe8a8a0 };
 export function throne() {
-  const m = new Mould(true), hw = 3, hd = 2.6, tier = (w, d, y0, y1, k, t) => m.ink(k, t).box(-w, y0, -d, w, y1, d, false);
-  tier(hw, hd, 0, .22, 'navy', 1.4); tier(hw - .06, hd - .06, .22, .32, 'gold'); tier(hw - .35, hd - .35, .32, .62, 'lapis'); tier(hw - .2, hd - .2, .62, .74, 'gold'); tier(hw - .75, hd - .7, .74, 1.6, 'navy', 1.5); tier(hw - .5, hd - .45, 1.6, 1.72, 'gold'); tier(hw - .35, hd - .3, 1.72, 1.86, 'coral'); tier(hw - .3, hd - .25, 1.86, 1.96, 'gold');
+  const m = new Mould(true), hw = 3, hd = 2.6, dye = (name, key, k = 1, g) => { m.ink(key, 1, g); tone.setHex(DYE[name]); m.col = [tone.r * k, tone.g * k, tone.b * k]; return m; }, tier = (w, d, y0, y1, name, key) => dye(name, key).box(-w, y0, -d, w, y1, d, false);
+  tier(hw, hd, 0, .22, 'step', 'navy'); tier(hw - .06, hd - .06, .22, .32, 'edge', 'gold'); tier(hw - .35, hd - .35, .32, .62, 'waist', 'lapis'); tier(hw - .2, hd - .2, .62, .74, 'rim', 'gold'); tier(hw - .75, hd - .7, .74, 1.6, 'back', 'navy'); tier(hw - .5, hd - .45, 1.6, 1.72, 'lip', 'gold'); tier(hw - .35, hd - .3, 1.72, 1.86, 'red', 'coral'); tier(hw - .3, hd - .25, 1.86, 1.96, 'seat', 'gold');
   for (const s of [-1, 1]) {
-    for (const [n, L, side] of [[9, hw - .5, 0], [8, hd - .45, 1]]) for (let i = 0; i < n; i++) { const u = ((i + .5) / n * 2 - 1) * L, o = (side ? hw : hd) - .4, P = (d, y, e) => (side ? [s * (o + e), y, u + d] : [u + d, y, s * (o + e)]); m.ink(['crystal', 'coral', 'gold', 'aqua'][i % 4], 1, .2).quad(P(-.2, .78, -.3), P(0, .74, -.24), P(.2, .78, -.3), P(0, 1.14, -.12)); m.ink(['aqua', 'gold', 'crystal'][i % 3], 1, .2).quad(P(-.2, 1.56, -.3), P(0, 1.6, -.24), P(.2, 1.56, -.3), P(0, 1.22, -.14)); }
-    for (const f of [-1, 1]) m.at(place(s * (hw - .5), .74, f * (hd - .6), f > 0 ? 0 : PI), () => lion(m, s));
+    for (const [n, L, side] of [[9, hw - .5, 0], [8, hd - .45, 1]]) for (let i = 0; i < n; i++) { const u = ((i + .5) / n * 2 - 1) * L, o = (side ? hw : hd) - .4, P = (d, y, e) => (side ? [s * (o + e), y, u + d] : [u + d, y, s * (o + e)]); dye(i % 2 ? 'up1' : 'up2', 'aqua', 1, .05).quad(P(-.2, .78, -.3), P(0, .74, -.24), P(.2, .78, -.3), P(0, 1.14, -.12)); dye(i % 2 ? 'down1' : 'down2', 'aqua', 1, .05).quad(P(-.2, 1.56, -.3), P(0, 1.6, -.24), P(.2, 1.56, -.3), P(0, 1.22, -.14)); }
+    for (const f of [-1, 1]) m.at(place(s * (hw - .5), .74, f * (hd - .6), f > 0 ? 0 : PI), () => lion(m, s, dye));
   }
-  const cy = 4.05, z = -hd + .75, P = (t, r, dz = 0) => [Math.cos(t) * r, cy + Math.sin(t) * r * 1.12, z + dz], disc = (r0, r1, dz, key, k, g) => { m.ink(key, k, g); for (let i = 0; i < 40; i++) { const a = i / 20 * PI, b = (i + 1) / 20 * PI; if (r0) m.quad(P(a, r0, dz), P(a, r1, dz), P(b, r1, dz), P(b, r0, dz)); else m.tri([0, cy, z + dz], P(a, r1, dz), P(b, r1, dz)); } };
-  disc(0, 1.2, .03, 'agate', .8, .12); for (const [n, r0, r1, key, g, dz] of [[16, .3, 1.16, 'gold', 0, .05], [8, .1, .62, 'pearl', .5, .07]]) for (let i = 0; i < n; i++) { const a = i / n * PI * 2, w = PI / n * .8; m.ink(key, 1, g).quad(P(a, r0, dz), P(a - w, r0 + (r1 - r0) * .55, dz), P(a, r1, dz + .02), P(a + w, r0 + (r1 - r0) * .55, dz)); } disc(1.2, 1.3, .05, 'gold'); disc(1.3, 1.62, .03, 'lapis', 1.6, .2); disc(1.62, 1.72, .05, 'gold'); disc(0, 1.72, -.04, 'gold');
+  const cy = 4.05, z = -hd + .75, P = (t, r, dz = 0) => [Math.cos(t) * r, cy + Math.sin(t) * r * 1.12, z + dz], disc = (r0, r1, dz, name, key, g) => { dye(name, key, 1, g); for (let i = 0; i < 40; i++) { const a = i / 20 * PI, b = (i + 1) / 20 * PI; if (r0) m.quad(P(a, r0, dz), P(a, r1, dz), P(b, r1, dz), P(b, r0, dz)); else m.tri([0, cy, z + dz], P(a, r1, dz), P(b, r1, dz)); } };
+  disc(0, 1.2, .03, 'heart', 'agate', .12); for (const [n, r0, r1, name, key, g, dz] of [[16, .3, 1.16, 'petal', 'gold', 0, .05], [8, .1, .62, 'core', 'pearl', .2, .07]]) for (let i = 0; i < n; i++) { const a = i / n * PI * 2, w = PI / n * .8; dye(name, key, 1, g).quad(P(a, r0, dz), P(a - w, r0 + (r1 - r0) * .55, dz), P(a, r1, dz + .02), P(a + w, r0 + (r1 - r0) * .55, dz)); } disc(1.2, 1.3, .05, 'ring', 'gold'); disc(1.3, 1.62, .03, 'band', 'lapis', .1); disc(1.62, 1.72, .05, 'ring', 'gold'); disc(0, 1.72, -.04, 'ring', 'gold');
   for (let i = 0; i < 20; i++) { const a = i / 10 * PI, [x, y] = P(a, 1.46); if (Math.sin(a) > -.86) m.ink(['pearl', 'coral', 'crystal', 'aqua'][i % 4], 1, .6).ball(x, y, z + .07, .075, 6); }
-  for (let i = 0; i < 28; i++) { const a = i / 14 * PI; if (Math.sin(a) > -.8) m.ink('gold').quad(P(a - .1, 1.68), P(a + .06, 1.9), P(a + .1, 2.2), P(a + .12, 1.68)); }
-  m.ink('gold').box(-.35, 1.9, z - .12, .35, 2.6, z + .02); for (const s of [-1, 1]) { m.ink('gold').tube([V(s * 1.9, 1.95, z), V(s * 1.95, 2.6, z), V(s * 1.6, 3.1, z)], [.09, .08, .05], 6).box(s * 1.85 - .1, 1.96, z, s * 1.85 + .1, 2.42, hd - .5); m.ink('pearl', 1, .8).ball(s * 1.85, 2.55, hd - .55, .13, 8); }
+  for (let i = 0; i < 28; i++) { const a = i / 14 * PI; if (Math.sin(a) > -.8) dye('flame', 'gold').quad(P(a - .1, 1.68), P(a + .06, 1.9), P(a + .1, 2.2), P(a + .12, 1.68)); }
+  dye('arm', 'gold').box(-.35, 1.9, z - .12, .35, 2.6, z + .02); for (const s of [-1, 1]) { dye('arm', 'gold').tube([V(s * 1.9, 1.95, z), V(s * 1.95, 2.6, z), V(s * 1.6, 3.1, z)], [.09, .08, .05], 6).box(s * 1.85 - .1, 1.96, z, s * 1.85 + .1, 2.42, hd - .5); m.ink('pearl', 1, .8).ball(s * 1.85, 2.55, hd - .55, .13, 8); }
   return m.done();
 }
-function lion(m, s) { // 蹲着的师子，朝前（+z）
-  m.ink('gold').tube([V(0, .16, -.22), V(0, .3, -.12), V(0, .46, .02), V(0, .6, .1)], [.15, .19, .18, .13], 8); m.ink('deepGold').ball(0, .64, .1, .21, 8, 1.05); m.ink('gold').ball(0, .66, .2, .145, 8).tube([V(0, .62, .26), V(0, .61, .38)], [.085, .065], 6);
-  for (const e of [-1, 1]) { m.ink('gold').tube([V(e * .1, .42, .12), V(e * .12, .2, .2), V(e * .12, .02, .22)], [.06, .05, .055], 6).ball(e * .16, .12, -.1, .13, 6); m.ink('pearl', 1, .8).ball(e * .06, .71, .32, .022, 4); m.ink('deepGold').tri([e * .08, .8, .14], [e * .17, .76, .14], [e * .15, .9, .1]); }
-  m.ink('deepGold').tube([V(0, .16, -.34), V(s * .1, .4, -.42), V(0, .6, -.36)], [.03, .05, .1], 5);
+function lion(m, s, dye) { // 蹲着的师子，朝前（+z）
+  dye('lion', 'gold').tube([V(0, .16, -.22), V(0, .3, -.12), V(0, .46, .02), V(0, .6, .1)], [.15, .19, .18, .13], 8); dye('mane', 'deepGold').ball(0, .64, .1, .21, 8, 1.05); dye('lion', 'gold').ball(0, .66, .2, .145, 8).tube([V(0, .62, .26), V(0, .61, .38)], [.085, .065], 6);
+  for (const e of [-1, 1]) { dye('lion', 'gold').tube([V(e * .1, .42, .12), V(e * .12, .2, .2), V(e * .12, .02, .22)], [.06, .05, .055], 6).ball(e * .16, .12, -.1, .13, 6); m.ink('pearl', 1, .8).ball(e * .06, .71, .32, .022, 4); dye('mane', 'deepGold').tri([e * .08, .8, .14], [e * .17, .76, .14], [e * .15, .9, .1]); }
+  dye('mane', 'deepGold').tube([V(0, .16, -.34), V(s * .1, .4, -.42), V(0, .6, -.36)], [.03, .05, .1], 5);
 }
 // 菩萨、比丘的座：里排低、外排高，一座一色；朝 +x（中道）。一排五座
 export function seatRow(high, low) {
