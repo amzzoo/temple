@@ -24,7 +24,11 @@ const RELAY = process.env.WAKE_HANDOFF_INPUT || ''; // 接班程序：输入从�
 let input = {};
 try { input = JSON.parse(fs.readFileSync(RELAY || 0, 'utf8') || '{}'); } catch {}
 const r = resolve(input, process.argv[2]);
-if (!r) process.exit(0);
+if (!r) {
+  // 交班以后、接班的起来以前放了 pause 或取消登记：照样退出，但要留一笔，不然记录停在「handoff」，看不出是停了还是没起来
+  if (RELAY) try { fs.appendFileSync(path.join(path.dirname(RELAY), 'rewake.log'), `${new Date().toISOString()} paused/removed before relay armed, exit ${process.pid}\n`); } catch {}
+  process.exit(0);
+}
 const { todo, dir, jobState } = r;
 const IDLE_MS = Number(r.idleMs ?? process.env.IDLE_MS ?? 300_000);
 const RETRY_MS = Number(process.env.RETRY_MS || 300_000);
@@ -109,6 +113,7 @@ const tick = () => {
         `不要因为要确认就停，不要停：要决定的事照工作规则记下来、先照默认做，接着做下一件。`);
     }
   }
+  if (waking) return; // 刚叫回来了（查会话进程可能很慢，查完正好到期）：不再交班，不然接班的会再叫一次、多出一个副本
   if (Date.now() - start > MAX_MS) return handoff();
   setTimeout(tick, Number(process.env.TICK_MS || 10_000));
 };

@@ -182,6 +182,8 @@ test('没有菜园、落叶、工地的地图：不建那些状态，快照、�
 
 // ---------- 服务器 ----------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 等条件成立，不猜要睡多久（机器忙时服务器的计时器会晚很多）
+async function until(ok, what, ms = 15_000) { for (const end = Date.now() + ms; !ok();) { if (Date.now() > end) assert.fail(`等不到：${what}`); await sleep(5); } }
 const made = [];
 const tmp = (p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)); made.push(d); return d; };
 after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
@@ -473,7 +475,7 @@ function fakeWorker(opts, log) {
 
 test('服务器：传送那一刻那烂陀寺正好一批名单在 worker 上算、一批排着：结果回来以后旧图的人不会看到他、他也不会拿到旧图的名单', async () => {
   const W = new Map(), logs = new Map();
-  const app = await boot({ INTEREST_MS: '100', CROWD_MS: '0', aoiSpawn: (id, opts) => { const log = []; logs.set(id, log); const w = fakeWorker(opts, log); W.set(id, w); return w; } });
+  const app = await boot({ INTEREST_MS: '100', CROWD_MS: '0', aoiTimeoutMs: Infinity, aoiSpawn: (id, opts) => { const log = []; logs.set(id, log); const w = fakeWorker(opts, log); W.set(id, w); return w; } });
   const port = app.server.address().port, wn = () => W.get('nalanda'), log = () => logs.get('nalanda');
   const b = client(port);
   try {
@@ -482,9 +484,12 @@ test('服务器：传送那一刻那烂陀寺正好一批名单在 worker 上算
     const sa = await a.next((m) => m.t === 'snapshot');
     // a 进来之前送出的批次先回掉，直到在途的那一批是 a 放进索引以后送的（副本照它算的名单里有 a）
     const hasA = (m) => m?.ops.some((o) => o[0] === 'p' && o[1] === sa.you);
-    for (let k = 0; k < 30 && !(hasA(log().at(-1)) && wn().queue.length); k++) { wn().deliver(1); await sleep(25); }
-    assert.ok(hasA(log().at(-1)) && wn().queue.length === 1, '有一批在途，是 a 进来以后送的');
-    await sleep(150); // 每个人的那一批都轮过：在途的回不来，后面的排着
+    await until(() => { if (hasA(log().at(-1)) && wn().queue.length) return true; wn().deliver(1); return false; }, '有一批在途，是 a 进来以后送的');
+    assert.equal(wn().queue.length, 1);
+    // 在途的回不来，之后轮到的都排着：等到 a、b 两个人都排进去
+    const aoi = app.maps.get('nalanda').aoi, refresh = aoi.refresh, asked = new Set();
+    aoi.refresh = (viewers, now) => { for (const v of viewers) asked.add(v); return refresh(viewers, now); };
+    await until(() => asked.has(sa.you) && asked.has(sb.you), 'a、b 的那一批都轮过、排着');
     put(app, sa.you, atGate());
     const bt = b.msgs.length, sent = log().length;
     a.send({ t: 'go', map: 'bamboo' });
@@ -493,7 +498,10 @@ test('服务器：传送那一刻那烂陀寺正好一批名单在 worker 上算
     wn().deliver(); // 在途的回来，排着的接着送、也回来
     assert.ok(log().length > sent, '排着的那一批在传送以后才送出');
     for (const m of log().slice(sent)) assert.ok(!m.viewers.includes(sa.you), '排着的那一批不拿已经去了别的图的 a 去那烂陀寺重算');
-    for (let k = 0; k < 6; k++) { await sleep(40); wn().deliver(); W.get('bamboo')?.deliver(); }
+    // 传送以后，b 在那烂陀寺、a 在竹林精舍都再重算过两次
+    const redone = (l, v, from = 0) => l.slice(from).filter((m) => m.viewers.includes(v)).length >= 2, sent2 = log().length;
+    await until(() => { wn().deliver(); W.get('bamboo')?.deliver(); return redone(log(), sb.you, sent2) && redone(logs.get('bamboo') || [], sa.you); }, '传送以后两张图都再重算过两次');
+    await sleep(40); // 下面要证明「没有收到」：给送出的一点时间
     // 在途那一批里 b 本来会看到 a（enter）：a 已经走了，不加；之后也不会有（b 原来没看到 a，所以也不用 leave）
     const aboutA = b.msgs.slice(bt).filter((m) => m.t === 'ev' && (m.id ?? m.p?.id ?? m.by) === sa.you);
     assert.ok(aboutA.every((m) => m.a === 'leave'), `传送以后 b 收到 a 的：${aboutA.map((m) => m.a)}`);
