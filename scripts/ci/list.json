@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "trayastrimsa", "name": "hall", "views": {"talk": {"at": [-33, 50], "eye": [-31, 4.4, 51], "look": [-33.9, 3.2, 42], "fov": 48}, "face": {"at": [-32, 45], "eye": [-33.2, 5.7, 43.6], "look": [-37, 5.4, 43.5], "fov": 46}, "front": {"at": [0, 56], "cam": [0.12, 0.04, 8]}}, "ref": "feat/scene-devas-2"}, {"map": "naga", "name": "dragon", "views": {"wide": {"at": [0, -176], "eye": [0, -41.5, -178], "look": [0, -42.5, -210], "fov": 60}, "pearls": {"at": [-1, -199], "eye": [-0.8, -42.3, -200], "look": [-4.9, -43.1, -204.6], "fov": 46}, "face": {"at": [1, -200], "eye": [3.2, -41.7, -202.6], "look": [5.3, -41.8, -200.8], "fov": 42}, "serve": {"at": [0, -181], "eye": [0, -42.4, -181], "look": [-5.1, -43, -186], "fov": 62}, "ewer": {"at": [14, -181], "eye": [13.8, -42.3, -180], "look": [15.4, -43.2, -190], "fov": 60}}, "ref": "feat/scene-devas-2"}]}
