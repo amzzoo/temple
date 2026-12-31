@@ -160,9 +160,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
 
   await fin.rest();
   // ---- 海边 ----
-  reseed(3); const t = P.tree(); many('tree', t.wood, [[TREE.x, 0, TREE.z]], [new T.Color(1.4, 1.96, 2.6)]); // 干、花的颜色照走近时换上的那一棵调（siyi-hero.js，Chrome 量的平均色），换的时候不变亮变暗
+  reseed(3); const t = P.tree(); many('tree', t.wood, [[TREE.x, 0, TREE.z]], [new T.Color(1.76, 2.53, 3)]); // 干、花的颜色照走近时换上的那一棵调（siyi-hero.js，Chrome 量的平均色），换的时候不变亮变暗
   const blooms = t.tips.filter((_, i) => i % (low ? 3 : 2) === 0);
-  await fin.rest(); many('blossom', P.tuft(), blooms.map((p) => [TREE.x + p.x, p.y + .1, TREE.z + p.z, rnd() * 6.3, span(.85, 1.35)]), blooms.map(() => new T.Color([0xf7c6c4, 0xfbe6da, 0xf2a6ac, 0xffe2b8][Math.floor(rnd() * 4)]).multiply(tone.setRGB(1.16, 1.17, 1.13))), { thin: true });
+  await fin.rest(); many('blossom', P.tuft(), blooms.map((p) => [TREE.x + p.x, p.y + .1, TREE.z + p.z, rnd() * 6.3, span(.85, 1.35)]), blooms.map(() => new T.Color([0xf7c6c4, 0xfbe6da, 0xf2a6ac, 0xffe2b8][Math.floor(rnd() * 4)]).multiply(tone.setRGB(1.46, 1.51, 1.3))), { thin: true });
   const strand = []; for (let i = 0; i < (low ? 14 : 24); i++) { const x = (i % 2 ? 1 : -1) * span(16, 46), z = span(52, 78), k = span(.4, 1.5); strand.push([x, land(x, z) - k * .2, z, rnd() * 6.3, k * 1.3, k * .8, k]); }
   await fin.rest(); many('shore-rock', P.rock(), strand, strand.map((_, i) => [0x6a6258, 0x7a7064, 0x5a5a58][i % 3]));
 

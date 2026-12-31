@@ -5,6 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, ROADS, ROAD_HALF, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
 import { createFinish } from './finish.js';
 import { createSwaps } from './near-far.js';
+import { tinge } from './tree-far.js';
 import { createHeroes, lotusBeds, whole } from './hero.js';
 import { FAR as LOTUS_FAR, WAS as LOTUS } from './lotus-far.js';
 import { paintDestinies } from './yama-mural.js';
@@ -100,7 +101,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   await fin.rest(); many('flowers', flowerBed(), mat.leaf, beds, [0x6fb98a, 0x82c48a, 0x5fae9c]);
 
   // 迦那迦牟尼佛塔、真珠网、五道的画面
-  await fin.rest(); add('stupa', stupa(), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
+  await fin.rest(); add('stupa', tinge(T, stupa(), [1.27, 1.08, .77]), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
   const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, PEARL, 1.02], [.001, 1, PEARL, 1.05]], 4, .5).done();
   await fin.rest(); many('pearls', pearl, mat.gem, pearls(lowPower).map(([x, y, z, s]) => [STUPA.x + x, high.y + y, STUPA.z + z, 0, s]));
   await fin.rest(); add('mural', muralWall(), mat.mural(paintDestinies(T, lowPower)));

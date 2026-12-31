@@ -90,6 +90,7 @@ void main(){ ${fade?.frag.body ?? ''}
     else if(b==2.){ float i=floor(s/.5); vec2 d=vec2((fract(s/.5)-.5)*.5,(v-.386)*.35)/(mod(i,2.)<.5?vec2(.135,.085):vec2(.06)); float n=length(d),e=px/.09; k=(1.-smoothstep(1.-e,1.+e,n))*(1.-.5*smoothstep(.1,.3,px)); q=eight(floor(cell(vec2(i,vHue))*7.99)); q=q*sun*(.55+.9*smoothstep(.8,0.,length(d-vec2(-.3,.3)))); au=max(smoothstep(.75,.79,v),(1.-smoothstep(1.2,1.2+e,n))*(1.-k)*(1.-smoothstep(.1,.3,px))); }
     else if(b==3.){ float y=(1.-v)*.47,t=(.398-y)/.30,x=abs(fract(s/${f3(LONG / 26)})-.5)*2.,h=.97*sqrt(max(0.,1.-pow(max(0.,t-.5)*2.,2.6))),e=px*7.,in1=step(0.,t)*step(t,1.); float edge=(h-x)/max(e,.03); k=in1*mix(clamp(edge,0.,1.),h,smoothstep(.6,1.6,e)); q=thin(mix(hue,mix(c,vec3(1.),.5),.15+.65*t),N,V,mix(1.,.75,t),.45,.12,.5); au=max(max(smoothstep(.40,.41,y),smoothstep(.035,.045,y)*(1.-smoothstep(.085,.095,y))),in1*clamp(1.-abs(x-h+.07)/(.06+e*.5),0.,1.)*mix(.9,.35,smoothstep(.4,1.2,e))); }
     o=mix(mix(o,q,k),g,clamp(au,0.,1.)); }
+  o*=vec3(1.16,1.07,1.); // 和细的平均色对上（hero-tone.mjs）
   #endif
   gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`;
 

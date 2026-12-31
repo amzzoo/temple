@@ -13,13 +13,15 @@ import * as N from './tushita-nature.js';
 import * as Tower from './tushita-palace-hero.js';
 import { away, createHeroes, fading, heroic, planted, whole, worn } from './hero.js';
 import { heroUniforms } from './near-far.js';
+import { DIM, tinge } from './tree-far.js';
 
 const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3(), EYE = new T.Vector3();
 const LEAVES = [0xdcae52, 0xd9ded9, 0x9cbcc8, 0xe4cc94, 0xb7cdc0, 0xcf9f48, 0xb6cad6]; // 七宝行树：金、银、淡琉璃相间，一棵一色（设计）
 
 // 地上的行树照长阿含经卷二十配对：根枝一种宝，叶、花、果另一种（tree-hero.js 的 PAIRS 同一个次序）：金银、银金、水精琉璃、琉璃水精、赤珠马瑙、马瑙赤珠、车𤦲众宝
 const GROVE = [[0xe0ac4a, 0xe2e8ec], [0xd5dce4, 0xe8b850], [0xbfe0ea, 0x4a86d0], [0x3f74c4, 0xc4e6f0], [0xcc4038, 0xd08a54], [0xc98452, 0xd0473f], [0xf0e6da, 0xe8b6c4]];
-const GATE_FAR = [.96, .85, .97, 1]; // 四门外的花只调整体明暗，颜色不动：和走近时换上的宝花（canal-hero.js）一样亮，换的时候不变亮变暗
+const SEAT = [1.23, 1.12, 1.03]; // 宝座、宝帐远处的颜色乘上这个，换的时候不变亮变暗（scripts/shots/hero-tone.mjs）
+const GATE_FAR = [[0.77, 1.04, 1.16], [0.7, 0.77, 0.82], [0.78, 0.95, 1.42], [0.98, 1.03, 0.99]]; // 四门外的花：和走近时换上的宝花（canal-hero.js）平均色一样，换的时候不变亮变暗
 const NICHES = [0xf4eee2, 0xc3d6df, 0xf1e2c0, 0xc9d9d2]; // 垣面的龛：白玉、淡琉璃、金相间
 
 export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
@@ -78,7 +80,8 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   if (!low) pair(root.getObjectByName('palace'), add('palace-far', F.crownPalace(rough, true).geometry, mat.plain, P.x, P.y, P.z), 80);
   // 垣上的行树（经「五百億龍王圍繞此垣，一一龍王雨五百億七寶行樹，莊嚴垣上」）和地上的行树
   await fin.rest(); many('wall-trees', N.tree(low ? 8 : 17, 3), mat.leaf, crown).renderOrder = 1;
-  const grove = TREES.map(([x, z], i) => { const s = 1.5 + .3 * rnd(); return [x, elevation(x, z) - .3, z, rnd() * TAU, [s, s * 1.05, s], GROVE[(i * 3) % 7][1]]; }), stems = Float32Array.from(grove.flatMap((_, i) => rgb(GROVE[(i * 3) % 7][0]))), stemmed = (g) => { g.setAttribute('stem', new T.InstancedBufferAttribute(stems.slice(), 3)); return g; }; heroic(mat.leaf, fine, false);
+  const dye = (i, part) => rgb(GROVE[(i * 3) % 7][part]).map((v, j) => v * DIM.grove[(i * 3) % 7][part][j]);
+  const grove = TREES.map(([x, z], i) => { const s = 1.5 + .3 * rnd(); return [x, elevation(x, z) - .3, z, rnd() * TAU, [s, s * 1.05, s], dye(i, 1)]; }), stems = Float32Array.from(grove.flatMap((_, i) => dye(i, 0))), stemmed = (g) => { g.setAttribute('stem', new T.InstancedBufferAttribute(stems.slice(), 3)); return g; }; heroic(mat.leaf, fine, false);
   await fin.rest(); pair(many('trees', stemmed(N.tree(low ? 40 : 112, 7, 9)), mat.leaf, grove), many('trees-far', stemmed(N.tree(low ? 26 : 44, 4, 9)), mat.leaf, grove), low ? 30 : 70);
   await breathe(); signal?.throwIfAborted();
 
@@ -109,11 +112,11 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   await fin.rest(); add('basin', N.basinRim(fin, BASIN.r - .6, 0xb4cbd8), mat.gem, TOWER.x, 0, TOWER.z); await fin.rest(); many('fall-rims', N.basinRim(fin, FLOWER_POOL - .8, 0xb4cbd8), mat.gem, FLOWER_AT.map(([x, z]) => [x, 0, z]));
   await fin.rest(); add('water', N.canals(EIGHT), mat.water).renderOrder = 1; await fin.rest(); add('fall-ponds', N.ponds(FLOWER_AT, FLOWER_POOL - .7, [0x8fc0d2]), mat.water).renderOrder = 1;
   await fin.rest(); add('risers', N.risers(EIGHT, low), mat.rise).renderOrder = 3; await fin.rest(); add('falls', N.falls(FLOWER_AT, flowerY), mat.fall).renderOrder = 3;
-  await fin.rest(); both('gate-flowers', F.gateFlower(fin, low), () => F.gateFlower(rough, true), mat.gem, mat.plain, 110, FLOWER_AT.map(([x, z], i) => [x, flowerY, z, i, 1, new T.Color([0xf2d3cc, 0xffffff, 0xf4e5bf, 0xd6dcee][i]).multiplyScalar(GATE_FAR[i])]));
+  await fin.rest(); both('gate-flowers', F.gateFlower(fin, low), () => F.gateFlower(rough, true), mat.gem, mat.plain, 110, FLOWER_AT.map(([x, z], i) => [x, flowerY, z, i, 1, new T.Color([0xf2d3cc, 0xffffff, 0xf4e5bf, 0xd6dcee][i]).multiply(tone.setRGB(...GATE_FAR[i]))]));
   const lilies = []; seedAt(31);
   for (let k = 0; k < CANAL.n; k++) for (const r of low ? [33, 54, 68, 82] : [31, 52, 66, 80]) { const [x, z] = around(TOWER, canalAngle(k, r) + span(-1, 1) / r, r); lilies.push([x, N.WATER_Y + .02, z, rnd() * TAU, span(.6, .95), [0xffffff, 0xf4d6cf, 0xf5e7c4, 0xd9e3ec][(k + r) % 4]]); }
   for (let i = 0; i < 18; i++) { const [x, z] = around(TOWER, i * 2.4, 14 + (i % 4) * 2.2); lilies.push([x, N.WATER_Y, z, rnd() * TAU, span(1, 1.6), [0xffffff, 0xf4d6cf, 0xf5e7c4][i % 3]]); }
-  await fin.rest(); both('lilies', F.smallLotus(fin), () => F.lotusFar(rough), mat.gem, mat.plain, 60, lilies);
+  await fin.rest(); both('lilies', F.smallLotus(fin, low), () => F.lotusFar(rough), mat.gem, mat.plain, 60, lilies);
 
   // ---------- 四角宝柱 ----------
   await fin.rest(); many('pillars', await smooth(F.pillar(fin, low), 0, { shade: .5 }), mat.gem, PILLAR_AT.map(([x, z], i) => [x, 0, z, i * .7])); await fin.rest(); both('strings', F.strings(low), () => F.strings(true), mat.plain, mat.plain, 110, PILLAR_AT.map(([x, z], i) => [x, 0, z, i]));
@@ -121,7 +124,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   await fin.rest(); both('kiosks', F.kiosk(rough), () => F.kioskFar(rough), mat.plain, mat.plain, 80, kiosks);
 
   // ---------- 四、七宝大师子座、宝帐；六、摩尼殿、师子床座 ----------
-  await fin.rest(); add('throne', await smooth(F.throne(fin), 0, { shade: .6 }), mat.gem, THRONE.x, 0, THRONE.z); await fin.rest(); add('tent', await smooth(F.tentFrame(fin), 0, { shade: .5 }), mat.gem, THRONE.x, 0, THRONE.z); await fin.rest(); add('tent-net', F.tentNet(), mat.net).renderOrder = 2;
+  await fin.rest(); add('throne', tinge(T, await smooth(F.throne(fin), 0, { shade: .6 }), SEAT), mat.gem, THRONE.x, 0, THRONE.z); await fin.rest(); add('tent', tinge(T, await smooth(F.tentFrame(fin), 0, { shade: .5 }), SEAT), mat.gem, THRONE.x, 0, THRONE.z); await fin.rest(); add('tent-net', F.tentNet(), mat.net).renderOrder = 2;
   await fin.rest(); both('bells', F.bell(), F.bellFar, mat.gem, mat.plain, 60, F.bells(low).map(([x, y, z, s]) => [x, y, z, 0, s]));
   await fin.rest(); add('mani-hall', await smooth(F.maniHall(fin, low), 0, { shade: .5 }), mat.gem, MANI.x, MANI.y, MANI.z); if (!low) pair(root.getObjectByName('mani-hall'), add('mani-far', await smooth(F.maniHall(rough, true, true), 0, { shade: .5 }), mat.plain, MANI.x, MANI.y, MANI.z), 170); await fin.rest(); add('lion-seat', await smooth(F.lionSeat(fin), 0, { shade: .55 }), mat.gem, MANI.x, MANI.y, MANI.z);
 
