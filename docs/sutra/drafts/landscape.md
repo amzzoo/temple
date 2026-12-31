@@ -4,7 +4,7 @@
 
 **[续做交接与待办清单](landscape-handoff.md)** · [晨间山寺](http://127.0.0.1:3178/?lang=zh&enter&hour=8.5&land) · [三十三天](http://127.0.0.1:3178/?lang=zh&enter&realm=三十三天) · [兜率天](http://127.0.0.1:3178/?lang=zh&enter&realm=兜率天) · [海底龙宫](http://127.0.0.1:3178/?lang=zh&enter&realm=海底龙宫)
 
-[实机画册](../art/preview.html) · [山水寺院模型](../art/Jingshan.blend) · [经景模型](../art/Sutra.blend)
+[实机画册](../../../art/preview.html) · [山水寺院模型](../../../art/Jingshan.blend) · [经景模型](../../../art/Sutra.blend)
 
 ## 这一轮的版本与范围
 
@@ -25,9 +25,9 @@
 
 | 路段 | 沿途 | 可观察的活动 |
 |---|---|---|
-| 山道 | [静山寺](../art/previews/jingshan.jpg) → 石阶 → [松风禅院](../art/previews/mid.jpg) → [云顶塔院](../art/previews/peak.jpg) | 庭院洒扫、菜畦灌溉、树下研经、端身坐禅 |
-| 林间与丘陵 | [祇园讲席](../art/previews/jeta.jpg) → [桑奇大塔](../art/previews/sanchi.jpg) | 晨间持钵、说法与听法、右绕佛塔 |
-| 湖泊与草原 | [湖畔草甸](../art/previews/water.jpg) → [湖山藏寺](../art/previews/lakeTemple.jpg) | 右手拨转经筒、绕白塔 |
+| 山道 | [静山寺](../../../art/previews/jingshan.jpg) → 石阶 → [松风禅院](../../../art/previews/mid.jpg) → [云顶塔院](../../../art/previews/peak.jpg) | 庭院洒扫、菜畦灌溉、树下研经、端身坐禅 |
+| 林间与丘陵 | [祇园讲席](../../../art/previews/jeta.jpg) → [桑奇大塔](../../../art/previews/sanchi.jpg) | 晨间持钵、说法与听法、右绕佛塔 |
+| 湖泊与草原 | [湖畔草甸](../../../art/previews/water.jpg) → [湖山藏寺](../../../art/previews/lakeTemple.jpg) | 右手拨转经筒、绕白塔 |
 
 七处地景相连。两段山路依次抬升 8 米和 7 米，丘陵高 4 米，藏寺台地高 5 米。地形和距离为游览而缩放。21 位 NPC 分为 10 种活动，按当地时辰及可见距离出现，点人物查看动作名称。菜单可隐藏这些人物。他们不占用房间席位，不计入在线人数，也不会向真实访客发送动作。
 
@@ -61,7 +61,7 @@
 
 ### 步行游三十三城
 
-打开「欲界六天」，在顶部选择「三十三天」。点下方「三十三城」看[整张地图](../art/previews/wide.jpg)。选「全景」后点「入境步行」，从主城南门附近出发，出门后沿环道行走。想直接看某座分城，在「善见城与分城」里选方位和序号，再点「入境步行」，角色会面向该城的入口。入门可看[内院和王座](../art/previews/eastGate.jpg)。城楼、殿体和座台有通行边界。
+打开「欲界六天」，在顶部选择「三十三天」。点下方「三十三城」看[整张地图](../../../art/previews/wide.jpg)。选「全景」后点「入境步行」，从主城南门附近出发，出门后沿环道行走。想直接看某座分城，在「善见城与分城」里选方位和序号，再点「入境步行」，角色会面向该城的入口。入门可看[内院和王座](../../../art/previews/eastGate.jpg)。城楼、殿体和座台有通行边界。
 
 ### 其他推荐路线
 
@@ -73,30 +73,30 @@
 
 | 场景 | 文献线索与画面处理 |
 |---|---|
-| [四天王天](../art/previews/kings.jpg) | [《长阿含经》卷十二](<https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷十二>)、[卷十八](<https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷十八>)及《俱舍论》卷十一。四王分护四方，背后有七道宝栏。[持国近景](../art/previews/close.jpg)可看冠饰和琵琶。殿侧水生花另据[《起世经》卷七](https://zh.wikisource.org/wiki/起世經/07)。 |
-| [三十三天](../art/previews/indra.jpg) | 依《俱舍论》卷十一安排中央善见城、殊胜殿、圆生树与善法堂。四面各八城采用[《法华经文句纂要》卷一](https://siddham.net/download/sutra/pdf/X29/X29n0599.pdf#page=31)的解释。另参[《起世经》卷六](https://zh.wikisource.org/wiki/起世經/06)的宫殿与座次及[《俱舍论记》卷八](https://zh.wikisource.org/wiki/俱舍論記/卷008)的名数。 |
-| [夜摩天](../art/previews/yama.jpg) | [《正法念处经》卷四十](https://zh.wikisource.org/wiki/正法念處經/卷40)写爱见池中的角峰与七节栏。林中有水流、飞鸟和池边莲华。栏杆参考金、银、毗琉璃、青宝、砗磲、赤莲华宝和金刚妙宝。实际材料用色彩区分。花开合与身光另参《俱舍论》卷十一。 |
-| [兜率天](../art/previews/tusita.jpg) | [《佛说观弥勒菩萨上生兜率天经》](https://zh.wikisource.org/wiki/佛說觀彌勒菩薩上生兜率天經)中的摩尼殿、宝冠与莲华师子座。补入四角莲华、四柱、珠网宝帐、铃与执白拂的侍者。可近看[白毫与天冠](../art/previews/maitreya.jpg)，八色渠水涌上梁栋。未逐一表现经文所列的广大数量。 |
-| [乐变化天](../art/previews/create.jpg)、[他化自在天](../art/previews/receive.jpg) | 依《俱舍论》卷十一以莲华和小阁的显现、移动示意自化与他化。后殿法会依据[《华严经》卷三十四〈十地品〉](https://zh.wikisource.org/wiki/大方廣佛華嚴經八十卷/34)。 |
+| [四天王天](../../../art/previews/kings.jpg) | [《长阿含经》卷十二](<https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷十二>)、[卷十八](<https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷十八>)及《俱舍论》卷十一。四王分护四方，背后有七道宝栏。[持国近景](../../../art/previews/close.jpg)可看冠饰和琵琶。殿侧水生花另据[《起世经》卷七](https://zh.wikisource.org/wiki/起世經/07)。 |
+| [三十三天](../../../art/previews/indra.jpg) | 依《俱舍论》卷十一安排中央善见城、殊胜殿、圆生树与善法堂。四面各八城采用[《法华经文句纂要》卷一](https://siddham.net/download/sutra/pdf/X29/X29n0599.pdf#page=31)的解释。另参[《起世经》卷六](https://zh.wikisource.org/wiki/起世經/06)的宫殿与座次及[《俱舍论记》卷八](https://zh.wikisource.org/wiki/俱舍論記/卷008)的名数。 |
+| [夜摩天](../../../art/previews/yama.jpg) | [《正法念处经》卷四十](https://zh.wikisource.org/wiki/正法念處經/卷40)写爱见池中的角峰与七节栏。林中有水流、飞鸟和池边莲华。栏杆参考金、银、毗琉璃、青宝、砗磲、赤莲华宝和金刚妙宝。实际材料用色彩区分。花开合与身光另参《俱舍论》卷十一。 |
+| [兜率天](../../../art/previews/tusita.jpg) | [《佛说观弥勒菩萨上生兜率天经》](https://zh.wikisource.org/wiki/佛說觀彌勒菩薩上生兜率天經)中的摩尼殿、宝冠与莲华师子座。补入四角莲华、四柱、珠网宝帐、铃与执白拂的侍者。可近看[白毫与天冠](../../../art/previews/maitreya.jpg)，八色渠水涌上梁栋。未逐一表现经文所列的广大数量。 |
+| [乐变化天](../../../art/previews/create.jpg)、[他化自在天](../../../art/previews/receive.jpg) | 依《俱舍论》卷十一以莲华和小阁的显现、移动示意自化与他化。后殿法会依据[《华严经》卷三十四〈十地品〉](https://zh.wikisource.org/wiki/大方廣佛華嚴經八十卷/34)。 |
 | 初禅至四禅 | 参考[《楞严经》卷九](https://zh.wikisource.org/zh-hant/楞嚴經/卷09)的次第和描述。光音天另参[《起世经》卷九](https://zh.wikisource.org/wiki/起世經/09)及[《长阿含经》卷二十二](<https://zh.wikisource.org/wiki/長阿含經_(分卷)/卷二十二>)，以身光与空中移动表现。光环、台阁、配色和群像站位用于辨别各景。 |
 
 两套目录保留各自的次序。《俱舍论》卷八的十七处中列无云天，善现天在善见天之前。《楞严经》卷九的十八天中列福爱天和无想天，善见天在善现天之前。极光净天与光音天共用画面并切换题名。两套目录共用 16 个色界场景，各自另有 1 个和 2 个。合计 19 个色界画面，加上六欲天和下列六景，共 31 景。单次目录分别可看 29 景和 30 景。福爱天之后，广果、无想在《楞严经》中是两种分途，菜单顺序仅为方便浏览。
 
 ### 从入海到供养
 
-- [三阶入海](../art/previews/descent.jpg)依[《佛说海龙王经》卷三〈请佛品〉](https://zh.wikisource.org/wiki/佛說海龍王經/卷03)。三道宝阶由海边通往龙宫。以入海者的行进方向为准，菩萨在右，声闻在左，佛居中阶。经文对材质和队列分别描述，未指定三种材质各在哪一路。帝释在前，梵天持盖，诸天散华。经文叙及海水不现，入海一景采用明亮的空境。
-- [海底龙宫](../art/previews/palace.jpg)表现同品稍后的行供。大殿用绀琉璃与紫磨金色，设置金网、幢幡、珠璎、宝栏和分列的座席。龙王亲自行供，菩萨和比丘各坐其座。供器形制、食物色泽、人数与中道宽度由模型设计，水下光纹用于标明海中环境。
+- [三阶入海](../../../art/previews/descent.jpg)依[《佛说海龙王经》卷三〈请佛品〉](https://zh.wikisource.org/wiki/佛說海龍王經/卷03)。三道宝阶由海边通往龙宫。以入海者的行进方向为准，菩萨在右，声闻在左，佛居中阶。经文对材质和队列分别描述，未指定三种材质各在哪一路。帝释在前，梵天持盖，诸天散华。经文叙及海水不现，入海一景采用明亮的空境。
+- [海底龙宫](../../../art/previews/palace.jpg)表现同品稍后的行供。大殿用绀琉璃与紫磨金色，设置金网、幢幡、珠璎、宝栏和分列的座席。龙王亲自行供，菩萨和比丘各坐其座。供器形制、食物色泽、人数与中道宽度由模型设计，水下光纹用于标明海中环境。
 
 ### 两座会堂
 
-- [阿修罗宫](../art/previews/asura.jpg)参考[《起世经》卷五](https://zh.wikisource.org/wiki/起世經/05)。须弥山以东海下的设摩婆帝宫城有七重城壁，城中集会处名为「七头」。绀青琉璃地的中柱下是王座，左右各十六小阿修罗席。城门数、门距、台阁与行树有所缩减。
-- [善法堂](../art/previews/assembly.jpg)参考[《起世经》卷六](https://zh.wikisource.org/wiki/起世經/06)。以宝柱和帝释座为中轴，各侧十六席排为两列。每列八席是画面安排。[《长阿含经·典尊经》](https://buddhaspace.org/agama3/3.html)另载四王各在一方、相对内坐，以及异光出现后，梵王化为五髻童子，在天众上方空中坐。将这一时刻叠入堂中，保留两处来源。经文称法讲堂。
+- [阿修罗宫](../../../art/previews/asura.jpg)参考[《起世经》卷五](https://zh.wikisource.org/wiki/起世經/05)。须弥山以东海下的设摩婆帝宫城有七重城壁，城中集会处名为「七头」。绀青琉璃地的中柱下是王座，左右各十六小阿修罗席。城门数、门距、台阁与行树有所缩减。
+- [善法堂](../../../art/previews/assembly.jpg)参考[《起世经》卷六](https://zh.wikisource.org/wiki/起世經/06)。以宝柱和帝释座为中轴，各侧十六席排为两列。每列八席是画面安排。[《长阿含经·典尊经》](https://buddhaspace.org/agama3/3.html)另载四王各在一方、相对内坐，以及异光出现后，梵王化为五髻童子，在天众上方空中坐。将这一时刻叠入堂中，保留两处来源。经文称法讲堂。
 - 两种方位记载分开处理。[《俱舍论》卷十一](https://zh.wikisource.org/wiki/阿毘達磨俱舍論/卷011)记善法堂在西南，三十三天全景沿用这个配置。[《起世经》卷六](https://zh.wikisource.org/wiki/起世經/06)记善法堂在善见城内，单独的善法堂场景采用这套会场描述。
 
 ### 莲池和宝塔
 
-- [七宝池](../art/previews/lotus.jpg)取自[《佛说阿弥陀经》](https://zh.wikisource.org/zh-hant/佛说阿弥陀经)，呈现金色池底、阶道、楼阁、白鹤和青黄赤白四色莲华。树间珠网与三尊华座另取[《佛说观无量寿佛经》第四、八观](https://zh.wikisource.org/wiki/佛說觀無量壽佛經)。七重行树、栏楯与宝网在池后截取一段表现。白鹤在岸边的姿态是创作处理。
-- [见宝塔](../art/previews/jewel.jpg)取自[《妙法莲华经》见宝塔品](https://zh.wikisource.org/zh-hant/妙法蓮華經/11)。选择塔门已开、多宝如来分半座与释迦牟尼佛的时刻。示意金绳八道、宝树下的座席、空中大众、幢幡与悬铃。楼层和屋顶采用艺术化简。
+- [七宝池](../../../art/previews/lotus.jpg)取自[《佛说阿弥陀经》](https://zh.wikisource.org/zh-hant/佛说阿弥陀经)，呈现金色池底、阶道、楼阁、白鹤和青黄赤白四色莲华。树间珠网与三尊华座另取[《佛说观无量寿佛经》第四、八观](https://zh.wikisource.org/wiki/佛說觀無量壽佛經)。七重行树、栏楯与宝网在池后截取一段表现。白鹤在岸边的姿态是创作处理。
+- [见宝塔](../../../art/previews/jewel.jpg)取自[《妙法莲华经》见宝塔品](https://zh.wikisource.org/zh-hant/妙法蓮華經/11)。选择塔门已开、多宝如来分半座与释迦牟尼佛的时刻。示意金绳八道、宝树下的座席、空中大众、幢幡与悬铃。楼层和屋顶采用艺术化简。
 
 经文提供的名目、方位与材料和造像传统分开看待。天王甲胄、龙族蛇冠和天人造型可对照大都会艺术博物馆的[天王像](https://www.metmuseum.org/art/collection/search/44840)、[龙族造像](https://www.metmuseum.org/art/collection/search/39892)和[敦煌飞天摹本](https://www.metmuseum.org/art/collection/search/72937)。画面采用风格化模型。屋顶形制、服饰纹样、人物五官、场景中的光色与精确尺寸均有美术取舍。
 

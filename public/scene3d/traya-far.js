@@ -1,6 +1,6 @@
 // 静山寺 · 忉利天的远景（#710、#718）：都在活动范围外（shared 的 flyBounds 之外至少 30 米），访客走不到、飞不到。
 // 楼台、云、天边用 #718 的做法和图集（backdrop.js、traya-vista-data.js：低面模型贴 Blender 烘好的图，三次绘制）；摆法是这里的。
-// 「四面各八城」是汉地注疏（法华经文句纂要卷一 X29n0599_p0637a03，见 docs/desire-earth.md），长阿含没有这个数，所以只放在远景里；一座多大、离多远是设计。
+// 「四面各八城」是汉地注疏（法华经文句纂要卷一 X29n0599_p0637a03，见 docs/sutra/drafts/desire-earth.md），长阿含没有这个数，所以只放在远景里；一座多大、离多远是设计。
 // 四角的峰照俱舍十一「山頂四角各有一峯，其高廣量各有五百」（五百由旬 → 51.6 米）；云上的宫殿照长阿含二十「諸小天宮」，位置是设计。
 import { buildTrayastrimsa } from '../shared/trayastrimsa.js';
 import { createBackdrop } from './backdrop.js';

@@ -13,7 +13,7 @@
 
 项目根目录为 `/Users/yuzhang/temple`，本身没有 Git 记录。以 `current/temple` 的 8b05352 和 `current/temple-front` 的 e24ac08 为本轮代码基线，工作区有未提交代码、模型和文档。协议 44 已升至 45。原协议 6 导出目录的备份为 `.watch/landscape/backup-legacy.tar.gz`。根目录为预览副本。后续以两个 Git 工作区为准，更新相应预览文件与根目录进度。不要覆盖其他本地改动或将服务端文件同步到前端。
 
-- [完整游线和出处](landscape.md) · [实机画册](../art/preview.html) · [晨间山寺](http://127.0.0.1:3178/?lang=zh&enter&hour=8.5&land) · [三十三天](http://127.0.0.1:3178/?lang=zh&enter&realm=三十三天)
+- [完整游线和出处](landscape.md) · [实机画册](../../../art/preview.html) · [晨间山寺](http://127.0.0.1:3178/?lang=zh&enter&hour=8.5&land) · [三十三天](http://127.0.0.1:3178/?lang=zh&enter&realm=三十三天)
 - 山水七站相通，21 位 NPC、10 种活动。31 个经景，56 个具名观察点，另有 32 个城门入口。三十三天为中央善见城加四面各八分城，整张图可步行。分城布局据汉地注疏，天王座次另据《起世经》卷六。各经景通过菜单切换。竖屏做过浏览器模拟。
 - [四王与忉利](desire-earth.md) · [夜摩与兜率](desire-middle.md) · [化乐与他化](desire-upper.md) 是第一轮索引。新增[寺院与律藏](monastery-details.md)、[夜摩分地](yama-catalog.md)、[化乐与他化补查](desire-materials.md)、[入海、会场、莲池与宝塔](assemblies.md)为第二轮资料，需对照原文再落模。资料条目不等于已建成。
 
