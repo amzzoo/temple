@@ -14,7 +14,8 @@ const { buildScene } = await import('../public/scene3d/songyue-scene.js');
 const { armLength } = await import('../public/scene3d/geom.js');
 const w = buildSongyue(), scenes = {}; for (const low of [false, true]) { const scene = new T.Scene(); scenes[low] = { scene, b: await buildScene({ scene, renderer: null, lowPower: low }) }; }
 const AIR = ['sky', 'water', 'shafts', 'mist', 'contact', 'litter', 'grass']; // 天、水、光、雾、影、落叶、枯草不是挡路的东西
-const seen = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }, solidOf = (b, far) => { const out = []; b.root.traverse((o) => { if (o.isMesh && !AIR.includes(o.name) && /-far(-|$)/.test(o.name) === far) out.push(o); }); return out; };
+const monk = (o) => !!o && (o.name === 'bhikkhus' || monk(o.parent)); // 走动的比丘（songyue-monks.test.js 另外查）
+const seen = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }, solidOf = (b, far) => { const out = []; b.root.traverse((o) => { if (o.isMesh && !monk(o) && !AIR.includes(o.name) && /-far(-|$)/.test(o.name) === far) out.push(o); }); return out; };
 
 function triangles(o, each) { // 每个三角形的世界坐标
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
@@ -66,12 +67,12 @@ test('镜头：塔心室、殿里转一圈，臂伸到的地方中间没有墙',
 
 test('四座房只展开最近的一座；影子那一帧全用近看的；跑得动；不用下载模型；离开时放干净', async () => {
   assert.equal(loaded.size, 0);
-  const tally = (b) => { let draws = 0, tris = 0; b.root.traverse((o) => { if (!o.isMesh || !seen(o)) return; draws++; tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return [draws, tris]; };
+  const tally = (b) => { let draws = 0, tris = 0; b.root.traverse((o) => { if (!o.isMesh || monk(o) || !seen(o)) return; draws++; tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return [draws, tris]; };
   for (const [low, most] of [[false, 300000], [true, 185000]]) {
     const { b, scene } = scenes[low], sky = b.root.getObjectByName('sky'); let worst = [0, 0];
     for (const [x, z] of [[7, 70], [0, 16], [0, -1], [24, 0], [34, 3], [31, -20], [26, -27], [0, -34], [0, -45], [-25, -47], [-26, 0], [-18, -30]]) { sky.onBeforeRender(null, null, { matrixWorld: new T.Matrix4().setPosition(x, elevation(x, z) + 2, z + 5) }); b.update(1000, new T.Vector3(x, elevation(x, z), z)); const [d, t] = tally(b); worst = [Math.max(worst[0], d), Math.max(worst[1], t)]; assert.ok(HALLS.filter((h) => b.root.getObjectByName(h.key).visible).length <= 1); for (const h of HALLS) assert.notEqual(b.root.getObjectByName(h.key).visible, b.root.getObjectByName(h.key + '-far').visible); }
     for (const h of [SEVEN, AMITA]) { sky.onBeforeRender(null, null, { matrixWorld: new T.Matrix4().setPosition(h.x, 6, h.z) }); b.update(1000, new T.Vector3(h.x, 1, h.z)); assert.ok(b.root.getObjectByName(h.key).visible); }
-    let all = 0; b.root.traverse((o) => { if (o.isMesh) all++; }); console.log(`${low ? '手机' : '一般'}：最多 ${worst[0]} 次、${worst[1]} 面（同时看得见的）；网格一共 ${all}`); assert.ok(all <= 65); assert.ok(worst[1] <= most, String(worst));
+    let all = 0; b.root.traverse((o) => { if (o.isMesh && !monk(o)) all++; }); console.log(`${low ? '手机' : '一般'}：最多 ${worst[0]} 次、${worst[1]} 面（同时看得见的）；网格一共 ${all}`); assert.ok(all <= 65); assert.ok(worst[1] <= most, String(worst));
     const things = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { things.add(r); r.addEventListener('dispose', () => freed.add(r)); } }); b.dispose(); assert.equal(scene.children.length, 0); assert.equal(scene.userData.ground, undefined); assert.equal(freed.size, things.size);
   }
   const r = { shadowMap: { needsUpdate: false }, toneMappingExposure: 1 }, scene = new T.Scene(), b = await buildScene({ scene, renderer: r, lowPower: true }); b.update(0, new T.Vector3(7, 0, 65)); assert.ok(HALLS.every((h) => b.root.getObjectByName(h.key).visible)); assert.ok(b.root.getObjectByName('tower').parent.visible); r.shadowMap.needsUpdate = false; b.update(16, new T.Vector3(7, 0, 65)); assert.ok(!b.root.getObjectByName('amita').visible); b.dispose(); assert.equal(r.toneMappingExposure, 1);

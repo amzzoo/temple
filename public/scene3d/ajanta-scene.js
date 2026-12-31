@@ -1,10 +1,12 @@
 // 静山寺 · 阿旃陀石窟（约 475 年）的画面。位置和尺寸只从 shared/ajanta.js 读；依据、哪些是设计见 docs/sutra/places/ajanta.md。
 // 崖和平台 ajanta-cliff.js、三座窟的墙顶地 ajanta-caves.js、柱塔雕饰 ajanta-stone.js、壁画 ajanta-paint.js、河谷草木 ajanta-land.js、材质和窟里的光 ajanta-look.js、天水光柱 ajanta-air.js；这里只管摆在哪里、先后、镜头的边、进窟时眼睛怎么适应。
-// 不放像、不放人物：塔前的龛、佛堂的座子都空着。能走的地方膝盖到头顶之间不放东西。
+// 不放像：塔前的龛、佛堂的座子都空着；两位比丘（供灯、经行）在 ajanta-monks.js，看不到大家时不画。能走的地方膝盖到头顶之间不放东西。
 import * as T from '../vendor/three.module.min.js';
 import { C16, C17, C19, NAVE, STUPA, STAIR, TERRACE, TREES, ROCKS, at, inner, cellAt, pillars, porchPosts, elevation } from '../shared/ajanta.js';
 import { Batch, flat, place, smooth, reseed, rnd, noise } from './foguang-kit.js';
 import { contact } from './foguang-look.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, FLAT, play } from './ajanta-monks.js';
 import { Skin } from './cave-kit.js';
 import { cliff, terrace, fromFoot, MOUTHS, frame } from './ajanta-cliff.js';
 import { vihara, chaitya } from './ajanta-caves.js';
@@ -56,16 +58,18 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // 进窟：眼睛慢慢适应。窟里的光是着色器自己算的，不跟着太阳变；曝光加大、太阳和天光收小，门外还是一片亮，人不会在暗处发光
   let eye = 0, last = null, painter = wallPainter(lowPower ? .5 : 1), walls = null; const glow = []; const deepIn = (p) => { if (p.y < TERRACE - .5) return 0; let k = 0; for (const c of [C17, C16]) if (Math.abs(p.x - c.x) < c.half + 3.4) k = Math.max(k, .42 * smooth(-.2, c.porch * .8, c.z - p.z) + .58 * smooth(c.porch + .3, inner(c) + 2, c.z - p.z)); if (Math.abs(p.z - C19.z) < 4) k = Math.max(k, .86 * smooth(-.3, 2.4, C19.x - p.x)); return k; };
   const adapt = (k) => { eye = k; const dim = 1 - .6 * k; sun.intensity = LIGHT.sun * (1 - .42 * k); air.intensity = LIGHT.air * dim; U.day.value = dim; scene.fog.color.copy(shade).multiplyScalar(dim); if (renderer) renderer.toneMappingExposure = LIGHT.out + (LIGHT.in - LIGHT.out) * k; };
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, flat: FLAT, bounce: [.24, .17, .10], gain: (x, z) => (Math.abs(z - C19.z) < 4 ? 1 - (.60 - .50 * eye) * smooth(.3, 3.4, C19.x - x) : 1) }); root.add(monks.group); // 进了窟，外面看进去也暗下来
   const place3d = {
-    root, sun, solids, pitch: .02, far: 430, // 刚到时平着看出去，整道崖在画面里
+    root, npcs: monks.group, sun, solids, pitch: .02, far: 430, // 刚到时平着看出去，整道崖在画面里
     update(tms, focus) {
+      monks.update(tms, focus);
       const dt = last === null ? 9 : Math.min(9, Math.max(0, (tms - last) * .001)); last = tms; U.clock.value = tms * .001 % 3600;
       if (painter?.step(lowPower ? 3 : 4)) { walls = L.wallTexture(painter, lowPower); mat.own.push(walls); U.walls.value = walls; painter = null; } else if (walls && U.done.value < 1) U.done.value = Math.min(1, U.done.value + dt * 1.5); // 壁画：进来以后每一格画一点，画好了才淡入
       if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const to = deepIn(focus); cast.cast = to < .45 || focus.x < C19.x && focus.x > C19.x - 9.5 && Math.abs(focus.z - C19.z) < 1 ? .5 : 0; /* 窟里没有太阳就没有长影子，第 19 窟门口射进来的那一条除外 */ adapt(to + (eye - to) * Math.exp(-dt / (to > eye ? 1.4 : .6))); const near = focus.y > TERRACE - 1 && focus.x < 24; for (const o of glow) o.visible = near; } else U.peek.value.w = 0;
     },
     get painted() { return U.done.value === 1; },
     dispose() {
-      root.removeFromParent(); free(); sun.shadow.dispose(); painter = null; Object.assign(scene, old); delete scene.userData.ground;
+      monks.dispose(); root.removeFromParent(); free(); sun.shadow.dispose(); painter = null; Object.assign(scene, old); delete scene.userData.ground;
       if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };

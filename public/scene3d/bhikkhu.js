@@ -2,11 +2,11 @@
 // 不挂名字、不算人数、点不到、不挡路；看不到大家的时候由 realm.js 整组藏起来（npcs）。做了什么、走到哪里由每一处自己写（jeta-monks.js），这里只管画。
 // 骨头每一格写进一张小贴图，一位一行；同一套衣、同一档远近的合起来画一次，器物全部合起来画一次，脚下的影子一次。颜色、织纹、皱纹的写法和 art/figures/bhikkhu/preview.py 的 shade 相同，两边要一起改。
 import * as T from '../vendor/three.module.min.js';
-import { readBody, readDress, readWhole, wear } from './bhikkhu-data.js';
+import { crown, readBody, readDress, readHead, readWhole, wear } from './bhikkhu-data.js';
 import { NOISE } from './bhikkhu-face.js';
 import { BONES, createRig } from './bhikkhu-motion.js';
 import { buildProps } from './bhikkhu-props.js';
-import { PARTS, PARTS_NEAR, tangGeometry, tangMaterial } from './bhikkhu-tang.js';
+import { HEAD, HEAD_NEAR, OVER, PARTS, PARTS_NEAR, tangGeometry, tangMaterial } from './bhikkhu-tang.js';
 import { createShadows } from './ground-shadow.js';
 
 const WIDE = 128, MORE = BONES.length * 3, FULL = 96;       // 贴图一行多宽；骨头后面放这一位的脸、肤色、衣色
@@ -84,15 +84,15 @@ const PRESS = [['hand', .026], ['fore', .05], ['head', .17], ['shin', .115], ['t
 // 跟着一根骨头走的器物：站姿里的 3×4 乘上那根骨头
 function follow(d, to, b, m) { for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[to + r * 4 + c] = d[b + r * 4] * m[c] + d[b + r * 4 + 1] * m[4 + c] + d[b + r * 4 + 2] * m[8 + c] + (c === 3 ? d[b + r * 4 + 3] : 0); }
 const pal = () => { const t = new T.DataTexture(new Float32Array(4), 1, 1, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; return t; };
-function bodyMaterial(shared, folds, cloth, fine) {
+function bodyMaterial(shared, folds, cloth, fine, cut = false) { // cut：接缝以上的脸不画，换别的头
   const at = [0, 1, 2].map((i) => new T.Vector4(...(cloth[i]?.slice(0, 4) ?? [0, 0, 1, 1]))), more = [0, 1, 2].map((i) => new T.Vector4(cloth[i]?.[4] ?? 1, cloth[i]?.[5] ?? 0, 0, 0));
   const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0, side: T.DoubleSide }); m.name = 'bhikkhu';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, { folds: { value: folds }, clothAt: { value: at }, clothMore: { value: more } });
     s.vertexShader = VERT + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', POSE).replace('#include <begin_vertex>', `vec4 still=vec4(position+(young.xyz*face.x+old.xyz*face.y)/8000.,1.); if(mark.y<.5&&position.y<.66&&row(${MORE + 3},who).w<-1e3) still.xyz-=normal*.022*smoothstep(.17,.26,position.y)*smoothstep(.66,.60,position.y); /* 站着：裙里的小腿缩进去一点，走路不顶出来 */ vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still)); if(mark.y>.5){ float lie=row(${MORE + 3},who).w+.035-transformed.y; if(lie>0.) transformed.y+=lie-.035+.035*exp(-lie*6.); } /* 跪、坐、蹲的时候，拖到地上的衣摊在地上 */`);
-    s.fragmentShader = (fine ? '#define FINE\n' : '') + FRAG + '\n' + s.fragmentShader.replace('#include <map_fragment>', PAINT.replace(' vec3 bBind=normalize(vNormal);', '')).replace('#include <normal_fragment_maps>', TURN).replace('#include <aomap_fragment>', SHADE);
+    s.fragmentShader = (fine ? '#define FINE\n' : '') + FRAG + '\n' + s.fragmentShader.replace('#include <map_fragment>', PAINT.replace(' vec3 bBind=normalize(vNormal);', '').replace('int no=0;', cut ? `int no=0; if(vKind<.5&&vX.y>1.38&&abs(vX.x)<.13){ vec3 P=vX; if(${OVER}>.0) discard; }` : 'int no=0;')).replace('#include <normal_fragment_maps>', TURN).replace('#include <aomap_fragment>', SHADE);
   };
-  m.customProgramCacheKey = () => 'bhikkhu' + (fine ? 'F' : ''); return m;
+  m.customProgramCacheKey = () => 'bhikkhu' + (fine ? 'F' : '') + (cut ? 'C' : ''); return m;
 }
 function propMaterial(shared, line, clear) { // clear：有透的东西（倒出来的水）
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0, side: T.DoubleSide, transparent: clear }); m.name = 'bhikkhu-things';
@@ -106,6 +106,7 @@ export function geometry(g, count) {
 }
 
 // over：[r, g, b] 外面再披一件厚毛料的披单（桑耶；art/figures/tang-monk/wool.py）；它在摆好的姿势上垂的，back 把它的骨头换回唐式比丘站直的样子，另占贴图一行
+// face.south（0–1）配 open、cover：换上南亚面孔的头（贴图的，art/figures/tang-monk/head.py），young、old、long、width 和唐式比丘的脸同一套（bhikkhu-face.js）
 // kind 'tang' 是唐式比丘：一整个网格，颜色在贴图里（bhikkhu-tang.js），tone、robe、skirt 是乘上去的深浅；size：高矮（1 = 1.70 米）
 // monks：[{ kind: 'open' | 'cover' | 'work', face: { young, old, age 0–1, brow }, tone, robe, skirt }]（颜色是线性的 [r, g, b]）；things：这一处要的器物（bhikkhu-props.js 的名字，次序就是号码）
 // mid：跪下去时身体的正中在站的地方前面几米，影子跟着过去；手、肘、额、膝、脚趾挨着地的地方各有一小块暗
@@ -117,14 +118,17 @@ export function geometry(g, count) {
 export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null, gain = null, flat = false, bounce = [0, 0, 0] }) {
   const group = new T.Group(); group.name = 'bhikkhus'; group.userData.empty = () => !play(now()).monks.some((m) => m.seen > 0); const life = new AbortController(), stop = life.signal, shawls = monks.flatMap((m, i) => (m.over ? [i] : [])), rows = monks.length + 1 + shawls.length, table = pal(), shared = { pal: { value: table }, bounce: { value: new T.Vector3(...bounce) } }, shadows = createShadows(); group.add(shadows.mesh);
   table.image = { data: new Float32Array(WIDE * rows * 4), width: WIDE, height: rows }; const data = table.image.data;
-  monks.forEach((m, i) => { const at = (i * WIDE + MORE) * 4, f = m.face; data.set([f.young ?? 0, f.old ?? 0, ...(m.kind === 'tang' ? [f.long ?? 0, f.width ?? 0] : [f.age ?? 0, f.brow ?? 0]), ...m.tone, 0, ...m.robe, 1, ...m.skirt, 1], at); });
+  monks.forEach((m, i) => { const at = (i * WIDE + MORE) * 4, f = m.face; data.set([f.young ?? 0, f.old ?? 0, ...(m.kind === 'tang' ? [f.long ?? 0, f.width ?? 0] : [f.age ?? 0, f.brow ?? 0]), ...m.tone, 0, ...m.robe, 1, ...m.skirt, 1, f.south ?? 0], at); if (f.south && m.kind !== 'tang') data.set([0, 0, f.old ? .8 : .1, 0, ...data.slice(at + 4, at + 16), f.south, f.young ?? 0, f.old ?? 0, f.long ?? 0, f.width ?? 0], at); });
   shawls.forEach((i, j) => data.set([0, 0, 0, 0, ...monks[i].tone, 0, ...monks[i].over, 1, ...monks[i].over, 1], ((monks.length + 1 + j) * WIDE + MORE) * 4));
-  const kinds = [...new Set(monks.map((m) => m.kind))].map((kind) => ({ kind, who: monks.flatMap((m, i) => (m.kind === kind ? [i] : [])), rig: null, rigs: {}, folds: null, extra: [], head: null, sets: [null, null, null], wool: [null, null, null], back: null, fails: 0 }));
-  const bodies = { small: null, near: null }, eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), REACH); let seeing = false, kit = null, busy = false, retry = 0, fails = 0, since = null, born = null, last = null;
+  const kinds = [...new Set(monks.map((m) => m.kind))].map((kind) => ({ kind, who: monks.flatMap((m, i) => (m.kind === kind ? [i] : [])), rig: null, rigs: {}, folds: null, extra: [], head: null, sets: [null, null, null], tops: [null, null, null], south: kind !== 'tang' && monks.some((m) => m.kind === kind && m.face.south), wool: [null, null, null], back: null, fails: 0 }));
+  const bodies = { small: null, near: null }, skulls = { small: null, near: null }, spare = [], keepHead = (n, h) => { skulls[n] = h; spare.push(h.colour, h.folds); }, eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), REACH); let seeing = false, kit = null, busy = false, retry = 0, fails = 0, since = null, born = null, last = null;
   const url = (n) => new URL('../models/bhikkhu-' + n, import.meta.url).href, load = get ?? (async (n) => { const r = await fetch(url(n), { signal: stop }); if (!r.ok) throw new Error('Bhikkhu HTTP ' + r.status); return n.endsWith('.webp') ? r.blob() : r.arrayBuffer(); });
   const rest = () => new Promise((r) => setTimeout(r));
   shadows.mesh.onBeforeRender = (_, __, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); view.setFromProjectionMatrix(lens); seeing = true; };
-  function dressUp(k, dress, body, i, lod) { const mesh = new T.Mesh(geometry(wear(body, dress, i), k.who.length), bodyMaterial(shared, k.folds, dress.head.cloth, lod === 0)); Object.assign(mesh, { name: `bhikkhu-${k.kind}-${lod}`, frustumCulled: false, receiveShadow: true, castShadow: false, visible: false }); mesh.raycast = () => {}; group.add(mesh); return mesh; }
+  // 南亚面孔（face.south，配 open、cover）：头颈另外一个网格，和身体同一行骨头。同一处同一套衣的几位要就都要
+  async function heads(near) { const [d, c, n] = await Promise.all((near ? HEAD_NEAR : HEAD).map(load)); return { levels: readHead(d), colour: await picture(c, true), folds: await picture(n) }; }
+  function top(k, g, h, lod) { const mesh = new T.Mesh(tangGeometry(g, k.who.length), tangMaterial(shared, h, SKIN, MORE, lod === 0, true)); Object.assign(mesh, { name: `bhikkhu-south-${lod}`, frustumCulled: false, receiveShadow: true, castShadow: false, visible: false }); mesh.raycast = () => {}; group.add(mesh); k.tops[lod] = mesh; }
+  function dressUp(k, dress, body, i, lod, h = null) { let g = wear(body, dress, i); if (h) { const both = crown(g, h.levels[i]); g = both.body; top(k, both.head, h, lod); } const mesh = new T.Mesh(geometry(g, k.who.length), bodyMaterial(shared, k.folds, dress.head.cloth, lod === 0, !!h)); Object.assign(mesh, { name: `bhikkhu-${k.kind}-${lod}`, frustumCulled: false, receiveShadow: true, castShadow: false, visible: false }); mesh.raycast = () => {}; group.add(mesh); return mesh; }
   async function picture(blob, colour = false) { // 唐式比丘的贴图
     const image = get ? blob : await createImageBitmap(blob, { colorSpaceConversion: 'none' }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); }
     const t = new T.Texture(image); Object.assign(t, { flipY: false, colorSpace: colour ? T.SRGBColorSpace : T.NoColorSpace, anisotropy: 4, needsUpdate: true }); t.addEventListener('dispose', () => image.close?.()); return t;
@@ -142,12 +146,12 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
   }
   async function fetchKind(k) { // 小的两档和布的法线
     if (k.kind === 'tang') return fetchWhole(k, false);
-    const [b, d, p] = await Promise.all([bodies.small ?? load('body.bin'), load(k.kind + '.bin'), load(k.kind + '.webp')]); const dress = readDress(d); if (!bodies.small?.length) bodies.small = readBody(b, BONES); await rest(); stop.throwIfAborted();
+    const [b, d, p, h] = await Promise.all([bodies.small ?? load('body.bin'), load(k.kind + '.bin'), load(k.kind + '.webp'), k.south ? skulls.small ?? heads(false) : null]); if (h && !skulls.small) keepHead('small', h); const dress = readDress(d); if (!bodies.small?.length) bodies.small = readBody(b, BONES); await rest(); stop.throwIfAborted();
     const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none', ...(lowPower ? { resizeWidth: 512, resizeHeight: 512 } : {}) }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); }
     k.folds = new T.Texture(image); Object.assign(k.folds, { flipY: false, colorSpace: T.NoColorSpace, anisotropy: 4, needsUpdate: true }); k.folds.addEventListener('dispose', () => image.close?.());
-    const made = []; for (const i of [0, 1]) { made.push(dressUp(k, dress, bodies.small[i], i, i + 1)); await rest(); stop.throwIfAborted(); } k.sets[1] = made[0]; k.sets[2] = made[1]; k.rig = createRig(dress.head.joints, dress.head.bind); k.head = dress.head;
+    const made = []; for (const i of [0, 1]) { made.push(dressUp(k, dress, bodies.small[i], i, i + 1, h)); await rest(); stop.throwIfAborted(); } k.sets[1] = made[0]; k.sets[2] = made[1]; k.rig = createRig(dress.head.joints, dress.head.bind); k.head = dress.head;
   }
-  async function fetchNear(k) { if (k.kind === 'tang') return fetchWhole(k, true); const [b, d] = await Promise.all([bodies.near ?? load('body-near.bin'), load(k.kind + '-near.bin')]); if (!bodies.near?.length) bodies.near = readBody(b, BONES); await rest(); stop.throwIfAborted(); const dress = readDress(d); await rest(); stop.throwIfAborted(); k.sets[0] = dressUp(k, dress, bodies.near[0], 0, 0); }
+  async function fetchNear(k) { if (k.kind === 'tang') return fetchWhole(k, true); const [b, d, h] = await Promise.all([bodies.near ?? load('body-near.bin'), load(k.kind + '-near.bin'), k.south ? skulls.near ?? heads(true) : null]); if (h && !skulls.near) keepHead('near', h); if (!bodies.near?.length) bodies.near = readBody(b, BONES); await rest(); stop.throwIfAborted(); const dress = readDress(d); await rest(); stop.throwIfAborted(); k.sets[0] = dressUp(k, dress, bodies.near[0], 0, 0, h); }
   function thingsMesh() { const g = buildProps(things), o = new T.BufferGeometry(); o.setIndex(new T.BufferAttribute(g.index, 1)); for (const [n, w] of [['position', 3], ['normal', 3], ['color', 3], ['which', 1]]) o.setAttribute(n, new T.BufferAttribute(g[n], w)); kit = new T.Mesh(o, propMaterial(shared, monks.length, g.clear)); Object.assign(kit, { name: 'bhikkhu-things', frustumCulled: false, receiveShadow: true, castShadow: false }); kit.raycast = () => {}; group.add(kit); }
   async function run(job) { busy = true; try { await job(); fails = 0; } catch (e) { if (!stop.aborted) { retry = (last ?? 0) + Math.min(60, 5 * 2 ** fails++) * 1000; console.warn('[bhikkhu]', e.message); } } finally { busy = false; } }
 
@@ -173,7 +177,7 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
         k.sets[lod].geometry.attributes.who.array[n[lod]++] = i; const j = shawls.indexOf(i), own = k.wool[lod]; if (j < 0 || !own) continue;
         const line = monks.length + 1 + j, to = line * WIDE * 4; for (let b = 0; b < MORE * 4; b += 12) follow(data, to + b, at + b, k.back.slice(b, b + 12)); data[to + (MORE + 1) * 4 + 3] = show; data[to + (MORE + 2) * 4 + 3] = data[at + (MORE + 2) * 4 + 3]; data[to + (MORE + 3) * 4 + 3] = -1e4; own.geometry.attributes.who.array[w[lod]++] = line;
       }
-      for (const [sets, n_] of [[k.sets, n], [k.wool, w]]) sets.forEach((m, j) => { if (!m) return; m.visible = n_[j] > 0; m.geometry.instanceCount = n_[j]; if (n_[j]) m.geometry.attributes.who.needsUpdate = true; });
+      for (const j of [0, 1, 2]) if (k.tops[j]) k.tops[j].geometry.attributes.who.array.set(k.sets[j].geometry.attributes.who.array); for (const [sets, n_] of [[k.sets, n], [k.tops, n], [k.wool, w]]) sets.forEach((m, j) => { if (!m) return; m.visible = n_[j] > 0; m.geometry.instanceCount = n_[j]; if (n_[j]) m.geometry.attributes.who.needsUpdate = true; });
     }
     shadows.end();
     if (kit) { const at = monks.length * WIDE * 4; let any = false; things.forEach((_, i) => { const m = scene.things[i], who = m?.who, on = m && (who === undefined || shows[who] > .5); for (let j = 0; j < 12; j++) data[at + i * 12 + j] = on ? m[j] : 0; data[at + (FULL + i) * 4] = light && on ? light(m[3], m[11]) : 1; if (on && m.bone) follow(data, at + i * 12, who * WIDE * 4 + BONES.indexOf(m.bone) * 12, m); if (on && Math.hypot(data[at + i * 12 + 3] - focus.x, data[at + i * 12 + 11] - focus.z) < far) { ball.center.set(data[at + i * 12 + 3], data[at + i * 12 + 7], data[at + i * 12 + 11]); any ||= !seeing || view.intersectsSphere(ball); } }); kit.visible = any; }
@@ -181,6 +185,6 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
   }
   return {
     group, update, state: () => ({ kinds: kinds.map((k) => [k.kind, k.sets.map((s) => (s ? s.geometry.instanceCount : null))]), draws: group.children.filter((o) => o.visible).length }),
-    dispose() { life.abort(); group.removeFromParent(); shadows.dispose(); for (const o of group.children) { o.geometry?.dispose(); o.material?.dispose(); } for (const k of kinds) { k.folds?.dispose(); for (const t of k.extra) t.dispose(); } table.dispose(); },
+    dispose() { life.abort(); group.removeFromParent(); shadows.dispose(); for (const o of group.children) { o.geometry?.dispose(); o.material?.dispose(); } for (const k of kinds) { k.folds?.dispose(); for (const t of k.extra) t.dispose(); } for (const t of spare) t.dispose(); table.dispose(); },
   };
 }

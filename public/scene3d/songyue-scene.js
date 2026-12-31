@@ -1,9 +1,11 @@
 // 静山寺 · 嵩岳寺（#763）的画面：北魏所建，照唐碑记的样子。位置和尺寸只从 shared/songyue.js 读；哪些有依据、哪些是设计见 docs/sutra/places/songyue.md。
 // 塔和殿是 Codex 的样件：塔 songyue-tower.js、远景 songyue-tower-far.js；七佛殿和同一套构件 songyue-hall.js、无量寿殿 songyue-amita.js、定光佛堂 songyue-dipa.js、铁钟 songyue-bell.js。塔里塔外、石阶、小塔、泉 songyue-yard.js，逍遥楼和竹管、玉池 songyue-lou.js，山坡、水、石、草木 songyue-hill.js，光和材质 songyue-look.js。
-// 镜头、访客、点地面由 realm.js 做。寺里没有真人，就没有人影；佛座都空着。
+// 镜头、访客、点地面由 realm.js 做。佛座都空着；两位僧人（绕塔、扫地）在 songyue-monks.js，看不到大家时不画。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, land, axis, pathX, FLIGHTS, HALLS, TOWER, YUETAI, CAUSEWAY, SEVEN, AMITA, SUI, LOU, BELL, XIAOYAO, STONES, toWorld, edges } from '../shared/songyue.js';
 import { contact } from './foguang-look.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, FLAT, play } from './songyue-monks.js';
 import { Batch, flat, place, rnd, reseed } from './foguang-kit.js';
 import { Site } from './jingshansong-wood.js';
 import { build as nearTower, courses } from './songyue-tower.js';
@@ -66,15 +68,17 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const open = HALLS.filter((h) => h.open), lods = [], amb = hemi.intensity, eye = new T.Vector3(0, 0, 66), reach = lowPower ? 1.5 : 1; let dim = 1, shown = null, stupa = null, before = null; root.getObjectByName('sky').onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); };
   // 殿和食堂：离镜头最近、又够近的那一座用近看的；影子只画一次，那一帧都用近看的
   const unfold = (all) => { if (!lods.length) return; const best = lods.map((l) => ({ l, q: Math.hypot(eye.x - l.h.x, eye.z - l.h.z) / l.reach * (l === shown ? .93 : 1) })).sort((a, b) => a.q - b.q)[0]; shown = best.q < 1 ? best.l : null; for (const l of lods) { l.near.visible = all || l === shown; l.far.visible = !l.near.visible; } };
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, flat: FLAT, bounce: [.26, .20, .13] }); root.add(monks.group);
   const place3d = {
-    root, sun, solids, pitch: -.13, // 刚到时往上看一点，塔顶在画面里
+    root, npcs: monks.group, sun, solids, pitch: -.13, // 刚到时往上看一点，塔顶在画面里
     update(tms, focus) {
+      monks.update(tms, focus);
       const shade = !!renderer?.shadowMap.needsUpdate; U.tick.value = tms * .001 % 3600; unfold(shade); stupa?.userData.setDistance(shade ? null : Math.hypot(eye.x, eye.z) * reach, before === null ? 9 : (tms - before) * .001); before = tms; // 画影子的那一格都照近景
       if (!focus) return; const room = 1 - Math.min(1, Math.max(0, (Math.hypot(focus.x, focus.z) - 3) / 2.4)), inside = open.some((h) => { const [u, v] = turned(h, focus.x - h.x, focus.z - h.z); return Math.abs(u) < h.hw && Math.abs(v) < h.hd; });
       dim += (1 - Math.max(.66 * room, inside ? .30 : 0) - dim) * .12; hemi.intensity = amb * dim; U.ambK.value = 1 / dim; // 访客照所在的天光暗下来；房子自己的明暗在材质里算，乘回去
     },
     dispose() {
-      root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
+      monks.dispose(); root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
       if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, autoUpdate: kept.auto, type: kept.type }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };

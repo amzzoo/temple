@@ -50,6 +50,24 @@ export function readWhole(buffer) {
   const file = open(buffer), { head } = file, levels = head.levels.map(({ v, f }) => { const { index, cols: [p, uv, bone, weight, share] } = level(file, v, f, [3, 2, -4, -4, -2]); return { index, position: Float32Array.from(p, (x) => x * head.unit), uv: Float32Array.from(uv, (x) => x * head.uv), bone: Uint8Array.from(bone), weight: Uint8Array.from(weight), share: Uint8Array.from(share, (x) => x * 17) }; });
   file.done(); return { head, levels };
 }
+// 南亚面孔的头颈（art/figures/tang-monk/head.py）：position 是唐式比丘那个头的位置（换脸照它算），seat 是坐到印度式比丘颈子上要挪多少
+export function readHead(buffer) {
+  const file = open(buffer), { head } = file, levels = head.levels.map(({ v, f }) => { const { index, cols: [p, uv, bone, weight, seat] } = level(file, v, f, [3, 2, -4, -4, 3]); return { index, position: Float32Array.from(p, (x) => x * head.unit), uv: Float32Array.from(uv, (x) => x * head.uv), bone: Uint8Array.from(bone), weight: Uint8Array.from(weight), seat: Float32Array.from(seat, (x) => x * head.unit) }; });
+  file.done(); return levels;
+}
+export const NECK = { line: 1.488, slope: .60 };             // 接缝：y = line - slope·z，脑后高、喉前低（head.py 里同样的数）
+const over = (y, z) => (y - NECK.line + NECK.slope * z) / Math.hypot(1, NECK.slope);
+// 穿好衣的网格 g 换头：接缝以上原来的脸不画（切齐在着色器里），新的头照最近的颈子记下领口有多暗
+export function crown(g, h) {
+  const up = (i) => over(g.rest[i * 3 + 1], g.rest[i * 3 + 2]), skin = (i) => g.mark[i * 4 + 1] === 0 && g.rest[i * 3 + 1] > 1.36 && Math.abs(g.rest[i * 3]) < .13, keep = [], near = [];
+  for (let t = 0; t < g.index.length; t += 3) { const f = [g.index[t], g.index[t + 1], g.index[t + 2]]; if (!f.every((i) => skin(i) && up(i) > .005)) keep.push(...f); }
+  for (let i = 0; i < g.rest.length / 3; i++) if (skin(i) && up(i) < .04) near.push(i);
+  const n = h.position.length / 3, dim = new Uint8Array(n); for (let i = 0; i < n; i++) {
+    const [x, y, z] = [0, 1, 2].map((c) => h.position[i * 3 + c] + h.seat[i * 3 + c]), k = Math.min(1, Math.max(0, over(y, z) / .05)); let sum = 0, all = 0; if (k < 1) for (const j of near) { const w = 1 / ((g.rest[j * 3] - x) ** 2 + (g.rest[j * 3 + 1] - y) ** 2 + (g.rest[j * 3 + 2] - z) ** 2 + 1e-5) ** 2; sum += w * g.mark[j * 4]; all += w; }
+    dim[i] = Math.round((all ? sum / all : 255) * (1 - k) + 255 * k);
+  }
+  return { body: { ...g, index: new Uint16Array(keep) }, head: { ...h, dim } };
+}
 // 身体穿上衣：回传画得出来的一个网格。kind：0 身体，1 起是布（1 + 布的号码 × 2，布边再加 1）
 export function wear(body, { head, levels }, i) {
   const { index: ci, cols: [p, n, uv, ao, kind, bone, weight], see, shade } = levels[i], bv = shade.length, cv = p.length / 3, V = bv + cv, bind = head.bind; if (body.position.length !== bv * 3) throw new Error('身体和衣对不上');

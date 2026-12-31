@@ -15,7 +15,8 @@ function triangles(o, each) {
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
   for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) { if (o.isInstancedMesh) o.getMatrixAt(k, m); else m.identity(); for (let i = 0; i < n; i += 3) { for (let j = 0; j < 3; j++) v[j].fromBufferAttribute(p, ix.getX(i + j)).applyMatrix4(m); each(...v); } }
 }
-whole(built); const solid = []; built.root.traverse((o) => { if (o.isMesh && !NOT.test(o.name)) solid.push(o); });
+whole(built); const monk = (o) => !!o && (o.name === 'bhikkhus' || monk(o.parent)); // 走动的比丘（borobudur-monks.test.js 另外查）
+const solid = []; built.root.traverse((o) => { if (o.isMesh && !monk(o) && !NOT.test(o.name)) solid.push(o); });
 
 test('能走的地方，膝盖到头顶之间没有东西挡着', () => {
   const bad = new Map(), p = new T.Vector3(), near = [[.06, .06], [-.06, .06], [.06, -.06], [-.06, -.06]];

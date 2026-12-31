@@ -1,5 +1,5 @@
 // 静山寺 · 灵鹫山接到步行画面（realm.js）：山本身在 gijjhakuta-scene.js（#730），这里只加站点要的几样：
-// 贴图、照访客的灯（山的日照在自己的着色器里，不吃灯）、镜头不钻进山坡、挡在镜头和访客中间的打成网点、看得到王舍城的远裁面。
+// 贴图、照访客的灯（山的日照在自己的着色器里，不吃灯）、镜头不钻进山坡、挡在镜头和访客中间的打成网点、看得到王舍城的远裁面；两位比丘（经行、顶礼）在 gijjhakuta-monks.js，看不到大家时不画。
 import * as T from '../vendor/three.module.min.js';
 import * as hill from './gijjhakuta-scene.js';
 import { elevation } from '../shared/gijjhakuta.js';
@@ -7,6 +7,8 @@ import { SUN, slopeOf } from './gijjhakuta-light.js';
 import { picture } from './backdrop.js';
 import { squeeze } from './bc3.js';
 import { pacer } from './warm.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, FLAT, play } from './gijjhakuta-monks.js';
 
 const SIZE = hill.GRID.size; // 山坡的格子铺多宽（gijjhakuta-scene.js 的第一批）
 // 山坡的高度：从画好的格子读，不另外抄公式
@@ -43,9 +45,10 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NoToneMapping; } // 颜色是照没有色调映射定的
   const height = slope(root.getObjectByName('ridge-and-valley'), hill.GRID.n(lowPower));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, flat: FLAT, bounce: [.26, .20, .12], light: (x, z) => (Math.abs(x) < 7 && z > -30 && z < -18 ? .12 : 1) }); root.add(monks.group);
   return {
-    root, far: 900, floor: (x, z) => Math.max(elevation(x, z), height(x, z)),
-    update(tms, focus) { cast.cast = focus && focus.z < -44 && focus.y > 40.5 ? .45 : 0; if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); else peek.value.w = 0; },
-    dispose() { light.removeFromParent(); delete scene.userData.ground; place.dispose(); if (renderer) { renderer.shadowMap.enabled = old.on; renderer.toneMapping = old.tone; } },
+    root, npcs: monks.group, far: 900, floor: (x, z) => Math.max(elevation(x, z), height(x, z)),
+    update(tms, focus) { monks.update(tms, focus); cast.cast = focus && focus.z < -44 && focus.y > 40.5 ? .45 : 0; if (focus) peek.value.set(focus.x, focus.y, focus.z, 1); else peek.value.w = 0; },
+    dispose() { monks.dispose(); light.removeFromParent(); delete scene.userData.ground; place.dispose(); if (renderer) { renderer.shadowMap.enabled = old.on; renderer.toneMapping = old.tone; } },
   };
 }

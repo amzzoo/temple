@@ -1,9 +1,11 @@
 // 静山寺 · 婆罗浮屠（约 830 年）的画面（#778）。位置和尺寸只从 shared/borobudur.js 读；依据、哪些是设计见 docs/sutra/places/borobudur.md。
 // 塔身 borobudur-body.js、浮雕 borobudur-relief.js、重复的件 borobudur-pieces.js、外面的地 borobudur-land.js、光和材质 borobudur-look.js、廊里的镜头 borobudur-view.js、挑着画 borobudur-cull.js；这里只管摆在哪里、先后、天什么时候亮。
-// 不放像、不放人物：龛里、漏孔塔里只有一点光。
+// 不放像：龛里、漏孔塔里只有一点光；两位比丘（右绕）在 borobudur-monks.js，看不到大家时不画。
 import * as T from '../vendor/three.module.min.js';
 import { DECK, FLIGHTS, FOOT, GALLERIES, LIONS, MAIN, ROUNDS, STUPA, WAY, elevation, footOf, land, stupasOn } from '../shared/borobudur.js';
 import { BANDSPEC, CREST, JAMB, NICHE_H, bandSide, base, court, terraces, turn } from './borobudur-body.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, FLAT, play } from './borobudur-monks.js';
 import * as P from './borobudur-pieces.js';
 import * as C from './borobudur-carve.js';
 import * as N from './borobudur-land.js';
@@ -76,16 +78,18 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     // ---- 天亮、眼睛适应 ----
     const cull = createCull(U.peek.value), view = createView(), hue = (k, c) => L.TINT[k](U.dawn.value, c); let day = 0, eye = 0, last = null, high = 0, ring = -1, stand = 99; const show = {}; for (let k = -1; k < 4; k++) show[k] = Object.assign((tag) => k < 0 || tag === k || tag === k + 1, { key: k });
     const paint = () => { const d = day; U.dawn.value = d; hue('haze', U.haze.value); scene.fog.color.copy(U.haze.value); hue('sky', air.color); hue('ground', air.groundColor); hue('east', U.east.value); const up = smooth(.45, 1, d); const M = L.MOOD; sun.intensity = M.key * up; air.intensity = 1.55 + (M.air - 1.55) * d; U.lamp.value = 1.25 + (M.lamp - 1.25) * d; cast.cast = .72 * up; if (renderer) renderer.toneMappingExposure = (1.50 + (M.exposure - 1.50) * d) * (1 + (.12 + .26 * d) * eye); };
+    const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, flat: FLAT, bounce: [.20, .17, .13] }); root.add(monks.group);
     const place3d = {
-      root, sun, solids, pitch: .03, far: 420, view,
+      root, npcs: monks.group, sun, solids, pitch: .03, far: 420, view,
       floor: (x, z) => { const y = elevation(x, z); return y + (Math.hypot(x, z) < ROUNDS[1].out && y > stand + .3 ? .7 : 0); }, // 人在低一层的圆台上往外看，镜头在后面高一层：抬高一点，不让台边挡住人
 
       update(tms, focus) {
+        monks.update(tms, focus);
         const dt = last === null ? 9 : Math.min(.25, Math.max(0, (tms - last) * .001)); last = tms; U.tick.value = tms * .001 % 3600; if (relief && U.done.value < 1) U.done.value = Math.min(1, U.done.value + dt * 1.6);
         if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); const y = stand = elevation(focus.x, focus.z), in_ = inside(focus.x, y + 1, focus.z); if (focus.y < y + 3.5) high = Math.max(high, morning(y)); eye += ((in_ < 0 ? 0 : 1) - eye) * (1 - Math.exp(-dt / .9)); day += (high - day) * (1 - Math.exp(-dt / 3.2)); if (dt > 8 || high - day < .002) day = high; } else U.peek.value.w = 0; paint();
       },
       get carved() { return U.done.value === 1; }, get dawn() { return day; }, set dawn(v) { day = high = v; paint(); }, cull,
-      dispose() { gone = true; free(); },
+      dispose() { gone = true; monks.dispose(); free(); },
     };
     const seen = (camera) => { const p = camera.matrixWorld.elements, all = !!renderer?.shadowMap.needsUpdate; ring = inside(p[12], p[13], p[14]); for (let i = 0; i < 5; i++) for (const o of bands[i]) o.visible = all || ring < 0 || i === ring || i === ring + 1; cull.run(camera, show[ring], all); if (fogs) fogs.visible = ring < 0; /* 廊里没有雾 */ };
     scene.onBeforeRender = (_r, _s, camera) => { if (camera.isPerspectiveCamera) seen(camera); }; paint(); first?.(place3d); await pause();

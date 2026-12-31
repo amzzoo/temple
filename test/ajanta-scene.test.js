@@ -14,7 +14,8 @@ globalThis.fetch = async (url) => { const b = readFileSync(new URL('../public' +
 const { buildScene } = await import('../public/scene3d/ajanta-scene.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildAjanta();
 const WATER = ['sky', 'river', 'falls', 'mist', 'shafts', 'flames', 'contact']; // 天、水、水汽、光柱、灯火不是实物
-const solid = []; built.root.traverse((o) => { if (o.isMesh && !WATER.includes(o.name)) solid.push(o); });
+const monk = (o) => !!o && (o.name === 'bhikkhus' || monk(o.parent)); // 走动的比丘（ajanta-monks.test.js 另外查）
+const solid = []; built.root.traverse((o) => { if (o.isMesh && !monk(o) && !WATER.includes(o.name)) solid.push(o); });
 
 function triangles(o, each) { // 每个三角形的世界坐标
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
@@ -67,7 +68,7 @@ test('跑得动：全部都算进去（连镜头外的），绘制次数、三�
   assert.equal(loaded.size, 0);
   for (const [lowPower, most] of [[false, 320000], [true, 200000]]) {
     const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower }); let draws = 0, tris = 0;
-    b.root.traverse((o) => { if (!o.isMesh && !o.isPoints) return; draws++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); });
+    b.root.traverse((o) => { if (!o.isMesh && !o.isPoints || monk(o)) return; draws++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); });
     console.log(`${lowPower ? '手机' : '一般'}：${draws} 次、${tris} 面`);
     assert.ok(draws <= 70); assert.ok(tris <= most, String(tris));
     for (const [x, z] of [[85, 9], [0, -26], at(C17, 0, 10), at(C19, 0, 5)]) b.update(1000, new T.Vector3(x, 2 + elevation(x, z), z));
