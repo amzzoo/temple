@@ -1,6 +1,6 @@
 {
   "protocol": 75,
-  "why": "PROTOCOL 75：净琉璃世界，山水寺院多了日出台（#794）",
+  "why": "净琉璃世界墙脚的台基，挡路的边跟着放宽；消息格式没变，定号由集成人",
   "files": {
     "shared/rules.js": "198292f51aaf128d89125b6f9b4866a86f04d44e6eb40db00e4d8580f456938f",
     "shared/room.js": "1cfa7f7e9d7637a8b24a778334f445cc773fe88e951c1df7cafed71ddac4db4c",
@@ -27,7 +27,7 @@
     "shared/jingshansong.js": "ef41deb510f435d400690010cd3f185636ff95f6d91808f8e68b42e9c04cae01",
     "shared/nirmanarati.js": "595bcd59d7d11084f20d992421901bf318d281ca3c0b856047c0fe90d5640b1f",
     "shared/paranirmita.js": "7a4c9120e10997846f56b9f7d1cef6905c96e197e5b4a7a904e7d1117c9294e6",
-    "shared/vaidurya.js": "e4a183a9f34f4d10b5154ce2230993c5e4b2cf807d115e151b6962bd355a445f",
+    "shared/vaidurya.js": "3521c9b593816bee6d1f40d4540773650656cc9b9797772b3d58272dcce91572",
     "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
     "shared/sanchi.js": "e105b322f42c915ff52f806728e5d808c70b68c25c908f62f3c5cc337114bb02",
