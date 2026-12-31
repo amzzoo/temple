@@ -37,7 +37,7 @@ def main(kind, work, blender):
     for lod in range(3):
         G = {k: [] for k in 'PNUAKWF'}; base = 0
         for name in cl:
-            P, F, ao = t[f'{name}_{lod}_V'].astype(float), t[f'{name}_{lod}_F'], t[f'{name}_{lod}_ao']; S, N, W, closed = cl[name]; uv = t[f'{name}_{lod}_uv']; nn, mm = S.shape[:2]; no = bil(N, uv, closed); no /= np.linalg.norm(no, axis=1, keepdims=True); w = bil(W.reshape(nn, mm, -1), uv, closed); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+            P, F, ao = t[f'{name}_{lod}_V'].astype(float), t[f'{name}_{lod}_F'], np.maximum(t[f'{name}_{lod}_ao'], .34); S, N, W, closed = cl[name]; uv = t[f'{name}_{lod}_uv']; nn, mm = S.shape[:2]; no = bil(N, uv, closed); no /= np.linalg.norm(no, axis=1, keepdims=True); w = bil(W.reshape(nn, mm, -1), uv, closed); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
             if (fn * no[F].mean(1)).sum(1).mean() < 0: F = F[:, ::-1]
             if name == 'sash': P = P + no * (.007 * rig.smooth(1.26, 1.34, P[:, 1]))[:, None]  # 肩上抬高一点，抬手时肩不会顶出来
             x, y, wd, hg = plan[name][1]; full = nn - 1 + (2 if closed else 0); U = np.stack([(x + 1 + uv[:, 0] / full * (wd - 2)) / TEX, (y + 1 + uv[:, 1] / (mm - 1) * (hg - 2)) / TEX], 1); K = np.full(len(P), plan[name][2] * 2); flat = np.zeros((len(P), 3))
@@ -57,7 +57,8 @@ def main(kind, work, blender):
             W0 = low[f'{lod}_W']; arm = W0[:, [BONES.index(b) for b in ('armL', 'foreL', 'wristL')]].sum(1); hand = W0[:, [BONES.index(b) for b in ('handL', 'fingL', 'tipL', 'thumbL')]].sum(1)
             top = (low[f'{lod}_V'][:, 0] > .075) & (low[f'{lod}_V'][:, 1] > 1.30) & (low[f'{lod}_V'][:, 1] < 1.50) & (low[f'{lod}_N'][:, 1] > .2); see[((((arm > .45) & (hand < .03)) | top)[low[f'{lod}_F']]).all(1)] = 0
         print('第', lod, '档：布', len(F), '面，身体看得到', int(see.sum()), '面，合计', len(F) + int(see.sum()), flush=True)
-        data = code.level(F, [(np.round(G['P'][o] * UNIT), 'mid'), (np.round(G['N'][o] * 127), 'same'), (np.round(G['U'][o] * UV), 'mid'), (np.round(G['A'][o] * 63), 'mid'), (G['K'][o], 'same'), (ids, 'same'), (w, 'same')]); ao = joined(low[f'{lod}_V'], low[f'{lod}_K'], t[f'low{lod}_ao']); bao = np.round(np.maximum(ao, .55 * (low[f'{lod}_V'][:, 1] > 1.0) * (low[f'{lod}_V'][:, 1] < 1.52)) * 63).astype(int)  # 布底下的皮肤别太黑，不然会渗到布边外面
+        data = code.level(F, [(np.round(G['P'][o] * UNIT), 'mid'), (np.round(G['N'][o] * 127), 'same'), (np.round(G['U'][o] * UV), 'mid'), (np.round(G['A'][o] * 63), 'mid'), (G['K'][o], 'same'), (ids, 'same'), (w, 'same')]); ao = joined(low[f'{lod}_V'], low[f'{lod}_K'], t[f'low{lod}_ao']); ao = np.maximum(ao, .72 * (lod > 0) * (low[f'{lod}_V'][:, 1] > 1.50) * (low[f'{lod}_V'][:, 2] > .05));  # 粗档的脸：鼻孔、嘴角一个暗点会摊成一大片
+        bao = np.round(np.maximum(ao, .55 * (low[f'{lod}_V'][:, 1] > 1.0) * (low[f'{lod}_V'][:, 1] < 1.52)) * 63).astype(int)  # 布底下的皮肤别太黑，不然会渗到布边外面
         levels.append(({'v': len(o), 'f': len(F), 'bv': len(bao), 'bf': len(see), 'draw': len(F) + int(see.sum())}, data + np.packbits(see, bitorder='little').tobytes() + code.zig(np.diff(bao, prepend=0)).astype(np.uint8).tobytes()))
     cloth = [None] * 3
     for c, (S, N, W, closed) in cl.items(): x, y, wd, hg = plan[c][1]; cloth[plan[c][2]] = [round(v, 5) for v in ((x + 1) / TEX, (y + 1) / TEX, *(np.array(span(S)) / (np.array([wd - 2, hg - 2]) / TEX)))] + [span(S)[1], 0 if c == 'skirt' and kind != 'work' else 1]

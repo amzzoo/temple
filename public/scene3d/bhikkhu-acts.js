@@ -31,7 +31,7 @@ export function sweepPose(p, turn, work = 1) {
 }
 
 // 坐在小凳上洗足。t：坐下以后第几秒；sit：坐下多少（0 站 1 坐）。凳子在身后，洗的那只脚伸到前面的石上
-export const SEAT = Object.freeze({ back: -.40, height: .30, stone: .25, step: .165, ewer: [-.36, 0, .04], towel: [.30, .335, -.40] }); // 凳、石、水瓶、巾摆在哪里（自己的方向里）
+export const SEAT = Object.freeze({ back: -.40, height: .30, stone: .25, step: .165, ewer: [-.36, 0, .04], towel: [.208, .198, -.40] }); // 凳、石、水瓶、巾摆在哪里（自己的方向里）
 export const WASH = 84; // 坐着洗好要几秒
 export function washPose(at, sit, t, breath = 0) {
   const s = ease(0, 1, sit), b = (a, z, d = 1.4) => ease(a, a + d, t) * (1 - ease(z - d, z, t)); // a 到 z 这一段
@@ -48,7 +48,7 @@ export function washPose(at, sit, t, breath = 0) {
   const rest = SEAT.ewer, over = [fx - .115, (.34 + SEAT.step) + .008 * sin(t * 1.3), SEAT.stone - .01], lift = ease(pick, pick + 2, t) * (1 - ease(down - 2, down, t)), up = [rest[0], .46, .14], pos = lift < .5 ? lerp(rest, up, ease(0, 1, lift * 2)) : lerp(up, over, ease(0, 1, lift * 2 - 1)), tilt = pour * lift;
   const jar = mul(ry(-.15), rz(-1.18 * tilt * 1)), ewer = put(jar, pos), handle = add(pos, app(jar, [-.012, .235, 0])), rightJar = grip(-1, handle, app(jar, [0, 1, 0]), [-.55, .55, -.75], .82); rightJar.pole = [-.9, .1, -.4];
   const take = b(pick - 1.3, down + 1.2, 1.3), reachL = max(b(L0 - .4, R1 + .3, 1.2), cloth), right = blend(blend(knee(-1), rightJar, take), flat(-1, add(foothold, [-.06, .01, .02])), b(wipe + .6, W2 + .4, 1) * .999), left = blend(knee(1), flat(1, foothold), reachL * rub ** .5);
-  const palm = left.goal, towel = cloth > .02 ? put(mul(ry(.3), rx(.25 * stroke)), lerp(SEAT.towel, add(foothold, [0, .012, -.01]), ease(0, 1, cloth))) : put(I3, SEAT.towel);
+  const palm = left.goal, held = ease(0, 1, cloth), towel = put(mul(ry(.3 * held), rx(.25 * stroke * held), rz(-PI / 2 * (1 - held))), lerp(SEAT.towel, add(foothold, [0, .012, -.01]), held)); // 不用的时候搭在凳沿上垂下来
   const spout = add(pos, app(jar, [.105, .205, 0])), flow = ease(.80, .97, pour) * ease(.8, 1, lift), foothill = [fx, .10 + SEAT.step, SEAT.stone + .04], fall = add(foothill, spout, -1); void palm;
   return { ...at, y: at.y, sway: 0, drop: mix(.016, .93 - SEAT.height - .105, s), fore: mix(0, SEAT.back + .015, s), pelvis: [rise * .6 + .16 * stoop, 0, 0], spine: mul(rx(.03 + .05 * s + rise * .4 + .44 * stoop), ry(-.05 * (side * 2 - 1) * stoop)), chest: rx(.03 + .06 * s + .36 * stoop + .006 * sin(breath * 1.6)), neck: rx(.12 + .02 * stoop), head: rx(.16 - .06 * stoop), armR: s < .02 ? knee(-1) : right, armL: left, footL: foot(0), footR: foot(1), swing: [0, 0], cloth: mix(.82, .92, s),
     hold: { ewer, towel, stream: put(flow > .01 ? mul(upright(fall, [1, 0, 0]), [flow, 0, 0, 0, hypot(...fall), 0, 0, 0, flow]) : [0, 0, 0, 0, 0, 0, 0, 0, 0], spout) } };

@@ -12,21 +12,23 @@ const REACH = 1.6;                                // 一个人的身子从腰算
 export const NEAR = 5, MID = 26;                  // 多近用细的、多远以外用七八百面的（米）；手机没有细的
 const SKIN = `uniform highp sampler2D pal; vec4 row(int i, float w){ return texelFetch(pal,ivec2(i,int(w+.5)),0); }`;
 
+const NOISE = `float hash(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float noise(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(hash(i),hash(i+e.yxx),f.x),mix(hash(i+e.xyx),hash(i+e.yyx),f.x),f.y),mix(mix(hash(i+e.xxy),hash(i+e.yxy),f.x),mix(hash(i+e.xyy),hash(i+e.yyy),f.x),f.y),f.z); }`;
 const VERT = `attribute vec4 mark, bone, weight, young, old, youngN, oldN; attribute float who; ${SKIN}
-varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; flat varying float vWho; flat varying float vKind;`;
+varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; varying float vDye; flat varying float vWho; flat varying float vKind;
+${NOISE}`;
 const POSE = `vec4 face=row(${MORE},who), k0=vec4(0.), k1=vec4(0.), k2=vec4(0.);
 for(int i=0;i<4;i++){ float w=weight[i]/63.; if(w>0.){ int b=int(bone[i]+.5)*3; k0+=row(b,who)*w; k1+=row(b+1,who)*w; k2+=row(b+2,who)*w; } }
-vec3 objectNormal=normal+(youngN.xyz*face.x+oldN.xyz*face.y)/63.; if(dot(objectNormal,objectNormal)<.01) objectNormal=normalize(vec3(position.x,.1,position.z)); /* 布的法线在贴图里，这里给个大概，阴影往外挪一点要用 */ vR0=k0.xyz; vR1=k1.xyz; vR2=k2.xyz; vX=position; vMark=vec3(mark.x/255.,mark.y,mark.z/255.); vCloth=uv; vWho=who; vKind=mark.y;
+vec3 objectNormal=normal+(youngN.xyz*face.x+oldN.xyz*face.y)/63.; if(dot(objectNormal,objectNormal)<.01) objectNormal=normalize(vec3(position.x,.1,position.z)); /* 布的法线在贴图里，这里给个大概，阴影往外挪一点要用 */ vR0=k0.xyz; vR1=k1.xyz; vR2=k2.xyz; vX=position; vMark=vec3(mark.x/255.,mark.y,mark.z/255.); vCloth=uv; vWho=who; vKind=mark.y; vDye=vKind>.5?noise(position*9.)*.6+noise(position*31.)*.4-.5:0.; /* 染色的深浅在顶点上算，省 */
 objectNormal=vec3(dot(k0.xyz,objectNormal),dot(k1.xyz,objectNormal),dot(k2.xyz,objectNormal));`;
-const FRAG = `${SKIN} uniform sampler2D folds; uniform vec4 clothAt[3], clothMore[3]; varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; flat varying float vWho; flat varying float vKind;
+const FRAG = `${SKIN} uniform sampler2D folds; uniform vec4 clothAt[3], clothMore[3]; varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; varying float vDye; flat varying float vWho; flat varying float vKind;
 float ss(float a,float b,float v){ float t=clamp((v-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
-float hash(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-float noise(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(hash(i),hash(i+e.yxx),f.x),mix(hash(i+e.xyx),hash(i+e.yyx),f.x),f.y),mix(mix(hash(i+e.xxy),hash(i+e.yxy),f.x),mix(hash(i+e.xyy),hash(i+e.yyy),f.x),f.y),f.z); }
+${NOISE}
 float sq(float t){ return t*t; }
 float gauss(float t){ return exp(-t*t); }
 vec3 bBump=vec3(0.); float bAO=1., bDull=0., bSun=1.; bool bCloth=false;
 vec3 clothColour(vec3 p, vec3 dyed, vec4 at, vec4 more, float px){
-  vec2 q=(vCloth-at.xy)*at.zw; float dye=noise(p*9.)*.6+noise(p*31.)*.4-.5, rib=0.;
+  vec2 q=(vCloth-at.xy)*at.zw; float dye=vDye, rib=0.;
   #ifdef FINE
     float k=2618., slub=clamp(1.8-px/.0014,0.,1.); if(slub>0.) rib=.10*slub*(noise(vec3(q.x*900.,q.y*24.,0.))+noise(vec3(q.x*24.,q.y*900.,7.))-1.)+.16*sin(q.x*k)*sin(q.y*k)*clamp(1.5-px/.0006,0.,1.); // 远了看不出的整段不算
   #endif
@@ -134,7 +136,7 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
       const next = want.find(([, k]) => !k.rig); if (next && want[0][0] < far + 25) run(() => fetchKind(next[1])); else if (!lowPower) { const close = want.find(([d, k]) => k.rig && !k.sets[0] && d < NEAR + 5); if (close) run(() => fetchNear(close[1])); }
     }
     const ready = kinds.some((k) => k.rig); if (ready && things.length && !kit) thingsMesh(); if (!ready) return;
-    shadows.begin(tms); const shows = [];
+    shadows.begin(tms); const shows = [], close = p.reduce((a, m, i) => (m.seen > 0 && !(p[a].seen > 0 && from(p[a]) <= from(m)) ? i : a), 0); // 同时只有最近的一位用细的
     for (const k of kinds) {
       const n = [0, 0, 0]; k.fade = k.rig ? Math.min(1, (k.fade ?? 0) + dt / 900) : 0; if (!k.rig) continue;
       for (const i of k.who) {
@@ -142,7 +144,7 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
         k.rig.solve(pose, data, at); const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw), foot = (f) => { const x = f.world[0] - pose.x, z = f.world[2] - pose.z; return [x * c - z * s, x * s + z * c, Math.max(0, f.world[1] - pose.y - .0765 - Math.abs(f.pitch) * .1)]; };
         shadows.add(pose.x, pose.z, pose.yaw, { feet: [foot(pose.footL), foot(pose.footR)], sit, size: .98, fade: show, y: flat ? pose.y : null });
         ball.center.set(pose.x, pose.y + 1, pose.z); if (seeing && !view.intersectsSphere(ball)) continue;
-        const was = k.lod?.[i] ?? 1, near = lowPower ? 0 : NEAR + (was === 0 ? 1.5 : 0), mid = (lowPower ? MID * .55 : MID) + (was === 2 ? 0 : 2); let lod = d < near ? 0 : d < mid ? 1 : 2; if (!k.sets[lod]) lod = 1; (k.lod ??= {})[i] = lod;
+        const was = k.lod?.[i] ?? 1, near = lowPower ? 0 : NEAR + (was === 0 ? 1.5 : 0), mid = (lowPower ? MID * .55 : MID) + (was === 2 ? 0 : 2); let lod = d < near && i === close ? 0 : d < mid ? 1 : 2; if (!k.sets[lod]) lod = 1; (k.lod ??= {})[i] = lod;
         k.sets[lod].geometry.attributes.who.array[n[lod]++] = i;
       }
       k.sets.forEach((m, j) => { if (!m) return; m.visible = n[j] > 0; m.geometry.instanceCount = n[j]; if (n[j]) m.geometry.attributes.who.needsUpdate = true; });
