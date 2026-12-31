@@ -102,7 +102,7 @@ Yard.prototype.porch = function () {
   this.beam(21, -p.half - .1, 21, p.half + .1, 5.15, .48, .2, 2); this.beam(21, -p.half - .2, 21, p.half + .2, 5.63, .24, .28, 0); this.beam(H + .06, -p.half, H + .06, p.half, 5.55, .3, .08, 1);
   const n = this.low ? 14 : 30; for (let i = 0; i < n; i++) { const z = -p.half - .1 + (i + .5) * (p.half * 2 + .2) / n; W.ink('wood', .9 + .2 * ((i * 7) % 5) / 5).box(H - .2, 5.87, z - .09, p.x1 + .42, 6.05, z + .09, 0, true); if (!this.low) W.ink('white').box(p.x1 + .4, 5.88, z - .08, p.x1 + .44, 6.04, z + .08, 0, true); }
   W.ink('oldWood', .85).box(H - .4, 6.05, -p.half - .35, p.x1 + .3, 6.12, p.half + .35, 0, true); this.eave(outline([[H - .5, -p.half - .5], [p.x1 + .5, -p.half - .5], [p.x1 + .5, p.half + .5], [H - .5, p.half + .5]], .1), 0, 6.12, .62, { roofAt: .5 });
-  return this.at(H - .06, 0, 0, PI / 2, () => this.doorway(U.door * 2, 3.2, { y: FLOOR, out: .3 }));
+  return this.at(H - .06, 0, 0, PI / 2, () => this.doorway(U.door * 2 - .03 /* 门框比门洞的墙面进 1.5 厘米，不叠面 */, 3.2, { y: FLOOR, out: .3 }));
 };
 
 // 二层、三层、顶上的阁和四角的小阁

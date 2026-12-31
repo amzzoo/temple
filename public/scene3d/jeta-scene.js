@@ -1,12 +1,14 @@
 // 静山寺 · 祇树给孤独园的画面。位置和尺寸只从 shared/jeta.js 读；经文依据、哪些是设计见 docs/sutra/places/jeta.md。
 // 房舍的形体在 jeta-forms.js，树在 jeta-trees.js，地面、材质、天、水、光在 jeta-light.js；这里只管摆在哪里。
-// 镜头、访客、点地面由 realm.js 做；人物还没有做，座位、经行道都空着。
+// 镜头、访客、点地面由 realm.js 做；四位比丘在 jeta-monks.js（做什么、走哪里）、bhikkhu.js（怎么画），主景出来以后才下载；座位都空着。
 // 能走的地方膝盖到头顶之间不放东西。
 import * as T from '../vendor/three.module.min.js';
 import { GATE, GANDHA, KOSAMBA, MANGO, HALL, HALL_POSTS, SEAT, DINING, DINING_POSTS, KITCHEN, LOGS, LATRINE, POND, BATH, WELL, WALKWAY, PATH, GOLD, CART, TOWERS, HUTS, LAMPS, BODHI, TREES, PARK, MOAT, elevation } from '../shared/jeta.js';
 import { reseed, rnd, span, fbm } from './naga-parts.js';
 import { BUCKETS, Yard } from './jeta-forms.js';
 import * as L from './jeta-light.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, play } from './jeta-monks.js';
 import { atlas, barkForm, foliage, grow, leafMaterial, nearFirst, shrub } from './jeta-trees.js';
 
 const EAST = Math.PI / 2, PI = Math.PI;
@@ -82,12 +84,13 @@ export async function buildScene({ scene, renderer, lowPower, signal }) {
   root.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'sky' ? 4 : o.name === 'water' ? 3 : o.name === 'land' ? 2 : /^(leaves|grass|litter)/.test(o.name) ? 1 : 0; }); // 先画房舍和树干，再叶子、地、天：被挡住的不用算
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   scene.background = null; scene.fog = new T.Fog(L.AIR, 34, 235); scene.userData.ground = { elevation, light: { dir: L.SUN.toArray(), cast: .5, soft: .12 } }; scene.add(root); // 全部做好才放进去
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower }); scene.add(monks.group);
   return {
     together: (name) => (/^(brick|wood|earth|thatch|plain|gold)$/.test(name) ? 'houses' : /^(trees|leaves-|shafts)/.test(name) ? 'grove' : undefined), // 房舍照材料分成几件，要一起出来；树、叶、林间的光也是（realm.js）
-    root,
-    update(tms, focus) { U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); arrange(focus); } else U.peek.value.w = 0; },
+    root, npcs: monks.group, // 看不到大家时由 realm.js 藏起来
+    update(tms, focus) { monks.update(tms, focus); U.clock.value = tms * .001 % 3600; if (focus) { U.peek.value.set(focus.x, focus.y, focus.z, 1); arrange(focus); } else U.peek.value.w = 0; },
     dispose() {
-      root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); map?.dispose(); Object.assign(scene, look); delete scene.userData.ground;
+      monks.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); }); sun.shadow.dispose(); mat.dispose(); map?.dispose(); Object.assign(scene, look); delete scene.userData.ground;
       if (renderer) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };

@@ -12,7 +12,8 @@ const { buildScene } = await import('../public/scene3d/sanchi-scene.js');
 const { armLength } = await import('../public/scene3d/geom.js');
 const w = buildSanchi(), scenes = {}; for (const low of [false, true]) { const scene = new T.Scene(); scenes[low] = { scene, b: await buildScene({ scene, renderer: null, lowPower: low }) }; }
 const AIR = ['sky', 'shafts', 'mist', 'contact', 'litter', 'grass']; // 天、光、雾、影、落叶、枯草不是挡路的东西
-const solidOf = (b) => { const out = []; b.root.traverse((o) => { if (o.isMesh && !AIR.includes(o.name)) out.push(o); }); return out; };
+const monk = (o) => !!o && (o.name === 'bhikkhus' || monk(o.parent)); // 走动的比丘（sanchi-monks.test.js 另外查）
+const solidOf = (b) => { const out = []; b.root.traverse((o) => { if (o.isMesh && !monk(o) && !AIR.includes(o.name)) out.push(o); }); return out; };
 function triangles(o, each) { // 每个三角形的世界坐标
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
   for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
@@ -74,4 +75,9 @@ test('四座门的总高照 Fergusson：北 35 英尺、东 33 英尺，南、�
   const [n, e, s, W] = ['n', 'e', 's', 'w'].map((k) => size(k)), ft = (m) => m / .3048; assert.ok(Math.abs(ft(n.y) - 35) < .1 && Math.abs(ft(e.y) - 33) < .1 && Math.abs(ft(n.x) - 20) < .1); for (const g of [s, W]) assert.ok(g.y < n.y && g.y > e.y); assert.ok(Math.abs(ft(size('s', true).y) - 17) < .1);
   assert.ok(Math.abs(BEAMS[0][0] + .079 - CAPITAL.y - CAPITAL.h) < .01); for (const kind of ['elephant', 'lion', 'dwarf']) for (const level of [FAR, PHONE, FINE]) { const g = capital(kind, level); g.computeBoundingBox(); assert.ok(Math.abs(g.boundingBox.min.y) < .001 && Math.abs(g.boundingBox.max.y - CAPITAL.h) < .001, kind + level); let foot = 0; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { assert.ok(Number.isFinite(p.getX(i))); if (p.getY(i) < .001) foot = Math.max(foot, Math.abs(p.getX(i))); } assert.ok(Math.abs(foot * 2 - CAPITAL.w) < .001); }
   assert.deepEqual(['n', 'e', 's', 'w'].map((k) => capitals(place(0, 0, 0), k).kind), ['elephant', 'elephant', 'lion', 'dwarf']);
+});
+
+test('比丘先不显示：一位也不画，也不去下载（#785，改好了连这一条一起拿掉）', async () => {
+  const was = globalThis.fetch, asked = []; globalThis.fetch = async (u) => { asked.push(String(u)); throw new Error('不该下载'); };
+  try { const { b } = scenes[false], g = b.npcs, at = new T.Vector3(0, 1, 16); for (let t = 0; t < 20000; t += 500) b.update(t, at); await new Promise((r) => setTimeout(r, 20)); assert.deepEqual(asked.filter((u) => u.includes('bhikkhu')), []); assert.ok(!g.children.some((o) => o.visible && /^bhikkhu-/.test(o.name))); } finally { globalThis.fetch = was; }
 });
