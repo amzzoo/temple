@@ -13,7 +13,7 @@ const others = () => (OS === 'win32'
   ? Number(execFileSync('powershell', ['-NoProfile', '-Command', "@(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -match 'headless|remote-debugging-port' }).Count"]).toString().trim())
   : execFileSync('ps', ['-axo', 'command'], { maxBuffer: 1e8 }).toString().split('\n').filter((l) => /chrome/i.test(l) && /--(headless|remote-debugging-port)/.test(l) && !/--type=/.test(l)).length);
 
-// 开好以后交给 work({ ev, send, began, errs, bad })；不管成不成都关掉。map 是 null：只开空白页；repo：用哪一个工作树的网站；wait: false：有别人在用就停（结束码 3）
+// 开好以后交给 work({ ev, send, go, began, errs, bad })，go(地图) 再换一处；不管成不成都关掉。map 是 null：只开空白页；repo：用哪一个工作树的网站；wait: false：有别人在用就停（结束码 3）
 export async function onStage({ map, w, h, dir: outDir, repo = home, wait: patient = true, scale = 1.5 }, work) {
   for (let i = 0; others(); i++) { if (!patient) throw Object.assign(new Error('已经有一个自动化的 Chrome 在跑，不再开（加 --wait 就排队等）'), { exit: 3 }); if (i > 120) throw new Error('等了两小时，还有别的 Chrome 在跑'); console.log('别的 Chrome 在跑，等 60 秒'); await sleep(60_000); }
   const P = await free(), C = await free(), began = Date.now(), dir = fs.mkdtempSync(path.join(outDir, 'chr-'));
@@ -38,14 +38,16 @@ export async function onStage({ map, w, h, dir: outDir, repo = home, wait: patie
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
     await send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(here, 'shim.js'), 'utf8') });
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: scale, mobile: false }); // 画大 1.5 倍再缩小，边缘干净
-    if (map) {
+    const go = async (map) => {
+      const t0 = Date.now();
       await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh&go=${map}` });
       await until(`window.__js&&__js.S.status==='live'`, 300);
       await until(`__js.S.map==='${map}'`, 120); // ?go= 直接落在那一处（#745）
-      await ev('__js.scene.ready.then(()=>1)'); await ev('Promise.race([__js.scene.complete,new Promise((r)=>setTimeout(r,240000))]).then(()=>1)'); await sleep(map === 'mountain' ? 15_000 : 1500);
-      console.log(map, '准备好', Date.now() - began, 'ms');
-    }
-    await work({ ev, send, began, errs, bad });
+      await ev('__js.scene.ready.then(()=>1)'); await ev('Promise.race([__js.scene.complete,new Promise((r)=>setTimeout(r,240000))]).then(()=>1)'); await sleep(map === 'mountain' ? 15_000 : 3000);
+      console.log(map, '准备好', Date.now() - t0, 'ms');
+    };
+    if (map) await go(map);
+    await work({ ev, send, go, began, errs, bad });
     if (errs.length) console.log('页面错误', errs.slice(0, 4));
     await send('Browser.close');
   } finally { await sleep(500); chr.kill(); await app.stop(); await sleep(800); try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} console.log('Chrome 开了', Math.round((Date.now() - began) / 1000), '秒，已关'); }

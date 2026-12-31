@@ -29,10 +29,22 @@ node scripts/video/film.mjs sanchi --look --wait --out <文件夹>     # 只看�
 
 结束码：0 好了；1 出错，没有成片；2 有成片（或走位图），但「异常」里有东西要看；3 Chrome 有人在用。
 
+写好的镜头单（`<release>` 是 `origin/release/2027-01` 的工作树）：
+
+```bash
+node scripts/video/film.mjs sanchi --out <文件夹>
+node scripts/video/film.mjs ajanta --out <文件夹>
+node scripts/video/film.mjs toshodaiji --repo <release> --out <文件夹>
+node scripts/video/film.mjs borobudur --repo <release> --out <文件夹>
+node scripts/video/film.mjs thaiforest --repo <release> --out <文件夹>
+```
+
+`--look` 可以一次看几处：`film.mjs ajanta,toshodaiji --look …`（要在同一个工作树里）。走位图的「异常：镜头碰到」是用画面上真的几何算的，写的是碰到什么、在这一段的哪一截（0 到 1）。
+
 - 怎么拍：页面的时间停住，每格固定前进 1/30 秒，画完、缩好、交给编码器才走下一格，所以电脑慢只是等得久，成片不会卡。拍以前等场景的东西全部到齐（最多四分钟）。
 - 接着拍：每拍好一段就存进 `<文件夹>/work/<地图>/`。镜头、`shim.js` 或网站的 `public`、`shared` 改了，受影响的段会自己重拍。一次开 Chrome 不超过约 8 分钟（一段本身更久就拍完那一段）；有 `--wait` 时两次之间隔一分多钟，让别人用。
 - 自动检查：几乎全黑、一片空白、8 格以上不动、突然跳一下、页面报错、下载失败、贴图没载进来、成片长度和大小。检查看不出构图好不好，六宫格要自己看。
-- 镜头单 `scenes/<地图>.mjs`：`map`；`branch`（地图还没进 main 时写）；`hour`；`shots` 每段有 `name`、`secs`、`cam`（几个点：`at` 镜头、`look` 看哪里、`fov`）、`ease`、`monk`（小和尚：`from`、`to`，或 `path` 一串 [x, z] 加 `speed`；不要他入镜就把他放到镜头外）、`wait`（走近才下载的东西先等几秒）。其他栏位照 `001.mjs` 开头。段与段交叠 0.8 秒，全长＝各段相加减去交叠。
+- 镜头单 `scenes/<地图>.mjs`：`map`；`branch`（地图还没进 main 时写）；`hour`；`shots` 每段有 `name`、`secs`、`cam`（几个点：`at` 镜头、`look` 看哪里、`fov`）、`ease`、`exposure`（暗的窟里开大曝光，如 1.5）、`settle`（开拍前先让场景过几秒，预设 8）、`monk`（小和尚：`from`、`to`，或 `path` 一串 [x, z] 加 `speed`；不要他入镜就把他放到镜头外）、`wait`（走近才下载的东西先等几秒）。其他栏位照 `001.mjs` 开头。段与段交叠 0.8 秒，全长＝各段相加减去交叠。
 - 写镜头：先大景，再走近看细节，最后落在这一处的看点；3 到 5 段，要慢。不穿墙，不照到地图边界和没画的地方。
 
 ## 二、竖屏有字幕的短片

@@ -52,7 +52,8 @@
     const draw = r.render.bind(r);
     r.render = (scene, camera) => {
       if (!frozen || !shot || r.getRenderTarget() || !camera.isPerspectiveCamera) return draw(scene, camera);
-      seen = scene; aim(scene, camera); draw(scene, camera); drawn++;
+      seen = scene; aim(scene, camera); const light = r.toneMappingExposure; r.toneMappingExposure = light * (shot.exposure ?? 1); draw(scene, camera); r.toneMappingExposure = light; drawn++; // exposure：暗的窟里、廊里，镜头的曝光开大一点
+     
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(r.domElement, 0, 0, out.width, out.height);
     };
   }
@@ -67,10 +68,13 @@
       out.width = w; out.height = h; shot = s; u = 0; peeks = null; lastSun = null; rise = null; hook();
       frozen = true; perf = Math.max(1e6, perf + 1000); date = RealDate.UTC(2026, 11, 30, hour - 8);
       for (let i = 0; i < (s.monk?.fly && !s.monk.high ? 120 : s.wait ? 90 : 24); i++) { place(s.monk); this.step(0); } // 先跑几格让画面、影子就位，人也转到要走的方向；飞的先升到飞稳的高度；等人物的多跑几格，让他淡入完
-      place(s.monk); drawn = 0; return { people: __js.scene.debug.people?.().length, placeholder: __js.scene.debug.placeholder, size: [renderer().domElement.width, renderer().domElement.height] };
+      // settle：再过几秒（每格四分之一秒），让进暗处的眼睛、天光、载入时画的壁画都到位；要拍「慢慢亮起来」就设 0
+      for (let i = 0; i < (s.settle ?? 8) * 4; i++) { place(s.monk); perf += 250 - 1000 / 30; date += 250 - 1000 / 30; this.step(0); }
+      place(s.monk); drawn = 0; const undone = new Set(); seen?.traverseVisible((o) => { for (const m of [o.material].flat()) { const d = m && renderer().properties.get(m).uniforms?.done; if (d && d.value < 1) undone.add(o.name || o.type); } });
+      return { undone: [...undone], people: __js.scene.debug.people?.().length, placeholder: __js.scene.debug.placeholder, size: [renderer().domElement.width, renderer().domElement.height] };
     },
     step(t) { u = t; perf += 1000 / 30; date += 1000 / 30; follow(); flush(perf); },
-    skip(n, t) { perf += (n - 1) * 1000 / 30; date += (n - 1) * 1000 / 30; this.step(t); }, // 一下子过 n 格，只画最后一格（小样、接着拍用）
+    skip(n, t) { for (; n > 0; n -= 7) { const k = Math.min(n, 7) - 1; perf += k * 1000 / 30; date += k * 1000 / 30; this.step(t); } }, // 快快过 n 格，每 7 格画一次：场景自己慢慢变的光（天亮、眼睛适应）也跟得上（小样、接着拍用）
     async grab(t) {
       const n = drawn; this.step(t); if (drawn !== n + 1) throw new Error('这一格画了 ' + (drawn - n) + ' 次');
       const b = await new Promise((r) => out.toBlob(r, 'image/jpeg', .95)), a = new Uint8Array(await b.arrayBuffer()); let s = '';

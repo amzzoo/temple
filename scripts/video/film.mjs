@@ -5,30 +5,36 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { onStage, sleep } from './stage.mjs'; import { mp4 } from './mp4.mjs'; import { trouble } from './judge.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), flag = (n) => argv.includes('--' + n), val = (n) => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
-const name = argv[0], list = path.join(here, 'scenes', name + '.mjs'); if (!name || name.startsWith('--') || !fs.existsSync(list)) { console.error('用法：node scripts/video/film.mjs <地图> …；镜头单有：' + fs.readdirSync(path.join(here, 'scenes')).map((f) => f.replace('.mjs', '')).join(' ')); process.exit(1); }
+const names = (argv[0] || '').split(','), name = names[0], list = path.join(here, 'scenes', name + '.mjs'); if (!name || name.startsWith('--') || !fs.existsSync(list)) { console.error('用法：node scripts/video/film.mjs <地图> …；镜头单有：' + fs.readdirSync(path.join(here, 'scenes')).map((f) => f.replace('.mjs', '')).join(' ')); process.exit(1); }
 const film = (await import(pathToFileURL(list))).default, { size: [w, h] = [1920, 1080], fps = 30, fade = 24, shots, map, hour = 10 } = film;
 const repo = path.resolve(val('repo') || path.join(here, '../..')), dest = path.resolve(val('out') || path.join(os.tmpdir(), 'films')), work = path.join(dest, 'work', name), wait = flag('wait'), t00 = Date.now();
-const BUDGET = 460_000, MAX = 23.5e6; // 一次开 Chrome 不超过约 8 分钟；成片 25 MB 以内
+const BUDGET = 460_000, MAX = 18.8e6; // 一次开 Chrome 不超过约 8 分钟；成片 20 MB 以内
 if (!fs.existsSync(path.join(repo, 'shared', map + '.js')) && map !== 'mountain') { console.error(`${repo} 里没有 ${map} 这张地图（shared/${map}.js）。${film.branch ? '它在分支 ' + film.branch + '，用 --repo 指到那个分支的工作树' : ''}`); process.exit(1); }
 fs.mkdirSync(work, { recursive: true });
 const count = (s) => Math.round(s.secs * fps), total = shots.reduce((n, s) => n + count(s), 0) - fade * (shots.length - 1), secs = total / fps, file = (i) => path.join(work, shots[i].name + '.json');
 if (secs < 10 || secs > 30) console.log(`注意：全长 ${secs.toFixed(1)} 秒，约定是 10 到 30 秒`);
 
 // 站到这一段的位置；走近才下载的东西先等几秒，边等边走格
-async function start(ev, s, W, H) {
+async function start(ev, s, W, H, { map, hour = 10 } = film) {
   const go = () => ev(`__cap.start(${JSON.stringify({ ...s, map })},${W},${H},${s.hour ?? hour})`); if (s.wait) { await go(); for (let i = 0; i < s.wait * 4; i++) { await ev('__cap.step(0)'); await sleep(250); } }
-  const info = await go(); if (info.people !== 1 || info.placeholder) throw new Error('画面不对（要只有一个小和尚、场景没有被顶替）：' + JSON.stringify(info));
+  let info = await go(); for (let i = 0; info.undone.length && i < 60; i++) { await sleep(2000); info = await go(); } // 壁画、浮雕还在画：等
+  if (info.undone.length) console.log(`${s.name}：等了两分钟还没画好：${info.undone.join('、')}`);
+  if (info.people !== 1 || info.placeholder) throw new Error('画面不对（要只有一个小和尚、场景没有被顶替）：' + JSON.stringify(info));
 }
 const say = (o) => { for (const [k, v] of Object.entries(o)) console.log(`${k}：${v}`); };
 
-async function look() { // 走位：每段三格小图，再查镜头有没有穿过东西；一次开 Chrome，几十秒
-  const notes = [], W = 960, H = 540; let took = 0;
-  await onStage({ map, w: W, h: H, dir: work, repo, wait, scale: 1 }, async ({ ev, errs, bad, began }) => {
-    for (const s of shots) { const n = count(s); await start(ev, s, W, H); let at = 0; for (const u of [0, .5, 1]) { const i = Math.round(u * (n - 1)); if (i > at + 1) await ev(`__cap.skip(${i - at - 1},${(i - 1) / (n - 1)})`); at = i; const g = await ev(`__film.still(${u},640)`); if (g[0] < 8 || g[1] < 3) notes.push(`${s.name} ${u}：几乎全黑或一片空白`); } const hit = await ev(`__film.walls(${JSON.stringify(s)})`); if (hit.length) notes.push(`${s.name} 镜头碰到：${hit.join('、')}`); }
-    fs.writeFileSync(path.join(dest, name + '-look.jpg'), Buffer.from(await ev(`__film.sheet(3,${JSON.stringify(shots.flatMap((s) => [0, .5, 1].map((u) => s.name + ' ' + u)))})`), 'base64'));
-    notes.push(...(await ev('__film.holes()')).map((x) => '贴图没有载进来：' + x), ...[...bad].map((x) => '下载失败：' + x), ...errs.slice(0, 4).map((x) => '页面报错：' + x)); took = Date.now() - began;
+async function look() { // 走位：每段三格小图，再查镜头有没有穿过东西；几处用逗号隔开，一次开 Chrome 看完
+  const W = 960, H = 540; let found = 0;
+  await onStage({ map: null, w: W, h: H, dir: work, repo, wait, scale: 1 }, async ({ ev, go, errs, bad }) => {
+    for (const name of names) {
+      const film = (await import(pathToFileURL(path.join(here, 'scenes', name + '.mjs')))).default, { shots, map } = film, notes = [], t0 = Date.now(), secs = shots.reduce((n, s) => n + s.secs, 0) - (film.fade ?? 24) / 30 * (shots.length - 1); await go(map);
+      for (const s of shots) { const n = Math.round(s.secs * 30); await start(ev, s, W, H, film); let at = 0; for (const u of [0, .5, 1]) { const i = Math.round(u * (n - 1)); if (i > at + 1) await ev(`__cap.skip(${i - at - 1},${(i - 1) / (n - 1)})`); at = i; const g = await ev(`__film.still(${u},640)`); if (g[0] < 8 || g[1] < 3) notes.push(`${s.name} ${u}：几乎全黑或一片空白`); } const hit = await ev(`__film.walls(${JSON.stringify(s)})`); if (hit.length) notes.push(`${s.name} 镜头碰到：${hit.join('、')}`); }
+      const jpg = path.join(dest, name + '-look.jpg'); fs.writeFileSync(jpg, Buffer.from(await ev(`__film.sheet(3,${JSON.stringify(shots.flatMap((s) => [0, .5, 1].map((u) => s.name + ' ' + u)))})`), 'base64'));
+      notes.push(...(await ev('__film.holes()')).map((x) => '贴图没有载进来：' + x), ...[...bad].map((x) => '下载失败：' + x), ...errs.slice(0, 4).map((x) => '页面报错：' + x)); bad.clear(); errs.length = 0; found += notes.length;
+      say({ 走位图: jpg, 全长: secs.toFixed(1) + ' 秒', 耗时: Math.round((Date.now() - t0) / 1000) + ' 秒', 异常: notes.length ? '\n  ' + notes.join('\n  ') : '没有' });
+    }
   });
-  say({ 走位图: path.join(dest, name + '-look.jpg'), 全长: secs.toFixed(1) + ' 秒', 耗时: Math.round(took / 1000) + ' 秒', 异常: notes.length ? '\n  ' + notes.join('\n  ') : '没有' }); return notes.length ? 2 : 0;
+  return found ? 2 : 0;
 }
 
 async function shoot() {
@@ -76,7 +82,7 @@ async function shoot() {
       await finish(ev, send); finished = true;
     });
   }
-  const mb = fs.statSync(out).size / 1e6; if (mb > 25) notes.push('超过 25 MB'); notes = [...new Set(notes)];
+  const mb = fs.statSync(out).size / 1e6; if (mb > 20) notes.push("超过 20 MB"); notes = [...new Set(notes)];
   say({ 成片: out, 截图: jpg, 长度: `${secs.toFixed(1)} 秒，${total} 格，${w}×${h}`, 大小: mb.toFixed(1) + ' MB', 耗时: Math.round((Date.now() - t00) / 1000) + ' 秒', 异常: notes.length ? '\n  ' + notes.join('\n  ') : '没有' });
   return notes.length ? 2 : 0;
 }
