@@ -9,7 +9,7 @@ import { walkable } from '../shared/room.js';
 const T = await import('../public/vendor/three.module.min.js');
 globalThis.fetch = async () => { throw new Error('兜率天没有要下载的模型'); };
 const { buildScene } = await import('../public/scene3d/tushita-scene.js');
-const { tierRows } = await import('../public/scene3d/tushita-forms.js');
+const PALACE49 = await import('../public/scene3d/tushita-palace-hero.js'), { tierRows } = await import('../public/scene3d/tushita-forms.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildTushita();
 const AIRY = ['sky', 'clouds', 'glows', 'petals', 'incense', 'dragons', 'far-palaces'], solid = [], named = (n) => solid.filter((o) => o.name === n);
 built.root.updateMatrixWorld(true); built.root.traverse((o) => { if (o.isMesh && !AIRY.includes(o.name)) solid.push(o); });
@@ -65,7 +65,7 @@ test('地面没有破洞，和 elevation 差不到 13 厘米', () => {
 
 test('照经文：七重垣各有七宝、高 25.7 米；四十九重；八色；四门四花四柱；座高 10.3 米；远处的宝宫飞不到', () => {
   const box = new T.Box3().setFromObject(named('walls')[0]); assert.ok(Math.abs(box.max.y - elevation(PALACE.x + wallRing(6).r0 + 3, PALACE.z) + .4 - WALL.height) < 1.6);
-  const n = (k) => named(k)[0].count; assert.equal(n('gates'), 7); assert.equal(n('tiers') + n('tiers-high'), 49); assert.equal(tierRows().length, 49); assert.equal(n('gate-flowers'), 4); assert.equal(n('pillars'), 4); assert.equal(n('tower-gates'), 4);
+  const n = (k) => named(k)[0].count; assert.equal(n('gates'), 7); assert.equal(new Set(PALACE49.bays(T).map((b) => b.tier)).size, 49); assert.ok(named('tushita-palace-hero-far')[0].geometry.instanceCount > 500); assert.equal(tierRows().length, 49); assert.equal(n('gate-flowers'), 4); assert.equal(n('pillars'), 4); assert.equal(n('tower-gates'), 4);
   assert.equal(new Set(Array.from({ length: 512 }, (_, i) => named('curb-beads')[0].instanceColor.array.slice(i * 3, i * 3 + 3).join()).filter((s) => s)).size, 8);
   assert.ok(tierRows()[0].y > 25); // 浮在空中
   const seat = new T.Box3().setFromObject(named('throne')[0]); assert.ok(seat.max.y > DEVA && seat.max.y < DEVA + 5); assert.ok(new T.Box3().setFromObject(named('lion-seat')[0]).max.y > MANI.y + 14); assert.ok(THRONE.tent < 40);
@@ -84,6 +84,7 @@ test('跑得动：站在各处，连镜头外的都算进去，绘制次数和�
       assert.equal(n('gates') + n('gates-far'), 7); assert.equal(n('trees') + n('trees-far'), TREES.length); assert.equal(n('palace') + n('palace-far'), 1); assert.equal(n('mani-hall') + n('mani-far'), 1);
       const both = (k) => n(k) + n(k + '-far'); for (const [k, m] of [['tower-lotus', 6], ['tower-gates', 4], ['gate-flowers', 4], ['strings', 4]]) assert.equal(both(k), m, k); if (!lowPower) assert.deepEqual([both('kiosks'), both('lilies'), both('bells')], [108, 50, 108]);
     }
+    for (const k of ['trees', 'trees-far']) { const o = b.root.getObjectByName(k), c = o.instanceColor.array; for (let i = 0; i < c.length; i += 3) assert.ok(Math.max(c[i], c[i + 1], c[i + 2]) > .15, `${k} 第 ${i / 3} 棵的树冠是黑的`); } // 七种宝都有颜色：颜色写错成黑的，面数看不出来
     console.log(`${lowPower ? '手机' : '一般'}：各处 ${seen.join('、')} 面，建场景 ${Math.round(ms)} 毫秒，没有模型下载`);
     b.update(1000);
     const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { all.add(r); r.addEventListener('dispose', () => freed.add(r)); } });

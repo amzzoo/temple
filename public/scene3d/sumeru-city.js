@@ -73,7 +73,7 @@ export async function loadCity({ renderer, lowPower, small, signal }) {
 export function dressCity({ gate, geometry, coarse }, { uniforms, envMap, renderer, lowPower }) {
   const m = gate.material; m.vertexShader = 'varying vec3 wpos; ' + m.vertexShader.replace('u=uv;', 'u=uv; wpos=(modelMatrix*vec4(position,1.)).xyz;'); inAir(m, uniforms, 'varying vec3 wpos;\n');
   const fin = createFinish({ renderer, lowPower }), noise = noiseTexture(), mats = materials({ fin, tex: { noise, net: null, near: noise, plan: null }, peek: uniforms.peek, clock: uniforms.clock, area: new T.Vector4(0, 0, 1, 1), haze: '' }), { stone } = mats;
-  for (const [k, o] of Object.entries(mats)) if (k !== 'stone') o.dispose();
+  for (const [k, o] of Object.entries(mats)) if (k !== 'stone') o.dispose?.();
   Object.assign(stone, { envMap, envMapIntensity: .55, fog: false }); const before = stone.onBeforeCompile, key = stone.customProgramCacheKey;
   stone.onBeforeCompile = (s, r) => { before.call(stone, s, r); inAir(s, uniforms); }; stone.customProgramCacheKey = () => 'summit-' + key.call(stone);
   const city = new T.Mesh(geometry, stone), far = new T.Mesh(coarse, stone); city.name = 'summit-city'; far.name = 'summit-city-far';

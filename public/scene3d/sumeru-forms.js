@@ -81,7 +81,7 @@ export function groundGeometry() {
   const flat = (x0, x1, z0, z1, y0, y1, surface, a, b, shade) => quad([[x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1]], surface, a, b, shade);
   const plinth = (pts, gem, [f0, f1]) => { const n = pair.length; quad(pts, 35, gem, 0, [.72, .72, 1, 1]); pair[n + 1] = f0; pair[n + 3] = f1; }; // 台基的立面：第二个数是离顶多远
   // 盒子：六面少底面，给池边、台座用
-  const block = (x0, x1, y0, y1, z0, z1, gem, dark = .55) => {
+  const block = (x0, x1, y0, y1, z0, z1, gem, dark = .42) => {
     flat(x0, x1, z1, z0, y1, y1, 20 + gem);
     for (const [a, b] of [[[x0, z1], [x1, z1]], [[x1, z0], [x0, z0]], [[x1, z1], [x1, z0]], [[x0, z0], [x0, z1]]]) quad([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], 20 + gem, 0, 0, [dark, dark, 1, 1]);
   };
