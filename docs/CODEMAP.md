@@ -8,7 +8,7 @@
 
 ```
 shared/rules.js      规则表：座位数、宽限期、每个动作的类型 / 冷却 / 寿命 / 位置数 / near；寺院地图 WORLD（= world.js 的 buildWorld()）、走速、名字表大小
-shared/world.js      寺院地图（#73，参考那烂陀寺）：buildWorld({ courts }) 产生可走范围、障碍（墙、殿、物件）、区域（大殿、讲堂和门，#75 用）、几个位置范围（zones）；布局草图在 #73
+shared/world.js      寺院地图（#73，参考那烂陀寺）：buildWorld({ courts }) 产生可走范围、障碍（墙、殿、物件）、区域（大殿、讲堂和门，#75 用）、几个位置范围（zones）；布局草图在 #73；考据 docs/sutra/places/nalanda.md（竹林精舍是 bamboo.md）
 shared/bamboo.js     第二张地图竹林精舍（#414）：buildBamboo()，格式和 buildWorld() 一样；没有菜园、落叶、工地。入口物件带 to（目的地图）：那烂陀的 toBamboo、竹林的 toNalanda；北边禅修场的蒲团写在 cushionFields（开放场地，不是 regions，#511）
 shared/room.js       Room：join / disconnect / remove / setState / move / act / go / tick / snapshot / toJSON / restore（不碰网络、文件、真实时钟）；按地图的状态在 MapState（#414）
                      以及地图几何：walkable / clearPath / findPath / approachPoint / nearObject / posAt（服务器、画面、测试共用）
