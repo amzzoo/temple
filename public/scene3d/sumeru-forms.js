@@ -69,6 +69,9 @@ export const shoreSand = (x, z) => {
   return Math.max(-6, -.0032 * out ** 2 + (out ? .12 * Math.sin(x * .31 + z * .2) * Math.min(1, out / 8) : 0));
 };
 
+// 三片又大又平、不透的台面：站在上面往下看，被台面挡住的那些不用画（sumeru-field.js）。和 groundGeometry 里画的一样大，往里收半米
+export const DECKS = [[66, S.kings.z0, S.kings.z1, S.kings.y0], [S.clouds.half + 2.4, S.clouds.z0, S.clouds.z1, S.clouds.y0], [S.summit.half + 5, S.summit.z0, S.summit.z1 - 16, S.summit.y0]].map(([half, z0, z1, y]) => ({ half: half - .5, z0: z0 - .5, z1: z1 + .5, y }));
+
 export const LANDINGS = [{ x0: -12, x1: 12, z0: 0, z1: 8, y: .03 }, { x0: -4, x1: 4, z0: 8, z1: 28, y: .03 }]; // 海边的阶道口：沙上铺一片莲花宝地，一条宝道迎出来（设计）
 export function groundGeometry() {
   const pos = [], nor = [], col = [], tag = [], pair = [], idx = [];
