@@ -166,12 +166,12 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
       if (p.state !== 'ready') continue;
       if (!p.on && p.d < piece.near && !p.down) { if (heavy(p, p.tier)) { p.floor = p.tier + 1; free(p); continue; } /* 取的时候放得下，现在旁边换上了别的，放不下了：不换上去再换回来，直接取低一档 */ p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
       // 守不住就降：面数超了，或换上以后每一格明显变慢（而且真的慢）
-      if (p.on && !p.down) { const now = p.since && !piece.light && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > (p.before || 16.7) * 1.3) { p.down = true; p.on = false; } }
+      if (p.on && !p.down) { const now = p.since && !piece.light && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > (p.before || pace.usual) * 1.3) { p.down = true; p.on = false; } }
       deal(p); if (p.down && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; p.floor = p.tier + 1; }
     }
     write();
   }
   // 全场慢了，先让最近的一件从细的换成中的；没有得换了回传 false（pace.js 接着降分辨率）
-  const ease = () => { const p = list.filter((p) => p.state === 'ready' && p.on && !p.down && !p.piece.light && order.slice(p.tier + 1).some((n) => p.piece.tiers[n])).sort((a, b) => a.d - b.d)[0]; if (p) { p.down = true; p.on = false; } return !!p; };
+  const ease = () => { if (list.some((p) => p.down || p.state === 'loading')) return true; /* 正在换：等换完再说，不和分辨率一起降 */ const p = list.filter((p) => p.state === 'ready' && p.on && !p.down && !p.piece.light && order.slice(p.tier + 1).some((n) => p.piece.tiers[n])).sort((a, b) => a.d - b.d)[0]; if (p) { p.down = true; p.on = false; } return !!p; };
   return { uniforms, ease, share(p) { pace = p; shared = true; }, sets: () => [...new Set([uniforms, ...list.map((p) => p.piece.uniforms ?? uniforms)])], add, soon, update, pieces: () => list.map((p) => p.piece), state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, reach: p.piece.spots.filter((s) => away3(s) < p.piece.near).length, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
 }

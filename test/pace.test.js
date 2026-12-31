@@ -58,6 +58,15 @@ test('接上高精度件：慢了把细的换成中的，没有细的就回传�
   assert.equal(h.ease(), true); await go(3000); assert.deepEqual(log, ['hero', 'mid']); assert.equal(h.state()[0].tier, 'mid'); assert.equal(h.state()[0].on, true); assert.equal(h.ease(), false, '中的不再往下拿：留着给分辨率'); h.dispose();
 });
 
+test('高精度件自己先降了、还在换的时候，分辨率要等它换完、再慢满 3 秒才降', async () => {
+  const root = new T.Scene(), log = [], rest = () => new Promise((r) => setTimeout(r, 2)); let t = 1000, h = null; const pace = createPace({ fps: () => 30, ease: () => h.ease(), scale: (k) => log.push([t, k]) });
+  h = createHeroes({ root }); h.share(pace); const mesh = () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(90), 3)); return new T.Mesh(g, new T.MeshBasicMaterial()); };
+  h.add({ key: '树', spots: [{ x: 0, y: 0, z: 0, boxes: [[0, 0, 0, 1, 1, 1]] }], preload: 40, near: 12, far: 16, free: 60, fade: 1100, tiers: { hero: { slots: 1, faces: 1000 }, mid: { slots: 1, faces: 200 } }, load: async ({ tier }) => { log.push([t, tier]); return { meshes: [mesh()], place() {}, dispose() {} }; } });
+  const go = async (ms, dt) => { for (let k = 0; k < ms; k += dt) { pace.tick(t += dt); h.update(t, { x: 2, y: 0, z: 0 }); await rest(); } };
+  await rest(); await go(9000, 33.4); assert.deepEqual(log.map((l) => l[1]), ['hero']); const began = t; await go(16000, 52); // 52：高精度件自己的规矩（中间值慢三成）比平均先到
+  const mid = log.find((l) => l[1] === 'mid'), drop = log.find((l) => l[1] === .92); assert.ok(mid && mid[0] - began < 6000, '先换成中的'); assert.ok(drop, '还是慢，才轮到分辨率'); assert.ok(drop[0] - mid[0] >= 3000, `换成中的以后 ${Math.round(drop[0] - mid[0])} 毫秒就降了`); h.dispose();
+});
+
 test('realm.js 接的就是这一个：到齐了、看得见这一页才量，倍数乘在平常的分辨率上', () => {
   const s = readFileSync(new URL('../public/scene3d/realm.js', import.meta.url), 'utf8');
   assert.match(s, /pace\.tick\(tms, !!times\.all && !document\.hidden\)/); assert.match(s, /setPixelRatio\(sharp \* k\)/); assert.match(s, /heroes\?\.share\?\.\(pace\)/); assert.deepEqual(PACE.ladder, [1, .92, .85]);

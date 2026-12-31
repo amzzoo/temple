@@ -15,6 +15,7 @@ export function createPace({ fps = () => 60, ease = () => false, scale = null, f
   return {
     see, clear() { near.length = 0; },
     slow: () => (near.length < 40 ? 0 : [...near].sort((a, b) => a - b)[near.length >> 1]), // 最近每一格隔了几毫秒（中间的那个）
+    get usual() { return 1000 / (rate || 60); }, // 不慢的时候一格该隔几毫秒
     get scale() { return PACE.ladder[level]; },
     // 每画一格叫一次。ok：场景到齐了、看得见这一页。刚进场、切回来、格数改了，以后的 wait 毫秒都不算
     tick(tms, ok = true) {
