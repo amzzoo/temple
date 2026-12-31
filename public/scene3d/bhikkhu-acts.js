@@ -115,17 +115,17 @@ export function pourPose(p, t) {
 }
 const mul_z = (m) => [m[2], m[5], m[8]];
 // 蹲着洗钵：缸分饮水、洗脚、洗钵（传）；勺水入钵、转着钵擦内壁、倒掉、再来一次、拭干。t 秒，一轮 RINSE 秒
-export const RINSE = 66, POT = Object.freeze([-.50, 0, .30]), LADLE_AT = [-.50, .47, .44];
+export const RINSE = 66, POT = Object.freeze([-.58, 0, .35]), LADLE_AT = [-.57, .47, .49], CLOTH_AT = [POT[0] + .6 * .335, .335, POT[2] + .8 * .335]; // 巾搭在缸沿上
 export function rinsePose(at, t, breath = 0) {
   const b = (a, z, d = .9) => ease(a, a + d, t) * (1 - ease(z - d, z, t)), scoop = [2, 30], out = [23, 45], rub = max(b(9, 22), b(37, 44)), dry = b(48, 60, 1.2), tilt = max(b(out[0], out[0] + 4, 1.1), b(out[1], out[1] + 3, 1));
-  let l = LADLE_AT, lt = 0, take = 0; for (const s of scoop) { const u = t - s; if (u < 0 || u > 7) continue; take = ease(0, .9, u) * (1 - ease(6, 7, u)); const dip = ease(.9, 1.7, u) * (1 - ease(1.8, 2.6, u)), over = ease(2.5, 3.5, u) * (1 - ease(5, 6, u)); l = lerp(add(LADLE_AT, [0, -.13 * dip, -.10 * dip]), [-.07, .56, .40], over); lt = ease(3.4, 4.3, u) * (1 - ease(4.8, 5.4, u)); }
-  const spin = rub > 0 ? t * 1.1 : 0, bowlAt = add([.03, .40 + .05 * tilt, .37], [.05 * tilt, .02 * dry, .10 * tilt]), bowlTurn = mul(rx(.10 + 1.7 * tilt), ry(spin)), a = t * 3.1, inside = add(bowlAt, [-.02 + .045 * cos(a), .035, -.01 + .045 * sin(a)]);
-  const under = { goal: add(bowlAt, app(rx(1.7 * tilt), [.088, -.012, -.058])), hand: mul(rx(1.7 * tilt), ry(.5), rx(-1.25), ry(1.35)), pole: [.9, -.2, -.3], fing: rz(-.42), tip: rz(-.5), thumb: rz(-.25) };
+  let l = LADLE_AT, lt = 0, take = 0; for (const s of scoop) { const u = t - s; if (u < 0 || u > 7) continue; take = ease(0, .9, u) * (1 - ease(6, 7, u)); const dip = ease(.9, 1.7, u) * (1 - ease(1.8, 2.6, u)), over = ease(2.5, 3.5, u) * (1 - ease(5, 6, u)); l = lerp(add(LADLE_AT, [0, -.13 * dip, -.10 * dip]), [-.07, .67, .42], over); lt = ease(3.4, 4.3, u) * (1 - ease(4.8, 5.4, u)); }
+  const spin = rub > 0 ? t * 1.1 : 0, bowlAt = add([.03, .51 - .02 * tilt, .39], [.05 * tilt, .02 * dry, .10 * tilt]), bowlTurn = mul(rx(.10 + 1.7 * tilt), ry(spin)), a = t * 3.1, inside = add(bowlAt, [-.02 + .045 * cos(a), .035, -.01 + .045 * sin(a)]);
+  const under = { goal: add(bowlAt, app(rx(1.7 * tilt), [.088, -.012, -.058])), hand: mul(rx(1.7 * tilt), ry(.5), rx(-1.25), ry(1.35)), pole: [.9, .25, -.3], fing: rz(-.42), tip: rz(-.5), thumb: rz(-.25) };
   const knee = { goal: [-.23, .47, .16], hand: mul(rx(-1.0), ry(1.2)), pole: [-.9, 0, -.4], ...loose(-1) }, ladle = put(mul(rz(1.5 * lt), rx(-.35)), l), grab = grip(-1, add(l, app(rx(-.35), [0, .02, -.26])), [0, .35, .94], [-.5, .5, -.8], .95); grab.pole = [-.9, .1, -.4];
   const wipe = { goal: add(inside, [-.045, .10, -.06]), hand: mul(rz(-.25), rx(-.55), ry(1.0)), pole: [-.9, .2, -.3], fing: rz(.35), tip: rz(.5), thumb: rz(.2) }, right = blend(blend(knee, grab, take), wipe, max(rub, dry));
   const foot = (m) => grounded({ x: at.x + cos(at.yaw) * .135 * m, y: at.y, z: at.z - sin(at.yaw) * .135 * m, yaw: at.yaw + m * .32 }, .10), bow = .10 + .05 * max(rub, dry) + .10 * take;
-  return { ...at, sway: 0, drop: .93 - .29, fore: -.17, pelvis: [.34, 0, 0], spine: rx(.30 + bow), chest: rx(.24 + bow * .6 + .006 * sin(breath * 1.6)), neck: rx(.10), head: rx(.14), armL: under, armR: right, footL: foot(1), footR: foot(-1), swing: [0, 0], cloth: .90,
-    hold: { bowl: put(bowlTurn, bowlAt), ladle, towel: dry > .05 ? put(mul(rx(.3), ry(a * .2)), add(inside, [0, .03, 0])) : put(I3, [.40, .02, .20]) } };
+  return { ...at, sway: 0, drop: .93 - .29, fore: -.17, pelvis: [.22, 0, 0], spine: rx(.10 + bow), chest: rx(.08 + bow * .6 + .006 * sin(breath * 1.6)), neck: rx(.16), head: rx(.30), armL: under, armR: right, footL: foot(1), footR: foot(-1), swing: [0, 0], cloth: .90,
+    hold: { bowl: put(bowlTurn, bowlAt), ladle, towel: put(mul(ry(-.927 * (1 - dry)), rz(-PI / 2 * (1 - dry)), rx(.3 * dry), ry(a * .2 * dry)), lerp(CLOTH_AT, add(inside, [0, .03, 0]), dry)) } };
 }
 // 几个姿势之间换过去：手脚一起慢慢移（两边都要是「手去够一点」的写法才换手）
 export { lerp, unit, min };
