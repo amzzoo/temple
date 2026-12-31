@@ -31,6 +31,27 @@ for f in b.faces:
 bmesh.ops.reverse_faces(b,faces=bad);bmesh.ops.delete(b,geom=[x for x in b.verts if not x.link_faces],context='VERTS');b.to_mesh(lo.data);b.free();lo.data.shade_smooth();lo.data.set_sharp_from_angle(angle=math.radians(62));print('INFO',lv,'faces',len(lo.data.polygons),'unflipped',len(bad))
 while lo.data.uv_layers: lo.data.uv_layers.remove(lo.data.uv_layers[0])
 lo.data.uv_layers.new(name='uv');bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=math.radians(62),island_margin=2.5/TX,area_weight=.3);bpy.ops.object.mode_set(mode='OBJECT')
+def overlap():                                                                               # faces of the atlas that lie on top of others
+    U=np.empty(len(lo.data.loops)*2,np.float32);lo.data.uv_layers[0].data.foreach_get('uv',U);U=U.reshape(-1,3,2)*4096-.5;own=np.full((4096,4096),-1,np.int32);bad=set()
+    for i,t in enumerate(U):
+        a=np.maximum(np.floor(t.min(0)).astype(int),0);c=np.minimum(np.ceil(t.max(0)).astype(int)+1,4096);w,h=c-a
+        if w<1 or h<1: continue
+        X,Y=np.meshgrid(np.arange(a[0],c[0]),np.arange(a[1],c[1]));D=(t[1,0]-t[0,0])*(t[2,1]-t[0,1])-(t[1,1]-t[0,1])*(t[2,0]-t[0,0])
+        if abs(D)<1e-6: continue
+        u=((X-t[0,0])*(t[2,1]-t[0,1])-(Y-t[0,1])*(t[2,0]-t[0,0]))/D;v_=((t[1,0]-t[0,0])*(Y-t[0,1])-(t[1,1]-t[0,1])*(X-t[0,0]))/D;m_=(u>.03)&(v_>.03)&(u+v_<.97);S_=own[a[1]:c[1],a[0]:c[0]];q=S_[m_];z=q[q>=0]
+        if len(z)>1: bad.add(i);bad.update(np.unique(z).tolist())
+        S_[m_]=i
+    return bad
+for k_ in range(5):
+    bad=overlap();print('INFO',lv,'overlapping faces',len(bad))
+    if len(bad)<4: break
+    if k_:                                                                                   # the last few: every face its own island
+        u_=lo.data.uv_layers[0].data;h_=4/TX
+        for j_,i in enumerate(sorted(bad)):
+            q_=[lo.data.vertices[a].co for a in lo.data.polygons[i].vertices];e1=q_[1]-q_[0];e2=q_[2]-q_[0];l1=max(e1.length,1e-6);xx=e2.dot(e1)/l1;yy=max((e2-e1*(xx/l1)).length,l1*.05);s_=1/max(l1,abs(xx),yy)
+            for a,(p_,r_) in zip(lo.data.polygons[i].loop_indices,((0,0),(l1*s_,0),(xx*s_,yy*s_))): u_[a].uv=(5+j_*3+p_,5+r_)
+        bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.select_all(action='SELECT');bpy.ops.uv.average_islands_scale();bpy.ops.uv.pack_islands(margin=2.5/TX,rotate=True);bpy.ops.object.mode_set(mode='OBJECT');continue
+    lo.data.polygons.foreach_set('select',[i in bad for i in range(len(lo.data.polygons))]);bpy.context.tool_settings.mesh_select_mode=(False,False,True);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.uv.smart_project(angle_limit=math.radians((45,30,20,12,6)[k_]),island_margin=2.5/TX);bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.select_all(action='SELECT');bpy.ops.uv.average_islands_scale();bpy.ops.uv.pack_islands(margin=2.5/TX,rotate=True);bpy.ops.object.mode_set(mode='OBJECT')
 k=bpy.data.materials.new('vaisravana');k.use_nodes=True;kn=k.node_tree;lo.data.materials.clear();lo.data.materials.append(k);kt=kn.nodes.new('ShaderNodeTexImage');kn.nodes.active=kt
 S.render.engine='CYCLES';S.cycles.samples=1;S.render.threads_mode='FIXED';S.render.threads=6;S.render.bake.use_selected_to_active=True;S.render.bake.cage_extrusion=.0035 if lv!='far' else .008;S.render.bake.max_ray_distance=.012 if lv!='far' else .03;S.render.bake.margin=6;hi.select_set(True)
 def bake(name,ty,src=None,cs='sRGB',samples=1):
@@ -38,7 +59,7 @@ def bake(name,ty,src=None,cs='sRGB',samples=1):
     if src: nt.links.new(T[src].outputs[0],em.inputs[0]);nt.links.new(em.outputs[0],om.inputs[0])
     else: nt.links.new(pb.outputs[0],om.inputs[0])
     bpy.ops.object.bake(type=ty);a=np.empty(TX*TX*4,np.float32);im.pixels.foreach_get(a);return im,a.reshape(TX,TX,4)
-base,B=bake('base','EMIT','b',samples=4);mr,_=bake('mr','EMIT','m','Non-Color',4);nor,_=bake('nor','NORMAL',cs='Non-Color',samples=4);S.world=bpy.data.worlds.new('w');S.world.light_settings.distance=.12;ao,A=bake('ao','AO',cs='Non-Color',samples=24)
+base,B=bake('base','EMIT','b',samples=16);mr,_=bake('mr','EMIT','m','Non-Color',4);nor,_=bake('nor','NORMAL',cs='Non-Color',samples=4);S.world=bpy.data.worlds.new('w');S.world.light_settings.distance=.12;ao,A=bake('ao','AO',cs='Non-Color',samples=128)
 s=A[...,:1];s=s**.8;B[...,:3]*=.42+.58*s;base.pixels.foreach_set(B.ravel());base.update()
 for i,f in((base,'base'),(mr,'mr'),(nor,'nor')): i.filepath_raw=os.path.join(out,f'{lv}_{f}.png');i.file_format='PNG';i.save()
 p=kn.nodes['Principled BSDF'];kt.image=base;kn.links.new(kt.outputs[0],p.inputs['Base Color'])

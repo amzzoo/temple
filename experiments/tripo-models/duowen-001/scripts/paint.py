@@ -27,7 +27,10 @@ gold=C['gold'];white=S(238,230,210)
 def put(m,c,a=1.,me=None):
     a=(m*a).astype(np.float32);col[:]=col*(1-a[:,None])+c*a[:,None]
     if me is not None: metal[:]=metal*(1-a)+me*a;rough[:]=rough*(1-a)+(.38 if me>.5 else .7)*a
-L[(L==I['skin'])&(z<600)&(y<-99)&(y>-125)]=I['guard'];col=np.stack([C[k] for k in nm])[L];M=is_('gold','guard','petal');metal[M]=.85;rough[M]=.36
+L[(L==I['skin'])&(z<600)&(y<-99)&(y>-125)]=I['guard'];
+Q=[(-5.6,868),(-5,857),(-6,850),(-3.7,844.4),(1.2,842.9),(6.2,846.2),(10,850.6),(13.1,857.5),(16.2,863.7),(17.5,868)];ins=np.zeros(len(T),bool)   # lock of hair before the left ear
+for (xa,za),(xb,zb_) in zip(Q,Q[1:]+Q[:1]): ins^=((za>z)!=(zb_>z))&(x<(xb-xa)*(z-za)/(zb_-za+1e-9)+xa)
+L[(L==I['skin'])&ins&(y>50)]=I['hair'];col=np.stack([C[k] for k in nm])[L];M=is_('gold','guard','petal');metal[M]=.85;rough[M]=.36
 back=x<-20;flat=is_('cape','hip')|(is_('tail')&back)|(is_('gold')&back)|is_('skin')|(is_('hang')&back)
 band=lambda a,b:np.clip((ds-a)/.35,0,1)*np.clip((b-ds)/.35,0,1)                                          # line from a to b away from the edge
 # old gold leaf that still shows on the statue
