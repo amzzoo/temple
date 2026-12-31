@@ -1,15 +1,7 @@
 {
  "ref": "main",
- "films": [
-  {
-   "film": "scripts/ci/films/try-gate.mjs",
-   "chunk": 30
-  },
-  {
-   "film": "scripts/ci/films/try-gate.mjs",
-   "name": "try-gate2x",
-   "chunk": 30,
-   "scale": 2
-  }
+ "shots": [
+  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
+  { "map": "jeta", "name": "jeta-phone", "phone": true }
  ]
 }

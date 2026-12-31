@@ -1,8 +1,8 @@
 // 读清单 list.json，排成 GitHub 的 matrix：拍图一处一台机器；短片一个镜头切成几段，一段一台；looks 是短片的走位小图
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const root = path.resolve(import.meta.dirname, '../..'), list = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'list.json'), 'utf8')), ok = (v, re, what) => { if (!re.test(v)) throw new Error(`${what} 不对：${v}`); return v; };
-const common = (s) => ({ ref: ok(s.ref || list.ref || process.env.GITHUB_SHA, /^\w[\w./-]*$/, 'ref'), gl: ok(s.gl || list.gl || 'lavapipe', /^(swiftshader|llvmpipe|lavapipe)$/, 'gl') });
-const shots = (list.shots || []).map((s) => { const { ref, gl } = common(s), name = ok(s.name || ok(s.map, /^[a-z]+$/, 'map'), /^[\w-]+$/, 'name'), { ref: _, ...job } = s; return { name, ref, gl, job: JSON.stringify({ ...job, name, gl }) }; });
+const common = (s, soft = 'lavapipe') => ({ ref: ok(s.ref || list.ref || process.env.GITHUB_SHA, /^\w[\w./-]*$/, 'ref'), gl: ok(s.gl || list.gl || soft, /^(swiftshader|llvmpipe|lavapipe)$/, 'gl') });
+const shots = (list.shots || []).map((s) => { const { ref, gl } = common(s, 'swiftshader'), name = ok(s.name || ok(s.map, /^[a-z]+$/, 'map'), /^[\w-]+$/, 'name'), { ref: _, ...job } = s; return { name, ref, gl, job: JSON.stringify({ ...job, name, gl }) }; });
 const parts = [], films = [], looks = (list.looks || []).map((f) => ({ name: ok(f.scene, /^[a-z]+$/, 'scene'), ...common(f) }));
 for (const f of list.films || []) {
   const { ref, gl } = common(f), file = ok(f.film, /^scripts\/(ci\/films|video\/scenes)\/[\w-]+\.mjs$/, 'film'), film = (await import(pathToFileURL(path.join(root, file)))).default, name = ok(f.name || path.basename(file, '.mjs'), /^[\w-]+$/, 'name'), chunk = f.chunk || 60;

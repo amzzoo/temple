@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COMMON = ['--headless=new', '--no-first-run', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--disable-background-timer-throttling', '--window-size=1280,900'];
-export const GL = { // 三种软件画法，画出来几乎一样；lavapipe（Mesa）最快，SwiftShader 不用装东西但慢约一倍
+export const GL = { // 三种软件画法，SwiftShader 和本机最像、不用装东西；lavapipe（Mesa）快 2–4 倍，但用 fwidth 画的细线有点状锯齿
   swiftshader: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   llvmpipe: ['--use-gl=angle', '--use-angle=gl-egl'],
   lavapipe: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface'],
@@ -21,7 +21,7 @@ const w=setInterval(()=>{const s=window.__js?.scene;if(!s?.debug||__js.S.status!
 // __slow：停住以前每一格最多算 33 毫秒，网站才不会以为电脑慢，自己把分辨率和高精度件降下来（pace.js）
 const SEED = `(()=>{let a=20261230;window.__seed=()=>{a=20261230};const n0=performance.now.bind(performance);let v=0;window.__slow=()=>v=Math.min(v?v+33:n0(),n0());Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})();`;
 
-export async function onStage({ repo, map, hour = 12, low = false, gl = 'lavapipe', size: [w, h] = [1280, 720], scale = 1, shim = null }, work) {
+export async function onStage({ repo, map, hour = 12, phone = false, low = phone, query = '', gl = 'swiftshader', size: [w, h] = phone ? [390, 780] : [1280, 720], scale = 1, shim = null }, work) {
   const { WebSocket } = createRequire(path.join(repo, 'package.json'))('ws'), P = 3951, C = 9351, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chr-'));
   const app = (await import(pathToFileURL(path.join(repo, 'server/main.js')))).start({ PORT: String(P), HOST: '127.0.0.1', ADMIN_PORT: 'off', QUIET: '1', DATA_DIR: dir + '/data' });
   const log = fs.openSync(path.join(dir, 'chrome.log'), 'w'), chr = spawn(process.env.CHROME || 'google-chrome', [...COMMON, ...GL[gl], '--remote-debugging-port=' + C, '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', log, log] });
@@ -45,7 +45,7 @@ export async function onStage({ repo, map, hour = 12, low = false, gl = 'lavapip
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: low ? 4 : 8 }); // 8 核以上是一般画质
     await send('Page.addScriptToEvaluateOnNewDocument', { source: SEED + (shim ?? CLOCK.replace('HOUR', Date.UTC(2026, 11, 30, hour - 8))) }); await size(w, h, scale, low);
     const t0 = Date.now(), sec = () => Math.round((Date.now() - t0) / 100) / 10;
-    await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh&hour=${hour}&go=${map}` });
+    await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh&hour=${hour}&go=${map}${query && '&' + new URLSearchParams(query)}` });
     await until(`window.__js?.S?.status==='live'&&__js.S.map==='${map}'`, 240); const live = sec(); await (shim ? ev('__js.scene.ready.then(()=>__js.scene.complete).then(()=>1)') : until('window.__cold', 300)); const all = sec();
     const gpu = await ev(`(()=>{const g=__js.scene.renderer.getContext();return {renderer:g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),texture:g.getParameter(g.MAX_TEXTURE_SIZE),samples:g.getParameter(g.MAX_SAMPLES),aa:g.getParameter(g.SAMPLES)}})()`);
     console.log(map, '画法', JSON.stringify(gpu), '入寺', live, '秒，到齐', all, '秒，下载', stat.files, '档', (stat.bytes / 1e6).toFixed(1), 'MB'); if (!shim) await ev('__ci.hook()');
