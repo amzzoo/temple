@@ -2,10 +2,11 @@
 // 位置和尺寸只从 shared/yama.js 读；经文依据、哪些是设计见 docs/sutra/places/yama.md。人物、镜头、点地面由 realm.js 做。
 // 分工：yama-forms 拼形、yama-light 天光和材质、yama-mural 塔里的壁画、near-far 远近粗细。
 import * as T from '../vendor/three.module.min.js';
-import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, ROADS, ROAD_HALF, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
+import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, POSTS, ROADS, ROAD_HALF, GATE, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
 import { createFinish } from './finish.js';
 import { createSwaps } from './near-far.js';
 import { tinge } from './tree-far.js';
+import { footMap } from './tushita-nature.js';
 import { createHeroes, lotusBeds, whole } from './hero.js';
 import { FAR as LOTUS_FAR, WAS as LOTUS } from './lotus-far.js';
 import { paintDestinies } from './yama-mural.js';
@@ -37,7 +38,13 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   };
 
   // 天、云、地
-  await fin.rest(); root.add(dome(mat.make)); add('ground', await fin.rest.run(land(lowPower ? 3 : 2.7)), mat.ground); await fin.rest(); first?.({ update(tms, at) { clock.value = tms / 1000 % 36000; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
+  await fin.rest(); root.add(dome(mat.make));
+  { // 脚下的接触暗和背光一面的淡影（#787）。無影林（clear）「有名無影」（正法念处经卷四十），不放
+    const trees = Object.entries(GROVES).filter(([k]) => k !== 'clear').flatMap(([, v]) => v), AWAY = [.6633, -.7487], legs = GATES.flatMap(([x, z]) => [-1, 1].map((s) => [x + s * GATE.half, z]));
+    mat.ground.uniforms.foot.value = footMap([...trees.map(([x, z, r]) => [x, z, r, 1.4 + r, .95]), ...legs.map(([x, z]) => [x, z, 1.1, 1.7, .95]), ...MASTS.map(([x, z]) => [x, z, .9, 1.5, .95]), ...STANDS.map(([x, z]) => [x, z, 1.1, 1.6, .95]), ...POSTS.map(([x, z]) => [x, z, .5, 1.1, .9]), [STUPA.x, STUPA.z, STUPA.room + STUPA.wall, 3, .95, false, { a: Math.PI / 2, hw: STUPA.door }]], lowPower ? 1024 : 2048,
+      [...trees.flatMap(([x, z, r]) => [[x, z, r, 8 * r, .45, .5], [x + AWAY[0] * 7.5 * r, z + AWAY[1] * 7.5 * r, 4.4 * r, 0, .36, 2.6 * r]]), ...legs.map(([x, z]) => [x, z, 1, 8, .42, .4]), ...MASTS.map(([x, z]) => [x, z, .8, 9, .42, .4]), [STUPA.x, STUPA.z, 9.4, 13, .45, 1.4, true]], AWAY);
+  }
+  add('ground', await fin.rest.run(land(lowPower ? 3 : 2.7)), mat.ground); await fin.rest(); first?.({ update(tms, at) { clock.value = tms / 1000 % 36000; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
   const { rim, under, far } = cloudRows(lowPower), puff = lowPower ? 2 : 3;
   for (const [name, rows, detail] of [['cloud-rim', rim, puff], ['cloud-under', under, 1], ['cloud-far', far, 2]]) { for (const k of [0, 1]) { seedAt(rows.length * 7 + k); await fin.rest(); many(`${name}-${k}`, cumulus(k ? 2 : detail), mat.cloud, rows.filter((_, i) => i % 2 === k)); } await fin.rest(); }
   seedAt(9); const mist = [];
