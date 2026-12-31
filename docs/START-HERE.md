@@ -6,7 +6,15 @@
 
 ## 跑起来
 
-`npm install`，`npm start`，打开 `http://localhost:3000/?enter&go=yama`（`go=` 后面是地图名，不写就是那烂陀寺）。常用命令和网址参数在 [`CLAUDE.md`](../CLAUDE.md)「常用命令」。
+`npm install`，`npm start`，打开 `http://localhost:3000/?enter&go=naga`，就直接进到龙宫。`enter` 是跳过山门、马上入寺；`go=` 是要去的地图，不写就到那烂陀寺。别的参数在 [`CLAUDE.md`](../CLAUDE.md)「常用命令」。
+
+地图名（全部的清单是 `scripts/shots/cost.mjs` 的 `MAPS`）：
+
+| | |
+|---|---|
+| 天界 | 须弥山 `sumeru`、忉利天 `trayastrimsa`（帝释宫、善法堂在这里）、夜摩天 `yama`、兜率天 `tushita`、化乐天 `nirmanarati`、他化自在天 `paranirmita`、龙宫 `naga` |
+| 印度 | 那烂陀寺 `nalanda`、竹林精舍 `bamboo`、祇园 `jeta`、灵鹫山 `gijjhakuta`、桑奇 `sanchi`、阿旃陀 `ajanta` |
+| 别处 | 山水寺院 `mountain`、佛光寺 `foguang`、桑耶寺 `samye`、径山寺 `jingshansong`、莫高窟 `mogao`、嵩岳寺 `songyue`、唐招提寺 `toshodaiji`、婆罗浮屠 `borobudur`、泰国森林道场 `thaiforest` |
 
 ## 规则在哪
 
@@ -19,21 +27,37 @@
 | 事 | 先读 | 做在哪 |
 |---|---|---|
 | 给现有的场景或模型做另一版 | [`COMPARE.md`](COMPARE.md) | 只加 `experiments/<编号>-<短名>/` |
-| 加一处场景 | [`SUTRA-WORLD.md`](SUTRA-WORLD.md)、[`sutra/finish.md`](sutra/finish.md) 的核对表 | 见下 |
+| 加一处场景 | [`sutra/scene-rules.md`](sutra/scene-rules.md)（一页）、[`SUTRA-WORLD.md`](SUTRA-WORLD.md) 第 1 节、[`PROTOCOL.md`](PROTOCOL.md) 里你的邻图那几条 | 见下 |
 | 改布局、尺寸 | 那一处的 `docs/sutra/places/<名>.md` | `shared/<名>.js`，画面跟着它读 |
 | 改协议、服务器、部署 | CLAUDE.md「按需阅读」列的那份 | |
 
 ## 加一处场景
 
-1. 查依据，写 `docs/sutra/places/<名>.md`，每条标经、论、史或设计。尺度照 [`sutra/scale.md`](sutra/scale.md)，光照 [`sutra/light.md`](sutra/light.md)。
+1. 查依据，写 `docs/sutra/places/<名>.md`，每条标经、论、史或设计。尺度和光照 [`sutra/scene-rules.md`](sutra/scene-rules.md)；`sutra/` 的 `scale.md`、`light.md`、`finish.md` 是它的出处，查得到就行，不用通读。
 2. `shared/<名>.js`：地图、可走范围、高度。尺寸只写在这里。
 3. `public/scene3d/<名>-scene.js`：输出 `buildScene({ scene, renderer, lowPower, first, signal })`，回传 `{ update(tms, focus), dispose() }`。镜头、走路、访客由 `realm.js` 管，不用写。先找现成的：`foguang-kit.js`（构件）、`finish.js`（倒角、压暗、纹理）、`near-far.js`（远近两档）、`warm.js`（先后出现）。
    Blender 脚本和原始模型放 `art/` 或 `scripts/`，网站用的模型放 `public/models/`。
-4. 登记。现在要改这些地方：`shared/rules.js`、`server/main.js`、`server/static-routes.js`、`public/app.js`（`REALMS`、`NEXT`）、`public/index.html`、`public/i18n.js` 和 `place-title.js`（各种语言）、`scripts/build-stall.mjs`、`scripts/protocol-lock.mjs`、`scripts/shots/cost.mjs`，以及从邻近地图走过来的出口。`PROTOCOL` 加 1，再跑 `node scripts/go-list.mjs`。照最近一处（搜 `thaiforest`）抄。
+4. 登记。漏一处就走不到，或测试不过。最近一处是 `thaiforest`，全仓搜这个词，照着加：
+
+   | 档 | 加什么 |
+   |---|---|
+   | `shared/<邻图>.js` | 出口（`to`）和走回来落脚的 `arrive`；自己的地图档里也要有回去的那一对 |
+   | `shared/rules.js` | 地图登记；`PROTOCOL` 加 1，注明是什么 |
+   | `server/main.js`、`server/static-routes.js` | 地图；对外给的程序和模型档 |
+   | `public/app.js` | `REALMS`、`NEXT`、高度函数的 import |
+   | `public/index.html` | `shared/<名>.js` 的一行 modulepreload |
+   | `public/i18n.js`、`public/scene3d/place-title.js` | 地名和副题，各种语言 |
+   | `scripts/protocol-lock.mjs`、`scripts/build-stall.mjs` | `FILES`、`PLACES` 加一项 |
+   | `scripts/shots/` 的 `cost.mjs`、`go-all.mjs`、`warm-all.mjs` | 清单各加一项 |
+   | `test/` 的 `exit-glow`、`first-sight`、`split-models`、`travel` | 清单里加自己的地图 |
+   | `docs/` 的 `CODEMAP.md`、`PROTOCOL.md`、`SUTRA-WORLD.md` 第 5 节 | 各一条 |
+
+   改完跑 `node scripts/go-list.mjs`（重写 `public/go.js`）和 `node scripts/protocol-lock.mjs`（用法在档头）。
+5. 自己写两个测试，照 `test/thaiforest.test.js`（路走得通、出口接得上）和 `test/thaiforest-scene.test.js`（面数、绘制次数、不挡路）。
 
 ## 验收
 
 - `node --test test/<名>.test.js test/<名>-scene.test.js`：路走得通、面数、绘制次数。交出前跑 `npm run -s test:q`。
 - `node scripts/build-stall.mjs <名>`：建的时候主线程一口气停多久。
 - 画面用 `scripts/shot.mjs` 拍。整台机器同时只能开一个 Chrome，攒一批再拍。`scripts/shots/cost.mjs` 量每格毫秒。
-- 对照 `sutra/finish.md` 的表。没有验的如实写出来。
+- 照 `sutra/scene-rules.md` 第 7 节收尾。没有验的如实写出来。

@@ -36,6 +36,7 @@
 ## 经文和场景（第 4 层）
 
 - [`SUTRA-WORLD.md`](SUTRA-WORLD.md)：规则、世界设定、溯源表（哪个场景依据哪部经）。**从这里开始。**
+- [`scene-rules.md`](sutra/scene-rules.md)：做场景要守的一页，从下面几份抽出来的。动手做就看这一页。
 - `docs/sutra/`：适用于所有场景的考据，例如 [`scale.md`](sutra/scale.md) 尺度、[`light.md`](sutra/light.md) 光影、[`passages.md`](sutra/passages.md) 原文摘录。
 - `docs/sutra/places/`：一处场景一份；截图在 `img/`。
 - `docs/sutra/figures/`：一类人物一份。
