@@ -109,7 +109,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   const heroes = createHeroes({ root, lowPower, signal, bring, after }); // 走近时佛塔换上高精度的（#783）
   heroes.add(whole({ key: 'stupa', file: 'stupa-hero.js', at: { x: STUPA.x, y: high.y, z: STUPA.z }, reach: [12, 22, 12], near: 27, far: 32, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 22500 } }, was: () => root.children.filter((o) => ['stupa', 'pearls'].includes(o.name)) }));
-  heroes.soon(() => lotusBeds({ place: 'yama', air: AIR, low: lowPower, own: { peek, clock }, was: () => root.children.filter((o) => ['lotus', 'pads'].includes(o.name)), // 池里的四色莲花，荷叶一起换
+  heroes.soon(() => lotusBeds({ place: 'yama', slots: { mid: 6 }, air: AIR, low: lowPower, own: { peek, clock }, was: () => root.children.filter((o) => ['lotus', 'pads'].includes(o.name)), // 池里的四色莲花，荷叶一起换
     list: flowers.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.yama.kinds[i % 5]; return { kind, tone, x, y, z, turn, size: s * LOTUS.yama.r }; }),
     keep: (x, z) => { const r = Math.hypot(x - POOL.x, z - POOL.z); return PONDS.some((p) => Math.hypot((x - p.x) / (p.rx - 1.2), (z - p.z) / (p.rz - 1.2)) < 1) || r > 28 && r < POOL.r - 1.2 && Math.hypot(x - HORN.x, z - HORN.z) > HORN.r + 2.6; } }));
 

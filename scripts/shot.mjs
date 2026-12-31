@@ -8,6 +8,8 @@ if(others!=='0'){console.error('已经有一个自动化的 Chrome 在跑，不�
 const dir=fs.mkdtempSync(path.join(path.dirname(out),'chr-')), P=3951, C=9351;
 const app=(await import(pathToFileURL(path.join(repo,'server/main.js')))).start({PORT:String(P),HOST:'127.0.0.1',ADMIN_PORT:'off',QUIET:'1',DATA_DIR:dir+'/data'});
 const chr=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',[...(process.env.WINDOW?['--window-position=0,0','--disable-features=CalculateNativeWinOcclusion','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']:['--headless=new']),'--use-angle=d3d11','--no-first-run',process.env.WINDOW?'--window-size=1296,860':'--window-size=960,600','--remote-debugging-port='+C,'--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
+// 总时限：全机只能开一个 Chrome，卡住了别人都在等（2026-12-31 有一次卡住四十多分钟没有人发现）。到时间就关掉、退出码 4；已经存的图、印出来的数都还在。要更久：SHOT_MINUTES=12
+const MINUTES=+(process.env.SHOT_MINUTES||8), limit=setTimeout(()=>{console.error(`超过 ${MINUTES} 分钟，关掉 Chrome 退出`);try{execFileSync('taskkill',['/PID',String(chr.pid),'/T','/F'],{stdio:'ignore',timeout:15000});}catch{chr.kill();}process.exit(4);},MINUTES*60000);
 try{
   let t; for(let i=0;i<60&&!t;i++){await sleep(300);try{t=(await(await fetch(`http://127.0.0.1:${C}/json`)).json()).find(x=>x.type==='page');}catch{}}
   const ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise(r=>ws.once('open',r)); let id=0; const w=new Map(), files=new Map(), errs=[], req=new Map(); const T0=Date.now();
@@ -29,4 +31,4 @@ try{
     console.log('错误（含步骤）',errs.slice(0,6));
   }
   fs.writeFileSync(out,Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64')); await send('Browser.close');
-}finally{await sleep(500);chr.kill();await app.stop();await sleep(800);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}
+}finally{await sleep(500);chr.kill();clearTimeout(limit);await app.stop();await sleep(800);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}

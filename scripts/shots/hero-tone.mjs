@@ -24,7 +24,8 @@ export const page = async (place, low, canvas) => {
   async function stand(key, s, u, c, k) { // 站好，等这一处全换上
     const g = (k / 3 + 0.08) * Math.PI * 2; cam.position.set(s.x + Math.cos(g) * c.d, s.y + c.eye, s.z + Math.sin(g) * c.d); cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); at.set(cam.position.x, s.y, cam.position.z);
     const [bx, by, bz] = s.boxes[0], on = () => { for (let i = 0; i < u.uHeroN.value; i++) { const a = u.uHeroAt.value[i]; if (a.w > 0.99 && Math.hypot(a.x - bx, a.y - by, a.z - bz) < 0.01) return true; } return false; };
-    for (let i = 0; i < 300; i++) { step(); if (i % 4 === 0) { r.render(scene, cam); await rest(state(key).state === 'ready' ? 0 : 15); } if (i > 8 && on()) return true; } return false;
+    const far = [cam.position.clone(), at.clone()], look = () => { cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); }; if (c.spots > 1) { const n = Math.min(2, c.d / 3); cam.position.set(s.x + Math.cos(g) * n, s.y + 1.7, s.z + Math.sin(g) * n); look(); at.set(cam.position.x, s.y, cam.position.z); } // 成排的只换最近的一两棵：先站到跟前等它换上，再退回去量（时间几乎不走，不会重新挑）
+    for (let i = 0; i < 300; i++) { step(); if (i % 4 === 0) { r.render(scene, cam); await rest(state(key).state === 'ready' ? 0 : 15); } if (i > 8 && on()) { cam.position.copy(far[0]); look(); at.copy(far[1]); t += 1; built.update(t, at, cam); return true; } } return false;
   }
   function measure(s, u, c, part, sum) {
     const [, oldName, heroName] = part, N = s.boxes.length, keep = { n: u.uHeroN.value, a: u.uHeroAt.value.map((v) => v.clone()), b: u.uHeroBox.value.map((v) => v.clone()) }, masks = [], seen = [], fine = [], old = [];
@@ -53,7 +54,7 @@ export const page = async (place, low, canvas) => {
     end() { built.dispose(); rt.dispose(); r.dispose(); r.forceContextLoss?.(); },
     async one(key, c) {
       let p; for (let i = 0; i < 60 && !(p = heroes.pieces().find((q) => q.key === key)); i++) { step(); await rest(50); } if (!p) return [`没有这一件：${key}；有 ${heroes.pieces().map((q) => q.key)}`];
-      const u = p.uniforms ?? heroes.uniforms, out = [], f3 = (l) => l.map((v) => +v.toFixed(3)).join(','), avg = (l, n) => l.map((v) => v / Math.max(1, n)), parts = c.parts ?? [['']];
+      c.spots = p.spots.length; const u = p.uniforms ?? heroes.uniforms, out = [], f3 = (l) => l.map((v) => +v.toFixed(3)).join(','), avg = (l, n) => l.map((v) => v / Math.max(1, n)), parts = c.parts ?? [['']];
       for (const [kind, s] of spotsOf(p, c)) {
         const sums = parts.map(() => ({ a: [0, 0, 0], b: [0, 0, 0], c: [0, 0, 0], f: [0, 0, 0], na: 0, nb: 0, nc: 0, w: 0 }));
         for (let k = 0; k < 3; k++) { if (!await stand(key, s, u, c, k)) { out.push(`${key} ${kind} 换不上 ${JSON.stringify(state(key))}`); break; } parts.forEach((part, i) => measure(s, u, c, part, sums[i])); }
