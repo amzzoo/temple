@@ -35,7 +35,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     { const h = HALL, w = h.hw + h.out, d = h.hd + h.out * .8, n = 6; for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const y = h.eave + .12 + (h.ridge - h.eave) * i / n, a = s * w * (1 - i / n), b = s * w * (1 - (i + 1.3) / n); solids.push({ x0: min(a, b), x1: max(a, b), z0: -d, z1: d, y0: y, y1: y + (h.ridge - h.eave) / n }); } }
     const stand = createStand(root), p = await pause.run(planting(low)), spots = shaftSpots(tex, low); await pause(); let lit = 1, dim = 0, open = 1;
     await pause.run(stain(tex.light, p.grass, 1.0, .42)); await pause.run(stain(tex.light, p.turf, .7, .20)); // 光柱先挑好地方，草脚的暗不算挡太阳
-    const monks = createBhikkhus({ monks: MONKS, things: THINGS, play: (t) => { const r = play(t); r.monks[2].seen = 0; r.things.fill(null, 5); return r; }, lowPower: low, flat: FLAT, light: (x, z) => { let s = 0; for (const [a, b] of [[0, 0], [.25, 0], [-.25, 0], [0, .25], [0, -.25]]) s += sunAt(tex.light, x + a, 1, z + b) / 5; return Math.min(1.1, (.35 + 3.6 * s) / sun.intensity); } }); root.add(monks.group); // 灯跟着访客的树荫变，比丘按自己站的地方算
+    const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower: low, flat: FLAT, light: (x, z) => { let s = 0; for (const [a, b] of [[0, 0], [.25, 0], [-.25, 0], [0, .25], [0, -.25]]) s += sunAt(tex.light, x + a, 1, z + b) / 5; return Math.min(1.1, (.35 + 3.6 * s) / sun.intensity); } }); root.add(monks.group); // 灯跟着访客的树荫变，比丘按自己站的地方算
     const place3d = {
       root, sun, npcs: monks.group, solids, pitch: .02, far: 260, birds: .75, // 刚到时平着看出去，树干往上走出画面
       update(tms, f) {
