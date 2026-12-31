@@ -64,6 +64,16 @@ export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   pads.push([PILLAR857.x, TOP, 0, 2.9, 2.9], [PILLAR877.x, .06, PILLAR877.z, 3.6, 3.6], [PAGODA.x, TOP, PAGODA.z, 6.4, 6.4], ...PINES.map((p) => [p.x, TOP, p.z, 2.4, 2.4]), ...BASES.map((b) => [b.x, 1.33, b.z, 2.5, 2.5])); for (const s of [-1, 1]) pads.push([HALL.x, FLOOR, s * hz, 21, 3.4], [ROWS[0] - 2, TOP, s * 11, 1.6, 21]); pads.push([ROWS[4], FLOOR, 0, 3.4, 40], [ROWS[2] + 1.4, FLOOR, 0, 12.5, 33]);
   root.add(contact(pads));
 
+  // 近的先画：后面被挡住的不用上色（three 自己是照材质的先后排，天、地先画了又全被盖住）。大片的地、殿里的地和天花排在房子后面，镂空的叶子再后面，天最后；画面不变
+  const LATE = { 'hall-ceiling': 56, 'hall-floor': 57, cliff: 58, paths: 59, grounds: 60, land: 62, 'pine-leaf': 80, weeds: 81, forest: 82, sky: 90 }, sorted = [], box = new T.Box3(), one = new T.Matrix4();
+  for (const o of root.children) {
+    if (!o.isMesh || o.material.transparent) continue; if (LATE[o.name]) { o.renderOrder = LATE[o.name]; continue; }
+    const g = o.geometry, boxes = []; g.computeBoundingBox();
+    if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, one); boxes.push(box.copy(g.boundingBox).applyMatrix4(one).clone()); } else boxes.push(g.boundingBox.clone().translate(o.position));
+    sorted.push([o, boxes]);
+  }
+  const from = new T.Vector3(1e9, 0, 0), nearFirst = (eye) => { if (from.distanceToSquared(eye) < .25) return; from.copy(eye); for (const [o, boxes] of sorted) { let d = 200; for (const b of boxes) d = Math.min(d, b.distanceToPoint(eye)); o.renderOrder = d / 4; } }; // 镜头走开半米才重排
+
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true); if (renderer) renderer.shadowMap.needsUpdate = true;
   // 看得见的踏步：访客踩在那一级上，影子照着折（ground-shadow.js）
   const front = HALL.x - HALL.hx - HALL.out;
@@ -80,8 +90,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   const base = hemi.intensity, monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, bounce: [.10, .08, .06] }); root.add(monks.group);
   return {
     root, sun, solids, npcs: monks.group,
-    update(tms, focus) {
-      monks.update(tms, focus);
+    update(tms, focus, camera) {
+      monks.update(tms, focus); if (camera) nearFirst(camera.position);
       if (!focus) { U.ambK.value = 1; hemi.intensity = base; return; }
       // 访客走进殿里：照访客的天光暗下来；殿本身的明暗在材质里算，乘回去，不跟着变
       const d = Math.min(1, Math.max(0, (focus.x - ROWS[0] + .6) / 3)) * (Math.abs(focus.z) < hz ? 1 : 0), k = 1 - .35 * d; hemi.intensity = base * k; U.ambK.value = 1 / k;

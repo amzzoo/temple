@@ -66,6 +66,11 @@ float under(vec3 p){
   return min(roofed(p-${V3([HALL.x, FLOOR, 0])},vec2(${HALL.hx.toFixed(3)},${HALL.hz.toFixed(3)}),3.7,6.9,vec2(-1.,0.)),
     roofed(p-${V3([WENSHU.x, WENSHU.base, WENSHU.z])},vec2(${(WENSHU.hw - WENSHU.out).toFixed(2)},${(WENSHU.hd - WENSHU.out).toFixed(2)}),2.8,5.6,vec2(0.,1.)));
 }`;
+// 背着太阳的面不去查影子（本来就照不到，结果一样）；查影子用 textureLod，不然显卡会把 if 摊平、两边都算
+const LIGHTS = T.ShaderChunk.lights_fragment_begin.replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', 'if ( dot( geometryNormal, directLight.direction ) <= 0.0 ) directLight.color = vec3( 0.0 ); else directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap')
+  .replaceAll('RE_Direct( directLight', 'if ( directLight.color != vec3( 0.0 ) ) RE_Direct( directLight');
+const SHADOW = T.ShaderChunk.shadowmap_pars_fragment.replace(/texture\( shadowMap, (vec3\( shadowCoord\.xy \+ vogelDiskSample\( \d, 5, phi \) \* radius, shadowCoord\.z \)) \)/g, 'textureLod( shadowMap, $1, 0.0 )');
+if (!LIGHTS.includes('geometryNormal, directLight.direction ) <=') || SHADOW.split('textureLod( shadowMap').length !== 6) throw new Error('foguang: three 的光照片段改了');
 // kind：'wood' 旧的土朱木作，'roof' 瓦，'stone' 石、砖、土，'plain' 其余
 export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, bump = 1, rough = .9, occ = true, detail = 1, side = T.FrontSide, alpha = 0, vertexColors = true, age = null, under = UNDER, haze = '', name = 'foguang' } = {}) { // age、under、haze：别的寺（径山寺）给自己的斑驳、檐下的暗、雾（GLSL）
   const m = new T.MeshStandardMaterial({ map, normalMap: normal, roughness: rough, metalness: 0, vertexColors, side, alphaTest: alpha }); m.normalScale.set(bump, bump); m.userData.shared = true;
@@ -111,9 +116,10 @@ export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, 
       plain: 'diffuseColor.rgb*=.78+.42*cloudAt(vW,.3);',
     };
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GLSL + under)
-      .replace('#include <map_fragment>', map ? (alpha ? '#include <map_fragment>' : `{ vec3 t=texture2D(map,vMapUv).rgb, mean=texture2D(map,vMapUv,14.).rgb; float d=dot(t,vec3(.333))/max(.05,dot(mean,vec3(.333))); diffuseColor.rgb*=mix(1.,d,${detail.toFixed(2)}); }`) : '')
+      .replace('#include <map_fragment>', map ? (alpha ? '#include <map_fragment>' : `{ vec3 t=texture2D(map,vMapUv).rgb, mean=textureLod(map,vMapUv,20.).rgb; float d=dot(t,vec3(.333))/max(.05,dot(mean,vec3(.333))); diffuseColor.rgb*=mix(1.,d,${detail.toFixed(2)}); }`) : '')
       .replace('#include <color_fragment>', '#include <color_fragment>\n{' + (age || AGE[kind]) + '}')
       .replace('#include <normal_fragment_begin>', alpha ? 'float faceDirection=1.; vec3 normal=normalize(vNormal), nonPerturbedNormal=normal;' : '#include <normal_fragment_begin>') // 叶片两面用同一个朝外的法线，背光面不会变黑
+      .replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <shadowmap_pars_fragment>', SHADOW)
       .replace('#include <aomap_fragment>', `{ float o=${occ ? 'under(vW)' : '1.'}; reflectedLight.indirectDiffuse*=o*ambK; }`)
       .replace('#include <fog_fragment>', `{ vec3 v=normalize(vW-cameraPosition); float warm=pow(max(0.,dot(v,sunWay)*.5+.5),5.), f=1.-exp(-vFogDepth*vFogDepth*fogDensity*fogDensity); ${haze} gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(hazeCol,glowCol,warm*.8),f); }`);
   };
