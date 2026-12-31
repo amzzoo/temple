@@ -46,25 +46,28 @@ vec3 stony(vec3 base,vec3 m,vec3 t,vec3 wide,float rough,out float damp){ float 
 
 export function materials(low) {
   const flat = (v) => { const t = new T.DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; }; // 图还没有的时候（测试）
-  const share = { peek: { value: new T.Vector4() }, high: { value: flat([0, 0, 0, 255]) }, rock: { value: flat([128, 128, 60, 255]) }, rockSlope: { value: flat([128, 128, 0, 255]) }, earth: { value: flat([128, 128, 0, 255]) }, earthSlope: { value: flat([128, 128, 0, 255]) }, leaf: { value: null } };
+  const share = { peek: { value: new T.Vector4() }, high: { value: flat([0, 0, 0, 255]) }, rock: { value: flat([128, 128, 60, 255]) }, rockSlope: { value: flat([128, 128, 0, 255]) }, earth: { value: flat([128, 128, 0, 255]) }, earthSlope: { value: flat([128, 128, 0, 255]) }, contact: { value: flat([0, 0, 0, 255]) }, leaf: { value: null } };
   const make = (name, fragmentShader, more = {}) => Object.assign(new T.ShaderMaterial({ name, uniforms: share, vertexShader: more.vertexShader || VERT, fragmentShader: LIT + fragmentShader, side: T.DoubleSide, alphaToCoverage: !!more.cover }), {});
   // 会挖洞（discard）的程序让显卡不能先剔掉被挡的面，一格多花一毫秒多：石头和枝干各编两份，[平常的, 会挖洞的]，由 holes() 分块换
   const pair = (name, code) => [make(name, code.replace(HOLE, '')), make(name + '-hole', code)];
   return {
     share,
-    stone: pair('peak-stone', `${ROCK} void main(){ ${HOLE} vec3 m=facing(), g, wide=texture2D(rock,wpos.xz*.047+wpos.y*vec2(.031,.052)).rgb; float slab=step(nor.w,.5); // 石阶：每一块的纹错开，刻平过，细纹淡
-      vec3 real=normalize(cross(dFdx(wpos),dFdy(wpos))), t=rocky(m*.35+abs(real)*sign(m),wpos+slab*vec3(tint.r*31.,0.,tint.g*47.),mix(.27,.37,slab),g); float damp; vec3 c=stony(tint.rgb,m,t,wide,1.-.55*slab,damp), b=tip(m,g,mix(3.2,1.,slab));
-      put(day(c,b,sunlit(wpos+m*.09),tint.a*mix(.62,1.08,t.r)),1.); }`),
+    stone: pair('peak-stone', `${ROCK} void main(){ ${HOLE} vec3 m=facing(), g, wide=texture2D(rock,wpos.xz*.047+wpos.y*vec2(.031,.052)).rgb; float slab=step(nor.w,.5); // 石阶：每一块的纹错开，踏面刻平过、细纹淡；立面（rise）粗凿，长苔，照到踏面反上来的暖光
+      vec3 real=normalize(cross(dFdx(wpos),dFdy(wpos))); float rise=slab*step(abs(real.y),.5); vec3 t=rocky(m*.35+abs(real)*sign(m),wpos+slab*vec3(tint.r*31.,0.,tint.g*47.),mix(.27,.37,slab)+.55*rise,g); float damp; vec3 c=stony(tint.rgb,m,t,wide,1.-.55*slab*(1.-rise),damp), b=tip(m,g,mix(3.2,1.+1.6*rise,slab));
+      c=mix(c,mix(vec3(.10,.125,.035),vec3(.21,.22,.07),t.g),rise*.62*smoothstep(.40,.62,wide.b*.55+t.b*.5)); c*=1.+rise*(wide.r-.5)*.9;
+      put(day(c,b,sunlit(wpos+m*.09),tint.a*mix(.62,1.08,t.r))+c*vec3(.34,.25,.15)*rise*tint.a,1.); }`),
     // 山坡：草、土、落叶；陡的地方露出岩石。tint.r = 离路多近，g = 干湿，b = 石头、树脚的暗
-    hill: make('peak-hill', `uniform sampler2D earth,earthSlope; ${ROCK} void main(){ vec3 m=facing(), e=texture2D(earth,wpos.xz*.30).rgb, w=texture2D(earth,mat2(.8,.6,-.6,.8)*wpos.xz*.061).rgb, r=texture2D(rock,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rgb;
-      float cliff=smoothstep(.80,.62,m.y+.24*(r.r-.5)), bare=smoothstep(.42,.66,tint.r*.85+(w.g-.5)*1.3+(e.r-.5)*.5+.12);
+    hill: make('peak-hill', `uniform sampler2D earth,earthSlope,contact; ${ROCK} void main(){ vec3 m=facing(), e=texture2D(earth,wpos.xz*.30).rgb, w=texture2D(earth,mat2(.8,.6,-.6,.8)*wpos.xz*.061).rgb, r=texture2D(rock,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rgb;
+      float cliff=smoothstep(.80,.62,m.y+.24*(r.r-.5)), by=texture2D(contact,wpos.xz/154.+.5).r, bare=smoothstep(.42,.66,tint.r*.85+(w.g-.5)*1.3+(e.r-.5)*.5+.12+by*.45); // by：离石头脚多近
       vec3 grass=mix(vec3(.115,.155,.040),vec3(.34,.285,.10),clamp(tint.g+(w.r-.5)*1.5,0.,1.))*mix(.55,1.45,e.g), soil=mix(vec3(.245,.165,.10),vec3(.40,.285,.18),w.g)*mix(.66,1.25,e.r), c=mix(grass,soil,bare);
       c=mix(c,mix(vec3(.36,.16,.045),vec3(.46,.31,.09),e.g),smoothstep(.25,.6,e.b)*smoothstep(.35,.62,w.b+w.r*.7)*.85); float damp; c=mix(c,stony(vec3(.36,.275,.21),m,r,w,1.,damp),cliff);
-      vec2 q=mix(texture2D(earthSlope,wpos.xz*.30).rg,texture2D(rockSlope,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rg,cliff)-.5; vec3 b=tip(m,mix(vec3(q.x,0.,q.y),vec3(q.x*.8,q.y,q.x*.6),cliff),mix(1.6,3.,cliff)); put(day(c,b,sunlit(wpos+m*.12),tint.a),1.); }`),
+      vec2 q=mix(texture2D(earthSlope,wpos.xz*.30).rg,texture2D(rockSlope,vec2(wpos.x*.8+wpos.z*.6,wpos.y)*.17).rg,cliff)-.5; vec3 b=tip(m,mix(vec3(q.x,0.,q.y),vec3(q.x*.8,q.y,q.x*.6),cliff),mix(1.6,3.,cliff)); put(day(c,b,sunlit(wpos+m*.12)*(1.-.45*by),tint.a*(1.-.62*by)),1.); }`),
     // 枝干、草：没有贴图，亮处透一点光
     grove: pair('peak-grove', `void main(){ ${HOLE} vec3 m=facing(); float s=lit(wpos+m*.15); vec3 c=day(tint.rgb,m,s,min(tint.a,1.2)); c+=tint.rgb*vec3(.34,.34,.10)*s*nor.w*min(tint.a,1.); put(c,1.); }`),
-    leaves: make('peak-leaves', `uniform sampler2D leaf; varying vec2 u; varying float s; void main(){ ${HOLE} vec4 t=texture2D(leaf,u); float a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 m=normalize(nor.xyz), v=normalize(wpos-cameraPosition);
-      vec3 alb=tint.rgb*mix(.34,1.02,t.r), c=day(alb,m,s,tint.a); c+=alb*vec3(.95,.90,.25)*s*(.12+.88*pow(max(dot(v,SUN),0.),2.))*(.35+.65*t.r); put(c,a); }`,
+    leaves: make('peak-leaves', `uniform sampler2D leaf; varying vec2 u; varying float s; void main(){ ${HOLE} vec4 t=texture2D(leaf,u); float a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); vec3 m=normalize(nor.xyz), v=normalize(wpos-cameraPosition); a*=smoothstep(.05,.20,abs(dot(normalize(cross(dFdx(wpos),dFdy(wpos))),v))); if(a<.02) discard; // 正好侧对着镜头的叶簇是一条细线，淡掉
+     
+      vec3 alb=tint.rgb*mix(.34,1.02,t.r); float w=dot(m,SUN)*.45+.55; // 叶团绕着暗下去：明暗之间有一段中间色
+      vec3 c=alb*(vec3(1.74,1.44,1.10)*w*w*(.16+.84*s)+mix(vec3(.38,.34,.21),vec3(.50,.60,.66),m.y*.5+.5)*(.25+.8*tint.a)); c+=alb*vec3(.62,.56,.22)*s*(.10+.90*pow(max(dot(v,SUN),0.),2.))*(.35+.65*t.r); put(c,a); }`,
       { cover: true, vertexShader: VERT.replace('void main(){', `uniform sampler2D high; varying vec2 u; varying float s;
 ${LOOK}
 void main(){ u=uv;`).replace('nor=normal4;', 'nor=normal4; s=lit(wpos+normalize(nor.xyz)*.55);') /* 叶簇的影子在顶点查 */ }),
@@ -106,6 +109,14 @@ export function skyMesh() {
         #include <colorspace_fragment>
       }` }));
   o.name = 'sky'; o.renderOrder = 5; /* 最后画，被挡住的天不用算 */ o.frustumCulled = false; return o;
+}
+
+// 石头脚下多近：一张俯视图，贴着石头 255，半米外淡到没有
+export function* touching(pits, size) {
+  const n = 512, k = n / size, out = new Uint8Array(n * n), { min, max, floor, ceil, sqrt } = Math; let i = 0;
+  for (const [x, z, w, d] of pits) { if (!(i++ & 63)) yield; const X = (x + size / 2) * k, Z = (z + size / 2) * k, W = w * k, D = d * k, e = 1.1 * k, s = min(w, d);
+    for (let b = max(0, floor(Z - D - e)); b <= min(n - 1, ceil(Z + D + e)); b++) for (let a = max(0, floor(X - W - e)); a <= min(n - 1, ceil(X + W + e)); a++) { const u = (a + .5 - X) / W, v = (b + .5 - Z) / D, far = max(0, (sqrt(u * u + v * v) - 1) * s), q = 255 * Math.exp(-far * far / .12 - far * .8) * min(1, s / .5); if (q > out[b * n + a]) out[b * n + a] = q; } }
+  const t = new T.DataTexture(out, n, n, T.RedFormat); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }
 
 // 把会挡光的三角形沿太阳方向投到水平面，每格记最高的一点；叶子照叶子的形状透光。list：{ p, casts, uv }

@@ -2,7 +2,7 @@
 // 近处：山坡、石阶和岩石、草木、叶簇四批；远处两批在 gijjhakuta-far.js；光、空气、材质在 gijjhakuta-light.js。
 import * as T from '../vendor/three.module.min.js';
 import {path,steps,station,at} from '../shared/gijjhakuta.js';
-import {materials,skyMesh,castShadows,holes} from './gijjhakuta-light.js';
+import {materials,skyMesh,castShadows,holes,touching} from './gijjhakuta-light.js';
 import {farView} from './gijjhakuta-far.js';
 import {ground} from './gijjhakuta-ground.js';
 
@@ -75,6 +75,7 @@ export function* building({scene,lowPower=false}){
   yield;batch('ridge-and-valley',mats.hill);
 
   // 石阶与踏面外沿，边缘留倒角。每段沿路线横切成相同高度的条石。
+  let other=4177;const jog=(a,b)=>mix(a,b,(other=Math.imul(1664525,other)+1013904223>>>0)/4294967296); // 后加的细节用另一串随机数，原来的布置不动
   const stone=[0xb09a7e,0xbda688,0xb59c7c,0xa99c88,0xbaa58a,0xa49178];
   for(let i=0;i<steps.length;i++){
     if(i%8===0)yield;
@@ -84,22 +85,29 @@ export function* building({scene,lowPower=false}){
       const p=(f,s,h=y,k=1)=>{const [x,z]=at(i,f,s);return [x,h,z,k]};
       const a=range(-.28,.28),splits=[-1.08,-.54+a*.6,a,.54+a*.6,1.08];
       const cave=1-.45*Math.exp(-100*(i+t-7.56)**2),lip=steps[i]?1:.5,drop=steps[i]?.028:0; // 石阶的前沿磨圆、磨亮；平台上只是一道石缝
+      const L=hypot(path[i+1][0]-path[i][0],path[i+1][1]-path[i][1]),free=steps[i]&&j?1:0,E=free?lowPower?2:3:1,back=min(1,u+(steps[i]?.1/L:0)),half=mix(path[i][3],path[i+1][3],t); // E：前沿分几截
+      if(free)quad(p(t+.1/L,-1.08,y-.03,.4),p(t+.1/L,1.08,y-.03,.4),p(t+.1/L,1.08,y-.24,.3),p(t+.1/L,-1.08,y-.24,.3),0x5b4331,.8*cave); // 石板错开露出的里面
       for(let k=0;k<4;k++){
         const l=splits[k],r=splits[k+1],c=pickOf(stone),worn=range(.93,1.05),e=k===0?.72:1,f=k===3?.72:1; // 两边靠土的暗一点
-        const A=p(t,l,y-drop,e),B=p(t,r,y-drop,f),C=p(t+.04/n,r,y,1.12*f),D=p(t+.04/n,l,y,1.12*e);
-        quad(A,B,C,D,c,1.15*cave*lip);
-        const M=p(t+.62/n,l,y,e),N=p(t+.62/n,r,y,f); // 踏面里侧、石缝边上积土，暗
-        quad(D,C,N,M,c,worn*cave);quad(M,N,p(u,r,y,.56*f),p(u,l,y,.56*e),c,worn*cave);
-        quad(A,B,p(t,r,y-.24,.34),p(t,l,y-.24,.34),c,.86*cave);
-        quad(p(t,l),p(u,l),p(u,l+.012),p(t,l+.012),0x3d2c20,.4*cave);
+        const push=free*jog(0,.03),h=y+jog(-.008,.006),front=[],face=jog(.74,1.08); // 每块前后错开 0–3 厘米；缺角、磨掉的小口。只是画面，走的高低不变
+        for(let q=0;q<=E;q++){const end=q===0||q===E,chip=free&&jog(0,1)<(end?.34:.2),cut=push+free*jog(0,.012)+(chip?jog(.012,.03):0),v=mix(l,r,q/E+(end?0:jog(-.1,.1)));front.push([v,t+cut/L,t+(cut+.03)/L,h-drop-(chip?jog(.01,.035):0),mix(e,f,q/E)])}
+        for(let q=0;q<E;q++){
+          const [v,a0,a1,ya,ka]=front[q],[w,b0,b1,yb,kb]=front[q+1],D=p(a1,v,h,1.1*ka),C=p(b1,w,h,1.1*kb);
+          quad(p(a0,v,ya,ka),p(b0,w,yb,kb),C,D,c,1.12*cave*lip);quad(D,C,p(t+.62/n,w,h,kb),p(t+.62/n,v,h,ka),c,worn*cave);
+          if(steps[i])quad(p(a0,v,ya,.95*ka),p(b0,w,yb,.95*kb),p(b0,w,y-.24,.42*kb),p(a0,v,y-.24,.42*ka),c,face*cave);
+        }
+        quad(p(t+.62/n,l,h,e),p(t+.62/n,r,h,f),p(back,r,h,.56*f),p(back,l,h,.56*e),c,worn*cave); // 踏面里侧、石缝边上积土，暗
+        if(k<3){const g=()=>jog(.004,.009)/half,q=t+(push+.02)/L,m=jog(-.004,.004)/half;quad(p(q,r-g(),h+.008),p(q,r+g(),h+.008),p(u,r+m+g(),h+.008),p(u,r+m-g(),h+.008),0x6a4d38,.62*cave)} // 板缝：一两厘米宽，填着土
       }
-      for(const s of [-1.08,1.08])quad(p(t,s),p(u,s),p(u,s,y-3,.31),p(t,s,y-3,.31),0x9a7350);
+      for(const s of [-1.08,1.08])quad(p(t,s),p(u,s),p(u,s,y-3,.31),p(t,s,y-3,.31),0x8c7761);
     }
   }
-  // 风化岩块：一颗球被几个平面削过，棱磨圆；底下埋进土里的一圈暗。detail：1 近处细的，0 远处的，2 大石
-  const foot=(x,z,w,d)=>min(ground(x+w*.6,z),ground(x-w*.6,z),ground(x,z+d*.6),ground(x,z-d*.6)); // 石头脚下最低的地
+  // 风化岩块：一颗球被几个平面削过，棱磨圆。detail：1 近处细的，0 远处的，2 大石
+  // seat：true = 从土里长出来（最宽的一圈以下直着埋进地里，贴地的地方暗），数字 = 坐在这么高的平地上，false = 整块看得到
+  const pits=[],skirts=[];
   function rock(x,y,z,w,h,d,tint,detail=1,tilt=.08,seat=false){
-    if(seat){const top=y+h,low=min(y-h,foot(x,z,w,d)-.25-h*.1);y=(top+low)/2;h=(top-low)/2} // 底下悬空的往下长到土里
+    const g0=seat===true?ground(x,z):seat,gx=seat===true&&!detail?(ground(x+w*.7,z)-ground(x-w*.7,z))/w/1.4:0,gz=seat===true&&!detail?(ground(x,z+d*.7)-ground(x,z-d*.7))/d/1.4:0,floorAt=(u,v)=>seat===true&&detail?ground(u,v):g0+(u-x)*gx+(v-z)*gz;
+    if(seat===true)pits.push([x,z,w,d]);
     const N=[8,11,16][detail],K=[4,6,10][detail],angle=range(0,TAU),faces=[],lean=range(-.1,.1);
     for(let i=0;i<9;i++){const t=i*2.4+angle,e=range(-.35,.75),c=Math.sqrt(1-e*e);faces.push([cos(t)*c,e,sin(t)*c,range(.70,.94)])}
     faces.push([lean,.98,-lean,range(.80,.95)]);
@@ -111,13 +119,17 @@ export function* building({scene,lowPower=false}){
     };
     const P=[],V=[];
     for(let k=0;k<=K;k++){P.push([]);V.push([]);for(let j=0;j<N;j++){const p=point(k,j);p[3]=max(.36,min(1.08,.72+.42*(p[1]-y)/h));P[k].push(p);V[k].push([0,0,0])}}
+    if(seat!==false)for(let j=0;j<N;j++)for(let m=K/2,k=m,last=1/0;k>=0;k--){ // 贴地：最宽的一圈往下，一圈在地面上一点，一圈在土里
+      const e=P[m][j],q=k<m?[mix(x,e[0],1+.03*(m-k)),0,mix(z,e[2],1+.03*(m-k)),.7]:e,g=floorAt(q[0],q[2]),up=(k-1)/(m-1); // up：1 = 刚好在最宽的一圈
+      if(k<m)q[1]=min(last-.04,k<2?g-.3-.4*(1-k):g+.55*min(1,h)*up);last=q[1];const o=max(0,min(1,(q[1]-g)/(.6*min(1,h)+.05)));q[3]*=mix(.42,1,o*(2-o));P[k][j]=q;
+    }
     for(let k=0;k<K;k++)for(let j=0;j<N;j++){ // 平均相邻的面，棱上就圆
       const l=(j+1)%N,a=P[k][j],b=P[k+1][j],c=P[k+1][l],e=P[k][l],u=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],v=[e[0]-b[0],e[1]-b[1],e[2]-b[2]];
       let m=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const s=hypot(...m)||1,o=m[0]*(a[0]+c[0]-2*x)+m[1]*(a[1]+c[1]-2*y)+m[2]*(a[2]+c[2]-2*z)<0?-1/s:1/s;
       for(const q of [V[k][j],V[k+1][j],V[k+1][l],V[k][l]])for(let i=0;i<3;i++)q[i]+=m[i]*o;
     }
     for(const row of V){const pole=row===V[0]||row===V[K];if(pole){const s=[0,1,2].map(i=>row.reduce((t,q)=>t+q[i],0));row.forEach(q=>{for(let i=0;i<3;i++)q[i]=s[i]})}for(const q of row){const l=hypot(...q)||1;for(let i=0;i<3;i++)q[i]/=l}}
-    const from=detail===1&&K>4?1:0; // 埋在土里的最底一圈不画
+    const from=seat!==false||detail===1&&K>4?1:0; // 埋在土里的最底一圈不画
     for(let k=from;k<K;k++)for(let j=0;j<N;j++){
       const l=(j+1)%N;
       if(k>0)tri(P[k][j],P[k+1][l],P[k][l],tint,1,[V[k][j],V[k+1][l],V[k][l]]);
@@ -125,19 +137,26 @@ export function* building({scene,lowPower=false}){
     }
   }
   const rocks=[0xa68c74,0xa0917f,0x957663,0xb0957a,0x9c8474,0x9a938a];
-  const pick=()=>pickOf(rocks);
+  const pick=()=>pickOf(rocks),pick0=v=>rocks[floor(v)];
   for(let j=0;j<(lowPower?430:760);j++){
     if(j%8===0)yield;
     const x=range(-65,65),z=range(-64,64),d=station(x,z).d;
     const r=min(range(.5,4.8),(d-3.8)*.61);
     if(r<.4||z<-35&&abs(x)<26||x<-15&&z<-17)continue;
-    rock(x,ground(x,z),z,r,range(.5,1.7)*r,r*.83,pick(),d<14&&r>.8?1:0);
+    const h=range(.5,1.7)*r;rock(x,ground(x,z)-.24*h,z,r,h,r*.83,pick(),d<14&&r>.8?1:0,.08,true); // 埋掉四分之一
+    if(d<17&&r>.5)skirts.push([x,z,r*1.05,r*.87]);
   }
   for(let j=0;j<(lowPower?460:710);j++){
     if(j%8===0)yield;
     const i=floor(rand()*10),s=rand()>.5?1:-1,t=rand(),[x,z]=at(i,t,s*range(1.21,1.75));
     const r=min(.71,(station(x,z).d-2.35)*.63);
-    if(r>.23&&rand()<.64)rock(x,mix(path[i][2],path[i+1][2],t)-range(.38,.72),z,r,range(.29,.81),r*.84,pick(),r>.42?1:0,range(-.5,.5),true);
+    if(r>.23&&rand()<.64)rock(x,mix(path[i][2],path[i+1][2],t)-range(.42,.76),z,r,range(.29,.81),r*.84,pick(),r>.42?1:0,range(-.5,.5),true);
+  }
+  // 石头脚下的碎石；草在后面和草丛一起种
+  const skirt=(x,z,w,d)=>{const a=jog(0,TAU);return [x+w*cos(a)*jog(1,1.16),z+d*sin(a)*jog(1,1.16)]};
+  for(const [x,z,w,d] of skirts)for(let k=0;k<(lowPower?2:5);k++){
+    const [u,v]=skirt(x,z,w,d);if(station(u,v).d<2.75)continue;const r=jog(.05,.17),g=ground(u,v),top=[u+jog(-.3,.3)*r,g+r*jog(.5,.9),v+jog(-.3,.3)*r,1.05],a=jog(0,TAU),c=pick0(jog(0,5.99)),q=[0,1,2,3,4].map(j=>[u+r*cos(a+j*1.2566),g-.04,v+r*sin(a+j*1.2566),.5]),o=[0,1,2,3,4].map(j=>[.8*cos(a+j*1.2566),.6,.8*sin(a+j*1.2566)]);
+    for(let j=0;j<5;j++)tri(q[j],top,q[(j+1)%5],c,1,[o[j],[0,1,0],o[(j+1)%5]]);
   }
   // 南崖石室。上方岩片跨过整幅步道，谷侧留采光缝。
   seed=73071;const big=lowPower?1:2;
@@ -174,9 +193,9 @@ export function* building({scene,lowPower=false}){
   rock(-19.8,44,-51,2.16,2.84,1.39,0x998474,big);
   rock(4,41,-55.8,4.5,.89,1.36,0xbda287,big);
   // 峰脊西端天然讲石，低枝与崖边草丛在行走面外。
-  rock(-18.1,39.9,-49,2.9,1.12,3.9,0xa08a74,big,0,true); // 讲石和鹫头石脚下的岩盘，接住平台的西沿
-  rock(-16.95,41.11,-49,1.56,.63,2.15,0xab9a82,big);
-  rock(-18.35,41.83,-49.4,1.87,.92,2.1,0xa5826a,big);
+  rock(-17.6,40.42,-49.2,3.1,.64,6,0xa08a74,big,0,40.2); // 讲石和鹫头石脚下的岩盘，接住平台的西沿
+  rock(-16.95,41.11,-49,1.56,.63,2.15,0xab9a82,big,.08,41);
+  rock(-18.35,41.83,-49.4,1.87,.92,2.1,0xa5826a,big,.08,41);
   for(let j=0;j<130;j++){
     if(j%8===0)yield;
     const x=range(-15,11),z=-49+(j%2?1:-1)*range(5.85,7.2);
@@ -193,7 +212,7 @@ export function* building({scene,lowPower=false}){
       quad(pt(p,r,j,k0),pt(p,r,j+1,k0),pt(q,t,j+1,k1),pt(q,t,j,k1),barked,1,[d(j),d(j+1),d(j+1),d(j)]);
     }
   }
-  const sprays=[],greens=[0x66783a,0x77883f,0x828f42,0x5d753a,0x8d9450],unit=(x,y,z)=>{const l=hypot(x,y,z)||1;return [x/l,y/l,z/l]};
+  const sprays=[],greens=[0x6a7446,0x747c49,0x7e804c,0x657246,0x848450],unit=(x,y,z)=>{const l=hypot(x,y,z)||1;return [x/l,y/l,z/l]};
   function tree(x,z,h){
     const y=z<-54&&abs(x)<18?40.4:ground(x,z)-.27,base=[x,y,z],fork=[x+h*.065,y+h*.5,z],heart=[x,y+h*.72,z];
     branch(base,fork,h*.062,h*.035,.45,.8);
@@ -202,10 +221,10 @@ export function* building({scene,lowPower=false}){
       const a=j*TAU/5,dx=h*cos(a)*.32,dz=h*sin(a)*.32;
       const mid=[x+.68*dx,y+.66*h,z+.68*dz],tip=[x+dx,y+range(.78,1.07)*h,z+dz];
       branch(fork,mid,h*.034,.018*h,.8,.7);branch(mid,tip,.018*h,.006*h,.7,.7);
-      const c=flower?0xd9a93f:greens[(j+hue)%5];
+      const c=flower?0xbd9440:greens[(j+hue)%5];
       for(let k=0;k<(lowPower?6:11);k++){
         const b=k*2.4, r=h*range(.05,.24),q=[tip[0]+r*cos(b),tip[1]+h*range(-.11,.10),tip[2]+r*sin(b)],o=unit(q[0]-heart[0],1.25*(q[1]-heart[1]),q[2]-heart[2]);
-        sprays.push([...q,b+range(-.6,.6),h*range(.15,.25),c,o,max(.36,min(1.1,.74+.46*o[1]))]);
+        sprays.push([...q,b+range(-1.6,1.6),h*range(.15,.25),c,o,max(.36,min(1.1,.74+.46*o[1]))]);
       }
     }
   }
@@ -232,30 +251,32 @@ export function* building({scene,lowPower=false}){
     tree(x,z,range(3.6,8.1));
   }
   // 路边近处：草丛密、灌木、落叶；远一点草疏
-  for(let j=0;j<(lowPower?1500:2900);j++){
+  for(let j=0;j<(lowPower?1200:2100);j++){
     if(j%16===0)yield;
     const close=j%3>0,i=floor(rand()*11),t=rand(),[x,z]=close?at(i,t,(rand()>.5?1:-1)*(1.16+2.2*rand()**1.7)):[range(-64,64),range(-57,64)],d=station(x,z).d;
     if(d<path[close?i:0][3]+.12&&close||d<2.7||z<-39&&abs(x)<24||abs(x)<8&&abs(z+23)<8)continue;
     const y=ground(x,z);tuft(x,y,z,range(.25,close?.62:.95),lowPower?4:6,pickOf(straw));
   }
+  for(const [x,z,w,d] of skirts)for(let k=0;k<(lowPower?2:4);k++){const [u,v]=skirt(x,z,w,d);if(station(u,v).d>2.75)tuft(u,ground(u,v),v,jog(.28,.62),lowPower?3:4,straw[floor(jog(0,4.99))])}
+  yield;
   for(let j=0;j<(lowPower?170:330);j++){
     if(j%8===0)yield;
     const i=floor(rand()*11),[x,z]=at(i,rand(),(rand()>.5?1:-1)*range(1.7,4.2)),d=station(x,z).d;
     if(d<4||z<-39&&abs(x)<24||abs(x)<9&&abs(z+23)<9)continue;
-    shrub(x,ground(x,z),z,range(.7,1.5),rand()<.1?0xd0a040:pickOf(greens));
+    shrub(x,ground(x,z),z,range(.7,1.5),rand()<.1?0xb99244:pickOf(greens));
   }
   for(let j=0;j<(lowPower?150:320);j++){ // 坡上的灌木，和路离得远，只留往王舍城看的一面空着
     if(j%8===0)yield;
     const x=range(-66,66),z=range(-60,64),d=station(x,z).d;
     if(d<5||x<-14&&z<-36&&z>-56||abs(x)<9&&abs(z+23)<9||z<-39&&abs(x)<24)continue;
-    shrub(x,ground(x,z),z,range(.9,2.1),rand()<.06?0xd0a040:pickOf(greens));
+    shrub(x,ground(x,z),z,range(.9,2.1),rand()<.06?0xb99244:pickOf(greens));
   }
   for(let j=0;j<26;j++){const x=range(-14,11),s=j%2?1:-1;if(x<-8&&s>0)continue;shrub(x,40.35,-49+s*range(6.3,7.4),range(.6,1.05),pickOf(greens))}
   // 落叶：石阶上、路边。多半被脚步扫到两边
   const fallen=[0xb5622c,0xc98a3a,0x9a5a32,0xd2a64c,0x8a7038];shade=0;
   for(let j=0;j<(lowPower?700:1700);j++){
     if(j%16===0)yield;
-    const i=floor(rand()*12),q=steps[i]||16,o=floor(rand()*q),f=(o+range(.12,.9))/q,s=(rand()>.5?1:-1)*(1-rand()**2.2*.9)*.99,[x,z]=at(i,f,s),y=mix(path[i][2],path[i+1][2],(o+.5)/q)+.014,a=rand()*TAU,l=range(.05,.10),w=l*.5,u=[cos(a),sin(a)],up=[0,1,0],lift=range(0,.03);
+    const i=floor(rand()*12),q=steps[i]||16,o=floor(rand()*q),f=(o+range(.12,.9))/q,s=(rand()>.5?1:-1)*(1-rand()**2.2*.9)*.99,[x,z]=at(i,f,s),y=mix(path[i][2],path[i+1][2],(o+.5)/q)+.02,a=rand()*TAU,l=range(.05,.10),w=l*.5,u=[cos(a),sin(a)],up=[0,1,0],lift=range(0,.03);
     quad([x-u[0]*l,y,z-u[1]*l],[x+u[1]*w,y+lift,z-u[0]*w],[x+u[0]*l,y,z+u[1]*l],[x-u[1]*w,y+lift,z+u[0]*w],pickOf(fallen),1,[up,up,up,up]);
   }
   shade=1;
@@ -276,10 +297,11 @@ export function* building({scene,lowPower=false}){
   const uv=[];
   let count=0;for(const [x,y,z,a,w,c,o,k] of sprays){
     if(!(count++&255))yield;
-    const b=range(.35,1.25),e=cos(b),f=sin(b),t=range(-.45,.45),pt=(u,v)=>{const s=v+t*u;return [x+w*(u*cos(a)-e*s*sin(a)),y+w*f*s,z+w*(u*sin(a)+e*s*cos(a)),k*(v>0?1.08:.86)]},m=(u,v)=>unit(o[0]+.35*u*cos(a),o[1]+.3*v+.15,o[2]+.35*u*sin(a));
-    quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),c,1,[m(-1,-1),m(1,-1),m(1,1),m(-1,1)]);uv.push(0,0,1,0,1,1,1,1,0,1,0,0);
+    const b=range(.12,1.22),e=cos(b),f=sin(b),t=range(-.55,.55),own=jog(.84,1.14),pt=(u,v)=>{const s=v+t*u;return [x+w*(u*cos(a)-e*s*sin(a)),y+w*f*s,z+w*(u*sin(a)+e*s*cos(a)),k*(v>0?1.08:.86)]},m=(u,v)=>unit(o[0]+.35*u*cos(a),o[1]+.3*v+.15,o[2]+.35*u*sin(a));
+    quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),c,own,[m(-1,-1),m(1,-1),m(1,1),m(-1,1)]);uv.push(0,0,1,0,1,1,1,1,0,1,0,0);
   }
   yield;batch('leaves',mats.leaves,uv);
+  yield;mats.share.contact.value=yield* touching(pits,S);
   yield;mats.share.high.value=yield* castShadows(sheets,lowPower,{data:pixels,n:M});
   const far=yield* farView(root,lowPower,tex);
   const before=scene.onBeforeRender,{peek}=mats.share;scene.onBeforeRender=(_r,_s,camera)=>{if(camera.isPerspectiveCamera)for(const f of peeks)f(camera.position,peek.value,peek.value.w>.5)};
