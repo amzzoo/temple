@@ -1,7 +1,7 @@
 // 走路时停不停（#783）：走同一条路，每一格隔多久；停的那一格之前显卡收到什么（编译、贴图、几何）、主线程忙不忙。
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/walk-stall.mjs [go=naga,yama] [ask=0,500,1300 每条路照几种问法各走一遍] [times=2] [phone] [bare 每一遍先关掉高精度件走一次] [prof 停的那一格主线程在做什么] ；go 里重复写同一个地方就是重新载入再走
 // ask：走的时候每隔几毫秒从外面问一次页面走到没有；0 是完全不问（页面自己等走到）。问不问都会停，不是问出来的
-// 无头的 Chrome 每半分钟左右会停约 490 毫秒：卡在 Chrome 自己合成网页的那一步（FinishPaintRenderPass），几乎不用 CPU，站着也停。要看访客真的会不会停，用有窗口的：前面加 WINDOW=1
+// 约 490 毫秒、每半分钟左右一次的停，是萤幕关着才有的（卡在 Chrome 合成网页的 FinishPaintRenderPass，几乎不用 CPU，站着也停，开窗口、关毛玻璃都一样）：2026-12-31 停的那几次都在 Windows 待机里量的，萤幕亮着走 8 遍一次都没有。shot.mjs 开头会说萤幕是不是关着；关着时只看主线程那一栏
 // 停的那一格：主线程在做什么（函数自己用的毫秒，多的在前）。全是 (idle) 就是主线程闲着、在等合成
 function busy(profile, base, from, to) {
   const name = new Map(profile.nodes.map((n) => [n.id, `${n.callFrame.functionName || '(匿名)'} ${n.callFrame.url.split('/').pop()}:${n.callFrame.lineNumber + 1}`])), sum = new Map(); let t = profile.startTime;
