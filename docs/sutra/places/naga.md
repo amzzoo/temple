@@ -169,4 +169,4 @@ fragmentShader = `uniform sampler2D wave, grain; uniform float clock; varying ve
 - 外轮廓和现在那件一样，从三面看伸出不超过 5 厘米；垂下的天缯在座沿底下凹进去的那一圈里，不出座沿。宝盖（`throne-canopy`）没有换。
 - 高精度约 3.8 万面、手机约 1.2 万面，画 2 次；座身和师子不带 discard，背光、扶手、天缯带。殿里的光用 `naga-water.js` 同一套算式。
 - 右边的图是同一个着色器、同一份几何和景里的光，用本机显卡单独画的（没有殿的背景）：两次 Chrome 用完以后才修好一处着色器的换行，**还没有在整个殿里拍过**。接进场景时先跑 `scripts/shots/hero-stupa-seat.mjs` 看一眼。
-接法（给 `hero.js`）：`buildHero(T, low, { uniforms, fade, made })` 交回一个 Group，原点就是 `SPOT`，把 `REPLACES` 里的几件换掉；`made` 可以先在 worker 里算（`WORK` = 哪个模组的哪个函数，桌面约 6 秒，不能放在主线程）；`fade` 接两种的交叠；收掉用 `group.userData.dispose()`。没有要下载的图片和模型，只有程序，两件都不到 25 KB。
+接法（给 `hero.js`）：`buildHero(T, low, { uniforms, fade, made })` 交回一个 Group，原点就是 `SPOT`，把 `REPLACES` 里的几件换掉；`made` 可以先在 worker 里算（`WORK` = 哪个模组的哪个函数，连贴图桌面约 1 到 1.5 秒，放 worker，不放主线程）；`fade` 接两种的交叠；收掉用 `group.userData.dispose()`。没有要下载的图片和模型，只有程序，两件都不到 25 KB。
