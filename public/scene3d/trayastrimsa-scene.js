@@ -164,7 +164,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
 
   return {
-    root, field, heroes, prepass: { skip: (o) => /^stairs-/.test(o.name) }, // 先画深度（prepass.js）；宝阶挡不住什么，不做替身（往上看省 0.7 毫秒，画面一点不变，#783）
+    root, field, heroes, prepass: { skip: (o) => /-far$|^stairs-(step|slab|link|root)/.test(o.name) }, // 先画深度（prepass.js）；最粗的一档和踏步挡不住什么，不做替身：各处省 0.2 到 1 毫秒，画面一点不变（#783）
     update(tms, focus, camera) {
       clock.value = tms * .001; far.update(tms);
       if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus, camera); } else peek.value.w = 0; heroes.update(tms, focus, camera);

@@ -4,7 +4,7 @@ import { LAYOUT, SLOPE, stoneMaterial } from './jeweled-stairs.js';
 
 export async function build({ tier, slots, uniforms, lowPower, away }) {
   const made = await away('stairs-carve.js', 'carve', tier, { BAY: LAYOUT.BAY, SLOPE }), { size, layers, data } = made.map;
-  const map = new T.DataArrayTexture(data, size, size, layers); Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: lowPower ? 2 : 8, needsUpdate: true });
+  const map = new T.DataArrayTexture(data, size, size, layers); Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: lowPower ? 2 : 4, needsUpdate: true });
   const material = stoneMaterial({ ...uniforms, uCarve: { value: map } }, lowPower, true), m4 = new T.Matrix4(), meshes = {};
   for (const [k, n] of [['bay', slots], ['post', slots], ['newel', slots * 2]]) {
     const g = new T.BufferGeometry(), a = made[k]; for (const q of ['position', 'normal', 'color']) g.setAttribute(q, new T.BufferAttribute(a[q], 3)); g.setAttribute('uv', new T.BufferAttribute(a.uv, 2)); g.setIndex(new T.BufferAttribute(a.index, 1));

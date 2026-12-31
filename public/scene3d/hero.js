@@ -64,7 +64,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     try {
       kit = await piece.load({ tier: name, slots: many, uniforms, signal: stop.signal, away: (file, fn, ...args) => away(file, fn, args, stop.signal) }); if (stop.signal.aborted) throw stop.signal.reason;
       for (const m of kit.meshes) { m.frustumCulled = false; m.updateMatrixWorld(true); } await bring(kit.meshes, kit.textures ?? []); if (stop.signal.aborted) throw stop.signal.reason;
-      kit.place([]); p.kit = kit; p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = true; root.add(m); m.updateMatrixWorld(true); } p.state = 'ready';
+      kit.place([]); p.kit = kit; p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = true; m.renderOrder ||= -1; /* 就在眼前，先画：被它挡住的不用再上色 */ root.add(m); m.updateMatrixWorld(true); } p.state = 'ready';
     } catch (e) { kit?.dispose?.(); if (stop.signal.aborted || dead) return; console.warn(`[3d] 高精度的「${piece.key}」没有取到，照用原来的：`, e?.message ?? e); p.state = 'failed'; p.tries++; }
   }
 
