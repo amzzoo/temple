@@ -125,7 +125,8 @@
 - 桑奇大塔 `sanchi`（#771，PROTOCOL 67）：祇园门外的大路往南（`shared/jeta.js` 的 `SOUTH`，设计），尽头的 `toSanchi` 带子过去；桑奇山路最南边的 `toJeta` 回来，落在祇园 `arrive.sanchi`。两处实际相距很远，连在一起是设计。消息格式没变。
 - 阿旃陀石窟 `ajanta`（#772，PROTOCOL 68）：莫高窟崖下的沙地往北沿着河多了一小段（`shared/mogao.js`，设计），尽头的 `toAjanta` 带子过去；阿旃陀谷口的 `toMogao` 回来，落在莫高窟 `arrive.ajanta`。消息格式没变。
 - 唐招提寺 `toshodaiji`（#777，PROTOCOL 69）：山水寺院佛塔正南的湖岸往水里伸出一小段（`shared/land.js` 的 `SAIL`，设计：鉴真渡海去的，所以从水边走），尽头的 `toToshodaiji` 带子过去；唐招提寺南大门外那条路最南边的 `toMountain` 回来，落在山水寺院 `arrive.toshodaiji`。消息格式没变。
-- 婆罗浮屠 `borobudur`（#778，PROTOCOL 70；69 留给唐招提寺）：桑奇西门外下山的路多了一段（`shared/sanchi.js`，设计），尽头的 `toBorobudur` 带子过去；婆罗浮屠东路的 `toSanchi` 回来，落在桑奇 `arrive.borobudur`。消息格式没变。
+- 婆罗浮屠 `borobudur`（#778，PROTOCOL 70）：桑奇西门外下山的路多了一段（`shared/sanchi.js`，设计），尽头的 `toBorobudur` 带子过去；婆罗浮屠东路的 `toSanchi` 回来，落在桑奇 `arrive.borobudur`。消息格式没变。
+- 泰国森林道场 `thaiforest`（#782，PROTOCOL 71）：竹林精舍佛像亭后面往北多了一小段小路（`shared/bamboo.js` 的 `NORTH`，设计），尽头的 `toThaiforest` 带子过去；森林南边的 `toBamboo` 回来，落在竹林 `arrive.thaiforest`。消息格式没变。
 - 飞（#713，PROTOCOL 49）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天、化乐天、他化自在天）可以用 `move{x, z, fly: true}` 直线飞到目的地，中间的障碍、断开的地面从上面过去，不检查；落脚的地方照旧要能站（不行回 `blocked`），这张图不能飞回 `nofly`。
   活动范围（#718）：地图可以写 `flyBounds`（多边形），没写就用 `walk` 的外框；范围外是远景，飞不进去。目的地在范围外，服务器拉回范围里离它最近、直线飞得到的落脚处（`flyLand()`，广播的是真正的落点）；目的地在范围里但直线会飞出范围（凹形的边界），回 `blocked`（`flyPath()`）。
   飞多高、飞不过去的高物（#716，PROTOCOL 52）：地图可以写 `flyHigh`（最高离地几米，没写是 `FLY_HIGH` 18；兜率天、化乐天、他化自在天 40）和 `flySolid: [{ x, z, r, r0?, low?, high, gap? }]`（圆柱或环，离地 `low` 到 `high` 米之间飞不过去；`gap: { a, hw, low }` 是环上朝 `a` 的门道，低于 `low` 可以过）。写了的图，`flyPath()` 照 `flyStep()` 一步一步算这条直线上每一处的高度，会撞上就回 `blocked`；高得过去就从上面过。没写的图照旧，中间的障碍一律不查。高度照样不进协议：服务器和浏览器用同一份算法（`flownAt()`），半路改目的地从此刻的高度接着算。

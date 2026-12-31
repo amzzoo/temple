@@ -27,6 +27,7 @@ import { buildSanchi, SANCHI_ID } from '../shared/sanchi.js';
 import { buildAjanta, AJANTA_ID } from '../shared/ajanta.js';
 import { buildToshodaiji, TOSHODAIJI_ID } from '../shared/toshodaiji.js';
 import { buildBorobudur, BOROBUDUR_ID } from '../shared/borobudur.js';
+import { buildThaiForest, THAI_ID } from '../shared/thaiforest.js';
 import { buildNirmanarati, NIRMANA_ID } from '../shared/nirmanarati.js';
 import { buildParanirmita, PARA_ID } from '../shared/paranirmita.js';
 import { Waitlist } from '../shared/waitlist.js';
@@ -215,7 +216,7 @@ export function start(opts = {}) {
   const metrics = createMetrics({ windowMs: int(env.METRICS_MS, WINDOW_MS), onRoll: (w, a, b) => opstats?.window(w, a, b) });
   setWorld({ courts: cfg.courts }); // 院落数（#73）：地图要在 Room 之前换好（入寺位置、物件、障碍）
   // 地图（#414 多地图 V1）：那烂陀寺（默认，跟着 WORLD 的院落数）和竹林精舍。opts.maps：测试换别的地图（{ id: world }，第一张是默认地图；world 是 null 就跟着 WORLD）
-  const room = new Room({ seats, actions, maps: opts.maps || { [DEFAULT_MAP]: null, [BAMBOO_ID]: buildBamboo(), [MOUNTAIN_ID]: buildMountain(), [SUMERU_ID]: buildSumeru(), [TRAYA_ID]: buildTrayastrimsa(), [YAMA_ID]: buildYama(), [NAGA_ID]: buildNaga(), [JETA_ID]: buildJeta(), [TUSHITA_ID]: buildTushita(), [GIJJHAKUTA_ID]: buildGijjhakuta(), [FOGUANG_ID]: buildFoguang(), [SAMYE_ID]: buildSamye(), [JINGSHANSONG_ID]: buildJingshansong(), [NIRMANA_ID]: buildNirmanarati(), [PARA_ID]: buildParanirmita(), [MOGAO_ID]: buildMogao(), [SONGYUE_ID]: buildSongyue(), [SANCHI_ID]: buildSanchi(), [AJANTA_ID]: buildAjanta(), [TOSHODAIJI_ID]: buildToshodaiji(), [BOROBUDUR_ID]: buildBorobudur() } });
+  const room = new Room({ seats, actions, maps: opts.maps || { [DEFAULT_MAP]: null, [BAMBOO_ID]: buildBamboo(), [MOUNTAIN_ID]: buildMountain(), [SUMERU_ID]: buildSumeru(), [TRAYA_ID]: buildTrayastrimsa(), [YAMA_ID]: buildYama(), [NAGA_ID]: buildNaga(), [JETA_ID]: buildJeta(), [TUSHITA_ID]: buildTushita(), [GIJJHAKUTA_ID]: buildGijjhakuta(), [FOGUANG_ID]: buildFoguang(), [SAMYE_ID]: buildSamye(), [JINGSHANSONG_ID]: buildJingshansong(), [NIRMANA_ID]: buildNirmanarati(), [PARA_ID]: buildParanirmita(), [MOGAO_ID]: buildMogao(), [SONGYUE_ID]: buildSongyue(), [SANCHI_ID]: buildSanchi(), [AJANTA_ID]: buildAjanta(), [TOSHODAIJI_ID]: buildToshodaiji(), [BOROBUDUR_ID]: buildBorobudur(), [THAI_ID]: buildThaiForest() } });
   // 入寺候补（#326，方案 A 第二段）：和 Room 存在同一个存档物件里（同一次 JSON.stringify，#315 7289532623 第 2 节第 1 点）；同一个 token 两边都有以 Room 为准（I4）
   const saved0 = store.load();
   room.restore(saved0);

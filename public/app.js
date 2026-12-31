@@ -18,6 +18,7 @@ import { elevation as sanchiHeight } from './shared/sanchi.js';
 import { elevation as ajantaHeight } from './shared/ajanta.js';
 import { elevation as toshoHeight } from './shared/toshodaiji.js';
 import { elevation as borobudurHeight } from './shared/borobudur.js';
+import { elevation as thaiForestHeight } from './shared/thaiforest.js';
 import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
 import { elevation as paraHeight } from './shared/paranirmita.js';
 import { findPath as trailPath } from './shared/room.js';
@@ -254,6 +255,7 @@ const REALMS = {
   ajanta: { elevation: (x, z) => ajantaHeight(x, z), load: () => import('./scene3d/ajanta-scene.js'), models: [] },
   toshodaiji: { elevation: (x, z) => toshoHeight(x, z), load: () => import('./scene3d/toshodaiji-scene.js'), models: [] },
   borobudur: { elevation: (x, z) => borobudurHeight(x, z), load: () => import('./scene3d/borobudur-scene.js'), models: [] },
+  thaiforest: { elevation: (x, z) => thaiForestHeight(x, z), load: () => import('./scene3d/thaiforest-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -273,7 +275,7 @@ const NEXT = {
   sanchi: { map: 'borobudur', near: (p) => p.x < -14 && Math.abs(p.z) < 16 }, // 西塔门外下山的路
   mogao: { map: 'ajanta', near: (p) => p.x < -20 && p.x > -45 && p.z < -8 }, // 崖下往北走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -127 }, // 出了善见城北门
-  bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
+  bamboo: ['jeta', 'gijjhakuta', 'thaiforest'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
   jeta: { map: 'sanchi', near: (p) => p.x > 50 && p.z > 2 }, // 门外往南的大路
   yama: { map: 'tushita', near: (p) => p.z < -110 }, // 到了最高的那片云
   tushita: { map: 'nirmanarati', near: (p) => p.x < -40 && p.z < -110 }, // 往西北的岛边走
