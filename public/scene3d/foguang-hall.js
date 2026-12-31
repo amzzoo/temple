@@ -174,8 +174,8 @@ export function chiwei() {
 // ---- 墙、台基、地、佛坛 ----
 export function masonry() {
   const b = new Batch(), plat = HALL.out, L = HX + plat, Zs = HZ + plat, wall = COLUMN - .42; reseed(12);
-  for (const s of [-1, 1]) { b.put(bx(2 * HX + 1, wall, 1, .04), 0x8c5e4d, place(0, wall / 2, s * HZ)); b.put(bx(2 * HX - .1, wall - .1, .04, 0), LIME, place(0, wall / 2, s * (HZ - .51))); } // 两山厚墙：外面土朱，里面白垩
-  b.put(bx(1, wall, 2 * HZ + .9, .04), 0x8c5e4d, place(HX, wall / 2, 0)); b.put(bx(.04, wall - .1, 2 * HZ - 1, 0), LIME, place(HX - .52, wall / 2, 0));
+  for (const s of [-1, 1]) { b.put(bx(2 * HX + .976, wall, 1, .04) /* 端面缩 1 厘米、后墙矮 1 厘米：转角上不叠在一个面 */, 0x8c5e4d, place(0, wall / 2, s * HZ)); b.put(bx(2 * HX - .1, wall - .1, .04, 0), LIME, place(0, wall / 2, s * (HZ - .51))); } // 两山厚墙：外面土朱，里面白垩
+  b.put(bx(1, wall - .012, 2 * HZ + .9, .04), 0x8c5e4d, place(HX, wall / 2 - .006, 0)); b.put(bx(.04, wall - .1, 2 * HZ - 1, 0), LIME, place(HX - .52, wall / 2, 0));
   for (const s of [-1, 1]) b.put(bx(.5, 1.32, END - .5, .03), BRICK, place(-HX, .66, s * (HZ + 2.5 * BAY) / 2));
   // 扇面墙：佛坛后面一道、两边折过来
   const x1 = END + .1, IZ = 2.5 * BAY; b.put(bx(.42, wall, 2 * IZ + .5, .03), LIME, place(x1 + .03, wall / 2, 0)); for (const s of [-1, 1]) b.put(bx(1.5 * END, wall * .62, .36, .03), LIME, place(END / 4, wall * .31, s * (IZ + .16)));

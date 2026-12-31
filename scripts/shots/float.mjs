@@ -276,7 +276,7 @@ export function analyse({ V, list }) {
     const min = r.kind === '闪' ? TOL.flickArea : TOL.gapArea; if (r.area < min || (r.kind === '闪' && hidden(r.p, r.N, r.A, r.B))) continue;
     const a = list[r.A], b = list[r.B];
     if (r.kind === '缝' && [a, b].some((c) => c.chain.some((s) => /silk|cloth|banner|drape|curtain|canopy/i.test(s)))) continue; // 一层一层的布，本来就贴着不挨着
-    out.push({ kind: r.kind, ids: [r.A], with: [r.B], name: a.name, other: b.name, inst: a.inst, at: r.p.map((x) => +x.toFixed(2)), by: r.kind === '闪' ? r.area : r.apart, score: r.kind === '闪' ? 12 * Math.min(r.area, 4) : 3 * Math.min(r.area, 4), note: r.kind === '闪' ? `和 ${b.name} 同面重叠 ${r.area.toFixed(2)} m²` : `和 ${b.name} 差 ${(r.apart * 1000).toFixed(1)} mm（对着 ${r.area.toFixed(2)} m²）` });
+    out.push({ kind: r.kind, ids: [r.A], with: [r.B], n: r.N.map((x) => +x.toFixed(2)), name: a.name, other: b.name, inst: a.inst, at: r.p.map((x) => +x.toFixed(2)), by: r.kind === '闪' ? r.area : r.apart, score: r.kind === '闪' ? 12 * Math.min(r.area, 4) : 3 * Math.min(r.area, 4), note: r.kind === '闪' ? `和 ${b.name} 同面重叠 ${r.area.toFixed(2)} m²` : `和 ${b.name} 差 ${(r.apart * 1000).toFixed(1)} mm（对着 ${r.area.toFixed(2)} m²）` });
   }
   return out.sort((a, b) => b.score - a.score);
 }

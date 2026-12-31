@@ -119,7 +119,7 @@ export function bandSide(i, k) {
   }
   // 阶梯和两边的墙：从外墙的脚到里面那一层的外沿
   const f = FLIGHTS[i + 2], a1 = b.foot + .185, a0 = b.back ?? inn - .06, mid = b.niche - CREST, Y = (a) => (a >= f.a1 ? f.y0 : a <= f.a0 ? f.y1 : f.y0 + (f.y1 - f.y0) * (f.a1 - a) / (f.a1 - f.a0));
-  flight(s, k, f, W, [.6, .82]); if (b.back !== null) cap(s, k, f.a0, a0, -W, W, f.y1, .72); if (i) cap(s, k, b.foot, f.a1, -W, W, f.y0, .55);
+  if (i) flight(s, k, f, W, [.6, .82]); /* 第一道的梯级石脚那一件已经画过（同一段 FLIGHTS[2]），再画会闪 */ if (b.back !== null) cap(s, k, f.a0, a0, -W, W, f.y1, .72); if (i) cap(s, k, b.foot, f.a1, -W, W, f.y0, .55);
   for (const h of [1, -1]) { const T0 = h * W; cheek(s, k, h * t0, a1, b.foot - .05, y, y, y + b.ledge, y + b.ledge, h, [.5, .5, .9, .9]); cheek(s, k, T0, a1, mid, Y(a1) - .3, Y(mid) - .3, y + b.ledge, y + b.ledge, -h, [.52, .6, .92, .92]); cheek(s, k, T0, mid, a0, Y(mid) - .3, Y(a0) - .3, top, top, -h, [.6, .55, 1, 1]); cap(s, k, a1, mid, T0, h * t0, y + b.ledge, .85); cap(s, k, edge, a0, T0, h * t0, top, 1);
     { const at = SIDE[k], n = at(1, 0), V = (d, t, q) => { const [x, z] = at(d, t); return [x, q, z]; }; s.quad([V(a1, T0, y), V(a1, h * t0, y), V(a1, h * t0, y + b.ledge), V(a1, T0, y + b.ledge)], [n[0], 0, n[1]], [[0, y], [1.1, y], [1.1, y + b.ledge], [0, y + b.ledge]], [.5, .5, .9, .9]); s.quad([V(mid + .3, T0, y + b.ledge), V(mid + .3, h * t0, y + b.ledge), V(mid + .3, h * t0, top), V(mid + .3, T0, top)], [n[0], 0, n[1]], [[0, 0], [1.1, 0], [1.1, 2], [0, 2]], [.7, .7, 1, 1]); cap(s, k, mid + .3, mid, T0, h * t0, top, 1); if (b.back !== null) s.quad([V(a0, T0, f.y1), V(a0, h * t0, f.y1), V(a0, h * t0, top), V(a0, T0, top)], [-n[0], 0, -n[1]], [[0, 0], [1.1, 0], [1.1, 2.7], [0, 2.7]], [.5, .5, .95, .95]); }
   }
