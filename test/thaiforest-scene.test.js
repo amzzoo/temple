@@ -52,13 +52,14 @@ test('镜头：在会堂里停在草顶底下；走在林里不会被掩着门�
 
 test('光柱落在照得到太阳、走得到的地方附近；没有人像、牌、灯具：材质只有这几种，名字里没有别的', () => {
   let U; built.root.traverse((o) => { U ??= o.material?.uniforms?.lightMap && o.material.uniforms; }); const s = shaftSpots({ light: U.lightMap.value }, false); assert.ok(s.length > 30); assert.ok(s.filter((q) => Math.hypot(q.x - 8, q.z - 4) < 17).length >= 8);
-  const names = new Set(); built.root.traverse((o) => { if (o.isMesh) names.add(o.name.replace(/[-\d]+$/, '').replace(/\d/, '')); }); assert.deepEqual([...names].sort(), ['bamboo', 'bamboo-leaf', 'crown', 'grass', 'kuti', 'land', 'latrines', 'palm', 'sala', 'sapling', 'sapling-leaf', 'shafts', 'shrub', 'sky', 'trunk', 'turf', 'water']);
+  const names = new Set(); built.root.traverse((o) => { if (o.isMesh) names.add(o.name.replace(/[-\d]+$/, '').replace(/\d/, '')); }); assert.deepEqual([...names].sort(), ['bamboo', 'bamboo-leaf', 'crown', 'grass', 'grass-fallen', 'kuti', 'land', 'latrines', 'palm', 'sala', 'sapling', 'sapling-leaf', 'shafts', 'shrub', 'sky', 'trunk', 'turf', 'water']);
 });
 
+const everywhere = []; for (let x = -64; x <= 64; x += 4) for (let z = -56; z <= 56; z += 4) if (walkable(x, z, w)) everywhere.push([x, z]); // 走得到的每一处都量：只挑几个点会漏掉最多的地方
 test('跑得动：全部都算进去，绘制次数、三角面都在上限以内；不下载；着色器里没有实时影子；离开时放干净', async () => {
   for (const [lowPower, most] of [[false, 320000], [true, 200000]]) {
     const r = { shadowMap: { enabled: true }, toneMapping: 1, toneMappingExposure: 2 }, scene = new T.Scene(), b = await buildScene({ scene, renderer: r, lowPower }); let worst = 0, draws = 0;
-    for (const [x, z] of [[15.2, 49.4], [8, 5], [0, 0], toWorld(KUTIS[0], 0, 0), [-24, 34.6], [-28, -36], [26, -31], [60, 20]]) { b.update(1000, new T.Vector3(x, 2, z)); let tris = 0, n = 0; b.root.traverse((o) => { if (!(o.isMesh || o.isPoints) || !o.visible) return; n++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); worst = Math.max(worst, tris); draws = Math.max(draws, n); }
+    for (const [x, z] of [[15.2, 49.4], [8, 5], [0, 0], toWorld(KUTIS[0], 0, 0), [-24, 34.6], [-28, -36], [26, -31], [60, 20], ...everywhere]) { b.update(1000, new T.Vector3(x, 2, z)); let tris = 0, n = 0; b.root.traverse((o) => { if (!(o.isMesh || o.isPoints) || !o.visible) return; n++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); worst = Math.max(worst, tris); draws = Math.max(draws, n); }
     console.log(`${lowPower ? '手机' : '一般'}：最多 ${draws} 次、${Math.round(worst)} 面`); assert.ok(draws <= 70); assert.ok(worst <= most, String(worst));
     const all = new Set(), freed = new Set(); b.root.traverse((o) => { for (const q of [o.geometry, o.material]) if (q) { all.add(q); q.addEventListener('dispose', () => freed.add(q)); } });
     b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size); assert.deepEqual(r, { shadowMap: { enabled: true }, toneMapping: 1, toneMappingExposure: 2 });
@@ -82,6 +83,13 @@ test('着色器：# 开头的行后面不接别的，没有两个减号连着，
     }
     const out = new Set(given(m.vertexShader, 'varying')); for (const v of given(m.fragmentShader, 'varying')) assert.ok(out.has(v), `${m.name} ${v}`);
   }
+});
+
+test('禾草连成片、不发荧光；草脚暗、有落叶；檐只在真的挡住人的地方打网点', () => {
+  const p = plan(false), near = p.grass.map((a) => Math.min(...[...p.grass, ...p.turf].filter((b) => b !== a && Math.abs(b.x - a.x) < 3 && Math.abs(b.z - a.z) < 3).map((b) => Math.hypot(b.x - a.x, b.z - a.z)), 9)).sort((a, b) => a - b); assert.ok(near[Math.floor(near.length * .9)] < 1.2, String(near[Math.floor(near.length * .9)])); // 十丛里九丛，一米二以内有别的草
+  let grass = null; built.root.traverse((o) => { if (o.name === 'grass') grass = o; }); const c = grass.geometry.attributes.color, y = grass.geometry.attributes.position, tint = grass.instanceColor.array; for (let i = 0; i < c.count; i++) if (y.getY(i) < .1) assert.ok(c.getZ(i) === 0 && c.getX(i) < .25); for (let i = 0; i < grass.count * 3; i += 3) assert.ok(tint[i + 2] > .75 * tint[i + 1]);
+  // 着色器里那个锥：离镜头到人的线 .8 米（檐在半路上）不打；正挡在线上的打
+  const s = grass.material.fragmentShader; assert.match(s, /length\(o\.xz\)\/\(\.50\*t\+\.05\)/); assert.ok(.8 / (.98 * .5 + .05) > 1.22); assert.doesNotMatch(s, /1\.05\+g\*1\.1/);
 });
 
 test('不立牌：场景文件里没有写字的贴图；文档列着哪些是设计', () => {

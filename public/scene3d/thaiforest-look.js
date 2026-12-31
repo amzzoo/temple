@@ -3,7 +3,7 @@
 // 贴图全部是程序算的，不下载。
 import * as T from '../vendor/three.module.min.js';
 import { noise, fbm, smooth, rnd, reseed, span } from './foguang-kit.js';
-import { DOTS, PEEK, SWAP_FRAG, SWAP_VERT } from './near-far.js';
+import { DOTS, SWAP_FRAG, SWAP_VERT } from './near-far.js';
 import { toSand, toTrail, toWalk, HALL, KUTI, KUTIS, LATRINES, HALL_POSTS, TREES, toWorld } from '../shared/thaiforest.js';
 
 const { sin, cos, PI, abs, min, max, hypot, floor } = Math, clamp = (v) => max(0, min(1, v)), glsl = (hex) => { const c = new T.Color(hex); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, f3 = (v) => v.toFixed(3);
@@ -90,6 +90,15 @@ function* light() {
 }
 export function* textures(low = false) { const a = yield* stuff(), b = yield* earth(), c = yield* leaves(), d = yield* light(); return { stuff: a, earth: b, leaf: c, light: d }; }
 // 站在这里照得到多少太阳：访客的亮暗、光柱放在哪里都问它
+// 草丛底下一圈暗：画进同一张图的影子里，挨着的几丛连成一片。list：[{x, z, s}]，r 多大、k 多暗。要在图送进显卡以前
+export function* stain(t, list, r, k) {
+  const { data, n } = t.userData; let c = 0;
+  for (const q of list) {
+    const R = r * q.s * n / SIZE, X = (q.x + SIZE / 2) / SIZE * n - .5, Y = (q.z + SIZE / 2) / SIZE * n - .5;
+    for (let j = max(0, floor(Y - R)); j <= min(n - 1, Y + R); j++) for (let i = max(0, floor(X - R)); i <= min(n - 1, X + R); i++) { const d = smooth(R, R * .25, hypot(i - X, j - Y) * (.85 + .3 * noise(i * .9, j * .9))), a = (j * n + i) * 4 + 1; if (d > 0) data[a] = max(min(data[a], 92), data[a] * (1 - k * d)); }
+    if (++c % 60 === 59) yield;
+  }
+}
 export const sunAt = (t, x, y, z) => { const { data, n } = t.userData, i = floor((x - DX * y + SIZE / 2) / SIZE * n), j = floor((z - DZ * y + SIZE / 2) / SIZE * n); return i < 0 || j < 0 || i >= n || j >= n ? 0 : data[(j * n + i) * 4] / 255 * (y < 2 ? data[(j * n + i) * 4 + 1] / 255 : 1); };
 
 // 屋顶盖住的一片：檐口高、脊高，东西、南北各多宽
@@ -102,6 +111,9 @@ export const HAZE = 0x9db4a4, GLOW = 0xf6dca2, DEEP = 0x4f6a5c;
 export const uniforms = (tex) => ({ stuffMap: { value: tex.stuff }, earthMap: { value: tex.earth }, leafMap: { value: tex.leaf }, lightMap: { value: tex.light }, tick: { value: 0 }, peek: { value: new T.Vector4(0, 0, 0, 0) } });
 export const LIGHT = { sun: [3.5, 2.75, 1.66], sky: [.50, .66, .66], bounce: [.19, .20, .10] };
 const ROOFS = roofs(), v3 = (a) => `vec3(${a.map(f3).join()})`, v4 = (r) => `vec4(${[r.x, r.z, r.hx, r.hz].map(f3).join()})`;
+// 镜头和人之间的东西：只挖开真的挡住人的那一块（从镜头张开、到人身上刚好一个人大的锥），边上一窄圈网点；贴着镜头的也化掉。peek.w 开多大：1 是一个人，在茅篷里大一些
+const PEEK = `if(peek.w>.5){ vec3 ab=peek.xyz-cameraPosition, ap=wpos-cameraPosition; float t=dot(ap,ab)/dot(ab,ab), g=${DOTS};
+      if(t>0.&&t<.9){ vec3 o=ap-ab*t; if(length(vec2(length(o.xz)/(.50*t+.05),o.y/(.98*t+.05)))<peek.w*(1.+.22*g)) discard; } if(length(ap)<.45+.35*g) discard; }\n`;
 const COMMON = `
 const vec3 SUN=vec3(${[SUN.x, SUN.y, SUN.z].map(f3).join()}), HAZE=${glsl(HAZE)}, GLOW=${glsl(GLOW)}, DEEP=${glsl(DEEP)}, SUNLIGHT=${v3(LIGHT.sun)}, SKY=${v3(LIGHT.sky)}, BOUNCE=${v3(LIGHT.bounce)};
 // 雾：越低越浓，往太阳那边金，背着太阳青
@@ -165,13 +177,13 @@ export function materials(U, low) {
       gl_FragColor=vec4(mix(c,air(-V),haze(wpos,dist)),1.); ${END}`);
   // 叶：颜色大多在顶点上算好，每一点只取一次图。color：红 深浅（在冠里面就暗）、绿 冷暖、蓝 迎着太阳的多少；flex 随风动多少
   const leaf = make('leaf', `attribute float flex; uniform float tick; uniform sampler2D lightMap; varying vec2 vUv; varying vec3 wpos,lit,back,fogc; varying vec2 far; ${SWAP_VERT.head} ${COMMON}
-    void main(){ vec3 p=position; ${AT} n=normalize(n); float a=wpos.x*.31+wpos.z*.23; q.xyz+=flex*vec3(sin(tick*.9+a),.45*sin(tick*1.3+a*1.7),cos(tick*.7+a*1.3))*.045; wpos=q.xyz; ${SWAP_VERT.body}
+    void main(){ vec3 p=position; ${AT} n=normalize(n); float a=wpos.x*.31+wpos.z*.23; q.xyz+=max(0.,flex)*vec3(sin(tick*.9+a),.45*sin(tick*1.3+a*1.7),cos(tick*.7+a*1.3))*.045; wpos=q.xyz; ${SWAP_VERT.body}
       vec3 col=color; float warm=col.g; vec3 tone=vec3(1.);
       #ifdef USE_INSTANCING_COLOR
         tone=instanceColor;
       #endif
-      vec3 green=mix(vec3(.052,.115,.052),vec3(.185,.235,.040),warm)*tone, thru=mix(vec3(.20,.42,.07),vec3(.62,.66,.09),warm)*tone;
-      vec3 toCam=cameraPosition-wpos; float d=length(toCam); vec3 V=toCam/d; float sun=wpos.y<7.?texture2D(lightMap,sunUv(wpos)).r:col.b*(.35+.65*smoothstep(.40,.62,fract(sin(dot(floor(wpos.xz*.45),vec2(12.9,78.2)))*43758.5)));
+      vec3 green=mix(vec3(.052,.115,.052),vec3(.185,.235,.040),warm)*tone, thru=mix(vec3(.20,.42,.07),vec3(.62,.66,.09),warm)*tone; if(flex<0.){ green=mix(vec3(.15,.075,.030),vec3(.40,.235,.085),warm); thru=green*.4; } // 负的是落在草脚的枯叶
+      vec3 toCam=cameraPosition-wpos; float d=length(toCam); vec3 V=toCam/d; float sun=wpos.y<7.?texture2D(lightMap,sunUv(wpos)).r*col.b:col.b*(.35+.65*smoothstep(.40,.62,fract(sin(dot(floor(wpos.xz*.45),vec2(12.9,78.2)))*43758.5)));
       float face=dot(n,SUN); lit=green*(mix(BOUNCE,SKY,.5+.5*n.y)*(.36+.86*col.r)+SUNLIGHT*sun*(.20+.80*max(0.,face))*.8); back=thru*(SUNLIGHT*sun*(.16+.60*pow(max(0.,-dot(V,SUN)),3.))+SKY*(.20+.55*smoothstep(-.1,-.9,V.y))*col.r); // 透过来的光：迎着太阳看、抬头看最亮
       vUv=uv; fogc=air(-V); far=vec2(haze(wpos,d),mix(.46,.42,smoothstep(8.,60.,d))); gl_Position=projectionMatrix*viewMatrix*q; }`,
   `uniform sampler2D leafMap; varying vec2 vUv; varying vec3 wpos,lit,back,fogc; varying vec2 far; ${SWAP_FRAG.head}

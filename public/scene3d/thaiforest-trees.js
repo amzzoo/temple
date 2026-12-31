@@ -30,9 +30,9 @@ function tube(m, line, seg, color, kind, { swell = null, tile = 1, cap = false }
   if (cap) { const r = rows[rows.length - 1]; for (let k = 1; k < seg - 1; k++) m.ix.push(r[0], r[k], r[k + 1]); }
 }
 // 一片枝叶：贴图里的一格，底边正中在 at，朝 dir 伸出 size，面朝 face；folds 片数（弯的）。c：[深浅, 冷暖, 迎光]
-function card(m, cell, at, dir, face, size, wide, c, { folds = 1, droop = 0, flex = 1, normal = null, crop = 1 } = {}) {
+function card(m, cell, at, dir, face, size, wide, c, { folds = 1, droop = 0, flex = 1, normal = null, crop = 1, root = 0 } = {}) {
   const u0 = (cell & 3) / 4 + .004, v0 = (cell >> 2) / 2 + .006, du = .242, dv = .488 * crop, side = V().crossVectors(dir, face).normalize(), out = V().crossVectors(side, dir).normalize(), rows = [];
-  for (let i = 0; i <= folds; i++) { const t = i / folds, p = at.clone().addScaledVector(dir, size * t).addScaledVector(UP, -droop * size * t * t), n = normal || out; rows.push([-1, 1].map((s) => m.v(p.clone().addScaledVector(side, s * wide / 2), n, u0 + (s + 1) / 2 * du, v0 + t * dv, [c[0] * (.72 + .28 * t), c[1], c[2]], flex * (.35 + .65 * t)))); }
+  for (let i = 0; i <= folds; i++) { const t = i / folds, p = at.clone().addScaledVector(dir, size * t).addScaledVector(UP, -droop * size * t * t), n = normal || out; rows.push([-1, 1].map((s) => m.v(p.clone().addScaledVector(side, s * wide / 2), n, u0 + (s + 1) / 2 * du, v0 + t * dv, root ? [c[0] * (root + (1 - root) * t), c[1] * (.4 + .6 * t), c[2] * t] : [c[0] * (.72 + .28 * t), c[1], c[2]], flex * (.35 + .65 * t)))); }
   for (let i = 1; i <= folds; i++) { const [a, b] = rows[i - 1], [d, e] = rows[i]; m.ix.push(a, b, d, b, e, d); }
 }
 
@@ -57,7 +57,7 @@ export function trunk(kind, near, low = false) {
 }
 export function crown(kind, near, low = false) {
   const s = SPEC[kind], m = new Mesh(), mid = V(0, s.h * (s.free + 1.02) / 2, 0), tall = s.h * (1.04 - s.free) / 2; reseed(500 + kind * 31 + (near ? 1 : 0));
-  const per = near ? (low ? 15 : 24) : low ? 7 : 10, size = s.card * (near ? (low ? 1.2 : 1) : low ? 1.6 : 1.5);
+  const per = near ? (low ? 15 : 24) : low ? 7 : 9, size = s.card * (near ? (low ? 1.2 : 1) : low ? 1.6 : 1.56);
   for (const l of limbs(s)) for (let i = 0; i < per; i++) {
     const at = l.mid.clone().lerp(l.to, span(-.15, 1.05)), a = rnd() * 2 * PI, q = span(-.35, .95), ball = V(cos(a) * (1 - .3 * abs(q)), q, sin(a) * (1 - .3 * abs(q))); at.addScaledVector(ball, span(.15, near ? 1.15 : .9) * (s.h > 20 ? 1 : .7));
     const dir = V(cos(l.a) * .55, .1, sin(l.a) * .55).add(ball).add(V(span(-.4, .4), span(-.55, .35), span(-.4, .4))).normalize(), face = V(span(-.7, .7), 1, span(-.7, .7)).normalize(); // 叶大致是平铺着接光的
@@ -75,13 +75,24 @@ export function sapling() {
 export function shrub() { const m = new Mesh(); reseed(62); for (let i = 0; i < 15; i++) { const a = i * 2.39996, up = span(.35, 1.4), d = V(cos(a), up, sin(a)).normalize(), l = span(.62, .95); card(m, i % 4 === 3 ? CELL.shorea : CELL.shrub, V(cos(a) * .12, i % 3 * .16, sin(a) * .12), d, V(-cos(a) * up, 1, -sin(a) * up).normalize(), l, l, [.5 + .4 * (up / 1.4), .42 + span(-.2, .25), 1], { folds: 2, droop: .22 }); } return m.build('flex'); }
 // 小棕榈：没有干，羽片从地面张开、弯下来
 export function palm() { const m = new Mesh(); reseed(63); for (let i = 0; i < 13; i++) { const a = i * 2.39996, up = .55 + 1.5 * (1 - i / 13), d = V(cos(a), up, sin(a)).normalize(), l = span(1.15, 1.6); card(m, CELL.palm, V(cos(a) * .05, .02, sin(a) * .05), d, V(-cos(a) * up, 1, -sin(a) * up).normalize(), l, l * .62, [.6 + .3 * (up / 2), .42 + span(-.12, .22), 1], { folds: 4, droop: .55 }); } return m.build('flex'); }
-export function grass(cell, blades, h, w, hue) { const m = new Mesh(); reseed(64 + cell); for (let i = 0; i < blades; i++) { const a = i / blades * PI + span(-.2, .2), d = V(span(-.14, .14), 1, span(-.14, .14)).normalize(), f = V(sin(a), .1, cos(a)); card(m, cell, V(span(-.08, .08), -.03, span(-.08, .08)), d, f, h * span(.85, 1.1), w, [.75, hue + span(-.12, .16), 1], { normal: V(f.x * .4, .9, f.z * .4).normalize(), flex: 1.4 }); } return m.build('flex'); }
+// 草：一片一片错开长，有高有矮，不聚在一个点上；草脚暗、照不到太阳，草尖才亮
+export function grass(cell, blades, h, w, hue, wide) {
+  const m = new Mesh(); reseed(64 + cell);
+  for (let i = 0; i < blades; i++) { const a = i * 2.39996 + span(-.3, .3), r = wide * ((i + .3) / blades) ** .6, b = i * 1.9 + span(-.3, .3), d = V(cos(a) * r * .35 + span(-.12, .12), 1, sin(a) * r * .35 + span(-.12, .12)).normalize(), f = V(sin(b), .1, cos(b)); card(m, cell, V(cos(a) * r, -.06, sin(a) * r), d, f, h * span(.72, 1.1) * (1 - .35 * r / wide), w * span(.85, 1.1), [.72, hue + span(-.12, .14), 1], { normal: V(f.x * .4, .9, f.z * .4).normalize(), flex: 1.4, root: .22 }); }
+  return m.build('flex');
+}
+// 草脚的几片落叶：平贴着地，枯的（flex 是负的）。贴图上取一小块不透明的，叶形是几何
+export function fallen(n) {
+  const m = new Mesh(); reseed(77); const u = .5 / 4, v = .5 + .02;
+  for (let i = 0; i < n; i++) { const a = i * 2.39996, r = .22 + .62 * ((i + .5) / n) ** .5, b = rnd() * 6.28, l = span(.07, .12), w = l * span(.34, .5), at = V(cos(a) * r, .045 + span(0, .02), sin(a) * r), d = V(cos(b), span(-.1, .2), sin(b)), e = V(-sin(b), span(-.25, .25), cos(b)), c = [span(.5, .95), rnd(), 1], N = V(span(-.2, .2), 1, span(-.2, .2)).normalize(), k = [[-l, 0], [0, -w], [l, 0], [0, w]].map(([p, q]) => m.v(at.clone().addScaledVector(d, p).addScaledVector(e, q), N, u, v, c, -1)); m.ix.push(k[0], k[1], k[2], k[0], k[2], k[3]); }
+  return m.build('flex');
+}
 // 细竹：一丛十几根，往外弯，叶在上半截
 export function bamboo(near) {
   const m = new Mesh(), w = new Mesh(); reseed(65); const n = near ? 14 : 7;
   for (let i = 0; i < n; i++) { const a = i * 2.39996, r = .12 + .42 * ((i + .5) / n) ** .5, h = span(5.2, 8.2), lean = span(.5, 1.7), P = (t) => V(cos(a) * (r + lean * t ** 2.3), h * t * (1 - .10 * t * t), sin(a) * (r + lean * t ** 2.3)), hue = span(.75, 1.15);
     tube(w, [0, .3, .6, .82, 1].map((t) => [P(t), .032 * (1 - .8 * t) + .003]).filter((_, j) => near || j !== 1 && j !== 3), near ? 5 : 3, [.20 * hue, .23 * hue, .075 * hue], KIND.bamboo);
-    for (let k = 0; k < (near ? 11 : 8); k++) { const t = span(.34, 1.02), b = rnd() * 2 * PI, d = V(cos(a) * .5 + cos(b), span(-.35, .5), sin(a) * .5 + sin(b)).normalize(), l = span(.95, 1.5) * (near ? 1 : 1.45); card(m, CELL.bamboo, P(min(1, t)), d, V(span(-.6, .6), 1, span(-.6, .6)).normalize(), l, l * .9, [.45 + .5 * t, .62 + span(-.2, .3), t], { folds: near ? 2 : 1, droop: .4 }); } }
+    for (let k = 0; k < (near ? 11 : 8); k++) { const t = span(.34, 1.02), b = rnd() * 2 * PI, d = V(cos(a) * .5 + cos(b), span(-.35, .5), sin(a) * .5 + sin(b)).normalize(), l = span(.95, 1.5) * (near ? 1 : 1.45); card(m, CELL.bamboo, P(min(1, t)), d, V(span(-.6, .6), 1, span(-.6, .6)).normalize(), l, l * .9, [.45 + .5 * t, .62 + span(-.2, .3), 1], { folds: near ? 2 : 1, droop: .4 }); } }
   return { stem: w.build('kind'), leaf: m.build('flex') };
 }
 
@@ -98,8 +109,14 @@ export function* planting(low) {
   yield* spot(190 * k, 'sapling', 1.0, (x, z, _d, r) => (patch(x + 40, z) > .42 ? .45 + .85 * r() * r() : 0));
   yield* spot(430 * k, 'shrub', .9, (x, z, _d, r) => { const e = edge(x, z); return e > -1 || patch(x, z + 60) > .45 ? (.6 + .7 * r()) * (e > -2 ? 1.6 : 1) : 0; });
   yield* spot(230 * k, 'palm', .75, (x, z, _d, r) => (patch(x + 90, z + 20) > .40 ? .55 + .6 * r() : 0));
-  yield* spot(1500 * k, 'grass', .45, (x, z, _d, r) => (patch(x * 1.7, z * 1.7 + 30) > .44 ? .5 + .7 * r() : 0));
-  yield* spot(2300 * k, 'turf', .10, (x, z, d, r) => (d < 2.2 && r() < .75 || patch(x * 1.4 + 70, z * 1.4) > .46 ? .55 + .6 * r() : 0));
+  // 禾草连成片：同一片里中间密而高、边上疏而矮，矮草从边上漫出去；片和片之间就是落叶地
+  const drift = (x, z) => .72 * noise(x * .085 + 9, z * .085 + 38) + .28 * noise(x * .27 + 4, z * .27);
+  let c = 0; for (const [key, n, a, b, room] of [['grass', 1, .5, 1.0, .5], ['turf', 3, .5, 1.5, .3]]) for (const q of [...out.shrub, ...out.palm]) { // 灌木、棕榈脚边也有草，不是一棵一棵站在空地上
+    for (let i = 0; i < n * (low ? .7 : 1); i++) { const w = rand() * 6.28, d = (a + (b - a) * rand()) * q.s, x = q.x + cos(w) * d, z = q.z + sin(w) * d; if (toSand(x, z) < room || toTrail(x, z) < room + .7 || inHut(x, z)) continue; out[key].push({ x, z, y: land(x, z) - .02, s: .45 + .45 * rand(), turn: rand() * 6.28, tone: rand() }); }
+    if (++c % 40 === 39) yield;
+  }
+  yield* spot(2900 * k, 'grass', .7, (x, z, _d, r) => { const d = smooth(.41, .56, drift(x, z)); return r() < d ? .42 + .55 * d * (.55 + .6 * r()) : 0; }, 40);
+  yield* spot(3000 * k, 'turf', .3, (x, z, d, r) => { const e = smooth(.35, .50, drift(x, z)); return r() < e * .8 || d < 1.6 && r() < .12 ? .6 + .6 * r() : 0; }, 30);
   return out;
 }
 
@@ -122,12 +139,14 @@ export function* grow(stand, mat, low, p) {
   const refs = SPEC, scale = (q) => { const s = refs[q.kind]; return [q.r / s.r, q.h / s.h, q.r / s.r]; };
   for (let k = 0; k < 3; k++) {
     const list = p.trees.filter((t) => t.kind === k), opt = { scale, lean: .012, hue: (c, q, i) => { const v = .78 + .44 * ((i * .618) % 1); c.setRGB(v * (.94 + .14 * ((i * .37) % 1)), v, v * (1.04 - .16 * ((i * .37) % 1))); } };
-    stand.add(`trunk${k}`, list, [{ geometry: trunk(k, true, low), material: mat.solid, side: -1 }, { geometry: trunk(k, false, low), material: mat.solid, side: 1 }], low ? 14 : 20, { ...opt, late: 60 }); yield;
-    stand.add(`crown${k}`, list, [{ geometry: crown(k, true, low), material: mat.leaf, side: -1 }, { geometry: crown(k, false, low), material: mat.leaf, side: 1 }], low ? 12 : 21, { ...opt, scale: (q) => { const [a, b] = scale(q), w = .55 + .45 * a; return [w, b, w]; }, late: 200, hue: (c, q, i) => { const v = .70 + .55 * ((i * .618 + .2) % 1), t = TONE[k], w = (i * .755) % 1; c.setRGB(v * t[0] * (.86 + .34 * w), v * t[1], v * t[2] * (1.12 - .3 * w)); } }); yield;
+    stand.add(`trunk${k}`, list, [{ geometry: trunk(k, true, low), material: mat.solid, side: -1 }, { geometry: trunk(k, false, low), material: mat.solid, side: 1 }], low ? 14 : 18, { ...opt, late: 60 }); yield;
+    stand.add(`crown${k}`, list, [{ geometry: crown(k, true, low), material: mat.leaf, side: -1 }, { geometry: crown(k, false, low), material: mat.leaf, side: 1 }], low ? 12 : 18.5, { ...opt, scale: (q) => { const [a, b] = scale(q), w = .55 + .45 * a; return [w, b, w]; }, late: 200, hue: (c, q, i) => { const v = .70 + .55 * ((i * .618 + .2) % 1), t = TONE[k], w = (i * .755) % 1; c.setRGB(v * t[0] * (.86 + .34 * w), v * t[1], v * t[2] * (1.12 - .3 * w)); } }); yield;
   }
   const even = (q) => [q.s, q.s, q.s], green = (a, b) => (c, q) => { const v = .72 + .5 * q.tone, w = (q.tone * 7.3) % 1; c.setRGB(v * (a + .3 * w), v, v * (b - .25 * w)); };
   const b = bamboo(true), f = bamboo(false), reach = low ? 10 : 18; yield; stand.add('bamboo', p.bamboo, [{ geometry: b.stem, material: mat.solid, side: -1 }, { geometry: f.stem, material: mat.solid, side: 1 }], reach, { scale: even, hue: green(.9, 1), late: 260 }); stand.add('bamboo-leaf', p.bamboo, [{ geometry: b.leaf, material: mat.leaf, side: -1 }, { geometry: f.leaf, material: mat.leaf, side: 1 }], reach, { scale: even, hue: green(.95, .95), late: 260 }); yield;
-  const s = sapling(); stand.add('sapling', p.sapling, [{ geometry: s.stem, material: mat.solid, side: -1 }], low ? 24 : 46, { scale: even, hue: green(.9, 1), late: 320 }); stand.add('sapling-leaf', p.sapling, [{ geometry: s.leaf, material: mat.leaf, side: -1 }], low ? 30 : 60, { scale: even, hue: green(.9, 1), late: 320 }); yield;
-  stand.add('shrub', p.shrub, [{ geometry: shrub(), material: mat.leaf, side: -1 }], low ? 34 : 64, { scale: even, hue: green(.8, 1.1), late: 360 }); stand.add('palm', p.palm, [{ geometry: palm(), material: mat.leaf, side: -1 }], low ? 26 : 46, { scale: even, hue: green(.88, .95), late: 360 }); yield;
-  stand.add('grass', p.grass, [{ geometry: grass(CELL.grass, 3, .95, .8, .58), material: mat.leaf, side: -1 }], low ? 20 : 38, { scale: even, hue: green(1, .85), late: 400 }); stand.add('turf', p.turf, [{ geometry: grass(CELL.turf, 2, .34, .62, .5), material: mat.leaf, side: -1 }], low ? 13 : 25, { scale: even, hue: green(.95, .9), late: 400 });
+  const s = sapling(); stand.add('sapling', p.sapling, [{ geometry: s.stem, material: mat.solid, side: -1 }], low ? 24 : 46, { scale: even, hue: green(.9, 1), late: 320 }); stand.add('sapling-leaf', p.sapling, [{ geometry: s.leaf, material: mat.leaf, side: -1 }], low ? 30 : 50, { scale: even, hue: green(.9, 1), late: 320 }); yield;
+  const straw = (c, q) => { const v = .74 + .34 * q.tone, w = (q.tone * 7.3) % 1; c.setRGB(v * (1.06 + .34 * w), v, v * (1.25 - .4 * w)); }, soft = (f) => (c, q) => { f(c, q); const g = (c.r + c.g + c.b) / 3; c.setRGB(.82 * (c.r * .8 + g * .2), .82 * (c.g * .8 + g * .2), .82 * (c.b * .8 + g * .2) * 1.15); }; // 禾草：灰一点的橄榄绿
+  stand.add('shrub', p.shrub, [{ geometry: shrub(), material: mat.leaf, side: -1 }], low ? 34 : 54, { scale: even, hue: soft(green(.8, 1.1)), late: 360 }); stand.add('palm', p.palm, [{ geometry: palm(), material: mat.leaf, side: -1 }], low ? 26 : 46, { scale: even, hue: soft(green(.88, .95)), late: 360 }); yield;
+  stand.add('grass', p.grass, [{ geometry: grass(CELL.grass, low ? 4 : 5, .92, .85, .40, .48), material: mat.leaf, side: -1 }], low ? 20 : 34, { scale: even, hue: straw, late: 400 }); stand.add('turf', p.turf, [{ geometry: grass(CELL.turf, low ? 3 : 4, .44, .78, .40, .44), material: mat.leaf, side: -1 }], low ? 13 : 22, { scale: even, hue: straw, late: 400 });
+  stand.add('grass-fallen', p.grass, [{ geometry: fallen(low ? 4 : 6), material: mat.leaf, side: -1 }], low ? 9 : 13, { scale: even, hue: straw, late: 420 });
 }
