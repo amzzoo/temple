@@ -78,3 +78,14 @@ test('跑得动：连镜头外的都算进去，绘制次数和三角面都在�
     b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
   }
 });
+
+test('塔里的壁画：说明只在走进塔里时浮出（飞在上面不算），「天」那一幅前面另说空座；两档图都在，手机的小', async () => {
+  const { noteAt, createNote, FILES, SHOW_MS } = await import('../public/scene3d/yama-mural.js'), { statSync } = await import('node:fs'), y = LANDS.stupa.y + 1, at = (x, z, h = y) => ({ x: STUPA.x + x, y: h, z: STUPA.z + z });
+  assert.equal(noteAt(at(0, 9)), null); assert.equal(noteAt(at(0, 0, y + 22)), null); assert.equal(noteAt(at(0, 0)), 'wall'); assert.equal(noteAt(at(-4, 2)), 'wall'); assert.equal(noteAt(at(4, 2)), 'heaven');
+  const node = () => ({ style: {}, children: [], on: false, classList: { add() { this.at.on = true; }, remove() { this.at.on = false; } }, setAttribute() {}, append(...n) { this.children.push(...n); }, remove() { this.gone = true; }, get offsetWidth() { return 0; } });
+  const made = [], doc = { documentElement: { lang: 'zh-Hans' }, head: node(), body: node(), createElement: () => { const n = node(); n.classList.at = n; made.push(n); return n; } }, note = createNote(doc);
+  note.update(0, at(0, 9)); assert.equal(made.length, 0); note.update(1000, at(0, 0)); const box = doc.body.children[0]; assert.ok(box.on); assert.match(box.children[0].textContent, /如镜相似/); assert.match(box.children[1].textContent, /正法念处经.*卷四十七/);
+  note.update(2000, at(4, 2)); assert.match(box.children[0].textContent, /如镜相似/); note.update(5000, at(4, 2)); assert.match(box.children[0].textContent, /释迦牟尼佛.*空座/); note.update(5001 + SHOW_MS, at(4, 2)); assert.ok(!box.on);
+  note.update(30000, at(0, 0)); assert.ok(!box.on); note.dispose(); assert.ok(box.gone);
+  const kb = (f) => statSync(new URL('../public/' + f, import.meta.url)).size / 1024; assert.ok(kb(FILES.full) < 720 && kb(FILES.half) < 280);
+});

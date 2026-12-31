@@ -53,6 +53,10 @@ def flame(w, x, y, h, lean=0., c=('rust', 'red', 'flame', 'gold')):   # 火：�
         q = 1 - k * .23; a = h * q; b = a * .27; p = [[x, y], [x - b, y - a * .16], [x - b * .92 + lean * a * .2, y - a * .42], [x - b * .2 + lean * a * .5, y - a * .62], [x - b * .35 + lean * a * .8, y - a * .82], [x + lean * a, y - a], [x + b * .3 + lean * a * .75, y - a * .72], [x + b * .95 + lean * a * .4, y - a * .5], [x + b * 1.02, y - a * .2]]; w.blob(p, cc)
     b = h * .27; w.line(spline([[x - b, y - h * .16], [x - b * .92 + lean * h * .2, y - h * .42], [x - b * .2 + lean * h * .5, y - h * .62], [x - b * .35 + lean * h * .8, y - h * .82], [x + lean * h, y - h]]), .6, 'gold')
 
+def tongue(w, p, t, c=('rust', 'red', 'flame', 'gold')):             # 一缕长火，顺着风：p 从根到尖
+    q = spline(p, n=12); n = np.gradient(q, axis=0); n = np.stack([-n[:, 1], n[:, 0]], 1); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-6; k = np.linspace(0, 1, len(q))[:, None]; q = q + n * np.sin(k * 9) * t * .35 * k
+    for i, cc in enumerate(c): m = int(len(q) * (1 - i * .16)); w.line(q[:m], np.array([.55, 1, .8, .5, .25, .02]) * t * (1 - i * .24), cc)
+    w.line(q, .45, 'gold', .8)
 def hall(w, x, y, s, wall='white', roof=('blue', 'sky'), n=4, tiers=1):    # 殿：台基、红柱、圆拱的顶、金刹
     for t in range(tiers):
         q = s * (1 - .34 * t); b = y - t * s * .5; w.poly([[x - q * .56, b], [x + q * .56, b], [x + q * .52, b - s * .06], [x - q * .52, b - s * .06]], 'cream', line='gold'); w.poly([[x - q * .46, b - s * .06], [x + q * .46, b - s * .06], [x + q * .46, b - s * .32], [x - q * .46, b - s * .32]], wall, to='cream', way='down')
@@ -81,7 +85,8 @@ def arm(w, a, b, c, t, skin, band=True):                              # 肩、�
 def scarf(w, p, t, c=('green', 'mint')):                              # 飘带：面和背两个颜色
     q = spline(p, n=14); w.line(q, [t * .7, t * 1.3, t, t * 1.35, t * .8, t * .15], c[0]); w.line(q + [t * .2, t * .15], [t * .3, t * .65, t * .4, t * .7, t * .3, .1], c[1]); w.line(q, .35, 'gold')
 
-def deva(w, J, s, skin=('skin', 'flesh'), skirt=('red', 'rose'), scarfs=(), scarfc=('green', 'mint'), d=1, turn=0., halo='green', crown=True, eyes='open', hem=None, folds=5, hair='ink', back=True, toes=True, robe=None, sash='blue', cap=None):
+def deva(w, J, s, skin=('skin', 'flesh'), skirt=('red', 'rose'), scarfs=(), scarfc=('green', 'mint'), d=1, turn=0., halo='green', crown=True, eyes='open', hem=None, folds=5, hair='ink', back=True, toes=True, robe=None, sash='blue', cap=None, nod=None):
+    turn = turn if nod is None else nod                              # nod：头自己转多少
     """天人。J：head neck chest waist hip、肩 肘 手 各两个（L 在左）、膝 脚 各两个；s：头的半高"""
     P = {k: np.asarray(v, float) for k, v in J.items()}
     if halo: w.disc(*P['head'], s * 2.05, halo, to='mint', band=s * .9, line='gold', lw=.9); w.ring(*P['head'], s * 1.72, .4, 'gold')
@@ -136,26 +141,20 @@ def ghost(w, x, y, s, reach=0., flip=False, sit=False):               # 饿鬼�
 def ember(w, p, s):                                                   # 身上的火：细细几点金红
     for x, y in p: flame(w, x, y, s * w.u(.7, 1.3), w.u(-.2, .2), ('red', 'flame', 'gold'))
 
-def buddha(w, x, y, s):                                               # 坐像：佛头的中心在 (x, y)
+def seat(w, x, y, s):                                                 # 空着的座：背光、光轮、莲台。照全站的规矩不画佛
     t = np.linspace(0, 2 * np.pi, 60)
     for k, c in ((1, 'green'), (.88, 'night'), (.8, 'red'), (.68, 'blue'), (.6, 'deep')): w.blob(np.stack([x + np.sin(t[:-1]) * s * 4.6 * k, y + s * 2.6 - np.cos(t[:-1]) * s * 5.2 * k - s * .9 * k * np.clip(np.cos(t[:-1]), 0, 1) ** 24], 1), c, line='gold', lw=.7)
     for k in range(40): a = k / 40 * 6.2832; w.line([[x + math.sin(a) * s * 3.7, y + s * 2.6 - math.cos(a) * s * 4.25], [x + math.sin(a) * s * 4.02, y + s * 2.6 - math.cos(a) * s * 4.6]], .45, 'gold')
-    for k, c in ((2.3, 'gold'), (2.2, 'mint'), (1.85, 'green')): w.disc(x, y, s * k, c)
+    o = y + s * 1.9                                                   # 头光和光轮同一个圆心，中间空着，不会看成一个人
+    for k, q in ((2.75, 'gold'), (2.65, 'mint'), (2.3, 'green')): w.disc(x, o, s * k, q)
     b = y + s * 6.9
     for r, c, h in ((3.9, ('blue', 'pale'), 1.25), (3.6, ('red', 'white'), 1.05)):
         for k in np.linspace(-1, 1, 11): v = x + k * s * r; w.blob([[v - s * .52, b - s * .1], [v - s * .5 + k * s * .1, b + s * h * .55], [v + k * s * .25, b + s * h], [v + s * .5 + k * s * .1, b + s * h * .55], [v + s * .52, b - s * .1]], c[0], to=c[1], band=s * .3, line='gold', lw=.4)
     w.disc(x, b, s * 4.2, 'green', ry=s * .5, to='mint', band=s * .4, line='gold')
-    q = lambda *p: put(p, x, y, s); w.blob(q((-1.6, 5.2), (-3.9, 5.9), (-4, 6.7), (-2, 7.05), (0, 6.9), (2, 7.05), (4, 6.7), (3.9, 5.9), (1.6, 5.2)), 'rust', to='red', band=s * .7, line='gold', lw=.6)
-    for k in (-1, 1): 
-        for j in range(4): w.line(spline(q((k * (.5 + j * .3), 5.5 + j * .1), (k * (2 + j * .25), 5.8 + j * .22), (k * (3.6 - j * .3), 6.45 + j * .1))), .4, 'gold')
-    w.blob(q((-.55, 1.2), (-1.7, 1.7), (-2.25, 3.2), (-2.3, 4.7), (-1.5, 5.6), (1.5, 5.6), (2.3, 4.7), (2.25, 3.2), (1.7, 1.7), (.55, 1.2)), 'rust', to='red', band=s * .8, line='gold', lw=.6)
-    w.blob(q((-.5, 1.2), (.5, 1.2), (.95, 1.9), (.5, 2.8), (-.35, 3.4), (-.9, 2.2)), 'flesh', to='skin', band=s * .4)
-    for j in range(6): w.line(spline(q((1.5 - j * .1, 1.6 + j * .28), (.5 - j * .25, 3 + j * .38), (-1.4 + j * .06, 2.7 + j * .5))), .45, 'gold')
-    for g in (q((-1.8, 2.3), (-2.1, 3.7), (-1.1, 3.1)), q((1.8, 2.3), (2.2, 4.1), (.6, 5.1))): w.line(spline(g), [s * .5, s * .55, s * .4], 'red'); w.line(spline(g), .4, 'gold')
-    w.blob(q((-1.28, 3.25), (-1.42, 2.5), (-1.3, 1.62), (-1.05, 1.42), (-.8, 1.62), (-.72, 2.4), (-.48, 2.2), (-.44, 2.45), (-.7, 3.1)), 'skin', line='flesh', lw=.45); [w.line(q((-1.2 + k * .15, 2.3), (-1.18 + k * .14, 1.62)), .4, 'flesh') for k in range(1, 4)]; w.blob(q((-.9, 5.1), (0, 4.8), (.9, 5), (.7, 5.45), (-.6, 5.5)), 'skin', line='flesh', lw=.35)
-    w.line(q((0, .7), (0, 1.5)), s * .36, 'flesh')
-    for k in (-1, 1): w.disc(*q((k * .84, .2))[0], s * .15, 'skin', ry=s * .46)
-    w.blob(q((-.84, .1), (-.9, -.5), (-.5, -1.05), (-.36, -1.45), (0, -1.6), (.36, -1.45), (.5, -1.05), (.9, -.5), (.84, .1)), (28, 44, 78)); face(w, x, y, s, 0, 0, ('skin', 'flesh'), 'shut'); w.disc(*q((0, -.42))[0], s * .07, 'white')
+    for k in range(16): a = k * math.pi / 8; r = s * (2.3 if k % 2 == 0 else 1.6); w.blob([[x + math.cos(a - .13) * s * .5, o + math.sin(a - .13) * s * .5], [x + math.cos(a - .05) * r * .8, o + math.sin(a - .05) * r * .8], [x + math.cos(a) * r, o + math.sin(a) * r], [x + math.cos(a + .05) * r * .8, o + math.sin(a + .05) * r * .8], [x + math.cos(a + .13) * s * .5, o + math.sin(a + .13) * s * .5]], 'gold')
+    w.ring(x, o, s * 1.95, s * .07, 'gold'); w.disc(x, o, s * .62, 'red', to='flame', band=s * .4, line='gold', lw=.9); lotus(w, x, o + s * .3, s * .56, ('white', 'white'))
+    w.blob([[x - s * 3.2, b - s * .06], [x - s * 3.1, b - s * .75], [x, b - s * .95], [x + s * 3.1, b - s * .75], [x + s * 3.2, b - s * .06], [x, b + s * .16]], 'rust', to='red', band=s * .5, line='gold', lw=.8)     # 坐垫
+    for k in np.linspace(-.8, .8, 7): flower(w, x + k * s * 2.9, b - s * (.42 - abs(k) * .08), s * .17, ('gold', 'cream'))
 
 # ---------- 鸟兽、鱼 ----------
 def beast(w, x, y, s, kind='deer', flip=False, look=0.):              # 朝右跑：身长约 5 s

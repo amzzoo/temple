@@ -9,7 +9,7 @@ import { tinge } from './tree-far.js';
 import { footMap } from './tushita-nature.js';
 import { createHeroes, lotusBeds, whole } from './hero.js';
 import { FAR as LOTUS_FAR, WAS as LOTUS } from './lotus-far.js';
-import { paintDestinies } from './yama-mural.js';
+import { createMurals } from './yama-mural.js';
 import { Mould, useFinish, SEVEN, HILLS, TAU, seedAt, rnd, span, crag, ranges, lotus, pad, curbs, shrine, horn, stupa, pearls, PEARL, falls, cumulus, outside, land, cloudRows, muralWall } from './yama-forms.js';
 import { paintLeaves, paintFloor } from './yama-paint.js';
 import { gemTree, KINDS, flowerBed, gate, gateNet, mast, mastCloth, stand, rail, RAIL, kiosk, gallery } from './yama-build.js';
@@ -111,7 +111,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   await fin.rest(); add('stupa', tinge(T, stupa(), [1.27, 1.08, .77]), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
   const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, PEARL, 1.02], [.001, 1, PEARL, 1.05]], 4, .5).done();
   await fin.rest(); many('pearls', pearl, mat.gem, pearls(lowPower).map(([x, y, z, s]) => [STUPA.x + x, high.y + y, STUPA.z + z, 0, s]));
-  await fin.rest(); add('mural', muralWall(), mat.mural(paintDestinies(T, lowPower)));
+  await fin.rest(); const murals = createMurals(T, { lowPower, signal }); add('mural', muralWall(), mat.mural(murals.uniforms));
   root.add(sprites('halo', [[STUPA.x, high.y + 11, STUPA.z, 25], [STUPA.x, high.y + STUPA.height - .6, STUPA.z, 4.5], [HORN.x, peak.y + HORN.height - 2, HORN.z, 13], [PEAK.x, peak.y + 32, PEAK.z, 52], ...homes.map((h) => [h[0], h[1] + 7, h[2], 17]), ...STANDS.map(([x, z]) => [x, elevation(x, z) + 3.1, z, 3.4]), ...GATES.map(([x, z]) => [x, elevation(x, z) + 15.2, z, 4.5]), ...kiosks.map((k) => [k[0], k[1] + 5 * k[4], k[2], 9 * k[4]])], mat.make, true));
   root.add(petals(lowPower ? 90 : 220, mat.make));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
@@ -124,9 +124,9 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
 
   return {
     root, heroes,
-    update(tms, focus, camera) { clock.value = tms / 1000 % 36000; if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); } else peek.value.w = 0; heroes.update(tms, focus, camera); },
+    update(tms, focus, camera) { clock.value = tms / 1000 % 36000; if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); } else peek.value.w = 0; murals.update(tms, focus); heroes.update(tms, focus, camera); },
     dispose() {
-      heroes.dispose();
+      heroes.dispose(); murals.dispose();
       const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { free(o.material); for (const u of Object.values(o.material.uniforms || {})) if (u.value?.isTexture) free(u.value); } });
       scene.remove(root); delete scene.userData.ground; Object.assign(scene, look);

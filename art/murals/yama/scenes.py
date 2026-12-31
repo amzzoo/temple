@@ -21,12 +21,12 @@ def hell(w):                                                          # 「首�
     for i in range(17): flame(w, i * 70 - 14, 520, w.u(60, 104), w.u(-.2, .2), ('rust', 'red', 'flame'))
     for i in range(8): x = 78 + i * 134; b = 548 + (i % 2) * 20; fort(w, x, b, 46)
     for i in range(30): flame(w, i * 38 - 6, 616, w.u(44, 78), w.u(-.25, .25))
-    wind(w, [[(330 + k * 26, 96 + k * 6), (420 + k * 20, 170 + k * 3), (500 + k * 13, 230 - k * 6), (590 + k * 22, 250 - k * 16), (700 + k * 18, 210 - k * 20)] for k in range(5)])
-    x, y, s, t = 566, 352, 23, 2.55                                   # 一个天人，独自往下落；火从衣边起
-    for u, v, h, l in ((-1.6, 3, 78, -.3), (1.7, 3.2, 84, .35), (-1.8, 5.6, 92, -.25), (1.9, 6, 90, .3), (0, 8.8, 96, .1), (-.9, 7.6, 100, -.1), (1.2, 8, 96, .2)): p = put([(u, v)], x, y, s, t)[0]; flame(w, p[0], p[1] + 14, h, l)
-    being(w, FALL, x, y, s, t, scarfs=UP, d=0, halo=None, skirt=('red', 'flame'), eyes='shut', scarfc=('green', 'mint'))
-    for u, v, h in ((-2.3, 1.6, 26), (2.2, 1.9, 28), (-1.2, 4.2, 34), (1.1, 5, 36), (-.6, 6.6, 34), (.9, 7.4, 34)): p = put([(u, v)], x, y, s, t)[0]; flame(w, p[0], p[1] + 8, h, w.u(-.3, .3), ('red', 'flame', 'gold'))
-    for k in range(26): a = w.u(0, 1); flower(w, 330 + a * 330 + w.u(-60, 60), 110 + a * 250 + w.u(-50, 30), w.u(2.5, 5), ('red', 'flame'))   # 花鬘散落
+    x, y, s, t = 650, 330, 23, 2.15                                   # 一个天人，独自斜着往下落；身后拖着火，是「普身炎然」
+    at = lambda *p: put(p, x, y, s, t)
+    for p, k in ((((-1.4, 2.2), (-2.8, 5), (-2.6, 8.4), (-4, 11.5)), 1), (((1.5, 2.4), (3, 5.2), (2.9, 8.6), (4.4, 12)), 1.05), (((-.9, 4.6), (-2.2, 8), (-1.7, 11.6), (-2.8, 15)), 1.15), (((1, 4.8), (2.2, 8.2), (2, 12), (3.2, 15.6)), 1.15), (((-.2, 6), (-.7, 9.6), (.3, 13), (-.6, 17)), 1.3), (((.6, 7), (1.2, 10.4), (.9, 13.4), (1.9, 16.4)), 1)): tongue(w, at(*p), s * .95 * k)
+    being(w, FALL, x, y, s, t, scarfs=UP, d=-1, halo=None, skirt=('rust', 'rose'), eyes='shut', scarfc=('green', 'mint'), nod=.95, folds=7, sash=None)
+    for p in (((-1.3, 1.6), (-2, 3.4), (-1.9, 5.2)), ((1.4, 1.8), (2, 3.6), (2, 5.6)), ((-3.6, -.5), (-3.5, 1), (-3.9, 2.6)), ((3.8, -.1), (3.8, 1.4), (4.4, 3))): tongue(w, at(*p), s * .26, ('red', 'flame', 'gold'))
+    for k in range(26): a = w.u(0, 1); flower(w, 250 + a * 330 + w.u(-60, 60), 90 + a * 220 + w.u(-50, 30), w.u(2.5, 5), ('red', 'flame'))   # 花鬘散落
 
 def fort(w, x, y, s):                                                 # 铁城：八座一样，只有门里透火光
     iron = ((30, 28, 44), (74, 62, 84)); w.poly([[x - s, y], [x + s, y], [x + s * .94, y - s * .62], [x - s * .94, y - s * .62]], iron[0], to=iron[1], way='down', line='gold', lw=.5)
@@ -84,11 +84,15 @@ def people(w):                                                        # 「有�
     hut(w, 96, 410, 84); hut(w, 206, 392, 60); hall(w, 930, 330, 190, tiers=2, roof=('blue', 'sky')); stupa(w, 560, 318, 96)
     tree(w, 316, 350, 130, ('deep', 'leaf')); tree(w, 754, 330, 120, ('green', 'mint'), ('red', 'rose')); tree(w, 1064, 420, 150, ('deep', 'leaf'))
     f = lambda pose, x, y, s, rb, **k: being(w, pose, x, y, s, halo=None, crown=False, robe=rb, skirt=k.pop('skirt', rb), folds=4, **k); grey = (168, 164, 160); T1, T2, T3 = ('white', 'cream'), ('red', 'rose'), ('ochre', 'cream')
-    ox = dict(elL=(-.2, 3.1), haL=(1.5, 2.3), elR=(1.3, 3.1), haR=(1.8, 2.2)); give = dict(elL=(-.6, 3), haL=(2.4, 2.9), elR=(1.5, 3), haR=(2.8, 2.6))
-    f(KNEEL, 474, 296, 10, ('blue', 'pale')); f(KNEEL, 640, 296, 10, ('rust', 'rose'), flip=True); f(STAND, 436, 262, 9.5, ('ochre', 'cream'), edit=ox, cap=T1); f(STAND, 676, 268, 6.6, ('green', 'mint'), flip=True, edit=ox)
-    well(w, 196, 548, 46); f(STAND, 128, 420, 13, ('earth', 'ochre'), edit=give, cap=T3); jar(w, 176, 470, 9); w.line([[172, 470], [186, 540]], .7, 'cream'); f(STAND, 268, 424, 13, ('red', 'rose'), flip=True, edit=give); f(KNEEL, 336, 470, 12, ('ash', 'pale'), flip=True, hair=grey); jar(w, 300, 548, 14)      # 旷野造井
-    w.poly(put([(-4, 0), (4, 0), (4.6, 1.4), (-4.6, 1.4)], 566, 540, 17), 'ochre', to='cream', way='down', line='gold'); sick(w, 566, 526, 13); f(KNEEL, 474, 452, 13, ('green', 'mint'), edit=dict(haL=(3, 3.4), haR=(3.2, 3.1), elL=(.6, 3.4), elR=(1.6, 3.2))); bowl(w, 516, 494, 8); f(STAND, 664, 420, 13, ('blue', 'pale'), flip=True, edit=ox); f(STAND, 700, 470, 8, ('ochre', 'cream'), flip=True, edit=ox)      # 施病人药
-    f(STAND, 900, 388, 14.5, ('red', 'flame'), flip=True, edit=give, skirt=('rust', 'red'), cap=('blue', 'sky')); w.line([[1000, 560], [1000, 356]], 1.4, 'gold'); w.poly(spline([[926, 372], [950, 346], [1000, 328], [1050, 346], [1074, 372]]), 'red', to='rose', way='up', line='gold'); [w.line([[u, 372], [u, 380]], 1, 'gold') for u in range(930, 1074, 12)]; bowl(w, 856, 426, 11, True); f(KNEEL, 806, 424, 12.5, ('ash', 'cream'), edit=give, hair=grey); f(STAND, 752, 414, 12, ('brown', 'earth'), edit=give, cap=T3); f(STAND, 1040, 470, 8, ('blue', 'pale'), flip=True); f(STAND, 972, 392, 13.5, ('green', 'mint'), flip=True, edit=ox)      # 俭时施食
+    pray = dict(elL=(-.2, 3.1), haL=(1.5, 2.3), elR=(1.3, 3.1), haR=(1.8, 2.2)); hang = dict(elL=(-1.6, 3.2), haL=(-1.45, 4.9)); hold = dict(elL=(-.8, 3.1), haL=(1.7, 3.1), elR=(1.5, 3.2), haR=(2.3, 3))
+    pull = dict(elL=(-1.7, 2.6), haL=(1.5, 2.6), elR=(2, 2.9), haR=(2.2, 4)); head = dict(elR=(2.3, .9), haR=(.95, -1.7)); lean = dict(**hang, elR=(1.9, 3), haR=(2.6, 3.4)); drink = dict(elL=(-.9, 2.8), haL=(.8, 1.4), elR=(1.9, 2.5), haR=(1.1, 1.3)); beg = dict(elL=(-.5, 3.3), haL=(2.1, 3.5), elR=(1.5, 3.4), haR=(2.6, 3.7)); pat = dict(**hang, elR=(1.8, 3.2), haR=(2.3, 4.7)); show = dict(**hang, elR=(2.2, 2.8), haR=(3.4, 2.2)); pole = dict(elL=(-1.5, 3.1), haL=(.2, 3.6), elR=(1.9, 2.7), haR=(2.4, 1.3))
+    f(KNEEL, 474, 296, 10, ('blue', 'pale')); f(KNEEL, 640, 296, 10, ('rust', 'rose'), flip=True, edit=dict(head=(.35, .3), haL=(1.9, 1.7), haR=(2, 1.5))); f(STAND, 436, 262, 9.5, ('ochre', 'cream'), edit=pray, cap=T1); f(STAND, 684, 262, 9, ('green', 'mint'), flip=True, edit=dict(elL=(-1.5, 2.5), haL=(.6, 1.1), elR=(1.9, 2.4), haR=(1.2, .9))); flower(w, 672, 264, 5)
+    well(w, 196, 548, 46); f(STAND, 122, 420, 13, ('earth', 'ochre'), edit=pull, cap=T3); w.line([[141, 454], [150, 472], [172, 486], [190, 546]], .9, 'cream'); jar(w, 190, 546, 9)     # 旷野造井：拉绳、顶罐、喝水
+    f(STAND, 278, 424, 13, ('red', 'rose'), flip=True, edit=head); jar(w, 277, 386, 15); f(KNEEL, 344, 470, 12, ('ash', 'pale'), flip=True, hair=grey, edit=drink); bowl(w, 331, 485, 7)
+    w.poly(put([(-4, 0), (4, 0), (4.6, 1.4), (-4.6, 1.4)], 566, 540, 17), 'ochre', to='cream', way='down', line='gold'); sick(w, 566, 526, 13); f(KNEEL, 474, 452, 13, ('green', 'mint'), edit=dict(haL=(2.9, 3.2), haR=(3.1, 3), elL=(.5, 3.5), elR=(1.5, 3.4))); bowl(w, 516, 494, 8)      # 施病人药
+    f(STAND, 652, 420, 13, ('blue', 'pale'), edit=pat); f(STAND, 690, 474, 7.8, ('ochre', 'cream'), flip=True, edit=pray)
+    f(STAND, 906, 388, 14.5, ('red', 'flame'), flip=True, edit=hold, skirt=('rust', 'red'), cap=('blue', 'sky')); bowl(w, 875, 430, 12, True); f(KNEEL, 812, 430, 12.5, ('ash', 'cream'), edit=beg, hair=grey); f(STAND, 752, 414, 12, ('brown', 'earth'), edit=lean, cap=T3); w.line([[784, 446], [787, 536]], 1.2, 'ochre')      # 俭时施食
+    w.line([[1006, 560], [1006, 356]], 1.4, 'gold'); w.poly(spline([[926, 372], [952, 346], [1006, 328], [1056, 346], [1080, 372]]), 'red', to='rose', way='up', line='gold'); [w.line([[u, 372], [u, 380]], 1, 'gold') for u in range(932, 1080, 12)]; f(STAND, 972, 392, 13.5, ('green', 'mint'), edit=pole); f(STAND, 1044, 468, 8, ('blue', 'pale'), flip=True, edit=show)
     for k in range(26): flower(w, w.u(0, 1092), w.u(566, 588), 4, [('white', 'rose'), ('red', 'rose'), ('blue', 'pale')][k % 3])
 
 def jar(w, x, y, s): w.blob(put([(-.4, -1), (-.3, -.7), (-.8, 0), (-.5, .8), (.5, .8), (.8, 0), (.3, -.7), (.4, -1)], x, y, s), 'rust', to='flame', band=s * .4, line='gold', lw=.5)
@@ -107,7 +111,7 @@ def sick(w, x, y, s):                                                 # 卧着�
     face(w, x - s * 3.6, y - s * .5, s * .95, -1.1, 0, ('skin', 'flesh'), 'shut'); w.blob(put([(-2.7, .4), (-2.4, -1.1), (0, -1.5), (2.6, -1.2), (4, -.6), (4.2, .5)], x, y, s), 'rust', to='rose', band=s * .6, line='gold')
     for k in (-1.4, -.2, 1, 2.2): w.line(spline(put([(k, -1.3), (k + .4, -.4), (k + .2, .4)], x, y, s)), .5, 'gold')
 
-def heaven(w):                                                        # 「見彼天處、帝釋王處，有佛世尊釋迦牟尼說法勢力，令彼帝釋閉塞惡道」；左边善业将尽、花鬘萎了的天人；上面「種種業網」
+def heaven(w):                                                        # 「見彼天處、帝釋王處，有佛世尊釋迦牟尼說法勢力，令彼帝釋閉塞惡道」；照全站的规矩不画佛：座、背光、光轮空着。左边善业将尽、花鬘萎了的天人；上面「種種業網」
     w.wash([(0, 'night'), (.35, 'blue'), (.62, 'sky'), (1, 'green')]); w.glow(560, 250, 430, 'cream', .55, 260)
     for a in np.linspace(-1.5, 1.5, 25): w.line([[560 + math.sin(a) * 120, 262 - math.cos(a) * 130], [560 + math.sin(a) * 250, 262 - math.cos(a) * 215]], [.9, .2], 'gold', .8)        # 光
     net(w); 
@@ -116,7 +120,7 @@ def heaven(w):                                                        # 「見�
     p = spline([[-20, 322], [240, 306], [560, 318], [860, 306], [1120, 322]]); w.poly(np.vstack([p, [[1120, 640], [-20, 640]]]), 'green', to='mint', way='up', line='gold', lw=.9)
     hall(w, 880, 350, 210, roof=('blue', 'sky'), tiers=2, n=5); tree(w, 232, 372, 236, ('deep', 'leaf'), ('red', 'rose')); tree(w, 1040, 400, 180, ('green', 'mint'), ('white', 'rose')); tree(w, 452, 334, 150, ('deep', 'leaf')); tree(w, 664, 334, 150, ('deep', 'leaf'))
     waves(w, 540, 4, 30, ('blue', 'sky'))
-    buddha(w, 560, 246, 25)
+    seat(w, 560, 246, 25)
     x, y = 384, 336; being(w, KNEEL, x, y, 17.5, scarfs=KNEES, crown=False, halo='green', skirt=('red', 'rose')); w.disc(446, 480, 20, 'cream', ry=6, line='gold')                               # 帝释：「整服一廂，去頭天冠，頂禮佛足」
     for u, h in ((-11, 15), (0, 21), (11, 15)): w.blob([[446 + u - 6, 478], [446 + u, 478 - h], [446 + u + 6, 478]], 'gold'); w.disc(446 + u, 475 - h * .4, 2.6, 'red' if u else 'blue')
     being(w, KNEEL, 744, 344, 15.5, scarfs=KNEES, flip=True, skirt=('blue', 'pale'), halo='blue', scarfc=('red', 'rose')); being(w, STAND, 826, 330, 14.5, scarfs=SCARF, flip=True, skirt=('green', 'mint'), halo='green', scarfc=('ochre', 'cream'), edit=dict(elL=(-.2, 3.1), haL=(1.5, 2.3), elR=(1.3, 3.1), haR=(1.8, 2.2)))

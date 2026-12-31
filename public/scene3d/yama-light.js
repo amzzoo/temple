@@ -163,10 +163,16 @@ export function materials(uniforms, lowPower = false) {
   const fall = make('fall', `varying vec2 u; ${HEAD} void main(){ vec3 p=position,n=normal; u=uv; ${PLACE} }`, `varying vec2 u; ${HEAD}${AIR}
     void main(){ float s=texture2D(grain,vec2(u.x*.5+wpos.x*.01,u.y*.22+clock*.09)).r*.6+texture2D(grain,vec2(u.x*1.4,u.y*.5+clock*.16)).r*.4, a=smoothstep(.0,.3,u.x)*(1.-smoothstep(.7,1.,u.x))*smoothstep(.0,.1,u.y);
       gl_FragColor=vec4(veil(mix(${glsl(0x8fdbe8)},vec3(1.),smoothstep(.3,.65,s)),wpos),a*(.35+.65*smoothstep(.25,.6,s)));${OUT}}`, { transparent: true, depthWrite: false });
-  // 五道的画面：「如鏡相似，彼色明了」，画上有一层镜子的反光，两幅之间金框
-  const mural = (picture) => make('mural', `varying vec2 u; ${HEAD} void main(){ vec3 p=position,n=normal; u=uv; ${PLACE} }`, `varying vec2 u; uniform sampler2D picture; ${HEAD}${AIR}
-    void main(){ ${PEEK} vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm); if(dot(N,V)<0.) discard; vec3 c=texture2D(picture,u).rgb, R=reflect(-V,N); float cell=abs(fract(u.x*5.+.5)-.5);
-      c=c*1.06+heaven(R)*(.05+.4*pow(1.-max(dot(N,V),0.),4.)); c=mix(${glsl(0xdba24e)},c,smoothstep(.012,.018,cell)); gl_FragColor=vec4(c,1.);${OUT}}`, { extra: { picture: { value: picture } } });
+  // 五道的画面（yama-mural.js）：「五道差別各各化現佛塔壁中，如鏡相似，彼色明了」。墙像磨亮的镜面：很淡地映着门口的天光，人走动时跟着移；画上的金线照塔心的灯微微发亮
+  const mural = (extra) => make('mural', `varying vec2 u; ${HEAD} void main(){ vec3 p=position,n=normal; u=uv; ${PLACE} }`, `varying vec2 u; uniform sampler2D picture; uniform float shown; ${HEAD}${AIR}
+    void main(){ ${PEEK} vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm); if(dot(N,V)<0.) discard;
+      float x=u.x*5., k=min(floor(x),4.), e=abs(fract(x+.5)-.5), nv=max(dot(N,V),0.); vec2 q=clamp(vec2(x-k,1.-u.y),.002,.998); vec4 t=texture2D(picture,(vec2(mod(k,2.),floor(k*.5))+q)/vec2(2.,3.));
+      vec3 c=mix(${glsl(0x604a3e)},t.rgb*1.12,shown); float gold=smoothstep(.56,.95,t.a)*shown; gold=mix(1.,gold,smoothstep(.004,.007,e)); c=mix(${glsl(0xc8933f)},c,smoothstep(.004,.007,e));
+      vec3 P=wpos-vec3(${f2(STUPA.x)},${f2(LANDS.stupa.y)},${f2(STUPA.z)}), rough=vec3(texture2D(grain,u*vec2(37.,4.1)).r-.5,texture2D(grain,u*vec2(29.,3.3)+.37).r-.5,texture2D(grain,u*vec2(41.,4.7)+.71).r-.5);
+      float glint=pow(max(dot(normalize(N+rough*.55),normalize(V+normalize(vec3(0.,4.6,0.)-P))),0.),40.); c+=gold*${glsl(0xffd98a)}*(.05+.62*glint);
+      vec3 R=reflect(-V,N); float far=-2.*dot(P.xz,R.xz)/max(dot(R.xz,R.xz),.02); vec3 h=P+R*max(far,0.); // 从墙上反射出去，到对面的墙：落在门洞里就是外面的天光
+      float door=(1.-smoothstep(${f2(STUPA.door - .7)},${f2(STUPA.door + .3)},abs(h.x)))*step(0.,h.z)*smoothstep(-.6,.5,h.y)*(1.-smoothstep(3.6,4.6,h.y));
+      c+=mix(vec3(.10,.075,.05),${glsl(0xfff0cc)},door)*(.035+.3*pow(1.-nv,4.))*(1.+door*.9); gl_FragColor=vec4(c,1.);${OUT}}`, { extra });
   return { gem: jewel(''), leaf, rock: jewel('rock'), bark: jewel('bark'), cloud, ground, water, fall, mural, make };
 }
 
