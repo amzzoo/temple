@@ -45,6 +45,14 @@ test('同时最多两件；面数超过就用低一档，还不行就不用；�
   assert.equal(await run({ most: 5000 }, 100, 3), 'hero,hero,-'); assert.equal(await run({ most: 5000 }, 4500), 'mid'); assert.equal(await run({ most: 5000 }, 4900), '-'); assert.equal(await run({ most: 5000, lowPower: true }, 100), 'mid');
 });
 
+test('两个名额都占着、又都没在用：更近的一件来了，最远的那件让出来；正在用的不赶走', async () => {
+  const at = (x) => [{ x, y: 0, z: 0, boxes: [[x, 0, 0, .4, 1, 1]] }], h = createHeroes({ root: new T.Scene() }), go = walk(h), on = () => h.state().filter((s) => s.state === 'ready').map((s) => s.key).join(); await settle();
+  h.add(piece([], { key: '远树', spots: at(0) })); h.add(piece([], { key: '近树', spots: at(10) })); h.add(piece([], { key: '花', spots: at(60) }));
+  await go(22, 900); assert.equal(on(), '远树,近树'); await go(45, 900); assert.equal(on(), '近树,花', '树还没远到要放，花也进得来'); await go(30, 900); assert.equal(on(), '近树,花', '回来一半，不来回换');
+  const g = createHeroes({ root: new T.Scene() }), run = walk(g), log = []; await settle(); g.add(piece(log, { key: '甲', far: 30, spots: at(0) })); g.add(piece(log, { key: '乙', far: 30, spots: at(1) })); g.add(piece([], { key: '丙', spots: at(40) }));
+  await run(0, 900); await run(26, 900); assert.deepEqual(g.state().map((s) => s.state), ['ready', 'ready', 'idle'], '甲乙还换着，不放'); assert.ok(!log.some((l) => l[0] === 'dispose')); h.dispose(); g.dispose();
+});
+
 test('换上以后画面变慢就降一档，降了不再升回去；场景后来变重也一样', async () => {
   const log = [], root = new T.Scene(), h = createHeroes({ root }); await settle(); h.add(piece(log)); let t = 0; const at = (x) => ({ x, y: 0, z: 0 }), run = async (x, ms, n) => { for (let i = 0; i < n; i++) { h.update(t += ms, at(x)); if (i % 20 === 0) await settle(); } await settle(); };
   await run(20, 16, 120); await run(5, 16, 40); assert.equal(h.state()[0].tier, 'hero'); await run(5, 40, 200); assert.equal(h.state()[0].tier, 'mid', '每一格从 16 毫秒变成 40'); await run(5, 16, 300); assert.equal(h.state()[0].tier, 'mid');
