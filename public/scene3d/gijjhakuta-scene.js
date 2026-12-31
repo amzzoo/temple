@@ -78,19 +78,54 @@ export function* building({scene,lowPower=false}){
 
   // 石阶与踏面外沿，边缘留倒角。每段沿路线横切成相同高度的条石。
   let other=4177;const jog=(a,b)=>mix(a,b,(other=Math.imul(1664525,other)+1013904223>>>0)/4294967296); // 后加的细节用另一串随机数，原来的布置不动
-  const stone=[0xb09a7e,0xbda688,0xb59c7c,0xa99c88,0xbaa58a,0xa49178];
+  const stone=[0xb59f82,0xbda688,0xb8a184,0xb09f87,0xbaa58a,0xad997e];
+  // 平台：大小不一的天然石面。石心随意撒，每块是离它最近的那一片（斜着拉长一点），边照同一串数弯，两边的石和中间的缝用同一条；缝时宽时窄、时断时续，bare 高的地方是整块岩床，没有缝
+  let third=90210;const flag=(a,b)=>mix(a,b,(third=Math.imul(1664525,third)+1013904223>>>0)/4294967296);
+  const bare=(x,z)=>.5+.27*sin(x*.33+1.4+sin(z*.41))+.23*sin(z*.52-x*.21+.8), LX=cos(.31),LZ=sin(.31), lay=(x,z)=>[(x*LX+z*LZ)*.72,z*LX-x*LZ], back2=(u,v)=>[u/.72*LX-v*LZ,u/.72*LZ+v*LX];
+  function* pave(list){
+    const seeds=[],rows=[];
+    for(let j=0;j<2600;j++){if(j%256===0)yield;const x=flag(-18,21),z=flag(-57,-41),b=bare(x,z),[u,v]=lay(x,z),r=mix(.30,1.35,flag(0,1)**1.8);if(seeds.every(s=>hypot(s.u-u,s.v-v)>(s.r+r)*.62)){const m=flag(.95,1.05),w=flag(-.018,.018);seeds.push({u,v,r,x,z,bed:b>.56,hex:new T.Color(b>.56?0xae9a7f:pickFlag()).multiplyScalar(b>.56?1:m).offsetHSL(b>.56?0:w*.4,0,0).getHex(),y:b>.56?0:flag(-.005,.004)})}}
+    const wavy=new Map(),between=(i,k,a,b)=>{ // 两块之间那条边，中间加几点弯
+      if(k<0)return [a,b]; // 平台的边是直的
+      const id=min(i,k)+','+max(i,k),fwd=i<k;if(!wavy.has(id)){const [p,q]=fwd?[a,b]:[b,a],l=hypot(q[0]-p[0],q[1]-p[1]),n=min(4,floor(l/.32)),out=[p];for(let j=1;j<=n;j++){const t=(j+flag(-.25,.25))/(n+1),o=flag(-.055,.055);out.push([mix(p[0],q[0],t)-(q[1]-p[1])/l*o,mix(p[1],q[1],t)+(q[0]-p[0])/l*o])}out.push(q);wavy.set(id,out)}
+      const e=wavy.get(id);return fwd?e:[...e].reverse()};
+    for(const i of list){
+      const y=path[i][2],corners=[at(i,0,-1.08),at(i,1,-1.08),at(i,1,1.08),at(i,0,1.08)].map(([x,z])=>lay(x,z)),turn=(corners[1][0]-corners[0][0])*(corners[2][1]-corners[0][1])-(corners[1][1]-corners[0][1])*(corners[2][0]-corners[0][0])<0?-1:1,mid=(path[i][1]+path[i+1][1])/2;wavy.clear();
+      for(const [n,s] of seeds.entries()){
+        if(n%8===0)yield;
+        let poly=[[s.u-3.5,s.v-3.5,-1],[s.u+3.5,s.v-3.5,-1],[s.u+3.5,s.v+3.5,-1],[s.u-3.5,s.v+3.5,-1]]; // 每个角带着它后面那条边是和谁分的
+        const cut=(nx,nz,d,who)=>{const out=[];for(let a=0;a<poly.length;a++){const p=poly[a],q=poly[(a+1)%poly.length],e=p[0]*nx+p[1]*nz-d,f=q[0]*nx+q[1]*nz-d;if(e<=0)out.push(p);if(e<=0!==f<=0){const t=e/(e-f);out.push([mix(p[0],q[0],t),mix(p[1],q[1],t),e<=0?who:p[2]])}}poly=out};
+        for(let a=0;a<4;a++){const p=corners[a],q=corners[(a+1)%4],nx=(q[1]-p[1])*turn,nz=-(q[0]-p[0])*turn;cut(nx,nz,p[0]*nx+p[1]*nz,-2)}
+        if(!poly.length)continue;
+        for(const [k,o] of seeds.entries()){if(k===n||hypot(o.u-s.u,o.v-s.v)>5)continue;const nx=o.u-s.u,nz=o.v-s.v;cut(nx,nz,(o.u*o.u+o.v*o.v-s.u*s.u-s.v*s.v)/2,k);if(!poly.length)break}
+        if(poly.length<3)continue;
+        const ring=[],edge=[];for(let a=0;a<poly.length;a++){const p=poly[a],q=poly[(a+1)%poly.length];if(hypot(p[0]-q[0],p[1]-q[1])<1e-4)continue;const e=between(n,p[2],p,q).map(r=>back2(r[0],r[1]));ring.push(...e.slice(0,-1));if(p[2]>n)edge.push([p[2],e])}
+        const c=ring.reduce((a,p)=>[a[0]+p[0]/ring.length,a[1]+p[1]/ring.length],[0,0]),dark=(x,z)=>i===11?1-.26*max(0,min(1,(abs(z-mid)-4.3)/1.05)):1,at3=([x,z],k)=>[x,y+s.y,z,k*dark(x,z)];
+        for(let a=0;a<ring.length;a++)tri(at3(c,1.07),at3(ring[(a+1)%ring.length],1.0),at3(ring[a],1.0),s.hex);
+        for(const [k,e] of edge){const o=seeds[k];if(s.bed&&o.bed)continue;rows.push([y,e,(s.bed||o.bed?.55:1)])}
+      }
+    }
+    for(const [y,e,k] of rows){ // 缝：填着土，宽窄一路变，有的断掉
+      if(flag(0,1)>k*.92)continue;const wide=flag(0,1)<.2?.017:.0075,side=e.map(()=>wide*flag(.25,1.35)),from=flag(0,1)<.3?1:0,to=e.length-1-(flag(0,1)<.3&&e.length>3?1:0);seam=.3;
+      for(let j=from;j<to;j++){const [a,b]=[e[j],e[j+1]],l=hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l,nz=(b[0]-a[0])/l,q=(p,w)=>[p[0]+nx*w,y+.007,p[1]+nz*w];quad(q(a,-side[j]),q(b,-side[j+1]),q(b,side[j+1]),q(a,side[j]),0x6a4d38,.7)}
+      seam=0;
+    }
+  }
+  const pickFlag=()=>stone[floor(flag(0,5.99))];
   for(let i=0;i<steps.length;i++){
     if(i%8===0)yield;
     const n=steps[i]||Math.ceil((path[i][0]-path[i+1][0])/1.6);
+    if(!steps[i])yield* pave([i]);
     for(let j=0;j<n;j++){
       const t=j/n,u=(j+1)/n,y=mix(path[i][2],path[i+1][2],(j+.5)/n);
       const p=(f,s,h=y,k=1)=>{const [x,z]=at(i,f,s);return [x,h,z,k]};
-      const a=range(-.28,.28),splits=[-1.08,-.54+a*.6,a,.54+a*.6,1.08];
+      const a=range(-.28,.28),splits=[-1.08,-.54+a*.6,a,.54+a*.6,1.08],pieces=[4,3,3,2,4][floor(flag(0,4.99))]; // 一级用两到四块条石，长短不一
+      if(pieces<4){splits.splice(1,3,...(pieces===3?[flag(-.62,-.22),flag(.18,.62)]:[flag(-.45,.45)]))}else for(let k=1;k<4;k++)splits[k]+=flag(-.12,.12);
       const cave=1-.45*Math.exp(-100*(i+t-7.56)**2),lip=steps[i]?1:.5,drop=steps[i]?.028:0; // 石阶的前沿磨圆、磨亮；平台上只是一道石缝
       const L=hypot(path[i+1][0]-path[i][0],path[i+1][1]-path[i][1]),free=steps[i]&&j?1:0,E=free?lowPower?2:3:1,back=min(1,u+(steps[i]?.1/L:0)),half=mix(path[i][3],path[i+1][3],t); // E：前沿分几截
       if(free)quad(p(t+.1/L,-1.08,y-.03,.4),p(t+.1/L,1.08,y-.03,.4),p(t+.1/L,1.08,y-.24,.3),p(t+.1/L,-1.08,y-.24,.3),0x5b4331,.8*cave); // 石板错开露出的里面
       for(let k=0;k<4;k++){
-        const l=splits[k],r=splits[k+1],c=pickOf(stone),worn=range(.93,1.05),e=k===0?.72:1,f=k===3?.72:1; // 两边靠土的暗一点
+        const l=splits[k],r=splits[k+1],c=pickOf(stone),worn=range(.93,1.05),e=k===0?.72:1,f=k===pieces-1?.72:1;if(!steps[i]||k>=pieces)continue; // 两边靠土的暗一点
         const push=free*jog(0,.03),h=y+jog(-.008,.006),front=[],face=jog(.74,1.08); // 每块前后错开 0–3 厘米；缺角、磨掉的小口。只是画面，走的高低不变
         for(let q=0;q<=E;q++){const end=q===0||q===E,chip=free&&jog(0,1)<(end?.34:.2),cut=push+free*jog(0,.012)+(chip?jog(.012,.03):0),v=mix(l,r,q/E+(end?0:jog(-.1,.1)));front.push([v,t+cut/L,t+(cut+.03)/L,h-drop-(chip?jog(.01,.035):0),mix(e,f,q/E)])}
         for(let q=0;q<E;q++){
@@ -99,7 +134,7 @@ export function* building({scene,lowPower=false}){
           if(steps[i])quad(p(a0,v,ya,.95*ka),p(b0,w,yb,.95*kb),p(b0,w,y-.24,.42*kb),p(a0,v,y-.24,.42*ka),c,face*cave);
         }
         quad(p(t+.62/n,l,h,e),p(t+.62/n,r,h,f),p(back,r,h,.56*f),p(back,l,h,.56*e),c,worn*cave); // 踏面里侧、石缝边上积土，暗
-        if(k<3){const g=()=>jog(.004,.009)/half,q=t+(push+.02)/L,m=jog(-.004,.004)/half;seam=.3;quad(p(q,r-g(),h+.008),p(q,r+g(),h+.008),p(u,r+m+g(),h+.008),p(u,r+m-g(),h+.008),0x6a4d38,.62*cave);seam=0} // 板缝：一两厘米宽，填着土
+        if(k<pieces-1){const g=()=>jog(.004,.009)/half,q=t+(push+.02)/L,m=jog(-.004,.004)/half;seam=.3;quad(p(q,r-g(),h+.008),p(q,r+g(),h+.008),p(u,r+m+g(),h+.008),p(u,r+m-g(),h+.008),0x6a4d38,.62*cave);seam=0} // 板缝：一两厘米宽，填着土
       }
       for(const s of [-1.08,1.08])quad(p(t,s),p(u,s),p(u,s,y-3,.31),p(t,s,y-3,.31),0x8c7761);
     }
@@ -181,10 +216,10 @@ export function* building({scene,lowPower=false}){
   rock(-19,38,-50,3.2,5.4,4.1,0xa38a74,big);
   // 颈脊连续收窄，岩层向南伸出并在端部回钩。形状照旧，只把面分细、棱磨圆
   const crest=[[-50,41,3.4,3.2],[-49.6,43,2.75,2.68],[-49.8,45,1.96,1.73],[-49,46.4,2.2,2.24],[-47.5,47.5,2.48,2.13],[-45.8,47.55,1.78,1.38],[-44,47.16,1.1,.8],[-43.1,46.6,.63,.64],[-43.04,45.78,.1,.16]];
-  const F=3,ring=28,tiltOf=k=>k<3?0:k<5?.74:k<7?1.5:2.48;
+  const F=5,ring=30,tiltOf=k=>k<3?0:k<5?.74:k<7?1.5:2.48;
   const old=(k,a)=>{const [z,y,w,h]=crest[k],t=tiltOf(k);return [-19+w*cos(a),y+h*sin(a)*sin(t),z-h*sin(a)*cos(t)]};
   const rim=(k,j)=>{
-    const i=min(crest.length-2,floor(k/F)),f=k/F-i,a=TAU*j/ring,p=old(i,a),q=old(i+1,a),o=.035*sin(p[1]*5.1+a*2)+.03*sin(a*5+k*.9),r=p.map((v,c)=>mix(v,q[c],f)),m=[-19,mix(crest[i][1],crest[i+1][1],f),mix(crest[i][0],crest[i+1][0],f)];
+    const i=min(crest.length-2,floor(k/F)),f=k/F-i,a=TAU*j/ring,p=old(i,a),q=old(i+1,a),layer=(p[1]*.78+.22*sin(a*2+1)+.12*sin(a*3))%1,o=.03*sin(p[1]*3.1+a*2)+.03*sin(a*5+k/F*2.7)+(k<4.5*F?.05:.022)*(layer<.82?layer/.82:(1-layer)/.18), /* 一层层的岩层：慢慢鼓出来，再收进去 */r=p.map((v,c)=>mix(v,q[c],f)),m=[-19,mix(crest[i][1],crest[i+1][1],f),mix(crest[i][0],crest[i+1][0],f)];
     return [...r.map((v,c)=>v+(v-m[c])*o),max(.5,min(1.1,.84+.22*sin(a)*(k>3*F?1:.2)-.1*(k<2*F?1-k/2/F:0)))];
   };
   const Q=(crest.length-1)*F,bill=[],bn=[];
@@ -203,7 +238,7 @@ export function* building({scene,lowPower=false}){
     const z=-54.6+j*1.25,u=z+1.25,up=[0,1,0];quad([-14.97,40.985,z,.75],[-14.97,40.985,u,.75],[-16.5,low[j+1],u,1],[-16.5,low[j],z,1],0xa38d76,1,[up,up,up,up]);
     for(let k=0;k<(lowPower?2:4);k++)pebble(jog(-15.75,-15.08),40.94,jog(z,u),jog(.07,.2));
   }
-  rock(-16.95,41.11,-49,1.56,.63,2.15,0xab9a82,big,.08,41);
+  rock(-16.95,41.11,-49,1.56,.63,2.15,0x9d8a74,big,.08,41);
   rock(-18.35,41.83,-49.4,1.87,.92,2.1,0xa5826a,big,.08,41);
   for(let j=0;j<130;j++){
     if(j%8===0)yield;

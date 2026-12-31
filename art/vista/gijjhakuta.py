@@ -158,13 +158,14 @@ def shade(x, z, F, town_maps, cast):
     fu, fv = x * .083 + .25 * np.sin(z * .05), z * .115 + .3 * np.sin(x * .043); e, _, _, who, e2 = cells(fu, fv, 300, jitter=.62); bund = smooth(.03, .09, e2 - e); crop = np.choose((who * 5).astype(int).clip(0, 4), [0, 1, 2, 3, 4])
     field = np.array([[.34, .29, .075], [.17, .24, .06], [.25, .28, .07], [.38, .27, .12], [.12, .20, .055]])[crop] * (.86 + .28 * noise(fu * 26, fv * 3, 330))[:, None]
     farm = (1 - smooth(.8, 4.5, H + 1)) * smooth(.36, .46, fbm(x / 80, z / 80, 2, 320)) * smooth(26, 40, out_of(x, z)); alb = mix(alb, mix(C(.21, .2, .07), field, bund[:, None]), farm[:, None])
-    # 树：一棵一个冠，迎光一侧亮、背光一侧和地上的影子暗；沟里密、崖上和山顶疏
-    cover = np.clip(.95 + .5 * (n1 - .5) * 2 + D * .8 - .6 * bare + .08 * up, 0, 1) * mix(.28, 1, up) * (1 - farm * .93); alb = mix(alb, C(.085, .11, .035) * (.8 + .5 * n3)[:, None], (smooth(.35, .8, cover) * .72)[:, None])
+    # 树：成片的林子和空着的草坡、岩坡一大块一大块分开，沟里是林、脊上空；山坡上（calm）林子连成一片，只有很淡的起伏，不一点一点；谷里才看得出一棵一棵
+    calm = smooth(3, 12, H); big = .6 * fbm(x / 85, z / 85, 3, 205) + .4 * fbm(x / 30, z / 30, 3, 207); wood = smooth(.47, .56, big + .30 * D * calm + .02 * calm - .10 * bare)
+    cover = np.clip(mix(.16, .98, wood) - .5 * bare, 0, 1) * mix(.30, 1, up) * (1 - farm * .93); green = mix(C(.100, .135, .045), C(.150, .175, .058), smooth(.36, .64, n1)[:, None]); alb = mix(alb, green * (.90 + .2 * n3)[:, None], (wood * mix(.45, 1, calm) * (1 - .8 * bare) * (1 - farm))[:, None])
     for size, seed, k in ((4.6, 400, 1.), (3.3, 440, .95), (2.4, 480, .8)):
         d, dx, dz, who, _ = cells(x / size, z / size, seed); has = who < cover * k; lum = .62 * (.7 + .5 * noise(who * 99, who * 57, 7)); edge = d + .22 * (noise(x * 1.6, z * 1.6, seed + 3) - .5); crown = has & (edge < lum * .72); q = np.clip(edge / (lum * .72), 0, 1); a, b = dx / (lum * .72), dz / (lum * .72)
-        fall = np.hypot(dx + .34 * SUN[0], dz + .34 * SUN[2]); dark = np.where(has & ~crown, np.minimum(dark, .3 + .7 * smooth(lum * .5, lum * 1.1, fall)), dark)
-        leaf = np.stack([np.interp(who / np.maximum(cover * k, .01), [0, .3, .6, .9, .96, 1], v) for v in ([.075, .10, .15, .21, .36, .42], [.125, .16, .185, .20, .25, .24], [.035, .04, .045, .05, .05, .045])], 1) * (.72 + .56 * noise(x * 2.3, z * 2.3, seed + 6))[:, None]
-        alb = np.where(crown[:, None], leaf, alb); top = np.sqrt(np.maximum(1 - q * q, .02)); nx, ny, nz = np.where(crown, a * 1.15 + nx * .4, nx), np.where(crown, top, ny), np.where(crown, b * 1.15 + nz * .4, nz); dark = np.where(crown, mix(1, .55, q ** 3), dark)
+        fall = np.hypot(dx + .34 * SUN[0], dz + .34 * SUN[2]); dark = np.where(has & ~crown, np.minimum(dark, mix(.42, .84, calm) + mix(.58, .16, calm) * smooth(lum * .5, lum * 1.1, fall)), dark)
+        leaf = np.stack([np.interp(who / np.maximum(cover * k, .01), [0, .3, .6, .9, .96, 1], v) for v in ([.080, .10, .13, .16, .19, .34], [.125, .15, .170, .185, .20, .235], [.036, .04, .045, .05, .052, .05])], 1) * (.72 + .56 * noise(x * 2.3, z * 2.3, seed + 6))[:, None]
+        leaf = mix(leaf, green * (.93 + .14 * who)[:, None], (.85 * calm)[:, None]); alb = np.where(crown[:, None], leaf, alb); top = np.sqrt(np.maximum(1 - q * q, .02)); nx, ny, nz = np.where(crown, a * mix(1.15, .26, calm) + nx * mix(.4, 1, calm), nx), np.where(crown, mix(top, 1, calm), ny), np.where(crown, b * mix(1.15, .26, calm) + nz * mix(.4, 1, calm), nz); dark = np.where(crown, mix(1, mix(.62, .90, calm), q ** 3), dark)
     dark = dark * nd.map_coordinates(cast, [(z + HALF) * 2, (x + HALF) * 2], order=1, mode='nearest')
     # 路：从城门出去；东门到山脚，西门到「峡径」，北门到「山门」
     for pts in ([(-87, 36), (-74, 48), (-52, 60), (-32, 54)], [(-217, 24), (-270, 22), (-330, 40), (-420, 0)], [(-139, -9), (-150, -60), (-172, -110), (-186, -200), (-170, -330)], [(-147, 66), (-150, 110), (-168, 150), (-178, 260)]):
@@ -230,21 +231,33 @@ def land():
     print('屋', len(homes), '树', len(trees), len(grove), '高', h.max())
 
 
-# ---------- 石、土的细纹（重复铺）：红 = 高低，绿 = 深浅，蓝 = 苔 / 落叶 ----------
+# ---------- 石、土的细纹（重复铺）。石：红 = 高低（裂纹最低），绿 = 很淡的细粒，蓝 = 大块的起伏；没有斑点，重复铺也认不出来。土：红 = 高低，绿 = 深浅，蓝 = 落叶 ----------
+def cracks(n, seed):  # 少数几条裂纹：弯弯曲曲、时粗时细、会断，四边接得上
+    k = 4; im = Image.new('L', (n * k, n * k), 0); d = ImageDraw.Draw(im); r = np.random.default_rng(seed)
+    for a0, steps, w0 in ((.35, 74, 2.3), (2.0, 46, 1.7), (1.1, 26, 1.2), (2.7, 22, 1.1), (.1, 16, 1.)):
+        x, y = r.uniform(0, n, 2); a = a0; w = w0; kids = []
+        for q in range(steps):
+            a += r.normal(0, .30) + .12 * (a0 - a); l = r.uniform(4, 11); u, v = x + l * np.cos(a), y + l * np.sin(a); t = w * min(1, q / 6 + .25, (steps - q) / 9) * r.uniform(.6, 1.25)
+            if r.random() > .06:
+                for ox in (-n, 0, n):
+                    for oy in (-n, 0, n): d.line([(x + ox) * k, (y + oy) * k, (u + ox) * k, (v + oy) * k], fill=255, width=max(1, round(t * k)))
+            x, y = u % n, v % n
+    return np.asarray(im.resize((n, n), Image.LANCZOS), float) / 255
+
+
 def tiles():
-    n = 512; y, x = np.mgrid[0:n, 0:n] / n; w = .5 * (fbm(x * 4, y * 4, 4, 500, 4) - .5)
-    layer = np.sin((y * 7 + w * 2.4) * 2 * np.pi); layer = np.sign(layer) * abs(layer) ** .55
+    n = 512; y, x = np.mgrid[0:n, 0:n] / n; w = .5 * (fbm(x * 4, y * 4, 4, 500, 4) - .5); level = lambda a, k=.17: np.clip(.5 + (a - a.mean()) / a.std() * k, 0, 1)
     def tile_cells(sx, sy, seed, warp=1.):  # 两个方向格数不同也接得上
         px, py = x * sx + w * warp, y * sy + w * warp; i, j = np.floor(px), np.floor(py); b = np.full(x.shape, 9.); s = b.copy(); who = np.zeros(x.shape)
         for a in (-1, 0, 1):
             for c in (-1, 0, 1):
                 ci, cj = i + a, j + c; d = np.hypot(px - ci - .5 - .8 * (lattice(ci % sx, cj % sy, seed) - .5), py - cj - .5 - .8 * (lattice(ci % sx, cj % sy, seed + 5) - .5)); m = d < b; s = np.where(m, b, np.minimum(s, d)); b = np.where(m, d, b); who = np.where(m, lattice(ci % sx, cj % sy, seed + 9), who)
         return b, s - b, who
-    _, gap, slab = tile_cells(3, 5, 520, 2.2); _, gap2, chip = tile_cells(9, 14, 540, 1.6); grain = fbm(x * 48, y * 48, 3, 560, 48); body = fbm(x * 6, y * 6, 5, 570, 6)
-    crack = smooth(0, .055, gap) * mix(1, smooth(0, .07, gap2), .45 * (body > .5)); high = .5 + .13 * layer + .20 * (slab - .5) + .11 * (chip - .5) + .42 * (body - .5) + .34 * (grain - .5); high = np.clip(high * mix(.45, 1, crack), 0, 1)
-    pits = smooth(.60, .72, fbm(x * 26, y * 26, 3, 580, 26)); high = high - .13 * pits; tone = np.clip(.5 + .95 * (fbm(x * 4, y * 4, 5, 590, 4) - .5) + .28 * (slab - .5) + .16 * (grain - .5), 0, 1)
-    moss = np.clip(1.9 * (fbm(x * 5, y * 5, 6, 600, 5, .62) - .36), 0, 1); level = lambda a: np.clip(.5 + (a - a.mean()) / a.std() * .17, 0, 1); img = np.stack([level(high), level(tone), moss], -1)
-    save(Image.fromarray((img * 255).astype(np.uint8)), 'gijjhakuta-rock.webp', 86)
+    def chips(k, seed, bend):  # 敲过、裂过的面：一片一片小平面，各朝各的方向，交界处是棱
+        _, dx, dy, who, _ = cells(x * k + w * bend + .10 * fbm(x * 12, y * 12, 3, seed + 3, 12), y * k - w * bend, seed, k); return dx * np.cos(who * 6.283) + dy * np.sin(who * 6.283)
+    facet = nd.gaussian_filter(.62 * chips(3, 810, 1.6) + .30 * chips(7, 820, 2.2), 1.3, mode='wrap'); body = fbm(x * 3 + w * 1.2, y * 3 - w * 1.2, 5, 570, 3, .40); chipped = fbm(x * 5 + 2 * w, y * 5 + 2 * w, 3, 575, 5, .42); ledge = abs(chipped - .5) * 2; grain = fbm(x * 64, y * 64, 3, 560, 64); crack = np.clip(cracks(n, 11) * 1.15, 0, 1); crack = np.maximum(crack, .32 * nd.gaussian_filter(crack, 2.2, mode='wrap'))
+    high = level(body + .40 * ledge + .42 * facet + .010 * grain, .17); high = nd.gaussian_filter(high, .9, mode='wrap') * (1 - crack); high = np.clip(high, .20 * (1 - crack), 1); tone = level(fbm(x * 40, y * 40, 4, 590, 40, .7), .16); slow = level(fbm(x * 3, y * 3, 6, 600, 3, .5), .19)
+    save(Image.fromarray((np.stack([high, tone, slow], -1) * 255).astype(np.uint8)), 'gijjhakuta-rock.webp', 88)
     clod = fbm(x * 9, y * 9, 6, 700, 9, .6); peb, pg, pw = tile_cells(22, 22, 710, 1.); stone = (pw > .72) * smooth(.42, .1, peb); high = .45 * clod + .5 * stone; tone = fbm(x * 5, y * 5, 5, 720, 5); im = Image.new('L', (n, n), 0); blades = Image.new('L', (n, n), 60); rr = np.random.default_rng(9); dr, db = ImageDraw.Draw(im), ImageDraw.Draw(blades)
     for _ in range(5200):  # 草叶，四边接得上
         a, b, t, l, k = rr.uniform(0, n), rr.uniform(0, n), rr.uniform(0, 6.3), rr.uniform(7, 19), int(rr.uniform(70, 235))
