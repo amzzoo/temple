@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readChild } from '../public/scene3d/maitreya-child.js';
 import './_browser-paths.js';
 import { buildMaitreya, elevation, SEAT, CHILD, DOOR } from '../shared/maitreya.js';
 import { walkable } from '../shared/room.js';
@@ -26,6 +27,11 @@ test('弹指一声，门才开；从门洞看得到里面；进去以后换成�
 
 test('面数和绘制次数：一般 31 万面、手机 20 万面、70 次以内，几处看过去都是', (t) => {
   for (const [b, most, tag] of [[built, 310000, '一般'], [phone, 200000, '手机']]) for (const [x, z, look] of [[-76, 0, [1, 0]], [-25, 8, [1, 0]], [-7, 0, [1, 0]], [5, 0, [1, 0]], [50, 0, [1, 0]], [60, 0, [-1, 0]], [62, 36, [0, 1]]]) { const list = shown(b, see(b, x, z, look)), n = Math.round(list.reduce((s, o) => s + faces(o), 0)); t.diagnostic(`${tag} ${x},${z}：${n} 面 ${list.length} 件`); assert.ok(n < most, `${tag} ${x},${z} ${n}`); assert.ok(list.length <= 64, String(list.length)); }
+});
+
+test('善财的模型：两档、五百多 KB、法线都是好的；头发和脸以外都有衣服', () => {
+  const b = readFileSync(new URL('../public/models/figure-sudhana.bin', import.meta.url)); assert.ok(b.length < 600e3); const { near, far, head } = readChild(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); assert.ok(head.lods[0][1] < 30000 && head.lods[1][1] < 1000);
+  for (const g of [near, far]) { const m = g.attributes.mark, p = g.attributes.position; for (let i = 0; i < m.count; i++) { assert.ok(Math.hypot(m.getX(i), m.getY(i), m.getZ(i)) > 100); if (m.getW(i) === 1) assert.ok(p.getY(i) > .6 || p.getY(i) < .12, '衣服里面的身体不打包'); } for (const i of g.index.array) assert.ok(i < p.count); }
 });
 
 test('能走的地方没有东西挡在身上；座空着；善财两处都在、脚踩着地', () => {
