@@ -67,13 +67,13 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   // ---------- 远处的重阁：并成几块，看不到的一块不画 ----------
   await fin.rest(); const blocks = new Map(), kinds = {};
   halls().forEach((h, i) => { const near = h.u > 0 && h.u < 260 && Math.abs(h.v) < 120 && !low, skin = F.SKIN.far[(i * 3 + (h.kind === 'hall' ? 0 : 1)) % 5], id = `${h.kind}${near}${(i * 3 + (h.kind === 'hall' ? 0 : 1)) % 5}`, src = kinds[id] ??= F[h.kind](near ? 1 : 2, skin), [x, z] = place(h.u, h.v), key = Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 4)) + (Math.hypot(x, z) > 330 ? 10 : 0); let m = blocks.get(key); if (!m) blocks.set(key, m = new Mould()); for (let k = 0; k < src.p.length; k += 3) m.p.push(src.p[k] * h.s + x, src.p[k + 1] * h.s + (h.isle ? 0 : h.y), src.p[k + 2] * h.s + z); for (const k of ['n', 'c', 's']) for (const v of src[k]) m[k].push(v); });
-  for (const [k, m] of blocks) { await fin.rest(); add('far-halls' + k, weld(m.done()), mat.far); }
+  for (const [k, m] of blocks) { await fin.rest(); add('far-halls' + k, weld(m.done()), mat.far).renderOrder = .9; }
 
   // ---------- 成片的：行树、栏楯、莲花、荷叶、远处一丛一丛。近处细，远处粗，镜头外不画 ----------
   const crowd = createCrowd(root); await fin.rest();
   const tree = [0, 1, 2, 3].map((k) => (low && !k ? null : F.tree(k).done())), all = [...rows.near, ...rows.far], extra = { pair: all.map((o) => o.pair) };
   crowd.add('trees', all, low ? tree.slice(1) : tree, [...(low ? [] : [mat.tree]), mat.tree, mat.treeFar, mat.treeFar], low ? [26, 80] : [19, 72, 150], { attr: extra, limit: low ? 420 : Infinity, far: 70, calm: low ? [mat.treeCalm] : [mat.treeCalm, mat.treeCalm] }); await fin.rest();
-  crowd.add('rails', rails(), low ? [F.rail(true).done()] : [await smooth(F.rail(false), { shade: .3 }), F.rail(true).done()], low ? [mat.rail] : [mat.rail, mat.railFar], low ? [] : [17], { calm: low ? [mat.railCalm] : [mat.railCalm, mat.railFarCalm], hex: (o) => RAILS7[o.pair], limit: low ? 110 : 190, wide: true }); await fin.rest();
+  crowd.add('rails', rails(), low ? [F.rail(true).done()] : [await smooth(F.rail(false), { shade: .3 }), F.rail(true).done()], low ? [mat.rail] : [mat.rail, mat.railFar], low ? [] : [22], { snap: true, calm: low ? [mat.railCalm] : [mat.railCalm, mat.railFarCalm], hex: (o) => RAILS7[o.pair], limit: low ? 110 : 190, wide: true }); await fin.rest();
   [0, 1, 2].forEach((kind) => { const list = flowers.filter((f) => f.kind === kind).map((f) => ({ ...f, y: f.y + f.lift, s: f.size })), g = [0, 1, 2].map((k) => F.lotus(k, kind).done()); crowd.add('lotus' + kind, list, low ? g.slice(1) : g, low ? [mat.lotus, mat.lotusFar] : [mat.lotus, mat.lotusCalm, mat.lotusFar], low ? [20] : [17, 50], { hex: (f) => LOTUS[f.hue], snap: true, calm: [mat.lotusCalm] }); });
   crowd.add('pads', leaves, [F.pad(low ? 9 : 14).done(), F.pad(5).done()], [mat.pad, mat.railFarCalm], low ? [14] : [24], { snap: true, hex: () => 0xffffff, limit: low ? 60 : 120 }); await fin.rest();
   const beds = patches(); crowd.add('patches', beds.near, [F.patch(5, true).done(), F.patch(4, false).done()], [mat.lotusFar, mat.lotusFar], [low ? 40 : 110], { snap: true, hex: (o) => LOTUS[o.hue], limit: low ? 300 : Infinity });
@@ -99,6 +99,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   // ---------- 实心的（世界座标的框）：realm.js 把镜头停在它前面 ----------
   const box = (u, v, hu, hv, y0, y1) => { const [x, z] = place(u, v); return { x0: x - hu, x1: x + hu, y0, y1, z0: z - hv, z1: z + hv }; };
   const solids = [box(HALL.u + 1, 0, HALL.hu - 1.4, HALL.hv - 1, 0, HALL.top), ...[1, -1].map((s) => box(HOUSE.u, s * HOUSE.v, HOUSE.hu + 2, HOUSE.hv + 2, 6, HOUSE.top)), ...HOUSE_POSTS.map(([u, v]) => box(u, v, .4, .4, 0, 5.6)), ...HALL_POSTS.map(([u, v]) => box(u, v, .5, .5, 0, 9)), ...TOWERS.map((t) => box(t.u, t.v, TOWER.half + 1, TOWER.half + 1, -2, TOWER.top)), box(THRONE.u, 0, THRONE.r * .8, THRONE.r * .8, 0, T0 + THRONE.high), box(THRONE.u, 0, THRONE.post, THRONE.post, T0 + THRONE.tent - 2.6, T0 + THRONE.tent + 3), ...SEATS.map((s) => box(s.u, s.v, SEAT_R * .7, SEAT_R * .7, 0, T0 + 2))];
+  for (const o of root.children) if ([mat.treeFar, mat.lotusFar, mat.railFarCalm].includes(o.material)) o.renderOrder = .8; // 远的后画，被近处挡住的不用上色
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
 
   // 走近池边时换上高精度的莲花（#783）：四色各是一种，叶、苞、半开一起换
