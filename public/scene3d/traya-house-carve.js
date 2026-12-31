@@ -50,15 +50,15 @@ export const along = (way, t) => { const w = way[0], L = w.at(-1).s * t; let i =
 export const archFill = (m, a, y0, cy, R, z, ink, { n = 8, ao = .8, rep = 1 } = {}) => m.sheet(n, 1, (u, v) => { const x = (u * 2 - 1) * a, top = cy + sqrt(Math.max(0, R * R - x * x)), y = mix(y0, top, v); return { p: [x, y, z], n: [0, 0, 1], uv: [x * rep, y * rep], ao: ao * (abs(u * 2 - 1) > .99 || v > .99 ? .55 : 1) }; }, { ink });
 // 拱窗、拱龛：宽 w、高 h，一圈线脚（out：凸出多少），里面一片 fill
 export function window(m, w, h, { q = 2, fill, out = .12, sill = true, rim = null, rep = 1.2 } = {}) {
-  const a = w / 2, R = a * 1.03, cy = h - R, n = [8, 8, 14][q], b = w * .11, P = new Profile(.001, .01, cast); if (q) P.to(.001, out * .7).to(b * .35, out * .95, worn).to(b * .5, out * .55, rim ?? cast).to(b * 1.05, out * .6).to(b * 1.2, out, worn).to(b * 1.6, out * .7, cast).to(b * 1.7, 0); else P.to(b * 1.5, out, worn);
-  m.at(upright(0, 0, 0), () => m.sweep(P, archWay(a, 0, cy, R, n))); archFill(m, a, 0, cy, R, .015, fill, { n: q ? 8 : 4, rep }); if (sill) plank(m, -a - b * 2, -b * 1.1, 0, a + b * 2, 0, out * 1.5, cast, { skip: '-z' }); return m;
+  const a = w / 2, R = a * 1.03, cy = h - R, n = [6, 8, 14][q], b = w * .11, P = new Profile(.001, .01, cast); if (q) P.to(.001, out * .7).to(b * .35, out * .95, worn).to(b * .5, out * .55, rim ?? cast).to(b * 1.05, out * .6).to(b * 1.2, out, worn).to(b * 1.6, out * .7, cast).to(b * 1.7, 0); else P.to(b * 1.5, out, worn);
+  m.at(upright(0, 0, 0), () => m.sweep(P, archWay(a, 0, cy, R, n))); archFill(m, a, 0, cy, R, .015, fill, { n: q ? 8 : 4, rep }); if (sill && q) plank(m, -a - b * 2, -b * 1.1, 0, a + b * 2, 0, out * 1.5, cast, { skip: '-z' }); return m;
 }
 
 // 柱：覆莲柱础、束腰、柱身缠枝、仰莲柱头。r 柱身半径，h 高
 export function pillar(m, h, r, { q = 2, body = plate('scroll', .8, 'inlay', LAPIS), top = true } = {}) {
   const P = new Profile(q ? r * 1.75 : r * 1.3, 0, cast); if (q > 1) P.to(r * 1.75, r * .3).to(r * 1.6, r * .42, worn).to(r * 1.5, r * .5, set(SHELL, 'frieze', 2)).bow(-r * .42, r * .62, r * .1, 2, set(SHELL, 'frieze', 2)).to(r * 1.14, r * 1.24, worn).to(r, r * 1.4, cast); else P.to(r, q ? r * 1.2 : r * .5, q ? foil('metal') : cast);
   if (q > 1) P.to(r * .97, h * .3, body).to(r * 1.12, h * .3 + r * .12, worn).to(r * 1.12, h * .3 + r * .4).to(r * .96, h * .3 + r * .52); P.to(r * .88, h - r * 2.4, body); if (q) P.to(r * 1.06, h - r * 2.3, worn).to(r * 1.0, h - r * 2.05); if (q > 1) P.bow(r * .5, r * 1.2, -r * .1, 2, set(SHELL, 'frieze', 2)); P.to(r * 1.55, h - r * .7, foil('metal')); if (q) P.to(r * 1.55, h, worn);
-  return m.sweep(P, circle([5, 6, 10][q]));
+  return m.sweep(P, circle([4, 6, 10][q]));
 }
 
 // 斗栱：栌斗、两层横栱、一层出跳，斗是宝色的。w 一朵多宽，h 多高，d 出跳多远。越往上越暗（檐底）
@@ -88,7 +88,7 @@ export const slope = ({ ex, ez, tx, tz, y0, y1, lift, bow = 1.45, flare = 0 }) =
 export function roof(m, o, { q = 2, tile, under = RUBY, thick = .4, roll = .45, inner = .3, bell = true, sides = [0, 1, 2, 3], horn = ICE, tiles = roll, tip = 1, chime = Math.max(.35, thick * .8), rest = Math.min(q, 1) } = {}) {
   const at = slope(o), run = Math.hypot(o.ex - o.tx, o.y1 - o.y0), sun = m.sun, rep = 1 / (tiles * 4); // tiles：瓦的花纹一垄多宽；chime：铃多大
   for (let s = 0; s < 4; s++) {
-    const f = sides.includes(s) ? q : rest, w = s % 2 ? o.ez : o.ex, t = s % 2 ? o.tz : o.tx, nu = [w < 8 ? 4 : 6, 8, 12][f], nv = [3, 4, 6][f], half = (v) => mix(w, t, v);
+    const f = sides.includes(s) ? q : rest, w = s % 2 ? o.ez : o.ex, t = s % 2 ? o.tz : o.tx, nu = [w < 8 ? 4 : 6, 8, 12][f], nv = [w < 8 ? 2 : 3, 4, 6][f], half = (v) => mix(w, t, v);
     m.sheet(nu, nv, (a, v) => { const u = a * 2 - 1; return { p: at(s, u, v), uv: [u * half(v) * rep, v * run * rep * .8], ao: mix(1, .8, v), tint: mix(1.02, .9, v) }; }, { ink: tile, flip: true });
     const eave = (y0, y1, ink, push = 0, ao = [1, 1]) => { const k = Math.max(1, Math.round(w * 2 / thick / 2.5)); m.sheet(nu, 1, (a, v) => { const u = a * 2 - 1; return { p: at(s, u, 0, v ? y1 : y0, push), uv: ink.fit ? [a * k, v] : [u * w, v * thick], ao: ao[v] }; }, { ink, flip: true }); }; eave(-thick, 0, set(RUBY, 'frieze')); 
     if (f) { // 瓦当一粒粒、滴水一片片
@@ -113,7 +113,7 @@ export function finial(m, s, c = ICE, q = 2) {
   if (q > 1) P.to(.42 * s, 1.52 * s, worn).to(.2 * s, 1.68 * s, cast).to(.34 * s, 1.8 * s, worn).to(.16 * s, 1.95 * s, cast).to(.26 * s, 2.05 * s, worn); return m.sweep(P.to(.12 * s, 2.2 * s, cast).to(.3 * s, 2.5 * s, gem(c)).to(.2 * s, 2.8 * s).to(0, 3.4 * s, worn), circle([6, 6, 14][q]));
 }
 
-// 一层楼（wins：粗的那几面只开几扇大窗；lip：台比柱往外多少；hat：斗栱多高，从楣到檐底；glaze：近看的窗多细；wall：墙的料；light：窗里透出来的光；sets、arms：近看的一间几朵斗栱、多细；edge：栏楯在柱外多少）：台、栏楯、柱、门窗、额枋、斗栱。hw、hd 半宽半深；core 内殿收进多少；bays 正面、侧面几间；face(side)：那一面用多细；door：当心间开门
+// 一层楼（wins：粗的那几面只开几扇大窗；lip：台比柱往外多少；hat：斗栱多高，从楣到檐底；glaze：近看的窗多细；wall：墙的料；light：窗里透出来的光；sets、arms：近看的一间几朵斗栱、多细，sets 0 就粗的那几面不摆；edge：栏楯在柱外多少）：台、栏楯、柱、门窗、额枋、斗栱。hw、hd 半宽半深；core 内殿收进多少；bays 正面、侧面几间；face(side)：那一面用多细；door：当心间开门
 export function storey(m, { hw, hd = hw, h, bays = [5, 3], core = .8, q = 2, faces = [q, q, q, q], body = SHELL, post = LAPIS, slab = .5, railing = 1.1, door = false, beam = LAPIS, r = Math.min(.42, h * .045), out = .9, hat = h * .1375, step = 2.4, lip = r * 1.6, wins = 0, glaze = 1, wall = plate('grain', .5, 'stone', body), light = LAMP, sets = 2, arms = 2, edge = lip - r * .1 }) {
   const cap = h * .13, top = h - cap, high = top - slab, br = h * .11; around(m, hw + lip, hd + lip, 0, new Profile(0, 0, set(SHELL, 'frieze')).to(0, slab * .72).to(Math.min(.1, lip * .3), slab * .74, worn).to(Math.min(.1, lip * .3), slab, cast).to(-r * 3, slab, cast));
   for (let s = 0; s < 4; s++) { const f = faces[s], W = s % 2 ? hd : hw, D = s % 2 ? hw : hd, n = bays[s % 2], w = W * 2 / n, z = D - r * 1.6, back = D * core; m.at(shift(0, 0, 0, s * PI / 2), () => {
@@ -123,7 +123,7 @@ export function storey(m, { hw, hd = hw, h, bays = [5, 3], core = .8, q = 2, fac
     m.sun = sun; for (let i = 0; i < n; i++) m.at(shift(-W + r * 1.6 + (W - r * 1.6) * 2 * i / n, slab, z), () => pillar(m, high, r, { q: f, body: plate(f ? 'scroll' : 'grain', 1 / (r * 6.283 * .9), f ? 'inlay' : 'gem', post) }));
     m.sun = sun * .5; plank(m, -W, top, z - r, W, top + cap * .62, z + r, worn, { skip: '-z', ao: [.95, .6], face: set(beam, 'scroll') }); if (f) plank(m, -W - .05, top + cap * .62, z - r, W + .05, top + cap * .8, z + r * 1.5, worn, { skip: '-z', ao: [.8, .5] });
     pane(m, -W + r, top + cap * .8, W - r, top + cap * .8 + hat, z - r * .8, set(body, 'scroll'), { ao: [.55, .25] }); // 栱眼壁
-    { const k = f > 1 ? n * sets : f ? n : Math.min(n, 3); for (let i = 0; i < k; i++) m.at(shift(-W + (i + .5) / k * W * 2, top + cap * .8, z), () => bracket(m, Math.min(W * 2 / k * .92, br * 3), hat, out, { q: Math.min(f, arms), dou: i & 1 ? TEAL : RUBY })); }
+    if (f || sets) { const k = f > 1 ? n * sets : f ? n : Math.min(n, 3); for (let i = 0; i < k; i++) m.at(shift(-W + (i + .5) / k * W * 2, top + cap * .8, z), () => bracket(m, Math.min(W * 2 / k * .92, br * 3), hat, out, { q: Math.min(f, arms), dou: i & 1 ? TEAL : RUBY })); }
     m.sun = sun; if (railing) m.at(shift(0, slab, D + edge), () => rail(m, -W - edge, W + edge, railing, step, { q: f, last: false, bud: post === LAPIS ? ICE : ROSE }));
   }); } return m;
 }
