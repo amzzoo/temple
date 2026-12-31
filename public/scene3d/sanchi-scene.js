@@ -47,7 +47,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // 柱头：离镜头最近、又够近的那座门用细的一份，别的用远看的；影子只画一次，那一格都用细的
   const lods = [], eye = new T.Vector3(0, 0, 80); let shown = null; root.getObjectByName('sky').onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); };
   const unfold = (all) => { if (!lods.length) return; const best = lods.filter((l) => !l.solo).map((l) => ({ l, q: Math.hypot(eye.x - l.x, eye.z - l.z) / (lowPower ? 24 : 34) * (l === shown ? .93 : 1) })).sort((a, b) => a.q - b.q)[0]; shown = best.q < 1 ? best.l : null; for (const l of lods) { l.near.visible = all || (l.solo ? Math.hypot(eye.x - l.x, eye.z - l.z) < (l.near.visible ? 27 : 25) : l === shown); l.far.visible = !l.near.visible; } }; // solo：石柱自己算自己的
-  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play: (t) => { const r = play(t); for (const m of r.monks) m.seen = 0; r.things.fill(null); return r; }, lowPower }); root.add(monks.group); // 三位先都不显示（2026-12-31，姿势和衣褶还在改；不显示就不下载），改好了把 play 直接传进去。 两位右绕、一位供花礼塔：看不到大家时不画（realm.js 管 npcs）
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, bounce: [.34, .23, .14] }); root.add(monks.group); // 两位右绕、一位供花礼塔：看不到大家时不画（realm.js 管 npcs）
   const place3d = {
     root, sun, npcs: monks.group, solids: solids(), pitch: -.10, floor: solid, far: 400, // 刚到时往上看一点，塔顶在画面里
     update(tms, f) { U.tick.value = tms * .001 % 3600; monks.update(tms, f); unfold(!!renderer?.shadowMap.needsUpdate); },
