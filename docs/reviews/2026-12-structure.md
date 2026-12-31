@@ -1,10 +1,10 @@
 # 文档和代码结构审计（2026-12-31，#722）
 
-基线：`release/2027-01` 的 0d5fd52。本轮没有删档。新增 `docs/START-HERE.md`、`docs/COMPARE.md`、`experiments/_template/`、`scripts/compare.mjs`（和它的网页、测试），并把 `README.md`、`docs/README.md` 的入口接到 START-HERE。
+基线：`release/2027-01` 的 0d5fd52。第一步没有删档；第二步照窗口1 的决定做，做了什么见第 7 节。第一步新增 `docs/START-HERE.md`、`docs/COMPARE.md`、`experiments/_template/`、`scripts/compare.mjs`（和它的网页、测试），并把 `README.md`、`docs/README.md` 的入口接到 START-HERE。
 
 ## 1. 结论
 
-- **文档的分层是对的，问题在入口太长、有几处过时。** 以前照文档地图起步要读 4 份、约 3.5 万字；做场景要读到 9 份、约 8.6 万字。现在起步读 START-HERE（约 2,000 字）和 CLAUDE.md（约 1.1 万字），其余按要做的事再读。
+- **文档的分层是对的，问题在入口太长、有几处过时。** 字数一律数字符（汉字、英文、标点、空格各算一个），不是字节：`CLAUDE.md` 是 11,274 字符、25,907 字节，两种数法差一倍多。以前照文档地图起步要读 4 份、约 3.5 万字；做场景要读到 9 份、约 8.6 万字。现在起步读 START-HERE（3,210）和 CLAUDE.md（11,274），约 1.4 万字；做一处场景再加 `sutra/scene-rules.md`（3,435）和 SUTRA-WORLD 第 1 节（968），合计约 1.9 万字，另外只看 PROTOCOL 里邻图那几条。没有这一页的话，`finish`、`scale`、`light` 三份要多读 2.6 万字。
 - **代码逐字重复不多。** `public/scene3d` 约 191 万字符里，跨档重复的语句约 6.8 万，占 3.5%。合并的好处主要是改一处就够、着色器少编译几种，不是省大小。
 - **最费重复劳动的是登记一处新场景**：以唐招提寺为例，除了它自己的程序、测试和文档，还要改约 19 个别的档，其中 2 个由脚本生成。
 - **仓库 248 MB，网站运行只用到约 78 MB。** 最大的是压测原始记录 77 MB（4,049 个档）和两个 Blender 源档所在的 `art/` 约 62 MB。
@@ -31,7 +31,7 @@
 | 4 | `README.md`、`CLAUDE.md`、`CODEMAP.md` | 写 7 种语言，`i18n.js` 有 11 种 | 改数字，或不写数字 |
 | 5 | `README.md` | 写「本轮本地协议为 45」，现在是 71 | 删这句 |
 | 6 | `SUTRA-WORLD.md` 开头 | 写 Codex 的考据还没合进 main，其实已在 `docs/` | 改成连结 |
-| 7 | `models/README.md` 等 | 提到 `scripts/monk3-assets.py`、`half-atlas.py`、`v34-worship-assets.py`、`v41-bow-assets.py`，仓库里没有 | 找回来补上，找不到就写明「已失」；不然这几个模型重做不了 |
+| 7 | `models/README.md` 等 | 提到 `scripts/monk3-assets.py`、`half-atlas.py`、`v34-worship-assets.py`、`v41-bow-assets.py`，仓库里没有 | 没有丢，一直在 `temple-front` 的 `main`；已照原样补回这里。以后改以 `temple-front` 那份为准 |
 | 8 | `CODEMAP.md` | `scene3d` 有 54 个档没有写到，已写到的又太长（1.6 万字） | 见 B1 |
 
 ### 太长或混在一起
@@ -102,3 +102,22 @@
 5. **最后 B4、B7**，改动面最大。
 
 A 档合计约 5 MB。C1 若打包，工作树再少约 67 MB。B 档合计约 40 KB 程序，好处在少改几处，不在大小。
+
+## 7. 第二步做了什么（2026-12-31）
+
+各一个提交，可以单独退回。
+
+| 做了 | 结果 |
+|---|---|
+| A1 | 删 27 张，约 2.4 MB。留 13 张：#73、#74、#76、#116 有连到分支的旧连结。删的都看过，是早期界面和地面的测试截图，git 历史里还在 |
+| A2、A5、C9 | 照表做 |
+| B9 | 8 个拍图脚本改用 `scripts/shots/_kit.mjs`，两个 `*-soft.mjs` 共用 `_png.mjs`。`naga-visit`、`traya-tour`、`warm-all`、`cost`、`figures`、`monk` 的写法各不相同，没有硬并 |
+| B10 | 四支压测脚本共用 `scripts/private-host.mjs`，加 `test/private-host.test.js` |
+| C3 | 十份底稿在 `docs/sutra/drafts/` |
+| 第 3 节第 4、5、6 条 | `README.md`、`CODEMAP.md`、`SUTRA-WORLD.md` 改好；`CLAUDE.md` 没动 |
+| 第 3 节第 7 条 | 四个脚本补回 |
+| `finish.md` | 测量数据移到文末「测量记录」 |
+| 对比版 | `compare.mjs` 只给文件夹名就行；机位照实物大小自动取；`experiments/_example/` 是帝释宫的例子 |
+| 新增 `docs/sutra/scene-rules.md` | 做场景要守的一页 |
+
+没做：第 3 节第 1–3 条（规则，等维护者）；A3、A4、B1–B8 照第 6 节的先后；C1 旧记录不动；C2、C6 等维护者；C7 由 Codex 做；C4、C5、C8、C10 留。
