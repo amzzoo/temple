@@ -38,7 +38,7 @@ export function silhouettes(S = 128) {
   const W = S * 4, data = new Uint8Array(W * S * 4), put = (x, y, r, g, b) => { if (x < 0 || x >= W || y < 0 || y >= S) return; const o = (y * W + x) * 4; data[o] = min(255, r); data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255; };
   [[3, .30, 6], [4, .27, 4], [5, .22, 6], [2, .35, 8]].forEach(([tiers, r0, n], q) => { let y = .04, r = r0; const X = (u) => Math.round((q + .5 + u) * S), row = (v, w, f) => { for (let i = X(-w); i <= X(w); i++) put(i, v, ...f((i + .5) / S - q - .5)); };
     for (let v = 0; v < S * .04; v++) row(v, r * 1.25, () => [170, 0, 30]); const h0 = .72 / tiers;
-    for (let i = 0; i < tiers; i++) { const last = i === tiers - 1, h = h0 * (i ? .46 : .55), rise = last ? h0 * .9 : h0 * .46, R = min(.47, r * 1.6); for (let v = Math.floor(y * S); v < (y + h) * S; v++) row(v, r, (u) => { const c = abs(((u / r * n / 2) % 1 + 1) % 1 - .5), t = (v / S - y) / h; return c > .4 || t > .84 ? [150, 0, 20] : [205, 0, 250]; }); y += h; for (let v = Math.floor(y * S); v < (y + rise) * S; v++) { const t = (v / S - y) / rise, w = (last ? .015 : r * .8) + (R - (last ? .015 : r * .8)) * (1 - t) ** 2.1; row(v, w, () => (t < .12 ? [240, 0, 60] : [120 + 100 * t, 255, 0])); } for (const s of [-1, 1]) for (let e = 0; e < S * .025; e++) put(X(s * R), Math.floor(y * S + e), 240, 0, 60); y += rise * (last ? 1 : .85); r *= .8; }
+    for (let i = 0; i < tiers; i++) { const last = i === tiers - 1, h = h0 * (i ? .46 : .55), rise = last ? h0 * .9 : h0 * .46, R = min(.47, r * 1.6); for (let v = Math.floor(y * S); v < (y + h) * S; v++) row(v, r, (u) => { const c = abs(((u / r * n / 2) % 1 + 1) % 1 - .5), t = (v / S - y) / h; const cell = Math.floor((u / r + 1) * n / 2), on = (cell * 7 + i * 5 + q * 3) % 5 < 2; return t > .78 ? [62, 0, 0] : on && c < .17 && t > .28 && t < .62 ? [120, 0, 255] : [c > .4 ? 88 : 104, 0, 6]; }); y += h; for (let v = Math.floor(y * S); v < (y + rise) * S; v++) { const t = (v / S - y) / rise, w = (last ? .015 : r * .8) + (R - (last ? .015 : r * .8)) * (1 - t) ** 2.1; row(v, w, () => (t < .16 ? [235, 0, 46] : [74 + 70 * t, 255, 0])); } for (const s of [-1, 1]) for (let e = 0; e < S * .025; e++) put(X(s * R), Math.floor(y * S + e), 240, 0, 60); y += rise * (last ? 1 : .85); r *= .8; }
     for (let v = Math.floor(y * S); v < min(S - 2, (y + .09) * S); v++) row(v, .006, () => [255, 0, 160]); });
   const t = new T.DataTexture(data, W, S, T.RGBAFormat); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
@@ -58,9 +58,13 @@ export function* panorama(rows, sil, low) {
 const JEWEL = (air) => `varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; uniform sampler2D grain; uniform float clock; ${air}
 vec3 bump(vec3 n,vec3 p,float h){ vec3 x=dFdx(p),y=dFdy(p),a=cross(y,n),b=cross(n,x); float d=dot(x,a); return normalize(abs(d)*n-sign(d)*(dFdx(h)*a+dFdy(h)*b)); }
 float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
-// 花瓣：一格一朵，大小、颜色各不同；不在花里的地方剪掉，几层壳叠起来就密了
-#ifdef BLOSSOM
-vec4 blossom(vec3 p,vec3 n,float layer){ vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:a.x>a.z?p.zy:p.xy; q=q*5.2+layer*7.3; float s=length(fwidth(q))*.7; vec2 i=floor(q); vec2 e=fract(q)-.5; float h=h21(i),g=h21(i+17.); vec2 o=e-(vec2(h,g)-.5)*.34; float r=length(o),t=atan(o.y,o.x)+h*6.28,w=.40*(.62+.25*g)*(1.25+.35*cos(t*5.)); vec3 c=mix(${col(0xf6b7b4)},${col(0xffeee6)},g); c=mix(c,${col(0xe58c93)},step(.78,h)); c=mix(c,${col(0x7fa04a)},step(.80,fract(h*7.+g))); c=mix(c,${col(0xf0c060)},(1.-smoothstep(.05,.07,r))*.8); float f=smoothstep(.5,1.1,s); return vec4(mix(c,${col(0xf3bdb4)},f),mix(step(r,w),step(.30,h21(floor(q*.5))),f)); }
+#ifdef PLAIN
+varying float vary; varying float whole;
+// 中圈楼阁的一面：几间，间间有柱；下面栏楯，中间门窗格（正中一间是门），上面额枋，檐下压一道影子。灯有明有暗
+vec3 facade(vec3 q,float u,vec3 wall,vec3 frame,float px,out float lamp){ float w=q.b,v=q.r,n=max(3.,floor(w*2.*whole/2.1)); n+=1.-mod(n,2.); float x=(u/w*.5+.5)*n, i=floor(x), e=abs(fract(x)-.5), s=px*n/(2.*w*whole); float id=h21(vec2(i+floor(vary*61.),floor(q.g*16.+.5)*7.+vary*13.)), mid=step(abs(i-(n-1.)*.5),.1);
+  float post=smoothstep(.40-s,.40+s,e), tall=mix(.34,.08,mid), arch=.80-.10*smoothstep(.12,.40,e), win=(1.-post)*smoothstep(tall-.02,tall+.02,v)*(1.-smoothstep(arch-.02,arch+.02,v)); float g=1.-smoothstep(.10,.34,s); vec2 l=vec2(fract(e*7.+.5)-.5,fract(v*9.)-.5); float bars=max(1.-smoothstep(.10,.20,abs(l.x)),1.-smoothstep(.10,.20,abs(l.y)))*g; float leaf2=mid*(1.-smoothstep(.02,.05,e)); bars=max(bars,leaf2*g);
+  lamp=step(.34,id)*(.22+.78*fract(id*17.3))*win; float mean=.20*smoothstep(tall,tall+.1,v)*(1.-smoothstep(.7,.82,v)); float far=smoothstep(.30,.75,s); lamp=mix(lamp*(1.-.62*bars),mean*(.55+.9*vary),far);
+  vec3 c=mix(wall,frame,max(post,smoothstep(.84,.87,v))); c=mix(c,frame*.55,win*.8); float rail=(1.-smoothstep(.20,.22,v))*(1.-mid*.0); float gap=step(.03,v)*(1.-step(.17,v))*(1.-smoothstep(.10,.2,abs(fract(x*4.)-.5)))*g; c=mix(c,mix(frame*1.25,frame*.35,gap),rail); return c*mix(1.,.34,smoothstep(.48,1.,v)); }
 #endif
 void main(){
   vec3 eye=cameraPosition; float below=1.;
@@ -71,9 +75,6 @@ void main(){
     eye.y=-eye.y; below=.86;
   #endif
   vec3 way=wpos-eye; float dist=length(way); vec3 V=-way/dist, N=normalize(nrm), c=tint; if(dot(N,V)<0.) N=-N; int k=int(kd+.5);
-  #ifdef BLOSSOM
-    if(k==6){ vec4 b=blossom(lp,normalize(ln),tint.r); if(b.a<.5) discard; c=b.rgb*mix(vec3(.34,.40,.22),vec3(1.),smoothstep(.2,.9,tint.r)); }
-  #endif
   vec3 n3=normalize(ln); float t=abs(n3.x)>abs(n3.z)?lp.z:lp.x, v=lp.y, ft=fwidth(t)+1e-4; if(ft>1.) ft=length(fwidth(wpos)); vec3 o;
   if(k==4){ gl_FragColor=vec4(veil(c*(1.02+.35*max(dot(N,V),0.)),way),1.);${OUT} return; }
   #ifndef PLAIN
@@ -86,15 +87,19 @@ void main(){
   if(k==3){ float u=(lp.x*n3.z-lp.z*n3.x)*34., s=fwidth(u), f=1.-smoothstep(.25,.8,s), x=abs(fract(u)-.5)*2.; c*=mix(.9,.62+.5*(1.-x*x),f); }
   #endif
   #ifdef OUTSIDE
-  if(k==0&&n3.y>.9){ vec2 u=wpos.xz/vec2(1.5,1.); u.x+=.5*mod(floor(u.y),2.); vec2 e=.5-abs(fract(u)-.5); float s=length(fwidth(u))*.7, id=fract(sin(dot(floor(u),vec2(127.1,31.7)))*43758.5); c*=mix(vec3(.80,.76,.72),vec3(1.),id)*mix(1.,.62,(1.-smoothstep(.015,.015+s,min(e.x,e.y)))*(1.-smoothstep(.1,.5,s))); c*=.86+.3*texture2D(grain,wpos.xz*.21).r; }
+  if(k==0&&n3.y>.9){ vec2 u=wpos.xz/vec2(1.5,1.); u.x+=.5*mod(floor(u.y),2.); vec2 e=.5-abs(fract(u)-.5); float s=length(fwidth(u))*.7, id=fract(sin(dot(floor(u),vec2(127.1,31.7)))*43758.5); c*=mix(vec3(.80,.76,.72),vec3(1.),id)*mix(1.,.62,(1.-smoothstep(.015,.015+s,min(e.x,e.y)))*(1.-smoothstep(.1,.5,s))); float wo=texture2D(grain,wpos.xz*.043+.3).r; c*=(.86+.3*texture2D(grain,wpos.xz*.21).r)*mix(.80,1.08,smoothstep(.35,.62,wo)); }
+  #endif
+  #ifdef PLAIN
+  if(k==2){ float u=lp.x*n3.z-lp.z*n3.x, lit1; vec3 L=sun(wpos), e=facade(c,u,${col(0xe9c9b6)},${col(0x8c3a3c)},length(fwidth(wpos))*.6,lit1);
+    #ifdef MIRROR
+      e=${col(0xb98078)}*.6; lit1=.16;
+    #endif
+    vec3 o=e*(dim(N)*.85+lamps(wpos,N)*.55)*(.5+.5*ao)+heaven(reflect(-V,N))*.05+${col(0xffc37a)}*lit1*1.05; gl_FragColor=vec4(veil(o*below,way),1.);${OUT} return; }
   #endif
   if(k==2){ // 窗：里面有光，看得见远处的楼阁
     vec3 lamp=c*(1.12+.12*sin(clock*.4+lp.x+wpos.x));
     #ifndef PLAIN
       vec3 inside=seen(normalize(vec3(-V.x,-V.y*.6,-V.z)+vec3(sin(wpos.x*.7),0.,cos(wpos.z*.9))*.5),2.); lamp=lamp*.62+inside*.55; vec2 q=vec2(t,v)/.30; float l=min(abs(fract(q.x+q.y)-.5),abs(fract(q.x-q.y)-.5)), f=ft/.30*1.4, bar=(1.-smoothstep(.06,.06+f,l))*min(1.,.12/f); lamp=mix(lamp,${col(0xa8662c)}*.8,bar*.8);
-    #endif
-    #ifdef PLAIN
-      { float u=lp.x*n3.z-lp.z*n3.x, g=abs(fract(u*18.+.5)-.5), s=fwidth(u*18.), f=1.-smoothstep(.25,.8,s); lamp=mix(lamp,${col(0xa85a48)}*(dim(N)+lamps(wpos,N)*.6),mix(.22,smoothstep(.36-s,.36+s,g),f)); lamp*=.86; }
     #endif
     #ifdef OUTSIDE
       lamp*=.62;
@@ -108,7 +113,6 @@ void main(){
       vec3 e=seen(R,3.2);
     #endif
     o=g*(e*(.35+.9*ao)+lit*.42*ao+amb*.25)+${col(0xfff0c8)}*pow(max(dot(R,L),0.),28.)*.8*ao; o=mix(o,e,rim*.4*ao); }
-  else if(k==6){ o=c*(amb*.75+lit*.62*(.55+.45*ao))+c*max(0.,dot(-N,L))*.5; }
   else { float a=texture2D(grain,(vec2(t,v)-vec2(dot(V.xz,vec2(1.)),V.y)*.5)*.05+.37).r; o=c*(.84+.32*a)*(amb+lit*.74*(k==3?1.:.95))*ao;
     #ifdef PLAIN
       o+=heaven(R)*(.05+.4*rim)*(.4+.6*ao);
@@ -135,7 +139,7 @@ void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 d=way/di
   float hue=fract(g1*2.+dot(d.xz,p)*.02+id*.3); vec3 bow=.5+.5*cos(6.2832*(hue+vec3(0.,.33,.67))); in1*=1.+.22*(bow-.5)*n2; // 一一步间，现种种色像
   vec3 c=mix(out1,in1*.52,road); vec3 b=CHAIR-wpos; float y=length(b); c*=mix(.62,1.,road)*(.55+${col(0xffe9bd)}*(1.9/(1.+y*y/420.)+.55*pow(max(0.,dot(normalize(way*vec3(1.,0.,1.)),vec3(1.,0.,0.))),3.)));
   float cord=abs(w)-.10, on=(1.-smoothstep(0.,px*1.2,cord))*min(1.,.2/px); c=mix(c,${col(0xf0b352)}*1.15,on);
-  float fr=mix(.40,.24,road)+.62*pow(1.-nv,3.2); fr=min(.94,fr)*(1.-on*.75); vec3 fog=veil(c,way); gl_FragColor=vec4(fog,1.-fr);${OUT} }`;
+  float fr=mix(.20,.11,road)+.34*pow(1.-nv,3.2); fr=min(.52,fr)*(1.-on*.75); // 倒影只留淡淡一层，看得清地 vec3 fog=veil(c,way); gl_FragColor=vec4(fog,1.-fr);${OUT} }`;
 const GROUND = `varying vec3 wpos; uniform sampler2D grain; uniform float clock; ${OUTER}
 float n1(vec2 p){ return texture2D(grain,p).r; }
 void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 V=-way/dist; vec2 p=wpos.xz; float px=length(fwidth(p))*.7+1e-4; float edge=n1(p*.006)*26.+n1(p*.023)*7., shore=length((p-vec2(-24.,0.))*vec2(.9,1.32))-(74.+edge*.6);
@@ -144,9 +148,14 @@ void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 V=-way/d
   else { float g=n1(p*.045), h=n1(p*.31+.3), k=n1(p*.013); c=mix(${col(0x5f8a3c)},${col(0x9db45a)},g*.7+k*.4)*(.72+.5*h); 
     float fl=smoothstep(.62,.70,n1(p*.21+.7))*smoothstep(.45,.62,k)*(1.-smoothstep(30.,80.,dist)); vec2 fc=floor(p*5.); float r=fract(sin(dot(fc,vec2(12.98,78.2)))*4375.); vec2 fe=fract(p*5.)-.5; c=mix(c,mix(${col(0xfff0e0)},${col(0xf0938c)},step(.5,r)),fl*step(.45,r)*(1.-smoothstep(.14,.22,length(fe)))*(1.-smoothstep(.02,.12,px)));
     c=mix(${col(0xe6cf9f)}*(.9+.2*h),c,smoothstep(-1.,-6.,shore+g*3.)); // 沙岸
-    float ax=abs(p.y), wr=${f2(YARD.road)}+${f2(YARD.court - YARD.road)}*step(${f2(YARD.from)},p.x), rd=max(ax-wr,max(p.x+${f2(-YARD.x0 - .6)},${f2(YARD.west - 6)}-p.x)); if(rd<.6){ vec2 u=p/vec2(1.6,1.06); u.x+=.5*mod(floor(u.y),2.); vec2 e=abs(fract(u)-.5); float id=fract(sin(dot(floor(u),vec2(127.1,31.7)))*43758.5), s=px*1.2, seam=1.-smoothstep(.02,.02+s,min(.5-e.x,.5-e.y)); vec3 st=mix(${col(0xe9d9bd)},${col(0xcfb594)},id*.8)*(.86+.28*h); st=mix(st,st*.52,seam*(1.-smoothstep(.1,.5,s)));
-      vec2 q=vec2(p.x+24.,p.y); float ro=length(q); if(ro<9.){ float an=atan(q.y,q.x), pet=ro-6.6*(.76+.24*abs(cos(an*4.))), p2=ro-3.4*(.76+.24*abs(cos(an*4.+.8))); st=mix(st,${col(0xc77f62)},(1.-smoothstep(0.,px,pet))*.55); st=mix(st,${col(0x4d8f80)},(1.-smoothstep(0.,px,p2))*.6); st=mix(st,${col(0xe0b05a)},1.-smoothstep(.06,.06+px,min(min(abs(pet),abs(p2)),abs(ro-8.2)))); }
-      float cb=smoothstep(.25,.25+px,rd+.45); st=mix(st,${col(0xf4ead6)},cb); c=mix(c,st,1.-smoothstep(.5,.5+px,rd)); }
+    float ax=abs(p.y), wr=${f2(YARD.road)}+${f2(YARD.court - YARD.road)}*step(${f2(YARD.from)},p.x), rd=max(ax-wr,max(p.x+${f2(-YARD.x0 - .6)},${f2(YARD.west - 6)}-p.x)); if(rd<.6){ vec2 wob=vec2(n1(p*.37),n1(p*.37+.5))-.5; float row=floor(p.y/1.06); vec2 u=vec2(p.x/(1.35+.5*fract(sin(row*17.3)*91.7))+fract(sin(row*7.1)*53.3),p.y/1.06)+wob*.055; vec2 e=.5-abs(fract(u)-.5); float id=fract(sin(dot(floor(u),vec2(127.1,31.7)))*43758.5), id2=fract(id*37.7), s=px*1.1, near=1.-smoothstep(.08,.45,s);
+      // 旧石路：一块一色，边角磨圆、缺口，缝里长苔，中间走得发白，边上潮、发暗，几块有裂
+      float chip=n1(p*.9+id)*.055+.012, edge2=min(e.x*1.5,e.y), seam=1.-smoothstep(chip,chip+.02+s,edge2), worn=1.-smoothstep(.0,3.6,ax), damp=smoothstep(.50,.72,n1(p*.052+.1)); vec3 st=mix(${col(0xd9c8aa)},${col(0xb39c7c)},id); st=mix(st,${col(0x9fa396)},step(.72,id2)*.55); st=mix(st,${col(0xc79f80)},step(id2,.13)*.5); st*=(.74+.42*h)*(.90+.22*n1(p*1.7)); st=mix(st,st*1.16+.02,worn*.6); st*=1.-.26*damp*(1.-worn*.6);
+      st*=1.+.10*near*((e.x<.09?sign(fract(u.x)-.5):0.)*.5+(e.y<.10?sign(.5-fract(u.y)):0.)); float crack=(1.-smoothstep(.004,.010+px*.6,abs(n1(p*.13+id*3.)-.5)))*step(.70,fract(id*11.))*near; st*=1.-.42*crack; float moss=smoothstep(.42,.60,n1(p*.17+.6))*(.35+.65*smoothstep(1.5,4.5,ax)); st=mix(st,mix(${col(0x6b5a42)},${col(0x66803f)},moss)*(.6+.5*h),seam*mix(.45,.9,near)); st=mix(st,${col(0x7d9250)}*(.7+.5*h),moss*smoothstep(.66,.78,n1(p*.6))*.6);
+      vec2 q=vec2(p.x+24.,p.y); float ro=length(q); if(ro<9.){ float old=.55+.45*smoothstep(.35,.6,n1(p*.12+.2)); float an=atan(q.y,q.x), pet=ro-6.6*(.76+.24*abs(cos(an*4.))), p2=ro-3.4*(.76+.24*abs(cos(an*4.+.8))); st=mix(st,${col(0xc77f62)},(1.-smoothstep(0.,px,pet))*.45*old); st=mix(st,${col(0x4d8f80)},(1.-smoothstep(0.,px,p2))*.5*old); st=mix(st,${col(0xe0b05a)},(1.-smoothstep(.06,.06+px,min(min(abs(pet),abs(p2)),abs(ro-8.2))))*.8*old); }
+      float cb=smoothstep(.25,.25+px,rd+.45); st=mix(st,mix(${col(0xdccbab)},${col(0xb7a586)},n1(p*.33))*(.8+.35*h),cb); vec2 pq=abs(vec2(p.x+24.,ax-14.4))-vec2(7.95,4.25); float ph=max(pq.x,pq.y); st*=1.-.30*(1.-smoothstep(0.,1.1,ph)); c=mix(c,st,1.-smoothstep(.5,.5+px,rd)); }
+    // 落花：树底下、路边多，路中间少
+    { vec2 fq=p*3.4; vec2 fi=floor(fq); float r1=fract(sin(dot(fi,vec2(12.98,78.2)))*4375.), r2=fract(r1*57.3); vec2 fe=fract(fq)-.5-(vec2(r1,r2)-.5)*.6; float an=r1*40.; fe=vec2(fe.x*cos(an)-fe.y*sin(an),(fe.x*sin(an)+fe.y*cos(an))*1.7); float dens=smoothstep(3.,6.5,ax)*(1.-smoothstep(13.,22.,ax))*smoothstep(-94.,-84.,p.x)*smoothstep(-20.,-34.,p.x)*.9+.10+.35*smoothstep(.5,.66,n1(p*.03)), sz=px*3.4; vec3 pc=mix(${col(0xf4a9b0)},${col(0xfff0ea)},r2); c=mix(c,pc,step(1.-dens*.62,fract(r1*91.7))*(1.-smoothstep(.17,.17+sz,length(fe)))*(1.-smoothstep(.25,.9,sz))*step(shore,-8.)); c=mix(c,${col(0xeab9b4)},dens*.16*smoothstep(.25,.9,sz)*step(shore,-8.)); }
     float sh=smoothstep(3.,-1.,ax-34.)*smoothstep(-15.6,-13.2,p.x); c*=1.-.35*sh; c*=dim(vec3(0.,1.,0.))+lamps(wpos,vec3(0.,1.,0.))*.62; }
   gl_FragColor=vec4(veil(c,way),1.);${OUT} }`;
 
@@ -172,12 +181,16 @@ export function materials(uniforms, low) {
 #ifdef DYE
 attribute vec3 dye;
 #endif
-varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; void main(){ ${place} lp=position; ln=normal; tint=color; float k=floor(shine/8.+.001); kd=shine-k*8.; ao=1.-k/127.;
+varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd;
+#ifdef PLAIN
+varying float vary,whole;
+#endif
+void main(){ ${place} lp=position; ln=normal; tint=color; float k=floor(shine/8.+.001); kd=shine-k*8.; ao=1.-k/127.;
 #ifdef DYE
   if(abs(kd-3.)<.4) tint*=dye;
   float big=length(im[0]);
   #ifdef PLAIN
-  lp*=max(1.,floor(big/24.+.5)); // 很大的一座，窗多几间
+  whole=big; vary=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*437.5); // 有多大、哪一座：几间窗、哪几间亮
   #else
   lp*=mix(1.,big,step(big,.9)+step(6.,big));
   #endif
@@ -194,14 +207,14 @@ varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; void main(){ ${place} lp=
     punch: make('punch', 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); gl_Position.z=gl_Position.w; }', 'void main(){ gl_FragColor=vec4(0.); }', { ...only, side: T.DoubleSide, depthFunc: T.AlwaysDepth }),
     mask: make('mask', 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', 'void main(){ gl_FragColor=vec4(0.); }', { ...only, side: T.DoubleSide }),
     ground: make('ground', flat, GROUND), floor: make('floor', flat, FLOOR, { ...over, side: T.FrontSide, blendSrc: T.SrcAlphaFactor }),
-    tower: jewel('tower', '#define OUTSIDE\n#define HOLE\n', OUTER), leafy: jewel('leafy', '#define OUTSIDE\n#define BLOSSOM\n', OUTER, { side: T.DoubleSide }),
+    tower: jewel('tower', '#define OUTSIDE\n#define HOLE\n', OUTER),
     out: jewel('out', '#define OUTSIDE\n', OUTER), near: jewel('near', '#define DYE\n', INNER), mid: jewel('mid', '#define DYE\n#define PLAIN\n', INNER), under: jewel('under', '#define DYE\n#define PLAIN\n#define MIRROR\n', INNER, { side: T.BackSide }), one: jewel('one', '', INNER),
     far: sprite('far', '', '1.', '1.'), farUnder: sprite('far-under', '', '-1.', '.86'), net: thread('net', .016, 0xf0b85e, '1.0'),
     bead: spot('bead', `float s=min(1.,r), z=sqrt(max(0.,1.-s*s)); vec3 n=normalize(X*q.x+Y*q.y+Z*z), v=normalize(wpos-cameraPosition), a=seen(reflect(v,n),1.5), b=seen(refract(v,n,.68)*vec3(1.,-1.,1.),1.); vec3 c=b*.95+a*(.15+.85*pow(1.-z,2.))+vec3(1.,.95,.85)*pow(max(0.,dot(reflect(v,n),normalize(vec3(.8,.5,.2)))),40.)*1.2; gl_FragColor=vec4(veil(c*1.15,wpos-cameraPosition),1.);${OUT} float k=fade*(1.-smoothstep(.86,1.,r)); gl_FragColor=vec4(gl_FragColor.rgb*k,k);`),
     dust: spot('dust', `float g=pow(1.-r,2.)*(.35+.65*pow(.5+.5*sin(clock*(1.1+id)+id*60.),4.)); vec3 c=${col(0xffdc8c)}*1.3; gl_FragColor=vec4(c*g,g*.35)*fade;`, 'c.y=mod(c.y-clock*(.22+.2*id),17.); c.x+=sin(clock*.3+id*40.)*.6; c.z+=cos(clock*.23+id*70.)*.6;'),
     glow: spot('glow', `float g=pow(1.-r,2.4)*(.94+.06*sin(clock*.5+id*20.)); gl_FragColor=vec4(${col(0xffdf9c)}*g*.62,g*.34);`),
     mirror: make('mirror', 'varying vec3 wpos,n; varying vec2 q; void main(){ q=position.xz; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); wpos=w.xyz; n=normalize(mat3(instanceMatrix)*vec3(0.,1.,0.)); gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec3 wpos,n; varying vec2 q; ${INNER} void main(){ vec3 v=normalize(wpos-cameraPosition), N=normalize(n); if(dot(N,v)>0.) N=-N; float r=length(q); vec3 u=normalize(cross(N,vec3(0.,1.,0.))); N=normalize(N+(u*dot(q,vec2(1.,0.))+vec3(0.,1.,0.)*q.y)*.55); vec3 R=reflect(v,N), c=seen(normalize(R*60.+wpos-vec3(${f2(PLAZA.x - 4)},5.,0.)),1.7)*1.3+${col(0xffd9a8)}*.10; c*=1.-.35*smoothstep(.86,1.,r); c=mix(c,${col(0xf0c070)},(1.-smoothstep(.006,.016,abs(r-.88)))*.7); gl_FragColor=vec4(veil(c,wpos-cameraPosition),1.);${OUT} }`, { side: T.DoubleSide }),
-    aura: make('aura', 'varying vec2 q; varying vec3 wpos; void main(){ q=position.zy; vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec2 q; varying vec3 wpos; uniform float clock; uniform sampler2D grain; void main(){ float r=length(q)/2.6, a=atan(q.y,q.x), ray=texture2D(grain,vec2(a*.4775+clock*.002,.31)).r*.6+texture2D(grain,vec2(-a*.955,.77+clock*.0015)).r*.4; float ring=exp(-pow((r-1.)*13.,2.))*.95+exp(-pow((r-1.22)*24.,2.))*.5, disc=(1.-smoothstep(.0,1.,r))*.42, out1=exp(-max(0.,r-1.)*1.5)*smoothstep(.34,.7,ray)*smoothstep(1.,1.12,r)*(1.-smoothstep(2.4,3.2,r))*.75; float g=disc+ring+out1; vec3 c=mix(${col(0xffd587)},${col(0xffffff)},clamp(1.1-abs(r-.9),0.,1.)*.6); gl_FragColor=vec4(c*g,g*.62); }`, over),
+    aura: make('aura', 'varying vec2 q; varying vec3 wpos; void main(){ q=position.zy; vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec2 q; varying vec3 wpos; uniform float clock; uniform sampler2D grain; void main(){ float r=length(q)/2.6, a=atan(q.y,q.x), ray=texture2D(grain,vec2(a*.4775+clock*.002,.31)).r*.6+texture2D(grain,vec2(-a*.955,.77+clock*.0015)).r*.4; float ring=exp(-pow((r-1.)*13.,2.))*.95+exp(-pow((r-1.22)*24.,2.))*.5, disc=(1.-smoothstep(.0,1.,r))*.42, full=1.-smoothstep(.93,1.0,r), out1=exp(-max(0.,r-1.)*1.5)*smoothstep(.34,.7,ray)*smoothstep(1.,1.12,r)*(1.-smoothstep(2.4,3.2,r))*.75; float g=disc+ring+out1; vec3 c=mix(${col(0xffd587)},${col(0xffffff)},clamp(1.1-abs(r-.9),0.,1.)*.6); vec3 disk=mix(${col(0xfff3cf)},${col(0xeea85c)},smoothstep(0.,1.,r))*.86; gl_FragColor=vec4(c*g*(1.-.45*full)+disk*full,max(g*.62,full*.97)); }`, over), // 环里面是一整面光，后面的楼阁不透出来
     wash: make('wash', 'void main(){ gl_Position=vec4(position.xy,0.,1.); }', `uniform float wash; void main(){ gl_FragColor=vec4(vec3(1.,.955,.86)*wash,wash); }`, { ...over, depthTest: false }),
     light: make('door-light', 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', `varying vec2 q; void main(){ gl_FragColor=vec4(mix(${col(0xfff6e0)},${col(0xa8d8e0)},smoothstep(.2,1.,q.y))*1.1,1.);${OUT} }`, { side: T.FrontSide }),
   };

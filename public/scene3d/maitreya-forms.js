@@ -5,8 +5,8 @@ import { YARD, TOWER, WING, DOOR, AVENUE, PLAZA, SEAT, SIDE, FOOT } from '../sha
 import { Form } from './tushita-forms.js';
 import { TAU, rgb, seedAt, rnd, span } from './yama-forms.js';
 
-// kind（顶点的 shine）：0 宝石和漆、1 金、2 透光的窗、3 瓦、4 自己发光、5 刻花的版、6 叶
-export const GEM = 0, GOLD = 1, PANE = 2, TILE = 3, LAMP = 4, CARVE = 5, LEAF = 6;
+// kind（顶点的 shine）：0 宝石和漆、1 金、2 透光的窗、3 瓦、4 自己发光、5 刻花的版
+export const GEM = 0, GOLD = 1, PANE = 2, TILE = 3, LAMP = 4, CARVE = 5;
 const IN = { gold: 0xe6a24a, post: 0xb8433f, wall: 0xf0dccf, deep: 0x7a4a94, rail: 0xeccdb8, tile: 0xffffff, pane: 0xffd79a, pearl: 0xfff0d2, base: 0xd9b6c4, foot: 0x5f3c86 };
 export const OUT = { gold: 0xd99f3e, post: 0xb23a28, wall: 0xf3e8d2, deep: 0x1f6b5c, rail: 0xb23a28, tile: 0x2f8a72, pane: 0xf7d79a, pearl: 0xfff0d2, base: 0xe9dcc4, foot: 0xc8b796 };
 export class Kit extends Form {}
@@ -93,11 +93,13 @@ export const plinth = (m, r, h, n = 24) => m.lathe(0, -h, 0, [[r * 1.02, 0, C.fo
 function pendant(m, r, h) { for (const [k, t, d] of [[1, 0, 1], [.72, .5, .8], [.42, 0, .55]]) m.bloom(9, { r0: r * k * .97, r1: r * k * .22, y0: -h * (1.05 - k), y1: -h * (1.05 - k) - h * d * .62, w: r * k * .37, cup: .1, out: r * k * .3, tip: .7, lo: C.base, hi: C.deep, s: GEM, nu: 2, nv: 3 }, t); return m.bead(0, -h * 1.12, 0, r * .1, C.pearl, LAMP, 1.1, 8); }
 
 // ---------- 中圈、楼阁里面的小楼阁：n 面三层的粗样，底在 y = 0，高约 1（一格一格乘大小） ----------
-export function tiny(fin, n = 6, tiers = 3, fine = false) {
-  const m = new Form(fin); let r = .30, y = .05; m.lathe(0, 0, 0, [[r * 1.25, 0, C.foot], [r * 1.25, .05, C.gold], [r * .4, .051, C.base]], n, GOLD); const h0 = .64 / tiers;
+export function tiny(fin, n = 6, tiers = 3, fine = false, plain = fine) { // plain：窗照一般的颜色（楼阁里面的小楼阁）
+  const m = new Form(fin); let r = .30, y = .05; m.lathe(0, 0, 0, [[r * 1.25, 0, C.foot], [r * 1.25, .05, C.gold], [r * .4, .051, C.base]], n, GOLD); const h0 = .66 / tiers;
   for (let i = 0; i < tiers; i++) {
-    const h = h0 * (i ? .5 : .62), last = i === tiers - 1, up = last ? .02 : r * .8, rise = last ? h0 * .95 : h0 * .42;
-    const s = new Form(fin), k = tan(PI / n), c = rgb(C.pane), d = rgb(C.pane, .8), p = rgb(C.post), w = r * k; face(s, [-w, y, r], [w, y, r], [w, y + h, r], [-w, y + h, r], d, c, PANE, [0, 0, 1]); if (fine) { s.box(-w, y + h * .82, r - .01, w, y + h, r + .012, C.gold, GOLD); s.box(-w - .008, y, r - .012, -w + .01, y + h, r + .012, C.post, GEM); } else if (Q) { face(s, [w * .86, y, r + .004], [w, y, r + .004], [w, y + h, r + .004], [w * .86, y + h, r + .004], p, p, GEM, [0, 0, 1]); }
+    const h = h0 * (i ? .60 : .66), last = i === tiers - 1, up = last ? .02 : r * .8, rise = last ? h0 * .95 : h0 * .34;
+    // 楼身：一面的宽（b）、从下到上（r）、第几层（g）记在颜色里，门窗格、柱、栏楯、檐影在着色器里照它画（maitreya-light.js 的 facade）
+    const s = new Form(fin), k = tan(PI / n), w = r * k, d = [0, i / 16, w], c = [1, i / 16, w], p = rgb(C.post); face(s, [-w, y, r], [w, y, r], [w, y + h, r], [-w, y + h, r], plain ? rgb(C.pane, .8) : d, plain ? rgb(C.pane) : c, PANE, [0, 0, 1]); if (fine) { s.box(-w, y + h * .82, r - .01, w, y + h, r + .012, C.gold, GOLD); s.box(-w - .008, y, r - .012, -w + .01, y + h, r + .012, C.post, GEM); }
+    else if (Q && i) { const e = r * 1.13, g = rgb(C.gold, .85); face(s, [-e * k, y - .006, e], [e * k, y - .006, e], [e * k, y + .006, e], [-e * k, y + .006, e], g, g, GOLD, [0, 0, 1]); face(s, [-e * k, y + .006, e], [e * k, y + .006, e], [w, y + .008, r], [-w, y + .008, r], p, p, GEM, [0, 1, 0]); } // 平坐的一道边
     const R = r * 1.62, q = r * .8, hi = rgb(C.tile), lo = rgb(C.tile, .75), Y = y + h, L = r * .16; // 檐：两段，角上翘
     face(s, [-R * k * 1.05, Y + L, R * 1.05], [0, Y, R], [0, Y + rise * .3, (R + up) / 2], [-(R + up) / 2 * k, Y + rise * .34, (R + up) / 2], lo, hi, TILE, [0, 1, 1]); face(s, [0, Y, R], [R * k * 1.05, Y + L, R * 1.05], [(R + up) / 2 * k, Y + rise * .34, (R + up) / 2], [0, Y + rise * .3, (R + up) / 2], lo, hi, TILE, [0, 1, 1]);
     face(s, [-(R + up) / 2 * k, Y + rise * .34, (R + up) / 2], [(R + up) / 2 * k, Y + rise * .34, (R + up) / 2], [up * k, Y + rise, up], [-up * k, Y + rise, up], hi, hi, TILE, [0, 1, 1]); const g = rgb(C.gold, .8); if (Q) face(s, [-q * k, Y - .004, q], [q * k, Y - .004, q], [R * k, Y + L * .5, R], [-R * k, Y + L * .5, R], g, g, GOLD, [0, -1, 0]);
@@ -195,11 +197,3 @@ export function middle(low) {
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) out.push([104 + i * 17, 0, s * (27 + i * 2.5), 17 + i * 3.4, 0, i % 2]); return out.sort((a, b) => (a[0] < 1) - (b[0] < 1)); // 门后面的排在最后：从门外看进去时不画
 }
 export function distant(low) { seedAt(5); const out = [], n = low ? 700 : 1700; for (let i = 0; i < n; i++) { const a = rnd() * TAU, r = 230 + 900 * rnd() ** .9, up = rnd() ** 1.6 * (.16 + .5 * rnd()), y = rnd() < .3 ? 0 : r * up, s = span(17, 34) * (1 + r / 700), x = PLAZA.x + cos(a) * r, z = sin(a) * r; if (x > 60 && abs(z) < 55 && y < 150) continue; out.push([x, y, z, s, (i * 7) % 4, rnd()]); } return out; }
-// 门外：园里的树（花叶是一片一片的小瓣）、远树
-export function tree(fin, near, seed = 3) { // 花冠：一团一团，每团几层套着的壳，壳上的花瓣在着色器里剪（maitreya-light.js 的 blossom）
-  seedAt(seed); const m = new Form(fin), n = near ? 6 : 4, tw = (p, q, r0, r1) => m.tube([V(...p), V((p[0] + q[0]) / 2 + span(-.15, .15), (p[1] + q[1]) / 2 + .15, (p[2] + q[2]) / 2 + span(-.15, .15)), V(...q)], [r0, (r0 + r1) / 2, r1], 0x7a5140, n, GEM), heads = [[0, 5.5, 0, 1.25]]; tw([0, 0, 0], [.1, 2.4, 0], .25, .17); tw([.1, 2.4, 0], [0, 5.2, 0], .15, .04);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + span(-.3, .3), r = span(1.1, 1.9), y = span(3.5, 4.8); tw([.1, 2.2 + i * .06, 0], [cos(a) * r, y, sin(a) * r], .12, .03); heads.push([cos(a) * r, y + .25, sin(a) * r, span(.95, 1.25)]); const e = a + span(.3, .7), q = r * span(1.15, 1.45); heads.push([cos(e) * q, y - span(.0, .5), sin(e) * q, span(.6, .85)]); }
-  const lo = rgb(0x6f8a45), hi = rgb(0xffffff), rows = near ? 5 : 4, cols = near ? 9 : 6; for (const [x, y, z, r] of heads) for (const k of near ? [.62, .80, .95, 1.1] : [.72, 1]) { const turn = rnd() * TAU, P = (i, j) => { const u = -PI / 2 + PI * j / rows, a = i / cols * TAU + turn, d = [cos(u) * cos(a), sin(u) * .8, cos(u) * sin(a)], w = r * k * (1 + .10 * sin(a * 3 + seed + j)); return [[x + d[0] * w, y + d[1] * w, z + d[2] * w], d]; }, c = lo.map((v, q) => (v + (hi[q] - v) * min(1, (k - .45) * 1.6)) * .95); for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)]; for (const t of j === 0 ? [0, 1, 2] : j === rows - 1 ? [0, 1, 3] : [0, 1, 2, 0, 2, 3]) m.vert(...q[t], c, LEAF); } }
-  return m;
-}
-export const treeRows = () => { seedAt(9); const out = []; for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) out.push([-30 - i * 6.4, s * (8.6 + (i % 2) * 1.4)]); for (const [x, z] of [[-18, 25], [-26, 27], [-34, 22.5], [-41, 18], [-50, 19], [-60, 17], [-20, 36], [-32, 35], [-45, 30], [-12, 42], [-58, 30], [-70, 21]]) out.push([x, s * z]); } return out.map(([x, z]) => [x + span(-.6, .6), z + span(-.6, .6), rnd() * TAU, span(.95, 1.45)]); };

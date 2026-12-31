@@ -9,7 +9,7 @@ const w = buildMaitreya(), at = (x, z) => ({ x, z });
 
 test('从园子到门里每一处走得到、走得回来；大路从落脚处一直通进门、通到座前', () => {
   assert.equal(edgeAt(w.spawn, w), null); assert.equal(edgeAt(at(YARD.west + 1, 2), w), 'toBorobudur');
-  const goals = { yard: at(-20, 15), door: at(-3, 0), inside: at(6, 0), seat: at(56, 0), behind: at(82, 0), side: at(SIDE.x, SIDE.z - 4.4), side2: at(SIDE.x, -SIDE.z + 4.4), round: at(SIDE.x, SIDE.z + 4.6), bow: at(CHILD.out.x - 1, CHILD.out.z) };
+  const goals = { yard: at(-15.4, 12), pool: at(-24, 19.4), door: at(-3, 0), inside: at(6, 0), seat: at(56, 0), behind: at(82, 0), side: at(SIDE.x, SIDE.z - 4.4), side2: at(SIDE.x, -SIDE.z + 4.4), round: at(SIDE.x, SIDE.z + 4.6), bow: at(CHILD.out.x - 1, CHILD.out.z) };
   for (const [name, g] of Object.entries(goals)) { assert.ok(walkable(g.x, g.z, w), name); for (const [a, b] of [[w.spawn, g], [g, w.spawn]]) { const path = findPath(a, b, w); assert.ok(path, name); let p = a; for (const q of path) { assert.ok(clearPath(p, q, w), name); p = q; } } }
   assert.ok(clearPath(w.spawn, at(56, 0), w), '笔直的一条');
 });

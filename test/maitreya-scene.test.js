@@ -1,12 +1,13 @@
 // 弥勒楼阁的画面（#794）：走近弹指、门才开；从门洞看进去是里面，进去以后门合上；面数、绘制次数照镜头真的看得到的算；座空着，没有名字牌
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import './_browser-paths.js';
 import { buildMaitreya, elevation, SEAT, CHILD, DOOR } from '../shared/maitreya.js';
 import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
-globalThis.fetch = async (u) => { throw Error('这一处不该下载东西：' + u); };
+globalThis.fetch = async (u) => { assert.match(String(u), /models\/figure-sudhana\.bin$/, '这一处只下载善财'); const b = readFileSync(new URL('../public/models/figure-sudhana.bin', import.meta.url)); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
 const { buildScene } = await import('../public/scene3d/maitreya-scene.js');
 const w = buildMaitreya(), heard = [], make = (low, play) => buildScene({ scene: new T.Scene(), renderer: null, lowPower: low, play }), built = await make(false, (k) => heard.push(k)), phone = await make(true);
 let clock = 1000;

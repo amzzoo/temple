@@ -8,6 +8,9 @@ export const MAITREYA_ID = 'maitreya';
 const F = Object.freeze, N = (v) => +v.toFixed(3);
 export const DOOR = F({ half: 2.1, top: 5.4, lane: 1.55, swap: .9 });            // 门洞半宽、多高、能走的半宽；人过了 x = swap 就算进去了
 export const YARD = F({ y: -1.2, x0: -13.4, x1: -9.8, stair: 6, west: -86, road: 5, court: 20, from: -34 }); // 门外：园子的地比楼阁的台低；踏道；大路、门前的场子
+export const POOL = F({ x: -24, z: 14.4, hx: 7.2, hz: 3.5, curb: .42, water: .27, rail: .75 });    // 门前场子两边的宝池：中心、半长、半宽、石沿、水面、栏楯离池边多远
+// 花坛 [x, z, 半长, 半宽]：大路两边、台脚、场子的外沿
+export const BEDS = F([-1, 1].flatMap((s) => [...Array.from({ length: 8 }, (_, i) => [-81.5 + i * 6.2, s * 6.15, 2.5, .75]), [-12.05, s * 10.4, .85, 3.2], [-12.05, s * 18, .85, 3.2], [-12.05, s * 25.6, .85, 3.2], [-19.6, s * 21.1, 2.6, .7], [-27.6, s * 21.1, 2.6, .7]]).map(F));
 export const TOWER = F({ x: 10.5, half: 10.5, top: 46 });                          // 从外面看的楼阁：中心、底层半宽、多高
 export const WING = F({ x: 11, z: 25, r: 5.2, top: 25 });                          // 两边的小阁
 export const AVENUE = F({ half: 4.4, x1: 40 }), PLAZA = F({ x: 62, r: 25 });
@@ -47,6 +50,7 @@ export function buildMaitreya() {
   const north = south.slice(0, -1).reverse().map(([x, z]) => [x, -z]);
   blocks.seat = ring(SEAT.x, 0, SEAT.r + .55, SEAT.r + .55, 20);
   blocks.child = ring(CHILD.out.x, CHILD.out.z, .42, .42, 8); blocks.child2 = ring(CHILD.in.x, CHILD.in.z, .42, .42, 8);
+  for (const s of [-1, 1]) blocks['pool' + (s < 0 ? 'N' : 'S')] = box(POOL.x, s * POOL.z, POOL.hx + POOL.rail + .15, POOL.hz + POOL.rail + .15); // 宝池连栏楯
   for (const s of [-1, 1]) blocks['porch' + (s < 0 ? 'N' : 'S')] = box(-4.2, s * 3.7, .95, .95), blocks['cheek' + (s < 0 ? 'N' : 'S')] = box((y.x0 + y.x1) / 2, s * (y.stair + .25), 2.5, .55); // 门前抱厦的柱；踏道两边的垂带
   for (const s of [-1, 1]) { const k = s < 0 ? 'N' : 'S'; blocks['core' + k] = ring(SIDE.x, s * SIDE.z, SIDE.core + .4, SIDE.core + .4, 12); sidePosts(s).forEach(([x, z], i) => { blocks[`post${k}${i}`] = box(x, z, .42, .42); }); }
   const zone = (x, z, r) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r }), b = DOOR.lane + .3;
