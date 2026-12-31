@@ -11,6 +11,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DIST = 6.6, PITCH = 
 // 从哪里进来：地图的到达点，加上从别处走过来的入口（shared 里的 arrive）；同一个地方只算一次
 export const doors = (w) => [['', w.spawn], ...Object.entries(w.arrive || {})].filter(([, p], i, all) => all.findIndex(([, q]) => q.x === p.x && q.z === p.z) === i).map(([from, p]) => ({ from, x: p.x, z: p.z, yaw: arrivalYaw(p, w) }));
 
+// 站在那里、照平常的视角，镜头在哪里、看哪里：照 realm.js 的 placeCamera
+export function aim({ x, z, yaw }, elevation, b = {}) {
+  const focus = new T.Vector3(x, eyeLevel(DIST) + elevation(x, z), z), pitch = b.pitch ?? PITCH, c = orbit(focus, yaw, pitch, b.solids ? Math.min(DIST, Math.max(1.2, armLength(focus, yaw, pitch, DIST, b.solids, .15))) : DIST);
+  const eye = new T.Vector3(c.x, Math.max(c.y, (b.floor || elevation)(c.x, c.z) + eyeFloor(DIST)), c.z), look = b.view?.(eye, focus, eyeLevel(DIST), { yaw, pitch, dist: DIST }, 0) || focus; return { focus, eye, look };
+}
+
 // 回传每一个入口：{ from, triangles, calls, heroes, list: [{ name, depth, faces, count, material, object }] }。spots：不看入口，看这几处 [{ x, z, yaw }]；then：每一处数完、场景还在的时候叫一次
 export async function arrive(map, low = false, { aspect = low ? 390 / 844 : 1280 / 720, most = 15000, spots = null, then = () => {} } = {}) {
   stubs(); globalThis.self ??= globalThis; const page = globalThis.document; if (map === 'gijjhakuta') globalThis.document ??= { createElement: canvas2d };
@@ -22,8 +28,7 @@ export async function arrive(map, low = false, { aspect = low ? 390 / 844 : 1280
     if (b.prepass) { prepass(scene.children.slice(), b.prepass); wake(scene); }
     exits = createExitGlow(scene, { S: { me: 0, people: new Map(), map }, lowPower: low, hour: null, heightAt: elevation, still: null, doc: {} }); let tms = 1000;
     for (const { from = '', x, z, yaw } of spots ?? doors(WORLD)) {
-      const focus = new T.Vector3(x, eyeLevel(DIST) + elevation(x, z), z), pitch = b.pitch ?? PITCH, c = orbit(focus, yaw, pitch, b.solids ? Math.min(DIST, Math.max(1.2, armLength(focus, yaw, pitch, DIST, b.solids, .15))) : DIST); // 照 realm.js 的 placeCamera
-      camera.position.set(c.x, Math.max(c.y, (b.floor || elevation)(c.x, c.z) + eyeFloor(DIST)), c.z); const own = b.view?.(camera.position, focus, eyeLevel(DIST), { yaw, pitch, dist: DIST }, 0); if (own) camera.lookAt(own.x, own.y, own.z); else camera.lookAt(focus); camera.updateMatrixWorld(true);
+      const { focus, eye, look } = aim({ x, z, yaw }, elevation, b); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld(true);
       const busy = () => b.heroes?.state().some((p) => p.state === 'loading' || p.w.some((w) => w > 0 && w < 1)); let same = 0, was = '';
       for (const t = performance.now(); performance.now() - t < most && same < 25;) { b.update?.(tms += 33, focus, camera); exits.update(tms, camera, 720); renderer.render(scene, camera); await wait(2); const now = render.calls + ' ' + render.triangles; same = now === was && !busy() ? same + 1 : 0; was = now; } // 人物、高精度件一件件到，等不再变
       const list = []; renderer.renderBufferDirect = function (cam, s, g, m, o, group) { const n = render.triangles, k = render.calls; real.call(this, cam, s, g, m, o, group); if (cam === camera && render.calls > k) list.push({ name: o.name || o.parent?.name || o.type, depth: !!o.userData.depthOnly, faces: render.triangles - n, count: o.count, material: m.name || m.type, object: o }); };
