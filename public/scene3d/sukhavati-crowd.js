@@ -13,6 +13,23 @@ export function weld(g) {
   for (const [k, a] of list) { const v = new Float32Array(keep.length * a.itemSize); keep.forEach((i, q) => { for (let c = 0; c < a.itemSize; c++) v[q * a.itemSize + c] = a.array[i * a.itemSize + c]; }); g.setAttribute(k, new T.BufferAttribute(v, a.itemSize)); }
   g.setIndex(new T.BufferAttribute(keep.length < 65536 ? Uint16Array.from(next) : next, 1)); return g;
 }
+// 一座房子只有「镜头到访客」这条线旁边的几片要会挖洞：三角形分两段，前一段给 open（会挖洞），后一段给原来的 mesh（不会）。几何、缓冲共用
+const HOLE = 2.15, SLACK = .6; // 挖洞的半径（near-far.js 的 PEEK）；挪了 SLACK 以内不重排
+export function carve(mesh, material) {
+  const g = mesh.geometry, ix = g.index.array, n = ix.length / 3, from = ix.slice(), p = g.attributes.position.array, ball = new Float32Array(n * 4), at = mesh.position;
+  for (let i = 0; i < n; i++) { const [a, b, c] = [0, 1, 2].map((k) => from[i * 3 + k] * 3), m = [0, 1, 2].map((k) => (p[a + k] + p[b + k] + p[c + k]) / 3); ball.set([m[0] + at.x, m[1] + at.y, m[2] + at.z, Math.max(...[a, b, c].map((q) => Math.hypot(p[q] - m[0], p[q + 1] - m[1], p[q + 2] - m[2])))], i * 4); }
+  g.index.setUsage(T.DynamicDrawUsage); if (!g.boundingSphere) g.computeBoundingSphere();
+  const open = new T.Mesh(share(g), material), was = [1e9, 0, 0, 0, 0, 0]; open.name = mesh.name + '-open'; open.position.copy(at); open.visible = false; let cut = 0;
+  return { open, update(f, e, near) {
+    const now = [f.x, f.y, f.z, e.x, e.y, e.z];
+    if (near && now.some((v, i) => Math.abs(v - was[i]) > SLACK / 3)) {
+      now.forEach((v, i) => { was[i] = v; }); const dx = f.x - e.x, dy = f.y - e.y, dz = f.z - e.z, L = dx * dx + dy * dy + dz * dz || 1, rest = []; cut = 0;
+      for (let i = 0; i < n; i++) { const x = ball[i * 4] - e.x, y = ball[i * 4 + 1] - e.y, z = ball[i * 4 + 2] - e.z, k = Math.max(0, Math.min(1, (x * dx + y * dy + z * dz) / L)); if (Math.hypot(x - dx * k, y - dy * k, z - dz * k) < HOLE + SLACK + ball[i * 4 + 3]) { ix.set(from.subarray(i * 3, i * 3 + 3), cut); cut += 3; } else rest.push(i); }
+      let o = cut; for (const i of rest) { ix[o++] = from[i * 3]; ix[o++] = from[i * 3 + 1]; ix[o++] = from[i * 3 + 2]; } g.index.needsUpdate = true; g.setDrawRange(cut, Infinity); open.geometry.setDrawRange(0, cut);
+    } else if (!near && cut) { cut = 0; was[0] = 1e9; g.setDrawRange(0, Infinity); }
+    open.visible = mesh.visible && cut > 0;
+  } };
+}
 const STEP = 1.5; // 访客走了这么远、镜头转了几度才重排一次
 export function createCrowd(root) {
   const sets = [], lens = gaze(), M = new T.Matrix4(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3(), C = new T.Color(); let was = null;

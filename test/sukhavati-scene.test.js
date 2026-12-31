@@ -8,7 +8,7 @@ import { buildSukhavati, at, elevation, BIRDS, POOL, NET } from '../shared/sukha
 import { walkable } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js'); stubs(); setWorld({ map: 'sukhavati' });
-const { buildScene } = await import('../public/scene3d/sukhavati-scene.js'), { LOTUS } = await import('../public/scene3d/sukhavati-light.js'), { lotuses } = await import('../public/scene3d/sukhavati-far.js');
+const { carve } = await import('../public/scene3d/sukhavati-crowd.js'), { buildScene } = await import('../public/scene3d/sukhavati-scene.js'), { LOTUS } = await import('../public/scene3d/sukhavati-light.js'), { lotuses } = await import('../public/scene3d/sukhavati-far.js');
 const w = buildSukhavati(), scenes = {}; for (const low of [false, true]) { const scene = new T.Scene(); scenes[low] = { scene, b: await buildScene({ scene, renderer: blank(), lowPower: low, signal: new AbortController().signal }) }; }
 const SPOTS = [[6.2, 0], [17, 0], [29, 8], [45, 0], [63, 0], [78, 30], [96, 0], [122, 20]];
 function look(low, u, v, a) { // 站在这里朝这边看：送去画的面数、次数
@@ -42,3 +42,10 @@ test('经里说的：四色莲都有、大如车轮；池底在水面下；没�
 });
 
 test('离开时放干净', () => { for (const low of [false, true]) { const { b, scene } = scenes[low], things = new Set(), freed = new Set(); b.root.traverse((o) => { for (const r of [o.geometry, o.material]) if (r) { things.add(r); r.addEventListener('dispose', () => freed.add(r)); } }); b.dispose(); assert.equal(scene.children.length, 0); assert.equal(scene.userData.ground, undefined); assert.equal(freed.size, things.size); } });
+test('房子分成会挖洞的和不会的两段：一片不多、一片不少，挡在镜头和访客中间的都在会挖洞的那一段', () => {
+  const tri = [[0, 0, 0], [10, 0, 0], [0, 0, 30], [3, 1, 1]], g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(tri.flatMap(([x, y, z]) => [x, y, z, x + .5, y, z, x, y + .5, z])), 3)); g.setIndex(new T.BufferAttribute(Uint16Array.from({ length: 12 }, (_, i) => i), 1));
+  const m = new T.Mesh(g, new T.MeshBasicMaterial()), hole = carve(m, new T.MeshBasicMaterial()), part = () => { const a = [...g.index.array], n = hole.open.geometry.drawRange.count; return [a.slice(0, n).filter((_, i) => i % 3 === 0).map((v) => v / 3), a.slice(n).filter((_, i) => i % 3 === 0).map((v) => v / 3)]; };
+  hole.update({ x: 0, y: 0, z: 0 }, { x: 6, y: 1, z: 0 }, true); let [open, rest] = part(); assert.deepEqual([...open, ...rest].sort(), [0, 1, 2, 3]); assert.ok(open.includes(0) && open.includes(3) && rest.includes(2)); assert.equal(g.drawRange.start, open.length * 3); assert.equal(hole.open.visible, true);
+  hole.update({ x: 0, y: 0, z: 30 }, { x: 6, y: 1, z: 30 }, true); [open, rest] = part(); assert.deepEqual(open, [2]); assert.equal(rest.length, 3);
+  hole.update({ x: 0, y: 0, z: 99 }, { x: 6, y: 1, z: 99 }, false); assert.equal(g.drawRange.start, 0); assert.equal(hole.open.visible, false);
+});

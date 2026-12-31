@@ -12,7 +12,7 @@ import { land, halls, trees, rails, lotuses, pads, patches } from './sukhavati-f
 import * as F from './sukhavati-forms.js';
 import * as B from './sukhavati-birds.js';
 import { lotusSeats, seatBody, SMALL } from './sukhavati-throne.js';
-import { createCrowd, weld } from './sukhavati-crowd.js';
+import { createCrowd, weld, carve } from './sukhavati-crowd.js';
 import { createHeroes, lotusBeds } from './hero.js';
 
 const FAR = 1500, NAMES = ['utpala', 'kumuda', 'padma', 'pundarika']; // 青、黄、赤、白各是哪一种莲（优钵罗、俱物头、钵头摩、分陀利）
@@ -46,9 +46,9 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   // ---------- 重阁 ----------
   const walls = [], line = new T.Box3(), palace = async (name, make, skin, u, v, y, r, shut = true) => { // shut：封起来的，只画朝外的一面（后殿背面没有做，要两面）
-    const [x, z] = place(u, v), m = shut ? mat.wall : mat.jewel, calm = shut ? mat.wallCalm : mat.calm, near = add(name, await smooth(make(low ? 1 : 0, skin, fin)), m, x, y, z); near.geometry.computeBoundingBox(); walls.push({ o: near, m, calm, box: near.geometry.boundingBox.clone().translate(new T.Vector3(x, y, z)) });
+    const [x, z] = place(u, v), m = shut ? mat.wall : mat.jewel, calm = shut ? mat.wallCalm : mat.calm, near = add(name, await smooth(make(low ? 1 : 0, skin, fin)), calm, x, y, z), hole = carve(near, m); near.geometry.computeBoundingBox(); root.add(hole.open); walls.push({ o: near, hole, box: near.geometry.boundingBox.clone().translate(new T.Vector3(x, y, z)) });
     if (!low) pair(near, add(name + '-far', await smooth(make(1, skin)), calm, x, y, z), x, z, r); return near;
-  }; // line：镜头到访客这一段，碰到哪座房子，哪座才用会挖洞的材质
+  }; // line：镜头到访客这一段，碰到哪座房子，那一座旁边的几片才用会挖洞的材质
   await palace('hall', F.hall, F.SKIN.hall, HALL.u, 0, DAIS.y, 78, false); await palace('house-north', F.house, F.SKIN.north, HOUSE.u, HOUSE.v, 0, 46); await palace('house-south', F.house, F.SKIN.south, HOUSE.u, -HOUSE.v, 0, 46);
   for (const [i, t] of TOWERS.entries()) await palace('tower' + i, F.corner, F.SKIN.corner, t.u, t.v, POOL.water - 1.2, 44);
   const wing = (HALL.hv + TOWERS[0].v - TOWER.half) / 2; const wings = many('galleries', await smooth(F.gallery(low)), mat.jewel, [1, -1].map((s) => { const [x, z] = place(TOWERS[0].u + 1, s * wing); return [x, 0, z]; })); wings.computeBoundingBox(); walls.push({ o: wings, m: mat.jewel, calm: mat.calm, box: wings.boundingBox.clone() });
@@ -103,7 +103,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
 
   // 走近池边时换上高精度的莲花（#783）：四色各是一种，叶、苞、半开一起换
-  after?.then?.(() => signal?.aborted || bring?.([...new Set(walls.flatMap((w) => [w.m, w.calm]))].flatMap((m) => [new T.Mesh(walls[0].o.geometry, m), new T.InstancedMesh(walls[0].o.geometry, m, 1)]))).catch(() => {}); // 走近、走远要换的墙面材质先在背后编译好，换的时候不停
+  after?.then?.(() => signal?.aborted || bring?.([...new Set([mat.jewel, mat.calm, mat.wall, mat.wallCalm])].flatMap((m) => [new T.Mesh(walls[0].o.geometry, m), new T.InstancedMesh(walls[0].o.geometry, m, 1)]))).catch(() => {}); // 走近、走远要换的墙面材质先在背后编译好，换的时候不停
   const heroes = createHeroes({ root, lowPower: low, signal, bring, after });
   heroes.soon(() => lotusBeds({ place: 'nirmana', air: AIR_BARE, low, slots: { hero: 3, mid: 6 }, own: { peek, clock }, was: () => root.children.filter((o) => /^(lotus\d|pads)/.test(o.name)),
     list: flowers.filter((f) => f.kind === 0).map((f) => ({ kind: NAMES[f.hue], tone: 0, x: f.x, y: f.y, z: f.z, turn: f.turn, size: f.size })), keep: (x, z) => elevation(x, z) === 0 && Math.abs(z) < POOL.half - 1 && Math.abs(z) > 3.8 }));
@@ -112,7 +112,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     root, solids, heroes, crowd, far: FAR,
     update(tms, at, camera) {
       clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); else peek.value.w = 0;
-      const f = at ?? camera?.position; if (f) { crowd.update(f, camera); for (const o of pairs) { const n = Math.hypot(o.x - f.x, o.z - f.z) < o.r; o.near.visible = n; o.far.visible = !n; o.near.renderOrder = o.far.renderOrder = Math.hypot(o.x - f.x, o.z - f.z) * .001; } line.makeEmpty().expandByPoint(f); if (camera) line.expandByPoint(camera.position); line.expandByScalar(2.4); for (const { o, m, calm, box } of walls) o.material = line.intersectsBox(box) ? m : calm; }
+      const f = at ?? camera?.position; if (f) { crowd.update(f, camera); for (const o of pairs) { const n = Math.hypot(o.x - f.x, o.z - f.z) < o.r; o.near.visible = n; o.far.visible = !n; o.near.renderOrder = o.far.renderOrder = Math.hypot(o.x - f.x, o.z - f.z) * .001; } line.makeEmpty().expandByPoint(f); if (camera) line.expandByPoint(camera.position); line.expandByScalar(2.4); for (const { o, hole, m, calm, box } of walls) { const near = line.intersectsBox(box); if (hole) { hole.update(f, camera?.position ?? f, near); hole.open.renderOrder = o.renderOrder; } else o.material = near ? m : calm; } }
       soar(clock.value); heroes.update(tms, at, camera);
     },
     dispose() {
