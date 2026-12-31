@@ -52,10 +52,11 @@ export const fading = (uniforms) => ({ uniforms, vert: HERO_VERT, frag: HERO_FRA
 // 贴图一叠（carve-kit.js、stairs-carve.js 算出来的）
 export function layered({ size, layers, data }, anisotropy = 4) { return Object.assign(new T.DataArrayTexture(data, size, size, layers), { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy, needsUpdate: true }); }
 // 换完了，原来的那几个网格连送都不送：layers 收成 0，不动 visible（场景自己在用）
-function hiding(was) { const masks = new Map(); return (on) => { for (const o of was) if (on && !masks.has(o)) { masks.set(o, o.layers.mask); o.layers.mask = 0; } else if (!on && masks.has(o)) { o.layers.mask = masks.get(o); masks.delete(o); } }; }
+const real = (list) => list.filter((o) => !o.userData.depthOnly); // 深度替身（prepass.js）不算：它和本尊共用图层、几何，本尊收起来它就跟着收，两个都记会把图层弄丢
+function hiding(all) { const was = real(all), masks = new Map(); return (on) => { for (const o of was) if (on && !masks.has(o)) { masks.set(o, o.layers.mask); o.layers.mask = 0; } else if (!on && masks.has(o)) { o.layers.mask = masks.get(o); masks.delete(o); } }; }
 // 一件换几件（佛塔、师子座）：group 是做好的高精度，摆在 at；was 是换掉的那几个网格。它们平常用原来的材质，一点不多花；要换的时候才换成会淡出的那一种，先在背后编译好（also）
-export function trade(group, at, was, uniforms) {
-  const kept = new Map(was.map((o) => [o, o.material])), thin = new Map(), also = [];
+export function trade(group, at, all, uniforms) {
+  const was = real(all), kept = new Map(was.map((o) => [o, o.material])), thin = new Map(), also = [];
   for (const [o, m] of kept) {
     if (!thin.has(m) && m.userData.fades) thin.set(m, m); // 场景自己的材质已经会淡出（traya-look.js）
     if (!thin.has(m)) { const u = m.uniforms; if (u) m.uniforms = {}; const c = m.clone(); if (u) { m.uniforms = u; c.uniforms = { ...u, ...uniforms }; } c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; thin.set(m, heroic(c, uniforms, false)); } // 时钟、贴图和原来的共用
@@ -67,12 +68,12 @@ export function trade(group, at, was, uniforms) {
 }
 // 这种一件的登记：file 是 *-hero.js（SPOT、WORK、buildHero，见佛塔 stupa-hero.js）；was()：换掉的那几个网格；own：场景共用的 peek（不写就用原来那件材质的）。形体在 worker 里算
 export const whole = ({ key, file, at, reach, was, own, ...rest }) => ({
-  key, saves: () => was().reduce((n, o) => n + (o.visible ? faces(o) : 0), 0), spots: [{ ...at, boxes: [[at.x, at.y + reach[1] / 2, at.z, reach[0], reach[1], reach[2]]] }], ...rest,
-  load: async ({ tier, uniforms, away }) => { const m = await import('./' + file), rough = tier !== 'hero', made = await away(...m.WORK, rough), olds = was(); return trade(m.buildHero(T, rough, { uniforms: own ?? olds[0].material.uniforms, fade: fading(uniforms), made }), m.SPOT, olds, uniforms); },
+  key, saves: () => real(was()).reduce((n, o) => n + (o.visible ? faces(o) : 0), 0), spots: [{ ...at, boxes: [[at.x, at.y + reach[1] / 2, at.z, reach[0], reach[1], reach[2]]] }], ...rest,
+  load: async ({ tier, uniforms, away }) => { const m = await import('./' + file), rough = tier !== 'hero', made = await away(...m.WORK, rough), olds = real(was()); return trade(m.buildHero(T, rough, { uniforms: own ?? olds[0].material.uniforms, fade: fading(uniforms), made }), m.SPOT, olds, uniforms); },
 });
 // 种下去的（行树、昼度树）：file 有 load、WORK，几棵共用一份形体。spots 没有写 boxes 的只圈树脚那一点；own：场景共用的 peek、clock；was()：只有一棵的，换完了把原来那几件收起来
 export const planted = ({ key, file, form, spots, own, was, ...rest }) => ({
-  key, ...(was && { saves: () => was().reduce((n, o) => n + (o.visible ? faces(o) : 0), 0) }), spots: spots.map((s) => ({ boxes: [[s.x, s.y, s.z, .05, .05, .05]], ...s })), ...rest,
+  key, ...(was && { saves: () => real(was()).reduce((n, o) => n + (o.visible ? faces(o) : 0), 0) }), spots: spots.map((s) => ({ boxes: [[s.x, s.y, s.z, .05, .05, .05]], ...s })), ...rest,
   load: async ({ tier, slots, uniforms, away }) => { const m = await import('./' + file), low = tier !== 'hero', made = await away(...m.WORK, low, ...(form ? [form] : [])), kit = m.load(T, { form, low, slots, uniforms: own, fade: fading(uniforms), made }); if (!was) return kit; const full = hiding(was()), done = kit.dispose; return Object.assign(kit, { full, dispose() { full(false); done(); } }); },
 });
 const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1); };

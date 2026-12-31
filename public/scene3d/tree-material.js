@@ -72,7 +72,7 @@ void main(){ FADE
   if(!ring){ vec3 dx=dFdx(wpos),dy=dFdy(wpos); vec2 ux=dFdx(vU),uy=dFdy(vU),n=(t.xy*2.-1.)*(q.metal>.5?1.25:.7); vec3 A=dx*uy.y-dy*ux.y,B=dy*ux.x-dx*uy.x; float turn=sign(ux.x*uy.y-uy.x*ux.y)*inversesqrt(max(dot(A,A),dot(B,B))+1e-20); N=normalize(N*sqrt(max(.12,1.-dot(n,n)))+(A*n.x+B*n.y)*turn*near); vec2 m=fine.xy-.5; N=normalize(N+vec3(m,(m.x-m.y)*.5)*.16*q.metal*near); }
   float cav=ring?.75:t.b,ao=vK.x*mix(.45,1.,smoothstep(.1,.6,cav)),nv=max(dot(N,V),0.),old=smoothstep(.40,.66,wide.b),line=ring?0.:smoothstep(.3,.65,t.a)*step(.5,vKind.y); vec3 c;
   if(q.metal>.5){ float worn=ring?.9:clamp(smoothstep(.16,.66,cav)*(.45+.55*old)+.3*smoothstep(.6,.95,vK.x)*smoothstep(.55,.85,cav),0.,1.); // 凹处留着暗的旧色，鼓出来的磨亮
-    c=metalLight(mix(q.deep,q.c,worn)*mix(.8,1.06,old),N,V,ring?.15:mix(.5,.23,worn),ao,vK.y); }
+    c=1.15*metalLight(mix(q.deep*1.35,q.c,worn)*mix(.92,1.06,old),N,V,ring?.15:mix(.5,.23,worn),ao,vK.y); }
   else { // 宝石：看得进去，里面有絮和一片片的面；錾过的地方是磨砂的
     float k; vec3 f=within(N,V,k),R=reflect(-V,N); float fr=.045+.75*pow(1.-nv,4.),frost=line*.8,cloud=smoothstep(.35,.7,texture(uCarve,vec3((c2-V.xy*.22)*.33,0.)).b); vec3 body=stripes(g,mix(q.deep,q.c,clamp(.18+.42*cloud+.55*pow(1.-nv,2.)+frost*.5,0.,1.)),q.deep,eyes(wpos),nv);
     float nl=max(dot(N,LAMP),0.),back=max(-dot(N,LAMP),0.); vec3 inner=q.c*(mirrored(f,.15)*(.18+1.5*k*k*k)+KEY*back*.35)*q.clear*(1.-frost*.7);

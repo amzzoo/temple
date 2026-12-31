@@ -173,7 +173,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
 
   // 走近时多罗树换上高精度的（#783）
   heroes = createHeroes({ root, lowPower, signal, bring, after, uniforms: fine }); const size = new T.Vector3(), pick = ({ peek, clock, sunDir }) => ({ peek, clock, sunDir });
-  heroes.add(planted({ key: '多罗树', file: 'tree-hero.js', form: 'tala', own: pick(uniforms), near: 11, far: 15, fade: 1100, tiers: { hero: { slots: 3, faces: 54500 }, mid: { slots: 2, faces: 7500 } }, spots: layout().filter((o) => o.part === 'tala').map(({ m, pair }) => { const e = m.elements; size.setFromMatrixScale(m); return { x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), scale: size.toArray(), pair: PAIRS.findIndex((p) => p[0] === pair[0] && p[1] === pair[1]) }; }) }));
+  heroes.add(planted({ key: '多罗树', file: 'tree-hero.js', form: 'tala', own: pick(uniforms), near: 11, far: 15, fade: 1100, tiers: { hero: { slots: 2, faces: 36500 }, mid: { slots: 2, faces: 7500 } }, spots: layout().filter((o) => o.part === 'tala').map(({ m, pair }) => { const e = m.elements; size.setFromMatrixScale(m); return { x: e[12], y: e[13], z: e[14], turn: Math.atan2(e[8], e[0]), scale: size.toArray(), pair: PAIRS.findIndex((p) => p[0] === pair[0] && p[1] === pair[1]) }; }) }));
 
   function update(tms, focus, camera) {
     uniforms.clock.value = (tms * .001) % 4000; heroes.update(tms, focus, camera);

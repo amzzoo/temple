@@ -3,7 +3,7 @@
 import { Profile, Shape, TAU, add, circle, clamp, dot, maps, mix, model, rect, rounded, smooth, sub } from './carve-kit.js';
 
 export const SCALE = 1.7;
-const PI = Math.PI, GOLD = [.74, .345, .06], DARK = [.40, .165, .028], NAVY = 0x123a86, BLUE = 0x1b52a4, TEAL = 0x17706e, JADE = 0x8fc0a4, SHELL = 0xf0e4d0, CORAL = 0xb52a30, AGATE = 0x7a2430, ICE = 0x8fd0dc;
+const PI = Math.PI, GOLD = [.74, .345, .06], DARK = [.40, .165, .028], DULL = [.52, .23, .038], NAVY = 0x123a86, BLUE = 0x1b52a4, TEAL = 0x17706e, JADE = 0x8fc0a4, SHELL = 0xf0e4d0, CORAL = 0xb52a30, AGATE = 0x7a2430, ICE = 0x8fd0dc;
 const cast = { c: GOLD, rep: 1.4 }, worn = { k: 'bright', c: GOLD, rep: 1.4 }, set = (c, map, turns) => ({ k: 'inlay', c, map, fit: true, turns }), pearl = { k: 'pearl', c: SHELL };
 
 // ---------- 师子：蹲着，朝 +z，约九十厘米高（放大前） ----------
@@ -56,7 +56,7 @@ export function carve(low = false, size = low ? 512 : 1024) { // size：花纹�
     const cy = 4.05, z = -hd + .75, on = (a, r, d = 0) => [Math.cos(a) * r, cy + Math.sin(a) * r * 1.12, z + d];
     m.tag('halo', () => {
       m.at({ o: [0, cy, z], x: [1, 0, 0], y: [0, 0, 1], z: [0, -1.12, 0] }, () => m.sweep(new Profile(0, -.05, { c: GOLD, map: 'diaper', rep: 1.6 }).to(1.68, -.05).to(1.72, -.03, worn).to(1.72, .03).bow(-.1, .0, .025, N(3, 2)).to(1.61, .012).to(1.31, .012, set(BLUE, 'scroll', 26)).to(1.3, .04, worn).bow(-.1, 0, .022, N(3, 2)).to(1.19, .015).to(.0, .02, { k: 'inlay', c: AGATE, map: 'diaper', rep: 1.7 }), circle(N(50, 26), 1)));
-      for (const [n, r0, r1, c, d] of [[16, .3, 1.16, GOLD, .035], [8, .1, .62, 0xc9b08a, .06]]) /* 灯正照着，白瓣压深一点，纹才看得见 */ for (let i = 0; i < n; i++) { const a = i / n * TAU, c0 = Math.cos(a), s0 = Math.sin(a); m.at({ o: on(a, r0, d), x: [s0, -c0 * 1.12, 0], y: [c0, s0 * 1.12, 0], z: [0, 0, 1] }, () => m.petal({ w: Math.sin(PI / n) * r1 * .8, L: r1 - r0, belly: .035, cup: .1, curl: .0, ao: .5, ink: c === GOLD ? { k: 'bright', c, map: 'petal' } : { k: 'inlay', c, map: 'petal' }, nu: N(4, 2), nv: N(5, 3) })); }
+      for (const [n, r0, r1, c, d] of [[16, .3, 1.16, DULL, .035], [8, .1, .62, 0x8f7654, .06]]) /* 灯正照着，白瓣压深一点，纹才看得见 */ for (let i = 0; i < n; i++) { const a = i / n * TAU, c0 = Math.cos(a), s0 = Math.sin(a); m.at({ o: on(a, r0, d), x: [s0, -c0 * 1.12, 0], y: [c0, s0 * 1.12, 0], z: [0, 0, 1] }, () => m.petal({ w: Math.sin(PI / n) * r1 * .8, L: r1 - r0, belly: .035, cup: .1, curl: .0, ao: .5, ink: c === DULL ? { k: 'metal', c, map: 'petal' } : { k: 'inlay', c, map: 'petal' }, nu: N(4, 2), nv: N(5, 3) })); }
       m.at({ o: [0, cy, z + .06], x: [1, 0, 0], y: [0, 0, 1], z: [0, -1, 0] }, () => m.gem({ rx: .12, h: .07, c: CORAL, n: N(14, 8), gold: worn, cut: true }));
       for (let i = 0; i < 20; i++) { const a = i / 10 * PI; if (Math.sin(a) > -.86) m.at({ o: on(a, 1.46, .012), x: [1, 0, 0], y: [0, 0, 1], z: [0, -1, 0] }, () => m.gem({ rx: .066, h: .085, c: [SHELL, CORAL, ICE, TEAL][i % 4], k: i % 4 ? 'gem' : 'pearl', n: N(9, 5), dome: N(2, 1), gold: worn })); }
       for (let i = 0; i < 28; i++) { const a = i / 14 * PI; if (Math.sin(a) <= -.8) continue; const big = i % 2 ? .93 : 1; // 火焰：一条条往一边卷，中间起棱

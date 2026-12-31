@@ -278,7 +278,7 @@ export async function buildStairs({ lowPower = false, signal, sea = -drop - 2.5,
   return {
     group, update: swaps.update,
     // 走近时最近的几间换成高精度的（stairs-hero.js）。面数：最近 3 间各约 8,500（原来 860），其余 5 间和手机的 4 间各约 2,900
-    hero: { key: '宝阶的栏楯', spots, preload: 34, near: 8, far: 11, free: 60, fade: 450, tiers: { hero: { slots: 8, faces: 54000 }, mid: { slots: 4, faces: 17500 } }, load: async (o) => (await import('./stairs-hero.js')).build({ ...o, uniforms, lowPower }) },
+    hero: { key: '宝阶的栏楯', spots, preload: 34, near: 8, far: 11, free: 60, fade: 450, tiers: { hero: { slots: 6, faces: 42000 }, mid: { slots: 4, faces: 17500 } }, load: async (o) => (await import('./stairs-hero.js')).build({ ...o, uniforms, lowPower }) },
     dispose() {
       group.removeFromParent(); for (const o of group.children) { o.geometry.dispose(); o.dispose(); }
       stone.dispose(); uniforms.uNoise.value.dispose();
