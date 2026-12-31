@@ -9,11 +9,11 @@ export const VIMALAKIRTI_ID = 'vimalakirti';
 export const FLOOR = .45;                                                  // 台基、丈室的地面
 export const ROOM = F({ long: 6, half: 3, high: 3.4, wall: .6 });           // 小室：进深、半宽、高、门墙厚
 export const DOOR = F({ half: .8, high: 2.25 });
-export const VAST = F({ long: 1050, half: 1006, high: 640 });               // 变大以后
+export const VAST = F({ long: 1340, half: 1275, high: 700 });               // 变大以后
 export const TRIGGER = F({ x: 2.7, side: 1.9 });                           // 走到床前（或挨近两边的墙），室就变大
-// 师子座：正好三万二千（经的数）。128 排 × 左右各 125 列，中间一条 16 米宽的路空着
-export const SEATS = F({ rows: 128, side: 125, pitch: 8, x0: 30, z0: 10, half: 2, high: 8.4 }); // high：八万四千由旬 → 8.4 米（设计：一米当一万由旬）
-export const HALL = F({ x1: 59, half: 31 });                               // 变大以后能走到哪里
+// 师子座：正好三万二千（经的数）。128 排 × 左右各 125 列，中间一条路空着；每一座都朝着丈室的床（设计）
+export const SEATS = F({ rows: 128, side: 125, pitch: 10, x0: 26, z0: 10, half: 3.2, high: 12.6 }); // high：八万四千由旬 → 12.6 米（设计：一米半当一万由旬），人在座下要仰头看
+export const HALL = F({ x1: 51, half: 25 });                               // 变大以后能走到哪里
 export const BED = at(3.95, 1.95, { hx: 1.15, hz: .7, high: .5 });           // 维摩诘的床：在南边（右手），头上的帐子是设计
 export const FIGURES = F({
   vimalakirti: at(3.7, 1.72, { yaw: -2.3 }), manjusri: at(3.55, -1.65, { yaw: .12 }),
@@ -38,13 +38,15 @@ export function elevation(x, z) {
   if (x > foot && x < S.x0 && Math.abs(z) <= S.way) return FLOOR * (x - foot) / S.step;
   return 0;
 }
-export const seatAt = (row, col) => { const c = col - SEATS.side; return at(SEATS.x0 + row * SEATS.pitch, c < 0 ? -(SEATS.z0 + (-1 - c) * SEATS.pitch) : SEATS.z0 + c * SEATS.pitch); };
+export const FACE = at(3.7, 0);                                            // 座朝着这里
+export const seatAt = (row, col) => { const c = col - SEATS.side; const x = SEATS.x0 + row * SEATS.pitch, z = c < 0 ? -(SEATS.z0 + (-1 - c) * SEATS.pitch) : SEATS.z0 + c * SEATS.pitch; return at(x, z, { yaw: Math.atan2(FACE.x - x, FACE.z - z) }); }; // yaw：正面（+z）转到哪边
+const foot4 = (p, r) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [p.x + a * c + b * s, p.z - a * s + b * c]; });
 
 export function buildVimalakirti() {
   const k = .35, g = GATE.half - k, d = DOOR.half - k, h = HALL, c = COURT, s = STREET, w = S.way - k, blocks = {}, person = (key, p) => { blocks[key] = ring(p.x, p.z, .5, .5, 8); };
   blocks.bed = box(BED.x, BED.z, BED.hx + .3, BED.hz + .38); person('manjusri', FIGURES.manjusri);
   FIGURES.bodhisattvas.forEach((p, i) => person(`bodhisattva${i}`, p)); FIGURES.disciples.forEach((p, i) => person(`disciple${i}`, p));
-  for (let r = 0; r * SEATS.pitch + SEATS.x0 - SEATS.half < h.x1; r++) for (let i = 0; i * SEATS.pitch + SEATS.z0 - SEATS.half < h.half; i++) for (const q of [SEATS.side + i, SEATS.side - 1 - i]) { const p = seatAt(r, q); blocks[`seat${r}_${q}`] = box(p.x, p.z, SEATS.half + k, SEATS.half + k); }
+  for (let r = 0; r * SEATS.pitch + SEATS.x0 - SEATS.half * 1.5 < h.x1; r++) for (let i = 0; i * SEATS.pitch + SEATS.z0 - SEATS.half * 1.5 < h.half; i++) for (const q of [SEATS.side + i, SEATS.side - 1 - i]) { const p = seatAt(r, q); blocks[`seat${r}_${q}`] = foot4(p, SEATS.half + k); }
   POSTS.forEach((p, i) => { blocks[`post${i}`] = ring(p.x, p.z, .5, .5, 8); });
   blocks.well = ring(WELL.x, WELL.z, WELL.r + k, WELL.r + k, 12); JARS.forEach((p, i) => { blocks[`jars${i}`] = ring(p.x, p.z, p.r, p.r, 10); }); blocks.tree = ring(TREE.x, TREE.z, TREE.r + .5, TREE.r + .5, 10);
   const half = [ // 南边一半，从街到室的东头；北边照镜子
