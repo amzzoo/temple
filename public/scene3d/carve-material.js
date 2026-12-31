@@ -56,7 +56,7 @@ export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false,
   const m = new T.ShaderMaterial({
     uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, defines: { ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
     vertexShader: `#define AT_VERTEX\n${share}attribute vec3 color; attribute vec4 aKind; ${fade?.vert.head ?? ''}${sea ? air : ''}
-      void main(){ vec3 heroAt=modelMatrix[3].xyz; ${fade?.vert.body ?? ''} vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=mat3(modelMatrix)*normal; vC=color; vU=uv; vKind=aKind.xy; vK=aKind.zw/255.; ${sea ? 'Place s=place(wpos); vD=s.fire; vW=s.way; ' : ''}gl_Position=projectionMatrix*viewMatrix*w; }`,
+      void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=mat3(modelMatrix)*normal; vC=color; vU=uv; vKind=aKind.xy; vK=aKind.zw/255.; ${sea ? 'Place s=place(wpos); vD=s.fire; vW=s.way; ' : ''}gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`, // 换完的一边由 fade 把 gl_Position 收到画面外，所以放在最后
     fragmentShader: `precision highp sampler2DArray; ${share}uniform vec4 peek; ${fade?.frag.head ?? ''}${air}\nconst vec3 GILT=${sea ? 'vec3(.72,.34,.06)' : 'vec3(.86,.50,.165)'};\n${SKIN}${sea ? SEA : SKY}
       void main(){ ${fade?.frag.body ?? ''}
         #ifdef PEEL

@@ -3,7 +3,7 @@
 export const TAU = Math.PI * 2, KIND = { stone: 0, metal: 1, inlay: 2, pearl: 3, silk: 4, gem: 5, glow: 6, bright: 7 }; // inlay：石里嵌金花，花纹说哪里是金；metal 是铸出来的，bright 是磨过的
 export const LAYER = { grain: 0, scroll: 1, diaper: 2, frieze: 3, petal: 4, brocade: 5 };
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => mul(a, 1 / (Math.sqrt(dot(a, a)) || 1));
 export const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const line = (c) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4), hue = (h) => (Array.isArray(h) ? h : [line((h >> 16) / 255), line((h >> 8 & 255) / 255), line((h & 255) / 255)]);
 
@@ -92,19 +92,9 @@ export class Shape {
       const D = new Profile(1.05, t * .2, { k, c }); for (let i = 1; i <= dome; i++) { const a = i / dome * Math.PI / 2; D.to(i === dome ? 0 : Math.cos(a) * .99 + .01, t * .2 + (h - t * .2) * Math.sin(a)); } cut ? this.sweep(D, facets(n), { sharp: 2 }) : this.sweep(D, circle(n));
     }); return this;
   }
-  // 圆雕：f 是到表面多远（负的在里面），在格子上描出面来，再贴回真正的表面，法线从 f 算；skin(点) → { ink, tint }
-  solid(f, [lo, hi], h, skin) {
-    const n = lo.map((v, i) => Math.ceil((hi[i] - v) / h) + 1), id = (i, j, k) => (k * n[1] + j) * n[0] + i, F = new Float32Array(n[0] * n[1] * n[2]), V = new Int32Array(F.length).fill(-1), at = (i, j, k) => [lo[0] + i * h, lo[1] + j * h, lo[2] + k * h];
-    for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) F[id(i, j, k)] = f(at(i, j, k));
-    const e = h * .16, grad = (p) => { const a = f([p[0] + e, p[1] - e, p[2] - e]), b = f([p[0] - e, p[1] - e, p[2] + e]), c = f([p[0] - e, p[1] + e, p[2] - e]), d = f([p[0] + e, p[1] + e, p[2] + e]); return [a - b - c + d, c + d - a - b, b + d - a - c].map((v) => v / (4 * e)); };
-    for (let k = 0; k + 1 < n[2]; k++) for (let j = 0; j + 1 < n[1]; j++) for (let i = 0; i + 1 < n[0]; i++) {
-      const c = []; for (let q = 0; q < 8; q++) c.push(F[id(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))]); let m = 0, s = [0, 0, 0]; for (let a = 0; a < 8; a++) for (const w of [1, 2, 4]) if (!(a & w) && (c[a] < 0) !== (c[a | w] < 0)) { const t = c[a] / (c[a] - c[a | w]), b = [a & 1, a >> 1 & 1, a >> 2]; b[w >> 1] += t; s = add(s, b); m++; }
-      if (!m) continue; let p = at(i, j, k).map((v, q) => v + s[q] / m * h), g; for (let t = 0; t < 3; t++) { g = grad(p); const d = f(p), l = dot(g, g) || 1; p = add(p, g, -clamp(d / l, -h * .3, h * .3)); }
-      g = unit(grad(p)); let ao = 0; for (const [d, w] of [[.02, .3], [.05, .3], [.11, .4]]) ao += w * clamp(f(add(p, g, d)) / d); const { ink, tint } = skin(p, g); V[id(i, j, k)] = this.v(p, g, p[0] + p[2] * .6, p[1], ink, .22 + .78 * ao, tint);
-    }
-    for (let k = 1; k + 1 < n[2]; k++) for (let j = 1; j + 1 < n[1]; j++) for (let i = 1; i + 1 < n[0]; i++) { const a = F[id(i, j, k)] < 0; for (const [d, u, w] of [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]]]) if (a !== F[id(i + d[0], j + d[1], k + d[2])] < 0) { const g = (x, y) => V[id(i - x * u[0] - y * w[0], j - x * u[1] - y * w[1], k - x * u[2] - y * w[2])], q = [g(0, 0), g(1, 0), g(1, 1), g(0, 1)]; if (q.every((x) => x >= 0)) this.tri(q[0], q[1], q[2]).tri(q[0], q[2], q[3]); } }
-    return this;
-  }
+  // 圆雕：f 是到表面多远（负的在里面），在格子上描出面来，再贴回真正的表面，法线从 f 算；skin(点) → { ink, tint }。同样的刻一次，摆几处（model、stamp）
+  solid(...a) { return this.stamp(model(...a)); }
+  stamp({ verts, tris }) { const id = verts.map((q) => this.v(...q)); for (let i = 0; i < tris.length; i += 3) this.tri(id[tris[i]], id[tris[i + 1]], id[tris[i + 2]]); return this; }
   ball(r, ink, n = 8, m = 6, { half = false, ao = 1 } = {}) { return this.sheet(n, m, (u, v) => { const a = u * TAU, b = (half ? v * .5 : v) * Math.PI; const n = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)]; return { p: mul(n, r), n, uv: [u, v], ao: ao * (half ? mix(1, .55, v) : 1) }; }, { ink, wrap: true, flip: true }); }
   tube(points, radii, ink, n = 6, { ao = 1, flat = 1 } = {}) { // 管：沿着点走，头尾收口靠半径
     const fr = []; let side = null; points.forEach((p, i) => { const d = unit(sub(points[Math.min(i + 1, points.length - 1)], points[Math.max(0, i - 1)])); side = unit(cross(d, side ? cross(side, d) : Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])); fr.push([side, cross(side, d)]); });
@@ -132,49 +122,95 @@ export class Shape {
   }
 }
 
+export function model(f, [lo, hi], h, skin) {
+  const n = lo.map((v, i) => Math.ceil((hi[i] - v) / h) + 1), id = (i, j, k) => (k * n[1] + j) * n[0] + i, F = new Float32Array(n[0] * n[1] * n[2]), V = new Int32Array(F.length).fill(-1), at = (i, j, k) => [lo[0] + i * h, lo[1] + j * h, lo[2] + k * h], verts = [], tris = [], B = 4;
+  for (let k = 0; k < n[2]; k += B) for (let j = 0; j < n[1]; j += B) for (let i = 0; i < n[0]; i += B) { // 一块 4×4×4：离表面远的整块跳过
+    const e = [Math.min(i + B, n[0]), Math.min(j + B, n[1]), Math.min(k + B, n[2])], m = f(at(i + 1.5, j + 1.5, k + 1.5)), far = Math.abs(m) > h * 6; for (let c = k; c < e[2]; c++) for (let b = j; b < e[1]; b++) for (let a = i; a < e[0]; a++) F[id(a, b, c)] = far ? m : f(at(a, b, c));
+  }
+  const e = h * .16, near = (p) => { const a = f([p[0] + e, p[1] - e, p[2] - e]), b = f([p[0] - e, p[1] - e, p[2] + e]), c = f([p[0] - e, p[1] + e, p[2] - e]), d = f([p[0] + e, p[1] + e, p[2] + e]), k = 1 / (4 * e); return [(a - b - c + d) * k, (c + d - a - b) * k, (b + d - a - c) * k, (a + b + c + d) / 4]; }; // 往哪边离得最快、离多远
+  for (let k = 0; k + 1 < n[2]; k++) for (let j = 0; j + 1 < n[1]; j++) for (let i = 0; i + 1 < n[0]; i++) {
+    let m = 0, x = 0, y = 0, z = 0; for (let a = 0; a < 8; a++) for (let w = 1; w < 8; w *= 2) if (!(a & w)) { const p = F[id(i + (a & 1), j + (a >> 1 & 1), k + (a >> 2))], q = F[id(i + ((a | w) & 1), j + ((a | w) >> 1 & 1), k + ((a | w) >> 2))]; if (p < 0 === q < 0) continue; const t = p / (p - q); x += (a & 1) + (w === 1 ? t : 0); y += (a >> 1 & 1) + (w === 2 ? t : 0); z += (a >> 2) + (w === 4 ? t : 0); m++; }
+    if (!m) continue; let p = at(i + x / m, j + y / m, k + z / m), g; for (let t = 0; t < 2; t++) { g = near(p); p = add(p, g, -clamp(g[3] / (dot(g, g) || 1), -h * .3, h * .3)); }
+    g = near(p); g = unit([g[0], g[1], g[2]]); let ao = 0; for (const [d, w] of [[.02, .3], [.05, .3], [.11, .4]]) ao += w * clamp(f(add(p, g, d)) / d); const { ink, tint } = skin(p, g); V[id(i, j, k)] = verts.push([p, g, p[0] + p[2] * .6, p[1], ink, .22 + .78 * ao, tint]) - 1;
+  }
+  for (let k = 1; k + 1 < n[2]; k++) for (let j = 1; j + 1 < n[1]; j++) for (let i = 1; i + 1 < n[0]; i++) { const a = F[id(i, j, k)] < 0; for (const [d, u, w] of [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]]]) if (a !== F[id(i + d[0], j + d[1], k + d[2])] < 0) { const g = (x, y) => V[id(i - x * u[0] - y * w[0], j - x * u[1] - y * w[1], k - x * u[2] - y * w[2])], q = [g(0, 0), g(1, 0), g(1, 1), g(0, 1)]; if (q.every((x) => x >= 0)) tris.push(q[0], q[1], q[2], q[0], q[2], q[3]); } }
+  return { verts, tris };
+}
+
 // ---------- 花纹：每层先画高低（0 最深，1 最高）和哪里是金，再算成法线、凹处、金 ----------
-const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const noise = (x, y, m) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), h = (a, b) => hash((a % m + m) % m, (b % m + m) % m); return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), v); };
-const round = (d, w) => (!(d < w) ? 0 : Math.sqrt(1 - (d / w) ** 2)), fr = (x) => x - Math.floor(x), away = (x, y) => { const d = Math.abs(fr(x) - y); return Math.min(d, 1 - d); };
+// 要在走近的那几秒里算完：乱数先列成表、一行一行插；左右、上下、转半圈一样的只算一份；不用 Math.hypot（慢十倍）。
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, len = (x, y) => Math.sqrt(x * x + y * y);
+const round = (d, w) => (!(d < w) ? 0 : Math.sqrt(1 - (d / w) * (d / w))), fr = (x) => x - Math.floor(x), away = (x, y) => { const d = Math.abs(fr(x) - y); return Math.min(d, 1 - d); };
+// 一整张柔的乱纹：横 fx 格、竖 fy 格，m 格重复一次；turned：横竖对调
+function noise(n, fx, fy, m, ox = 0, oy = 0, turned = false) {
+  const T = new Float32Array(m * m), out = new Float32Array(n * n), I = new Int32Array(n), J = new Int32Array(n), U = new Float32Array(n); for (let i = 0; i < m * m; i++) T[i] = hash(i % m, Math.floor(i / m));
+  for (let i = 0; i < n; i++) { const x = (i + .5) / n * fx + ox, k = Math.floor(x), f = x - k; I[i] = k % m; J[i] = (k + 1) % m; U[i] = f * f * (3 - 2 * f); }
+  const sx = turned ? n : 1, sy = turned ? 1 : n; for (let j = 0; j < n; j++) { const y = (j + .5) / n * fy + oy, k = Math.floor(y), f = y - k, g = f * f * (3 - 2 * f), a = k % m * m, b = (k + 1) % m * m; for (let i = 0; i < n; i++) { const p = T[a + I[i]], q = T[b + I[i]], c = p + (T[a + J[i]] - p) * U[i], d = q + (T[b + J[i]] - q) * U[i]; out[j * sy + i * sx] = c + (d - c) * g; } }
+  return out;
+}
 const flower = (x, y, r, n, turn = 0) => { // 团花：n 瓣，当中一粒
-  const d = Math.hypot(x, y) / r; if (d > 1) return 0; const a = Math.atan2(y, x) + turn, k = Math.abs(fr(a / TAU * n) - .5) * 2, edge = .58 + .42 * Math.sqrt(1 - k * k), body = d < edge ? .35 + .5 * Math.sin(Math.PI * clamp(d / edge)) * (1 - .55 * smooth(.75, 1, k)) : 0; return d < .22 ? .55 + .45 * round(d, .22) : Math.max(body, 0);
+  const d = len(x, y) / r; if (d > 1) return 0; const a = Math.atan2(y, x) + turn, k = Math.abs(fr(a / TAU * n) - .5) * 2, edge = .58 + .42 * Math.sqrt(1 - k * k), body = d < edge ? .35 + .5 * Math.sin(Math.PI * clamp(d / edge)) * (1 - .55 * smooth(.75, 1, k)) : 0; return d < .22 ? .55 + .45 * round(d, .22) : Math.max(body, 0);
 };
-const ground = (u, v, n = 64) => { const j = Math.floor(v * n), x = fr(u * n + (j & 1) * .5) - .5, y = fr(v * n) - .5; return .12 * smooth(.42, .2, Math.abs(Math.hypot(x, y) - .24) + .1); }; // 鱼子地：一圈一圈细小的錾点
+const ground = (u, v, n = 64) => { const j = Math.floor(v * n), x = fr(u * n + (j & 1) * .5) - .5, y = fr(v * n) - .5; return .12 * smooth(.42, .2, Math.abs(len(x, y) - .24) + .1); }; // 鱼子地：一圈一圈细小的錾点
+const LEAVES = []; for (let i = 0; i < 9; i++) for (const side of [1, -1]) { if (side < 0 && (i < 3 || i & 1)) continue; const t = .07 + i * .1, b = .5 - t * TAU, r = .25 - .1 * t, dir = b - Math.PI / 2 + side * .8, L = side < 0 ? .06 : .15 - .04 * t; LEAVES.push([Math.cos(b) * r, Math.sin(b) * r, Math.cos(dir), Math.sin(dir), side, L, side < 0 ? .55 : 1]); } // 卷草的叶：根在哪里、往哪边长、弯向哪边、多长、多宽
+const each = (n, w, h, f) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) f((i + .5) / n, (j + .5) / n, j * n + i, i, j); };
+const relief = (n, H, A, floor) => each(n, n, n, (u, v, e) => { const h = H[e]; H[e] = h > .06 ? .3 + .7 * h : floor(u, v); A[e] = smooth(.05, .1, h); });
+// f(n, H, A)：n 格见方，写高低和金
 const DRAW = {
-  grain(u, v) { return [.6 + .10 * (noise(u * 20, v * 20, 20) - .5) + .07 * (noise(u * 80, v * 80, 80) - .5) + .07 * (noise(u * 30, v * 300, 300) - .5) - .3 * smooth(.93, 1, noise(v * 57 + 9.37, u * 57 + 3.11, 57)), 1]; },
-  // 卷草：一条波动的茎，每个弯里卷一圈，圈里一朵花，茎上出叶
-  scroll(u, v) {
-    let h = 0; const stem = .5 + .2 * Math.sin(TAU * u), slope = Math.hypot(1, .2 * TAU * Math.cos(TAU * u)); h = Math.max(h, .8 * round(Math.abs(v - stem) / slope, .026));
-    for (const [cx, cy, s] of [[.25, .42, 1], [.75, .58, -1]]) { // 从茎上分出来，顺着往里卷
-      const x = ((u - cx + 1.5) % 1) - .5, y = (v - cy) * s, d = Math.hypot(x, y), a = Math.atan2(y, x), turn = fr((.5 - a) / TAU), R = .25 - .1 * turn; h = Math.max(h, flower(x, y, .118, 8) * .95, .78 * round(Math.abs(d - R), .021 * (1.1 - .5 * turn)));
-      for (let i = 0; i < 9; i++) for (const side of [1, -1]) { const t = .07 + i * .1, b = .5 - t * TAU, r = .25 - .1 * t; if (side < 0 && (i < 3 || i & 1)) continue; const dir = b - Math.PI / 2 + side * .8, px = x - Math.cos(b) * r, py = y - Math.sin(b) * r, l = px * Math.cos(dir) + py * Math.sin(dir), w = -px * Math.sin(dir) + py * Math.cos(dir) + side * l * l * 2.4, L = side < 0 ? .06 : .15 - .04 * t; if (l > 0 && l < L) { const q = .042 * Math.sin(Math.PI * (l / L) ** .7) * (1 + .24 * Math.cos(l / L * 19)) * (side < 0 ? .55 : 1); h = Math.max(h, .72 * round(Math.abs(w), q + 1e-4) * (1 - .4 * round(Math.abs(w), .006))); } } // 叶：边上有缺刻，中间一道筋
-    }
-    const edge = Math.max(round(away(v, .03), .022), round(away(v, .97), .022)); h = Math.max(h, edge); return [h > .06 ? .3 + .7 * h : ground(u, v) + .12, smooth(.05, .1, h)];
+  grain(n, H, A) { const a = noise(n, 20, 20, 20), b = noise(n, 80, 80, 80), c = noise(n, 30, 300, 300), d = noise(n, 57, 57, 57, 9.37, 3.11, true); for (let e = 0; e < n * n; e++) { const p = d[e]; H[e] = .48 + .10 * a[e] + .07 * b[e] + .07 * c[e] - (p > .93 ? .3 * smooth(.93, 1, p) : 0); } A.fill(1); },
+  // 卷草：一条波动的茎，每个弯里卷一圈，圈里一朵花，茎上出叶。后半格是前半格转半圈
+  scroll(n, H, A) {
+    each(n, n / 2, n, (u, v, e, i, j) => {
+      let h = 0; const stem = .5 + .2 * Math.sin(TAU * u); h = .8 * round(Math.abs(v - stem) / len(1, .2 * TAU * Math.cos(TAU * u)), .026);
+      for (let s = 1; s > -2; s -= 2) { // 从茎上分出来，顺着往里卷
+        const x = ((u - (s > 0 ? .25 : .75) + 1.5) % 1) - .5, y = (v - (s > 0 ? .42 : .58)) * s, d = len(x, y); if (d >= .42) continue; const turn = fr((.5 - Math.atan2(y, x)) / TAU), R = .25 - .1 * turn; h = Math.max(h, flower(x, y, .118, 8) * .95, .78 * round(Math.abs(d - R), .021 * (1.1 - .5 * turn)));
+        for (let k = 0; k < LEAVES.length; k++) { const q = LEAVES[k], px = x - q[0], py = y - q[1], l = px * q[2] + py * q[3], L = q[5]; if (l <= 0 || l >= L) continue; const w = Math.abs(-px * q[3] + py * q[2] + q[4] * l * l * 2.4); if (w >= .0522) continue; const wide = .042 * Math.sin(Math.PI * (l / L) ** .7) * (1 + .24 * Math.cos(l / L * 19)) * q[6]; h = Math.max(h, .72 * round(w, wide + 1e-4) * (1 - .4 * round(w, .006))); } // 叶：边上有缺刻，中间一道筋
+      }
+      h = Math.max(h, round(away(v, .03), .022), round(away(v, .97), .022)); H[e] = h; H[(n - 1 - j) * n + i + n / 2] = h;
+    });
+    relief(n, H, A, (u, v) => ground(u, v) + .12);
   },
-  // 菱格：斜的双线，交点一粒珠，格里一朵四出的宝相花
-  diaper(u, v) { const a = (u + v) * 3, b = (u - v) * 3, x = fr(a) - .5, y = fr(b) - .5, g = Math.min(.5 - Math.abs(x), .5 - Math.abs(y)); let h = .75 * Math.max(round(Math.abs(g - .055), .026), 0); const kx = fr(a + .5) - .5, ky = fr(b + .5) - .5; h = Math.max(h, round(Math.hypot(kx, ky), .115)); h = Math.max(h, .92 * flower(x, y, .33, 4, Math.PI / 4), .6 * flower(x, y, .37, 4)); return [h > .06 ? .3 + .7 * h : ground(u, v, 72) + .1, smooth(.05, .1, h)]; },
-  // 一圈一圈的边饰：下面联珠，中间仰莲瓣，上面一道弦
-  frieze(u, v) {
-    let h = 0; h = Math.max(h, round(Math.hypot((fr(u * 16) - .5) / 16, v - .1) * 1, .029), .55 * round(Math.abs(v - .035), .018), .55 * round(Math.abs(v - .165), .018), .7 * round(Math.abs(v - .95), .03));
-    for (const [o, k] of [[.5, .55], [0, 1]]) { const x = (fr(u * 6 + o) - .5) * 2, y = (v - .2) / .68, w = .94 * Math.sin(Math.PI * clamp(.27 + .73 * y)) ** .6; if (y > 0 && y < 1 && Math.abs(x) < w) { const e = Math.abs(x) / w, q = Math.min(1 - e, (1 - y) * 2.4), body = .35 + .35 * Math.sin(Math.PI * y) * (1 - e * e) + .3 * smooth(.16, .06, q) * smooth(.0, .05, q) + .12 * round(Math.abs(x), .06) * smooth(.85, .4, y); h = Math.max(h, k * body); if (k === 1) h = body; } }
-    return [h > .05 ? .2 + .8 * h : ground(u, v) * .8 + .06, smooth(.05, .1, h)];
+  // 菱格：斜的双线，交点一粒珠，格里一朵四出的宝相花。左右、上下对称
+  diaper(n, H, A) {
+    each(n, n / 2, n / 2, (u, v, e, i, j) => { const a = (u + v) * 3, b = (u - v) * 3 + 3, x = fr(a) - .5, y = fr(b) - .5, g = Math.min(.5 - Math.abs(x), .5 - Math.abs(y)); let h = .75 * round(Math.abs(g - .055), .026); h = Math.max(h, round(len(fr(a + .5) - .5, fr(b + .5) - .5), .115), .92 * flower(x, y, .33, 4, Math.PI / 4), .6 * flower(x, y, .37, 4)); const k = n - 1 - i, l = n - 1 - j; H[e] = H[j * n + k] = H[l * n + i] = H[l * n + k] = h; });
+    relief(n, H, A, (u, v) => ground(u, v, 72) + .1);
+  },
+  // 一圈一圈的边饰：下面联珠，中间仰莲瓣，上面一道弦。左右各一半
+  frieze(n, H, A) {
+    each(n, n / 2, n, (u, v, e, i, j) => {
+      let h = v > .9 ? .7 * round(Math.abs(v - .95), .03) : v < .2 ? Math.max(round(len((fr(u * 16) - .5) / 16, v - .1), .029), .55 * round(Math.abs(v - .035), .018), .55 * round(Math.abs(v - .165), .018)) : 0; const y = (v - .2) / .68;
+      if (y > 0 && y < 1) for (let k = 0; k < 2; k++) { const x = (fr(u * 6 + (k ? 0 : .5)) - .5) * 2, w = .94 * Math.sin(Math.PI * clamp(.27 + .73 * y)) ** .6; if (Math.abs(x) < w) { const c = Math.abs(x) / w, q = Math.min(1 - c, (1 - y) * 2.4), body = .35 + .35 * Math.sin(Math.PI * y) * (1 - c * c) + .3 * smooth(.16, .06, q) * smooth(.0, .05, q) + .12 * round(Math.abs(x), .06) * smooth(.85, .4, y); h = k ? body : Math.max(h, .55 * body); } }
+      H[e] = H[j * n + n - 1 - i] = h;
+    });
+    each(n, n, n, (u, v, e) => { const h = H[e]; H[e] = h > .05 ? .2 + .8 * h : ground(u, v) * .8 + .06; A[e] = smooth(.05, .1, h); });
   },
   // 一片莲瓣：边上一道棱，里面的筋从根往外散
-  petal(u, v) { const x = Math.abs(u - .5) * 2, rib = Math.sin((x * (6 + 5 * v)) * Math.PI) * (1 - x) * smooth(0, .15, v) * smooth(.95, .6, v), rim = smooth(.8, .9, x) + smooth(.88, .94, v); return [.45 + .1 * rib + .3 * Math.min(1, rim) + .12 * round(x, .07) * smooth(.9, .5, v) + .05 * (noise(u * 64, v * 64, 64) - .5), Math.min(1, rim)]; },
-  // 天缯：斜纹的地，联珠团窠里一朵莲花，窠和窠之间是十样花；金线织的地方高一点
-  brocade(u, v) {
-    let h = 0, g = 0; for (const [cx, cy] of [[.5, .5], [0, 0], [1, 0], [0, 1], [1, 1]]) { const x = u - cx, y = v - cy, d = Math.hypot(x, y), a = Math.atan2(y, x); g = Math.max(g, cx === .5 ? 0 : flower(x, y, .2, 4, Math.PI / 4)); if (cx === .5) { g = Math.max(g, flower(x, y, .19, 8), .7 * round(Math.abs(d - .235), .012), .7 * round(Math.abs(d - .335), .012)); const k = fr(a / TAU * 22) - .5; g = Math.max(g, round(Math.hypot(k * TAU * .285 / 22, d - .285), .029)); } }
-    const twill = .5 + .5 * Math.sin((u * 2 + v) * 128 * Math.PI); h = .35 + .1 * twill + .35 * Math.min(1, g * 1.4) + .06 * Math.sin(v * 256 * Math.PI) * (g > .1); return [h, smooth(.05, .3, g)];
+  petal(n, H, A) { const soft = noise(n, 64, 64, 64); each(n, n / 2, n, (u, v, e, i, j) => { const x = 1 - u * 2, rib = Math.sin((x * (6 + 5 * v)) * Math.PI) * (1 - x) * smooth(0, .15, v) * smooth(.95, .6, v), rim = Math.min(1, smooth(.8, .9, x) + smooth(.88, .94, v)), h = .45 + .1 * rib + .3 * rim + .12 * round(x, .07) * smooth(.9, .5, v), k = j * n + n - 1 - i; H[e] = h + .05 * (soft[e] - .5); H[k] = h + .05 * (soft[k] - .5); A[e] = A[k] = rim; }); },
+  // 天缯：斜纹的地，联珠团窠里一朵莲花，窠和窠之间是十样花；金线织的地方高一点。花对称，只算四分之一
+  brocade(n, H, A) {
+    each(n, n / 2, n / 2, (u, v, e, i, j) => {
+      const d = len(u, v), x = .5 - u, y = .5 - v, r = len(x, y); let g = d < .2 ? flower(u, v, .2, 4, Math.PI / 4) : 0; if (r < .36) g = Math.max(g, flower(x, y, .19, 8), .7 * round(Math.abs(r - .235), .012), .7 * round(Math.abs(r - .335), .012), round(len((fr(Math.atan2(y, x) / TAU * 22) - .5) * TAU * .285 / 22, r - .285), .029));
+      const k = n - 1 - i, l = n - 1 - j; A[e] = A[j * n + k] = A[l * n + i] = A[l * n + k] = g;
+    });
+    const row = Float32Array.from({ length: n }, (_, j) => .06 * Math.sin((j + .5) / n * 256 * Math.PI)), wave = Float32Array.from({ length: n * 2 }, (_, k) => .4 + .05 * Math.sin((k + 1.5) / n * 128 * Math.PI)); // 斜纹 (u·2+v)：格数正好重复
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const e = j * n + i, g = A[e]; H[e] = wave[(i * 2 + j) % n] + .35 * Math.min(1, g * 1.4) + (g > .1 ? row[j] : 0); A[e] = smooth(.05, .3, g); }
   },
 };
 const DEPTH = { grain: .0022, scroll: .02, diaper: .013, frieze: .022, petal: .03, brocade: .0035 }; // 起伏多高（一格的几分之几）
-export function maps(size, names = Object.keys(LAYER)) { // → { size, layers, data }：R G 法线，B 凹（低）凸（高），A 金
-  const n = size, data = new Uint8Array(n * n * 4 * names.length), H = new Float32Array(n * n), A = new Float32Array(n * n), B = new Float32Array(n * n), W = new Float32Array(n * n);
+// 四周平均（两遍），看哪里比旁边低
+function blur(H, n, r) {
+  let a = H; const k = 1 / (2 * r + 1), sum = new Float32Array(n);
+  for (let pass = 0; pass < 2; pass++) {
+    const b = new Float32Array(n * n), c = new Float32Array(n * n); for (let j = 0; j < n; j++) { const o = j * n; let s = 0; for (let q = -r; q <= r; q++) s += a[o + (q + n) % n]; for (let i = 0; i < n; i++) { b[o + i] = s * k; s += a[o + (i + r + 1) % n] - a[o + (i - r + n) % n]; } }
+    sum.fill(0); for (let q = -r; q <= r; q++) { const o = (q + n) % n * n; for (let i = 0; i < n; i++) sum[i] += b[o + i]; } for (let j = 0; j < n; j++) { const o = j * n, p = (j + r + 1) % n * n, m = (j - r + n) % n * n; for (let i = 0; i < n; i++) { c[o + i] = sum[i] * k; sum[i] += b[p + i] - b[m + i]; } } a = c;
+  }
+  return a;
+}
+export function maps(size, names = Object.keys(LAYER), used = names) { // → { size, layers, data }：R G 法线，B 凹（低）凸（高），A 金。used：这一件用得到的几层，别的留白不算
+  const n = size, data = new Uint8Array(n * n * 4 * names.length), H = new Float32Array(n * n), A = new Float32Array(n * n);
   names.forEach((name, layer) => {
-    const f = DRAW[name], o = layer * n * n * 4; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = f((i + .5) / n, (j + .5) / n); H[j * n + i] = q[0]; A[j * n + i] = q[1]; }
-    B.set(H); const r = Math.max(2, Math.round(n / 90)); for (let pass = 0; pass < 2; pass++) for (const [s, t] of [[1, n], [n, 1]]) { for (let l = 0; l < n; l++) { let sum = 0; for (let k = -r; k <= r; k++) sum += B[l * t + (k + n) % n * s]; for (let k = 0; k < n; k++) { W[l * t + k * s] = sum / (2 * r + 1); sum += B[l * t + (k + r + 1) % n * s] - B[l * t + (k - r + n) % n * s]; } } B.set(W); }
-    const k = DEPTH[name] * n / 2 / (name === 'petal' ? 2 : 1);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const e = j * n + i, dx = (H[j * n + (i + 1) % n] - H[j * n + (i + n - 1) % n]) * k, dy = (H[(j + 1) % n * n + i] - H[(j + n - 1) % n * n + i]) * k, l = 1 / Math.sqrt(1 + dx * dx + dy * dy), d = o + e * 4; data[d] = 127.5 - dx * l * 127.5; data[d + 1] = 127.5 - dy * l * 127.5; data[d + 2] = clamp(.12 + .62 * H[e] + 1.5 * (H[e] - B[e])) * 255; data[d + 3] = A[e] * 255; }
+    if (!used.includes(name)) return; DRAW[name](n, H, A); const B = blur(H, n, Math.max(2, Math.round(n / 90))), k = DEPTH[name] * n / 2 / (name === 'petal' ? 2 : 1); let d = layer * n * n * 4;
+    for (let j = 0; j < n; j++) { const o = j * n, up = (j + 1) % n * n, dn = (j + n - 1) % n * n; for (let i = 0; i < n; i++, d += 4) { const h = H[o + i], dx = (H[o + (i + 1) % n] - H[o + (i + n - 1) % n]) * k, dy = (H[up + i] - H[dn + i]) * k, l = 127.5 / Math.sqrt(1 + dx * dx + dy * dy), c = .12 + 2.12 * h - 1.5 * B[o + i]; data[d] = 127.5 - dx * l; data[d + 1] = 127.5 - dy * l; data[d + 2] = c < 0 ? 0 : c > 1 ? 255 : c * 255; data[d + 3] = A[o + i] * 255; } }
   });
   return { size, layers: names.length, data };
 }
