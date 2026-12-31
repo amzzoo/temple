@@ -39,3 +39,11 @@ test('院里的比丘：站在能走的地方，不穿墙、不踩井，动作�
 
 { const { MONKS, THINGS, createPlay } = await import('../public/scene3d/nalanda-monks.js'), { monksKeep } = await import('./_monks.js'), { buildWorld } = await import('../shared/world.js');
   monksKeep('那烂陀的院子', { MONKS, THINGS, FLAT: true, play: createPlay([{ side: 1, z: -4, x0: 28 }, { side: -1, z: -35, x0: 28 }], () => 0) }, { blocks: buildWorld().blocks, elevation: () => 0, whole: 110, spots: [[37, -6], [-37, -35]] }); }
+
+// 大殿檐下的齿饰一度被并进行尾注释，没有人发现：每一件都要真的摆上
+test('那烂陀：四座院、大殿、塔、树、地，一件不少', async () => {
+  const T = await import('../public/vendor/three.module.min.js'), { createVihara } = await import('../public/scene3d/vihara.js');
+  const v = createVihara(new T.Scene(), world), names = () => v.root.children.map((o) => o.name); while (!v.ready) v.step(1e6);
+  const want = [1, 2, 3, 4].flatMap((n) => ['walls', 'inside', 'fine', 'floor'].map((k) => `lecture${n}-${k}`)).concat('hall-walls', 'hall-fine', 'shrines', 'land', 'lawn', 'drift');
+  assert.deepEqual(want.filter((n) => !names().includes(n)), []); v.dispose();
+});
