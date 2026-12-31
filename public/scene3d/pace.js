@@ -1,6 +1,6 @@
 // 静山寺 · 画得慢了怎么让步（#783）：量每一格隔多久。先降高精度件（hero.js），仍慢才降画面分辨率（realm.js）。文字、按钮是网页的，不受影响。
-// 毫秒照一秒 60 格写。网站平常一秒只画 30 格（静坐 10 格），一格本来就隔 33 毫秒，所以比的时候照那时的格数放大：24 → 48，17.5 → 35。
-export const PACE = { slow: 24, calm: 17.5, wait: 3000, back: 20000, ladder: [1, .92, .85] }; // 平均慢过 slow 满 wait 毫秒降一级；连着 back 毫秒都快过 calm 才升一级，一次进场最多升一次
+// 毫秒照一秒 60 格写。网站平常一秒只画 30 格（静坐 10 格），一格本来就隔 33 毫秒，所以比的时候照那时的格数放大：24 → 48，18 → 36。
+export const PACE = { slow: 24, calm: 18, wait: 3000, back: 20000, ladder: [1, .92, .85] }; // 平均慢过 slow 满 wait 毫秒降一级；连着 back 毫秒、中间那个都快过 calm 才升一级（看中间的：偶尔抖一下不妨碍升回），一次进场最多升一次
 const HITCH = 250; // 停顿一下不算慢：一格最多当这么久
 
 // 访客自己动过画质设定（effects.js 存的）就不替他们改
@@ -11,10 +11,11 @@ export function createPace({ fps = () => 60, ease = () => false, scale = null, f
   const near = [], span = []; let last = null, rate = 0, sum = 0, from = Infinity, good = 0, level = 0, raised = false;
   const wipe = () => { span.length = 0; sum = good = 0; };
   const see = (dt) => { if (dt > 0 && dt < HITCH) { near.push(dt); if (near.length > 90) near.shift(); } };
+  const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
   const mean = () => span.reduce((a, d) => a + Math.min(d, HITCH), 0) / span.length;
   return {
     see, clear() { near.length = 0; },
-    slow: () => (near.length < 40 ? 0 : [...near].sort((a, b) => a - b)[near.length >> 1]), // 最近每一格隔了几毫秒（中间的那个）
+    slow: () => (near.length < 40 ? 0 : middle(near)), // 最近每一格隔了几毫秒（中间的那个）
     get usual() { return 1000 / (rate || 60); }, // 不慢的时候一格该隔几毫秒
     get scale() { return PACE.ladder[level]; },
     // 每画一格叫一次。ok：场景到齐了、看得见这一页。刚进场、切回来、格数改了，以后的 wait 毫秒都不算
@@ -28,8 +29,9 @@ export function createPace({ fps = () => 60, ease = () => false, scale = null, f
         if (ease()) { from = tms + PACE.wait; wipe(); return; } // 换下来要一会儿
         if (level < PACE.ladder.length - 1) scale(PACE.ladder[++level]); wipe(); return;
       }
-      good = now < PACE.calm * usual ? good + dt : 0;
-      if (good >= PACE.back && level && !raised) { raised = true; scale(PACE.ladder[--level]); wipe(); }
+      if (!level || raised) return;
+      good = middle(span) < PACE.calm * usual ? good + dt : 0;
+      if (good >= PACE.back) { raised = true; scale(PACE.ladder[--level]); wipe(); }
     },
   };
 }

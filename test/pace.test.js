@@ -34,6 +34,11 @@ test('升回更严：连着 20 秒都快才升一级，一次进场只升一次�
   r.run(26000, 16.7); assert.deepEqual(r.log, [.92, .85, .92]); r.run(120000, 16.7); assert.equal(r.log.length, 3, '只升一次'); r.run(8000, 30); assert.deepEqual(r.log, [.92, .85, .92, .85]); r.run(120000, 16.7); assert.equal(r.log.length, 4);
 });
 
+test('升回看中位数：一秒 30 格、机器稍抖、偶尔停一下，照样升得回；一直只有 37 毫秒就不升', () => {
+  const r = rig({ fps: 30 }), shaky = (ms) => { for (let s = 0, k = 0; s < ms; k++) { const dt = k % 30 === 29 ? 120 : k % 4 ? 33.4 : 50; r.run(1, dt); s += dt; } };
+  r.run(7000, 60); assert.deepEqual(r.log, [.92]); r.run(60000, 37); assert.deepEqual(r.log, [.92]); shaky(19000); assert.deepEqual(r.log, [.92], '还没满 20 秒'); shaky(8000); assert.deepEqual(r.log, [.92, 1]);
+});
+
 test('没到齐、切到别的分页、萤幕关着：那段时间和之后 3 秒都不算', () => {
   const r = rig(); r.run(30000, 40, false); assert.deepEqual(r.log, [], '还没到齐'); r.run(5500, 40); assert.deepEqual(r.log, []);
   r.skip(60000); r.run(5500, 40); assert.deepEqual(r.log, [], '切回来'); r.run(60000, 1100); assert.deepEqual(r.log, [], '萤幕关着，一秒多才一格'); r.run(7000, 40); assert.deepEqual(r.log, [.92]);
