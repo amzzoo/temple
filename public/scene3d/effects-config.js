@@ -82,7 +82,7 @@ export function normalizeEffects(raw,mobile=false){
   }return out;
 }
 // 画质档（ARCHITECTURE 第 9 节、第 12 节第 5 阶段的"前台画质选单"）：访客自己按一下换一整组，之后每一项照样能自己调。
-// 不是自动画质（不量 FPS、不替访客改）。只动马上生效、吃设备的几项；要重建的（smooth、bevel、monkSmooth）、地势、地面图案不动。
+// 不是自动画质（不量 FPS、不替访客改；各处天界慢时自动降分辨率在 pace.js，访客动过这里的设定就不降）。只动马上生效、吃设备的几项；要重建的（smooth、bevel、monkSmooth）、地势、地面图案不动。
 // "均衡"就是这台设备的默认值（手机照样关草、落叶、法线）。各档的内容是起点，维护者看过再调。
 export const PRESETS=['saver','balanced','fine'];
 const PRESET_SWITCHED=['bricks','grass','gravel','leaves','contact','normals','photo','allMaps','pbr','sunShadows','staticShadows','indoorShade','groundMix','lampShadows','lampLight','clouds','lotus','birds','weathering','lampGlow','branches','courtyard','pollen','ritualMotion'];

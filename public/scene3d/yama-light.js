@@ -105,7 +105,7 @@ export function materials(uniforms, lowPower = false) {
   const shore = [...PONDS, { x: POOL.x, z: POOL.z, rx: POOL.r, rz: POOL.r }].map((o) => `(length((${from(o)})/vec2(${f2(o.rx)},${f2(o.rz)}))-1.)*${f2(Math.min(o.rx, o.rz))}`).reduce((a, b) => `min(${a},${b})`); // 离最近的池边几米
   const line = PATH.line, px = line.slice(1).reduceRight((rest, [b, q], i) => { const [a, p] = line[i]; return p === q ? `(z>=${f2(b)}?${f2(p)}:${rest})` : `(z>=${f2(b)}?mix(${f2(p)},${f2(q)},smoothstep(0.,1.,(${f2(a)}-z)/${f2(a - b)})):${rest})`; }, f2(line.at(-1)[1]));
   const X = PATH.cross, [silver, crystal] = [PONDS[0], { x: 60, z: 140 }];
-  const ground = make('ground', `attribute float rim,dark; varying float vr,vd; ${HEAD} void main(){ vec3 p=position,n=normal; vr=rim; vd=dark; ${PLACE} }`, `varying float vr,vd; uniform sampler2D clouds,lotus; ${HEAD}${AIR}${BODY}
+  const ground = make('ground', `attribute float rim,dark; varying float vr,vd; ${HEAD} void main(){ vec3 p=position,n=normal; vr=rim; vd=dark; ${PLACE} }`, `varying float vr,vd; uniform sampler2D clouds,lotus,foot; ${HEAD}${AIR}${BODY}
     float pw; vec3 gems(float i){ i=mod(floor(i),4.); return i<1.?${glsl(0xb03f3a)}:i<2.?${glsl(0x1f8f80)}:i<3.?${glsl(0xfff1d8)}:${glsl(0x2f68b8)}; }
     float stroke(float d,float w){ return (1.-smoothstep(w-pw,w+pw,abs(d)))*min(1.,w/pw); }
     float within(float d){ return 1.-smoothstep(-pw,pw,d); }
@@ -120,16 +120,16 @@ export function materials(uniforms, lowPower = false) {
       float n1=texture2D(grain,p*.013).r, n2=texture2D(grain,p*.075+.4).r, n3=texture2D(grain,p*.43).r, sand=texture2D(grain,p*2.3).r, k=.1, glow=.06, mirror=0., vd2=vd, near=${shore};
       vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm+vec3(n3-.5,0.,sand-.5)*.05), cl=texture2D(clouds,p/7.).rgb, lo=texture2D(lotus,p/3.4).rgb; float cell=floor(p.x/1.7)+floor(p.y/1.7)*3., fade=1.-smoothstep(60.,150.,distance(wpos,cameraPosition));
       vec3 white=mix(${glsl(0xe3ebe8)},${glsl(0xfff6e2)},smoothstep(.2,.8,n1*.5+n2*.35+n3*.15)); white=mix(white,${glsl(0xe3bd70)},smoothstep(.22,.6,cl.r)*.55*fade); vec3 c=white;
-      float ea=${E(roam)}, eb=${E(peak)}, ec=${E(stupa)}, land=0.; vec3 trim=${glsl(0x1f5fa8)};
+      float ea=${E(roam)}, eb=${E(peak)}, ec=${E(stupa)}, land=0.; { float some=.5+.5*smoothstep(.3,.6,n1*.6+n2*.4); cl*=some; lo*=some; } vec2 dim=texture2D(foot,(p+vec2(256.))/512.).rg; vec3 trim=${glsl(0x1f5fa8)};
       if(ea<1.02&&p.y>62.){ // 「地色猶如火洋真金，地處有如銀玻璃色」：明净的浅金，细金沙；银、玻璃色各在一处，镶边隔开
         land=(1.-ea)*50.; vec3 m=mix(${glsl(0xf3cf82)},${glsl(0xfdebba)},smoothstep(.15,.85,n1*.55+n2*.45)); m*=.93+.14*sand; m+=${glsl(0xffe9b0)}*smoothstep(.8,.93,sand)*.3*(1.-smoothstep(20.,50.,distance(wpos,cameraPosition)));
         m=inlay(m,cl,${glsl(0xcb963c)},${glsl(0xfffae0)},cell); glow=.16; k=.2; mirror=.12;
         vec2 a=${from(silver)}, b=p-vec2(${f2(crystal.x)},${f2(crystal.z)}); float ta=atan(a.y,a.x), tb=atan(b.y,b.x), da=length(a*vec2(1.,1.3))-27.-1.1*abs(sin(ta*7.)), db=length(b)-21.-1.1*abs(sin(tb*7.));
-        m=mix(m,inlay(${glsl(0xc3d2de)}*(.92+.16*sand),lo,${glsl(0xd9a548)},${glsl(0xf4f8f8)},cell),within(da)); m=mix(m,inlay(${glsl(0x84cbc6)}*(.9+.2*n2),lo,${glsl(0xe8bb5c)},${glsl(0xc9f0e6)},cell),within(db)); k+=.18*max(within(da),within(db));
+        m=mix(m,inlay(${glsl(0xc3d2de)}*(.92+.16*sand),lo,${glsl(0xd9a548)},${glsl(0xf4f8f8)},cell),within(da)); m=mix(m,inlay(${glsl(0x84cbc6)}*(.9+.2*n2),lo,${glsl(0xe8bb5c)},${glsl(0xc9f0e6)},cell),within(db)); m*=.78+.20*n1+.10*n2; k+=.18*max(within(da),within(db));
         m=band(m,da,ta*28.,.55,${glsl(0x1f5fa8)}); m=band(m,db,tb*22.,.55,${glsl(0x14786e)}); c=m; }
       if(eb<1.02){ // 经文没有写这里的地色（设计）：淡青的玉，绕池三圈镶边
         land=(1.-eb)*62.; float r=length(${from(POOL)}), a=atan(p.y-(${f2(POOL.z)}),p.x-(${f2(POOL.x)})); vec3 m=mix(${glsl(0x7fbfa6)},${glsl(0xcfe8d2)},smoothstep(.15,.85,n1*.5+n2*.5))*(.95+.1*sand);
-        m=inlay(m,cl,${glsl(0xc99a3e)},${glsl(0xe9f5e2)},cell); vec3 ringed=inlay(${glsl(0xf2e6cc)}*(.95+.1*n3),vec3(stroke(mod(r-42.,2.4)-1.2-.7*sin(a*60.),.05),smoothstep(.0,.9,sin(a*60.)*.5+.5)*.3,0.),${glsl(0xc99a3e)},${glsl(0xf4cdbc)},cell); m=mix(m,ringed,within(r-46.8)); m=band(m,r-46.8,a*47.,.5,${glsl(0x14786e)});
+        m=inlay(m,cl,${glsl(0xc99a3e)},${glsl(0xe9f5e2)},cell)*(.78+.20*n1+.10*n2); vec3 ringed=inlay(${glsl(0xf2e6cc)}*(.95+.1*n3),vec3(stroke(mod(r-42.,2.4)-1.2-.7*sin(a*60.),.05),smoothstep(.0,.9,sin(a*60.)*.5+.5)*.3,0.),${glsl(0xc99a3e)},${glsl(0xf4cdbc)},cell); m=mix(m,ringed,within(r-46.8)); m=band(m,r-46.8,a*47.,.5,${glsl(0x14786e)});
         c=m; k=.24; mirror=.3; trim=${glsl(0x14786e)}; }
       if(ec<1.02){ // 经文没有写这里的地色（设计）：西边琉璃、东边云母，中间衬出金塔
         land=(1.-ec)*52.; float d=p.x-41.-2.4*sin(p.y*.16), clear=within(-d), r=length(${from(STUPA)}), a=atan(p.y-(${f2(STUPA.z)}),p.x-(${f2(STUPA.x)}));
@@ -138,7 +138,7 @@ export function materials(uniforms, lowPower = false) {
         float shade=1.-smoothstep(4.,14.,p.x), t=clock*.02, dap=smoothstep(.5,.72,texture2D(grain,p*.09+vec2(t*.11,t*.07)).r*.55+texture2D(grain,p*.21-vec2(t*.09,0.)).r*.45); m=mix(m,m*vec3(.72,.8,.86)+${glsl(0xffe2a0)}*dap*.42,shade); // 常影林：影里有光斑
         m=mix(m,mica,clear); m=band(m,d,p.y,.55,${glsl(0x1f5fa8)});
         if(r<16.6){ float pet=r-14.6-1.2*abs(sin(a*8.)); vec3 q=mix(${glsl(0xf6ead0)},${glsl(0xeab9a6)},smoothstep(11.,15.,r)*.8); q=mix(q,${glsl(0xc99a3e)},max(stroke(pet,.07),stroke(sin(a*8.)*r*.12,.03)*step(11.2,r))); m=mix(m,q,within(pet)); } m=band(m,r-11.2,a*11.2,.36,${glsl(0x1f5fa8)});
-        c=m; mirror=mix(.25,1.,clear); glow=.05+.1*clear+shade*.05; k=.22+.12*clear; vd2*=1.-clear; }
+        c=m; mirror=mix(.25,1.,clear); glow=.05+.1*clear+shade*.05; k=.22+.12*clear; vd2*=1.-clear; dim*=1.-clear; } // 無影林「有名無影」：脚下也不压暗
       { vec2 o=ea<1.02&&p.y>62.?(p-vec2(${f2(roam.x)},${f2(roam.z)}))/vec2(${f2(roam.rx)},${f2(roam.rz)}):eb<1.02?(p-vec2(${f2(peak.x)},${f2(peak.z)}))/vec2(${f2(peak.rx)},${f2(peak.rz)}):(p-vec2(${f2(stupa.x)},${f2(stupa.z)}))/vec2(${f2(stupa.rx)},${f2(stupa.rz)}); float s=atan(o.y,o.x)*62.; if(land>.0&&vr<-3.) c=band(c,land-1.2,s,.36,trim); c=band(c,vr+1.2,land>0.?s:p.y,.36,trim); } // 每片地、每条路自己的边
       // 主线：象牙色的宝砖，两边宝石镶边，每九米一朵大莲花
       { float d=abs(p.x-pathX(p.y))-${f2(PATH.half)}, s=p.y, u=p.x-pathX(p.y); if(p.y<${f2(X.z + X.half)}+12.&&p.y>${f2(X.z)}-${f2(X.half)}&&length(${from(STUPA)})<16.) d=1.;
@@ -151,9 +151,9 @@ export function materials(uniforms, lowPower = false) {
           c=mix(c,m,within(d)); c=band(c,d,s,.3,${glsl(0x2a6aa6)}); c=mix(c,${glsl(0xd2a04a)},stroke(d+.62,.035)); k=.2; mirror=max(mirror,.2); vd2*=.7; } }
       float edge=smoothstep(-.3,1.4,vr+(n2-.5)*1.4); c=mix(c,white,edge); k*=1.-edge; glow*=1.-edge;
       vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),4.);
-      vec3 o=c*(around(vec3(0.,1.,0.))*.72+${glsl(0xfff1da)}*.5)*(1.-.6*vd2)+c*glow; o=mix(o,heaven(R)*mix(vec3(1.),c,.5),k*(.06+.6*fr));
+      vec3 o=c*(around(vec3(0.,1.,0.))*.72+${glsl(0xfff1da)}*.5)*(1.-.6*vd2)*mix(vec3(1.),vec3(.18,.165,.17),dim.r*.76)*mix(vec3(1.),${glsl(0x98a0bc)},dim.g)+c*glow*(1.-dim.r*.8); o=mix(o,heaven(R)*mix(vec3(1.),c,.5),k*(.06+.6*fr)*(1.-dim.r*.8));
       if(peek.w>.5){ vec4 me=body(wpos,peek.xyz); mirror=max(mirror,1.-smoothstep(1.,5.,near)); o=mix(o,me.rgb,me.a*mirror*.62*(1.-edge)); } // 池边、無影林「皆見自身」（卷四十）
-      gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`, { extra: { clouds: uniforms.clouds, lotus: uniforms.lotus } });
+      gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`, { extra: { clouds: uniforms.clouds, lotus: uniforms.lotus, foot: { value: null } } });
 
   const water = make('water', `${HEAD} void main(){ vec3 p=position,n=vec3(0.,1.,0.); ${PLACE} }`, `${HEAD}${AIR}${BODY}
     void main(){ vec2 e=wpos.xz*.05; float t=clock*.011; vec2 d=vec2(texture2D(grain,e+t).r-texture2D(grain,e+vec2(.03,0.)+t).r,texture2D(grain,e*1.6-t).r-texture2D(grain,e*1.6+vec2(0.,.03)-t).r);

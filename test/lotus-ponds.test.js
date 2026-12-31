@@ -28,3 +28,9 @@ test('须弥山：四个莲池边，身边四格都换上（整场面数照 Chro
   const mat = new T.MeshBasicMaterial(), lily = heroUniforms(), { lotus } = plant(createField(new T.Group(), heroUniforms()), { kit: load('kit'), city: load('city') }, { jewel: mat, lace: mat, lowPower: false, keep: (v) => v, lily }), root = new T.Scene(), rest = new T.BufferGeometry(); rest.setAttribute('position', new T.BufferAttribute(new Float32Array(220500 * 9), 3)); root.add(new T.Mesh(rest, mat));
   const h = createHeroes({ root }); h.soon(() => lotusBeds({ place: 'sumeru', list: lotus, uniforms: lily, keep: (x, z) => POOLS.some((p) => Math.abs(x - p.x) < p.hx - .7 && Math.abs(z - p.z) < p.hz - .7) })); await wait(100); await every('须弥山', h, POOLS.map((p) => [p, p.hx, p.hz]), buildSumeru(), sumeruY); h.dispose();
 });
+test('须弥山远看的莲花：四种各带自己的编号，材质照编号乘 FAR.sumeru，只染瓣', async () => {
+  const { plant } = await import(S + 'sumeru-scene.js'), { unpackTight } = await import(S + 'sumeru-forms.js'), { FAR } = await import(S + 'lotus-far.js'), load = (k) => { const b = readFileSync(new URL(`../public/models/sumeru-${k}.bin`, import.meta.url)); return unpackTight(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+  let got = null; const kit = load('kit'), { lotus } = plant({ add: (o) => { if (o.near === kit.get('lotus')) got = o.items; } }, { kit, city: load('city') }, { jewel: null, lace: null }); assert.equal(got.length, lotus.length);
+  assert.deepEqual([...new Set(got.map((o, i) => `${Math.round(o.pair[0] % 1 * 10)}|${lotus[i].kind + 1}`))].sort(), ['1|1', '2|2', '3|3', '4|4']); assert.equal(FAR.sumeru.length, 4);
+  const look = readFileSync(new URL('../public/scene3d/sumeru-look.js', import.meta.url), 'utf8'); assert.ok(look.includes('LILY.sumeru.map') && look.includes('else if(tag>=20&&tag<28){ int k=int(fract(vPair.x+.02)*10.)') && look.includes('if (surface==11.||surface==42.||surface==5.) vPair.x=floor') && !/`[^`]*vTag=surface;[^\n]*\/\//.test(look));
+});

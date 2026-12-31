@@ -5,11 +5,11 @@
 const TREE = [['干', '^tree-trunk', 'hero-wood'], ['冠', '^tree-crown', 'hero-(leaf|flower|fruit)']];
 export const LIST = { // by：每一种各量一处；few：挑几处；d 站多远，eye 眼睛多高，look 看多高；parts：[名字, 原来的网格, 高精度的网格] 分开量
   trayastrimsa: { 行树: { by: 'pair', d: 8, eye: 2.2, look: 3, parts: TREE }, 昼度树: { d: 31, eye: 4, look: 15, parts: [['干', '^day-tree$', 'day-hero-wood'], ['冠', '^day-tree-crown', 'day-hero-(?!wood)']] }, 七宝栏楯: { by: 'pair', d: 5, eye: 1.8, look: 1.3 }, 帝释御座: { d: 13, eye: 2.4, look: 3 }, 宝阶的栏楯: { few: 2, d: 5, eye: 2, look: 1 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
-  tushita: { 行树: [{ by: 'pair', d: 17, eye: 3, look: 9 }, { note: '干', by: 'pair', d: 6, eye: 1.7, look: 1.6, fov: 26 }], 宝座宝帐: { d: 22, eye: 3, look: 9 }, 宝花: { few: 4, d: 30, eye: 8, look: 2 }, 八色渠: { few: 2, d: 7, eye: 2.4, look: 0.3 } },
+  tushita: { 行树: [{ by: 'pair', d: 17, eye: 3, look: 9 }, { note: '干', by: 'pair', d: 6, eye: 1.7, look: 1.6, fov: 26 }], 宝座宝帐: { d: 22, eye: 3, look: 9 }, 宝花: { few: 4, d: 30, eye: 8, look: 2 }, 八色渠: { few: 2, d: 7, eye: 2.4, look: 0.3 }, 四角宝柱: { d: 26, eye: -4, look: 2 } },
   sumeru: { 多罗树: { by: 'pair', d: 8.5, eye: 2.2, look: 4 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
-  yama: { stupa: { d: 25, eye: 3, look: 9 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
+  yama: { stupa: { d: 25, eye: 3, look: 9 }, 角峰: { d: 27, eye: -4, look: 6 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
   nirmanarati: { 落花树: [{ by: 'hue', d: 13, eye: 2.4, look: 7 }, { note: '干', d: 5, eye: 1.7, look: 1.5, fov: 26 }], 宝莲: { d: 18, eye: 4, look: 2 } },
-  naga: { throne: { d: 14, eye: 2.4, look: 5 }, 思夷华树: { d: 14, eye: 2.4, look: 6 } },
+  naga: { throne: { d: 14, eye: 2.4, look: 5 }, 思夷华树: { d: 14, eye: 2.4, look: 6 }, 入海宝阶: { few: 2, d: 8, eye: 3, look: 0, over: true } },
 };
 export const page = async (place, low, canvas) => {
   const T = await import('/vendor/three.module.min.js'), { buildScene } = await import(`/scene3d/${place}-scene.js`); window.ht?.end(); document.body.innerHTML = '';
@@ -21,6 +21,7 @@ export const page = async (place, low, canvas) => {
   const shoot = () => { r.setRenderTarget(rt); r.clear(); r.render(scene, cam); const q = new Float32Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, q); r.setRenderTarget(null); return q; };
   // 和「两种都不画」比，不一样的点就是这一件
   const tone = (q, none) => { const v = [0, 0, 0]; let n = 0; for (let i = 0; i < q.length; i += 4) { if (Math.abs(q[i] - none[i]) + Math.abs(q[i + 1] - none[i + 1]) + Math.abs(q[i + 2] - none[i + 2]) < 0.012) continue; n++; for (let j = 0; j < 3; j++) v[j] += Math.min(4, Math.max(0, q[i + j])); } return { v, n }; };
+  const both = (qa, qb, none) => { const a = [0, 0, 0], b = [0, 0, 0]; let n = 0; const off = (q, i) => Math.abs(q[i] - none[i]) + Math.abs(q[i + 1] - none[i + 1]) + Math.abs(q[i + 2] - none[i + 2]) >= 0.012; for (let i = 0; i < qa.length; i += 4) { if (!off(qa, i) && !off(qb, i)) continue; n++; for (let j = 0; j < 3; j++) { a[j] += Math.min(4, Math.max(0, qa[i + j])); b[j] += Math.min(4, Math.max(0, qb[i + j])); } } return { a, b, n }; };
   const spotsOf = (p, c) => { if (c.by) { const seen = new Map(); for (const s of p.spots) if (!seen.has(s[c.by])) seen.set(s[c.by], s); return [...seen].sort((a, b) => a[0] - b[0]); } const n = Math.min(c.few ?? 1, p.spots.length); return Array.from({ length: n }, (_, i) => [i, p.spots[Math.floor((i + 0.5) * p.spots.length / n)]]); };
 
   async function stand(key, s, u, c, k) { // 站好，等这一处全换上
@@ -39,7 +40,7 @@ export const page = async (place, low, canvas) => {
       if (!oldName || new RegExp(oldName).test(o.name)) old.push(o);
     });
     const set = (hero, rough) => { u.uHeroN.value = rough ? 0 : N; for (const o of fine) o.visible = hero; };
-    set(false, false); shoot(); const none = shoot(); set(true, false); const B = tone(shoot(), none); set(false, true); const A = tone(shoot(), none);
+    set(false, false); shoot(); const none = shoot(); set(true, false); const qb = shoot(); set(false, true); const qa = shoot(); let A = tone(qa, none), B = tone(qb, none); if (c.over) { const m = both(qa, qb, none); A = { v: m.a, n: m.n }; B = { v: m.b, n: m.n }; } // over：有一部分是贴在原来上面的，两边都算同一批点
     if (A.n > 150 && B.n > 150) {
       for (let i = 0; i < 3; i++) { sum.a[i] += A.v[i]; sum.b[i] += B.v[i]; } sum.na += A.n; sum.nb += B.n; const was = [];
       for (const o of old) if (o.isInstancedMesh && o.instanceColor) for (let i = 0; i < o.count; i++) { const e = o.instanceMatrix.array, x = e[i * 16 + 12] + o.position.x, y = e[i * 16 + 13] + o.position.y, z = e[i * 16 + 14] + o.position.z; if (s.boxes.some((b) => Math.abs(x - b[0]) < b[3] && Math.abs(y - b[1]) < b[4] && Math.abs(z - b[2]) < b[5])) was.push([o, i, [...o.instanceColor.array.slice(i * 3, i * 3 + 3)]]); }

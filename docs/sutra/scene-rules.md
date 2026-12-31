@@ -37,6 +37,7 @@
 **哪里都一样**（[light](light.md) 第六节，[finish](finish.md)）：
 
 - 一盏方向光加半球光，天空做环境反光。灯的盏数在叫 `first` 以前定好，以后不增减。
+- 要落地：一盏主光压过天光、看得清的影子、墙脚柱脚的接触暗、地面不比柱墙亮。照 [finish](finish.md)「落地」的表过一遍；现成的在 `grounded.js`。天界不开实时影子，靠接触暗和烘进去的影。
 - 不放均匀的色块：每种材质都要有大片的明暗，同样的构件一件和一件不同。
 
 **天界另外要守**（[light](light.md)）：
@@ -101,7 +102,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
 
 ## 7. 交出前
 
-1. 对 [finish](finish.md) 开头的 14 项表，逐项写有、无、半或用不着。
+1. 对 [finish](finish.md) 开头的 15 项表，逐项写有、无、半或用不着。
 2. `node scripts/build-stall.mjs <名>` 看一口气最久多少；`node scripts/shader-count.mjs <名>` 看编译几种着色器。
 3. 近景、中景、全景各一张，自己看过。用 `scripts/shot.mjs`，攒一批一次拍完。
 4. 查到的经文写回 `places/<名>.md` 和 [SUTRA-WORLD](../SUTRA-WORLD.md) 第 5 节。

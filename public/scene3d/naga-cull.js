@@ -62,5 +62,7 @@ export function createCull(peek) { // peek：访客的位置，w = 有没有
   };
   // 场景建好以后在背后把每一件的格子算好（#783：以前第一次走近大殿、龙柱时当场算，停 106 到 175 毫秒）。rest：warm.js 的 pacer
   const ready = async (rest) => { for (const q of list) if (q.kinds[2] && !q.cells) { await rest(); q.cells = await rest.run(cells(q.mesh.geometry)); seen = false; } };
-  return { add, run, ready };
+  // 每一样全部的件（镜头外的也算）：画影子用（grounded.js）
+  const whole = () => list.map(({ mesh, all, kinds }) => ({ name: mesh.name, geometry: mesh.geometry, far: kinds[1]?.o.geometry ?? null, all }));
+  return { add, run, ready, whole };
 }

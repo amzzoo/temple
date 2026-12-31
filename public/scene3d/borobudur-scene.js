@@ -14,6 +14,7 @@ import { createView } from './borobudur-view.js';
 import { pick } from './borobudur-kit.js';
 import { smooth, rnd, reseed } from './foguang-kit.js';
 import { pacer } from './warm.js';
+import { distances } from './grounded.js';
 
 export const RELIEF = '/textures/borobudur-relief.webp';
 const PI = Math.PI, at = (k, d, t) => [[d, t], [-t, d], [-d, -t], [t, -d]][k], put = (x, y, z, r = 0, s = 1) => new T.Matrix4().makeRotationY(r).scale(new T.Vector3(...[s, s, s].flat().slice(0, 3))).setPosition(x, y, z);
@@ -38,18 +39,29 @@ export function inside(x, y, z) { const d = Math.max(Math.abs(x), Math.abs(z)), 
 // 站得越高，天越亮（0 到 1）
 export const morning = (y) => { const S = [[-13, 0], [0, .02], [DECK.y, .12], [GALLERIES[0].y, .20], [GALLERIES[1].y, .34], [GALLERIES[2].y, .46], [GALLERIES[3].y, .58], [ROUNDS[0].y, 1]]; for (let i = 1; i < S.length; i++) if (y < S[i][0]) { const [a, p] = S[i - 1], [b, q] = S[i]; return p + (q - p) * Math.max(0, (y - a) / (b - a)); } return 1; };
 
+// 接触暗（#787，grounded.js）：每一层的地面离这一层的墙脚多远；墙里、墙头是负的，不压暗。阶梯口不算墙，两边的矮墙另外算
+export function footing(x, z) {
+  const ax = Math.abs(x), az = Math.abs(z), m = Math.max(ax, az), t = Math.min(ax, az), r = Math.hypot(x, z), G = GALLERIES, out = (a) => Math.hypot(Math.max(ax - a, 0), Math.max(az - a, 0)), way = t < 1.845;
+  let side = 3; for (const f of FLIGHTS.slice(0, 3)) if (m > f.a0 - .3 && m < f.a1 + 3) { const o = Math.max(0, m - f.a1), q = t < WAY.half + .035 ? 3 : t < 1.845 ? 0 : t - 1.845; side = Math.min(side, m <= f.a1 && t >= WAY.half + .035 && way ? -1 : Math.hypot(o, q)); }
+  if (side < 0) return side; const wall = (v) => (way ? side : Math.min(v, side));
+  if (m > FOOT.d + .28) return wall(out(FOOT.d + .28)); if (m > DECK.out + .92) return wall(out(DECK.out + .92)); if (m > BANDSPEC[0].foot + .1) return wall(out(BANDSPEC[0].foot + .1));
+  for (let i = 0; i < 4; i++) { if (m > G[i].out) return -1; if (m > G[i].in) return Math.min(G[i].out - m, t < 1.2 ? 3 : out(G[i].in)); }
+  if (m > ROUNDS[0].out + 1.84) return -1; const rim = t < 1.2 ? 3 : ROUNDS[0].out + 1.84 - m; for (const v of [ROUNDS[1].out + .1, ROUNDS[2].out + .1, MAIN.r + .45]) if (r > v) return Math.min(rim, t < 1.2 ? 3 : r - v); return -1;
+}
+const STANDING = [...ROUNDS.flatMap((o, k) => stupasOn(o).map((a) => ({ x: Math.cos(a) * o.at, z: Math.sin(a) * o.at, r: STUPA.foot * footOf(k) }))), ...LIONS.filter((l) => l.y === 0).map((l) => { const o = Math.abs(l.x) > Math.abs(l.z) !== l.s > 1; /* 大的一对脸对脸，长边沿着墙；小的朝外 */ return { x: l.x, z: l.z, hx: (o ? .55 : .37) * l.s, hz: (o ? .37 : .55) * l.s }; })];
+
 export async function buildScene({ scene, renderer, lowPower, signal, first, more }) {
-  signal?.throwIfAborted(); const pause = pacer(signal), root = new T.Group(); root.name = 'borobudur'; let mat = null, relief = null, gone = false, fogs = null;
+  signal?.throwIfAborted(); const pause = pacer(signal), root = new T.Group(); root.name = 'borobudur'; let mat = null, relief = null, gone = false, fogs = null, shed = null;
   const old = { background: scene.background, fog: scene.fog, onBeforeRender: scene.onBeforeRender }, kept = renderer && { on: renderer.shadowMap.enabled, type: renderer.shadowMap.type, auto: renderer.shadowMap.autoUpdate, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure };
-  const free = () => { root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.name === 'sky' || o.name === 'mist') o.material.dispose(); if (o.isLight) o.shadow?.dispose(); }); mat?.dispose(); relief?.dispose(); relief = null; Object.assign(scene, old); delete scene.userData.ground; if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; } };
+  const free = () => { root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.name === 'sky' || o.name === 'mist') o.material.dispose(); if (o.isLight) o.shadow?.dispose(); }); mat?.dispose(); shed?.dispose(); relief?.dispose(); relief = null; Object.assign(scene, old); delete scene.userData.ground; if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, type: kept.type, autoUpdate: kept.auto }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; } };
   try {
     mat = L.materials(lowPower); const { U } = mat, ORDER = { sky: 4, soil: 2, court: 1, mist: 6 }; await pause();
     const still = (o, late = 0) => { o.renderOrder = ORDER[o.name] ?? (/leaf|grove|grass/.test(o.name) ? 1 : 0); o.updateMatrix(); o.matrixAutoUpdate = false; if (late) o.userData.late = late; root.add(o); return o; };
     const solid = (name, g, m, cast = true, late = 0) => { const o = new T.Mesh(g, m); o.name = name; o.castShadow = cast; o.receiveShadow = true; return still(o, late); };
 
     // ---- 光：定好以后只改强弱和颜色 ----
-    const sun = new T.DirectionalLight(0xffdcb2, 0), air = new T.HemisphereLight(0xffffff, 0xffffff, 2); sun.target.position.set(0, 14, 0); sun.position.copy(L.SUN).multiplyScalar(140).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.set(lowPower ? 2048 : 4096, lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 1.4;
-    Object.assign(sun.shadow.camera, { left: -78, right: 78, top: 34, bottom: -26, near: 20, far: 300 }); sun.shadow.camera.updateProjectionMatrix(); root.add(sun, sun.target, air);
+    const sun = new T.DirectionalLight(0xffc790, 0), air = new T.HemisphereLight(0xffffff, 0xffffff, 2); sun.target.position.set(0, 14, 0); sun.position.copy(L.SUN).multiplyScalar(140).add(sun.target.position); sun.castShadow = true; sun.shadow.mapSize.set(lowPower ? 2048 : 4096, lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 1.4;
+    Object.assign(sun.shadow.camera, { left: -78, right: 78, top: 30, bottom: -32, near: 20, far: 300 }); sun.shadow.camera.updateProjectionMatrix(); root.add(sun, sun.target, air);
     if (renderer) { Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); renderer.toneMapping = T.ACESFilmicToneMapping; }
     scene.background = null; scene.fog = new T.FogExp2(0x808898, L.DENSE); scene.userData.ground = { elevation, pads: [], flights: [], light: { dir: L.SUN.toArray(), cast: 0, soft: .16 } }; const cast = scene.userData.ground.light; scene.add(root);
 
@@ -63,7 +75,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
 
     // ---- 天亮、眼睛适应 ----
     const cull = createCull(U.peek.value), view = createView(), hue = (k, c) => L.TINT[k](U.dawn.value, c); let day = 0, eye = 0, last = null, high = 0, ring = -1, stand = 99; const show = {}; for (let k = -1; k < 4; k++) show[k] = Object.assign((tag) => k < 0 || tag === k || tag === k + 1, { key: k });
-    const paint = () => { const d = day; U.dawn.value = d; hue('haze', U.haze.value); scene.fog.color.copy(U.haze.value); hue('sky', air.color); hue('ground', air.groundColor); hue('east', U.east.value); const up = smooth(.45, 1, d); sun.intensity = 3.6 * up; air.intensity = 1.55 + .75 * d; U.lamp.value = 1.25 - .75 * d; cast.cast = .5 * up; if (renderer) renderer.toneMappingExposure = (1.50 - .52 * d) * (1 + (.12 + .26 * d) * eye); };
+    const paint = () => { const d = day; U.dawn.value = d; hue('haze', U.haze.value); scene.fog.color.copy(U.haze.value); hue('sky', air.color); hue('ground', air.groundColor); hue('east', U.east.value); const up = smooth(.45, 1, d); const M = L.MOOD; sun.intensity = M.key * up; air.intensity = 1.55 + (M.air - 1.55) * d; U.lamp.value = 1.25 + (M.lamp - 1.25) * d; cast.cast = .72 * up; if (renderer) renderer.toneMappingExposure = (1.50 + (M.exposure - 1.50) * d) * (1 + (.12 + .26 * d) * eye); };
     const place3d = {
       root, sun, solids, pitch: .03, far: 420, view,
       floor: (x, z) => { const y = elevation(x, z); return y + (Math.hypot(x, z) < ROUNDS[1].out && y > stand + .3 ? .7 : 0); }, // 人在低一层的圆台上往外看，镜头在后面高一层：抬高一点，不让台边挡住人
@@ -88,6 +100,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
     for (const k of [0, 1]) { const g = N.palm(lowPower, k); many('palm-leaf' + k, g.leaf, mat.leaf, plan.palm[k], 120, 0); many('palm-bark' + k, g.bark, mat.bark, plan.palm[k], 120, 0); await pause(); }
     many('grove', N.grove(lowPower), mat.leaf, plan.grove, 260, 0); many('grass', N.tuft(), mat.leaf, plan.grass, 60, 1); await pause();
     reseed(9); { const n = lowPower ? 10 : 22; fogs = still(L.mist(U, Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI + .35, r = 118 + 34 * (i % 3) + 14 * rnd(), x = Math.cos(a) * r, z = Math.sin(a) * r, h = 10 + 4 * rnd(), w = 85 + 45 * rnd(), q = (u) => land(x + u * w * z / r, z - u * w * x / r); return [x, land(x, z) + h * .38, z, w, h, [q(-.5), q(-.167), q(.167), q(.5)]]; })), 400); } // 三圈，贴着地：椰子的梢在雾上面
+    const feet = await pause.run(distances({ x0: -78, x1: 78, z0: -78, z1: 78 }, footing, STANDING, lowPower ? 512 : 1024)); U.feet.value = feet.map; U.feetAt.value = feet.area; U.footing.value = 1; shed = feet.map;
     if (renderer) renderer.shadowMap.needsUpdate = true; return place3d;
   } catch (e) { gone = true; free(); throw e; }
 }
