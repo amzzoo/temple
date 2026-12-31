@@ -7,11 +7,11 @@ import * as T from '../vendor/three.module.min.js';
 import { SEA } from '../shared/naga.js';
 
 const HOLE = 2.3, CELL = 1.6; // 网点最远到那条线 2.15 米；形体照 1.6 米一格记哪里有东西
-// 形体在哪几格里：每个三角形隔不到半格取一点
-function cells(g) {
+// 形体在哪几格里：每个三角形隔不到半格取一点。大的一件要算几十到上百毫秒，所以中间 yield，由 ready 在背后一点点算
+export function* cells(g) {
   const p = g.attributes.position, ix = g.index, b = g.boundingBox, at = [b.min.x, b.min.y, b.min.z], n = [b.max.x - at[0], b.max.y - at[1], b.max.z - at[2]].map((v) => Math.floor(v / CELL) + 1), on = new Uint8Array(n[0] * n[1] * n[2]), v = [0, 1, 2].map(() => new T.Vector3());
-  for (let i = 0, m = ix ? ix.count : p.count; i < m; i += 3) {
-    v.forEach((q, j) => q.fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j)); const s = Math.max(1, Math.ceil(Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])) / CELL * 2));
+  for (let i = 0, m = ix ? ix.count : p.count, work = 0; i < m; i += 3) {
+    v.forEach((q, j) => q.fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j)); const s = Math.max(1, Math.ceil(Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])) / CELL * 2)); if ((work += 20 + s * s) > 20000) { work = 0; yield; }
     for (let a = 0; a <= s; a++) for (let c = 0; c <= s - a; c++) { const k = a / s, l = c / s, o = 1 - k - l, f = (e, d) => Math.min(n[d] - 1, Math.max(0, Math.floor((v[0][e] * o + v[1][e] * k + v[2][e] * l - at[d]) / CELL))); on[(f('y', 1) * n[2] + f('z', 2)) * n[0] + f('x', 0)] = 1; }
   }
   return { at, n, on };
@@ -23,7 +23,8 @@ export function createCull(peek) { // peek：访客的位置，w = 有没有
   const list = [], planes = new Float32Array(24), VP = new T.Matrix4(), last = new Float32Array(36), frustum = new T.Frustum(), spot = new T.Vector3(), eye = new T.Vector3(), mid = new T.Vector3(), way = new T.Vector3(); let seen = false;
   // 这一件碰不碰得到镜头到人的那条线。人脚边的（座、台边、灯脚）不算：矮，挡不住人
   const met = (q, i) => {
-    const c = q.cells ??= cells(q.mesh.geometry), inv = q.inv[i] ??= new T.Matrix4().fromArray(q.all, i * 16).invert(), r = HOLE * inv.getMaxScaleOnAxis(), R = Math.ceil(r / CELL), n = Math.min(40, Math.ceil(way.length() / .8)), feet = spot.set(peek.x, peek.y - .9, peek.z).applyMatrix4(inv).y + .1;
+    if (!q.cells) return true; // 格子还没算好：先一律用会挖洞的那一种，画出来一样，只是慢一点
+    const c = q.cells, inv = q.inv[i] ??= new T.Matrix4().fromArray(q.all, i * 16).invert(), r = HOLE * inv.getMaxScaleOnAxis(), R = Math.ceil(r / CELL), n = Math.min(40, Math.ceil(way.length() / .8)), feet = spot.set(peek.x, peek.y - .9, peek.z).applyMatrix4(inv).y + .1;
     for (let k = 0; k <= n; k++) {
       spot.copy(way).multiplyScalar(k / n * .9).add(eye).applyMatrix4(inv); const x = Math.floor((spot.x - c.at[0]) / CELL), y = Math.floor((spot.y - c.at[1]) / CELL), z = Math.floor((spot.z - c.at[2]) / CELL);
       for (let b = Math.max(0, y - R); b <= Math.min(c.n[1] - 1, y + R); b++) if (c.at[1] + b * CELL > feet) for (let d = Math.max(0, z - R); d <= Math.min(c.n[2] - 1, z + R); d++) for (let a = Math.max(0, x - R); a <= Math.min(c.n[0] - 1, x + R); a++) if (c.on[(b * c.n[2] + d) * c.n[0] + a] && gap(spot.x - c.at[0], a) ** 2 + gap(spot.y - c.at[1], b) ** 2 + gap(spot.z - c.at[2], d) ** 2 < r * r) return true;
@@ -59,5 +60,7 @@ export function createCull(peek) { // peek：访客的位置，w = 有没有
       });
     }
   };
-  return { add, run };
+  // 场景建好以后在背后把每一件的格子算好（#783：以前第一次走近大殿、龙柱时当场算，停 106 到 175 毫秒）。rest：warm.js 的 pacer
+  const ready = async (rest) => { for (const q of list) if (q.kinds[2] && !q.cells) { await rest(); q.cells = await rest.run(cells(q.mesh.geometry)); seen = false; } };
+  return { add, run, ready };
 }
