@@ -19,6 +19,7 @@ import { buildNaga } from '../shared/naga.js';
 import { record, decode, REC } from '../shared/wire.js';
 import { start } from '../server/main.js';
 import './_browser-paths.js';
+import { cpuMs } from './_cpu-ms.js';
 
 const { flySpot, flyTarget } = await import('../public/steer.js');
 const { createWalker } = await import('../public/walk.js');
@@ -236,7 +237,7 @@ test('飞过高物的一路上，画面里的高度真的在墙的上面；半�
 test('没写 flySolid 的图照旧：什么都从上面过去；点到塔上落在旁边，按着键往前飞停在塔前', () => {
   const M = buildSumeru(), a = { x: 0, z: 24 }, b = { x: 0, z: -60 }; assert.ok(!M.flySolid && flyPath(a, b, M)); assert.equal(flownAt({ ...a, dx: b.x, dz: b.z, mt: 0, fly: true }, 3000, M).h, undefined);
   const from = { x: TOWER.x, z: -40 }, at = flyTarget(from, { x: TOWER.x, z: TOWER.z - 88 }, U); assert.ok(at && walkable(at.x, at.z, U) && flyPath(from, at, U));
-  const t = performance.now(), s = flySpot({ x: 0, z: 231 }, { x: 0, z: -1 }, 1e4, { w: U }); assert.ok(s && s.z < 0 && flyPath({ x: 0, z: 231 }, s, U), JSON.stringify(s)); assert.ok(performance.now() - t < 2000);
+  const t = cpuMs(), s = flySpot({ x: 0, z: 231 }, { x: 0, z: -1 }, 1e4, { w: U }); assert.ok(s && s.z < 0 && flyPath({ x: 0, z: 231 }, s, U), JSON.stringify(s)); assert.ok(cpuMs() - t < 2000);
   for (const [x, z] of [[PALACE.x, PALACE.z], [TOWER.x, TOWER.z], [MANI.x, MANI.z], [THRONE.x, THRONE.z], [-128, 100]]) { const q = flyTarget(U.spawn, { x, z }, U); assert.ok(q && flyPath(U.spawn, q, U), `${x},${z}`); }
 });
 
