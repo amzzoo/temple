@@ -153,7 +153,7 @@ export class Mould {
       const L = (o) => (g[o] * (1 - a) + g[o + 1] * a) * (1 - b) + (g[o + sx] * (1 - a) + g[o + sx + 1] * a) * b, w = Math.min(1, Math.max(0, (L(o) * (1 - e) + L(o + sy) * e - .15) / .3)), k = 1 - depth * w * (2 - w); col[i] *= k; col[i + 1] *= k; col[i + 2] *= k;
     }
   }
-  done(depth = .62) { // depth 0 不压暗；远看的一种不算
+  done(depth = .74) { // depth 0 不压暗；远看的一种不算
     if (depth && this.lod) this.shade(depth, this.lod > 1 ? 9e4 : 3e4);
     const g = new T.BufferGeometry();
     for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['pat', this.a, 2], ['mark', this.m, 3]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(a), s));

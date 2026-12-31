@@ -27,7 +27,7 @@
 3. **后制** `pack.py`、`pack_air.py`、`pack_low.py`（手机的小图）：写 `public/textures/*.webp` 和 `public/scene3d/*-data.js`。
 4. **网页** `backdrop.js`：`layout(b)` 用 `b.put(构件, x, y, z, { s, ry, tint, lod })` 摆，并成一个 mesh，画一次。`b.sun = [x, z]` 写近处主光从哪边来，背光的面压暗，和近处接得上。远景有自己的深度范围（40 米到 12 公里），先画、画完清深度，近处一定盖在前面。会动的只有：云慢慢飘、窗里的光和宝光轻轻呼吸。
 5. **近处的门** `createBaked`：同样的贴图，走普通深度。`traya-gate.js` 照 `shared/trayastrimsa.js` 的 `GATE` 摆。
-6. **看布局不开浏览器**：`node scripts/shots/traya-soft.mjs`；最后才用 `scripts/shots/vista.mjs` 在 Chrome 里一次拍完、量显存。
+6. **看布局不开浏览器**：`node scripts/shots/soft.mjs traya <输出.png>`；最后才用 `scripts/shots/vista.mjs` 在 Chrome 里一次拍完、量显存。
 
 重做：`blender -b --python bake.py -- <夹> 64` → `python pack.py <夹> <网站根> traya-vista`；`porch.py`（只重做几件：`-- <夹> 64 south,side`）→ `pack.py <夹> <网站根> traya-gate 2048x2048`；`air.py -- <夹> puffs`、`horizon` → `pack_air.py`；最后 `pack_low.py <网站根>`。T500 上全部约 20 分钟。
 

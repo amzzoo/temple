@@ -1,8 +1,10 @@
 // 静山寺 · 须弥山的天空、远近的空气、海、云和七宝的材质（#674、#710）。依据：docs/sutra/light.md、docs/sutra/places/sumeru.md。
 // 所有材质共用一份 AIR：越远越接近那个方向的天色，低处、云层里浓，高处清；山分得出前后，靠的是它，不是一层灰。
+import { TALA } from './tree-far.js';
 import * as T from '../vendor/three.module.min.js';
 import { SEA } from './sumeru-forms.js';
 import { CONTACT } from './ground-shadow.js';
+import { CAST_GLSL } from './finish.js';
 
 export const SUN = new T.Vector3(.40, .60, .69).normalize(); // 南偏东、半高：顺着山谷照上来，阶道、崖面一边亮一边暗
 export const BAND = 7;                                        // 近的、远的两版在这么多米里互相淡过去
@@ -80,11 +82,11 @@ export function skyMesh(uniforms, plain) {
 }
 
 // 七宝：颜色、金属度、粗糙度、自己的光、边上透出来的另一色（docs/sutra/light.md：琉璃边金，水精边带虹）
-const PALETTE = `
+const PALETTE = `${CAST_GLSL}
   vec3 gemColor(int i, vec3 p, vec4 g, out float metal, out float rough, out float glow, out vec3 rim) {
     metal=0.; rough=.3; glow=0.; rim=vec3(.5);
-    if (i==0) { metal=.92; rough=.24+.2*g.r; glow=.05; rim=vec3(1.,.72,.3); return mix(vec3(.62,.29,.055),vec3(.98,.60,.19),smoothstep(.25,.75,g.g)); }
-    if (i==1) { metal=.9; glow=.03; rough=.2+.2*g.g; rim=vec3(.8,.9,1.); return vec3(.62,.67,.75)*(.72+.42*g.r); }
+    if (i==0) { metal=.92; glow=.02; rim=vec3(1.,.72,.3); return castGold(vec3(1.,.60,.19),.12+.86*g.g,g.r,rough); } // 金：凹处深褐、棱上磨亮（finish.js）
+    if (i==1) { metal=.9; glow=.03; rough=.2+.2*g.g; rim=vec3(.8,.9,1.); return vec3(.62,.67,.75)*(.55+.72*g.r); }
     if (i==2) { rough=.06; glow=.10; rim=mix(vec3(.7,.95,1.),vec3(1.,.8,.95),g.a); return mix(vec3(.16,.44,.58),vec3(.60,.80,.87),smoothstep(.3,.72,g.b)); }
     if (i==3) { rough=.14; glow=.04; rim=vec3(.5,.62,1.); float v=smoothstep(.655,.72,g.a); metal=v*.8; return mix(mix(vec3(.012,.045,.27),vec3(.05,.21,.60),g.r),vec3(.95,.66,.25),v*.8); }
     if (i==4) { rough=.11; glow=.05; rim=vec3(1.,.35,.2); return mix(vec3(.16,.004,.014),vec3(.50,.022,.03),g.g); }
@@ -281,7 +283,7 @@ export function jewelled(uniforms, envMap, { soft = false, part = '', ...extra }
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(jBump,0.)).xyz);\n{ vec3 x=dFdx(-vViewPosition), y=dFdy(-vViewPosition), a=cross(y,normal), b=cross(normal,x); float d=dot(x,a); normal=normalize(abs(d)*normal-sign(d)*(dFdx(jLine)*a+dFdy(jLine)*b)); }')
       // 薄边透光：边上亮一圈另一色；「四天王宮殿……光明」：宝自己也有一点光
       .replace('#include <emissivemap_fragment>', 'float jEdge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.); totalEmissiveRadiance+=diffuseColor.rgb*jGlow+jRim*jEdge*(1.-jMetal*.6)*.20*step(.01,jRim.r);')
-      .replace('#include <tonemapping_fragment>', TONED + (soft ? '\n gl_FragColor.a=jCover;' : ''));
+      .replace('#include <tonemapping_fragment>', (part === 'GROUND' ? '' : `if(isLeaf){ int k=tag-20; gl_FragColor.rgb*=${TALA.map((v, i) => `${i < 7 ? `k==${i}?` : ''}vec3(${v.map((x) => x.toFixed(2)).join()})`).join(':')}; } // 多罗树的叶：和走近时换上的一样亮\n`) + TONED + (soft ? '\n gl_FragColor.a=jCover;' : ''));
   };
   mat.name = 'sumeru-jewel'; mat.customProgramCacheKey = () => 'sumeru-jewel' + soft + part;
   return mat;

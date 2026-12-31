@@ -114,6 +114,12 @@ test('构件照镜头和远近挑：看不到的不画，近的细、远的粗�
   field.dispose(); assert.equal(group.children.length, 0);
 });
 
+test('多罗树换成高精度的（#783）：圈到的那一棵照换了多少淡出，换完了不画，别的不动；镜头没动也跟得上', () => {
+  const fine = { uHeroN: { value: 0 }, uHeroAt: { value: [new T.Vector4()] }, uHeroBox: { value: [new T.Vector3(.05, .05, .05)] } }, group = new T.Group(), field = createField(group, fine), items = [0, 5, 10].map((z) => ({ m: new T.Matrix4().setPosition(0, 0, -z), pair: [1, 2] }));
+  field.add({ items, near: kit.get('tala'), far: kit.get('talaFar'), material: new T.MeshBasicMaterial(), radius: 20, hero: true }); const cam = new T.PerspectiveCamera(55, 1.6, .1, 400), near = group.children[0], pair = near.geometry.attributes.pair.array; cam.position.set(0, 2, 6); cam.updateMatrixWorld();
+  const draw = () => { field.update(cam, cam.position); return near.count; }; assert.equal(draw(), 3); fine.uHeroN.value = 1; fine.uHeroAt.value[0].set(0, 0, -5, .25); assert.equal(draw(), 3); const d = Math.hypot(2, 11); assert.ok(Math.abs((d - pair[4 + 2]) / 7 - .25) < 1e-4 && pair[4 + 3] === -1); fine.uHeroAt.value[0].w = 1; assert.equal(draw(), 2); fine.uHeroN.value = 0; assert.equal(draw(), 3); field.dispose();
+});
+
 test('山顶的城就是忉利天的城：南门正对平台、门洞容得下阶道，城墙和楼不伸进能走的地方；空气接得上；两边的阶道对得上', async () => {
   const gate = gateGeometry(); gate.computeBoundingBox(); const box = gate.boundingBox, S = Object.fromEntries(STAGES.map((s) => [s.key, s]));
   assert.ok(box.max.z < S.summit.z1 - 1 && box.max.z > S.summit.z1 - 6 && Math.abs(box.min.y - 120) < .2, JSON.stringify(box)); assert.equal(OFFSET + GATE.z1, S.summit.z1 - 6.5);

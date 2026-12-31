@@ -1,6 +1,6 @@
 // 龙宫的固定机位（#762）：五个和 Codex 那版同一把尺子（垂直视角 50°，16:9），另加殿内、珊瑚园、明珠庭、海边、手机。每个机位印绘制次数、面数、画一格多久（等显卡做完）。
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&go=naga" <out.png> "__js.S.status==='live'&&__js.S.map==='naga'" 60 scripts/shots/naga.mjs [high|low] [只拍哪几个，逗号分开|five] [宽x高]
-// 只看形体、不开浏览器：scripts/shots/naga-soft.mjs
+// 只看形体、不开浏览器：scripts/shots/soft.mjs naga
 export const VIEWS = {
   stairs: { cam: [0, -19.5, -18], look: [0, -34, -200], at: [4, -17] }, gate: { cam: [0, -45.5, -92], look: [0, -32, -200], at: [5, -100] }, front: { cam: [0, -44, -140], look: [0, -30, -200], at: [4.6, -148] }, side: { cam: [70, -34, -148], look: [0, -32, -200], at: [4, -170] }, high: { cam: [110, -12, -80], look: [0, -44, -215], at: [0, -120] },
   inside: { cam: [1.6, -42.4, -183], look: [-.6, -36.6, -213], at: [2.4, -190] }, inside2: { cam: [20, -42.6, -185], look: [-8, -35, -210], at: [6, -197] }, court: { cam: [44, -45.8, -118], look: [64, -43, -127], at: [46, -121] }, coral: { cam: [-42, -45.6, -117], look: [-62, -43, -127], at: [-44, -120] }, back: { cam: [3, -44, -238], look: [0, -41, -275], at: [2, -242] }, sidehall: { cam: [56, -44.5, -184], look: [75, -42.6, -196], at: [58, -193] }, up: { cam: [2, -20, -14.5], look: [-6, -4, -44], at: [0, -17] },

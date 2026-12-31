@@ -1,7 +1,7 @@
 // #457 CLAUDE.md 分文档以后要一直守的两件事：
 // 1. 安全、权限、PROTOCOL 加 1 这些硬规则 CLAUDE.md 一定有一份；分文档里的那一份也要一字不差（只改一边就失败，两边一起改；改到 CLAUDE.md 照路径规则是二级）。
 // 2. CLAUDE.md 只写按需阅读的索引，不用 @ 自动导入。
-// 搬家那一次的逐行核对（原文一行没丢）是一次性的：scripts/check-457-split.mjs，不放在这里，免得以后照规定改原则、补协议都被挡住。
+// 搬家那一次的逐行核对（原文一行没丢）已经做完，不放在这里，免得以后照规定改原则、补协议都被挡住。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
