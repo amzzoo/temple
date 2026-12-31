@@ -63,7 +63,8 @@ jobs:
       - name: 装中文字体（界面的字）、Mesa（llvmpipe、lavapipe 才要）
         env:
           MESA: ${{ matrix.gl != 'swiftshader' && 'libegl1 libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers' || '' }}
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk $MESA >/dev/null
+        run: | # 套件站偶尔卡住十几分钟：两分钟没好就重来
+          for i in 1 2 3 4; do sudo timeout -k 5 120 sh -c "apt-get -o Acquire::http::Timeout=15 update -qq && apt-get -o Acquire::http::Timeout=15 -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends fonts-noto-cjk $MESA >/dev/null" && exit 0; sudo dpkg --configure -a; done; exit 1
       - name: 拍
         env:
           JOB: ${{ matrix.job }}
@@ -109,7 +110,8 @@ jobs:
       - name: 装中文字体（界面的字）、Mesa（llvmpipe、lavapipe 才要）
         env:
           MESA: ${{ matrix.gl != 'swiftshader' && 'libegl1 libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers' || '' }}
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk $MESA >/dev/null
+        run: | # 套件站偶尔卡住十几分钟：两分钟没好就重来
+          for i in 1 2 3 4; do sudo timeout -k 5 120 sh -c "apt-get -o Acquire::http::Timeout=15 update -qq && apt-get -o Acquire::http::Timeout=15 -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends fonts-noto-cjk $MESA >/dev/null" && exit 0; sudo dpkg --configure -a; done; exit 1
       - name: 走位小图：每段三格，再查镜头有没有穿过东西
         env:
           NAME: ${{ matrix.name }}
@@ -157,7 +159,8 @@ jobs:
       - name: 装 Mesa（llvmpipe、lavapipe 才要）
         env:
           MESA: ${{ matrix.gl != 'swiftshader' && 'libegl1 libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers' || '' }}
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends $MESA >/dev/null
+        run: | # 套件站偶尔卡住十几分钟：两分钟没好就重来
+          for i in 1 2 3 4; do sudo timeout -k 5 120 sh -c "apt-get -o Acquire::http::Timeout=15 update -qq && apt-get -o Acquire::http::Timeout=15 -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends $MESA >/dev/null" && exit 0; sudo dpkg --configure -a; done; exit 1
       - name: 逐格拍
         env:
           JOB: ${{ matrix.job }}
