@@ -30,6 +30,7 @@
 | 3D 画面的技巧和参考 | [`3d-research.md`](3d-research.md) |
 | 选 3D 做法（一图、多视图、图纸写代码、连 Blender、泼溅），每类东西用哪条 | [`3d-methods.md`](3d-methods.md) |
 | 建一处场景的步骤草案、对比修模参数、MCP 和别人的 skill 值不值得用（2026-12 查） | [`research/2026-12-ai-3d.md`](research/2026-12-ai-3d.md) |
+| 在 GitHub 的机器上拍图、录短片 | [`ci-shots.md`](ci-shots.md) |
 | AI 会话省额度、叫醒 | [`CLAUDE-KIT.md`](CLAUDE-KIT.md)、`scripts/{wake,sched,quota}/README.md` |
 | 浏览器版 ChatGPT 的操作规则 | [`CHATGPT_BROWSER_GITHUB_RULES.md`](CHATGPT_BROWSER_GITHUB_RULES.md) |
 | 某个素材或工具的来源、用法 | 和它放在一起的 `README.md`（`public/models/`、`public/textures/`、`public/vendor/`、`scripts/video/`、`art/figures/<人物>/`） |
