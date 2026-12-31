@@ -18,6 +18,7 @@ Skin skin(vec3 V){
   s.ao=vK.x*(smoothed?1.:mix(.3,1.,smoothstep(.05,.55,cav))); s.metal=0.; s.rough=.35; s.base=s.tint;
   if(s.kind==1){ s.metal=1.; s.base=castGold(s.tint,cav,patina,burn); s.rough=mix(.62,.22,burn); }
   else if(s.kind==7){ s.metal=1.; s.base=mix(castGold(s.tint,cav,patina,burn),s.tint*1.08,.6); s.rough=mix(.32,.16,patina); }
+  else if(s.kind>=8){ vec3 ag=s.tint*mix(vec3(.36,.38,.42),vec3(1.06),clamp(smoothstep(.02,.5,cav)*(.7+.3*patina)+.3*burn,0.,1.)); s.gild*=s.kind==9?1.:0.; s.metal=1.; s.base=mix(ag,castGold(GILT,cav,patina,burn),s.gild); s.rough=mix(.42,.17,burn); } // 银：凹处氧化发黑，磨到的地方冷白；9 是鎏金银，錾起来的花是金的
   else if(s.kind==2){ s.metal=s.gild; s.base=mix(s.tint*(.62+1.7*g.b*wide.b*.6),castGold(GILT,cav,patina,burn),s.gild); s.rough=mix(.26,mix(.55,.22,burn),s.gild); }
   else if(s.kind==4){ s.metal=s.gild*.55; s.base=mix(s.tint*(.7+.5*cav),castGold(GILT,cav,patina,burn),s.gild*.85); s.rough=mix(.8,.45,s.gild); }
   else if(s.kind==3){ s.rough=.22; s.base=s.tint*(.86+.16*cos(s.nv*5.+vec3(0.,2.1,4.2))); }
@@ -74,10 +75,13 @@ vec3 envAt(vec3 v,float rough){ float h=v.y,t=atan(v.z,v.x),w=.02+rough*.35; vec
   float row=.5+.5*sin(t*9.+2.*sin(t*2.)), eave=smoothstep(-.04-w,w,h)*(1.-smoothstep(.1+.08*row-w,.13+.08*row+w,h)); vec3 d=vec3(.571,.323,.091); o=mix(o,d*mix(.25,.8,row),eave*.6*(1.-rough*.5)); o=mix(o,d*(.4+.7*smoothstep(-1.,-.1,h)),1.-smoothstep(-.06-w,w,h));
   float k=dot(v,vec3(-.5392,.5392,.6470)); return o+vec3(1.,.95,.84)*(mix(7.,1.6,rough)*smoothstep(.93-rough*.3,.985,k)+1.1*smoothstep(.6,.95,k))+vec3(1.,.93,.8)*1.6*(1.-rough)*smoothstep(.9,.97,cos(t*3.+.6))*smoothstep(.2,.3,h)*(1.-smoothstep(.5,.62,h)); }
 vec3 shine(Skin s,vec3 V){
-  vec3 R=reflect(-V,s.N), e=envAt(R,s.rough)*.55*mix(.4,1.,s.ao), soft=envAt(s.N,1.)*.55, sky=mix(vec3(.716,.456,.223),vec3(.791,.871,1.),s.N.y*.5+.5)*.197; float nl=max(dot(s.N,LAMP),0.), fr=pow(1.-s.nv,5.), spec=lobe(s.N,normalize(LAMP+V),s.rough)*nl; vec3 lamp=vec3(1.,.838,.604); bool gem=s.kind==5||s.kind==6;
+  float shut=1.-s.sun; vec3 R=reflect(-V,s.N), e=envAt(R,s.rough)*.55*mix(.4,1.,s.ao)*mix(vec3(1.),vec3(.62,.52,.42),shut), soft=envAt(s.N,1.)*.55*(1.-.62*shut)+vec3(.30,.21,.115)*shut, // shut：门洞里、檐底下，照不到天光，只有灯的一点暖
+     sky=mix(vec3(.716,.456,.223),vec3(.791,.871,1.),s.N.y*.5+.5)*.197; float nl=max(dot(s.N,LAMP),0.), fr=pow(1.-s.nv,5.), spec=lobe(s.N,normalize(LAMP+V),s.rough)*nl; vec3 lamp=vec3(1.,.838,.604)*(1.-.9*shut); bool gem=s.kind==5||s.kind==6;
+  if(s.kind>=8){ float y=dot(e,vec3(.3,.5,.2)); y=y*mix(.55,1.35,smoothstep(.12,.75,y)); e=mix(mix(e,y*vec3(.90,.98,1.10),.85)*(1.+.5*shut)+vec3(.13,.145,.165)*shut*s.ao,e,s.gild); } // 银不染上天边的黄，明暗拉开
   vec3 light=(sky+soft*.8)*s.ao+lamp*.987*nl*mix(.55,1.,s.ao), stone=s.base*light+(gem?.09+.6*fr:.04+.5*fr)*(1.-s.rough)*e+lamp*spec*(gem?.35:.08), gold=s.base*(e*1.25+light*.24+lamp*spec*1.1)+fr*.2*(1.-s.rough)*e, c=mix(stone,gold,s.metal);
   if(s.kind==4) c+=satin(s,V,LAMP,lamp*1.1,e+.3);
   if(gem){ float k; vec3 f=within(s.N,V,k); float back=max(-dot(s.N,LAMP),0.); c=c*.5+s.tint*s.ao*(envAt(f,.1)*(.12+1.1*k*k*k)+.3*back); if(s.kind==6) c+=s.tint*.6; }
+  if(s.kind>=8){ float top=max(c.r,max(c.g,c.b)); if(top>.75) c*=(.75+(top-.75)*.3)/top; } // 银正对着光也看得见錾花
   return veil(c,wpos);
 }`;
 const PLACES = { sky: [SKY, 'vec3(.86,.50,.165)'], sea: [SEA, 'vec3(.72,.34,.06)'], tushita: [TUSHITA, 'vec3(.74,.46,.15)'], traya: [TRAYA, 'vec3(.80,.44,.10)'] }; // 光、嵌的金
