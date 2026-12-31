@@ -23,8 +23,8 @@ export const LUTE = Object.freeze({ low: -.215, high: .25, neck: .43, bridge: -.
 // 花座：一重仰莲托着平台，坐的人在上面。原点在地上正中；高 LOTUS（模型的米）。「與諸天子各坐花座」（上生经），样子是设计
 export const LOTUS = .43;
 export function lotus(fine = true) {
-  const m = new Mesh(), n = fine ? 14 : 10, k = fine ? 5 : 3, V = [-1, 0, 1], WHITE = [.80, .70, .62], ROSE = [.68, .27, .31], LEAF = [.16, .30, .22];
-  m.spin([[0, 0], [.36, 0], [.38, .02], [.29, .05], [.18, .09], [.16, .15]], fine ? 24 : 14, LEAF, 0); m.spin([[.16, .15], [.25, .20], [.315, .30], [.325, LOTUS - .015], [.31, LOTUS], [0, LOTUS]], fine ? 24 : 14, [.72, .56, .22], .5);
+  const m = new Mesh(), n = fine ? 14 : 9, k = fine ? 5 : 3, V = [-1, 0, 1], WHITE = [.80, .70, .62], ROSE = [.68, .27, .31], LEAF = [.16, .30, .22];
+  m.spin([[0, 0], [.36, 0], [.38, .02], [.29, .05], [.18, .09], [.16, .15]], fine ? 24 : 11, LEAF, 0); m.spin([[.16, .15], [.25, .20], [.315, .30], [.325, LOTUS - .015], [.31, LOTUS], [0, LOTUS]], fine ? 24 : 11, [.72, .56, .22], .5);
   for (const [row, r0, h, lean, ph] of [[0, .20, .33, .15, 0], [1, .21, .29, .20, .5], [2, .22, .20, .25, 0]]) for (let i = 0; i < n; i++) {
     const a = (i + ph) / n * PI * 2, d = [sin(a), cos(a)], s = [cos(a), -sin(a)], w = .062 + .012 * row, pts = [], fs = [], tint = [];
     for (let u = 0; u <= k; u++) { const t = u / k, half = w * (u === k ? .04 : (.62 + .75 * sin(PI * Math.min(1, t * .80 + .10))) * (1 - t ** 5) ** .5), r = r0 + lean * sin(t * PI * .56), y = .12 + h * (.55 * t + .45 * t * t) - .015 * row; // 瓣往外开、中间凹
