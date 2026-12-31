@@ -17,6 +17,7 @@ import { elevation as songyueHeight } from './shared/songyue.js';
 import { elevation as sanchiHeight } from './shared/sanchi.js';
 import { elevation as ajantaHeight } from './shared/ajanta.js';
 import { elevation as toshoHeight } from './shared/toshodaiji.js';
+import { elevation as borobudurHeight } from './shared/borobudur.js';
 import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
 import { elevation as paraHeight } from './shared/paranirmita.js';
 import { findPath as trailPath } from './shared/room.js';
@@ -252,6 +253,7 @@ const REALMS = {
   sanchi: { elevation: (x, z) => sanchiHeight(x, z), load: () => import('./scene3d/sanchi-scene.js'), models: [] },
   ajanta: { elevation: (x, z) => ajantaHeight(x, z), load: () => import('./scene3d/ajanta-scene.js'), models: [] },
   toshodaiji: { elevation: (x, z) => toshoHeight(x, z), load: () => import('./scene3d/toshodaiji-scene.js'), models: [] },
+  borobudur: { elevation: (x, z) => borobudurHeight(x, z), load: () => import('./scene3d/borobudur-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -268,6 +270,7 @@ const NEXT = {
     { map: 'mogao', near: (p) => p.x < -30 && p.x > -54 && p.z > 9 }], // 绕到佛塔后面，往北边山路走
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
+  sanchi: { map: 'borobudur', near: (p) => p.x < -14 && Math.abs(p.z) < 16 }, // 西塔门外下山的路
   mogao: { map: 'ajanta', near: (p) => p.x < -20 && p.x > -45 && p.z < -8 }, // 崖下往北走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -127 }, // 出了善见城北门
   bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),

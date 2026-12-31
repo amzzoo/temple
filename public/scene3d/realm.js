@@ -154,6 +154,8 @@ export function createRealm(cv, opts, { elevation, load }) {
     c.y = Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(cam.dist));
     const need = heading ? cameraRise(c, focus, heading, (x, z) => { const top = roofAt(x, z, WORLD); return top && top + elevation(x, z); }) : 0; rise += (need - rise) * (need > rise ? .22 : .05);
     camera.position.set(c.x, c.y + rise, c.z);
+    // 很窄的地方（婆罗浮屠的廊，#778）：场景自己说镜头放哪里、看哪里；回传 null 就照平常
+    const own = built?.view?.(camera.position, focus, lift(), { yaw: cam.yaw, pitch, dist: cam.dist }, soar); if (own) { camera.lookAt(own.x, own.y, own.z); camera.updateMatrixWorld(); return; }
     // 镜头被挡得很近时往下看一点，人还在画面里
     const near = arm < cam.dist ? lift() - eyeLevel(arm) : 0; focus.y -= near; camera.lookAt(focus); focus.y += near;
     camera.updateMatrixWorld();
