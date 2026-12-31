@@ -228,37 +228,40 @@ export function horn() { // 先照 18 米高来拼，再放大到 HORN.height
 // ---------- 迦那迦牟尼佛塔（卷四十七）：「閻浮那陀金寶妙塔，真珠網覆，有七寶柱而為莊嚴，種種雜寶、種種光明」 ----------
 // 塔形是设计：圆的塔身、半球的覆钵、方龛、五重伞盖（印度早期塔的样子，和兜率天、忉利天的楼阁分得开）
 const DOME = { y: 7.6, r: 6.7, h: 6.1 }, WALL = 5.2, domeR = (t) => DOME.r * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - .1) / .9) ** 2.1));
+// 颜色照高精度的那一件远看的样子（花纹平均起来），走近换上时看不出变色（#783）：同一个机位两种各画一张，一样一样量出来的（lab：docs/sutra/finish.md「高精度件」）
+const DYE = { floor: { gold: 0xbb9158, lapis: 0x767490, shell: 0x5f5030, rose: 0x8a3714, ruby: 0x571b20 }, base: { lapis: 0x736780, gold: 0xbe9961 }, wall: { gold: 0x98784d, silver: 0x8d633c, lapis: 0x4a5664, teal: 0x445b44, shell: 0x986c3c, ruby: 0x833021, ice: 0x819599 }, lintel: { gold: 0x9c774a, lapis: 0x384b66 }, post: { gold: 0xbf945c, silver: 0x8f959b, lapis: 0x766b81, teal: 0x697348, shell: 0xd8b07a, ruby: 0x8e382a, ice: 0x988b78 }, eave: { gold: 0xb9884a, lapis: 0x7d748d, shell: 0xa8a69c }, tier: { gold: 0xc79c62, teal: 0x6a735a, shell: 0x9ca6ac, ruby: 0xa86950 }, dome: { gold: 0xc8a46b, lapis: 0x4f526c }, crown: { gold: 0xad824b, ruby: 0xa4563c, ice: 0x618290 }, pearls: { all: 0x9d9775 } };
+export const PEARL = DYE.pearls.all;
 export function stupa() {
-  const m = new Mould(), s = STUPA, out = s.room + s.wall, H = WALL, n = 60, gap = Math.asin(s.door / out), gin = Math.asin(s.door / s.room);
-  m.lathe(0, 0, 0, [[10.8, -.5], [10.8, .025, GOLD], [10.2, .035, GOLD], [10.1, .035, 0x163b80], [8.4, .035, 0x163b80], [8.3, .035, GOLD], [0, .035, 0xc4922f]], 56, 1);
-  for (const [r, w, k, a, b] of [[5.5, 3.2, 14, SHELL, 0xe0b8ac], [3.6, 1.5, 10, RUBY, 0xd48a80], [1.8, .3, 8, SHELL, 0xf0dcb8]]) for (let i = 0; i < k; i++) { const t = i / k * TAU, q = Math.PI / k * .9, P = (d, e, y) => [Math.cos(t + e) * d, y, Math.sin(t + e) * d], y = .045 + (7 - r) * .003; m.quad(P(w, 0, y), P((r + w) / 2, q, y), P(r, 0, y), P((r + w) / 2, -q, y), rgb(a), rgb(b), .4); } // 地上的莲花
+  const m = new Mould(), { floor: F, base: B, wall: W, lintel: L, post: C, eave: E, tier: R, dome: D, crown: K } = DYE, s = STUPA, out = s.room + s.wall, H = WALL, n = 60, gap = Math.asin(s.door / out), gin = Math.asin(s.door / s.room);
+  m.lathe(0, 0, 0, [[10.8, -.5], [10.8, .025, F.gold], [10.2, .035, F.gold], [10.1, .035, F.lapis], [8.4, .035, F.lapis], [8.3, .035, F.gold], [0, .035, F.gold]], 56, 1);
+  for (const [r, w, k, a, b] of [[5.5, 3.2, 14, F.shell, F.rose], [3.6, 1.5, 10, F.ruby, F.rose], [1.8, .3, 8, F.shell, F.rose]]) for (let i = 0; i < k; i++) { const t = i / k * TAU, q = Math.PI / k * .9, P = (d, e, y) => [Math.cos(t + e) * d, y, Math.sin(t + e) * d], y = .045 + (7 - r) * .003; m.quad(P(w, 0, y), P((r + w) / 2, q, y), P(r, 0, y), P((r + w) / 2, -q, y), rgb(a), rgb(b), .4); } // 地上的莲花
   const ringAt = (r, g, i, y) => { const t = Math.PI / 2 + g + (TAU - 2 * g) * i / n; return [Math.cos(t) * r, y, Math.sin(t) * r]; };
-  for (let i = 0; i < n; i++) for (const [r, y0, y1, hex, k] of [[out, 0, .5, 0x163b80, .9], [out + .05, .5, .7, GOLD, 1], [out, .7, 4.4, GOLD, .94], [out + .12, 4.4, H, 0xe8b850, 1], [s.room, 0, .55, 0x163b80, 1], [s.room - .05, .55, .7, GOLD, 1], [s.room - .05, 4.25, 4.45, GOLD, 1], [s.room, 4.45, H, 0x1f4a92, 1]]) {
+  for (let i = 0; i < n; i++) for (const [r, y0, y1, hex, k] of [[out, 0, .5, B.lapis, .9], [out + .05, .5, .7, B.gold, 1], [out, .7, 4.4, W.gold, .94], [out + .12, 4.4, H, L.gold, 1], [s.room, 0, .55, B.lapis, 1], [s.room - .05, .55, .7, B.gold, 1], [s.room - .05, 4.25, 4.45, W.gold, 1], [s.room, 4.45, H, L.lapis, 1]]) {
     const g = r >= out ? gap : gin; m.quad(ringAt(r, g, i, y0), ringAt(r, g, i + 1, y0), ringAt(r, g, i + 1, y1), ringAt(r, g, i, y1), rgb(hex, k * .86), rgb(hex, k), 1);
   }
   for (let i = 0; i < 13; i++) { // 外壁的宝龛：圆拱，中间一块圆宝（「種種雜寶」）
-    const t = Math.PI / 2 + gap + (TAU - 2 * gap) * (i + .5) / 13, hex = SEVEN[1 + i % 6], P = (e, y, d) => [Math.cos(t + e / out) * (out + d), y, Math.sin(t + e / out) * (out + d)], pts = (w) => { const q = [P(-w, 1, 0), P(w, 1, 0)]; for (let j = 0; j <= 10; j++) { const a = j / 10 * Math.PI; q.push(P(Math.cos(a) * w, 3 + Math.sin(a) * w, 0)); } return q; }, a = pts(1), b = pts(.82), lift = (q, d) => { const k = (out + d) / out; return [q[0] * k, q[1], q[2] * k]; };
-    for (let j = 0; j < a.length; j++) { const e = (j + 1) % a.length; m.quad(lift(a[j], .02), lift(a[e], .02), lift(a[e], .07), lift(a[j], .07), rgb(GOLD, .8), rgb(GOLD), 1); m.quad(lift(a[j], .07), lift(a[e], .07), lift(b[e], .07), lift(b[j], .07), rgb(GOLD), rgb(GOLD), 1); m.quad(lift(b[j], .07), lift(b[e], .07), lift(b[e], .03), lift(b[j], .03), rgb(GOLD, .9), rgb(GOLD, .6), 1); }
+    const t = Math.PI / 2 + gap + (TAU - 2 * gap) * (i + .5) / 13, hex = [W.silver, W.lapis, W.teal, W.shell, W.ruby, W.ice][i % 6], P = (e, y, d) => [Math.cos(t + e / out) * (out + d), y, Math.sin(t + e / out) * (out + d)], pts = (w) => { const q = [P(-w, 1, 0), P(w, 1, 0)]; for (let j = 0; j <= 10; j++) { const a = j / 10 * Math.PI; q.push(P(Math.cos(a) * w, 3 + Math.sin(a) * w, 0)); } return q; }, a = pts(1), b = pts(.82), lift = (q, d) => { const k = (out + d) / out; return [q[0] * k, q[1], q[2] * k]; };
+    for (let j = 0; j < a.length; j++) { const e = (j + 1) % a.length; m.quad(lift(a[j], .02), lift(a[e], .02), lift(a[e], .07), lift(a[j], .07), rgb(W.gold, .8), rgb(W.gold), 1); m.quad(lift(a[j], .07), lift(a[e], .07), lift(b[e], .07), lift(b[j], .07), rgb(W.gold), rgb(W.gold), 1); m.quad(lift(b[j], .07), lift(b[e], .07), lift(b[e], .03), lift(b[j], .03), rgb(W.gold, .9), rgb(W.gold, .6), 1); }
     for (let j = 1; j < b.length - 1; j++) m.tri(lift(b[0], .03), lift(b[j], .03), lift(b[j + 1], .03), rgb(hex, .55), rgb(hex, .75), rgb(hex, .8), .5);
-    for (let j = 0; j < 10; j++) { const u = j / 10 * TAU, v = (j + 1) / 10 * TAU; m.tri(P(0, 2.5, .26), P(Math.cos(u) * .42, 2.5 + Math.sin(u) * .42, .05), P(Math.cos(v) * .42, 2.5 + Math.sin(v) * .42, .05), rgb(DIAMOND, 1.15), rgb(DIAMOND, .7), rgb(DIAMOND, .7), .5); }
+    for (let j = 0; j < 10; j++) { const u = j / 10 * TAU, v = (j + 1) / 10 * TAU; m.tri(P(0, 2.5, .26), P(Math.cos(u) * .42, 2.5 + Math.sin(u) * .42, .05), P(Math.cos(v) * .42, 2.5 + Math.sin(v) * .42, .05), rgb(W.ice, 1.15), rgb(W.ice, .7), rgb(W.ice, .7), .5); }
   }
-  for (const x of [-1, 1]) { const g = x * (s.door + .02); m.box(Math.min(g, g + x * .5), 0, 5.6, Math.max(g, g + x * .5), 4.3, 6.5, LAPIS, .5); m.box(Math.min(g, g + x * .75), 4.3, 5.5, Math.max(g, g + x * .75), 4.7, 7.3, GOLD); } // 门边
-  m.box(-s.door - .75, 4.3, 5.5, s.door + .75, H, 7.3, GOLD);
+  for (const x of [-1, 1]) { const g = x * (s.door + .02); m.box(Math.min(g, g + x * .5), 0, 5.6, Math.max(g, g + x * .5), 4.3, 6.5, W.lapis, .5); m.box(Math.min(g, g + x * .75), 4.3, 5.5, Math.max(g, g + x * .75), 4.7, 7.3, L.gold); } // 门边
+  m.box(-s.door - .75, 4.3, 5.5, s.door + .75, H, 7.3, L.gold);
   POSTS.forEach(([px, pz], i) => { // 七宝柱：七宝各两根
-    const x = px - s.x, z = pz - s.z, hex = SEVEN[Math.min(i, 13 - i)], met = hex === GOLD || hex === SILVER ? 1 : .5;
-    m.lathe(x, 0, z, [[.52, 0], [.52, .3, GOLD], [.42, .4, GOLD], [.46, .52, GOLD]], 12, 1); m.lathe(x, .52, z, [[.38, 0], [.4, 1.2, hex, .85], [.36, 2.3, hex], [.32, 3.5, hex, 1.05]], 12, met);
-    m.lathe(x, 2.3, z, [[.36, 0], [.43, .07, GOLD], [.43, .17, GOLD], [.36, .24, GOLD]], 12, 1); m.lathe(x, 4, z, [[.32, 0], [.46, .1, GOLD], [.38, .25, GOLD], [.74, .72, GOLD], [.74, .92, GOLD]], 12, 1);
+    const x = px - s.x, z = pz - s.z, j = Math.min(i, 13 - i), hex = [C.gold, C.silver, C.lapis, C.teal, C.shell, C.ruby, C.ice][j], met = j < 2 ? 1 : .5;
+    m.lathe(x, 0, z, [[.52, 0], [.52, .3, C.gold], [.42, .4, C.gold], [.46, .52, C.gold]], 12, 1); m.lathe(x, .52, z, [[.38, 0], [.4, 1.2, hex, .85], [.36, 2.3, hex], [.32, 3.5, hex, 1.05]], 12, met);
+    m.lathe(x, 2.3, z, [[.36, 0], [.43, .07, C.gold], [.43, .17, C.gold], [.36, .24, C.gold]], 12, 1); m.lathe(x, 4, z, [[.32, 0], [.46, .1, C.gold], [.38, .25, C.gold], [.74, .72, C.gold], [.74, .92, C.gold]], 12, 1);
   });
   // 藻井、檐、台
-  m.lathe(0, 0, 0, [[0, H, 0x17397c], [s.room, H, 0x1f4a92]], 48, .5); m.petals(0, H - .08, 0, .6, 4.2, -.05, 16, GOLD, 0xe8c880, 1); m.petals(0, H - .16, 0, .2, 2.1, -.05, 10, RUBY, 0xd48a80, .4);
-  m.lathe(0, 0, 0, [[out, H - .02], [8.4, 4.88, 0x1f4a92], [9.9, 4.88, GOLD], [10.1, 5.05, GOLD], [10.1, 5.4, LAPIS], [10.4, 5.55, GOLD], [10.4, 5.85, GOLD], [8.9, 5.9, SHELL], [8.9, 6.3, TEAL], [9.1, 6.36, GOLD], [9.1, 6.58, GOLD], [7.9, 6.62, SHELL], [7.7, 7.2, RUBY], [7.95, 7.28, GOLD], [7.95, 7.5, GOLD], [6.9, 7.54, GOLD], [6.9, DOME.y, GOLD]], 56, 1);
-  m.petals(0, 7.35, 0, 6.6, 7.9, .55, 30, GOLD, 0xf0cc80, .9);
-  const rows = []; for (let i = 0; i <= 16; i++) { const t = i / 16; rows.push([Math.max(1.6, domeR(t)), DOME.y + DOME.h * t, GOLD, .86 + .14 * t]); } m.lathe(0, 0, 0, rows, 44, 1);
-  for (const t of [.12, .3]) { const r = domeR(t) + .02, y = DOME.y + DOME.h * t; m.lathe(0, y, 0, [[r, -.14], [r + .1, -.08, LAPIS], [r + .1, .08, LAPIS], [r - .06, .14, GOLD]], 44, .5); }
-  const top = DOME.y + DOME.h; m.box(-1.9, top - .35, -1.9, 1.9, top - .05, 1.9, GOLD); m.box(-1.45, top - .05, -1.45, 1.45, top + 1.15, 1.45, 0xdba63c); m.box(-1.75, top + 1.15, -1.75, 1.75, top + 1.42, 1.75, GOLD); m.box(-1.35, top + 1.42, -1.35, 1.35, top + 1.62, 1.35, RUBY, .5);
-  const y = top + 1.62, tall = s.height - 1.3 - y; m.lathe(0, y, 0, [[.24, 0], [.16, tall, GOLD]], 10, 1);
-  for (let i = 0; i < 5; i++) { const r = 1.95 - i * .29, h = y + tall * (i + .9) / 5; m.lathe(0, h, 0, [[.2, -.12], [r, -.2, GOLD, .9], [r + .05, -.05, GOLD], [r * .5, .16, GOLD], [.12, .26, GOLD]], 24, 1); }
-  m.lathe(0, s.height - 1.3, 0, [[.16, 0], [.5, .36, DIAMOND, 1.3], [.36, .8, DIAMOND, 1.45], [.001, 1.3, DIAMOND, 1.6]], 12, .5);
+  m.lathe(0, 0, 0, [[0, H, L.lapis], [s.room, H, L.lapis]], 48, .5); m.petals(0, H - .08, 0, .6, 4.2, -.05, 16, L.gold, L.gold, 1); m.petals(0, H - .16, 0, .2, 2.1, -.05, 10, RUBY, 0xd48a80, .4);
+  m.lathe(0, 0, 0, [[out, H - .02], [8.4, 4.88, E.lapis], [9.9, 4.88, E.gold], [10.1, 5.05, E.gold], [10.1, 5.4, E.lapis], [10.4, 5.55, E.gold], [10.4, 5.85, E.gold], [8.9, 5.9, E.shell], [8.9, 6.3, R.teal], [9.1, 6.36, R.gold], [9.1, 6.58, R.gold], [7.9, 6.62, R.shell], [7.7, 7.2, R.ruby], [7.95, 7.28, R.gold], [7.95, 7.5, R.gold], [6.9, 7.54, R.gold], [6.9, DOME.y, R.gold]], 56, 1);
+  m.petals(0, 7.35, 0, 6.6, 7.9, .55, 30, R.gold, R.gold, .9);
+  const rows = []; for (let i = 0; i <= 16; i++) { const t = i / 16; rows.push([Math.max(1.6, domeR(t)), DOME.y + DOME.h * t, D.gold, .86 + .14 * t]); } m.lathe(0, 0, 0, rows, 44, 1);
+  for (const t of [.12, .3]) { const r = domeR(t) + .02, y = DOME.y + DOME.h * t; m.lathe(0, y, 0, [[r, -.14], [r + .1, -.08, D.lapis], [r + .1, .08, D.lapis], [r - .06, .14, D.gold]], 44, .5); }
+  const top = DOME.y + DOME.h; m.box(-1.9, top - .35, -1.9, 1.9, top - .05, 1.9, K.gold); m.box(-1.45, top - .05, -1.45, 1.45, top + 1.15, 1.45, K.gold); m.box(-1.75, top + 1.15, -1.75, 1.75, top + 1.42, 1.75, K.gold); m.box(-1.35, top + 1.42, -1.35, 1.35, top + 1.62, 1.35, K.ruby, .5);
+  const y = top + 1.62, tall = s.height - 1.3 - y; m.lathe(0, y, 0, [[.24, 0], [.16, tall, K.gold]], 10, 1);
+  for (let i = 0; i < 5; i++) { const r = 1.95 - i * .29, h = y + tall * (i + .9) / 5; m.lathe(0, h, 0, [[.2, -.12], [r, -.2, K.gold, .9], [r + .05, -.05, K.gold], [r * .5, .16, K.gold], [.12, .26, K.gold]], 24, 1); }
+  m.lathe(0, s.height - 1.3, 0, [[.16, 0], [.5, .36, K.ice, 1.3], [.36, .8, K.ice, 1.45], [.001, 1.3, K.ice, 1.6]], 12, .5);
   return m.done({ ground: 0, refine: .2, shortest: 1, shade: .5 });
 }
 // 真珠网：覆钵上两组斜线交织，檐下、伞盖下垂着珠串。[x, y, z, 半径]，以塔的中心为准

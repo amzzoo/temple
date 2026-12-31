@@ -18,7 +18,7 @@ const page = async (map, hero) => {
   return built;
 };
 export default async function ({ ev, send, shot, sleep, port, repo, args: [base, list, ...flags] }) {
-  const serve = http.createServer((q, s) => { const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(base, u.startsWith('/shared/') ? '' : 'public', u); fs.readFile(f, (e, d) => { s.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] ?? 'application/octet-stream' }); s.end(e ? '' : d); }); }); await new Promise((ok) => serve.listen(3961, '127.0.0.1', ok));
+  const serve = http.createServer((q, s) => { const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(base, u.startsWith('/shared/') ? '' : 'public', u); fs.readFile(f, (e, d) => { s.writeHead(e && u !== '/none' ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] ?? 'application/octet-stream' }); s.end(e ? 'x' : d); }); }); await new Promise((ok) => serve.listen(3961, '127.0.0.1', ok));
   const out = {};
   try {
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });

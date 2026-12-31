@@ -5,8 +5,9 @@ import * as T from '../vendor/three.module.min.js';
 import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, ROADS, ROAD_HALF, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
 import { createFinish } from './finish.js';
 import { createSwaps } from './near-far.js';
+import { createHeroes, whole } from './hero.js';
 import { paintDestinies } from './yama-mural.js';
-import { Mould, useFinish, SEVEN, HILLS, TAU, seedAt, rnd, span, crag, ranges, lotus, pad, curbs, shrine, horn, stupa, pearls, falls, cumulus, outside, land, cloudRows, muralWall } from './yama-forms.js';
+import { Mould, useFinish, SEVEN, HILLS, TAU, seedAt, rnd, span, crag, ranges, lotus, pad, curbs, shrine, horn, stupa, pearls, PEARL, falls, cumulus, outside, land, cloudRows, muralWall } from './yama-forms.js';
 import { paintLeaves, paintFloor } from './yama-paint.js';
 import { gemTree, KINDS, flowerBed, gate, gateNet, mast, mastCloth, stand, rail, RAIL, kiosk, gallery } from './yama-build.js';
 import { materials, noiseTexture, dome, sprites, petals, birds } from './yama-light.js';
@@ -17,7 +18,7 @@ export const PEAKS = [[-104, 100, 22, 40, 0], [-108, 158, 24, 46, 2.1], [-62, 74
 // 山大、看得远：realm.js 的镜头只画到 330 米，画之前在这里放宽
 export const VIEW = { near: .12, far: 1100, fov: 54 };
 
-export async function buildScene({ scene, renderer, lowPower, first, signal }) {
+export async function buildScene({ scene, renderer, lowPower, first, signal, bring, after }) {
   signal?.throwIfAborted(); seedAt(11); const fin = createFinish({ renderer, lowPower, signal }); useFinish(fin);
   const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture }, finFine: { value: fin.fine }, leaves: { value: paintLeaves(T, lowPower) }, clouds: { value: paintFloor(T, 'clouds', lowPower) }, lotus: { value: paintFloor(T, 'lotus', lowPower) } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
   const look = { background: scene.background, fog: scene.fog, onBeforeRender: scene.onBeforeRender }; scene.background = null; scene.fog = null; scene.add(root); scene.userData.ground = { elevation };
@@ -99,17 +100,20 @@ export async function buildScene({ scene, renderer, lowPower, first, signal }) {
 
   // 迦那迦牟尼佛塔、真珠网、五道的画面
   await fin.rest(); add('stupa', stupa(), mat.gem, STUPA.x, high.y, STUPA.z); await fin.rest();
-  const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, 0xf6ead8, 1.02], [.001, 1, 0xffffff, 1.05]], 4, .5).done();
+  const pearl = new Mould().lathe(0, 0, 0, [[.001, -1], [1, 0, PEARL, 1.02], [.001, 1, PEARL, 1.05]], 4, .5).done();
   await fin.rest(); many('pearls', pearl, mat.gem, pearls(lowPower).map(([x, y, z, s]) => [STUPA.x + x, high.y + y, STUPA.z + z, 0, s]));
   await fin.rest(); add('mural', muralWall(), mat.mural(paintDestinies(T, lowPower)));
   root.add(sprites('halo', [[STUPA.x, high.y + 11, STUPA.z, 25], [STUPA.x, high.y + STUPA.height - .6, STUPA.z, 4.5], [HORN.x, peak.y + HORN.height - 2, HORN.z, 13], [PEAK.x, peak.y + 32, PEAK.z, 52], ...homes.map((h) => [h[0], h[1] + 7, h[2], 17]), ...STANDS.map(([x, z]) => [x, elevation(x, z) + 3.1, z, 3.4]), ...GATES.map(([x, z]) => [x, elevation(x, z) + 15.2, z, 4.5]), ...kiosks.map((k) => [k[0], k[1] + 5 * k[4], k[2], 9 * k[4]])], mat.make, true));
   root.add(petals(lowPower ? 90 : 220, mat.make));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
+  const heroes = createHeroes({ root, lowPower, signal, bring, after }); // 走近时佛塔换上高精度的（#783）
+  heroes.add(whole({ key: 'stupa', file: 'stupa-hero.js', at: { x: STUPA.x, y: high.y, z: STUPA.z }, reach: [12, 22, 12], near: 27, far: 32, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 22500 } }, was: (names) => root.children.filter((o) => names.includes(o.name)) }));
 
   return {
-    root,
-    update(tms, focus) { clock.value = tms / 1000 % 36000; if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); } else peek.value.w = 0; },
+    root, heroes,
+    update(tms, focus, camera) { clock.value = tms / 1000 % 36000; if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); } else peek.value.w = 0; heroes.update(tms, focus, camera); },
     dispose() {
+      heroes.dispose();
       const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { free(o.material); for (const u of Object.values(o.material.uniforms || {})) if (u.value?.isTexture) free(u.value); } });
       scene.remove(root); delete scene.userData.ground; Object.assign(scene, look);

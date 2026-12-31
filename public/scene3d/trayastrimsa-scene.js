@@ -6,6 +6,8 @@ import { unpack } from './landscape.js';
 import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish, single } from './finish.js';
+import { createHeroes } from './hero.js';
+import { heroUniforms } from './near-far.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
 import { createField } from './traya-field.js';
@@ -28,17 +30,17 @@ const TURN = [0, 1, 2, 3].map((k) => k * Math.PI / 2), TERRACE = 2.4;
 // 远景要看到几百米外，楼有三十到八十米高：realm.js 的镜头只画到 330 米、照平地的寺取景，画之前在这里放宽，画面往上移一点（人在画面下方，城门、天空看得全）
 export const VIEW = { near: .12, far: 1500, fov: 64, view: { enabled: true, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: -.075, width: 1, height: 1 } };
 
-export async function buildScene({ scene, renderer, lowPower, signal, first, later: soon, ground: stood, more }) { // later：自己的人到了；ground：看得到地面了；more()：身边的门廊、正面的殿好了，先淡入，不等两侧和远城（#758）
+export async function buildScene({ scene, renderer, lowPower, signal, first, later: soon, ground: stood, more, bring, after }) { // later：自己的人到了；ground：看得到地面了；more()：身边的门廊、正面的殿好了，先淡入，不等两侧和远城（#758）
   const kit = new Map(), fin = createFinish({ renderer, lowPower, signal }), near = lowPower ? .55 : 1;
   await Promise.all(PARTS.map(async (n) => { const r = await fetch(new URL(`../models/sutra-${n}.bin`, import.meta.url).href, { signal }); if (!r.ok) throw new Error('Scene HTTP ' + r.status); for (const [k, v] of unpack(await r.arrayBuffer())) kit.set(k, v.geometry); }));
   signal?.throwIfAborted();
-  const world = buildTrayastrimsa(), peek = { value: new T.Vector4() }, clock = { value: 0 }, stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek });
+  const world = buildTrayastrimsa(), peek = { value: new T.Vector4() }, clock = { value: 0 }, fine = heroUniforms(), stairs = await buildStairs({ lowPower, signal, sea: CLOUD_Y, peek, heroes: fine });
   // 贴图先叫下载，不抢地面和自己的人：南门的先，远城的接着
   const small = lowPower || !!renderer && !canSqueeze(renderer), breath = { value: 1 }, door = Promise.resolve(soon).then(() => picture(doorPicture(small), signal)), views = new Map(farPictures(small).map((u) => [u, door.then(() => picture(u, signal))])); for (const p of [door, ...views.values()]) p.catch(() => {}); // 失败在等的地方报
   await fin.rest(); const { trees, planters, flowers } = planting(lowPower), size = lowPower ? 512 : 1024;
   await fin.rest(); const touch = await fin.rest.run(contacting({ x0: -PLAN, x1: PLAN, z0: -PLAN, z1: PLAN }, solidsOf(Object.fromEntries(Object.entries(world.blocks).filter(([k]) => !/^(corner|hall|rail|pool)/.test(k)))), size));
   await fin.rest(); const plan = await fin.rest.run(planTexture(size, trees)); await fin.rest(); const tex = { noise: noiseTexture(), net: netTexture(), dot: softDot(), plan, near: touch.map }; await fin.rest();
-  const mat = materials({ fin, tex, peek, clock, area: touch.area }), root = new T.Group(), field = createField(root); root.name = 'trayastrimsa'; scene.add(root);
+  const mat = materials({ fin, tex, peek, clock, area: touch.area, heroes: fine }), root = new T.Group(), field = createField(root, G); root.name = 'trayastrimsa'; scene.add(root);
   const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
   // 一种东西：make(2 近 | 1 中 | 0 远)，r0、r1 是换的距离，没有 r1 就只有近、中两种；手机多半只有中、远两种，圈也小；end 以外看不到了，不画
   // 有画面时：大件最细的一种先用中的顶着，场景先出来，细的一件件后补（later）
@@ -137,6 +139,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   root.add(veils(falls, tex, clock));
 
   root.add(stairs.group); // 三道宝阶
+  const heroes = createHeroes({ root, lowPower, signal, bring, after, uniforms: fine }); heroes.add(stairs.hero); // 走近时换上高精度的（#783）
   const clouds = scenery(field, mat.stone); seedAt(64);
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275 || z > G && Math.abs(x) < 34) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);
@@ -161,15 +164,15 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   const drift = (o, y) => { o.position.y = y; o.updateMatrix(); o.updateMatrixWorld(true); };
 
   return {
-    root, field, prepass: {}, // 先画深度（prepass.js）
-    update(tms, focus) {
+    root, field, heroes, prepass: { skip: (o) => /-far$|^stairs-(step|slab|link|root)/.test(o.name) }, // 先画深度（prepass.js）；最粗的一档和踏步挡不住什么，不做替身：各处省 0.2 到 1 毫秒，画面一点不变（#783）
+    update(tms, focus, camera) {
       clock.value = tms * .001; far.update(tms);
-      if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus); } else peek.value.w = 0;
+      if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); stairs.update(focus, camera); } else peek.value.w = 0; heroes.update(tms, focus, camera);
       const a = ((Date.now() / 3600000 + 8) % 24 - 6) / 24 * Math.PI * 2; sky.sun.value.set(Math.cos(a), 0, Math.sin(a)); // 日绕须弥一圈是一天：早上在东，中午在南
       drift(motes, .5 * Math.sin(tms * .0004));
     },
     dispose() {
-      far.dispose(); arch.userData.map.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
+      far.dispose(); arch.userData.map.dispose(); heroes.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
       for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose();
       env?.dispose(); delete scene.userData.ground; Object.assign(scene, look);
     },

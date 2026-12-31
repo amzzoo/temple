@@ -3,6 +3,7 @@
 // peel：会挡在镜头和人之间的那几件才打网点（discard），别的不带，显卡可以先比深度再上色。
 // fade：接 hero.js 的交叠用，{ uniforms, vert: { head, body }, frag: { head, body }, defines }（near-far.js 的 HERO_VERT、HERO_FRAG、heroUniforms），不给就一直是满的。
 import { PEEK } from './near-far.js';
+import { layered } from './hero.js';
 
 const SKIN = `
 uniform sampler2DArray uCarve;
@@ -72,7 +73,7 @@ export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false,
 
 // 数字 → 画面：parts 一件一个 mesh，全部原点相同；peel 是会挡住人的那几件的名字
 export function assemble(T, made, { name, place, air, uniforms, peel = [], fade = null, low = false }) {
-  const { size, layers, data } = made.map, map = new T.DataArrayTexture(data, size, size, layers); Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 8, needsUpdate: true });
+  const map = layered(made.map, low ? 2 : 8);
   const group = new T.Group(), kinds = new Map(), mat = (p) => { if (!kinds.has(p)) kinds.set(p, carveMaterial(T, { place, air, map, uniforms, peel: p, fade })); return kinds.get(p); }; group.name = name;
   for (const [k, p] of Object.entries(made.parts)) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2)); g.setAttribute('color', new T.BufferAttribute(p.color, 3, true)); g.setAttribute('aKind', new T.BufferAttribute(p.kind, 4)); g.setIndex(new T.BufferAttribute(p.index, 1)); g.computeBoundingSphere(); g.computeBoundingBox();

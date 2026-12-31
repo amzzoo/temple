@@ -1,16 +1,15 @@
 // 静山寺 · 忉利天的实例构件（#710）：同一种东西一份几何，照离镜头的远近换细、中、粗，镜头外的不送去画。
 // 换的那几米两种照同一张网点互补地画（traya-look.js 的 SWAP），看不出跳。镜头动了一点才重排，平常不花时间。
 import * as T from '../vendor/three.module.min.js';
+import { gaze } from './near-far.js';
 import { BAND } from './traya-look.js';
-
-const TURN = Math.cos(2.5 * Math.PI / 180), MOVE = 1.2; // 镜头转过几度、走了几米才重排；取舍时留这么多余量
 
 // 同一份几何给两个 mesh 用，各有各的 swap
 function own(g) { if (!g.attributes.swap) return g; const o = new T.BufferGeometry(); o.index = g.index; for (const [k, a] of Object.entries(g.attributes)) if (k !== 'swap') o.setAttribute(k, a); o.boundingSphere = g.boundingSphere; return o; }
 
-export function createField(root) {
-  const kinds = [], pose = new T.Object3D(), tone = new T.Color(), eye = new T.Vector3(1e9, 0, 0), look = new T.Vector3(), way = new T.Vector3(), at = new T.Vector3(), box = new T.Frustum(), wide = new T.PerspectiveCamera(), m4 = new T.Matrix4();
-  let shape = '';
+// edge：平地是多大的一块（半边，米；面在 y = 0，下面是实心的）。镜头在它下面往上看（宝阶上）时，被地的边挡住的不送去画：看过去的线穿过地面的那一点还在平地里面，就是挡住了
+export function createField(root, edge = 0) {
+  const kinds = [], pose = new T.Object3D(), tone = new T.Color(), at = new T.Vector3(), lens = gaze(), { eye, box, MOVE } = lens;
   // levels：[[几何, 画到多远], ...] 由近到远，最后一个写 Infinity 就一直画；rows：[x, y, z, 转角, sx, sy, sz]；tint：每一个的颜色
   function add(name, material, levels, rows, tint = null) {
     const n = rows.length, M = new Float32Array(n * 16), R = new Float32Array(n * 4), K = new Float32Array(n * 3).fill(1), first = levels[0][0], ball = first.boundingSphere || (first.computeBoundingSphere(), first.boundingSphere);
@@ -30,16 +29,14 @@ export function createField(root) {
   }
   // camera：现在的镜头。没有镜头时（测试）全部画最细的
   function update(camera, force) {
-    camera.getWorldDirection(way); at.setFromMatrixPosition(camera.matrixWorld);
-    const now = `${camera.fov},${camera.aspect},${camera.view?.offsetY}`; if (!force && now === shape && at.distanceTo(eye) < MOVE && way.dot(look) > TURN) return false;
-    shape = now; eye.copy(at); look.copy(way);
-    wide.fov = Math.min(170, camera.fov + 7); wide.aspect = camera.aspect * 1.08; wide.near = .1; wide.view = camera.view; wide.far = camera.far; wide.updateProjectionMatrix(); box.setFromProjectionMatrix(m4.multiplyMatrices(wide.projectionMatrix, camera.matrixWorldInverse));
-    const P = box.planes;
+    if (!lens.moved(camera, force)) return false;
+    const ex = eye.x, ez = eye.z, ey = eye.y + MOVE, under = edge && ey < -.5; // 镜头再走一点也还挡着才算
+    const sunk = (x, y, z, r) => { const t = -ey / (y + r - ey); return y + r > 0 && Math.max(Math.abs(ex + t * (x - ex)), Math.abs(ez + t * (z - ez))) < edge - r - MOVE - 2; };
     for (const { M, R, K, n, meshes } of kinds) {
       const take = meshes.map(() => 0);
       for (let i = 0; i < n; i++) {
-        const o = i * 4, x = R[o], y = R[o + 1], z = R[o + 2], r = R[o + 3] + MOVE; let out = false;
-        for (let k = 0; k < 5; k++) { const p = P[k], a = p.normal; if (a.x * x + a.y * y + a.z * z + p.constant < -r) { out = true; break; } } if (out) continue;
+        const o = i * 4, x = R[o], y = R[o + 1], z = R[o + 2], r = R[o + 3];
+        if (!lens.sees(x, y, z, r) || under && sunk(x, y, z, r)) continue;
         const d = Math.hypot(M[i * 16 + 12] - eye.x, M[i * 16 + 13] - eye.y, M[i * 16 + 14] - eye.z);
         for (let j = 0; j < meshes.length; j++) {
           const m = meshes[j], { from, to } = m.userData; if (d < from - MOVE || d > to + BAND + MOVE) continue; const q = take[j]++, A = m.instanceMatrix.array;

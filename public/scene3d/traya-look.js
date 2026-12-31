@@ -5,6 +5,7 @@ import { FIN_GLSL } from './finish.js';
 import { CONTACT } from './ground-shadow.js';
 import { CITY, GARDENS, GARDEN_HALF, STAIRS, TREE } from '../shared/trayastrimsa.js';
 import { MIST } from './jeweled-stairs.js';
+import { HERO_FRAG, HERO_VERT } from './near-far.js';
 import { C, DYE, rgb, rnd, seedAt } from './traya-mould.js';
 
 export const BAND = 7; // 细、粗两种在这几米里照同一张网点换
@@ -76,17 +77,19 @@ vSwap=vec2(-999.);
   if(swap.y>0.){ float sd=distance(instanceMatrix[3].xyz,cameraPosition); vSwap=vec2(swap.x<=0.?2.:(sd-swap.x)/${BAND.toFixed(1)},(sd-swap.y)/${BAND.toFixed(1)}); }
 #endif\n`; // swap：从多远开始画、画到多远；x 是进来多少（网点小于它才画），y 是出去多少
 
-export function materials({ fin, tex, peek, clock, area, haze = HAZE }) { // haze：别处借用（须弥山顶的宫城）时换成那里的空气
+export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes = null }) { // heroes：走近时有高精度的可以换（hero.js）；haze：别处借用（须弥山顶的宫城）时换成那里的空气
   const near = { near: { value: tex.near }, nearArea: { value: area }, grain: { value: tex.noise } };
   const wrap = (m, key, vary, change) => { // 每一种都要：位置、换细粗、雾
+    const swapped = heroes && (key === 'stone' || key === 'leaf');
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { peek, clock }, near);
       s.vertexShader = 'attribute vec2 swap; varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek;\n' + vary[0] + s.vertexShader.replace('#include <begin_vertex>', (vary[1] ? '#include <begin_vertex>\n' + vary[1] + PLACE.replace('#include <begin_vertex>', '') : PLACE) + (m.userData.plain ? '\nvSwap=vec2(-999.);' : SWAP_VERTEX));
       s.fragmentShader = SKY + 'varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek, nearArea; uniform sampler2D grain, near;\n' + s.fragmentShader
         .replace('#include <clipping_planes_fragment>', SWAP + (key === 'ground' ? '' : PEEK)).replace('#include <fog_fragment>', '').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + haze);
+      if (swapped) { Object.assign(s.uniforms, heroes); s.vertexShader = HERO_VERT.head + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + HERO_VERT.body); s.fragmentShader = HERO_FRAG.head + s.fragmentShader.replace(SWAP, SWAP + HERO_FRAG.body); }
       change?.(s);
     };
-    m.customProgramCacheKey = () => 'traya-' + key; return m;
+    m.customProgramCacheKey = () => 'traya-' + key + (swapped ? '-hero' : ''); return m;
   };
   const jewel = (key, sway) => {
     const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide });

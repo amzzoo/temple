@@ -97,7 +97,7 @@ export function createRealm(cv, opts, { elevation, load }) {
 
   // 天、地、主路、自己的人先出来，能走；其余由近到远淡入（warm.js 的 arrivals）
   const come = arrivals(renderer, scene, camera, { signal: life.signal, onShow: () => { renderer.shadowMap.needsUpdate = true; } });
-  const dress = (tms) => { built?.update?.(tms, focus); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); };
+  const dress = (tms) => { built?.update?.(tms, focus, camera); scene.onBeforeRender(renderer, scene, camera); people.update(tms, faceYaw, camera, H); };
   async function show(part, list) {
     if (part.far) { camera.far = part.far; camera.updateProjectionMatrix(); } // 有远景的地方自己说要看多远
     if (part.pitch !== undefined && cam.pitch === CAM.pitch) cam.pitch = part.pitch; // 有高塔的地方：还没转过镜头，就往上看一点
@@ -113,7 +113,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     // 做到一半失败时，把它已经放进来的拿掉，不会和顶替的混在一起
     const before = new Set(scene.children), look = { background: scene.background, fog: scene.fog, environment: scene.environment, onBeforeRender: scene.onBeforeRender };
     let b, early = null; const first = (part = {}) => { early ??= show(part, pick(() => true)); }; // 场景建好天、地、路、灯就叫 first({ update, far })，不用等它
-    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first, later: people.ready, ground: seen, early: come.early, more: () => { staged = true; come.open(false); }, change: come.change }) || {}; }
+    try { b = await (await load()).buildScene({ scene, renderer, lowPower, signal: life.signal, first, later: people.ready, ground: seen, early: come.early, more: () => { staged = true; come.open(false); }, change: come.change, bring: come.bring, after: come.all }) || {}; }
     catch (e) {
       if (life.signal.aborted) return;
       console.warn('[realm] 场景用简单的地面顶替：', e);
@@ -236,7 +236,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     if (built?.npcs) built.npcs.visible = live() && opts.showNPC?.() !== false; // 看不到大家时，寺里、天上的人物也不画
     marker.material.opacity = .83 * Math.max(0, 1 - (tms - markerT) / 900);
     placeCamera();
-    built?.update?.(tms, focus); exits?.update(tms, camera, H);
+    built?.update?.(tms, focus, camera); exits?.update(tms, camera, H);
     air.keep(S.people);
     if (shown) people.update(tms, faceYaw, camera, H); // 地方载好才画：光照场景里的灯
   }
@@ -270,7 +270,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     get width() { return W; },
     debug: {
       times, arrivals: come.state,
-      cam, tapAt, visitors: people.debug, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+      cam, tapAt, visitors: people.debug, get heroes() { return built?.heroes; }, get placeholder() { return built?.placeholder === true; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
       people: () => [...people.figures].map(([id, f]) => ({ id, x: f.group.position.x, y: f.group.position.y, z: f.group.position.z, h: air.get(id) })),
       me() { const g = people.figures.get(S.me)?.group; return g ? { x: g.position.x, z: g.position.z, ry: g.rotation.y, visible: shown } : { visible: false }; },
     },
