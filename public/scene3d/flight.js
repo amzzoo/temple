@@ -1,44 +1,50 @@
-// 静山寺 · 飞的画面（#713）：人离地多高、身体怎么倾。纯函数，测试直接用。
-// 高度不在协议里：服务器只管平面上的位置（shared/room.js 的 posAt，FLY_SPEED），这里照离落脚处还有多远算，大家看到的都一样。
+// 静山寺 · 飞的画面（#713、#788）：在空中的人身体怎么倾、影子多淡，镜头怎么不钻进屋顶。纯函数，测试直接用。
+// 人在多高由服务器说了算（shared/room.js 的 flownAt），这里只管样子。
 import { WORLD } from '../shared/rules.js';
-import { airborne, flownAt, posAt, flyHeight, flyStep, FLY_HIGH } from '../shared/room.js';
+import { flownAt, solidAt } from '../shared/room.js';
 import { CLIPS, phaseOf } from './monk-vat.js';
 
-// 飞多高、降得多快的算法在 shared/room.js（flyHeight、flyStep）：服务器用同一份查会不会穿墙。high：这张图最高飞几米（flyHigh）
-
-// 每个人现在的高度：往 flyHeight 追过去，所以起飞、半路改目的地都不会跳。第一次看到就已经在飞的人，直接放在那个高度
-export function createFlights(high = FLY_HIGH) {
-  const all = new Map(); // id → { h, t, seen }
+// 每个人在空中的样子：{ h 绝对高度, lean 往前飞 1、停着 0 }；在地上是 null。lean 慢慢变，起步、停下不会一顿
+const WIDE = new WeakMap(); // 地图 → 挡镜头的高物
+export function createFlights() {
+  const all = new Map(); // id → { lean, t }
   return {
     at(id, p, now, tms) {
-      const up = airborne(p, now), c = up && posAt(p, now), left = up ? Math.hypot(p.dx - c.x, p.dz - c.z) : 0;
-      let f = all.get(id);
-      if (up && WORLD.flyOver) { const h = flownAt(p, now).h; if (f) { f.h = h; f.t = tms; } else all.set(id, { h, t: tms }); return h; } // 照高楼的外形升降的图：和服务器算的是同一条线
-      if (!f) all.set(id, f = { h: up ? flyHeight(left, high) : 0, t: tms });
-      const dt = Math.min(0.25, Math.max(0, tms - f.t) / 1000); f.t = tms;
-      f.h = flyStep(f.h, left, dt, high);
-      if (!up && f.h < 0.03) f.h = 0;
-      return f.h;
+      const c = flownAt(p, now);
+      if (c.h === undefined) { all.delete(id); return null; }
+      let f = all.get(id); const goal = Math.hypot(p.dx - c.x, p.dz - c.z) > .02 ? 1 : 0;
+      if (!f) all.set(id, f = { lean: goal, t: tms }); f.h = c.h;
+      const dt = Math.min(.25, Math.max(0, tms - f.t) / 1000); f.t = tms; f.lean += (goal - f.lean) * (1 - Math.exp(-dt * 6));
+      return { h: c.h, lean: f.lean };
     },
-    get: (id) => all.get(id)?.h || 0,
+    get: (id) => all.get(id)?.h || 0, // 给测试看：绝对高度，在地上是 0
     keep(ids) { for (const id of all.keys()) if (!ids.has(id)) all.delete(id); },
   };
 }
 
-// 镜头 c 看着 focus 往 dir 飞：要再抬高几米，镜头自己、它前面 9 米、它和人之间才都在屋顶（roof(x, z)，0 = 没有）上面
-export function cameraRise(c, focus, dir, roof) {
-  let need = 0; const over = (x, y, z, share) => { const top = roof(x, z); if (top && y < top + 1.5) need = Math.max(need, (top + 1.5 - y) / share); };
-  for (const d of [0, 3, 6, 9]) over(c.x + dir.x * d, c.y, c.z + dir.z * d, 1);
-  for (const t of [.2, .4, .6]) over(c.x + (focus.x - c.x) * t, c.y + (focus.y - c.y) * t, c.z + (focus.z - c.z) * t, 1 - t);
-  return Math.min(60, need);
+// 把 pilgrims.js 要画的一个人（spot.ground 是脚下的地面）改成在空中的样子：往前飞时前倾、停着时直立，左右轻晃，
+// 步子停住、只在两帧之间来回一点点（衣摆飘动）；影子留在正下方的地上，越高越大越淡
+export function flySpotOf(spot, f, tms) {
+  const up = f ? f.h - spot.ground : 0; if (up <= 0) return;
+  const k = Math.min(1, up / 2), seed = phaseOf(String(spot.id)) * 6.28;
+  spot.y += up; spot.pitch += (.15 + .8 * f.lean) * k; spot.roll += .05 * k * Math.sin(tms * .0031 + seed);
+  const [from, n] = CLIPS.walk; spot.clip = [from, n, n * (.5 + .06 * Math.sin(tms * .007 + seed))];
+  spot.shade = Math.max(.22, 1 / (1 + up / 5)); spot.shadeSize = 1 + Math.min(2.5, .09 * up);
 }
 
-// 把 pilgrims.js 要画的一个人改成离地 h 米的样子：身体前倾、左右轻晃，步子停住、只在两帧之间来回一点点（衣摆飘动）；
-// 脚下的影子留在地上，飞高了变大变淡
-export function flySpotOf(spot, h, tms) {
-  if (!h) return;
-  const k = Math.min(1, h / 5), seed = phaseOf(String(spot.id)) * 6.28;
-  spot.y += h; spot.pitch += 0.95 * k; spot.roll += 0.05 * k * Math.sin(tms * 0.0031 + seed);
-  const [from, n] = CLIPS.walk; spot.clip = [from, n, n * (0.5 + 0.06 * Math.sin(tms * 0.007 + seed))];
-  spot.shade = 1 - 0.75 * k; spot.shadeSize = 1 + 0.09 * h;
+// 飞到离地 up 米时平常的镜头：在身后 8 米、往下看 22 度，看得到前面和地平线，人约占画面高的七分之一；
+// 离地 6 米以内多往下看到 34 度、退到 9 米，正下方的影子还在画面里；up 0 到 3 米慢慢接过来，6 到 10 米慢慢放平。aim：看着脚上面几米
+const ease = (v) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
+export function flyView(up) { const low = ease((10 - up) / 4); return { pitch: .38 + .22 * low, dist: 8 + low, aim: 1.5 - .5 * low, on: ease(up / 3) }; }
+
+// 镜头 eye 看着在空中的人 focus：从人往镜头，前几米里没有屋顶、墙、山（最多回 want 米）。细的（柱、树干）不算挡着，
+// 只是镜头不停在它里面；ground(x, z)：画面上的地面，高过人的脚才算山壁
+const thin = (o) => (o.hx ? Math.min(o.hx, o.hz) : o.r) < 2.2;
+export function openArm(focus, eye, want, w = WORLD, ground = null, feet = -Infinity) {
+  const big = { ...w, flySolid: (WIDE.get(w) || WIDE.set(w, (w.flySolid || []).filter((o) => !thin(o))).get(w)) };
+  const len = Math.hypot(eye.x - focus.x, eye.y - focus.y, eye.z - focus.z) || 1;
+  for (let d = .4; d < want + .5; d += .4) { const k = d / len, x = focus.x + (eye.x - focus.x) * k, z = focus.z + (eye.z - focus.z) * k, y = focus.y + (eye.y - focus.y) * k, g = ground ? ground(x, z) : -Infinity;
+    if ((g > feet + 1 && y < g + .5) || solidAt(x, z, y, big, .3)) { want = Math.max(0, d - .8); break; } }
+  for (let d = want; d > .8; d -= .4) { const k = d / len; if (!solidAt(focus.x + (eye.x - focus.x) * k, focus.z + (eye.z - focus.z) * k, focus.y + (eye.y - focus.y) * k, w, .3)) return d; }
+  return Math.min(want, .8);
 }

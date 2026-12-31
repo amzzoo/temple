@@ -8,7 +8,7 @@ export default async function (kit) {
   const put = async (x, z, yaw = 0) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); await ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()});__js.scene.debug.cam.yaw=${yaw}})()`); await sleep(1600); };
   await put(0, 33); await ev('__js.walker.to({x:0,z:4})'); for (let i = 0; i < 8; i++) { await sleep(1250); await shot('water-' + i); console.log('过水面', i, JSON.stringify(room.where(me)), '镜头', await cam()); }
   for (const [name, x, z, yaw] of [['rest', 0, -10, 0], ['plaza', 0, -150, 0], ['hall', 0, -186, 0], ['hall-back', 2, -204, Math.PI], ['court', 46, -121, -1.2]]) { await put(x, z, yaw); await shot(name); console.log(name, await ev('JSON.stringify(__js.scene.debug.stats())'), '镜头', await cam()); }
-  await put(0, -140); await ev(`document.querySelector('#bar [data-act="fly"]').click()`); await ev('__js.walker.to({x:0,z:-246})'); let high = -99;
+  await put(0, -140); await ev(`document.querySelector('#bar [data-act="fly"]').click()`); await sleep(1800); await ev(`__js.send({t:'move',fly:true,h:99})`); await sleep(6500); await ev(`__js.send({t:'move',fly:true,x:0,z:-246})`); let high = -99;
   for (let i = 0; i < 14; i++) { await sleep(1100); const h = await ev(`(__js.scene.debug.people().find(q=>q.id===__js.S.me)||{}).y`); high = Math.max(high, h); await shot('fly-' + String(i).padStart(2, '0')); console.log('飞', i, JSON.stringify(room.where(me)), '人高', h?.toFixed?.(1), '镜头', await cam()); }
   await ev(`document.querySelector('#bar [data-act="fly"]').click()`); console.log('飞到最高', high);
   await goAll({ ...kit, args: ['naga~low'] });
