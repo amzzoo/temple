@@ -26,10 +26,12 @@ const TILT = .22, C = Math.cos(TILT), S = Math.sin(TILT), side = (u, v) => on(WE
 export const AT_WELL = side(-.34, -WELLSIDE.z), TUB = on(7.05, 6.35, 0);
 const TO = Math.atan2(TUB.x - AT_WELL.x, TUB.z - AT_WELL.z), AT_TUB = on(TUB.x - Math.sin(TO) * .62, TUB.z - Math.cos(TO) * .62, TO), n = WELLSIDE.strokes, pull = n * WELLSIDE.pull;
 const out = walk([[AT_WELL.x, AT_WELL.z], [AT_TUB.x, AT_TUB.z]], .52), home = walk([[AT_TUB.x, AT_TUB.z], [AT_WELL.x, AT_WELL.z]], .56), hold = (p, t) => carryPose(p, 1, .05 * Math.sin(t * 3.4)), here = (s) => stand(AT_WELL, TILT, s);
+// 提到缸边倒水那一段先不做（2026-12-31：真画面里前臂穿过桶身，姿势还在改）：拉上来，再放回去。改好了把 POURING 改成 true
+export const POURING = false;
 const drawing = chain([
   with_(here(1.6), (p, t, s) => pullPose(p, n, t / s)), with_(here(pull), (p, t, s) => pullPose(p, n * (1 - t / s))), with_(here(2.4), (p) => pullPose(p, 0)), with_(here(pull + 1), (p, t, s) => pullPose(p, n * t / s)),
-  with_(here(1), (p, t, s) => { const a = pullPose(p, n, 1, WELLSIDE.near * ease(0, 1, t / s)), b = carryPose(p, 0); return mixed(a, b, t / s, a.hold); }), with_(here(2.2), (p, t, s) => carryPose(p, t / s)), with_(turn(AT_WELL, TILT, out.start.yaw, 3.4), hold), with_(out.part, hold), with_(turn(AT_TUB, out.end.yaw, TO, 1), hold),
-  with_(stand(AT_TUB, TO, POUR), (p, t) => pourPose(p, t)), with_(turn(AT_TUB, TO, home.start.yaw, 3.8), hold), with_(home.part, hold), with_(turn(AT_WELL, home.end.yaw, TILT, 1), hold), with_(here(2.2), (p, t, s) => carryPose(p, 1 - t / s)), with_(here(1), (p, t, s) => { const a = carryPose(p, 0), b = pullPose(p, n, 1, WELLSIDE.near * (1 - ease(0, 1, t / s))); return mixed(a, b, t / s, b.hold); }), with_(here(5), (p, t, s) => pullPose(p, n, 1 - ease(0, .3, t / s))),
+  ...(!POURING ? [] : [with_(here(1), (p, t, s) => { const a = pullPose(p, n, 1, WELLSIDE.near * ease(0, 1, t / s)), b = carryPose(p, 0); return mixed(a, b, t / s, a.hold); }), with_(here(2.2), (p, t, s) => carryPose(p, t / s)), with_(turn(AT_WELL, TILT, out.start.yaw, 3.4), hold), with_(out.part, hold), with_(turn(AT_TUB, out.end.yaw, TO, 1), hold),
+  with_(stand(AT_TUB, TO, POUR), (p, t) => pourPose(p, t)), with_(turn(AT_TUB, TO, home.start.yaw, 3.8), hold), with_(home.part, hold), with_(turn(AT_WELL, home.end.yaw, TILT, 1), hold), with_(here(2.2), (p, t, s) => carryPose(p, 1 - t / s)), with_(here(1), (p, t, s) => { const a = carryPose(p, 0), b = pullPose(p, n, 1, WELLSIDE.near * (1 - ease(0, 1, t / s))); return mixed(a, b, t / s, b.hold); })]), with_(here(5), (p, t, s) => pullPose(p, n, 1 - ease(0, .3, t / s))),
 ]);
 // 两个姿势之间换手；身子也慢慢换
 function mixed(a, b, k, holding) {
