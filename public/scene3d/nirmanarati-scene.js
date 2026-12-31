@@ -58,7 +58,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const lotus = many('great-lotus', F.greatLotus(low ? rough : fin, low), mat.lotus, [[HALL.x, 0, HALL.z]]); lotus.geometry.setAttribute('grow', new T.InstancedBufferAttribute(new Float32Array([1]), 1)); const lotusUnder = under(lotus, mat.lotusUnder);
 
   // ---------- 宝树 ----------
-  const grove = TREES.map(([x, z], i) => { const s = HEIGHT * (.92 + .16 * rnd()); return [x, -.3, z, rnd() * TAU, [s, s * 1.02, s], TREE_FAR[(i * 3) % 5]]; }), crown = tree(low ? 48 : 112, low ? 5 : 7, 9), thin = tree(low ? 26 : 56, 4, 9);
+  const grove = TREES.map(([x, z], i) => { const s = HEIGHT * (.92 + .16 * rnd()); return [x, -.3, z, rnd() * TAU, [s, s * 1.02, s], TREE_FAR[(i * 3) % 5]]; }), JADE = [0xf3ece2, 0xfbf7ef, 0xd9cfc2], crown = tree(low ? 48 : 112, low ? 5 : 7, 9, JADE), thin = tree(low ? 26 : 56, 4, 9, JADE); // 干是白玉，和走近时换上的一样
   const trees = many('trees', crown, mat.leaf, grove); trees.renderOrder = 1; await fin.rest(); under(trees, mat.leafUnder, thin);
 
   // ---------- 远处浮在空中的宫殿（走不到、飞不到）：一座一座慢慢现出来、又慢慢化去 ----------

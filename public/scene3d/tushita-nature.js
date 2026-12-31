@@ -9,9 +9,9 @@ const pack = (list, index, Kind = T.BufferGeometry) => { const g = new Kind(); f
 
 // ---------- 宝树 ----------
 // 树冠是一片片叶丛（着色器里剪出叶子）；shade：1 是树干，不照每棵的颜色染
-export function tree(cards, sides, seed = 3) {
+export function tree(cards, sides, seed = 3, wood = [0xe3b468, 0xf3d9a4, 0xb8763a]) { // wood：干的两种深浅、根
   seedAt(seed); const P = [], N = [], C = [], U = [], S = [], put = (p, n, c, u, s) => { P.push(...p); N.push(...n); C.push(...c); U.push(...u); S.push(s); };
-  const limbs = [[[0, -.4, 0], [.25, 3.2, .1], [-.15, 6.2, .2], [.1, 9, 0]]], hubs = [[0, 12.4, 0, 3.7]], bark = rgb(0xe3b468), pale = rgb(0xf3d9a4), root = rgb(0xb8763a);
+  const limbs = [[[0, -.4, 0], [.25, 3.2, .1], [-.15, 6.2, .2], [.1, 9, 0]]], hubs = [[0, 12.4, 0, 3.7]], [bark, pale, root] = wood.map(rgb);
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + span(-.25, .25), d = i % 2 ? 4.4 : 3.3, h = i % 2 ? 9 : 11; hubs.push([cos(a) * d, h, sin(a) * d, i % 2 ? 2.9 : 2.7]); limbs.push([[0, 5.2 + i * .35, .1], [cos(a) * d * .45, h - 2.2, sin(a) * d * .45], [cos(a) * d * .92, h - .4, sin(a) * d * .92]]); }
   limbs.slice(0, sides > 4 ? 7 : 1).forEach((v, q) => {
     const rad = q ? [.3, .2, .07] : [.95, .55, .48, .22];
