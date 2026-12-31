@@ -9,7 +9,7 @@ import { createFinish, single } from './finish.js';
 import { createHeroes, lotusBeds, planted, whole } from './hero.js';
 import { FAR as LOTUS_FAR, WAS as LOTUS } from './lotus-far.js';
 import { DAY_BOXES, DAY_FAR, DIM, tinge } from './tree-far.js';
-import { RAIL_TINT, railFar, railRows } from './traya-rail-far.js';
+import { RAIL_GOLD, RAIL_TINT, railFar, railRows } from './traya-rail-far.js';
 import { heroUniforms } from './near-far.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
@@ -84,7 +84,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   await fin.rest(); await put('palace', F.sakraPalace, [[PALACE.x, 0, PALACE.z]], 70, 260, [0xd9a441]); // 帝释宫
   // 善法堂：中柱、帝释座，左右各十六座（四门之间的走道空着）
   const seats = []; for (const s of [-1, 1]) for (const x of SEATS.x) for (const f of [-1, 1]) for (let i = 0; i < 4; i++) seats.push([HALL.x + s * x, .06, HALL.z + f * (SEATS.z - 3.6 + i * 2.4), 0]);
-  await put('hall', F.dharmaHall, [[HALL.x, 0, HALL.z]], 60, 210, [C.lapis]); await put('throne', (l) => tinge(T, F.throne(l), [1.5, 1.22, .81]), [[HALL.x, .06, HALL.z]], 40, 0, null, mat.stone, 160); await put('seats', F.seat, seats, 26, 0, null, mat.stone, 90);
+  await put('hall', F.dharmaHall, [[HALL.x, 0, HALL.z]], 60, 210, [C.lapis]); await put('throne', (l) => tinge(T, F.throne(l), [1.5, 1.17, .74]), [[HALL.x, .06, HALL.z]], 40, 0, null, mat.stone, 160); await put('seats', F.seat, seats, 26, 0, null, mat.stone, 90);
   more?.();
   await fin.rest();
   await put('pool', nandaPool, [[POOL.x, 0, POOL.z]], 40);
@@ -122,7 +122,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   // ---- 树、昼度树、花 ----
   for (const [x, , z, a] of bays) for (const [r, k] of [[.75, 0], [F.OUT + .75 - F.DEEP, 2]]) for (const u of [-3.6, 3.6]) trees.push({ x: x + Math.sin(a) * r + Math.cos(a) * u, z: z + Math.cos(a) * r - Math.sin(a) * u, y: .2, s: span(.62, .85), r: rnd() * 6, pair: PAIRS[(u > 0 ? 1 : 0) + k] }); // 墙脚栏楯里一排小树
   const at = trees.map((t) => [t.x, t.y ?? .5, t.z, t.r, t.s]), day = [0, 1, 2].map(dayTree);
-  field.add('planter', mat.stone, [[F.planter(), 260]], planters); const rails = railRows(), railed = heroUniforms(); await fin.rest(); field.add('planter-rail', mat.stoneOf(railed), [[tinge(T, railFar(), [1.2, 1.68, 1.44]), lowPower ? 26 : 44]], rails.map((b) => [b.x, b.y, b.z, b.turn, b.len / 4, 1, 1]), rails.map((b) => RAIL_TINT[b.pair])); // 行树外圈、善法堂前大路两边的七宝栏楯、罗网
+  field.add('planter', mat.stone, [[F.planter(), 260]], planters); const rails = railRows(), railed = heroUniforms(); await fin.rest(); field.add('planter-rail', mat.stoneOf(railed), [[tinge(T, railFar(), RAIL_GOLD(lowPower)), lowPower ? 26 : 44]], rails.map((b) => [b.x, b.y, b.z, b.turn, b.len / 4, 1, 1]), rails.map((b) => RAIL_TINT[b.pair])); // 行树外圈、善法堂前大路两边的七宝栏楯、罗网
   const dyes = (part) => trees.map((t) => { const k = PAIRS.indexOf(t.pair); return rgb(t.pair[part]).map((v, j) => v * DIM.row[k][part][j]); });
   await put('tree-trunk', treeWood, at, 34, -1, dyes(0), mat.stone, 260); await put('tree-crown', treeCrown, at, 24, 80, dyes(1), mat.leaf);
   await put('day-tree', (l) => day[l].wood, [[TREE.x, 0, TREE.z]], 60, 160); seedAt(51); const puffs = day[2].clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]);

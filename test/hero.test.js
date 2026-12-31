@@ -136,3 +136,7 @@ test('贴图：四样都有起伏，左右接得上；在 worker 里算，算的
   const post = []; globalThis.self = { postMessage: (m, t) => post.push([m, t]) }; await import('../public/scene3d/hero-worker.js'); await globalThis.self.onmessage({ data: { file: 'stairs-carve.js', name: 'relief', args: [16] } }); await globalThis.self.onmessage({ data: { file: 'stairs-carve.js', name: 'nothing', args: [] } }); delete globalThis.self;
   assert.equal(post[0][1].length, 1, '数字整个搬过去'); assert.equal(post[0][0].value.data.length, 16 * 16 * 4 * 5); assert.ok(post[1][0].error);
 });
+test('重的那一件（昼度树）在旁边，不占名额的（栏楯）照样换得上，只取一次', async () => {
+  const light = [], alone = [], h = createHeroes({ root: new T.Scene() }), go = walk(h); await settle(); h.add(piece(light, { key: '栏', light: true })); h.add({ ...piece(alone, { key: '重', spots: [{ x: 30, y: 0, z: 0, boxes: [[30, 0, 0, 1, 1, 1]] }] }), alone: true });
+  await go(0, 3000); assert.equal(light.filter((l) => l[0] === 'load').length, 1); assert.ok(h.state()[0].on); assert.equal(alone.filter((l) => l[0] === 'load').length, 1); h.dispose();
+});
