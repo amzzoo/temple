@@ -332,12 +332,16 @@ async function pickVersion(a) {
 if (qp.has('compare') && scene3d) import('./scene3d/compare.js').then((k) => { compareKit = k; compareBar = k.mountCompare({ chinese: isChinese, pick: pickVersion }); showCompare(); }).catch((e) => console.error(e));
 function toggleLampNight() {
   lampNight = !lampNight; rebuildScene(); updateStory();
-  if (lampNight && canAct()) walker.to({ x: 9.4, z: -22.6 }, () => {}, () => {}); // 走进讲堂看
+  if (lampNight) toLamps();
+}
+function toLamps(tries = 60) { // 走到讲堂阶前看；刚进来还没连上就等一下
+  if (!lampNight || S.map !== 'jeta') return;
+  if (canAct() && S.people.get(S.me)) walker.to({ x: 9.6, z: -18.3 }, () => {}, () => {}); else if (tries) setTimeout(() => toLamps(tries - 1), 500);
 }
 function updateStory() { // 只在祇园出现的一个入口
   let b = $('#btnStory');
   if (S.map !== 'jeta') { lampNight = false; b?.remove(); return; }
-  if (!b) { b = document.createElement('button'); b.id = 'btnStory'; b.type = 'button'; b.addEventListener('click', toggleLampNight); document.body.append(b); }
+  if (!b) { b = document.createElement('button'); b.id = 'btnStory'; b.type = 'button'; b.addEventListener('click', toggleLampNight); document.body.append(b); if (lampNight) toLamps(); }
   b.textContent = lampNight ? (isChinese() ? '回到白天' : 'Back to day') : (isChinese() ? '一盏灯的夜' : 'The night of one lamp');
 }
 function rebuildScene() {
