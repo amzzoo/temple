@@ -15,11 +15,11 @@ vec2 cell(vec2 q,vec4 r){ return (r.xy+clamp(q*${ATLAS.px.toFixed(1)},vec2(1.),r
 vec3 coatAt(vec3 p,vec3 n){ p.z=abs(p.z); vec3 a=pow(abs(n),vec3(5.)); a.x*=1.-smoothstep(1.56,1.62,p.y)*smoothstep(.99,.95,p.x); /* 喉咙从前面看被鼻子挡住，不取前面那一格 */ float t=n.y>0.?a.y:0., s=a.z+(n.y<0.?a.y:0.)+.02, k=a.x+t+s; vec3 c=texture2D(coatMap,cell(p.xy-vec2(${ATLAS.x0},${ATLAS.y0}),vec4(0.,0.,1040.,1104.))).rgb*s, f=texture2D(coatMap,cell(vec2(p.z,p.y-(${ATLAS.y0})),n.x>0.?vec4(1040.,0.,176.,1104.):vec4(1216.,0.,176.,1104.))).rgb, u=texture2D(coatMap,cell(vec2(p.x-(${ATLAS.x0}),p.z),vec4(0.,1104.,1040.,176.))).rgb; return (c+f*a.x+u*t)/k; }
 float strand(vec3 p,vec2 g){ float u=dot(p.xy,g), v=p.x*g.y-p.y*g.x; return texture2D(cloudMap,vec2(u*2.6,(v+p.z*.8)*7.)).r*.6+texture2D(cloudMap,vec2(u*4.3+.3,(v-p.z*.8)*19.)).r*.4; }
 float furAt(vec3 p){ float leg=smoothstep(.80,.62,p.y), neck=smoothstep(.42,.60,p.x)*smoothstep(1.05,1.28,p.y); return mix(mix(strand(p,vec2(-.958,-.287)),strand(p,vec2(-.301,-.954)),neck),strand(p,vec2(-.08,-1.)),leg); }`;
-const PEOPLE = `uniform vec3 who; uniform vec4 brow; // brow：两眼之间的中点（前、高）、半个眼距、头多大
+const PEOPLE = `uniform vec3 who, dye; /* dye：上衣染什么颜色 */ uniform vec4 brow; // brow：两眼之间的中点（前、高）、半个眼距、头多大
  float browAt(vec3 p){ if(brow.w<=0.||p.x<brow.x-.055) return 0.; float a=(abs(p.z)-brow.z)/.023/brow.w, y=(p.y-brow.y)/brow.w-(.0205-.0045*a*a-.001*a), hair=.75+.5*cloudAt(vec2(p.z*9.+p.y*14.,p.y*3.)); return clamp(smoothstep(1.35,.75,abs(a+.05))*exp(-pow(y/(.0040-.0012*max(0.,a)),2.))*hair,0.,1.); } float eyeR(){ float r=vCol.r; return r*r*1.6; }`; // who：[脸上生癞, 身上湿, 衣色偏多少]
 // 颜色：鹿
 const DEER = `vec3 own=diffuseColor.rgb; float near=1.-smoothstep(2.,9.,distance(vW,cameraPosition)), fur=.5; vec3 N0=normalize(vRestN);
-if(${is('coat')}){ if(near>0.) fur=mix(.5,furAt(vRest),near); own=coatAt(vRest,N0); float lum=dot(own,vec3(.3,.55,.15)); vec3 dev=(own-lum)*mix(1.30,2.7,near); vec3 rich=max(vec3(0.),lum+dev/(1.+1.25*length(dev))); own=rich*vec3(.855,.87,.885)*(1.+(fur-.5)*1.3*near); }
+if(${is('coat')}){ if(near>0.) fur=mix(.5,furAt(vRest),near); own=coatAt(vRest,N0); float lum=dot(own,vec3(.3,.55,.15)); vec3 dev=(own-lum)*mix(1.12,1.30,near); vec3 rich=max(vec3(0.),lum+dev/(1.+1.25*length(dev))); own=rich*vec3(.855,.87,.885)*(1.+(fur-.5)*1.3*near); }
 else if(${is('hoof')}) own=vec3(.045,.040,.040)*(.8+.5*cloudAt(vRest.xy*vec2(3.,17.)));
 else if(${is('horn')}) own=vec3(.93,.925,.905)*(.93+.10*cloudAt(vRest.xy*vec2(9.,2.)));
 else if(${is('eye')}) own=vec3(.020,.011,.007);
@@ -29,13 +29,13 @@ const DEER_N = `if(${is('coat')}&&near>0.){ vec3 side=normalize(cross(normal,nor
 const DEER_L = `{ vec3 V=normalize(vViewPosition), S=normalize((viewMatrix*vec4(sunWay,0.)).xyz); float nv=clamp(dot(normal,V),0.,1.), rim=pow(1.-nv,3.);
 if(${is('coat')}){ // 毛尖的光：顺着毛的一道亮，颜色随光和人的角度慢慢换；底子还是白的
   vec3 Tn=normalize(vHairT), H=normalize(S+V); float th=dot(Tn,H), band=pow(max(0.,1.-th*th),22.)*(.35+.9*fur), hue=th*1.5+nv*.9+vRest.x*.32+vRest.y*.18; vec3 iris=.62+.38*cos(6.2832*(hue+vec3(0.,.33,.67))); float lit=max(0.,dot(normal,S)*.6+.4);
-  totalEmissiveRadiance+=iris*band*lit*(.05+.17*near)*diffuseColor.rgb+mix(vec3(1.,.93,.82),iris,.35)*rim*.30*lit+diffuseColor.rgb*vec3(1.,.97,.93)*.03; }
+  totalEmissiveRadiance+=iris*band*lit*(.05+.17*near)*diffuseColor.rgb+mix(vec3(1.,.93,.82),iris,.35)*rim*.30*lit+vec3(1.,.88,.68)*pow(1.-nv,2.2)*(.16+.95*pow(max(0.,dot(-V,S)),1.5))*(.55+.9*fur)+diffuseColor.rgb*vec3(1.,.97,.93)*.03; }
 else if(${is('horn')}){ float tip=vCol.b; float back=pow(max(0.,dot(-V,S)),2.)*.8+.3; totalEmissiveRadiance+=vec3(1.,.90,.76)*(tip*(.10+.34*back)+rim*.16)+diffuseColor.rgb*.09; }
-else if(${is('eye')}){ vec3 n=normalize(vWN), v=normalize(vW-cameraPosition), R=reflect(v,n); float sky=smoothstep(-.1,.75,R.y), up=smoothstep(.945,.975,dot(R,normalize(vec3(sunWay.x,sunWay.y+.55,sunWay.z)))), low=smoothstep(.90,.97,dot(R,normalize(vec3(-.5,-.25,.6)))); totalEmissiveRadiance+=vec3(.30,.36,.40)*sky*.30*(.25+rim)+vec3(1.25,1.18,1.05)*up+vec3(.30,.18,.09)*(.10+.5*low)*smoothstep(.3,-.6,n.y); } }`;
+else if(${is('eye')}){ vec3 n=normalize(vWN), v=normalize(vW-cameraPosition), R=reflect(v,n); float sky=smoothstep(-.1,.75,R.y), up=smoothstep(.945,.975,dot(R,normalize(vec3(sunWay.x,sunWay.y+.55,sunWay.z)))), low=smoothstep(.90,.97,dot(R,normalize(vec3(-.5,-.25,.6)))); totalEmissiveRadiance+=vec3(.30,.36,.40)*sky*.30*(.25+rim)+vec3(1.25,1.18,1.05)*up+vec3(1.15,1.12,1.05)*smoothstep(.930,.965,dot(normal,normalize(V+vec3(.30,.44,0.))))+vec3(.40,.46,.50)*smoothstep(.955,.985,dot(normal,normalize(V+vec3(-.34,-.30,0.))))+vec3(.30,.18,.09)*(.10+.5*low)*smoothstep(.3,-.6,n.y); } }`;
 // 颜色：人、马、乌
 const FOLK = `vec3 own=vCol*vCol; float near=1.-smoothstep(2.5,10.,distance(vW,cameraPosition)), weave=.5;
 if(${is('skin')}){ own*=.95+.10*cloudAt(vRest.xy*3.1+vRest.z); if(who.x>.5&&vRest.y>1.05){ float s=cloudAt(vRest.zy*2.9+vec2(.3,vRest.x*2.))*.55+cloudAt(vRest.zy*7.7+vRest.x*5.)*.45, face=smoothstep(1.36,1.46,vRest.y), k=smoothstep(.485,.545,s+.05*face); own=mix(own,mix(vec3(.62,.44,.36),vec3(.46,.16,.12),smoothstep(.55,.70,cloudAt(vRest.zy*13.))),k*(.35+.5*face)); } own=mix(own,vec3(.020,.012,.009),.86*browAt(vRest)); own*=1.-.10*who.y; }
-else if(${is('cloth')}){ float a=cloudAt(vRest.zy*vec2(2.3,.8)+vRest.x); own*=.86+.26*a; if(near>0.){ weave=cloudAt(vec2(vRest.z+vRest.x,vRest.y*.2)*22.)*.5+cloudAt(vec2((vRest.z+vRest.x)*.2,vRest.y)*22.)*.5; own*=mix(1.,.82+.36*weave,near); } own*=mix(vec3(1.),vec3(.62,.64,.66),who.y); if(own.g>.30) own*=mix(vec3(1.),vec3(1.02,.86,.70),who.z); }
+else if(${is('cloth')}||${is('dyed')}){ if(${is('dyed')}) own*=dye; float a=cloudAt(vRest.zy*vec2(2.3,.8)+vRest.x); own*=.86+.26*a; if(near>0.){ weave=cloudAt(vec2(vRest.z+vRest.x,vRest.y*.2)*22.)*.5+cloudAt(vec2((vRest.z+vRest.x)*.2,vRest.y)*22.)*.5; own*=mix(1.,.82+.36*weave,near); } own*=mix(vec3(1.),vec3(.62,.64,.66),who.y); if(own.g>.30&&${is('cloth')}) own*=mix(vec3(1.),vec3(1.02,.86,.70),who.z); }
 else if(${is('hair')}) own*=.7+.7*cloudAt(vec2((vRest.x-vRest.z)*7.,vRest.y*1.3));
 else if(${is('look')}){ float r=eyeR(); own=r<.17?vec3(.008):r<.40?mix(vec3(.055,.028,.014),vec3(.10,.055,.028),smoothstep(.2,.36,r)):mix(vec3(.10,.07,.06),vec3(.62,.58,.54),smoothstep(.40,.47,r)); own*=.80; }
 else if(${is('eye')}) own=vec3(.015,.010,.008); diffuseColor.rgb=own;`;
@@ -46,11 +46,19 @@ else if(${is('gold')}){ vec3 R=reflect(-V,normal); float e=smoothstep(-.4,.9,(in
 else if(${is('gem')}) totalEmissiveRadiance+=diffuseColor.rgb*.08;
 else if(${is('look')}||${is('eye')}){ vec3 v=normalize(vW-cameraPosition), R=reflect(v,normalize(vWN)); totalEmissiveRadiance+=vec3(1.)*smoothstep(.95,.98,dot(R,normalize(vec3(sunWay.x,sunWay.y+.5,sunWay.z)))); }
 else totalEmissiveRadiance+=diffuseColor.rgb*(.04+rim*lit*.35); }`;
+// 毛边透光：一层比身体大一点点的壳，只画背面，被身体挡住，露出来的就是轮廓外那一圈。近看是短短的绒毛，远看是一圈柔光；朝着太阳看更亮
+function halo(U) {
+  const m = new T.MeshBasicMaterial({ side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }); m.name = 'deer-halo';
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN, vE, vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=position; { float far=length((modelViewMatrix*vec4(position,1.)).xyz); transformed+=normal*(.016+min(.055,.0032*far))*(.45+.55*smoothstep(.25,.85,position.y)); }').replace('#include <project_vertex>', '#include <project_vertex>\nvN=transformedNormal; vE=-mvPosition.xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D cloudMap; uniform vec3 sunWay; varying vec3 vN, vE, vR;').replace('#include <color_fragment>', `{ float d=length(vE), nv=abs(dot(normalize(vN),vE/d)), back=pow(max(0.,dot(-vE/d,normalize((viewMatrix*vec4(sunWay,0.)).xyz))),1.5), hair=texture2D(cloudMap,vec2(vR.x*3.+vR.z*5.,vR.y*3.)*4.).r, near=1.-smoothstep(3.,12.,d); float a=smoothstep(.02,.62,nv)*mix(1.,smoothstep(.36,.66,hair),near*.8); diffuseColor=vec4(vec3(1.,.90,.72)*a*(.20+.10*smoothstep(4.,16.,d)+.55*back)*exp(-d/70.),1.); }`); };
+  m.customProgramCacheKey = () => 'deerking-halo'; return m;
+}
 export function skins(U, coat) {
   const deer = new T.MeshStandardMaterial({ metalness: 0, vertexColors: false }); deer.userData.own = { coatMap: { value: coat } }; const base = { vHead: `${HEAD} attribute vec3 tone; varying vec3 vCol;`, vEnd: `${REST} vCol=tone;`, head: 'varying float vKind; varying vec3 vRest, vRestN, vHairT, vCol;' };
   dress(deer, U, 'deer', { vHead: base.vHead, vEnd: base.vEnd, fHead: base.head + COAT, color: DEER, rough: DEER_ROUGH, normal: DEER_N, light: DEER_L });
-  const folk = (who, brow = [0, 0, 0, 0]) => { const m = new T.MeshStandardMaterial({ metalness: 0, side: T.DoubleSide }); m.userData.own = { who: { value: new T.Vector3(...who) }, brow: { value: new T.Vector4(...brow) } }; return dress(m, U, 'folk', { vHead: base.vHead, vEnd: base.vEnd, fHead: base.head + PEOPLE, color: FOLK, rough: FOLK_ROUGH, normal: `normal=normalize(normal);`, light: FOLK_L }); };
-  return { deer, folk };
+  const folk = (who, brow = [0, 0, 0, 0], dye = [1, 1, 1]) => { const m = new T.MeshStandardMaterial({ metalness: 0, side: T.DoubleSide }); m.userData.own = { who: { value: new T.Vector3(...who) }, dye: { value: new T.Vector3(...dye) }, brow: { value: new T.Vector4(...brow) } }; return dress(m, U, 'folk', { vHead: base.vHead, vEnd: base.vEnd, fHead: base.head + PEOPLE, color: FOLK, rough: FOLK_ROUGH, normal: `normal=normalize(normal);`, light: FOLK_L }); };
+  return { deer, folk, halo: halo(U) };
 }
 export async function fetchModel(name, signal) { const r = await fetch(`/models/deerking-${name}.bin`, { signal }); if (!r.ok) throw new Error(`deerking-${name}`); return readModel(await r.arrayBuffer()); }
 export function shape(m, withFix) {
@@ -59,9 +67,10 @@ export function shape(m, withFix) {
 }
 // 一个角色：group 摆在场景里；set(姿势) 直接给，swing(骨头, x, y, z) 再加一点小动作
 export class Actor {
-  constructor(name, model, lods, material, { r = 2.4, cy = 1 } = {}) {
+  constructor(name, model, lods, material, { r = 2.4, cy = 1, ...o } = {}) {
     this.head = model.head; this.group = new T.Group(); this.group.name = name; const J = model.head.bones; this.id = new Map(J.map((b, i) => [b[0], i])); this.bones = J.map(([n]) => { const b = new T.Bone(); b.name = n; return b; }); J.forEach(([, u, x, y, z], i) => { const b = this.bones[i]; if (u < 0) { b.position.set(x, y, z); this.group.add(b); } else { const p = J[u]; b.position.set(x - p[2], y - p[3], z - p[4]); this.bones[u].add(b); } });
     this.group.updateMatrixWorld(true); this.skeleton = new T.Skeleton(this.bones); this.meshes = lods.map((g, i) => { if (!g) return null; const m = new T.SkinnedMesh(g, material); m.name = `${name}-${['near', 'mid', 'far'][i]}`; m.bind(this.skeleton, new T.Matrix4()); m.castShadow = m.receiveShadow = true; m.boundingSphere = new T.Sphere(new T.Vector3(0, cy, 0), r); m.visible = false; this.group.add(m); return m; });
+    if (o.halo) { const m = new T.SkinnedMesh(o.halo[0], o.halo[1]); m.name = `${name}-halo`; m.bind(this.skeleton, new T.Matrix4()); m.boundingSphere = new T.Sphere(new T.Vector3(0, cy, 0), r); m.renderOrder = 5; this.group.add(m); this.halo = m; }
     this.level = -1; this.pick(2); this.n = J.length; this.Q = new T.Quaternion(); this.P = new T.Quaternion(); this.E = new T.Euler(0, 0, 0, 'YXZ');
   }
   pick(i) { while (i < 2 && !this.meshes[i]) i++; if (i === this.level) return; this.meshes.forEach((m, k) => { if (m) m.visible = k === i; }); this.level = i; }
@@ -70,6 +79,6 @@ export class Actor {
   set(a, b = a, k = 0, ao = 0, bo = 0) { const n = this.n * 4, B = this.bones, r = B[0].position; const ta = ao * 3, tb = bo * 3, qa = ao * n, qb = bo * n; r.set(a.t[ta] + (b.t[tb] - a.t[ta]) * k, a.t[ta + 1] + (b.t[tb + 1] - a.t[ta + 1]) * k, a.t[ta + 2] + (b.t[tb + 2] - a.t[ta + 2]) * k); for (let i = 0; i < this.n; i++) { const o = i * 4; this.Q.fromArray(a.q, qa + o).normalize(); if (k > 0) this.Q.slerp(this.P.fromArray(b.q, qb + o).normalize(), k); B[i].quaternion.copy(this.Q); } }
   play(c, f, loop = false) { const N = c.n, x = loop ? ((f % N) + N) % N : Math.max(0, Math.min(N - 1, f)), i = Math.floor(x), j = loop ? (i + 1) % N : Math.min(N - 1, i + 1); this.set(c, c, x - i, i, j); return [i, j, x - i]; }
   swing(name, x = 0, y = 0, z = 0) { const b = this.bones[this.id.get(name)]; b.quaternion.multiply(this.P.setFromEuler(this.E.set(x, y, z))); }
-  fix(name, w) { const i = this.head.fix.indexOf(name); for (const m of this.meshes) if (m?.morphTargetInfluences) m.morphTargetInfluences[i] = w; }
+  fix(name, w) { const i = this.head.fix.indexOf(name); for (const m of [...this.meshes, this.halo]) if (m?.morphTargetInfluences) m.morphTargetInfluences[i] = w; }
   dispose() { this.skeleton.dispose(); }
 }

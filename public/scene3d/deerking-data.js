@@ -1,7 +1,7 @@
 // 静山寺 · 九色鹿本生的模型档怎么解开（#794）。只算数，不碰 three。写档的是 scripts/deerking/pack.mjs。
 // 一个档 = 4 字节标头长、JSON 标头、每一档远近的几列数。数字按列、按高低字节分开放，只记和前一点差多少，压得小。
 // 列：位置、法线、什么料（kind）、颜色、跟着哪四根骨头、各占几成、每个姿势的修正、三角形。
-export const KIND = Object.freeze({ coat: 0, hoof: 1, horn: 2, eye: 3, lash: 4, skin: 5, cloth: 6, hair: 7, gold: 8, look: 9, gem: 10, wood: 11 });
+export const KIND = Object.freeze({ coat: 0, hoof: 1, horn: 2, eye: 3, lash: 4, skin: 5, cloth: 6, hair: 7, gold: 8, look: 9, gem: 10, wood: 11, dyed: 12 });
 const zag = (v) => v >> 1 ^ -(v & 1), zig = (v) => (v << 1 ^ v >> 31) & 0xffff;
 export function writeColumn(a, width) { // Int 数组 → 字节：每一列各自减前一个，低字节一段、高字节一段
   const n = a.length / width, out = new Uint8Array(a.length * 2); let at = 0; for (let k = 0; k < width; k++) { let last = 0; for (let i = 0; i < n; i++) { const v = zig(a[i * width + k] - last); last = a[i * width + k]; out[at + i] = v & 255; out[at + n + i] = v >> 8; } at += n * 2; } return out;

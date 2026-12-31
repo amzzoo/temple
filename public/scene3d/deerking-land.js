@@ -5,9 +5,9 @@ import { Batch, fbm, noise, smooth } from './foguang-kit.js';
 import { boulder } from './sanchi-hill.js';
 
 const lin = (h) => [h >> 16 & 255, h >> 8 & 255, h & 255].map((v) => (v / 255) ** 2.2), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
-const SAND = lin(0xc9ab7d), RED = lin(0x9c7350), MEADOW = lin(0x7f8450), LUSH = lin(0x64773f), SILT = lin(0x6d6a4e);
+const SAND = lin(0xc9ab7d), RED = lin(0x9c7350), MEADOW = lin(0x6f8a4c), LUSH = lin(0x55793c), SILT = lin(0x6d6a4e);
 // 地的颜色：水边细沙，往里是草坡，露出土红的地（257 窟这幅画的底子就是土红）
-export function soil(x, z) { const d = Math.abs(z - midstream(x)) - RIVER.half, a = fbm(x * .11 + 3, z * .11 + 8), b = fbm(x * .34 + 11, z * .34), path = Math.exp(-(((d - 3.2 - 1.2 * Math.sin(x * .13)) / 1.5) ** 2)) * (z > midstream(x) ? 1 : 0); if (d < 0) return mix(SAND, SILT, -d * .5); let c = mix(SAND, mix(MEADOW, LUSH, smooth(.40, .66, a)), smooth(1.0, 4.2, d + (b - .5) * 3)); c = mix(c, RED, smooth(.50, .66, b * .6 + a * .4) * .55 * smooth(2, 5, d)); return mix(c, mix(SAND, RED, .45), path * .72); }
+export function soil(x, z) { const d = Math.abs(z - midstream(x)) - RIVER.half, a = fbm(x * .11 + 3, z * .11 + 8), b = fbm(x * .34 + 11, z * .34), path = Math.exp(-(((d - 3.2 - 1.2 * Math.sin(x * .13)) / 1.5) ** 2)) * (z > midstream(x) ? 1 : 0); if (d < 0) return mix(SAND, SILT, -d * .5); let c = mix(SAND, mix(MEADOW, LUSH, smooth(.40, .66, a)), smooth(1.0, 4.2, d + (b - .5) * 3)); c = mix(c, RED, smooth(.52, .70, b * .6 + a * .4) * .34 * smooth(2, 5, d)); return mix(c, mix(SAND, RED, .45), path * .72); }
 const { sin, cos, hypot, max, min, PI, abs, exp } = Math;
 // 走得到的以外，地慢慢起伏上去，接到山脚
 export function ground(x, z) { const y = land(x, z), out = max(0, abs(x) - 52, z - 18, midstream(x) - 27 - z); return y + (z < midstream(x) - RIVER.half * 2 ? .3 : 0) + smooth(0, 60, out) * 5 * fbm(x * .03 + 9, z * .03 + 4) * (abs(z - midstream(x)) < 16 ? 0 : 1); }

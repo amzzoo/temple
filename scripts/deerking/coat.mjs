@@ -4,7 +4,7 @@
 import { offHead } from './deer.mjs';
 const { sin, floor, hypot, min, max, exp, sqrt, abs } = Math;
 const lin = (h) => [h >> 16 & 255, h >> 8 & 255, h & 255].map((v) => (v / 255) ** 2.2);
-export const NINE = { 雪白: 0xfbf7ef, 米金: 0xeccb8c, 赭: 0xb8753f, 朱: 0xcf5236, 藕红: 0xe39c95, 石绿: 0x4fae8b, 石青: 0x3f7fbd, 紫: 0x8a66ab, 墨: 0x4a4347 };
+export const NINE = { 雪白: 0xfbf7ef, 米金: 0xecbd5c, 赭: 0xa9602c, 朱: 0xd0401f, 藕红: 0xe58482, 石绿: 0x2fa67a, 石青: 0x2a6fbe, 紫: 0x7a4caa, 墨: 0x3a3438 };
 const N = Object.fromEntries(Object.entries(NINE).map(([k, v]) => [k, lin(v)]));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), smooth = (a, b, v) => { const t = max(0, min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x, y, z) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - floor(s); };
@@ -20,14 +20,14 @@ const flow = (x, y, z, P, along, across, seed) => { let s = 0; WAYS.forEach((d, 
 function washes(x, y, Z, n) {
   const neckBack = smooth(.1, -.7, n[0]) * smooth(1.22, 1.40, y) * smooth(.40, .56, x), ridge = smooth(.25, .95, n[1]) * smooth(1.02, 1.16, y) * smooth(.66, .50, x), throat = smooth(.1, .8, n[0]) * smooth(1.05, 1.25, y);
   return [
-    ['米金', .74 * smooth(-.15, .80, n[1]) * smooth(1.00, 1.18, y) * smooth(.70, .45, x) + .35 * neckBack + .20 * bump(x, y, -.05, .86, .40, .12)],
-    ['赭', .60 * ridge * (.45 + .55 * smooth(.6, 1, n[1])) + .50 * neckBack],
-    ['石青', .74 * bump(x, y, .71, 1.60, .20, .19) * (1 - .75 * throat)],
-    ['石绿', .66 * bump(x, y, .47, 1.13, .20, .17) * (1 - .4 * throat) + .30 * bump(x, y, .62, 1.36, .13, .12)],
-    ['藕红', .62 * bump(x, y, -.42, .93, .22, .15) + .30 * bump(x, y, .20, .82, .30, .08)],
-    ['朱', .58 * bump(x, y, -.60, 1.06, .15, .13) * smooth(.95, .6, n[1])],
-    ['紫', .60 * bump(x, y, .36, .66, .12, .13) + .62 * bump(x, y, -.52, .66, .17, .11)],
-    ['墨', .42 * smooth(.20, .10, y)],
+    ['米金', .80 * smooth(-.15, .80, n[1]) * smooth(1.00, 1.18, y) * smooth(.70, .45, x) + .35 * neckBack + .20 * bump(x, y, -.05, .86, .40, .12)],
+    ['赭', .74 * ridge * (.45 + .55 * smooth(.6, 1, n[1])) + .78 * neckBack],
+    ['石青', .80 * bump(x, y, .69, 1.58, .27, .27) * (1 - .75 * throat)],
+    ['石绿', .80 * bump(x, y, .46, 1.12, .27, .22) * (1 - .4 * throat) + .40 * bump(x, y, .62, 1.33, .13, .12)],
+    ['藕红', .78 * bump(x, y, -.30, .90, .29, .17) + .62 * bump(x, y, .20, .82, .30, .08)],
+    ['朱', .80 * bump(x, y, -.62, 1.04, .24, .20) * smooth(.95, .6, n[1])],
+    ['紫', .78 * bump(x, y, .36, .66, .17, .21) + .80 * bump(x, y, -.52, .66, .22, .17)],
+    ['墨', .80 * smooth(.30, .12, y)],
   ];
 }
 // 斑心：在站立的表面上撒开；背和臀密，肚子、小腿、脸疏或没有；大小差三四倍，大的周围空一些
@@ -36,10 +36,10 @@ export function spots(mesh) {
   for (const i of order) {
     const [x, y, z] = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; if (z < .004) continue; // 左右对称：只撒一边
     const dense = min(1, bump(x, y, -.45, 1.08, .34, .16) + .8 * bump(x, y, .10, 1.15, .40, .12) + .55 * bump(x, y, .56, 1.30, .14, .26) + .35 * bump(x, y, -.48, .82, .20, .12)); if (y > 1.72 || y < .62 || C[i * 3 + 1] < -.35 || hash(i, 3, 9) > .10 + .8 * dense) continue;
-    const big = hash(i, 5, 1) ** 2.6, r = .0068 + .0230 * big * (.4 + .6 * dense), gap = r * 2.2 + .026 + .050 * (1 - dense) + .022 * hash(i, 8, 2); if (z < r * 1.3) continue; if (out.some((s) => hypot(s.x - x, s.y - y, s.z - z) < (gap + s.gap) / 2)) continue; out.push({ x, y, z, r, gap, id: i });
+    const big = hash(i, 5, 1) ** 2.6, r = .0085 + .0250 * big * (.4 + .6 * dense), gap = r * 2.2 + .026 + .050 * (1 - dense) + .022 * hash(i, 8, 2); if (z < r * 1.3) continue; if (out.some((s) => hypot(s.x - x, s.y - y, s.z - z) < (gap + s.gap) / 2)) continue; out.push({ x, y, z, r, gap, id: i });
   }
   const near6 = (s) => { const t = [['石青', bump(s.x, s.y, .66, 1.42, .22, .26)], ['石绿', bump(s.x, s.y, .30, 1.10, .26, .22)], ['朱', bump(s.x, s.y, -.50, 1.05, .26, .24)], ['紫', bump(s.x, s.y, -.30, .85, .30, .16) + .15], ['藕红', .32], ['赭', .22 + .3 * smooth(1.1, 1.25, s.y)], ['墨', .07]]; let k = hash(s.id, 11, 4) * t.reduce((a, b) => a + b[1], 0); for (const [c, w] of t) if ((k -= w) <= 0) return c; return '藕红'; };
-  for (const s of out) { s.c = near6(s); s.a = .38 + .42 * hash(s.id, 2, 6); }
+  for (const s of out) { s.c = near6(s); s.a = .56 + .30 * hash(s.id, 2, 6); }
   const grid = new Map(), G = .1; for (const s of out) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const k = [floor(s.x / G) + a, floor(s.y / G) + b, floor(s.z / G) + c].join(); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
   return { list: out, near: (x, y, z) => grid.get([floor(x / G), floor(y / G), floor(z / G)].join()) || [] };
 }
@@ -48,7 +48,7 @@ export function coat([x, y, z], n, S) {
   const Z = abs(z), P = parted(x, y), g = [0, 0]; WAYS.forEach((d, i) => { g[0] += d[0] * P[i]; g[1] += d[1] * P[i]; });
   const broad = flow(x, y, Z, P, 5, 34, 3), fine = flow(x, y, Z, P, 9, 95, 17), hair = .5 * flow(x, y, Z, P, 26, 330, 5) + .5 * flow(x, y, Z, P, 40, 640, 9);
   let c = N.雪白;
-  washes(x, y, Z, n).forEach(([name, k], i) => { if (k < .01) return; const own = flow(x, y, Z, P, 4.2, 26, 40 + i * 13), t = smooth(.92 - k, 1.80 - k, .55 * own + .30 * broad + .22 * fine + .28 * k + .12); c = mix(c, N[name], min(.88, t * (.34 + .58 * k))); }); // 浓的地方连成片，淡的地方只剩一缕缕
+  washes(x, y, Z, n).forEach(([name, k], i) => { if (k < .01) return; const own = flow(x, y, Z, P, 4.2, 26, 40 + i * 13), t = smooth(.86 - k, 1.95 - k, .62 * own + .30 * broad + .22 * fine + .28 * k + .12); c = mix(c, N[name], min(.84, t * (.46 + .56 * k))); }); // 浓的地方连成片，淡的地方只剩一缕缕
   for (const s of S.near(x, y, Z)) { const dx = x - s.x, dy = y - s.y, dz = Z - s.z, a = dx * g[0] + dy * g[1], d = sqrt(max(0, dx * dx + dy * dy + dz * dz - a * a * .50)), k = smooth(s.r * 1.55, s.r * .30, d + (fine - .5) * s.r * .75 + (hair - .5) * .0050); if (k > 0) c = mix(c, N[s.c], k * s.a); }
   const head = P[3]; if (head > 0) { // 脸：鼻梁米金，眼睛一圈深、外面一圈白，往鼻子一道淡墨，鼻头墨，耳里藕红
     const [X, Y, W] = offHead([x, y, Z]), q = (px, py, pz, r) => exp(-(((X - px) ** 2 + (Y - py) ** 2 + (W - pz) ** 2) / r / r)), face = smooth(.81, .85, X), st = .55 + .9 * (fine - .5) + .6 * (broad - .5);

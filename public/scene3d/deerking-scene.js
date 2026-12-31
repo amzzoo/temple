@@ -60,10 +60,10 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   more?.();
 
   // ---- 草木 ----
-  reseed(77); const warm = (q) => { const k = .82 + .38 * q; return [k * (1 + .10 * q), k, k * .92]; }, grey = (q) => { const k = .84 + .30 * q; return [k, k, k]; }, root0 = (o) => ground(o.x, o.z) - .1;
+  reseed(77); const warm = (q) => { const k = .82 + .38 * q; return [k * (1 + .10 * q), k, k * .92]; }, green = (q) => { const k = .84 + .34 * q; return [k * (.86 + .22 * q * q), k * 1.03, k * .86]; }, grey = (q) => { const k = .84 + .30 * q; return [k, k, k]; }, root0 = (o) => ground(o.x, o.z) - .1;
   { const t = banyan(low), l = [place(SHADE.x, root0(SHADE), SHADE.z, SHADE.x, 0, 0, .62)]; await pause(); many('banyan-trunk', t.trunk, mat.bark, l, { late: 0 }); many('banyan-leaf', t.leaf, mat.leaf, l, { late: 0 }); await pause(); }
   { const t = bodhi(low), l = TREES.map((o) => place(o.x, root0(o), o.z, o.x, 0, 0, o.s)); await pause(); many('bodhi-trunk', t.trunk, mat.bark, l, { hue: grey }); many('bodhi-leaf', t.leaf, mat.leaf, l, { hue: warm }); await pause(); }
-  many('forest', N.farTree(), mat.leaf, N.stand(p.far), { shade: false, hue: (q) => [.62 + .5 * q, .75 + .35 * q, .7 + .4 * (1 - q)], late: 900 }); many('reeds', N.reed(low), mat.blade, N.stand(p.reeds, .06), { shade: false, hue: warm }); await pause(); many('grass', N.grass(low), mat.grass, N.stand(p.grass), { shade: false, hue: warm }); await pause();
+  many('forest', N.farTree(), mat.leaf, N.stand(p.far), { shade: false, hue: (q) => [.62 + .5 * q, .75 + .35 * q, .7 + .4 * (1 - q)], late: 900 }); many('reeds', N.reed(low), mat.blade, N.stand(p.reeds, .06), { shade: false, hue: warm }); await pause(); many('grass', N.grass(low), mat.grass, N.stand(p.grass), { shade: false, hue: green }); many('grass-low', N.turf(low), mat.grass, N.stand(p.turf, .02), { shade: false, hue: green }); await pause();
   many('flowers-daisy', N.flower(0, low), mat.blade, N.stand(p.daisies), { shade: false, hue: (q) => (q < .5 ? [1.0, .96, .88] : q < .8 ? [1.0, .72, .22] : [.95, .52, .50]) }); many('flowers-bell', N.flower(1, low), mat.blade, N.stand(p.bells), { shade: false, hue: (q) => (q < .5 ? [.50, .48, .95] : q < .8 ? [.85, .45, .78] : [.98, .95, .92]) });
   if (renderer) renderer.shadowMap.needsUpdate = true; return place3d;
   } catch (e) { root.removeFromParent(); free(); throw e; }

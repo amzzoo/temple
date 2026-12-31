@@ -31,9 +31,10 @@ export function store(M, P) { const { G, at, off } = solve(M, P), q = [], C = (g
 
 // ---- 各人的姿势 ----
 // 骑在鹿背上：坐的地方、角上握的两点都从鹿在水里的姿势算出来（鹿朝 +x 的坐标 → 人朝 +Z 的坐标）
-const B = deerBones(DEER.wade), D = (bone, p) => { const q = apply(B[bone], p); return [-q[2], q[1], q[0]]; }, seat = D('chest', [.10, 1.265, 0]), grip = [1, -1].map((s) => D('head', onHead([.738, 1.992, -s * .082])));
+const B = deerBones(DEER.wade), D = (bone, p) => { const q = apply(B[bone], p); return [-q[2], q[1], q[0]]; }, seat = D('chest', [.10, 1.265, 0]), grip = [1, -1].map((s) => D('head', onHead([.722, 1.992, -s * .096])));
 const kneel = (f, y = .055) => ({ footL: { at: [.12, y, f - .47], yaw: 4, pitch: 158, pole: [.1, -1, .9] }, footR: { at: [-.12, y, f - .47], yaw: -4, pitch: 158, pole: [-.1, -1, .9] } });
 const stand = (w = .11, o = {}) => ({ footL: { at: [w, .075, o.lz || .02], yaw: 14 }, footR: { at: [-w, .075, o.rz ?? -.05], yaw: -16 } });
+const SIT = { footL: { at: [.135, .075, .43], yaw: 12, pole: [.25, .6, 1] }, footR: { at: [-.135, .075, .40], yaw: -12, pole: [-.25, .6, 1] } };
 const hang = (s, z = .06, o = .27, y = .80) => ({ at: [s * o, y, z], to: [s * .05, -1, .18], palm: [-s, 0, .1], pole: [s * .5, 0, -1], curl: .25 });
 const joined = (y, z, up = 1) => ({ handL: { at: [.030, y, z], to: [-.05, up, .35], palm: [-1, 0, 0], pole: [.9, -.7, -.2] }, handR: { at: [-.030, y, z], to: [.05, up, .35], palm: [1, 0, 0], pole: [-.9, -.7, -.2] } });
 const POSES = {
@@ -44,21 +45,21 @@ const POSES = {
     shield: { hips: [0, .90, 0], tilt: [8, -8, 0], spine: [10, -4, 0], chest: [12, -4, 0], neck: [14, 6, 0], head: [16, 12, 0], handR: { at: [-.090, 1.44, .30], to: [.55, .8, -.05], palm: [.35, -.1, -1], pole: [-.8, -.8, .1], curl: .10 }, handL: { at: [.05, 1.06, .24], to: [-1, .1, .2], palm: [0, .15, -1], pole: [.9, -.6, -.2], curl: .3 }, ...stand(.10) },
     shame: { hips: [0, .89, 0], tilt: [10, 6, 0], spine: [14, 2, 0], chest: [14, 2, 0], neck: [18, -6, 0], head: [20, -6, 0], ...joined(1.16, .30, .9), ...stand(.10) },
   },
-  king: {
-    halt: { hips: [0, .945, 0], tilt: [0, 6, 0], spine: [2, 4, 0], chest: [0, 6, 2], neck: [4, -4, 0], head: [8, -8, 0], handR: { at: [-.33, 1.30, .37], to: [-.12, .85, .45], palm: [-.1, -.35, 1], pole: [-.8, -1, -.2], curl: .06 }, handL: { at: [.24, 1.06, .33], to: [-.3, -.1, 1], palm: [-.4, -1, 0], pole: [.9, -.3, -.5], curl: .7 }, ...stand(.115) },
-    hear: { hips: [0, .940, 0], tilt: [3, 0, 0], spine: [4, 0, 0], chest: [4, 0, 0], neck: [8, 0, 0], head: [12, 2, 4], handR: { at: [-.055, 1.24, .20], to: [.80, .45, .12], palm: [.1, 0, -1], pole: [-1, -.7, 0], curl: .12 }, handL: { at: [.24, 1.06, .33], to: [-.3, -.1, 1], palm: [-.4, -1, 0], pole: [.9, -.3, -.5], curl: .7 }, ...stand(.115) },
+  king: { // 坐在车上的高座：座面离脚凳半米，腰直，两脚平放
+    halt: { hips: [0, .60, 0], tilt: [-2, 4, 0], spine: [2, 4, 0], chest: [0, 6, 2], neck: [4, -4, 0], head: [8, -8, 0], handR: { at: [-.34, .98, .40], to: [-.12, .85, .45], palm: [-.1, -.35, 1], pole: [-.8, -1, -.2], curl: .06 }, handL: { at: [.20, .70, .36], to: [-.15, -.25, 1], palm: [0, -1, -.1], pole: [1, -.1, -.4], curl: .35 }, ...SIT },
+    hear: { hips: [0, .60, 0], tilt: [3, 0, 0], spine: [4, 0, 0], chest: [4, 0, 0], neck: [8, 0, 0], head: [10, 2, 3], handR: { at: [-.20, .70, .37], to: [.15, -.25, 1], palm: [0, -1, -.1], pole: [-1, -.1, -.4], curl: .35 }, handL: { at: [.20, .70, .36], to: [-.15, -.25, 1], palm: [0, -1, -.1], pole: [1, -.1, -.4], curl: .35 }, ...SIT },
   },
   guard: {
     spear: { hips: [0, .915, 0], tilt: [0, -4, 0], spine: [2, 0, 0], chest: [0, 0, 0], neck: [2, 4, 0], head: [2, 6, 0], handR: { at: [-.275, 1.17, .30], to: [.25, .12, 1], palm: [1, 0, -.2], pole: [-.7, -1, -.2], curl: .92 }, handL: hang(1), ...stand(.12) },
     bow: { hips: [0, .910, 0], tilt: [2, 8, 0], spine: [2, 4, 0], chest: [2, 0, 0], neck: [4, -6, 0], head: [6, -8, 0], handL: { at: [.285, .86, .22], to: [.0, -.75, .65], palm: [-1, 0, 0], pole: [.6, 0, -1], curl: .92 }, handR: hang(-1, .10, .24, .83), ...stand(.13, { lz: .10, rz: -.10 }) },
     honor: { hips: [0, .905, 0], tilt: [6, 0, 0], spine: [6, 0, 0], chest: [6, 0, 0], neck: [6, 0, 0], head: [10, 0, 0], ...joined(1.20, .24), ...stand(.10) },
-    drive: { hips: [0, .900, 0], tilt: [6, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], neck: [0, 10, 0], head: [0, 14, 0], handL: { at: [.10, 1.10, .40], to: [-.1, .1, 1], palm: [-1, 0, 0], pole: [.8, -1, -.3], curl: .9 }, handR: { at: [-.10, 1.10, .40], to: [.1, .1, 1], palm: [1, 0, 0], pole: [-.8, -1, -.3], curl: .9 }, ...stand(.13) },
+    drive: { hips: [0, .52, 0], tilt: [4, 0, 0], spine: [6, 0, 0], chest: [4, 0, 0], neck: [0, 6, 0], head: [0, 8, 0], handL: { at: [.10, .78, .42], to: [-.1, .1, 1], palm: [-1, 0, 0], pole: [.8, -1, -.3], curl: .9 }, handR: { at: [-.10, .78, .42], to: [.1, .1, 1], palm: [1, 0, 0], pole: [-.8, -1, -.3], curl: .9 }, footL: { at: [.12, .075, .42], yaw: 8, pole: [.2, .6, 1] }, footR: { at: [-.12, .075, .40], yaw: -8, pole: [-.2, .6, 1] } }, // 坐在车前的小板上
   },
 };
 export const GRIP = { spear: ['guard', 'spear', 'R'], bow: ['guard', 'bow', 'L'], drive: ['guard', 'drive', 'L'] };
 export { POSES as MEN_POSES };
 // ---- 减面：每一块各自减，颜色、份量从最近的原来那一点拿 ----
-const LEAVE = { drown: { near: 11000, mid: 4600, far: 1700 }, king: { near: 13000, mid: 6000, far: 2300 }, guard: { near: 9000, mid: 4200, far: 1500 } }, SHARE = { body: .56, eye: 0, lash: 0, hair: .08, bun: .02, dhoti: .20, sash: .06, tail: .02, shawl: .10, crown: .15, gem: .04, necklace: .05, pendant: .01, bangle: .05, ring: .012, turban: .22, knot: .03 };
+const LEAVE = { drown: { near: 11000, mid: 4600, far: 1700 }, king: { near: 13500, mid: 6200, far: 2300 }, guard: { near: 9000, mid: 4200, far: 1500 } }, SHARE = { body: .50, eye: 0, lash: 0, hair: .08, bun: .02, dhoti: .20, sash: .06, tail: .02, shawl: .10, crown: .15, gem: .04, necklace: .05, pendant: .01, bangle: .05, ring: .012, turban: .22, tunic: .19, cuff: .025, hem: .035, garland: .13, ribbon: .02, knot: .03 };
 export function thin(M, lod, who) {
   const byName = new Map(); for (const q of M.parts) { const k = q.name + q.kind, o = byName.get(k) || { ...q, p: [], n: [], c: [], ix: [], bone: [] }, b = o.p.length / 3; for (const e of ['p', 'n', 'c', 'bone']) for (const v of q[e]) o[e].push(v); for (const i of q.ix) o.ix.push(i + b); byName.set(k, o); }
   const list = [...byName.values()], sum = list.reduce((s, q) => s + (SHARE[q.name] ?? .02), 0), eye = M.eye, out = [];
