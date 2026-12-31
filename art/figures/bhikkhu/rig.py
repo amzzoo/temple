@@ -25,7 +25,8 @@ def chain(names, ts):       # 一串骨头，每一段过渡的 0..1
         t = ts[i] if i < len(ts) else 0.; w[:, B[n]] += left * (1 - t); left = left * t
     return w
 def by_arm(V): return smooth(.035, .010, near(4, np.ascontiguousarray(V), HM))
-def shoulder(V): A, E = np.array(J['arm']), np.array(J['fore']); u = (E - A) / np.linalg.norm(E - A); a = (V - A) @ u; d = (V - A) - a[:, None] * u; return smooth(-.055, .045, a + 1.1 * d[:, 0])
+def down(V): A, E = np.array(J['arm']), np.array(J['fore']); u = (E - A) / np.linalg.norm(E - A); a = (V - A) @ u; d = (V - A) - a[:, None] * u; return a + 1.1 * d[:, 0]     # 顺着上臂往下多远
+def shoulder(V): return smooth(-.055, .045, down(V))
 def trunk_weights(V):       # 躯干、颈、头；肩上和手臂那一件算法一样，接得上
     x, y, z = V.T; s = y + .75 * np.maximum(0, z - .03) * smooth(1.44, 1.50, y) + .25 * np.minimum(0, z + .02); return chain(['pelvis', 'spine', 'chest', 'neck', 'head'], [smooth(.99, 1.10, y), smooth(1.12, 1.27, y), smooth(1.40, 1.485, s), smooth(1.495, 1.565, s)])
 def weights(part, V, side='L'):

@@ -35,6 +35,7 @@ def main(kind, work, blender):
         for name in cl:
             P, F, ao = t[f'{name}_{lod}_V'].astype(float), t[f'{name}_{lod}_F'], t[f'{name}_{lod}_ao']; S, N, W, closed = cl[name]; uv = t[f'{name}_{lod}_uv']; nn, mm = S.shape[:2]; no = bil(N, uv, closed); no /= np.linalg.norm(no, axis=1, keepdims=True); w = bil(W.reshape(nn, mm, -1), uv, closed); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
             if (fn * no[F].mean(1)).sum(1).mean() < 0: F = F[:, ::-1]
+            if name == 'sash': P = P + no * (.007 * rig.smooth(1.26, 1.34, P[:, 1]))[:, None]  # 肩上抬高一点，抬手时肩不会顶出来
             x, y, wd, hg = plan[name][1]; full = nn - 1 + (2 if closed else 0); U = np.stack([(x + 1 + uv[:, 0] / full * (wd - 2)) / TEX, (y + 1 + uv[:, 1] / (mm - 1) * (hg - 2)) / TEX], 1); K = np.full(len(P), plan[name][2] * 2); flat = np.zeros((len(P), 3))
             if lod < 2:                   # 布边往里折一道，看得到厚薄
                 e = edges(F); q = uv[e]; e = e[((q[:, :, 1] < .6) & (name != 'skirt' or kind == 'work')).all(1) | (q[:, :, 1] > mm - 1.6).all(1) | (not closed and (q[:, :, 0] < .6).all(1)) | (not closed and (q[:, :, 0] > nn - 1.6).all(1))] if not closed else e[((q[:, :, 1] < .6) & (name != 'skirt' or kind == 'work')).all(1) | (q[:, :, 1] > mm - 1.6).all(1)]
@@ -50,7 +51,7 @@ def main(kind, work, blender):
         LV = low[f'{lod}_V'][low[f'{lod}_F']][:, :, 1]; see[(LV.mean(1) > .21) & (LV.max(1) < .88) & (low[f'{lod}_W'][low[f'{lod}_F']][:, :, [BONES.index(b) for b in ('thighL', 'thighR', 'shinL', 'shinR')]].sum(2).min(1) > .6)] = 0  # 膝和大腿总在裙里
         if kind == 'open':                # 左肩、左臂在衣里面：抬手合掌时会顶出来，只留腕子以下；肩上那一片也盖着
             W0 = low[f'{lod}_W']; arm = W0[:, [BONES.index(b) for b in ('armL', 'foreL', 'wristL')]].sum(1); hand = W0[:, [BONES.index(b) for b in ('handL', 'fingL', 'tipL', 'thumbL')]].sum(1)
-            top = (low[f'{lod}_V'][:, 0] > .075) & (low[f'{lod}_V'][:, 1] > 1.30) & (low[f'{lod}_N'][:, 1] > .2); see[((((arm > .45) & (hand < .03)) | top)[low[f'{lod}_F']]).all(1)] = 0
+            top = (low[f'{lod}_V'][:, 0] > .075) & (low[f'{lod}_V'][:, 1] > 1.30) & (low[f'{lod}_V'][:, 1] < 1.50) & (low[f'{lod}_N'][:, 1] > .2); see[((((arm > .45) & (hand < .03)) | top)[low[f'{lod}_F']]).all(1)] = 0
         print('第', lod, '档：布', len(F), '面，身体看得到', int(see.sum()), '面，合计', len(F) + int(see.sum()), flush=True)
         data = code.level(F, [(np.round(G['P'][o] * UNIT), 'mid'), (np.round(G['N'][o] * 127), 'same'), (np.round(G['U'][o] * UV), 'mid'), (np.round(G['A'][o] * 63), 'mid'), (G['K'][o], 'same'), (ids, 'same'), (w, 'same')]); bao = np.round(t[f'low{lod}_ao'] * 63).astype(int)
         levels.append(({'v': len(o), 'f': len(F), 'bv': len(bao), 'bf': len(see), 'draw': len(F) + int(see.sum())}, data + np.packbits(see, bitorder='little').tobytes() + code.zig(np.diff(bao, prepend=0)).astype(np.uint8).tobytes()))

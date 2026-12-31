@@ -24,6 +24,12 @@ test('三张脸：只动头颈，动得不多，眼睛和嘴的位置不变', ()
   for (const k of ['young', 'old']) { let most = 0; const b = fine[0]; for (let i = 0; i < b.position.length / 3; i++) { const d = Math.hypot(b[k][i * 6], b[k][i * 6 + 1], b[k][i * 6 + 2]); most = Math.max(most, d); if (b.position[i * 3 + 1] < 1.42) assert.equal(d, 0); } assert.ok(most > .002 && most < .014, `${k} ${most}`); }
 });
 
+test('衣盖着的皮肤可以不画，两只耳朵要画全', () => { // 删左肩时把左耳朝上的面也删过一次，露出耳背，看起来像破洞
+  for (const kind of KINDS) for (const [dress, bodies] of [[readDress(buffer(kind + '-near')), fine], [readDress(buffer(kind)), small]]) dress.levels.forEach(({ see }, i) => {
+    const { index, position } = bodies[i]; for (let t = 0; t < index.length / 3; t++) if ([0, 1, 2].every((k) => Math.abs(position[index[t * 3 + k] * 3]) > .068 && position[index[t * 3 + k] * 3 + 1] > 1.53)) assert.ok(see[t >> 3] >> (t & 7) & 1, `${kind} 第 ${i} 档第 ${t} 面`);
+  });
+});
+
 test('转身：踩着的脚不动，转完两脚并拢', () => {
   let was = null; for (let u = 0; u <= 1.0001; u += .005) { const p = turnPose({ x: 1, z: 2, y: 0 }, 0, Math.PI, u); if (was) { const d = ['footL', 'footR'].map((f) => Math.hypot(...p[f].world.map((v, i) => v - was[f].world[i]))); assert.ok(Math.min(...d) < .002, `${u} 两脚一起动 ${d}`); } was = p; }
   assert.ok(Math.abs(was.yaw - Math.PI) < 1e-6); assert.ok(Math.abs(was.footL.world[0] - (1 - .075)) < .002 && Math.abs(was.footR.world[0] - (1 + .075)) < .002);

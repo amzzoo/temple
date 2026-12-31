@@ -6,7 +6,7 @@ import numpy as np
 import body, rig, white, squeeze as code
 from rig import smooth
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../../public/models'); UNIT = 8000
-AIM = {'head': (4900, 1180, 150), 'trunk': (900, 220, 40), 'arm': (2250, 560, 70), 'foot': (700, 200, 28)}
+AIM = {'head': (5400, 1260, 150), 'trunk': (1200, 290, 48), 'arm': (1700, 440, 62), 'foot': (700, 200, 28)}
 def nails(P, info):                        # 五个指甲在哪里：指尖往回一点、手背那一面
     q = []
     for i in range(1, 6): a, b = (info[50][f'l-finger-{i}-{k}'] for k in (3, 4)); q.append(b + (a - b) * .10 + body.HM[0] * .0045)
@@ -15,14 +15,17 @@ def main(work, blender, mh):
     parts, info = white.build(mh); job = {'names': list(AIM)}; on = {k: white.On(p) for k, p in parts.items()}
     for k in AIM: raw = 'raw' if k == 'head' else ''; job.update({k + '_V': parts[k][raw + 'V'], k + '_F': parts[k][raw + 'F'], k + '_aim': AIM[k], k + '_soft': -1. if raw else 0.})   # 头里面（口腔、眼窝后面）看不到的先删
     V = parts['head']['rawV']; x, y, z = abs(V[:, 0]), V[:, 1] - 1.492, V[:, 2]; g = lambda a, b, c, r, s, t: np.exp(-(((x - a) / r) ** 2 + ((y - b) / s) ** 2 + ((z - c) / t) ** 2) ** 2)
-    job['head_keep'] = np.maximum.reduce([.42 * smooth(.04, .08, z) * smooth(-.02, .0, y) * smooth(.150, .130, y), .30 * smooth(.02, .05, y), .93 * g(.030, .104, .115, .021, .013, .03), .95 * g(0, .036, .125, .034, .012, .03), .35 * smooth(.115, .135, y), .62 * g(0, .064, .13, .022, .014, .03), .50 * g(.078, .09, .0, .014, .036, .03)])
+    job['head_trim'] = parts['head']['trim']; job['head_even'] = 1; job['head_keep'] = np.maximum.reduce([.36 * smooth(.04, .08, z) * smooth(-.02, .0, y) * smooth(.150, .130, y), .30 * smooth(.02, .05, y), .93 * g(.030, .104, .115, .021, .013, .03), .97 * g(0, .036, .125, .034, .013, .03), .60 * smooth(.110, .135, y), .62 * g(0, .064, .13, .022, .014, .03), .80 * g(.078, .085, .0, .016, .040, .03)])
+    V = parts['trunk']['V']; job['trunk_keep'] = .45 * smooth(.09, .13, abs(V[:, 0])) * smooth(1.24, 1.30, V[:, 1])
     V = parts['arm']['V']; job['arm_keep'] = smooth(.10, .02, np.linalg.norm(V - rig.JOINT[rig.B['fingL']], axis=1)) * .7
     a, b = os.path.join(work, 'thin-body-in.npz'), os.path.join(work, 'thin-body.npz'); np.savez(a, **job); os.environ.get('SKIP') or subprocess.run([blender, '-b', '-t', '2', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'thin.py'), '--', a, b], check=True)
     t = np.load(b); low = {}; files = ([], []); unit = lambda n: n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
     for lod in range(3):
         pack = []; full = []
         for k in AIM:
-            P, F = t[f'{k}_{lod}_V'].astype(float), t[f'{k}_{lod}_F']; F, o = code.order(F, len(P)); at = on[k](P[o]); H = at('V'); P = np.round(P[o] * UNIT) / UNIT; N = unit(at('N')); W = at('W'); W /= W.sum(1, keepdims=True); full.append((k, P, F, N, W)); ids, w = code.four(W); mark = nails(P, info) if k == 'arm' else at('eye') if k == 'head' else np.zeros(len(P))
+            P, F = t[f'{k}_{lod}_V'].astype(float), t[f'{k}_{lod}_F']; bad = (np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) * on[k](P)('N')[F].sum(1)).sum(1) < 0; F = np.where(bad[:, None], F[:, ::-1], F); print(k, lod, '翻回来', bad.sum())  # 减面时耳褶、唇缝里翻了的面：网站照面的朝向翻法线，不翻回来就是一块黑
+            F, o = code.order(F, len(P)); at = on[k](P[o]); H = at('V'); P = np.round(P[o] * UNIT) / UNIT; N = unit(at('N')); W = at('W')
+            W /= W.sum(1, keepdims=True); full.append((k, P, F, N, W)); ids, w = code.four(W); mark = nails(P, info) if k == 'arm' else at('eye') if k == 'head' else np.zeros(len(P))
             cols = [(np.round(P * UNIT), 'mid'), (np.round(N * 127), 'mid'), (np.round(mark * 63), 'same'), (ids, 'same'), (w, 'same')]
             if k == 'head':
                 for age in (35, 65): cols += [(np.round((at(f'V{age}') - H) * UNIT / 2), 'mid'), (np.round((unit(at(f'N{age}')) - N) * 24), 'mid')]
