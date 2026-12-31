@@ -1,6 +1,6 @@
 // 天上各处粗模的光影，前后同一个机位（#783）：每个景真的建出来，不走进寺。「前」从另一个工作树来，同一次 Chrome 里先后开两个网址。
-//   node scripts/shot.mjs <repo> "x" <out.png> "true" 5 scripts/shots/coarse-light.mjs <前的工作树> <地图,地图…> [pics] [cost]
-// pics：每个机位拍「前」「后」，有高精度件的再拍「细」。cost：每格毫秒，连画 8 格、量三次取中位数，前后轮流开两轮
+//   node scripts/shot.mjs <repo> "x" <out.png> "true" 5 scripts/shots/coarse-light.mjs <前的工作树> <地图,地图…> [pics|now] [cost]
+// now：只拍「后」（「前」拍过了，不会变）。pics：每个机位拍「前」「后」，有高精度件的再拍「细」。cost：每格毫秒，连画 8 格、量三次取中位数，前后紧挨着量；一个地图写两次就量两轮。电脑闲着的时候才量
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 import { HEAVY } from './cost.mjs';
 export const VIEWS = { // 眼、看哪里、fov；世界坐标
@@ -29,11 +29,11 @@ export default async function ({ ev, send, shot, sleep, port, repo, args: [base,
   const out = {};
   try {
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-    for (const map of list.split(',')) for (const [who, p] of [['was', 3961], ['now', port], ...(flags.includes('cost') ? [['was', 3961], ['now', port]] : [])]) {
-      const first = !out[map]?.[who]; await send('Page.navigate', { url: `http://127.0.0.1:${p}/none` }); await sleep(700); const hero = who === 'now' && first && flags.includes('pics') ? HERO[map] : null, r = (out[map] ??= {})[who] ??= { ms: [] };
+    for (const map of list.split(',')) for (const [who, p] of [['was', 3961], ['now', port]]) {
+      const first = !out[map]?.[who]; await send('Page.navigate', { url: `http://127.0.0.1:${p}/none` }); await sleep(700); const hero = who === 'now' && first && (flags.includes('pics') || flags.includes('now')) ? HERO[map] : null, r = (out[map] ??= {})[who] ??= { ms: [] };
       if (await ev('location.port') !== String(p)) throw new Error('没有换到 ' + p);
       const b = await ev(`(${page})(${JSON.stringify(map)},${JSON.stringify(hero)}).catch(e=>String(e.stack))`); if (typeof b !== 'number') { console.log(map, who, '建不起来', b); continue; } r.build = b; await ev(`cl.show(${JSON.stringify(VIEWS[map][0])},${under(VIEWS[map][0])})`); await sleep(500);
-      if (first && flags.includes('pics')) for (const [i, v] of VIEWS[map].entries()) { const q = await ev(`cl.show(${JSON.stringify(v)},${under(v)})`); if (q?.bad?.length || i === 0) console.log(map, who, i, JSON.stringify(q)); await shot(`${map}-${i}-${who}`); if (hero && i < 3) { const h = await ev(`cl.show(${JSON.stringify(v)},${under(v)},true)`); if (h?.bad?.length) console.log(JSON.stringify(h.bad)); await shot(`${map}-${i}-fine`); } }
+      if (first && (flags.includes('pics') || who === 'now' && flags.includes('now'))) for (const [i, v] of VIEWS[map].entries()) { const q = await ev(`cl.show(${JSON.stringify(v)},${under(v)})`); if (q?.bad?.length || i === 0) console.log(map, who, i, JSON.stringify(q)); await shot(`${map}-${i}-${who}`); if (hero && i < 3) { const h = await ev(`cl.show(${JSON.stringify(v)},${under(v)},true)`); if (h?.bad?.length) console.log(JSON.stringify(h.bad)); await shot(`${map}-${i}-fine`); } }
       if (flags.includes('cost')) { const { elevation } = await import(pathToFileURL(path.join(repo, `shared/${map}.js`))).catch(() => ({})), ms = []; for (const [x, z, yaw] of HEAVY[map]) { const y = elevation?.(x, z) ?? 0, v = [x + Math.sin(yaw) * 6.5, y + 2.6, z + Math.cos(yaw) * 6.5, x, y + 1.6, z, 55]; await ev(`cl.show(${JSON.stringify(v)},{x:${x},y:${y},z:${z}})`); ms.push(await ev('cl.cost()')); } r.ms.push(ms); }
       await ev('cl.r.dispose();cl.r.forceContextLoss()');
     }

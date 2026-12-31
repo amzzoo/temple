@@ -65,14 +65,22 @@ function occlusion(P, ground, most) {
     return sum / all;
   };
 }
+// 已经做好的模型（.bin）：只把凹处压暗，形体、顶点都不动。放在淡入以前做一次
+export function darken(g, { shade = .75, ground = null, voxels = 1.5e5, skip = () => false } = {}) {
+  const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, ix = g.index?.array, P = new Float32Array((ix?.length ?? p.count) * 3); for (let i = 0; i < P.length / 3; i++) { const v = ix ? ix[i] : i; P[i * 3] = p.getX(v); P[i * 3 + 1] = p.getY(v); P[i * 3 + 2] = p.getZ(v); }
+  const shut = occlusion(P, ground, Math.min(voxels, 4e4 + P.length * 13));
+  for (let i = 0; i < p.count; i++) if (!skip(i)) { const s = shut(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)), k = 1 - shade * Math.min(1, Math.max(0, s - .12) * 1.25); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
+  c.needsUpdate = true; return g;
+}
 // crease：两面夹角小于它就圆滑地接（度）；大于它的留住棱。shade：最暗处压掉几成。ground：地面的高（压暗底部），没有就 null。
 // pack: ['shine', 0, 2]：压暗不乘进颜色，藏进这个属性（原来的数要小于第三个数），着色器里用 finUnpack 解开（#783）。没过 polish 的照样读，就是不暗。
+// turned：三角形绕反了的也认（pack 都认）
 // refine：压暗在一条边的中间差得比这多，就把那条边切开；0 不切。颜色超过 1 的自己发光，不压；发光写在别的属性里的，用 glow: ['mat', 2] 说明是哪一个
 export const polish = (g, o) => atOnce(polishing(g, o));
-function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null, pack = null } = {}) {
+function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null, pack = null, turned = false } = {}) {
   const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, n = P.length / 9, N3 = n * 3, lim = Math.cos(crease * Math.PI / 180);
   const rest = Object.entries(src.attributes).filter(([k, a]) => !['position', 'normal', 'surface'].includes(k) && !a.isInstancedBufferAttribute).map(([k, a]) => ({ k, size: a.itemSize, a: a.array }));
-  const G = pack ? src.attributes.normal?.array : null, both = G && new Uint8Array(n); // 绕的方向和写的法线相反的（圆柱、花瓣常有）：法线照写的，压暗取两面里空旷的那一面，不然整根柱子都成了凹处
+  const G = pack || turned ? src.attributes.normal?.array : null, both = G && new Uint8Array(n); // 绕的方向和写的法线相反的（圆柱、花瓣常有）：法线照写的，压暗取两面里空旷的那一面，不然整根柱子都成了凹处
   // 每个角：同一点上、夹角不大的那些面，照面积平均。大面的法线几乎不动，倒角那一条就从一面匀到另一面
   const F = new Float32Array(N3), len = new Float32Array(n), turn = new Float32Array(N3), ids = new Int32Array(N3), next = new Int32Array(N3), first = new Int32Array(N3).fill(-1);
   const mask = roomy(N3 * 2) - 1, slot = new Int32Array(mask + 1).fill(-1), kx = new Int32Array(N3), ky = new Int32Array(N3), kz = new Int32Array(N3); let points = 0;
@@ -207,13 +215,13 @@ uniform sampler2D finTex; float finGold=0., finSilver=0., finRough=.4, finClear=
 float finOpen=1.;
 ${DETAIL_GLSL}
 ${CAST_GLSL}
-vec3 finCast(vec3 c,float high,float cloud){ float top=max(c.r,max(c.g,c.b));
+vec3 finCast(vec3 c,float high,float cloud){ float top=max(c.r,max(c.g,c.b)); cloud=mix(.5,cloud,.55); // 大块的深浅收一半，细的金边上才不会一段深一段浅
   c=mix(c*mix(1.12,1.31,finGold),top*FIN_GILT,.9*finGold*(1.-smoothstep(.08,.18,c.b/top))); // 太黄的才改色；已经照远看调好的（佛塔）只跟着提亮
-  return castGold(c,high*mix(.3,1.,smoothstep(.1,.75,finOpen)),cloud,finRough); }
+  return castGold(c,high*mix(mix(.3,.62,finSilver),1.,smoothstep(.1,.75,finOpen)),cloud,finRough); } // 银的凹处是灰的，不发黑
 // 映出来的天：地平线下是地上的暖光，天边一圈宫殿、树的暗影，遮住的地方映的是金自己
 vec3 finMirror(vec3 sky,vec3 R,float rough){ float w=.05+rough*.55, t=(R.y-.05)/(.10+rough*.3); return mix(FIN_EARTH,mix(vec3(.62,.40,.17),sky,smoothstep(.15,.7,finOpen)),smoothstep(-w,w,R.y))*(1.-.55*exp(-t*t)*(1.-rough*.6)); }
 // e：finMirror；amb：四周的光；lamp：灯的颜色；L：灯的方向
-vec3 finMetal(vec3 c,vec3 N,vec3 V,vec3 e,vec3 amb,vec3 lamp,vec3 L){ float h=max(dot(N,normalize(L+V)),0.), a=finRough*finRough+.02, fr=pow(1.-max(dot(N,V),0.),5.); a*=a; float d=h*h*(a-1.)+1., spec=min(a/(d*d)*.25,6.);
+vec3 finMetal(vec3 c,vec3 N,vec3 V,vec3 e,vec3 amb,vec3 lamp,vec3 L){ float o=mix(finOpen,1.,.35*finSilver), h=max(dot(N,normalize(L+V)),0.), a=finRough*finRough+.02, fr=pow(1.-max(dot(N,V),0.),5.); a*=a; float d=h*h*(a-1.)+1., spec=min(a/(d*d)*.25,6.);
   vec3 soft=mix(e,vec3(dot(e,vec3(.35,.45,.2))),.68); float to=max(dot(N,L),0.); spec*=smoothstep(0.,.45,to); lamp*=to*smoothstep(.15,.7,finOpen); return c*((soft*1.05+amb*.30)*finOpen+lamp*(.22+spec*.55))+fr*.25*(1.-finRough)*e*finOpen; }
 #endif
 vec2 finUV(vec3 p){ return vec2(p.x+.6*p.y,p.z+.8*p.y); }
@@ -261,7 +269,7 @@ export function single(geometry, material, dark, range, x = 0, y = 0, z = 0) {
 }
 
 // cast：压暗已经乘在颜色里、花纹的凹处也画成暗金的（忉利天），就照金色暗了多少当成凹处：亮的部分还原，暗的交给铸金那一套。朝天的面（地上的花纹）不算凹处
-const CAVE = `finFace=finN; { float top=max(diffuseColor.r,diffuseColor.g); finSort(diffuseColor.rgb); if(finGold>.5&&finLamp<=0.){ finOpen=max(clamp(top/.68,.12,1.),.85*smoothstep(.5,.9,finFace.y)); diffuseColor.rgb*=mix(1.,.68/max(top,.08),.8*step(top,.68)); } }`;
+const CAVE = `finFace=finN; { float top=max(diffuseColor.r,diffuseColor.g); finSort(diffuseColor.rgb); if(finGold>.5&&finLamp<=0.){ finOpen=max(clamp(top/.68,.12,1.),.85*smoothstep(.5,.9,finFace.y)); diffuseColor.rgb*=mix(1.,.68/max(top,.08),.8*step(top,.68)*(1.-smoothstep(.5,.9,finFace.y))); } }`;
 // 接到 three 自带的 MeshStandardMaterial 上；和别的 onBeforeCompile 可以叠着用（放在它们后面）
 export function dress(material, { low = false, bump = .11, glow = .16, tag = '', cast = false } = {}) {
   const before = material.onBeforeCompile, tex = finishTexture();

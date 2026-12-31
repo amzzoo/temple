@@ -6,7 +6,7 @@ import { POOLS, STAGES, buildSumeru, elevation } from '../shared/sumeru.js';
 import { seaGate } from './sea-gate.js';
 import { createFigures } from './figures.js';
 import { contacting, solidsOf } from './ground-shadow.js';
-import { environment, environmentStand } from './finish.js';
+import { darken, environment, environmentStand } from './finish.js';
 import { pacer } from './warm.js';
 import { GOLD, LANDINGS, LAPIS, RUBY, SHELL, RISER, S, SEA, SPOTS, groundGeometry, layout, ringsGeometry, shoreSand, unpackTight } from './sumeru-forms.js';
 import { SUN, birdMesh, cloudMesh, glowMesh, haloMesh, grain, jewelled, ringMaterial, rock, seaMesh, skyMesh } from './sumeru-look.js';
@@ -147,6 +147,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   // 由近到远，一批到了就先出一批：身边的栏、树、宫殿 → 山和树 → 山顶的城
   const parts = {}; [parts.kit, parts.city] = await near1; const top = S.summit.y1; let castle = null; signal?.throwIfAborted();
   await rest(); add(new T.Mesh(ringsGeometry(lowPower), ringMaterial(uniforms))).renderOrder = 3;
+  for (const [m, k, shade] of [['kit', 'wall', .7], ['kit', 'rail', .7], ['kit', 'gate', .7], ['kit', 'gateFar', .7], ['kit', 'podium', .7], ['city', 'royal', .55], ['city', 'royalFar', .55]]) { await rest(); darken(parts[m].get(k), { ground: 0, shade }); } // 檐下、栏脚、柱后压暗（#783）
   await rest(); field = createField(root); plant(field, parts, { jewel: lace, lace, lowPower, keep }); centre.set(1e9, 0, 0); // 影子照现在站的地方重排
   scene.onBeforeRender = (r, s, camera) => { field.update(camera, eye); castle?.update(camera.position); }; more?.();
   const [mountain, picture] = await far1; parts.mountain = mountain; rockMap.addEventListener('dispose', () => picture.close()); signal?.throwIfAborted();
