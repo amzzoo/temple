@@ -2,7 +2,7 @@ import {SCONCE,wallLamps} from './lamps.js'
 import * as T from '../vendor/three.module.min.js'
 const wood=0x70301d,edge=0xca813d,gold=0xf7c163
 export function hall(box,rod,lantern,ring,lamp,z){
- for(let i=0;i<6;i++)box([wood,edge,wood,0x99401d,gold,wood][i],0,[.085,.194,.313,.57,.877,.972][i],z-21.791,7.88,[.152,.052,.174,.52,.066,.082][i],.084)
+ for(let i=0;i<6;i++)box([wood,edge,wood,0x99401d,gold,wood][i],0,[.085,.194,.313,.57,.877,.972][i],z-21.791+i*.004,7.88,[.152,.052,.174,.52,.066,.082][i],.084)
  for(let i=-8;i<=8;i++)box(gold,i*.43,.585,z-21.73,.182,.182,.05,0,0,.785)
  // Woven runner only in the clear aisle between the two banks of cushions.
  for(let j=0;j<20;j++){
@@ -22,7 +22,7 @@ export function hall(box,rod,lantern,ring,lamp,z){
      box(edge,x+side*1.94,2.55,z-27.58,.057,4.64,.158)
      box(edge,x,2.56+side*2.25,z-27.57,3.86,.09,.14)
    }
-   if(j)for(let a=0;a<5;a++)box(a%2?wood:edge,x,2.56,z-27.55+a*.032,1.46-.275*a,1.46-.275*a,.08,0,0,Math.PI/4)
+   if(j)for(let a=0;a<5;a++)box(a%2?wood:edge,x,2.56,z-27.67+a*.032,1.46-.275*a,1.46-.275*a,.08,0,0,Math.PI/4)
  }
  for(let i=0;i<56;i++){
    const a=i*Math.PI/28
