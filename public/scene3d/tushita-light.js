@@ -161,7 +161,7 @@ export function materials(uniforms, low) {
       float rim=smoothstep(.955,1.03,e+(n2-.5)*.05+(n3-.5)*.02); c=mix(c,mix(${glsl(0xe3eef8)},${glsl(0xffffff)},n3),rim); k*=1.-rim; // 岛的边化进云里
       float shut=texture2D(foot,(p+vec2(256.))/512.).r; float under=exp(-pow(length(p-${at(TOWER)})/40.,4.));
       vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),3.),nl=max(dot(N,LAMP)*.75+.25,0.);
-      vec3 o=c*(around(N)+${glsl(0xfff0d8)}*nl*.60)*mix(vec3(1.),${glsl(0x8d8fae)},shut)*mix(vec3(1.),${glsl(0xc2c4f4)},under*.6)+c*gloss;
+      vec3 o=c*(around(N)+${glsl(0xfff0d8)}*nl*.60)*mix(vec3(1.),${glsl(0x6b6e92)},shut)*mix(vec3(1.),${glsl(0xc2c4f4)},under*.6)+c*gloss;
       float kk=k*(.10+.62*fr)*(1.-shut*.7); if(kk>.012){ vec4 s=echo(wpos,R); o=mix(o,mix(heaven(R),s.rgb,s.a*.85)*mix(vec3(1.),c,.45),kk); }
       #ifndef FIN_LOW
         { vec3 d=normalize(wpos-cameraPosition); d.y=abs(d.y); vec2 q=peek.xz-p; float l=dot(d.xz,d.xz)+1e-5,t=max(0.,dot(q,d.xz)/l),y=t*d.y,w=length(q-d.xz*t); o=mix(o,o*vec3(.72,.42,.30),peek.w*k*(1.-smoothstep(.16,.34,w))*(1.-smoothstep(1.2,1.7,y))*.55); } // 宝地照见访客淡淡的身影

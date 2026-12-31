@@ -72,6 +72,7 @@ export const polish = (g, o) => atOnce(polishing(g, o));
 function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, shortest = .7, voxels = 3e5, glow = null, pack = null } = {}) {
   const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, n = P.length / 9, N3 = n * 3, lim = Math.cos(crease * Math.PI / 180);
   const rest = Object.entries(src.attributes).filter(([k, a]) => !['position', 'normal', 'surface'].includes(k) && !a.isInstancedBufferAttribute).map(([k, a]) => ({ k, size: a.itemSize, a: a.array }));
+  const G = pack ? src.attributes.normal?.array : null, both = G && new Uint8Array(n); // 绕的方向和写的法线相反的（圆柱、花瓣常有）：法线照写的，压暗取两面里空旷的那一面，不然整根柱子都成了凹处
   // 每个角：同一点上、夹角不大的那些面，照面积平均。大面的法线几乎不动，倒角那一条就从一面匀到另一面
   const F = new Float32Array(N3), len = new Float32Array(n), turn = new Float32Array(N3), ids = new Int32Array(N3), next = new Int32Array(N3), first = new Int32Array(N3).fill(-1);
   const mask = roomy(N3 * 2) - 1, slot = new Int32Array(mask + 1).fill(-1), kx = new Int32Array(N3), ky = new Int32Array(N3), kz = new Int32Array(N3); let points = 0;
@@ -83,7 +84,7 @@ function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, 
   }
   for (let t = 0; t < n; t++) {
     const o = t * 9, ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2], wx = vx - ux, wy = vy - uy, wz = vz - uz;
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1e-12; F[t * 3] = x; F[t * 3 + 1] = y; F[t * 3 + 2] = z; len[t] = l;
+    let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.sqrt(x * x + y * y + z * z) || 1e-12; if (G && (G[o] + G[o + 3] + G[o + 6]) * x + (G[o + 1] + G[o + 4] + G[o + 7]) * y + (G[o + 2] + G[o + 5] + G[o + 8]) * z < 0) { x = -x; y = -y; z = -z; both[t] = 1; } F[t * 3] = x; F[t * 3 + 1] = y; F[t * 3 + 2] = z; len[t] = l;
     const a = Math.atan2(l, ux * vx + uy * vy + uz * vz), b = Math.atan2(l, -(ux * wx + uy * wy + uz * wz)); turn[t * 3] = a; turn[t * 3 + 1] = b; turn[t * 3 + 2] = Math.max(0, Math.PI - a - b); // 每个角张多大：四角面切成两个三角形时，两边算得一样重
   }
   yield; const N = new Float32Array(N3 * 3);
@@ -106,7 +107,7 @@ function* polishing(g, { crease = 57, shade = .78, ground = null, refine = .15, 
       for (let i = 0, o = v * E, p = c * E; i < E; i++) if (Math.abs(ve[o + i] - X[p + i]) > .002) continue find; return v;
     }
     const v = many++; vp[v * 3] = P[c * 3]; vp[v * 3 + 1] = P[c * 3 + 1]; vp[v * 3 + 2] = P[c * 3 + 2]; vn[v * 3] = x; vn[v * 3 + 1] = y; vn[v * 3 + 2] = z; for (let i = 0; i < E; i++) ve[v * E + i] = X[c * E + i];
-    vs[v] = s >= 0 || !shut ? Math.max(0, s) : shut(P[c * 3], P[c * 3 + 1], P[c * 3 + 2], x, y, z); mate[v] = head[q]; head[q] = v; return v;
+    if (s < 0 && shut) { s = shut(P[c * 3], P[c * 3 + 1], P[c * 3 + 2], x, y, z); if (both?.[(c / 3) | 0]) s = Math.min(s, shut(P[c * 3], P[c * 3 + 1], P[c * 3 + 2], -x, -y, -z)); } vs[v] = Math.max(0, s); mate[v] = head[q]; head[q] = v; return v;
   };
   const deep = shut && refine ? 5 : 0, short = shortest * shortest;
   let edges = 0, room = deep ? 4096 : 1, ea = new Int32Array(room).fill(-1), eb = new Int32Array(room), em = new Int32Array(room); // 切过、量过的边
@@ -184,7 +185,7 @@ export function fineTexture(n = 256) {
 // 一次取样顾到各个朝向：三个轴斜着投到同一张图上，不用三面各取一次
 //   #define FIN_CAST：金银照铸出来的样子（#783），和高精度件（carve-material.js）同一套算法，远近换的时候颜色接得上。要有 finFine（fineTexture()）。
 //     先把 finOpen 填好（1 空旷 … 0 凹处），finTone 回传的金色就已经有深有浅；再用 finMetal 上光，天要先过 finMirror。FIN_GILT 是金的底色，FIN_EARTH 是地上映回来的光
-export const FIN_UNPACK = 'float finUnpack(inout float v,float s){ float k=floor(v/s+.001); v-=k*s; return 1.-k/127.; }\n'; // 顶点着色器用：polish 的 pack 藏进去的压暗
+export const FIN_UNPACK = 'float finUnpack(inout float v,float s){ float k=floor(v/s+.001); v-=k*s; k=1.-k/127.; return k*mix(.55,1.,smoothstep(.3,.95,k)); }\n'; // 顶点着色器用：polish 的 pack 藏进去的压暗。空旷的照旧，檐下、柱后、龛里再沉一档
 // 铸金：和 carve-material.js 的 castGold 同一条。cav 高低（0 凹处，1 最高），cloud 低频的云；凹处深褐、铸面微粗、棱上磨亮
 export const CAST_GLSL = `vec3 castGold(vec3 c,float cav,float cloud,out float rough){ float patina=smoothstep(.3,.7,cloud), burn=smoothstep(.42,.8,cav)*(.45+.75*patina), k=clamp(smoothstep(.1,.62,cav)*(.66+.44*patina)+.35*burn,0.,1.);
   rough=mix(.62,.22,burn); return pow(max(c,vec3(.001)),vec3(1.45-.45*k))*mix(.30,1.12,k); }`;
@@ -217,7 +218,7 @@ vec3 finMetal(vec3 c,vec3 N,vec3 V,vec3 e,vec3 amb,vec3 lamp,vec3 L){ float h=ma
 #endif
 vec2 finUV(vec3 p){ return vec2(p.x+.6*p.y,p.z+.8*p.y); }
 void finSort(vec3 c){ vec3 q=c/max(max(c.r,c.g),max(c.b,.001));
-  finGold=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)); finSilver=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.22,.3,q.b-q.r))*smoothstep(-.1,-.02,q.g-q.r); } // 紫的、偏青的是宝，不是银
+  finGold=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)); finSilver=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.26,.32,q.b-q.r))*smoothstep(-.1,-.02,q.g-q.r); } // 紫的、偏青的是宝，不是银
 vec3 finTone(vec3 c,vec3 p){
   finSort(c); vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
   #ifndef FIN_LOW
@@ -259,8 +260,8 @@ export function single(geometry, material, dark, range, x = 0, y = 0, z = 0) {
   m.setMatrixAt(0, new T.Matrix4().makeTranslation(off, 0, 0)); m.position.set(x - off, y, z); return m;
 }
 
-// cast：压暗已经乘在颜色里、花纹的凹处也画成暗金的（忉利天），就照金色暗了多少当成凹处：亮的部分还原，暗的交给铸金那一套
-const CAVE = `finFace=finN; { float top=max(diffuseColor.r,diffuseColor.g); finSort(diffuseColor.rgb); if(finGold>.5&&finLamp<=0.){ finOpen=clamp(top/.68,.12,1.); diffuseColor.rgb*=mix(1.,.68/max(top,.08),.8*step(top,.68)); } }`;
+// cast：压暗已经乘在颜色里、花纹的凹处也画成暗金的（忉利天），就照金色暗了多少当成凹处：亮的部分还原，暗的交给铸金那一套。朝天的面（地上的花纹）不算凹处
+const CAVE = `finFace=finN; { float top=max(diffuseColor.r,diffuseColor.g); finSort(diffuseColor.rgb); if(finGold>.5&&finLamp<=0.){ finOpen=max(clamp(top/.68,.12,1.),.85*smoothstep(.5,.9,finFace.y)); diffuseColor.rgb*=mix(1.,.68/max(top,.08),.8*step(top,.68)); } }`;
 // 接到 three 自带的 MeshStandardMaterial 上；和别的 onBeforeCompile 可以叠着用（放在它们后面）
 export function dress(material, { low = false, bump = .11, glow = .16, tag = '', cast = false } = {}) {
   const before = material.onBeforeCompile, tex = finishTexture();

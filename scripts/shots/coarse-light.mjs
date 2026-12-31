@@ -5,7 +5,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { HEAVY } from './cost.mjs';
 export const VIEWS = { // 眼、看哪里、fov；世界坐标
   trayastrimsa: [[8, 3, -12, 0, 16, -60, 60], [47, 5, 92, 47, 14, 60, 60], [3.2, 2.2, 23, 0, 7, 0, 60], [0, 5, 212, 0, 20, 127, 60]],
-  sumeru: [[0, 4, 34, 0, 12, -20, 60], [6, 19, -66, 0, 36, -118, 60]],
+  sumeru: [[0, 1.9, 16, 0, 9, -30, 60], [7, 17.8, -62, 0, 25, -95, 60], [2, 62.4, -209, 0, 68, -232, 60]],
   naga: [[-7, -43.5, -198, 0, -43, -213, 55], [-5.6, -40.3, -199.8, 0, -41, -213, 48], [9, -44, -160, 0, -36, -185, 60]],
   tushita: [[66, 3, 60, 56, 6, 42, 55], [112, 12, 40, 142, 17, 2, 50], [57, 2.6, 52, 56, 5.4, 42, 55]],
   nirmanarati: [[25, 4, -38, -12, 34, -96, 55], [-4, 2.5, -76, -14, 9, -104, 60]],
@@ -23,6 +23,7 @@ const page = async (map, hero) => {
     cost() { let t = performance.now(); do { this.draw(); wait(); } while (performance.now() - t < 450); const a = []; for (let k = 0; k < 3; k++) { t = performance.now(); for (let i = 0; i < 8; i++) this.draw(); wait(); a.push((performance.now() - t) / 8); } return +a.sort((x, y) => x - y)[1].toFixed(2); } };
   return built;
 };
+const under = (v) => `{x:${v[0]},y:${v[1] - 1.6},z:${v[2]}}`; // 人站在镜头下面：远近粗细照他换；不给就近的远的一起画，面数会多报
 export default async function ({ ev, send, shot, sleep, port, repo, args: [base, list, ...flags] }) {
   const serve = http.createServer((q, s) => { const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(base, u.startsWith('/shared/') ? '' : 'public', u); fs.readFile(f, (e, d) => { s.writeHead(e && u !== '/none' ? 404 : 200, { 'content-type': u === '/none' ? 'text/html' : TYPES[f.split('.').pop()] ?? 'application/octet-stream' }); s.end(e ? 'x' : d); }); }); await new Promise((ok) => serve.listen(3961, '127.0.0.1', ok));
   const out = {};
@@ -31,8 +32,8 @@ export default async function ({ ev, send, shot, sleep, port, repo, args: [base,
     for (const map of list.split(',')) for (const [who, p] of [['was', 3961], ['now', port], ...(flags.includes('cost') ? [['was', 3961], ['now', port]] : [])]) {
       const first = !out[map]?.[who]; await send('Page.navigate', { url: `http://127.0.0.1:${p}/none` }); await sleep(700); const hero = who === 'now' && first && flags.includes('pics') ? HERO[map] : null, r = (out[map] ??= {})[who] ??= { ms: [] };
       if (await ev('location.port') !== String(p)) throw new Error('没有换到 ' + p);
-      const b = await ev(`(${page})(${JSON.stringify(map)},${JSON.stringify(hero)}).catch(e=>String(e.stack))`); if (typeof b !== 'number') { console.log(map, who, '建不起来', b); continue; } r.build = b; await ev(`cl.show(${JSON.stringify(VIEWS[map][0])},null)`); await sleep(500);
-      if (first && flags.includes('pics')) for (const [i, v] of VIEWS[map].entries()) { const q = await ev(`cl.show(${JSON.stringify(v)},null)`); if (q?.bad?.length || i === 0) console.log(map, who, i, JSON.stringify(q)); await shot(`${map}-${i}-${who}`); if (hero && i < 3) { const h = await ev(`cl.show(${JSON.stringify(v)},null,true)`); if (h?.bad?.length) console.log(JSON.stringify(h.bad)); await shot(`${map}-${i}-fine`); } }
+      const b = await ev(`(${page})(${JSON.stringify(map)},${JSON.stringify(hero)}).catch(e=>String(e.stack))`); if (typeof b !== 'number') { console.log(map, who, '建不起来', b); continue; } r.build = b; await ev(`cl.show(${JSON.stringify(VIEWS[map][0])},${under(VIEWS[map][0])})`); await sleep(500);
+      if (first && flags.includes('pics')) for (const [i, v] of VIEWS[map].entries()) { const q = await ev(`cl.show(${JSON.stringify(v)},${under(v)})`); if (q?.bad?.length || i === 0) console.log(map, who, i, JSON.stringify(q)); await shot(`${map}-${i}-${who}`); if (hero && i < 3) { const h = await ev(`cl.show(${JSON.stringify(v)},${under(v)},true)`); if (h?.bad?.length) console.log(JSON.stringify(h.bad)); await shot(`${map}-${i}-fine`); } }
       if (flags.includes('cost')) { const { elevation } = await import(pathToFileURL(path.join(repo, `shared/${map}.js`))).catch(() => ({})), ms = []; for (const [x, z, yaw] of HEAVY[map]) { const y = elevation?.(x, z) ?? 0, v = [x + Math.sin(yaw) * 6.5, y + 2.6, z + Math.cos(yaw) * 6.5, x, y + 1.6, z, 55]; await ev(`cl.show(${JSON.stringify(v)},{x:${x},y:${y},z:${z}})`); ms.push(await ev('cl.cost()')); } r.ms.push(ms); }
       await ev('cl.r.dispose();cl.r.forceContextLoss()');
     }

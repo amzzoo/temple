@@ -222,8 +222,8 @@ ${WATER}${LIGHT}
         if(vK.y>0.) tone*=mix(1.,.72+.5*smoothstep(-.6,.6,sin(cloud*26.+fuv.y*1.2+b.r*3.)),vK.y*.75);                                    // 玛瑙、赤珠的层纹
         if(vK.z>0.) tone=mix(tone,vc*(.77+.33*cloud)*(1.-vein*vec3(.27,.18,.12))*(.93+.28*abs(fract(vec3(0.,.33,.67)+cloud*2.4+b.r*.64)-.5)),vK.z); // 砗磲、白玉：淡纹，一点虹光
         float rough=.16+.2*b.r+.1*vein;
-        if(kind>.01){ float r_, top=max(vc.r,max(vc.g,vc.b)), warm=vK.w*(1.-vK.x)*step(vc.b,vc.r*.5); vec3 m=mix(mix(vc,top*vec3(1.08,.54,.13),.85*warm),${v3(.90, .50, .13)},gild); // 金：凹处深褐、棱上磨亮（finish.js 的 castGold）；有浮雕的照浮雕的高低
-          tone=mix(tone,castGold(m*.96,vU.y>=0.?mix(b.r,t.b,.75):b.r,cloud,r_),kind); rough=mix(rough,r_*.62,kind); }
+        if(kind>.01){ float r_, top=max(vc.r,max(vc.g,vc.b)), warm=vK.w*(1.-vK.x)*step(vc.b,vc.r*.5); float op=mix(1.,clamp(top*1.25,0.,1.),warm*(1.-gild)); vec3 m=mix(mix(vc,mix(top,.8,.75)*vec3(1.08,.54,.13),.85*warm),${v3(.90, .50, .13)},gild); // 金：凹处深褐、棱上磨亮（finish.js 的 castGold）；有浮雕的照浮雕的高低
+          tone=mix(tone,castGold(m*.96,(vU.y>=0.?mix(b.r,t.b,.75):b.r)*mix(.25,1.,smoothstep(.25,.9,op)),cloud,r_),kind); rough=mix(rough,r_*.62,kind); }
         tone*=shade;
         N=normalize(N-bend*((.06+.2*metal)*(1.-leaf)));
         Place s; s.fire=vD; s.way=vW;
