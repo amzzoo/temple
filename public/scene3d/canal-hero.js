@@ -1,6 +1,7 @@
 // 静山寺 · 兜率天八色琉璃渠、四门外涌水的宝花走近时换上的高精度件（#783 第 13 件）。形体 canal-carve.js（worker 里算），材质 canal-material.js。接线照 docs/sutra/places/tushita.md「高精度的渠和宝花」。
 //   REACHES：八条渠切成一段一段；BLOOMS：四朵宝花。都是 hero.js 要的 spots。
 //   loadFar(T, { uniforms, fade, made }) → { meshes, dispose }：远处的八条渠，两次画完，替掉场景的 curbs、curb-beads（原来的外头是断开的，宽也对不上）；原来的 water 留着，中间的池、平桥底下还要它，别处压在新的水面底下；进场就加，一直在，近的换上时照 fade 淡出。
+//   tuck(geometry)：原来的 water 要先过一次，收掉渠头外面的一个角。
 //   load(T, { low, slots, uniforms, fade, made }) → 近的渠：两次画完（几段一起、半圆的外头）。
 //   loadBloom(T, { … }) → 宝花：三次画完（花、水、随水下来的小宝花）。替 gate-flowers；原来的水帘 falls、池 fall-ponds 留着。
 //   uniforms：场景共用的 peek、clock；made：worker 里先算好的 carve(low)；fade：hero.js 的交叠。
@@ -27,6 +28,8 @@ function crowd(T, name, p, n, material, extra) { const g = shape(T, p), lots = O
 const sent = ({ m, lots }) => { m.instanceMatrix.needsUpdate = true; for (const a of Object.values(lots)) a.needsUpdate = true; };
 const drop = (all) => { for (const { m } of all) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } };
 
+// 场景原来的 water（canals 的几何）最外面那一排是斜着切的，有一个角伸出新的渠头：收到渠的正中去
+export function tuck(g) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) - TOWER.x, z = p.getZ(i) - TOWER.z; if (hypot(x, z) < CANAL.to - .5) continue; const k = Math.round((Math.atan2(z, x) - canalAngle(0, CANAL.to)) / TAU * CANAL.n), [a, b] = at(k, CANAL.to); p.setX(i, a); p.setZ(i, b); } p.needsUpdate = true; return g; }
 export const loadFar = (T, o = {}) => { const k = load(T, { ...o, slots: REACHES.length, far: true }); k.place(REACHES); for (const m of k.meshes) m.frustumCulled = false; return k; };
 export function load(T, { low = false, slots = 4, uniforms = {}, fade = null, made = carve(low), far = false } = {}) {
   const paint = canalMaterial(T, { uniforms, fade, far }), lots = [['aFrom', 4], ['aTo', 4], ['aRun', 4]], ends = far ? CANAL.n : 2, all = (far ? [['far', slots], ['farBay', ends]] : [['reach', slots], ['bay', ends]]).map(([k, n]) => crowd(T, `canal-${far ? '' : 'hero-'}${k}`, made.parts[k], n, paint, lots)), M = new T.Matrix4();

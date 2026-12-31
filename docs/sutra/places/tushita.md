@@ -263,6 +263,7 @@
 
 ```js
 const C = await import('./canal-hero.js'), far = C.loadFar(T, { uniforms: own, fade }); scene.add(...far.meshes); // 不再放 curbs、curb-beads
+C.tuck(water.geometry); // 原来的水最外面是斜着切的，有一个角伸出渠头，收回来
 // 渠：spots = C.REACHES，near 约 10 米，slots 3；远的那一段照圈淡出
 load: async ({ tier, slots, uniforms, away }) => { const low = tier !== 'hero'; return C.load(T, { low, slots, uniforms: own, fade: fading(uniforms), made: await away(...C.WORK, low) }); }
 // 宝花：spots = C.BLOOMS，near 约 40 米，slots 1，换掉 gate-flowers、gate-flowers-far；水帘 falls、池 fall-ponds 留着
@@ -272,4 +273,10 @@ load: async ({ tier, slots, uniforms, away }) => { const low = tier !== 'hero'; 
 - **面数上限要先谈**：全场上限 32 万，走得到的地方里最多的一处已有 309,884（没有连进出口的光和自己），3 段渠加外头的半圆约 4.6 万，放不进去。要么高精度件另算上限，要么先收别处。
 - 渠段的中心点是那一段的正中，`hero.js` 照中心判在不在圈里；一段 8 米，圈不要小于 8 米。
 
-看图：`node scripts/shot.mjs <仓库> "x" <图.png> "true" 5 scripts/shots/hero-canal.mjs tushita`。@@T@@
+看图：`node scripts/shot.mjs <仓库> "x" <图.png> "true" 5 scripts/shots/hero-canal.mjs tushita`。左边原来、右边高精度，由上到下是渠边、顺着渠看、宝花、从下看水：
+
+![左边现在的，右边走近时换上的](img/hero-canal.jpg)
+
+- **平均色**（devbox 的 Chrome，新除以旧）：近的渠和新的远渠差不到 15%，多数在 10% 以内；和原来的渠比暗 0–18%。宝花对原来的，粉 .99/1.04/.91，白 .91/.90/.81，淡金 1.31/1.12/.73，淡青 1.12/1.05/.92，原来的 `gate-flowers` 换档前要照这个倍数调一下颜色。
+- **每格多花**（devbox 的 Iris Xe，1280×720，同一次里比；平常的 3 段渠、1 朵宝花）：渠边 1.1 毫秒，顺着渠 0.7，渠头 1.2，看宝花 1.3，**从下看水帘 1.6**（稍过 1.5）。手机没有实机量。
+- 渠头露出的水角（`tuck`）是拍完以后才修的，只用本机预览和测试看过，没有再开 Chrome。

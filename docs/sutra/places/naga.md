@@ -182,4 +182,9 @@ fragmentShader = `uniform sampler2D wave, grain; uniform float clock; varying ve
 
 **接法**：`spots = Y.SPOTS`（`boxes` 用 `Y.BOXES`），slots 1；`Y.load(T, { air: WATER, low, slots, uniforms: own, fade: fading(uniforms), made: await away(...Y.WORK, low) })`。换掉 `tree`、`blossom`；`naga-cull.js` 会把它们换成 `tree-cut`、`blossom-cut`，这两件也要一起收。
 
-看图：`node scripts/shot.mjs <仓库> "x" <图.png> "true" 5 scripts/shots/hero-canal.mjs naga`。@@N@@
+看图：`node scripts/shot.mjs <仓库> "x" <图.png> "true" 5 scripts/shots/hero-canal.mjs naga`。左边原来、右边高精度：
+
+![左边现在的，右边走近时换上的](img/hero-siyi.jpg)
+
+- **平均色**（新除以旧）：花 1.16/1.17/1.13；枝干 1.40/1.96/2.60（原来的干近乎黑褐，新的皮发银）。换档前把原来的 `tree`、`blossom` 照这个倍数调，不然换的时候干会变浅。
+- **每格多花**（devbox 的 Iris Xe，1280×720，同一次里比）：全景 1.2 毫秒，树下仰看 0.8，看树干 0；**飞到花跟前、花占满画面时 2.4**（两次量都是），超过 1.5。要压下来就在那时用手机那一档。手机没有实机量。
