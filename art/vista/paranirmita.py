@@ -12,7 +12,8 @@ argv = sys.argv[sys.argv.index('--') + 1:]; out = argv[0]; spp = int(argv[1]) if
 os.makedirs(out, exist_ok=True); K.materials(); S.gpu(spp); S.sky(); scene = bpy.context.scene
 for e, c in zip(sorted(scene.world.node_tree.nodes['Color Ramp'].color_ramp.elements, key=lambda e: e.position), ((.62, .42, .32), (.95, .76, .56), (1., .88, .72), (.55, .58, .80), (.16, .22, .50))): e.color = (*c, 1)  # 天边暖金，往上淡紫，天顶紫绀
 for n, h, kw in (('ivory', 0xf6ead4, dict(rough=.45, sss=.15, vary=.1, coat=.2)), ('indigo', 0x24336c, dict(rough=.45, coat=.15, vary=.2)), ('maga', 0xb97a5e, dict(rough=.4, coat=.4, vary=.14)), ('rose', 0xe0b09a, dict(rough=.45, coat=.2, vary=.12)), ('crimson', 0xa23a4c, dict(rough=.35, coat=.5)), ('glow', 0xffdca6, dict(rough=.5, glow=1.5, glow_hex=0xffc47c)),
-                 ('green', 0x3f6b48, dict(rough=.6, vary=.4, scale=.9)), ('green2', 0x587f4a, dict(rough=.6, vary=.4, scale=.9)), ('bark', 0x7a5236, dict(rough=.8)), ('dusk', 0x6a6488, dict(rough=.6, vary=.1)), ('dusk2', 0x8d7f9a, dict(rough=.6, vary=.1)), ('dusklamp', 0xe0b090, dict(glow=.5, glow_hex=0xd09a78))): K.material(n, h, **kw)
+                 ('green', 0x3f6b48, dict(rough=.6, vary=.4, scale=.9)), ('green2', 0x587f4a, dict(rough=.6, vary=.4, scale=.9)), ('bark', 0x7a5236, dict(rough=.8)), ('dusk', 0x6a6488, dict(rough=.6, vary=.1)), ('dusk2', 0x8d7f9a, dict(rough=.6, vary=.1)), ('dusklamp', 0xe0b090, dict(glow=.5, glow_hex=0xd09a78)),
+                 ('crag', 0x9a8ca0, dict(rough=.6, vary=.3, scale=.06)), ('crag2', 0x7f93ab, dict(rough=.55, vary=.3, scale=.06)), ('crag3', 0xa98f8a, dict(rough=.55, vary=.3, scale=.06)), ('mirror', 0x86abc4, dict(rough=.36, coat=.3, vary=.3, scale=.035)), ('mirror2', 0xbf9ea6, dict(rough=.36, coat=.3, vary=.3, scale=.035))): K.material(n, h, **kw)
 Mesh, SPEC, TUCK = K.Mesh, K.SPEC, .42
 
 def arch(half, y0, y1, top, n=14, tuck=TUCK):  # 和网页的 arch() 同一条线
@@ -128,12 +129,34 @@ def mara():  # 魔天宫：很高很远的一个影子，七重墙一重比一�
         for s in (-1, 1): m.box(s * hx - 1.4, i * 4 - .6, -2, s * hx + 1.4, i * 4 + 2, z1 + 2, 'dusk'); m.lathe(s * hx, i * 4 + .7, [(1.6, z1 + 2), (1.5, z1 + 3), (.8, z1 + 4), (.1, z1 + 5.4)], 'dusk2', 12)
         a = arch(1.5, -2, 1, z1 - 1.6, 8); n = len(a) // 2; m.grid(np.stack([np.stack([a[:n + 1, 0], np.full(n + 1, i * 4 - .1), a[:n + 1, 1]], -1), np.stack([-a[:n + 1, 0], np.full(n + 1, i * 4 - .1), a[:n + 1, 1]], -1)]), 'dusklamp', False)
     dome(m, 0, 30, 22, 5, 'dusk2', 24); m.lathe(0, 30, [(1, 28), (.6, 30), (.05, 34)], 'dusk', 8); return m.done('mara')
+def prism(m, x, y, r, z0, z1, mat, rng, n=6, long=1.):  # 一根多面的石柱，顶上斜切：阿旃陀壁画里的山就是这样一块块方棱的石头叠起来
+    a = np.arange(n) / n * 2 * math.pi + rng.uniform(0, 1); q = rng.uniform(.88, 1.1, n); X, Y = np.cos(a) * r * q * long, np.sin(a) * r * q; t = rng.uniform(-.6, .6); c = r * rng.uniform(.5, 1.5)
+    rows = [np.stack([x + X * k, y + Y * k, np.full(n, z0) if h is None else z1 + X * t - h], -1) for k, h in ((1.1, None), (.96, c * 1.5), (.5, 0.))]; v = np.concatenate(rows + [[[x, y, z1 + c * .2]]])
+    f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(2) for i in range(n)] + [(2 * n + i, 2 * n + (i + 1) % n, 3 * n, 3 * n) for i in range(n)]; m.raw(v, f, mat)
+def peak(name, seed, tops, wall, face):
+    """宝壁山峰：正法念处经卷四十六「寶壁山峯皆在中現」。经文没有写样子，山形、宝壁的大小都是设计。
+    tops：一座座峰 [横的位置, 高, 半宽]；wall：朝里切平磨亮的一面 [左, 右, 顶]"""
+    m = Mesh(); rng = np.random.default_rng(seed); SPEC[name] = [['relief', wall[0], wall[1], wall[2]]]; high = lambda x: max(h * max(0, 1 - (abs(x - c) / w) ** 1.5) for c, h, w in tops)
+    for y in np.arange(62, 4, -5):  # 一排排往后退、往上高
+        k = min(1, .30 + .7 * (y / 50) ** .8)
+        for x in np.arange(-100, 100, 5.):
+            x, d, r = x + rng.uniform(-3, 3), y + rng.uniform(-3, 3), rng.uniform(2.6, 7); h = high(x) * k * rng.uniform(.7, 1.08)
+            if h > 5 and abs(x) + r < 98 and not (d < 14 and wall[0] - 3 < x < wall[1] + 3): prism(m, x, d, r, -4, h, ('crag', 'crag', 'crag2', 'crag3')[rng.integers(4)], rng, int(rng.integers(5, 8)), rng.uniform(.9, 1.5))
+    x0, x1, z1 = wall; n = 9; xs = np.linspace(x0, x1, n); u = (xs - x0) / (x1 - x0); top = z1 * np.interp(u, [0, .16, .55, .74, 1], [.70, .90, 1, .86, .80]); zs = np.linspace(0, 1, 15)  # 宝壁：极浅的弧，天光在上面慢慢变
+    P = np.stack([np.stack([xs, -1.2 + 2.6 * (2 * u - 1) ** 2 + 2. * z ** 2, -4 + (top + 4) * z], -1) for z in zs]); m.grid(P, face, True); back = P[-1] + [0, 14, -1]; m.grid(np.stack([P[-1], back]), 'crag3', False)
+    for i in range(n - 1): m.tube([tuple(P[-1][i]), tuple(P[-1][i + 1])], .5, 'gold', 5)
+    for e, s in ((0, -1), (-1, 1)): prism(m, xs[e] + s * 4.5, 5, 6.5, -4, top[e] * .82, 'crag3', rng, 6); prism(m, xs[e] + s * 12, 6, 6, -4, top[e] * .5, 'crag', rng, 6)
+    for _ in range(34):  # 山脚的小树
+        x, d = rng.uniform(-88, 88), rng.uniform(-6, 2); s = rng.uniform(1.4, 3.6)
+        if high(x) > 14: m.lathe(x, d, [(.2, -3), (s, s * .5), (s * 1.05, s * 1.2), (s * .6, s * 1.9), (.1, s * 2.3)], 'green' if rng.random() < .5 else 'green2', 9)
+    return m.done(name)
 def lawn(c):  # 花地：和近处一样的颜色，从上往下看
     m = Mesh(); m.box(-20, -20, -1, 20, 20, 0, 'green'); rng = np.random.default_rng(4); K.place(c, m.done('lawn'), 0, 0, 0); f = Mesh(); cols = ('ivory', 'crimson', 'gold2', 'rose', 'indigo')
     for i in range(5200): x, y = rng.uniform(-20, 20, 2); s = rng.uniform(.18, .42); f.lathe(x, y, [(.02, 0), (s, .22), (s * .3, .34)], cols[int((y + 20 + 1.6 * abs(math.cos(x * .32))) / 4) % 5 if rng.random() < .75 else int(rng.integers(0, 5))], 6)
     K.place(c, f.done('beds'), 0, 0, 0)
 one = lambda me: lambda c: K.place(c, me(), 0, 0, 0)
 JOBS = dict(palace=[one(palace), 30, -.5, 66, 16], chapel=[one(chapel), 13.5, -.5, 31, 19], stupa=[one(stupa), 20.6, -.5, 47, 16], tower=[one(tower), 13.6, -.5, 73, 15], arcade=[one(arcade), 15, 0, 28, 20], mara=[one(mara), 31, 0, 35, 7], lawn=[lawn, 20, 0, 40, 9, 'u'],
+            peak0=[one(lambda: peak('peak0', 11, [(-8, 121, 46), (44, 84, 40), (-58, 70, 36)], (-30, 22, 88), 'mirror')), 100, 0, 126, 3.1], peak1=[one(lambda: peak('peak1', 23, [(26, 112, 42), (-34, 96, 40), (74, 52, 24)], (2, 48, 84), 'mirror2')), 100, 0, 126, 3.1],
             tree0=[one(lambda: K.tree('tree0', 'green', 'bark', 3, 5200, .3)), 4.7, 0, 9, 24], tree1=[one(lambda: K.tree('tree1', 'green2', 'bark', 5, 5200, .3)), 4.7, 0, 9, 24])
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); cam.data.type = 'ORTHO'; cam.data.clip_end = 2000; scene.collection.objects.link(cam); scene.camera = cam
 floor = Mesh(); floor.box(-400, -400, -2, 400, 400, -.02, 'rose'); floor = K.place(scene.collection, floor.done('floor'), 0, 0, 0); floor.visible_camera = False

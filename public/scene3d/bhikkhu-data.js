@@ -45,6 +45,11 @@ export function readDress(buffer) {
   const levels = head.levels.map(({ v, f, bv, bf }) => { const { index, cols } = level(file, v, f, [3, -3, 2, 1, -1, -4, -4]), see = file.bytes(Math.ceil(bf / 8)), code = file.bytes(bv), shade = new Float32Array(bv); let a = 0; for (let i = 0; i < bv; i++) { a += code[i] >> 1 ^ -(code[i] & 1); shade[i] = a / 63; } return { index, cols, see, shade }; });
   file.done(); return { head, levels };
 }
+// 身体和衣是一整个网格的（唐式比丘）：回传 { head, levels: [{ index, position, uv, bone, weight, share }] }。share：皮肤、袈裟各占多少，其余是里面的衣
+export function readWhole(buffer) {
+  const file = open(buffer), { head } = file, levels = head.levels.map(({ v, f }) => { const { index, cols: [p, uv, bone, weight, share] } = level(file, v, f, [3, 2, -4, -4, -2]); return { index, position: Float32Array.from(p, (x) => x * head.unit), uv: Float32Array.from(uv, (x) => x * head.uv), bone: Uint8Array.from(bone), weight: Uint8Array.from(weight), share: Uint8Array.from(share, (x) => x * 17) }; });
+  file.done(); return { head, levels };
+}
 // 身体穿上衣：回传画得出来的一个网格。kind：0 身体，1 起是布（1 + 布的号码 × 2，布边再加 1）
 export function wear(body, { head, levels }, i) {
   const { index: ci, cols: [p, n, uv, ao, kind, bone, weight], see, shade } = levels[i], bv = shade.length, cv = p.length / 3, V = bv + cv, bind = head.bind; if (body.position.length !== bv * 3) throw new Error('身体和衣对不上');

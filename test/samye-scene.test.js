@@ -64,3 +64,10 @@ test('跑得动：全部都算进去（连镜头外的），绘制次数、三�
     b.dispose(); assert.equal(scene.children.length, 0); assert.equal(freed.size, all.size);
   }
 });
+test('大殿二层以上是鎏金的坡檐，黑塔是一口往上收的钟', async () => {
+  const { Yard, COL } = await import('../public/scene3d/samye-kit.js'), { MID } = await import('../public/scene3d/samye-hall.js'); await import('../public/scene3d/samye-yard.js'); const c = new T.Color(COL.gilt), make = (fn) => { const y = new Yard(false); fn(y); return y; };
+  const hall = make((y) => y.upper()).metal.done(), p = hall.attributes.position, k = hall.attributes.color, wide = [0, 0]; for (let i = 0; i < p.count; i++) if (k.getX(i) > c.r * .5) wide[p.getY(i) < 14 ? 0 : 1] = Math.max(wide[p.getY(i) < 14 ? 0 : 1], Math.abs(p.getZ(i))); assert.ok(wide[0] > 13.5 && wide[1] > 12.3 && wide[1] < wide[0], String(wide)); // 两重大檐，上面一重小一点
+  const wood = make((y) => y.upper()).wood.done().attributes, tri = [], ray = new T.Ray(), hit = new T.Vector3(); for (let i = 0; i < wood.position.count; i += 3) if (wood.position.getY(i) > 12) tri.push([0, 1, 2].map((j) => new T.Vector3().fromBufferAttribute(wood.position, i + j)));
+  for (const [x, z, y] of [[MID + 2.95, 0, 20], [MID + 2, 0, 22.5], [MID + 6.1 + 1, 7.15, 19], [MID + 8.6, 0, 15]]) { ray.origin.set(x, y, z); ray.direction.set(0, 1, 0); assert.ok(tri.some((t) => ray.intersectTriangle(...t, false, hit) && hit.y - y < 4), `贴着墙往上看，檐底有板挡着：${x},${z}`); }
+  const bell = make((y) => y.stupa({ key: 'black', r: 5 })).lime.done().attributes.position, r = [5.5, 6.9, 8.2].map((h) => { let m = 0; for (let i = 0; i < bell.count; i++) if (Math.abs(bell.getY(i) - h) < .2) m = Math.max(m, Math.hypot(bell.getX(i), bell.getZ(i))); return m; }); assert.ok(r[0] > r[1] && r[1] > r[2] && r[2] < 1.7, String(r));
+});

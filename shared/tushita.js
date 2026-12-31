@@ -2,7 +2,7 @@
 // 照《观弥勒菩萨上生兜率天经》（T0452）。经里分两处：外面是天子的宝宫（一）；里面是牢度跋提造的宫、园渠、座、柱（二到五），放在一处讲：
 //   一、天子的宝冠化成的宝宫，七重垣；二、牢度跋提的额珠在空中化成的四十九重宝宫；三、园里的八色琉璃渠，水往上涌、四门外化出四朵花；
 //   四、七宝大师子座和宝帐；五、宫四角的宝柱；六、七宝台内摩尼殿上的师子床座（弥勒的座，空着）。原句见 docs/sutra/places/tushita.md。
-// 设计（经文没有写）：师子座放在园外（经文、窥基都是和宫、园、柱一处）、摩尼殿另立一座、彼此的方位和远近、莲花坡、台、缩成的米数、垣是圆的、渠是旋着进去的。
+// 设计（经文没有写）：师子座在塔心正南 108 米、紧贴园子南边（经文、窥基都是和宫、园、柱一处，没有写在哪一边、多远）、摩尼殿另立一座、彼此的方位和远近、莲花坡、台、缩成的米数、垣是圆的、渠是旋着进去的。
 // 尺度照 docs/sutra/scale.md：兜率天人 10.3 米；垣高 62、厚 14 由旬 → 25.7、5.8 米；大师子座高 4 由旬 → 10.3 米；弥勒身长 16 由旬 → 16.4 米。
 // 服务器只用平面（walk、blocks）；elevation 只给画面用。
 import { box, ring } from './world.js';
@@ -32,8 +32,8 @@ export const canalAngle = (k, r) => (k + .5) / CANAL.n * Math.PI * 2 + swirl(r) 
 export const around = (o, a, r) => [+(o.x + Math.cos(a) * r).toFixed(2), +(o.z + Math.sin(a) * r).toFixed(2)];
 export const FLOWER_AT = freeze([0, 1, 2, 3].map((i) => freeze(around(TOWER, i * Math.PI / 2, FLOWERS))));
 export const PILLAR_AT = freeze([0, 1, 2, 3].map((i) => freeze(around(TOWER, (i + .5) * Math.PI / 2, PILLARS))));
-// 七宝大师子座：四角四朵莲花，四根帐柱撑着宝帐；朝南
-export const THRONE = freeze({ x: 56, z: 42, half: 7, height: DEVA, post: 12.5, tent: 27 });
+// 七宝大师子座：四角四朵莲花，四根帐柱撑着宝帐；朝南。和四十九重宫同在一条南北线上，莲花坡上来一眼看到座、后面是宫。court 是座下圆的前庭的半径，北边接上园子
+export const THRONE = freeze({ x: TOWER.x, z: TOWER.z + 108, half: 7, height: DEVA, post: 12.5, tent: 27, court: 24 });
 export const TENT_POSTS = freeze([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => freeze([THRONE.x + a * THRONE.post, THRONE.z + b * THRONE.post])));
 // 七宝台和摩尼殿：台是缓坡，殿四面敞开，正中是师子床座（空着）
 export const MANI = freeze({ x: 142, z: 2, flat: 31, foot: 57, y: 7, posts: 21, n: 12, seat: 7.2, face: Math.PI * .82 });
@@ -41,7 +41,7 @@ export const MANI_POSTS = freeze(Array.from({ length: MANI.n }, (_, i) => freeze
 // 地上的行树：大道两边和几处林子
 const row = (x0, z0, x1, z1, n) => Array.from({ length: n }, (_, i) => freeze([+(x0 + (x1 - x0) * i / (n - 1)).toFixed(1), +(z0 + (z1 - z0) * i / (n - 1)).toFixed(1)]));
 export const TREES = freeze([
-  ...row(-19, 122, -9, -36, 8), ...row(19, 122, 30, 74, 3), ...row(33, 2, 40, -34, 3), // 大道两边，中间让出师子座
+  ...row(-7, 122, 2, 6, 7), ...row(31, 122, 48, 6, 7), // 大道两边：大道从莲花坡直通师子座，两行离路心一样远、越近座越开，不挡座
   ...row(62, 138, 118, 84, 4), ...row(92, 150, 140, 104, 3), ...row(88, 6, 96, -34, 3), // 东南的林子
   ...row(-64, -58, -96, -92, 3), ...row(-100, -62, -140, -78, 3), ...row(172, -72, 146, -110, 3), ...row(190, 74, 206, 34, 3),
 ]);
@@ -106,10 +106,10 @@ export function buildTushita() {
   return {
     map: TUSHITA_ID, fly: true, flyBounds: [[B.x0, B.z0], [B.x1, B.z0], [B.x1, B.z1], [B.x0, B.z1]], flyHigh: FLY_HIGH, elevation, flySolid: solids(), // 可以飞（#713）
     walk: SHORE.map((p) => [...p]),
-    spawn: { x: 0, z: 231, r: 1.5 }, arrive: { yama: { x: 0, z: 231, r: 1.5 }, nirmanarati: { x: UP.x + 4, z: UP.z + 11, r: 1.5 } },
-    // 走到最南边就回夜摩天，走到西北的岛边就上化乐天（edge：没有牌子，走进这条带子就换）
-    objects: { toYama: { x: 0, z: 245.5, hw: 10, hd: 1.5, to: 'yama', edge: true }, toNirmanarati: { ...UP, hw: 8, hd: 1.5, to: 'nirmanarati', edge: true } },
+    spawn: { x: 0, z: 234, r: 1.5 }, arrive: { yama: { x: 0, z: 234, r: 1.5 }, nirmanarati: { x: UP.x + 4, z: UP.z + 11, r: 1.5 } },
+    // 走到最南边就回夜摩天，走到西北的岛边就上化乐天（edge：没有牌子，走进这条带子就换）。yaw：从这里进来先朝师子座看，座和后面的四十九重宫在画面正中
+    objects: { toYama: { x: 0, z: 245.5, hw: 10, hd: 1.5, to: 'yama', edge: true, yaw: +Math.atan2(-THRONE.x, 234 - THRONE.z).toFixed(3) }, toNirmanarati: { ...UP, hw: 8, hd: 1.5, to: 'nirmanarati', edge: true } },
     blocks, regions: {}, courts: 0,
-    zones: { hill: zone(HILL, 30), palace: zone(P, WALL_OUT), garden: zone(TOWER, GARDEN), throne: zone(THRONE, 16), mani: zone(MANI, MANI.flat) },
+    zones: { hill: zone(HILL, 30), palace: zone(P, WALL_OUT), garden: zone(TOWER, GARDEN), throne: zone(THRONE, THRONE.court), mani: zone(MANI, MANI.flat) },
   };
 }

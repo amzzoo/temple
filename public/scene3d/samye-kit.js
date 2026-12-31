@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { chamferBox } from './finish.js';
 
 export const PI = Math.PI;
-export const COL = { lime: 0xf1e7d4, cream: 0xe6d3b0, red: 0x8e3a2a, deepRed: 0x6e2a22, ochre: 0xcf9a45, blue: 0x5d7f95, stone: 0x9b8b75, paleStone: 0xb5a58c, slate: 0x6f675d, mud: 0xb79a74, black: 0x211c1a, wood: 0x7c4a30, oldWood: 0x6b5140, boxRed: 0x9c3a28, bema: 0x6b2622, copper: 0xa06a3c, white: 0xf4ecdc, tile: 0x7c5a47, green: 0x4d7a62, ink: 0x2b2728, gold: 0xc18a3a, dark: 0x120e0c };
+export const COL = { lime: 0xf1e7d4, cream: 0xe6d3b0, red: 0x8e3a2a, deepRed: 0x6e2a22, ochre: 0xcf9a45, blue: 0x5d7f95, stone: 0x9b8b75, paleStone: 0xb5a58c, slate: 0x6f675d, mud: 0xb79a74, black: 0x211c1a, wood: 0x7c4a30, oldWood: 0x6b5140, boxRed: 0x9c3a28, bema: 0x6b2622, copper: 0xa06a3c, white: 0xf4ecdc, tile: 0x7c5a47, green: 0x4d7a62, ink: 0x2b2728, gold: 0xc18a3a, gilt: 0xe2a03a, dark: 0x120e0c };
 const tone = new T.Color(), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const table = Float32Array.from({ length: 65536 }, (_, i) => { const v = Math.sin((i & 255) * 127.1 + (i >> 8) * 311.7) * 43758.5453; return v - Math.floor(v); });
 export const TABLE = table;
@@ -129,14 +129,14 @@ export class Yard { // 七个桶，每个桶最后只画一次；at 里面的座
   beam(x0, z0, x1, z1, y, h, t, row = 0) {
     const l = Math.hypot(x1 - x0, z1 - z0); this.at((x0 + x1) / 2, 0, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0), () => { this.wood.ink('boxRed', .8).box(-l / 2, y, -t, l / 2, y + h, t, 0, true); const k = l / (h * 4); for (const s of [-1, 1]) this.paint.ink(0xffffff).face([[-l / 2, y + .02, s * (t + .006)], [l / 2, y + .02, s * (t + .006)], [l / 2, y + h - .02, s * (t + .006)], [-l / 2, y + h - .02, s * (t + .006)]], [0, 0, s], { uv: [[0, row / 4 + .01], [k, row / 4 + .01], [k, row / 4 + .24], [0, row / 4 + .24]] }); }); return this;
   }
-  // 攒尖的瓦顶：四坡略凹，翼角翘起；e 檐口的一半，to 收到多小
-  peak(ex, ez, y, h, { to = 0, over = 3, form = this.earth, key = 'tile' } = {}) {
+  // 攒尖的瓦顶：四坡略凹，翼角翘起；e 檐口的一半，to 收到多小；under 檐底的板往里铺到几成（要够到下面的墙，不然从下往上看穿到天）
+  peak(ex, ez, y, h, { to = 0, over = 3, form = this.earth, key = 'tile', under = .8 } = {}) {
     const n = this.low ? 6 : Math.min(12, Math.max(4, Math.round(ex * 2.2))), m = this.low ? 3 : ex > 3 ? 6 : 4, P = (s, u, v) => { const k = 1 - v * (1 - to), a = u * 2 - 1, lift = Math.abs(a) ** over * .34 * (1 - v) ** 2, q = [a * ex * k, y + h * (v * .62 + v * v * .38) + lift, ez * k], r = [ex * k, q[1], -a * ez * k]; return s === 0 ? q : s === 1 ? r : s === 2 ? [-q[0], q[1], -q[2]] : [-r[0], r[1], -r[2]]; };
     for (let s = 0; s < 4; s++) { const o = [[0, .6, 1], [1, .6, 0], [0, .6, -1], [-1, .6, 0]][s]; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const q = [P(s, i / n, j / m), P(s, (i + 1) / n, j / m), P(s, (i + 1) / n, (j + 1) / m), P(s, i / n, (j + 1) / m)], w = s % 2 ? ez : ex; form.ink(key, .82 + .3 * cloud(i * .9 + s * 7, j * 1.3 + y)).face(q, o, { uv: [[i / n * w * 2, j / m * h * 1.6], [(i + 1) / n * w * 2, j / m * h * 1.6], [(i + 1) / n * w * 2, (j + 1) / m * h * 1.6], [i / n * w * 2, (j + 1) / m * h * 1.6]].map(([a, b]) => [a, b]) }); }
       if (!this.low) for (let i = 0; i <= n * 2; i++) { const u = i / n / 2, pts = Array.from({ length: 3 }, (_, j) => { const p = P(s, u, j / 2); p[1] += .03; return p; }); form.ink(key, .72 + .2 * (i % 3) / 3).tube(pts, [.085, .075, .05 * (to ? 1 : .4)], 4); } // 筒瓦
       const ridge = Array.from({ length: 5 }, (_, j) => { const p = P(s, 1, j / 4); p[1] += .07; return p; }); form.ink(key, .66).tube(ridge, [.12, .13, .13, .11, .1], this.low ? 4 : 6);
-      for (let i = 0; i < n; i++) { const a = P(s, i / n, 0), b = P(s, (i + 1) / n, 0), d = (p) => [p[0], p[1] - .16, p[2]], c = (p) => [p[0] * .8, p[1] - .1, p[2] * .8]; this.wood.ink('deepRed', .9).face([d(a), d(b), b, a], o).ink('boxRed', .55).face([d(a), d(b), c(b), c(a)], [0, -1, 0]); } }
+      for (let i = 0; i < n; i++) { const a = P(s, i / n, 0), b = P(s, (i + 1) / n, 0), d = (p) => [p[0], p[1] - .16, p[2]], c = (p) => [p[0] * under, p[1] - .1, p[2] * under]; (form === this.metal ? form.ink(key, .8) : this.wood.ink('deepRed', .9)).face([d(a), d(b), b, a], o); this.wood.ink('boxRed', .55).face([d(a), d(b), c(b), c(a)], [0, -1, 0]); } }
     return this;
   }
-  finial(x, y, z, k = 1) { this.metal.ink('copper').lathe(x, z, [[.34, 0], [.4, .08], [.18, .2], [.14, .3], [.3, .42], [.34, .6], [.2, .78], [.08, .86], [.12, .95], [.05, 1.1], [.012, 1.45]].map(([r, h]) => [r * k, y + h * k]), this.low ? 8 : 14); return this; }
+  finial(x, y, z, k = 1, key = 'copper') { this.metal.ink(key).lathe(x, z, [[.34, 0], [.4, .08], [.18, .2], [.14, .3], [.3, .42], [.34, .6], [.2, .78], [.08, .86], [.12, .95], [.05, 1.1], [.012, 1.45]].map(([r, h]) => [r * k, y + h * k]), this.low ? 8 : 14); return this; }
 }
