@@ -1,7 +1,132 @@
 {
- "ref": "main",
+ "ref": "83267d8ea98b76695d4ff22cf5998775f7d2843e",
  "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
+  {
+   "map": "mountain",
+   "name": "dawn",
+   "views": {
+    "terrace": {
+     "at": [
+      153,
+      3.4
+     ],
+     "cam": [
+      -1.5707963267948966,
+      0.2,
+      7
+     ]
+    },
+    "side": {
+     "at": [
+      157,
+      3.4
+     ],
+     "eye": [
+      151,
+      9,
+      16
+     ],
+     "look": [
+      158.5,
+      3,
+      3.4
+     ]
+    },
+    "into": {
+     "at": [
+      162,
+      3.4
+     ],
+     "js": "const t0=performance.now();const w=async(f,n)=>{for(let i=0;i<n;i++){if(f())return true;__ci.step(3,0);await new Promise(q=>setTimeout(q,250))}return false};const ok=await w(()=>__js.S.map===\"vaidurya\"&&__js.S.status===\"live\",240);let r=false;Promise.resolve(__js.scene.ready).then(()=>__js.scene.complete).then(()=>{r=true});const ready=await w(()=>r,480);const p=__js.S.people.get(__js.S.me);await w(()=>false,8);return {ok,ready,map:__js.S.map,x:p.x,z:p.z,placeholder:!!__js.scene.debug.placeholder}",
+     "ui": true
+    },
+    "arrived": {
+     "cam": [
+      -1.5707963267948966,
+      0.12,
+      6.6
+     ]
+    },
+    "out": {
+     "at": [
+      -155,
+      0
+     ],
+     "js": "const t0=performance.now();const w=async(f,n)=>{for(let i=0;i<n;i++){if(f())return true;__ci.step(3,0);await new Promise(q=>setTimeout(q,250))}return false};const ok=await w(()=>__js.S.map===\"mountain\"&&__js.S.status===\"live\",240);let r=false;Promise.resolve(__js.scene.ready).then(()=>__js.scene.complete).then(()=>{r=true});const ready=await w(()=>r,480);const p=__js.S.people.get(__js.S.me);await w(()=>false,8);return {ok,ready,map:__js.S.map,x:p.x,z:p.z,placeholder:!!__js.scene.debug.placeholder}",
+     "ui": true
+    },
+    "back": {
+     "cam": [
+      1.5707963267948966,
+      0.25,
+      8
+     ]
+    }
+   }
+  },
+  {
+   "map": "mountain",
+   "name": "dawn-phone",
+   "phone": true,
+   "views": {
+    "terrace": {
+     "at": [
+      153,
+      3.4
+     ],
+     "cam": [
+      -1.5707963267948966,
+      0.2,
+      7
+     ]
+    },
+    "side": {
+     "at": [
+      157,
+      3.4
+     ],
+     "eye": [
+      151,
+      9,
+      16
+     ],
+     "look": [
+      158.5,
+      3,
+      3.4
+     ]
+    },
+    "into": {
+     "at": [
+      162,
+      3.4
+     ],
+     "js": "const t0=performance.now();const w=async(f,n)=>{for(let i=0;i<n;i++){if(f())return true;__ci.step(3,0);await new Promise(q=>setTimeout(q,250))}return false};const ok=await w(()=>__js.S.map===\"vaidurya\"&&__js.S.status===\"live\",240);let r=false;Promise.resolve(__js.scene.ready).then(()=>__js.scene.complete).then(()=>{r=true});const ready=await w(()=>r,480);const p=__js.S.people.get(__js.S.me);await w(()=>false,8);return {ok,ready,map:__js.S.map,x:p.x,z:p.z,placeholder:!!__js.scene.debug.placeholder}",
+     "ui": true
+    },
+    "arrived": {
+     "cam": [
+      -1.5707963267948966,
+      0.12,
+      6.6
+     ]
+    },
+    "out": {
+     "at": [
+      -155,
+      0
+     ],
+     "js": "const t0=performance.now();const w=async(f,n)=>{for(let i=0;i<n;i++){if(f())return true;__ci.step(3,0);await new Promise(q=>setTimeout(q,250))}return false};const ok=await w(()=>__js.S.map===\"mountain\"&&__js.S.status===\"live\",240);let r=false;Promise.resolve(__js.scene.ready).then(()=>__js.scene.complete).then(()=>{r=true});const ready=await w(()=>r,480);const p=__js.S.people.get(__js.S.me);await w(()=>false,8);return {ok,ready,map:__js.S.map,x:p.x,z:p.z,placeholder:!!__js.scene.debug.placeholder}",
+     "ui": true
+    },
+    "back": {
+     "cam": [
+      1.5707963267948966,
+      0.25,
+      8
+     ]
+    }
+   }
+  }
  ]
 }
