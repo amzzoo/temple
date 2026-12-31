@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "jeta", "name": "a-all", "ref": "feat/poor-lamp", "views": {"south": {"eye": [9.3, 3.0, -13.2], "look": [9, 0.9, -24.5], "fov": 55}, "face": {"eye": [8.4, 1.3, -26.18], "look": [9.13, 1.14, -26.64], "fov": 38}}, "query": "story=lamp&lampt=8"}, {"map": "jeta", "name": "b-going", "ref": "feat/poor-lamp", "views": {"south": {"eye": [9.3, 3.0, -13.2], "look": [9, 0.9, -24.5], "fov": 55}}, "query": "story=lamp&lampt=43"}, {"map": "jeta", "name": "c-hand", "ref": "feat/poor-lamp", "views": {"fan": {"eye": [9.3, 1.5, -24.5], "look": [8.35, 0.8, -26.65], "fov": 46}}, "query": "story=lamp&lampt=63.3"}, {"map": "jeta", "name": "d-robe", "ref": "feat/poor-lamp", "views": {"fan": {"eye": [9.3, 1.5, -24.5], "look": [8.35, 0.8, -26.65], "fov": 46}}, "query": "story=lamp&lampt=74.8"}, {"map": "jeta", "name": "e-dawn", "ref": "feat/poor-lamp", "views": {"dawn": {"eye": [10.9, 2.1, -23.4], "look": [8.5, 0.8, -27], "fov": 52}, "face": {"eye": [8.4, 1.3, -26.18], "look": [9.13, 1.14, -26.64], "fov": 38}}, "query": "story=lamp&lampt=103"}, {"map": "jeta", "name": "f-phone", "ref": "feat/poor-lamp", "views": {"south": {"eye": [9.3, 3.0, -13.2], "look": [9, 0.9, -24.5], "fov": 55}}, "query": "story=lamp&lampt=8", "phone": true}, {"map": "jeta", "name": "g-enter", "ref": "feat/poor-lamp", "query": "story=lamp", "views": {"intro": {"ui": true, "js": "const s=ms=>new Promise(r=>setTimeout(r,ms));for(let i=0;i<30;i++){__ci.step(5,i%6==0);await s(100)}const m=__js.scene.debug.me();return JSON.stringify({b:document.querySelector('#btnStory')?.textContent,x:m.x,z:m.z})"}}}]}
