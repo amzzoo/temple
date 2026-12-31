@@ -12,14 +12,14 @@ import { walkable } from '../shared/room.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), ART = path.join(ROOT, 'art/figures');
 const T = await import('../public/vendor/three.module.min.js');
-const { unpackFigure, createFigures } = await import('../public/scene3d/figures.js');
+const { unpackFigure, createFigures, STATUES } = await import('../public/scene3d/figures.js');
 const { SPOTS } = await import('../public/scene3d/sumeru-scene.js');
-const keys = fs.readdirSync(ART).filter((k) => fs.existsSync(path.join(ART, k, 'model.glb')));
+const keys = fs.readdirSync(ART).filter((k) => fs.existsSync(path.join(ART, k, 'model.glb'))), statues = Object.keys(STATUES);
 const load = (k) => { const b = fs.readFileSync(path.join(ROOT, `public/models/figure-${k}.bin`)); return unpackFigure(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 
 test('#698 每一位：档和 art/figures 同一版、有路由、2,100 面以内、合计 250 KB 以内', () => {
   const routes = staticRoutes(ROOT);
-  assert.ok(keys.includes('vaisravana'));
+  assert.ok(statues.includes('vaisravana')); for (const s of SPOTS) assert.ok(keys.includes(s.figure) !== statues.includes(s.figure), s.figure);
   for (const k of keys) {
     const glb = readGlb(fs.readFileSync(path.join(ART, k, 'model.glb')));
     let bytes = 0;
@@ -31,8 +31,24 @@ test('#698 每一位：档和 art/figures 同一版、有路由、2,100 面以�
   for (const f of ['figure-a.glb', 'figure-a.bin.bak', 'figure-../x.bin', 'figure-.bin']) assert.ok(!MODEL_FILE.test(f), f);
 });
 
+const LEVELS = { '': [1700, 130], '-mid': [8400, 480], '-near': [25000, 1300] }; // 立像每一档：[最多几面, 最多几 KB]
+test('立像三档：面数、大小在上限里，档都有路由；三档一样高、贴图坐标不出格', () => {
+  const routes = staticRoutes(ROOT);
+  for (const k of statues) {
+    let top;
+    for (const [t, [faces, kb]] of Object.entries(LEVELS)) {
+      const files = ['.bin', '.webp', '-mr.webp', ...(t ? ['-nor.webp'] : [])].map((e) => `figure-${k}${t}${e}`), g = load(k + t); g.computeBoundingBox();
+      for (const f of files) assert.equal(routes['/models/' + f], 'public/models/' + f);
+      const bytes = files.reduce((a, f) => a + fs.statSync(path.join(ROOT, 'public/models', f)).size, 0), n = g.index.count / 3;
+      assert.ok(n <= faces && bytes <= kb * 1024, `${k}${t} ${n} 面 ${bytes} 字节`); top ??= g.boundingBox.max.y; assert.ok(Math.abs(g.boundingBox.max.y - top) < .01, k + t);
+    }
+  }
+  for (const f of ['figure-a-mid.bin', 'figure-a-near-nor.webp', 'figure-a-mr.webp']) assert.match(f, MODEL_FILE);
+  for (const f of ['figure-a-far.bin', 'figure-a-nor.bin', 'figure-a-mid-x.webp']) assert.ok(!MODEL_FILE.test(f), f);
+});
+
 test('#698 连冠约 1 高（矛可以高一点），脚底在 0，脚在正中', () => {
-  for (const k of keys) {
+  for (const k of [...keys, ...statues]) {
     const g = load(k), p = g.getAttribute('position'); g.computeBoundingBox();
     const { min, max } = g.boundingBox; assert.ok(Math.abs(min.y) < .01 && max.y > .97 && max.y < 1.15, `${k} ${min.y} ${max.y}`);
     let x = 0, z = 0, n = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < .06) { x += p.getX(i); z += p.getZ(i); n++; }
@@ -44,7 +60,6 @@ test('#698 十个位置：站在座上，不伸到路上，不超出宫殿，不
   const W = buildSumeru(), v = new T.Vector3(), q = new T.Quaternion();
   for (const s of SPOTS) {
     assert.match(s.figure, /^[a-z]+$/);
-    if (!keys.includes(s.figure)) continue;
     const p = load(s.figure).getAttribute('position'), m = new T.Matrix4().compose(new T.Vector3(s.x, s.y, s.z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), s.angle), new T.Vector3().setScalar(s.height));
     for (let i = 0; i < p.count; i++) {
       const feet = p.getY(i) < .05; v.fromBufferAttribute(p, i).applyMatrix4(m);
@@ -74,4 +89,21 @@ test('#698 一次下载一位、近的先；失败了照旧能走、过一阵再
     f.update(6032, { x: 0, z: -430 }); assert.ok(f.group.children.every((m) => !m.visible));
     f.dispose(); await tick(); const n = asked.length; f.update(7000, { x: 0, z: -430 }); await tick(); assert.equal(asked.length, n); assert.equal(arrived, 2);
   } finally { globalThis.fetch = old.fetch; globalThis.createImageBitmap = old.bitmap; console.warn = old.warn; }
+});
+
+test('立像：远的先来，走近才下中的、近的，手机不下近的；不同时留两档；先在背后编译', async () => {
+  const old = { fetch: globalThis.fetch, bitmap: globalThis.createImageBitmap }, tick = () => new Promise((r) => setTimeout(r, 8));
+  globalThis.fetch = async (u) => { const f = u.replace(/^.*\/models\//, ''); asked.push(f); const b = fs.readFileSync(path.join(ROOT, 'public/models', f)); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), blob: async () => ({}) }; };
+  globalThis.createImageBitmap = async () => ({ width: 4, height: 4, close() {} }); let asked = [];
+  try {
+    for (const lowPower of [false, true]) {
+      asked = []; const sent = [], f = createFigures([{ figure: 'vaisravana', x: 0, y: 0, z: 0, angle: 0, height: 5 }], { lowPower, bring: async (list) => sent.push(...list) }); let t = 0;
+      const go = async (z, n = 12) => { for (let i = 0; i < n; i++) { f.update(t += 100, { x: 0, z }); await tick(); } }, bins = () => asked.filter((a) => a.endsWith('.bin')).map((a) => a.slice(17, -4)), seen = () => f.group.children.filter((m) => m.visible).map((m) => m.geometry.index.count / 3);
+      await go(40); assert.deepEqual(bins(), ['']); assert.ok(seen()[0] <= 1700);
+      await go(25); assert.deepEqual(bins(), ['', '-mid']); assert.equal(seen().length, 1); assert.ok(seen()[0] > 5000 && seen()[0] <= 8400);
+      await go(6); assert.deepEqual(bins(), lowPower ? ['', '-mid'] : ['', '-mid', '-near']); assert.equal(seen().length, 1); assert.equal(seen()[0] > 10000, !lowPower);
+      await go(14); assert.equal(seen()[0] > 10000, !lowPower, '退两米以内不换回来'); await go(18); assert.ok(seen()[0] <= 8400); await go(40); assert.ok(seen()[0] <= 1700); await go(100, 2); assert.equal(seen().length, 0);
+      assert.equal(sent.length, f.group.children.length, '都先在背后编译过'); f.dispose();
+    }
+  } finally { globalThis.fetch = old.fetch; globalThis.createImageBitmap = old.bitmap; }
 });

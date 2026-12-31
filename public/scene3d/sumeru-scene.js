@@ -168,7 +168,7 @@ export async function buildScene({ scene, renderer, lowPower = false, signal, fi
   await rest(); add(cloudMesh(uniforms, clouds(lowPower)));
   add(birdMesh(uniforms, lowPower ? 20 : 48)).renderOrder = 2;
 
-  const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, onArrive: () => npcs.group.traverse((o) => { o.castShadow = false; }) }); // 「諸天之身有形無影」（起世经卷七）
+  const npcs = createFigures(SPOTS, { lowPower, envMap: env.texture, bring, onArrive: () => npcs.group.traverse((o) => { o.castShadow = false; }) }); // 「諸天之身有形無影」（起世经卷七）
   root.add(npcs.group);
   const shore = seaGate({ x0: S.shore.half, z: 20, envMap: env.texture, lowPower, sand: (x) => shoreSand(x, 20) }); // 东岸往龙宫的宝路
   shore.traverse((o) => { if (o.isMesh) { keep(o.geometry); keep(o.material); } }); root.add(shore);

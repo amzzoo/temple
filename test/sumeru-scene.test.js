@@ -92,7 +92,7 @@ test('大小：每个镜头里不超过 32 万面、手机 20 万面；压缩后
       const eye = new T.Vector3(z < -206 && z > -306 ? 20 : 0, elevation(z < -206 && z > -306 ? 20 : 0, z) + 2.1, z);
       cam.position.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * dist, eye.y + Math.sin(pitch) * dist, eye.z + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(eye); cam.updateMatrixWorld(); field.update(cam, eye, true);
       frustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-      let n = fixed + (isClose(cam.position) ? castle[+lowPower] : small) + 8000 - (lowPower ? tris(ringsGeometry()) - tris(ringsGeometry(true)) : 0); for (const g of lowPower ? low : chunks) if (frustum.intersectsSphere(g.boundingSphere)) n += tris(g); // 8000：人物和访客
+      let n = fixed + (isClose(cam.position) ? castle[+lowPower] : small) + 8000 + (lowPower ? 5500 : 22100) - (lowPower ? tris(ringsGeometry()) - tris(ringsGeometry(true)) : 0); for (const g of lowPower ? low : chunks) if (frustum.intersectsSphere(g.boundingSphere)) n += tris(g); // 8000：人物和访客；四天王立像比原来多：一尊近的（手机是中的）、三尊远的，见 figures.test.js
       for (const o of group.children) n += o.count * tris(o.geometry);
       most = Math.max(most, n); field.shade(eye); let k = 0; for (const o of group.children) if (o.castShadow) { o.onBeforeShadow(); k += o.count * tris(o.geometry); o.onAfterShadow(); } shade = Math.max(shade, n + k + 40000); // 40000：近处的山体
     }

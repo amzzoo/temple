@@ -1,5 +1,18 @@
-# 毗沙门天王（北方）
+# 毗沙门天王（北方）立像
 
-`model.glb` 是 Tripo 生成、只修过贴图的 vaisravana-002（分支 `experiment/669-tripo-models`，`experiments/tripo-models/README.md` 有提示词和任务号），已解掉 meshopt 压缩。正面朝 +X，`scripts/figures.mjs` 的 `TURN` 转正。
+什么时候读：改毗沙门的模型、贴图，或者要写这一尊的来源、署名。考据见 [four-kings.md](../../../docs/sutra/figures/four-kings.md)。
 
-维护者 2026-12-30 确认 Tripo 是付费套餐，可以公开使用（#698 评论 8218207821）。考据见 `docs/sutra/figures/four-kings.md`。Claude 用 Blender 程序做的一尊在 `feat/698-figure-claude` 分支。
+**素材来源**
+
+| 用在哪里 | 来源 | 许可 | 怎么用 |
+|---|---|---|---|
+| 身形、甲胄、姿势、脚下两只夜叉 | 东京国立博物馆 C-1869《毘沙門天立像》（1162 年，木雕），[ColBase](https://colbase.nich.go.jp/collection_items/tnm/C-1869) | 政府标准利用规约 2.0（要写出处、写明经加工） | 经加工：照片去背景、去底座、对齐、调亮，交 Tripo（付费套餐）生成立体，再修形、重新上色、减面 |
+| 塔的底座、莲瓣、塔身，戟头 | 克利夫兰艺术博物馆 1959.135 | CC0 | 只照样子，自己做的模型 |
+| 三层檐和刹顶、背后团花、全身颜色 | — | — | 【设计】 |
+
+署名写法：「出典：ColBase（东京国立博物馆 C-1869），经加工」。
+
+- 模型在 `experiments/tripo-models/duowen-001/`（提交 `536b4295`，分支不合并；说明见 #785 评论 8259686369），不重复放进这里。
+- 转成网站的档：`python -I art/figures/kings/statue.py vaisravana <duowen-001 文件夹> .` → `public/models/figure-vaisravana*`。远 1,589 面、约 100 KB；中 8,295 面、约 470 KB；近 24,776 面、约 1.3 MB（手机不下载）。
+- 是立像，不呼吸、不晃（`figures.js` 的 `STATUES`）。
+- 原像左手托塔、右手持戟；《陀罗尼集经》卷十一写的是左手执矟、右手擎塔，左右相反。这一尊照馆藏原像，没有改。

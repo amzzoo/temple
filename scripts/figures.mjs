@@ -1,13 +1,14 @@
 // art/figures/<key>/model.glb → public/models/figure-<key>.bin（网格）、figure-<key>.webp（贴图），画面由 public/scene3d/figures.js 读（#698）
 //   node scripts/figures.mjs [key…]      不写就全部重做。贴图转 webp 要本机有 Python 和 Pillow
 // GLB 的约定：单网格、单材质、一张贴图、没有压缩扩展（Tripo 的先解压）；脚底在 y=0，连冠约 1 高，正面 +Z；正面不是 +Z 的写进 TURN
+// 立像（有远、中、近三档的，figures.js 的 STATUES）不走这里，走 art/figures/kings/statue.py；.bin 的写法一样
 // .bin：uint32 表头长度、JSON 表头 { v 顶点数, i 索引数, unit }（补空格到 4 的倍数）、uint16 索引、int16 位置 × unit、uint16 贴图坐标 / 65535、int8 法线 / 127
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const TURN = { vaisravana: -90 }; // 绕 Y 转几度，正面才朝 +Z
+export const TURN = {}; // 绕 Y 转几度，正面才朝 +Z
 const SIZE = 1024, QUALITY = 80, UNIT = 1 / 20000;
 const KIND = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
