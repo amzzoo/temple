@@ -1,8 +1,8 @@
 {
-  "protocol": 72,
-  "why": "飞改成悬停，高度进协议（#788）",
+  "protocol": 73,
+  "why": "PROTOCOL 73",
   "files": {
-    "shared/rules.js": "1e2e203bec52a2e37d3eb93d0373621babbb614a8c34ce1524422178ca445464",
+    "shared/rules.js": "21edf43bc05d41bfc6d0386ac6192409b796ee9c4e162998c8171c33d512facf",
     "shared/room.js": "ba66bb7494021989adab6a989e7dd99e5c4e9e6481f550bc13abcb17cfbd60b1",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
