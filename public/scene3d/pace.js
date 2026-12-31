@@ -8,20 +8,20 @@ export const chosen = (store) => { try { return !!(store ?? globalThis.localStor
 
 // fps：现在一秒打算画几格；ease()：先降一件高精度的，有得降就回传 true；scale(k)：分辨率改成平常的几倍；fixed：访客自己选过，一样都不动
 export function createPace({ fps = () => 60, ease = () => false, scale = null, fixed = false } = {}) {
-  const near = [], span = []; let last = null, rate = 0, sum = 0, from = Infinity, good = 0, level = 0, raised = false;
+  const near = [], span = []; let last = null, rate = 0, sum = 0, from = Infinity, good = 0, level = 0, raised = false, known = 0;
   const wipe = () => { span.length = 0; sum = good = 0; };
   const see = (dt) => { if (dt > 0 && dt < HITCH) { near.push(dt); if (near.length > 90) near.shift(); } };
   const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
   const mean = () => span.reduce((a, d) => a + Math.min(d, HITCH), 0) / span.length;
   return {
-    see, clear() { near.length = 0; },
+    see, clear() { known = this.slow() || known; near.length = 0; },
     slow: () => (near.length < 40 ? 0 : middle(near)), // 最近每一格隔了几毫秒（中间的那个）
-    get usual() { return 1000 / (rate || 60); }, // 不慢的时候一格该隔几毫秒
+    get usual() { return known || 1000 / (rate || 30); }, // 平常一格隔几毫秒：量到过就用量到的，没有就照网站一秒 30 格
     get scale() { return PACE.ladder[level]; },
     // 每画一格叫一次。ok：场景到齐了、看得见这一页。刚进场、切回来、格数改了，以后的 wait 毫秒都不算
     tick(tms, ok = true) {
       const dt = last === null ? 0 : tms - last, hz = fps(); last = tms; see(dt);
-      if (!ok || dt <= 0 || dt > 1000 || hz !== rate) { rate = hz; from = tms + PACE.wait; wipe(); return; }
+      if (!ok || dt <= 0 || dt > 1000 || hz !== rate) { if (hz !== rate) known = near.length = 0; rate = hz; from = tms + PACE.wait; wipe(); return; }
       if (!scale || fixed || tms < from) return;
       span.push(dt); sum += dt; while (sum - span[0] >= PACE.wait) sum -= span.shift(); if (sum < PACE.wait) return;
       const usual = 60 / hz, now = mean();

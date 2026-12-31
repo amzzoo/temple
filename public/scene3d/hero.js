@@ -164,9 +164,9 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
       if (p.state === 'idle') { if (p.d < piece.preload && p.tries < 3 && (piece.light || near.includes(p) && list.filter((q) => !q.piece.light && (q.state === 'loading' || q.kit)).length < MOST) && fit(p)) load(p); continue; }
       if (lone && p !== lone) { if (p.state === 'loading' || p.kit && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; continue; } p.on = false; if (p.state === 'ready') deal(p); continue; }
       if (p.state !== 'ready') continue;
-      if (!p.on && p.d < piece.near && !p.down) { if (heavy(p, p.tier)) { p.floor = p.tier + 1; free(p); continue; } /* 取的时候放得下，现在旁边换上了别的，放不下了：不换上去再换回来，直接取低一档 */ p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
+      if (!p.on && p.d < piece.near && !p.down) { if (heavy(p, p.tier)) { p.floor = p.tier + 1; free(p); continue; } /* 取的时候放得下，现在旁边换上了别的，放不下了：不换上去再换回来，直接取低一档 */ p.on = true; p.before = slow() || pace.usual; p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;
       // 守不住就降：面数超了，或换上以后每一格明显变慢（而且真的慢）
-      if (p.on && !p.down) { const now = p.since && !piece.light && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > (p.before || pace.usual) * 1.3) { p.down = true; p.on = false; } }
+      if (p.on && !p.down) { const now = p.since && !piece.light && tms - p.since > 1500 ? slow() : 0; p.over = heavy(p, p.tier) ? p.over + 1 : 0; if (p.over > 6 || now > 24 && now > p.before * 1.3) { p.down = true; p.on = false; } }
       deal(p); if (p.down && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; p.floor = p.tier + 1; }
     }
     write();
