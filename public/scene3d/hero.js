@@ -165,5 +165,5 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     }
     write();
   }
-  return { uniforms, add, soon, update, state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
+  return { uniforms, sets: () => [...new Set([uniforms, ...list.map((p) => p.piece.uniforms ?? uniforms)])], add, soon, update, state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
 }
