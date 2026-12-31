@@ -1,8 +1,8 @@
 {
-  "protocol": 75,
-  "why": "净琉璃世界墙脚的台基，挡路的边跟着放宽；消息格式没变，定号由集成人",
+  "protocol": 76,
+  "why": "PROTOCOL 76：净琉璃世界墙脚、城台、双阙加台基，挡路的地方变了（#794）",
   "files": {
-    "shared/rules.js": "198292f51aaf128d89125b6f9b4866a86f04d44e6eb40db00e4d8580f456938f",
+    "shared/rules.js": "608bacb867391e7d79886175d20bcb99d4ba3fc98d8f9e91578b8b9b50a61873",
     "shared/room.js": "1cfa7f7e9d7637a8b24a778334f445cc773fe88e951c1df7cafed71ddac4db4c",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
