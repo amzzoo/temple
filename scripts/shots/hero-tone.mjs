@@ -15,7 +15,8 @@ export const page = async (place, low, canvas) => {
   const W = 480, H = 300, bad = [], r = canvas ?? new T.WebGLRenderer({ antialias: false }); if (!canvas) document.body.append(r.domElement); r.setSize(W, H); r.debug.onShaderError = (g, p, v, f) => bad.push((g.getShaderInfoLog(v) + g.getShaderInfoLog(f) + g.getProgramInfoLog(p)).slice(0, 600));
   const t0 = performance.now(), scene = new T.Scene(), built = await buildScene({ scene, renderer: r, lowPower: low }), heroes = built.heroes;
   const rt = new T.WebGLRenderTarget(W, H, { type: T.FloatType }), cam = new T.PerspectiveCamera(55, W / H, 0.05, 900), at = new T.Vector3(), rest = (ms) => new Promise((ok) => setTimeout(ok, ms)); let t = 1000;
-  const step = () => { t += 40; built.update(t, at, cam); }, name = (o) => o.name + '|' + ([o.material].flat()[0]?.name ?? ''), state = (key) => heroes.state().find((q) => q.key === key);
+  // 一格 16 毫秒：走得太大步，hero.js 会以为画面变慢，降成中档
+  const step = () => { t += 16; built.update(t, at, cam); }, name = (o) => o.name + '|' + ([o.material].flat()[0]?.name ?? ''), state = (key) => heroes.state().find((q) => q.key === key);
   const shoot = () => { r.setRenderTarget(rt); r.clear(); r.render(scene, cam); const q = new Float32Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, q); r.setRenderTarget(null); return q; };
   // 和「两种都不画」比，不一样的点就是这一件
   const tone = (q, none) => { const v = [0, 0, 0]; let n = 0; for (let i = 0; i < q.length; i += 4) { if (Math.abs(q[i] - none[i]) + Math.abs(q[i + 1] - none[i + 1]) + Math.abs(q[i + 2] - none[i + 2]) < 0.012) continue; n++; for (let j = 0; j < 3; j++) v[j] += Math.min(4, Math.max(0, q[i + j])); } return { v, n }; };
@@ -25,7 +26,7 @@ export const page = async (place, low, canvas) => {
     const g = (k / 3 + 0.08) * Math.PI * 2; cam.position.set(s.x + Math.cos(g) * c.d, s.y + c.eye, s.z + Math.sin(g) * c.d); cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); at.set(cam.position.x, s.y, cam.position.z);
     const [bx, by, bz] = s.boxes[0], on = () => { for (let i = 0; i < u.uHeroN.value; i++) { const a = u.uHeroAt.value[i]; if (a.w > 0.99 && Math.hypot(a.x - bx, a.y - by, a.z - bz) < 0.01) return true; } return false; };
     const far = [cam.position.clone(), at.clone()], look = () => { cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); }; if (c.spots > 1) { const n = Math.min(2, c.d / 3); cam.position.set(s.x + Math.cos(g) * n, s.y + 1.7, s.z + Math.sin(g) * n); look(); at.set(cam.position.x, s.y, cam.position.z); } // 成排的只换最近的一两棵：先站到跟前等它换上，再退回去量（时间几乎不走，不会重新挑）
-    for (let i = 0; i < 300; i++) { step(); if (i % 4 === 0) { r.render(scene, cam); await rest(state(key).state === 'ready' ? 0 : 15); } if (i > 8 && on()) { cam.position.copy(far[0]); look(); at.copy(far[1]); t += 1; built.update(t, at, cam); return true; } } return false;
+    for (let i = 0, wait = 0; i < 400 && wait < 600; i++) { step(); if (i % 8 === 0) { r.render(scene, cam); const ready = state(key).state === 'ready'; await rest(ready ? 0 : 15); if (!ready) { wait++; i -= 8; } } if (i > 12 && on()) { cam.position.copy(far[0]); look(); at.copy(far[1]); t += 1; built.update(t, at, cam); return true; } } return false;
   }
   function measure(s, u, c, part, sum) {
     const [, oldName, heroName] = part, N = s.boxes.length, keep = { n: u.uHeroN.value, a: u.uHeroAt.value.map((v) => v.clone()), b: u.uHeroBox.value.map((v) => v.clone()) }, masks = [], seen = [], fine = [], old = [];
