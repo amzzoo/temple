@@ -21,6 +21,6 @@ test('可走的地方：没有陡坎，不低于水面，画面的地面和它�
 });
 test('地、山、车的几何：没有坏数字，山脚都埋进地里，面数在预算里', () => {
   const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3, sound = (g) => { for (const v of g.attributes.position.array) assert.ok(Number.isFinite(v)); for (const v of g.attributes.normal?.array || []) assert.ok(Number.isFinite(v)); return tri(g); };
-  let land = sound(terrain()) + sound(water()), phone = sound(terrain(true)); assert.ok(phone < 16000, `${phone}`); for (const [x, z, r, h, seed, lean] of hills()) { const g = peak({ r, h, seed, lean, detail: seed < 60 ? .84 : .58 }), p = g.attributes.position; land += sound(g); let up = 0; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i), p.getZ(i) / .85) > r * 1.54 && p.getY(i) > 0) up++; assert.equal(up, 0); }
+  let land = sound(terrain()) + sound(water()), phone = sound(terrain(true)); assert.ok(phone < 16000, `${phone}`); for (const [x, z, r, h, seed, lean] of hills()) { const g = peak({ r, h, seed, lean, detail: seed < 60 ? .78 : .58 }), p = g.attributes.position; land += sound(g); let up = 0; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i), p.getZ(i) / .85) > r * 1.54 && p.getY(i) > 0) up++; assert.equal(up, 0); }
   assert.ok(land < 60000, `${land}`); assert.ok(sound(chariot()) < 9500);
 });

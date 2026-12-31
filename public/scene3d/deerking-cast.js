@@ -4,7 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import { KIND, readModel } from './deerking-data.js';
 import { dress } from './deerking-look.js';
 
-export const SEEN = { near: 9, mid: 34 }; // 多近用细的、多远以外用粗的（米）
+export const SEEN = { near: 9, mid: 24 }; // 多近用细的、多远以外用粗的（米）
 const K = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [k, v.toFixed(1)])), is = (k) => `abs(vKind-${K[k]})<.5`;
 const ATLAS = { w: 1408, h: 1280, px: 496, x0: -.92, y0: -.01 }; // 和 scripts/deerking/paint.mjs 一样
 const HEAD = 'attribute float kind; varying float vKind; varying vec3 vRest, vRestN, vHairT;';
