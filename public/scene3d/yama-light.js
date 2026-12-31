@@ -214,3 +214,4 @@ export function birds(n, make) {
       vec3 t=.62+.38*cos(vec3(0.,2.1,4.2)+at.w*.9); col=color*mix(t,vec3(1.),step(3.5,at.w)); gl_Position=projectionMatrix*viewMatrix*vec4(wpos,1.); }`,
     `varying vec3 col,wpos; ${AIR} void main(){ gl_FragColor=vec4(veil(col*.92,wpos),1.);${OUT}}`, { vertexColors: true }));
 }
+export { AIR };

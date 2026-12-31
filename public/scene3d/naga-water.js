@@ -107,7 +107,7 @@ export function pools(lights, blocks) { // lights: [x, z, 半径, r, g, b]；blo
 // 光分两步，照样子不变、少算（#762，量法见 docs/sutra/places/naga.md「变快」）：
 //   place(p)：只看站在哪里的——水有多深、殿里殿外、大殿照出来多少。立体的东西在顶点上算，三角形中间内插；地是一大张，在像素上算
 //   lit(…)：要看法线、花纹、镜头的，在像素上算。指数、幂用乘法代替（^24、^7 是连乘，远近的衰减是平方的平方）
-const LIGHT = `
+export const LIGHT = `
 uniform float clock;
 #ifndef AT_VERTEX
 uniform sampler2D grain,caus,pool;
