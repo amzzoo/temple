@@ -8,7 +8,7 @@ import { ALSO, BAND, LOOKS, WEAVE } from './deva-looks.js';
 import { createShadows } from './ground-shadow.js';
 
 export const TALL = 6.5 / 1.75;                   // 模型的米 → 场景的米：「忉利天身長一由旬」（长20），这里一由旬 6.5 米（shared/trayastrimsa.js）
-export const NEAR = 15, MID = 62, FAR = 190, CLOSE = 2; // 多近用细的、多远以外用七八百面的（场景的米）；细的同时最多几位
+export const NEAR = 15, MID = 62, FAR = 130, CLOSE = 2; // 多近用细的、多远以外用七八百面的（场景的米）；细的同时最多几位
 const WIDE = 128, MORE = 33 * 3;                  // 贴图一行多宽；骨头后面两格：[时刻, 拖后 x, z, 步子多大]、[正弦, 余弦, 脚下多高, 现出几成]
 const K = KIND, LAST = MORE + 1;
 const f = (v) => (Number.isInteger(v) ? v + '.' : String(v)), vec = (c) => `vec3(${c.map(f).join(',')})`;
@@ -114,7 +114,7 @@ function material(shared, own, air) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, own);
     s.vertexShader = VERT + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', POSE).replace('#include <begin_vertex>', PLACE).replace('#include <project_vertex>', WORLD);
-    s.fragmentShader = (air?.head ?? '') + s.fragmentShader.replace('void main() {', LOOK + KINDS + 'void main() {').replace('#include <map_fragment>', 'deva();').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=dRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=dMetal;')
+    s.fragmentShader = (air?.head ?? '') + '\n' + s.fragmentShader.replace('void main() {', LOOK + KINDS + 'void main() {').replace('#include <map_fragment>', 'deva();').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=dRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=dMetal;')
       .replace('#include <normal_fragment_maps>', NORMAL).replace('#include <aomap_fragment>', LIGHT).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (air?.body ?? '')).replace(air ? '#include <fog_fragment>' : '@', '');
   };
   m.customProgramCacheKey = () => 'deva' + (air ? '-air' : ''); return m;
@@ -123,7 +123,7 @@ function heldMaterial(shared, at, air) {
   const m = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true }); m.name = 'deva-things';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { pal: shared.pal, who: { value: at } }); s.vertexShader = `attribute vec2 which; varying vec3 wpos; varying float vMetal; ${TABLE}\n` + s.vertexShader.replace('#include <beginnormal_vertex>', 'int b=int(which.x+.5)*3; vMetal=which.y; vec4 k0=row(b), k1=row(b+1), k2=row(b+2); vec3 objectNormal=vec3(dot(k0.xyz,normal),dot(k1.xyz,normal),dot(k2.xyz,normal));').replace('#include <begin_vertex>', 'vec4 still=vec4(position,1.); vec3 transformed=vec3(dot(k0,still),dot(k1,still),dot(k2,still));').replace('#include <project_vertex>', '#include <project_vertex>\nwpos=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = (air?.head ?? '') + 'varying vec3 wpos; varying float vMetal;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.62,.34,vMetal);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMetal;').replace('#include <aomap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (air?.body ?? '')).replace(air ? '#include <fog_fragment>' : '@', '');
+    s.fragmentShader = (air?.head ?? '') + '\n' + 'varying vec3 wpos; varying float vMetal;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.62,.34,vMetal);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMetal;').replace('#include <aomap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (air?.body ?? '')).replace(air ? '#include <fog_fragment>' : '@', '');
   };
   m.customProgramCacheKey = () => 'deva-things' + (air ? '-air' : ''); return m;
 }
@@ -146,11 +146,11 @@ export function createDevas({ devas, things = {}, lowPower = false, renderer = n
     const mesh = new T.Mesh(o, material(shared, own, air)); Object.assign(mesh, { name: `deva-${d.who}-${lod}`, frustumCulled: false, castShadow: false, receiveShadow: false }); mesh.raycast = () => {}; await rest(); d.sets[lod] = await warm(mesh);
   }
   async function fetchSex(k) { // 中、远两档和贴图
-    const [b, p] = await Promise.all([load(`deva-${k.sex}.bin`), folds ?? load('deva.webp')]), deck = readDevas(b); await rest(); stop.throwIfAborted();
+    const [b, p] = await Promise.all([load(`figure-deva${k.sex}.bin`), folds ?? load('figure-deva.webp')]), deck = readDevas(b); await rest(); stop.throwIfAborted();
     if (!folds) { const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none' }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); } folds = shared.folds.value = new T.Texture(image); Object.assign(folds, { flipY: false, colorSpace: T.NoColorSpace, minFilter: T.LinearMipmapLinearFilter, needsUpdate: true }); folds.addEventListener('dispose', () => image.close?.()); }
     for (const d of k.who) for (const lod of [1, 2]) if (!d.sets[lod]) { await dressUp(deck, d, lod, lod - 1); await rest(); stop.throwIfAborted(); } k.rig = devaRig(deck.head);
   }
-  async function fetchNear(k) { const deck = readDevas(await load(`deva-${k.sex}-near.bin`)); for (const d of k.who) if (!d.sets[0]) { await rest(); stop.throwIfAborted(); await dressUp(deck, d, 0, 0); } k.near = true; }
+  async function fetchNear(k) { const deck = readDevas(await load(`figure-deva${k.sex}near.bin`)); for (const d of k.who) if (!d.sets[0]) { await rest(); stop.throwIfAborted(); await dressUp(deck, d, 0, 0); } k.near = true; }
   async function holding() { // 手里的几样合起来画一次
     const made = held.map((d) => things[d.thing](!lowPower)), n = made.reduce((s, g) => s + g.position.length / 3, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), W = new Float32Array(n * 2), I = []; let at = 0;
     made.forEach((g, i) => { P.set(g.position, at * 3); N.set(g.normal, at * 3); for (let v = 0; v < g.position.length / 3; v++) { C.set(g.color.subarray(v * 4, v * 4 + 3), (at + v) * 3); W.set([i, g.color[v * 4 + 3]], (at + v) * 2); } for (const v of g.index) I.push(v + at); at += g.position.length / 3; });

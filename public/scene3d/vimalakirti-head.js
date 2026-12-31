@@ -1,7 +1,7 @@
 // 静山寺 · 维摩诘的头、手里的麈尾（设计）。头是 art/figures/vimalakirti/head.py 从 CC0 白模调出来、烘好的：皮肤一张颜色一张皱纹，眼、巾、须各一个网格。
 // 模型还没到，人先不出头也不出身子（people.js 等 ready）。
 import * as T from '../vendor/three.module.min.js';
-const KINDS = ['skin', 'eye', 'cap', 'beard'], url = (n) => new URL('../models/vimalakirti-head' + n, import.meta.url).href;
+const KINDS = ['skin', 'eye', 'cap', 'beard'], url = (n) => new URL('../models/figure-sage' + n, import.meta.url).href;
 export function readHead(buffer) {
   const n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), base = 4 + n;
   return { eye: head.eye, parts: head.parts.map((p) => { const [a, b, c, d, e] = p.at.map((v) => v + base), out = { kind: p.kind, position: Float32Array.from(new Int16Array(buffer, a, p.v * 3), (v) => v / 80000), normal: Float32Array.from(new Int8Array(buffer, b, p.v * 3), (v) => v / 127), uv: Float32Array.from(new Int16Array(buffer, c, p.v * 2), (v) => v / 32767 * p.uv), more: new Uint8Array(buffer, d, p.v * 2), index: new Uint16Array(buffer.slice(e, e + p.f * 6)) }; return out; }) };
@@ -25,7 +25,7 @@ export function sage({ signal, load = null }) {
   const picture = async (n, srgb) => { const t = await new T.TextureLoader().loadAsync(url(n)); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.wrapS = T.RepeatWrapping; junk.push(t); return t; };
   // head、neck：站直的模型 → 摆好的姿势（已经乘了 bind）；hold：手握着的地方；yaw：人的朝向
   async function attach(head, neck, hold, yaw) {
-    const [buffer, map, bump] = await Promise.all([load ? load() : fetch(url('.bin'), { signal }).then((r) => { if (!r.ok) throw new Error('head ' + r.status); return r.arrayBuffer(); }), picture('.webp', true), picture('-bump.webp')]); if (signal?.aborted) return;
+    const [buffer, map, bump] = await Promise.all([load ? load() : fetch(url('.bin'), { signal }).then((r) => { if (!r.ok) throw new Error('head ' + r.status); return r.arrayBuffer(); }), picture('.webp', true), picture('bump.webp')]); if (signal?.aborted) return;
     const file = readHead(buffer), look = { skin: { map, bumpMap: bump, bumpScale: 1.1, roughness: .62 }, eye: { map: iris(), roughness: .10, envMapIntensity: 1.4 }, cap: { color: 0x39343a, roughness: .93, side: T.DoubleSide }, beard: { color: 0xc9c2b6, roughness: .72, side: T.DoubleSide } }; junk.push(look.eye.map);
     const p = new T.Vector3(), q = new T.Vector3(), nh = new T.Matrix3().setFromMatrix4(head), nn = new T.Matrix3().setFromMatrix4(neck);
     for (const part of file.parts) {

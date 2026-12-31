@@ -13,8 +13,8 @@ import { handAt, people } from './vimalakirti-people.js';
 import { createShadows } from './ground-shadow.js';
 import { reflections } from './finish.js';
 
-const NEAR = 4, MID = 20, PETALS = 1100, PETALS_LOW = 520, mix = (a, b, k) => a + (b - a) * k;
-const TINT = { out: new T.Color(0xc9d6dd), dim: new T.Color(0x2a1a10), wide: new T.Color(0xe0b878), sunOut: new T.Color(0xffe6c0), sunIn: new T.Color(0xffd9a0), sunWide: new T.Color(0xffe2b0) };
+const NEAR = 4, MID = 17, PETALS = 1100, PETALS_LOW = 520, mix = (a, b, k) => a + (b - a) * k;
+const TINT = { out: new T.Color(0xc9d6dd), dim: new T.Color(0x2a1a10), wide: new T.Color(0xf0cf94), sunOut: new T.Color(0xffe6c0), sunIn: new T.Color(0xffd9a0), sunWide: new T.Color(0xfff0d4) };
 
 export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   signal?.throwIfAborted(); const rest = () => new Promise((r) => setTimeout(r)), root = new T.Group(); root.name = 'vimalakirti';
@@ -26,7 +26,7 @@ export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   const light = add('light-shafts', F.beams(lowPower ? 3 : 5), shafts(u), false); light.renderOrder = 6; light.receiveShadow = false; walls.customDepthMaterial = wallShade(u); west.castShadow = false; for (const m of [walls, west, floor, pane, light]) m.frustumCulled = false;
 
   // ---- 座。近：访客身边的几座，CPU 摆；中：能走到的地方外面二十米以内；远：其余，一座一张卡，都在顶点着色器里摆 ----
-  await rest(); signal?.throwIfAborted(); u.uCarve.value = carving(lowPower); const fine = throne(lowPower ? 2 : 0); await rest(); const middle = throne(1); await rest(); signal?.throwIfAborted();
+  await rest(); signal?.throwIfAborted(); u.uCarve.value = carving(lowPower); const fine = throne(2); await rest(); const middle = throne(1); await rest(); signal?.throwIfAborted();
   if (renderer) { const [a, b] = photograph(renderer, fine, u.uCarve.value); u.uFace.value = a.texture; u.uForm.value = b.texture; u.uFace.target = a; u.uForm.target = b; }
   const most = NEAR, close = new T.InstancedMesh(fine, jewels(u, false), most), split = [[], []]; close.name = 'throne'; close.frustumCulled = false; close.castShadow = close.receiveShadow = true; close.count = 0; root.add(close);
   for (let i = 0; i < COUNT; i++) { const x = seats[i * 7], z = seats[i * 7 + 2], d = Math.hypot(Math.max(0, x - HALL.x1), Math.max(0, Math.abs(z) - HALL.half)); split[d < (lowPower ? 8 : MID) ? 0 : 1].push(i); }
@@ -44,15 +44,15 @@ export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   // ---- 灯：一盏平行光（室外是下午的太阳，室里是窗里来的光，变大以后是高处的光）、一盏油灯、四面八方的天光 ----
   const sun = new T.DirectionalLight(), hemi = new T.HemisphereLight(), lamp = new T.PointLight(0xffa452, 0, 11, 1.7); lamp.position.set(...F.LAMP).add(new T.Vector3(-.12, .16, -.12)); sun.castShadow = true; sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; root.add(sun, sun.target, hemi, lamp);
   scene.fog = new T.Fog(0xc9d6dd, 60, 400); scene.background = new T.Color(); let env = null;
-  if (renderer) { Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFSoftShadowMap, autoUpdate: false }); renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; env = await reflections(renderer, { zenith: 0x9a7a4a, sky: 0xe9c888, horizon: 0xffe2a8, ground: 0x4a3a2a, light: [.8, .5, .1] }, signal); scene.environment = env.texture; }
+  if (renderer) { Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false }); renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; env = await reflections(renderer, { zenith: 0x9a7a4a, sky: 0xe9c888, horizon: 0xffe2a8, ground: 0x4a3a2a, light: [.8, .5, .1] }, signal); scene.environment = env.texture; }
   const shine = { dir: [-.6, .7, .3], cast: .3, soft: .1 }, sole = createShadows(); scene.userData.ground = { elevation, light: shine, flights: [{ axis: 'x', from: PORCH.x0 - PORCH.step, to: PORCH.x0, y0: FLOOR / 6, y1: FLOOR * 7 / 6, n: PORCH.steps, half: PORCH.way }], pads: [{ x0: PORCH.x0, x1: 60, z0: -PORCH.half, z1: PORCH.half, y: FLOOR }] }; root.add(sole.mesh);
   const aim = new T.Vector3(), to = new T.Vector3(); let shadowKey = '';
   const lit = (inside, t, k, glow) => { // k：变大几成；glow：金光几成
     const c = sun.shadow.camera, half = inside ? (k < .37 ? 6.5 + 90 * k : 34) : 30; u.uGold.value = glow;
     if (!inside) { aim.set(-.62, .66, .42); to.set(-14, 1, 0); sun.color.copy(TINT.sunOut); sun.intensity = 3.3; hemi.color.setHex(0xcfe0ee); hemi.groundColor.setHex(0xb08a60); hemi.intensity = 1.15; lamp.intensity = 0; scene.environmentIntensity = .25; }
-    else { k < .37 ? aim.set(.86, .50, -.04) : aim.set(.42, 1, .36); to.set(k < .37 ? 3 : 15, 1, 0); sun.color.lerpColors(TINT.sunIn, TINT.sunWide, k); sun.intensity = k < .37 ? (1.7 + 2.6 * glow) * (1 - smooth(k / .35)) : 2.7 * smooth((k - .4) / .6); hemi.color.setRGB(mix(.62, 1, k), mix(.40, .86, k), mix(.22, .62, k)); hemi.groundColor.setRGB(mix(.40, .66, k), mix(.22, .46, k), mix(.12, .24, k)); hemi.intensity = mix(.42 + .25 * glow, 1.25, k); lamp.intensity = 5.2 * (1 - .75 * k); scene.environmentIntensity = mix(.07, .85, k); }
+    else { k < .37 ? aim.set(.86, .50, -.04) : aim.set(.42, 1, .36); to.set(k < .37 ? 3 : 15, 1, 0); sun.color.lerpColors(TINT.sunIn, TINT.sunWide, k); sun.intensity = k < .37 ? (1.7 + 2.6 * glow) * (1 - smooth(k / .35)) : 2.7 * smooth((k - .4) / .6); hemi.color.setRGB(mix(.66, 1, k), mix(.47, .93, k), mix(.30, .80, k)); hemi.groundColor.setRGB(mix(.40, .60, k), mix(.25, .47, k), mix(.15, .32, k)); hemi.intensity = mix(.55 + .25 * glow, 1.25, k); lamp.intensity = 5.2 * (1 - .75 * k); scene.environmentIntensity = mix(.07, .85, k); }
     aim.normalize(); sun.target.position.copy(to); sun.position.copy(to).addScaledVector(aim, 70); Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 5, far: 150 }); c.updateProjectionMatrix(); sun.shadow.normalBias = half * .0016; walls.castShadow = inside && k < .37; shine.dir = [aim.x, aim.y, aim.z]; shine.cast = inside ? mix(.10, .32, k) : .42;
-    const f = scene.fog; f.color.copy(inside ? TINT.dim : TINT.out); if (inside) f.color.lerp(TINT.wide, k); f.near = inside ? mix(30, 260, k) : 45; f.far = inside ? mix(200, 4200, k) : 330; scene.background.copy(f.color);
+    const f = scene.fog; f.color.copy(inside ? TINT.dim : TINT.out); if (inside) f.color.lerp(TINT.wide, k); f.near = inside ? mix(30, 110, k) : 45; f.far = inside ? mix(200, 2600, k) : 330; scene.background.copy(f.color);
   };
 
   // ---- 人、花 ----
@@ -64,7 +64,7 @@ export async function buildScene({ scene, renderer = null, lowPower, signal }) {
   const box = (x0, x1, y0, y1, z0, z1) => ({ x0, x1, y0, y1, z0, z1 }), D = DOOR, W = -ROOM.wall, S = { south: box(W, 1400, 0, 760, ROOM.half, 1400), north: box(W, 1400, 0, 760, -1400, -ROOM.half), east: box(ROOM.long, 1400, 0, 760, -1400, 1400), top: box(0, 1400, FLOOR + ROOM.high, 760, -1400, 1400), door: box(W, 0, 0, 760, 0, 0) }, stops = split[0].filter((i) => seats[i * 7] < HALL.x1 + 8 && Math.abs(seats[i * 7 + 2]) < HALL.half + 8).map((i) => ({ i, b: box(0, 0, 0, 0, 0, 0) })), solids = [box(W, 0, 0, 760, D.half, 1400), box(W, 0, 0, 760, -1400, -D.half), box(W, 0, FLOOR + D.high, 760, -D.half, D.half), ...Object.values(S), ...stops.map((s) => s.b)];
   let start = null, last = null, seen = null, veil = 0, was = null;
   const show = (time, { focus = null, inside = true } = {}) => {
-    t = time; const now = room(t, focus), k = now.k, glow = t > 0 ? smooth(t / 3) : 0; u.uK.value = k; u.uT.value = t; u.uRoom.value.set(now.long, now.half, now.wy); u.uWin.value.set(now.wz, now.wh, t); u.uHigh.value = now.high; u.uBeam.value = .11 * glow * mix(.5, 1, k);
+    t = time; const now = room(t, focus), k = now.k, glow = t > 0 ? smooth(t / 3) : 0; u.uK.value = k; u.uT.value = t; u.uRoom.value.set(now.long, now.half, now.wy); u.uWin.value.set(now.wz, now.wh, t); u.uHigh.value = now.high; u.uBeam.value = .20 * glow * mix(.45, 1, k);
     const swap = pick(focus, t), key = `${now.long},${now.half},${t < TIME.last + .2 ? t : 0}`; if (key !== last || swap) { last = key; place(t, now); S.south.z0 = now.half; S.north.z1 = -now.half; S.east.x0 = now.long; S.top.y0 = FLOOR + now.high; S.door.z0 = t > 0 ? -D.half : 0; S.door.z1 = t > 0 ? D.half : 0; const landed = t > TIME.last; for (const { i, b } of stops) { const r = landed ? SEATS.half * 1.05 : 0, y = seats[i * 7 + 1]; Object.assign(b, { x0: seats[i * 7] - r, x1: seats[i * 7] + r, z0: seats[i * 7 + 2] - r, z1: seats[i * 7 + 2] + r, y0: y, y1: landed ? y + 5.2 : y }); } }
     lit(inside, t, k, glow); shell.visible = !inside; for (const m of [floor, walls, west, pane, light]) m.visible = inside; light.visible = inside && glow > .02; for (const m of outside) m.visible = !inside || t <= TIME.open; mids.visible = fars.visible = inside && t > TIME.fly - 2.6; if (!inside) close.visible = false; if (flowers) flowers.visible = inside && t > TIME.devi; if (folk) folk.group.visible &&= inside || !focus || focus.x > -14; // 看不看得到大家由 realm.js 先说
     if (renderer) { const now_ = `${inside},${k.toFixed(3)},${swap},${flowers !== null}`; if (now_ !== shadowKey || t > 0 && t < TIME.last + .3) { shadowKey = now_; renderer.shadowMap.needsUpdate = true; } } // 影子只在有东西动的时候重画

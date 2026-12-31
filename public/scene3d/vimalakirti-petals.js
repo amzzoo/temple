@@ -25,7 +25,7 @@ vec3 drift(vec3 a, vec3 b, float e, vec4 w){ // 先往上、往外撒开，再�
   vec3 out_=vec3(cos(w.z),0.,sin(w.z))*(.5+w.x*.9), c=a+out_+vec3(0.,.55+.5*w.y,0.), d=b+vec3(out_.x*.25,.62+.4*w.x,out_.z*.25); float k=1.-e; vec3 p=a*k*k*k+3.*c*k*k*e+3.*d*k*e*e+b*e*e*e; float s=sin(3.1416*e); return p+s*vec3(.17*sin(e*13.+w.z*3.),.05*sin(e*21.+w.z),.17*cos(e*11.+w.z*5.)); }
 void place(out vec3 at, out mat3 turn, out float size){
   float kind=goal.w, first=${f(TIME.devi + 1.2)}+way.x*${f(ROUND)}, t=uT-first, fly=4.2+way.y*2.2, a=way.z; size=0.; at=vec3(0.,-99.,0.); turn=mat3(1.); if(t<0.) return;
-  if(kind<1.5) t=mod(t,${f(ROUND)}); float e=clamp(t/fly,0.,1.); size=smoothstep(0.,.05,e)*(.80+.45*way.y); vec3 to=goal.xyz; float y0=1.40+.05*way.x;
+  if(kind<1.5) t=mod(t,${f(ROUND)}); float e=clamp(t/fly,0.,1.); size=smoothstep(0.,.05,e)*(.46+.26*way.y); vec3 to=goal.xyz; float y0=1.40+.05*way.x;
   if(kind>.5&&kind<1.5) to=goal.xyz+vec3(cos(a)*skirt(y0),y0,sin(a)*skirt(y0)); at=drift(uHand,to,e,way); vec3 ax=vec3(sin(a*7.),.6,cos(a*5.)); mat3 tumble=spin(ax,e*(9.+6.*way.x)+a*3.);
   if(e<1.){ turn=tumble; if(e>.86){ vec3 n=kind>1.5?onto:kind>.5?normalize(vec3(cos(a),.8,sin(a))):vec3(0.,1.,0.); mat3 l=lay(n,a*3.); float q=smoothstep(.86,1.,e); turn=mat3(normalize(mix(tumble[0],l[0],q)),normalize(mix(tumble[1],l[1],q)),normalize(mix(tumble[2],l[2],q))); } return; }
   if(kind>1.5){ turn=lay(onto,a*3.); return; } // 粘着

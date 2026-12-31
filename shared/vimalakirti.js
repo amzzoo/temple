@@ -15,6 +15,7 @@ export const TRIGGER = F({ x: 2.7, side: 1.9 });                           // �
 export const SEATS = F({ rows: 128, side: 125, pitch: 10, x0: 26, z0: 10, half: 3.2, high: 12.6 }); // high：八万四千由旬 → 12.6 米（设计：一米半当一万由旬），人在座下要仰头看
 export const HALL = F({ x1: 51, half: 25 });                               // 变大以后能走到哪里
 export const BED = at(3.95, 1.95, { hx: 1.15, hz: .7, high: .5 });           // 维摩诘的床：在南边（右手），头上的帐子是设计
+export const LAMP = at(2.55, 2.62);                                         // 床脚的油灯（设计）
 export const FIGURES = F({
   vimalakirti: at(3.7, 1.72, { yaw: -2.3 }), manjusri: at(3.55, -1.65, { yaw: .12 }),
   bodhisattvas: F([at(1.35, -2.35, { yaw: .75 }), at(2.35, -2.5, { yaw: .5 }), at(4.75, -2.35, { yaw: -.25 })]),
@@ -45,6 +46,7 @@ const foot4 = (p, r) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => { c
 export function buildVimalakirti() {
   const k = .35, g = GATE.half - k, d = DOOR.half - k, h = HALL, c = COURT, s = STREET, w = S.way - k, blocks = {}, person = (key, p) => { blocks[key] = ring(p.x, p.z, .5, .5, 8); };
   blocks.bed = box(BED.x, BED.z, BED.hx + .3, BED.hz + .38); person('manjusri', FIGURES.manjusri);
+  blocks.lamp = ring(LAMP.x, LAMP.z, .42, .42, 8);
   FIGURES.bodhisattvas.forEach((p, i) => person(`bodhisattva${i}`, p)); FIGURES.disciples.forEach((p, i) => person(`disciple${i}`, p));
   for (let r = 0; r * SEATS.pitch + SEATS.x0 - SEATS.half * 1.5 < h.x1; r++) for (let i = 0; i * SEATS.pitch + SEATS.z0 - SEATS.half * 1.5 < h.half; i++) for (const q of [SEATS.side + i, SEATS.side - 1 - i]) { const p = seatAt(r, q); blocks[`seat${r}_${q}`] = foot4(p, SEATS.half + k); }
   POSTS.forEach((p, i) => { blocks[`post${i}`] = ring(p.x, p.z, .5, .5, 8); });

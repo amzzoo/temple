@@ -4,7 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { BED, FIGURES, FLOOR } from '../shared/vimalakirti.js';
 import { readBody, readDress, wear } from './bhikkhu-data.js';
-import { ANKLE, BONES, createRig, ease, grounded, mul, rx, ry, rz, turnPose } from './bhikkhu-motion.js';
+import { ANKLE, BONES, SIDE, createRig, ease, mul, rx, ry, rz, turnPose } from './bhikkhu-motion.js';
 import { blend, grip, hang, joined, put } from './bhikkhu-acts.js';
 import { createBhikkhus } from './bhikkhu.js';
 import { TALL, createDevas } from './deva.js';
@@ -22,11 +22,12 @@ Object.assign(ALSO, {
   bodhisattva2: { from: 'man2', skin: [.72, .51, .38], top: [.075, .22, .15], over: [.46, .22, .09], skirt: [.68, .62, .52], shawl: [.13, .24, .40], sash: [.50, .14, .10], gem: [.72, .34, .06], jewel: [.62, .74, .8] },
   devi: { from: 'woman2', skin: [.80, .61, .49], top: [.72, .62, .55], over: [.62, .20, .19], skirt: [.78, .70, .62], shawl: [.16, .40, .42], sash: [.62, .24, .24], gem: [.10, .42, .28], jewel: [.5, .075, .055] },
 });
+const F_STOOL = .15, app = (m, v) => [0, 3, 6].map((r) => m[r] * v[0] + m[r + 1] * v[1] + m[r + 2] * v[2]);
 const stand = (p, y = FLOOR) => turnPose({ x: p.x, z: p.z, y }, p.yaw, p.yaw, 0, { bowed: .14, t: 0 });
-// 倚坐在床上：右膝立着，左腿盘着，左肘靠几，右手在膝上拿麈尾，身子往前探
+// 坐在床前沿，脚踏在承足上，身子往前探，右手拿麈尾，左手按膝（103 窟是倚坐着屈一条腿：比丘的衣屈得那么深会皱坏，所以垂足坐）
 function leaning(p) {
-  const y = FLOOR + BED.high + .02, turn = (x, z) => { const c = cos(p.yaw), s = sin(p.yaw); return { x: p.x + x * c + z * s, z: p.z - x * s + z * c, y }; }, right = grounded({ ...turn(-.13, .30), yaw: p.yaw - .1 }, 0), left = grounded({ ...turn(.02, .22), yaw: p.yaw + 2.2 }, 0), hold = grip(-1, [-.17, .50, .42], [.35, .75, -.35], [-.7, .2, -.5], .85); left.world[1] = y + ANKLE * .8; hold.pole = [-.9, .1, -.3];
-  return { x: p.x, y, z: p.z, yaw: p.yaw, sway: 0, drop: .945 - .13, fore: 0, pelvis: [.10, 0, -.05], spine: mul(rx(.20), rz(-.10)), chest: mul(rx(.16), rz(-.06)), neck: mul(ry(-.10), rx(-.10)), head: mul(ry(-.12), rx(-.18)), armR: hold, armL: { goal: [.40, .40, .02], hand: mul(rx(-1.3), ry(-.6)), pole: [.8, .2, -.7], fing: rz(-.3), tip: rz(-.4), thumb: rz(-.1) }, footL: left, footR: right, swing: [0, 0], cloth: .92, fall: 1 };
+  const at = { x: p.x - .16, z: p.z - .66, y: FLOOR, yaw: p.yaw - .42 }, foot = (m) => ({ world: [0, 1, 2].map((i) => [at.x, at.y, at.z][i] + app(ry(at.yaw), [m * (SIDE + .035), ANKLE + F_STOOL, m * .03])[i]), yaw: at.yaw + m * .16, pitch: 0 }), hold = grip(-1, [-.20, 1.03, .10], [.25, .85, -.2], [-.7, .2, -.5], .85); hold.pole = [-.9, -.2, -.3];
+  return { ...at, sway: 0, drop: .315, fore: -.385, pelvis: [.05, 0, 0], spine: mul(rx(.16), ry(.05)), chest: mul(rx(.12), ry(.05)), neck: mul(ry(.10), rx(-.02)), head: mul(ry(.12), rx(-.06)), armR: hold, armL: { goal: [.175, .775, -.02], hand: mul(ry(.15), rx(-1.32), ry(-1.25)), pole: [.8, -.3, -.6], fing: rz(-.2), tip: rz(-.3), thumb: rz(-.1) }, footL: foot(1), footR: foot(-1), swing: [0, 0], cloth: .92 };
 }
 const breathe = (p, t, k = 0) => ({ ...p, chest: mul(p.chest ?? rx(0), rx(.012 * sin(t * .9 + k))) });
 const HEADLESS = [0, 0, 0, 0, 0, 0, 0, 0, 0]; // 比丘的头收成一点，换上单做的

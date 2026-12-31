@@ -1,5 +1,5 @@
 # 静山寺 · 维摩诘的头（丈室）：MakeHuman 的 CC0 白模调成一位清瘦的老居士，画脸、束巾、长须。照莫高 103 窟的气质自己调，不描壁画，也不照任何真实的人。巾、须的样子都是设计
-#   python art/figures/vimalakirti/head.py <白模数据的文件夹> <预览图.jpg> [--pack]    # --pack：写 public/models/vimalakirti-head.bin 和两张 .webp
+#   python art/figures/vimalakirti/head.py <白模数据的文件夹> <预览图.jpg> [--pack]    # --pack：写 public/models/figure-sage.bin、figure-sage.webp、figure-sagebump.webp
 import os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'deva'))
 import deva, draft  # 先设好路径和线数
@@ -101,4 +101,4 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf8'); o = build(sys.argv[1]); o['F4'] = o['F']; o['L'] = draft.landmarks({**o, 'F': o['Q']}); parts = assemble(o)
     ims = [draw(o, parts, a, p, .03, .20, 620, 760) for a, p in ((0, .0), (.65, .03), (1.5, .02))]; S = Image.new('RGB', (1860, 760)); [S.paste(im, (i * 620, 0)) for i, im in enumerate(ims)]; S.save(sys.argv[2], quality=90)
     if '--pack' in sys.argv:
-        base = os.path.join(HERE, '..', '..', '..', 'public', 'models', 'vimalakirti-head'); pack(parts, o['L'], base); a, b = bake(o); a.save(base + '.webp', quality=82, method=6); b.save(base + '-bump.webp', quality=70, method=6); print([(f, os.path.getsize(base + f)) for f in ('.bin', '.webp', '-bump.webp')])
+        base = os.path.join(HERE, '..', '..', '..', 'public', 'models', 'figure-sage'); pack(parts, o['L'], base); a, b = bake(o); a.save(base + '.webp', quality=82, method=6); b.save(base + 'bump.webp', quality=70, method=6); print([(f, os.path.getsize(base + f)) for f in ('.bin', '.webp', 'bump.webp')])

@@ -9,7 +9,7 @@ python art/figures/deva/draft.py <那个文件夹> <出图的开头>          # 
 python art/figures/deva/attire.py <man|woman> <那个文件夹> <工作目录>   # 垂衣，约两分钟；布一件一件存着，被打断就再跑一次，直到印出「好」才写 .pkl
 python art/figures/deva/low.py <谁> <工作目录> <白模文件夹> <blender>    # 三档低模，约一分钟；只改贴图时加 SKIP=1，不重跑 Blender
 python art/figures/deva/view.py <谁> <工作目录> <出图的开头>            # 整身预览：front three face face3 back，可只挑几张；谁后面加 -0 -1 -2 看近、中、远档
-python art/figures/deva/pack_deva.py <工作目录> <白模文件夹>            # 五位的低模都好了，打包成 public/models/deva*
+python art/figures/deva/pack_deva.py <工作目录> <白模文件夹>            # 五位的低模都好了，打包成 public/models/figure-deva*
 node art/figures/deva/frames.mjs <出.json> <谁> <circle|offer|stroll|play> <0|1|2> <几格> [从 到]   # 用网站的动作算连拍
 python art/figures/deva/frames.py <进.json> <出.jpg> [从哪边看，弧度] [up 或 at=横,高,半高]            # 画出来，不开浏览器
 ```

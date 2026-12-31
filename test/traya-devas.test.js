@@ -23,13 +23,13 @@ test('走到哪里都离墙、柱、树干、行树一米半以上，彼此不�
 });
 
 test('动作头尾接得上，每一格都连着；站定的脚不滑', () => {
-  const deck = readDevas(file('deva-man.bin')), rig = devaRig(deck.head), N = 33 * 12; let worst = 0;
+  const deck = readDevas(file('figure-devaman.bin')), rig = devaRig(deck.head), N = 33 * 12; let worst = 0;
   for (const loop of new Set(DEVAS.map((d) => d.loop))) { let was = null; for (let t = -1; t < loop.whole + 1; t += 1 / 30) { const p = loop.at(t), m = new Float64Array(N); rig.solve(p, m); assert.ok(m.every(Number.isFinite)); if (was) { const go = Math.max(...m.map((v, i) => (i % 4 === 3 ? 0 : Math.abs(v - was[i])))), hop = Math.hypot(p.x - was.p.x, p.z - was.p.z); worst = Math.max(worst, go); assert.ok(go < .4, `第 ${t.toFixed(2)} 秒转得太急 ${go}`); assert.ok(hop < .03, `第 ${t.toFixed(2)} 秒跳了 ${hop}`); } was = m; was.p = p; } } console.log("一格最多转", worst.toFixed(2));
 });
 
 test('近 ≤2 万面、中 ≤5,000、远 ≤800；五位都解得开；下载压缩后 ≤500 KB', () => {
-  let bytes = readFileSync(new URL('../public/models/deva.webp', import.meta.url)).length;
-  for (const [n, most] of [['deva-man-near.bin', [20000]], ['deva-woman-near.bin', [20000]], ['deva-man.bin', [5000, 800]], ['deva-woman.bin', [5000, 800]]]) { const b = file(n), deck = readDevas(b); bytes += gzipSync(Buffer.from(b), { level: 9 }).length; most.forEach((m, lod) => { for (const who of Object.keys(deck.head.faces)) { const g = person(deck, who, lod); assert.ok(g.index.length / 3 <= m, `${who} ${lod} ${g.index.length / 3}`); assert.ok(partTable(g.parts, lookOf(who)).every(Number.isFinite), who); } }); }
+  let bytes = readFileSync(new URL('../public/models/figure-deva.webp', import.meta.url)).length;
+  for (const [n, most] of [['figure-devamannear.bin', [20000]], ['figure-devawomannear.bin', [20000]], ['figure-devaman.bin', [5000, 800]], ['figure-devawoman.bin', [5000, 800]]]) { const b = file(n), deck = readDevas(b); bytes += gzipSync(Buffer.from(b), { level: 9 }).length; most.forEach((m, lod) => { for (const who of Object.keys(deck.head.faces)) { const g = person(deck, who, lod); assert.ok(g.index.length / 3 <= m, `${who} ${lod} ${g.index.length / 3}`); assert.ok(partTable(g.parts, lookOf(who)).every(Number.isFinite), who); } }); }
   console.log('下载', (bytes / 1024).toFixed(0), 'KB'); assert.ok(bytes <= 500 * 1024 * 1.02, String(bytes));
 });
 

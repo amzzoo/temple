@@ -2,7 +2,7 @@
 // 宅院外形参考印度早期浮雕里的城市楼阁【设计】：桑奇大塔北门《出城》、巴尔胡特阿阇世王柱上的宫室（docs/research/2026-12-paintings.md 第 16、17 条）：
 // 砖台、木柱、有栏楯的楼廊、筒形顶、马蹄形的山面和窗、脊上一排瓶形的顶饰。没有照描哪一幅；依据和没查到的见 docs/sutra/places/vimalakirti.md。
 import * as T from '../vendor/three.module.min.js';
-import { BED, COURT, DOOR, FLOOR, GATE, HOUSE, JARS, PORCH, POSTS, ROOM, STREET, TREE, VAST, WELL, WING_POSTS } from '../shared/vimalakirti.js';
+import { BED, COURT, DOOR, FLOOR, GATE, HOUSE, JARS, PORCH, POSTS, ROOM, STREET, TREE, VAST, WELL, WING_POSTS, LAMP as SPOT } from '../shared/vimalakirti.js';
 import { Mould, reseed, rnd, span } from './naga-parts.js';
 import { WINDOW, dish } from './vimalakirti-grow.js';
 import { STUFF } from './vimalakirti-look.js';
@@ -118,7 +118,7 @@ export function floor(low) {
 }
 export function beams(n = 5) { const p = [], ix = []; for (let k = 0; k < n; k++) { const s = n > 1 ? k / (n - 1) * 2 - 1 : 0; for (let j = 0; j <= 8; j++) for (let i = 0; i <= 6; i++) p.push(i / 3 - 1, j / 8, s); const o = k * 63; for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) { const a = o + j * 7 + i; ix.push(a, a + 1, a + 7, a + 1, a + 8, a + 7); } } const g = new T.BufferGeometry(); g.setAttribute('beam', new T.Float32BufferAttribute(p, 3)); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; }
 // 床和帐。床是经；帐（四柱、檐、垂幔）、靠几、后面的屏、灯是设计，样子学莫高 103 窟
-export const LAMP = [2.55, FLOOR + 1.32, 2.62];
+export const LAMP = [SPOT.x, FLOOR + 1.32, SPOT.z];
 export function bed(low) {
   const m = new Clay(), { x, z, hx, hz, high } = BED, y = FLOOR, x0 = x - hx, x1 = x + hx, z0 = z - hz, z1 = z + hz, t = y + high, H = 2.42, n = low ? 6 : 14; reseed(103);
   m.of('woodx').slab(x0, t - .16, z0, x1, t - .05, z0 + .09).slab(x0, t - .16, z1 - .09, x1, t - .05, z1).of('woodz').slab(x0, t - .16, z0, x0 + .09, t - .05, z1).slab(x1 - .09, t - .16, z0, x1, t - .05, z1); m.of('woodx', .8).box(x0 + .05, t - .1, z0 + .05, x1 - .05, t - .045, z1 - .05);
@@ -135,9 +135,10 @@ export function bed(low) {
   const arc = Array.from({ length: 7 }, (_, i) => { const a = -1.2 + i * .4; return V(x + .10 + Math.cos(a) * .36, t + .34, z + .02 + Math.sin(a) * .42); }); m.of('woodz', 1.2).tube(arc, [.03, .045, .052, .055, .052, .045, .03], 9, .7); for (const i of [1, 3, 5]) m.of('wood').tube([arc[i], V(arc[i].x + .02, t + .16, arc[i].z), V(arc[i].x + .05, t + .01, arc[i].z)], [.022, .017, .026], 7);
   // 油灯：木座、陶盏、一点火
   { const [a, b, c] = LAMP; m.of('wood').lathe(a, c, [[.15, y], [.15, y + .04], [.05, y + .09], [.03, y + .2], [.028, b - .22], [.05, b - .16], [.10, b - .12], [.11, b - .10]], 12); m.of('pot').lathe(a, c, [[.03, b - .10], [.10, b - .06], [.115, b - .02], [.10, b - .025], [.02, b - .05]], 14); m.of('flame').lathe(a, c, [[.004, b - .03], [.017, b + .005], [.012, b + .04], [.001, b + .085]], 8); }
+  { const a = x - .41, b = z - .89; m.of('woodx').slab(a - .27, y + .10, b - .17, a + .27, y + .148, b + .17, .012); for (const s of [-1, 1]) m.of('wood', .9).slab(a + s * .22 - .03, y, b - .15, a + s * .22 + .03, y + .10, b + .15, .01); } // 承足
   // 床前一双履、一只小几上的水瓶
   m.of('woodz').slab(x0 - .52, y + .30, z - .02, x0 - .16, y + .34, z + .42, .012); for (const a of [-.48, -.20]) for (const b of [.02, .38]) m.of('wood').slab(x0 + a - .018, y, z + b - .018, x0 + a + .018, y + .30, z + b + .018, .006); m.pot(x0 - .34, z + .24, y + .34, .30); m.pot(x0 - .30, z + .06, y + .34, .15, 'stone');
-  for (const s of [0, .13]) m.of('ochre', .7).slab(x - .62 + s, y, z0 - .34, x - .53 + s, y + .035, z0 - .08, .015);
+  for (const s of [0, .13]) m.of('ochre', .7).slab(x + .22 + s, y, z0 - .34, x + .31 + s, y + .035, z0 - .08, .015);
   return m.done();
 }
 export function petal() { // 一朵：五瓣，微微翘
