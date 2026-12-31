@@ -7,7 +7,8 @@ python -I art/figures/base/fetch.py <一个新的空文件夹>              # �
 python art/figures/deva/fetch_female.py <同一个文件夹>              # 补女性形变
 python art/figures/deva/draft.py <那个文件夹> <出图的开头>          # 白模图：全身、两张脸，约半分钟，只用 CPU
 python art/figures/deva/attire.py <man|woman> <那个文件夹> <工作目录>   # 垂衣，约两分钟；布一件一件存着，被打断就再跑一次，直到印出「好」才写 .pkl
-python art/figures/deva/view.py <man|woman> <工作目录> <出图的开头>      # 整身预览：front three face face3，可只挑几张
+python art/figures/deva/low.py <谁> <工作目录> <白模文件夹> <blender>    # 三档低模，约一分钟；只改贴图时加 SKIP=1，不重跑 Blender
+python art/figures/deva/view.py <谁> <工作目录> <出图的开头>            # 整身预览：front three face face3 back，可只挑几张；谁后面加 -0 -1 -2 看近、中、远档
 ```
 
 | 档 | 做什么 |
@@ -16,7 +17,10 @@ python art/figures/deva/view.py <man|woman> <工作目录> <出图的开头>    
 | `draft.py` | 预览。眉、眼、唇、发际、发丝逐像素画，位置从网格上量出来（`landmarks`），换脸不用重调；上衣、裙、腰带是占位的 |
 | `attire.py` | 站姿、上衣、两层裙、宽袖、腰带垂条、披帛，用比丘的 `cloth.py` 垂 |
 | `adorn.py` | 髻、宝冠、花冠、璎珞、钏、虹色腰带、履 |
-| `view.py` | 衣冠的颜色和材质、身光，预览用；网格还没有减面 |
+| `crown.py` | 冠的花样：摊平的一堆线。高模照它切出镂空，低模用同一张烘贴图 |
+| `looks.py` | 五位（man man2 woman woman2 woman3）的颜色、发、冠；脸在 `deva.py` 的 `KIN` |
+| `low.py`、`thin_deva.py` | 近（≤2 万面）、中（约 5,000）、远（≤800）。珠串、花、冠是带贴图的片；脸有一张正面投影的法线图 |
+| `view.py` | 衣冠的颜色和材质、身光，预览用 |
 
 ## 女性形变的授权
 

@@ -1,7 +1,7 @@
 # 静山寺 · 忉利天天人的衣冠（#785）：身体摆成站姿 → 上衣、两层裙、袖、腰带、披帛用 ../bhikkhu/cloth.py 垂下来 → 冠、髻、璎珞、履。依据和哪些是设计见 docs/sutra/figures/trayastrimsa-devas.md
 #   python art/figures/deva/attire.py <man|woman> <白模数据的文件夹> <工作目录>      写 <工作目录>/<谁>.npz；布一件一件存着，改了哪件删哪件
 import os, sys, time, pickle
-import deva
+import deva, two  # noqa: two 要在 numpy 前面
 import numpy as np
 from math import sin, cos, pi
 import rig, sheet, cloth
@@ -44,8 +44,8 @@ def ball(c, r, n=10, m=7, stretch=(1, 1, 1)): a = np.linspace(.02, pi - .02, m);
 def sheet_tri(n, m, closed): i, j = np.mgrid[0:n if closed else n - 1, 0:m - 1]; k = (i + 1) % n; return tri(np.stack([i * m + j, i * m + j + 1, k * m + j + 1, k * m + j], -1).reshape(-1, 4))
 class Parts:
     def __init__(s): s.x = []
-    def add(s, name, P, T, kind, col=(1, 1, 1), H=None, E=None, N=None): s.x.append(dict(name=name, P=P, T=T, kind=kind, col=np.broadcast_to(col, (len(P), 3)).astype(float), H=np.zeros((len(P), 3)) if H is None else H, E=np.zeros(len(P)) if E is None else E, N=N))
-    def cloth(s, name, S, kind, col, closed): n, m, _ = S.shape; v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(S, axis=1), axis=2).mean(0))]; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(S, axis=0), axis=2).mean(1))]; H = np.stack([np.repeat(u[:, None], m, 1), np.repeat(v[None], n, 0), np.repeat((v[-1] - v)[None], n, 0)], -1); s.add(name, S.reshape(-1, 3), sheet_tri(n, m, closed), kind, col, H.reshape(-1, 3), E=np.full(n * m, u[-1]))
+    def add(s, name, P, T, kind, col=(1, 1, 1), H=None, E=None, N=None): len(P) and s.x.append(dict(name=name, P=P, T=T, kind=kind, col=np.broadcast_to(col, (len(P), 3)).astype(float), H=np.zeros((len(P), 3)) if H is None else H, E=np.zeros(len(P)) if E is None else E, N=N))
+    def cloth(s, name, S, kind, col, closed): n, m, _ = S.shape; s.raw = getattr(s, 'raw', []) + [(name, S, closed)]; v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(S, axis=1), axis=2).mean(0))]; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(S, axis=0), axis=2).mean(1))]; H = np.stack([np.repeat(u[:, None], m, 1), np.repeat(v[None], n, 0), np.repeat((v[-1] - v)[None], n, 0)], -1); s.add(name, S.reshape(-1, 3), sheet_tri(n, m, closed), kind, col, H.reshape(-1, 3), E=np.full(n * m, u[-1]))
 # ---------- 布 ----------
 def two_skirts(V, body, hem, top, n, m, amp, wave, seed, flare, out):   # 裙的起始形状：hem 可以前后不一样高
     O = sheet.Outline(V, body, np.linspace(.12, 1.10, 18)); a = np.linspace(-pi, pi, n, endpoint=False); lo = hem(a); S = np.empty((n, m, 3)); r0 = O(a, np.full(n, .92)) + .010 + out
@@ -64,9 +64,9 @@ def dress(who, folder, work):
         return np.load(g)
     def lay(S, closed, gap=.002): n = outside(S, closed); SV.append(S.reshape(-1, 3) + n.reshape(-1, 3) * gap); SN.append(n.reshape(-1, 3))
     body = torso & np.isin(np.arange(len(V)), used); VB = np.where(up[:, None], C2, V); pin = lambda S, k: np.pad(np.ones((S.shape[0], k)), ((0, 0), (0, S.shape[1] - k)))
-    def skirt(): S = two_skirts(VB, body, lambda a: .040 - .012 * np.cos(a), 1.10, 190, 96, .022, .072, 3, .055, 0.); Dg, og = solid(); return cloth.drape(S, pin(S, 3), Dg, og, True, 1200, log=False)
-    A = got('skirt', skirt); lay(A, True)
-    def over(): S = two_skirts(VB, body, lambda a: .37 + .06 * np.cos(a) - .05 * np.cos(2 * a), 1.105, 180, 72, .016, .066, 8, .12, .011); Dg, og = solid(); return cloth.drape(S, pin(S, 3), Dg, og, True, 1000, log=False)
+    def skirt(): S = two_skirts(VB, body, lambda a: .022 + .016 * np.cos(a), 1.10, 300, 90, .017, .040, 3, .085, 0.); q = two_skirts(VB, body, lambda a: 0 * a + .0, 1.10, 120, 90, 0., .1, 0, .030, -.012); ql = q.reshape(-1, 3); qn = outside(q, True).reshape(-1, 3); low = (ql[:, 1] < .92) & (ql[:, 1] > .10); keep = ~((SV[0][:, 1] < .92) & (SV[0][:, 1] > .10) & (abs(SV[0][:, 0]) < .19)); Dg, og = cloth.solid(np.concatenate([SV[0][keep], SV[1], ql[low]]), np.concatenate([SN[0][keep], SN[1], qn[low]]), lo=lo); return cloth.drape(S, pin(S, 3), Dg, og, True, 1000, log=False, soft=(0., 2e-5, 1e-4, 3e-4))
+    A = got('skirt', skirt); hull = np.array([np.c_[(DIR * wide(A[:, j][:, [0, 2]])[:, None])[:, 0], np.full(160, A[:, j, 1].mean()), (DIR * wide(A[:, j][:, [0, 2]])[:, None])[:, 1]] for j in range(A.shape[1])]); lay(hull.transpose(1, 0, 2), True, .003)   # 外裙垂在里裙的外轮廓上，不掉进褶里
+    def over(): S = two_skirts(VB, body, lambda a: .37 + .06 * np.cos(a) - .05 * np.cos(2 * a), 1.105, 180, 72, .016, .066, 8, .13, .014); Dg, og = solid(); S[:, 3:] = settle(S, pusher(Dg, og, .010))[:, 3:]; return cloth.drape(S, pin(S, 3), Dg, og, True, 1000, log=False)
     O = got('over', over); lay(O, True)
     sl = []
     for s, m in (('L', 1), ('R', -1)):
