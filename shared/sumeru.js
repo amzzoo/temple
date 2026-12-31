@@ -83,7 +83,7 @@ export function buildSumeru() {
   return {
     map: SUMERU_ID,
     fly: true, flyHigh: FLY_HIGH, flySolid: solids(), elevation: airGround, // 可以飞（#713）
-    // 飞的活动范围（#718）：凸的一圈，走得到的地方都在里面，任何两处直线都飞得过去；外面的石壁、四峰、山顶宫城、大海是远景
+    // 飞的活动范围（#718）：凸的一圈，走得到的地方都在里面；两旁的石壁照 airGround 挡着；外面的石壁、四峰、山顶宫城、大海是远景
     flyBounds: [[34, 41], [62, -150], [62, -308], [14, -497], [-14, -497], [-62, -308], [-62, -150], [-34, 41]],
     walk: [...east, ...east.map(([x, z]) => [-x, z]).reverse()],
     spawn: { x: 0, z: 30, r: 1.5 },

@@ -11,7 +11,7 @@ const { placesOf, exitKeys, exitSpot, renderNavigator } = await import('../publi
 const { createWalker } = await import('../public/walk.js');
 const { createEdge } = await import('../public/edge.js');
 const rules = await import('../shared/rules.js');
-const { Room, edgeAt, posAt, airborne, findPath, nearObject } = await import('../shared/room.js');
+const { Room, edgeAt, posAt, airborne, findPath, nearObject, groundAt, flownAt } = await import('../shared/room.js');
 const { start } = await import('../server/main.js');
 
 const all = placesOf().flatMap((g) => g.maps);
@@ -39,10 +39,11 @@ function walkTo(map, key, from, fly = false) {
   const room = new Room({ maps: Object.fromEntries([[map, w], ...exitKeys(w).map((k) => [w.objects[k].to, worlds[w.objects[k].to]])]) });
   const p = room.join('navigatortest0123456789', 0, map).person; assert.equal(p.map, map);
   if (from) Object.assign(p, { x: from.x, z: from.z, dx: from.x, dz: from.z, mt: Date.now() });
+  if (fly) { const h = groundAt(p.x, p.z, w) + rules.FLY_UP; Object.assign(p, { fly: true, land: false, h, dh: h, mt: Date.now() }); } // 已经在空中
   let legs = 0, failed = null, again = 0;
-  const walker = createWalker({ me: () => p, flying: () => fly, send: (m) => {
+  const walker = createWalker({ me: () => p, send: (m) => {
     legs++;
-    const r = m.t === 'go' ? (room.go(p.id, m.map), null) : room.move(p.id, m.x, m.z, false, undefined, m.fly === true);
+    const r = m.t === 'go' ? (room.go(p.id, m.map), null) : room.move(p.id, m.x, m.z, false, undefined, m.fly === true && m);
     if (r) setTimeout(() => { for (const e of r.events) walker.onMove(e); for (const e of r.reply) if (e.t === 'no') walker.onReject(e); }, 20);
     return true;
   } });
@@ -52,7 +53,7 @@ function walkTo(map, key, from, fly = false) {
     return !k || (walker.tag()?.startsWith('exit:') && walker.tag() !== 'exit:' + k) ? null : w.objects[k].to;
   } });
   const run = () => {
-    const at = exitSpot(key, posAt(p, Date.now()), { fly, w }); if (!at) { failed = 'nowhere'; return; }
+    const at = exitSpot(key, flownAt(p, Date.now()), { fly, w }); if (!at) { failed = 'nowhere'; return; }
     walker.to(at, () => { if (!w.objects[key].edge) { assert.ok(nearObject(key, posAt(p, Date.now()), w)); send(to); } },
       (r, m) => { if (r === 'rate' && again++ < 50) setTimeout(run, m.wait || 300); else failed = r; }, { tag: 'exit:' + key });
   };
@@ -70,8 +71,8 @@ for (const id of all) test(`${id}：每个出口从到达点、从别处进来�
       if (process.env.NAV_LOG) console.log(id, key, name, JSON.stringify(r));
       assert.equal(r.failed, null, `${id} ${key} ← ${name}`); assert.equal(r.map, r.to, `${id} ${key} ← ${name}`);
     }
-    if (w.fly) for (const key of keys) { // 选了飞：飞得到就飞；飞不到（app.js 改用走的）也要走得到
-      if (exitSpot(key, w.spawn, { fly: true, w })) { const r = walkTo(id, key, null, true); if (process.env.NAV_LOG) console.log(id, key, '飞', JSON.stringify(r)); assert.equal(r.map, r.to, `飞 ${id} ${key}`); }
+    if (w.fly) for (const key of keys) { // 在空中：飞得到就飞；飞不到（app.js 先降落、改用走的）也要走得到
+      if (exitSpot(key, { ...w.spawn, h: groundAt(w.spawn.x, w.spawn.z, w) + rules.FLY_UP }, { fly: true, w })) { const r = walkTo(id, key, null, true); if (process.env.NAV_LOG) console.log(id, key, '飞', JSON.stringify(r)); assert.equal(r.map, r.to, `飞 ${id} ${key}`); }
       else { if (process.env.NAV_LOG) console.log(id, key, '飞不到，改走'); assert.ok(findPath(w.spawn, exitSpot(key, w.spawn, { w }), w)); }
     }
   } finally { mock.timers.reset(); rules.setWorld(); }

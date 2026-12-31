@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildParanirmita, elevation, heightAt, HALL, THRONE, SEATS, SHRINES, KINDS, RIM_R, POSTS, LAKES, LAKE_R, SHORE, DEVA, FAR_FROM, LANE } from '../shared/paranirmita.js';
 import { buildNirmanarati } from '../shared/nirmanarati.js';
-import { walkable, clearPath, findPath, edgeAt, flyPath, Room } from '../shared/room.js';
+import { walkable, clearPath, findPath, edgeAt, glide, Room } from '../shared/room.js';
 
 const w = buildParanirmita(), at = (x, z) => ({ x, z });
 
 test('约 400×400 米、可以飞；坡都走得上去；落在高处，大殿在碗底的台上；外面的走不到也飞不到', () => {
   for (const k of [0, 1]) { const v = w.walk.map((p) => p[k]), s = Math.max(...v) - Math.min(...v); assert.ok(s > 380 && s < 420, String(s)); }
-  assert.equal(w.fly, true); assert.equal(w.flyHigh, 40); assert.equal(DEVA, 16.4); for (let r = 0; r < 260; r += .25) assert.ok(Math.abs(heightAt(r + .25) - heightAt(r)) / .25 < .36, String(r));
+  assert.equal(w.fly, true); assert.equal(w.flyHigh, 60); assert.equal(DEVA, 16.4); for (let r = 0; r < 260; r += .25) assert.ok(Math.abs(heightAt(r + .25) - heightAt(r)) / .25 < .36, String(r));
   assert.ok(elevation(0, 178) > elevation(0, 75) + 15 && elevation(HALL.x, HALL.z) === HALL.y); for (const [x, z] of SHORE) assert.ok(Math.hypot(x, z) < LANE - 8 && Math.hypot(x, z) < FAR_FROM - 40);
 });
 
@@ -33,7 +33,8 @@ test('座、殿、柱、湖挡路；一座在正中、八座在八方，都空�
 });
 
 test('飞：大殿、坡上的宝殿要绕；空地上随便飞', () => {
-  assert.ok(!flyPath(at(0, 120), at(0, -150), w)); assert.ok(!flyPath(at(-120, HALL.z), at(120, HALL.z), w)); assert.ok(flyPath(at(0, 178), at(0, 70), w)); assert.ok(flyPath(at(60, 80), at(-60, 85), w)); assert.ok(flyPath(at(0, 178), at(-92, 20), w));
+  const go = (a, b, h) => glide({ ...a, h }, { ...b, h }, w).clear;
+  assert.ok(!go(at(0, 120), at(0, -150), 40)); assert.ok(!go(at(-120, HALL.z), at(120, HALL.z), 40)); assert.ok(go(at(0, 178), at(0, 70), 40)); assert.ok(go(at(60, 80), at(-60, 85), 40)); assert.ok(go(at(0, 178), at(-92, 20), 55));
 });
 
 test('和化乐天两头接得上：化乐天最北边走上来，他化自在天最南边走回去', () => {

@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import './_browser-paths.js';
 import { buildTrayastrimsa, elevation, CITY, GARDENS, HALL, NAGA, PALACE, POOL, STAIRS, TREE } from '../shared/trayastrimsa.js';
-import { walkable, flyPath, flownAt } from '../shared/room.js';
-import { FLY_SPEED } from '../shared/rules.js';
+import { walkable, flyRoute, glide, solidAt } from '../shared/room.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 const loaded = new Set();
@@ -76,15 +75,19 @@ test('平地没有破洞；高低照经文：昼度树高是伸出的两倍，�
 });
 
 test('飞的路上不穿过画出来的东西：服务器放行的每一段，照那条线的高度走一遍，人身上没有墙、屋顶（枝叶、丛石、旗可以擦过）', () => {
-  const X0 = -265, W = 565, L = 7, grid = new Int32Array(W * W * L), q = new T.Vector3(), who = new Map(), at = (x, y, z) => { const i = Math.floor(x - X0), j = Math.floor(z - X0), k = Math.floor(y * 2); return i < 0 || j < 0 || i >= W || j >= W || k < 0 || k >= L * 32 ? -1 : ((i * W + j) * L + (k >> 5)) * 32 + (k & 31); };
-  for (const o of solid) if (!/^(far-|backdrop|tree-|stones-|planter|banner)/.test(o.name)) triangles(o, (a, b, c) => {
+  const X0 = -265, W = 565, L = 7, grid = new Int32Array(W * W * L), q = new T.Vector3(), who = new Map(), pts = new Map(), at = (x, y, z) => { const i = Math.floor(x - X0), j = Math.floor(z - X0), k = Math.floor(y * 2); return i < 0 || j < 0 || i >= W || j >= W || k < 0 || k >= L * 32 ? -1 : ((i * W + j) * L + (k >> 5)) * 32 + (k & 31); };
+  for (const o of solid) if (!/^(far-|backdrop|tree-|day-tree-crown|stones-|planter|banner)/.test(o.name)) triangles(o, (a, b, c) => {
     if (Math.max(a.y, b.y, c.y) < 1) return; const n = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / .6));
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { q.set(0, 0, 0).addScaledVector(a, i / n).addScaledVector(b, j / n).addScaledVector(c, (n - i - j) / n); const k = at(q.x, q.y, q.z); if (k >= 0) { grid[k >> 5] |= 1 << (k & 31); who.set(k, o.name); } }
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { q.set(0, 0, 0).addScaledVector(a, i / n).addScaledVector(b, j / n).addScaledVector(c, (n - i - j) / n); const k = at(q.x, q.y, q.z); if (k >= 0) { grid[k >> 5] |= 1 << (k & 31); who.set(k, o.name); const l = pts.get(k); if (!l) pts.set(k, [q.x, q.y, q.z]); else if (l.length < 60) l.push(q.x, q.y, q.z); } }
   });
   let s = 5, flown = 0; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, spot = () => { for (;;) { const p = { x: (rnd() * 2 - 1) * 211, z: (rnd() * 2 - 1) * 211 }; if (walkable(p.x, p.z, w)) return p; } }, bad = new Map();
-  for (let i = 0; i < 500; i++) {
-    const a = spot(), b = spot(); if (!flyPath(a, b, w)) continue; flown++; const len = Math.hypot(b.x - a.x, b.z - a.z), p = { x: a.x, z: a.z, dx: b.x, dz: b.z, mt: 0, fly: true, fh: 0 };
-    for (let d = 0; d < len; d += .5) { const c = flownAt(p, d / FLY_SPEED * 1000, w); if (c.h > 1.5) for (const y of [.3, 1]) { const k = at(c.x, c.h + y, c.z); if (k >= 0 && grid[k >> 5] >>> (k & 31) & 1) { const n = who.get(k); bad.set(n, [(bad.get(n)?.[0] || 0) + 1, [c.x, c.h + y, c.z].map((v) => v.toFixed(1)).join(',')]); } } }
+  const look = (c, h) => { // 身子：半径 .45，脚上 .15 到头 1.6 米；先看格子，再看那一格里的点
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let y = h; y < h + 2; y += .5) { const k = at(c.x + dx, y, c.z + dz); if (k < 0 || !(grid[k >> 5] >>> (k & 31) & 1)) continue; const l = pts.get(k);
+      for (let n = 0; n < l.length; n += 3) if (Math.hypot(l[n] - c.x, l[n + 2] - c.z) < .45 && l[n + 1] > h + .15 && l[n + 1] < h + 1.6) bad.set(who.get(k), [(bad.get(who.get(k))?.[0] || 0) + 1, [c.x, h, c.z].map((v) => v.toFixed(1)).join()]); } };
+  for (let i = 0; i < 900; i++) { // 随便一个高度平着飞，撞到为止；能去的地方照导航的走法再飞一次
+    const a = spot(), b = spot(), h = 2 + rnd() * 88; const up = glide({ ...a, h: 1.5 }, { ...a, h }, w); if (up.h < 1.6 || solidAt(a.x, a.z, 1.5, w, .8)) continue;
+    { const p = { ...a, h: up.h }, q = glide(p, { ...b, h: up.h }, w); flown++; const len = Math.hypot(q.x - p.x, q.z - p.z); for (let y = 1.6; y < up.h; y += .5) look(a, y); for (let d = 0; d < len; d += .5) look({ x: p.x + (q.x - p.x) * d / len, z: p.z + (q.z - p.z) * d / len }, up.h); }
+    const legs = flyRoute(a, b, w); if (legs) for (let y = legs[0].h ?? 4; y > 1.6; y -= .5) look(b, y);
   }
   assert.ok(flown > 150, `只有 ${flown} 段飞得成`); assert.deepEqual([...bad], []);
 });
