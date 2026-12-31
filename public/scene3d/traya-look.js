@@ -103,7 +103,7 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes: sh
           diffuseColor.rgb=ornament(diffuseColor.rgb); if(wpos.y<.7&&wpos.y>-.01) diffuseColor.rgb*=grounded(near,nearArea,wpos.xz,1.-smoothstep(.06,.7,wpos.y));`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${sway ? 'normal=normalize(vNormal);' : 'normal=finCarve(normal,-vViewPosition,ornH);'}`);
     }, own);
-    fin.dress(m, sway ? { bump: 0, glow: .22, tag: key } : { tag: 'traya', cast: true });
+    fin.dress(m, sway ? { bump: 0, glow: .22, tag: key } : { tag: 'traya' });
     if (sway) { // 金叶、银叶、花瓣都薄，光透得过来：自己亮一点，和走近时换上的（#783）一样亮，只加明暗、不改颜色。bloom 是昼度树的花云：是花，不当成金（不然黄的发橄榄绿），自己带光（「花色遍照」）
       const was = m.onBeforeCompile, uSheer = { value: new T.Vector4(...sheer) }; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uSheer = uSheer; // 叶和花云同一个着色器，差别在 uniform 里，不多编一次
         s.fragmentShader = 'uniform vec4 uSheer;\n' + s.fragmentShader.replace('float metalnessFactor=', 'float metalnessFactor=uSheer.w*').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*uSheer.rgb;\n#include <opaque_fragment>'); };
