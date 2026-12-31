@@ -16,7 +16,7 @@ import { LAYOUT, buildStairs } from './jeweled-stairs.js';
 import { createField } from './traya-field.js';
 import { picture } from './backdrop.js';
 import { backdrop, pictures as farPictures, scenery } from './traya-far.js';
-import { picture as doorPicture, southGate } from './traya-gate.js';
+import { MID as GATE_MID, picture as doorPicture, southGate } from './traya-gate.js';
 import { canSqueeze } from './bc3.js';
 import { CLOUD_Y, RIM, ground, nandaPool, planTexture, rimRail, rimRows, skirt, water } from './traya-land.js';
 import { PLAN, billows, heavens, materials, netTexture, noiseTexture, softDot, veils } from './traya-look.js';
@@ -148,6 +148,9 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   heroes.add(planted({ key: '行树', file: 'tree-hero.js', form: 'row', own: { peek, clock }, near: 12, far: 16, fade: 1100, tiers: { hero: { slots: 1, faces: 30000 }, mid: { slots: 1, faces: 7800 } }, spots: trees.map((t) => ({ x: t.x, y: t.y ?? .5, z: t.z, turn: t.r, scale: [t.s, t.s, t.s], pair: PAIRS.indexOf(t.pair) })) }));
   heroes.add(planted({ key: '七宝栏楯', file: 'traya-rail-hero.js', own: { peek, clock }, uniforms: railed, light: true, near: 9, far: 13, preload: 32, free: 44, fade: 900, tiers: { hero: { slots: 6, faces: 18000 }, mid: { slots: 6, faces: 4200 } }, spots: rails.map((b) => ({ ...b, mid: 1.8, size: 2.9, boxes: [[b.x, b.y, b.z, .05, .05, .05]] })) })); // 只有身边 6 格是细的
   heroes.add(whole({ key: '帝释御座', file: 'traya-seat-hero.js', at: { x: HALL.x, y: .06, z: HALL.z }, reach: [.05, .1, .05], near: 20, far: 24, fade: 900, own: { peek, clock }, tiers: { hero: { slots: 1, faces: 39000 }, mid: { slots: 1, faces: 11000 } }, was: () => root.children.filter((o) => /^throne(-|$)/.test(o.name)) }));
+  // 两座大的（#783）：几米从门面、台前量，只在跟前换，远处照旧；帝释宫只认正面，走到两侧、背后不换
+  heroes.add(whole({ key: '南门', file: 'traya-gate-hero.js', at: { x: 0, y: 0, z: GATE_MID, area: [-GATE.wide, GATE.z0 - GATE.reach, GATE.wide, GATE.z1] }, reach: [.05, .1, .05], near: 15, far: 19, fade: 1100, own: { peek, clock }, tiers: { hero: { slots: 1, faces: 40000 }, mid: { slots: 1, faces: 15700 } }, was: () => root.children.filter((o) => o.name === 'south-gate') }));
+  { const z = PALACE.z + PALACE.half, x = PALACE.half; heroes.add(whole({ key: '帝释宫', file: 'traya-palace-hero.js', at: { x: PALACE.x, y: 0, z: PALACE.z, area: [PALACE.x - x, z - 1, PALACE.x + x, z + PALACE.front] }, reach: [.05, .1, .05], near: 12, far: 16, fade: 1100, own: { peek, clock }, tiers: { hero: { slots: 1, faces: 52300 }, mid: { slots: 1, faces: 19500 } }, was: () => root.children.filter((o) => /^palace(-mid|-far)?$/.test(o.name)) })); }
   heroes.add(planted({ key: '昼度树', file: 'day-hero.js', own: { peek, clock }, alone: true, near: 36, far: 42, fade: 1600, tiers: { hero: { slots: 1, faces: 79300 }, mid: { slots: 1, faces: 17500 } }, was: () => root.children.filter((o) => /^day-tree/.test(o.name)), spots: [{ x: TREE.x, y: 0, z: TREE.z, boxes: DAY_BOXES.map(([x, y, z, ...r]) => [TREE.x + x, y, TREE.z + z, ...r]) }] }));
   heroes.soon(() => lotusBeds({ place: 'traya', low: lowPower, uniforms: lily, own: { peek, clock }, list: pads.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.traya.kinds[i % 5]; return { kind, tone, x, y, z, turn, size: s * LOTUS.traya.r }; }), // 难陀池和门里的池
     keep: (x, z) => { const u = Math.abs(x - POOL.x), v = Math.abs(z - POOL.z), m = Math.max(u, v); return m < 11.9 && !(Math.min(u, v) < 3 && m > 9) || PONDS.some((c) => Math.abs(x - c.x) < c.hx - 1 && Math.abs(z - c.z) < c.hz - 1); } }));

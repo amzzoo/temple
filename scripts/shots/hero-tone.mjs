@@ -3,8 +3,8 @@
 // 「不染的部分」：instanceColor 是黑的时候还剩多少（一格里颜色不跟着走的，例如金的线脚）
 // 印出来：细 ÷ 粗（红绿蓝）；有 instanceColor 的再印「乘」：那个颜色要乘的数（反光不跟着颜色走，所以试一次、照反应再算），和乘了以后还差多少
 const TREE = [['干', '^tree-trunk', 'hero-wood'], ['冠', '^tree-crown', 'hero-(leaf|flower|fruit)']];
-export const LIST = { // by：每一种各量一处；few：挑几处；d 站多远，eye 眼睛多高，look 看多高；parts：[名字, 原来的网格, 高精度的网格] 分开量
-  trayastrimsa: { 行树: { by: 'pair', d: 8, eye: 2.2, look: 3, parts: TREE }, 昼度树: { d: 31, eye: 4, look: 15, parts: [['干', '^day-tree$', 'day-hero-wood'], ['冠', '^day-tree-crown', 'day-hero-(?!wood)']] }, 七宝栏楯: { by: 'pair', d: 5, eye: 1.8, look: 1.3 }, 帝释御座: { d: 13, eye: 2.4, look: 3 }, 宝阶的栏楯: { few: 2, d: 5, eye: 2, look: 1 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
+export const LIST = { // by：每一种各量一处；few：挑几处；d 站多远，eye 眼睛多高，look 看多高；parts：[名字, 原来的网格, 高精度的网格] 分开量；ways 从哪几边看（弧度，0 在东、负的在北），不写就是相对的两边
+  trayastrimsa: { 行树: { by: 'pair', d: 8, eye: 2.2, look: 3, parts: TREE }, 昼度树: { d: 31, eye: 4, look: 15, parts: [['干', '^day-tree$', 'day-hero-wood'], ['冠', '^day-tree-crown', 'day-hero-(?!wood)']] }, 七宝栏楯: { by: 'pair', d: 5, eye: 1.8, look: 1.3 }, 帝释御座: { d: 13, eye: 2.4, look: 3 }, 南门: { d: 28, eye: 3, look: 12, ways: [-1.42, -1.82] }, 帝释宫: { d: 48.5, eye: 3, look: 20, ways: [1.42, 1.82] }, 宝阶的栏楯: { few: 2, d: 5, eye: 2, look: 1 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
   tushita: { 行树: [{ by: 'pair', d: 17, eye: 3, look: 9 }, { note: '干', by: 'pair', d: 6, eye: 1.7, look: 1.6, fov: 26 }], 宝座宝帐: { d: 22, eye: 3, look: 9 }, 宝花: { few: 4, d: 30, eye: 8, look: 2 }, 八色渠: { few: 2, d: 7, eye: 2.4, look: 0.3 } },
   sumeru: { 多罗树: { by: 'pair', d: 8.5, eye: 2.2, look: 4 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
   yama: { stupa: { d: 25, eye: 3, look: 9 }, 莲花: { few: 3, d: 6, eye: 2.4, look: 0 } },
@@ -24,7 +24,7 @@ export const page = async (place, low, canvas) => {
   const spotsOf = (p, c) => { if (c.by) { const seen = new Map(); for (const s of p.spots) if (!seen.has(s[c.by])) seen.set(s[c.by], s); return [...seen].sort((a, b) => a[0] - b[0]); } const n = Math.min(c.few ?? 1, p.spots.length); return Array.from({ length: n }, (_, i) => [i, p.spots[Math.floor((i + 0.5) * p.spots.length / n)]]); };
 
   async function stand(key, s, u, c, k) { // 站好，等这一处全换上
-    cam.fov = c.fov ?? 55; cam.updateProjectionMatrix(); const g = (k / 2 + 0.08) * Math.PI * 2; cam.position.set(s.x + Math.cos(g) * c.d, s.y + c.eye, s.z + Math.sin(g) * c.d); cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); at.set(cam.position.x, s.y, cam.position.z);
+    cam.fov = c.fov ?? 55; cam.updateProjectionMatrix(); const g = c.ways?.[k] ?? (k / 2 + 0.08) * Math.PI * 2; cam.position.set(s.x + Math.cos(g) * c.d, s.y + c.eye, s.z + Math.sin(g) * c.d); cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); at.set(cam.position.x, s.y, cam.position.z);
     const [bx, by, bz] = s.boxes[0], on = () => { for (let i = 0; i < u.uHeroN.value; i++) { const a = u.uHeroAt.value[i]; if (a.w > 0.99 && Math.hypot(a.x - bx, a.y - by, a.z - bz) < 0.01) return true; } return false; };
     const far = [cam.position.clone(), at.clone()], look = () => { cam.lookAt(s.x, s.y + c.look, s.z); cam.updateMatrixWorld(true); }; if (c.spots > 1) { const n = 0.4; cam.position.set(s.x + Math.cos(g) * n, s.y + 1.7, s.z + Math.sin(g) * n); look(); at.set(cam.position.x, s.y, cam.position.z); } // 成排的只换最近的一两棵：先站到跟前等它换上，再退回去量（时间几乎不走，不会重新挑）
     for (let i = 0, wait = 0; i < 400 && wait < 1500; i++) { step(); if (i % 8 === 0) { r.render(scene, cam); const ready = state(key).state === 'ready'; await rest(ready ? 0 : 15); if (!ready) { wait++; i -= 8; } } if (i > 12 && on()) { cam.position.copy(far[0]); look(); at.copy(far[1]); t += 1; built.update(t, at, cam); return true; } } return false;

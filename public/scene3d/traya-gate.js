@@ -36,4 +36,6 @@ export function build() {
   return b;
 }
 export const picture = (small) => `/textures/traya-gate${small ? '-half' : ''}.webp`;
-export const southGate = ({ small, renderer, breath, signal, load }) => createBaked({ name: 'south-gate', geometry: build().geometry(), atlas: picture(small), breath, renderer, signal, load });
+// 原点移到门洞正中（形体在哪里不变）：走近时整座换成高精度的（#783），照原点认是哪一件；放在 0 会和地面、罗网混在一起
+export const MID = (GATE.z0 + GATE.z1) / 2;
+export const southGate = async ({ small, renderer, breath, signal, load }) => { const o = await createBaked({ name: 'south-gate', geometry: build().geometry().translate(0, 0, -MID), atlas: picture(small), breath, renderer, signal, load }); o.position.z = MID; return o; };

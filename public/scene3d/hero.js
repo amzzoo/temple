@@ -3,7 +3,7 @@
 // 同时最多两件；整场的面数超过、或换上以后画面变慢，就自动降一档（hero → mid → 不用），降了不再升回去，不会来回跳。
 //
 // 一件：{
-//   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot；一段很长、很高的写 mid（正中多高）、size（半径），不然只露出一头时算成看不到
+//   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot；一段很长、很高的写 mid（正中多高）、size（半径），不然只露出一头时算成看不到；很大的一座（城门、帝释宫）写 area: [x0, z0, x1, z1]，几米从这一块的边量，不从正中量
 //   near, far, preload?, free?,     几米换上、换回、开始下载、放掉（near < far < preload < free）；后两个不写就照走路的快慢算
 //   tiers: { hero: { slots, faces }, mid: { slots, faces } },   同时画几段、一共多少面；手机从 mid 开始
 //   alone?: true：这一件很重，它在的时候别的都换回去、放掉,
@@ -98,7 +98,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
   const list = [], order = ['hero', 'mid'], at = new T.Vector3(1e9, 0, 0), eye = new T.Vector3(), view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), .9); let lens = null, open = false, dead = false, last = 0, looked = -1e9, scene = 0; after.then(() => { open = true; }, () => {});
   let usual = 1000 / 30; // 平常一格隔几毫秒：网站一秒画 30 格；量到过就用量到的
   const pace = []; const slow = () => (pace.length < 40 ? 0 : middle(pace)); // 最近每一格隔了几毫秒（中间的那个）
-  const away3 = (s) => Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z);
+  const away3 = ({ x, y, z, area: a }) => (a ? Math.hypot(Math.max(a[0] - at.x, 0, at.x - a[2]), y - at.y, Math.max(a[1] - at.z, 0, at.z - a[3])) : Math.hypot(x - at.x, y - at.y, z - at.z));
 
   // 没有写几米开始下载的：照走路的快慢，留 AHEAD 秒给下载、计算、编译
   function add({ ...piece }) { piece.preload ??= piece.near + WALK_SPEED * (lowPower ? AHEAD * 1.5 : AHEAD); piece.free ??= piece.preload + 25; const p = { piece, state: 'idle', tier: 0, floor: lowPower ? 1 : 0, over: 0, kit: null, slots: [], d: Infinity, on: false, tries: 0, before: 0, since: 0, stop: null }; list.push(p); return p; }
