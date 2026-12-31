@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "sumeru", "name": "k-before", "ref": "release/2027-01h", "views": {"far": {"at": [10, -250], "eye": [14, 63.5, -246], "look": [0, 64.5, -285], "fov": 40}, "mid": {"at": [0, -265], "eye": [0, 62.6, -264], "look": [0, 64, -285], "fov": 36}, "near": {"at": [1, -277], "eye": [1.2, 62.3, -275.5], "look": [0, 64.2, -285], "fov": 45}, "face": {"at": [1, -279], "eye": [1, 65, -279], "look": [0, 65.6, -285], "fov": 28}, "walk": {"at": [0, -276], "cam": [0, 0.02, 6]}}}, {"map": "sumeru", "name": "k-after", "ref": "feat/four-kings", "views": {"far": {"at": [10, -250], "eye": [14, 63.5, -246], "look": [0, 64.5, -285], "fov": 40}, "mid": {"at": [0, -265], "eye": [0, 62.6, -264], "look": [0, 64, -285], "fov": 36}, "near": {"at": [1, -277], "eye": [1.2, 62.3, -275.5], "look": [0, 64.2, -285], "fov": 45}, "face": {"at": [1, -279], "eye": [1, 65, -279], "look": [0, 65.6, -285], "fov": 28}, "walk": {"at": [0, -276], "cam": [0, 0.02, 6]}}}, {"map": "sumeru", "name": "k-phone", "ref": "feat/four-kings", "phone": true, "views": {"mid": {"at": [0, -265], "eye": [0, 62.6, -264], "look": [0, 64, -285], "fov": 36}, "near": {"at": [1, -277], "eye": [1.2, 62.3, -275.5], "look": [0, 64.2, -285], "fov": 45}, "walk": {"at": [0, -276], "cam": [0, 0.02, 6]}}}]}
