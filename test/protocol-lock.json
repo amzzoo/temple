@@ -1,9 +1,9 @@
 {
   "protocol": 72,
-  "why": "飞改成悬停，高度进协议（#788）",
+  "why": "旧页面照旧对得上：消息格式没变，位置、高度由服务器算；旧页面在龙宫海边按空格送的高度还是旧的上限，照旧飞不起来，刷新就好；别处一样（#788）",
   "files": {
     "shared/rules.js": "1e2e203bec52a2e37d3eb93d0373621babbb614a8c34ce1524422178ca445464",
-    "shared/room.js": "ba66bb7494021989adab6a989e7dd99e5c4e9e6481f550bc13abcb17cfbd60b1",
+    "shared/room.js": "1cfa7f7e9d7637a8b24a778334f445cc773fe88e951c1df7cafed71ddac4db4c",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
@@ -18,7 +18,7 @@
     "shared/sumeru.js": "3c1864dfe94a43407610666286b8a7be3ffcc38a64a26963e5eb05cc862fae61",
     "shared/trayastrimsa.js": "a6b4f6335d3806aae0a735eb5c5f150e0f9dd0ebd50829ac32065e67b26f192b",
     "shared/yama.js": "b1c5a3ce789183390f17a148a3df7386764790d5fcf7fdd1330b2f1662fdb84a",
-    "shared/naga.js": "eef9039ac9635f8dd05e2b040096b42613281e387b0fb9e4e8d79b1174735cc0",
+    "shared/naga.js": "f60555c0673200cc154ca0a3a784df3e3bbde4e7d13154e588aaa421f655281f",
     "shared/jeta.js": "fd1b01c91240c0ac18f60497bd51aad9b38a25ef12c109d627b6d73fd3879e8f",
     "shared/tushita.js": "4606ad433c2d4730a9d70081b0d017dfa95daedb5846be56b194a077b2ae2f9f",
     "shared/gijjhakuta.js": "446f2e74f40d466275712d7b5feefb1bd53077691ceb0e7e7b3c4867060299b7",
