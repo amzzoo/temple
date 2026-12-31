@@ -7,6 +7,7 @@
 //   near, far, preload?, free?,     几米换上、换回、开始下载、放掉（near < far < preload < free）；后两个不写就照走路的快慢算
 //   tiers: { hero: { slots, faces }, mid: { slots, faces } },   同时画几段、一共多少面；手机从 mid 开始
 //   alone?: true：这一件很重，它在的时候别的都换回去、放掉,
+//   light?: true：很轻的一件（忉利天的栏楯），不占「同时最多两件」的名额；面数照样算,
 //   saves?: () => 换上以后省下原来的多少面,
 //   load: async ({ tier, slots, uniforms, signal, away }) => ({ meshes, textures?, also?, place([现在要画的 spot，近的在前]), dispose() }) }   place 把没用到的收掉（count、visible），不白算顶点；also：一起在背后编译的
 import * as T from '../vendor/three.module.min.js';
@@ -18,9 +19,9 @@ export const AHEAD = 15; // 没有写几米开始下载的，提前几秒开始�
 const STICK = 1.2; // 已经换上的一段要远出这么多米才让给别段
 
 // 在 worker 里算（模组不能碰画面）；没有 worker 就在这里算
-export function away(file, name, args, signal) {
+export function away(file, name, args, signal, worker = true) {
   const here = async () => (await import('./' + file))[name](...args);
-  if (typeof Worker === 'undefined') return here();
+  if (!worker || typeof Worker === 'undefined') return here();
   return new Promise((ok, no) => {
     let w; const end = (f, v) => { signal?.removeEventListener('abort', stop); w?.terminate(); f(v); }, stop = () => end(no, signal.reason);
     if (signal?.aborted) return no(signal.reason);
@@ -87,7 +88,7 @@ export async function lotusBeds({ key = '莲花', place, air, list, keep, own, l
   return { key, spots, uniforms, near: 7, far: 9, fade: 900, tiers: { hero: { slots, faces: most(0) }, mid: { slots, faces: most(1) } }, ...rest,
     load: async ({ tier, slots: n, uniforms: mine, away }) => { const rough = tier !== 'hero', kit = L.load(T, { place, air, low: rough, slots: n, spots, uniforms: own, fade: fading(mine), made: await away(...L.WORK, rough) }); return was ? worn(kit, was(), mine) : kit; } };
 }
-const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1); };
+const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); };
 const drawn = () => (globalThis.requestAnimationFrame ? new Promise((r) => { const t = setTimeout(r, 200); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); }) : null); // 过了一格
 const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 
@@ -151,11 +152,11 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     lens = camera; if (camera) { eye.setFromMatrixPosition(camera.matrixWorld); view.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     for (const p of list) p.d = p.piece.spots.reduce((d, s) => Math.min(d, away3(s)), Infinity);
     if (list.some((p) => p.d < p.piece.free)) scene = count();
-    const lone = list.find((p) => p.piece.alone && p.d < p.piece.preload && p.tries < 3), near = lone ? [lone] : [...list].sort((a, b) => a.d - b.d).filter((p, i) => i < MOST);
+    const lone = list.find((p) => p.piece.alone && p.d < p.piece.preload && p.tries < 3), near = lone ? [lone] : [...list].sort((a, b) => a.d - b.d).filter((p) => !p.piece.light).filter((p, i) => i < MOST);
     for (const p of list) {
       const { piece } = p;
       if (p.d > piece.free) { if (p.state === 'loading' || p.kit) { free(p); write(); } p.state = 'idle'; p.down = false; p.over = 0; p.floor = lowPower ? 1 : 0; continue; }
-      if (p.state === 'idle') { if (p.d < piece.preload && p.tries < 3 && near.includes(p) && list.filter((q) => q.state === 'loading' || q.kit).length < MOST && fit(p)) load(p); continue; }
+      if (p.state === 'idle') { if (p.d < piece.preload && p.tries < 3 && (piece.light || near.includes(p) && list.filter((q) => !q.piece.light && (q.state === 'loading' || q.kit)).length < MOST) && fit(p)) load(p); continue; }
       if (lone && p !== lone) { if (p.state === 'loading' || p.kit && p.slots.every((s) => !s.spot)) { free(p); p.down = false; p.over = 0; continue; } p.on = false; if (p.state === 'ready') deal(p); continue; }
       if (p.state !== 'ready') continue;
       if (!p.on && p.d < piece.near && !p.down) { p.on = true; p.before = slow(); p.since = 0; } else if (p.on && p.d > piece.far) p.on = false;

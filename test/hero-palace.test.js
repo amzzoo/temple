@@ -32,3 +32,31 @@ test('宝宫：外沿、层高和现在那座一样，一重接一重没有洞',
   first.forEach((b, i) => { assert.equal(b.R[0], rows[i].r); assert.equal(b.y, rows[i].y); assert.ok(Math.abs(b.s * palaceCarve.HIGH - rows[i].h) < 1e-9); assert.ok(b.R[1] < b.R[0] && b.R[1] > 0); if (i) { const p = first[i - 1]; assert.ok(b.R[3] <= p.R[2] + 1e-9 || b.R[3] === .2, `第 ${i} 重楼板底没有接到下面的檐`); assert.ok(p.R[2] < b.R[0], `第 ${i - 1} 重的檐没有伸进上面一重底下`); } });
   const eave = Math.max(...palaceCarve.carve(false, 32).parts.near.position.filter((_, i) => i % 3 === 2)); assert.ok(eave < .7, `檐角的瓣伸出 ${eave}`); // 原来的檐出 3.5%：最底下一重 1.5 米
 });
+test('宝宫：镜头停下 0.3 秒以内，换到一半的都换完，不留网点；再走动又慢慢换', () => {
+  const g = PALACE.buildHero(T, false, { made: palaceCarve.carve(false, 32) }), eye = new T.Vector3(TOWER.x + 20, 40, TOWER.z + 48), half = () => g.children.reduce((n, o) => { const a = o.geometry.attributes.iC; for (let i = 0; i < o.geometry.instanceCount; i++) { const w = Math.abs(a.getW(i)) % 1; if (w > 1e-6) n++; } return n; }, 0); g.position.copy(PALACE.SPOT);
+  let t = 0; for (let i = 0; i < 60; i++) { eye.x -= .1; g.userData.update(eye, t += 16); } assert.ok(half() > 0, '走动时有换到一半的'); // 每秒 6 米
+  for (let i = 0; i * 16 <= PALACE.SETTLE + 16; i++) g.userData.update(eye, t += 16); assert.equal(half(), 0); assert.ok(PALACE.SETTLE <= 300);
+  for (let i = 0; i < 30; i++) { eye.x -= .1; g.userData.update(eye, t += 16); } assert.ok(half() > 0); g.userData.dispose();
+});
+
+// ---------- 栏楯接进忉利天（traya-rail-far.js） ----------
+const FAR = await import(S3 + 'traya-rail-far.js'), { ROWS, buildTrayastrimsa } = await import('../shared/trayastrimsa.js'), { walkable } = await import('../shared/room.js'), { heroUniforms, HERO_FRAG, HERO_VERT } = await import(S3 + 'near-far.js'), { planting, treeCrown, treeWood } = await import(S3 + 'traya-plants.js');
+const { carve: treeCarve } = await import(S3 + 'tree-carve.js'), spots = FAR.railRows(), placed = (b, x, y, z) => { const c = Math.cos(b.turn), s = Math.sin(b.turn), X = x * b.len / 4; return [b.x + X * c + z * s, b.y + y, b.z - X * s + z * c]; };
+test('行树外圈的栏楯：一圈接得上，细的、粗的都不伸进能走的地方，不碰树和别的墙，罗网在头顶以上', () => {
+  const w = buildTrayastrimsa(), others = Object.entries(w.blocks).filter(([k, p]) => !k.startsWith('row') && p.length === 4).map(([, p]) => [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))]);
+  const far = FAR.railFar().attributes.position, shapes = [far.array, ...[false, true].flatMap((low) => { const { rail, net, post } = railCarve.carve(low, 32).parts; return [rail.position, net.position, post.position.map((v, i) => (i % 3 ? v : v - 2))]; })]; let top = 0, low = 9;
+  for (const a of shapes) for (let i = 0; i < a.length; i += 3) { top = Math.max(top, a[i + 1]); if (Math.abs(a[i]) < 1.6 && a[i + 1] > 1.6) low = Math.min(low, a[i + 1]); }
+  assert.ok(low + FAR.BASE > 2.5, `网底离地 ${low + FAR.BASE}`);
+  for (const b of spots) { const own = ROWS.some(([x, z, hx, hz]) => shapes.every((a) => { for (let i = 0; i < a.length; i += 21) { const [X, , Z] = placed(b, a[i], a[i + 1], a[i + 2]); if (Math.abs(X - x) > hx || Math.abs(Z - z) > hz) return false; } return true; })); assert.ok(own, `${b.x},${b.z} 伸出了行树那一块`); assert.ok(!walkable(b.x, b.z, w)); assert.ok(others.every(([x0, x1, z0, z1]) => b.x < x0 || b.x > x1 || b.z < z0 || b.z > z1)); }
+  spots.forEach((b, i) => { const q = placed(b, 2, 0, 0), next = spots.some((o) => { const p = placed(o, -2, 0, 0); return Math.hypot(p[0] - q[0], p[2] - q[2]) < 1e-6; }); assert.ok(next, `第 ${i} 格后面断了`); });
+  // 树：贴着台面的根尖以上、罗网以下，干、根、枝、叶离树多远（照每一棵的大小和转角）；碰不到栏楯的里面（离中线 .2）
+  let reach = 0; const inside = FAR.OUT - .2, all = [treeCrown(2), treeCrown(1), treeWood(2), treeWood(1)].map((g) => g.attributes.position.array), hero = treeCarve(false, 'row', 32); all.push(hero.parts.wood.position, ...Object.values(hero.crowds).map((c) => Float32Array.from({ length: c.at.length / 16 * 3 }, (_, i) => c.at[Math.floor(i / 3) * 16 + 12 + i % 3])));
+  for (const t of planting(false).trees) { const long = ROWS.find(([x, z, hx, hz]) => Math.abs(t.x - x) <= hx && Math.abs(t.z - z) <= hz), c = Math.cos(t.r) * t.s, s = Math.sin(t.r) * t.s, wide = long[2] > long[3]; for (const a of all) for (let i = 0; i < a.length; i += 3) { const y = a[i + 1] * t.s; if (y < .16 || y > top) continue; reach = Math.max(reach, Math.abs(wide ? a[i + 2] * c - a[i] * s : a[i] * c + a[i + 2] * s)); } }
+  assert.ok(reach < inside, `树伸到 ${reach}，栏楯里面 ${inside}`);
+});
+test('走近换上的几格：各换各的，画三次，面数不多报', () => {
+  const fade = { uniforms: heroUniforms(), vert: HERO_VERT, frag: HERO_FRAG }, kit = RAIL.load(T, { slots: 8, made: railCarve.carve(false, 32), fade }); assert.equal(kit.meshes.length, 3); assert.equal(FAR.RAIL_TINT.length, RAIL.PAIRS.length);
+  for (const m of kit.meshes) { assert.ok(m.material.vertexShader.includes('heroAt=iAt.xyz') && m.material.vertexShader.includes('#ifdef HERO')); assert.ok('HERO' in m.material.defines); }
+  const near = spots.slice(3, 9); kit.place(near); for (const m of kit.meshes) { assert.equal(m.geometry.instanceCount, 6); assert.ok(m.visible); for (const b of near) assert.ok(m.geometry.boundingSphere.containsPoint(new T.Vector3(b.x, b.y + 2, b.z))); }
+  assert.ok(kit.meshes.reduce((n, m) => n + m.geometry.index.count / 3 * 6, 0) <= 18000); kit.place([]); assert.ok(kit.meshes.every((m) => !m.visible)); kit.dispose();
+});

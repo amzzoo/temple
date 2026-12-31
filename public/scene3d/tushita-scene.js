@@ -10,10 +10,11 @@ import { TAU, rgb, rnd, seedAt, span } from './yama-forms.js';
 import { AIR, EIGHT, HEAD, OUT, materials, dome, clouds, glows, petals, incense } from './tushita-light.js';
 import * as F from './tushita-forms.js';
 import * as N from './tushita-nature.js';
-import { createHeroes, heroic, planted, whole } from './hero.js';
+import * as Tower from './tushita-palace-hero.js';
+import { away, createHeroes, heroic, planted, whole } from './hero.js';
 import { heroUniforms } from './near-far.js';
 
-const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3();
+const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3(), EYE = new T.Vector3();
 const LEAVES = [0xdcae52, 0xd9ded9, 0x9cbcc8, 0xe4cc94, 0xb7cdc0, 0xcf9f48, 0xb6cad6]; // 七宝行树：金、银、淡琉璃相间，一棵一色（设计）
 
 // 地上的行树照长阿含经卷二十配对：根枝一种宝，叶、花、果另一种（tree-hero.js 的 PAIRS 同一个次序）：金银、银金、水精琉璃、琉璃水精、赤珠马瑙、马瑙赤珠、车𤦲众宝
@@ -21,8 +22,8 @@ const GROVE = [[0xe0ac4a, 0xe2e8ec], [0xd5dce4, 0xe8b850], [0xbfe0ea, 0x4a86d0],
 const NICHES = [0xf4eee2, 0xc3d6df, 0xf1e2c0, 0xc9d9d2]; // 垣面的龛：白玉、淡琉璃、金相间
 
 export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
-  signal?.throwIfAborted(); seedAt(11);
-  const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'tushita';
+  signal?.throwIfAborted(); seedAt(11); const carved = away(...Tower.WORK, [low], signal).catch((e) => { if (signal?.aborted) throw e; return away(...Tower.WORK, [low], signal, false); }); carved.catch(() => {}); // 四十九重的形体先在 worker 里算着，做到那里再等；worker 用不了就在这里算
+  const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4(0, 0, 0, 0) }, clock = { value: 0 }, root = new T.Group(); root.name = 'tushita';
   await fin.rest(); const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() } }, low), fine = heroUniforms(), look = { background: scene.background, fog: scene.fog };
   await fin.rest(); scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [-.40, .60, .69], cast: .3, soft: .5 } }; scene.add(root); // ground：访客脚下的影子（#701）照它贴着坡
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
@@ -93,9 +94,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   root.add(incense(mat.make, low));
 
   // ---------- 二、四十九重宝宫 ----------
-  const rows = F.tierRows(), storey = (r, i) => [TOWER.x, r.y, TOWER.z, i * .052, [r.r, r.h, r.r], tone.setHex(F.TIER_HUES[Math.min(6, Math.floor(i / 7))]).lerp(new T.Color(F.TIER_HUES[Math.min(6, Math.floor(i / 7) + 1)]), (i % 7) / 7).getHex()], cut = low ? 0 : 14;
-  if (cut) pair(many('tiers', await smooth(F.tier(fin, 16, true), null, { shade: .55 }), mat.mani, rows.slice(0, cut).map(storey)), many('tiers-far', F.tier(rough, 12, false), mat.maniFar, rows.slice(0, cut).map(storey)), 170);
-  await fin.rest(); many('tiers-high', await smooth(F.tier(fin, low ? 9 : 12, false), null, { shade: .55 }), low ? mat.mani : mat.maniFar, rows.slice(cut).map((r, i) => storey(r, i + cut)));
+  const rows = F.tierRows(), palace49 = Tower.buildHero(T, low, { uniforms: { peek, clock }, made: await carved }); palace49.position.copy(Tower.SPOT); root.add(palace49); // 近的几间画细的、远的画粗的，都在这一件里（#783）
   // 远处的都换粗的（#716 收面数）：同一个轮廓，少圈数、少小件
   const both = (name, near, far, material, plain, r, list) => (low ? many(name, near, material, list) : pair(many(name, near, material, list), many(name + '-far', far(), plain, list), r));
   await fin.rest(); both('tower-lotus', await smooth(F.crownPetals(fin, low), null, { shade: .3 }), () => F.crownPetals(rough, true), mat.mani, mat.maniFar, 120, rows.filter((_, i) => i && i % 7 === 0).map((r, i) => [TOWER.x, r.y, TOWER.z, i * .3, [r.r, Math.max(r.r, 15), r.r], [0xc6cae4, 0xccd4e8, 0xd4deeb, 0xdde7ee, 0xe8eef0, 0xf5f4ee][i]]));
@@ -141,7 +140,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   heroes.add(whole({ key: '宝座宝帐', file: 'tushita-seat-hero.js', own, at: { x: THRONE.x, y: 0, z: THRONE.z }, reach: [9, 24, 9], near: 26, far: 31, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 23500 } }, was: () => root.children.filter((o) => /^(throne|tent|tent-net|bells|bells-far)$/.test(o.name)) }));
   return {
     root, heroes,
-    update(tms, at, camera) { heroes.update(tms, at, camera); clock.value = (tms / 1000) % 3600; if (at) { peek.value.set(at.x, at.y, at.z, 1); sort(at); } },
+    update(tms, at, camera) { heroes.update(tms, at, camera); clock.value = (tms / 1000) % 3600; const eye = camera?.isCamera ? EYE.setFromMatrixPosition(camera.matrixWorld) : at; if (eye) palace49.userData.update(eye, tms); if (at) { peek.value.set(at.x, at.y, at.z, 1); sort(at); } else peek.value.w = 0; },
     dispose() {
       heroes.dispose(); root.removeFromParent(); Object.assign(scene, look); delete scene.userData.ground; const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { for (const u of Object.values(o.material.uniforms || {})) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(o.material); } });

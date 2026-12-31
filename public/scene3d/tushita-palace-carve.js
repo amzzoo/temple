@@ -83,13 +83,13 @@ function bay(m, fine) {
   m.tag('lamp', () => { span(m, 1, [[0, -.4, 2.07, .6], [1, REF[1], 2.11, .4]], jade('diaper', .9, 0xaab4e0), [0, -1, 0], { vs: 1.5 }); const z = -.95; if (fine) { m.at({ o: [0, 0, z], ...FLAT }, () => { m.sweep(new Profile(.02, 1.52, worn).to(.09, 1.57).to(.1, 1.6), circle(6)); m.sweep(new Profile(.09, 1.59, glow).to(.12, 1.68).to(.08, 1.78), circle(6)); m.sweep(new Profile(.11, 1.77, worn).to(.05, 1.84).to(.008, 1.9).to(.008, 2.09), circle(6)); }); knot(m, [0, 1.46, z], .035, gem(0), 1.5); } else knot(m, [0, 1.68, z], .12, glow); });
 }
 // 远看：一层楼板、一道栏、一根柱、一扇亮窗、两折檐
-function far(m) {
+function far(m, low) { // 手机少几折：23 面，一般 28 面
   span(m, 1, [[3, REF[3], .02, .5], [0, 0, .06, .8]], jade('diaper', .8, 0xdfe2f4), [0, -1, 0], { vs: 2 }); m.sweep(new Profile(0, .06, worn).to(-.04, .29, set('scroll', 11, 0xb9c0e4)).to(-.02, .36, worn), run(1)); span(m, 1, [[0, -.02, .36, .8], [1, REF[1], .36, .45]], jade('diaper', .7, PEARL), [0, 1, 0]);
   m.sweep(new Profile(COL, .82, jade('grain', 1, WHITE)).to(COL, 1.14), run(1)); m.sweep(new Profile(COL, .36, jade('grain', 1, WHITE)).to(COL, 2.03), run(1, -W, -W + .2));
-  m.sweep(new Profile(-.3, 1.9, set('scroll', 9, 0xdfe3f6)).to(-.16, 2.24, set('scroll', 15, 0xb9c0e4)).to(.4, 2.43, jade('diaper', 1.6, 0xc6cdec)).to(.42, 2.55, worn), run(1)); span(m, 1, [[0, .4, 2.55, 1], [0, -.4, 2.74, .9], [2, REF[2], 3.2, .6]], { k: 'inlay', c: WHITE, map: 'petal', role: 1 }, [0, .92, .4], { us: 10 / WIDE, vs: 6 });
-  m.in(1, () => { m.dim = .7; m.sweep(new Profile(REF[1], .36, jade('diaper', 1.1, 0xe6e9f8)).to(REF[1], 2.9), run(1)); m.dim = 1; const P = [[-HW, .62], [HW, .62], [HW, 1.45], [.45, 1.86], [-.45, 1.86], [-HW, 1.45]].map(([x, y]) => m.v([x, y, REF[1] + .04], [0, 0, 1], x, y, pane)); for (let i = 1; i < 5; i++) m.tri(P[0], P[i], P[i + 1]); });
+  const eave = new Profile(-.3, 1.9, set('scroll', 9, 0xdfe3f6)); if (!low) eave.to(-.16, 2.24, set('scroll', 15, 0xb9c0e4)); m.sweep(eave.to(.4, 2.43, jade('diaper', 1.6, 0xc6cdec)).to(.42, 2.55, worn), run(1)); span(m, 1, [[0, .4, 2.55, 1], ...(low ? [] : [[0, -.4, 2.74, .9]]), [2, REF[2], 3.2, .6]], { k: 'inlay', c: WHITE, map: 'petal', role: 1 }, [0, .92, .4], { us: 10 / WIDE, vs: 6 });
+  m.in(1, () => { m.dim = .7; m.sweep(new Profile(REF[1], .36, jade('diaper', 1.1, 0xe6e9f8)).to(REF[1], 2.9), run(1)); m.dim = 1; const P = [[-HW, .62], [HW, .62], [HW, 1.45], ...(low ? [[0, 1.9]] : [[.45, 1.86], [-.45, 1.86]]), [-HW, 1.45]].map(([x, y]) => m.v([x, y, REF[1] + .04], [0, 0, 1], x, y, pane)); for (let i = 1; i + 1 < P.length; i++) m.tri(P[0], P[i], P[i + 1]); });
 }
 export function carve(low = false, size = low ? 512 : 1024) {
-  const parts = {}; if (!low) bay(parts.near = new Piece(), true); bay(parts.mid = new Piece(), false); far(parts.far = new Piece());
+  const parts = {}; if (!low) bay(parts.near = new Piece(), true); bay(parts.mid = new Piece(), false); far(parts.far = new Piece(), low);
   return { parts: Object.fromEntries(Object.entries(parts).map(([k, m]) => [k, m.done()])), map: maps(size), stats: Object.fromEntries(Object.entries(parts).flatMap(([k, m]) => [...Object.entries(m.stats).map(([n, v]) => [`${k}.${n}`, v]), [k, m.faces]])) };
 }
