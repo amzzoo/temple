@@ -2,14 +2,15 @@
 // 从莲花里出来朝西看：一大片莲池，两边七重行树、七重栏楯，池上重阁，尽头是空着的宝莲台。佛、菩萨、往生的人都不画，只留下座位。
 // 全部在程序里拼，没有要下载的模型。人物、镜头、点地面由 realm.js 做。
 import * as T from '../vendor/three.module.min.js';
-import { elevation, at as place, X0, POOL, HOUSE, HOUSE_POSTS, HALL, HALL_POSTS, TOWER, TOWERS, THRONE, SEATS, SEAT_R, DAIS, LOTUS as LAND, FAN } from '../shared/sukhavati.js';
+import { elevation, at as place, X0, POOL, HOUSE, HOUSE_POSTS, HALL, HALL_POSTS, TOWER, TOWERS, THRONE, SEATS, SEAT_R, DAIS, LOTUS as LAND, FAN, BIRDS } from '../shared/sukhavati.js';
 import { createFinish, finishTexture, fineTexture } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { Mould } from './yama-forms.js';
 import { footMap } from './tushita-nature.js';
-import { AIR_BARE, LOTUS, materials, dome, glows, aureole, netSheet, glowTexture } from './sukhavati-light.js';
+import { AIR_BARE, LOTUS, materials, dome, glows, aureole, rain, netSheet, glowTexture } from './sukhavati-light.js';
 import { land, halls, trees, rails, lotuses, pads, patches } from './sukhavati-far.js';
 import * as F from './sukhavati-forms.js';
+import * as B from './sukhavati-birds.js';
 import { createCrowd } from './sukhavati-crowd.js';
 import { createHeroes, lotusBeds } from './hero.js';
 
@@ -17,6 +18,9 @@ const FAR = 1500, NAMES = ['utpala', 'kumuda', 'padma', 'pundarika']; // 青、�
 const RAILS7 = [0xd3a13c, 0xdfe6ec, 0x4a82cc, 0xbfe6e6, 0xe07058, 0xd59a5c, 0xf4ead8]; // 七重栏：金、银、琉璃、颇梨、赤珠、玛瑙、车𤦲
 // 天乐悬在空中的几处：[u, v, 离水面多高, 转, 哪一件]
 const MUSIC = [[40, 15, 12.5, .4, 0], [52, -11, 18.5, 2.6, 1], [57, 22, 15.5, 1.2, 2], [74, -20, 13.5, 4.2, 0], [86, 25, 19, 5.2, 1], [92, -24, 16, .9, 2]];
+
+// 在飞的白鹤：绕着池子上空慢慢转，两队。[圈心 u, v, 半径 u, 半径 v, 高, 起头的角, 转一圈几秒]；后面的跟着排成斜行
+const FLOCKS = [[66, 0, 30, 25, 21, 2.2, 74], [96, 6, 62, 46, 33, .3, -120]];
 
 export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
   signal?.throwIfAborted();
@@ -50,7 +54,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   // ---------- 宝座：莲台空着，四柱宝幢、宝缦，后面是无量光 ----------
   const [tx, tz] = place(THRONE.u, 0), T0 = DAIS.y;
-  add('throne', F.throne().done(), mat.petal, tx, T0, tz); add('throne-base', await smooth(F.throneBase(low)), mat.jewel, tx, T0, tz); add('canopy', await smooth(F.canopy(low), { shade: .3 }), mat.jewel, tx, T0, tz);
+  add('throne', F.throne().done(), mat.petal, tx, T0, tz); add('throne-base', await smooth(F.throneBase(low)), mat.jewel, tx, T0, tz); const tents = []; for (const k of low ? [true] : [false, true]) tents.push(add(k ? 'canopy-far' : 'canopy', await smooth(F.canopy(k), { shade: .3 }), mat.jewel, tx, T0, tz)); if (!low) pair(...tents, tx, tz, 42);
   const seats = SEATS.map((s) => { const [x, z] = place(s.u, s.v); return [x, T0, z]; }); many('seats', F.seatPetals().done(), mat.petal, seats); many('seat-bases', await smooth(F.seatBase()), mat.jewel, seats);
   const light = aureole(11.5, mat.make); light.position.set(tx - 4.4, T0 + 7.2, tz); root.add(light);
   { const [x, z] = place(LAND.u, 0); add('arrival', F.arrival().done(), mat.petal, x, FAN.top, z); }
@@ -73,6 +77,16 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   // ---------- 天乐、天网、光 ----------
   for (const [i, make] of [F.pipa, F.sheng, F.drum].entries()) many('music' + i, await smooth(make(), { shade: .3 }), mat.music, MUSIC.filter((m) => m[4] === i).map(([u, v, y, turn]) => { const [x, z] = place(u, v); return [x, y, z, turn, 1.35]; })).frustumCulled = false;
+  // ---------- 化鸟：岸上站着的，池上飞着的；天雨曼陀罗华 ----------
+  const bird = async (make, ...o) => { const m = make(...o); return m.flex(await smooth(m, { shade: .3 })); };
+  for (const [kind, make] of Object.entries({ crane: B.crane, peacock: B.peacock, fan: (l) => B.peacock(l, true), parrot: B.parrot })) {
+    const list = BIRDS.filter((b) => b.kind === kind).map((b) => { const [x, z] = place(b.u, b.v); return { x, z, y: elevation(x, z) + b.h, turn: b.turn, s: kind === 'parrot' ? 1.25 : 1 }; });
+    crowd.add('bird-' + kind, list, low ? [await bird(make, true)] : [await bird(make, false), await bird(make, true)], low ? [mat.bird] : [mat.bird, mat.bird], low ? [] : [20], { snap: true, limit: 140 });
+  }
+  const flight = FLOCKS.flatMap((f) => Array.from({ length: low ? 3 : 5 }, (_, i) => ({ f, i }))), flock = many('cranes', await bird(B.craneFly, low), mat.bird, flight.map(() => [0, 0, 0])); flock.frustumCulled = false;
+  const pose = new T.Matrix4(), at3 = new T.Vector3(), quat = new T.Quaternion(), lean = new T.Euler(0, 0, 0, 'YXZ'), size = new T.Vector3(1.35, 1.35, 1.35);
+  const soar = (t) => { flight.forEach(({ f: [u, v, ru, rv, h, a0, T1], i }, n) => { const way = Math.sign(T1), row = Math.ceil(i / 2), a = a0 + t / T1 * Math.PI * 2 - way * row * .085, side = (i % 2 ? 1 : -1) * row * 1.9, [cx, cz] = place(u, v), dx = -Math.sin(a) * ru * way, dz = Math.cos(a) * rv * way; at3.set(cx + Math.cos(a) * (ru + side), h + Math.sin(t * .23 + i) * .7 - row * .4, cz + Math.sin(a) * (rv + side)); quat.setFromEuler(lean.set(way * .16, Math.atan2(-dz, dx), 0)); flock.setMatrixAt(n, pose.compose(at3, quat, size)); }); flock.instanceMatrix.needsUpdate = true; };
+  soar(0); root.add(rain(low ? 110 : 280, mat.make, {}));
   const web = add('net', netSheet(), mat.net); web.renderOrder = 5;
   const c = new T.Color(), shine = flowers.filter((f) => f.kind === 0).sort((a, b) => b.size - a.size).slice(0, low ? 40 : 110).map((f) => { c.setHex(LOTUS[f.hue]); return [f.x, f.y + f.lift + f.size * .45, f.z, f.size * 1.9, c.r, c.g, c.b, f.hue === 3 ? .07 : .22]; });
   root.add(glows([...shine, [tx, T0 + 5.6, tz, 6, 1, .80, .48, .13], [tx, T0 + 12.2, tz, 5, 1, .78, .45, .10], ...seats.map(([x, y, z]) => [x, y + 2.4, z, 3, 1, .84, .55, .12])], mat.make));
@@ -92,7 +106,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     update(tms, at, camera) {
       clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); else peek.value.w = 0;
       const f = at ?? camera?.position; if (f) { crowd.update(f, camera); for (const o of pairs) { const n = Math.hypot(o.x - f.x, o.z - f.z) < o.r; o.near.visible = n; o.far.visible = !n; } }
-      heroes.update(tms, at, camera);
+      soar(clock.value); heroes.update(tms, at, camera);
     },
     dispose() {
       heroes.dispose(); root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; delete scene.userData.ground;

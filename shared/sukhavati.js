@@ -34,6 +34,9 @@ export const SEATS = freeze([freeze({ u: 109.5, v: 15 }), freeze({ u: 109.5, v: 
 export const HALL = freeze({ u: 135, hu: 9, hv: 27, top: 40 });                             // 后殿
 export const HALL_POSTS = freeze([-25.5, -18.5, -11.5, -4.4, 4.4, 11.5, 18.5, 25.5].map((v) => freeze([HALL.u - HALL.hu + .9, v])));
 export const TOWERS = freeze([freeze({ u: 128, v: 44 }), freeze({ u: 128, v: -44 })]), TOWER = freeze({ half: 5, top: 30 }); // 角楼：立在水里的高台上，飞廊接后殿
+// 站在地上的化鸟（「白鵠」宋元明三本作「白鶴」；孔雀、鹦鹉。位置是设计）。h：脚下离地（鹦鹉停在栏上）；鹤、孔雀挡路
+export const BIRDS = freeze([['crane', 55, 8.6, .5], ['crane', 56.6, 7.6, 2.4], ['crane', 71, -8.4, 3.6], ['crane', 29.2, -14.6, .2], ['crane', 88.6, 40.4, 4.2], ['peacock', 28.6, 27, .9], ['peacock', 100.6, -24, 2.6], ['peacock', 60, -41.4, 5.4], ['fan', 102, 24.5, .15],
+  ['parrot', 38.6, 2.85, 1.3, 1.06], ['parrot', 39.5, 2.85, 1.8, 1.06], ['parrot', 47.2, -2.85, 4.6, 1.06], ['parrot', 57.4, 9.85, 1.5, 1.06], ['parrot', 67.7, -9.85, 4.9, 1.06], ['parrot', 104.4, 30.8, 2, 1.06]].map(([kind, u, v, turn, h = 0]) => freeze({ kind, u, v, turn, h })));
 export const END = 125;                                                                    // 往西走到后殿的檐下
 
 const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
@@ -80,6 +83,7 @@ export function buildSukhavati() {
   blocks.throne = ring(...at(THRONE.u, 0), THRONE.r + .6, THRONE.r + .6, 16);
   [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => { blocks['mast' + i] = ring(...at(THRONE.u + a * THRONE.post * .71, b * THRONE.post * .71), .8, .8, 8); });
   SEATS.forEach((s, i) => { blocks['seat' + i] = ring(...at(s.u, s.v), SEAT_R + .5, SEAT_R + .5, 12); });
+  BIRDS.forEach((b, i) => { if (!b.h) blocks['bird' + i] = ring(...at(b.u, b.v), .6, .6, 8); });
   const zone = (u0, v0, u1, v1) => ({ x0: X0 - u1, x1: X0 - u0, z0: -v1, z1: -v0 }), F = FAN, w = WALK_V, [sx, sz] = at(LOTUS.u + 1.6, 0), [ex, ez] = at(1.4, 0);
   return {
     map: SUKHAVATI_ID, fly: true, flyBounds: quad(1, -53, 130, 53), flyHigh: FLY_HIGH, elevation, flySolid: solids(),
