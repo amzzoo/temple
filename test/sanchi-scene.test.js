@@ -12,7 +12,8 @@ const { buildScene } = await import('../public/scene3d/sanchi-scene.js');
 const { armLength } = await import('../public/scene3d/geom.js');
 const w = buildSanchi(), scenes = {}; for (const low of [false, true]) { const scene = new T.Scene(); scenes[low] = { scene, b: await buildScene({ scene, renderer: null, lowPower: low }) }; }
 const AIR = ['sky', 'shafts', 'mist', 'contact', 'litter', 'grass']; // 天、光、雾、影、落叶、枯草不是挡路的东西
-const solidOf = (b) => { const out = []; b.root.traverse((o) => { if (o.isMesh && !AIR.includes(o.name)) out.push(o); }); return out; };
+const monk = (o) => !!o && (o.name === 'bhikkhus' || monk(o.parent)); // 走动的比丘（sanchi-monks.test.js 另外查）
+const solidOf = (b) => { const out = []; b.root.traverse((o) => { if (o.isMesh && !monk(o) && !AIR.includes(o.name)) out.push(o); }); return out; };
 function triangles(o, each) { // 每个三角形的世界坐标
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
   for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {

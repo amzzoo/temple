@@ -11,7 +11,8 @@ const T = await import('../public/vendor/three.module.min.js'); let fetched = 0;
 const { buildScene } = await import('../public/scene3d/thaiforest-scene.js'), { shaftSpots } = await import('../public/scene3d/thaiforest-land.js'), { plan } = await import('../public/scene3d/thaiforest-trees.js'), { armLength } = await import('../public/scene3d/geom.js'), { footing } = await import('../public/scene3d/ground-shadow.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildThaiForest(), START = new T.Vector3(w.spawn.x, 2, w.spawn.z); built.update(1000, START);
 const LIGHT = ['sky', 'shafts', 'dew'], PLANT = /leaf|crown|shrub|palm|grass|turf|sapling|bamboo/; // 天、光柱、水珠不是实物；草和小苗走得过去
-const solid = []; built.root.traverse((o) => { if (o.isMesh && !LIGHT.includes(o.name)) solid.push(o); });
+const monk = (o) => !!o && (o.name === 'bhikkhus' || monk(o.parent)); // 走动的比丘（thaiforest-monks.test.js 另外查）
+const solid = []; built.root.traverse((o) => { if (o.isMesh && !monk(o) && !LIGHT.includes(o.name)) solid.push(o); });
 function triangles(o, each) {
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
   for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) { if (o.isInstancedMesh) o.getMatrixAt(k, m); else m.identity(); for (let i = 0; i < n; i += 3) { for (let j = 0; j < 3; j++) v[j].fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j).applyMatrix4(m); each(...v); } }
@@ -52,7 +53,7 @@ test('镜头：在会堂里停在草顶底下；走在林里不会被掩着门�
 
 test('光柱落在照得到太阳、走得到的地方附近；没有人像、牌、灯具：材质只有这几种，名字里没有别的', () => {
   let U; built.root.traverse((o) => { U ??= o.material?.uniforms?.lightMap && o.material.uniforms; }); const s = shaftSpots({ light: U.lightMap.value }, false); assert.ok(s.length > 30); assert.ok(s.filter((q) => Math.hypot(q.x - 8, q.z - 4) < 17).length >= 8);
-  const names = new Set(); built.root.traverse((o) => { if (o.isMesh) names.add(o.name.replace(/[-\d]+$/, '').replace(/\d/, '')); }); assert.deepEqual([...names].sort(), ['bamboo', 'bamboo-leaf', 'crown', 'grass', 'grass-fallen', 'kuti', 'land', 'latrines', 'palm', 'sala', 'sapling', 'sapling-leaf', 'shafts', 'shrub', 'sky', 'trunk', 'turf', 'water']);
+  const names = new Set(); built.root.traverse((o) => { if (o.isMesh && !monk(o)) names.add(o.name.replace(/[-\d]+$/, '').replace(/\d/, '')); }); assert.deepEqual([...names].sort(), ['bamboo', 'bamboo-leaf', 'crown', 'grass', 'grass-fallen', 'kuti', 'land', 'latrines', 'palm', 'sala', 'sapling', 'sapling-leaf', 'shafts', 'shrub', 'sky', 'trunk', 'turf', 'water']);
 });
 
 const everywhere = []; for (let x = -64; x <= 64; x += 4) for (let z = -56; z <= 56; z += 4) if (walkable(x, z, w)) everywhere.push([x, z]); // 走得到的每一处都量：只挑几个点会漏掉最多的地方
