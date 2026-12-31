@@ -72,7 +72,7 @@ export function materials(uniforms, low) {
   // 白玉、颇梨上有一层慢慢流动的珠光：看的方向、高低不同，淡淡的粉、金、水色在变（设计：「變化」）
   const jewel = (name, ...defs) => make(name, defs, `attribute float shine; varying vec3 col,lp,ln; varying float fo,kd,vG; ${HEAD}
     ${GROW.head}
-    ${FIN_UNPACK}void main(){ vec3 p=position,n=normal; vG=1.; lp=position; ln=normal; col=color; float sh=shine; fo=finUnpack(sh,4.); kd=sh>1.5?sh-2.:sh; if(kd<.8&&max(color.r,max(color.g,color.b))<=1.) col*=pow(vec3(fo),vec3(.8,1.,1.1)); // 金银的凹处在像素里算，别的照旧乘进颜色
+    ${FIN_UNPACK}void main(){ vec3 p=position,n=normal; vG=1.; lp=position; ln=normal; col=color; float sh=shine; fo=finUnpack(sh,4.); kd=sh>1.5?sh-2.:sh; if(kd<.8&&max(color.r,max(color.g,color.b))<=1.) col*=pow(vec3(fo),vec3(.42,.55,.62)); // 金银的凹处在像素里算，别的照旧乘进颜色
       #ifdef USE_INSTANCING_COLOR
         if(sh>1.5) col*=instanceColor;
       #endif

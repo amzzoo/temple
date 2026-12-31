@@ -172,10 +172,10 @@ export function fineTexture(n = 256) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const i = Math.floor(x / cell), j = Math.floor(y / cell); let a = 9, b = 9;
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const k = ((i + u + m) % m + ((j + v + m) % m) * m) * 2, dx = i + u + P[k] - x / cell, dy = j + v + P[k + 1] - y / cell, d = dx * dx + dy * dy; if (d < a) { b = a; a = d; } else if (d < b) b = d; }
-    const rim = Math.sqrt(b) - Math.sqrt(a), o = (x + y * n) * 4; h[x + y * n] = .68 - .15 * Math.min(1, rim * 1.3) ** .8 + .3 * (old[o] / 255 - .5) + .1 * (old[o + 1] / 255); // 窝底低、边上高
+    const rim = Math.sqrt(b) - Math.sqrt(a), o = (x + y * n) * 4; h[x + y * n] = .64 - .07 * Math.min(1, rim * 1.3) ** .8 + .24 * (old[o] / 255 - .5) + .06 * (old[o + 1] / 255); // 窝底低、边上高
   }
   const at = (x, y) => h[((x + n) % n) + ((y + n) % n) * n];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = x + y * n; px.set([byte(h[i] * 255), old[((x + 97) % n + ((y + 61) % n) * n) * 4], byte(127.5 + (at(x + 1, y) - at(x - 1, y)) * 300), byte(127.5 + (at(x, y + 1) - at(x, y - 1)) * 300)], (n * n + i) * 4); }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = x + y * n; px.set([byte(h[i] * 255), old[((x + 97) % n + ((y + 61) % n) * n) * 4], byte(127.5 + (at(x + 1, y) - at(x - 1, y)) * 480), byte(127.5 + (at(x, y + 1) - at(x, y - 1)) * 480)], (n * n + i) * 4); }
   const t = new T.DataArrayTexture(px, n, n, 2); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return fine = t;
 }
 
@@ -213,11 +213,11 @@ vec3 finCast(vec3 c,float high,float cloud){ float top=max(c.r,max(c.g,c.b));
 vec3 finMirror(vec3 sky,vec3 R,float rough){ float w=.05+rough*.55, t=(R.y-.05)/(.10+rough*.3); return mix(FIN_EARTH,mix(vec3(.62,.40,.17),sky,smoothstep(.15,.7,finOpen)),smoothstep(-w,w,R.y))*(1.-.55*exp(-t*t)*(1.-rough*.6)); }
 // e：finMirror；amb：四周的光；lamp：灯的颜色；L：灯的方向
 vec3 finMetal(vec3 c,vec3 N,vec3 V,vec3 e,vec3 amb,vec3 lamp,vec3 L){ float h=max(dot(N,normalize(L+V)),0.), a=finRough*finRough+.02, fr=pow(1.-max(dot(N,V),0.),5.); a*=a; float d=h*h*(a-1.)+1., spec=min(a/(d*d)*.25,6.);
-  vec3 soft=mix(e,vec3(dot(e,vec3(.35,.45,.2))),.68); lamp*=max(dot(N,L),0.)*smoothstep(.15,.7,finOpen); return c*((soft*1.05+amb*.30)*finOpen+lamp*(.22+spec*.55))+fr*.25*(1.-finRough)*e*finOpen; }
+  vec3 soft=mix(e,vec3(dot(e,vec3(.35,.45,.2))),.68); float to=max(dot(N,L),0.); spec*=smoothstep(0.,.45,to); lamp*=to*smoothstep(.15,.7,finOpen); return c*((soft*1.05+amb*.30)*finOpen+lamp*(.22+spec*.55))+fr*.25*(1.-finRough)*e*finOpen; }
 #endif
 vec2 finUV(vec3 p){ return vec2(p.x+.6*p.y,p.z+.8*p.y); }
 void finSort(vec3 c){ vec3 q=c/max(max(c.r,c.g),max(c.b,.001));
-  finGold=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)); finSilver=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.3,.45,q.b-q.r)); }
+  finGold=step(.999,q.r)*smoothstep(.24,.36,q.g)*(1.-smoothstep(.2,.36,q.b)); finSilver=smoothstep(.0,.05,q.b-q.r)*step(.55,q.r)*(1.-smoothstep(.22,.3,q.b-q.r))*smoothstep(-.1,-.02,q.g-q.r); } // 紫的、偏青的是宝，不是银
 vec3 finTone(vec3 c,vec3 p){
   finSort(c); vec2 uv=finUV(p); vec4 a=texture2D(finTex,uv*.137), b=a;
   #ifndef FIN_LOW
