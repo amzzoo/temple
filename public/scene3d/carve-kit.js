@@ -1,6 +1,6 @@
 // 静山寺 · 刻高精度件的工具（#783，夜摩天佛塔、龙宫师子座）：线脚沿着圆或方走一圈、莲瓣、嵌在槽里的宝石、珠，和一套自己画的高度图。
 // 只有数字，不碰画面，可以整个放在 worker 里算。每个点带：颜色、aKind =（哪一种料，花纹在第几层，凹处的暗，照不照得到日光）。
-export const TAU = Math.PI * 2, KIND = { stone: 0, metal: 1, inlay: 2, pearl: 3, silk: 4, gem: 5, glow: 6, bright: 7, silver: 8, parcel: 9 }; // inlay：石里嵌金花，花纹说哪里是金；metal 是铸出来的，bright 是磨过的；silver 银，parcel 鎏金银（錾起来的花是金的）
+export const TAU = Math.PI * 2, KIND = { stone: 0, metal: 1, inlay: 2, pearl: 3, silk: 4, gem: 5, glow: 6, bright: 7, silver: 8, parcel: 9, lattice: 10 }; // inlay：石里嵌金花，花纹说哪里是金；metal 是铸出来的，bright 是磨过的；silver 银，parcel 鎏金银（錾起来的花是金的）
 export const LAYER = { grain: 0, scroll: 1, diaper: 2, frieze: 3, petal: 4, brocade: 5, tile: 6 }, SIX = Object.keys(LAYER).slice(0, 6); // tile 只有楼阁用得到，要的才写
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => mul(a, 1 / (Math.sqrt(dot(a, a)) || 1));

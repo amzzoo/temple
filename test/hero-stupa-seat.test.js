@@ -29,7 +29,7 @@ const PIECES = {
   // 天衣从座垫垂到束腰前面：在仰莲的边底下，不出座沿
   'traya-seat': { file: 'traya-seat', faces: 40000, spot: [HALL.x, HALL.z], world: buildTrayastrimsa(), high: 32, was: () => [mesh(PALACE.throne(2)), mesh(new T.BoxGeometry(6.4, 1.3, 6.4).translate(0, 1.2, 0)), mesh(new T.BoxGeometry(2.9, .95, .6).translate(0, 2.4, 2.92))], flat: [0, 1, 2] },
   // 原来里外两面各摆一座楼、前后错开 4.5 米，这里合成一座：侧面看两道屋脊中间的缺口填平了（那块盒子），墩顶封了口；檐角新挂的铃、角上的小宝珠不到一米，另外算
-  'traya-gate': { file: 'traya-gate', faces: 60000, spot: [0, (GATE.z0 + GATE.z1) / 2], world: buildTrayastrimsa(), half: 16, high: 60, step: .04, lost: .004, was: () => [...porch(false), mesh(new T.BoxGeometry(6, 13, 5.6).translate(0, 48, 0)), mesh(new T.BoxGeometry(30, .2, 26.4).translate(0, 32, 0)), ...CORNERS], must: () => porch(true), flat: [0, 1, 2] },
+  'traya-gate': { file: 'traya-gate', faces: 40000, spot: [0, (GATE.z0 + GATE.z1) / 2], world: buildTrayastrimsa(), half: 16, high: 60, step: .04, lost: .004, was: () => [...porch(false), mesh(new T.BoxGeometry(6, 13, 5.6).translate(0, 48, 0)), mesh(new T.BoxGeometry(30, .2, 26.4).translate(0, 32, 0)), ...CORNERS], must: () => porch(true), flat: [0, 1, 2] },
   // 檐底下，楣和瓦顶中间原来空着一道缝，现在是斗栱和飞椽（EAVES 那几块盒子，都在原来的檐口以里）
   'traya-palace': { file: 'traya-palace', faces: 56000, spot: [CASTLE.x, CASTLE.z], world: buildTrayastrimsa(), half: 38, high: 87, step: .05, lost: .005, was: () => [mesh(PALACE.sakraPalace(2)), ...EAVES], must: () => [mesh(PALACE.sakraPalace(2))], flat: [0, 1, 2] },
 };
@@ -52,6 +52,7 @@ for (const [key, piece] of Object.entries(PIECES)) {
   const { buildHero, SPOT } = await import(`${S3}${piece.file}-hero.js`), { carve } = await import(`${S3}${piece.file}-carve.js`), built = [false, true].map((low) => buildHero(T, low, { made: carve(low, 32) })), count = (g) => g.children.reduce((n, o) => n + o.geometry.index.count / 3, 0);
 
   test(`${key}：面数、绘制次数、材质、下载`, () => {
+    for (const g of built) for (const o of g.children) assert.equal('FAR' in o.material.defines, /^traya-(gate|palace)$/.test(piece.file), '走远换平均颜色只给城门和宫，几座座、塔照旧');
     const [full, less] = built.map(count); assert.ok(full <= piece.faces && full > piece.faces * .8, `高精度 ${full} 面`); assert.ok(less < full * .4 && less > full * .22, `手机 ${less} 面`);
     for (const g of built) { assert.ok(g.children.length <= 6, `画 ${g.children.length} 次`); assert.ok(g.children.some((o) => 'PEEL' in o.material.defines) && g.children.some((o) => !('PEEL' in o.material.defines)), '只有会挡镜头的才打网点'); for (const o of g.children) for (const a of Object.values(o.geometry.attributes)) for (const v of a.array) if (!Number.isFinite(v)) assert.fail(o.name + ' 有坏数'); }
     const files = ['carve-kit.js', 'carve-material.js', `${piece.file}-carve.js`, `${piece.file}-hero.js`], size = files.reduce((n, f) => n + gzipSync(read('scene3d/' + f)).length, 0); assert.ok(size < 600 * 1024, `下载 ${size}`);
