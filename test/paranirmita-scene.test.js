@@ -72,7 +72,7 @@ test('远景：都在飞得到的地方外面，一重比一重高，北边低�
 test('跑得动：站在各处、飞起来，一般 30 万面、手机 19 万面、绘制 60 次以内；离开时放干净', async () => {
   for (const [lowPower, most] of [[false, 295000], [true, 186000]]) {
     const scene = new T.Scene(), t = performance.now(), b = await buildScene({ scene, renderer: null, lowPower }), ms = performance.now() - t, seen = []; let now = 0;
-    for (const [x, z, up = 0] of [[0, 178], [0, 100], [0, 62], [0, -18], [45, 62], [LAKES[1][0] + 20, LAKES[1][1]], [100, 60], [88, 100], [47, 116], [-170, -10], [0, -190], [0, 90, FLY_HIGH], [150, -60, FLY_HIGH]]) {
+    for (const [x, z, up = 0] of [[0, 178], [0, 100], [0, 62], [0, -18], [45, 62], [LAKES[1][0] + 20, LAKES[1][1]], [100, 60], [88, 100], [47, 116], [-170, -10], [0, -190], [0, 90, FLY_HIGH - elevation(0, 90)], [150, -60, FLY_HIGH - elevation(150, -60)]]) {
       for (let i = 0; i < 120; i++) b.update(now += 100, new T.Vector3(x, elevation(x, z) + 1.3 + up, z)); const [draws, tris] = count(b); assert.ok(draws <= 60, String(draws)); assert.ok(tris <= most, `${x},${z}：${tris}`); seen.push(`${Math.round(tris)}（${draws} 次）`); }
     console.log(`${lowPower ? '手机' : '一般'}：各处 ${seen.join('、')} 面，建场景 ${Math.round(ms)} 毫秒`);
     // 整个场景里走一遍：站着，宝物真的画出来；走开就没有了（只测 createGifts 会漏掉场景没有叫它）
