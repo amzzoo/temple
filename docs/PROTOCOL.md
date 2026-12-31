@@ -129,6 +129,7 @@
 - 唐招提寺 `toshodaiji`（#777，PROTOCOL 69）：山水寺院佛塔正南的湖岸往水里伸出一小段（`shared/land.js` 的 `SAIL`，设计：鉴真渡海去的，所以从水边走），尽头的 `toToshodaiji` 带子过去；唐招提寺南大门外那条路最南边的 `toMountain` 回来，落在山水寺院 `arrive.toshodaiji`。消息格式没变。
 - 婆罗浮屠 `borobudur`（#778，PROTOCOL 70）：桑奇西门外下山的路多了一段（`shared/sanchi.js`，设计），尽头的 `toBorobudur` 带子过去；婆罗浮屠东路的 `toSanchi` 回来，落在桑奇 `arrive.borobudur`。消息格式没变。
 - 泰国森林道场 `thaiforest`（#782，PROTOCOL 71）：竹林精舍佛像亭后面往北多了一小段小路（`shared/bamboo.js` 的 `NORTH`，设计），尽头的 `toThaiforest` 带子过去；森林南边的 `toBamboo` 回来，落在竹林 `arrive.thaiforest`。消息格式没变。
+- 九色鹿本生 `deerking`（#794，PROTOCOL 的号由集成人合进去时填）：没有出口、没有 `arrive`，只从导航进出；到达点自己写朝哪边看（`spawn.yaw`）。消息格式没变。
 - 飞（#713；悬停是 #788，PROTOCOL 72 重做，取代原来「照离落脚处多远算高度」的弧线）：地图写了 `fly: true` 的（须弥山、忉利天、夜摩天、兜率天、化乐天、他化自在天、龙宫）才可以，别的图回 `nofly`。
   `move{fly: true, x?, z?, h?, land?}`：`h` 是绝对高度，和地图 `elevation` 同一个零点。**没写的那一样 = 停在服务器此刻算出来的地方**，所以放开按键不会弹回去；`{fly: true}` 就是停住。在地上要写 `h` 才起飞。`land: true` 是直着落到 (x, z)（没写就是脚下），落脚处不能站、中间有东西回 `blocked`；浏览器先用 `landRoute()` 找最近能站的地方，飞过去再落。
   **服务器是唯一的来源**：每次收到都自己从此刻的位置照 `glide()`（`shared/room.js`）走一遍这一段，碰到高物、地面、天花板 `flyHigh`（绝对高度；各处不一样高的图另写 `flyTop(x, z)`，现在只有龙宫）、范围 `flyBounds`（没写用 `walk` 的外框）就停在碰到的地方，广播的是真正停的那一点，不回 `blocked`、不绕、不替人升高。平飞 `FLY_SPEED` 14 米/秒，升降 `FLY_LIFT` 7 米/秒、最后 1.5 秒慢慢停，两样各算各的；限流和走路同一套（每秒 4 次）。沿着墙滑是浏览器做的（`public/steer.js` 的 `flyAhead()` 挑滑的方向，再送普通的 `move`）。导航「走过去」用 `flyRoute()`：先升到平着飞得过去的高度；升到顶还过不去（柱、宫比天花板高）就转一次弯，出口在门洞里就在外面降低再飞进去；这样也不行才落地改用走的。
