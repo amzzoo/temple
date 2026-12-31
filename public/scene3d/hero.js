@@ -3,7 +3,7 @@
 // 同时最多两件；整场的面数超过、或换上以后画面变慢，就自动降一档（hero → mid → 不用），降了不再升回去，不会来回跳。
 //
 // 一件：{
-//   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot
+//   key, spots: [{ x, y, z, boxes: [[cx, cy, cz, hx, hy, hz], …], … }],   在哪里；boxes 圈住原来那几件的原点，圈到的跟着淡出。成组的（栏楯、行树）一段一个 spot；一段很长、很高的写 mid（正中多高）、size（半径），不然只露出一头时算成看不到
 //   near, far, preload?, free?,     几米换上、换回、开始下载、放掉（near < far < preload < free）；后两个不写就照走路的快慢算
 //   tiers: { hero: { slots, faces }, mid: { slots, faces } },   同时画几段、一共多少面；手机从 mid 开始
 //   alone?: true：这一件很重，它在的时候别的都换回去、放掉,
@@ -122,7 +122,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
   }
 
   // 离镜头多近；镜头里看不到的排在后面
-  const rank = (s) => (lens ? ball.center.set(s.x, s.y + .5, s.z).distanceTo(eye) + (view.intersectsSphere(ball) ? 0 : 50) : away3(s));
+  const rank = (s) => (lens ? ball.set(ball.center.set(s.x, s.y + (s.mid ?? .5), s.z), s.size ?? .9).center.distanceTo(eye) + (view.intersectsSphere(ball) ? 0 : 50) : away3(s));
   // 每一格换到哪一段：看得到的、最近的几段；已经在画的黏一点，不会来回换
   function deal(p) {
     const { piece, slots } = p, held = new Map(slots.filter((s) => s.spot).map((s) => [s.spot, s])), n = piece.tiers[order[p.tier]].slots;

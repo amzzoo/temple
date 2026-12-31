@@ -65,3 +65,13 @@ test('栏楯很轻，不占「同时最多两件」的名额；面数照样算',
   const run = async (most) => { const h = createHeroes({ root: new T.Scene(), most }); h.add(one('栏', 0, { light: true })); for (const i of [1, 2, 3]) h.add(one('k' + i, i)); await rest(); for (let i = 0; i < 400; i++) { h.update(i * 16, { x: 0, y: 0, z: 0 }); if (i % 10 === 0) await rest(); } const out = h.state().map((s) => (s.state === 'ready' ? s.tier : '-')).join(); h.dispose(); return out; };
   assert.equal(await run(5000), 'hero,hero,hero,-'); const tight = (await run(2100)).split(',').reduce((n, k) => n + ({ hero: 1000, mid: 200 }[k] ?? 0), 0); assert.ok(tight <= 2100, `${tight} 面`);
 });
+test('只露出一头的一格也算看得到：镜头站在栏楯旁边，眼前那几格都是细的', async () => {
+  const { VIEW } = await import(S3 + 'trayastrimsa-scene.js'), { createHeroes } = await import(S3 + 'hero.js'), rest = () => new Promise((r) => setTimeout(r, 5)), got = [], h = createHeroes({ root: new T.Scene() }), cam = new T.PerspectiveCamera(60, 1.7, .1, 500), view = new T.Frustum(); let t = 0;
+  h.add({ key: '栏', light: true, near: 9, far: 13, preload: 32, free: 44, fade: 100, tiers: { hero: { slots: 6, faces: 18000 } }, load: async () => ({ meshes: [], place(s) { got.splice(0, 99, ...s); }, dispose() {} }), spots: spots.map((b) => ({ ...b, mid: 1.8, size: 2.9, boxes: [[b.x, b.y, b.z, .05, .05, .05]] })) }); await rest();
+  for (const [x, z, tx, tz, ty] of [[150, 30, 137, 45], [-5.2, 68, -9.6, 60], [-6.6, 64, -9, 61.5]].flatMap((v) => [1, 2.2, 4, 6].map((y) => [...v, y]))) { // 镜头、看哪里（前面看出过不对的那几处）
+    Object.assign(cam, VIEW, { fov: 60 }); cam.updateProjectionMatrix(); cam.position.set(x, 2.6, z); cam.lookAt(tx, ty, tz); cam.updateMatrixWorld(); for (let i = 0; i < 300; i++) { h.update(t += 16, { x, y: 0, z }, cam); if (i % 10 === 0) await rest(); }
+    view.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const seen = spots.map((b) => [Math.hypot(b.x - x, b.z - z), b]).filter(([d, b]) => d < 4.5 && [-1.8, -.9, 0, .9, 1.8].some((u) => [.6, 1.8, 3].some((y) => view.containsPoint(new T.Vector3(...placed(b, u, y, 0)))))).slice(0, 6);
+    assert.ok(seen.length && got.length === 6, `${seen.length} ${got.length}`); for (const [d, b] of seen) assert.ok(got.some((g) => g.x === b.x && g.z === b.z), `${x},${z}：${d.toFixed(1)} 米外的一格还是粗的`);
+  }
+  h.dispose();
+});
