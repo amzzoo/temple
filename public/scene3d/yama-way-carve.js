@@ -7,7 +7,8 @@ import { Raw, face, stud } from './native-carve.js';
 const { sin, cos, abs, max, min, exp, sqrt, PI } = Math;
 const GOLD = 0xe0a436, SILVER = 0xc6d2e0, LAPIS = 0x1f5ca8, TEAL = 0x1b7c72, SHELL = 0xeadfce, RUBY = 0x98343c, DIAMOND = 0x8fcfe0; // 同 yama-forms.js 的 SEVEN
 const ink = (c, lift = 1) => ({ c, s: c === GOLD || c === SILVER ? 1 : .5, lift }), g = ink(GOLD), up = (y, x = 0, z = 0) => ({ o: [x, y, z], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] });
-export const TONE = { wood: [1, 1], gems: [1, 1], gate: [1, 1] }; // 整件乘多少（细、中），和原来的平均色对上：hero-tone.mjs 量
+export const TONE = { gems: [1, 1], gate: [1, 1] }, WOOD = { great: 1.17, tier: 1.13, weep: 1.13, bloom: 1.09 }; // WOOD：树皮有了凹槽会暗，各乘回来
+// // 整件乘多少（细、中），和原来的平均色对上：hero-tone.mjs 量
 
 // ---------- 宝铃 ----------
 // 从 p 垂下来：金线穿珠，下面一口铃，铃舌是一颗宝。L 全长，s 铃多大
@@ -22,9 +23,9 @@ function bell(m, [x, y, z], L, s, hue, low) {
 }
 
 // ---------- 树 ----------
-// b：yama-way-hero.js 从 bones 抄来的数字 { r, first, tall, limbs: [{ line: [从, 弯, 到], w, twigs: [[三点], …], t }] }
+// b：yama-way-hero.js 从 bones 抄来的数字 { kind, r, first, tall, limbs: [{ line: [从, 弯, 到], w, twigs: [[三点], …], t }] }
 export function tree(low, b) {
-  const wood = new Raw(null, TONE.wood[+low]), gems = new Raw(null, TONE.gems[+low]), { r, tall, first } = b, bark = { c: 0xffffff, s: .3 }, bow = r * .5;
+  const wood = new Raw(null, low ? 1 : WOOD[b.kind]), gems = new Raw(null, TONE.gems[+low]), { r, tall, first } = b, bark = { c: 0xffffff, s: .3 }, bow = r * .5;
   const mid = (y) => [sin(y / tall * 4.2) * bow, y, sin(y / tall * 3.1 + 1) * bow - sin(1) * bow], body = (y) => r * (.84 - .74 * y / tall), end = tall - .3; // 同 bones 的 mid 和原来的粗细
   // 干：九股拧在一起往上长，脚下散成板根；一整张面，根和干没有接缝。最宽不超过原来的（挡路的圈不变）
   const strands = 9, roots = 7, reach = r * 1.1;
@@ -52,7 +53,7 @@ export function tree(low, b) {
 }
 
 // ---------- 宝门 ----------
-const gg = ink(GOLD, .76); // 多了好些金边，金压一点，整件才和原来一样亮
+const gg = ink(GOLD, .69); // 多了好些金边，金压一点，整件才和原来一样亮
 export const R = 5.6, Y0 = 6.6; // GATE.half、起拱的高
 function lotus(m, y, r, low) { // 覆莲、仰莲，瓣边一线金：gate、mast 的 lotusFoot 那样大小
   m.sweep(new Profile(r, -.6, ink(LAPIS)).to(r, .06).to(r * 1.0, .09, gg).to(r * 1.02, .15).to(r * .98, .21).to(r * .88, .24).to(r * .85, .3).to(r * .8, .34, ink(SHELL)).to(r * .78, .5).to(r * .7, .56, gg).to(r * .52, .6), circle(low ? 20 : 40));

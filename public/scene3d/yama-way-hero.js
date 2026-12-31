@@ -5,7 +5,7 @@ import { bones, KINDS } from './yama-build.js';
 
 const FILE = 'yama-way-carve.js', hue = new T.Color(), put = (x, y, z, a = 0, s = 1) => new T.Matrix4().makeRotationY(a).scale(new T.Vector3(s, s, s)).setPosition(x, y, z);
 // 骨架抄成数字送进 worker：枝和原来的叶团接得上
-export const plain = (kind) => { const { k, tall, limbs } = bones(kind), a = (v) => v.toArray(); return { r: k.r, first: k.first, tall, limbs: limbs.map((l) => ({ line: [l.from, l.knee, l.c].map(a), w: l.w, t: l.t, twigs: l.twigs.map((q) => q.map(a)) })) }; };
+export const plain = (kind) => { const { k, tall, limbs } = bones(kind), a = (v) => v.toArray(); return { kind, r: k.r, first: k.first, tall, limbs: limbs.map((l) => ({ line: [l.from, l.knee, l.c].map(a), w: l.w, t: l.t, twigs: l.twigs.map((q) => q.map(a)) })) }; };
 // trees：场景里每一棵 { kind, x, y, z, turn, k, bark }（k：放大多少）；gates：[[x, y, z], …]；was(名字) → 原来那几个网格
 export const pieces = ({ mat, was, trees, gates }) => {
   const kinds = Object.keys(KINDS).filter((k) => trees.some((t) => t.kind === k));

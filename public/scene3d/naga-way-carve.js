@@ -59,7 +59,7 @@ function banner(low) {
 // 一座：莲台、束腰、靠背的框。原点在莲台正中、台面上；朝 +x。五座共用一份，坐垫、靠背上的莲一座一色，在 row 里
 const ARCH = (t, k = 0) => [-.82, .62 + sin(t) * (.952 + k), cos(t) * (.56 + k)];
 function seat(low) {
-  const m = raw('seat', low), g = ink('gold', .84), n = low ? 14 : 24;
+  const m = raw('seat', low), g = ink('gold', .66), n = low ? 14 : 24;
   m.tag('dais', () => {
     m.sweep(new Profile(.78, 0, g).to(.8, .015).to(.8, .05).to(.77, .07).to(.72, .1).to(.575, .16).to(.57, .165, ink('navy', 1.2)).to(.565, .31).to(.62, .33, g).to(.6, .37).to(.8, .465).to(.9, .475, ink('shell')).to(.92, .497).to(.905, .515, g).to(.89, .52).to(.7, .52), circle(n));
     for (const [k, r0, y0, L, lean, key, w, t] of [[14, .57, .175, .2, .32, 'gold', .12, 0], [14, .62, .345, .31, 1.12, 'shell', .135, 0], [14, .6, .35, .29, .98, 'aqua', .12, .5]]) for (let i = 0; i < k; i++) { const f = key === 'gold', a = (i + t) / k * TAU; m.at(f ? hang(a, r0, y0, lean) : face(a, r0, y0, 1, lean), () => m.petal({ w, L, curl: f ? -.01 : .04, cup: f ? .1 : .25, belly: f ? .02 : .03, ink: ink(key), rim: f ? null : g, nu: low || key !== 'shell' ? 2 : 4, nv: low ? 2 : f ? 4 : 3 })); }
@@ -79,7 +79,7 @@ function seat(low) {
 // 一排的台，和一座一色的坐垫、莲。high：外排，台高一级
 export const HUES = { high: ['coral', 'aqua', 'lapis', 'jade', 'agate'], low: ['aqua', 'rose', 'jade', 'coral', 'lapis'] }, MARKS = ['aqua', 'gold', 'coral', 'crystal', 'gold'], TOP = { high: .62, low: .26 }, HD = 5.8, GAP = 2.3; // 同 seatRow；test/hero-way.test.js 对着
 function row(kind, low) {
-  const m = raw('row', low), g = ink('gold', .84), Y = TOP[kind], X = 1.38, high = kind === 'high', navy = ink('navy', 1.3);
+  const m = raw('row', low), g = ink('gold', kind === 'high' ? .48 : .58), Y = TOP[kind], X = 1.38, high = kind === 'high', navy = ink('navy', 1.3);
   m.tag('plinth', () => {
     const wall = (y0, y1, x, d, k, w = 0) => { for (const s of [-1, 1]) { m.sheet(low ? 1 : 8, 1, (u, v) => ({ p: [s * x, mix(y0, y1, v), mix(-d, d, u) * -s], n: [s, 0, 0], uv: [u * w * d / x, v] }), { ink: k }); m.sheet(low ? 1 : 2, 1, (u, v) => ({ p: [mix(-x, x, u) * s, mix(y0, y1, v), s * d], n: [0, 0, s], uv: [u * w, v] }), { ink: k }); } }; // w：花纹在短边重复几次
     const lid = (y, x0, x1, d0, d1, k) => { for (const s of [-1, 1]) { m.sheet(1, 1, (u, v) => ({ p: [s * mix(x0, x1, u), y, mix(-d1, d1, v)], n: [0, 1, 0] }), { ink: k }); m.sheet(1, 1, (u, v) => ({ p: [mix(-x0, x0, u), y, s * mix(d0, d1, v)], n: [0, 1, 0] }), { ink: k }); } }; // 一圈回字
