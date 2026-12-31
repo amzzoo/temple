@@ -95,6 +95,5 @@
 - 高精度 59,628 面、手机 22,433 面，画 3 次；只有塔身那一件带 discard（塔里有人时要看得进去），地面和塔刹不带。花纹五层 1024（手机 512），法线、凹凸、哪里是金都在一张里，当场算。
 - 金：凹处深褐，铸的地方微粗，线脚和覆钵磨亮；檐挡住的日光照真的方向算；塔里照不到天光，暖而暗。
 接法（给 `hero.js`）：`buildHero(T, low, { uniforms, fade, made })` 交回一个 Group，原点就是 `SPOT`，把 `REPLACES` 里的几件换掉；`made` 可以先在 worker 里算（`WORK` = 哪个模组的哪个函数，连贴图桌面约 1 到 1.5 秒，放 worker，不放主线程）；`fade` 接两种的交叠；收掉用 `group.userData.dispose()`。没有要下载的图片和模型，只有程序，两件都不到 25 KB。
-接法（给 `hero.js`）：`buildHero(T, low, { uniforms, fade, made })` 交回一个 Group，原点就是 `SPOT`，把 `REPLACES` 里的几件换掉；`made` 可以先在 worker 里算（`WORK` = 哪个模组的哪个函数，桌面约 6 秒，不能放在主线程）；`fade` 接两种的交叠；收掉用 `group.userData.dispose()`。没有要下载的图片和模型，只有程序，两件都不到 25 KB。
 
 池里的莲花、荷叶走近时的高精度件（#783，还没有接）和须弥山共用，写在 [sumeru.md](sumeru.md)「高精度的莲花」。

@@ -6,7 +6,8 @@ import { unpack } from './landscape.js';
 import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish, single } from './finish.js';
-import { createHeroes, planted, whole } from './hero.js';
+import { createHeroes, lotusBeds, planted, whole } from './hero.js';
+import { FAR as LOTUS_FAR, WAS as LOTUS } from './lotus-far.js';
 import { DAY_BOXES, DAY_FAR } from './tree-far.js';
 import { heroUniforms } from './near-far.js';
 import { contacting, solidsOf } from './ground-shadow.js';
@@ -112,11 +113,11 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   for (const [k, [rows, tint]] of Object.entries(heaps)) await put('stones-' + k, (l) => F.stoneStack(k, l), rows, 55, -1, tint);
   await put('parasols', F.parasol, shades, 50);
   // 莲：难陀池五色「青黃赤白、紅縹雜色」；门里的池
-  seedAt(41); const pads = [], hues = [0x6fa8ee, 0xf5cf57, 0xe75a5a, 0xffffff, 0xf0a3c8];
+  seedAt(41); const pads = []; // 颜色：青黄赤白粉，照走近时那一种远看的平均（lotus-far.js）
   for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 1.4 + Math.sqrt(i / 90) * 14.5, x = Math.cos(a) * r, z = Math.sin(a) * r, m = Math.max(Math.abs(x), Math.abs(z)); if (m > 11.6 || Math.min(Math.abs(x), Math.abs(z)) < 3 && m > 9) continue; pads.push([POOL.x + x, -.8, POOL.z + z, a, span(1.1, 2.3)]); }
   for (const c of PONDS) for (let i = 0; i < 16; i++) pads.push([c.x + span(-1, 1) * (c.hx - 1.8), .34, c.z + span(-1, 1) * (c.hz - 1.8), rnd() * 6, span(.8, 1.4)]);
-  const lily = kit.get('lily'), dyed = new Float32Array(lily.attributes.position.count * 3); for (let i = 0; i < dyed.length; i += 3) dyed[i] = 50; lily.setAttribute('mark', new T.BufferAttribute(dyed, 3)); // 50：照每一朵的颜色染
-  await fin.rest(); field.add('lotus', mat.stone, [[kit.get('lily'), 75 * near]], pads, pads.map((_, i) => hues[i % 5]));
+  const petals = kit.get('lily'), dyed = new Float32Array(petals.attributes.position.count * 3); for (let i = 0; i < dyed.length; i += 3) dyed[i] = 50; petals.setAttribute('mark', new T.BufferAttribute(dyed, 3)); // 50：照每一朵的颜色染
+  await fin.rest(); const lily = heroUniforms(); field.add('lotus', mat.stoneOf(lily), [[kit.get('lily'), 75 * near]], pads, pads.map((_, i) => LOTUS_FAR.traya[i % 5]));
   // ---- 树、昼度树、花 ----
   for (const [x, , z, a] of bays) for (const [r, k] of [[.75, 0], [F.OUT + .75 - F.DEEP, 2]]) for (const u of [-3.6, 3.6]) trees.push({ x: x + Math.sin(a) * r + Math.cos(a) * u, z: z + Math.cos(a) * r - Math.sin(a) * u, y: .2, s: span(.62, .85), r: rnd() * 6, pair: PAIRS[(u > 0 ? 1 : 0) + k] }); // 墙脚栏楯里一排小树
   const at = trees.map((t) => [t.x, t.y ?? .5, t.z, t.r, t.s]), day = [0, 1, 2].map(dayTree);
@@ -144,6 +145,8 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   heroes.add(planted({ key: '行树', file: 'tree-hero.js', form: 'row', own: { peek, clock }, near: 12, far: 16, fade: 1100, tiers: { hero: { slots: 1, faces: 30000 }, mid: { slots: 1, faces: 7800 } }, spots: trees.map((t) => ({ x: t.x, y: t.y ?? .5, z: t.z, turn: t.r, scale: [t.s, t.s, t.s], pair: PAIRS.indexOf(t.pair) })) }));
   heroes.add(whole({ key: '帝释御座', file: 'traya-seat-hero.js', at: { x: HALL.x, y: .06, z: HALL.z }, reach: [.05, .1, .05], near: 20, far: 24, fade: 900, own: { peek, clock }, tiers: { hero: { slots: 1, faces: 39000 }, mid: { slots: 1, faces: 11000 } }, was: () => root.children.filter((o) => /^throne(-|$)/.test(o.name)) }));
   heroes.add(planted({ key: '昼度树', file: 'day-hero.js', own: { peek, clock }, alone: true, near: 36, far: 42, fade: 1600, tiers: { hero: { slots: 1, faces: 79300 }, mid: { slots: 1, faces: 17500 } }, was: () => root.children.filter((o) => /^day-tree/.test(o.name)), spots: [{ x: TREE.x, y: 0, z: TREE.z, boxes: DAY_BOXES.map(([x, y, z, ...r]) => [TREE.x + x, y, TREE.z + z, ...r]) }] }));
+  heroes.soon(() => lotusBeds({ place: 'traya', low: lowPower, uniforms: lily, own: { peek, clock }, list: pads.map(([x, y, z, turn, s], i) => { const [kind, tone] = LOTUS.traya.kinds[i % 5]; return { kind, tone, x, y, z, turn, size: s * LOTUS.traya.r }; }), // 难陀池和门里的池
+    keep: (x, z) => { const u = Math.abs(x - POOL.x), v = Math.abs(z - POOL.z), m = Math.max(u, v); return m < 11.9 && !(Math.min(u, v) < 3 && m > 9) || PONDS.some((c) => Math.abs(x - c.x) < c.hx - 1 && Math.abs(z - c.z) < c.hz - 1); } }));
   const clouds = scenery(field, mat.stone); seedAt(64);
   for (let i = 0; i < (lowPower ? 60 : 130); i++) { const [x, , z] = spin(span(-250, 250), RIM + span(16, 60), TURN[i % 4]); if (x > G && Math.abs(z - STAIRS.lanes[1].z) < 34 && x < STAIRS.x1 + 24 || x > 120 && z < -120 && x < 275 && z > -275 || z > G && Math.abs(x) < 34) continue; clouds.push([x, CLOUD_Y + span(-1.5, 4), z, span(13, 28)]); }
   for (let i = 0; i < 16; i++) clouds.push([STAIRS.x1 + span(12, 34), CLOUD_Y + span(-.8, .8), STAIRS.lanes[1].z + span(-26, 26), span(6, 11)]);
@@ -177,7 +180,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
     },
     dispose() {
       far.dispose(); arch.userData.map.dispose(); heroes.dispose(); stairs.dispose(); root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.material?.dispose(); });
-      for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose();
+      for (const x of [...kit.values(), ...Object.values(tex), ...Object.values(mat)]) x.dispose?.();
       env?.dispose(); delete scene.userData.ground; Object.assign(scene, look);
     },
   };

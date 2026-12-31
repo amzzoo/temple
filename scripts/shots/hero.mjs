@@ -1,6 +1,8 @@
 // 靠近时换上高精度的一件（#783）：同一个机位、同一格画面，「原来／高精度」对比图、面数、一格多久（连画 8 格，两种轮流量）；走过去时停不停；换的时候看不看得出
 //   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/hero.mjs <输出文件夹> [phone 接着量手机画质] [nowalk 不走] [bare 先不换高精度走一遍，分得出是谁停的] [go=yama,naga 接着看别的地方]
 import fs from 'node:fs'; import { gzipSync } from 'node:zlib'; import path from 'node:path';
+import { HALL as NH, TREES as NT } from '../../shared/nirmanarati.js';
+const tree = NT.reduce((a, b) => (Math.hypot(b[0], b[1] - 100) < Math.hypot(a[0], a[1] - 100) ? b : a)), NIR = { hall: [NH.x, NH.z], tree, from: [NH.x, NH.z + 60], to: [NH.x, NH.z + 17], away: [NH.x, NH.z + 120], hide: [NH.x, NH.z + 34] }; // tree：离落脚处近的一棵
 const PLACES = { trayastrimsa: { // 走过去的路：从哪里到哪里；hide：换回原来的地方；film：拍换的那一下；机位：[名字, x, z, 往哪边看, 俯仰, 多远]
   hide: [180, 48], film: 1,
   from: [170, 48], to: [224, 48], away: [120, 48], views: [['往下看', 224, 48, -1.57, .155, 6.6], ['金的一道', 230, 49.5, -2.6, .02, 2.2], ['玛瑙的一道', 226, 40.6, -.5, .02, 1.8], ['琉璃的一道', 234, 53.5, .6, .04, 1.6], ['往上看', 244, 48, 1.57, .155, 6.6], ['最下面往上看', 262, 48, 1.57, .155, 6.6]] },
@@ -9,6 +11,10 @@ const PLACES = { trayastrimsa: { // 走过去的路：从哪里到哪里；hide�
   // 冒号后面是同一个地方的另一件；没有 from 的不走，直接到机位
   'trayastrimsa:树': { from: [-104, -104], to: [-158, -154], away: [0, 60], hide: [-130, -130], film: 0, look: .78, views: [['昼度树', -150, -150, .78, -.02, 6.6], ['仰视', -162, -160, .6, -.35, 6.6], ['树干', -166, -164, .75, -.1, 3], ['行树', 142.1, 37, 0, -.05, 6.6], ['行树近看', -6, 66, .35, 0, 6.6], ['行树叶下', -7, 58, 1.4, -.5, 2.6], ['帝释座', 0, 14, 0, .05, 6.6]] },
   tushita: { from: [56, 104], to: [56, 60], away: [-60, -60], hide: [56, 96], film: 0, look: 0, views: [['宝座', 56, 62, 0, .05, 6.6], ['座前', 56, 55, .2, .02, 3], ['行树', -4, 112, .5, .02, 6.6], ['行树叶下', -12, 90, 1.1, -.45, 4]] },
+  nirmanarati: { from: NIR.from, to: NIR.to, away: NIR.away, hide: NIR.hide, film: 0, look: 0, views: [['宝莲', NIR.hall[0], NIR.hall[1] + 17, 0, .06, 6.6], ['宝莲近看', NIR.hall[0] + 9, NIR.hall[1] + 11, .7, 0, 3], ['落花树', NIR.tree[0], NIR.tree[1] + 13, 0, -.08, 6.6], ['落花树下仰看', NIR.tree[0] + 2, NIR.tree[1] + 5, .4, -.55, 3]] },
+  'sumeru:莲': { views: [['莲池', -41, -211, 0, .3, 5], ['莲池近看', -34, -212.3, .5, .35, 2.4]] },
+  'trayastrimsa:莲': { views: [['难陀池', 169.5, 186.5, 0, .3, 6.6], ['难陀池近看', 160, 186, .2, .32, 2.6]] },
+  'yama:莲': { views: [['云处莲池', -40, 143, 0, .3, 6.6], ['云处莲池近看', -34, 142.4, .3, .32, 2.6]] },
   sumeru: { views: [['多罗树', -8, 2, .9, 0, 6.6], ['多罗树近看', -6, -112, .9, 0, 6.6], ['多罗树叶下', -7, -112, 1.2, -.4, 2.4]] } };
 const ONE = `((l)=>l.find(s=>s.on)??l.find(s=>s.shown)??[...l].sort((a,b)=>a.d-b.d)[0])(__js.scene.debug.heroes.state())`; // 现在说的是哪一件：换上的，没有就最近的
 const PAGE = `(()=>{

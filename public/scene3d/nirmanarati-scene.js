@@ -7,16 +7,18 @@ import { createFinish, finishTexture, fineTexture } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rnd, seedAt, span } from './yama-forms.js';
 import { footMap, tree } from './tushita-nature.js';
-import { materials, dome, glows, rain, STEPS } from './nirmanarati-light.js';
+import { AIR, materials, dome, glows, rain, STEPS } from './nirmanarati-light.js';
 import { createBloom, KINDS } from './nirmanarati-bloom.js';
 import * as F from './nirmanarati-forms.js';
+import { createHeroes, planted, worn, fading } from './hero.js';
+import { TREE_FAR } from './lotus-far.js';
 
 const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3();
 const LEAVES = [0xfbf4ea, 0xf3dcd4, 0xf7ecd2, 0xe6eef0, 0xf6e4dc]; // 白花为主，淡淡的粉、金、水色（设计）
 const PETALS = [0xffffff, 0xf8e4de, 0xfaf1da, 0xe4edf0, 0xfffaf5];
 const HEIGHT = 1.6; // 树的大小：约 26 米，天人两倍高
 
-export async function buildScene({ scene, renderer, lowPower: low, signal, first }) {
+export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
   signal?.throwIfAborted(); seedAt(11);
   const fin = createFinish({ renderer, lowPower: low, bevel: .09, signal }), rough = createFinish({ renderer, lowPower: true }), peek = { value: new T.Vector4() }, clock = { value: 0 }, shower = { value: new T.Vector4(0, 0, 9, 0) }, root = new T.Group(); root.name = 'nirmanarati';
   const steps = { value: Array.from({ length: STEPS }, () => new T.Vector4(0, 0, -99, 0)) };
@@ -27,7 +29,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   const add = (name, geometry, material, x = 0, y = 0, z = 0, turn = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); m.rotation.y = turn; root.add(m); return m; };
   const smooth = (g, ground = null, o = {}) => fin.smooth(g, { pack: ['shine', 0, 4], ground, refine: 0, shade: .6, voxels: 2.5e5, ...o });
-  const place = (m, i, x, y, z, turn = 0, size = 1, hex) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, tone.setHex(hex)); };
+  const place = (m, i, x, y, z, turn = 0, size = 1, hex) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, hex.length ? tone.setRGB(...hex) : tone.setHex(hex)); };
   const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length); m.name = name; list.forEach((v, i) => place(m, i, ...v)); m.computeBoundingSphere(); root.add(m); return m; };
   // 倒影：同样的位置、同样的排法，翻到地底下画（nirmanarati-light.js 的 FLIP）。先画地上的，再画倒影，再画天，最后盖上宝地
   const under = (m, material, geometry = m.geometry) => {
@@ -56,7 +58,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const lotus = many('great-lotus', F.greatLotus(low ? rough : fin, low), mat.lotus, [[HALL.x, 0, HALL.z]]); lotus.geometry.setAttribute('grow', new T.InstancedBufferAttribute(new Float32Array([1]), 1)); const lotusUnder = under(lotus, mat.lotusUnder);
 
   // ---------- 宝树 ----------
-  const grove = TREES.map(([x, z], i) => { const s = HEIGHT * (.92 + .16 * rnd()); return [x, -.3, z, rnd() * TAU, [s, s * 1.02, s], LEAVES[(i * 3) % 5]]; }), crown = tree(low ? 48 : 112, low ? 5 : 7, 9), thin = tree(low ? 26 : 56, 4, 9);
+  const grove = TREES.map(([x, z], i) => { const s = HEIGHT * (.92 + .16 * rnd()); return [x, -.3, z, rnd() * TAU, [s, s * 1.02, s], TREE_FAR[(i * 3) % 5]]; }), crown = tree(low ? 48 : 112, low ? 5 : 7, 9), thin = tree(low ? 26 : 56, 4, 9);
   const trees = many('trees', crown, mat.leaf, grove); trees.renderOrder = 1; await fin.rest(); under(trees, mat.leafUnder, thin);
 
   // ---------- 远处浮在空中的宫殿（走不到、飞不到）：一座一座慢慢现出来、又慢慢化去 ----------
@@ -110,9 +112,15 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   let last = null, foot = null, next = 0, high = false, open = 0; const wet = { x: 0, z: 0, k: 0 };
   const press = (x, z, k) => { steps.value[next].set(x, z, clock.value, k); next = (next + 1) % STEPS; };
   const stand = [...TREES.map(([x, z]) => ({ x, z, r: 8 })), ...GROVES.map((g) => ({ x: g.x, z: g.z, r: g.r + 5 }))];
+  // 走近时换上高精度的（#783）：落花树两棵、圆殿正中的宝莲，倒影一起换
+  const heroes = createHeroes({ root, lowPower: low, signal, bring, after }), own = { peek, clock }, named = (...names) => root.children.filter((o) => names.includes(o.name));
+  heroes.add(planted({ key: '落花树', file: 'nirmana-hero.js', air: AIR, own, near: 16, far: 20, fade: 1100, tiers: { hero: { slots: 2, faces: 78300 }, mid: { slots: 1, faces: 11900 } }, was: () => named('trees', 'trees-under'), spots: grove.map(([x, y, z, turn, scale], i) => ({ x, y, z, turn, scale, hue: (i * 3) % 5, boxes: [[x, y, z, .4, .6, .4]] })) }));
+  heroes.add({ key: '宝莲', near: 24, far: 29, fade: 1100, tiers: { hero: { slots: 1, faces: 11700 }, mid: { slots: 1, faces: 5800 } }, spots: [{ x: HALL.x, y: 0, z: HALL.z, boxes: [[HALL.x, 0, HALL.z, .3, .3, .3]] }],
+    load: async ({ tier, uniforms, away }) => { const L = await import('./lotus-hero.js'), rough = tier !== 'hero', less = await away(...L.WORK, true, 'great'); return worn(L.loadGreat(T, { air: AIR, low: rough, uniforms: own, fade: fading(uniforms), grow: () => open, made: rough ? less : await away(...L.WORK, false, 'great'), less }), named('great-lotus', 'great-lotus-under'), uniforms, true); } });
   return {
-    root, bloom, solids,
-    update(tms, at) {
+    root, bloom, solids, heroes,
+    update(tms, at, camera) {
+      heroes.update(tms, at, camera);
       const now = tms / 1000, dt = last === null ? 0 : Math.min(.1, Math.max(0, now - last)); last = now; clock.value = now % 3600;
       for (let i = 0; i < far.length; i++) dim.array[i] = Math.min(1, Math.max(0, .5 + 1.5 * Math.sin(now * .021 + i * 2.4))); dim.needsUpdate = true;
       if (!at) return;
@@ -126,7 +134,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
       if (near && (near.x !== wet.x || near.z !== wet.z) && wet.k > .02) near = null; if (near) { wet.x = near.x; wet.z = near.z; wet.r = near.r; } wet.k += ((near ? 1 : 0) - wet.k) * Math.min(1, dt * .8); shower.value.set(wet.x, wet.z, wet.r || 8, wet.k);
     },
     dispose() {
-      root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; scene.onBeforeRender = look.before; delete scene.userData.ground; for (const s of shades.values()) drop(s); shades.clear();
+      heroes.dispose(); root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; scene.onBeforeRender = look.before; delete scene.userData.ground; for (const s of shades.values()) drop(s); shades.clear();
       const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) free(o.material); }); for (const m of Object.values(mat)) if (m.isMaterial) { for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(m); }
     },

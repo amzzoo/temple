@@ -1,6 +1,6 @@
 // 静山寺 · 须弥山成百上千的构件怎么画（#710）：每一种一份几何，照镜头挑看得到的，近的画细的、远的画粗的，太远的不画；
 // 影子另外用粗的那一份，只在重画阴影的那一格画，和镜头看不看得到无关。
-//   const field = createField(group, fine);   fine：hero.js 的 uniforms（#783），圈到的 hero: true 那一种照它淡出
+//   const field = createField(group, fine);   fine：hero.js 的 uniforms（#783），圈到的 hero: true 那一种照它淡出；hero 也可以给另一份 uniforms（莲花圈一整格，不能连池边的东西一起淡）
 //   field.add({ items: [{ m, pair }], near: 几何, far: 几何, material, farMaterial, radius, limit, cast: 几何, casts: (item) => 真假 });
 //   每格 field.update(camera, focus)；重画阴影前 field.shade(中心)。
 import * as T from '../vendor/three.module.min.js';
@@ -9,8 +9,8 @@ import { BAND } from './sumeru-look.js';
 const REACH = 62; // 离阴影中心多远以内的东西才投影子
 
 export function createField(group, fine = null) {
-  const gone = (p) => { if (fine) for (let i = 0; i < fine.uHeroN.value; i++) { const a = fine.uHeroAt.value[i], b = fine.uHeroBox.value[i]; if (Math.abs(p.x - a.x) < b.x && Math.abs(p.y - a.y) < b.y && Math.abs(p.z - a.z) < b.z) return a.w; } return 0; }; // 换成高精度的换了多少
-  const stage = () => { let n = 0; if (fine) for (let i = 0; i < fine.uHeroN.value; i++) { const a = fine.uHeroAt.value[i]; n += (a.w + .001) * (a.x * 7 + a.z * 13 + 1000); } return n; }; let staged = 0; // 换的时候镜头没动也要重挑
+  const gone = (p, fine) => { if (fine) for (let i = 0; i < fine.uHeroN.value; i++) { const a = fine.uHeroAt.value[i], b = fine.uHeroBox.value[i]; if (Math.abs(p.x - a.x) < b.x && Math.abs(p.y - a.y) < b.y && Math.abs(p.z - a.z) < b.z) return a.w; } return 0; }; // 换成高精度的换了多少
+  const watched = new Set(fine ? [fine] : []), stage = () => { let n = 0; for (const u of watched) for (let i = 0; i < u.uHeroN.value; i++) { const a = u.uHeroAt.value[i]; n += (a.w + .001) * (a.x * 7 + a.z * 13 + 1000); } return n; }; let staged = 0; // 换的时候镜头没动也要重挑
   const kinds = [], frustum = new T.Frustum(), mat = new T.Matrix4(), seen = new T.Matrix4(), ball = new T.Sphere(), at = new T.Vector3(1e9, 0, 0);
   const share = (g, n) => { const o = new T.BufferGeometry(); o.index = g.index; Object.assign(o.attributes, g.attributes); o.setAttribute('pair', new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage)); return o; };
   const mesh = (g, material, n) => { const o = new T.InstancedMesh(share(g, n), material, n); o.count = 0; o.frustumCulled = false; o.matrixAutoUpdate = false; o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.receiveShadow = true; group.add(o); return o; };
@@ -21,7 +21,7 @@ export function createField(group, fine = null) {
       if (!items.length) return;
       const g = near || far, c = g.boundingSphere, scale = new T.Vector3();
       const list = items.map((o) => { scale.setFromMatrixScale(o.m); return { m: o.m, pair: o.pair || [0, 0], c: c.center.clone().applyMatrix4(o.m), r: c.radius * Math.max(scale.x, scale.y, scale.z), p: new T.Vector3().setFromMatrixPosition(o.m), shade: cast && casts(o) }; });
-      const k = { list, radius, limit, fade, hero, near: near && mesh(near, material, list.length), far: far && mesh(far, farMaterial, list.length), cast: null };
+      if (hero && hero !== true) watched.add(hero); const k = { list, radius, limit, fade, hero: hero === true ? fine : hero, near: near && mesh(near, material, list.length), far: far && mesh(far, farMaterial, list.length), cast: null };
       for (const o of [k.near, k.far]) if (o) o.renderOrder = order;
       const shady = list.filter((o) => o.shade).length;
       if (shady) { // 影子：平常那一格一件也不画，画阴影贴图时才有数
@@ -41,7 +41,7 @@ export function createField(group, fine = null) {
         for (const o of list) {
           const d = o.p.distanceTo(focus); if (d > limit) continue;
           ball.center.copy(o.c); ball.radius = o.r + .3; if (!frustum.intersectsSphere(ball)) continue;
-          const w = hero ? gone(o.p) : 0; if (w > 0) { if (w < 1) put(near, o, d - w * BAND, -1); continue; } // 高精度的在旁边长出来，这一件照同一条淡出
+          const w = hero ? gone(o.p, hero) : 0; if (w > 0) { if (w < 1) put(near, o, d - w * BAND, -1); continue; } // 高精度的在旁边长出来，这一件照同一条淡出
           if (near && (!far && !fade || d < radius + BAND)) put(near, o, radius, far || fade ? -1 : 0);
           if (far && (!near && !fade || d > radius)) put(far, o, radius, near || fade ? 1 : 0);
         }

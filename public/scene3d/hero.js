@@ -56,26 +56,37 @@ const real = (list) => list.filter((o) => !o.userData.depthOnly); // 深度替�
 function hiding(all) { const was = real(all), masks = new Map(); return (on) => { for (const o of was) if (on && !masks.has(o)) { masks.set(o, o.layers.mask); o.layers.mask = 0; } else if (!on && masks.has(o)) { o.layers.mask = masks.get(o); masks.delete(o); } }; }
 // 一件换几件（佛塔、师子座）：group 是做好的高精度，摆在 at；was 是换掉的那几个网格。它们平常用原来的材质，一点不多花；要换的时候才换成会淡出的那一种，先在背后编译好（also）
 export function trade(group, at, all, uniforms) {
+  const meshes = [...group.children]; for (const o of meshes) { o.removeFromParent(); o.position.copy(at); o.visible = false; }
+  return worn({ meshes, textures: group.userData.textures ?? [], place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; }, dispose() { for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } }, all, uniforms, true);
+}
+// 给一套高精度件配上「原来那几件要会淡出」：all 是原来的网格；single：换的时候是整件一起换的，换完就不用再送去画（一片林子只换两棵的不行）
+export function worn(kit, all, uniforms, single = false) {
   const was = real(all), kept = new Map(was.map((o) => [o, o.material])), thin = new Map(), also = [];
   for (const [o, m] of kept) {
     if (!thin.has(m) && m.userData.fades) thin.set(m, m); // 场景自己的材质已经会淡出（traya-look.js）
     if (!thin.has(m)) { const u = m.uniforms; if (u) m.uniforms = {}; const c = m.clone(); if (u) { m.uniforms = u; c.uniforms = { ...u, ...uniforms }; } c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; thin.set(m, heroic(c, uniforms, false)); } // 时钟、贴图和原来的共用
     const q = o.isInstancedMesh ? new T.InstancedMesh(o.geometry, thin.get(m), 1) : new T.Mesh(o.geometry, thin.get(m)); if (o.instanceColor) q.setColorAt(0, new T.Color()); also.push(q);
   }
-  const meshes = [...group.children]; for (const o of meshes) { o.removeFromParent(); o.position.copy(at); o.visible = false; }
-  const wear = (on) => { for (const [o, m] of kept) o.material = on ? thin.get(m) : m; }, full = hiding(was);
-  return { meshes, also, wear, full, textures: group.userData.textures ?? [], place(spots) { const on = spots.length > 0; for (const o of meshes) o.visible = on; wear(on); }, dispose() { full(false); wear(false); for (const q of also) if (q.isInstancedMesh) q.dispose(); for (const [m, c] of thin) if (c !== m) c.dispose(); for (const o of meshes) o.geometry.dispose(); group.userData.dispose?.(); } };
+  const wear = (on) => { for (const [o, m] of kept) o.material = on ? thin.get(m) : m; }, full = single ? hiding(was) : undefined, { place, dispose } = kit;
+  return Object.assign(kit, { also, wear, full, place(spots) { place(spots); wear(spots.length > 0); }, dispose() { full?.(false); wear(false); for (const q of also) if (q.isInstancedMesh) q.dispose(); for (const [m, c] of thin) if (c !== m) c.dispose(); dispose(); } });
 }
 // 这种一件的登记：file 是 *-hero.js（SPOT、WORK、buildHero，见佛塔 stupa-hero.js）；was()：换掉的那几个网格；own：场景共用的 peek（不写就用原来那件材质的）。形体在 worker 里算
 export const whole = ({ key, file, at, reach, was, own, ...rest }) => ({
   key, saves: () => real(was()).reduce((n, o) => n + (o.visible ? faces(o) : 0), 0), spots: [{ ...at, boxes: [[at.x, at.y + reach[1] / 2, at.z, reach[0], reach[1], reach[2]]] }], ...rest,
   load: async ({ tier, uniforms, away }) => { const m = await import('./' + file), rough = tier !== 'hero', made = await away(...m.WORK, rough), olds = real(was()); return trade(m.buildHero(T, rough, { uniforms: own ?? olds[0].material.uniforms, fade: fading(uniforms), made }), m.SPOT, olds, uniforms); },
 });
-// 种下去的（行树、昼度树）：file 有 load、WORK，几棵共用一份形体。spots 没有写 boxes 的只圈树脚那一点；own：场景共用的 peek、clock；was()：只有一棵的，换完了把原来那几件收起来
-export const planted = ({ key, file, form, spots, own, was, ...rest }) => ({
-  key, ...(was && { saves: () => real(was()).reduce((n, o) => n + (o.visible ? faces(o) : 0), 0) }), spots: spots.map((s) => ({ boxes: [[s.x, s.y, s.z, .05, .05, .05]], ...s })), ...rest,
-  load: async ({ tier, slots, uniforms, away }) => { const m = await import('./' + file), low = tier !== 'hero', made = await away(...m.WORK, low, ...(form ? [form] : [])), kit = m.load(T, { form, low, slots, uniforms: own, fade: fading(uniforms), made }); if (!was) return kit; const full = hiding(was()), done = kit.dispose; return Object.assign(kit, { full, dispose() { full(false); done(); } }); },
+// 种下去的（行树、昼度树）：file 有 load、WORK，几棵共用一份形体。spots 没有写 boxes 的只圈树脚那一点；own：场景共用的 peek、clock；air：那个景的空气（材质要的才写）；was()：原来那几件，材质自己不会淡出、或只有一棵换完要收起来的才写
+export const planted = ({ key, file, form, air, spots, own, was, ...rest }) => ({
+  key, ...(was && spots.length === 1 && { saves: () => real(was()).reduce((n, o) => n + (o.visible ? faces(o) : 0), 0) }), spots: spots.map((s) => ({ boxes: [[s.x, s.y, s.z, .05, .05, .05]], ...s })), ...rest,
+  load: async ({ tier, slots, uniforms, away }) => { const m = await import('./' + file), low = tier !== 'hero', made = await away(...m.WORK, low, ...(form ? [form] : [])), less = m.MIRROR && await away(...m.WORK, true, 'mirror'), kit = m.load(T, { ...(air && { air }), form, low, slots, uniforms: own, fade: fading(uniforms), made, ...(less && { less }) }); return was ? worn(kit, was(), uniforms, spots.length === 1) : kit; },
 });
+// 池里的四色莲花（lotus-hero.js）：一格 8 米一个 spot。list 是场景里每一朵 { kind, tone, x, y, z, turn, size }，keep(x, z)：补的苞、叶能不能放这里，was()：原来的花（和叶）
+// 圈的是一整格，所以用自己的一份 uniforms：池边的栏杆、石头也在格子里，不能跟着淡掉。面数照最多的那几格算
+export async function lotusBeds({ key = '莲花', place, air, list, keep, own, low, was, uniforms = heroUniforms(), slots = 4, ...rest }) {
+  const L = await import('./' + 'lotus-hero.js'), spots = L.beds(list, { low, keep }), most = (n) => Math.ceil(spots.map((s) => s.items.reduce((a, o) => a + L.FACES[o.part][n], 0)).sort((a, b) => b - a).slice(0, slots).reduce((a, b) => a + b, 0));
+  return { key, spots, uniforms, near: 7, far: 9, fade: 900, tiers: { hero: { slots, faces: most(0) }, mid: { slots, faces: most(1) } }, ...rest,
+    load: async ({ tier, slots: n, uniforms: mine, away }) => { const rough = tier !== 'hero', kit = L.load(T, { place, air, low: rough, slots: n, spots, uniforms: own, fade: fading(mine), made: await away(...L.WORK, rough) }); return was ? worn(kit, was(), mine) : kit; } };
+}
 const faces = (o) => { const g = o.geometry; return (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1); };
 const drawn = () => (globalThis.requestAnimationFrame ? new Promise((r) => { const t = setTimeout(r, 200); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); }) : null); // 过了一格
 const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
@@ -88,6 +99,8 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
 
   // 没有写几米开始下载的：照走路的快慢，留 AHEAD 秒给下载、计算、编译
   function add({ ...piece }) { piece.preload ??= piece.near + WALK_SPEED * (lowPower ? AHEAD * 1.5 : AHEAD); piece.free ??= piece.preload + 25; const p = { piece, state: 'idle', tier: 0, floor: lowPower ? 1 : 0, over: 0, kit: null, slots: [], d: Infinity, on: false, tries: 0, before: 0, since: 0, stop: null }; list.push(p); return p; }
+  // 要先读一个小模组才写得出登记的（莲花的分格）：场景到齐以后在背后做，取不到就不换
+  const soon = (make) => after.then(async () => { if (dead || signal?.aborted) return; const piece = await make(); if (!dead) add(piece); }).catch((e) => { if (!dead) console.warn('[3d] 高精度件登记不了，照用原来的：', e?.message ?? e); });
   function free(p) {
     p.stop?.abort(); p.stop = null; if (p.kit) { for (const m of p.kit.meshes) m.removeFromParent(); p.kit.dispose(); } p.kit = null; p.slots = []; p.on = p.full = false; p.state = 'idle'; p.since = 0;
   }
@@ -99,7 +112,7 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
   async function load(p) {
     const { piece } = p, name = order[p.tier], { slots } = piece.tiers[name], many = Math.min(piece.spots.length, slots + (piece.spots.length > 1 ? SPARE : 0)), stop = p.stop = new AbortController(); p.state = 'loading'; let kit = null;
     try {
-      kit = await piece.load({ tier: name, slots: many, uniforms, signal: stop.signal, away: (file, fn, ...args) => away(file, fn, args, stop.signal) }); if (stop.signal.aborted) throw stop.signal.reason;
+      kit = await piece.load({ tier: name, slots: many, uniforms: piece.uniforms ?? uniforms, signal: stop.signal, away: (file, fn, ...args) => away(file, fn, args, stop.signal) }); if (stop.signal.aborted) throw stop.signal.reason;
       for (const m of kit.meshes) { if (m.isInstancedMesh && !m.boundingSphere) m.frustumCulled = false; m.updateMatrixWorld(true); } await bring([...kit.meshes, ...(kit.also ?? [])], kit.textures ?? []); if (stop.signal.aborted) throw stop.signal.reason;
       p.slots = Array.from({ length: many }, () => ({ spot: null, w: 0, want: 0 })); for (const m of kit.meshes) { m.userData.hero = true; m.renderOrder ||= -1; /* 就在眼前，先画：被它挡住的不用再上色 */ m.visible = false; root.add(m); m.updateMatrixWorld(true); }
       kit.wear?.(true); const sent = new Set(); for (const m of kit.meshes) { if (sent.has(m.geometry)) continue; sent.add(m.geometry); const cull = m.frustumCulled; m.frustumCulled = false; m.visible = true; if (m.isInstancedMesh && !m.count) m.count = 1; await drawn(); m.visible = false; m.frustumCulled = cull; if (stop.signal.aborted) throw stop.signal.reason; } // 一件一格先画一次（还没换，一个点都不出来）：几何这时传上去，换的那一格不停
@@ -118,9 +131,9 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     const now = slots.filter((s) => s.spot).map((s) => [rank(s.spot), s.spot]).sort((a, b) => a[0] - b[0]).map((r) => r[1]); if (now.length !== p.shown?.length || now.some((s, i) => s !== p.shown[i])) { p.shown = now; p.kit.place(now); }
   }
   function write() { // 圈住的那几件淡出多少，两边的着色器读同一份
-    let n = 0; const { uHeroAt: A, uHeroBox: B } = uniforms;
-    for (const p of list) for (const s of p.slots) if (s.spot && s.w > 0) for (const [x, y, z, hx, hy, hz] of s.spot.boxes) if (n < HERO_MAX) { A.value[n].set(x, y, z, s.w); B.value[n++].set(hx, hy, hz); }
-    uniforms.uHeroN.value = n;
+    const sets = new Map([[uniforms, 0]]); // 自己带 uniforms 的（莲花）写自己那一份
+    for (const p of list) { const u = p.piece.uniforms ?? uniforms, { uHeroAt: A, uHeroBox: B } = u; let n = sets.get(u) ?? 0; for (const s of p.slots) if (s.spot && s.w > 0) for (const [x, y, z, hx, hy, hz] of s.spot.boxes) if (n < HERO_MAX) { A.value[n].set(x, y, z, s.w); B.value[n++].set(hx, hy, hz); } sets.set(u, n); }
+    for (const [u, n] of sets) u.uHeroN.value = n;
   }
 
   // camera：镜头（没有就照人的位置排）
@@ -152,5 +165,5 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     }
     write();
   }
-  return { uniforms, add, update, state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
+  return { uniforms, add, soon, update, state: () => list.map((p) => ({ key: p.piece.key, state: p.state, tier: order[p.tier] ?? 'none', on: p.on, d: p.d, scene, shown: p.slots.filter((s) => s.w > 0).length, w: p.slots.map((s) => +s.w.toFixed(2)), faces: p.kit ? p.kit.meshes.reduce((n, m) => n + faces(m), 0) : 0 })), dispose() { dead = true; for (const p of list) free(p); write(); } };
 }
