@@ -73,3 +73,7 @@ V4.1（`monk2-*`）没有烘 V34：V34 的生成器只吃原来的 1000 Mesh GLB
 | `monk3-index.bin` | 11,424 字节 | `e9f48360b717fcb1c639b61770ed2b5fae9c977a8c2cdeca813ed2fb964cb7c0` |
 | `monk3-uv.bin` | 9,784 字节 | `1cdc30627af5e6bcbdfafcfa4dd462f5469597e80c201375853bebe51706754c` |
 | `monk3-vat.bin` | 1,916,928 字节 | `d863eb5fa3942aebb6e1a87c7f66f32f83aeaaffcd2445b66c94f3275e51d881` |
+
+## 经典场景里的成年比丘（#785）
+
+`bhikkhu-body*.bin` 是各套衣共用的身体，`bhikkhu-open`、`-cover`、`-work` 是袒右、通肩、作务三套衣（`-near` 近看用，手机不下载；`.webp` 是布的法线）。自己用脚本做的，没有用别人的模型：`art/figures/bhikkhu/README.md`。

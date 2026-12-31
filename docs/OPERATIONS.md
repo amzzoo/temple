@@ -80,6 +80,8 @@ sudo tcpdump -tttt -nvr /var/tmp/cn.pcap      # 看完：sudo systemctl stop cn-
 
 推送到 `main` → GitHub Actions 跑测试 → 通过后用部署专用密钥 SSH 到 `deploy@服务器`（Lightsail；Secrets 和脚本名字里的 EC2 是历史原因）。这把钥匙只能执行 `/usr/local/bin/jingshan-deploy`：读入代码包、新建版本、切换、重启、检查，失败自动退回。
 
+代码包不带 `docs/`、`art/`、`experiments/`（`.gitattributes` 的 `export-ignore`，#722）：网站运行时不读它们。服务器、`public/`、`shared/` 或部署脚本以后要用到里面的档，先搬出来；网站机上要查文档就看 GitHub。
+
 - 服务器上：代码在 `/opt/jingshan/current`（属于 deploy，服务只读），数据在 `/var/lib/jingshan`，设定在 `/etc/jingshan.env`。
 - 静态档由 Nginx 直接给（#329，安装脚本跑过才生效）：`/r/<P>/…` 在 `/opt/jingshan/static/r`（照内容的前缀、一年不可变快取，留最近 6 个和现在 / 上一版 / 进程那一版的），其他在 `current/static/live`；`/cfg.json`、讲经、`/ws`、观礼照旧给 Node。只改 `public/`（讲经节目单、素材除外）的部署只换 current、不重启；部署时比对 Nginx 和 Node 的安全标头，不一致就退回
 - 服务以 `jingshan` 系统用户运行，只监听 127.0.0.1，由 Nginx 对外，限内存 `MemoryMax=50%`（按机器内存的比例，维护者 2026-11-28；909 MB 的机器上约 455 MB，接近 2026-11-27 18:47 定的公式"总量 − 系统 − Nginx − 100 MB 余量"第十五次量出的 460 MB；换机器照 docs/loadtest.md 第十五次再量）

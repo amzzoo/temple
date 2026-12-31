@@ -76,7 +76,7 @@ export function plant(field, { kit, city }, { jewel, lace, lowPower = false, kee
   put('banner', { near: K('banner'), far: K('bannerFar'), radius: lowPower ? 14 : 34, cast: K('bannerFar') });
 
   // 海面四种莲花：优钵罗青、钵头摩红、俱物头（黄）、分陀利白
-  const lotus = [], tones = [[LAPIS, GOLD], [RUBY, GOLD], [GOLD, GOLD], [SHELL, GOLD]];
+  const lotus = [], tones = [LAPIS, RUBY, GOLD, SHELL].map((gem, i) => [gem + (i + 1) / 10, GOLD]); // 小数：第几种莲花，材质照它把瓣的颜色调到和走近时换上的一样（lotus-far.js 的 FAR.sumeru）
   for (let i = 0; i < (lowPower ? 70 : 220); i++) {
     const bed = i % 14, side = bed % 2 ? 1 : -1, a = i * 2.399, r = 1.6 + 1.15 * Math.sqrt(i), cx = side * (43 + (bed * 13) % 48), cz = 10 + (bed * 17) % 62;
     const x = cx + Math.cos(a) * r * .75, z = cz + Math.sin(a) * r * .55; if (Math.abs(z - 20) < 4.5 && x > 0 || shoreSand(x, z) > SEA - .15) continue;

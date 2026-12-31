@@ -3,7 +3,7 @@
 // 全部在程序里拼，没有要下载的模型。人物还没有做：弥勒的师子床座、七宝大师子座都空着，栏楯间的天子天女、花上的天女、持拂的宝女也没有。
 // 人物、镜头、点地面由 realm.js 做。能走的地方，膝盖到头顶之间只有共享地图里挡路的东西。
 import * as T from '../vendor/three.module.min.js';
-import { elevation, PALACE, WALL, WALL_OUT, wallRing, TOWER, BASIN, CANAL, canalAngle, around, FLOWER_AT, FLOWER_POOL, PILLAR_AT, PILLAR_R, THRONE, TENT_POSTS, MANI, MANI_POSTS, TREES, SHORE, FAR_FROM } from '../shared/tushita.js';
+import { elevation, PALACE, WALL, WALL_OUT, wallRing, TOWER, BASIN, CANAL, canalAngle, around, FLOWER_AT, FLOWER_POOL, PILLAR_AT, PILLAR_R, THRONE, TENT_POSTS, MANI, MANI_POSTS, TREES, TRUNK, SHORE, FAR_FROM } from '../shared/tushita.js';
 import { createFinish, finishTexture, fineTexture } from './finish.js';
 import { noiseTexture } from './yama-light.js';
 import { TAU, rgb, rnd, seedAt, span } from './yama-forms.js';
@@ -56,8 +56,11 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
 
   // ---------- 天、地 ----------
   root.add(dome(mat.make));
-  const feet = [...TREES.map(([x, z]) => [x, z, 1, 2.6, .8]), ...PILLAR_AT.map(([x, z]) => [x, z, PILLAR_R, 3.5, .9]), ...TENT_POSTS.map(([x, z]) => [x, z, 1, 1.6, .8]), ...MANI_POSTS.map(([x, z]) => [x, z, 1.2, 1.8, .75]), ...FLOWER_AT.map(([x, z]) => [x, z, FLOWER_POOL, 1.6, .7]), [PALACE.x, PALACE.z, WALL_OUT, 5, .85], [THRONE.x, THRONE.z, 8.4, 3.6, .95], [MANI.x, MANI.z, MANI.seat, 3, .8], [TOWER.x, TOWER.z, BASIN.r, 1.6, .7]];
-  mat.ground.uniforms.foot.value = N.footMap(feet.filter((f) => f[0] !== PALACE.x)); await fin.rest(); add('ground', N.land(low), mat.ground).renderOrder = 2; first?.({ update(tms, at) { clock.value = (tms / 1000) % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } }); // 先画建筑、再画树、地、最后画天：挡住的地方不用算
+  const feet = [...TREES.map(([x, z]) => [x, z, TRUNK - .1, 2.8, .95]), ...PILLAR_AT.map(([x, z]) => [x, z, PILLAR_R, 3.6, .95]), ...TENT_POSTS.map(([x, z]) => [x, z, .9, 2, .95, true]), ...MANI_POSTS.map(([x, z]) => [x, z, 1.5, 2.2, .95]), ...FLOWER_AT.map(([x, z]) => [x, z, FLOWER_POOL, 1.6, .7]), [PALACE.x, PALACE.z, WALL_OUT + 1.7, 5, .95, false, { a: PALACE.gate, hw: PALACE.half }], [THRONE.x, THRONE.z, 8.4, 3.6, .95], [MANI.x, MANI.z, MANI.seat, 3, .8], [TOWER.x, TOWER.z, BASIN.r, 1.6, .7]];
+  // 背着光的一面淡淡的影：树干和树冠、宝柱、垣、座、殿柱；宝帐和摩尼殿的顶下面一团
+  const AWAY = [.5015, -.8651], casts = [...TREES.flatMap(([x, z]) => [[x, z, 1.5, 12, .5, .5], [x + AWAY[0] * 11, z + AWAY[1] * 11, 5.5, 0, .38, 3.5]]), ...PILLAR_AT.map(([x, z]) => [x, z, PILLAR_R, 28, .5, 1]), ...TENT_POSTS.map(([x, z]) => [x, z, .9, 12, .5, .4]), ...MANI_POSTS.map(([x, z]) => [x, z, 1.2, 9, .45, .4]),
+    [PALACE.x, PALACE.z, WALL_OUT, 22, .85, 3, true], [THRONE.x, THRONE.z, 7.4, 11, .5, 1], [THRONE.x, THRONE.z, 13, 0, .3, 6], [MANI.x, MANI.z, 20, 0, .34, 7]];
+  mat.ground.uniforms.foot.value = N.footMap(feet, low ? 1024 : 2048, casts, AWAY); await fin.rest(); add('ground', N.land(low), mat.ground).renderOrder = 2; first?.({ update(tms, at) { clock.value = (tms / 1000) % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } }); // 先画建筑、再画树、地、最后画天：挡住的地方不用算
 
   // ---------- 一、宝宫和七重垣 ----------
   const P = PALACE, facing = (a) => Math.PI / 2 - a; // 本来朝 +z 的，转到朝着 a 这个方向
@@ -142,6 +145,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const heroes = createHeroes({ root, lowPower: low, signal, bring, after, uniforms: fine, ...(low && { most: 191200 }) }), own = { peek, clock }; // 手机留 6,800 面给出口的光和自己。走近时换上高精度的（#783）：地上的行树、七宝大师子座和宝帐
   heroes.add(planted({ key: '行树', file: 'tree-hero.js', form: 'grove', own, near: 20, far: 26, fade: 1100, tiers: { hero: { slots: 2, faces: 60000 }, mid: { slots: 2, faces: 15500 } }, spots: grove.map(([x, y, z, turn, scale], i) => ({ x, y, z, turn, scale, pair: (i * 3) % 7 })) }));
   heroes.add(whole({ key: '宝座宝帐', file: 'tushita-seat-hero.js', own, at: { x: THRONE.x, y: 0, z: THRONE.z }, reach: [9, 24, 9], near: 26, far: 31, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 23500 } }, was: () => root.children.filter((o) => /^(throne|tent|tent-net|bells|bells-far)$/.test(o.name)) }));
+  if (!low) heroes.soon(async () => (await import('./native-hero.js')).pillars({ at: PILLAR_AT, was: () => root.children.filter((o) => /^(pillars|strings|strings-far|kiosks|kiosks-far)$/.test(o.name)) })); // 四角宝柱（#783）；手机的面数已经满了，不换
   // 八色渠（#783）：场景到齐以后在背后取远处用的那一份，照网点浮出来，替掉 curbs、curb-beads（外头断开、宽也对不上）；身边最近的 2 段再换细的。飞在宝宫旁边时离地远过 far，渠自己就用远的，让宝宫先用面数
   const rise = { value: 0 }, named = (...names) => root.children.filter((o) => names.includes(o.name)); let canal = null, gone = false, seen = null;
   heroes.soon(async () => {

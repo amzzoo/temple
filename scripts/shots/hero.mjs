@@ -22,6 +22,9 @@ const PLACES = { trayastrimsa: { // 走过去的路：从哪里到哪里；hide�
   'tushita:宫': { views: [['宝宫仰看', 48, -72, .2, -.3, 6.6]] },
   'tushita:渠': { from: [104, -62], to: [91.8, -95.9], away: [0, 60], hide: [104, -62], film: 0, look: .38, views: [['渠边', 91.8, -95.9, .59, .05, 3], ['渠头', 80.6, -81.9, -1.02, .12, 5], ['飞到宝花前', 39, -79, .69, .12, 6, 30], ['飞近宝花', 34, -83.5, .55, .2, 4, 31], ['飞在宝宫旁', 54, -108, .54, .05, 5, 34]] },
   'naga:树': { views: [['思夷华树', -6, 57, .48, .05, 6.6], ['树下仰看', -6, 57, .48, -.28, 3], ['花跟前', -6, 57, 3.14, .75, 9.5]] },
+  'tushita:柱': { from: [76.7, -61.3], to: [76.7, -90.3], away: [-60, 60], hide: [76.7, -56], film: 0, look: 0, views: [['宝柱', 76.7, -90.3, 0, -.12, 6.6], ['柱脚近看', 76.7, -92.3, .1, .05, 2.6], ['小阁仰看', 73, -88, -.15, -.5, 4], ['飞到柱腰', 76.7, -88, 0, .05, 5, 13]] },
+  'yama:峰': { from: [8.4, 22.6], to: [10, -16], away: [10, -90], hide: [10, 60], film: 0, look: 0, views: [['角峰', 10, -16, 1.57, -.12, 6.6], ['臂钏近看', 7, -16, 1.57, -.25, 2.4], ['角峰仰看', 14, -10, 1.2, -.5, 4], ['飞到枸栏', 13, -16, 1.57, .05, 6, 31]] },
+  'naga:阶': { from: [0, -112], to: [0, -70], away: [0, -150], hide: [0, -112], film: 4, look: 3.14, views: [['往下看', 0, 12, 0, .2, 6.6], ['栏楯近看', -5, 20, .9, .12, 3], ['级面近看', 0, 10, 2.7, .15, 2.6], ['往上看', 0, -4, 3.14, .05, 6.6], ['下面一段', -5.3, -50, 3, .1, 5]] },
   sumeru: { views: [['多罗树', -8, 2, .9, 0, 6.6], ['多罗树近看', -6, -112, .9, 0, 6.6], ['多罗树叶下', -7, -112, 1.2, -.4, 2.4]] } };
 const ONE = `((l)=>l.find(s=>s.on)??l.find(s=>s.shown)??[...l].sort((a,b)=>a.d-b.d)[0])(__js.scene.debug.heroes.state())`; // 现在说的是哪一件：换上的，没有就最近的
 const PAGE = `(()=>{
@@ -48,7 +51,7 @@ export default async function ({ app, ev, send, until, sleep, args: [dir, ...fla
   let place; const p = () => room.people.get(me);
   const put = async (x, z, yaw = -1.57, pitch = .155, dist = 6.6, fh = 0, high = 40) => { // fh：停在离地几米（最高飞 high 米的图）：离落脚处多远就飞多高，所以每 50 毫秒重新从这里出发，一直停在半空
     let left = 0; while (fh && left < 200 && flyHeight(left, high) < fh) left += .5; const go = `(()=>{clearInterval(window.__hover);window.__hover=${fh ? `setInterval(()=>Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x + left},dz:${z},mt:Date.now(),fly:true}),50)` : 0}})()`; await ev(go); Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now(),fly:false});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
-  const state = () => ev(ONE), calm = async () => { for (let i = 0; i < 200; i++) { const s = await state(); if (s.state !== 'loading' && s.w.every((v) => v === 0 || v === 1) && (s.on ? s.shown : s.d > 40 || s.state === 'failed' || s.state === 'idle' && i > 40)) break; await sleep(150); } await sleep(700); };
+  const state = () => ev(ONE), calm = async () => { for (let i = 0; i < 200; i++) { const s = await state(); if (s.state !== 'loading' && s.w.every((v) => v === 0 || v === 1) && (s.on ? s.shown : s.d > 40 || s.state === 'failed' || s.state === 'idle' && i > 40)) break; await sleep(150); } await sleep(1300); };
   const first = await ev("__js.S.map??'nalanda'"), url = await ev('location.href'), all = [...(has('only') ? [] : [first]), ...(flags.find((f) => f.startsWith('go='))?.slice(3).split(',') ?? [])];
   for (const low of has('phone') ? [false, true] : [false]) for (const [nth, key] of all.entries()) {
     const map = key.split(':')[0]; place = PLACES[key]; const tag = (low ? '手机' : '一般') + (key === 'trayastrimsa' ? '' : '-' + key.replace(':', '-'));

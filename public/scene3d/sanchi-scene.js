@@ -1,6 +1,6 @@
 // 静山寺 · 桑奇大塔（#771）的画面：公元一世纪，四座塔门刚立好。位置和尺寸只从 shared/sanchi.js 读；哪些有依据、哪些是设计见 docs/sutra/places/sanchi.md。
 // 塔、石栏、石柱、三号塔 sanchi-stupa.js，塔门 sanchi-gate.js，门上的浮雕 sanchi-relief.js，山丘、岩石、草木 sanchi-hill.js，光、天、平原、材质 sanchi-look.js。
-// 镜头、访客、点地面由 realm.js 做。不放佛像：只有菩提树、空座、法轮、足迹、塔；不点灯（点灯是笈多的铭文才有）。没有真人就没有人影。
+// 镜头、访客、点地面由 realm.js 做。不放佛像：只有菩提树、空座、法轮、足迹、塔；不点灯（点灯是笈多的铭文才有）。三位比丘（右绕、供花礼塔）在 sanchi-monks.js，看不到大家时不画。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, land, solid, railAt, GATES, STUPA, THIRD, PILLAR, SEAT, BODHI, SHADE, STONES } from '../shared/sanchi.js';
 import { contact } from './foguang-look.js';
@@ -12,6 +12,8 @@ import { torana, capitals } from './sanchi-gate.js';
 import { capital, bracket, ashoka, stamp, FAR, FINE, PHONE } from './sanchi-capital.js';
 import { relief } from './sanchi-relief.js';
 import * as N from './sanchi-hill.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, play } from './sanchi-monks.js';
 
 // 镜头不钻进塔里、石栏里：圆的东西拆成一条条框，横着、竖着各排一遍
 function solids() {
@@ -45,11 +47,12 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   // 柱头：离镜头最近、又够近的那座门用细的一份，别的用远看的；影子只画一次，那一格都用细的
   const lods = [], eye = new T.Vector3(0, 0, 80); let shown = null; root.getObjectByName('sky').onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); };
   const unfold = (all) => { if (!lods.length) return; const best = lods.filter((l) => !l.solo).map((l) => ({ l, q: Math.hypot(eye.x - l.x, eye.z - l.z) / (lowPower ? 24 : 34) * (l === shown ? .93 : 1) })).sort((a, b) => a.q - b.q)[0]; shown = best.q < 1 ? best.l : null; for (const l of lods) { l.near.visible = all || (l.solo ? Math.hypot(eye.x - l.x, eye.z - l.z) < (l.near.visible ? 27 : 25) : l === shown); l.far.visible = !l.near.visible; } }; // solo：石柱自己算自己的
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play: (t) => { const r = play(t); for (const m of r.monks) m.seen = 0; r.things.fill(null); return r; }, lowPower }); root.add(monks.group); // 三位先都不显示（2026-12-31，姿势和衣褶还在改；不显示就不下载），改好了把 play 直接传进去。 两位右绕、一位供花礼塔：看不到大家时不画（realm.js 管 npcs）
   const place3d = {
-    root, sun, solids: solids(), pitch: -.10, floor: solid, far: 400, // 刚到时往上看一点，塔顶在画面里
-    update(tms) { U.tick.value = tms * .001 % 3600; unfold(!!renderer?.shadowMap.needsUpdate); },
+    root, sun, npcs: monks.group, solids: solids(), pitch: -.10, floor: solid, far: 400, // 刚到时往上看一点，塔顶在画面里
+    update(tms, f) { U.tick.value = tms * .001 % 3600; monks.update(tms, f); unfold(!!renderer?.shadowMap.needsUpdate); },
     dispose() {
-      root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
+      monks.dispose(); root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
       if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, autoUpdate: kept.auto, type: kept.type }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };
