@@ -8,13 +8,13 @@ export const GL = { // 三种软件画法
   llvmpipe: ['--use-gl=angle', '--use-angle=gl-egl'],
   lavapipe: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface'],
 };
-// 注进页面：平常时间照走；__ci.freeze() 以后停住，__ci.step(n) 每格前进 1/30 秒。软件画一格要零点几秒，网站以为电脑太慢就会自己降画质，所以东西一到齐就停住
+// 注进页面：平常时间照走；__ci.freeze() 以后停住，__ci.step(n) 每格前进 1/30 秒。软件画一格要零点几秒，网站以为电脑太慢就会自己降画质，所以东西一到齐就停住。停住时日期也固定，比丘走到哪里每次都一样，两次拍的可以直接相减
 const CLOCK = `(()=>{const now0=performance.now.bind(performance),D=Date,raf=requestAnimationFrame.bind(window);let cold=false,perf=0,date=0,id=0,q=new Map();
 performance.now=()=>cold?perf:now0();const now=()=>cold?date:D.now();window.Date=class extends D{constructor(...a){if(a.length)super(...a);else super(now())}static now(){return now()}};
 const flush=(t)=>{const l=q;q=new Map();for(const f of l.values())try{f(t)}catch(e){console.error(e)}};
 window.requestAnimationFrame=(f)=>{q.set(++id,f);if(!cold)raf(()=>{if(!cold&&q.size)flush(now0())});return id};window.cancelAnimationFrame=(n)=>q.delete(n);
-window.__ci={freeze(){if(cold)return;perf=now0();date=D.now();cold=true},step(n=1){const t=now0();for(let i=0;i<n;i++){perf+=1000/30;date+=1000/30;flush(perf)}const c=__js.scene.renderer.getContext();c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,new Uint8Array(4));return (now0()-t)/n},
-hook(){const r=__js.scene.renderer;if(r.__ci)return;r.__ci=true;const raw=r.render.bind(r);r.render=(s,c)=>{const v=window.__view;if(v&&c.isPerspectiveCamera&&!r.getRenderTarget()){c.position.set(...v.eye);c.lookAt(...v.look);c.fov=v.fov??50;c.updateProjectionMatrix();c.updateMatrixWorld()}raw(s,c)}}};
+window.__ci={freeze(){if(cold)return;perf=now0();date=HOUR;cold=true},step(n=1,draw=n){const t=now0();for(let i=0;i<n;i++){this.dry=n-i>draw;perf+=1000/30;date+=1000/30;flush(perf)}this.dry=false;const c=__js.scene.renderer.getContext();c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,new Uint8Array(4));return (now0()-t)/n},
+hook(){const r=__js.scene.renderer;if(r.__ci)return;r.__ci=true;const raw=r.render.bind(r);r.render=(s,c)=>{if(__ci.dry)return;const v=window.__view;if(v&&c.isPerspectiveCamera&&!r.getRenderTarget()){c.position.set(...v.eye);c.lookAt(...v.look);c.fov=v.fov??50;c.updateProjectionMatrix();c.updateMatrixWorld()}raw(s,c)}}};
 const w=setInterval(()=>{const s=window.__js?.scene;if(!s?.debug||__js.S.status!=='live')return;clearInterval(w);Promise.resolve(s.ready).then(()=>s.complete).then(()=>{__ci.freeze();window.__cold=1})},50)})()`;
 
 export async function onStage({ repo, map, hour = 12, low = false, gl = 'swiftshader', size: [w, h] = [1280, 720] }, work) {
@@ -39,14 +39,14 @@ export async function onStage({ repo, map, hour = 12, low = false, gl = 'swiftsh
     const until = async (e, s) => { for (const stop = Date.now() + s * 1000; Date.now() < stop; await sleep(500)) if (await ev(`!!(${e})`)) return; throw new Error('等不到：' + e); };
     const size = (W, H, scale = 1, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: scale, mobile });
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: low ? 4 : 8 }); // 8 核以上是一般画质
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK }); await size(w, h);
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK.replace('HOUR', Date.UTC(2026, 11, 30, hour - 8)) }); await size(w, h);
     const t0 = Date.now(), sec = () => Math.round((Date.now() - t0) / 100) / 10;
     await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh&hour=${hour}&go=${map}` });
     await until(`window.__js?.S?.status==='live'&&__js.S.map==='${map}'`, 240); const live = sec(); await until('window.__cold', 300); const all = sec();
     const gpu = await ev(`(()=>{const g=__js.scene.renderer.getContext();return {renderer:g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),texture:g.getParameter(g.MAX_TEXTURE_SIZE),samples:g.getParameter(g.MAX_SAMPLES),aa:g.getParameter(g.SAMPLES)}})()`);
     console.log(map, '画法', JSON.stringify(gpu), '入寺', live, '秒，到齐', all, '秒，下载', stat.files, '档', (stat.bytes / 1e6).toFixed(1), 'MB'); await ev('__ci.hook()');
-    // 走 n 格，每 5 格停一下让下载、解码进来；还有东西在下载就再走
-    const walk = async (n) => { const ms = []; for (let i = 0, extra = 0; i < n || (open.size && extra < 200); i += 5) { ms.push(await ev('__ci.step(5)')); await sleep(60); if (i >= n) extra++; } return ms.sort((a, b) => a - b)[ms.length >> 1]; };
+    // 走 n 格（时间照走），每 15 格只真的画最后一格：软件画一格要一秒上下。每 15 格停一下让下载、解码进来；还有东西在下载就再走。最后连画两格，影子、反射都是新的
+    const walk = async (n) => { for (let i = 0, extra = 0; i < n || (open.size && extra < 60); i += 15) { await ev('__ci.step(15,1)'); await sleep(200); if (i >= n) extra++; } return ev('__ci.step(2)'); };
     const me = await ev('__js.S.me'), put = async (x, z) => { Object.assign(app.room.people.get(me), { x, z, dx: x, dz: z, mt: Date.now() }); await ev(`Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()})`); };
     await work({ ev, send, size, walk, put, errs, gpu, live, all, sec }); await Promise.race([send('Browser.close'), sleep(3000)]);
   } finally { chr.kill(); await app.stop(); }
