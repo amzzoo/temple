@@ -157,9 +157,9 @@ export function lampPose(p, hold, dip = 0, low = .648, reach = .50) { const o = 
 // 汤缾：右手握把，左手扶着缾腹。tilt 0 提着走、1 往前倒进单边上的盏；嘴在 SPOUT。倒的时候水从嘴上落到盏里
 export const FLASK = Object.freeze({ handle: [0, .165, -.098], spout: [0, .205, .150], cup: [0, .555, .475] }); // cup：盏里的茶面，照自己脚下、往前多远（单高 1 尺 6 寸，盏连托）
 export function teaPose(p, tilt = 0, flow = 0) {
-  const k = ease(0, 1, tilt), at = lerp([-.03, .985, .255], [-.012, .815, .238], k), m = rx(.74 * k + .02), o = { ...p }, on = (v) => add(at, app(m, v)), up = app(m, [0, 1, 0]);
+  const k = ease(0, 1, tilt), at = lerp([-.03, .985, .255], [-.004, .815, .180], k), m = rx(.74 * k + .02), o = { ...p }, on = (v) => add(at, app(m, v)), up = app(m, [0, 1, 0]);
   o.pelvis = [(p.pelvis?.[0] ?? 0) + .30 * k, p.pelvis?.[1] ?? 0, p.pelvis?.[2] ?? 0]; o.fore = (p.fore ?? 0) - .08 * k; o.drop = p.drop + .05 * k; o.spine = mul(p.spine ?? I3, rx(.05 + .24 * k)); o.chest = mul(p.chest ?? I3, rx(.05 + .19 * k)); o.head = mul(p.head ?? I3, rx(.14 * k));
   o.armR = grip(-1, add(on(FLASK.handle), app(m, [.012, 0, .020])), up, [-.75, .15, -.8], .92); o.armR.pole = [-.8, -.5, -.3];
   const flat = mul(ry(-.42), rx(-1.30 + .42 * k)); o.armL = { goal: add(on([.070, .085, .004]), app(flat, [-.020, -.085, 0]), -1), hand: flat, pole: [.8, -.55, -.2], fing: rz(-.32), tip: rz(-.42), thumb: rz(-.1) };
-  const tip = on(FLASK.spout), fall = add(FLASK.cup, tip, -1); o.hold = { flask: put(m, at), stream: put(flow > .01 ? mul(upright(fall, [1, 0, 0]), [.55 * flow, 0, 0, 0, hypot(...fall), 0, 0, 0, .55 * flow]) : [0, 0, 0, 0, 0, 0, 0, 0, 0], tip) }; return o;
+  const tip = on(FLASK.spout); o.hold = { flask: put(m, at), stream: put(flow > .01 ? [flow, 0, 0, 0, 1, 0, 0, 0, 1] : [0, 0, 0, 0, 0, 0, 0, 0, 0], tip) }; return o; // 倒的时候缾不动，水的弯在 thread 里
 }

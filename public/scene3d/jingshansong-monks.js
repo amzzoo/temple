@@ -10,7 +10,7 @@ export const MONKS = [
   { kind: 'tang', size: 1, face: { old: 1, width: -.5, long: .7 }, tone: [.90, .82, .78], robe: [.40, .66, 1.05], skirt: [.85, 1, 1.25] },   // 巡堂
   { kind: 'tang', size: .965, face: { young: 1, width: .7, long: -1 }, tone: [1.02, .99, .97], robe: [.56, .80, 1.12], skirt: [1, 1.12, 1.3] }, // 点茶
 ];
-export const THINGS = ['flask', 'stream', 'cups'], FLAT = true;
+export const THINGS = ['flask', 'thread', 'cups'], FLAT = true;
 const H = Math.PI / 2, Y = SENG.y, height = () => Y, change = (a, b, k) => { const o = { ...b }; for (const s of ['armL', 'armR']) o[s] = blend(a[s], b[s], k); return o; };
 
 // ---- 巡堂：圣僧座前 → 往北那条走道 → 北头 → 往西 → 从炉和圣僧中间回来 → 座前问讯 ----
