@@ -66,8 +66,9 @@ class Man:
     def ball(self, name, kind, c, r, color, W, n=8, stretch=(1, 1, 1)):
         th, ph = np.meshgrid(np.linspace(0, np.pi, n // 2 + 2), np.arange(n) / n * 2 * np.pi, indexing='ij'); D = np.c_[(np.sin(th) * np.cos(ph)).ravel(), np.cos(th).ravel(), (np.sin(th) * np.sin(ph)).ravel()]; rows = list((np.asarray(c) + D * r * np.asarray(stretch)).reshape(n // 2 + 2, n, 3)); P, T = self.grid(rows); self.add(name, kind, P, self.outward(P, T, D), color, W=W, N=unit(D / np.asarray(stretch)))
     # ---- 身体的颜色：唇、眉、须、胸、关节、手心 ----
-    def body(self, skin, brow=.85, beard=.0, lash=True):
-        P, N, e, k = self.P, self.N, self.e, self.k; c = np.tile(lin(skin), (len(P), 1)); x, y, z = abs(P[:, 0]), P[:, 1] - e[1], P[:, 2] - e[2]; head = self.head & (z > -.03); ex = abs(self.eye['l'].mean(0)[0]); g = lambda cx, cy, rx, ry: np.exp(-((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2) * head
+    def body(self, skin, brow=0, # 眉在着色器里画（deerking-cast.js 的 BROW）：点太疏，减面后会糊成一块
+              beard=.0, lash=True):
+        P, N, e, k = self.P, self.N, self.e, self.k; c = np.tile(lin(skin), (len(P), 1)); x, y, z = abs(P[:, 0]), P[:, 1] - e[1], P[:, 2] - e[2]; head = self.head & (z > -.03); ex = abs(self.eye['l'].mean(0)[0]); print('眼', self.name if hasattr(self, 'name') else '', 'ex', ex, 'k', k); g = lambda cx, cy, rx, ry: np.exp(-((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2) * head
         mix = lambda col, t: c.__setitem__(slice(None), c * (1 - t[:, None]) + np.asarray(col) * t[:, None]); c *= (1 + .10 * np.sin(P[:, [1]] * 9 + P[:, [0]] * 5) * .5)
         mix(lin(0x7a4030), .60 * g(0, -.0705 * k, .024 * k, .0085 * k)); mix(lin(0xc07a5c), .30 * g(.036 * k, -.032 * k, .018 * k, .014 * k)); mix(c * [.62, .55, .52], .6 * g(ex, .0, .021 * k, .012 * k)) # 唇、颊、眼窝
         a = (x - ex) / .023 / k; mix(lin(0x1a120e), 1.1 * brow * smooth(1.35, .8, abs(a + .05)) * np.exp(-((y - (.0205 - .0045 * a * a - .001 * a) * k) / (.0042 * k)) ** 2) * head)
@@ -117,7 +118,7 @@ class Man:
     def jewels(self, rich=True):
         G = lin(0xe6b450); ch, nk = self.J['chest'], self.J['neck']; body = self.trunk & (self.W[:, NAME.index('neck')] < .75); front = lambda y, tilt, **k: self.loop(body, [0, y, ch[2] + .03], [0, 1, tilt], 90, .006, .018)
         if rich:
-            near = lambda w: (self.trunk | self.head) & (abs(self.P[:, 0]) < w); L, O = self.loop(near(.088), [0, nk[1] - .016, nk[2] + .01], [0, 1, .55], 80, .009, .016); self.ring('necklace', 'gold', L, O, .0072, G, 6, .015); L, O = self.loop(near(.118), [0, nk[1] - .040, nk[2] + .015], [0, 1, 1.0], 90, .013, .018); self.ring('necklace', 'gem', L, O, .0058, lin(0xf0ead8), 6, .012)
+            near = lambda w: (self.trunk | self.head) & (abs(self.P[:, 0]) < w); L, O = self.loop(near(.088), [0, nk[1] - .016, nk[2] + .01], [0, 1, .55], 80, .009, .016); self.ring('necklace', 'gold', L, O, .0072, G, 6, .015)
             i = int(np.argmax(L[:, 2] - abs(L[:, 0]) * 3)); self.ball('pendant', 'gold', L[i] + O[i] * .005 - [0, .022, 0], .020, G, 'chest', 12, (1, 1.2, .45)); self.ball('pendant', 'gem', L[i] + O[i] * .013 - [0, .022, 0], .010, lin(0xc8452f), 'chest', 10, (1, 1.2, .6))
         for s, S in ((1, 'L'), (-1, 'R')):
             for a, b, t, m, r in (('arm', 'fore', .42, 'arm', .0085), ('fore', 'hand', .88, 'fore', .0070)) if rich else (('fore', 'hand', .88, 'fore', .0060),):
