@@ -1,13 +1,14 @@
 // 静山寺 · 兜率天八色琉璃渠、四门外涌水的宝花走近时换上的高精度件（#783 第 13 件）。形体 canal-carve.js（worker 里算），材质 canal-material.js。接线照 docs/sutra/places/tushita.md「高精度的渠和宝花」。
 //   REACHES：八条渠切成一段一段；BLOOMS：四朵宝花。都是 hero.js 要的 spots。
-//   load(T, { low, slots, uniforms, fade, made }) → 渠：两次画完（几段一起、半圆的外头）。盖在原来的外面，原来的只收 curb-beads。
+//   loadFar(T, { uniforms, fade, made }) → { meshes, dispose }：远处的八条渠，两次画完，替掉场景的 curbs、curb-beads（原来的外头是断开的，宽也对不上）；原来的 water 留着，中间的池、平桥底下还要它，别处压在新的水面底下；进场就加，一直在，近的换上时照 fade 淡出。
+//   load(T, { low, slots, uniforms, fade, made }) → 近的渠：两次画完（几段一起、半圆的外头）。
 //   loadBloom(T, { … }) → 宝花：三次画完（花、水、随水下来的小宝花）。替 gate-flowers；原来的水帘 falls、池 fall-ponds 留着。
 //   uniforms：场景共用的 peek、clock；made：worker 里先算好的 carve(low)；fade：hero.js 的交叠。
 import { BASIN, CANAL, FLOWER_AT, TOWER, canalAngle } from '../shared/tushita.js';
 import { BLOOM, LONG, carve } from './canal-carve.js';
 import { canalMaterial } from './canal-material.js';
 
-export const WORK = ['canal-carve.js', 'carve'], REPLACES = { canal: ['curb-beads'], bloom: ['gate-flowers', 'gate-flowers-far'] };
+export const WORK = ['canal-carve.js', 'carve'], REPLACES = { canal: ['curbs', 'curb-beads'], bloom: ['gate-flowers', 'gate-flowers-far'] };
 const { cos, sin, hypot, max, min, PI } = Math, TAU = PI * 2;
 const at = (k, r) => { const a = canalAngle(k, r); return [TOWER.x + cos(a) * r, TOWER.z + sin(a) * r]; };
 // 一条渠从外往里切。每段记两头的位置、水往哪里流（长短是这一段多长）；bay：最外面那一段带着半圆的头
@@ -26,9 +27,10 @@ function crowd(T, name, p, n, material, extra) { const g = shape(T, p), lots = O
 const sent = ({ m, lots }) => { m.instanceMatrix.needsUpdate = true; for (const a of Object.values(lots)) a.needsUpdate = true; };
 const drop = (all) => { for (const { m } of all) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } };
 
-export function load(T, { low = false, slots = 4, uniforms = {}, fade = null, made = carve(low) } = {}) {
-  const paint = canalMaterial(T, { uniforms, fade }), lots = [['aFrom', 4], ['aTo', 4], ['aRun', 4]], all = [['reach', slots], ['bay', 2]].map(([k, n]) => crowd(T, `canal-hero-${k}`, made.parts[k], n, paint, lots)), M = new T.Matrix4();
-  return { meshes: all.map((c) => c.m), textures: [], place(spots) { [spots.slice(0, slots), spots.filter((s) => s.bay).slice(0, 2)].forEach((now, e) => { const c = all[e], box = [1e9, 1e9, -1e9, -1e9]; now.forEach((s, i) => { c.m.setMatrixAt(i, M.makeTranslation(s.x, s.y ?? 0, s.z)); c.lots.aFrom.setXYZW(i, ...s.from); c.lots.aTo.setXYZW(i, ...s.to); c.lots.aRun.setXYZW(i, s.k, s.run, e, 0); box[0] = min(box[0], s.x); box[1] = min(box[1], s.z); box[2] = max(box[2], s.x); box[3] = max(box[3], s.z); }); c.m.count = now.length; c.m.visible = now.length > 0; if (now.length) { c.m.boundingSphere.center.set((box[0] + box[2]) / 2, .3, (box[1] + box[3]) / 2); c.m.boundingSphere.radius = hypot(box[2] - box[0], box[3] - box[1]) / 2 + 8.5; } sent(c); }); }, dispose() { drop(all); } };
+export const loadFar = (T, o = {}) => { const k = load(T, { ...o, slots: REACHES.length, far: true }); k.place(REACHES); for (const m of k.meshes) m.frustumCulled = false; return k; };
+export function load(T, { low = false, slots = 4, uniforms = {}, fade = null, made = carve(low), far = false } = {}) {
+  const paint = canalMaterial(T, { uniforms, fade, far }), lots = [['aFrom', 4], ['aTo', 4], ['aRun', 4]], ends = far ? CANAL.n : 2, all = (far ? [['far', slots], ['farBay', ends]] : [['reach', slots], ['bay', ends]]).map(([k, n]) => crowd(T, `canal-${far ? '' : 'hero-'}${k}`, made.parts[k], n, paint, lots)), M = new T.Matrix4();
+  return { meshes: all.map((c) => c.m), textures: [], place(spots) { [spots.slice(0, slots), spots.filter((s) => s.bay).slice(0, ends)].forEach((now, e) => { const c = all[e], box = [1e9, 1e9, -1e9, -1e9]; now.forEach((s, i) => { c.m.setMatrixAt(i, M.makeTranslation(s.x, s.y ?? 0, s.z)); c.lots.aFrom.setXYZW(i, ...s.from); c.lots.aTo.setXYZW(i, ...s.to); c.lots.aRun.setXYZW(i, s.k, s.run, e, 0); box[0] = min(box[0], s.x); box[1] = min(box[1], s.z); box[2] = max(box[2], s.x); box[3] = max(box[3], s.z); }); c.m.count = now.length; c.m.visible = now.length > 0; if (now.length) { c.m.boundingSphere.center.set((box[0] + box[2]) / 2, .3, (box[1] + box[3]) / 2); c.m.boundingSphere.radius = hypot(box[2] - box[0], box[3] - box[1]) / 2 + 8.5; } sent(c); }); }, dispose() { drop(all); } };
 }
 export function loadBloom(T, { low = false, slots = 1, uniforms = {}, fade = null, made = carve(low) } = {}) {
   const o = { uniforms, fade, lip: BLOOM.lip, foot: BLOOM.foot }, D = low ? 28 : 84, K = BLOOM.rings[0][0], all = [['flower', 1], ['jewel', D], ['water', 1]].map(([k, n]) => crowd(T, `bloom-hero-${k}`, made.parts[k], n * slots, canalMaterial(T, { ...o, part: k === 'jewel' ? 'drops' : k }), k === 'jewel' ? [['aLot', 4], ['aSeed', 1]] : [['aLot', 4]])), M = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), one = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0); all[2].m.renderOrder = 4; // 原来的水帘是 3

@@ -6,6 +6,7 @@ import { BUMP, JEWEL, OUT, TREASURE } from './tree-material.js';
 import { T as MARK } from './lotus-carve.js';
 import { FLOW, HALF } from './canal-carve.js';
 import { EIGHT, glsl } from './tushita-light.js';
+import { CANAL as ROAD, TOWER } from '../shared/tushita.js';
 
 export const DEEP = 1.15; // 隔着水看下去多深（米，设计）：场景的地是平的，这只是画出来的
 const pick = (name, list) => `vec3 ${name}(float k){ int i=int(k+.5); ${list.map((h, i) => `${i < list.length - 1 ? `if(i==${i}) ` : ''}return ${glsl(h)};`).join(' ')} }\n`, f3 = (v) => (+v).toFixed(3);
@@ -25,43 +26,54 @@ float caustic(vec2 p,float t){ p=mod(p,6.28318)-250.; vec2 q=p; float c=1.; for(
 `;
 
 const VERT = (fade) => `#define AT_VERTEX
+// 离塔心 r 的地方，水有多宽（一半）：照 shared/tushita.js 的渠横着量，减去渠沿中线到水边的 .364
+float widthAt(float r){ return ${f3(ROAD.half * 1.22 + .1)}/sqrt(1.+r*r*${(ROAD.swirl / (ROAD.to - ROAD.from)) ** 2})-.364; }
 attribute vec4 aKind,aFrom,aTo,aRun; attribute vec3 color; uniform vec4 peek; uniform float clock; ${fade?.vert.head ?? ''}
-varying vec3 wpos,vN,vCol,vSide; varying vec2 vU; varying float vAo; flat varying float vKind,vHue;
+varying vec3 wpos,vN,vCol,vSide; varying vec2 vU; varying float vAo,vWide; flat varying float vKind,vHue;
 // aFrom、aTo：这一段两头的位置（离中间多远）和方向（长短是这一段多长）；aRun：哪一色、这一头已经流了几米、1 是半圆的外头
 void main(){ vec3 p=position,n=normal; float t=p.z,u=1.-t; vec2 at,go;
   if(aRun.z>.5){ go=-normalize(aFrom.zw); at=aFrom.xy+go*p.z; } // 半圆：离开渠头往外
   else { at=aFrom.xy*(1.+2.*t)*u*u+aFrom.zw*t*u*u+aTo.xy*t*t*(3.-2.*t)-aTo.zw*t*t*u; go=6.*t*u*(aTo.xy-aFrom.xy)+aFrom.zw*u*(1.-3.*t)+aTo.zw*t*(3.*t-2.); }
-  go=normalize(go); vec2 side=vec2(go.y,-go.x); vec4 w=modelMatrix*(vec4(instanceMatrix[3].xyz,1.)+vec4(side.x*p.x+at.x,p.y,side.y*p.x+at.y,0.));
-  vN=vec3(side.x*n.x+go.x*n.z,n.y,side.y*n.x+go.y*n.z); vSide=vec3(side.x,0.,side.y)*(aRun.z>.5?-1.:1.); vU=uv; if(aRun.z>.5) vU.x=-vU.x; vCol=color*color; vKind=floor(aKind.x+.5); vAo=aKind.z/255.; vHue=aRun.x; if(vKind>5.5&&vKind<6.5) vU.y+=aRun.y; wpos=w.xyz;
+  go=normalize(go); vec2 side=vec2(go.y,-go.x); bool bay=aRun.z>.5; vec2 o=(bay?aFrom.xy:at)+instanceMatrix[3].xz-vec2(${f3(TOWER.x)},${f3(TOWER.z)}); vWide=widthAt(length(o)); { float l=bay?length(p.xz):abs(p.x),k=l<${f3(HALF + .03)}&&aKind.x>5.5&&aKind.x<6.5?vWide/${f3(HALF)}:l>1e-4?(l-${f3(HALF)}+vWide)/l:1.; p.x*=k; if(bay) at+=go*p.z*(k-1.); }
+  vec4 w=modelMatrix*(vec4(instanceMatrix[3].xyz,1.)+vec4(side.x*p.x+at.x,p.y,side.y*p.x+at.y,0.));
+  vN=vec3(side.x*n.x+go.x*n.z,n.y,side.y*n.x+go.y*n.z); vSide=vec3(side.x,0.,side.y)*(bay?-1.:1.); vU=uv; if(aKind.x>5.5&&aKind.x<6.5){ vU.x=(bay?-1.:1.)*p.x; if(bay) vU.y*=vWide/${f3(HALF)}; } vCol=color*color; vKind=floor(aKind.x+.5); vAo=aKind.z/255.; vHue=aRun.x; if(vKind>5.5&&vKind<6.5) vU.y+=aRun.y; wpos=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`;
 
-const CANAL = (fade) => `${HEADER(fade)}varying vec3 vCol,vSide; varying float vAo; flat varying float vKind,vHue;
+const CANAL = (fade) => `${HEADER(fade)}varying vec3 vCol,vSide; varying float vAo,vWide; flat varying float vKind,vHue;
 // 渠底、渠壁铺的宝珠：六角排着，一颗一个颜色，大半是这条渠的色；每四米一朵大莲花
 vec3 bed(vec2 q,vec3 c,float px,float medal,vec3 V){
   float s=.17; vec2 a=q/s,r=vec2(1.,1.732),h=r*.5,A=mod(a,r)-h,B=mod(a-h,r)-h,d=dot(A,A)<dot(B,B)?A:B,id=a-d; float R=length(d),e=px/s,seen=1.-smoothstep(.35,.9,e),z=cell(floor(id*2.+.5));
   vec3 own=z>.55?eight(floor(z*97.)-floor(floor(z*97.)/8.)*8.):c; vec3 N=vec3(d*1.7,sqrt(max(.05,1.-R*R*2.9))); float lit=.55+.45*N.z+.55*pow(max(dot(normalize(N),normalize(vec3(-.35,.5,.8))),0.),14.); vec3 o=mix(own*own*.7+own*.32,vec3(1.),.10)*lit;
   o=mix(o,AU*.55,smoothstep(.40-e*.5,.47+e*.5,R)); o=mix(mix(c*.62,AU*.4,.14)*1.1,o,seen);
-  if(medal>.5){ vec2 m=vec2(q.x,mod(q.y,4.)-2.); float l=length(m),w=atan(m.y,m.x),k=abs(fract(w/6.2832*8.)-.5)*2.,edge=.55+.75*sqrt(max(0.,1.-k*k)),in1=.30+.42*sqrt(max(0.,1.-pow(abs(fract(w/6.2832*8.+.5)-.5)*2.,2.))); if(l<1.62){ float g=max(1.-smoothstep(.02,.02+px*1.5,abs(l-edge)),max(1.-smoothstep(.02,.02+px*1.5,abs(l-in1)),1.-smoothstep(.03,.03+px*1.5,abs(l-1.5)))); vec3 f=l<.26?vec3(.98,.80,.42):l<in1?mix(c,vec3(1.),.72):l<edge?mix(c*1.15,vec3(1.),.42)*(.72+.4*l):c*c*.9+.03; float in2=1.-smoothstep(1.5,1.56,l); o=mix(o,f,in2); o=mix(o,AU*1.05,g*step(l,1.56)); } } return o; }
+  if(medal>.5){ vec2 m=vec2(q.x,mod(q.y,4.)-2.)*${f3(HALF)}/vWide; float l=length(m),w=atan(m.y,m.x),k=abs(fract(w/6.2832*8.)-.5)*2.,edge=.55+.75*sqrt(max(0.,1.-k*k)),in1=.30+.42*sqrt(max(0.,1.-pow(abs(fract(w/6.2832*8.+.5)-.5)*2.,2.))); if(l<1.62){ float g=max(1.-smoothstep(.02,.02+px*1.5,abs(l-edge)),max(1.-smoothstep(.02,.02+px*1.5,abs(l-in1)),1.-smoothstep(.03,.03+px*1.5,abs(l-1.5)))); vec3 f=l<.26?vec3(.98,.80,.42):l<in1?mix(c,vec3(1.),.72):l<edge?mix(c*1.15,vec3(1.),.42)*(.72+.4*l):c*c*.9+.03; float in2=1.-smoothstep(1.5,1.56,l); o=mix(o,f,in2); o=mix(o,AU*1.05,g*step(l,1.56)); } } return o; }
 void main(){ ${fade?.frag.body ?? ''}
   { ${PEEK} }
   vec3 V=normalize(cameraPosition-wpos),N=normalize(vN),c=eight(vHue),o; if(!gl_FrontFacing) N=-N; float t=clock; vec3 hue=c*c*.72+c*.30; // 渠的本色，压深一点
   if(vKind>5.5&&vKind<6.5){ // 水
     vec3 X=normalize(vSide),Z=vec3(-X.z,0.,X.x); float far=distance(cameraPosition,wpos),calm=1./(1.+far*.05),px=max(length(dFdx(vU)),length(dFdy(vU))); vec2 q=vec2(vU.x,vU.y-t*.42),g=rippled(q*vec2(1.25,.9),t*.9)*calm;
-    float swell=0.; for(int i=0;i<2;i++){ float row=floor(vU.y/2.6+float(i)*.5),id=cell(vec2(row,float(i)*7.+vHue)),life=fract(t*.13+id); vec2 d=vec2(vU.x-(id-.5)*2.6,vU.y-(row-float(i)*.5+.5)*2.6); float l=length(d)+1e-3,rise=smoothstep(0.,.25,life)*(1.-smoothstep(.55,1.,life)),dome=exp(-l*l*3.2)*rise; g+=d*dome*.85*calm+d/l*cos(l*13.-t*5.5)*exp(-l*2.1)*rise*.20*calm*(1.-smoothstep(.1,.4,px)); swell+=dome; } // 往上涌：一处鼓起来，波往外散
-    N=normalize(vec3(0.,1.,0.)-X*g.x*.8-Z*g.y*.8); vec3 rd=refract(-V,normalize(vec3(0.,1.,0.)-(X*g.x+Z*g.y)*.62),.752),r=vec3(dot(rd,X),min(rd.y,-.05),dot(rd,Z)); if(abs(r.x)<1e-3) r.x=1e-3; float down=${f3(DEEP)}/-r.y,wall=(sign(r.x)*${f3(HALF)}-vU.x)/r.x; bool side=wall<down; float l=min(down,wall); vec3 h=vec3(vU.x,0.,vU.y)+r*l; px=px*(1.+l*.4)+.002; // 照这条视线碰到底还是碰到壁
-    vec3 b=bed(side?vec2(h.y,h.z):h.xz,hue,px*(side?1.:max(1.,.6/-r.y)),side?0.:1.,V); float net=caustic(h.xz*2.1+vec2(0.,-t*.25)+h.y,t*.8)*(1.-smoothstep(.10,.35,px)); float shade=mix(.55,1.,smoothstep(0.,1.,(h.x*dot(X,LAMP)>0.?1.-abs(h.x)/${f3(HALF)}:1.)+.35)); b*=(.50+2.3*net)*shade*(side?.75+.35*(1.+h.y/${f3(DEEP)}):1.);
+    float swell=0.; for(int i=0;i<2;i++){ float row=floor(vU.y/2.6+float(i)*.5),id=cell(vec2(row,float(i)*7.+vHue)),life=fract(t*.13+id); vec2 d=vec2(vU.x-(id-.5)*vWide*1.1,vU.y-(row-float(i)*.5+.5)*2.6); float l=length(d)+1e-3,rise=smoothstep(0.,.25,life)*(1.-smoothstep(.55,1.,life)),dome=exp(-l*l*3.2)*rise; g+=d*dome*.85*calm+d/l*cos(l*13.-t*5.5)*exp(-l*2.1)*rise*.20*calm*(1.-smoothstep(.1,.4,px)); swell+=dome; } // 往上涌：一处鼓起来，波往外散
+    N=normalize(vec3(0.,1.,0.)-X*g.x*.8-Z*g.y*.8); vec3 rd=refract(-V,normalize(vec3(0.,1.,0.)-(X*g.x+Z*g.y)*.62),.752),r=vec3(dot(rd,X),min(rd.y,-.05),dot(rd,Z)); if(abs(r.x)<1e-3) r.x=1e-3; float down=${f3(DEEP)}/-r.y,wall=(sign(r.x)*vWide-vU.x)/r.x; bool side=wall<down; float l=min(down,wall); vec3 h=vec3(vU.x,0.,vU.y)+r*l; px=px*(1.+l*.4)+.002; // 照这条视线碰到底还是碰到壁
+    #ifdef FAR
+    vec3 b=hue*.64+vec3(.12,.07,.035)*(1.1-c.b); float net=.2; // 宝珠、金线远看混成的平均色，照近的调
+    #else
+    vec3 b=bed(side?vec2(h.y,h.z):h.xz,hue,px*(side?1.:max(1.,.6/-r.y)),side?0.:1.,V); float net=caustic(h.xz*2.1+vec2(0.,-t*.25)+h.y,t*.8)*(1.-smoothstep(.10,.35,px));
+    #endif
+    float shade=mix(.55,1.,smoothstep(0.,1.,(h.x*dot(X,LAMP)>0.?1.-abs(h.x)/vWide:1.)+.35)); b*=(.50+2.3*net)*shade*(side?.75+.35*(1.+h.y/${f3(DEEP)}):1.);
     vec3 clear=exp(-(1.-min(c*1.04,vec3(1.)))*l*.80); o=b*clear+hue*(1.-exp(-l*.42))*(.62+.5*swell);
     float s=vU.x*1.7+.6*sin(vU.y*.8-t*.35)+.4*sin(vU.y*1.9+t*.2),bands=pow(.5+.5*cos(s*6.2832*.5+vU.y*.35-t*.3),10.); o=mix(o,eight(mod(floor(s*.5+vU.y*.056-t*.048+40.),8.))*1.15,bands*.20); // 八色的细光
-    vec3 R=reflect(-V,N); R.y=abs(R.y)+.02; R=normalize(R); float fr=.05+.90*pow(1.-max(dot(N,V),0.),3.6); vec4 e=echo(wpos,R); vec3 up=mix(heaven(R),e.rgb,e.a*.8); o=mix(o,up,fr)+KEY*(1.5*smoothstep(.982,1.,dot(R,LAMP))+.30*pow(max(dot(R,LAMP),0.),24.))*calm+vec3(1.)*swell*.10; float shore=smoothstep(${f3(HALF - .22)},${f3(HALF)},abs(vU.x)+.05*sin(vU.y*5.-t*2.)); o=mix(o,mix(c,vec3(1.),.65)*(around(vec3(0.,1.,0.))+KEY*.3),shore*.45); }
+    vec3 R=reflect(-V,N); R.y=abs(R.y)+.02; R=normalize(R); float fr=.05+.90*pow(1.-max(dot(N,V),0.),3.6); vec4 e=echo(wpos,R); vec3 up=mix(heaven(R),e.rgb,e.a*.8); o=mix(o,up,fr)+KEY*(1.5*smoothstep(.982,1.,dot(R,LAMP))+.30*pow(max(dot(R,LAMP),0.),24.))*calm+vec3(1.)*swell*.10; float shore=smoothstep(vWide-.22,vWide,abs(vU.x)+.05*sin(vU.y*5.-t*2.)); o=mix(o,mix(c,vec3(1.),.65)*(around(vec3(0.,1.,0.))+KEY*.3),shore*.45); }
   else if(vKind>6.5) o=gold(N,V,mix(.6,1.,vAo));
   else if(vKind>4.5) o=beryl(vCol,vCol*vCol*.5,N,V,vAo,.55,.22);
   else if(vKind>2.5) o=pearly(N,V,vAo,c);
   else if(vKind>1.5){ float u=vU.x,v=vU.y,w=fwidth(u),line=max(smoothstep(.86-w,.90,abs(u)*(v>.5?1./sqrt(max(.02,1.-pow((v-.5)*2.,2.6)))*.97:1.)),1.-smoothstep(.04,.04+w*1.5,abs(u))*1.); float rib=.5+.5*cos(u*25.); vec3 b=mix(hue,mix(c,vec3(1.),.5),.15+.65*v); b=mix(b,b*b,.30*rib*(1.-smoothstep(.2,.6,w*4.))*(1.-v)); o=thin(b,N,V,vAo,.45,.12,.5)+mirrored(reflect(-V,N),.12)*.06; o=mix(o,gold(N,V,vAo),clamp(line,0.,1.)*.92); }
   else { float m=.5+.25*sin(wpos.x*2.3+wpos.y*5.+1.3*sin(wpos.z*1.7))+.25*sin(wpos.z*2.9-wpos.y*4.+1.7*sin(wpos.x*1.3)); o=beryl(mix(hue,c,.35),hue*hue*.55,N,V,vAo,m,.08); float in1=step(wpos.y,.42)*step(.5,abs(N.x*vSide.x+N.z*vSide.z))*step(abs(vU.y),.42); o+=c*caustic(vec2(vU.x*2.2,wpos.y*4.-t*.2),t*.9)*.55*in1*step(dot(N,V),1.); }
+  #ifdef FAR
+  if(vKind<1.5) o=vN.y>.7?mix(o,vec3(.86,.70,.54),.52):mix(o,mix(c,vec3(.8,.62,.44),.6),.38); // 沿面的珠和宝石、外面的莲瓣
+  #endif
   gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`;
 
 // ---------- 宝花 ----------
-export const TONES = [[0xf6dcae, 0xf0b9b2, 0xf6ddd6, 0xfff6f2], [0xf3e2b4, 0xd9e6ee, 0xf6f8fa, 0xffffff], [0xf2c878, 0xf0d28e, 0xf8ebc8, 0xfffaee], [0xe6dcc0, 0xaebfe6, 0xd6def2, 0xf8faff]]; // 四朵，次序照场景里 FLOWER_AT：粉、白、淡金、淡青
+export const TONES = [[0xf6dcae, 0xf0b9b2, 0xf6ddd6, 0xfff6f2], [0xf3e2b4, 0xd9e6ee, 0xf6f8fa, 0xffffff], [0xe8d0a0, 0xe4d2ae, 0xece4d2, 0xf6f1e8], [0xdcd6c8, 0xaebfe6, 0xd6def2, 0xf8faff]]; // 四朵，次序照场景里 FLOWER_AT：粉、白、淡金、淡青
 const K = MARK, is = (k) => `(kind>${K[k]}.-.5&&kind<${K[k]}.+.5)`;
 const TURN = 'float S=aLot.x; mat3 M=mat3(instanceMatrix); vec3 root=instanceMatrix[3].xyz;';
 const FLOWER_VERT = (fade) => `#define AT_VERTEX
@@ -104,9 +116,9 @@ void main(){ mat3 M=mat3(instanceMatrix); float t=fract(clock/9.+aLot.w),q=clamp
 const DROP_FRAG = (fade) => `${HEADER(fade)}flat varying float vHue; varying float vGold;
 void main(){ ${fade?.frag.body ?? ''} vec3 V=normalize(cameraPosition-wpos),N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 c=eight(vHue),o=vGold>.5?gold(N,V,1.):beryl(mix(c,vec3(1.),.35*vU.y),c*c*.6,N,V,1.,.7,.24); gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`;
 
-// part：canal（渠和半圆的外头）、flower、water、drops
-export function canalMaterial(Tn, { part = 'canal', uniforms = {}, fade = null, lip = 0, foot = 0 }) {
+// far：远处的渠，换档时淡出的那一边。part：canal（渠和半圆的外头）、flower、water、drops
+export function canalMaterial(Tn, { part = 'canal', uniforms = {}, fade = null, lip = 0, foot = 0, far = false }) {
   const mine = { ...uniforms }; mine.peek ??= { value: new Tn.Vector4(0, 0, 0, 0) }; mine.clock ??= { value: 0 }; Object.assign(mine, fade?.uniforms); const clear = part === 'water';
   const [vertexShader, fragmentShader] = { canal: [VERT(fade), CANAL(fade)], flower: [FLOWER_VERT(fade), FLOWER_FRAG(fade)], water: [WATER_VERT(fade), WATER_FRAG(fade)], drops: [DROP_VERT(fade, lip, foot).replace('attribute vec4 aLot;', 'attribute vec4 aLot,aKind;'), DROP_FRAG(fade)] }[part];
-  const m = new Tn.ShaderMaterial({ uniforms: mine, side: Tn.DoubleSide, defines: fade ? { HERO: '', ...fade.defines } : {}, transparent: clear, depthWrite: !clear, vertexShader, fragmentShader }); m.name = `canal-${part}`; return m;
+  const m = new Tn.ShaderMaterial({ uniforms: mine, side: Tn.DoubleSide, defines: { ...(far && { FAR: '' }), ...(fade && !far && { HERO: '' }), ...fade?.defines }, transparent: clear, depthWrite: !clear, vertexShader, fragmentShader }); m.name = `canal-${part}`; return m;
 }

@@ -1,7 +1,7 @@
 // 静山寺 · 兜率天八色琉璃渠和涌水的宝花的高精度形体（#783 第 13 件）：只算数字，不碰画面，放在 worker 里算。材质 canal-material.js，装起来 canal-hero.js。
 // 「時諸園中有八色瑠璃渠，一一渠有五百億寶珠而用合成」「一一渠中有八味水，八色具足」「其水上湧游梁棟間，於四門外化生四花，水出華中如寶花流」（上生经，T0452；见 docs/sutra/places/tushita.md 三）。
 // 八色是哪八色、渠沿的线脚、莲瓣、珠怎么排、花的样子，经文没有写，是设计。
-// 渠：一段长 8 米、摆很多次；x 横着、z 顺着水流 0…1、y 高，着色器照这一段两头的位置和方向弯过去，段和段接得上。渠沿把原来的盖在里面，水面比原来的高 3 厘米，所以原来的不必收。
+// 渠：一段长 8 米、摆很多次；x 横着、z 顺着水流 0…1、y 高，着色器照这一段两头的位置和方向弯过去，段和段接得上。渠越往外越窄（shared/tushita.js 的渠是照角度量宽的，挡路的圈也是），多宽由着色器照离塔心多远算：|x| 不到 HALF 的是水，跟着收窄；过了 HALF 的是渠沿，只移过去，不变形。
 import { Shape, TAU, circle, Profile, mix, smooth } from './carve-kit.js';
 import { Net, T as MARK, petal } from './lotus-carve.js';
 import { reseed, rnd, span } from './tree-carve.js';
@@ -34,7 +34,14 @@ export function reach(low = false) {
   }
   m.tag('water', () => m.sheet(low ? 2 : 4, low ? 4 : 10, (u, v) => ({ p: [mix(-1, 1, u) * (HALF + .02), WATER, v], n: [0, 1, 0], uv: [mix(-1, 1, u) * HALF, v * L] }), { ink: sea, flip: true })); return m;
 }
-// 渠的外头：半圆的一弯，原来就有；x 横着，z 往外 0…1 = 半圆
+// 远处用的：两道渠沿、水、四颗珠，一段 70 来面；断口、半圆的头和近的对得上
+export function far(end = false) {
+  const m = new Shape(), P = [[HALF, 0], [HALF, .44], [HALF + .10, .47], [HALF + .36, .48], [3.13, .47], [3.14, .40], [OUTER, 0]], K = [glass, gold, glass, gold, glass, glass], n = end ? 8 : 3;
+  for (const e of end ? [1] : [-1, 1]) { K.forEach((ink, i) => m.sheet(n, 1, (u, v) => { const [r, y] = P[i + v]; return { p: end ? [cos(u * PI) * r, y, sin(u * PI) * r] : [e * r, y, u], uv: [u * LONG, .5], ao: v || i ? 1 : .6 }; }, { ink, flip: e < 0 || end }));
+    if (!end) for (const z of [.25, .75]) m.at({ o: [e * 2.79, .78, z], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1 / LONG] }, () => m.ball(.25, pearl, 4, 2)); }
+  m.sheet(end ? 8 : 1, end ? 1 : 3, (u, v) => { if (!end) return { p: [mix(-1, 1, u) * HALF, WATER, v], n: [0, 1, 0], uv: [mix(-1, 1, u) * HALF, v * LONG] }; const a = u * PI, r = v * HALF; return { p: [cos(a) * r, WATER, sin(a) * r], n: [0, 1, 0], uv: [cos(a) * r, -sin(a) * r] }; }, { ink: sea, flip: !end }); return m;
+}
+// 渠的外头：半圆的一弯；x 横着，z 往外 0…1 = 半圆
 export function bay(low = false) {
   reseed(73); const m = new Shape(), n = low ? 14 : 22, arc = (r, y, a) => [cos(a) * r, y, sin(a) * r], P = [[HALF, -.05, glass], [HALF, .33], [HALF - .03, .385, gold], [HALF + .005, .455], [HALF + .07, .47], [HALF + .085, .425, glass], [HALF + .275, .425], [HALF + .285, .475, gold], [HALF + .345, .465], [HALF + .37, .478, glass], [2.90, .515], [3.05, .47, gold], [3.13, .45], [3.105, .42], [3.055, .40, glass], [3.05, .10], [3.18, .055, gold], [3.215, .03, glass], [OUTER, 0]].filter((_, i) => !low || [0, 1, 2, 4, 9, 11, 12, 14, 15, 16, 18].includes(i)); if (low) P[1][1] = .4;
   let ink = glass, from = 0; const run = (a, b, k) => { const row = P.slice(a, b + 1), c = row.length - 1; m.sheet(n, c, (u, v) => { const p = row[Math.round(v * c)]; return { p: arc(p[0], p[1], u * PI), uv: [u * PI * p[0], a + v], ao: mix(.5, 1, smooth(0, .3, p[1])) }; }, { ink: k, flip: true }); };
@@ -76,6 +83,6 @@ export function jewel(low = false) {
 }
 
 export function carve(low = false) {
-  const made = { reach: reach(low), bay: bay(low) }, { flower, water } = spring(low), out = { low, parts: {}, stats: { ...made.reach.stats } }; Object.assign(made, { flower, water, jewel: jewel(low) });
+  const made = { reach: reach(low), bay: bay(low), far: far(), farBay: far(true) }, { flower, water } = spring(low), out = { low, parts: {}, stats: { ...made.reach.stats } }; Object.assign(made, { flower, water, jewel: jewel(low) });
   for (const [k, m] of Object.entries(made)) { out.parts[k] = m.done(); out.stats[k] = m.faces; } return out;
 }
