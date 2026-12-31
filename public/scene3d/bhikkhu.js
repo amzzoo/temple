@@ -103,9 +103,10 @@ export function geometry(g, count) {
 }
 
 // monks：[{ kind: 'open' | 'cover' | 'work', face: { young, old, age 0–1, brow }, tone, robe, skirt }]（颜色是线性的 [r, g, b]）；things：这一处要的器物（bhikkhu-props.js 的名字，次序就是号码）
+// flat：他们走的地方都是平的，影子不必去问地图
 // light(x, z)：没有影子贴图的地方自己说这里照到几成太阳（1 = 照灯的亮度）
 // play(秒)：回传 { monks: [{ pose, seen, feet?, sit? }], things: [3×4 或 null] }，照挂钟算，所以大家看到的一样
-export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null }) {
+export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null, flat = false }) {
   const group = new T.Group(); group.name = 'bhikkhus'; const life = new AbortController(), stop = life.signal, rows = monks.length + 1, table = pal(), shared = { pal: { value: table } }, shadows = createShadows(); group.add(shadows.mesh);
   table.image = { data: new Float32Array(WIDE * rows * 4), width: WIDE, height: rows }; const data = table.image.data;
   monks.forEach((m, i) => { const at = (i * WIDE + MORE) * 4, f = m.face; data.set([f.young ?? 0, f.old ?? 0, f.age, f.brow ?? 0, ...m.tone, 0, ...m.robe, 1, ...m.skirt, 1], at); });
@@ -139,7 +140,7 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
       for (const i of k.who) {
         const { pose, seen, sit = 0 } = p[i], d = from(p[i]), show = seen * k.fade * Math.min(1, Math.max(0, (far - d) / 6)), at = i * WIDE * 4; data[at + (MORE + 1) * 4 + 3] = show; data[at + (MORE + 3) * 4 + 3] = sit > 0 ? pose.y : -1e4; if (light && show > 0) { const l = data[at + (MORE + 2) * 4 + 3]; data[at + (MORE + 2) * 4 + 3] = l + (light(pose.x, pose.z) - l) * .08; } shows[i] = show; if (show <= 0) continue;
         k.rig.solve(pose, data, at); const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw), foot = (f) => { const x = f.world[0] - pose.x, z = f.world[2] - pose.z; return [x * c - z * s, x * s + z * c, Math.max(0, f.world[1] - pose.y - .0765 - Math.abs(f.pitch) * .1)]; };
-        shadows.add(pose.x, pose.z, pose.yaw, { feet: [foot(pose.footL), foot(pose.footR)], sit, size: .98, fade: show });
+        shadows.add(pose.x, pose.z, pose.yaw, { feet: [foot(pose.footL), foot(pose.footR)], sit, size: .98, fade: show, y: flat ? pose.y : null });
         ball.center.set(pose.x, pose.y + 1, pose.z); if (seeing && !view.intersectsSphere(ball)) continue;
         const was = k.lod?.[i] ?? 1, near = lowPower ? 0 : NEAR + (was === 0 ? 1.5 : 0), mid = (lowPower ? MID * .55 : MID) + (was === 2 ? 0 : 2); let lod = d < near ? 0 : d < mid ? 1 : 2; if (!k.sets[lod]) lod = 1; (k.lod ??= {})[i] = lod;
         k.sets[lod].geometry.attributes.who.array[n[lod]++] = i;

@@ -13,7 +13,7 @@ const apart = (x, z, poly) => { // 点离多边形多远；里面是 0
   return inside ? 0 : d;
 };
 // place：jeta-monks.js 那样的模组；blocks、elevation：共享地图；whole：几秒以内都查过；spots：绕着看的几个位置；skip(i, 名字)：这一位本来就要靠着的东西；also：这一处自己的规矩
-export function monksKeep(name, { MONKS, THINGS, play }, { blocks, elevation, whole, spots, skip = () => false, also = () => {}, step = .25 }) {
+export function monksKeep(name, { MONKS, THINGS, play, FLAT = false }, { blocks, elevation, whole, spots, skip = () => false, also = () => {}, step = .25 }) {
   test(`${name}：各走各的，不碰墙和树，彼此不撞`, () => {
     for (let t = 0; t < whole; t += step) {
       const all = play(t).monks, p = all.filter((m) => m.seen > 0); also(all, t);
@@ -42,7 +42,7 @@ export function monksKeep(name, { MONKS, THINGS, play }, { blocks, elevation, wh
   });
   test(`${name}：最多画六次；手机不下载细的；看不到大家时不画、不下载；一格不到半毫秒`, async () => {
     for (const lowPower of [false, true]) {
-      const asked = []; let t = 30; const scene = new T.Scene(), b = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, now: () => t, get: async (n) => { asked.push(n); return n.endsWith('.webp') ? { width: 1, height: 1 } : buffer(n); } }); scene.userData.ground = { elevation, light: { dir: [.5, .8, .3], cast: .5, soft: .1 } }; scene.add(b.group); const see = (x, z, ms) => b.update(ms, { x, y: 1, z });
+      const asked = []; let t = 30; const scene = new T.Scene(), b = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, flat: FLAT, now: () => t, get: async (n) => { asked.push(n); return n.endsWith('.webp') ? { width: 1, height: 1 } : buffer(n); } }); scene.userData.ground = { elevation, light: { dir: [.5, .8, .3], cast: .5, soft: .1 } }; scene.add(b.group); const see = (x, z, ms) => b.update(ms, { x, y: 1, z });
       b.group.visible = false; for (let i = 0; i < 40; i++) see(...spots[0], i * 100); await new Promise((r) => setTimeout(r, 20)); assert.deepEqual(asked, [], '看不到大家时不下载');
       b.group.visible = true; for (let i = 0; i < 80 * spots.length && b.state().kinds.some(([, s]) => s[1] === null || !lowPower && s[0] === null); i++) { const { pose } = play(t).monks[(i >> 2) % MONKS.length]; see(pose.x, pose.z, 4000 + i * 100); await new Promise((r) => setTimeout(r, 15)); }
       assert.equal(asked.some((n) => n.includes('near')), !lowPower); let most = 0, faces = 0; const took = [];

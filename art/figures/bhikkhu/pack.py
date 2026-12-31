@@ -47,6 +47,7 @@ def main(kind, work, blender):
             for c, v in zip('PNUAKWF', (P, flat, U, ao, K, w, F + base)): G[c].append(v)
             base += len(P)
         G = {k: np.concatenate(v) for k, v in G.items()}; F, o = code.order(G['F'], base); ids, w = code.four(G['W'][o]); see = t[f'low{lod}_see'].copy()
+        LV = low[f'{lod}_V'][low[f'{lod}_F']][:, :, 1]; see[(LV.mean(1) > .21) & (LV.max(1) < .88) & (low[f'{lod}_W'][low[f'{lod}_F']][:, :, [BONES.index(b) for b in ('thighL', 'thighR', 'shinL', 'shinR')]].sum(2).min(1) > .6)] = 0  # 膝和大腿总在裙里
         if kind == 'open':                # 左肩、左臂在衣里面：抬手合掌时会顶出来，只留腕子以下；肩上那一片也盖着
             W0 = low[f'{lod}_W']; arm = W0[:, [BONES.index(b) for b in ('armL', 'foreL', 'wristL')]].sum(1); hand = W0[:, [BONES.index(b) for b in ('handL', 'fingL', 'tipL', 'thumbL')]].sum(1)
             top = (low[f'{lod}_V'][:, 0] > .075) & (low[f'{lod}_V'][:, 1] > 1.30) & (low[f'{lod}_N'][:, 1] > .2); see[((((arm > .45) & (hand < .03)) | top)[low[f'{lod}_F']]).all(1)] = 0
