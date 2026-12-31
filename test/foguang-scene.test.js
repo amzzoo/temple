@@ -14,7 +14,8 @@ globalThis.fetch = async (url) => { const b = readFileSync(new URL('../public' +
 const { buildScene } = await import('../public/scene3d/foguang-scene.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildFoguang();
 const AIR = ['sky', 'contact']; // 天、贴地的暗影不是实物
-const solid = []; built.root.traverse((o) => { if (o.isMesh && !AIR.includes(o.name)) solid.push(o); });
+const monk = (o) => !!o && (o.name === 'bhikkhus' || monk(o.parent)); // 走动的比丘（foguang-monks.test.js 另外查）
+const solid = []; built.root.traverse((o) => { if (o.isMesh && !monk(o) && !AIR.includes(o.name)) solid.push(o); });
 
 function triangles(o, each) { // 每个三角形的世界坐标
   const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3());
@@ -63,7 +64,7 @@ test('跑得动：全部都算进去（连镜头外的），绘制次数、三�
   let raw = 0, zip = 0; for (const f of loaded) { const u = new URL('../public' + f, import.meta.url); raw += statSync(u).size; zip += gzipSync(readFileSync(u)).length; } assert.ok(zip < 1e6);
   for (const [lowPower, most] of [[false, 300000], [true, 200000]]) {
     const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower }); let draws = 0, tris = 0;
-    b.root.traverse((o) => { if (!o.isMesh && !o.isPoints) return; draws++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); });
+    b.root.traverse((o) => { if (monk(o) || !o.isMesh && !o.isPoints) return; draws++; if (o.isMesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1); });
     console.log(`${lowPower ? '手机' : '一般'}：${draws} 次、${tris} 面；模型 ${loaded.size} 个 ${(raw / 1024).toFixed(0)} KB，压缩后 ${(zip / 1024).toFixed(0)} KB`);
     assert.ok(draws <= 60); assert.ok(tris <= most, String(tris));
     for (const [x, z] of [[-44, 0], [24, 0], [33, 0], [46, 0]]) b.update(1000, new T.Vector3(x, 2 + elevation(x, z), z));

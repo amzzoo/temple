@@ -1,6 +1,6 @@
 // 静山寺 · 唐招提寺（#777）的画面：约弘仁元年（810），秋天下午。位置和尺寸只从 shared/toshodaiji.js 读；哪些有依据、哪些是设计见 docs/sutra/places/toshodaiji.md。
 // 房子 toshodaiji-wood.js，金堂、讲堂、经藏、宝藏、东塔 toshodaiji-hall.js（Codex 的 T1–T4），地、草木、石 toshodaiji-yard.js，光、天、材质 toshodaiji-look.js。
-// 镜头、访客、点地面由 realm.js 做。不放佛像、不放鉴真的像、不点灯。没有真人就没有人影。
+// 镜头、访客、点地面由 realm.js 做。不放佛像、不放鉴真的像、不点灯。两位比丘（合掌立在前廊、回廊里缓步）在 toshodaiji-monks.js，看不到大家时不画。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, KONDO, XS, ZS, KODO, CHUMON, NANDAIMON, CORRIDOR, PAGODA, KURA, KAIDAN, YARD, PINES, SEAT, edges } from '../shared/toshodaiji.js';
 import { contact } from './foguang-look.js';
@@ -12,6 +12,8 @@ import { pacer } from './warm.js';
 import * as W from './toshodaiji-wood.js';
 import { hall, stores, pagoda, reach3 } from './toshodaiji-hall.js';
 import * as N from './toshodaiji-yard.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, play } from './toshodaiji-monks.js';
 
 // 立在平地上的：台基、回廊的台、塔、校仓、戒坛、墙。脚下一条接触暗（#787）
 const FOOTINGS = (() => {
@@ -55,11 +57,12 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   const F = [], K = KONDO, L = KODO, down = (z, at, n, t, half, y) => F.push({ axis: 'z', from: z + at, to: z + at + Math.sign(at) * n * t, y0: y, y1: 0, half, n });
   down(0, K.pz, K.n, K.tread, K.step, K.y); down(0, -K.pz, K.n, K.tread, K.backStep, K.y); down(L.z, L.hd + L.out, L.n, L.tread, L.step, L.y); down(L.z, -L.hd - L.out, L.n, L.tread, L.backStep, L.y); for (const g of [CHUMON, NANDAIMON]) for (const s of [-1, 1]) down(g.z, s * (g.hd + g.out), g.n, g.tread, g.step, g.y);
   scene.userData.ground = { elevation, flights: F, light: { dir: SUN.toArray(), cast: .5, soft: .1 } };
+  const monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, bounce: [.10, .08, .06] }); root.add(monks.group);
   const place3d = {
-    root, sun, solids: solids(), pitch: .04, far: 460,
-    update(_tms, focus) { if (focus) { const a = Math.abs(focus.x), v = focus.z - KODO.z, want = a < K.hw && focus.z > -K.hd && focus.z < ZS[3] ? .62 : a < KODO.hw && Math.abs(v) < KODO.hd ? .66 : 1; hemi.intensity += (1.7 * want - hemi.intensity) * .06; } }, // 进了堂里，天光少一些
+    root, sun, solids: solids(), npcs: monks.group, pitch: .04, far: 460,
+    update(tms, focus) { monks.update(tms, focus); if (focus) { const a = Math.abs(focus.x), v = focus.z - KODO.z, want = a < K.hw && focus.z > -K.hd && focus.z < ZS[3] ? .62 : a < KODO.hw && Math.abs(v) < KODO.hd ? .66 : 1; hemi.intensity += (1.7 * want - hemi.intensity) * .06; } }, // 进了堂里，天光少一些
     dispose() {
-      root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
+      monks.dispose(); root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
       if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, autoUpdate: kept.auto, type: kept.type }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }
     },
   };
