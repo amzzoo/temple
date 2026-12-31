@@ -1,6 +1,6 @@
 ﻿# 静山寺 · 后台监看 GitHub（Issue #22）
 # 每隔一段时间用 gh 检查仓库，发现新事情就输出一行、并追加到 .watch/pending.txt。
-# 脚本本身不用 Claude 的额度；每轮 3 次 API 调用（1 次 GraphQL + 2 次 REST）。
+# 脚本本身不用 Claude 的额度；每轮每个仓库 3 次 API 调用（1 次 GraphQL + 2 次 REST），同时发。
 #
 # 用法（在仓库根目录）：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/watch-github.ps1              # 一直跑，发现新事就输出一行
@@ -13,10 +13,13 @@
 #   ... -Names server -StateDir C:/Users/User/.claude/w1-server/watch -PendingPath C:/Users/User/.claude/w1-server/todo.txt
 #
 # 输出 / pending.txt 每行：时间<TAB>类型<TAB>链接<TAB>摘要
-# 多久查一次：10 秒（维护者 2026-12-31 定，原来 300 秒）；是上一轮查完以后再等 10 秒。连续失败就退避 10 → 30 → 60 秒，查通了回到 10 秒。
+# 多久查一次：10 秒（维护者 2026-12-31 定，原来 300 秒），从一轮开始算起，查完还没到 10 秒才补等。单次请求最多 8 秒，超时算失败。
+#   一轮里有一个请求失败，这一轮就都不算：不报、不记 seen、since 不往前推，下一轮从上次查通的那一刻再查，不会漏。
+#   退出以后重开也一样（-ExitOnFind 处理待办的空档）：since 存在 seen.json，是上次查通那一轮开始的时刻。
+# 连续失败就退避 10 → 30 → 60 秒，查通了回到 10 秒。
 # 失败的记录：log 只记开始失败、每满 10 分钟一次、恢复；连续失败满 10 分钟才写一行 watch-error 进待办叫人（断网一两分钟不叫）。
 # 第一次运行（没有 .watch/seen.json）只记下现有的东西，不报告。
-# 两个仓库（#510 Fable 7386538481）：-Repo 可以给多个（逗号隔开），同一个进程轮流查，pid、心跳、叫醒都只有一份。
+# 两个仓库（#510 Fable 7386538481）：-Repo 可以给多个（逗号隔开），同一个进程一起查，pid、心跳、叫醒都只有一份。
 #   amzzoo/temple 的 seen 键和 since 照旧（旧的 seen.json 不用重记）；别的仓库键前面加「仓库|」，since 记在 repos 里。
 #   seen.json 已经有、但新加进来的仓库：第一圈不全当旧事，最近 48 小时点到本窗口的留言照常报，其余记成旧事。
 param(
@@ -25,8 +28,10 @@ param(
   [switch]$Status,
   [switch]$Stop,
   [string]$Done,
-  [int]$IntervalSec = 10,          # 查完一轮以后等几秒（维护者 2026-12-31）
+  [int]$IntervalSec = 10,          # 几秒一轮，从一轮开始算起（维护者 2026-12-31）
   [double]$AlertMin = 10,          # 连续失败满几分钟才叫人
+  [int]$TimeoutSec = 8,            # 单次请求最多几秒
+  [string]$Gh = 'gh',              # 测试换成假的（.mjs 用 node 跑）
   [string]$Repo = 'amzzoo/temple,amzzoo/temple-front',
   [string]$Milestone = '',         # 当前阶段的 Milestone 标题；空 = 编号最小的未关闭 Milestone
   [string]$StateDir = '',          # seen.json、pid、心跳、log 放哪里；空 = 仓库的 .watch（窗口1 前端那一份）
@@ -333,26 +338,44 @@ if ($Done) {
   exit 0
 }
 
-function Get-GhJson([string[]]$ghArgs) {
-  $out = & gh @ghArgs 2>&1
-  if ($LASTEXITCODE -ne 0) { throw "gh $($ghArgs[0..1] -join ' ') 失败：$(Short ($out -join ' '))" }
-  $j = ($out -join "`n") | ConvertFrom-Json
-  $j | ForEach-Object { $_ }   # PowerShell 5.1 把整个数组当成一件输出，这里拆开（--slurp 的每一页也会顺带拆开）
+# 一次请求 = 一个 gh 进程。先全部开起来（同时发），再逐个等结果
+function StartGh([string[]]$ghArgs) {
+  $i = New-Object Diagnostics.ProcessStartInfo
+  $i.FileName = $Gh
+  if ($Gh -like '*.mjs') { $i.FileName = 'node'; $ghArgs = @($Gh) + $ghArgs }
+  $i.Arguments = ($ghArgs | ForEach-Object { '"' + $_ + '"' }) -join ' '   # 参数里都没有双引号
+  $i.UseShellExecute = $false; $i.CreateNoWindow = $true
+  $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+  $i.StandardOutputEncoding = $Utf8; $i.StandardErrorEncoding = $Utf8
+  $p = [Diagnostics.Process]::Start($i)
+  return @{ p = $p; out = $p.StandardOutput.ReadToEndAsync(); err = $p.StandardError.ReadToEndAsync(); at = [Diagnostics.Stopwatch]::StartNew(); what = $(if ($ghArgs -contains 'graphql') { 'graphql' } else { $ghArgs[-1] -replace '\?.*$', '' }) }
 }
+function EndGh($q) {
+  $left = [Math]::Max(0, $TimeoutSec * 1000 - $q.at.ElapsedMilliseconds)
+  if (-not $q.p.WaitForExit([int]$left)) { throw "gh $($q.what) 超过 $TimeoutSec 秒没有回" }
+  if ($q.p.ExitCode -ne 0) { throw "gh $($q.what) 失败：$(Short ($q.err.Result + ' ' + $q.out.Result))" }
+  $j = $q.out.Result | ConvertFrom-Json
+  $j | ForEach-Object { $_ }   # PowerShell 5.1 把整个数组当成一件输出，这里拆开
+}
+function StopGh($q) { if ($q) { try { if (-not $q.p.HasExited) { $q.p.Kill() } } catch {}; $q.p.Dispose() } }
 
+# CI 只查开着的 PR、Milestone 没指定就只取第一个：这两段原来占了查询的一大半时间（2026-12-31 量）
 $Query = @'
-query($owner: String!, $name: String!, $label: String!) {
+query($owner: String!, $name: String!, $label: String!, $ms: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: [OPEN, CLOSED, MERGED], first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes {
       number title url state
       reviews(last: 30) { nodes { id state body url } }
+    } }
+    openPrs: pullRequests(states: OPEN, first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes {
+      number
       commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 30) { nodes {
         __typename
         ... on CheckRun { name conclusion detailsUrl }
         ... on StatusContext { context state targetUrl }
       } } } } } }
     } }
-    milestones(states: OPEN, first: 20, orderBy: { field: NUMBER, direction: ASC }) { nodes {
+    milestones(states: OPEN, first: $ms, orderBy: { field: NUMBER, direction: ASC }) { nodes {
       title number issues(first: 100, states: [OPEN, CLOSED]) { nodes { number title url } }
     } }
     fresh: issues(states: OPEN, first: 50, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { number title url body createdAt author { login } } }
@@ -361,9 +384,50 @@ query($owner: String!, $name: String!, $label: String!) {
 }
 '@
 
+# 从什么时候起的留言：上次查通那一轮开始的时刻再往前 2 分钟（重复的靠 seen 挡）
+function SinceAt($seen, [string]$repo, [bool]$repoNew) {
+  if ($repoNew) { return (Get-Date).ToUniversalTime().AddHours(-$NewRepoLookbackHours) }
+  $t = if ($repo -eq $Primary) { $seen.since } else { $seen.repos[$repo] }
+  return [DateTime]::Parse($t).ToUniversalTime().AddMinutes(-2)
+}
+function CommentsArgs($job, [string]$kind, [int]$page) {
+  return @('api', "repos/$($job.repo)/$kind/comments?since=$($job.since.ToString('yyyy-MM-ddTHH:mm:ssZ'))&sort=created&direction=asc&per_page=100&page=$page")
+}
+# 所有仓库的查询同时发，全部回来才往下做；有一个失败就整轮丢出去
+function FetchAll($jobs) {
+  $all = New-Object System.Collections.ArrayList
+  try {
+    foreach ($j in $jobs) {
+      $o, $n = $j.repo.Split('/')
+      $j.q = @{ graphql = StartGh @('api', 'graphql', '-F', "owner=$o", '-F', "name=$n", '-f', 'label=待复核', '-F', "ms=$(if ($Milestone) { 20 } else { 1 })", '-f', "query=$Query") }
+      [void]$all.Add($j.q.graphql)
+      if (-not $j.baseline) { foreach ($k in @('issues', 'pulls')) { $j.q[$k] = StartGh (CommentsArgs $j $k 1); [void]$all.Add($j.q[$k]) } }
+    }
+    foreach ($j in $jobs) {
+      $j.data = (EndGh $j.q.graphql).data.repository
+      foreach ($k in @('issues', 'pulls')) {
+        $list = New-Object System.Collections.ArrayList
+        if (-not $j.baseline) {
+          # 停机很久、不止一页的：每一页各有 $TimeoutSec 秒，拿完所有页才算查通
+          $q = $j.q[$k]; $page = 1
+          while ($true) {
+            $got = @(EndGh $q)
+            foreach ($x in $got) { [void]$list.Add($x) }
+            if ($got.Count -lt 100) { break }
+            $page++; $q = StartGh (CommentsArgs $j $k $page); [void]$all.Add($q)
+          }
+        }
+        $j[$k] = $list
+      }
+    }
+  } finally { foreach ($q in $all) { StopGh $q } }
+}
+
 # $baseline：整个 seen.json 是新的，全部只记不报。$repoNew：seen.json 有了、这个仓库是新加的，GraphQL 那些只记不报，
 # 留言只报最近 $NewRepoLookbackHours 小时点到本窗口的。
-function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
+# $job：FetchAll 拿回来的；$at：这一轮开始的时刻
+function Check($seen, $job, [string]$at) {
+  $repo = $job.repo; $baseline = $job.baseline; $repoNew = $job.repoNew
   $found = New-Object System.Collections.ArrayList
   $pre = if ($repo -eq $Primary) { '' } else { "$repo|" }
   $silent = $baseline -or $repoNew
@@ -376,8 +440,9 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
     if (-not $silent) { [void]$found.Add("$(Now)`t$type`t$url`t$(Short $note)") }
   }
 
-  $r = (Get-GhJson @('api', 'graphql', '-f', "query=$Query", '-F', "owner=$Owner", '-F', "name=$Name", '-f', 'label=待复核')).data.repository
+  $r = $job.data
   $mine = @{}
+  $ci = @{}; foreach ($pr in $r.openPrs.nodes) { $ci[[string]$pr.number] = $pr.commits.nodes }
   $waited = WaitedPrs (ReadLines $PendingFile) $repo
   foreach ($pr in $r.pullRequests.nodes) {
     $own = $pr.title.StartsWith($MyPrefix)
@@ -395,7 +460,7 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
     if ($pr.state -ne 'OPEN') { & $add "state:$($pr.number):$($pr.state)" ($pr.state.ToLower()) $pr.url "PR #$($pr.number) $($pr.title)"; continue }
     if (-not $own) { continue }   # 只是在等的 PR：CI 失败归作者管，不报
     # 1. Claude Code 的 PR：CI 失败（只看还开着的）
-    foreach ($c in $pr.commits.nodes) {
+    foreach ($c in $ci[[string]$pr.number]) {
       foreach ($x in $c.commit.statusCheckRollup.contexts.nodes) {
         $bad = if ($x.__typename -eq 'CheckRun') { $x.conclusion -in @('FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE') } else { $x.state -in @('FAILURE', 'ERROR') }
         if (-not $bad) { continue }
@@ -414,16 +479,13 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
   # 1 + 2. 新留言（Issue 和 PR 的对话区），以及 PR 的行内评论
   if (-not $baseline) {
     $silent = $false   # 留言这段：新仓库也照常报（下面只收点到本窗口的）
-    $sinceAt = if ($repoNew) { (Get-Date).ToUniversalTime().AddHours(-$NewRepoLookbackHours) } elseif ($repo -eq $Primary) { [DateTime]::Parse($seen.since).ToUniversalTime().AddMinutes(-2) } else { [DateTime]::Parse($seen.repos[$repo]).ToUniversalTime().AddMinutes(-2) }
-    $since = $sinceAt.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $sinceAt = $job.since
     # 上次检查以后新开的 Issue：点到本窗口的，和没有标头的（front#143）。键和 Milestone 那段相同，同一个 Issue 只报一次
     foreach ($i in $r.fresh.nodes) {
       if ([DateTime]::Parse([string]$i.createdAt).ToUniversalTime() -lt $sinceAt) { continue }
       if (IssueToMe $repo $i.title $i.body ($i.author.login -eq $Owner)) { & $add "ms:$($i.number)" 'issue' $i.url "#$($i.number) $($i.title)" }
     }
-    # --paginate --slurp：一次拿完所有页，才推进 since（停机很久也不会漏）
-    $comments = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$repo/issues/comments?since=$since&per_page=100"))
-    foreach ($cm in $comments) {
+    foreach ($cm in $job.issues) {
       $num = ($cm.issue_url -split '/')[-1]
       # Codex 的摘要留言先发"进行中"再原地改写，真正的意见另外以评审 / 行内评论送来，这里不报告
       if ($cm.body -like '*<!-- codex-pull-request-review-summary -->*') { continue }
@@ -436,8 +498,7 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       # 自己开的 PR 上的留言照旧报；但开头写了 ID、又不是给我的（精确路由，#510），就不报
       if ($mine.ContainsKey($num) -and -not (IsFromMe $cm.body) -and ((IdVerdict $cm.body) -ne $false)) { & $add "c:$($cm.id)" 'pr-comment' $cm.html_url "PR #$num $($cm.body)" }
     }
-    $inline = @(Get-GhJson @('api', '--paginate', '--slurp', "repos/$repo/pulls/comments?since=$since&per_page=100"))
-    foreach ($cm in $inline) {
+    foreach ($cm in $job.pulls) {
       $num = ($cm.pull_request_url -split '/')[-1]
       if ($repoNew -and [DateTime]::Parse([string]$cm.created_at).ToUniversalTime() -lt $sinceAt) { continue }
       # 在等的 PR（WaitedPrs）也报行内评论：只有行内评论的评审（Codex 那种），外壳在上面被跳过，要靠这里报（#565 Codex）
@@ -446,7 +507,7 @@ function Check($seen, [string]$repo, [bool]$baseline, [bool]$repoNew) {
       }
     }
   }
-  if ($repo -eq $Primary) { $seen.since = Now } else { $seen.repos[$repo] = Now }
+  if ($repo -eq $Primary) { $seen.since = $at } else { $seen.repos[$repo] = $at }
   return , $found
 }
 
@@ -465,21 +526,31 @@ function SaveSeen($seen) {
 
 [IO.File]::WriteAllText($PidFile, "$PID", $Utf8)
 $fails = 0; $failAt = $null; $logged = 0; $alerted = $false   # 连续失败几次、从什么时候开始、log 记到第几个 10 分钟、叫过人没有
+$seen = $null
 while ($true) {
+  $round = [Diagnostics.Stopwatch]::StartNew()
+  $at = Now   # since 推到这一轮开始的时刻，不是查完的时刻：查的当中写的留言下一轮还会查到
   try {
-    $seen = LoadSeen
+    if (-not $seen) { $seen = LoadSeen }   # 平常留在内存里，失败了才重读（428 件要读 0.25 秒）
     $baseline = $null -eq $seen
-    if ($baseline) { $seen = @{ since = (Now); ids = @{}; repos = @{} } }
+    if ($baseline) { $seen = @{ since = $at; ids = @{}; repos = @{} } }
     $found = New-Object System.Collections.ArrayList
-    foreach ($rp in $Repos) {
+    $jobs = @(foreach ($rp in $Repos) {
       $repoNew = (-not $baseline) -and ($rp -ne $Primary) -and (-not $seen.repos.ContainsKey($rp))
       if ($repoNew) { Log "新加的仓库 ${rp}：第一圈只报最近 $NewRepoLookbackHours 小时点到本窗口的留言，其余记成旧事" }
-      foreach ($x in (Check $seen $rp $baseline $repoNew)) { [void]$found.Add($x) }
+      @{ repo = $rp; baseline = $baseline; repoNew = $repoNew; since = $(if (-not $baseline) { SinceAt $seen $rp $repoNew }) }
+    })
+    FetchAll $jobs
+    foreach ($j in $jobs) { foreach ($x in (Check $seen $j $at)) { [void]$found.Add($x) } }
+    # 先写待办、再记 seen：中间被停掉的话，重开会再查到同一件，不会漏；已经在待办里的（类型、链接相同）不重复写
+    if ($found.Count) {
+      $have = @{}; foreach ($l in (ReadLines $PendingFile)) { $c = $l -split "`t"; if ($c.Count -ge 3) { $have["$($c[1])`t$($c[2])"] = $true } }
+      $new = @($found | Where-Object { $c = $_ -split "`t"; -not $have.ContainsKey("$($c[1])`t$($c[2])") })
+      if ($new.Count) { [IO.File]::AppendAllText($PendingFile, (($new -join "`n") + "`n"), $Utf8) }
     }
     SaveSeen $seen
     if ($baseline) { Log "第一次运行：记下 $($seen.ids.Count) 件现有的事，不报告" }
     if ($found.Count) {
-      [IO.File]::AppendAllText($PendingFile, (($found -join "`n") + "`n"), $Utf8)
       foreach ($l in $found) { [Console]::Out.WriteLine($l) }
       [Console]::Out.Flush()
     }
@@ -488,6 +559,7 @@ while ($true) {
     $fails = 0; $failAt = $null; $logged = 0; $alerted = $false
     if ($Once -or ($ExitOnFind -and $found.Count)) { break }
   } catch {
+    $seen = $null   # 这一轮改过的都不算，重读上次存的
     $fails++
     if (-not $failAt) { $failAt = Get-Date }
     $mins = ((Get-Date) - $failAt).TotalMinutes
@@ -501,6 +573,7 @@ while ($true) {
     }
     if ($Once) { exit 1 }
   }
-  Start-Sleep -Seconds (WaitSec $fails $IntervalSec)
+  # 从一轮开始算起；一轮超过间隔的也至少歇 1 秒
+  Start-Sleep -Milliseconds ([int][Math]::Max(1000, (WaitSec $fails $IntervalSec) * 1000 - $round.ElapsedMilliseconds))
 }
 Remove-Item $PidFile -ErrorAction SilentlyContinue

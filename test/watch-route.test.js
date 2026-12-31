@@ -61,6 +61,7 @@ test('监看：默认 10 秒查一次，等待走退避，失败满 10 分钟才
   const t = fs.readFileSync(path.join(root, 'scripts', 'watch-github.ps1'), 'utf8');
   assert.match(t, /\[int\]\$IntervalSec = 10,/);
   assert.match(t, /\[double\]\$AlertMin = 10,/);
-  assert.match(t, /Start-Sleep -Seconds \(WaitSec \$fails \$IntervalSec\)/);
+  assert.match(t, /\(WaitSec \$fails \$IntervalSec\) \* 1000 - \$round\.ElapsedMilliseconds/, '从一轮开始算起');
+  assert.match(t, /\[int\]\$TimeoutSec = 8,/);
   assert.match(t, /-not \$alerted -and \$fails -ge 3 -and \$mins -ge \$AlertMin/);
 });
