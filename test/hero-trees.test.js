@@ -47,3 +47,8 @@ test('几棵共用一份形体；摆的时候照每一棵换配对', () => {
   const k = H.load(T, { form: 'row', made: MADE.row[0] }); assert.equal(k.meshes.length, 12); assert.equal(new Set(k.meshes.map((o) => o.geometry)).size, 4); assert.equal(new Set(k.meshes.filter((o) => o.isInstancedMesh).map((o) => o.instanceMatrix)).size, 3);
   k.place([{ x: 1, y: .5, z: 2, turn: 1, scale: [2, 2, 2], pair: 4 }]); assert.deepEqual(k.meshes.map((o) => o.visible), [...Array(4).fill(true), ...Array(8).fill(false)]); assert.equal(k.meshes[0].material.uniforms.uWood.value, 4); assert.equal(k.meshes[1].material.uniforms.uLeaf.value, 5); k.dispose();
 });
+test('粗细两种对颜色的数：七种配对都有干、有冠，都是正的', async () => {
+  const { GAIN, DIM, TALA, tinge } = await import(S3 + 'tree-far.js'); for (const form of ['row', 'grove']) { assert.deepEqual(GAIN[form].map((v) => v.length), Array(7).fill(2)); assert.deepEqual(DIM[form].map((p) => p.map((v) => v.length)), Array(7).fill([3, 3])); }
+  assert.deepEqual(TALA.map((v) => v.length), Array(8).fill(3)); assert.ok([GAIN.row, GAIN.grove, DIM.row, DIM.grove, TALA].flat(3).every((v) => v > .2 && v < 4));
+  const g = new T.BufferGeometry(); g.setAttribute('color', new T.Float32BufferAttribute([.9, .5, 1.4], 3)); assert.deepEqual([...tinge(T, g, [1.2, 1.2, 1], 1).attributes.color.array].map((v) => +v.toFixed(2)), [1, .6, 1.4]); // 不超过 1 的乘完封顶，本来就发光的照旧
+});
