@@ -72,7 +72,7 @@ test('入寺的人走路：湖畔 → 须弥山海边 → 山顶 → 忉利天 �
 
 test('点到入口外面的湖、海：改成走进带子；旁边的、能走的地方不变', () => {
   assert.deepEqual(pastEdge({ x: 107, z: 40 }, M), { x: 107, z: 25 });
-  assert.deepEqual(pastEdge({ x: 90, z: 40 }, M), { x: 90, z: 40 });
+  assert.deepEqual(pastEdge({ x: 98, z: 40 }, M), { x: 98, z: 40 }); assert.deepEqual(pastEdge({ x: 89, z: 40 }, M), { x: 89, z: 25 }); // 98 在两处伸出去的岸中间；89 是去唐招提寺的那一处（#777）
   assert.deepEqual(pastEdge({ x: 3, z: -515 }, S), { x: 3, z: -495 });
   assert.deepEqual(pastEdge({ x: 5, z: 70 }, S), { x: 5, z: 39.2 });
   for (const p of [{ x: 0, z: 10 }, { x: 32, z: 34 }, { x: 0, z: -190 }]) assert.deepEqual(pastEdge(p, S), p);

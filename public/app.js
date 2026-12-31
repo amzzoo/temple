@@ -16,6 +16,9 @@ import { elevation as mogaoHeight } from './shared/mogao.js';
 import { elevation as songyueHeight } from './shared/songyue.js';
 import { elevation as sanchiHeight } from './shared/sanchi.js';
 import { elevation as ajantaHeight } from './shared/ajanta.js';
+import { elevation as toshoHeight } from './shared/toshodaiji.js';
+import { elevation as borobudurHeight } from './shared/borobudur.js';
+import { elevation as thaiForestHeight } from './shared/thaiforest.js';
 import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
 import { elevation as paraHeight } from './shared/paranirmita.js';
 import { findPath as trailPath } from './shared/room.js';
@@ -250,6 +253,9 @@ const REALMS = {
   songyue: { elevation: (x, z) => songyueHeight(x, z), load: () => import('./scene3d/songyue-scene.js'), models: [] },
   sanchi: { elevation: (x, z) => sanchiHeight(x, z), load: () => import('./scene3d/sanchi-scene.js'), models: [] },
   ajanta: { elevation: (x, z) => ajantaHeight(x, z), load: () => import('./scene3d/ajanta-scene.js'), models: [] },
+  toshodaiji: { elevation: (x, z) => toshoHeight(x, z), load: () => import('./scene3d/toshodaiji-scene.js'), models: [] },
+  borobudur: { elevation: (x, z) => borobudurHeight(x, z), load: () => import('./scene3d/borobudur-scene.js'), models: [] },
+  thaiforest: { elevation: (x, z) => thaiForestHeight(x, z), load: () => import('./scene3d/thaiforest-scene.js'), models: [] },
 };
 const isRealm = (map) => Object.hasOwn(REALMS, map);
 // 快走到了，就趁空闲先下载下一处的程序和模型（只放进浏览器的缓存，不建画面）。一处只做一次；低画质、省流量不做。
@@ -262,12 +268,14 @@ const NEXT = {
     { map: 'samye', near: (p) => p.x > 134 }, // 到了藏寺前院
     { map: 'jingshansong', near: (p) => p.x > 80 && p.x < 104 && p.z < -22 },
     { map: 'songyue', near: (p) => p.x > 34 && p.x < 54 && p.z < 3 }, // 菩提林北边
+    { map: 'toshodaiji', near: (p) => p.x > 74 && p.x < 98 && p.z > 6 }, // 佛塔正南的湖岸
     { map: 'mogao', near: (p) => p.x < -30 && p.x > -54 && p.z > 9 }], // 绕到佛塔后面，往北边山路走
   sumeru: [{ map: 'trayastrimsa', near: (p) => p.z < SUMERU_STAGES[0].z1 }, // 离开海边、上了第一级阶道
     { map: 'naga', near: (p) => p.x > 5 && p.z > SUMERU_STAGES[0].z1 }], // 往东岸走
+  sanchi: { map: 'borobudur', near: (p) => p.x < -14 && Math.abs(p.z) < 16 }, // 西塔门外下山的路
   mogao: { map: 'ajanta', near: (p) => p.x < -20 && p.x > -45 && p.z < -8 }, // 崖下往北走
   trayastrimsa: { map: 'yama', near: (p) => p.z < -127 }, // 出了善见城北门
-  bamboo: ['jeta', 'gijjhakuta'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
+  bamboo: ['jeta', 'gijjhakuta', 'thaiforest'].map((map) => ({ map, near: (p) => Object.values(WORLD.objects).some((o) => o.to === map && Math.hypot(p.x - o.x, p.z - o.z) < 24) })),
   jeta: { map: 'sanchi', near: (p) => p.x > 50 && p.z > 2 }, // 门外往南的大路
   yama: { map: 'tushita', near: (p) => p.z < -110 }, // 到了最高的那片云
   tushita: { map: 'nirmanarati', near: (p) => p.x < -40 && p.z < -110 }, // 往西北的岛边走

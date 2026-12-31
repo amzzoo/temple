@@ -8,6 +8,7 @@
 // - spawn：从那烂陀寺传送过来的到达点（南山门内）。
 // - objects.toGijjhakuta：东边走到尽头去灵鹫山（#730），做法和 toJeta 一样。
 // - objects.toJeta：西边走到尽头去祇树给孤独园（带 edge，走进去就送 go，#715）；从那里回来落在 arrive.jeta。
+// - objects.toThaiforest：佛像亭后面、北边竹林的空当里一段小路，走到尽头去泰国森林道场（#782）；回来落在 arrive.thaiforest。
 // - objects.toNalanda：回那烂陀寺的入口（站在旁边点「前往」，送 go{map: 'nalanda'}；物件的 to 是目的地）。
 // 没有菜园、落叶、工地：这张图的 MapState 不建那些状态，快照也不带（#414 审计第 6 点）。
 import { box, ring } from './world.js';
@@ -20,6 +21,7 @@ export const PONDS = { W: { x: -13, z: 13, w: 16, d: 22 }, E: { x: 13, z: 13, w:
 export const PAVILIONS = { W: { x: -13, z: -1 }, E: { x: 13, z: -1 }, N: { x: 0, z: -48 } }; // 亭：平台 10×7，四根柱子在 (±4, ±2.6)
 export const POST = [4, 2.6];
 export const CROSS_ROAD = { z: -7, half: 2.5 };            // 亭前的横路：往西、往东都穿过竹林
+export const NORTH = { half: 1.9, z: -57.6 };                // 佛像亭后面往北，竹林空当里的一段小路：去林中的道场（#782，设计）
 export const STATUE = { x: 0, z: -48 };                    // 佛像亭里的佛像
 // 可走范围里的竹丛 [x, z, 半径]：不挡中轴、池边、亭和禅修场
 export const CLUMPS = [
@@ -52,11 +54,12 @@ export function buildBamboo() {
   objects.toGijjhakuta = { x: 21.3, z: CROSS_ROAD.z, hw: 0.7, hd: CROSS_ROAD.half - 0.2, to: 'gijjhakuta', edge: true };
   // 西边：亭子和禅修场中间的横路走到尽头，就是去祇树给孤独园的路（#715）；没有牌子
   objects.toJeta = { x: -21.3, z: CROSS_ROAD.z, hw: 0.7, hd: CROSS_ROAD.half - 0.2, to: 'jeta', edge: true };
+  objects.toThaiforest = { x: 0, z: NORTH.z + 0.7, hw: NORTH.half, hd: 0.7, to: 'thaiforest', edge: true };
   return {
     map: BAMBOO_ID,
-    walk: [[-HW, Z0], [HW, Z0], [HW, Z1], [-HW, Z1]],
+    walk: [[-HW, Z0], [-NORTH.half, Z0], [-NORTH.half, NORTH.z], [NORTH.half, NORTH.z], [NORTH.half, Z0], [HW, Z0], [HW, Z1], [-HW, Z1]],
     spawn: { x: 0, z: 39, r: 1.5 },
-    arrive: { jeta: { x: -17.5, z: CROSS_ROAD.z, r: 1 }, gijjhakuta: { x: 17.5, z: CROSS_ROAD.z, r: 1 } },
+    arrive: { jeta: { x: -17.5, z: CROSS_ROAD.z, r: 1 }, gijjhakuta: { x: 17.5, z: CROSS_ROAD.z, r: 1 }, thaiforest: { x: 0, z: -52.9, r: 0.8 } },
     objects, blocks, regions: {},
     cushionFields: { meditation: MEDITATION },   // 开放场地的蒲团：不是 AOI 房间，大家都看得到（shared/cushions.js）
     zones: {

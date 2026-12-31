@@ -89,6 +89,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     for (const v of [root.background, root.environment]) if (v?.isTexture) free(v);
   }
   function dispose() {
+    if (built?.birds) opts.birdsNear?.(0, null); // 离开林子，鸟声就停
     life.abort(); come.dispose(); depths?.dispose(); built?.dispose?.(); exits?.dispose(); people.dispose(); release(scene); waiting.dispose();
     Object.assign(renderer.shadowMap, { autoUpdate: kept.auto, enabled: kept.on, type: kept.type });
     renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure;
@@ -154,6 +155,8 @@ export function createRealm(cv, opts, { elevation, load }) {
     c.y = Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(cam.dist));
     const need = heading ? cameraRise(c, focus, heading, (x, z) => { const top = roofAt(x, z, WORLD); return top && top + elevation(x, z); }) : 0; rise += (need - rise) * (need > rise ? .22 : .05);
     camera.position.set(c.x, c.y + rise, c.z);
+    // 很窄的地方（婆罗浮屠的廊，#778）：场景自己说镜头放哪里、看哪里；回传 null 就照平常
+    const own = built?.view?.(camera.position, focus, lift(), { yaw: cam.yaw, pitch, dist: cam.dist }, soar); if (own) { camera.lookAt(own.x, own.y, own.z); camera.updateMatrixWorld(); return; }
     // 镜头被挡得很近时往下看一点，人还在画面里
     const near = arm < cam.dist ? lift() - eyeLevel(arm) : 0; focus.y -= near; camera.lookAt(focus); focus.y += near;
     camera.updateMatrixWorld();
@@ -237,10 +240,11 @@ export function createRealm(cv, opts, { elevation, load }) {
     marker.material.opacity = .83 * Math.max(0, 1 - (tms - markerT) / 900);
     placeCamera();
     built?.update?.(tms, focus, camera); exits?.update(tms, camera, H);
+    if (built?.birds && tms - earAt > 1000) { earAt = tms; opts.birdsNear?.(built.birds, { day: .8, night: 0 }); } // 有鸟叫的林子（场景说 birds：多近 0–1）；用网站本来的合成鸟声
     air.keep(S.people);
     if (shown) people.update(tms, faceYaw, camera, H); // 地方载好才画：光照场景里的灯
   }
-  let last = 0;
+  let last = 0, earAt = 0;
   function frame(tms) {
     if (life.signal.aborted) return;
     requestAnimationFrame(frame);
