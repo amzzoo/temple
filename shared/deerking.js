@@ -13,7 +13,7 @@ export const bank = (x) => midstream(x) + RIVER.half;                           
 // ---- 五处故事：鹿、人站的地方。yaw：朝哪边，0 朝东，往北转为正（形体都朝 +x 做） ----
 const at = (x, off) => r2(bank(x) + off);
 export const DRINK = F({ x: -37.4, z: at(-37.4, .78), yaw: 1.95, crow: F({ x: -35.2, z: at(-35.2, 3.5) }) });
-export const STROLL = F({ x: r2(DRINK.x + Math.sin(DRINK.yaw) * 2), z: r2(DRINK.z + Math.cos(DRINK.yaw) * 2), r: 2 }); // 喝完水往右手边绕的一圈（scripts/deerking/clips.mjs 的 LOOP.R），这一圈里访客走不进去
+export const STROLL = F({ x: r2(DRINK.x - Math.sin(DRINK.yaw) * 2), z: r2(DRINK.z - Math.cos(DRINK.yaw) * 2), r: 2 }); // 喝完水往左手边绕（岸上）的一圈（scripts/deerking/clips.mjs 的 LOOP.R），这一圈里访客走不进去
 export const RESCUE = F({ x: -21, z: at(-21, -4.2), yaw: -.42, bed: -1.52, log: F({ x: -25.6, z: at(-25.6, -6.6), yaw: .3 }) });
 export const BOW = F({ x: -7.5, z: -14.4, yaw: -.12, man: F({ x: -5.25, z: -13.9, yaw: Math.PI - .1 }) });
 export const SLEEP = F({ x: 8.2, z: -9.0, yaw: Math.PI + .22 });
@@ -23,7 +23,7 @@ export const KING = F({ x: 30.4, z: -7.6, yaw: Math.PI, deer: F({ x: 23.0, z: -7
 // ---- 树、石 ----
 export const SHADE = F({ x: 11.8, z: -12.2, s: 1, r: 1.15 });                                 // 乌先在这棵树上看见王军：「烏在樹頭見王軍來」
 export const TREES = F([[-36.5, -4.5, .74], [-19.5, -1.5, .60], [21.5, 5.5, .66]].map(([x, z, s]) => F({ x, z, s, r: r2(.8 * s) })));
-export const STONES = F([[-41.2, -23.6, .45], [-29.6, -22.2, .75], [-12.8, -20.2, .5], [2.0, -17.6, .7], [18.2, -15.6, .55], [-27.5, 4.6, .6], [29, 5.4, .7]].map(([x, z, r]) => F({ x, z, r })));
+export const STONES = F([[-44.6, -25.2, .45], [-29.6, -22.2, .75], [-12.8, -20.2, .5], [2.0, -17.6, .7], [18.2, -15.6, .55], [-27.5, 4.6, .6], [29, 5.4, .7]].map(([x, z, r]) => F({ x, z, r })));
 // 冈前一排小山头（壁画下沿那一排）：[x, z, 半径, 高]。矮，从冈上看过去不挡故事
 export const KNOLLS = F([[-14.6, 2.6, 2.1, 2.2], [-11.4, 3.7, 1.6, 1.5], [-3.4, 2.2, 2.3, 2.4], [-.2, 3.6, 1.6, 1.5], [5.6, 2.8, 2.0, 2.0], [12.8, 2.2, 2.2, 2.3], [16.0, 3.4, 1.5, 1.4]].map(([x, z, r, h]) => F({ x, z, r, h })));
 
