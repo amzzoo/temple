@@ -8,7 +8,7 @@ import { RAIL } from './sukhavati-far.js';
 
 const { sin, cos, abs, max, min, PI, sqrt } = Math, ROOF = .85, RAFT = .7, GEM = .5, PANE = .35, SOFT = .1, V = (x, y, z) => new T.Vector3(x, y, z);
 export const TONE = { gold: 0xe9ae3a, pale: 0xf6dc9a, silver: 0xdfe6ec, lapis: 0x2f66b4, teal: 0x2f9a94, crystal: 0xb4e2e2, shell: 0xf8ecd8, ruby: 0xc8402f, coral: 0xe0714e, agate: 0xd08a52, jade: 0x7fc29c, rose: 0xf0b6a6 };
-const t = TONE;
+export const t = TONE;
 // 七宝分色（经「亦以金、銀、琉璃、頗梨、車𤦲、赤珠、馬瑙而嚴飾之」；哪一处用哪一种是设计）：后殿金瓦赤柱，最重；北阁琉璃瓦，南阁赤珠瓦，角楼颇梨瓦
 export const SKIN = {
   hall: { roof: t.gold, hip: t.lapis, post: t.ruby, wall: 0x3c74a8, beam: t.teal, trim: t.gold, rail: t.silver },
@@ -142,7 +142,7 @@ export function seatBase() { const m = new Mould(), R = SEAT_R, n = 24; m.lathe(
 // 四柱宝幢、宝缦。盖底是金色的藻井：一圈一圈莲瓣往中间收，正中一颗发光的宝珠；边上垂下一串串珠
 export function canopy(low) {
   const m = new Mould(), p = THRONE.post * .71, H = THRONE.tent, n = low ? 32 : 64, R = p * 1.62, y = H - 2.6, N = low ? 8 : 14;
-  for (const [a, b] of SQ) { const x = a * p, z = b * p; m.lathe(x, 0, z, [[.52, 0, t.gold], [.50, .16, t.gold], [.40, .24, t.lapis], [.40, .42, t.lapis], [.46, .50, t.gold], [.30, .72, t.gold], [.20, .95, t.gold], [.19, 2.5, t.gold], [.19, H - 1.4, t.gold]], N, 1);
+  for (const [a, b] of SQ) { const x = a * p, z = b * p; m.lathe(x, 0, z, [[.52, 0, t.gold], [.50, .16, t.gold], [.40, .24, t.lapis], [.40, .42, t.lapis], [.46, .50, t.gold], [.30, .72, t.gold], [.21, .95, t.gold], [.20, 1.52, t.gold], [.30, 1.58, t.gold], [.31, 1.70, t.gold], [.20, 1.76, t.gold], [.20, 2.5, t.gold], [.19, H - 1.4, t.gold]], N, 1);
     // 细柱缠宝：一节一节，每节上下金箍、箍上一圈雕出来的小莲瓣，节身嵌着绕上去的宝珠
     const gems = [t.ruby, t.lapis, 0x2f8f6c, t.ruby, t.lapis, 0x2f8f6c, t.ruby], S = low ? 1 : 2; for (let i = 0; i < 7; i++) { const y0 = 2.9 + i * 1.34, c = gems[i], k = low ? 6 : 10; m.lathe(x, y0, z, [[.27, 0, c], [.29, .5, c], [.27, 1.0, c]], N, GEM); m.lathe(x, y0 - .30, z, [[.20, 0, t.gold], [.34, .06, t.gold], [.36, .13, t.gold], [.30, .18, t.gold], [.33, .24, t.gold], [.27, .31, t.gold]], N, 1);
       for (let q = 0; q < k; q++) for (const up of [1, -1]) { const w = (q + (up > 0 ? 0 : .5)) / k * TAU, d = PI / k * .86, Y = up > 0 ? y0 - .02 : y0 + 1.03, P = (a, r, h) => [x + cos(w + a) * r, Y + h * up, z + sin(w + a) * r]; m.tri(P(-d, .30, 0), P(d, .30, 0), P(0, .37, .13), rgb(t.gold), rgb(t.gold), rgb(t.pale), 1); m.tri(P(-d, .30, 0), P(0, .37, .13), P(0, .30, .27), rgb(t.gold), rgb(t.pale), rgb(t.gold), 1); m.tri(P(d, .30, 0), P(0, .30, .27), P(0, .37, .13), rgb(t.gold), rgb(t.gold), rgb(t.pale), 1); }

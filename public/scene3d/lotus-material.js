@@ -142,10 +142,10 @@ void main(){ FADE
   gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`;
 
 // part：四种花的名字、pod、leaf、great；place：AIRS 里的哪一个；air：那个景的算式（夜摩天、化乐天、龙宫要给）；flip：化乐天的倒影（同一个位置翻到地底下画）
-export function lotusMaterial(Tn, { part, place = 'traya', air = '', uniforms = {}, fade = null, flip = false, heart = null }) {
+export function lotusMaterial(Tn, { part, place = 'traya', air = '', uniforms = {}, fade = null, flip = false, heart = null, tones = TONES[part] }) {
   const great = part === 'great', mine = { ...uniforms, uStem: { value: part === 'leaf' ? .024 : .032 }, uHeart: heart ?? { value: new Tn.Vector3() } };
   mine.peek ??= { value: new Tn.Vector4(0, 0, 0, 0) }; mine.clock ??= { value: 0 }; if (place === 'sumeru') { mine.sunDir ??= { value: SUN }; mine.grainMap ??= { value: null }; } Object.assign(mine, fade?.uniforms);
-  const clocked = place === 'sumeru' ? '' : 'uniform float clock;', body = (part === 'leaf' ? LEAF : part === 'pod' ? POD : FLOWER(TONES[part], great, VEIN[part], part === 'utpala')).replace('FADE', `${fade?.frag.body ?? ''}\n  ${flip ? 'if(wpos.y<-.02) discard;' : `{ ${PEEK} }`}`);
+  const clocked = place === 'sumeru' ? '' : 'uniform float clock;', body = (part === 'leaf' ? LEAF : part === 'pod' ? POD : FLOWER(tones, great, VEIN[part], part === 'utpala')).replace('FADE', `${fade?.frag.body ?? ''}\n  ${flip ? 'if(wpos.y<-.02) discard;' : `{ ${PEEK} }`}`);
   const m = new Tn.ShaderMaterial({ uniforms: mine, side: Tn.DoubleSide, defines: { ...(part !== 'pod' && { OPENS: '' }), ...(flip && { FLIP: '' }), ...(fade && { HERO: '', ...fade.defines }) }, vertexShader: VERT(fade),
     fragmentShader: `#ifdef FLIP\n#define EYE vec3(cameraPosition.x,-cameraPosition.y,cameraPosition.z)\n#else\n#define EYE cameraPosition\n#endif\nvarying vec3 wpos,vN,vAxis; varying vec2 vU; varying vec4 vK; flat varying vec4 vL,vS; flat varying vec2 vT; uniform vec4 peek; uniform vec3 uHeart; ${fade?.frag.head ?? ''}${clocked}` + `${AIRS[place](air)}\n${JEWEL}${TREASURE}${BUMP}${COMMON}${PRESS[place] ? body.replace('veil(o,wpos)', `veil(o*vec3(${PRESS[place].map((v) => v.toFixed(3)).join()}),wpos)`) : body}`.replaceAll('cameraPosition', 'EYE') });
   m.name = `lotus-${part}${flip ? '-under' : ''}`; return m;
