@@ -26,10 +26,12 @@ export function bones() {
 }
 
 // ---------- 主干：七股拧着往上，股和股之间是深沟；几个树瘤；股脚往外撑成根 ----------
-const STRANDS = 7, KNOTS = [[.6, 2.5, .62, .2], [2.9, 3.5, .5, .17], [4.7, 1.75, .5, .15], [1.9, 5.3, .55, .15], [5.5, 6.1, .6, .16], [3.8, 7.6, .5, .13]];
+const STRANDS = 7, KNOTS = [[.6, 2.5, .56, .32], [2.9, 3.5, .46, .28], [4.7, 1.75, .46, .25], [1.9, 5.0, .5, .27], [5.5, 6.1, .6, .16], [3.8, 7.6, .5, .13]];
 const turn = (y) => .2 * y - .004 * y * y, trunkAt = (y) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const c = (a + b) / 2; flow(TRUNK, c)[1] < y ? a = c : b = c; } return flow(TRUNK, (a + b) / 2); };
-function skin(a, p) {
-  const y = p[1]; let f = a + turn(y); f += .16 * sin(f * 2 + 1) + .07 * sin(f * 3 - y * .3); const lobe = abs(sin(f * STRANDS / 2)) ** .62, fine = .5 + .5 * sin(f * STRANDS * 3 + sin(y * 1.7)), deep = mix(.42, .27, smooth(0, 9, y)), foot = exp(-y / .5) * .56 * lobe ** 1.6; let knot = 0;
+// 分枝的地方干鼓出来（也取自 B 版），大枝从鼓的地方顺着长出去，不是硬插上去的
+const FORKS = [[6.9, .34], [9.3, .24], [13.9, .22], [18.5, .2]], swell = (y) => FORKS.reduce((k, [f, h]) => k + h * exp(-(((y - f) / (y < f ? 1.5 : 1)) ** 2)), 1);
+function skin(a, at) {
+  const y = at[1], p = [at[0], y, at[2], at[3] * swell(y)]; let f = a + turn(y); f += .16 * sin(f * 2 + 1) + .07 * sin(f * 3 - y * .3); const lobe = abs(sin(f * STRANDS / 2)) ** .62, fine = .5 + .5 * sin(f * STRANDS * 3 + sin(y * 1.7)), deep = mix(.42, .27, smooth(0, 9, y)), foot = exp(-y / .5) * .56 * lobe ** 1.6; let knot = 0;
   for (const [ka, ky, w, h] of KNOTS) { const e = abs(((a - ka) % TAU + TAU + PI) % TAU - PI) * p[3]; knot += h * exp(-(e * e + (y - ky) ** 2) / (w * w * .5)) * (1 + .22 * cos(hypot(e, y - ky) * 26)); }
   return [min(p[3] * (1 - deep * (1 - lobe)) + fine * .02 * p[3] + foot + knot, FOOT - .02 - hypot(p[0], p[2])), mix(.12, 1, smooth(.02, .8, lobe)), f * STRANDS / TAU];
 }
@@ -42,7 +44,9 @@ function wood(low, B, hearts) {
   // 根脊：十一道，从地上一直爬到干的半腰，越高越贴、越往一边拧（骨架取自 Codex 的 B 版，experiments/783-h1）
   m.tag('roots', () => { const n = N(11, 7); for (let i = 0; i < n; i++) { const a = i / n * TAU + .12 * sin(i * 5), at = (r, y, k, w) => { const c = trunkAt(max(0, y)), q = smooth(0, 3, y); return [c[0] * q + cos(a - k) * r, y, c[2] * q + sin(a - k) * r, w]; }; limb(m, [at(2.05, -.06, -.05, .08), at(1.74, .26, 0, .27), at(1.26, 1.15, .17, .36), at(1.03, 2.4 + i % 4 * .42, .36, .25), at(.86, 4.7, .5, .05)], N(9, 4), N(7, 4), ink, .95); } });
   // 大枝：从干里斜着起，曲着往外
-  m.tag('limbs', () => { for (const [i, L] of B.limbs.entries()) { const P = L.path.map((p) => [...p]), c = trunkAt(P[0][1]); P[0][0] = c[0]; P[0][2] = c[2]; if (!L.t) P[0][1] = UNDER + .95 + (i % 3) * .5; for (const [k, p] of P.entries()) p[1] = max(p[1], UNDER + p[3] + (k ? .75 * ((i * .618 + k * .37) % 1) : 0)); const w = flow(P, .5), s = unit(cross(sub(P[2], P[1]).slice(0, 3), UP)), k = .62 * (i % 2 ? 1 : -1) * (1 - L.t * .14); P.splice(2, 0, [w[0] + s[0] * k, w[1] + .3 * sin(i * 2), w[2] + s[2] * k, w[3]]); L.path = P; limb(m, P, N(10, 5), N(8, 4), ink, .85); } });
+  m.tag('limbs', () => { for (const [i, L] of B.limbs.entries()) { const P = L.path.map((p) => [...p]), c = trunkAt(P[0][1]); P[0][0] = c[0]; P[0][2] = c[2]; if (!L.t) P[0][1] = UNDER + .95 + (i % 3) * .5; for (const [k, p] of P.entries()) p[1] = max(p[1], UNDER + p[3] + (k ? .75 * ((i * .618 + k * .37) % 1) : 0)); const w = flow(P, .5), s = unit(cross(sub(P[2], P[1]).slice(0, 3), UP)), k = .62 * (i % 2 ? 1 : -1) * (1 - L.t * .14); P.splice(2, 0, [w[0] + s[0] * k, w[1] + .3 * sin(i * 2), w[2] + s[2] * k, w[3]]);
+    const y0 = P[0][1], e = L.a, low0 = trunkAt(y0 - 1.5), w0 = P[0][3], R0 = c[3] * swell(y0), foot = [low0[0] + cos(e) * low0[3] * .5, y0 - 1.5, low0[2] + sin(e) * low0[3] * .5, w0 * .55]; // 枝脚贴着干往下淌一截，再从干边上弯出去
+    P[0] = [c[0] + cos(e) * R0 * .72, y0 - .35, c[2] + sin(e) * R0 * .72, w0 * .92]; L.path = P; limb(m, [foot, ...P], N(12, 6), N(8, 4), ink, .85); } });
   // 分枝：到每一团云的底下；小枝：再分到云边上
   m.tag('boughs', () => { const join = (P, t, j) => { const [x, y, z, r] = B.clouds[j], a = flow(P, t), e = [x, max(y - r * .3, UNDER + .2), z], q = mix(.5, .62, rnd()), o = [mix(a[0], e[0], q), mix(a[1], e[1], .22), mix(a[2], e[2], q)]; limb(m, [[...a.slice(0, 3), a[3] * .72], [...o, max(.05, a[3] * .5)], [...e, .042]], N(3, 2), N(5, 3), ink, .75); hearts[j] = e; };
     reseed(5); for (const L of B.limbs) for (const [j, q] of L.clouds) join(L.path, max(.3, q - .2), j); for (let j = B.clouds.length - 3; j < B.clouds.length; j++) join(TRUNK, .9, j); });
