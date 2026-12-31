@@ -6,7 +6,7 @@ import { Raw, face, stud } from './native-carve.js';
 const { sin, cos, PI } = Math;
 export const SEVEN = [0xe0a436, 0xc6d2e0, 0x1f5ca8, 0x1b7c72, 0xeadfce, 0x98343c, 0x8fcfe0], NEAR = [27, 7]; // SEVEN 同 yama-forms.js；这个高度以下刻细的：细档、中档
 const [GOLD, SILVER, LAPIS, TEAL, SHELL, RUBY, DIAMOND] = SEVEN, metal = (c) => c === GOLD || c === SILVER, ink = (c, lift = 1) => ({ c, s: metal(c) ? 1 : .5, lift }), g = ink(GOLD), up = (y, x = 0, z = 0) => ({ o: [x, y, z], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] });
-export const TONE = [0.83, 0.83]; // 整件乘多少（细、中），和原来的平均色对上：hero-tone.mjs 量
+export const TONE = [0.83, 0.795]; // 整件乘多少（细、中），和原来的平均色对上：hero-tone.mjs 量
 export const S = 52 / 18, BODY = 16.3 * .74 * S, SEG = BODY / 7, wide = (t) => 4.6 * (.98 - .4 * t + .16 * sin(t * PI * 1.15)); // 同原来的 horn：高 52 米，身子七节
 
 export function carve(low = false) {

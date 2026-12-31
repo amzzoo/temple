@@ -17,8 +17,8 @@ const faces = (made) => Object.values(made).reduce((n, p) => n + p.index.length 
 const wide = (parts, y0, y1) => { let r = 0; for (const p of parts) for (let i = 0; i < p.length; i += 3) if (p[i + 1] >= y0 && p[i + 1] <= y1) r = Math.max(r, Math.hypot(p[i], p[i + 2])); return r; };
 
 test('面数：近看是原来的 3 到 20 倍，中档在中间；数字都好好的', () => {
-  for (const [k, was, most] of [['PILLAR', 1472 + 1152 + 27 * 144, [61500, 20000]], ['PEAK', 9927, [80000, 19500]], ['SEA', null, [10200, 2830]]]) for (const [i, made] of MADE[k].entries()) {
-    const n = faces(made); assert.ok(n <= most[i], `${k} ${n}`); if (was) assert.ok(n > was * [3, 1.5][i] && n < was * 20, `${k} ${n / was}`);
+  for (const [k, was, most] of [['PILLAR', 1472 + 1152 + 27 * 144, [61500, 20000]], ['PEAK', 9927, [80000, 19500]], ['SEA', 590, [11700, 3500]]]) for (const [i, made] of MADE[k].entries()) {
+    const n = faces(made) + (k === 'SEA' ? made.rail.index.length : 0); assert.ok(n <= most[i], `${k} ${n}`); /* 一段宝阶有四间栏楯；原来一段 590 面 */ assert.ok(n > was * [3, 1.5][i] && n < was * 20, `${k} ${n / was}`);
     for (const p of Object.values(made)) { const v = p.position.length / 3; assert.equal(p.normal.length, v * 3); assert.equal(p.color.length, v * 3); assert.equal((p.shine ?? p.uv).length, p.shine ? v : v * 2); for (const a of Object.values(p)) assert.ok(a.every(Number.isFinite)); assert.ok(p.index.every((q) => q < v)); for (let q = 0; q < v; q++) assert.ok(Math.hypot(...p.normal.subarray(q * 3, q * 3 + 3)) > 32000); }
   }
 });
@@ -58,7 +58,7 @@ test('装起来：用场景自己的材质，换上的段数对，收掉以后�
   const olds = ['pillars', 'strings', 'kiosks'].map((n) => was(n)), P = pillars({ at: PILLAR_AT, was: () => olds }), kit = await P.load({ tier: 'mid', slots: 1, uniforms, away }); assert.equal(P.spots.length, 4); assert.equal(kit.meshes.length, 3); kit.place([]); assert.ok(kit.meshes.every((m) => !m.visible)); assert.equal(olds[0].material, mat);
   kit.place([P.spots[2]]); const M = new T.Matrix4(); for (const m of kit.meshes) { assert.ok(m.visible && m.count === 1); m.getMatrixAt(0, M); const o = new T.Vector3().setFromMatrixPosition(M), [cx, cy, cz, hx, hy, hz] = P.spots[2].boxes[0]; assert.ok(Math.abs(o.x - cx) < hx && Math.abs(o.y - cy) < hy && Math.abs(o.z - cz) < hz); assert.equal(m.material.uniforms.clock, mat.uniforms.clock, '时钟和原来的共用'); assert.ok(m.material.defines.HERO === ''); } assert.notEqual(olds[0].material, mat); kit.dispose(); assert.equal(olds[0].material, mat);
   const one = Object.assign(new T.Mesh(new T.BoxGeometry(), mat), { name: 'horn' }), H = horn({ at: { x: HORN.x, y: LANDS.peak.y, z: HORN.z }, was: () => [one] }), k = await H.load({ tier: 'mid', slots: 1, uniforms, away }); k.place(H.spots); assert.equal(k.meshes.length, 1); assert.equal(H.saves(), 12); k.dispose();
-  const s = STAIR.load({ made: MADE.SEA[1], material: mat, was: [was('stair-rail', 156)], slots: 4, uniforms }); s.place(STAIR.spots().slice(0, 4)); assert.deepEqual(s.meshes.map((m) => m.count), [4, 14]); assert.ok(s.meshes.every((m) => m.instanceColor)); s.dispose(); assert.ok(native);
+  const s = STAIR.load({ made: MADE.SEA[1], material: mat, cut: mat, was: [was('stair-rail', 156)], slots: 4, uniforms }); s.place(STAIR.spots().slice(0, 4)); assert.deepEqual(s.meshes.map((m) => m.count), [4, 14]); assert.ok(s.meshes.every((m) => m.instanceColor)); const c = s.meshes[0].instanceColor.array[0]; assert.ok(c > .8 && c <= 1); assert.equal(s.meshes[1].instanceColor.array[0], 1); s.dispose(); assert.ok(native);
 });
 
 test('下载小：三件加起来不到 30 KB；兜率天的手机不登记宝柱（面数已经满了）', () => {

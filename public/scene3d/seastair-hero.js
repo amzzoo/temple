@@ -14,4 +14,7 @@ const place = { // 级面要平，照比例拉高；栏楯的柱子要直、高�
   rail: ({ at: [y, z, d], rails }) => rails.map((x) => new T.Matrix4().set(1, 0, 0, x, 0, 1, (d - DROP) / LONG, y + .02, 0, 0, 1, z, 0, 0, 0, 1)),
 };
 spots.parts = () => place;
-export const load = ({ made, material, was, slots, uniforms }) => native({ parts: [{ name: 'sea-steps', made: made.steps, max: slots, at: place.steps, material, tint: true }, { name: 'sea-rail', made: made.rail, max: slots * 4, at: place.rail, material, tint: true }], was, uniforms });
+// 龙宫的材质照每一件的原点把明暗差开一点（naga-water.js 的 vC）；阶身是一整条、原点在零，所以贴上去的几段补回同一个明暗
+const even = ({ at: [, z] }) => { const s = Math.sin(z * 78.2) * 43.7; return .88 / (.88 + .2 * (s - Math.floor(s))); };
+// cut：挡在镜头和人之间的那一间会打成网点（同原来的栏楯）
+export const load = ({ made, material, cut, was, slots, uniforms }) => native({ parts: [{ name: 'sea-steps', made: made.steps, max: slots, at: place.steps, material, tint: true, dye: even }, { name: 'sea-rail', made: made.rail, max: slots * 4, at: place.rail, material: cut, tint: true }], was, uniforms });
