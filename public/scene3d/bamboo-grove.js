@@ -1,6 +1,6 @@
 // 竹林精舍的画面（amzzoo/temple#511）：照 V6 原型 bambooScene()（experiment/78-hybrid-rendering 的 v6.html）移植。
 // 可走范围、池、亭柱、佛座、门柱是 WORLD 的障碍（shared/bamboo.js，和服务器同一份）；这里只画不挡路的部分：
-//   两侧和南北的密竹林（在可走范围外）、中轴小径、池边踏石、池间小桥、禅修场的地面、三座亭的平台和屋顶、山门横梁、禅修场两旁的树干。
+//   两侧和南北的密竹林（在可走范围外）、中轴小径、池边踏石、池间小桥、禅修场的地面、两座亭和西边讲堂的平台和屋顶、山门横梁、禅修场两旁的树干。
 //   竹叶和树冠不在这里合并：见 groveFoliage()（#74：都要有贴图）。
 // 回传一组 { geometry, c }：c 是那一块的中心，temple.js 照 20 米一格分开合并，镜头看不到的格子整块不画。
 import * as THREE from '../vendor/three.module.min.js';
@@ -96,6 +96,25 @@ function pavilionTop() {
   ]);
 }
 
+// 讲堂（西边原来那座亭）：《十诵律》卷34 给孤独长者在竹园看到「講堂」。只记了名字，样子是设计：
+// 同样的平台和四根柱子（不改可走范围），草顶双坡长屋脊，北面檐下一道木格，地上几行草席和一方低法座（走得上去）。
+function lectureHall() {
+  const [ax, az] = POST, w = ax * 2 + 2.6, eave = 3.35, ridge = 5.7, run = az + 1.5, slope = Math.atan2(ridge - eave, run), len = Math.hypot(run, ridge - eave), thatch = [0xb39455, 0xa68a4f, 0xbc9e5e];
+  const ps = [boxAt(10, 0.36, 7, C.sand2, { y: 0.18 }), boxAt(w - 1.4, 0.22, 0.26, C.wood, { y: 3.45, z: -az }), boxAt(w - 1.4, 0.22, 0.26, C.wood, { y: 3.45, z: az }), boxAt(w + 0.2, 0.2, 0.28, C.wood, { y: ridge + 0.1 })];
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 4; k++) { const t = (k + 0.5) / 4; ps.push(boxAt(w - k * 0.08, 0.14, len / 4 + 0.12, thatch[k % 3], { y: eave + (ridge - eave) * t + k * 0.012, z: s * run * (1 - t), rx: s * slope })); }
+    // 两头的山墙：大梁以上一层层收窄的木板
+    for (let k = 0; k < 4; k++) ps.push(boxAt(0.14, (ridge - 3.55) / 4, 2 * run * (1 - (k + 0.8) / 4.6), k % 2 ? C.wood : C.red, { x: s * ax, y: 3.55 + (ridge - 3.55) * (k + 0.5) / 4 }));
+    ps.push(boxAt(0.26, 0.22, az * 2, C.wood, { x: s * ax, y: 3.45 }));
+  }
+  // 北面檐下的木格（在人头顶上）
+  for (const y of [2.45, 3.0]) ps.push(boxAt(ax * 2, 0.1, 0.1, C.wood, { y, z: -az }));
+  for (let x = -ax + 0.5; x < ax; x += 0.5) ps.push(boxAt(0.07, 1.1, 0.07, C.wood, { x, y: 2.85, z: -az }));
+  ps.push(boxAt(2.2, 0.14, 1.1, C.wood, { y: 0.43, z: -1.9 }), boxAt(1.9, 0.05, 0.9, 0xc9a24a, { y: 0.52, z: -1.9 }));
+  for (let row = 0; row < 3; row++) for (const x of [-2.7, -0.9, 0.9, 2.7]) ps.push(boxAt(1.1, 0.04, 0.8, 0x9c8a55, { x, y: 0.38, z: -0.5 + row * 1.25 }));
+  return merge(ps);
+}
+
 export function grove(world, { density = 1 } = {}) {
   if (!world?.blocks?.pondW) return [];   // 只有照原型的竹林精舍才画（#511）
   const out = [], rand = seeded(GROVE_SEED + 1);
@@ -120,7 +139,7 @@ export function grove(world, { density = 1 } = {}) {
   const bridge = [boxAt(6, 0.48, 5, C.wood, { y: 0.24 })];
   for (let k = -2; k <= 2; k++) bridge.push(boxAt(5.8, 0.08, 0.66, C.sand2, { y: 0.51, z: k * 0.85 }));
   out.push({ geometry: merge(bridge), c: { x: 0, z: 13 } });
-  for (const p of Object.values(PAVILIONS)) out.push({ geometry: pavilionTop(), c: p });
+  for (const [k, p] of Object.entries(PAVILIONS)) out.push({ geometry: k === 'W' ? lectureHall() : pavilionTop(), c: p });
   // 南山门：两根门柱（WORLD 的障碍）上面的横梁、檐
   // 高度跟 temple.js 的门柱（柱头 6.5 米）：横梁要高过到达点的镜头
   out.push({ geometry: merge([boxAt(7, 0.48, 1.0, C.red, { y: 6.7 }), boxAt(7.6, 0.42, 1.5, C.sand, { y: 7.15 }), boxAt(6.4, 0.2, 1.2, C.red, { y: 7.45 })]), c: { x: 0, z: GATE_Z } });
