@@ -20,7 +20,7 @@ const flower = (m, f, r, jewel, n, low, petal = 'bright') => m.at(f, () => { if 
 function banner(low) {
   const m = raw('banner', low), g = ink('bright'), n = low ? 8 : 18;
   m.at({ o: [0, 0, 0], x: [.47, 0, 0], y: [0, .86, 0], z: [0, 0, .47] }, () => m.tag('foot', () => { // 脚：原来是一块方墩，占的地方一样大
-    m.sweep(new Profile(.48, 0, ink('deep')).to(.5, .03).to(.5, .07).to(.45, .1, ink('lapis')).to(.45, .19).to(.49, .21, g).to(.49, .25).to(.42, .29).to(.2, .32).to(.14, .36), circle(low ? 12 : 24));
+    m.sweep(new Profile(.48, 0, ink('deep')).to(.5, .03).to(.5, .07).to(.45, .1, ink('lapis', .7)).to(.45, .19).to(.49, .21, g).to(.49, .25).to(.42, .29).to(.2, .32).to(.14, .36), circle(low ? 12 : 24));
     for (const [k, r0, y0, L, lean, key, t] of [[10, .2, .34, .26, 1.0, 'shell', 0], [10, .16, .36, .27, .62, 'coral', .5], [8, .11, .38, .26, .3, 'shell', 0]]) for (let i = 0; i < k; i++) m.at(face((i + t) / k * TAU, r0, y0, 1, lean), () => m.petal({ w: .088, L, curl: .05, cup: .3, belly: .035, ink: ink(key), rim: g, nu: low ? 2 : 4, nv: low ? 2 : 4 }));
     if (!low) for (let i = 0; i < 12; i++) m.at(stud(i / 12 * TAU, .45, .145), () => (i % 2 ? m.ball(.02, ink('pearl'), 5, 2) : m.gem({ rx: .045, ry: .032, h: .025, c: C[['coral', 'aqua', 'crystal'][i / 2 % 3]], n: 6, dome: 1, gold: g })));
   }));
@@ -32,7 +32,7 @@ function banner(low) {
   // 左右、前后的弯照原来那一幅，换的时候轮廓不跳
   const W = .4, top = 4.82, cut = [4.82, 3.85, 2.88, 1.92], cx = (y) => .125 * cos((y - 4.2) / 1.46 * PI), z = (x, y) => .152 + .1 * cos((y - 2.74) / 1.12 * PI) + .02 * cos(x * 4) + .009 * sin(x * 24 + y * 1.6) * smooth(4.8, 4, y), slope = (x, y) => (z(x, y + .02) - z(x, y - .02)) / .04;
   m.tag('cloth', () => { for (let i = 0; i < 3; i++) { const y0 = cut[i] - .05, y1 = cut[i + 1] + .05, nx = low ? 2 : 8, ny = low ? 3 : 7; for (const s of [-1, 1]) {
-    m.sheet(nx, ny, (u, v) => { const x = mix(-W + .055, W - .055, u) * s, y = mix(y0, y1, v); return { p: [cx(y) + x, y, z(x, y) + s * .006], n: [-(z(x + .01, y) - z(x - .01, y)) / .02 * s, -slope(x, y) * s, s], uv: [(top - y) / (2 * W * 1024 / 160), .06 + .88 * (s > 0 ? u : 1 - u)], ao: .85 + .15 * cos(x * 24 + y * 1.6) }; }, { ink: ink('silk', 1.05, DRAGON) });
+    m.sheet(nx, ny, (u, v) => { const x = mix(-W + .055, W - .055, u) * s, y = mix(y0, y1, v); return { p: [cx(y) + x, y, z(x, y) + s * .006], n: [-(z(x + .01, y) - z(x - .01, y)) / .02 * s, -slope(x, y) * s, s], uv: [(top - y) / (2 * W * 1024 / 160), .06 + .88 * (s > 0 ? u : 1 - u)], ao: .85 + .15 * cos(x * 24 + y * 1.6) }; }, { ink: ink('silk', 1.2, DRAGON) });
     for (const e of [-1, 1]) m.sheet(1, ny, (u, v) => { const x = e * mix(W - .06, W + .01, u), y = mix(y0, y1, v); return { p: [cx(y) + x, y, z(x, y) + s * .012], n: [0, -slope(x, y) * s, s] }; }, { ink: g }); } } });
   m.tag('bars', () => cut.forEach((y, i) => { const h = i === 0 || i === 3 ? .045 : .056, c = z(0, y), o = cx(y), q = low ? [[.6, 1], [-.6, 1], [-.6, -1], [.6, -1]] : [[1, .5], [.6, 1], [-.6, 1], [-1, .5], [-1, -.5], [-.6, -1], [.6, -1], [1, -.5]]; m.sheet(q.length, 1, (u, v) => { const [a, b] = q[Math.round(u * q.length) % q.length]; return { p: [o + mix(-W - .04, W + .04, v), y + b * h, c + a * .034], n: [0, b, a] }; }, { ink: g, wrap: true });
     for (const s of low ? [1] : [-1, 1]) for (let k = 0; k < 5; k++) { if (low && k % 2) continue; m.at({ o: [o + (k - 2) * .165, y, c + s * .034], x: [s, 0, 0], y: [0, 0, s], z: [0, -1, 0] }, () => (k % 2 ? m.ball(.02, ink('pearl'), 6, 3) : m.gem({ rx: .044, ry: .03, h: .024, c: C[['lapis', 'aqua', 'lapis'][k / 2]], n: 8, dome: low ? 1 : 2, gold: ink('gold') }))); }
@@ -44,7 +44,7 @@ function banner(low) {
   // 宝盖：扁圆的一顶，顶上叠莲，檐下一圈垂幔、珠串
   const oval = (y) => ({ o: [0, y, .03], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, .5] }), at = (a, r) => [cos(a) * r, sin(a) * r * .5 + .03];
   m.tag('canopy', () => {
-    m.at(oval(0), () => m.sweep(new Profile(.5, 4.93, ink('silk')).to(.54, 4.94, g).to(.6, 4.96).to(.61, 5.0).to(.58, 5.03).to(.55, 5.05, ink('lapis')).to(.53, 5.13).to(.56, 5.15, g).to(.56, 5.18).to(.4, 5.25, ink('coral', .95)).to(.24, 5.36).to(.13, 5.42, g), circle(low ? 14 : 28)).sheet(low ? 14 : 20, 1, (u, v) => ({ p: [cos(u * TAU) * .5 * (1 - v), 4.93, sin(u * TAU) * .5 * (1 - v)], n: [0, -1, 0] }), { ink: ink('silk', .8) }));
+    m.at(oval(0), () => m.sweep(new Profile(.5, 4.93, ink('silk')).to(.54, 4.94, g).to(.6, 4.96).to(.61, 5.0).to(.58, 5.03).to(.55, 5.05, ink('lapis', .7)).to(.53, 5.13).to(.56, 5.15, g).to(.56, 5.18).to(.4, 5.25, ink('coral', .95)).to(.24, 5.36).to(.13, 5.42, g), circle(low ? 14 : 28)).sheet(low ? 14 : 20, 1, (u, v) => ({ p: [cos(u * TAU) * .5 * (1 - v), 4.93, sin(u * TAU) * .5 * (1 - v)], n: [0, -1, 0] }), { ink: ink('silk', .8) }));
     const k = low ? 10 : 16; for (let i = 0; i < k; i++) { const a = (i + .5) / k * TAU, [x, d] = at(a, .565), w = .565 * TAU / k * .5 * (abs(sin(a)) * .9 + .55), tx = -sin(a), tz = cos(a) * .5, l = Math.hypot(tx, tz); m.at({ o: [x, 4.95, d], x: [tx / l, 0, tz / l], y: [0, -1, 0], z: [-tz / l, 0, tx / l].map((e) => -e) }, () => m.petal({ w, L: .17, curl: .02, belly: .02, cup: .15, ink: ink(['silk', 'aqua', 'bright'][i % 3], 1.05), rim: g, nu: low ? 2 : 4, nv: low ? 2 : 3 })); if (!low) { const [x1, d1] = at(i / k * TAU, .55); m.at({ o: [x1, 5.09, d1], x: [-sin(i / k * TAU), 0, cos(i / k * TAU)], y: [cos(i / k * TAU), 0, sin(i / k * TAU)], z: [0, -1, 0] }, () => m.ball(.022, ink(i % 2 ? 'pearl' : 'coral'), 6, 3)); } }
     const s = low ? 6 : 10; for (let i = 0; i < s; i++) { const a = (i + .5) / s * TAU, [x, d] = at(a, .5), L = .2 + .07 * (i % 2); beads(m, (t) => [x, 4.93 - t * L, d], low ? 3 : 6, .018, low); drop(m, x, 4.93 - L - .03, d, .03, i % 2 ? 'aqua' : 'coral', low); }
   });
@@ -59,7 +59,7 @@ function banner(low) {
 // 一座：莲台、束腰、靠背的框。原点在莲台正中、台面上；朝 +x。五座共用一份，坐垫、靠背上的莲一座一色，在 row 里
 const ARCH = (t, k = 0) => [-.82, .62 + sin(t) * (.952 + k), cos(t) * (.56 + k)];
 function seat(low) {
-  const m = raw('seat', low), g = ink('gold'), n = low ? 14 : 24;
+  const m = raw('seat', low), g = ink('gold', .84), n = low ? 14 : 24;
   m.tag('dais', () => {
     m.sweep(new Profile(.78, 0, g).to(.8, .015).to(.8, .05).to(.77, .07).to(.72, .1).to(.575, .16).to(.57, .165, ink('navy', 1.2)).to(.565, .31).to(.62, .33, g).to(.6, .37).to(.8, .465).to(.9, .475, ink('shell')).to(.92, .497).to(.905, .515, g).to(.89, .52).to(.7, .52), circle(n));
     for (const [k, r0, y0, L, lean, key, w, t] of [[14, .57, .175, .2, .32, 'gold', .12, 0], [14, .62, .345, .31, 1.12, 'shell', .135, 0], [14, .6, .35, .29, .98, 'aqua', .12, .5]]) for (let i = 0; i < k; i++) { const f = key === 'gold', a = (i + t) / k * TAU; m.at(f ? hang(a, r0, y0, lean) : face(a, r0, y0, 1, lean), () => m.petal({ w, L, curl: f ? -.01 : .04, cup: f ? .1 : .25, belly: f ? .02 : .03, ink: ink(key), rim: f ? null : g, nu: low || key !== 'shell' ? 2 : 4, nv: low ? 2 : f ? 4 : 3 })); }
@@ -79,14 +79,15 @@ function seat(low) {
 // 一排的台，和一座一色的坐垫、莲。high：外排，台高一级
 export const HUES = { high: ['coral', 'aqua', 'lapis', 'jade', 'agate'], low: ['aqua', 'rose', 'jade', 'coral', 'lapis'] }, MARKS = ['aqua', 'gold', 'coral', 'crystal', 'gold'], TOP = { high: .62, low: .26 }, HD = 5.8, GAP = 2.3; // 同 seatRow；test/hero-way.test.js 对着
 function row(kind, low) {
-  const m = raw('row', low), g = ink('gold'), Y = TOP[kind], X = 1.38, high = kind === 'high', navy = ink('navy', 1.3);
+  const m = raw('row', low), g = ink('gold', .84), Y = TOP[kind], X = 1.38, high = kind === 'high', navy = ink('navy', 1.3);
   m.tag('plinth', () => {
     const wall = (y0, y1, x, d, k, w = 0) => { for (const s of [-1, 1]) { m.sheet(low ? 1 : 8, 1, (u, v) => ({ p: [s * x, mix(y0, y1, v), mix(-d, d, u) * -s], n: [s, 0, 0], uv: [u * w * d / x, v] }), { ink: k }); m.sheet(low ? 1 : 2, 1, (u, v) => ({ p: [mix(-x, x, u) * s, mix(y0, y1, v), s * d], n: [0, 0, s], uv: [u * w, v] }), { ink: k }); } }; // w：花纹在短边重复几次
     const lid = (y, x0, x1, d0, d1, k) => { for (const s of [-1, 1]) { m.sheet(1, 1, (u, v) => ({ p: [s * mix(x0, x1, u), y, mix(-d1, d1, v)], n: [0, 1, 0] }), { ink: k }); m.sheet(1, 1, (u, v) => ({ p: [mix(-x0, x0, u), y, s * mix(d0, d1, v)], n: [0, 1, 0] }), { ink: k }); } }; // 一圈回字
-    const f = Y - .06, foot = high ? .07 : .035; wall(0, foot, X, HD, g); lid(foot, X - .02, X, HD - .02, HD, g); wall(foot, f, X - .02, HD - .02, ink('navy', 1.3, SCROLL), Math.max(.125, Math.round(2 * X / ((f - foot) * 1024 / 96) * 8) / 8));
+    const f = Y - .06, foot = high ? .07 : .035; wall(0, foot, X, HD, g); lid(foot, X - .02, X, HD - .02, HD, g); const mid = high ? .2 : f - foot, b0 = foot + (f - foot - mid) / 2; wall(b0, b0 + mid, X - .02, HD - .02, ink('navy', 1.3, SCROLL), Math.max(.125, Math.round(2 * X / (mid * 1024 / 96) * 8) / 8)); if (high) { wall(foot, b0, X - .02, HD - .02, navy); wall(b0 + mid, f, X - .02, HD - .02, navy); }
     for (const [y0, y1, o] of [[f, f + .015, .02], [f + .015, Y - .012, .025], [Y - .012, Y, .015]]) wall(y0, y1, X - .005 + o, HD - .005 + o, g);
     const E = [[X + .015, HD + .015], [X - .035, HD - .035], [X - .1, HD - .1], [X - .125, HD - .125]]; lid(Y, E[1][0], E[0][0], E[1][1], E[0][1], g); lid(Y, E[2][0], E[1][0], E[2][1], E[1][1], ink('lapis', 1.2)); lid(Y, E[3][0], E[2][0], E[3][1], E[2][1], ink('silver', .85)); // 面：金地，边上一道琉璃、一线银
-    m.sheet(low ? 1 : 2, low ? 1 : 10, (u, v) => ({ p: [mix(-E[3][0], E[3][0], u), Y, mix(-E[3][1], E[3][1], v)], n: [0, 1, 0] }), { ink: g });
+    const under = (x, z) => { const q = z - Math.round(max(-2, min(2, z / GAP))) * GAP, d = Math.hypot(x + .35, q), e = Math.hypot(max(0, abs(x - .98) - .1), max(0, abs(q) - .3)); return (1 - .62 * smooth(1.25, .72, d)) * (1 - .35 * smooth(.22, 0, e)); }; // 座下、几下的暗影
+    m.sheet(low ? 5 : 9, low ? 25 : 45, (u, v) => { const x = mix(-E[3][0], E[3][0], u), z = mix(-E[3][1], E[3][1], v); return { p: [x, Y, z], n: [0, 1, 0], ao: under(x, z) }; }, { ink: g });
     if (low) return;
     for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const z = ((i + .5) / 40 * 2 - 1) * HD; m.at({ o: [s * (X + .012), f + .03, z], x: [0, 0, s], y: [s, 0, 0], z: [0, 1, 0] }, () => (i % 2 ? m.ball(.014, ink('pearl'), 5, 2) : m.sweep(new Profile(.028, 0, ink(['coral', 'aqua', 'crystal', 'jade'][i / 2 % 4])).to(.018, .012).to(0, .014), circle(6)))); } // 台边一线七宝
   });

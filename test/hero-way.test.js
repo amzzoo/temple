@@ -14,7 +14,7 @@ const TWO = [false, true], KINDS = Object.keys(YB.KINDS), f = (g) => g.index.len
 const box = (p) => { const b = [9e9, 9e9, 9e9, -9e9, -9e9, -9e9]; for (let i = 0; i < p.length; i++) { b[i % 3] = Math.min(b[i % 3], p[i]); b[3 + i % 3] = Math.max(b[3 + i % 3], p[i]); } return b; }, near = (a, b, e, what) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= e, `${what} ${i}: ${v} ${b[i]}`));
 const banner = TWO.map((l) => NC.carve(l).banner), seats = TWO.map((l) => NC.seats(l)), gate = TWO.map((l) => YC.gate(l).gate), trees = TWO.map((l) => Object.fromEntries(KINDS.map((k) => [k, YC.tree(l, YH.plain(k))])));
 const mat = new T.ShaderMaterial({ uniforms: { clock: { value: 1 } }, vertexShader: 'void main(){}', fragmentShader: 'void main(){}' }), away = async (file, fn, ...a) => (await import(S3 + file))[fn](...a), was = () => [Object.assign(new T.InstancedMesh(new T.BoxGeometry(), mat, 4), { name: 'x' })];
-const N = NH.pieces({ mat: { solid: mat, thin: mat, cut: mat }, was }), Y = YH.pieces({ mat: { bark: mat, gem: mat }, was, trees: KINDS.map((kind, i) => ({ kind, x: i * 30, y: 2, z: 5, turn: 1, size: .95, bark: 0xd9a441 })), gates: GATES.map(([x, z]) => [x, elevation(x, z), z]) });
+const N = NH.pieces({ mat: { solid: mat, thin: mat, cut: mat }, was }), Y = YH.pieces({ mat: { bark: mat, gem: mat }, was, trees: KINDS.map((kind, i) => ({ kind, x: i * 30, y: 2, z: 5, turn: 1, k: .95, bark: 0xd9a441 })), gates: GATES.map(([x, z]) => [x, elevation(x, z), z]) });
 
 test('面数不超过登记的；数字都好好的', () => {
   for (const [i, tier] of ['hero', 'mid'].entries()) {
@@ -58,7 +58,7 @@ test('圈到的正好是那几件：幢幡、一排座和它的五张几、一�
 });
 
 test('装起来：换上几处就画几处，树干照自己的颜色，收掉以后不留东西', async () => {
-  const uniforms = heroUniforms(); for (const p of [...N, ...Y]) { const kit = await p.load({ tier: 'mid', slots: p.tiers.mid.slots, uniforms, away }); kit.place([]); assert.ok(kit.meshes.every((m) => !m.visible)); kit.place(p.spots.slice(0, p.tiers.mid.slots)); assert.ok(kit.meshes.some((m) => m.visible)); if (p.key === '宝铃树') { const on = kit.meshes.filter((m) => m.visible); assert.equal(on.length, 4); const a = on[0].instanceColor.array, c = new T.Color(0xd9a441); assert.ok(Math.abs(a[0] - c.r) + Math.abs(a[1] - c.g) + Math.abs(a[2] - c.b) < 1e-3); } if (p.key === '大殿的座') assert.deepEqual(kit.meshes.map((m) => m.count), [0, 2, 10, 10].map((n, i) => (i === 0 ? p.spots.slice(0, 2).filter((s) => s.row.high).length : i === 1 ? p.spots.slice(0, 2).filter((s) => !s.row.high).length : n))); kit.dispose(); }
+  const uniforms = heroUniforms(); for (const p of [...N, ...Y]) { const kit = await p.load({ tier: 'mid', slots: p.tiers.mid.slots, uniforms, away }); kit.place([]); assert.ok(kit.meshes.every((m) => !m.visible)); kit.place(p.spots.slice(0, p.tiers.mid.slots)); assert.ok(kit.meshes.some((m) => m.visible)); if (p.key === '宝铃树') { const on = kit.meshes.filter((m) => m.visible); assert.equal(on.length, 4); const m = new T.Matrix4(); on[0].getMatrixAt(0, m); assert.ok(Math.abs(new T.Vector3().setFromMatrixScale(m).y - .95) < 1e-6, '和原来那棵一样大'); const a = on[0].instanceColor.array, c = new T.Color(0xd9a441); assert.ok(Math.abs(a[0] - c.r) + Math.abs(a[1] - c.g) + Math.abs(a[2] - c.b) < 1e-3); } if (p.key === '大殿的座') assert.deepEqual(kit.meshes.map((m) => m.count), [0, 2, 10, 10].map((n, i) => (i === 0 ? p.spots.slice(0, 2).filter((s) => s.row.high).length : i === 1 ? p.spots.slice(0, 2).filter((s) => !s.row.high).length : n))); kit.dispose(); }
 });
 
 test('手机不登记；四件加起来下载不到 25 KB', () => {

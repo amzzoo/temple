@@ -88,7 +88,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   around(roam, 26, 4, 'play', (x, z) => z > 166 || Math.abs(x - pathX(z)) < 24 || PEAKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 5)); around(peak, 20, 4, 'pool', (x, z) => x > -24 && z > 20 || Math.abs(x - pathX(z)) < 20 && z < 0); around(high, 15, 4, 'shade', (x, z) => x > 8 || z > -118); around(high, 15, 4, 'clear', (x, z) => x < 40 || z > -118);
   const lod = lowPower ? 1 : 2, reach = lowPower ? 18 : 40, trees = [];
   for (const [k, list] of Object.entries(forest)) { const near = gemTree(k, lod), rough = gemTree(k, 0), rows = list.map(([x, y, z, , s]) => [x, y, z, rnd() * TAU, s]), bark = list.map((t) => t[3][0]), leaf = list.map((t) => t[3][1]);
-    rows.forEach(([x, y, z, turn, size], i) => trees.push({ kind: k, x, y, z, turn, size, bark: bark[i % bark.length] }));
+    rows.forEach(([x, y, z, turn, s], i) => trees.push({ kind: k, x, y, z, turn, k: s, bark: bark[i % bark.length] }));
     swaps.near(many('tree-trunk-' + k, near.wood, mat.bark, rows, bark), reach); swaps.far(many('tree-trunk-far-' + k, rough.wood, mat.bark, rows, bark), reach); swaps.near(many('tree-crown-' + k, near.crown, mat.leaf, rows, leaf), reach); swaps.far(many('tree-crown-far-' + k, rough.crown, mat.leaf, rows, leaf), reach); await fin.rest(); }
   // 二妙山上的四树林（「於彼山中有四樹林」），膩青影林里的殿舍放青光（「色如青雲」）；别的山头上几座楼阁
   seedAt(77); const wood = [], woodTint = [], homes = [];
