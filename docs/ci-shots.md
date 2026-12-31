@@ -54,7 +54,21 @@ node scripts/ci/send.mjs <名字> <清单.json> <放图的文件夹>
 
 ## 录短片
 
-（正在试，量好再写。）
+镜头单和本机那一套一样，写在 `ci/shots` 的 `scripts/video/scenes/<地图>.mjs`（栏位看 `scripts/video/README.md`）。清单写：
+
+```json
+{ "ref": "main", "looks": [{ "scene": "yama" }] }
+{ "ref": "main", "films": [{ "film": "scripts/video/scenes/yama.mjs" }] }
+```
+
+- 镜头单要先推到 `ci/shots`（`send.mjs` 只换清单）。
+- `looks`：走位小图，每段三格，再查镜头有没有穿过东西。龙宫太重，14 分钟还没完；那种用拍图的清单，每段头尾各拍一张小的。
+- `films`：1920×1080、30 格、无字、没有界面。每 30 格（`chunk`）一台机器，最多 10 台同时画，再用 ffmpeg 交叠、接成 `film-<名字>`；六宫格和正中一格在 `sheet-<名字>`，小，先看它。
+- 预设画大 1.5 倍再缩小（`scale`）、用 `swiftshader`。试过 `lavapipe` 画大 1.5 倍、2 倍再缩小，细线的点状锯齿都还在。
+- 接缝：每台多画一格，记录里印两台画同一格差多少（PSNR）。试的一段是 43–50，平常相邻两格约 30，看不出接缝。
+- 时间（忉利天南门，1080p 画大 1.5 倍）：`swiftshader` 一格 3.6–7 秒，`lavapipe` 约 1 秒；每台另要 1–1.5 分钟开机、载入。
+
+TIMES
 
 ## 改回私有以后
 
