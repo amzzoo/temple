@@ -108,7 +108,7 @@ export function carryPose(p, take = 1, sway = 0) {
 // 倒进缸里：t 秒，一共 POUR 秒；桶从身边提到缸口，左手托桶底
 export const POUR = 7;
 export function pourPose(p, t) {
-  const k = ease(.2, 1.9, t) * (1 - ease(5.2, POUR - .2, t)), tip = ease(1.9, 3.2, t) * (1 - ease(4.6, 5.6, t)), at = lerp3(SIDEWAYS, [-.03, 1.08, .40], k).map((v, i) => v + tip * [0, .02, .22][i]), m = rx(1.75 * tip), o = lean(p, 1.95 * k), r = grip(-1, at, mul_z(m), [-.35, .8, -.6], .95); r.pole = [-.9, -.1, -.5];
+  const k = ease(.2, 1.9, t) * (1 - ease(5.2, POUR - .2, t)), tip = ease(1.9, 3.2, t) * (1 - ease(4.6, 5.6, t)), at = lerp3(SIDEWAYS, [-.03, 1.06, .40], k).map((v, i) => v + tip * [0, -.16, .24][i]), m = rx(1.75 * tip), o = lean(p, 1.95 * k), r = grip(-1, at, mul_z(m), [-.35, .8, -.6], .95); r.pole = [-.9, -.1, -.5];
   const body = put(m, add(at, app(m, [0, -HANDLE, 0]))), under = add(add(at, app(m, [0, -HANDLE, 0])), app(m, [.09, .09, -.05])); o.armR = r; o.armL = blend(hang(1), { goal: add(under, [.03, .03, -.13]), hand: mul(rx(-1.35 + 1.0 * tip), ry(1.45)), pole: [.9, -.3, -.4], ...loose(1) }, k);
   const lip = add(at, app(m, [0, -HANDLE + .26, .12])), flow = ease(.45, .8, tip) * (1 - ease(4.3, 4.9, t)); o.head = mul(o.head ?? I3, rx(.14 * k));
   o.hold = { bucket: body, stream: put(flow > .02 ? [flow * 1.9, 0, 0, 0, -(lip[1] - .34), 0, 0, 0, flow * 1.9] : [0, 0, 0, 0, 0, 0, 0, 0, 0], lip) }; return o;
