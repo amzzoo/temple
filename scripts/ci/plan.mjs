@@ -1,7 +1,9 @@
 // 读清单 list.json，排成 GitHub 的 matrix：拍图一处一台机器；短片一个镜头切成几段，一段一台；looks 是短片的走位小图
-import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { execFileSync } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '../..'), list = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'list.json'), 'utf8')), ok = (v, re, what) => { if (!re.test(v)) throw new Error(`${what} 不对：${v}`); return v; };
-const common = (s, soft = 'lavapipe') => ({ ref: ok(s.ref || list.ref || process.env.GITHUB_SHA, /^\w[\w./-]*$/, 'ref'), gl: ok(s.gl || list.gl || soft, /^(swiftshader|llvmpipe|lavapipe)$/, 'gl') });
+// 分支名在这里就换成提交号：拍到一半分支更新了，后开的机器也还是拍同一版
+const pins = new Map(), pin = (ref) => { if (/^[0-9a-f]{7,40}$/.test(ref)) return ref; if (!pins.has(ref)) { let sha; try { sha = execFileSync('git', ['ls-remote', 'origin', `refs/heads/${ref}`], { cwd: root }).toString().slice(0, 40); } catch { console.log('查不到提交号，照分支名拍：' + ref); return ref; } /* 仓库改回私有以后这里没有钥匙 */ if (!sha) throw new Error('GitHub 上没有这个分支：' + ref); pins.set(ref, sha); console.log(ref, '=', sha); } return pins.get(ref); };
+const common = (s, soft = 'lavapipe') => ({ ref: pin(ok(s.ref || list.ref || process.env.GITHUB_SHA, /^\w[\w./-]*$/, 'ref')), gl: ok(s.gl || list.gl || soft, /^(swiftshader|llvmpipe|lavapipe)$/, 'gl') });
 const shots = (list.shots || []).map((s) => { const { ref, gl } = common(s, 'swiftshader'), name = ok(s.name || ok(s.map, /^[a-z]+$/, 'map'), /^[\w-]+$/, 'name'), { ref: _, ...job } = s; return { name, ref, gl, job: JSON.stringify({ ...job, name, gl }) }; });
 const parts = [], films = [], looks = (list.looks || []).map((f) => ({ name: ok(f.scene, /^[a-z]+$/, 'scene'), ...common(f) }));
 for (const f of list.films || []) {
