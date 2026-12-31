@@ -36,17 +36,17 @@ export function farthest(from, dir, maxD = 12, step = 0.25) {
 // ---------- 飞（#713、#788）：和魔兽一样，按着就飞、放开就停在空中 ----------
 // 键 → 升降。空格也是起飞；X、C 往下（Ctrl 会和浏览器的快捷键冲突，不用）。up、down 是手机上那两个按住的钮
 export const LIFT_KEYS = { Space: 1, up: 1, KeyX: -1, KeyC: -1, down: -1 };
-const AHEAD = 200, NEAR_END = 14, TURNS = [15, 30, 45, 60, 75, 88].map((d) => d * Math.PI / 180);
+const AHEAD = 200, NEAR_END = 14, TURNS = [15, 30, 45, 60, 75].map((d) => d * Math.PI / 180);
 const cm = (v) => Math.round(v * 100) / 100;
 const turn = (d, a) => ({ x: d.x * Math.cos(a) - d.z * Math.sin(a), z: d.x * Math.sin(a) + d.z * Math.cos(a) });
 const far = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
-// 从 from（{ x, z, h }）往 dir 飞，h 是要到的高度：前面 1 米以内就挡住的话，沿着边滑过去（偏最少的那个方向）。滑都滑不动是 null
+// 从 from（{ x, z, h }）往 dir 飞，h 是要到的高度：前面 1 米以内就挡住的话，沿着边滑过去（偏最少的那个方向）。正对着墙（要偏 75 度以上）、滑都滑不动是 null：停在墙前
 export function flyAhead(from, dir, h = from.h, sliding = false, w = WORLD) {
   const go = (d, m) => glide(from, { x: from.x + d.x * m, z: from.z + d.z * m, h }, w), run = go(dir, AHEAD);
   if (far(from, run) >= (sliding ? 4 : 1)) return { ...run, slide: false };
   for (const a of TURNS) {
     const best = [a, -a].map((s) => go(turn(dir, s), 6)).sort((p, q) => far(from, q) - far(from, p))[0];
-    if (far(from, best) >= 1.5) return { ...best, slide: true };
+    if (far(from, best) >= Math.max(1.5, far(from, run) / Math.cos(a) * 1.1 + .5)) return { ...best, slide: true };
   }
   return null;
 }

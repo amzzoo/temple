@@ -12,10 +12,11 @@ export function createFlights() {
       const c = flownAt(p, now);
       if (c.h === undefined) { all.delete(id); return null; }
       let f = all.get(id); const goal = Math.hypot(p.dx - c.x, p.dz - c.z) > .02 ? 1 : 0;
-      if (!f) all.set(id, f = { lean: goal, t: tms });
+      if (!f) all.set(id, f = { lean: goal, t: tms }); f.h = c.h;
       const dt = Math.min(.25, Math.max(0, tms - f.t) / 1000); f.t = tms; f.lean += (goal - f.lean) * (1 - Math.exp(-dt * 6));
       return { h: c.h, lean: f.lean };
     },
+    get: (id) => all.get(id)?.h || 0, // 给测试看：绝对高度，在地上是 0
     keep(ids) { for (const id of all.keys()) if (!ids.has(id)) all.delete(id); },
   };
 }

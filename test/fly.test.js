@@ -199,6 +199,7 @@ test('空格：点一下升到平常的高度；按住一直升，放开就停�
 test('撞墙：沿着边滑过去；按着空格就贴着墙升上去、过了墙顶接着往前；网络慢（来回 200 毫秒）也不弹回、停得住', () => {
   const b = browser({ x: 24, z: 145 }, 10); b.turn(.6); b.held.add('KeyW'); b.wait(2100); const c = b.at(); assert.ok(c.z > 129 && c.z < 132, JSON.stringify(c)); assert.ok(c.x < 13, `滑到 ${c.x}`); assert.ok(b.sent.length < 9, `${b.sent.length}`); console.log('滑墙 2 秒送', b.sent.length, '次');
   b.turn(0); b.held.add('Space'); b.wait(12000); assert.ok(b.at().h > 33 && b.at().z < 120, JSON.stringify(b.at())); b.held.clear(); b.pilot.step();
+  const f = browser({ x: 24, z: 145 }, 10); f.held.add('KeyW'); f.wait(4000); assert.ok(Math.abs(f.at().x - 24) < .1 && f.at().z < 131, `正对着墙：停住，不往旁边漂 ${JSON.stringify(f.at())}`);
   const s = browser(SOUTH, 40, 'trayastrimsa', 200); s.held.add('KeyA'); s.pilot.step(); s.wait(1500); let q = s.at(), back = 0; s.held.clear(); s.pilot.step(); s.wait(1500, () => { const n = s.at(); if (n.x > q.x + .02) back = Math.max(back, n.x - q.x); q = n; }); assert.ok(back < .05, `弹回 ${back} 米`); assert.ok(Math.hypot(s.at().x - s.real().x, s.at().z - s.real().z) < .02 && s.p.dx === s.me.dx);
 });
 test('walk.js：在空中走去哪里都是飞过去再落下；停下 = 停在空中；途中被挡住就 fail("wall")', async () => {

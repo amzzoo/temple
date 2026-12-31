@@ -22,13 +22,13 @@ export default async function ({ app, ev, send, until, shot, sleep, repo, args }
     const a = at().h; await hold('Space', 1500); await sleep(300); const b = at().h; await sleep(1500); ok(b > a + 6 && Math.abs(at().h - b) < .05, `按住 1.5 秒：${a} → ${b}，放开就停`);
     await hold('KeyX', 700); await sleep(1500); ok(at().h < b - 2, 'X 往下 ' + js());
     const h0 = at().h, r = JSON.parse(await ev(`(()=>{const r=document.querySelector('#scene').getBoundingClientRect();return JSON.stringify([r.x,r.y,r.width,r.height])})()`)), was = at(); await ev('__js.scene.debug.cam.yaw=1.57'); await sleep(400); await click(r[0] + r[2] * .5, r[1] + r[3] * .62); await sleep(2500); ok(at().h === h0 && Math.hypot(at().x - was.x, at().z - was.z) > 2, `点地面：${JSON.stringify(was)} → ${js()}`); await sleep(1500);
-    await put(24, 150, .5, 10); await hold('KeyW', 3500); ok(at().z > 129.5 && at().z < 132, '撞城墙：挡住、沿着滑 ' + js()); await shot('2-wall');
-    await down('KeyW'); await down('Space'); await sleep(5200); await up('Space'); await sleep(600); await up('KeyW'); await sleep(500); ok(at().z < 129 && at().h > 33, '按着空格升过墙顶 ' + js()); await shot('3-over');
+    await put(24, 150, .5, 10); await hold('KeyW', 1900); ok(at().z > 129.5 && at().z < 132, '撞城墙：挡住、沿着滑 ' + js()); await shot('2-wall');
+    await ev('__js.scene.debug.cam.yaw=0'); await down('KeyW'); await down('Space'); await sleep(5200); await up('Space'); await sleep(600); await up('KeyW'); await sleep(500); ok(at().z < 129 && at().h > 33, '按着空格升过墙顶 ' + js()); await shot('3-over');
     const q = await box('#bar [data-act="fly"]'); await click(q[0], q[1]); await sleep(300); say('降落中', js()); for (let i = 0; i < 40 && airborne(p(), room.now()); i++) await sleep(300); const w = at(); ok(w.h === undefined && Math.abs(await high() - groundAt(w.x, w.z, room.maps[p().map].world)) < .2, '点「降落」：落在 ' + js()); say('按钮', await label()); await sleep(800); await shot('4-landed');
-    await put(40, -20, 2.2, 30, .1, 12); say('楼边镜头高', await camY()); await shot('5-roofs'); await put(0, 60, 0, 60, .5, 12); await shot('6-high'); say('绘制', await ev('JSON.stringify(__js.scene.debug.stats())'));
+    await put(28, 0, Math.PI / 2, 12, .1, 12); say('贴着善法堂、镜头往里转：人高 12，镜头高', await camY()); await shot('5-roofs'); await put(0, 60, 0, 60, .5, 12); await shot('6-high'); say('绘制', await ev('JSON.stringify(__js.scene.debug.stats())'));
   }
   if (has('burst')) { // 按 W 往城墙飞、撞上、升过去、停、降
-    await put(24, 172, 0, undefined, .18, 9); const dir = process.env.BURST; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), log = []; let on = true; moves = 0;
+    await put(24, 155, 0, undefined, .18, 9); const dir = process.env.BURST; fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(), log = []; let on = true; moves = 0;
     const film = (async () => { for (let i = 0; on; i++) { const t = Date.now() - t0, { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 }); fs.writeFileSync(path.join(dir, `${String(i).padStart(3, '0')}-${String(t).padStart(5, '0')}.jpg`), Buffer.from(data, 'base64')); log.push([t, at()]); await sleep(60); } })();
     await sleep(300); await hold('Space', 80); await sleep(900); await down('KeyW'); await sleep(3000); await down('Space'); await sleep(4600); await up('Space'); await sleep(700); await up('KeyW'); await sleep(500); const q = await box('#bar [data-act="fly"]'); await click(q[0], q[1]); await sleep(1500); on = false; await film; say('连拍', log.length, '张，移动消息', moves, '次', JSON.stringify(log.filter((_, i) => i % 6 === 0)));
   }

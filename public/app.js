@@ -471,7 +471,7 @@ function land(then) { // 直着落；脚下不能站就先飞到最近能站的�
 let flyShown = null;
 function showFly() { // 按钮：飞 ⇄ 降落；手机上飞的时候多两个按住的钮
   const up = inAir(); if (up === flyShown) return; flyShown = up;
-  const b = $('#bar [data-act="fly"]'), s = b.querySelector('span'); s.dataset.i18n = up ? 'a_land' : 'a_fly'; s.textContent = t(s.dataset.i18n); b.classList.toggle('up', up);
+  const b = $('#bar [data-act="fly"]'), s = b.querySelector('span'); s.dataset.i18n = up ? 'a_land' : 'a_fly'; s.textContent = t(s.dataset.i18n); b.setAttribute('aria-label', s.textContent); b.title = s.textContent + (Cmd.keys.fly ? ` (${Cmd.keys.fly.toUpperCase()})` : ''); b.classList.toggle('up', up);
   document.body.classList.toggle('flying', up);
   if (!up) for (const k of ['up', 'down']) Steer.held.delete(k);
 }
@@ -1118,7 +1118,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-label]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.i18nLabel)));
   // 动作栏：角落显示快捷键；悬停显示名称、快捷键、斜杠命令（这种语言自己的别名优先，ARCHITECTURE §4）
   document.querySelectorAll('#bar button').forEach((b) => {
-    const a = b.dataset.act, k = Cmd.keys[a], name = t('a_' + a), sl = aliases(LANG, a)[0];
+    const a = b.dataset.act, k = Cmd.keys[a], name = t(a === 'fly' && flyShown ? 'a_land' : 'a_' + a), sl = aliases(LANG, a)[0];
     let kb = b.querySelector('.key'); if (!kb) { kb = document.createElement('b'); kb.className = 'key'; kb.setAttribute('aria-hidden', 'true'); b.prepend(kb); }
     kb.textContent = k ? k.toUpperCase() : '';
     b.setAttribute('aria-label', name);
