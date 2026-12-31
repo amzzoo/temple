@@ -1,2 +1,6 @@
 * text=auto eol=lf
 server/version.txt export-subst
+# 部署包（git archive）不带这三个文件夹：网站运行时不读（#722，见 docs/OPERATIONS.md「部署」）
+/docs export-ignore
+/art export-ignore
+/experiments export-ignore

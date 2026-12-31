@@ -9,10 +9,14 @@ import { CHI as foot, KONDO, KODO, KURA, PAGODA } from '../shared/toshodaiji.js'
 import { pillar, leaves, flight, base as plinth, C } from './toshodaiji-wood.js';
 
 const { PI, abs, sin, cos, sign, round: near } = Math, HALF = PI / 2, up = new T.Vector3(0, 0, 1);
-// 三手先：大斗，三跳，每跳一根顺墙的拱、一根朝外的；x 顺墙，z 朝外，y 从柱头算
+// 三手先：大斗，两跳平伸的拱，第三跳由斜着往外往下伸的尾垂木挑出来，上面再放斗、拱、斗，托着檐桁；x 顺墙，z 朝外，y 从柱头算
+// 三跳各出多少、尾垂木的斜度和伸出桁外多少，照奈文研年报 1997-I 第 21 页「唐招提寺金堂」断面图量（柱间 11 尺作比例）：0.47、0.93、1.65 米，斜 0.52，出桁外 0.27 米。
+// 图里柱头到桁比我们高约半米，这里没有动屋顶，各层压矮了一点【设计】。东塔（n=2）还是两跳平伸
+export const ODARUKI = { at: 1.65, y: .72, slope: .52, nose: 1.92, w: .21, h: .24 };
 export function reach3(low, red = 0xa34731, wood = 0x793d28, n = 3) {
   const b = new Batch(), arm = (l, h, d) => (low ? new T.BoxGeometry(l, h, d).translate(0, h / 2, 0) : slab([[-l / 2 + .17, 0], [l / 2 - .17, 0], [l / 2 - .05, .05], [l / 2, h * .62], [l / 2, h], [-l / 2, h], [-l / 2, h * .62], [-l / 2 + .05, .05]], d, .008)), dou = (x, y, z, w, h, c) => b.put(stack(low ? [[0, w * .38], [h, w / 2]] : [[0, w * .36], [h * .48, w / 2], [h, w / 2]]), c, place(x, y, z));
-  dou(0, -.02, 0, .63, .27, wood); for (let k = 0; k < n; k++) { const h = .31 + .362 * k, d = .55 * (k + 1), w = 1.16 + .4 * k, l = d + .36; b.put(arm(l, .2, .2), red, place(0, h - .10, d * .46, -HALF)); b.put(arm(w, .19, .2), wood, place(0, h + .03, d)); if (k) b.put(arm(w * .8, .19, .19), wood, place(0, h + .03, d - .55)); for (const f of [-1, 0, 1]) dou(f * (w / 2 - .136), h + .205, d, .262, .15, red); }
+  dou(0, -.02, 0, .63, .27, wood); for (let k = 0; k < 2; k++) { const h = .31 + .362 * k, step = n === 3 ? .465 : .55, d = step * (k + 1), w = 1.16 + .4 * k, l = d + .36; b.put(arm(l, .2, .2), red, place(0, h - .10, d * .46, -HALF)); b.put(arm(w, .19, .2), wood, place(0, h + .03, d)); if (k) b.put(arm(w * .8, .19, .19), wood, place(0, h + .03, d - step)); for (const f of [-1, 0, 1]) dou(f * (w / 2 - .136), h + .205, d, .262, .15, red); }
+  if (n === 3) { const o = ODARUKI, z = (o.nose + .5) / 2, tilt = Math.atan(o.slope), w = 1.6; b.put(bx(o.w, o.h, (o.nose - .5) / cos(tilt), low ? 0 : .012), wood, place(0, o.y + (o.at - z) * o.slope, z, 0, tilt)); dou(0, .80, o.at, .28, .17, red); b.put(arm(w, .18, .2), wood, place(0, .95, o.at)); for (const f of [-1, 0, 1]) dou(f * (w / 2 - .136), 1.115, o.at, .262, .17, red); }
   return shadeIn(b.build(), .08, .5);
 }
 
@@ -46,10 +50,11 @@ export function* hall(S, lecture) {
     const offset = lecture ? 1.92 : 2.43; box(0, B + .22, f * (z + offset), 2 * (x + offset), .22, .26, red); box(f * (x + offset), B + .22, 0, .26, .22, 2 * (z + offset), red); box(f * x, base + .44, 0, .16, .96, 2 * z, C.lime);
   } box(0, base + .44, -z, 2 * x, .96, .16, C.lime); box(0, base + .44, door, 2 * x, .96, .16, C.lime); box(0, base - .18, door, 2 * x, .37, .4, red); if (lecture) for (const f of [-1, 1]) { box(0, base + 1.42, f * (z - .1), 2 * x, 1.2, .1, C.lime); box(f * (x - .1), base + 1.42, 0, .1, 1.2, 2 * z, C.lime); } // 桁以上到屋面的小壁
   for (const a of X) box(a, base + .11, 0, .296, .426, 2 * z + .5, wood); for (const [m, l] of [[place(0, 0, z), k.bays], [place(0, 0, -z, PI), k.bays], [place(x, 0, 0, HALF), k.deep], [place(-x, 0, 0, -HALF), k.deep]]) S.at(m, () => { const E = edges(l); l.forEach((w, i) => { const a = (E[i] + E[i + 1]) / 2; box(a, base + .30, .02, .2, .56, .2, red); S.wood.put(stack([[0, .11], [.2, .17]]), wood, place(a, base + .56, .02)); }); }); yield;
-  // 支轮：从铺作里圈弯着往外上，一根根连成一圈，后面是白板
-  if (!lecture) for (const [m, l] of [[place(0, 0, z), x], [place(0, 0, -z, PI), x], [place(x, 0, 0, HALF), z], [place(-x, 0, 0, -HALF), z]]) { S.at(m, () => {
-    const at = (t) => [.30 + 1.2 * t, base + .36 + .98 * (1 - (1 - t) ** 1.7)], g = sheet((u, v) => { const [d, h] = at(v); return [(2 * u - 1) * (l + d), h + .05, d]; }, 1, low ? 2 : 4, [2 * l, 1.5], [0, -1, 1]); S.wall.put(g, C.lime, null, { wobble: 0 }); g.dispose();
-    const n = near(2 * l / (low ? .8 : .36)), p = low ? [0, 1] : [0, .3, .6, 1], a = p.map(at), form = slab([...a.map(([d, h]) => [d, h - .05]), ...a.reverse().map(([d, h]) => [d, h + .05])], .085, 0); for (let i = 0; i <= n; i++) S.wood.put(form, wood, place(-l + 2 * l * i / n, 0, 0, -HALF)); form.dispose(); }); yield; }
+  // 檐下：墙到第二跳是平的格子天井，第二跳上一根通长的拱连着各朵，再由弯的支轮往上接到檐桁（同一张断面图）；后面是白板
+  if (!lecture) for (const [m, l, open] of [[place(0, 0, z), x, true], [place(0, 0, -z, PI), x], [place(x, 0, 0, HALF), z], [place(-x, 0, 0, -HALF), z]]) { S.at(m, () => {
+    const c = base + 1.19, p = [[.04, c], [.95, c], ...(low ? [] : [[1.16, c + .04], [1.35, c + .13]]), [1.5, c + .27]], last = p.length - 1, g = sheet((u, v) => { const [d, h] = p[near(v * last)]; return [(2 * u - 1) * (l + d), h + .05, d]; }, 1, last, [2 * l, 1.5], [0, -1, 1]); S.wall.put(g, C.lime, null, { wobble: 0 }); g.dispose();
+    box(0, (open ? base + .3 + c + .06 : base + .9 + c + .06) / 2, 0, 2 * l, c + .06 - base - (open ? .3 : .9), .14, C.lime); box(0, base + 1.10, .93, 2 * (l + .93), .17, .18, wood); for (const d of low ? [.48] : [.34, .63]) box(0, c + .02, d, 2 * (l + d), .06, .06, wood);
+    const n = near(2 * l / (low ? .8 : .36)), form = slab([...p.map(([d, h]) => [d, h - .04]), ...[...p].reverse().map(([d, h]) => [d, h + .05])], .075, 0); for (let i = 0; i <= n; i++) S.wood.put(form, wood, place(-l + 2 * l * i / n, 0, 0, -HALF)); form.dispose(); }); yield; }
   // ---- 折上天井：里圈升起，四边斜着过渡；讲堂是平的 ----
   const ceiling = base + .86, drop = lecture ? 0 : .72; box(0, ceiling + .1, 0, 2 * x, .18, 2 * z, pale, null, 'wood', 0);
   if (!lecture) for (const f of [-1, 1]) { box(0, ceiling - .34, f * (z - .6), 2 * x, .071, 1.38, pale, new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), f * .54)); box(f * (x - .6), ceiling - .34, 0, 1.38, .071, 2 * z - 2.4, pale, new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -f * .54)); }

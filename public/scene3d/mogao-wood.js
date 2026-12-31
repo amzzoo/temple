@@ -36,8 +36,8 @@ export function eave(wood, tile, skin, c, low) {
   }
 }
 export function platforms(wood, stone, c45 = C45) { // 第 45 窟前的矮台：夯土包石边，三级踏步
-  const { z, y, edge, side, steps: s } = c45, w = edge + 50.4; stone.put(bx(w, y + .5, side * 2, .05), STONE, place(edge - w / 2, (y - .5) / 2, z)); for (let i = 0; i < 8; i++) stone.put(bx(.34, .15, 1, .03), 0xb39d7e, place(edge - .13, y - .07, z - side + .5 + i));
-  for (let i = 0; i < s.n; i++) { const d = (s.x1 - edge) / s.n, h = y * (s.n - i) / s.n; stone.put(bx(d + .06, h + .4, s.half * 2, .025), 0xa8937a, place(edge + d * (i + .5), h / 2 - .2 + .005, z, 0)); } for (const k of [-1, 1]) stone.put(bx(s.x1 - edge + .1, .5, .26, .04), 0x9d8a70, place((s.x1 + edge) / 2, .12, z + k * (s.half + .16), 0, 0, -.18));
+  const { z, y, edge, side, steps: s } = c45, w = edge + 50.4; stone.put(bx(w, y + .482, side * 2, .05), STONE, place(edge - w / 2, (y - .5) / 2 - .009, z)); /* 台面比窟里的地低 2 厘米弱，和地面叠着会闪 */ for (let i = 0; i < 8; i++) stone.put(bx(.34, .15, 1, .03), 0xb39d7e, place(edge - .13, y - .07, z - side + .5 + i));
+  for (let i = 0; i < s.n; i++) { const d = (s.x1 - edge) / s.n, h = y * (s.n - i) / s.n; stone.put(bx(d + .06, h + .4, s.half * 2, .025), 0xa8937a, place(edge + d * (i + .5), h / 2 - .2 - .007, z, 0)); } for (const k of [-1, 1]) stone.put(bx(s.x1 - edge + .1, .5, .26, .04), 0x9d8a70, place((s.x1 + edge) / 2, .12, z + k * (s.half + .16), 0, 0, -.18));
 }
 
 // ---------- 栈道 ----------

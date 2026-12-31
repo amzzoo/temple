@@ -47,13 +47,13 @@ const FRAG = `varying vec3 vP; varying vec4 vA, vB, vBody; varying float vFade; 
 float sole(vec4 foot){ vec2 d=(vP.xz-foot.xy)/vBody.z; vec2 q=vec2(d.x*vBody.y-d.y*vBody.x,d.x*vBody.x+d.y*vBody.y);
   float e=length(q/vec2(.09,.16)), up=foot.z*9.; return (1.-smoothstep(.45,1.5+up,e))/(1.+up*1.6)*exp(-9.*abs(vP.y-foot.w)); }
 void main(){
-  float size=vBody.z, sit=vBody.w, r=length(vP.xz)/size, near=exp(-abs(vP.y)*3.);
-  float dark=max(sole(vA),sole(vB))*max(0.,1.-sit), ring=exp(-r*r*mix(5.,3.6,sit))*(1.-smoothstep(.4,.72,r))*near;
+  float size=vBody.z, only=step(vBody.w,-.5), sit=max(0.,vBody.w), r=length(vP.xz)/size, near=exp(-abs(vP.y)*3.);
+  float dark=max(sole(vA),sole(vB))*max(0.,1.-sit), ring=exp(-r*r*mix(5.,3.6,sit))*(1.-smoothstep(.4,.72,r))*near*(1.-only);
   float a=1.-(1.-dark*.62)*(1.-ring*mix(.34,.6,sit));
   float h=0., thrown=0.; float k2=dot(light.xy,light.xy);
-  if(light.z>0.&&k2>.0001){ // 地面上这一点，被身上多高的地方挡住
+  if(only<.5&&light.z>0.&&k2>.0001){ // 地面上这一点，被身上多高的地方挡住
     float k=sqrt(k2); vec2 n=light.xy/k; h=(dot(vP.xz,n)/k+vP.y)/size; float w=abs(dot(vP.xz,vec2(-n.y,n.x)))/size;
-    float top=mix(1.76,.98,sit), blur=light.w*(.22+.78*clamp(h/top,0.,1.)), neck=smoothstep(.0,.12,abs(h-top+.42)), half_=mix(mix(.2,.25,clamp(h,0.,1.)),.40,sit); if(h>top-.42) half_=mix(.11,.165,smoothstep(top-.42,top-.24,h));
+    float top=mix(1.76,.98,sit), blur=light.w*(.22+.78*clamp(h/top,0.,1.)), slope=.04+blur*.7, half_=mix(mix(mix(.2,.25,clamp(h,0.,1.)),.40,sit),mix(.11,.165,smoothstep(top-.42,top-.24,h)),smoothstep(top-.42-slope,top-.42+slope,h)); // 肩到脖子慢慢收，不要一刀切断
     thrown=(1.-smoothstep(half_-blur*.7,half_+blur,w))*(1.-smoothstep(top-blur,top+blur*.6,h))*smoothstep(-.12,.1,h)*light.z*(1.-.45*clamp(h/top,0.,1.));
   }
   vec3 c=(1.-a*vFade*(1.-vec3(.2,.13,.1)))*(1.-thrown*vFade*(1.-shade)); gl_FragColor=vec4(c,1.);
@@ -94,7 +94,8 @@ export function createShadows() {
     },
     // yaw 朝向；feet：两只脚 [左右, 前后, 离地]，以人为准、单位米，不给就当站着；size 1 是 1.76 米高的人；sit 0 站着、1 坐着，拜下去更低可以大于 1；
     // y：站在这么高的一块平的东西上（座、台），不看场景的地面；level：场景没有说地面时用的高度
-    add(x, z, yaw, { feet = STANCE, size = 1, sit = 0, fade = 1, y = null, level = 0 } = {}) {
+    // press：只要 feet 那两小块贴地的暗（伏在地上的手、肘、膝），没有身边那一圈，也没有斜影
+    add(x, z, yaw, { feet = STANCE, size = 1, sit = 0, fade = 1, y = null, level = 0, press = false } = {}) {
       if (n === room) grow(n + 1);
       if (!ground) y ??= level;
       const base = y ?? footing(ground, x, z), f = y === null && flightAt(ground, x, z, 2.5), pad = y === null && padAt(ground, x, z), R = .72 * size, reach = light.z > 0 ? 2.05 * size * (1 - sit * .4) : 0, side = light.z > 0 ? .46 * size : 0;
@@ -109,7 +110,7 @@ export function createShadows() {
       }
       const S = Math.sin(yaw), C = Math.cos(yaw);
       for (let i = 0; i < 2; i++) { const [a, b, up] = feet[i], fx = a * C + b * S, fz = b * C - a * S; put(i ? 'footB' : 'footA', fx, fz, Math.max(0, up), y === null ? footing(ground, x + fx, z + fz) - base : 0); }
-      put('body', S, C, size, sit); n++;
+      put('body', S, C, size, press ? -1 : sit); n++;
     },
     end() {
       g.instanceCount = n; mesh.visible = n > 0;

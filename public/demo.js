@@ -99,7 +99,7 @@ export function startDemo(onMessage,{solo=false}={}) {
     send(m) {
       if(stopped)return;
       if (m.t === 'hello') {
-        const r = room.join(m.token);
+        const r = room.join(m.token, 0, m.go); // go：导航面板直接去（#788），演示只有两处
         if (r.error) return emit({ t: 'bye', reason: r.error });
         me = r.person.id;
         emit(room.snapshot(me)); send(r.events);
@@ -108,7 +108,7 @@ export function startDemo(onMessage,{solo=false}={}) {
         r.reply.forEach(emit);
         if (r.from) emit(room.snapshot(me));
       } else if (m.t === 'move' && me) {
-        const r = room.move(me, m.x, m.z, m.interruptWorship === true, m.visit, m.fly === true); // 礼拜中带旗标才中断（#246），和服务器一样
+        const r = room.move(me, m.x, m.z, m.interruptWorship === true, m.visit, m.fly === true && m); // 礼拜中带旗标才中断（#246），和服务器一样
         r.reply.forEach(emit); send(r.events);
       } else if (m.t === 'do' && me) {
         const r = room.act(me, m.a, m);

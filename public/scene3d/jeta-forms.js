@@ -163,7 +163,7 @@ export class Yard { // 五个桶；at 里面的坐标都是那一处自己的
   gate() { // 祇陀王子的门屋：两边砖墩，上面一层有房；东面有三个马蹄窗
     const d = (GATE.x1 - GATE.x0) / 2 - .3, h = GATE.half, o = h + 2.7, W = this.wood;
     for (const s of [-1, 1]) {
-      const a = Math.min(s * h, s * o), b = Math.max(s * h, s * o); this.brick.ink('brick', .82).slab(-d - .14, -.2, a, d + .14, .5, b, .06).ink('brick').slab(-d, .4, a, d, 3.5, b, .06).ink('brick', .9).slab(-d - .1, 3.3, a, d + .1, 3.62, b, .05, true);
+      const a = Math.min(s * h, s * o), b = Math.max(s * h, s * o); this.brick.ink('brick', .82).slab(-d - .152, -.2, a - .03, d + .152, .5, b + .03, .06).ink('brick').slab(-d, .4, a, d, 3.5, b, .06).ink('brick', .9).slab(-d - .1, 3.3, a - .015, d + .1, 3.62, b + .015, .05, true);
       for (const e of [-1, 1]) { this.at(e * d, 0, (a + b) / 2, e * PI / 2, (q) => { q.earth.ink('lime', .96).slab(-.85, .75, -.03, .85, 2.95, .06, .05); q.window(0, 1.35, .09, .8, 1); }); W.ink('darkWood', 1.2).slab(e * d - .14, 0, s * (h + .12) - .1, e * d + .14, 3.3, s * (h + .12) + .1, .04); }
     }
     for (const s of [-1, 1]) this.earth.ink('lime', 1.12).slab(-d + .3, .5, Math.min(s * h, s * (h - .03)), d - .3, 3.2, Math.max(s * h, s * (h - .03)), .01, true); // 门洞两边抹白灰，洞里亮一点
@@ -240,7 +240,7 @@ export class Yard { // 五个桶；at 里面的坐标都是那一处自己的
     for (let i = 0; i < 4; i++) { const o = i * .42, y = -.04 - i * .24; b.ink('oldBrick', .95 - .1 * i); for (const s of [-1, 1]) { const e = s * (x - o - .25), k = s * (z - o - .25); b.slab(e - .25, y - .5, -z + o, e + .25, y, z - o, .04).slab(-x + o, y - .5, k - .25, x - o, y, k + .25, .04); } }
     for (const s of [-1, 1]) { this.rail(-x + .15, s * (z - .15), x - .15, s * (z - .15), { h: .85, gap: 1.5 }); this.rail(s * (x - .15), -z + .15, s * (x - .15), z - .15, { h: .85, gap: 1.5 }); }
     const p = this.plain; for (let i = 0; i < 58; i++) { // 莲叶、莲花，浮在水面上
-      const a = i * 2.4, q = Math.sqrt((i + .5) / 58), e = (Math.cos(a) * q * .5 + Math.sign(Math.cos(a)) * .42) * (x - 2.4), k = Math.sin(a) * q * (z - 2.4), r = .3 + .34 * ((i * 7) % 11) / 11, y = -.655 + .012 * (i % 3);
+      const a = i * 2.4, q = Math.sqrt((i + .5) / 58), e = (Math.cos(a) * q * .5 + Math.sign(Math.cos(a)) * .42) * (x - 2.4), k = Math.sin(a) * q * (z - 2.4), r = .3 + .34 * ((i * 7) % 11) / 11, y = -.705 + .008 * (i % 3);
       p.ink([0x5f8a48, 0x769a4e, 0x4d7a48][i % 3], .9).skin(9, 1, (u, v) => { const t = a + .3 + u * 5.9; return [e + Math.cos(t) * r * v, y + .05 * v * v, k + Math.sin(t) * r * v]; });
       if (i % 4 === 0) { p.ink(0x5d7a3a).lathe(e, k + r * .5, [[.02, y - .1], [.02, y + .32]], 5); for (const [n, l, h, c] of [[7, .26, .12, i % 8 ? 0xf3b8c4 : 0xfdf3ea], [6, .18, .2, i % 8 ? 0xf8d3d6 : 0xfffaf0]]) for (let j = 0; j < n; j++) { const t = j / n * PI * 2, w = .36, A = (g, d, m) => [e + Math.cos(t + d) * g, y + .3 + m, k + r * .5 + Math.sin(t + d) * g], U = [Math.cos(t) * .3, 1, Math.sin(t) * .3]; p.ink(c).face([A(.02, 0, 0), A(l * .6, w, h * .5), A(l, 0, h), A(l * .6, -w, h * .5)], [U, U, U, U]).face([A(.02, 0, -.005), A(l * .6, -w, h * .5 - .005), A(l, 0, h - .005), A(l * .6, w, h * .5 - .005)], [U, U, U, U].map((v) => v.map((c) => -c))); } p.ink(0xf2c04a).ball(e, y + .34, k + r * .5, .05, 6); }
     }
@@ -271,7 +271,7 @@ export class Yard { // 五个桶；at 里面的坐标都是那一处自己的
   stoneSeat() { this.plain.ink(0xa8a08e).slab(-.85, 0, -.4, .85, .44, .4, .07); }
   logs() { for (let r = 0; r < 4; r++) for (let i = 0; i < 6 - r; i++) { const x = (i - (5 - r) / 2) * .19, y = .1 + r * .165; this.wood.ink('wood', .7 + .3 * ((i * 3 + r) % 4) / 4).tube([V(x, y, -.45), V(x + .02, y, .45)], [.09, .085], 7); } }
   city() { // 北边远处的舍卫城：只看得见影子
-    const p = this.plain, k = 0xb39a86; for (let i = 0; i < 17; i++) { const x = -70 + i * 15; p.ink(k, .9 + .05 * (i % 3)).slab(x, -1, -2, x + 15.1, 11, 2, .3); if (i % 2) p.ink(k, .98).slab(x - 3, -1, -4, x + 3, 16, 4, .4).slab(x - 3.6, 15.5, -4.6, x + 3.6, 17, 4.6, .4); }
+    const p = this.plain, k = 0xb39a86; for (let i = 0; i < 17; i++) { const x = -70 + i * 15; p.ink(k, .9 + .05 * (i % 3)).slab(x, -1, -2, x + 15, 11, 2, .3); if (i % 2) (i === 9 ? p.ink(k, .98) : p.ink(k, .98).slab(x - 3, -1, -4, x + 3, 16, 4, .4)).slab( /* i=9 的墩整个藏在大门楼里，两个面叠着会闪 */ x - 3.6, 15.5, -4.6, x + 3.6, 17, 4.6, .4); }
     for (const s of [-1, 1]) p.ink(k, 1.02).slab(57 + s * 9 - 4, -1, -4, 57 + s * 9 + 4, 24, 6, .5); p.slab(47, 17, -3, 67, 25, 4, .5); for (let i = 0; i < 9; i++) p.ink(0xa58d7a, .95).slab(-60 + i * 27, -1, -50, -46 + i * 27, 14 + (i * 7 % 5) * 2.4, -34, .5);
   }
 }

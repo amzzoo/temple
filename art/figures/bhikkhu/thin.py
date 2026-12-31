@@ -44,6 +44,17 @@ def nearby(P):                              # 离这一堆点多远
     K = KDTree(max(1, len(P)))
     for i, p in enumerate(P.tolist()): K.insert(p, i)
     K.balance(); return lambda V: np.array([K.find(p)[2] or 0. for p in V.tolist()])
+def closed(V, F):                           # 粗档：删了里层以后，嘴缝、鼻孔里面的开口封起来，减面时嘴角才不会裂开。回传加了中心的点、面
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); m = V[E].mean(1); have = set(map(tuple, E.tolist())); top = {}
+    rim = [(a, b) for (a, b), o in zip(E.tolist(), (m[:, 1] > 1.47) & (m[:, 1] < 1.575) & (m[:, 2] > -.02) & (abs(m[:, 0]) < .055)) if o and (b, a) not in have]
+    def root(a):
+        while top.setdefault(a, a) != a: a = top[a]
+        return a
+    for a, b in rim: top[root(a)] = root(b)
+    loops, P, new = {}, [V], []; n = len(V)
+    for a, b in rim: loops.setdefault(root(a), []).append((a, b))
+    for e in loops.values(): c = V[np.unique(e)].mean(0); c[0] *= abs(c[0]) > .002; P.append(c[None]); new += [(b, a, n) for a, b in e]; n += 1; print('封', len(e), np.round(c, 3).tolist(), flush=True)
+    return np.concatenate(P), np.concatenate([F, np.array(new, F.dtype).reshape(-1, 3)])
 if lows: T = tree([(d['low0_V'], d['low0_F']), (d['cloth_V'], d['cloth_F'])])
 for k in lows:                             # 身体不再减面，只算遮蔽、哪些面看不到
     V, F, N = d[f'low{k}_V'], d[f'low{k}_F'], d[f'low{k}_N']; ao, _ = light(T, V, N, 64, .5, off=.005); _, seen = light(T, V, N, 160, 3., off=.003); ok = nearby(V[seen])(V) < .022; out.update({f'low{k}_ao': ao, f'low{k}_see': ok[F].any(1)}); print('low', k, len(F), int(ok[F].any(1).sum()), flush=True)
@@ -51,14 +62,16 @@ for n in names:
     V, F = d[n + '_V'], d[n + '_F']; cloth = n + '_uv' in d; uv = d[n + '_uv'] if cloth else None; keep = d[n + '_keep'] if n + '_keep' in d else None
     if n == 'skirt' and float(d['skirt_top']) < 1:   # 上衣盖着的那一截不要，免得走路时顶出来
         ok = V[:, 1] < float(d['skirt_top']); F = F[ok[F].all(1)]
+    whole = None
     if float(d[n + '_soft']) < 0:    # 一点一点看：三个角都看不到的面才删
         _, seen = light(tree([(V, F)]), V, normals(V, F), 200, 3., True, off=.0004); seen |= ~d[n + '_trim']
         for _ in range(3): seen[F[seen[F].any(1)]] = True      # 往里多留三圈：唇缝、眼缝里看进去不会透到背景
-        F = F[seen[F].all(1)]; print(n, '看得到', len(F), flush=True)
+        F = F[seen[F].all(1)]; print(n, '看得到', len(F), flush=True); P, G = closed(V, F); q, G = np.unique(G, return_inverse=True); whole = (P[q], G.reshape(-1, 3), uv, np.concatenate([keep, np.zeros(len(P) - len(V))])[q])
     elif float(d[n + '_soft']):    # 永远看不到的先删掉，面留给看得到的
         P, Q, _ = thin(V, F, 6000, uv); _, seen = light(T if lows else tree([(V, F)]), P, normals(P, Q), 160, 3., True); ok = nearby(P[seen])(V) < float(d[n + '_soft']); F = F[ok[F].any(1)]
     u, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); V = V[u]; uv = uv[u] if cloth else None; keep = keep[u] if keep is not None else None
     for lod, aim in enumerate(d[n + '_aim']):
+        if lod and whole: V, F, uv, keep = whole
         P, Q, u = thin(V, F, int(aim), uv, keep if keep is None or lod < 2 else np.minimum(keep, .8), n + '_even' in d); out.update({f'{n}_{lod}_V': P, f'{n}_{lod}_F': Q}); print(n, lod, len(P), len(Q), flush=True)
         if cloth: out[f'{n}_{lod}_uv'] = u; out[f'{n}_{lod}_ao'] = light(T, P, normals(P, Q), 64, .5)[0]
 np.savez(dst, **out)

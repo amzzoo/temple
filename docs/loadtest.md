@@ -1,6 +1,6 @@
 # 静山寺 · 压测结果
 
-脚本：`scripts/loadtest.js`（说明在文件开头）。每一次压测都在这里追加一节，注明机器、版本、参数。
+脚本：`scripts/loadtest.js`（说明在文件开头）。每一次压测都在这里追加一节，注明机器、版本、参数。原始记录以后每次打成一个包放进 `docs/loadtest-raw/`，不再散放。
 
 验收标准见 `docs/ARCHITECTURE.md` 第 11 节。第三次起在开发机（Lightsail，Linux）上测；第一、二次是维护者的 Windows 笔电，只能用来比较版本。
 

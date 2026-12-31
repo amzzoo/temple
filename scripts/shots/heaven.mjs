@@ -30,7 +30,7 @@ export default async function ({ app, ev, until, shot, sleep, port, repo, args: 
     await until(`__js.S.map==='${m}'&&__js.S.status==='live'`, secs); const p = pos(me);
     ok(p.map === m && Math.hypot(p.x - near[0], p.z - near[1]) < 3, `到了 ${m} ${JSON.stringify(p)}`);
     await ev('__js.scene.ready.then(()=>1)'); await sleep(1200); await shot(way + '-' + m);
-    say('画面', await ev(`JSON.stringify({me:__js.scene.debug.me(),yaw:__js.scene.debug.cam.yaw,stats:__js.scene.debug.stats?.(),placeholder:__js.scene.debug.placeholder,route:document.querySelector('#route').hidden,door:document.querySelector('#door').classList.contains('on'),bar:[...document.querySelectorAll('#bar button')].filter(b=>!b.hidden).map(b=>b.dataset.act)})`));
+    say('画面', await ev(`JSON.stringify({me:__js.scene.debug.me(),yaw:__js.scene.debug.cam.yaw,stats:__js.scene.debug.stats?.(),placeholder:__js.scene.debug.placeholder,door:document.querySelector('#door').classList.contains('on'),bar:[...document.querySelectorAll('#bar button')].filter(b=>!b.hidden).map(b=>b.dataset.act)})`));
   };
   const walk = (x, z) => ev(`(()=>{window.__failed=null;__js.walker.to({x:${x},z:${z}},null,r=>{window.__failed=r});})()`);
   const mutual = async (m) => {

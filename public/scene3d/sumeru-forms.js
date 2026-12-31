@@ -69,6 +69,9 @@ export const shoreSand = (x, z) => {
   return Math.max(-6, -.0032 * out ** 2 + (out ? .12 * Math.sin(x * .31 + z * .2) * Math.min(1, out / 8) : 0));
 };
 
+// 三片又大又平、不透的台面：站在上面往下看，被台面挡住的那些不用画（sumeru-field.js）。和 groundGeometry 里画的一样大，往里收半米
+export const DECKS = [[66, S.kings.z0, S.kings.z1, S.kings.y0], [S.clouds.half + 2.4, S.clouds.z0, S.clouds.z1, S.clouds.y0], [S.summit.half + 5, S.summit.z0, S.summit.z1 - 16, S.summit.y0]].map(([half, z0, z1, y]) => ({ half: half - .5, z0: z0 - .5, z1: z1 + .5, y }));
+
 export const LANDINGS = [{ x0: -12, x1: 12, z0: 0, z1: 8, y: .03 }, { x0: -4, x1: 4, z0: 8, z1: 28, y: .03 }]; // 海边的阶道口：沙上铺一片莲花宝地，一条宝道迎出来（设计）
 export function groundGeometry() {
   const pos = [], nor = [], col = [], tag = [], pair = [], idx = [];
@@ -81,7 +84,7 @@ export function groundGeometry() {
   const flat = (x0, x1, z0, z1, y0, y1, surface, a, b, shade) => quad([[x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1]], surface, a, b, shade);
   const plinth = (pts, gem, [f0, f1]) => { const n = pair.length; quad(pts, 35, gem, 0, [.72, .72, 1, 1]); pair[n + 1] = f0; pair[n + 3] = f1; }; // 台基的立面：第二个数是离顶多远
   // 盒子：六面少底面，给池边、台座用
-  const block = (x0, x1, y0, y1, z0, z1, gem, dark = .55) => {
+  const block = (x0, x1, y0, y1, z0, z1, gem, dark = .42) => {
     flat(x0, x1, z1, z0, y1, y1, 20 + gem);
     for (const [a, b] of [[[x0, z1], [x1, z1]], [[x1, z0], [x0, z0]], [[x1, z1], [x1, z0]], [[x0, z0], [x0, z1]]]) quad([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], 20 + gem, 0, 0, [dark, dark, 1, 1]);
   };

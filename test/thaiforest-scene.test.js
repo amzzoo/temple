@@ -96,3 +96,4 @@ test('禾草连成片、不发荧光；草脚暗、有落叶；檐只在真的�
 test('不立牌：场景文件里没有写字的贴图；文档列着哪些是设计', () => {
   for (const f of ['scene', 'land', 'look', 'trees', 'huts']) assert.ok(!/fillText|CanvasTexture/.test(readFileSync(new URL(`../public/scene3d/thaiforest-${f}.js`, import.meta.url), 'utf8')), f);
 });
+test('放着比丘的场景，路标里有人物开关（#785、#788）', () => { assert.equal(built.npcs.userData.empty(), false); });

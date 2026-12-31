@@ -5,6 +5,7 @@ import { FIN_GLSL } from './finish.js';
 import { CONTACT } from './ground-shadow.js';
 import { CITY, GARDENS, GARDEN_HALF, STAIRS, TREE } from '../shared/trayastrimsa.js';
 import { MIST } from './jeweled-stairs.js';
+import { HERO_FRAG, HERO_VERT } from './near-far.js';
 import { C, DYE, rgb, rnd, seedAt } from './traya-mould.js';
 
 export const BAND = 7; // 细、粗两种在这几米里照同一张网点换
@@ -13,7 +14,7 @@ export const glsl = (hex, k = 1) => { const [r, g, b] = rgb(hex, k); return `vec
 // 天色：下面是暖的光（日月在云下），上面是琉璃的蓝
 export const SKY = `vec3 heaven(vec3 d){ float h=d.y; vec3 c=mix(${glsl(0xe3e2dc)},${glsl(0xfbe6c0)},smoothstep(-.04,.06,h)); c=mix(c,${glsl(0xc3d6e2)},smoothstep(.05,.2,h)); c=mix(c,${glsl(0x6ba0d2)},smoothstep(.13,.5,h)); c=mix(c,${glsl(0x3563ab)},smoothstep(.42,.95,h));
   float s=dot(normalize(d.xz+vec2(1e-4)),vec2(-.53,.85)); return c*(1.+.1*s*(1.-smoothstep(.0,.5,h)))+vec3(.10,.065,.02)*smoothstep(.2,1.,s)*(1.-smoothstep(.0,.35,abs(h))); }`;
-const HAZE = `{ vec3 to=wpos-cameraPosition; float fd=length(to); to/=fd; float fa=(1.-exp(-pow(fd*.0028*mix(1.,.52,smoothstep(12.,80.,cameraPosition.y)),1.55)))*mix(1.,.6,smoothstep(0.,90.,wpos.y))*.94; gl_FragColor.rgb=mix(gl_FragColor.rgb,heaven(vec3(to.x,clamp(to.y*.6+.015,.0,.3),to.z)),fa); }`;
+export const HAZE = `{ vec3 to=wpos-cameraPosition; float fd=length(to); to/=fd; float fa=(1.-exp(-pow(fd*.0028*mix(1.,.52,smoothstep(12.,80.,cameraPosition.y)),1.55)))*mix(1.,.6,smoothstep(0.,90.,wpos.y))*.94; gl_FragColor.rgb=mix(gl_FragColor.rgb,heaven(vec3(to.x,clamp(to.y*.6+.015,.0,.3),to.z)),fa); }`;
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 // 镜头和访客之间的东西打成网点
 const PEEK = `if(peek.w>.5){ vec3 ab=peek.xyz-cameraPosition, ap=wpos-cameraPosition; float t=dot(ap,ab)/dot(ab,ab); if(t>.0&&t<.9){ float d=length(ap-ab*t); if(d<.9+${DOTS}) discard; } }\n`;
@@ -54,6 +55,8 @@ vec3 ornament(vec3 c){
   else if(k<12.5) c=glowing(p,min(b.x,b.y),px);
   else if(k<13.5){ float n=max(1.,floor(b.x/(b.y*.62)+.5)), w=b.x*2./n, x=mod(p.x+b.x,w)-w*.5, a=w*.33, d=ogee(vec2(x,p.y),a,b.y*.72); vec2 q=vec2(x,p.y); vec3 g=glowing(vec2(x,p.y),a,px);
     vec3 f=c; float pil=smoothstep(w*.42-px,w*.42+px,abs(x)); f=mix(f,GOLD,pil); f=mix(f,GOLD*.8,step(b.y*.8,p.y)); f=mix(f,SHELL,bar(p.y-b.y*.84,b.y*.03,px)); c=d>.0?(d<a*.2?GOLD*1.05:f):g*mix(.5,1.,smoothstep(0.,-.25*a,d)); if(p.y<-b.y*.84) c=GOLD*.7; ornH=.06*a*(step(0.,d)*step(d,a*.2)+pil); }
+  else if(k>16.5){ float r=length(p), v=1.-smoothstep(.012,.05,px), rib=bar(abs(fract(atan(p.y,p.x)*3.3423)-.5)*.2992*r,.013*(1.3-r),px)*v*smoothstep(.04,.14,r); // 荷叶：二十一条放射的脉，边上一圈褐；p 以叶的半径为 1
+    c*=.72+.4*r; c=mix(c,c*1.7+vec3(.05,.08,.02),rib*.8); c=mix(c,vec3(.55,.70,.36),1.-smoothstep(.05,.07+px,r)); c=mix(c,vec3(.30,.24,.09),smoothstep(.93,1.,r)*.5); ornH=.03*rib; }
   else if(k>15.5){ float x=p.x, y=p.y, w=.98*pow(max(0.,1.-y*y),.62)*(1.-.3*y)*.86, v=1.-smoothstep(.05,.22,px); if(abs(x)>w) discard; // 叶：下圆上尖，中脉、侧脉，两半一明一暗
     float rib=bar(x,.045*(1.-.6*y),px)*v, side=bar(fract((y*.9-abs(x)*.55)*3.2)-.5,.07,px*3.2)*v; c*=mix(1.,.8+.32*step(0.,x)+.18*abs(x),v); c=mix(c,c*1.55+.04,max(rib,side*.5)); c*=mix(1.,.72,smoothstep(w-.12,w,abs(x))*v); }
   else if(k<14.5){ float s=max(b.x*2.6,.02), x=(fract(p.x/s)-.5)*s, vis=1.-smoothstep(.2*s,.6*s,px); if(b.y>.5){ c=mix(c*.55,c*1.25,smoothstep(-.1,.1,cos(x/s*6.2832))*vis+(1.-vis)*.5); c=mix(c,GOLD,(1.-smoothstep(.1*s,.14*s,abs(length(vec2(x,p.y))-.0)))*vis); }
@@ -76,19 +79,21 @@ vSwap=vec2(-999.);
   if(swap.y>0.){ float sd=distance(instanceMatrix[3].xyz,cameraPosition); vSwap=vec2(swap.x<=0.?2.:(sd-swap.x)/${BAND.toFixed(1)},(sd-swap.y)/${BAND.toFixed(1)}); }
 #endif\n`; // swap：从多远开始画、画到多远；x 是进来多少（网点小于它才画），y 是出去多少
 
-export function materials({ fin, tex, peek, clock, area, haze = HAZE }) { // haze：别处借用（须弥山顶的宫城）时换成那里的空气
+export function materials({ fin, tex, peek, clock, area, haze = HAZE, heroes: shared = null }) { // heroes：走近时有高精度的可以换（hero.js）；haze：别处借用（须弥山顶的宫城）时换成那里的空气
   const near = { near: { value: tex.near }, nearArea: { value: area }, grain: { value: tex.noise } };
-  const wrap = (m, key, vary, change) => { // 每一种都要：位置、换细粗、雾
+  const wrap = (m, key, vary, change, heroes = shared) => { // 每一种都要：位置、换细粗、雾
+    const swapped = heroes && ['stone', 'leaf'].includes(key), whole = key === 'ground'; // 地面从来不挖洞：一句 discard 都不留
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { peek, clock }, near);
       s.vertexShader = 'attribute vec2 swap; varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek;\n' + vary[0] + s.vertexShader.replace('#include <begin_vertex>', (vary[1] ? '#include <begin_vertex>\n' + vary[1] + PLACE.replace('#include <begin_vertex>', '') : PLACE) + (m.userData.plain ? '\nvSwap=vec2(-999.);' : SWAP_VERTEX));
       s.fragmentShader = SKY + 'varying vec2 vSwap; varying vec3 wpos; uniform float clock; uniform vec4 peek, nearArea; uniform sampler2D grain, near;\n' + s.fragmentShader
-        .replace('#include <clipping_planes_fragment>', SWAP + (key === 'ground' ? '' : PEEK)).replace('#include <fog_fragment>', '').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + haze);
+        .replace('#include <clipping_planes_fragment>', whole ? '' : SWAP + PEEK).replace('#include <fog_fragment>', '').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + haze);
+      if (swapped) { Object.assign(s.uniforms, heroes); s.vertexShader = HERO_VERT.head + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + HERO_VERT.body); s.fragmentShader = HERO_FRAG.head + s.fragmentShader.replace(SWAP, SWAP + HERO_FRAG.body); }
       change?.(s);
     };
-    m.customProgramCacheKey = () => 'traya-' + key; return m;
+    m.customProgramCacheKey = () => 'traya-' + key + (swapped ? '-hero' : ''); m.userData.fades = !!swapped; return m;
   };
-  const jewel = (key, sway) => {
+  const jewel = (key, sway, sheer, own) => { // sheer：自己亮多少（红绿蓝）、当成金属的几成
     const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide });
     wrap(m, key, ['attribute vec2 pat; attribute vec3 mark; flat varying vec3 vMark; varying vec2 vPat;\n', sway], (s) => {
       s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `vColor=vec4(color.rgb,1.); vMark=mark; vPat=pat;
@@ -99,8 +104,13 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE }) { // haz
         .replace('#include <color_fragment>', `#include <color_fragment>
           diffuseColor.rgb=ornament(diffuseColor.rgb); if(wpos.y<.7&&wpos.y>-.01) diffuseColor.rgb*=grounded(near,nearArea,wpos.xz,1.-smoothstep(.06,.7,wpos.y));`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${sway ? 'normal=normalize(vNormal);' : 'normal=finCarve(normal,-vViewPosition,ornH);'}`);
-    });
-    return fin.dress(m, sway ? { bump: 0, glow: .22, tag: 'leaf' } : { tag: 'traya' });
+    }, own);
+    fin.dress(m, sway ? { bump: 0, glow: .22, tag: key } : { tag: 'traya', warm: true });
+    if (sway) { // 金叶、银叶、花瓣都薄，光透得过来：自己亮一点，和走近时换上的（#783）一样亮，只加明暗、不改颜色。bloom 是昼度树的花云：是花，不当成金（不然黄的发橄榄绿），自己带光（「花色遍照」）
+      const was = m.onBeforeCompile, uSheer = { value: new T.Vector4(...sheer) }; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uSheer = uSheer; // 叶和花云同一个着色器，差别在 uniform 里，不多编一次
+        s.fragmentShader = 'uniform vec4 uSheer;\n' + s.fragmentShader.replace('float metalnessFactor=', 'float metalnessFactor=uSheer.w*').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*uSheer.rgb;\n#include <opaque_fragment>'); };
+    }
+    return m;
   };
   const ground = wrap(new T.MeshStandardMaterial(), 'ground', ['', ''], (s) => {
     Object.assign(s.uniforms, { plan: { value: tex.plan }, finTex: { value: fin.texture } });
@@ -149,7 +159,8 @@ export function materials({ fin, tex, peek, clock, area, haze = HAZE }) { // haz
   const flower = wrap(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .7, emissive: 0xffffff, emissiveIntensity: .12 }), 'flower', ['', ''], (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=diffuseColor.rgb;'); });
   const net = new T.MeshStandardMaterial({ map: tex.net, alphaTest: .35, side: T.DoubleSide, roughness: .35, metalness: .3, emissive: 0x6b4c18, emissiveIntensity: .6 }); net.userData.plain = true; wrap(net, 'net', ['', '']);
   ground.userData.plain = water.userData.plain = true;
-  return { ground, water, flower, net, stone: jewel('stone', ''), leaf: jewel('leaf', 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(.4,position.y);\n') };
+  const sway = 'float sw=clock*.7+position.x*3.+position.z*2.; transformed+=vec3(sin(sw),.4*sin(sw*1.7),cos(sw*.8))*.012*step(.4,position.y);\n';
+  return { ground, water, flower, net, stoneOf: (own) => jewel('stone', '', null, own), /* 同一个石头、同一个着色器，但走近时照另一份 uniforms 换（池里的莲花） */ stone: jewel('stone', ''), leaf: jewel('leaf', sway, [.36, .36, .36, 1]), get bloom() { return this.petals ??= jewel('leaf', sway, [.56, .46, .44, 0]); } }; // bloom：只有忉利天用，要到才做
 }
 export const PLAN = 224; // 地面图从正中往四边各盖多少米
 

@@ -87,22 +87,22 @@ def build(folder):
         info[age] = {n: b.joint(P, n) for n in b.at}; Y = S @ P; X[age] = lobe(skull(Y), normals(Y, Q)); print(age, '岁：眼闭', round(c, 3), '睁', round(o * 1000, 2), '毫米', flush=True)
     P = X[50]; keep = (1 - smooth(0, .05, hand)) * smooth(1.50, 1.40, P[:, 1] - .5 * np.maximum(0, abs(P[:, 0]) - .06)) * (P[:, 1] > .40); P = P + even(inside(P, 0., keep) - P, Q, (P[:, 1] > .42) * smooth(.05, .0, hand), 24)  # 往里收多少，收得均匀，表面的起伏还是白模的
     x, h, z = P.T; P = P - normals(P, Q) * (.009 * smooth(.084, .102, x) * smooth(.156, .130, x) * smooth(1.33, 1.37, h) * smooth(1.52, 1.48, h) * smooth(-.09, -.04, z))[:, None]  # 左肩前面凹一点：掩腋衣从这里过，抬手时肩不会把它顶穿；另两套的左肩都在衣里
-    fade = (smooth(1.442, 1.475, P[:, 1]) * (1 - smooth(.066, .086, abs(P[:, 0])) * smooth(1.53, 1.49, P[:, 1])))[:, None]  # 和躯干重叠的地方三个年纪一样，接缝才不会开
+    x, h, z = P.T; P = P - normals(P, Q) * (.028 * smooth(-.135, -.090, x) * smooth(.105, .060, x) * smooth(1.31, 1.20, h) * smooth(.94, .98, h) * smooth(.0, .05, z))[:, None]  # 肚子哪一套都盖着，收进去一点：弯腰时前面往里凹，减过的大面会顶到布外
+    fade = (smooth(1.442, 1.475, P[:, 1]) * (1 - smooth(.066, .086, abs(P[:, 0])) * smooth(1.53, 1.49, P[:, 1])))[:, None]  # 颈根以下三个年纪一样
     X = {a: P + (X[a] - P) * fade if a != 50 else P for a in X}; N = {a: normals(X[a], Q) for a in X}; y = P[:, 1]; ax = abs(P[:, 0]); W = b.weights(); f = lambda *n: S @ sum(w for k, w in W.items() if k.endswith('.L') and any(k.startswith(q) for q in n))
     share = {'fingL': f('finger2-1', 'finger3-1', 'finger4-1', 'finger5-1'), 'tipL': f(*[f'finger{i}-{j}' for i in (2, 3, 4, 5) for j in (2, 3)]), 'thumbL': f('finger1')}; e = S @ eye > .5
     tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]); has = lambda v, how=np.all: how(v[tri], 1)
     far = np.maximum(np.where(P[:, 0] > 0, rig.down(P), -1), np.where(P[:, 0] < 0, rig.down(P * [-1, 1, 1]), -1)); armed = arm['L'] + arm['R'] > .5   # 躯干和手臂在上臂接：那里两边都整个跟着手臂走，怎么弯都对得上
-    cut = {'head': has((y > 1.412) & (ax < .114)), 'trunk': has(y > .99) & ~has((y > 1.450) & (ax < .078)) & ~has(armed & (far > .078)), 'arm': has(armed & (far > .050) & (P[:, 0] > 0)), 'foot': has((y < .40) & (P[:, 0] > 0))}; out = {}
+    # head 是头、颈和躯干连成一块：分开减面的话，颈根会有一圈看得见的接缝
+    cut = {'head': has(y > .99) & ~has(armed & (far > .078)), 'arm': has(armed & (far > .050) & (P[:, 0] > 0)), 'foot': has((y < .40) & (P[:, 0] > 0))}; out = {}
     for k, m in cut.items():
         T = tri[m]; u, T = np.unique(T, return_inverse=True); T = T.reshape(-1, 3); w = rig.weights(k, X[50][u])
         if k == 'arm':
             h = [B[n] for n in ('handL', 'fingL', 'tipL', 'thumbL')]; t = w[:, h].sum(1); w[:, h] = 0; r = 0
             for n, q in share.items(): w[:, B[n]] = t * q[u]; r = r + q[u]
             w[:, B['handL']] = t * np.clip(1 - r, 0, 1); w /= w.sum(1, keepdims=True)
-        V = X[50][u]
-        if k == 'trunk': V = V - N[50][u] * (.0028 * smooth(1.414, 1.432, V[:, 1]) * smooth(.112, .096, abs(V[:, 0])))[:, None]  # 垫在颈那一块下面的往里收，两层才不抢
-        out[k] = {'V': V, 'F': T, 'N': N[50][u], 'W': w, 'eye': e[u].astype(float), **{f'{c}{a}': q[a][u] for a in (35, 65) for c, q in (('V', X), ('N', N))}}
-    q = b.F[on]; T = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); T = T[(y[T] > 1.412).all(1) & (ax[T] < .114).all(1)]; u, T = np.unique(T, return_inverse=True); out['head'].update(rawV=X[50][u], rawF=T.reshape(-1, 3), trim=(ax[u] < .055) & (y[u] > 1.492))  # 白模原来的格子：嘴、眼一圈一圈排得好，减面从这里开始
+        out[k] = {'V': X[50][u], 'F': T, 'N': N[50][u], 'W': w, 'eye': e[u].astype(float), **{f'{c}{a}': q[a][u] for a in (35, 65) for c, q in (('V', X), ('N', N))}}
+    q = b.F[on]; T = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); T = T[(y[T] > .99).all(1) & ~(armed & (far > .078))[T].all(1)]; u, T = np.unique(T, return_inverse=True); out['head'].update(rawV=X[50][u], rawF=T.reshape(-1, 3), trim=(ax[u] < .055) & (y[u] > 1.492))  # 白模原来的格子：嘴、眼一圈一圈排得好，减面从这里开始
     return out, info
 class On:                                                          # 减了面以后的点，落在细网格的哪一片上：拿那里的法线、权重、另外两张脸
     def __init__(self, part): from scipy.spatial import cKDTree; self.p = part; self.t = part['V'][part['F']]; self.k = cKDTree(self.t.mean(1))

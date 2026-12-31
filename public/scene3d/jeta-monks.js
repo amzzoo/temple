@@ -11,7 +11,7 @@ const height = (x, z) => elevation(x, z), H = Math.PI / 2;
 export const MONKS = [
   { kind: 'open', face: { old: 1, age: 1 }, tone: [.300, .160, .092], robe: [.235, .088, .042], skirt: [.150, .056, .030] },                       // 经行：六十多岁
   { kind: 'work', face: { young: 1, age: 0 }, tone: [.300, .148, .080], robe: [.265, .120, .042], skirt: [.190, .070, .034] },                      // 扫地：三十多岁
-  { kind: 'cover', face: { age: .55, brow: 1 }, tone: [.225, .106, .056], robe: [.215, .076, .036], skirt: [.140, .050, .027] },                    // 托钵归来：五十岁
+  { kind: 'cover', face: { age: .55, brow: 1 }, tone: [.255, .122, .066], robe: [.215, .076, .036], skirt: [.140, .050, .027] },                    // 托钵归来：五十岁
   { kind: 'work', face: { young: -.55, old: .45, age: .75, brow: .6 }, tone: [.270, .134, .074], robe: [.200, .078, .044], skirt: [.165, .062, .036] }, // 洗足：近六十岁
 ];
 export const THINGS = ['broom', 'leaves', 'bowl', 'ewer', 'towel', 'stream', 'stool', 'stone'];

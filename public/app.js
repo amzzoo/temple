@@ -3,6 +3,7 @@ import { createEdge, pastEdge } from './edge.js';
 import { STOPS } from './shared/land.js';
 import { elevation as sumeruHeight, STAGES as SUMERU_STAGES } from './shared/sumeru.js';
 import { NAMES, createPlaceTitle } from './scene3d/place-title.js';
+import { exitSpot, renderNavigator } from './scene3d/navigator.js';
 import { elevation as trayaHeight } from './shared/trayastrimsa.js';
 import { elevation as yamaHeight } from './shared/yama.js';
 import { elevation as nagaHeight } from './shared/naga.js';
@@ -25,14 +26,14 @@ import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
 //           ② 连不上时不画别人、不显示人数。③ 所有"成功"提示都等服务器确认后才出现。
-import { PROTOCOL, ACTIONS, SEATS, WORLD, setWorld, isMap, WORSHIP_BOW_MS, WORSHIP_BOWS } from './shared/rules.js';
+import { PROTOCOL, GO_MS, ACTIONS, SEATS, WORLD, setWorld, isMap, FLY_UP, WORSHIP_BOW_MS, WORSHIP_BOWS } from './shared/rules.js';
 import { I18N, LANGS, CJK, detectLang, translator, personName, dayRows, glueNumbers } from './i18n.js';
 import { Sound } from './audio.js';
 import { createLecturePlayer } from './lecture.js';
 import { createStage, createInert, webglOK } from './scene3d/stage.js';
 import { createWalker, afterReject } from './walk.js';
 import { circuitPoints, lapRoute } from './scene3d/circuit.js';
-import { STEER_KEYS, steerDir, farthest, flySpot, flyTarget } from './steer.js';
+import { STEER_KEYS, LIFT_KEYS, steerDir, farthest, createPilot } from './steer.js';
 import { createConn, medOnSnapshot, createEntryTiming } from './conn.js';
 import { setCool as markCool, coolLeft, recool } from './cooldown.js';
 import { reloadedFor, markReload, clearReload } from './reload-mark.js';
@@ -45,7 +46,7 @@ import { pileOffset } from './scene3d/sweep.js';
 import { createEnvironment, formatHour, MIST_AMOUNT } from './scene3d/environment.js';
 import { parseCommand, keyMap, setKey, singlePress, actionForKey, aliases, COMMANDS } from './commands.js';
 import { isMonkCushion, monkIndex, monksAt, MONKS } from './shared/monks.js';
-import { posAt, flownAt, flyDown, flyWait, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, airborne } from './shared/room.js';
+import { posAt, flownAt, takeLeg, glide, landRoute, groundAt, topAt, approachPerson, regionAt, doorNear, walkable, findPath, edgeAt, nearObject, airborne } from './shared/room.js';
 
 // 入寺各阶段的时间（amzzoo/temple#588）：入寺 15 秒还没拿到快照，就在 Console 印一行 [jingshan entry slow]（只印、不送服务器）。
 // 印的时候才看 env，那时下面的 S、conn 早就有了
@@ -135,7 +136,7 @@ const Med = { on: false, id: null, end: 0, mins: 0, timer: 0, lock: null, bows: 
 const sceneOpts = {
   S, hour: hourNow, birdsNear: (near, dn, bells = 0) => { Sound.near = near; Sound.bells = bells; Sound.sitting = !!Med.on; if (dn) { Sound.day = dn.day; Sound.night = dn.night; } }, // #382：画面告诉声音鸟多近、白天还是夜里
   weather: () => environment.weather, label: (k) => t(k), selected: () => Sel.p, lowPower,
-  exitName: (to) => (Med.on ? '' : (to === 'mountain' && NAMES[LANG]) || mapName(to)), // 走近出口浮出要去的地名（#734）；静坐中不显示
+  exitName: (to) => (Med.on ? '' : placeName(to)), // 走近出口浮出要去的地名（#734）；静坐中不显示
   circling: () => walker.tag() === 'circuit', // 正在绕塔：镜头跟着绕（#360）
   onLoad(load){detailLoad=load;renderLoading();},
   onLoadError(){toast(trailText('load_error'));}, // 山水的构件一直下载不到（#693）；画面自己还会再试
@@ -148,16 +149,14 @@ const sceneOpts = {
   },
   fps: () => (Med.on ? 10 : 30),
   // 点地面（拖动镜头不算，#45）：收起名牌，走过去；正在追人鞠躬的话，新的走路取代它
-  // 飞（#713）：p 是地面的点，或只有方向 p.dir（点到天空）；回真的要落脚的地方，画面的记号画在那里
-  flying: () => flying(),
+  // 在空中（#713、#788）：p 是地面的点，或只有方向 p.dir（点到天空）；飞到那一点的上方，高度不变、不降落。回真的飞得到的地方，画面的记号画在那里
+  flying: () => inAir(),
   walkTo: (p) => {
-    hidePop();
-    if (flying()) {
-      const me = S.people.get(S.me); if (!me) return null;
-      const at = p.dir ? flySpot(here(me), p.dir, 1e4) : flyTarget(here(me), p);
-      if (!at) { toast(t('blocked')); return null; }
-      walker.to(at, null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); }, { interruptWorship: isWorshiping(me) });
-      return at;
+    hidePop(); clearTimeout(rising);
+    if (inAir()) {
+      const c = here(S.people.get(S.me)), to = p.dir ? { x: c.x + p.dir.x * 200, z: c.z + p.dir.z * 200 } : p;
+      flyOn([{ x: to.x, z: to.z }]);
+      return glide(c, { ...to, h: c.h });
     }
     // 礼拜中点地面 = 中断礼拜走过去（#246）：第一段带旗标，服务器接受了才结束；被拒绝就照样拜
     walker.to(pastEdge(p, WORLD), null, (r) => { if (r !== 'rate' && r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : 'blocked')); },
@@ -232,7 +231,7 @@ let effectsPanel = scene.effects ? mountEffectsPanel($('#effectsPanel'),scene.ef
 // 山水和经景的程序走到才下载（#676）；下载好以前快照先留着（public/hold.js）
 let mountainKit = null, realmKit = null;
 const loadMountain = () => Promise.all([import('./scene3d/mountain.js'), import('./scene3d/sutra.js')])
-  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.titles.indexOf(qp.get('realm')); });
+  .then(([a, b]) => { mountainKit = { ...a, ...b }; firstRealm = b.sceneNamed(qp.get('realm')); });
 // 天上各处（#694）：走路的画面共用 realm.js，地方本身各一个模块；模块还没有或下载不到，realm.js 用简单的地面顶替
 const loadRealm = () => import('./scene3d/realm.js').then((k) => { realmKit = k; });
 const REALMS = {
@@ -343,7 +342,7 @@ function rebuildScene() {
       if(scene3d===mounted)sceneOpts.onLoad({done:1,total:1,paused:false,failed:0,pausable:false});
     }).catch(e=>{console.error(e);toast(trailText('load_error'));});
   }
-  if(scene3d.viewer)openSutra=mountainKit.bindScripture(scene3d.viewer, isChinese, onSutra, ()=>versionA?pickVersion(false):$('#places').focus());
+  if(scene3d.viewer)openSutra=mountainKit.bindScripture(scene3d.viewer, isChinese, onSutra, ()=>versionA?pickVersion(false):$('#btnNav').focus());
   else{
     openSutra=null;
     $('#sutra').hidden=true;
@@ -411,7 +410,7 @@ function updOnline() {
   let n = 0; for (const p of S.people.values()) if (!p.leaving && !p.away) n++;
   if (typeof S.count === 'number') n = S.count;
   const o = $('#online'); o.textContent = RENDER_TEST?'':S.status === 'demo' ? t('demo_count') : S.status === 'live' || S.status === 'watch' ? t('online', { n }) : ''; o.hidden = !o.textContent; // 观礼（#116）：人数照样是全寺真的人数（不含观礼的人）
-  document.body.classList.toggle('off', !canAct() && S.status !== 'idle');
+  document.body.classList.toggle('off', !canAct() && S.status !== 'idle'); $('#btnNav').setAttribute('aria-disabled', String(!canAct())); if (!canAct()) showNav(false);
 }
 // 来访统计（temple-front#158）：看得到大家的时候才有；演示模式、旧的服务器没有，就没有。只在状态、语言变了时重写。
 // 平常不显示（维护者 2026-12-17）：鼠标移到「此刻 N 人」上由 CSS 显示；触屏、键盘点它开关，点别处、按 Esc 收起
@@ -441,7 +440,7 @@ setInterval(() => {
     b.classList.toggle('wait', !!left || (a === 'worship' && isWorshiping(S.people.get(S.me)))); // 还在三拜：冷却过了也不能重开（#246）
     const near = ACTIONS[a]?.near; b.hidden = !!(near && !WORLD.objects[near]) || (a === 'fly' && !WORLD.fly); // 这张地图没有那个物件（竹林精舍没有香炉、钟、灯台，#414）就不放那个按钮
   });
-  if (Fly.on && !WORLD.fly) setFly(false); // 到了不能飞的地方
+  showFly();
 }, 200);
 const SLOW = { incense: 'slow_incense', bell: 'slow_bell', worship: 'slow_worship', lamp: 'slow_lamp' };
 const REASON = {
@@ -454,13 +453,29 @@ const REASON = {
 
 // ---------- 动作：发出请求，等服务器确认 ----------
 // 上香、敲钟、点灯：先走到物件旁边（服务器检查距离），到了再请求
-// 飞（#713）：按钮、快捷键、斜杠命令切换。选了飞，点哪里、按方向键都是飞过去；在空中再按一次就落在前面不远处，之后用走的
-const Fly = { on: false };
+// 飞（#713、#788）：按钮、快捷键、斜杠命令：在地上是起飞，在空中是降落。空格、X、点地面见下面的 Steer 和 walkTo
 const inAir = (p = S.people.get(S.me)) => !!p && airborne(p, Date.now());
-const flyMode = () => Fly.on && WORLD.fly === true;
-const flying = () => flyMode() || inAir();
-function setFly(on) { Fly.on = on; $('#bar [data-act="fly"]').setAttribute('aria-pressed', String(on)); }
-const walker = createWalker({ send: (m) => send(m), me: () => S.people.get(S.me), flying: flyMode });
+const walker = createWalker({ send: (m) => send(m), me: () => S.people.get(S.me) });
+// 送几段飞的：途中被挡住照实说；太快就等一下再送
+function flyOn(legs, { then, tag } = {}) {
+  pilot.reset();
+  walker.fly(legs, then, (r, m) => {
+    if (r === 'rate') return void setTimeout(() => { if (!walker.busy() && !pilot.busy()) flyOn(legs, { then, tag }); }, m?.wait || 300);
+    if (r !== 'worship') toast(t(r === 'offline' ? 'offline_act' : inAir() ? 'fly_wall' : 'fly_roof'));
+  }, { tag, interruptWorship: isWorshiping(S.people.get(S.me)) });
+}
+function land(then) { // 直着落；脚下不能站就先飞到最近能站的地方
+  const legs = landRoute(here(S.people.get(S.me)));
+  if (legs) flyOn(legs, { then, tag: 'land' }); else toast(t('fly_wall'));
+}
+let flyShown = null;
+function showFly() { // 按钮：飞 ⇄ 降落；手机上飞的时候多两个按住的钮
+  const up = inAir(); if (up === flyShown) return; flyShown = up;
+  if (up && !store.get('js_fly', 0)) { store.set('js_fly', 1); toast(t(matchMedia('(pointer:coarse)').matches ? 'fly_touch' : 'fly_on'), 7000); } // 怎么飞：这台机器第一次才说
+  const b = $('#bar [data-act="fly"]'), s = b.querySelector('span'); s.dataset.i18n = up ? 'a_land' : 'a_fly'; s.textContent = t(s.dataset.i18n); b.setAttribute('aria-label', s.textContent); b.title = s.textContent + (Cmd.keys.fly ? ` (${Cmd.keys.fly.toUpperCase()})` : ''); b.classList.toggle('up', up);
+  document.body.classList.toggle('flying', up);
+  if (!up) for (const k of ['up', 'down']) Steer.held.delete(k);
+}
 function walkThen(key, a) {
   if (!canAct()) return toast(t('offline_act'));
   if (cool(a)) return toast(t(SLOW[a] || 'slow_wait'));
@@ -532,10 +547,75 @@ function goTap(key) {
 }
 // 走到尽头自动换图（#673，public/edge.js）：没有牌子、不跳提示；换过去照样等服务器的快照
 const edge = createEdge({
-  find: () => { const p = canAct() && S.people.get(S.me), k = p && !inAir(p) ? edgeAt(posAt(p, Date.now())) : null; return k ? WORLD.objects[k].to : null; },
+  find: () => { const p = canAct() && S.people.get(S.me), k = p && !inAir(p) ? edgeAt(posAt(p, Date.now())) : null; if (!k || (walker.tag()?.startsWith('nav:') && walker.tag() !== 'nav:' + k)) return null; // 照导航走去别的出口，路过这一个：不进去（#788）
+    return WORLD.objects[k].to; },
   send: (map) => send({ t: 'go', map }),
 });
 setInterval(edge.tick, 150);
+// ---------- 导航面板（#788，scene3d/navigator.js） ----------
+// 先起身：静坐中结束静坐、礼拜中断（照现有规则），等服务器确认了才做 then。ready：还要等的别的条件；点地面、按方向键就作罢
+let rising = 0;
+function rise(then, ready = () => true) {
+  clearTimeout(rising);
+  if (Med.on) endMed(false); else if (S.people.get(S.me)?.sitting) send({ t: 'state', sitting: false });
+  if (isWorshiping(S.people.get(S.me))) walker.stop(true);
+  const by = Date.now() + GO_MS + 1500;
+  (function look() {
+    const p = S.people.get(S.me);
+    if (!canAct() || !p) return toast(t('offline_act'));
+    if (!p.sitting && !isWorshiping(p) && ready()) return then();
+    if (Date.now() > by) return toast(t(isWorshiping(p) ? 'go_worship' : 'go_wait', { s: 1 }));
+    rising = setTimeout(look, 100);
+  })();
+}
+// 自己走到出口 key 的光里；走到了由 edge.js（没有牌子的）或 goTap（有石碑的）照平常送 go。选了飞就飞过去，飞不到的改用走的
+function walkExit(key) {
+  const o = WORLD.objects[key], p = S.people.get(S.me);
+  if (!canAct() || !p || !o) return toast(t('offline_act'));
+  if (!o.edge && !inAir() && nearObject(key, here(p))) return goTap(key);
+  const air = inAir(), at = exitSpot(key, here(p), { fly: air });
+  if (!at && air) return land(() => walkExit(key)); // 飞不到的：先落地，改用走的
+  if (!at) return toast(t('blocked'));
+  scene.follow?.(true);
+  toast(t('go_going', { place: placeName(o.to) }) + ' ' + t('nav_stop'), 5000);
+  walker.to(at, () => { scene.follow?.(false); if (!o.edge) goTap(key); }, (r, m) => {
+    if (r === 'rate') return void (rising = setTimeout(() => { if (!walker.busy() && !Steer.held.size) walkExit(key); }, m?.wait || 300)); // 转弯太密、送得太快：等一下接着走
+    scene.follow?.(false); toast(t(r === 'offline' ? 'offline_act' : 'blocked'));
+  }, { tag: 'nav:' + key });
+}
+// 直接去：传送要站在入口旁边，所以照 ?go= 的办法（#745）重新入寺，hello 带 go，由服务器放人；页面不重新载入，语言、画质都还在。
+// 换图不到 GO_MS 服务器会把人留在原地，先等够。进不去（人多、满了）照入寺的横幅说
+let mapAt = 0, jumping = null;
+function jumpTo(map) {
+  if (!canAct()) return toast(t('offline_act'));
+  if (map === S.map) return;
+  toast(t('go_going', { place: placeName(map) }));
+  rise(() => {
+    jumping = map;
+    if (demo) return void send({ t: 'hello', v: PROTOCOL, token, go: map });
+    const old = conn.socket;
+    goTo = map; walker.cancel(); setStatus('connecting'); conn.connect(); old?.close();
+  }, () => Date.now() - mapAt > GO_MS);
+}
+function showNav(open) {
+  const el = $('#navPanel'), b = $('#btnNav');
+  if (open && !canAct()) return toast(t('offline_act'));
+  if (open === !el.hidden) return;
+  const pick = (fn) => (v) => { showNav(false); $('#scene').focus({ preventScroll: true }); hidePop(); if (canAct()) fn(v); else toast(t('offline_act')); };
+  if (open) renderNavigator(el, { t, name: placeName, lang: LANG, at: S.map, walk: pick((key) => rise(() => walkExit(key))), jump: pick(jumpTo), sights: S.map === 'mountain' ? mountainNav(pick) : null,
+    npc: scene.npcs ? { label: trailText('actors'), on: showNPC, set: (v) => { showNPC = v; store.set('js_npc', v); } } : null });
+  if (open) { store.set('js_nav', 1); $('#navHint').hidden = true; } // 点过一次，旁边的字就收起，记在本机
+  el.hidden = !open; b.setAttribute('aria-expanded', String(open));
+  if (open) { el.scrollTop = 0; el.querySelector('button')?.focus({ preventScroll: true }); }
+}
+$('#navHint').hidden = !!store.get('js_nav', 0);
+$('#btnNav').addEventListener('click', () => { hidePop(); showTimePanel(false); $('#langMenu').classList.remove('on'); showNav($('#navPanel').hidden); });
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#navPanel,#btnNav')) showNav(false); });
+addEventListener('keydown', (e) => { // 在别的 Esc 之前：开着面板就只关面板，不中断礼拜；没开就停下自动走
+  if (e.code !== 'Escape') return;
+  if (!$('#navPanel').hidden) { e.stopPropagation(); showNav(false); $('#btnNav').focus(); return; }
+  clearTimeout(rising); if (walker.tag()?.startsWith('nav:')) { walker.stop(); scene.follow?.(false); }
+}, true);
 function brickTap(key) {
   if (!canAct()) return toast(t('offline_act'));
   if (!S.bricks) return;
@@ -566,14 +646,15 @@ const Act = {
   fly: () => {
     if (!canAct()) return toast(t('offline_act'));
     if (!WORLD.fly) return toast(t('fly_no'));
-    setFly(!Fly.on); toast(t(Fly.on ? 'fly_on' : 'fly_off'));
-    if (!Fly.on && inAir()) walker.stop();
+    if (inAir()) return walker.tag() === 'land' ? undefined : land();
+    const c = here(S.people.get(S.me));
+    flyOn([{ h: Math.min(topAt(c.x, c.z), Math.round((groundAt(c.x, c.z) + FLY_UP) * 100) / 100) }]);
   },
   gassho: () => doAct('gassho'),
   muyu: () => doAct('muyu'),
   bow: () => (Sel.p ? bowTo(Sel.p.id) : toast(t('pick_first'))),
 };
-document.querySelectorAll('#bar button').forEach((b) => b.addEventListener('click', () => { Sound.init(); hidePop(); Act[b.dataset.act](); }));
+document.querySelectorAll('#bar button').forEach((b) => b.addEventListener('click', (e) => { Sound.init(); hidePop(); Act[b.dataset.act](); if (b.dataset.act === 'fly' && e.detail) $('#scene').focus({ preventScroll: true }); })); // 用鼠标点了飞：焦点还给画面，空格才是升高；用键盘按的（detail 0）焦点留在按钮上
 const openOv = (s) => $(s).classList.add('on');
 const closeOv = (s) => $(s).classList.remove('on');
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('.ov').classList.remove('on')));
@@ -732,22 +813,21 @@ function onMoveMode(click) {
 const steerTurn = () => { const d = cfgOf('steer.turnDeg', 10); return d >= 180 ? Infinity : 2 * Math.sin((Math.max(0, d) * Math.PI) / 360); }; // 两个单位向量的距离：转 d 度 = 2·sin(d/2)
 function sendStop(now) {
   const me = S.people.get(S.me);
-  if (!me || !moving(me) || walker.tag() === 'land') { Steer.stopping = false; return; } // land：在空中放开了键，正在落下来（#713）
+  if (!me || !moving(me)) { Steer.stopping = false; return; }
   if (now - Steer.last < steerMs() || now < Steer.retryAt) return;
   Steer.last = now; walker.stop();
 }
 function steer(force) {
   const me = S.people.get(S.me);
   if (!me || !canAct()) return;
+  if (inAir(me) || pilot.busy()) { Steer.dir = null; Steer.stopping = false; return pilot.step(!clickOnly()); } // 飞（#788）
   const dir = clickOnly() ? null : steerDir(Steer.held, scene.camYaw()), now = performance.now(); // 只能点地面走：当成放开
   if (!dir) { if (Steer.dir) { Steer.dir = null; Steer.stopping = true; } if (Steer.stopping) sendStop(now); return; } // 放开了：停在原地
-  if (!Fly.on && inAir(me)) return walker.stop(); // 选了用走的，人还在空中：先落地
   const from = here(me);
   const turned = !Steer.dir || Math.hypot(dir.x - Steer.dir.x, dir.z - Steer.dir.z) > steerTurn(); // 转了 steer.turnDeg（默认 10）度以上
-  const nearEnd = Math.hypot(me.dx - from.x, me.dz - from.z) < (Fly.on ? flyDown() : 1.5); // 飞的时候在开始下降以前就接上下一段
+  const nearEnd = Math.hypot(me.dx - from.x, me.dz - from.z) < 1.5;
   if (!force && !turned && !nearEnd && !Steer.stopping) return;
-  const to = Fly.on ? flySpot(from, dir, 38 + flyDown(), { edges: true }) : farthest(from, dir);
-  if (Fly.on && to && !turned && !Steer.stopping && Math.hypot(to.x - me.dx, to.z - me.dz) < 1) return; // 前面最远就是现在要去的地方
+  const to = farthest(from, dir);
   if (!to || Math.hypot(to.x - from.x, to.z - from.z) < 0.3) { // 新的方向前面就是墙：停下，不要照原来的方向继续走（#70 评审）
     Steer.dir = dir; Steer.stopping = true; sendStop(now); return;
   }
@@ -756,14 +836,27 @@ function steer(force) {
   hidePop();
   walker.to(to, null, () => {}, { interruptWorship: isWorshiping(me) }); // 被拒绝（太快、走不过去）就停下，键还按着下一次会再试；礼拜中 = 中断（#246），被拒绝就照样拜
 }
-setInterval(() => { if (Steer.held.size || Steer.dir || Steer.stopping) steer(false); }, 150);
+// 按着飞的（public/steer.js）：空格升、X 或 C 降、方向键平飞，放开就停在空中
+const pilot = createPilot({ me: () => S.people.get(S.me), yaw: () => scene.camYaw(), held: Steer.held, ms: steerMs, turned: (a, b) => Math.hypot(a.x - b.x, a.z - b.z) > steerTurn(),
+  send: (m) => { hidePop(); walker.fly([m], null, (r, no) => { if (r === 'rate') pilot.retry(no?.wait || 300); else if (r === 'blocked' && !inAir()) toast(t('fly_roof')); }); } });
+setInterval(() => { if (Steer.held.size || Steer.dir || Steer.stopping || pilot.busy()) steer(false); }, 150);
+// 这个键现在是不是升降：只在能飞的地图、焦点在画面上（steerOn：按钮、输入框、打开的面板里照旧）、没在静坐和礼拜；访客自己把它设成别的动作也不抢
+const liftKey = (e) => !!LIFT_KEYS[e.code] && WORLD.fly === true && !actionForKey(Cmd.keys, e.key) && canAct() && !Med.on && !S.people.get(S.me)?.sitting && !isWorshiping(S.people.get(S.me)) && (LIFT_KEYS[e.code] > 0 || inAir());
 addEventListener('keydown', (e) => {
-  if (scene.viewer?.active || !STEER_KEYS[e.code] || !steerOn(e)) return;
+  if (scene.viewer?.active || !steerOn(e)) return;
+  if (liftKey(e)) { e.preventDefault(); if (!e.repeat) { clearTimeout(rising); scene.follow?.(false); Steer.held.add(e.code); steer(true); } return; }
+  if (!STEER_KEYS[e.code]) return;
   e.preventDefault();
   if (clickOnly()) { if (!e.repeat) tellClickOnly(); return; }
-  if (!e.repeat && !Steer.held.has(e.code)) { Steer.held.add(e.code); steer(true); } // 自动重复的不算：开始礼拜时清掉了按着的键，要重新按下才中断（#246）
+  if (!e.repeat && !Steer.held.has(e.code)) { clearTimeout(rising); scene.follow?.(false); Steer.held.add(e.code); steer(true); } // 自动重复的不算：开始礼拜时清掉了按着的键，要重新按下才中断（#246）
 });
 addEventListener('keyup', (e) => { if (Steer.held.delete(e.code)) steer(true); });
+for (const b of document.querySelectorAll('#lift button')) { // 手机、平板：按住升、按住降
+  const off = () => { if (Steer.held.delete(b.dataset.lift)) steer(true); };
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!canAct() || !inAir()) return; try { b.setPointerCapture(e.pointerId); } catch { /* 合成事件 */ } Steer.held.add(b.dataset.lift); steer(true); });
+  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, off);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 addEventListener('blur', () => { if (Steer.held.size) { Steer.held.clear(); steer(true); } }); // 切走视窗：当成放开
 
 // ---------- 命令输入框：只接受 / 开头的动作命令。这里没有聊天：输入的文字从不发送给任何人 ----------
@@ -848,27 +941,26 @@ setInterval(() => {
 
 // 山水游线。等服务器确认换图后再进经景，漫游时保持在原地。
 const trailWords={
-  zh:{actors: '显示寺中人物（NPC）', daily: ['洒扫庭院', '研读经义', '坐禅', '灌溉菜畦', '说法', '听法', '晨间持钵', '右绕佛塔', '右手拨转经筒', '绕白塔', '经行'],tour: '游览', walk: '步行', visit: '直达', mountains: '山中', hills: '林间与丘陵', lakes: '湖泊与草原', home: '静山寺', pines: '松风禅院', summit: '云顶塔院', grove: '祇园讲席', stupa: '桑奇大塔', shore: '湖畔草甸', tibet: '湖山藏寺', loading: '正在载入山水…', load_error: '场景加载失败，请刷新重试',},
-  'zh-Hant':{actors: '顯示寺中人物（NPC）', daily: ['灑掃庭院', '研讀經義', '坐禪', '灌溉菜畦', '說法', '聽法', '晨間持缽', '右繞佛塔', '右手撥轉經筒', '繞白塔', '經行'],tour: '遊覽', walk: '步行', visit: '直達', mountains: '山中', hills: '林間與丘陵', lakes: '湖泊與草原', home: '靜山寺', pines: '松風禪院', summit: '雲頂塔院', grove: '祇園講席', stupa: '桑奇大塔', shore: '湖畔草甸', tibet: '湖山藏寺', loading: '正在載入山水…', load_error: '場景載入失敗，請重新整理',},
-  en:{actors: 'Show residents (NPCs)', daily: ['Sweeping', 'Studying a sutra', 'Meditating', 'Irrigating vegetables', 'Teaching', 'Listening', 'Morning alms round', 'Circling the stupa clockwise', 'Turning prayer wheels', 'Circling a chorten', 'Walking meditation'],tour: 'Explore', walk: 'Walk', visit: 'Go', mountains: 'Mountain trail', hills: 'Grove & hills', lakes: 'Lake & meadows', home: 'Jingshan', pines: 'Pine monastery', summit: 'Summit pagoda', grove: 'Jetavana grove', stupa: 'Sanchi stupa', shore: 'Lakeside meadow', tibet: 'Tibetan temple', loading: 'Loading the valley…', load_error: 'Could not load the landscape. Please reload.',},
-  th:{actors: 'แสดงตัวละคร (NPC)', daily: ['กวาดลาน', 'ศึกษาพระสูตร', 'นั่งสมาธิ', 'รดน้ำผัก', 'แสดงธรรม', 'ฟังธรรม', 'บิณฑบาต', 'เวียนขวารอบสถูป', 'หมุนกงล้อสวดมนต์', 'เวียนรอบเจดีย์', 'เดินจงกรม'],tour: 'เยี่ยมชม', walk: 'เดิน', visit: 'ไปทันที', mountains: 'เส้นทางภูเขา', hills: 'ป่าและเนินเขา', lakes: 'ทะเลสาบและทุ่งหญ้า', home: 'วัดจิ้งซาน', pines: 'วัดป่าสน', summit: 'เจดีย์ยอดเขา', grove: 'เชตวัน', stupa: 'สถูปสาญจี', shore: 'ทุ่งหญ้าริมทะเลสาบ', tibet: 'วัดทิเบต', loading: 'กำลังโหลด…', load_error: 'โหลดไม่สำเร็จ โปรดลองใหม่',},
-  vi:{actors: 'Hiện nhân vật (NPC)', daily: ['Quét sân', 'Đọc kinh', 'Tọa thiền', 'Tưới rau', 'Thuyết pháp', 'Nghe pháp', 'Khất thực', 'Nhiễu tháp theo chiều kim đồng hồ', 'Xoay kinh luân', 'Nhiễu tháp trắng', 'Kinh hành'],tour: 'Khám phá', walk: 'Đi bộ', visit: 'Đến ngay', mountains: 'Đường núi', hills: 'Rừng và đồi', lakes: 'Hồ và đồng cỏ', home: 'Chùa Tĩnh Sơn', pines: 'Thiền viện Tùng Phong', summit: 'Tháp trên đỉnh', grove: 'Vườn Kỳ Viên', stupa: 'Tháp Sanchi', shore: 'Đồng cỏ ven hồ', tibet: 'Chùa Tây Tạng', loading: 'Đang tải…', load_error: 'Không tải được cảnh. Hãy tải lại trang.',},
-  ja:{actors: '境内の人物を表示（NPC）', daily: ['庭掃除', '読経', '坐禅', '畑の水やり', '説法', '聴聞', '朝の托鉢', '右回りに塔を巡る', 'マニ車を回す', '白塔を巡る', '経行'],tour: '散策', walk: '歩く', visit: '直行', mountains: '山道', hills: '林と丘', lakes: '湖と草原', home: '静山寺', pines: '松風禅院', summit: '山頂の塔', grove: '祇園精舎', stupa: 'サーンチーの大塔', shore: '湖畔の草原', tibet: 'チベット寺院', loading: '風景を読み込み中…', load_error: '読み込めません。再読み込みしてください',},
-  ko:{actors: '사찰 인물 표시 (NPC)', daily: ['마당 쓸기', '경전 공부', '좌선', '밭에 물 주기', '설법', '법문 듣기', '아침 탁발', '오른쪽으로 탑돌이', '마니차 돌리기', '백탑 돌기', '경행'],tour: '둘러보기', walk: '걷기', visit: '바로 가기', mountains: '산길', hills: '숲과 언덕', lakes: '호수와 초원', home: '정산사', pines: '송풍선원', summit: '산정 탑원', grove: '기원정사', stupa: '산치 대탑', shore: '호숫가 초원', tibet: '티베트 사원', loading: '풍경을 불러오는 중…', load_error: '로딩에 실패했습니다. 새로고침해 주세요.',},
+  zh:{actors: '显示寺中人物（NPC）', daily: ['洒扫庭院', '研读经义', '坐禅', '灌溉菜畦', '说法', '听法', '晨间持钵', '右绕佛塔', '右手拨转经筒', '绕白塔', '经行'],walk: '走过去', visit: '直接去', home: '静山寺', pines: '松风禅院', summit: '云顶塔院', grove: '祇园讲席', stupa: '桑奇大塔', shore: '湖畔草甸', tibet: '湖山藏寺', load_error: '场景加载失败，请刷新重试',},
+  'zh-Hant':{actors: '顯示寺中人物（NPC）', daily: ['灑掃庭院', '研讀經義', '坐禪', '灌溉菜畦', '說法', '聽法', '晨間持缽', '右繞佛塔', '右手撥轉經筒', '繞白塔', '經行'],walk: '走過去', visit: '直接去', home: '靜山寺', pines: '松風禪院', summit: '雲頂塔院', grove: '祇園講席', stupa: '桑奇大塔', shore: '湖畔草甸', tibet: '湖山藏寺', load_error: '場景載入失敗，請重新整理',},
+  en:{actors: 'Show residents (NPCs)', daily: ['Sweeping', 'Studying a sutra', 'Meditating', 'Irrigating vegetables', 'Teaching', 'Listening', 'Morning alms round', 'Circling the stupa clockwise', 'Turning prayer wheels', 'Circling a chorten', 'Walking meditation'],walk: 'Walk', visit: 'Go', home: 'Jingshan', pines: 'Pine monastery', summit: 'Summit pagoda', grove: 'Jetavana grove', stupa: 'Sanchi stupa', shore: 'Lakeside meadow', tibet: 'Tibetan temple', load_error: 'Could not load the landscape. Please reload.',},
+  th:{actors: 'แสดงตัวละคร (NPC)', daily: ['กวาดลาน', 'ศึกษาพระสูตร', 'นั่งสมาธิ', 'รดน้ำผัก', 'แสดงธรรม', 'ฟังธรรม', 'บิณฑบาต', 'เวียนขวารอบสถูป', 'หมุนกงล้อสวดมนต์', 'เวียนรอบเจดีย์', 'เดินจงกรม'],walk: 'เดิน', visit: 'ไปทันที', home: 'วัดจิ้งซาน', pines: 'วัดป่าสน', summit: 'เจดีย์ยอดเขา', grove: 'เชตวัน', stupa: 'สถูปสาญจี', shore: 'ทุ่งหญ้าริมทะเลสาบ', tibet: 'วัดทิเบต', load_error: 'โหลดไม่สำเร็จ โปรดลองใหม่',},
+  vi:{actors: 'Hiện nhân vật (NPC)', daily: ['Quét sân', 'Đọc kinh', 'Tọa thiền', 'Tưới rau', 'Thuyết pháp', 'Nghe pháp', 'Khất thực', 'Nhiễu tháp theo chiều kim đồng hồ', 'Xoay kinh luân', 'Nhiễu tháp trắng', 'Kinh hành'],walk: 'Đi bộ', visit: 'Đến ngay', home: 'Chùa Tĩnh Sơn', pines: 'Thiền viện Tùng Phong', summit: 'Tháp trên đỉnh', grove: 'Vườn Kỳ Viên', stupa: 'Tháp Sanchi', shore: 'Đồng cỏ ven hồ', tibet: 'Chùa Tây Tạng', load_error: 'Không tải được cảnh. Hãy tải lại trang.',},
+  ja:{actors: '境内の人物を表示（NPC）', daily: ['庭掃除', '読経', '坐禅', '畑の水やり', '説法', '聴聞', '朝の托鉢', '右回りに塔を巡る', 'マニ車を回す', '白塔を巡る', '経行'],walk: '歩く', visit: '直行', home: '静山寺', pines: '松風禅院', summit: '山頂の塔', grove: '祇園精舎', stupa: 'サーンチーの大塔', shore: '湖畔の草原', tibet: 'チベット寺院', load_error: '読み込めません。再読み込みしてください',},
+  ko:{actors: '사찰 인물 표시 (NPC)', daily: ['마당 쓸기', '경전 공부', '좌선', '밭에 물 주기', '설법', '법문 듣기', '아침 탁발', '오른쪽으로 탑돌이', '마니차 돌리기', '백탑 돌기', '경행'],walk: '걷기', visit: '바로 가기', home: '정산사', pines: '송풍선원', summit: '산정 탑원', grove: '기원정사', stupa: '산치 대탑', shore: '호숫가 초원', tibet: '티베트 사원', load_error: '로딩에 실패했습니다. 새로고침해 주세요.',},
 };
 const trailText=k=>(trailWords[LANG]||trailWords.en)[k];
 const isChinese=()=>LANG.startsWith('zh');
 const mapName=key=>key==='mountain'?(isChinese()?'山水寺院':'Mountain trail'):t('map_'+key);
+const placeName=key=>(key==='mountain'&&NAMES[LANG])||mapName(key); // 山水寺院在其余语言的名字在 NAMES
 const placeTitle=createPlaceTitle({lang:()=>LANG,name:mapName,busy:()=>Med.on}); // 到了一处，浮出地名（#717）
 let showNPC=store.get('js_npc',true), openSutra=null;
 let directTrail=qp.has('land')||qp.has('realm');
 let firstRealm=-1; // 载入经景的程序以后才查得到（loadMountain）
-const tour=$('#tour');
 function updateTrail(watch){
-  $('#route').hidden=!!watch || RENDER_TEST || !['nalanda','mountain'].includes(S.map); // 游览只有这两处用得到
+  $('#btnNav').hidden=RENDER_TEST;
   $('#btnTime').hidden=isRealm(S.map); // 天上不照人间的时辰、天气，预览在那里没有作用
   if(isRealm(S.map))showTimePanel(false);
-  toggleTour(false);renderTour();
   showCompare();
   if (watch || RENDER_TEST) return;
   placeTitle.arrive(S.map,scene.ready);
@@ -880,7 +972,7 @@ function updateTrail(watch){
   }
 }
 function onSutra(){
-  hidePop();toggleTour(false);
+  hidePop();showNav(false);
   if(walker.busy())walker.stop();
   scene.follow(false);
 }
@@ -896,124 +988,48 @@ function onPick(h) {
     select(h.p, false);
   } else { hidePop(); Act[h.kind](); }
 }
-function toggleTour(open) {
-  tour.hidden=!open;
-  $('#places').setAttribute('aria-expanded', String(open));
-}
-function updatePlace() {
-  if(S.map!=='mountain'){$('#where').textContent=mapName('mountain');return;}
-  const p=S.people.get(S.me), hereNow=p ? here(p) : STOPS[0];
-  const distance=s=>Math.hypot(hereNow.x-s.x,hereNow.z-s.z);
-  const stop=STOPS.reduce((a,b)=>distance(a)<distance(b)?a:b);
-  $('#where').textContent=trailText(stop.key);
-}
-// Notes are opened on demand, so the two travel actions remain available.
+// 景点的考据（只有中文）：[说明, 出处, 链接]，在导航面板里点「考据」展开
 const trailNotes={
   home:['山门内有洒扫者，殿前备有坐具。清规所记是汉地寺职，院落与钟塔的位置按游线安排。','《敕修百丈清规》卷四','https://zh.wikisource.org/wiki/敕修百丈清规/第四卷'],
   pines:['菜畦边可见僧人提桶灌溉。园主条记栽种和灌溉，水沟、菜种和轮值时辰为示意。','《敕修百丈清规》卷四 · 园主','https://zh.wikisource.org/wiki/敕修百丈清规/第四卷'],
   summit:['七层塔东侧有僧人安坐。坐禅仪写在闲静处敷坐物、正身端坐。山形取意终南山。','《敕修百丈清规》卷五 · 坐禅仪','https://zh.wikisource.org/wiki/敕修百丈清规/第五卷'],
   grove:['从讲席往北，房前有经行道，井屋在北面两舍之间。分房人条记井屋、经行处与树下，房舍位置和井架形制为示意。','《摩诃僧祇律》卷三十四','https://zh.wikisource.org/wiki/摩訶僧祇律/卷第_34'],
   stupa:['石门的三道横梁参考桑奇大塔东门。看绕塔者行进时，塔始终在右侧。门朝向和浮雕按场地简化。','桑奇东门正面照片','https://commons.wikimedia.org/wiki/File:Sanchi,stupa_1,torana_east,_front.JPG'],
-  shore:['从草甸向湖山望去。桑顶寺位于羊卓雍措湖畔山坡，南面旧湖床成为草原。岸线距离、草石为游览设计。','山南市旅游发展局 · 桑顶寺','https://lyfzj.shannan.gov.cn/zjsn/jdjs/201112/t20111208_36611.html'],
+  shore:['从草甸向湖山望去。桑顶寺建在伸进羊卓雍措的半岛小山上，高出湖面约九十米。草原、岸线距离、草石为游览设计。','维基百科（英文）· Samding Monastery','https://en.wikipedia.org/wiki/Samding_Monastery'],
   tibet:['红白殿与湖坡取意桑丁寺。西侧廊下，人物右手拨转经筒，行进方向参考另一处寺院的实景。','西藏文旅 · 类乌齐寺经廊','https://wlt.xizang.gov.cn/xwzx_69/wlyw/dsdt/201912/t20191219_126595.html'],
 };
-function renderTour() {
-  tour.replaceChildren();
-  if(S.map!=='mountain')return updatePlace();
-  function action(label,fn) {
-    const button=document.createElement('button');
-    button.className='through';button.textContent=label;
-    button.onclick=()=>{toggleTour(false);fn();};
-    tour.append(button);
-  }
-  action(isChinese()?'返回那烂陀寺':'Return to Nalanda',()=>goTap('toNalanda'));
-  const toggle=document.createElement('label');
-  const check=document.createElement('input');
-  check.type='checkbox'; check.checked=showNPC;
-  check.onchange=()=>{showNPC=check.checked;store.set('js_npc',showNPC);};
-  toggle.append(check, trailText('actors'));
-  const portal=document.createElement('div');
-  portal.className='portal';
-  for (const [i,zh,en] of [[0,'欲界六天','Desire'],[6,'色界诸天','Form'],[30,'善法堂','Assembly hall'],[28,'三阶入海','Three stairs'],[23,'海底龙宫','Dragon palace'],[29,'阿修罗宫','Asura palace'],[24,'七宝池','Lotus pools'],[25,'见宝塔','Jeweled stupa']]) {
-    const btn=document.createElement('button');
-    btn.textContent=isChinese()?zh:en;
-    btn.onclick=()=>{ if (scene.viewer) openSutra(i); };
-    portal.append(btn);
-  }
-  const head=document.createElement('h3');
-  head.textContent=isChinese()?'经中境 · 步行与观览':'Sutra gallery · explore';
-  tour.append(head,portal,toggle);
-  action(isChinese()?'全程步行 · 从山巅到藏寺':'Walk the trail · summit to lake',()=>{
-    if(!canAct())return;
-    const route=[STOPS[2]];
-    for(const i of [1,0,3,4,5,6]){
-      const path=trailPath(route.at(-1),STOPS[i]);
-      if(!path)return toast(t('blocked'));
-      route.push(...path);
-    }
-    scene.follow(true);
-    walker.route(route,()=>scene.visit('tibet'),()=>{scene.follow(false);toast(t('blocked'));},'trail');
-  });
-  for (const [label, stops] of [['mountains',STOPS.slice(0,3)],['hills',STOPS.slice(3,5)],['lakes',STOPS.slice(5)]]) {
-    const title=document.createElement('h3');
-    title.textContent=trailText(label);
-    tour.append(title);
-    for (const stop of stops) {
-      const row=document.createElement('div');
-      row.className='stop';
-      const name=document.createElement('span');
-      name.textContent=trailText(stop.key);
-      row.append(name);
-      for (const mode of ['walk','visit']) {
-        const button=document.createElement('button');
-        button.textContent=trailText(mode);
-        button.setAttribute('aria-label',trailText(mode)+' · '+trailText(stop.key));
-        button.onclick=()=>{
-          toggleTour(false);
-          if (!canAct()) return toast(t('offline_act'));
-          hidePop(); walker.cancel();
-          if (mode==='visit') send({t:'move',visit:stop.key});
-          else {
-            scene.follow(true);
-            walker.to(stop,()=>scene.visit(stop.key),()=>{scene.follow(false); toast(t('blocked'));});
-          }
-        };
-        row.append(button);
-      }
-      tour.append(row);
-      if (isChinese()) {
-        const [summary,label,href]=trailNotes[stop.key];
-        const toggleNote=document.createElement('button');
-        toggleNote.textContent='考据';
-        toggleNote.setAttribute('aria-label',trailText(stop.key)+' · 考据');
-        const note=document.createElement('div'), link=document.createElement('a');
-        note.className='trailNote';
-        note.id='source-'+stop.key;
-        note.hidden=true;
-        link.href=href; link.target='_blank'; link.rel='noopener noreferrer';
-        link.textContent=label+' ↗';
-        note.append(summary,link);
-        toggleNote.setAttribute('aria-controls',note.id);
-        toggleNote.setAttribute('aria-expanded','false');
-        toggleNote.onclick=()=>{
-          note.hidden=!note.hidden;
-          toggleNote.setAttribute('aria-expanded',String(!note.hidden));
-          if(!note.hidden) note.scrollIntoView({block:'nearest'});
-        };
-        row.insertBefore(toggleNote,name.nextSibling);
-        tour.append(note);
-      }
-    }
-  }
-  updatePlace();
+// 导航面板在山水寺院多出来的：这一处的七个景点、全程步行、旧版的经中境（只列真场景里没有的，四处）
+const OLD_SCENES=[[6,'色界诸天','Form realm heavens'],[29,'阿修罗宫','Asura palace'],[24,'七宝池','Lotus pools'],[25,'见宝塔','Jeweled stupa']];
+function mountainNav(pick) {
+  const c=here(S.people.get(S.me)), distance=s=>Math.hypot(c.x-s.x,c.z-s.z), near=STOPS.reduce((a,b)=>distance(a)<distance(b)?a:b);
+  return {
+    stops: STOPS.map(s=>({key:s.key,name:trailText(s.key),here:s===near,note:isChinese()?trailNotes[s.key]:null})),
+    words: [trailText('walk'),trailText('visit')],
+    walkStop: pick(key=>rise(()=>walkStop(STOPS.find(s=>s.key===key)))),
+    visitStop: pick(key=>rise(()=>send({t:'move',visit:key}))),
+    trail: pick(()=>rise(walkTrail)),
+    old: scene.viewer?OLD_SCENES.map(([i,zh,en])=>({name:isChinese()?zh:en,open:pick(()=>openSutra(i))})):[],
+  };
 }
-$('#places').onclick=()=>{if(S.map==='nalanda')return goTap('toMountain');toggleTour(tour.hidden);};
-document.addEventListener('pointerdown',e=>{ if (!e.target.closest('#route')) toggleTour(false); });
-document.addEventListener('keydown',e=>{ if (e.key==='Escape') toggleTour(false); });
-setInterval(updatePlace,450);
+function walkStop(stop) {
+  scene.follow(true);
+  toast(t('go_going',{place:trailText(stop.key)})+' '+t('nav_stop'),5000);
+  walker.to(stop,()=>scene.visit(stop.key),()=>{scene.follow(false);toast(t('blocked'));},{tag:'nav:'+stop.key});
+}
+function walkTrail() {
+  const route=[STOPS[2]];
+  for(const i of [1,0,3,4,5,6]){
+    const path=trailPath(route.at(-1),STOPS[i]);
+    if(!path)return toast(t('blocked'));
+    route.push(...path);
+  }
+  scene.follow(true);
+  toast(t('nav_trail')+' '+t('nav_stop'),5000);
+  walker.route(route,()=>scene.visit('tibet'),()=>{scene.follow(false);toast(t('blocked'));},'nav:trail');
+}
 
 function applyLang() {
-  renderTour();
+  showNav(false);
   t = translator(LANG);
   renderLoading();
   if (NO3D) $('#introMsg').textContent = t('no_webgl');
@@ -1026,7 +1042,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-label]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.i18nLabel)));
   // 动作栏：角落显示快捷键；悬停显示名称、快捷键、斜杠命令（这种语言自己的别名优先，ARCHITECTURE §4）
   document.querySelectorAll('#bar button').forEach((b) => {
-    const a = b.dataset.act, k = Cmd.keys[a], name = t('a_' + a), sl = aliases(LANG, a)[0];
+    const a = b.dataset.act, k = Cmd.keys[a], name = t(a === 'fly' && flyShown ? 'a_land' : 'a_' + a), sl = aliases(LANG, a)[0];
     let kb = b.querySelector('.key'); if (!kb) { kb = document.createElement('b'); kb.className = 'key'; kb.setAttribute('aria-hidden', 'true'); b.prepend(kb); }
     kb.textContent = k ? k.toUpperCase() : '';
     b.setAttribute('aria-label', name);
@@ -1048,7 +1064,7 @@ function applyLang() {
 // 先放人，动作等整份名单都放好了再恢复（restoreAct），免得鞠躬的对象还没加进来。
 function addPerson(p, fresh) {
   const old = S.people.get(p.id);
-  S.people.set(p.id, { ...p, mt: Date.now(), born: old && !fresh ? old.born : performance.now(), anim: null, leaving: 0 });
+  S.people.set(p.id, { ...p, mt: Date.now(), ...(p.fly ? { land: p.dh === undefined, dh: p.dh ?? groundAt(p.dx, p.dz) } : {}), born: old && !fresh ? old.born : performance.now(), anim: null, leaving: 0 });
 }
 function restoreAct(p) { const q = S.people.get(p.id); if (q && p.act) { startAct(q, p.act.a, p.act.t0, p.act.to); if (p.act.a === 'bow') scene.monkBow(p.act.to, p.act.t0, p.id); } }
 // 服务器时间 t0 → 本地 performance 时间。快照恢复和实时事件用同一个基准，新老观察者看到的进度一致。
@@ -1110,7 +1126,7 @@ function handle(m) {
       // 换地图（#414）：快照的 map 和画面现在的不一样（传送过去了、或重新整理时人在别张图）。先换 WORLD，再在同一条连线上重建画面；
       // 快照里的人（下面照常放进 S.people）就是新地图的人，旧地图的人不会留在画面上（诚实原则 1、2）
       const map = typeof m.map === 'string' ? m.map : 'nalanda';
-      if (map !== S.map) { edge.reset(); Steer.held.clear(); Steer.dir = null; Steer.stopping = false; /* 按着的键要重新按：镜头换了方向，不然会一直来回走 */ hidePop(); setWorld({ map, courts: CFG.courts }); S.map = map; S.switchMs = rebuildScene(); $('#sr').textContent = mapName(map); }
+      if (map !== S.map) { edge.reset(); pilot.reset(); Steer.held.clear(); Steer.dir = null; Steer.stopping = false; /* 按着的键要重新按：镜头换了方向，不然会一直来回走 */ hidePop(); setWorld({ map, courts: CFG.courts }); S.map = map; mapAt = Date.now(); showNav(false); S.switchMs = rebuildScene(); $('#sr').textContent = mapName(map); }
       if (map === 'nalanda' && Number.isInteger(CFG.courts) && CFG.courts !== WORLD.courts) { // 院落数只有那烂陀寺有
         // 记下"这个值已经重载过"（public/reload-mark.js）：同一个值只自动重载一次，不会一直重载（#97）
         if (!reloadedFor(store, location, CFG.courts)) { markReload(store, location, CFG.courts); location.reload(); return; }
@@ -1120,6 +1136,7 @@ function handle(m) {
       }
       if (Number.isInteger(CFG.courts)) clearReload(store, location); // 地图对上了：清掉记号
       const known = new Set(S.people.keys());
+      if (jumping && !m.watch) { if (jumping !== map) toast(t(DEMO ? 'go_target' : 'go_wait')); jumping = null; } // 导航直接去（#788），服务器把人留在原地：如实说
       walker.cancel();
       endWorshipSound(); // 照快照的 act 再排（restoreAct）
       S.me = m.watch ? null : m.you; S.offset = m.now - Date.now(); // 观礼（#116）：没有自己的小人
@@ -1205,13 +1222,12 @@ function ev(m) {
     case 'leave': { chaseLost(m.id, 'gone'); const p = S.people.get(m.id); if (p) { p.leaving = now; setTimeout(() => { if (S.people.get(m.id) === p) S.people.delete(m.id); if (Sel.p === p) hidePop(); }, 1500); } break; }
     case 'move': {
       const p = S.people.get(m.id); if (!p) break;
-      const c = flownAt(p, Date.now()); // 从画面上此刻的位置（和高度）出发
-      p.x = c.x; p.z = c.z; p.fh = c.h || 0; p.dx = m.x; p.dz = m.z; p.fly = m.fly === true; p.mt = Date.now() + (p.fly ? flyWait(c, m) : 0);
+      takeLeg(p, m, Date.now()); // 从画面上此刻的位置（和高度）出发
       p.anim = null; // 和服务器一致：一走动，进行中的动作就结束了（三拜也是：服务器接受了中断才发这个 move，#246）
       p.riseAt = undefined;
       if (m.visit) {
         p.x=m.x;p.z=m.z;
-        if(m.id===me){ walker.cancel();scene.visit?.(m.visit);updatePlace(); }
+        if(m.id===me){ walker.cancel();scene.visit?.(m.visit); }
       }
       if (m.id === me) {
         endWorshipSound();

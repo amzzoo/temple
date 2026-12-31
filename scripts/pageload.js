@@ -9,6 +9,7 @@
 // 收到的字节（每次、合计、每秒）、各个状态码的次数。退出码：参数不对 2；否则 0（0 只表示跑完，不表示通过验收）。
 import http2 from 'node:http2';
 import fs from 'node:fs';
+import { isPrivate } from './private-host.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, l) => (v.startsWith('--') ? [...a, [v.slice(2), l[i + 1] === undefined || l[i + 1].startsWith('--') ? 'true' : l[i + 1]]] : a), []));
 const BASE = args.base || 'http://127.0.0.1:3000', MODE = args.mode || 'first';
@@ -16,7 +17,6 @@ const RATE = Number(args.rate ?? 10), SECONDS = Number(args.seconds ?? 60), TIME
 const MAX_INFLIGHT = Number(args['max-inflight'] ?? 500), INSECURE = args.insecure === 'true', START = Number(args['start-at'] || 0);
 const [SHARD, SHARDS] = String(args.shard || '0/1').split('/').map(Number);
 
-const isPrivate = (h) => { const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h); if (!m) return false; const [x, y] = [+m[1], +m[2]]; return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168); };
 const fail = (msg) => { console.error(msg); process.exit(2); };
 const u = (() => { try { return new URL(BASE); } catch { return null; } })();
 const host = u?.hostname.replace(/^\[|\]$/g, '');

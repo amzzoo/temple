@@ -3,13 +3,13 @@
 import * as T from '../vendor/three.module.min.js';
 import { UP, HILL, PALACE, WALL_OUT, TOWER, GARDEN, BASIN, CANAL, FLOWERS, THRONE, MANI } from '../shared/tushita.js';
 import { PEEK } from './near-far.js';
-import { FIN_GLSL } from './finish.js';
+import { FIN_GLSL, FIN_UNPACK } from './finish.js';
 import { rgb, rnd, seedAt, span, TAU } from './yama-forms.js';
 
 export const glsl = (hex) => `vec3(${rgb(hex).map((v) => v.toFixed(4)).join()})`;
 const f2 = (v) => (+v).toFixed(2), f4 = (v) => (+v).toFixed(4), at = (o) => `vec2(${f2(o.x)},${f2(o.z)})`;
-// 八色（经文没有列名字，这八种是设计）
-export const EIGHT = [0x5688c6, 0x5fb0ba, 0x7ab598, 0xdfbf6a, 0xdca274, 0xd28a98, 0xa08fc9, 0xe6eef4];
+// 八色：青黄赤白红紫碧绿。经文没有列名字，照窥基《赞》卷下「八色渠者，青、黃、赤、白、紅、紫、碧、綠」（注疏）；每一色的深浅是设计。红比赤浅，像红莲
+export const EIGHT = [0x5688c6, 0xe8d468, 0xc65a4e, 0xe6eef4, 0xdc8c9e, 0xa08fc9, 0x5fb0ba, 0x7ab598];
 
 export const AIR = `
 const vec3 LAMP=vec3(-.40,.60,.69);
@@ -48,26 +48,26 @@ export function materials(uniforms, low) {
   // 宝石、金银、花瓣合用一个。kind：1 金银、.5 宝石、0 花瓣（薄，透光）；加 2 的照每一件自己的颜色染。颜色超过 1 的自己发光
   // mani：四十九重宝宫的紫绀摩尼：里外透亮，一道光往右旋着上去
   // plain：远处用的，不取贴图、没有刻纹。kd .62 是刻着莲花的面（CARVED），照构件自己的座标 1.1 米一朵
-  const jewel = (mani, plain = false) => make((mani ? 'mani' : 'jewel') + (plain ? '-far' : ''), `${plain ? '#define PLAIN\n' : ''}attribute float shine; varying vec3 col,lp,ln; varying float kd; ${HEAD}
-    void main(){ vec3 p=position,n=normal; lp=position; ln=normal; col=color; kd=shine>1.5?shine-2.:shine;
+  const jewel = (mani, plain = false) => make((mani ? 'mani' : 'jewel') + (plain ? '-far' : ''), `${plain ? '#define PLAIN\n' : ''}attribute float shine; varying vec3 col,lp,ln; varying float fo,kd; ${HEAD}
+    ${FIN_UNPACK}void main(){ vec3 p=position,n=normal; lp=position; ln=normal; col=color; float sh=shine; fo=finUnpack(sh,4.); kd=sh>1.5?sh-2.:sh; if(kd<.8&&max(color.r,max(color.g,color.b))<=1.) col*=pow(vec3(fo),vec3(.8,1.,1.1)); // 金银的凹处在像素里算，别的照旧乘进颜色
       #ifdef USE_INSTANCING_COLOR
-        if(shine>1.5) col*=instanceColor;
+        if(sh>1.5) col*=instanceColor;
       #endif
       ${PLACE}
       #ifdef USE_INSTANCING
         col*=.92+.16*fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9,4.1,78.2)))*43.7);
       #endif
-    }`, `${plain ? '#define PLAIN\n' : ''}varying vec3 col,lp,ln; varying float kd; ${HEAD}${FIN_GLSL}${AIR}
+    }`, `${plain ? '#define PLAIN\n' : ''}#define FIN_CAST\n#define FIN_GILT vec3(1.2,.685,.21)\n#define FIN_EARTH vec3(.42,.27,.13)\nvarying vec3 col,lp,ln; varying float fo,kd; ${HEAD}${FIN_GLSL}${AIR}
     void main(){ if(wpos.y>peek.y-1.7){ ${PEEK} }
       vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm); if(dot(N,V)<0.) N=-N; float dist=distance(cameraPosition,wpos);
-      float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02), metal=smoothstep(.75,.95,kd), soft=1.-smoothstep(.1,.4,kd), gem=1.-max(metal,soft);
+      float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02), metal=smoothstep(.75,.95,kd), soft=1.-smoothstep(.1,.4,kd), gem=1.-max(metal,soft); finOpen=mix(mix(fo,1.,.2*metal),1.,step(.001,lamp)); finFace=N;
       #ifdef PLAIN
-      vec3 c0=col,inner=col*.5;
+      finSort(col); vec3 c0=metal>.5?finCast(col,.58,.5):col,inner=col*.5; // 远处的金银照近处的平均
       #else
       float pale=smoothstep(.5,.75,min(col.r,min(col.g,col.b))/max(max(col.r,col.g),max(col.b,.01))); // 白的宝石只留很淡的纹
-      vec3 c0=mix(finTone(col,wpos),col,min(1.,soft+step(.001,lamp)+pale*gem*.72+smoothstep(120.,360.,dist)));
+      vec3 c0=mix(finTone(col,wpos),col,min(1.,soft+step(.001,lamp)+pale*gem*.72+smoothstep(120.,360.,dist)*(1.-metal)));
       #ifndef FIN_LOW
-        N=finTurn(N,(.05+.13*metal)*(1.-soft)*(1.-smoothstep(30.,120.,dist)));
+        N=finTurn(N,(.05+.25*metal)*(1.-soft)*(1.-smoothstep(30.,120.,dist)));
         { float cut=step(.58,kd)*step(kd,.7)*(1.-smoothstep(18.,46.,dist)); vec3 g=normalize(ln); vec2 q=vec2(dot(lp.xz,normalize(vec2(g.z,-g.x)+1e-5)),lp.y)/1.1,e=vec2(fract(q.x+.5),fract(q.y))-.5; float r=length(e),a=atan(e.y,e.x),pt=.35*(.76+.24*cos(a*8.)),w=.02+fwidth(q.y)*1.5; // 刻的莲：八瓣、花心、一圈线、四角的小菱花
           float hi=(1.-smoothstep(-w,w,r-pt))*(.45+1.6*r)*(1.-.5*smoothstep(.75,1.,abs(sin(a*4.))))+.7*(1.-smoothstep(.06,.06+w,r))+.6*(1.-smoothstep(.014,.014+w,abs(r-.43)))+.8*(1.-smoothstep(.10,.10+w,1.-abs(e.x)-abs(e.y)));
           N=mix(N,finCarve(N,wpos,hi*.03),cut); c0*=1.-cut*.34*(1.-clamp(hi,0.,1.)); }
@@ -78,13 +78,13 @@ export function materials(uniforms, low) {
         c0*=mix(1.,.72+.5*b,up); c0=mix(c0,c0*vec3(1.06,1.0,.93),up*step(.5,fract(row*.5))*.5); c0=mix(c0,${glsl(0xffdf9a)}*1.05,rim*up*.75); }` : ''}
       vec3 R=reflect(-V,N); float nv=max(dot(N,V),0.),fr=pow(1.-nv,4.),nl=dot(N,LAMP),key=max(nl*.72+.28,0.),hot=pow(max(dot(R,LAMP),0.),mix(26.,60.,metal));
       vec3 c=c0*(around(N)+${glsl(0xfff0d8)}*key*.74);
-      vec3 M=c0*mirror(R)*.98+c0*hot*1.1; c=mix(c,M+c*.24,metal*.88);
+      if(metal>.5) c=finMetal(c0,N,V,finMirror(heaven(vec3(R.x,max(R.y,.02),R.z)),R,finRough),around(N),vec3(1.18,1.05,.82),LAMP); // 金银：和高精度件同一套（finish.js）
       #ifndef PLAIN
       vec3 inner=c0*(.26+.5*texture2D(finTex,finUV(wpos-V*1.4)*.21).r),rimc=finRim; // 从面上看进里面一层
       #else
       vec3 rimc=c0;
       #endif
-      c+=gem*(inner*.36+mirror(R)*(.04+.42*fr)+hot*.34+rimc*fr*.5);
+      if(gem>0.) c+=gem*(inner*.36+(mirror(R)*(.04+.42*fr)+hot*.34+rimc*fr*.5)*mix(.35,1.,fo));
       c+=soft*c0*(.12+.34*max(0.,-nl)+.24*pow(1.-nv,2.)); // 花瓣透光
       ${mani ? `vec2 q=wpos.xz-${at(TOWER)}; float a=atan(q.y,q.x)/${f4(TAU)},h=(wpos.y-${f2(TOWER.y)})/${f2(TOWER.top - TOWER.y)};
       float run=pow(.5+.5*cos(${f4(TAU)}*(a*2.-h*2.2+clock*.035)),7.)+.5*pow(.5+.5*cos(${f4(TAU)}*(a*3.-h*3.4+clock*.022+.3)),12.);
@@ -93,9 +93,9 @@ export function materials(uniforms, low) {
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true });
 
   // 树叶、花：小片贴着叶丛的图样；法线照整个树冠算，受光是一团一团的
-  const leaf = make('leaf', `attribute float shade; varying float bark; varying vec3 col; varying vec2 u; ${HEAD} void main(){ vec3 p=position,n=normal; u=uv; bark=shade; col=color;
+  const leaf = make('leaf', `attribute float shade; attribute vec3 stem; varying float bark; varying vec3 col; varying vec2 u; ${HEAD} void main(){ vec3 p=position,n=normal; u=uv; bark=shade; col=color;
       #ifdef USE_INSTANCING_COLOR
-        col=mix(col*instanceColor,col,shade);
+        col=mix(col*instanceColor,stem.r+stem.g+stem.b>0.?stem*min(1.25,dot(col,vec3(.7))):col,shade); // stem：这一棵的干是哪一种宝
       #endif
       ${PLACE}
       #ifdef USE_INSTANCING
@@ -104,9 +104,9 @@ export function materials(uniforms, low) {
       #endif
     }`, `uniform sampler2D spray; varying float bark; varying vec3 col; varying vec2 u; ${HEAD}${LINE}${AIR}
     void main(){ ${PEEK} vec4 s=texture2D(spray,u); if(bark>.5) s=vec4(.62,0.,0.,1.); if(s.a<.42) discard; vec3 N=normalize(nrm),V=normalize(cameraPosition-wpos); float key=max(dot(N,LAMP)*.7+.3,0.),back=pow(max(dot(-V,LAMP),0.),3.);
-      vec3 c=mix(col*(.55+.75*s.r),mix(${glsl(0xffd36a)},vec3(1.,.97,.9),s.b),s.g); // 叶脉、花心是金的
+      vec3 c=mix(col*(.55+.75*s.r),mix(${glsl(0xf2c070)},vec3(1.,.97,.9),s.b),s.g); // 叶脉、花心是金的
       if(bark>.5){ float g=texture2D(grain,vec2(u.x*.9,u.y*.05)).r,h=texture2D(grain,vec2(u.x*2.7,u.y*.11+.3)).r,far=1.-smoothstep(40.,110.,distance(wpos,cameraPosition)); c*=mix(1.,.70+.62*g,1.)*mix(1.,.84+.3*h,far); // 宝树的干：竖着的纹，一条金藤绞着上去，藤上一颗颗珠
-        float w=fract(u.x+u.y*.16)-.5,k=fract(u.y*.8)-.5; c=mix(c,${glsl(0xf6c04e)}*1.1,line(w,.035)*far); float d=length(vec2(w*5.2,k*1.15)); c=mix(c,mix(vec3(1.),mix(${glsl(0xb5584a)},${glsl(0x4f74b4)},step(.5,fract(floor(u.y*.8)*.5))),smoothstep(.02,.16,d)),(1.-smoothstep(.2,.22+fwidth(d),d))*far); }
+        float w=fract(u.x+u.y*.16)-.5,k=fract(u.y*.8)-.5; c=mix(c,${glsl(0xe8b058)}*1.1,line(w,.035)*far); float d=length(vec2(w*5.2,k*1.15)); c=mix(c,mix(vec3(1.),mix(${glsl(0xb5584a)},${glsl(0x4f74b4)},step(.5,fract(floor(u.y*.8)*.5))),smoothstep(.02,.16,d)),(1.-smoothstep(.2,.22+fwidth(d),d))*far); }
       c=c*(around(N)*.95+${glsl(0xfff0d8)}*key*.80)+c*(.04+.42*back)+s.g*c*.28+mirror(reflect(-V,normalize(N+(s.rgb-.5)*.7)))*.06;
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true, extra: { spray: { value: sprayTexture() } } });
 
@@ -128,13 +128,13 @@ export function materials(uniforms, low) {
       bool open=length(p-${at(HILL)})>84.&&length(p-${at(TOWER)})>${f2(GARDEN - 1.5)}&&length(p-${at(MANI)})>54.5&&length(p-${at(PALACE)})>${f2(WALL_OUT + 1.5)};
       if(open){ vec2 q=mat2(.7071,.7071,-.7071,.7071)*p/24.,f=fract(q)-.5,g=.5-abs(f); vec2 i=floor(q); float m=min(g.x,g.y)*24.,odd=fract((i.x+i.y)*.5)*2.; c=mix(c,mix(${glsl(0x90abbd)},${glsl(0xe9e0d0)},odd)*(.84+.26*n2),.34);
         c=mix(c,${glsl(0x5f7fae)},smoothstep(.9,.95,m)*(1.-smoothstep(1.35,1.4,m))*.55); c=mix(c,${glsl(0xdcae55)}*(.9+.25*n4),max(line(m-.12,.1),line(m-1.75,.05)));
-        if(near>.0){ vec2 t=abs(fract(q*8.)-.5); c*=1.-.17*max(line(t.x-.5,.006),line(t.y-.5,.006))*near*step(1.8,m); c*=1.+(n4-.5)*.12*near; }
+        if(near>.0){ vec2 t=abs(fract(q*8.)-.5); c*=1.-.32*max(line(t.x-.5,.009),line(t.y-.5,.009))*near*step(1.8,m); c*=1.+(n4-.5)*.12*near; }
         vec2 o=(q-floor(q+.5))*24.; float R=length(o); if(R<5.){ float A=atan(o.y,o.x); c=mix(c,${glsl(0xb4cbd8)},1.-smoothstep(4.3,4.35,R)); vec2 s=petal(R,A,1.4,4.2,8.,0.); c=mix(c,mix(${glsl(0xfffaf2)},${glsl(0xecc9bd)},s.y*s.y),smoothstep(0.,.06,s.x)*step(0.,s.y)); s=petal(R,A,.8,2.7,8.,.5); c=mix(c,mix(${glsl(0xf0d9b0)},${glsl(0xfffaf2)},s.y),smoothstep(0.,.06,s.x)*step(0.,s.y)); c=mix(c,${glsl(0xdcae55)},max(line(R-4.32,.07),max(line(s.x-.05,.04)*step(0.,s.y),1.-smoothstep(.75,.8,R)))); } }
       float gloss=.0,k=.30; vec3 N=normalize(nrm+vec3(n4-.5,0.,n3-.5)*.10);
       vec3 pearl=mix(${glsl(0xc4ccd0)},${glsl(0xf4ecde)},smoothstep(.15,.8,n2*.4+n3*.6)); pearl*=mix(vec3(1.),.93+.07*cos(vec3(0.,2.1,4.2)+n2*16.+n3*5.),.8);
       // 白玉的路
       if(open){ vec2 du=vec2(1e3,0.); ${PATHS.map(([a, b, x, y]) => `du=nearer(du,seg(p,vec2(${f2(a)},${f2(b)}),vec2(${f2(x)},${f2(y)})));`).join(' ')} du.x-=7.; { vec2 q=p-${at(THRONE)}; du=nearer(du,vec2(length(q)-20.,atan(q.y,q.x)*18.6)); q=p-${at(TOWER)}; du=nearer(du,vec2(abs(length(q)-${f2(GARDEN + 5)})-4.,atan(q.y,q.x)*${f2(GARDEN + 5)})); } float d=du.x;
-      { float on=1.-smoothstep(0.,.12+fwidth(d),d); vec2 q=p*.25; vec2 cell=abs(fract(q)-.5),dia=fract(q*.5+.25)-.5; float j=max(line(cell.x-.5,.012),line(cell.y-.5,.012)); vec3 m=pearl*(1.-.16*j*near); { float R=length(dia)*8.,A=atan(dia.y,dia.x); vec3 hue=mix(${glsl(0xa9c0d4)},${glsl(0xe4c4b8)},step(.5,fract((floor(q.x*.5+.25)+floor(q.y*.5+.25))*.5))); vec2 s=petal(R,A,.5,1.75,8.,0.),s2=petal(R,A,.3,1.15,8.,.5); // 路心一朵一朵嵌的八瓣莲
+      { float on=1.-smoothstep(0.,.12+fwidth(d),d); vec2 q=p*.25; vec2 cell=abs(fract(q)-.5),dia=fract(q*.5+.25)-.5; float j=max(line(cell.x-.5,.012),line(cell.y-.5,.012)); vec3 m=pearl*(1.-.30*j*near); { float R=length(dia)*8.,A=atan(dia.y,dia.x); vec3 hue=mix(${glsl(0xa9c0d4)},${glsl(0xe4c4b8)},step(.5,fract((floor(q.x*.5+.25)+floor(q.y*.5+.25))*.5))); vec2 s=petal(R,A,.5,1.75,8.,0.),s2=petal(R,A,.3,1.15,8.,.5); // 路心一朵一朵嵌的八瓣莲
           m=mix(m,mix(${glsl(0xfffaf4)},hue,s.y),smoothstep(0.,.08,s.x)*step(0.,s.y)*near); m=mix(m,mix(hue,${glsl(0xfffaf4)},s2.y),smoothstep(0.,.08,s2.x)*near); m=mix(m,${glsl(0xdcae55)},max(max(line(s.x-.05,.03)*step(0.,s.y),line(s2.x-.05,.03)*step(0.,s2.y)),1.-smoothstep(.26,.3,R))*near); }
         m=mix(m,${glsl(0x34558f)}*(.8+.5*n3),smoothstep(-2.3,-2.2,d)*(1.-smoothstep(-.5,-.4,d))); m=mix(m,${glsl(0xdcae55)}*(.9+.5*n4),max(line(d+2.4,.11),line(d+.45,.13)));
         { float U=du.y/2.6,v=(d+1.4)/.9,wv=sin(U*3.14159),band=step(-2.2,d)*step(d,-.5)*near; vec2 b=vec2(fract(U)-.5,v+.52*(mod(floor(U),2.)*2.-1.)*-1.); float A=atan(b.y*.9,b.x*2.6),R=length(vec2(b.x*2.6,b.y*.9)); // 绀琉璃边上一条缠枝，弯里一朵小花
@@ -154,15 +154,20 @@ export function materials(uniforms, low) {
           vec2 s=petal(r,a,46.6,56.,40.,0.); m=mix(m,mix(${glsl(0x8fa6cc)},${glsl(0xe2e9ee)},s.y),smoothstep(0.,.2,s.x)*step(0.,s.y)*step(5.6,abs(abs(x)-.5)*w)*.8); m=mix(m,${glsl(0xe3bd74)},line(s.x-.15,.09)*step(0.,s.y)*step(5.6,abs(abs(x)-.5)*w));
           float on=1.-smoothstep(${f2(GARDEN - .4)},${f2(GARDEN)},r); c=mix(c,m,on); k=mix(k,.75,on); gloss=on*.10*(1.-smoothstep(20.,80.,r)); } }
       { vec2 q=p-${at(MANI)}; float r=length(q),a=atan(q.y,q.x); if(r<${f2(MANI.foot + 1)}){ vec3 m=pearl; vec2 s=petal(r,a,33.,56.,24.,0.),s2=petal(r,a,20.,36.,24.,.5); m=mix(${glsl(0xb4cbd8)},${glsl(0xe2eaed)},n3); m=mix(m,mix(${glsl(0xfdf4e8)},${glsl(0xa9c0d4)},s.y),smoothstep(0.,.2,s.x)*step(0.,s.y)); m=mix(m,mix(${glsl(0xfff8f1)},${glsl(0xe7c0b6)},s2.y),smoothstep(0.,.2,s2.x));
+          { float v=r/6.4,n=r>25.6?48.:24.,w=a*n/${f4(TAU)}+.5*mod(floor(v),2.),one=fract(sin(dot(vec2(floor(v),mod(floor(w),n)),vec2(12.9898,78.233)))*43758.5453),far=1.-smoothstep(60.,150.,D); // 坡上是一环一环的大石板，环与环错开半块；缝是一线淡金
+            m*=mix(vec3(1.),mix(vec3(1.02,1.,.97),vec3(.95,.985,1.01),one)*(.97+.05*n2),far); m=mix(m,${glsl(0xcfab6c)},max(line((abs(fract(v)-.5)-.5)*6.4,.022),line((abs(fract(w)-.5)-.5)*r*${f4(TAU)}/n,.022))*far*.55); }
           m=mix(m,${glsl(0xdcae55)},max(line(s.x-.2,.12)*step(0.,s.y),max(line(s2.x-.2,.12)*step(0.,s2.y),max(line(r-14.,.16),line(r-18.6,.1))))); float on=1.-smoothstep(55.6,56.6,r); c=mix(c,m,on); k=mix(k,.45,on); } }
       { vec2 q=p-${at(PALACE)}; float r=length(q),a=atan(q.y,q.x); if(r<${f2(WALL_OUT + 6)}){ // 门道和院子：淡琉璃、白玉、金相间
           float u=dot(q,vec2(${f4(Math.cos(PALACE.gate))},${f4(Math.sin(PALACE.gate))})),v=dot(q,vec2(${f4(-Math.sin(PALACE.gate))},${f4(Math.cos(PALACE.gate))})),court=1.-smoothstep(26.9,27.1,r); vec3 m=mix(pearl,${glsl(0x9fb9cc)}*(.8+.4*n3),(1.-smoothstep(2.1,2.2,abs(v)))*(1.-court)); m=mix(m,${glsl(0xdcae55)},max(line(abs(v)-2.3,.12),line(fract(u/2.65)*2.65-1.3,.05)*step(abs(v),2.1))*(1.-court));
           vec2 s=petal(r,a,16.5,26.4,28.,0.); vec3 t=mix(${glsl(0xfff6e8)},${glsl(0xe6c9b0)},s.y); m=mix(m,mix(${glsl(0xe6b65a)},t,smoothstep(0.,.25,s.x)),court*step(0.,s.y)); float on=1.-smoothstep(${f2(WALL_OUT + 2.6)},${f2(WALL_OUT + 3)},r); c=mix(c,m,on); k=mix(k,.4,on); } }
       float rim=smoothstep(.955,1.03,e+(n2-.5)*.05+(n3-.5)*.02); c=mix(c,mix(${glsl(0xe3eef8)},${glsl(0xffffff)},n3),rim); k*=1.-rim; // 岛的边化进云里
-      float shut=texture2D(foot,(p+vec2(256.))/512.).r; float under=exp(-pow(length(p-${at(TOWER)})/40.,4.));
+      // 地要比墙、柱沉一点，不是一大片平色（#787）：一块块砖深浅不同，云一样的明暗慢慢变；白玉、花瓣压得少
+      { float lean=smoothstep(.42,.6,min(c.r,min(c.g,c.b))),far=1.-smoothstep(60.,190.,D); vec2 q=mat2(.7071,.7071,-.7071,.7071)*p/3.; float one=fract(sin(dot(floor(q),vec2(12.9898,78.233)))*43758.5453);
+        c*=mix(.80,.88,lean)*(.84+.32*mix(n1,n2,.5))*(1.+(open?.16:.07)*(one-.5)*far*(1.-lean)); }
+      vec2 dim=texture2D(foot,(p+vec2(256.))/512.).rg; float shut=dim.r; float under=exp(-pow(length(p-${at(TOWER)})/40.,4.));
       vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),3.),nl=max(dot(N,LAMP)*.75+.25,0.);
-      vec3 o=c*(around(N)+${glsl(0xfff0d8)}*nl*.60)*mix(vec3(1.),${glsl(0x8d8fae)},shut)*mix(vec3(1.),${glsl(0xc2c4f4)},under*.6)+c*gloss;
-      float kk=k*(.10+.62*fr)*(1.-shut*.7); if(kk>.012){ vec4 s=echo(wpos,R); o=mix(o,mix(heaven(R),s.rgb,s.a*.85)*mix(vec3(1.),c,.45),kk); }
+      vec3 o=c*(around(N)+${glsl(0xfff0d8)}*nl*.60)*mix(vec3(1.),vec3(.16,.16,.185),shut*.72)*mix(vec3(1.),${glsl(0x8f9cc4)},dim.g)*mix(vec3(1.),${glsl(0xc2c4f4)},under*.6)+c*gloss;
+      float kk=k*(.10+.62*fr)*(1.-shut*.8)*(1.-dim.g*.4); if(kk>.012){ vec4 s=echo(wpos,R); o=mix(o,mix(heaven(R),s.rgb,s.a*.85)*mix(vec3(1.),c,.45),kk); }
       #ifndef FIN_LOW
         { vec3 d=normalize(wpos-cameraPosition); d.y=abs(d.y); vec2 q=peek.xz-p; float l=dot(d.xz,d.xz)+1e-5,t=max(0.,dot(q,d.xz)/l),y=t*d.y,w=length(q-d.xz*t); o=mix(o,o*vec3(.72,.42,.30),peek.w*k*(1.-smoothstep(.16,.34,w))*(1.-smoothstep(1.2,1.7,y))*.55); } // 宝地照见访客淡淡的身影
       #endif

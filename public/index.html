@@ -32,6 +32,7 @@
 <link rel="modulepreload" href="scene3d/effects-config.js">
 <link rel="modulepreload" href="scene3d/effects-panel.js">
 <link rel="modulepreload" href="scene3d/environment.js">
+<link rel="modulepreload" href="scene3d/navigator.js">
 <link rel="modulepreload" href="scene3d/place-title.js">
 <link rel="modulepreload" href="scene3d/sky.js">
 <link rel="modulepreload" href="scene3d/sweep.js">
@@ -108,7 +109,11 @@ body.off #bar button{opacity:.45;cursor:default}
 #bar .cd{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:conic-gradient(rgba(8,7,6,.6) calc(var(--p,0) * 1turn),transparent 0)}
 #bar .key{position:absolute;top:4px;right:7px;font-size:10px;font-weight:400;letter-spacing:0;color:var(--ink3);line-height:1}
 #bar button.wait{color:var(--ink3)}
-#bar button[aria-pressed="true"]{color:var(--ink);background:rgba(255,255,255,.1)}
+#bar button.up{color:var(--ink);background:rgba(255,255,255,.1)}#bar .land,#bar .up .off{display:none}#bar .up .land{display:block}
+#lift{display:none;position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(172px + var(--safe-b));flex-direction:column;gap:14px;z-index:4}
+#lift button{width:64px;height:64px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;color:var(--ink);background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#lift button:active{background:rgba(255,255,255,.18)}#lift svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#lift span{pointer-events:none}
+@media (pointer:coarse){body.flying:not(.med) #lift{display:flex}}
 #hint{position:fixed;left:0;right:0;bottom:calc(84px + var(--safe-b));text-align:center;font-size:12px;color:var(--ink3);letter-spacing:.1em;pointer-events:none;transition:opacity 2s}
 #door{position:fixed;left:0;right:0;bottom:calc(108px + var(--safe-b));text-align:center;font-size:13px;color:var(--ink2);letter-spacing:.08em;pointer-events:none;opacity:0;transition:opacity .6s}
 #door.on{opacity:1}
@@ -199,6 +204,31 @@ html.ls #intro .t{font-size:36px;letter-spacing:.06em;margin-right:0}html.ls #en
 /* #91：缅甸文、高棉文、僧伽罗文、天城文是复杂文字，字距会拆开连写（天城文的横线会断开），一律不加字距 */
 html:lang(my) *,html:lang(km) *,html:lang(si) *,html:lang(hi) *{letter-spacing:0!important;text-indent:0!important}
 #bar svg{flex:none}.ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+/* 导航面板（#788）：手机竖着拿时只占上半截，人物还看得到；里面可以滚动 */
+#btnNav{position:relative}#btnNav[hidden]{display:none}#btnNav::after{content:"";position:absolute;inset:-6px -5px} /* 手指点得到的范围 44 像素 */
+#btnNav{color:var(--gold);border-color:rgba(232,184,106,.6)}
+#navHint{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:3px 9px;border-radius:9px;background:rgba(16,20,25,.9);border:1px solid rgba(232,184,106,.5);font-size:12.5px;line-height:1.4;white-space:nowrap}#navHint[hidden]{display:none}
+body.off #btnNav{opacity:.45;cursor:default}
+#navPanel{position:fixed;right:16px;top:calc(56px + var(--safe-t));width:min(348px,calc(100vw - 32px));max-height:calc(100dvh - 72px - var(--safe-t) - var(--safe-b));overflow-y:auto;overscroll-behavior:contain;padding:14px;border-radius:16px;background:rgba(16,20,25,.9);border:1px solid var(--line);z-index:4;color-scheme:dark;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+#navPanel[hidden]{display:none}
+#navPanel h2{font-size:15px;font-weight:600;color:var(--gold);margin:0 0 8px}#navPanel .navGrid+h2{margin-top:18px}
+#navPanel h3{font-size:12.5px;font-weight:400;color:var(--ink2);margin:12px 0 6px}#navPanel h2+h3{margin-top:0}
+#navPanel button{position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;min-height:48px;padding:7px 12px;text-align:left;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+#navPanel .navWalk{padding-right:28px;background:rgba(232,184,106,.09);border-color:rgba(232,184,106,.32)}
+#navPanel .navWalk::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--gold);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+#navPanel .navGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#navPanel b{font-size:14px;font-weight:500;line-height:1.35}#navPanel small{font-size:11.5px;line-height:1.35;color:var(--ink2)}
+#navPanel i{font-style:normal;font-size:11.5px;color:var(--gold)}
+#navPanel .navStop{display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}#navPanel .navStop>div{flex:1;min-width:0;padding-top:4px}
+#navPanel .navStop button{width:auto;flex:none;min-height:44px;padding:4px 10px;font-size:13px;color:var(--gold)}#navPanel .navStop i{margin-left:8px}
+#navPanel details{font-size:12px;line-height:1.65;color:var(--ink2)}#navPanel summary{width:max-content;padding:2px 8px 4px 0;font-size:11.5px;cursor:pointer}#navPanel details p{margin:2px 0}#navPanel a{color:var(--gold)}
+#navPanel .navTrail{align-items:center;margin-top:10px;font-size:14px;background:rgba(232,184,106,.09);border-color:rgba(232,184,106,.32)}
+#navPanel .navNpc{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:var(--ink2);margin-bottom:8px}#navPanel input{width:18px;height:18px;accent-color:var(--gold)}
+#navPanel button:hover{border-color:rgba(232,184,106,.5)}#navPanel [aria-current]{border-color:var(--gold);cursor:default}
+#navPanel :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:680px) and (orientation:portrait){#navPanel{max-height:calc(46dvh - 56px)}}
+.vision #navPanel{display:none}
+@media(max-width:420px){html.ls .brand .name{white-space:normal}.right{gap:6px}} /* 多了一个按钮：长的寺名折行，不叠在按钮下面 */
 #langMenu{position:fixed;right:16px;top:calc(56px + var(--safe-t));padding:6px;border-radius:16px;background:rgba(16,20,25,.9);border:1px solid var(--line);display:none;z-index:4;min-width:150px;max-height:calc(100vh - 72px - var(--safe-t));overflow-y:auto}#langMenu.on{display:block}#langMenu button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink2)}#langMenu button:hover{background:rgba(255,255,255,.05);color:var(--ink)}#langMenu button.cur{color:var(--gold)}
 #effectsPanel{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 #effectsPanel .effectRow{margin:12px 0;padding-bottom:8px;border-bottom:1px solid var(--line)}
@@ -214,29 +244,7 @@ html:lang(my) *,html:lang(km) *,html:lang(si) *,html:lang(hi) *{letter-spacing:0
 #renderTestPanel button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 #renderTestPanel output{display:block;margin-top:7px;color:var(--ink2)}
 #renderTestPanel output:empty{display:none}
-#route{position:fixed;top:calc(16px + var(--safe-t));left:50%;transform:translateX(-50%);z-index:3}
-#places{display:flex;align-items:center;gap:10px;margin:auto;padding:9px 15px;border-radius:24px;color:#fff1da;font-size:14px;letter-spacing:.1em}
-#places svg{width:20px;height:20px;stroke:var(--gold);fill:none;stroke-width:1.5}
-#places::after{content:"";width:5px;height:5px;transform:rotate(45deg);border:solid var(--gold);border-width:0 1px 1px 0;margin:-3px 2px 0 2px}
-#places,#tour{background:rgba(20,28,29,.84);backdrop-filter:blur(14px);border:1px solid rgba(244,224,177,.32);box-shadow:0 4px 18px #09141726}
-#tour{position:absolute;left:50%;transform:translateX(-50%);margin-top:9px;width:min(365px,94vw);border-radius:17px;padding:12px 15px;overflow:auto;max-height:calc(100dvh - 106px - var(--safe-t))}
-#tour h3{margin:7px 0 3px;color:var(--gold);font-weight:400;font-size:12px;letter-spacing:.15em}
-#tour .stop{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #ffeacd15}
-.stop button{font-size:13px;color:#ffdfaf;padding:7px 9px;border-radius:9px;white-space:nowrap;background:#ffe4b413}
-.stop button:hover{background:#ffe4b433}
-.stop span{font-size:15px;flex:1;line-height:1.45}
-body.med #route,body.off #route{display:none}
-@media(max-width:680px){
-  #route{left:16px;transform:none;top:calc(68px + var(--safe-t))}
-  #tour{left:0;transform:none;width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 134px - var(--safe-t))}
-  #places{font-size:13px;gap:6px;padding:6px 12px}
-}
-#tour label{display:flex;align-items:center;gap:5px;font-size:13px;margin:8px 0 10px;color:var(--ink2)}
-#tour input{accent-color:var(--gold)}
-.portal{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 13px}
-.portal button{font-size:14px;color:#ffdfa6;letter-spacing:.07em;padding:6px 11px;border:1px solid #ffd18f44;border-radius:12px}
-.portal button:hover{background:#ffdc9922}
-.vision #top,.vision #route,.vision #bar,.vision #hint,.vision #timePanel,.vision #langMenu{display:none}
+.vision #top,.vision #bar,.vision #hint,.vision #timePanel,.vision #langMenu{display:none}
 #sutra{position:fixed;inset:0;pointer-events:none;color:#fff4d8}
 #sutra>div{pointer-events:auto;position:absolute;display:flex;background:#111b25df;backdrop-filter:blur(14px);border:1px solid #efdbaf55;box-shadow:0 6px 24px #00111f33;border-radius:18px;padding:9px;gap:10px;align-items:center}
 #sutra button,#sutra select{color:inherit;background:#edd39d12;border-radius:9px;min-height:37px;padding:3px 12px;cursor:pointer;border:1px solid #fff2cd33;font:inherit}
@@ -280,14 +288,7 @@ body.vision #banner{top:calc(81px + var(--safe-t))}
 #sutra #realm{font-size:14px}
 body.vision #banner{top:calc(111px + var(--safe-t));bottom:auto}}
 #sutra{z-index:8}
-#tour a{color:#ffd48a}
-#tour .stop button[aria-expanded=true]{background:#876b39;color:#fff4d7}
-#tour .trailNote{padding:8px 4px 12px;color:#eee5cc;font-size:14px;line-height:1.7}
-#tour .trailNote a{display:block;margin-top:4px;font-size:13px}
-@media(max-width:370px){#tour .stop{gap:3px}#tour .stop button{padding:7px 5px}}
-#route[hidden],#sutra[hidden],.vision #portal,.vision #banner,.vision #day,.vision #movePad{display:none!important}
-#tour .through{width:100%;text-align:center;margin:4px auto;background:#ffe9c021;color:#fff2d3;padding:8px;border-radius:11px}
-@media(max-width:1060px){#route{top:calc(72px + var(--safe-t))}}
+#sutra[hidden],.vision #portal,.vision #banner,.vision #day,.vision #movePad{display:none!important}
 
 </style>
 </head>
@@ -301,15 +302,14 @@ body.vision #banner{top:calc(111px + var(--safe-t));bottom:auto}}
     <a class="ic pill" id="lnkForum" href="https://jingshan.discourse.group/" target="_blank" rel="noopener noreferrer" data-i18n-title="forum_tip"><svg viewBox="0 0 24 24"><path d="M4.5 6.5h11v7.5h-6l-3.5 3v-3h-1.5z"/><path d="M15.5 9.5h4v7.5h-1.5v3l-3.5-3h-4.5v-3"/></svg><span data-i18n="forum">论坛</span></a>
     <!-- 收听讲堂（amzzoo/temple#76 维护者 2026-12-02 13:15）：只有耳机图标、不显示文字；走近有节目的讲堂才出现，点了展开下面的小面板 -->
     <button class="ic" id="btnListen" aria-controls="lecturePanel" aria-expanded="false" data-i18n-title="lecture_title" data-i18n-label="lecture_title" hidden><svg viewBox="0 0 24 24"><path d="M4.5 15v-2.5a7.5 7.5 0 0 1 15 0V15"/><rect x="4" y="14" width="4" height="6.2" rx="1.6"/><rect x="16" y="14" width="4" height="6.2" rx="1.6"/></svg></button>
+    <!-- 导航（#788）：从这里走过去、所有场景 -->
+    <button class="ic" id="btnNav" aria-controls="navPanel" aria-expanded="false" aria-disabled="true" data-i18n-title="nav_title"><svg viewBox="0 0 24 24"><path d="M12 3.5v17M8.5 20.5h7M12 5h6l2.2 2.4L18 9.8h-6M12 11.6H6L3.8 14 6 16.4h6"/></svg><span id="navHint" data-i18n="nav_title" aria-hidden="true" hidden></span></button>
     <button class="ic" id="btnLang" data-i18n-title="lang_btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.3 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.3-3.8-8.5s1.2-6.1 3.8-8.5z"/></svg></button>
     <button class="ic" id="btnTime" aria-controls="timePanel" aria-expanded="false" aria-pressed="false" data-i18n-title="time_btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg></button>
     <button class="ic" id="btnSound" aria-pressed="true"></button>
   </div>
 </header>
-<div id="route" hidden>
-  <button id="places" aria-controls="tour" aria-expanded="false" title="游览"><svg viewBox="0 0 24 24"><path d="M2 19 10 5l8 14H2Zm12-7 3-5 6 12h-5M7 11l3 2 3-2"/></svg><span id="where"></span></button>
-  <nav id="tour" hidden aria-label="游览"></nav>
-</div>
+<nav id="navPanel" data-i18n-label="nav_title" hidden></nav>
 <section id="sutra" hidden>
 <div id="navigation"><button id="return">← 返回山寺</button><select id="realm" aria-label="经中境"></select><select id="city" aria-label="三十三天城门" hidden></select><select id="edition" aria-label="色界次序"><option>俱舍论 · 色界十七处</option><option>楞严经 · 色界十八天</option></select><button id="walkSutra" aria-pressed="false" disabled>入境步行</button></div>
 <div id="footpad" hidden><button data-key="w" aria-label="前进">↑</button><button data-key="a" aria-label="左移">←</button><button data-key="s" aria-label="后退">↓</button><button data-key="d" aria-label="右移">→</button></div>
@@ -383,8 +383,9 @@ body.vision #banner{top:calc(111px + var(--safe-t));bottom:auto}}
   <button data-act="worship"><svg viewBox="0 0 24 24"><path d="M12 3c-1.6 2.6-3 6-3 10v6"/><path d="M12 3c1.6 2.6 3 6 3 10v6"/><path d="M6.5 19.5h11"/></svg><span data-i18n="a_worship"></span><i class="cd"></i></button>
   <button data-act="lamp"><svg viewBox="0 0 24 24"><path d="M12 3.5c2.2 3 2.2 5.4 0 7.5c-2.2-2.1-2.2-4.5 0-7.5z"/><path d="M5.5 13.5h13l-2.2 4.5H7.7z"/><path d="M10 18v2.5h4V18"/></svg><span data-i18n="a_lamp"></span><i class="cd"></i></button>
   <button data-act="sit"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2.2"/><path d="M12 8.5v5"/><path d="M5.5 18c2-3.4 4.2-4.6 6.5-4.6s4.5 1.2 6.5 4.6"/><path d="M4.5 19.5h15"/></svg><span data-i18n="a_sit"></span><i class="cd"></i></button>
-  <button data-act="fly" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M3 14c4.5.4 7-1.2 9-5c2 3.8 4.5 5.4 9 5"/><path d="M12 9v6.5"/><path d="M6 19.5c2-1.3 4-1.3 6 0s4 1.3 6 0"/></svg><span data-i18n="a_fly"></span><i class="cd"></i></button>
+  <button data-act="fly" hidden><svg class="off" viewBox="0 0 24 24"><path d="M3 14c4.5.4 7-1.2 9-5c2 3.8 4.5 5.4 9 5"/><path d="M12 9v6.5"/><path d="M6 19.5c2-1.3 4-1.3 6 0s4 1.3 6 0"/></svg><svg class="land" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10.5l5 5l5-5"/><path d="M5 20h14"/></svg><span data-i18n="a_fly"></span><i class="cd"></i></button>
 </nav>
+<div id="lift"><button type="button" data-lift="up"><svg viewBox="0 0 24 24"><path d="M6 14.5l6-6l6 6"/></svg><span data-i18n="fly_up"></span></button><button type="button" data-lift="down"><svg viewBox="0 0 24 24"><path d="M6 9.5l6 6l6-6"/></svg><span data-i18n="fly_down"></span></button></div>
 <div id="hint" data-i18n="hint"></div>
 <div id="door" role="status" aria-live="polite"></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden></button></div>

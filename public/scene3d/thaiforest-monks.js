@@ -2,7 +2,7 @@
 // 依据见 docs/sutra/figures/scene-people.md 第 6 节、docs/sutra/places/thai-forest.md：经行道约 18 米、井边打水、缸分饮水、洗脚、洗钵（传记）；扫落叶是下午四点的事，清晨不做。
 // 不像任何一位真实的法师，也不放老者（thai-forest.md 第五节）。衣的样子、路线、秒数、绳和桶的形制是设计。照挂钟算，各人看到的一样。
 import { ease } from './bhikkhu-motion.js';
-import { POT, POUR, RINSE, WELLSIDE, carryPose, lerp, line, place, pourPose, pullPose, rinsePose } from './bhikkhu-acts.js';
+import { BENCH, POT, POUR, RINSE, WELLSIDE, carryPose, lerp, line, place, pourPose, pullPose, rinsePose } from './bhikkhu-acts.js';
 import { chain, stand, still, turn, walk as go_, with_ } from './bhikkhu-play.js';
 import { KUTIS, WELL } from '../shared/thaiforest.js';
 
@@ -15,7 +15,7 @@ export const MONKS = [
   { kind: 'work', face: { young: 1, age: 0 }, tone: [.265, .138, .075], robe: [.240, .112, .034], skirt: [.200, .092, .030] },
   { kind: 'work', face: { young: .5, age: .3, brow: 1 }, tone: [.230, .116, .064], robe: [.225, .108, .036], skirt: [.170, .080, .027] },
 ];
-export const THINGS = ['bucket', 'rope', 'tail', 'stream', 'pot', 'bowl', 'ladle', 'towel'];
+export const THINGS = ['bucket', 'rope', 'tail', 'pour', 'pot', 'bowl', 'ladle', 'towel', 'stool', 'rope', 'bail'];
 
 // ---- 经行：第一间茅篷旁边，东西向 18 米，两头停两秒再转身 ----
 const [px, pz] = KUTIS[0].path, west = [px - 8.4, pz], east = [px + 8.4, pz], go = walk([west, east], .62), back = walk([east, west], .62);
@@ -34,17 +34,18 @@ const drawing = chain([
 // 两个姿势之间换手；身子也慢慢换
 function mixed(a, b, k, holding) {
   const u = ease(0, 1, k), m3 = (p, q) => p.map((v, i) => v + (q[i] - v) * u), o = { ...a, hold: holding, fore: a.fore + (b.fore - a.fore) * u, drop: a.drop + (b.drop - a.drop) * u, pelvis: lerp(a.pelvis, b.pelvis, u), spine: tidy(m3(a.spine, b.spine)), chest: tidy(m3(a.chest, b.chest)), neck: a.neck, head: tidy(m3(a.head, b.head)) };
-  for (const s of ['armL', 'armR']) o[s] = { ...a[s], goal: lerp(a[s].goal, b[s].goal, u), hand: tidy(m3(a[s].hand, b[s].hand)), pole: lerp(a[s].pole, b[s].pole, u), fing: tidy(m3(a[s].fing, b[s].fing)), tip: tidy(m3(a[s].tip, b[s].tip)), thumb: tidy(m3(a[s].thumb, b[s].thumb)) }; if (holding.rope) { const up = [0, WELLSIDE.y, WELLSIDE.z]; o.hold = { ...holding, rope: line(up, o.armL.goal) }; } return o;
+  for (const s of ['armL', 'armR']) o[s] = { ...a[s], goal: lerp(a[s].goal, b[s].goal, u), hand: tidy(m3(a[s].hand, b[s].hand)), pole: lerp(a[s].pole, b[s].pole, u), fing: tidy(m3(a[s].fing, b[s].fing)), tip: tidy(m3(a[s].tip, b[s].tip)), thumb: tidy(m3(a[s].thumb, b[s].thumb)) }; if (holding.rope) { const up = [0, WELLSIDE.y, WELLSIDE.z]; const at = add3(o.armL.goal, [.026, .06, .06]); o.hold = { ...holding, rope: line(up, at), slack: line(at, [at[0], .02, at[2] + .02]) }; } return o;
 }
+const add3 = (a, b) => a.map((v, i) => v + b[i]);
 function tidy(m) { // 差得不多的两个转动平均以后，修回正的
   const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); }, x = unit([m[0], m[3], m[6]]), y0 = [m[1], m[4], m[7]], d = x[0] * y0[0] + x[1] * y0[1] + x[2] * y0[2], y = unit(y0.map((v, i) => v - x[i] * d)), z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
 }
 
-// ---- 洗钵：蹲在同一口缸的另一边 ----
+// ---- 洗钵：坐矮凳，在同一口缸的另一边 ----
 const YAW = 1.8, SQUAT = on(TUB.x - (POT[0] * Math.cos(YAW) + POT[2] * Math.sin(YAW)), TUB.z - (-POT[0] * Math.sin(YAW) + POT[2] * Math.cos(YAW)), YAW);
 export const TIMES = { pacing: pacing.whole, drawing: drawing.whole, rinse: RINSE };
 const REST = [still(0, WELLSIDE.y, WELLSIDE.z)].map((m) => { m[5] = -(WELLSIDE.y - 1.0); return place(AT_WELL, m); })[0], POTAT = place(TUB, still(0, 0, 0)), NONE = null;
 export function play(t) {
   const b = drawing.at(t % drawing.whole), h = b.pose.hold ?? {}, c = rinsePose(SQUAT, t % RINSE, t), at = (o, m) => (m ? place(o, m) : NONE);
-  return { monks: [pacing.at(t % pacing.whole), b, { pose: c, seen: 1, sit: .9 }], things: [at(b.pose, h.bucket), h.rope ? at(b.pose, h.rope) : REST, at(b.pose, h.tail), at(b.pose, h.stream), POTAT, at(c, c.hold.bowl), at(c, c.hold.ladle), at(c, c.hold.towel)] };
+  return { monks: [pacing.at(t % pacing.whole), b, { pose: c, seen: 1, sit: .9 }], things: [at(b.pose, h.bucket), h.rope ? at(b.pose, h.rope) : REST, at(b.pose, h.tail), at(b.pose, h.stream), POTAT, at(c, c.hold.bowl), at(c, c.hold.ladle), at(c, c.hold.towel), at(c, BENCH), at(b.pose, h.slack), at(b.pose, h.bail ?? h.bucket)] };
 }

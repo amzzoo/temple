@@ -259,8 +259,8 @@ export function dhvaja(lod) { // 宝幢：一层层的宝盖和垂幔
   const m = new Mould(lod), n = lod > 1 ? 16 : lod ? 8 : 5; m.box(-1.25, 0, -1.25, 1.25, .8, 1.25, C.deep, { side: [K.petals, .35, .4] }); m.box(-1.05, .8, -1.05, 1.05, 1.3, 1.05, C.gold, { side: [K.beads, .25, 0] }); m.column(0, 0, 1.3, 19, .42, C.lapis, [K.diaper, .5, 0]);
   [[7.2, 1.5, C.ruby], [10.8, 1.75, C.teal], [14.6, 2, C.shell]].forEach(([y, r, hex]) => m.lathe(0, 0, [[r * .86, y], [r * .9, y + 1.9, hex, [K.diaper, .55, 0]], [r, y + 2, C.gold], [r * 1.06, y + 2.35, C.gold, [K.beads, .17, 0]], [r * .7, y + 2.8, C.gold], [.4, y + 3.1, C.gold]], n)); m.finial(0, 20.1, 0, 1.1, C.rose); return m.done();
 }
-export function planter(lod) { // 行树的台，一格 5.5 × 3 米，树种在中间：「七重欄楯」
-  const m = new Mould(lod); m.box(-2.75, 0, -1.4, 2.75, .5, 1.4, C.shell, { side: [K.petals, .25, .25], r: .05 }); if (lod) { m.box(-2.75, .5, -1.25, 2.75, .56, 1.25, 0x5a9a78); for (const e of [-1, 1]) m.at(0, .5, e * 1.3, e < 0 ? Math.PI : 0, () => m.rail(-2.75, 0, 2.75, 0, 0, .85, 2.75)); } return m.done();
+export function planter() { // 行树的台，一格 5.5 × 3 米，树种在中间；台边的栏楯、罗网在 traya-rail-far.js
+  const m = new Mould(1); m.box(-2.75, 0, -1.48, 2.75, .5, 1.48, C.shell, { side: [K.petals, .25, .25] }); m.box(-2.75, .5, -.95, 2.75, .56, .95, 0x5a9a78); return m.done();
 }
 export function stoneStack(key, lod) { // 照每一座的颜色染：plain 的东园天金、北园车𤦲；jewel 夹七宝的压线，南园七宝、西园天金七宝。 石垛：「其垛柔軟，軟若天衣」，做成一层层织锦的软垫；大小照五十由旬
   const band = { plain: [0xffffff], jewel: [C.ruby, C.gold, C.teal, C.lapis, C.gold, C.agate, C.crystal] }[key], silk = [0xe9e4da, 0xffffff, 0xf3e6dc];

@@ -27,7 +27,7 @@
 3. **后制** `pack.py`、`pack_air.py`、`pack_low.py`（手机的小图）：写 `public/textures/*.webp` 和 `public/scene3d/*-data.js`。
 4. **网页** `backdrop.js`：`layout(b)` 用 `b.put(构件, x, y, z, { s, ry, tint, lod })` 摆，并成一个 mesh，画一次。`b.sun = [x, z]` 写近处主光从哪边来，背光的面压暗，和近处接得上。远景有自己的深度范围（40 米到 12 公里），先画、画完清深度，近处一定盖在前面。会动的只有：云慢慢飘、窗里的光和宝光轻轻呼吸。
 5. **近处的门** `createBaked`：同样的贴图，走普通深度。`traya-gate.js` 照 `shared/trayastrimsa.js` 的 `GATE` 摆。
-6. **看布局不开浏览器**：`node scripts/shots/traya-soft.mjs`；最后才用 `scripts/shots/vista.mjs` 在 Chrome 里一次拍完、量显存。
+6. **看布局不开浏览器**：`node scripts/shots/soft.mjs traya <输出.png>`；最后才用 `scripts/shots/vista.mjs` 在 Chrome 里一次拍完、量显存。
 
 重做：`blender -b --python bake.py -- <夹> 64` → `python pack.py <夹> <网站根> traya-vista`；`porch.py`（只重做几件：`-- <夹> 64 south,side`）→ `pack.py <夹> <网站根> traya-gate 2048x2048`；`air.py -- <夹> puffs`、`horizon` → `pack_air.py`；最后 `pack_low.py <网站根>`。T500 上全部约 20 分钟。
 
@@ -51,7 +51,7 @@
 - 忉利天的远景都在 `flyBounds` 外 30 米以上（测试逐点量）；大城城墙在 1010 米。
 - **檐底不能是一片平的：** 瓦顶的檐口两头起翘，檐底原来是一片平板，从下面仰看（须弥山的阶道上）两者之间露出一条天，屋顶像悬空。近看的一种（`lod` 0）檐底照同一条檐口分三段接上；远的一种还是一片，几百米外看不出。瓦垄和檐口之间的小空隙，`pack.py` 的 `pockets` 在图里补实。
 - **拱都是圆的：** 南门和远处宫城的七座门、七段墙，门洞、门墩的龛、门里的灯龛和窗都用 `kit.py` 的 `chaitya`（支提窗：大半个圆），只有门的外框正顶一瓣小莲尖。只重做其中几件：`bake.py -- <原来的输出夹> 96 gate0,wall0`，别的件照旧用夹里的，再跑 `pack.py`、`pack_low.py`。
-- **南门洞里起飞：** `flySolid` 里门洞从 16.5 米往上是实的，所以往北飞先平着出门洞再升高，升不出去的方向会被拦住，要先走出门洞。飞过南门从楼顶上过。
+- **南门洞里起飞：** `flySolid` 里门洞从 16.5 米往上是实的，所以在门洞里只能升到券顶底下，平着飞出门洞才能再升高。飞过南门从楼顶上过。
 
 ## 下一处怎么接
 

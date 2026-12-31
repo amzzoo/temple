@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { staticRoutes } from '../server/static-routes.js';
 
 const script = fs.readFileSync(fileURLToPath(new URL('../deploy/jingshan-deploy.sh', import.meta.url)), 'utf8');
 const fn = (name) => { const m = new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, 'm').exec(script); assert.ok(m, name); return m[0]; };
@@ -24,7 +25,7 @@ test('#342 真的走 git archive：version.txt 每版不一样也不算；只改
     // 和真的仓库一样的设定（.gitattributes 照抄，不要自己编）
     write('.gitattributes', fs.readFileSync(fileURLToPath(new URL('../.gitattributes', import.meta.url)), 'utf8'));
     write('server/version.txt', fs.readFileSync(fileURLToPath(new URL('../server/version.txt', import.meta.url)), 'utf8'));
-    for (const [f, s] of Object.entries({ 'server/main.js': 'm', 'shared/rules.js': 'r', 'public/app.js': 'a', 'public/version.txt': '1', 'package.json': '{}', 'package-lock.json': '{}', 'docs/d.md': '1', 'test/t.js': '1' })) write(f, s);
+    for (const [f, s] of Object.entries({ 'server/main.js': 'm', 'shared/rules.js': 'r', 'public/app.js': 'a', 'public/version.txt': '1', 'package.json': '{}', 'package-lock.json': '{}', 'docs/d.md': '1', 'docs/a/b.txt': '1', 'art/a.blend': '1', 'experiments/x/model.js': '1', 'public/lecture-media/docs/l.txt': '1', 'test/t.js': '1' })) write(f, s);
     const commit = (msg) => { git('add', '-A'); git('commit', '-q', '-m', msg); return git('rev-parse', 'HEAD'); };
     // 和 deploy.yml 一样用 git archive 做部署包；tar 在目标目录里解开（不给路径：Windows 上 GNU tar 会把 C: 当成远端主机）
     const out = (sha) => { const d = path.join(root, sha.slice(0, 8)); fs.mkdirSync(d); execFileSync('tar', ['-xf', '-'], { cwd: d, input: execFileSync('git', ['-C', repo, 'archive', '--format=tar', sha]) }); return d; };
@@ -34,6 +35,9 @@ test('#342 真的走 git archive：version.txt 每版不一样也不算；只改
     write('server/main.js', 'm2'); const c4 = commit('server');
     write('public/version.txt', '2'); const c5 = commit('public version');
     const [d1, d2, d3, d4, d5] = [c1, c2, c3, c4, c5].map(out);
+    // #722：docs/、art/、experiments/ 不进部署包；只认最上层的，别处同名的文件夹照样带
+    assert.deepEqual(fs.readdirSync(d1).sort(), ['.gitattributes', 'package-lock.json', 'package.json', 'public', 'server', 'shared', 'test']);
+    assert.equal(fs.existsSync(path.join(d1, 'public/lecture-media/docs/l.txt')), true);
     const v = (d) => fs.readFileSync(path.join(d, 'server/version.txt'), 'utf8').trim();
     assert.equal(v(d1), c1, 'git archive 把 version.txt 换成提交的 SHA（不然这个测试没有意义）');
     assert.notEqual(v(d1), v(d2));
@@ -50,6 +54,12 @@ test('#342 真的走 git archive：version.txt 每版不一样也不算；只改
     assert.equal(same(d5, d6), false, '还没有 Nginx 直接给的机器：public/ 改了照旧重启');
     assert.equal(sameStatic(d6, d7), false, 'public/lectures.json 是 Node 给的：要重启');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('#722 对外给的档没有一个在部署包不带的文件夹里（docs/、art/、experiments/）', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url)), attr = fs.readFileSync(path.join(root, '.gitattributes'), 'utf8');
+  const left = [...attr.matchAll(/^\/(\S+) export-ignore$/gm)].map((m) => m[1]); assert.deepEqual(left, ['docs', 'art', 'experiments']);
+  for (const [url, file] of Object.entries(staticRoutes(root))) assert.ok(!left.includes(file.split('/')[0]), `${url} → ${file}`);
 });
 
 // #434：真的走部署脚本自己的解包（那一段 Python 不留档案的修改时间，#436 审计），不是系统的 tar
