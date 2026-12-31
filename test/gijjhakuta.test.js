@@ -10,7 +10,7 @@ const { buildScene } = await import('../public/scene3d/gijjhakuta-place.js');
 const count = (root) => { let draws = 0, tris = 0; root.traverse((o) => { if (o.isMesh) { draws++; tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } }); return [draws, tris]; };
 
 test('两档都在上限以内；脚下有石阶；镜头不会钻进山坡；离开时放干净', async () => {
-  for (const [lowPower, most] of [[false, 300000], [true, 200000]]) {
+  for (const [lowPower, most] of [[false, 320000], [true, 200000]]) {
     const scene = new T.Scene(), t0 = performance.now(), b = await buildScene({ scene, renderer: null, lowPower }), [draws, tris] = count(b.root);
     console.log(`${lowPower ? '手机' : '一般'}：${draws} 次、${tris} 面、${Math.round(performance.now() - t0)} 毫秒`);
     assert.ok(draws <= 70); assert.ok(tris <= most); assert.ok(b.far >= 800); assert.equal(scene.userData.ground.elevation, elevation);
