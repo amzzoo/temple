@@ -44,7 +44,7 @@ export const HILLWAY = Object.freeze({ x: 42.5, half: 1.2, z0: -9, z1: -17.4 });
 // 设计：佛塔正南的湖岸也往水里伸一小段，走到尽头是奈良唐招提寺的南大门外（#777；鉴真渡海去的，所以从水边走。真的在日本奈良，这里只是接过去）。高度和 SPIT 同一道湖底斜坡
 export const SAIL = Object.freeze({ x: 88.4, half: 2.4, z0: 21, z1: 25.6 });
 // 设计：落日台。湖岸西头一道石桥通到水上的石台，台面和岸一样平；朝着落日往西走，走到台边就到极乐世界（#794；「從是西方過十萬億佛土」，这里只是接过去）
-export const SUNSET = Object.freeze({ x0: 71, x1: 79, z0: 26.6, z1: 32.6, z: 29.6, bridge: Object.freeze({ x0: 73.6, x1: 76.4, z0: 21 }) });
+export const SUNSET = Object.freeze({ x0: 71, x1: 79, z0: 26.6, z1: 32.6, z: 29.6, bridge: Object.freeze({ x0: 71.4, x1: 74.2, z0: 21 }) });
 export function elevation(x, z) {
   if (z > 23 && (Math.abs(x - SPIT.x) <= SPIT.half || Math.abs(x - SAIL.x) <= SAIL.half)) return -3 * smooth((Math.min(z, SPIT.z1) - 23) / 8);
   if (x < -14) return 8 * ramp((-x - 14) / 20) + 7 * ramp((-x - 54) / 16) + westRise(x, z);
