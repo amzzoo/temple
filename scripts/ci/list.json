@@ -1,7 +1,74 @@
 {
- "ref": "main",
+ "ref": "a1a4fd067b3935a2b1dc3735fbb6b6adfd40d3ad",
  "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
+  {
+   "map": "jingshansong",
+   "views": {
+    "pour": {
+     "at": [
+      -54.294,
+      -1.461
+     ],
+     "eye": [
+      -53.3,
+      2.6,
+      -2.714
+     ],
+     "look": [
+      -51.932,
+      2.1,
+      -4.437
+     ],
+     "fov": 42,
+     "frames": 200,
+     "js": "Date.now=()=>76500;return 1"
+    },
+    "close": {
+     "at": [
+      -53.157,
+      -2.031
+     ],
+     "eye": [
+      -52.431,
+      2.3,
+      -3.457
+     ],
+     "look": [
+      -51.932,
+      2.05,
+      -4.437
+     ],
+     "fov": 36,
+     "frames": 200,
+     "js": "Date.now=()=>76500;return 1"
+    }
+   }
+  },
+  {
+   "map": "jingshansong",
+   "name": "jingshansong-phone",
+   "phone": true,
+   "views": {
+    "tea": {
+     "at": [
+      -54.231,
+      -2.07
+     ],
+     "eye": [
+      -53.116,
+      2.55,
+      -3.218
+     ],
+     "look": [
+      -51.932,
+      2.1,
+      -4.437
+     ],
+     "fov": 46,
+     "frames": 200,
+     "js": "Date.now=()=>76500;return 1"
+    }
+   }
+  }
  ]
 }
