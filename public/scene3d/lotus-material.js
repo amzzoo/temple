@@ -5,6 +5,7 @@ import { PEEK } from './near-far.js';
 import { SUN } from './sumeru-look.js';
 import { BUMP, JEWEL, OUT, PLACES, TREASURE } from './tree-material.js';
 import { T as MARK } from './lotus-carve.js';
+import { PRESS } from './lotus-far.js';
 
 const lin = (h) => [16, 8, 0].map((s) => { const c = (h >> s & 255) / 255; return +(c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).toFixed(4); }), rgb = (h) => `vec3(${lin(h).join()})`;
 // 每个景的空气：heaven 天色、LAMP 光从哪边来、around 四面的光、veil 远近的淡；KEY 主光、EARTH 底下映上来的
@@ -146,6 +147,6 @@ export function lotusMaterial(Tn, { part, place = 'traya', air = '', uniforms = 
   mine.peek ??= { value: new Tn.Vector4(0, 0, 0, 0) }; mine.clock ??= { value: 0 }; if (place === 'sumeru') { mine.sunDir ??= { value: SUN }; mine.grainMap ??= { value: null }; } Object.assign(mine, fade?.uniforms);
   const clocked = place === 'sumeru' ? '' : 'uniform float clock;', body = (part === 'leaf' ? LEAF : part === 'pod' ? POD : FLOWER(TONES[part], great, VEIN[part], part === 'utpala')).replace('FADE', `${fade?.frag.body ?? ''}\n  ${flip ? 'if(wpos.y<-.02) discard;' : `{ ${PEEK} }`}`);
   const m = new Tn.ShaderMaterial({ uniforms: mine, side: Tn.DoubleSide, defines: { ...(part !== 'pod' && { OPENS: '' }), ...(flip && { FLIP: '' }), ...(fade && { HERO: '', ...fade.defines }) }, vertexShader: VERT(fade),
-    fragmentShader: `#ifdef FLIP\n#define EYE vec3(cameraPosition.x,-cameraPosition.y,cameraPosition.z)\n#else\n#define EYE cameraPosition\n#endif\nvarying vec3 wpos,vN,vAxis; varying vec2 vU; varying vec4 vK; flat varying vec4 vL,vS; flat varying vec2 vT; uniform vec4 peek; uniform vec3 uHeart; ${fade?.frag.head ?? ''}${clocked}` + `${AIRS[place](air)}\n${JEWEL}${TREASURE}${BUMP}${COMMON}${body}`.replaceAll('cameraPosition', 'EYE') });
+    fragmentShader: `#ifdef FLIP\n#define EYE vec3(cameraPosition.x,-cameraPosition.y,cameraPosition.z)\n#else\n#define EYE cameraPosition\n#endif\nvarying vec3 wpos,vN,vAxis; varying vec2 vU; varying vec4 vK; flat varying vec4 vL,vS; flat varying vec2 vT; uniform vec4 peek; uniform vec3 uHeart; ${fade?.frag.head ?? ''}${clocked}` + `${AIRS[place](air)}\n${JEWEL}${TREASURE}${BUMP}${COMMON}${PRESS[place] ? body.replace('veil(o,wpos)', `veil(o*vec3(${PRESS[place].map((v) => v.toFixed(3)).join()}),wpos)`) : body}`.replaceAll('cameraPosition', 'EYE') });
   m.name = `lotus-${part}${flip ? '-under' : ''}`; return m;
 }
