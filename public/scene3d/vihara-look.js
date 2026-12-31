@@ -37,10 +37,10 @@ void vhSurface(inout vec3 col){
   float big=vhc(p.xz*.041+vec2(h*.027,.3)), mid=vhc(q*.23+.17), fine=vhg(q*1.7), side=1.-smoothstep(.4,.7,a.y), streak=vhc(vec2(q.x*.62,h*.022+.4)), foot=side*(1.-smoothstep(.08,.55+.75*vhc(vec2(q.x*.17,.6)),h));
   if(kind<.5||(kind>.5&&kind<1.5)){
     vec2 ledge=vhLedge(p); float under=exp(-max(0.,ledge.x-.28)*2.2)*side, high=side*smoothstep(ledge.y-2.6,ledge.y+.9,h+(streak-.5)*3.2);
-    bool lime=kind>.5; vec3 brick=lime?vec3(.385,.107,.046)*1.05:col; vec3 b=vhBrick(brick,q,p,streak,vec2(.36,.068)); float bh=vhHeight;
+    bool lime=kind>.5; vec3 brick=lime?vec3(.335,.125,.062):col; vec3 b=vhBrick(brick,q,p,streak,vec2(.36,.068)); float bh=vhHeight;
     // 灰皮：内墙大半还在，外墙只剩背雨的地方
     // 整片整片地掉：大的云斑定哪里掉，小的只管边上参差
-    float keep=vhc(vec2(q.x*.052+floor(vhI.x)*.31,h*.061+.13))*.60+mid*.30+(fine-.5)*.035+under*.10*(lime?0.:1.), line=lime?.375+.10*(1.-smoothstep(.0,1.5,h))*side:.555; float on=smoothstep(line-.008,line+.008,keep), edge=smoothstep(line-.045,line-.006,keep)*(1.-on);
+    float keep=vhc(vec2(q.x*.052+(lime?.31:0.),h*.061+.13))*.60+mid*.30+(fine-.5)*.018+under*.10*(lime?0.:1.), line=lime?.335+.075*(1.-smoothstep(.0,1.5,h))*side:.572; float on=smoothstep(line-.008,line+.008,keep), edge=smoothstep(line-.045,line-.006,keep)*(1.-on);
     vec3 skin=vec3(.665,.565,.405)*(.80+.26*mid+.14*fine); skin=mix(skin,vec3(.52,.37,.225),smoothstep(.46,.70,streak)*.45); if(lime&&side>.5&&h<1.02){ float top=smoothstep(1.02,.99,h); skin=mix(skin,vec3(.36,.105,.055)*(.72+.5*mid),top*.86); } // 红的墙裙
     col=mix(b*(1.-.34*edge),skin,on); vhHeight=mix(bh,.0085+(fine-.5)*.0016+(mid-.5)*.004,on); vhRough=mix(.95,.86,on);
     float run=smoothstep(.50,.74,streak)*side*(lime?.25:.5); col*=1.-.42*run; // 雨痕
@@ -67,7 +67,7 @@ export function viharaMaterial(U, lampLight = null) {
     swap('fragmentShader', '#include <roughnessmap_fragment>', 'float roughnessFactor=vhRough;'); swap('fragmentShader', '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=vhBend(normal,-vViewPosition);');
     // 天光照烘好的份量收；凹处补一点地面、对面墙反上来的暖光；太阳照不进的深处，没有实时影子也不亮
     swap('fragmentShader', '#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { float o=clamp(vhI.y,0.,1.); reflectedLight.indirectDiffuse*=mix(.16,1.06,pow(o,1.25)); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.62,.36)*vhBounce*(1.-o)*(.35+.65*o)*.34; float in_=smoothstep(.16,.44,o); reflectedLight.directDiffuse*=in_; reflectedLight.directSpecular*=in_; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.93,.80)*vhBounce*vhI.z*1.15; // 门口进来的光
+      { float o=clamp(vhI.y,0.,1.); reflectedLight.indirectDiffuse*=mix(.08,1.06,pow(o,1.45)); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.62,.36)*vhBounce*(1.-o)*(.35+.65*o)*.34; float in_=smoothstep(.16,.44,o); reflectedLight.directDiffuse*=in_; reflectedLight.directSpecular*=in_; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.93,.80)*vhBounce*vhI.z*1.9; // 门口进来的光
         if(vhGloss>0.){ vec3 v=normalize(cameraPosition-vhW); float f=pow(1.-max(0.,v.y),4.); reflectedLight.indirectSpecular+=vhSky*vhGloss*(.03+.34*f)*(.10+.9*o)+vec3(1.,.93,.8)*vhBounce*vhGloss*vhI.z*f*.5; } }`);
     if (lampLight) patchLampLight(s, lampLight);
   };
@@ -90,12 +90,13 @@ void vhSoil(inout vec3 col){
   vec2 a=vec2(ax,q.y); float d=min(min(vhBox(a,vec2(42.5,-35.),vec2(14.9,13.4)),vhBox(a,vec2(40.,-4.),vec2(12.4,13.4))),vhBox(a,vec2(0.,-60.),vec2(21.4,14.4))); col*=1.-.42*exp(-d*2.4)-.20*exp(-d*.45); // 墙脚的接触影
   vhHeight=(fine*.004+grit*.0035+blades*.012*turf); vhRough=.97;
 }`;
-export function soilMaterial(U, lampLight = null) {
-  const m = new T.MeshStandardMaterial({ roughness: .97, metalness: 0 }); m.name = 'vihara-soil';
+// drift：石路两边吹上来的沙（一条半透明的带子，边上参差）
+export function soilMaterial(U, lampLight = null, drift = false) {
+  const m = new T.MeshStandardMaterial({ roughness: .97, metalness: 0, ...(drift ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } : {}) }); m.name = 'vihara-soil';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vhW; varying vec3 vhN; varying vec3 vhI;').replace('#include <project_vertex>', '#include <project_vertex>\nvhW=(modelMatrix*vec4(transformed,1.)).xyz; vhN=mat3(modelMatrix)*objectNormal; vhI=vec3(0.,1.,0.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + HEAD + SOIL).replace('#include <color_fragment>', '#include <color_fragment>\nvhSoil(diffuseColor.rgb);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vhRough;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=vhBend(normal,-vViewPosition);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + HEAD + SOIL).replace('#include <color_fragment>', '#include <color_fragment>\nvhSoil(diffuseColor.rgb);' + (drift ? 'diffuseColor.a=smoothstep(.46,.66,(abs(vhW.x)-1.55)*.62+(vhc(vhW.xz*.33)-.5)*1.5+(vhg(vhW.xz*2.3)-.5)*.35)*(1.-smoothstep(2.75,3.05,abs(vhW.x)));' : '')).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vhRough;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=vhBend(normal,-vViewPosition);');
     if (lampLight) patchLampLight(s, lampLight);
   };
-  m.customProgramCacheKey = () => 'vihara-soil' + (lampLight ? '-lamp' : ''); return m;
+  m.customProgramCacheKey = () => 'vihara-soil' + (drift ? '-drift' : '') + (lampLight ? '-lamp' : ''); return m;
 }

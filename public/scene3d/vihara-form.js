@@ -12,7 +12,7 @@ const K = KIND;
 // F：楼面的高；R：屋面；G：廊挑出多远；W：墙面离墙心多远（墙的占地 ±0.4，人碰不到）
 export const V = { F: [0, 4.2, 7.35], R: 10.5, P: .95, G: 1.9, W: .34, L: 16, half: 13, bays: 9, gate: 6, door: 5, ceil: 3.9 };
 const hex = (h) => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
-export const TINT = { brick: hex(0xa85c3c), deep: hex(0x8a4630), lime: hex(0xd9c7a2), wood: hex(0x5c3a24), red: hex(0x96402a), floor: hex(0x84402f), dark: hex(0x1a120d), stone: hex(0xb59f7c), pave: hex(0x9a7a63), gilt: hex(0xc08a3c) };
+export const TINT = { brick: hex(0xa0664a), deep: hex(0x82503a), lime: hex(0xd9c7a2), wood: hex(0x5c3a24), red: hex(0x96402a), floor: hex(0x7c4431), dark: hex(0x1a120d), stone: hex(0xb59f7c), pave: hex(0x9a7a63), gilt: hex(0xc08a3c) };
 const C = TINT;
 
 // ---------- 砌 ----------
@@ -128,9 +128,9 @@ function tower(m, fine, x, z, y) {
 }
 
 // ---------- 一座院 ----------
-// depth：朝大道的墙到最外面的墙（24，最北一排 29）。回 { big, fine }：fine 是走近才看得清的小件
+// depth：朝大道的墙到最外面的墙（24，最北一排 29）。回 { big, inside, fine }：inside 是院里四面、讲堂里面（大道上斜着看不进门的时候不画）；fine 是走近才看得清的小件
 export function court(depth) {
-  const big = new Mason(), fine = new Mason(), { F, R, G, W, L, half, bays, ceil } = V, D = depth;
+  const big = new Mason(), inside = new Mason(), fine = new Mason(), { F, R, G, W, L, half, bays, ceil } = V, D = depth;
   const tops = [F[1], F[2], R], south = half - W, inL = L - W;
   // —— 外面四面 ——
   const outer = [[[0, 0, -1, 0], half + W, 'gate'], [[D, 0, 1, 0], half + W, 'back'], [[D / 2, -half, 0, -1], D / 2 + W, 'side'], [[D / 2, half, 0, 1], D / 2 + W, 'side']];
@@ -151,27 +151,28 @@ export function court(depth) {
     for (const [a, b] of name === 'gate' ? [[-hu, -3], [3, hu]] : [[-hu, hu]]) { f.box(a, 0, W, b, .32, W + .06, C.deep, K.brick, 'dy'); f.box(a, .32, W, b, .5, W + .03, C.deep, K.brick, 'd'); }
     crest(f, -hu, hu, R + .1, W + .06, V.P);
   }
+  { const back = (f, hu, gap = 0) => { for (const q of gap ? [-1, 1] : [0]) f.wall(q < 0 ? -hu : gap, q < 0 ? -gap : hu, 0, R, [], W - .05, shade(C.lime, .8), K.lime, 6); }; back(face(big, 0, 0, 1, 0), half, 3); back(face(big, L, 0, -1, 0), half); for (const s of [-1, 1]) back(face(big, L / 2, s * half, 0, -s), L / 2); } // 院里没画的时候，从门缝里看到的墙
   // —— 里面四面：墙、门、廊 ——
   const inner = [[[0, 0, 1, 0], south, 'gate'], [[L, 0, -1, 0], south, 'hall'], [[L / 2, -half, 0, 1], L / 2 - W, 'side'], [[L / 2, half, 0, -1], L / 2 - W, 'side']];
   let seed = 7;
   for (const [at, hu, name] of inner) {
-    const f = face(big, ...at), g = face(fine, ...at), bay = hu * 2 / bays, us = Array.from({ length: bays }, (_, i) => -hu + bay * (i + .5)), gap = name === 'gate' ? V.gate / 2 : name === 'hall' ? V.door / 2 : 0, head = name === 'gate' ? 3.45 : 3.15;
+    const f = face(inside, ...at), g = face(fine, ...at), bay = hu * 2 / bays, us = Array.from({ length: bays }, (_, i) => -hu + bay * (i + .5)), gap = name === 'gate' ? V.gate / 2 : name === 'hall' ? V.door / 2 : 0, head = name === 'gate' ? 3.45 : 3.15;
     const run = name === 'side' ? hu : half - G; // 廊：南北两边通长，东西两边夹在中间
     for (let s = 0; s < 3; s++) {
       const y0 = F[s], y1 = tops[s] - .24, mine = us.filter((u) => s || !gap || Math.abs(u) > gap + .5), hs = mine.map((u) => ({ u0: u - .43, u1: u + .43, y0, y1: y0 + 2 }));
       if (!s && gap) { for (const q of [-1, 1]) f.wall(q < 0 ? -hu : gap, q < 0 ? -gap : hu, y0, y1, hs.filter((h) => h.u0 * q > 0), W, C.lime, K.lime); f.wall(-gap, gap, head, y1, [], W, C.lime, K.lime); } else f.wall(-hu, hu, y0, y1, hs, W, C.lime, K.lime);
-      for (const u of mine) cellDoor(big, fine, at, u, y0, W, seed++);
+      for (const u of mine) cellDoor(inside, fine, at, u, y0, W, seed++);
       // 楼板：上面磨光的红地，下面木梁、木板（「橫梁板闐」）
       const y = tops[s], e = s === 2 ? G + .22 : G, ru = name === 'side' ? run : run - (e - G);
       f.box(-ru, y - .24, e - .16, ru, y + (s === 2 ? .02 : -.02), e, s === 2 ? C.brick : C.red, s === 2 ? K.brick : K.wood, 'dyY'); if (s === 2) { f.box(-ru, y + .02, e - .3, ru, y + .16, e + .1, C.deep, K.brick, 'd'); dentils(g, -ru, ru, y - .1, e, .08); f.box(-ru, y + .16, e - .28, ru, y + .5, e - .02, C.brick, K.brick, 'y'); }
       const n = name === 'side' ? 9 : 18, step = hu * 2 / n;
       const [a, b] = [f.at(-ru, 0, W), f.at(ru, 0, e - .02)], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[2], b[2]), z1 = Math.max(a[2], b[2]);
-      big.slab(x0, z0, x1, z1, y - .2, -1, C.wood, K.wood, 1.9); if (s < 2) big.slab(x0, z0, x1, z1, y, 1, C.floor, K.floor, 1.9);
+      inside.slab(x0, z0, x1, z1, y - .2, -1, C.wood, K.wood, 1.9); if (s < 2) inside.slab(x0, z0, x1, z1, y, 1, C.floor, K.floor, 1.9);
       for (let i = 0; i <= n; i++) {
         const u = -hu + step * i; if (Math.abs(u) > ru - .1) continue;
         g.box(u - .08, y - .4, W, u + .08, y - .2, e - .12, C.wood, K.wood, 'dY');
         // 底层没有落地的柱子（会挡路）：墙上伸出斜撑托着廊，设计
-        if (!s && (n === 9 || i % 2 === 0) && Math.abs(u) > gap + .12) { const p = (d, h, q) => f.at(u + q, h, d), t = .075; for (const q of [-t, t]) big.quad(p(W, 3.05, q), p(e - .14, 3.72, q), p(e - .14, 3.94, q), p(W, 3.28, q), f.at(Math.sign(q), 0, 0).map((v, k) => v - f.at(0, 0, 0)[k]), C.wood, K.wood); big.quad(p(W, 3.05, -t), p(W, 3.05, t), p(e - .14, 3.72, t), p(e - .14, 3.72, -t), [f.n[0] * .5, -.85, f.n[2] * .5], C.wood, K.wood); f.box(u - .13, 2.92, W, u + .13, 3.1, W + .16, C.stone, K.stone, 'd'); }
+        if (!s && (n === 9 || i % 2 === 0) && Math.abs(u) > gap + .12) { const p = (d, h, q) => f.at(u + q, h, d), t = .075; for (const q of [-t, t]) inside.quad(p(W, 3.05, q), p(e - .14, 3.72, q), p(e - .14, 3.94, q), p(W, 3.28, q), f.at(Math.sign(q), 0, 0).map((v, k) => v - f.at(0, 0, 0)[k]), C.wood, K.wood); inside.quad(p(W, 3.05, -t), p(W, 3.05, t), p(e - .14, 3.72, t), p(e - .14, 3.72, -t), [f.n[0] * .5, -.85, f.n[2] * .5], C.wood, K.wood); f.box(u - .13, 2.92, W, u + .13, 3.1, W + .16, C.stone, K.stone, 'd'); }
       }
       // 楼上的廊柱立在矮墙上（考古：矮墙上的石柱础，隔四五呎一根，柱高约七呎）
       if (s < 2) {
@@ -203,16 +204,16 @@ export function court(depth) {
   }
   // —— 讲堂的门口、里面 —— 里面抹灰、木梁木板顶；墙面在占地里
   {
-    const f = face(big, L, 0, -1, 0), hole = { u0: -2.5, u1: 2.5, y0: 0, y1: 3.15 }, c = ceil; f.reveal(hole, W, W * 2, C.lime, K.lime); f.box(-2.8, 2.95, W - .1, 2.8, 3.25, W + .08, C.red, K.wood, 'd');
+    const f = face(inside, L, 0, -1, 0), hole = { u0: -2.5, u1: 2.5, y0: 0, y1: 3.15 }, c = ceil; f.reveal(hole, W, W * 2, C.lime, K.lime); f.box(-2.8, 2.95, W - .1, 2.8, 3.25, W + .08, C.red, K.wood, 'd');
     for (const s of [-1, 1]) { f.box(s * 2.72 - .2, 0, W, s * 2.72 + .2, .36, W + .06, C.stone, K.stone, 'dy'); f.box(s * 2.72 - .13, .36, W, s * 2.72 + .13, 2.95, W + .055, C.red, K.wood, 'dyY'); }
-    const front = face(big, L, 0, 1, 0); for (const q of [-1, 1]) front.wall(q < 0 ? -south : 2.5, q < 0 ? -2.5 : south, 0, c, [], W, C.lime, K.lime); front.wall(-2.5, 2.5, 3.15, c, [], W, C.lime, K.lime);
-    const w = (D - L) / 2, mid = (D + L) / 2; face(big, D, 0, -1, 0).wall(-south, south, 0, c, [], W, C.lime, K.lime, 1.6); for (const s of [-1, 1]) { const g = face(big, mid, s * half, 0, -s); g.wall(-w + W, w - W, 0, c, [], W, C.lime, K.lime, 1.3); for (let x = 1; x < D - L; x += 2) big.box(L + x - .12, .03, s * half - s * W, L + x + .12, c - .02, s * 12.5, C.red, K.wood, 'yY'); }
-    big.slab(L + W, -south, D - W, south, c, -1, C.wood, K.wood, 2.4); for (let i = 0; i < 9; i++) { const z = -south + south * 2 * (i + .5) / 9; big.box(L + W, c - .26, z - .11, D - W, c, z + .11, C.wood, K.wood, 'xXY'); }
+    const front = face(inside, L, 0, 1, 0); for (const q of [-1, 1]) front.wall(q < 0 ? -south : 2.5, q < 0 ? -2.5 : south, 0, c, [], W, C.lime, K.lime); front.wall(-2.5, 2.5, 3.15, c, [], W, C.lime, K.lime);
+    const w = (D - L) / 2, mid = (D + L) / 2; face(inside, D, 0, -1, 0).wall(-south, south, 0, c, [], W, C.lime, K.lime, 1.6); for (const s of [-1, 1]) { const g = face(inside, mid, s * half, 0, -s); g.wall(-w + W, w - W, 0, c, [], W, C.lime, K.lime, 1.3); for (let x = 1; x < D - L; x += 2) inside.box(L + x - .12, .03, s * half - s * W, L + x + .12, c - .02, s * 12.5, C.red, K.wood, 'yY'); }
+    inside.slab(L + W, -south, D - W, south, c, -1, C.wood, K.wood, 2.4); for (let i = 0; i < 9; i++) { const z = -south + south * 2 * (i + .5) / 9; inside.box(L + W, c - .26, z - .11, D - W, c, z + .11, C.wood, K.wood, 'xXY'); }
   }
   // —— 屋面 ——：義淨「凡所覆屋脊上、簷前、房內之地」都是砖屑和泥夯平、涂红上油，和房里的地一样，四角各一间砖堂，讲堂上面整片
   big.slab(-W, -half - W, G, half + W, R + .12, 1, C.floor, K.floor, 3); big.slab(G, -half - W, L - G, -half + G, R + .12, 1, C.floor, K.floor, 3); big.slab(G, half - G, L - G, half + W, R + .12, 1, C.floor, K.floor, 3); big.slab(L - G, -half - W, D + W, half + W, R + .12, 1, C.floor, K.floor, 3);
   for (const s of [-1, 1]) { chapel(big, .8, s * (half - .8), 2.1, R + .12, 3); chapel(big, D - 1.7, s * (half - 1.7), 3.2, R + .12, 3.9); }
-  return { big, fine };
+  return { big, inside, fine };
 }
 // 挡光的几块，算压暗用（不是画面）；也给镜头用（vihara.js）
 export function courtSolids(depth) {

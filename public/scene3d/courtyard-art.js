@@ -226,17 +226,10 @@ function* court(scene,region,grove,effects,world,lights){
         box(k%2?ochre:wood,side*4.8,.36+k*.14,gz,.93-.068*k,.138,.93-.068*k)
         box(k%2?sand:wood,side*4.8,6.74-k*.14,gz,.94-.064*k,.139,.94-.064*k)
       }
-      for(let i=0;i<6;i++)plant(side*(5.75+.94*i),gz-.14,.64+rand()*.39)
-      for(let k=0;k<12;k++)grass(side*(5.26+.71*k),0,gz-.13,.47+rand()*.53,11)
     }
     for(let i=-11;i<=11;i++)clay(ochre,i*.444,6.806,gz-.18,.126,.213,.45)
     // Distant silhouettes and a tapering earth road, beyond the playable boundary.
-    for(let j=0;j<27;j++)box(0x758446,0,-.205,gz+1.78+j*2,85,.4,2.003)
     for(let i=-5;i<=5;i++)if(Math.abs(i)>1)rock(pick([0x6e875e,0x8a9574,0x666f5b]),i*12,-2,gz+52+rand()*25,38,21+rand()*15,32)
-    for(let i=0;i<28;i++){
-      box(0xc09462,0,-.003,gz+1.8+2*i,5.8+rand()*.33,.019,2.01)
-      for(let t of [-1,1])grass(t*(3.14+rand()),-.02,gz+1.8+2*i,.7+rand()*.56,9)
-    }
   }
   emit(accent)
   yield
