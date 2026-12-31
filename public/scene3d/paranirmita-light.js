@@ -124,7 +124,7 @@ export function materials(uniforms, low) {
       vec4 H=core(wpos); float lane=min(abs(q.x),abs(q.y)); // 门里出来的光，铺在四条路上
       float spill=exp(-lane*lane/90.)*smoothstep(20.,44.,r)*exp(-max(0.,r-48.)/34.);
       vec3 L=around(N)*.94+${glsl(0xffeed0)}*max(dot(N,LAMP),0.)*.52+${glsl(0xffcf8c)}*(max(dot(N,H.xyz)*.7+.3,0.)*H.w*.62+spill*.75)+inside(wpos)*${glsl(0xffd9a2)}*.62;
-      float shut=texture2D(foot,(p+vec2(256.))/512.).r; c*=L*mix(vec3(1.),${glsl(0x8f7388)},shut);
+      float shut=texture2D(foot,(p+vec2(256.))/512.).r; c*=L*mix(vec3(1.),${glsl(0x6c5268)},shut);
       vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),4.); R.xz+=(n2-.5)*.10; c+=glossy*(1.-shut*.6)*mirror(normalize(R))*(.05+.36*fr)*(r<${f2(HALL.front)}?.5:1.);
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { extra: { foot: { value: null } } });
 

@@ -72,7 +72,7 @@ export function materials(uniforms, low) {
   // 白玉、颇梨上有一层慢慢流动的珠光：看的方向、高低不同，淡淡的粉、金、水色在变（设计：「變化」）
   const jewel = (name, ...defs) => make(name, defs, `attribute float shine; varying vec3 col,lp,ln; varying float fo,kd,vG; ${HEAD}
     ${GROW.head}
-    ${FIN_UNPACK}void main(){ vec3 p=position,n=normal; vG=1.; lp=position; ln=normal; col=color; float sh=shine; fo=finUnpack(sh,4.); kd=sh>1.5?sh-2.:sh; if(kd<.8&&max(color.r,max(color.g,color.b))<=1.) col*=pow(vec3(fo),vec3(.42,.55,.62)); // 金银的凹处在像素里算，别的照旧乘进颜色
+    ${FIN_UNPACK}void main(){ vec3 p=position,n=normal; vG=1.; lp=position; ln=normal; col=color; float sh=shine; fo=finUnpack(sh,4.); kd=sh>1.5?sh-2.:sh; if(kd<.8&&max(color.r,max(color.g,color.b))<=1.) col*=pow(vec3(fo),vec3(.6,.74,.82)); // 金银的凹处在像素里算，别的照旧乘进颜色
       #ifdef USE_INSTANCING_COLOR
         if(sh>1.5) col*=instanceColor;
       #endif
@@ -148,7 +148,7 @@ export function materials(uniforms, low) {
       { float r=length(p-vec2(0.,178.)); if(r<10.){ vec2 q=p-vec2(0.,178.); float a=atan(q.y,q.x); vec2 s=petal(r,a,4.,9.4,16.,0.),t=petal(r,a,1.6,6.,12.,.5); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xa9c9d2)},s.y),smoothstep(0.,.1,s.x)*step(0.,s.y)); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe2b8ae)},t.y),smoothstep(0.,.1,t.x)*step(0.,t.y)); gold=max(line(r-9.7,.07),max(line(s.x-.05,.04)*step(0.,s.y)*step(t.x,0.),max(line(t.x-.05,.04)*step(0.,t.y),line(r-1.6,.06)))); k*=.75; } } // 落脚处一朵嵌的莲
       gold*=.86; c=mix(c,${glsl(0xc79a52)},gold); k*=1.-.5*gold;
       vec3 o=c*(.68+${glsl(0xffeed4)}*.42);
-      float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),${glsl(0xa08a94)},shut); k*=1.-.35*shut;
+      float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),${glsl(0x7d6876)},shut); k*=1.-.35*shut;
       // 踩下去是软的：脚边陷下去一点，一圈涟漪慢慢散开（经「足踏則下，舉則還起」）
       float near=distance(p,peek.xz)*step(.5,peek.w); if(peek.w>.5&&near<15.){ float h=0.,dip=0.; for(int i=0;i<${low ? 3 : STEPS};i++){ vec4 s=steps[i]; float t=clock-s.z; if(s.w<=0.||t<0.||t>4.5) continue; float r=length(p-s.xy),x=r-.25-t*1.5; h+=cos(x*7.)*exp(-x*x*3.5)*exp(-t*1.05)*s.w; dip+=exp(-r*r*5.)*exp(-t*2.2)*s.w; }
         o+=h*vec3(.21,.19,.17); k=clamp(k*(1.-h*.45)-dip*.18,0.,1.); o*=1.-.30*dip; }

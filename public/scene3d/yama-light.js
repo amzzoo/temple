@@ -6,7 +6,7 @@ import { FIN_GLSL, FIN_UNPACK } from './finish.js';
 import { Mould, TAU, rgb, rnd, seedAt, span } from './yama-forms.js';
 
 const glsl = (hex) => `vec3(${rgb(hex).map((v) => v.toFixed(4)).join()})`;
-const f2 = (v) => v.toFixed(2);
+const f2 = (v) => v.toFixed(2), f4 = (v) => v.toFixed(4);
 
 export function noiseTexture(n = 256) {
   seedAt(77); const v = new Float32Array(n * n), px = new Uint8Array(n * n), s = (t) => t * t * (3 - 2 * t);
@@ -53,7 +53,8 @@ export function materials(uniforms, lowPower = false) {
     void main(){ ${SWAP_FRAG.body} if(wpos.y>peek.y-1.9){ ${PEEK} } // 脚下的地不打网点
       vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm); if(dot(N,V)<0.) N=-N;
       float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02), nv=max(dot(N,V),0.), fr=pow(1.-nv,4.), metal=step(.9,sh), g=texture2D(grain,wpos.xz*.19+wpos.y*vec2(.31,.23)).r, jewel=smoothstep(.2,.45,sh);
-      finOpen=mix(mix(lit0,1.,.38*metal),1.,step(.001,lamp)); // 金银凹处也映得到旁边的金，不会黑
+      finOpen=mix(mix(lit0,1.,.4*metal),1.,step(.001,lamp)); // 金银凹处也映得到旁边的金，不会黑
+      ${kind ? '' : `if(N.y>.7&&abs(wpos.y-${f2(LANDS.stupa.y + .035)})<.12){ vec2 q=wpos.xz-vec2(${f2(STUPA.x)},${f2(STUPA.z)}); float r=length(q); if(r<10.8){ float a=${f4(TAU / 14)}, d=length(vec2((fract((atan(q.y,q.x)-${f4(TAU / 4)})/a)-.5)*a*r,r-${f2(STUPA.posts)}))-.52; finOpen*=1.-.72*exp(-max(d,0.)*3.6); } } // 佛塔七宝柱的柱脚：地上一圈暗`}
       finFace=N; vec3 c0=mix(col,finTone(col,wpos),jewel);
       ${kind === 'bark' ? `{ vec2 b=vec2(texture2D(grain,vec2(wpos.x*.31+wpos.z*.12,wpos.y*.035)).r,texture2D(grain,vec2(wpos.z*.31-wpos.x*.12,wpos.y*.035+.4)).r)-.5; float e=texture2D(grain,vec2(wpos.x+wpos.z,wpos.y*.3)*.5).r; N=normalize(N+vec3(b.x,(e-.5)*.3,b.y)*1.7); c0*=.72+.5*smoothstep(-.3,.3,b.x+b.y)+.2*(e-.5); c0=mix(c0,${glsl(0xe9b850)},smoothstep(.16,.3,b.x+b.y)*.6); } // 树皮：直下来的纹，凸的地方描金` : ''}${kind === 'rock' ? `{ float a=texture2D(grain,wpos.xz*.013+wpos.y*vec2(.021,.017)).r, b=texture2D(grain,wpos.xz*.06+wpos.y*vec2(.012,.02)).r, up=N.y, y=wpos.y+(b-.5)*7.+a*6., far=1.-smoothstep(90.,260.,distance(wpos,cameraPosition));
         vec2 fl=vec2(texture2D(grain,vec2(wpos.x*.085+wpos.z*.03,wpos.y*.009)).r,texture2D(grain,vec2(wpos.z*.085-wpos.x*.03,wpos.y*.009+.4)).r)-.5; float side=1.-smoothstep(.45,.85,up); // 石壁上直下来的皴
@@ -150,7 +151,7 @@ export function materials(uniforms, lowPower = false) {
           c=mix(c,m,within(d)); c=band(c,d,s,.3,${glsl(0x2a6aa6)}); c=mix(c,${glsl(0xd2a04a)},stroke(d+.62,.035)); k=.2; mirror=max(mirror,.2); vd2*=.7; } }
       float edge=smoothstep(-.3,1.4,vr+(n2-.5)*1.4); c=mix(c,white,edge); k*=1.-edge; glow*=1.-edge;
       vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),4.);
-      vec3 o=c*(around(vec3(0.,1.,0.))*.72+${glsl(0xfff1da)}*.5)*(1.-.42*vd2)+c*glow; o=mix(o,heaven(R)*mix(vec3(1.),c,.5),k*(.06+.6*fr));
+      vec3 o=c*(around(vec3(0.,1.,0.))*.72+${glsl(0xfff1da)}*.5)*(1.-.6*vd2)+c*glow; o=mix(o,heaven(R)*mix(vec3(1.),c,.5),k*(.06+.6*fr));
       if(peek.w>.5){ vec4 me=body(wpos,peek.xyz); mirror=max(mirror,1.-smoothstep(1.,5.,near)); o=mix(o,me.rgb,me.a*mirror*.62*(1.-edge)); } // 池边、無影林「皆見自身」（卷四十）
       gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`, { extra: { clouds: uniforms.clouds, lotus: uniforms.lotus } });
 

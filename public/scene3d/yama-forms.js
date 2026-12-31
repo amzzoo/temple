@@ -34,7 +34,7 @@ export class Mould {
     const c = rgb(hex); for (const q of fin.box(x0, y0, z0, x1, y1, z1, .06)) this.quad(...q, c, c, s);
   }
   // 旋转体：rows = [[半径, 高, 颜色, 亮度]]；转一圈的方向是圆滑的
-  lathe(x, y, z, rows, n = 20, s = 1) {
+  lathe(x, y, z, rows, n = 20, s = 1) { // 三角形朝外：压暗从外面看出去（#783，原来朝里，柱子、相轮整根都算成了凹处）
     const flat = rows.slice(1).map(([r, h], j) => { const dr = r - rows[j][0], dy = h - rows[j][1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; });
     const bend = (j, k) => { const a = flat[j], b = flat[k]; if (!b || a[0] * b[0] + a[1] * b[1] < .8) return a; const l = Math.hypot(a[0] + b[0], a[1] + b[1]); return [(a[0] + b[0]) / l, (a[1] + b[1]) / l]; }; // 转得不急的两段之间，明暗匀着过去
     for (let j = 1; j < rows.length; j++) {
@@ -42,7 +42,7 @@ export class Mould {
       for (let i = 0; i < n; i++) {
         const P = (r, h, q, [nr, ny]) => { const a = q / n * TAU; return [[x + Math.cos(a) * r, y + h, z + Math.sin(a) * r], [Math.cos(a) * nr, ny, Math.sin(a) * nr]]; };
         const a = P(r0, y0, i, n0), b = P(r0, y0, i + 1, n0), d = P(r1, y1, i + 1, n1), e = P(r1, y1, i, n1);
-        for (const q of r0 < .002 ? [a, d, e] : r1 < .002 ? [a, b, d] : [a, b, d, a, d, e]) this.vert(q[0], q[1], q === a || q === b ? lo : c, s);
+        for (const q of r0 < .002 ? [a, e, d] : r1 < .002 ? [a, d, b] : [a, d, b, a, e, d]) this.vert(q[0], q[1], q === a || q === b ? lo : c, s);
       }
     }
     return this;
@@ -228,8 +228,8 @@ export function horn() { // 先照 18 米高来拼，再放大到 HORN.height
 // ---------- 迦那迦牟尼佛塔（卷四十七）：「閻浮那陀金寶妙塔，真珠網覆，有七寶柱而為莊嚴，種種雜寶、種種光明」 ----------
 // 塔形是设计：圆的塔身、半球的覆钵、方龛、五重伞盖（印度早期塔的样子，和兜率天、忉利天的楼阁分得开）
 const DOME = { y: 7.6, r: 6.7, h: 6.1 }, WALL = 5.2, domeR = (t) => DOME.r * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - .1) / .9) ** 2.1));
-// 颜色照高精度的那一件远看的样子（花纹平均起来），走近换上时看不出变色（#783）：同一个机位两种各画一张，一样一样量出来的（lab：docs/sutra/finish.md「高精度件」）
-const DYE = { floor: { gold: 0xbb9158, lapis: 0x767490, shell: 0x5f5030, rose: 0x8a3714, ruby: 0x571b20 }, base: { lapis: 0x736780, gold: 0xbe9961 }, wall: { gold: 0x98784d, silver: 0x8d633c, lapis: 0x4a5664, teal: 0x445b44, shell: 0x986c3c, ruby: 0x833021, ice: 0x819599 }, lintel: { gold: 0x9c774a, lapis: 0x384b66 }, post: { gold: 0xbf945c, silver: 0x8f959b, lapis: 0x766b81, teal: 0x697348, shell: 0xd8b07a, ruby: 0x8e382a, ice: 0x988b78 }, eave: { gold: 0xb9884a, lapis: 0x7d748d, shell: 0xa8a69c }, tier: { gold: 0xc79c62, teal: 0x6a735a, shell: 0x9ca6ac, ruby: 0xa86950 }, dome: { gold: 0xc8a46b, lapis: 0x4f526c }, crown: { gold: 0xad824b, ruby: 0xa4563c, ice: 0x618290 }, pearls: { all: 0x9d9775 } };
+// 金照高精度的那一件远看的平均色；琉璃、绿、银、车𤦲用干净的宝色、掺一点金，不用平均色（平均出来是灰紫的，浑；维护者一方 2026-12-31 看图定，#783）
+const DYE = { floor: { gold: 0xbb9158, lapis: 0x3a679e, shell: 0xcdbd98, rose: 0xb2543c, ruby: 0x8a2f30 }, base: { lapis: 0x2f62a2, gold: 0xbe9961 }, wall: { gold: 0x98784d, silver: 0xb6c1cd, lapis: 0x2f62a2, teal: 0x2b7a66, shell: 0xdccba6, ruby: 0x97363a, ice: 0x86c4d4 }, lintel: { gold: 0x9c774a, lapis: 0x2c5c9a }, post: { gold: 0xbf945c, silver: 0xbec9d5, lapis: 0x3067ab, teal: 0x2c806c, shell: 0xe6d6b4, ruby: 0x9c393c, ice: 0x8cc8d6 }, eave: { gold: 0xb9884a, lapis: 0x3264a4, shell: 0xd8ccb0 }, tier: { gold: 0xc79c62, teal: 0x2e7d66, shell: 0xd6d0be, ruby: 0x9e3f3c }, dome: { gold: 0xc8a46b, lapis: 0x2f62a2 }, crown: { gold: 0xad824b, ruby: 0xa03e3a, ice: 0x82c4d6 }, pearls: { all: 0xd2cab4 } };
 export const PEARL = DYE.pearls.all;
 export function stupa() {
   const m = new Mould(), { floor: F, base: B, wall: W, lintel: L, post: C, eave: E, tier: R, dome: D, crown: K } = DYE, s = STUPA, out = s.room + s.wall, H = WALL, n = 60, gap = Math.asin(s.door / out), gin = Math.asin(s.door / s.room);
@@ -262,7 +262,7 @@ export function stupa() {
   const y = top + 1.62, tall = s.height - 1.3 - y; m.lathe(0, y, 0, [[.24, 0], [.16, tall, K.gold]], 10, 1);
   for (let i = 0; i < 5; i++) { const r = 1.95 - i * .29, h = y + tall * (i + .9) / 5; m.lathe(0, h, 0, [[.2, -.12], [r, -.2, K.gold, .9], [r + .05, -.05, K.gold], [r * .5, .16, K.gold], [.12, .26, K.gold]], 24, 1); }
   m.lathe(0, s.height - 1.3, 0, [[.16, 0], [.5, .36, K.ice, 1.3], [.36, .8, K.ice, 1.45], [.001, 1.3, K.ice, 1.6]], 12, .5);
-  return m.done({ ground: 0, refine: .2, shortest: 1, shade: .5 });
+  return m.done({ ground: 0, refine: .2, shortest: 1, shade: .64 });
 }
 // 真珠网：覆钵上两组斜线交织，檐下、伞盖下垂着珠串。[x, y, z, 半径]，以塔的中心为准
 export function pearls(low) {

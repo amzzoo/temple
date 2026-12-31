@@ -45,7 +45,7 @@ test('纹理只做一张；材质叠在原来的着色器改动上，手机少�
 
 test('压暗藏进属性：顶点不变多，颜色不动，解得回原来的数；墙脚比墙上暗（#783）', () => {
   const faces = () => [...chamferBox(-3, 0, -3, 3, .2, 3, 0), ...chamferBox(-3, .2, -3, 3, 4, -2.6, 0)];
-  const make = (pack) => { const g = mesh(faces()); g.setAttribute('shine', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(.9), 1)); return polish(g, { ground: 0, ...(pack && { pack }) }); };
+  const make = (pack) => { const g = mesh(faces()); g.computeVertexNormals(); g.setAttribute('shine', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(.9), 1)); return polish(g, { ground: 0, ...(pack && { pack }) }); };
   const plain = make(), g = make(['shine', 0, 4]), s = g.attributes.shine, p = g.attributes.position, c = g.attributes.color; let foot = 1, top = 0;
   assert.equal(g.index.count, plain.index.count); assert.ok(p.count <= plain.attributes.position.count * 1.05);
   for (let i = 0; i < p.count; i++) {
@@ -69,4 +69,11 @@ test('cast：认得花纹的凹处，高光照凹处减；不开的一个字不�
   const run = (o) => { const s = { uniforms: {}, vertexShader: T.ShaderLib.standard.vertexShader, fragmentShader: T.ShaderLib.standard.fragmentShader }, m = dress(new T.MeshStandardMaterial(), o); m.onBeforeCompile(s); return [s, m.customProgramCacheKey()]; };
   const [a, ka] = run({ cast: true }), [b, kb] = run({}); assert.notEqual(ka, kb); assert.ok(a.uniforms.finFine.value.isDataArrayTexture); assert.equal(b.uniforms.finFine, undefined);
   assert.ok(a.fragmentShader.includes('#define FIN_CAST')); assert.ok(a.fragmentShader.includes('indirectSpecular*=mix(1.,finOpen')); assert.ok(!b.fragmentShader.includes('indirectSpecular*=')); assert.ok(a.vertexShader.includes('finN=mat3(modelMatrix)*finN'));
+});
+
+test('柱子照写的法线从外面看：三角形绕反了也一样，朝外的一面不会整根算成凹处（#783）', () => {
+  const tube = (turned) => { const f = [], n = 12, P = (k, y) => [Math.cos(k / n * Math.PI * 2) * .4, y, Math.sin(k / n * Math.PI * 2) * .4], N = []; for (let i = 0; i < n; i++) f.push(turned ? [P(i, 0), P(i + 1, 0), P(i + 1, 4), P(i, 4)] : [P(i, 0), P(i, 4), P(i + 1, 4), P(i + 1, 0)]);
+    const g = mesh([...f, [[-4, 0, -4], [-4, 0, 4], [4, 0, 4], [4, 0, -4]]]), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)); N.push(...(r < 1 ? [p.getX(i) / r, 0, p.getZ(i) / r] : [0, 1, 0])); } g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('shine', new T.Float32BufferAttribute(new Float32Array(p.count), 1));
+    const out = polish(g, { pack: ['shine', 0], refine: 0, shade: 1 }), q = out.attributes; let sum = 0, c = 0; for (let i = 0; i < q.position.count; i++) if (q.position.getY(i) > 3) { assert.ok(q.normal.getX(i) * q.position.getX(i) + q.normal.getZ(i) * q.position.getZ(i) > 0); sum += 1 - q.shine.getX(i) / 254; c++; } return sum / c; };
+  for (const turned of [false, true]) assert.ok(tube(turned) > .8, `${turned} ${tube(turned)}`);
 });
