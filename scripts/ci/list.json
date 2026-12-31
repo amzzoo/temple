@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "toshodaiji", "name": "tosho-before", "ref": "main", "views": {"corner": {"at": [6, 14], "eye": [5, 2.6, 13], "look": [9.5, 6.5, 8], "fov": 45}, "up": {"at": [9.3, 11.5], "eye": [9.3, 2.6, 10.6], "look": [9.2, 6.6, 7.4], "fov": 50}, "walk": {"at": [6, 14], "cam": [0.35, -0.3, 4]}}}, {"map": "toshodaiji", "name": "tosho-after", "ref": "fix/temple-east-models", "views": {"corner": {"at": [6, 14], "eye": [5, 2.6, 13], "look": [9.5, 6.5, 8], "fov": 45}, "up": {"at": [9.3, 11.5], "eye": [9.3, 2.6, 10.6], "look": [9.2, 6.6, 7.4], "fov": 50}, "walk": {"at": [6, 14], "cam": [0.35, -0.3, 4]}}}, {"map": "jingshansong", "name": "jings-before", "ref": "main", "views": {"yard": {"at": [34, -36], "eye": [32, 4.8, -34], "look": [42.4, 5.6, -43], "fov": 50}, "walk": {"at": [36, -37], "cam": [-0.75, 0.1, 6.6]}, "gable": {"at": [34, -36], "eye": [33, 9, -38.5], "look": [41, 6, -43.2], "fov": 50}}}, {"map": "jingshansong", "name": "jings-after", "ref": "fix/temple-east-models", "views": {"yard": {"at": [34, -36], "eye": [32, 4.8, -34], "look": [42.4, 5.6, -43], "fov": 50}, "walk": {"at": [36, -37], "cam": [-0.75, 0.1, 6.6]}, "gable": {"at": [34, -36], "eye": [33, 9, -38.5], "look": [41, 6, -43.2], "fov": 50}}}, {"map": "jingshansong", "name": "jings-phone", "ref": "fix/temple-east-models", "phone": true, "views": {"yard": {"at": [34, -36], "eye": [32, 4.8, -34], "look": [42.4, 5.6, -43], "fov": 50}}}]}
