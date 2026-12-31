@@ -1,6 +1,6 @@
 {
   "protocol": 71,
-  "why": "PROTOCOL 71",
+  "why": "sumeru.js、trayastrimsa.js 只改注释（#788）",
   "files": {
     "shared/rules.js": "ece435da54869f9de14ee8236c24b3b89215dc17d98360b19690146f7eb61f83",
     "shared/room.js": "ea02ae4cc806e46bc0445334621a8a811bf2a8f4a7cc9489b93c788cd5af225c",
@@ -15,8 +15,8 @@
     "shared/bricks.js": "a9b3390416531911f300fabbcb4d600c1e2deedb8fac3ca18241952d25387549",
     "shared/bamboo.js": "bc0a9224c794ec86b189eadda0abf3fd77596210dd690a5107224823f3efb420",
     "shared/land.js": "f26ea43028c789b3bba098d2751620c264e9bd16e28a1965b73c9b4a9d23ea3e",
-    "shared/sumeru.js": "9aad23b62981df3fbf95c2a2b6f419224a11578a71c0f336088e40b4093341e1",
-    "shared/trayastrimsa.js": "bc71091f35022f119539a2c331b6098b8632b430f17c19c4493be5633ebb8912",
+    "shared/sumeru.js": "9dfffd5375731cd1d7819d875af5f4ee1c3ad2b0d8dbb630ba1bd6e0ed00738c",
+    "shared/trayastrimsa.js": "59419353764478eb214d4de72d19debcfee849a33bf5c4b29eada884cc370164",
     "shared/yama.js": "fec89165875d9948b3dfd04d07e08a77ff1635382f2c9ee40ded9c23bbbbdf66",
     "shared/naga.js": "182a72845ccfd67dd2558fee427df9fdd8435d15f081bf766055b435f497a27d",
     "shared/jeta.js": "fd1b01c91240c0ac18f60497bd51aad9b38a25ef12c109d627b6d73fd3879e8f",

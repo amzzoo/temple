@@ -3,7 +3,7 @@
 // 分工：traya-mould 拼形、traya-look 材质和天空、traya-palaces 城和宫、traya-land 地和池、traya-plants 树和花、traya-far 远景、traya-field 远近粗细和镜头外不画。
 import * as T from '../vendor/three.module.min.js';
 import { unpack } from './landscape.js';
-import { BLOOM, CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
+import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, PALACE, PILLARS, PONDS, POOL, SEATS, STAIRS, STONE_OFF, TREE, VILLAGES, buildTrayastrimsa, elevation } from '../shared/trayastrimsa.js';
 import { cumulus } from './yama-forms.js';
 import { createFinish, single } from './finish.js';
 import { createHeroes, lotusBeds, planted, whole } from './hero.js';
@@ -115,6 +115,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   await put('parasols', F.parasol, shades, 50);
   // 莲：难陀池五色「青黃赤白、紅縹雜色」；门里的池
   seedAt(41); const pads = []; // 颜色：青黄赤白粉，照走近时那一种远看的平均（lotus-far.js）
+  const BLOOM = 6.5; // 池里一朵莲花多宽。写在这里、不写在 shared/：开着旧页面的人已经载入旧的 shared，会找不到
   for (let i = 0; i < 9; i++) pads.push([POOL.x + (i % 3 - 1) * 7.9 + span(-.3, .3), -.8, POOL.z + (Math.floor(i / 3) - 1) * 7.9 + span(-.3, .3), rnd() * 6, BLOOM / 2 / LOTUS.traya.r * span(.96, 1.01)]); // 难陀池「其一花葉蔭一由旬」（长阿含经卷二十）：九朵，每朵宽约一由旬
   for (let i = 0; i < 16; i++) rnd(); // 以前那 52 朵多用的随机数照样用掉，后面的小池、树才不会挪位
   for (const c of PONDS) for (let i = 0; i < 16; i++) pads.push([c.x + span(-1, 1) * (c.hx - 1.8), .34, c.z + span(-1, 1) * (c.hz - 1.8), rnd() * 6, span(.8, 1.4)]);

@@ -32,7 +32,6 @@ export const GARDENS = freeze({
 });
 export const GARDEN_HALF = 32.5, STONE_OFF = 17, STONE_R = 11.95;
 export const POOL = freeze({ x: 169.5, z: 169.5, half: 15.1 });         // 难陀池
-export const BLOOM = 6.5;                                                // 池里一朵莲花多宽：「其一花葉蔭一由旬」（长20）
 export const TREE = freeze({ x: -169.5, z: -169.5, r: 2.2 });           // 昼度树：树干连露出地面的根
 export const NAGA = freeze({ x: 200, z: -200, half: 59 });              // 伊罗钵龙宫：连水面，走到西岸、南岸为止
 export const SHORE = NAGA.x - NAGA.half;                                 // 岸线：x = SHORE、z = -SHORE
