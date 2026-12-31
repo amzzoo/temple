@@ -12,14 +12,14 @@ export const GL = { // 三种软件画法，SwiftShader 和本机最像、不用
 const CLOCK = `(()=>{const now0=performance.now.bind(performance),D=Date,raf=requestAnimationFrame.bind(window);let cold=false,perf=0,date=0,id=0,q=new Map();
 performance.now=()=>cold?perf:now0();const now=()=>cold?date:D.now();window.Date=class extends D{constructor(...a){if(a.length)super(...a);else super(now())}static now(){return now()}};
 const flush=(t)=>{const l=q;q=new Map();for(const f of l.values())try{f(t)}catch(e){console.error(e)}};
-window.requestAnimationFrame=(f)=>{q.set(++id,f);if(!cold)raf(()=>{if(!cold&&q.size)flush(__slow())});return id};window.cancelAnimationFrame=(n)=>q.delete(n);
+window.requestAnimationFrame=(f)=>{q.set(++id,f);if(!cold)raf(()=>{if(!cold&&q.size)flush(now0())});return id};window.cancelAnimationFrame=(n)=>q.delete(n);
 window.__ci={freeze(){if(cold)return;perf=now0();date=HOUR;cold=true},step(n=1,draw=n){const t=now0();for(let i=0;i<n;i++){this.dry=n-i>draw;perf+=1000/30;date+=1000/30;flush(perf)}this.dry=false;const c=__js.scene.renderer.getContext();c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,new Uint8Array(4));return (now0()-t)/n},
 hook(){const r=__js.scene.renderer;if(r.__ci)return;r.__ci=true;const raw=r.render.bind(r);r.render=(s,c)=>{if(__ci.dry)return;const v=window.__view;if(v&&c.isPerspectiveCamera&&!r.getRenderTarget()){c.position.set(...v.eye);c.lookAt(...v.look);c.fov=v.fov??50;c.updateProjectionMatrix();c.updateMatrixWorld()}raw(s,c)}}};
 const w=setInterval(()=>{const s=window.__js?.scene;if(!s?.debug||__js.S.status!=='live')return;clearInterval(w);Promise.resolve(s.ready).then(()=>s.complete).then(()=>{__ci.freeze();window.__cold=1})},50)})()`;
 
 // 随机数也固定：几台机器分段拍同一个镜头，云、鱼要接得上
-// __slow：停住以前每一格最多算 33 毫秒，网站才不会以为电脑慢，自己把分辨率和高精度件降下来（pace.js）
-const SEED = `(()=>{let a=20261230;window.__seed=()=>{a=20261230};const n0=performance.now.bind(performance);let v=0;window.__slow=()=>v=Math.min(v?v+33:n0(),n0());Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})();`;
+// js_effects_v1：有这一笔，网站就当访客自己选过画质，不会因为画得慢把分辨率和高精度件降下来（pace.js）；内容是 null，其他都照预设
+const SEED = `(()=>{let a=20261230;window.__seed=()=>{a=20261230};try{localStorage.getItem('js_effects_v1')||localStorage.setItem('js_effects_v1','null')}catch{}Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})();`;
 
 export async function onStage({ repo, map, hour = 12, phone = false, low = phone, query = '', gl = 'swiftshader', size: [w, h] = phone ? [390, 780] : [1280, 720], scale = 1, shim = null }, work) {
   const { WebSocket } = createRequire(path.join(repo, 'package.json'))('ws'), P = 3951, C = 9351, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chr-'));
