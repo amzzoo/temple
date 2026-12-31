@@ -1,8 +1,8 @@
 {
-  "protocol": 72,
-  "why": "飞改成悬停，高度进协议（#788）",
+  "protocol": 73,
+  "why": "极乐世界还没上线，高物对齐后殿",
   "files": {
-    "shared/rules.js": "1e2e203bec52a2e37d3eb93d0373621babbb614a8c34ce1524422178ca445464",
+    "shared/rules.js": "12f26cef86456da508e6e6a0986ecb70c394a010fb8b0286e0790f987bd4731f",
     "shared/room.js": "ba66bb7494021989adab6a989e7dd99e5c4e9e6481f550bc13abcb17cfbd60b1",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
     "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
@@ -27,6 +27,7 @@
     "shared/jingshansong.js": "f5f18aa5aa81d3406954ac7fabb50032b5ee45c99b9a5498d345937ec9f91a9e",
     "shared/nirmanarati.js": "595bcd59d7d11084f20d992421901bf318d281ca3c0b856047c0fe90d5640b1f",
     "shared/paranirmita.js": "7a4c9120e10997846f56b9f7d1cef6905c96e197e5b4a7a904e7d1117c9294e6",
+    "shared/sukhavati.js": "d640781b34178892286aeeb0c6c9a5ea9945ffe4ef3f71bca67e6aba49a3d953",
     "shared/mogao.js": "65463c14352db3108b81e339be434e7c68f5ed5c2a962f8b7e85572fe85cc0f7",
     "shared/songyue.js": "80444078b098339f9d6accfe6ee3cbec20dd1ef293c22b575e815c4b54bbefde",
     "shared/sanchi.js": "e105b322f42c915ff52f806728e5d808c70b68c25c908f62f3c5cc337114bb02",

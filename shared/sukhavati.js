@@ -57,7 +57,7 @@ function solids() {
   for (const s of [-1, 1]) put(HOUSE.u, s * HOUSE.v, HOUSE.hu + 2.8, HOUSE.hv + 2.8, 5, HOUSE.top);
   for (const [u, v] of HOUSE_POSTS) disc(u, v, .7, 0, 6);
   for (const t of TOWERS) put(t.u, t.v, TOWER.half + 2, TOWER.half + 2, 0, TOWER.top);
-  put(HALL.u, 0, HALL.hu + 4.2, HALL.hv + 4.6, 6.8, HALL.top); put(HALL.u + 2, 0, HALL.hu - 1, HALL.hv, 0, HALL.top);
+  put(HALL.u, 0, HALL.hu + 4.2, HALL.hv + 4.6, 6.8, HALL.top); put(HALL.u, 0, HALL.hu - .4, HALL.hv - .4, 0, HALL.top);
   for (const [u, v] of HALL_POSTS) disc(u, v, .8, 0, 8);
   disc(THRONE.u, 0, THRONE.r + .4, 0, THRONE.high); disc(THRONE.u, 0, THRONE.post + 1.6, THRONE.tent - 3.6, THRONE.tent + 4);
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) disc(THRONE.u + a * THRONE.post * .71, b * THRONE.post * .71, .7, 0, THRONE.tent);

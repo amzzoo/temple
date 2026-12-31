@@ -22,6 +22,7 @@ import { elevation as borobudurHeight } from './shared/borobudur.js';
 import { elevation as thaiForestHeight } from './shared/thaiforest.js';
 import { elevation as nirmanaHeight } from './shared/nirmanarati.js';
 import { elevation as paraHeight } from './shared/paranirmita.js';
+import { elevation as sukhavatiHeight } from './shared/sukhavati.js';
 import { findPath as trailPath } from './shared/room.js';
 // 静山寺 · 入口：连线、界面、动作。
 // 诚实原则：① 生产环境里，画面上的每位访客都对应一个真实连线（寺里的成年僧人是 NPC，不是访客）；演示模式只能显式打开，并一直显示横幅。
@@ -242,6 +243,7 @@ const REALMS = {
   tushita: { elevation: (x, z) => tushitaHeight(x, z), load: () => import('./scene3d/tushita-scene.js'), models: [] },
   nirmanarati: { elevation: () => nirmanaHeight(), load: () => import('./scene3d/nirmanarati-scene.js'), models: [] },
   paranirmita: { elevation: (x, z) => paraHeight(x, z), load: () => import('./scene3d/paranirmita-scene.js'), models: [] },
+  sukhavati: { elevation: (x, z) => sukhavatiHeight(x, z), load: () => import('./scene3d/sukhavati-scene.js'), models: [] }, // 西方净土（#794）
   naga: { elevation: (x, z) => nagaHeight(x, z), load: () => import('./scene3d/naga-scene.js'), models: ['banner', 'silkCanopy', 'silkLayers', 'meal'].map((n) => 'sutra-' + n) },
   jeta: { elevation: (x, z) => jetaHeight(x, z), load: () => import('./scene3d/jeta-scene.js'), models: [] }, // 人间的地方，走路的画面同一套
   gijjhakuta: { elevation: (x, z) => peakHeight(x, z), load: () => import('./scene3d/gijjhakuta-place.js'), models: [] },

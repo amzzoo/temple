@@ -1,0 +1,103 @@
+// 静山寺 · 极乐世界的画面（#794）。位置和尺寸只从 shared/sukhavati.js 读；经文依据、哪些是设计见 docs/sutra/places/sukhavati.md。
+// 从莲花里出来朝西看：一大片莲池，两边七重行树、七重栏楯，池上重阁，尽头是空着的宝莲台。佛、菩萨、往生的人都不画，只留下座位。
+// 全部在程序里拼，没有要下载的模型。人物、镜头、点地面由 realm.js 做。
+import * as T from '../vendor/three.module.min.js';
+import { elevation, at as place, X0, POOL, HOUSE, HOUSE_POSTS, HALL, HALL_POSTS, TOWER, TOWERS, THRONE, SEATS, SEAT_R, DAIS, LOTUS as LAND, FAN } from '../shared/sukhavati.js';
+import { createFinish, finishTexture, fineTexture } from './finish.js';
+import { noiseTexture } from './yama-light.js';
+import { Mould } from './yama-forms.js';
+import { footMap } from './tushita-nature.js';
+import { AIR_BARE, LOTUS, materials, dome, glows, aureole, netSheet, glowTexture } from './sukhavati-light.js';
+import { land, halls, trees, rails, lotuses, pads, patches } from './sukhavati-far.js';
+import * as F from './sukhavati-forms.js';
+import { createCrowd } from './sukhavati-crowd.js';
+import { createHeroes, lotusBeds } from './hero.js';
+
+const FAR = 1500, NAMES = ['utpala', 'kumuda', 'padma', 'pundarika']; // 青、黄、赤、白各是哪一种莲（优钵罗、俱物头、钵头摩、分陀利）
+const RAILS7 = [0xd3a13c, 0xdfe6ec, 0x4a82cc, 0xbfe6e6, 0xe07058, 0xd59a5c, 0xf4ead8]; // 七重栏：金、银、琉璃、颇梨、赤珠、玛瑙、车𤦲
+// 天乐悬在空中的几处：[u, v, 离水面多高, 转, 哪一件]
+const MUSIC = [[40, 15, 12.5, .4, 0], [45, -18, 14, 2.6, 1], [57, 22, 15.5, 1.2, 2], [74, -20, 13.5, 4.2, 0], [84, 17, 14.5, 5.2, 1], [92, -24, 16, .9, 2]];
+
+export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
+  signal?.throwIfAborted();
+  const fin = createFinish({ renderer, lowPower: low, bevel: .07, signal }), peek = { value: new T.Vector4() }, clock = { value: 0 }, root = new T.Group(); root.name = 'sukhavati';
+  const flowers = lotuses(), leaves = pads(flowers); await fin.rest();
+  const mat = materials({ peek, clock, grain: { value: noiseTexture() }, finTex: { value: finishTexture() }, finFine: { value: fineTexture() }, glowMap: { value: glowTexture(flowers) } }, low), look = { background: scene.background, fog: scene.fog };
+  await fin.rest(); scene.background = null; scene.fog = null; scene.userData.ground = { elevation, light: { dir: [.42, .80, .43], cast: .20, soft: .6 } }; scene.add(root); // ground：访客脚下的影子（#701）
+  if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
+  const soft = new T.DirectionalLight(0xffedd0, 1.6); soft.position.set(.42, .80, .43); root.add(new T.HemisphereLight(0xfff4e2, 0xe8c078, 2.1), soft); // 只照访客
+
+  const add = (name, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.name = name; m.position.set(x, y, z); root.add(m); return m; };
+  const many = (name, geometry, material, list) => { const m = new T.InstancedMesh(geometry, material, list.length), M = new T.Matrix4(), Q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0); m.name = name; list.forEach(([x, y, z, turn = 0, s = 1], i) => m.setMatrixAt(i, M.compose(new T.Vector3(x, y, z), Q.setFromAxisAngle(Y, turn), new T.Vector3(s, s, s)))); m.computeBoundingSphere(); root.add(m); return m; };
+  const smooth = async (mould, o = {}) => { await fin.rest(); return fin.smooth(mould.done(), { pack: ['shine', 0, 4], refine: 0, shade: .5, voxels: 2.5e5, ...o }); };
+  const pairs = [], pair = (near, far, x, z, r) => { far.visible = false; pairs.push({ near, far, x, z, r }); };
+
+  // ---------- 天、水、地 ----------
+  root.add(dome(mat.make)); await fin.rest();
+  const rows = trees(), feet = [...rows.near.map((t) => [t.x, t.z, .6, 1.8, .62]), ...HOUSE_POSTS.map(([u, v]) => [...place(u, v), .5, .9, .7]), ...HALL_POSTS.map(([u, v]) => [...place(u, v), .5, 1, .7]), [...place(HALL.u + 2, 0), 9, 3.2, .8, { hx: HALL.hu - 1, hz: HALL.hv }], [...place(THRONE.u, 0), THRONE.r, 1.6, .75], ...SEATS.map((s) => [...place(s.u, s.v), SEAT_R, 1.1, .7]), [...place(LAND.u, 0), LAND.r, .9, .6]];
+  mat.ground.uniforms.foot.value = footMap(feet, low ? 1024 : 2048); await fin.rest();
+  add('ground', land(low).done(), mat.ground); const sheet = new T.PlaneGeometry(3400, 3400, 1, 1); sheet.rotateX(-Math.PI / 2); add('water', sheet, mat.water, X0 - 300, POOL.water, 0).renderOrder = 4;
+  first?.({ far: FAR, update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
+
+  // ---------- 重阁 ----------
+  const palace = async (name, make, skin, u, v, y, r) => {
+    const [x, z] = place(u, v); if (low) return add(name, await smooth(make(1, skin, fin)), mat.jewel, x, y, z);
+    const near = add(name, await smooth(make(0, skin, fin)), mat.jewel, x, y, z); pair(near, add(name + '-far', await smooth(make(1, skin)), mat.jewel, x, y, z), x, z, r); return near;
+  };
+  await palace('hall', F.hall, F.SKIN.hall, HALL.u, 0, DAIS.y, 78); await palace('house-north', F.house, F.SKIN.north, HOUSE.u, HOUSE.v, 0, 46); await palace('house-south', F.house, F.SKIN.south, HOUSE.u, -HOUSE.v, 0, 46);
+  for (const [i, t] of TOWERS.entries()) await palace('tower' + i, F.corner, F.SKIN.corner, t.u, t.v, POOL.water - 1.2, 44);
+  const wing = (HALL.hv + TOWERS[0].v - TOWER.half) / 2; many('galleries', await smooth(F.gallery(low)), mat.jewel, [1, -1].map((s) => { const [x, z] = place(TOWERS[0].u + 1, s * wing); return [x, 0, z]; }));
+
+  // ---------- 宝座：莲台空着，四柱宝幢、宝缦，后面是无量光 ----------
+  const [tx, tz] = place(THRONE.u, 0), T0 = DAIS.y;
+  add('throne', F.throne().done(), mat.petal, tx, T0, tz); add('throne-base', await smooth(F.throneBase(low)), mat.jewel, tx, T0, tz); add('canopy', await smooth(F.canopy(low), { shade: .3 }), mat.jewel, tx, T0, tz);
+  const seats = SEATS.map((s) => { const [x, z] = place(s.u, s.v); return [x, T0, z]; }); many('seats', F.seatPetals().done(), mat.petal, seats); many('seat-bases', await smooth(F.seatBase()), mat.jewel, seats);
+  const light = aureole(11.5, mat.make); light.position.set(tx - 4.4, T0 + 7.2, tz); root.add(light);
+  { const [x, z] = place(LAND.u, 0); add('arrival', F.arrival().done(), mat.petal, x, FAN.top, z); }
+
+  // ---------- 远处的重阁：并成几块，看不到的一块不画 ----------
+  await fin.rest(); const blocks = new Map(), kinds = {};
+  halls().forEach((h, i) => { const near = h.u > 0 && h.u < 260 && Math.abs(h.v) < 120 && !low, skin = F.SKIN.far[(i * 3 + (h.kind === 'hall' ? 0 : 1)) % 5], id = `${h.kind}${near}${(i * 3 + (h.kind === 'hall' ? 0 : 1)) % 5}`, src = kinds[id] ??= F[h.kind](near ? 1 : 2, skin), [x, z] = place(h.u, h.v), key = Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 4)) + (Math.hypot(x, z) > 330 ? 10 : 0); let m = blocks.get(key); if (!m) blocks.set(key, m = new Mould()); for (let k = 0; k < src.p.length; k += 3) m.p.push(src.p[k] * h.s + x, src.p[k + 1] * h.s + (h.isle ? 0 : h.y), src.p[k + 2] * h.s + z); for (const k of ['n', 'c', 's']) for (const v of src[k]) m[k].push(v); });
+  for (const [k, m] of blocks) { await fin.rest(); add('far-halls' + k, m.done(), mat.far); }
+
+  // ---------- 成片的：行树、栏楯、莲花、荷叶、远处一丛一丛。近处细，远处粗，镜头外不画 ----------
+  const crowd = createCrowd(root); await fin.rest();
+  const tree = [0, 1, 2].map((k) => (low && !k ? null : F.tree(k).done())), all = [...rows.near, ...rows.far], extra = { pair: all.map((o) => o.pair) };
+  crowd.add('trees', all, low ? [tree[1], tree[2]] : tree, low ? [mat.tree, mat.treeFar] : [mat.tree, mat.tree, mat.treeFar], low ? [26] : [19, 72], { attr: extra, limit: low ? 420 : Infinity }); await fin.rest();
+  crowd.add('rails', rails(), low ? [F.rail(true).done()] : [await smooth(F.rail(false), { shade: .3 }), F.rail(true).done()], low ? [mat.rail] : [mat.rail, mat.rail], low ? [] : [17], { hex: (o) => RAILS7[o.pair], limit: low ? 110 : 190, wide: true }); await fin.rest();
+  [0, 1, 2].forEach((kind) => { const list = flowers.filter((f) => f.kind === kind).map((f) => ({ ...f, y: f.y + f.lift, s: f.size })), g = [0, 1, 2].map((k) => F.lotus(k, kind).done()); crowd.add('lotus' + kind, list, low ? g.slice(1) : g, low ? [mat.lotus, mat.lotusFar] : [mat.lotus, mat.lotus, mat.lotusFar], low ? [17] : [11, 46], { hex: (f) => LOTUS[f.hue] }); });
+  crowd.add('pads', leaves, [F.pad(low ? 9 : 14).done(), F.pad(5).done()], [mat.rail, mat.rail], low ? [14] : [24], { hex: () => 0xffffff, limit: low ? 60 : 120 }); await fin.rest();
+  const beds = patches(); crowd.add('patches', beds.near, [F.patch(5, true).done(), F.patch(4, false).done()], [mat.lotusFar, mat.lotusFar], [low ? 40 : 110], { hex: (o) => LOTUS[o.hue], limit: low ? 300 : Infinity });
+  crowd.add('patches-far', beds.far, [F.patch(4, false).done()], [mat.lotusFar], [], { hex: (o) => LOTUS[o.hue], limit: low ? 520 : Infinity });
+  const start = place(LAND.u + 1.6, 0); crowd.update({ x: start[0], z: start[1] });
+
+  // ---------- 天乐、天网、光 ----------
+  for (const [i, make] of [F.pipa, F.sheng, F.drum].entries()) many('music' + i, await smooth(make(), { shade: .3 }), mat.music, MUSIC.filter((m) => m[4] === i).map(([u, v, y, turn]) => { const [x, z] = place(u, v); return [x, y, z, turn, 1.15]; })).frustumCulled = false;
+  const web = add('net', netSheet(), mat.net); web.renderOrder = 5;
+  const c = new T.Color(), shine = flowers.filter((f) => f.kind === 0).sort((a, b) => b.size - a.size).slice(0, low ? 40 : 110).map((f) => { c.setHex(LOTUS[f.hue]); return [f.x, f.y + f.lift + f.size * .45, f.z, f.size * 1.9, c.r, c.g, c.b, .30]; });
+  root.add(glows([...shine, [tx, T0 + 5.6, tz, 7, 1, .84, .52, .34], [tx, T0 + 12.2, tz, 6, 1, .82, .5, .30], ...seats.map(([x, y, z]) => [x, y + 2.4, z, 3.6, 1, .86, .6, .32])], mat.make));
+
+  // ---------- 实心的（世界座标的框）：realm.js 把镜头停在它前面 ----------
+  const box = (u, v, hu, hv, y0, y1) => { const [x, z] = place(u, v); return { x0: x - hu, x1: x + hu, y0, y1, z0: z - hv, z1: z + hv }; };
+  const solids = [box(HALL.u + 1, 0, HALL.hu - 1.4, HALL.hv - 1, 0, HALL.top), ...[1, -1].map((s) => box(HOUSE.u, s * HOUSE.v, HOUSE.hu + 2, HOUSE.hv + 2, 6, HOUSE.top)), ...HOUSE_POSTS.map(([u, v]) => box(u, v, .4, .4, 0, 5.6)), ...HALL_POSTS.map(([u, v]) => box(u, v, .5, .5, 0, 9)), ...TOWERS.map((t) => box(t.u, t.v, TOWER.half + 1, TOWER.half + 1, -2, TOWER.top)), box(THRONE.u, 0, THRONE.r * .8, THRONE.r * .8, 0, T0 + THRONE.high), box(THRONE.u, 0, THRONE.post, THRONE.post, T0 + THRONE.tent - 2.6, T0 + THRONE.tent + 3), ...SEATS.map((s) => box(s.u, s.v, SEAT_R * .7, SEAT_R * .7, 0, T0 + 2))];
+  root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
+
+  // 走近池边时换上高精度的莲花（#783）：四色各是一种，叶、苞、半开一起换
+  const heroes = createHeroes({ root, lowPower: low, signal, bring, after });
+  heroes.soon(() => lotusBeds({ place: 'nirmana', air: AIR_BARE, low, slots: { hero: 3, mid: 6 }, own: { peek, clock }, was: () => root.children.filter((o) => /^(lotus\d|pads)/.test(o.name)),
+    list: flowers.filter((f) => f.kind === 0).map((f) => ({ kind: NAMES[f.hue], tone: 0, x: f.x, y: f.y, z: f.z, turn: f.turn, size: f.size })), keep: (x, z) => elevation(x, z) === 0 && Math.abs(z) < POOL.half - 1 && Math.abs(z) > 3.8 }));
+
+  return {
+    root, solids, heroes, crowd, far: FAR,
+    update(tms, at, camera) {
+      clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); else peek.value.w = 0;
+      const f = at ?? camera?.position; if (f) { crowd.update(f, camera); for (const o of pairs) { const n = Math.hypot(o.x - f.x, o.z - f.z) < o.r; o.near.visible = n; o.far.visible = !n; } }
+      heroes.update(tms, at, camera);
+    },
+    dispose() {
+      heroes.dispose(); root.removeFromParent(); scene.background = look.background; scene.fog = look.fog; delete scene.userData.ground;
+      const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
+      root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) free(o.material); }); for (const m of Object.values(mat)) if (m.isMaterial) { for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(m); }
+    },
+  };
+}

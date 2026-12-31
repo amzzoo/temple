@@ -24,6 +24,8 @@ vec3 heaven(vec3 d){ float h=abs(d.y),w=.5-.5*d.x/max(length(d.xz),1e-3);
 vec3 around(vec3 n){ return mix(vec3(.60,.42,.22),vec3(.70,.70,.70),n.y*.5+.5); }
 vec3 veil(vec3 c,vec3 p){ vec3 v=p-cameraPosition; float d=length(v); v/=d; return mix(c,heaven(vec3(v.x,clamp(abs(v.y),.02,.12),v.z)),(1.-exp(-pow(d*.00150,1.5)))*.84); }
 `;
+// 高精度的莲花（lotus-material.js）自己会补 KEY、EARTH，给它的不带
+export const AIR_BARE = AIR.replace(/const vec3 KEY=.*\n/, '');
 const HEAD = 'varying vec3 wpos,nrm; uniform float clock; uniform sampler2D grain;\n';
 const PLACE = `vec4 w=vec4(p,1.);
 #ifdef USE_INSTANCING
