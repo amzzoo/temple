@@ -152,7 +152,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, mor
   for (let i = 0; i < 100 + 1500 * lots; i++) { // 沿阶两旁一路都有：近处密，远处疏
     const near = i % 3, z = span(-82, 44), x = (rnd() < .5 ? -1 : 1) * (near ? span(10.4, 24) : span(18, 80)); if (!free(x, z)) continue;
     const y = land(x, z); if (fbm(x * .11 + 3, z * .11) < .53) { if (count() < most) { const s = span(.9, near ? 2.7 : 4.2); plant(Math.floor(rnd() * 3), x, bed(x, z) - .05, z, Math.min(s, (SEA - y) / 1.9)); } }
-    else if (y < -7 && weeds.length < 130 * lots) { weeds.push([x, bed(x, z) - .1, z, rnd() * 6.3, span(.8, 1.5), span(.7, 1.9)]); green.push([0x3f8a5a, 0x2f7a6a, 0x6a8a3a, 0x7a5a3a][Math.floor(rnd() * 4)]); }
+    else if (y < -7 && weeds.length < 130 * lots) { weeds.push([x, bed(x, z) - .25, z, rnd() * 6.3, span(.8, 1.5), span(.7, 1.9)]); green.push([0x3f8a5a, 0x2f7a6a, 0x6a8a3a, 0x7a5a3a][Math.floor(rnd() * 4)]); }
   }
   for (const g of GROVES) for (let i = 0; i < (low ? 5 : 11); i++) { const a = rnd() * 6.3, r = Math.sqrt(rnd()) * (g.r - .9); weeds.push([g.x + Math.cos(a) * r, FLOOR + .4, g.z + Math.sin(a) * r, rnd() * 6.3, 1.5, span(1.5, 2.6)]); green.push([0x3f9a5a, 0x2f8a72, 0x7a9a3a][i % 3]); } // 殿后的海草园
   for (const s of [-1, 1]) for (let i = 0; i < 34 * lots; i++) { const x = s * span(104, 118), z = span(-300, -92); weeds.push([x, bed(x, z) - .1, z, rnd() * 6.3, 1.6, span(1.4, 2.8)]); green.push(0x2f7a6a); } // 城墙外
