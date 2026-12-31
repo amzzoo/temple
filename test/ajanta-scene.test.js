@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import './_browser-paths.js';
 import { buildAjanta, elevation, at, inner, C16, C17, C19, TERRACE } from '../shared/ajanta.js';
 import { walkable } from '../shared/room.js';
+import { paintClock } from './_paint-clock.js';
 
 const T = await import('../public/vendor/three.module.min.js');
 const loaded = new Set();
@@ -55,8 +56,10 @@ test('脚下的地面和 elevation 差不到 12 厘米，没有破洞', () => {
 });
 
 test('壁画一点一点画：每一格只占几毫秒，画完才淡入；进窟眼睛慢慢适应，出来又回去', async () => {
-  const r = { shadowMap: {}, toneMappingExposure: 1 }, scene = new T.Scene(), b = await buildScene({ scene, renderer: r, lowPower: true }), v3 = (x, y, z) => new T.Vector3(x, y, z); const [hx, hz] = at(C17, 0, 12), hall = [hx, TERRACE, hz]; let t = 0, slow = 0, n = 0;
-  while (!b.painted && n++ < 20000) { const a = performance.now(); b.update(t += 16, v3(85, 1, 9)); if (performance.now() - a > 60) slow++; } assert.ok(b.painted); assert.ok(slow < 8, String(slow)); const out = r.toneMappingExposure;
+  const r = { shadowMap: {}, toneMappingExposure: 1 }, scene = new T.Scene(), b = await buildScene({ scene, renderer: r, lowPower: true }), v3 = (x, y, z) => new T.Vector3(x, y, z); const [hx, hz] = at(C17, 0, 12), hall = [hx, TERRACE, hz]; let t = 0, n = 0;
+  const c = paintClock(), took = []; try { while (!b.painted && n++ < 20000) { const a = c.ms; b.update(t += 16, v3(85, 1, 9)); took.push(c.ms - a); } } finally { c.stop(); } took.sort((p, q) => q - p); assert.ok(b.painted);
+  assert.ok(took[0] < 60, `最多的一格 ${took[0].toFixed(1)}`); assert.ok(took.filter((v) => v > 20).length < 8, took.slice(0, 12).map((v) => v.toFixed(1)).join()); assert.ok(c.ms > 500, `画的都数到了：${c.ms.toFixed(0)}`); // 照份量算的毫秒，见 _paint-clock.js
+  const out = r.toneMappingExposure;
   b.update(t += 16, v3(...hall)); assert.ok(r.toneMappingExposure < out + .1, '一进去还是暗的'); for (let i = 0; i < 400; i++) b.update(t += 16, v3(...hall)); assert.ok(r.toneMappingExposure > out * 2); b.dispose(); assert.equal(r.toneMappingExposure, 1);
 });
 
