@@ -4,14 +4,14 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TOP, eyeFloor, eyeLevel, feetOn, pilgrims } from './pilgrims.js';
 import { footing } from './ground-shadow.js';
-import { createFlights, flySpotOf, cameraRise } from './flight.js';
+import { createFlights, flySpotOf, openArm } from './flight.js';
 import { createExitGlow } from './exit-glow.js';
 import { arrivals, dawn } from './warm.js';
 import { prepass } from './prepass.js';
 import { chosen, createPace } from './pace.js';
 import { armLength, arrivalYaw, clamp, orbit, facing, cameraFacing, isTap } from './geom.js';
 import { WORLD } from '../shared/rules.js';
-import { posAt, walkable, flyHigh, roofAt } from '../shared/room.js';
+import { flownAt, walkable } from '../shared/room.js';
 
 const CAM = { dist: 6.6, min: 1.2, max: 28, pitch: .155, pitchMin: -.28, pitchMax: 1.35 };
 
@@ -63,7 +63,7 @@ function plainScene(scene, elevation) {
 
 export function createRealm(cv, opts, { elevation, load }) {
   const { S, fps, lowPower, walkTo, renderer } = opts;
-  const high = flyHigh(WORLD), air = createFlights(high); // 飞（#713）：每个人离地多高，只是画面
+  const air = createFlights(); // 飞（#713）：在空中的人的样子
   const FX = { entered: false, veil: 0, meLabelUntil: 0 };
   let W = 1, H = 1;
   const life = new AbortController(); let see; const seen = new Promise((r) => { see = r; });
@@ -146,21 +146,22 @@ export function createRealm(cv, opts, { elevation, load }) {
   const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist };
   let faceYaw = cameraFacing(cam.yaw), following = false, placed = false;
   const lift = () => eyeLevel(cam.dist);
-  let rise = 0, heading = null; // 飞的时候镜头另外抬高几米：先越过屋顶再跟，不从殿里穿过去；heading：往哪里飞
-  let soar = 0; // 自己飞得多高（0 到 1）：镜头跟着拉远、抬高，落地回到原来的；cam 是访客自己转的，不改它
+  let flying = false;
+  let tilt = 0, feet = 0, soar = 0; // soar：自己飞得多高（0 到 1），给场景的 view 用；tilt：飞着的时候往下看一点，看得到正下方的影子。cam 是访客自己转的，不改它
   const focus = new THREE.Vector3(WORLD.spawn.x, lift() + elevation(WORLD.spawn.x, WORLD.spawn.z), WORLD.spawn.z);
   let arm = Infinity; // 场景说了哪里是实心的（built.solids，世界座标的框），镜头就停在它前面：马上收，慢慢放
   function placeCamera() {
-    const pitch = Math.min(CAM.pitchMax, cam.pitch + .16 * soar), want = cam.dist * (1 + .55 * soar) + 2 * soar;
-    if (built?.solids) { const free = Math.min(want, Math.max(CAM.min, armLength(focus, cam.yaw, pitch, want, built.solids, .15))); arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); }
-    const c = orbit(focus, cam.yaw, pitch, Math.min(want, arm));
-    c.y = Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(cam.dist));
-    const need = heading ? cameraRise(c, focus, heading, (x, z) => { const top = roofAt(x, z, WORLD); return top && top + elevation(x, z); }) : 0; rise += (need - rise) * (need > rise ? .22 : .05);
-    camera.position.set(c.x, c.y + rise, c.z);
+    const pitch = Math.min(CAM.pitchMax, cam.pitch + .3 * tilt), want = cam.dist;
+    if (flying) { const eye = orbit(focus, cam.yaw, pitch, want), free = Math.max(1.4, openArm(focus, eye, want, WORLD, built?.floor || elevation, feet)); arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); } // 镜头不钻进屋顶、墙里：马上收，慢慢放
+    else if (built?.solids) { const free = Math.min(want, Math.max(CAM.min, armLength(focus, cam.yaw, pitch, want, built.solids, .15))); arm = Math.min(free, arm + (free - Math.min(arm, free)) * .12 + .01); }
+    // 镜头被挡得很近时往下看一点，人还在画面里；飞着的时候镜头跟着一起低下来，角度不变，不会变成俯冲
+    const near = arm < cam.dist ? lift() - eyeLevel(arm) : 0; if (flying) focus.y -= near;
+    const c = orbit(focus, cam.yaw, pitch, Math.min(want, arm)); if (flying) focus.y += near;
+    c.y = Math.max(c.y, (built?.floor || elevation)(c.x, c.z) + eyeFloor(flying ? Math.min(arm, cam.dist) : cam.dist));
+    camera.position.set(c.x, c.y, c.z);
     // 很窄的地方（婆罗浮屠的廊，#778）：场景自己说镜头放哪里、看哪里；回传 null 就照平常
     const own = built?.view?.(camera.position, focus, lift(), { yaw: cam.yaw, pitch, dist: cam.dist }, soar); if (own) { camera.lookAt(own.x, own.y, own.z); camera.updateMatrixWorld(); return; }
-    // 镜头被挡得很近时往下看一点，人还在画面里
-    const near = arm < cam.dist ? lift() - eyeLevel(arm) : 0; focus.y -= near; camera.lookAt(focus); focus.y += near;
+    focus.y -= near; camera.lookAt(focus); focus.y += near;
     camera.updateMatrixWorld();
   }
 
@@ -213,7 +214,7 @@ export function createRealm(cv, opts, { elevation, load }) {
     if (h) return;
     const { origin: o, direction: d } = ray.ray, fly = opts.flying?.() === true;
     let g = groundPick(o, d, elevation, fly ? 600 : 180);
-    if (fly) { // 点到天空、看不到地面的方向：往那个方向飞（落在哪里由 app.js 算）
+    if (fly) { // 点到天空、看不到地面的方向：往那个方向飞（飞得到哪里由 app.js 算，记号画在那里的地上）
       const flat = Math.hypot(d.x, d.z);
       if (!g && flat < .05) return;
       g = walkTo?.(g || { dir: { x: d.x / flat, z: d.z / flat } });
@@ -227,16 +228,15 @@ export function createRealm(cv, opts, { elevation, load }) {
   function update(tms) {
     const p = S.people.get(S.me);
     if (p) {
-      const up = air.at(S.me, p, Date.now(), tms); soar = Math.min(1, up / high);
-      const c = posAt(p, Date.now()), ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
-      if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, elevation(c.x, c.z) + lift() + up, c.z); }
-      heading = up > .3 && moving ? { x: ex / Math.hypot(ex, ez), z: ez / Math.hypot(ex, ez) } : null;
+      const c = flownAt(p, Date.now()), floor = elevation(c.x, c.z), up = c.h === undefined ? 0 : Math.max(0, c.h - floor); flying = up > .3; soar = Math.min(1, up / 40); tilt = Math.min(1, up / 4); feet = floor + up;
+      const ex = p.dx - c.x, ez = p.dz - c.z, moving = Math.hypot(ex, ez) > .02;
+      if (!placed) { placed = true; cam.yaw = arrivalYaw(c, WORLD); faceYaw = cameraFacing(cam.yaw); focus.set(c.x, floor + lift() + up, c.z); }
       if (moving) faceYaw = facing(ex, ez);
       if (following && moving) { const d = faceYaw - Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * .14; }
       const speed = Math.hypot(focus.x - c.x, focus.z - c.z) > 9 ? 1 : .28;
       focus.x += (c.x - focus.x) * speed;
       focus.z += (c.z - focus.z) * speed;
-      focus.y += (lift() + elevation(c.x, c.z) + up - (p.sitting ? TOP.stand - TOP.sit : 0) - focus.y) * speed;
+      focus.y += (lift() + floor + up - (p.sitting ? TOP.stand - TOP.sit : 0) - focus.y) * speed;
     }
     if (built?.npcs) built.npcs.visible = live() && opts.showNPC?.() !== false; // 看不到大家时，寺里、天上的人物也不画
     marker.material.opacity = .83 * Math.max(0, 1 - (tms - markerT) / 900);

@@ -64,17 +64,22 @@ export const FLY_HIGH = 40; // 最高飞到离地几米：七重垣（25.7 米�
 export const FAR_FROM = 420;
 export const UP = freeze({ x: -116, z: -225.5 }); // 上化乐天的地方：西北的岛边，离落脚处最远（设计）
 
-// 飞不过去的高物（shared/room.js 的 flySolid）：离地几米到几米。树冠是软的，不算
+// 飞不过去的高物（shared/room.js 的 flySolid）：离地几米到几米，照画面量。树冠取一半枝叶在里面的那一圈，外缘可以擦过
 function solids() {
   const gap = freeze({ a: PALACE.gate, hw: PALACE.half, low: 14 }), out = [];
-  for (let i = 0; i < PALACE.rings; i++) out.push({ x: PALACE.x, z: PALACE.z, ...swap(wallRing(i)), high: 28, gap });
+  for (let i = 0; i < PALACE.rings; i++) out.push({ x: PALACE.x, z: PALACE.z, ...swap(wallRing(i)), high: 37, gap }); // 墙头有树，到 37 米
+  out.push({ x: PALACE.x, z: PALACE.z, r0: PALACE.court - .7, r: WALL_OUT + 3.6, high: 12, gap }); // 门道两边、夹道里的墙脚
   for (let i = 0; i < PALACE.rings; i++) { const { r0, r1 } = wallRing(i), [x, z] = around(PALACE, PALACE.gate, (r0 + r1) / 2); out.push({ x, z, r: 14, low: 14, high: 45 }); } // 门楼顶上的阁
-  out.push({ x: PALACE.x, z: PALACE.z, r: PALACE.body, high: 90 });
+  out.push({ x: PALACE.x, z: PALACE.z, r: PALACE.body + 1.5, high: 90 });
   out.push({ x: TOWER.x, z: TOWER.z, r: TOWER.r + 5, low: 14, high: 200 }, { x: TOWER.x, z: TOWER.z, r: 7, low: 8, high: 200 }); // 宫底下挂着的珠
   for (const [x, z] of FLOWER_AT) out.push({ x, z, r: 10, high: 36 });
   for (const [x, z] of PILLAR_AT) out.push({ x, z, r: PILLAR_R + 1, high: 100 });
   out.push({ x: THRONE.x, z: THRONE.z, r: 9, high: 15 }, { x: THRONE.x, z: THRONE.z, r: 18, low: 14, high: THRONE.tent + 8 });
-  out.push({ x: MANI.x, z: MANI.z, r: MANI.posts + 4, low: 12, high: 52 });
+  out.push({ x: MANI.x, z: MANI.z, r: MANI.posts + 4, low: 12, high: 52 }, { x: MANI.x, z: MANI.z, r: MANI.seat + 1, high: 12 });
+  for (const [x, z] of MANI_POSTS) out.push({ x, z, r: 1.6, high: 14 });
+  for (const [x, z] of TENT_POSTS) out.push({ x, z, r: 1.3, high: 16.5 });
+  out.push({ x: TOWER.x, z: TOWER.z, r: BASIN.r + .9, high: 12 }); // 池里往上涌的八色水
+  for (const [x, z] of TREES) out.push({ x, z, r: TRUNK * 1.4, high: 28 }, { x, z, r: 7, low: 10, high: 28 });
   return out;
 }
 const swap = ({ r0, r1 }) => ({ r0, r: r1 });
@@ -99,7 +104,7 @@ export function buildTushita() {
   TREES.forEach(([x, z], i) => { blocks[`tree${i}`] = box(x, z, TRUNK, TRUNK); });
   const zone = (o, r) => ({ x0: o.x - r, x1: o.x + r, z0: o.z - r, z1: o.z + r });
   return {
-    map: TUSHITA_ID, fly: true, flyBounds: [[B.x0, B.z0], [B.x1, B.z0], [B.x1, B.z1], [B.x0, B.z1]], flyHigh: FLY_HIGH, flySolid: solids(), // 可以飞（#713）
+    map: TUSHITA_ID, fly: true, flyBounds: [[B.x0, B.z0], [B.x1, B.z0], [B.x1, B.z1], [B.x0, B.z1]], flyHigh: FLY_HIGH, elevation, flySolid: solids(), // 可以飞（#713）
     walk: SHORE.map((p) => [...p]),
     spawn: { x: 0, z: 231, r: 1.5 }, arrive: { yama: { x: 0, z: 231, r: 1.5 }, nirmanarati: { x: UP.x + 4, z: UP.z + 11, r: 1.5 } },
     // 走到最南边就回夜摩天，走到西北的岛边就上化乐天（edge：没有牌子，走进这条带子就换）
