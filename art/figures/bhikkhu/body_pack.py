@@ -1,5 +1,6 @@
 # 静山寺 · 比丘的身体 → public/models/bhikkhu-body.bin（手机、远）、bhikkhu-body-near.bin（近），各套衣共用（#785）。站直的姿势；手脚只存左边
-#   python art/figures/bhikkhu/body_pack.py <工作目录> <blender> <白模数据的文件夹（art/figures/base/fetch.py 取的）>
+#   python art/figures/bhikkhu/body_pack.py <工作目录> <blender> <白模数据的文件夹（art/figures/base/fetch.py 取的）> [han]
+#   han：另外两张脸（white.py 的 HAN），写成 bhikkhu-han.bin、bhikkhu-han-near.bin；身体、面、次序和原来的一样，各套衣照穿
 import two  # noqa: 先限线数
 import os, subprocess, sys
 import numpy as np
@@ -11,8 +12,8 @@ def nails(P, info):                        # 五个指甲在哪里：指尖往�
     q = []
     for i in range(1, 6): a, b = (info[50][f'l-finger-{i}-{k}'] for k in (3, 4)); q.append(b + (a - b) * .10 + body.HM[0] * .0045)
     return smooth(.0078, .0050, np.linalg.norm(P[:, None] - np.array(q)[None], axis=2).min(1))
-def main(work, blender, mh):
-    parts, info = white.build(mh); job = {'names': list(AIM)}; on = {k: white.On(p) for k, p in parts.items()}
+def main(work, blender, mh, who=''):
+    name = 'bhikkhu-' + (who or 'body'); parts, info = white.build(mh, white.SETS[who]); job = {'names': list(AIM)}; on = {k: white.On(p) for k, p in parts.items()}
     for k in AIM: raw = 'raw' if k == 'head' else ''; job.update({k + '_V': parts[k][raw + 'V'], k + '_F': parts[k][raw + 'F'], k + '_aim': AIM[k], k + '_soft': -1. if raw else 0.})   # 头里面（口腔、眼窝后面）看不到的先删
     V = parts['head']['rawV']; x, y, z = abs(V[:, 0]), V[:, 1] - 1.492, V[:, 2]; g = lambda a, b, c, r, s, t: np.exp(-(((x - a) / r) ** 2 + ((y - b) / s) ** 2 + ((z - c) / t) ** 2) ** 2)
     job['head_trim'] = parts['head']['trim']; job['head_even'] = 1; job['head_keep'] = np.maximum.reduce([.36 * smooth(.04, .08, z) * smooth(-.02, .0, y) * smooth(.150, .130, y), .30 * smooth(.02, .05, y), .93 * g(.030, .104, .115, .021, .013, .03), .97 * g(0, .036, .125, .034, .013, .03), .60 * smooth(.110, .135, y) * smooth(.14, .12, x), .62 * g(0, .064, .13, .022, .014, .03), .40 * smooth(.09, .13, x) * smooth(-.25, -.19, y), .80 * g(.078, .085, .0, .016, .040, .03)])
@@ -36,8 +37,8 @@ def main(work, blender, mh):
         low.update({f'{lod}_V': np.concatenate([x[1] for x in full]), f'{lod}_N': np.concatenate([x[3] for x in full]), f'{lod}_W': np.concatenate([x[4] for x in full]), f'{lod}_K': np.concatenate([np.full(len(x[1]), i) for i, x in enumerate(full)])}); fs = []
         for x in full: fs.append(x[2] + n); n += len(x[1])
         low[f'{lod}_F'] = np.concatenate(fs); print('第', lod, '档身体', len(low[f'{lod}_V']), '点', len(low[f'{lod}_F']), '面'); files[0 if lod == 0 else 1].append(pack)
-    for name, levels in (('bhikkhu-body-near.bin', files[0]), ('bhikkhu-body.bin', files[1])): code.save(os.path.join(OUT, name), {'unit': 1 / UNIT, 'parts': list(AIM), 'levels': [[h for h, _ in p] for p in levels]}, b''.join(b for p in levels for _, b in p))
-    np.savez(os.path.join(work, 'low.npz'), **low)
+    for name, levels in ((name + '-near.bin', files[0]), (name + '.bin', files[1])): code.save(os.path.join(OUT, name), {'unit': 1 / UNIT, 'parts': list(AIM), 'levels': [[h for h, _ in p] for p in levels]}, b''.join(b for p in levels for _, b in p))
+    if not who: np.savez(os.path.join(work, 'low.npz'), **low)
 if __name__ == '__main__':
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf8')
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

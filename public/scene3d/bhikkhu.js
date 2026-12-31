@@ -2,7 +2,7 @@
 // 不挂名字、不算人数、点不到、不挡路；看不到大家的时候由 realm.js 整组藏起来（npcs）。做了什么、走到哪里由每一处自己写（jeta-monks.js），这里只管画。
 // 骨头每一格写进一张小贴图，一位一行；同一套衣、同一档远近的合起来画一次，器物全部合起来画一次，脚下的影子一次。颜色、织纹、皱纹的写法和 art/figures/bhikkhu/preview.py 的 shade 相同，两边要一起改。
 import * as T from '../vendor/three.module.min.js';
-import { readBody, readDress, readWhole, wear } from './bhikkhu-data.js';
+import { bald, headOnly, readBody, readDress, readWhole, wear } from './bhikkhu-data.js';
 import { BONES, createRig } from './bhikkhu-motion.js';
 import { buildProps } from './bhikkhu-props.js';
 import { PARTS, PARTS_NEAR, tangGeometry, tangMaterial } from './bhikkhu-tang.js';
@@ -107,18 +107,19 @@ export function geometry(g, count) {
 }
 
 // kind 'tang' 是唐式比丘：一整个网格，颜色在贴图里（bhikkhu-tang.js），tone、robe、skirt 是乘上去的深浅；size：高矮（1 = 1.70 米）
+// people：'han' 换成东亚面貌的两张脸（young 1 二十来岁、old 1 七十来岁，中间的各占几成）；这时唐式比丘也用这两张脸，tone 直接是肤色
 // monks：[{ kind: 'open' | 'cover' | 'work', face: { young, old, age 0–1, brow }, tone, robe, skirt }]（颜色是线性的 [r, g, b]）；things：这一处要的器物（bhikkhu-props.js 的名字，次序就是号码）
 // mid：跪下去时身体的正中在站的地方前面几米，影子跟着过去；手、肘、额、膝、脚趾挨着地的地方各有一小块暗
 // flat：他们走的地方都是平的，影子不必去问地图
 // bounce：太阳照亮的地面往上反多少光（线性的 [r, g, b]）；空旷、背光的地方用
 // light(x, z)：没有影子贴图的地方自己说这里照到几成太阳（1 = 照灯的亮度）
 // play(秒)：回传 { monks: [{ pose, seen, feet?, sit?, mid? }], things: [3×4 或 null] }，照挂钟算，所以大家看到的一样
-export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null, flat = false, bounce = [0, 0, 0] }) {
+export function createBhikkhus({ monks, things = [], play, people = '', lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null, flat = false, bounce = [0, 0, 0] }) {
   const group = new T.Group(); group.name = 'bhikkhus'; group.userData.empty = () => !play(now()).monks.some((m) => m.seen > 0); const life = new AbortController(), stop = life.signal, rows = monks.length + 1, table = pal(), shared = { pal: { value: table }, bounce: { value: new T.Vector3(...bounce) } }, shadows = createShadows(); group.add(shadows.mesh);
   table.image = { data: new Float32Array(WIDE * rows * 4), width: WIDE, height: rows }; const data = table.image.data;
   monks.forEach((m, i) => { const at = (i * WIDE + MORE) * 4, f = m.face; data.set([f.young ?? f.width ?? 0, f.old ?? f.long ?? 0, f.age ?? 0, f.brow ?? 0, ...m.tone, 0, ...m.robe, 1, ...m.skirt, 1], at); });
-  const kinds = [...new Set(monks.map((m) => m.kind))].map((kind) => ({ kind, who: monks.flatMap((m, i) => (m.kind === kind ? [i] : [])), rig: null, rigs: {}, folds: null, extra: [], head: null, sets: [null, null, null], fails: 0 }));
-  const bodies = { small: null, near: null }, eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), REACH); let seeing = false, kit = null, busy = false, retry = 0, fails = 0, since = null, born = null, last = null;
+  const kinds = [...new Set(monks.map((m) => m.kind))].map((kind) => ({ kind, who: monks.flatMap((m, i) => (m.kind === kind ? [i] : [])), rig: null, rigs: {}, heads: [null, null, null], folds: null, extra: [], head: null, sets: [null, null, null], fails: 0 }));
+  const faces = people || 'body', bodies = { small: null, near: null }, eye = new T.Vector3(), lens = new T.Matrix4(), view = new T.Frustum(), ball = new T.Sphere(new T.Vector3(), REACH); let seeing = false, kit = null, busy = false, retry = 0, fails = 0, since = null, born = null, last = null;
   const url = (n) => new URL('../models/bhikkhu-' + n, import.meta.url).href, load = get ?? (async (n) => { const r = await fetch(url(n), { signal: stop }); if (!r.ok) throw new Error('Bhikkhu HTTP ' + r.status); return n.endsWith('.webp') ? r.blob() : r.arrayBuffer(); });
   const rest = () => new Promise((r) => setTimeout(r));
   shadows.mesh.onBeforeRender = (_, __, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); view.setFromProjectionMatrix(lens); seeing = true; };
@@ -128,19 +129,19 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
     const t = new T.Texture(image); Object.assign(t, { flipY: false, colorSpace: colour ? T.SRGBColorSpace : T.NoColorSpace, anisotropy: 4, needsUpdate: true }); t.addEventListener('dispose', () => image.close?.()); return t;
   }
   async function fetchWhole(k, near) {
-    const [d, c, n] = await Promise.all((near ? PARTS_NEAR : PARTS).map(load)); const { head, levels } = readWhole(d); await rest(); stop.throwIfAborted();
+    const part = near ? 'near' : 'small', [d, c, n, b] = await Promise.all([...(near ? PARTS_NEAR : PARTS), ...(people && !bodies[part] ? [faces + (near ? '-near.bin' : '.bin')] : [])].map(load)), { head, levels } = readWhole(d); if (b) bodies[part] = readBody(b, BONES); await rest(); stop.throwIfAborted();
     const colour = await picture(c, true); k.extra.push(colour); const folds = await picture(n); k.extra.push(folds); const made = [];
-    for (const [i, g] of levels.entries()) { const lod = near ? 0 : i + 1, mesh = new T.Mesh(tangGeometry(g, k.who.length), tangMaterial(shared, { colour, folds }, SKIN, MORE, near)); Object.assign(mesh, { name: `bhikkhu-tang-${lod}`, frustumCulled: false, receiveShadow: true, castShadow: false, visible: false }); mesh.raycast = () => {}; group.add(mesh); made.push([lod, mesh]); await rest(); stop.throwIfAborted(); }
-    for (const [lod, mesh] of made) k.sets[lod] = mesh; if (!near) { for (const i of k.who) k.rigs[i] = createRig(head.joints.map((p) => p.map((v) => v * (monks[i].size ?? 1))), head.bind, head.skirt); k.head = head; k.rig = k.rigs[k.who[0]]; }
+    for (const [i, g] of levels.entries()) { const lod = near ? 0 : i + 1, mesh = new T.Mesh(tangGeometry(people ? bald(g) : g, k.who.length), tangMaterial(shared, { colour, folds, flesh: people ? head.skin : null }, SKIN, MORE, near)), face = people ? new T.Mesh(geometry(headOnly(bodies[part][i], BONES), k.who.length), bodyMaterial(shared, folds, [], near)) : null; for (const m of face ? [mesh, face] : [mesh]) { Object.assign(m, { name: m === face ? `bhikkhu-face-${lod}` : `bhikkhu-tang-${lod}`, frustumCulled: false, receiveShadow: true, castShadow: false, visible: false }); m.raycast = () => {}; group.add(m); } made.push([lod, mesh, face]); await rest(); stop.throwIfAborted(); }
+    for (const [lod, mesh, face] of made) { k.sets[lod] = mesh; k.heads[lod] = face; } if (!near) { for (const i of k.who) k.rigs[i] = createRig(head.joints.map((p) => p.map((v) => v * (monks[i].size ?? 1))), head.bind, head.skirt); k.head = head; k.rig = k.rigs[k.who[0]]; }
   }
   async function fetchKind(k) { // 小的两档和布的法线
     if (k.kind === 'tang') return fetchWhole(k, false);
-    const [b, d, p] = await Promise.all([bodies.small ?? load('body.bin'), load(k.kind + '.bin'), load(k.kind + '.webp')]); const dress = readDress(d); if (!bodies.small?.length) bodies.small = readBody(b, BONES); await rest(); stop.throwIfAborted();
+    const [b, d, p] = await Promise.all([bodies.small ?? load(faces + '.bin'), load(k.kind + '.bin'), load(k.kind + '.webp')]); const dress = readDress(d); if (!bodies.small?.length) bodies.small = readBody(b, BONES); await rest(); stop.throwIfAborted();
     const image = get ? p : await createImageBitmap(p, { colorSpaceConversion: 'none', ...(lowPower ? { resizeWidth: 512, resizeHeight: 512 } : {}) }); if (stop.aborted) { image.close?.(); stop.throwIfAborted(); }
     k.folds = new T.Texture(image); Object.assign(k.folds, { flipY: false, colorSpace: T.NoColorSpace, anisotropy: 4, needsUpdate: true }); k.folds.addEventListener('dispose', () => image.close?.());
     const made = []; for (const i of [0, 1]) { made.push(dressUp(k, dress, bodies.small[i], i, i + 1)); await rest(); stop.throwIfAborted(); } k.sets[1] = made[0]; k.sets[2] = made[1]; k.rig = createRig(dress.head.joints, dress.head.bind); k.head = dress.head;
   }
-  async function fetchNear(k) { if (k.kind === 'tang') return fetchWhole(k, true); const [b, d] = await Promise.all([bodies.near ?? load('body-near.bin'), load(k.kind + '-near.bin')]); if (!bodies.near?.length) bodies.near = readBody(b, BONES); await rest(); stop.throwIfAborted(); const dress = readDress(d); await rest(); stop.throwIfAborted(); k.sets[0] = dressUp(k, dress, bodies.near[0], 0, 0); }
+  async function fetchNear(k) { if (k.kind === 'tang') return fetchWhole(k, true); const [b, d] = await Promise.all([bodies.near ?? load(faces + '-near.bin'), load(k.kind + '-near.bin')]); if (!bodies.near?.length) bodies.near = readBody(b, BONES); await rest(); stop.throwIfAborted(); const dress = readDress(d); await rest(); stop.throwIfAborted(); k.sets[0] = dressUp(k, dress, bodies.near[0], 0, 0); }
   function thingsMesh() { const g = buildProps(things), o = new T.BufferGeometry(); o.setIndex(new T.BufferAttribute(g.index, 1)); for (const [n, w] of [['position', 3], ['normal', 3], ['color', 3], ['which', 1]]) o.setAttribute(n, new T.BufferAttribute(g[n], w)); kit = new T.Mesh(o, propMaterial(shared, monks.length)); Object.assign(kit, { name: 'bhikkhu-things', frustumCulled: false, receiveShadow: true, castShadow: false }); kit.raycast = () => {}; group.add(kit); }
   async function run(job) { busy = true; try { await job(); fails = 0; } catch (e) { if (!stop.aborted) { retry = (last ?? 0) + Math.min(60, 5 * 2 ** fails++) * 1000; console.warn('[bhikkhu]', e.message); } } finally { busy = false; } }
 
@@ -165,7 +166,7 @@ export function createBhikkhus({ monks, things = [], play, lowPower = false, far
         const was = k.lod?.[i] ?? 1, near = lowPower ? 0 : NEAR + (was === 0 ? 1.5 : 0), edge = (lowPower ? MID * .55 : MID) + (was === 2 ? 0 : 2); let lod = d < near && i === close ? 0 : d < edge ? 1 : 2; if (!k.sets[lod]) lod = 1; (k.lod ??= {})[i] = lod;
         k.sets[lod].geometry.attributes.who.array[n[lod]++] = i;
       }
-      k.sets.forEach((m, j) => { if (!m) return; m.visible = n[j] > 0; m.geometry.instanceCount = n[j]; if (n[j]) m.geometry.attributes.who.needsUpdate = true; });
+      k.sets.forEach((m, j) => { if (!m) return; const face = k.heads[j]; if (face) face.geometry.attributes.who.array.set(m.geometry.attributes.who.array); for (const o of face ? [m, face] : [m]) { o.visible = n[j] > 0; o.geometry.instanceCount = n[j]; if (n[j]) o.geometry.attributes.who.needsUpdate = true; } });
     }
     shadows.end();
     if (kit) { const at = monks.length * WIDE * 4; let any = false; things.forEach((_, i) => { const m = scene.things[i], who = m?.who, on = m && (who === undefined || shows[who] > .5); for (let j = 0; j < 12; j++) data[at + i * 12 + j] = on ? m[j] : 0; data[at + (FULL + i) * 4] = light && on ? light(m[3], m[11]) : 1; if (on && m.bone) follow(data, at + i * 12, who * WIDE * 4 + BONES.indexOf(m.bone) * 12, m); if (on && Math.hypot(data[at + i * 12 + 3] - focus.x, data[at + i * 12 + 11] - focus.z) < far) { ball.center.set(data[at + i * 12 + 3], data[at + i * 12 + 7], data[at + i * 12 + 11]); any ||= !seeing || view.intersectsSphere(ball); } }); kit.visible = any; }

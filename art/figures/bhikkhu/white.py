@@ -17,6 +17,15 @@ PEOPLE = {
     65: {'age': 68, 'muscle': .44, 'weight': .34, 'race': {'caucasian': 7, 'african': 1.8, 'asian': 1.2}, 'height': 0, 'ideal': 0, **EYES,
          'head/head-rectangular': .35, 'mouth/mouth-angles': .45, 'eyes/eye-scale': .15, 'ears/ear-lobe': .75, 'nose/nose-hump': .45, 'nose/nose-scale-vert': .25, 'nose/nose-point': -.35, 'cheek/cheek-volume': -.55, 'cheek/cheek-bones': .4, 'chin/chin-height': .15, 'forehead/forehead-temple': -.4, 'ears/ear-scale': .3, 'mouth/mouth-laugh-lines': -.5, 'eyes/eye-bag': .55, 'mouth/mouth-upperlip-volume': -.3, 'neck/neck-double': -.2},
 }
+# 汉地、藏地各处用的两张脸（东亚面貌）：二十出头、七十来岁。底子（50）不动，手脚、衣、哪些面被衣盖住都不用重做，只换两张脸和底子差多少
+HAN = {
+    35: {'age': 27, 'muscle': .60, 'weight': .42, 'race': {'asian': 9, 'caucasian': .8, 'african': .2}, 'height': 0, 'ideal': .1, **EYES, 'expression/units/caucasian/mouth-compression': .95,
+         'head/head-oval': .35, 'head/head-scale-horiz': -.45, 'head/head-scale-vert': .15, 'eyes/eye-epicanthus': -.30, 'ears/ear-lobe': .35, 'nose/nose-hump': .20, 'nose/nose-scale-vert': .15, 'nose/nose-scale-depth': .10, 'mouth/mouth-angles': .10, 'mouth/mouth-scale-horiz': .35, 'mouth/mouth-scale-depth': -.55, 'cheek/cheek-bones': .30, 'cheek/cheek-volume': -.25, 'chin/chin-width': .30, 'chin/chin-height': .20, 'chin/chin-prominent': .45, 'neck/neck-scale-horiz': .15},
+    50: PEOPLE[50],
+    65: {'age': 74, 'muscle': .46, 'weight': .34, 'race': {'asian': 9, 'caucasian': .8, 'african': .2}, 'height': 0, 'ideal': 0, **EYES, 'expression/units/caucasian/mouth-compression': .95,
+         'head/head-rectangular': .35, 'head/head-scale-horiz': -.35, 'eyes/eye-epicanthus': -.15, 'eyes/eye-bag': .55, 'ears/ear-lobe': .85, 'ears/ear-scale': .30, 'nose/nose-width2': .25, 'nose/nose-point': -.20, 'mouth/mouth-angles': .15, 'mouth/mouth-scale-horiz': .25, 'mouth/mouth-upperlip-volume': -.35, 'mouth/mouth-laugh-lines': -.60, 'mouth/mouth-scale-depth': -.45, 'cheek/cheek-bones': .60, 'cheek/cheek-volume': -.60, 'chin/chin-width': .20, 'chin/chin-height': .15, 'chin/chin-prominent': .35, 'forehead/forehead-temple': -.35, 'neck/neck-double': -.25},
+}
+SETS = {'': PEOPLE, 'han': HAN}
 EYE = np.array([.0318, 1.599, .100])                              # 眼珠中心对到这里
 def turn(a, b):                                                    # 把 a 转到 b 的最小转动
     a, b = a / np.linalg.norm(a), b / np.linalg.norm(b); v = np.cross(a, b); c = a @ b; K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + c)
@@ -76,11 +85,11 @@ def gap(P, T, eye, at):                                            # 眼睛睁�
         if len(s) == 2: a, b = sorted(s, key=lambda p: p[1]); i = (y >= a[1]) & (y <= b[1]); top[int(e)][i] = np.maximum(top[int(e)][i], a[2] + (b[2] - a[2]) * (y[i] - a[1]) / max(b[1] - a[1], 1e-9))
     return (top[1] > top[0]).sum() * (y[1] - y[0])
 OPEN = .0044                                                       # 三位的眼都睁这么高：自然低垂
-def build(folder):
+def build(folder, people=PEOPLE):
     b = Base(folder); G = groups(b); on = np.isin(b.G, ['body', 'helper-l-eye', 'helper-r-eye']); S, Q = subdivide(b.F[on], len(b.V)); eye = np.zeros(len(b.V)); eye[np.unique(b.F[np.isin(b.G, ['helper-l-eye', 'helper-r-eye'])])] = 1; X, N, base = {}, {}, None
     fine = {k: np.clip(S @ w, 0, 1) for k, w in G.items()}; hand = sum(fine[k] for k in fine if k[:-1] in ('hand', 'f1', 'f2', 'f3', 'f4', 'f5')); arm = {s: sum(fine[k + s] for k in ('arm', 'fore', 'wrist', 'hand', 'f1', 'f2', 'f3', 'f4', 'f5')) for s in 'LR'}; info = {}
     t3 = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]); ec = S @ eye
-    for age, p in PEOPLE.items():
+    for age, p in people.items():
         lo, hi = 0., .8                                            # 闭多少：两只眼一样，量出来都是 OPEN
         for _ in range(9):
             c = (lo + hi) / 2; P = fit(b, b.shape({**p, **{k: c for k in EYES if 'closure' in k}}), G); o = gap(S @ P, t3, ec, b.joint(P, 'l-eye')); lo, hi = (c, hi) if o > OPEN else (lo, c)
