@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "nalanda", "name": "before", "ref": "main", "views": {"panel": {"ui": true, "size": [1280, 1500], "js": "const p=document.querySelector('#navPanel'); if(p.hidden) document.querySelector('#btnNav').click(); await new Promise(r=>setTimeout(r,0)); return p.hidden;", "frames": 30}}}, {"map": "nalanda", "name": "after", "ref": "fix/temple-south-sources", "views": {"panel": {"ui": true, "size": [1280, 1500], "js": "const p=document.querySelector('#navPanel'); if(p.hidden) document.querySelector('#btnNav').click(); await new Promise(r=>setTimeout(r,0)); return p.hidden;", "frames": 30}}}]}
