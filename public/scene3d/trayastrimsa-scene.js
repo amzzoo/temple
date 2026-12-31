@@ -7,7 +7,7 @@ import { CITY, COMPOUNDS, GARDENS, GATE, GROUND_HALF as G, HALL, MARKETS, NAGA, 
 import { cumulus } from './yama-forms.js';
 import { createFinish, single } from './finish.js';
 import { createHeroes, lit, planted } from './hero.js';
-import { DAY_BOXES, DAY_HUES, FAR as LIKE } from './tree-far.js';
+import { DAY_BOXES, DAY_FAR, FAR as LIKE } from './tree-far.js';
 import { heroUniforms } from './near-far.js';
 import { contacting, solidsOf } from './ground-shadow.js';
 import { LAYOUT, buildStairs } from './jeweled-stairs.js';
@@ -122,7 +122,7 @@ export async function buildScene({ scene, renderer, lowPower, signal, first, lat
   const at = trees.map((t) => [t.x, t.y ?? .5, t.z, t.r, t.s]), day = [0, 1, 2].map(dayTree);
   await put('planter', F.planter, planters, 40, -1, null, mat.stone, 260); await put('tree-trunk', treeWood, at, 34, -1, trees.map((t) => lit(t.pair[0], LIKE.row[PAIRS.indexOf(t.pair)][0])), mat.stone, 260); await put('tree-crown', treeCrown, at, 24, 80, trees.map((t) => lit(t.pair[1], LIKE.row[PAIRS.indexOf(t.pair)][1])), mat.leaf);
   await put('day-tree', (l) => day[l].wood, [[TREE.x, 0, TREE.z]], 60, 160); seedAt(51); const puffs = day[2].clouds.map(([x, y, z, s]) => [TREE.x + x, y, TREE.z + z, rnd() * 6.3, s, s * .95]);
-  await put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => DAY_HUES[Math.floor(rnd() * 5)]), mat.leaf);
+  await put('day-tree-crown', cloudTuft, puffs, 46, 130, puffs.map(() => DAY_FAR[Math.floor(rnd() * 5)]), mat.leaf);
   await fin.rest(); field.add('flowers', mat.flower, [[blossom(), 62 * near]], flowers.map(([x, z, s]) => [x, 0, z, rnd() * 6.3, s]), flowers.map((f) => f[3]));
 
   // ---- 罗网：堂的四面、墙檐下；只在头顶以上 ----

@@ -6,7 +6,7 @@ import { PARTS, carve } from './day-carve.js';
 import { dayMaterial } from './day-material.js';
 import { shapes } from './tree-hero.js';
 
-export { DAY_BOXES as BOXES } from './tree-far.js';
+export { DAY_BOXES as BOXES, DAY_FAR as FAR } from './tree-far.js';
 export const REPLACES = ['day-tree', 'day-tree-crown'], WORK = ['day-carve.js', 'carve'];
 
 export function buildHero(T, low = false, { uniforms = {}, fade = null, made = carve(low) } = {}) {
