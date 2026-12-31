@@ -132,7 +132,7 @@ node --test test/sumeru.test.js test/sumeru-scene.test.js test/ground-shadow.tes
 
 ## 高精度的莲花（#783 第 19 件）
 
-四种花，加莲蓬、荷叶；须弥山、忉利天难陀池、夜摩天、化乐天、龙宫共用一套。形体 `lotus-carve.js`（只算数字，worker 里跑），材质 `lotus-material.js`，入口 `lotus-hero.js`；换成哪一种、远看的颜色在 `lotus-far.js`（场景一进来就读，只有几行数字）。已接进须弥山、忉利天、夜摩天：7 米换上、9 米换回，同时 4 格。龙宫现在没有立体的莲花，只先把那里的光接好。
+四种花，加莲蓬、荷叶；须弥山、忉利天难陀池、夜摩天、化乐天、龙宫共用一套。形体 `lotus-carve.js`（只算数字，worker 里跑），材质 `lotus-material.js`，入口 `lotus-hero.js`；换成哪一种、远看的颜色在 `lotus-far.js`（场景一进来就读，只有几行数字）。已接进须弥山、忉利天、夜摩天：12 米换上、15 米换回；4 米一格，电脑同时 4 格细的，放不下就 8 格中档（忉利天一格已经超过 8 毫秒，只用中档）。手机在忉利天、夜摩天整场面数已经满了，不换。每个池边换不换得上：`test/lotus-ponds.test.js`。龙宫现在没有立体的莲花，只先把那里的光接好。
 
 | 花 | 颜色的依据 | 瓣形（设计，除非写明） |
 |---|---|---|
@@ -150,8 +150,8 @@ node --test test/sumeru.test.js test/sumeru-scene.test.js test/ground-shadow.tes
 **接法**：`heroes.soon(() => lotusBeds({ place, air, list, keep, own, low, was, uniforms }))`，照夜摩天的抄。里面就是下面这一段（`list` 是场景里每一朵莲花的位置，`size` = 原来的放大 × `WAS[景].r`）：
 
 ```js
-const L = await import('./lotus-hero.js'), spots = L.beds(list, { low: lowPower, keep: (x, z) => 在池子里(x, z) }); // 一格 8 米一个 spot，boxes 已经写好
-heroes.add({ key: 'lotus', spots, near: 7, far: 9, tiers: { hero: { slots: 4, faces: 120000 }, mid: { slots: 4, faces: 25000 } },
+const L = await import('./lotus-hero.js'), spots = L.beds(list, { low: lowPower, keep: (x, z) => 在池子里(x, z) }); // 一格 4 米一个 spot，boxes 已经写好
+heroes.add({ key: 'lotus', spots, near: 12, far: 15, tiers: { hero: { slots: 4, faces: 120000 }, mid: { slots: 4, faces: 25000 } },
   load: async ({ tier, slots, uniforms, away }) => { const low = tier !== 'hero'; return L.load(T, { place: 'yama', air: AIR, low, slots, spots, uniforms: own, fade: fading(uniforms), made: await away(...L.WORK, low) }); } });
 ```
 
