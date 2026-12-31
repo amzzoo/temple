@@ -46,7 +46,11 @@ void main(){
   body+=lamp*(${col(0x5fb7c4)}*.62+.10)*(.75+.5*c1);
   // 里面的金星：琉璃里天然的金屑，一粒一粒停在几个深浅，只在近处；没有波光那样的纹
   #ifndef LOW
-  if(dist<40.) for(int i=0;i<3;i++){ float h=.12+.5*float(i); vec2 q=(wpos.xz+slip*h)*(8.5-float(i)*2.)+float(i)*7.3, id=floor(q), g=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5); float w=.018+.05*g.x*g.x*g.x, an=g.y*6.28; vec2 o=mat2(cos(an),sin(an),-sin(an),cos(an))*(fract(q)-.25-.5*g); float l=abs(o.x)+abs(o.y)*(1.6+1.6*g.x), aa=fwidth(q.x)+.004; body=mix(body,${col(0xe2a640)}*(.6+.9*g.y),(1.-smoothstep(w,w+aa,l))*min(1.,w/aa)*step(.62,fract(g.x*7.+g.y*13.))*smoothstep(.52,.74,c1+.2*g.y)*(.9-.22*float(i))*(1.-smoothstep(14.,40.,dist)); }
+  if(dist<40.) for(int i=0;i<3;i++){
+    float k=float(i), h=.12+.5*k; vec2 q=(wpos.xz+slip*h)*(8.5-2.*k)+k*7.3, id=floor(q), g=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5);
+    float an=g.y*6.28, w=.018+.05*g.x*g.x*g.x, aa=fwidth(q.x)+.004; vec2 o=mat2(cos(an),sin(an),-sin(an),cos(an))*(fract(q)-.25-.5*g); float l=abs(o.x)+abs(o.y)*(1.6+1.6*g.x);
+    float on=(1.-smoothstep(w,w+aa,l))*min(1.,w/aa)*step(.62,fract(g.x*7.+g.y*13.))*smoothstep(.52,.74,c1+.2*g.y)*(.9-.22*k)*(1.-smoothstep(14.,40.,dist));
+    body=mix(body,${col(0xe2a640)}*(.6+.9*g.y),on); }
   #endif
   // 沉下去的金绳：四层，越深越淡、越青
   vec3 gold=${col(0xf2b04a)}; float D[4]; D[0]=.9; D[1]=2.8; D[2]=6.5; D[3]=13.; float lit=.5+.5*lm.r;
