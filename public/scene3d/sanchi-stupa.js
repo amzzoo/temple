@@ -5,7 +5,7 @@ import { STUPA, STAIR, RAIL, GATES, THIRD, PILLAR, SEAT, railAt } from '../share
 import { bx, place, round, noise } from './foguang-kit.js';
 
 const PI = Math.PI, TAU = PI * 2, C = new T.Color();
-export const TINT = { white: 0xe9dfcf, red: 0xb27a5c, warm: 0xc08258, buff: 0xcaa87e, stone: 0xffffff };
+export const TINT = { white: 0xe9dfcf, red: 0xb3907c, warm: 0xc0a084, buff: 0xc8b092, umbrella: 0xa3604a, swag: 0xdcc3ad, stone: 0xffffff };
 // 直接往一批里放三角形：点 [x, y, z]、法线、贴图坐标（以米计）；正反照法线定
 export function tri(b, P, N, U, color, k = 1) {
   C.setHex(color); const [p, q, r] = P, ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2], n = N[0], turn = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0;
@@ -85,22 +85,25 @@ function stairs({ lime, pave, red }, low, { o, a, land, sweep, n, r0, r1, wall, 
 }
 
 const small = { h: .56, w: .2, d: .16, bars: [.16, .38], tall: .17, thick: .09, cap: .18, bevel: .012, sides: 6 };
+// 覆钵的弧线：Marshall 说是「差不多半圆、顶上截平」，先从山石上整个砌起来，再在外面加台基，所以圆心在地面，不在台面上：
+// 露在台上的一截一开始就往里倾，不是直直地起来。台面处半径 r，地面上高 top 处截平，平顶半径 flat
+export const domeLine = ({ r, deck, top, flat }) => { const k = (r * r - flat * flat) / (top * top - deck * deck), wide = Math.sqrt(r * r + k * deck * deck), rise = wide / Math.sqrt(k); return { wide, rise, from: Math.asin(deck / rise), to: Math.asin(top / rise) }; };
 export function* great(S, low) {
   const { lime, red } = S, Q = STUPA, n = low ? 64 : 128, white = TINT.white;
   turned(lime, [[21.0, -.2], [21.0, .30], [Q.foot, .36], [20.02, 4.34], [20.14, 4.40], [20.14, Q.deck], [19.7, Q.deck + .004]], 0, TAU, n, white); yield; // 台基
-  const m = low ? 14 : 22, rise = (Q.top - Q.deck) / Math.sqrt(1 - (Q.flat / Q.r) ** 2), last = Math.acos(Q.flat / Q.r); turned(lime, Array.from({ length: m + 1 }, (_, i) => { const t = last * i / m; return [Q.r * Math.cos(t), Q.deck + rise * Math.sin(t)]; }), 0, TAU, n, white, { soft: true }); yield; turned(lime, [[Q.flat + .02, Q.top], [Q.flat - .3, Q.top + .06], [.01, Q.top + .1]], 0, TAU, 48, white);
+  const m = low ? 14 : 22, { wide, rise, from, to } = domeLine(Q); turned(lime, Array.from({ length: m + 1 }, (_, i) => { const t = from + (to - from) * i / m; return [wide * Math.cos(t), rise * Math.sin(t)]; }), 0, TAU, n, white, { soft: true }); yield; turned(lime, [[Q.flat + .02, Q.top], [Q.flat - .3, Q.top + .06], [.01, Q.top + .1]], 0, TAU, 48, white);
   turned(lime, [[Q.r + .16, Q.deck - .02], [Q.r + .16, Q.deck + .34], [Q.r - .02, Q.deck + .42]], 0, TAU, n, white); // 覆钵脚下一道矮座
   // 垂在覆钵上的花环：从一圈小角上挂下来（设计）
-  const at = (a, t, out) => { const r = Q.r * Math.cos(t), y = Q.deck + rise * Math.sin(t), nx = Math.cos(t) / Q.r, ny = Math.sin(t) / rise, l = Math.hypot(nx, ny); return [(r + out * nx / l) * Math.sin(a), y + out * ny / l, (r + out * nx / l) * Math.cos(a)]; }, loops = low ? 20 : 28, fine = low ? 6 : 10, sides = low ? 4 : 6;
+  const at = (a, t, out) => { const r = wide * Math.cos(t), y = rise * Math.sin(t), nx = Math.cos(t) / wide, ny = Math.sin(t) / rise, l = Math.hypot(nx, ny); return [(r + out * nx / l) * Math.sin(a), y + out * ny / l, (r + out * nx / l) * Math.cos(a)]; }, loops = low ? 20 : 28, fine = low ? 6 : 10, sides = low ? 4 : 6;
   for (let i = 0; i < loops; i++) {
-    const a0 = i / loops * TAU, a1 = (i + 1) / loops * TAU, curve = new T.CatmullRomCurve3(Array.from({ length: fine + 1 }, (_, j) => { const u = j / fine; return new T.Vector3(...at(a0 + (a1 - a0) * u, .66 - .155 * 4 * u * (1 - u), .05)); })); lime.put(new T.TubeGeometry(curve, fine, .135, sides), 0xd9a183, null, { wobble: .05 });
-    const [x, y, z] = at(a0, .665, .02); lime.put(new T.ConeGeometry(.13, .5, sides), white, place(x, y, z, a0, .95)); lime.put(new T.SphereGeometry(.17, sides + 1, 4), 0xd29a7a, place(...at(a0, .625, .1))); if (i % 7 === 6) yield;
+    const a0 = i / loops * TAU, a1 = (i + 1) / loops * TAU, curve = new T.CatmullRomCurve3(Array.from({ length: fine + 1 }, (_, j) => { const u = j / fine; return new T.Vector3(...at(a0 + (a1 - a0) * u, .789 - .123 * 4 * u * (1 - u), .05)); })); lime.put(new T.TubeGeometry(curve, fine, .135, sides), TINT.swag, null, { wobble: .05 });
+    const [x, y, z] = at(a0, .794, .02); lime.put(new T.ConeGeometry(.13, .5, sides), white, place(x, y, z, a0, .95)); lime.put(new T.SphereGeometry(.17, sides + 1, 4), 0xcfab94, place(...at(a0, .76, .1))); if (i % 7 === 6) yield;
   }
   yield; // 平头：方石栏、石函、伞
   const half = 6.55 / 2, up = Q.top + .08, sq = [[-half, half], [half, half], [half, -half], [-half, -half]];
   for (let s = 0; s < 4; s++) { const a = sq[s], b = sq[(s + 1) % 4], pts = Array.from({ length: 8 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 7, up, a[1] + (b[1] - a[1]) * i / 7]); fence(red, pts, { h: 2.05, w: .4, d: .34, bars: [.42, 1.0, 1.58], tall: .42, thick: .17, low, last: false }); coping(red, [pts[0], pts[7]].map(([x, , z], i) => [x + (i ? 1 : -1) * Math.sign(b[0] - a[0]) * .2, up + 2.05, z + (i ? 1 : -1) * Math.sign(b[1] - a[1]) * .2]), { h: .46, w: .5 }); }
   lime.put(bx(3.1, .5, 3.1, .04), white, place(0, up + .25, 0)); lime.put(bx(2.3, .55, 2.3, .04), white, place(0, up + .75, 0)); red.put(round([[0, 0], [.85, 0], [.86, .34], [.7, .48], [0, .51]], low ? 14 : 24), TINT.buff, place(0, up + 1.02, 0)); red.put(round([[0, 0], [.13, 0], [.09, 6.5], [0, 6.7]], 10), TINT.buff, place(0, up + 1.4, 0));
-  for (const [y, r] of [[4.15, 1.95], [5.75, 1.5], [7.1, 1.05]]) red.put(round([[.08, .10], [r * .55, .06], [r * .96, -.10], [r, -.16], [r + .03, -.13], [r + .03, 0], [r * .9, .10], [r * .45, .26], [.12, .34], [.08, .10]], low ? 20 : 36), 0xb5532f, place(0, up + y, 0)); red.put(round([[0, 0], [.14, .05], [.17, .2], [.09, .34], [0, .5]], 10), TINT.buff, place(0, up + 8.05, 0)); yield;
+  for (const [y, r] of [[4.15, 1.95], [5.75, 1.5], [7.1, 1.05]]) red.put(round([[.08, .10], [r * .55, .06], [r * .96, -.10], [r, -.16], [r + .03, -.13], [r + .03, 0], [r * .9, .10], [r * .45, .26], [.12, .34], [.08, .10]], low ? 20 : 36), TINT.umbrella, place(0, up + y, 0)); red.put(round([[0, 0], [.14, .05], [.17, .2], [.09, .34], [0, .5]], 10), TINT.buff, place(0, up + 8.05, 0)); yield;
   // 台沿的小石栏：在小平台那里开口
   const a = STAIR.a, posts = around(19.76, a + STAIR.land + .008, a - STAIR.land - .008 + TAU, low ? 150 : 192, Q.deck); fence(red, posts, { ...small, low, color: TINT.warm }); yield; coping(red, posts.map(([x, y, z]) => [x, y + small.h, z]), { h: .18, w: .25, color: TINT.warm, sides: 3 }); yield;
   stairs(S, low, { o: { x: 0, z: 0 }, ...STAIR, y0: Q.pave, y1: Q.deck, rail: { ...small, n: 40 } });
@@ -118,7 +121,7 @@ export function* third(S, low) {
   const { lime, red } = S, o = THIRD, n = low ? 36 : 64, white = TINT.white, warm = TINT.warm; turned(lime, [[o.foot + .1, -.2], [o.foot + .1, .2], [o.foot, .24], [o.edge, o.deck - .2], [o.edge + .1, o.deck - .16], [o.edge + .1, o.deck], [o.r - .1, o.deck + .01]], 0, TAU, n, white, { o });
   const m = low ? 9 : 14, rise = (o.top - o.deck) / Math.sqrt(1 - (o.flat / o.r) ** 2), last = Math.acos(o.flat / o.r); turned(lime, Array.from({ length: m + 1 }, (_, i) => { const t = last * i / m; return [o.r * Math.cos(t), o.deck + rise * Math.sin(t)]; }), 0, TAU, n, white, { o, soft: true }); turned(lime, [[o.flat + .02, o.top], [.01, o.top + .04]], 0, TAU, 24, white, { o }); yield;
   const h = 1.15, sq = [[-h, h], [h, h], [h, -h], [-h, -h]]; for (let s = 0; s < 4; s++) { const a = sq[s], b = sq[(s + 1) % 4], pts = Array.from({ length: 5 }, (_, i) => [o.x + a[0] + (b[0] - a[0]) * i / 4, o.top, o.z + a[1] + (b[1] - a[1]) * i / 4]); fence(red, pts, { h: .85, w: .18, d: .15, bars: [.2, .44, .68], tall: .18, thick: .08, low, last: false, bevel: .012, sides: 6 }); coping(red, [pts[0], pts[4]].map(([x, y, z]) => [x, y + .85, z]), { h: .2, w: .24, sides: 3 }); }
-  red.put(round([[0, 0], [.08, 0], [.05, 2.4], [0, 2.5]], 8), TINT.buff, place(o.x, o.top, o.z)); red.put(round([[.05, .05], [.8, -.05], [.84, -.09], [.84, 0], [.4, .14], [.05, .2], [.05, .05]], low ? 14 : 24), 0xb5532f, place(o.x, o.top + 2.25, o.z)); yield;
+  red.put(round([[0, 0], [.08, 0], [.05, 2.4], [0, 2.5]], 8), TINT.buff, place(o.x, o.top, o.z)); red.put(round([[.05, .05], [.8, -.05], [.84, -.09], [.84, 0], [.4, .14], [.05, .2], [.05, .05]], low ? 14 : 24), TINT.umbrella, place(o.x, o.top + 2.25, o.z)); yield;
   stairs(S, low, { o, a: 0, land: .12, sweep: o.sweep - .12, n: 12, r0: o.foot, r1: o.stair - .3, wall: o.stair, y0: STUPA.pave, y1: o.deck, rail: { ...small, n: 16 } }); const edge = around(o.edge - .02, .13, TAU - .13, 72, o.deck, o); fence(red, edge, { ...small, low, color: warm }); coping(red, edge.map(([x, y, z]) => [x, y + small.h, z]), { h: .18, w: .24, color: warm, sides: 3 }); yield;
   const opt = { h: 1.9, w: .44, d: .32, bars: [.4, .95, 1.5], tall: .42, thick: .18, low }, pts = around(o.rail, o.gap, TAU - o.gap, 68, .02, o); fence(red, pts, opt); coping(red, pts.map(([x, y, z]) => [x, y + 1.9, z]), { h: .5, w: .46 }); yield;
   for (const s of [-1, 1]) { const at = (v) => [o.x + s * 1.18, .02, o.z + v]; fence(red, [at(o.rail + .3), at(o.rail + 1)], opt); coping(red, [at(o.rail - .2), at(o.gate - .2)].map(([x, y, z]) => [x, y + 1.9, z]), { h: .5, w: .44 }); }

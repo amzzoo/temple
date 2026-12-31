@@ -7,6 +7,8 @@ import './_browser-paths.js';
 const T = await import('../public/vendor/three.module.min.js');
 const { createRig, BONES } = await import('../public/scene3d/bhikkhu-motion.js');
 const { createBhikkhus } = await import('../public/scene3d/bhikkhu.js');
+const { MODEL_FILE } = await import('../server/static-routes.js');
+const { PARTS, PARTS_NEAR } = await import('../public/scene3d/bhikkhu-tang.js');
 const file = (n) => readFileSync(new URL('../public/models/bhikkhu-' + n, import.meta.url)), buffer = (n) => { const b = file(n); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const apart = (x, z, poly) => { // 点离多边形多远；里面是 0
   let inside = false, d = 1e9; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[j], [bx, bz] = poly[i], l = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l)); d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az))); if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside; }
@@ -33,12 +35,13 @@ export function monksKeep(name, { MONKS, THINGS, play, FLAT = false }, { blocks,
     }
   });
   test(`${name}：手够得到手里的东西`, () => {
-    const rigs = MONKS.map((m) => { const b = buffer(m.kind + '.bin'), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); return createRig(h.joints, h.bind); }), out = new Float64Array(BONES.length * 12);
+    const rigs = MONKS.map((m) => { const b = buffer(m.kind + '.bin'), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); return createRig(h.joints.map((q) => q.map((v) => v * (m.size ?? 1))), h.bind, h.skirt); }), out = new Float64Array(BONES.length * 12);
     for (let t = 0; t < whole; t += step * 2) play(t).monks.forEach(({ pose: p, seen }, i) => { if (!seen) return; rigs[i].solve(p, out); for (const s of ['L', 'R']) { const g = p['arm' + s]?.goal; if (!g) continue; const c = Math.cos(p.yaw), e = Math.sin(p.yaw), at = [p.x + c * g[0] + e * g[2], p.y + g[1], p.z - e * g[0] + c * g[2]], d = Math.hypot(...at.map((v, k) => v - rigs[i].P[rigs[i].B['hand' + s]][k])); assert.ok(d < .055, `第 ${i} 位的${s === 'L' ? '左' : '右'}手在 ${t} 秒差 ${(d * 100).toFixed(1)} 厘米`); } });
   });
-  test(`${name}：脸都不同；下载 400 KB 以内，手机少一半以上`, () => {
-    assert.equal(new Set(MONKS.map((m) => JSON.stringify(m.face))).size, MONKS.length); const kinds = [...new Set(MONKS.map((m) => m.kind))], sum = (l) => l.reduce((n, f) => n + (f.endsWith('.webp') ? file(f).length : gzipSync(file(f)).length), 0), small = sum(['body.bin', ...kinds.flatMap((k) => [k + '.bin', k + '.webp'])]), all = small + sum(['body-near.bin', ...kinds.map((k) => k + '-near.bin')]);
-    assert.ok(all < 400 * 1024, `${(all / 1024).toFixed(0)} KB`); assert.ok(small < all / 2, `${(small / 1024).toFixed(0)} KB`);
+  test(`${name}：脸都不同；下载 400 KB 以内（唐式的颜色在贴图里，800 KB），手机少一半以上`, () => {
+    assert.equal(new Set(MONKS.map((m) => JSON.stringify(m.face))).size, MONKS.length); const kinds = [...new Set(MONKS.map((m) => m.kind))], sum = (l) => l.reduce((n, f) => n + (f.endsWith('.webp') ? file(f).length : gzipSync(file(f)).length), 0), tang = kinds.includes('tang'), rest = kinds.filter((k) => k !== 'tang'), body = (n) => (rest.length ? [n] : []), small = sum([...body('body.bin'), ...rest.flatMap((k) => [k + '.bin', k + '.webp']), ...(tang ? PARTS : [])]), all = small + sum([...body('body-near.bin'), ...rest.map((k) => k + '-near.bin'), ...(tang ? PARTS_NEAR : [])]);
+    for (const n of [...kinds.flatMap((k) => [k + '.bin', k + '-near.bin', k + '.webp']), ...(tang ? [...PARTS, ...PARTS_NEAR] : [])]) assert.match('bhikkhu-' + n, MODEL_FILE, '服务器不放行');
+    assert.ok(all < (tang ? 800 : 400) * 1024, `${(all / 1024).toFixed(0)} KB`); assert.ok(small < all / 2, `${(small / 1024).toFixed(0)} KB`);
   });
   test(`${name}：最多画六次；手机不下载细的；看不到大家时不画、不下载；一格不到半毫秒`, async () => {
     for (const lowPower of [false, true]) {

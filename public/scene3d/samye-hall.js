@@ -105,27 +105,43 @@ Yard.prototype.porch = function () {
   return this.at(H - .06, 0, 0, PI / 2, () => this.doorway(U.door * 2 - .03 /* 门框比门洞的墙面进 1.5 厘米，不叠面 */, 3.2, { y: FLOOR, out: .3 }));
 };
 
-// 二层、三层、顶上的阁和四角的小阁
+// 二层以上：白墙、红檐墙、两重鎏金的大坡檐，中间夹一层开敞的廊；顶上一圈绿墙，四角四座方幢，正中两重金顶的阁。
+// 金顶的样子照 1936 年的老照片和今天重建的大殿；八世纪有没有金顶没有记载，见 docs/sutra/places/samye.md 第 2 节
+Yard.prototype.gilded = function (ex, ez, y, h, to = 0, under = .8) { this.peak(ex, ez, y, h, { to, under, form: this.metal, key: 'gilt' }); return this; };
+Yard.prototype.vajra = function (y, z, k) { // 幢面上的金刚杵：上下两瓣，当中一道箍（设计：简化成几片）
+  const M = this.metal.ink('gilt', .95), n = this.low ? 6 : 8; for (const s of [-1, 1]) { const c = [0, y + s * .34 * k, z]; for (let i = 0; i < n; i++) { const P = (j) => { const a = j / n * PI * 2; return [Math.cos(a) * .2 * k, c[1] + Math.sin(a) * .27 * k, z]; }; M.face([c, P(i), P(i + 1)], [0, 0, 1]); } }
+  M.face([[-.17 * k, y - .06 * k, z + .01], [.17 * k, y - .06 * k, z + .01], [.17 * k, y + .06 * k, z + .01], [-.17 * k, y + .06 * k, z + .01]], [0, 0, 1]); return this;
+};
 Yard.prototype.upper = function () {
-  const ring = outline(rect(10.75, 12.5, MID), .3), top = outline(rect(7.5, 8.6, MID), .28), W = this.wood;
-  this.wall(ring, ROOF, 11.6, .34, 'lime'); this.eave(ring, .34, 11.6, 1.35, { roofAt: .85 }); this.wall(top, 12.45, 16.6, .3, 'red'); this.eave(top, .3, 16.6, 1.25, { roofAt: .8 });
+  const low = this.low, W = this.wood, L = this.lime, M = this.metal, ring = outline(rect(10.75, 12.5, MID), .3);
+  this.wall(ring, ROOF, 10.6, .3, 'lime'); W.ink('deepRed'); this.skirt(W, ring, [[.3, 10.58, .7], [.22, 10.62, 1], [.22, 10.74, 1], [.32, 10.76, .8], [.32, 11.9, 1], [.32, 12.4, .5]]); this.ends(ring, .3, 10.8, .13, .42);
   const row = (hx, hz, y0, h, t, y, wh, list) => FACES.forEach(([ry, name]) => { const [half, dist] = Math.abs(Math.sin(ry)) > .5 ? [hz, hx] : [hx, hz]; this.at(MID, 0, 0, ry, () => { for (const [u, w] of list(name)) this.window(u * half, y, dist - t * (y - y0) / h, w, wh, { lean: t / h, style: 1 }); }); });
-  row(10.75, 12.5, ROOF, 4.6, .34, 8.7, 1.75, (n) => (n === 'east' ? [[-.78, 1.3], [-.46, 1.3], [0, 3.4], [.46, 1.3], [.78, 1.3]] : [[-.72, 1.2], [-.25, 1.2], [.25, 1.2], [.72, 1.2]]));
-  row(7.5, 8.6, 12.45, 4.15, .3, 13.9, 1.55, (n) => (n === 'east' ? [[-.66, 1.15], [0, 2.3], [.66, 1.15]] : [[-.6, 1.05], [0, 1.05], [.6, 1.05]]));
+  row(10.75, 12.5, ROOF, 3.6, .3, 8.5, 1.75, (n) => (n === 'east' ? [[-.78, 1.3], [-.46, 1.3], [0, 3.4], [.46, 1.3], [.78, 1.3]] : [[-.72, 1.2], [-.25, 1.2], [.25, 1.2], [.72, 1.2]]));
   FACES.forEach(([ry, name]) => this.at(0, 0, 0, ry, () => {
     const east = name === 'east', y = east ? 2.9 : 3.7, z = U.hw - .42 * (y - 1) / 5.1; for (const u of east ? [-13.6, -10.2, 10.2, 13.6] : [-12.8, -8.5, -4.2, 0, 4.2, 8.5, 12.8]) this.window(u, y, z, east ? 1.15 : .62, east ? 1.6 : 1, { lean: .082, style: east ? 1 : 0 });
     for (const u of [-15, -8, 8, 15]) W.ink('oldWood').box(u - .09, 6.95, U.hw - .9, u + .09, 7.1, U.hw + .75, 0, true); // 屋顶的水槽
   }));
   return this.at(MID, 0, 0, 0, () => {
-    this.stone.ink('stone').box(-4.9, 17.2, -5.3, 4.9, 17.75, 5.3, .04); W.ink('boxRed', .85).box(-3.7, 17.75, -4.1, 3.7, 20.3, 4.1, .02); this.lattice(3.7, 4.1, 18.1, 1.7);
-    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [-.33, -1], [.33, -1], [-.33, 1], [.33, 1], [-1, -.33], [-1, .33], [1, -.33], [1, .33]]) W.ink('boxRed').box(x * 4.4 - .14, 17.75, z * 4.8 - .14, x * 4.4 + .14, 19.9, z * 4.8 + .14, .02);
-    for (const s of [-1, 1]) { this.beam(-4.7, s * 4.8, 4.7, s * 4.8, 19.75, .42, .14, 2); this.beam(s * 4.4, -5.1, s * 4.4, 5.1, 19.75, .42, .14, 2); }
-    this.peak(6.1, 6.5, 20.3, 1.9, { to: .5 }); W.ink('boxRed', .85).box(-2.75, 21.6, -3, 2.75, 23.2, 3, .02); this.lattice(2.75, 3, 21.95 + .25, .8);
-    for (const s of [-1, 1]) { this.beam(-3, s * 3.05, 3, s * 3.05, 23.05, .28, .1, 0); this.beam(s * 2.8, -3.2, s * 2.8, 3.2, 23.05, .28, .1, 0); } this.peak(4.3, 4.6, 23.4, 2.9); this.finial(0, 26.1, 0, 1.15);
-    for (const x of [-8.9, 8.9]) for (const z of [-10.6, 10.6]) this.at(x, 12.45, z, 0, () => {
-      this.stone.ink('stone').box(-1.15, 0, -1.15, 1.15, .4, 1.15, .03); W.ink('boxRed', .9).box(-.8, .4, -.8, .8, 1.95, .8, .02); this.lattice(.8, .8, .62, .95, 1);
-      for (const s of [-1, 1]) { this.beam(-.95, s * .85, .95, s * .85, 1.7, .26, .07, 0); this.beam(s * .85, -.95, s * .85, .95, 1.7, .26, .07, 0); } this.peak(1.65, 1.65, 2, 1.5, { over: 4 }); this.finial(0, 3.42, 0, .62);
+    const sides = (hx, hz, fn) => { for (let s = 0; s < 4; s++) this.at(0, 0, 0, s * PI / 2, () => fn(...(s % 2 ? [hz, hx] : [hx, hz]), s)); };
+    // 第一重檐，檐下斜撑
+    this.gilded(12.3, 14.1, 12.1, 1.3, .75); sides(10.4, 12.15, (w, d) => { const n = low ? 5 : 9; for (let i = 0; i < n; i++) { const x = -w + .5 + i * (w * 2 - 1) / (n - 1); W.ink('boxRed', .9).face([[x - .07, 10.95, d + .02], [x + .07, 10.95, d + .02], [x + .07, 12.1, d + 1.45], [x - .07, 12.1, d + 1.45]], [0, -.8, 1]).face([[x - .07, 10.95, d + .02], [x - .07, 11.12, d], [x - .07, 12.1, d + 1.3], [x - .07, 12.1, d + 1.45]], [-1, 0, 0]).face([[x + .07, 10.95, d + .02], [x + .07, 11.12, d], [x + .07, 12.1, d + 1.3], [x + .07, 12.1, d + 1.45]], [1, 0, 0]); } });
+    // 廊：矮栏墙、一排柱、里面暗的木墙
+    sides(9.3, 10.95, (w, d) => {
+      W.ink('ochre', .72).stick(-w, 13.05, d - .3, w, 13.9, d).ink('gold').stick(-w - .04, 13.9, d - .3, w + .04, 14, d + .06); W.ink('dark', 1.5).face([[-w + 1, 13.6, d - 1.1], [w - 1, 13.6, d - 1.1], [w - 1, 16, d - 1.1], [-w + 1, 16, d - 1.1]], [0, 0, 1]);
+      const n = Math.round(w * 2 / (low ? 2.1 : 1.35)); for (let i = 0; i <= n; i++) { const x = -w + .12 + i * (w * 2 - .24) / n; W.ink('boxRed', .85).stick(x - .1, 14, d - .22, x + .1, 15.5, d - .02, false); if (!low && i < n && i % 2) W.ink('oldWood', 1.1).stick(x + .3, 14, d - 1.08, x + .4 + w / n, 15.5, d - 1.04, false); } W.ink('deepRed').stick(-w - .02, 15.3, d - .3, w + .02, 15.75, d + .02);
     });
+    // 第二重檐
+    this.gilded(11.2, 12.95, 15.7, 1.75, .6, .7);
+    // 顶上：一圈绿墙镶金边，四角的方幢
+    sides(6.6, 7.65, (w, d) => { L.ink('green', .8).face([[-w, 17, d], [w, 17, d], [w, 18.25, d], [-w, 18.25, d]], [0, 0, 1]); M.ink('gilt', .9); for (const y of [17.3, 18.2]) M.stick(-w, y, d - .3, w, y + .13, d + .07); const n = low ? 4 : 8; for (let i = 1; i < n; i++) { const x = -w + i * w * 2 / n; M.stick(x - .05, 17.4, d, x + .05, 18.2, d + .05, false); } });
+    for (const x of [-6.1, 6.1]) for (const z of [-7.15, 7.15]) this.at(x, 17, z, 0, () => {
+      L.ink('green', .8).box(-.95, 0, -.95, .95, 3.27, .95, 0, true); for (let s = 0; s < 4; s++) this.at(0, 0, 0, s * PI / 2, () => { M.ink('gilt', .9).stick(-.99, .1, .95, .99, .26, 1).stick(-.99, 2.66, .95, .99, 2.9, 1.02); for (const u of [-.99, .85]) M.stick(u, .26, .95, u + .14, 2.66, .99, false); this.vajra(1.5, .985, 1.15); });
+      this.gilded(1.75, 1.75, 3, .95, 0, .5); this.finial(0, 3.85, 0, .72, 'gilt');
+    });
+    // 正中的阁：坡檐、两重顶
+    this.gilded(6.2, 7.2, 18.35, 1.25, .5); W.ink('boxRed', .85).box(-2.9, 19.3, -3.3, 2.9, 21.2, 3.3, 0); this.lattice(2.9, 3.3, 19.75, .95);
+    this.gilded(4.2, 4.65, 20.85, 1.2, .48, .64); W.ink('boxRed', .85).box(-1.9, 21.8, -2.1, 1.9, 23.32, 2.1, 0); this.lattice(1.9, 2.1, 22.15, .7);
+    this.gilded(3, 3.25, 23, 1.75, 0, .58); this.finial(0, 24.65, 0, 1.6, 'gilt');
   });
 };
 // 阁的四面：直棂的窗，每面 n 扇

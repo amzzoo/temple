@@ -1,4 +1,4 @@
-// 忉利天的南门走近时换上高精度的（#783）：真的把整个景建一遍，站到跟前、走过去，看换的是不是它、一共多少面。形体对不对得上在 hero-stupa-seat.test.js
+// 忉利天的南门、帝释宫走近时换上高精度的（#783）：真的把整个景建一遍，站到跟前、走过去，看换的是哪两座、一共多少面。形体对不对得上在 hero-stupa-seat.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ globalThis.fetch = async (full) => { const b = readFileSync(new URL('../public' 
 globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
 const { buildScene } = await import(S3 + 'trayastrimsa-scene.js'), { createHeroes } = await import(S3 + 'hero.js'), world = buildTrayastrimsa(), rest = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const LOW = [false, true], BUILT = await Promise.all(LOW.map(async (lowPower) => { const scene = new T.Scene(); return { scene, b: await buildScene({ scene, renderer: null, lowPower }), t: 0, lowPower }; }));
-const NEAR = { 南门: [[0, 205], [0, 192], [0, 178], [12, 186], [-22, 185]] }; // 换上的距离以内
+const NEAR = { 南门: [[0, 205], [0, 192], [0, 178], [12, 186], [-22, 185]], 帝释宫: [[0, -31], [0, -23], [14, -24], [-30, -30], [37, -36]] }, on = (q) => Object.entries(NEAR).filter(([key]) => !q.lowPower || key === '南门'); // 手机不换帝释宫 // 换上的距离以内
 
 // 站在 (x, z) 往 yaw 看，镜头在身后 6.6 米；走到都换好为止
 async function stand(q, x, z, yaw, frames = 120) {
@@ -31,19 +31,19 @@ for (const q of BUILT) {
   const who = q.lowPower ? '手机' : '一般', most = q.lowPower ? 200000 : 380000;
   test(`${who}：站在跟前换上的就是这一座，原来的那一座收起来；一共不超过 ${most / 1e4} 万面，重的最多两件`, async () => {
     const top = {};
-    for (const [key, spots] of Object.entries(NEAR)) for (const [x, z] of spots) {
+    for (const [key, spots] of on(q)) for (const [x, z] of spots) {
       assert.ok(walkable(x, z, world), `${x},${z} 走不到`);
       for (const yaw of [0, 1.57, 3.14, -1.57]) {
         const s = await stand(q, x, z, yaw), me = s.find((p) => p.key === key), on = s.filter((p) => p.on), n = drawn(q.b.root), big = on.filter((p) => p.key !== '七宝栏楯'); top[key] = Math.max(top[key] ?? 0, n);
         assert.ok(n <= most, `${key} ${x},${z},${yaw}：${n | 0} 面`); assert.ok(big.length <= 2, big.map((p) => p.key).join());
         if (!q.lowPower) assert.equal(me.tier, 'hero', `${key} ${x},${z}：${JSON.stringify(me)}`); if (!q.lowPower || me.on) assert.ok(me.on && me.shown === 1 && me.w[0] === 1, `${key} ${x},${z}：${JSON.stringify(s)}`);
-        if (me.on) for (const o of q.b.root.children) if (o.name === 'south-gate') { assert.equal(o.layers.mask, 0, o.name); assert.notEqual(o.getObjectByName('south-gate-top').layers.mask, 0, '楼阁一直用原来的'); } else if (/^(palace|wall|gate|ground|hall)/.test(o.name)) assert.notEqual(o.layers.mask, 0, o.name);
+        if (me.on) for (const o of q.b.root.children) if (key === '南门' && o.name === 'south-gate') { assert.equal(o.layers.mask, 0, o.name); assert.notEqual(o.getObjectByName('south-gate-top').layers.mask, 0, '楼阁一直用原来的'); } else if (key === '帝释宫' && /^palace(-mid|-far)?$/.test(o.name)) assert.equal(o.layers.mask, 0, o.name); else if (/^(palace|wall|gate|ground|hall)/.test(o.name)) assert.notEqual(o.layers.mask, 0, o.name);
       }
     }
     console.log(who, '最多', Object.entries(top).map((e) => `${e[0]} ${e[1] | 0} 面`).join('、'));
   });
   test(`${who}：远处照原来的；离开就换回来`, async () => {
-    for (const [x, z] of [[0, 160], [60, -70], [0, -120], [0, 0]]) { const s = await stand(q, x, z, 0); for (const key of Object.keys(NEAR)) assert.ok(!s.find((p) => p.key === key).on, `${key} ${x},${z}`); for (const o of q.b.root.children) if (o.name === 'south-gate') assert.notEqual(o.layers.mask, 0, o.name); }
+    for (const [x, z] of [[0, 160], [60, -70], [0, -120], [0, 0]]) { const s = await stand(q, x, z, 0); for (const [key] of on(q)) assert.ok(!s.find((p) => p.key === key).on, `${key} ${x},${z}`); for (const o of q.b.root.children) if (/^(south-gate|palace(-mid|-far)?)$/.test(o.name)) assert.notEqual(o.layers.mask, 0, o.name); }
   });
 }
 test('换完了就用没有洞的材质；墙真挡在镜头和人之间才换回会挖洞的', async () => {
@@ -62,9 +62,10 @@ test('镜头在门洞里：被洞壁挡住的不送去画，从洞口看得到�
   }
   assert.ok(gone > 100, `只少了 ${gone} 件`); q.b.field.update(camera, true);
 });
-test('从园里走进南门、再走开：来得及在走到跟前以前取好，换上一次、换回一次，不来回跳', async () => {
+test('从南门走到帝释宫前：来得及在走到跟前以前取好，换上一次、换回一次，不来回跳', async () => {
   const q = BUILT[0], log = []; await stand(q, 0, 209, 0); let was = '';
-  for (let z = 209; z > -31; z -= 1.2) { const x = Math.abs(z) < 24 ? (z > 0 ? Math.min(20, (24 - z) * 3) : Math.min(20, (z + 24) * 3)) : 0, s = await stand(q, x, z, 0, 8), now = s.filter((p) => p.key === '南门' && p.on).map((p) => p.key).join(); if (now !== was) { log.push([was = now, z]); } }
-  assert.deepEqual(log.map((e) => e[0]), ['南门', ''], JSON.stringify(log)); assert.ok(log[1][1] < GATE.z0 - GATE.reach - 15);
+  for (let z = 209; z > -31; z -= 1.2) { const x = Math.abs(z) < 24 ? (z > 0 ? Math.min(20, (24 - z) * 3) : Math.min(20, (z + 24) * 3)) : 0, s = await stand(q, x, z, 0, 8), now = s.filter((p) => NEAR[p.key] && p.on).map((p) => p.key).join(); if (now !== was) { log.push([was = now, z]); } }
+  assert.deepEqual(log.map((e) => e[0]), ['南门', '', '帝释宫'], JSON.stringify(log)); assert.ok(log[1][1] < GATE.z0 - GATE.reach - 15);
 });
+test('手机不换帝释宫', () => assert.ok(!BUILT[1].b.heroes.state().some((p) => p.key === '帝释宫')));
 test('离开时放干净', () => { for (const { b, scene } of BUILT) { b.dispose(); assert.equal(scene.children.length, 0); } });

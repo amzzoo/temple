@@ -112,6 +112,7 @@
 - 龙宫 `naga`（#705，PROTOCOL 48）：须弥山海边东岸的 `toNaga` 带子下去（开在东边，`hd` 大于 `hw`），龙宫海边的 `toSumeru` 回来，落在须弥山 `arrive.naga`。消息格式没变。
 - 祇树给孤独园 `jeta`（#715，PROTOCOL 50）：竹林精舍西边横路尽头的 `toJeta` 带子过去，园子东边尽头的 `toBamboo` 回来，落在竹林精舍 `arrive.jeta`。两处实际相距很远，连在一起是设计。消息格式没变。
 - 兜率天 `tushita`（#716，PROTOCOL 52）：夜摩天最北边、最高的云边 `toTushita` 带子上去，兜率天最南边的 `toYama` 回来，落在夜摩天 `arrive.tushita`。消息格式没变。
+- 兜率天的师子座搬到四十九重宫正南（#716，PROTOCOL 74）：`shared/tushita.js` 的 `THRONE`、`TREES`、落脚点变了，挡路的地方跟着变；`toYama` 写了 `yaw`。消息格式没变。
 - 灵鹫山 `gijjhakuta`（#730，PROTOCOL 53）：竹林精舍东边横路尽头的 `toGijjhakuta` 带子过去，山脚的 `toBamboo` 回来，落在竹林精舍 `arrive.gijjhakuta`。入口物件可以写 `yaw`（只给画面用：刚到时朝哪边看）。消息格式没变。
 - 五台山佛光寺 `foguang`（#714，PROTOCOL 54）：山水寺院云顶塔院西边多了一条山路（`shared/land.js` 的 `TRAIL`，设计），尽头的 `toFoguang` 带子过去；佛光寺山门外的 `toMountain` 回来，落在山水寺院 `arrive.foguang`。不能飞（人间的寺）。消息格式没变。带子上的 `seen` 只给画面用：落脚点离带子直线这么多米以内，刚到时背对它看。
 - 忉利天放大（#710，PROTOCOL 59）：`flySolid` 里方的高物多写 `hx`、`hz`（半宽）。消息格式没变。
@@ -121,6 +122,7 @@
 - 他化自在天 `paranirmita`（#716，PROTOCOL 64）：化乐天最北边 `toParanirmita` 带子上去，他化自在天最南边的 `toNirmanarati` 回来，落在化乐天 `arrive.paranirmita`。欲界最高一层，没有再往上的出口。送到身边的宝物只是本机画面，不进协议。消息格式没变。
 - 龙宫扩大重做（#762，PROTOCOL 66）：`shared/naga.js` 的尺寸、挡路全换了；龙宫可以飞（海边起飞、顺着宝阶进海是 #788 加的）。消息格式、出口、`?go=naga` 没变。
 - 莫高窟 `mogao`（#738，PROTOCOL 63）：山水寺院松风院南边多了一条小路（`shared/land.js` 的 `SANDWAY`，设计），尽头的 `toMogao` 带子过去；莫高窟东岸沙地尽头的 `toMountain` 回来，落在山水寺院 `arrive.mogao`。消息格式没变。
+- 净琉璃世界 `vaidurya`（#794）：山水寺院藏寺前院东边多了一座石台（`shared/land.js` 的 `DAWN`，设计），尽头的 `toVaidurya` 带子过去；城外大道最西边的 `toMountain` 回来，落在山水寺院 `arrive.vaidurya`。能飞（`fly: true`）。消息格式没变。
 - 嵩岳寺 `songyue`（#763，PROTOCOL 65）：山水寺院菩提林北边多了一条小路（`shared/land.js` 的 `HILLWAY`，设计），尽头的 `toSongyue` 带子过去；嵩岳寺山路最南边的 `toMountain` 回来，落在山水寺院 `arrive.songyue`。消息格式没变。
 - 桑奇大塔 `sanchi`（#771，PROTOCOL 67）：祇园门外的大路往南（`shared/jeta.js` 的 `SOUTH`，设计），尽头的 `toSanchi` 带子过去；桑奇山路最南边的 `toJeta` 回来，落在祇园 `arrive.sanchi`。两处实际相距很远，连在一起是设计。消息格式没变。
 - 阿旃陀石窟 `ajanta`（#772，PROTOCOL 68）：莫高窟崖下的沙地往北沿着河多了一小段（`shared/mogao.js`，设计），尽头的 `toAjanta` 带子过去；阿旃陀谷口的 `toMogao` 回来，落在莫高窟 `arrive.ajanta`。消息格式没变。

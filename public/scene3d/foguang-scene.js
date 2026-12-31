@@ -1,6 +1,6 @@
 // 静山寺 · 五台山佛光寺的画面：山门、院落、石经幢、窑室的门洞、三十七级陡阶、高台、东大殿（857）、祖师塔、山和松林。
 // 位置和尺寸只从 shared/foguang.js 读；哪些有来源、哪些是设计见 docs/sutra/places/foguang.md。
-// 光和材质在 foguang-look.js；东大殿的构件在 foguang-hall.js；其余在 foguang-yard.js。镜头、访客、点地面由 realm.js 做；人物还没有做，佛坛上只留座。
+// 光和材质在 foguang-look.js；东大殿的构件在 foguang-hall.js；其余在 foguang-yard.js。镜头、访客、点地面由 realm.js 做；两位比丘（扫阶、经行）在 foguang-monks.js，看不到大家时不画；佛坛上只留座。
 import * as T from '../vendor/three.module.min.js';
 import { buildFoguang, elevation, KILN, MID, STAIR, STEP1, HALL, FLOOR, TOP, COLUMN, LINES, ROWS, PILLAR857, PILLAR877, PINES, PAGODA, BASES } from '../shared/foguang.js';
 import { SUN, textures, uniforms, look, sky, fog, contact } from './foguang-look.js';
@@ -8,6 +8,8 @@ import * as H from './foguang-hall.js';
 import * as Y from './foguang-yard.js';
 import { place, round, rnd, reseed } from './foguang-kit.js';
 import { pacer } from './warm.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { MONKS, THINGS, play } from './foguang-monks.js';
 
 const PI = Math.PI;
 export async function buildScene({ scene, renderer, lowPower, signal, first }) {
@@ -75,16 +77,17 @@ export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   const walls = Object.entries(buildFoguang().blocks).filter(([k]) => /^(door|window|gable)/.test(k)).map(([, p]) => { const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return { x0: Math.min(...xs) + .3, x1: Math.max(...xs) - .3, z0: Math.min(...zs) + .3, z1: Math.max(...zs) - .3, y0: FLOOR, y1: FLOOR + 4.4 }; });
   walls.push({ x0: ROWS[4] - .3, x1: ROWS[4] + .3, z0: -hz, z1: hz, y0: FLOOR, y1: FLOOR + 5 });
   const kiln = { x0: KILN.x0, x1: KILN.x1, y1: KILN.y + 4.1 }, solids = [{ ...kiln, y0: KILN.y + 3.55, z0: -KILN.half, z1: KILN.half }, ...[-1, 1].map((s) => ({ ...kiln, y0: KILN.y, z0: s < 0 ? -KILN.half : 1.6, z1: s < 0 ? -1.6 : KILN.half })), ...walls];
-  const base = hemi.intensity;
+  const base = hemi.intensity, monks = createBhikkhus({ monks: MONKS, things: THINGS, play, lowPower, bounce: [.10, .08, .06] }); root.add(monks.group);
   return {
-    root, sun, solids,
-    update(_tms, focus) {
+    root, sun, solids, npcs: monks.group,
+    update(tms, focus) {
+      monks.update(tms, focus);
       if (!focus) { U.ambK.value = 1; hemi.intensity = base; return; }
       // 访客走进殿里：照访客的天光暗下来；殿本身的明暗在材质里算，乘回去，不跟着变
       const d = Math.min(1, Math.max(0, (focus.x - ROWS[0] + .6) / 3)) * (Math.abs(focus.z) < hz ? 1 : 0), k = 1 - .35 * d; hemi.intensity = base * k; U.ambK.value = 1 / k;
     },
     dispose() {
-      delete scene.userData.ground; root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.name === 'contact') o.material.map.dispose(); o.material.dispose(); } }); sun.shadow.dispose();
+      monks.dispose(); delete scene.userData.ground; root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.name === 'contact') o.material.map.dispose(); o.material.dispose(); } }); sun.shadow.dispose();
       for (const x of [...Object.values(tex), ...Object.values(mat)]) x.dispose(); Object.assign(scene, old); if (kept) Object.assign(renderer.shadowMap, { enabled: kept.on, autoUpdate: kept.auto, type: kept.type });
     },
   };
