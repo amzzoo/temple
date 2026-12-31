@@ -107,8 +107,7 @@ Yard.prototype.porch = function () {
 
 // 二层以上：白墙、红檐墙、两重鎏金的大坡檐，中间夹一层开敞的廊；顶上一圈绿墙，四角四座方幢，正中两重金顶的阁。
 // 金顶的样子照 1936 年的老照片和今天重建的大殿；八世纪有没有金顶没有记载，见 docs/sutra/places/samye.md 第 2 节
-const GILT = { key: 'gilt' };
-Yard.prototype.gilded = function (ex, ez, y, h, to = 0) { this.peak(ex, ez, y, h, { to, form: this.metal, ...GILT }); return this; };
+Yard.prototype.gilded = function (ex, ez, y, h, to = 0, under = .8) { this.peak(ex, ez, y, h, { to, under, form: this.metal, key: 'gilt' }); return this; };
 Yard.prototype.vajra = function (y, z, k) { // 幢面上的金刚杵：上下两瓣，当中一道箍（设计：简化成几片）
   const M = this.metal.ink('gilt', .95), n = this.low ? 6 : 8; for (const s of [-1, 1]) { const c = [0, y + s * .34 * k, z]; for (let i = 0; i < n; i++) { const P = (j) => { const a = j / n * PI * 2; return [Math.cos(a) * .2 * k, c[1] + Math.sin(a) * .27 * k, z]; }; M.face([c, P(i), P(i + 1)], [0, 0, 1]); } }
   M.face([[-.17 * k, y - .06 * k, z + .01], [.17 * k, y - .06 * k, z + .01], [.17 * k, y + .06 * k, z + .01], [-.17 * k, y + .06 * k, z + .01]], [0, 0, 1]); return this;
@@ -132,17 +131,17 @@ Yard.prototype.upper = function () {
       const n = Math.round(w * 2 / (low ? 2.1 : 1.35)); for (let i = 0; i <= n; i++) { const x = -w + .12 + i * (w * 2 - .24) / n; W.ink('boxRed', .85).stick(x - .1, 14, d - .22, x + .1, 15.5, d - .02, false); if (!low && i < n && i % 2) W.ink('oldWood', 1.1).stick(x + .3, 14, d - 1.08, x + .4 + w / n, 15.5, d - 1.04, false); } W.ink('deepRed').stick(-w - .02, 15.3, d - .3, w + .02, 15.75, d + .02);
     });
     // 第二重檐
-    this.gilded(11.2, 12.95, 15.7, 1.75, .6);
+    this.gilded(11.2, 12.95, 15.7, 1.75, .6, .7);
     // 顶上：一圈绿墙镶金边，四角的方幢
     sides(6.6, 7.65, (w, d) => { L.ink('green', .8).face([[-w, 17, d], [w, 17, d], [w, 18.25, d], [-w, 18.25, d]], [0, 0, 1]); M.ink('gilt', .9); for (const y of [17.3, 18.2]) M.stick(-w, y, d - .3, w, y + .13, d + .07); const n = low ? 4 : 8; for (let i = 1; i < n; i++) { const x = -w + i * w * 2 / n; M.stick(x - .05, 17.4, d, x + .05, 18.2, d + .05, false); } });
     for (const x of [-6.1, 6.1]) for (const z of [-7.15, 7.15]) this.at(x, 17, z, 0, () => {
-      L.ink('green', .8).box(-.95, 0, -.95, .95, 3, .95, 0, true); for (let s = 0; s < 4; s++) this.at(0, 0, 0, s * PI / 2, () => { M.ink('gilt', .9).stick(-.99, .1, .95, .99, .26, 1).stick(-.99, 2.66, .95, .99, 2.9, 1.02); for (const u of [-.99, .85]) M.stick(u, .26, .95, u + .14, 2.66, .99, false); this.vajra(1.5, .985, 1.15); });
-      this.gilded(1.75, 1.75, 3, .95); this.finial(0, 3.85, 0, .72, 'gilt');
+      L.ink('green', .8).box(-.95, 0, -.95, .95, 3.27, .95, 0, true); for (let s = 0; s < 4; s++) this.at(0, 0, 0, s * PI / 2, () => { M.ink('gilt', .9).stick(-.99, .1, .95, .99, .26, 1).stick(-.99, 2.66, .95, .99, 2.9, 1.02); for (const u of [-.99, .85]) M.stick(u, .26, .95, u + .14, 2.66, .99, false); this.vajra(1.5, .985, 1.15); });
+      this.gilded(1.75, 1.75, 3, .95, 0, .5); this.finial(0, 3.85, 0, .72, 'gilt');
     });
     // 正中的阁：坡檐、两重顶
-    this.gilded(6.2, 7.2, 18.35, 1.25, .5); W.ink('boxRed', .85).box(-2.9, 19.3, -3.3, 2.9, 20.9, 3.3, 0); this.lattice(2.9, 3.3, 19.75, .95);
-    this.gilded(4.2, 4.65, 20.85, 1.2, .48); W.ink('boxRed', .85).box(-1.9, 21.8, -2.1, 1.9, 23.05, 2.1, 0); this.lattice(1.9, 2.1, 22.15, .7);
-    this.gilded(3, 3.25, 23, 1.75); this.finial(0, 24.65, 0, 1.6, 'gilt');
+    this.gilded(6.2, 7.2, 18.35, 1.25, .5); W.ink('boxRed', .85).box(-2.9, 19.3, -3.3, 2.9, 21.2, 3.3, 0); this.lattice(2.9, 3.3, 19.75, .95);
+    this.gilded(4.2, 4.65, 20.85, 1.2, .48, .64); W.ink('boxRed', .85).box(-1.9, 21.8, -2.1, 1.9, 23.32, 2.1, 0); this.lattice(1.9, 2.1, 22.15, .7);
+    this.gilded(3, 3.25, 23, 1.75, 0, .58); this.finial(0, 24.65, 0, 1.6, 'gilt');
   });
 };
 // 阁的四面：直棂的窗，每面 n 扇
