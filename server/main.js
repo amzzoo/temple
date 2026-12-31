@@ -359,6 +359,7 @@ export function start(opts = {}) {
       interest: m.interest, alive: (v) => { const c = conns.get(v); return !!c && inMap(c.person, m); }, onDiffs: (diffs, info) => sendDiffs(m, diffs, info),
       // opts.aoiSpawn(地图 id, opts)：测试换成自己控制什么时候回的 worker（一批在途、一批排着的时候传送）
       spawn: env.AOI_WORKER === 'off' ? null : opts.aoiSpawn ? () => opts.aoiSpawn(m.id, m.opts) : () => new Worker(new URL('./aoi-worker.js', import.meta.url), { workerData: m.opts }),
+      timeoutMs: opts.aoiTimeoutMs, // 测试用假的 worker 时，回得多慢由测试决定，不照真的时钟判超时；平常不给，用 aoi.js 的默认
       onFail: (e) => console.error(`[兴趣范围] worker 停了，先在主线程算，过一阵再开新的：${e?.message || e}`),
       onRestart: () => { m.interest.resyncOps(); console.error('[兴趣范围] 新的 worker 开了，位置和名单整份送过去'); }, // 和后台改兴趣范围时同一条路（applyNear）
       maxBatch: () => 2 * Math.ceil(conns.size / NEAR_SLICES), // worker 慢的时候，一次最多送两批的人（#72 第十六次）
