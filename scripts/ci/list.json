@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "tushita", "name": "canal-after", "ref": "fix/heaven-2-sources", "views": {"high": {"eye": [30, 62, -28], "look": [30, 0, -125]}, "near": {"at": [24, -50], "eye": [24, 7, -46], "look": [14, 0, -80]}}}, {"map": "mountain", "name": "pool-after", "ref": "fix/heaven-2-sources", "query": "realm=七宝池", "views": {"lotus": {"js": "document.querySelectorAll('#focusViews button')[1].click(); await new Promise(r=>setTimeout(r,300)); return document.querySelector('#verse').textContent", "ui": true}}}, {"map": "mountain", "name": "stupa-after", "ref": "fix/heaven-2-sources", "query": "realm=见宝塔", "views": {"seat": {"js": "document.querySelectorAll('#focusViews button')[1].click(); await new Promise(r=>setTimeout(r,300)); return document.querySelector('#verse').textContent", "ui": true}}}, {"map": "trayastrimsa", "name": "compare-after", "ref": "fix/heaven-2-sources", "query": "compare", "views": {"a": {"ui": true, "js": "[...document.querySelectorAll('#compare button')].find(b=>b.textContent==='A').click(); for(let i=0;i<200&&!window.__js.scene.viewer?.active;i++)await new Promise(r=>setTimeout(r,200)); return document.querySelector('#counter').textContent+' '+[...document.querySelector('#realm').options].map(o=>o.text)"}}}]}
