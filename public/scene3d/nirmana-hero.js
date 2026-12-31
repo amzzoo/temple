@@ -7,6 +7,9 @@ import { blossomMaterial } from './nirmana-material.js';
 
 export const WORK = ['nirmana-carve.js', 'carve'], REPLACES = ['trees', 'trees-under'], BOXES = [[0, 0, 0, .4, .6, .4]], MIRROR = ['wood', 'string'];
 
+// 远处那几棵的五种颜色（次序同 LEAVES）改成这样，换的时候不跳：instanceColor 的线性 RGB，可以大于 1（devbox 的 Chrome 实测，六个方向的平均，改后每一色都差不到 1%）
+export const FAR = [[1.239, 1.238, 1.222], [1.177, .956, .987], [1.229, 1.124, .821], [.946, 1.199, 1.307], [1.211, 1.018, .907]];
+
 function crowd(T, p, count, material) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2)); g.setAttribute('aKind', new T.BufferAttribute(p.kind, 4)); g.setIndex(new T.BufferAttribute(p.index, 1));
   const m = new T.InstancedMesh(g, material, count); m.boundingSphere = new T.Sphere(); m.count = 0; m.visible = false; return m;
