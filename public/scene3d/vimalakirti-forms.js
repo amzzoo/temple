@@ -1,115 +1,147 @@
-// 静山寺 · 维摩诘宅的构件（白模阶段：只有形体，颜色是占位）。尺寸从 shared/vimalakirti.js 读。
-// 宅院参考印度早期的砖房：砖墙、木柱、平屋顶和筒形顶、马蹄形的山面；是设计，依据和没查到的见 docs/sutra/places/vimalakirti.md。
+// 静山寺 · 维摩诘宅的构件。尺寸从 shared/vimalakirti.js 读，材质在 vimalakirti-look.js（每一点记着是砖、木、瓦……）。
+// 宅院外形参考印度早期浮雕里的城市楼阁【设计】：桑奇大塔北门《出城》、巴尔胡特阿阇世王柱上的宫室（docs/research/2026-12-paintings.md 第 16、17 条）：
+// 砖台、木柱、有栏楯的楼廊、筒形顶、马蹄形的山面和窗、脊上一排瓶形的顶饰。没有照描哪一幅；依据和没查到的见 docs/sutra/places/vimalakirti.md。
 import * as T from '../vendor/three.module.min.js';
-import { BED, COURT, DOOR, FLOOR, GATE, HOUSE, PORCH, POSTS, ROOM, SEATS, STREET, TREE, VAST, WELL, WING_POSTS } from '../shared/vimalakirti.js';
+import { BED, COURT, DOOR, FLOOR, GATE, HOUSE, JARS, PORCH, POSTS, ROOM, STREET, TREE, VAST, WELL, WING_POSTS } from '../shared/vimalakirti.js';
 import { Mould, reseed, rnd, span } from './naga-parts.js';
-import { dish } from './vimalakirti-grow.js';
+import { WINDOW, dish } from './vimalakirti-grow.js';
+import { STUFF } from './vimalakirti-look.js';
 
-const PI = Math.PI, BRICK = 0xb5714c, PLASTER = 0xd6c29a, WOOD = 0x7a4a2c, TILE = 0xa8623e, SAND = 0xcdb088, STONE = 0xc9b48f, GOLD = 0xd9a441, CLOTH = 0xe8e2d2, LEAF = 0x5d7a3a;
-const V = (x, y, z) => new T.Vector3(x, y, z), done = (m) => { const g = m.done(); g.deleteAttribute('mat'); return g; };
-const post = (m, x, z, y, h, r = .17) => m.ink(STONE).box(x - r * 1.7, y, z - r * 1.7, x + r * 1.7, y + .22, z + r * 1.7).ink(WOOD).lathe(x, z, [[r * 1.25, y + .22], [r * 1.25, y + .5], [r, y + .62], [r * .88, y + h - .55], [r * 1.35, y + h - .42], [r * 1.35, y + h - .28], [r, y + h - .2]], 8).box(x - .16, y + h - .24, z - .62, x + .16, y + h, z + .62);
-// 筒形顶：沿 x 或 z 走，两头是马蹄形的山面
-function vault(m, x0, x1, z0, z1, y, rise, along = 'z', n = 8) {
-  const [a0, a1, b0, b1] = along === 'z' ? [x0, x1, z0, z1] : [z0, z1, x0, x1], mid = (a0 + a1) / 2, r = (a1 - a0) / 2, P = (i, b, k = 1) => { const t = i / n * PI, u = mid - Math.cos(t) * r * k, h = y + Math.sin(t) ** .8 * rise * k; return along === 'z' ? [u, h, b] : [b, h, u]; }, N = (i) => { const t = i / n * PI, u = -Math.cos(t), h = Math.sin(t) + .15; return along === 'z' ? [u, h, 0] : [0, h, u]; };
-  m.ink(TILE); for (let i = 0; i < n; i++) m.quad(P(i, b0), P(i + 1, b0), P(i + 1, b1), P(i, b1), [N(i), N(i + 1), N(i + 1), N(i)]);
-  for (const [b, s] of [[b0, -1], [b1, 1]]) { const f = along === 'z' ? [0, 0, s] : [s, 0, 0], c = P(n / 2, b, 0); for (let i = 0; i < n; i++) { m.ink(PLASTER, .8).tri(c, P(i, b - s * .25, .8), P(i + 1, b - s * .25, .8), [f, f, f]).ink(WOOD).quad(P(i, b, .8), P(i + 1, b, .8), P(i + 1, b), P(i, b), [f, f, f, f]); } }
+const PI = Math.PI, V = (x, y, z) => new T.Vector3(x, y, z);
+const LOOK = { brick: [0xb06a45, 'brick', .92], pale: [0xc58a5e, 'brick', .92], plaster: [0xd9c39a, 'plaster', .95], mud: [0xc7a276, 'plaster', .95], wood: [0x6e4227, 'woodY', .7], woodx: [0x6e4227, 'woodX', .7], woodz: [0x6e4227, 'woodZ', .7], dark: [0x1c120c, 'plain', .95], tile: [0xa85a38, 'tile', .85], ridge: [0xb96a42, 'stone', .85], stone: [0xc3ae8a, 'stone', .85], sand: [0xc9a97d, 'sand', .97], leaf: [0x55752f, 'leaf', .8], bark: [0x6b5240, 'woodY', .9], cloth: [0xe9e0cc, 'cloth', .95], red: [0x8c3328, 'cloth', .95], blue: [0x2f4f66, 'cloth', .95], ochre: [0xb98646, 'cloth', .95], mat: [0xc2a468, 'mat', .9], pot: [0xa65c3a, 'stone', .8], gold: [0xe0a94a, 'gold', .35], flame: [0xffc46a, 'plain', 1, 6], ember: [0xffa040, 'plain', 1, 2.2] };
+class Clay extends Mould { of(name, k = 1) { const [c, kind, rough, glow = 0] = LOOK[name]; return this.ink(c, k).feel(STUFF[kind], rough, glow); }
+  // 倒了角的盒子：棱上有一道亮
+  slab(x0, y0, z0, x1, y1, z1, b = .025) { b = Math.min(b, (x1 - x0) * .3, (y1 - y0) * .3, (z1 - z0) * .3); const X = [x0, x1], Y = [y0, y1], Z = [z0, z1], q = (i, j, k, ax) => [X[i] + (ax === 0 ? 0 : i ? -b : b), Y[j] + (ax === 1 ? 0 : j ? -b : b), Z[k] + (ax === 2 ? 0 : k ? -b : b)], face = (p, n) => this.quad(...p, [n, n, n, n]);
+    for (const s of [0, 1]) { const d = s ? 1 : -1; face([q(s, 0, s ? 1 : 0, 0), q(s, 0, s ? 0 : 1, 0), q(s, 1, s ? 0 : 1, 0), q(s, 1, s ? 1 : 0, 0)], [d, 0, 0]); face([q(0, s, s ? 1 : 0, 1), q(1, s, s ? 1 : 0, 1), q(1, s, s ? 0 : 1, 1), q(0, s, s ? 0 : 1, 1)], [0, d, 0]); face([q(s ? 0 : 1, 0, s, 2), q(s ? 1 : 0, 0, s, 2), q(s ? 1 : 0, 1, s, 2), q(s ? 0 : 1, 1, s, 2)], [0, 0, d]);
+      for (const t of [0, 1]) { const e = t ? 1 : -1; this.quad(q(s, t, 0, 0), q(s, t, 1, 0), q(s, t, 1, 1), q(s, t, 0, 1), Array(4).fill([d, e, 0])); this.quad(q(s, 0, t, 0), q(s, 1, t, 0), q(s, 1, t, 2), q(s, 0, t, 2), Array(4).fill([d, 0, e])); this.quad(q(0, s, t, 1), q(1, s, t, 1), q(1, s, t, 2), q(0, s, t, 2), Array(4).fill([0, d, e])); } } return this; }
+  pot(x, z, y, k, name = 'pot') { return this.of(name, span(.85, 1.1)).lathe(x, z, [[.001, y], [.13 * k, y + .01], [.24 * k, y + .12 * k], [.31 * k, y + .28 * k], [.27 * k, y + .43 * k], [.13 * k, y + .54 * k], [.12 * k, y + .60 * k], [.18 * k, y + .66 * k], [.15 * k, y + .66 * k], [.10 * k, y + .58 * k]], 14); }
 }
-const parapet = (m, x0, x1, z0, z1, y, h = .6, t = .3) => m.ink(BRICK).box(x0, y, z0, x1, y + h, z0 + t).box(x0, y, z1 - t, x1, y + h, z1).box(x0, y, z0 + t, x0 + t, y + h, z1 - t).box(x1 - t, y, z0 + t, x1, y + h, z1 - t);
+// 瓶形的顶饰（脊上一排）
+const finial = (m, x, y, z, k = 1, n = 8) => m.of('ridge').lathe(x, z, [[.07 * k, y], [.05 * k, y + .08 * k], [.13 * k, y + .22 * k], [.11 * k, y + .34 * k], [.04 * k, y + .42 * k], [.06 * k, y + .48 * k], [.001, y + .66 * k]], n);
+// 柱：石础、八角木柱、钟形的柱头、托木
+function post(m, x, z, y, h, r = .17, low = false) { m.of('stone').slab(x - r * 1.8, y, z - r * 1.8, x + r * 1.8, y + .16, z + r * 1.8).lathe(x, z, [[r * 1.7, y + .16], [r * 1.75, y + .24], [r * 1.35, y + .33], [r * 1.15, y + .36]], 12); m.of('wood').lathe(x, z, [[r * 1.08, y + .36], [r, y + h * .5], [r * .88, y + h - .78]], 8); m.of('wood', 1.25).lathe(x, z, [[r * .95, y + h - .78], [r * 1.12, y + h - .74], [r * .95, y + h - .70]], 12).lathe(x, z, [[r * .9, y + h - .70], [r * 1.5, y + h - .62], [r * 1.72, y + h - .46], [r * 1.5, y + h - .36], [r * 1.1, y + h - .32]], low ? 10 : 16, low ? 0 : .06); m.slab(x - r * 1.5, y + h - .32, z - r * 1.5, x + r * 1.5, y + h - .22, z + r * 1.5).of('woodz').slab(x - r, y + h - .22, z - .62, x + r, y + h, z + .62, .05); }
+// 筒形顶：沿 x 或 z 走；两头是马蹄形的山面，脊上一排瓶饰
+function vault(m, x0, x1, z0, z1, y, rise, along = 'z', n = 10, tops = true) {
+  const [a0, a1, b0, b1] = along === 'z' ? [x0, x1, z0, z1] : [z0, z1, x0, x1], mid = (a0 + a1) / 2, r = (a1 - a0) / 2, W = (u, h, b) => (along === 'z' ? [u, h, b] : [b, h, u]), P = (i, b, k = 1, d = 0) => { const t = i / n * PI, w = 1 + .10 * Math.sin(t) ** 4 * Math.sin(2 * t) ** 2, u = mid - Math.cos(t) * (r * k + d) * w; return W(u, y + (Math.sin(t) ** .82 + .12 * Math.max(0, Math.sin(t) - .9) * 10 * .35) * (rise * k + d), b); }, N = (i) => { const t = i / n * PI; return W(-Math.cos(t), Math.sin(t) + .12, 0); };
+  m.of('tile'); for (let i = 0; i < n; i++) m.quad(P(i, b0), P(i + 1, b0), P(i + 1, b1), P(i, b1), [N(i), N(i + 1), N(i + 1), N(i)]);
+  for (const [b, s] of [[b0, -1], [b1, 1]]) { const f = W(0, 0, s), c = P(n / 2, b - s * .3, 0), out = b + s * .10; for (let i = 0; i < n; i++) { // 山面：里面退进去，一圈厚的拱边，檩头露出来
+      m.of('dark', 2.4).tri(c, P(i, b - s * .3, .82), P(i + 1, b - s * .3, .82), [f, f, f]); m.of('wood').quad(P(i, out, .80), P(i + 1, out, .80), P(i + 1, out, 1, .06), P(i, out, 1, .06), [f, f, f, f]); const q = N(i).map((v) => -v); m.quad(P(i, b - s * .3, .80), P(i + 1, b - s * .3, .80), P(i + 1, out, .80), P(i, out, .80), [q, q, q, q]); m.of('ridge').quad(P(i, b - s * .2, 1, .06), P(i + 1, b - s * .2, 1, .06), P(i + 1, out, 1, .06), P(i, out, 1, .06), [N(i), N(i + 1), N(i + 1), N(i)]); }
+    if (n >= 10) for (let i = 1; i < n; i++) { const p = P(i, b, .88), g = .055; m.of('woodx', 1.3).box(...p.map((v, k) => v - (k === 1 || along === 'z' ? g : g * 2)), ...p.map((v, k) => v + (k === 1 || along === 'x' && k !== 0 ? g : g * 2))); }
+    m.of('wood', .8); const bar = r * .55; for (let k = -1; k <= 1; k++) { const u = mid + k * bar * .6, h = rise * (.62 - .16 * Math.abs(k)), A = W(u - .04, y, b - s * .22), B = W(u + .04, y + h, b - s * .14); m.box(Math.min(A[0], B[0]), y, Math.min(A[2], B[2]), Math.max(A[0], B[0]), y + h, Math.max(A[2], B[2])); } }
+  if (tops) { const L = b1 - b0, k = Math.max(2, Math.round(L / 1.1)), top = P(n / 2, 0)[1]; for (let i = 0; i <= k; i++) { const p = W(mid, 0, b0 + L * (.04 + .92 * i / k)); finial(m, p[0], top - .03, p[2], .9, n >= 10 ? 8 : 5); } }
+}
+// 栏楯：方柱、三道横木、一道压顶
+function rail(m, a, b, y, h = .82) { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), along = Math.abs(dx) > Math.abs(dz), n = Math.max(1, Math.round(L / .72)); m.of(along ? 'woodx' : 'woodz', 1.15); const bar = (y0, y1, t) => m.slab(Math.min(a[0], b[0]) - (along ? 0 : t), y0, Math.min(a[1], b[1]) - (along ? t : 0), Math.max(a[0], b[0]) + (along ? 0 : t), y1, Math.max(a[1], b[1]) + (along ? t : 0), .015); for (let i = 0; i < 3; i++) bar(y + .16 + i * .2, y + .27 + i * .2, .035); bar(y + h - .12, y + h, .085); for (let i = 0; i <= n; i++) { const x = a[0] + dx * i / n, z = a[1] + dz * i / n; m.of('wood', 1.1).slab(x - .06, y, z - .06, x + .06, y + h - .11, z + .06, .015); } }
+// 马蹄形的窗：u 沿着墙，面朝 f（±1 沿 x，±2 沿 z）
+function gavaksha(m, x, y, z, face, w = .5, n = 10) { const ax = Math.abs(face) === 1, s = Math.sign(face), P = (u, v, o) => (ax ? [x + s * o, y + v, z + u] : [x + u, y + v, z + s * o]), f = ax ? [s, 0, 0] : [0, 0, s], at = (i, k, o) => { const t = -.32 + (PI + .64) * i / n; return P(-Math.cos(t) * w * k, w * .55 + Math.sin(t) * w * k + (Math.sin(t) > .95 ? .14 * w * k : 0), o); }; m.of('dark'); for (let i = 0; i < n; i++) m.tri(P(0, w * .5, .02), at(i, .8, .02), at(i + 1, .8, .02), [f, f, f]); m.of('wood', 1.1); for (let i = 0; i < n; i++) { m.quad(at(i, .78, .02), at(i + 1, .78, .02), at(i + 1, .8, .13), at(i, .8, .13)); m.quad(at(i, .8, .13), at(i + 1, .8, .13), at(i + 1, 1.05, .10), at(i, 1.05, .10), [f, f, f, f]); m.quad(at(i, 1.05, .10), at(i + 1, 1.05, .10), at(i + 1, 1.05, 0), at(i, 1.05, 0)); } for (const u of [-.4, 0, .4]) { const a = P(u * w - .025, w * .2, .03), b = P(u * w + .025, w * 1.25, .07); m.box(...a.map((v, i) => Math.min(v, b[i])), ...a.map((v, i) => Math.max(v, b[i]))); } }
+// 门窗：木框、门板
+function opening(m, x, z, y, w, h, face, door = true) { const s = Math.sign(face), ax = Math.abs(face) === 1, box = (u0, v0, o0, u1, v1, o1) => { const a = ax ? [x + s * o0, y + v0, z + u0] : [x + u0, y + v0, z + s * o0], b = ax ? [x + s * o1, y + v1, z + u1] : [x + u1, y + v1, z + s * o1]; m.slab(...a.map((v, i) => Math.min(v, b[i])), ...a.map((v, i) => Math.max(v, b[i])), .015); }; m.of('dark'); box(-w, 0, .0, w, h, .02); m.of('wood', door ? .75 : .6); if (door) for (const k of [-1, 1]) box(k > 0 ? .015 : -w + .02, .02, .02, k > 0 ? w - .02 : -.015, h - .02, .06); else for (let i = -2; i <= 2; i++) box(i * w * .36 - .025, 0, .02, i * w * .36 + .025, h, .06); m.of('wood', 1.1); box(-w - .13, -.02, .0, -w, h, .12); box(w, -.02, 0, w + .13, h, .12); m.of(ax ? 'woodz' : 'woodx', 1.1); box(-w - .28, h, 0, w + .28, h + .15, .15); if (!door) box(-w - .2, -.14, 0, w + .2, 0, .16); }
+const parapet = (m, x0, x1, z0, z1, y, h = .5, t = .3) => m.of('brick').slab(x0, y, z0, x1, y + h, z0 + t).slab(x0, y, z1 - t, x1, y + h, z1).slab(x0, y, z0 + t, x0 + t, y + h, z1 - t).slab(x1 - t, y, z0 + t, x1, y + h, z1 - t);
+const eave = (m, x0, x1, z0, z1, y, low) => { m.of('tile').slab(x0, y, z0, x1, y + .2, z1, .06); if (!low) { m.of('woodx', 1.1); for (let z = z0 + .3; z < z1 - .1; z += .62) m.box(x0 - .10, y - .12, z - .055, x0 + .3, y, z + .055); } };
 
 // 街、门楼、院子、两厢、廊
 export function court(low) {
-  const m = new Mould(), c = COURT, g = GATE, p = PORCH, L = low ? 6 : 10; reseed(475);
-  m.ink(SAND).quad([-90, 0, 90], [9, 0, 90], [9, 0, -90], [-90, 0, -90]); m.ink(BRICK, .85).quad([c.x0, .012, 1.1], [p.x0 - p.step, .012, 1.1], [p.x0 - p.step, .012, -1.1], [c.x0, .012, -1.1]);
+  const m = new Clay(), c = COURT, g = GATE, p = PORCH, L = low ? 6 : 12; reseed(475);
+  m.of('sand').quad([-90, 0, 90], [9, 0, 90], [9, 0, -90], [-90, 0, -90]); m.of('pale', .92).box(c.x0, 0, -1.15, p.x0 - p.step, .035, 1.15, false);
   for (const s of [-1, 1]) {
-    const z = (a, b) => [Math.min(s * a, s * b), Math.max(s * a, s * b)], bar = (x0, y0, a, x1, y1, b) => { const [z0, z1] = z(a, b); m.box(x0, y0, z0, x1, y1, z1); };
-    m.ink(BRICK); bar(g.x0, 0, g.half, g.x1, g.high - 1.5, g.half + 1.7); bar(-25.7, 0, g.half + 1.7, -25.1, 3, STREET.half + 6); m.ink(STONE); bar(-25.85, 3, g.half + 1.7, -24.95, 3.22, STREET.half + 6);
+    const z = (a, b) => [Math.min(s * a, s * b), Math.max(s * a, s * b)], bar = (x0, y0, a, x1, y1, b, r) => { const [z0, z1] = z(a, b); m.slab(x0, y0, z0, x1, y1, z1, r); };
+    m.of('stone'); bar(g.x0 - .06, 0, g.half - .04, g.x1 + .06, .5, g.half + 1.76); m.of('brick'); bar(g.x0, .5, g.half, g.x1, g.high - 1.5, g.half + 1.7); bar(-25.7, 0, g.half + 1.7, -25.1, 3, STREET.half + 6); m.of('stone'); bar(-25.88, 3, g.half + 1.7, -24.92, 3.14, STREET.half + 6, .04); m.of('tile'); bar(-25.75, 3.14, g.half + 1.7, -25.05, 3.3, STREET.half + 6, .09); gavaksha(m, g.x0, 2.15, s * (g.half + .85), -1, .42, L); gavaksha(m, g.x1, 2.15, s * (g.half + .85), 1, .42, L);
     // 厢：一排房间，前面一条廊
-    m.ink(PLASTER); bar(c.x0, 0, 11.7, c.x1 - 1.2, 3.3, c.wing + 1.6); m.ink(BRICK); bar(c.x0, 0, c.half, c.x1 - 1.2, .3, 11.7); m.ink(WOOD); bar(c.x0, 3.05, 10.15, c.x1 - 1.2, 3.3, 10.45); m.ink(TILE); bar(c.x0 - .1, 3.3, 9.8, c.x1 - 1.1, 3.55, c.wing + 1.8);
-    for (let x = c.x0 + 2; x < c.x1 - 2.4; x += 4) { m.ink(WOOD, .45); bar(x, .3, 11.62, x + 1, 2.3, 11.72); m.ink(WOOD); bar(x - .12, .3, 11.58, x, 2.42, 11.7); bar(x + 1, .3, 11.58, x + 1.12, 2.42, 11.7); bar(x - .3, 2.3, 11.55, x + 1.3, 2.5, 11.7); }
-    vault(m, -19, -10, ...z(11.4, 15), 3.55, 1.7, 'x', L); // 厢顶一段筒形顶
+    m.of('plaster'); bar(c.x0, .3, 11.7, c.x1 - 1.2, 3.3, c.wing + 1.6); m.of('brick'); bar(c.x0, 0, c.half, c.x1 - 1.2, .3, 11.7, .03); m.of('woodx'); bar(c.x0, 3.05, 10.15, c.x1 - 1.2, 3.3, 10.45, .03); m.of('tile'); bar(c.x0 - .1, 3.3, 9.7, c.x1 - 1.1, 3.52, c.wing + 1.8, .06);
+    if (!low) { m.of('woodz', 1.1); for (let x = c.x0 + .4; x < c.x1 - 1.3; x += .8) bar(x - .055, 3.18, 9.62, x + .055, 3.3, 10.2, .012); }
+    for (let x = c.x0 + 2; x < c.x1 - 2.4; x += 4) opening(m, x + .5, s * 11.7, .3, .52, 2.05, -s * 2); for (let x = c.x0 + 4; x < c.x1 - 3; x += 4) opening(m, x + .5, s * 11.7, 1.25, .34, .8, -s * 2, false);
+    m.of('mud'); bar(-19, 3.52, 11.2, -10, 5.4, 14.8); for (const x of [-17.6, -14.5, -11.4]) gavaksha(m, x, 3.95, s * 11.2, -s * 2, .46, L); m.of('woodx'); bar(-19.3, 5.35, 10.9, -9.7, 5.55, 15, .04); rail(m, [-19, s * 10.5], [-10, s * 10.5], 3.52); vault(m, -19.4, -9.6, ...z(10.9, 15), 5.55, 1.6, 'x', L);
   }
-  for (const q of WING_POSTS) post(m, q.x, q.z, .3, 2.78, .13);
-  m.ink(WOOD).box(g.x0, 3.35, -g.half, g.x1, 3.75, g.half).ink(BRICK).box(g.x0, 3.9, -g.half - 1.7, g.x1, 4.15, g.half + 1.7); vault(m, g.x0 - .3, g.x1 + .3, -3.6, 3.6, 4.15, 1.5, 'x', L);
+  for (const q of WING_POSTS) post(m, q.x, q.z, .3, 2.78, .13, low);
+  // 门楼：两层，楼廊有栏楯，筒形顶
+  m.of('woodz').slab(g.x0 - .05, 3.35, -g.half - .5, g.x0 + .4, 3.75, g.half + .5, .04).slab(g.x1 - .4, 3.35, -g.half - .5, g.x1 + .05, 3.75, g.half + .5, .04); m.of('woodx'); for (let i = -3; i <= 3; i++) m.box(g.x0, 3.55, i * .5 - .07, g.x1, 3.75, i * .5 + .07); m.of('brick').slab(g.x0 - .3, 3.75, -g.half - 2, g.x1 + .3, 4.05, g.half + 2, .05); for (const x of [g.x0 - .18, g.x1 + .18]) rail(m, [x, -g.half - 1.85], [x, g.half + 1.85], 4.05); m.of('plaster').slab(g.x0 + .45, 4.05, -g.half - 1.3, g.x1 - .45, 5.9, g.half + 1.3); for (const z of [-1.8, 0, 1.8]) { gavaksha(m, g.x0 + .45, 4.55, z, -1, .5, L); gavaksha(m, g.x1 - .45, 4.55, z, 1, .5, L); } for (const z of [-3.2, -1, 1, 3.2]) for (const x of [g.x0 - .1, g.x1 + .1]) m.of('wood').lathe(x, z, [[.08, 4.05], [.065, 5.2], [.12, 5.5], [.07, 5.7], [.07, 5.95]], 8); m.of('woodz').slab(g.x0 - .3, 5.9, -g.half - 2, g.x1 + .3, 6.05, g.half + 2, .03); vault(m, g.x0 - .35, g.x1 + .35, -3.7, 3.7, 6.05, 1.75, 'z', L);
   // 台基、踏步、廊
-  m.ink(BRICK).box(p.x0, 0, -p.half, -ROOM.wall, FLOOR, p.half); for (let i = 0; i < p.steps; i++) m.ink(STONE).box(p.x0 - p.step + i * p.step / p.steps, 0, -p.way, p.x0, FLOOR * (i + 1) / p.steps, p.way);
-  for (const q of POSTS) post(m, q.x, q.z, FLOOR, p.high - .5, .17); m.ink(WOOD).box(p.x0 + .15, p.high - .06, -p.half, p.x0 + .55, p.high + .24, p.half).ink(TILE).box(p.x0 - .25, p.high + .24, -p.half - .25, -ROOM.wall, p.high + .46, p.half + .25);
-  // 井、树、陶罐
-  m.ink(BRICK).lathe(WELL.x, WELL.z, [[WELL.r, 0], [WELL.r, .7], [WELL.r + .08, .74], [WELL.r + .08, .86], [WELL.r - .22, .86], [WELL.r - .22, .1]], L + 4); for (const [x, z, k] of [[-13.9, 7.4, 1], [-13.3, 6.7, .8], [-4.9, 8.4, 1.1], [-5.6, 9, .8]]) m.ink(TILE).lathe(x, z, [[.12 * k, 0], [.3 * k, .24 * k], [.28 * k, .42 * k], [.12 * k, .56 * k], [.17 * k, .64 * k]], 9);
-  m.ink(BRICK).lathe(TREE.x, TREE.z, [[1.05, 0], [1.05, .45], [.8, .5], [.3, .5]], L); m.ink(WOOD).tube([V(TREE.x, .4, TREE.z), V(TREE.x + .1, 2, TREE.z), V(TREE.x - .15, 3.6, TREE.z + .1)], [.34, .24, .18], 7);
-  for (let i = 0; i < (low ? 9 : 16); i++) { const a = i * 2.4, r = .5 + 1.9 * Math.sqrt(i / 16); m.ink(LEAF, span(.8, 1.15)).ball(TREE.x + Math.cos(a) * r, 4.6 + 1.5 * (1 - i / 16) + rnd() * .5, TREE.z + Math.sin(a) * r, span(.8, 1.25), 7, .75); }
-  return done(m);
+  m.of('brick').slab(p.x0, 0, -p.half, -ROOM.wall, FLOOR - .07, p.half).of('stone').slab(p.x0 - .05, FLOOR - .07, -p.half - .05, -ROOM.wall, FLOOR, p.half + .05, .02); for (let i = 0; i < p.steps; i++) m.of('stone').slab(p.x0 - p.step + i * p.step / p.steps, 0, -p.way, p.x0, FLOOR * (i + 1) / p.steps - (i === p.steps - 1 ? .004 : 0), p.way, .02); for (const s of [-1, 1]) m.of('stone').slab(p.x0 - p.step - .1, 0, s > 0 ? p.way : -p.way - .28, p.x0, .34, s > 0 ? p.way + .28 : -p.way, .05);
+  for (const q of POSTS) post(m, q.x, q.z, FLOOR, p.high - .5, .17, low); m.of('woodz').slab(p.x0 + .12, p.high - .06, -p.half, p.x0 + .58, p.high + .2, p.half, .04); m.of('woodx'); for (let z = -p.half + .3; z < p.half; z += low ? 1.2 : .6) m.box(p.x0 - .2, p.high + .1, z - .06, -ROOM.wall, p.high + .24, z + .06); eave(m, p.x0 - .3, -ROOM.wall, -p.half - .3, p.half + .3, p.high + .24, true); rail(m, [p.x0 + .35, 1.9], [p.x0 + .35, p.half - .4], FLOOR, .62); rail(m, [p.x0 + .35, -p.half + .4], [p.x0 + .35, -1.9], FLOOR, .62);
+  // 井、树、陶罐、晒着的布
+  m.of('brick').lathe(WELL.x, WELL.z, [[WELL.r, 0], [WELL.r, .66]], L + 8).of('stone').lathe(WELL.x, WELL.z, [[WELL.r + .04, .66], [WELL.r + .09, .70], [WELL.r + .09, .82], [WELL.r + .03, .86], [WELL.r - .2, .86], [WELL.r - .22, .8]], L + 8).of('dark').lathe(WELL.x, WELL.z, [[WELL.r - .22, .8], [WELL.r - .22, .25], [.001, .25]], L + 8); for (const k of [-1, 1]) m.of('wood').slab(WELL.x + k * .8 - .06, .8, WELL.z - .06, WELL.x + k * .8 + .06, 2.2, WELL.z + .06); m.of('woodx').slab(WELL.x - 1, 2.12, WELL.z - .07, WELL.x + 1, 2.26, WELL.z + .07); m.of('mat').tube([V(WELL.x, 2.1, WELL.z), V(WELL.x, .5, WELL.z)], [.014, .014], 5);
+  for (const [i, q] of JARS.entries()) { m.pot(q.x - .3, q.z + .35, i ? 0 : 0, 1.05); m.pot(q.x + .3, q.z - .3, 0, .82); m.pot(q.x + .36, q.z + .42, 0, .55); }
+  m.of('brick').lathe(TREE.x, TREE.z, [[1.05, 0], [1.05, .42]], L + 6).of('stone').lathe(TREE.x, TREE.z, [[1.1, .42], [1.1, .5], [.3, .5]], L + 6); m.of('bark').tube([V(TREE.x, .4, TREE.z), V(TREE.x + .1, 1.6, TREE.z), V(TREE.x - .05, 2.8, TREE.z + .1), V(TREE.x + .1, 4.2, TREE.z)], [.38, .25, .2, .12], 9); for (let i = 0; i < 6; i++) { const a = i * 1.05, y = 2.4 + (i % 3) * .4; m.tube([V(TREE.x, y, TREE.z), V(TREE.x + Math.cos(a) * .8, y + .8, TREE.z + Math.sin(a) * .8), V(TREE.x + Math.cos(a) * 1.8, y + 1.3, TREE.z + Math.sin(a) * 1.8)], [.12, .08, .03], 6); }
+  for (let i = 0, n = low ? 420 : 1100; i < n; i++) { const a = rnd() * PI * 2, b = Math.acos(2 * rnd() - 1), q = Math.floor(rnd() * 9), qa = q * 2.4, qr = q ? 1.5 : 0, R = span(.75, 1.25), n0 = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)], o = [TREE.x + Math.cos(qa) * qr + n0[0] * R, 4.35 + (q % 3) * .5 + (q ? 0 : .7) + n0[1] * R * .75, TREE.z + Math.sin(qa) * qr + n0[2] * R], t = rnd() * 6.28, w = span(.13, .24), u = [Math.cos(t) * w, span(-.08, .08), Math.sin(t) * w], v = [-Math.sin(t) * w * .5, span(.02, .1), Math.cos(t) * w * .5], nn = [n0[0] * .8, n0[1] * .8 + .5, n0[2] * .8]; m.of('leaf', span(.7, 1.25) * (.72 + .28 * n0[1])).quad([o[0] - u[0], o[1] - u[1], o[2] - u[2]], [o[0] + v[0], o[1] + v[1], o[2] + v[2]], [o[0] + u[0], o[1] + u[1], o[2] + u[2]], [o[0] - v[0], o[1] - v[1], o[2] - v[2]], [nn, nn, nn, nn]); }
+  return m.done();
 }
-// 宅的外壳：人在室里时整个不画（室里看到的西墙由 chamber 画）
+// 宅的外壳：人在室里时整个不画（室里看到的西墙由 westWall 画）
 export function shell(low) {
-  const m = new Mould(), h = HOUSE, w = ROOM.wall, d = DOOR, top = FLOOR + h.high; m.ink(PLASTER);
-  for (const s of [-1, 1]) m.box(-w, 0, Math.min(s * d.half, s * h.half), 0, top, Math.max(s * d.half, s * h.half)).box(0, 0, Math.min(s * (ROOM.half + .1), s * h.half), h.x1, top, Math.max(s * (ROOM.half + .1), s * h.half));
-  m.box(-w, FLOOR + d.high, -d.half, 0, top, d.half).box(ROOM.long + .1, 0, -ROOM.half - .1, h.x1, top, ROOM.half + .1).box(0, FLOOR + ROOM.high + .12, -ROOM.half - .1, h.x1, top, ROOM.half + .1);
-  for (const z of [-7.6, 7.6]) m.ink(WOOD, .45).box(-w - .05, FLOOR + 1.2, z - .5, -w + .01, FLOOR + 2.2, z + .5).ink(WOOD).box(-w - .1, FLOOR + 1.08, z - .62, -w, FLOOR + 1.2, z + .62).box(-w - .1, FLOOR + 2.2, z - .62, -w, FLOOR + 2.32, z + .62);
-  for (const s of [-1, 1]) m.box(-w - .08, FLOOR, Math.min(s * d.half, s * (d.half + .16)), -w, FLOOR + d.high + .16, Math.max(s * d.half, s * (d.half + .16))); m.box(-w - .08, FLOOR + d.high, -d.half, -w, FLOOR + d.high + .16, d.half);
-  m.ink(TILE).box(-w - .3, top, -h.half - .3, h.x1 + .3, top + .2, h.half + .3); parapet(m, -w, h.x1, -h.half, h.half, top + .2);
-  m.ink(PLASTER).box(1.4, top + .2, -4.6, 6.4, top + 2.7, 4.6); for (const z of [-3, 0, 3]) m.ink(WOOD, .45).box(1.34, top + .9, z - .55, 1.41, top + 2.1, z + .55); vault(m, 1, 6.8, -5, 5, top + 2.7, 2.1, 'z', low ? 6 : 12); // 楼上：楼阁，筒形顶
-  return done(m);
+  const m = new Clay(), h = HOUSE, w = ROOM.wall, d = DOOR, top = FLOOR + h.high, L = low ? 6 : 12;
+  for (const s of [-1, 1]) m.of('plaster').slab(-w, 0, Math.min(s * d.half, s * h.half), 0, top, Math.max(s * d.half, s * h.half), .01).box(0, 0, Math.min(s * (ROOM.half + .1), s * h.half), h.x1, top, Math.max(s * (ROOM.half + .1), s * h.half)).of('brick').slab(-w - .06, FLOOR, Math.min(s * (d.half + .2), s * h.half), -w, FLOOR + .5, Math.max(s * (d.half + .2), s * h.half));
+  m.of('plaster').box(-w, FLOOR + d.high, -d.half, 0, top, d.half).box(ROOM.long + .1, 0, -ROOM.half - .1, h.x1, top, ROOM.half + .1).box(0, FLOOR + ROOM.high + .12, -ROOM.half - .1, h.x1, top, ROOM.half + .1);
+  for (const z of [-7.7, 7.7]) opening(m, -w, z, FLOOR + 1.1, .5, 1.05, -1, false); for (const z of [-4.4, 4.4]) opening(m, -w, z, FLOOR + 1.1, .42, 1.0, -1, false);
+  for (const s of [-1, 1]) m.of('wood').slab(-w - .12, FLOOR, Math.min(s * d.half, s * (d.half + .18)), .02, FLOOR + d.high + .02, Math.max(s * d.half, s * (d.half + .18))); m.of('woodz').slab(-w - .14, FLOOR + d.high, -d.half - .34, .02, FLOOR + d.high + .2, d.half + .34); gavaksha(m, -w, FLOOR + d.high + .42, 0, -1, .42, L);
+  eave(m, -w - .45, h.x1 + .3, -h.half - .3, h.half + .3, top, low); rail(m, [-w - .2, -h.half], [-w - .2, h.half], top + .2); rail(m, [-w - .2, -h.half], [h.x1, -h.half], top + .2); rail(m, [-w - .2, h.half], [h.x1, h.half], top + .2);
+  // 楼上：楼阁两层，前面一排柱，筒形顶
+  m.of('mud').slab(1.8, top + .2, -4.8, 6.6, top + 2.7, 4.8); for (const z of [-3.4, -1.15, 1.15, 3.4]) gavaksha(m, 1.8, top + .75, z, -1, .55, L); for (const z of [-4.9, -2.3, 0, 2.3, 4.9]) m.of('wood').lathe(.75, z, [[.11, top + .2], [.09, top + 1.9], [.17, top + 2.25], [.09, top + 2.4], [.09, top + 2.7]], 8); m.of('tile').slab(.3, top + 2.7, -5.4, 7.1, top + 2.9, 5.4, .06); rail(m, [.6, -5.1], [.6, 5.1], top + 2.9, .6); m.of('plaster').slab(2.4, top + 2.9, -3.4, 6.2, top + 4.6, 3.4); for (const z of [-2, 0, 2]) gavaksha(m, 2.4, top + 3.35, z, -1, .46, L); m.of('woodz').slab(1.9, top + 4.55, -3.8, 6.7, top + 4.75, 3.8, .04); vault(m, 1.6, 6.9, -4.1, 4.1, top + 4.75, 2.7, 'x', low ? 8 : 16);
+  return m.done();
 }
 // 城里别的房子：远处一层
 export function city(low) {
-  const m = new Mould(); reseed(2087);
-  for (let i = 0; i < 46; i++) { const side = i % 3, x = side === 0 ? span(-62, -42) : span(-60, 0), z = side === 0 ? span(-48, 48) : (side === 1 ? 1 : -1) * span(22, 58), w = span(3, 5.5), d = span(3, 6), h = span(3.2, 7.4); if (x > -37 && Math.abs(z) - d < 19) continue; m.ink([PLASTER, BRICK, SAND][i % 3], span(.85, 1.05)).box(x - w, 0, z - d, x + w, h, z + d, false); if (i % 2) vault(m, x - w - .2, x + w + .2, z - d, z + d, h, w * .5, 'z', low ? 5 : 8); else parapet(m, x - w, x + w, z - d, z + d, h, .6); for (let k = -1; k < 2; k += 2) m.ink(WOOD, .5).box(x + w - .02, h * .45, z + k * d * .45 - .5, x + w + .05, h * .45 + 1.3, z + k * d * .45 + .5); }
-  return done(m);
+  const m = new Clay(), L = low ? 5 : 8; reseed(2087);
+  for (let i = 0; i < 46; i++) { const side = i % 3, x = side === 0 ? span(-64, -45) : span(-60, 0), z = side === 0 ? span(-48, 48) : (side === 1 ? 1 : -1) * span(23, 58), w = span(3, 5), d = span(3, 5.5), h = span(3.2, 6.4); if (x + w > -38 && Math.abs(z) - d < 19) continue; m.of(['plaster', 'brick', 'mud', 'pale'][i % 4], span(.82, 1.05)).box(x - w, 0, z - d, x + w, h, z + d, false); const f = side === 0 ? 1 : 0, at = (k) => (f ? [x + w, z + k * d * .55] : [x + k * w * .55, z - Math.sign(z) * d]), face = f ? 1 : -Math.sign(z) * 2;
+    for (const k of [-1, 0, 1]) { const [a, b] = at(k); if (k) gavaksha(m, a, h * .52, b, face, .55, L); else opening(m, a, b, 0, .55, 2.1, face); }
+    m.of('tile').slab(x - w - .25, h, z - d - .25, x + w + .25, h + .18, z + d + .25, .05); if (i % 3 !== 1) vault(m, x - w * .8, x + w * .8, z - d * .92, z + d * .92, h + .18, w * .55, 'z', L); else { parapet(m, x - w, x + w, z - d, z + d, h + .18, .5); m.of('mud').box(x - w * .4, h, z - d * .4, x + w * .5, h + 2, z + d * .4); vault(m, x - w * .5, x + w * .6, z - d * .5, z + d * .5, h + 2, 1.2, 'x', L); } }
+  for (let i = 0; i < 9; i++) { const x = span(-62, -4), z = (i % 2 ? 1 : -1) * span(20, 34); if (x < -37 && Math.abs(z) < 17) continue; m.of('bark').tube([V(x, 0, z), V(x + .3, 4, z), V(x + .1, 7.4, z + .2)], [.24, .17, .13], 6); for (let k = 0; k < 11; k++) { const a = k * .571 * 2, c = Math.cos(a), s = Math.sin(a), y = 7.4; for (let j = 0; j < 3; j++) { const r0 = j * .8, r1 = r0 + .8, y0 = y + .55 * Math.sin(j * .9) - j * j * .16, y1 = y + .55 * Math.sin((j + 1) * .9) - (j + 1) ** 2 * .16, w = [.12, .34, .3, .04]; m.of('leaf', .8 + .1 * j).quad([x + c * r0 - s * w[j], y0 - .1, z + .2 + s * r0 + c * w[j]], [x + c * r0 + s * w[j], y0 - .1, z + .2 + s * r0 - c * w[j]], [x + c * r1 + s * w[j + 1], y1 - .1, z + .2 + s * r1 - c * w[j + 1]], [x + c * r1 - s * w[j + 1], y1 - .1, z + .2 + s * r1 + c * w[j + 1]], Array(4).fill([c * .3, 1, s * .3])); } } } // 几棵棕榈
+  return m.done();
 }
 
-// ---- 室：四面墙、天花、窗。同一间，只是大小变；门和门墙的厚不变 ----
-export function chamber() { // 位置每次由 fit(o) 重写
-  const g = new T.BufferGeometry(), n = 6 * 40, p = new Float32Array(n * 3), q = new Float32Array(n * 3), c = new Float32Array(n * 3); for (const [k, a] of [['position', p], ['normal', q], ['color', c]]) g.setAttribute(k, new T.BufferAttribute(a, 3)); g.boundingSphere = new T.Sphere(V(0, 0, 0), 2000);
-  const wall = new T.Color(PLASTER), beam = new T.Color(WOOD), glow = new T.Color(0xfff1c8);
-  g.fit = (o) => {
-    let i = 0; const quad = (a, b, d, e, nn, col, k = 1) => { for (const v of [a, b, d, a, d, e]) { p.set(v, i * 3); q.set(nn, i * 3); c.set([col.r * k, col.g * k, col.b * k], i * 3); i++; } };
-    const L = o.long, W = o.half, y0 = FLOOR, top = y0 + o.high, D = DOOR, dt = y0 + D.high, t = -ROOM.wall, wy = y0 + o.wy, a = wy - o.wh, b = wy + o.wh, low = y0 - 1;
-    const E = [-1, 0, 0]; quad([L, low, -W], [L, low, W], [L, a, W], [L, a, -W], E, wall); quad([L, b, -W], [L, b, W], [L, top, W], [L, top, -W], E, wall); quad([L, a, -W], [L, a, -o.wz], [L, b, -o.wz], [L, b, -W], E, wall); quad([L, a, o.wz], [L, a, W], [L, b, W], [L, b, o.wz], E, wall); quad([L + .01, a, -o.wz], [L + .01, a, o.wz], [L + .01, b, o.wz], [L + .01, b, -o.wz], E, glow, 2.4);
-    quad([0, low, W], [L, low, W], [L, top, W], [0, top, W], [0, 0, -1], wall); quad([0, low, -W], [L, low, -W], [L, top, -W], [0, top, -W], [0, 0, 1], wall); quad([0, top, -W], [L, top, -W], [L, top, W], [0, top, W], [0, -1, 0], wall, .8);
-    const w = [1, 0, 0]; quad([0, low, -W], [0, low, -D.half], [0, top, -D.half], [0, top, -W], w, wall); quad([0, low, D.half], [0, low, W], [0, top, W], [0, top, D.half], w, wall); quad([0, dt, -D.half], [0, dt, D.half], [0, top, D.half], [0, top, -D.half], w, wall);
-    for (const s of [-1, 1]) quad([t, y0, s * D.half], [0, y0, s * D.half], [0, dt, s * D.half], [t, dt, s * D.half], [0, 0, -s], beam); quad([t, dt, -D.half], [0, dt, -D.half], [0, dt, D.half], [t, dt, D.half], [0, -1, 0], beam);
-    const r = o.high * .035; for (let k = 1; k < 8; k++) { const x = L * k / 8; quad([x - r, top - r * 2, -W], [x + r, top - r * 2, -W], [x + r, top - r * 2, W], [x - r, top - r * 2, W], [0, -1, 0], beam); quad([x - r, top, -W], [x - r, top - r * 2, -W], [x - r, top - r * 2, W], [x - r, top, W], [-1, 0, 0], beam); } // 天花七根梁
-    g.setDrawRange(0, i); for (const k of ['position', 'normal', 'color']) g.attributes[k].needsUpdate = true;
-  };
-  return g;
+// ---- 室：照小室的样子做一次，着色器照现在多大放大；南、北、东三面墙，天花，梁，椽，窗 ----
+export function chamber(low) {
+  const m = new Clay(), L = ROOM.long, W = ROOM.half, y0 = FLOOR, top = y0 + ROOM.high, w = WINDOW, a = y0 + w.y - w.h, b = y0 + w.y + w.h, low0 = y0 - .02;
+  m.of('plaster', .86); const E = Array(4).fill([-1, 0, 0]);
+  m.quad([L, low0, -W], [L, low0, W], [L, a, W], [L, a, -W], E).quad([L, b, -W], [L, b, W], [L, top, W], [L, top, -W], E).quad([L, a, -W], [L, a, -w.z], [L, b, -w.z], [L, b, -W], E).quad([L, a, w.z], [L, a, W], [L, b, W], [L, b, w.z], E);
+  for (const s of [-1, 1]) m.quad([0, low0, s * W], [L, low0, s * W], [L, top, s * W], [0, top, s * W], Array(4).fill([0, 0, -s]));
+  // 墙脚一道旧砖，墙腰一条木板，柱
+  for (const s of [-1, 1]) { const q = (o) => s * (W - o), lo = Math.min, hi = Math.max; m.of('brick', .85).slab(0, low0, lo(q(0), q(.05)), L, y0 + .46, hi(q(0), q(.05)), .012); m.of('woodx', .9).slab(0, y0 + .46, lo(q(0), q(.075)), L, y0 + .53, hi(q(0), q(.075)), .012); for (const x of [.09, 2, 4, L - .09]) m.of('wood', .95).slab(x - .085, low0, lo(q(0), q(.13)), x + .085, top, hi(q(0), q(.13)), .02); m.of('woodx').slab(0, top - .30, lo(q(0), q(.16)), L, top - .12, hi(q(0), q(.16)), .02); }
+  m.of('brick', .85).slab(L - .05, low0, -W, L, y0 + .46, W, .012); m.of('woodz', .9).slab(L - .075, y0 + .46, -W, L, y0 + .53, W, .012).slab(L - .16, top - .30, -W, L, top - .12, W, .02);
+  m.of('woodz', .62).quad([0, top, -W], [L, top, -W], [L, top, W], [0, top, W], Array(4).fill([0, -1, 0])); for (const x of [.09, 2, 4, L - .1]) m.of('woodz').slab(x - .1, top - .24, -W, x + .1, top - .03, W, .03); m.of('woodx', .85); for (let i = 0; i < 9; i++) { const z = -W + (i + .5) * W * 2 / 9; m.slab(0, top - .09, z - .04, L, top - .005, z + .04, .012); }
+  // 窗：厚木框、窗台、几根直棂。外面是亮的
+  const f = .09; m.of('woodz').slab(L - .13, a - f, -w.z - .2, L + .06, a, w.z + .2, .02).slab(L - .10, b, -w.z - .16, L + .06, b + f, w.z + .16, .02); m.of('wood'); for (const s of [-1, 1]) m.slab(L - .10, a, Math.min(s * w.z, s * (w.z + f)), L + .06, b, Math.max(s * w.z, s * (w.z + f)), .02); for (let i = -1; i <= 1; i++) m.slab(L - .045, a, i * w.z * .5 - .016, L - .005, b, i * w.z * .5 + .016, .008);
+  if (!low) for (const [x, z, k] of [[.42, 2.72, .5], [.42, -2.72, .42]]) m.pot(x, z, y0, k);
+  return m.done();
+}
+export function windowLight() { const g = new T.BufferGeometry(), w = WINDOW, x = ROOM.long + .05, y = FLOOR + w.y; g.setAttribute('position', new T.Float32BufferAttribute([x, y - w.h, -w.z, x, y + w.h, -w.z, x, y + w.h, w.z, x, y - w.h, w.z], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }
+// 西墙：不动的一面（门在这里），墙退开以后往两边、往上一直都在
+export function westWall() {
+  const m = new Clay(), D = DOOR, y0 = FLOOR, dt = y0 + D.high, w = ROOM.wall, W = VAST.half + 8, H = VAST.high + 30, X = Array(4).fill([1, 0, 0]); m.of('plaster', .86);
+  for (const s of [-1, 1]) { const e = [D.half, 3, 12, 60, 300, W]; for (let i = 1; i < e.length; i++) m.quad([0, y0 - 1, s * e[i - 1]], [0, y0 - 1, s * e[i]], [0, H, s * e[i]], [0, H, s * e[i - 1]], X); m.of('wood').slab(-w, y0, Math.min(s * (D.half - .10), s * D.half), .07, dt, Math.max(s * (D.half - .10), s * D.half), .02).slab(0, y0, Math.min(s * D.half, s * (D.half + .16)), .07, dt + .02, Math.max(s * D.half, s * (D.half + .16)), .02); m.of('plaster', .86); }
+  m.quad([0, dt, -D.half], [0, dt, D.half], [0, H, D.half], [0, H, -D.half], X); m.of('woodz').slab(-w, dt - .1, -D.half - .3, .09, dt + .14, D.half + .3, .02); return m.done();
 }
 // 室里的地：从来不动，墙退开才露出来
 export function floor(low) {
-  const nx = low ? 26 : 40, nz = low ? 34 : 56, P = [], C = [], I = [], bend = (u) => Math.sign(u) * Math.abs(u) ** 2.2, tone = new T.Color(STONE);
-  for (let j = 0; j <= nx; j++) for (let i = 0; i <= nz; i++) { const x = -ROOM.wall + bend(j / nx) * (VAST.long + 6), z = bend(i / nz * 2 - 1) * (VAST.half + 6); P.push(x, dish(x, z), z); C.push(tone.r, tone.g, tone.b); }
+  const nx = low ? 26 : 44, nz = low ? 34 : 60, P = [], I = [], bend = (u) => Math.sign(u) * Math.abs(u) ** 2.2;
+  for (let j = 0; j <= nx; j++) for (let i = 0; i <= nz; i++) { const x = -ROOM.wall + bend(j / nx) * (VAST.long + 6), z = bend(i / nz * 2 - 1) * (VAST.half + 6); P.push(x, dish(x, z), z); }
   for (let j = 0; j < nx; j++) for (let i = 0; i < nz; i++) { const a = j * (nz + 1) + i, b = a + nz + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
-// 床和帐。床是经；帐（四柱、檐、垂幔）、靠几、后面的屏是设计，样子学莫高 103 窟
+export function beams(n = 5) { const p = [], ix = []; for (let k = 0; k < n; k++) { const s = n > 1 ? k / (n - 1) * 2 - 1 : 0; for (let j = 0; j <= 8; j++) for (let i = 0; i <= 6; i++) p.push(i / 3 - 1, j / 8, s); const o = k * 63; for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) { const a = o + j * 7 + i; ix.push(a, a + 1, a + 7, a + 1, a + 8, a + 7); } } const g = new T.BufferGeometry(); g.setAttribute('beam', new T.Float32BufferAttribute(p, 3)); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; }
+// 床和帐。床是经；帐（四柱、檐、垂幔）、靠几、后面的屏、灯是设计，样子学莫高 103 窟
+export const LAMP = [2.55, FLOOR + 1.32, 2.62];
 export function bed(low) {
-  const m = new Mould(), { x, z, hx, hz, high } = BED, y = FLOOR, x0 = x - hx, x1 = x + hx, z0 = z - hz, z1 = z + hz, t = y + high, H = 2.6, n = low ? 6 : 10;
-  m.ink(WOOD).box(x0, t - .14, z0, x1, t - .04, z1).ink(STONE).box(x0 - .03, t - .2, z0 - .03, x1 + .03, t - .14, z1 + .03); for (const a of [x0 + .08, x, x1 - .08]) for (const b of [z0 + .08, z1 - .08]) m.ink(WOOD).lathe(a, b, [[.09, y], [.06, y + .08], [.085, y + .17], [.05, t - .2]], 7);
-  m.ink(CLOTH).box(x0 + .03, t - .04, z0 + .03, x1 - .03, t + .02, z1 - .03);
-  for (const a of [x0, x1]) for (const b of [z0, z1]) m.ink(WOOD).lathe(a, b, [[.035, y], [.028, y + H]], 6);
-  m.ink(WOOD).box(x0 - .08, y + H, z0 - .08, x1 + .08, y + H + .1, z1 + .08).ink(CLOTH).box(x0 - .14, y + H + .1, z0 - .14, x1 + .14, y + H + .16, z1 + .14); m.ink(PLASTER).box(x0, t + .1, z1 - .02, x1, t + 1.05, z1 + .02); // 后屏
-  const swag = (a, b, axis) => { const parts = Math.max(1, Math.round((b - a) / .52)), f = (u, v, off) => (axis[0] === 'x' ? [u, v, axis[1] + off * axis[2]] : [axis[1] + off * axis[2], v, u]); for (let k = 0; k < parts; k++) for (let i = 0; i < n; i++) { const s = (q) => { const w = q / n, u = a + (k + w) * (b - a) / parts, sag = Math.sin(w * PI); return [u, sag]; }, [u0, s0] = s(i), [u1, s1] = s(i + 1), Y = y + H; m.ink(CLOTH).quad(f(u0, Y - .05 - .24 * s0, .05 * s0 + .02), f(u1, Y - .05 - .24 * s1, .05 * s1 + .02), f(u1, Y, 0), f(u0, Y, 0)); } for (let k = 0; k <= parts; k++) { const u = a + k * (b - a) / parts, Y = y + H; m.quad(f(u - .045, Y - .42, .03), f(u + .045, Y - .42, .03), f(u + .03, Y, .02), f(u - .03, Y, .02)); } };
-  swag(x0, x1, ['x', z0 - .09, -1]); swag(x0, x1, ['x', z1 + .09, 1]); swag(z0, z1, ['z', x0 - .09, -1]); swag(z0, z1, ['z', x1 + .09, 1]);
-  m.ink(WOOD).tube([V(x + .28, t + .36, z - .3), V(x + .46, t + .4, z), V(x + .28, t + .36, z + .32)], [.045, .055, .045], 7); for (const b of [-.24, .26]) m.tube([V(x + .32, t, z + b), V(x + .33, t + .36, z + b)], [.03, .025], 6); // 靠几
-  return done(m);
+  const m = new Clay(), { x, z, hx, hz, high } = BED, y = FLOOR, x0 = x - hx, x1 = x + hx, z0 = z - hz, z1 = z + hz, t = y + high, H = 2.42, n = low ? 6 : 14; reseed(103);
+  m.of('woodx').slab(x0, t - .16, z0, x1, t - .05, z0 + .09).slab(x0, t - .16, z1 - .09, x1, t - .05, z1).of('woodz').slab(x0, t - .16, z0, x0 + .09, t - .05, z1).slab(x1 - .09, t - .16, z0, x1, t - .05, z1); m.of('woodx', .8).box(x0 + .05, t - .1, z0 + .05, x1 - .05, t - .045, z1 - .05);
+  for (let i = 0; i < 4; i++) { const a = x0 + .12 + i * (hx * 2 - .24) / 3; for (const b of [z0 + .06, z1 - .06]) m.of('wood').lathe(a, b, [[.075, y], [.05, y + .05], [.045, y + .12], [.075, y + .19], [.05, t - .16]], 10); if (i < 3) for (const b of [z0 + .05]) { const p = (hx * 2 - .24) / 3; for (let k = 0; k < 8; k++) { const u0 = k / 8, u1 = (k + 1) / 8, h = (u) => t - .16 - .035 - .07 * Math.abs(u * 2 - 1) ** 3; m.of('woodx', 1.1).quad([a + p * u0, h(u0), b], [a + p * u1, h(u1), b], [a + p * u1, t - .15, b], [a + p * u0, t - .15, b], Array(4).fill([0, 0, -1])); } } } // 壸门一样的弯边
+  m.of('mat').slab(x0 + .04, t - .045, z0 + .04, x1 - .04, t - .012, z1 - .04, .01).of('ochre').slab(x0 + .12, t - .012, z0 + .12, x1 - .12, t + .012, z1 - .1, .01);
+  for (const a of [x0 + .02, x1 - .02]) for (const b of [z0 + .02, z1 - .02]) m.of('wood').lathe(a, b, [[.042, y], [.042, y + .1], [.028, y + .16], [.026, y + H * .55], [.036, y + H * .56], [.026, y + H * .58], [.026, y + H]], 9);
+  m.of('woodx').slab(x0 - .07, y + H, z0 - .07, x1 + .07, y + H + .07, z0 + .05).slab(x0 - .07, y + H, z1 - .05, x1 + .07, y + H + .07, z1 + .07).of('woodz').slab(x0 - .07, y + H, z0, x0 + .05, y + H + .07, z1).slab(x1 - .05, y + H, z0, x1 + .07, y + H + .07, z1); m.of('blue').slab(x0 - .12, y + H + .07, z0 - .12, x1 + .12, y + H + .12, z1 + .12, .02); for (const a of [x0 - .1, x1 + .1]) for (const b of [z0 - .1, z1 + .1]) m.of('gold').ball(a, y + H + .17, b, .045, 8, 1.3);
+  m.of('woodx').slab(x0 + .02, t + .06, z1 - .03, x1 - .02, t + .12, z1 + .02).slab(x0 + .02, t + 1.0, z1 - .03, x1 - .02, t + 1.06, z1 + .02).of('cloth', .9).box(x0 + .03, t + .12, z1 - .012, x1 - .03, t + 1.0, z1 + .005); // 后屏：素的
+  // 垂幔：一褶一褶，下面收成弧；四角束起来垂到床边
+  const Y = y + H, drape = (a, b, off, ax, out) => { const L = b - a, k = Math.round(L / .58), F = (u, v, o) => (ax === 'x' ? [u, v, off + out * o] : [off + out * o, v, u]), N = n * k; for (const [c, drop, o0, w0] of [['red', .15, .055, 60], ['ochre', .26, .035, 34]]) { m.of(c); for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) { const P = (i_, j_) => { const s = i_ / N, e = (s * k) % 1, sag = (.45 + .55 * Math.sin(PI * (i_ === N ? 1 : e))) * drop, v = j_ / 2; return F(a + L * s, Y - .01 - sag * v, o0 + .016 * Math.sin(s * L * w0) * (.3 + v)); }; m.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j)); } } };
+  drape(x0, x1, z0 - .07, 'x', -1); drape(x0, x1, z1 + .07, 'x', 1); drape(z0, z1, x0 - .07, 'z', -1); drape(z0, z1, x1 + .07, 'z', 1);
+  for (const [a, b] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { const c = [a + Math.sign(x - a) * .05, b + Math.sign(z - b) * .05], rows = [[0, .13], [.35, .10], [.85, .075], [1.02, .035], [1.2, .07], [1.75, .10]], K = low ? 10 : 22; m.of('cloth', .92); const P = (i, j) => { const q = i / K * PI * 2, r = rows[j][1] * (b === z0 ? .66 : 1) * (1 + .28 * Math.sin(q * 7 + j)); return [c[0] + Math.cos(q) * r, Y - rows[j][0], c[1] + Math.sin(q) * r]; }; for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < K; i++) m.quad(P(i + 1, j + 1), P(i, j + 1), P(i, j), P(i + 1, j)); m.of('red').lathe(...c, [[.045, Y - 1.06], [.05, Y - 1.02], [.045, Y - .98]], 10); }
+  // 靠几：弯的几面、三条腿
+  const arc = Array.from({ length: 7 }, (_, i) => { const a = -1.2 + i * .4; return V(x + .10 + Math.cos(a) * .36, t + .34, z + .02 + Math.sin(a) * .42); }); m.of('woodz', 1.2).tube(arc, [.03, .045, .052, .055, .052, .045, .03], 9, .7); for (const i of [1, 3, 5]) m.of('wood').tube([arc[i], V(arc[i].x + .02, t + .16, arc[i].z), V(arc[i].x + .05, t + .01, arc[i].z)], [.022, .017, .026], 7);
+  // 油灯：木座、陶盏、一点火
+  { const [a, b, c] = LAMP; m.of('wood').lathe(a, c, [[.15, y], [.15, y + .04], [.05, y + .09], [.03, y + .2], [.028, b - .22], [.05, b - .16], [.10, b - .12], [.11, b - .10]], 12); m.of('pot').lathe(a, c, [[.03, b - .10], [.10, b - .06], [.115, b - .02], [.10, b - .025], [.02, b - .05]], 14); m.of('flame').lathe(a, c, [[.004, b - .03], [.017, b + .005], [.012, b + .04], [.001, b + .085]], 8); }
+  // 床前一双履、一只小几上的水瓶
+  m.of('woodz').slab(x0 - .52, y + .30, z - .02, x0 - .16, y + .34, z + .42, .012); for (const a of [-.48, -.20]) for (const b of [.02, .38]) m.of('wood').slab(x0 + a - .018, y, z + b - .018, x0 + a + .018, y + .30, z + b + .018, .006); m.pot(x0 - .34, z + .24, y + .34, .30); m.pot(x0 - .30, z + .06, y + .34, .15, 'stone');
+  for (const s of [0, .13]) m.of('ochre', .7).slab(x - .62 + s, y, z0 - .34, x - .53 + s, y + .035, z0 - .08, .015);
+  return m.done();
 }
-
-// ---- 师子座：高 8.4、宽 4，正面朝 +z；四角四头师子托着座 ----
-function lionlet(m, x, z, y, h, f, n) { // 蹲坐的师子，占位；上材质时换 throne-carve.js 的
-  const B = (dx, dy, dz, r, sy = 1) => m.ball(x + dx * h, y + dy * h, z + dz * h * f, r * h, n, sy);
-  m.ink(GOLD); B(0, .26, -.12, .24, 1.1); B(0, .46, .06, .2, 1.25); m.ink(GOLD, .8); B(0, .74, .1, .25, 1); m.ink(GOLD); B(0, .74, .26, .16, .95); B(0, .67, .4, .085, .8); for (const s of [-1, 1]) { m.tube([V(x + s * .13 * h, y + .48 * h, z + .16 * h * f), V(x + s * .14 * h, y, z + .24 * h * f)], [.075 * h, .06 * h], 6); B(s * .14, .04, .3, .075, .7); B(s * .2, .12, -.06, .14, .85); B(s * .15, .95, .08, .05, 1.2); }
+export function petal() { // 一朵：五瓣，微微翘
+  const p = [], c = [], ix = [], add = (x, y, z, r, g, b) => { p.push(x, y, z); c.push(r, g, b); return p.length / 3 - 1; }, o = add(0, .004, 0, .95, .66, .20);
+  for (let i = 0; i < 5; i++) { const a = i * PI * .4, P = (r, b, h, k) => add(Math.cos(a + b) * r, h, Math.sin(a + b) * r, ...k), A = P(.030, .55, .008, [.92, .55, .58]), B = P(.030, -.55, .008, [.92, .55, .58]), C = P(.058, .36, .020, [1, .84, .84]), D = P(.058, -.36, .020, [1, .84, .84]), E = P(.066, 0, .014, [1, .93, .92]); ix.push(o, A, B, B, A, C, B, C, D, D, C, E); }
+  const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
-export function throne(level) { // 0 近、1 中
-  const m = new Mould(), near = level === 0, W = SEATS.half, H = SEATS.high, n = near ? 9 : 5; m.ink(STONE).box(-W, 0, -W, W, .42, W, false).ink(GOLD).box(-W * .93, .42, -W * .93, W * .93, .72, W * .93, false);
-  m.ink(STONE).box(-1.05, .72, -1.05, 1.05, 2.5, 1.05, false);
-  if (near) for (const [x, z, f] of [[-1.28, 1.2, 1], [1.28, 1.2, 1], [-1.28, -1.2, -1], [1.28, -1.2, -1]]) lionlet(m, x, z, .72, 1.75, f, n); else for (const [x, z] of [[-1.28, 1.2], [1.28, 1.2], [-1.28, -1.2], [1.28, -1.2]]) m.ink(GOLD).box(x - .36, .72, z - .45, x + .36, 2.5, z + .45, false);
-  m.ink(GOLD).box(-1.7, 2.5, -1.7, 1.7, 2.74, 1.7).ink(STONE).box(-1.85, 2.74, -1.85, 1.85, 3.06, 1.85);
-  if (near) for (let s = 0; s < 4; s++) for (let i = 0; i < 9; i++) { const u = -1.65 + i * 3.3 / 8, c = [1, 0, -1, 0][s], d = [0, 1, 0, -1][s], P = (a, y, o) => [a * c + (1.86 + o) * d, y, -a * d + (1.86 + o) * c]; m.ink(GOLD).tri(P(u - .19, 3.05, 0), P(u, 2.72, .1), P(u + .19, 3.05, 0)).tri(P(u - .19, 3.05, 0), P(u + .19, 3.05, 0), P(u, 3.34, .16)); } // 莲瓣一圈
-  m.ink(CLOTH).box(-1.45, 3.06, -1.3, 1.45, 3.36, 1.55);
-  // 背屏：上头是尖拱，边上一圈珠；没有像
-  const k = near ? 12 : 6, arch = (r, y, z) => Array.from({ length: k + 1 }, (_, i) => { const a = i / k * PI, w = Math.sin(a); return [-Math.cos(a) * r, y + w * r * .92 + (w > .92 ? (w - .92) * 7 : 0), z]; }), out = [[-1.55, 3.06, -1.32], ...arch(1.55, 6.1, -1.32), [1.55, 3.06, -1.32]], inn = [[-1.2, 3.06, -1.2], ...arch(1.2, 6.1, -1.2), [1.2, 3.06, -1.2]], F = [0, 0, 1], R = [0, 0, -1];
-  for (let i = 1; i < out.length; i++) { m.ink(GOLD).quad(inn[i - 1], out[i - 1], out[i], inn[i], [F, F, F, F]).ink(CLOTH, .9).tri([0, 4.6, -1.2], inn[i], inn[i - 1], [F, F, F]).ink(GOLD, .7).tri([0, 4.6, -1.5], [out[i - 1][0], out[i - 1][1], -1.5], [out[i][0], out[i][1], -1.5], [R, R, R]); const a = out[i - 1], b = out[i], q = (v) => [v[0], v[1], -1.5]; m.ink(GOLD).quad(a, b, q(b), q(a)); if (near && i > 1) m.ball(b[0], b[1], b[2] + .05, .12, 6); }
-  m.ink(GOLD).lathe(0, -1.4, [[.28, H - .62], [.12, H - .5], [.2, H - .32], [0, H]], near ? 8 : 4); return done(m);
-}
-// 最远的：两个三角形。上窄下宽，正面朝 +z；上材质时换成照近处的座烘出来的一张贴图
-export function throneFar() { const m = new Mould(); m.ink(GOLD, .95).quad([-2, 0, 0], [2, 0, 0], [1.25, SEATS.high * .94, 0], [-1.25, SEATS.high * .94, 0], Array(4).fill([0, .25, 1])); return done(m); }
-export function petal() { const m = new Mould(), n = Array(3).fill([0, 1, 0]); m.ink(0xf0d9d4); for (let i = 0; i < 5; i++) { const a = i * PI * .4, P = (r, b, h) => [Math.cos(a + b) * r, h, Math.sin(a + b) * r]; m.tri([0, 0, 0], P(.05, .38, .012), P(.05, -.38, .012), n).tri(P(.05, -.38, .012), P(.05, .38, .012), P(.075, 0, .028), n); } return done(m); }

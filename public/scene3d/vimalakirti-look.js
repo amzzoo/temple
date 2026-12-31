@@ -26,7 +26,8 @@ void stuff(vec3 P, vec3 N, inout vec3 c, float far){ int k=int(vStuff.x+.5); vec
   else if(k==12){ vec2 b=q*vec2(26.,26.); float over=mod(floor(b.x)+floor(b.y),2.), u=over>.5?fract(b.x):fract(b.y); c*=mix(.95,.72+.4*sin(3.1416*u),fine)*(.9+.2*fb(q*3.)); sH=.004*sin(3.1416*u)*fine; }
 }`;
 const base = (u, more) => { const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, ...more }); m.userData.shared = u; return m; };
-const HEAD = `varying vec3 wpos; varying vec3 vStuff; uniform float uK, uDay;`;
+const SCALED = `vec3 transformed=vec3(position.x*uRoom.x/${f(ROOM.long)},${f(FLOOR)}+(position.y-${f(FLOOR)})*uHigh/${f(ROOM.high)},position.z*uRoom.y/${f(ROOM.half)});`;
+const HEAD = `varying vec3 wpos; varying vec3 vStuff; uniform float uK;`;
 const swap = (s, list) => list.reduce((q, [a, b]) => { if (!q.includes(a)) throw new Error('着色器里没有 ' + a); return q.replace(a, b); }, s);
 const FRAGS = (pre, paint, post = '') => [
   ['void main() {', pre + 'void main() {'], ['#include <color_fragment>', '#include <color_fragment>\n' + paint],
@@ -40,13 +41,15 @@ export function building(u, { scaled = false } = {}) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = swap(s.vertexShader, [['void main() {', `attribute vec3 mat; varying vec3 vRest; uniform vec3 uRoom; uniform float uHigh; ${HEAD}\nvoid main() { vStuff=mat; vRest=position;`],
-      ['#include <begin_vertex>', scaled ? `vec3 transformed=vec3(position.x*uRoom.x/${f(ROOM.long)},${f(FLOOR)}+(position.y-${f(FLOOR)})*uHigh/${f(ROOM.high)},position.z*uRoom.y/${f(ROOM.half)});` : 'vec3 transformed=position;'], ['#include <project_vertex>', '#include <project_vertex>\nwpos=transformed;']]);
+      ['#include <begin_vertex>', scaled ? SCALED : 'vec3 transformed=position;'], ['#include <project_vertex>', '#include <project_vertex>\nwpos=transformed;']]);
     s.fragmentShader = swap(s.fragmentShader, FRAGS(`varying vec3 vRest; ${HEAD}\n${NOISE}${BUMP}${PAINT}`, `vec3 pN=normalize(cross(dFdx(vRest),dFdy(vRest))); stuff(vRest,pN,diffuseColor.rgb,distance(cameraPosition,wpos)${scaled ? '*.4*(1.-.8*uK)' : ''});`, `totalEmissiveRadiance+=diffuseColor.rgb*sG*${scaled ? 'mix(1.,3.2,uK)' : '1.'};${scaled ? `reflectedLight.indirectDiffuse*=mix(.55+.45*smoothstep(0.,.8,min(min(vRest.y-${f(FLOOR)},${f(FLOOR + ROOM.high)}-vRest.y),min(${f(ROOM.half)}-abs(vRest.z),${f(ROOM.long)}-vRest.x)+.25)),1.,uK);` : ''}`));
     s.fragmentShader = swap(s.fragmentShader, [['#include <normal_fragment_maps>', 'if(sH!=0.) normal=raise(normal,-vViewPosition,sH);']]);
   };
   m.customProgramCacheKey = () => 'vima' + scaled; return m;
 }
 
+// 墙退开的时候，影子里的墙也要跟着大
+export function wallShade(u) { const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec3 uRoom; uniform float uHigh;\nvoid main() {').replace('#include <begin_vertex>', SCALED); }; return m; }
 // ---- 师子座 ----
 // kind：0 石 1 金 2 嵌金花的琉璃 3 珠 4 绢 5 宝；layer：花纹是第几张
 const THRONE = `uniform highp sampler2DArray uCarve; varying vec2 vU; varying vec4 vKind; varying vec3 wpos; varying float vHigh; float sR=.5, sM=0., sG=0.; vec3 sN=vec3(0.,0.,1.);

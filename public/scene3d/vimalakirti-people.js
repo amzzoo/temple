@@ -1,55 +1,82 @@
-// 静山寺 · 维摩丈室的人（白模阶段）。身体、衣服先借成年比丘的（MakeHuman CC0 底子，bhikkhu-*.bin，#785），用同一副骨架摆姿势；髻、须、冠、麈尾、花盘是占位的形体。
-// 要换的：维摩诘的褒衣、菩萨和天女的衣冠（照 feat/scene-devas 的做法另做），比丘的僧衣照旧。不挂名字、不计人数、点不到。佛不画。
+// 静山寺 · 维摩丈室的人。不挂名字、不计人数、点不到；佛不画。身体都从 MakeHuman 的 CC0 底子来。
+// 大弟子三位：成年比丘（bhikkhu.js，#785）。文殊、三位菩萨、天女：天人的身体和衣冠（deva.js，#785），换自己的颜色；人间大小，不放大。
+// 维摩诘：身体和衣借比丘「通肩」那一套（素白的褒衣，设计），头是单做的（art/figures/vimalakirti/，vimalakirti-head.*）：老、清瘦、有神，束发戴巾，长须。倚床、凭几、拿麈尾照莫高 103 窟的气质，麈尾、巾、几都是设计。
 import * as T from '../vendor/three.module.min.js';
 import { BED, FIGURES, FLOOR } from '../shared/vimalakirti.js';
 import { readBody, readDress, wear } from './bhikkhu-data.js';
-import { ANKLE, BONES, createRig, grounded, mul, rx, ry, rz, turnPose } from './bhikkhu-motion.js';
-import { grip, hang, joined } from './bhikkhu-acts.js';
-import { Mould } from './naga-parts.js';
+import { ANKLE, BONES, createRig, ease, grounded, mul, rx, ry, rz, turnPose } from './bhikkhu-motion.js';
+import { blend, grip, hang, joined, put } from './bhikkhu-acts.js';
+import { createBhikkhus } from './bhikkhu.js';
+import { TALL, createDevas } from './deva.js';
+import { ALSO } from './deva-looks.js';
+import { tray } from './deva-props.js';
+import { TIME } from './vimalakirti-grow.js';
+import { sage } from './vimalakirti-head.js';
 
-const V = (x, y, z) => new T.Vector3(x, y, z), CLOTH = 0xe8e2d2, HAIR = 0x4a4038, WHITE = 0xe6e2da, GOLD = 0xd9a441, WOOD = 0x5a3626;
-const load = async (name, signal) => { const r = await fetch(`/models/bhikkhu-${name}.bin`, { signal }); if (!r.ok) throw new Error(name); return r.arrayBuffer(); };
-const stand = (p, y = FLOOR) => turnPose({ x: p.x, z: p.z, y }, p.yaw, p.yaw, 0, { bowed: .16 });
-// 倚坐在床上：右膝立着，左腿盘着，左肘靠几，右手在膝上拿麈尾，身子往前探（103 窟的样子）
+const { sin, cos, PI } = Math;
+// 颜色（设计）：文殊青年、宝冠、石青石绿；三位菩萨各一套；天女轻的红和白
+Object.assign(ALSO, {
+  manjusri: { from: 'man', skin: [.74, .535, .405], top: [.045, .17, .24], over: [.40, .085, .055], skirt: [.72, .66, .54], shawl: [.12, .36, .25], sash: [.60, .30, .08], gem: [.03, .1, .42], jewel: [.10, .42, .28] },
+  bodhisattva0: { from: 'man2', skin: [.66, .45, .325], top: [.44, .20, .07], over: [.09, .24, .19], skirt: [.66, .60, .48], shawl: [.42, .09, .08], sash: [.14, .32, .28], gem: [.5, .075, .055], jewel: [.03, .1, .42] },
+  bodhisattva1: { from: 'man', skin: [.61, .40, .285], top: [.36, .30, .20], over: [.10, .14, .33], skirt: [.62, .54, .44], shawl: [.55, .36, .12], sash: [.16, .24, .42], gem: [.10, .42, .28], jewel: [.5, .075, .055] },
+  bodhisattva2: { from: 'man2', skin: [.72, .51, .38], top: [.075, .22, .15], over: [.46, .22, .09], skirt: [.68, .62, .52], shawl: [.13, .24, .40], sash: [.50, .14, .10], gem: [.72, .34, .06], jewel: [.62, .74, .8] },
+  devi: { from: 'woman2', skin: [.80, .61, .49], top: [.72, .62, .55], over: [.62, .20, .19], skirt: [.78, .70, .62], shawl: [.16, .40, .42], sash: [.62, .24, .24], gem: [.10, .42, .28], jewel: [.5, .075, .055] },
+});
+const stand = (p, y = FLOOR) => turnPose({ x: p.x, z: p.z, y }, p.yaw, p.yaw, 0, { bowed: .14, t: 0 });
+// 倚坐在床上：右膝立着，左腿盘着，左肘靠几，右手在膝上拿麈尾，身子往前探
 function leaning(p) {
-  const y = FLOOR + BED.high + .02, turn = (x, z) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); return { x: p.x + x * c + z * s, z: p.z - x * s + z * c, y }; }, right = grounded({ ...turn(-.13, .30), yaw: p.yaw - .1 }, 0), left = grounded({ ...turn(.02, .22), yaw: p.yaw + 2.2 }, 0), hold = grip(-1, [-.17, .50, .42], [.35, .75, -.35], [-.7, .2, -.5], .85); left.world[1] = y + ANKLE * .8; hold.pole = [-.9, .1, -.3];
-  return { x: p.x, y, z: p.z, yaw: p.yaw, sway: 0, drop: .945 - .13, fore: 0, pelvis: [.10, 0, -.05], spine: mul(rx(.20), rz(-.10)), chest: mul(rx(.16), rz(-.06)), neck: mul(ry(-.10), rx(-.02)), head: mul(ry(-.12), rx(-.04)), armR: hold, armL: { goal: [.40, .40, .02], hand: mul(rx(-1.3), ry(-.6)), pole: [.8, .2, -.7], fing: rz(-.3), tip: rz(-.4), thumb: rz(-.1) }, footL: left, footR: right, swing: [0, 0], cloth: .92, fall: 1 };
+  const y = FLOOR + BED.high + .02, turn = (x, z) => { const c = cos(p.yaw), s = sin(p.yaw); return { x: p.x + x * c + z * s, z: p.z - x * s + z * c, y }; }, right = grounded({ ...turn(-.13, .30), yaw: p.yaw - .1 }, 0), left = grounded({ ...turn(.02, .22), yaw: p.yaw + 2.2 }, 0), hold = grip(-1, [-.17, .50, .42], [.35, .75, -.35], [-.7, .2, -.5], .85); left.world[1] = y + ANKLE * .8; hold.pole = [-.9, .1, -.3];
+  return { x: p.x, y, z: p.z, yaw: p.yaw, sway: 0, drop: .945 - .13, fore: 0, pelvis: [.10, 0, -.05], spine: mul(rx(.20), rz(-.10)), chest: mul(rx(.16), rz(-.06)), neck: mul(ry(-.10), rx(-.10)), head: mul(ry(-.12), rx(-.18)), armR: hold, armL: { goal: [.40, .40, .02], hand: mul(rx(-1.3), ry(-.6)), pole: [.8, .2, -.7], fing: rz(-.3), tip: rz(-.4), thumb: rz(-.1) }, footL: left, footR: right, swing: [0, 0], cloth: .92, fall: 1 };
 }
-const raised = (p) => ({ ...p, armR: { goal: [-.21, 1.22, .30], hand: mul(ry(.25), rx(Math.PI + .1)), pole: [-.8, -.6, -.2], fing: rz(.25), tip: rz(.35), thumb: rz(.15) }, armL: { ...hang(1), goal: [.17, 1.02, .24], hand: mul(ry(-.5), rx(-1.9)), pole: [.8, -.5, -.3] } }); // 文殊：右手抬起问话
-const strew = (p) => ({ ...p, armR: { goal: [-.42, 1.50, .36], hand: mul(rz(-.4), rx(Math.PI + .7)), pole: [-.8, -.3, -.4], fing: rz(.1), tip: rz(.1), thumb: rz(.1) }, armL: { goal: [.17, 1.10, .30], hand: mul(rx(-1.6), ry(-.4)), pole: [.8, -.5, -.3], fing: rz(-.1), tip: rz(-.1), thumb: rz(-.1) } });
+const breathe = (p, t, k = 0) => ({ ...p, chest: mul(p.chest ?? rx(0), rx(.012 * sin(t * .9 + k))) });
+const HEADLESS = [0, 0, 0, 0, 0, 0, 0, 0, 0]; // 比丘的头收成一点，换上单做的
+const plucking = (p) => ({ ...p, armR: { goal: [.13, 1.13, .27], hand: mul(ry(.7), rz(-1.0), rx(PI + .1)), pole: [-.8, -.7, -.1], fing: rz(.55), tip: rz(.7), thumb: rz(.3) }, armL: { goal: [.20, 1.00, .22], hand: mul(rx(-1.2), ry(-.4)), pole: [.8, -.5, -.3], fing: rz(-.2), tip: rz(-.25), thumb: rz(-.1) }, neck: mul(rx(.10), ry(.10)), head: mul(rx(.12), ry(.14)) }); // 舍利弗：去拈左臂上的花，拈不掉（「一切弟子神力去華，不能令去」）
+const asking = (p, t) => ({ ...breathe(p, t), armR: { goal: [-.215, 1.20, .30], hand: mul(ry(.25), rx(PI + .1)), pole: [-.8, -.6, -.2], fing: rz(.18), tip: rz(.28), thumb: rz(.12) }, armL: { goal: [.12, 1.035, .235], hand: mul(ry(-.6), rx(-1.55)), pole: [.8, -.6, -.35], fing: rz(-.25), tip: rz(-.38), thumb: rz(-.1) }, head: mul(ry(.03 * sin(t * .23)), p.head ?? rx(0)) }); // 文殊：右手抬起问话
+const loop = (at) => ({ whole: 3600, at });
 
-const crown = (m, k) => { m.ink(HAIR).ball(0, 1.665, -.005, .098, 10, .95).ball(0, 1.80, -.01, .055, 8, 1.35); m.ink(GOLD).lathe(0, .005, [[.098, 1.655], [.106, 1.665], [.106, 1.695], [.097, 1.70]], 16); for (let i = -2; i <= 2; i++) { const a = i * .5, h = [.17, .12, .08][Math.abs(i)] * k, r = .104, P = (b, y) => [Math.sin(a + b) * r, y, .005 + Math.cos(a + b) * r]; m.quad(P(-.2, 1.69), P(.2, 1.69), P(.09, 1.69 + h * .65), P(-.09, 1.69 + h * .65)).tri(P(-.09, 1.69 + h * .65), P(.09, 1.69 + h * .65), P(0, 1.69 + h)); } for (const s of [-1, 1]) m.ink(CLOTH).quad([s * .10, 1.66, -.02], [s * .125, 1.66, -.03], [s * .16, 1.28, -.05], [s * .12, 1.28, -.04]).quad([s * .12, 1.28, -.04], [s * .16, 1.28, -.05], [s * .125, 1.66, -.03], [s * .10, 1.66, -.02]); };
-const HEAD = {
-  sage: (m) => { m.ink(HAIR).ball(0, 1.645, -.018, .093, 10, .9).ball(0, 1.765, -.035, .046, 8, 1.1).ink(WHITE).lathe(0, -.03, [[.055, 1.715], [.062, 1.735], [.05, 1.755]], 10).tube([V(.03, 1.74, -.06), V(.09, 1.77, -.09), V(.15, 1.72, -.10)], [.02, .028, .008], 6, .4); m.ink(WHITE).tube([V(0, 1.535, .098), V(0, 1.47, .125), V(0, 1.37, .128), V(0, 1.27, .115)], [.036, .046, .034, .006], 8, .5); for (const s of [-1, 1]) m.tube([V(s * .012, 1.552, .114), V(s * .034, 1.54, .108), V(s * .05, 1.50, .10)], [.008, .009, .003], 5).tube([V(s * .068, 1.60, .04), V(s * .06, 1.545, .07), V(s * .03, 1.50, .10)], [.012, .02, .016], 6); }, // 束发、巾、长须
-  crown: (m) => crown(m, 1), low: (m) => crown(m, .7), deva: (m) => { m.ink(HAIR).ball(0, 1.66, -.01, .1, 10, .95); for (const s of [-1, 1]) m.ball(s * .055, 1.80, -.02, .05, 8, 1.5); m.ink(GOLD).lathe(0, .005, [[.1, 1.66], [.107, 1.672], [.1, 1.69]], 14); },
+// 天女：左手托着花盘，右手一把一把撒；慢慢地上下浮，衣带自己飘
+export const CAST = 7, HAND = [-.44, 1.42, .38];
+const strewing = (d) => (t) => {
+  const s = Math.max(0, t - TIME.devi), down = 1 - ease(0, 5, s), y = t < TIME.devi ? -60 : FLOOR + d.up + .07 * sin(s * .55) + 2.6 * down, u = (s % CAST) / CAST, k = ease(.02, .30, u) * (1 - ease(.58, .95, u)), p = stand({ x: d.x + .5 * down, z: d.z, yaw: d.yaw }, y), w = sin(s * .55);
+  const dip = { goal: [.03, 1.17, .36], hand: mul(ry(.5), rx(-1.9)), pole: [-.8, -.6, -.2], fing: rz(.5), tip: rz(.6), thumb: rz(.3) }, cast = { goal: HAND, hand: mul(rz(-.5), ry(.3), rx(-1.25)), pole: [-.8, -.5, -.3], fing: rz(.06), tip: rz(.06), thumb: rz(.05) };
+  return { ...p, sway: .02 * w, pelvis: [.05, .03 * w, -.03], spine: mul(rx(.03), rz(.05 * k)), chest: mul(rx(.03), ry(-.20 * k + .08)), head: mul(rx(.12), ry(-.16 * k)), armR: blend(dip, cast, k), armL: { goal: [.16, 1.07, .30], hand: mul(rx(-PI / 2 - .1), ry(-.5)), pole: [.8, -.6, -.3], fing: rz(-.15), tip: rz(-.2), thumb: rz(-.1) }, swing: [.10 + .05 * sin(s * .7), .10 * sin(s * .43)], spread: .26, hold: put(ry(0), [.16, 1.10, .33]) };
 };
-const HAND = { // 照右手（或左手）握着的那一点放
-  whisk: (m) => { m.ink(WOOD).tube([V(0, -.16, 0), V(0, .12, 0)], [.011, .013], 6).tube([V(0, .12, 0), V(0, .44, 0)], [.013, .008], 6).ink(CLOTH); for (let i = 0; i < 26; i++) { const a = i / 25 * Math.PI * 1.36 - Math.PI * .18, r = .1, c = V(Math.cos(a) * .03, .30 + Math.sin(a) * .13, 0), e = V(Math.cos(a) * (.03 + r), .30 + Math.sin(a) * (.13 + r * .7), 0); m.quad([c.x, c.y, .006], [e.x, e.y, .002], [e.x + .02 * Math.sin(a), e.y - .02 * Math.cos(a), .002], [c.x + .012 * Math.sin(a), c.y - .012 * Math.cos(a), .006]).quad([c.x + .012 * Math.sin(a), c.y - .012 * Math.cos(a), -.006], [e.x + .02 * Math.sin(a), e.y - .02 * Math.cos(a), -.002], [e.x, e.y, -.002], [c.x, c.y, -.006]); } }, // 麈尾：扁的，两边一圈毛
-  tray: (m) => { m.ink(GOLD).lathe(0, 0, [[.03, 0], [.13, .03], [.15, .055], [.13, .05], [.02, .03]], 14).ink(0xf0d9d4); for (let i = 0; i < 9; i++) m.ball(Math.cos(i * 2.4) * .03 * Math.sqrt(i), .065 + .02 * (1 - i / 9), Math.sin(i * 2.4) * .03 * Math.sqrt(i), .032, 6, .7); },
-};
-const plain = (m) => { const g = m.done(); g.deleteAttribute('mat'); return g; };
+export const handAt = () => { const d = FIGURES.devi, c = cos(d.yaw), s = sin(d.yaw), [x, y, z] = HAND; return [d.x + x * c + z * s, FLOOR + d.up + y + .03, d.z - x * s + z * c]; };
 
-export async function people(low, signal) {
-  const end = low ? '' : '-near', [body, cover, open] = await Promise.all(['body' + end, 'cover' + end, 'open' + end].map((n) => load(n, signal))), [small, coverLow, openLow] = low ? [body, cover, open] : await Promise.all(['body', 'cover', 'open'].map((n) => load(n, signal)));
-  const kit = (b, d) => { const dress = readDress(d), bodies = readBody(b, BONES); return { rig: createRig(dress.head.joints, dress.head.bind), wear: (i) => wear(bodies[i], dress, i) }; };
-  const fine = low ? null : kit(body, cover), mid = { cover: kit(small, coverLow), open: kit(small, openLow) }, meshes = [], tone = new T.Color(CLOTH), bones = new Float32Array(BONES.length * 12);
-  const bake = (name, from, level, pose, { head, right, left, flip } = {}) => {
-    const g = from.wear(level), n = g.position.length / 3, P = new Float32Array(n * 3), C = new Float32Array(n * 3); from.rig.solve(pose, bones);
-    const move = (i, x, y, z, w = 1) => { const o = i * 12; return [0, 4, 8].map((r) => w * (bones[o + r] * x + bones[o + r + 1] * y + bones[o + r + 2] * z + bones[o + r + 3])); };
-    for (let k = 0; k < n; k++) { const s = [0, 0, 0]; for (let c = 0; c < 4; c++) { const w = g.weight[k * 4 + c] / 63; if (w) move(g.bone[k * 4 + c], g.position[k * 3], g.position[k * 3 + 1], g.position[k * 3 + 2], w).forEach((v, i) => { s[i] += v; }); } P.set(s, k * 3); C.set([tone.r, tone.g, tone.b], k * 3); }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('color', new T.BufferAttribute(C, 3)); geo.setIndex(new T.BufferAttribute(g.index, 1)); geo.computeVertexNormals(); const mesh = new T.Mesh(geo); mesh.name = name; meshes.push(mesh);
-    const matrix = (b, off = [0, 0, 0]) => { const o = BONES.indexOf(b) * 12, q = move(BONES.indexOf(b), ...off); return new T.Matrix4().set(bones[o], bones[o + 1], bones[o + 2], q[0], bones[o + 4], bones[o + 5], bones[o + 6], q[1], bones[o + 8], bones[o + 9], bones[o + 10], q[2], 0, 0, 0, 1); };
-    const extra = (what, m4) => { const m = new Mould(); what(m); const e = new T.Mesh(plain(m).applyMatrix4(m4)); e.name = name + '-with'; meshes.push(e); };
-    if (head) extra(head, matrix('head'));
-    for (const [s, what] of [['R', right], ['L', left]]) if (what) { const at = V(...from.rig.P[BONES.indexOf('fing' + s)]); extra(what, new T.Matrix4().makeRotationFromEuler(new T.Euler(...(flip || [0, pose.yaw, 0]))).setPosition(at)); }
-    return mesh;
+// 缩回人间大小：deva.js 是照天上放大的，里面的模型放回原来的大小，量远近的镜头跟着换
+function human(group, camera, focus, lens) {
+  lens.projectionMatrix.copy(camera.projectionMatrix); lens.matrixWorld.copy(camera.matrixWorld); for (const i of [12, 13, 14]) lens.matrixWorld.elements[i] *= TALL; lens.matrixWorldInverse.copy(lens.matrixWorld).invert();
+  return { x: focus.x * TALL, y: focus.y * TALL, z: focus.z * TALL };
+}
+export function people({ root, scene, renderer, lowPower, now, signal, kit }) {
+  const F = FIGURES, group = new T.Group(); group.name = 'people'; root.add(group);
+  const poses = F.disciples.map((p, i) => (i === 0 ? plucking(stand(p)) : i === 1 ? { ...stand(p), armL: hang(1), armR: hang(-1) } : joined(stand(p)))), lay = leaning(F.vimalakirti);
+  const tone = [[.40, .245, .16], [.33, .19, .12], [.45, .29, .19]], robe = [[.33, .115, .035], [.29, .095, .030], [.36, .135, .040]];
+  const monks = createBhikkhus({ lowPower, now, flat: true, bounce: [.10, .075, .045], play: (t) => ({ monks: [...poses.map((pose, i) => ({ pose: i ? breathe(pose, t, i) : pose, seen: 1 })), { pose: { ...lay, head: HEADLESS }, seen: 1, sit: 1 }], things: [] }),
+    monks: [...F.disciples.map((_, i) => ({ kind: i === 0 ? 'open' : 'cover', face: [{ age: .75, old: .7, brow: .2 }, { age: .4, young: .3, brow: .3 }, { age: .55, old: .2, brow: 0 }][i], tone: tone[i], robe: robe[i], skirt: robe[i].map((v) => v * .7) })), { kind: 'cover', face: { age: 1, old: 1, brow: 1 }, tone: [.47, .31, .215], robe: [.60, .53, .42], skirt: [.16, .13, .11] }] });
+  const saints = [{ who: 'manjusri', loop: loop((t) => asking(stand(F.manjusri), t)) }, ...F.bodhisattvas.map((p, i) => ({ who: 'bodhisattva' + i, loop: loop((t) => ({ ...joined(breathe(stand(p), t, i * 2)), spread: .12 })) }))];
+  const host = createDevas({ devas: saints, lowPower, renderer, scene, now }), devi = createDevas({ devas: [{ who: 'devi', loop: loop(strewing(F.devi)), thing: 'tray' }], things: { tray }, lowPower, renderer, scene, now });
+  for (const o of [host, devi]) { const [big, shade] = o.group.children; big.matrix.identity(); big.matrixWorldNeedsUpdate = true; o.group.remove(shade); group.add(o.group); } monks.group.name = 'monks'; group.add(monks.group);
+  const lens = new T.PerspectiveCamera(); lens.matrixAutoUpdate = false; const head = sage({ kit, signal, lowPower }); group.add(head.group);
+
+  // 衣上粘花的地方：照大弟子摆好的姿势，在布面上挑点。维摩诘的头接在他自己的颈骨上
+  const load = async (n) => { const r = await fetch(new URL('../models/bhikkhu-' + n, import.meta.url).href, { signal }); if (!r.ok) throw new Error(n); return r.arrayBuffer(); };
+  const surfaces = (async () => {
+    const [b, cover, open] = await Promise.all(['body.bin', 'cover.bin', 'open.bin'].map(load)), body = readBody(b, BONES)[0], out = [], M = new Float32Array(BONES.length * 12), dress = { cover: readDress(cover), open: readDress(open) }, rigs = Object.fromEntries(Object.entries(dress).map(([k, d]) => [k, createRig(d.head.joints, d.head.bind)]));
+    poses.forEach((pose, who) => {
+      const kind = who === 0 ? 'open' : 'cover', g = wear(body, dress[kind], 0), n = g.position.length / 3, P = new Float32Array(n * 3); rigs[kind].solve(pose, M);
+      for (let k = 0; k < n; k++) for (let c = 0; c < 4; c++) { const w = g.weight[k * 4 + c] / 63; if (w) { const o = g.bone[k * 4 + c] * 12; for (let r = 0; r < 3; r++) P[k * 3 + r] += w * (M[o + r * 4] * g.position[k * 3] + M[o + r * 4 + 1] * g.position[k * 3 + 1] + M[o + r * 4 + 2] * g.position[k * 3 + 2] + M[o + r * 4 + 3]); } }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setIndex(new T.BufferAttribute(g.index, 1)); geo.computeVertexNormals(); const N = geo.attributes.normal.array, take = [];
+      for (let t = 0; t < g.index.length; t += 3) { const q = [0, 1, 2].map((j) => g.index[t + j]); if (q.some((k) => g.mark[k * 4 + 1] < 1)) continue; const at = [0, 1, 2].map((c) => (P[q[0] * 3 + c] + P[q[1] * 3 + c] + P[q[2] * 3 + c]) / 3), nn = [0, 1, 2].map((c) => N[q[0] * 3 + c] + N[q[1] * 3 + c] + N[q[2] * 3 + c]), l = Math.hypot(...nn) || 1, y = at[1] - FLOOR, out_ = (at[0] - pose.x) * nn[0] + (at[2] - pose.z) * nn[2]; if (y < .45 || y > 1.47 || nn[1] / l < -.12 || out_ < 0) continue; take.push([...at, ...nn.map((v) => v / l)]); }
+      const step = Math.max(1, take.length / 90); for (let i = 0; i < take.length; i += step) out.push(take[Math.floor(i)]);
+    });
+    rigs.cover.solve(lay, M); const at = (name) => { const o = BONES.indexOf(name) * 12, m = M.subarray(o, o + 12); return new T.Matrix4().set(...m, 0, 0, 0, 1); };
+    head.attach(at('head'), at('neck'), new T.Vector3(...rigs.cover.P[BONES.indexOf('fingR')]), lay.yaw); return out;
+  })();
+  return {
+    group, surfaces, sexes: [host, devi], monks,
+    stands: [F.manjusri, ...F.bodhisattvas], feet: [...F.bodhisattvas, F.manjusri],
+    update(tms, focus, camera, t) { if (!focus || !camera) return; const f = human(group, camera, focus, lens); monks.update(tms, focus); host.update(tms, f, lens); devi.group.visible = t > 0; devi.update(tms, f, lens); head.update(focus, camera); },
+    dispose() { monks.dispose(); host.dispose(); devi.dispose(); head.dispose(); group.removeFromParent(); },
   };
-  const F = FIGURES, main = fine || mid.cover;
-  bake('vimalakirti', main, 0, leaning(F.vimalakirti), { head: HEAD.sage, right: HAND.whisk, flip: [2.5, F.vimalakirti.yaw, .35, 'YXZ'] });
-  bake('manjusri', main, 0, raised(stand(F.manjusri)), { head: HEAD.crown });
-  F.bodhisattvas.forEach((p, i) => bake(`bodhisattva${i}`, mid.cover, 0, joined(stand(p)), { head: HEAD.low }));
-  F.disciples.forEach((p, i) => bake(`disciple${i}`, mid[i % 2 ? 'cover' : 'open'], 0, i ? joined(stand(p)) : stand(p)));
-  const from = meshes.length, d = F.devi; bake('devi', mid.cover, 0, strew(stand(d, FLOOR + d.up)), { head: HEAD.deva, left: HAND.tray }); const devi = meshes.slice(from);
-  { const m = new Mould(), c = Math.cos(d.yaw), s = Math.sin(d.yaw), y = FLOOR + d.up, W = (x, h, z) => V(d.x + x * c + z * s, y + h, d.z - x * s + z * c); m.ink(CLOTH); for (const q of [-1, 1]) m.tube([W(q * .08, 1.46, -.10), W(q * .22, 1.40, -.20), W(q * .27, 1.12, -.26), W(q * .24, .75, -.34), W(q * .34, .36, -.60), W(q * .30, .10, -1.0), W(q * .42, .02, -1.45)], [.03, .055, .06, .06, .055, .045, .01], 6, .25); const e = new T.Mesh(plain(m)); e.name = 'devi-scarf'; meshes.push(e); devi.push(e); } // 披帛
-  return { meshes, devi };
 }
