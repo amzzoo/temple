@@ -648,6 +648,31 @@ export function buildTemple(scene,options=null,surfaces=null,progressive=false) 
     varyGeometry(geometry,variation);
     return {mesh,roof:record.roof,strength:variation};
   }
+  // 那烂陀：建完以后，不动的小件（灯座、矮墙、石台……）按材质合成几个 mesh 画，省 draw call。
+  // 原来的 mesh 还留在 meshes 里（不在 scene 里）：点选的遮挡照旧用它们
+  let batches=[];
+  function batch(){
+    for(const b of batches){scene.remove(b);b.geometry.dispose();}
+    const sets=new Map();
+    for(const m of meshes){
+      if(m.userData.batched){m.userData.batched=false;scene.add(m);}
+      if(m.userData.object||m.userData.lampFlames||m.isInstancedMesh||!m.visible||m.geometry.index||roofs.some(r=>r.mesh===m))continue;
+      if(m.geometry.attributes.position.count>1800)continue; // 大的自己画，镜头外面才裁得掉
+      const key=[m.material.uuid,m.castShadow,Object.keys(m.geometry.attributes).sort()].join();
+      if(!sets.has(key))sets.set(key,[]);sets.get(key).push(m);
+    }
+    batches=[...sets.values()].filter(list=>list.length>1).map(list=>{
+      const geometry=new THREE.BufferGeometry();
+      for(const [name,first] of Object.entries(list[0].geometry.attributes)){
+        const array=new Float32Array(list.reduce((n,m)=>n+m.geometry.attributes[name].count*first.itemSize,0));let at=0;
+        for(const m of list){const a=m.geometry.attributes[name];for(let i=0;i<a.count;i++)for(let k=0;k<first.itemSize;k++)array[at++]=a.getComponent(i,k);}
+        geometry.setAttribute(name,new THREE.BufferAttribute(array,first.itemSize));
+      }
+      geometry.computeBoundingSphere();
+      for(const m of list){m.updateMatrixWorld();m.userData.batched=true;scene.remove(m);}
+      const mesh=new THREE.Mesh(geometry,list[0].material);mesh.name='temple-batch';mesh.castShadow=list[0].castShadow;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+    });
+  }
   function addStatic(record){commit([prepare(record)]);}
   function commit(staged,job){
     for(const {mesh,roof,strength} of staged){
@@ -662,6 +687,7 @@ export function buildTemple(scene,options=null,surfaces=null,progressive=false) 
     }
     const proxy=job&&proxies.get(job.id);
     if(proxy){scene.remove(proxy);proxy.geometry.dispose();proxies.delete(job.id);}
+    if(job&&WORLD.blocks.court1Gate&&!proxies.size)batch();
   }
   const cushions=options?createCushions(scene,WORLD,{anisotropy:options.anisotropy?.on?Math.round(options.anisotropy.samples):1}):null;
   const jobs=geometryJobs(WORLD);
@@ -695,10 +721,12 @@ export function buildTemple(scene,options=null,surfaces=null,progressive=false) 
       if(strength===variation)return;
       variation=strength;
       for(const mesh of meshes)if(!mesh.userData.lampFlames)varyGeometry(mesh.geometry,variation);
+      if(batches.length)batch();
     },
     // 竹林的叶子现在是什么（测试、?debug 用）：cards = 贴图卡片的张数，fallback = 纯色叶团有没有画
     groveLeaves:()=>({puffs:grovePuffs.bamboo.length,trees:grovePuffs.trees.length,cards:groveCards.reduce((n,m)=>n+m.count,0),textured:groveCards.length>0,fallback:!!groveFallback}),
     dispose(){
+      for(const b of batches){scene.remove(b);b.geometry.dispose();}batches=[];
       cushions?.dispose();
       if(leafCards){scene.remove(leafCards);leafCards.geometry.dispose();leafCards.material.dispose();leafCards.dispose();leafCards=null;} // 不叫 setFoliage(null)：那会先把整片纯色叶团建出来再丢掉，离开时停半秒多（#758）
       for(const m of groveCards){scene.remove(m);m.geometry.dispose();m.material.dispose();m.dispose();}

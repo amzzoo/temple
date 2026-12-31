@@ -37,7 +37,7 @@ void vhSurface(inout vec3 col){
   float big=vhc(p.xz*.041+vec2(h*.027,.3)), mid=vhc(q*.23+.17), fine=vhg(q*1.7), side=1.-smoothstep(.4,.7,a.y), streak=vhc(vec2(q.x*.62,h*.022+.4)), foot=side*(1.-smoothstep(.08,.55+.75*vhc(vec2(q.x*.17,.6)),h));
   if(kind<.5||(kind>.5&&kind<1.5)){
     vec2 ledge=vhLedge(p); float under=exp(-max(0.,ledge.x-.28)*2.2)*side, high=side*smoothstep(ledge.y-2.6,ledge.y+.9,h+(streak-.5)*3.2);
-    bool lime=kind>.5; vec3 brick=lime?vec3(.335,.125,.062):col; vec3 b=vhBrick(brick,q,p,streak,vec2(.36,.068)); float bh=vhHeight;
+    bool lime=kind>.5; vec3 brick=lime?vec3(.325,.132,.070):col*vec3(.93,1.10,1.04); vec3 b=vhBrick(brick,q,p,streak,vec2(.36,.068)); float bh=vhHeight;
     // 灰皮：内墙大半还在，外墙只剩背雨的地方
     // 整片整片地掉：大的云斑定哪里掉，小的只管边上参差
     float keep=vhc(vec2(q.x*.052+(lime?.31:0.),h*.061+.13))*.60+mid*.30+(fine-.5)*.018+under*.10*(lime?0.:1.), line=lime?.335+.075*(1.-smoothstep(.0,1.5,h))*side:.572; float on=smoothstep(line-.008,line+.008,keep), edge=smoothstep(line-.045,line-.006,keep)*(1.-on);
@@ -50,7 +50,7 @@ void vhSurface(inout vec3 col){
     col=mix(col,vec3(.62,.55,.46),smoothstep(.58,.72,vhc(q*.37+.8))*smoothstep(.2,.7,h)*(1.-smoothstep(.9,2.1,h))*side*.20*(1.-on)); // 泛白的碱
     col=mix(col,col*vec3(.55,.54,.50),smoothstep(.6,.95,n.y)*.45*(.5+mid)); }
   else if(kind<2.5){ vec2 g=a.y>.7?p.xz:vec2(q.x,h); float grain=vhg(g*vec2(1.1,.13))*.5+vhg(g.yx*vec2(1.1,.13))*.5; col*=.62+.42*mid+.42*grain; col=mix(col,vec3(dot(col,vec3(.4,.4,.2)))*vec3(1.35,1.12,.88),smoothstep(.48,.72,mid)*.38); vhHeight=grain*.004; vhRough=.80; }
-  else if(kind<3.5){ float wear=smoothstep(.52,.74,vhc(p.xz*.13)*.6+mid*.4); col=mix(col*(.70+.5*mid)*(.94+.12*fine),vec3(.30,.155,.095),wear*.45); vhGloss=(1.-.62*wear)*(h>6.?.25:1.); if(h>6.) col=mix(col,vec3(.23,.165,.12)*(.6+.9*mid),.35+.4*wear); vhRough=mix(.30,.62,wear); vhHeight=fine*.0006; }
+  else if(kind<3.5){ float wear=smoothstep(.52,.74,vhc(p.xz*.13)*.6+mid*.4); col=mix(col*vec3(.90,1.06,.86)*(.70+.5*mid)*(.94+.12*fine),vec3(.29,.165,.095),wear*.45); vhGloss=(1.-.62*wear)*(h>6.?.25:1.); if(h>6.) col=mix(col,vec3(.23,.165,.12)*(.6+.9*mid),.35+.4*wear); vhRough=mix(.30,.62,wear); vhHeight=fine*.0006; }
   else if(kind<4.5){ col*=.8; }
   else if(kind<5.5){ col*=.66+.36*mid+.30*fine; vhHeight=fine*.004; vhRough=.85; col=mix(col,col*.55,foot*.6); }
   else { col=vhBrick(col,q,p,streak,vec2(.34,.17)); float dust=smoothstep(.42,.70,vhc(p.xz*.09+.2)*.62+mid*.38); col=mix(vec3(dot(col,vec3(.36,.44,.2)))*vec3(1.12,1.,.86),col,.62); col=mix(col,vec3(.40,.315,.215)*(.78+.34*fine),dust*.7); vhHeight*=1.-.6*dust; }
