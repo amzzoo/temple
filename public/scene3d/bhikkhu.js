@@ -21,7 +21,7 @@ const POSE = `vec4 face=row(${MORE},who), k0=vec4(0.), k1=vec4(0.), k2=vec4(0.);
 for(int i=0;i<4;i++){ float w=weight[i]/63.; if(w>0.){ int b=int(bone[i]+.5)*3; k0+=row(b,who)*w; k1+=row(b+1,who)*w; k2+=row(b+2,who)*w; } }
 vec3 objectNormal=normal+(youngN.xyz*face.x+oldN.xyz*face.y)/63.; if(dot(objectNormal,objectNormal)<.01) objectNormal=normalize(vec3(position.x,.1,position.z)); /* 布的法线在贴图里，这里给个大概，阴影往外挪一点要用 */ vR0=k0.xyz; vR1=k1.xyz; vR2=k2.xyz; vX=position; vMark=vec3(mark.x/255.,mark.y,mark.z/255.); vCloth=uv; vWho=who; vKind=mark.y; vDye=vKind>.5?noise(position*9.)*.6+noise(position*31.)*.4-.5:0.; /* 染色的深浅在顶点上算，省 */
 objectNormal=vec3(dot(k0.xyz,objectNormal),dot(k1.xyz,objectNormal),dot(k2.xyz,objectNormal));`;
-const FRAG = `${SKIN} uniform sampler2D folds; uniform vec4 clothAt[3], clothMore[3]; varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; varying float vDye; flat varying float vWho; flat varying float vKind;
+const FRAG = `${SKIN} uniform sampler2D folds; uniform vec3 bounce; uniform vec4 clothAt[3], clothMore[3]; varying vec3 vX, vR0, vR1, vR2; varying vec3 vMark; varying vec2 vCloth; varying float vDye; flat varying float vWho; flat varying float vKind;
 float ss(float a,float b,float v){ float t=clamp((v-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
 ${NOISE}
 float sq(float t){ return t*t; }
@@ -78,7 +78,7 @@ const TURN = `{ vec3 b=vec3(0.); bool flatEdge=mod(vKind+.5,2.)<1.; // 布边折
   if(bCloth&&!flatEdge){ b=texture2D(folds,vCloth).xyz*2.-1.; b=vec3(dot(vR0,b),dot(vR1,b),dot(vR2,b)); normal=normalize((viewMatrix*vec4(b,0.)).xyz); }
   else { normal=normalize(vNormal); if(!bCloth) normal=normalize(normal+(viewMatrix*vec4(dot(vR0,bBump),dot(vR1,bBump),dot(vR2,bBump),0.)).xyz); }
   if(bCloth&&dot(normal,vViewPosition)<0.) normal=-normal; nonPerturbedNormal=normal; }`;
-const SHADE = `reflectedLight.directDiffuse*=(.35+.65*bAO)*bSun; reflectedLight.directSpecular*=bSun; reflectedLight.directSpecular*=bCloth?0.:bDull<-.2?3.:.8-.4*max(0.,bDull); { float open=pow(bAO,1.3), rim=bCloth?pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.)*.30*bAO:0.; reflectedLight.indirectDiffuse*=(open+rim)*(bCloth?1.35:1.6); reflectedLight.indirectSpecular*=open; }`;
+const SHADE = `reflectedLight.directDiffuse*=(.35+.65*bAO)*bSun; reflectedLight.directSpecular*=bSun; reflectedLight.directSpecular*=bCloth?0.:bDull<-.2?3.:.8-.4*max(0.,bDull); { float open=pow(bAO,1.3), rim=bCloth?pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.)*.30*bAO:0.; reflectedLight.indirectDiffuse*=(open+rim)*(bCloth?1.35:1.6); reflectedLight.indirectSpecular*=open; reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounce*open*(.7-.3*dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)); }`;
 
 // 跟着一根骨头走的器物：站姿里的 3×4 乘上那根骨头
 function follow(d, to, b, m) { for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[to + r * 4 + c] = d[b + r * 4] * m[c] + d[b + r * 4 + 1] * m[4 + c] + d[b + r * 4 + 2] * m[8 + c] + (c === 3 ? d[b + r * 4 + 3] : 0); }
@@ -106,10 +106,11 @@ export function geometry(g, count) {
 
 // monks：[{ kind: 'open' | 'cover' | 'work', face: { young, old, age 0–1, brow }, tone, robe, skirt }]（颜色是线性的 [r, g, b]）；things：这一处要的器物（bhikkhu-props.js 的名字，次序就是号码）
 // flat：他们走的地方都是平的，影子不必去问地图
+// bounce：太阳照亮的地面往上反多少光（线性的 [r, g, b]）；空旷、背光的地方用
 // light(x, z)：没有影子贴图的地方自己说这里照到几成太阳（1 = 照灯的亮度）
 // play(秒)：回传 { monks: [{ pose, seen, feet?, sit? }], things: [3×4 或 null] }，照挂钟算，所以大家看到的一样
-export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null, flat = false }) {
-  const group = new T.Group(); group.name = 'bhikkhus'; const life = new AbortController(), stop = life.signal, rows = monks.length + 1, table = pal(), shared = { pal: { value: table } }, shadows = createShadows(); group.add(shadows.mesh);
+export function createBhikkhus({ monks, things = [], play, lowPower = false, far = lowPower ? 46 : 64, now = () => Date.now() / 1000, get = null, light = null, flat = false, bounce = [0, 0, 0] }) {
+  const group = new T.Group(); group.name = 'bhikkhus'; group.userData.empty = () => !play(now()).monks.some((m) => m.seen > 0); const life = new AbortController(), stop = life.signal, rows = monks.length + 1, table = pal(), shared = { pal: { value: table }, bounce: { value: new T.Vector3(...bounce) } }, shadows = createShadows(); group.add(shadows.mesh);
   table.image = { data: new Float32Array(WIDE * rows * 4), width: WIDE, height: rows }; const data = table.image.data;
   monks.forEach((m, i) => { const at = (i * WIDE + MORE) * 4, f = m.face; data.set([f.young ?? 0, f.old ?? 0, f.age, f.brow ?? 0, ...m.tone, 0, ...m.robe, 1, ...m.skirt, 1], at); });
   const kinds = [...new Set(monks.map((m) => m.kind))].map((kind) => ({ kind, who: monks.flatMap((m, i) => (m.kind === kind ? [i] : [])), rig: null, folds: null, head: null, sets: [null, null, null], fails: 0 }));
