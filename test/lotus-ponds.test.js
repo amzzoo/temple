@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import './_browser-paths.js';
 import { walkable } from '../shared/room.js';
 import { PONDS as YP, buildYama, elevation as yamaY } from '../shared/yama.js';
-import { POOL as NANDA, PONDS as TP, buildTrayastrimsa, elevation as trayaY } from '../shared/trayastrimsa.js';
+import { BLOOM, POOL as NANDA, PONDS as TP, buildTrayastrimsa, elevation as trayaY } from '../shared/trayastrimsa.js';
 import { POOLS, buildSumeru, elevation as sumeruY } from '../shared/sumeru.js';
 
 const T = await import('../public/vendor/three.module.min.js'), S = '../public/scene3d/', { createHeroes, lotusBeds } = await import(S + 'hero.js');
@@ -33,4 +33,13 @@ test('须弥山远看的莲花：四种各带自己的编号，材质照编号�
   let got = null; const kit = load('kit'), { lotus } = plant({ add: (o) => { if (o.near === kit.get('lotus')) got = o.items; } }, { kit, city: load('city') }, { jewel: null, lace: null }); assert.equal(got.length, lotus.length);
   assert.deepEqual([...new Set(got.map((o, i) => `${Math.round(o.pair[0] % 1 * 10)}|${lotus[i].kind + 1}`))].sort(), ['1|1', '2|2', '3|3', '4|4']); assert.equal(FAR.sumeru.length, 4);
   const look = readFileSync(new URL('../public/scene3d/sumeru-look.js', import.meta.url), 'utf8'); assert.ok(look.includes('LILY.sumeru.map') && look.includes('else if(tag>=20&&tag<28){ int k=int(fract(vPair.x+.02)*10.)') && look.includes('if (surface==11.||surface==42.||surface==5.) vPair.x=floor') && !/`[^`]*vTag=surface;[^\n]*\/\//.test(look));
+});
+test('难陀池：九朵，每朵宽约一由旬（「其一花葉蔭一由旬」），不相叠、不出池；手机画的也是这九朵，近处不够面数就照用原来的', async () => {
+  const { buildScene } = await import(S + 'trayastrimsa-scene.js'), { WAS } = await import(S + 'lotus-far.js');
+  for (const lowPower of [false, true]) {
+    const scene = new T.Scene(), b = await buildScene({ scene, renderer: null, lowPower }), at = { x: NANDA.x, y: 1.5, z: NANDA.z + NANDA.half + 2 }, cam = new T.PerspectiveCamera(75, 1.78, .075, 900); cam.position.set(at.x, 26, at.z + 14); cam.lookAt(NANDA.x, 0, NANDA.z); cam.updateMatrixWorld(); b.update(100000, at, cam); scene.updateMatrixWorld(); scene.onBeforeRender(null, scene, cam);
+    const m = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), got = []; scene.traverse((o) => { if (o.isInstancedMesh && /^lotus(-\d|$)/.test(o.name)) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.decompose(p, q, s); if (Math.max(Math.abs(p.x - NANDA.x), Math.abs(p.z - NANDA.z)) < NANDA.half) got.push([p.x - NANDA.x, p.z - NANDA.z, s.x * WAS.traya.r]); } });
+    assert.equal(got.length, 9, lowPower ? '手机' : '一般'); for (const [i, [x, z, r]] of got.entries()) { assert.ok(Math.abs(r * 2 - BLOOM) < BLOOM * .05, `宽 ${r * 2}`); assert.ok(Math.max(Math.abs(x), Math.abs(z)) + r < NANDA.half - 3, '出了水面'); for (const [a, c, d] of got.slice(i + 1)) assert.ok(Math.hypot(a - x, c - z) > r + d, '两朵叠在一起'); }
+    await wait(300); let state; for (let i = 0; i < 600; i++) { b.update(100016 + i * 16, at, cam); if (i % 20 === 0) await wait(2); state = b.heroes.state().find((k) => k.key === '莲花'); } console.log(lowPower ? '手机' : '一般', JSON.stringify(state)); b.dispose();
+  }
 });
