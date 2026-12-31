@@ -7,13 +7,15 @@ const dir = path.join(out, String(job.shot).padStart(2, '0')), seam = path.join(
 // shim.js 每次开始只把钟拨快 1 秒；几台机器要一样，改成每次拨到固定的地方
 const CLOCK = 'perf = Math.max(1e6, perf + 1000)', shim = fs.readFileSync(path.join(here, '../video/shim.js'), 'utf8'); if (!shim.includes(CLOCK)) throw new Error('scripts/video/shim.js 改过了，这里拨钟的一句要跟着改');
 // 准备、快进的时候不必格格都画：每 12 格画一格
-const DRY = `(()=>{const r=__js.scene.renderer,raw=r.render.bind(r);let n=0;window.__dry=false;r.render=(s,c)=>{const main=c.isPerspectiveCamera&&!r.getRenderTarget();if(!window.__dry||n%12===0)raw(s,c);if(main)n++}})()`;
+const DRY = `(()=>{const r=__js.scene.renderer,raw=r.render.bind(r);let n=0;window.__dry=false;r.render=(s,c)=>{const main=c.isPerspectiveCamera&&!r.getRenderTarget();if(main)window.__root=s;if(!window.__dry||n%12===0)raw(s,c);if(main)n++}})()`;
+// 步伐、龙宫的水钟是一格一格累计的，各台准备时走的格数不同：开拍前让小和尚重新出现一次、钟归到同一点，不然每个接缝步伐和鱼会跳一下
+const EVEN = `(()=>{const P=__js.S.people,me=__js.S.me,p=P.get(me);P.delete(me);__cap.step(0);P.set(me,p);const R=__js.scene.renderer.properties,did=new Set();__root.traverse((o)=>{for(const m of [o.material].flat()){const c=m&&(R.get(m).uniforms?.clock||m.uniforms?.clock);if(c&&typeof c.value==='number'&&!did.has(c)){did.add(c);c.value=100}}});return did.size})()`;
 try {
   await onStage({ repo, map: s.map, hour, gl: job.gl, size: [480, 270], scale: 1.5, shim: shim.replace(CLOCK, 'perf = 1e6 + (window.__take = (window.__take || 0) + 1) * 1e5') }, async ({ ev, errs, busy, sec, size }) => {
     await size(w * big, h * big, 1.5); await sleep(300); // 载入时画小的，快很多
     const go = () => ev(`__cap.start(${JSON.stringify(s)},${w},${h},${s.hour ?? hour})`); await ev(DRY); await ev('__dry=true');
     await go(); for (let i = 0; i < 40 && (i < (s.wait || 1) * 4 || await busy()); i++) { await ev('for(let i=0;i<6;i++)__cap.step(0)'); await sleep(250); }
-    let info; for (let i = 0; i < 30; i++) { await ev('__seed()'); info = await go(); if (!info.undone.length) break; await sleep(1000); } // 东西都到了再从头开始：钟和随机数每台机器都一样
+    let info; for (let i = 0; i < 30; i++) { await ev(EVEN); await ev('__seed()'); info = await go(); if (!info.undone.length) break; await sleep(1000); } // 东西都到了再从头开始：钟和随机数每台机器都一样
     if (info.people !== 1 || info.placeholder) throw new Error('画面不对：' + JSON.stringify(info));
     if (job.from) await ev(`(()=>{for(let i=0;i<${job.from};i++)__cap.step(i/${n - 1})})()`);
     await ev('__dry=false'); console.log(s.name, '网站自己降到几倍（要是 1）', await ev('__js.scene.debug.scale')); console.log(s.name, job.from, '到', job.to, '准备好', sec(), '秒，画布', info.size.join('×')); const t0 = Date.now();
