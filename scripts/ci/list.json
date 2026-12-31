@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"ref":"main","shots":[{"map":"jeta","name":"jeta-phone","phone":true},{"map":"mountain","query":"realm=七宝池","js":"return location.search","views":{}},{"map":"toshodaiji","views":{"eave":{"at":[6,4],"cam":[3.6,-0.25,4]}}}]}
