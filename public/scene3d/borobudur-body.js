@@ -19,8 +19,8 @@ export class Stone {
     this.i.push(...(out ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]));
   }
   // 圆滑的一片：四角各有自己的法线
-  soft(P, N, uv, ao, flag = 0, cell = null, sign = 0) {
-    const k = this.p.length / 3, m = [0, 1, 2].map((q) => N[0][q] + N[1][q] + N[2][q] + N[3][q]), [a, , c] = P, b = P[1], d = P[3], ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2], out = (uy * vz - uz * vy) * m[0] + (uz * vx - ux * vz) * m[1] + (ux * vy - uy * vx) * m[2] > 0;
+  soft(P, N, uv, ao, flag = 0, cell = null, sign = 0, way = null) { // way：哪边是外面；不给就看法线
+    const k = this.p.length / 3, m = way || [0, 1, 2].map((q) => N[0][q] + N[1][q] + N[2][q] + N[3][q]), [a, , c] = P, b = P[1], d = P[3], ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2], out = (uy * vz - uz * vy) * m[0] + (uz * vx - ux * vz) * m[1] + (ux * vy - uy * vx) * m[2] > 0;
     for (let j = 0; j < 4; j++) { this.p.push(...P[j]); this.n.push(...N[j]); this.u.push(...uv[j]); this.c.push(ao[j], ao[j], ao[j]); this.e.push(cell ? cell[j][0] : 0, cell ? cell[j][1] : 0, sign, flag); }
     this.i.push(...(out ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]));
   }

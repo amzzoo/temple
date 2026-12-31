@@ -108,7 +108,7 @@ vec3 c=mix(vec3(.258,.262,.266),vec3(.374,.368,.353),one*.80+big*.20)*(.84+.30*b
 if(near_>0.){ float gr=ns(q*47.), po=ns(q*39.+31.); c*=1.+near_*((gr-.5)*.30+(ns(q*vec2(17.,71.))-.5)*.10); c*=1.-near_*.26*smoothstep(.84,.95,po); c=mix(c,vec3(.56,.55,.53),near_*.40*smoothstep(.86,.95,ns(q*63.+9.))); vec2 e=(1.-smoothstep(vec2(0.),vec2(.016),d))*sign(fr-.5)*.42+gone*sign(fr-.5)*.38; c*=1.-.24*gone; tn.xy+=near_*(e${low ? '' : '+vec2(ns(q*47.+vec2(.6,0.))-gr,ns(q*47.+vec2(0.,.6))-gr)*.16'}); }
 if(abs(vCell.z)>.5){ vec2 at=vCell.xy;
 ${low ? '' : ' if(dist<9.){ vec3 V=normalize(cameraPosition-wpos), R=normalize(cross(vec3(0.,1.,0.),N0)); at+=vec2(dot(V,R)*sign(vCell.z),V.y)/max(.40,dot(V,N0))*(texture2D(relief,at).b-.42)*.0032*done; }'}
- vec4 t=texture2D(relief,at); vec2 k=(t.xy*2.-1.)*vec2(sign(vCell.z),1.)*done; float away=1.-smoothstep(14.,46.,dist); tn=vec3(tn.xy*.6+k*1.05*(.35+.65*away),sqrt(max(.06,1.-dot(k,k)))); hollow=mix(1.,t.a,done*.92); c*=mix(1.,.76+.50*t.b,done); joint*=.55; }
+ vec4 t=texture2D(relief,at); float soft_=abs(vCell.z)>.9?1.:.93; vec2 k=(t.xy*2.-1.)*vec2(sign(vCell.z),1.)*done*soft_; float away=1.-smoothstep(14.,46.,dist); tn=vec3(tn.xy*.6+k*1.05*(.35+.65*away),sqrt(max(.06,1.-dot(k,k)))); hollow=mix(1.,t.a,done*.92*soft_); c*=mix(1.,.76+.50*t.b,done*soft_); joint*=.55; }
 c*=1.-.40*joint; if(!plain) c=vec3(.34);
 diffuseColor.rgb=c*mix(1.,occ,.35);`,
   bump: '{ vec3 R=lie?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),N0)+vec3(1e-5,0.,0.)), B=lie?vec3(0.,0.,1.):cross(N0,R); vec3 w=normalize(R*tn.x+B*tn.y+N0*tn.z); if(plain) normal=normalize((viewMatrix*vec4(w,0.)).xyz); }',
