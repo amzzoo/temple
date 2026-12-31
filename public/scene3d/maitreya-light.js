@@ -1,7 +1,7 @@
 // 静山寺 · 弥勒楼阁的光、天、材质（maitreya-scene.js 用）。门外是海边园子的下午；门里没有日月，光从最里面那座楼阁来：紫、玫瑰色一层层退到金光里。
 // 经（T279 卷七十九）：「廣博無量同於虛空，阿僧祇寶以為其地」「懸阿僧祇寶鏡，然阿僧祇寶燈」「雨……細末金屑」「一一嚴飾悉如上說；廣博嚴麗皆同虛空，不相障礙亦無雜亂」。颜色是设计：和净琉璃的青白、极乐的水、兜率天的蓝天分开。
 import * as T from '../vendor/three.module.min.js';
-import { CROWN, SEAT, AVENUE, PLAZA, SIDE, YARD } from '../shared/maitreya.js';
+import { DOOR, CROWN, SEAT, AVENUE, PLAZA, SIDE, YARD } from '../shared/maitreya.js';
 import { rgb, seedAt, rnd } from './yama-forms.js';
 
 const f2 = (v) => (+v).toFixed(2), col = (hex, k = 1) => `vec3(${rgb(hex, k).map((v) => v.toFixed(4)).join()})`;
@@ -57,12 +57,23 @@ export function* panorama(rows, sil, low) {
 // 宝石、金、窗、瓦、刻花、叶合用一个。MIRROR：地里倒映的那一份（画在地面底下，光照照地面上的算）
 const JEWEL = (air) => `varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; uniform sampler2D grain; uniform float clock; ${air}
 vec3 bump(vec3 n,vec3 p,float h){ vec3 x=dFdx(p),y=dFdy(p),a=cross(y,n),b=cross(n,x); float d=dot(x,a); return normalize(abs(d)*n-sign(d)*(dFdx(h)*a+dFdy(h)*b)); }
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
+// 花瓣：一格一朵，大小、颜色各不同；不在花里的地方剪掉，几层壳叠起来就密了
+#ifdef BLOSSOM
+vec4 blossom(vec3 p,vec3 n,float layer){ vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:a.x>a.z?p.zy:p.xy; q=q*5.2+layer*7.3; float s=length(fwidth(q))*.7; vec2 i=floor(q); vec2 e=fract(q)-.5; float h=h21(i),g=h21(i+17.); vec2 o=e-(vec2(h,g)-.5)*.34; float r=length(o),t=atan(o.y,o.x)+h*6.28,w=.40*(.62+.25*g)*(1.25+.35*cos(t*5.)); vec3 c=mix(${col(0xf6b7b4)},${col(0xffeee6)},g); c=mix(c,${col(0xe58c93)},step(.78,h)); c=mix(c,${col(0x7fa04a)},step(.80,fract(h*7.+g))); c=mix(c,${col(0xf0c060)},(1.-smoothstep(.05,.07,r))*.8); float f=smoothstep(.5,1.1,s); return vec4(mix(c,${col(0xf3bdb4)},f),mix(step(r,w),step(.30,h21(floor(q*.5))),f)); }
+#endif
 void main(){
   vec3 eye=cameraPosition; float below=1.;
+  #ifdef HOLE
+    if(wpos.x>2.3&&eye.x<0.){ vec2 h=mix(eye.yz,wpos.yz,-eye.x/(wpos.x-eye.x)); if(h.x>0.&&h.x<${f2(DOOR.top)}&&abs(h.y)<${f2(DOOR.half)}) discard; } // 从门洞看进去是里面，不是这座楼阁的后墙
+  #endif
   #ifdef MIRROR
     eye.y=-eye.y; below=.86;
   #endif
   vec3 way=wpos-eye; float dist=length(way); vec3 V=-way/dist, N=normalize(nrm), c=tint; if(dot(N,V)<0.) N=-N; int k=int(kd+.5);
+  #ifdef BLOSSOM
+    if(k==6){ vec4 b=blossom(lp,normalize(ln),tint.r); if(b.a<.5) discard; c=b.rgb*mix(vec3(.34,.40,.22),vec3(1.),smoothstep(.2,.9,tint.r)); }
+  #endif
   vec3 n3=normalize(ln); float t=abs(n3.x)>abs(n3.z)?lp.z:lp.x, v=lp.y, ft=fwidth(t)+1e-4; if(ft>1.) ft=length(fwidth(wpos)); vec3 o;
   if(k==4){ gl_FragColor=vec4(veil(c*(1.02+.35*max(dot(N,V),0.)),way),1.);${OUT} return; }
   #ifndef PLAIN
@@ -127,7 +138,7 @@ void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 d=way/di
   float fr=mix(.40,.24,road)+.62*pow(1.-nv,3.2); fr=min(.94,fr)*(1.-on*.75); vec3 fog=veil(c,way); gl_FragColor=vec4(fog,1.-fr);${OUT} }`;
 const GROUND = `varying vec3 wpos; uniform sampler2D grain; uniform float clock; ${OUTER}
 float n1(vec2 p){ return texture2D(grain,p).r; }
-void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 V=-way/dist; vec2 p=wpos.xz; float px=length(fwidth(p))*.7+1e-4; float edge=n1(p*.006)*26.+n1(p*.023)*7., shore=length((p-vec2(-24.,0.))*vec2(.9,1.))-(74.+edge);
+void main(){ vec3 way=wpos-cameraPosition; float dist=length(way); vec3 V=-way/dist; vec2 p=wpos.xz; float px=length(fwidth(p))*.7+1e-4; float edge=n1(p*.006)*26.+n1(p*.023)*7., shore=length((p-vec2(-24.,0.))*vec2(.9,1.32))-(74.+edge*.6);
   vec3 c; if(shore>0.){ // 海
     vec2 a=p*.035+vec2(clock*.010,clock*.004), b=p*.011-vec2(clock*.003,0.); float e=.6/(1.+dist*.012); vec3 N=normalize(vec3((n1(a+.01)-n1(a-.01))*e*3.+(n1(b+.01)-n1(b-.01))*e*3.,1.,(n1(a.yx+.31)-n1(a.yx+.29))*e*3.)); vec3 R=reflect(-V,N); R.y=abs(R.y); float fr=.04+.86*pow(1.-max(dot(N,V),0.),4.); vec3 deep=mix(${col(0x6cc4ba)},${col(0x1d6f8c)},smoothstep(0.,46.,shore)); c=mix(deep*.72,heaven(R),fr)+${col(0xffe0a8)}*pow(max(dot(R,LAMP),0.),180.)*2.; float foam=smoothstep(.55,.72,n1(p*.09+clock*.01)+.35*(1.-smoothstep(0.,3.2,abs(shore-1.6-1.2*sin(clock*.35+n1(p*.02)*9.))))); c=mix(c,vec3(.95),foam*(1.-smoothstep(3.,9.,shore))*.8); }
   else { float g=n1(p*.045), h=n1(p*.31+.3), k=n1(p*.013); c=mix(${col(0x5f8a3c)},${col(0x9db45a)},g*.7+k*.4)*(.72+.5*h); 
@@ -164,7 +175,9 @@ attribute vec3 dye;
 varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; void main(){ ${place} lp=position; ln=normal; tint=color; float k=floor(shine/8.+.001); kd=shine-k*8.; ao=1.-k/127.;
 #ifdef DYE
   if(abs(kd-3.)<.4) tint*=dye;
+  #ifndef PLAIN
   float big=length(im[0]); lp*=mix(1.,big,step(big,.9)+step(6.,big));
+  #endif
 #endif
 }`, def + JEWEL(air), { vertexColors: true, ...rest });
   const thread = (name, w, hex, glow) => make(name, `attribute vec3 way; attribute vec2 edge; uniform vec2 view; varying vec3 wpos; varying float fade,e; void main(){ vec4 p=modelMatrix*vec4(position,1.); wpos=p.xyz; vec3 V=cameraPosition-wpos; float d=length(V), px=d/view.y*1.04, w=max(${w.toFixed(3)},px*.75); fade=${w.toFixed(3)}/w; e=edge.x; vec3 s=cross(way,V); p.xyz+=normalize(s+1e-6)*edge.x*w; gl_Position=projectionMatrix*viewMatrix*p; }`, `varying vec3 wpos; varying float fade,e; ${INNER} void main(){ float a=fade*(1.-.35*e*e); gl_FragColor=vec4(veil(${col(hex)}*${glow},wpos-cameraPosition),1.);${OUT} gl_FragColor.rgb*=a; gl_FragColor.a=a; }`, over);
@@ -172,18 +185,19 @@ varying vec3 wpos,nrm,lp,ln,tint; varying float ao,kd; void main(){ ${place} lp=
   const sprite = (name, def, y, dimmed) => make(name, `${def}attribute vec4 spot; attribute vec3 dye; attribute vec2 which; uniform float gate; varying vec2 uv2; varying vec3 wpos,hue; void main(){ if(gate>.5&&spot.x<40.){ gl_Position=vec4(2.,2.,2.,1.); return; } vec3 c=(modelMatrix*vec4(spot.xyz,1.)).xyz; vec3 s=normalize(vec3(cameraPosition.z-c.z,0.,c.x-cameraPosition.x)); c+=s*position.x*spot.w*.5; c.y+=(position.y*.5+.5)*spot.w; uv2=vec2((which.x+position.x*.49+.5)*.25,position.y*.496+.5); hue=dye; wpos=c; c.y*=${y}; gl_Position=projectionMatrix*viewMatrix*vec4(c,1.); }`, `varying vec2 uv2; varying vec3 wpos,hue; uniform sampler2D sil; ${INNER} void main(){ vec4 t=texture2D(sil,uv2); if(t.a<.02) discard; t.rgb/=t.a; vec3 eye=cameraPosition; eye.y*=${y}; vec3 c=mix(${col(0xeac0a0)},hue*1.5,t.g)*t.r*(dim(vec3(0.,.4,0.))+${col(0xffdca0)}*.55)+${col(0xffcf88)}*t.b*1.05; gl_FragColor=vec4(veil(c*${dimmed},wpos-eye),1.);${OUT} gl_FragColor=vec4(gl_FragColor.rgb*t.a,t.a); }`, over);
   const only = { colorWrite: false };
   return {
-    skyOut: make('sky', dome, `varying vec3 r; uniform sampler2D grain; uniform float clock; ${OUTER} void main(){ vec3 d=normalize(r), c=heaven(d); vec2 q=d.xz/(max(d.y,0.)+.16); float m=texture2D(grain,q*.055+vec2(clock*.0008,.2)).r*.6+texture2D(grain,q*vec2(.13,.17)+vec2(clock*.0012,.6)).r*.28+texture2D(grain,q*.41).r*.12, a=smoothstep(.50,.70,m)*smoothstep(.02,.12,d.y)*(1.-smoothstep(.6,.95,d.y)); c=mix(c,mix(${col(0xe9c9b4)},${col(0xfffaf0)},smoothstep(.5,.75,m)*.7+.3*max(0.,dot(d,LAMP))),a*.75); gl_FragColor=vec4(c,1.);${OUT} }`, { side: T.BackSide, depthWrite: false }),
+    skyOut: make('sky', dome, `varying vec3 r; uniform sampler2D grain; uniform float clock; ${OUTER} void main(){ vec3 d=normalize(r), c=heaven(d); vec2 q=d.xz/(max(d.y,0.)+.16); float m=texture2D(grain,q*.055+vec2(clock*.0008,.2)).r*.6+texture2D(grain,q*vec2(.13,.17)+vec2(clock*.0012,.6)).r*.28+texture2D(grain,q*.41).r*.12, a=smoothstep(.44,.66,m)*smoothstep(.02,.12,d.y)*(1.-smoothstep(.6,.95,d.y)); c=mix(c,mix(${col(0xe9c9b4)},${col(0xfffaf0)},smoothstep(.5,.75,m)*.7+.3*max(0.,dot(d,LAMP))),a*.75); gl_FragColor=vec4(c,1.);${OUT} }`, { side: T.BackSide, depthWrite: false }),
     skyIn: make('inner-sky', dome, inside, { side: T.BackSide, depthWrite: false }),
     skyDoor: make('door-sky', 'varying vec3 r; void main(){ vec4 w=modelMatrix*vec4(position,1.); r=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z=gl_Position.w; }', inside, { side: T.DoubleSide, depthWrite: false }),
     punch: make('punch', 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); gl_Position.z=gl_Position.w; }', 'void main(){ gl_FragColor=vec4(0.); }', { ...only, side: T.DoubleSide, depthFunc: T.AlwaysDepth }),
     mask: make('mask', 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', 'void main(){ gl_FragColor=vec4(0.); }', { ...only, side: T.DoubleSide }),
     ground: make('ground', flat, GROUND), floor: make('floor', flat, FLOOR, { ...over, side: T.FrontSide, blendSrc: T.SrcAlphaFactor }),
+    tower: jewel('tower', '#define OUTSIDE\n#define HOLE\n', OUTER), leafy: jewel('leafy', '#define OUTSIDE\n#define BLOSSOM\n', OUTER, { side: T.DoubleSide }),
     out: jewel('out', '#define OUTSIDE\n', OUTER), near: jewel('near', '#define DYE\n', INNER), mid: jewel('mid', '#define DYE\n#define PLAIN\n', INNER), under: jewel('under', '#define DYE\n#define PLAIN\n#define MIRROR\n', INNER, { side: T.BackSide }), one: jewel('one', '', INNER),
     far: sprite('far', '', '1.', '1.'), farUnder: sprite('far-under', '', '-1.', '.86'), net: thread('net', .016, 0xf0b85e, '1.0'),
     bead: spot('bead', `float s=min(1.,r), z=sqrt(max(0.,1.-s*s)); vec3 n=normalize(X*q.x+Y*q.y+Z*z), v=normalize(wpos-cameraPosition), a=seen(reflect(v,n),1.5), b=seen(refract(v,n,.68)*vec3(1.,-1.,1.),1.); vec3 c=b*.95+a*(.15+.85*pow(1.-z,2.))+vec3(1.,.95,.85)*pow(max(0.,dot(reflect(v,n),normalize(vec3(.8,.5,.2)))),40.)*1.2; gl_FragColor=vec4(veil(c*1.15,wpos-cameraPosition),1.);${OUT} float k=fade*(1.-smoothstep(.86,1.,r)); gl_FragColor=vec4(gl_FragColor.rgb*k,k);`),
     dust: spot('dust', `float g=pow(1.-r,2.)*(.35+.65*pow(.5+.5*sin(clock*(1.1+id)+id*60.),4.)); vec3 c=${col(0xffdc8c)}*1.3; gl_FragColor=vec4(c*g,g*.35)*fade;`, 'c.y=mod(c.y-clock*(.22+.2*id),17.); c.x+=sin(clock*.3+id*40.)*.6; c.z+=cos(clock*.23+id*70.)*.6;'),
     glow: spot('glow', `float g=pow(1.-r,2.4)*(.94+.06*sin(clock*.5+id*20.)); gl_FragColor=vec4(${col(0xffdf9c)}*g*.62,g*.34);`),
-    mirror: make('mirror', 'varying vec3 wpos,n; varying vec2 q; void main(){ q=position.xz; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); wpos=w.xyz; n=normalize(mat3(instanceMatrix)*vec3(0.,1.,0.)); gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec3 wpos,n; varying vec2 q; ${INNER} void main(){ vec3 v=normalize(wpos-cameraPosition), N=normalize(n); if(dot(N,v)>0.) N=-N; float r=length(q); vec3 u=normalize(cross(N,vec3(0.,1.,0.))); N=normalize(N+(u*dot(q,vec2(1.,0.))+vec3(0.,1.,0.)*q.y)*.22); vec3 R=reflect(v,N), c=seen(normalize(R*60.+wpos-vec3(${f2(PLAZA.x - 4)},5.,0.)),1.)*1.12+${col(0xfff0d0)}*.05; c*=1.-.35*smoothstep(.86,1.,r); c=mix(c,${col(0xf0c070)},(1.-smoothstep(.006,.016,abs(r-.88)))*.7); gl_FragColor=vec4(veil(c,wpos-cameraPosition),1.);${OUT} }`, { side: T.DoubleSide }),
+    mirror: make('mirror', 'varying vec3 wpos,n; varying vec2 q; void main(){ q=position.xz; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); wpos=w.xyz; n=normalize(mat3(instanceMatrix)*vec3(0.,1.,0.)); gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec3 wpos,n; varying vec2 q; ${INNER} void main(){ vec3 v=normalize(wpos-cameraPosition), N=normalize(n); if(dot(N,v)>0.) N=-N; float r=length(q); vec3 u=normalize(cross(N,vec3(0.,1.,0.))); N=normalize(N+(u*dot(q,vec2(1.,0.))+vec3(0.,1.,0.)*q.y)*.55); vec3 R=reflect(v,N), c=seen(normalize(R*60.+wpos-vec3(${f2(PLAZA.x - 4)},5.,0.)),1.)*1.3+${col(0xffd9a8)}*.10; c*=1.-.35*smoothstep(.86,1.,r); c=mix(c,${col(0xf0c070)},(1.-smoothstep(.006,.016,abs(r-.88)))*.7); gl_FragColor=vec4(veil(c,wpos-cameraPosition),1.);${OUT} }`, { side: T.DoubleSide }),
     aura: make('aura', 'varying vec2 q; varying vec3 wpos; void main(){ q=position.zy; vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec2 q; varying vec3 wpos; uniform float clock; uniform sampler2D grain; void main(){ float r=length(q)/2.6, a=atan(q.y,q.x), ray=texture2D(grain,vec2(a*.4775+clock*.002,.31)).r*.6+texture2D(grain,vec2(-a*.955,.77+clock*.0015)).r*.4; float ring=exp(-pow((r-1.)*13.,2.))*.95+exp(-pow((r-1.22)*24.,2.))*.5, disc=(1.-smoothstep(.0,1.,r))*.42, out1=exp(-max(0.,r-1.)*1.5)*smoothstep(.34,.7,ray)*smoothstep(1.,1.12,r)*(1.-smoothstep(2.4,3.2,r))*.75; float g=disc+ring+out1; vec3 c=mix(${col(0xffd587)},${col(0xffffff)},clamp(1.1-abs(r-.9),0.,1.)*.6); gl_FragColor=vec4(c*g,g*.62); }`, over),
     wash: make('wash', 'void main(){ gl_Position=vec4(position.xy,0.,1.); }', `uniform float wash; void main(){ gl_FragColor=vec4(vec3(1.,.955,.86)*wash,wash); }`, { ...over, depthTest: false }),
     light: make('door-light', 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', `varying vec2 q; void main(){ gl_FragColor=vec4(mix(${col(0xfff6e0)},${col(0xa8d8e0)},smoothstep(.2,1.,q.y))*1.1,1.);${OUT} }`, { side: T.FrontSide }),

@@ -60,7 +60,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const solids = [-1, 1].map((s) => ({ x0: 0, x1: 21, y0: 0, y1: 44, z0: s < 0 ? -TOWER.half : DOOR.half, z1: s < 0 ? -DOOR.half : TOWER.half })), over = { x0: 0, x1: 21, y0: DOOR.top, y1: 44, z0: -DOOR.half, z1: DOOR.half }, halls = [-1, 1].map((s) => ({ x0: SIDE.x - SIDE.core, x1: SIDE.x + SIDE.core, y0: 0, y1: 5, z0: s * SIDE.z - SIDE.core, z1: s * SIDE.z + SIDE.core }));
   const part = { update, far, pitch: -.02, get solids() { return inside ? halls : [...solids, over]; } };
 
-  { const g = await smoothed(F.tower(fin, low), { ground: 0 }); many(out, 'tower', g, mat.out, [at(TOWER.x, 0, 0, -Math.PI / 2)]); }
+  { const g = await smoothed(F.tower(fin, low), { ground: 0 }); many(out, 'tower', g, mat.tower, [at(TOWER.x, 0, 0, -Math.PI / 2)]); }
   many(out, 'terrace', await smoothed(F.terrace(fin), { shade: .3 }), mat.out, [at(0, 0, 0)]);
   const frame = new F.Kit(fin); F.doorway(frame, false); many(out, 'frame', await smoothed(frame), mat.out, [at(-.02, 0, 0, -Math.PI / 2)]);
   const leafG = await smoothed(F.leaf(fin)); for (const s of [-1, 1]) { const m = add(out, 'leaf', leafG, mat.out); m.position.set(.1, 0, s * DOOR.half); m.userData = { shut: s < 0 ? -Math.PI / 2 : Math.PI / 2, way: 1 }; m.rotation.y = m.userData.shut; doors.push(m); }
@@ -68,7 +68,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   many(out, 'sudhana', kid, kidOut, [at(CHILD.out.x, 0, CHILD.out.z, Math.PI / 2 + .12)]);
   first?.(part);
   many(out, 'wings', await smoothed(F.wing(fin, low), { ground: 0 }), mat.out, [-1, 1].map((s) => at(WING.x, 0, s * WING.z, -Math.PI / 2))); many(out, 'bridges', await smoothed(F.bridge(fin)), mat.out, [-1, 1].map((s) => at(WING.x, 0, s * (WING.z - WING.r + TOWER.half) / 2, Math.PI / 2)));
-  { const rows = F.treeRows(); [3, 11].forEach((seed, k) => pair('trees' + k, F.tree(fin, low ? 60 : 210, seed).done(), F.tree(fin, low ? 30 : 58, seed).done(), mat.out, rows.filter((_, i) => i % 2 === k).map(([x, z, t, s]) => ({ m: at(x, x > -10 && Math.abs(z) < 34 ? 0 : YARD.y, z, t, s), hue: [1, 1, 1] })), 20, 6.5, out)); }
+  { const rows = F.treeRows(); [3, 11].forEach((seed, k) => pair('trees' + k, F.tree(fin, true, seed).done(), F.tree(fin, false, seed).done(), mat.leafy, rows.filter((_, i) => i % 2 === k).map(([x, z, t, s]) => ({ m: at(x, x > -10 && Math.abs(z) < 34 ? 0 : YARD.y, z, t, s), hue: [1, 1, 1] })), low ? 14 : 22, 6.5, out)); }
   { const L = 6.3, list = []; for (const s of [-1, 1]) { for (let z = YARD.stair + .4 + L / 2; z < WING.z + 6; z += L) list.push(at(YARD.x1 + .25, 0, s * z, Math.PI / 2)); for (let x = YARD.x1 + .3 + L / 2; x < 22; x += L) list.push(at(x, 0, s * (WING.z + 7.8))); } many(out, 'rails-out', await smoothed(F.railing(fin, L, F.OUT)), mat.out, list); }
   more?.();
 
