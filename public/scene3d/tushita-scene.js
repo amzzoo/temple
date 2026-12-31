@@ -10,7 +10,7 @@ import { TAU, rgb, rnd, seedAt, span } from './yama-forms.js';
 import { AIR, EIGHT, HEAD, OUT, materials, dome, clouds, glows, petals, incense } from './tushita-light.js';
 import * as F from './tushita-forms.js';
 import * as N from './tushita-nature.js';
-import { createHeroes, heroic, planted, whole } from './hero.js';
+import { createHeroes, fading, heroic, planted, whole, worn } from './hero.js';
 import { heroUniforms } from './near-far.js';
 
 const tone = new T.Color(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), POS = new T.Vector3(), SIZE = new T.Vector3();
@@ -18,6 +18,7 @@ const LEAVES = [0xdcae52, 0xd9ded9, 0x9cbcc8, 0xe4cc94, 0xb7cdc0, 0xcf9f48, 0xb6
 
 // 地上的行树照长阿含经卷二十配对：根枝一种宝，叶、花、果另一种（tree-hero.js 的 PAIRS 同一个次序）：金银、银金、水精琉璃、琉璃水精、赤珠马瑙、马瑙赤珠、车𤦲众宝
 const GROVE = [[0xe0ac4a, 0xe2e8ec], [0xd5dce4, 0xe8b850], [0xbfe0ea, 0x4a86d0], [0x3f74c4, 0xc4e6f0], [0xcc4038, 0xd08a54], [0xc98452, 0xd0473f], [0xf0e6da, 0xe8b6c4]];
+const GATE_FAR = [[.99, 1.04, .91], [.91, .9, .81], [1.31, 1.12, .73], [1.12, 1.05, .92]]; // 四门外的花：乘上这个，和走近时换上的宝花（canal-hero.js）平均色一样（Chrome 量的），换的时候不变亮变暗
 const NICHES = [0xf4eee2, 0xc3d6df, 0xf1e2c0, 0xc9d9d2]; // 垣面的龛：白玉、淡琉璃、金相间
 
 export async function buildScene({ scene, renderer, lowPower: low, signal, first, bring, after }) {
@@ -33,7 +34,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   // 同样的构件一次画：list = [x, y, z, 转角, 大小 或 [宽, 高, 深], 颜色]
   const many = (name, geometry, material, list) => {
     const m = new T.InstancedMesh(geometry, material, list.length); m.name = name;
-    list.forEach(([x, y, z, turn = 0, size = 1, hex], i) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, tone.setHex(hex)); });
+    list.forEach(([x, y, z, turn = 0, size = 1, hex], i) => { const s = Array.isArray(size) ? size : [size, size, size]; m.setMatrixAt(i, M.compose(POS.set(x, y, z), Q.setFromAxisAngle(UP, turn), SIZE.set(...s))); if (hex !== undefined) m.setColorAt(i, hex.isColor ? hex : tone.setHex(hex)); });
     m.computeBoundingSphere(); root.add(m); return m;
   };
 
@@ -109,7 +110,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   await fin.rest(); add('basin', N.basinRim(fin, BASIN.r - .6, 0xb4cbd8), mat.gem, TOWER.x, 0, TOWER.z); await fin.rest(); many('fall-rims', N.basinRim(fin, FLOWER_POOL - .8, 0xb4cbd8), mat.gem, FLOWER_AT.map(([x, z]) => [x, 0, z]));
   await fin.rest(); add('water', N.canals(EIGHT), mat.water).renderOrder = 1; await fin.rest(); add('fall-ponds', N.ponds(FLOWER_AT, FLOWER_POOL - .7, [0x8fc0d2]), mat.water).renderOrder = 1;
   await fin.rest(); add('risers', N.risers(EIGHT, low), mat.rise).renderOrder = 3; await fin.rest(); add('falls', N.falls(FLOWER_AT, flowerY), mat.fall).renderOrder = 3;
-  await fin.rest(); both('gate-flowers', F.gateFlower(fin, low), () => F.gateFlower(rough, true), mat.gem, mat.plain, 110, FLOWER_AT.map(([x, z], i) => [x, flowerY, z, i, 1, [0xf2d3cc, 0xffffff, 0xf4e5bf, 0xd6dcee][i]]));
+  await fin.rest(); both('gate-flowers', F.gateFlower(fin, low), () => F.gateFlower(rough, true), mat.gem, mat.plain, 110, FLOWER_AT.map(([x, z], i) => [x, flowerY, z, i, 1, new T.Color([0xf2d3cc, 0xffffff, 0xf4e5bf, 0xd6dcee][i]).multiply(tone.setRGB(...GATE_FAR[i]))]));
   const lilies = []; seedAt(31);
   for (let k = 0; k < CANAL.n; k++) for (const r of low ? [33, 54, 68, 82] : [31, 52, 66, 80]) { const [x, z] = around(TOWER, canalAngle(k, r) + span(-1, 1) / r, r); lilies.push([x, N.WATER_Y + .02, z, rnd() * TAU, span(.6, .95), [0xffffff, 0xf4d6cf, 0xf5e7c4, 0xd9e3ec][(k + r) % 4]]); }
   for (let i = 0; i < 18; i++) { const [x, z] = around(TOWER, i * 2.4, 14 + (i % 4) * 2.2); lilies.push([x, N.WATER_Y, z, rnd() * TAU, span(1, 1.6), [0xffffff, 0xf4d6cf, 0xf5e7c4][i % 3]]); }
@@ -139,11 +140,19 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const heroes = createHeroes({ root, lowPower: low, signal, bring, after, uniforms: fine }), own = { peek, clock }; // 走近时换上高精度的（#783）：地上的行树、七宝大师子座和宝帐
   heroes.add(planted({ key: '行树', file: 'tree-hero.js', form: 'grove', own, near: 20, far: 26, fade: 1100, tiers: { hero: { slots: 2, faces: 60000 }, mid: { slots: 2, faces: 15500 } }, spots: grove.map(([x, y, z, turn, scale], i) => ({ x, y, z, turn, scale, pair: (i * 3) % 7 })) }));
   heroes.add(whole({ key: '宝座宝帐', file: 'tushita-seat-hero.js', own, at: { x: THRONE.x, y: 0, z: THRONE.z }, reach: [9, 24, 9], near: 26, far: 31, fade: 900, tiers: { hero: { slots: 1, faces: 60000 }, mid: { slots: 1, faces: 23500 } }, was: () => root.children.filter((o) => /^(throne|tent|tent-net|bells|bells-far)$/.test(o.name)) }));
+  // 八色渠（#783）：场景到齐以后在背后取远处用的那一份，照网点浮出来，替掉 curbs、curb-beads（外头断开、宽也对不上）；身边最近的 2 段再换细的。飞在宝宫旁边时离地远过 far，渠自己就用远的，让宝宫先用面数
+  const rise = { value: 0 }, named = (...names) => root.children.filter((o) => names.includes(o.name)); let canal = null, gone = false, seen = null;
+  heroes.soon(async () => {
+    const C = await import('./canal-hero.js'), kit = C.loadFar(T, { low, uniforms: own, fade: fading(fine), rise }); if (!gone) await bring?.(kit.meshes, []); if (gone || signal?.aborted) { kit.dispose(); throw new Error('已经离开'); } root.add(...kit.meshes); canal = C;
+    heroes.add({ key: '宝花', near: 38, far: 43, fade: 1100, tiers: { hero: { slots: 1, faces: 19600 }, mid: { slots: 1, faces: 2700 } }, spots: C.BLOOMS, load: async ({ tier, slots, uniforms, away }) => { const rough = tier !== 'hero'; return worn(C.loadBloom(T, { low: rough, slots, uniforms: own, fade: fading(uniforms), made: await away(...C.WORK, rough) }), named('gate-flowers', 'gate-flowers-far'), uniforms); } });
+    return planted({ key: '八色渠', file: 'canal-hero.js', own, near: 10, far: 13, fade: 900, tiers: { hero: { slots: 2, faces: 33000 }, mid: { slots: 1, faces: 2200 } }, spots: C.REACHES });
+  });
+  const surface = (tms) => { const dt = seen === null ? 0 : tms - seen; seen = tms; if (!canal || rise.value >= 1) return; rise.value = Math.min(1, rise.value + Math.min(60, Math.max(0, dt)) / 900); if (rise.value < 1) return; canal.tuck(root.getObjectByName('water').geometry); for (const o of named('curbs', 'curb-beads')) { o.removeFromParent(); o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); } };
   return {
     root, heroes,
-    update(tms, at, camera) { heroes.update(tms, at, camera); clock.value = (tms / 1000) % 3600; if (at) { peek.value.set(at.x, at.y, at.z, 1); sort(at); } },
+    update(tms, at, camera) { heroes.update(tms, at, camera); surface(tms); clock.value = (tms / 1000) % 3600; if (at) { peek.value.set(at.x, at.y, at.z, 1); sort(at); } },
     dispose() {
-      heroes.dispose(); root.removeFromParent(); Object.assign(scene, look); delete scene.userData.ground; const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
+      gone = true; heroes.dispose(); root.removeFromParent(); Object.assign(scene, look); delete scene.userData.ground; const done = new Set(), free = (o) => { if (o?.dispose && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { for (const u of Object.values(o.material.uniforms || {})) if (u?.value?.isTexture && u.value !== finishTexture()) free(u.value); free(o.material); } });
     },
   };

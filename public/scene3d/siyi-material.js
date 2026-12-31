@@ -29,7 +29,9 @@ void main(){ ${fade?.frag.body ?? ''}
   float high=clamp(h*1.1+.15+.5*(ao-.6),0.,1.),wide=grit(wpos.xz*1.3+wpos.y*.9); vec3 c=mix(vec3(.060,.032,.020),vec3(.27,.18,.125),smoothstep(.1,.75,high)); c=mix(c,vec3(.40,.36,.33),smoothstep(.55,1.,high)*(.35+.5*wide)); c=mix(c,vec3(.10,.17,.075),smoothstep(.45,.75,wide+.35*G.y+.35*smoothstep(1.4,0.,wpos.y))*smoothstep(3.6,.2,wpos.y)*.65);
   vec3 o=thin(c,N,V,ao*mix(.6,1.,smoothstep(0.,.5,high)),1.,.0,.12); gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`;
 
-export function siyiMaterial(Tn, { part, air, uniforms = {}, fade = null }) {
-  const mine = { ...uniforms }, wood = part === 'wood'; mine.peek ??= { value: new Tn.Vector4(0, 0, 0, 0) }; mine.clock ??= { value: 0 }; Object.assign(mine, fade?.uniforms);
-  const m = new Tn.ShaderMaterial({ uniforms: mine, side: Tn.DoubleSide, defines: fade ? { HERO: '', ...fade.defines } : {}, vertexShader: VERT(fade, part), fragmentShader: `${HEAD(wood ? fade?.frag.head ?? '' : '')}${shore(air)}\n${JEWEL}${TREASURE}${SOFT}${HUE}${wood ? WOOD(fade) : THIN(part)}` }); m.name = `siyi-${part}`; return m;
+// less：{ value: 0…1 }，镜头贴着花的时候换成少一点的那一批（siyi-hero.js）；few：这是少的那一批。少的先长出来，多的再收，一朵一朵换，中间不空
+const THIN_OUT = (few) => `keep*=${few ? 'smoothstep(id*.8,id*.8+.2,min(1.,less*2.))' : '1.-smoothstep(id*.8,id*.8+.2,max(0.,less*2.-1.))'}; vec4 w=instanceMatrix*vec4(p*keep,1.);`;
+export function siyiMaterial(Tn, { part, air, uniforms = {}, fade = null, less = null, few = false }) {
+  const mine = { ...uniforms }, wood = part === 'wood'; mine.peek ??= { value: new Tn.Vector4(0, 0, 0, 0) }; mine.clock ??= { value: 0 }; Object.assign(mine, fade?.uniforms); let vertexShader = VERT(fade, part); if (less && !wood) { mine.less = less; vertexShader = vertexShader.replace('uniform float clock;', 'uniform float clock,less;').replace('vec4 w=instanceMatrix*vec4(p*keep,1.);', THIN_OUT(few)); }
+  const m = new Tn.ShaderMaterial({ uniforms: mine, side: Tn.DoubleSide, defines: fade ? { HERO: '', ...fade.defines } : {}, vertexShader, fragmentShader: `${HEAD(wood ? fade?.frag.head ?? '' : '')}${shore(air)}\n${JEWEL}${TREASURE}${SOFT}${HUE}${wood ? WOOD(fade) : THIN(part)}` }); m.name = `siyi-${part}`; return m;
 }

@@ -1,6 +1,6 @@
 // 静山寺 · 兜率天八色琉璃渠、涌水的宝花的材质（#783 第 13 件）。形体 canal-carve.js，装起来 canal-hero.js。天、光、远近的淡用兜率天自己的算式（AIRS.tushita），不下载图片。
 // 琉璃看得进去；渠底铺满宝珠，隔着水看下去有深浅（照视线往下找到底和两壁，不另做几何）；水面轻轻往池里流，一处一处往上涌（「其水上湧」）。每条渠一种颜色，水里又有八色的细光（「八色具足」）。
-import { PEEK } from './near-far.js';
+import { DOTS, PEEK } from './near-far.js';
 import { AIRS, SOFT } from './lotus-material.js';
 import { BUMP, JEWEL, OUT, TREASURE } from './tree-material.js';
 import { T as MARK } from './lotus-carve.js';
@@ -39,7 +39,11 @@ void main(){ vec3 p=position,n=normal; float t=p.z,u=1.-t; vec2 at,go;
   vN=vec3(side.x*n.x+go.x*n.z,n.y,side.y*n.x+go.y*n.z); vSide=vec3(side.x,0.,side.y)*(bay?-1.:1.); vU=uv; if(aKind.x>5.5&&aKind.x<6.5){ vU.x=(bay?-1.:1.)*p.x; if(bay) vU.y*=vWide/${f3(HALF)}; } vCol=color*color; vKind=floor(aKind.x+.5); vAo=aKind.z/255.; vHue=aRun.x; if(vKind>5.5&&vKind<6.5) vU.y+=aRun.y; wpos=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`;
 
-const CANAL = (fade) => `${HEADER(fade)}varying vec3 vCol,vSide; varying float vAo,vWide; flat varying float vKind,vHue;
+const CANAL = (fade) => `${HEADER(fade)}
+#ifdef FAR
+uniform float rise;
+#endif
+varying vec3 vCol,vSide; varying float vAo,vWide; flat varying float vKind,vHue;
 // 渠底、渠壁铺的宝珠：六角排着，一颗一个颜色，大半是这条渠的色；每四米一朵大莲花
 vec3 bed(vec2 q,vec3 c,float px,float medal,vec3 V){
   float s=.17; vec2 a=q/s,r=vec2(1.,1.732),h=r*.5,A=mod(a,r)-h,B=mod(a-h,r)-h,d=dot(A,A)<dot(B,B)?A:B,id=a-d; float R=length(d),e=px/s,seen=1.-smoothstep(.35,.9,e),z=cell(floor(id*2.+.5));
@@ -47,6 +51,9 @@ vec3 bed(vec2 q,vec3 c,float px,float medal,vec3 V){
   o=mix(o,AU*.55,smoothstep(.40-e*.5,.47+e*.5,R)); o=mix(mix(c*.62,AU*.4,.14)*1.1,o,seen);
   if(medal>.5){ vec2 m=vec2(q.x,mod(q.y,4.)-2.)*${f3(HALF)}/vWide; float l=length(m),w=atan(m.y,m.x),k=abs(fract(w/6.2832*8.)-.5)*2.,edge=.55+.75*sqrt(max(0.,1.-k*k)),in1=.30+.42*sqrt(max(0.,1.-pow(abs(fract(w/6.2832*8.+.5)-.5)*2.,2.))); if(l<1.62){ float g=max(1.-smoothstep(.02,.02+px*1.5,abs(l-edge)),max(1.-smoothstep(.02,.02+px*1.5,abs(l-in1)),1.-smoothstep(.03,.03+px*1.5,abs(l-1.5)))); vec3 f=l<.26?vec3(.98,.80,.42):l<in1?mix(c,vec3(1.),.72):l<edge?mix(c*1.15,vec3(1.),.42)*(.72+.4*l):c*c*.9+.03; float in2=1.-smoothstep(1.5,1.56,l); o=mix(o,f,in2); o=mix(o,AU*1.05,g*step(l,1.56)); } } return o; }
 void main(){ ${fade?.frag.body ?? ''}
+  #ifdef FAR
+  if(rise<1.&&${DOTS}>=rise) discard;
+  #endif
   { ${PEEK} }
   vec3 V=normalize(cameraPosition-wpos),N=normalize(vN),c=eight(vHue),o; if(!gl_FrontFacing) N=-N; float t=clock; vec3 hue=c*c*.72+c*.30; // 渠的本色，压深一点
   if(vKind>5.5&&vKind<6.5){ // 水

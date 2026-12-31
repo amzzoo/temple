@@ -24,7 +24,7 @@ test('渠：八条都切满，段和段接得上，不偏离原来的线；照�
   assert.ok(C.WATER > WATER_Y); for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), r = Math.hypot(x - TOWER.x, z - TOWER.z); if (r < CANAL.gap[1] + 4) continue; let d = 9; for (const o of dots) d = Math.min(d, Math.hypot(o.x - x, o.z - z)); assert.ok(d < wide(r) + lip, `水露出来 ${d} ${wide(r) + lip}`); seen++; } assert.ok(seen > 200);
   for (let r = BASIN.r; r <= CANAL.to; r++) { const block = (CANAL.half * 1.22 + .6) / Math.hypot(1, r * CANAL.swirl / (CANAL.to - CANAL.from)); assert.ok(wide(r) + lip - block < .3, `${r} 探出 ${wide(r) + lip - block}`); assert.ok(wide(r) > .8); }
 });
-test('远的渠：八条两次画完，不过 10,000 面（原来的渠沿和珠 9,120）', () => { for (const made of canal) { const k = H.loadFar(T, { made }); assert.equal(k.meshes.length, 2); assert.equal(k.meshes[0].count, H.REACHES.length); assert.equal(k.meshes[1].count, CANAL.n); assert.ok(faces(k.meshes) <= 10000, `${faces(k.meshes)}`); k.place(H.REACHES.slice(0, 5)); assert.equal(k.meshes[1].count, 1); k.dispose(); } });
+test('远的渠：八条两次画完，不过 10,000 面（原来的渠沿和珠 9,120）', () => { for (const low of [false, true]) { const k = H.loadFar(T, { low }); assert.equal(k.meshes.length, 2); assert.equal(k.meshes[0].count, H.REACHES.length); assert.equal(k.meshes[1].count, CANAL.n); assert.ok(faces(k.meshes) <= [10000, 5000][+low], `${faces(k.meshes)}`); k.place(H.REACHES.slice(0, 5)); assert.equal(k.meshes[1].count, 1); k.dispose(); } });
 test('宝花：在四门外原来的地方；瓣尖对得上原来那一朵；水落到池里；三次画完', () => {
   assert.deepEqual(H.BLOOMS.map((b) => [b.x, b.z]), FLOWER_AT.map((p) => [...p])); const { flower: m } = C.spring(false), was = gateFlower({ smooth: false }, true); was.computeBoundingBox(); let r = 0, y = -9; const q = m.p[0]; for (let i = 0; i < q.length; i += 3) { r = Math.max(r, Math.hypot(q[i], q[i + 2])); y = Math.max(y, q[i + 1]); }
   assert.ok(Math.abs(r - was.boundingBox.max.x) < .7, `${r} ${was.boundingBox.max.x}`); assert.ok(Math.abs(y - was.boundingBox.max.y) < .6, `${y} ${was.boundingBox.max.y}`); assert.ok(C.BLOOM.foot < 5.8);
@@ -36,3 +36,30 @@ test('思夷华树：不过 40,000 面，手机约四分之一；四次画完；
 });
 test('圈得住：原来的花团都在圈里', () => { const [[cx, cy, cz, a, b, c]] = Z.BOXES; for (const t of Y.bones().tips) assert.ok(Math.abs(t.p[0] - cx) < a && Math.abs(t.p[1] + .1 - cy) < b && Math.abs(t.p[2] - cz) < c); assert.ok(cy - b < 0 && cy + b > 0); });
 test('多罗树沿用行树的那一份：不过 40,000 面，手机约四分之一', () => { assert.ok(carve(false, 'tala').stats.faces <= 40000); assert.ok(carve(true, 'tala').stats.faces <= 10000); });
+
+// ---------- 接进场景 ----------
+const frames = (built, at, eye, n = 40, t0 = { t: 1000 }) => { const cam = new T.PerspectiveCamera(50, 16 / 9, .1, 1500); cam.position.set(...eye); cam.lookAt(...at); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); const p = new T.Vector3(...at); for (let i = 0; i < n * 3; i++) built.update(t0.t += 16, p, cam); return cam; };
+const settle = async (built, at, eye, t, until) => { for (let i = 0; i < 60; i++) { frames(built, at, eye, 12, t); if (until()) return frames(built, at, eye, 40, t); await new Promise((r) => setTimeout(r, 25)); } assert.fail(JSON.stringify(built.heroes.state())); };
+const drawnFaces = (root) => { let n = 0; root.traverseVisible((o) => { if (!o.isMesh || !o.layers.mask || o.userData.depthOnly) return; const g = o.geometry; n += (g.index?.count ?? g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); }); return Math.round(n); };
+const { readFileSync } = await import('node:fs'); globalThis.fetch = async (full) => { const b = readFileSync(new URL('../public' + String(full).replace(/^.*\/public(?=\/)/, ''), import.meta.url)); return { ok: true, blob: async () => ({}), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }; globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+const quiet = async (f) => { const w = console.warn, said = []; console.warn = (...a) => said.push(a.join(' ')); try { await f(); } finally { console.warn = w; } assert.deepEqual(said, []); };
+
+test('兜率天：到齐以后换上新的远渠；身边 2 段、门外 1 朵换细的；整场不过上限；飞在宝宫旁边渠用远的；离开放干净', () => quiet(async () => {
+  const { buildScene } = await import(S + 'tushita-scene.js');
+  for (const lowPower of [false, true]) {
+    const built = await buildScene({ scene: new T.Scene(), renderer: null, lowPower }), get = (n) => built.root.getObjectByName(n), t = { t: 1000 }, of = (k) => built.heroes.state().find((s) => s.key === k), most = lowPower ? 200000 : 380000;
+    await settle(built, [0, 14, 231], [0, 17, 238], t, () => !get('curbs')); assert.equal(get('curb-beads'), undefined); assert.equal(get('canal-far').count, H.REACHES.length); assert.equal(get('canal-farBay').count, CANAL.n); assert.ok(of('八色渠') && of('宝花'));
+    const s = H.REACHES.find((q) => q.k === 3 && q.bay), l = Math.hypot(s.from[2], s.from[3]), by = [s.x + s.from[3] / l * 4, 0, s.z - s.from[2] / l * 4];
+    await settle(built, by, [by[0] + 4, 3, by[2] + 4], t, () => of('八色渠').on); const q = of('八色渠'); assert.equal(q.shown, lowPower ? 1 : 2); assert.equal(q.tier, lowPower ? 'mid' : 'hero'); assert.ok(q.faces <= (lowPower ? 5400 : 60100), `${q.faces}`); assert.ok(drawnFaces(built.root) + 6818 <= most, `${drawnFaces(built.root)}`);
+    const F = H.BLOOMS[1]; await settle(built, [F.x + 9, 0, F.z + 12], [F.x + 12, 3, F.z + 17], t, () => of('宝花').on); assert.equal(of('宝花').shown, 1); assert.ok(drawnFaces(built.root) + 6818 <= most, `${drawnFaces(built.root)}`);
+    // 贴着宝宫飞（离地 28 米以上）：渠只用远的
+    await settle(built, [TOWER.x + 48, 34, TOWER.z], [TOWER.x + 54, 36, TOWER.z], t, () => !of('八色渠').on && !of('八色渠').shown);
+    built.dispose();
+  }
+}));
+test('龙宫：走近思夷华树换上高精度的，原来的不再画；镜头贴着花换成手机那一档，退开换回来', () => quiet(async () => {
+  const { buildScene } = await import(S + 'naga-scene.js'), built = await buildScene({ scene: new T.Scene(), renderer: null, lowPower: false }), t = { t: 1000 }, { x, z } = TREE, of = () => built.heroes.state().find((s) => s.key === '思夷华树'), get = (n) => built.root.getObjectByName(n), at = [x + 4, 0, z + 5];
+  await settle(built, at, [x + 6, 3, z + 11], t, () => of().on && of().w.every((w) => w === 1)); assert.equal(of().tier, 'hero'); assert.equal(get('tree').layers.mask, 0); assert.equal(get('blossom').layers.mask, 0); assert.ok(get('siyi-hero-bloom').visible); assert.ok(!get('siyi-less-bloom').visible); assert.ok(of().faces >= 39000);
+  const tip = tree[0].crowds.bloom.at, eye = [tip[12] + x, tip[13] + 1.5, tip[14] + z + 1]; frames(built, at, eye, 60, t); assert.ok(!get('siyi-hero-bloom').visible); assert.ok(get('siyi-less-bloom').visible && get('siyi-hero-wood').visible);
+  frames(built, at, [x + 6, 3, z + 14], 60, t); assert.ok(get('siyi-hero-bloom').visible && !get('siyi-less-bloom').visible); built.dispose();
+}));

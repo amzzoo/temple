@@ -173,18 +173,18 @@ fragmentShader = `uniform sampler2D wave, grain; uniform float clock; varying ve
 
 ## 高精度的思夷华树（#783 第 16 件）
 
-**还没有接进场景。** 入口 `siyi-hero.js`，形体 `siyi-carve.js`，材质 `siyi-material.js`；摆动、换档的写法和化乐天落花树共用（`nirmana-hero.js` 的 `plant`）。
+入口 `siyi-hero.js`，形体 `siyi-carve.js`，材质 `siyi-material.js`；摆动、换档的写法和化乐天落花树共用（`nirmana-hero.js` 的 `plant`）。
 
 - 经里有的只有花名和地方：「集于海邊至欣樂園。有思夷華名曰意樂，佛住止彼」。**树形、花形、花色、叶、皮、根上的苔全是设计**：褐里带银的老皮，花心一颗珠，花色照原来那一批的四种（淡粉、乳白、桃红、淡金）。
 - 干、枝、枝头的位置和场景里原来那棵一样（同一串随机数，测试量）；树脚不出挡路的圈。
 - 一棵 39,684 面，手机 8,118；四次画完（枝干、花、苞、叶）；算形体不到 0.1 秒。
 - 光照 `naga-water.js` 海面以上的那一半。
 
-**接法**：`spots = Y.SPOTS`（`boxes` 用 `Y.BOXES`），slots 1；`Y.load(T, { air: WATER, low, slots, uniforms: own, fade: fading(uniforms), made: await away(...Y.WORK, low) })`。换掉 `tree`、`blossom`；`naga-cull.js` 会把它们换成 `tree-cut`、`blossom-cut`，这两件也要一起收。
+**怎么接的**（`naga-scene.js` 最后一段）：离树 16 米换上，20 米换回；换掉 `tree`、`blossom` 和 `naga-cull.js` 换出来的 `tree-cut`、`blossom-cut`。
 
-看图：`node scripts/shot.mjs <仓库> "x" <图.png> "true" 5 scripts/shots/hero-canal.mjs naga`。左边原来、右边高精度：
+看图：`node scripts/shot.mjs <仓库> "enter&debug&lang=zh&hour=12&go=naga" <图.png> "__js.S.status==='live'" 60 scripts/shots/hero.mjs <输出文件夹> only go=naga:树`。左边原来、右边高精度：
 
 ![左边现在的，右边走近时换上的](img/hero-siyi.jpg)
 
-- **平均色**（新除以旧）：花 1.16/1.17/1.13；枝干 1.40/1.96/2.60（原来的干近乎黑褐，新的皮发银）。换档前把原来的 `tree`、`blossom` 照这个倍数调，不然换的时候干会变浅。
-- **每格多花**（devbox 的 Iris Xe，1280×720，同一次里比）：全景 1.2 毫秒，树下仰看 0.8，看树干 0；**飞到花跟前、花占满画面时 2.4**（两次量都是），超过 1.5。要压下来就在那时用手机那一档。手机没有实机量。
+- **平均色**（新除以旧）：花 1.16/1.17/1.13；枝干 1.40/1.96/2.60（原来的干近乎黑褐，新的皮发银）。原来的 `tree`、`blossom` 已经照这个倍数调过，换的时候不变亮变暗。
+- **每格多花**（devbox 的 Iris Xe，1280×720，同一次里比）：全景 1.2 毫秒，树下仰看 0.8，看树干 0；**飞到花跟前、花占满画面时 2.4**（两次量都是），超过 1.5。所以镜头离最近的一朵不到 3.2 米时，花叶换成手机那一档（一朵一朵换，约 0.8 秒），过了 4.2 米换回来；干一直用细的。手机没有实机量。

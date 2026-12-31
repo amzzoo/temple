@@ -1,5 +1,5 @@
 // 靠近时换上高精度的一件（#783）：同一个机位、同一格画面，「原来／高精度」对比图、面数、一格多久（连画 8 格，两种轮流量）；走过去时停不停；换的时候看不看得出
-//   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/hero.mjs <输出文件夹> [phone 接着量手机画质] [nowalk 不走] [bare 先不换高精度走一遍，分得出是谁停的] [go=yama,naga 接着看别的地方]
+//   node scripts/shot.mjs <repo> "enter&debug&lang=zh&hour=12&go=trayastrimsa" <out.png> "__js.S.status==='live'" 60 scripts/shots/hero.mjs <输出文件夹> [phone 接着量手机画质] [nowalk 不走] [bare 先不换高精度走一遍，分得出是谁停的] [go=yama,naga 接着看别的地方] [only 只看 go= 写的]
 import fs from 'node:fs'; import { gzipSync } from 'node:zlib'; import path from 'node:path';
 import { HALL as NH, TREES as NT } from '../../shared/nirmanarati.js';
 const tree = NT.reduce((a, b) => (Math.hypot(b[0], b[1] - 100) < Math.hypot(a[0], a[1] - 100) ? b : a)), NIR = { hall: [NH.x, NH.z], tree, from: [NH.x, NH.z + 60], to: [NH.x, NH.z + 17], away: [NH.x, NH.z + 120], hide: [NH.x, NH.z + 34] }; // tree：离落脚处近的一棵
@@ -15,6 +15,8 @@ const PLACES = { trayastrimsa: { // 走过去的路：从哪里到哪里；hide�
   'sumeru:莲': { views: [['莲池', -41, -211, 0, .3, 5], ['莲池近看', -34, -212.3, .5, .35, 2.4]] },
   'trayastrimsa:莲': { views: [['难陀池', 169.5, 186.5, 0, .3, 6.6], ['难陀池近看', 160, 186, .2, .32, 2.6]] },
   'yama:莲': { views: [['云处莲池', -40, 143, 0, .3, 6.6], ['云处莲池近看', -34, 142.4, .3, .32, 2.6]] },
+  'tushita:渠': { from: [104, -62], to: [91.8, -95.9], away: [0, 60], hide: [104, -62], film: 0, look: .38, views: [['渠边', 91.8, -95.9, .59, .05, 3], ['黄的一条', -48.6, -152.4, 3.01, .05, 3], ['渠头', 80.6, -81.9, -1.02, .12, 5], ['宝花仰看', 43, -75, .71, -.28, 6.6], ['飞到宝花前', 39, -79, .69, .05, 5, 27], ['飞在宝宫旁', 54, -108, .54, .05, 5, 34]] },
+  'naga:树': { views: [['思夷华树', -6, 57, .48, .05, 6.6], ['树下仰看', -6, 57, .48, -.28, 3], ['花跟前', -6, 57, 3.14, .75, 9.5]] },
   sumeru: { views: [['多罗树', -8, 2, .9, 0, 6.6], ['多罗树近看', -6, -112, .9, 0, 6.6], ['多罗树叶下', -7, -112, 1.2, -.4, 2.4]] } };
 const ONE = `((l)=>l.find(s=>s.on)??l.find(s=>s.shown)??[...l].sort((a,b)=>a.d-b.d)[0])(__js.scene.debug.heroes.state())`; // 现在说的是哪一件：换上的，没有就最近的
 const PAGE = `(()=>{
@@ -38,9 +40,9 @@ export default async function ({ app, ev, send, until, sleep, args: [dir, ...fla
   fs.mkdirSync(dir, { recursive: true }); const room = app.room, has = (f) => flags.includes(f), save = (name, url) => fs.writeFileSync(path.join(dir, name + '.jpg'), Buffer.from(url.split(',')[1], 'base64')); let me = await ev('__js.S.me');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   let place; const p = () => room.people.get(me);
-  const put = (x, z, yaw = -1.57, pitch = .155, dist = 6.6) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now() }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
+  const put = (x, z, yaw = -1.57, pitch = .155, dist = 6.6, fh = 0) => { Object.assign(p(), { x, z, dx: x, dz: z, mt: Date.now(), fly: fh > 0, fh }); return ev(`(()=>{Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now(),fly:${fh > 0},fh:${fh}});Object.assign(__js.scene.debug.cam,{yaw:${yaw},pitch:${pitch},dist:${dist}})})()`); };
   const state = () => ev(ONE), calm = async () => { for (let i = 0; i < 200; i++) { const s = await state(); if (s.state !== 'loading' && s.w.every((v) => v === 0 || v === 1) && (s.on ? s.shown : s.d > 40 || s.state !== 'ready')) break; await sleep(150); } await sleep(700); };
-  const first = await ev("__js.S.map??'nalanda'"), url = await ev('location.href'), all = [first, ...(flags.find((f) => f.startsWith('go='))?.slice(3).split(',') ?? [])];
+  const first = await ev("__js.S.map??'nalanda'"), url = await ev('location.href'), all = [...(has('only') ? [] : [first]), ...(flags.find((f) => f.startsWith('go='))?.slice(3).split(',') ?? [])];
   for (const low of has('phone') ? [false, true] : [false]) for (const [nth, key] of all.entries()) {
     const map = key.split(':')[0]; place = PLACES[key]; const tag = (low ? '手机' : '一般') + (key === 'trayastrimsa' ? '' : '-' + key.replace(':', '-'));
     if (low && !nth || map !== (nth ? all[nth - 1] : first).split(':')[0]) { await send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: low ? 4 : 8 }); await send('Page.navigate', { url: url.replace(/([?&#]go=)[^&]*/, '$1' + map) }); await sleep(3000); await until("window.__js?.S?.status==='live'", 60); me = await ev('__js.S.me'); }
