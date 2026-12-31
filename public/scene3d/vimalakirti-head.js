@@ -26,13 +26,13 @@ export function sage({ signal, load = null }) {
   // head、neck：站直的模型 → 摆好的姿势（已经乘了 bind）；hold：手握着的地方；yaw：人的朝向
   async function attach(head, neck, hold, yaw) {
     const [buffer, map, bump] = await Promise.all([load ? load() : fetch(url('.bin'), { signal }).then((r) => { if (!r.ok) throw new Error('head ' + r.status); return r.arrayBuffer(); }), picture('.webp', true), picture('bump.webp')]); if (signal?.aborted) return;
-    const file = readHead(buffer), look = { skin: { map, bumpMap: bump, bumpScale: 1.1, roughness: .62 }, eye: { map: iris(), roughness: .10, envMapIntensity: 1.4 }, cap: { color: 0x39343a, roughness: .93, side: T.DoubleSide }, beard: { color: 0xc9c2b6, roughness: .72, side: T.DoubleSide } }; junk.push(look.eye.map);
+    const file = readHead(buffer), look = { skin: { color: new T.Color(1.32, 1.30, 1.30), map, bumpMap: bump, bumpScale: 1.1, roughness: .62 }, eye: { map: iris(), roughness: .10, envMapIntensity: 1.4 }, cap: { color: 0x3d363a, roughness: .93, side: T.DoubleSide }, beard: { color: 0xc9c2b6, roughness: .72, side: T.DoubleSide } }; junk.push(look.eye.map);
     const p = new T.Vector3(), q = new T.Vector3(), nh = new T.Matrix3().setFromMatrix4(head), nn = new T.Matrix3().setFromMatrix4(neck);
     for (const part of file.parts) {
       const n = part.position.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { const w = part.kind === 'skin' ? part.more[i * 2] / 255 : 1; p.set(part.position[i * 3], part.position[i * 3 + 1] + 1.492, part.position[i * 3 + 2]); q.copy(p).applyMatrix4(neck); p.applyMatrix4(head).lerp(q, 1 - w).toArray(P, i * 3); p.fromArray(part.normal, i * 3); q.copy(p).applyMatrix3(nn); p.applyMatrix3(nh).lerp(q, 1 - w).normalize().toArray(N, i * 3); C.fill(part.more[i * 2 + 1] / 255, i * 3, i * 3 + 3); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(part.uv, 2)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setIndex(new T.BufferAttribute(part.index, 1));
-      const m = new T.Mesh(g, new T.MeshStandardMaterial({ ...look[part.kind], vertexColors: true })); m.name = 'sage-' + part.kind; m.castShadow = part.kind !== 'eye'; m.receiveShadow = true; group.add(m); junk.push(g, m.material);
+      const m = new T.Mesh(g, new T.MeshStandardMaterial({ ...look[part.kind], vertexColors: true })); m.name = 'sage-' + part.kind; m.castShadow = part.kind === 'skin' || part.kind === 'cap'; m.receiveShadow = true; group.add(m); junk.push(g, m.material);
     }
     base.copy(head).invert(); fan.position.copy(hold); fan.rotation.set(.18, yaw + .5, .16, 'YXZ'); (group.parent ?? group).add(fan); ready = true;
   }

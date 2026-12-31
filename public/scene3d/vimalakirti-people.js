@@ -26,8 +26,8 @@ const F_STOOL = .15, app = (m, v) => [0, 3, 6].map((r) => m[r] * v[0] + m[r + 1]
 const stand = (p, y = FLOOR) => turnPose({ x: p.x, z: p.z, y }, p.yaw, p.yaw, 0, { bowed: .14, t: 0 });
 // 坐在床前沿，脚踏在承足上，身子往前探，右手拿麈尾，左手按膝（103 窟是倚坐着屈一条腿：比丘的衣屈得那么深会皱坏，所以垂足坐）
 function leaning(p) {
-  const at = { x: p.x - .16, z: p.z - .66, y: FLOOR, yaw: p.yaw - .42 }, foot = (m) => ({ world: [0, 1, 2].map((i) => [at.x, at.y, at.z][i] + app(ry(at.yaw), [m * (SIDE + .035), ANKLE + F_STOOL, m * .03])[i]), yaw: at.yaw + m * .16, pitch: 0 }), hold = grip(-1, [-.20, 1.03, .10], [.25, .85, -.2], [-.7, .2, -.5], .85); hold.pole = [-.9, -.2, -.3];
-  return { ...at, sway: 0, drop: .315, fore: -.385, pelvis: [.05, 0, 0], spine: mul(rx(.16), ry(.05)), chest: mul(rx(.12), ry(.05)), neck: mul(ry(.10), rx(-.02)), head: mul(ry(.12), rx(-.06)), armR: hold, armL: { goal: [.175, .775, -.02], hand: mul(ry(.15), rx(-1.32), ry(-1.25)), pole: [.8, -.3, -.6], fing: rz(-.2), tip: rz(-.3), thumb: rz(-.1) }, footL: foot(1), footR: foot(-1), swing: [0, 0], cloth: .92 };
+  const at = { x: p.x - .16, z: p.z - .66, y: FLOOR, yaw: p.yaw - .42 }, foot = (m) => ({ world: [0, 1, 2].map((i) => [at.x, at.y, at.z][i] + app(ry(at.yaw), [m * (SIDE + .035), ANKLE + F_STOOL, m * .03])[i]), yaw: at.yaw + m * .16, pitch: 0 }), hold = grip(-1, [-.17, 1.01, .06], [.25, .85, -.2], [-.7, .2, -.5], .85); hold.pole = [-.9, -.2, -.3];
+  return { ...at, sway: 0, drop: .315, fore: -.385, pelvis: [.05, 0, 0], spine: mul(rx(.16), ry(.05)), chest: mul(rx(.12), ry(.05)), neck: mul(ry(.10), rx(-.02)), head: mul(ry(.12), rx(-.06)), armR: hold, armL: { goal: [.175, .775, -.02], hand: mul(ry(.15), rx(-1.32), ry(-1.25)), pole: [.8, -.3, -.6], fing: rz(-.2), tip: rz(-.3), thumb: rz(-.1) }, footL: foot(1), footR: foot(-1), swing: [0, 0], cloth: .92, thin: .030 };
 }
 const breathe = (p, t, k = 0) => ({ ...p, chest: mul(p.chest ?? rx(0), rx(.012 * sin(t * .9 + k))) });
 const HEADLESS = [0, 0, 0, 0, 0, 0, 0, 0, 0]; // 比丘的头收成一点，换上单做的
@@ -57,8 +57,8 @@ export function people({ root, scene, renderer, lowPower, now, signal }) {
   const monks = createBhikkhus({ lowPower, now, flat: true, bounce: [.10, .075, .045], play: (t) => ({ monks: [...poses.map((pose, i) => ({ pose: i ? breathe(pose, t, i) : pose, seen: 1 })), { pose: { ...living(t), head: HEADLESS }, seen: head.ready ? 1 : 0, sit: 1 }], things: [] }),
     monks: [...F.disciples.map((_, i) => ({ kind: i === 0 ? 'open' : 'cover', face: [{ age: .75, old: .7, brow: .2 }, { age: .4, young: .3, brow: .3 }, { age: .55, old: .2, brow: 0 }][i], tone: tone[i], robe: robe[i], skirt: robe[i].map((v) => v * .7) })), { kind: 'cover', face: { age: 1, old: 1, brow: 1 }, tone: [.47, .31, .215], robe: [.60, .53, .42], skirt: [.16, .13, .11] }] });
   const saints = [{ who: 'manjusri', loop: loop((t) => asking(stand(F.manjusri), t)) }, ...F.bodhisattvas.map((p, i) => ({ who: 'bodhisattva' + i, loop: loop((t) => ({ ...joined(breathe(stand(p), t, i * 2)), spread: .12 })) }))];
-  const host = createDevas({ devas: saints, lowPower, renderer, scene, now }), devi = createDevas({ devas: [{ who: 'devi', loop: loop(strewing(F.devi)), thing: 'tray' }], things: { tray }, lowPower, renderer, scene, now });
-  for (const o of [host, devi]) { const [big, shade] = o.group.children; big.matrix.identity(); big.matrixWorldNeedsUpdate = true; o.group.remove(shade); group.add(o.group); } monks.group.name = 'monks'; group.add(monks.group);
+  const host = createDevas({ devas: saints.slice(0, 1), lowPower, renderer, scene, now }), side = createDevas({ devas: saints.slice(1), lowPower: true, renderer, scene, now }), devi = createDevas({ devas: [{ who: 'devi', loop: loop(strewing(F.devi)), thing: 'tray' }], things: { tray }, lowPower, renderer, scene, now });
+  for (const o of [host, side, devi]) { const [big, shade] = o.group.children; big.matrix.identity(); big.matrixWorldNeedsUpdate = true; o.group.remove(shade); group.add(o.group); } monks.group.name = 'monks'; group.add(monks.group);
   const lens = new T.PerspectiveCamera(); lens.matrixAutoUpdate = false;
 
   // 衣上粘花的地方：照大弟子摆好的姿势，在布面上挑点。维摩诘的头接在他自己的颈骨上
@@ -77,9 +77,9 @@ export function people({ root, scene, renderer, lowPower, now, signal }) {
     head.attach(at('head'), at('neck'), hold, lay.yaw).catch((e) => { if (!signal?.aborted) console.warn('[vimalakirti] 头', e.message); }); return out;
   })();
   return {
-    group, surfaces, sexes: [host, devi], monks,
+    group, surfaces, sexes: [host, side, devi], monks,
     stands: [F.manjusri, ...F.bodhisattvas], feet: [...F.bodhisattvas, F.manjusri],
-    update(tms, focus, camera, t) { if (!focus || !camera) return; const f = human(group, camera, focus, lens); monks.update(tms, focus); host.update(tms, f, lens); devi.group.visible = t > 0; devi.update(tms, f, lens); moving?.(now()); },
-    dispose() { monks.dispose(); host.dispose(); devi.dispose(); head.dispose(); group.removeFromParent(); },
+    update(tms, focus, camera, t) { if (!focus || !camera) return; const f = human(group, camera, focus, lens); monks.update(tms, focus); host.update(tms, f, lens); side.update(tms, f, lens); devi.group.visible = t > 0; devi.update(tms, f, lens); moving?.(now()); },
+    dispose() { monks.dispose(); host.dispose(); side.dispose(); devi.dispose(); head.dispose(); group.removeFromParent(); },
   };
 }

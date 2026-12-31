@@ -50,8 +50,8 @@ def cap(o):                                          # 巾【设计】：额上�
     A = np.linspace(0, 2 * pi, n, endpoint=False)
     for i, v in enumerate(np.linspace(0, 1, m)):
         fw = np.cos(A); y0 = .158 - .046 * (.5 - .5 * fw) ** .8 - .012 * np.sin(A) ** 2; low = np.arcsin(np.clip((y0 - c[1]) / .095, -1, .9)); e = low + (pi / 2 - low) * v ** .92; d = np.c_[np.cos(e) * np.sin(A), np.sin(e) * np.ones(n), np.cos(e) * np.cos(A)]; k = from_.query(d, 60)[1]; R = r[k].mean(1); R = sum(np.roll(R, j) for j in range(-4, 5)) / 9; band = smooth(.25, .19, v)
-        puff = smooth(.20, .34, v) * .009; f = (.0026 * np.sin(A * 11 + 4 * v + 1.3 * np.sin(A * 2)) + .0014 * np.sin(A * 23 - 6 * v)) * smooth(.2, .32, v) * smooth(1.02, .6, v); P[i] = c + d * (R + .0042 + .0030 * band + puff + f)[:, None]
-        P[i] += np.array([0, .064, -.030]) * smooth(.30, .85, v) * (.35 + .65 * v); P[i, :, 0] *= 1 - .12 * smooth(.4, 1, v); K[i] = band
+        puff = smooth(.20, .34, v) * .009 + .020 * smooth(.35, .72, v) * smooth(1.05, .80, v); f = (.0030 * np.sin(A * 5 + 5 * v + 1.6 * np.sin(A * 2)) + .0012 * np.sin(A * 13 - 7 * v + np.sin(A * 3))) * smooth(.2, .32, v) * smooth(1.02, .6, v); P[i] = c + d * (R + .0042 + .0030 * band + puff + f)[:, None]
+        P[i] += np.array([0, .034, -.026]) * smooth(.25, .75, v); P[i, :, 0] *= 1 - .06 * smooth(.4, 1, v); K[i] = band
     V, F = draft.grid(P); return V, F, np.where(K.ravel() > .5, 1., 0.)
 def ribbon(path, wide, across):                      # 一条扁带：路径上每点一对边
     path = np.array(path); n = len(path); V = np.concatenate([path - across * wide[:, None], path + across * wide[:, None]]); i = np.arange(n - 1); return V, np.concatenate([np.c_[i, i + n, i + 1], np.c_[i + 1, i + n, i + n + 1]])
