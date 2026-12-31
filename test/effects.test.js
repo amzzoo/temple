@@ -195,6 +195,7 @@ test('Worker 不可用时分区重建，先保留代理轮廓，到齐后替换'
  assert.equal(stream.status().done,queued);
  assert.equal(stream.status().sources.main,queued);
  assert.equal(scene.children.filter(mesh=>mesh.name.startsWith('Temple proxy ')).length,0);
+ const batches=scene.children.filter(m=>m.name==='temple-batch');assert.ok(batches.length>0&&batches.length<8,'小件合成几个 mesh');assert.ok(temple.occluders().length>batches.length+10,'点选的遮挡还用原来的每一件');
  stream.dispose();temple.dispose();
  assert.equal(scene.children.length,0);
 });
