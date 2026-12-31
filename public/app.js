@@ -563,7 +563,7 @@ function walkExit(key) {
   if (!at && air) { setFly(false); if (inAir()) walker.stop(); return rise(() => walkExit(key), () => !inAir()); }
   if (!at) return toast(t('blocked'));
   scene.follow?.(true);
-  toast(t('go_going', { place: placeName(o.to) }));
+  toast(t('go_going', { place: placeName(o.to) }) + ' ' + t('nav_stop'), 5000);
   walker.to(at, () => { scene.follow?.(false); if (!o.edge) goTap(key); }, (r, m) => {
     if (r === 'rate') return void (rising = setTimeout(() => { if (!walker.busy() && !Steer.held.size) walkExit(key); }, m?.wait || 300)); // 转弯太密、送得太快：等一下接着走
     scene.follow?.(false); toast(t(r === 'offline' ? 'offline_act' : 'blocked'));

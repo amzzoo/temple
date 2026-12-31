@@ -28,7 +28,7 @@ test('所有场景和服务器登记的地图一样，每处一次；出口都�
 });
 
 test('每种语言：标题、分组都有自己的字', () => {
-  for (const [lang, d] of Object.entries(I18N)) for (const k of ['nav_title', 'nav_walk', 'nav_all', 'nav_here', ...placesOf().map((g) => g.key)]) {
+  for (const [lang, d] of Object.entries(I18N)) for (const k of ['nav_title', 'nav_walk', 'nav_all', 'nav_here', 'nav_stop', ...placesOf().map((g) => g.key)]) {
     assert.ok(d[k]?.trim(), `${lang} ${k}`); if (lang !== 'en') assert.notEqual(d[k], I18N.en[k], `${lang} ${k}`);
   }
 });
