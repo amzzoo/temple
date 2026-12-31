@@ -73,7 +73,7 @@ export function materials(uniforms, low) {
       #ifdef FAR
         finSort(base); c0=metal>.5?finCast(base,.6,.55):base;
         #ifdef PAIRED
-          if(kd<.3){ float q=texture2D(grain,wpos.xz*.19+wpos.y*.13).r*.55+texture2D(grain,wpos.zy*.43+wpos.x*.21).r*.45; c0*=mix(1.,.62+.85*smoothstep(.34,.66,q),1.-smoothstep(120.,420.,dist)); }
+          if(kd<.3){ float q=texture2D(grain,wpos.xz*.19+wpos.y*.13).r*.55+texture2D(grain,wpos.zy*.43+wpos.x*.21).r*.45; c0*=mix(1.,.62+.85*smoothstep(.34,.66,q),1.-smoothstep(120.,420.,dist)); c0=mix(c0,vec3(1.,.86,.58)*dot(c0,vec3(.36,.52,.12)),.42*smoothstep(80.,260.,dist)); }
         #endif
       #else
         float pale=smoothstep(.5,.75,min(base.r,min(base.g,base.b))/max(max(base.r,base.g),max(base.b,.01)));
@@ -116,7 +116,7 @@ export function materials(uniforms, low) {
       if(kd<.3){ // 金沙：细细的沙纹；水里晃动的光
         float deep=clamp((${f2(POOL.water)}-wpos.y)/1.5,0.,1.),rip=.5+.5*sin(p.x*3.1+p.y*1.7+n1*16.); c=mix(${glsl(0xe9b85c)},${glsl(0xffe0a0)},n1*.6+n2*.25+rip*.15*near);
         vec2 q=p*.55; float a=texture2D(grain,q*.11+clock*.006).r,b=texture2D(grain,q*.13-clock*.007+.4).r,web=pow(1.-abs(a-b)*2.6,7.); c*=.84+.40*max(0.,web)*near; float glint=step(.985,fract(sin(dot(floor(p*22.),vec2(127.1,311.7)))*43758.5))*near*(1.-smoothstep(6.,18.,D)); c+=glint*.5*vec3(1.,.85,.5);
-        o=c*(vec3(.86,.80,.68)+petalLight(p)*.9); o=mix(o,o*vec3(.84,.98,.95)+vec3(.0,.03,.04),deep*.7); }
+        o=c*(vec3(1.02,.95,.80)+petalLight(p)*.9); o=mix(o,o*vec3(.80,1.,1.)+vec3(.0,.05,.07),deep*.62); }
       else if(N.y>.5){ float gold=step(col.b,col.r*.45); vec3 g0=c*mix(.88,1.10,n1)*mix(vec3(1.),vec3(1.06,1.02,.80),gold); float seam=0.,in2=0.,blue=0.;
         if(gold>.5&&near>0.){ vec2 q=abs(fract(p/4.+.5)-.5)*4.,r=p/4.+.5; float m=min(2.-q.x,2.-q.y),e=length(q),a=atan(q.y,q.x),leaf=.62+.30*abs(cos(a*2.)); seam=line(m,.030); in2=max(line(e-leaf,.022),line(m-.22,.012)); blue=(1.-smoothstep(.15,.17+fwidth(e),e)); vec2 d2=abs(fract(p+.5)-.5); float fine=(1.-smoothstep(12.,34.,D))*step(.24,m)*smoothstep(0.,.05,e-leaf); in2=max(in2,fine*.42*max(line(d2.x+d2.y-.5,.010),line(length(d2)-.13,.012))); float alt=mod(floor(r.x)+floor(r.y),2.);
           g0*=1.+.045*(alt-.5); g0=mix(g0,${glsl(0xfff2cf)},(max(seam*.8,in2*.62))*near); g0=mix(g0,${glsl(0x3f7fd0)},blue*near*.85*alt); g0=mix(g0,${glsl(0xe05a52)},blue*near*.85*(1.-alt)); }
