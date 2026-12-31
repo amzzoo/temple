@@ -59,12 +59,18 @@ export function createVihara(scene, world, { heightAt = () => 0, lampLight = nul
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => inside(X(i + a), Z(j + b)))) continue; const a = j * (nx + 1) + i, b = a + nx + 1; ix.push(a, b, b + 1, a, b + 1, a + 1); }
     yield; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(ix); return g;
   }
+  // 近的先画，后面被挡住的不用上色；大片的地排在房子后面。镜头走开半米才重排，画面不变
+  const LATE = { lawn: 60, land: 62, 'trees-far': 58 }, from = new T.Vector3(1e9, 0, 0); let sorted = null;
+  const nearFirst = (eye) => {
+    if (!sorted) { root.updateMatrixWorld(true); sorted = []; for (const o of root.children) { if (o.material.transparent) continue; if (LATE[o.name]) { o.renderOrder = LATE[o.name]; continue; } if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (o.isInstancedMesh) o.computeBoundingBox(); sorted.push([o, (o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox).clone().applyMatrix4(o.matrixWorld), /floor$/.test(o.name) ? .5 : 0]); } }
+    if (from.distanceToSquared(eye) < .25) return; from.copy(eye); for (const [o, box, more] of sorted) o.renderOrder = 1 + Math.min(200, box.distanceToPoint(eye)) / 4 + more;
+  };
   let steps = build(), plants = null, lawnMesh = null, laid = null;
   return {
     root, material, soil, get ready() { return !steps; },
     // 一帧做 6 毫秒；做好的那一刻回 true
     step(ms = 6) { if (!steps) return false; const t = performance.now(); do if (steps.next().done) { steps = null; root.visible = true; return true; } while (performance.now() - t < ms); return false; },
-    update(eye, sky, light, relief = 0, focus = null, tms = 0) { if (steps) return; fit(relief); uniforms.clock.value = tms * .001 % 3600; if (focus) uniforms.peek.value.set(focus.x, focus.y, focus.z, 1); for (const f of fine) f.mesh.visible = Math.hypot(eye.x - f.x, eye.z - f.z) - f.r < (low ? NEAR * .4 : NEAR); for (const y of yards) { const dz = Math.abs(eye.z - y.z), dx = COURT.x0 - eye.x * y.side; y.mesh.visible = eye.y > 9 || Math.hypot(eye.x - y.x, dz) < 30 || dx > 0 && dz < dx * 1.05 + 3; } if (sky) uniforms.vhSky.value.copy(sky); if (light !== undefined) uniforms.vhBounce.value = light; },
+    update(eye, sky, light, relief = 0, focus = null, tms = 0) { if (steps) return; fit(relief); nearFirst(eye); uniforms.clock.value = tms * .001 % 3600; if (focus) uniforms.peek.value.set(focus.x, focus.y, focus.z, 1); for (const f of fine) f.mesh.visible = Math.hypot(eye.x - f.x, eye.z - f.z) - f.r < (low ? NEAR * .4 : NEAR); for (const y of yards) { const dz = Math.abs(eye.z - y.z), dx = COURT.x0 - eye.x * y.side; y.mesh.visible = eye.y > 9 || Math.hypot(eye.x - y.x, dz) < 30 || dx > 0 && dz < dx * 1.05 + 3; } if (sky) uniforms.vhSky.value.copy(sky); if (light !== undefined) uniforms.vhBounce.value = light; },
     // 地面换成细沙土和草；「地面纹理」关掉就换回原来的纯色
     lay(ground, on) { if (steps || laid === on) return; laid = on; ground.visible = !on; for (const o of outer) o.visible = on; },
     // 从 (x, z) 看得到这座讲堂里面吗；屋里别处建的东西跟着压暗

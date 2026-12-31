@@ -128,6 +128,7 @@ const well = () => merge([
   part(box(0.12, 1.5, 0.12), STONE.wood, { x: 0.8, y: 1.15 }),
   part(cyl(0.06, 0.06, 1.72, 6), STONE.wood, { y: 1.8, rz: Math.PI / 2 }),
   part(cyl(0.12, 0.1, 0.18, 8), STONE.wood, { y: 1.2 }),
+  part(cyl(0.012, 0.012, 0.52, 4), STONE.wood, { y: 1.54 }), // 绳：桶吊在辘轳上
 ]);
 
 // 搬砖（amzzoo/temple#367）：砖堆是错缝叠起来的几层砖；工地是一块矮石台，四角木桩。砖都是同一种尺寸（BRICK），

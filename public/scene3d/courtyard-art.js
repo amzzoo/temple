@@ -193,7 +193,7 @@ function* court(scene,region,grove,effects,world,lights){
     lamp(side*3.35,.75,1.39)
   }
   // 讲席后面是素墙、浅龛、布幔（vihara-form.js、vihara-life.js）；两边各一盏立灯
-  for(const s of [-1,1])standing(tools,s*1.66,-extra-7.3,1.42)
+  for(const s of [-1,1])standing(tools,s*2.42,-extra-7.3,1.42)
   for(let s of [-1,1])plant(s*3.1,-extra-7.3,.7)
   pools.push(lampPools(env,aoMap,[...lectureLamps(tools,depth,-extra-7.655),...outerLamps(tools,world,region,l=>[(z-l.z)*nx,(l.x-x)*nx,0,1])]))
   emit(env)

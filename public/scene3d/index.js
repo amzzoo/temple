@@ -158,7 +158,7 @@ export function createScene3D(cv, opts) {
   let restyled = false;
   for (const b of blockList()) {
     if (b.kind === 'water') { scene.add(flat(b.poly, 0.03, COL.water)); continue; }
-    if (MODELS[b.key] || (courtyards && b.key.startsWith('shadeTree'))) continue; // 有样子的就不画方块（林荫树在 courtyard-art.js；没有样子的新障碍照样画出来，不会看不见）
+    if (MODELS[b.key] || (courtyards && b.key.startsWith('shadeTree')) || (vihara && b.key.startsWith('yard'))) continue; // 有样子的就不画方块（林荫树在 courtyard-art.js；没有样子的新障碍照样画出来，不会看不见）
     const g = new THREE.ExtrudeGeometry(shapeOf(b.poly), { depth: b.h, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
     scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: b.kind === 'object' ? COL.object : COL.stone })));
   }

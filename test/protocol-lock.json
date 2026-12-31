@@ -1,11 +1,11 @@
 {
-  "protocol": 75,
-  "why": "PROTOCOL 75：净琉璃世界，山水寺院多了日出台（#794）",
+  "protocol": 77,
+  "why": "PROTOCOL 77",
   "files": {
-    "shared/rules.js": "198292f51aaf128d89125b6f9b4866a86f04d44e6eb40db00e4d8580f456938f",
+    "shared/rules.js": "b27226094496351f3e0c19278ea3ec20d01dcb66474ec10dac42cdea9a074249",
     "shared/room.js": "1cfa7f7e9d7637a8b24a778334f445cc773fe88e951c1df7cafed71ddac4db4c",
     "shared/wire.js": "4b50db7aba760495c3fe314230d2a20b8261c57fc286be1f38c5d2e3488a2fe7",
-    "shared/world.js": "8622bacb2a45aa63b7803e27ff0beaf38ff2f662fcc7f28e5d90a9ac85d19b60",
+    "shared/world.js": "9031b1285f792ac2bbc809219b80e33525b6f55e9846dc2aa383ecc8b206edde",
     "shared/crowd.js": "713cbe7bc09337f1c18c0e8834db55c93557d0710b9576e87f57df1e9d524a58",
     "shared/lectures.js": "2a2d7863ffcf8a00f86ebacac1478d664ea6bd838faeeacfc13ffa593e5619bf",
     "shared/cushions.js": "229b26bf228ab650095c1e96b9c097d4114978ed0bd67563d46ce2680006cbc8",

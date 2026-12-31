@@ -74,6 +74,10 @@ export function buildWorld({ courts = COURTS } = {}) {
     add(`court${n}Gate`, wallX(xin, z0, z1, [[zc - C.door / 2, zc + C.door / 2]]));            // 朝大道的门
     add(`lecture${n}Wall`, wallX(xl, z0, z1, [[zc - C.lectureDoor / 2, zc + C.lectureDoor / 2]])); // 讲堂朝中庭的门
     add(`lecture${n}Seat`, box(side * (C.x0 + C.w + extra - WALL - 1.2), zc, 1.2, 1.2));                // 讲坛（#76 讲经师坐在这里），贴着墙，不留走不出来的缝
+    // 院子一角的井（连井边的水罐）、院门旁的晾衣绳（#788，画面在 scene3d/vihara-life.js）。同一座院的座标：a 从院门往里，b 沿着墙
+    const inYard = (a, b, ha, hb) => box(side * (C.x0 + a), zc + side * b, ha, hb);
+    blocks[`yardWell${n}`] = inYard(12.75, -9.1, 1.05, 1.85);
+    blocks[`yardLine${n}`] = inYard(5.3, -9.6, 2.5, 0.35);
     const [lx0, lx1] = side < 0 ? [xout, xl] : [xl, xout];
     // lecture：讲坛的中心（y 是讲坛的高度）；yaw 是讲经师面向的方向 atan2(dx, dz)（0 = 朝南 +z），面向讲堂的门（#76）
     const sx = side * (C.x0 + C.w + extra - WALL - 1.2);
