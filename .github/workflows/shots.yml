@@ -19,11 +19,15 @@ jobs:
     timeout-minutes: 3
     outputs:
       shots: ${{ steps.plan.outputs.shots }}
+      parts: ${{ steps.plan.outputs.parts }}
+      films: ${{ steps.plan.outputs.films }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ci
+          sparse-checkout: |
+            scripts/ci
+            scripts/video
       - id: plan
         run: node scripts/ci/plan.mjs
 
@@ -42,7 +46,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ci
+          sparse-checkout: |
+            scripts/ci
+            scripts/video
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -70,3 +76,83 @@ jobs:
           path: out/
           retention-days: 3
           if-no-files-found: warn
+
+  parts:
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.parts) }}
+    name: film ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci
+            scripts/video
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+          path: site
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+        working-directory: site
+      - name: 装 Mesa（llvmpipe、lavapipe 才要）
+        env:
+          MESA: ${{ matrix.gl != 'swiftshader' && 'libegl1 libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers' || '' }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends $MESA >/dev/null
+      - name: 逐格拍
+        env:
+          JOB: ${{ matrix.job }}
+        run: |
+          google-chrome --version; git -C site log -1 --format='网站 %h %s'
+          node scripts/ci/film.mjs site out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: part-${{ matrix.name }}
+          path: out/
+          retention-days: 1
+          if-no-files-found: warn
+
+  join:
+    needs: [plan, parts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.films) }}
+    name: join ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci
+            scripts/video
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-${{ matrix.name }}-[0-9]*
+          path: frames
+          merge-multiple: true
+      - name: 接成片
+        env:
+          NAME: ${{ matrix.name }}
+          FILM: ${{ matrix.film }}
+        run: |
+          which ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; }
+          mkdir out; node scripts/ci/join.mjs "$FILM" frames "out/$NAME.mp4"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: film-${{ matrix.name }}
+          path: out/
+          retention-days: 3

@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COMMON = ['--headless=new', '--no-first-run', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--disable-background-timer-throttling', '--window-size=1280,900'];
-export const GL = { // 三种软件画法，画出来几乎一样；lavapipe（Mesa）最快，SwiftShader 不用装东西但龙宫、忉利天慢十倍
+export const GL = { // 三种软件画法，画出来几乎一样；lavapipe（Mesa）最快，SwiftShader 不用装东西但慢约一倍
   swiftshader: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   llvmpipe: ['--use-gl=angle', '--use-angle=gl-egl'],
   lavapipe: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface'],
@@ -17,7 +17,10 @@ window.__ci={freeze(){if(cold)return;perf=now0();date=HOUR;cold=true},step(n=1,d
 hook(){const r=__js.scene.renderer;if(r.__ci)return;r.__ci=true;const raw=r.render.bind(r);r.render=(s,c)=>{if(__ci.dry)return;const v=window.__view;if(v&&c.isPerspectiveCamera&&!r.getRenderTarget()){c.position.set(...v.eye);c.lookAt(...v.look);c.fov=v.fov??50;c.updateProjectionMatrix();c.updateMatrixWorld()}raw(s,c)}}};
 const w=setInterval(()=>{const s=window.__js?.scene;if(!s?.debug||__js.S.status!=='live')return;clearInterval(w);Promise.resolve(s.ready).then(()=>s.complete).then(()=>{__ci.freeze();window.__cold=1})},50)})()`;
 
-export async function onStage({ repo, map, hour = 12, low = false, gl = 'lavapipe', size: [w, h] = [1280, 720] }, work) {
+// 随机数也固定：几台机器分段拍同一个镜头，云、鱼要接得上
+const SEED = `(()=>{let a=20261230;window.__seed=()=>{a=20261230};Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})();`;
+
+export async function onStage({ repo, map, hour = 12, low = false, gl = 'lavapipe', size: [w, h] = [1280, 720], scale = 1, shim = null }, work) {
   const { WebSocket } = createRequire(path.join(repo, 'package.json'))('ws'), P = 3951, C = 9351, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chr-'));
   const app = (await import(pathToFileURL(path.join(repo, 'server/main.js')))).start({ PORT: String(P), HOST: '127.0.0.1', ADMIN_PORT: 'off', QUIET: '1', DATA_DIR: dir + '/data' });
   const log = fs.openSync(path.join(dir, 'chrome.log'), 'w'), chr = spawn(process.env.CHROME || 'google-chrome', [...COMMON, ...GL[gl], '--remote-debugging-port=' + C, '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', log, log] });
@@ -30,7 +33,7 @@ export async function onStage({ repo, map, hour = 12, low = false, gl = 'lavapip
     ws.on('message', (d) => { const m = JSON.parse(d), p = m.params; if (m.id) { wait.get(m.id)?.(m.result ?? { exceptionDetails: { text: JSON.stringify(m.error) } }); wait.delete(m.id); return; }
       if (m.method === 'Runtime.exceptionThrown') errs.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
       if (m.method === 'Runtime.consoleAPICalled' && (p.type === 'error' || p.type === 'warning')) errs.push(p.args.map((a) => a.value ?? a.description).join(' ').slice(0, 400));
-      if (m.method === 'Network.requestWillBeSent' && /^http/.test(p.request.url)) open.set(p.requestId, p.request.url);
+      if (m.method === 'Network.requestWillBeSent' && /^http/.test(p.request.url) && !/worker\.js/.test(p.request.url)) open.set(p.requestId, p.request.url);
       if (m.method === 'Network.responseReceived' && p.response.status >= 400) errs.push(p.response.status + ' ' + p.response.url);
       if (m.method === 'Network.loadingFinished') { open.delete(p.requestId); stat.files++; stat.bytes += p.encodedDataLength; }
       if (m.method === 'Network.loadingFailed') open.delete(p.requestId); });
@@ -39,15 +42,16 @@ export async function onStage({ repo, map, hour = 12, low = false, gl = 'lavapip
     const until = async (e, s) => { for (const stop = Date.now() + s * 1000; Date.now() < stop; await sleep(500)) if (await ev(`!!(${e})`)) return; throw new Error('等不到：' + e); };
     const size = (W, H, scale = 1, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: scale, mobile });
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: low ? 4 : 8 }); // 8 核以上是一般画质
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK.replace('HOUR', Date.UTC(2026, 11, 30, hour - 8)) }); await size(w, h);
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: SEED + (shim ?? CLOCK.replace('HOUR', Date.UTC(2026, 11, 30, hour - 8))) }); await size(w, h, scale, low);
     const t0 = Date.now(), sec = () => Math.round((Date.now() - t0) / 100) / 10;
     await send('Page.navigate', { url: `http://127.0.0.1:${P}/?enter&debug&lang=zh&hour=${hour}&go=${map}` });
-    await until(`window.__js?.S?.status==='live'&&__js.S.map==='${map}'`, 240); const live = sec(); await until('window.__cold', 300); const all = sec();
+    await until(`window.__js?.S?.status==='live'&&__js.S.map==='${map}'`, 240); const live = sec(); await (shim ? ev('__js.scene.ready.then(()=>__js.scene.complete).then(()=>1)') : until('window.__cold', 300)); const all = sec();
     const gpu = await ev(`(()=>{const g=__js.scene.renderer.getContext();return {renderer:g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),texture:g.getParameter(g.MAX_TEXTURE_SIZE),samples:g.getParameter(g.MAX_SAMPLES),aa:g.getParameter(g.SAMPLES)}})()`);
-    console.log(map, '画法', JSON.stringify(gpu), '入寺', live, '秒，到齐', all, '秒，下载', stat.files, '档', (stat.bytes / 1e6).toFixed(1), 'MB'); await ev('__ci.hook()');
-    // 走 n 格（时间照走），每 15 格只真的画最后一格：软件画一格要一秒上下。每 15 格停一下让下载、解码进来；还有东西在下载就再走。最后连画两格，影子、反射都是新的
-    const walk = async (n) => { for (let i = 0, extra = 0; i < n || (open.size && extra < 8); i += 15) { await ev('__ci.step(15,1)'); await sleep(200); if (i >= n) extra++; } if (open.size) { console.log('一直没有下载完，不等了：' + [...open.values()].map((u) => u.replace(/^http:..[^/]+/, '')).slice(0, 4).join(' ')); open.clear(); } return ev('__ci.step(2)'); };
+    console.log(map, '画法', JSON.stringify(gpu), '入寺', live, '秒，到齐', all, '秒，下载', stat.files, '档', (stat.bytes / 1e6).toFixed(1), 'MB'); if (!shim) await ev('__ci.hook()');
+    // 走 n 格（时间照走），每 15 格只真的画最后一格：软件画一格要一秒上下。每 15 格停一下让下载、解码进来；还有东西在下载、高精度件还在换就再走。最后连画两格，影子、反射都是新的
+    const busy = async () => open.size || await ev(`!!__js.scene.debug.heroes?.state?.().some((h)=>h.state==='loading'||h.w.some((w)=>w>.01&&w<.99))`);
+    const walk = async (n) => { for (let i = 0, extra = 0; i < n || (extra < 20 && await busy()); i += 15) { await ev('__ci.step(15,1)'); await sleep(200); if (i >= n) extra++; } if (open.size) { console.log('一直没有下载完，不等了：' + [...open.values()].map((u) => u.replace(/^http:..[^/]+/, '')).slice(0, 4).join(' ')); open.clear(); } return ev('__ci.step(2)'); };
     const me = await ev('__js.S.me'), put = async (x, z) => { Object.assign(app.room.people.get(me), { x, z, dx: x, dz: z, mt: Date.now() }); await ev(`Object.assign(__js.S.people.get(__js.S.me),{x:${x},z:${z},dx:${x},dz:${z},mt:Date.now()})`); };
-    await work({ ev, send, size, walk, put, errs, gpu, live, all, sec }); await Promise.race([send('Browser.close'), sleep(3000)]);
+    await work({ busy, ev, send, size, walk, put, errs, gpu, live, all, sec }); await Promise.race([send('Browser.close'), sleep(3000)]);
   } finally { chr.kill(); await app.stop(); }
 }
