@@ -1,0 +1,13 @@
+"""blender -b -P shots.py -- <glb> <prefix> <day|heaven> <w> <h> <az,el,h,z,span[,persp];...>  GLB faces +Z (Blender -Y)."""
+import bpy,sys,os,math;from mathutils import Vector as V
+A=sys.argv[sys.argv.index('--')+1:];bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.gltf(filepath=os.path.abspath(A[0]));S=bpy.context.scene;hv=A[2]=='heaven'
+S.render.engine='CYCLES';S.cycles.samples=40;S.cycles.use_denoising=True;S.render.threads_mode='FIXED';S.render.threads=6;S.view_settings.view_transform='Standard';S.render.resolution_x,S.render.resolution_y=int(A[3]),int(A[4]);S.render.image_settings.file_format='JPEG';S.render.image_settings.quality=93
+w=bpy.data.worlds.new('w');S.world=w;w.use_nodes=True;n=w.node_tree;tc=n.nodes.new('ShaderNodeTexCoord');sx=n.nodes.new('ShaderNodeSeparateXYZ');r=n.nodes.new('ShaderNodeValToRGB');n.links.new(tc.outputs['Generated'],sx.inputs[0]);mr=n.nodes.new('ShaderNodeMapRange');mr.inputs[1].default_value=-1;n.links.new(sx.outputs[2],mr.inputs[0]);n.links.new(mr.outputs[0],r.inputs[0]);n.links.new(r.outputs[0],n.nodes['Background'].inputs[0])
+E=r.color_ramp.elements;E[0].color=(.62,.48,.28,1) if hv else (.22,.20,.17,1);E[0].position=.42;E[1].color=(.80,.80,.86,1) if hv else (.36,.50,.72,1);q=E.new(.52);q.color=(1.,.90,.70,1) if hv else (.62,.68,.74,1);n.nodes['Background'].inputs[1].default_value=.95 if hv else .62
+def sun(e,rot,c,a): l=bpy.data.lights.new('s','SUN');l.energy=e;l.color=c;l.angle=a;o=bpy.data.objects.new('s',l);o.rotation_euler=[math.radians(x) for x in rot];S.collection.objects.link(o)
+sun(2.4 if hv else 3.0,(48,0,-32),(1,.93,.78) if hv else (1,.96,.90),.15 if hv else .02)
+if hv: sun(.8,(60,0,120),(1,.85,.6),.5)
+me=bpy.data.meshes.new('g');me.from_pydata([(-9,-9,0),(9,-9,0),(9,9,0),(-9,9,0)],[],[(0,1,2,3)]);g=bpy.data.objects.new('g',me);S.collection.objects.link(g);m=bpy.data.materials.new('g');m.use_nodes=True;m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.62,.52,.34,1) if hv else (.36,.34,.30,1);me.materials.append(m)
+c=bpy.data.cameras.new('c');c.lens=85;co=bpy.data.objects.new('c',c);S.collection.objects.link(co);S.camera=co
+for i,q in enumerate(A[5].split(';')):
+    az,el,h,z,s=[float(x) for x in q.split(',')];a,e=math.radians(az),math.radians(el);d=V((math.sin(a)*math.cos(e),-math.cos(a)*math.cos(e),math.sin(e)));rt=V((math.cos(a),math.sin(a),0));t=rt*h+V((0,0,z));co.location=t+d*s*85/36;co.rotation_euler=(-d).to_track_quat('-Z','Y').to_euler();c.sensor_fit='VERTICAL';c.sensor_height=36;c.clip_start=.01;S.render.filepath=os.path.abspath(f'{A[1]}_{i}.jpg');bpy.ops.render.render(write_still=True)

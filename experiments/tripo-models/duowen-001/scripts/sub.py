@@ -1,0 +1,6 @@
+"""blender -b -P sub.py: h0.npz -> face triangles split twice, hi.npz"""
+import bpy,bmesh,numpy as np
+d=np.load('h0.npz');v,f,uv,lab=d['v'],d['f'],d['uv'],d['lab'];nm=open('names.txt').read().split();me=bpy.data.meshes.new('h');me.from_pydata(v.tolist(),[],f.tolist());l=me.uv_layers.new(name='uv');l.data.foreach_set('uv',uv.astype(np.float32).ravel());a=me.attributes.new('lab','INT','FACE');a.data.foreach_set('value',lab.astype(np.int32));b=bmesh.new();b.from_mesh(me);L=b.faces.layers.int['lab'];sk=nm.index('skin')
+for _ in range(2):
+    E={e for q in b.faces if q[L]==sk and (c:=q.calc_center_median()).x>.022 and .806<c.z<.876 and abs(c.y-.007)<.045 for e in q.edges};bmesh.ops.subdivide_edges(b,edges=list(E),cuts=1,use_grid_fill=True);bmesh.ops.triangulate(b,faces=[q for q in b.faces if len(q.verts)>3])
+b.to_mesh(me);n=len(me.vertices);m=len(me.polygons);v=np.empty(n*3);me.vertices.foreach_get('co',v);f=np.empty(m*3,int);me.loops.foreach_get('vertex_index',f);uv=np.empty(m*6);me.uv_layers[0].data.foreach_get('uv',uv);lab=np.empty(m,int);me.attributes['lab'].data.foreach_get('value',lab);np.savez('hi0.npz',v=v.reshape(-1,3),f=f.reshape(-1,3),uv=uv.reshape(-1,3,2),lab=lab);print('INFO',n,m)
