@@ -45,13 +45,13 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   first?.({ far: FAR, update(tms, at) { clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); } });
 
   // ---------- 重阁 ----------
-  const walls = [], palace = async (name, make, skin, u, v, y, r, shut = true) => { // shut：封起来的，只画朝外的一面（后殿背面没有做，要两面）
-    const [x, z] = place(u, v), m = shut ? mat.wall : mat.jewel, calm = shut ? mat.wallCalm : mat.calm, near = add(name, await smooth(make(low ? 1 : 0, skin, fin)), m, x, y, z); near.geometry.computeBoundingBox(); walls.push({ o: near, m, calm, box: near.geometry.boundingBox.clone().translate(new T.Vector3(x, y, z)).expandByScalar(9) });
+  const walls = [], line = new T.Box3(), palace = async (name, make, skin, u, v, y, r, shut = true) => { // shut：封起来的，只画朝外的一面（后殿背面没有做，要两面）
+    const [x, z] = place(u, v), m = shut ? mat.wall : mat.jewel, calm = shut ? mat.wallCalm : mat.calm, near = add(name, await smooth(make(low ? 1 : 0, skin, fin)), m, x, y, z); near.geometry.computeBoundingBox(); walls.push({ o: near, m, calm, box: near.geometry.boundingBox.clone().translate(new T.Vector3(x, y, z)) });
     if (!low) pair(near, add(name + '-far', await smooth(make(1, skin)), calm, x, y, z), x, z, r); return near;
-  };
+  }; // line：镜头到访客这一段，碰到哪座房子，哪座才用会挖洞的材质
   await palace('hall', F.hall, F.SKIN.hall, HALL.u, 0, DAIS.y, 78, false); await palace('house-north', F.house, F.SKIN.north, HOUSE.u, HOUSE.v, 0, 46); await palace('house-south', F.house, F.SKIN.south, HOUSE.u, -HOUSE.v, 0, 46);
   for (const [i, t] of TOWERS.entries()) await palace('tower' + i, F.corner, F.SKIN.corner, t.u, t.v, POOL.water - 1.2, 44);
-  const wing = (HALL.hv + TOWERS[0].v - TOWER.half) / 2; const wings = many('galleries', await smooth(F.gallery(low)), mat.jewel, [1, -1].map((s) => { const [x, z] = place(TOWERS[0].u + 1, s * wing); return [x, 0, z]; })); wings.computeBoundingBox(); walls.push({ o: wings, m: mat.jewel, calm: mat.calm, box: wings.boundingBox.clone().expandByScalar(9) });
+  const wing = (HALL.hv + TOWERS[0].v - TOWER.half) / 2; const wings = many('galleries', await smooth(F.gallery(low)), mat.jewel, [1, -1].map((s) => { const [x, z] = place(TOWERS[0].u + 1, s * wing); return [x, 0, z]; })); wings.computeBoundingBox(); walls.push({ o: wings, m: mat.jewel, calm: mat.calm, box: wings.boundingBox.clone() });
 
   // ---------- 宝座：莲台空着，四柱宝幢、宝缦，后面是无量光 ----------
   const [tx, tz] = place(THRONE.u, 0), T0 = DAIS.y;
@@ -72,12 +72,12 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   // ---------- 成片的：行树、栏楯、莲花、荷叶、远处一丛一丛。近处细，远处粗，镜头外不画 ----------
   const crowd = createCrowd(root); await fin.rest();
   const tree = [0, 1, 2, 3].map((k) => (low && !k ? null : F.tree(k).done())), all = [...rows.near, ...rows.far], extra = { pair: all.map((o) => o.pair) };
-  crowd.add('trees', all, low ? tree.slice(1) : tree, [...(low ? [] : [mat.tree]), mat.tree, mat.treeFar, mat.treeFar], low ? [26, 80] : [19, 72, 150], { attr: extra, limit: low ? 420 : Infinity, far: 70, calm: low ? [mat.treeCalm] : [mat.treeCalm, mat.treeCalm] }); await fin.rest();
+  crowd.add('trees', all, low ? tree.slice(1) : tree, [...(low ? [] : [mat.tree]), mat.tree, mat.treeFar, mat.treeFar], low ? [26, 80] : [15, 72, 150], { attr: extra, limit: low ? 420 : 640, far: 70, calm: low ? [mat.treeCalm] : [mat.treeCalm, mat.treeCalm] }); await fin.rest();
   crowd.add('rails', rails(), low ? [F.rail(true).done()] : [await smooth(F.rail(false), { shade: .3 }), F.rail(true).done()], low ? [mat.rail] : [mat.rail, mat.railFar], low ? [] : [22], { snap: true, calm: low ? [mat.railCalm] : [mat.railCalm, mat.railFarCalm], hex: (o) => RAILS7[o.pair], limit: low ? 110 : 190, wide: true }); await fin.rest();
   [0, 1, 2].forEach((kind) => { const list = flowers.filter((f) => f.kind === kind).map((f) => ({ ...f, y: f.y + f.lift, s: f.size })), g = [0, 1, 2].map((k) => F.lotus(k, kind).done()); crowd.add('lotus' + kind, list, low ? g.slice(1) : g, low ? [mat.lotus, mat.lotusFar] : [mat.lotus, mat.lotusCalm, mat.lotusFar], low ? [20] : [17, 50], { hex: (f) => LOTUS[f.hue], snap: true, calm: [mat.lotusCalm] }); });
   crowd.add('pads', leaves, [F.pad(low ? 9 : 14).done(), F.pad(5).done()], [mat.pad, mat.railFarCalm], low ? [14] : [24], { snap: true, hex: () => 0xffffff, limit: low ? 60 : 120 }); await fin.rest();
   const beds = patches(); crowd.add('patches', beds.near, [F.patch(5, true).done(), F.patch(4, false).done()], [mat.lotusFar, mat.lotusFar], [low ? 40 : 110], { snap: true, hex: (o) => LOTUS[o.hue], limit: low ? 300 : Infinity });
-  crowd.add('patches-far', beds.far, [F.patch(4, false).done()], [mat.lotusFar], [], { hex: (o) => LOTUS[o.hue], limit: low ? 520 : Infinity });
+  crowd.add('patches-far', beds.far, [F.patch(4, false).done()], [mat.lotusFar], [], { hex: (o) => LOTUS[o.hue], limit: low ? 520 : 480 });
   const start = place(LAND.u + 1.6, 0); crowd.update({ x: start[0], z: start[1] });
 
   // ---------- 天乐、天网、光 ----------
@@ -112,7 +112,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
     root, solids, heroes, crowd, far: FAR,
     update(tms, at, camera) {
       clock.value = tms / 1000 % 3600; if (at) peek.value.set(at.x, at.y, at.z, 1); else peek.value.w = 0;
-      const f = at ?? camera?.position; if (f) { crowd.update(f, camera); for (const o of pairs) { const n = Math.hypot(o.x - f.x, o.z - f.z) < o.r; o.near.visible = n; o.far.visible = !n; o.near.renderOrder = o.far.renderOrder = Math.hypot(o.x - f.x, o.z - f.z) * .001; } for (const { o, m, calm, box } of walls) o.material = f && box.containsPoint(f) ? m : calm; }
+      const f = at ?? camera?.position; if (f) { crowd.update(f, camera); for (const o of pairs) { const n = Math.hypot(o.x - f.x, o.z - f.z) < o.r; o.near.visible = n; o.far.visible = !n; o.near.renderOrder = o.far.renderOrder = Math.hypot(o.x - f.x, o.z - f.z) * .001; } line.makeEmpty().expandByPoint(f); if (camera) line.expandByPoint(camera.position); line.expandByScalar(2.4); for (const { o, m, calm, box } of walls) o.material = line.intersectsBox(box) ? m : calm; }
       soar(clock.value); heroes.update(tms, at, camera);
     },
     dispose() {
