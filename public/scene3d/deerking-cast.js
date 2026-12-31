@@ -4,7 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import { KIND, readModel } from './deerking-data.js';
 import { dress } from './deerking-look.js';
 
-export const SEEN = { near: 9, mid: 34 }; // 多近用细的、多远以外用粗的（米）
+export const SEEN = { near: 9, mid: 24 }; // 多近用细的、多远以外用粗的（米）
 const K = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [k, v.toFixed(1)])), is = (k) => `abs(vKind-${K[k]})<.5`;
 const ATLAS = { w: 1408, h: 1280, px: 496, x0: -.92, y0: -.01 }; // 和 scripts/deerking/paint.mjs 一样
 const HEAD = 'attribute float kind; varying float vKind; varying vec3 vRest, vRestN, vHairT;';
@@ -12,13 +12,13 @@ const REST = `vKind=kind; vRest=position; vRestN=normal; {
   vec3 w=mix(mix(vec3(-.958,-.287,0.),vec3(-.301,-.954,0.),smoothstep(.42,.60,position.x)*smoothstep(1.05,1.28,position.y)),vec3(-.08,-1.,0.),smoothstep(.80,.62,position.y)); vHairT=normalMatrix*mat3(skinMatrix)*w; }`;
 const COAT = `uniform sampler2D coatMap;
 vec2 cell(vec2 q,vec4 r){ return (r.xy+clamp(q*${ATLAS.px.toFixed(1)},vec2(1.),r.zw-1.))/vec2(${ATLAS.w}.,${ATLAS.h}.); }
-vec3 coatAt(vec3 p,vec3 n){ p.z=abs(p.z); vec3 a=pow(abs(n),vec3(5.)); float t=n.y>0.?a.y:0., s=a.z+(n.y<0.?a.y:0.)+.02, k=a.x+t+s; vec3 c=texture2D(coatMap,cell(p.xy-vec2(${ATLAS.x0},${ATLAS.y0}),vec4(0.,0.,1040.,1104.))).rgb*s, f=texture2D(coatMap,cell(vec2(p.z,p.y-(${ATLAS.y0})),n.x>0.?vec4(1040.,0.,176.,1104.):vec4(1216.,0.,176.,1104.))).rgb, u=texture2D(coatMap,cell(vec2(p.x-(${ATLAS.x0}),p.z),vec4(0.,1104.,1040.,176.))).rgb; return (c+f*a.x+u*t)/k; }
+vec3 coatAt(vec3 p,vec3 n){ p.z=abs(p.z); vec3 a=pow(abs(n),vec3(5.)); a.x*=1.-smoothstep(1.56,1.62,p.y)*smoothstep(.99,.95,p.x); /* 喉咙从前面看被鼻子挡住，不取前面那一格 */ float t=n.y>0.?a.y:0., s=a.z+(n.y<0.?a.y:0.)+.02, k=a.x+t+s; vec3 c=texture2D(coatMap,cell(p.xy-vec2(${ATLAS.x0},${ATLAS.y0}),vec4(0.,0.,1040.,1104.))).rgb*s, f=texture2D(coatMap,cell(vec2(p.z,p.y-(${ATLAS.y0})),n.x>0.?vec4(1040.,0.,176.,1104.):vec4(1216.,0.,176.,1104.))).rgb, u=texture2D(coatMap,cell(vec2(p.x-(${ATLAS.x0}),p.z),vec4(0.,1104.,1040.,176.))).rgb; return (c+f*a.x+u*t)/k; }
 float strand(vec3 p,vec2 g){ float u=dot(p.xy,g), v=p.x*g.y-p.y*g.x; return texture2D(cloudMap,vec2(u*2.6,(v+p.z*.8)*7.)).r*.6+texture2D(cloudMap,vec2(u*4.3+.3,(v-p.z*.8)*19.)).r*.4; }
 float furAt(vec3 p){ float leg=smoothstep(.80,.62,p.y), neck=smoothstep(.42,.60,p.x)*smoothstep(1.05,1.28,p.y); return mix(mix(strand(p,vec2(-.958,-.287)),strand(p,vec2(-.301,-.954)),neck),strand(p,vec2(-.08,-1.)),leg); }`;
-const PEOPLE = `uniform vec3 who; float eyeR(){ float r=vCol.r; return r*1.6; }`; // who：[脸上生癞, 身上湿, 衣色偏多少]
+const PEOPLE = `uniform vec3 who; float eyeR(){ float r=vCol.r; return r*r*1.6; }`; // who：[脸上生癞, 身上湿, 衣色偏多少]
 // 颜色：鹿
 const DEER = `vec3 own=diffuseColor.rgb; float near=1.-smoothstep(2.,9.,distance(vW,cameraPosition)), fur=.5; vec3 N0=normalize(vRestN);
-if(${is('coat')}){ if(near>0.) fur=mix(.5,furAt(vRest),near); own=coatAt(vRest,N0); float lum=dot(own,vec3(.3,.55,.15)); vec3 rich=max(vec3(0.),lum+(own-lum)*mix(1.45,2.7,near)); own=rich*vec3(.84,.835,.82)*(1.+(fur-.5)*1.3*near); }
+if(${is('coat')}){ if(near>0.) fur=mix(.5,furAt(vRest),near); own=coatAt(vRest,N0); float lum=dot(own,vec3(.3,.55,.15)); vec3 dev=(own-lum)*mix(1.35,2.5,near); vec3 rich=max(vec3(0.),lum+dev/(1.+2.2*length(dev))); own=rich*vec3(.84,.835,.82)*(1.+(fur-.5)*1.3*near); }
 else if(${is('hoof')}) own=vec3(.045,.040,.040)*(.8+.5*cloudAt(vRest.xy*vec2(3.,17.)));
 else if(${is('horn')}) own=vec3(.93,.925,.905)*(.93+.10*cloudAt(vRest.xy*vec2(9.,2.)));
 else if(${is('eye')}) own=vec3(.020,.011,.007);
@@ -40,9 +40,9 @@ else if(${is('look')}){ float r=eyeR(); own=r<.17?vec3(.008):r<.40?mix(vec3(.055
 else if(${is('eye')}) own=vec3(.015,.010,.008); diffuseColor.rgb=own;`;
 const FOLK_ROUGH = `if(${is('skin')}) roughnessFactor=mix(.56,.26,who.y); else if(${is('look')}||${is('eye')}) roughnessFactor=.10; else if(${is('gold')}) roughnessFactor=.30; else if(${is('gem')}) roughnessFactor=.14; else if(${is('hair')}) roughnessFactor=mix(.55,.28,who.y); else if(${is('hoof')}) roughnessFactor=.45; else roughnessFactor=mix(.88,.42,who.y);`;
 const FOLK_L = `{ vec3 V=normalize(vViewPosition), S=normalize((viewMatrix*vec4(sunWay,0.)).xyz); float nv=clamp(dot(normal,V),0.,1.), rim=pow(1.-nv,3.), lit=max(0.,dot(normal,S)*.6+.4);
-if(${is('skin')}) totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.10,.055,.035)+vec3(.55,.28,.16)*pow(max(0.,.55-abs(dot(normal,S))),2.))+rim*lit*vec3(.14,.10,.07);
+if(${is('skin')}) totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.24,.16,.12)+vec3(.55,.28,.16)*pow(max(0.,.55-abs(dot(normal,S))),2.))+rim*lit*vec3(.14,.10,.07);
 else if(${is('gold')}){ vec3 R=reflect(-V,normal); float e=smoothstep(-.4,.9,(inverse(mat3(viewMatrix))*R).y); totalEmissiveRadiance+=diffuseColor.rgb*(.10+.62*e*e)+vec3(1.,.82,.5)*pow(max(0.,dot(R,S)),18.)*.8; }
-else if(${is('gem')}) totalEmissiveRadiance+=diffuseColor.rgb*.22;
+else if(${is('gem')}) totalEmissiveRadiance+=diffuseColor.rgb*.08;
 else if(${is('look')}||${is('eye')}){ vec3 v=normalize(vW-cameraPosition), R=reflect(v,normalize(vWN)); totalEmissiveRadiance+=vec3(1.)*smoothstep(.95,.98,dot(R,normalize(vec3(sunWay.x,sunWay.y+.5,sunWay.z)))); }
 else totalEmissiveRadiance+=diffuseColor.rgb*(.04+rim*lit*.35); }`;
 export function skins(U, coat) {

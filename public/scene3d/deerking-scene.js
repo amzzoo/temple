@@ -42,7 +42,7 @@ export async function buildScene({ scene, renderer, lowPower: low, signal, first
   const eye = new T.Vector3(-46, 2, -18); let shadow = 0;
   const place3d = {
     root, sun, solids: solids(), pitch: -.02, floor: elevation, far: 420, story: null,
-    update(tms, f, camera) { U.tick.value = tms * .001 % 3600; if (camera) eye.setFromMatrixPosition(camera.matrixWorld); if (!story) return; story.back(); const moved = story.update(tms * .001 % 36000, eye); shadow++; if (renderer && moved && shadow % (low ? 9 : 3) === 0) renderer.shadowMap.needsUpdate = true; },
+    update(tms, f, camera) { U.tick.value = tms * .001 % 3600; if (camera) eye.setFromMatrixPosition(camera.matrixWorld); if (!story) return; story.back(); const moved = story.update(tms * .001 % 36000, eye); shadow++; if (renderer && (moved === 2 || moved && shadow % (low ? 9 : 3) === 0)) renderer.shadowMap.needsUpdate = true; },
     dispose() {
       root.removeFromParent(); free(); sun.shadow.dispose(); Object.assign(scene, old); delete scene.userData.ground;
       if (kept) { Object.assign(renderer.shadowMap, { enabled: kept.on, autoUpdate: kept.auto, type: kept.type }); renderer.toneMapping = kept.tone; renderer.toneMappingExposure = kept.exposure; }

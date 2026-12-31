@@ -12,7 +12,8 @@ export const midstream = (x) => -36 + 4 * Math.sin(x * .045 + .6);
 export const bank = (x) => midstream(x) + RIVER.half;                                        // 南岸的水边
 // ---- 五处故事：鹿、人站的地方。yaw：朝哪边，0 朝东，往北转为正（形体都朝 +x 做） ----
 const at = (x, off) => r2(bank(x) + off);
-export const DRINK = F({ x: -37.4, z: at(-37.4, .78), yaw: 1.95, crow: F({ x: -35.2, z: at(-35.2, 2.3) }) });
+export const DRINK = F({ x: -37.4, z: at(-37.4, .78), yaw: 1.95, crow: F({ x: -35.2, z: at(-35.2, 3.5) }) });
+export const STROLL = F({ x: r2(DRINK.x + Math.sin(DRINK.yaw) * 2), z: r2(DRINK.z + Math.cos(DRINK.yaw) * 2), r: 2 }); // 喝完水往右手边绕的一圈（scripts/deerking/clips.mjs 的 LOOP.R），这一圈里访客走不进去
 export const RESCUE = F({ x: -21, z: at(-21, -4.2), yaw: -.42, bed: -1.52, log: F({ x: -25.6, z: at(-25.6, -6.6), yaw: .3 }) });
 export const BOW = F({ x: -7.5, z: -14.4, yaw: -.12, man: F({ x: -5.25, z: -13.9, yaw: Math.PI - .1 }) });
 export const SLEEP = F({ x: 8.2, z: -9.0, yaw: Math.PI + .22 });
@@ -37,7 +38,7 @@ export const elevation = (x, z) => land(x, z);
 
 export function buildDeerKing() {
   const blocks = {}, dot = (k, p, r, n = 8) => { blocks[k] = ring(p.x, p.z, r, r, n); }, long = (k, p, a, b) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); blocks[k] = [[1, .55], [.55, 1], [-.55, 1], [-1, .55], [-1, -.55], [-.55, -1], [.55, -1], [1, -.55]].map(([u, v]) => [r2(p.x + u * a * c + v * b * s), r2(p.z - u * a * s + v * b * c)]); };
-  long('drink', DRINK, 1.45, .75); long('bow', BOW, 1.4, .75); dot('bowMan', BOW.man, .85); long('sleep', SLEEP, 1.6, .85); long('kingDeer', KING.deer, 1.5, .8); dot('sickMan', KING.man, .55); long('chariot', { ...KING, x: KING.x - 1.3 }, 3.5, 1.15); KING.men.forEach(([x, z], i) => dot(`man${i}`, { x, z }, .55));
+  long('drink', DRINK, 1.45, .75); dot('stroll', STROLL, STROLL.r + .75, 12); long('bow', BOW, 1.4, .75); dot('bowMan', BOW.man, .85); long('sleep', SLEEP, 1.6, .85); long('kingDeer', KING.deer, 1.5, .8); dot('sickMan', KING.man, .55); long('chariot', { ...KING, x: KING.x - 1.3 }, 3.5, 1.15); KING.men.forEach(([x, z], i) => dot(`man${i}`, { x, z }, .55));
   dot('shade', SHADE, SHADE.r + .3, 10); TREES.forEach((t, i) => dot(`tree${i}`, t, t.r + .25)); STONES.forEach((s, i) => dot(`stone${i}`, s, s.r * 1.25 + .2)); KNOLLS.forEach((k, i) => dot(`knoll${i}`, k, r2(k.r * .92), 10)); dot('crowStone', DRINK.crow, .75);
   const shore = Array.from({ length: 23 }, (_, i) => { const x = -48 + i * 4; return [x, r2(bank(x) + (Math.abs(x - DRINK.x) < 4 ? 1.6 : 1.1))]; });
   return {
