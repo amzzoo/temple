@@ -6,7 +6,7 @@ import numpy as np
 import body, rig, white, squeeze as code
 from rig import smooth
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../../public/models'); UNIT = 8000
-AIM = {'head': (6600, 1550, 190), 'arm': (1700, 440, 62), 'foot': (700, 200, 28)}
+AIM = {'head': (6600, 1640, 200), 'arm': (1700, 440, 62), 'foot': (700, 200, 28)}
 def nails(P, info):                        # 五个指甲在哪里：指尖往回一点、手背那一面
     q = []
     for i in range(1, 6): a, b = (info[50][f'l-finger-{i}-{k}'] for k in (3, 4)); q.append(b + (a - b) * .10 + body.HM[0] * .0045)
@@ -22,8 +22,10 @@ def main(work, blender, mh):
     for lod in range(3):
         pack = []; full = []
         for k in AIM:
-            P, F = t[f'{k}_{lod}_V'].astype(float), t[f'{k}_{lod}_F']; bad = (np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) * on[k](P)('N')[F].sum(1)).sum(1) < 0; F = np.where(bad[:, None], F[:, ::-1], F); print(k, lod, '翻回来', bad.sum())  # 减面时耳褶、唇缝里翻了的面：网站照面的朝向翻法线，不翻回来就是一块黑
+            P, F = t[f'{k}_{lod}_V'].astype(float), t[f'{k}_{lod}_F']; bad = (np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) * on[k](P)('N')[F].sum(1)).sum(1) < 0; bad &= (k != 'head') | (lod == 0); F = np.where(bad[:, None], F[:, ::-1], F); print(k, lod, '翻回来', bad.sum())  # 减面时耳褶、唇缝里翻了的面：网站照面的朝向翻法线，不翻回来就是一块黑
             F, o = code.order(F, len(P)); at = on[k](P[o]); H = at('V'); P = np.round(P[o] * UNIT) / UNIT; N = unit(at('N')); W = at('W')
+            if k == 'head' and lod:                               # 粗档的头没有开口，朝向本来就对；嘴角、眼角的点会取到里层的法线，换成自己这几面的
+                f = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); g = np.zeros_like(P); [np.add.at(g, F[:, j], f) for j in range(3)]; g = unit(g); off = (g * N).sum(1) < .6; N[off] = g[off]; print('换法线', off.sum())
             W /= W.sum(1, keepdims=True); full.append((k, P, F, N, W)); ids, w = code.four(W); mark = nails(P, info) if k == 'arm' else at('eye') if k == 'head' else np.zeros(len(P))
             cols = [(np.round(P * UNIT), 'mid'), (np.round(N * 127), 'mid'), (np.round(mark * 63), 'same'), (ids, 'same'), (w, 'same')]
             if k == 'head':

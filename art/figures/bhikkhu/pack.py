@@ -28,7 +28,7 @@ def joined(V, K, ao):                   # 上臂的接口：两块叠着的那�
     return o
 def main(kind, work, blender):
     d = np.load(os.path.join(work, f'dress-{kind}.npz')); low = np.load(os.path.join(work, 'low.npz')); (M, joint), plan = rig.pose(rig.POSES[kind]), PLAN[kind]; cl = {str(c): (d[f'{c}_S'], d[f'{c}_N'], d[f'{c}_W'], bool(d[f'{c}_closed'])) for c in d['cloths']}
-    job = {'names': list(cl), 'skirt_top': .40 if kind != 'work' else 9}; cv, cf, k = [], [], 0; bodyP = []
+    job = {'names': list(cl), 'skirt_top': .27 if kind != 'work' else 9}; cv, cf, k = [], [], 0; bodyP = []
     for l in range(3): P, N = rig.skin(M, low[f'{l}_W'], low[f'{l}_V'], low[f'{l}_N']); bodyP.append(P); job.update({f'low{l}_V': P, f'low{l}_F': low[f'{l}_F'], f'low{l}_N': N})
     for c, (S, N, W, closed) in cl.items(): V, F, uv = grid_mesh(S, closed); job.update({c + '_V': V, c + '_F': F, c + '_uv': uv, c + '_aim': plan[c][0], c + '_soft': HARD[c]}); cv.append(V); cf.append(F + k); k += len(V)
     job['cloth_V'] = np.concatenate(cv); job['cloth_F'] = np.concatenate(cf); a, b = os.path.join(work, f'thin-{kind}-in.npz'), os.path.join(work, f'thin-{kind}.npz'); np.savez(a, **job)
