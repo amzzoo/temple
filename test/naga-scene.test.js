@@ -133,10 +133,10 @@ test('飞过大殿时镜头跟着人留在水里；在海边、上一段阶，�
   assert.equal(at(-120, -45, 7), -38); assert.equal(at(56, 1, 3), 4); assert.equal(at(36, -3, 4), 1); b.dispose();
 });
 
-test('走近大殿、龙柱不会停：要打网点的格子建好场景后分段算，一段不过 25 毫秒；没算好以前照样会打网点', async () => {
-  const { cells, createCull } = await import('../public/scene3d/naga-cull.js'); await built.holes; let top = 0, all = 0, n = 0;
-  built.root.traverse((o) => { if (!o.isInstancedMesh || !built.root.getObjectByName(o.name + '-cut')) return; n++; let least = null; for (let k = 0; k < 2; k++) { let worst = 0; const g = cells(o.geometry); for (;;) { const t = performance.now(), { done } = g.next(), d = performance.now() - t; worst = Math.max(worst, d); all += d / 2; if (done) break; } least = Math.min(least ?? 1e9, worst); } top = Math.max(top, least); });
-  assert.ok(n > 10); assert.ok(top < 25, `最长一段 ${top.toFixed(0)} 毫秒，一共 ${all.toFixed(0)}`);
+test('走近大殿、龙柱不会停：要打网点的格子建好场景后分段算；没算好以前照样会打网点', async () => {
+  const { cells, createCull } = await import('../public/scene3d/naga-cull.js'); await built.holes; let n = 0; // 照份量数，不照钟：机器忙的时候时间不准（平常一段 2 毫秒以内；整个一口气算要 170 毫秒）
+  built.root.traverse((o) => { if (!o.isInstancedMesh || !built.root.getObjectByName(o.name + '-cut')) return; n++; let steps = 0; for (const _ of cells(o.geometry)) steps++; const g = o.geometry, tris = (g.index ? g.index.count : g.attributes.position.count) / 3; assert.ok(steps >= Math.floor(tris / 1000), `${o.name} ${tris.toFixed(0)} 面只让了 ${steps} 次`); });
+  assert.ok(n > 10);
   const peek = new T.Vector4(0, -30, -10, 1), cull = createCull(peek), make = () => { const m = new T.InstancedMesh(new T.BoxGeometry(2, 8, 2), new T.MeshBasicMaterial(), 1); m.setMatrixAt(0, new T.Matrix4().makeTranslation(0, -30, -6)); m.setColorAt(0, new T.Color(1, 1, 1)); return m; }, m = make(), cut = make(); cull.add(m, { cut });
   const cam = new T.PerspectiveCamera(55, 1.6, .1, 300); cam.position.set(0, -30, 0); cam.lookAt(0, -30, -10); cam.updateMatrixWorld(); cull.run(cam); assert.equal(cut.visible, true); assert.equal(m.visible, false); // 还没算好
   await cull.ready(Object.assign(async () => {}, { run: async (g) => { for (;;) { const { done, value } = g.next(); if (done) return value; } } })); cull.run(cam); assert.equal(cut.visible, true); peek.set(0, -30, -4, 1); cull.run(cam); assert.equal(cut.visible, true, '还是近得打网点'); peek.set(40, -30, 0, 1); cull.run(cam); assert.equal(cut.visible, false); assert.equal(m.visible, true);
