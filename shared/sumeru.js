@@ -4,7 +4,7 @@
 //   每级有鬼神守护：伽楼罗足、持鬘、喜乐；再上是四天王宫殿，在山高的一半（「其四捶高四萬二千由旬，四天大王所居宮殿」）；山顶是三十三天宫。
 // 设计（经文没有写的）：各段的长度、级与级之间的平台、四座宫殿放在同一层平台上、从四天王天到山顶的那段阶道和半路的云海平台、莲池、宝幢。
 //   阶道越往上越陡一点（1 : 3.6 → 1 : 2.5）：站在海边，上面每一级都看得到，不会被下面那级的边挡住。
-// 服务器只用平面（walk、blocks）；elevation 只给画面用，走路、寻路、距离都不看高度。
+// 走路、寻路、距离只用平面（walk、blocks），不看高度；elevation 给画面和飞（#788）用。
 import { box, ring } from './world.js';
 
 export const SUMERU_ID = 'sumeru';
@@ -56,6 +56,20 @@ export function elevation(x, z) {
   return y;
 }
 
+// 飞的时候地面算多高（#788）：走得到的地方就是 elevation；阶道两旁有高栏、宝树、门楼（离地 10.6 米以内），再往外是石壁。
+// 照画面的山石量过（每横着 1 米升 1.4 到 2.6 米），取最陡的，宁可早一点挡住
+const airGround = (x, z) => {
+  const s = STAGES.find((k) => z <= k.z0 && z >= k.z1), out = s && s.key !== 'kings' && s.key !== 'summit' && !(s.key === 'shore' && z > 12) ? Math.abs(x) - s.half - .6 : 0;
+  return elevation(x, z) + (out > 0 ? 11 + Math.min(60, out * 2) : 0);
+};
+export const FLY_HIGH = 138; // 山顶宫城前面再高 18 米
+// 飞不过去的高物。守护神有多高是估的（画面另外载入），其余照画面量
+const solids = () => [
+  ...Object.values(PALACES).map((p) => ({ x: p.x, z: p.z, hx: 11.2, hz: 11.2, r: 15.9, high: 26.6 })), // 四面的门道也不能飞进去
+  ...BANNERS.map(([x, z]) => ({ x, z, r: 1.9, high: 12.3 })),
+  ...Object.values(GUARDS).flatMap((g) => [-1, 1].map((s) => ({ x: s * g.x, z: g.z, r: 2.4, high: 8 }))),
+];
+
 export function buildSumeru() {
   const east = STAGES.flatMap((s) => [[s.half, s.z0], [s.half, s.z1]]);
   const blocks = {}, { half, aisle, dais } = PALACE, inner = aisle - .8, c = (half + .2 + inner) / 2, h = (half + .2 - inner) / 2; // 门口的宝柱往通道里凸出八十公分
@@ -68,7 +82,7 @@ export function buildSumeru() {
   for (const [k, g] of Object.entries(GUARDS)) for (const side of [-1, 1]) blocks[`guard_${k}_${side}`] = box(side * g.x, g.z, 2, 2);
   return {
     map: SUMERU_ID,
-    fly: true, // 可以飞（#713）
+    fly: true, flyHigh: FLY_HIGH, flySolid: solids(), elevation: airGround, // 可以飞（#713）
     // 飞的活动范围（#718）：凸的一圈，走得到的地方都在里面，任何两处直线都飞得过去；外面的石壁、四峰、山顶宫城、大海是远景
     flyBounds: [[34, 41], [62, -150], [62, -308], [14, -497], [-14, -497], [-62, -308], [-62, -150], [-34, 41]],
     walk: [...east, ...east.map(([x, z]) => [-x, z]).reverse()],

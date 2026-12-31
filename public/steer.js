@@ -1,8 +1,8 @@
 // 静山寺 · WASD / 方向键走路（持续操控，#10、#27）。纯函数，测试直接用。
 // 不另外加协议：按下、转向、放开时各送一个普通的 move（到这个方向上走得到的最远点 / 停在原地），
 // 服务器和各个画面本来就照 WALK_SPEED 从此刻的位置走过去（航位推算，ARCHITECTURE §3.2 的做法），所以流量和点地面走一样。
-import { WORLD } from './shared/rules.js';
-import { clearPath, walkable, flyPath, flyLand } from './shared/room.js';
+import { WORLD, FLY_UP } from './shared/rules.js';
+import { clearPath, walkable, glide, flownAt, groundAt } from './shared/room.js';
 
 // 键 → 方向（相对镜头）：前 / 后 / 左 / 右
 export const STEER_KEYS = {
@@ -33,28 +33,51 @@ export function farthest(from, dir, maxD = 12, step = 0.25) {
   return best;
 }
 
-// ---------- 飞（#713）：落脚的地方 ----------
+// ---------- 飞（#713、#788）：和魔兽一样，按着就飞、放开就停在空中 ----------
+// 键 → 升降。空格也是起飞；X、C 往下（Ctrl 会和浏览器的快捷键冲突，不用）。up、down 是手机上那两个按住的钮
+export const LIFT_KEYS = { Space: 1, up: 1, KeyX: -1, KeyC: -1, down: -1 };
+const AHEAD = 200, NEAR_END = 14, TURNS = [15, 30, 45, 60, 75, 88].map((d) => d * Math.PI / 180);
 const cm = (v) => Math.round(v * 100) / 100;
-// 在尽头的入口带子里或边上（再留 1.5 米）
-const byEdge = (p, w) => Object.values(w.objects).some((o) => o.edge && Math.abs(p.x - o.x) < o.hw + 1.5 && Math.abs(p.z - o.z) < o.hd + 1.5);
-// 从 from 往 dir（单位向量）最远能落脚的地方（最多 maxD 米）；中间隔着墙、池、云海都没关系，但不会飞出活动范围（flyBounds）。没有就是 null。
-// edges：可不可以落在尽头的入口里（按着键往前飞可以，和走路一样；点天空不行，不会不小心换了地方）
-export function flySpot(from, dir, maxD, { w = WORLD, edges = false } = {}) {
-  const reach = Math.max(...w.walk.map(([x, z]) => Math.hypot(x - from.x, z - from.z)));
-  for (let d = Math.min(maxD, Math.floor(reach) + 1); d >= 1; d -= 0.5) {
-    const p = { x: cm(from.x + dir.x * d), z: cm(from.z + dir.z * d) };
-    if (flyPath(from, p, w) && (edges || !byEdge(p, w))) return p;
+const turn = (d, a) => ({ x: d.x * Math.cos(a) - d.z * Math.sin(a), z: d.x * Math.sin(a) + d.z * Math.cos(a) });
+const far = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
+// 从 from（{ x, z, h }）往 dir 飞，h 是要到的高度：前面 1 米以内就挡住的话，沿着边滑过去（偏最少的那个方向）。滑都滑不动是 null
+export function flyAhead(from, dir, h = from.h, sliding = false, w = WORLD) {
+  const go = (d, m) => glide(from, { x: from.x + d.x * m, z: from.z + d.z * m, h }, w), run = go(dir, AHEAD);
+  if (far(from, run) >= (sliding ? 4 : 1)) return { ...run, slide: false };
+  for (const a of TURNS) {
+    const best = [a, -a].map((s) => go(turn(dir, s), 6)).sort((p, q) => far(from, q) - far(from, p))[0];
+    if (far(from, best) >= 1.5) return { ...best, slide: true };
   }
   return null;
 }
-// 想飞到 want：能站就落在那里；不能站（屋顶、墙、池里）就落在旁边 8 米内最近的地方；再不行（点到地图外面）就是那个方向最远能落脚的地方
-export function flyTarget(from, want, w = WORLD) {
-  const at = { x: cm(want.x), z: cm(want.z) };
-  if (flyPath(from, at, w)) return at;
-  for (let r = 0.5; r <= 8; r += 0.5) for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2, p = { x: cm(want.x + Math.cos(a) * r), z: cm(want.z + Math.sin(a) * r) };
-    if (flyPath(from, p, w) && !byEdge(p, w)) return p;
+// 按着的键 → 要送的 move。me()：自己；yaw()：镜头方向；held：按着的键；send(m)：送出去；ms()：按着不放时最快多久送一次；turned(a, b)：两个方向算不算转了弯
+export function createPilot({ me, yaw, held, send, ms, turned, now = () => performance.now(), time = () => Date.now() }) {
+  let was = null, aim = null, last = -1e9, retryAt = 0; // was：上一次送出时按着什么 { dir, lift, slide 正沿着边滑, took 刚从地上起来 }；aim：上一次送的
+  const post = (m, t) => { aim = m; last = t; send(m); };
+  function step(dirs = true) { // dirs = false：现在只能点地面走，方向键不算
+    const p = me(); if (!p) return;
+    const c = flownAt(p, time()), up = c.h !== undefined, floor = groundAt(c.x, c.z), t = now(), dir = dirs ? steerDir(held, yaw()) : null;
+    let lift = 0; for (const k of held) lift += LIFT_KEYS[k] || 0; lift = Math.sign(lift);
+    if (!up && lift <= 0) { was = null; return; } // 在地上：只有往上才是飞，别的照走路
+    const took = !up || (!!was?.took && c.h - floor < FLY_UP - .1);
+    if (t < retryAt) return;
+    if (!dir && !lift) { // 放开了：马上停在此刻。刚从地上点了一下空格的，升到平常起飞的高度
+      if (!was) return;
+      was = null; return post(took ? { h: cm(floor + FLY_UP) } : {}, t);
+    }
+    if (was && t - last < ms()) return;
+    const from = up ? c : { ...c, h: floor }, stand = walkable(c.x, c.z);
+    if ((lift > 0 && from.h > WORLD.flyHigh - .1) || (lift < 0 && from.h - floor < 1.3 && (dir || !stand))) lift = 0; // 到顶了；到底了
+    const change = !was || was.lift !== lift || !was.dir !== !dir || (dir && turned(dir, was.dir));
+    if (!change && !was.slide && !(dir && far(c, { x: p.dx, z: p.dz }) < NEAR_END)) return;
+    const h = lift > 0 ? WORLD.flyHigh : lift < 0 ? cm(floor + 1) : from.h;
+    let run = dir && flyAhead(from, dir, h, was?.slide), slide = !!dir && (!run || run.slide);
+    if (lift > 0 && run?.slide) run = null; // 前面是墙、又按着升高：贴着墙直着上去，上面空了再往前
+    const m = run ? { x: run.x, z: run.z, ...(lift ? { h } : {}) } : lift > 0 ? { h } : lift < 0 ? (stand ? { x: cm(c.x), z: cm(c.z), land: true } : { h }) : {};
+    const same = !change && aim && ['x', 'z', 'h'].every((k) => m[k] === aim[k] || Math.abs(m[k] - aim[k]) < 1);
+    was = { dir, lift, slide, took };
+    if (!same) post(m, t); // 一样的就不送：前面最远就是现在要去的地方
   }
-  const d = Math.hypot(want.x - from.x, want.z - from.z);
-  return (d && flySpot(from, { x: (want.x - from.x) / d, z: (want.z - from.z) / d }, d, { w })) || flyLand(from, want, w);
+  // 服务器说太快：等 wait 毫秒再送一次；reset：换了地图、点了别的
+  return { step, busy: () => !!was || [...held].some((k) => LIFT_KEYS[k]), reset() { was = aim = null; }, retry(wait) { retryAt = now() + wait; last = -1e9; aim = null; was = { ...was, slide: true }; } };
 }
