@@ -9,6 +9,13 @@ import { treeMaterial } from './tree-material.js';
 export const SUTRA = '其金樹者金根金枝銀葉花實，其銀樹者銀根銀枝金葉花實，其水精樹水精根枝琉璃花葉，其琉璃樹琉璃根枝水精花葉，其赤珠樹赤珠根枝馬瑙花葉，馬瑙樹者馬瑙根枝赤珠花葉，車𤦲樹者車𤦲根枝眾寶花葉';
 export const TREASURES = ['金', '銀', '水精', '琉璃', '赤珠', '馬瑙', '車𤦲', '眾寶'];
 export const PAIRS = [[0, 1], [1, 0], [2, 3], [3, 2], [4, 5], [5, 4], [6, 7]]; // [根枝, 叶花果]，次序和 traya-plants.js、sumeru-forms.js 的 PAIRS 一样
+// 远看的平均色，照 PAIRS 的次序（devbox 的 Chrome 实测：同一棵、同样的光、六个方向，没压色调）。把原来的树调成这样，换的时候颜色不跳：
+//   row：[干的 instanceColor, 树冠的 instanceColor]；grove：整棵的 instanceColor（原来那棵干和叶是同一个颜色乘上去的，只对得上平均）；tala：原来的颜色要乘的倍数（它的颜色在材质里照 pair 挑）
+export const FAR = {
+  row: [[0xae8c5a, 0xedfbff], [0xa2acc1, 0xffcf67], [0xb6d6e1, 0x2d7ee0], [0x3e74b4, 0xbbf0ff], [0xba4442, 0xc9825b], [0xa76c4f, 0xc23838], [0xcbc0b9, 0xbaa1b5]],
+  grove: [0xdeecff, 0xe7d2aa, 0x80b7ff, 0xb4edff, 0xbd8987, 0xcd7783, 0xcbcbe2],
+  tala: [[1.17, 1.34, 1.59], [1.09, 1.07, 0.96], [0.45, 0.76, 1.26], [0.76, 1.07, 1.42], [0.84, 0.63, 0.75], [0.89, 0.49, 0.71], [1.29, 1.01, 1.5]],
+};
 export const PLACE = { row: 'traya', grove: 'tushita', tala: 'sumeru' }; // 每种外形是哪个景的
 export const REPLACES = { row: ['tree-trunk', 'tree-crown'], grove: ['trees', 'trees-far'], tala: ['tala', 'talaFar'] }, WORK = ['tree-carve.js', 'carve'];
 export const PARTS = ['wood', 'leaf', 'flower', 'fruit'];

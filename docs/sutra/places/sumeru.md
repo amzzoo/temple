@@ -112,6 +112,8 @@ node --test test/sumeru.test.js test/sumeru-scene.test.js test/ground-shadow.tes
 
 材质号的意思写在 `scripts/sumeru.py` 开头。墙、栏、树的模型只标「甲」「乙」，颜色由 `sumeru-forms.js` 的 `PAIRS` 决定，换一对不用重做模型。没有存 .blend：模型全由脚本算出来，源文件就是脚本。
 
+走近时的高精度多罗树（#783，还没接进场景）：`tree-hero.js` 的 `tala`，见 [trayastrimsa.md](trayastrimsa.md)「高精度的行树」。
+
 ## 改过几轮
 
 1. 第一版：山又矮又宽，像一座岛；云贴在地上；踢面的波浪线、蓝白红的宝线太花；金墙背光面发黑；地上的花太大太平。→ 山收窄，四峰由 46 米加到 78 米，云移到峰腰和海上；去掉波浪线，宝线收窄、隔金线；树隔一段种一棵、加高；地面改成尖瓣莲花。
