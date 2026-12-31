@@ -101,9 +101,9 @@ void main(){
   else { // 宝石磨的薄片：越厚越深（照厚薄衰减），边上收厚、颜色更深；背着光的透亮；脉是嵌进去的细金线；面上映着一层天
     float line=max(pow(vv.x,${kind === 'leaf' ? '7.' : '5.'}),${kind === 'leaf' ? 'pow(vv.y,3.)*.75' : '0.'})*mix(.35,1.,fine),nl=dot(N,LAMP),deepEdge=${{ leaf: '1.-smoothstep(.0,.075,edge)', fan: 'max(smoothstep(.80,1.,vU.y),vv.y*.35)', flower: 'smoothstep(.70,1.,vU.y)' }[kind]},own=fract(vK.z*7.31);
     float thick=.42+1.15*own*own+.95*deepEdge+.30*vv.y${kind === 'fan' ? '+.6*(1.-vU.y)' : ''}; vec3 pass=pow(min(q.c*1.08+.02,vec3(1.)),vec3(thick)); // 一片厚一片薄，同一棵里深浅不一样
-    if(g==5){ float b=ring*4.+eyes(wpos*.6)*.5+own*5.,s=.5+.5*sin(b*2.6),t=.5+.5*sin(b*7.3+1.); vec3 pale=vec3(.90,.70,.48),honey=vec3(.80,.40,.13),dark=vec3(.30,.085,.035); pass=mix(mix(dark,honey,smoothstep(.12,.55,s)),pale,smoothstep(.72,.95,s)*(.45+.55*t)); pass*=mix(1.12,.62,own*.7+deepEdge*.5); } // 马瑙：一层一层，深褐、蜜、乳白
+    if(g==5){ float b=ring*2.2+eyes(wpos*.45)*.45+own*5.,s=.5+.5*sin(b*2.4),t=.5+.5*sin(b*11.+1.); vec3 pale=vec3(.88,.62,.40),honey=vec3(.80,.36,.12),dark=vec3(.50,.155,.055); pass=mix(mix(dark,honey,smoothstep(.05,.75,s)),pale,smoothstep(.70,1.,s)*(.35+.35*t)); pass*=mix(1.12,.60,own*.75+deepEdge*.5)*(.93+.07*t); } // 马瑙：一层一层，深褐、蜜、乳白
     else pass=stripes(g,pass,q.deep,ring,nv);
-    vec3 F=normalize(mix(N,G,.65)); float fr=.07+.75*pow(1.-max(dot(F,V),0.),4.),back=max(-nl,0.)*.95+pow(max(dot(-V,LAMP),0.),3.)*1.1;
+    vec3 F=normalize(mix(N,G,.65)); float fr=.05+.70*pow(1.-max(dot(F,V),0.),4.),back=max(-nl,0.)*.95+pow(max(dot(-V,LAMP),0.),3.)*1.1;
     vec3 through=pass*(heaven(normalize(vec3(-V.x,abs(V.y)*.6+.15,-V.z)))*.55+KEY*back*sun)*q.clear*(1.-.45*deepEdge);
     c=pass*(around(T)*shade*mix(.95,.50,q.clear)+KEY*sun*max(nl,0.)*mix(.72,.46,q.clear))+through*mix(.55,1.,shade);
     c=mix(c,metalLight(vec3(.93,.60,.225),normalize(mix(N,T,.2)),V,.28,shade,sun)*1.05+vec3(.93,.60,.225)*.10*shade,line*.85);

@@ -12,9 +12,9 @@ export const PAIRS = [[0, 1], [1, 0], [2, 3], [3, 2], [4, 5], [5, 4], [6, 7]]; /
 // 远看的平均色，照 PAIRS 的次序（devbox 的 Chrome 实测：同一棵、同样的光、六个方向，没压色调）。把原来的树调成这样，换的时候颜色不跳：
 //   row：[干的 instanceColor, 树冠的 instanceColor]；grove：整棵的 instanceColor（原来那棵干和叶是同一个颜色乘上去的，只对得上平均）；tala：原来的颜色要乘的倍数（它的颜色在材质里照 pair 挑）
 export const FAR = {
-  row: [[0xae8c5a, 0xedfbff], [0xa2acc1, 0xffcf67], [0xb6d6e1, 0x2d7ee0], [0x3e74b4, 0xbbf0ff], [0xba4442, 0xc9825b], [0xa76c4f, 0xc23838], [0xcbc0b9, 0xbaa1b5]],
-  grove: [0xdeecff, 0xe7d2aa, 0x80b7ff, 0xb4edff, 0xbd8987, 0xcd7783, 0xcbcbe2],
-  tala: [[1.17, 1.34, 1.59], [1.09, 1.07, 0.96], [0.45, 0.76, 1.26], [0.76, 1.07, 1.42], [0.84, 0.63, 0.75], [0.89, 0.49, 0.71], [1.29, 1.01, 1.5]],
+  row: [[0xa48455, 0xf2ffff], [0x9da7bc, 0xffd36e], [0xb8d9e8, 0x338dea], [0x3e72b2, 0xbfe8fc], [0xb94443, 0xc99470], [0xb68169, 0xcf464a], [0xc8beb6, 0xcabbca]],
+  grove: [0xd4e8ff, 0xe0c89b, 0x70b9ff, 0xa9edff, 0xad7f86, 0xcb718d, 0xc2c8e3],
+  tala: [[1.17, 1.34, 1.59], [1.09, 1.07, 0.96], [0.85, 1.17, 1.69], [1.09, 1.32, 1.57], [1.03, 1.14, 1.32], [1.31, 1.05, 1.42], [1.55, 1.23, 1.79]],
 };
 export const PLACE = { row: 'traya', grove: 'tushita', tala: 'sumeru' }; // 每种外形是哪个景的
 export const REPLACES = { row: ['tree-trunk', 'tree-crown'], grove: ['trees', 'trees-far'], tala: ['tala', 'talaFar'] }, WORK = ['tree-carve.js', 'carve'];
