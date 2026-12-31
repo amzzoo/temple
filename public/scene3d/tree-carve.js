@@ -17,7 +17,7 @@ export const FORMS = {
     clumps: ROW, limbs: ROW.slice(1).map(([x, y, z], i) => [[0, y - 1.7 + i * .06, 0, .09], [x * .62, y - .75, z * .62, .06], [x, y - .3, z, .028]]),
   },
   grove: {
-    trunk: [[0, -.4, 0, .95], [.25, 3.2, .1, .55], [-.15, 6.2, .2, .48], [.1, 9, 0, .26], [0, 12, 0, .1]], flare: .01, ridges: 7, seams: [1.5, 3.1, 4.7], flat: .62, reach: 1.2, leaf: .78, face: .8,
+    trunk: [[0, -.4, 0, .92], [.25, 3.2, .1, .55], [-.15, 6.2, .2, .48], [.1, 9, 0, .26], [0, 12, 0, .1]], flare: .01, ridges: 7, seams: [2.15, 3.45, 4.8], flat: .62, reach: 1.2, leaf: .78, face: .8,
     clumps: [[0, 12.4, 0, 3.7], ...GROVE.map((a, i) => (i % 2 ? [cos(a) * 4.4, 9, sin(a) * 4.4, 2.9] : [cos(a) * 3.3, 11, sin(a) * 3.3, 2.7]))],
     limbs: GROVE.map((a, i) => { const d = i % 2 ? 4.4 : 3.3, h = i % 2 ? 9 : 11; return [[0, 5.2 + i * .35, .1, .3], [cos(a) * d * .45, h - 2.2, sin(a) * d * .45, .2], [cos(a) * d * .92, h - .8, sin(a) * d * .92, .085]]; }),
   },
@@ -89,10 +89,10 @@ function spread(form, low) { // 有枝有团的两种
   const cuts = [0, ...F.seams.map(at), at(top * .72), 1], sides = N(42, 16), rows = N([10, 6, 6, 5, 2], [4, 2, 2, 2, 1]);
   const skin = (a, t) => { const p = path(t), h = (p[1] - y0) / big, k = .5 + .5 * cos(F.ridges * (a + h * .16)), deep = mix(.34, .10, smooth(0, 1.1, h)) * (1 - smooth(2, 3.6, h)), foot = F.flare * big * Math.exp(-h / .13); return [p, p[3] * (1 - deep * (1 - k ** .8)) + foot * k * k, mix(1 - deep * 1.9, 1, k)]; };
   wood.tag('trunk', () => { for (let c = 0; c + 1 < cuts.length; c++) {
-    const lace = c === 1 || c === 2, turns = c === 1 ? 2 : 1, len = path(cuts[c + 1])[1] - path(cuts[c])[1], girth = path(cuts[c])[3] * TAU;
-    wood.sheet(sides, rows[c], (u, v) => { const t = mix(cuts[c], cuts[c + 1], c ? v : v ** 1.6), a = u * TAU, [p, r, ao] = skin(a, t); return { p: [p[0] + cos(a) * r, p[1], p[2] + sin(a) * r], uv: lace ? [v * len / girth * turns * 1.0, u * turns] : [p[1] / big * 1.6, u], ao: ao * (c > 2 ? .8 : 1) }; }, { ink: lace ? chased('scroll') : cast, wrap: true, flip: false });
+    const lace = c === 1 || c === 2, turns = (c === 1 ? 2 : 1) * (form === 'grove' ? 2 : 1), len = path(cuts[c + 1])[1] - path(cuts[c])[1], girth = path(cuts[c])[3] * TAU;
+    wood.sheet(sides, rows[c], (u, v) => { const t = mix(cuts[c], cuts[c + 1], c ? v : v ** 1.6), a = u * TAU, [p, r, ao] = skin(a, t); return { p: [p[0] + cos(a) * r, p[1], p[2] + sin(a) * r], uv: lace ? [v * len / girth * turns * 1.0, u * turns] : [p[1] * (form === 'grove' ? 1 : 1.6), u * (form === 'grove' ? 3 : 1)], ao: ao * (c > 2 ? .8 : 1) }; }, { ink: lace ? chased('scroll') : cast, wrap: true, flip: false });
   } });
-  wood.tag('seams', () => { for (const [i, y] of F.seams.entries()) { const [p, r] = skin(0, at(y)), q = path(at(y) + .01); collar(wood, p.slice(0, 3), sub(q, p).slice(0, 3), r * 1.02, .035 * big * (i ? 1 : 1.25), N(24, 10), low); } });
+  wood.tag('seams', () => { for (const [i, y] of F.seams.entries()) { const [p, r] = skin(0, at(y)), q = path(at(y) + .01); collar(wood, p.slice(0, 3), sub(q, p).slice(0, 3), r * 1.02, .035 * big * (i ? 1 : 1.25), N(24, 14), low); } });
   // ---------- 枝：从干上斜着起，到半路往上弯，托着一团叶；起的地方一圈箍 ----------
   const inside = (p, but) => F.clumps.some(([x, y, z, r], i) => i !== but && hypot((p[0] - x) / r, (p[1] - y) / (r * F.flat), (p[2] - z) / r) < .74), hearts = [];
   wood.tag('limbs', () => {
@@ -113,7 +113,7 @@ function spread(form, low) { // 有枝有团的两种
     }
   }));
   const pick = (list, n) => Array.from({ length: min(n, list.length) }, (_, k) => list[Math.floor((k + .5) / min(n, list.length) * list.length)]), up = twigs.map((q, w) => ({ ...q, w })).filter((q) => q.d[1] > -.35), down = twigs.map((q, w) => ({ ...q, w })).filter((q) => q.d[1] < .25);
-  for (const { d, e, w } of pick(up, C.flowers)) { const out = unit([d[0], d[1] + .35, d[2]]); flowers.put(add(e, out, F.leaf * .24), out, cross(out, [.3, .2, .9]), F.leaf * span(.5, .66) * (low ? 1.15 : 1), out, 1, w % 7); }
+  for (const { d, e, w } of pick(up, C.flowers)) { const out = unit([d[0], d[1] + .35, d[2]]); flowers.put(add(e, out, F.leaf * .24), out, cross(out, [.3, .2, .9]), F.leaf * span(.72, .92) * (low ? 1.15 : 1), out, 1, w % 7); }
   for (const { d, e, r, w } of pick(down, C.fruits)) { const p = add(e, [d[0] * -.12 * r, -.05 * r, d[2] * -.12 * r]); fruits.put(p, [span(-.12, .12), 1, span(-.12, .12)], [sin(w), 0, cos(w)], F.leaf * span(.34, .46), [d[0], -.4, d[2]], .8, w % 7); }
   return { wood, leaf: leaf(low), flower: flower(low), fruit: fruit(low), crowds: { leaf: leaves, flower: flowers, fruit: fruits } };
 }
