@@ -62,7 +62,7 @@ Yard.prototype.tiers = function (key, list, notch = 0) { // 一层层收进去�
   } return y;
 };
 Yard.prototype.rings = function (y, r0, r1, n, h) { // 相轮
-  const M = this.metal, m = this.low ? 10 : 18, k = h / n; for (let i = 0; i < n; i++) { const r = r0 + (r1 - r0) * i / Math.max(1, n - 1), a = y + h * i / n; M.ink('copper', .85 + .2 * (i % 2)).lathe(0, 0, this.low ? [[r * .72, a], [r, a + k * .3], [r, a + k * .7], [r * .72, a + k]] : [[r * .7, a], [r * .72, a + k * .18], [r, a + k * .3], [r * 1.02, a + k * .5], [r, a + k * .72], [r * .7, a + k]], m); } return y + h;
+  const M = this.metal, m = this.low ? 10 : 18, k = h / n; M.ink('copper', .7).lathe(0, 0, [[.07, y - .2], [.07, y]], 6); /* 刹柱露在两段相轮中间的一截：没有它上一段是悬着的 */ for (let i = 0; i < n; i++) { const r = r0 + (r1 - r0) * i / Math.max(1, n - 1), a = y + h * i / n; M.ink('copper', .85 + .2 * (i % 2)).lathe(0, 0, this.low ? [[r * .72, a], [r, a + k * .3], [r, a + k * .7], [r * .72, a + k]] : [[r * .7, a], [r * .72, a + k * .18], [r, a + k * .3], [r * 1.02, a + k * .5], [r, a + k * .72], [r * .7, a + k]], m); } return y + h;
 };
 Yard.prototype.crown = function (y, k = 1) { this.metal.ink('copper').lathe(0, 0, [[.16, 0], [.95, .06], [1.02, .14], [.9, .2], [.3, .3], [.14, .42], [.3, .58], [.36, .76], [.2, .98], [.05, 1.2], [.01, 1.5]].map(([r, h]) => [r * k, y + h * k]), this.low ? 10 : 20); return this; };
 Yard.prototype.petals = function (y, r, n, h, key, k = 1.08) { // 一圈莲瓣，前后两层

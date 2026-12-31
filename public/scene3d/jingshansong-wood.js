@@ -97,7 +97,7 @@ export function roof(S, R, { wall = 1.2, inside = false, ridge = 1, side = true,
   for (const s of [-1, 1]) {
     const x = s * (G - .22), z1 = hip ? B - hip : B - .15; for (const q of [-1, 1]) line(seg(.1, z1, low ? 2 : 4).map((z) => [x, R.front(x, q * z) + .02, q * z]), .24 * ridge ** .5, .32 * ridge ** .5);
     if (ends) S.roof.put(slab([[-.5, 0], [.44, 0], [.5, .34], [.36, .5], [.52, .74], [.3, 1.02], [.24, 1.3], [.42, 1.62], [.16, 1.78], [-.16, 1.62], [-.4, 1.2], [-.5, .6]], .3, .03), C.ridge, place(s * (G - .34), top - .1, 0, s > 0 ? PI : 0, 0, 0, .82 * ridge ** .8)); // 鸱尾
-    if (side && !hip) S.wall.put(slab([[-R.hd, R.sill], [R.hd, R.sill], ...seg(R.hd, -R.hd, 6).map((z) => [z, R.front(0, z) - .15])], .12, 0), C.lime, place(s * R.hw, 0, 0, HALFPI)); // 悬山：柱头以上的山墙
+    if (side && !hip) S.wall.put(slab([[-R.hd, R.sill], [R.hd, R.sill], ...seg(R.hd, -R.hd, 6).map((z) => [z, R.front(0, z) - .15])], .096, 0), C.lime, place(s * R.hw, 0, 0, HALFPI)); // 悬山：柱头以上的山墙
     if (!side) continue; // 山面：博风板、悬鱼、山花板
     const gx = s * (G + .02), ins = s * (G - .68), zs = seg(-z1, z1, 6), edge = zs.map((z) => [z, R.front(gx, z) - .06]); S.wood.put(slab([...edge.map(([z, y]) => [-s * z, y - .36]), ...edge.reverse().map(([z, y]) => [-s * z, y + .02])], .07, 0), C.dark, place(gx, 0, 0, s * HALFPI));
     S.wood.put(slab([[-.2, 0], [.2, 0], [.26, -.3], [.1, -.62], [.2, -.86], [0, -1.06], [-.2, -.86], [-.1, -.62], [-.26, -.3]], .06, 0), C.dark, place(gx, top - .55, 0, HALFPI, 0, 0, .7 * ridge ** .6));
@@ -148,10 +148,11 @@ export function roofOn(b, { reach = 1.2, pitch = .62, ...o }) {
 
 // ---------- 台基、踏道、石栏 ----------
 export function plinth(S, x0, x1, z0, z1, h, { y = 0, cut = null, floor = 0x8b887c, c = C.stone } = {}) { // 顶面是 y；cut：正面中间留给踏道的半宽
-  const side = (a, b, z, ry, gap) => { const l = b - a, n = Math.max(1, Math.round(l / 1.9)), w = l / n; for (let i = 0; i < n; i++) { const p = a + w * (i + .5); if (gap && Math.abs(p) < gap - .3) continue; S.at(ry ? place(z, 0, p, ry) : place(p, 0, z), () => { S.bar('stone', w - .02, .17, .46, c, 0, y - .085, -.2, 0, true); S.quad('stone', [[-w / 2, y - h, -.04], [w / 2, y - h, -.04], [w / 2, y - .165, -.04], [-w / 2, y - .165, -.04]], [[0, 0], [w, 0], [w, h], [0, h]], 0x8a877b); }); } };
-  side(x0, x1, z1, 0, cut); S.at(place(0, 0, 0, PI), () => side(-x1, -x0, -z0, 0)); side(z0, z1, x1, HALFPI); S.at(place(0, 0, 0, PI), () => side(-z1, -z0, -x0, HALFPI)); 
-  if (cut) S.quad('floor', [[-cut - .5, y - .001, z1], [cut + .5, y - .001, z1], [cut + .5, y - .001, z1 - .31], [-cut - .5, y - .001, z1 - .31]], [[-cut, -z1], [cut, -z1], [cut, .31 - z1], [-cut, .31 - z1]], floor);
-  S.quad('floor', [[x0 + .3, y, z1 - .3], [x1 - .3, y, z1 - .3], [x1 - .3, y, z0 + .3], [x0 + .3, y, z0 + .3]], [[x0, -z1], [x1, -z1], [x1, -z0], [x0, -z0]], floor);
+  const side = (a, b, z, ry, gap, dy = 0) => { const l = b - a, n = Math.max(1, Math.round(l / 1.9)), w = l / n; for (let i = 0; i < n; i++) { const p = a + w * (i + .5); if (gap && Math.abs(p) < gap - .3) continue; S.at(ry ? place(z, 0, p, ry) : place(p, 0, z), () => { S.bar('stone', w - .02, .17, .46, c, 0, y - .085 - dy, -.2, 0, true); S.quad('stone', [[-w / 2, y - h, -.04], [w / 2, y - h, -.04], [w / 2, y - .165, -.04], [-w / 2, y - .165, -.04]], [[0, 0], [w, 0], [w, h], [0, h]], 0x8a877b); }); } };
+  side(x0, x1, z1, 0, cut); S.at(place(0, 0, 0, PI), () => side(-x1, -x0, -z0, 0)); side(z0, z1, x1, HALFPI, null, .01); S.at(place(0, 0, 0, PI), () => side(-z1, -z0, -x0, HALFPI, null, .01)); // 转角上两边的石条叠着，左右两边低 1 厘米才不闪
+  if (cut) S.quad('floor', [[-cut - .5, y - .02, z1], [cut + .5, y - .02, z1], [cut + .5, y - .02, z1 - .3], [-cut - .5, y - .02, z1 - .3]], [[-cut, -z1], [cut, -z1], [cut, .3 - z1], [-cut, .3 - z1]], floor);
+  const f = y - .02; // 地面压在边石下面一截，低 2 厘米
+  S.quad('floor', [[x0 + .3, f, z1 - .3], [x1 - .3, f, z1 - .3], [x1 - .3, f, z0 + .3], [x0 + .3, f, z0 + .3]], [[x0, -z1], [x1, -z1], [x1, -z0], [x0, -z0]], floor);
 }
 // 踏道：从 (z0, y0 高的一头) 往 +z 走下去
 export function stairs(S, half, z0, run, y1, y0, { cheeks = .04 } = {}) {

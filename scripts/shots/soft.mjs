@@ -1,8 +1,8 @@
 // 不开浏览器看场景（#787）：在 Node 里建场景，用 CPU 把三角形画成 PNG，几个机位拼成一张。看得出形体、疏密、远近、明暗、面数；没有花纹、反光、实时影子、着色器里改的形状。
-// node scripts/shots/soft.mjs <场景> <输出.png> [机位,…] [low] [white] [prev=上一版.png] [each=文件夹]
+// node scripts/shots/soft.mjs <场景> <输出.png> [机位,…] [low] [white] [gray] [prev=上一版.png] [each=文件夹]
 //   场景   public/scene3d/ 下的名字（gijjhakuta、borobudur、naga、trayastrimsa 可写 traya …）
 //   机位   不写就用 6 个：同名 scripts/shots/<场景>.mjs 的 VIEWS，场景自己输出的 views，不够的自动补俯视、斜看
-//   white  白模；low 手机版；prev= 左边放上一版、右边本版；each= 另外每个机位存一张原大的
+//   white  白模；low 手机版；gray 拼图转灰度再缩一半（看构图：缩到拇指大还分得出主次、远近吗）；prev= 左边放上一版、右边本版；each= 另外每个机位存一张原大的
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync, inflateSync } from 'node:zlib';
 import path from 'node:path';
@@ -40,6 +40,8 @@ export function decode(file) {
 const blank = (w, h) => { const px = Buffer.alloc(w * h * 3, 24); return { w, h, px }; };
 const paste = (to, im, x, y) => { for (let j = 0; j < im.h; j++) im.px.copy(to.px, ((y + j) * to.w + x) * 3, j * im.w * 3, (j + 1) * im.w * 3); };
 export const half = ({ w, h, px }) => { const o = blank(w >> 1, h >> 1); for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) for (let k = 0; k < 3; k++) { const a = (j * 2 * w + i * 2) * 3 + k; o.px[(j * o.w + i) * 3 + k] = (px[a] + px[a + 3] + px[a + w * 3] + px[a + w * 3 + 3] + 2) >> 2; } return o; };
+// 灰度（按人眼看到的亮度）
+export const gray = ({ w, h, px }) => { const o = blank(w, h); for (let i = 0; i < w * h * 3; i += 3) o.px.fill(Math.round(.2126 * px[i] + .7152 * px[i + 1] + .0722 * px[i + 2]), i, i + 3); return o; };
 // 拼图：三个一排，竖的机位放在格子正中
 export function sheet(cells, gap = 6) {
   const cols = Math.min(3, cells.length), cw = Math.max(...cells.map((c) => c.w)), ch = Math.max(...cells.map((c) => c.h)), o = blank(cols * (cw + gap) - gap, Math.ceil(cells.length / cols) * (ch + gap) - gap);
@@ -148,8 +150,8 @@ export const pick = (views, look, want) => {
 };
 
 async function main(argv) {
-  const flags = argv.filter((a) => a === 'low' || a === 'white'), opt = Object.fromEntries(argv.filter((a) => /^(prev|each)=/.test(a)).map((a) => [a.slice(0, 4), a.slice(5)])), [given, out, want] = argv.filter((a) => !flags.includes(a) && !/^(prev|each)=/.test(a));
-  if (!given || !out?.endsWith('.png') || !moduleOf(nameOf(given))) { console.error('用法：node scripts/shots/soft.mjs <场景> <输出.png> [机位,…] [low] [white] [prev=上一版.png] [each=文件夹]'); process.exit(2); }
+  const flags = argv.filter((a) => a === 'low' || a === 'white' || a === 'gray'), opt = Object.fromEntries(argv.filter((a) => /^(prev|each)=/.test(a)).map((a) => [a.slice(0, 4), a.slice(5)])), [given, out, want] = argv.filter((a) => !flags.includes(a) && !/^(prev|each)=/.test(a));
+  if (!given || !out?.endsWith('.png') || !moduleOf(nameOf(given))) { console.error('用法：node scripts/shots/soft.mjs <场景> <输出.png> [机位,…] [low] [white] [gray] [prev=上一版.png] [each=文件夹]'); process.exit(2); }
   const name = nameOf(given), white = flags.includes('white');
   // public/ 里的程序用网址或相对网站根的路径取模型、图
   globalThis.fetch = async (u) => { const s = String(u), b = readFileSync(s.startsWith('file:') ? fileURLToPath(s) : path.join(ROOT, 'public', s.split('?')[0])); return { ok: true, status: 200, headers: new Headers(), blob: async () => new Blob([b]), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), json: async () => JSON.parse(b), text: async () => String(b) }; };
@@ -188,7 +190,7 @@ async function main(argv) {
     if (opt.each) writeFileSync(path.join(opt.each, `${n}.png`), encode(im));
     cells.push(half(im));
   }
-  const now = sheet(cells);
+  const now = flags.includes('gray') ? half(gray(sheet(cells))) : sheet(cells);
   writeFileSync(out, encode(opt.prev ? beside(decode(readFileSync(opt.prev)), now) : now));
   console.log('拼图（从左到右、从上到下）：', names.join(' '), opt.prev ? '；左上一版，右本版' : '', '→', out);
   process.exit(0); // 有的场景留着计时器

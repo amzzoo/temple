@@ -76,8 +76,9 @@ Yard.prototype.ground = function () {
   for (const x of [3.4, 7.9]) this.beam(x, -ROOM, x, ROOM, 5.35, .45, .17, 2); for (const p of POSTS) this.post(p.x, p.z, FLOOR, 5.35, .23);
   for (const s of [-1, 1]) { this.beam(1, s * (ROOM - .03), ROOM, s * (ROOM - .03), 5.35, .4, .05, 0); this.beam(-CORE, s * (CORE + .03), CORE, s * (CORE + .03), 5.35, .36, .05, 0); this.beam(-IN, s * (IN - .03), IN, s * (IN - .03), 5.35, .36, .05, 0); this.beam(s * (IN - .03), -IN, s * (IN - .03), IN, 5.35, .36, .05, 0); this.beam(s * (CORE + .03), -CORE, s * (CORE + .03), CORE, 5.35, .36, .05, 0); }
   // 屋顶的平台、天窗：高起的边、木格
-  for (const [x0, x1, z0, z1] of [[-H + .9, k.x0, -H + .9, H - .9], [k.x1, H - .9, -H + .9, H - .9], [k.x0, k.x1, -H + .9, -k.half], [k.x0, k.x1, k.half, H - .9]]) this.earth.ink('mud', 1.02).box(x0, 6.3, z0, x1, ROOF, z1, 0, true);
-  const lip = ROOF + .7; L.ink('cream', 1.05); pane(L, 0, k.x0, -k.half, k.half, CEIL - .05, lip, 1); pane(L, 0, k.x1, -k.half, k.half, CEIL - .05, lip, -1); for (const s of [-1, 1]) pane(L, 1, s * k.half, k.x0, k.x1, CEIL - .05, lip, -s);
+  const e = .012; // 屋面的土缩进墙面后头一点，天窗四周才不闪
+  for (const [x0, x1, z0, z1] of [[-H + .9, k.x0 - e, -H + .9, H - .9], [k.x1 + e, H - .9, -H + .9, H - .9], [k.x0 - e, k.x1 + e, -H + .9, -k.half - e], [k.x0 - e, k.x1 + e, k.half + e, H - .9]]) this.earth.ink('mud', 1.02).box(x0, 6.3, z0, x1, ROOF, z1, 0, true);
+  const lip = ROOF + .7; L.ink('cream', 1.05); pane(L, 0, k.x0, -k.half, k.half, CEIL - .05, lip, 1); pane(L, 0, k.x1, -k.half, k.half, CEIL - .05, ROOF, -1); for (const s of [-1, 1]) pane(L, 1, s * k.half, k.x0, k.x1, CEIL - .05, ROOF, -s); // 屋面以上的三边由下面的矮墙接着
   L.ink('lime').box(k.x0, ROOF, -k.half - .3, k.x1 + .3, lip, -k.half, .02).box(k.x0, ROOF, k.half, k.x1 + .3, lip, k.half + .3, .02).box(k.x1, ROOF, -k.half - .3, k.x1 + .3, lip, k.half + .3, .02);
   S.ink('slate').box(k.x1, lip, -k.half - .4, k.x1 + .42, lip + .08, k.half + .4, .01, true); for (const s of [-1, 1]) S.box(k.x0, lip, s > 0 ? k.half : -k.half - .42, k.x1, lip + .08, s > 0 ? k.half + .42 : -k.half, .01, true);
   for (let i = 1; i < 7; i++) W.ink('wood').box(k.x0, lip - .15, -k.half + i - .05, k.x1, lip - .02, -k.half + i + .05, 0, true); W.box((k.x0 + k.x1) / 2 - .06, lip - .25, -k.half, (k.x0 + k.x1) / 2 + .06, lip - .14, k.half, 0, true);
