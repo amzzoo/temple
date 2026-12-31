@@ -134,12 +134,14 @@ export class Shape {
 
 // ---------- 花纹：每层先画高低（0 最深，1 最高）和哪里是金，再算成法线、凹处、金 ----------
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const noise = (x, y, m) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), h = (a, b) => hash((a % m + m) % m, (b % m + m) % m); return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), v); };
+const dice = new Map(), table = (m) => { if (!dice.has(m)) dice.set(m, Float64Array.from({ length: m * m }, (_, i) => hash(i % m, Math.floor(i / m)))); return dice.get(m); }; // 每个格点的乱数只算一次
+const noise = (x, y, m) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), t = table(m), h = (a, b) => t[(b % m + m) % m * m + (a % m + m) % m]; return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), v); };
 const round = (d, w) => (!(d < w) ? 0 : Math.sqrt(1 - (d / w) ** 2)), fr = (x) => x - Math.floor(x), away = (x, y) => { const d = Math.abs(fr(x) - y); return Math.min(d, 1 - d); };
 const flower = (x, y, r, n, turn = 0) => { // 团花：n 瓣，当中一粒
   const d = Math.hypot(x, y) / r; if (d > 1) return 0; const a = Math.atan2(y, x) + turn, k = Math.abs(fr(a / TAU * n) - .5) * 2, edge = .58 + .42 * Math.sqrt(1 - k * k), body = d < edge ? .35 + .5 * Math.sin(Math.PI * clamp(d / edge)) * (1 - .55 * smooth(.75, 1, k)) : 0; return d < .22 ? .55 + .45 * round(d, .22) : Math.max(body, 0);
 };
 const ground = (u, v, n = 64) => { const j = Math.floor(v * n), x = fr(u * n + (j & 1) * .5) - .5, y = fr(v * n) - .5; return .12 * smooth(.42, .2, Math.abs(Math.hypot(x, y) - .24) + .1); }; // 鱼子地：一圈一圈细小的錾点
+const LEAVES = []; for (let i = 0; i < 9; i++) for (const side of [1, -1]) { if (side < 0 && (i < 3 || i & 1)) continue; const t = .07 + i * .1, b = .5 - t * TAU, r = .25 - .1 * t, dir = b - Math.PI / 2 + side * .8, L = side < 0 ? .06 : .15 - .04 * t; LEAVES.push([Math.cos(b) * r, Math.sin(b) * r, Math.cos(dir), Math.sin(dir), side, L, side < 0 ? .55 : 1]); } // 卷草的叶：根在哪里、往哪边长、弯向哪边、多长、多宽
 const DRAW = {
   grain(u, v) { return [.6 + .10 * (noise(u * 20, v * 20, 20) - .5) + .07 * (noise(u * 80, v * 80, 80) - .5) + .07 * (noise(u * 30, v * 300, 300) - .5) - .3 * smooth(.93, 1, noise(v * 57 + 9.37, u * 57 + 3.11, 57)), 1]; },
   // 卷草：一条波动的茎，每个弯里卷一圈，圈里一朵花，茎上出叶
@@ -147,7 +149,7 @@ const DRAW = {
     let h = 0; const stem = .5 + .2 * Math.sin(TAU * u), slope = Math.hypot(1, .2 * TAU * Math.cos(TAU * u)); h = Math.max(h, .8 * round(Math.abs(v - stem) / slope, .026));
     for (const [cx, cy, s] of [[.25, .42, 1], [.75, .58, -1]]) { // 从茎上分出来，顺着往里卷
       const x = ((u - cx + 1.5) % 1) - .5, y = (v - cy) * s, d = Math.hypot(x, y), a = Math.atan2(y, x), turn = fr((.5 - a) / TAU), R = .25 - .1 * turn; h = Math.max(h, flower(x, y, .118, 8) * .95, .78 * round(Math.abs(d - R), .021 * (1.1 - .5 * turn)));
-      for (let i = 0; i < 9; i++) for (const side of [1, -1]) { const t = .07 + i * .1, b = .5 - t * TAU, r = .25 - .1 * t; if (side < 0 && (i < 3 || i & 1)) continue; const dir = b - Math.PI / 2 + side * .8, px = x - Math.cos(b) * r, py = y - Math.sin(b) * r, l = px * Math.cos(dir) + py * Math.sin(dir), w = -px * Math.sin(dir) + py * Math.cos(dir) + side * l * l * 2.4, L = side < 0 ? .06 : .15 - .04 * t; if (l > 0 && l < L) { const q = .042 * Math.sin(Math.PI * (l / L) ** .7) * (1 + .24 * Math.cos(l / L * 19)) * (side < 0 ? .55 : 1); h = Math.max(h, .72 * round(Math.abs(w), q + 1e-4) * (1 - .4 * round(Math.abs(w), .006))); } } // 叶：边上有缺刻，中间一道筋
+      if (d < .42) for (const [ox, oy, c, e, side, L, wide] of LEAVES) { const px = x - ox, py = y - oy, l = px * c + py * e; if (l <= 0 || l >= L) continue; const w = Math.abs(-px * e + py * c + side * l * l * 2.4); if (w >= .0522) continue; const q = .042 * Math.sin(Math.PI * (l / L) ** .7) * (1 + .24 * Math.cos(l / L * 19)) * wide; h = Math.max(h, .72 * round(w, q + 1e-4) * (1 - .4 * round(w, .006))); } // 叶：边上有缺刻，中间一道筋
     }
     const edge = Math.max(round(away(v, .03), .022), round(away(v, .97), .022)); h = Math.max(h, edge); return [h > .06 ? .3 + .7 * h : ground(u, v) + .12, smooth(.05, .1, h)];
   },

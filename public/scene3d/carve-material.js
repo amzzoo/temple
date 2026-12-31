@@ -3,6 +3,7 @@
 // peel：会挡在镜头和人之间的那几件才打网点（discard），别的不带，显卡可以先比深度再上色。
 // fade：接 hero.js 的交叠用，{ uniforms, vert: { head, body }, frag: { head, body }, defines }（near-far.js 的 HERO_VERT、HERO_FRAG、heroUniforms），不给就一直是满的。
 import { PEEK } from './near-far.js';
+import { layered } from './hero.js';
 
 const SKIN = `
 uniform sampler2DArray uCarve;
@@ -56,7 +57,7 @@ export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false,
   const m = new T.ShaderMaterial({
     uniforms: Object.assign(mine, fade?.uniforms), side: T.DoubleSide, defines: { ...(peel ? { PEEL: '' } : {}), ...(fade ? { HERO: '', ...fade.defines } : {}) },
     vertexShader: `#define AT_VERTEX\n${share}attribute vec3 color; attribute vec4 aKind; ${fade?.vert.head ?? ''}${sea ? air : ''}
-      void main(){ vec3 heroAt=modelMatrix[3].xyz; ${fade?.vert.body ?? ''} vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=mat3(modelMatrix)*normal; vC=color; vU=uv; vKind=aKind.xy; vK=aKind.zw/255.; ${sea ? 'Place s=place(wpos); vD=s.fire; vW=s.way; ' : ''}gl_Position=projectionMatrix*viewMatrix*w; }`,
+      void main(){ vec4 w=modelMatrix*vec4(position,1.); wpos=w.xyz; vN=mat3(modelMatrix)*normal; vC=color; vU=uv; vKind=aKind.xy; vK=aKind.zw/255.; ${sea ? 'Place s=place(wpos); vD=s.fire; vW=s.way; ' : ''}gl_Position=projectionMatrix*viewMatrix*w; ${fade?.vert.body ?? ''} }`, // 换完的一边由 fade 把 gl_Position 收到画面外，所以放在最后
     fragmentShader: `precision highp sampler2DArray; ${share}uniform vec4 peek; ${fade?.frag.head ?? ''}${air}\nconst vec3 GILT=${sea ? 'vec3(.72,.34,.06)' : 'vec3(.86,.50,.165)'};\n${SKIN}${sea ? SEA : SKY}
       void main(){ ${fade?.frag.body ?? ''}
         #ifdef PEEL
@@ -72,7 +73,7 @@ export function carveMaterial(T, { place, air, map, uniforms = {}, peel = false,
 
 // 数字 → 画面：parts 一件一个 mesh，全部原点相同；peel 是会挡住人的那几件的名字
 export function assemble(T, made, { name, place, air, uniforms, peel = [], fade = null, low = false }) {
-  const { size, layers, data } = made.map, map = new T.DataArrayTexture(data, size, size, layers); Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 8, needsUpdate: true });
+  const map = layered(made.map, low ? 2 : 8);
   const group = new T.Group(), kinds = new Map(), mat = (p) => { if (!kinds.has(p)) kinds.set(p, carveMaterial(T, { place, air, map, uniforms, peel: p, fade })); return kinds.get(p); }; group.name = name;
   for (const [k, p] of Object.entries(made.parts)) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2)); g.setAttribute('color', new T.BufferAttribute(p.color, 3, true)); g.setAttribute('aKind', new T.BufferAttribute(p.kind, 4)); g.setIndex(new T.BufferAttribute(p.index, 1)); g.computeBoundingSphere(); g.computeBoundingBox();

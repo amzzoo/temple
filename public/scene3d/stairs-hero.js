@@ -1,11 +1,11 @@
 // 静山寺 · 三道宝阶最近的几间栏楯，高精度的（#783）。走近了才下载（hero.js）；形体和贴图都是算出来的（stairs-carve.js，在 worker 里），这里只把数字装进画面。
 import * as T from '../vendor/three.module.min.js';
+import { layered } from './hero.js';
 import { LAYOUT, SLOPE, stoneMaterial } from './jeweled-stairs.js';
 
 export const FULL = 3;
 export async function build({ tier, slots, uniforms, lowPower, away }) {
-  const made = await away('stairs-carve.js', 'carve', tier, { BAY: LAYOUT.BAY, SLOPE }), { size, layers, data } = made.map;
-  const map = new T.DataArrayTexture(data, size, size, layers); Object.assign(map, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: lowPower ? 2 : 4, needsUpdate: true });
+  const made = await away('stairs-carve.js', 'carve', tier, { BAY: LAYOUT.BAY, SLOPE }), map = layered(made.map, lowPower ? 2 : 4);
   const material = stoneMaterial({ ...uniforms, uCarve: { value: map } }, lowPower, true), m4 = new T.Matrix4(), meshes = {};
   for (const level of ['fine', 'plain']) for (const [k, n] of made[level] ? [['bay', slots], ['post', slots], ['newel', slots * 2]] : []) {
     const g = new T.BufferGeometry(), a = made[level][k]; for (const q of ['position', 'normal', 'color']) g.setAttribute(q, new T.BufferAttribute(a[q], 3)); g.setAttribute('uv', new T.BufferAttribute(a.uv, 2)); g.setIndex(new T.BufferAttribute(a.index, 1));
