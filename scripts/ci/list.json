@@ -1,7 +1,1 @@
-{
- "ref": "main",
- "shots": [
-  { "map": "jeta", "views": { "sweep": { "at": [14, -8.5], "cam": [3.0, 0.1, 5] } } },
-  { "map": "jeta", "name": "jeta-phone", "phone": true }
- ]
-}
+{"shots": [{"map": "samye", "name": "samye-before", "ref": "release/2027-01g", "views": {"front": {"at": [31, 4], "eye": [43, 4, 9.5], "look": [-3, 11.5, -1], "fov": 56}, "high": {"at": [26, 30], "eye": [50, 22, 42], "look": [-3, 13, 0], "fov": 40}, "hall": {"at": [9, 0], "eye": [11.3, 3, 0], "look": [-6, 3, 0], "fov": 60}, "black": {"at": [-22, -20], "eye": [-15, 3.2, -17], "look": [-31, 6.4, -31], "fov": 50}}}, {"map": "samye", "name": "samye-after", "ref": "fix/temple-shapes", "views": {"front": {"at": [31, 4], "eye": [43, 4, 9.5], "look": [-3, 11.5, -1], "fov": 56}, "high": {"at": [26, 30], "eye": [50, 22, 42], "look": [-3, 13, 0], "fov": 40}, "hall": {"at": [9, 0], "eye": [11.3, 3, 0], "look": [-6, 3, 0], "fov": 60}, "black": {"at": [-22, -20], "eye": [-15, 3.2, -17], "look": [-31, 6.4, -31], "fov": 50}}}, {"map": "samye", "name": "samye-phone", "ref": "fix/temple-shapes", "phone": true, "views": {"front": {"at": [31, 4], "eye": [43, 4, 9.5], "look": [-3, 11.5, -1], "fov": 56}, "black": {"at": [-22, -20], "eye": [-15, 3.2, -17], "look": [-31, 6.4, -31], "fov": 50}}}]}
