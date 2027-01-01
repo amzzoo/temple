@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><title>婆罗浮屠石狮 · 同机位对照</title>
+<style>body{margin:0;background:#282c30;color:#fff;text-align:center;font:16px system-ui}canvas{width:min(100%,1440px);display:block;margin:auto}button{font:inherit;margin:.5em}div{display:flex;max-width:1440px;margin:auto}span{flex:1}</style>
+<section></section><div><span>原模型</span><span>新模型</span></div>
+<script type=module>
+import * as T from '../../public/vendor/three.module.min.js';
+import {build} from './baseline.js';
+const params=new URLSearchParams(location.search);
+const data=new Float32Array(await (await fetch(params.has('draft')?'./draft.bin':'./lion.bin')).arrayBuffer());
+const g=new T.BufferGeometry(),buf=new T.InterleavedBuffer(data,8);
+for(const [name,n,i] of [['position',3,0],['normal',3,3],['uv',2,6]])g.setAttribute(name,new T.InterleavedBufferAttribute(buf,n,i));
+g.computeBoundingBox();
+const min=g.boundingBox.min,max=g.boundingBox.max;
+const stone=new T.MeshStandardMaterial({color:0xaba89f,roughness:.95,side:T.DoubleSide});
+const sculpt=new T.Mesh(g,stone);
+sculpt.scale.set(.788/(max.x-min.x),1.122/(max.y-min.y),.894/(max.z-min.z));
+sculpt.position.set(0,.078-min.y*sculpt.scale.y,-(min.z+max.z)*.5*sculpt.scale.z);
+const pedestal=new T.Mesh(new T.BoxGeometry(.79,.078,.91),stone.clone());pedestal.position.y=.039;
+const a=build(T),b=new T.Group();b.add(sculpt,pedestal);
+const scene=new T.Scene(),r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+r.setSize(1440,720,false);document.body.append(r.domElement);
+scene.background=new T.Color(0xd9d9d5);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+const sun=new T.DirectionalLight(0xfff5e7,2.65);sun.position.set(-3,5,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-1.3,right:1.3,top:1.7,bottom:-1,near:.1,far:14});sun.shadow.normalBias=.002;sun.shadow.bias=-.0002;
+const ground=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshStandardMaterial({color:0x9e9688}));ground.rotation.x=-Math.PI/2;ground.position.y=-.0003;ground.receiveShadow=true;
+scene.add(a,b,ground,sun,new T.HemisphereLight(0xf2f8ff,0xe2d8cd,1.44));
+const plain=stone.clone();for(const group of [a,b])group.children.forEach(m=>{m.castShadow=m.receiveShadow=true;m.userData.base=m.material});
+const load=src=>new T.TextureLoader().loadAsync(src);
+if(!params.has('draft')){
+  const tex=await load('normal.png');stone.normalMap=tex;stone.normalScale.setScalar(.83);
+}
+const cam=new T.PerspectiveCamera(36,1,.01,100);
+const views={front:[0,.69,2.22,0,.596,0],oblique:[1.38,.84,1.90,0,.58,0],profile:[2.31,.74,0,0,.58,0],close:[.62,.974,1.03,0,.875,.175]};
+function pair(view,mode){
+  const [x,y,z,...focus]=views[view];cam.position.set(x,y,z);cam.lookAt(...focus);
+  r.setScissorTest(true);
+  for(let i=0;i<2;i++){
+    const group=i||mode==='bake'?b:a;
+    a.visible=group===a;b.visible=group===b;
+    for(const m of group.children)m.material=mode==='white'||(mode==='bake'&&!i)?plain:m.userData.base;
+    r.setViewport(i*720,0,720,720);r.setScissor(i*720,0,720,720);r.render(scene,cam)
+  }
+  document.querySelector('span').textContent=mode==='bake'?'新模型 · 无法线贴图':'原模型';
+  document.querySelectorAll('span')[1].textContent=mode==='white'?'新模型 · 相同白模材质':'新模型 · 法线贴图';
+}
+const tests={front:['正面白模','front','white'],profile:['侧面白模','profile','white'],oblique:['斜视','oblique','full'],bake:['法线开关','close','bake'],close:['近看','close','full']};
+for(const [key,[label,v,m]] of Object.entries(tests)){
+  const el=document.createElement('button');el.textContent=label;el.onclick=()=>pair(v,m);document.querySelector('section').append(el)
+}
+window.snap=k=>{pair(...tests[k].slice(1));return r.domElement.toDataURL('image/jpeg',.93).split(',')[1]};
+console.log('triangles',a.children[0].geometry.attributes.position.count/3,data.length/24+12,'scale',...sculpt.scale.toArray());
+pair('oblique',params.has('draft')?'white':'full');
+</script>
