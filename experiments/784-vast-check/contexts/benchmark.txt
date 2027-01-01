@@ -1,0 +1,12 @@
+b5 unique / isolated / pass 20 20 20 simultaneous s 29.7
+elapsed,PID,RAM GiB,VRAM MiB,GPU mean/max,median ms/frame,median load ms 109.47 3297 13.53 6534 29 53 299.0 16112.0
+CPU avg, cpu core sec 13.1 1432.0 delta 0 {'usage_usec': 1431976345, 'nr_periods': 1097, 'nr_throttled': 633, 'throttled_usec': 319777307}
+b1 unique / isolated / pass 20 20 20 simultaneous s 50.6
+elapsed,PID,RAM GiB,VRAM MiB,GPU mean/max,median ms/frame,median load ms 154.78 2667 13.22 6115 28 63 367.0 34587.0
+CPU avg, cpu core sec 7.8 1202.7 delta 0 {'usage_usec': 1202700524, 'nr_periods': 1549, 'nr_throttled': 34, 'throttled_usec': 3082252}
+b20 unique / isolated / pass 10 0 0 simultaneous s -
+elapsed,PID,RAM GiB,VRAM MiB,GPU mean/max,median ms/frame,median load ms 16.26 4272 12.18 3112 18 39 0 6927
+CPU avg, cpu core sec 12.1 196.7 delta 0 {'usage_usec': 196675045, 'nr_periods': 163, 'nr_throttled': 61, 'throttled_usec': 26983786}
+plain unique / isolated / pass 0 0 20 simultaneous s -
+elapsed,PID,RAM GiB,VRAM MiB,GPU mean/max,median ms/frame,median load ms 109.42 4234 16.73 7208 27 55 308.0 19217.5
+CPU avg, cpu core sec 12.4 1353.1 delta 0 {'usage_usec': 1353051193, 'nr_throttled': 556, 'throttled_usec': 305237402}
