@@ -16,6 +16,7 @@ python art/figures/tang-monk/pack.py <工作文件夹>      # 只改颜色、袈
 | `bake.py` | 从原模型把颜色、衣褶抄到新的贴图上 |
 | `robe.py` | 在贴图上修：袈裟画成七条（一长一短相间，有边），左肩原来的金属扣换成木环，红裤改成裙的颜色，手的肤色照脸颊 |
 | `face.py` | 不开浏览器看脸：`python face.py 出图.jpg '{"young":1,"width":.7,"long":-1}' '{"old":1,"width":-.5,"long":.7}'`。变形的数字在 `public/scene3d/bhikkhu-face.js`：下巴、颧骨、鼻、眼角、眼袋推拉几毫米，法线跟着转；皱纹、灰白的短发茬在着色器里画 |
+| `head.py` | 南亚比丘的头：从同一张脸变形（`bhikkhu-face.js` 的 `SOUTH`、`KIN`），沿颈根切下来，颈口的法线、明暗照 `art/figures/bhikkhu/` 那个身体接上，写成 `public/models/bhikkhu-south*`（远中一档约 30 KB，近档约 75 KB）：`PYTHONUTF8=1 python head.py <blender.exe>` |
 | `wool.py`、`pose.mjs` | 桑耶的厚毛料披单：`python wool.py <工作文件夹> <blender.exe>`。合掌的姿势摆好，在上面做布料模拟，再减成三档；档头的 `back` 把每根骨头换回站直的样子 |
 | `pack.py` | 写档。远中两档约 200 KB，近档约 460 KB，走近才下载 |
 

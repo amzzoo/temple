@@ -74,6 +74,6 @@ def write(name, list_):
 rd = lambda n: [np.asarray(Image.open(os.path.join(OUT, f'bhikkhu-tang{n}{k}.webp')).convert('RGB')) / 255. for k in ('', '-folds')]
 if __name__ == '__main__':
     N, S = rd('-near'), rd(''); t = j['tang']; a = one(t[0], N, 1., .0012, 0)
-    f = a['F']; q = a['P'][f].mean(1); skin = (abs(q[:, 0] + .007) > .02) & (abs(q[:, 0] + .007) < .055) & (q[:, 1] > 1.54) & (q[:, 1] < 1.58) & (q[:, 2] > .03); u = A(t[0]['U'], 2); m = N[0][np.clip(a['U'][f][skin].mean(1)[:, 1].astype(int), 0, 9999) * 0, 0] if False else None
+    f = a['F']; q = a['P'][f].mean(1); skin = (abs(q[:, 0] + .007) > .02) & (abs(q[:, 0] + .007) < .055) & (q[:, 1] > 1.54) & (q[:, 1] < 1.58) & (q[:, 2] > .03)
     write('-near', [a]); write('', [coarse(a, 1190, 448, .0016), one(t[2], S, 1., .004, 2)])
     im = (np.asarray(Image.open(os.path.join(OUT, 'bhikkhu-south-near.webp')).convert('RGB')) / 255.) ** 2.2; c = a['U'][f][skin].mean(1).astype(int); print('脸颊的底色（线性）', np.median(im[c[:, 1], c[:, 0]], 0).round(3))

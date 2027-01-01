@@ -79,7 +79,7 @@ export function footAt(path, g, total, f, step = STEP) {
   const plant = (n) => { let d = (2 * (n + HOLD / 2 - FIRST) - f) * step; if (d < step * .6) d = 0; if (d > total - step * .45) d = total; const p = path(d); return { d, x: p.x + cos(p.yaw) * SIDE * m, z: p.z - sin(p.yaw) * SIDE * m, y: p.y ?? 0, yaw: p.yaw + m * 5 * D }; };
   const a = plant(k); let pitch = 0, lift = 0, q = a;
   if (u < HOLD) { const next = plant(k + 1); if (next.d > a.d) pitch = 27 * D * ease(HOLD - .22, HOLD, u); if (plant(k - 1).d < a.d) pitch -= 9 * D * (1 - ease(0, .09, u)); }
-  else { const b = plant(k + 1), t = (u - HOLD) / (1 - HOLD), s = t * t * (3 - 2 * t), far = b.d > a.d ? 1 : 0; q = { x: mix(a.x, b.x, s), z: mix(a.z, b.z, s), y: mix(a.y, b.y, b.y < a.y ? ease(.4, 1, t) : ease(0, .6, t)), yaw: mixAngle(a.yaw, b.yaw, s) }; lift = far * .045 * sin(PI * t); pitch = far * mix(27 * D * (1 - ease(0, .55, t)), -9 * D, ease(.45, 1, t)); } // 往上先抬起来再过去，往下先过了阶沿再放
+  else { const b = plant(k + 1), t = (u - HOLD) / (1 - HOLD), s = t * t * (3 - 2 * t), far = b.d > a.d ? 1 : 0; q = { x: mix(a.x, b.x, s), z: mix(a.z, b.z, s), y: mix(a.y, b.y, b.y < a.y ? ease(.4, 1, t) : ease(0, .5, t)), yaw: mixAngle(a.yaw, b.yaw, s) }; lift = far * .045 * sin(PI * t); pitch = far * mix(27 * D * (1 - ease(0, .55, t)), -9 * D, ease(.45, 1, t)); } // 往上先抬起来再过去，往下先过了阶沿再放
   return grounded(q, pitch, lift);
 }
 // 脚跟或前掌贴着地转：pitch > 0 提脚跟（绕前掌），< 0 翘脚尖（绕脚跟）。回传踝在哪里

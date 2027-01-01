@@ -244,7 +244,7 @@
 
 ## 十二、已经做的（#772）
 
-地图 `shared/ajanta.js`（`ajanta`），画面 `public/scene3d/ajanta-*.js`。没有模型档，全部用程序做。没有牌子，没有人物，没有字。
+地图 `shared/ajanta.js`（`ajanta`），画面 `public/scene3d/ajanta-*.js`。没有模型档，全部用程序做。没有牌子，没有字。两位比丘（#785：第 19 窟供灯、平台上经行）见 [scene-people.md](../figures/scene-people.md) 第 16 节。
 
 第九节的建议没有全照做：崖改成从东北绕到西南的马蹄形，第 19 窟朝东，瀑布放在谷头、一到就看得见。下表是实际做成的样子。
 

@@ -16,7 +16,7 @@ export const THINGS = [], FLAT = false;
 const S = 7, SIDE = .5, A = at(S, 0, SIDE), B = at(S, 1, SIDE), N = steps[S], LONG = Math.hypot(B[0] - A[0], B[1] - A[1]), DEEP = LONG / N, RISE = (path[S + 1][2] - path[S][2]) / N, LOW = 5, HIGH = 12;
 const level = (u) => { const i = Math.floor(u - 1 / 4), f = u - i; return path[S][2] + RISE * (i + .5 + ease(3 / 4, 5 / 4, f)); };       // 在第几级上（u）→ 多高
 export const lane = (u) => { const k = u / N, x = A[0] + (B[0] - A[0]) * k, z = A[1] + (B[1] - A[1]) * k; return { x, z, y: level(u) }; };
-const yaw = Math.atan2(B[0] - A[0], B[1] - A[1]), pace = (from, to) => { const s = Math.sign(to - from), l = Math.abs(to - from) * DEEP; return along({ length: l, at: (d) => { const u = from + s * d / DEEP; return { ...lane(u + s * (s < 0 ? .28 : .16) / DEEP * ease(0, .8, d) * ease(0, .8, l - d)), y: level(u), yaw: s > 0 ? yaw : yaw - Math.PI }; } }, .40, { step: DEEP / 2, bowed: .30, swing: 0 }); };
+const yaw = Math.atan2(B[0] - A[0], B[1] - A[1]), pace = (from, to) => { const s = Math.sign(to - from), l = Math.abs(to - from) * DEEP; return along({ length: l, at: (d) => { const u = from + s * d / DEEP; return { ...lane(u + s * (s < 0 ? .22 : .07) / DEEP * ease(0, .8, d) * ease(0, .8, l - d)), y: level(u), yaw: s > 0 ? yaw : yaw - Math.PI }; } }, .40, { step: DEEP / 2, bowed: .30, swing: 0 }); };
 const up = pace(LOW, HIGH), down = pace(HIGH, LOW), top = { ...lane(HIGH - .5), ...up.end }, foot = down.end;
 const pacing = chain([up.part, stand(top, yaw, 4), turn(top, yaw, yaw - Math.PI, 5.6, true), down.part, stand(foot, yaw - Math.PI, 4), turn(foot, yaw - Math.PI, yaw - Math.PI * 2, 5.6, true)].map((p) => with_(p, (q) => clasped(q))));
 

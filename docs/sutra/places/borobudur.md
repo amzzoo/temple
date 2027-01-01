@@ -251,7 +251,7 @@
 
 ## 十五、已经做的（#778，定稿；石构件是第一版）
 
-地图 `shared/borobudur.js`（`borobudur`），画面 `public/scene3d/borobudur-*.js`，浮雕图 `public/textures/borobudur-relief.webp`（`scripts/borobudur-relief.py` 算的）。没有牌子，没有人物，没有字，没有佛像。
+地图 `shared/borobudur.js`（`borobudur`），画面 `public/scene3d/borobudur-*.js`，浮雕图 `public/textures/borobudur-relief.webp`（`scripts/borobudur-relief.py` 算的）。没有牌子，没有字，没有佛像。两位比丘（#785：圆台上合掌右绕）见 [scene-people.md](../figures/scene-people.md) 第 19 节。
 
 | 项 | 做成什么样 | 等级 |
 |---|---|---|
