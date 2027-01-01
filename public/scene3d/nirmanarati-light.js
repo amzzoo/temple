@@ -1,6 +1,7 @@
 // 静山寺 · 化乐天的光、材质、天空、像镜子的宝地（nirmanarati-scene.js 用）。天、光、远近的淡只写一份（AIR），所有材质共用；不用阴影、不用环境贴图。
 // 经：「如是寶地清淨無垢，如鏡不異」（正法念处经卷四十六）、比兜率天亮（起世经卷七）。天色、光从哪边来、线纹是设计。依据见 docs/sutra/places/nirmanarati.md。
 // 倒影不是另外拍一张贴图：同样的东西上下翻过来在地底下再画一次（FLIP），天也照翻过来的方向画，宝地最后薄薄盖上去（MIRROR）。地是平的，所以倒影是准的，而且只多一次几何，没有多画一屏。
+import { JEWEL_DEPTH } from './jewel-depth.js';
 import * as T from '../vendor/three.module.min.js';
 import { HALL, GROVES, REACH, EDGE_S } from '../shared/nirmanarati.js';
 import { PEEK } from './near-far.js';
@@ -131,7 +132,7 @@ export function materials(uniforms, low) {
 
   // ---------- 宝地：盖在倒影上面的一层 ----------
   // 越平着看越像镜子；往下看才看见地：淡淡的颇梨色、七宝纹（圆和圆相扣）的金线。不取大贴图、不算倒影，省时间
-  const ground = make('ground', [], `${HEAD} void main(){ vec3 p=position,n=vec3(0.,1.,0.); ${PLACE}${CAST}}`, `${HEAD}${LINE}${AIR} uniform sampler2D foot; uniform vec4 steps[${STEPS}];
+  const ground = make('ground', [], `${HEAD} void main(){ vec3 p=position,n=vec3(0.,1.,0.); ${PLACE}${CAST}}`, `${HEAD}${LINE}${AIR}${JEWEL_DEPTH} uniform sampler2D foot; uniform vec4 steps[${STEPS}];
     vec2 petal(float r,float a,float r0,float r1,float n,float turn){ float u=fract(a/${f4(TAU)}*n+turn)*2.-1.,v=(r-r0)/(r1-r0); return vec2((pow(max(0.,1.-u*u),.42)-v)*(r1-r0),v); }
     void main(){ vec2 p=wpos.xz; vec3 v=cameraPosition-wpos; float D=length(v); v/=D; float n1=texture2D(grain,p*.0085).r;
       float k=mix(.94,.40,smoothstep(.04,.75,v.y)); // 照得出多少
@@ -147,6 +148,7 @@ export function materials(uniforms, low) {
       ${GROVES.map((g) => `{ float r=length(p-${at(g)}); gold=max(gold*step(9.3,r),max(line(r-8.6,.10),line(r-9.2,.04))); }`).join('\n')}
       { float r=length(p-vec2(0.,178.)); if(r<10.){ vec2 q=p-vec2(0.,178.); float a=atan(q.y,q.x); vec2 s=petal(r,a,4.,9.4,16.,0.),t=petal(r,a,1.6,6.,12.,.5); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xa9c9d2)},s.y),smoothstep(0.,.1,s.x)*step(0.,s.y)); c=mix(c,mix(${glsl(0xfffaf4)},${glsl(0xe2b8ae)},t.y),smoothstep(0.,.1,t.x)*step(0.,t.y)); gold=max(line(r-9.7,.07),max(line(s.x-.05,.04)*step(0.,s.y)*step(t.x,0.),max(line(t.x-.05,.04)*step(0.,t.y),line(r-1.6,.06)))); k*=.75; } } // 落脚处一朵嵌的莲
       gold*=.86; c=mix(c,${glsl(0xc79a52)},gold); k*=1.-.5*gold;
+      c=jewelDepth(c,v.y,n1);
       vec3 o=c*(.68+${glsl(0xffeed4)}*.42);
       float shut=texture2D(foot,(p+vec2(256.))/512.).r; o*=mix(vec3(1.),vec3(.18,.165,.18),shut*.75); k*=1.-.62*shut;
       // 踩下去是软的：脚边陷下去一点，一圈涟漪慢慢散开（经「足踏則下，舉則還起」）

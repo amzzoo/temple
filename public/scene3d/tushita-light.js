@@ -1,5 +1,6 @@
 // 静山寺 · 兜率天的光、材质、天空、水（tushita-scene.js 用）。天、光、远近的淡只写一份（AIR），所有材质共用，反光也照它算；不用阴影、不用环境贴图。
 // 经：摩尼「表裏暎徹」、光「右旋婉轉」、渠「八色具足」、水「上湧游梁棟間」。没有写的（天色、光从哪边来）是设计。依据见 docs/sutra/places/tushita.md、docs/sutra/light.md。
+import { JEWEL_DEPTH } from './jewel-depth.js';
 import * as T from '../vendor/three.module.min.js';
 import { UP, HILL, PALACE, WALL_OUT, TOWER, GARDEN, BASIN, CANAL, FLOWERS, THRONE, MANI } from '../shared/tushita.js';
 import { PEEK } from './near-far.js';
@@ -113,7 +114,7 @@ export function materials(uniforms, low) {
   // ---------- 地 ----------
   // 路：一段一段的线，边上一道绀琉璃、两道金线。园子是绀琉璃地，莲花坡是花瓣，其余是淡琉璃的宝地，金线分格，交点嵌一朵莲（设计）
   const PATHS = [[9, 150, THRONE.x, THRONE.z], [10, 142, -42, 134], [22, 32, 88, 2], [-66, -148, UP.x, UP.z - 1]];
-  const ground = make('ground', `${HEAD} void main(){ vec3 p=position,n=normal; ${PLACE} }`, `${HEAD}${LINE}${AIR} uniform sampler2D foot;
+  const ground = make('ground', `${HEAD} void main(){ vec3 p=position,n=normal; ${PLACE} }`, `${HEAD}${LINE}${AIR}${JEWEL_DEPTH} uniform sampler2D foot;
     vec2 seg(vec2 p,vec2 a,vec2 b){ vec2 q=p-a,d=b-a; float l=length(d),t=clamp(dot(q,d)/l,0.,l); return vec2(length(q-d/l*t),t); }
     vec2 nearer(vec2 a,vec2 b){ return a.x<b.x?a:b; } // (离多远, 顺着走了几米)
     // 一圈莲瓣：在这一圈里回传（离瓣边多近, 瓣里从根到尖）
@@ -164,6 +165,7 @@ export function materials(uniforms, low) {
       // 地要比墙、柱沉一点，不是一大片平色（#787）：一块块砖深浅不同，云一样的明暗慢慢变；白玉、花瓣压得少
       { float lean=smoothstep(.42,.6,min(c.r,min(c.g,c.b))),far=1.-smoothstep(60.,190.,D); vec2 q=mat2(.7071,.7071,-.7071,.7071)*p/3.; float one=fract(sin(dot(floor(q),vec2(12.9898,78.233)))*43758.5453);
         c*=mix(.80,.88,lean)*(.84+.32*mix(n1,n2,.5))*(1.+(open?.16:.07)*(one-.5)*far*(1.-lean)); }
+      c=jewelDepth(c,dot(N,V),n2);
       vec2 dim=texture2D(foot,(p+vec2(256.))/512.).rg; float shut=dim.r; float under=exp(-pow(length(p-${at(TOWER)})/40.,4.));
       vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),3.),nl=max(dot(N,LAMP)*.75+.25,0.);
       vec3 o=c*(around(N)+${glsl(0xfff0d8)}*nl*.60)*mix(vec3(1.),vec3(.16,.16,.185),shut*.72)*mix(vec3(1.),${glsl(0x8f9cc4)},dim.g)*mix(vec3(1.),${glsl(0xc2c4f4)},under*.6)+c*gloss;
