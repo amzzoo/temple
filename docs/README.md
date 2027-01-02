@@ -28,6 +28,7 @@
 | 运营统计 | [`OPSTATS.md`](OPSTATS.md) |
 | 前端公开仓库怎么同步 | [`FRONT-SYNC.md`](FRONT-SYNC.md) |
 | 3D 画面的技巧和参考 | [`3d-research.md`](3d-research.md) |
+| 建筑与材质如何更接近实景 | [两寺环境光对照、反射、折射和 VR](research/realism-light.md) |
 | 选 3D 做法（一图、多视图、图纸写代码、连 Blender、泼溅），每类东西用哪条 | [`3d-methods.md`](3d-methods.md) |
 | 建一处场景的步骤草案、对比修模参数、MCP 和别人的 skill 值不值得用（2026-12 查） | [`research/2026-12-ai-3d.md`](research/2026-12-ai-3d.md) |
 | AI 会话省额度、叫醒 | [`CLAUDE-KIT.md`](CLAUDE-KIT.md)、`scripts/{wake,sched,quota}/README.md` |
