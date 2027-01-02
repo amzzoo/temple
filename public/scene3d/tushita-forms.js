@@ -241,7 +241,7 @@ export function tierRows() {
 }
 // 一重：半径 1、高 1。中间是亮着的宝阁，外面一圈栏楯；檐是翘的
 export const TIER_HUES = [0x8c99cd, 0x9aaad6, 0xaabcdf, 0xbccee8, 0xd0dfee, 0xe3ecf2, 0xf6f4ee]; // 淡淡的紫绀琉璃，往上慢慢变成白玉
-export const PEARL_Y = TOWER.y - 17; // 额珠挂在宫底下多高
+export const PEARL_Y = TOWER.y - 17, PEARL_R = 4.2; // 额珠挂在宫底下多高
 // 每七重托着一圈仰莲（设计）：半径 1，瓣尖朝外往上翘
 export function crownPetals(fin, low) {
   const o = { cup: -.12, s: GEM + TINT, nu: low ? 2 : 4, nv: low ? 3 : 5 };
@@ -253,7 +253,12 @@ export function towerEnds(fin, low) {
   m.lathe(0, 0, 0, [[R * .99, y, GOLD], [R * .97, y - 1.2, GOLD], [R * .90, y - 1.3, VIOLET, .8], [R * .78, y - 2.6, VIOLET, .7], [R * .55, y - 5, VIOLET, .72], [R * .34, y - 8, 0x9ba8d4, .84], [R * .2, y - 11, 0xb3bce0, .92], [4.6, y - 12, GOLD], [4.8, y - 12.8, GOLD], [3.2, y - 13.4, GOLD]], low ? 24 : 48, GEM);
   const under = { cup: -.2, s: GEM, nu: low ? 2 : 4, nv: low ? 4 : 6 };
   m.bloom(24, { ...under, y, r0: R * .66, r1: R * 1.10, y0: -5.4, y1: .9, w: 5.9, out: 2.2, lo: 0x8b97c8, hi: 0xe4e6f2 }).bloom(24, { ...under, y, r0: R * .42, r1: R * .86, y0: -8.4, y1: -2.0, w: 4.8, out: 2.0, lo: 0x9db4d4, hi: 0xe6eff3 }, .5).bloom(16, { ...under, y, r0: 5, r1: R * .52, y0: -12.4, y1: -5.6, w: 4.6, out: 1.6, lo: 0xdfb7b0, hi: 0xfff1ea });
-  m.lathe(0, PEARL_Y - 4, 0, [[.001, 0], [2.6, .8, 0xe6eaf6, 1.2], [4.1, 2.6, 0xe6eaf6, 1.3], [4.3, 4.2, 0xeef0f8, 1.34], [3.4, 6.2, 0xeef0f8, 1.34], [1.6, 7.5, WHITE, 1.5], [.001, 7.9, WHITE, 1.5]], 24, GEM);
+  // 额珠的表面与折射计算使用同一球心和半径。保留原来的合批。
+  const bands = low ? 12 : 20;
+  m.lathe(0, PEARL_Y, 0, Array.from({ length: bands + 1 }, (_, j) => {
+    const a = PI * j / bands;
+    return [PEARL_R * sin(a), -PEARL_R * cos(a), VIOLET];
+  }), bands * 2, GEM);
   m.lathe(0, t, 0, [[2.5, -.2, GOLD], [2.9, .3, GOLD], [1.7, .9, GOLD], [1.5, 2.2, GOLD]], 20, METAL).bloom(10, { y: t + 1.6, r0: .9, r1: 3.6, y0: 0, y1: 2.4, w: 1.15, cup: .4, out: .4, lo: ROSE, hi: 0xfffaf4 }).bloom(8, { y: t + 1.8, r0: .8, r1: 2.3, y0: 0, y1: 3.6, w: .9, cup: .4, out: .5, lo: ROSE, hi: 0xfffaf4 }, .5);
   m.lathe(0, t + 3, 0, [[.001, 0], [1.4, .8, 0xeef1f8, 1.36], [1.9, 2.3, 0xeef1f8, 1.42], [1.5, 4.2, WHITE, 1.45], [.6, 6.6, WHITE, 1.45], [.001, TOWER.tip - t - 3, WHITE, 1.45]], 16, GEM);
   return m.done();

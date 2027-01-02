@@ -2,6 +2,7 @@
 // 经：摩尼「表裏暎徹」、光「右旋婉轉」、渠「八色具足」、水「上湧游梁棟間」。没有写的（天色、光从哪边来）是设计。依据见 docs/sutra/places/tushita.md、docs/sutra/light.md。
 import * as T from '../vendor/three.module.min.js';
 import { UP, HILL, PALACE, WALL_OUT, TOWER, GARDEN, BASIN, CANAL, FLOWERS, THRONE, MANI } from '../shared/tushita.js';
+import { PEARL_Y, PEARL_R } from './tushita-forms.js';
 import { PEEK } from './near-far.js';
 import { FIN_GLSL, FIN_UNPACK } from './finish.js';
 import { rgb, rnd, seedAt, span, TAU } from './yama-forms.js';
@@ -43,6 +44,48 @@ export const PLACE = `vec4 w=vec4(p,1.);
   w=modelMatrix*w; wpos=w.xyz; nrm=normalize(n); gl_Position=projectionMatrix*viewMatrix*w;`;
 const LINE = 'float line(float d,float w){ float f=fwidth(d)+1e-4; return (1.-smoothstep(w,w+f*1.5,abs(d)))*min(1.,w*3./f); }\n';
 
+// 《上生经》牢度跋提额上出珠一段。只用于宫底现有额珠，不推及宝宫、树果或顶珠。
+// 把现有旋转体近似为球。折射率、吸收和散射是视觉参数，不指认矿物。
+const ORB = `
+vec3 orbLight(vec3 p, vec3 d) {
+  vec3 sky=heaven(d);
+  vec3 pool=mix(vec3(.17,.37,.55),vec3(.68,.87,.98),smoothstep(-.95,-.32,d.y));
+  vec3 env=mix(pool,sky,smoothstep(-.36,-.24,d.y));
+  vec4 wall=echo(p,d);
+  env=mix(env,wall.rgb,wall.a);
+  // 八道上涌的水带在珠面附近绕成一圈（tushita-nature.js risers 的下段）。
+  // 在半径约 11 米的圆柱上求交，按交点高度近似水带位置，不另画一遍场景。
+  vec2 o=p.xz-${at(TOWER)};
+  float a=max(dot(d.xz,d.xz),.001), b=dot(d.xz,o);
+  float t=(sqrt(max(0.,b*b+a*(121.-dot(o,o))))-b)/a;
+  float y=p.y+t*d.y, u=pow(clamp(y/26.,0.,1.),1./1.15);
+  vec2 hit=o+d.xz*t;
+  float phase=atan(hit.y,hit.x+1e-6)-1.3*u;
+  float band=abs(sin(4.*phase));
+  float mask=smoothstep(0.,3.,y)*(1.-smoothstep(14.,19.,y));
+  vec3 water=.78+.22*cos(phase+vec3(0.,2.1,4.2));
+  return mix(env*.49,water*(1.55+1.8*smoothstep(.34,.58,band)),mask*(1.-smoothstep(.49,.73,band)));
+}
+vec3 throughOrb(vec3 q, vec3 eye, float spin) {
+  vec3 n=normalize(q);
+  float nv=clamp(dot(n,eye),0.,1.), f=.04+.96*pow(1.-nv,5.);
+  // 球面入射，沿弦走到背面。第二次折射的法线朝向内部。
+  vec3 inside=refract(-eye,n,1./1.5);
+  float chord=-2.*dot(n,inside);
+  vec3 back=normalize(n+chord*inside);
+  vec3 ray=refract(inside,-back,1.4999); // 掠射时略留精度余量
+  vec3 reflection=reflect(-eye,n);
+  vec3 reflected=orbLight(wpos,reflection);
+  float highlight=max(0.,dot(reflection,normalize(LAMP)));
+  reflected*=2.;
+  reflected+=vec3(1.,.96,.89)*(14.*pow(highlight,36.)+60.*pow(highlight,240.));
+  vec3 transmitted=orbLight(wpos+inside*(${f2(PEARL_R)}*chord),ray);
+  vec3 tint=exp(-vec3(.84,1.02,.27)*chord);
+  vec3 core=transmitted*tint*1.3+vec3(.045,.014,.105)*chord*(.45+spin);
+  return mix(core,reflected,f);
+}
+`;
+
 export function materials(uniforms, low) {
   const make = (name, vert, frag, { extra = {}, ...rest } = {}) => { const m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...uniforms, ...extra }, vertexShader: vert, fragmentShader: (low ? '#define FIN_LOW\n' : '') + frag, ...rest }); m.name = name; return m; };
   // 宝石、金银、花瓣合用一个。kind：1 金银、.5 宝石、0 花瓣（薄，透光）；加 2 的照每一件自己的颜色染。颜色超过 1 的自己发光
@@ -57,7 +100,7 @@ export function materials(uniforms, low) {
       #ifdef USE_INSTANCING
         col*=.92+.16*fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9,4.1,78.2)))*43.7);
       #endif
-    }`, `${plain ? '#define PLAIN\n' : ''}#define FIN_CAST\n#define FIN_GILT vec3(1.2,.685,.21)\n#define FIN_EARTH vec3(.42,.27,.13)\nvarying vec3 col,lp,ln; varying float fo,kd; ${HEAD}${FIN_GLSL}${AIR}
+    }`, `${plain ? '#define PLAIN\n' : ''}#define FIN_CAST\n#define FIN_GILT vec3(1.2,.685,.21)\n#define FIN_EARTH vec3(.42,.27,.13)\nvarying vec3 col,lp,ln; varying float fo,kd; ${HEAD}${FIN_GLSL}${AIR}${mani ? ORB : ''}
     void main(){ if(wpos.y>peek.y-1.7){ ${PEEK} }
       vec3 V=normalize(cameraPosition-wpos), N=normalize(nrm); if(dot(N,V)<0.) N=-N; float dist=distance(cameraPosition,wpos);
       float lamp=max(0.,max(col.r,max(col.g,col.b))-1.02), metal=smoothstep(.75,.95,kd), soft=1.-smoothstep(.1,.4,kd), gem=1.-max(metal,soft); finOpen=mix(mix(fo,1.,.2*metal),1.,step(.001,lamp)); finFace=N;
@@ -90,6 +133,8 @@ export function materials(uniforms, low) {
       float run=pow(.5+.5*cos(${f4(TAU)}*(a*2.-h*2.2+clock*.035)),7.)+.5*pow(.5+.5*cos(${f4(TAU)}*(a*3.-h*3.4+clock*.022+.3)),12.);
       c+=(1.-metal)*c0*(.10+.62*run)+metal*mix(c0,${glsl(0xffe9c4)},.5)*(.14+.42*run)*(.75+.25*smoothstep(40.,160.,dist))+${glsl(0x9fc4ff)}*run*(.05+.12*fr);` : ''}
       c+=c0*lamp*1.5;
+      ${mani ? `vec3 offset=wpos-vec3(${f2(TOWER.x)},${f2(PEARL_Y)},${f2(TOWER.z)});
+      if(dot(offset,offset)<${f4((PEARL_R+.1)**2)}) c=throughOrb(offset,V,run);` : ''}
       gl_FragColor=vec4(veil(c,wpos),1.);${OUT}}`, { vertexColors: true });
 
   // 树叶、花：小片贴着叶丛的图样；法线照整个树冠算，受光是一团一团的

@@ -9,7 +9,7 @@ import { walkable } from '../shared/room.js';
 const T = await import('../public/vendor/three.module.min.js');
 globalThis.fetch = async () => { throw new Error('兜率天没有要下载的模型'); };
 const { buildScene } = await import('../public/scene3d/tushita-scene.js');
-const PALACE49 = await import('../public/scene3d/tushita-palace-hero.js'), { tierRows } = await import('../public/scene3d/tushita-forms.js');
+const PALACE49 = await import('../public/scene3d/tushita-palace-hero.js'), { tierRows, PEARL_Y, PEARL_R } = await import('../public/scene3d/tushita-forms.js');
 const scene = new T.Scene(), built = await buildScene({ scene, renderer: null, lowPower: false }), w = buildTushita();
 const AIRY = ['sky', 'clouds', 'glows', 'petals', 'incense', 'dragons', 'far-palaces'], solid = [], named = (n) => solid.filter((o) => o.name === n);
 built.root.updateMatrixWorld(true); built.root.traverse((o) => { if (o.isMesh && !AIRY.includes(o.name)) solid.push(o); });
@@ -70,6 +70,22 @@ test('照经文：七重垣各有七宝、高 25.7 米；四十九重；八色�
   assert.ok(tierRows()[0].y > 25); // 浮在空中
   const seat = new T.Box3().setFromObject(named('throne')[0]); assert.ok(seat.max.y > DEVA && seat.max.y < DEVA + 5); assert.ok(new T.Box3().setFromObject(named('lion-seat')[0]).max.y > MANI.y + 14); assert.ok(THRONE.tent < 40);
   const far = built.root.getObjectByName('far-palaces'), m = new T.Matrix4(); for (let i = 0; i < far.count; i++) { far.getMatrixAt(i, m); const [x, z] = [m.elements[12], m.elements[14]]; assert.ok(Math.hypot(x, z) > FAR_FROM); assert.ok(x < FLY_BOUNDS.x0 || x > FLY_BOUNDS.x1 || z < FLY_BOUNDS.z0 || z > FLY_BOUNDS.z1); }
+});
+
+test('额珠可用球面光路，托座、莲瓣和顶珠都在采样范围外', () => {
+  const ends = named('tower-ends')[0], p = ends.geometry.attributes.position;
+  let count = 0;
+  for (let i = 0; i < p.count; i++) {
+    const d = Math.hypot(p.getX(i), p.getY(i) - PEARL_Y, p.getZ(i));
+    if (d < PEARL_R + .1) {
+      assert.ok(Math.abs(d - PEARL_R) < .001, '珠面应贴合折射用球体');
+      count++;
+    } else assert.ok(d > PEARL_R + .4, '与托座要留出余量');
+  }
+  assert.ok(count > 500);
+  assert.equal(ends.position.x, TOWER.x);
+  assert.equal(ends.position.z, TOWER.z);
+  assert.ok(!named('curb-beads')[0].material.fragmentShader.includes('throughOrb'));
 });
 
 test('跑得动：站在各处，连镜头外的都算进去，绘制次数和三角面都在上限以内；远处换成粗的、一座都不少；离开时放干净', async () => {
