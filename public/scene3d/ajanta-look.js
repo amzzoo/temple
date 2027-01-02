@@ -1,5 +1,6 @@
 // 静山寺 · 阿旃陀的光和材质。摆放见 ajanta-scene.js，天、水、水汽、光柱见 ajanta-air.js，依据见 docs/sutra/places/ajanta.md。
 // 光：雨后的清晨，太阳从谷口低低地照进来，正对朝东的第 19 窟：一束光穿过马蹄形的大窗落在塔上。窟里其余的亮度在着色器里算：门窗的天光、谷里绿树的反光、照亮的塔反上来的暖光、小灯。
+import { crownLight } from './crown-light.js';
 import * as T from '../vendor/three.module.min.js';
 import { photoPath } from './photo-textures.js';
 import { PEEK } from './near-far.js';
@@ -118,6 +119,7 @@ diffuseColor.rgb=c; dint_=ns(vec2(uv0.x*11.+uv0.y*8.,uv0.y*17.-uv0.x*9.))*.010*n
   const stone = shade(solid({ roughness: .88 }), 's', { peek: '', body: `float n1=fb(wpos.xz*.9+wpos.y*.6), sp=ns((wpos.xz+wpos.y*.7)*23.); vec3 up=normalize(cross(dFdx(wpos),dFdy(wpos))); diffuseColor.rgb*=.72+.5*n1+.3*(sp-.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.135,.045)*(.7+.6*sp),smoothstep(.45,.9,up.y)*smoothstep(.44,.66,fb(wpos.xz*1.4+4.))*.7); diffuseColor.rgb*=mix(.42,1.,smoothstep(${f2(WATER + .05)},${f2(WATER + .4)},wpos.y));` });
   const wood = { body: 'float fu=ns(vec2(uv0.x*34.,wpos.y*1.3))*.65+ns(vec2(uv0.x*71.,wpos.y*2.9))*.35; diffuseColor.rgb*=(.22+.85*smoothstep(.2,.8,fu))*(.6+.5*fb(wpos.xz*2.+wpos.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.15,.07),.5*smoothstep(.5,.7,fb(vec2(uv0.x*3.,uv0.y)+8.)));' }, bark = shade(solid({ roughness: 1 }), 'k', { ...wood, peek: '' }), barkCut = shade(solid({ roughness: 1 }), 'kx', { ...wood, ...FADED });
   const leafy = (key, sway, peek) => shade(new T.MeshStandardMaterial({ map: leafMap, vertexColors: true, alphaTest: .42, side: T.DoubleSide, roughness: .72 }), key, { peek, vert: `vec3 at_=(instanceMatrix*vec4(transformed,1.)).xyz; float sway=${sway}; transformed.x+=sin(clock*1.2+at_.x*.7+at_.z*.5+at_.y*.4)*sway; transformed.z+=cos(clock*.95+at_.z*.8+at_.y*.3)*sway;`, body: 'diffuseColor.a*=1.+.45*max(0.,log2(max(1.,length(fwidth(vMapUv)*vec2(4.,1.))*256.)));', bump: 'normal=normalize(vNormal);', glow: `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.,.4)*(.01+.42*pow(max(0.,dot(normalize(wpos-cameraPosition),${sunVec})),2.5));` });
+  const crown = crownLight(leafy('crown', 'max(0.,position.y-1.5)*.009', PEEK));
   const leaf = leafy('f', 'max(0.,position.y-1.5)*.009', PEEK), wild = leafy('h', 'max(0.,position.y)*.05', ''); // wild：矮草、藤、远树，不会挡镜头，不为镜头挖洞
   // 地：草、湿泥、落叶，河滩的卵石和潮边，踩出来的路。颜色：r 路、g 河滩、b 暗
   const soil = shade(new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), 'o', { peek: '', head: 'float clod(vec2 p){ return ns(p*3.)*.6+ns(p*8.)*.3+ns(p*21.)*.1; }\n', body: `
@@ -143,5 +145,5 @@ float gd=abs(d-.86-(ns(p*.6+9.)-.5)*.24), groove=1.-smoothstep(.050,.105,gd), li
 float seep=smoothstep(.50,.66,ns(vec2(along*.31+2.,.5))*.7+ns(vec2(along*1.1,7.))*.3), reach=mix(.35,2.9,seep)+(m-.5)*1.5+(g1-.5)*.35, wet=smoothstep(0.,.30,reach-d), tide=wet*(1.-smoothstep(.0,.16,abs(reach-d-.14)));
 c=mix(c,c*vec3(.50,.50,.52),wet*.85); c=mix(c,vec3(.40,.37,.31),tide*.22*near_); c=mix(c,vec3(.105,.135,.055)*(.7+.6*g1),smoothstep(.50,.72,ns(p*1.9+21.))*wet*.34); c*=1.-.66*groove; c*=1.+.28*lip; wet=max(wet*.8,groove);
 rough_=mix(mix(.93,.80,worn),.40,wet); diffuseColor.rgb=c*vColor.b; dint_=near_*(g1*.010*(1.-.6*worn)+m*.03-.012*crack)-.05*groove*near_+(close_>0.?ns(p*33.)*.005*close_:0.);`, bump: 'normal=dent(normal,dint_); roughnessFactor=rough_;' });
-  return { U, own, rock, mural, carve, carveCut, stone, bark, barkCut, leaf, wild, soil, ledge, dispose() { for (const m of all) { m.userData.gone = true; m.dispose(); } for (const t of own) t.dispose(); } };
+  return { U, own, rock, mural, carve, carveCut, stone, bark, barkCut, crown, leaf, wild, soil, ledge, dispose() { for (const m of all) { m.userData.gone = true; m.dispose(); } for (const t of own) t.dispose(); } };
 }

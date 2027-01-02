@@ -1,6 +1,7 @@
 // 静山寺 · 桑奇的光、天、材质（#771）：枯季的清晨，太阳刚从东偏南升起来，低，把塔门的浮雕一笔笔勾出来；塔的影子长长地拖过西边。时刻、天气是设计。
 // 右绕一圈，光一路在变：南面斜光擦着石面，西面走进塔影、天色是凉的，北面又见斜光，东面迎着太阳，石栏的影子一条条落在路上。
 // 材质的底子和佛光寺共用（foguang-look.js 的 look()）。颜色依据见 docs/sutra/places/sanchi.md 第六节：覆钵白灰，石栏、塔门染红，石板是紫灰和灰黄的砂岩。
+import { crownLight } from './crown-light.js';
 import * as T from '../vendor/three.module.min.js';
 import { normalMap } from './normal-map.js';
 import { photoPath } from './photo-textures.js';
@@ -72,11 +73,12 @@ const AGE = {
 const matte = (m) => { const on = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { on.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=vec3(0.); reflectedLight.indirectDiffuse*=1.7; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.0,.86,.42)*.55*pow(max(0.,dot(normalize(vW-cameraPosition),sunWay)),3.);'); }; m.customProgramCacheKey = () => key.call(m) + ',matte'; return m; };
 export function materials(tex, U, low) {
   const bump = (k) => (low ? null : tex[k + 'N'] || null), look = (kind, o) => base(U, { kind: 'plain', age: AGE[kind] || null, under: UNDER, name: 'sanchi-' + kind, ...o });
+  const foliage = () => matte(look('leaf', { map: tex.leaf, alpha: .4, rough: .95, occ: false, side: T.DoubleSide }));
   const gate = look('red', { map: tex.relief, normal: tex.reliefN, scale: 1, bump: 1.15, rough: .72, detail: 1, name: 'sanchi-gate' });
   return {
     lime: look('lime', { map: tex.cloud, normal: bump('cloud'), scale: .42, bump: .35, rough: .93, detail: .12 }), gate, red: look('red', { map: tex.stone || tex.cloud, normal: bump('stone'), scale: .8, bump: .5, rough: .84, detail: .3 }),
     pave: look('pave', { map: tex.cloud, normal: bump('paving') || bump('cloud'), scale: 1, bump: .35, rough: .88, detail: .1 }), earth: look('earth', { map: tex.ground || tex.cloud, normal: bump('ground'), scale: .42, bump: .5, rough: .97, detail: .55 }), rock: look('rock', { map: tex.paving || tex.cloud, normal: bump('paving'), scale: .3, bump: 1.3, rough: .95, detail: .5 }),
-    bark: look('bark', { map: tex.cloud, normal: bump('cloud'), scale: .8, bump: .7, rough: .95, detail: .3 }), leaf: matte(look('leaf', { map: tex.leaf, alpha: .4, rough: .95, occ: false, side: T.DoubleSide })),
+    bark: look('bark', { map: tex.cloud, normal: bump('cloud'), scale: .8, bump: .7, rough: .95, detail: .3 }), leaf: foliage(), crown: crownLight(foliage()),
   };
 }
 export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) }, tick: { value: 0 } }; }
