@@ -31,7 +31,10 @@ export function sunCamera(dir, { x0, x1, y0, y1, z0, z1 }) {
 }
 export function sunShade({ renderer, dir, box, size = 4096 }) {
   const { camera, w, h } = sunCamera(dir, box), view = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-  const uniforms = { sunDepth: { value: null }, sunView: { value: view }, sunReady: { value: 0 }, sunTexel: { value: 1 / size } }; let target = null;
+  // 首屏先画、日影后到。即使 sunReady 为 0，WebGL 也要求 sampler2DShadow 绑定可比较的深度贴图。
+  let spare = renderer ? new T.DepthTexture(1, 1, T.UnsignedIntType) : null;
+  if (spare) { spare.compareFunction = T.LessEqualCompare; spare.needsUpdate = true; }
+  const uniforms = { sunDepth: { value: spare }, sunView: { value: view }, sunReady: { value: 0 }, sunTexel: { value: 1 / size } }; let target = null;
   return {
     uniforms, texel: [w / size, h / size],
     async draw(list, rest = async () => {}) { // 一件件画，中间让出；没有 renderer（测试）就没有影子
@@ -39,9 +42,9 @@ export function sunShade({ renderer, dir, box, size = 4096 }) {
       target = new T.WebGLRenderTarget(size, size, { depthTexture: depth, format: T.RedFormat, generateMipmaps: false }); const scene = new T.Scene(), mat = new T.ShaderMaterial({ side: T.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
       let fresh = true; const paint = (o) => { const was = renderer.getRenderTarget(), auto = renderer.autoClear, on = renderer.shadowMap.enabled; renderer.setRenderTarget(target); renderer.autoClear = false; renderer.shadowMap.enabled = false; if (fresh) renderer.clear(); fresh = false; if (o) scene.add(o); renderer.render(scene, camera); if (o) scene.remove(o); renderer.setRenderTarget(was); renderer.autoClear = auto; renderer.shadowMap.enabled = on; };
       try { paint(null); for (const { geometry, all } of list) { await rest(); const n = all.length / 16, o = new T.InstancedMesh(geometry, mat, n); o.instanceMatrix.array.set(all); o.frustumCulled = false; paint(o); o.dispose(); } } finally { mat.dispose(); }
-      uniforms.sunDepth.value = depth;
+      uniforms.sunDepth.value = depth; spare?.dispose(); spare = null;
     },
-    dispose() { target?.depthTexture.dispose(); target?.dispose(); target = null; uniforms.sunReady.value = 0; uniforms.sunDepth.value = null; },
+    dispose() { spare?.dispose(); spare = null; target?.depthTexture.dispose(); target?.dispose(); target = null; uniforms.sunReady.value = 0; uniforms.sunDepth.value = null; },
   };
 }
 // near(x, z)：离这一层最近的墙脚几米（墙里面、墙头是负的）；solids：另外的柱、塔、狮，写法和 contacting 一样。回传 { map, area }，着色器用 CONTACT 的 grounded，apart 小于 0 的地方不要压暗
