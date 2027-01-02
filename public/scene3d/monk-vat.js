@@ -120,13 +120,45 @@ export function patchFragment(src, softLight=false) {
 }
 
 // quick：先用那一小份画出来，动作的等 after 好了（地面看得到了）、整份等 last 好了（这一处到齐了）才下载，不和场景抢
+// 只用于原版近景人物。取静立帧的布面坐标随动画插值，坐下和转身不会滑纹。
+// 斜披的衣料在腰间收拢，下摆自然垂下。具体褶形是设计，不改变原模型的穿法。
+function robe(sh) {
+  sh.vertexShader = 'varying vec3 vCloth;\n' + sh.vertexShader.replace('#include <project_vertex>',
+    `vCloth = vatAt(${CLIPS.idle[0]}, vatId) * vatScale;
+    #include <project_vertex>`);
+  sh.fragmentShader = `
+varying vec3 vCloth;
+float drape(vec3 p, vec3 color) {
+  float x=p.x, y=p.y;
+  float cloth=smoothstep(.21,.26,y)*(1.-smoothstep(.81,.91,y))
+              *(1.-smoothstep(.075,.16,color.b/max(color.r,.001)));
+  float span=max(fwidth(x),fwidth(y));
+  float closeUp=1.-smoothstep(.012,.034,span);
+  // 肩背是斜向受力，衣摆沿腰间几个不等距的收束点垂落。
+  float waist=y-.56+.05*x;
+  float shoulder=waist-x*(.51+waist*.54)-1.6*x*x;
+  float lower=x*(1.+waist*.68)+.018*sin(12.*y+16.*x);
+  float a=shoulder*67.+.81*sin(shoulder*30.+x*6.)+x*2.;
+  float b=lower*74.+.61*sin(26.*lower+2.);
+  float top=smoothstep(-.015,.045,waist);
+  float wave=mix(cos(b),cos(a),top);
+  float crease=mix(sin(b),sin(a),top);
+  float depth=mix(.75,1.,top)*(1.-smoothstep(.125,.21,abs(x)));
+  float ridge=.16*crease-.16*wave-.38*pow(max(wave,0.),5.);
+  float belt=.32*(1.-smoothstep(.002,.018,abs(waist+.006)));
+  return 1.+cloth*closeUp*(depth*ridge-belt);
+}
+` + sh.fragmentShader.replace('monkTone(diffuseColor.rgb) *',
+    'monkTone(diffuseColor.rgb) * drape(vCloth,diffuseColor.rgb) *');
+}
+
 export function createMonkVat(scene, { quick = false, after = null, last = null, fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.arrayBuffer(); }), loadImage = (u) => new THREE.TextureLoader().loadAsync(u), onState = () => {}, onDraw, variant, castShadow = true } = {}) { // castShadow：阴影贴图不是每格重画的场景关掉，不然影子会停在原地
   const format=variant?.vat??VAT, layout=variant?.vat.clips??clips;
   const files=variant?Object.fromEntries(Object.entries({vat:"vat.bin",uv:"uv.bin",index:"index.bin",color:"color.jpg"}).map(([k,v])=>[k,modelURL(variant.prefix+"-"+v)])):FILES;
   const bytes={vat:format.width*format.rows*8,uv:format.verts*8,index:format.tris*6};
   let state = 'idle', mesh = null, cap = 0, n = 0, geo = null, mat = null, depth = null, vatTex = null, colorTex = null, enabled = true;
   const uniforms = { vatTex: { value: null }, vatScale: { value: format.scale }, monkBrightness:{value:1}, monkTintColor:{value:new THREE.Vector3(1,1,1)}, monkLightDirection:{value:new THREE.Vector3(0,1,0)}, monkLightStrength:{value:0} };
-  const patch = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); sh.vertexShader = patchVertex(sh.vertexShader,format,layout); sh.fragmentShader = patchFragment(sh.fragmentShader,m.isMeshLambertMaterial); }; m.customProgramCacheKey = () => 'monk-vat-lod-env2-'+(variant?.prefix??'original'); return m; };
+  const patch = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); sh.vertexShader = patchVertex(sh.vertexShader,format,layout); sh.fragmentShader = patchFragment(sh.fragmentShader,m.isMeshLambertMaterial); if(!variant && m.isMeshLambertMaterial) robe(sh); }; m.customProgramCacheKey = () => 'monk-vat-lod-env3-'+(variant?.prefix??'original'); return m; };
   let anim = null, fade = null, look = null; // look：只有会转头、点头的那一种（format.look）才有
   function grow(k) {
     if (k <= cap) return;
