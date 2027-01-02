@@ -146,7 +146,8 @@ export function createHeroes({ root, lowPower = false, signal, bring = async () 
     if (dead || signal?.aborted) return; const dt = tms - last; last = tms; if (!shared) pace.see(dt);
     if (focus) at.set(focus.x, focus.y, focus.z); let moved = false;
     for (const p of list) if (p.kit) { // 每格只做这一点：淡入淡出
-      const step = Math.max(0, Math.min(dt, 60)) / (p.piece.fade ?? 700); let all = true;
+      // 低帧率也按经过的时间淡入，免得大件的新旧纹样叠上好几秒。长卡顿最多走 1/6，短过渡保留原上限。
+      const fade = p.piece.fade ?? 700, step = Math.max(0, Math.min(dt, Math.max(60, fade / 6))) / fade; let all = true;
       for (const s of p.slots) { if (!s.spot) continue; if (s.w !== s.want) { s.w = s.want > s.w ? Math.min(1, s.w + step) : Math.max(0, s.w - step); moved = true; } if (!s.w && !s.want) { s.spot = null; continue; } all &&= s.w === s.want; }
       const full = all && p.slots.some((s) => s.spot) && p.slots.every((s) => !s.spot || s.w === 1); if (full !== p.full) { p.full = full; p.kit.full?.(full); } if (full && camera && focus) p.kit.clear?.(camera.position, focus); // 整件都换完了：原来的那几个网格连送都不送；挡在镜头和人之间的才挖洞
       if (p.on && all && !p.since) { p.since = tms; pace.clear(); }
