@@ -197,8 +197,9 @@ export function createMonkVat(scene, { quick = false, after = null, last = null,
       grow(n + 1);
       mesh.setMatrixAt(n, matrix); anim.setXYZ(n, clip[0], clip[1], clip[2]); fade.setXYZ(n, Math.min(1, f),coverage,tint); look?.setXY(n, turn, nod); n++;
     },
-    end() {
+    end(visitorIndex = -1) {
       if (!mesh) return;
+      mesh.userData.visitorIndex = visitorIndex; // 仅本人。近景批次的顺序随距离和人数变化。
       mesh.count = this.ready ? n : 0; mesh.visible = this.ready;
       if (n) for(const attribute of [mesh.instanceMatrix,anim,fade,...(look?[look]:[])]){
         attribute.clearUpdateRanges();attribute.addUpdateRange(0,n*attribute.itemSize);attribute.needsUpdate=true;

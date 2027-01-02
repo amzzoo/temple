@@ -25,7 +25,28 @@ const strip = (q, rows, cell, tone) => { const k = q.p.length / 3; rows.forEach(
 export function palm(low, kind) {
   const q = sheet(), b = sheet(); reseed(50 + kind); const H = 11 + 2.5 * kind, bend = 1.5 + kind, S = low ? 4 : 6, L = low ? 3 : 5, at = (t) => [bend * t * t, H * t, .5 * bend * sin(t * 2.2)];
   for (let i = 0; i <= L; i++) { const t = i / L, c = at(t), r = .21 * (1 - .45 * t) + .14 * max(0, 1 - t * 9); for (let j = 0; j <= S; j++) { const a = j / S * 2 * PI; b.p.push(c[0] + cos(a) * r, c[1] - (i ? 0 : .5), c[2] + sin(a) * r); b.n.push(cos(a), 0, sin(a)); b.u.push(j / S, H * t); b.c.push(...Array(3).fill(.65 + .35 * t)); if (i && j) { const k = i * (S + 1) + j; b.i.push(k - S - 2, k - 1, k - S - 1, k - S - 1, k - 1, k); } } }
-  const top = at(1), n = low ? 10 : 15, m = low ? 2 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996, up = .95 - 1.25 * (i / n), l = span(3.5, 4.4), w = .62, X = [cos(a), sin(a)], rows = []; for (let j = 0; j <= m; j++) { const t = j / m, r = l * t * (.95 - .12 * t), y = top[1] + l * (up * t * .75 - (.72 + .25 * rnd()) * t * t), c = [top[0] + X[0] * r, y, top[2] + X[1] * r], sag = w * (.35 + .65 * sin(PI * min(1, .25 + t * .7))); rows.push([[c[0] - X[1] * sag, c[1] - .10 * sag, c[2] + X[0] * sag], [c[0] + X[1] * sag, c[1] - .10 * sag, c[2] - X[0] * sag], new T.Vector3(X[0] * .5, .8, X[1] * .5).normalize().toArray(), .02 + .96 * t]); } const k = i > n * .8 ? [.62, .50, .24] : [.33, .40, .17]; strip(q, rows, 0, (v) => k.map((g) => g * (.62 + .5 * v))); }
+  // 内层向上、外层下垂。每片只选一次弧度，沿叶轴切线积分，避免折点随机翻转。
+  const top = at(1), n = low ? 10 : 15, m = low ? 2 : 3;
+  for (let i = 0; i < n; i++) {
+    const age = i / (n - 1), a = i * 2.39996 + kind * .73, dx = cos(a), dz = sin(a);
+    const rise = 1.48 - 1.68 * age + span(-.09, .09);
+    const bendAngle = .74 + .87 * sin(PI * age) + .24 * age;
+    const length = span(4.0, 4.65) * (.79 + .21 * sin(PI * age));
+    const roll = span(-.46, .46), rows = [];
+    for (let j = 0; j <= m; j++) {
+      const t = j / m, angle = rise - bendAngle * t;
+      const r = length * (sin(rise) - sin(angle)) / bendAngle;
+      const y = top[1] + length * (cos(angle) - cos(rise)) / bendAngle;
+      const x = top[0] + dx * r, z = top[2] + dz * r;
+      const width = .80 * (.50 + .50 * sin(PI * t)), tilt = roll * t;
+      const side = (s) => [x - s * dz * width, y + s * tilt * width, z + s * dx * width];
+      const normal = new T.Vector3(-dx * sin(angle) + dz * tilt * cos(angle), cos(angle),
+        -dz * sin(angle) - dx * tilt * cos(angle)).normalize().toArray();
+      rows.push([side(1), side(-1), normal, .02 + .96 * t]);
+    }
+    const color = age > .85 ? [.56, .44, .19] : [.25 + .12 * (1 - age), .43 + .10 * (1 - age), .15];
+    strip(q, rows, 0, v => color.map(g => g * (.64 + .54 * v)));
+  }
   return { leaf: sewn(q), bark: sewn(b) };
 }
 // 一团树：几片朝不同方向的叶片，法线从中心往外

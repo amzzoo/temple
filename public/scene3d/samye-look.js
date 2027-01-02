@@ -1,5 +1,6 @@
 // 静山寺 · 桑耶寺的地、河、山、天、光和材质。摆放见 samye-scene.js，依据见 docs/sutra/places/samye.md。
 // 光：高原的上午，太阳在东南，天很蓝、影子很清楚；大殿朝东的正面受光。殿里靠大门、天窗和油灯。影子只画一次（房子和树不动）。
+import { SOIL_SURFACE } from './soil-surface.js';
 import * as T from '../vendor/three.module.min.js';
 import { fbm, smooth } from './naga-parts.js';
 import { normalMap } from './normal-map.js';
@@ -141,14 +142,15 @@ else { vec3 gn=normalize(cross(dFdx(wpos),dFdy(wpos))); float t=abs(gn.x)>abs(gn
   const lit = leaf.onBeforeCompile; leaf.onBeforeCompile = (s) => { lit(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,1.,.5)*(.03+.38*pow(max(0.,dot(normalize(wpos-cameraPosition),vec3(${SUN.toArray().map((v) => v.toFixed(3))}))),3.));`); };
   const tuft = shade(solid({ side: T.DoubleSide }), 'g', { vert: 'if(peek.w>.5) transformed*=1.-smoothstep(30.,42.,distance(instanceMatrix[3].xz,peek.xz));' });
   // 地：底色图 × 照片的细节；铺石的缝；沙的细浪；远处的山照坡度、高低分岩石、沙、雪
-  const soil = shade(new T.MeshStandardMaterial({ roughness: .98 }), 'o', { peek: '', head: 'uniform sampler2D ground, flagMap, flagBump; float pave_=0.;\n', body: `
+  const soil = shade(new T.MeshStandardMaterial({ roughness: .98 }), 'o', { peek: '', head: SOIL_SURFACE + 'uniform sampler2D ground, flagMap, flagBump; float pave_=0.;\n', body: `
 vec2 g2=(wpos.xz-vec2(${f1(MAP.x)},${f1(MAP.z)}))/${f1(MAP.size)}+.5; float edge=smoothstep(.46,.5,max(abs(g2.x-.5),abs(g2.y-.5))), seen=distance(cameraPosition,wpos); vec4 tint=texture2D(ground,g2); vec3 fine=vec3(1.);
 #ifdef USE_MAP
  fine=diffuseColor.rgb*texture2D(map,vMapUv*.27+.31).rgb; float lum=dot(fine,vec3(.33)); fine=mix(vec3(1.),mix(vec3(lum),fine,.3)*6.2,.42);
 #endif
  vec3 c=tint.rgb; if(edge>0.){ vec3 gn=normalize(cross(dFdx(wpos),dFdy(wpos))); float up=abs(gn.y), lay=ns(vec2(wpos.y*.55+fb(wpos.xz*.04)*5.,3.)), n=fb(wpos.xz*.035); vec3 far_=mix(vec3(.56,.44,.29),vec3(.68,.55,.38),n); vec3 rock=mix(vec3(.30,.22,.165),vec3(.42,.32,.24),.35*lay+.65*fb(wpos.xz*.11+wpos.y*.07))*(.72+.5*fb(wpos.xz*.31+wpos.y*.23)); far_=mix(far_,rock,smoothstep(.93,.78,up)*smoothstep(1.5,7.,wpos.y)); far_=mix(far_,vec3(.33,.33,.19),smoothstep(.55,.75,fb(wpos.xz*.09))*.45*smoothstep(9.,1.,wpos.y)); far_=mix(far_,vec3(.86,.89,.95),smoothstep(37.,47.,wpos.y+8.*(n-.5)+6.*(lay-.5))*smoothstep(.45,.75,up)); far_*=1.+.28*smoothstep(3.,14.,wpos.y); if(wpos.y<-.2) far_*=.62; c=mix(c,far_,edge); }
  pave_=tint.a*(1.-edge); if(pave_>.02){ vec4 fl=texture2D(flagMap,wpos.xz*.27); float show=pave_*smoothstep(.28,.5,pave_+.35*(fb(wpos.xz*.9)-.4)); c=mix(c,c*(.6+.62*fl.a)*mix(.62,1.12,fl.r),show); pave_=show; }
- float gr=ns(wpos.xz*31.)*.6+ns(wpos.xz*13.)*.4, near2=1.-smoothstep(8.,34.,seen); diffuseColor.rgb=c*fine*(.82+.36*fb(wpos.xz*.9))*(1.+(gr-.5)*.34*near2); diffuseColor.rgb*=1.-.3*near2*(1.-pave_)*smoothstep(.76,.84,ns(wpos.xz*12.)*.7+.3*ns(wpos.xz*27.));`, bump: `
+ float gr=ns(wpos.xz*31.)*.6+ns(wpos.xz*13.)*.4, near2=1.-smoothstep(8.,34.,seen); float coarse=fb(wpos.xz*.9); diffuseColor.rgb=c*fine*(.82+.36*coarse)*(1.+(gr-.5)*.34*near2); diffuseColor.rgb*=1.-.3*near2*(1.-pave_)*smoothstep(.76,.84,ns(wpos.xz*12.)*.7+.3*ns(wpos.xz*27.));
+ diffuseColor.rgb=soilSurface(diffuseColor.rgb,wpos.xz,(1.-pave_)*(1.-edge),coarse,ns(wpos.xz*vec2(5.7,8.2)+coarse),gr);`, bump: `
 #ifdef USE_NORMALMAP_TANGENTSPACE
  vec3 fb_=texture2D(flagBump,wpos.xz*.27).xyz*2.-1.; float near_=1.-smoothstep(10.,60.,distance(cameraPosition,wpos)); vec2 w2=wpos.xz+vec2(fb(wpos.xz*.4),fb(wpos.zx*.35))*2.2; float rip=cos(w2.x*8.5+w2.y*3.1)*(1.-pave_)*smoothstep(.3,.6,fb(wpos.xz*.12))*.16*near_; vec3 add=vec3(fb_.x*pave_*.8+rip,0.,-fb_.y*pave_*.8+rip*.36); normal=normalize(normal+(viewMatrix*vec4(add,0.)).xyz);
 #endif\n` });

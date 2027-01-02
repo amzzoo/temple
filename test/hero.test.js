@@ -140,3 +140,24 @@ test('重的那一件（昼度树）在旁边，不占名额的（栏楯）照�
   const light = [], alone = [], h = createHeroes({ root: new T.Scene() }), go = walk(h); await settle(); h.add(piece(light, { key: '栏', light: true })); h.add({ ...piece(alone, { key: '重', spots: [{ x: 30, y: 0, z: 0, boxes: [[30, 0, 0, 1, 1, 1]] }] }), alone: true });
   await go(0, 3000); assert.equal(light.filter((l) => l[0] === 'load').length, 1); assert.ok(h.state()[0].on); assert.equal(alone.filter((l) => l[0] === 'load').length, 1); h.dispose();
 });
+
+test('宝阶和南门在 10 帧/秒下按时换完，长卡顿不一帧跳完', async () => {
+  for (const fade of [900, 1100]) {
+    const h = createHeroes({ root: new T.Scene() }), near = { x: 5, y: 0, z: 0 }, far = { ...near, x: 16 };
+    h.add(piece([], { fade })); await settle();
+    let t = 1000;
+    h.update(t, near); await settle(); h.update(t += 200, near);
+    const weight = () => h.uniforms.uHeroN.value ? h.uniforms.uHeroAt.value[0].w : 0;
+    assert.equal(weight(), 0);
+    for (let ms = 100; ms <= fade; ms += 100) {
+      h.update(t += 100, near);
+      assert.ok(Math.abs(weight() - ms / fade) < 1e-6);
+    }
+    h.update(t += 200, far);
+    h.update(t += 2000, far);
+    assert.ok(Math.abs(weight() - 5 / 6) < 1e-6);
+    for (let ms = 0; ms < fade; ms += 100) h.update(t += 100, far);
+    assert.equal(weight(), 0);
+    h.dispose();
+  }
+});

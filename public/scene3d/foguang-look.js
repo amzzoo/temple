@@ -1,6 +1,8 @@
 // 静山寺 · 佛光寺的光和材质：秋天下午，太阳在西南偏西，斜照东大殿朝西的正面；檐下、殿里照位置压暗。
 // 材质是 three 自带的 MeshStandardMaterial 加几段：贴图只取深浅（颜色在顶点上）、旧木旧瓦的斑驳、檐下的暗、带方向的雾。
+import { SOIL_SURFACE } from './soil-surface.js';
 import * as T from '../vendor/three.module.min.js';
+import { HALL_SKY } from './hall-sky.js';
 import { normalMap } from './normal-map.js';
 import { photoPath } from './photo-textures.js';
 import { FLOOR, HALL, WENSHU } from '../shared/foguang.js';
@@ -69,6 +71,7 @@ float under(vec3 p){
 // kind：'wood' 旧的土朱木作，'roof' 瓦，'stone' 石、砖、土，'plain' 其余
 export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, bump = 1, rough = .9, occ = true, detail = 1, side = T.FrontSide, alpha = 0, vertexColors = true, age = null, under = UNDER, haze = '', name = 'foguang' } = {}) { // age、under、haze：别的寺（径山寺）给自己的斑驳、檐下的暗、雾（GLSL）
   const m = new T.MeshStandardMaterial({ map, normalMap: normal, roughness: rough, metalness: 0, vertexColors, side, alphaTest: alpha }); m.normalScale.set(bump, bump); m.userData.shared = true;
+  const baked = occ && !!U.hallField;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN;').replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -107,17 +110,18 @@ export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, 
         base=mix(base,vec3(.41,.36,.29),smoothstep(.62,.70,c2*.55+c3*.2+c1*.25)*.55); diffuseColor.rgb=base;`,
       // 泥地：干草、落叶、踩实的土
       earth: `float c1=cloudAt(vW,.045), c2=cloudAt(vW,.33), c3=cloudAt(vW,1.9), up=smoothstep(.75,.95,normalize(vWN).y); diffuseColor.rgb*=(.62+.66*c1)*(.84+.32*c2);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.235,.225,.095)*(.6+.8*c3),smoothstep(.50,.66,c2*.5+c1*.3+c3*.22)*.62*up); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.25,.07),smoothstep(.70,.76,cloudAt(vW,5.3))*.55*up);`,
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.235,.225,.095)*(.6+.8*c3),smoothstep(.50,.66,c2*.5+c1*.3+c3*.22)*.62*up); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.25,.07),smoothstep(.70,.76,cloudAt(vW,5.3))*.55*up);
+        diffuseColor.rgb=soilSurface(diffuseColor.rgb,vW.xz,up,c2,cloudAt(vW,.84),c3);`,
       plain: 'diffuseColor.rgb*=.78+.42*cloudAt(vW,.3);',
     };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GLSL + under)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GLSL + under + (kind === 'earth' ? SOIL_SURFACE : '') + (baked ? HALL_SKY : ''))
       .replace('#include <map_fragment>', map ? (alpha ? '#include <map_fragment>' : `{ vec3 t=texture2D(map,vMapUv).rgb, mean=texture2D(map,vMapUv,14.).rgb; float d=dot(t,vec3(.333))/max(.05,dot(mean,vec3(.333))); diffuseColor.rgb*=mix(1.,d,${detail.toFixed(2)}); }`) : '')
       .replace('#include <color_fragment>', '#include <color_fragment>\n{' + (age || AGE[kind]) + '}')
       .replace('#include <normal_fragment_begin>', alpha ? 'float faceDirection=1.; vec3 normal=normalize(vNormal), nonPerturbedNormal=normal;' : '#include <normal_fragment_begin>') // 叶片两面用同一个朝外的法线，背光面不会变黑
-      .replace('#include <aomap_fragment>', `{ float o=${occ ? 'under(vW)' : '1.'}; reflectedLight.indirectDiffuse*=o*ambK; }`)
+      .replace('#include <aomap_fragment>', `{ float o=${occ ? 'under(vW)' : '1.'}; reflectedLight.indirectDiffuse*=${baked ? 'hallFill(vW,inverseTransformDirection(nonPerturbedNormal,viewMatrix),o)' : 'o'}*ambK; }`)
       .replace('#include <fog_fragment>', `{ vec3 v=normalize(vW-cameraPosition); float warm=pow(max(0.,dot(v,sunWay)*.5+.5),5.), f=1.-exp(-vFogDepth*vFogDepth*fogDensity*fogDensity); ${haze} gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(hazeCol,glowCol,warm*.8),f); }`);
   };
-  m.customProgramCacheKey = () => [name, kind, !!map, !!normal, scale, detail, occ, alpha].join(); return m;
+  m.customProgramCacheKey = () => [name, kind, baked, !!map, !!normal, scale, detail, occ, alpha].join(); return m;
 }
 
 export function uniforms(tex) { return { cloudMap: { value: tex.cloud }, ambK: { value: 1 }, sunWay: { value: SUN }, hazeCol: { value: new T.Color(HAZE) }, glowCol: { value: new T.Color(GLOW) } }; }

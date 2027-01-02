@@ -56,13 +56,25 @@ export function trunk(kind, near, low = false) {
   return m.build('kind');
 }
 export function crown(kind, near, low = false) {
-  const s = SPEC[kind], m = new Mesh(), mid = V(0, s.h * (s.free + 1.02) / 2, 0), tall = s.h * (1.04 - s.free) / 2; reseed(500 + kind * 31 + (near ? 1 : 0));
-  const per = near ? (low ? 15 : 24) : low ? 7 : 9, size = s.card * (near ? (low ? 1.2 : 1) : low ? 1.6 : 1.56);
+  const s = SPEC[kind], m = new Mesh(), mid = V(0, s.h * (s.free + 1.02) / 2, 0), tall = s.h * (1.04 - s.free) / 2;
+  // 两档从同一组枝叶取样。远档只保留子集；仍抽完本枝的参数，下一枝的位置才一致。
+  const per = low ? 15 : 24, keep = low ? 7 : 9, size = s.card * (low ? 1.2 : 1);
+  const ratio = near ? 1 : (low ? 1.6 : 1.56) * s.card / size;
   for (const l of limbs(s)) for (let i = 0; i < per; i++) {
-    const at = l.mid.clone().lerp(l.to, span(-.15, 1.05)), a = rnd() * 2 * PI, q = span(-.35, .95), ball = V(cos(a) * (1 - .3 * abs(q)), q, sin(a) * (1 - .3 * abs(q))); at.addScaledVector(ball, span(.15, near ? 1.15 : .9) * (s.h > 20 ? 1 : .7));
+    const at = l.mid.clone().lerp(l.to, span(-.15, 1.05)), a = rnd() * 2 * PI, q = span(-.35, .95), ball = V(cos(a) * (1 - .3 * abs(q)), q, sin(a) * (1 - .3 * abs(q))); at.addScaledVector(ball, span(.15, 1.15) * (s.h > 20 ? 1 : .7));
     const dir = V(cos(l.a) * .55, .1, sin(l.a) * .55).add(ball).add(V(span(-.4, .4), span(-.55, .35), span(-.4, .4))).normalize(), face = V(span(-.7, .7), 1, span(-.7, .7)).normalize(); // 叶大致是平铺着接光的
     const o = at.clone().sub(mid), out = V(o.x / s.spread, o.y / tall, o.z / s.spread), r = min(1.2, out.length()), n = out.clone().normalize().lerp(face, .45).normalize(), sunny = smooth(-.35, .75, out.dot(SUN)) * smooth(.35, .95, r);
-    card(m, s.cell, at, dir, face, size * span(.8, 1.15), size * span(.8, 1.1), [.30 + .62 * smooth(.2, 1.05, r) * (.55 + .45 * smooth(-.8, .8, out.y)), s.hue + span(-.22, .30) + .16 * sunny, sunny], { folds: near && !low ? 2 : 1, droop: near ? span(.05, .3) : .1, normal: n });
+    const length = size * span(.8, 1.15), width = size * span(.8, 1.1);
+    const hue = s.hue + span(-.22, .30) + .16 * sunny, droop = span(.05, .3);
+    if (!near && i >= keep) continue;
+    // 从中段向两边扩展，避免远处叶片沿枝梢向外跳。叶轴中点含下垂量。
+    if (!near) {
+      at.addScaledVector(dir, (1 - ratio) * length * .5);
+      at.y += (ratio * .5 - (low ? .5 : .25)) * droop * length;
+    }
+    card(m, s.cell, at, dir, face, length * ratio, width * ratio,
+      [.30 + .62 * smooth(.2, 1.05, r) * (.55 + .45 * smooth(-.8, .8, out.y)), hue, sunny],
+      { folds: near && !low ? 2 : 1, droop, normal: n });
   }
   return m.build('flex');
 }
