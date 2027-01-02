@@ -3,6 +3,7 @@
 // 分工：yama-forms 拼形、yama-light 天光和材质、yama-mural 塔里的壁画、near-far 远近粗细。
 import * as T from '../vendor/three.module.min.js';
 import { elevation, LANDS, PONDS, GROVES, PEAK, POOL, HORN, STUPA, POSTS, ROADS, ROAD_HALF, GATE, GATES, MASTS, STANDS, PATH, pathX } from '../shared/yama.js';
+import { visitorMirror } from './visitor-mirror.js';
 import { createFinish } from './finish.js';
 import { createSwaps } from './near-far.js';
 import { tinge } from './tree-far.js';
@@ -25,7 +26,14 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
   signal?.throwIfAborted(); seedAt(11); const fin = createFinish({ renderer, lowPower, signal }); useFinish(fin);
   const peek = { value: new T.Vector4() }, clock = { value: 0 }, grain = { value: noiseTexture() }, mat = materials({ peek, clock, grain, finTex: { value: fin.texture }, finFine: { value: fin.fine }, leaves: { value: paintLeaves(T, lowPower) }, clouds: { value: paintFloor(T, 'clouds', lowPower) }, lotus: { value: paintFloor(T, 'lotus', lowPower) } }, lowPower), root = new T.Group(), swaps = createSwaps(); root.name = 'yama';
   const look = { background: scene.background, fog: scene.fog, onBeforeRender: scene.onBeforeRender }; scene.background = null; scene.fog = null; scene.add(root); scene.userData.ground = { elevation };
-  scene.onBeforeRender = (_r, _s, camera) => { if (camera.isPerspectiveCamera && camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); } };
+  const reflection = visitorMirror(mat.ground.uniforms, LANDS.stupa.y, lowPower);
+  scene.onBeforeRender = (_r, _s, camera, target) => {
+    if (camera.isPerspectiveCamera && camera.far !== VIEW.far) { Object.assign(camera, VIEW); camera.updateProjectionMatrix(); }
+    if (target !== null) return; // realm 预排和预编译不画
+    const p = peek.value, { x, z, rx, rz } = LANDS.stupa;
+    const d = Math.hypot((p.x - x) / rx, (p.z - z) / rz);
+    reflection.draw(_r, scene, camera, p.w * (1 - T.MathUtils.smoothstep(d, .94, 1.04)));
+  };
   if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; }
   const soft = new T.DirectionalLight(0xfff0d2, 2); soft.position.set(-.52, .62, .587); root.add(new T.HemisphereLight(0xf2f4ee, 0xe0bd80, 1.9), soft); // 只照访客
 
@@ -126,7 +134,7 @@ export async function buildScene({ scene, renderer, lowPower, first, signal, bri
     root, heroes,
     update(tms, focus, camera) { clock.value = tms / 1000 % 36000; if (focus) { peek.value.set(focus.x, focus.y, focus.z, 1); swaps.update(focus); } else peek.value.w = 0; heroes.update(tms, focus, camera); },
     dispose() {
-      heroes.dispose();
+      reflection.dispose(); heroes.dispose();
       const done = new Set(), free = (o) => { if (o && !done.has(o)) { done.add(o); o.dispose(); } };
       root.traverse((o) => { free(o.geometry); if (o.isInstancedMesh) free(o); if (o.material) { free(o.material); for (const u of Object.values(o.material.uniforms || {})) if (u.value?.isTexture) free(u.value); } });
       scene.remove(root); delete scene.userData.ground; Object.assign(scene, look);

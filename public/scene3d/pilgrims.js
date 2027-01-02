@@ -100,11 +100,14 @@ export function createVisitors(root, { lowPower = false, vatOptions, loadAtlas, 
       const mine = (x) => x.actor.variant === !!i, away = far.filter(mine); if (away.length) k.far.load();
       k.far.draw(away, view.camera.position, light.brightness, light);
       if (!k.vat) continue;
-      k.vat.begin(light.brightness, light);
+      k.vat.begin(light.brightness, light); let visitorIndex = -1;
       const close = near.filter(mine), drawn = new Set(close.map((x) => x.actor));
-      for (const { actor: a, coverage } of k.far.ready ? close : [...close, ...away.filter((x) => !drawn.has(x.actor))]) // 图集还没到：远的也照低模画
+      for (const { actor: a, coverage } of k.far.ready ? close : [...close, ...away.filter((x) => !drawn.has(x.actor))]) { // 图集还没到：远的也照低模画
+        const index = k.vat.count;
         k.vat.add(m.compose(at.set(a.x, a.y, a.z), turn.setFromEuler(e.set(a.pitch, a.yaw, a.roll)), one), a.clip, a.opacity, k.far.ready ? coverage : 1, a.tint);
-      k.vat.end();
+        if (a.own && k.vat.count > index) visitorIndex = index;
+      }
+      k.vat.end(visitorIndex);
     }
   }
   return { begin, draw, end, settled: first.settled, dispose() { for (const k of both) k.dispose(); },

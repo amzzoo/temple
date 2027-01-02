@@ -105,7 +105,7 @@ export function materials(uniforms, lowPower = false) {
   const shore = [...PONDS, { x: POOL.x, z: POOL.z, rx: POOL.r, rz: POOL.r }].map((o) => `(length((${from(o)})/vec2(${f2(o.rx)},${f2(o.rz)}))-1.)*${f2(Math.min(o.rx, o.rz))}`).reduce((a, b) => `min(${a},${b})`); // 离最近的池边几米
   const line = PATH.line, px = line.slice(1).reduceRight((rest, [b, q], i) => { const [a, p] = line[i]; return p === q ? `(z>=${f2(b)}?${f2(p)}:${rest})` : `(z>=${f2(b)}?mix(${f2(p)},${f2(q)},smoothstep(0.,1.,(${f2(a)}-z)/${f2(a - b)})):${rest})`; }, f2(line.at(-1)[1]));
   const X = PATH.cross, [silver, crystal] = [PONDS[0], { x: 60, z: 140 }];
-  const ground = make('ground', `attribute float rim,dark; varying float vr,vd; ${HEAD} void main(){ vec3 p=position,n=normal; vr=rim; vd=dark; ${PLACE} }`, `varying float vr,vd; uniform sampler2D clouds,lotus,foot; ${HEAD}${AIR}${BODY}
+  const ground = make('ground', `attribute float rim,dark; varying vec3 selfClip; varying float vr,vd; ${HEAD} void main(){ vec3 p=position,n=normal; vr=rim; vd=dark; ${PLACE} selfClip=gl_Position.xyw; }`, `varying vec3 selfClip; uniform sampler2D selfMap; uniform float selfMix; varying float vr,vd; uniform sampler2D clouds,lotus,foot; ${HEAD}${AIR}${BODY}
     float pw; vec3 gems(float i){ i=mod(floor(i),4.); return i<1.?${glsl(0xb03f3a)}:i<2.?${glsl(0x1f8f80)}:i<3.?${glsl(0xfff1d8)}:${glsl(0x2f68b8)}; }
     float stroke(float d,float w){ return (1.-smoothstep(w-pw,w+pw,abs(d)))*min(1.,w/pw); }
     float within(float d){ return 1.-smoothstep(-pw,pw,d); }
@@ -152,8 +152,14 @@ export function materials(uniforms, lowPower = false) {
       float edge=smoothstep(-.3,1.4,vr+(n2-.5)*1.4); c=mix(c,white,edge); k*=1.-edge; glow*=1.-edge;
       vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),4.);
       vec3 o=c*(around(vec3(0.,1.,0.))*.72+${glsl(0xfff1da)}*.5)*(1.-.6*vd2)*mix(vec3(1.),vec3(.18,.165,.17),dim.r*.76)*mix(vec3(1.),${glsl(0x98a0bc)},dim.g)+c*glow*(1.-dim.r*.8); o=mix(o,heaven(R)*mix(vec3(1.),c,.5),k*(.06+.6*fr)*(1.-dim.r*.8));
-      if(peek.w>.5){ vec4 me=body(wpos,peek.xyz); mirror=max(mirror,1.-smoothstep(1.,5.,near)); o=mix(o,me.rgb,me.a*mirror*.62*(1.-edge)); } // 池边、無影林「皆見自身」（卷四十）
-      gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`, { extra: { clouds: uniforms.clouds, lotus: uniforms.lotus, foot: { value: null } } });
+      if(peek.w>.5){ vec4 me=body(wpos,peek.xyz); mirror=max(mirror,1.-smoothstep(1.,5.,near)); float weight=mirror*.62*(1.-edge);
+        vec3 old=mix(o,me.rgb,me.a*weight);
+        if(selfMix!=0. && ec<1.02){
+          vec4 reflected=selfMix>0.?texture2D(selfMap,selfClip.xy/selfClip.z*.5+.5):vec4(0.);
+          // 透明底上的颜色已乘覆盖率，边缘只乘一次。
+          o=mix(old,o*(1.-reflected.a*weight)+reflected.rgb*weight,abs(selfMix));
+        } else o=old; } // 池边、無影林「皆見自身」（卷四十）
+      gl_FragColor=vec4(veil(o,wpos),1.);${OUT}}`, { extra: { clouds: uniforms.clouds, lotus: uniforms.lotus, foot: { value: null }, selfMap: { value: null }, selfMix: { value: 0 } } });
 
   const water = make('water', `${HEAD} void main(){ vec3 p=position,n=vec3(0.,1.,0.); ${PLACE} }`, `${HEAD}${AIR}${BODY}
     void main(){ vec2 e=wpos.xz*.05; float t=clock*.011; vec2 d=vec2(texture2D(grain,e+t).r-texture2D(grain,e+vec2(.03,0.)+t).r,texture2D(grain,e*1.6-t).r-texture2D(grain,e*1.6+vec2(0.,.03)-t).r);
