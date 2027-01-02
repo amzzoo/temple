@@ -1,5 +1,6 @@
 // 静山寺 · 桑耶寺的地、河、山、天、光和材质。摆放见 samye-scene.js，依据见 docs/sutra/places/samye.md。
 // 光：高原的上午，太阳在东南，天很蓝、影子很清楚；大殿朝东的正面受光。殿里靠大门、天窗和油灯。影子只画一次（房子和树不动）。
+import { ridgeLight } from './ridge-light.js';
 import { SOIL_SURFACE } from './soil-surface.js';
 import * as T from '../vendor/three.module.min.js';
 import { fbm, smooth } from './naga-parts.js';
@@ -154,7 +155,7 @@ vec2 g2=(wpos.xz-vec2(${f1(MAP.x)},${f1(MAP.z)}))/${f1(MAP.size)}+.5; float edge
 #ifdef USE_NORMALMAP_TANGENTSPACE
  vec3 fb_=texture2D(flagBump,wpos.xz*.27).xyz*2.-1.; float near_=1.-smoothstep(10.,60.,distance(cameraPosition,wpos)); vec2 w2=wpos.xz+vec2(fb(wpos.xz*.4),fb(wpos.zx*.35))*2.2; float rip=cos(w2.x*8.5+w2.y*3.1)*(1.-pave_)*smoothstep(.3,.6,fb(wpos.xz*.12))*.16*near_; vec3 add=vec3(fb_.x*pave_*.8+rip,0.,-fb_.y*pave_*.8+rip*.36); normal=normalize(normal+(viewMatrix*vec4(add,0.)).xyz);
 #endif\n` });
-  const base = soil.onBeforeCompile; soil.onBeforeCompile = (s) => { base(s); Object.assign(s.uniforms, { ground: { value: ground }, flagMap: { value: flag.map }, flagBump: { value: flag.normal } }); }; photo(soil, 'ground', .85, .85, .5); photo(wood, 'wood', .7, .7, .4, Math.PI / 2);
+  const base = soil.onBeforeCompile; soil.onBeforeCompile = (s) => { base(s); ridgeLight(s, 'wpos', SUN, true); Object.assign(s.uniforms, { ground: { value: ground }, flagMap: { value: flag.map }, flagBump: { value: flag.normal } }); }; photo(soil, 'ground', .85, .85, .5); photo(wood, 'wood', .7, .7, .4, Math.PI / 2);
   return { U, lime, stone, wood, paint: pigment, bema, earth, metal, bark, leaf, tuft, soil, dispose() { for (const m of all) { m.userData.gone = true; m.dispose(); } for (const t of own) t.dispose(); } };
 }
 

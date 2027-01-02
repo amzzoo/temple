@@ -1,5 +1,6 @@
 // 静山寺 · 佛光寺的光和材质：秋天下午，太阳在西南偏西，斜照东大殿朝西的正面；檐下、殿里照位置压暗。
 // 材质是 three 自带的 MeshStandardMaterial 加几段：贴图只取深浅（颜色在顶点上）、旧木旧瓦的斑驳、檐下的暗、带方向的雾。
+import { ridgeLight } from './ridge-light.js';
 import { SOIL_SURFACE } from './soil-surface.js';
 import * as T from '../vendor/three.module.min.js';
 import { HALL_SKY } from './hall-sky.js';
@@ -120,6 +121,7 @@ export function look(U, { kind = 'plain', map = null, normal = null, scale = 1, 
       .replace('#include <normal_fragment_begin>', alpha ? 'float faceDirection=1.; vec3 normal=normalize(vNormal), nonPerturbedNormal=normal;' : '#include <normal_fragment_begin>') // 叶片两面用同一个朝外的法线，背光面不会变黑
       .replace('#include <aomap_fragment>', `{ float o=${occ ? 'under(vW)' : '1.'}; reflectedLight.indirectDiffuse*=${baked ? 'hallFill(vW,inverseTransformDirection(nonPerturbedNormal,viewMatrix),o)' : 'o'}*ambK; }`)
       .replace('#include <fog_fragment>', `{ vec3 v=normalize(vW-cameraPosition); float warm=pow(max(0.,dot(v,sunWay)*.5+.5),5.), f=1.-exp(-vFogDepth*vFogDepth*fogDensity*fogDensity); ${haze} gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(hazeCol,glowCol,warm*.8),f); }`);
+    if (name === 'foguang' && kind === 'earth') ridgeLight(s, 'vW', SUN, false);
   };
   m.customProgramCacheKey = () => [name, kind, baked, !!map, !!normal, scale, detail, occ, alpha].join(); return m;
 }
