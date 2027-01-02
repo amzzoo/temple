@@ -1,5 +1,6 @@
 // 静山寺 · 莫高窟的光和材质。摆放见 mogao-scene.js，依据见 docs/sutra/places/mogao.md。
 // 光：清晨，太阳刚从三危山上来，低低地照着朝东的崖面；一道光从窟门射进窟里。窟里的亮度在着色器里算：门口的天光、地上那片日光的反光、一盏小灯。
+import { CLIFF_BEDS, BED_NORMAL, BED_LIGHT } from './cliff-beds.js';
 import * as T from '../vendor/three.module.min.js';
 import { photoPath } from './photo-textures.js';
 import { PEEK } from './near-far.js';
@@ -69,16 +70,17 @@ export function materials(low) {
   const solid = (o) => new T.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0, shadowSide: T.DoubleSide, ...o });
 
   // 砂砾岩：一层砂、一层砾石；大大小小的坑；雨水道子；窟口边残着灰泥，上沿熏黑；缓的地方积着沙。颜色：r 沙、g 离窟口多近
-  const rock = shade(solid({ roughness: 1 }), 'r', { peek: '', head: `
+  const rock = shade(solid({ roughness: 1 }), 'r', { peek: '', head: CLIFF_BEDS + `
 float relief(vec2 p){ float w=p.y+(fb(vec2(p.x*.035,5.))-.5)*5.; return ns(vec2(w*2.6,p.x*.09))*.55+ns(p*vec2(1.3,2.1))*.4+ns(p*5.1)*.26+ns(p*13.)*.13-smoothstep(.72,.86,ns(p*1.9+31.))*.55; }\n`, body: `
 vec3 age=vColor.rgb; vec2 p=vec2(wpos.z+wpos.x*.6,wpos.y); float near_=1.-smoothstep(14.,60.,distance(cameraPosition,wpos)), w=p.y+(fb(vec2(p.x*.035,5.))-.5)*5., bed=ns(vec2(w*.9,p.x*.018)), lam=ns(vec2(w*4.6,p.x*.05));
 vec3 c=mix(vec3(.50,.355,.215),vec3(.63,.475,.305),smoothstep(.25,.75,bed*.6+lam*.4)); c=mix(c,vec3(.40,.285,.185),smoothstep(.62,.8,ns(vec2(w*2.1+60.,p.x*.03)))*.6); c*=.74+.5*fb(p*.42);
 float gr=ns(p*8.5), grit=ns(p*23.); c*=1.+(gr-.5)*.34*near_; c=mix(c,vec3(.66,.58,.46),smoothstep(.80,.88,gr)*.55*near_); c=mix(c,c*.55,smoothstep(.80,.88,ns(p*6.1+17.))*.5*near_); c*=1.+(grit-.5)*.3*near_;
 float pit=smoothstep(.72,.86,ns(p*1.9+31.))+.7*smoothstep(.74,.86,ns(p*4.7+3.)); c*=1.-.45*min(1.,pit); c*=mix(1.,.74,smoothstep(.55,.8,ns(vec2(p.x*1.25,p.y*.07))*.6+ns(vec2(p.x*3.7,p.y*.11+9.))*.4));
 float lime=smoothstep(.66,.74,age.g*.62+fb(p*1.35+4.)*.55); c=mix(c,vec3(.66,.565,.43)*(.8+.35*fb(p*2.2)),lime*.8); c*=1.-.4*smoothstep(.45,.95,age.g*.6+ns(vec2(p.x*.9,p.y*.4))*.55)*smoothstep(.2,.8,age.g);
-float sand=smoothstep(.25,.75,age.r+.3*(fb(p*.9)-.5)); c=mix(c,vec3(.70,.52,.315)*(.9+.2*fb(wpos.xz*.12))*(1.+(grit-.5)*.12*near_),sand); diffuseColor.rgb=c;`,
-    bump: `{ vec2 q=vec2(wpos.z+wpos.x*.6,wpos.y); float e=.07, a=relief(q), sand=smoothstep(.25,.75,vColor.r), k=1.05*(1.-.88*sand)*(1.-.55*smoothstep(30.,110.,distance(cameraPosition,wpos))); vec2 g=vec2(relief(q+vec2(e,0.))-a,relief(q+vec2(0.,e))-a)/e*.26; float rip=cos(wpos.y*9.+wpos.x*7.+fb(wpos.xz*.5)*5.)*.1*sand; normal=normalize(normal-(viewMatrix*vec4(0.,g.y*k+rip,g.x*k,0.)).xyz); }`,
-    after: 'reflectedLight.indirectDiffuse*=1.-.22*smoothstep(.72,.86,ns(vec2(wpos.z+wpos.x*.6,wpos.y)*1.9+31.));' });
+float sand=smoothstep(.25,.75,age.r+.3*(fb(p*.9)-.5)); c=mix(c,vec3(.70,.52,.315)*(.9+.2*fb(wpos.xz*.12))*(1.+(grit-.5)*.12*near_),sand); rockBeds(p,bed,(1.-sand)*(1.-.9*age.g),false);
+diffuseColor.rgb=c;`,
+    bump: `{ vec2 q=vec2(wpos.z+wpos.x*.6,wpos.y); float e=.07, a=relief(q), sand=smoothstep(.25,.75,vColor.r), k=1.05*(1.-.88*sand)*(1.-.55*smoothstep(30.,110.,distance(cameraPosition,wpos))); vec2 g=vec2(relief(q+vec2(e,0.))-a,relief(q+vec2(0.,e))-a)/e*.26; float rip=cos(wpos.y*9.+wpos.x*7.+fb(wpos.xz*.5)*5.)*.1*sand; normal=normalize(normal-(viewMatrix*vec4(0.,g.y*k+rip,g.x*k,0.)).xyz); ${BED_NORMAL} }`,
+    after: BED_LIGHT + 'reflectedLight.indirectDiffuse*=1.-.22*smoothstep(.72,.86,ns(vec2(wpos.z+wpos.x*.6,wpos.y)*1.9+31.));' });
 
   // 窟里的壁面：画褪了、剥了、熏了；没有画的地方是旧灰泥；地上是花砖或踩实的土。uv.x：≥0 大图，-1 灰泥，-2 岩洞，-3 花砖，-4 土地
   const s = SPOTS.brick, brick = [s[0] + 2, s[1] + 2, s[2] - 4, s[3] - 4].map((v, i) => f2(v / (i % 2 ? ATLAS.h : ATLAS.w) + 0)).join();
