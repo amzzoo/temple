@@ -2,6 +2,7 @@
 // 位置和尺寸只从 shared/foguang.js 读；哪些有来源、哪些是设计见 docs/sutra/places/foguang.md。
 // 光和材质在 foguang-look.js；东大殿的构件在 foguang-hall.js；其余在 foguang-yard.js。镜头、访客、点地面由 realm.js 做；两位比丘（扫阶、经行）在 foguang-monks.js，看不到大家时不画；佛坛上只留座。
 import * as T from '../vendor/three.module.min.js';
+import { hallSky } from './hall-sky.js';
 import { buildFoguang, elevation, KILN, MID, STAIR, STEP1, HALL, FLOOR, TOP, COLUMN, LINES, ROWS, PILLAR857, PILLAR877, PINES, PAGODA, BASES } from '../shared/foguang.js';
 import { SUN, textures, uniforms, look, sky, fog, contact } from './foguang-look.js';
 import * as H from './foguang-hall.js';
@@ -15,6 +16,7 @@ const PI = Math.PI;
 export async function buildScene({ scene, renderer, lowPower, signal, first }) {
   signal?.throwIfAborted();
   const pause = pacer(signal), tex = await pause.run(textures()), U = uniforms(tex), root = new T.Group(); root.name = 'foguang'; scene.add(root);
+  if (renderer) hallSky('foguang', new T.Vector3(HALL.x, FLOOR, 0), tex, U, signal);
   const old = { background: scene.background, fog: scene.fog }; scene.background = null; scene.fog = fog();
   const kept = renderer && { on: renderer.shadowMap.enabled, auto: renderer.shadowMap.autoUpdate, type: renderer.shadowMap.type };
   if (renderer) { renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false, needsUpdate: true }); }

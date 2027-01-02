@@ -27,6 +27,7 @@ const courtRoutes = (root) => { const d = path.join(root, 'public/court'); retur
 export function staticRoutes(root) {
   return {
     '/': 'public/index.html', '/index.html': 'public/index.html',
+    '/models/hall-foguang.bin': 'public/models/hall-foguang.bin',
     '/app.js': 'public/app.js', '/go.js': 'public/go.js', '/audio.js': 'public/audio.js',
     '/i18n.js': 'public/i18n.js', '/demo.js': 'public/demo.js', '/walk.js': 'public/walk.js', '/conn.js': 'public/conn.js', '/watch.js': 'public/watch.js', '/httpwatch.js': 'public/httpwatch.js', '/cooldown.js': 'public/cooldown.js', '/reload-mark.js': 'public/reload-mark.js', '/hold.js': 'public/hold.js', '/edge.js': 'public/edge.js', '/steer.js': 'public/steer.js', '/commands.js': 'public/commands.js',
     '/manifest.webmanifest': 'public/manifest.webmanifest', '/icon.svg': 'public/icon.svg',
